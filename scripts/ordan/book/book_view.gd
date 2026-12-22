@@ -252,7 +252,9 @@ func _scroll_page(chapter: int, slot: int, retry := false) -> void:
 		slot = clampi(slot, 0, group.size() - 1)
 		var id: String = group[slot]
 		var caption := Loc.t(id.capitalize()) if known.has(id) else Loc.t("Chapter %d") % (chapter + 1)
-		if not Scrolls.earned(chapter):
+		if Scrolls.copied(id):
+			caption = Loc.t("Copied from a rival") + "    ·    " + Loc.t(id.capitalize())
+		elif not Scrolls.earned(chapter):
 			var rank: String = Scrolls.prizes().find_key(id)
 			caption = Loc.t(rank) + "    ·    " + caption
 		_label(caption, 788, 49, 584, 62, 40, INK, true)
@@ -355,6 +357,8 @@ func _filter() -> void:
 
 
 func _details(row: Dictionary) -> void:
+	if Scrolls.copied(row.subject):
+		_label(Loc.t("Copied from a rival") + "    ·    " + Loc.t(String(row.subject).capitalize()), 793, 421, 574, 41, 23, RUST, true)
 	var known: bool = row.state == "known"
 	var detail := Loc.t("Seen across the court. Try the drawing yourself.") if row.state == "seen" else Loc.t("Try again. A successful cast reveals the name and effect.")
 	if known:

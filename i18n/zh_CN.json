@@ -901,5 +901,15 @@
  "Face %s with Ward or dash": "朝 %s 举盾或冲刺",
  "A Time Bolt on the last pool slows one rise.": "用时间魔箭射中最后一个墨池，鲸鱼下次浮出时会变慢。",
  "Draw a triangle, pause 0.2 s, then go down-right and up-right.": "画一个三角形，停顿0.2秒，再向右下、右上依次划动。",
- "With mana to spare, a Water Bolt stiffens one limb for 1 s. Earth shatters the ice. Fire clears the mark.": "法力足够时，水弹可将一条手臂或腿冻僵1秒。土能击碎冰层，火能清除印记。"
+ "With mana to spare, a Water Bolt stiffens one limb for 1 s. Earth shatters the ice. Fire clears the mark.": "法力足够时，水弹可将一条手臂或腿冻僵1秒。土能击碎冰层，火能清除印记。",
+ "Copied from a rival": "向对手学会",
+ "Walk around the mill or move it with a Metal Bolt.": "绕过水车，或用金属魔箭把它移开。",
+ "Clear the rails or walk around the mill.": "清空轨道，或绕过水车。",
+ "Aim at a nearby foe to topple them downwind. A facing Ward blocks the gust.": "瞄准近处的对手，顺风将其吹倒。迎风展开护盾可挡住阵风。",
+ "Mark the floor ahead. The downdraft knocks foes and flying bolts down.": "标记前方地面。下冲气流会击倒敌人，打落飞行中的魔箭。",
+ "Dimmed! Less push, no mana drain.": "灯暗了！推力减弱，不再吸取法力。",
+ "Vortex! Ward or sidestep.": "漩涡！举起护盾或向侧面闪避。",
+ "Open! Hit the lamp with a Water Bolt.": "灯门已开！用激流魔箭射灯。",
+ "Cracked! One more Earth Bolt.": "灯罩裂了！再射一支大地魔箭。",
+ "Two Earth Bolts at the lamp, then Water.": "先用两支大地魔箭射灯，再用激流。"
 }

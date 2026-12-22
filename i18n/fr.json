@@ -901,5 +901,15 @@
  "Face %s with Ward or dash": "Bouclier vers %s ou ruée",
  "A Time Bolt on the last pool slows one rise.": "Une Lance du Temps dans le dernier bassin ralentit la prochaine remontée.",
  "Draw a triangle, pause 0.2 s, then go down-right and up-right.": "Trace un triangle, attends 0,2 s, puis va en bas à droite et en haut à droite.",
- "With mana to spare, a Water Bolt stiffens one limb for 1 s. Earth shatters the ice. Fire clears the mark.": "Avec assez de mana, un projectile d’eau engourdit un membre pendant 1 s. La terre brise la glace. Le feu efface la marque."
+ "With mana to spare, a Water Bolt stiffens one limb for 1 s. Earth shatters the ice. Fire clears the mark.": "Avec assez de mana, un projectile d’eau engourdit un membre pendant 1 s. La terre brise la glace. Le feu efface la marque.",
+ "Copied from a rival": "Copié sur un adversaire",
+ "Walk around the mill or move it with a Metal Bolt.": "Contourne le moulin ou déplace-le avec une Lance de Métal.",
+ "Clear the rails or walk around the mill.": "Dégage les rails ou contourne le moulin.",
+ "Aim at a nearby foe to topple them downwind. A facing Ward blocks the gust.": "Vise un rival proche pour le renverser. Un bouclier face au vent bloque la rafale.",
+ "Mark the floor ahead. The downdraft knocks foes and flying bolts down.": "Marque le sol devant toi. Le vent descendant plaque les adversaires et les projectiles au sol.",
+ "Dimmed! Less push, no mana drain.": "Éteint ! Poussée réduite, mana intact.",
+ "Vortex! Ward or sidestep.": "Vortex ! Bouclier ou pas de côté.",
+ "Open! Hit the lamp with a Water Bolt.": "Ouvert ! Lance d’Eau sur la lampe.",
+ "Cracked! One more Earth Bolt.": "Fissure ! Encore une Lance de Terre.",
+ "Two Earth Bolts at the lamp, then Water.": "Deux Lances de Terre sur la lampe, puis Eau."
 }

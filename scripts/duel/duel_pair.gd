@@ -353,7 +353,10 @@ func _message(kind: String, data: Variant, sender: int) -> void:
 					_apply_pose(data.frame)
 			"journal":
 				if _same_round(data) and not m.headless() and not _options.get("probe", false):
-					load("res://scripts/ordan/book/cast_record.gd").receive(data.get("event"), local_seat, players)
+					if data.has("ink"):
+						load("res://scripts/ordan/book/rival_ink.gd").receive(m, local_seat, data.ink)
+					else:
+						load("res://scripts/ordan/book/cast_record.gd").receive(data.get("event"), local_seat, players)
 			"hud":
 				if _same_round(data) and is_instance_valid(m.court.hud):
 					m.court.hud.apply_notice(data.get("event"))
@@ -405,6 +408,8 @@ func _host_round() -> void:
 		var observer := m.court.get_node_or_null("CastRecord")
 		if observer != null:
 			observer.connect("resolved", _journal.bind(m.round_i))
+			if observer.study != null:
+				observer.study.connect("for_seat", _ink.bind(m.round_i))
 		m.casters[1].cast.connect(_notice.bind(false, m.round_i))
 		m.casters[1].refused.connect(_notice.bind(true, m.round_i))
 	_clock = 0.0
@@ -428,6 +433,11 @@ func _watch_ice(c: Courtyard, which: int) -> void:
 func _send_ice(cell: Vector2i, frozen: bool, which: int) -> void:
 	if peer != 0 and not waiting and not closed and which == _ready_round:
 		net.send_to(peer, "duel_out", {"op": "ice", "round": which, "cell": cell, "frozen": frozen})
+
+
+func _ink(seat: int, page: Dictionary, which: int) -> void:
+	if seat == 1 and peer != 0 and not waiting and not closed and which == _ready_round:
+		net.send_to(peer, "duel_out", {"op": "journal", "round": which, "ink": page})
 
 
 func _journal(data: Dictionary, which: int) -> void:

@@ -1,6 +1,7 @@
 extends "res://scripts/duel/open_creatures.gd"
 ## The wave referee chooses the roster. Only its host opens gates, resolves
 ## physical damage and drives attacks. No enemy expires on a timer.
+const Lantern := preload("res://scripts/duel/coop_lantern.gd")
 const Lecture := preload("res://scripts/duel/coop_lecture.gd")
 const Storm := preload("res://scripts/duel/coop_storm.gd")
 const Tome := preload("res://scripts/duel/coop_tome.gd")
@@ -41,8 +42,8 @@ func setup(duel: DuelMatch) -> void:
 			_limits[item.id] = Vector3i(int(d[0]), int(d[1]), int(d[2]))
 	if not m.opts.get("replica", false):
 		m.court.hits.landed.connect(_landed)
-		(m.court.get_node("DuelSpells") as DuelSpells).released.connect(_lesson_release)
-		m.court.solid.contacted.connect(_lesson_contact)
+		(m.court.get_node("DuelSpells") as DuelSpells).released.connect(_boss_release)
+		m.court.solid.contacted.connect(_boss_contact)
 	if not m.headless():
 		_shots = VoxelShape.new()
 		_shots.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -249,7 +250,9 @@ func _spawn(serial: int, cid: String, at: Vector3, yaw: float, replica: bool) ->
 	a.cfg.windup = float(a.cfg.windup) / sqrt(pace)
 	a.memory.hp_ratio = 1.0
 	a.memory.phase = 1
-	if cid == Storm.ID:
+	if cid == Lantern.ID:
+		a.memory.lantern = Lantern.CLOSED
+	elif cid == Storm.ID:
 		a.memory.charge = 2
 		a.memory.shape_k = {"stretch": Vector3.ONE * Storm.SCALE}
 		a.visual.scale = Vector3.ONE * Storm.SCALE
@@ -292,14 +295,17 @@ func _landed(ev: HitEvent, f: Fighter, _part: VoxelPart, res: Dictionary) -> voi
 
 
 ## The host has recognised, charged and actually released this spell.
-## A miss or a different school leaves this question open to any ally.
-func _lesson_release(ev: CastEvent, copies: Array) -> void:
-	if m.phase != "fight" or m.decided or m.coop_rules.wave != 5 or m.opts.get("replica", false) \
+## A chalk answer is timed on release, a lantern hit on first contact.
+func _boss_release(ev: CastEvent, copies: Array) -> void:
+	if m.phase != "fight" or m.decided or m.coop_rules.wave not in [5, 10] or m.opts.get("replica", false) \
 			or ev == null or ev.slot < 0 or ev.slot >= m.score.size() or not _live(ev.slot) \
 			or ev.caster != m.wizard(ev.slot) or m.casters[ev.slot].last_event != ev \
 			or ev.fired_at < 0.0 or copies.size() != 1 or not copies[0] is SpellFx:
 		return
 	for a: Creature in active:
+		if a.cid == Lantern.ID and a.alive:
+			Lantern.track(a.memory, ev, copies[0])
+			return
 		if a.cid != Lecture.ID or not a.alive or a.memory.launched or Lecture.remaining(a.memory, m.clock) <= 0.0 \
 				or not Lecture.matches(ev, Lecture.subject(a.memory), a.pos()) or not _visible(ev.tip, a.pos()):
 			continue
@@ -310,10 +316,14 @@ func _lesson_release(ev: CastEvent, copies: Array) -> void:
 		return
 
 
-func _lesson_contact(p: SolidPieces.Piece, hit: Dictionary) -> void:
-	if m.phase != "fight" or m.decided or m.coop_rules.wave != 5 or m.opts.get("replica", false):
+func _boss_contact(p: SolidPieces.Piece, hit: Dictionary) -> void:
+	if m.phase != "fight" or m.decided or m.coop_rules.wave not in [5, 10] or m.opts.get("replica", false):
 		return
 	for a: Creature in active:
+		if a.cid == Lantern.ID and a.alive and Lantern.contact(a, p, hit, m.clock, FLIGHT_S):
+			_sound(a, "weakness")
+			m._log("lantern", {"serial":a.serial, "slot":p.caster.slot, "state":a.memory.lantern, "school":p.school})
+			return
 		if a.cid == Lecture.ID and a.alive and Lecture.contact(a, p, hit):
 			m._log("lesson_hit", {"serial":a.serial, "slot":p.caster.slot, "school":p.school})
 			return
@@ -542,7 +552,10 @@ func _impact(a: Creature) -> void:
 	if book:
 		s.rebinding = false
 	var cloud := a.cid == Storm.ID
+	var mother := a.cid == Lantern.ID
 	var strength := Storm.release(s) if cloud else 1.0
+	if mother:
+		strength = Lantern.release(s)
 	# A fresh wall across the trajectory absorbs the whole spell.
 	if not _visible(a.pos(), s.aim):
 		return
@@ -550,7 +563,6 @@ func _impact(a: Creature) -> void:
 	s.impact_at = s.aim
 	_sound(a, "hit")
 	var lecturer := a.cid == "forgotten_lecturer"
-	var mother := a.cid == "moth_mother"
 	var school := "air" if mother else ("earth" if lecturer else "ice")
 	if cloud:
 		school = "lightning" if s.phase == 1 else "air"
@@ -572,7 +584,7 @@ func _impact(a: Creature) -> void:
 		var share := Tome.share(s, pos) if book else 1.0 - delta.length() / float(s.radius)
 		if share <= 0.0 or DuelDodge.passing(f) or not _visible(s.aim, pos):
 			continue
-		if DuelWard.area_take(f, a.pos(), share, 1.0, school):
+		if DuelWard.area_take(f, a.pos(), share * strength if mother else share, 1.0, school):
 			continue
 		var axis := (pos - a.pos()).normalized()
 		if delta.length() > 0.15:
@@ -585,11 +597,12 @@ func _impact(a: Creature) -> void:
 			axis = axis.normalized()
 			Pulse._push(f, (axis * 6.25 + Vector3.DOWN * 1.8) * share * strength)
 		if mother:
-			var pool: ManaPool = m.casters[slot].pool
-			pool.mana = maxf(0.0, pool.mana - Tuning.f("open.moth_mana") * share)
+			if strength >= 1.0:
+				var pool: ManaPool = m.casters[slot].pool
+				pool.mana = maxf(0.0, pool.mana - Tuning.f("open.moth_mana") * share)
 			# Before half health the vortex pulls in. It then erupts outward.
 			var drift := -5.0 if s.phase == 1 else 8.0
-			Pulse._push(f, (axis * drift + Vector3.UP * 2.0) * share)
+			Pulse._push(f, (axis * drift + Vector3.UP * 2.0) * share * strength)
 		var ev := HitEvent.new()
 		ev.school = school
 		ev.caster_id = a.slot
@@ -626,6 +639,8 @@ func _process(dt: float) -> void:
 		if a.cid == Tome.ID:
 			Tome.flight(cubes, a, m.clock)
 			continue
+		if a.cid == Lantern.ID:
+			Lantern.draw(cubes, a, m.clock, FLIGHT_S)
 		if a.cid not in CAST_RADIUS or a.memory.warn_until <= m.clock:
 			continue
 		if a.cid == Lecture.ID and Lecture.remaining(a.memory, m.clock) > 0.0:
@@ -635,7 +650,7 @@ func _process(dt: float) -> void:
 			continue
 		var left := float(a.memory.warn_until) - m.clock
 		var t := clampf(1.0 - left / FLIGHT_S, 0.0, 1.0)
-		var hue: Color = CAST_TINT[a.cid]
+		var hue: Color = Lantern.WATER if a.cid == Lantern.ID and a.memory.lantern == Lantern.DOUSED else CAST_TINT[a.cid]
 		var origin := a.pos() + a.torso.global_basis.z * (0.5 * a.extent.z + 0.1)
 		var end: Vector3 = a.memory.aim
 		var head := origin.lerp(end, t)
@@ -672,7 +687,9 @@ func capture() -> Array:
 	for i in rows.size():
 		rows[i].hp_ratio = active[i].memory.hp_ratio
 		rows[i].phase = active[i].memory.phase
-		if active[i].cid == Storm.ID:
+		if active[i].cid == Lantern.ID and active[i].memory.lantern != Lantern.CLOSED:
+			rows[i].lantern = active[i].memory.lantern
+		elif active[i].cid == Storm.ID:
 			rows[i].charge = active[i].memory.charge
 		elif active[i].cid == Tome.ID:
 			for key in ["page", "quill", "singe_until", "rebinding"]:
@@ -692,6 +709,9 @@ func valid_snapshot(rows: Variant) -> bool:
 				return false
 		elif row.has("charge"):
 			return false
+		if row.has("lantern") and (row.cid != Lantern.ID or not row.lantern is int
+				or row.lantern < Lantern.CRACKED or row.lantern > Lantern.DOUSED):
+			return false
 		if not Tome.valid(row):
 			return false
 		var grid: Vector3i = _limits[row.cid]
@@ -708,7 +728,9 @@ func restore(rows: Array) -> void:
 			if a.serial == row.serial:
 				a.memory.hp_ratio = row.hp_ratio
 				a.memory.phase = row.phase
-				if row.cid == Storm.ID:
+				if row.cid == Lantern.ID:
+					a.memory.lantern = row.get("lantern", Lantern.CLOSED)
+				elif row.cid == Storm.ID:
 					a.memory.charge = row.charge
 				elif row.cid == Tome.ID:
 					for key in ["page", "quill", "singe_until", "rebinding"]:

@@ -1,6 +1,7 @@
 extends Control
 ## Shared ten-wave track. All counters, including the break between waves,
 ## come from the same referee snapshot as the beasts and the roster.
+const Lantern := preload("res://scripts/duel/coop_lantern.gd")
 const Lecture := preload("res://scripts/duel/coop_lecture.gd")
 const Storm := preload("res://scripts/duel/coop_storm.gd")
 const Tome := preload("res://scripts/duel/coop_tome.gd")
@@ -25,11 +26,11 @@ var _tome_name := ""
 var _hint := ""
 var _question := ""
 var _countdown := 0
-# The two challenges share a bar. A lecture is never a Tome opening.
+# Three challenges share a bar. Only a library finale has a Tome opening.
 var _tome_hint: String:
-	get: return _hint if _question.is_empty() else ""
+	get: return _hint if _wave == 10 and not _tome_name.is_empty() else ""
 var _flame: int:
-	get: return _countdown if _question.is_empty() else 0
+	get: return _countdown if _wave == 10 and not _tome_name.is_empty() else 0
 var _status := ""
 var _out := false
 var _ended := false
@@ -119,6 +120,11 @@ func _process(_dt: float) -> void:
 						if countdown > 0:
 							question = Lecture.subject(a.memory)
 							hint = Loc.t("Copy the glyph. Fire a Bolt at the teacher.")
+					elif a.cid == Lantern.ID:
+						var flight: float = rules.beasts.FLIGHT_S
+						hint = Lantern.note(a.memory, duel.clock, flight)
+						if a.memory.lantern < Lantern.OPEN:
+							countdown = ceili(100.0 * Lantern.opening(a.memory, duel.clock, flight))
 					elif a.cid == Storm.ID:
 						charge = int(a.memory.charge)
 					elif a.cid == Tome.ID:
@@ -176,7 +182,7 @@ func _draw() -> void:
 		if i > _cleared and not active:
 			_diamond(at, 7 if boss else 4, SLATE)
 	if _boss_hp >= 0.0:
-		var title := _cloud_name if _charge >= 0 else (_tome_name if _wave == 10 and not _hint.is_empty() else boss_name(_wave))
+		var title := _cloud_name if _charge >= 0 else (_tome_name if _wave == 10 and not _tome_name.is_empty() else boss_name(_wave))
 		_text(title, 211, 86, 386, 22, VIOLET)
 		draw_rect(Rect2(Vector2(18, 105) * _k, Vector2(386, 6) * _k), SLATE)
 		draw_rect(Rect2(Vector2(18, 105) * _k, Vector2(386 * _boss_hp, 6) * _k), VIOLET)
@@ -187,8 +193,8 @@ func _draw() -> void:
 			_diamond(p, 4.6, Storm.WHITE if i < _charge else Teams.BASE)
 		_text(Loc.t("Hold fire. Ice drains a charge."), 241, 128, 331, 16, SILVER)
 	elif not _hint.is_empty():
-		if not _tome_hint.is_empty():
-			_text(_tome_hint, 211, 127, 390, 17, GOLD if _flame > 0 else SILVER)
+		if _question.is_empty():
+			_text(_hint, 211, 127, 390, 17, GOLD if _countdown > 0 else SILVER)
 		else:
 			var points := PackedVector2Array()
 			for q: Vector3 in Lecture.Chalk._points(_question):

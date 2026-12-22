@@ -901,5 +901,15 @@
  "Face %s with Ward or dash": "Щит у бік %s або ривок",
  "A Time Bolt on the last pool slows one rise.": "Спис Часу в останню водойму сповільнить наступне спливання кита.",
  "Draw a triangle, pause 0.2 s, then go down-right and up-right.": "Намалюй трикутник, зачекай 0,2 с і веди лінію праворуч униз, а потім праворуч угору.",
- "With mana to spare, a Water Bolt stiffens one limb for 1 s. Earth shatters the ice. Fire clears the mark.": "Якщо вистачає мани, водяний снаряд сповільнює одну кінцівку на 1 с. Земля розбиває кригу. Вогонь знімає мітку."
+ "With mana to spare, a Water Bolt stiffens one limb for 1 s. Earth shatters the ice. Fire clears the mark.": "Якщо вистачає мани, водяний снаряд сповільнює одну кінцівку на 1 с. Земля розбиває кригу. Вогонь знімає мітку.",
+ "Copied from a rival": "Скопійовано в суперника",
+ "Walk around the mill or move it with a Metal Bolt.": "Обійди млин або посунь його Списом Металу.",
+ "Clear the rails or walk around the mill.": "Звільни рейки або обійди млин.",
+ "Aim at a nearby foe to topple them downwind. A facing Ward blocks the gust.": "Цілься в ближнього ворога, щоб повалити його вітром. Щит проти вітру спиняє порив.",
+ "Mark the floor ahead. The downdraft knocks foes and flying bolts down.": "Познач підлогу попереду. Потік згори збиває ворогів з ніг і спрямовує снаряди донизу.",
+ "Dimmed! Less push, no mana drain.": "Згасло! Поштовх слабший, мана ціла.",
+ "Vortex! Ward or sidestep.": "Вир! Підніми щит або відійди вбік.",
+ "Open! Hit the lamp with a Water Bolt.": "Відкрито! Списом Води по ліхтарю.",
+ "Cracked! One more Earth Bolt.": "Тріщина! Ще один Спис Землі.",
+ "Two Earth Bolts at the lamp, then Water.": "Два Списи Землі в ліхтар, тоді Вода."
 }

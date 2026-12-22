@@ -901,5 +901,15 @@
  "Face %s with Ward or dash": "%s 쪽으로 보호막을 들거나 돌진",
  "A Time Bolt on the last pool slows one rise.": "마지막 웅덩이에 시간 마력탄을 쏘면 다음에 고래가 천천히 떠올라요.",
  "Draw a triangle, pause 0.2 s, then go down-right and up-right.": "삼각형을 그리고 0.2초 멈춘 뒤 오른쪽 아래로, 이어서 오른쪽 위로 그리세요.",
- "With mana to spare, a Water Bolt stiffens one limb for 1 s. Earth shatters the ice. Fire clears the mark.": "마나가 남아 있으면 물 화살이 팔다리 하나를 1초간 굳게 만듭니다. 대지는 얼음을 깨고 불은 표식을 지웁니다."
+ "With mana to spare, a Water Bolt stiffens one limb for 1 s. Earth shatters the ice. Fire clears the mark.": "마나가 남아 있으면 물 화살이 팔다리 하나를 1초간 굳게 만듭니다. 대지는 얼음을 깨고 불은 표식을 지웁니다.",
+ "Copied from a rival": "상대에게서 배운 문양",
+ "Walk around the mill or move it with a Metal Bolt.": "물레방아를 돌아가거나 금속 마력탄으로 옮기세요.",
+ "Clear the rails or walk around the mill.": "레일을 비우거나 물레방아를 돌아가세요.",
+ "Aim at a nearby foe to topple them downwind. A facing Ward blocks the gust.": "가까운 상대를 겨눠 바람으로 넘어뜨리세요. 바람을 향해 보호막을 펼치면 막을 수 있어요.",
+ "Mark the floor ahead. The downdraft knocks foes and flying bolts down.": "앞쪽 바닥에 표시하세요. 하강 기류가 상대를 넘어뜨리고 날아오는 마력탄을 땅에 떨어뜨려요.",
+ "Dimmed! Less push, no mana drain.": "불이 꺼졌어요! 밀림이 줄고 마나를 잃지 않아요.",
+ "Vortex! Ward or sidestep.": "소용돌이! 보호막을 올리거나 옆으로 피하세요.",
+ "Open! Hit the lamp with a Water Bolt.": "열렸어요! 물결 마력탄으로 등을 맞히세요.",
+ "Cracked! One more Earth Bolt.": "금이 갔어요! 대지 마력탄 한 발 더!",
+ "Two Earth Bolts at the lamp, then Water.": "등에 대지 마력탄 두 발, 그다음 물결!"
 }

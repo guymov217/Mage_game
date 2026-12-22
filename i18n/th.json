@@ -901,5 +901,15 @@
  "Face %s with Ward or dash": "หันโล่เวทหา %s หรือพุ่งหลบ",
  "A Time Bolt on the last pool slows one rise.": "ยิงศรเวทเวลาใส่บ่อสุดท้าย แล้ววาฬจะโผล่ขึ้นมาช้าลงในครั้งถัดไป",
  "Draw a triangle, pause 0.2 s, then go down-right and up-right.": "วาดสามเหลี่ยม หยุด 0.2 วินาที แล้วลากลงขวาและขึ้นขวา",
- "With mana to spare, a Water Bolt stiffens one limb for 1 s. Earth shatters the ice. Fire clears the mark.": "ถ้ามีมานาเหลือพอ กระสุนน้ำจะทำให้แขนหรือขาหนึ่งข้างแข็งเกร็ง 1 วินาที ดินทำให้น้ำแข็งแตก ไฟลบตราได้"
+ "With mana to spare, a Water Bolt stiffens one limb for 1 s. Earth shatters the ice. Fire clears the mark.": "ถ้ามีมานาเหลือพอ กระสุนน้ำจะทำให้แขนหรือขาหนึ่งข้างแข็งเกร็ง 1 วินาที ดินทำให้น้ำแข็งแตก ไฟลบตราได้",
+ "Copied from a rival": "ลอกแบบจากคู่แข่ง",
+ "Walk around the mill or move it with a Metal Bolt.": "เดินอ้อมกังหันหรือใช้ศรเวทโลหะเลื่อนกังหันออกไป",
+ "Clear the rails or walk around the mill.": "เคลียร์รางให้โล่งหรือเดินอ้อมกังหัน",
+ "Aim at a nearby foe to topple them downwind. A facing Ward blocks the gust.": "เล็งศัตรูที่อยู่ใกล้ให้ลมพัดล้ม หันโล่เวทเข้าหาลมเพื่อป้องกัน",
+ "Mark the floor ahead. The downdraft knocks foes and flying bolts down.": "ทำเครื่องหมายที่พื้นข้างหน้า ลมที่พัดลงมาจะโค่นศัตรูและกดศรเวทลงพื้น",
+ "Dimmed! Less push, no mana drain.": "ดับแล้ว! แรงผลักลดลง ไม่ดูดมานา",
+ "Vortex! Ward or sidestep.": "วังวน! ยกโล่เวทหรือหลบด้านข้าง",
+ "Open! Hit the lamp with a Water Bolt.": "เปิดแล้ว! ยิงศรเวทวารีใส่ตะเกียง",
+ "Cracked! One more Earth Bolt.": "ร้าวแล้ว! ใช้ศรเวทปฐพีอีกครั้ง",
+ "Two Earth Bolts at the lamp, then Water.": "ยิงศรเวทปฐพีใส่ตะเกียง 2 ครั้ง แล้วใช้วารี"
 }

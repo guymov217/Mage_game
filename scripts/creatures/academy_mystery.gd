@@ -5,6 +5,9 @@ const LAMP := Vector3(0,1.36,-1.85)
 const PRESS := Vector3(0,1.2,1.85)
 const SEED := Vector3(-1.45,0.95,-1.55)
 const MILL := Vector3(-2.45,1.32,1.8)
+const TRACK := 2.50
+const TRAVEL_S := 0.95
+const STEEL := "9fb3c8"
 const DRAIN := Vector3(1.36,0.06,-1.55)
 const GOLD := "e2a857"
 const WOOD := "703c34"
@@ -27,6 +30,13 @@ var _seal: Node3D
 var _guide: Node3D
 var _glow: OmniLight3D
 var _materials := {}
+var mill: Area3D
+var rail_serial := 0
+var rail_fraction := 0.0
+var blocked := false
+var _clearance: PhysicsShapeQueryParameters3D
+var _magnet: Node3D
+var _sparks: Node3D
 
 
 func start(owner_trial: CreatureDirector) -> void:
@@ -46,6 +56,8 @@ func start(owner_trial: CreatureDirector) -> void:
 		target.add_child(shape)
 		add_child(target)
 		target.position = targets[i]
+		if not library and i==1:
+			mill = target
 	if not d.yard.headless:
 		if library:
 			_bindery()
@@ -78,6 +90,44 @@ func hit(slot: int, spec: SpellSpec) -> void:
 		_advance()
 
 
+## A detour costs only footsteps. Metal buys a clear shot from the mill
+## bank, but never spins the sails, creates a wall or advances a lesson.
+func mill_offer() -> bool:
+	return not library and phase==2 and rail_serial==0 and d.player().z>0.0 \
+		and d.player().x<MILL.x and d.caster.symbols.has(d.glyph("metal"))
+
+
+func pull_mill(area: Area3D, spec: SpellSpec, serial: int) -> void:
+	if library or phase!=2 or rail_serial!=0 or area!=mill or spec==null or spec.subject!="metal" \
+			or spec.form!="bolt" or spec.payload!="" or spec.copies!=1 or spec.backfire \
+			or spec.quality!=RecognitionResult.Quality.CLEAN:
+		return
+	var ev: CastEvent = d.projectiles.event_for(serial)
+	if ev==null or ev.spec!=spec or ev.caster!=d.wizard or ev.mana_before<=ev.mana_after:
+		return
+	rail_serial = serial
+	_clearance = PhysicsShapeQueryParameters3D.new()
+	_clearance.shape = Courtyard._box(Vector3(1.16,2.12,1.88))
+	_clearance.collision_mask = d.projectiles.BODIES
+	d.flash(mill.global_position,Color(STEEL),0.51)
+
+
+func _slide(dt: float) -> void:
+	var next := minf(1.0,rail_fraction+dt/TRAVEL_S)
+	var to := MILL+Vector3.BACK*TRACK*smoothstep(0.0,1.0,next)
+	# Check the carriage against actual cover and the student. The
+	# rails resume as soon as the obstruction moves, at no extra cost.
+	_clearance.transform = Transform3D(Basis.IDENTITY,to+Vector3.DOWN*0.18)
+	blocked = not get_world_3d().direct_space_state.intersect_shape(_clearance,1).is_empty()
+	if blocked:
+		return
+	rail_fraction = next
+	mill.position = to
+	if rail_fraction>=1.0:
+		d.flash(to,Color(MINT),0.43)
+		_clearance = null
+
+
 func wall(field: Dictionary) -> void:
 	if library or phase != 2 or field.enemy or field.spec.subject != "earth" or field.spec.quality == RecognitionResult.Quality.CRUMBLE:
 		return
@@ -98,7 +148,9 @@ func _advance() -> void:
 		_light()
 
 
-func tick(_dt: float) -> bool:
+func tick(dt: float) -> bool:
+	if _clearance!=null and completed<0:
+		_slide(dt)
 	return completed >= 0.0 and d.clock >= completed+1.55
 
 
@@ -119,6 +171,12 @@ func _process(dt: float) -> void:
 	else:
 		if phase>=2:
 			_rotor.rotation.x += dt*4.1
+		_magnet.visible = phase==2
+		_sparks.visible = phase==2 and _clearance!=null and not blocked
+		if _sparks.visible:
+			for i in _sparks.get_child_count():
+				var v := fposmod(time*2.4+i*0.17,1.0)
+				_sparks.get_child(i).position = Vector3(-0.47,0.15+v*(1.0-v),(-0.2-v)*0.79)
 		_plant.scale = Vector3.ONE*(0.38 if phase==0 else (1.0+0.75*u if phase==3 else 1.0))
 		_plant.rotation.z = 0.65 if phase==0 else 0.06*sin(time*3.3)
 		_water.visible = phase>0
@@ -172,14 +230,15 @@ func _light() -> void:
 	_glow.light_energy = 0.44 if library and phase==0 else 1.3
 
 
-func _pedestal(at: Vector3, h: float) -> void:
-	var base := Vector3(at.x,0,at.z)
-	_box(self,base+Vector3.UP*h*0.5,Vector3(0.56,h,0.56),WOOD)
+func _pedestal(at: Vector3, h: float, carriage: Node3D = null) -> void:
+	var base := Vector3(at.x,0,at.z) if carriage==null else Vector3.DOWN*h
+	var root: Node3D = self if carriage==null else carriage
+	_box(root,base+Vector3.UP*h*0.5,Vector3(0.56,h,0.56),WOOD)
 	for i in [0.1,h-0.08]:
-		_box(self,base+Vector3.UP*i,Vector3(0.85,0.15,0.85),BRASS)
-		_box(self,base+Vector3.UP*(i+0.09),Vector3(0.75,0.045,0.75),GOLD)
+		_box(root,base+Vector3.UP*i,Vector3(0.85,0.15,0.85),BRASS)
+		_box(root,base+Vector3.UP*(i+0.09),Vector3(0.75,0.045,0.75),GOLD)
 	for z in [-1,1]:
-		_box(self,base+Vector3(-0.29,h*0.5,z*0.22),Vector3(0.06,h,0.055),BRASS)
+		_box(root,base+Vector3(-0.29,h*0.5,z*0.22),Vector3(0.06,h,0.055),BRASS)
 
 
 func _bindery() -> void:
@@ -230,8 +289,11 @@ func _aqueduct() -> void:
 		_box(spoke,Vector3(0,0.16+i*0.087,0.2),Vector3(0.2,0.07,0.54),"83c550" if i%2 else "28945d",0.25).rotation.x = -0.58
 		_box(spoke,Vector3(0,0.9,0.14),Vector3(0.18,0.14,0.31),"ff837f",0.75).rotation.x = -0.72
 	_box(_plant,Vector3.UP*0.98,Vector3.ONE*0.22,GOLD,1.4)
-	_pedestal(MILL,1.32)
-	_rotor = _pivot(MILL+Vector3.LEFT*0.48)
+	_pedestal(MILL,MILL.y,mill)
+	_rotor = Node3D.new()
+	mill.add_child(_rotor)
+	_rotor.position = Vector3.LEFT*0.48
+	_rail_art()
 	for i in 6:
 		var blade := Node3D.new()
 		_rotor.add_child(blade)
@@ -252,3 +314,29 @@ func _aqueduct() -> void:
 	_box(_water,DRAIN,Vector3(5.22,0.035,0.71),"248cbd",0.8)
 	for i in range(-3,4):
 		_box(_seal,Vector3(i*0.17,0.115,0),Vector3(0.086,0.08,1.52),GOLD,1.7)
+
+
+func _rail_art() -> void:
+	var bed := _pivot(MILL.slide(Vector3.UP))
+	for i in 7:
+		_box(bed,Vector3(0,0.034,-0.39+i*0.54),Vector3(0.94,0.064,0.15),WOOD)
+	for side in [-1,1]:
+		_box(bed,Vector3(0.27*side,0.086,TRACK*0.5),Vector3(0.10,0.07,TRACK+1.08),STEEL,0.27)
+		_box(bed,Vector3(0.27*side,0.19,TRACK+0.51),Vector3(0.21,0.33,0.16),BRASS)
+	# The bright horseshoe on the axle reads like the Metal glyph.
+	_magnet = Node3D.new()
+	mill.add_child(_magnet)
+	_magnet.position = Vector3.LEFT*0.62
+	_magnet.visible = false
+	_box(_magnet,Vector3.ZERO,Vector3(0.072,0.55,0.58),DARK)
+	_box(_magnet,Vector3(-0.064,0.16,0),Vector3(0.07,0.084,0.27),STEEL,1.4)
+	for side in [-1,1]:
+		_box(_magnet,Vector3(-0.064,-0.02,side*0.153),Vector3(0.07,0.31,0.082),STEEL,1.4)
+		_box(_magnet,Vector3(-0.064,0.117,side*0.126),Vector3(0.07,0.12,0.078),STEEL,1.4).rotation.x = -side*0.72
+		_box(_magnet,Vector3(-0.064,-0.19,side*0.153),Vector3(0.08,0.075,0.098),MINT,1.32)
+	_sparks = Node3D.new()
+	mill.add_child(_sparks)
+	_sparks.position = Vector3.DOWN*MILL.y
+	_sparks.visible = false
+	for i in 6:
+		_box(_sparks,Vector3.ZERO,Vector3(0.065,0.058,0.13),MINT if i%2 else GOLD,1.1).rotation.x = 0.77

@@ -882,7 +882,7 @@ func _paint() -> void:
 				"frost": hints = ["ice","lightning"]
 				"prism": hints = ["lightning","fire","water"]
 				"scribe": hints = ["fire","earth"]
-				"canal": hints = ["water","air","earth"]
+				"canal": hints = ["metal" if d.mystery.mill_offer() else "water","air","earth"]
 		elif _lecturer():
 			var m := _lecturer().memory
 			if m.move=="lesson":
@@ -1745,7 +1745,12 @@ func _chapter_ui(size: Vector2, shower: Dictionary) -> void:
 		point = d.mystery.focus()
 	elif d.mystery and d.mystery.completed < 0 and not _combat_first():
 		point = d.mystery.focus()
-		if d.activity=="prism":
+		if d.activity=="canal":
+			if d.mystery.blocked:
+				_optional_meter(size,Loc.t("Clear the rails or walk around the mill."),0.0)
+			elif d.mystery.mill_offer():
+				_optional_meter(size,Loc.t("Walk around the mill or move it with a Metal Bolt."),0.0)
+		elif d.activity=="prism":
 			for lane in 2:
 				var progress: int = d.mystery.progress[lane]
 				var p := Vector2(28+lane*167,117)

@@ -15,6 +15,7 @@ const GateBeast := preload("res://scripts/duel/gate_beast.gd")
 const Palm := preload("res://scripts/duel/school_palm.gd")
 const Trawl := preload("res://scripts/duel/school_trawl.gd")
 const Tides := preload("res://scripts/duel/school_tides.gd")
+const Pressure := preload("res://scripts/duel/school_pressure.gd")
 const Wire := preload("res://scripts/duel/shadow_wire.gd")
 const MixedOrder := preload("res://scripts/duel/mixed_order.gd")
 const VisionContact := preload("res://scripts/ordan/vfx/vision_impact.gd")
@@ -42,6 +43,7 @@ var contact: Contact
 var glass: GlassBoots
 var wire: Wire
 var tide: Tides
+var pressure: Pressure
 var trawl: Trawl
 var palm: Palm
 var beast: GateBeast
@@ -121,12 +123,18 @@ func launch(ev: CastEvent) -> bool:
 	# Its floor sweep is ordinary. Its picture never enters BotEyes.
 	if ev.slot != 0 and (not is_instance_valid(mirage_lesson) or not mirage_lesson.accept(ev)):
 		return true
-	if ev.has_meta(&"spring_paving") or ev.has_meta(&"trawl_cast") or ev.has_meta(&"palm_cast") or ev.has_meta(&"storm_cast"):
+	if ev.has_meta(&"pressure_cast") or ev.has_meta(&"spring_paving") or ev.has_meta(&"trawl_cast") or ev.has_meta(&"palm_cast") or ev.has_meta(&"storm_cast"):
 		return true
 	var plan := recipe(s, cfg)
 	var shared := {"used": false, "double": s.subject == s.payload, "effects": plan.effects, "reverse": s.polarity == RecognitionResult.Polarity.REVERSED}
 	shared["rinse"] = s.subject == "alchemy" and s.payload == "" and s.polarity == RecognitionResult.Polarity.MIRRORED
 	serial += 1
+	if Pressure.matches(ev) and Wire.paid(duel, ev):
+		if pressure == null:
+			pressure = Pressure.new()
+			add_child(pressure)
+		pressure.release(ev, plan, serial)
+		return true
 	if Machine.matches(ev) and Wire.paid(duel, ev):
 		if machine == null:
 			machine = Machine.new()

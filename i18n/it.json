@@ -901,5 +901,15 @@
  "Face %s with Ward or dash": "Scudo verso %s o scatto",
  "A Time Bolt on the last pool slows one rise.": "Una Lancia del Tempo nell’ultima pozza rallenta la prossima risalita.",
  "Draw a triangle, pause 0.2 s, then go down-right and up-right.": "Disegna un triangolo, attendi 0,2 s e vai in basso a destra, poi in alto a destra.",
- "With mana to spare, a Water Bolt stiffens one limb for 1 s. Earth shatters the ice. Fire clears the mark.": "Se ti resta abbastanza mana, un dardo d’acqua irrigidisce un arto per 1 s. La terra rompe il ghiaccio. Il fuoco cancella il marchio."
+ "With mana to spare, a Water Bolt stiffens one limb for 1 s. Earth shatters the ice. Fire clears the mark.": "Se ti resta abbastanza mana, un dardo d’acqua irrigidisce un arto per 1 s. La terra rompe il ghiaccio. Il fuoco cancella il marchio.",
+ "Copied from a rival": "Copiato da un rivale",
+ "Walk around the mill or move it with a Metal Bolt.": "Aggira il mulino o spostalo con una Lancia di Metallo.",
+ "Clear the rails or walk around the mill.": "Libera i binari o aggira il mulino.",
+ "Aim at a nearby foe to topple them downwind. A facing Ward blocks the gust.": "Mira a un avversario vicino per farlo cadere. Uno scudo rivolto al vento blocca la raffica.",
+ "Mark the floor ahead. The downdraft knocks foes and flying bolts down.": "Segna il terreno davanti a te. Il vento dall’alto atterra i nemici e spinge i dardi a terra.",
+ "Dimmed! Less push, no mana drain.": "Spenta! Meno spinta, mana intatto.",
+ "Vortex! Ward or sidestep.": "Vortice! Alza lo scudo o schiva.",
+ "Open! Hit the lamp with a Water Bolt.": "Aperta! Lancia d’Acqua sulla lampada.",
+ "Cracked! One more Earth Bolt.": "Crepa! Un’altra Lancia di Terra.",
+ "Two Earth Bolts at the lamp, then Water.": "Due Lance di Terra sulla lampada, poi Acqua."
 }

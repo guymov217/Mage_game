@@ -901,5 +901,15 @@
  "Face %s with Ward or dash": "Kalkanı %s yönüne tut veya atıl",
  "A Time Bolt on the last pool slows one rise.": "Son havuza atılan Zaman Mızrağı balinanın bir sonraki çıkışını yavaşlatır.",
  "Draw a triangle, pause 0.2 s, then go down-right and up-right.": "Üçgen çiz, 0,2 sn dur, sonra sağ alta ve sağ üste doğru çiz.",
- "With mana to spare, a Water Bolt stiffens one limb for 1 s. Earth shatters the ice. Fire clears the mark.": "Yeterli manan varsa su oku bir kolu veya bacağı 1 sn yavaşlatır. Toprak buzu kırar. Ateş işareti siler."
+ "With mana to spare, a Water Bolt stiffens one limb for 1 s. Earth shatters the ice. Fire clears the mark.": "Yeterli manan varsa su oku bir kolu veya bacağı 1 sn yavaşlatır. Toprak buzu kırar. Ateş işareti siler.",
+ "Copied from a rival": "Rakipten öğrenildi",
+ "Walk around the mill or move it with a Metal Bolt.": "Değirmenin etrafından dolaş veya Metal Mızrağı ile onu kaydır.",
+ "Clear the rails or walk around the mill.": "Rayları boşalt veya değirmenin etrafından dolaş.",
+ "Aim at a nearby foe to topple them downwind. A facing Ward blocks the gust.": "Yakındaki rakibi rüzgârla devirmek için ona nişan al. Rüzgâra dönük kalkan esintiyi keser.",
+ "Mark the floor ahead. The downdraft knocks foes and flying bolts down.": "Önündeki zemini işaretle. Yukarıdan esen rüzgâr rakipleri devirir ve büyü mermilerini yere indirir.",
+ "Dimmed! Less push, no mana drain.": "Söndü! Daha az iter, mana emmez.",
+ "Vortex! Ward or sidestep.": "Girdap! Kalkanı kaldır veya yana kaç.",
+ "Open! Hit the lamp with a Water Bolt.": "Açıldı! Feneri Su Mızrağı ile vur.",
+ "Cracked! One more Earth Bolt.": "Çatladı! Bir Toprak Mızrağı daha.",
+ "Two Earth Bolts at the lamp, then Water.": "Fenere iki Toprak Mızrağı, ardından Su."
 }

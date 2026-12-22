@@ -901,5 +901,15 @@
  "Face %s with Ward or dash": "%s に結界を向けるかダッシュ",
  "A Time Bolt on the last pool slows one rise.": "最後の池に時間の魔弾を撃つと、次の浮上が遅くなる。",
  "Draw a triangle, pause 0.2 s, then go down-right and up-right.": "三角形を描き、0.2秒止めてから右下、右上の順に動かそう。",
- "With mana to spare, a Water Bolt stiffens one limb for 1 s. Earth shatters the ice. Fire clears the mark.": "マナに余裕があれば、水の弾で片腕か片脚が1秒間こわばる。土で氷を砕き、火で印を消せる。"
+ "With mana to spare, a Water Bolt stiffens one limb for 1 s. Earth shatters the ice. Fire clears the mark.": "マナに余裕があれば、水の弾で片腕か片脚が1秒間こわばる。土で氷を砕き、火で印を消せる。",
+ "Copied from a rival": "対戦相手から習得",
+ "Walk around the mill or move it with a Metal Bolt.": "水車を回り込むか、金属の魔弾で動かそう。",
+ "Clear the rails or walk around the mill.": "レールの上を空けるか、水車を回り込もう。",
+ "Aim at a nearby foe to topple them downwind. A facing Ward blocks the gust.": "近くの相手を狙い、突風で風下へ倒す。風に向けて結界を張ると防げる。",
+ "Mark the floor ahead. The downdraft knocks foes and flying bolts down.": "前方の地面に印をつける。下降気流が相手を倒し、飛んでいる魔弾を地面に落とす。",
+ "Dimmed! Less push, no mana drain.": "鎮火！押す力が弱まり、マナ吸収も止まる。",
+ "Vortex! Ward or sidestep.": "渦だ！結界を張るか横に避けよう。",
+ "Open! Hit the lamp with a Water Bolt.": "開いた！ランプに水の魔弾を当てよう。",
+ "Cracked! One more Earth Bolt.": "ひびが入った！大地の魔弾をもう一発。",
+ "Two Earth Bolts at the lamp, then Water.": "ランプに大地の魔弾を二発、次に水を。"
 }

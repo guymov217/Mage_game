@@ -369,6 +369,10 @@ static func bolt_hint(choices: Array) -> String:
 			return Loc.t("Aim at the ground beside a runner to pull them into a whirlpool.")
 		"X+wave":
 			return Loc.t("Aim ahead of a runner. Water drops from above after a short delay.")
+		"spiral+X":
+			return Loc.t("Aim at a nearby foe to topple them downwind. A facing Ward blocks the gust.")
+		"X+spiral":
+			return Loc.t("Mark the floor ahead. The downdraft knocks foes and flying bolts down.")
 		"three_arcs+hourglass":
 			return Loc.t("Hit a foe near a wall. The echo strikes back from behind.")
 		"hourglass+three_arcs":
@@ -409,7 +413,7 @@ func _aim_guide(ev: CastEvent) -> void:
 	if tip.is_empty() or not (control or Trial.Tides.matches(ev) or Trial.GateBeast.matches(ev) \
 			or Trial.Resonance.matches(ev) or Trial.Wire.eligible(_match, ev) or Trial.Kiln.accepts(ev) \
 			or Trial.Machine.matches(ev) or Trial.Spring.matches(ev) or Trial.Trawl.matches(ev) \
-			or Trial.Palm.matches(ev) or Trial.Storm.matches(ev)):
+			or Trial.Palm.matches(ev) or Trial.Storm.matches(ev) or Trial.Pressure.matches(ev)):
 		return
 	var order := "1  %s    2  %s" % [Loc.t(s.subject.capitalize()), Loc.t(s.payload.capitalize())]
 	hud.guide_bolt(ev, order, tip)

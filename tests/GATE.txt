@@ -428,3 +428,8 @@ test_school_storm
 test_party_return
 test_ice_mark
 test_ink_hourglass
+test_rival_ink
+test_canal_mill
+test_school_pressure
+test_pressure_ledger
+test_coop_lantern

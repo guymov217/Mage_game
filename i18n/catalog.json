@@ -2851,5 +2851,36 @@
  ],
  "With mana to spare, a Water Bolt stiffens one limb for 1 s. Earth shatters the ice. Fire clears the mark.": [
   "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Copied from a rival": [
+  "scripts/ordan/book/book_view.gd",
+  "scripts/ordan/book/rival_glimpse.gd"
+ ],
+ "Walk around the mill or move it with a Metal Bolt.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Clear the rails or walk around the mill.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Aim at a nearby foe to topple them downwind. A facing Ward blocks the gust.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Mark the floor ahead. The downdraft knocks foes and flying bolts down.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Dimmed! Less push, no mana drain.": [
+  "scripts/duel/coop_lantern.gd"
+ ],
+ "Vortex! Ward or sidestep.": [
+  "scripts/duel/coop_lantern.gd"
+ ],
+ "Open! Hit the lamp with a Water Bolt.": [
+  "scripts/duel/coop_lantern.gd"
+ ],
+ "Cracked! One more Earth Bolt.": [
+  "scripts/duel/coop_lantern.gd"
+ ],
+ "Two Earth Bolts at the lamp, then Water.": [
+  "scripts/duel/coop_lantern.gd"
  ]
 }

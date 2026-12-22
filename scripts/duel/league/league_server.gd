@@ -500,7 +500,10 @@ func _phase(phase: String, round_i: int) -> void:
 	_phase_sent = ""
 	_stage_sent = ""
 	_life_changed = false
-	m.court.get_node("CastRecord").connect("resolved", _journal.bind(round_i))
+	var recorder := m.court.get_node("CastRecord")
+	recorder.connect("resolved", _journal.bind(round_i))
+	if recorder.study != null:
+		recorder.study.connect("for_seat", _ink_for_seat.bind(round_i))
 	var names := []
 	var looks := []
 	for s in players:
@@ -522,6 +525,11 @@ func _phase(phase: String, round_i: int) -> void:
 func _ice(cell: Vector2i, frozen: bool, round_i: int) -> void:
 	if state == "play" and m.round_i == round_i:
 		_both({"op": "ice", "round": round_i, "cell": cell, "frozen": frozen})
+
+
+func _ink_for_seat(slot: int, page: Dictionary, round_i: int) -> void:
+	if state == "play" and m.round_i == round_i:
+		_send(slot, {"op": "journal", "ink": page, "round": round_i})
 
 
 func _journal(data: Dictionary, round_i: int) -> void:

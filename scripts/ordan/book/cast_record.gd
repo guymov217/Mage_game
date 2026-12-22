@@ -2,6 +2,7 @@ extends Node
 ## One observer per real court. The executor reports actual contact or successful placement.
 ## Never infer a hit from the reticle, a preview, an effect at its travel limit or the last spell.
 const Book = preload("res://scripts/ordan/book/grimoire.gd")
+const Rival := preload("res://scripts/ordan/book/rival_ink.gd")
 const SURFACES := ["body", "ward", "stone", "wood", "wall", "rune", "ground", "weapon"]
 
 signal entry(row: Dictionary)
@@ -9,6 +10,7 @@ signal resolved(data: Dictionary)
 
 var pending := {}
 var relay_only := false
+var study: Rival
 
 
 static func attach(c: Courtyard, casters: Array, relay := false) -> Node:
@@ -16,6 +18,7 @@ static func attach(c: Courtyard, casters: Array, relay := false) -> Node:
 	observer.relay_only = relay
 	observer.name = "CastRecord"
 	c.add_child(observer)
+	observer.study = Rival.attach(observer, c, relay)
 	var spells := c.get_node("DuelSpells") as DuelSpells
 	spells.released.connect(observer._start)
 	spells.contacted.connect(observer._contact)
@@ -30,6 +33,8 @@ func _refused(ev: CastEvent) -> void:
 
 
 func _start(ev: CastEvent, effects: Array) -> void:
+	if study != null:
+		study.release(ev, effects)
 	var s := ev.spec
 	if effects.is_empty() or s.backfire or s.quality in [RecognitionResult.Quality.CRUMBLE, RecognitionResult.Quality.BACKFIRE]:
 		_finish(ev, "")

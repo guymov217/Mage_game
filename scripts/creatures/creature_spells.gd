@@ -509,6 +509,9 @@ func _travel(s: Dictionary, dt: float) -> bool:
 
 func _pool(area: Area3D, spec: SpellSpec, p: Vector3, serial := 0) -> void:
 	if area.has_meta("lesson_target") and spec != null and director.mystery:
+		if director.activity=="canal" and spec.subject=="metal" and serial>0:
+			director.mystery.pull_mill(area,spec,serial)
+			return
 		director.mystery.hit(area.get_meta("lesson_target"), spec)
 		return
 	if area.has_meta("root_owner") and spec != null:

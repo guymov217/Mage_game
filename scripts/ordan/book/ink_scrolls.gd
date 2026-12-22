@@ -3,6 +3,7 @@ extends Control
 const Course := preload("res://scripts/ordan/hub/academy_course.gd")
 const SAVE := "academy_ink_v2_scrolls"
 const League := preload("res://scripts/duel/league/league_store.gd")
+const STUDY := "academy_rival_glyphs_v1"
 const PROMOTIONS := "academy_rank_scrolls_v1"
 const PAGES := [
 	["animation", "levitation", "sound"], ["nature", "life", "alchemy"],
@@ -34,6 +35,26 @@ var clock := 0.0
 var active := false
 var decoded := false
 var failed := false
+
+
+## A copied glyph is available for study. It neither signs a scroll
+## nor counts as a new hit, a completed chapter or a mastery upgrade.
+static func copied(id: String) -> bool:
+	var log: Variant = Save.get_value(STUDY, {})
+	return log is Dictionary and is_same(log.get(id), true) and not Grammar.school(id).is_empty()
+
+
+static func learn(id: String) -> bool:
+	if Grammar.school(id).is_empty() or copied(id):
+		return false
+	var log := {}
+	for glyph: String in GlyphShapes.all_symbols():
+		var school := GlyphBank.school_of(glyph)
+		if not school.is_empty() and copied(school):
+			log[school] = true
+	log[id] = true
+	Save.set_value(STUDY, log, true)
+	return true
 
 
 static func earned(chapter: int) -> bool:
@@ -85,7 +106,7 @@ static func promote(before: Dictionary, after: Dictionary, pairs: bool) -> Array
 			if earned(chapter):
 				continue
 			for id: String in PAGES[chapter]:
-				if not rewards.values().has(id):
+				if not rewards.values().has(id) and not copied(id):
 					rewards[rank] = id
 					issued.append(id)
 					break
@@ -102,7 +123,7 @@ static func available(chapter: int) -> Array:
 	if earned(chapter):
 		return PAGES[chapter]
 	var bonus := prizes().values()
-	return PAGES[chapter].filter(func(id: String) -> bool: return id in bonus)
+	return PAGES[chapter].filter(func(id: String) -> bool: return id in bonus or copied(id))
 
 
 static func record() -> Dictionary:

@@ -62,6 +62,7 @@ class Ledger extends RefCounted:
 	var by_id := {}
 	var _tickets := {}
 	var _bodies := {}
+	var _fronts := {}
 	var impacts := {}
 	var reactions := {}
 	var clock := 0.0
@@ -177,7 +178,14 @@ class Ledger extends RefCounted:
 		var route := "standard"
 		if Lab.takes(ev.spec):
 			route = "lab"
-			if Lab.Tides.matches(ev):
+			if Lab.Pressure.matches(ev):
+				var front := lab.pressure
+				if is_instance_valid(front) and front.stage in ["gust","warning"] and Lab.Wire.paid(m, ev) and front.source == test and front.foe == foe \
+						and is_same(ev.get_meta(&"pressure_cast",-1), lab.serial) and is_same(front.last.get("cast"), lab.serial) \
+						and front.last.get("school") == ev.spec.subject and not by_id.has(lab.serial):
+					id = lab.serial
+					_fronts[id] = front.last
+			elif Lab.Tides.matches(ev):
 				_reserve(ev, m, &"tide_cast", lab.tide, &"jet", "water")
 			elif Lab.GateBeast.matches(ev):
 				_reserve(ev, m, &"beast_ticket", lab.beast, &"bite", "beasts")
@@ -250,7 +258,7 @@ class Ledger extends RefCounted:
 	# Count at most one first contact per exact attack, even when it
 	# splinters. Do not assign collateral or mood effects to a direct hit.
 	func _contact(p: SolidPieces.Piece, info: Dictionary) -> void:
-		if p.caster != test or p.form != "bolt" or not info.get("first", false) or impacts.has(p.cast):
+		if p.caster != test or p.form != "bolt" or not info.get("first", false) or impacts.has(p.cast) or _fronts.has(p.cast):
 			return
 		if _tickets.has(p.cast) and not _observe(p.cast, p):
 			return
@@ -267,7 +275,26 @@ class Ledger extends RefCounted:
 	func _reaction(id: String, _at: Vector3, _amount: float) -> void:
 		reactions[id] = int(reactions.get(id, 0)) + 1
 
+	# Pressure is a travelling cone or a timed column, not a projectile.
+	# Its paid serial identifies the field even on a miss. Only the exact
+	# HitQueue receipt can identify a direct blow. A dropped Bolt or loose
+	# pebble contributes neither a body nor a second hit to this spell.
+	func _pressure_contacts() -> void:
+		for serial: int in _fronts:
+			var row: Dictionary = _fronts[serial]
+			var ev := by_id.get(serial) as CastEvent
+			if ev == null or not is_same(ev.get_meta(&"pressure_cast",-1), serial) or not is_same(row.cast, serial):
+				continue
+			var strike := row.event as HitEvent
+			if row.result == "ward" and strike == null:
+				impacts[serial] = {"target":false, "guarded":true, "surface":"ward"}
+			elif strike != null and row.hits == 1 and strike.caster_id == 0 and strike.school == ev.spec.subject \
+					and strike.get_meta(&"school_trial",false) and is_same(strike.get_meta(&"pressure_cast",-1), serial):
+				impacts[serial] = {"target":true, "guarded":false, "surface":"pressure",
+					"impulse":strike.momentum(), "speed":strike.velocity.length()}
+
 	func report(left: DuelBot) -> Dictionary:
+		_pressure_contacts()
 		var paid := []
 		var misses := {}
 		var body := 0
