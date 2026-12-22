@@ -363,6 +363,8 @@ static func bolt_hint(choices: Array) -> String:
 			return Loc.t("Catch an incoming bolt. If none comes, the beast rushes in to bite.")
 		"C+X":
 			return Loc.t("Hit the floor, then drag the well with your aim. Jump to escape.")
+		"X+C":
+			return Loc.t("Hit the floor to pin the wand arm. Step away or swap hands with J.")
 		"wave+X":
 			return Loc.t("Aim at the ground beside a runner to pull them into a whirlpool.")
 		"X+wave":
@@ -402,7 +404,8 @@ func _aim_guide(ev: CastEvent) -> void:
 		and not ev.result.echo and not Grammar.extras(s).get("echo", false)
 	if tip.is_empty() or not (control or Trial.Tides.matches(ev) or Trial.GateBeast.matches(ev) \
 			or Trial.Resonance.matches(ev) or Trial.Wire.eligible(_match, ev) or Trial.Kiln.accepts(ev) \
-			or Trial.Machine.matches(ev) or Trial.Spring.matches(ev) or Trial.Trawl.matches(ev)):
+			or Trial.Machine.matches(ev) or Trial.Spring.matches(ev) or Trial.Trawl.matches(ev) \
+			or Trial.Palm.matches(ev)):
 		return
 	var order := "1  %s    2  %s" % [Loc.t(s.subject.capitalize()), Loc.t(s.payload.capitalize())]
 	hud.guide_bolt(ev, order, tip)

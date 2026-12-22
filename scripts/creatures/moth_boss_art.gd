@@ -18,6 +18,8 @@ const HOT := Color("f16645")
 const PINK := Color("f78693")
 const STEEL := Color("a5c8e8")
 const COBALT := Color("477adb")
+const MINT := Color("7dff9a")
+const GHOST := Color("60dcca")
 const PAINT := """
 shader_type spatial;
 render_mode specular_disabled;
@@ -127,7 +129,51 @@ static func cells(a: Creature) -> Array:
 	_moves(a,out)
 	if not a.memory.magnet_axis.is_zero_approx() and a.age<a.memory.magnet_until:
 		_magnets(a,out,a.memory.magnet_axis)
+	if not a.memory.shade.is_empty() and a.age<a.memory.shade.until:
+		_shade(a,out)
 	return out
+
+
+## A bone-white thorax and paired ribs on the mosaic. The same silhouette
+## folds up and sprouts antennae and green wings as the spell takes hold.
+static func _shade(a: Creature, out: Array) -> void:
+	var g: Dictionary = a.memory.shade
+	var t := a.age-float(g.start)
+	var up := smoothstep(0.0,0.56,t) if g.serial>0 else 0.0
+	var scale := 0.82+0.18*smoothstep(0.0,0.35,float(g.until)-a.age)
+	var power := (1.62+0.24*sin(4.7*t))*smoothstep(0.0,0.28,float(g.until)-a.age)
+	var front: Vector3 = (a.director.player()-g.point).slide(U).normalized()
+	if front.is_zero_approx():
+		front = Z
+	var pose := Basis(U.cross(front),U,front)*Basis(X,-1.46*(1.0-up))
+	var base := Transform3D(pose.scaled_local(Vector3.ONE*scale),g.point)
+	_box(out,base.origin,Vector3(0.098,0.52,0.108)*scale,IVORY,power,pose)
+	for s: float in [-1.0,1.0]:
+		var flap := s*(0.09+up*0.79*sin(t*19.6))
+		var fan := base.rotated_local(U,flap)
+		var end := fan*Vector3(s*0.62,0.34,0)
+		var lower := fan*Vector3(s*0.41,-0.32,0)
+		var root := fan*Vector3(0,0.10,0)
+		var elbow := fan*Vector3(s*0.44,0.0,0)
+		_bar(out,root,end,0.071,MINT,power)
+		_bar(out,root,lower,0.056,MINT,power)
+		_bar(out,root,elbow,0.046,IVORY,power)
+		_bar(out,end,elbow,0.064,GHOST,power)
+		_bar(out,elbow,lower,0.044,GHOST,power)
+		_bar(out,base*Vector3(0,0.21,0),base*Vector3(s*0.17,0.40,0),0.032,IVORY,power)
+		if up>0:
+			_box(out,fan*Vector3(s*0.39,0.12,0),Vector3(0.12,0.13,0.09)*scale,IVORY,power,fan.basis)
+			_box(out,base*Vector3(s*0.061,0.16,0.075),Vector3.ONE*0.082,MINT,power,pose)
+		for j in 4:
+			var f := fposmod(t*1.44+0.25*j+0.12*s,1.0)
+			var p := elbow+X*0.13*s*sin(PI*f)+U*f*(0.44-up*1.09)
+			_box(out,p,Vector3.ONE*0.065*(1.0-f),MINT,power)
+	if g.serial>0:
+		var hunter: Dictionary = a.memory.moths[a.memory.chaser]
+		var from: Vector3 = hunter.body.global_position
+		for i in 7:
+			var f := fposmod(t*1.5+i/7.0,1.0)
+			_box(out,from.lerp(g.point,f)+U*0.15*sin(PI*f),Vector3.ONE*0.045,GHOST,power)
 
 
 ## Two little horseshoes clamp the brass cheeks. Iron filings race from

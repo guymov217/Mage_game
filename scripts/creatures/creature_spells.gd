@@ -497,6 +497,8 @@ func _travel(s: Dictionary, dt: float) -> bool:
 		return false
 	if fx:
 		fx.strike(p, face, SpellPresenter.surface_of(body))
+	if not enemy and s.school=="necromancy" and director.yard.name=="MothHall" and normal.y>0.65:
+		director.Boss.Mother.on_floor(director,body,p,s.id)
 	_cover(body, p, direction, s.school, s.power)
 	if s.school in SOLID or s.school in FLUID:
 		_scatter(s.school, p, normal)

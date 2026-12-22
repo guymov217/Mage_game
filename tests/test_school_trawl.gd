@@ -194,7 +194,8 @@ func test_warning_hand_and_order_advice() -> void:
 	for lang: Array in Loc.LANGS:
 		Loc.apply(lang[0])
 		var text := Picker.bolt_hint(["C","X"])
-		t.check(not text.is_empty() and Picker.bolt_hint(["X","C"]) == "","directional hint " + str(lang[0]))
+		var reverse := Picker.bolt_hint(["X","C"])
+		t.check(not text.is_empty() and not reverse.is_empty() and reverse != text,"directional hint " + str(lang[0]))
 		var width := HubFonts.face(true).get_string_size(Loc.t("Bolt") + "   ·   " + text,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
 		t.check(width <= 888,"fits aim guide " + str(lang[0]))
 	Loc.apply(old)

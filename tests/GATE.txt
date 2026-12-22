@@ -415,3 +415,5 @@ test_tower_lesson
 test_school_trawl
 test_party_crab
 test_guest_precision
+test_moth_shade
+test_school_palm

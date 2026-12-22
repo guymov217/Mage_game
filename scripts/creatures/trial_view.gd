@@ -904,6 +904,8 @@ func _paint() -> void:
 			hints = ["ice","earth","sound"]
 		elif _mother():
 			hints = ["earth","water","air"]
+			if not _mother().memory.shade.is_empty():
+				hints[2] = "necromancy"
 		elif _whale():
 			# Keep the pool and breach glyphs in place, even mid-stroke.
 			hints = ["ice","earth",shower.get("school","fire")]
@@ -1725,6 +1727,11 @@ func _chapter_ui(size: Vector2, shower: Dictionary) -> void:
 			var at := Vector2(252+i*26,137)
 			var tint := GOLD if i<m.pane else Color("41536b")
 			_ui.draw_colored_polygon([at+Vector2.UP*10,at+Vector2.RIGHT*7,at+Vector2.DOWN*10,at+Vector2.LEFT*7],tint)
+		if not m.shade.is_empty() and a.age<m.shade.until:
+			var tip := Loc.t("Awaken the bones with a Necromancy Bolt.") if m.shade.serial==0 else Loc.t("Necromancy")
+			_ui.draw_rect(Rect2(28,161,330,34),INK)
+			_label(tip,Vector2(33,184),17,MINT,262)
+			_label("%.1f s" % (m.shade.until-a.age),Vector2(296,184),17,GOLD,59)
 	elif _whale():
 		var a := _whale()
 		var m := a.memory

@@ -15,6 +15,10 @@ const MAGNET_MPS := 1.0
 const METAL_DENT := 0.8
 const CARRIER_GAIN := 2.7
 const CARRIER_ACCEL := 7.1
+# docs/bestiary/moth_mother.md §5. One fallen hunter leaves bones, and a
+# second, aimed Necromancy Bolt can draw one living hunter off the wand.
+const SHADE_S := 8.0
+const BONES_M := 0.84
 const DATA := "res://data/creatures/bestiary/moth_mother.json"
 static var _cfg := {}
 
@@ -46,7 +50,7 @@ static func enter(a: Creature) -> void:
 		"moths":{},"biter":"","bite_at":0.0,"drawing_time":0.0,"stroke":null,
 		"sipper":"","sip_at":0.0,"sips":0,"charged":null,"next_dart":0.0,
 		"next_draw":0.0,"vines_until":0.0,
-		"magnet_until":0.0,"magnet_axis":Vector3.ZERO,
+		"magnet_until":0.0,"magnet_axis":Vector3.ZERO,"shade":{},"chaser":"",
 		"rekindle_at":INF,"rekindle_stop":0.0,"kindling":0},true)
 	# Free the display hinges without deleting the bodies from the rig.
 	# Its post-animation pass continues to pose each mesh on its rigid body.
@@ -120,12 +124,14 @@ static func _count(a: Creature, role: String) -> int:
 	return n
 
 
-static func _select(a: Creature, role: String, target: Vector3, reach: float = INF) -> String:
+static func _select(a: Creature, role: String, target: Vector3, reach: float = INF, wand := false) -> String:
 	var best := ""
 	for bug: Dictionary in a.memory.moths.values():
 		if bug.role!=role or a.age<bug.stun or bug.body.severed or bug.body.alive_count<=0:
 			continue
 		if bug.id in [a.memory.diver,a.memory.sipper,a.memory.biter]:
+			continue
+		if wand and bug.id==a.memory.chaser:
 			continue
 		var at: Vector3 = bug.body.global_position
 		var distance := target.distance_to(at)
@@ -322,13 +328,112 @@ static func _metal_bolt(a: Creature) -> bool:
 		and not s.backfire and s.quality==RecognitionResult.Quality.CLEAN
 
 
+## The hunter's body can be entirely chipped away. Its last scales fall
+## straight down to the real mosaic, never through a desk, wall or roof.
+static func _bones(a: Creature, id: String, at: Vector3) -> void:
+	var m := a.memory
+	if not m.shade.is_empty() and a.age<m.shade.until:
+		return
+	var ev: CastEvent = a.director.projectiles.event_for(a.last_spell_id)
+	if ev==null or ev.caster!=a.director.wizard or ev.mana_before<=ev.mana_after:
+		return
+	var ground: Dictionary = a.director.projectiles._ray(at+UP*0.04,at.slide(UP)-UP*1.0)
+	if ground.is_empty() or not _floor(a.director,ground.collider) or ground.normal.y<0.8:
+		return
+	var p: Vector3 = ground.position
+	m.chaser = ""
+	m.shade = {"id":id,"source":a.last_spell_id,"serial":0,"base":p,"point":p+UP*0.14,
+		"until":a.age+SHADE_S,"start":a.age,"bump":-1.0}
+	a.director.flash(p+UP*0.09,Art.MINT,0.34)
+
+
+static func _floor(d, body: Object) -> bool:
+	return is_instance_valid(body) and (body==d.yard.floor_body or body.get_meta("tag","")=="floor")
+
+
+## Only an actual clean, single player shot into the marked patch counts.
+## A missed shot cannot be reclaimed later by an echo or a secondary hit.
+static func on_floor(d, body: Object, p: Vector3, serial: int) -> void:
+	if not _floor(d,body):
+		return
+	for a: Creature in d.active:
+		if a.alive and a.memory.has("mother"):
+			_awaken(a,p,serial)
+			return
+
+
+static func _awaken(a: Creature, p: Vector3, serial: int) -> void:
+	var m := a.memory
+	var g: Dictionary = m.shade
+	if g.is_empty() or serial<=g.source or g.serial!=0 or a.age>=g.until or a.age<m.quiet_until or p.distance_to(g.base)>BONES_M:
+		return
+	var ev: CastEvent = a.director.projectiles.event_for(serial)
+	if ev==null or ev.caster!=a.director.wizard or ev.spec==null or ev.mana_before<=ev.mana_after:
+		return
+	var s := ev.spec
+	if s.subject!="necromancy" or s.form!="bolt" or s.payload!="" or s.copies!=1 or s.backfire \
+			or s.quality!=RecognitionResult.Quality.CLEAN or Grammar.extras(s).get("echo",false):
+		return
+	var contact := p+UP*0.07
+	if not a.director.projectiles._ray(contact,g.point).is_empty():
+		return
+	var hunter := _select(a,"hunter",g.point)
+	if hunter=="":
+		return
+	m.chaser = hunter
+	g.serial = serial
+	g.start = a.age
+	g.until = a.age+SHADE_S
+	a.director.flash(g.point,Art.MINT,0.49)
+
+
+## The ghost flutters above its bones. The real rigid body pursues it.
+## Never steal a committed dive, a bearer, or a second hunter on death.
+static func _shade(a: Creature) -> void:
+	var m := a.memory
+	var g: Dictionary = m.shade
+	if g.is_empty():
+		return
+	if a.age>=g.until:
+		g.clear()
+		m.chaser = ""
+		return
+	if m.chaser=="":
+		return
+	var bug: Dictionary = m.moths[m.chaser]
+	var body: VoxelPart = bug.body
+	var time := a.age-float(g.start)
+	var rise := smoothstep(0.0,0.82,time)
+	var offset := Vector3(0.82*sin(time*2.6),1.7+0.42*sin(time*4.2),0.57*sin(time*5.2))
+	var next: Vector3 = g.base+UP*0.14+offset*rise
+	if bug.role!="hunter" or body.severed or body.alive_count<=0 or m.diver==bug.id \
+			or a.age<bug.stun or a.age<m.quiet_until \
+			or not a.director.projectiles._ray(g.point,next).is_empty() \
+			or not a.director.projectiles._ray(body.global_position,next).is_empty():
+		g.clear()
+		m.chaser = ""
+		return
+	g.point = next
+	if time>0.65 and a.age>=g.bump and body.global_position.distance_to(next)<0.53:
+		g.bump = a.age+1.4
+		var away := (body.global_position-next).slide(UP).normalized()
+		body.apply_central_impulse((UP*2.1+away*1.8)*body.mass)
+		a.director.flash(next,Art.MINT,0.22)
+
+
 static func hit(a: Creature, school: String, form: String, power: float, at: Vector3, payload: String) -> void:
 	var m := a.memory
 	if not _once(a,form):
 		return
 	var spells := [school,payload]
 	if m.moths.has(a.last_part):
-		_wing_hit(a,m.moths[a.last_part],spells,power)
+		var bug: Dictionary = m.moths[a.last_part]
+		var hunter: bool = bug.role=="hunter"
+		if bug.role=="dead" and school=="necromancy" and m.shade.get("id","")==bug.id:
+			_awaken(a,at,a.last_spell_id)
+		_wing_hit(a,bug,spells,power)
+		if hunter and bug.role=="dead":
+			_bones(a,bug.id,at)
 		return
 	if a.last_part not in FRAME:
 		return
@@ -589,7 +694,7 @@ static func _feast(a: Creature, dt: float) -> void:
 	var tip := _tip(a)
 	var spec: Dictionary = _cfg.attacks.line_feast
 	if m.biter=="":
-		m.biter = _select(a,"hunter",tip,float(spec.range_m[1]))
+		m.biter = _select(a,"hunter",tip,float(spec.range_m[1]),true)
 		if m.biter=="" or m.biter==m.diver:
 			m.biter = ""
 			return
@@ -631,7 +736,7 @@ static func _sip(a: Creature, _dt: float) -> void:
 	var spec: Dictionary = _cfg.attacks.orb_sip
 	var tip := _tip(a)
 	if m.sipper=="":
-		m.sipper = _select(a,"hunter",tip,float(spec.range_m[1]))
+		m.sipper = _select(a,"hunter",tip,float(spec.range_m[1]),true)
 		if m.sipper=="" or m.sipper==m.diver:
 			m.sipper = ""
 			return
@@ -809,6 +914,11 @@ static func _swarm(a: Creature, dt: float) -> void:
 					max_speed = float(_cfg.attacks.moth_dive.hit.speed_mps)
 					accel = 130.0
 					flap = 0.64
+				elif m.chaser==bug.id:
+					goal = m.shade.point
+					if a.age<m.shade.bump-1.15:
+						accel = 6.0
+						flap = 1.21
 				elif m.biter==bug.id or m.sipper==bug.id:
 					var side := dir.cross(UP)*(0.42 if int(bug.index)%2==0 else -0.42)
 					goal = _tip(a)+side+UP*0.28
@@ -841,6 +951,7 @@ static func tick(a: Creature, dt: float) -> void:
 	if m.move=="lantern_flare" and a.telegraph>0.34:
 		m.target = a.director.player()
 	_climb(a)
+	_shade(a)
 	_feast(a,dt)
 	_sip(a,dt)
 	_hazards(a)

@@ -119,7 +119,8 @@
   "scripts/ordan/hub/academy_session.gd:173",
   "scripts/ordan/hub/academy_session.gd:177",
   "scripts/ordan/hub/academy_session.gd:180",
-  "scripts/ordan/hub/hub_ui.gd:343"
+  "scripts/ordan/hub/hub_ui.gd:343",
+  "scripts/ordan/hub/tower_lesson.gd"
  ],
  "Select": [
   "scripts/ordan/hub/hub_ui.gd:343"
@@ -374,16 +375,19 @@
   "scripts/ordan/book/book_view.gd:80"
  ],
  "Practice glyph": [
-  "scripts/ordan/book/book_view.gd:87"
+  "scripts/ordan/book/book_view.gd:87",
+  "scripts/ordan/maps/academy_hub.gd"
  ],
  "Previous": [
   "scripts/ordan/book/book_view.gd:94"
  ],
  "Next": [
-  "scripts/ordan/book/book_view.gd:96"
+  "scripts/ordan/book/book_view.gd:96",
+  "scripts/ordan/hub/tower_lesson.gd"
  ],
  "Start at the red dot": [
-  "scripts/ordan/book/book_view.gd:101"
+  "scripts/ordan/book/book_view.gd:101",
+  "scripts/ordan/hub/tower_lesson.gd"
  ],
  "Trace and release for a Burst. For a Bolt, flick diagonally, release, aim and click.": [
   "scripts/ordan/book/book_view.gd:104"
@@ -415,7 +419,8 @@
   "scripts/ordan/book/book_view.gd:142"
  ],
  "Spell laboratory": [
-  "scripts/ordan/book/lab_slate.gd:84"
+  "scripts/ordan/book/lab_slate.gd:84",
+  "scripts/ordan/hub/tower_lesson.gd"
  ],
  "Free practice": [
   "scripts/ordan/book/lab_slate.gd:94"
@@ -444,7 +449,8 @@
  ],
  "right": [
   "scripts/ordan/book/spell_lab.gd:276",
-  "scripts/ordan/book/spell_lab.gd:291"
+  "scripts/ordan/book/spell_lab.gd:291",
+  "scripts/ordan/hub/tower_lesson.gd"
  ],
  "left": [
   "scripts/ordan/book/spell_lab.gd:276",
@@ -452,7 +458,8 @@
   "scripts/ordan/hub/academy_session.gd:87",
   "scripts/ordan/hub/academy_session.gd:90",
   "scripts/ordan/hub/academy_session.gd:568",
-  "scripts/ordan/hub/academy_session.gd:636"
+  "scripts/ordan/hub/academy_session.gd:636",
+  "scripts/ordan/hub/tower_lesson.gd"
  ],
  "Aim now. Click the %s mouse button to fire.": [
   "scripts/ordan/book/spell_lab.gd:278"
@@ -593,7 +600,8 @@
   "scripts/ordan/book/lab_slate.gd:11"
  ],
  "Lesson complete": [
-  "scripts/ordan/book/lab_slate.gd:11"
+  "scripts/ordan/book/lab_slate.gd:11",
+  "scripts/ordan/hub/tower_lesson.gd"
  ],
  "Wizard": [
   "scripts/ordan/book/lab_slate.gd:12"
@@ -1125,7 +1133,8 @@
   "scripts/duel/school_picker.gd"
  ],
  "Necromancy": [
-  "scripts/duel/school_picker.gd"
+  "scripts/duel/school_picker.gd",
+  "scripts/creatures/trial_view.gd"
  ],
  "Life": [
   "scripts/duel/school_picker.gd"
@@ -1395,7 +1404,8 @@
   "scripts/ordan/hub/study_group.gd"
  ],
  "Try again": [
-  "scripts/ordan/hub/study_group.gd"
+  "scripts/ordan/hub/study_group.gd",
+  "scripts/ordan/hub/tower_lesson.gd"
  ],
  "Next class": [
   "scripts/ordan/hub/study_group.gd"
@@ -1417,7 +1427,8 @@
   "scripts/ordan/hub/academy_journal.gd"
  ],
  "Completed": [
-  "scripts/ordan/hub/academy_journal.gd"
+  "scripts/ordan/hub/academy_journal.gd",
+  "scripts/ordan/hub/tower_lesson.gd"
  ],
  "Spring Pea": [
   "scripts/creatures/garden_visitors.gd"
@@ -1735,7 +1746,8 @@
  ],
  "Awaken the bones with a Necromancy Bolt.": [
   "scripts/creatures/ink_puzzle.gd",
-  "scripts/ordan/hub/travel_screen.gd"
+  "scripts/ordan/hub/travel_screen.gd",
+  "scripts/creatures/trial_view.gd"
  ],
  "Give the bird wings with a Life Bolt.": [
   "scripts/creatures/ink_puzzle.gd"
@@ -2174,13 +2186,15 @@
   "scripts/ordan/book/ink_scrolls.gd"
  ],
  "Hold the %s mouse button and copy the glyph in one stroke.": [
-  "scripts/ordan/book/ink_scrolls.gd"
+  "scripts/ordan/book/ink_scrolls.gd",
+  "scripts/ordan/hub/tower_lesson.gd"
  ],
  "Complete this chapter to open its scrolls.": [
   "scripts/ordan/book/ink_scrolls.gd"
  ],
  "Counter glyph": [
-  "scripts/ordan/book/ink_scrolls.gd"
+  "scripts/ordan/book/ink_scrolls.gd",
+  "scripts/ordan/hub/tower_lesson.gd"
  ],
  "Wake the rubble": [
   "scripts/ordan/book/ink_scrolls.gd"
@@ -2780,5 +2794,8 @@
  ],
  "Crab shuffle": [
   "scripts/duel/party_view.gd"
+ ],
+ "Hit the floor to pin the wand arm. Step away or swap hands with J.": [
+  "scripts/duel/school_picker.gd"
  ]
 }
