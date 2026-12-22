@@ -1,6 +1,7 @@
 extends Node
 ## Unrestricted single-player court. Training equipment is local to the room.
 const TARGETS := ["body", "wand", "item"]
+const Slate := preload("res://scripts/ordan/book/lab_slate.gd")
 var court: Courtyard
 var index := 0
 var ward: DuelWard
@@ -61,7 +62,7 @@ func _enable_forms() -> void:
 		preload("res://scripts/duel/school_tether.gd").attach(court)
 		preload("res://scripts/duel/school_orbit.gd").attach(court)
 		if not court.headless:
-			var slate := preload("res://scripts/ordan/book/lab_slate.gd").new()
+			var slate := Slate.new()
 			slate.practice = court
 			court.hud.add_child(slate)
 		_status = ""
@@ -164,10 +165,13 @@ func _process(_dt: float) -> void:
 	var f: Fighter = court.wizards[0].f
 	var ci := court.caster
 	var phase := ci.state() if f.alive else "over"
+	var mark_slot := -1
 	if f.alive and f.state in ["down", "rising"]:
 		phase = f.state
 	elif is_instance_valid(_marks) and _marks.armed() and phase not in ["charged","over"]:
-		phase = "water_marked" if _marks.active_stamp().dart.school == "water" else "marked"
+		var school: String = _marks.active_stamp().dart.school
+		mark_slot = Slate.mark_slot(school)
+		phase = school + "_marked"
 	if phase == _status and _last_swap == ci.swap_buttons and _language == Loc.code():
 		return
 	_status = phase
@@ -176,10 +180,8 @@ func _process(_dt: float) -> void:
 	var controls := pen_controls(ci.swap_buttons)
 	var line := "M   %s      ~   %s      ·      ↖   %s" % [Loc.t("Fire"), Loc.t("Water"), Loc.t("Bolt")]
 	match phase:
-		"water_marked":
-			line = Loc.t("Hit the wet mark with one Bolt. Fire clears it.")
-		"marked":
-			line = Loc.t("Hit the mark with a single Bolt. Water releases steam.")
+		"fire_marked", "water_marked", "air_marked", "telekinesis_marked":
+			line = Slate.mark_hint(mark_slot, true)
 		"down":
 			line = Loc.t("Recovering…")
 		"rising":

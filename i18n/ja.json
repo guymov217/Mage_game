@@ -875,5 +875,12 @@
  "Draw M and keep holding. You can pause to charge. Go up a little, hook back toward your wizard and release.": "Mを描いて押したままにします。途中で止めるとためられます。少し上に引き、自分の魔法使いの方へ折り返して離します。",
  "Draw glyph": "描く",
  "Pause after Sound. Circle it to crack limbs.": "音を描いて一時停止。丸で囲むと手足にひびが入る。",
- "Aim an Earth Bolt at a glowing arm or boot.": "光る腕かブーツを大地の魔弾で狙おう。"
+ "Aim an Earth Bolt at a glowing arm or boot.": "光る腕かブーツを大地の魔弾で狙おう。",
+ "Draw a clockwise spiral, pause 0.2 s, then go down-right and up-right.": "時計回りに渦巻きを描き、0.2秒止めて、右下、右上の順に線を引こう。",
+ "Draw C, pause 0.2 s, then go down-right and up-right.": "Cを描き、0.2秒止めて、右下、右上の順に線を引こう。",
+ "Hit the mark with one basic Bolt.": "刻印に基本の魔弾を一発当てよう。",
+ "A gust blows out from the surface and clears nearby steam. An Earth Bolt disarms the mark.": "刻印のある面から突風が吹き、周囲の蒸気を払う。大地の魔弾を当てると刻印を解除できる。",
+ "The target flies in the direction of your shot.": "標的が魔弾の進む方向に吹き飛ぶ。",
+ "Hit the floor, then drag the well with your aim. Jump to escape.": "床に当てたら照準を動かして重力の渦を引こう。ジャンプで脱出できる。",
+ "Crab shuffle": "カニ歩き"
 }

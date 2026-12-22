@@ -1,8 +1,9 @@
 extends Node
-## Fire and Water inscriptions. Only the free practice court
+## Elemental and directional inscriptions. Only the free practice court
 ## and the offline School Lab opt in. A sigil is an inert swept dart. The
 ## normal contact solver handles every damaging shot, including its Ward.
-const SCHOOLS := ["fire", "water"]
+const SpellMix := preload("res://scripts/spells/spell_mix.gd")
+const SCHOOLS := ["fire", "water", "air", "telekinesis"]
 const NAME := "SchoolMarks"
 const RECENT_LIMIT := 32
 var court: Courtyard
@@ -27,6 +28,7 @@ class Stamp:
 	var radius := 0.0
 	var remaining := 0.0
 	var hold := 0.0
+	var pressed := 0.0
 	var strength := 0.0
 	var power := 0.0
 	var added_wet := 0.0
@@ -61,6 +63,7 @@ static func attach(c: Courtyard) -> Node:
 	c.casting.set_meta(&"mark_gate", marks.allowed)
 	(c.get_node("DuelSpells") as DuelSpells).released.connect(marks._released)
 	c.matter.surface.reaction.connect(marks._on_prop_reaction)
+	c.hits.landed.connect(marks._on_blow)
 	return marks
 
 
@@ -324,6 +327,53 @@ func _defended(s: Stamp, dt: float) -> bool:
 	return true
 
 
+# Match the travelling cloud, not the prop that created it. Its normal
+# tick retires both the obscurer and its VFX on the next matter step.
+func _gust(at: Vector3, power: float) -> void:
+	var reach := 1.0 + 1.5 * clampf(power, 0.0, 1.0)
+	for cloud: Dictionary in court.matter.clouds:
+		if cloud.kind == "steam" and at.distance_to(cloud.centre) <= reach + float(cloud.radius):
+			cloud.t = cloud.life
+			cloud.density = 0.0
+	for child in court.get_node("DuelSpells").get_children():
+		if child is SpellMix:
+			child.disperse_cloud(at, reach)
+
+
+func _on_blow(ev: HitEvent, f: Fighter, _part: VoxelPart, _res: Dictionary) -> void:
+	if stamps.is_empty() or ev.school not in ["earth", "arcane"]:
+		return
+	# Hits elsewhere on the robe also let a teammate clear a mark.
+	for i in range(stamps.size() - 1, -1, -1):
+		var s := stamps[i]
+		if s.target == f and _counters(s, ev.school):
+			_remove(s, ev.school)
+
+
+static func _counters(s: Stamp, school: String) -> bool:
+	return (s.dart.school == "air" and school == "earth") \
+		or (s.dart.school == "telekinesis" and school == "arcane")
+
+
+# Only the inscribed side can be smothered. A nearby wall behind the
+# wizard cannot clear a mark on their front. Interruptions break the hold.
+func _stone_cover(s: Stamp, dt: float) -> bool:
+	if s.dart.school != "air" or not s.target is Fighter:
+		return false
+	var pos := s.point()
+	var ray := PhysicsRayQueryParameters3D.create(pos, pos + s.outward() * 0.09, VoxelPart.LAYER_WORLD)
+	var hit := court.get_world_3d().direct_space_state.intersect_ray(ray)
+	if hit.is_empty():
+		s.pressed = 0.0
+		return false
+	var b := SolidPieces.breakable_of(hit.collider)
+	if (b != null and b.kind != "stone") or (b == null and not hit.collider is StaticBody3D):
+		s.pressed = 0.0
+		return false
+	s.pressed += dt
+	return s.pressed + 0.000001 >= 0.5
+
+
 func _physics_process(dt: float) -> void:
 	if not _live():
 		_retire_all()
@@ -339,6 +389,8 @@ func _physics_process(dt: float) -> void:
 			s.remaining -= dt
 			if s.remaining <= 0.0 or not _attached(s) or _defended(s, dt):
 				_remove(s)
+			elif _stone_cover(s, dt):
+				_remove(s, "earth")
 			elif _wet(s):
 				_remove(s, "water")
 			elif s.dart.school == "water" and _dry_or_hot(s):
@@ -438,6 +490,9 @@ func _boost(p: SolidPieces.Piece, target: Node, part: VoxelPart, at: Vector3, ba
 	for s in stamps:
 		if not _touches(s, target, part, at):
 			continue
+		if _counters(s, p.school):
+			_remove(s, p.school)
+			return base
 		if s.dart.school == "water":
 			# Fire evaporates a water inscription. The original physical
 			# hit still lands, with no amplification and no second burn.
@@ -474,6 +529,14 @@ func _boost(p: SolidPieces.Piece, target: Node, part: VoxelPart, at: Vector3, ba
 				ev.wet = maxf(ev.wet, power)
 			elif target is Breakable and p.school != "water":
 				court.matter.surface.contact(court.matter, target, at, 0.0, power)
+		if extra > 0.0 and s.dart.school in ["air", "telekinesis"]:
+			# Redirect the one paid blow. Material, damage, the Ward and
+			# the original hit position stay with the triggering Bolt.
+			if ev != null:
+				ev.set_meta(&"mark_motion", s.dart.school)
+				ev.set_meta(&"mark_source", s.point())
+			if s.dart.school == "air":
+				_gust(s.point(), s.power)
 		_detonate(s, p, at, way, base, extra, steam)
 		return base + extra
 	return base

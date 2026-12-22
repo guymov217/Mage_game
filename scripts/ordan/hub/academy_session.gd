@@ -126,6 +126,7 @@ func _wire_hub(hub: AcademyHub) -> void:
 	hub.night_watch_requested.connect(enter_course.bind(false,-1,"night_watch"))
 	hub.workshop_requested.connect(open_workshop)
 	hub.study_requested.connect(open_class)
+	hub.tower_requested.connect(func(door: HubSpot): open_class(-1,door))
 	hub.book_toggled.connect(_on_book)
 	hub.maker_requested.connect(_on_mirror)
 	scene = hub
@@ -594,8 +595,11 @@ func back_to_academy() -> void:
 		return
 	_busy = true
 	ui.close_pause()
+	var destination := "court" if duel_mode in ["","rector","chapter"] else "dais_" + duel_mode
+	if duel_mode == "training" and scene.opts.get("school_lab",false):
+		destination = scene.opts.get("tower_return",destination)
 	await _leave_duel()
-	open_hub("court" if duel_mode in ["","rector","chapter"] else "dais_" + duel_mode)
+	open_hub(destination)
 	ui.reveal(Tuning.f("hub.fade_s"))
 	_busy = false
 
@@ -903,7 +907,7 @@ func _leave_course(arrive := "court") -> void:
 	_busy=false
 
 
-func open_class(station := -1) -> void:
+func open_class(station := -1, tower: HubSpot = null) -> void:
 	if _busy or state != "hub" or overlay != null or ui.paused or ui.book != null or not (scene is AcademyHub):
 		return
 	var hub := scene as AcademyHub
@@ -916,7 +920,11 @@ func open_class(station := -1) -> void:
 	_card_forced = false
 	# Keep the hub alive while the pupils talk and demonstrate. HubInput
 	# consumes all events and holds the avatar still for this overlay.
-	if station == -2:
+	if tower != null:
+		overlay = preload("res://scripts/ordan/hub/tower_lesson.gd").new()
+		ui.add_child(overlay)
+		overlay.call("setup",tower,boot != "demo")
+	elif station == -2:
 		overlay = load("res://scripts/ordan/hub/sky_tutor.gd").new()
 		ui.add_child(overlay)
 	elif station == -1:
@@ -948,6 +956,9 @@ func _on_seal(station: int) -> void:
 
 
 func _leave_class(action: String, target: int) -> void:
+	var practice := {}
+	if action == "tower_lab" and boot != "demo" and overlay.has_method("lab_options"):
+		practice = overlay.call("lab_options")
 	var life := scene.get_node_or_null("evening_classes")
 	if life != null:
 		life.call("assignment",-1)
@@ -962,6 +973,9 @@ func _leave_class(action: String, target: int) -> void:
 				class_guide.set("session",self)
 				ui.add_child(class_guide)
 			class_guide.call("follow",target)
+		"tower_lab":
+			if not practice.is_empty():
+				_enter_academy_duel("training",practice)
 		"trial": enter_course(false,target)
 		"story", "garden", "sky", "atlas", "ink", "moth", "mirror", "lecture", "visitors", "expert", "seminar", "wind", "koi": enter_course(false,-1,action)
 		"rector": exam_board()

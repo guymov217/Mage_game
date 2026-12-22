@@ -875,5 +875,12 @@
  "Draw M and keep holding. You can pause to charge. Go up a little, hook back toward your wizard and release.": "วาด M แล้วกดค้างไว้ หยุดเพื่อชาร์จได้ ลากขึ้นเล็กน้อยแล้วโค้งกลับมาทางจอมเวทของคุณ จากนั้นปล่อย",
  "Draw glyph": "วาด",
  "Pause after Sound. Circle it to crack limbs.": "วาดเสียงแล้วหยุดสักครู่ วาดวงรอบสัญลักษณ์ให้แขนขาร้าว",
- "Aim an Earth Bolt at a glowing arm or boot.": "เล็งศรเวทปฐพีไปที่แขนหรือรองเท้าบูตที่เรืองแสง"
+ "Aim an Earth Bolt at a glowing arm or boot.": "เล็งศรเวทปฐพีไปที่แขนหรือรองเท้าบูตที่เรืองแสง",
+ "Draw a clockwise spiral, pause 0.2 s, then go down-right and up-right.": "วาดก้นหอยตามเข็มนาฬิกา หยุด 0.2 วินาที แล้วลากลงขวาและขึ้นขวา",
+ "Draw C, pause 0.2 s, then go down-right and up-right.": "วาดตัว C หยุด 0.2 วินาที แล้วลากลงขวาและขึ้นขวา",
+ "Hit the mark with one basic Bolt.": "ยิงศรเวทพื้นฐานหนึ่งดอกให้โดนตรา",
+ "A gust blows out from the surface and clears nearby steam. An Earth Bolt disarms the mark.": "ลมจะพุ่งออกจากพื้นผิวและพัดไอน้ำรอบ ๆ ให้กระจาย ศรเวทปฐพีจะปลดตรา",
+ "The target flies in the direction of your shot.": "เป้าหมายจะกระเด็นไปตามทิศที่ยิง",
+ "Hit the floor, then drag the well with your aim. Jump to escape.": "ยิงพื้นแล้วเลื่อนเป้าเพื่อลากบ่อแรงโน้มถ่วง กระโดดเพื่อหนี",
+ "Crab shuffle": "ปูเต้นระบำ"
 }

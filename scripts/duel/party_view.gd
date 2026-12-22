@@ -5,10 +5,10 @@ extends CanvasLayer
 ## point along the pulse's direction, even when the players swap sides.
 
 const TINT := {"pull": Color("d6a1ff"), "launch": Color("ffbe54"), "repel": Color("60f3ed"),
-	"spark": Color("fff380"), "quake": Color("ff956c"),
+	"spark": Color("fff380"), "quake": Color("ff956c"), "crab": Color("ff5264"),
 	"whirl": Color("ff92cb"), "leap": Color("ffd983"), "rush": Color("76eaff")}
 const IMPACT := {"pull": "cast.release", "launch": "cast.perfect", "repel": "ward.crack",
-	"spark": "cast.perfect", "quake": "ward.crack",
+	"spark": "cast.perfect", "quake": "ward.crack", "crab": "cast.perfect",
 	"whirl": "cast.release", "leap": "cast.perfect", "rush": "cast.perfect"}
 const LETTERS := preload("res://scripts/duel/team_insignia.gd").LETTERS
 
@@ -158,12 +158,13 @@ func _process(_dt: float) -> void:
 			"rush": _title.text = Loc.t("Mana rush")
 			"spark": _title.text = Loc.t("Living spark")
 			"quake": _title.text = Loc.t("Ground quake")
+			"crab": _title.text = Loc.t("Crab shuffle")
 		_hint.text = Loc.t("Dash to dodge")
 		if _id == "leap":
 			_hint.text = Loc.t("Face your landing")
 		elif _id == "rush":
 			_hint.text = Loc.t("Mana and dashes restored")
-		elif _id == "quake":
+		elif _id in ["quake", "crab"]:
 			_hint.text = Loc.t("Jump or dash")
 		elif _id == "spark":
 			if _holder == int(duel.opts.get("local_slot", 0)):
@@ -242,6 +243,9 @@ func _draw_mark() -> void:
 		if _id == "launch":
 			dir = Vector2.UP
 			tip = dir * (-2.0 + i * 9.0 + move * 5.0)
+		elif _id == "crab":
+			dir = Vector2.RIGHT
+			tip = dir * (-2.0 + i * 9.0 + move * 5.0)
 		elif _id == "leap":
 			dir = Vector2(1, -1).normalized()
 			tip = dir * (-2.0 + i * 9.0 + move * 5.0)
@@ -281,6 +285,10 @@ func _sparks(feet: Array, fade: float) -> void:
 			dir = Vector3.UP
 		elif _id == "leap":
 			dir = _directions[idx]
+		elif _id == "crab":
+			dir = _directions[idx].cross(Vector3.UP)
+			if _due > 0.0:
+				_crab(cubes, foot, dir, tint, charge)
 		elif _id == "quake":
 			dir = -_directions[idx]
 			if _due > 0.0:
@@ -290,7 +298,7 @@ func _sparks(feet: Array, fade: float) -> void:
 			dir = Vector3(-dir.z, 0, dir.x)
 		elif _id == "rush":
 			dir = Vector3.UP
-		if _due > 0.0 and _id in ["leap", "whirl", "spark"]:
+		if _due > 0.0 and _id in ["leap", "whirl", "spark", "crab"]:
 			# Point along the actual launch axis so the player can turn
 			# during the countdown to choose an opening between obstacles.
 			for j in 8:
@@ -330,6 +338,30 @@ func _sparks(feet: Array, fade: float) -> void:
 					cubes.append(VoxelShape.cube(q, (0.08 - k * 0.022) * fade, ink, 2.1 - k * 0.45, 0.0))
 	_glints.set_cubes(cubes)
 	_glints.set_fade(fade, 1.0 + maxf(0.0, 1.0 - absf(_due) * 5))
+
+
+## One little crab scuttles along the warning arrow, snapping its claws
+## on alternating steps. All cubes share the existing glint batch.
+static func _crab(cubes: Array, foot: Vector3, right: Vector3, tint: Color, charge: float) -> void:
+	var step := sin(charge * TAU * 4.0)
+	var at := foot + right * (0.56 + charge * 0.56) + Vector3.UP * (0.31 + absf(step) * 0.05)
+	for i in range(-2, 3):
+		cubes.append(VoxelShape.cube(at + right * i * 0.085, 0.105, tint, 1.1, 0.0))
+		if abs(i) < 2:
+			cubes.append(VoxelShape.cube(at + right * i * 0.085 + Vector3.UP * 0.082, 0.102, tint, 1.1, 0.0))
+	for sign_: int in [-1, 1]:
+		var side := right * sign_
+		var eye := at + side * 0.108 + Vector3.UP * 0.167
+		cubes.append(VoxelShape.cube(eye, 0.082, Color.WHITE, 1.45, 0.0))
+		for i in 3:
+			var lift := 0.035 * step * sign_ * (-1 if i == 1 else 1)
+			var toe := at + side * (0.085 + i * 0.093) - Vector3.UP * (0.094 + lift)
+			cubes.append(VoxelShape.cube(toe, 0.068, tint, 1.35, 0.0))
+		var claw := at + side * 0.29 + Vector3.UP * (0.058 + 0.036 * step * sign_)
+		cubes.append(VoxelShape.cube(claw, 0.116, tint, 1.2, 0.0))
+		for gap: int in [-1, 1]:
+			var tip := claw + Vector3.UP * 0.08 + side * gap * (0.05 + step * sign_ * 0.022)
+			cubes.append(VoxelShape.cube(tip, 0.062, tint, 1.35, 0.0))
 
 
 ## A three-dimensional star floats over the carrier's hat. A dotted

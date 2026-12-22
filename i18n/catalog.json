@@ -2759,5 +2759,26 @@
  ],
  "Aim an Earth Bolt at a glowing arm or boot.": [
   "scripts/creatures/trial_view.gd"
+ ],
+ "Draw a clockwise spiral, pause 0.2 s, then go down-right and up-right.": [
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Draw C, pause 0.2 s, then go down-right and up-right.": [
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Hit the mark with one basic Bolt.": [
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "A gust blows out from the surface and clears nearby steam. An Earth Bolt disarms the mark.": [
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "The target flies in the direction of your shot.": [
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Hit the floor, then drag the well with your aim. Jump to escape.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Crab shuffle": [
+  "scripts/duel/party_view.gd"
  ]
 }

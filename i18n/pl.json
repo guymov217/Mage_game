@@ -875,5 +875,12 @@
  "Draw M and keep holding. You can pause to charge. Go up a little, hook back toward your wizard and release.": "Narysuj M i trzymaj przycisk. Możesz się zatrzymać, by ładować zaklęcie. Poprowadź linię nieco w górę, zakręć ku swojemu czarodziejowi i puść.",
  "Draw glyph": "Rysuj",
  "Pause after Sound. Circle it to crack limbs.": "Pauza po Dźwięku. Otocz znak, by spękały kończyny.",
- "Aim an Earth Bolt at a glowing arm or boot.": "Wyceluj Włócznię Ziemi w świecące ramię lub but."
+ "Aim an Earth Bolt at a glowing arm or boot.": "Wyceluj Włócznię Ziemi w świecące ramię lub but.",
+ "Draw a clockwise spiral, pause 0.2 s, then go down-right and up-right.": "Narysuj spiralę zgodnie z ruchem wskazówek zegara, odczekaj 0,2 s i prowadź w prawo w dół, potem w prawo w górę.",
+ "Draw C, pause 0.2 s, then go down-right and up-right.": "Narysuj C, odczekaj 0,2 s i prowadź w prawo w dół, potem w prawo w górę.",
+ "Hit the mark with one basic Bolt.": "Traf w znak jedną podstawową Włócznią.",
+ "A gust blows out from the surface and clears nearby steam. An Earth Bolt disarms the mark.": "Podmuch znad powierzchni rozwiewa pobliską parę. Włócznia Ziemi rozbraja znak.",
+ "The target flies in the direction of your shot.": "Cel odleci w kierunku strzału.",
+ "Hit the floor, then drag the well with your aim. Jump to escape.": "Traf w ziemię i przeciągnij wir celownikiem. Skocz, by się uwolnić.",
+ "Crab shuffle": "Taniec kraba"
 }

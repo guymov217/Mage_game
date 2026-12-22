@@ -875,5 +875,12 @@
  "Draw M and keep holding. You can pause to charge. Go up a little, hook back toward your wizard and release.": "Disegna una M senza rilasciare. Puoi fermarti per caricare. Sali un po’, traccia un uncino verso il tuo mago e rilascia.",
  "Draw glyph": "Traccia",
  "Pause after Sound. Circle it to crack limbs.": "Fermati dopo Suono. Cerchialo per incrinare gli arti.",
- "Aim an Earth Bolt at a glowing arm or boot.": "Lancia di Terra sul braccio o lo stivale che brilla."
+ "Aim an Earth Bolt at a glowing arm or boot.": "Lancia di Terra sul braccio o lo stivale che brilla.",
+ "Draw a clockwise spiral, pause 0.2 s, then go down-right and up-right.": "Disegna una spirale in senso orario, fermati per 0,2 s e vai in basso a destra, poi in alto a destra.",
+ "Draw C, pause 0.2 s, then go down-right and up-right.": "Disegna una C, fermati per 0,2 s e vai in basso a destra, poi in alto a destra.",
+ "Hit the mark with one basic Bolt.": "Colpisci il marchio con una Lancia base.",
+ "A gust blows out from the surface and clears nearby steam. An Earth Bolt disarms the mark.": "Una folata si sprigiona dalla superficie e disperde il vapore vicino. Una Lancia di Terra disattiva il marchio.",
+ "The target flies in the direction of your shot.": "Il bersaglio vola nella direzione del tiro.",
+ "Hit the floor, then drag the well with your aim. Jump to escape.": "Colpisci il suolo e trascina il vortice con il mirino. Salta per liberarti.",
+ "Crab shuffle": "Ballo del granchio"
 }

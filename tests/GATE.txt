@@ -409,3 +409,9 @@ test_ring_finish
 test_mirage_look
 test_duel_opening
 test_wire_lane
+test_duel_held_ring
+test_motion_marks
+test_tower_lesson
+test_school_trawl
+test_party_crab
+test_guest_precision

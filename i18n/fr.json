@@ -875,5 +875,12 @@
  "Draw M and keep holding. You can pause to charge. Go up a little, hook back toward your wizard and release.": "Trace un M sans lâcher. Tu peux faire une pause pour charger. Remonte un peu, fais un crochet vers ton sorcier et relâche.",
  "Draw glyph": "Tracer",
  "Pause after Sound. Circle it to crack limbs.": "Pause après le Son. Encercle-le pour fissurer les membres.",
- "Aim an Earth Bolt at a glowing arm or boot.": "Lance de Terre sur le bras ou la botte qui brille."
+ "Aim an Earth Bolt at a glowing arm or boot.": "Lance de Terre sur le bras ou la botte qui brille.",
+ "Draw a clockwise spiral, pause 0.2 s, then go down-right and up-right.": "Trace une spirale dans le sens des aiguilles d’une montre, attends 0,2 s, puis va en bas à droite et en haut à droite.",
+ "Draw C, pause 0.2 s, then go down-right and up-right.": "Trace un C, attends 0,2 s, puis va en bas à droite et en haut à droite.",
+ "Hit the mark with one basic Bolt.": "Touche la marque avec une Lance de base.",
+ "A gust blows out from the surface and clears nearby steam. An Earth Bolt disarms the mark.": "Une rafale jaillit de la surface et dissipe la vapeur alentour. Une Lance de Terre désactive la marque.",
+ "The target flies in the direction of your shot.": "La cible est projetée dans la direction de ton tir.",
+ "Hit the floor, then drag the well with your aim. Jump to escape.": "Frappe le sol et déplace le puits avec le viseur. Saute pour en sortir.",
+ "Crab shuffle": "Danse du crabe"
 }

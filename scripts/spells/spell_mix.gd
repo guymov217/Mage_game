@@ -544,10 +544,16 @@ func retire() -> void:
 
 func _disperse(at: Vector3, r: float) -> void:
 	for peer in get_parent().get_children():
-		if peer != self and peer.get_script() == get_script() and peer.kind in ["steam_cloud","steam_lane","blizzard","grit"]:
-			for v in peer.active:
-				if Geometry3D.get_closest_point_to_segment(at, v.at, v.to).distance_to(at) <= r + float(v.radius):
-					v["until"] = peer.age
+		if peer != self and peer.get_script() == get_script():
+			peer.disperse_cloud(at, r)
+
+
+func disperse_cloud(at: Vector3, r: float) -> void:
+	if kind not in ["steam_cloud","steam_lane","blizzard","grit"]:
+		return
+	for v in active:
+		if Geometry3D.get_closest_point_to_segment(at, v.at, v.to).distance_to(at) <= r + float(v.radius):
+			v["until"] = age
 
 
 func _field(v: Dictionary) -> void:

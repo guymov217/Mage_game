@@ -55,6 +55,15 @@ static func schedule(round_i: int, clock: float, match_seed: int, seats: int, op
 			beat.id = EXTRAS[posmod(match_seed + round_i - 1 + cycle + n, EXTRAS.size())]
 			break
 		beat.index += 1
+	# A single extra half-beat in the second short round. Insert it after
+	# the opening pulse without changing the time or draw of any later one.
+	# Derive its index from the clock even when a guest missed the warning.
+	if round_i == 2 and not open_arena and seats in [2, 3, 4] and beat.index > 0:
+		if beat.index == 1 and beat.due > half - Tuning.f("party.after_s"):
+			beat.due -= half
+			beat.id = "crab"
+		else:
+			beat.index += 1
 	if open_arena:
 		# Give the creature an uncontested entrance. The next beat remains
 		# anchored to the same time, including on clients joining mid-cue.
@@ -168,9 +177,12 @@ func _physics_process(_dt: float) -> void:
 		if DuelDodge.passing(w.f):
 			duel._log("pulse_dodged", {"index": _last, "slot": w.slot})
 			continue
-		if event.id == "quake":
+		if event.id in ["quake", "crab"]:
 			if w.airborne():
 				duel._log("pulse_jumped", {"index": _last, "slot": w.slot})
+			elif event.id == "crab":
+				# Sidestep to camera right, with a low hop to free planted feet.
+				_slide(w.f, facing(duel, w.slot).cross(Vector3.UP), Tuning.f("party.quake_mps"), INF, Tuning.f("party.spark_lift_mps"))
 			else:
 				_slide(w.f, -facing(duel, w.slot), Tuning.f("party.quake_mps"), INF, Tuning.f("party.quake_lift_mps"))
 			continue

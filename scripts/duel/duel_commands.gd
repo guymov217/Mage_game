@@ -363,8 +363,8 @@ func apply(m: DuelMatch, packet: Dictionary, slot: int = 1) -> bool:
 
 ## DOWN and the first PENs can share one dispatch. All those points then
 ## have time zero and the uniform reader loses the start of a clean glyph.
-## Repair only a dense, nearly regular opening before a held Nova. No
-## change to coordinates, either side of the stop, the tail, or release.
+## Repair one side of a confirmed held Nova at most. No change to
+## coordinates, either boundary of the stop or release.
 static func _spread_held_opening(s: Stroke, reader: Recognizer) -> void:
 	if reader == null or s.size() < 10 or s.times[1] != 0.0:
 		return
@@ -377,20 +377,25 @@ static func _spread_held_opening(s: Stroke, reader: Recognizer) -> void:
 	var span := s.times[last]
 	if span < 4.0 * OPENING_LIMIT_S or span / last > 0.5 * OPENING_LIMIT_S:
 		return
+	var stop := _nova_stop(s, reader, true)
+	if stop.is_empty():
+		_recover_held_ring(s, reader, last + 1)
+		return
 	# A packet can arrive one physics step early. Allow that timing error
 	# for at most one dispatch worth of samples, independent of mouse Hz.
 	# This tolerance only decides eligibility, never how far points move.
 	var tick := minf(1.0 / Engine.physics_ticks_per_second, OPENING_LIMIT_S * 0.25)
+	# Both stored times are Float32. At exactly one dispatch, their
+	# combined rounding error can otherwise count an entire run of samples
+	# as late. Allow one Float32 step at this scale, at most a microsecond.
+	var boundary := OPENING_LIMIT_S + minf(span / (1 << 23), 0.000001)
 	var outside := 0
 	for i in range(1, last):
 		var drift := absf(s.times[i] - span * i / last)
-		if drift > OPENING_LIMIT_S:
+		if drift > boundary:
 			outside += 1
-		if drift > OPENING_LIMIT_S + tick or outside * span / last > OPENING_LIMIT_S:
+		if drift > boundary + tick or outside * span / last > boundary:
 			return
-	var stop := _nova_stop(s, reader, true)
-	if stop.is_empty():
-		return
 	var original := s.times.duplicate()
 	# Clamp between two monotone bounds. Leave a microsecond for the
 	# Float32 store and verify the stored points, including ties.
@@ -406,7 +411,76 @@ static func _spread_held_opening(s: Stroke, reader: Recognizer) -> void:
 		s.times = original
 
 
-static func _nova_stop(s: Stroke, reader: Recognizer, require_collapsed := false) -> Array:
+## A real loop can move one sample beyond the reader's leading fifth
+## during uniform resampling. Require an enclosing turn in BOTH the
+## original and the canonical points, before any temporal interpolation.
+static func _ring_at(s: Stroke, first: int, reader: Recognizer) -> bool:
+	var glyph := s.points.slice(0, first)
+	var ring := s.points.slice(first)
+	return reader._held_nova(ring, glyph) and reader._clears(ring, Recognizer._bbox(glyph)) \
+			and Recognizer._final_loop(ring, Recognizer.NOVA_FINAL_LOOP_DEG) >= 0
+
+
+static func _recover_held_ring(s: Stroke, reader: Recognizer, first: int) -> void:
+	# The last glyph point can arrive alone in a late packet just before
+	# the pause. Keep it fixed and require the rest of the glyph to stay
+	# within one dispatch of regular sampling too. A broken opening must
+	# never become eligible just because the ring itself is regular.
+	var penultimate := first - 2
+	if penultimate < 2 or s.times[penultimate] <= 0.0:
+		return
+	for i in range(1, penultimate):
+		if absf(s.times[i] - s.times[penultimate] * i / penultimate) > OPENING_LIMIT_S:
+			return
+	# Leave both points defining the direction out of the stop in place.
+	var anchor := first + 1
+	var steps := s.size() - anchor - 1
+	if steps < 8 or s.times[anchor] <= s.times[first] or s.times[anchor] - s.times[first] > OPENING_LIMIT_S:
+		return
+	var span := s.times[-1] - s.times[anchor]
+	if span < 4.0 * OPENING_LIMIT_S or span / steps > 0.5 * OPENING_LIMIT_S:
+		return
+	# A dense, uninterrupted ring. Preserve its first and last movement.
+	for i in range(1, steps + 1):
+		var gap := s.times[anchor + i] - s.times[anchor + i - 1]
+		var ideal := s.times[anchor] + span * i / steps
+		if gap <= 0.0 or gap > 2.0 * OPENING_LIMIT_S or absf(s.times[anchor + i] - ideal) > OPENING_LIMIT_S:
+			return
+	var wire := Stroke.from_net(s.to_net(), Recognizer.READ_H)
+	if wire.times[1] != 0.0:
+		return
+	var f := StrokeFeatures.new(wire)
+	if f.stops.size() != 1:
+		return
+	var stop: Dictionary = f.stops[0]
+	if stop.dur < Tuning.f("casting.comma_pause_s") or stop.k0 <= f.first_k or stop.k1 >= f.last_k:
+		return
+	var head := f.path(f.first_k, stop.k0 - 1)
+	var tail := f.path(stop.k1 + 1, f.last_k)
+	var ring: PackedVector2Array = tail.pts
+	var turn := Recognizer._final_loop(ring, Recognizer.NOVA_FINAL_LOOP_DEG)
+	if turn != floori(ring.size() * 0.2) + 1 or not reader._encloses(ring, head.pts) \
+			or not reader._clears(ring, Recognizer._bbox(head.pts)) or reader._is_tail_only(tail, head, wire) \
+			or reader._tick_corner_stop(f, f.first_k, stop, wire):
+		return
+	var cut := 1
+	while cut < wire.size() and wire.times[cut] - wire.times[cut - 1] < Tuning.f("casting.comma_pause_s"):
+		cut += 1
+	if cut == wire.size() or not _ring_at(wire, cut, reader) or not _ring_at(s, first, reader):
+		return
+	var original := s.times.duplicate()
+	for i in range(1, steps):
+		var k := anchor + i
+		s.times[k] = original[anchor] + span * i / steps
+		if s.times[k] <= s.times[k - 1] or s.times[k] >= original[-1] or absf(s.times[k] - original[k]) > OPENING_LIMIT_S:
+			s.times = original
+			return
+	if _nova_stop(s, reader, false, head.pts) != [stop.k0, stop.k1, f.final_hold]:
+		s.times = original
+
+
+static func _nova_stop(s: Stroke, reader: Recognizer, require_collapsed := false,
+		fixed_glyph := PackedVector2Array()) -> Array:
 	var wire := Stroke.from_net(s.to_net(), Recognizer.READ_H)
 	# A dense hand can lose every duplicated timestamp in the reader's
 	# 64-point sample. Only repair a collapse that the reader still sees.
@@ -420,6 +494,12 @@ static func _nova_stop(s: Stroke, reader: Recognizer, require_collapsed := false
 		return []
 	var glyph: PackedVector2Array = f.path(f.first_k, stop.k0 - 1).pts
 	var tail: PackedVector2Array = f.path(stop.k1 + 1, f.last_k).pts
+	if not fixed_glyph.is_empty():
+		if glyph.size() != fixed_glyph.size() or not reader._classify_tail(tail, glyph, Recognizer._bbox(glyph), wire.caster_screen).is_empty():
+			return []
+		for i in glyph.size():
+			if not glyph[i].is_equal_approx(fixed_glyph[i]):
+				return []
 	if not reader._held_nova(tail, glyph) or not reader._clears(tail, Recognizer._bbox(glyph)):
 		return []
 	return [stop.k0, stop.k1, f.final_hold]

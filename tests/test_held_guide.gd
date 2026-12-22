@@ -1,5 +1,5 @@
 extends "res://tests/duel_a_kit.gd"
-## Two optional G cards, shared by free practice and the direct courtyard.
+## Optional G cards shared by free practice and the direct courtyard.
 const Slate := preload("res://scripts/ordan/book/lab_slate.gd")
 const Lab := preload("res://scripts/ordan/book/spell_lab.gd")
 const Kit := preload("res://tests/duel_c_kit.gd")
@@ -63,6 +63,15 @@ func test_optional_g_pages_demonstrate_fire_without_advancing_the_lesson() -> vo
 		await Kit.steps(self, 50)
 		c.hud.set_motion_preference("off")
 		await _next_card()
+	for school: String in ["air", "telekinesis"]:
+		var page := slate._example
+		t.eq(page, Slate.mark_slot(school), "the placed mark and practice card agree")
+		t.eq(Slate.SCHOOL[page].to_lower(), school, "school after Imbue")
+		var read := c.casting.recognizer.recognize(Slate.example(page), c.casting.read_opts())
+		t.check(read.ending == "mark" and read.glyphs.size() == 1 and Grammar.school_of(read.subject()) == school
+				and c.casting.form_allowed("mark", read), "usable single " + school + " Mark")
+		t.check(Slate.mark_hint(page, true).begins_with(Loc.t(Slate.SCHOOL[page])), "reticle names the active school")
+		await _next_card()
 	t.eq(slate._example, 0, "the next G returns to Fire Mark")
 	t.eq(lab.lesson_step, 0, "neither example completes a lesson step")
 	lab.queue_free()
@@ -85,7 +94,8 @@ func test_direct_practice_g_forms_are_available_with_swapped_buttons() -> void:
 		t.eq(got.ending, Slate.FORMS[i], "the drawing matches the title")
 		t.check(c.casting.form_allowed(got.ending, got), "the form works here")
 		await _next_card()
-	t.eq(slate._example, 0, "all seven examples cycle")
+	t.eq(Slate.FORMS.size(), 9, "both new marks follow the original seven examples")
+	t.eq(slate._example, 0, "all nine examples cycle")
 	t.check(c.caster.swap_buttons and c.casting.events.is_empty(), "turning pages never casts or changes controls")
 	c.queue_free()
 	await Kit.steps(self, 4)

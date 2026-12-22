@@ -11,6 +11,7 @@ const Spring := preload("res://scripts/duel/spring_pair.gd")
 const Machine := preload("res://scripts/duel/wind_machine.gd")
 const Resonance := preload("res://scripts/duel/school_resonance.gd")
 const GateBeast := preload("res://scripts/duel/gate_beast.gd")
+const Trawl := preload("res://scripts/duel/school_trawl.gd")
 const Tides := preload("res://scripts/duel/school_tides.gd")
 const Wire := preload("res://scripts/duel/shadow_wire.gd")
 const MixedOrder := preload("res://scripts/duel/mixed_order.gd")
@@ -39,6 +40,7 @@ var contact: Contact
 var glass: GlassBoots
 var wire: Wire
 var tide: Tides
+var trawl: Trawl
 var beast: GateBeast
 var resonance: Resonance
 var machine: Machine
@@ -115,7 +117,7 @@ func launch(ev: CastEvent) -> bool:
 	# Its floor sweep is ordinary. Its picture never enters BotEyes.
 	if ev.slot != 0 and (not is_instance_valid(mirage_lesson) or not mirage_lesson.accept(ev)):
 		return true
-	if ev.has_meta(&"spring_paving"):
+	if ev.has_meta(&"spring_paving") or ev.has_meta(&"trawl_cast"):
 		return true
 	var plan := recipe(s, cfg)
 	var shared := {"used": false, "double": s.subject == s.payload, "effects": plan.effects, "reverse": s.polarity == RecognitionResult.Polarity.REVERSED}
@@ -145,6 +147,9 @@ func launch(ev: CastEvent) -> bool:
 			add_child(tide)
 		tide.release(ev, plan, serial)
 		return true
+	var haul := Trawl.matches(ev) and Wire.paid(duel, ev)
+	if haul:
+		ev.set_meta(&"trawl_cast", serial)
 	var coating := Kiln.accepts(ev) and Wire.paid(duel, ev)
 	var spring := Spring.matches(ev) and Wire.paid(duel, ev)
 	if spring:
@@ -174,6 +179,11 @@ func launch(ev: CastEvent) -> bool:
 				# Do not retain the piece inside its own bound callback.
 				shared["trigger_id"] = p.get_instance_id()
 				p.set_meta(&"water_mark_trigger", true)
+			if haul:
+				shared["trawl_id"] = p.get_instance_id()
+				shared["trawl_cast"] = p.cast
+			elif trawl != null and trawl.active and Trawl.counter(ev) and Wire.paid(duel, ev):
+				shared["drop_id"] = p.get_instance_id()
 			if spring:
 				shared["spring"] = {"id":p.get_instance_id(),"cast":serial,"axis":axis.slide(Vector3.UP).normalized(),
 					"hanging":s.subject=="levitation","budget":plan.momentum,"power":clampf(s.power,0.0,1.0)}
@@ -236,6 +246,19 @@ func _impact(p: SolidPieces.Piece, hit: Dictionary, shared: Dictionary) -> void:
 		var second: String = names[1] if names.size()>1 else (names[0] if shared.double else "")
 		Art.Impact.play(duel.court,at,names[0],second)
 		VisionContact.play(duel.court,hit.at,hit.normal,names[0],second)
+	# Trawl consumes its one response at the swept contact. A direct
+	# hit keeps the original blow and cannot also arm a floor effect.
+	if shared.has("trawl_id"):
+		if p.get_instance_id() == shared.trawl_id and p.cast == shared.trawl_cast:
+			if trawl == null:
+				trawl = Trawl.new()
+				add_child(trawl)
+			trawl.land(p, hit, float(shared.effects.telekinesis) + float(shared.effects.gravity))
+			for id: String in names:
+				reacted.emit(id, at, shared.effects[id])
+		return
+	if trawl != null and shared.get("drop_id", 0) == p.get_instance_id():
+		trawl.dispel(p, hit)
 	# Preserve the normal single body hit. A floor transmutation owns
 	# the world contact, including a miss against a wall or low ceiling.
 	if kiln != null and not hit.body:

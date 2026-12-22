@@ -875,5 +875,12 @@
  "Draw M and keep holding. You can pause to charge. Go up a little, hook back toward your wizard and release.": "Намалюй M і тримай кнопку. Для заряду можна зупинитися. Веди трохи вгору, загни до свого мага й відпусти.",
  "Draw glyph": "Накреслити",
  "Pause after Sound. Circle it to crack limbs.": "Пауза після Звуку. Обведи знак, щоб тріснули руки й ноги.",
- "Aim an Earth Bolt at a glowing arm or boot.": "Цілься Списом Землі в руку або чобіт, що світиться."
+ "Aim an Earth Bolt at a glowing arm or boot.": "Цілься Списом Землі в руку або чобіт, що світиться.",
+ "Draw a clockwise spiral, pause 0.2 s, then go down-right and up-right.": "Намалюй спіраль за годинниковою стрілкою, завмри на 0,2 с і веди праворуч униз, а потім праворуч угору.",
+ "Draw C, pause 0.2 s, then go down-right and up-right.": "Намалюй латинську C, завмри на 0,2 с і веди праворуч униз, а потім праворуч угору.",
+ "Hit the mark with one basic Bolt.": "Влуч у мітку одним звичайним Списом.",
+ "A gust blows out from the surface and clears nearby steam. An Earth Bolt disarms the mark.": "Порив вітру від поверхні розганяє пару поблизу. Спис Землі знешкоджує мітку.",
+ "The target flies in the direction of your shot.": "Ціль відлетить у напрямку пострілу.",
+ "Hit the floor, then drag the well with your aim. Jump to escape.": "Влуч у підлогу й веди вир прицілом. Стрибни, щоб вирватися.",
+ "Crab shuffle": "Танець краба"
 }

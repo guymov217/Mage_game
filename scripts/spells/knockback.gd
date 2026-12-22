@@ -237,7 +237,13 @@ static func _hit(k: Knockback, ev: HitEvent, f: Fighter, part: VoxelPart, J: flo
 	if vert:
 		dir = clamp_way(way_in)
 	var ek := event_k(ev)
-	var tk := ev.school == "telekinesis"
+	var motion: String = ev.get_meta(&"mark_motion", ev.school)
+	var tk := motion == "telekinesis"
+	if motion == "air" and ev.has_meta(&"mark_source") and is_instance_valid(f.torso):
+		var away: Vector3 = f.torso.global_position - ev.get_meta(&"mark_source")
+		if away.length_squared() > 0.0001:
+			dir = clamp_way(away)
+			vert = true
 	if part.severed:
 		# A severed part struck: its own push, as the body would have got it, capped (a ragdoll piece); telekinesis lifts it,
 		# holds it and throws it (ammunition: DESIGN "גפיים כרותות וגופות הן משאב").
@@ -258,7 +264,7 @@ static func _hit(k: Knockback, ev: HitEvent, f: Fighter, part: VoxelPart, J: flo
 	if vert:
 		way = dir   # (the law's own direction, its vertical part clamped: _push keeps it)
 	if tk:
-		var slot := PartyThrow.source(ev, f) if wk == 1.0 and P > 0.0 and ek > 0.0 else -1
+		var slot := PartyThrow.source(ev, f) if not ev.has_meta(&"mark_motion") and wk == 1.0 and P > 0.0 and ek > 0.0 else -1
 		_grip(k, f, absf(P), way, part, at, slot)
 		return
 	_push(k, f, absf(P), way, Vector3.ZERO, part, at, false, ev, wk < 1.0, vert)
@@ -438,9 +444,9 @@ static func _push(k: Knockback, f: Fighter, P: float, way: Vector3, centre: Vect
 		share = Tuning.f("knockback.rock_point_share") if tier == ROCK else Tuning.f("knockback.point_share")
 	var snap := Tuning.f("knockback.head_snap") if tier <= STAGGER and live and f.head != null and is_instance_valid(f.head) and not f.head.severed else 0.0
 	var spread := Tuning.f("knockback.blast_spread") if blast else 0.0
-	if not blast and ev != null and ev.school == "air":
+	if not blast and ev != null and ev.get_meta(&"mark_motion", ev.school) == "air":
 		spread = Tuning.f("knockback.blast_spread") * Tuning.f("knockback.air_splay")   # (a gust: his limbs splay from the hit)
-		centre = at
+		centre = ev.get_meta(&"mark_source", at)
 	var pmax := Tuning.f("knockback.part_dv_max")
 	var vh := Vector3(v.x, 0.0, v.z)
 	var vlen := v.length()

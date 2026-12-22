@@ -18,7 +18,7 @@ extends Node3D
 ##   wand house       x 14..31, y -18..-5, door (16.5, -5) with a working counter
 ##   practice yard    x -39..-15, y -29..-5, gate (-15, -7): free casting at dummies and cover; the academy repairs
 ##   five towers      Elements (-32, 46), Forces (-24, 70), Mind (0, 78), Life and Death (24, 70), Meta (32, 46): each its
-##                    own roof and banners, doors closed until the trials exist
+##                    own roof, banners and a set of glyph challenges at its door
 ##   the ward         x -48..36, y -34..84
 ## The spawn faces the great hall's open doors: the brightest warm area in view (the main sign, no words).
 ## The Duel and Training daises queue for the academy bot. The Ranked dais
@@ -66,6 +66,7 @@ const PATH_TO_HALL := [Vector2(0, 0), Vector2(0, 19.0), Vector2(0, 25.6)]
 const PATH_TO_DAIS := [Vector2(0, 0), Vector2(0, 19.0), Vector2(0, 26.0), Vector2(-4.0, 30.0), Vector2(-4.5, 44.0)]
 
 signal study_requested(station: int)
+signal tower_requested(door: HubSpot)
 signal workshop_requested
 signal course_requested
 signal night_watch_requested
@@ -202,6 +203,13 @@ func spawn_player(arrive: String, look_ := {}, controls := true) -> void:
 		var a: Array = ARRIVALS[arrive]
 		at = HubKit.at((a[0] as Vector2).x, (a[0] as Vector2).y, float(a[2]))
 		look = HubKit.at((a[1] as Vector2).x, (a[1] as Vector2).y, float(a[2]))
+	elif arrive.begins_with("tower_"):
+		for door: HubSpot in spots:
+			if not door.has_meta("tower") or door.get_meta("tower") != arrive.trim_prefix("tower_"):
+				continue
+			look = door.position.slide(Vector3.UP)
+			at = look + door.basis.z * minf(2.2, 0.8 * door.reach)
+			break
 	elif arrive == "dais_robing":
 		at = HubKit.at(ROBING_DAIS.x, ROBING_DAIS.y, Tuning.f("robing.dais_h_m"))
 		look = HubKit.at(MIRROR.x, MIRROR.y)
@@ -1020,7 +1028,15 @@ func _towers() -> void:
 			if i == 1 or i == 7:
 				_banner(fam, c.x + d.x * (R + 0.42), c.y + d.y * (R + 0.42), d.x, d.y)
 		kit.piece("hub_troof_" + fam, "stone", HubKit.at(c.x, c.y, 15.0), 0.0, HubKit.cyl(5.2, 2.0), Vector3(0, 1.0, 0), Callable(), Vector3(NAN, 0, 0), 3.0)
-		_closed_door(c.x + to.x * (R + 0.45), c.y + to.y * (R + 0.45), to.x, to.y, String(spec[2]))
+		var door := _closed_door(c.x + to.x * (R + 0.45), c.y + to.y * (R + 0.45), to.x, to.y, String(spec[2]))
+		door.kind = "use"
+		door.verb = "Practice glyph"
+		door.body = ""
+		door.set_meta("tower",fam)
+		door.action = tower_requested.emit.bind(door)
+		door.rotation.y = HubKit.yaw_to(to.x,to.y)
+		if visuals:
+			preload("res://scripts/ordan/hub/tower_lesson.gd").inscribe(door)
 		if visuals:
 			_lamp(self, HubKit.at(c.x + to.x * (R + 1.2), c.y + to.y * (R + 1.2), 12.5), Color(1.0, 0.7, 0.4), 0.8, 5.0)
 			_lamp(self, HubKit.at(c.x + to.x * (R + 1.0), c.y + to.y * (R + 1.0), 3.6), Color(1.0, 0.68, 0.4), 0.9, 4.5)

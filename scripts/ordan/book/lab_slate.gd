@@ -18,14 +18,16 @@ var _bold: Font
 var _width := 0.0
 
 
-## ENDING is the practice-only set also exercised by the story room guards.
-## The two additional G pages demonstrate forms shared with the adventure.
+## Keep the original five practice examples in place for the story guards.
+## The two charged forms and the extra Marks follow in G key order.
 const ENDING := ["mark", "tether", "orbit", "tether", "mark"]
-const FORMS := ENDING + ["nova", "imbue"]
-const SCHOOL := ["Fire", "Earth", "Ice", "Earth", "Water", "Fire", "Fire"]
-const GLYPH := ["M", "square", "triangle", "square", "wave", "M", "M"]
+const FORMS := ENDING + ["nova", "imbue", "mark", "mark"]
+const SCHOOL := ["Fire", "Earth", "Ice", "Earth", "Water", "Fire", "Fire", "Air", "Telekinesis"]
+const GLYPH := ["M", "square", "triangle", "square", "wave", "M", "M", "spiral", "C"]
 const STRUT := 3
 const WATER_MARK := 4
+const AIR_MARK := 7
+const TK_MARK := 8
 var practice: Courtyard
 var _example := 0
 var _started := 0.0
@@ -33,13 +35,35 @@ var _samples: Array[Stroke] = []
 
 
 static func example(index: int) -> Stroke:
-	if index >= ENDING.size():
+	if FORMS[index] in ["nova", "imbue"]:
 		return StrokeSynth.new(94023).draw({"symbol": GLYPH[index], "ending": FORMS[index],
 				"noise": 0.0, "charge_s": 0.65, "events": true})
-	return StrokeSynth.new(12).draw({"symbol":GLYPH[index], "ending":ENDING[index],
-		"size":0.39 if ENDING[index]=="tether" else 0.23, "speed":1.2, "noise":0.0,
+	return StrokeSynth.new(12).draw({"symbol":GLYPH[index], "ending":FORMS[index],
+		"size":0.39 if FORMS[index]=="tether" else 0.23, "speed":1.2, "noise":0.0,
 		"polarity":"reversed" if index==STRUT else "normal",
 		"tick_side":1, "tick_pause_s":0.23, "events":true})
+
+
+static func mark_slot(school: String) -> int:
+	match school:
+		"water": return WATER_MARK
+		"air": return AIR_MARK
+		"telekinesis": return TK_MARK
+		_: return 0
+
+
+## One short reminder above the reticle, full effect beside the drawing.
+static func mark_hint(slot: int, short_line := false) -> String:
+	if slot == WATER_MARK:
+		return Loc.t("Hit the wet mark with one Bolt. Fire clears it.")
+	if slot != AIR_MARK and slot != TK_MARK:
+		return Loc.t("Hit the mark with a single Bolt. Water releases steam.")
+	var hit := Loc.t("Hit the mark with one basic Bolt.")
+	if short_line:
+		return Loc.t(SCHOOL[slot]) + "   ·   " + hit
+	if slot == AIR_MARK:
+		return hit + " " + Loc.t("A gust blows out from the surface and clears nearby steam. An Earth Bolt disarms the mark.")
+	return hit + " " + Loc.t("The target flies in the direction of your shot.")
 
 
 func _unhandled_key_input(ev: InputEvent) -> void:
@@ -66,7 +90,9 @@ func _guide(at: Vector2, court: Courtyard) -> void:
 		Loc.t("For a Strut, draw a counterclockwise square, a straight line and a small loop. It pushes the ends apart."),
 		Loc.t("For a Water Mark, draw a wave, pause 0.2 s, then go down-right and up-right."),
 		Loc.t("Draw M and keep holding. You can pause to charge. Circle the whole M once and release."),
-		Loc.t("Draw M and keep holding. You can pause to charge. Go up a little, hook back toward your wizard and release.")
+		Loc.t("Draw M and keep holding. You can pause to charge. Go up a little, hook back toward your wizard and release."),
+		Loc.t("Draw a clockwise spiral, pause 0.2 s, then go down-right and up-right."),
+		Loc.t("Draw C, pause 0.2 s, then go down-right and up-right.")
 	][_example]
 	var slot := _example
 	var tether: Node = court.get_node_or_null("SchoolTether")
@@ -80,9 +106,8 @@ func _guide(at: Vector2, court: Courtyard) -> void:
 		active = "%.1f s" % tether.window
 	elif marks != null and marks.armed():
 		var stamp = marks.active_stamp()
-		slot = WATER_MARK if stamp.dart.school == "water" else 0
-		hint = Loc.t("Hit the wet mark with one Bolt. Fire clears it.") if slot == WATER_MARK \
-			else Loc.t("Hit the mark with a single Bolt. Water releases steam.")
+		slot = mark_slot(stamp.dart.school)
+		hint = mark_hint(slot)
 		active = "%.1f s" % stamp.remaining
 	elif orbit != null and orbit.left() > 0:
 		slot = 2
@@ -92,7 +117,7 @@ func _guide(at: Vector2, court: Courtyard) -> void:
 	_panel(Rect2(at, Vector2(_width, 179.0 + _size(hint, 19, w))))
 	var pos := at + Vector2(20, 28)
 	var form: String = [Loc.t("Mark"), Loc.t("Tether"), Loc.t("Orbit"), Loc.t("Strut"), Loc.t("Mark"),
-			Loc.t("Nova"), Loc.t("Imbue")][slot]
+			Loc.t("Nova"), Loc.t("Imbue"), Loc.t("Mark"), Loc.t("Mark")][slot]
 	_line(pos, Loc.t(SCHOOL[slot]).to_upper() + "   /   " + form, 18, MINT, true, w * 0.59)
 	var next := "G    " + Loc.t("Next") if active.is_empty() else active
 	_line(pos + Vector2(w * 0.61, 0), next, 17, GOLD, true, w * 0.39)
@@ -133,7 +158,7 @@ func _trace(mid: Vector2, slot: int, still: bool) -> void:
 	var ink := GlyphBank.color_of(GLYPH[slot]).lerp(PAPER, 0.35)
 	var progress := fposmod(_time - _started, 3.3) / 2.35
 	var now := st.released_at * progress
-	var split := _hold_split(st) if slot >= ENDING.size() else -1
+	var split := _hold_split(st) if FORMS[slot] in ["nova", "imbue"] else -1
 	if split >= 0:
 		now = _held_time(st, split, _time - _started)
 	var head := 0
