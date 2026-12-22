@@ -837,5 +837,7 @@
  "Let the wave pass before drawing.": "Çizmeden önce dalganın geçmesini bekle.",
  "You hit bronze. Aim below the rim.": "Bronza vurdun. Çanın alt kenarının aşağısına nişan al.",
  "The drops split. Step closer or aim a Fire Bolt.": "Damlalar dağılıyor. Yaklaş veya Ateş Mızrağı ile nişan al.",
- "The crane turns wide. Aim a Fire Bolt at its wing.": "Turna geniş bir yay çiziyor. Ateş Mızrağı ile kanadına nişan al."
+ "The crane turns wide. Aim a Fire Bolt at its wing.": "Turna geniş bir yay çiziyor. Ateş Mızrağı ile kanadına nişan al.",
+ "For a Water Mark, draw a wave, pause 0.2 s, then go down-right and up-right.": "Su İşareti için dalga çiz, 0,2 sn dur, önce sağ alta sonra sağ üste doğru çiz.",
+ "Hit the wet mark with one Bolt. Fire clears it.": "Islak işareti tek bir Mızrakla vur. Ateş işareti siler."
 }

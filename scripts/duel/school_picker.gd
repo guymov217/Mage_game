@@ -308,7 +308,11 @@ func _draw_page() -> void:
 	if flick(_choices[-1]).x > 0:
 		how = Loc.t("Hold the %s mouse button. Draw, flick up and right, then release. Aim and click.") % hand
 	var hint := Loc.t("Start at the red dot")
-	if _choices == ["M"]:
+	if _choices == ["wave"]:
+		# This is also the default card. Label the regular Bolt separately.
+		hint = Loc.t("For a Water Mark, draw a wave, pause 0.2 s, then go down-right and up-right.")
+		how = Loc.t("Bolt") + "    " + how
+	elif _choices == ["M"]:
 		hint = Loc.t("For a Fire Mark, draw M, pause 0.2 s, then go down-right and up-right.")
 		how = Loc.t("Release the %s mouse button. Aim and click. Hit the mark with a Bolt.") % hand
 	if _choices.size() == 2:
@@ -375,6 +379,8 @@ func _draw_slot(button: Button, index: int) -> void:
 		role = Loc.t("Ink scrolls")
 	if index==0 and _choices == ["square"]:
 		role = Loc.t("Strut") if _outward else Loc.t("Tether")
+	elif index == 0 and (_choices == ["M"] or _choices == ["wave"]):
+		role = Loc.t("Mark")
 	_text(button, "%02d    " % (index + 1) + role.to_upper(), Vector2(182, 42), 260, 19, GOLD)
 	if index == _choices.size():
 		_text(button, "+", Vector2(0, 76), 182, 54, MINT)
@@ -388,9 +394,9 @@ func _draw_slot(button: Button, index: int) -> void:
 		_text(button, Loc.t("Earth"), Vector2(182, 82), 260, 34, PAPER)
 		return
 	_glyph(button, symbol, Vector2(64, 56), 73, progress)
-	if _choices == ["M"]:
-		# Keep the separate Bolt arrow in the footer. On the Fire card the
-		# tick continues from the M, just as it does under the player's pen.
+	if _choices == ["M"] or _choices == ["wave"]:
+		# The optional Mark tick continues from the glyph's final point.
+		# The separate Bolt arrow remains in the footer.
 		var path: PackedVector2Array = _paths[symbol]
 		var start := Vector2(64, 56) + path[-1] * 73.0
 		var low := start + Vector2(9, 9)

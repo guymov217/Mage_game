@@ -2643,5 +2643,11 @@
  ],
  "The crane turns wide. Aim a Fire Bolt at its wing.": [
   "scripts/creatures/trial_view.gd"
+ ],
+ "For a Water Mark, draw a wave, pause 0.2 s, then go down-right and up-right.": [
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Hit the wet mark with one Bolt. Fire clears it.": [
+  "scripts/ordan/book/lab_slate.gd"
  ]
 }

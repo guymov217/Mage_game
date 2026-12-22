@@ -345,7 +345,10 @@ func update(eye: Vector3, _dt: float) -> void:
 		var press := 1.0 + 0.4 * clampf(1.0 - since / float(st.press_frames), 0.0, 1.0)
 		sigil.transform = _frame_xf().scaled_local(Vector3.ONE * press)
 		sigil.set_fade(1.0, e * fx.dim)
-		beacon.transform = Transform3D(Basis.IDENTITY, at + n * 0.04 + Vector3.UP * sigil_m * 0.55)
+		var spray := Basis.IDENTITY
+		if school == "water" and absf(n.y) < 0.98:
+			spray = Basis(Vector3.UP, atan2(n.x, n.z))
+		beacon.transform = Transform3D(spray, at + n * 0.04 + Vector3.UP * sigil_m * 0.55)
 		beacon.set_fade(1.0, fx.dim)
 		if _light > 0:
 			fx.director.lights.move(_light, at + n * 0.2)
@@ -481,11 +484,16 @@ static func beacon_cubes(sc: String, age: float, seed_: int, pal: VfxPalette) ->
 				var u := fposmod(age * 0.4 + float(i) / 3.0, 1.0)
 				out.append(VoxelShape.cube(Vector3(0.02 * float(i - 1), H * (0.75 + 0.35 * u), 0.0), v * (2.0 + 2.0 * u), pal.color("fire", "matter"), 0.0, 1.0))
 		"water":
-			for i in 9:
-				var u := fposmod(age * 1.1 + float(i) / 9.0, 1.0)
-				var y := H * 0.65 * 4.0 * u * (1.0 - u) * grow
-				var x := (float(i % 3) - 1.0) * 0.02 * u
-				out.append(VoxelShape.cube(Vector3(x, y, 0.0), v * 1.4, pal.color("water", "accent") if i % 3 != 0 else pal.color("water", "core"), e * 1.6, 0.0, 1.0))
+			# Two staggered jets to either side of the face. Keep the crown
+			# visible at range and the centre clear when aiming at the mark.
+			for i in 10:
+				var u := fposmod(age * 1.1 + float(i) / 10.0, 1.0)
+				var side := 1.0 if i % 2 == 0 else -1.0
+				var y := H * (0.65 + 0.05 * side) * 4.0 * u * (1.0 - u)
+				var p := Vector3(side * (0.06 + 0.37 * u), y, 0.1 * u) * grow
+				var crest := u > 0.31 and u < 0.68
+				var color := pal.color("water", "core" if crest else ("body" if u > 0.68 else "accent"))
+				out.append(VoxelShape.cube(p, v * (1.05 if crest else 0.84), color, e * (1.15 - 0.64 * u), 0.0, 1.0))
 		"earth":
 			var nseg := int(H * grow / (v * 2.0))
 			for i in nseg:

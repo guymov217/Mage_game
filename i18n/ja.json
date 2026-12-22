@@ -837,5 +837,7 @@
  "Let the wave pass before drawing.": "波が通り過ぎてから描こう。",
  "You hit bronze. Aim below the rim.": "青銅に当たった。鐘の縁の下を狙おう。",
  "The drops split. Step closer or aim a Fire Bolt.": "しずくが散らばる。近づくか、炎の魔弾で狙おう。",
- "The crane turns wide. Aim a Fire Bolt at its wing.": "鶴が大きく旋回する。炎の魔弾で翼を狙おう。"
+ "The crane turns wide. Aim a Fire Bolt at its wing.": "鶴が大きく旋回する。炎の魔弾で翼を狙おう。",
+ "For a Water Mark, draw a wave, pause 0.2 s, then go down-right and up-right.": "水の印は、波を描いて0.2秒止め、右下、右上の順に線を引こう。",
+ "Hit the wet mark with one Bolt. Fire clears it.": "濡れた印に魔弾を一発当てよう。炎で印が消える。"
 }

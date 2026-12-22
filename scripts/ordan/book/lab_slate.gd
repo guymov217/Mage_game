@@ -19,11 +19,12 @@ var _width := 0.0
 
 
 ## The demonstration is an actual reproducible recognizer input. The clock
-## follows its sampled timestamps, including the pause before the fire tick.
-const SCHOOL := ["Fire", "Earth", "Ice", "Earth"]
-const GLYPH := ["M", "square", "triangle", "square"]
-const ENDING := ["mark", "tether", "orbit", "tether"]
+## follows its sampled timestamps, including the pause before the tick.
+const SCHOOL := ["Fire", "Earth", "Ice", "Earth", "Water"]
+const GLYPH := ["M", "square", "triangle", "square", "wave"]
+const ENDING := ["mark", "tether", "orbit", "tether", "mark"]
 const STRUT := 3
+const WATER_MARK := 4
 var practice: Courtyard
 var _example := 0
 var _started := 0.0
@@ -58,7 +59,8 @@ func _guide(at: Vector2, court: Courtyard) -> void:
 		Loc.t("For a Fire Mark, draw M, pause 0.2 s, then go down-right and up-right."),
 		Loc.t("For an Earth Tether, draw a clockwise square, a straight line and a small loop at its tip."),
 		Loc.t("Draw a triangle, then a wide flat loop below it. Release to orbit ice shards."),
-		Loc.t("For a Strut, draw a counterclockwise square, a straight line and a small loop. It pushes the ends apart.")
+		Loc.t("For a Strut, draw a counterclockwise square, a straight line and a small loop. It pushes the ends apart."),
+		Loc.t("For a Water Mark, draw a wave, pause 0.2 s, then go down-right and up-right.")
 	][_example]
 	var slot := _example
 	var tether: Node = court.get_node_or_null("SchoolTether")
@@ -71,8 +73,11 @@ func _guide(at: Vector2, court: Courtyard) -> void:
 			else Loc.t("Click a second point now. Wait to pull yourself for one dash.")
 		active = "%.1f s" % tether.window
 	elif marks != null and marks.armed():
-		slot = 0
-		hint = Loc.t("Hit the mark with a single Bolt. Water releases steam.")
+		var stamp = marks.active_stamp()
+		slot = WATER_MARK if stamp.dart.school == "water" else 0
+		hint = Loc.t("Hit the wet mark with one Bolt. Fire clears it.") if slot == WATER_MARK \
+			else Loc.t("Hit the mark with a single Bolt. Water releases steam.")
+		active = "%.1f s" % stamp.remaining
 	elif orbit != null and orbit.left() > 0:
 		slot = 2
 		hint = Loc.t("Move close to attack. Shards also catch bolts. Fire melts them.")
@@ -80,7 +85,7 @@ func _guide(at: Vector2, court: Courtyard) -> void:
 	var w := _width - 40.0
 	_panel(Rect2(at, Vector2(_width, 179.0 + _size(hint, 19, w))))
 	var pos := at + Vector2(20, 28)
-	var form: String = [Loc.t("Mark"), Loc.t("Tether"), Loc.t("Orbit"), Loc.t("Strut")][slot]
+	var form: String = [Loc.t("Mark"), Loc.t("Tether"), Loc.t("Orbit"), Loc.t("Strut"), Loc.t("Mark")][slot]
 	_line(pos, Loc.t(SCHOOL[slot]).to_upper() + "   /   " + form, 18, MINT, true, w * 0.59)
 	var next := "G    " + Loc.t("Next") if active.is_empty() else active
 	_line(pos + Vector2(w * 0.61, 0), next, 17, GOLD, true, w * 0.39)
@@ -196,7 +201,7 @@ func _lesson(corner: Vector2) -> void:
 			text = Loc.t("Release, aim and click. Click a second point or spend one dash to pull yourself.")
 		elif lab.court.caster.drawing and _example == STRUT:
 			text = Loc.t("Release, aim and click. Pin a second point or spend one dash to move yourself.")
-		elif lab.court.caster.drawing and _example == 0:
+		elif lab.court.caster.drawing and ENDING[_example] == "mark":
 			text = Loc.t("Release the %s mouse button. Aim and click. Hit the mark with a Bolt.") % (Loc.t("right") if lab.court.caster.swap_buttons else Loc.t("left"))
 	var w := _width - 40.0
 	var sequence: bool = lab.lesson and lab.lesson_step in [1, 6, 7]

@@ -837,5 +837,7 @@
  "Let the wave pass before drawing.": "Зачекай, доки пройде хвиля, і малюй.",
  "You hit bronze. Aim below the rim.": "Влучання в бронзу. Цілься нижче краю дзвона.",
  "The drops split. Step closer or aim a Fire Bolt.": "Краплі розходяться. Підійди ближче або прицілься Списом Вогню.",
- "The crane turns wide. Aim a Fire Bolt at its wing.": "Журавель летить широкою дугою. Цілься Списом Вогню в крило."
+ "The crane turns wide. Aim a Fire Bolt at its wing.": "Журавель летить широкою дугою. Цілься Списом Вогню в крило.",
+ "For a Water Mark, draw a wave, pause 0.2 s, then go down-right and up-right.": "Для Водяної мітки намалюй хвилю, завмри на 0,2 с і веди праворуч униз, а потім праворуч угору.",
+ "Hit the wet mark with one Bolt. Fire clears it.": "Влуч у мокру мітку одним Списом. Вогонь прибере мітку."
 }

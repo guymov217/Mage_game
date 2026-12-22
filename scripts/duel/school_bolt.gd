@@ -1,6 +1,8 @@
 extends Node
 ## Local school trial. A bolt spends its regular cast cost before release.
 ## One swept body per dot, and a single shared contact budget for all dots.
+const Marks := preload("res://scripts/duel/school_marks.gd")
+const Support := preload("res://scripts/duel/double_support.gd")
 const Contact := preload("res://scripts/duel/school_contact.gd")
 const Ground := preload("res://scripts/duel/school_floor.gd")
 const GlassBoots := preload("res://scripts/duel/glass_boots.gd")
@@ -109,6 +111,11 @@ func launch(ev: CastEvent) -> bool:
 			p.wet = 0.0
 			p.charge = 0.0
 			p.set_meta(&"school_trial", true)
+			if s.subject == "lightning" and s.copies == 1 and Marks._plain(s) and ev.result != null \
+					and not ev.result.echo and float(plan.effects.get("lightning", 0.0)) > 0.0:
+				# Do not retain the piece inside its own bound callback.
+				shared["trigger_id"] = p.get_instance_id()
+				p.set_meta(&"water_mark_trigger", true)
 			if plan.effects.size() == 2:
 				MixedOrder.track(self, p, s.payload, ev.lock_point)
 			last_body = p
@@ -139,6 +146,16 @@ func _impact(p: SolidPieces.Piece, hit: Dictionary, shared: Dictionary) -> void:
 		axis = -axis
 	var impulse := Vector3.ZERO
 	var names: Array = shared.effects.keys()
+	if hit.body and names == ["lightning"] and shared.get("trigger_id", 0) == p.get_instance_id():
+		var marks := duel.court.get_node_or_null(Marks.NAME) as Marks
+		var water := marks.consume_water(p, hit) if marks != null else 0.0
+		if water > 0.0:
+			var charge: float = shared.effects.lightning
+			Art.Impact.play(duel.court, at, "water", "lightning")
+			VisionContact.play(duel.court, hit.at, hit.normal, "water", "lightning")
+			_move(f, _conduct(f, hit.part, at, charge, water))
+			reacted.emit("charged", at, charge)
+			return
 	if not names.is_empty():
 		var second: String = names[1] if names.size()>1 else (names[0] if shared.double else "")
 		Art.Impact.play(duel.court,at,names[0],second)
@@ -181,7 +198,7 @@ func _impact(p: SolidPieces.Piece, hit: Dictionary, shared: Dictionary) -> void:
 		match double_path(id):
 			"support":
 				if support==null:
-					support=preload("res://scripts/duel/double_support.gd").new()
+					support=Support.new()
 					add_child(support)
 				impulse+=support.resolve(self,id,p.caster,f,hit.part,at,axis,k,shared.reverse)
 			"perception":
@@ -227,6 +244,29 @@ func _move(f: Fighter, wish: Vector3) -> bool:
 	return true
 
 
+# A wet inscription substitutes one Charged reaction for the ordinary
+# Lightning reaction. Its payload controls how much of the SAME charge
+# crosses the robe. A soaked arm never creates another hit or stun.
+func _conduct(f: Fighter, part: VoxelPart, at: Vector3, k: float, water := 0.0) -> Vector3:
+	var matter := duel.court.matter
+	var marked := water > 0.0
+	var wet := water if marked else float(matter.read(part).wet)
+	var share := Tuning.f("combo.payload_share") if marked else 0.5
+	var linked: Array[VoxelPart] = []
+	if wet > 0.1:
+		for limb: VoxelPart in f.parts:
+			if is_instance_valid(limb) and limb != part and not limb.missing and not limb.severed and matter.read(limb).wet > 0.1:
+				linked.append(limb)
+	var arc := k * wet * share if not linked.is_empty() else 0.0
+	matter.add_part(part, "charge", k - arc)
+	ClothLayer.scorch(f, part, at, k - arc)
+	for i in linked.size():
+		matter.add_part(linked[i], "charge", arc / linked.size())
+		if marked and i < 3:
+			Support._arc(duel.court, at, linked[i].global_position)
+	return Vector3.UP * float(cfg.dv_mps) * k * wet * (share if marked else 1.0)
+
+
 func _reaction(id: String, caster: Fighter, f: Fighter, part: VoxelPart, at: Vector3, axis: Vector3, k: float, debris: Dictionary) -> Vector3:
 	var matter := duel.court.matter
 	var side := axis.cross(Vector3.UP)
@@ -264,18 +304,7 @@ func _reaction(id: String, caster: Fighter, f: Fighter, part: VoxelPart, at: Vec
 		"blades":
 			return (at - f.torso.global_position).normalized() * strength
 		"lightning":
-			var wet := float(matter.read(part).wet)
-			var linked: Array[VoxelPart] = []
-			if wet > 0.1:
-				for limb: VoxelPart in f.parts:
-					if is_instance_valid(limb) and limb != part and not limb.missing and not limb.severed and matter.read(limb).wet > 0.1:
-						linked.append(limb)
-			var arc := k * wet * 0.5 if not linked.is_empty() else 0.0
-			matter.add_part(part, "charge", k - arc)
-			ClothLayer.scorch(f, part, at, k - arc)
-			for limb: VoxelPart in linked:
-				matter.add_part(limb, "charge", arc / linked.size())
-			return Vector3.UP * strength * wet
+			return _conduct(f, part, at, k)
 		"levitation":
 			return Vector3.UP * (strength + maxf(0.0, -v.y) * k)
 		"metal":

@@ -158,7 +158,7 @@ func _process(_dt: float) -> void:
 	if f.alive and f.state in ["down", "rising"]:
 		phase = f.state
 	elif is_instance_valid(_marks) and _marks.armed() and phase not in ["charged","over"]:
-		phase = "marked"
+		phase = "water_marked" if _marks.active_stamp().dart.school == "water" else "marked"
 	if phase == _status:
 		return
 	_status = phase
@@ -167,6 +167,8 @@ func _process(_dt: float) -> void:
 	var controls := "%s   %s     ·     %s   %s     ·     R   %s" % [primary, Loc.t("Draw"), guard, Loc.t("Ward"), Loc.t("Reset")]
 	var line := "M   %s      ~   %s      ·      ↖   %s" % [Loc.t("Fire"), Loc.t("Water"), Loc.t("Bolt")]
 	match phase:
+		"water_marked":
+			line = Loc.t("Hit the wet mark with one Bolt. Fire clears it.")
 		"marked":
 			line = Loc.t("Hit the mark with a single Bolt. Water releases steam.")
 		"down":

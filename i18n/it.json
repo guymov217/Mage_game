@@ -837,5 +837,7 @@
  "Let the wave pass before drawing.": "Aspetta che passi l’onda prima di disegnare.",
  "You hit bronze. Aim below the rim.": "Hai colpito il bronzo. Mira sotto il bordo.",
  "The drops split. Step closer or aim a Fire Bolt.": "Le gocce si sparpagliano. Avvicinati o mira con una Lancia di Fuoco.",
- "The crane turns wide. Aim a Fire Bolt at its wing.": "La gru vira in un ampio arco. Mira all’ala con una Lancia di Fuoco."
+ "The crane turns wide. Aim a Fire Bolt at its wing.": "La gru vira in un ampio arco. Mira all’ala con una Lancia di Fuoco.",
+ "For a Water Mark, draw a wave, pause 0.2 s, then go down-right and up-right.": "Per il Marchio d’Acqua, disegna un’onda, fermati per 0,2 s e vai in basso a destra, poi in alto a destra.",
+ "Hit the wet mark with one Bolt. Fire clears it.": "Colpisci il marchio bagnato con una sola Lancia. Il Fuoco lo cancella."
 }

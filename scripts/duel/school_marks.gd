@@ -1,8 +1,8 @@
 extends Node
-## School Mark's first playable inscription. Only the free practice court
+## Fire and Water inscriptions. Only the free practice court
 ## and the offline School Lab opt in. A sigil is an inert swept dart. The
 ## normal contact solver handles every damaging shot, including its Ward.
-const SCHOOLS := ["fire"]
+const SCHOOLS := ["fire", "water"]
 const NAME := "SchoolMarks"
 const RECENT_LIMIT := 32
 var court: Courtyard
@@ -29,6 +29,9 @@ class Stamp:
 	var hold := 0.0
 	var strength := 0.0
 	var power := 0.0
+	var added_wet := 0.0
+	var prior_wet := 0.0
+	var heated := false
 
 	func point() -> Vector3:
 		return host.global_transform * local
@@ -57,6 +60,7 @@ static func attach(c: Courtyard) -> Node:
 	c.add_child(marks)
 	c.casting.set_meta(&"mark_gate", marks.allowed)
 	(c.get_node("DuelSpells") as DuelSpells).released.connect(marks._released)
+	c.matter.surface.reaction.connect(marks._on_prop_reaction)
 	return marks
 
 
@@ -86,11 +90,15 @@ func allowed(r: RecognitionResult) -> bool:
 		and Grammar.judge_quality(r, court.casting.ctx) == RecognitionResult.Quality.CLEAN
 
 
-func armed() -> bool:
+func active_stamp() -> Stamp:
 	for stamp in stamps:
-		if is_instance_valid(stamp.host):
-			return true
-	return false
+		if stamp.stuck and is_instance_valid(stamp.host):
+			return stamp
+	return null
+
+
+func armed() -> bool:
+	return active_stamp() != null
 
 
 static func _plain(s: SpellSpec) -> bool:
@@ -212,6 +220,8 @@ func _land(s: Stamp, hit: Dictionary) -> bool:
 		s.host = null
 		s.target = null
 		return false
+	if s.dart.school == "water":
+		_wet_surface(s, at)
 	s.stuck = true
 	planted += 1
 	court.solid.mark_boost = _boost
@@ -225,6 +235,55 @@ func _land(s: Stamp, hit: Dictionary) -> bool:
 			mark._land()
 		fx.physical_contact.emit(SpellPresenter.surface_of(host))
 	return true
+
+
+# Water is matter immediately, never a synthetic HitEvent. The mark can
+# top up a wet surface, but cannot own the water already on that surface.
+func _wet_surface(s: Stamp, at: Vector3) -> void:
+	var matter := court.matter
+	var part := s.host as VoxelPart
+	var prop := s.host as Breakable
+	var state := matter.read(part) if part != null else matter.prop_state(prop)
+	s.prior_wet = float(state.wet)
+	s.heated = float(state.heat) > 0.0 or bool(state.get("burning", false))
+	var amount := clampf(s.power, 0.0, 1.0)
+	s.added_wet = maxf(0.0, amount - s.prior_wet)
+	if part != null:
+		matter.wet_part(part, s.added_wet)
+		ClothLayer.soak(s.target as Fighter, part, at, amount)
+	elif prop.kind in matter.surface.FUEL:
+		matter.surface.contact(matter, prop, at, 0.0, s.added_wet)
+	else:
+		# A stone column can carry water without becoming combustible.
+		state.wet = s.prior_wet + s.added_wet
+
+
+# Steam on a soaked board does not leave positive heat in the prop state.
+# Defer removal to give a direct bolt its normal single contact this tick.
+func _on_prop_reaction(pid: int, event: Array) -> void:
+	if event.is_empty() or event[0] not in ["steam", "light"]:
+		return
+	for s in stamps:
+		if s.stuck and s.dart.school == "water" and is_instance_valid(s.host) and s.host is Breakable and s.host.pid == pid:
+			s.heated = true
+
+
+func _dry_or_hot(s: Stamp) -> bool:
+	var part := s.host as VoxelPart
+	var state := court.matter.read(part) if part != null else court.matter.prop_state(s.host as Breakable)
+	return s.heated or float(state.wet) <= 0.0 or float(state.heat) > 0.0 or bool(state.get("burning", false))
+
+
+func _spend_water(s: Stamp) -> void:
+	# Remove at most the original deposit, never unrelated prior wetness.
+	var part := s.host as VoxelPart
+	var state := court.matter.read(part) if part != null else court.matter.prop_state(s.host as Breakable)
+	var used := minf(s.added_wet, maxf(0.0, float(state.wet) - s.prior_wet))
+	if part != null:
+		court.matter.add_part(part, "wet", -used)
+	else:
+		state.wet = float(state.wet) - used
+	s.added_wet = 0.0
 
 
 func _wet(s: Stamp) -> bool:
@@ -282,6 +341,9 @@ func _physics_process(dt: float) -> void:
 				_remove(s)
 			elif _wet(s):
 				_remove(s, "water")
+			elif s.dart.school == "water" and _dry_or_hot(s):
+				_spend_water(s)
+				_remove(s, "fire")
 
 
 func _remove(s: Stamp, counter := "") -> void:
@@ -327,6 +389,39 @@ func _released(ev: CastEvent, effects: Array) -> void:
 		"channels":float(Grammar.extras(s).get("channels", 1.0))}
 
 
+func _touches(s: Stamp, target: Node, part: VoxelPart, at: Vector3) -> bool:
+	return s.stuck and s.remaining > 0.0 and _attached(s) and s.target == target \
+		and (part == s.host or at.distance_to(s.point()) <= s.radius)
+
+
+# Advanced Bolts have no ordinary SpellFx, so their launcher authenticates
+# the paid primary piece. Transfer one wet mark to that contact only.
+# The caller owns the entire reaction. No charge, J, hit or CC is added here.
+func consume_water(p: SolidPieces.Piece, hit: Dictionary) -> float:
+	if duel == null or not _live() or p == null or p.form != "bolt" or p.school != "lightning" \
+			or not p.get_meta(&"water_mark_trigger", false) or p.ward_hit or p.contacts != 1 \
+			or not hit.get("first", false) or not hit.get("body", false) or hit.get("curtain", false) \
+			or not is_instance_valid(p.caster) or not p.caster.alive or p.caster != court.wizards[0].f:
+		return 0.0
+	var f := hit.get("fighter") as Fighter
+	var part := hit.get("part") as VoxelPart
+	var at: Vector3 = hit.get("at", Vector3.INF)
+	if not is_instance_valid(f) or not f.alive or f.untouchable or f == p.caster or DuelDodge.passing(f) \
+			or not is_instance_valid(part) or part.severed or part.missing or part.fighter != f or not at.is_finite():
+		return 0.0
+	for s in stamps:
+		if s.dart.school != "water" or not _touches(s, f, part, at) or _dry_or_hot(s):
+			continue
+		var strength := clampf(s.power, 0.0, 1.0)
+		if not is_finite(strength) or strength <= 0.0:
+			return 0.0
+		_spend_water(s)
+		p.remove_meta(&"water_mark_trigger")
+		_detonate(s, p, at, hit.get("dir", -s.outward()), 0.0, 0.0, false)
+		return strength
+	return 0.0
+
+
 func _boost(p: SolidPieces.Piece, target: Node, part: VoxelPart, at: Vector3, base: float, way: Vector3, ev: HitEvent) -> float:
 	if base <= 0.0 or p.form != "bolt" or p.ward_hit or p.contacts != 1 or not _shots.has(p.cast) or not _live():
 		return base
@@ -341,10 +436,26 @@ func _boost(p: SolidPieces.Piece, target: Node, part: VoxelPart, at: Vector3, ba
 			return base
 	_shots.erase(p.cast)
 	for s in stamps:
-		if not s.stuck or not _attached(s) or s.target != target or s.remaining <= 0.0:
+		if not _touches(s, target, part, at):
 			continue
-		if part != s.host and at.distance_to(s.point()) > s.radius:
-			continue
+		if s.dart.school == "water":
+			# Fire evaporates a water inscription. The original physical
+			# hit still lands, with no amplification and no second burn.
+			if p.school == "fire":
+				if ev != null:
+					ev.heat = 0.0
+					ev.set_meta(&"no_auto_ignite", true)
+				var key: int = target.pid if target is Breakable else target.get_instance_id()
+				court.matter.surface._cloud(court.matter, key, at)
+				_spend_water(s)
+				_remove(s, "fire")
+				return base
+			if _dry_or_hot(s):
+				return base
+			# A Water Bolt has already deposited its own water on fuel.
+			# The capped prop state cannot distinguish it from our deposit.
+			if not (target is Breakable and target.kind in court.matter.surface.FUEL and p.school == "water"):
+				_spend_water(s)
 		# A direct water dart at the mark and an unrelated splash differ.
 		# Water already transferred on a prop, so resolve this before _wet.
 		var extra := bonus(base, s.strength, shot.channels)
@@ -358,17 +469,26 @@ func _boost(p: SolidPieces.Piece, target: Node, part: VoxelPart, at: Vector3, ba
 				ev.heat = maxf(ev.heat, power)
 			elif target is Breakable and p.school != "fire":
 				court.matter.contact_prop(target, at, "fire", null, power)
-		if is_instance_valid(s.fx) and not s.fx.done:
-			var mark := s.fx.nf as MarkFx
-			if mark != null:
-				mark.host = null
-				mark.at = at
-				if steam:
-					mark.clear("water")
-				else:
-					mark.detonate(p.school, way, base + extra)
-		detonated += 1
-		last = {"at":at, "base":base, "extra":extra, "steam":steam, "cast":p.cast}
-		_forget(s)
+		elif s.dart.school == "water" and power > 0.0:
+			if ev != null:
+				ev.wet = maxf(ev.wet, power)
+			elif target is Breakable and p.school != "water":
+				court.matter.surface.contact(court.matter, target, at, 0.0, power)
+		_detonate(s, p, at, way, base, extra, steam)
 		return base + extra
 	return base
+
+
+func _detonate(s: Stamp, p: SolidPieces.Piece, at: Vector3, way: Vector3, base: float, extra: float, steam: bool) -> void:
+	if is_instance_valid(s.fx) and not s.fx.done:
+		var mark := s.fx.nf as MarkFx
+		if mark != null:
+			mark.host = null
+			mark.at = at
+			if steam:
+				mark.clear("water")
+			else:
+				mark.detonate(p.school, way, base + extra)
+	detonated += 1
+	last = {"at":at, "base":base, "extra":extra, "steam":steam, "cast":p.cast}
+	_forget(s)
