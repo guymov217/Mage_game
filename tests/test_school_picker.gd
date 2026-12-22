@@ -20,7 +20,7 @@ class GuidePen extends StrokeSynth:
 
 
 func test_order_changes_the_advice_and_uses_the_active_language() -> void:
-	var examples := [["two_bars","claws"],["claws","two_bars"],["wave","X"],["X","wave"],["three_arcs","hourglass"],["hourglass","three_arcs"],["Z","crescent"],["crescent","Z"],["S","triangle"],["S","square"]]
+	var examples := [["horseshoe","spiral"],["spiral","horseshoe"],["two_bars","claws"],["claws","two_bars"],["wave","X"],["X","wave"],["three_arcs","hourglass"],["hourglass","three_arcs"],["Z","crescent"],["crescent","Z"],["S","triangle"],["S","square"]]
 	var old := Loc.code()
 	var total := 0
 	for lang: Array in Loc.LANGS:
@@ -37,7 +37,7 @@ func test_order_changes_the_advice_and_uses_the_active_language() -> void:
 	Loc.apply(old)
 	for other in [[], ["wave"], ["triangle", "S"], ["square", "S"], ["M", "wave"], ["Z", "Z"]]:
 		t.eq(Picker.bolt_hint(other), "", "no advice for a different recipe")
-	t.eq(total, 160, "ten recipe hints in all languages")
+	t.eq(total, 192, "twelve recipe hints in all languages")
 
 
 func test_picker_limits_real_input_and_remembers_order() -> void:

@@ -303,6 +303,10 @@ static func bolt_hint(choices: Array) -> String:
 	if choices.size() != 2:
 		return ""
 	match choices[0] + "+" + choices[1]:
+		"horseshoe+spiral":
+			return Loc.t("Aim at the floor in front of a foe. The glove punches straight ahead.")
+		"spiral+horseshoe":
+			return Loc.t("Aim beside a foe. The fan pulls them in after a short delay.")
 		"two_bars+claws":
 			return Loc.t("A wall behind your target blocks the ambush. Look for open space.")
 		"claws+two_bars":
@@ -337,7 +341,8 @@ func _aim_guide(ev: CastEvent) -> void:
 	var s := ev.spec
 	var tip := bolt_hint([ev.result.glyphs[0].symbol, ev.result.glyphs[1].symbol])
 	if tip.is_empty() or not (Trial.Tides.matches(ev) or Trial.GateBeast.matches(ev) \
-			or Trial.Resonance.matches(ev) or Trial.Wire.eligible(_match, ev) or Trial.Kiln.accepts(ev)):
+			or Trial.Resonance.matches(ev) or Trial.Wire.eligible(_match, ev) or Trial.Kiln.accepts(ev) \
+			or Trial.Machine.matches(ev)):
 		return
 	var order := "1  %s    2  %s" % [Loc.t(s.subject.capitalize()), Loc.t(s.payload.capitalize())]
 	hud.guide_bolt(ev, order, tip)

@@ -374,6 +374,8 @@ test_gate_beast
 test_gate_choice
 test_order_guide
 test_order_motion
+test_wind_machine
+test_wind_art
 test_gate_obstruction
 test_master_final
 test_school_resonance

@@ -860,5 +860,7 @@
  "Shoot across a path. The first crossing trips the wire.": "길을 가로질러 쏘세요. 처음으로 선을 지날 때 발동합니다.",
  "Hit the floor in the same steam cloud as your foe to slow them.": "적이 있는 증기 구름 속 바닥을 맞히면 적이 느려집니다.",
  "Coat the floor with glass. You can slip on it too.": "바닥을 유리로 덮습니다. 자신도 미끄러질 수 있습니다.",
- "Lay stone over a slippery patch to regain your footing.": "미끄러운 곳에 돌을 깔아 발을 단단히 디디세요."
+ "Lay stone over a slippery patch to regain your footing.": "미끄러운 곳에 돌을 깔아 발을 단단히 디디세요.",
+ "Aim at the floor in front of a foe. The glove punches straight ahead.": "적 앞의 바닥을 조준하세요. 권투 장갑이 똑바로 뻗어 나갑니다.",
+ "Aim beside a foe. The fan pulls them in after a short delay.": "적 옆을 조준하세요. 잠시 후 선풍기가 적을 끌어당깁니다."
 }

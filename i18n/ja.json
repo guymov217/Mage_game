@@ -860,5 +860,7 @@
  "Shoot across a path. The first crossing trips the wire.": "進路を横切るように撃ちましょう。最初に糸を横切ると作動します。",
  "Hit the floor in the same steam cloud as your foe to slow them.": "敵がいる蒸気の雲の中で床を撃つと、敵の動きが鈍ります。",
  "Coat the floor with glass. You can slip on it too.": "床をガラスで覆います。自分も滑るので注意しましょう。",
- "Lay stone over a slippery patch to regain your footing.": "滑る場所に石を敷くと、足元が安定します。"
+ "Lay stone over a slippery patch to regain your footing.": "滑る場所に石を敷くと、足元が安定します。",
+ "Aim at the floor in front of a foe. The glove punches straight ahead.": "敵の手前の地面を狙おう。グローブがまっすぐパンチを放つ。",
+ "Aim beside a foe. The fan pulls them in after a short delay.": "敵の横を狙おう。少し遅れてファンが敵を引き寄せる。"
 }

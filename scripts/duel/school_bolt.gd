@@ -7,6 +7,7 @@ const Contact := preload("res://scripts/duel/school_contact.gd")
 const Ground := preload("res://scripts/duel/school_floor.gd")
 const GlassBoots := preload("res://scripts/duel/glass_boots.gd")
 const Kiln := preload("res://scripts/duel/alchemy_floor.gd")
+const Machine := preload("res://scripts/duel/wind_machine.gd")
 const Resonance := preload("res://scripts/duel/school_resonance.gd")
 const GateBeast := preload("res://scripts/duel/gate_beast.gd")
 const Tides := preload("res://scripts/duel/school_tides.gd")
@@ -36,6 +37,7 @@ var wire: Wire
 var tide: Tides
 var beast: GateBeast
 var resonance: Resonance
+var machine: Machine
 var kiln: Kiln
 
 
@@ -108,6 +110,12 @@ func launch(ev: CastEvent) -> bool:
 	var shared := {"used": false, "double": s.subject == s.payload, "effects": plan.effects, "reverse": s.polarity == RecognitionResult.Polarity.REVERSED}
 	shared["rinse"] = s.subject == "alchemy" and s.payload == "" and s.polarity == RecognitionResult.Polarity.MIRRORED
 	serial += 1
+	if Machine.matches(ev) and Wire.paid(duel, ev):
+		if machine == null:
+			machine = Machine.new()
+			add_child(machine)
+		machine.release(ev, plan, serial)
+		return true
 	if Resonance.matches(ev) and Wire.paid(duel, ev):
 		if resonance == null:
 			resonance = Resonance.new()

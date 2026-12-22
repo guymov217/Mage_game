@@ -860,5 +860,7 @@
  "Shoot across a path. The first crossing trips the wire.": "Yolu kesecek şekilde ateş et. İlk geçişte tel tetiklenir.",
  "Hit the floor in the same steam cloud as your foe to slow them.": "Rakibi yavaşlatmak için bulunduğu buhar bulutunun zeminine vur.",
  "Coat the floor with glass. You can slip on it too.": "Zemini camla kapla. Sen de kayabilirsin.",
- "Lay stone over a slippery patch to regain your footing.": "Kaygan yere taş döşe ve dengeni yeniden sağla."
+ "Lay stone over a slippery patch to regain your footing.": "Kaygan yere taş döşe ve dengeni yeniden sağla.",
+ "Aim at the floor in front of a foe. The glove punches straight ahead.": "Rakibin önündeki yere nişan al. Eldiven dümdüz ileri vurur.",
+ "Aim beside a foe. The fan pulls them in after a short delay.": "Rakibin yanına nişan al. Pervane kısa süre sonra onu çeker."
 }

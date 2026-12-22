@@ -860,5 +860,7 @@
  "Shoot across a path. The first crossing trips the wire.": "Dispara a través del camino. El primer cruce activa el hilo.",
  "Hit the floor in the same steam cloud as your foe to slow them.": "Golpea el suelo de la nube de vapor que oculta al rival para frenarlo.",
  "Coat the floor with glass. You can slip on it too.": "Cubre el piso de vidrio. Tú también puedes resbalar.",
- "Lay stone over a slippery patch to regain your footing.": "Coloca piedra en el piso resbaloso para recuperar el equilibrio."
+ "Lay stone over a slippery patch to regain your footing.": "Coloca piedra en el piso resbaloso para recuperar el equilibrio.",
+ "Aim at the floor in front of a foe. The glove punches straight ahead.": "Apunta al piso frente al rival. El guante golpea en línea recta.",
+ "Aim beside a foe. The fan pulls them in after a short delay.": "Apunta junto al rival. El ventilador lo atrae tras una breve pausa."
 }

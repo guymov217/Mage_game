@@ -860,5 +860,7 @@
  "Shoot across a path. The first crossing trips the wire.": "Стріляй упоперек шляху. Нитка спрацює за першого перетину.",
  "Hit the floor in the same steam cloud as your foe to slow them.": "Влуч у підлогу в тій самій хмарі пари, що й ворог, аби сповільнити його.",
  "Coat the floor with glass. You can slip on it too.": "Укрий підлогу склом. Ти теж можеш послизнутися.",
- "Lay stone over a slippery patch to regain your footing.": "Виклади слизьку ділянку каменем, щоб повернути опору."
+ "Lay stone over a slippery patch to regain your footing.": "Виклади слизьку ділянку каменем, щоб повернути опору.",
+ "Aim at the floor in front of a foe. The glove punches straight ahead.": "Цілься в підлогу перед ворогом. Рукавиця б’є прямо вперед.",
+ "Aim beside a foe. The fan pulls them in after a short delay.": "Цілься поруч із ворогом. За мить вентилятор притягне його."
 }

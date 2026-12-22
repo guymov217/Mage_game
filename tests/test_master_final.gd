@@ -71,6 +71,76 @@ func test_ward_reels_the_toad_and_keeps_the_spell() -> void:
 	await _close(d)
 
 
+func _draw_against_survivor(d: CreatureDirector) -> Creature:
+	var a := d.active[0]
+	var brain := a.brain as Toad
+	d.yard.caster.begin(d.yard.caster.wand_hand())
+	await secs(0.45)
+	t.check(d.drawing() and brain.feint == Toad.Feint.PAIRED, "no evasive hop while both jars stand")
+	d.defeat(d.active[1])
+	var left: float = d.challenge.left
+	d.challenge.left = 0.0
+	brain.tick(0.0)
+	t.check(brain.feint == Toad.Feint.PAIRED, "a due trap has priority")
+	d.challenge.left = left
+	for i in Engine.physics_ticks_per_second:
+		await steps(1)
+		if brain.feint == Toad.Feint.WATCH:
+			break
+	t.check(brain.feint == Toad.Feint.WATCH and is_equal_approx(a.telegraph, 0.85), "one full tell for the survivor")
+	return a
+
+
+func test_last_toad_hops_once_across_the_original_line() -> void:
+	var d := await _open("alchemy_toad")
+	var a := await _draw_against_survivor(d)
+	var brain := a.brain as Toad
+	var axis := brain.feint_axis
+	var before := a.pos()
+	t.check(absf(axis.dot(before.direction_to(d.player()))) < 0.001 and axis.is_normalized(), "sideways, no homing")
+	await secs(0.7)
+	t.check(a.telegraph > 0.0 and not a.moves.busy() and absf((a.pos() - before).dot(axis)) < 0.15, "no early launch")
+	await secs(0.22)
+	t.check(brain.feint == Toad.Feint.SPENT and a.torso.linear_velocity.dot(axis) > 0.5, "physical kick in the warned direction")
+	t.check(d.drawing() and a.memory.gape and a.age < a.memory.chain_until, "open mouth, no stolen stroke or trap on landing")
+	await secs(0.65)
+	t.check(brain.feint == Toad.Feint.SPENT and (a.memory.get("cues", []) as Array).count("hop") == 1, "holding the drawing cannot repeat the feint")
+	await _close(d)
+
+
+func test_sidestep_foils_the_hop_but_charge_forward_does_not() -> void:
+	var d := await _open("alchemy_toad")
+	var a := await _draw_against_survivor(d)
+	var brain := a.brain as Toad
+	var before := a.pos()
+	var forward := (before - d.player()).slide(Vector3.UP).normalized()
+	d.wizard.f.teleport(d.player() + forward)
+	await steps(2)
+	t.check(brain.feint == Toad.Feint.WATCH, "running up the line keeps the warning")
+	d.yard.caster.keys.d = true
+	await secs(0.8)
+	d.yard.caster.keys.d = false
+	t.check(d.drawing() and absf((d.player() - brain.feint_origin).dot(brain.feint_axis)) >= 0.75, "sidestep reachable while drawing")
+	t.check(brain.feint == Toad.Feint.SPENT and a.telegraph == 0.0, "crossing the line breaks the feint at once")
+	await secs(0.2)
+	t.check(absf((a.pos() - before).dot(brain.feint_axis)) < 0.15 and not a.moves.busy(), "stationary jar through the original landing window")
+	t.check((a.memory.get("cues", []) as Array).count("hop") == 0 and a.age < a.memory.chain_until, "no pending impulse or immediate trap")
+	await _close(d)
+
+
+func test_survivor_overload_supersedes_the_hop() -> void:
+	var d := await _open("alchemy_toad")
+	var a := await _draw_against_survivor(d)
+	var brain := a.brain as Toad
+	for i in 3:
+		var head := a.part_target("head")
+		d.impact(a, "earth", "bolt", 0.08, head, d.player().direction_to(head), "", "head", 101 + i)
+	t.check(brain.feint == Toad.Feint.SPENT and is_equal_approx(a.telegraph, 0.8) and a.memory.no_interrupt, "the burst owns its full tell")
+	await secs(0.95)
+	t.check(d.finished and d.victory, "overloading the last jar still completes the room")
+	await _close(d)
+
+
 func test_blades_cut_in_recovery_leaves_no_tether() -> void:
 	var d := await _open("alchemy_toad")
 	var a := first(d)
@@ -236,4 +306,9 @@ func test_ordinary_rooms_remain_single_encounters() -> void:
 	for key in ["alchemy_toad","living_bell"]:
 		var d := await _open(key,false)
 		t.check(d.active.size()==1 and not d.active[0].brain.get("master"),"ordinary "+key)
+		if key == "alchemy_toad":
+			d.yard.caster.begin(d.yard.caster.wand_hand())
+			await secs(1.0)
+			var brain := d.active[0].brain as Toad
+			t.check(d.drawing() and brain.feint == Toad.Feint.SOLO, "the ordinary toad keeps its usual gape")
 		await _close(d)

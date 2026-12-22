@@ -21,6 +21,8 @@ const CHMAP := {"haunch_l": "haunch_left.h", "haunch_r": "haunch_right.h", "arm_
 	"head": "head.h", "jaw": "", "throat_sac": ""}
 const NEVER := ["time", "arcane", "psychic"]
 const AMBER := Color("ff9c13")
+const MINT := Color("67ffe2")
+enum Feint { SOLO, PAIRED, WATCH, SPENT }
 
 var hop_t := 0.0
 var circle := 0.0
@@ -34,6 +36,11 @@ var landed_slam := false
 var air_t := 0.0
 var master := false
 var caught := false
+var feint := Feint.SOLO
+var feint_origin := Vector3.ZERO
+var feint_axis := Vector3.ZERO
+var settle_until := 0.0
+var chevrons := []
 
 
 static func wire(a: Creature, difficulty := "trials") -> CreatureBrain:
@@ -209,10 +216,14 @@ func tick(dt: float) -> void:
 	_window()
 	_pull(dt)
 	post_step()
+	if master and feint == Feint.SOLO and c.director.active.size() == 2:
+		feint = Feint.PAIRED
 	if overload_t >= 0.0:
 		_overload_tick(dt)
 		return
 	var rx := c.rx
+	if feint == Feint.WATCH and (c.telegraph <= 0.0 or (rx != null and rx.busy())):
+		_end_feint()
 	if rx != null and rx.lying():
 		go("down")
 		c.memory.state = "tipped"
@@ -240,6 +251,8 @@ func tick(dt: float) -> void:
 	if clock - seen_at < float(tier.get("read_delay_s", 0.35)):
 		go("idle")
 		return
+	if master and _last_hop(dt, tpos):
+		return
 	var id := pick_move()
 	if id != "" and c.moves.start(id, target):
 		_begin(id)
@@ -251,6 +264,71 @@ func tick(dt: float) -> void:
 		c.memory.state = "face"   # (it faces the drawing wizard and gapes: the open mouth is the tell that it will swallow)
 		return
 	_hop(dt, tpos)
+
+
+## Master 17: the survivor reads one drawing wizard even while gaping.
+## Its line and escape direction are fixed at the crouch, never at release.
+## CreatureReact can interrupt this tell. The jump adds no damage or armour.
+func _last_hop(dt: float, tpos: Vector3) -> bool:
+	if feint == Feint.SPENT:
+		return c.age < settle_until
+	if feint == Feint.PAIRED:
+		if c.director.active.size() != 1 or not bool(c.memory.gape) or not _can_hop() or Kit.paired_busy(c):
+			return false
+		if c.director.challenge != null and not c.director.challenge._can_move():
+			return false
+		feint_origin = tpos
+		feint_axis = (c.pos() - tpos).cross(Vector3.UP).normalized()
+		if feint_axis.is_zero_approx():
+			return false
+		# Hop toward the central aisle, not toward the shelves.
+		if feint_axis.z * c.pos().z > 0.0:
+			feint_axis = -feint_axis
+		feint = Feint.WATCH
+		go("strafe")
+		c.memory.state = "feint"
+		c.director.warn(c, Kit.f(c, "locomotion.master_feint.tell_s"))
+		if c.anim != null:
+			c.anim.pose("belly_slam@ant1", 0.2)
+		# Two mint chevrons above its head remain visible from first person.
+		for i in 2:
+			var tip := c.pos() + Vector3.UP * (c.extent.y * 0.5 + 0.28) + feint_axis * (0.25 + i * 0.33)
+			for sign_y: float in [-1.0, 1.0]:
+				chevrons.append(Kit.streak(c, tip - feint_axis * 0.22 + Vector3.UP * sign_y * 0.16, tip, MINT, 0.052, c.telegraph))
+	elif feint == Feint.WATCH:
+		c.telegraph = maxf(0.0, c.telegraph - dt)
+	else:
+		return false
+	# Do not overlap a floor trap or a fresh lash with the player's opening.
+	settle_until = c.age + c.telegraph + Kit.f(c, "locomotion.master_feint.settle_s")
+	c.memory.chain_until = settle_until
+	if absf((tpos - feint_origin).dot(feint_axis)) >= Kit.f(c, "locomotion.master_feint.sidestep_m"):
+		c.director.flash(c.part_target("jar"), MINT, 0.45)
+		_end_feint()
+	elif c.telegraph <= 0.0:
+		if _can_hop():
+			var kick := feint_axis * Kit.f(c, "locomotion.master_feint.launch_side_mps") + Vector3.UP * Kit.f(c, "locomotion.hop.launch_up_mps")
+			c.kick(kick * c.total_mass())
+			Kit.cue(c, "hop")
+		_end_feint()
+	return true
+
+
+func _can_hop() -> bool:
+	return _grounded() and c.active_part("haunch_left") and c.active_part("haunch_right")
+
+
+func _end_feint() -> void:
+	feint = Feint.SPENT
+	hop_t = 0.0
+	c.telegraph = 0.0
+	c.memory.state = "sit"
+	for mark in chevrons:
+		if is_instance_valid(mark):
+			mark.visible = false
+	chevrons.clear()
+	if c.anim != null:
+		c.anim.pose("swallow_spit@rec0", 0.25)
 
 
 ## Hop round its target at 4-6 m: crouch crouch_s, then a launch of real impulses (launch_up / launch_fwd), every cycle_s.
@@ -493,6 +571,8 @@ func _spit() -> void:
 # ------------------------------------------------------------------------------------------------ overload (its death, told)
 
 func _overload() -> void:
+	if feint == Feint.WATCH:
+		_end_feint()
 	overload_t = 0.0
 	c.moves.interrupt("overload")
 	c.memory.no_interrupt = true

@@ -860,5 +860,7 @@
  "Shoot across a path. The first crossing trips the wire.": "橫跨道路發射。首次穿過絆線時會觸發效果。",
  "Hit the floor in the same steam cloud as your foe to slow them.": "擊中敵人所在蒸氣雲裡的地面，使其減速。",
  "Coat the floor with glass. You can slip on it too.": "用玻璃覆蓋地面。自己也會打滑。",
- "Lay stone over a slippery patch to regain your footing.": "在濕滑處鋪石板，重新站穩腳步。"
+ "Lay stone over a slippery patch to regain your footing.": "在濕滑處鋪石板，重新站穩腳步。",
+ "Aim at the floor in front of a foe. The glove punches straight ahead.": "瞄準敵人身前的地面。拳套會筆直向前出拳。",
+ "Aim beside a foe. The fan pulls them in after a short delay.": "瞄準敵人身旁。片刻後，風扇會把敵人吸過來。"
 }

@@ -860,5 +860,7 @@
  "Shoot across a path. The first crossing trips the wire.": "Выстрелите поперёк пути. Нить сработает при первом пересечении.",
  "Hit the floor in the same steam cloud as your foe to slow them.": "Попадите в пол в том же облаке пара, где стоит враг, чтобы замедлить его.",
  "Coat the floor with glass. You can slip on it too.": "Покройте пол стеклом. Вы тоже можете поскользнуться.",
- "Lay stone over a slippery patch to regain your footing.": "Положите камни на скользкий пол, чтобы вернуть опору."
+ "Lay stone over a slippery patch to regain your footing.": "Положите камни на скользкий пол, чтобы вернуть опору.",
+ "Aim at the floor in front of a foe. The glove punches straight ahead.": "Целься в пол перед врагом. Перчатка бьёт прямо вперёд.",
+ "Aim beside a foe. The fan pulls them in after a short delay.": "Целься рядом с врагом. Через миг вентилятор притянет его."
 }

@@ -2714,5 +2714,11 @@
  ],
  "Lay stone over a slippery patch to regain your footing.": [
   "scripts/duel/school_picker.gd"
+ ],
+ "Aim at the floor in front of a foe. The glove punches straight ahead.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Aim beside a foe. The fan pulls them in after a short delay.": [
+  "scripts/duel/school_picker.gd"
  ]
 }

@@ -399,6 +399,28 @@
   "deform": "critique M4: the throat's 1.4x is the throat-sac sub-body sliding out on its slider (a real collider); the cheek bulge and the slam's 1.15x swell are visual-only mesh scales on the head and body voxels, the colliders unchanged"
  },
  "locomotion": {
+  "master_feint": {
+   "launch_side_mps": {
+    "value": 4.35,
+    "doc": "Master 17 only (docs/tech/lab_master_he.md): dodge across the line of fire once after the two chevrons.",
+    "impl": true
+   },
+   "tell_s": {
+    "value": 0.85,
+    "doc": "Master 17 only (docs/tech/lab_master_he.md): the last toad watches the drawing wizard before its one lateral hop.",
+    "impl": true
+   },
+   "sidestep_m": {
+    "value": 0.75,
+    "doc": "Master 17 only (docs/tech/lab_master_he.md): crossing this distance to either side of the original aim line spoils the hop.",
+    "impl": true
+   },
+   "settle_s": {
+    "value": 0.5,
+    "doc": "Master 17 only (docs/tech/lab_master_he.md): leave a clear shot through a normal hop flight and landing, also on a feint spoiled by movement.",
+    "impl": true
+   }
+  },
   "hop": {
    "speed_mps": {
     "value": 0.65,

@@ -75,8 +75,8 @@ func test_urgent_caption_survives_a_new_cast() -> void:
 	scene.queue_free()
 
 
-func test_all_ten_advice_lines_fit_the_existing_caption_in_every_language() -> void:
-	var examples := [["two_bars","claws"],["claws","two_bars"],["wave","X"],["X","wave"],
+func test_all_twelve_advice_lines_fit_the_existing_caption_in_every_language() -> void:
+	var examples := [["horseshoe","spiral"],["spiral","horseshoe"],["two_bars","claws"],["claws","two_bars"],["wave","X"],["X","wave"],
 		["three_arcs","hourglass"],["hourglass","three_arcs"],["Z","crescent"],["crescent","Z"],
 		["S","triangle"],["S","square"]]
 	var old := Loc.code()
@@ -101,4 +101,4 @@ func test_all_ten_advice_lines_fit_the_existing_caption_in_every_language() -> v
 					and lines <= Tuning.i("hud.caption_max_lines"), str([lang[0],pair,canvas,lines,extent]))
 				total += 1
 	Loc.apply(old)
-	t.eq(total,480,"ten orders in sixteen locales at three canvas sizes")
+	t.eq(total,576,"twelve orders in sixteen locales at three canvas sizes")
