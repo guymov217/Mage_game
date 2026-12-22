@@ -823,5 +823,8 @@
  "Hit! Retry the last glyph.": "Touché ! Recommence le dernier glyphe.",
  "Fire Nova hits nearby drops. Release when they get close.": "La nova de feu touche les gouttes proches. Relâchez quand elles approchent.",
  "3D view": "Vue 3D",
- "2D map": "Carte 2D"
+ "2D map": "Carte 2D",
+ "Draw Z. Pause at the bottom right for 0.1 s. Flick up-right and release.": "Trace un Z. Marque une pause de 0,1 s en bas à droite. File vers le haut à droite et relâche.",
+ "Draw Z. Pause for 0.1 s. Flick up-right, hold for 0.5 s and release.": "Trace un Z. Fais une pause de 0,1 s. File vers le haut à droite, maintiens 0,5 s et relâche.",
+ "Dodge the copies. Next time use Bolts from three different schools.": "Évitez les copies. La prochaine fois, lancez des projectiles de trois écoles différentes."
 }

@@ -823,5 +823,8 @@
  "Hit! Retry the last glyph.": "被弾！最後の紋章をやり直そう。",
  "Fire Nova hits nearby drops. Release when they get close.": "炎のノヴァは近くのしずくに当たる。近づいたらボタンを離そう。",
  "3D view": "3D表示",
- "2D map": "2Dマップ"
+ "2D map": "2Dマップ",
+ "Draw Z. Pause at the bottom right for 0.1 s. Flick up-right and release.": "Zを描き、右下で0.1秒止める。右上に素早く払ってボタンを離す。",
+ "Draw Z. Pause for 0.1 s. Flick up-right, hold for 0.5 s and release.": "Zを描いて0.1秒止める。右上に素早く払い、0.5秒押したままにしてから離す。",
+ "Dodge the copies. Next time use Bolts from three different schools.": "複製をかわそう。次は異なる3つの流派の魔弾を放とう。"
 }

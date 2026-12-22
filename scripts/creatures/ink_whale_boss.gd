@@ -8,6 +8,7 @@ const INK_LAYER := 1 << 26
 const BED_LAYER := 1 << 27
 const BELOW := -4.73
 const WALL := Vector3(0.2,2.0,7.91)
+const STORY_BEAT := 20
 const INK := Color("343370")
 const GOLD := Color("ffd67a")
 const LIDS := {"ice":Color("8eeaff"),"earth":Color("c8976c"),"life":Color("5cda89"),
@@ -45,7 +46,7 @@ static func enter(a: Creature) -> void:
 		"pull_until":0.0,"rain_until":0.0,"rain_at":Vector3.ZERO,"flow_at":Vector3.ZERO,
 		"flop_from":0.0,"flop_dir":Vector3.ZERO,"grounded":false,"wait_until":0.0,
 		"next_draw":0.0,"last_hit_at":-1.0,"trail":[],"last_wake":-1.0,"retort":false,
-		"radius":float(_cfg.motion.pool_radius_m)},true)
+		"radius":float(_cfg.motion.pool_radius_m),"breach_offset":Vector3.ZERO},true)
 	a.visual.get_node("ink_pool").visible = false
 	var sites := [Vector3(3.9,0.07,0),Vector3(-0.18,0.07,-3.55),Vector3(-0.18,0.07,3.55),Vector3(5.9,0.07,-3.8)]
 	for i in int(_cfg.mechanic.pools[tier]):
@@ -110,6 +111,23 @@ static func _point(area: Area3D, height: float) -> Vector3:
 	return p
 
 
+static func _bank(a: Creature) -> Vector3:
+	var m := a.memory
+	if m.pools.size()!=1 or m.hits==0 or m.exhausted or a.director.activity!="" \
+			or a.director.get_meta("story_beat",-1)!=STORY_BEAT:
+		return Vector3.ZERO
+	# Start under the same pool. Cross the waterline inside its rim, then
+	# carry that diagonal into the air. Side pools bank along the long
+	# axis of the vault so the flukes stay clear of the nearest wall.
+	var axis := Vector3.BACK if m.current==m.all_pools[0] else Vector3.RIGHT
+	var side := 1.0 if m.hits%2==1 else -1.0
+	return axis*side*float(m.radius)*1.75
+
+
+static func _crest(a: Creature) -> Vector3:
+	return _point(a.memory.current,float(a.cfg.lift))+a.memory.breach_offset
+
+
 static func _layer(a: Creature, up: bool) -> void:
 	for record in a.memory.layers:
 		var part: VoxelPart = record[0]
@@ -138,7 +156,7 @@ static func aim(a: Creature) -> Vector3:
 	if m.mode == "breach":
 		var model: Node3D = a.visual.get_node("whale")
 		return model.to_global(center-a.visual._pivot("whale"))
-	return _point(m.current,float(a.cfg.lift))+a.torso.global_basis*center
+	return _crest(a)+a.torso.global_basis*center
 
 
 static func raise_lid(actors: Array, at: Vector3, spec: SpellSpec) -> void:
@@ -309,7 +327,7 @@ static func _warn(a: Creature, id: String) -> void:
 	m.wind = float(move.telegraph_s)
 	m.target = a.director.player()
 	if id == "flop":
-		m.flop_dir = (m.target-m.current.global_position).slide(Vector3.UP).normalized()
+		m.flop_dir = (m.target-m.current.global_position-m.breach_offset).slide(Vector3.UP).normalized()
 		m.flop_from = a.age+0.60
 		m.up_until = m.flop_from+float(move.ballistics.flight_s)+float(move.recover_s)
 	a.director.warn(a,m.wind)
@@ -351,7 +369,8 @@ static func _choose(a: Creature) -> void:
 	if gap < 3.0:
 		order.append("undertow")
 	if m.pools.size() == 1 or m.exhausted:
-		if gap <= 7.0 and gap >= 2.0:
+		var flop_gap: float = (p-m.current.global_position-m.breach_offset).slide(Vector3.UP).length()
+		if flop_gap <= 7.0 and flop_gap >= 2.0:
 			order.append("flop")
 		if m.hard and m.hits == 1 and a.director.active.size()==1:
 			order.append("brood")
@@ -371,6 +390,7 @@ static func _dive(a: Creature, mouth: Area3D) -> void:
 	m.move = ""
 	a.telegraph = 0.0
 	m.mode = "dive"
+	m.breach_offset = Vector3.ZERO
 	m.since = a.age
 	m.from = a.pos()
 	m.to = _point(mouth,BELOW)
@@ -384,6 +404,9 @@ static func _dive(a: Creature, mouth: Area3D) -> void:
 static func _rise(a: Creature) -> void:
 	var m := a.memory
 	m.mode = "surface"
+	# Lock once for the entire warning and rise. A hit on the emerging
+	# head may increment hits early, but can never move this destination.
+	m.breach_offset = _bank(a)
 	m.since = a.age
 	m.rise_at = a.age+float(_cfg.mechanic.breach_tell_s)
 	m.scored = false
@@ -438,7 +461,7 @@ static func _emerged(a: Creature, dt: float) -> void:
 	elif a.age >= m.up_until and a.telegraph <= 0.0:
 		_dive(a,m.current)
 		return
-	var above := _point(m.current,float(a.cfg.lift))
+	var above := _crest(a)
 	if m.flop_from > 0.0 and a.age > m.flop_from:
 		var flight: Dictionary = _attack("flop").ballistics
 		var t := clampf((a.age-float(m.flop_from))/float(flight.flight_s),0.0,1.0)
@@ -497,7 +520,7 @@ static func tick(a: Creature, dt: float) -> void:
 		"surface":
 			var remaining := float(m.rise_at)-a.age
 			var t := clampf(1.0-remaining/float(_cfg.motion.surface_s),0.0,1.0)
-			var goal := _point(m.current,float(a.cfg.lift))
+			var goal := _crest(a)
 			_drive(a,(m.from as Vector3).lerp(goal,t),13.6,dt)
 			if remaining <= 0.0 and a.pos().y > a.extent.y*0.5:
 				_breach(a)
@@ -591,7 +614,7 @@ static func fire(a: Creature) -> void:
 			_blast(a,WALL,"tail")
 		"flop":
 			m.grounded = true
-			_blast(a,m.current.global_position,"flop")
+			_blast(a,m.current.global_position+m.breach_offset,"flop")
 			d.flash(a.pos()-Vector3.UP*3.4,GOLD,1.6)
 		"brood":
 			for sign_x: float in [-1.0,1.0]:

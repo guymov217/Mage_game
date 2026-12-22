@@ -823,5 +823,8 @@
  "Hit! Retry the last glyph.": "Vuruldun! Son simgeyi tekrar dene.",
  "Fire Nova hits nearby drops. Release when they get close.": "Ateş Novası yakındaki damlalara vurur. Yaklaştıklarında bırak.",
  "3D view": "3B görünüm",
- "2D map": "2B harita"
+ "2D map": "2B harita",
+ "Draw Z. Pause at the bottom right for 0.1 s. Flick up-right and release.": "Z çiz. Sağ altta 0,1 sn dur. Hızla sağ üste çek ve bırak.",
+ "Draw Z. Pause for 0.1 s. Flick up-right, hold for 0.5 s and release.": "Z çiz. 0,1 sn dur. Hızla sağ üste çek, 0,5 sn basılı tut ve bırak.",
+ "Dodge the copies. Next time use Bolts from three different schools.": "Kopyalardan kaç. Sonraki sefer üç farklı ekolden birer atış yap."
 }

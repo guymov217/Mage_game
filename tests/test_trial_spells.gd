@@ -53,6 +53,38 @@ func _blows_on(toad: Creature) -> Array:
 	return blows
 
 
+func test_course_credits_only_resolved_personal_spells() -> void:
+	const Book := preload("res://scripts/ordan/book/grimoire.gd")
+	var before: Variant = Save.get_value(Book.SAVE_KEY,[])
+	Save.set_value(Book.SAVE_KEY,[])
+	var d := _room()
+	d.set_meta("course_step",3)
+	await _steps(30)
+	var a := d.active[0]
+	await _draw(d,"M","beam",a.pos())
+	await _steps(44)
+	var rows := Book.entries()
+	if t.eq(rows.size(),1,"one note for repeated beam contacts"):
+		t.check(rows[0].key=="fire||beam" and rows[0].state=="known","live trial hit enters the book")
+		t.check(rows[0].hits==1 and rows[0].attempts==1 and not rows[0].trace.is_empty(),"one hit, one drawn example")
+	d.yard.queue_free()
+	await _steps(2)
+	var next := _room()
+	next.set_meta("course_step",4)
+	await _steps(30)
+	await _draw(next,"M","bolt",next.active[0].pos())
+	await _steps(2)
+	t.eq(Book.entries().size(),1,"no early credit to a flying shot")
+	next.projectiles.clear()
+	rows=Book.entries()
+	if t.eq(rows.size(),2,"the interrupted bolt is still an attempt"):
+		t.check(rows[0].key=="fire||bolt" and rows[0].state=="tried" and rows[0].hits==0,"no discovery from leaving")
+	next.yard.queue_free()
+	await _steps(2)
+	Save.set_value(Book.SAVE_KEY,before)
+	Physique.forced=""
+
+
 func test_drawn_bolt_travels_before_one_contact() -> void:
 	var d := _room()
 	await _steps(45)

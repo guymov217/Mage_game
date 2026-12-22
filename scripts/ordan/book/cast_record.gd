@@ -95,6 +95,17 @@ func _finish(ev: CastEvent, surface: String, notify := true) -> void:
 		entry.emit(row)
 
 
+## Local Academy trials have their own executor. Do not label a trial
+## hit as a duel-only combination reaction or send it over the network.
+static func trial(ev: CastEvent, surface: String) -> Dictionary:
+	var s := ev.spec
+	if s.backfire or s.quality in [RecognitionResult.Quality.CRUMBLE, RecognitionResult.Quality.BACKFIRE]:
+		surface = ""
+	return _save({"slot":0,"subject":s.subject,"payload":s.payload,"form":s.form,
+		"inverse":s.polarity!=RecognitionResult.Polarity.NORMAL,"trace":Book.trace_of(ev.stroke),
+		"outcome":"known" if surface!="" else "tried","surface":surface,"mixed":false},0)
+
+
 ## A guest gets only the authority's result, never a nickname, file data or a client claim.
 static func receive(data: Variant, local_slot := 1, players := 2) -> Dictionary:
 	if players < 2 or players > 8 or not data is Dictionary or not data.get("slot") is int or data.slot < 0 or data.slot >= players:

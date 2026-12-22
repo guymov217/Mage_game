@@ -126,6 +126,8 @@ static func _mouth(out: Array, a: Creature, area: Area3D) -> void:
 	var swell := 0.0
 	if area == m.current and m.mode=="surface":
 		swell = clampf((t-m.since)/maxf(0.1,m.rise_at-m.since),0.0,1.0)
+		if not m.breach_offset.is_zero_approx():
+			_bank_tell(out,p,m.breach_offset,swell)
 	var alarm: bool = m.counter==area and m.move in ["ram","plug"]
 	var shake := 1.0-a.telegraph/maxf(0.01,float(m.wind)) if alarm else 0.0
 	# Irregular scalloped edge, alternating fresh ink and tiny gilt flecks.
@@ -197,6 +199,27 @@ static func _mouth(out: Array, a: Creature, area: Area3D) -> void:
 			_bar(out,p+ray*0.30+U*0.23,p+ray*1.29+U*0.23,0.064,RED,1.69)
 
 
+## A solid, gilded fin on the rising side from the first warning frame.
+## The tip leans further out as the pool swells. Keep the red danger
+## ring centred on the actual mouth, independent of the whale's bank.
+static func _bank_tell(out: Array, mouth: Vector3, bank: Vector3, swell: float) -> void:
+	var forward := bank.normalized()
+	var across := forward.cross(U)
+	var foot := mouth+bank*0.46+U*0.30
+	var tip := foot+forward*(0.38+swell*0.41)+U*(0.99+swell*0.85)
+	for side: float in [-1.0,1.0]:
+		var heel := foot+across*side*0.29
+		_bar(out,heel,tip,0.19,BLUE,0.73)
+		_bar(out,heel+across*side*0.12,tip+across*side*0.08,0.078,GOLD,1.73)
+		_bar(out,tip,tip+across*side*0.31-U*0.32,0.094,SILK,1.59)
+		for i in 4:
+			var p := foot+across*side*(0.40+i*0.14)-forward*i*0.17
+			var high := p+U*(0.78+swell*0.49-i*0.17)+forward*0.29
+			_bar(out,p,high,0.13,VIOLET,0.61)
+			_box(out,high,Vector3.ONE*0.132,GOLD,1.26)
+	_box(out,tip,Vector3.ONE*0.19,SILK,1.87,Basis(across,PI*0.25))
+
+
 static func _letter(out: Array, a: Creature, _aim: Vector3) -> void:
 	var m := a.memory
 	var model: Node3D = a.visual.get_node("whale")
@@ -226,6 +249,7 @@ static func _threats(out: Array, a: Creature) -> void:
 	var t := a.age
 	var origin: Vector3 = m.current.global_position
 	if m.move=="flop":
+		origin += m.breach_offset
 		var line: Vector3 = m.flop_dir
 		for i in 17:
 			var c := origin+line*(0.5+i*0.375)+U*0.085

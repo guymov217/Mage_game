@@ -823,5 +823,8 @@
  "Hit! Retry the last glyph.": "피격당했습니다! 마지막 문양을 다시 시도하세요.",
  "Fire Nova hits nearby drops. Release when they get close.": "화염 폭발은 가까운 방울을 맞혀요. 다가오면 버튼을 놓으세요.",
  "3D view": "3D 보기",
- "2D map": "2D 지도"
+ "2D map": "2D 지도",
+ "Draw Z. Pause at the bottom right for 0.1 s. Flick up-right and release.": "Z를 그리고 오른쪽 아래에서 0.1초 멈추세요. 오른쪽 위로 빠르게 긋고 버튼을 놓으세요.",
+ "Draw Z. Pause for 0.1 s. Flick up-right, hold for 0.5 s and release.": "Z를 그리고 0.1초 멈추세요. 오른쪽 위로 빠르게 긋고 0.5초간 누른 뒤 놓으세요.",
+ "Dodge the copies. Next time use Bolts from three different schools.": "복제 주문을 피하세요. 다음에는 서로 다른 세 학파의 마법탄을 쓰세요."
 }

@@ -823,5 +823,8 @@
  "Hit! Retry the last glyph.": "被击中了！重试最后一道符文。",
  "Fire Nova hits nearby drops. Release when they get close.": "火焰新星会击中附近的墨滴。等它们靠近再松开。",
  "3D view": "3D 视图",
- "2D map": "2D 地图"
+ "2D map": "2D 地图",
+ "Draw Z. Pause at the bottom right for 0.1 s. Flick up-right and release.": "画一个 Z，在右下角停顿 0.1 秒。快速向右上方一划，然后松开。",
+ "Draw Z. Pause for 0.1 s. Flick up-right, hold for 0.5 s and release.": "画一个 Z，停顿 0.1 秒。快速向右上方一划，按住 0.5 秒再松开。",
+ "Dodge the copies. Next time use Bolts from three different schools.": "躲开复制法术。下次发射三个不同学派的魔弹。"
 }

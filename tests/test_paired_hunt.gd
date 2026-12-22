@@ -51,6 +51,44 @@ func test_atlas_real_cover_and_independent_suns() -> void:
 	await _close(room)
 
 
+func test_star_rounds_damaged_shelf_without_phasing() -> void:
+	var room := _open(14)
+	var d := room.trial
+	var pair := d.get_node("PairedHunt") as Pairs
+	var a := d.active[0]
+	var centre := pair.shelf.global_position
+	for star: Creature in d.active:
+		star.stagger = 8.0
+		for id in star.moves.list:
+			star.moves.ready_at[id] = INF   # isolate steering from recoil
+	a.set_pose(Transform3D(a.torso.global_basis,centre+Vector3(1.23,1.65,0.08)))
+	await frames(12)
+	t.check(not a.memory.has("orbit_path"),"intact shelf still asks for a flank")
+	pair.shelf.struck(centre+Vector3(0,2.64,-1.14),8.0,Vector3.UP)
+	await frames(6)
+	if not t.check(is_instance_valid(pair.shelf) and not pair.shelf.broken and a.memory.has("orbit_path"),"one chipped corner activates the detour"):
+		await _close(room)
+		return
+	t.check(d.projectiles._ray(d.hand(),a.pos()).get("collider")==pair.shelf,"remaining wood still occludes the sun")
+	a.stagger = 0.0
+	var start := d.clock
+	var previous := a.pos()
+	var slid := true
+	var seen := false
+	for i in 4*Engine.physics_ticks_per_second:
+		await get_tree().physics_frame
+		var p := a.pos()
+		if p.distance_to(previous)>0.20 or (absf(p.z-centre.z)<1.25 and p.x<centre.x+0.29):
+			slid = false
+		previous = p
+		if absf(p.z-centre.z)>1.85 and d.projectiles._ray(d.hand(),p).is_empty():
+			seen = true
+			break
+	t.check(seen and slid and d.clock-start>0.55,"glides around the solid end, no teleport or instant exposure")
+	t.check(d.active.size()==2 and not d.finished and not pair.shelf.broken,"no free kill and no cover removal")
+	await _close(room)
+
+
 func test_coil_marks_a_landing_once_then_clears_on_interrupt() -> void:
 	var room := _open(17)
 	var d := room.trial
@@ -78,6 +116,7 @@ func test_standalone_keeps_one_opponent() -> void:
 	for id in ["star_grain","mana_leech"]:
 		var d := CreatureDirector.open(self,CreatureDirector.index_of(id),true,false,AcademySession.saved_look())
 		t.check(Pairs.open(d)==null and d.active.size()==1,"the ordinary trial remains a solo lesson")
+		t.check(not d.active[0].memory.has("orbit_path"),"the shelf never changes solo movement")
 		await _close(d.yard)
 
 

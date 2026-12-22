@@ -823,5 +823,8 @@
  "Hit! Retry the last glyph.": "Влучання! Повтори останній гліф.",
  "Fire Nova hits nearby drops. Release when they get close.": "Вогняна нова вражає краплі поруч. Відпустіть, коли вони наблизяться.",
  "3D view": "Вигляд у 3D",
- "2D map": "Мапа 2D"
+ "2D map": "Мапа 2D",
+ "Draw Z. Pause at the bottom right for 0.1 s. Flick up-right and release.": "Намалюй Z. Завмри внизу праворуч на 0,1 с. Різко проведи вгору праворуч і відпусти кнопку.",
+ "Draw Z. Pause for 0.1 s. Flick up-right, hold for 0.5 s and release.": "Намалюй Z. Завмри на 0,1 с. Різко проведи вгору праворуч, утримуй кнопку 0,5 с і відпусти.",
+ "Dodge the copies. Next time use Bolts from three different schools.": "Ухиліться від копій. Далі застосуйте снаряди трьох різних шкіл."
 }

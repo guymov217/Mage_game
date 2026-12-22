@@ -52,6 +52,8 @@ func _place(step: int) -> void:
 		var hall := d.yard as Atlas
 		shelf = hall._book_prop("lib_bookcase",start+Vector3.RIGHT*3.35,-PI*0.5,Vector3(2.4,2.7,0.6))
 		shelf.name = "StarShelf"
+		shelf.hit.connect(_chipped.unbind(3),CONNECT_ONE_SHOT)
+		shelf.broke.connect(_chipped,CONNECT_ONE_SHOT)
 		hall.columns.append(shelf)
 		if not hall.headless:
 			var carving := Kit.new()
@@ -67,6 +69,58 @@ func _place(step: int) -> void:
 		d.note(Loc.t(LEAP))
 		for actor: Creature in [first,second]:
 			actor.moves.phase.connect(_jump.bind(actor))
+
+
+## Leave the initial flanking puzzle alone. Only a damaged shelf and
+## its solid loose pieces can trigger a detour. Remember the position,
+## since the shelf itself can disappear while the rubble stays.
+func _chipped(item: Breakable) -> void:
+	for a: Creature in _director.active:
+		if a.cid=="star_grain" and not a.memory.has("orbit_path"):
+			var path := {"blocked":0.0,"travel":0.0,"side":0.0,"rest":0.0}
+			a.memory.orbit_path = _round_shelf.bind(item.global_position,path)
+
+
+func _round_shelf(a: Creature, dt: float, centre: Vector3, path: Dictionary) -> Vector3:
+	var p := a.pos()
+	var rel := p-centre
+	if path.rest>0.0:
+		path.rest -= dt
+		return Vector3.INF
+	# Same mask as a bolt. A player-built wall or a far bookcase must
+	# not lure a star across the room. A brief crossing is normal.
+	var hit: Dictionary = _director.projectiles._ray(_director.hand(),p)
+	var solid: Object = hit.get("collider")
+	var blocked := (is_instance_valid(shelf) and solid==shelf) or (solid is Breakable.Piece \
+			and ((hit.position as Vector3)-centre).slide(Vector3.UP).length()<2.7)
+	if path.side==0.0:
+		if not blocked or absf(rel.x)>3.4 or absf(rel.z)>2.1:
+			path.blocked = 0.0
+			return Vector3.INF
+		path.blocked += dt
+		if path.blocked<0.55:
+			return Vector3.INF
+		# Two stars caught at the centre choose opposite ends. Keep
+		# that choice even if the wizard changes aisles mid-turn.
+		path.side = signf(rel.z if absf(rel.z)>0.40 else a.home.z-centre.z)
+		path.bank = 1.0 if rel.x>=0.0 else -1.0
+		path.climb = false
+		path.start = p
+		path.travel = 0.0
+	path.travel += dt
+	var past := rel.z*float(path.side)>1.85
+	if (past and not blocked) or path.travel>3.0:
+		path.side = 0.0
+		path.blocked = 0.0
+		path.rest = 0.85
+		return Vector3.INF
+	# Slide along the face before rounding the end. If a settled
+	# heap pins the grain, rise over it using the same physical drive.
+	var x := clampf(_director.hand().x-centre.x,-1.4,1.4) if past else float(path.bank)*1.18
+	if path.travel>0.70 and p.distance_to(path.start)<0.52:
+		path.climb = true
+	var y := 3.46 if path.get("climb",false) and not past else 1.65
+	return centre+Vector3(x,y,float(path.side)*2.55)
 
 
 func _chart(art: Kit) -> void:

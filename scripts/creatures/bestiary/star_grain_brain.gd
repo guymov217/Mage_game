@@ -96,6 +96,15 @@ func tick(dt: float) -> void:
 	if part_share("sun") < num("grain.dying_share", 0.5) or c.lost_fraction() >= num("grain.dying_share", 0.5):
 		_dying(dt)
 		return
+	# A room can offer a physical waypoint between moves. Never
+	# override a throw, a reaction, a committed attack or a collapse.
+	if m.has("orbit_path"):
+		var goal: Vector3 = m.orbit_path.call(c,dt)
+		if goal.is_finite():
+			go("drift")
+			c.seek(goal,specf("motion.drift_mps",2.1),dt)
+			_face(dt)
+			return
 	var id := pick_move()
 	if id != "" and start(id):
 		go("attack")

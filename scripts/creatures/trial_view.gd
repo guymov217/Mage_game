@@ -211,6 +211,10 @@ static func controls(plan: Dictionary, swapped: bool, charge_mode: bool, charged
 		return Loc.t("Aim now. Click the %s mouse button to fire.") % hand
 	if plan.is_empty() or plan.get("discharge",false):
 		return ""
+	if charge_mode and single_shock(plan):
+		if plan.get("beam",false):
+			return Loc.t("Draw Z. Pause for 0.1 s. Flick up-right, hold for 0.5 s and release.")
+		return Loc.t("Draw Z. Pause at the bottom right for 0.1 s. Flick up-right and release.")
 	if plan.get("beam",false):
 		return Loc.t("Draw, flick up and left, hold for 0.5 s, then release.")
 	if plan.get("combo",false):
@@ -376,6 +380,52 @@ func _trace(line: PackedVector2Array, tint: Color, bolt: bool, second := false) 
 	_ui.draw_circle(nib, 4.0, WHITE)
 
 
+# Flicking back across the Z can close an hourglass. Keep the tail
+# outside the glyph and the stop shorter than a dot or a second glyph.
+const SHOCK_STOP := 1.40
+const SHOCK_FLICK := 1.50
+const SHOCK_TIP := 1.64
+const SHOCK_HOLD := 0.50
+
+
+static func single_shock(plan: Dictionary) -> bool:
+	return plan.get("school","") == "lightning" and not plan.get("combo",false) \
+			and (plan.get("bolt",false) or plan.get("beam",false))
+
+
+static func shock_nib(line: PackedVector2Array, at: float) -> Vector2:
+	if at >= SHOCK_STOP:
+		var tail := Vector2(20, -20)
+		return line[-1] + tail * clampf((at - SHOCK_FLICK) / (SHOCK_TIP - SHOCK_FLICK), 0.0, 1.0)
+	var u := clampf(at / SHOCK_STOP, 0.0, 1.0) * (line.size() - 1)
+	return line[floori(u)].lerp(line[ceili(u)], u - floorf(u))
+
+
+func _shock_demo(line: PackedVector2Array, tint: Color) -> void:
+	var phase := fposmod(_beat, 2.55)
+	var nib := shock_nib(line, phase)
+	var stop := line[-1]
+	var tip := shock_nib(line, SHOCK_TIP)
+	var step := floori(minf(1.0, phase / SHOCK_STOP) * (line.size() - 1))
+	_ui.draw_polyline(line, Color(tint, 0.4), 3.0, true)
+	if step > 0:
+		_ui.draw_polyline(line.slice(0, step+1), tint, 3.5, true)
+	_ui.draw_line(stop, tip, Color(GOLD, 0.55), 2.0, true)
+	_ui.draw_polyline([tip+Vector2(-8,0),tip,tip+Vector2(0,8)], GOLD, 2.4, true)
+	# Two short bars identify the stop. Only a Beam gets the separate
+	# hold ring, at the arrow tip, after the fast movement.
+	var waiting := phase >= SHOCK_STOP and phase < SHOCK_FLICK
+	var pause_ink := WHITE if waiting else MINT
+	_ui.draw_arc(stop, 6.5 if waiting else 5.0, 0.0, TAU, 20, pause_ink, 1.6, true)
+	for x: float in [-2.0, 2.0]:
+		_ui.draw_line(stop+Vector2(x,9), stop+Vector2(x,15), pause_ink, 2.0, true)
+	if phase > SHOCK_FLICK:
+		_ui.draw_line(stop, nib, GOLD, 3.0, true)
+	if _lesson.get("beam",false) and phase >= SHOCK_TIP:
+		_hold_ring(tip, (phase-SHOCK_TIP)/SHOCK_HOLD)
+	_ui.draw_circle(nib, 4.0, WHITE)
+
+
 # The canonical blade ends halfway back along the cut. A flick up-left
 # would obscure the short return line. Use the other Bolt diagonal and
 # share this exact timed path with the real hand-input regression.
@@ -436,19 +486,23 @@ func _hold_ring(pos: Vector2, fraction: float) -> void:
 	_ui.draw_arc(pos,10.0,-PI/2,-PI/2+TAU*clampf(fraction,0,1),24,MINT if fraction>=1.0 else GOLD,2.5,true)
 
 
+static func icon_line(path: PackedVector2Array) -> PackedVector2Array:
+	var bounds := Rect2(path[0], Vector2.ZERO)
+	for point in path:
+		bounds = bounds.expand(point)
+	var factor := 42.0 / maxf(bounds.size.x, maxf(0.001, bounds.size.y))
+	var points := PackedVector2Array()
+	for point in path:
+		points.append((point - bounds.get_center()) * factor)
+	return points
+
+
 func _icon(school: String, origin: Vector2) -> void:
 	if not _glyphs.has(school):
 		var path := GlyphShapes.build(d.glyph(school)) if d.has_meta("course_step") else GlyphBank.canonical_path(d.glyph(school))
 		if path.is_empty():
 			return
-		var bounds := Rect2(path[0], Vector2.ZERO)
-		for point in path:
-			bounds = bounds.expand(point)
-		var factor := 42.0 / maxf(bounds.size.x, maxf(0.001, bounds.size.y))
-		var points := PackedVector2Array()
-		for point in path:
-			points.append((point - bounds.get_center()) * factor)
-		_glyphs[school] = points
+		_glyphs[school] = icon_line(path)
 		_school_colors[school] = Wizard.school_color(school).lightened(0.27)
 	var line: PackedVector2Array = _glyphs[school]
 	_ui.draw_set_transform(origin)
@@ -460,6 +514,8 @@ func _icon(school: String, origin: Vector2) -> void:
 			_ui.draw_set_transform(origin,0.0,Vector2.ONE*0.82)
 		if school == "blades" and not chain and _lesson.get("bolt",false) and d.caster.draw_then_aim:
 			_blade_demo(line, _school_colors[school])
+		elif single_shock(_lesson) and d.caster.draw_then_aim:
+			_shock_demo(line, _school_colors[school])
 		else:
 			_trace(line, _school_colors[school], second or _lesson.get("beam",false) or (_lesson.bolt and not chain), second)
 	else:
@@ -1005,6 +1061,8 @@ func _double() -> Creature:
 func _double_guide(a: Creature) -> Dictionary:
 	var m := a.memory
 	if d.Boss.Prism.in_window(a):
+		if m.get("needs_variety",false):
+			return {"goal":Loc.t("Dodge the copies. Next time use Bolts from three different schools."),"release":true}
 		if m.answer == "" or m.answer in m.known or (a.age < m.pane_until and m.pane == m.answer):
 			if "arcane" not in m.known and (a.age >= m.pane_until or m.pane != "arcane"):
 				return {"goal":Loc.t("Clear the memory with an Arcane Bolt."),"school":"arcane","bolt":true}

@@ -29,6 +29,40 @@ var _vfx: VfxDirector = null
 var bolt_observer: Callable # optional Atlas HUD coach, observes resolved player shots only
 
 
+## A released spell can have several copies, contacts or pulses. Resolve
+## the player's own stroke once, even if the first hit ends the room.
+const Records := preload("res://scripts/ordan/book/cast_record.gd")
+var _pending_notes := {}
+
+
+func _resolve_note(id: int, surface: String) -> void:
+	if not _pending_notes.erase(id):
+		return
+	var ev := event_for(id)
+	if ev != null:
+		Records.trial(ev,surface)
+
+
+func _settle_notes(leaving := false) -> void:
+	if _pending_notes.is_empty():
+		return
+	var live := {}
+	if not leaving:
+		for shot in _shots:
+			if not shot.enemy:
+				live[shot.id] = true
+		for field in _fields:
+			if not field.enemy:
+				live[field.id] = true
+	for id: int in _pending_notes.keys():
+		if not live.has(id):
+			_resolve_note(id,"")
+
+
+func _exit_tree() -> void:
+	_settle_notes(true)
+
+
 func _ready() -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/creatures/creature_spells.json"))
 	for key in data:
@@ -39,6 +73,7 @@ func _ready() -> void:
 
 
 func clear() -> void:
+	_settle_notes(true)
 	_epoch += 1
 	_casts.clear()
 	_events.clear()
@@ -126,6 +161,7 @@ func advance(dt: float) -> void:
 			_end_fx(field)
 			_dispose(field.visual)
 			_fields.erase(field)
+	_settle_notes()
 	var loads := {}
 	for i in range(_debris.size() - 1, -1, -1):
 		var piece: Dictionary = _debris[i]
@@ -150,7 +186,10 @@ func _execute(ev: CastEvent, source: Creature = null, target := Vector3.ZERO, or
 	var spec := ev.spec
 	var enemy := source != null
 	var tip := origin if origin.is_finite() else (source.pos() if enemy else ev.tip)
+	var personal: bool = not enemy and not director.finished and director.has_meta("course_step") and ev.stroke!=null
 	if spec.backfire:
+		if personal:
+			Records.trial(ev,"")
 		if not enemy:
 			# (the school blows up at the wand: SpellFx's backfire variant, bible 3.3)
 			SpellPresenter.play(_fx(), "bolt", SpellPresenter.opts_of(spec, tip, tip + ev.aim_dir, {"draw_only": true, "view": "caster"}))
@@ -159,6 +198,8 @@ func _execute(ev: CastEvent, source: Creature = null, target := Vector3.ZERO, or
 	_spell_id += 1
 	if not enemy:
 		_events[_spell_id] = ev
+		if personal:
+			_pending_notes[_spell_id] = true
 	var generation := _epoch
 	var focus := target if enemy else ev.lock_point
 	var axis := tip.direction_to(target) if enemy else ev.aim_dir
@@ -383,6 +424,8 @@ func _travel(s: Dictionary, dt: float) -> bool:
 	if not enemy and s.has("hop") and s.hop.erase("armed"):
 		arc = Chain.choose(self, hit, spec, v.length())
 	if hit.has("visitor"):
+		if not enemy:
+			_resolve_note(s.id,"body")
 		director.visitors.impact(hit.visitor, spec, spec.power, hit.position)
 		if fx:
 			fx.strike(p, face, "body", body)
@@ -424,6 +467,8 @@ func _travel(s: Dictionary, dt: float) -> bool:
 		elif fx:
 			fx.strike(p, face, "body", body)
 		return true
+	if not enemy:
+		_resolve_note(s.id,"ground" if body is Area3D else SpellPresenter.surface_of(body))
 	if body is Area3D:
 		if fx:
 			fx.strike(p, face, "floor")
@@ -548,6 +593,7 @@ func _contact(a: Creature, spec: SpellSpec, power: float, p: Vector3, direction:
 		cast_id: int, hit: Dictionary, speed := 0.0, share := 1.0) -> bool:
 	if not is_instance_valid(a) or (not a.alive and not director.fallen.has(a)):
 		return false
+	_resolve_note(cast_id,"body")
 	var part: String = hit.get("part", "")
 	var chunk := spec.subject == "earth" and spec.form == "bolt" and spec.size_class == RecognitionResult.Size.LARGE
 	var rebound := chunk and a.alive and a.model_id == "foldling_box"
@@ -580,6 +626,8 @@ func _burst(tip: Vector3, aim: Vector3, spec: SpellSpec, source: Creature = null
 	var contacts: Array = []   # (where the cone really landed: BurstFx draws its strikes there)
 	if source == null and director.visitors:
 		contacts.append_array(director.visitors.burst(tip,aim,spec,angle,reach))
+		if not contacts.is_empty():
+			_resolve_note(_spell_id,"body")
 	if source != null:
 		var diff: Vector3 = director.player() - tip
 		if diff.length() <= reach and diff.normalized().dot(aim) >= cos(angle):
@@ -617,6 +665,7 @@ func _burst(tip: Vector3, aim: Vector3, spec: SpellSpec, source: Creature = null
 		director.Boss.updraft(director.active, spec, cover.position)
 	if not cover.is_empty() and not cover.has("actor"):
 		if not cover.collider is VoxelPart:
+			_resolve_note(_spell_id,"ground" if cover.collider is Area3D else SpellPresenter.surface_of(cover.collider))
 			contacts.append({"at": cover.position, "surface": SpellPresenter.surface_of(cover.collider)})
 		if cover.collider is Area3D:
 			_pool(cover.collider, spec, cover.position)
@@ -656,6 +705,8 @@ func _field(spec: SpellSpec, at: Vector3, axis: Vector3, source: Creature = null
 				director.mystery.wall(field)
 	field["fx"] = _field_look(field, at, axis, source)
 	_fields.append(field)
+	if kind in ["wall","raise","rune","imbue"]:
+		_resolve_note(field.id,{"wall":"wall","raise":"ground","rune":"rune","imbue":"weapon"}[kind])
 	if kind == "raise" and source == null and field.fx != null and spec.subject in ["life","necromancy"]:
 		director.Boss.Whale.raise_lid(director.active,at,spec)
 
@@ -925,6 +976,8 @@ func _beam(field: Dictionary, dt: float) -> bool:
 		field.next = float(_cfg.pulse_s)
 		var body = hit.collider
 		var power := spec.power * float(_cfg.beam_power)
+		if not enemy:
+			_resolve_note(field.id,"ground" if body is Area3D else SpellPresenter.surface_of(body))
 		if hit.has("visitor"):
 			director.visitors.impact(hit.visitor, spec, power, hit.position)
 		elif body is VoxelPart:

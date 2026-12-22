@@ -101,7 +101,7 @@ func _select(index: int) -> void:
 		var y := 214 + (i - first) * 91
 		var b := _button("", 67, y, 582, 82, _select.bind(i), false, i == active)
 		b.name = "Row" + str(i)
-		var title := Loc.t(String(r.subject).capitalize()) if primer else Book.caption(r)
+		var title := Loc.t(String(r.subject).capitalize()) if primer else Book.title(r)
 		var subtitle := Loc.t("Practice glyph") if primer else _formula(r)
 		_label(title, 157, y + 3, 333, 43, 28, INK, false, false)
 		_label(subtitle, 157, y + 43, 449, 32, 21, TEAL, false, false)
@@ -113,7 +113,7 @@ func _select(index: int) -> void:
 		prev.disabled = first == 0
 		var nex := _button(Loc.t("Next"), 293, 693, 116, 49, _select.bind(first + PAGE))
 		nex.disabled = first + PAGE >= rows.size()
-	_label("%d / %d" % [active + 1, rows.size()], 187, 693, 102, 49, 23, RUST)
+		_label(page_count(), 187, 693, 102, 49, 23, RUST)
 	_award_button(_select.bind(active))
 	var heading := Loc.t(String(row.subject).capitalize()) if primer else Book.title(row)
 	_label(heading, 788, 45, 584, 62, 42 if heading.length() < 21 else 29, INK, primer)
@@ -131,6 +131,12 @@ func _select(index: int) -> void:
 		_button(Loc.t("First lesson") if primer else Loc.t("Enter the lab"), 1071, 693, 295, 50, practice.emit.bind(primer), true)
 	sheet.queue_redraw()
 
+
+
+## Previous and Next change a spread of five notes. Selecting a row
+## changes the right-hand page and leaves this counter alone.
+func page_count() -> String:
+	return "%d / %d" % [1+floori(float(active)/PAGE),ceili(float(rows.size())/PAGE)]
 
 
 func _award_button(back: Callable) -> void:

@@ -172,6 +172,18 @@ static func _preview(a: Creature) -> void:
 		m.phrase.append(m.fresh.pop_front())
 	m.copied = m.phrase[0].school
 	m.answer = m.counters.get(m.copied,"")
+	# Keep the actual three reflections, including duplicates. In the
+	# Academy story a crack by counter requires the advertised three
+	# schools. Facet damage and the final lone reflection are independent.
+	m.needs_variety = false
+	if not lone and a.director.activity=="" and a.director.get_meta("story_beat",-1)==29:
+		var schools := {}
+		for entry: Dictionary in m.phrase:
+			if not entry.failed and entry.ev.spec.form=="bolt":
+				schools[entry.school] = true
+		if schools.size()!=n:
+			m.needs_variety = true
+			m.answer = ""
 	m.cursor = 0
 	m.copy_k = float(_cfg.ai.difficulty[m.tier].power_k)*(0.7 if m.sand else 1.0)
 	m.sand = false

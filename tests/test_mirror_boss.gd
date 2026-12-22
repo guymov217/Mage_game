@@ -44,6 +44,30 @@ func _contact(a: Creature, ev: CastEvent, serial: int) -> void:
 	a.director.impact(a,ev.spec.subject,ev.spec.form,1.0,Prism.aim(a),ev.aim_dir,"","prism",serial)
 
 
+func test_story_duplicate_bolts_reflect_without_a_counter_crack() -> void:
+	var d := await _open()
+	d.set_meta("story_beat",29)
+	var a := d.active[0]
+	var m := a.memory
+	for i in 3:
+		_record(a,"ice")
+	Prism._preview(a)
+	t.check(m.phrase.size()==3 and Prism.in_window(a) and m.needs_variety and m.answer=="","three Ice Bolts return without offering a crack")
+	var wrong := _record(a,"fire")
+	_contact(a,wrong,121)
+	t.check(m.stage==0,"Fire cannot claim the repeated phrase")
+	Prism._forget(a)
+	for school in ["fire","earth","ice"]:
+		_record(a,school)
+	Prism._preview(a)
+	t.check(not m.needs_variety and m.answer=="water","different Bolts offer their actual counter")
+	var answer := _record(a,"water")
+	_contact(a,answer,122)
+	t.eq(m.stage,1,"one plane for the fresh phrase")
+	t.check(m.fresh.size()==1 and m.fresh[0].ev==answer,"the counter starts the next phrase")
+	await _close(d)
+
+
 func test_snapshot_and_single_use() -> void:
 	var d := await _open()
 	var a := d.active[0]

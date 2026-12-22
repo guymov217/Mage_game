@@ -170,7 +170,18 @@ func test_visible_head_during_rise() -> void:
 
 
 func test_five_real_aimed_bolts() -> void:
+	await _five_aimed(false)
+
+
+func test_story_five_real_aimed_bolts_follow_the_bank() -> void:
+	await _five_aimed(true)
+
+
+func _five_aimed(story: bool) -> void:
 	var d := await _open()
+	if story:
+		# AcademyCourse adds this marker after the actors have spawned.
+		d.set_meta("story_beat",20)
 	var a := d.active[0]
 	var m := a.memory
 	if not t.check(m.has("vault"),"Ink Vault installed"):
@@ -189,9 +200,69 @@ func test_five_real_aimed_bolts() -> void:
 		d.guard_button = 0
 		if not t.check(m.mode=="surface","rising from ink "+str(i)+" at "+str(a.pos())+" "+str(m.mode)):
 			break
+		var bank: Vector3 = m.breach_offset
+		if story and i>0:
+			t.check(bank.z>2.0 if i==1 else bank.z< -2.0,"the two later shots lead opposite sides")
+			t.check(Whale.Art.cells(a,Whale.aim(a)).size()<1300,"bank warning stays in the existing mesh")
+		else:
+			t.eq(bank,Vector3.ZERO,"first shot and standalone trials stay centred")
 		if not await _draw(d,a,"square"):
 			break
+		if story and i==1:
+			t.check((a.pos()-m.current.global_position).slide(Vector3.UP).dot(bank.normalized())>1.5,
+				"the physical whale reached the side that was marked")
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	t.check(d.finished and d.victory and m.hits==3,"three separate breaches")
+	await _close(d)
+
+
+func test_story_tell_is_locked_and_the_flop_lane_follows_the_whale() -> void:
+	var d := await _open()
+	var a := d.active[0]
+	var m := a.memory
+	d.set_meta("story_beat",20)
+	m.hits = 1
+	t.eq(Whale._bank(a),Vector3.ZERO,"no bank before the pools are sealed")
+	for i in [1,2]:
+		var pool: Area3D = m.all_pools[i]
+		Whale.seal(a,pool,_spec("ice"),pool.global_position)
+	for task in ["expert","koi_whale"]:
+		d.activity = task
+		t.eq(Whale._bank(a),Vector3.ZERO,"special activities keep their normal breach")
+	d.activity = ""
+	var old_aim := Whale.aim(a)
+	var start := a.pos()
+	Whale._rise(a)
+	var offset: Vector3 = m.breach_offset
+	t.eq(a.pos(),start,"a warning does not teleport the body")
+	t.check((Whale.aim(a)-old_aim).is_equal_approx(offset),"aim cue leads the committed crest")
+	var opening: Vector3 = m.current.global_position
+	var crossing := start.lerp(Whale._crest(a),inverse_lerp(start.y,Whale._crest(a).y,opening.y))
+	t.check(crossing.distance_to(opening)<m.radius,"the diagonal still crosses the last open pool")
+	var tell := []
+	Whale.Art._mouth(tell,a,m.current)
+	var plain := []
+	m.breach_offset = Vector3.ZERO
+	Whale.Art._mouth(plain,a,m.current)
+	m.breach_offset = offset
+	t.check(tell.size()>plain.size() and (tell[0][0].origin-opening).dot(offset)>0.0,
+		"gilt fin on the rising side from the first warning frame")
+	m.hits += 1
+	t.eq(Whale._crest(a).slide(Vector3.UP),(opening+offset).slide(Vector3.UP),
+		"a hit during the rise cannot flip the current breach")
+	Whale._warn(a,"flop")
+	var line: Vector3 = m.flop_dir
+	var origin := opening+offset
+	t.check(line.is_equal_approx((d.player()-origin).slide(Vector3.UP).normalized()),"flop starts at the bank")
+	var warning := []
+	Whale.Art._threats(warning,a)
+	var middle: Vector3 = (warning[0][0].origin+warning[1][0].origin)*0.5
+	t.check((middle-origin).slide(Vector3.UP).normalized().is_equal_approx(line),"paint and hit lane share their origin")
+	Whale._dive(a,m.current)
+	t.eq(m.breach_offset,Vector3.ZERO,"the next swim starts without the old tell")
+	var side: Area3D = m.all_pools[1]
+	Whale._reopen(a,side)
+	Whale.seal(a,m.current,_spec("ice"),opening)
+	t.check(m.current==side and Whale._bank(a).x< -2.0 and Whale._bank(a).z==0.0,"a side pool banks along the vault")
 	await _close(d)

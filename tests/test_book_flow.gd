@@ -23,6 +23,25 @@ func _press_book_button(view: Control, caption: String) -> bool:
 	return false
 
 
+func test_field_notes_page_number_is_not_a_spell_number() -> void:
+	var snapshot: Variant = Save.get_value(Book.SAVE_KEY,[])
+	Save.set_value(Book.SAVE_KEY,[])
+	for subject: String in ["water","ice","earth","air","lightning","fire"]:
+		Book.record({"subject":subject,"form":"bolt","outcome":"known","surface":"body"})
+	var view := preload("res://scripts/ordan/book/book_view.gd").new()
+	add_child(view)
+	await get_tree().process_frame
+	t.eq(view.page_count(),"1 / 2","six entries have two spreads")
+	var third := view.sheet.get_node("Row2") as Button
+	third.pressed.emit()
+	t.check(view.active==2 and view.page_count()=="1 / 2","selecting a row stays on the same page")
+	t.check(_press_book_button(view,"Next") and view.active==5 and view.page_count()=="2 / 2","next shows the sixth spell")
+	t.check(_press_book_button(view,"Previous") and view.active==0 and view.page_count()=="1 / 2","previous restores the first page")
+	view.queue_free()
+	await get_tree().process_frame
+	Save.set_value(Book.SAVE_KEY,snapshot)
+
+
 func _until(s: AcademySession, state: String) -> bool:
 	for i in 600:
 		if s.state == state and not s._busy:

@@ -823,5 +823,8 @@
  "Hit! Retry the last glyph.": "โดนโจมตี! ลองอักขระสุดท้ายอีกครั้ง",
  "Fire Nova hits nearby drops. Release when they get close.": "โนวาไฟโดนหยดหมึกใกล้ตัว ปล่อยปุ่มเมื่อพวกมันเข้ามาใกล้",
  "3D view": "มุมมอง 3 มิติ",
- "2D map": "แผนที่ 2 มิติ"
+ "2D map": "แผนที่ 2 มิติ",
+ "Draw Z. Pause at the bottom right for 0.1 s. Flick up-right and release.": "วาด Z หยุดที่มุมขวาล่าง 0.1 วินาที แล้วตวัดขึ้นทางขวาและปล่อยปุ่ม",
+ "Draw Z. Pause for 0.1 s. Flick up-right, hold for 0.5 s and release.": "วาด Z หยุด 0.1 วินาที ตวัดขึ้นทางขวา กดค้างไว้ 0.5 วินาทีแล้วปล่อย",
+ "Dodge the copies. Next time use Bolts from three different schools.": "หลบเวทจำลอง ครั้งถัดไปให้ยิงเวทจากสามสำนักที่ต่างกัน"
 }
