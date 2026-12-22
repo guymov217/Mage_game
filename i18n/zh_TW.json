@@ -895,5 +895,11 @@
  "Aim beside a runner. A shock wave follows the flash.": "瞄準奔跑中對手的身旁。閃光後會出現衝擊波。",
  "Hit a foe. Water discharges the sparks and slows them.": "擊中對手。遇水後，電火花會放電，讓對手減速。",
  "Nature pins the bookmark for 1.5 s.": "自然能固定書籤 1.5 秒。",
- "Nature makes one lava strip safe for up to 2 s.": "自然能讓一條熔岩帶暫時安全，最長 2 秒。"
+ "Nature makes one lava strip safe for up to 2 s.": "自然能讓一條熔岩帶暫時安全，最長 2 秒。",
+ "Boomerang spark": "迴旋火花",
+ "You glow! Dodge the return": "你在發光！衝刺閃避反彈",
+ "Face %s with Ward or dash": "朝 %s 舉盾或衝刺",
+ "A Time Bolt on the last pool slows one rise.": "用時間魔箭射中最後一個墨池，鯨魚下次浮出時會變慢。",
+ "Draw a triangle, pause 0.2 s, then go down-right and up-right.": "畫一個三角形，停頓0.2秒，再依序向右下、右上劃動。",
+ "With mana to spare, a Water Bolt stiffens one limb for 1 s. Earth shatters the ice. Fire clears the mark.": "魔力足夠時，水彈可凍僵一隻手臂或一條腿1秒。土能擊碎冰層，火能清除印記。"
 }

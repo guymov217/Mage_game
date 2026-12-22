@@ -21,11 +21,11 @@ var _width := 0.0
 ## Keep the original five practice examples in place for the story guards.
 ## G and PgDown move forward through extra forms. PgUp goes back.
 const ENDING := ["mark", "tether", "orbit", "tether", "mark"]
-const FORMS := ENDING + ["nova", "imbue", "mark", "mark", "orbit", "orbit", "tether"]
+const FORMS := ENDING + ["nova", "imbue", "mark", "mark", "orbit", "orbit", "tether", "mark"]
 const SCHOOL := ["Fire", "Earth", "Ice", "Earth", "Water", "Fire", "Fire", "Air", "Telekinesis",
-	"Earth", "Air", "Air"]
+	"Earth", "Air", "Air", "Ice"]
 const GLYPH := ["M", "square", "triangle", "square", "wave", "M", "M", "spiral", "C",
-	"square", "spiral", "spiral"]
+	"square", "spiral", "spiral", "triangle"]
 const STRUT := 3
 const WATER_MARK := 4
 const AIR_MARK := 7
@@ -33,6 +33,7 @@ const TK_MARK := 8
 const EARTH_ORBIT := 9
 const AIR_ORBIT := 10
 const AIR_TETHER := 11
+const ICE_MARK := 12
 var _skipped_mark := 0
 var _skipped_orbit := 0
 var practice: Courtyard
@@ -56,6 +57,7 @@ static func mark_slot(school: String) -> int:
 		"water": return WATER_MARK
 		"air": return AIR_MARK
 		"telekinesis": return TK_MARK
+		"ice": return ICE_MARK
 		_: return 0
 
 
@@ -63,6 +65,10 @@ static func mark_slot(school: String) -> int:
 static func mark_hint(slot: int, short_line := false) -> String:
 	if slot == WATER_MARK:
 		return Loc.t("Hit the wet mark with one Bolt. Fire clears it.")
+	if slot == ICE_MARK:
+		if short_line:
+			return Loc.t("Ice") + "   ·   " + Loc.t("Mark") + "    →    " + Loc.t("Water Bolt")
+		return Loc.t("With mana to spare, a Water Bolt stiffens one limb for 1 s. Earth shatters the ice. Fire clears the mark.")
 	if slot != AIR_MARK and slot != TK_MARK:
 		return Loc.t("Hit the mark with a single Bolt. Water releases steam.")
 	var hit := Loc.t("Hit the mark with one basic Bolt.")
@@ -118,6 +124,7 @@ static func card_hint(slot: int) -> String:
 		TK_MARK: return Loc.t("Draw C, pause 0.2 s, then go down-right and up-right.")
 		EARTH_ORBIT: return Loc.t("Draw a clockwise square, then a wide flat loop below it.")
 		AIR_ORBIT: return Loc.t("Draw a clockwise spiral, then a wide flat loop below it.")
+		ICE_MARK: return Loc.t("Draw a triangle, pause 0.2 s, then go down-right and up-right.")
 		AIR_TETHER: return Loc.t("Draw a clockwise spiral, a straight line and a small loop at its tip. The wind clears steam.")
 	return ""
 
@@ -178,8 +185,9 @@ func _guide(at: Vector2, court: Courtyard) -> void:
 
 ## Slow the two movements separately for the demonstration. Keep the optional
 ## rest at its sampled duration. This clock never controls the player's input.
-static func _hold_split(st: Stroke) -> int:
-	var gap := Tuning.f("casting.comma_pause_s")
+static func _hold_split(st: Stroke, mark := false) -> int:
+	# Mark examples pause for 0.23 s before the tick, shorter than a comma.
+	var gap := 0.2 if mark else Tuning.f("casting.comma_pause_s")
 	for i in st.size() - 1:
 		if st.times[i + 1] - st.times[i] >= gap:
 			return i
@@ -209,7 +217,7 @@ func _trace(mid: Vector2, slot: int, still: bool) -> void:
 	var ink := GlyphBank.color_of(GLYPH[slot]).lerp(PAPER, 0.35)
 	var progress := fposmod(_time - _started, 3.3) / 2.35
 	var now := st.released_at * progress
-	var split := _hold_split(st) if FORMS[slot] in ["nova", "imbue"] else -1
+	var split := _hold_split(st, FORMS[slot] == "mark") if FORMS[slot] in ["nova", "imbue", "mark"] else -1
 	if split >= 0:
 		now = _held_time(st, split, _time - _started)
 	var head := 0

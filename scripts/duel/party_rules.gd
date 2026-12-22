@@ -55,13 +55,13 @@ static func schedule(round_i: int, clock: float, match_seed: int, seats: int, op
 			beat.id = EXTRAS[posmod(match_seed + round_i - 1 + cycle + n, EXTRAS.size())]
 			break
 		beat.index += 1
-	# A single extra half-beat in the second short round. Insert it after
+	# One extra half-beat in short rounds two and three. Insert it after
 	# the opening pulse without changing the time or draw of any later one.
 	# Derive its index from the clock even when a guest missed the warning.
-	if round_i == 2 and not open_arena and seats in [2, 3, 4] and beat.index > 0:
+	if round_i in [2, 3] and not open_arena and seats in [2, 3, 4] and beat.index > 0:
 		if beat.index == 1 and beat.due > half - Tuning.f("party.after_s"):
 			beat.due -= half
-			beat.id = "crab"
+			beat.id = "crab" if round_i == 2 else "rebound"
 		else:
 			beat.index += 1
 	if open_arena:
@@ -87,9 +87,15 @@ static func current(m: DuelMatch) -> Dictionary:
 	var match_seed := int(m.opts.get("seed", 0))
 	var seats := m.score.size()
 	var beat := schedule(m.round_i, m.clock, match_seed, seats, m.opts.get("open_arena", false))
-	if beat.id == "spark":
+	# Leave custom short rounds without a Ward an ordinary spark.
+	if beat.id == "rebound" and m.clock + beat.due >= m.final_test_at_s() - 0.00001:
+		beat.id = "spark"
+	if beat.id in ["spark", "rebound"]:
 		var cycle := floori(float(beat.index) / (BEATS + EXTRAS.size()))
 		var first := posmod((match_seed >> 1) + m.round_i - 1 + cycle, seats)
+		# Give a different wizard the early spark when everyone is up.
+		if beat.id == "rebound":
+			first = (first + 1) % seats
 		for offset in seats:
 			var slot := (first + offset) % seats
 			if not m.is_out(slot) and not shielded(m, slot):
@@ -160,6 +166,9 @@ func _physics_process(_dt: float) -> void:
 		return
 	var holder := int(event.get("holder", -1))
 	duel._log("party", {"id": event.id, "index": _last, "holder": holder})
+	if event.id == "rebound":
+		_rebound(holder)
+		return
 	var origin := duel.wizard(holder).f.torso.global_position if holder >= 0 else center(duel)
 	for w: Wizard in live:
 		if w.slot == holder:
@@ -209,6 +218,70 @@ func _physics_process(_dt: float) -> void:
 			_slide(w.f, axis, Tuning.f("party.pull_mps"), gap)
 		else:
 			_slide(w.f, -axis, Tuning.f("party.repel_mps"), INF)
+
+
+## A short-party return. Sample every lane before moving anyone. A guard
+## simply aims the free Ward at the carrier. No charge, mana or extra hit.
+## The warning can forecast aim and cover from the current pose. Only the
+## authority has the precise dodge window and can commit the result.
+static func rebound_plan(m: DuelMatch, holder: int, resolve := false) -> Dictionary:
+	var plan := {"holder":holder, "arrows":{}, "guards":{}, "dodges":[], "sender":-1}
+	if holder < 0 or holder >= m.score.size() or m.is_out(holder) or shielded(m, holder):
+		return plan
+	var carrier := m.wizard(holder).f
+	if not carrier.alive or not is_instance_valid(carrier.torso) or carrier.state != "stand":
+		return plan
+	var start := carrier.torso.global_position
+	var space := m.court.get_world_3d().direct_space_state
+	var best := 0.0
+	for slot in m.score.size():
+		if slot == holder or m.is_out(slot) or shielded(m, slot):
+			continue
+		var w := m.wizard(slot)
+		if not w.f.alive or not is_instance_valid(w.f.torso) or w.f.state != "stand":
+			continue
+		var target := w.f.torso.global_position
+		var strength := spark_strength(start, target)
+		var out := (target - start).slide(Vector3.UP).normalized()
+		if strength <= 0.0 or out.is_zero_approx():
+			continue
+		var ray := PhysicsRayQueryParameters3D.create(start, target, VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE)
+		ray.hit_from_inside = true
+		if not space.intersect_ray(ray).is_empty():
+			continue
+		if resolve and DuelDodge.passing(w.f):
+			plan.dodges.append(slot)
+			continue
+		var pane := DuelWard.of(w)
+		if pane != null and pane.up and not pane.sealed and pane.hp > 0.0 and pane.covers_dir(out):
+			plan.guards[slot] = -out * strength
+			# Highest falloff means closest in the horizontal plane.
+			# Seat order breaks a tie. A pile of Wards can only bounce once.
+			if strength > best:
+				best = strength
+				plan.sender = slot
+		else:
+			plan.arrows[slot] = out * strength
+	if plan.sender >= 0:
+		if resolve and DuelDodge.passing(carrier):
+			plan.dodges.append(holder)
+		else:
+			plan.arrows[holder] = plan.guards[plan.sender]
+	return plan
+
+
+func _rebound(holder: int) -> void:
+	var plan := rebound_plan(duel, holder, true)
+	for slot: int in plan.dodges:
+		duel._log("pulse_dodged", {"index":_last, "slot":slot})
+	if plan.sender >= 0:
+		duel._log("spark_return", {"index":_last, "slot":plan.sender, "holder":holder,
+			"guards":plan.guards.size(), "dodged":not plan.arrows.has(holder)})
+	for slot: int in plan.arrows:
+		var arrow: Vector3 = plan.arrows[slot]
+		var k := arrow.length()
+		_slide(duel.wizard(slot).f, arrow.normalized(), k * Tuning.f("party.quake_mps"),
+			INF, k * Tuning.f("party.spark_lift_mps"))
 
 
 ## Fighter.reel eases linearly to rest, so free travel is speed * time / 2.

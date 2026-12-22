@@ -895,5 +895,11 @@
  "Aim beside a runner. A shock wave follows the flash.": "달리는 적 옆을 조준하세요. 섬광 뒤에 충격파가 퍼집니다.",
  "Hit a foe. Water discharges the sparks and slows them.": "적을 맞히세요. 물에 닿으면 방전되어 적이 느려집니다.",
  "Nature pins the bookmark for 1.5 s.": "자연 마법은 책갈피를 1.5초 동안 고정해요.",
- "Nature makes one lava strip safe for up to 2 s.": "자연 마법으로 용암 길 하나를 최대 2초 동안 안전하게 건널 수 있어요."
+ "Nature makes one lava strip safe for up to 2 s.": "자연 마법으로 용암 길 하나를 최대 2초 동안 안전하게 건널 수 있어요.",
+ "Boomerang spark": "부메랑 불꽃",
+ "You glow! Dodge the return": "빛나고 있어요! 반사를 피하세요",
+ "Face %s with Ward or dash": "%s 쪽으로 보호막을 들거나 돌진",
+ "A Time Bolt on the last pool slows one rise.": "마지막 웅덩이에 시간 마력탄을 쏘면 다음에 고래가 천천히 떠올라요.",
+ "Draw a triangle, pause 0.2 s, then go down-right and up-right.": "삼각형을 그리고 0.2초 멈춘 뒤 오른쪽 아래로, 이어서 오른쪽 위로 그리세요.",
+ "With mana to spare, a Water Bolt stiffens one limb for 1 s. Earth shatters the ice. Fire clears the mark.": "마나가 남아 있으면 물 화살이 팔다리 하나를 1초간 굳게 만듭니다. 대지는 얼음을 깨고 불은 표식을 지웁니다."
 }

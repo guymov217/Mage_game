@@ -895,5 +895,11 @@
  "Aim beside a runner. A shock wave follows the flash.": "走る敵のすぐ横を狙おう。閃光の後に衝撃波が広がる。",
  "Hit a foe. Water discharges the sparks and slows them.": "敵に当てよう。水に触れると放電し、敵の動きが鈍る。",
  "Nature pins the bookmark for 1.5 s.": "自然の魔法でしおりを1.5秒間固定できる。",
- "Nature makes one lava strip safe for up to 2 s.": "自然の魔法で溶岩の帯を1本、最長2秒間安全に渡れる。"
+ "Nature makes one lava strip safe for up to 2 s.": "自然の魔法で溶岩の帯を1本、最長2秒間安全に渡れる。",
+ "Boomerang spark": "ブーメラン火花",
+ "You glow! Dodge the return": "光ってる！跳ね返りを避けよう",
+ "Face %s with Ward or dash": "%s に結界を向けるかダッシュ",
+ "A Time Bolt on the last pool slows one rise.": "最後の池に時間の魔弾を撃つと、次の浮上が遅くなる。",
+ "Draw a triangle, pause 0.2 s, then go down-right and up-right.": "三角形を描き、0.2秒止めてから右下、右上の順に動かそう。",
+ "With mana to spare, a Water Bolt stiffens one limb for 1 s. Earth shatters the ice. Fire clears the mark.": "マナに余裕があれば、水の弾で片腕か片脚が1秒間こわばる。土で氷を砕き、火で印を消せる。"
 }

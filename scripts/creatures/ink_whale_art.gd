@@ -9,6 +9,7 @@ const DARK := Color("101330")
 const BLUE := Color("393669")
 const VIOLET := Color("9978de")
 const GOLD := Color("ffd47b")
+const SAND := Color("ffad45")
 const SILK := Color("fff2c6")
 const ICE := Color("85dafa")
 const LEAF := Color("56bd83")
@@ -96,6 +97,8 @@ static func cells(a: Creature, aim: Vector3) -> Array:
 	var out := []
 	for area: Area3D in m.all_pools:
 		_mouth(out,a,area)
+	if not m.sand.is_empty():
+		_hourglasses(out,a)
 	if m.mode!="breach":
 		for i: int in m.trail.size():
 			var p: Vector3 = m.trail[i]
@@ -115,6 +118,39 @@ static func cells(a: Creature, aim: Vector3) -> Array:
 		_letter(out,a,aim)
 	_threats(out,a)
 	return out
+
+
+## Two little brass clocks planted at the near corners of the pool.
+## They stay fixed when the caster sidesteps. The sand drains with the
+## real rise and exposure, leaving the centre clear for an aimed shot.
+static func _hourglasses(out: Array, a: Creature) -> void:
+	var m := a.memory
+	var eye: Vector3 = m.sand.eye
+	var across := eye.cross(U)
+	var progress := 0.0
+	if m.mode=="surface":
+		progress = 0.5*clampf((a.age-m.since)/maxf(0.1,m.rise_at-m.since),0.0,1.0)
+	elif m.mode=="breach":
+		progress = 0.5+0.5*clampf((a.age-m.since)/maxf(0.1,m.up_until-m.since),0.0,1.0)
+	for side: float in [-1.0,1.0]:
+		var p: Vector3 = m.current.global_position+(eye*0.61+across*side)*float(m.radius)+U*0.80
+		for sign_y: float in [-1.0,1.0]:
+			var lip := p+U*sign_y*0.52
+			_bar(out,lip-across*0.36,lip+across*0.36,0.12,DARK,0.24)
+			_bar(out,lip-across*0.37+eye*0.05,lip+across*0.37+eye*0.05,0.081,SAND)
+			for edge: float in [-1.0,1.0]:
+				_bar(out,p,lip+across*edge*0.31,0.055,SILK)
+			var fill := 1.0-progress if sign_y>0 else progress
+			for i in 5:
+				var k := 0.09+i*0.18
+				if fill<k:
+					break
+				var level := k if sign_y>0 else 1.0-k
+				var mid := p+U*sign_y*level*0.47
+				_bar(out,mid-across*level*0.22,mid+across*level*0.22,0.079,SAND,1.31)
+		for i in 3:
+			var fall := fposmod(i/3.0+(a.age-float(m.sand.at))*1.64,1.0)
+			_box(out,p+eye*0.05-U*fall*(1.0-progress)*0.41,Vector3.ONE*0.045,SILK,1.47)
 
 
 static func _mouth(out: Array, a: Creature, area: Area3D) -> void:

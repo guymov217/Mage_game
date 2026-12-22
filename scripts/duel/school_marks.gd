@@ -3,7 +3,8 @@ extends Node
 ## and the offline School Lab opt in. A sigil is an inert swept dart. The
 ## normal contact solver handles every damaging shot, including its Ward.
 const Draft := preload("res://scripts/duel/air_draft.gd")
-const SCHOOLS := ["fire", "water", "air", "telekinesis"]
+const SCHOOLS := ["fire", "water", "air", "telekinesis", "ice"]
+const LIMBS := ["upperArmR", "upperArmL", "forearmR", "forearmL", "thighR", "thighL", "shinR", "shinL"]
 const NAME := "SchoolMarks"
 const RECENT_LIMIT := 32
 var court: Courtyard
@@ -31,6 +32,7 @@ class Stamp:
 	var pressed := 0.0
 	var strength := 0.0
 	var power := 0.0
+	var control_cost := 0.0
 	var added_wet := 0.0
 	var prior_wet := 0.0
 	var heated := false
@@ -132,8 +134,15 @@ func launch(ev: CastEvent, copies: Array) -> SpellFx:
 			or not _plain(s) or s.form != "mark" or s.subject not in SCHOOLS or ev.aim_dir.is_zero_approx():
 		return null
 	var data: Dictionary = Grammar.extras(s).get("mark", {})
-	if data.is_empty() or data.get("control", true) or s.speed_mps <= 0.0:
+	if data.is_empty() or not data.has("control") or data.control != (s.subject == "ice") or s.speed_mps <= 0.0:
 		return null
+	if s.subject == "ice":
+		if ev != court.casting.last_event or ev.has_meta(&"ice_stamp") or ev.result == null or ev.result.echo \
+				or ev.mana_before - ev.mana_after + ev.blood_debt <= 0.0 or not data.has("control_cost") \
+				or not is_finite(float(data.control_cost)) or float(data.control_cost) <= 0.0 \
+				or ev.result.ending != "mark" or ev.result.glyphs.size() != 1 or Grammar.school_of(ev.result.subject()) != "ice":
+			return null
+		ev.set_meta(&"ice_stamp", true)
 	# Only the last paid release persists, even when every dart then misses.
 	_retire_all()
 	var count := mini(int(data.darts), int(data.max_per_caster))
@@ -142,6 +151,7 @@ func launch(ev: CastEvent, copies: Array) -> SpellFx:
 		var aim := ev.aim_dir.rotated(Vector3.UP, a).normalized()
 		var stamp := Stamp.new()
 		stamp.power = float(data.dart_power)
+		stamp.control_cost = float(data.get("control_cost", 0.0))
 		stamp.strength = _capacity(s)
 		stamp.radius = float(data.radius_m)
 		stamp.remaining = s.duration_s
@@ -219,7 +229,7 @@ func _land(s: Stamp, hit: Dictionary) -> bool:
 	s.normal = host.global_basis.inverse() * n
 	if part != null:
 		s.clothed = ClothLayer.whole_at(part, {"point":at, "dir":-n})
-	if _wet(s):
+	if _wet(s) or _hot(s):
 		s.host = null
 		s.target = null
 		return false
@@ -299,6 +309,15 @@ func _wet(s: Stamp) -> bool:
 	return false
 
 
+func _hot(s: Stamp) -> bool:
+	if s.dart.school != "ice":
+		return false
+	if s.host is VoxelPart:
+		return float(court.matter.read(s.host).heat) > 0.0 or ClothLayer.on_fire(s.target as Fighter)
+	var state := court.matter.prop_state(s.host as Breakable)
+	return state.burning or float(state.heat) > 0.0
+
+
 func _attached(s: Stamp) -> bool:
 	if not is_instance_valid(s.host) or not s.host.is_inside_tree() or not is_instance_valid(s.target):
 		return false
@@ -335,7 +354,14 @@ func _gust(at: Vector3, power: float) -> void:
 
 
 func _on_blow(ev: HitEvent, f: Fighter, _part: VoxelPart, _res: Dictionary) -> void:
-	if stamps.is_empty() or ev.school not in ["earth", "arcane"]:
+	# Wait for the paid, merged blow. A queued contact may have been
+	# discarded, brought down its target or torn the limb away.
+	if ev.has_meta(&"ice_stamp"):
+		var seal: Dictionary = ev.get_meta(&"ice_stamp")
+		ev.remove_meta(&"ice_stamp")
+		if not _res.is_empty():
+			_rime(f, ev.point, seal)
+	if stamps.is_empty() or ev.school not in ["earth", "arcane", "fire"]:
 		return
 	# Hits elsewhere on the robe also let a teammate clear a mark.
 	for i in range(stamps.size() - 1, -1, -1):
@@ -346,7 +372,57 @@ func _on_blow(ev: HitEvent, f: Fighter, _part: VoxelPart, _res: Dictionary) -> v
 
 static func _counters(s: Stamp, school: String) -> bool:
 	return (s.dart.school == "air" and school == "earth") \
+		or (s.dart.school == "ice" and school == "fire") \
 		or (s.dart.school == "telekinesis" and school == "arcane")
+
+
+# Only a live arm or leg joint can carry the shell. Use the actual
+# pivot on the body, including when the Bolt struck the robe or hat.
+static func nearest_joint(f: Fighter, at: Vector3) -> VoxelPart:
+	var best: VoxelPart
+	var reach := INF
+	for name_: String in LIMBS:
+		var limb := f.by_name.get(name_) as VoxelPart
+		if not is_instance_valid(limb) or limb.missing or limb.severed or limb.hanging or limb.fractured \
+				or limb.stone or limb.freeze or limb.function() <= 0.0:
+			continue
+		var d := at.distance_squared_to(limb.to_global(limb.ca))
+		if d < reach:
+			reach = d
+			best = limb
+	return best
+
+
+func _rime(f: Fighter, at: Vector3, seal: Dictionary) -> void:
+	if not _live() or not is_instance_valid(seal.source) or not seal.source.alive or seal.source != court.wizards[0].f \
+			or f != court.wizards[1].f or not f.alive or f.state != "stand" or f.untouchable or DuelDodge.passing(f) \
+			or Knockback.guarded(f) or Knockback.rune_ward_k(f) < 1.0 or court.knock.gripped(f) or f.slow_timer > 0.0:
+		return
+	var limb := nearest_joint(f, at)
+	var now := VoxelPart.clock()
+	if limb == null or limb.frozen_until > now or ClothLayer.on_fire(f):
+		return
+	# DESIGN: only delivered control costs extra. Never take partial
+	# payment, create blood debt, interrupt a drawing or steal immunity.
+	var pool := court.casting.pool
+	var cost := float(seal.price)
+	if pool.mana < cost:
+		seal.record.ice = "no_mana"
+		return
+	const LOCK_S := 1.0
+	if not RuneTrap.claim_control(f, LOCK_S):
+		seal.record.ice = "immune"
+		return
+	pool.drain(cost)
+	limb.frozen_until = now + LOCK_S
+	var joint := limb.to_global(limb.ca)
+	court.matter.add_part(limb, "cold", float(seal.power))
+	ClothLayer.frost(f, limb, joint, float(seal.power))
+	seal.record.ice = "rime"
+	seal.record.limb = limb.part_name
+	seal.record.control_paid = cost
+	if is_instance_valid(seal.fx) and not seal.fx.done and seal.fx.nf is MarkFx:
+		(seal.fx.nf as MarkFx)._shell(limb)
 
 
 # Only the inscribed side can be smothered. A nearby wall behind the
@@ -387,6 +463,8 @@ func _physics_process(dt: float) -> void:
 				_remove(s, "earth")
 			elif _wet(s):
 				_remove(s, "water")
+			elif _hot(s):
+				_remove(s, "fire")
 			elif s.dart.school == "water" and _dry_or_hot(s):
 				_spend_water(s)
 				_remove(s, "fire")
@@ -487,6 +565,9 @@ func _boost(p: SolidPieces.Piece, target: Node, part: VoxelPart, at: Vector3, ba
 		if _counters(s, p.school):
 			_remove(s, p.school)
 			return base
+		if _hot(s):
+			_remove(s, "fire")
+			return base
 		if s.dart.school == "water":
 			# Fire evaporates a water inscription. The original physical
 			# hit still lands, with no amplification and no second burn.
@@ -531,7 +612,22 @@ func _boost(p: SolidPieces.Piece, target: Node, part: VoxelPart, at: Vector3, ba
 				ev.set_meta(&"mark_source", s.point())
 			if s.dart.school == "air":
 				_gust(s.point(), s.power)
+		if s.dart.school == "ice":
+			if is_instance_valid(s.fx):
+				s.fx.set_meta(&"defer_ice_shell", true)
+			if ev != null and extra > 0.0:
+				# A stone hit breaks the rime into cold chips in this
+				# same capped blow. No extra shard, hit or sever.
+				p.can_sever = false
+				if p.school == "earth":
+					ev.set_meta(&"tint", Color("98e2ff"))
 		_detonate(s, p, at, way, base, extra, steam)
+		if s.dart.school == "ice":
+			last["control_paid"] = 0.0
+			last["ice"] = "shatter" if p.school == "earth" else "spent"
+			if ev != null and extra > 0.0 and p.school != "earth":
+				ev.set_meta(&"ice_stamp", {"price":s.control_cost, "source":s.dart.caster, "power":power,
+					"fx":s.fx, "record":last})
 		return base + extra
 	return base
 

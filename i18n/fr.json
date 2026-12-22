@@ -895,5 +895,11 @@
  "Aim beside a runner. A shock wave follows the flash.": "Vise à côté d’un adversaire en course. Après l’éclair vient l’onde de choc.",
  "Hit a foe. Water discharges the sparks and slows them.": "Touche un adversaire. L’eau déclenche une décharge qui le ralentit.",
  "Nature pins the bookmark for 1.5 s.": "La Nature bloque le marque-page pendant 1,5 s.",
- "Nature makes one lava strip safe for up to 2 s.": "La Nature sécurise une bande de lave pendant 2 s au plus."
+ "Nature makes one lava strip safe for up to 2 s.": "La Nature sécurise une bande de lave pendant 2 s au plus.",
+ "Boomerang spark": "Étincelle boomerang",
+ "You glow! Dodge the return": "Tu brilles ! Évite le retour",
+ "Face %s with Ward or dash": "Bouclier vers %s ou ruée",
+ "A Time Bolt on the last pool slows one rise.": "Une Lance du Temps dans le dernier bassin ralentit la prochaine remontée.",
+ "Draw a triangle, pause 0.2 s, then go down-right and up-right.": "Trace un triangle, attends 0,2 s, puis va en bas à droite et en haut à droite.",
+ "With mana to spare, a Water Bolt stiffens one limb for 1 s. Earth shatters the ice. Fire clears the mark.": "Avec assez de mana, un projectile d’eau engourdit un membre pendant 1 s. La terre brise la glace. Le feu efface la marque."
 }

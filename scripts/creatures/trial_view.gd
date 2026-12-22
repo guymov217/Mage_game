@@ -909,7 +909,7 @@ func _paint() -> void:
 				hints[2] = "necromancy"
 		elif _whale():
 			# Keep the pool and breach glyphs in place, even mid-stroke.
-			hints = ["ice","earth",shower.get("school","fire")]
+			hints = ["ice","earth",shower.get("school","time" if _time_clue(_whale()) else "fire")]
 		elif row.id == "lantern_eater":
 			hints = ["light","fire"]
 		elif row.id == "mana_leech":
@@ -1377,6 +1377,10 @@ func _nature_meter(a: Creature, size: Vector2) -> void:
 		note = Loc.t("Nature pins the bookmark for 1.5 s.") if left<=0.0 else Loc.t("Nature")
 	if note.is_empty():
 		return
+	_optional_meter(size,note,left)
+
+
+func _optional_meter(size: Vector2, note: String, left: float) -> void:
 	var p := Vector2(28,164 if size.x>=1370 else 224)
 	if left>0.0:
 		note += "    %.1f s" % left
@@ -1386,6 +1390,16 @@ func _nature_meter(a: Creature, size: Vector2) -> void:
 		px -= 1
 	_ui.draw_multiline_string(_font,p+Vector2(7,20),note,HORIZONTAL_ALIGNMENT_LEFT,314,px,2,
 		GOLD if left>0 and left<0.38 else MINT)
+
+
+## Preview the option after the first seal, before the short landing
+## window. Never replace the student's Earth lesson or a rain warning.
+func _time_clue(a: Creature) -> bool:
+	var m := a.memory
+	if d.activity!="" or d.finished or m.exhausted or not m.sand.is_empty() or m.mode not in ["swim","dive"]:
+		return false
+	return m.pools.size()<=2 and m.move=="" and not d.has_effect("silence") \
+		and not d.yard.caster.charged() and d.caster.symbols.has(d.glyph("time"))
 
 
 func _root_lesson():
@@ -1800,6 +1814,11 @@ func _chapter_ui(size: Vector2, shower: Dictionary) -> void:
 			var p := Vector2(258+i*27,137)
 			_ui.draw_circle(p,9,INK)
 			_ui.draw_arc(p,7,0,TAU,24,GOLD if m.pools.size()==1 else MINT,2.0,true)
+		if not danger and shower.is_empty():
+			if not m.sand.is_empty() and (m.mode in ["dive","swim"] or not m.scored):
+				_optional_meter(size,Loc.t("Time")+"   ×2",float(m.rise_at)-a.age if m.mode=="surface" else 0.0)
+			elif _time_clue(a):
+				_optional_meter(size,Loc.t("A Time Bolt on the last pool slows one rise."),0.0)
 	elif _atlas():
 		var a := _atlas()
 		var m := a.memory

@@ -425,3 +425,6 @@ test_rank_scrolls
 test_folio_nature
 test_lectern_clue
 test_school_storm
+test_party_return
+test_ice_mark
+test_ink_hourglass

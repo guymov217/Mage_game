@@ -13,20 +13,21 @@ func test_round_two_adds_one_half_beat_and_keeps_every_other_deadline() -> void:
 	for seats in [2, 3, 4]:
 		for round_i in [1, 2, 3]:
 			var times := [4, 12, 20, 24, 28, 36, 40, 44] if seats == 2 else [4, 12, 16, 20, 28, 32, 36, 44]
-			if round_i == 2:
+			if round_i in [2, 3]:
 				times.insert(1, 8)
 			for index in times.size():
 				var at: int = times[index]
 				var hit := Rules.schedule(round_i, at, 31, seats, false)
 				var warn := Rules.schedule(round_i, at - 2.0, 31, seats, false)
 				var tail := Rules.schedule(round_i, at + 0.75, 31, seats, false)
-				t.check(hit.index == index and hit.due == 0.0 and (hit.id == "crab") == (at == 8), "one ordered deadline")
+				t.check(hit.index == index and hit.due == 0.0 and (hit.id == "crab") == (round_i == 2 and at == 8)
+						and (hit.id == "rebound") == (round_i == 3 and at == 8), "one ordered deadline")
 				t.check(warn.id == hit.id and warn.index == index and warn.due == 2.0
 						and tail.index == index and tail.id == hit.id and tail.due < 0, "full warning and afterglow")
 				if at != 8:
 					var original := Rules.schedule(round_i, at, 31, seats, true)
 					t.eq(hit.id, original.id, "the same original event at " + str(at))
-			t.check(Rules.schedule(round_i, 8, 31, 4, true).id != "crab", "no shift in open matches")
+			t.check(Rules.schedule(round_i, 8, 31, 4, true).id not in ["crab", "rebound"], "no shift in open matches")
 
 
 func _second(replica := false) -> DuelMatch:

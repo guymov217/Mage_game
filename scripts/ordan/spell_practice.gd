@@ -179,9 +179,9 @@ func _process(_dt: float) -> void:
 	_language = Loc.code()
 	var controls := pen_controls(ci.swap_buttons)
 	var line := "M   %s      ~   %s      ·      ↖   %s" % [Loc.t("Fire"), Loc.t("Water"), Loc.t("Bolt")]
+	if mark_slot >= 0:
+		line = Slate.mark_hint(mark_slot, true)
 	match phase:
-		"fire_marked", "water_marked", "air_marked", "telekinesis_marked":
-			line = Slate.mark_hint(mark_slot, true)
 		"down":
 			line = Loc.t("Recovering…")
 		"rising":

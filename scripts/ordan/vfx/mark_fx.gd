@@ -190,7 +190,8 @@ func detonate(trigger: String, dir: Vector3, J := 0.0) -> void:
 			# (the robe there catches: flames keep licking up from the mark, DESIGN: Fire.tick at the mark)
 			fx._spawn("fire.tail", "detonate_tail", at, Vector3.UP, fx.mult * 1.4, "")
 		"ice":
-			_shell()
+			if not fx.has_meta(&"defer_ice_shell"):
+				_shell()
 		"water":
 			fx._spawn("water.impact", "detonate_splash", at, n, fx.mult * 0.7, "", false, 1.0, "", 2.0 / FPS)
 		"telekinesis":
@@ -211,7 +212,7 @@ func detonate(trigger: String, dir: Vector3, J := 0.0) -> void:
 
 ## The ice mark's shell (DESIGN: the frost grows into a shell that locks the nearest joint for 1 s): rime cubes grow over
 ## the point one row at a time, hold, and crack off.
-func _shell() -> void:
+func _shell(limb: VoxelPart = null) -> void:
 	var sd: Dictionary = NfData.dict("nf.mark.shell")
 	var s := VoxelShape.new()
 	s.name = "IceShell"
@@ -224,9 +225,12 @@ func _shell() -> void:
 		var c := fx.pal.color("ice", "accent") if facet == 0 else (fx.pal.color("ice", "body") if facet == 1 else fx.pal.color("ice", "edge"))
 		all.append(VoxelShape.cube(p, v, c, 0.5 if facet == 2 else 0.25, 1.0 if facet != 2 else 0.0, 0.8))
 	var grow := float(sd.frames) / FPS
-	var hold := float(sd.hold_s)
+	var follow := limb != null
+	var hold := maxf(0.0, float(sd.hold_s) - grow) if follow else float(sd.hold_s)
 	var xf := _frame_xf()
 	fx._part(s, "call", grow + hold + 0.3, {"fn": func(age: float) -> bool:
+		if follow and (not is_instance_valid(limb) or not limb.is_inside_tree() or limb.missing or limb.severed):
+			return false
 		var u := clampf(age / grow, 0.0, 1.0)
 		var rows := floorf(u * 8.0) / 8.0
 		var keep := []
@@ -234,7 +238,7 @@ func _shell() -> void:
 			if ((c[0] as Vector3).y / (r * 1.2) * 0.5 + 0.5) <= rows + 0.001:
 				keep.append(c)
 		s.set_cubes(keep)
-		s.transform = xf
+		s.transform = Transform3D(limb.global_basis, limb.to_global(limb.ca)) if follow else xf
 		s.set_fade(clampf((grow + hold + 0.3 - age) / 0.3, 0.0, 1.0), fx.dim)
 		return age < grow + hold + 0.3})
 

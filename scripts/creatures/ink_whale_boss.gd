@@ -50,7 +50,7 @@ static func enter(a: Creature) -> void:
 		"rain_from":Vector3.ZERO,"wind_delta":Vector3.ZERO,"wind_at":0.0,
 		"flop_from":0.0,"flop_dir":Vector3.ZERO,"grounded":false,"wait_until":0.0,
 		"next_draw":0.0,"last_hit_at":-1.0,"trail":[],"last_wake":-1.0,"retort":false,
-		"radius":float(_cfg.motion.pool_radius_m),"breach_offset":Vector3.ZERO},true)
+		"radius":float(_cfg.motion.pool_radius_m),"breach_offset":Vector3.ZERO,"sand":{}},true)
 	a.visual.get_node("ink_pool").visible = false
 	var sites := [Vector3(3.9,0.07,0),Vector3(-0.18,0.07,-3.55),Vector3(-0.18,0.07,3.55),Vector3(5.9,0.07,-3.8)]
 	for i in int(_cfg.mechanic.pools[tier]):
@@ -182,7 +182,40 @@ static func raise_lid(actors: Array, at: Vector3, spec: SpellSpec) -> void:
 		return
 
 
-static func seal(a: Creature, pool: Area3D, spec: SpellSpec, at: Vector3) -> void:
+## Time on the last opening, not on the body. A hit as the ink starts
+## swelling can still slow the remaining ascent. Stop before the head
+## appears, when the player should already be aiming the finishing shot.
+static func time_window(a: Creature) -> bool:
+	var m := a.memory
+	if a.director.activity!="" or m.exhausted or m.pools.size()!=1 or not m.sand.is_empty():
+		return false
+	return m.mode in ["swim","dive"] or (m.mode=="surface" and m.rise_at-a.age>=float(_cfg.motion.surface_s)*0.5)
+
+
+static func _slow(m: Dictionary) -> float:
+	return 1.0 if m.sand.is_empty() else float(_cfg.schools.time.slow_k)
+
+
+static func _hourglass(a: Creature, spec: SpellSpec, serial: int) -> void:
+	if serial<=0 or not time_window(a) or spec.form!="bolt" or spec.subject!="time" or spec.payload!="" \
+			or spec.copies!=1 or spec.backfire or spec.quality!=RecognitionResult.Quality.CLEAN:
+		return
+	var ev: CastEvent = a.director.projectiles.event_for(serial)
+	if ev==null or ev.spec!=spec or ev.caster!=a.director.wizard or ev.mana_before<=ev.mana_after:
+		return
+	var m := a.memory
+	var at: Vector3 = m.current.global_position
+	var eye: Vector3 = (a.director.player()-at).slide(Vector3.UP).normalized()
+	m.sand = {"serial":serial,"at":a.age,"eye":eye if not eye.is_zero_approx() else Vector3.LEFT}
+	if m.mode=="surface":
+		# Preserve both the physical path fraction and the painted swell.
+		m.rise_at = a.age+(m.rise_at-a.age)*_slow(m)
+		m.since = a.age-(a.age-m.since)*_slow(m)
+		m.wind = m.rise_at-m.since
+	a.director.flash(at,Art.SAND,0.46)
+
+
+static func seal(a: Creature, pool: Area3D, spec: SpellSpec, at: Vector3, serial := 0) -> void:
 	if not is_instance_valid(a) or not a.alive or not a.memory.has("vault") or spec == null:
 		return
 	var m := a.memory
@@ -202,6 +235,9 @@ static func seal(a: Creature, pool: Area3D, spec: SpellSpec, at: Vector3) -> voi
 		return
 	if school == "time" and lid.seal == "ice":
 		lid.rams = 0
+		return
+	if school=="time" and pool==m.current and pool in m.pools:
+		_hourglass(a,spec,serial)
 		return
 	if school in ["lightning","sound"] and pool in m.pools and m.mode == "swim":
 		m.current = pool
@@ -261,6 +297,8 @@ static func _reopen(a: Creature, pool: Area3D) -> void:
 	lid.expires = 0.0
 	lid.fixed = false
 	m.pools.append(pool)
+	if m.mode in ["swim","dive"]:
+		m.sand = {} # Reopening another exit spoils a pending trap.
 	a.director.flash(pool.global_position,INK,0.83)
 
 
@@ -269,7 +307,7 @@ static func _reopen(a: Creature, pool: Area3D) -> void:
 static func rising_target(a: Creature) -> bool:
 	var m := a.memory
 	return m.has("vault") and m.mode=="surface" and a.pos().y>=0.30 \
-		and float(m.rise_at)-a.age <= float(_cfg.motion.surface_s)/3.0
+		and float(m.rise_at)-a.age <= float(_cfg.motion.surface_s)*_slow(m)/3.0
 
 
 static func hit(a: Creature, school: String, payload: String, at: Vector3) -> void:
@@ -397,6 +435,7 @@ static func _choose(a: Creature) -> void:
 
 static func _dive(a: Creature, mouth: Area3D) -> void:
 	var m := a.memory
+	m.sand = {}
 	_layer(a,false)
 	m.move = ""
 	a.telegraph = 0.0
@@ -419,13 +458,13 @@ static func _rise(a: Creature) -> void:
 	# head may increment hits early, but can never move this destination.
 	m.breach_offset = _bank(a)
 	m.since = a.age
-	m.rise_at = a.age+float(_cfg.mechanic.breach_tell_s)
+	m.rise_at = a.age+float(_cfg.mechanic.breach_tell_s)*_slow(m)
 	m.scored = false
 	m.held = false
 	m.retort = false
 	m.from = a.pos()
 	m.move = "rim"
-	m.wind = _cfg.mechanic.breach_tell_s
+	m.wind = m.rise_at-a.age
 	a.director.cue(a,"windup")
 
 
@@ -442,6 +481,11 @@ static func _breach(a: Creature) -> void:
 	_choose(a)
 	if m.move == "spout":
 		m.up_until = a.age+float(_cfg.motion.spyhop_s)
+	if not m.sand.is_empty():
+		# One scored mark as usual. Double the exposed interval only:
+		# neither the flop's flight nor a separate grip is stretched.
+		var open := float(_attack("flop").recover_s) if m.move=="flop" else float(m.up_until)-a.age
+		m.up_until += open*(_slow(m)-1.0)
 	if m.held:
 		m.up_until += float(_cfg.schools.telekinesis.hold_s)
 	if m.exhausted:
@@ -506,6 +550,10 @@ static func _swim(a: Creature, dt: float) -> void:
 static func tick(a: Creature, dt: float) -> void:
 	var m := a.memory
 	var d = a.director
+	if not m.sand.is_empty():
+		var stale: bool = m.mode in ["swim","dive"] and a.age-m.sand.at>float(_cfg.boss.cornered_interval_s)
+		if stale or (m.exhausted and m.mode=="breach"):
+			m.sand = {}
 	for pool: Area3D in m.all_pools:
 		var lid: Dictionary = m.mouths[pool]
 		if lid.expires>0.0 and a.age>=lid.expires:
@@ -530,7 +578,7 @@ static func tick(a: Creature, dt: float) -> void:
 			_swim(a,dt)
 		"surface":
 			var remaining := float(m.rise_at)-a.age
-			var t := clampf(1.0-remaining/float(_cfg.motion.surface_s),0.0,1.0)
+			var t := clampf(1.0-remaining/(float(_cfg.motion.surface_s)*_slow(m)),0.0,1.0)
 			var goal := _crest(a)
 			_drive(a,(m.from as Vector3).lerp(goal,t),13.6,dt)
 			if remaining <= 0.0 and a.pos().y > a.extent.y*0.5:

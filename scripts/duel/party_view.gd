@@ -4,10 +4,10 @@ extends CanvasLayer
 ## The ink stays by the top edge. The sparks at every active player's feet
 ## point along the pulse's direction, even when the players swap sides.
 
-const TINT := {"pull": Color("d6a1ff"), "launch": Color("ffbe54"), "repel": Color("60f3ed"),
+const TINT := {"rebound": Color("ffd970"), "pull": Color("d6a1ff"), "launch": Color("ffbe54"), "repel": Color("60f3ed"),
 	"spark": Color("fff380"), "quake": Color("ff956c"), "crab": Color("ff5264"),
 	"whirl": Color("ff92cb"), "leap": Color("ffd983"), "rush": Color("76eaff")}
-const IMPACT := {"pull": "cast.release", "launch": "cast.perfect", "repel": "ward.crack",
+const IMPACT := {"rebound": "cast.perfect", "pull": "cast.release", "launch": "cast.perfect", "repel": "ward.crack",
 	"spark": "cast.perfect", "quake": "ward.crack", "crab": "cast.perfect",
 	"whirl": "cast.release", "leap": "cast.perfect", "rush": "cast.perfect"}
 const LETTERS := preload("res://scripts/duel/team_insignia.gd").LETTERS
@@ -19,6 +19,8 @@ var _title: Label
 var _hint: Label
 var _count: Label
 var _directions := []
+var _seats: Array[int] = []
+var _forecast := {}
 var _glints: VoxelShape
 var _warned := -1
 var _fired := -1
@@ -106,6 +108,14 @@ func _display(on: bool) -> void:
 	_glints.visible = on
 
 
+## Ray queries stay on the physics tick, also on spectators. Only
+## forecast movement while the new warning is visible. The next live
+## pose owns every landing, even if the final warning packet was lost.
+func _physics_process(_dt: float) -> void:
+	if _id == "rebound" and _due > 0.0 and _mark.visible and duel.court == get_parent():
+		_forecast = _rules.rebound_plan(duel, _holder)
+
+
 func _process(_dt: float) -> void:
 	if duel.court != get_parent() or duel.decided or duel.phase not in ["fight", "final_test"] or duel.court.rules.over:
 		_display(false)
@@ -120,6 +130,7 @@ func _process(_dt: float) -> void:
 	var carrier := int(cue.get("holder", -1))
 	if track:
 		_directions.clear()
+		_seats.clear()
 		_carrier_foot = -1
 	for slot in duel.court.wizards.size():
 		if duel.is_out(slot):
@@ -137,9 +148,11 @@ func _process(_dt: float) -> void:
 		if track:
 			if slot == carrier:
 				_carrier_foot = feet.size()
+			if cue.id == "rebound":
+				_seats.append(slot)
 			_directions.append(_rules.facing(duel, slot))
 		feet.append(at)
-	if feet.size() < 2 or (cue.id == "spark" and _carrier_foot < 0):
+	if feet.size() < 2 or (cue.id in ["spark", "rebound"] and _carrier_foot < 0):
 		_display(false)
 		return
 	_display(true)
@@ -157,6 +170,7 @@ func _process(_dt: float) -> void:
 			"leap": _title.text = Loc.t("Wild leap")
 			"rush": _title.text = Loc.t("Mana rush")
 			"spark": _title.text = Loc.t("Living spark")
+			"rebound": _title.text = Loc.t("Boomerang spark")
 			"quake": _title.text = Loc.t("Ground quake")
 			"crab": _title.text = Loc.t("Crab shuffle")
 		_hint.text = Loc.t("Dash to dodge")
@@ -166,6 +180,11 @@ func _process(_dt: float) -> void:
 			_hint.text = Loc.t("Mana and dashes restored")
 		elif _id in ["quake", "crab"]:
 			_hint.text = Loc.t("Jump or dash")
+		elif _id == "rebound":
+			if _holder == int(duel.opts.get("local_slot", 0)):
+				_hint.text = Loc.t("You glow! Dodge the return")
+			else:
+				_hint.text = Loc.t("Face %s with Ward or dash") % LETTERS.substr(_holder, 1)
 		elif _id == "spark":
 			if _holder == int(duel.opts.get("local_slot", 0)):
 				_hint.text = Loc.t("You glow! Chase a rival")
@@ -219,7 +238,7 @@ func _draw_mark() -> void:
 		_mark.draw_rect(Rect2(-11, -3, 22, 6), col)
 		_mark.draw_rect(Rect2(-3, -11, 6, 22), col)
 		return
-	if _id == "spark":
+	if _id in ["spark", "rebound"]:
 		var rays := PackedVector2Array()
 		for i in 16:
 			var radius := 14.0 if i % 4 == 0 else (9.0 if i % 2 == 0 else 4.0)
@@ -269,6 +288,11 @@ func _sparks(feet: Array, fade: float) -> void:
 	var cubes := []
 	var age := maxf(0.0, -_due)
 	var charge := clampf(1.0 - _due / _warning, 0.0, 1.0)
+	if _id == "rebound":
+		_boomerang(cubes, feet, tint, charge, age)
+		_glints.set_cubes(cubes)
+		_glints.set_fade(fade, 1.0)
+		return
 	if _id == "spark":
 		_centre = feet[_carrier_foot]
 		_live_spark(cubes, tint, charge, age)
@@ -338,6 +362,54 @@ func _sparks(feet: Array, fade: float) -> void:
 					cubes.append(VoxelShape.cube(q, (0.08 - k * 0.022) * fade, ink, 2.1 - k * 0.45, 0.0))
 	_glints.set_cubes(cubes)
 	_glints.set_fade(fade, 1.0 + maxf(0.0, 1.0 - absf(_due) * 5))
+
+
+## The spark sprouts two little wings. A single moving chevron points
+## out of a struck player's shoes. Twin blue chevrons leave a ready Ward
+## and the selected return appears at the carrier's own feet.
+func _boomerang(cubes: Array, feet: Array, tint: Color, charge: float, age: float) -> void:
+	var foot: Vector3 = feet[_carrier_foot]
+	var camera := get_viewport().get_camera_3d()
+	var scale_k := 0.54 if camera != null and camera == duel.cams[_holder] else 1.0
+	var right := camera.global_basis.x if camera != null else Vector3.RIGHT
+	var up := Vector3.UP
+	var tip := foot + up * (2.43 + 0.08 * sin(charge * TAU * 2.0))
+	if _due <= 0.0:
+		# One quiet puff at the source. Do not guess who dodged on the host.
+		for i in 22:
+			var axis := Vector3.RIGHT.rotated(up, i * TAU / 22.0)
+			var p := tip + (axis * (0.9 + 0.4 * (i % 3)) + up * (1.55 - age * 4.9)) * age
+			cubes.append(VoxelShape.cube(p, 0.084 * scale_k, tint, 1.34, 0.0))
+		return
+	for i in range(-2, 3):
+		for j in range(-2, 3):
+			if absi(i) + absi(j) <= 2:
+				var p := tip + (right * i + up * j) * (0.093 * scale_k)
+				cubes.append(VoxelShape.cube(p, 0.102 * scale_k, tint if i * j != 0 else Color.WHITE, 1.95, 0.0))
+	for side: int in [-1, 1]:
+		for i in 6:
+			var flap := 0.31 * sin(charge * TAU * 4.0) * float(i + 1) / 6.0
+			var edge := right * side * (0.24 + 0.092 * i) + up * (0.042 * i + flap)
+			for j in (1 + (i % 2) + int(i < 4)):
+				var p := tip + (edge - up * 0.081 * j) * scale_k
+				cubes.append(VoxelShape.cube(p, 0.096 * scale_k, Color("9cfcf1") if j == 0 else Color("6780fc"), 1.44, 0.0))
+	if _forecast.get("holder", -1) != _holder:
+		return
+	for i in mini(feet.size(), _seats.size()):
+		var slot := _seats[i]
+		var guarded: bool = _forecast.guards.has(slot)
+		var arrow: Vector3 = _forecast.guards[slot] if guarded else _forecast.arrows.get(slot, Vector3.ZERO)
+		if arrow.is_zero_approx():
+			continue
+		var axis := arrow.normalized()
+		var lateral := axis.cross(up)
+		var ink := Color("73fff2") if guarded or slot == _holder else tint
+		var travel := fposmod(charge * 3.0, 1.0)
+		for j in (2 if guarded else 1):
+			var apex: Vector3 = feet[i] + axis * (0.92 + travel * 0.62 - 0.34 * j) + up * (0.19 if guarded else 0.03)
+			for k in range(-4, 5):
+				var q := apex - axis * (0.069 * absi(k)) + lateral * (0.071 * k)
+				cubes.append(VoxelShape.cube(q, 0.094, Color.WHITE if k == 0 else ink, 1.8, 0.0))
 
 
 ## One little crab scuttles along the warning arrow, snapping its claws

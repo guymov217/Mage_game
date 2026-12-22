@@ -485,7 +485,7 @@ func _travel(s: Dictionary, dt: float) -> bool:
 			body.chill_fold(spec)
 		elif not enemy and body.has_method("pop_seed"):
 			body.pop_seed(spec)
-		_pool(body, spec, p)
+		_pool(body, spec, p, 0 if enemy else int(s.id))
 		return true
 	if int(s.bounces) > 0 and normal.length_squared() > 0.8:
 		_cover(body, p, direction, s.school, s.power)
@@ -507,7 +507,7 @@ func _travel(s: Dictionary, dt: float) -> bool:
 	return true
 
 
-func _pool(area: Area3D, spec: SpellSpec, p: Vector3) -> void:
+func _pool(area: Area3D, spec: SpellSpec, p: Vector3, serial := 0) -> void:
 	if area.has_meta("lesson_target") and spec != null and director.mystery:
 		director.mystery.hit(area.get_meta("lesson_target"), spec)
 		return
@@ -518,7 +518,7 @@ func _pool(area: Area3D, spec: SpellSpec, p: Vector3) -> void:
 		var whale = area.get_meta("pool_owner")
 		if is_instance_valid(whale) and whale.alive:
 			if whale.memory.has("vault"):
-				director.Boss.Whale.seal(whale,area,spec,p)
+				director.Boss.Whale.seal(whale,area,spec,p,serial)
 			else:
 				director.pool_hit(whale, area, spec.subject, spec.payload, p)
 

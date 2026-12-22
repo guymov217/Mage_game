@@ -895,5 +895,11 @@
  "Aim beside a runner. A shock wave follows the flash.": "Koşan rakibin yanına nişan al. Parlamanın ardından şok dalgası gelir.",
  "Hit a foe. Water discharges the sparks and slows them.": "Rakibi vur. Su elektrik yükünü boşaltır ve rakibi yavaşlatır.",
  "Nature pins the bookmark for 1.5 s.": "Doğa, ayracı 1,5 sn sabit tutar.",
- "Nature makes one lava strip safe for up to 2 s.": "Doğa, bir lav şeridini en çok 2 sn güvenli kılar."
+ "Nature makes one lava strip safe for up to 2 s.": "Doğa, bir lav şeridini en çok 2 sn güvenli kılar.",
+ "Boomerang spark": "Bumerang kıvılcımı",
+ "You glow! Dodge the return": "Parlıyorsun! Sekenden kaç",
+ "Face %s with Ward or dash": "Kalkanı %s yönüne tut veya atıl",
+ "A Time Bolt on the last pool slows one rise.": "Son havuza atılan Zaman Mızrağı balinanın bir sonraki çıkışını yavaşlatır.",
+ "Draw a triangle, pause 0.2 s, then go down-right and up-right.": "Üçgen çiz, 0,2 sn dur, sonra sağ alta ve sağ üste doğru çiz.",
+ "With mana to spare, a Water Bolt stiffens one limb for 1 s. Earth shatters the ice. Fire clears the mark.": "Yeterli manan varsa su oku bir kolu veya bacağı 1 sn yavaşlatır. Toprak buzu kırar. Ateş işareti siler."
 }
