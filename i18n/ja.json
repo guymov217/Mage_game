@@ -870,5 +870,8 @@
  "Aim at the floor. Step on the springboard to jump.": "地面を狙おう。跳び板を踏むとジャンプできる。",
  "Aim at the floor. The bellows push runners back.": "地面を狙おう。ふいごが走ってきた人を押し返す。",
  "Ink rain! Ward or Air Burst.": "墨の雨！結界か風の炸裂で防ごう。",
- "Rinse the wand with Water.": "水で杖の墨を洗い流そう。"
+ "Rinse the wand with Water.": "水で杖の墨を洗い流そう。",
+ "Draw M and keep holding. You can pause to charge. Circle the whole M once and release.": "Mを描いて押したままにします。途中で止めるとためられます。M全体を一周囲んでから離します。",
+ "Draw M and keep holding. You can pause to charge. Go up a little, hook back toward your wizard and release.": "Mを描いて押したままにします。途中で止めるとためられます。少し上に引き、自分の魔法使いの方へ折り返して離します。",
+ "Draw glyph": "描く"
 }

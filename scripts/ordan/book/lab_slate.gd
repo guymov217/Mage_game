@@ -18,11 +18,12 @@ var _bold: Font
 var _width := 0.0
 
 
-## The demonstration is an actual reproducible recognizer input. The clock
-## follows its sampled timestamps, including the pause before the tick.
-const SCHOOL := ["Fire", "Earth", "Ice", "Earth", "Water"]
-const GLYPH := ["M", "square", "triangle", "square", "wave"]
+## ENDING is the practice-only set also exercised by the story room guards.
+## The two additional G pages demonstrate forms shared with the adventure.
 const ENDING := ["mark", "tether", "orbit", "tether", "mark"]
+const FORMS := ENDING + ["nova", "imbue"]
+const SCHOOL := ["Fire", "Earth", "Ice", "Earth", "Water", "Fire", "Fire"]
+const GLYPH := ["M", "square", "triangle", "square", "wave", "M", "M"]
 const STRUT := 3
 const WATER_MARK := 4
 var practice: Courtyard
@@ -32,6 +33,9 @@ var _samples: Array[Stroke] = []
 
 
 static func example(index: int) -> Stroke:
+	if index >= ENDING.size():
+		return StrokeSynth.new(94023).draw({"symbol": GLYPH[index], "ending": FORMS[index],
+				"noise": 0.0, "charge_s": 0.65, "events": true})
 	return StrokeSynth.new(12).draw({"symbol":GLYPH[index], "ending":ENDING[index],
 		"size":0.39 if ENDING[index]=="tether" else 0.23, "speed":1.2, "noise":0.0,
 		"polarity":"reversed" if index==STRUT else "normal",
@@ -60,7 +64,9 @@ func _guide(at: Vector2, court: Courtyard) -> void:
 		Loc.t("For an Earth Tether, draw a clockwise square, a straight line and a small loop at its tip."),
 		Loc.t("Draw a triangle, then a wide flat loop below it. Release to orbit ice shards."),
 		Loc.t("For a Strut, draw a counterclockwise square, a straight line and a small loop. It pushes the ends apart."),
-		Loc.t("For a Water Mark, draw a wave, pause 0.2 s, then go down-right and up-right.")
+		Loc.t("For a Water Mark, draw a wave, pause 0.2 s, then go down-right and up-right."),
+		Loc.t("Draw M and keep holding. You can pause to charge. Circle the whole M once and release."),
+		Loc.t("Draw M and keep holding. You can pause to charge. Go up a little, hook back toward your wizard and release.")
 	][_example]
 	var slot := _example
 	var tether: Node = court.get_node_or_null("SchoolTether")
@@ -85,12 +91,33 @@ func _guide(at: Vector2, court: Courtyard) -> void:
 	var w := _width - 40.0
 	_panel(Rect2(at, Vector2(_width, 179.0 + _size(hint, 19, w))))
 	var pos := at + Vector2(20, 28)
-	var form: String = [Loc.t("Mark"), Loc.t("Tether"), Loc.t("Orbit"), Loc.t("Strut"), Loc.t("Mark")][slot]
+	var form: String = [Loc.t("Mark"), Loc.t("Tether"), Loc.t("Orbit"), Loc.t("Strut"), Loc.t("Mark"),
+			Loc.t("Nova"), Loc.t("Imbue")][slot]
 	_line(pos, Loc.t(SCHOOL[slot]).to_upper() + "   /   " + form, 18, MINT, true, w * 0.59)
 	var next := "G    " + Loc.t("Next") if active.is_empty() else active
 	_line(pos + Vector2(w * 0.61, 0), next, 17, GOLD, true, w * 0.39)
 	_trace(pos + Vector2(w * 0.5, 61), slot, court.hud.reduce_motion)
 	_wrap(pos + Vector2(0, 137), hint, 19, w, PAPER)
+
+
+## Slow the two movements separately for the demonstration. Keep the optional
+## rest at its sampled duration. This clock never controls the player's input.
+static func _hold_split(st: Stroke) -> int:
+	var gap := Tuning.f("casting.comma_pause_s")
+	for i in st.size() - 1:
+		if st.times[i + 1] - st.times[i] >= gap:
+			return i
+	return -1
+
+
+static func _held_time(st: Stroke, split: int, elapsed: float) -> float:
+	var pause := st.times[split + 1] - st.times[split]
+	var phase := fposmod(elapsed, 3.4 + pause)
+	if phase < 1.3:
+		return st.times[split] * phase / 1.3
+	if phase < 1.3 + pause:
+		return st.times[split] + phase - 1.3
+	return lerpf(st.times[split + 1], st.released_at, clampf(phase - 1.3 - pause, 0.0, 1.0))
 
 
 func _trace(mid: Vector2, slot: int, still: bool) -> void:
@@ -106,6 +133,9 @@ func _trace(mid: Vector2, slot: int, still: bool) -> void:
 	var ink := GlyphBank.color_of(GLYPH[slot]).lerp(PAPER, 0.35)
 	var progress := fposmod(_time - _started, 3.3) / 2.35
 	var now := st.released_at * progress
+	var split := _hold_split(st) if slot >= ENDING.size() else -1
+	if split >= 0:
+		now = _held_time(st, split, _time - _started)
 	var head := 0
 	for i in st.size():
 		pts.append(mid + (st.points[i] - bounds.get_center()) * scale_px)
@@ -114,6 +144,13 @@ func _trace(mid: Vector2, slot: int, still: bool) -> void:
 	draw_polyline(pts, Color(ink, 0.42), 3.0, true)
 	if head > 0:
 		draw_polyline(pts.slice(0, head + 1), ink, 4.0, true)
+	if split >= 0:
+		draw_polyline(pts.slice(split), Color(MINT, 0.6), 3.0, true)
+		if head > split:
+			draw_polyline(pts.slice(split, head + 1), MINT, 4.0, true)
+		var back := pts[-1].direction_to(pts[-2]) * 9.0
+		draw_polyline([pts[-1] + back.rotated(0.55), pts[-1], pts[-1] + back.rotated(-0.55)], MINT, 3.0, true)
+		draw_circle(pts[split], 3.0, GOLD)
 	draw_circle(pts[0], 5.0, GOLD)
 	draw_circle(pts[head], 3.6, Color.WHITE)
 	if head < st.size() - 1 and st.times[head + 1] - st.times[head] > 0.12:
@@ -201,7 +238,7 @@ func _lesson(corner: Vector2) -> void:
 			text = Loc.t("Release, aim and click. Click a second point or spend one dash to pull yourself.")
 		elif lab.court.caster.drawing and _example == STRUT:
 			text = Loc.t("Release, aim and click. Pin a second point or spend one dash to move yourself.")
-		elif lab.court.caster.drawing and ENDING[_example] == "mark":
+		elif lab.court.caster.drawing and FORMS[_example] == "mark":
 			text = Loc.t("Release the %s mouse button. Aim and click. Hit the mark with a Bolt.") % (Loc.t("right") if lab.court.caster.swap_buttons else Loc.t("left"))
 	var w := _width - 40.0
 	var sequence: bool = lab.lesson and lab.lesson_step in [1, 6, 7]

@@ -870,5 +870,8 @@
  "Aim at the floor. Step on the springboard to jump.": "เล็งที่พื้น เหยียบแผ่นสปริงเพื่อกระโดด",
  "Aim at the floor. The bellows push runners back.": "เล็งที่พื้น เครื่องสูบลมจะดันคนที่วิ่งเข้ามาให้ถอยกลับ",
  "Ink rain! Ward or Air Burst.": "ฝนหมึก! ใช้เกราะป้องกันหรือระเบิดวายุ",
- "Rinse the wand with Water.": "ใช้น้ำล้างหมึกออกจากไม้กายสิทธิ์"
+ "Rinse the wand with Water.": "ใช้น้ำล้างหมึกออกจากไม้กายสิทธิ์",
+ "Draw M and keep holding. You can pause to charge. Circle the whole M once and release.": "วาด M แล้วกดค้างไว้ หยุดเพื่อชาร์จได้ วาดวงกลมรอบ M ทั้งตัวหนึ่งรอบแล้วปล่อย",
+ "Draw M and keep holding. You can pause to charge. Go up a little, hook back toward your wizard and release.": "วาด M แล้วกดค้างไว้ หยุดเพื่อชาร์จได้ ลากขึ้นเล็กน้อยแล้วโค้งกลับมาทางจอมเวทของคุณ จากนั้นปล่อย",
+ "Draw glyph": "วาด"
 }

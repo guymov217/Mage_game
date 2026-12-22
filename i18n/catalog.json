@@ -2744,5 +2744,14 @@
  ],
  "Rinse the wand with Water.": [
   "scripts/creatures/trial_view.gd"
+ ],
+ "Draw M and keep holding. You can pause to charge. Circle the whole M once and release.": [
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Draw M and keep holding. You can pause to charge. Go up a little, hook back toward your wizard and release.": [
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Draw glyph": [
+  "scripts/ordan/spell_practice.gd"
  ]
 }

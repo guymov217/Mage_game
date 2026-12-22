@@ -5,6 +5,8 @@ var court: Courtyard
 var index := 0
 var ward: DuelWard
 var _status := ""
+var _last_swap := false
+var _language := ""
 var label: Label
 var club: Weapon
 var restore_left := false
@@ -149,6 +151,13 @@ func _exit_tree() -> void:
 		DuelWard.remove_hooks()
 
 
+## "Draw" is also the verdict for tied matches. Give the pen its own verb.
+static func pen_controls(swapped: bool) -> String:
+	var primary := "RMB" if swapped else "LMB"
+	var guard := "LMB" if swapped else "RMB"
+	return "%s   %s     ·     %s   %s     ·     R   %s" % [primary, Loc.t("Draw glyph"), guard, Loc.t("Ward"), Loc.t("Reset")]
+
+
 func _process(_dt: float) -> void:
 	if label == null:
 		return
@@ -159,12 +168,12 @@ func _process(_dt: float) -> void:
 		phase = f.state
 	elif is_instance_valid(_marks) and _marks.armed() and phase not in ["charged","over"]:
 		phase = "water_marked" if _marks.active_stamp().dart.school == "water" else "marked"
-	if phase == _status:
+	if phase == _status and _last_swap == ci.swap_buttons and _language == Loc.code():
 		return
 	_status = phase
-	var primary := "RMB" if ci.swap_buttons else "LMB"
-	var guard := "LMB" if ci.swap_buttons else "RMB"
-	var controls := "%s   %s     ·     %s   %s     ·     R   %s" % [primary, Loc.t("Draw"), guard, Loc.t("Ward"), Loc.t("Reset")]
+	_last_swap = ci.swap_buttons
+	_language = Loc.code()
+	var controls := pen_controls(ci.swap_buttons)
 	var line := "M   %s      ~   %s      ·      ↖   %s" % [Loc.t("Fire"), Loc.t("Water"), Loc.t("Bolt")]
 	match phase:
 		"water_marked":

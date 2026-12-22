@@ -401,3 +401,4 @@ test_wave_library
 test_coop_floe
 test_ink_hint
 test_ink_rain
+test_held_guide
