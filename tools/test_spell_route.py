@@ -150,6 +150,44 @@ class SpellRouteTest(unittest.TestCase):
         self.assertEqual(report["singles"]["verified_phantoms"], 0)
         self.assertEqual(report["other"][0]["status"], "no_transfer")
 
+    def test_delayed_bodies_require_order_ticket_timing_and_identity(self):
+        self.add(4)
+        plan, roster = route.orders(route.ROOT)
+        for case, body, ticket in [(506, "water", "tide_cast"), (559, "beasts", "beast_ticket"),
+                                   (775, "beasts", "beast_ticket")]:
+            order = plan[case-1]
+            symbols = [roster[name]["symbol"] for name in order]
+            row = dict(self.rows[0], case=case, order=order, read=order, symbols=symbols, glyphs=symbols,
+                       subject=order[0], payload=order[1], body=body, reactions=order,
+                       launch_ticket=ticket, launch_serial=100000001, piece_serial=100000001, spawn_ticks=25)
+            route.check_hit(row, order, roster)
+            for key, bad in [("body", "space"), ("launch_ticket", "resonance"), ("spawn_ticks", 0),
+                             ("spawn_ticks", 43), ("piece_serial", 100000002), ("launch_serial", 1.5),
+                             ("reactions", order[::-1]), ("ward", True), ("applied_ns", 0)]:
+                with self.subTest(case=case, key=key), self.assertRaises(ValueError):
+                    route.check_hit(dict(row, **{key: bad}), order, roster)
+            old = {k: v for k, v in row.items() if k not in route.LAUNCH_FIELDS}
+            old["body"] = order[0]
+            with self.assertRaises(ValueError):
+                route.check_hit(old, order, roster)
+            with self.assertRaises(ValueError):
+                route.check_hit(dict(old, spawn_ticks=25), order, roster, archived=True)
+            route.check_hit(old, order, roster, archived=True)
+            self.assertTrue(old["legacy_subject_bolt"])
+
+    def test_resonance_starts_at_release_and_requires_its_own_ticket(self):
+        for subject, payload in (("time", "sound"), ("sound", "time")):
+            order = [subject, payload]
+            row = dict(case=1, body=subject, launch_ticket="resonance", launch_serial=7,
+                       piece_serial=7, spawn_ticks=0, travel_ticks=67)
+            route.check_primary(row, order, archived=False)
+            for key, bad in [("body", payload), ("launch_ticket", "beast_ticket"),
+                             ("piece_serial", 8), ("spawn_ticks", 1)]:
+                with self.subTest(key=key), self.assertRaises(ValueError):
+                    route.check_primary(dict(row, **{key: bad}), order, archived=False)
+            with self.assertRaises(ValueError):
+                route.check_primary(row, [subject], archived=True)
+
     def test_reaction_order_and_budget(self):
         self.add(4)
         self.emit("end", 0)
@@ -158,8 +196,17 @@ class SpellRouteTest(unittest.TestCase):
                 self.verify(first=4)
 
     @patch("spell_route.subprocess.run")
+    def test_extra_gate_clearance_is_explicit_and_only_for_the_blink(self, run):
+        for cases in (range(558, 560), range(559, 561), range(775, 776)):
+            with self.assertRaises(ValueError):
+                route.run_batch("dummy", self.folder, cases, 10, gate_space=True)
+        self.assertFalse(run.called)
+        route.run_batch("dummy", self.folder, range(559, 560), 10, gate_space=True)
+        self.assertEqual(run.call_args.kwargs["env"]["ORDAN_ROUTE_GATE_SPACE"], "1")
+
+    @patch("spell_route.subprocess.run")
     def test_isolated_script_configuration(self, fake_run):
-        with patch.dict(route.os.environ, ORDAN_QA_CAPTURE="person", ORDAN_DUEL_ADDRESS="ignored"):
+        with patch.dict(route.os.environ, ORDAN_QA_CAPTURE="person", ORDAN_DUEL_ADDRESS="ignored", ORDAN_ROUTE_GATE_SPACE="1"):
             route.run_batch("dummy", self.folder, range(65, 69), 30)
         cmd = fake_run.call_args.args[0]
         env = fake_run.call_args.kwargs["env"]
@@ -169,6 +216,7 @@ class SpellRouteTest(unittest.TestCase):
         self.assertIn("--single-threaded-scene", cmd)
         self.assertEqual(env["ORDAN_QA_CAPTURE"], "script")
         self.assertNotIn("ORDAN_DUEL_ADDRESS", env)
+        self.assertNotIn("ORDAN_ROUTE_GATE_SPACE", env)
         self.assertEqual(env["ORDAN_ROUTE_FIRST"], "65")
         self.assertEqual(env["ORDAN_ROUTE_COUNT"], "4")
         for key in route.PROFILE_VARS:

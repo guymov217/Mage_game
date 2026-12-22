@@ -60,6 +60,8 @@ class Ledger extends RefCounted:
 	var link_failures := 0
 	var fired := {}
 	var by_id := {}
+	var _tickets := {}
+	var _bodies := {}
 	var impacts := {}
 	var reactions := {}
 	var clock := 0.0
@@ -135,6 +137,10 @@ class Ledger extends RefCounted:
 		lab.reacted.connect(_reaction)
 
 	func sample(m: DuelMatch) -> void:
+		# A delayed bolt can miss entirely, so contact alone is insufficient.
+		for serial: int in _tickets:
+			if not by_id.has(serial):
+				_observe(serial)
 		var dt := maxf(0.0, m.clock - clock)
 		clock = m.clock
 		for i in 2:
@@ -171,8 +177,15 @@ class Ledger extends RefCounted:
 		var route := "standard"
 		if Lab.takes(ev.spec):
 			route = "lab"
-			if lab.last_body != null and lab.last_body.cast == lab.serial and lab.last_body.caster == test:
+			if Lab.Tides.matches(ev):
+				_reserve(ev, m, &"tide_cast", lab.tide, &"jet", "water")
+			elif Lab.GateBeast.matches(ev):
+				_reserve(ev, m, &"beast_ticket", lab.beast, &"bite", "beasts")
+			elif Lab.Resonance.matches(ev):
+				_reserve(ev, m, &"resonance", lab.resonance, &"shot", ev.spec.subject)
+			elif lab.last_body != null and lab.last_body.cast == lab.serial and lab.last_body.caster == test:
 				id = lab.serial
+				_bodies[id] = lab.last_body
 		elif copies.size() == 1 and copies[0] is SpellFx:
 			id = (copies[0] as SpellFx).id
 			if not ev.spec.payload.is_empty():
@@ -186,11 +199,62 @@ class Ledger extends RefCounted:
 		# The caster clock includes the bow. Read the fight clock at the
 		# actual release signal, before the next ledger sample.
 		fired[ev] = {"id":id, "route":route, "auto":ev.auto_fired, "at":ev.fired_at, "round_s":m.clock}
+		if route == "lab" and _tickets.has(lab.serial) and _tickets[lab.serial].event == ev:
+			_observe(lab.serial)
+
+	# Read the serial only while this is the current paid event. Later a
+	# different cast can own lab.serial or lab.last_body. A ticket alone
+	# is not a projectile (a roof can cancel a drop, a gate can intercept).
+	func _reserve(ev: CastEvent, m: DuelMatch, tag: StringName, owner: Node, field: StringName, school: String) -> void:
+		var serial := lab.serial
+		if _tickets.has(serial) or by_id.has(serial) or not is_instance_valid(owner) or not Lab.Wire.paid(m, ev) \
+				or ev.caster.f != test or not is_same(ev.get_meta(tag, -1), serial) or owner.get("source") != test:
+			return
+		var launch: Dictionary = owner.get("fired")
+		if not is_same(launch.get("cast"), serial) or launch.get("caster") != test or launch.get("school") != school:
+			return
+		_tickets[serial] = {"event":ev, "owner":owner, "field":field, "school":school, "tag":tag, "last":owner.get("last")}
+
+	# SolidPieces calls the impact handler before emitting contacted. It
+	# may already have nulled jet/bite/shot. Verify the original callback
+	# and body identity even when spawn and contact share a single tick.
+	func _observe(serial: int, contact: SolidPieces.Piece = null) -> bool:
+		var ticket: Dictionary = _tickets[serial]
+		var owner: Node = ticket.owner
+		var ev: CastEvent = ticket.event
+		if not is_instance_valid(owner) or not is_same(ev.get_meta(ticket.tag, -1), serial) or owner.get("source") != test:
+			return false
+		var current: SolidPieces.Piece = owner.get(ticket.field)
+		var p := contact if contact != null else current
+		if p == null or p.cast != serial or p.owner_id != serial or p.caster != test or p.form != "bolt" or p.school != ticket.school \
+				or not is_same(p.get_meta(&"school_trial", false), true) or not p.on_contact.is_valid() or p.on_contact.get_object() != owner:
+			return false
+		if _bodies.get(serial) == p:
+			return true
+		if current != p and (current != null or lab.last_body != p):
+			return false
+		if by_id.has(serial):
+			# A clean miss can give a flank bite one retry. A reflected
+			# Sound bolt has the same cast number but is never the original.
+			if ticket.tag != &"beast_ticket" or owner.get("attempts") != 2 or _bodies[serial].contacts != 0:
+				return false
+		else:
+			if ticket.tag == &"resonance" and owner.get("stage") != "out":
+				return false
+			by_id[serial] = ev
+			fired[ev].id = serial
+			link_failures -= 1
+		_bodies[serial] = p
+		return true
 
 	# Count at most one first contact per exact attack, even when it
 	# splinters. Do not assign collateral or mood effects to a direct hit.
 	func _contact(p: SolidPieces.Piece, info: Dictionary) -> void:
-		if p.caster != test or p.form != "bolt" or not info.get("first", false) or not by_id.has(p.cast) or impacts.has(p.cast):
+		if p.caster != test or p.form != "bolt" or not info.get("first", false) or impacts.has(p.cast):
+			return
+		if _tickets.has(p.cast) and not _observe(p.cast, p):
+			return
+		if not by_id.has(p.cast) or (_bodies.has(p.cast) and _bodies[p.cast] != p):
 			return
 		var part := info.get("part") as VoxelPart
 		var guarded: bool = p.ward_hit or info.get("curtain", false)
@@ -209,6 +273,12 @@ class Ledger extends RefCounted:
 		var body := 0
 		var guarded := 0
 		var debt := 0.0
+		for serial: int in _tickets:
+			if not by_id.has(serial) and not _observe(serial):
+				var ticket: Dictionary = _tickets[serial]
+				var detail: Dictionary = ticket.last
+				var reason := "intercepted" if detail.get("via") == "gulp" else str(detail.get("result", ""))
+				fired[ticket.event]["unlinked_reason"] = reason if not reason.is_empty() else "no_body_observed"
 		for ev: CastEvent in left.caster.events:
 			debt += ev.blood_debt
 			if not matches(ev, symbols):

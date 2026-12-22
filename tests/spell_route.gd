@@ -9,6 +9,15 @@ const Mix := preload("res://scripts/spells/spell_mix.gd")
 const HZ := 120
 const TOTAL := 812
 const PREFIX := "ORDAN_ROUTE "
+# Ordered subject + payload -> release metadata, physical school. Resolve
+# from the verified drawing, never from whichever piece happened to arrive.
+const CARRIERS := {
+	"gravity+water": ["tide_cast", "water"],
+	"space+beasts": ["beast_ticket", "beasts"],
+	"beasts+space": ["beast_ticket", "beasts"],
+	"time+sound": ["resonance", "time"],
+	"sound+time": ["resonance", "sound"],
+}
 
 
 # Owned by the signals of one court. Use object identity, never reuse a cast
@@ -24,6 +33,13 @@ class Witness extends RefCounted:
 	var contacts := {}
 	var landed := {}
 	var fired_tick := -1
+	var serial_before := -1
+	var ticket := ""
+	var launch_serial := -1
+	var spawn_ticks := -1
+	var struck_part: VoxelPart
+	var struck_at := Vector3.ZERO
+	var carrier_landed := false
 	var trial_body: SolidPieces.Piece
 	var lab: SchoolBolt
 	var foe: Fighter
@@ -31,6 +47,7 @@ class Witness extends RefCounted:
 	func watch(m: DuelMatch) -> void:
 		foe = m.wizard(1).f
 		lab = m.court.get_node("PartyMagic").get("lab") as SchoolBolt
+		serial_before = lab.serial
 		var ci := m.court.caster
 		var cs := m.court.casting
 		ci.stroke_released.connect(_stroke)
@@ -44,6 +61,9 @@ class Witness extends RefCounted:
 	func _landed(ev: HitEvent, f: Fighter, part: VoxelPart, _result: Dictionary) -> void:
 		if f == foe and ev.caster_id == 0 and ev.spell_name == "bolt":
 			landed[ev.school + "/" + str(part.part_name)] = true
+			if part == struck_part and ev.point == struck_at and ev.has_meta(&"school_trial") \
+					and trial_body != null and ev.school == trial_body.school:
+				carrier_landed = true
 
 	func _stroke(s: Stroke, _at: Vector3) -> void:
 		strokes.append(s)
@@ -59,6 +79,72 @@ class Witness extends RefCounted:
 		effects = copies.duplicate()
 		trial_body = lab.last_body
 		fired_tick = Engine.get_physics_frames()
+		var plan: Array = CARRIERS.get(ev.spec.subject + "+" + ev.spec.payload, [])
+		if not plan.is_empty() and ev.has_meta(plan[0]) and ev.get_meta(plan[0]) is int:
+			ticket = plan[0]
+			launch_serial = ev.get_meta(ticket)
+			if trial_body != null:
+				spawn_ticks = 0
+
+	# A marked drop or a running beast can launch long after released.
+	# Latch the first body only. A later retry cannot erase a missed bite.
+	func observe_spawn() -> void:
+		if trial_body == null and ticket in ["tide_cast", "beast_ticket"] and lab.last_body != null:
+			trial_body = lab.last_body
+			spawn_ticks = Engine.get_physics_frames() - fired_tick
+
+	# Sample the target and gate at release, before the warning expires.
+	# A wall can deny a correctly aimed blink even on the clear lane.
+	func inspect_gate(ev: CastEvent, target: Vector3, row: Dictionary) -> void:
+		var beast := lab.beast
+		if ticket != "beast_ticket" or not is_instance_valid(beast):
+			return
+		row.lock_m = ev.tip.distance_to(ev.lock_point)
+		row.lock_target_m = ev.lock_point.distance_to(target)
+		row.lock_xyz = [ev.lock_point.x, ev.lock_point.y, ev.lock_point.z]
+		row.target_xyz = [target.x, target.y, target.z]
+		row.mark_xyz = [beast.mark.x, beast.mark.y, beast.mark.z]
+		if not beast.gullet and not beast.fired.is_empty():
+			row.gate_xyz = [beast.gate.x, beast.gate.y, beast.gate.z]
+			row.gate_in_bounds = beast.duel.court._return_bounds().has_point(Vector2(beast.gate.x, beast.gate.z))
+			row.gate_clear = lab._clear(beast.mark, beast.gate)
+
+	func ended_without_body(row: Dictionary) -> bool:
+		if ticket == "beast_ticket" and is_instance_valid(lab.beast) and lab.beast.stage.is_empty():
+			row.launch_result = lab.beast.last.get("result", "")
+			row.bite_attempts = lab.beast.attempts
+			return true
+		if ticket == "tide_cast" and is_instance_valid(lab.tide) and lab.tide.stage.is_empty():
+			row.launch_result = lab.tide.last.get("result", "")
+			return true
+		return false
+
+	func owns_body(ev: CastEvent, p: SolidPieces.Piece) -> bool:
+		if p != trial_body or p != lab.last_body or p.cast != launch_serial or p.owner_id != launch_serial \
+				or not p.on_contact.is_valid() or ev.get_meta(ticket, -1) != launch_serial:
+			return false
+		# The specialized launcher clears its live pointer on impact.
+		# The bound contact callback and launch record still identify it.
+		var handler := p.on_contact.get_object()
+		var fired: Dictionary
+		match ticket:
+			"tide_cast":
+				if handler != lab.tide or not lab.tide.drop:
+					return false
+				fired = lab.tide.fired
+			"beast_ticket":
+				if handler != lab.beast or lab.beast.gullet != (ev.spec.subject == "beasts") or lab.beast.attempts != 1:
+					return false
+				fired = lab.beast.fired
+			"resonance":
+				if handler != lab.resonance or lab.resonance.shell != (ev.spec.subject == "time"):
+					return false
+				fired = lab.resonance.fired
+			_:
+				return false
+		return handler.get("foe") == foe and handler.get("source") == ev.caster.f \
+			and fired.get("cast") == launch_serial and fired.get("caster") == p.caster \
+			and fired.get("school") == p.school and fired.get("on_contact") == p.on_contact
 
 	func _reaction(school: String, _at: Vector3, k: float) -> void:
 		reactions.append(school)
@@ -67,9 +153,15 @@ class Witness extends RefCounted:
 	func _contact(piece: SolidPieces.Piece, info: Dictionary) -> void:
 		if contacts.has(piece) or not info.get("first", false):
 			return
+		observe_spawn() # A short sweep can strike on its spawn tick.
 		var part := info.get("part") as VoxelPart
 		var target: bool = info.get("body", false) and info.get("fighter") == foe \
 			and is_instance_valid(part) and part.fighter == foe and not part.severed
+		if not ticket.is_empty() and piece == trial_body:
+			target = target and not part.missing and lab._live(foe) and not info.get("ward", false)
+			if target:
+				struck_part = part
+				struck_at = info.at
 		contacts[piece] = {"hit_target": target, "part": str(part.part_name) if is_instance_valid(part) else "",
 			"surface": str(info.kind), "ward": piece.ward_hit or info.get("curtain", false),
 			"impulse_ns": float(info.J), "contact_mps": float(info.get("speed", 0.0)),
@@ -91,7 +183,9 @@ func _ready() -> void:
 func _run() -> void:
 	var first := int(OS.get_environment("ORDAN_ROUTE_FIRST"))
 	var count := int(OS.get_environment("ORDAN_ROUTE_COUNT"))
+	var gate_space := OS.get_environment("ORDAN_ROUTE_GATE_SPACE") == "1"
 	if OS.get_environment("ORDAN_QA_CAPTURE") != "script" or DisplayServer.get_name() != "headless" \
+			or (gate_space and (first != 559 or count != 1)) \
 			or Engine.physics_ticks_per_second != HZ or first < 1 or count < 1 or first + count > TOTAL + 1:
 		printerr("Expected a bounded headless script run via tools/spell_route.py")
 		get_tree().quit(2)
@@ -122,7 +216,7 @@ func _run() -> void:
 				var m := Kit.start(self, {"mode": "bot", "party": true, "school_lab": true,
 					"school_symbols": ids, "probe": true, "clear_lane": true, "arena": "courtyard",
 					"foe": "dummy", "seed": 7, "headless": true, "round_s": 120.0, "final_test_at_s": 110.0})
-				row.status = await _try_one(m, st, row)
+				row.status = await _try_one(m, st, row, gate_space)
 				await Kit.close(self, m)
 				print(PREFIX + JSON.stringify(row))
 				if index == first + count - 1:
@@ -238,7 +332,7 @@ func _phantom(w: Witness, p: SolidPieces.Piece, row: Dictionary, m: DuelMatch) -
 	return w.lab.mirrors.get(0, {}).get("id", "") == "illusion"
 
 
-func _try_one(m: DuelMatch, st: Stroke, row: Dictionary) -> String:
+func _try_one(m: DuelMatch, st: Stroke, row: Dictionary, gate_space: bool) -> String:
 	var c := m.court
 	var ci := c.caster
 	var cs := c.casting
@@ -248,6 +342,18 @@ func _try_one(m: DuelMatch, st: Stroke, row: Dictionary) -> String:
 	c.magister.frame_clock = true
 	if not await Kit.fight(self, m):
 		return "no_fight"
+	if gate_space:
+		# Separate single-case fixture. Keep the original court and caster.
+		# Move the dummy to the lane midpoint once, before settling and
+		# drawing. The camera, clearances and hit rules remain in charge.
+		if row.case != 559 or row.order != ["space", "beasts"] or row.symbols != ["two_bars", "claws"] \
+				or m.networked or not m.opts.school_lab or m.opts.arena != "courtyard" or m.opts.foe != "dummy" \
+				or not m.opts.get("probe", false) or not m.opts.get("clear_lane", false):
+			return "wrong_room"
+		var start := (c.spawns[0] as Marker3D).global_position
+		var end := (c.spawns[1] as Marker3D).global_position
+		m.wizard(1).f.teleport(start.lerp(end, 0.5), true)
+		row.gate_space = true
 	await frames(45)
 	if m.networked or not m.opts.school_lab or m.inputs[0] != ci or not ci.human or not ci.frame_clock \
 			or not cs.draw_then_aim or not c.has_node("SchoolPicker") or m.opts.school_symbols != row.symbols:
@@ -288,6 +394,10 @@ func _try_one(m: DuelMatch, st: Stroke, row: Dictionary) -> String:
 	var initial_blood := foe.blood
 	var voxels := _voxels(foe)
 	row.range_m = m.wizard(0).f.torso.global_position.distance_to(before)
+	# The dummy can shift naturally during the stroke. Report the distance
+	# at release and enforce the same 5–7 m window as the receipt reader.
+	if gate_space and not (5.0 <= row.range_m and row.range_m <= 7.0):
+		return "wrong_room"
 	_aim(c, before)
 	await tap(c, ci.wand_hand())
 	_identify(ev, row)
@@ -299,15 +409,44 @@ func _try_one(m: DuelMatch, st: Stroke, row: Dictionary) -> String:
 		return issue
 	var trial := SchoolBolt.takes(ev.spec)
 	row.route = "lab" if trial else ("mix" if not ev.spec.payload.is_empty() else "standard")
-	for i in 12:
-		if w.primary() != null:
-			break
-		await frames(1)
+	var plan: Array = CARRIERS.get(row.subject + "+" + row.payload, [])
+	var school := ev.spec.subject
+	if not plan.is_empty():
+		row.launch_ticket = w.ticket
+		row.launch_serial = w.launch_serial
+		if not trial or not w.effects.is_empty() or w.ticket != plan[0] or w.launch_serial != w.serial_before + 1 \
+				or w.launch_serial != w.lab.serial or not SchoolBolt.Wire.paid(m, ev):
+			return "wrong_ticket"
+		school = plan[1]
+		w.inspect_gate(ev, before, row)
+		# Resonance launches immediately. Only the warning-based casts
+		# can spend part of the three-second contact window waiting.
+		if w.ticket != "resonance":
+			while w.trial_body == null and Engine.get_physics_frames() - w.fired_tick <= HZ * 3:
+				if m.court != c or m.phase != "fight" or not w.lab._live(foe) or not w.lab._live(ev.caster.f):
+					return "interrupted"
+				if w.lab.serial != w.launch_serial or w.releases != [ev]:
+					return "duplicate"
+				w.observe_spawn()
+				if w.trial_body == null:
+					if w.ended_without_body(row):
+						break
+					await frames(1)
+	else:
+		for i in 12:
+			if w.primary() != null:
+				break
+			await frames(1)
 	var p := w.primary()
 	if p == null:
 		return "no_projectile"
 	row.body = p.school
-	if p.caster != ev.caster.f or p.form != "bolt" or p.school != ev.spec.subject:
+	if not plan.is_empty():
+		row.piece_serial = p.cast
+		row.spawn_ticks = w.spawn_ticks
+		if not w.owns_body(ev, p) or (row.spawn_ticks != 0 if w.ticket == "resonance" else row.spawn_ticks <= 0):
+			return "wrong_projectile"
+	if p.caster != ev.caster.f or p.form != "bolt" or p.school != school:
 		return "wrong_projectile"
 	if trial:
 		if not w.effects.is_empty() or not p.has_meta("school_trial") or p.cast != w.lab.serial:
@@ -316,6 +455,8 @@ func _try_one(m: DuelMatch, st: Stroke, row: Dictionary) -> String:
 		return "wrong_projectile"
 	for i in HZ * 3:
 		if w.contacts.has(p):
+			break
+		if not plan.is_empty() and Engine.get_physics_frames() - w.fired_tick >= HZ * 3:
 			break
 		if m.court != c or m.phase != "fight" or not w.lab._live(foe):
 			return "interrupted"
@@ -327,6 +468,9 @@ func _try_one(m: DuelMatch, st: Stroke, row: Dictionary) -> String:
 	row.strengths = w.strengths.duplicate()
 	if row.ward or not row.hit_target:
 		return "blocked"
+	if not plan.is_empty() and (row.travel_ticks < row.spawn_ticks or row.travel_ticks > HZ * 3 \
+			or not w.owns_body(ev, p) or w.lab.serial != row.launch_serial):
+		return "wrong_contact"
 	if not _reaction_ok(w, p, row, m):
 		return "wrong_reaction"
 	var phantom := _phantom(w, p, row, m)
@@ -342,6 +486,8 @@ func _try_one(m: DuelMatch, st: Stroke, row: Dictionary) -> String:
 	row.applied_ns = 0.0
 	for blow: Dictionary in c.solid.blows:
 		if blow.cast == p.cast and blow.fighter == foe and blow.school == p.school and blow.part == row.part:
+			if not plan.is_empty() and (not w.carrier_landed or blow.at != w.struck_at):
+				continue
 			row.applied_ns = float(blow.J)
 			break
 	if phantom:

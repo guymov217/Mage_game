@@ -333,6 +333,7 @@ test_bell_market
 test_sky_seminar
 test_school_floor
 test_ink_balance
+test_late_ledger
 test_academy_awards
 test_screen_evidence
 test_mirror_garden

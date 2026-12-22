@@ -76,6 +76,31 @@ requires all of the following.
   the same glyph triggers a single double reaction. Chaos resolves to a
   deterministic school for the selected seed.
 
+## Delayed projectiles
+
+Run each of cases 506, 559 and 775 with `--first N --count 1` and a fresh
+`--out` folder. Gravity then Water drops a water projectile after the mark.
+Both Space and Beasts orders can produce a bite. Its physical school is
+Beasts even when Space was drawn first. A stationary target in this probe
+does not fire into the gate, so Beasts first exercises the fallback bite.
+
+The stock opponent starts near the back wall. The wall can prevent an exit
+behind them for Space then Beasts, case 559. Preserve that result. Use
+`--first 559 --count 1 --gate-space` in a separate folder to test an open
+exit. Only that fixture positions the opponent about six metres away before
+the draw. It still checks the actual exit, aim and hit. The initial placement is six
+metres. During the draw the characters can move, so the receipt checks for
+five to seven metres at release and records the actual distance. The row and summary
+record the fixture so a later review cannot count it as a twelve-metre hit.
+
+For these orders, check the paid event's `launch_ticket`, its `launch_serial`
+and the first body's `piece_serial`. At 120 Hz, `spawn_ticks` counts from
+release to observing that body. `travel_ticks` includes the wait and ends
+at first contact. The summary counts `delayed_hits` as a subset of hits.
+When reviewing archives from before these mechanics, `legacy_subject_bolts`
+counts historical direct shots separately. A historical hit establishes
+no evidence for the later attack.
+
 ## Read the measurements
 
 An Illusion-first missile is a special case. Its phantom body must stop on the
