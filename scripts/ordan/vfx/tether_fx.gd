@@ -257,6 +257,8 @@ func point_at(u: float) -> Vector3:
 
 
 func _sag() -> float:
+	if state=="tied" and fx.has_meta(&"earth_strut"):
+		return 0.0
 	var sd: Dictionary = NfData.school("nf.tether.school", school)
 	var gap := a_world.distance_to(b_world)
 	return sqrt(maxf(0.0, 0.375 * gap * slack_m)) * float(sd.sag) * float(NfData.dict("nf.tether.cord").sag_k) * 2.0
@@ -330,6 +332,8 @@ func director_floor() -> float:
 ## anchor. One existing MultiMesh, fewer cells than the fine preview braid.
 ## A caster looking straight down the chain still sees the side-facing links.
 func _stone_chain() -> Array:
+	if state=="tied" and fx.has_meta(&"earth_strut"):
+		return _stone_strut()
 	var out := []
 	var span := b_world - a_world
 	var gap := span.length()
@@ -371,6 +375,51 @@ func _stone_chain() -> Array:
 				out.append(VoxelShape.cube(p, width * (0.84 if gold else 0.77), pigment, glow, 1.0))
 		out.append(VoxelShape.cube(at + axis * length, width * 0.86, bright, 1.18 + hot, 0.0))
 		out.append(VoxelShape.cube(at - axis * length, width * 0.86, amber, 0.92 + hot, 0.0))
+	return out
+
+
+## The reversed chain locks into a basalt piston. A socket at the centre
+## sends inlaid chevrons out to both brass shoes. Near fracture the seams
+## turn to amber. The same voxel batch draws the entire telescoping shaft.
+func _stone_strut() -> Array:
+	var out := []
+	var span := b_world-a_world
+	var gap := span.length()
+	if gap<0.05:
+		return out
+	var axis := span/gap
+	var side := axis.cross(Vector3.UP)
+	side = side.normalized() if side.length_squared()>0.0001 else Vector3.RIGHT
+	var up := side.cross(axis).normalized()
+	var width := float(NfData.school("nf.tether.school","earth").w)
+	var stone := fx.pal.color("earth","body").lerp(Color("182d40"),0.65)
+	var amber := fx.pal.color("earth","core").lerp(Color("ffca66"),0.72)
+	var load_k := clampf(tension_k,0.0,1.0)
+	var seam := Color("61ffda").lerp(amber,smoothstep(0.56,0.93,load_k))
+	var cells := clampi(ceili(gap/width),2,176)
+	var speed := float(NfData.dict("nf.tether.cord").flow_mps)
+	for i in cells:
+		var u := (i+0.5)/cells
+		var at := a_world+span*u
+		var travel := absf(u-0.5)*gap
+		var hot := pow(maxf(0.0,cos(TAU*(travel-speed*fx.t)/1.3)),4.0)
+		var sleeve := travel<width*2.0 or mini(i,cells-1-i)<2
+		var edge := stone.lerp(amber,0.75 if sleeve else 0.11+0.08*(i%2))
+		out.append(VoxelShape.cube(at,width*(2.32 if sleeve else 1.52),edge,0.31,1.0))
+		for sign_: float in [-1.0,1.0]:
+			var rib := (side+up*sign_).normalized()
+			var radius := width*(1.24 if sleeve else 0.86)
+			out.append(VoxelShape.cube(at+rib*radius,width*0.73,seam,0.64+hot+load_k*0.36,0.0))
+			out.append(VoxelShape.cube(at-rib*radius,width*0.73,seam,0.64+hot+load_k*0.36,0.0))
+	# Each pair opens outwards from the piston, readable from the side or above.
+	var marks := clampi(floori(gap/1.9),1,8)
+	for sign_: float in [-1.0,1.0]:
+		for i in marks:
+			var u := 0.5+sign_*(i+0.5)*0.5/marks
+			var tip := a_world+span*u
+			for d: Vector3 in [up,-up,side,-side]:
+				out.append(VoxelShape.cube(tip+d*width*1.35,width*0.86,amber,1.0,1.0))
+				out.append(VoxelShape.cube(tip+d*width*2.0-axis*sign_*width*0.85,width*0.88,seam,1.2,0.0))
 	return out
 
 

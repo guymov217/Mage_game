@@ -287,6 +287,10 @@ func _clump(p: Vector2, count: int) -> void:
 		var at := HubKit.at(q.x,q.y)
 		var h := _seed.randf_range(0.12,0.31)
 		var angle := TAU*_seed.randf()
+		# Keep wildflowers off both rows of mirror tiles and the brass start.
+		# Draw the random values first to preserve every other flower bed.
+		if absf(q.x)<4.52 and q.y < -4.28 and q.y > -15.69:
+			continue
 		var root := at-UP*0.013
 		var side := Vector3.RIGHT.rotated(UP,angle)
 		var moss := green.darkened(0.52)

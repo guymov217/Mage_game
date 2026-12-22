@@ -2331,5 +2331,26 @@
  ],
  "Finish the story and defeat the Rector in the Academy trials.": [
   "scripts/ordan/book/academy_awards.gd"
+ ],
+ "Stand on the brass moth to wake it.": [
+  "scripts/ordan/hub/mirror_garden.gd"
+ ],
+ "Stand on the tile opposite the moth.": [
+  "scripts/ordan/hub/mirror_garden.gd"
+ ],
+ "The moths are free!": [
+  "scripts/ordan/hub/mirror_garden.gd"
+ ],
+ "Strut": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "For a Strut, draw a counterclockwise square, a straight line and a small loop. It pushes the ends apart.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Click a second point now. Wait to push yourself away for one dash.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Release, aim and click. Pin a second point or spend one dash to move yourself.": [
+  "scripts/duel/school_picker.gd"
  ]
 }

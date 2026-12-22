@@ -733,5 +733,12 @@
  "Decipher every ink scroll in the spellbook.": "ถอดรหัสม้วนคัมภีร์หมึกทุกม้วนในตำราคาถา",
  "Collect every creature entry in the bestiary.": "รวบรวมข้อมูลสิ่งมีชีวิตทุกรายการในสารานุกรมสัตว์วิเศษ",
  "Complete all eight story chapters.": "เล่นเนื้อเรื่องให้จบทั้งแปดบท",
- "Finish the story and defeat the Rector in the Academy trials.": "เล่นเนื้อเรื่องให้จบและเอาชนะอธิการบดีในบททดสอบของสถาบัน"
+ "Finish the story and defeat the Rector in the Academy trials.": "เล่นเนื้อเรื่องให้จบและเอาชนะอธิการบดีในบททดสอบของสถาบัน",
+ "Stand on the brass moth to wake it.": "ยืนบนผีเสื้อกลางคืนทองเหลืองเพื่อปลุกมัน",
+ "Stand on the tile opposite the moth.": "ยืนบนแผ่นกระเบื้องตรงข้ามผีเสื้อกลางคืน",
+ "The moths are free!": "ผีเสื้อกลางคืนเป็นอิสระแล้ว!",
+ "Strut": "ไม้ค้ำ",
+ "For a Strut, draw a counterclockwise square, a straight line and a small loop. It pushes the ends apart.": "วาดสี่เหลี่ยมจัตุรัสทวนเข็มนาฬิกา ลากเส้นตรงแล้ววาดห่วงเล็ก ๆ ที่ปลายเส้น ไม้ค้ำจะดันปลายทั้งสองออกจากกัน",
+ "Click a second point now. Wait to push yourself away for one dash.": "คลิกจุดที่สองตอนนี้ หากรอจะใช้การพุ่งหนึ่งครั้งเพื่อดันตัวเองออกไป",
+ "Release, aim and click. Pin a second point or spend one dash to move yourself.": "ปล่อย เล็ง แล้วคลิก ตรึงปลายอีกด้านหรือใช้การพุ่งหนึ่งครั้งเพื่อเคลื่อนตัวเอง"
 }

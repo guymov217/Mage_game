@@ -733,5 +733,12 @@
  "Decipher every ink scroll in the spellbook.": "魔法書の墨の巻物をすべて解読する。",
  "Collect every creature entry in the bestiary.": "魔物図鑑のすべての項目を埋める。",
  "Complete all eight story chapters.": "物語の全8章をクリアする。",
- "Finish the story and defeat the Rector in the Academy trials.": "物語を終え、学院の試練で学院長に勝利する。"
+ "Finish the story and defeat the Rector in the Academy trials.": "物語を終え、学院の試練で学院長に勝利する。",
+ "Stand on the brass moth to wake it.": "真鍮の蛾の上に立って、目を覚まさせよう。",
+ "Stand on the tile opposite the moth.": "蛾の向かい側のタイルに立とう。",
+ "The moths are free!": "蛾たちが自由になった！",
+ "Strut": "支柱",
+ "For a Strut, draw a counterclockwise square, a straight line and a small loop. It pushes the ends apart.": "反時計回りに正方形を描き、直線を引いて先端に小さな輪を描こう。支柱が両端を押し広げる。",
+ "Click a second point now. Wait to push yourself away for one dash.": "今すぐ2点目をクリック。待つとダッシュを1回分使って自分が押し出される。",
+ "Release, aim and click. Pin a second point or spend one dash to move yourself.": "離して狙い、クリック。もう一方の端を固定するか、ダッシュを1回分使って移動しよう。"
 }

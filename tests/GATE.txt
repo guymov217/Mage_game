@@ -335,3 +335,4 @@ test_school_floor
 test_ink_balance
 test_academy_awards
 test_screen_evidence
+test_mirror_garden

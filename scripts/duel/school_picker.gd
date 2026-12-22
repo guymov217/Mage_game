@@ -23,6 +23,8 @@ var _swap: Button
 var _single: Button
 var _paths: Dictionary = {}
 var _beat := 0.0
+var _outward := false
+var _lassos: Array[Stroke] = []
 var _preview: SubViewport
 
 
@@ -160,6 +162,11 @@ func _edit(index: int) -> void:
 	if _preview != null:
 		_preview.choose(_choices)
 	_beat = 0.0
+	_outward = false
+	if _choices == ["square"] and _lassos.is_empty():
+		const Slate := preload("res://scripts/ordan/book/lab_slate.gd")
+		_lassos.append(Slate.example(1))
+		_lassos.append(Slate.example(Slate.STRUT))
 	_swap.disabled = _choices.size() == 1 or _choices[0] == _choices[1]
 	_single.disabled = _choices.size() == 1 and index == 0
 	_page.queue_redraw()
@@ -287,15 +294,16 @@ func _draw_page() -> void:
 		ending = Loc.t("Raise")
 		hint = Loc.t("Hold the %s mouse button. Draw a square clockwise, flick up and release.") % hand
 		how = Loc.t("Aim at your feet and click to jump forward.")
-		# Keep both the spring and the lasso instructions visible.
-		_text(_page, hint, Vector2(245, 751), 900, 22, MINT)
-		_text(_page, how, Vector2(245, 782), 900, 22, PAPER)
-		hint = Loc.t("For an Earth Tether, draw a clockwise square, a straight line and a small loop at its tip.")
-		how = Loc.t("Release, aim and click. Click a second point or spend one dash to pull yourself.")
+		_text(_page, hint, Vector2(245, 743), 900, 22, MINT)
+		_text(_page, how, Vector2(245, 772), 900, 22, PAPER)
+		_text(_page, Loc.t("For an Earth Tether, draw a clockwise square, a straight line and a small loop at its tip."),
+			Vector2(245, 805), 900, 22, GOLD)
+		hint = Loc.t("For a Strut, draw a counterclockwise square, a straight line and a small loop. It pushes the ends apart.")
+		how = Loc.t("Release, aim and click. Pin a second point or spend one dash to move yourself.")
 	elif _choices == ["triangle"]:
 		hint = Loc.t("Draw a triangle, then a wide flat loop below it. Release to orbit ice shards.")
 		how = Loc.t("Bolt") + "    " + how
-	var y := 822 if _choices == ["square"] else (766 if academy else 779)
+	var y := 835 if _choices == ["square"] else (766 if academy else 779)
 	_text(_page, hint, Vector2(245, y), 900, 23, MINT)
 	_text(_page, how, Vector2(245, y + 32), 900, 23, PAPER)
 	_text(_page, ending, Vector2(96, 828), 150, 22, MINT)
@@ -324,7 +332,10 @@ func _arrow(on: Control, center: Vector2, span: float) -> void:
 func _process(delta: float) -> void:
 	if _preview != null:
 		_preview.advance(delta)
-	_beat = fposmod(_beat + delta, _choices.size() * (1.0 + Tuning.f("casting.comma_pause_s")) + 0.4)
+	var cycle := _choices.size() * (1.0 + Tuning.f("casting.comma_pause_s")) + 0.4
+	if _choices == ["square"] and _beat+delta>=cycle:
+		_outward = not _outward
+	_beat = fposmod(_beat + delta,cycle)
 	for slot in _slots:
 		slot.queue_redraw()
 
@@ -333,6 +344,8 @@ func _draw_slot(button: Button, index: int) -> void:
 	if index == _slot:
 		button.draw_style_box(_box(Color(GOLD, 0.07), GOLD, 2), Rect2(Vector2.ZERO, button.size))
 	var role := Loc.t("Flight") if index == 0 else Loc.t("Impact")
+	if index==0 and _choices == ["square"]:
+		role = Loc.t("Strut") if _outward else Loc.t("Tether")
 	_text(button, "%02d    " % (index + 1) + role.to_upper(), Vector2(182, 42), 260, 19, GOLD)
 	if index == _choices.size():
 		_text(button, "+", Vector2(0, 76), 182, 54, MINT)
@@ -342,23 +355,7 @@ func _draw_slot(button: Button, index: int) -> void:
 	var pause := Tuning.f("casting.comma_pause_s")
 	var progress := clampf(_beat - index * (1.0 + pause), 0.0, 1.0)
 	if _choices == ["square"]:
-		_glyph(button, symbol, Vector2(88, 60), 60, progress)
-		# The end of the clockwise square is the start of a straight lead.
-		# Continue out to a small closed loop at its far end.
-		var shape: PackedVector2Array = _paths[symbol]
-		var corner := Vector2(88, 60) + shape[-1] * 60.0
-		var line := PackedVector2Array([corner])
-		for i in range(1, 12):
-			line.append(corner + Vector2.LEFT * (34.0 * i / 11.0))
-		var base := line[-1]
-		for i in range(1, 25):
-			line.append(base + (Vector2.from_angle(TAU * i / 24.0) - Vector2.RIGHT) * 8.0)
-		var count := int(clampf((_beat - 1.0) / 0.56, 0.0, 1.0) * (line.size() - 1))
-		button.draw_polyline(line, Color(MINT, 0.45), 3.0, true)
-		if count > 0:
-			button.draw_polyline(line.slice(0, count + 1), MINT, 3.5, true)
-			button.draw_circle(line[count], 4.0, Color.WHITE)
-		_arrow(button, Vector2(152, 56), 24)
+		_draw_lasso(button)
 		_text(button, Loc.t("Earth"), Vector2(182, 82), 260, 34, PAPER)
 		return
 	_glyph(button, symbol, Vector2(64, 56), 73, progress)
@@ -391,6 +388,34 @@ func _draw_slot(button: Button, index: int) -> void:
 			button.draw_line(joint + Vector2(x, -6), joint + Vector2(x, 6), GOLD, 3)
 		_text(button, "%.1f s" % pause, Vector2(108, 86), 76, 18, MINT)
 	_text(button, Loc.t(GlyphBank.school_of(symbol).capitalize()), Vector2(182, 82), 260, 34, PAPER)
+
+
+func _draw_lasso(button: Button) -> void:
+	if _lassos.is_empty():
+		return
+	# Same two physical strokes as the G-key guide in free practice. Reverse
+	# the square only. The lasso stays at the end and starts at the pen tip.
+	var sample := _lassos[int(_outward)]
+	var rect := Rect2(sample.points[0],Vector2.ZERO)
+	for pt in sample.points:
+		rect = rect.expand(pt)
+	var fit := minf(88.0/rect.size.y,130.0/rect.size.x)
+	var path := PackedVector2Array()
+	var step := 0
+	for i in sample.size():
+		path.append(Vector2(81,56)+(sample.points[i]-rect.get_center())*fit)
+		if sample.times[i]<=sample.released_at*_beat/1.5:
+			step = i
+	var ink := MINT if _outward else GOLD
+	button.draw_polyline(path,Color(ink,0.4),3.0,true)
+	if step>0:
+		button.draw_polyline(path.slice(0,step+1),ink,3.6,true)
+	button.draw_circle(path[step],4,Color.WHITE)
+	button.draw_circle(path[0],5,Color("ff7065"))
+	for sign_: float in [-1.0,1.0]:
+		var center := Vector2(162+sign_*9,56)
+		var dx := Vector2.RIGHT*sign_*(3.5 if _outward else -3.5)
+		button.draw_polyline([center-dx+Vector2.UP*6,center+dx,center-dx+Vector2.DOWN*6],ink,2.5,true)
 
 
 func _draw_tile(tile: Button, symbol: String) -> void:

@@ -733,5 +733,12 @@
  "Decipher every ink scroll in the spellbook.": "Розшифруйте всі чорнильні сувої в книзі заклять.",
  "Collect every creature entry in the bestiary.": "Зберіть усі записи про істот у бестіарії.",
  "Complete all eight story chapters.": "Пройдіть усі вісім розділів історії.",
- "Finish the story and defeat the Rector in the Academy trials.": "Завершіть історію та переможіть ректорку у випробуваннях академії."
+ "Finish the story and defeat the Rector in the Academy trials.": "Завершіть історію та переможіть ректорку у випробуваннях академії.",
+ "Stand on the brass moth to wake it.": "Стань на латунного метелика, щоб його розбудити.",
+ "Stand on the tile opposite the moth.": "Стань на плитку навпроти метелика.",
+ "The moths are free!": "Метелики на волі!",
+ "Strut": "Розпірка",
+ "For a Strut, draw a counterclockwise square, a straight line and a small loop. It pushes the ends apart.": "Намалюй квадрат проти годинникової стрілки й пряму з петелькою на кінці. Розпірка розсуває кінці.",
+ "Click a second point now. Wait to push yourself away for one dash.": "Клацни на другій точці. Якщо зачекаєш, тебе відштовхне ціною одного ривка.",
+ "Release, aim and click. Pin a second point or spend one dash to move yourself.": "Відпусти, прицілься й клацни. Закріпи другий кінець або витрать ривок на переміщення."
 }

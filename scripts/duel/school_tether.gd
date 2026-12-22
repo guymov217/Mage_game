@@ -1,5 +1,5 @@
 extends Node
-## One real Earth Tether per offline practice caster. Physics runs on the court's
+## One Earth Tether or reversed Strut per practice caster. Physics runs on the court's
 ## clock. TetherFx gets anchor-local endpoints and tension, never controls motion.
 const Marks := preload("res://scripts/duel/school_marks.gd")
 const NAME := "SchoolTether"
@@ -20,6 +20,9 @@ var distance := 0.0
 var rest := 0.0
 var tension := 0.0
 var peak := 0.0
+var brace := false
+var bend_n := 0.0
+var _side := Vector3.ZERO
 var tied_count := 0
 var last_reason := ""
 var _cc_key := 0
@@ -55,13 +58,23 @@ class End:
 
 class TieTimer extends Control:
 	var ratio := 1.0
+	var outward := false
 
 	func _draw() -> void:
 		var center := get_viewport_rect().size * 0.5
 		var radius := clampf(center.y * 0.062, 19.0, 44.0)
 		draw_arc(center, radius, 0.0, TAU, 56, Color(0.03, 0.05, 0.12, 0.82), 5.0, true)
-		draw_arc(center, radius, -PI / 2, -PI / 2 + TAU * ratio, 56, Color("ffda87"), 3.0, true)
+		var tint := Color("83ffdf") if outward else Color("ffda87")
+		draw_arc(center, radius, -PI / 2, -PI / 2 + TAU * ratio, 56, tint, 3.0, true)
 		draw_circle(center + Vector2.from_angle(-PI / 2 + TAU * ratio) * radius, 3.5, Color("fff6dc"))
+		# Same key and countdown. Arrow direction, not just hue, tells
+		# whether the second point will repel or attract the target.
+		for sign_: float in [-1.0,1.0]:
+			var at := center + Vector2.RIGHT * (radius + 12.0) * sign_
+			var d := Vector2.RIGHT * sign_ * (4.0 if outward else -4.0)
+			var mark := PackedVector2Array([at-d+Vector2.UP*6,at+d,at-d+Vector2.DOWN*6])
+			draw_polyline(mark,Color("14152a"),5.5,true)
+			draw_polyline(mark,tint,2.6,true)
 
 
 static func attach(c: Courtyard) -> Node:
@@ -97,7 +110,8 @@ func allowed(r: RecognitionResult) -> bool:
 	if not access._compatible() or r == null or r.echo or r.ending != "tether" or r.glyphs.size() != 1:
 		return false
 	var g := r.subject()
-	return g != null and Grammar.school_of(g) == "earth" and g.polarity == RecognitionResult.Polarity.NORMAL \
+	return g != null and Grammar.school_of(g) == "earth" \
+		and g.polarity in [RecognitionResult.Polarity.NORMAL, RecognitionResult.Polarity.REVERSED] \
 		and g.dots == 0 and Grammar.judge_quality(r, court.casting.ctx) == RecognitionResult.Quality.CLEAN
 
 
@@ -106,16 +120,23 @@ func launch(ev: CastEvent, copies: Array) -> SpellFx:
 			or not is_instance_valid(ev.caster) or not ev.caster.f.alive or ev.aim_dir.is_zero_approx():
 		return null
 	var s := ev.spec
-	if not Marks._plain(s) or s.form != "tether" or s.subject != "earth" or s.copies != 1 or s.speed_mps <= 0.0:
+	if s == null or s.form != "tether" or s.subject != "earth" or s.copies != 1 or s.speed_mps <= 0.0 \
+			or not s.payload.is_empty() or s.quality != RecognitionResult.Quality.CLEAN or s.backfire or s.homing \
+			or s.polarity not in [RecognitionResult.Polarity.NORMAL, RecognitionResult.Polarity.REVERSED] \
+			or Grammar.extras(s).get("echo", false) or Grammar.extras(s).has("payload2"):
 		return null
 	var data: Dictionary = Grammar.extras(s).get("tether", {})
-	if data.is_empty() or data.brace or data.cords != 1 or float(data.max_length_m) <= 0.0:
+	if data.is_empty() or data.brace != (s.polarity==RecognitionResult.Polarity.REVERSED) \
+			or data.cords != 1 or float(data.max_length_m) <= 0.0:
 		return null
 	_end("replace")
 	source = ev.caster
 	hand = ev.hand
 	spec = s
 	cfg = data
+	brace = data.brace
+	bend_n = 0.0
+	_side = Vector3.ZERO
 	_hold = 0.0
 	_dashes = 0
 	_passing = false
@@ -136,6 +157,8 @@ func launch(ev: CastEvent, copies: Array) -> SpellFx:
 	var to := ev.tip + head.vel.normalized() * float(cfg.max_length_m)
 	var opts := SpellPresenter.opts_of(s, ev.tip, to, {"form":"tether", "draw_only":true, "tip":source.tip})
 	fx = SpellPresenter.director(court).play(opts)
+	if brace:
+		fx.set_meta(&"earth_strut",true)
 	fx.set_meta(&"tether_head", head.pos)
 	fx.impact_f = 1 << 30
 	fx.at_release()
@@ -181,6 +204,7 @@ func _fly(dt: float) -> void:
 	time_left = spec.duration_s
 	court.casting.set_meta(&"tether_tap", _tap)
 	if is_instance_valid(_ring):
+		_ring.outward = brace
 		_ring.ratio = 1.0
 		_ring.show()
 		_ring.queue_redraw()
@@ -288,6 +312,16 @@ func _tie(other: End, self_pull: bool) -> void:
 	if _blocked():
 		_end("blocked")
 		return
+	if brace:
+		# A stone piston can never trap a player for the four-second
+		# lifetime of a chain. Start this clock only when both ends engage.
+		var span := b.at()-a.at()
+		_side = span.cross(Vector3.UP).normalized()
+		if _side.is_zero_approx():
+			_end("vertical")
+			return
+		if a.fighter!=null or b.fighter!=null:
+			time_left = minf(time_left,float(cfg.rigid_max_s))
 	var dodge := DuelDodge.of(source)
 	var cost := Tuning.i("tether.grapple_dodge_cost")
 	if self_pull and (dodge == null or not dodge.can_dash() or dodge.charges < cost):
@@ -360,12 +394,13 @@ func _dodging() -> bool:
 	else:
 		# One great chain survives a dash. Let the burst of speed finish
 		# before it tightens again, without resetting the short-hold clock.
-		rest = minf(float(cfg.max_length_m), maxf(rest, a.at().distance_to(b.at())))
+		var gap := a.at().distance_to(b.at())
+		rest = minf(rest,gap) if brace else minf(float(cfg.max_length_m),maxf(rest,gap))
 		(fx.nf as TetherFx).set_pull(0.0, 0.0)
 	return true
 
 
-func _cut() -> bool:
+func _cut(dt: float) -> bool:
 	# The school uses stone links. Blades only scratch them. Check the true
 	# swept segment of each unblocked blunt missile against the hanging chain.
 	var rope := fx.nf as TetherFx
@@ -374,7 +409,15 @@ func _cut() -> bool:
 	for p: SolidPieces.Piece in court.solid.pieces:
 		if p.state != SolidPieces.FLY or p.form != "bolt" or p.kind != "blunt" or p.ward_hit or p.contacts != 0:
 			continue
-		if 0.5 * p.mass_kg * p.vel.length_squared() < Tuning.f("tether.cut_J") or p.prev.is_equal_approx(p.pos):
+		var hard := 0.5 * p.mass_kg * p.vel.length_squared() >= Tuning.f("tether.cut_J")
+		# A cross strike can buckle the rigid rod even below the stone
+		# fracture energy. Resolve its transverse impulse over this step.
+		var bend := false
+		if brace and not hard:
+			var axis := rope.a_world.direction_to(rope.b_world)
+			var transverse := (p.vel - axis * axis.dot(p.vel)).length()
+			bend = p.mass_kg * transverse >= dt * _bend_limit()
+		if (not hard and not bend) or p.prev.is_equal_approx(p.pos):
 			continue
 		var r := p.radius + float(NfData.by_size("nf.tether.head_m", spec.size_class)) * 0.2
 		var prev := rope.a_world
@@ -383,10 +426,14 @@ func _cut() -> bool:
 			var pair := Geometry3D.get_closest_points_between_segments(prev, next, p.prev, p.pos)
 			if pair[0].distance_squared_to(pair[1]) <= r * r:
 				var u := (i + prev.distance_to(pair[0]) / maxf(prev.distance_to(next), 0.001)) / 6.0
-				_end("cut", u)
+				_end("bend" if bend else "cut", u)
 				return true
 			prev = next
 	return false
+
+
+func _bend_limit() -> float:
+	return float(cfg.break_n) * Tuning.f("tether.brace_bend_break")
 
 
 func _pull(point: End, direction: Vector3, impulse: float, dt: float) -> void:
@@ -429,7 +476,7 @@ func _reel(dt: float) -> void:
 		_end("cover")
 		return
 	_lash -= dt
-	if _lash > 0.0 or _cut():
+	if _lash > 0.0 or _cut(dt):
 		return
 	var delta := b.at() - a.at()
 	var gap := delta.length()
@@ -438,26 +485,42 @@ func _reel(dt: float) -> void:
 		_end("range")
 		return
 	var smallest := float(cfg.min_length_m)
-	rest = maxf(smallest, rest - float(cfg.reel_mps) * dt)
-	if rest <= smallest:
+	var travel := float(cfg.reel_mps)*dt
+	rest = minf(limit,rest+travel) if brace else maxf(smallest,rest-travel)
+	if not brace and rest <= smallest:
 		_hold += dt
 		if _hold >= float(cfg.short_hold_max_s):
 			_end("loose")
 			return
 	# Size-dependent spring constant. A stretch of a quarter of its full
 	# length breaks the chain, well before a blocked pull could pin a body.
-	tension = maxf(gap - rest, 0.0) * float(cfg.break_n) / maxf(smallest, limit * 0.25)
+	var spring := float(cfg.break_n) / maxf(smallest,limit*0.25)
+	var stress := 0.0
+	if brace:
+		# Compression only. A moving target can outrun the piston. Sidestepping
+		# loads it transversely from its original line instead of steering it.
+		if gap >= limit:
+			_end("extended")
+			return
+		bend_n = absf(delta.dot(_side))*spring
+		if bend_n >= _bend_limit():
+			_end("bend")
+			return
+		stress = bend_n / _bend_limit()
+	tension = maxf(rest-gap if brace else gap-rest,0.0) * spring
 	if tension > float(cfg.break_n):
 		_end("strain")
 		return
-	(fx.nf as TetherFx).set_pull(tension / float(cfg.break_n), maxf(rest - gap, 0.0))
+	var load_k := maxf(stress,tension/float(cfg.break_n))
+	(fx.nf as TetherFx).set_pull(load_k,0.0 if brace else maxf(rest-gap,0.0))
 	var flat := Vector3(delta.x, 0.0, delta.z)
 	if flat.length() <= smallest or tension <= 0.0:
 		return
 	var force := minf(tension, float(cfg.pull_n)) * flat.length() / gap
 	peak = maxf(peak, force)
-	_pull(a, flat.normalized(), force * dt, dt)
-	_pull(b, -flat.normalized(), force * dt, dt)
+	var direction := -flat.normalized() if brace else flat.normalized()
+	_pull(a,direction,force*dt,dt)
+	_pull(b,-direction,force*dt,dt)
 
 
 func _physics_process(dt: float) -> void:
@@ -501,7 +564,7 @@ func _end(reason: String, where := 0.5) -> void:
 	if is_instance_valid(fx) and not fx.done:
 		var line := fx.nf as TetherFx
 		if line != null and line.state in ["latched", "tied"]:
-			if reason in ["expired", "loose", "closed", "replace"]:
+			if reason in ["expired", "loose", "closed", "replace", "extended"]:
 				line._end()
 			else:
 				line.snap(where)

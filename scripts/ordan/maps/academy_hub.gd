@@ -237,6 +237,15 @@ func attach_controls() -> void:
 	magister = MagisterCam.attach(wizard, true)
 	caster = CasterInput.attach(wizard, magister)
 	caster.stroke_released.connect(_on_stroke)
+	# A walking puzzle on the far side of the arrival arch. No mount in
+	# the title backdrop, and returning from the maker retains one copy.
+	if not has_node("mirror_garden"):
+		var garden := preload("res://scripts/ordan/hub/mirror_garden.gd").new()
+		garden.name = "mirror_garden"
+		add_child(garden)
+		var life := get_node_or_null("evening_classes")
+		if life != null:
+			garden.decorate(life.get("_cube"))
 
 
 ## Where the player stands (his trunk; the spawn before he is built).

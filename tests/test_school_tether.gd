@@ -1,14 +1,15 @@
 extends "res://tests/duel_a_kit.gd"
 const Line := preload("res://scripts/duel/school_tether.gd")
+const Demo := preload("res://scripts/ordan/book/lab_slate.gd")
 const Lab := preload("res://scripts/ordan/book/spell_lab.gd")
 const Kit := preload("res://tests/duel_c_kit.gd")
 const LAB := {"mode":"bot", "party":true, "school_lab":true, "probe":true,
 	"clear_lane":true, "round_s":120.0, "final_test_at_s":110.0, "school_symbols":["square"]}
 
 
-func _lasso(size := 0.23, symbol := "square") -> Stroke:
+func _lasso(size := 0.23, symbol := "square", backwards := false) -> Stroke:
 	return StrokeSynth.new(12).draw({"symbol":symbol, "ending":"tether", "noise":0.0,
-		"size":size, "speed":1.2, "events":true})
+		"size":size, "speed":1.2, "events":true, "polarity":"reversed" if backwards else "normal"})
 
 
 func _room() -> DuelMatch:
@@ -18,8 +19,8 @@ func _room() -> DuelMatch:
 	return m
 
 
-func _event(c: Courtyard, start: Vector3, target: Vector3) -> CastEvent:
-	var st := _lasso()
+func _event(c: Courtyard, start: Vector3, target: Vector3, backwards := false) -> CastEvent:
+	var st := _lasso(0.23,"square",backwards)
 	var read := c.casting.recognizer.recognize(st, {"symbols":["square"]})
 	var ctx := CastContext.new()
 	ctx.mana = Tuning.f("mana.max")
@@ -200,6 +201,102 @@ func test_stone_links_resist_a_light_hit_but_break_on_a_heavy_crossing_and_cover
 	await Kit.steps(self, 3)
 
 
+func test_strut_guide_cast_moves_opponent_outward_then_releases() -> void:
+	var room := Lab.open(self,true) as Lab
+	await Kit.steps(self,50)
+	var c := room.court
+	var line := c.get_node("SchoolTether") as Line
+	var foe: Fighter = c.wizards[1].f
+	t.check(room.select_target(0),"face target")
+	await draw(c,Demo.example(Demo.STRUT))
+	if t.check(c.casting.charge!=null and c.casting.charge.ev.spec.name.ends_with("Strut"),"actual guide drawing charges a Strut"):
+		await tap(c)
+		for i in 145:
+			if line.state!="fly":
+				break
+			await Kit.steps(self,1)
+		if t.check(line.state=="waiting" and line.brace and line.a.fighter==foe,"inverse hook reached the wizard"):
+			var casts := c.casting.events.size()
+			var charges := room.dodge.charges
+			var view := line.fx.nf as TetherFx
+			_aim(c,Vector3(6.0,0,1.1))
+			var before := foe.torso.global_position
+			await tap(c)
+			if t.check(line.state=="tied" and line.b.fighter==null,"floor pin"):
+				t.eq(c.casting.events.size(),casts,"no double payment")
+				t.eq(room.dodge.charges,charges,"two remote ends need no dash")
+				t.check(line.time_left<=float(line.cfg.rigid_max_s),"wizard clock capped")
+				t.check(not RuneTrap.claim_control(foe,0.1),"no stacking")
+				await Kit.steps(self,35)
+				if t.check(line.state=="tied" and view.state=="tied","two ends still engaged"):
+					t.check(view.mid().is_equal_approx(view.a_world.lerp(view.b_world,0.5)),"no chain sag")
+					var voxels := view._stone_chain()
+					t.check(voxels.size()>0 and voxels.size()<=1008,"inlaid piston stays inside the voxel budget")
+					t.check(line.peak>0.0 and line.peak<=float(line.cfg.pull_n)+0.001,"bounded force")
+				await Kit.steps(self,100)
+				var advance := foe.torso.global_position.z-before.z
+				t.check(advance>0.25 and advance<3.1,"repelled from the floor pin (%.2f m)"%advance)
+				t.check(line.state=="off" and line.last_reason=="expired","no prolonged lock")
+				t.check(not RuneTrap.claim_control(foe,0.1),"immunity follows release")
+	room.queue_free()
+	await Kit.steps(self,3)
+
+
+func test_strut_self_launch_spends_dash_and_breaks_on_transverse_load() -> void:
+	var room := Lab.open(self,true) as Lab
+	await Kit.steps(self,50)
+	var c := room.court
+	var line := c.get_node("SchoolTether") as Line
+	var shots := c.get_node("DuelSpells") as DuelSpells
+	var charges := room.dodge.charges
+	shots.execute(_event(c,Vector3(6,1.3,0),Vector3(6,0,0),true))
+	await Kit.steps(self,25)
+	if t.check(line.state=="waiting" and line.brace,"floor took a reversed hook"):
+		await Kit.steps(self,ceili(line.window*120.0)+24)
+		if t.check(line.state=="tied" and line.b.fighter==c.wizards[0].f,"self brace after timeout"):
+			t.eq(room.dodge.charges,charges-1,"wait costs one dash")
+			var mid := line.a.at().lerp(line.b.at(),0.5)
+			# A 16 J hit is below the ordinary 40 J stone threshold. Its
+			# cross impulse over one 120 Hz step exceeds half the break load.
+			c.solid.spawn({"pos":mid+Vector3.LEFT*0.32,"vel":Vector3.RIGHT*4.0,"g":0.0,
+				"form":"bolt","school":"earth","kind":"blunt","mass_kg":2.0,"size_m":0.15})
+			await Kit.steps(self,20)
+			t.eq(line.last_reason,"bend","side blow buckles the piston")
+	room.queue_free()
+	await Kit.steps(self,3)
+
+
+func test_strut_cannot_pierce_a_facing_ward_or_hold_a_dodging_foe() -> void:
+	var m := await _room()
+	var c := m.court
+	var line := c.get_node("SchoolTether") as Line
+	var foe := m.wizard(1)
+	var pane := DuelWard.of(foe)
+	var ci: CasterInput = m.inputs[1]
+	var shots := c.get_node("DuelSpells") as DuelSpells
+	ci.press(1-ci.wand_hand())
+	await Kit.steps(self,3)
+	var at := foe.f.torso.global_position
+	shots.execute(_event(c,at+pane.facing()*2.1,at,true))
+	await Kit.steps(self,26)
+	t.check(line.state=="off" and pane.strikes.size()==1,"a ward blocks the reversed head")
+	ci.unpress(1-ci.wand_hand())
+	await Kit.steps(self,7)
+	at = foe.f.torso.global_position
+	shots.execute(_event(c,at+pane.facing()*2.1,at,true))
+	await Kit.steps(self,23)
+	if t.check(line.state=="waiting" and line.a.fighter==foe.f,"first anchor"):
+		var anchor := Line.End.new()
+		anchor.host = c.floor_body
+		anchor.local = c.floor_body.to_local(at+pane.facing()*2.2)
+		line._tie(anchor,false)
+		t.check(line.state=="tied" and line.brace,"a valid strut")
+		t.check(DuelDodge.of(foe).dodge(pane.facing()),"dash still available")
+		await Kit.steps(self,2)
+		t.eq(line.last_reason,"dodge","dash tears a medium strut")
+	await Kit.close(self,m)
+
+
 func test_gate_admits_only_single_earth_lassos_offline() -> void:
 	var m := await _room()
 	var cs := m.court.casting
@@ -210,16 +307,25 @@ func test_gate_admits_only_single_earth_lassos_offline() -> void:
 	r.subject().dots = 1
 	t.check(not cs.form_allowed("tether", r), "no copy holds")
 	r.subject().dots = 0
-	r.subject().polarity = RecognitionResult.Polarity.REVERSED
-	t.check(not cs.form_allowed("tether", r), "no Strut")
-	r.subject().polarity = RecognitionResult.Polarity.NORMAL
+	var reverse := cs.recognizer.recognize(_lasso(0.23,"square",true), {"symbols":["square"]})
+	t.check(reverse.subject().polarity==RecognitionResult.Polarity.REVERSED and cs.form_allowed("tether",reverse), "counterclockwise square")
+	var ctx := CastContext.new()
+	ctx.mana = Tuning.f("mana.max")
+	ctx.focus = Tuning.f("focus.max")
+	var rod := Grammar.compose(reverse,ctx)
+	var chain := Grammar.compose(r,ctx)
+	t.check(rod.name.ends_with("Strut") and Grammar.extras(rod).tether.brace, "inverse noun and compression")
+	t.check(rod.mana_cost>0.0 and is_equal_approx(rod.mana_cost,chain.mana_cost), "same lasso price")
+	reverse.subject().dots = 1
+	t.check(not cs.form_allowed("tether",reverse),"no extra Strut copies")
+	reverse.subject().dots = 0
 	r.echo = true
 	t.check(not cs.form_allowed("tether", r), "no repeated control")
 	r.echo = false
 	m.opts.ranked = true
-	t.check(not cs.form_allowed("tether", r) and Line.attach(m.court) == null, "rated gate")
+	t.check(not cs.form_allowed("tether", r) and not cs.form_allowed("tether",reverse) and Line.attach(m.court) == null, "rated gate")
 	m.opts.ranked = false
 	m.networked = true
-	t.check(not cs.form_allowed("tether", r) and Line.attach(m.court) == null, "network gate")
+	t.check(not cs.form_allowed("tether", r) and not cs.form_allowed("tether",reverse) and Line.attach(m.court) == null, "network gate")
 	m.networked = false
 	await Kit.close(self, m)
