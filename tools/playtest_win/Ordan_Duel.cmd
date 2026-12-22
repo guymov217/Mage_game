@@ -229,11 +229,11 @@ echo Your friends should choose M and enter your LAN address.
 echo This window runs the room. Keep it open until everyone is done.
 echo Use a trusted LAN only. Do not forward the port to the Internet.
 if defined ORDAN_CUP goto RunRoom
-choice /C NY /N /M "Allow up to two viewers to see all positions and scores? [N/Y]   "
+choice /C NY /N /M "Allow up to two viewers to see positions, facing, cover, spells and scores in 2D/3D? [N/Y]   "
 if errorlevel 3 exit /b 1
 if not errorlevel 1 exit /b 1
 if errorlevel 2 set "ORDAN_GALLERY=1"
-if defined ORDAN_GALLERY echo Viewers can choose R instead of M.
+if defined ORDAN_GALLERY echo Viewers can choose R instead of M. Press C for 3D.
 :RunRoom
 set "ORDAN_DUEL_ADDRESS=127.0.0.1"
 powershell.exe -NoProfile -Command "$env:ORDAN_DUEL_LAUNCHER_PID=[string]$PID; $serverArgs=@('--headless','--single-threaded-scene','--','--duel-server','27643','--duel-friends',$env:ORDAN_SEATS); if([int]$env:ORDAN_SEATS -gt 1){$serverArgs+='--duel-lan'}; if($env:ORDAN_CUP){$serverArgs+=@('--duel-tournament',$env:ORDAN_CUP,'--cup-tier',$env:ORDAN_CUP_TIER); if($env:ORDAN_WEEKEND){$serverArgs+='--cup-weekend'}; if($env:ORDAN_WEEKEND -eq '2'){$serverArgs+='--cup-rehearsal'}}else{if($env:ORDAN_GALLERY){$serverArgs+='--duel-gallery'}; $serverArgs+=@('--duel-map',$env:ORDAN_GROUP_MAP); if($env:ORDAN_TEAMS -eq '1'){$serverArgs+='--duel-teams'}; if($env:ORDAN_OPEN -eq '1'){$serverArgs+='--duel-open'}; if($env:ORDAN_COOP){$serverArgs+='--duel-coop'; $serverArgs+=$env:ORDAN_COOP}}; $proc=Start-Process -WindowStyle Hidden -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList $serverArgs -PassThru; Write-Host 'Opening a private room on UDP 27643...'; if($proc.WaitForExit(8000)){Write-Host 'Could not open the room. Check whether a duel server is already running.';exit 1}; Start-Process -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList '--','--duel-queue'; Read-Host 'Press Enter to close the room for everyone' | Out-Null"

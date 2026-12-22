@@ -1,0 +1,237 @@
+extends SubViewport
+## A read-only model in its own World3D. No court, colliders, wizard
+## controllers, projectiles or physics are created on a spectator's machine.
+const Feed := preload("res://scripts/duel/league/gallery_feed.gd")
+const RIM := Color("dea965")
+const INK := Color("102437")
+const FLOORS := {"lake":"244860","library":"423642","alchemy_lab":"234252",
+	"greenhouse":"173e3c","graveyard":"35334b","bell_market":"462d42"}
+var eye := Camera3D.new()
+var actors := []
+var cover := Node3D.new()
+var shots := []
+var selected := -1
+var _layout := []
+var _centre := Vector3.ZERO
+var _wide := 0.0
+var _elapsed := 0.0
+var _materials := {}
+
+
+func install(board: Control, area: Rect2, arena: String) -> void:
+	size = Vector2i(960,600)
+	own_world_3d = true
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	board.add_child(self)
+	add_child(eye)
+	add_child(cover)
+	eye.current = true
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("0b182b")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("e3eaff")
+	env.ambient_light_energy = 0.75
+	eye.environment = env
+	var light := DirectionalLight3D.new()
+	add_child(light)
+	light.rotation_degrees = Vector3(-55,-35,0)
+	light.light_color = Color("fff0d9")
+	light.light_energy = 1.15
+	_ground(area,Color(FLOORS.get(arena,"203549")))
+
+
+func _paint(item: MeshInstance3D, tint: Color, lit := true) -> void:
+	var key := tint.to_html() + str(lit)
+	if not _materials.has(key):
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = tint
+		if not lit:
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		if tint.a<1:
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_materials[key] = mat
+	item.material_override = _materials[key]
+
+
+func _piece(parent: Node, pos: Vector3, dims: Vector3, tint: Color, taper := -1.0, lit := true) -> MeshInstance3D:
+	var item := MeshInstance3D.new()
+	if taper<0:
+		item.mesh = BoxMesh.new()
+	else:
+		var mesh := CylinderMesh.new()
+		mesh.height = 1
+		mesh.bottom_radius = 0.5
+		mesh.top_radius = 0.5*taper
+		mesh.radial_segments = 10
+		mesh.rings = 1
+		item.mesh = mesh
+	item.scale = dims
+	item.position = pos
+	_paint(item,tint,lit)
+	parent.add_child(item)
+	return item
+
+
+func _ground(area: Rect2, tone: Color) -> void:
+	var base := Node3D.new()
+	add_child(base)
+	base.position = Vector3(area.get_center().x,0,area.get_center().y)
+	_centre = base.position + Vector3.UP
+	var x := area.size.x
+	var z := area.size.y
+	_wide = maxf((x*0.924+z*0.383)/1.6, (z*0.924+x*0.383)*0.707) * 1.08 + 3.0
+	_piece(base,Vector3.DOWN*0.42,Vector3(x+0.35,0.32,z+0.35),RIM)
+	_piece(base,Vector3.DOWN*0.15,Vector3(x,0.3,z),tone)
+	for i in range(-4,5):
+		var paint := RIM if absi(i)==4 else tone.lightened(0.09)
+		var width := 0.095 if absi(i)==4 else 0.027
+		_piece(base,Vector3(x*i/8,0,0),Vector3(width,0.025,z),paint)
+		_piece(base,Vector3(0,0,z*i/8),Vector3(x,0.025,width),paint)
+	var d := minf(x,z)*0.32
+	_piece(base,Vector3.UP*0.01,Vector3(d,0.03,d),RIM,1)
+	_piece(base,Vector3.UP*0.02,Vector3(d*0.97,0.04,d*0.97),tone,1)
+	for i in 2:
+		_piece(base,Vector3.UP*0.04,Vector3(d*0.39,0.016,d*0.39),tone.lightened(0.15)).rotation.y = i*PI/4
+
+
+func _actor(slot: int, tint: Color) -> Dictionary:
+	var root := Node3D.new()
+	add_child(root)
+	var robe := Node3D.new()
+	root.add_child(robe)
+	_piece(robe,Vector3.DOWN*0.46,Vector3(0.96,1.05,0.96),tint.darkened(0.28),0.56)
+	_piece(robe,Vector3.DOWN*0.12,Vector3(0.72,0.09,0.72),RIM,1)
+	_piece(robe,Vector3.UP*0.07,Vector3(0.83,0.3,0.83),tint,0.56)
+	_piece(robe,Vector3.UP*0.38,Vector3.ONE*0.46,INK)
+	for side in [-1,1]:
+		_piece(robe,Vector3(0.09*side,0.4,0.24),Vector3(0.055,0.09,0.035),RIM,-1,false)
+	_piece(robe,Vector3.UP*0.61,Vector3(1,0.09,1),tint,1)
+	_piece(robe,Vector3.UP*0.95,Vector3(0.68,0.65,0.68),tint,0.04).rotation.z = 0.17
+	_piece(robe,Vector3(0.4,0.07,0.29),Vector3(0.2,0.21,0.68),tint)
+	_piece(robe,Vector3(0.4,0.12,0.87),Vector3(0.08,0.08,0.74),RIM).rotation.x = -0.18
+	var spark := _piece(robe,Vector3(0.4,0.19,1.25),Vector3.ONE*0.37,tint,-1,false)
+	spark.rotation_degrees = Vector3(45,0,45)
+	var ward := _piece(robe,Vector3.ZERO,Vector3.ONE*2.5,Color(tint,0.30),1,false)
+	var shell := SphereMesh.new()
+	shell.radius = 0.5
+	shell.height = 1
+	ward.mesh = shell
+	var fallen := Node3D.new()
+	root.add_child(fallen)
+	for sign_ in [-1,1]:
+		_piece(fallen,Vector3.DOWN*0.91,Vector3(1.4,0.12,0.23),tint,-1,false).rotation.y = PI*0.25*sign_
+	var tag := Label3D.new()
+	root.add_child(tag)
+	tag.text = "ABCDEFGH"[slot]
+	tag.modulate = tint
+	tag.font_size = 52
+	tag.outline_size = 14
+	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	tag.no_depth_test = true
+	return {"root":root,"robe":robe,"ward":ward,"spark":spark,"fallen":fallen,"tag":tag}
+
+
+func _props(layout: Array) -> void:
+	if layout==_layout:
+		return
+	_layout = layout
+	for item in cover.get_children():
+		item.free()
+	for prop: Array in layout:
+		var dims: Vector3 = prop[2]
+		var column := dims.x==0
+		if column:
+			dims.x = dims.z
+		var at: Vector3 = prop[0]
+		var tint := Color("4a7181") if column else Color("765544" if dims.z<0.4 else "465569")
+		_piece(cover,at+Vector3.UP*dims.y*0.5,dims,tint,1 if column else -1).rotation.y = prop[1]
+		var cap := Vector3(dims.x+0.035,0.065,dims.z+0.035)
+		_piece(cover,at+Vector3.UP*dims.y,cap,RIM,1 if column else -1).rotation.y = prop[1]
+
+
+func _flights(active: Array) -> void:
+	while shots.size()<active.size():
+		shots.append(_piece(self,Vector3.ZERO,Vector3.ONE,RIM,-1,false))
+	for i in shots.size():
+		var item: MeshInstance3D = shots[i]
+		item.visible = i<active.size()
+		if not item.visible:
+			continue
+		var a: Vector3 = active[i][0]
+		var b: Vector3 = active[i][1]
+		var axis := b-a
+		item.position = (a+b)*0.5
+		item.basis = Basis.IDENTITY
+		if axis.length_squared()>0.0001:
+			item.basis = Basis.looking_at(axis,Vector3.RIGHT if absf(axis.normalized().y)>0.95 else Vector3.UP)
+			item.scale = Vector3(0.14,0.14,axis.length())
+		else:
+			item.scale = Vector3.ONE*0.44
+		_paint(item,Wizard.school_color(active[i][2]),false)
+
+
+func accept(sheet: Dictionary, colors: Array, slot: int) -> void:
+	var frame := Feed.Frame.read(sheet.scene,sheet.figures.size())
+	var fresh := actors.is_empty()
+	for i in sheet.figures.size():
+		if fresh:
+			actors.append(_actor(i,colors[i]))
+		var actor: Dictionary = actors[i]
+		var fig: Array = sheet.figures[i]
+		var pose: Vector2 = frame.poses[i]
+		var p := Vector3(fig[0].x,1.0 if fig[1] else maxf(1.0,pose.x),fig[0].y)
+		var root: Node3D = actor.root
+		if fresh or actor.fallen.visible!=fig[1] or root.position.distance_to(p)>4.0:
+			root.position = p
+			root.rotation.y = pose.y
+		actor.start = root.position
+		actor.end = p
+		actor.yaw = root.rotation.y
+		actor.facing = pose.y
+		actor.fallen.visible = fig[1]
+		actor.robe.visible = not fig[1]
+		actor.ward.visible = fig[2]
+		actor.spark.visible = fig[3]!=""
+		if actor.spark.visible:
+			_paint(actor.spark,Wizard.school_color(fig[3]),false)
+		actor.tag.position.y = -0.3 if fig[1] else 1.8
+	_props(frame.cover)
+	_flights(frame.shots)
+	_elapsed = 0.0
+	follow(slot)
+
+
+func follow(slot: int) -> void:
+	selected = slot if slot>=0 and slot<actors.size() else -1
+	eye.projection = Camera3D.PROJECTION_ORTHOGONAL if selected<0 else Camera3D.PROJECTION_PERSPECTIVE
+	eye.size = _wide
+	eye.fov = 55
+	for i in actors.size():
+		actors[i].tag.pixel_size = _wide*0.00072 if selected<0 else 0.006
+		actors[i].tag.visible = i!=selected
+	_position_eye()
+
+
+func _position_eye() -> void:
+	if selected<0:
+		eye.position = _centre + Vector3(0.383,1,0.924)*(_wide+20)
+		eye.look_at(_centre)
+	else:
+		var target: Node3D = actors[selected].root
+		var ahead := target.basis.z
+		eye.position = target.position - ahead*7.5 + Vector3.UP*5.8
+		eye.look_at(target.position+ahead*2.5)
+
+
+func _process(dt: float) -> void:
+	if _elapsed>=Feed.PERIOD or actors.is_empty():
+		return
+	_elapsed = minf(Feed.PERIOD,_elapsed+dt)
+	var blend := _elapsed/Feed.PERIOD
+	for actor: Dictionary in actors:
+		actor.root.position = actor.start.lerp(actor.end,blend)
+		actor.root.rotation.y = lerp_angle(actor.yaw,actor.facing,blend)
+	if selected>=0:
+		_position_eye()

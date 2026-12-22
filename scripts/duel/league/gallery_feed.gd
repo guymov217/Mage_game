@@ -4,7 +4,8 @@ extends RefCounted
 const Maps := preload("res://scripts/duel/duel_arenas.gd")
 const PERIOD := 0.10
 const LIMIT := 2
-const SCHOOLS := ["fire","water","earth","air","ice","lightning","telekinesis"]
+const Frame := preload("res://scripts/duel/league/gallery_frame.gd")
+const SCHOOLS := Frame.SCHOOLS
 var enabled := false
 var audience := {}
 var due := 0
@@ -54,7 +55,7 @@ func update(net: Variant, m: DuelMatch, arena: String, now: int, session := 0) -
 		var ward := DuelWard.of(w)
 		figures.append([Vector2(center.x, center.z).snappedf(0.02), fallen, not fallen and is_instance_valid(ward) and ward.up,
 			effect[0] if now < effect[1] and not fallen else ""])
-	publish(net, {"session":session,"arena":arena,"area":area,"figures":figures,"round":m.round_i,
+	publish(net, {"session":session,"arena":arena,"area":area,"figures":figures,"round":m.round_i,"scene":Frame.capture(m),
 		"clock":clampi(int(m.clock),0,86400),"score":m.score.duplicate(),"teams":m.opts.teams,"coop":m.opts.coop})
 
 
@@ -82,6 +83,8 @@ static func valid(data: Dictionary, last: int) -> bool:
 		return false
 	if not data.get("clock") is int or data.clock < 0 or data.clock > 86400 or not data.get("round") is int \
 			or data.round < 0 or data.round > 99 or not data.get("teams") is bool or not data.get("coop") is bool:
+		return false
+	if data.has("scene") and not Frame.valid(data.scene,n):
 		return false
 	if not data.get("figures") is Array or data.figures.size() != n:
 		return false

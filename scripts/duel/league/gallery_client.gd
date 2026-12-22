@@ -9,6 +9,7 @@ var state := "opening"
 var until := 0
 var last := 0
 var events := 0
+var models := 0
 var _result := false
 var _leaving := false
 var _music: ThemePlayer
@@ -49,6 +50,7 @@ func _failed(reason: String) -> void:
 	if state in ["error","done"]:
 		return
 	state = "error"
+	board.close_stage()
 	board.sheet.clear()
 	board.scores = []
 	board.selected = -1
@@ -85,10 +87,13 @@ func receive(kind: String, packet: Variant, sender: int) -> void:
 			_result = packet.has("winner")
 			if _result:
 				board.verdict(packet)
-				print("GALLERY_END ",JSON.stringify({"frames":events,"winner":packet.winner,"score":packet.score}))
+				print("GALLERY_END ",JSON.stringify({"frames":events,"models":models,"winner":packet.winner,"score":packet.score}))
 				events = 0
+				models = 0
 			else:
 				events += 1
+				if packet.has("scene"):
+					models += 1
 				if events==1:
 					print("GALLERY_LIVE ",packet.arena," ",packet.score.size())
 				board.accept(packet)
@@ -103,11 +108,12 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode==KEY_ESCAPE:
 			_leave()
+		elif event.keycode==KEY_C:
+			board.toggle_stage()
 		elif event.keycode in [KEY_RIGHT,KEY_LEFT]:
 			board.choose(1 if event.keycode==KEY_RIGHT else -1)
 		elif event.keycode==KEY_SPACE:
-			board.selected = -1
-			board.queue_redraw()
+			board.choose(0)
 
 
 func _leave() -> void:

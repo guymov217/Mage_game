@@ -3,6 +3,7 @@ extends Node
 ## One swept body per dot, and a single shared contact budget for all dots.
 const Contact := preload("res://scripts/duel/school_contact.gd")
 const Ground := preload("res://scripts/duel/school_floor.gd")
+const GlassBoots := preload("res://scripts/duel/glass_boots.gd")
 const MixedOrder := preload("res://scripts/duel/mixed_order.gd")
 const VisionContact := preload("res://scripts/ordan/vfx/vision_impact.gd")
 const Art := preload("res://scripts/duel/school_fx.gd")
@@ -23,6 +24,7 @@ var forces
 var support
 var perception
 var contact: Contact
+var glass: GlassBoots
 
 
 static func double_path(id:String) -> String:
@@ -47,6 +49,11 @@ func _ground(ev: CastEvent, effects: Array) -> void:
 	if ev.spec.form in ["raise", "rune"]:
 		preload("res://scripts/duel/ordered_ground.gd").bind_cast(self, ev, effects)
 		Ground.bind_cast(self, ev, effects)
+		if ev.spec.form == "rune" and ev.spec.subject == "alchemy" and ev.spec.payload == "":
+			if glass == null:
+				glass = GlassBoots.new()
+				add_child(glass)
+			glass.bind_cast(ev, effects)
 
 
 static func takes(s: SpellSpec) -> bool:
@@ -87,6 +94,7 @@ func launch(ev: CastEvent) -> bool:
 		return true
 	var plan := recipe(s, cfg)
 	var shared := {"used": false, "double": s.subject == s.payload, "effects": plan.effects, "reverse": s.polarity == RecognitionResult.Polarity.REVERSED}
+	shared["rinse"] = s.subject == "alchemy" and s.payload == "" and s.polarity == RecognitionResult.Polarity.MIRRORED
 	serial += 1
 	for i in maxi(1, s.copies):
 		var angle := s.spread_deg * (float(i) - (maxi(1, s.copies) - 1) * 0.5)
@@ -135,6 +143,11 @@ func _impact(p: SolidPieces.Piece, hit: Dictionary, shared: Dictionary) -> void:
 		var second: String = names[1] if names.size()>1 else (names[0] if shared.double else "")
 		Art.Impact.play(duel.court,at,names[0],second)
 		VisionContact.play(duel.court,hit.at,hit.normal,names[0],second)
+	# Spend the mirrored single's reaction on lifting a glaze. A miss,
+	# double or mixed shot still follows its usual contact rules.
+	if glass != null and shared.get("rinse", false) and names == ["alchemy"] and glass.rinse(f, at, hit.floor):
+		reacted.emit("alchemy", at, shared.effects.alchemy)
+		return
 	# Only pure, clean, terrain hits write a portal. Mixed strikes and
 	# direct body hits retain the existing ordered reaction budget.
 	if not hit.body and names.size() == 1:

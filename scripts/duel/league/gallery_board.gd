@@ -2,6 +2,7 @@ extends Control
 ## Shared spectator sheet. Real positions and ward/KO flags from the authority.
 ## Lines show recent movement. A spark means release, not a claimed impact.
 const Draft := preload("res://scripts/duel/draft_view.gd")
+const Stage := preload("res://scripts/duel/league/gallery_stage.gd")
 const GOLD := Color("e9bb72")
 const PAPER := Color("ffeed0")
 const SOFT := Color("a9c2cc")
@@ -12,6 +13,7 @@ var status := "Joining the courtyard..."
 var sheet := {}
 var scores := []
 var selected := -1
+var stage: Stage
 var leaders := []
 var last := -1
 var trails := {}
@@ -26,7 +28,10 @@ func _ready() -> void:
 
 
 func accept(frame: Dictionary) -> void:
-	if not status.is_empty() or sheet.is_empty() or sheet.session!=frame.session or sheet.round!=frame.round or sheet.arena!=frame.arena or scores.size()!=frame.score.size():
+	var keep_stage := stage!=null and frame.has("scene")
+	if not status.is_empty() or sheet.is_empty() or sheet.session!=frame.session or sheet.round!=frame.round \
+			or sheet.arena!=frame.arena or sheet.area!=frame.area or sheet.teams!=frame.teams or scores.size()!=frame.score.size():
+		close_stage()
 		trails.clear()
 		selected = -1
 		leaders.clear()
@@ -44,10 +49,39 @@ func accept(frame: Dictionary) -> void:
 		line.append(figure[0])
 		if line.size()>16:
 			line.pop_front()
+	if keep_stage:
+		_update_stage()
+	elif stage!=null:
+		close_stage()
 	queue_redraw()
 
 
+func _update_stage() -> void:
+	if stage==null:
+		stage = Stage.new()
+		stage.install(self,sheet.area,sheet.arena)
+	var colors := []
+	for slot in scores.size():
+		colors.append(_color(slot))
+	stage.accept(sheet,colors,selected)
+
+
+func toggle_stage() -> void:
+	if stage!=null:
+		close_stage()
+	elif status.is_empty() and sheet.has("scene"):
+		_update_stage()
+	queue_redraw()
+
+
+func close_stage() -> void:
+	if stage!=null:
+		stage.queue_free()
+		stage = null
+
+
 func verdict(packet: Dictionary) -> void:
+	close_stage()
 	scores = packet.score
 	if sheet.is_empty() or sheet.session!=packet.session:
 		sheet = {}
@@ -67,7 +101,9 @@ func verdict(packet: Dictionary) -> void:
 func choose(step: int) -> void:
 	if scores.is_empty():
 		return
-	selected = posmod((0 if selected<0 and step<0 else selected)+step,scores.size())
+	selected = -1 if step==0 else posmod((0 if selected<0 and step<0 else selected)+step,scores.size())
+	if stage!=null:
+		stage.follow(selected)
 	queue_redraw()
 
 
@@ -137,12 +173,7 @@ func _plot(index: int) -> void:
 			draw_line(pos+axis*31,pos+axis*(44 if ray%2==0 else 38),spark,3,true)
 
 
-func _draw() -> void:
-	if size.x<1 or size.y<1:
-		return
-	draw_rect(Rect2(Vector2.ZERO,size),Color("090e1d"))
-	var zoom := minf(size.x/WIDTH,size.y/HEIGHT)
-	draw_set_transform((size-Vector2(WIDTH,HEIGHT)*zoom)*0.5,0,Vector2.ONE*zoom)
+func _grid() -> void:
 	draw_rect(Rect2(42,121,962,603),Color("102435"))
 	for i in 24:
 		var x := 63.0+40*i
@@ -155,6 +186,18 @@ func _draw() -> void:
 	for j in 16:
 		var dir := Vector2.from_angle(j*TAU/16)
 		draw_line(Vector2(523,425)+dir*231,Vector2(523,425)+dir*(262 if j%4==0 else 251),Color("436073"),2.0,true)
+
+
+func _draw() -> void:
+	if size.x<1 or size.y<1:
+		return
+	draw_rect(Rect2(Vector2.ZERO,size),Color("090e1d"))
+	var zoom := minf(size.x/WIDTH,size.y/HEIGHT)
+	draw_set_transform((size-Vector2(WIDTH,HEIGHT)*zoom)*0.5,0,Vector2.ONE*zoom)
+	if stage!=null:
+		draw_texture_rect(stage.get_texture(),Rect2(42,121,962,603),false)
+	else:
+		_grid()
 	for box in [Rect2(42,121,962,603),Rect2(1030,121,368,603)]:
 		draw_rect(box,Color("977951"),false,1.5)
 		for corner in [box.position,box.end,Vector2(box.position.x,box.end.y),Vector2(box.end.x,box.position.y)]:
@@ -166,11 +209,12 @@ func _draw() -> void:
 		var time := int(sheet.clock)
 		var live := "%02d:%02d" % [int(time/60.0),time%60] if Time.get_ticks_msec()-last<3500 or not status.is_empty() else "– – : – –"
 		_words("◇ %d    /    %s" % [sheet.round,live],Vector2(1214,76),31,SOFT,340)
-		for i in scores.size():
-			if i!=selected:
-				_plot(i)
-		if selected>=0 and selected<scores.size():
-			_plot(selected)
+		if stage==null:
+			for i in scores.size():
+				if i!=selected:
+					_plot(i)
+			if selected>=0 and selected<scores.size():
+				_plot(selected)
 	if not scores.is_empty():
 		var gap := minf(90,554.0/scores.size())
 		for i in scores.size():
@@ -185,5 +229,10 @@ func _draw() -> void:
 				cue = Loc.t(String(fig[3]).capitalize())
 			_words(cue,Vector2(1198,y+8),21,PAPER,168)
 			_words(str(scores[i]),Vector2(1335,y+11),32,GOLD,82,true)
-	_words(Loc.t("Arrows to follow   /   Space to show all"),Vector2(523,778),22,SOFT,938)
+	if status.is_empty() and sheet.has("scene"):
+		var next_view := Loc.t("3D view") if stage==null else Loc.t("2D map")
+		_words("C   "+next_view,Vector2(160,778),22,GOLD,224)
+		_words(Loc.t("Arrows to follow   /   Space to show all"),Vector2(640,778),22,SOFT,697)
+	else:
+		_words(Loc.t("Arrows to follow   /   Space to show all"),Vector2(523,778),22,SOFT,938)
 	_words("Esc   "+Loc.t("Leave"),Vector2(1214,778),22,GOLD,336)

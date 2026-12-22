@@ -162,6 +162,7 @@ def run(root, logs, scratch, port, friends=0, arena="lake", teams=False, open_ar
             public = sanitized(children[label][1])
             receipts = [json.loads(line.partition(" ")[2]) for line in public.splitlines() if line.startswith("GALLERY_END ")]
             if ("ERROR:" in public or "GALLERY_ERROR" in public or len(receipts) != 1 or receipts[0]["frames"] < 1
+                    or receipts[0].get("models") != receipts[0]["frames"]
                     or len(receipts[0]["score"]) != friends or f"GALLERY_LIVE {arena} {friends}" not in public):
                 print("Missing spectator verdict", public[-850:])
                 return 1

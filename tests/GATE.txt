@@ -360,3 +360,4 @@ test_lurker_lesson
 test_sound_mix
 test_scroll_duel
 test_paired_hunt
+test_glass_boots

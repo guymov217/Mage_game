@@ -2,6 +2,7 @@ extends Node
 ## Real league handlers and one live courtyard, with an in-memory transport.
 ## No sockets, persisted account, matchmaking service or player profile.
 const Feed := preload("res://scripts/duel/league/gallery_feed.gd")
+const Frame := Feed.Frame
 const Client := preload("res://scripts/duel/league/gallery_client.gd")
 const Board := preload("res://scripts/duel/league/gallery_board.gd")
 const Server := preload("res://scripts/duel/league/league_server.gd")
@@ -118,10 +119,14 @@ func test_public_stream_has_real_positions_limited_fields_cadence_and_reliable_e
 		var packet: Dictionary = box.sent[0].packet
 		t.check(box.sent[0].peer==14 and box.sent[0].kind=="duel_out" and not box.sent[0].reliable,"only to the viewer")
 		t.check(Feed.valid(packet,0) and packet.session==12,"authority produces a readable frame for this session")
-		var keys := ["op","seq","session","arena","area","figures","round","clock","score","teams","coop"]
+		var keys := ["op","seq","session","arena","area","figures","round","clock","score","teams","coop","scene"]
 		t.check(packet.size()==keys.size() and packet.has_all(keys),"no names, profiles, drafts, command paths or handles")
 		var pos := m.wizard(0).f.torso.global_position
 		t.eq(packet.figures[0][0],Vector2(pos.x,pos.z).snappedf(0.02),"live horizontal position")
+		var scene := Frame.read(packet.scene,2)
+		t.check(absf(scene.poses[0].x-pos.y)<0.006,"real torso elevation to one centimetre")
+		t.check(absf(angle_difference(scene.poses[0].y,m.wizard(0).face_yaw))<0.013,"real facing within half a step")
+		t.eq(scene.cover.size(),m.court.columns.size()+m.court.low_walls.size()+m.court.screens.size(),"live intact courtyard cover")
 		t.check(packet.figures[0][3]=="fire" and packet.figures[1][3]=="","only allowed school sparks")
 		feed.update(box,m,"courtyard",now+1000,12)
 		t.eq(box.sent.back().packet.figures[0][3],"","release flash expires")
@@ -234,3 +239,112 @@ func test_trails_reset_at_knockout_or_new_round_and_results_respect_mode() -> vo
 	board.verdict({"session":16,"teams":false,"coop":true,"score":[0,0],"winner":-1})
 	t.check(board.sheet.is_empty() and board.trails.is_empty() and board.status=="Defeat","a later co-op verdict cannot reuse the preceding match")
 	board.free()
+
+
+func _scene(seats: int, props := 0, shots := 0) -> PackedByteArray:
+	var data := PackedByteArray()
+	data.resize(Frame.HEADER+seats*Frame.POSE+props*Frame.PROP+shots*Frame.SHOT)
+	data.fill(0)
+	data[0] = props
+	data[1] = shots
+	var at := Frame.HEADER
+	for i in seats:
+		data.encode_s16(at,150)
+		data[at+2] = 64
+		at += Frame.POSE
+	for i in props:
+		data[at+6] = 90
+		data[at+7] = 13
+		at += Frame.PROP
+	for i in shots:
+		data.encode_s16(at,100)
+		data.encode_s16(at+6,100 if i==0 else 500)
+		at += Frame.SHOT
+	return data
+
+
+func test_public_3d_data_fits_one_frame_and_invalid_counts_fail_closed() -> void:
+	var data := _frame(42,8)
+	data.arena = "bell_market"
+	for fig: Array in data.figures:
+		fig[3] = "telekinesis"
+	var scene := _scene(8,Frame.MAX_COVER,Frame.MAX_SHOTS)
+	data.scene = scene
+	t.check(Feed.valid(data,0) and scene.size()==Frame.LIMIT,"largest allowed miniature")
+	t.check(var_to_bytes(data).size()<=1200,"bounded gallery payload with eight seats and long school IDs")
+	for bad in [null,{},PackedByteArray(),scene.slice(0,-1),_scene(7),_scene(8,Frame.MAX_COVER+1),_scene(8,0,Frame.MAX_SHOTS+1)]:
+		data.scene = bad
+		t.check(not Feed.valid(data,0),"reject invalid or truncated miniature")
+	scene[-1] = Frame.SCHOOLS.size()
+	data.scene = scene
+	t.check(not Feed.valid(data,0),"unknown school index")
+	data.scene = _scene(8,1)
+	data.scene[-1] = 0
+	t.check(not Feed.valid(data,0),"degenerate cover")
+	data.erase("scene")
+	t.check(Feed.valid(data,0),"map-only hosts remain readable")
+
+
+func _key(view: Client, code: Key) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.pressed = true
+	view._input(event)
+
+
+func test_local_3d_camera_tracks_a_wizard_and_resets_without_gameplay() -> void:
+	var box := Mail.new()
+	var view := Client.new()
+	view.state = "watching"
+	view.net = box
+	var board := Board.new()
+	view.board = board
+	view.add_child(board)
+	add_child(view)
+	view.receive("duel_out",_frame(),1)
+	_key(view,KEY_C)
+	t.check(board.stage==null,"a legacy frame keeps the 2D map")
+	var frame := _frame(2)
+	frame.scene = _scene(4,1,2)
+	frame.figures[0] = [Vector2.ZERO,false,true,"fire"]
+	view.receive("duel_out",frame,1)
+	t.check(board.stage==null,"the 3D viewport is opt-in")
+	_key(view,KEY_C)
+	var stage := board.stage
+	t.check(stage.own_world_3d and stage.actors.size()==4 and stage.selected==-1,"independent wide camera")
+	t.check(stage.find_children("*","CollisionObject3D",true,false).is_empty(),"no extra simulation")
+	var a: Dictionary = stage.actors[0]
+	t.check(a.ward.visible and a.spark.visible and not a.fallen.visible,"visible ward and release")
+	t.check(stage.cover.get_child_count()>0 and stage.shots.size()==2,"pillar, bolt and live beam")
+	_key(view,KEY_RIGHT)
+	t.check(stage.selected==0 and stage.eye.projection==Camera3D.PROJECTION_PERSPECTIVE,"follow uses the wizard camera")
+	var origin := stage.eye.position
+	var move := _frame(3)
+	move.scene = _scene(4)
+	move.figures[0][0] = Vector2(2,0)
+	view.receive("duel_out",move,1)
+	stage._process(Feed.PERIOD*0.5)
+	t.check(is_equal_approx(a.root.position.x,1.0) and stage.eye.position!=origin,"halfway between server samples")
+	t.check(stage.cover.get_child_count()==0 and not stage.shots[0].visible,"destroyed cover and finished shots disappear")
+	var ko := _frame(4)
+	ko.scene = _scene(4)
+	ko.figures[0] = [Vector2(9,0),true,false,""]
+	view.receive("duel_out",ko,1)
+	t.check(a.fallen.visible and not a.robe.visible and a.root.position.x==9,"knockout never drags a live wizard across the court")
+	_key(view,KEY_SPACE)
+	t.check(stage.selected==-1 and stage.eye.projection==Camera3D.PROJECTION_ORTHOGONAL,"Space restores the wide model")
+	_key(view,KEY_C)
+	t.check(board.stage==null and board.sheet.seq==4,"return to live map without reconnecting")
+	_key(view,KEY_C)
+	_key(view,KEY_LEFT)
+	var next := _frame(5,6)
+	next.teams = true
+	next.session = 13
+	next.scene = _scene(6)
+	view.receive("duel_out",next,1)
+	t.check(board.stage.actors.size()==6 and board.stage.selected==-1,"new team roster has no stale focus")
+	view.receive("duel_out",{"op":"gallery","seq":6,"session":13,"score":[1,1,1,0,0,0],"winner":0,"teams":true,"coop":false},1)
+	t.check(board.stage==null and board.leaders==[0,1,2],"verdict returns to the correct team scoreboard")
+	t.check(box.sent.is_empty(),"all camera changes stay local")
+	view.free()
+	box.free()

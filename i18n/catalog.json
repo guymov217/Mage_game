@@ -2595,5 +2595,11 @@
  ],
  "Fire Nova hits nearby drops. Release when they get close.": [
   "scripts/creatures/trial_view.gd"
+ ],
+ "3D view": [
+  "scripts/duel/league/gallery_board.gd"
+ ],
+ "2D map": [
+  "scripts/duel/league/gallery_board.gd"
  ]
 }
