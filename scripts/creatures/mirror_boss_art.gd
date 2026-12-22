@@ -24,6 +24,13 @@ void fragment(){
 	ALBEDO = dye.rgb*(.71+.29*edge);
 	ROUGHNESS = .42;
 	EMISSION = dye.rgb*dye.a;
+	// Negative energy marks the gold inlay. Keep its narrow dark rim
+	// visible even against silver facets and the white hit flash.
+	if (dye.a < 0.0) {
+		float foil = smoothstep(0.04,0.23,min(border.x,border.y));
+		ALBEDO = vec3(0.0);
+		EMISSION = mix(vec3(0.025,0.002,0.048),dye.rgb*(-dye.a),foil);
+	}
 }
 """
 
@@ -124,6 +131,8 @@ static func cells(a: Creature) -> Array:
 	var out := []
 	var t := a.age
 	_body(a,out,tr)
+	if not m.tuned.is_empty():
+		_fissures(a,out)
 	if t<m.window_until:
 		_phrase(a,out,tr)
 	if t<m.pane_until or m.move=="mirror_pane":
@@ -134,6 +143,42 @@ static func cells(a: Creature) -> Array:
 	_shards(out,m.pane_at,t-float(m.pane_broke),15,PINK)
 	_threat(a,out,tr)
 	return out
+
+
+## A fork in each live glass surface, anchored in the struck part's pose.
+## A short pair of echoes peels away. The split remains a target even
+## without motion or colour. At most nine boxes per limb in SilverScript.
+## The warm inlay is separate from the pale Sound sparks and blade flash.
+static func _fissures(a: Creature, out: Array) -> void:
+	var hue := Caster.school_color("sound")
+	for limb: String in a.memory.tuned:
+		if not a.active_part(limb):
+			continue
+		var row: Dictionary = a.memory.tuned[limb]
+		var part := a.visual.get_node(limb) as MeshInstance3D
+		var age := a.age-float(row.at)
+		var x := part.global_basis.x*(-1.0 if limb.ends_with("_l") else 1.0)
+		var y := part.global_basis.y
+		var p := part.to_global(row.local)+part.global_basis.z*0.032
+		var k := 0.095 if limb.begins_with("boot") else 0.15
+		var bend := p+(x*0.23-y*0.29)*k
+		var top := p+(y+x*0.38)*k
+		var gold := Color("ffb331")
+		var copper := Color("ff6222")
+		_bar(out,p-(y+x*0.31)*k,bend,0.049,copper,-1.50)
+		_bar(out,bend,p,0.046,gold,-1.58)
+		_bar(out,p,top,0.049,gold,-1.72)
+		_bar(out,p,p+(y*0.57-x*0.7)*k,0.044,copper,-1.65)
+		_box(out,p,Vector3.ONE*0.059,hue,1.35,part.global_basis)
+		if age>=0.54 or a.director.yard.hud.reduce_motion:
+			continue
+		for i in 2:
+			var f := clampf((age-i*0.09)/0.45,0.0,1.0)
+			if f<=0.0 or f>=1.0:
+				continue
+			var q := p+x*(0.12+0.29*f)
+			for sign_y: float in [-1.0,1.0]:
+				_bar(out,q,q+(y*sign_y-x*0.44)*k*(1.0+f),0.034*(1.0-f),hue,1.45)
 
 
 static func _body(a: Creature, out: Array, tr: Transform3D) -> void:

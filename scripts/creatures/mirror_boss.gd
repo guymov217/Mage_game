@@ -4,6 +4,8 @@ extends RefCounted
 ## Neither path reads Caster.preview, a drawn line, or an orb still at the tip.
 const Kit := preload("res://scripts/creatures/bestiary/beast_kit_b.gd")
 const Art := preload("res://scripts/creatures/mirror_boss_art.gd")
+const Trace := preload("res://scripts/creatures/creature_trace.gd")
+const LIMBS := ["arm_l","arm_r","boot_l","boot_r"]
 const DATA := "res://data/creatures/bestiary/mirror_double.json"
 const PHASE := ["reflection","cracked mirror","shattering"]
 const PINK := Color("ffe4f0")
@@ -41,7 +43,7 @@ static func enter(a: Creature, counters: Dictionary) -> void:
 		"hot_until":0.0,"heat":0,"mist_until":0.0,"burst_at":-5.0,"lone_at":INF,
 		"trail":[],"step_start":-5.0,"step_to":Vector3.ZERO,"step_from":Vector3.ZERO,
 		"volley":[],"volley_at":0.0,"next_draw":0.0,"slice":0.0,"bounce_at":-5.0,
-		"shiver_until":0.0},true)
+		"shiver_until":0.0,"tuned":{},"chime_at":-5.0},true)
 	# Unsuccessful releases skip Boss.cast in the director. Listen only
 	# to that case so a failure also consumes a slot and replays as a fizzle.
 	m.listen = _failure.bind(a)
@@ -376,6 +378,45 @@ static func _send(a: Creature, row: Dictionary) -> void:
 	a.memory.bounce_at = a.age
 
 
+## Mirror Double, school reactions. Only a live, held Sound Nova can
+## prepare the glass. A tap echo, a copied spell and a mere preview cannot.
+static func _held_note(a: Creature, ev: CastEvent) -> bool:
+	var d = a.director
+	if ev==null or ev.caster!=d.wizard or ev.slot!=0 or ev.stroke==null or ev.result==null or ev.spec==null \
+			or ev.mana_after>=ev.mana_before or ev.fired_at<0.0 or not a.memory.serials.has(ev):
+		return false
+	var r := ev.result
+	var s := ev.spec
+	return s.subject=="sound" and s.form=="nova" and s.charge>1.0 and not s.backfire \
+		and s.quality==RecognitionResult.Quality.CLEAN and r.quality==RecognitionResult.Quality.CLEAN \
+		and not r.echo and r.ending=="nova" and r.charge_s>0.0 and r.glyphs.size()==1 and r.subject().school=="sound"
+
+
+## Only the first contact of this field gets here (Boss.hit deduplicates
+## its spell id). The caster can carry a Nova, so start at the live torso.
+## Probe two places on each moving limb. Only real exposed glass in range
+## gets a first crack. The mask, prism and ordinary wear remain independent.
+static func _resonate(a: Creature, radius: float) -> void:
+	var m := a.memory
+	var center: Vector3 = a.director.player()
+	for limb: String in LIMBS:
+		if not a.active_part(limb) or m.cracks.has(limb):
+			continue
+		var part := a.visual.get_node(limb) as MeshInstance3D
+		var bounds := part.get_aabb()
+		var local := bounds.get_center()
+		local.z += bounds.size.z*0.42
+		for side: float in [0.0,-0.24 if limb.ends_with("_l") else 0.24]:
+			var target := part.to_global(local+Vector3.RIGHT*side*bounds.size.x)
+			var hit := Trace.actor(a,center,center.direction_to(target)*radius,0.0)
+			if hit.get("part","")!=limb or not a.director.projectiles._ray(center,hit.position).is_empty():
+				continue
+			m.cracks[limb] = 1
+			m.chime_at = a.age
+			m.tuned[limb] = {"local":part.to_local(hit.position),"at":a.age}
+			break
+
+
 static func hit(a: Creature, school: String, form: String, power: float,
 		at: Vector3, direction: Vector3, payload: String) -> void:
 	var m := a.memory
@@ -420,6 +461,7 @@ static func hit(a: Creature, school: String, form: String, power: float,
 	if school=="light" and m.stage==0 and direct:
 		_ring(a,at,direction,_normal(a,at,direction),ev,school,power,0.70)
 		return
+	var resonance := school=="sound" and form=="nova" and _held_note(a,ev)
 	var k := 1.0
 	match school:
 		"fire":
@@ -446,6 +488,8 @@ static func hit(a: Creature, school: String, form: String, power: float,
 			_silence(a)
 			m.move = ""
 			a.telegraph = 0.0
+			if resonance:
+				_resonate(a,ev.spec.radius_m)
 		"metal","earth":
 			k = 1.5
 			if a.age<m.frost_until:
@@ -472,10 +516,11 @@ static func hit(a: Creature, school: String, form: String, power: float,
 		m.heat = 0
 		d.flash(at,ICE,0.66)
 	var part := a.last_part
-	if part in ["arm_l","arm_r","boot_l","boot_r","mask"] and (school in ["earth","sound","blades","telekinesis","metal"]):
+	if (part=="mask" or (not resonance and part in LIMBS)) and school in ["earth","sound","blades","telekinesis","metal"]:
 		m.cracks[part] = int(m.cracks.get(part,0))+1
 		if m.cracks[part]==2 and a.active_part(part):
 			a.sever_piece(part)
+			m.tuned.erase(part)
 	if not a.active_part("mask") and not m.mask_lost:
 		m.mask_lost = true
 		_crack(a,at)

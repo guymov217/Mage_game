@@ -2753,5 +2753,11 @@
  ],
  "Draw glyph": [
   "scripts/ordan/spell_practice.gd"
+ ],
+ "Pause after Sound. Circle it to crack limbs.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Aim an Earth Bolt at a glowing arm or boot.": [
+  "scripts/creatures/trial_view.gd"
  ]
 }

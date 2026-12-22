@@ -403,3 +403,6 @@ test_ink_hint
 test_ink_rain
 test_held_guide
 test_foldling_margin
+test_mirror_sound
+test_shadow_wire_art
+test_ring_finish

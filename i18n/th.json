@@ -873,5 +873,7 @@
  "Rinse the wand with Water.": "ใช้น้ำล้างหมึกออกจากไม้กายสิทธิ์",
  "Draw M and keep holding. You can pause to charge. Circle the whole M once and release.": "วาด M แล้วกดค้างไว้ หยุดเพื่อชาร์จได้ วาดวงกลมรอบ M ทั้งตัวหนึ่งรอบแล้วปล่อย",
  "Draw M and keep holding. You can pause to charge. Go up a little, hook back toward your wizard and release.": "วาด M แล้วกดค้างไว้ หยุดเพื่อชาร์จได้ ลากขึ้นเล็กน้อยแล้วโค้งกลับมาทางจอมเวทของคุณ จากนั้นปล่อย",
- "Draw glyph": "วาด"
+ "Draw glyph": "วาด",
+ "Pause after Sound. Circle it to crack limbs.": "วาดเสียงแล้วหยุดสักครู่ วาดวงรอบสัญลักษณ์ให้แขนขาร้าว",
+ "Aim an Earth Bolt at a glowing arm or boot.": "เล็งศรเวทปฐพีไปที่แขนหรือรองเท้าบูตที่เรืองแสง"
 }

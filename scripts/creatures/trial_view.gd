@@ -1237,6 +1237,30 @@ func _double_guide(a: Creature) -> Dictionary:
 	return {"goal":goal,"school":school,"bolt":true}
 
 
+## The three-Bolt lesson stays put. Offer the side tactic only when the
+## player is already drawing Sound or has just exposed a limb. Never
+## recommend an Earth Bolt that this face or its pane would send back.
+func _resonance_hint(a: Creature) -> String:
+	if not a.alive or d.finished or d.warded() or d.yard.caster.charged() or d.has_effect("silence") \
+			or (d.challenge and d.challenge.warning()!="") or d.Boss.Prism.in_window(a):
+		return ""
+	var m := a.memory
+	if m.move!="" or not m.returns.is_empty() or not m.volley.is_empty() or a.age<m.cool_until:
+		return ""
+	if d.drawing():
+		var pen: Array = d.caster.part_schools
+		if d.caster.preview.get("school","")=="sound" and (pen==["sound"] or pen==["sound",""]):
+			for limb: String in d.Boss.Prism.LIMBS:
+				if a.active_part(limb) and not m.cracks.has(limb):
+					return Loc.t("Pause after Sound. Circle it to crack limbs.")
+	elif a.age-m.chime_at<2.4 and not m.tuned.is_empty() and d.caster.symbols.has(d.glyph("earth")) \
+			and "earth" not in d.Boss.Prism._recent(a) and not (a.age<m.pane_until and m.pane=="earth"):
+		for limb: String in m.tuned:
+			if a.active_part(limb):
+				return Loc.t("Aim an Earth Bolt at a glowing arm or boot.")
+	return ""
+
+
 func _double_meter(a: Creature) -> void:
 	var m := a.memory
 	var window: bool = d.Boss.Prism.in_window(a)
@@ -1583,6 +1607,8 @@ func _chapter_ui(size: Vector2, shower: Dictionary) -> void:
 		if not a.memory.returns.is_empty() or (d.Boss.Prism.in_window(a) and a.memory.cursor < a.memory.phrase.size()):
 			line = Loc.t("Move out of the path of your own spells.")
 			danger = true
+		elif line.is_empty():
+			line = _resonance_hint(a)
 	if _storm() and not d.finished:
 		for a: Creature in d.active:
 			var move: String = a.memory.get("storm_move","")

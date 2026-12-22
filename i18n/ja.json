@@ -873,5 +873,7 @@
  "Rinse the wand with Water.": "水で杖の墨を洗い流そう。",
  "Draw M and keep holding. You can pause to charge. Circle the whole M once and release.": "Mを描いて押したままにします。途中で止めるとためられます。M全体を一周囲んでから離します。",
  "Draw M and keep holding. You can pause to charge. Go up a little, hook back toward your wizard and release.": "Mを描いて押したままにします。途中で止めるとためられます。少し上に引き、自分の魔法使いの方へ折り返して離します。",
- "Draw glyph": "描く"
+ "Draw glyph": "描く",
+ "Pause after Sound. Circle it to crack limbs.": "音を描いて一時停止。丸で囲むと手足にひびが入る。",
+ "Aim an Earth Bolt at a glowing arm or boot.": "光る腕かブーツを大地の魔弾で狙おう。"
 }
