@@ -13,6 +13,10 @@ const PAIRS := [["water","earth"],["fire","air"],["lightning","ice"],["telekines
 	["fire","shadow"],["air","life"],["earth","necromancy"],["water","psychic"]]
 const FINALS := [["ice","lightning"],["water","earth"],["fire","air"],["shadow","psychic"],
 	["arcane","levitation"],["lightning","telekinesis"],["fire","life"],["time","earth"]]
+const STORY_BEAT := 33
+const REPLY_WIND := 1.20
+const REPLY_POWER := 0.56
+const COPY_ANCHORS := Creature.QUEST_PARTS + ["head","mantle","beard","mortarboard","sleeve_left","sleeve_right"]
 const PHASE := ["lecture","seminar","examination"]
 static var _cfg := {}
 
@@ -54,6 +58,7 @@ static func enter(a: Creature) -> void:
 static func cleanup(a: Creature) -> void:
 	var m := a.memory
 	m.shots.clear()
+	m.erase("reply")
 	m.marked.clear()
 	m.mistake = null
 	if is_instance_valid(m.get("writing")):
@@ -104,6 +109,7 @@ static func _school_pair(a: Creature, pool: Array) -> Array:
 static func _lesson(a: Creature) -> void:
 	var m := a.memory
 	m.phase = _phase(a)
+	m.retry_exam = false
 	m.claimed = []
 	m.mistake = null
 	m.payload = ""
@@ -166,6 +172,10 @@ static func _answer(a: Creature, ev: CastEvent) -> String:
 	return ""
 
 
+static func story(a: Creature) -> bool:
+	return a.director.activity=="" and a.director.get_meta(&"story_beat",-1)==STORY_BEAT
+
+
 ## Called by the director between committing a release and launching it.
 ## Null means the board physically caught it. No cast is duplicated.
 static func judged(d: CreatureDirector, ev: CastEvent) -> CastEvent:
@@ -197,6 +207,9 @@ static func judged(d: CreatureDirector, ev: CastEvent) -> CastEvent:
 	var power := float(_cfg.attacks.chalk_lesson.stolen_power_k)
 	var shot := Kit.copy_cast(ev,power)
 	shot.lock_point = aim(a)
+	if story(a):
+		m.copy_anchors = COPY_ANCHORS
+		shot.lock_point = a.torso.to_global(Vector3(-0.55,-0.39,0.48))
 	shot.aim_dir = shot.tip.direction_to(shot.lock_point)
 	shot.aim_fn = ev.aim_fn
 	shot.held_fn = ev.held_fn
@@ -204,15 +217,28 @@ static func judged(d: CreatureDirector, ev: CastEvent) -> CastEvent:
 	var paid := maxf(0.0,ev.mana_before-ev.mana_after)
 	d.caster.pool.mana = minf(Tuning.f("mana.max"),d.caster.pool.mana+paid)
 	m.refund += paid
-	m.correct += 1
 	m.claimed.append(answer)
 	m.flourish = a.age
 	m.target = d.player()
 	m.wear = 0.0
-	m.stage += 1
 	m.copy_ids.append(shot)
 	d.flash(board(a),CHALK,0.71)
 	d.cue(a,"weakness")
+	if m.phase=="examination" and story(a) and m.claimed.size()==1:
+		# Answering cancels exactly one glyph. Fix the other one's lane
+		# now, before either the stolen spell or a sidestep moves a body.
+		m.lesson = m.alternate if answer==m.subject else m.subject
+		var face := Art.side_basis(a) if m.lesson==m.alternate else Art.board_basis(a)
+		m.reply_face = face.translated_local(Vector3.BACK*(0.0 if m.lesson==m.alternate else 0.21))
+		m.origin = m.reply_face*Vector3(0.0,0.0,0.12)
+		m.move = "last_chalk"
+		m.no_interrupt = true
+		m.wind = REPLY_WIND
+		m.start = a.age
+		d.warn(a,m.wind)
+		return shot
+	m.correct += 1
+	m.stage += 1
 	if m.stage>=m.goal:
 		# Leave the live shot in flight so the finishing blow actually
 		# lands. A field, or the vestige of a moving target, may miss.
@@ -297,7 +323,7 @@ static func hit(a: Creature, school: String, at: Vector3, payload: String) -> vo
 		if m.move=="stolen" and original==m.copy_ids.back():
 			a.director.defeat(a)
 		return
-	if m.move=="stolen":
+	if m.move in ["stolen","last_chalk","last_flight"]:
 		return
 	var pair := [school,payload]
 	var slate: bool = not m.memory_mode and a.last_part in ["slate","desk","easel"]
@@ -474,6 +500,13 @@ static func fire(a: Creature) -> void:
 	var id := str(m.move)
 	if id=="":
 		return
+	if id=="last_chalk":
+		m.move = "last_flight"
+		m.reply = d.projectiles.hostile_from(a,m.origin,m.lesson,m.target,REPLY_POWER)
+		if not m.reply.is_empty():
+			m.reply.left = m.origin.distance_to(m.target)+1.6
+		d.flash(m.origin,RED,0.41)
+		return
 	if id in ["lesson","red_correction"]:
 		_return_lesson(a)
 		return
@@ -531,9 +564,39 @@ static func _drive(a: Creature, dt: float) -> void:
 	a.face(face,dt)
 
 
+## Wait for the same swept projectile that deals the damage. Cover,
+## a miss or a frontal Ward all count. An unrelated hit cannot fail it.
+static func _finish_exam(a: Creature) -> void:
+	var m := a.memory
+	var d = a.director
+	if d.projectiles._shots.has(m.reply):
+		return
+	var failed: bool = m.reply.is_empty() or bool(m.reply.get("landed",false))
+	m.erase("reply")
+	if failed:
+		m.retry_exam = true
+		m.bad_at = a.age
+		m.sheet += 1
+		m.late_at = a.age+float(_cfg.boss.enrage.pop_quiz_after_s)
+		m.pop = false
+		_rest(a)
+		m.extra = false
+		d.flash(board(a),RED,0.48)
+		return
+	m.correct += 1
+	m.stage += 1
+	m.move = "stolen"
+	d.defeat(a)
+
+
 static func tick(a: Creature, dt: float) -> void:
 	var m := a.memory
 	var d = a.director
+	if m.move=="last_flight":
+		_finish_exam(a)
+		if a.alive and not d.yard.headless:
+			Art.draw(a)
+		return
 	if m.move=="stolen":
 		if a.age>=m.closing:
 			d.defeat(a)

@@ -658,9 +658,19 @@ func sever_piece(section: String) -> void:
 	erase_cells(keys, true)
 
 
+## A copied lesson is still a real blow, but its caster has to remain
+## legible. Use the same anchors for chips and loose pieces on that
+## cast only. The next ordinary hit can still knock the cap off.
+func _quest_parts() -> Array:
+	if memory.has("copy_anchors") and last_spell_id>0 and memory.copy_ids.has(director.projectiles.event_for(last_spell_id)):
+		return memory.copy_anchors
+	return QUEST_PARTS
+
+
 func _separate(part: Core, axis: Vector3, school: String) -> void:
 	if part.alive_count == 0:
 		return
+	var anchors := _quest_parts()
 	# Same face-connected flood as a wounded wizard. Runes, orbiting specks
 	# and other pieces that floated before the cut keep their own anchors.
 	for loose in part.loose_lumps():
@@ -668,7 +678,7 @@ func _separate(part: Core, axis: Vector3, school: String) -> void:
 		var attached := false
 		for idx: int in loose:
 			var k := part.grid_key(idx)
-			if part.anchor_cells.has(idx) or (boss and _section(k) in QUEST_PARTS):
+			if part.anchor_cells.has(idx) or (boss and _section(k) in anchors):
 				attached = true
 				break
 			lump.append(k)
@@ -681,7 +691,7 @@ func _separate(part: Core, axis: Vector3, school: String) -> void:
 	# A torn outer page can share a rigid body with a guarded cover or
 	# the glass around a heart. Do not detach the puzzle along with it.
 	if boss and not _collapsed:
-		for section: String in QUEST_PARTS:
+		for section: String in anchors:
 			if active_part(section) and body_for(section) == part:
 				return
 	var rest := []
@@ -742,8 +752,8 @@ func chip(at: Vector3, direction: Vector3, impulse: float, school: String, secti
 	var floor_share := float(CreatureDirector._balance.get("guarded_floor", 1.0))
 	var spare := {}
 	if boss and not _collapsed:
-		for quest: String in QUEST_PARTS:
-			if _stock.has(quest) and (guarded or quest != last_part):
+		for quest: String in _quest_parts():
+			if _stock.has(quest) and (guarded or quest != last_part or quest not in QUEST_PARTS):
 				spare[quest] = int(_remaining.get(quest, 0)) - ceili(float(_stock[quest]) * floor_share)
 	for key: Vector3i in visual.cells:
 		var point := torso.to_global(visual.posed_point(key)) if moving else frames[ids[slots[key]]] * (Vector3(key) * unit)
@@ -951,8 +961,8 @@ func quest_floor() -> Dictionary:
 	if not boss or _collapsed:
 		return keep
 	var floor_share := float(CreatureDirector._balance.get("guarded_floor", 1.0))
-	for quest: String in QUEST_PARTS:
-		if _stock.has(quest) and not bool(pending_hit.get("solution", false)):
+	for quest: String in _quest_parts():
+		if _stock.has(quest) and (quest not in QUEST_PARTS or not bool(pending_hit.get("solution", false))):
 			keep[quest] = int(_remaining.get(quest, 0)) - ceili(float(_stock[quest]) * floor_share)
 	return keep
 
@@ -966,7 +976,7 @@ func _sever_by_damage(part: VoxelPart, hit: Dictionary, result: Dictionary) -> v
 		return
 	var sec := str(hit.get("section", last_part))
 	var sv: Dictionary = row.get("sever", {})
-	if not sv.has(sec) or sec in QUEST_PARTS or not active_part(sec):
+	if not sv.has(sec) or sec in _quest_parts() or not active_part(sec):
 		return
 	var body := body_for(sec)
 	if body == torso:

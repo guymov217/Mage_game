@@ -242,10 +242,13 @@ func _choose_lesson() -> Dictionary:
 	var nearest: Creature
 	var best := INF
 	var ink := false
+	var drops := 0
 	for a: Creature in d.active:
 		if not a.alive or a.memory.state == "dried":
 			continue
 		var drop := a.cid == "ink_drops"
+		if drop:
+			drops += 1
 		if ink and not drop:
 			continue
 		var gap := a.pos().distance_to(d.hand()) - float(a.cfg.radius)
@@ -259,9 +262,25 @@ func _choose_lesson() -> Dictionary:
 	# A drop can sit below the steepest camera ray. Prefer a centred wave
 	# while it is at the player's feet and keep the old lesson farther out.
 	var gap_xz: float = (nearest.pos()-d.player()).slide(Vector3.UP).length()
+	# Teach the centred wave before the swarm merges. Allow a player to
+	# begin drawing the M on approach, not only once the camera loses it.
+	if d.get_meta("story_beat",-1)==1 and drops>1 and not wet and gap_xz>=2.18:
+		return {"school":"fire", "bolt":false, "nova":true,
+				"goal":Loc.t("Fire Nova hits nearby drops. Release when they get close.")}
 	if nearest.cid=="ink_drops" and gap_xz<2.18 and not wet:
 		return {"school":"fire", "bolt":false, "nova":true, "goal":Loc.t("Dry the ink at your feet with a Fire Nova.")}
 	return lesson(nearest.model_id, best <= Tuning.f("spell.radius_m.burst"), d.mixed, wet)
+
+
+const NOVA_TURN := 1.50
+const NOVA_RELEASE := 2.27
+
+
+static func nova_nib(line: PackedVector2Array, ring: PackedVector2Array, at: float) -> Vector2:
+	var path := line if at < NOVA_TURN else ring
+	var phase := at/1.40 if at < NOVA_TURN else (at-NOVA_TURN)/(NOVA_RELEASE-NOVA_TURN)
+	var f := clampf(phase,0.0,1.0)*(path.size()-1)
+	return path[floori(f)].lerp(path[ceili(f)],f-floorf(f))
 
 
 static func nova_ring(start: Vector2) -> PackedVector2Array:
@@ -310,11 +329,15 @@ func _trace(line: PackedVector2Array, tint: Color, bolt: bool, second := false) 
 	var nib := line[end]
 	if _lesson.get("nova",false):
 		var loop := nova_ring(line[-1])
-		var k := int(clampf((phase-1.4)/0.77,0.0,1.0)*(loop.size()-1))
+		var k := int(clampf((phase-NOVA_TURN)/(NOVA_RELEASE-NOVA_TURN),0.0,1.0)*(loop.size()-1))
 		_ui.draw_polyline(loop,Color(GOLD,0.42),2.0,true)
 		if k>0:
 			_ui.draw_polyline(loop.slice(0,k+1),GOLD,2.7,true)
-			nib=loop[k]
+		nib=nova_nib(line,loop,phase)
+		var arrow := loop[15]
+		var along := loop[14].direction_to(loop[16])
+		var edge := arrow-along*6.0
+		_ui.draw_polyline([edge+along.orthogonal()*4.0,arrow,edge-along.orthogonal()*4.0],GOLD,2.4,true)
 	elif _lesson.get("imbue",false):
 		var hook := PackedVector2Array()
 		for i in 31:
@@ -490,6 +513,18 @@ func _instruction(size: Vector2, goal: String, action: String, hot: bool) -> voi
 		_label(action, pos + Vector2(20,64 if both else 32), 21, MINT, width-40)
 
 
+func result_action(course: bool, step: int, total: int) -> String:
+	if not d.finished:
+		return ""
+	var last: bool = course and step == d.get_meta("course_end",total)
+	var action := word(("Return" if last else "Next") if d.victory else "Retry")
+	if d.victory and d.get_meta("story_beat",-1)==33:
+		var course_node: Node = d.yard.get_parent()
+		if course_node.has_signal("rector_requested") and not course_node.get_signal_connection_list("rector_requested").is_empty():
+			action = Loc.t("Enter the duel")
+	return "Enter   ·   "+action
+
+
 func _paint() -> void:
 	var size := _ui.size
 	var row: Dictionary = d.encounters()[d.room]
@@ -571,7 +606,11 @@ func _paint() -> void:
 	var keys := "Tab   ·   %s      PgUp / PgDn   ·   %s / %s      Home   ·   %s      B   ·   %s" % [word("Bestiary"),word("Previous"),word("Next"),word("Retry"),word("Return")]
 	if course:
 		keys = "B   ·   %s      Home   ·   %s      Esc   ·   %s" % [Loc.t("Book"),word("Retry"),word("Return")]
-	_label(keys,Vector2(28,size.y-28),18,WHITE,size.x-56)
+	var advance := result_action(course,step,total)
+	if d.finished and course:
+		# Enter is already live during the shatter. Keep the stage visible.
+		keys = advance+"      Home   ·   "+word("Retry")+"      Esc   ·   "+word("Return")
+	_label(keys,Vector2(28,size.y-28),18,GOLD if d.finished and course else WHITE,size.x-56)
 	if d.finished:
 		# Let the payoff (the shatter, the burn, the fall) play before the panel, and keep the
 		# panel in the lower third, off the target.
@@ -599,13 +638,7 @@ func _paint() -> void:
 			elif d.victory and d.get_meta("story_beat",-1)==33:
 				result = Loc.t("Lecture Hall cleared")
 			_label(result, Vector2(x,y+53),37,GOLD,PANEL.x)
-			var last: bool = course and step == d.get_meta("course_end", total)
-			var next := word(("Return" if last else "Next") if d.victory else "Retry")
-			if d.victory and d.get_meta("story_beat",-1)==33:
-				var course_node: Node = d.yard.get_parent()
-				if course_node.has_signal("rector_requested") and not course_node.get_signal_connection_list("rector_requested").is_empty():
-					next = Loc.t("Enter the duel")
-			_label("Enter   ·   "+next,Vector2(x,y+98),21,WHITE,PANEL.x)
+			_label(advance,Vector2(x,y+98),21,WHITE,PANEL.x)
 	else:
 		var how := ""
 		var note: String = d.status if d.status_until > d.clock else word(row.lesson)
@@ -665,6 +698,8 @@ func _paint() -> void:
 					hints.append(m.payload)
 				elif m.alternate != "":
 					hints.append(m.alternate)
+			elif m.move in ["last_chalk","last_flight"]:
+				hints = [m.lesson]
 			else:
 				hints = ["fire","water","earth"]
 		elif _double():
@@ -937,6 +972,10 @@ func _lecturer() -> Creature:
 
 func _lecturer_guide(a: Creature) -> Dictionary:
 	var m := a.memory
+	if m.move in ["last_chalk","last_flight"]:
+		return {"goal":Loc.t("Step off the red line or hold Ward!"),"release":true}
+	if m.get("retry_exam",false):
+		return {"goal":Loc.t("Hit! Retry the last glyph."),"release":true}
 	if m.move == "red_correction":
 		return {"goal":Loc.t("Move out of the path of your own spells."),"release":true}
 	if m.move != "lesson":
@@ -946,6 +985,8 @@ func _lecturer_guide(a: Creature) -> Dictionary:
 				"school":m.subject,"payload":m.payload,"bolt":true,"combo":true}
 	if m.phase == "examination":
 		var goal := Loc.t("Copy either glyph and fire at the teacher.")
+		if d.Boss.Lecturer.story(a):
+			goal = Loc.t("Fire one glyph at the teacher. Dodge the other.")
 		if m.hard:
 			goal = Loc.t("Cast each glyph separately at the teacher.") if m.claimed.is_empty() else Loc.t("Fire the other glyph now!")
 		return {"goal":goal,"school":m.lesson,"bolt":true}
@@ -1242,7 +1283,10 @@ func _chapter_ui(size: Vector2) -> void:
 		danger = true
 	if _lecturer() and not d.finished:
 		var m := _lecturer().memory
-		if m.move in ["red_correction","eraser_clap","easel_ram","pointer_rap","chalk_stub"]:
+		if m.move in ["last_chalk","last_flight"]:
+			line = Loc.t("Dodge the spell")
+			danger = true
+		elif m.move in ["red_correction","eraser_clap","easel_ram","pointer_rap","chalk_stub"]:
 			line = Loc.t("Move out of the path of your own spells.") if m.move=="red_correction" else Loc.t("Step aside!")
 			danger = true
 	elif not d.active.is_empty() and d.active[0].cid=="living_bell" and d.active[0].memory.get("state","") in ["ring_tell","toll","creak"]:

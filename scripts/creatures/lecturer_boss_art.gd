@@ -196,6 +196,55 @@ static func _slate(a: Creature, tr: Transform3D, out: Array) -> void:
 			_bar(out,tr*q,tr*(q+0.08*U),0.026,COLD,0.98)
 
 
+## The off-board writing hangs from the Lecturer's free hand. Chalk
+## dust follows the same stroke sample as the lit tip of the glyph.
+static func _ribbon(a: Creature, out: Array, face: Transform3D, school: String, f: float) -> void:
+	var pts := _points(school)
+	if pts.size()<2:
+		return
+	var nib := f*float(pts.size()-1)
+	var index := mini(floori(nib),pts.size()-2)
+	var end := face*(pts[index].lerp(pts[index+1],nib-index)*2.70+Vector3(0.11,-0.11,0.29))
+	var start := a.torso.to_global(Vector3(-0.96,-0.28+0.065*cos(a.age*2.2),0.58))
+	var elbow := start.lerp(end,0.5)+face.basis*Vector3(-0.52,-0.77,0.40)
+	for i in 18:
+		var u := (i+fposmod(a.age*5.0,1.0))/18.0
+		var p := start.lerp(elbow,u).lerp(elbow.lerp(end,u),u)
+		_box(out,p,Vector3.ONE*(0.065-0.038*u),BRASS if i%4==0 else MINT,1.37)
+	_box(out,start,Vector3.ONE*0.11,MINT,1.42,face.basis)
+	# Two brass corners framing the air, without a second opaque slate.
+	for s: float in [-1.0,1.0]:
+		var corner := face*Vector3(1.49*s,1.48*s,0.0)
+		_bar(out,corner,corner-face.basis.x*0.42*s,0.048,BRASS,1.0)
+		_bar(out,corner,corner-face.basis.y*0.42*s,0.048,BRASS,1.0)
+
+
+## Both endpoints are fixed at release. The floor chalk and the
+## projectile agree even if the wizard moves or the board recoils.
+static func _lane(a: Creature, out: Array) -> void:
+	var m := a.memory
+	var origin: Vector3 = m.origin
+	var target: Vector3 = m.target
+	var axis := origin.direction_to(target).slide(U).normalized()
+	if axis.is_zero_approx():
+		return
+	var side := axis.cross(U)
+	var start := origin.slide(U)+U*0.055
+	var end := target.slide(U)+U*0.055
+	var length := start.distance_to(end)
+	for s: float in [-1.0,1.0]:
+		var edge := side*0.52*s
+		_bar(out,start+edge,end+edge+axis*0.7,0.047,ROSE,1.43)
+		_bar(out,end+edge-axis*0.52,end-edge+axis*0.52,0.078,CHALK,1.8)
+	for i in 6:
+		var tip := start+axis*length*(i+fposmod(a.age*2.5,1.0))/6.0
+		for s: float in [-1.0,1.0]:
+			_bar(out,tip,tip-axis*0.29+side*0.22*s,0.049,ROSE,1.61)
+	for i in 18:
+		var p := origin.lerp(target,(i+fposmod(a.age*5.0,1.0))/18.0)
+		_box(out,p,Vector3.ONE*0.059,ROSE,1.76)
+
+
 static func _lesson(a: Creature, tr: Transform3D, out: Array) -> void:
 	var m := a.memory
 	var t := a.age
@@ -228,7 +277,12 @@ static func _lesson(a: Creature, tr: Transform3D, out: Array) -> void:
 				_bar(out,face*Vector3(-0.75,0.0,0.0),face*Vector3(-0.41,-0.48,0.0),0.16,MINT,1.6)
 				_bar(out,face*Vector3(-0.41,-0.48,0.0),face*Vector3(0.76,0.6,0.0),0.16,MINT,1.6)
 			else:
-				_glyph(out,face,school,2.70,f,color,t,m.memory_mode or side)
+				if m.move=="last_chalk":
+					_glyph(out,m.reply_face,school,2.70,1.0,ROSE,t,m.memory_mode or side)
+				else:
+					_glyph(out,face,school,2.70,f,color,t,m.memory_mode or side)
+					if side:
+						_ribbon(a,out,face,school,f)
 	for n in 30:
 		var passed := (n+0.5)/30.0<f
 		_box(out,surface*Vector3(0.091*(n-14.5),1.48,0.0),Vector3(0.070,0.051,0.04),COPPER if passed else BRASS,0.8,tr.basis)
@@ -274,7 +328,9 @@ static func cells(a: Creature) -> Array:
 	var tr := board_basis(a)
 	var t := a.age
 	_slate(a,tr,out)
-	if m.move in ["lesson","red_correction"]:
+	if m.move in ["last_chalk","last_flight"]:
+		_lane(a,out)
+	if m.move in ["lesson","red_correction","last_chalk"]:
 		_lesson(a,tr,out)
 	var dt := t-float(m.flourish)
 	if dt<0.78:

@@ -31,6 +31,11 @@ func next(beat:int, d:CreatureDirector, _n:int, _elapsed:float) -> Dictionary:
 		29:
 			return _double(d,a)
 		33:
+			if m.move in ["last_chalk","last_flight"]:
+				# Move once across the locked shot, then hold position.
+				var side: Vector3 = m.origin.direction_to(m.target).cross(Vector3.UP).normalized()
+				var offset := absf((d.player()-m.target).dot(side))
+				return {"move":Vector2.RIGHT if offset<1.5 else Vector2.ZERO,"wait":0.14}
 			if m.move!="lesson":
 				return {"guard":d.caster.pool.mana>48.0, "wait":0.08}
 			return {"school":m.subject,"payload":m.payload, "size":0.25,"delay":0.18,

@@ -194,3 +194,94 @@ func test_three_real_lessons() -> void:
 		await get_tree().physics_frame
 	t.check(d.finished and d.victory and m.correct==3 and m.refund>0.0,"three real releases won")
 	await _close(d)
+
+
+func _wait_for_reply(a: Creature) -> void:
+	for frame in 480:
+		if not a.alive or a.memory.move not in ["last_chalk","last_flight"]:
+			break
+		await get_tree().physics_frame
+
+
+func test_story_exam_unanswered_glyph_hits_and_retries() -> void:
+	var d := await _open()
+	d.set_meta(&"story_beat",Lecturer.STORY_BEAT)
+	var a := d.active[0]
+	var m := a.memory
+	m.stage = 2
+	m.correct = 2
+	Lecturer._lesson(a)
+	var school: String = m.alternate
+	var first := _release(a,m.subject)
+	d._dispatch(first)
+	if not t.check(m.move=="last_chalk" and m.stage==2 and m.lesson==school,"last mark waits for the unclaimed spell"):
+		await _close(d)
+		return
+	t.check(a.telegraph>=1.0 and m.target.is_equal_approx(d.player()),"readable fixed warning")
+	var tiles := Lecturer.Art.cells(a)
+	t.check(tiles.size()>220 and tiles.size()<1300,"the warning fits the existing chalk batch")
+	var origin: Vector3 = m.origin
+	var target: Vector3 = m.target
+	for frame in 270:
+		if m.move!="last_chalk":
+			break
+		await get_tree().physics_frame
+	if t.check(m.move=="last_flight" and m.has("reply"),"actual flight before victory"):
+		t.check(m.reply.school==school and m.reply.v.normalized().dot(origin.direction_to(target))>0.999,"the second glyph flew down the marked line")
+		t.check(m.reply.power<0.82,"lighter than the penalty for no answer")
+	await _wait_for_reply(a)
+	t.check(not d.finished and m.stage==2 and m.correct==2 and m.retry_exam,"standing still retains only the earlier marks")
+	for frame in 310:
+		if d.finished or m.move=="lesson":
+			break
+		await get_tree().physics_frame
+	t.check(m.move=="lesson" and m.phase=="examination" and m.claimed.is_empty(),"retry only the exam")
+	await _close(d)
+
+
+func test_story_exam_ward_blocks_the_slate() -> void:
+	var d := await _open()
+	d.set_meta(&"story_beat",Lecturer.STORY_BEAT)
+	var a := d.active[0]
+	var m := a.memory
+	m.stage = 2
+	m.correct = 2
+	Lecturer._lesson(a)
+	_aim(d,Lecturer.aim(a))
+	d._dispatch(_release(a,m.alternate))
+	t.check(m.move=="last_chalk" and m.lesson==m.subject,"taking the airborne glyph leaves the board")
+	d.guard_button = MOUSE_BUTTON_RIGHT
+	var durability := d.ward_strength
+	await _wait_for_reply(a)
+	t.check(d.ward_strength<durability,"frontal Ward actually intercepted the bolt")
+	t.check(d.finished and d.victory and m.stage==3 and m.correct==3,"Ward earns exactly the final mark")
+	await _close(d)
+
+
+func test_story_copies_keep_the_teacher_readable() -> void:
+	var d := await _open()
+	d.set_meta(&"story_beat",Lecturer.STORY_BEAT)
+	var a := d.active[0]
+	var m := a.memory
+	for symbols: Array in [["M"],["wave","square"]]:
+		d.guard_button = MOUSE_BUTTON_RIGHT
+		for frame in 930:
+			if d.finished or m.move=="lesson":
+				break
+			await get_tree().physics_frame
+		d.guard_button = 0
+		await get_tree().physics_frame
+		if m.move!="lesson" or not await _draw(d,a,symbols):
+			break
+	d.guard_button = MOUSE_BUTTON_RIGHT
+	for frame in 930:
+		if d.finished or m.move=="lesson":
+			break
+		await get_tree().physics_frame
+	t.check(m.phase=="examination" and m.stage==2,"exam reached through the live wand")
+	for part: String in ["mantle","head","mortarboard","beard"]:
+		var count := int(a._stock.get(part,0))
+		t.check(count>0 and int(a._remaining.get(part,0))>=ceili(count*0.75),"copied blows keep "+part)
+	a.last_spell_id = 0
+	t.check(not a._quest_parts().has("head"),"ordinary physical blows retain normal damage")
+	await _close(d)

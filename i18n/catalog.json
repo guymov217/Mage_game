@@ -2583,5 +2583,17 @@
  ],
  "Draw M. Go up a little, bend right, then pull down and release. Walk to the brazier.": [
   "scripts/creatures/trial_view.gd"
+ ],
+ "Fire one glyph at the teacher. Dodge the other.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Step off the red line or hold Ward!": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Hit! Retry the last glyph.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Fire Nova hits nearby drops. Release when they get close.": [
+  "scripts/creatures/trial_view.gd"
  ]
 }

@@ -80,14 +80,15 @@ func hostile(a: Creature, school: String, at: Vector3, power: float) -> void:
 
 
 func hostile_from(a: Creature, origin: Vector3, school: String, at: Vector3, power: float = 1.0,
-		payload: String = "") -> void:
+		payload: String = "") -> Dictionary:
 	if not is_instance_valid(a) or not a.alive:
-		return
+		return {}
 	var direction := origin.direction_to(at)
 	if direction.is_zero_approx():
 		direction = Vector3.FORWARD
 	_shot(origin, direction * float(_cfg.hostile_speed), float(_cfg.hostile_radius),
 			school, power, null, _parts(a), 0.0, true, payload)
+	return _shots.back()
 
 
 func event_for(spell_id: int) -> CastEvent:
@@ -390,7 +391,7 @@ func _travel(s: Dictionary, dt: float) -> bool:
 		if enemy and body.fighter == director.wizard.f:
 			if fx:
 				fx.strike(p, face, "body", body)
-			_strike_wizard(start, s.school, s.power, s.payload, hit, v, spec)
+			s.landed = _strike_wizard(start, s.school, s.power, s.payload, hit, v, spec)
 		elif enemy and body.fighter is Creature:
 			# A stray hostile shot hits the creature in its way like any spell would.
 			if fx:
@@ -483,12 +484,12 @@ func _cover(body, at: Vector3, direction: Vector3, school: String, power: float)
 ## matter never passes through or vanishes: a shard or small stone lodges in the struck part,
 ## a great chunk (or anything the Ward stops) bounces off in pieces, and fluids splash.
 func _strike_wizard(origin: Vector3, school: String, power: float, payload: String, hit: Dictionary,
-		velocity: Vector3, spec: SpellSpec) -> void:
+		velocity: Vector3, spec: SpellSpec) -> bool:
 	var landed: bool = director.strike_at(origin, school, power, payload, null, hit, velocity, spec)
 	if landed and school == "water" and not director.active.is_empty() and director.active[0].memory.has("vault"):
 		director.disrupt("ink",2.0,0.14)
 	if not hit.has("position"):
-		return
+		return landed
 	var p: Vector3 = hit.position
 	var travel := velocity if not velocity.is_zero_approx() else p - origin
 	var normal: Vector3 = hit.get("normal", Vector3.ZERO)
@@ -504,6 +505,7 @@ func _strike_wizard(origin: Vector3, school: String, power: float, payload: Stri
 			_lodge_wizard(part, p, school, kg)
 	elif school in FLUID:
 		_scatter(school, p, normal)
+	return landed
 
 
 ## A hostile shot that meets another creature instead of the wizard hits it as matter does.

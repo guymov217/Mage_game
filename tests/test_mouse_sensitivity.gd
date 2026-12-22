@@ -82,6 +82,38 @@ func test_menu_focus_live_apply_and_reload() -> void:
 	Physique.forced = ""
 
 
+func test_pointer_uses_the_printed_direction() -> void:
+	var saved: Variant = Save.get_value("settings",{})
+	var place: Variant = Save.get_value("hub_place","")
+	Save.set_value("settings",{"mouse_draw_pct":125,"mouse_aim_pct":125})
+	var s := AcademySession.start(self,true)
+	await frames(2)
+	s.open_pause("settings",Mouse.DRAW)
+	for previous in [true,false]:
+		await frames(3)
+		var b := get_viewport().gui_get_focus_owner() as Button
+		if not t.check(b!=null and s.ui.focused_id()==Mouse.DRAW,"active pen row"):
+			break
+		var font := b.get_theme_font("font")
+		var px := b.get_theme_font_size("font_size")
+		var idx := b.text.rfind("<" if previous else ">")
+		var x := font.get_string_size(b.text.left(idx+1),HORIZONTAL_ALIGNMENT_LEFT,-1,px).x-0.20*px
+		for pressed in [true,false]:
+			var click := _click_event(MOUSE_BUTTON_LEFT,pressed)
+			click.position=b.global_position+Vector2(x,b.size.y*0.5)
+			click.global_position=click.position
+			get_viewport().push_input(click,true)
+		var prefs: Dictionary = Save.get_value("settings",{})
+		t.eq(prefs.get(Mouse.DRAW),100 if previous else 125,"pointer on printed chevron changes in that direction once")
+		t.eq(prefs.get(Mouse.AIM),125,"aim is independent")
+	s.close_pause()
+	s.queue_free()
+	await frames(3)
+	Save.set_value("settings",saved)
+	Save.set_value("hub_place",place)
+	Physique.forced=""
+
+
 func test_local_camera_draw_and_virtual_units() -> void:
 	var c := court()
 	await frames(45)

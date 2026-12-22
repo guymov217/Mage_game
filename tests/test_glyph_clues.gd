@@ -5,6 +5,46 @@ const Coach := preload("res://scripts/creatures/trial_view.gd")
 const Storm := preload("res://scripts/creatures/storm_boss.gd")
 
 
+func test_first_swarm_announces_a_wave_before_merging() -> void:
+	var d := CreatureDirector.open(self,CreatureDirector.index_of("ink_drops"),true)
+	d.set_meta("course_step",2)
+	d.set_meta("story_beat",1)
+	d.caster.draw_then_aim = true
+	d.yard.caster.frame_clock = true
+	d.yard.magister.frame_clock = true
+	var view := Coach.new()
+	view.d = d
+	await frames(6)
+	t.check(view._choose_lesson().get("nova",false),"teach the wave on approach")
+	t.eq(view.result_action(true,2,34),"","Enter appears only when usable")
+	var line := GlyphShapes.build(d.glyph("fire"))
+	var box := Rect2(line[0],Vector2.ZERO)
+	for p in line:
+		box = box.expand(p)
+	for i in line.size():
+		line[i]=(line[i]-box.get_center())*42.0/maxf(box.size.x,box.size.y)
+	var ring := Coach.nova_ring(line[-1])
+	var pen := d.yard.caster
+	pen.begin(pen.wand_hand())
+	var start := pen.pen
+	var unit := get_viewport().get_visible_rect().size.y*0.22/42.0
+	while pen.drawing and pen.stroke_time()<Coach.NOVA_RELEASE:
+		await get_tree().physics_frame
+		if pen.drawing:
+			pen.pen_to(start + (Coach.nova_nib(line,ring,pen.stroke_time())-line[0])*unit)
+	pen.release()
+	await frames(12)
+	t.check(d.last_cast!=null and d.last_cast.spec.subject=="fire" and d.last_cast.spec.form=="nova" and not pen.charged(),"the animated pen releases a Fire Nova")
+	d.finished=true
+	d.victory=true
+	t.check(view._end_age<0.0 and view.result_action(true,2,34).ends_with(view.word("Next")),"first frame before the result panel")
+	d.victory=false
+	t.check(view.result_action(true,2,34).ends_with(view.word("Retry")),"failure offers a retry")
+	view.free()
+	d.yard.queue_free()
+	await frames(2)
+
+
 func test_blades_diagram_fires_a_real_ribbon_cut() -> void:
 	var d := CreatureDirector.open(self, CreatureDirector.index_of("rune_snake"), true, false, AcademySession.saved_look(), "seal")
 	d.caster.draw_then_aim = true

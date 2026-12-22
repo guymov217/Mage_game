@@ -305,11 +305,24 @@ func open_pause(list: Array, which := "main", heading := "", focus_id := "") -> 
 		first.grab_focus()
 
 
-## A click or the usual accept button advances one step. Keyboard and
-## d-pad users can also move either way without cycling the entire range.
+## Measure the localized line at its actual fitted font size. Keep the
+## label and the value as "advance", but respect a press on the left
+## chevron. The Button is still responsible for cancelling a drag out.
+static func previous_arrow(button: Button) -> float:
+	var font := button.get_theme_font("font")
+	var px := button.get_theme_font_size("font_size")
+	var before := button.text.left(button.text.rfind("<"))
+	return font.get_string_size(before,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x + 0.5 * font.get_string_size("<",HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+
+
 func _percent_input(event: InputEvent, button: Button, id: String) -> void:
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
+		var dx := absf(event.position.x-previous_arrow(button))
+		button.set_meta("previous_step",dx <= 0.51*button.get_theme_font_size("font_size"))
+		return
 	if not (event is InputEventKey or event is InputEventJoypadButton):
 		return
+	button.set_meta("previous_step",false)
 	var previous := event.is_action_pressed("ui_left")
 	if previous or event.is_action_pressed("ui_right"):
 		button.accept_event()
@@ -342,7 +355,11 @@ func _menu_button(label: String, id: String, w: float, percent := -1) -> Button:
 	line.border_width_bottom = maxi(2, int(2.5 * k()))
 	b.add_theme_stylebox_override("focus", line)
 	b.mouse_entered.connect(b.grab_focus)
-	b.pressed.connect(func() -> void: pause_action.emit(id))
+	b.pressed.connect(func() -> void:
+		var go_back := bool(b.get_meta("previous_step",false))
+		if go_back:
+			b.remove_meta("previous_step")
+		pause_action.emit("previous:"+id if go_back else id))
 	b.set_meta("id", id)
 	return b
 
