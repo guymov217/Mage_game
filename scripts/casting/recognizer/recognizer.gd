@@ -57,6 +57,7 @@ const LOOP_KEEP_MARGIN := 0.02
 const CLOSED_END_FRAC := 0.12    ## a part whose end is this close to its start (x its bbox diagonal) is closed
 const NOVA_CLEARANCE := 0.85     ## a nova loop keeps this x the glyph's half-diagonal from the glyph's centre
 const NOVA_MAX_SWEEP := 420.0    ## how far back (degrees) a nova loop may overlap itself
+const SETTLE_FRAC := 0.03        ## a tiny movement after a hold cannot make a new glyph
 const TAIL_BEND_SPAN := 0.15     ## a tail's inner corner is measured over chords of this share of its length
 const CLOSING_STRAIGHT := 0.9     ## a tail that runs this straight (chord / length) back to the glyph's start closes it
 const OUTSIDE_FRAC := 0.7        ## a point this far out (x the farthest point's distance from the centre) is outside
@@ -413,7 +414,8 @@ func recognize(stroke: Stroke, opts: Dictionary = {}) -> RecognitionResult:
 		max_diag = maxf(max_diag, _bbox(gp).size.length())
 	var size_diag := max_diag
 	if res.ending == "nova":
-		size_diag = maxf(size_diag, _bbox(f.path(int(lr[0]), int(lr[1]))["pts"]).size.length())
+		# A charge stop ends the glyph, not the enclosing ring.
+		size_diag = maxf(size_diag, _bbox(f.path(int(lr[0]), f.last_k)["pts"]).size.length())
 	res.size_ratio = size_diag / f.h
 	res.size_class = RecognitionResult.Size.SMALL if res.size_ratio < _size_small else (RecognitionResult.Size.MEDIUM if res.size_ratio <= _size_medium else RecognitionResult.Size.LARGE)
 	res.speed = f.mean_speed(f.first_k, f.last_k)
@@ -593,6 +595,11 @@ func _final_with_charge(f: StrokeFeatures, k0: int, k1: int, stop: Dictionary, s
 	var tpts: PackedVector2Array = tp["pts"]
 	var gbox := _bbox(gpts)
 	var cl := _classify_tail(tpts, gpts, gbox, stroke.caster_screen)
+	# Nova has its own loop test outside _classify_tail. Keep the confirmed long stop,
+	# and require the same clearance as an ordinary Nova around this final glyph.
+	if cl.is_empty() and float(tp["len"]) >= SETTLE_FRAC * stroke.screen_height() \
+			and _held_nova(tpts, gpts) and _clears(tpts, gbox):
+		cl = {"ending": "nova", "p": 1.0}
 	# what follows the stop is not a flick (a settle of the hand, too short or too crooked to be an ending): the glyph
 	# was released on itself, a Burst, and the stop is its charge
 	var ending: String = cl.get("ending", "burst")
@@ -1102,11 +1109,17 @@ func _is_tail_only(after: Dictionary, before: Dictionary, stroke: Stroke) -> boo
 	if tpts.size() < 2 or gpts.size() < 2:
 		return tpts.size() < 2
 	var gbox := _bbox(gpts)
-	if float(after["len"]) < 0.03 * stroke.screen_height():
+	if float(after["len"]) < SETTLE_FRAC * stroke.screen_height():
 		return true
 	if not _classify_tail(tpts, gpts, gbox, stroke.caster_screen).is_empty():
 		return true
-	# a closing loop around the glyph (nova)
+	return _held_nova(tpts, gpts)
+
+
+## A closing loop around the glyph, joined across a long hold.
+func _held_nova(tpts: PackedVector2Array, gpts: PackedVector2Array) -> bool:
+	if tpts.size() < 3 or gpts.size() < 2:
+		return false
 	var both := gpts.duplicate()
 	both.append_array(tpts)
 	var cum := PackedFloat32Array()
@@ -1116,7 +1129,17 @@ func _is_tail_only(after: Dictionary, before: Dictionary, stroke: Stroke) -> boo
 			acc += both[k].distance_to(both[k - 1])
 		cum.append(acc)
 	var nv := _nova_cut(both, cum, acc)
-	return not nv.is_empty() and int(nv[nv.size() - 1]) <= gpts.size() + 2 and _encloses(tpts, gpts)
+	if nv.is_empty() or not _encloses(tpts, gpts):
+		return false
+	if int(nv[-1]) <= gpts.size() + 2:
+		return true
+	# The last candidate can be the midpoint of two cuts on an overlapping ring.
+	# The hand can also travel out to the rim after the pause. Accept a candidate
+	# in the same leading fifth allowed by _clears only when the tail itself
+	# completes a turn. Never borrow rotation from the preceding glyph.
+	if int(nv.min()) > gpts.size() + tpts.size() / 5:
+		return false
+	return _final_loop(tpts, NOVA_FINAL_LOOP_DEG) >= 0 and _clears(tpts, _bbox(gpts))
 
 
 # =====================================================================================================================
@@ -1146,7 +1169,18 @@ func _classify_tail(tail: PackedVector2Array, glyph: PackedVector2Array, gbox: R
 			return teth
 	var straight := chord.length() / arc
 	# hook: out along the first direction, then back (imbue)
+	var min_out := 0.08 * gdiag
 	var d0 := (tail[mini(tail.size() - 1, maxi(2, tail.size() / 5))] - tail[0])
+	# After a long hold the speed window can include repeated still positions
+	# at the front of a fast hook. Only recover a missing initial direction.
+	# Use the first point far enough out to form its short leg, keeping the
+	# original stroke, turn, two straight legs and projected caster aim below.
+	if cue.is_empty() and d0.length() <= 1e-6:
+		for k in range(1, tail.size() - 2):
+			var reach := tail[k] - tail[0]
+			if reach.length() >= min_out:
+				d0 = reach
+				break
 	if d0.length() > 1e-6:
 		var apex := 0
 		var best := -INF
@@ -1165,7 +1199,7 @@ func _classify_tail(tail: PackedVector2Array, glyph: PackedVector2Array, gbox: R
 			# and a hook is a mark after the glyph, never as big as the glyph: a second glyph after a comma (a horseshoe, a
 			# C) or a Z's diagonal and last bar are not hooks
 			var small := _bbox(tail).size.length() <= _imbue_size * gdiag
-			if small and legs_straight and turn >= _imbue_turn and b_vec.length() >= _tail_min * gdiag * 0.8 and a_vec.length() >= 0.08 * gdiag:
+			if small and legs_straight and turn >= _imbue_turn and b_vec.length() >= _tail_min * gdiag * 0.8 and a_vec.length() >= min_out:
 				var to_caster := caster - tail[apex]
 				var aim := rad_to_deg(absf(b_vec.angle_to(to_caster)))
 				if aim <= _imbue_aim:

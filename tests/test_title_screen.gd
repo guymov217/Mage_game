@@ -184,6 +184,81 @@ func test_the_menu_by_keyboard_and_gamepad() -> void:
 	await _done(s)
 
 
+func _check_underlines(title: TitleScreen) -> void:
+	for i in title.items.size():
+		var item := title.items[i][1] as Control
+		var label := item.get_child(0) as Label
+		var line := item.get_child(1) as ColorRect
+		var active := i == title.focus and title.mode == "title"
+		var width := label.get_minimum_size().x if active else 0.0
+		t.check(is_equal_approx(line.size.x, width) and (item.get_child(2) as Polygon2D).visible == active,
+				"the underline and diamond agree immediately on " + String(item.name))
+
+
+func test_saved_still_title_keeps_the_language_picker_and_stick_live() -> void:
+	var before: Variant = Save.get_value("settings", {})
+	Save.set_value("settings", {"language": "en", "camera_motion": "off"})
+	var s := _session("boot")
+	await _steps(5)
+	var title := s.title
+	title.set_process(false)
+	var first := title.cam.global_transform
+	title._process(Tuning.f("title.loop_s") * 0.5)
+	t.check(title.mode == "language" and title.cam.global_transform == first and title.dip.color.a == 0.0,
+			"saved choice holds the academy behind the 16 languages")
+	await _key(KEY_ENTER)
+	t.check(title.mode == "title" and title.logo.visible and title.logo.reveal_t < 0.0,
+			"keyboard confirm shows the whole title immediately")
+	var stick := InputEventJoypadMotion.new()
+	stick.axis = JOY_AXIS_LEFT_Y
+	stick.axis_value = 1.0
+	title.handle_input(stick)
+	t.eq(title.focused_id(), "settings", "the stick moves from Start to Settings")
+	_check_underlines(title)
+	title._process(0.4)
+	title.handle_input(stick)
+	t.eq(title.focused_id(), "quit", "holding the camera still leaves repeat timing intact")
+	_check_underlines(title)
+	t.eq(title.cam.global_transform, first, "the camera stays put after choosing a language")
+	Save.set_value("settings", before)
+	await _done(s)
+
+
+func test_live_title_motion_change_clears_the_cut_and_stale_focus() -> void:
+	var before: Variant = Save.get_value("settings", {})
+	Save.set_value("settings", {"camera_motion": "normal"})
+	var s := _session("title")
+	await _steps(5)
+	var title := s.title
+	title.set_process(false)
+	title.set_focus(2, false)
+	var old := title._underline
+	title.set_focus(1, false)
+	t.check(old != null and not old.is_valid(), "quick focus changes cancel the old line")
+	var per := Tuning.f("title.loop_s") / float(TitleScreen.SHOTS.size())
+	title._process(per - title.t + 0.05)
+	t.check(title.dip.color.a > 0.0, "normal motion reaches a real camera cut")
+	var held := title.cam.global_transform
+	await _pad(JOY_BUTTON_A)
+	t.check(title.mode == "settings" and s.ui.paused, "open Settings from the title")
+	for mode in ["reduced", "off"]:
+		s._on_pause("motion")
+		t.eq(Save.get_value("settings", {}).camera_motion, mode, "Settings cycles to " + mode)
+		title._process(per + 1.0)
+		t.check(title.cam.global_transform == held and title.dip.color.a == 0.0, "no pan, cut or dark veil in " + mode)
+		_check_underlines(title)
+	s._on_pause("motion")
+	title._process(0.02)
+	t.check(is_zero_approx(title.dip.color.a), "normal motion resumes clear of the interrupted cut")
+	title._process(2.0)
+	t.check(title.cam.global_position.distance_to(held.origin) > 0.01, "the camera resumes on the same title")
+	await _pad(JOY_BUTTON_B)
+	t.eq(title.focused_id(), "settings", "return keeps focus on Settings")
+	_check_underlines(title)
+	Save.set_value("settings", before)
+	await _done(s)
+
+
 func test_language_settings_fit_and_follow_the_active_language() -> void:
 	var before: Variant = Save.get_value("settings", {})
 	Save.set_value("settings", {"language":"th", "swap_buttons":true})

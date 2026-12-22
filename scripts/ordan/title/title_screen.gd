@@ -42,6 +42,8 @@ var lang_focus := 0
 var t := 0.0
 var _pad_repeat := 0.0
 var _lang_cols := 4
+var _still := false
+var _underline: Tween
 
 
 static func make(session_: Node, hub_: AcademyHub, first_run_: bool, language_first: bool) -> TitleScreen:
@@ -71,10 +73,32 @@ func _ready() -> void:
 	layer.layer = 15
 	add_child(layer)
 	_build()
+	add_to_group(&"ordan_motion_preferences")
+	var prefs: Variant = Save.get_value("settings", {})
+	if prefs is Dictionary:
+		set_motion_preference(str(prefs.get("camera_motion", "normal")))
 	if not headless:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	if mode == "title":
+	if mode == "title" and not _still:
 		logo.reveal()
+
+
+## Hold the current view through Settings and the language grid. A switch during a cut
+## must not leave the words behind a dimming veil or replay that dip when motion returns.
+func set_motion_preference(choice: String) -> void:
+	var still := choice in ["reduced", "off"]
+	if still == _still:
+		return
+	_still = still
+	if _still:
+		dip.color.a = 0.0
+		logo.skip_reveal()
+		_show_focus(false)
+	else:
+		var per := Tuning.f("title.loop_s") / float(SHOTS.size())
+		var half := Tuning.f("title.dip_s") * 0.5
+		var elapsed := fposmod(t, per)
+		t += clampf(elapsed, half, per - half) - elapsed
 
 
 func vsize() -> Vector2:
@@ -218,6 +242,9 @@ func set_focus(i: int, sound := true) -> void:
 
 
 func _show_focus(animate: bool) -> void:
+	# Rapid navigation can leave an old underline growing under the wrong choice.
+	if _underline != null and _underline.is_valid():
+		_underline.kill()
 	for i in items.size():
 		var item: Control = items[i][1]
 		var l: Label = item.get_child(0)
@@ -228,12 +255,12 @@ func _show_focus(animate: bool) -> void:
 		dia.visible = on
 		var w := l.get_minimum_size().x
 		var target_w := w if on else 0.0
-		if animate and on:
+		if animate and on and not _still:
 			line.size.x = 0.0
 			line.position.x = w * 0.5
-			var tw := line.create_tween().set_parallel(true)
-			tw.tween_property(line, "size:x", target_w, 0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-			tw.tween_property(line, "position:x", 0.0, 0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			_underline = line.create_tween().set_parallel(true)
+			_underline.tween_property(line, "size:x", target_w, 0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			_underline.tween_property(line, "position:x", 0.0, 0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		else:
 			line.size.x = target_w
 			line.position.x = (w - target_w) * 0.5
@@ -277,7 +304,8 @@ func settings_opened() -> void:
 func show_title() -> void:
 	mode = "title"
 	_build()
-	logo.reveal()
+	if not _still:
+		logo.reveal()
 
 
 # ================================================================================================ the language pick (1.2)
@@ -473,9 +501,10 @@ func _place_cam(time: float) -> void:
 
 
 func _process(dt: float) -> void:
-	t += dt
 	_pad_repeat = maxf(0.0, _pad_repeat - dt)
-	_place_cam(t)
+	if not _still:
+		t += dt
+		_place_cam(t)
 	if root != null and root.size != vsize():
 		_build()
 
