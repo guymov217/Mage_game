@@ -82,6 +82,19 @@ func _launch(at: Vector3, dir: Vector3, speed: float, amount: float) -> void:
 	if shot == null:
 		_end("lost")
 		return
+	if stage == "back":
+		# The sweep follows the voxel box, which can project past the
+		# nominal radius. Start outside the same wall even on an oblique hit.
+		var normal: Vector3 = wall.normal
+		var extent := SolidPieces.reach(shot, normal)
+		var gap := (extent + 0.005) / maxf(normal.dot(dir), 0.01)
+		var extra := maxf(0.0, gap - float(cfg.clear_m))
+		if extra >= at.distance_to(origin):
+			_end("close")
+			return
+		shot.pos += dir * extra
+		shot.prev = shot.pos
+		reach -= extra
 	# SpellPhysics sets a material-dependent ceiling on each spawn.
 	# Tighten each of the two sweeps independently to its paid share.
 	duel.court.solid.set_cast_cap(fired.cast, amount)

@@ -2681,5 +2681,8 @@
  ],
  "A water jet that flashes into steam along its whole line.": [
   "scripts/ordan/book/grimoire.gd"
+ ],
+ "Optional duel": [
+  "scripts/ordan/hub/chapter_duel.gd"
  ]
 }

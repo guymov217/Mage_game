@@ -2,6 +2,7 @@ extends "res://tests/duel_a_kit.gd"
 const Queue = preload("res://scripts/duel/league/match_queue.gd")
 const Kit = preload("res://tests/duel_c_kit.gd")
 const Server = preload("res://scripts/duel/league/league_server.gd")
+const Client = preload("res://scripts/duel/league/league_client.gd")
 
 
 func _profile(games: int, rating := 1500.0) -> Dictionary:
@@ -82,6 +83,104 @@ class Mailbox extends RefCounted:
 	var inbox := []
 	func send_to(peer: int, kind: String, data: Dictionary, _reliable := true) -> void:
 		inbox.append([peer, kind, data.duplicate(true)])
+
+
+class GuestMail extends RefCounted:
+	var ping_ms := 0.0
+	var requests := []
+	func send_host(_kind: String, data: Dictionary, _reliable := true) -> void:
+		requests.append(data.op)
+
+
+func test_only_regular_two_seat_league_clients_record() -> void:
+	var client := Client.new()
+	t.check(not client._record_duel(), "a client without a results surface has no archive")
+	client.view = CanvasLayer.new()
+	t.check(client._record_duel(), "ordinary duel with a local results screen")
+	for key in ["ranked", "party", "teams", "doubles", "coop", "open_arena", "evaluate_maps"]:
+		client.set(key, true)
+		t.check(not client._record_duel(), "%s is outside the local league archive" % key)
+		client.set(key, false)
+	client.players = 4
+	t.check(not client._record_duel(), "two seats only")
+	client.players = 2
+	client._cup.room = "cup"
+	t.check(not client._record_duel(), "cup results stay in the bracket")
+	client._cup.room = ""
+	client._options = {"probe": true}
+	t.check(not client._record_duel(), "probes use the original return path")
+	client.view.free()
+	client.free()
+
+
+func test_league_review_needs_the_saved_result_and_returns_once() -> void:
+	var client := Client.new()
+	add_child(client)
+	var mail := GuestMail.new()
+	client.net = mail
+	client.view = Client.View.open(client)
+	client.view.join_requested.connect(client.join)
+	client._options = {"seed": 7}
+	client._names = ["A", "B"]
+	client._session = 5
+	client._ready_round = 1
+	client._old_accumulated = Input.use_accumulated_input
+	client.local_seat = 1
+	client.state = "build"
+	client._start()
+	var m := client.m
+	m.opts.max_rounds = 1
+	m.opts.headless = true
+	client.commands = Client.Commands.new()
+	client.pose = Client.Pose.new()
+	client.pose.freeze(m, 1)
+	# Two accepted poses then a reliable terminal pose. Host seat B wins.
+	var frame: Dictionary = client.pose.capture(m, 1)
+	var packet := {"op": "state", "session": 5, "round": 1, "frame": frame}
+	for i in 2:
+		frame.merge({"seq": i + 1, "phase": "fight", "clock": 0.1 * i}, true)
+		client._message("duel_out", packet, 1)
+	frame.merge({"seq": 3, "phase": "match_over", "winner": 1, "score": [0, 1],
+		"last": {"round": 1, "winner_slot": 1, "loser_slot": 0, "cause": "ko", "score": [0, 1]}}, true)
+	client._message("duel_out", packet, 1)
+	t.check(client.state == "play" and m.phase == "match_over" and not m.has_node("DuelReview"), "wait for the ledger")
+	t.check(m.archive != null and m.archive.complete(1), "only received poses were needed")
+	var verdict := {"op": "result", "session": 5, "ranked": false, "party": false, "reason": "", "delta": 0.0,
+		"score": [1, 0], "won": 1, "profile": {"lesson": true, "eligible": false, "games": 1, "wins": 1,
+		"season": "test", "placements": 0, "rating": 1500.0, "rank": "Initiate"}}
+	# Allow only the finished court to display the ordinary controls headless.
+	m.opts.headless = false
+	client._message("duel_out", verdict, 2)
+	for bad: Dictionary in [{"session": 4}, {"profile": {}}, {"ranked": true}]:
+		client._message("duel_out", verdict.merged(bad, true), 1)
+	t.check(client.last_result.is_empty() and not m.has_node("DuelReview"), "old or invalid results cannot unlock a film")
+	for bad: Dictionary in [{"won": -2}, {"reason": "Opponent left"}, {"score": [0, 1]}, {"won": 0}]:
+		t.check(not client._reviewable(verdict.merged(bad, true)), "skip a cancelled, abandoned or conflicting verdict")
+	client._message("duel_out", verdict, 1)
+	var review: Variant = m.get_node_or_null("DuelReview/Review")
+	if t.check(client.state == "review" and is_instance_valid(review), "saved seat-relative win opens the picker"):
+		t.check(client.waiting and not client.view.visible and review._local == 1, "queue hidden and commands suspended")
+		review._act("play")
+		client.join(false)
+		client.forfeit()
+		client._leave_review(4)
+		client._message("duel_out", verdict.merged({"won": 0}, true), 1)
+		frame.seq = 4
+		client._message("duel_out", packet, 1)
+		client._physics_process(1.0)
+		t.check(client.state == "review" and client._seq == 3 and client.last_result.won == 1, "late packets have no effect")
+		review._act("back")
+		review._act("enter")
+		await get_tree().process_frame
+		await get_tree().process_frame
+		t.check(client.state == "result" and client.view.visible and client.view.state == "result", "ordinary league result restored")
+		t.check(client.m == null and not is_instance_valid(m) and client.profile.games == 1 and mail.requests.is_empty(), "released once without traffic")
+		client.view._join(false)
+		client._leave_review(5)
+		t.check(client.state == "joining" and mail.requests == ["join"], "only an explicit rematch requeues")
+	client.net = null
+	client.queue_free()
+	await Kit.steps(self, 3)
 
 
 func test_authority_ignores_claims_and_only_reveals_a_complete_pair() -> void:

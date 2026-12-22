@@ -32,6 +32,7 @@ var theme: ThemePlayer
 var _place_t := 0.0
 var _league_address := ""
 const Exam = preload("res://scripts/ordan/hub/exam_board.gd")
+const ChapterDuel := preload("res://scripts/ordan/hub/chapter_duel.gd")
 const Vision = preload("res://scripts/ordan/vision.gd")
 var class_guide: Control
 
@@ -497,7 +498,19 @@ func _to_duel(mode: String) -> void:
 
 func _enter_academy_duel(mode: String, challenge: Dictionary) -> void:
 	var online := mode == "ranked" and state == "hub" and not _league_address.is_empty()
-	if _busy or (not in_hub and state != "lab") or (not online and mode not in ["duel", "training"]):
+	if _busy:
+		return
+	var chapter := -1
+	if mode == "chapter":
+		if state != "course" or boot == "demo" or overlay != null or ui.paused or ui.book != null:
+			return
+		var trial: CreatureDirector = scene.trial
+		if not trial.finished or not trial.victory or not trial.has_meta("chapter_duel"):
+			return
+		chapter = trial.get_meta("chapter_duel")
+		challenge = ChapterDuel.options(chapter)
+		input.release_controls(trial.yard.caster)
+	elif (not in_hub and state != "lab") or (not online and mode not in ["duel", "training"]):
 		return
 	_busy = true
 	if online:
@@ -522,6 +535,8 @@ func _enter_academy_duel(mode: String, challenge: Dictionary) -> void:
 		"seed": int(Save.get_value("duel_matches_played", 0)) + 1}
 	options.merge(challenge, true)
 	var duel := DuelMatch.start(self, options)
+	if chapter >= 0:
+		duel.bot.brain = ChapterDuel.new(duel.bot.brain,chapter)
 	duel.process_mode = Node.PROCESS_MODE_PAUSABLE
 	duel.match_ended.connect(_on_match_ended.bind(duel))
 	scene = duel
@@ -580,7 +595,7 @@ func back_to_academy() -> void:
 	_busy = true
 	ui.close_pause()
 	await _leave_duel()
-	open_hub("court" if duel_mode in ["","rector"] else "dais_" + duel_mode)
+	open_hub("court" if duel_mode in ["","rector","chapter"] else "dais_" + duel_mode)
 	ui.reveal(Tuning.f("hub.fade_s"))
 	_busy = false
 
@@ -864,6 +879,11 @@ func enter_course(restart := false, review := -1, path := "") -> void:
 	scene=course
 	course.returned.connect(_leave_course)
 	course.rector_requested.connect(_start_exam)
+	if path in Courses.PATHS and boot != "demo":
+		course.chapter_duel_requested.connect(_to_duel.bind("chapter"))
+		if not _league_address.is_empty():
+			# An invitation only. The portal still requires a separate Use.
+			course.casual_hall_requested.connect(_leave_course.bind("dais_ranked"))
 	course.open_prepared()
 	move_child(input,-1)
 	move_child(ui,-1)
@@ -871,14 +891,14 @@ func enter_course(restart := false, review := -1, path := "") -> void:
 	_busy=false
 
 
-func _leave_course() -> void:
+func _leave_course(arrive := "court") -> void:
 	if _busy or state!="course":
 		return
 	_busy=true
 	await ui.cover("academy", Tuning.f("hub.fade_s"))
 	_drop_scene()
 	await get_tree().process_frame
-	open_hub("court")
+	open_hub(arrive)
 	await ui.reveal(Tuning.f("hub.fade_s")).finished
 	_busy=false
 

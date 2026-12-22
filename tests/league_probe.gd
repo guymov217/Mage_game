@@ -49,6 +49,11 @@ var lake_sent := 0
 var holes_at := -1.0
 var frame_count := 0
 var outcomes := []
+var review_only := false
+var review_step := 0
+var review_seat := -1
+var samples := []
+var original_result := {}
 
 
 func _isolated() -> bool:
@@ -64,12 +69,13 @@ func _isolated() -> bool:
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var i := args.find("--probe") + 2
-	if i < 2 or args.size() != i + 2 or args[i] not in ["server", "alice", "bob"]:
+	review_only = args.size() == i + 4 and args[i + 2] == "--review" and args[i + 3] == "--friend"
+	if i < 2 or (not review_only and args.size() != i + 2) or args[i] not in ["server", "alice", "bob"]:
 		_finish(false, "use tools/league_probe.py")
 		return
 	role = args[i]
 	var port := int(args[i + 1])
-	if port < 1024 or port > 65535 or not _isolated():
+	if port < 1024 or port > 65535 or not _isolated() or (review_only and Net.steam_ready):
 		_finish(false, "expected isolated headless test profiles")
 		return
 	var kind := "server" if role == "server" else "client"
@@ -86,7 +92,7 @@ func _ready() -> void:
 	deadline = Time.get_ticks_msec() + (460000 if role == "server" else 315000)
 	if role == "server":
 		ledger = "user://league_probe_%d.json" % OS.get_process_id()
-		if not actor.open_server({"probe": true, "port": port, "path": ledger}) or not _seed_players():
+		if not actor.open_server({"probe": not review_only, "port": port, "path": ledger, "loopback": true}) or not _seed_players():
 			_finish(false, "server setup")
 			return
 		print("LEAGUE_READY")
@@ -101,7 +107,15 @@ func _ready() -> void:
 			return
 		Save.set_value("league_server_" + server_id, handle)
 		Save.set_value("first_lesson_done", true)
-		actor.open_client({"probe": true, "port": port, "address": "127.0.0.1"})
+		if review_only:
+			# Install the same desktop ledger in a headless test process.
+			# Neither the network nor the match uses short probe rules.
+			actor._theme = ThemePlayer.make(actor)
+			actor.view = preload("res://scripts/duel/league/queue_view.gd").open(actor)
+			actor.view.join_requested.connect(actor.join)
+			actor.view.leave_requested.connect(actor._leave)
+			actor.received.connect(_terminal_pose)
+		actor.open_client({"probe": not review_only, "port": port, "address": "127.0.0.1"})
 
 
 func _seed_players() -> bool:
@@ -111,19 +125,20 @@ func _seed_players() -> bool:
 		return false
 	server_file.store_string(store.server_id)
 	server_file.close()
-	var dummy: String = store.issue()
-	if dummy.is_empty():
+	var seeds := 0 if review_only else 9
+	var dummy: String = "" if review_only else store.issue()
+	if not review_only and dummy.is_empty():
 		return false
 	for player: String in PLAYERS:
 		var handle: String = store.issue()
 		if handle.is_empty():
 			return false
 		handles.append(handle)
-		for i in 9:
+		for i in seeds:
 			if not store.settle("seed-%s-%d" % [player, i], [handle, dummy], 0, false):
 				return false
 		var p: Dictionary = store.profile(handle)
-		if p.games != 9 or p.wins != 9 or p.lesson or p.eligible:
+		if p.games != seeds or p.wins != seeds or p.lesson or p.eligible:
 			return false
 		var file := FileAccess.open(scratch.path_join(player + ".handle"), FileAccess.WRITE)
 		if file == null:
@@ -152,7 +167,7 @@ func _physics_process(_dt: float) -> void:
 
 
 func _server() -> void:
-	if played == 5 and FileAccess.file_exists(scratch.path_join("alice.done")) and FileAccess.file_exists(scratch.path_join("bob.done")):
+	if played == (1 if review_only else 5) and FileAccess.file_exists(scratch.path_join("alice.done")) and FileAccess.file_exists(scratch.path_join("bob.done")):
 		_verify_store()
 		return
 	var m: DuelMatch = actor.m
@@ -190,6 +205,8 @@ func _server() -> void:
 			var win: int = actor.ids.find(handles[played - 1])
 			round_decided = true
 			verdicts += 1
+			if review_only:
+				print("LEAGUE_REVIEW scripted verdict after both casts, round ", current_round)
 			m.court.rules.round_over.emit(win, 1 - win, "body")
 		elif m.clock > 15.0:
 			_finish(false, "missing ordinary releases " + str(released))
@@ -291,19 +308,20 @@ func _observe_party(m: DuelMatch) -> void:
 
 func _verify_store() -> void:
 	var saved: Variant = actor.store.get_script().new()
-	if not saved.open(ledger) or saved.server_id != actor.store.server_id or casts != [4, 4] or verdicts != 4:
+	var expected := 2 if review_only else 4
+	if not saved.open(ledger) or saved.server_id != actor.store.server_id or casts != [expected, expected] or verdicts != expected:
 		_finish(false, "server ledger or ordinary verdicts")
 		return
-	if lake_casts != [2, 2] or not refrozen:
+	if not review_only and (lake_casts != [2, 2] or not refrozen):
 		_finish(false, "lake releases or surface state")
 		return
-	if pulse_time < 0.0 or pulled.size() != 2:
+	if not review_only and (pulse_time < 0.0 or pulled.size() != 2):
 		_finish(false, "missing party pull")
 		return
 	var reports := {}
 	for i in 2:
 		var p: Dictionary = saved.profile(handles[i])
-		if not _profile_ok(p, PLAYERS[i], 5) or p != actor.store.profile(handles[i]) or p != party_before[PLAYERS[i]]:
+		if not _profile_ok(p, PLAYERS[i], played) or p != actor.store.profile(handles[i]) or (not review_only and p != party_before[PLAYERS[i]]):
 			_finish(false, "durable server profile")
 			return
 		reports[PLAYERS[i]] = _safe_profile(p)
@@ -312,6 +330,9 @@ func _verify_store() -> void:
 
 
 func _profile_ok(p: Dictionary, player: String, stage: int) -> bool:
+	if review_only:
+		return not p.is_empty() and p.lesson and not p.eligible and p.games == stage and p.wins == int(stage == 1 and player == "alice") \
+			and p.placements == 0 and p.rating == 1500.0 and p.rd == 350.0
 	var has_win := stage >= 2 or (stage == 1 and player == "alice")
 	var wins := 9 + int(has_win) + int(stage >= 3 and player == "alice")
 	if p.is_empty() or not p.lesson or p.eligible != has_win or p.wins != wins:
@@ -328,7 +349,73 @@ func _safe_profile(p: Dictionary) -> Dictionary:
 		"wins": p.wins, "season": p.season, "eligible": p.eligible}
 
 
+func _terminal_pose(frame: Dictionary) -> void:
+	if frame.get("phase") != "match_over":
+		return
+	# The replica has already finished. Only lift the headless UI guard
+	# here, before the next reliable packet. Production code must still
+	# validate the saved result and decide whether to open the review.
+	var m: DuelMatch = actor.m
+	if m.phase != "match_over" or m.rounds.size() != 2 or not m.headless() or m.has_node("DuelReview") \
+			or not actor.last_result.is_empty() or m.opts.get("probe", false) or not m.opts.get("replica", false):
+		_finish(false, "expected a finished replica before the saved result")
+		return
+	for bout: Dictionary in m.rounds:
+		if not bout.get("winner_slot") is int or bout.winner_slot != m.winner:
+			_finish(false, "round winner lost in transit")
+			return
+	m.opts.headless = false
+
+
+func _key(code: Key) -> void:
+	for pressed in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.pressed = pressed
+		get_viewport().push_input(event)
+
+
+func _review() -> void:
+	if review_step == 2:
+		return # The picker defers the callback until after the input event.
+	var m: DuelMatch = actor.m
+	var view: Variant = m.get_node_or_null("DuelReview/Review")
+	if not is_instance_valid(view) or actor.view.visible or not actor.waiting or view._local != actor.local_seat \
+			or m.archive == null or not m.archive.complete(2) or actor.last_result.is_empty():
+		_finish(false, "expected two complete rounds and an isolated picker")
+		return
+	if review_step == 0:
+		original_result = actor.last_result.duplicate(true)
+		review_seat = actor.local_seat
+		for reel: Dictionary in m.archive.reels:
+			samples.append(reel.frames.size())
+		_key(KEY_R)
+		if not view.reviewing or not view.stage.playing or view.stage.index != 0:
+			_finish(false, "first round did not start")
+			return
+		_key(KEY_TAB)
+		_key(KEY_1)
+		if view.stage.index != 1 or view.stage.camera != 0 or not view.stage.playing:
+			_finish(false, "second round or camera selection failed")
+			return
+		review_step = 1
+		return
+	if view.stage.clock <= 0.0:
+		return
+	var elapsed: float = view.stage.clock
+	_key(KEY_ESCAPE)
+	if view.reviewing or actor.state != "review" or actor.view.visible:
+		_finish(false, "Esc did not return to the picker")
+		return
+	print("LEAGUE_REVIEW ", role, " seat=", review_seat, " samples=", samples, " elapsed=", elapsed)
+	review_step = 2
+	_key(KEY_ENTER)
+
+
 func _client() -> void:
+	if review_only and actor.state == "review":
+		_review()
+		return
 	if actor.state == "result" and completed < played:
 		_result()
 		return
@@ -341,7 +428,9 @@ func _client() -> void:
 			_finish(false, "wrong lobby pools")
 			return
 		joined += 1
-		if joined == 5:
+		if review_only:
+			_key(KEY_1)
+		elif joined == 5:
 			party_before = actor.profile.duplicate(true)
 			actor.join(false, true)
 		else:
@@ -463,17 +552,29 @@ func _result() -> void:
 	outcomes.append(won)
 	completed = played
 	print("LEAGUE_VERDICT ", played, " ", won, " ", verdict.score, " delta ", verdict.delta)
-	if completed < 5:
+	if review_only:
+		if review_step != 2 or not actor.view.visible or actor.view.state != "result" or actor.m != null \
+				or actor.last_result != original_result or actor.profile != original_result.profile:
+			_finish(false, "missing review or changed verdict")
+			return
+		_key(KEY_ESCAPE)
+		if actor.view.state != "lobby" or actor.state != "result":
+			_finish(false, "could not return to the lobby without rejoining")
+			return
+	elif completed < 5:
 		join_at = Time.get_ticks_msec() + 550
 		return
-	# Keep the server alive until both clients have seen the party result.
+	# Keep the server alive until both clients have seen their final result.
 	var marker := FileAccess.open(scratch.path_join(role + ".done"), FileAccess.WRITE)
 	if marker == null:
 		_finish(false, "cannot acknowledge test completion")
 		return
 	marker.close()
-	_finish(true, "verified", {"profile": _safe_profile(actor.profile), "outcomes": outcomes,
-		"frames": frame_count, "casts": sent, "lake_casts": lake_sent})
+	var fields := {"profile": _safe_profile(actor.profile), "outcomes": outcomes,
+		"frames": frame_count, "casts": sent, "lake_casts": lake_sent}
+	if review_only:
+		fields.merge({"samples": samples, "seat": review_seat, "returned": true})
+	_finish(true, "verified", fields)
 
 
 func _finish(ok: bool, reason: String, fields := {}) -> void:

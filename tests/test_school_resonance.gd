@@ -30,9 +30,9 @@ func _room() -> DuelMatch:
 	return m
 
 
-func _draw(m: DuelMatch, order: Array) -> bool:
+func _draw(m: DuelMatch, order: Array, size := 0.23) -> bool:
 	var cs: Caster = m.casters[0]
-	var path := Pen.new(12).draw({"symbols":order, "ending":"bolt", "noise":0.0, "size":0.23,
+	var path := Pen.new(12).draw({"symbols":order, "ending":"bolt", "noise":0.0, "size":size,
 		"speed":1.2, "comma_s":0.55, "events":true})
 	await draw(m.court, path)
 	if not t.check(cs.charge != null, "charged " + str(order)):
@@ -77,6 +77,34 @@ func _launch(m: DuelMatch, bubble: bool, hits: Array) -> Pulse:
 			break
 	await Kit.steps(self, 3)
 	return pulse
+
+
+func test_echo_clears_the_whole_sweep_on_return() -> void:
+	await _check_return(0.39, RecognitionResult.Size.MEDIUM)
+	await _check_return(0.80, RecognitionResult.Size.LARGE)
+
+
+func _check_return(scale_factor: float, expected: int) -> void:
+	var m := await _room()
+	var wall := _wall(m, Vector3(6,1.25,-3.38), Vector3(3.3,2.5,0.12))
+	var cs: Caster = m.casters[0]
+	if await _draw(m, ["three_arcs", "hourglass"], scale_factor):
+		t.eq(cs.last_event.spec.size_class, expected, "paid size")
+		t.check(cs.fire({"point":m.wizard(1).f.torso.global_position}), "aim at chest")
+		var lab: Trial = m.court.get_node("PartyMagic").lab
+		var pulse := lab.resonance
+		if t.check(pulse != null, "live pulse"):
+			for i in 230:
+				await Kit.steps(self, 1)
+				if pulse.stage == "back" or pulse.stage.is_empty():
+					break
+			if t.check(pulse.stage == "back" and pulse.shot != null, "wall reflected the paid shot"):
+				var p := pulse.shot
+				var clearance := p.pos.z - (wall.global_position.z + 0.06)
+				t.check(clearance > SolidPieces.reach(p, Vector3.BACK), "the whole sweep starts clear of the wall")
+				await Kit.steps(self, 50)
+				t.eq(pulse.last.result, "returned", "the returning bolt reached the wizard")
+	await Kit.close(self, m)
 
 
 func test_the_original_reflector_controls_a_single_paid_return() -> void:

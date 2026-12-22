@@ -18,6 +18,8 @@ const KEY := "academy_trials_v1"
 const Parts := preload("res://scripts/duel/wand_parts.gd")
 signal returned
 signal rector_requested
+signal chapter_duel_requested
+signal casual_hall_requested
 var index := 0
 var trial: CreatureDirector
 var _changing := false
@@ -194,6 +196,13 @@ func _record(won: bool) -> void:
 		var next: int = beat+1-STARTS[chapter]
 		if next > bookmark(chapter):
 			Save.set_value(BOOK[chapter],next)
+		# Only the victory screen offers these exits. The existing bookmark
+		# already points beyond the chapter even if the player ignores both.
+		if mode in PATHS and next == pages(chapter) and is_instance_valid(trial):
+			if not chapter_duel_requested.get_connections().is_empty():
+				trial.set_meta("chapter_duel",chapter)
+			if chapter == 1 and not casual_hall_requested.get_connections().is_empty():
+				trial.set_meta("casual_hall",true)
 		if TASKS[beat] != "":
 			return
 	var slot := MASTER if expert else KEY
@@ -209,6 +218,12 @@ func press(key: Key) -> bool:
 	if key == KEY_ESCAPE:
 		_changing=true
 		returned.emit.call_deferred()
+	elif key == KEY_T and trial.has_meta("chapter_duel"):
+		_changing=true
+		chapter_duel_requested.emit.call_deferred()
+	elif key == KEY_P and trial.has_meta("casual_hall"):
+		_changing=true
+		casual_hall_requested.emit.call_deferred()
 	elif key==KEY_HOME or (key in [KEY_ENTER,KEY_KP_ENTER] and trial.finished):
 		_changing=true
 		if key!=KEY_HOME and trial.victory:

@@ -372,3 +372,5 @@ test_master_wings
 test_gate_beast
 test_master_final
 test_school_resonance
+test_chapter_duel
+test_alchemy_floor

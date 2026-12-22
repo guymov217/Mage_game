@@ -11,6 +11,9 @@ var duel: DuelMatch
 var _cfg: Dictionary
 var _patches: Array[Dictionary] = []
 var _riders := {}
+# Set only by a local school trial. A new floor masks the covered
+# contact points of a slick, keeping the uncovered lane intact.
+var floor_mask: Callable
 
 
 func _ready() -> void:
@@ -100,6 +103,8 @@ func _touches(p: Dictionary, feet: Array) -> bool:
 	var step := float(_cfg.step_m)
 	for foot: Vector3 in feet:
 		if absf(foot.y - start.y) > step:
+			continue
+		if floor_mask.is_valid() and floor_mask.call(foot):
 			continue
 		foot.y = start.y
 		var near := start if start == p.end else Geometry3D.get_closest_point_to_segment(foot, start, p.end)

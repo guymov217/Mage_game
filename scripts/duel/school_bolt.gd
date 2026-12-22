@@ -6,6 +6,7 @@ const Support := preload("res://scripts/duel/double_support.gd")
 const Contact := preload("res://scripts/duel/school_contact.gd")
 const Ground := preload("res://scripts/duel/school_floor.gd")
 const GlassBoots := preload("res://scripts/duel/glass_boots.gd")
+const Kiln := preload("res://scripts/duel/alchemy_floor.gd")
 const Resonance := preload("res://scripts/duel/school_resonance.gd")
 const GateBeast := preload("res://scripts/duel/gate_beast.gd")
 const Tides := preload("res://scripts/duel/school_tides.gd")
@@ -35,6 +36,7 @@ var wire: Wire
 var tide: Tides
 var beast: GateBeast
 var resonance: Resonance
+var kiln: Kiln
 
 
 static func double_path(id:String) -> String:
@@ -124,6 +126,14 @@ func launch(ev: CastEvent) -> bool:
 			add_child(tide)
 		tide.release(ev, plan, serial)
 		return true
+	var coating := Kiln.accepts(ev) and Wire.paid(duel, ev)
+	if coating:
+		if ev.has_meta(&"ord_paving"):
+			return true
+		ev.set_meta(&"ord_paving", serial)
+		if kiln == null:
+			kiln = Kiln.new()
+			add_child(kiln)
 	for i in maxi(1, s.copies):
 		var angle := s.spread_deg * (float(i) - (maxi(1, s.copies) - 1) * 0.5)
 		var axis := ev.aim_dir.rotated(Vector3.UP, deg_to_rad(angle)).normalized()
@@ -142,6 +152,11 @@ func launch(ev: CastEvent) -> bool:
 				# Do not retain the piece inside its own bound callback.
 				shared["trigger_id"] = p.get_instance_id()
 				p.set_meta(&"water_mark_trigger", true)
+			if coating:
+				shared["tile_id"] = p.get_instance_id()
+				kiln.lob(p, ev.lock_point, float(plan.momentum))
+			elif kiln != null and shared.rinse and Kiln.single(ev) and Wire.paid(duel, ev):
+				shared["peel_id"] = p.get_instance_id()
 			if plan.effects.size() == 2:
 				MixedOrder.track(self, p, s.payload, ev.lock_point)
 				if Wire.eligible(duel, ev):
@@ -194,6 +209,17 @@ func _impact(p: SolidPieces.Piece, hit: Dictionary, shared: Dictionary) -> void:
 		var second: String = names[1] if names.size()>1 else (names[0] if shared.double else "")
 		Art.Impact.play(duel.court,at,names[0],second)
 		VisionContact.play(duel.court,hit.at,hit.normal,names[0],second)
+	# Preserve the normal single body hit. A floor transmutation owns
+	# the world contact, including a miss against a wall or low ceiling.
+	if kiln != null and not hit.body:
+		if shared.get("tile_id", 0) == p.get_instance_id():
+			kiln.land(p, hit, names[1], float(shared.effects.alchemy) + float(shared.effects[names[1]]))
+			for id: String in names:
+				reacted.emit(id, at, shared.effects[id])
+			return
+		if shared.get("peel_id", 0) == p.get_instance_id() and kiln.peel(p, hit):
+			reacted.emit("alchemy", at, shared.effects.alchemy)
+			return
 	# Both orders own the contact. No generic blind, wet splash or
 	# second beat, even when the target escapes the specific effect.
 	if wire != null and shared.has("wire_id"):

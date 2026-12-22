@@ -11,6 +11,7 @@ var _font: Font
 var _text := {}
 var _glyphs := {}
 const AtlasCoach := preload("res://scripts/creatures/atlas_coach.gd")
+const ChapterDuel := preload("res://scripts/ordan/hub/chapter_duel.gd")
 var _snake_coach: AtlasCoach
 var _lesson := {}
 var _beat := 0.0
@@ -687,6 +688,15 @@ func result_action(course: bool, step: int, total: int) -> String:
 	return "Enter   ·   "+action
 
 
+func result_footer(advance: String) -> String:
+	var controls := "Home   ·   "+word("Retry")+"      Esc   ·   "+word("Return")
+	# Keep Enter discoverable during the shatter. When the chapter card
+	# takes over, leave the meters clear and show each choice just once.
+	if d.victory and d.has_meta("chapter_duel") and _end_age >= float(_view_cfg.panel_delay_s.value):
+		return controls
+	return advance+"      "+controls
+
+
 func _paint() -> void:
 	var size := _ui.size
 	var row: Dictionary = d.encounters()[d.room]
@@ -769,9 +779,14 @@ func _paint() -> void:
 	if course:
 		keys = "B   ·   %s      Home   ·   %s      Esc   ·   %s" % [Loc.t("Book"),word("Retry"),word("Return")]
 	var advance := result_action(course,step,total)
+	var practice := ""
+	var hall := ""
 	if d.finished and course:
-		# Enter is already live during the shatter. Keep the stage visible.
-		keys = advance+"      Home   ·   "+word("Retry")+"      Esc   ·   "+word("Return")
+		keys = result_footer(advance)
+		if d.victory and d.has_meta("chapter_duel"):
+			practice = ChapterDuel.caption(d.get_meta("chapter_duel"))
+			if d.has_meta("casual_hall"):
+				hall = "P  ·  " + Loc.t("Duel hall") + "  ·  " + Loc.t("Casual duel")
 	_label(keys,Vector2(28,size.y-28),18,GOLD if d.finished and course else WHITE,size.x-56)
 	if d.finished:
 		# Let the payoff (the shatter, the burn, the fall) play before the panel, and keep the
@@ -799,8 +814,16 @@ func _paint() -> void:
 				result = Loc.t("Mirror Hall cleared")
 			elif d.victory and d.get_meta("story_beat",-1)==33:
 				result = Loc.t("Lecture Hall cleared")
-			_label(result, Vector2(x,y+53),37,GOLD,PANEL.x)
-			_label(advance,Vector2(x,y+98),21,WHITE,PANEL.x)
+			if practice.is_empty():
+				_label(result, Vector2(x,y+53),37,GOLD,PANEL.x)
+				_label(advance,Vector2(x,y+98),21,WHITE,PANEL.x)
+			else:
+				var offset := 0 if hall != "" else 11
+				_label(result,Vector2(x,y+35+offset),30,GOLD,PANEL.x)
+				_label(advance,Vector2(x,y+64+offset),21,WHITE,PANEL.x)
+				_label(practice,Vector2(x+8,y+92+offset),18,MINT,PANEL.x-16)
+				if hall != "":
+					_label(hall,Vector2(x+8,y+117),18,MINT,PANEL.x-16)
 	else:
 		var how := ""
 		var note: String = d.status if d.status_until > d.clock else word(row.lesson)

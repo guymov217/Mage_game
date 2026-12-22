@@ -4,6 +4,8 @@ All credentials, server data and player profiles are throwaway. Only sanitized
 process logs survive. Scripted round verdicts cover the first two casual wins.
 Both clients thaw and refreeze the lake before casual and ranked forfeits.
 Party runs last, with no picks or player movement and no profile change.
+Use --review for just one regular duel with fresh records, scripted verdicts
+after real casts, and both clients returning from replay to the league lobby.
 Use --friends 4 --teams or --friends 6 --teams for two complete team rounds.
 Use --friends 8 --open for respawning free-for-all with a first-minute creature.
 Use --friends 2 through 4 and --coop 1, 2 or 3 for a ten-wave co-op run and replay.
@@ -36,7 +38,7 @@ def sanitized(log):
     return re.sub(r"(?i)[0-9a-f]{32}", "[redacted]", log.read_text(encoding="utf-8", errors="replace"))
 
 
-def launch(role, root, scratch, port, friends=0, arena="lake", teams=False, open_arena=False, lean=False, coop=0, gallery=False):
+def launch(role, root, scratch, port, friends=0, arena="lake", teams=False, open_arena=False, lean=False, coop=0, gallery=False, review=False):
     user = scratch / role
     user.mkdir()
     env = os.environ.copy()
@@ -55,6 +57,12 @@ def launch(role, root, scratch, port, friends=0, arena="lake", teams=False, open
     probe = "coop_probe" if coop else "friends_probe" if friends else "league_probe"
     command = [env.get("GODOT", "godot"), "--path", str(root), "--headless", "--max-fps", "120",
                "--", "--probe", probe, role, str(port)]
+    if review:
+        # --friend suppresses Steam startup. --probe keeps the isolated test save.
+        command += ["--review", "--friend"]
+        for key in ("ORDAN_DUEL_ADDRESS", "ORDAN_DUEL_PASSWORD", "ORDAN_DUEL_LAUNCHER_PID",
+                    "ORDAN_QA_CAPTURE", "NET_LAG", "NET_LOSS"):
+            env.pop(key, None)
     if role in ("viewer", "viewer2"):
         command = command[:command.index("--")] + ["--", "--duel-watch", "127.0.0.1", str(port)]
     log = user / "run.log"
@@ -106,11 +114,32 @@ def check(results):
     return results["alice"]["profile"]["rating"] < 1500 < results["bob"]["profile"]["rating"]
 
 
-def run(root, logs, scratch, port, friends=0, arena="lake", teams=False, open_arena=False, full=None, coop=0, gallery=False):
+def check_review(results):
+    server = results["server"]
+    rounds = server["rounds"]
+    if (server["matches"] != 1 or server["casts"] != [2, 2] or server["verdicts"] != 2
+            or [r[:3] for r in rounds] != ROUNDS[:2] or rounds[0][3] != rounds[1][3]
+            or sorted(rounds[0][3]) != ["earth", "water"]):
+        return False
+    if sorted(results[r]["seat"] for r in ROLES[1:]) != [0, 1]:
+        return False
+    for role in ROLES[1:]:
+        client = results[role]
+        profile = server["profiles"][role]
+        win = int(role == "alice")
+        if (client["matches"] != 1 or client["rounds"] != rounds or client["casts"] != 2
+                or client["outcomes"] != [win] or client["profile"] != profile
+                or (profile["games"], profile["wins"], profile["placements"], profile["rating"]) != (1, win, 0, 1500.0)
+                or len(client["samples"]) != 2 or min(client["samples"]) < 2 or not client["returned"]):
+            return False
+    return True
+
+
+def run(root, logs, scratch, port, friends=0, arena="lake", teams=False, open_arena=False, full=None, coop=0, gallery=False, review=False):
     roles = ("server", "alice", "bob", "cara", "dan", "eve", "finn", "gia", "hugo")[:friends + 1] if friends else ROLES
     children = {}
     try:
-        children["server"] = launch("server", root, scratch, port, friends, arena, teams, open_arena, coop=coop, gallery=gallery)
+        children["server"] = launch("server", root, scratch, port, friends, arena, teams, open_arena, coop=coop, gallery=gallery, review=review)
         server, log = children["server"]
         deadline = time.monotonic() + (210 if open_arena else 150)
         while "LEAGUE_READY" not in log.read_text(errors="replace"):
@@ -128,7 +157,7 @@ def run(root, logs, scratch, port, friends=0, arena="lake", teams=False, open_ar
                     return 1
                 time.sleep(0.15)
         for i, role in enumerate(roles[1:]):
-            children[role] = launch(role, root, scratch, port, friends, arena, teams, open_arena, full is not None and i >= full, coop)
+            children[role] = launch(role, root, scratch, port, friends, arena, teams, open_arena, full is not None and i >= full, coop, review=review)
             if i == 0 and full is not None:
                 # Seat zero exercises local body replacement on a full replica.
                 proc, log = children[role]
@@ -231,6 +260,13 @@ def run(root, logs, scratch, port, friends=0, arena="lake", teams=False, open_ar
             else:
                 print(f"Party passed. {friends} clients, {arena}, all seats cast, pull, {results['server']['pulse']}, knockout, reset, dodge and shared result.")
             return 0
+        if review:
+            if not check_review(results):
+                print("Replay receipts disagree")
+                return 1
+            print("League replay passed. Loopback, one unranked match, two scripted round verdicts after four casts, "
+                  "both players reviewed both rounds and returned to the lobby. Reopened ledger agrees.")
+            return 0
         if not check(results):
             print("League results disagree")
             return 1
@@ -248,6 +284,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=27695)
     parser.add_argument("--logs", type=Path)
+    parser.add_argument("--review", action="store_true", help="one regular unranked 1v1 replay over loopback")
     parser.add_argument("--friends", type=int, choices=range(2, 9), default=0, help="run a private group instead of league")
     parser.add_argument("--coop", type=int, choices=(1, 2, 3), default=0, help="co-op difficulty with --friends 2 through 4")
     parser.add_argument("--open", action="store_true", help="respawning free-for-all with --friends 4 through 8")
@@ -256,6 +293,9 @@ def main():
     parser.add_argument("--arena", choices=("courtyard", "lake", "library", "alchemy_lab", "greenhouse", "graveyard", "bell_market"), default="lake", help="friends room map")
     parser.add_argument("--gallery", type=int, nargs="?", const=1, default=0, choices=(1, 2), help="attach one or two spectators")
     args = parser.parse_args()
+    if args.review and (args.friends or args.coop or args.teams or args.open or args.gallery or args.lean is not None
+                        or args.arena != "lake"):
+        parser.error("--review runs only the first regular 1v1 queue match. Omit friends and arena options.")
     if args.gallery and (not args.friends or args.coop):
         parser.error("--gallery probe requires a private party, teams or open room")
     if not 1024 <= args.port < 65536:
@@ -282,7 +322,7 @@ def main():
         scratch = Path(folder).resolve()
         if scratch.parent != logs:
             raise RuntimeError("Temporary profiles outside log folder")
-        return run(root, logs, scratch, args.port, args.friends, args.arena, args.teams, args.open, args.lean, args.coop, args.gallery)
+        return run(root, logs, scratch, args.port, args.friends, args.arena, args.teams, args.open, args.lean, args.coop, args.gallery, review=args.review)
 
 
 if __name__ == "__main__":

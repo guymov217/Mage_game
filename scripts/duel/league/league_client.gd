@@ -228,6 +228,8 @@ func _valid_profile(p: Variant) -> bool:
 func _message(kind: String, data: Variant, sender: int) -> void:
 	if closed or sender != 1 or kind != "duel_out" or not data is Dictionary or not data.get("op") is String:
 		return
+	if state == "review" and data.op != "error":
+		return
 	if not _cup.room.is_empty() and data.op in ["hall", "lobby", "friends", "queued", "standings", "result"]:
 		return
 	match data.op:
@@ -431,17 +433,60 @@ func _match_packet(data: Dictionary) -> void:
 					return
 			last_result = data
 			profile = data.profile
-			_clear_court()
-			state = "result"
-			if is_instance_valid(view):
-				if is_instance_valid(_theme):
-					_theme.stop()
-					_theme.queue_free()
-				_theme = ThemePlayer.make(self, true)
-				view.show_result(profile, data.won, data.score, data.delta, ranked, data.reason, party, doubles)
+			if _reviewable(data) and m.show_review(_leave_review.bind(_session)):
+				state = "review"
+				waiting = true
+				_deadline = 0
+				Input.use_accumulated_input = _old_accumulated
+				view.hide()
+				return
+			_show_result()
 		"state", "part", "world", "journal", "hud", "ice":
 			if state in ["play", "build"]:
 				super._message("duel_out", data, 1)
+
+
+## Only a regular two-seat queue with a local results screen records.
+func _record_duel() -> bool:
+	return is_instance_valid(view) and players == 2 and not ranked and not party and not teams and not doubles \
+		and not coop and not open_arena and not evaluate_maps and _cup.room.is_empty() and not _options.get("probe", false)
+
+
+## The reliable final pose precedes the saved result. The latter is
+## seat-relative, while round history and the pose are in host order.
+## Any discrepancy skips the film, never the ordinary league result.
+func _reviewable(data: Dictionary) -> bool:
+	if state != "play" or not _record_duel() or not is_instance_valid(m) or m.phase != "match_over" \
+			or data.reason != "" or data.won == -2 or m.rounds.size() != m.round_i or local_seat not in [0, 1]:
+		return false
+	var points := [0, 0]
+	for bout: Dictionary in m.rounds:
+		var seat: Variant = bout.get("winner_slot")
+		if not seat is int or seat not in [-1, 0, 1] or bout.get("cause") == "forfeit":
+			return false
+		if seat >= 0:
+			points[seat] += 1
+	var winner := DuelMatch.match_result(points, m.round_i, m.rounds_to_win(), m.max_rounds())
+	return winner != -2 and m.winner == winner and m.score == points \
+		and data.score == [points[local_seat], points[1 - local_seat]] and data.won == (-1 if winner < 0 else int(winner == local_seat))
+
+
+func _leave_review(session: int) -> void:
+	# Deferred by the replay controls. A disconnect may already have
+	# disposed of this court or returned the embedded client to the hall.
+	if not closed and not is_queued_for_deletion() and state == "review" and session == _session:
+		_show_result()
+
+
+func _show_result() -> void:
+	_clear_court()
+	state = "result"
+	if is_instance_valid(view):
+		if is_instance_valid(_theme):
+			_theme.stop()
+			_theme.queue_free()
+		_theme = ThemePlayer.make(self, true)
+		view.show_result(profile, last_result.won, last_result.score, last_result.delta, ranked, last_result.reason, party, doubles)
 
 
 func _start() -> void:
@@ -460,6 +505,7 @@ func _start() -> void:
 	if not _cup.room.is_empty():
 		opts.merge({"cup": true, "rounds_to_win": (_cup.best_of + 1) >> 1, "max_rounds": _cup.best_of,
 			"cup_score": _cup.bank.duplicate(), "cup_offset": _cup.offset})
+	opts.full_replay = _record_duel()
 	m = DuelMatch.start(self, opts)
 
 
