@@ -9,6 +9,12 @@ const WATER := Color("93d9ef")
 const GOLD := Color("fccaa8")
 const HONEY := Color("deeb93")
 const UP := Vector3.UP
+# docs/bestiary/moth_mother.md section 5, Metal (also in DATA).
+const MAGNET_SECONDS := 2.0
+const MAGNET_MPS := 1.0
+const METAL_DENT := 0.8
+const CARRIER_GAIN := 2.7
+const CARRIER_ACCEL := 7.1
 const DATA := "res://data/creatures/bestiary/moth_mother.json"
 static var _cfg := {}
 
@@ -40,6 +46,7 @@ static func enter(a: Creature) -> void:
 		"moths":{},"biter":"","bite_at":0.0,"drawing_time":0.0,"stroke":null,
 		"sipper":"","sip_at":0.0,"sips":0,"charged":null,"next_dart":0.0,
 		"next_draw":0.0,"vines_until":0.0,
+		"magnet_until":0.0,"magnet_axis":Vector3.ZERO,
 		"rekindle_at":INF,"rekindle_stop":0.0,"kindling":0},true)
 	# Free the display hinges without deleting the bodies from the rig.
 	# Its post-animation pass continues to pose each mesh on its rigid body.
@@ -304,6 +311,17 @@ static func _once(a: Creature, form: String) -> bool:
 	return true
 
 
+## The exact player release that struck brass. A hunter, a spell fragment
+## or a free secondary pulse cannot drag the lamp by proxy.
+static func _metal_bolt(a: Creature) -> bool:
+	var ev: CastEvent = a.director.projectiles.event_for(a.last_spell_id)
+	if ev==null or ev.caster!=a.director.wizard or ev.spec==null or ev.mana_before<=ev.mana_after:
+		return false
+	var s := ev.spec
+	return s.subject=="metal" and s.form=="bolt" and s.payload=="" and s.copies==1 \
+		and not s.backfire and s.quality==RecognitionResult.Quality.CLEAN
+
+
 static func hit(a: Creature, school: String, form: String, power: float, at: Vector3, payload: String) -> void:
 	var m := a.memory
 	if not _once(a,form):
@@ -344,6 +362,9 @@ static func hit(a: Creature, school: String, form: String, power: float, at: Vec
 				bug.stun = a.age+1.0
 	if a.age<m.guard_until:
 		return
+	var metal := school=="metal" and form=="bolt" and payload=="" and _metal_bolt(a)
+	if metal and a.age>=m.magnet_until and not m.fell and not m.grounded and a.age>=m.vines_until:
+		m.magnet_until = a.age+MAGNET_SECONDS
 	var pane := a.last_part in ["lantern","filigree"]
 	var grate: bool = m.stage==2 and (a.torso.to_local(at).y < -1.34 or (form in ["burst","nova"] and a.director.player().distance_to(a.pos())<=2.6))
 	var exposed: bool = (pane and opening(a)) or grate
@@ -371,7 +392,8 @@ static func hit(a: Creature, school: String, form: String, power: float, at: Vec
 		return
 	# Independently of the minimum quest material retained by Creature,
 	# ordinary blows wear down the frame. One quarter costs one stage.
-	m.wear += float(a.last_cells.size())/maxf(1.0,float(a._whole_cells))
+	var dent := METAL_DENT if metal else 1.0
+	m.wear += dent*float(a.last_cells.size())/maxf(1.0,float(a._whole_cells))
 	if m.wear>=float(_cfg.body.wear.frame_step_lost):
 		_douse(a,false,at)
 
@@ -635,10 +657,37 @@ static func _fly(body: VoxelPart, dest: Vector3, max_speed: float, acceleration:
 	body.apply_central_impulse(dv*body.mass)
 
 
+## Only steer horizontal flight. Losing the line breaks this pull for good.
+## Knockdown, grip and planted attack tells keep priority. Their time
+## is spent, never banked, and the player can still provoke a close attack.
+static func _magnet(a: Creature) -> Vector3:
+	var m := a.memory
+	if a.age>=m.magnet_until:
+		return Vector3.ZERO
+	var target: Vector3 = a.director.player()
+	var offset := (target-a.pos()).slide(UP)
+	if m.fell or m.grounded or a.age<m.guard_until or a.age<m.vines_until or offset.length()<=2.75 \
+			or not a.director.projectiles._ray(aim(a),target).is_empty():
+		m.magnet_until = a.age
+		return Vector3.ZERO
+	if m.move in ["wing_gale","ember_rain","lantern_fall"] or (a.rx!=null and (a.rx.lying() or a.rx.gripped())):
+		return Vector3.ZERO
+	return offset.normalized()
+
+
 static func _carrier(a: Creature, dt: float) -> void:
 	var m := a.memory
 	var lamp := a.torso
+	var axis := _magnet(a)
+	m.magnet_axis = axis
 	if a.rx!=null and a.rx.busy():
+		if axis.is_zero_approx() or dt<=0.0:
+			return
+		# A staggering carrier cannot fly under its own power. The magnet
+		# still pulls on the brass. Brake the initial outward recoil with
+		# a bounded external force along the line, leaving lift and spin alone.
+		var dv := clampf(MAGNET_MPS-lamp.linear_velocity.dot(axis),0.0,CARRIER_ACCEL*dt)
+		lamp.apply_central_impulse(axis*dv*lamp.mass)
 		return
 	a.face(a.director.player(),dt)
 	if m.fell:
@@ -662,7 +711,13 @@ static func _carrier(a: Creature, dt: float) -> void:
 	if a.age>=m.vines_until:
 		point += lateral.cross(UP)*drift
 	var speed := float(_cfg.locomotion.grounded_drag.speed_mps if m.grounded else _cfg.locomotion.carried.speed_mps)
-	_fly(lamp,point,speed,7.1,dt,2.7)
+	if not axis.is_zero_approx():
+		# _fly converts offset to speed and applies one acceleration-limited
+		# impulse. Preserve lift, body mass, recoil, collisions and silk tension.
+		var goal := lamp.global_position+axis*(MAGNET_MPS/CARRIER_GAIN)
+		point.x = goal.x
+		point.z = goal.z
+	_fly(lamp,point,speed,CARRIER_ACCEL,dt,CARRIER_GAIN)
 
 
 static func _socket(a: Creature, slot: int) -> Vector3:

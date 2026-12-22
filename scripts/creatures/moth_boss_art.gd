@@ -16,6 +16,8 @@ const DIM := Color("574458")
 const ICE := Color("a6e3f5")
 const HOT := Color("f16645")
 const PINK := Color("f78693")
+const STEEL := Color("a5c8e8")
+const COBALT := Color("477adb")
 const PAINT := """
 shader_type spatial;
 render_mode specular_disabled;
@@ -123,7 +125,38 @@ static func cells(a: Creature) -> Array:
 		if bug.role!="dead" and not bug.body.severed and bug.body.alive_count>0:
 			_moth(a,bug,out)
 	_moves(a,out)
+	if not a.memory.magnet_axis.is_zero_approx() and a.age<a.memory.magnet_until:
+		_magnets(a,out,a.memory.magnet_axis)
 	return out
+
+
+## Two little horseshoes clamp the brass cheeks. Iron filings race from
+## their poles toward the caster. Leave the shutters and flare lane clear.
+static func _magnets(a: Creature, out: Array, axis: Vector3) -> void:
+	var right := U.cross(axis)
+	var basis := Basis(right,U,axis)
+	var left := float(a.memory.magnet_until)-a.age
+	var glow := 0.44+0.82*smoothstep(0.0,0.33,left)
+	for side: float in [-1.0,1.0]:
+		var base := a.pos()+axis*1.23+right*side*1.09-U*0.11
+		var tr := Transform3D(basis,base).rotated_local(Z,-0.21*side)
+		var prev := -X*0.22
+		for i in range(1,7):
+			var end := (-X*cos(i*PI/6.0)+U*sin(i*PI/6.0))*0.22
+			_bar(out,tr*prev,tr*end,0.116,STEEL,glow)
+			prev = end
+		for pole: float in [-1.0,1.0]:
+			var leg := X*pole*0.22
+			var tint := HOT if side*pole>0.0 else COBALT
+			_box(out,tr*(leg-U*0.13),Vector3(0.12,0.31,0.13),tint,glow,tr.basis)
+			_box(out,tr*(leg-U*0.316),Vector3(0.157,0.085,0.16),IVORY,glow,tr.basis)
+			var tip := tr*(leg-U*0.35)
+			for j in 5:
+				var u := fposmod(j*0.2+0.14*side+0.08*pole+a.age*1.38,1.0)
+				var path := right*side*(0.33*sin(PI*u))+U*(0.44*u*u-0.15*sin(PI*u))
+				var p := tip+path+axis*(0.08+u*1.03)
+				var size := maxf(0.06,sin(PI*u))
+				_box(out,p,Vector3(0.061,0.064,0.18)*size,STEEL if j%2 else tint,glow,basis)
 
 
 static func _lamp(a: Creature, out: Array) -> void:

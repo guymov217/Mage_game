@@ -391,3 +391,5 @@ test_mirage_choice
 test_pose_batch
 test_master_counter
 test_enemy_mirage
+test_late_counter
+test_library_gallery

@@ -3,6 +3,7 @@ extends SubViewport
 ## controllers, projectiles or physics are created on a spectator's machine.
 const Feed := preload("res://scripts/duel/league/gallery_feed.gd")
 const Market := preload("res://scripts/ordan/maps/market_views.gd")
+const Library := preload("res://scripts/duel/league/gallery_library.gd")
 const RIM := Color("dea965")
 const INK := Color("102437")
 const FLOORS := {"lake":"244860","library":"423642","alchemy_lab":"234252",
@@ -11,6 +12,7 @@ var eye := Camera3D.new()
 var actors := []
 var cover := Node3D.new()
 var market: Market
+var library: Library
 var pedestals := PackedVector2Array()
 var bells: Array[Node3D] = []
 var warnings: Array[MeshInstance3D] = []
@@ -64,6 +66,24 @@ func install(board: Control, area: Rect2, arena: String, friends := 0, teams := 
 	light.rotation_degrees = Vector3(-55,-35,0)
 	light.light_color = Color("fff0d9")
 	light.light_energy = 1.15
+	if arena=="library" and Library.supports(area,friends,teams):
+		library = Library.new()
+		library.name = "GreatLibrary"
+		add_child(library)
+		library.build(cover,friends,teams)
+		env.background_color = Color("141b32")
+		env.ambient_light_color = Color("c1caeb")
+		env.ambient_light_energy = 0.94
+		light.rotation_degrees = Vector3(-49,-26,0)
+		light.light_color = Color("ffdfb8")
+		light.light_energy = 1.55
+		_centre.y = 5.6
+		_wide += 6.2
+		_piece(library,Vector3.DOWN*0.11,Vector3(x,0.14,z),RIM)
+		_piece(library,Vector3.DOWN*0.05,Vector3(x-0.21,0.06,z-0.21),Color("4a3840"))
+		_piece(library,Vector3.DOWN*0.50,Vector3(x-0.22,0.64,z-0.22),INK)
+		_piece(library,Vector3.DOWN*0.87,Vector3(x-0.36,0.10,z-0.36),RIM)
+		return
 	_ground(area,Color(FLOORS.get(arena,"203549")))
 
 
@@ -214,7 +234,11 @@ func _props(layout: Array) -> void:
 	if layout==_layout:
 		return
 	_layout = layout
-	for item in cover.get_children():
+	var plain := cover
+	if library!=null:
+		layout = library.present(layout)
+		plain = library.unknown
+	for item in plain.get_children():
 		item.free()
 	for prop: Array in layout:
 		var dims: Vector3 = prop[2]
@@ -225,9 +249,9 @@ func _props(layout: Array) -> void:
 			dims.x = dims.z
 		var at: Vector3 = prop[0]
 		var tint := Color("4a7181") if column else Color("765544" if dims.z<0.4 else "465569")
-		_piece(cover,at+Vector3.UP*dims.y*0.5,dims,tint,1 if column else -1).rotation.y = prop[1]
+		_piece(plain,at+Vector3.UP*dims.y*0.5,dims,tint,1 if column else -1).rotation.y = prop[1]
 		var cap := Vector3(dims.x+0.035,0.065,dims.z+0.035)
-		_piece(cover,at+Vector3.UP*dims.y,cap,RIM,1 if column else -1).rotation.y = prop[1]
+		_piece(plain,at+Vector3.UP*dims.y,cap,RIM,1 if column else -1).rotation.y = prop[1]
 
 
 func _flights(active: Array) -> void:
@@ -304,6 +328,16 @@ func _position_eye() -> void:
 		eye.look_at(target.position+ahead*2.5)
 	if market!=null:
 		market.sightline(eye.position)
+	if library!=null:
+		library.sightline(eye.position)
+		if selected>=0:
+			# Keep actual obstacles in place, including a shelf directly
+			# behind the followed wizard. Pitch up over that shelf.
+			var subject: Node3D = actors[selected].root
+			if library.obstructed(eye.position,subject.position):
+				eye.position = subject.position - subject.basis.z*1.55 + Vector3.UP*7.5
+				eye.look_at(subject.position+subject.basis.z*1.1)
+				library.sightline(eye.position)
 
 
 func _process(dt: float) -> void:

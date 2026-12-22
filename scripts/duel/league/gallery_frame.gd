@@ -20,6 +20,22 @@ static func _angle(value: float) -> int:
 	return posmod(roundi(value*256.0/TAU), 256) if is_finite(value) else 0
 
 
+## The Library can have 46 props. Keep the eight obstacles inside the
+## nave ahead of the scenery behind the parapet. Wall racks share an xz
+## footprint across two storeys, so include both levels before the rail.
+## This only prioritizes existing public shapes within the same budget.
+static func _cover(m: DuelMatch) -> Array:
+	var props := m.court.columns + m.court.low_walls
+	if m.opts.arena=="library" and m.court.get("hall") is GreatLibrary:
+		var hall := m.court.get("hall") as GreatLibrary
+		props.append_array(hall.nave_props)
+		for item in hall.props:
+			if is_instance_valid(item) and item.model in ["lib_shelf_wall","lib_shelf_gallery","lib_shelf_end"]:
+				props.append(item)
+	props.append_array(m.court.screens)
+	return props
+
+
 static func capture(m: DuelMatch) -> PackedByteArray:
 	var data := PackedByteArray()
 	data.resize(LIMIT)
@@ -33,24 +49,39 @@ static func capture(m: DuelMatch) -> PackedByteArray:
 	# These three short lists omit the thousands of masonry pieces. Library
 	# tables and cases also occur in its general props list, so deduplicate.
 	var seen := {}
-	for prop in m.court.columns + m.court.low_walls + m.court.screens:
-		if not is_instance_valid(prop) or prop.broken or seen.has(prop) or not is_instance_valid(prop.whole_shape):
+	for prop in _cover(m):
+		if not is_instance_valid(prop) or prop.broken or seen.has(prop):
 			continue
 		var collider: CollisionShape3D = prop.whole_shape
-		if collider.disabled or not collider.is_inside_tree():
-			continue
-		var shape := collider.shape
 		var extent: Vector3
-		if shape is BoxShape3D:
-			extent = shape.size
-		elif shape is CylinderShape3D:
-			extent = Vector3(0, shape.height, 2*shape.radius)
+		var centre: Vector3
+		var yaw: float
+		if is_instance_valid(collider):
+			if collider.disabled or not collider.is_inside_tree():
+				continue
+			var shape := collider.shape
+			if shape is BoxShape3D:
+				extent = shape.size
+			elif shape is CylinderShape3D:
+				extent = Vector3(0, shape.height, 2*shape.radius)
+			else:
+				continue
+			centre = collider.global_position
+			yaw = collider.global_rotation.y
+		elif m.opts.arena=="library" and prop.model=="lib_bookcase" and prop.is_inside_tree() \
+				and prop._assembled and not prop._chunks.is_empty():
+			# LibraryDuel swaps a chipped case's single box for individual
+			# chunks on the first blow. Report the standing case's envelope
+			# from its actual tilted foot until it breaks. No chip data.
+			extent = GreatLibrary.CASE_SIZE
+			centre = prop.global_transform * (Vector3.UP*extent.y*0.5)
+			yaw = prop.global_rotation.y
 		else:
 			continue
 		seen[prop] = true
-		data.encode_s16(at, _cm(collider.global_position.x))
-		data.encode_s16(at+2, _cm(collider.global_position.z))
-		data[at+4] = _angle(collider.global_rotation.y)
+		data.encode_s16(at, _cm(centre.x))
+		data.encode_s16(at+2, _cm(centre.z))
+		data[at+4] = _angle(yaw)
 		for k in 3:
 			data[at+5+k] = 0 if extent[k]==0 else clampi(roundi(extent[k]*20), 1, 255)
 		at += PROP
