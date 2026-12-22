@@ -185,15 +185,11 @@ func _on_title(id: String) -> void:
 			title.settings_opened()
 			open_pause("settings")
 		"quit":
-			# Back to the title (1.1): in the hub at once; a duel asks first and counts as a loss.
-			if in_hub:
-				ui.close_pause()
-				quit_to_title()
-			else:
-				open_pause("quit_duel")
-		"quit_yes":
-			ui.close_pause()
-			quit_to_title()
+			_exit_application()
+
+
+func _exit_application() -> void:
+	get_tree().quit()
 
 
 func _title_to_maker() -> void:

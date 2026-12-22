@@ -2,6 +2,7 @@ extends Node
 ## Settings and campaign progress, saved in user://.
 
 const PATH := "user://save.json"
+const PLAYTEST := "user://academy_playtest.json"
 const DEFAULTS := {"name": "Gladiator", "coins": 150, "stage": 1, "checkpoint": 1, "arms": {}, "settings": {"sensitivity": 1.0, "volume": 0.8, "music": 0.6}}
 var data := DEFAULTS.duplicate(true)
 var path := PATH
@@ -32,6 +33,10 @@ func _open_profile(args: PackedStringArray) -> void:
 		path = "user://friend_%s.json" % (args[i + 1] if i >= 0 and args.size() > i + 1 else "0")
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 		return
+	# Private builds can share progress across practice and the academy.
+	# Only this fixed filename is allowed. Scratch modes above always win.
+	if args.has("--playtest-save"):
+		path = PLAYTEST
 	load_save()
 
 var _scratch := false
@@ -62,7 +67,7 @@ func load_save() -> void:
 	if path.is_empty():
 		return
 	_flush()
-	if not FileAccess.file_exists(path):
+	if path == PATH and not FileAccess.file_exists(path):
 		_migrate_old_name()
 	# The save, or, when it cannot be read (a write cut off by a crash or the power), the copy
 	# kept of the one before.

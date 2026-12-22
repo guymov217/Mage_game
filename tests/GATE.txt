@@ -438,3 +438,4 @@ test_rival_lesson
 test_tower_pupils
 test_hour_orbit
 test_party_dance
+test_playtest_profile
