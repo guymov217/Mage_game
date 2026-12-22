@@ -14,6 +14,10 @@ const AtlasCoach := preload("res://scripts/creatures/atlas_coach.gd")
 var _snake_coach: AtlasCoach
 var _lesson := {}
 var _beat := 0.0
+var _mantle_stroke: Stroke
+var _mantle_stop := Vector2.ZERO
+var _mantle_size := 0.0
+var _mantle_time := 0.0
 var _hand_message_until := -1.0
 var _reward_marks: Array[Dictionary] = []
 var _school_colors := {}
@@ -205,6 +209,8 @@ static func controls(plan: Dictionary, swapped: bool, charge_mode: bool, charged
 		return ""
 	if ward:
 		return Loc.t("Lower your Ward to cast.")
+	if charged and plan.get("imbue",false):
+		return Loc.t("Click to fire. Try again with a smaller hook after M.")
 	if charged and plan.get("beam",false):
 		return Loc.t("Aim at the lens and hold the %s mouse button.") % hand
 	if charged:
@@ -222,7 +228,7 @@ static func controls(plan: Dictionary, swapped: bool, charge_mode: bool, charged
 			return Loc.t("Draw %s. Hold until the ring fills. Draw %s, flick up and left, then release.") % [Loc.t(String(plan.school).capitalize()),Loc.t(String(plan.payload).capitalize())]
 		return Loc.t("Draw Fire. Pause until the ring fills. Keep holding and draw Water, flick up and left, then release.")
 	if plan.get("imbue",false):
-		return Loc.t("Draw M. Go up a little, bend right, then pull down and release. Walk to the brazier.")
+		return Loc.t("Draw M and pause 0.2 s. Still holding, go halfway up, curl right and pull below M. Release.")
 	if plan.get("raise",false):
 		return Loc.t("Draw a square, flick straight up and release. Aim at the gold seal.")
 	if plan.get("rune",false):
@@ -299,24 +305,133 @@ static func nova_ring(start: Vector2) -> PackedVector2Array:
 ## Same pen in the illustrated lesson and real CasterInput regression.
 ## A short rise, a small clockwise bend, then a long straight return.
 const M_END := 1.40
-const M_RELEASE := 1.85
+const M_PAUSE := 0.20
+const M_LIFT := M_END + M_PAUSE
+const M_RELEASE := M_LIFT + 0.45
 
 
 static func mantle_nib(line: PackedVector2Array, at: float) -> Vector2:
 	if at <= M_END:
 		var f := clampf(at / M_END,0.0,1.0)*(line.size()-1)
 		return line[floori(f)].lerp(line[ceili(f)],f-floorf(f))
+	if at <= M_LIFT:
+		return line[-1]
+	return _hook_point(line[-1],_mantle_box(line).size.length(),at-M_LIFT)
+
+
+static func _mantle_box(line: PackedVector2Array) -> Rect2:
 	var box := Rect2(line[0],Vector2.ZERO)
-	for p in line:
-		box = box.expand(p)
-	var diag := box.size.length()
-	var peak := line[-1] + Vector2(0,-0.30)*diag
-	if at < 1.55:
-		return line[-1].lerp(peak,(at-M_END)/0.15)
-	if at < 1.65:
-		var angle := PI * (at-1.55)/0.10
-		return peak + Vector2(1.0-cos(angle),-sin(angle))*0.06*diag
-	return peak + Vector2.RIGHT*0.12*diag + Vector2(-0.12,0.55)*diag*clampf((at-1.65)/(M_RELEASE-1.65),0.0,1.0)
+	for point in line:
+		box = box.expand(point)
+	return box
+
+
+static func _hook_point(stop: Vector2, diag: float, elapsed: float) -> Vector2:
+	var peak := stop+Vector2.UP*0.30*diag
+	if elapsed < 0.15:
+		return stop.lerp(peak,clampf(elapsed/0.15,0.0,1.0))
+	if elapsed < 0.25:
+		var angle := PI*(elapsed-0.15)/0.10
+		return peak+Vector2(1.0-cos(angle),-sin(angle))*0.06*diag
+	return peak+Vector2.RIGHT*0.12*diag+Vector2(-0.12,0.55)*diag*clampf((elapsed-0.25)/0.20,0.0,1.0)
+
+
+## The orange stroke, the magnified detail and the player's guide all
+## use the exact same hook. The return must pass below the base of M.
+func _hook_guide(stop: Vector2, diag: float, elapsed: float, live := false) -> void:
+	var hook := PackedVector2Array()
+	for i in 28:
+		hook.append(_hook_point(stop,diag,0.45*i/27.0))
+	var tip := hook[-1]
+	var alpha := 0.65 if live else 0.50
+	_ui.draw_polyline(hook,Color(INK,0.78),5.0,true)
+	_ui.draw_polyline(hook.slice(0,16),Color(MINT,alpha),2.6,true)
+	_ui.draw_polyline(hook.slice(15),Color(GOLD,alpha),2.6,true)
+	if not live and elapsed>0.0:
+		var n := mini(28,1+floori(elapsed*60.0))
+		if n>=2:
+			_ui.draw_polyline(hook.slice(0,mini(16,n)),MINT,3.5,true)
+		if n>16:
+			_ui.draw_polyline(hook.slice(15,n),GOLD,3.5,true)
+	var back := tip.direction_to(hook[-2])*7.0
+	var edge := back.orthogonal()*0.66
+	_ui.draw_polyline([tip+back+edge,tip,tip+back-edge],GOLD,2.4,true)
+	if elapsed>=-M_PAUSE and elapsed<=0.05:
+		_hold_ring(stop,1.0+elapsed/M_PAUSE)
+
+
+func _mantle_card(right: float) -> void:
+	var top := Vector2(right-256,26)
+	_ui.draw_rect(Rect2(top,Vector2(256,107)),INK)
+	_ui.draw_rect(Rect2(top+Vector2(0,105),Vector2(256,2)),GOLD)
+	var phase := fposmod(_beat,2.85)
+	if not _glyphs.has("fire"):
+		_glyphs.fire = icon_line(GlyphShapes.build("M"))
+		_school_colors.fire = Wizard.school_color("fire").lightened(0.27)
+	var line := PackedVector2Array()
+	for pos: Vector2 in _glyphs.fire:
+		line.append(top+Vector2(43,39)+pos*1.45)
+	var stop := line[-1]
+	var tint: Color = _school_colors.fire
+	var step := floori(minf(1.0,phase/M_END)*(line.size()-1))
+	_ui.draw_polyline(line,Color(tint,0.49),3.0,true)
+	if step>0:
+		_ui.draw_polyline(line.slice(0,step+1),tint,3.6,true)
+	_ui.draw_circle(line[0],3.6,GOLD)
+	_hook_guide(stop,_mantle_box(line).size.length(),phase-M_LIFT)
+	_ui.draw_circle(mantle_nib(line,phase),4.0,WHITE)
+	# Keep the release arrow clear of the spell name. Enlarge the
+	# turn beside the pause bars so its proportions are easy to copy.
+	_ui.draw_line(top+Vector2(100,10),top+Vector2(100,95),Color(GOLD,0.43),1.0)
+	_label(Loc.t("Fire")+" · "+Loc.t("Imbue"),top+Vector2(106,25),18,GOLD,144)
+	var pause := top+Vector2(142,58)
+	var waiting := phase>=M_END and phase<M_LIFT
+	for dx: float in [-4.0,4.0]:
+		_ui.draw_line(pause+Vector2(dx,-8),pause+Vector2(dx,8),WHITE if waiting else MINT,4.0)
+	_label("%.1f s"%M_PAUSE,top+Vector2(110,89),18,WHITE if waiting else MINT,64)
+	var detail := top+Vector2(207,70)
+	_hook_guide(detail,109.0,phase-M_LIFT)
+	_ui.draw_circle(_hook_point(detail,109.0,phase-M_LIFT),3.8,WHITE)
+
+
+## A visual aid only. It never edits or resubmits the player's stroke.
+## Two peaks and a lower-right stop prevent a prompt at the valley.
+static func mantle_span(points: PackedVector2Array) -> float:
+	if points.size()<5:
+		return 0.0
+	var box := _mantle_box(points)
+	if box.size.x<12.0 or box.size.y<12.0:
+		return 0.0
+	var tip := (points[-1]-box.position)/box.size
+	if tip.x<0.82 or tip.y<0.81:
+		return 0.0
+	var phase := 0
+	for p in points:
+		var y := (p.y-box.position.y)/box.size.y
+		if phase==1 and y>0.46:
+			phase = 2
+		elif phase!=1 and y<0.30:
+			phase += 1
+			if phase==3:
+				return box.size.length()
+	return 0.0
+
+
+func _live_mantle(ci: CasterInput) -> void:
+	if not ci.drawing or ci.stroke==null:
+		_mantle_stroke = null
+		return
+	if _mantle_stroke!=ci.stroke:
+		if ci.stroke_time()-ci.stroke.times[-1]<0.045:
+			return
+		var span := mantle_span(ci.stroke.points)
+		if span<=0.0:
+			return
+		_mantle_stroke = ci.stroke
+		_mantle_stop = ci.pen
+		_mantle_time = ci.stroke.times[-1]
+		_mantle_size = span
+	_hook_guide(_mantle_stop,_mantle_size,ci.stroke_time()-_mantle_time-M_PAUSE,true)
 
 
 func _trace(line: PackedVector2Array, tint: Color, bolt: bool, second := false) -> void:
@@ -342,16 +457,6 @@ func _trace(line: PackedVector2Array, tint: Color, bolt: bool, second := false) 
 		var along := loop[14].direction_to(loop[16])
 		var edge := arrow-along*6.0
 		_ui.draw_polyline([edge+along.orthogonal()*4.0,arrow,edge-along.orthogonal()*4.0],GOLD,2.4,true)
-	elif _lesson.get("imbue",false):
-		var hook := PackedVector2Array()
-		for i in 31:
-			hook.append(mantle_nib(line,lerpf(M_END,M_RELEASE,i/30.0)))
-		_ui.draw_polyline(hook,INK,5.0,true)
-		_ui.draw_polyline(hook.slice(0,17),MINT,2.6,true)
-		_ui.draw_polyline(hook.slice(16),GOLD,2.6,true)
-		var tip := hook[-1]
-		_ui.draw_polyline([tip+Vector2(-3,-7),tip,tip+Vector2(6,-5)],GOLD,2.1,true)
-		nib = mantle_nib(line, phase)
 	elif _lesson.get("wall",false):
 		var finish := line[-1]+Vector2(32,0)
 		_ui.draw_line(line[-1],finish,GOLD,2.5,true)
@@ -530,8 +635,6 @@ func _icon(school: String, origin: Vector2) -> void:
 			var form := Loc.t("Bolt") if _lesson.bolt else Loc.t("Burst")
 			if _lesson.get("nova",false):
 				form = Loc.t("Nova")
-			if _lesson.get("imbue",false):
-				form = Loc.t("Imbue")
 			if _lesson.get("rune",false):
 				form = Loc.t("Rune")
 			if _lesson.get("raise",false):
@@ -705,6 +808,10 @@ func _paint() -> void:
 			if _lesson.get("combo",false) or _lesson.get("beam",false):
 				_live_pause(ci)
 			how = controls(_lesson, ci.swap_buttons, d.caster.draw_then_aim, ci.charged(), d.warded())
+			if _lesson.get("imbue",false) and d.activity=="loom":
+				_live_mantle(ci)
+				if not ci.drawing and not ci.charged() and d.mystery._mantle.is_finite():
+					how = Loc.t("Walk up to a brazier before your flame fades.")
 			if d.mystery and d.mystery.completed>=0.0:
 				how = ""
 			if d.mystery and d.mystery.completed >= 0:
@@ -791,7 +898,11 @@ func _paint() -> void:
 		elif course and d.mixed:
 			hints = ["fire","earth","air"]
 		var n: int = hints.size()
-		_ui.draw_rect(Rect2(right-116*n,26,116*n,107),INK)
+		if d.activity=="loom" and _lesson.get("imbue",false):
+			_mantle_card(right)
+			n = 0
+		else:
+			_ui.draw_rect(Rect2(right-116*n,26,116*n,107),INK)
 		for i in n:
 			var center := Vector2(right-116*n+116*i+58,68)
 			var examination: bool = d.challenge != null and row.id=="forgotten_lecturer" and d.active.size()>0

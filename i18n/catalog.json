@@ -2610,5 +2610,14 @@
  ],
  "Dodge the copies. Next time use Bolts from three different schools.": [
   "scripts/creatures/trial_view.gd"
+ ],
+ "Draw M and pause 0.2 s. Still holding, go halfway up, curl right and pull below M. Release.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Click to fire. Try again with a smaller hook after M.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Walk up to a brazier before your flame fades.": [
+  "scripts/creatures/trial_view.gd"
  ]
 }

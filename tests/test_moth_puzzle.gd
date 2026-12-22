@@ -107,15 +107,31 @@ func test_light_both_braziers_by_carrying_the_real_mantle() -> void:
 func test_the_illustrated_hook_equips_real_fire_in_the_loom() -> void:
 	const Coach := preload("res://scripts/creatures/trial_view.gd")
 	var d := await _open("loom")
-	var line := GlyphShapes.build(d.glyph("fire"))
+	var line := Coach.icon_line(GlyphShapes.build(d.glyph("fire")))
+	var end := Coach.mantle_nib(line,Coach.M_END)
+	t.eq(end,line[-1],"the pause starts at the lower-right corner")
+	t.eq(Coach.mantle_nib(line,Coach.M_LIFT),end,"the mouse stays still for the entire stop")
+	t.check(is_equal_approx(Coach.M_LIFT-Coach.M_END,0.20) and Coach.M_PAUSE<Tuning.f("casting.comma_pause_s"),"shorter than a comma")
+	t.check(Coach.mantle_span(line)>0.0 and Coach.mantle_span(line.slice(0,floori(line.size()*0.55)))==0.0,"live guide waits for both peaks")
+	var top := Coach.mantle_nib(line,Coach.M_LIFT+0.20)
+	var tip := Coach.mantle_nib(line,Coach.M_RELEASE)
+	t.check(top.y<end.y and top.x>end.x and tip.y>end.y,"the hook bends right then passes the base of M")
+	t.check(tip.is_equal_approx(Coach._hook_point(end,Coach.mantle_span(line),0.45)),"the player's guide matches the illustrated hook")
 	var pen := d.yard.caster
 	pen.begin(pen.wand_hand())
 	var start := pen.pen
-	var span := get_viewport().get_visible_rect().size.y*0.22
+	var span := get_viewport().get_visible_rect().size.y*0.22/42.0
 	while pen.drawing and pen.stroke_time() < Coach.M_RELEASE:
 		await get_tree().physics_frame
 		if pen.drawing:
-			pen.pen_to(start + (Coach.mantle_nib(line,pen.stroke_time())-line[0])*span)
+			var point := start + (Coach.mantle_nib(line,pen.stroke_time())-line[0])*span
+			if not point.is_equal_approx(pen.pen):
+				pen.pen_to(point)   # a still mouse produces no motion packets
 	pen.release()
 	await frames(36)
 	t.check(d.last_cast != null and d.last_cast.spec.subject=="fire" and d.last_cast.spec.form=="imbue" and not pen.charged(),"shown shape makes a Fire Mantle on release")
+	t.check(d.last_cast!=null and d.last_cast.spec.payload=="" and d.mystery._mantle.is_finite(),"one school attached to the wearer, no Snare")
+	await _carry(d,d.mystery.FIRE_L)
+	t.eq(d.mystery.phase,1,"the illustrated motion lights a real brazier")
+	done(d.yard)
+	await frames(2)

@@ -826,5 +826,8 @@
  "2D map": "แผนที่ 2 มิติ",
  "Draw Z. Pause at the bottom right for 0.1 s. Flick up-right and release.": "วาด Z หยุดที่มุมขวาล่าง 0.1 วินาที แล้วตวัดขึ้นทางขวาและปล่อยปุ่ม",
  "Draw Z. Pause for 0.1 s. Flick up-right, hold for 0.5 s and release.": "วาด Z หยุด 0.1 วินาที ตวัดขึ้นทางขวา กดค้างไว้ 0.5 วินาทีแล้วปล่อย",
- "Dodge the copies. Next time use Bolts from three different schools.": "หลบเวทจำลอง ครั้งถัดไปให้ยิงเวทจากสามสำนักที่ต่างกัน"
+ "Dodge the copies. Next time use Bolts from three different schools.": "หลบเวทจำลอง ครั้งถัดไปให้ยิงเวทจากสามสำนักที่ต่างกัน",
+ "Draw M and pause 0.2 s. Still holding, go halfway up, curl right and pull below M. Release.": "วาด M แล้วหยุด 0.2 วิ กดค้างไว้ ลากขึ้นครึ่งทาง โค้งขวาแล้วลากลงต่ำกว่าฐาน M จากนั้นปล่อย",
+ "Click to fire. Try again with a smaller hook after M.": "คลิกเพื่อยิง ลองอีกครั้งโดยวาดตะขอหลัง M ให้เล็กลง",
+ "Walk up to a brazier before your flame fades.": "เดินเข้าไปใกล้เตาถ่านก่อนที่เปลวไฟจะดับ"
 }
