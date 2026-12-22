@@ -1534,7 +1534,7 @@ func _chapter_ui(size: Vector2) -> void:
 			if move!="" and a.telegraph>0.0:
 				danger = true
 				match move:
-					"storm_bolt": line = Loc.t("Dodge the lightning!")
+					"storm_bolt","chain_storm": line = Loc.t("Dodge the lightning!")
 					"hail_return": line = Loc.t("Hail! Ward or sidestep.")
 					"downdraft": line = Loc.t("Get clear of the downdraft!")
 					"inhale": line = Loc.t("The storm pulls you in! Move back.")

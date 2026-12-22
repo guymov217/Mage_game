@@ -18,6 +18,7 @@ var wizard: Wizard
 var caster: Caster
 var projectiles
 var challenge: Variant
+var _vault_hunt: Variant
 var visitors: Variant
 var mystery: Variant
 var activity := ""
@@ -225,6 +226,8 @@ func _begin(start: Vector3) -> void:
 		challenge = load("res://scripts/creatures/trial_challenge.gd").new()
 		add_child(challenge)
 		challenge.start(self)
+		if yard.name=="InkVault" and key in ["mana_leech","lantern_eater"]:
+			_vault_hunt = load("res://scripts/creatures/paired_hunt.gd").open_master(self)
 	_started = true
 
 
@@ -365,6 +368,8 @@ func _physics_process(dt: float) -> void:
 		if a.alive and is_instance_valid(a.visual):
 			a.visual.animate(a, dt)
 	if challenge and not active.is_empty():
+		if _vault_hunt:
+			_vault_hunt.reserve_floor()
 		challenge.tick(dt)
 	if visitors:
 		visitors.tick(dt)

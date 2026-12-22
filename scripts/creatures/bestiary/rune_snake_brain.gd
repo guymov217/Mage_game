@@ -23,9 +23,12 @@ const STATUS := {"lightning": ["stunned", 1.5], "ice": ["frozen", 2.0], "levitat
 
 var litany_left := 0
 var litany_t := 0.0
+var master := false
+var score: Array[Dictionary] = []
 
 
 func setup() -> void:
+	master = d is CreatureDirector and d.activity=="expert" and d.yard.name=="AtlasHall"
 	for id in ["link_cast", "head_bite", "tail_sweep", "litany"]:
 		refine(id)
 		c.moves.list[id].range_m = [0.0, specf("attacks.%s.range_m" % id, 2.0)]
@@ -69,6 +72,14 @@ func pick_move() -> String:
 		return ""
 	if target == null or until("floating") or until("stunned") or until("frozen"):
 		return ""
+	if master:
+		if c.age<0.65 or d.challenge.lane_due() or d.challenge.phase=="fade":
+			return ""
+		# A severed tail is another live caster, with its own head
+		# rune. Let it move, but never start two volleys together.
+		for other: Creature in d.active:
+			if other!=c and other.moves!=null and other.moves.busy():
+				return ""
 	var dist := flat_to(target.torso.global_position)
 	var ok := allowed()
 	if ok.has("tail_sweep") and c.moves.ready("tail_sweep") and dist <= float(c.moves.list.tail_sweep.range_m[1]):
@@ -123,30 +134,66 @@ func tick(dt: float) -> void:
 	_face(dt)
 
 
-## The next lit stone casts its school at the target (power 0.75); confused, it picks a stone at random.
+## Lock the order, schools and positions together. The second and
+## third stones attack either side of the first. A severed link loses
+## its shot, so a new school cannot silently replace a displayed one.
+func _prepare(id: String) -> void:
+	var at := target.torso.global_position
+	var side := (at-c.pos()).cross(Vector3.UP).normalized()
+	var cursor := int(c.memory.link)
+	var count := int(num("snake.litany_casts",3)) if id=="litany" else 1
+	for n in count:
+		if until("confused"):
+			cursor = rng.randi_range(0,LINKS.size()-1)
+		var i := Ordinary._next_link(c,cursor)
+		if i < 0:
+			break
+		var school: String = LINKS[i]
+		var pos := at + side*float([0.0,-0.85,0.85][n%3])
+		score.append({"index":i,"at":pos,"slot":n-(count-1)*0.5,"line":GlyphShapes.build(d.glyph(school))})
+		cursor = i+1
+
+
+## The next lit stone casts its school at the target (power 0.75).
 func _cast_next() -> void:
 	var m := c.memory
 	var start_i := int(m.get("link", 0))
-	if until("confused"):
+	if not master and until("confused"):
 		start_i = rng.randi_range(0, LINKS.size() - 1)
 	var i := Ordinary._next_link(c, start_i)
 	if i < 0:
 		if d != null and is_instance_valid(d):
 			d.defeat(c)
 		return
+	var spot := Vector3.INF
+	if master:
+		if score.is_empty():
+			return
+		var planned: Dictionary = score.pop_front()
+		i = planned.index
+		if not c.active_part("stone_"+LINKS[i]):
+			return
+		spot = planned.at
 	var w := wiz()
 	var stone: String = "stone_" + LINKS[i]
 	if w != null and d != null and is_instance_valid(d):
-		d.shoot_from(c, c.part_target(stone), LINKS[i], hand() if rng.randf() < 0.5 else w.torso.global_position, num("snake.cast_power", 0.75))
+		if not master:
+			spot = hand() if rng.randf() < 0.5 else w.torso.global_position
+		d.shoot_from(c,c.part_target(stone),LINKS[i],spot,num("snake.cast_power",0.75))
 	flash(c.part_target(stone), Color(Ordinary.LINK_TINT[i]), 0.25)
 	note("cast:" + LINKS[i])
 	m.link = Ordinary._next_link(c, i + 1)
 
 
 func begin(id: String) -> void:
+	score.clear()
 	match id:
 		"link_cast", "litany":
+			if master:
+				_prepare(id)
 			var i := Ordinary._next_link(c, int(c.memory.get("link", 0)))
+			if not score.is_empty():
+				i = score[0].index
 			if i >= 0:
 				flash(c.part_target("stone_" + LINKS[i]), Color(Ordinary.LINK_TINT[i]), 0.3)
 		"head_bite":
@@ -168,6 +215,10 @@ func _on_phase(id: String, ph: String) -> void:
 		["litany", "active"]:
 			litany_left = int(num("snake.litany_casts", 3))
 			litany_t = 0.0
+		[_, "interrupted"]:
+			if master:
+				litany_left = 0
+				score.clear()
 
 
 func _volume(_c: Creature, mv: Dictionary) -> Array:

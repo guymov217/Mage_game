@@ -3,6 +3,7 @@ extends Node3D
 ## All lanes are committed at the start of the warning. Art follows the same
 ## lane heads that do the sweeps, never the live position of the wizard.
 const COVER := VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE | SpellLayers.LAYER_SPELL
+const AtlasTells := preload("res://scripts/creatures/master_atlas.gd")
 const WARN := {
 	"ink": "Sidestep the ink trail!",
 	"cross": "Move between the crossed lines!",
@@ -74,6 +75,7 @@ var gap := Vector3.ZERO
 var glint_after := 0.0
 var _d
 var _prisms := false
+var _atlas_room := false
 var _score: Array = []
 var _boss := false
 var _turn := 0
@@ -102,6 +104,8 @@ func start(d) -> void:
 			if shard:
 				shard.paired = true
 				_prisms = true
+	elif row.id in ["rune_snake","star_grain"] and d.yard.name=="AtlasHall":
+		_atlas_room = true
 	if not d.yard.headless:
 		_art = VoxelShape.new()
 		add_child(_art)
@@ -180,9 +184,9 @@ func tick(dt: float) -> void:
 	_clock += dt
 	left = maxf(0.0, left - dt)
 	if phase == "rest":
-		if _prisms and _art and _last_frame != floori(_clock*30.0):
+		if (_prisms or _atlas_room) and _art and _last_frame != floori(_clock*30.0):
 			_last_frame = floori(_clock*30.0)
-			var cells := _facet_lines()
+			var cells := _facet_lines() if _prisms else AtlasTells.cells(_d)
 			_art.visible = not cells.is_empty()
 			if _art.visible:
 				_art.set_fade(1.0)
@@ -201,6 +205,10 @@ func tick(dt: float) -> void:
 					or m.wave_end>actor.age or m.drag_until>actor.age):
 				return
 			if _prisms and (actor.telegraph>0.0 or actor.moves.busy() or _d.has_effect("dazzle")):
+				return
+			if _atlas_room and AtlasTells.busy(actor):
+				return
+			if actor.age < float(m.get("chain_until",0.0)):
 				return
 			# Leave the dousing window, bite and committed dive to the
 			# lantern. Its own AI waits while an arena attack is active.

@@ -1,7 +1,7 @@
 extends Node3D
 ## Two campaign rooms use the first pair from their chapter bestiary.
 ## Attach only after the course has named the story beat, before the first
-## physics step. Practice, visitors, hard trials and online games keep their
+## physics step. Practice, visitors and online games keep their
 ## encounter tables. All actual attacks and counters belong to the brains.
 const Kit = preload("res://scripts/ordan/maps/garden_views.gd")
 const Atlas = preload("res://scripts/ordan/maps/atlas_hall.gd")
@@ -15,6 +15,67 @@ const BRASS := Color("a66c43")
 var shelf: Breakable
 var trails := {}
 var _director: CreatureDirector
+
+
+## Master Ink Vault, separate from the two-actor chapter. Hard leech
+## groups begin at four. Two crawl while two wait above the side aisles.
+static func open_master(d: CreatureDirector) -> Node3D:
+	var scene := new()
+	scene.name = "VaultHunt"
+	d.add_child(scene)
+	scene._director = d
+	var first := d.active[0]
+	if first.cid=="mana_leech":
+		var start: Vector3 = d.yard.spawns[0].position
+		var second := d.spawn(first.cid,first.home+Vector3(0.65,0,1.8))
+		if second:
+			second.stagger = 0.95
+		for bank: float in [-1.0,1.0]:
+			var high := start+Vector3(2.1,2.94,bank*1.85)
+			var leech := d.spawn(first.cid,high)
+			if not leech:
+				continue
+			leech.memory.perch = high
+			leech.memory.drop_at = 3.1 if bank<0.0 else 5.4
+			if not d.yard.headless:
+				scene._pendant(high)
+			for part: VoxelPart in leech.parts:
+				part.gravity_scale = 0.0
+		for a: Creature in d.active:
+			a.moves.phase.connect(scene._jump.bind(a))
+	return scene
+
+
+## A suspended ink well under the vault ribs. The drip and the
+## hanging leech line up with the metal nib over each side aisle.
+func _pendant(at: Vector3) -> void:
+	var art := Kit.new()
+	add_child(art)
+	var neck := at+Vector3.UP*0.31
+	art._strut(neck,Vector3(at.x,17.6,at.z),0.038,BRASS,Kit.Surface.COPPER)
+	for j in 6:
+		var p := neck+Vector3.UP*(0.23+j*0.19)
+		art._block(p,Vector3(0.09,0.09,0.09),GOLD,Kit.Surface.COPPER,Basis(Vector3.BACK,PI/4))
+	for i in 4:
+		var rim := Vector3.RIGHT.rotated(Vector3.UP,i*PI/2)*0.24
+		art._strut(neck+Vector3.UP*0.40,neck+rim,0.041,BRASS,Kit.Surface.COPPER)
+		art._strut(neck+rim,neck-Vector3.UP*0.13,0.055,GOLD,Kit.Surface.COPPER)
+	art._block(neck,Vector3(0.19,0.28,0.19),BLUE,Kit.Surface.GLASS)
+	art._flush(0)
+
+
+## Let a player shake off a latch or use an exposed heart before the
+## next ink trail. A lane committed earlier still follows its warning.
+func reserve_floor() -> void:
+	var trial = _director.challenge
+	if trial.phase!="rest":
+		return
+	for a: Creature in _director.active:
+		var m := a.memory
+		if a.moves.busy() or m.get("attached",false) or a.age<float(m.get("exposed_until",-1.0)) \
+				or a.age<float(m.get("recover_at",-1.0)):
+			trial.left = maxf(float(trial.left),0.38)
+			return
 
 
 static func open(d: CreatureDirector) -> Node3D:

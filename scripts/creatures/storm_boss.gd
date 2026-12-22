@@ -32,6 +32,7 @@ static func enter(a: Creature) -> void:
 		"inhale_until": 0.0, "seen_orb": -1.0, "bent": Vector3.ZERO,
 		"sparks": [], "hail": [], "wind": 0.0, "last_move": "", "ready": {},
 		"phase_s": float(_cfg.anim.states.phase_change.dur_s), "frozen_until": 0.0,
+		"chain_left": 0, "chain_next": 0.0, "chain_until": 0.0,
 		"base": a.home, "storm_scale": 1.0, "cell": 0, "released_at": -1.0}, true)
 	a.next_attack = a.age + float(_cfg.attacks.storm_bolt.telegraph_s)
 	if not a.director.yard.headless:
@@ -62,6 +63,8 @@ static func _interrupt(a: Creature) -> void:
 	a.memory.inhale_until = 0.0
 	a.memory.seen_orb = -1.0
 	a.memory.bent = Vector3.ZERO
+	a.memory.chain_left = 0
+	a.memory.chain_until = 0.0
 
 
 static func _phase(a: Creature, count: int, stage: int, slot: int, at: Vector3) -> void:
@@ -172,6 +175,10 @@ static func hit(a: Creature, school: String, form: String, at: Vector3, payload:
 				state.sparks.pop_back()
 			state.charges = state.sparks.size()
 			state.frozen_until = cell.age + float(_cfg.schools.ice.freeze_s)
+			if state.storm_move == "chain_storm":
+				# Remove a node before discharge to ground all three arcs.
+				_interrupt(cell)
+				cell.next_attack = cell.age + float(_cfg.attacks.chain_storm.recover_s)
 			continue
 		state.hungry = false
 		state.fed = cell.age
@@ -179,6 +186,10 @@ static func hit(a: Creature, school: String, form: String, at: Vector3, payload:
 			if state.sparks.size() < int(_cfg.attacks.storm_bolt.charge_cap):
 				state.sparks.append(school if i == 0 or payload == "" else payload)
 		state.charges = state.sparks.size()
+		# Two quick Lightning hits can fill the last node during a
+		# single-bolt tell. Always restart the longer warning in full.
+		if state.storm_move == "storm_bolt" and _chain_ready(cell):
+			_warn(cell,"chain_storm")
 		# Feeding can start a ready attack, never bypass its cooldown.
 		var ready := float(state.ready.get("storm_bolt", cell.age))
 		cell.next_attack = minf(cell.next_attack, maxf(cell.age,ready))
@@ -238,6 +249,8 @@ static func _warn(a: Creature, move: String) -> void:
 	var factor := float(_cfg.ai.tiers.hard.telegraph_k if m.hard else _cfg.ai.tiers.trials.telegraph_k)
 	m.storm_move = move
 	m.wind = float(attack.telegraph_s) * factor
+	if move == "chain_storm":
+		m.wind = maxf(float(m.wind),float(attack.aim.lock_s))
 	m.target = a.director.player()
 	a.director.warn(a, m.wind)
 
@@ -332,6 +345,23 @@ static func _can_inhale(a: Creature, distance: float) -> bool:
 	return a.age + float(attack.telegraph_s) * factor < float(m.fed) + float(m.fast_s)
 
 
+static func _chain_ready(a: Creature) -> bool:
+	var m := a.memory
+	if not m.hard or m.stage < 1 or m.charges < int(_cfg.attacks.storm_bolt.charge_cap):
+		return false
+	return a.age >= float(m.ready.get("chain_storm",0.0)) and \
+			a.pos().distance_to(a.director.player()) <= float(_cfg.attacks.chain_storm.range_m[1])
+
+
+static func _chain_shot(a: Creature) -> void:
+	var m := a.memory
+	var move: Dictionary = _cfg.attacks.chain_storm
+	var belly := a.pos() - Vector3.UP * float(m.storm_scale)
+	a.director.shoot_from(a,belly,"lightning",m.target,float(move.power))
+	m.chain_left -= 1
+	m.chain_next += float(move.gap_s)
+
+
 static func _choose(a: Creature) -> void:
 	var m := a.memory
 	var d = a.director
@@ -347,6 +377,9 @@ static func _choose(a: Creature) -> void:
 				return
 	var player: Vector3 = d.player()
 	var distance := (player - a.pos()).slide(Vector3.UP).length()
+	if _chain_ready(a):
+		_warn(a,"chain_storm")
+		return
 	if not m.hail.is_empty() and a.age >= float(m.hail[0].ready) and a.age >= float(m.ready.get("hail_return", 0.0)):
 		_warn(a, "hail_return")
 		return
@@ -379,6 +412,10 @@ static func tick(a: Creature, dt: float) -> void:
 		CloudArt.draw(a)
 	if a.age < m.recover_until:
 		return
+	if a.age < m.chain_until:
+		if m.chain_left > 0 and a.age + 0.00001 >= m.chain_next:
+			_chain_shot(a)
+		return
 	if m.hungry:
 		# Do not shut the eye on the pen or the charged orb. A student
 		# holding forever cannot keep a whole encounter on pause.
@@ -394,7 +431,7 @@ static func tick(a: Creature, dt: float) -> void:
 		var lock := float(move.aim.get("lock_s", 0.0))
 		if m.storm_move == "storm_bolt" and d.has_effect("storm_wet"):
 			lock = float(move.aim.lock_wet_s)
-		if m.storm_move != "downdraft" and a.telegraph > lock:
+		if m.storm_move not in ["downdraft","chain_storm"] and a.telegraph > lock:
 			m.target = d.player()
 		return
 	if m.storm_move != "":
@@ -475,6 +512,16 @@ static func fire(a: Creature) -> void:
 			_hail(a, belly)
 		"downdraft":
 			_rain(a)
+		"chain_storm":
+			# The two cells share a charge pool. One volley consumes it
+			# once and leaves both cells quiet for the same recovery.
+			for cell: Creature in _cells(a):
+				_clear_charges(cell.memory)
+				cell.memory.chain_until = cell.age + float(shot.active_s) + float(shot.recover_s)
+				cell.memory.ready.chain_storm = cell.age + float(shot.cooldown_s)
+			m.chain_left = int(shot.bolts)
+			m.chain_next = a.age
+			_chain_shot(a)
 		"storm_bolt":
 			var power := 1.0 + int(m.charges) * float(shot.per_charge)
 			if d.has_effect("storm_wet"):

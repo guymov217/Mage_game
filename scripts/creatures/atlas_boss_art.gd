@@ -92,6 +92,10 @@ static func pen(a: Creature) -> Vector3:
 	return a.pos()+face*1.9-Vector3.UP.cross(face)*1.45+Vector3.UP*1.08
 
 
+static func page_ray(axis: Vector3, i: int) -> Vector3:
+	return axis.rotated(Vector3.UP,deg_to_rad(-15.0+30.0*i/7.0))
+
+
 static func _glyph(out: Array, path: PackedVector2Array, p: Vector3, x: Vector3, y: Vector3, color: Color, t: float) -> void:
 	var at := p+x*path[0].x+y*path[0].y
 	for i in range(1,path.size()):
@@ -179,9 +183,17 @@ static func cells(a: Creature, ribbon: Vector3, left: Vector3, right: Vector3) -
 					q = p+(face*cos(t*1.36)+x*s*sin(t*1.36))*3.49 + u*1.26
 				_box(out,q,Vector3.ONE*0.13,RED if i%2 else GOLD,1.3)
 	if m.move == "page_storm":
+		var start := pen(a)
 		for i in 8:
-			var p := pen(a)+x*(i-3.5)*0.35+u*sin(i*0.8+progress)*0.53
+			var p := start+x*(i-3.5)*0.35+u*sin(i*0.8+progress)*0.53
 			_box(out,p,Vector3(0.31,0.48,0.056),PAPER,1.26,Basis(x,u,face).rotated(face,(i-3.5)*0.22))
+			if m.hard:
+				var ray := page_ray(start.direction_to(m.target),i)
+				var step := start.distance_to(m.target)/13.0
+				for j in range(2,13):
+					var edge := i==0 or i==7
+					var tint := GOLD if edge else PAPER
+					_bar(out,start+ray*step*(j-0.28),start+ray*step*j,0.068 if edge else 0.04,tint,1.05)
 	for shot in a.director.projectiles._shots:
 		if shot.has("atlas_fan"):
 			_box(out,shot.pos,Vector3(0.33,0.49,0.051),PAPER,0.9,Basis(x,u,face).rotated(x,now*11.0+int(shot.atlas_fan)))

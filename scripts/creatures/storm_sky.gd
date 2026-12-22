@@ -97,11 +97,37 @@ static func cells(a: Creature) -> Array:
 		for i in 9:
 			var q := p + 0.23 * (side * cos(i * 0.7) + up * sin(i * 0.7))
 			cubes.append(VoxelShape.cube(q, 0.14, MOON, 1.1))
-	if m.storm_move == "inhale" or (not m.hungry and a.age < m.inhale_until):
+	if m.storm_move == "chain_storm" or m.chain_left>0:
+		_forks(a,cubes)
+	elif m.storm_move == "inhale" or (not m.hungry and a.age < m.inhale_until):
 		_spiral(a, cubes)
 	elif m.storm_move != "":
 		_tell(a, cubes, side)
 	return cubes
+
+
+## Three jagged forks converge on the committed spot. At ankle level
+## rising sparks stay in view when the cloud is outside the frame.
+## Each discharge removes a fork, leaving a count of incoming bolts.
+static func _forks(a: Creature, cubes: Array) -> void:
+	var m := a.memory
+	var at: Vector3 = m.target - a.pos()
+	var foot := Vector3(at.x,0.08-a.pos().y,at.z)
+	var side := at.cross(Vector3.UP).normalized()
+	var n := 3 if m.storm_move=="chain_storm" else int(m.chain_left)
+	var t := 1.0 - a.telegraph/maxf(0.01,float(m.wind))
+	for i in n:
+		var wing := side*(i-1)
+		var src := Vector3.DOWN*float(m.storm_scale) + wing*0.75
+		for j in 20:
+			var s := (j+1)/20.0
+			var arc := wing*1.15 + Vector3.UP*0.48
+			var p := src.lerp(at,s)+(arc+side*0.17*sin(4.3*j+i*3.0))*sin(PI*s)
+			cubes.append(VoxelShape.cube(p,0.097 if s<t else 0.068,MOON if j%3==0 else GOLD,1.36,0))
+		for j in 10:
+			var height := fposmod(j*0.16+a.age*1.9+i*0.3,1.6)
+			var p := foot+wing*0.42+Vector3.UP*height+side*sin(5.0*j)*0.064
+			cubes.append(VoxelShape.cube(p,0.105-height*0.031,GOLD,1.24,0))
 
 
 # Four broken ribbons of cold mist spiral out of the dust at floor level

@@ -298,12 +298,36 @@ static func fire(a: Creature) -> void:
 			var axis := start.direction_to(m.target)
 			var skip: Array[RID] = d.projectiles._parts(a)
 			for i in 8:
-				var v := axis.rotated(Vector3.UP,deg_to_rad(-15.0+30.0*i/7.0))*11.0
+				var v := Art.page_ray(axis,i)*11.0
 				d.projectiles._shot(start,v,0.10,"air",0.084,null,skip,0.0,true)
 				d.projectiles._shots.back()["atlas_fan"] = i
+				if m.hard:
+					d.projectiles._shots.back()["master_leaf"] = true
 			a.next_attack = a.age + (0.82 if m.hard else 1.15)
 		_:
 			_contact(a,move,attack)
+
+
+## Test each page at its own place in the live fan. Fire burns paper.
+## Air scatters it outwards once at its original speed. The player's
+## bolt keeps flying and can still reach the book behind the fan.
+static func counter_page(d: CreatureDirector, page: Dictionary) -> bool:
+	var pos: Vector3 = page.pos
+	for shot: Dictionary in d.projectiles._shots:
+		if shot.enemy or not (shot.school in ["fire","air"] or shot.payload in ["fire","air"]):
+			continue
+		var radius := 0.31+float(shot.radius)
+		if pos.distance_squared_to(shot.pos)>radius*radius or not d.projectiles._ray(pos,shot.pos).is_empty():
+			continue
+		if "fire" in [shot.school,shot.payload]:
+			d.flash(pos,RED,0.38)
+			return true
+		if not page.get("scattered",false):
+			var signum := -1.0 if int(page.atlas_fan)<4 else 1.0
+			page.v = (page.v as Vector3).rotated(Vector3.UP,signum*PI/4.0)
+			page.scattered = true
+			d.flash(pos,GOLD,0.24)
+	return false
 
 
 static func _contact(a: Creature, move: String, attack: Dictionary) -> void:

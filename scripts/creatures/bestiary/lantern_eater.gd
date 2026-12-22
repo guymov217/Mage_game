@@ -36,6 +36,8 @@ var air_t := 0.0
 var landed := false
 var cloud := {}                      # {at, until}
 var dark_until := -1.0
+var master := false
+var watched: ChargedSpell
 
 
 static func wire(a: Creature, difficulty := "trials") -> CreatureBrain:
@@ -60,6 +62,7 @@ static func wire(a: Creature, difficulty := "trials") -> CreatureBrain:
 
 func _init(owner: Creature, def: Dictionary, difficulty_ := "normal") -> void:
 	super(owner, def, difficulty_)
+	master = owner.director is CreatureDirector and owner.director.activity=="expert" and owner.director.yard.name=="InkVault"
 	speed = Kit.f(owner, "locomotion.scuttle.speed_mps", 2.0)
 
 
@@ -103,7 +106,11 @@ func cast(_a: Creature, school: String, _form: String, _power: float, aim: Vecto
 	if "light" in [school, payload] and in_dark() and aim.distance_to(c.pos()) <= Kit.reach(c, "snuff", 7.0):
 		_expose(Kit.f(c, "schools_rules.exposed_s", 4.0))
 		_end_dark()
-	if ("fire" in [school, payload] or "light" in [school, payload]) and not cloud.is_empty():
+	if ("fire" in [school, payload] or "light" in [school, payload] or (master and "air" in [school,payload])) and not cloud.is_empty():
+		if master:
+			c.director.flash(cloud.at,FLUE,0.48)
+			if not in_dark():
+				c.director.disrupt("dark",0.0)
 		cloud = {}   # (fire or light burns the soot cloud off)
 
 
@@ -120,11 +127,19 @@ func hit(_a: Creature, school: String, _form: String, _power: float, _at: Vector
 		_expose(1.5)
 	if "water" in pair:
 		c.memory.wet_until = c.age + 6.0
+	if master and c.moves.cur.get("id","")=="snuff" and c.moves.cur.phase=="tell" and ("water" in pair or "light" in pair):
+		c.moves.interrupt("wick")
 	if "shadow" in pair:
 		c.memory.wear = maxf(0.0, float(c.memory.wear) - 0.03)   # (shadow feeds it: it heals its soot)
 	if "telekinesis" in pair and c.last_part in ["cap", "flue_door", "neck_2"]:
 		c.memory.no_gulp = true
-		c.moves.list.erase("orb_gulp")
+		if master:
+			# A live move still needs its recovery data. Disable the
+			# decision and cancel only the current windup.
+			if c.moves.cur.get("id","")=="orb_gulp":
+				c.moves.interrupt("cap")
+		else:
+			c.moves.list.erase("orb_gulp")
 	_take()
 	_wear()
 
@@ -251,9 +266,10 @@ func tick(dt: float) -> void:
 
 
 func _pick(dist: float) -> String:
-	var orb := Kit.held_orb(c)
+	if master and (c.age<0.65 or c.director.challenge.lane_due() or c.director.challenge.phase=="fade"):
+		return ""
 	var mv: Dictionary = c.moves.list
-	if not orb.is_empty() and mv.has("orb_gulp") and c.moves.ready("orb_gulp") and Kit.tip(c).distance_to(c.part_target("cap")) <= Kit.reach(c, "orb_gulp", 2.4) + 0.6:
+	if mv.has("orb_gulp") and c.moves.ready("orb_gulp") and _can_gulp():
 		return "orb_gulp"
 	if mv.has("snuff") and c.moves.ready("snuff") and not in_dark() and dist <= Kit.reach(c, "snuff", 7.0) \
 			and int(c.memory.eaten) >= int(Kit.f(c, "attacks.snuff.needs_eaten", 1)) and c.age >= float(c.memory.get("wet_until", -1.0)):
@@ -281,10 +297,19 @@ func _begin(id: String) -> void:
 			Kit.cue(c, "inhale")
 		"orb_gulp":
 			c.memory.state = "gulp"
+			if master:
+				watched = c.director.caster.charge
+				Kit.streak(c,c.part_target("cap"),Kit.tip(c),FLUE,0.055,c.telegraph)
 			Kit.cue(c, "door_click")
 		"soot_breath":
 			c.memory.state = "soot_breath"
 			c.memory.breath_at = target.by_name["head"].global_position if target.by_name.has("head") else tpos + Vector3.UP * 0.5
+			if master:
+				var at: Vector3 = c.memory.breath_at
+				var side := at.direction_to(c.pos()).cross(Vector3.UP).normalized()
+				for i in range(-2,3):
+					var edge := at+side*i*0.59
+					Kit.streak(c,edge+Vector3.UP*0.5,edge+Vector3.DOWN*0.36,FLUE,0.044,c.telegraph)
 		"cage_drop":
 			c.memory.state = "cage_drop"
 			spot = Vector3(tpos.x, 0.0, tpos.z)   # (locked at the tell's start)
@@ -301,6 +326,15 @@ func _in_move(dt: float) -> void:
 	if ph == "tell" and id != "cage_drop":
 		c.face(target.torso.global_position, dt)
 	match id:
+		"snuff":
+			# Snuff's active phase lasts as long as the dark. Waiting
+			# for the move to finish would skip the entire dark dash.
+			if master and ph=="active" and in_dark():
+				var p := target.torso.global_position
+				var away := (c.pos()-p).slide(Vector3.UP).normalized()
+				var wet := c.age < float(c.memory.get("wet_until",-1.0))
+				_scuttle(p+away*1.8,Kit.f(c,"locomotion.dark_dash.speed_mps",3.5)*(0.6 if wet else 1.0),dt)
+				c.face(p,dt)
 		"soot_breath":
 			if ph == "tell" and int(c.age * 12.0) % 2 == 0:
 				var at: Vector3 = c.memory.breath_at
@@ -327,8 +361,11 @@ func on_phase(id: String, ph: String) -> void:
 			_gulp()
 		["soot_breath", "active"]:
 			var at: Vector3 = c.memory.get("breath_at", target.torso.global_position if target != null else c.pos())
+			if master and (not _clear_to(at) or _front_ward()):
+				Kit.cue(c,"clang")
+				return
 			cloud = {"at": at, "until": c.age + Kit.f(c, "attacks.soot_breath.active_s", 3.0)}
-			if target != null:
+			if target != null and (not master or _head_at(target).distance_to(at)<=Kit.f(c,"attacks.soot_breath.cloud_r_m",1.2)):
 				Kit.blast(c, target, c.part_target("cap"), Kit.f(c, "attacks.soot_breath.hit.J_Ns", 6.0), Kit.f(c, "attacks.soot_breath.hit.radius_m", 1.2) + c.part_target("cap").distance_to(at), "push", "shadow")
 			Kit.cue(c, "exhale")
 		["cage_drop", "active"]:
@@ -338,21 +375,52 @@ func on_phase(id: String, ph: String) -> void:
 			c.kick((to / T + Vector3.UP * (9.81 * T * 0.5 + 2.0 / T)) * c.total_mass())   # (a pounce from 2 m: its cage comes down on him)
 			Kit.cue(c, "pounce")
 		[_, "done"], [_, "interrupted"]:
+			watched = null
 			c.memory.state = "stalk"
 
 
+func _head_at(f: Fighter) -> Vector3:
+	var head: VoxelPart = f.by_name.get("head",f.torso)
+	return head.global_position if is_instance_valid(head) else f.torso.global_position
+
+
+func _clear_to(at: Vector3) -> bool:
+	var ray := PhysicsRayQueryParameters3D.create(c.part_target("cap"),at,VoxelPart.LAYER_WORLD|Breakable.LAYER_RUBBLE|SpellLayers.LAYER_SPELL)
+	ray.collide_with_areas = true
+	ray.hit_from_inside = true
+	return c.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+
+func _front_ward() -> bool:
+	return Kit.warded(c) and c.director.aim().dot(c.part_target("cap")-c.director.player())>0.0
+
+
+func _can_gulp() -> bool:
+	var reach := Kit.reach(c,"orb_gulp",2.4)
+	var tip := Kit.tip(c)
+	if not master:
+		return not Kit.held_orb(c).is_empty() and tip.distance_to(c.part_target("cap"))<=reach+0.6
+	return not c.memory.get("no_gulp",false) and not Kit.drawing(c) and c.director.caster.charge!=null \
+			and tip.distance_to(c.part_target("cap"))<=reach and _clear_to(tip)
+
+
 func _gulp() -> void:
-	var orb := Kit.held_orb(c)
-	if orb.is_empty() or target == null:
+	if target==null or not _can_gulp():
 		return
 	var cap := c.part_target("cap")
 	var tip := Kit.tip(c)
-	if tip.distance_to(cap) > Kit.reach(c, "orb_gulp", 2.4) + 0.6:
+	if master and (not watched or c.director.caster.charge!=watched):
 		return
-	if Kit.warded(c):
+	var blocked := _front_ward() if master else Kit.warded(c)
+	if blocked:
+		if master:
+			# The same directional block and break rules as a trial shot.
+			c.director.strike_at(cap,"shadow",10.0/float(Tuning.arr("defense.ward_bolt_damage")[0]),"",null,{},c.director.player()-cap)
 		Kit.cue(c, "clang")
 		return
-	var got := Kit.drop_orb(c)
+	var got := watched.seen() if master else Kit.drop_orb(c)
+	if master:
+		c.director.caster.drop_charge("fizzled")
 	var g: Array = c.memory.gulped
 	g.append(got)
 	c.memory.eaten = int(c.memory.eaten) + 1
@@ -362,6 +430,8 @@ func _gulp() -> void:
 	Kit.cue(c, "gulp")
 	if String(got.get("school", "")) in ["light", "fire"]:
 		_expose(4.0)   # (a light or fire orb poisons it)
+		if master:
+			_end_dark()
 
 
 ## The cage lands: a wizard within 1.0 m of the spot takes the blow on his head or shoulders; it lands on its back (the window).
@@ -375,6 +445,8 @@ func _drop_lands() -> void:
 			Kit.blow(c, head, float(c.moves.list.cage_drop.hit.J_Ns), "blunt", head.global_position, Vector3.DOWN + (feet - spot), "beasts")
 			c.memory.dropped_on = c.age
 	c.stagger = maxf(c.stagger, 1.2)
+	if master:
+		c.memory.recover_at = c.age+1.2
 
 
 func volume(_m: Dictionary) -> Array:

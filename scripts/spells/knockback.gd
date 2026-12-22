@@ -1340,14 +1340,22 @@ func _strike_wizards(f: Fighter, fl: Dictionary, vel: Vector3) -> void:
 		var J := minf(float(bh[1]), float(bh[0]) * sp)
 		var dir := vel.normalized()
 		var hurt := J * SpellHits.damage_scale(f.slot, of)
-		of.apply_hit(of.torso, {"impulse": hurt, "type": "blunt", "hardness": 0.5, "sharpness": 0.0, "point": of.torso.global_position, "dir": dir, "nosever": true})
-		# The bodies meet: a man flying into another takes him off his feet (Wrecksmith's flying_hits), and half his momentum
-		# goes into him (an inelastic meeting of two men), through the same push.
-		if (of.state == "stand" or of.state == "rising") and not guarded(of):
-			of.fall(float(Tuning.arr("knockback.down_s")[0]), true)
-		if of.state == "down" or of.state == "rising":
-			downs[of.get_instance_id()] = of
-		_push(self, of, 0.5 * body_mass(f) * sp, dir, Vector3.ZERO, null, of.torso.global_position, false, null)
+		var momentum := 0.5 * body_mass(f) * sp
+		if of is Creature:
+			# Visitors share LAYER_BODY but have their own rig and recovery. Chip without a second kick.
+			var c := of as Creature
+			var at := c.torso.global_position
+			if not c.untouchable:
+				c.chip(at, dir, hurt, "", "", Vector3.ZERO, false, false, false)
+			CreatureKnock.receive(self, null, c, null, momentum, dir, at, false, at)
+		else:
+			of.apply_hit(of.torso, {"impulse": hurt, "type": "blunt", "hardness": 0.5, "sharpness": 0.0, "point": of.torso.global_position, "dir": dir, "nosever": true})
+			# A man flying into another takes him off his feet (Wrecksmith's flying_hits).
+			if (of.state == "stand" or of.state == "rising") and not guarded(of):
+				of.fall(float(Tuning.arr("knockback.down_s")[0]), true)
+			if of.state == "down" or of.state == "rising":
+				downs[of.get_instance_id()] = of
+			_push(self, of, momentum, dir, Vector3.ZERO, null, of.torso.global_position, false, null)
 		hits.append({"f": f, "what": of, "J": J})
 		Sfx.play("thud", of.torso.global_position, clampf(J / 40.0, 0.3, 1.0))   # (two bodies meet)
 		impact.emit(f, of, J)

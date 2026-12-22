@@ -388,6 +388,10 @@ func _turn(current: Vector3, toward: Vector3, step: float) -> Vector3:
 
 
 func _travel(s: Dictionary, dt: float) -> bool:
+	if s.has("master_leaf") and director.Boss.Atlas.counter_page(director,s):
+		if is_instance_valid(s.get("fx")):
+			s.fx.spent()
+		return true
 	var spec: SpellSpec = s.spec
 	var enemy: bool = s.enemy
 	var v: Vector3 = s.v
@@ -435,6 +439,11 @@ func _travel(s: Dictionary, dt: float) -> bool:
 			if fx:
 				fx.strike(p, face, "body", body)
 			s.landed = _strike_wizard(start, s.school, s.power, s.payload, hit, v, spec)
+			if s.landed and s.has("master_leaf"):
+				var hand: String = director.wizard.wand_side()
+				var arm: Dictionary = director.wizard.f.arm.get(hand,{})
+				if body in [arm.get("fore"),arm.get("upper")]:
+					director.disrupt("tremor",2.0,0.02)
 		elif enemy and body.fighter is Creature:
 			# A stray hostile shot hits the creature in its way like any spell would.
 			if fx:

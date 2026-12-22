@@ -17,9 +17,14 @@ var moon_back_at := -INF
 var lag := 0.0                    # the moons' lag after a jolt (rad), springs back
 var lag_v := 0.0
 var dying := false
+var master := false
+var orbit_id := ""
+var aim_at := Vector3.INF
+var pulling := false
 
 
 func setup() -> void:
+	master = d is CreatureDirector and d.activity=="expert" and d.yard.name=="AtlasHall"
 	for id in ["moon_sling", "tug", "collapse"]:
 		refine(id)
 		c.moves.list[id].range_m = [0.0, specf("attacks.%s.range_m" % id, 6.0)]
@@ -51,11 +56,15 @@ func pick_move() -> String:
 		return ""
 	if target == null:
 		return ""
+	if master and (c.age<0.65 or d.challenge.lane_due() or d.challenge.phase=="fade"):
+		return ""
 	var dist := flat_to(target.torso.global_position)
 	var ok := allowed()
-	if ok.has("tug") and c.moves.ready("tug") and drawing() and dist <= float(c.moves.list.tug.range_m[1]):
+	if ok.has("tug") and c.moves.ready("tug") and drawing() and dist <= float(c.moves.list.tug.range_m[1]) and (not master or _tug_open()):
 		return "tug"
 	if ok.has("moon_sling") and c.moves.ready("moon_sling") and moon_gone < 0 and dist <= float(c.moves.list.moon_sling.range_m[1]):
+		if master and _next_orbit()=="":
+			return ""
 		return "moon_sling"
 	return ""
 
@@ -148,6 +157,8 @@ func _dying(dt: float) -> void:
 		return
 	dying = true
 	if flat_to(target.torso.global_position) <= num("grain.collapse_at_m", 1.0) and c.moves.ready("collapse"):
+		if master and d.challenge.phase in ["tell","fire"]:
+			return
 		start("collapse")
 		return
 	_hover(target.torso.global_position, dt)
@@ -168,9 +179,37 @@ func _bend(dt: float) -> void:
 		s.bent = true
 
 
+func _next_orbit() -> String:
+	for i in 3:
+		var id := "orbit_%d" % ((int(clock*7.0)+i)%3)
+		if c.active_part(id):
+			return id
+	return ""
+
+
+## Recheck the same reach and unobstructed path at the strike and
+## during the pull. Once broken, the tether cannot reacquire a new glyph.
+func _tug_open() -> bool:
+	if d.warded() or not drawing() or until("lofted") or flat_to(d.player())>float(c.moves.list.tug.range_m[1]):
+		return false
+	var q := PhysicsRayQueryParameters3D.create(c.pos(),hand(),VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE | SpellLayers.LAYER_SPELL)
+	q.collide_with_areas = true
+	q.hit_from_inside = true
+	return c.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+func _drop_tug() -> void:
+	if pulling:
+		pulling = false
+		d.disrupt("gravity",0.0)
+
+
 func begin(id: String) -> void:
 	match id:
 		"moon_sling":
+			if master:
+				orbit_id = _next_orbit()
+				aim_at = target.torso.global_position
 			lag = 1.2
 			cue("sling")
 		"tug":
@@ -189,7 +228,12 @@ func move_step(id: String, ph: String, dt: float) -> void:
 		return
 	_hover(c.pos(), dt, 0.5)
 	_face(dt)
+	if master and id=="tug" and ph in ["tell","active"] and not _tug_open():
+		c.moves.interrupt("tether_broken")
+		return
 	if id == "tug" and ph == "active":
+		if master and not pulling:
+			return
 		var w := wiz()
 		var hand_part := part_of(w, ["handR", "handL", "foreR", "foreL"], hand()) if w != null else null
 		if hand_part != null:
@@ -203,15 +247,27 @@ func _on_phase(id: String, ph: String) -> void:
 			var w := wiz()
 			if w != null:
 				var orbit := "orbit_%d" % (int(clock * 7.0) % 3)
+				var at := w.torso.global_position
+				if master:
+					if not c.active_part(orbit_id):
+						return
+					orbit = orbit_id
+					at = aim_at
 				var from := c.part_target(orbit) if c.active_part(orbit) else c.pos()
-				missiles(from, w.torso.global_position, "stone_pebble", 1, 0.0, specf("attacks.moon_sling.push.speed_mps", 14.0),
+				missiles(from, at, "stone_pebble", 1, 0.0, specf("attacks.moon_sling.push.speed_mps", 14.0),
 					specf("attacks.moon_sling.push.mass_kg", 0.2), num("grain.moon_size_m", 0.07), "blunt")
 				moon_gone = int(orbit.substr(6))
 				moon_back_at = clock + float(c.moves.list.moon_sling.recover_s)
-				var back := (c.pos() - w.torso.global_position).normalized()
+				var back := (c.pos() - at).normalized()
 				c.kick(back * c.total_mass() * num("grain.sling_recoil_mps", 2.0))
 		["tug", "active"]:
+			if master:
+				pulling = _tug_open()
+				if not pulling:
+					return
 			disrupt("gravity", float(c.moves.list.tug.active_s), num("grain.tug_bend", 1.0))
+		["tug", "recover"]:
+			_drop_tug()
 		["collapse", "active"]:
 			blast(c.pos(), specf("attacks.collapse.push.J_Ns", 12.0), specf("attacks.collapse.range_m", 2.5), "gravity")
 			note("collapse")
@@ -219,11 +275,16 @@ func _on_phase(id: String, ph: String) -> void:
 			if d != null and is_instance_valid(d):
 				d.defeat(c)
 		[_, "interrupted"]:
+			_drop_tug()
 			unshape()
 
 
 func on_knock(info: Dictionary) -> void:
 	lag_v += float(info.get("dv", 0.0)) * num("grain.jolt_lag_k", 4.0)
+	if master and String(info.get("school","")) == "levitation":
+		hold("lofted",float(c.moves.list.tug.active_s))
+		if c.moves.cur.get("id","")=="tug":
+			c.moves.interrupt("lifted")
 	if String(info.get("school", "")) == "telekinesis":
 		c.memory.thrown_v = (info.get("v", Vector3.ZERO) as Vector3).length() if info.get("v") is Vector3 else float(info.get("dv", 0.0))
 	if int(info.get("tier", 0)) >= KnockbackModel.STAGGER and c.moves.busy() and String(c.moves.cur.id) != "collapse":

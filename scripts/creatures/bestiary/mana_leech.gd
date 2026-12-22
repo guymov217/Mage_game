@@ -39,6 +39,7 @@ var hang_t := 0.0
 var drip_t := 0.0
 var frozen_until := -1.0
 var lifted_until := -1.0
+var master := false
 
 
 static func wire(a: Creature, difficulty := "trials") -> CreatureBrain:
@@ -64,6 +65,7 @@ static func wire(a: Creature, difficulty := "trials") -> CreatureBrain:
 
 func _init(owner: Creature, def: Dictionary, difficulty_ := "normal") -> void:
 	super(owner, def, difficulty_)
+	master = owner.director is CreatureDirector and owner.director.activity=="expert" and owner.director.yard.name=="InkVault"
 	speed = Kit.f(owner, "locomotion.inchworm.speed_mps", 1.2)
 
 
@@ -139,6 +141,8 @@ func hit(_a: Creature, school: String, _form: String, _power: float, _at: Vector
 	if not c.alive:
 		return
 	var pair := [school, payload]
+	if master and c.memory.has("perch"):
+		_fall()
 	var on := bool(c.memory.attached)
 	if "lightning" in pair:
 		c.memory.died = "lightning"   # (full of mana: it bursts)
@@ -357,8 +361,14 @@ func _drain(dt: float) -> void:
 		_let_go("telekinesis")
 		return
 	var per_s := float(Kit.tv(c, "drain_per_s", 3.0)) * (Kit.f(c, "body.split_front_drain_k", 0.5) if c.memory.has("cut_until") else 1.0)
+	var before: float = d.caster.pool.mana
 	var got: float = d.caster.pool.drain(per_s * dt) if d.caster.pool.has_method("drain") else 0.0
-	drunk += maxf(got, 0.0) if got > 0.0 else per_s * dt
+	# ManaPool.drain returns the shortfall. A second mouth cannot
+	# drink or later refund the same last drop.
+	if master:
+		drunk += maxf(0.0,before-float(d.caster.pool.mana))
+	else:
+		drunk += maxf(got, 0.0) if got > 0.0 else per_s * dt
 	d.disrupt("leech", Kit.f(c, "attacks.drain.cling_s", 0.14), 0.2)
 	if slot == "shin":
 		var legs := 0
@@ -372,7 +382,7 @@ func _drain(dt: float) -> void:
 		if crawl_t >= Kit.f(c, "attacks.ceiling_drop.crawl_s", 0.8):
 			crawl_t = -1.0
 			var w := Kit.wiz(c)
-			if w != null:
+			if w != null and (not master or _free_slot(w)=="fore"):
 				var fore: VoxelPart = w.arm[Kit.wand_side(c)].fore
 				_free(w)
 				slot = "fore"
@@ -523,6 +533,12 @@ func _coil_turn() -> bool:
 	var d = Kit.director_of(c)
 	if d == null:
 		return true
+	if master:
+		if c.age<0.65 or d.challenge.lane_due() or d.challenge.phase=="fade":
+			return false
+		for other: Creature in d.active:
+			if other!=c and other.moves.cur.get("phase","") in ["tell","active"]:
+				return false
 	return d.clock - float(d.get_meta("leech_coil_at", -INF)) >= 0.3
 
 
@@ -532,9 +548,24 @@ func _mark_coil() -> void:
 		d.set_meta("leech_coil_at", d.clock)
 
 
+## Missed the ambush or shot off the perch. Land through gravity
+## without an unannounced hit volume, then rejoin the ground hunt.
+func _fall() -> void:
+	c.moves.interrupt("unhooked")
+	c.memory.erase("perch")
+	c.memory.state = "flop"
+	for part: VoxelPart in c.parts:
+		if is_instance_valid(part):
+			part.gravity_scale = 1.0
+	c.stagger = maxf(c.stagger,0.78)
+
+
 ## Hung from its perch: swings, drips onto the spot under it, and drops when a wizard is within 1 m of that spot.
 func _hang(dt: float) -> void:
 	var perch: Vector3 = c.memory.perch
+	if master and c.age>=float(c.memory.get("drop_at",INF)):
+		_fall()
+		return
 	go("idle")
 	c.memory.state = "hang"
 	hang_t += dt
@@ -547,10 +578,19 @@ func _hang(dt: float) -> void:
 		Kit.mark(c, under, GLOW, 0.06, 0.3, false)
 	if target == null or not c.moves.list.has("ceiling_drop") or not c.moves.ready("ceiling_drop"):
 		return
+	if master and not _coil_turn():
+		return
 	var tp := target.torso.global_position
 	if Vector2(tp.x - under.x, tp.z - under.z).length() <= 1.0:
 		slot = _free_slot(target)
 		if slot != "" and c.moves.start("ceiling_drop", target):
+			if master:
+				_mark_coil()
+				var foot := under+Vector3.UP*0.065
+				for i in 4:
+					var edge := Vector3.RIGHT.rotated(Vector3.UP,i*PI*0.5)
+					Kit.streak(c,foot+edge*0.92,foot+edge*0.35,GLOW,0.066,c.telegraph)
+				Kit.streak(c,foot,c.pos(),MANA,0.047,c.telegraph)
 			go("attack")
 
 

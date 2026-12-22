@@ -91,6 +91,34 @@ func test_real_toad_winds_up_leaps_and_takes_spell_damage() -> void:
 	await Kit.close(self, m)
 
 
+func test_flying_wizard_hits_a_visitor_once_with_its_own_rig() -> void:
+	var m := _room("lake")
+	var visitors: Variant = m.open_rules.beasts
+	await Kit.steps(self, 24)
+	var f := m.wizard(0).f
+	var k := m.court.knock
+	var a: Creature = visitors._spawn(1, "alchemy_toad", f.torso.global_position + Vector3.RIGHT * 1.5, 0.0, false)
+	await Kit.steps(self, 2)
+	# Aim the real two-tick body query at the visitor, independent of either body's settling.
+	var vel := (a.torso.global_position - f.torso.global_position) * (float(Engine.physics_ticks_per_second) * 0.5)
+	var flight := {"struck": {}}
+	var cells: int = a.visual.cell_count()
+	var momentum := 0.5 * Knockback.body_mass(f) * vel.length()
+	var received := snappedf(momentum * CreatureReactData.take_for(a.react_row(), "", false), 0.01)
+	k._strike_wizards(f, flight, vel)
+	var id := a.get_instance_id()
+	t.check(flight.struck.has(id) and a.visual.cell_count() < cells, "body contact chips the visitor")
+	t.check(a.last_knock.get("creature", false) and a.last_knock.get("school") == "", "physical creature response")
+	t.eq(a.last_knock.get("P"), received, "the visitor takes its share of half the incoming momentum")
+	t.check(not k.downs.has(id) and not k.flights.has(id), "no wizard fall or flight for a visitor")
+	var after: int = a.visual.cell_count()
+	k._strike_wizards(f, flight, vel)
+	t.eq(a.visual.cell_count(), after, "the same flight cannot damage it twice")
+	t.eq(k.hits.filter(func(e): return e.what == a).size(), 1, "one impact per visitor")
+	t.eq(m.score, [0, 0, 0, 0], "no points for hitting a visitor")
+	await Kit.close(self, m)
+
+
 func test_bell_push_and_moth_drain_differ_and_ignore_protected_players() -> void:
 	var m := _room("lake")
 	var visitors: Variant = m.open_rules.beasts
