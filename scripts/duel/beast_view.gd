@@ -155,7 +155,11 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), INK)
 		_text(_titles[cid], Vector2(62, 18) * _k, 136 * _k, 20, OrdanHud.ink())
 		_text(label, Vector2(202, 18) * _k, 116 * _k, 16, tone, HORIZONTAL_ALIGNMENT_RIGHT)
-		_text(_tips[cid], Vector2(62, 45) * _k, 256 * _k, 18, tone)
+		var hint: String = _tips[cid]
+		if targeting and duel.opts.get("coop", false) and duel.opts.difficulty > 1 \
+				and cid in ["forgotten_lecturer", "moth_mother", Storm.ID, Tome.ID]:
+			hint = Loc.t("Ward") + " / " + hint
+		_text(hint, Vector2(62, 45) * _k, 256 * _k, 18, tone)
 		var remaining := clampf(due / _span, 0, 1)
 		draw_line(Vector2(0, size.y), size, Color(tone, 0.3), _k * 2)
 		draw_line(Vector2(0, size.y), Vector2(size.x * remaining, size.y), tone, _k * 2)

@@ -341,3 +341,4 @@ test_creature_beam
 test_ink_seminar
 test_light_boot
 test_fine_catalog
+test_coop_counter

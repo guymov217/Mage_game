@@ -146,7 +146,7 @@ func _watch_room() -> void:
 				_seen[int(row.serial)] = row.cid
 				if row.cid in ["forgotten_lecturer","devouring_cloud","moth_mother","open_tome"]:
 					_bosses[_last_wave] = row.cid
-			"creature_out","creature_attack","boss_phase","tome_binding","storm_charge":
+			"creature_out","creature_attack","boss_phase","boss_reply","tome_binding","storm_charge":
 				pass
 			_:
 				continue

@@ -16,6 +16,13 @@ const ENDURANCE := {"glyph_moth": 1.4, "alchemy_toad": 3.0, "living_bell": 4.0, 
 	"forgotten_lecturer": 10.0, "moth_mother": 14.0, "devouring_cloud": 14.0, "open_tome": Tome.ENDURANCE}
 const RESIST := [0.78, 1.0, 1.24]
 const TEMPO := [0.84, 1.0, 1.16]
+# A stationary beam can draw the next boss attack. Times are measured
+# between damaging contacts on the host, independent of render rate.
+const BEAM_HOLD := [INF, 0.55, 0.38]
+const BEAM_STEP_M := 0.65
+const BEAM_GAP_S := 0.24
+const REPLY_GAP_S := 5.5
+const REPLY_REST_S := 1.5
 var _tier := 1
 var _limits := {}
 var _shots: VoxelShape
@@ -226,6 +233,8 @@ func _landed(ev: HitEvent, f: Fighter, _part: VoxelPart, res: Dictionary) -> voi
 		a.memory.blasts[ev.get_instance_id()] = true
 	var force := clampf(sqrt(ev.momentum() / Creature.STANDARD_BLOW), 0.2, 1.7)
 	a.memory.stress += force
+	if a.boss and _tier > 0 and ev.spell_name == "beam" and ev.radius_m <= 0.0 and _live(ev.caster_id):
+		_note_beam(a.memory, ev.caster_id, m.wizard(ev.caster_id).f.torso.global_position, m.clock)
 	if a.cid == Storm.ID and Storm.contact(a.memory, ev):
 		_sound(a, "weakness")
 		m._log("storm_charge", {"serial": a.serial, "charge": a.memory.charge})
@@ -275,7 +284,63 @@ func advance(dt: float) -> void:
 	_open_gate(dt)
 
 
+# At most four host-only records. A sidestep, a break in contact, or
+# releasing before the threshold beats the response. Different wizards'
+# short bursts never add up to one long hold.
+static func _note_beam(s: Dictionary, slot: int, pos: Vector3, now: float) -> void:
+	if s.warn_until > 0.0 or now < float(s.get("reply_ready", 0.0)):
+		return
+	if not s.has("channels"):
+		s.channels = {}
+	var point := Vector2(pos.x, pos.z)
+	var record: Dictionary = s.channels.get(slot, {})
+	if record.is_empty() or now - float(record.last) > BEAM_GAP_S or point.distance_to(record.anchor) >= BEAM_STEP_M:
+		s.channels[slot] = {"anchor": point, "start": now, "last": now}
+	else:
+		record.last = now
+
+
+func _beam_target(a: Creature) -> int:
+	var s := a.memory
+	if not s.has("channels") or s.warn_until > 0.0 or m.clock < float(s.get("reply_ready", 0.0)) \
+			or m.clock - float(s.born) < 0.8 or s.get("rebinding", false):
+		return -1
+	var chosen := -1
+	var oldest := INF
+	# Stable slot order resolves a tie, even if hits arrived in reverse order.
+	for i in m.score.size():
+		var sample: Dictionary = s.channels.get(i, {})
+		if sample.is_empty() or m.clock - float(sample.last) > BEAM_GAP_S or float(sample.start) >= oldest \
+				or float(sample.last) - float(sample.start) < float(BEAM_HOLD[_tier]) or not _live(i):
+			continue
+		var f := m.wizard(i).f
+		var pos := f.torso.global_position
+		var reach := (pos - a.pos()).slide(Vector3.UP).length()
+		if f.state != "stand" or Vector2(pos.x, pos.z).distance_to(sample.anchor) >= BEAM_STEP_M \
+				or reach < 1.0 or reach > float(a.cfg.reach) or not _visible(a.pos(), pos):
+			continue
+		# Do not add pressure on a player already reacting to another tell.
+		var busy := false
+		for other in active:
+			if other != a and other.memory.target_slot == i and other.memory.warn_until > m.clock:
+				busy = true
+				break
+		if not busy:
+			oldest = float(sample.start)
+			chosen = i
+	return chosen
+
+
 func _target_slot(a: Creature, dt: float) -> int:
+	if a.boss and _tier > 0 and not m.opts.get("replica", false):
+		var caster := _beam_target(a)
+		if caster >= 0:
+			# _drive still checks reach and visibility, locks the current
+			# location, sounds the cue and runs the entire normal wind-up.
+			a.next_attack = m.clock
+			a.memory.reply_ready = m.clock + REPLY_GAP_S
+			m._log("boss_reply", {"serial": a.serial, "slot": caster})
+			return caster
 	# A hidden nearer wizard cannot shield the entire party. If everyone
 	# has cover, mobile enemies move around it instead of staring at a wall.
 	var at := a.pos()
@@ -322,10 +387,17 @@ func _lock_attack(a: Creature, target: Vector3) -> float:
 		a.cfg.interval *= 0.7
 		_sound(a, "weakness")
 		m._log("boss_phase", {"serial": a.serial, "phase": 2})
+	var flight := Storm.FLIGHT if a.cid == Storm.ID else FLIGHT_S
 	if a.cid == Tome.ID:
 		Tome.turn(s, a.pos())
-		return Tome.FLIGHT
-	return Storm.FLIGHT if a.cid == Storm.ID else FLIGHT_S
+		flight = Tome.FLIGHT
+	if s.has("channels"):
+		s.channels.clear()
+	if a.boss and _tier > 0:
+		# A normal attack also protects its recovery, including when a
+		# fresh wall blocks it. Never shorten an existing reply cooldown.
+		s.reply_ready = maxf(float(s.get("reply_ready", 0.0)), m.clock + float(a.cfg.windup) + flight + REPLY_REST_S)
+	return flight
 
 
 func _launch(a: Creature) -> void:
