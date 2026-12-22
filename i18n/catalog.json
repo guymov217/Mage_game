@@ -2732,5 +2732,11 @@
  ],
  "Draw Light alone. Aim beside the decoy before it fades.": [
   "scripts/duel/school_picker.gd:443"
+ ],
+ "Aim at the floor. Step on the springboard to jump.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Aim at the floor. The bellows push runners back.": [
+  "scripts/duel/school_picker.gd"
  ]
 }

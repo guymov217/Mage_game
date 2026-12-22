@@ -75,10 +75,70 @@ func test_urgent_caption_survives_a_new_cast() -> void:
 	scene.queue_free()
 
 
+func test_spring_caption_follows_the_charged_order_and_draw_button() -> void:
+	const Guide := preload("res://tests/test_school_picker.gd")
+	const Pilot := preload("res://tests/test_spring_pair.gd")
+	var rig := Pilot.new()
+	rig.t = t
+	add_child(rig)
+	for reverse: bool in [false,true]:
+		var m := Kit.start(self,{"mode":"bot","party":true,"school_lab":true,"probe":true,
+			"school_symbols":["S","omega"],"clear_lane":true,"arena":"courtyard",
+			"round_s":120.0,"final_test_at_s":110.0})
+		var c := m.court
+		var ci := c.caster
+		ci.swap_buttons = reverse
+		ci.human = false
+		ci.frame_clock = true
+		c.magister.frame_clock = true
+		if not t.check(await Kit.fight(self,m),"spring lab open"):
+			await Kit.close(self,m)
+			continue
+		await Kit.steps(self,48)
+		var hud := c.hud
+		hud.set_process(false)
+		hud.set_motion_preference("off")
+		var picker := c.get_node("SchoolPicker") as Picker
+		picker.open()
+		t.eq(picker._draw_button_name(), Loc.t("right") if reverse else Loc.t("left"), "F2 follows the physical draw button")
+		picker.close()
+		var pair := ["omega","S"] if reverse else ["S","omega"]
+		var pen := Guide.GuidePen.new(12)
+		pen.direction = Picker.flick(pair[-1])
+		var path := pen.draw({"symbols":pair,"ending":"bolt","size":0.23,"noise":0.0,"speed":1.2,
+			"comma_s":0.55,"events":true,"hz":120,"screen":get_viewport().get_visible_rect().size})
+		var hand := ci.hand_of_button(MOUSE_BUTTON_RIGHT if reverse else MOUSE_BUTTON_LEFT)
+		await rig.draw(c,path,hand)
+		if t.check(ci.charged(),"real charge on the selected mouse button"):
+			var ev := c.casting.charge.ev as CastEvent
+			var tip := Picker.bolt_hint(pair)
+			var line := hud.caption_text()
+			var order := "1  %s    2  %s" % [Loc.t(ev.spec.subject.capitalize()),Loc.t(ev.spec.payload.capitalize())]
+			t.eq(m.opts.school_symbols, ["S","omega"], "the picker never changed order")
+			t.check(ev.mana_before>ev.mana_after and ev.result.glyphs.size()==2 and tip.contains(Loc.t("Ground"))
+				and tip.contains(Loc.t("Push") if reverse else Loc.t("Levitation")),"paid ground instruction")
+			t.check(hud.reduce_motion and hud.caption_kind=="guide" and hud.caption.visible
+				and line.begins_with(order) and line.contains(tip),"caption follows the paid drawing before shooting")
+			if reverse:
+				await Kit.steps(self,12)
+				var at := m.wizard(0).f.torso.global_position.lerp(m.wizard(1).f.torso.global_position,0.25)
+				at.y = 0.0
+				rig._aim(c,at)
+				await rig.tap(c,hand)
+				t.check(ev.fired_at>ev.charged_at and not ev.auto_fired,"manual click after drawing")
+				hud.tick(0.8)
+				t.eq(hud.caption_text(),line,"tip survives release")
+			else:
+				c.casting.drop_charge("fizzled")
+				t.check(not hud.caption.visible,"no stale floor hint on cancellation")
+		await Kit.close(self,m)
+	rig.queue_free()
+
+
 func test_all_advice_lines_fit_the_existing_caption_in_every_language() -> void:
 	var examples := [["Y","Y"],["three_arcs","three_arcs"],["horseshoe","spiral"],["spiral","horseshoe"],["two_bars","claws"],["claws","two_bars"],["wave","X"],["X","wave"],
 		["three_arcs","hourglass"],["hourglass","three_arcs"],["Z","crescent"],["crescent","Z"],
-		["S","triangle"],["S","square"]]
+		["S","triangle"],["S","square"],["S","omega"],["omega","S"]]
 	var old := Loc.code()
 	var total := 0
 	var flags := TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
@@ -101,4 +161,4 @@ func test_all_advice_lines_fit_the_existing_caption_in_every_language() -> void:
 					and lines <= Tuning.i("hud.caption_max_lines"), str([lang[0],pair,canvas,lines,extent]))
 				total += 1
 	Loc.apply(old)
-	t.eq(total,672,"fourteen orders in sixteen locales at three canvas sizes")
+	t.eq(total,768,"sixteen orders in sixteen locales at three canvas sizes")

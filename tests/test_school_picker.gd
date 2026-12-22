@@ -21,11 +21,19 @@ class GuidePen extends StrokeSynth:
 
 func test_order_changes_the_advice_and_uses_the_active_language() -> void:
 	var examples := [["Y","Y"],["three_arcs","three_arcs"],["horseshoe","spiral"],["spiral","horseshoe"],["two_bars","claws"],["claws","two_bars"],["wave","X"],["X","wave"],["three_arcs","hourglass"],["hourglass","three_arcs"],["Z","crescent"],["crescent","Z"],["S","triangle"],["S","square"]]
+	examples.append_array([["S","omega"],["omega","S"]])
 	var old := Loc.code()
 	var total := 0
 	for lang: Array in Loc.LANGS:
 		Loc.apply(lang[0])
 		var seen := {}
+		var ordinary := Picker.floor_advice(["S","triangle"])
+		var deck := Picker.floor_advice(["S","omega"])
+		var bumper := Picker.floor_advice(["omega","S"])
+		t.check(deck!=bumper and ordinary!=deck and ordinary!=bumper, str(lang[0]) + " distinguish floor strikes from other endings")
+		for phrase: String in [deck,bumper]:
+			var small := HubFonts.face(true).get_string_size(phrase,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x
+			t.check(not phrase.is_empty() and small<=888,str(lang[0]) + " readable spring footer")
 		for pair: Array in examples:
 			var line := Picker.bolt_hint(pair)
 			t.check(not line.is_empty() and not seen.has(line), str(lang[0]) + " distinct advice for " + str(pair))
@@ -37,7 +45,55 @@ func test_order_changes_the_advice_and_uses_the_active_language() -> void:
 	Loc.apply(old)
 	for other in [[], ["wave"], ["triangle", "S"], ["square", "S"], ["M", "wave"], ["Z", "Z"]]:
 		t.eq(Picker.bolt_hint(other), "", "no advice for a different recipe")
-	t.eq(total, 224, "fourteen recipe hints in all languages")
+	t.eq(total, 256, "sixteen recipe hints in all languages")
+
+
+func test_spring_swap_and_light_lesson_restore_each_others_controls() -> void:
+	var m := Kit.start(self, {"mode":"bot","foe":"bot","bot_tier":2,"arena":"courtyard",
+		"party":true,"school_lab":true,"probe":true})
+	if not t.check(await Kit.wait_phase(self,m,"bow",240), "new local bow"):
+		await Kit.close(self,m)
+		return
+	var picker := m.court.get_node("SchoolPicker") as Picker
+	var ci := m.court.caster
+	var before := ci.strokes_begun
+	picker.open()
+	picker._tiles["S"].pressed.emit()
+	picker._slots[1].pressed.emit()
+	picker._tiles["omega"].pressed.emit()
+	t.eq(picker._choices, ["S","omega"], "two deliberate slot choices")
+	t.check(Picker.bolt_hint(picker._choices).contains(Loc.t("Levitation")), "upward spring")
+	picker._swap.pressed.emit()
+	t.eq(picker._choices, ["omega","S"], "Swap previews the bumper")
+	t.check(Picker.bolt_hint(picker._choices).contains(Loc.t("Push")), "return to sender")
+	t.eq(picker._direction(), Vector2(-1,-1), "both recipes end up and left")
+	if t.check(is_instance_valid(picker._offer) and picker._offer.visible, "lesson still offered"):
+		picker._offer.pressed.emit()
+		t.check(picker._lesson and picker._swap.disabled and Picker.bolt_hint(picker._choices).is_empty(),
+			"the Light lesson cannot inherit spring advice")
+		picker._offer.pressed.emit()
+		t.check(not picker._lesson and picker._choices==["omega","S"] and not picker._swap.disabled,
+			"leaving the lesson restores the actual desk")
+	picker.close()
+	t.eq(m.opts.school_symbols, ["omega","S"], "remember the confirmed pair")
+	t.eq(ci.strokes_begun, before, "preview does not draw or cast")
+	await Kit.close(self,m)
+
+
+func test_spring_samples_use_bounded_static_pieces_without_gameplay() -> void:
+	const Preview := preload("res://scripts/duel/school_preview.gd")
+	const Look := preload("res://scripts/duel/spring_pair_art.gd")
+	var stage := Node3D.new()
+	add_child(stage)
+	for hanging: bool in [false,true]:
+		var art := Preview.spring_sample(stage,hanging)
+		t.check(art.reduced and not art.is_processing() and not art.is_physics_processing(),
+			"still preview works with reduced motion")
+		t.check(art.hanging==hanging and art.plates.is_empty()==hanging and art.used>64 and art.used<Look.CAP,
+			"match the supported deck or two-sided spring")
+		t.check(art.get_child_count()==0 and stage.get_child_count()==1, "only one visual batch")
+		art.free()
+	stage.free()
 
 
 func test_picker_limits_real_input_and_remembers_order() -> void:

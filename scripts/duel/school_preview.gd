@@ -2,6 +2,8 @@ extends SubViewport
 ## One tiny, isolated stage for both F2 title medallions. The picker owns
 ## the clock, including during pause. No hit tests, lighting or match state.
 const Art := preload("res://scripts/duel/school_fx.gd")
+const Spring := preload("res://scripts/duel/spring_pair.gd")
+const SpringArt := preload("res://scripts/duel/spring_pair_art.gd")
 var stage := Node3D.new()
 var _cards: Array[TextureRect] = []
 var models: Array[VoxelShape] = []
@@ -68,14 +70,45 @@ func choose(choices: Array) -> void:
 		var model := Art.Missile._form(id).make()
 		stage.add_child(model)
 		models.append(model)
-	impact = Art.Impact.play(stage, Vector3(1.335, -0.23, 0), ids[0], ids[1] if ids.size() == 2 else "", 1.0, 0.94)
-	impact.set_process(false)
+	if ids == ["alchemy", "levitation"] or ids == ["levitation", "alchemy"]:
+		impact = spring_sample(stage, ids[0] == "levitation")
+	else:
+		impact = Art.Impact.play(stage, Vector3(1.335, -0.23, 0), ids[0], ids[1] if ids.size() == 2 else "", 1.0, 0.94)
+		impact.set_process(false)
 	sample = -1
 	elapsed = 0.0
 	advance(0.0)
 
 
+# Show the actual armed device as a still. Keep its direction cues
+# inside the second card, away from the pen's flick.
+static func spring_sample(parent: Node3D, hanging: bool) -> SpringArt:
+	var model := SpringArt.new()
+	parent.add_child(model)
+	var cell := float(Tuning.value("lab.alchemy_floor").cell_m)
+	var anchor := Vector3(1.335, 0.0 if hanging else -0.12, 0.0)
+	model.setup(anchor, hanging, Vector3(0.68, 0, -0.74).normalized(), Spring.RADIUS, cell, true)
+	if hanging:
+		model.scale = Vector3.ONE * 0.94
+	else:
+		var radius := Tuning.f("alchemy.disc_m")
+		var n := ceili(radius / cell)
+		var tiles := PackedVector3Array()
+		for x in range(-n, n + 1):
+			for z in range(-n, n + 1):
+				var offset := Vector3(x, 0, z) * cell
+				if offset.length_squared() <= radius * radius:
+					tiles.append(anchor + offset)
+		model.show_tiles(tiles)
+		model.rotation.x = deg_to_rad(9.0)
+		model.scale = Vector3(0.67, 1.32, 0.67)
+	model.wind(1.0)
+	return model
+
+
 func advance(delta: float) -> void:
+	if impact is SpringArt and sample >= 0:
+		return
 	elapsed += delta
 	if sample == int(elapsed * 24.0):
 		return
@@ -85,5 +118,6 @@ func advance(delta: float) -> void:
 		models[i].position = Vector3(-1.335 + x, sin(elapsed * 3.1 + i * PI) * 0.075, 0)
 		models[i].rotation.y = sin(elapsed * 1.9 + i) * 0.47
 		models[i].scale = Vector3.ONE * (0.143 if models.size() == 1 else (0.111 if i == 0 else 0.089))
-	impact.render(0.43 - 0.17 * cos(elapsed * 3.1))
+	if not impact is SpringArt:
+		impact.render(0.43 - 0.17 * cos(elapsed * 3.1))
 	render_target_update_mode = SubViewport.UPDATE_ONCE

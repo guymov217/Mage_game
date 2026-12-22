@@ -866,5 +866,7 @@
  "Aim beside a runner. Roots pull against their stride.": "เล็งข้างศัตรูที่กำลังวิ่ง รากไม้จะดึงรั้งเท้าไว้",
  "Hit the floor near a charged wand to delay the shot. A Ward clears it.": "ยิงพื้นใกล้ไม้กายสิทธิ์ที่ชาร์จไว้เพื่อถ่วงเวลายิง ใช้โล่แก้ใบ้ได้",
  "The last blank page fills with ink. The Rector awaits.": "หมึกเติมหน้าว่างหน้าสุดท้ายจนเต็ม อธิการบดีกำลังรออยู่",
- "Draw Light alone. Aim beside the decoy before it fades.": "วาดแค่แสง เล็งข้างตัวล่อก่อนที่มันจะหายไป"
+ "Draw Light alone. Aim beside the decoy before it fades.": "วาดแค่แสง เล็งข้างตัวล่อก่อนที่มันจะหายไป",
+ "Aim at the floor. Step on the springboard to jump.": "เล็งที่พื้น เหยียบแผ่นสปริงเพื่อกระโดด",
+ "Aim at the floor. The bellows push runners back.": "เล็งที่พื้น เครื่องสูบลมจะดันคนที่วิ่งเข้ามาให้ถอยกลับ"
 }

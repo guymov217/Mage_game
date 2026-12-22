@@ -377,6 +377,10 @@ static func bolt_hint(choices: Array) -> String:
 			return Loc.t("Coat the floor with glass. You can slip on it too.")
 		"S+square":
 			return Loc.t("Lay stone over a slippery patch to regain your footing.")
+		"S+omega":
+			return Loc.t("Ground") + "    /    " + Loc.t("Levitation")
+		"omega+S":
+			return Loc.t("Ground") + "    /    " + Loc.t("Push")
 	return ""
 
 
@@ -396,10 +400,15 @@ func _aim_guide(ev: CastEvent) -> void:
 		and not ev.result.echo and not Grammar.extras(s).get("echo", false)
 	if tip.is_empty() or not (control or Trial.Tides.matches(ev) or Trial.GateBeast.matches(ev) \
 			or Trial.Resonance.matches(ev) or Trial.Wire.eligible(_match, ev) or Trial.Kiln.accepts(ev) \
-			or Trial.Machine.matches(ev)):
+			or Trial.Machine.matches(ev) or Trial.Spring.matches(ev)):
 		return
 	var order := "1  %s    2  %s" % [Loc.t(s.subject.capitalize()), Loc.t(s.payload.capitalize())]
 	hud.guide_bolt(ev, order, tip)
+
+
+func _draw_button_name() -> String:
+	var ci: CasterInput = _match.inputs[0]
+	return Loc.t("right") if ci.swap_buttons else Loc.t("left")
 
 
 func _draw_page() -> void:
@@ -418,8 +427,7 @@ func _draw_page() -> void:
 		headline = Loc.t("Cast %s and win") % Loc.t(GlyphBank.school_of(_required).capitalize())
 	_text(_page, headline, Vector2(500, 73), 600, 44, PAPER)
 	_page.draw_line(Vector2(106, 714), Vector2(1494, 714), Color(GOLD, 0.55), 1.4)
-	var ci: CasterInput = _match.inputs[0]
-	var hand := Loc.t("right") if ci.swap_buttons else Loc.t("left")
+	var hand := _draw_button_name()
 	var how := Loc.t("Hold the %s mouse button. Draw, flick up and left, then release. Aim and click.") % hand
 	if flick(_choices[-1]).x > 0:
 		how = Loc.t("Hold the %s mouse button. Draw, flick up and right, then release. Aim and click.") % hand
@@ -446,7 +454,7 @@ func _draw_page() -> void:
 		var tip := bolt_hint(_choices)
 		if not tip.is_empty():
 			_text(_page, Loc.t("Bolt") + "   ·   " + tip, Vector2(245, 741), 900, 21, GOLD)
-		_text(_page, Loc.t("Flick down for a Rune or up for a Raise. Aim at the floor and click."), Vector2(245, 838), 900, 22, GOLD)
+		_text(_page, floor_advice(_choices), Vector2(245, 838), 900, 22, GOLD)
 	if _choices == ["square"]:
 		ending = Loc.t("Raise")
 		hint = Loc.t("Hold the %s mouse button. Draw a square clockwise, flick up and release.") % hand
@@ -467,6 +475,16 @@ func _draw_page() -> void:
 	_text(_page, how, Vector2(245, y + (38 if _lesson or not academy else 32)), 900, 23, PAPER)
 	_text(_page, ending, Vector2(96, 828), 150, 22, MINT)
 	_arrow(_page, Vector2(171, 771), 40)
+
+
+# Describe the specific floor hit when the medallion shows a spring.
+# Changing the instruction does not change the available endings.
+static func floor_advice(choices: Array) -> String:
+	if choices == ["S", "omega"]:
+		return Loc.t("Aim at the floor. Step on the springboard to jump.")
+	if choices == ["omega", "S"]:
+		return Loc.t("Aim at the floor. The bellows push runners back.")
+	return Loc.t("Flick down for a Rune or up for a Raise. Aim at the floor and click.")
 
 
 ## A left flick retraces the tip of Blades, which can resemble a Tether.
