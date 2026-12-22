@@ -916,5 +916,11 @@
  "Draw an hourglass, then a wide flat loop below it. Release to start Time Orbit.": "Bir kum saati çiz, altına geniş ve yassı bir halka ekle. Zaman Yörüngesini başlatmak için bırak.",
  "Amber ticks slow shots and nearby foes. Chaos breaks them.": "Kehribar saatler atışları ve yakındaki rakipleri yavaşlatır. Kaos saatleri kırar.",
  "Partner waltz": "Çiftler valsi",
- "Pairs hop! Jump or dash": "Çiftler seker! Zıpla veya atıl"
+ "Pairs hop! Jump or dash": "Çiftler seker! Zıpla veya atıl",
+ "Draw with %s. Release on gold. Keep your Ward up.": "%s tuşla çiz. Altın işarette bırak. Kalkanını açık tut.",
+ "Move or hit a root with a Lightning Bolt!": "Kaçın ya da Şimşek Mızrağı ile bir kökü vur!",
+ "Roots stunned": "Kökler sersemledi",
+ "Aim beside a foe. The ring pulls, then blasts. Face it with your Ward.": "Rakibin yanını hedefle. Halka önce çeker, sonra iter. Kalkanını halkaya çevir.",
+ "Aim at a foe to drop a sphere. Step aside or raise a Ward overhead.": "Küreyi düşürmek için rakibe nişan al. Yana kaç veya kalkanını başının üstüne kaldır.",
+ "Two Air Bolts • %.1f s": "İki Hava Mızrağı • %.1f sn"
 }

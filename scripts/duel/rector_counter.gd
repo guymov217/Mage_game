@@ -79,6 +79,10 @@ func draw(slot: int, relative: Vector2) -> void:
 	ci.cam.overlay.move_pen(rec.point)
 
 
+func _reading(cs: Caster) -> Dictionary:
+	return cs.read_opts()
+
+
 func end(slot: int, cancel := false) -> String:
 	var rec: Dictionary = pens[slot]
 	if rec.is_empty():
@@ -94,7 +98,7 @@ func end(slot: int, cancel := false) -> String:
 	trace.release()
 	if cancel or not _can(slot) or s.size()<6:
 		return ""
-	var result := cs.recognizer.recognize(s,cs.read_opts())
+	var result := cs.recognizer.recognize(s,_reading(cs))
 	if result.echo or result.glyphs.size()!=1 or result.ending!="burst" or result.quality!=RecognitionResult.Quality.CLEAN:
 		trace.ash(Color("a99490"),0.44)
 		return ""

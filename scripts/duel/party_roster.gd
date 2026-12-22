@@ -23,6 +23,7 @@ var _font: Font
 var _scale := 1.0
 var _you: String
 var _out: String
+var _gust: Variant
 var _teams := false
 var _sides := []
 var _open := false
@@ -49,6 +50,8 @@ static func attach(hud: OrdanHud) -> Control:
 		roster._goal = Loc.t("First to %d points") % Tuning.i("open.score_target")
 	if roster._teams:
 		roster._sides = [Loc.t("Your team"), Loc.t("Opponents")]
+		if not hud.duel.opts.get("dedicated", false) and preload("res://scripts/duel/team_gust.gd").enabled(hud.duel):
+			roster._gust = load("res://scripts/duel/team_gust_cue.gd").attach(hud.duel)
 	hud.add_child(roster)
 	roster.get_viewport().size_changed.connect(roster._fit)
 	roster._fit()
@@ -197,6 +200,8 @@ func _watch_event(event: InputEvent, captured: bool) -> bool:
 
 func _physics_process(_dt: float) -> void:
 	_clear.clear()
+	if is_instance_valid(_gust):
+		_gust.hide()
 	if not _active():
 		return
 	_camera = get_viewport().get_camera_3d()
@@ -212,6 +217,8 @@ func _physics_process(_dt: float) -> void:
 	for effect in duel.court.get_node("DuelSpells").get_children():
 		if effect.has_method("obscures") and not effect.is_queued_for_deletion():
 			cover.append(effect)
+	if is_instance_valid(_gust):
+		_gust.update_cue(duel, slot, _camera, cover)
 	for i in duel.score.size():
 		if i == slot or i == watching or duel.is_out(i):
 			continue
@@ -270,7 +277,8 @@ func _draw() -> void:
 	if not _active():
 		return
 	# Tower lights can pass directly behind the score as the camera turns.
-	var h := size.y - (0.0 if watching >= 0 else 31.0 * _scale)
+	var guide := is_instance_valid(_gust) and bool(_gust.visible)
+	var h := size.y - (0.0 if watching >= 0 or guide else 31.0 * _scale)
 	var panel := Rect2(-7 * _scale, -4 * _scale, size.x + 14 * _scale, h + 8 * _scale)
 	draw_rect(panel, Color(0.035, 0.055, 0.105, 0.67))
 	if _coop:
@@ -279,6 +287,8 @@ func _draw() -> void:
 		_draw_open()
 	elif _teams:
 		_draw_teams()
+		if guide and watching < 0:
+			_text(_gust.tip, Vector2(size.x * 0.5, size.y - 15 * _scale), size.x - 8 * _scale, 16, MINT)
 	else:
 		_draw_solos(panel)
 	if watching >= 0:

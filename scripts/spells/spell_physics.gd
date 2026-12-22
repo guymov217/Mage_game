@@ -395,7 +395,7 @@ static func ward_contact(sp: SolidPieces, p: SolidPieces.Piece, f: Fighter, at_b
 	var pn := pane(f, p.prev if p.prev.distance_to(at_body) > 0.05 else at_body - p.vel.normalized())
 	var at: Vector3 = pn.at
 	var n: Vector3 = pn.n
-	# Only the offline Rector duel installs this callback, on its own
+	# Only local Rector and tower lessons install this callback on their own
 	# sweep. The ordinary front, obstruction and dodge checks already ran.
 	if sp != null and sp.has_meta(&"exam_counter"):
 		var counter: Callable = sp.get_meta(&"exam_counter")

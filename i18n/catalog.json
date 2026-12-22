@@ -2898,5 +2898,23 @@
  ],
  "Pairs hop! Jump or dash": [
   "scripts/duel/party_view.gd"
+ ],
+ "Draw with %s. Release on gold. Keep your Ward up.": [
+  "scripts/duel/tower_guard_view.gd"
+ ],
+ "Move or hit a root with a Lightning Bolt!": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Roots stunned": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Aim beside a foe. The ring pulls, then blasts. Face it with your Ward.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Aim at a foe to drop a sphere. Step aside or raise a Ward overhead.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Two Air Bolts • %.1f s": [
+  "scripts/duel/team_gust_cue.gd"
  ]
 }

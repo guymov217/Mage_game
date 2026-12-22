@@ -916,5 +916,11 @@
  "Draw an hourglass, then a wide flat loop below it. Release to start Time Orbit.": "砂時計を描き、その下に横長の平たい輪を描こう。離すと時間の公転が始まる。",
  "Amber ticks slow shots and nearby foes. Chaos breaks them.": "琥珀色の時計は弾や近くの敵の動きを遅くする。混沌で時計を壊せる。",
  "Partner waltz": "ペアワルツ",
- "Pairs hop! Jump or dash": "ペアで跳ねる！ジャンプかダッシュ"
+ "Pairs hop! Jump or dash": "ペアで跳ねる！ジャンプかダッシュ",
+ "Draw with %s. Release on gold. Keep your Ward up.": "%sボタンで描き、金の印で離す。結界は維持。",
+ "Move or hit a root with a Lightning Bolt!": "逃げるか、雷の魔弾を根に当てよう！",
+ "Roots stunned": "根がしびれている",
+ "Aim beside a foe. The ring pulls, then blasts. Face it with your Ward.": "敵のすぐ横を狙う。輪が引き寄せてから吹き飛ばす。輪に向けて盾を構えよう。",
+ "Aim at a foe to drop a sphere. Step aside or raise a Ward overhead.": "敵を狙うと頭上から球が落ちる。横に避けるか頭上に盾を掲げよう。",
+ "Two Air Bolts • %.1f s": "風の魔弾を2発 • %.1f秒"
 }

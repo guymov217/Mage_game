@@ -916,5 +916,11 @@
  "Draw an hourglass, then a wide flat loop below it. Release to start Time Orbit.": "วาดนาฬิกาทราย แล้ววาดวงรีแบนกว้างด้านล่าง ปล่อยเพื่อเริ่มวงโคจรเวลา",
  "Amber ticks slow shots and nearby foes. Chaos breaks them.": "นาฬิกาสีอำพันทำให้กระสุนและศัตรูที่อยู่ใกล้ช้าลง ใช้โกลาหลทำลายนาฬิกาได้",
  "Partner waltz": "วอลซ์คู่",
- "Pairs hop! Jump or dash": "เต้นคู่! กระโดดหรือพุ่งตัว"
+ "Pairs hop! Jump or dash": "เต้นคู่! กระโดดหรือพุ่งตัว",
+ "Draw with %s. Release on gold. Keep your Ward up.": "วาดด้วยปุ่ม%s ปล่อยเมื่อถึงขีดทอง กางโล่ไว้",
+ "Move or hit a root with a Lightning Bolt!": "หลบหรือใช้ศรเวทสายฟ้ายิงรากไม้!",
+ "Roots stunned": "รากไม้ชะงัก",
+ "Aim beside a foe. The ring pulls, then blasts. Face it with your Ward.": "เล็งข้างศัตรู วงแหวนจะดึงแล้วผลักออก หันโล่เข้าหาวงแหวน",
+ "Aim at a foe to drop a sphere. Step aside or raise a Ward overhead.": "เล็งศัตรูเพื่อปล่อยลูกแก้วจากด้านบน หลบไปด้านข้างหรือยกโล่เหนือศีรษะ",
+ "Two Air Bolts • %.1f s": "ศรเวทวายุ 2 ดอก • %.1f วิ"
 }

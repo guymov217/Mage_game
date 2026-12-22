@@ -258,7 +258,10 @@ func _scroll_page(chapter: int, slot: int, retry := false) -> void:
 			var rank: String = Scrolls.prizes().find_key(id)
 			caption = Loc.t(rank) + "    ·    " + caption
 		_label(caption, 788, 49, 584, 62, 40, INK, true)
-		_label(Loc.t(Scrolls.CLUES[id]), 793, 109, 574, 43, 26, TEAL)
+		var clue := Loc.t(Scrolls.CLUES[id])
+		if Scrolls.returned(id):
+			clue += "   ·   " + Loc.t("Bolt reflected!")
+		_label(clue, 793, 109, 574, 43, 26, TEAL)
 		var pad := Scrolls.new()
 		_place(pad, 787, 154, 586, 336)
 		pad.prepare(id)

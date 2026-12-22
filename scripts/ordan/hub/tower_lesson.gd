@@ -101,7 +101,7 @@ func rival_options() -> Dictionary:
 	if school.is_empty():
 		return {}
 	return {"mode":"bot", "foe":"bot", "bot_tier":2, "party":false, "school_lab":false,
-		"rival_lesson":school, "arena":"courtyard", "rounds_to_win":1, "max_rounds":1,
+		"rival_lesson":school, "rival_parry":Scrolls.copied(school), "arena":"courtyard", "rounds_to_win":1, "max_rounds":1,
 		"full_replay":false, "tower_return":"tower_" + String(door.get_meta("tower"))}
 
 
@@ -287,9 +287,15 @@ func _draw() -> void:
 		line(Loc.t("Hold the %s mouse button and copy the glyph in one stroke.") % hand,Vector2(431,y+h*0.5+7),774,22,PAPER,false,true)
 	if not rival.is_empty():
 		var label := ("X   " if pad else "T   ")+Loc.t("Optional duel")+"   ·   "+Loc.t(rival.capitalize())
+		if Scrolls.copied(rival):
+			label = ("X   " if pad else "T   ")+Loc.t("Ward")+"   ·   "+Loc.t(rival.capitalize())
 		button(3,Rect2(197,695,354,46),label)
 		if Scrolls.copied(rival):
-			line(Loc.t("Copied from a rival")+"   ·   "+Loc.t("Ink scrolls"),Vector2(567,725),636,21,MINT,true,true)
+			var hint := Loc.t("Hold your Ward and draw the counter glyph before the Bolt hits.")
+			if Scrolls.returned(rival):
+				hint = Loc.t("Bolt reflected!")+"   ·   "+Loc.t("Counter glyph")+"   "+Loc.t(String(Grammar.school(rival).counter).capitalize())
+			var tall := HubFonts.face().get_string_size(hint,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x>636
+			paragraph(hint,Vector2(567,712 if tall else 724),636,43,19,MINT)
 		else:
 			var tip := Loc.t("Watch your rival cast. Draw and fire the same glyph this round to learn it.")
 			var tall := HubFonts.face().get_string_size(tip,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x>636

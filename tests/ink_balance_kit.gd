@@ -185,6 +185,8 @@ class Ledger extends RefCounted:
 						and front.last.get("school") == ev.spec.subject and not by_id.has(lab.serial):
 					id = lab.serial
 					_fronts[id] = front.last
+			elif Lab.Fold.matches(ev):
+				_reserve(ev, m, &"fold_cast", lab.fold, &"shot", ev.spec.subject)
 			elif Lab.Tides.matches(ev):
 				_reserve(ev, m, &"tide_cast", lab.tide, &"jet", "water")
 			elif Lab.GateBeast.matches(ev):

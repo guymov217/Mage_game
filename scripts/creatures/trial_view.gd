@@ -1591,6 +1591,26 @@ func _rain_hint(a: Creature) -> Dictionary:
 	return {"line":Loc.t("Ink rain! Ward or Air Burst."),"school":"air"}
 
 
+## Supplement the jar puzzle only while a root threatens the player.
+## The main objective and the active spell illustration stay intact.
+func _sap_hint(a: Creature) -> String:
+	if not d.Boss.Green.story(a):
+		return ""
+	var m := a.memory
+	if m.phase_move!="" or (m.has("pod") and m.pod.airborne):
+		return ""
+	if d.Boss.Green.shocked(a):
+		return Loc.t("Roots stunned")+"   ·   %.1f s" % (m.spark_until-a.age)
+	if d.warded() or d.has_effect("silence") or d.yard.caster.charged() or d.drawing() \
+			or not d.caster.symbols.has(d.glyph("lightning")) or a.age<float(m.get("spark_ready",0.0)):
+		return ""
+	var danger: bool = m.snare or m.drag_until>a.age
+	if not danger and m.lifted>=0 and m.thirst_until-a.age<1.5:
+		var socket: Area3D = m.anchors[m.lifted]
+		danger = socket.global_position.slide(Vector3.UP).distance_to(d.player().slide(Vector3.UP))<1.35
+	return Loc.t("Move or hit a root with a Lightning Bolt!") if danger else ""
+
+
 func _chapter_ui(size: Vector2, shower: Dictionary) -> void:
 	var beat: int = d.get_meta("story_beat",-1)
 	var line := ""
@@ -1722,6 +1742,11 @@ func _chapter_ui(size: Vector2, shower: Dictionary) -> void:
 		if move in ["thorn_volley","root_heave"]:
 			line = Loc.t("Thorns! Ward or sidestep." if move=="thorn_volley" else "Roots! Leave the gold lane.")
 			danger = true
+		else:
+			var hint := _sap_hint(_boss())
+			if not hint.is_empty():
+				line = hint
+				danger = not d.Boss.Green.shocked(_boss())
 	# Use the spare meter row below the title of the paper encounter,
 	# leaving the story, the spell diagram and action instructions intact.
 	if _hand_message(danger):

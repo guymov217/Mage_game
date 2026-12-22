@@ -3,6 +3,7 @@ extends RefCounted
 ## The jar shares its visibility with CreatureTrace so a bare heart is shootable.
 const TABLE := "res://data/creatures/bestiary/pot_heart.json"
 const Pod := preload("res://scripts/creatures/pot_seed.gd")
+const Spark := preload("res://scripts/creatures/pot_spark.gd")
 const ROOTS := 6 # body.arena_roots_x6
 const SEGMENTS := 3 # body.arena_roots_x6
 const LIFT := 1.2 # attacks.root_stab.read
@@ -116,6 +117,8 @@ static func _anchor(a: Creature, i: int) -> void:
 
 static func cleanup(a: Creature) -> void:
 	_clear_tell(a)
+	if is_instance_valid(a.memory.get("spark_art")):
+		a.memory.spark_art.queue_free()
 	if is_instance_valid(a.memory.get("pod")):
 		a.memory.pod._retire()
 	for root in a.memory.anchors:
@@ -145,7 +148,7 @@ static func updraft(actors: Array, spell: SpellSpec, at: Vector3) -> void:
 			root_hit(root, spell, at)
 
 
-static func root_hit(root: Area3D, spell: SpellSpec, at: Vector3) -> void:
+static func root_hit(root: Area3D, spell: SpellSpec, at: Vector3, serial := 0) -> void:
 	var a: Creature = root.get_meta("root_owner")
 	if not is_instance_valid(a) or not a.alive or not a.memory.anchors.has(root):
 		return
@@ -153,8 +156,73 @@ static func root_hit(root: Area3D, spell: SpellSpec, at: Vector3) -> void:
 	var gust := "air" in types and spell.form == "burst" and spell.size_class >= RecognitionResult.Size.MEDIUM
 	if gust or "levitation" in types or "telekinesis" in types:
 		_lift(a, int(root.get_meta("slot")))
+	elif _sap_hit(a,spell,serial,at):
+		return
 	else:
 		a.director.flash(at, SAP, 0.2)
+
+
+static func story(a: Creature) -> bool:
+	var d = a.director
+	return a.alive and not d.finished and d.activity=="" and not d.challenge \
+		and d.get_meta("story_beat",-1)==Pod.STORY and a.memory.has("anchors")
+
+
+static func shocked(a: Creature) -> bool:
+	return a.age<float(a.memory.get("spark_until",0.0))
+
+
+# Chapter two, pot_heart §5. Only the wand's physical contact with an
+# arena root or the root voxels counts. Never consult the latest cast,
+# which can already be a different spell when this one lands.
+static func _sap_hit(a: Creature, s: SpellSpec, serial: int, at: Vector3) -> bool:
+	if serial<=0 or s==null or s.subject not in ["lightning","water"] or s.form!="bolt" \
+			or s.payload!="" or s.copies!=1 or s.backfire or s.quality!=RecognitionResult.Quality.CLEAN \
+			or s.polarity!=RecognitionResult.Polarity.NORMAL or not story(a):
+		return false
+	var d = a.director
+	var ev: CastEvent = d.projectiles.event_for(serial)
+	if ev==null or ev.spec!=s or ev.caster!=d.wizard or ev.slot!=0 or ev.stroke==null \
+			or ev.result==null or ev.result.glyphs.size()!=1 or ev.result.echo or ev.fired_at<0.0 \
+			or ev.mana_before<=ev.mana_after or not d.caster.events.has(ev):
+		return false
+	var m := a.memory
+	if serial==m.get("sap_serial",0):
+		return false
+	m.sap_serial = serial
+	if s.subject=="water":
+		# The long taproots are Area3Ds, outside the voxel matter table.
+		# Use CreatureReact's shared wet timer for the bestiary's six seconds.
+		m.wet = a.age+6.0
+		d.flash(at,GLASS,0.38)
+		return true
+	if a.age<float(m.get("spark_ready",0.0)):
+		return false
+	var wet := a.age<float(m.get("wet",0.0))
+	if not wet and is_instance_valid(Matter.current):
+		wet = float(Matter.current.read(a.body_for("roots")).get("wet",0.0))>=0.15
+	var span := float(_data.schools.lightning.stun_s)
+	m.spark_at = a.age
+	m.spark_until = a.age+span*(2.0 if wet else 1.0)
+	m.spark_ready = m.spark_until+span
+	# Cancel only a winding snare or its own live pull. A volley, seed,
+	# heave, jar timer or other source of hand tremor stays untouched.
+	if m.snare and a.telegraph>0.0:
+		a.telegraph = 0.0
+		m.turn += 1
+		a.next_attack = maxf(a.next_attack,a.age+float(a.cfg.interval)*0.5)
+	if m.snare or m.drag_until>0.0:
+		if m.has("tug_effect") and is_same(m.tug_effect,d._effects.get("tremor")):
+			d.disrupt("tremor",0.0)
+		_end_snare(a)
+	d.flash(at,Spark.FLASH,0.42)
+	d.cue(a,"weakness")
+	if not d.yard.headless:
+		if not is_instance_valid(m.get("spark_art")):
+			m.spark_art = Spark.new()
+			a.add_child(m.spark_art)
+		m.spark_art.place(a)
+	return true
 
 
 static func _lift(a: Creature, slot: int) -> void:
@@ -184,6 +252,10 @@ static func hit(a: Creature, school: String, form: String, at: Vector3, payload:
 			_lift(a, _nearest(a, at))
 		elif "air" in types and form == "burst" and d.last_cast != null and d.last_cast.spec != null:
 			updraft([a], d.last_cast.spec, at)
+		elif school in ["lightning","water"] and a.last_spell_id>0:
+			var ev: CastEvent = d.projectiles.event_for(a.last_spell_id)
+			if ev!=null and ev.spec!=null and ev.spec.subject==school:
+				_sap_hit(a,ev.spec,a.last_spell_id,at)
 		return
 	if m.stage == 2:
 		if part != "heart":
@@ -260,7 +332,11 @@ static func tick(a: Creature, dt: float) -> void:
 		var shoots: Node3D = root.get_meta("shoots")
 		var arc := minf(1.0, (float(_data.mechanic.thirst_s) - left) / float(_data.mechanic.updraft_s))
 		var height := LIFT * (1.0 - pow(1.0 - arc, 3.0))
-		if left < warn:
+		# If the charge ends before impact, still give the full stab tell.
+		var safe := float(m.get("spark_until",-1.0))>=float(m.thirst_until)
+		if safe:
+			shoots.visible = false
+		elif left < warn:
 			shoots.visible = true
 			shoots.scale.y = clampf(1.0 - left / warn, 0.05, 1.0)
 			height += 0.06 * sin(a.age * 48.0)
@@ -271,11 +347,11 @@ static func tick(a: Creature, dt: float) -> void:
 			m.frost_until = 0.0
 			if m.stage == 1:
 				m.stage = 0
-			if _floor_point(d.player()).distance_to(root.global_position) < PATCH and CastBody.stance(d.wizard) != CastContext.AIRBORNE:
+			if not safe and _floor_point(d.player()).distance_to(root.global_position) < PATCH and CastBody.stance(d.wizard) != CastContext.AIRBORNE:
 				var blow := float(_data.attacks.root_stab.damage.J) * float(_data.ai.tiers.trials.damage_k)
 				var base := float(d._balance.enemy_impulse) * float(d._balance.hostile_mass_kg)
 				d.strike_at(root.global_position, "earth", blow / base)
-			d.flash(root.global_position, SAP, 0.44)
+			d.flash(root.global_position, Spark.FLASH if safe else SAP, 0.44)
 		_set_lift(root, height)
 	if m.stage == 2 and a.age >= m.regrow_until:
 		m.stage = 0
@@ -309,7 +385,7 @@ static func tick(a: Creature, dt: float) -> void:
 static func warn_snare(a: Creature) -> bool:
 	var m := a.memory
 	var move: Dictionary = _data.attacks.root_snare
-	if m.turn % 2 == 0 or _floor_point(m.crown).distance_to(_floor_point(m.target)) > float(move.range_m[1]):
+	if shocked(a) or m.turn % 2 == 0 or _floor_point(m.crown).distance_to(_floor_point(m.target)) > float(move.range_m[1]):
 		return false
 	m.snare = true
 	m.snare_wind = float(move.telegraph_s) * float(_data.ai.tiers.trials.telegraph_k)
@@ -346,6 +422,7 @@ static func _end_snare(a: Creature) -> void:
 	m.snare = false
 	m.drag_until = 0.0
 	m.erase("ankle")
+	m.erase("tug_effect")
 	for run in m.runners:
 		run.queue_free()
 	m.runners.clear()
@@ -396,6 +473,8 @@ static func fire_snare(a: Creature) -> void:
 	m.snare = false
 	m.drag_until = a.age + float(move.drag_s)
 	d.disrupt("tremor", move.drag_s, 0.02) # root_snare.draw
+	if story(a):
+		m.tug_effect = d._effects.get("tremor")
 	d.flash(leg.global_position, LEAF, 0.26)
 
 

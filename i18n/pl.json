@@ -916,5 +916,11 @@
  "Draw an hourglass, then a wide flat loop below it. Release to start Time Orbit.": "Narysuj klepsydrę, a pod nią szeroki, płaski owal. Puść, by uruchomić Orbitę czasu.",
  "Amber ticks slow shots and nearby foes. Chaos breaks them.": "Bursztynowe zegary spowalniają pociski i pobliskich wrogów. Chaos rozbija zegary.",
  "Partner waltz": "Walc w parach",
- "Pairs hop! Jump or dash": "Skok w parze! Skocz lub zrób unik"
+ "Pairs hop! Jump or dash": "Skok w parze! Skocz lub zrób unik",
+ "Draw with %s. Release on gold. Keep your Ward up.": "Rysuj przyciskiem (%s). Puść na złotym znaku. Trzymaj tarczę.",
+ "Move or hit a root with a Lightning Bolt!": "Zrób unik lub traf korzeń Włócznią Błyskawicy!",
+ "Roots stunned": "Korzenie ogłuszone",
+ "Aim beside a foe. The ring pulls, then blasts. Face it with your Ward.": "Celuj obok wroga. Krąg przyciąga, a potem odpycha. Skieruj tarczę w jego stronę.",
+ "Aim at a foe to drop a sphere. Step aside or raise a Ward overhead.": "Wyceluj we wroga, by zrzucić kulę. Zrób krok w bok lub unieś tarczę nad głowę.",
+ "Two Air Bolts • %.1f s": "Dwie Włócznie Powietrza • %.1f s"
 }

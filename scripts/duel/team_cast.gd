@@ -2,12 +2,17 @@ extends RefCounted
 ## Round-local memory of actual releases. No latency credit for an orb that
 ## has only been drawn. The first shot leaves immediately. The second shot
 ## carries the ordered reaction, once, through the ordinary combat pipeline.
+const Gust := preload("res://scripts/duel/team_gust.gd")
+var _gust: Gust
 var _duel: DuelMatch
 var _last := {}
 
 
 func _init(m: DuelMatch) -> void:
 	_duel = m
+	if Gust.enabled(m) and not m.opts.get("replica", false):
+		_gust = Gust.new()
+		_gust.bind(m)
 
 
 func offer(ev: CastEvent) -> void:
@@ -46,7 +51,11 @@ func offer(ev: CastEvent) -> void:
 		mix = candidate
 	if other < 0:
 		_last[ev.slot] = {"time": _duel.clock, "at": at, "glyph": ev.result.subject()}
+		if _gust != null and ev.spec.subject == "air":
+			_last[ev.slot].gust = _gust.arm(ev)
 		return
+	if _gust != null and _last[other].has("gust") and not _last[other].gust.is_empty():
+		_gust.arm(ev, _last[other].gust)
 	_last.erase(other)
 	_last.erase(ev.slot)
 	ev.spec = mix

@@ -439,3 +439,7 @@ test_tower_pupils
 test_hour_orbit
 test_party_dance
 test_playtest_profile
+test_tower_guard
+test_pot_lightning
+test_school_implosion
+test_team_gust

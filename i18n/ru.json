@@ -916,5 +916,11 @@
  "Draw an hourglass, then a wide flat loop below it. Release to start Time Orbit.": "Нарисуй песочные часы, под ними широкий плоский овал. Отпусти кнопку для Орбиты времени.",
  "Amber ticks slow shots and nearby foes. Chaos breaks them.": "Янтарные часы замедляют снаряды и ближайших врагов. Хаос разбивает часы.",
  "Partner waltz": "Парный вальс",
- "Pairs hop! Jump or dash": "В парах! Прыжок или рывок"
+ "Pairs hop! Jump or dash": "В парах! Прыжок или рывок",
+ "Draw with %s. Release on gold. Keep your Ward up.": "Рисуй кнопкой мыши (%s). Отпусти на золотой метке. Держи щит.",
+ "Move or hit a root with a Lightning Bolt!": "Увернись или ударь по корню Копьём Молнии!",
+ "Roots stunned": "Корни оглушены",
+ "Aim beside a foe. The ring pulls, then blasts. Face it with your Ward.": "Целься рядом с врагом. Кольцо притянет и отбросит. Направь щит на кольцо.",
+ "Aim at a foe to drop a sphere. Step aside or raise a Ward overhead.": "Целься во врага, чтобы сбросить сферу. Уйди вбок или подними щит над головой.",
+ "Two Air Bolts • %.1f s": "Два Копья Воздуха • %.1f с"
 }

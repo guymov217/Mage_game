@@ -515,7 +515,7 @@ func _pool(area: Area3D, spec: SpellSpec, p: Vector3, serial := 0) -> void:
 		director.mystery.hit(area.get_meta("lesson_target"), spec)
 		return
 	if area.has_meta("root_owner") and spec != null:
-		director.Boss.root_hit(area, spec, p)
+		director.Boss.root_hit(area, spec, p, serial)
 		return
 	if area.has_meta("pool_owner") and spec != null:
 		var whale = area.get_meta("pool_owner")

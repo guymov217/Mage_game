@@ -640,8 +640,8 @@ static func _absorb(a: Creature, elements: Array, at: Vector3) -> void:
 	d.note("It fed on your spell. Stop casting until the storm cools.")
 
 
-static func root_hit(area: Area3D, spec: SpellSpec, at: Vector3) -> void:
-	Green.root_hit(area, spec, at)
+static func root_hit(area: Area3D, spec: SpellSpec, at: Vector3, serial := 0) -> void:
+	Green.root_hit(area, spec, at, serial)
 
 
 static func updraft(actors: Array, spec: SpellSpec, at: Vector3) -> void:

@@ -916,5 +916,11 @@
  "Draw an hourglass, then a wide flat loop below it. Release to start Time Orbit.": "Намалюй пісковий годинник, а під ним широкий плаский овал. Відпусти, щоб створити Орбіту часу.",
  "Amber ticks slow shots and nearby foes. Chaos breaks them.": "Бурштинові годинники сповільнюють снаряди й ворогів поблизу. Хаос розбиває годинники.",
  "Partner waltz": "Парний вальс",
- "Pairs hop! Jump or dash": "У парах! Стрибок або ривок"
+ "Pairs hop! Jump or dash": "У парах! Стрибок або ривок",
+ "Draw with %s. Release on gold. Keep your Ward up.": "Малюй кнопкою миші (%s). Відпусти на золотій позначці. Тримай щит.",
+ "Move or hit a root with a Lightning Bolt!": "Ухились або вдар по кореню Списом Блискавки!",
+ "Roots stunned": "Корені приголомшені",
+ "Aim beside a foe. The ring pulls, then blasts. Face it with your Ward.": "Цілься поруч із ворогом. Кільце притягує, а потім відкидає. Спрямуй щит на кільце.",
+ "Aim at a foe to drop a sphere. Step aside or raise a Ward overhead.": "Цілься у ворога, щоб скинути сферу. Відступи вбік або підніми щит над головою.",
+ "Two Air Bolts • %.1f s": "Два Списи Повітря • %.1f с"
 }

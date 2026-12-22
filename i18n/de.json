@@ -916,5 +916,11 @@
  "Draw an hourglass, then a wide flat loop below it. Release to start Time Orbit.": "Zeichne eine Sanduhr und darunter ein breites, flaches Oval. Lass los, um die Zeitumlaufbahn zu starten.",
  "Amber ticks slow shots and nearby foes. Chaos breaks them.": "Bernsteinuhren bremsen Geschosse und nahe Gegner. Chaos zerbricht die Uhren.",
  "Partner waltz": "Paarwalzer",
- "Pairs hop! Jump or dash": "Paarhüpfer! Spring oder sprinte"
+ "Pairs hop! Jump or dash": "Paarhüpfer! Spring oder sprinte",
+ "Draw with %s. Release on gold. Keep your Ward up.": "Mit %s zeichnen. Bei Gold loslassen. Den Schild oben halten.",
+ "Move or hit a root with a Lightning Bolt!": "Weich aus oder triff eine Wurzel mit der Blitzlanze!",
+ "Roots stunned": "Wurzeln betäubt",
+ "Aim beside a foe. The ring pulls, then blasts. Face it with your Ward.": "Ziele neben den Gegner. Der Ring zieht an und stößt dann weg. Richte den Schild auf ihn.",
+ "Aim at a foe to drop a sphere. Step aside or raise a Ward overhead.": "Ziele auf den Gegner, um eine Kugel fallen zu lassen. Weiche aus oder halte den Schild über den Kopf.",
+ "Two Air Bolts • %.1f s": "Zwei Luftlanzen • %.1f s"
 }

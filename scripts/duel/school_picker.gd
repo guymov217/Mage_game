@@ -373,6 +373,10 @@ static func bolt_hint(choices: Array) -> String:
 			return Loc.t("Aim at a nearby foe to topple them downwind. A facing Ward blocks the gust.")
 		"X+spiral":
 			return Loc.t("Mark the floor ahead. The downdraft knocks foes and flying bolts down.")
+		"two_bars+infinity":
+			return Loc.t("Aim beside a foe. The ring pulls, then blasts. Face it with your Ward.")
+		"infinity+two_bars":
+			return Loc.t("Aim at a foe to drop a sphere. Step aside or raise a Ward overhead.")
 		"three_arcs+hourglass":
 			return Loc.t("Hit a foe near a wall. The echo strikes back from behind.")
 		"hourglass+three_arcs":

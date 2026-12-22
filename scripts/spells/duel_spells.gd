@@ -171,6 +171,11 @@ func _play_cast(ev: CastEvent, copies: Array) -> SpellFx:
 		return court.get_node("SchoolOrbit").launch(ev, copies)
 	if s.form == "bolt":
 		var duel := court.get_parent() as DuelMatch
+		# A tower teaches one advanced symbol. Its physical body and
+		# counter must agree even when its general VFX uses a stand-in.
+		if duel != null and not duel.networked and duel.opts.get("rival_lesson","")==s.subject \
+				and s.payload.is_empty() and court.has_node("RivalLesson"):
+			base["tower_bolt"] = SpellPresenter.trial_signature(s.subject,"",0.09)
 		if duel != null and duel.rector and duel.round_i == 3 and s.subject == "beasts":
 			var flock := court.get_node_or_null("OpenCreatures")
 			if flock != null and flock.has_method("summon_cast") and flock.summon_cast(ev):

@@ -916,5 +916,11 @@
  "Draw an hourglass, then a wide flat loop below it. Release to start Time Orbit.": "画沙漏，再在下方画个扁宽的圈。松开即可发动时间环绕。",
  "Amber ticks slow shots and nearby foes. Chaos breaks them.": "琥珀色表盘可减缓弹体和近处敌人的速度。混沌能击碎表盘。",
  "Partner waltz": "双人华尔兹",
- "Pairs hop! Jump or dash": "两人一起弹起！跳跃或冲刺"
+ "Pairs hop! Jump or dash": "两人一起弹起！跳跃或冲刺",
+ "Draw with %s. Release on gold. Keep your Ward up.": "用%s键画符，到达金色标记时松开，保持护盾。",
+ "Move or hit a root with a Lightning Bolt!": "快躲开，或用闪电魔箭击中树根！",
+ "Roots stunned": "树根已麻痹",
+ "Aim beside a foe. The ring pulls, then blasts. Face it with your Ward.": "瞄准对手身旁。圆环先吸后推。面朝圆环举盾。",
+ "Aim at a foe to drop a sphere. Step aside or raise a Ward overhead.": "瞄准对手，让力球从上方砸下。侧移或向上举盾。",
+ "Two Air Bolts • %.1f s": "两支狂风魔箭 • %.1f 秒"
 }

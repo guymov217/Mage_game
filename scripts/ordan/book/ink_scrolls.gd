@@ -4,6 +4,7 @@ const Course := preload("res://scripts/ordan/hub/academy_course.gd")
 const SAVE := "academy_ink_v2_scrolls"
 const League := preload("res://scripts/duel/league/league_store.gd")
 const STUDY := "academy_rival_glyphs_v1"
+const RETURNS := "academy_tower_returns_v1"
 const PROMOTIONS := "academy_rank_scrolls_v1"
 const PAGES := [
 	["animation", "levitation", "sound"], ["nature", "life", "alchemy"],
@@ -42,6 +43,11 @@ var failed := false
 static func copied(id: String) -> bool:
 	var log: Variant = Save.get_value(STUDY, {})
 	return log is Dictionary and is_same(log.get(id), true) and not Grammar.school(id).is_empty()
+
+
+static func returned(id: String) -> bool:
+	var pages: Variant = Save.get_value(RETURNS,{})
+	return pages is Dictionary and is_same(pages.get(id),true) and copied(id)
 
 
 static func learn(id: String) -> bool:

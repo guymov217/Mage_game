@@ -164,6 +164,8 @@ func setup(d: VfxDirector, id_: int, o: Dictionary) -> void:
 		_flight_path = o.ride
 		if form=="bolt" and draw_only and not threat:
 			_trial_signature = o.get("trial_signature", {})
+	elif form=="bolt" and not draw_only:
+		_trial_signature = o.get("tower_bolt",{})
 	glyph_at = o.get("glyph_at", null)
 	glyph_m = float(o.get("glyph_m", VfxData.dict("vfx.glyph").size_m))
 	if variant.begins_with("mix:"):
@@ -594,7 +596,10 @@ func _bolt_frame(k: int) -> void:
 		director.governor.set_kind(id, "threat" if threat else "travel")
 		if not _trial_signature.is_empty():
 			var look := _trial_signature
-			_trial_model = look.model.trial(self, from, aim*speed, look.radius, look.first, look.second)
+			if not draw_only:
+				_tower_shot(look)
+			else:
+				_trial_model = look.model.trial(self, from, aim*speed, look.radius, look.first, look.second)
 			impact_f = 1 << 30
 			return
 		_body = VoxelShape.new()
@@ -648,7 +653,7 @@ func _bolt_frame(k: int) -> void:
 	if piece != null:
 		# (a Bolt strikes where its piece meets something: _on_bolt_piece; one that met nothing is spent; a live remainder
 		# (a glance, light's reflection, arcane's bead) is drawn on until it too is spent)
-		if not solid_hit.is_empty() and not bool(piece.in_flight()) and _body != null and end_f == 0:
+		if not solid_hit.is_empty() and not bool(piece.in_flight()) and (_body != null or not _trial_signature.is_empty()) and end_f == 0:
 			_end_body()
 			end_f = f + int(VfxData.dict("vfx.form.bolt.frames").dissipate)
 		if solid_hit.is_empty() and not bool(piece.in_flight()) and end_f == 0:
@@ -677,6 +682,21 @@ func _bolt_frame(k: int) -> void:
 			director.lights.release(_light)
 			_light = -1
 		end_f = impact_f + int(VfxData.dict("vfx.form.bolt.frames").dissipate)
+
+
+func _tower_shot(look: Dictionary) -> void:
+	# The sculpture follows a single physical shot through a Ward return.
+	if SolidLink.live()!=null and SolidLink.has_physics():
+		var at := orb_pos()
+		piece = SolidLink.physics.bolt({"school":look.first,"from":at,"to":at+aim*30.0,
+			"size":size,"charge":charge,"cast":id,"caster":get_meta("caster_fighter",null),
+			"J":J,"speed":speed,"draw":false,"on_contact":_on_bolt_piece})
+	if piece==null:
+		end_f = f + 1
+		return
+	if is_finite(cast_heat):
+		piece.heat = cast_heat
+	look.model.missile(self, piece, "")
 
 
 ## A Bolt of matter (vfx.form.bolt.solid.schools, with SolidPieces in the scene): its missile is a solid piece from the

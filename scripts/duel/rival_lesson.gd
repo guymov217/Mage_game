@@ -4,7 +4,9 @@ extends Node
 ## and the student's journal are the ordinary duel systems.
 const Tower := preload("res://scripts/ordan/hub/tower_lesson.gd")
 const Card := preload("res://scripts/duel/rival_card.gd")
-const MAX_TIME := 16.0
+const Guard := preload("res://scripts/duel/tower_guard.gd")
+var guard: Guard
+const MAX_TIME := 21.0
 const STUDY_TIME := 4.5
 var duel: DuelMatch
 var subject := ""
@@ -23,19 +25,22 @@ var examples := 0
 class Opening extends BotBrain:
 	var glyph := ""
 	var ready := true
+	var target_ward := false
 
 	func attack(me: Dictionary, foe: Dictionary, symbols: Array) -> Dictionary:
 		if not ready or me.down or foe.is_empty() or me.mana < 22.0 or glyph not in symbols:
 			return {}
 		ready = false
 		return {"symbols":[glyph], "ending":"bolt", "size":0.23, "noise":0.0,
-			"charge_s":0.0, "speed":1.2, "delay":0.42, "feint":false, "echo":false,
+			"charge_s":0.0, "speed":1.2, "delay":Guard.TELL if target_ward else 0.42, "feint":false, "echo":false,
 			"arm":false, "high":false}
 
 	func footwork(distance: float, covered: bool) -> Vector2:
 		return super.footwork(distance, true) if covered else Vector2.ZERO
 
 	func aim_error() -> Vector2:
+		if target_ward:
+			return Vector2.ZERO
 		# Pass beside the student to leave one quiet stroke to answer.
 		return Vector2(0.17, -0.07) + super.aim_error().limit_length(0.02)
 
@@ -68,6 +73,10 @@ func _prepare(m: DuelMatch) -> void:
 	opening = Opening.new(original.rank, original.rules, bot.seed_value)
 	opening.rng = original.rng
 	opening.glyph = Grammar.school(subject).symbol
+	if m.opts.get("rival_parry",false) and Guard.Ink.copied(subject):
+		guard = Guard.new()
+		guard.train(self,m)
+		opening.target_ward = true
 	bot.brain = opening
 	bot.caster.symbols = [opening.glyph]
 	bot.input.stroke_started.connect(_began)
@@ -94,7 +103,7 @@ func _cast(ev: CastEvent, effects: Array) -> void:
 
 # Only the observer can supply this line, after its visibility check.
 func example(page: Dictionary) -> void:
-	if page.school != subject or answered:
+	if page.school != subject or answered or guard != null:
 		return
 	if page.learned:
 		answered = true
@@ -123,7 +132,7 @@ func _physics_process(_dt: float) -> void:
 	if duel.clock >= MAX_TIME or duel.phase != "fight":
 		_resume()
 	elif duel.clock >= resume_at:
-		if attempts >= 2 or answered:
+		if attempts >= (3 if guard != null else 2) or answered:
 			_resume()
 		else:
 			opening.ready = true

@@ -916,5 +916,11 @@
  "Draw an hourglass, then a wide flat loop below it. Release to start Time Orbit.": "Disegna una clessidra e sotto un ovale largo e piatto. Rilascia per creare l’Orbita del tempo.",
  "Amber ticks slow shots and nearby foes. Chaos breaks them.": "Gli orologi d’ambra rallentano i proiettili e i nemici vicini. Il Caos rompe gli orologi.",
  "Partner waltz": "Valzer a due",
- "Pairs hop! Jump or dash": "A coppie! Salta o scatta"
+ "Pairs hop! Jump or dash": "A coppie! Salta o scatta",
+ "Draw with %s. Release on gold. Keep your Ward up.": "Disegna col tasto %s. Rilascia sul segno dorato. Tieni alto lo scudo.",
+ "Move or hit a root with a Lightning Bolt!": "Schiva o colpisci una radice con una Lancia di Fulmine!",
+ "Roots stunned": "Radici stordite",
+ "Aim beside a foe. The ring pulls, then blasts. Face it with your Ward.": "Mira accanto al nemico. L’anello attira, poi respinge. Rivolgi lo scudo verso l’anello.",
+ "Aim at a foe to drop a sphere. Step aside or raise a Ward overhead.": "Mira al nemico per far cadere una sfera. Spostati di lato o alza lo scudo sopra la testa.",
+ "Two Air Bolts • %.1f s": "Due Lance d’Aria • %.1f s"
 }

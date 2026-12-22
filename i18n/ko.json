@@ -916,5 +916,11 @@
  "Draw an hourglass, then a wide flat loop below it. Release to start Time Orbit.": "모래시계를 그린 뒤 아래에 납작하고 넓은 타원을 그리세요. 손을 떼면 시간 궤도가 생겨요.",
  "Amber ticks slow shots and nearby foes. Chaos breaks them.": "호박색 시계가 투사체와 가까운 적을 느리게 해요. 혼돈으로 시계를 부술 수 있어요.",
  "Partner waltz": "짝꿍 왈츠",
- "Pairs hop! Jump or dash": "둘씩 뜁니다! 점프 또는 돌진"
+ "Pairs hop! Jump or dash": "둘씩 뜁니다! 점프 또는 돌진",
+ "Draw with %s. Release on gold. Keep your Ward up.": "%s 버튼으로 그리고 금색 표식에서 떼세요. 보호막은 유지하세요.",
+ "Move or hit a root with a Lightning Bolt!": "피하거나 번개 마력탄으로 뿌리를 맞히세요!",
+ "Roots stunned": "뿌리 마비",
+ "Aim beside a foe. The ring pulls, then blasts. Face it with your Ward.": "상대 옆을 조준하세요. 고리가 끌어당긴 뒤 밀쳐냅니다. 고리를 향해 방패를 드세요.",
+ "Aim at a foe to drop a sphere. Step aside or raise a Ward overhead.": "상대를 조준해 구체를 떨어뜨리세요. 옆으로 비키거나 머리 위로 방패를 드세요.",
+ "Two Air Bolts • %.1f s": "바람 마력탄 두 발 • %.1f초"
 }
