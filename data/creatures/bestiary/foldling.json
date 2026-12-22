@@ -58,12 +58,7 @@
    "knot_ink": "#1a1d33",
    "knot_lines": "#b5475a"
   },
-  "palette_override": {
-   "paper": "#c9b98e",
-   "torn_edge": "#d2c094",
-   "status": "proposed, not applied in data/creatures/folding.json (the chapter-1 owner applies it); test_foldling_live_palette reports it as EXPECTED-FAIL until then"
-  },
-  "palette_note": "PROPOSED CHANGE to data/creatures/folding.json (not edited here; the chapter-1 owner applies it): paper #ddd3bb is 8.1 Delta E from the Ward #f3ead2 and the torn edge #efe8d6 only 3.2 - a foldling next to a Ward reads as part of it; paper -> #c9b98e (20.6), torn edge -> #d2c094 (18.8), both over 15. The knot lines move from gold #ead9a0 (the ink stroke's colour) to seal red #b5475a, the creature's own accent.",
+  "palette_note": "The live paper and torn edge in data/creatures/folding.json are 20.6 and 18.8 Delta E76 from the Ward #f3ead2. The seal-red knot accent is a separate proposal. The live knot still glows gold.",
   "accent": {
    "colour": "#b5475a",
    "where": "the printed knot rune and the crease tell (seal red, the stamp of the exercise book)",

@@ -18,6 +18,37 @@ func _pose() -> Dictionary:
 	return {"age":0.3, "serial":1, "memory":{}, "telegraph":0.0, "stagger":0.0}
 
 
+# Imported mesh colours are linear and can lose one byte step in the renderer.
+func _has_rgb(colors: PackedColorArray, wanted: Color) -> bool:
+	for c in colors:
+		if absi(c.r8-wanted.r8)<=1 and absi(c.g8-wanted.g8)<=1 and absi(c.b8-wanted.b8)<=1:
+			return true
+	return false
+
+
+func test_paper_palette_on_resting_meshes_and_moving_cells() -> void:
+	var sheet: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/creatures/folding.json"))
+	var paper := Color(String(sheet.look.palette.paper))
+	var edge := Color(String(sheet.look.palette.torn_edge))
+	t.eq(Visual.FoldlingSurface.INKS.tear,edge,"moving tear ink")
+	var v := Visual.new()
+	add_child(v)
+	for key: String in ["foldling_crane","foldling_frog","foldling_box","foldling_sheet"]:
+		_load(v,key)
+		var moving := Visual.FoldlingSurface._colors(key)
+		var rest := PackedColorArray()
+		var same_ink := true
+		for part in v._parts:
+			for i in part.mesh.get_surface_count():
+				rest.append_array(part.mesh.surface_get_arrays(i)[Mesh.ARRAY_COLOR])
+				var mat := part.get_surface_override_material(i) as ShaderMaterial
+				same_ink = same_ink and mat.get_shader_parameter("torn_edge")==edge
+		t.check(same_ink,key+" torn fibres on resting surfaces")
+		t.check(_has_rgb(moving,paper) and _has_rgb(moving,edge),key+" VOX colours during a fold")
+		t.check(_has_rgb(rest,paper.srgb_to_linear()) and _has_rgb(rest,edge.srgb_to_linear()),key+" GLB colours at rest")
+	v.free()
+
+
 func test_torn_sheet_and_scorched_edges_survive_all_four_folds() -> void:
 	var v := Visual.new()
 	add_child(v)

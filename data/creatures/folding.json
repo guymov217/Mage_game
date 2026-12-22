@@ -16,11 +16,11 @@
   "sheet_cells": {"value": [40, 30], "impl": true, "doc": "הבסטיארי הקסום: קיפולית (the sheet: 1.6 x 1.2 m, one ply)"},
   "knot_vox": {"value": [6, 6, 6], "impl": true, "doc": "הבסטיארי הקסום: קיפולית (גוף: the rune knot, folded tight, 0.24 m)"},
   "palette": {
-   "paper": "#ddd3bb",
+   "paper": "#c9b98e",
    "paper_shade": "#b9ae94",
    "print": "#7d7262",
    "crease": "#9d927a",
-   "torn_edge": "#efe8d6",
+   "torn_edge": "#d2c094",
    "char": "#2a2420",
    "ember_edge": "#ff9a2e",
    "ash": "#6d6658",

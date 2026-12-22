@@ -44,9 +44,9 @@ reads the glyph you draw and folds into the form that stands it. No face, no eye
 - **Size:** crane wingspan 1.4 m (68 px at 12 m), frog 0.6 m (22), box 0.4 x 0.4 x 0.48 m (19), sheet 1.6 x 1.2 m (78).
 - **Readability:** the printed lines turn with every fold, so it reads as a page at any range; the knot's gold lines are the
   only saturated thing (only magic is saturated).
-- **Colour (a proposed change):** paper `#ddd3bb` is 8.1 Delta E from the Ward's `#f3ead2` and the torn edge `#efe8d6`
-  only 3.2, so a foldling against a Ward reads as part of it. Proposed (revision 1, section 11.5): paper `#c9b98e`, torn edge `#d2c094`, both over 15 from the Ward (chroma stays
-  under DESIGN's 25). This doc does not edit folding.json; the chapter-1 owner applies it.
+- **Paper colour.** The four poses use paper `#c9b98e` and torn edges `#d2c094`. Both stay at least 15 Delta E76
+  from the Ward's `#f3ead2` with chroma below 25. The moving paper and tears on resting meshes use the same inks.
+  The seal-red accent below remains a proposal. The live knot and warning creases still glow gold.
 
 | role | colour | kind |
 | --- | --- | --- |
@@ -281,7 +281,7 @@ are DESIGN's; the rest are new here.
 | crane_wing_cut | a Bolt cuts a wing: the wing flutters down, the crane falls, later the sheet shows the missing wing |
 | frog_kick | a wizard behind the frog kicked a step |
 | box_roll | the physical tumble and the ram |
-| foldling_paper_vs_ward | a foldling beside a raised Ward: the paper reads apart from the Ward with the proposed colours |
+| foldling_paper_vs_ward | a foldling beside a raised Ward: the paper reads apart from the Ward during a fold and at rest |
 
 ## 10. Build delta from beasts/chapter1
 
@@ -291,7 +291,7 @@ are DESIGN's; the rest are new here.
 - Sever map: wings, legs, head, tail and sheet panels come off as paper pieces; their cells leave the sheet for good.
 - New attacks: crane_slice, frog_kick (body contact), box_ram.
 - Knockdown and get-up per form (crane tumbles and rights itself, frog flips).
-- Palette: proposed change of paper and torn edge (Ward conflict) for the chapter-1 owner to apply to folding.json.
+- Paper and torn edge follow revision 1 in the chapter-1 data and exported assets.
 - Summon details (beasts Raise): spellbook page, robe-colour band, follow 6 m, 30 s, size scaling.
 
 ## 11. Revision 1: answers to the critique of 20 Dec
@@ -380,9 +380,8 @@ tier and the school's state. The smallest flinch that must read from 12 m: 0.05 
   it with his face (a real cut).
 - **Off-camera (finding 2):** every foldling attack starts only from inside the drawing wizard's view (the crane takes its V
   hover in front of him: it wants to be read).
-- **Palette (findings 16, 20):** paper `#c9b98e` (20.6 from the Ward), torn edge `#d2c094` (18.8); knot lines seal red
-  `#b5475a` instead of the ink's gold. folding.json is the chapter-1 owner's: the new pure test reads it live and reports
-  EXPECTED-FAIL until the owner applies the change, so no test passes on a palette the game does not use.
+- **Palette (findings 16, 20).** The chapter-1 data test requires the live paper and torn edge to match this palette
+  and measures their distance from the Ward (20.6 and 18.8). The surface test checks the VOX and GLB for all four poses.
 - **Buildability (finding 21):** crane lift = lift_k x live wing cells x downstroke rate squared (it falls when it loses wing
   cells or carries stone); the root tilt lock is off in flight (bank poses roll 1.3 rad); a fold starts only with clearance
   for the new form, or depenetrates softly.
@@ -403,7 +402,7 @@ The section 7 wave table is the revised one (the group's share of the arena cap,
 | 13 push tiers | dive 12.6 rock, slice 1.6 rock, pounce 9 rock, kick 7.2 rock, snap blast 4 rock, ram 7.2 rock; DESIGN stagger flagged |
 | 16 sameness | seal-red accent; the frog hops at 0.7 s with legs (ink has none; the shard no longer hops) |
 | 19 VFX | four beats per attack (11.4) |
-| 20 palette | new colours >= 15 from the Ward; live-file test reports EXPECTED-FAIL until applied |
+| 20 palette | live paper and torn edge must both be at least 15 Delta E76 from the Ward |
 | 21 buildability | lift model, tilt lock off in flight, fold clearance / depenetration |
 | 22 reading the form | it reads the form from the drawn glyph's ending (shown at 15% of the screen at 12 m), not from the charged orb, which shows only colour and size; see section 11.5 of mirror_shard |
 | LOW | slice at the hat; "-0" and "a page" fixed; trials differ from easy |

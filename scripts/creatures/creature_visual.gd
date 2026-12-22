@@ -16,6 +16,7 @@ uniform float unit_m;
 uniform float metal;
 uniform float gloss;
 uniform float luminous;
+uniform vec4 torn_edge : source_color;
 instance uniform vec4 effects;
 instance uniform vec4 potion;
 instance uniform vec4 ink;
@@ -49,7 +50,7 @@ void fragment() {
     } else if (mark > 0.22) {
         base = vec3(0.337,0.287,0.195);
     } else if (mark > 0.05) {
-        base = vec3(0.863,0.807,0.672);
+        base = torn_edge.rgb;
     }
     if (effects.z > 0.0) {
         base = mix(base, vec3(0.036,0.072,0.16), effects.z * 0.8);
@@ -230,6 +231,8 @@ func load_art(key: String, extent: Vector3) -> void:
 			mat.set_shader_parameter("metal", src.metallic if src else 0.0)
 			mat.set_shader_parameter("gloss", src.roughness if src else 0.7)
 			mat.set_shader_parameter("luminous", 1.0 if src and src.emission_enabled else 0.0)
+			if _paper:
+				mat.set_shader_parameter("torn_edge", FoldlingSurface.INKS.tear)
 			mesh.set_surface_override_material(surface,mat)
 	root.free()
 	if not _holes.is_empty():

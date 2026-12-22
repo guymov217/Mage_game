@@ -494,42 +494,22 @@ func test_wave_budget() -> void:
 	report("wave sums (easy/normal/hard): " + str(sums))
 
 
-## Finding 20: the foldling's proposed palette is checked against the LIVE chapter-1 file; until the owner applies it the
-## live colours are reported (EXPECTED-FAIL), not passed.
+## Finding 20. A Foldling next to a raised Ward must still read as a separate page.
 func test_foldling_live_palette() -> void:
 	var live: Variant = _json("res://data/creatures/folding.json")
-	var pal := {}
-	if live is Dictionary:
-		pal = _find_palette(live)
-	if not check(not pal.is_empty(), "folding.json has a palette"):
+	if not check(live is Dictionary, "chapter 1 Foldling data"):
 		return
-	var bad: Array[String] = []
-	for role in ["paper", "torn_edge"]:
-		if pal.has(role):
-			var de := _lab(String(pal[role])).distance_to(_lab(WARD))
-			if de < 15.0:
-				bad.append("%s %s %.1f from the Ward" % [role, pal[role], de])
-	var ov: Dictionary = (_data("foldling").get("look", {}) as Dictionary).get("palette_override", {})
-	for role in ["paper", "torn_edge"]:
-		if ov.has(role):
-			at_least(_lab(String(ov[role])).distance_to(_lab(WARD)), 15.0, "foldling proposed %s %s from the Ward" % [role, ov[role]])
-	if bad.is_empty():
-		report("foldling live palette: applied")
-	else:
-		report("EXPECTED-FAIL foldling live palette (folding.json, the chapter-1 owner applies the proposal): " + "; ".join(bad))
-		check(String(ov.get("status", "")).contains("EXPECTED-FAIL"), "foldling: the override says it is not applied yet")
-
-
-func _find_palette(node: Variant) -> Dictionary:
-	if node is Dictionary:
-		var d: Dictionary = node
-		if d.has("palette") and d["palette"] is Dictionary and (d["palette"] as Dictionary).has("paper"):
-			return d["palette"]
-		for k in d.keys():
-			var r := _find_palette(d[k])
-			if not r.is_empty():
-				return r
-	return {}
+	var look: Dictionary = (live as Dictionary).get("look", {})
+	var palette: Dictionary = look.get("palette", {})
+	var design: Dictionary = (_data("foldling").get("look", {}) as Dictionary).get("palette", {})
+	for role: String in ["paper", "torn_edge"]:
+		var ink := str(palette.get(role, ""))
+		if not check(Color.html_is_valid(ink), "missing or invalid live Foldling " + role):
+			continue
+		eq(ink, design.get(role), "Foldling %s matches the bestiary" % role)
+		var de := _lab(ink).distance_to(_lab(WARD))
+		at_least(de, 15.0, "Foldling %s against the Ward" % role)
+		report("Foldling %s %s is %.1f Delta E76 from the Ward" % [role, ink, de])
 
 
 ## Finding 14 and 8, 15: the shard's mass is its cells x density; it never aligns faster than 0.25 s; one ammo rule.

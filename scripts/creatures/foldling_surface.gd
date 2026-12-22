@@ -15,7 +15,7 @@ const BLACK := Color("1a1d33")
 # Mark strengths (a mark only ever deepens) and the colours the folding surface draws them in;
 # the static surface reads the same strengths (creature_visual.gd shader bands).
 const MARKS := {"tear": 0.15, "crease": 0.3, "scorch": 0.42, "ember": 0.55, "burn": 0.75}
-const INKS := {"tear": Color("efe8d6"), "crease": Color("9d927a"), "scorch": Color("6b4a2c"), "ember": Color("ff9a2e"), "burn": Color("2a2420")}
+const INKS := {"tear": Color("d2c094"), "crease": Color("9d927a"), "scorch": Color("6b4a2c"), "ember": Color("ff9a2e"), "burn": Color("2a2420")}
 const MOVING_SURFACE := """
 shader_type spatial;
 uniform float glow;

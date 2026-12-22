@@ -9,8 +9,8 @@ from collections import Counter
 from vox import Model
 
 INK, SHEEN, HEART, STAIN = '141936*', '2c3a78*', '070914', '1b2140*'
-PAPER, SHADE, PRINT, CREASE = 'ddd3bb', 'b9ae94', '7d7262', '9d927a'
-EDGE, KNOT, GOLD = 'efe8d6', '1a1d33', 'ead9a0!'
+PAPER, SHADE, PRINT, CREASE = 'c9b98e', 'b9ae94', '7d7262', '9d927a'
+EDGE, KNOT, GOLD = 'd2c094', '1a1d33', 'ead9a0!'
 
 
 def _check(m, **parts):
