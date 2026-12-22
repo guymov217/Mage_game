@@ -34,6 +34,7 @@
       "chaos": ["cross", "boots", 0.14, 0.58, 0.21, -0.53]
     }}, "doc": "Phase 8 School Lab, docs/tech/school_contact_he.md. Ordered reaction [path, body zone, reply delay s, lateral, lift, travel] in the cast frame, then modified by contact state.", "impl": true},
   "lab.ordered_ground": {"value": {"turn_s": 0.34, "arc_deg": 64.0, "budget_k": 0.64, "tangent_k": 0.49, "press_k": 0.38, "torque_k": 0.61, "spin_rps": 0.78, "ceiling_m": 2.55, "mark_k": 1.65, "press_wait_s": 0.6, "turn_wait_s": 0.48, "reach_k": 1.8, "boundary_m": 0.06}, "doc": "Phase 8 school lab, data/interactions.json levitation+gravity and gravity+levitation. Single-contact orbit / counterweight tuning in docs/tech/ordered_ground_he.md", "impl": true},
+  "lab.shadow_wire": {"value": {"life_s": 3.0, "width_m": 0.23, "sample_m": 0.27, "jolt_share": 0.60, "link_share": 0.60, "clear_m": 0.60, "launch_deg": 44.0, "brake_k": 0.80}, "doc": "Phase 8 School Lab. Lightning/Shadow and Shadow/Lightning in docs/tech/shadow_wire_he.md. Width includes limb radius. One paid impact or crossing per thread.", "impl": true},
   "party.lab": {"value": {"speed_min": 12.0, "speed_max": 30.0, "max_J": 42.0, "share": 0.64, "dv_mps": 3.6, "lift_mps": 3.3, "cooldown_s": 1.15, "echo_s": 0.32, "max_s": 1.4, "radius_m": 3.0, "max_props": 4, "heal": 2.0, "max_tracked": 96}, "doc": "Phase 6 / social school trials", "impl": true},
 
   "casting.walk_speed_while_drawing": {"value": 0.7, "doc": "מהלך הטלה"},

@@ -56,6 +56,7 @@ class Ledger extends RefCounted:
 	var refused := 0
 	var fizzles := 0
 	var cancels := 0
+	var cancel_reasons := {}
 	var link_failures := 0
 	var fired := {}
 	var by_id := {}
@@ -127,9 +128,9 @@ class Ledger extends RefCounted:
 			actor.wizard.f.hit_taken.connect(_hit.bind(slot))
 			actor.acted.connect(_acted.bind(slot))
 		left.caster.refused.connect(func(_ev: CastEvent) -> void: refused += 1)
-		left.caster.cancelled.connect(func(_s: Stroke, _why: Dictionary) -> void: cancels += 1)
+		left.caster.cancelled.connect(_cancelled)
 		left.caster.fizzled.connect(func(_s: Stroke, _p: Vector3) -> void: fizzles += 1)
-		(m.court.get_node("DuelSpells") as DuelSpells).released.connect(_release)
+		(m.court.get_node("DuelSpells") as DuelSpells).released.connect(_release.bind(m))
 		m.court.solid.contacted.connect(_contact)
 		lab.reacted.connect(_reaction)
 
@@ -147,6 +148,13 @@ class Ledger extends RefCounted:
 	func _hit(_f: Fighter, _res: Dictionary, slot: int) -> void:
 		total_hits[slot] += 1
 
+	func _cancelled(_stroke: Stroke, info: Dictionary) -> void:
+		cancels += 1
+		var reason: Variant = info.get("reason")
+		if not reason is String or reason.is_empty():
+			reason = "unknown"
+		cancel_reasons[reason] = int(cancel_reasons.get(reason, 0)) + 1
+
 	func _acted(entry: Dictionary, slot: int) -> void:
 		if entry.what == "draw" and slot == 0:
 			decisions += 1
@@ -155,7 +163,7 @@ class Ledger extends RefCounted:
 		elif entry.what == "dodge":
 			dodges[slot] += 1
 
-	func _release(ev: CastEvent, copies: Array) -> void:
+	func _release(ev: CastEvent, copies: Array, m: DuelMatch) -> void:
 		issued[ev.slot] += 1
 		if ev.slot != 0 or not matches(ev, symbols):
 			return
@@ -175,7 +183,9 @@ class Ledger extends RefCounted:
 			link_failures += 1
 		else:
 			by_id[id] = ev
-		fired[ev] = {"id":id, "route":route, "auto":ev.auto_fired, "at":ev.fired_at}
+		# The caster clock includes the bow. Read the fight clock at the
+		# actual release signal, before the next ledger sample.
+		fired[ev] = {"id":id, "route":route, "auto":ev.auto_fired, "at":ev.fired_at, "round_s":m.clock}
 
 	# Count at most one first contact per exact attack, even when it
 	# splinters. Do not assign collateral or mood effects to a direct hit.
@@ -216,6 +226,7 @@ class Ledger extends RefCounted:
 					guarded += int(contact.guarded)
 			paid.append(bill)
 		return {"draws":decisions, "cancelled":cancels, "fizzles":fizzles, "refusals":refused,
+			"cancel_reasons":cancel_reasons.duplicate(),
 			"issued":issued, "exact":fired.size(), "unlinked":link_failures,
 			"paid_events":left.caster.events.size(), "other_paid":misses, "bills":paid,
 			"total_debt":debt, "pool_debt":left.caster.pool.blood_debt_total,

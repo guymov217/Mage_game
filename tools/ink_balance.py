@@ -6,6 +6,7 @@ import json
 import math
 import os
 from pathlib import Path
+from statistics import mean, median
 import subprocess
 import sys
 import tempfile
@@ -15,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TOTAL = 812
 MIN_ROUNDS = 20
 LIMIT = 0.60
+LOW = 0.40  # Descriptive review flag only. The 812-way test remains one-sided.
 PREFIX = "ORDAN_INK_BALANCE "
 PROFILE = ("APPDATA", "LOCALAPPDATA", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME",
            "HOME", "TEMP", "TMP", "TMPDIR")
@@ -90,6 +92,10 @@ def parse(log):
     return json.loads(payload[0])
 
 
+def timestamp(value):
+    return type(value) in (int, float) and math.isfinite(value) and value >= 0
+
+
 def validate(row, case, seed, recipe, meta):
     require(row["case"] == case and row["seed"] == seed and type(seed) is int and 0 < seed <= 2147483647,
             "wrong case or seed")
@@ -104,11 +110,20 @@ def validate(row, case, seed, recipe, meta):
         require(len(row[name]) == 2 and all(math.isfinite(x) and x >= 0 for x in row[name]), f"invalid {name}")
     for name in ("draws", "cancelled", "fizzles", "refusals", "exact", "unlinked", "paid_events"):
         require(type(row[name]) is int and row[name] >= 0, f"invalid {name}")
+    reasons = row.get("cancel_reasons")
+    if reasons is not None:
+        require(isinstance(reasons, dict)
+                and all(isinstance(k, str) and k.strip() and type(v) is int and v > 0 for k, v in reasons.items())
+                and sum(reasons.values()) == row["cancelled"], "inconsistent cancellation reasons")
     bills = row["bills"]
     launched = [b["release"] for b in bills if "release" in b]
     require(row["exact"] == len(launched) <= row["issued"][0] and
             len(bills) + sum(row["other_paid"].values()) == row["paid_events"], "missing cast receipts")
     require(all(r["route"] == recipe["route"] for r in launched), "substituted projectile")
+    for release in launched:
+        at = release.get("round_s")
+        require(at is None or (timestamp(at) and at <= row["elapsed"] + 0.02),
+                "invalid release on fight clock")
     linked = {r["id"] for r in launched if r["id"] >= 0}
     require(len(linked) + row["unlinked"] == row["exact"], "body count mismatch")
     contacts = [b["contact"] for b in bills if "contact" in b]
@@ -134,12 +149,42 @@ def adjusted_tail(n, wins):
     return min(1.0, TOTAL * math.fsum(terms))
 
 
+def first_release(row, key):
+    # A missing timestamp on one release makes the earliest time uncertain.
+    # Never substitute the payment time or use the caster clock as the fight clock.
+    times = [b["release"].get(key) for b in row["bills"] if "release" in b]
+    return min(times) if times and all(map(timestamp, times)) else None
+
+
+def diagnostics(rows):
+    classified = [r["cancel_reasons"] for r in rows if r.get("cancel_reasons") is not None]
+    reasons = Counter()
+    for breakdown in classified:
+        reasons.update(breakdown)
+    timed = [t for r in rows if (t := first_release(r, "round_s")) is not None]
+    caster = [t for r in rows if (t := first_release(r, "at")) is not None]
+    without_direct = [r for r in rows if r["winner"] == 0 and r["direct"] == 0]
+    return {"cancel_reasons": dict(reasons) if classified else None,
+            "cancel_reasons_rounds": len(classified),
+            "cancels_missing_reasons": sum(r["cancelled"] for r in rows if r.get("cancel_reasons") is None),
+            "no_exact_rounds": sum(r["exact"] == 0 for r in rows),
+            "first_exact_timed_rounds": len(timed),
+            "first_exact_s_mean": mean(timed) if timed else None,
+            "first_exact_s_median": median(timed) if timed else None,
+            "first_exact_caster_rounds": len(caster),
+            "first_exact_caster_s_mean": mean(caster) if caster else None,
+            "wins_no_direct": len(without_direct),
+            "wins_no_direct_seeds": ",".join(str(seed) for seed in sorted(r["seed"] for r in without_direct)),
+            "wins_no_direct_causes": dict(Counter(r["cause"] for r in without_direct)) if rows else None}
+
+
 def summarize(rows):
     n = len(rows)
     wins = sum(r["winner"] == 0 for r in rows)
     losses = sum(r["winner"] == 1 for r in rows)
     rate = wins / n if n else None
     high = bool(n and rate > LIMIT)
+    low = bool(n and rate < LOW)
     tail = adjusted_tail(n, wins)
     linked = sum(r["exact"] > r["unlinked"] for r in rows)
     opposition = sum(r["issued"][1] > 0 for r in rows)
@@ -158,6 +203,8 @@ def summarize(rows):
         status = "inconclusive_exposure"
     elif high:
         status = "priority_high" if tail <= 0.05 else "review_high"
+    elif low:
+        status = "review_low"
     else:
         status = "no_high_signal"
     counts = {k: sum(r[k] for r in rows) for k in ("draws", "cancelled", "fizzles", "refusals", "paid_events",
@@ -174,7 +221,8 @@ def summarize(rows):
             "foe_longest_down_s": max((r["longest_down_s"][1] for r in rows), default=None),
             "timeouts": sum(r["cause"] in ("time", "draw") for r in rows),
             "round_s_mean": sum(r["elapsed"] for r in rows) / n if n else None,
-            "seeds": ",".join(str(r["seed"]) for r in sorted(rows, key=lambda r: r["seed"]))}
+            "seeds": ",".join(str(r["seed"]) for r in sorted(rows, key=lambda r: r["seed"])),
+            "raw_under_40": low, **diagnostics(rows)}
 
 
 def row_name(case, seed):
@@ -206,6 +254,11 @@ def review(out, plan, meta):
 
 
 def publish(out, rows, engine, meta):
+    reasons = Counter()
+    for r in rows:
+        if r["cancel_reasons"] is not None:
+            reasons.update(r["cancel_reasons"])
+    known = sum(r["cancel_reasons_rounds"] for r in rows)
     summary = {**meta, "engine": engine, "rounds": sum(r["rounds"] for r in rows),
                "singles_tested": sum(bool(r["rounds"]) for r in rows[:28]),
                "pairs_tested": sum(bool(r["rounds"]) for r in rows[28:]),
@@ -213,11 +266,19 @@ def publish(out, rows, engine, meta):
                "priority_cases": [r["case"] for r in rows if r["status"] == "priority_high"],
                "check_cost": [r["case"] for r in rows if r["status"] == "check_cost"],
                "raw_over_60": [r["case"] for r in rows if r["raw_over_60"]],
+               "raw_under_40": [r["case"] for r in rows if r["raw_under_40"]],
+               "review_low": [r["case"] for r in rows if r["status"] == "review_low"],
+               "wins_no_direct_cases": [r["case"] for r in rows if r["wins_no_direct"]],
+               "cancel_reasons": dict(reasons) if known else None,
+               **{k: sum(r[k] for r in rows) for k in ("cancelled", "cancel_reasons_rounds", "cancels_missing_reasons",
+                   "no_exact_rounds", "first_exact_timed_rounds", "first_exact_caster_rounds", "wins_no_direct")},
                "minimum": MIN_ROUNDS, "policy": "seat 0 fixed Bolt vs same-tier normal bot, courtyard"}
     with (out / "matrix.tmp").open("w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0]), delimiter="\t")
         writer.writeheader()
-        writer.writerows(rows)
+        for row in rows:
+            writer.writerow({k: json.dumps(v, sort_keys=True) if isinstance(v, dict) else v
+                             for k, v in row.items()})
     (out / "matrix.tmp").replace(out / "matrix.tsv")
     write(out / "summary.json", summary)
     print(json.dumps(summary, indent=2))
@@ -244,6 +305,8 @@ def main():
     paths = p.add_mutually_exclusive_group(required=True)
     paths.add_argument("--out", type=Path, help="new or matching local run directory outside the game")
     paths.add_argument("--review", type=Path, help="revalidate existing evidence without starting Godot")
+    p.add_argument("--report-dir", type=Path,
+                   help="with --review, read archived receipts into a separate empty report directory")
     group = p.add_mutually_exclusive_group()
     group.add_argument("--cases", help="e.g. 1,28-29,174,179")
     group.add_argument("--all", action="store_true", help="28 singles and every ordered pair")
@@ -253,6 +316,7 @@ def main():
     p.add_argument("--timeout", type=int, default=180, help="per-round real time limit, seconds")
     p.add_argument("--godot", default=os.environ.get("GODOT", "godot"))
     args = p.parse_args()
+    require(not args.report_dir or args.review, "--report-dir requires --review")
     out = (args.out or args.review).resolve()
     require(not out.is_relative_to(ROOT), "keep evidence outside the game tree")
     plan = catalogue(ROOT)
@@ -261,7 +325,20 @@ def main():
         require(not (args.cases or args.all or args.budget or args.tier), "review covers the entire folder")
         old = read(metadata)
         meta = manifest(ROOT, old["tier"])
-        require(meta == old, "source changed, use the exact checkout for this run")
+        if args.report_dir:
+            # The reporter itself is fingerprinted. Historical evidence stays
+            # read-only and must still match one origin, engine, catalogue and rules.
+            dest = args.report_dir.resolve()
+            require(not dest.is_relative_to(ROOT) and not dest.is_relative_to(out),
+                    "keep the separate report outside the game and the evidence directory")
+            require(isinstance(old.get("source"), str) and old["source"]
+                    and old == {**meta, "source": old["source"]}, "incompatible archive rules or format")
+            rows, engine = review(out, plan, old)
+            require(engine is not None, "no archived rounds")
+            dest.mkdir(parents=True, exist_ok=True)
+            require(not any(dest.iterdir()), "expected an empty report directory")
+            return publish(dest, rows, engine, {**old, "review_only": True, "reporter_source": meta["source"]})
+        require(meta == old, "source changed, use the exact checkout or --review with --report-dir")
     else:
         require(args.cases or args.all, "choose --cases or --all explicitly")
         cases = list(plan) if args.all else selection(args.cases, TOTAL)

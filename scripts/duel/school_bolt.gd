@@ -6,6 +6,7 @@ const Support := preload("res://scripts/duel/double_support.gd")
 const Contact := preload("res://scripts/duel/school_contact.gd")
 const Ground := preload("res://scripts/duel/school_floor.gd")
 const GlassBoots := preload("res://scripts/duel/glass_boots.gd")
+const Wire := preload("res://scripts/duel/shadow_wire.gd")
 const MixedOrder := preload("res://scripts/duel/mixed_order.gd")
 const VisionContact := preload("res://scripts/ordan/vfx/vision_impact.gd")
 const Art := preload("res://scripts/duel/school_fx.gd")
@@ -27,6 +28,7 @@ var support
 var perception
 var contact: Contact
 var glass: GlassBoots
+var wire: Wire
 
 
 static func double_path(id:String) -> String:
@@ -118,6 +120,14 @@ func launch(ev: CastEvent) -> bool:
 				p.set_meta(&"water_mark_trigger", true)
 			if plan.effects.size() == 2:
 				MixedOrder.track(self, p, s.payload, ev.lock_point)
+				if Wire.eligible(duel, ev):
+					if wire == null:
+						wire = Wire.new()
+						add_child(wire)
+					shared["wire_id"] = p.get_instance_id()
+					wire.watch(p)
+			elif wire != null and shared.has("trigger_id") and Wire.paid(duel, ev):
+				shared["can_link"] = true
 			last_body = p
 			Art.Missile.missile(duel.court, p, s.payload)
 	return true
@@ -160,6 +170,18 @@ func _impact(p: SolidPieces.Piece, hit: Dictionary, shared: Dictionary) -> void:
 		var second: String = names[1] if names.size()>1 else (names[0] if shared.double else "")
 		Art.Impact.play(duel.court,at,names[0],second)
 		VisionContact.play(duel.court,hit.at,hit.normal,names[0],second)
+	# Both orders own the contact. No generic blind, wet splash or
+	# second beat, even when the target escapes the specific effect.
+	if wire != null and shared.has("wire_id"):
+		if shared.wire_id == p.get_instance_id():
+			wire.resolve(p, hit, axis, float(shared.effects.lightning) + float(shared.effects.shadow))
+			for id: String in names:
+				reacted.emit(id, at, shared.effects[id])
+		return
+	if wire != null and not hit.body and shared.get("can_link", false) and shared.trigger_id == p.get_instance_id() \
+			and wire.link(p, at, axis, shared.effects.lightning):
+		reacted.emit("lightning", at, shared.effects.lightning)
+		return
 	# Spend the mirrored single's reaction on lifting a glaze. A miss,
 	# double or mixed shot still follows its usual contact rules.
 	if glass != null and shared.get("rinse", false) and names == ["alchemy"] and glass.rinse(f, at, hit.floor):

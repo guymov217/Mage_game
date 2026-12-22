@@ -50,11 +50,31 @@ func test_specialist_obeys_the_loadout_and_waits_for_mana() -> void:
 	t.eq(intent.noise, rank.noise, "keeps tier noise")
 
 
+func test_cancelled_strokes_keep_the_reason_including_round_end() -> void:
+	var ledger := Bench.Ledger.new()
+	for reason: String in ["dash", "round", "dash"]:
+		ledger._cancelled(null, {"reason":reason})
+	ledger._cancelled(null, {})
+	t.eq(ledger.cancels, 4, "one count per signal")
+	t.eq(ledger.cancel_reasons, {"dash":2, "round":1, "unknown":1}, "distinct interruptions")
+
+
 func test_short_round_exercises_both_live_controllers_without_becoming_evidence() -> void:
 	var row := await Bench.play(self, 174, 17, 3, 10.0)
 	t.check(row.complete and row.smoke and row.lab and row.hz == 120, "real offline test round")
 	t.eq(row.bowed, [true, true], "both controllers bow")
 	t.check(row.draws > 0 and row.issued[1] > 0, "both bots act")
 	t.check(row.exact > 0 and row.unlinked == 0, "a correctly read two-school release uses the lab")
+	var counted := 0
+	for reason in row.cancel_reasons:
+		counted += int(row.cancel_reasons[reason])
+	t.eq(counted, row.cancelled, "all cancellations are accounted for")
+	var timed := 0
+	for bill: Dictionary in row.bills:
+		if bill.has("release"):
+			t.check(bill.release.round_s >= 0 and bill.release.round_s <= row.elapsed + 0.02,
+				"exact release uses the fight clock")
+			timed += 1
+	t.eq(timed, row.exact, "one timestamp per exact release")
 	t.check(not row.bills.is_empty() and row.bills.all(func(b): return b.ok), "paid casts under pressure")
 	t.check(absf(row.total_debt - row.pool_debt) <= 0.001, "pool and event debt agree")
