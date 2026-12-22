@@ -655,6 +655,7 @@ static func _grow(a: Creature) -> void:
 	box.size = Vector3(size[0], size[1], size[2])
 	var yaw := atan2(p.x - seed.x, p.z - seed.z)
 	var wall := Breakable.make(a, "ac_wood_screen", "wood", a.to_local(seed), yaw, box, Vector3(0, 0.5 * box.size.y, 0), [], {}, not a.director.yard.headless)
+	preload("res://scripts/creatures/pot_trellis.gd").dress(wall)
 	wall.solid_rubble = true
 	m.seeds.append(wall)
 	if m.seeds.size() > int(_rules.screens):

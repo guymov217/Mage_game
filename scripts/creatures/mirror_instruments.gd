@@ -255,10 +255,11 @@ func _chime(id: int) -> void:
 	if _last_chime == id:
 		return
 	_last_chime = id
-	if id <= 0 or _speakers.is_empty() or Sfx.volume * Sfx.backdrop_mul <= 0.0:
+	var gain := SoundDirector.cue_gain(Sfx.volume)
+	if id <= 0 or _speakers.is_empty() or gain <= 0.0:
 		return
 	var voice := _speakers[id-1]
-	voice.volume_db = -8.0 + linear_to_db(Sfx.volume * Sfx.backdrop_mul)
+	voice.volume_db = -8.0 + linear_to_db(gain)
 	voice.play()
 
 

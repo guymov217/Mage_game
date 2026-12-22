@@ -350,3 +350,8 @@ test_local_demo
 test_night_watch
 test_fighter_return
 test_agent_play_device
+test_atlas_leaf
+test_pot_seed
+test_pot_trellis
+test_map_assessment
+test_college_springs

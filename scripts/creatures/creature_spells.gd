@@ -426,6 +426,10 @@ func _travel(s: Dictionary, dt: float) -> bool:
 	if body is Area3D:
 		if fx:
 			fx.strike(p, face, "floor")
+		if not enemy and body.has_method("chill_fold"):
+			body.chill_fold(spec)
+		elif not enemy and body.has_method("pop_seed"):
+			body.pop_seed(spec)
 		_pool(body, spec, p)
 		return true
 	if int(s.bounces) > 0 and normal.length_squared() > 0.8:
@@ -466,6 +470,10 @@ func _cover(body, at: Vector3, direction: Vector3, school: String, power: float)
 		var factor := float(share.solid) if school in SOLID else float(share.other)
 		if school == "fire" and body.kind in ["wood", "ice"]:
 			factor = float(share.fire_on_wood_ice)
+			# The seed's living trellis ignites from one Fire impact.
+			# Only the new sprout has this response, not ordinary props.
+			if body.has_meta("greenheart_screen") and power>0.0:
+				power = maxf(power,1.0)
 		body.struck(at, Tuning.f("cover.strong_hit_J") * factor * power, direction)
 	elif body is RigidBody3D and not body.freeze:
 		body.apply_impulse(direction * float(_cfg.loose_push_Ns) * power, at - body.global_position)

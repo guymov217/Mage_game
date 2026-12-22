@@ -3,6 +3,7 @@ extends RefCounted
 ## The ribbon is a real part of the tome's posed voxel mesh. Hide it while
 ## burnt so CreatureTrace can't hit an invisible ribbon on the other side.
 const Art := preload("res://scripts/creatures/atlas_boss_art.gd")
+const Leaf := preload("res://scripts/creatures/atlas_leaf.gd")
 const TABLE := "res://data/creatures/bestiary/open_tome.json"
 const PAGES := ["earth","fire","water"]
 const BINDINGS := ["spine","left_binding","right_binding"]
@@ -133,11 +134,27 @@ static func hit(a: Creature, school: String, form: String, power: float, at: Vec
 	m.hits = mini(m.goal,int(m.hits)+(2 if stone else 1))
 	m.hit_at = a.age
 	m.last_hit = at
+	var cracked := bool(m.unbound)
 	m.unbound = int(m.hits)*2 >= int(m.goal)
 	d.flash(at,GOLD,0.83)
 	if m.hits >= m.goal:
 		d.flash(a.pos(),Color.WHITE,1.4)
 		d.defeat(a)
+	elif not cracked and m.unbound and d.get_meta("story_beat",-1)==Leaf.STORY and d.activity=="":
+		# A detached sheet takes the place of the current floor. Never
+		# tell the player to sidestep into the previous page's spikes.
+		if m.move=="floor_page":
+			a.telegraph = 0.0
+			m.move = ""
+		m.floor_until = 0.0
+		_remove_bridge(a)
+		m.fold = Leaf.new()
+		m.fold.raise_page(a)
+		m.stamp = 0.0
+
+
+static func folded(a: Creature) -> bool:
+	return is_instance_valid(a.memory.get("fold")) and a.memory.fold.opened<0.0
 
 
 # The Master tries to catch a held fire orb, but can't defend while
@@ -186,6 +203,8 @@ static func _choose(a: Creature) -> void:
 	if m.next != "":
 		var request: String = m.next
 		m.next = ""
+		if request=="floor_page" and folded(a):
+			request = "page_cast"
 		_warn(a,request)
 		return
 	for move in ["spine_slam","cover_clap","leaf_cut"]:
@@ -204,6 +223,8 @@ static func _choose(a: Creature) -> void:
 static func tick(a: Creature, dt: float) -> void:
 	var m := a.memory
 	var d = a.director
+	if m.has("fold"):
+		m.fold.tick()
 	if m.burn_until > 0.0 and a.age >= m.burn_until:
 		_jam(a)
 	if m.stage == 1 and not m.wear and a.age >= m.jam_until:
@@ -338,6 +359,9 @@ static func _bridge(a: Creature) -> void:
 
 static func cleanup(a: Creature) -> void:
 	_remove_bridge(a)
+	if is_instance_valid(a.memory.get("fold")):
+		a.memory.fold.away()
+		a.memory.erase("fold")
 	if is_instance_valid(a.memory.get("scripture")):
 		a.memory.scripture.queue_free()
 

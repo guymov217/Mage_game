@@ -3,6 +3,7 @@ extends Node3D
 ## It has no collision or light and never follows the target. All geometry
 ## is in the 3D scene. Nothing is projected over a wall or onto the HUD.
 const Vision := preload("res://scripts/ordan/vision.gd")
+const Layers := preload("res://scripts/voxel/world_layers.gd")
 const GROUP := &"ordan_contact_marks"
 const LIMIT := 5
 const LIFE := 0.48
@@ -110,7 +111,7 @@ func _physics_process(_dt: float) -> void:
 		queue_free()
 		return
 	var start := _view.global_position
-	var ray := PhysicsRayQueryParameters3D.create(start,point,VoxelPart.LAYER_WORLD|Breakable.LAYER_RUBBLE)
+	var ray := PhysicsRayQueryParameters3D.create(start,point,Layers.COVER)
 	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
 	if not hit.is_empty() and point.distance_to(hit.position)>0.06:
 		visible = false

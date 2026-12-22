@@ -788,5 +788,9 @@
  "Click to fire. Try again and stop moving before you release.": "คลิกเพื่อยิง ลองอีกครั้งโดยหยุดเมาส์ก่อนปล่อยปุ่ม",
  "Trace a spiral. Stop the mouse, then release.": "วาดเกลียว หยุดเมาส์แล้วปล่อยปุ่ม",
  "C shows or hides the comparison. B opens your book. Enter starts a duel.": "C แสดงหรือซ่อนการเปรียบเทียบ B เปิดหนังสือ Enter เริ่มดวล",
- "F5 starts or resumes the story.": "F5 เริ่มหรือเล่นเนื้อเรื่องต่อ"
+ "F5 starts or resumes the story.": "F5 เริ่มหรือเล่นเนื้อเรื่องต่อ",
+ "Step to either side or freeze the page with an Ice Bolt.": "หลบไปด้านข้างหรือใช้ศรเวทน้ำแข็งแช่แข็งหน้าหนังสือ",
+ "The folded page blocks your shots. Leave the hot strip!": "หน้ากระดาษที่พับบังการโจมตีอยู่ ออกจากแถบร้อน!",
+ "Hit the seed with a Bolt before it sprouts!": "ใช้ศรเวทยิงเมล็ดก่อนที่มันจะงอก!",
+ "Go around the vines or burn them with a Fire Bolt.": "เดินอ้อมเถาวัลย์หรือใช้ศรเวทเพลิงเผามัน"
 }

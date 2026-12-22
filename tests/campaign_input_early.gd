@@ -97,6 +97,10 @@ func _library(d: CreatureDirector, a: Creature, n: int) -> Dictionary:
 
 func _greenheart(a: Creature) -> Dictionary:
 	var m := a.memory
+	if m.has("pod") and (m.pod.airborne or m.pod.blocking):
+		# A quick shot may crush the pod itself. If late, recover by
+		# burning the wall it grew before returning to the root.
+		return {"school":"fire","aim":m.pod.focus(),"size":0.25,"mana":20.0,"delay":0.32}
 	if m.stage == 0:
 		var at: Vector3 = m.anchors[0].global_position + Vector3.RIGHT*0.85
 		return {"school":"telekinesis","aim":at,"delay":0.38,"size":0.25,"mana":53.0}
@@ -154,6 +158,8 @@ func next(beat: int, d: CreatureDirector, n: int, _elapsed: float) -> Dictionary
 		14:
 			return {"school":"telekinesis" if n==0 else "arcane","aim":a.pos,"delay":0.54}
 		15:
+			if d.Boss.Atlas.folded(a):
+				return {"toward":m.fold.safest_side(),"stop":0.22,"timeout":1.85}
 			if m.stage == 0:
 				if m.burn_until > 0.0:
 					return {"wait":0.10}

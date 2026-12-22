@@ -7,6 +7,7 @@ const Queue = preload("res://scripts/duel/league/match_queue.gd")
 const Rules = preload("res://scripts/duel/duel_draft.gd")
 const Pair = preload("res://scripts/duel/duel_pair.gd")
 const Arenas = preload("res://scripts/duel/duel_arenas.gd")
+const Assessment = preload("res://scripts/duel/league/map_assessment.gd")
 const PROTOCOL := Arenas.VERSION
 const PORT := 27643
 const WAIT := 60000
@@ -23,6 +24,7 @@ var friends_arena := "lake"
 var party := false
 var teams := false # Fixed by the private host or the server's active match.
 var evaluate_maps := false
+var _assessment: Assessment
 var doubles := false # A four-seat match in the normal league, never a private room.
 var _wands := []
 var open_arena := false
@@ -108,6 +110,8 @@ func open_server(options: Dictionary) -> bool:
 			return false
 		if evaluate_maps:
 			print("MAP TEST league, ratings isolated on port ", port)
+			if not _probe and OS.get_environment("ORDAN_MAP_ASSESS") == "1":
+				_assessment = Assessment.new()
 	net.peer_joined.connect(_joined)
 	net.peer_left.connect(_left)
 	net.message.connect(_message)
@@ -486,6 +490,8 @@ func _phase(phase: String, round_i: int) -> void:
 	_world = Pair.World.new()
 	_world.bind(m, true)
 	_layout = Arenas.layout(m.court)
+	if _assessment != null and ranked:
+		_assessment.observe(m)
 	if arena == "lake":
 		m.court.get_node("LakeIce").connect("changed", _ice.bind(round_i))
 	_ready_seats.clear()
@@ -615,6 +621,8 @@ func _finish(winner: int, leaver := -1) -> void:
 			"score": [score[side], score[other]], "won": (int(winner == side) if winner >= 0 else winner) if saved else -2,
 			"delta": after - before[s].rating, "reason": reason})
 	print("LEAGUE end session=", _session, " arena=", arena, " winner=", winner, " ranked=", ranked, " party=", party, " teams=", teams, " seats=", players, " saved=", saved and not party and not coop, " coop=", coop)
+	if _assessment != null and ranked and m != null:
+		_assessment.finish(m, ids, winner, leaver, saved)
 	for peer: int in seats:
 		loading(net, peer, false)
 	seats.clear()

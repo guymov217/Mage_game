@@ -2,6 +2,7 @@ extends RefCounted
 ## Chapter two only. Arena roots are spell targets, never movement blockers.
 ## The jar shares its visibility with CreatureTrace so a bare heart is shootable.
 const TABLE := "res://data/creatures/bestiary/pot_heart.json"
+const Pod := preload("res://scripts/creatures/pot_seed.gd")
 const ROOTS := 6 # body.arena_roots_x6
 const SEGMENTS := 3 # body.arena_roots_x6
 const LIFT := 1.2 # attacks.root_stab.read
@@ -115,6 +116,8 @@ static func _anchor(a: Creature, i: int) -> void:
 
 static func cleanup(a: Creature) -> void:
 	_clear_tell(a)
+	if is_instance_valid(a.memory.get("pod")):
+		a.memory.pod._retire()
 	for root in a.memory.anchors:
 		root.collision_layer = 0
 		root.queue_free()
@@ -203,6 +206,18 @@ static func hit(a: Creature, school: String, form: String, at: Vector3, payload:
 		m.regrow_until = a.age + float(_data.mechanic.glass_regrow_s)
 		_glass(a).visible = true
 		d.cue(a, "weakness")
+		if d.activity=="" and d.get_meta("story_beat",-1)==Pod.STORY:
+			# One growth response on the first success, independent of
+			# creature stagger and of the ordinary seed/snare rotation.
+			var gap := _floor_point(m.crown).distance_to(_floor_point(d.player()))
+			var reach: Array = _data.attacks.seed_lob.range_m
+			if gap>=float(reach[0]) and gap<=float(reach[1]):
+				if is_instance_valid(m.get("sprout")):
+					m.marks.erase(m.sprout)
+					m.sprout.queue_free()
+					m.erase("sprout")
+				m.pod = Pod.new()
+				m.pod.toss(a,_data.attacks.seed_lob)
 		return
 	if part not in ["glass_pot","heart"]:
 		return
@@ -236,6 +251,8 @@ static func tick(a: Creature, dt: float) -> void:
 	_update_move(a)
 	var m := a.memory
 	var d = a.director
+	if m.has("pod"):
+		m.pod.tick()
 	if m.lifted >= 0:
 		var root: Area3D = m.anchors[m.lifted]
 		var left := float(m.thirst_until) - a.age

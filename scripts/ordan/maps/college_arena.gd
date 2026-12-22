@@ -4,6 +4,8 @@ extends Courtyard
 var theme: String
 var bounds: Rect2
 var _radius: float
+const Springs = preload("res://scripts/ordan/maps/college_springs.gd")
+var springs: Springs
 
 
 func build(headless_: bool) -> void:
@@ -73,6 +75,11 @@ func _duel_cover() -> void:
 		var angle := start + TAU * i / seats
 		var n := Vector3(cos(angle), 0, sin(angle))
 		relics.hang(n * distance, atan2(-n.x, -n.z), theme)
+	if not trial_room:
+		springs = Springs.new()
+		springs.name = "RinseSprings"
+		add_child(springs)
+		springs.setup(self, theme)
 
 
 func party_spawns(count: int) -> void:
@@ -82,7 +89,7 @@ func party_spawns(count: int) -> void:
 
 
 func safe_return(point: Vector3) -> bool:
-	return relics.safe(point) and super.safe_return(point)
+	return (springs == null or springs.safe(point)) and relics.safe(point) and super.safe_return(point)
 
 
 func _wall(at: Vector3, yaw: float) -> void:

@@ -2496,5 +2496,17 @@
  ],
  "F5 starts or resumes the story.": [
   "scripts/ordan/book/spell_lab.gd"
+ ],
+ "Step to either side or freeze the page with an Ice Bolt.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "The folded page blocks your shots. Leave the hot strip!": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Hit the seed with a Bolt before it sprouts!": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Go around the vines or burn them with a Fire Bolt.": [
+  "scripts/creatures/trial_view.gd"
  ]
 }

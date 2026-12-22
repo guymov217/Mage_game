@@ -78,7 +78,8 @@ func _process(dt: float) -> void:
 		# A bite starts during a stroke. Do not suppress its release cue
 		# just because the pen is still held or its orb is charged.
 		var moving_gate: bool = d.activity=="koi_whale" and d.active.is_empty()
-		if _snake_coach != null or _mother() or _double() or _lecturer() or moving_gate or (not d.drawing() and not d.yard.caster.charged()):
+		moving_gate = moving_gate or (_boss() and _boss().memory.has("pod"))
+		if _snake_coach != null or _mother() or _double() or _lecturer() or moving_gate or (_atlas() and _atlas().memory.has("fold")) or (not d.drawing() and not d.yard.caster.charged()):
 			var plan := _guide()
 			if plan != _lesson:
 				_beat = 0.0
@@ -577,7 +578,7 @@ func _paint() -> void:
 		elif row.id == "mana_leech":
 			hints = ["lightning","fire"]
 		elif _atlas():
-			hints = ["fire","earth","blades"]
+			hints = ["fire","earth","ice"] if d.Boss.Atlas.folded(_atlas()) else ["fire","earth","blades"]
 		elif row.id == "rune_snake" and not _lesson.is_empty():
 			hints = [_lesson.school]
 		elif _storm():
@@ -704,6 +705,9 @@ func spark(at: Vector3, color: Color, size: float) -> void:
 ## it. Filtered noise only (paper flicks, a breath of air, a soft low thump), seeded, baked once
 ## per kind; never a tone, chip or beep (sound rules). A/B against a CC0 page riffle with Guy.
 func _cue(at: Vector3, boss: bool) -> void:
+	var gain := SoundDirector.cue_gain(Sfx.volume)
+	if gain <= 0.0:
+		return
 	var which := int(boss)
 	if not _tones.has(which):
 		_tones[which] = _riffle(which)
@@ -711,7 +715,7 @@ func _cue(at: Vector3, boss: bool) -> void:
 	voice.stream = _tones[which]
 	voice.bus = "SFX"
 	voice.unit_size = 6
-	voice.volume_db = float(_view_cfg.collect_trim_db.value) + linear_to_db(maxf(0.0001, Sfx.volume * Sfx.backdrop_mul))
+	voice.volume_db = float(_view_cfg.collect_trim_db.value) + linear_to_db(gain)
 	voice.finished.connect(voice.queue_free)
 	d.add_child(voice)
 	voice.global_position = at
@@ -994,6 +998,8 @@ func _guide() -> Dictionary:
 		return {"goal":Loc.t("Charge an Earth Bolt. Fire when the whale surfaces."),"school":"earth","bolt":true}
 	if _atlas():
 		var a := _atlas()
+		if d.Boss.Atlas.folded(a):
+			return {"goal":Loc.t("Step to either side or freeze the page with an Ice Bolt."),"school":"ice","bolt":true}
 		if a.memory.stage == 1 or a.memory.burn_until > a.age:
 			return {"goal":Loc.t("Strike the gold cover with an Earth Bolt."),"school":"earth","bolt":true}
 		return {"goal":Loc.t("Burn the red bookmark with a Fire Bolt."),"school":"fire","bolt":true}
@@ -1008,6 +1014,12 @@ func _guide() -> Dictionary:
 			return {"goal":Loc.t("Break the mirror with an Earth Bolt."),"school":"earth","bolt":true}
 		return {"goal":Loc.t("Frost a mirror with Ice to stop reflections."),"school":"ice","bolt":true}
 	if _boss():
+		var pod = _boss().memory.get("pod")
+		if is_instance_valid(pod):
+			if pod.airborne:
+				return {"goal":Loc.t("Hit the seed with a Bolt before it sprouts!"),"school":"fire","bolt":true}
+			if pod.blocking:
+				return {"goal":Loc.t("Go around the vines or burn them with a Fire Bolt."),"school":"fire","bolt":true}
 		match _boss().memory.stage:
 			0: return {"goal":Loc.t("Step close. Use Air Burst on a glowing root."),"school":"air","bolt":false}
 			1: return {"goal":Loc.t("Earth Bolt: shatter the glass."),"school":"earth","bolt":true}
@@ -1134,7 +1146,10 @@ func _chapter_ui(size: Vector2) -> void:
 			danger = true
 	if _atlas() and not d.finished:
 		var m := _atlas().memory
-		if m.move == "floor_page" or m.floor_until > _atlas().age:
+		if d.Boss.Atlas.folded(_atlas()):
+			line = Loc.t("The folded page blocks your shots. Leave the hot strip!")
+			danger = true
+		elif m.move == "floor_page" or m.floor_until > _atlas().age:
 			line = Loc.t("Stay on the stone bridge!") if m.page == "earth" else Loc.t("Step off the glowing page!")
 			danger = true
 	if _boss() and not d.finished:
@@ -1226,6 +1241,8 @@ func _chapter_ui(size: Vector2) -> void:
 		var m := a.memory
 		var open: bool = m.stage == 1 or m.burn_until > a.age
 		point = d.Boss.Atlas.cover(a) if open else d.Boss.Atlas.ribbon(a)
+		if d.Boss.Atlas.folded(a):
+			point = m.fold.seam()
 		var status := "%d / %d" % [m.hits,m.goal]
 		if m.stage == 1 and not m.wear:
 			status += "    ·    %.1f s" % maxf(0.0,m.jam_until-a.age)
@@ -1269,6 +1286,8 @@ func _chapter_ui(size: Vector2) -> void:
 			point = a.part_target("heart")
 			var until: float = m.thirst_until if m.stage==1 else m.regrow_until
 			status += "     ·     %.1f s" % maxf(0,until-a.age)
+		if m.has("pod") and (m.pod.airborne or m.pod.blocking):
+			point = m.pod.focus()
 		_ui.draw_rect(Rect2(28,116,207,42),INK)
 		_label(status,Vector2(37,145),22,MINT,189)
 		for j in m.heart_goal:

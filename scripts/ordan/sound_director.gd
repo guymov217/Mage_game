@@ -49,7 +49,18 @@ var _falling: Array = []                   # [{at: Vector3, t, crashed}]
 var _scan_t := 0.0
 var _started := false
 var _next_owl := 0.0
-var _sfx_mul_was := 1.0
+# Rooms can overlap during a transfer. Only the last owner restores
+# the old procedural player's mix, even if the first room leaves first.
+static var _owners: Array[SoundDirector] = []
+static var _sfx_mul_was := 1.0
+
+
+## Ordan's own recorded effects use the effects slider and the SFX bus.
+## backdrop_mul silences legacy synths. It is not an effects slider.
+static func cue_gain(volume: float) -> float:
+	if not enabled or OS.get_environment("ORDAN_SOUND") == "0":
+		return 0.0
+	return maxf(0.0, volume)
 
 
 ## The sound of `court` (a Courtyard): null when sound is off.
@@ -65,11 +76,13 @@ static func attach(c: Node3D) -> SoundDirector:
 
 func _ready() -> void:
 	current = self
+	_owners.append(self)
 	rng.seed = Tuning.i("sound.rng_seed")
 	SoundBank.build_buses()
 	var sfx := get_node_or_null("/root/Sfx")   # (Wrecksmith's autoload, looked up: a --script tool has no autoloads)
 	if sfx != null:
-		_sfx_mul_was = float(sfx.get("backdrop_mul"))
+		if _owners.size() == 1:
+			_sfx_mul_was = float(sfx.get("backdrop_mul"))
 		sfx.set("backdrop_mul", 0.0)
 	for i in Tuning.i("sound.pool_3d"):
 		var p := AudioStreamPlayer3D.new()
@@ -87,10 +100,11 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	_owners.erase(self)
 	if current == self:
-		current = null
+		current = null if _owners.is_empty() else _owners[-1]
 	var sfx := get_node_or_null("/root/Sfx")
-	if sfx != null:
+	if sfx != null and _owners.is_empty():
 		sfx.set("backdrop_mul", _sfx_mul_was)
 
 

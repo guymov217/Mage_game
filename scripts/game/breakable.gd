@@ -11,7 +11,7 @@ extends StaticBody3D
 ## Struck by a weapon the host feels it in Combat.report (the contact's impulse in N s). A guest does not break a thing itself: it is told (signal `hit`).
 
 ## The pieces' own layer (they meet the sand, each other, the men, the blades and the dead).
-const LAYER_RUBBLE := 32
+const LAYER_RUBBLE := preload("res://scripts/voxel/world_layers.gd").RUBBLE
 ## A blow of less than this (N s) only taps: a blade's flat, a fist, a man leaning on it.
 const J_MIN := 7.0
 ## Hit points lost for a blow of J N s: J squared times this (a sword's 12 takes 14, a mace's 30 takes 90, a war hammer's 41 takes 168).

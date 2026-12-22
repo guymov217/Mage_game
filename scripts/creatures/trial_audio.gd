@@ -27,7 +27,8 @@ func has(a: Creature, cue: String) -> bool:
 
 
 func play(a: Creature, cue: String) -> void:
-	if _pool.is_empty() or Sfx.volume <= 0.0 or Sfx.backdrop_mul <= 0.0:
+	var gain := SoundDirector.cue_gain(Sfx.volume)
+	if _pool.is_empty() or gain <= 0.0:
 		return
 	var key := a.cid + "_" + cue
 	if not BANK.has_meta(key):
@@ -55,6 +56,6 @@ func play(a: Creature, cue: String) -> void:
 	if cue in ["coil", "dive"] and a.telegraph > 0.0:
 		voice.pitch_scale = voice.stream.get_length() / a.telegraph
 	var trim := -11.0 if cue in QUIET else (-6.0 if cue in ["windup", "weakness", "death"] else -8.0)
-	voice.volume_db = trim + linear_to_db(Sfx.volume * Sfx.backdrop_mul)
+	voice.volume_db = trim + linear_to_db(gain)
 	voice.global_position = a.pos()
 	voice.play()

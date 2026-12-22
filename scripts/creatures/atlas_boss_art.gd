@@ -6,6 +6,7 @@ const PAPER := Color("fff0bf")
 const GOLD := Color("ffd36f")
 const INK := Color("392345")
 const RED := Color("fa224e")
+const Leaf := preload("res://scripts/creatures/atlas_leaf.gd")
 const COLORS := {"earth":GOLD,"water":Color("49cbff"),"fire":Color("ff5736")}
 const PAINT := """
 shader_type spatial;
@@ -113,7 +114,12 @@ static func cells(a: Creature, ribbon: Vector3, left: Vector3, right: Vector3) -
 	var now := a.age
 	var progress := clampf(1.0-a.telegraph/maxf(0.01,float(m.wind)),0.0,1.0)
 	var flavor: Color = COLORS[m.page]
-	if m.stage == 0:
+	# Use the same batch and physics pose as the living spread. Hide
+	# covered weak-point markers until the hot sheet turns over.
+	var folded: bool = m.has("fold") and m.fold.opened<0.0
+	if m.has("fold"):
+		_crease(out,m.fold,now)
+	if m.stage == 0 and not folded:
 		# A scarlet pennant and a V-shaped tassel at the physical bookmark.
 		var center := ribbon+face*0.19
 		var burn := clampf((float(m.burn_until)-now)/1.2,0.0,1.0)
@@ -132,7 +138,7 @@ static func cells(a: Creature, ribbon: Vector3, left: Vector3, right: Vector3) -
 			_bar(out,q+u*0.19,q-x*s*0.15,0.073,PAPER)
 			if m.shut or now < m.guard_until:
 				_bar(out,center+x*s*0.52-u*0.56+face*0.28,center-x*s*0.52+u*0.56+face*0.28,0.17,INK)
-	else:
+	elif not folded:
 		for focus: Vector3 in [left,right]:
 			var pos := focus+face*0.19
 			var r := 0.62+sin(now*5)*0.04
@@ -142,7 +148,7 @@ static func cells(a: Creature, ribbon: Vector3, left: Vector3, right: Vector3) -
 				_bar(out,pos+axis*r,pos+axis*0.28+side*0.32,0.096,GOLD,1.7)
 				_bar(out,pos+axis*r,pos+axis*0.28-side*0.32,0.096,GOLD,1.7)
 			_box(out,pos,Vector3.ONE*0.25,PAPER,2.6,Basis(face,PI/4))
-	if m.unbound:
+	if m.unbound and not folded:
 		for i in 9:
 			var phase := now*1.4 + TAU*i/9.0
 			var p := a.pos()+x*cos(phase)*3.25+face*sin(phase)*1.98+u*(1.47+sin(phase*2.0)*0.48)
@@ -180,6 +186,75 @@ static func cells(a: Creature, ribbon: Vector3, left: Vector3, right: Vector3) -
 		if shot.has("atlas_fan"):
 			_box(out,shot.pos,Vector3(0.33,0.49,0.051),PAPER,0.9,Basis(x,u,face).rotated(x,now*11.0+int(shot.atlas_fan)))
 	return out
+
+
+static func _crease(out: Array, leaf: Leaf, now: float) -> void:
+	var b := leaf.global_basis
+	var x := b.x
+	var y := b.y
+	var z := b.z
+	var p := leaf.global_position
+	var ice := Color("5de4fa")
+	var ember := Color("fa5324")
+	var hue := ice if leaf.icy else ember
+	var live := leaf.opened<0.0
+	var t := 0.0 if leaf.still else now
+	var fade := 0.0 if live else smoothstep(0.0,Leaf.FADE,now-leaf.opened)
+	if not live and leaf.still:
+		return
+	# Dark enamel against ivory and two broad arrows for either margin.
+	# Each segment peels into a corner after its swept surface retires.
+	for s: float in [-1.0,1.0]:
+		var axis := x*s
+		for i in 9:
+			var w := Leaf.WIDTH/18
+			var h := Leaf.HEIGHT-0.045*(i%3)
+			var flap := b*Basis(Vector3.UP,s*(0.08*sin(t*1.62+i*0.63)+fade*1.33))
+			var q := p+axis*((i+0.5)*w+fade*(2.4+0.13*i))+y*(h*0.5-fade*3.96)+z*0.032*sin(i*1.5+t)
+			_box(out,q,Vector3(w*0.98,h,0.077),Color("2e2543") if i<8 else PAPER,0.52,flap)
+			for top: float in [-1.0,1.0]:
+				_box(out,q+y*top*(h*0.5-0.095),Vector3(w,0.18,0.14),GOLD,0.83,flap)
+				if i<8:
+					_box(out,q+y*top*(h*0.5-0.27),Vector3(w*0.51,0.07,0.145),PAPER,0.94,flap)
+			if i>4:
+				for j in 4:
+					_box(out,q+z*0.092+y*(1.08-0.126*j),Vector3(w*(0.87 if j%2 else 0.58),0.042,0.051),GOLD,0.76,flap)
+		if live:
+			var ankle := leaf.side(s)+y*0.08
+			var pointing := p+z*0.15+y*1.45
+			for base: Vector3 in [ankle-z*1.31,pointing+axis*1.31]:
+				var normal := y if base.y<0.4 else z
+				var vertical := normal.cross(x)
+				for k in 2:
+					var q: Vector3 = base+axis*(0.45*k)
+					for j: float in [-1.0,1.0]:
+						_bar(out,q+axis*0.39,q+vertical*j*0.36,0.112,PAPER,1.16)
+			# Footprints and gold tabs map to the same side gap as the
+			# two arrows. The printed page has no collision at ankle height.
+			for r: float in [-1.0,1.0]:
+				_box(out,ankle+z*r*0.17,Vector3(0.32,0.065,0.17),PAPER,1.06,b)
+				_box(out,ankle-axis*0.26+z*r*0.17,Vector3(0.105,0.06,0.14),PAPER,1.06,b)
+			_box(out,ankle-z*0.52,Vector3(1.22,0.059,0.093),GOLD,1.31,b)
+	if live:
+		var center := leaf.seam()+z*0.075
+		var tip := center+y*0.78
+		for s: float in [-1.0,1.0]:
+			var r := center+x*s*0.77-y*0.46
+			_bar(out,tip,r,0.132,ice,1.68)
+			_bar(out,r,center-y*0.46,0.132,ice,1.68)
+		# A segmented timer remains legible with shake and motion off.
+		var fill := clampf((now-leaf.born)/Leaf.WARNING,0.0,1.0)
+		for i in 12:
+			_box(out,center+y*1.26+x*(i-5.5)*0.19,Vector3(0.147,0.159,0.068),ember if i+1<=fill*12 else PAPER,1.0,b)
+	# Fixed width before and after ignition. No widening underfoot.
+	for i in 17:
+		var q := p+z*((i+0.5)*Leaf.DEPTH/17.0)+y*(0.055-fade*0.13)
+		_box(out,q,Vector3(Leaf.HALF*2,0.09,0.385),Color("247298") if leaf.icy else Color("691f32"),0.78,b)
+		for s: float in [-1.0,1.0]:
+			var v := q+x*s*(Leaf.HALF-0.08)
+			_box(out,v,Vector3(0.127,0.13,0.381),hue,1.43,b)
+			var h := 0.028 if now<leaf.born+Leaf.WARNING or not live else 0.28+0.16*sin(t*4.7+s*i)
+			_box(out,q+x*s*(0.51+0.34*sin(i*2.078))+y*(h*0.5+0.05),Vector3(0.12,h,0.20),hue,1.13,b)
 
 
 static func _floor(a: Creature, out: Array, progress: float, flavor: Color, lane: float) -> void:

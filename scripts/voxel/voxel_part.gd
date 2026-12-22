@@ -6,7 +6,7 @@ extends RigidBody3D
 ## into the wound it cut (as in the web game's character.js).
 
 const FineSmooth := preload("res://scripts/fighter/fine_smooth.gd")
-const LAYER_WORLD := 1
+const LAYER_WORLD := preload("res://scripts/voxel/world_layers.gd").WORLD
 const LAYER_BODY := 2
 const LAYER_WEAPON := 4
 const LAYER_DEBRIS := 8
