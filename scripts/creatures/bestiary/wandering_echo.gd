@@ -23,6 +23,8 @@ var pending: CastEvent = null     # the heard cast
 var pending_k := 0.8
 var listen_left := -1.0
 var rune_spot := Vector3.INF
+var master := false
+var aim_spot := Vector3.INF
 var drawn := 0                    # re-drawn glyph segments shown so far
 var glyph := PackedVector3Array()
 var last_cancel: Dictionary = {}
@@ -47,6 +49,8 @@ static func wire(a: Creature, difficulty := "trials") -> CreatureBrain:
 
 func _init(owner: Creature, def: Dictionary, difficulty_ := "normal") -> void:
 	super(owner, def, difficulty_)
+	master = owner.director is CreatureDirector and owner.director.activity=="expert" and owner.director.yard.name=="MirrorHall" \
+			and owner.director.room==CreatureDirector.index_of("wandering_echo")
 	speed = Kit.f(owner, "locomotion.drift.speed_mps", 1.2)
 	orbit = float(owner.serial) * PI
 
@@ -54,6 +58,18 @@ func _init(owner: Creature, def: Dictionary, difficulty_ := "normal") -> void:
 func _silenced() -> bool:
 	return c.age < float(c.memory.get("silenced_until", -1.0)) or c.age < float(c.memory.get("frozen_until", -1.0)) \
 		or c.age < float(c.memory.get("blind_until", -1.0))
+
+
+## Each release gets at most one answer. While one ribbon listens or
+## strikes, its partner keeps moving and can still be silenced or broken.
+func _partner_busy() -> bool:
+	for o: Creature in c.director.active:
+		if o==c or o.cid!=c.cid:
+			continue
+		if o.brain.get("pending")!=null or (o.moves.busy() and o.moves.cur.phase!="recover") \
+				or o.age<float(o.memory.get("chain_until",0.0)):
+			return true
+	return false
 
 
 # ------------------------------------------------------------------------------------------------ the trial's spells
@@ -71,7 +87,7 @@ func cast(_a: Creature, school: String, _form: String, _power: float, _aim: Vect
 	var w := Kit.wiz(c)
 	if w == null or w.torso.global_position.distance_to(c.pos()) > Kit.reach(c, "echo", 10.0):
 		return
-	if _silenced() or pending != null or c.moves.busy() or not c.moves.ready("echo"):
+	if _silenced() or pending != null or c.moves.busy() or not c.moves.ready("echo") or (master and _partner_busy()):
 		return
 	if "illusion" in [school, payload]:
 		# an illusory cast fools it: it echoes nothing and wastes illusion_waste_s re-drawing a glyph that is not there
@@ -138,10 +154,18 @@ func _lose_copy(why: String) -> void:
 		return
 	pending = null
 	listen_left = -1.0
+	if master:
+		_reset_copy()
 	if c.moves.busy():
 		c.moves.interrupt(why)
 	c.memory.lost_copy = why
 	c.memory.state = "silenced"
+
+
+func _reset_copy() -> void:
+	c.memory.quick = false
+	c.memory.resonance = false
+	aim_spot = Vector3.INF
 
 
 func _arc_lost() -> float:
@@ -197,9 +221,15 @@ func tick(dt: float) -> void:
 	# (a push never cancels the re-draw: it continues from wherever it is thrown)
 	if c.moves.busy():
 		go("attack")
+		if master and c.moves.cur.phase!="recover":
+			c.memory.chain_until = c.age+0.23
 		_redraw()
 		if String(c.moves.cur.id) == "echo" and target != null:
-			c.face(target.torso.global_position, dt)
+			c.face(aim_spot if aim_spot.is_finite() else target.torso.global_position, dt)
+		return
+	if master and (c.director.challenge.lane_due() or c.director.challenge.phase=="fade" or _partner_busy()) and target!=null:
+		# Keep the heard spell. Its full redraw follows the arena warning.
+		_drift(dt,target.torso.global_position)
 		return
 	if listen_left >= 0.0 and pending != null:
 		go("attack")
@@ -239,11 +269,17 @@ func _begin_echo() -> void:
 	listen_left = -1.0
 	if pending == null or target == null:
 		pending = null
+		if master:
+			_reset_copy()
 		return
+	var normal_tell: float = c.moves.list.echo.telegraph_s
 	if bool(c.memory.get("quick", false)):
 		c.moves.list.echo.telegraph_s = 0.3
 	if not c.moves.start("echo", target):
 		pending = null
+		if master:
+			c.moves.list.echo.telegraph_s = normal_tell
+			_reset_copy()
 		return
 	if bool(c.memory.get("quick", false)):
 		c.telegraph = 0.3
@@ -259,6 +295,13 @@ func _begin_echo() -> void:
 	if pending.spec.form == "rune":
 		rune_spot = Vector3(target.torso.global_position.x, 0.0, target.torso.global_position.z)
 		Kit.mark(c, rune_spot, Caster.school_color(pending.spec.subject), 0.6, c.telegraph + 0.2)
+	elif master and pending.spec.form in ["bolt","burst","beam"] and c.age>=float(c.memory.get("confused_until",-1.0)):
+		aim_spot = target.torso.global_position
+		var col := Caster.school_color(pending.spec.subject)
+		# Gaps in the path leave the re-drawn glyph and reticle readable.
+		for i in 6:
+			var u := 0.14+i*0.13
+			Kit.streak(c,arc.lerp(aim_spot,u),arc.lerp(aim_spot,u+0.061),col,0.043,c.telegraph)
 	c.memory.redraw_started = c.age
 	Kit.cue(c, "redraw")
 
@@ -282,9 +325,12 @@ func on_phase(id: String, ph: String) -> void:
 			_fire()
 		["echo", "interrupted"]:
 			pending = null
+			if master:
+				_reset_copy()
 		[_, "done"]:
 			c.memory.state = "drift"
 			c.memory.resonance = false
+			aim_spot = Vector3.INF
 
 
 func _fire() -> void:
@@ -296,13 +342,16 @@ func _fire() -> void:
 	if copy == null:
 		return
 	var w := Kit.wiz(c)
-	if c.age < float(c.memory.get("confused_until", -1.0)) and d.yard != null and not (d.yard.wizards as Array).is_empty():
+	var confused := c.age < float(c.memory.get("confused_until", -1.0))
+	if confused and d.yard != null and not (d.yard.wizards as Array).is_empty():
 		# confused (psychic): a seeded random wizard instead of the caster
 		var all: Array = d.yard.wizards
 		w = all[Kit.rng(c, 41).randi_range(0, all.size() - 1)].f
 	var at: Vector3 = w.torso.global_position if w != null else c.pos() + c.torso.global_basis.z * 5.0
 	if rune_spot.is_finite():
 		at = rune_spot
+	elif aim_spot.is_finite() and not confused:
+		at = aim_spot
 	if c.rx != null and c.rx.gripped():
 		# gripped by telekinesis it cannot turn: the copy goes the way it faces (a telekinetic can aim it at another wizard)
 		var ahead := c.torso.global_basis.z

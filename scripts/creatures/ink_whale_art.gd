@@ -263,11 +263,20 @@ static func _threats(out: Array, a: Creature) -> void:
 		p.y = 0.10
 		for i in 56:
 			var ray := _rad(2.407*i)
-			var q := p+ray*2.5
-			_box(out,q,Vector3.ONE*0.088,RED)
 			var y := fposmod(i*0.57-t*5.4,4.0)
-			var h := p+ray*sqrt(i*0.11)+U*y
-			_bar(out,h,h+U*0.22,0.082,VIOLET if i%3 else DARK,0.78)
+			var foot := p+ray*sqrt(i*0.11)
+			var h := foot+U*y
+			var gilt: bool = m.hard and m.move=="rain"
+			if m.hard:
+				# The first gold drops land on their own ink shadows.
+				# Broken brushstrokes at the rim show how far to step.
+				var size := Vector3(0.14,0.048,0.16+0.17*(1.0-y/4.0))
+				_box(out,foot,size,DARK if gilt else VIOLET,0.48,Basis(U,2.407*i))
+				if i%4==0:
+					_bar(out,p+ray*2.12,p+ray*2.5,0.084,RED,1.37)
+			else:
+				_box(out,p+ray*2.5,Vector3.ONE*0.088,RED)
+			_bar(out,h,h+U*0.22,0.082,GOLD if gilt else (VIOLET if i%3 else DARK),1.32 if gilt else 0.78)
 	if m.move=="undertow" or t<m.pull_until:
 		var eye: Vector3 = m.flow_at if t<m.pull_until else origin
 		for i in 72:

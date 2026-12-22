@@ -44,6 +44,7 @@ static func enter(a: Creature) -> void:
 		"up_until":0.0,"next_rise":a.age+3.4,"rise_at":0.0,"scored":false,"exhausted":false,
 		"corner_at":0.0,"drain":0.0,"held":false,"dim_until":0.0,"dilute_until":0.0,
 		"pull_until":0.0,"rain_until":0.0,"rain_at":Vector3.ZERO,"flow_at":Vector3.ZERO,
+		"stain_until":0.0,"washed_until":0.0,
 		"flop_from":0.0,"flop_dir":Vector3.ZERO,"grounded":false,"wait_until":0.0,
 		"next_draw":0.0,"last_hit_at":-1.0,"trail":[],"last_wake":-1.0,"retort":false,
 		"radius":float(_cfg.motion.pool_radius_m),"breach_offset":Vector3.ZERO},true)
@@ -113,8 +114,9 @@ static func _point(area: Area3D, height: float) -> Vector3:
 
 static func _bank(a: Creature) -> Vector3:
 	var m := a.memory
-	if m.pools.size()!=1 or m.hits==0 or m.exhausted or a.director.activity!="" \
-			or a.director.get_meta("story_beat",-1)!=STORY_BEAT:
+	if m.pools.size()!=1 or m.hits==0 or m.exhausted:
+		return Vector3.ZERO
+	if not m.hard and (a.director.activity!="" or a.director.get_meta("story_beat",-1)!=STORY_BEAT):
 		return Vector3.ZERO
 	# Start under the same pool. Cross the waterline inside its rim, then
 	# carry that diagonal into the air. Side pools bank along the long
@@ -530,13 +532,28 @@ static func tick(a: Creature, dt: float) -> void:
 		Art.draw(a,aim(a))
 
 
+## A clean Water release rinses the wand for the rest of this shower.
+## A cast made before the first drop cannot ward off the next shower.
+static func wash(a: Creature) -> void:
+	var m := a.memory
+	var d = a.director
+	if a.age>=m.stain_until or not d.has_effect("ink"):
+		return
+	m.stain_until = 0.0
+	m.washed_until = m.rain_until
+	d.disrupt("ink",0.0)
+	d.flash(d.hand(),LIDS.ice,0.31)
+
+
 static func _hazards(a: Creature, dt: float) -> void:
 	var m := a.memory
 	var d = a.director
 	var p: Vector3 = d.player()
-	if a.age<m.rain_until and not d.warded() and (p-m.rain_at).slide(Vector3.UP).length()<2.5:
+	if a.age<m.rain_until and a.age>=m.washed_until and not d.warded() and (p-m.rain_at).slide(Vector3.UP).length()<2.5:
 		if d.projectiles._ray(p,p+Vector3.UP*3.5).is_empty():
-			d.disrupt("ink",2.0,0.10)
+			var duration := 5.0 if m.hard else 2.0
+			m.stain_until = a.age+duration
+			d.disrupt("ink",duration,0.10)
 	if a.age>=m.pull_until or p.y>1.7:
 		return
 	var toward: Vector3 = (m.flow_at-p).slide(Vector3.UP)

@@ -399,6 +399,14 @@ static func _warn(a: Creature, id: String) -> void:
 	m.target = a.director.player()
 	if id=="lantern_flare":
 		m.open_until = a.age+float(m.wind)+float(_cfg.attacks.lantern_flare.recover_s)
+	elif id=="wing_gale" and m.hard:
+		# The gold scales show the entire footprint from the first beat.
+		# Face and hover can keep animating independently of this aim.
+		var axis: Vector3 = (m.target-a.pos()).slide(UP)
+		m.gale_from = a.pos().slide(UP)+UP*m.target.y
+		m.gale_axis = axis.normalized() if axis.length_squared()>0.0001 else Vector3.BACK
+		m.gale_half = deg_to_rad(35.0)
+		m.gale_radius = float(_cfg.attacks.wing_gale.hit.radius_m)
 	elif id=="ember_rain":
 		m.scorch = a.pos().slide(UP)+UP*0.055
 	elif id=="moth_dive":
@@ -424,6 +432,13 @@ static func _choose(a: Creature) -> void:
 			_warn(a,"moth_dive")
 
 
+static func in_gale(a: Creature, here: Vector3) -> bool:
+	var m := a.memory
+	var offset: Vector3 = (here-m.gale_from).slide(UP)
+	return offset.length()<=m.gale_radius and (offset.is_zero_approx() or offset.normalized().dot(m.gale_axis)>=cos(m.gale_half)) \
+		and a.director.projectiles._ray(m.gale_from,here).is_empty()
+
+
 static func fire(a: Creature) -> void:
 	var m := a.memory
 	var d = a.director
@@ -446,7 +461,10 @@ static func fire(a: Creature) -> void:
 			m.burn_until = 0.0
 			var here: Vector3 = d.player()
 			var dir := (here-a.pos()).slide(UP)
-			if dir.length()<=float(spec.hit.radius_m) and dir.normalized().dot(a.torso.global_basis.z)>0.45 and d.projectiles._ray(aim(a),here).is_empty():
+			if m.hard:
+				if in_gale(a,here) and d.strike_at(m.gale_from,"air",0.5 if d.warded() else 1.0):
+					d.disrupt("tremor",float(spec.active_s),0.02)
+			elif dir.length()<=float(spec.hit.radius_m) and dir.normalized().dot(a.torso.global_basis.z)>0.45 and d.projectiles._ray(aim(a),here).is_empty():
 				d.strike(a,"air",0.66 if d.warded() else 1.0)
 				if not d.warded():
 					d.disrupt("tremor",0.3,0.02)
@@ -585,7 +603,7 @@ static func _sip(a: Creature, _dt: float) -> void:
 		m.charged = orb
 		m.sipper = ""
 		m.sips = 0
-	if orb==null or d.drawing() or d.warded() or a.age<m.quiet_until or a.age<m.shadow_until or a.age<m.guard_until:
+	if orb==null or d.drawing() or d.warded() or a.age<m.quiet_until or a.age<m.shadow_until or a.age<m.guard_until or (m.hard and _lane(a)):
 		m.sipper = ""
 		return
 	var spec: Dictionary = _cfg.attacks.orb_sip

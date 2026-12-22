@@ -368,3 +368,4 @@ test_shadow_wire
 test_master_sky
 test_master_vault
 test_school_tides
+test_master_wings

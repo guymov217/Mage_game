@@ -191,6 +191,18 @@ func _begin(start: Vector3) -> void:
 		spawn(key, first + Vector3(-0.4,0,-1.65))
 		var far := spawn(key, first + Vector3(1.3,0,1.65))
 		far.stagger = 1.1 if difficulty == "hard" else 2.05
+	elif key=="glyph_moth" and activity=="expert" and yard.name=="MothHall":
+		# The low end of the hard flock. Its wings arrive a beat apart.
+		spawn(key,first+Vector3.UP*float(cfg.lift))
+		for side: float in [-1.0,1.0]:
+			spawn(key,first+Vector3(0.40,cfg.lift+0.34,side*1.27))
+			spawn(key,first+Vector3(1.46,cfg.lift+0.67,side*2.75))
+	elif key=="wandering_echo" and activity=="expert" and yard.name=="MirrorHall":
+		# Both can hear the opening spell. Only the near ribbon is
+		# inside the deliberate cancel's seven metres at the start.
+		first.y = float(cfg.lift)
+		spawn(key,first+Vector3(0.0,0,-1.56))
+		spawn(key,first+Vector3(2.4,0.34,2.2))
 	elif key == "glyph_moth":
 		for i in 3:
 			spawn(key, first + Vector3(i * 0.3, cfg.lift + i * 0.24, (i - 1) * 1.3))

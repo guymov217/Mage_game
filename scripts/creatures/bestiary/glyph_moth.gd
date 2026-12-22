@@ -26,6 +26,9 @@ var prev_v := Vector3.ZERO
 var burn_t := 0.0
 var perch_t := 0.0
 var flap := 0.0
+var master := false
+var watched: ChargedSpell
+var wand := ""
 
 
 static func wire(a: Creature, difficulty := "trials") -> CreatureBrain:
@@ -44,6 +47,9 @@ static func wire(a: Creature, difficulty := "trials") -> CreatureBrain:
 
 func _init(owner: Creature, def: Dictionary, difficulty_ := "normal") -> void:
 	super(owner, def, difficulty_)
+	# The Mother's extra hunter belongs to her own group of sippers.
+	master = owner.director is CreatureDirector and owner.director.activity=="expert" and owner.director.yard.name=="MothHall" \
+			and owner.director.room==CreatureDirector.index_of("glyph_moth")
 	speed = Kit.f(owner, "locomotion.flutter.speed_mps", 2.8)
 	jitter = float(owner.serial) * 2.1
 
@@ -108,6 +114,9 @@ func _take_token() -> bool:
 
 func cast(_a: Creature, school: String, _form: String, _power: float, aim: Vector3, payload: String) -> void:
 	if not c.alive:
+		return
+	if watched!=null and c.director.last_cast==watched.ev and _landed(Kit.tip(c)):
+		_die("burned")
 		return
 	# (a light spell's glow within 6 m lures it 5 s)
 	if "light" in [school, payload] and aim.distance_to(c.pos()) <= Kit.f(c, "schools_rules.lure_radius_m", 6.0):
@@ -201,6 +210,8 @@ func tick(dt: float) -> void:
 		c.memory.state = "thrown"
 		return
 	if c.moves.busy():
+		if master and c.moves.cur.phase!="recover":
+			c.memory.chain_until = c.age+0.20
 		_in_move(dt)
 		return
 	var hand := Kit.tip(c)
@@ -221,6 +232,9 @@ func tick(dt: float) -> void:
 		c.memory.state = "drift"
 		c.seek(c.home + Vector3(sin(clock * 0.7 + jitter), 0.0, cos(clock * 0.5 + jitter)) * 0.6, Kit.f(c, "locomotion.glide.speed_mps", 1.5), dt)
 		return
+	if master and (c.age<0.65 or c.director.challenge.lane_due() or c.director.challenge.phase=="fade" or _other_attack()):
+		_circle(dt,hand)
+		return
 	# the bite: one token per stroke; the nearest moth in dart reach commits at bite_at - tell
 	var lc := line_clock(c)
 	if Kit.drawing(c) and lc >= commit_at() - 0.0001 and lc < bite_at() and c.moves.list.has("line_bite") and c.moves.ready("line_bite"):
@@ -232,14 +246,15 @@ func tick(dt: float) -> void:
 				Kit.cue(c, "commit")
 				return
 	# the perch: an orb waiting and no stroke
-	if not Kit.drawing(c) and not Kit.held_orb(c).is_empty() and c.moves.list.has("orb_perch") and c.moves.ready("orb_perch") \
-			and c.pos().distance_to(hand) <= 4.0 and _perched_count() == 0:
+	if not Kit.drawing(c) and c.moves.ready("orb_perch") and c.pos().distance_to(hand)<=4.0 \
+			and _perched_count()==0 and _can_perch(hand):
 		if c.moves.start("orb_perch", target):
 			c.memory.state = "perch"
 			go("attack")
 			return
 	# the flutter: min_moths at this wizard and nothing to bite
-	if not Kit.drawing(c) and c.moves.list.has("swarm_flutter") and c.moves.ready("swarm_flutter") and _swarm_at(hand) >= int(Kit.f(c, "attacks.swarm_flutter.min_moths", 3)):
+	if not Kit.drawing(c) and c.moves.ready("swarm_flutter") and _swarm_at(hand) >= int(Kit.f(c, "attacks.swarm_flutter.min_moths", 3)) \
+			and (not master or _free_swarm()):
 		if c.moves.start("swarm_flutter", target):
 			c.memory.state = "flutter"
 			go("attack")
@@ -296,6 +311,25 @@ func _perched_count() -> int:
 	return n
 
 
+## One flock, one windup. A new charge cannot start a perch during a
+## flutter and the wizard can break one bite without facing four more.
+func _other_attack() -> bool:
+	for o: Creature in c.director.active:
+		if o!=c and o.cid==c.cid and o.moves.busy() and o.moves.cur.phase!="recover":
+			return true
+	return false
+
+
+## Flutter's cooldown belongs to the whole flock.
+func _free_swarm() -> bool:
+	if c.director.caster.charge!=null or Kit.warded(c):
+		return false
+	for o: Creature in c.director.active:
+		if o.cid==c.cid and o!=c and (o.moves.busy() or not o.moves.ready("swarm_flutter")):
+			return false
+	return true
+
+
 func _in_move(dt: float) -> void:
 	go("attack")
 	var id := String(c.moves.cur.id)
@@ -315,6 +349,9 @@ func _in_move(dt: float) -> void:
 				var eyes := Kit.glow_node(c, "eyespots", Kit.part_mesh(c, "ruff"), Vector3(0.05, 0.01, 0.05), EYESPOT, Vector3(0, 0.03, 0), true)
 				Kit.set_glow(eyes, EYESPOT, 1.0 + 4.0 * flare)
 		"orb_perch":
+			if master:
+				_perch(dt,hand)
+				return
 			var orb := Kit.held_orb(c)
 			c.seek(hand + Vector3.UP * (0.12 if String(c.moves.cur.phase) == "tell" else 0.05), speed, dt)
 			if orb.is_empty() and String(c.moves.cur.phase) != "tell":
@@ -339,6 +376,62 @@ func _in_move(dt: float) -> void:
 					d.disrupt("tremor", 0.2, Kit.f(c, "attacks.swarm_flutter.tremor", 0.01))
 
 
+func _can_perch(hand: Vector3) -> bool:
+	if not master:
+		return not Kit.held_orb(c).is_empty()
+	return c.director.caster.charge!=null and not Kit.warded(c) and c.director.projectiles._ray(c.pos(),hand).is_empty()
+
+
+func _landed(hand: Vector3) -> bool:
+	return c.moves.active() and c.pos().distance_to(hand)<=0.62 and wand==Kit.wand_side(c) \
+			and not Kit.warded(c) and c.director.projectiles._ray(c.pos(),hand).is_empty()
+
+
+func _perch(dt: float, hand: Vector3) -> void:
+	if c.moves.cur.phase=="recover":
+		return
+	if watched==null or c.director.caster.charge!=watched or Kit.warded(c) or wand!=Kit.wand_side(c):
+		c.moves.interrupt("dislodged")
+		return
+	c.seek(hand+Vector3.UP*0.05,Kit.f(c,"locomotion.dart.speed_mps",7.0),dt)
+	if not _landed(hand):
+		perch_t = 0.0
+		return
+	perch_t += dt
+	var step := Kit.f(c,"attacks.orb_perch.drain_step_s",0.5)
+	if perch_t>=step-0.0001:
+		perch_t -= step
+		_sip(watched.ev.spec)
+
+
+## Reduce a paid spell in place. Its price, aim window and school stay
+## intact. ChargeRules reads the original momentum again on the fire click.
+func _sip(spec: SpellSpec) -> void:
+	var ratio := 1.0
+	if spec.charge>1.0:
+		var old := spec.charge
+		spec.charge = maxf(1.0,old-Kit.f(c,"attacks.orb_perch.charge_step",0.25))
+		ratio = spec.charge/old
+		spec.power *= ratio
+	elif spec.size_class>RecognitionResult.Size.SMALL:
+		var size := spec.size_class
+		var radius := Tuning.arr("spell.size_radius")
+		var mass := Tuning.arr("spell.size_mass")
+		spec.size_class -= 1
+		spec.radius_m *= float(radius[size-1])/float(radius[size])
+		ratio = float(mass[size-1])/float(mass[size])
+	else:
+		return
+	spec.mass_kg *= ratio
+	var ex := Grammar.extras(spec)
+	for key in ["momentum","momentum0","cover_momentum"]:
+		if ex.has(key):
+			ex[key] = float(ex[key])*ratio
+	Kit.cue(c,"perch_drain")
+	for i in 4:
+		Kit.mote(c,Kit.tip(c),EYESPOT,0.04,Vector3(cos(i*1.57),1.2,sin(i*1.57))*0.46,0.36)
+
+
 func _drain_orb(orb: Dictionary) -> void:
 	var d = Kit.director_of(c)
 	if d == null or orb.is_empty():
@@ -357,6 +450,8 @@ func _drain_orb(orb: Dictionary) -> void:
 func on_phase(id: String, ph: String) -> void:
 	match [id, ph]:
 		["line_bite", "active"]:
+			if master and (c.pos().distance_to(Kit.tip(c))>0.62 or not c.director.projectiles._ray(c.pos(),Kit.tip(c)).is_empty()):
+				return
 			if Kit.drawing(c) and _owns_token() and stroke_n(c) == int(c.memory.get("bite_stroke", -1)):
 				c.memory.bit_at = line_clock(c)
 				c.memory.bites = int(c.memory.bites) + 1
@@ -368,9 +463,15 @@ func on_phase(id: String, ph: String) -> void:
 			if w != null and w.by_name.has("head"):
 				var head: VoxelPart = w.by_name["head"]
 				Kit.blow(c, head, Kit.f(c, "attacks.swarm_flutter.push.J_Ns", 0.36), "push", head.global_position, head.global_position - c.pos(), "beasts")
+		["orb_perch", "tell"]:
+			if master:
+				watched = c.director.caster.charge
+				wand = Kit.wand_side(c)
+				Kit.streak(c,c.pos(),Kit.tip(c),EYESPOT,0.04,c.telegraph)
 		["orb_perch", "active"]:
 			perch_t = 0.0
 		[_, "done"], [_, "interrupted"]:
+			watched = null
 			c.memory.state = "circle"
 			var eyes := Kit.glow_node(c, "eyespots", Kit.part_mesh(c, "ruff"), Vector3(0.05, 0.01, 0.05), EYESPOT, Vector3(0, 0.03, 0), true)
 			Kit.set_glow(eyes, EYESPOT, 1.0)

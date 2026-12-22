@@ -277,6 +277,30 @@ static func _moth(a: Creature, bug: Dictionary, out: Array) -> void:
 			_box(out,p.lerp(m.target,i/18.0),Vector3.ONE*0.049,HOT,1.49)
 
 
+## Paired golden seams stay planted while scales lift, then race down
+## the same fan. Reuse the existing instanced pass and 76-cell budget.
+static func _gale(out: Array, m: Dictionary, t: float) -> void:
+	var source: Vector3 = m.gale_from.slide(U)+U*0.09
+	var axis: Vector3 = m.gale_axis
+	var reach: float = m.gale_radius
+	var half: float = m.gale_half
+	var warning: bool = m.move=="wing_gale"
+	var beat := 1.0-clampf((float(m.gale_until)-t)/0.30,0.0,1.0)
+	for side: float in [-1.0,1.0]:
+		var edge := axis.rotated(U,side*half)
+		for i in 10:
+			var end := source+edge*reach*(i+1)*0.1
+			_bar(out,end-edge*0.42,end,0.065,GOLD if warning else SILK,1.43)
+	for i in 55:
+		var ray := axis.rotated(U,half*(float(i%11)/5.0-1.0))
+		var lift := fposmod(t*1.74+i*0.257,1.0)
+		var u := 1.0 if i<11 else 0.15+0.81*lift
+		var p := source+ray*reach*(u if warning else lerpf(u*0.24,1.0,beat))
+		p += U*(0.12+lift*0.67 if warning else lift*1.28)
+		var trail := U*0.14 if warning else ray*0.38
+		_bar(out,p-trail,p,0.063,IVORY if i%3==0 else GOLD,1.24)
+
+
 static func _moves(a: Creature, out: Array) -> void:
 	var m := a.memory
 	var t := a.age
@@ -294,7 +318,9 @@ static func _moves(a: Creature, out: Array) -> void:
 			var drop: Vector3 = (a.pos()-U*0.92).lerp(p,sqrt(u))
 			drop.y += (1.0-u)*u*1.21
 			_box(out,drop,Vector3(0.048,0.13,0.049),IVORY if i%5==0 else color,1.58)
-	if m.move=="wing_gale" or t<m.gale_until:
+	if m.hard and (m.move=="wing_gale" or t<m.gale_until):
+		_gale(out,m,t)
+	elif m.move=="wing_gale" or t<m.gale_until:
 		var r := 1.0-clampf((float(m.gale_until)-t)/0.30,0.0,1.0)
 		var tr := a.torso.global_transform
 		for i in 76:
