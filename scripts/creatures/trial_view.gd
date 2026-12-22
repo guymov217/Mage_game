@@ -269,6 +269,9 @@ func _choose_lesson() -> Dictionary:
 	if nearest == null:
 		return {}
 	var wet := nearest.age < float(nearest.memory.get("wet", 0.0))
+	if d.challenge and not wet and d.Chapter.banking(nearest) and not nearest.moves.busy():
+		var tip := Loc.t("The drops split. Step closer or aim a Fire Bolt.") if ink else Loc.t("The crane turns wide. Aim a Fire Bolt at its wing.")
+		return {"school":"fire","bolt":true,"goal":tip}
 	# A drop can sit below the steepest camera ray. Prefer a centred wave
 	# while it is at the player's feet and keep the old lesson farther out.
 	var gap_xz: float = (nearest.pos()-d.player()).slide(Vector3.UP).length()

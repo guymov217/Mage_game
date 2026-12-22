@@ -2637,5 +2637,11 @@
  ],
  "You hit bronze. Aim below the rim.": [
   "scripts/creatures/trial_view.gd"
+ ],
+ "The drops split. Step closer or aim a Fire Bolt.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "The crane turns wide. Aim a Fire Bolt at its wing.": [
+  "scripts/creatures/trial_view.gd"
  ]
 }

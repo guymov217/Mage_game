@@ -362,3 +362,4 @@ test_scroll_duel
 test_paired_hunt
 test_glass_boots
 test_shock_coach
+test_paper_birds

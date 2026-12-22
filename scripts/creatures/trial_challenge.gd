@@ -87,6 +87,8 @@ func start(d) -> void:
 	var row: Dictionary = CreatureDirector.encounters()[d.room]
 	_score = ["ink", "cross", "volley"] if d.mixed else SCORE.get(row.id, ["cross", "ink"])
 	_boss = row.boss
+	if row.id in ["ink_drops","foldling_crane"]:
+		_station_wings()
 	if not d.yard.headless:
 		_art = VoxelShape.new()
 		add_child(_art)
@@ -94,6 +96,31 @@ func start(d) -> void:
 		_art.visible = false
 	phase = "rest"
 	left = 4.0
+
+
+## Before the first physics step only. Keep the front rank in the
+## player's reach. In the mixed room the rear guard is just one crane.
+## Both flanks remain inside the library desks, with a clear shot.
+func _station_wings() -> void:
+	var start: Vector3 = _d.yard.spawns[0].position
+	for a: Creature in _d.active:
+		var ink := a.cid == "ink_drops"
+		if ink:
+			if _d.mixed or (a != _d.active.front() and a != _d.active.back()):
+				continue
+		elif a.cid != "foldling_crane" or (_d.mixed and a != _d.active.back()):
+			continue
+		var s: Dictionary = a.memory.spec
+		var range_m := float(s.ai.wake_m) if ink else float(s.ai.crane_circle_m[1])
+		a.home.x = start.x + range_m
+		var facing := start - a.home
+		a.set_pose(Transform3D(Basis(Vector3.UP,atan2(facing.x,facing.z)),a.home))
+		var bank := signf(a.home.z-start.z) if ink else -1.0
+		var height := 0.0 if ink else float(s.motion.crane_alt_m[1])
+		# Halfway to the parapet leaves the drops clear of the bookcase
+		# perch probes even on the last outward hop.
+		a.memory.master_post = Vector3(a.home.x,height,start.z + bank*0.5*Tuning.f("lib.nave_half_z_m"))
+		a.memory.bank_until = TELL.ink if ink else TELL.cross
 
 
 func stop() -> void:

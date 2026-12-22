@@ -2,6 +2,7 @@ extends RefCounted
 ## Ordinary ordered mixes only. The two gravity studies keep their own
 ## instrument. Single glyphs, doubles, replica casts and pits never enter.
 const Profile := preload("res://scripts/duel/contact_profile.gd")
+const Flight := preload("res://scripts/duel/paper_birds.gd")
 const Trace := preload("res://scripts/duel/school_contact_art.gd")
 const Rising := preload("res://scripts/spells/duel_raise.gd")
 const U := Vector3.UP
@@ -19,6 +20,7 @@ var ready_f := 0
 var lines := []
 var width := 0.0
 var art: Trace
+var bird: Flight
 
 
 static func bind_cast(local, ev: CastEvent, effects: Array) -> void:
@@ -61,6 +63,14 @@ func _arm(local, node: Node3D, ev: CastEvent) -> void:
 		trap.tripped.connect(_warn)
 		return
 	rise = node as Rising
+	# The low gust and diving crane each own a single sweep. Suppress the
+	# native updraft as well as the ordinary mixed response in this case.
+	if Flight.accepts(a, b, ev.spec.power) and not rise.fx.reversed \
+			and not lab.duel.opts.get("ranked", false) and not lab.duel.opts.get("coop", false):
+		bird = Flight.new()
+		replaces = true
+		bird.arm(self)
+		return
 	replaces = a not in Profile.NATIVE
 	if not replaces:
 		return
@@ -143,6 +153,9 @@ func tick_raise() -> void:
 	if is_instance_valid(fx._col):
 		fx._col.visible = false
 	if fx.f < fx.strike_f:
+		return
+	if bird != null:
+		bird.tick(self)
 		return
 	if not armed:
 		_mark()

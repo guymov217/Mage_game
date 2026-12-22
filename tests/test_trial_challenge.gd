@@ -4,6 +4,7 @@ extends Node
 ## from player acceleration, monster steering and physics interpolation.
 const Course := preload("res://scripts/ordan/hub/academy_course.gd")
 const Challenge := preload("res://scripts/creatures/trial_challenge.gd")
+const Coach := preload("res://scripts/creatures/trial_view.gd")
 const DT := 1.0 / 120.0
 var t
 
@@ -53,6 +54,85 @@ func _room(kind := "expert") -> CreatureDirector:
 	return d
 
 
+## One large M with the coach's clockwise ring, no aim or movement.
+## Release about 1.25 seconds into the actual library encounter.
+func _early_nova(step: int) -> CreatureDirector:
+	var room := CreatureDirector.index_of("ink_drops" if step == 0 else "foldling_crane")
+	var d := CreatureDirector.open(self,room,true,step == 2,LookData.default_look(),"expert")
+	d.caster.draw_then_aim = true
+	d.yard.caster.frame_clock = true
+	d.yard.magister.frame_clock = true
+	await _steps(50)
+	var line := GlyphShapes.build(d.glyph("fire"))
+	var box := Rect2(line[0],Vector2.ZERO)
+	for p in line:
+		box = box.expand(p)
+	for i in line.size():
+		line[i] = (line[i]-box.get_center())*42.0/maxf(box.size.x,box.size.y)
+	var ring := Coach.nova_ring(line[-1])
+	var pen := d.yard.caster
+	pen.begin(pen.wand_hand())
+	var start := pen.pen
+	var unit := get_viewport().get_visible_rect().size.y*0.38/42.0
+	for i in range(1,101):
+		await _steps(1)
+		if not pen.drawing:
+			break
+		var at := 1.4*minf(1.0,i/36.0)
+		if i > 48:
+			at = lerpf(Coach.NOVA_TURN,Coach.NOVA_RELEASE,(i-48)/52.0)
+		pen.pen_to(start+(Coach.nova_nib(line,ring,at)-line[0])*unit)
+	pen.release()
+	await _steps(3)
+	t.check(d.last_cast != null and d.last_cast.spec.subject == "fire" and d.last_cast.spec.form == "nova" \
+			and d.last_cast.spec.size_class == RecognitionResult.Size.LARGE and not pen.charged(),"real Great Fire Nova in opener %d"%step)
+	return d
+
+
+func test_master_rear_rank_banks_then_rejoins_after_a_stationary_nova() -> void:
+	for step in 3:
+		var d := await _early_nova(step)
+		await _steps(150)
+		var wings := 0
+		for a: Creature in d.active:
+			if not a.memory.has("master_post"):
+				continue
+			wings += 1
+			t.check(absf(a.pos().z-a.home.z)>0.5 and d.Chapter.banking(a),"visible lateral movement during the Nova")
+		t.eq(wings,2 if step == 0 else 1,"two split drops, one banking crane or one mixed rear crane")
+		await _steps(ceili(Tuning.f("spell.duration_s.nova")/DT)-140)
+		var survivors := 0
+		for a: Creature in d.active:
+			if a.memory.has("master_post") and a.memory.state != "dried":
+				survivors += 1
+				t.check(not d.Chapter.banking(a),"normal pursuit resumes after the field expires")
+		t.check(not d.finished and survivors > 0,"the same stationary opening cannot clear Master room %d"%step)
+		d.yard.queue_free()
+		await _steps(2)
+	Physique.forced = ""
+
+
+func test_a_moving_nova_reaches_the_split_drops() -> void:
+	var d := await _early_nova(0)
+	var start := d.player()
+	d.yard.caster.keys.w = true
+	for i in 270:
+		await _steps(1)
+		if d.player().x-start.x >= 5.0:
+			break
+	d.yard.caster.keys.w = false
+	await _steps(88)
+	t.check(d.player().x-start.x>4.0,"walk the active wave forward")
+	var missed := 0
+	for a: Creature in d.active:
+		if a.memory.has("master_post") and a.memory.state != "dried":
+			missed += 1
+	t.eq(missed,0,"the same spell can dry both reserves when it reaches them")
+	d.yard.queue_free()
+	await _steps(2)
+	Physique.forced = ""
+
+
 func test_every_encounter_has_a_rotation_and_defaults_stay_off() -> void:
 	for row in CreatureDirector.encounters():
 		var moves: Array = Challenge.SCORE.get(row.id, [])
@@ -61,6 +141,8 @@ func test_every_encounter_has_a_rotation_and_defaults_stay_off() -> void:
 			t.check(Challenge.WARN.has(kind) and Challenge.TELL[kind] >= 1.5, "every trap has a readable warning")
 	var d := _room("")
 	t.check(d.challenge == null and d.difficulty == "trials", "ordinary trials have no challenge hazard")
+	for a: Creature in d.active:
+		t.check(not a.memory.has("master_post") and not d.Chapter.banking(a),"no flanking posts in ordinary lessons")
 	d.yard.queue_free()
 	await _steps(2)
 

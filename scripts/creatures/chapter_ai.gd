@@ -185,6 +185,20 @@ static func _splat(a: Creature, share: float) -> void:
 		a.director.defeat(a)
 
 
+## Master rear rank only. Split on approach and hold the same fixed
+## flank while a nearby Nova is live. A moving wizard can run the wave
+## into them. Nobody dodges a hit already resolved by the field sweep.
+static func banking(a: Creature) -> bool:
+	if not a.memory.has("master_post") or a.model_id not in ["ink_drop",CRANE]:
+		return false
+	if a.age < a.memory.bank_until:
+		return true
+	for field: Dictionary in a.director.projectiles._fields:
+		if not field.enemy and field.spec.form == "nova" and a.pos().distance_to(field.center) <= field.reach + FIRE_M:
+			return true
+	return false
+
+
 static func _avoid(a: Creature, goal: Vector3) -> Vector3:
 	var distance: float = a.memory.spec.ai.avoid_m
 	for field in a.director.projectiles._fields:
@@ -197,6 +211,8 @@ static func _avoid(a: Creature, goal: Vector3) -> Vector3:
 			delta -= right * clampf(right.dot(delta),-field.reach,field.reach)
 		if delta.length() < distance:
 			return a.pos()+delta.normalized()*distance
+	if banking(a):
+		return a.memory.master_post
 	return goal
 
 
@@ -968,7 +984,9 @@ static func _paper(a: Creature, dt: float) -> void:
 			if a.age >= m.beat:
 				d.cue(a,"wing")
 				m.beat = a.age + 1.0/s.motion.crane_beat_hz
-			if a.age >= a.next_attack and dist <= float(s.ai.crane_circle_m[1]) + REACH:
+			if banking(a):
+				a.seek(m.master_post,s.motion.crane_mps,dt)
+			elif a.age >= a.next_attack and dist <= float(s.ai.crane_circle_m[1]) + REACH:
 				m.target = d.hand()
 				d.warn(a,s.attacks.crane_dive.telegraph_s)
 				d.cue(a,"dive")
