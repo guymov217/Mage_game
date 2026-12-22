@@ -7,6 +7,7 @@ Party runs last, with no picks or player movement and no profile change.
 Use --friends 4 --teams or --friends 6 --teams for two complete team rounds.
 Use --friends 8 --open for respawning free-for-all with a first-minute creature.
 Use --friends 2 through 4 and --coop 1, 2 or 3 for a ten-wave co-op run and replay.
+Add --gallery [1|2] to verify independent spectators in a private non-co-op room.
 Add --lean [N] to keep N full clients. The other peers send inputs and
 receive ENet snapshots without building ragdolls.
 """
@@ -35,11 +36,12 @@ def sanitized(log):
     return re.sub(r"(?i)[0-9a-f]{32}", "[redacted]", log.read_text(encoding="utf-8", errors="replace"))
 
 
-def launch(role, root, scratch, port, friends=0, arena="lake", teams=False, open_arena=False, lean=False, coop=0):
+def launch(role, root, scratch, port, friends=0, arena="lake", teams=False, open_arena=False, lean=False, coop=0, gallery=False):
     user = scratch / role
     user.mkdir()
     env = os.environ.copy()
-    for key in ("APPDATA", "LOCALAPPDATA", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "HOME"):
+    keys = ("APPDATA", "LOCALAPPDATA") if os.name == "nt" else ("HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME")
+    for key in keys:
         env[key] = str(user)
     env["ORDAN_LEAGUE_PROBE_DIR"] = str(scratch)
     env["ORDAN_DUEL_RESULTS"] = str(user / "reports")
@@ -49,9 +51,12 @@ def launch(role, root, scratch, port, friends=0, arena="lake", teams=False, open
     env["ORDAN_PROBE_OPEN"] = "1" if open_arena else "0"
     env["ORDAN_PROBE_LEAN"] = "1" if lean else "0"
     env["ORDAN_PROBE_COOP"] = str(coop)
+    env["ORDAN_PROBE_GALLERY"] = "1" if gallery else "0"
     probe = "coop_probe" if coop else "friends_probe" if friends else "league_probe"
     command = [env.get("GODOT", "godot"), "--path", str(root), "--headless", "--max-fps", "120",
                "--", "--probe", probe, role, str(port)]
+    if role in ("viewer", "viewer2"):
+        command = command[:command.index("--")] + ["--", "--duel-watch", "127.0.0.1", str(port)]
     log = user / "run.log"
     with log.open("wb") as stream:
         process = subprocess.Popen(command, env=env, stdout=stream, stderr=subprocess.STDOUT)
@@ -101,11 +106,11 @@ def check(results):
     return results["alice"]["profile"]["rating"] < 1500 < results["bob"]["profile"]["rating"]
 
 
-def run(root, logs, scratch, port, friends=0, arena="lake", teams=False, open_arena=False, full=None, coop=0):
+def run(root, logs, scratch, port, friends=0, arena="lake", teams=False, open_arena=False, full=None, coop=0, gallery=False):
     roles = ("server", "alice", "bob", "cara", "dan", "eve", "finn", "gia", "hugo")[:friends + 1] if friends else ROLES
     children = {}
     try:
-        children["server"] = launch("server", root, scratch, port, friends, arena, teams, open_arena, coop=coop)
+        children["server"] = launch("server", root, scratch, port, friends, arena, teams, open_arena, coop=coop, gallery=gallery)
         server, log = children["server"]
         deadline = time.monotonic() + (210 if open_arena else 150)
         while "LEAGUE_READY" not in log.read_text(errors="replace"):
@@ -113,6 +118,15 @@ def run(root, logs, scratch, port, friends=0, arena="lake", teams=False, open_ar
                 print("League server failed to open", sanitized(log)[-1200:])
                 return 1
             time.sleep(0.2)
+        viewers = ("viewer", "viewer2")[:int(gallery)]
+        for label in viewers:
+            viewer, journal = launch(label, root, scratch, port)
+            children[label] = viewer, journal
+            while "GALLERY_READY" not in sanitized(journal):
+                if viewer.poll() is not None or "ERROR" in sanitized(journal) or time.monotonic() > deadline:
+                    print("Gallery unavailable", sanitized(journal)[-1000:])
+                    return 1
+                time.sleep(0.15)
         for i, role in enumerate(roles[1:]):
             children[role] = launch(role, root, scratch, port, friends, arena, teams, open_arena, full is not None and i >= full, coop)
             if i == 0 and full is not None:
@@ -127,7 +141,7 @@ def run(root, logs, scratch, port, friends=0, arena="lake", teams=False, open_ar
         results = {}
         while len(results) < len(roles):
             for role, (proc, log) in children.items():
-                if role in results:
+                if role in viewers or role in results:
                     continue
                 rc = proc.poll()
                 output = sanitized(log)
@@ -143,6 +157,20 @@ def run(root, logs, scratch, port, friends=0, arena="lake", teams=False, open_ar
                     return 1
                 results[role] = record
             time.sleep(0.25)
+        expected = None
+        for label in viewers:
+            public = sanitized(children[label][1])
+            receipts = [json.loads(line.partition(" ")[2]) for line in public.splitlines() if line.startswith("GALLERY_END ")]
+            if ("ERROR:" in public or "GALLERY_ERROR" in public or len(receipts) != 1 or receipts[0]["frames"] < 1
+                    or len(receipts[0]["score"]) != friends or f"GALLERY_LIVE {arena} {friends}" not in public):
+                print("Missing spectator verdict", public[-850:])
+                return 1
+            verdict = receipts[0]["score"], receipts[0]["winner"]
+            if expected is not None and expected != verdict:
+                print("Gallery verdict mismatch")
+                return 1
+            expected = verdict
+            print("Gallery passed", label, receipts[0], flush=True)
         if coop:
             agreed = all(r["layouts"] == results["server"]["layouts"] and r["arena"] == arena
                          and r["difficulty"] == coop and r["out_seen"] and r["returned"]
@@ -225,7 +253,10 @@ def main():
     parser.add_argument("--lean", type=int, nargs="?", const=2, metavar="N", help="use N full clients in --open (default 2)")
     parser.add_argument("--teams", action="store_true", help="play 2v2 or 3v3 with --friends 4 or 6")
     parser.add_argument("--arena", choices=("courtyard", "lake", "library", "alchemy_lab", "greenhouse", "graveyard", "bell_market"), default="lake", help="friends room map")
+    parser.add_argument("--gallery", type=int, nargs="?", const=1, default=0, choices=(1, 2), help="attach one or two spectators")
     args = parser.parse_args()
+    if args.gallery and (not args.friends or args.coop):
+        parser.error("--gallery probe requires a private party, teams or open room")
     if not 1024 <= args.port < 65536:
         parser.error("--port must be between 1024 and 65535")
     if args.coop and (args.friends not in (2, 3, 4) or args.teams or args.open):
@@ -250,7 +281,7 @@ def main():
         scratch = Path(folder).resolve()
         if scratch.parent != logs:
             raise RuntimeError("Temporary profiles outside log folder")
-        return run(root, logs, scratch, args.port, args.friends, args.arena, args.teams, args.open, args.lean, args.coop)
+        return run(root, logs, scratch, args.port, args.friends, args.arena, args.teams, args.open, args.lean, args.coop, args.gallery)
 
 
 if __name__ == "__main__":

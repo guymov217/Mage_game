@@ -740,5 +740,9 @@
  "Strut": "Распорка",
  "For a Strut, draw a counterclockwise square, a straight line and a small loop. It pushes the ends apart.": "Нарисуйте квадрат против часовой стрелки и прямую с петелькой на конце. Распорка раздвигает концы.",
  "Click a second point now. Wait to push yourself away for one dash.": "Щёлкните по второй точке. Если подождать, вас оттолкнёт ценой одного рывка.",
- "Release, aim and click. Pin a second point or spend one dash to move yourself.": "Отпустите, прицельтесь и щёлкните. Закрепите второй конец или потратьте рывок на перемещение."
+ "Release, aim and click. Pin a second point or spend one dash to move yourself.": "Отпустите, прицельтесь и щёлкните. Закрепите второй конец или потратьте рывок на перемещение.",
+ "The gallery": "Трибуны",
+ "Waiting for the match": "Ожидание матча",
+ "Arrows to follow   /   Space to show all": "Стрелки — следить за игроком   /   Пробел — показать всех",
+ "Joining the courtyard...": "Вход во внутренний двор..."
 }

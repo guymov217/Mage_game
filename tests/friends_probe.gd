@@ -63,7 +63,8 @@ func _ready() -> void:
 	if role == "server":
 		actor = preload("res://scripts/duel/league/league_server.gd").new()
 		add_child(actor)
-		if not actor.open_server({"probe": true, "port": port, "players": count, "teams": teams, "friends_arena": arena, "open_arena": open_arena}):
+		if not actor.open_server({"probe": true, "port": port, "players": count, "teams": teams, "friends_arena": arena, "open_arena": open_arena,
+				"gallery": OS.get_environment("ORDAN_PROBE_GALLERY") == "1"}):
 			_finish(false, "server startup")
 			return
 		actor.net.message.connect(_watch_input)

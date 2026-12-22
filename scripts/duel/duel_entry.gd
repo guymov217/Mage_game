@@ -25,6 +25,18 @@ extends RefCounted
 
 
 static func maybe_start(main: Node, args: PackedStringArray) -> bool:
+	if args.has("--duel-watch"):
+		var i := args.find("--duel-watch")
+		const Address = preload("res://scripts/duel/duel_pair.gd")
+		var client: Node = load("res://scripts/duel/league/gallery_client.gd").new()
+		main.add_child(client)
+		var fallback := OS.get_environment("ORDAN_DUEL_ADDRESS").strip_edges()
+		client.call("watch", Address._arg(args,i+1,"127.0.0.1" if fallback.is_empty() else fallback), int(Address._arg(args,i+2,"27643")))
+		return true
+	if args.has("--duel-gallery") and (not args.has("--duel-server") or not args.has("--duel-friends") or args.has("--duel-tournament")):
+		printerr("Spectators require a private friends server.")
+		main.get_tree().quit(1)
+		return true
 	if args.has("--duel-evaluate-maps"):
 		var valid := args.has("--duel-server") != args.has("--duel-queue")
 		for flag in ["--duel-tournament", "--duel-coop", "--duel-friends", "--duel-open", "--duel-teams",
@@ -147,7 +159,7 @@ static func _league(main: Node, args: PackedStringArray) -> void:
 		var map_id := DuelMatch.Arenas.from_args(args) if args.has("--duel-map") else "lake"
 		if not server.open_server({"port": port, "players": capacity, "teams": args.has("--duel-teams"), "open_arena": args.has("--duel-open"),
 				"coop": args.has("--duel-coop"), "difficulty": int(args[args.find("--duel-coop") + 1]) if args.has("--duel-coop") else 2,
-				"friends_arena": map_id, "loopback": not args.has("--duel-lan"), "evaluate_maps": args.has("--duel-evaluate-maps")}):
+				"gallery": args.has("--duel-gallery"), "friends_arena": map_id, "loopback": not args.has("--duel-lan"), "evaluate_maps": args.has("--duel-evaluate-maps")}):
 			printerr("Ordan server failed. Check --headless, port and ledger.")
 			main.get_tree().quit(1)
 		return

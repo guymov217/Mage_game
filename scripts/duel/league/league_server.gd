@@ -56,6 +56,7 @@ var _rtt := [0.0, 0.0]
 var _next_ping := 0
 var _launcher_pid := 0
 var _check_launcher := 0
+var gallery := preload("res://scripts/duel/league/gallery_feed.gd").new()
 var _pending := {}
 var _joined_at := {}
 
@@ -89,7 +90,11 @@ func open_server(options: Dictionary) -> bool:
 		friends_arena = options.get("friends_arena", "lake")
 	if port < 1024 or port > 65535 or DisplayServer.get_name() != "headless":
 		return false
+	if options.get("gallery") == true and not _private_room():
+		return false
+	gallery.enabled = options.get("gallery") == true
 	net = get_node("/root/Net")
+	net.duel_gallery = gallery.enabled
 	net.duel_room = true
 	net.duel_server = true
 	# Bind first. A second instance on this port must not touch the ledger.
@@ -189,6 +194,7 @@ func _positions() -> void:
 
 
 func _left(peer: int) -> void:
+	gallery.audience.erase(peer)
 	_pending.erase(peer)
 	_joined_at.erase(peer)
 	profiles.erase(peer)
@@ -248,6 +254,11 @@ func _message(kind: String, data: Variant, peer: int) -> void:
 		_left(peer)
 		return
 	if kind != "duel_in" or not data is Dictionary or not data.get("op") is String:
+		return
+	if gallery.audience.has(peer):
+		return
+	if data.op == "watch":
+		gallery.request(net, _pending, peer, data)
 		return
 	if data.op == "identity":
 		_identify(peer, data)
@@ -514,6 +525,8 @@ func _journal(data: Dictionary, round_i: int) -> void:
 
 func _notice(event: CastEvent, refused: bool, slot: int, round_i: int) -> void:
 	if state == "play" and m.round_i == round_i:
+		if not refused and not gallery.audience.is_empty():
+			gallery.flash(slot, event.school())
 		var notice := OrdanHud.duel_notice(event, refused)
 		if not notice.is_empty():
 			_send(slot, {"op": "hud", "round": round_i, "event": notice})
@@ -563,6 +576,8 @@ func _finish(winner: int, leaver := -1) -> void:
 	if score.is_empty():
 		score.resize(players)
 		score.fill(0)
+	if gallery.enabled:
+		gallery.finish(net, score, winner, _session, teams, coop)
 	var before := []
 	if not _private_room():
 		for id: String in ids:
@@ -664,6 +679,8 @@ func _physics_process(dt: float) -> void:
 		"play":
 			if m._building:
 				return
+			if not gallery.audience.is_empty():
+				gallery.update(net, m, arena, now, _session)
 			if now >= _next_ping:
 				_next_ping = now + 1500
 				for s in players:

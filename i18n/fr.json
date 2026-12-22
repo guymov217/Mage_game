@@ -740,5 +740,9 @@
  "Strut": "Étai",
  "For a Strut, draw a counterclockwise square, a straight line and a small loop. It pushes the ends apart.": "Trace un carré dans le sens antihoraire, puis un trait droit terminé par une petite boucle. L’étai écarte les extrémités.",
  "Click a second point now. Wait to push yourself away for one dash.": "Clique sur un second point. Si tu attends, tu seras repoussé au prix d’une esquive.",
- "Release, aim and click. Pin a second point or spend one dash to move yourself.": "Relâche, vise et clique. Fixe le second point ou dépense une esquive pour te déplacer."
+ "Release, aim and click. Pin a second point or spend one dash to move yourself.": "Relâche, vise et clique. Fixe le second point ou dépense une esquive pour te déplacer.",
+ "The gallery": "Les gradins",
+ "Waiting for the match": "En attente du match",
+ "Arrows to follow   /   Space to show all": "Flèches pour suivre un joueur   /   Espace pour voir tout le monde",
+ "Joining the courtyard...": "Entrée dans la cour..."
 }

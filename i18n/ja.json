@@ -740,5 +740,9 @@
  "Strut": "支柱",
  "For a Strut, draw a counterclockwise square, a straight line and a small loop. It pushes the ends apart.": "反時計回りに正方形を描き、直線を引いて先端に小さな輪を描こう。支柱が両端を押し広げる。",
  "Click a second point now. Wait to push yourself away for one dash.": "今すぐ2点目をクリック。待つとダッシュを1回分使って自分が押し出される。",
- "Release, aim and click. Pin a second point or spend one dash to move yourself.": "離して狙い、クリック。もう一方の端を固定するか、ダッシュを1回分使って移動しよう。"
+ "Release, aim and click. Pin a second point or spend one dash to move yourself.": "離して狙い、クリック。もう一方の端を固定するか、ダッシュを1回分使って移動しよう。",
+ "The gallery": "観客席",
+ "Waiting for the match": "試合開始を待っています",
+ "Arrows to follow   /   Space to show all": "矢印キーで追跡   /   スペースキーで全員表示",
+ "Joining the courtyard...": "中庭に入っています..."
 }

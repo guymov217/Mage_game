@@ -265,11 +265,13 @@ static func clean_kind(v) -> String:
 var duel_room := false  # Opt-in only. The normal campaign and arena keep their existing channels.
 
 var duel_server := false
+var duel_gallery := false  # Two extra transport peers, never wizard seats.
+var duel_viewer := false   # The gallery client uses no player or legacy lobby identity.
 var duel_cup := false  # Only a large tournament host takes up to 16 registrations.
 
 func room_cap() -> int:
 	if duel_room and duel_server:
-		return 17 if duel_cup else MAX_PLAYERS + 1
+		return 17 if duel_cup else MAX_PLAYERS + 1 + (2 if duel_gallery else 0)
 	if duel_room:
 		return 2
 	return CAMPAIGN_PLAYERS if room_kind == KIND_CAMPAIGN else MAX_PLAYERS
@@ -392,7 +394,7 @@ func send_roster() -> void:
 	if not active() or not is_host():
 		return
 	_roster_t = 0.0
-	if peers.is_empty():
+	if duel_gallery or peers.is_empty():
 		return
 	var list := [[1, my_name, 0, 1, kit_line(my_loadout)]]
 	var ids := peers.keys()
@@ -865,6 +867,8 @@ func leave(keep_rejoin := false) -> void:
 	if not keep_rejoin:
 		duel_room = false
 		duel_server = false
+		duel_gallery = false
+		duel_viewer = false
 		duel_cup = false
 	var said := false
 	if not keep_rejoin:
@@ -1154,6 +1158,11 @@ func _on_connected() -> void:
 		reconnecting = false
 		reconnect_changed.emit()
 	my_ready = false
+	if duel_viewer:
+		# Password and build checks are identical. Never introduce a
+		# spectator by a platform name, body, loadout or reconnect token.
+		send_host("hello", {"name": "Guest", "ver": build_tag(), "pw": join_password})
+		return
 	send_host("hello", {"name": my_name, "ver": build_tag(), "loadout": my_loadout, "kit": my_kit, "body": my_body, "rt": my_token, "pw": join_password})
 
 # ---------- How the connection is doing (the F3 meter, and the load test) ----------
@@ -1333,6 +1342,10 @@ func _count_in(type: String, data) -> void:
 			_snap_last = now
 
 func send_all(type: String, data, reliable := true) -> void:
+	# The dedicated server sends each duel packet to its own recipients.
+	# Never send a legacy room broadcast to its mixed transport roster.
+	if duel_viewer or (duel_gallery and type != "closing"):
+		return
 	if not active():
 		return
 	if stats_on:
@@ -1343,6 +1356,13 @@ func send_all(type: String, data, reliable := true) -> void:
 		_umsg.rpc(type, data)
 
 func send_to(id: int, type: String, data, reliable := true) -> void:
+	if duel_viewer:
+		if id != 1 or type not in ["hello", "_ping", "bye", "duel_in"]:
+			return
+		if type == "duel_in" and (not data is Dictionary or data.get("op") != "watch"):
+			return
+	if duel_gallery and type not in ["duel_out", "_pong", "kicked"]:
+		return
 	# The lobby may still contain a seat while the transport has already
 	# dropped that peer. RPC cannot address a disconnected seat.
 	if not active() or (id > 1 and not multiplayer.get_peers().has(id)):
@@ -1567,6 +1587,12 @@ func _receive(type: String, data, from: int) -> void:
 			return
 		message.emit(type, data, from)
 		return
+	# Dedicated duel players and viewers share a transport, never a
+	# campaign lobby. Reject its generic chat, voice, look and input paths.
+	if duel_gallery and type not in ["hello", "_ping", "bye"]:
+		return
+	if duel_viewer and type not in ["_pong", "closing", "kicked"]:
+		return
 	if is_host() and from != 1 and (not FROM_GUESTS.has(type) or _flooding(from)):
 		return
 	# The host says what the room is for (a guest keeps the sandbox of an Arena room: Menu).
@@ -1657,10 +1683,11 @@ func _receive(type: String, data, from: int) -> void:
 					info.body = Body.sanitize({})
 					peers[from] = info
 					_presence_size()
-					send_to(from, "room", {"k": room_kind, "run": coop_run})
-					send_to(from, "plan", {"p": room_plan})
-					for ce in chat_log.slice(-12):
-						send_to(from, "chat", ce)
+					if not duel_gallery:
+						send_to(from, "room", {"k": room_kind, "run": coop_run})
+						send_to(from, "plan", {"p": room_plan})
+						for ce in chat_log.slice(-12):
+							send_to(from, "chat", ce)
 					peer_joined.emit(from, info)
 					send_roster()
 				return

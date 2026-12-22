@@ -740,5 +740,9 @@
  "Strut": "ไม้ค้ำ",
  "For a Strut, draw a counterclockwise square, a straight line and a small loop. It pushes the ends apart.": "วาดสี่เหลี่ยมจัตุรัสทวนเข็มนาฬิกา ลากเส้นตรงแล้ววาดห่วงเล็ก ๆ ที่ปลายเส้น ไม้ค้ำจะดันปลายทั้งสองออกจากกัน",
  "Click a second point now. Wait to push yourself away for one dash.": "คลิกจุดที่สองตอนนี้ หากรอจะใช้การพุ่งหนึ่งครั้งเพื่อดันตัวเองออกไป",
- "Release, aim and click. Pin a second point or spend one dash to move yourself.": "ปล่อย เล็ง แล้วคลิก ตรึงปลายอีกด้านหรือใช้การพุ่งหนึ่งครั้งเพื่อเคลื่อนตัวเอง"
+ "Release, aim and click. Pin a second point or spend one dash to move yourself.": "ปล่อย เล็ง แล้วคลิก ตรึงปลายอีกด้านหรือใช้การพุ่งหนึ่งครั้งเพื่อเคลื่อนตัวเอง",
+ "The gallery": "อัฒจันทร์",
+ "Waiting for the match": "กำลังรอการแข่งขัน",
+ "Arrows to follow   /   Space to show all": "ปุ่มลูกศรเพื่อติดตามผู้เล่น   /   สเปซบาร์เพื่อแสดงทุกคน",
+ "Joining the courtyard...": "กำลังเข้าสู่ลานหน้า..."
 }

@@ -2352,5 +2352,17 @@
  ],
  "Release, aim and click. Pin a second point or spend one dash to move yourself.": [
   "scripts/duel/school_picker.gd"
+ ],
+ "The gallery": [
+  "scripts/duel/league/gallery_board.gd"
+ ],
+ "Waiting for the match": [
+  "scripts/duel/league/gallery_board.gd"
+ ],
+ "Arrows to follow   /   Space to show all": [
+  "scripts/duel/league/gallery_board.gd"
+ ],
+ "Joining the courtyard...": [
+  "scripts/duel/league/gallery_board.gd"
  ]
 }

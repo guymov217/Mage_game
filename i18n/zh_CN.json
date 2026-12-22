@@ -740,5 +740,9 @@
  "Strut": "支柱",
  "For a Strut, draw a counterclockwise square, a straight line and a small loop. It pushes the ends apart.": "逆时针画正方形，接一条直线，在末端画个小圈。支柱会将两端推开。",
  "Click a second point now. Wait to push yourself away for one dash.": "现在点击第二处。等到倒计时结束，会消耗一次冲刺把你推开。",
- "Release, aim and click. Pin a second point or spend one dash to move yourself.": "松开、瞄准并点击。再点一处固定另一端，或消耗一次冲刺移动自己。"
+ "Release, aim and click. Pin a second point or spend one dash to move yourself.": "松开、瞄准并点击。再点一处固定另一端，或消耗一次冲刺移动自己。",
+ "The gallery": "观众席",
+ "Waiting for the match": "等待比赛开始",
+ "Arrows to follow   /   Space to show all": "方向键跟随   /   空格键显示全场",
+ "Joining the courtyard...": "正在加入庭院..."
 }
