@@ -883,5 +883,12 @@
  "The target flies in the direction of your shot.": "La cible est projetée dans la direction de ton tir.",
  "Hit the floor, then drag the well with your aim. Jump to escape.": "Frappe le sol et déplace le puits avec le viseur. Saute pour en sortir.",
  "Crab shuffle": "Danse du crabe",
- "Hit the floor to pin the wand arm. Step away or swap hands with J.": "Frappe le sol pour bloquer le bras qui tient la baguette. Écarte-toi ou change de main avec J."
+ "Hit the floor to pin the wand arm. Step away or swap hands with J.": "Frappe le sol pour bloquer le bras qui tient la baguette. Écarte-toi ou change de main avec J.",
+ "Draw a clockwise square, then a wide flat loop below it.": "Tracez un carré dans le sens horaire, puis une large boucle aplatie en dessous.",
+ "Draw a clockwise spiral, then a wide flat loop below it.": "Tracez une spirale dans le sens horaire, puis une large boucle aplatie en dessous.",
+ "Draw a clockwise spiral, a straight line and a small loop at its tip. The wind clears steam.": "Tracez une spirale dans le sens horaire, un trait droit et une petite boucle au bout. Le vent dissipe la vapeur.",
+ "Stones block weak shots and deflect stronger ones. Air knocks them away.": "Les pierres bloquent les tirs faibles et dévient les plus puissants. L’air chasse les pierres.",
+ "Whirlwinds lift light shots, weaken heavy ones and clear steam.": "Les tourbillons soulèvent les tirs légers, atténuent les lourds et dissipent la vapeur.",
+ "Gravity feeds it. Lower cloud, stronger gust.": "La gravité le charge. Nuage plus bas, rafale plus forte.",
+ "Levitation feeds it but stops the downdraft.": "La lévitation le charge mais arrête le vent descendant."
 }

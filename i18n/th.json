@@ -883,5 +883,12 @@
  "The target flies in the direction of your shot.": "เป้าหมายจะกระเด็นไปตามทิศที่ยิง",
  "Hit the floor, then drag the well with your aim. Jump to escape.": "ยิงพื้นแล้วเลื่อนเป้าเพื่อลากบ่อแรงโน้มถ่วง กระโดดเพื่อหนี",
  "Crab shuffle": "ปูเต้นระบำ",
- "Hit the floor to pin the wand arm. Step away or swap hands with J.": "ยิงพื้นเพื่อกดแขนที่ถือไม้กายสิทธิ์ ก้าวหลบหรือกด J เพื่อเปลี่ยนมือ"
+ "Hit the floor to pin the wand arm. Step away or swap hands with J.": "ยิงพื้นเพื่อกดแขนที่ถือไม้กายสิทธิ์ ก้าวหลบหรือกด J เพื่อเปลี่ยนมือ",
+ "Draw a clockwise square, then a wide flat loop below it.": "วาดสี่เหลี่ยมจัตุรัสตามเข็มนาฬิกา แล้ววาดวงกว้างแบน ๆ ไว้ด้านล่าง",
+ "Draw a clockwise spiral, then a wide flat loop below it.": "วาดก้นหอยตามเข็มนาฬิกา แล้ววาดวงกว้างแบน ๆ ไว้ด้านล่าง",
+ "Draw a clockwise spiral, a straight line and a small loop at its tip. The wind clears steam.": "วาดก้นหอยตามเข็มนาฬิกา ลากเส้นตรงแล้ววาดวงเล็กที่ปลายเส้น ลมจะพัดไอน้ำให้กระจาย",
+ "Stones block weak shots and deflect stronger ones. Air knocks them away.": "หินหยุดกระสุนเบาและเบนทิศกระสุนแรง ลมพัดหินออกไปได้",
+ "Whirlwinds lift light shots, weaken heavy ones and clear steam.": "ลมหมุนยกกระสุนเบา ลดแรงกระสุนหนัก และพัดไอน้ำให้กระจาย",
+ "Gravity feeds it. Lower cloud, stronger gust.": "แรงโน้มถ่วงชาร์จเมฆ เมฆลดต่ำลง ลมแรงขึ้น",
+ "Levitation feeds it but stops the downdraft.": "การลอยตัวชาร์จเมฆ แต่หยุดลมที่พัดลงมา"
 }

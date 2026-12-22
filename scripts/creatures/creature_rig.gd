@@ -216,22 +216,40 @@ func fit_clapper(drop_m: float) -> void:
 func _resize_cloud(a: Creature, factor: float) -> void:
 	# Storm feeding changes size in discrete steps. Resize the occupied
 	# boxes and local anchors, keeping the rigid body bases orthonormal.
-	if is_equal_approx(factor, a.torso.part_scale):
+	var bolt := _bodies.get("bolt") as Creature.Core
+	var bolt_scale := factor
+	var bolt_ratio := 1.0
+	if bolt!=null and a.memory.has("storm"):
+		# The hanging lightning reaches 4.05 m below the kernel even at
+		# rest. Fold this link against the belly before descending, and
+		# retain the fold until the full link fits above the roof again.
+		var folded := bolt.part_scale < a.torso.part_scale*0.5
+		var low: bool = a.memory.altitude=="gravity" and a.age<a.memory.altitude_until
+		if low or (folded and a.pos().y<factor*(a.extent.y*0.5+0.26)):
+			bolt_scale *= 0.25
+	if bolt!=null:
+		bolt_ratio = bolt_scale / bolt.part_scale
+	if is_equal_approx(factor, a.torso.part_scale) and is_equal_approx(bolt_ratio,1.0):
 		return
 	var ratio := factor / a.torso.part_scale
 	for body: Creature.Core in _bodies.values():
-		body.resize(factor)
+		var next := bolt_scale if body==bolt else factor
+		if not is_equal_approx(next,body.part_scale):
+			body.resize(next)
 	for link: Dictionary in _links.values():
 		var body: VoxelPart = link.body
+		var local_ratio := bolt_ratio if body==bolt else ratio
+		if is_equal_approx(local_ratio,1.0) and is_equal_approx(ratio,1.0):
+			continue
 		var parent: VoxelPart = link.parent
 		var hinge: HingeJoint3D = link.joint
 		var path := hinge.node_b
 		hinge.node_b = NodePath()
-		body.ca *= ratio
+		body.ca *= local_ratio
 		body.pa *= ratio
 		body.def.ca = body.ca
 		parent._anchors.erase(body)
-		link.inertia *= ratio * ratio
+		link.inertia *= local_ratio * local_ratio
 		var anchor := parent.to_global(body.pa)
 		body.global_position = anchor - body.global_basis * body.ca
 		var frame := Basis(Quaternion(Vector3.BACK, link.axis))

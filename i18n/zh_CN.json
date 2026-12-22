@@ -883,5 +883,12 @@
  "The target flies in the direction of your shot.": "目标会沿着魔箭飞行的方向被击飞。",
  "Hit the floor, then drag the well with your aim. Jump to escape.": "击中地面后移动准星，拖动引力井。跳起可以脱身。",
  "Crab shuffle": "螃蟹舞步",
- "Hit the floor to pin the wand arm. Step away or swap hands with J.": "击中地面可压住持杖的手臂。走开或按 J 换手。"
+ "Hit the floor to pin the wand arm. Step away or swap hands with J.": "击中地面可压住持杖的手臂。走开或按 J 换手。",
+ "Draw a clockwise square, then a wide flat loop below it.": "顺时针画一个正方形，再在下方画一个又宽又扁的圈。",
+ "Draw a clockwise spiral, then a wide flat loop below it.": "顺时针画一个螺旋，再在下方画一个又宽又扁的圈。",
+ "Draw a clockwise spiral, a straight line and a small loop at its tip. The wind clears steam.": "顺时针画螺旋，接一条直线，末端画个小圈。风能吹散蒸汽。",
+ "Stones block weak shots and deflect stronger ones. Air knocks them away.": "石块会挡住较弱的攻击，弹偏较强的攻击。气流可以吹走石块。",
+ "Whirlwinds lift light shots, weaken heavy ones and clear steam.": "旋风会抬起轻型弹体、削弱重型弹体，还能吹散蒸汽。",
+ "Gravity feeds it. Lower cloud, stronger gust.": "重力为云充能。云压得更低，风更猛。",
+ "Levitation feeds it but stops the downdraft.": "悬浮为云充能，但能阻止下击气流。"
 }

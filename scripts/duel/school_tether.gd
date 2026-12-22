@@ -1,7 +1,8 @@
 extends Node
-## One Earth Tether or reversed Strut per practice caster. Physics runs on the court's
+## One Earth or Air Tether, or Earth Strut, per practice caster. Physics runs on the court's
 ## clock. TetherFx gets anchor-local endpoints and tension, never controls motion.
 const Marks := preload("res://scripts/duel/school_marks.gd")
+const Draft := preload("res://scripts/duel/air_draft.gd")
 const NAME := "SchoolTether"
 var court: Courtyard
 var access: Marks
@@ -29,6 +30,7 @@ var _cc_key := 0
 var _cc_end := 0.0
 var _hold := 0.0
 var _lash := 0.0
+var _draft_in := 0
 var _dashes := 0
 var _passing := false
 var _ring: TieTimer
@@ -106,12 +108,17 @@ func _ready() -> void:
 		court.hud.add_child(_ring)
 
 
+static func _supported(school: String, polarity: int) -> bool:
+	if polarity == RecognitionResult.Polarity.NORMAL:
+		return school in ["earth", "air"]
+	return school == "earth" and polarity == RecognitionResult.Polarity.REVERSED
+
+
 func allowed(r: RecognitionResult) -> bool:
 	if not access._compatible() or r == null or r.echo or r.ending != "tether" or r.glyphs.size() != 1:
 		return false
 	var g := r.subject()
-	return g != null and Grammar.school_of(g) == "earth" \
-		and g.polarity in [RecognitionResult.Polarity.NORMAL, RecognitionResult.Polarity.REVERSED] \
+	return g != null and _supported(Grammar.school_of(g), g.polarity) \
 		and g.dots == 0 and Grammar.judge_quality(r, court.casting.ctx) == RecognitionResult.Quality.CLEAN
 
 
@@ -120,9 +127,8 @@ func launch(ev: CastEvent, copies: Array) -> SpellFx:
 			or not is_instance_valid(ev.caster) or not ev.caster.f.alive or ev.aim_dir.is_zero_approx():
 		return null
 	var s := ev.spec
-	if s == null or s.form != "tether" or s.subject != "earth" or s.copies != 1 or s.speed_mps <= 0.0 \
+	if s == null or s.form != "tether" or not _supported(s.subject, s.polarity) or s.copies != 1 or s.speed_mps <= 0.0 \
 			or not s.payload.is_empty() or s.quality != RecognitionResult.Quality.CLEAN or s.backfire or s.homing \
-			or s.polarity not in [RecognitionResult.Polarity.NORMAL, RecognitionResult.Polarity.REVERSED] \
 			or Grammar.extras(s).get("echo", false) or Grammar.extras(s).has("payload2"):
 		return null
 	var data: Dictionary = Grammar.extras(s).get("tether", {})
@@ -138,6 +144,7 @@ func launch(ev: CastEvent, copies: Array) -> SpellFx:
 	bend_n = 0.0
 	_side = Vector3.ZERO
 	_hold = 0.0
+	_draft_in = 0
 	_dashes = 0
 	_passing = false
 	peak = 0.0
@@ -146,13 +153,13 @@ func launch(ev: CastEvent, copies: Array) -> SpellFx:
 	head = SolidPieces.Piece.new()
 	head.form = "tether"
 	head.caster = source.f
-	head.school = "earth"
+	head.school = s.subject
 	head.pos = ev.tip
 	head.vel = ev.aim_dir.normalized() * s.speed_mps
 	head.g = 0.0
 	head.basis = SolidPieces.basis_fwd(head.vel)
 	head.radius = NfData.by_size("nf.tether.head_m", s.size_class) * 0.5
-	head.mass_kg = Tuning.f("spell.missile_mass_kg") * (Tuning.f("spell.mass_floor") + float(Grammar.element("earth").mass)) \
+	head.mass_kg = Tuning.f("spell.missile_mass_kg") * (Tuning.f("spell.mass_floor") + float(Grammar.element(s.subject).mass)) \
 		* float(Tuning.arr("spell.size_mass")[s.size_class]) * float(cfg.head_power)
 	var to := ev.tip + head.vel.normalized() * float(cfg.max_length_m)
 	var opts := SpellPresenter.opts_of(s, ev.tip, to, {"form":"tether", "draw_only":true, "tip":source.tip})
@@ -218,7 +225,7 @@ func _anchor(collider: Object, at: Vector3, incoming: Vector3, normal: Vector3) 
 		if not is_instance_valid(f) or f == source.f or not f.alive or f.untouchable or DuelDodge.passing(f):
 			return null
 		if DuelWard.covers(f, incoming):
-			DuelWard.take(f, float(Tuning.arr("defense.ward_bolt_damage")[0]) * Tuning.f("tether.head_power"), at, "earth")
+			DuelWard.take(f, float(Tuning.arr("defense.ward_bolt_damage")[0]) * Tuning.f("tether.head_power"), at, head.school)
 			return null
 		end.fighter = f
 		end.host = part
@@ -242,7 +249,7 @@ func _bite(at: Vector3) -> void:
 		var ev := HitEvent.new()
 		ev.caster_id = source.slot
 		ev.spell_name = "tether"
-		ev.school = "earth"
+		ev.school = head.school
 		ev.point = at
 		ev.normal = fx.normal
 		ev.velocity = head.vel
@@ -380,6 +387,15 @@ func _blocked() -> bool:
 		omit.append(hit.rid)
 		ray.exclude = omit
 		hit = space.intersect_ray(ray)
+	# A page caught in the stream is cargo. Trace on to the wall behind
+	# it. A pile of fragments is still cover, with a bounded ray budget.
+	if spec.subject == "air":
+		for i in 4:
+			if hit.is_empty() or not hit.collider is Breakable.Piece or not _loose(hit.collider) or hit.collider not in Breakable.pieces:
+				break
+			omit.append(hit.rid)
+			ray.exclude = omit
+			hit = space.intersect_ray(ray)
 	return not hit.is_empty()
 
 func _dodging() -> bool:
@@ -401,11 +417,13 @@ func _dodging() -> bool:
 
 
 func _cut(dt: float) -> bool:
-	# The school uses stone links. Blades only scratch them. Check the true
-	# swept segment of each unblocked blunt missile against the hanging chain.
 	var rope := fx.nf as TetherFx
 	rope.a_world = a.at()
 	rope.b_world = b.at()
+	# A draft has no links to break. A wall still blocks it in _blocked.
+	if spec.subject == "air":
+		return false
+	# Blades only scratch stone. Test swept blunt missiles against the chain.
 	for p: SolidPieces.Piece in court.solid.pieces:
 		if p.state != SolidPieces.FLY or p.form != "bolt" or p.kind != "blunt" or p.ward_hit or p.contacts != 0:
 			continue
@@ -434,6 +452,52 @@ func _cut(dt: float) -> bool:
 
 func _bend_limit() -> float:
 	return float(cfg.break_n) * Tuning.f("tether.brace_bend_break")
+
+
+func _load_kg(point: End) -> float:
+	if _fixed(point):
+		return INF
+	return Knockback.body_mass(point.fighter) if point.fighter != null else (point.host as RigidBody3D).mass
+
+
+func _loose(piece: Breakable.Piece) -> bool:
+	return not piece.freeze and not piece.sleeping and piece.mass <= 1.0 \
+		and not piece.is_queued_for_deletion() and court.is_ancestor_of(piece) and piece != a.host and piece != b.host \
+		and not piece.has_meta(&"cover") and not piece.has_meta(MixObjects.BUSY)
+
+
+## Air has no sag. The moving end draws a straight jet toward the heavier
+## one. Only loose, light fragments within the stream catch its draft.
+func _draft(force: float, dt: float) -> void:
+	if _draft_in > 0:
+		_draft_in -= 1
+		return
+	_draft_in = Tuning.i("matter.tick_every") - 1
+	var start := a.at()
+	var end := b.at()
+	var radius := head.radius * 2.0
+	Draft.clear(court, start, end, radius)
+	var axis := start.direction_to(end) if _load_kg(a) <= _load_kg(b) else end.direction_to(start)
+	# One step's impulse shared by all scraps per matter tick. A pulled
+	# book cannot exceed reel speed or borrow a second pull as an anchor.
+	var budget := force * dt
+	for node in Breakable.pieces:
+		if not is_instance_valid(node) or not node is Breakable.Piece:
+			continue
+		var piece := node as Breakable.Piece
+		if not _loose(piece):
+			continue
+		var pos := piece.global_position
+		if Geometry3D.get_closest_point_to_segment(pos, start, end).distance_squared_to(pos) > radius * radius:
+			continue
+		var dv := float(cfg.reel_mps) - piece.linear_velocity.dot(axis)
+		if dv <= 0.0:
+			continue
+		var impulse := minf(piece.mass * dv, budget)
+		piece.apply_central_impulse(axis * impulse)
+		budget -= impulse
+		if budget <= 0.0:
+			break
 
 
 func _pull(point: End, direction: Vector3, impulse: float, dt: float) -> void:
@@ -518,6 +582,8 @@ func _reel(dt: float) -> void:
 		return
 	var force := minf(tension, float(cfg.pull_n)) * flat.length() / gap
 	peak = maxf(peak, force)
+	if spec.subject == "air":
+		_draft(force, dt)
 	var direction := -flat.normalized() if brace else flat.normalized()
 	_pull(a,direction,force*dt,dt)
 	_pull(b,-direction,force*dt,dt)

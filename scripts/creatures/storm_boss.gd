@@ -9,6 +9,10 @@ const VAPOUR_LEFT := 0.60 # anim.states.phase_change
 const HAIL := ["earth", "metal", "blades", "nature", "life", "necromancy"]
 const COOL := Color("c8e0f0")
 const FLIGHT_GRACE := 0.6 # allow the last aimed Bolt to cross the arena
+# docs/bestiary/devouring_cloud.md §5, Gravity and Levitation.
+const HEAVY_HEIGHT := 2.5
+const LIFT := 2.0
+const HEAVY_FORCE := 1.3
 static var _cfg := {}
 
 
@@ -33,6 +37,7 @@ static func enter(a: Creature) -> void:
 		"sparks": [], "hail": [], "wind": 0.0, "last_move": "", "ready": {},
 		"phase_s": float(_cfg.anim.states.phase_change.dur_s), "frozen_until": 0.0,
 		"chain_left": 0, "chain_next": 0.0, "chain_until": 0.0,
+		"altitude":"","altitude_until":0.0,"heavy_rain":false,
 		"base": a.home, "storm_scale": 1.0, "cell": 0, "released_at": -1.0}, true)
 	a.next_attack = a.age + float(_cfg.attacks.storm_bolt.telegraph_s)
 	if not a.director.yard.headless:
@@ -65,6 +70,7 @@ static func _interrupt(a: Creature) -> void:
 	a.memory.bent = Vector3.ZERO
 	a.memory.chain_left = 0
 	a.memory.chain_until = 0.0
+	a.memory.heavy_rain = false
 
 
 static func _phase(a: Creature, count: int, stage: int, slot: int, at: Vector3) -> void:
@@ -77,6 +83,8 @@ static func _phase(a: Creature, count: int, stage: int, slot: int, at: Vector3) 
 	m.stage = stage
 	m.cell = slot
 	m.hungry = false
+	m.altitude = ""
+	m.altitude_until = 0.0
 	m.frozen_until = 0.0
 	m.cool_until = 0.0
 	m.fast_s = float(_cfg.boss.thunderhead_fast_s)
@@ -152,6 +160,40 @@ static func _capture(a: Creature, school: String, form: String) -> void:
 	m.hail.append({"school":school, "kg":kg, "size":tier, "ready":a.age + float(_cfg.attacks.hail_return.orbit_s)})
 
 
+static func altitude(a: Creature) -> String:
+	return a.memory.altitude if a.age<a.memory.altitude_until else ""
+
+
+static func steers(spec: SpellSpec) -> bool:
+	return spec!=null and spec.subject in ["gravity","levitation"] and spec.form=="bolt" \
+		and spec.payload=="" and spec.copies==1 and not spec.backfire and spec.quality==RecognitionResult.Quality.CLEAN
+
+
+## Meals are shared. The weight belongs only to the body actually hit.
+## A second identical shot still feeds the cloud but cannot stack time.
+static func _weigh(a: Creature, school: String) -> void:
+	var m := a.memory
+	if altitude(a)==school:
+		return
+	var ev: CastEvent = a.director.projectiles.event_for(a.last_spell_id)
+	if ev==null or ev.caster!=a.director.wizard or ev.mana_before<=ev.mana_after \
+			or not steers(ev.spec) or ev.spec.subject!=school:
+		return
+	m.altitude = school
+	m.altitude_until = a.age+float(_cfg.schools.gravity.heavy_s if school=="gravity" else _cfg.schools.levitation.lift_s)
+	if school=="levitation" and m.storm_move=="downdraft":
+		# A rising curtain breaks up. Spend the move's normal recovery
+		# and cooldown instead of exchanging it for instant lightning.
+		var gust: Dictionary = _cfg.attacks.downdraft
+		_interrupt(a)
+		m.last_move = "downdraft"
+		m.turn += 1
+		m.ready.downdraft = a.age+float(gust.cooldown_s)
+		m.released_at = a.age
+		a.next_attack = maxf(a.next_attack,a.age+float(gust.recover_s))
+		a.director.flash(a.pos(),CloudArt.LILAC,0.74)
+
+
 static func hit(a: Creature, school: String, form: String, at: Vector3, payload: String) -> void:
 	var m := a.memory
 	var d = a.director
@@ -195,6 +237,8 @@ static func hit(a: Creature, school: String, form: String, at: Vector3, payload:
 		cell.next_attack = minf(cell.next_attack, maxf(cell.age,ready))
 	if not ice:
 		_capture(a, school, form)
+		if school in ["gravity","levitation"] and form=="bolt" and payload=="":
+			_weigh(a,school)
 	d.flash(at, COOL if ice else Wizard.school_color(school), 0.65)
 
 
@@ -219,6 +263,14 @@ static func _move(a: Creature, dt: float) -> void:
 		goal.y = float(_cfg.boss.thunderhead_lift_m)
 	else:
 		goal.y += float(_cfg.motion.bob_m) * sin(a.age)
+	var mode := altitude(a)
+	if mode!="":
+		# Let the normal force-limited drive lower or lift the entire rig.
+		# A distant lateral target must not swallow the vertical command.
+		var height := HEAVY_HEIGHT if mode=="gravity" else a.home.y+LIFT
+		var travel := (goal-a.pos()).slide(Vector3.UP).limit_length(0.48)
+		goal = a.pos()+travel
+		goal.y = height
 	a.seek(goal, speed, dt)
 
 
@@ -249,6 +301,12 @@ static func _warn(a: Creature, move: String) -> void:
 	var factor := float(_cfg.ai.tiers.hard.telegraph_k if m.hard else _cfg.ai.tiers.trials.telegraph_k)
 	m.storm_move = move
 	m.wind = float(attack.telegraph_s) * factor
+	# Commit the force along with the area. A late X never strengthens
+	# rain already in flight, and the full warning must fit the effect.
+	var gust_time := maxf(0.7,float(m.wind))
+	m.heavy_rain = move=="downdraft" and altitude(a)=="gravity" and a.age+gust_time<m.altitude_until
+	if m.heavy_rain:
+		m.wind = gust_time
 	if move == "chain_storm":
 		m.wind = maxf(float(m.wind),float(attack.aim.lock_s))
 	m.target = a.director.player()
@@ -388,12 +446,15 @@ static func _choose(a: Creature) -> void:
 	if _can_inhale(a, distance):
 		_warn(a, "inhale")
 		return
-	if m.stage == 1 and m.turn % 2 == 0 and m.charges == 0 and a.age >= float(m.ready.get("downdraft",0.0)):
+	var mode := altitude(a)
+	var heavy: bool = mode=="gravity" and m.stage!=2 and a.age+0.80<m.altitude_until
+	var ordinary: bool = m.stage == 1 and m.turn % 2 == 0 and m.charges == 0
+	if (heavy or ordinary) and mode!="levitation" and a.age >= float(m.ready.get("downdraft",0.0)):
 		var span := float(_cfg.attacks.downdraft.range_m[1])
 		if distance <= span:
 			_warn(a, "downdraft")
 			return
-		if a.age - float(m.fed) < float(_cfg.attacks.downdraft.telegraph_s):
+		if ordinary and a.age - float(m.fed) < float(_cfg.attacks.downdraft.telegraph_s):
 			return
 	if a.age >= float(m.ready.get("storm_bolt", 0.0)):
 		_warn(a, "storm_bolt")
@@ -477,6 +538,8 @@ static func _rain(a: Creature) -> void:
 	if not d.projectiles._ray(overhead, p).is_empty():
 		return
 	var force := float(gust.push.J_Ns)
+	if a.memory.heavy_rain:
+		force *= HEAVY_FORCE
 	if d.warded():
 		force *= 0.5
 	else:
@@ -532,5 +595,6 @@ static func fire(a: Creature) -> void:
 	m.ready[move] = a.age + float(shot.cooldown_s)
 	m.released_at = a.age
 	m.turn += 1
+	m.heavy_rain = false
 	a.next_attack = a.age + float(a.cfg.interval) * (THUNDER_CADENCE if m.stage > 0 else 1.0)
 	m.storm_move = ""

@@ -2,7 +2,7 @@ extends Node
 ## Elemental and directional inscriptions. Only the free practice court
 ## and the offline School Lab opt in. A sigil is an inert swept dart. The
 ## normal contact solver handles every damaging shot, including its Ward.
-const SpellMix := preload("res://scripts/spells/spell_mix.gd")
+const Draft := preload("res://scripts/duel/air_draft.gd")
 const SCHOOLS := ["fire", "water", "air", "telekinesis"]
 const NAME := "SchoolMarks"
 const RECENT_LIMIT := 32
@@ -331,13 +331,7 @@ func _defended(s: Stamp, dt: float) -> bool:
 # tick retires both the obscurer and its VFX on the next matter step.
 func _gust(at: Vector3, power: float) -> void:
 	var reach := 1.0 + 1.5 * clampf(power, 0.0, 1.0)
-	for cloud: Dictionary in court.matter.clouds:
-		if cloud.kind == "steam" and at.distance_to(cloud.centre) <= reach + float(cloud.radius):
-			cloud.t = cloud.life
-			cloud.density = 0.0
-	for child in court.get_node("DuelSpells").get_children():
-		if child is SpellMix:
-			child.disperse_cloud(at, reach)
+	Draft.clear(court, at, at, reach, true)
 
 
 func _on_blow(ev: HitEvent, f: Fighter, _part: VoxelPart, _res: Dictionary) -> void:

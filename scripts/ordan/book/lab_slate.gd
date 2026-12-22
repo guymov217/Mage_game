@@ -19,15 +19,22 @@ var _width := 0.0
 
 
 ## Keep the original five practice examples in place for the story guards.
-## The two charged forms and the extra Marks follow in G key order.
+## G and PgDown move forward through extra forms. PgUp goes back.
 const ENDING := ["mark", "tether", "orbit", "tether", "mark"]
-const FORMS := ENDING + ["nova", "imbue", "mark", "mark"]
-const SCHOOL := ["Fire", "Earth", "Ice", "Earth", "Water", "Fire", "Fire", "Air", "Telekinesis"]
-const GLYPH := ["M", "square", "triangle", "square", "wave", "M", "M", "spiral", "C"]
+const FORMS := ENDING + ["nova", "imbue", "mark", "mark", "orbit", "orbit", "tether"]
+const SCHOOL := ["Fire", "Earth", "Ice", "Earth", "Water", "Fire", "Fire", "Air", "Telekinesis",
+	"Earth", "Air", "Air"]
+const GLYPH := ["M", "square", "triangle", "square", "wave", "M", "M", "spiral", "C",
+	"square", "spiral", "spiral"]
 const STRUT := 3
 const WATER_MARK := 4
 const AIR_MARK := 7
 const TK_MARK := 8
+const EARTH_ORBIT := 9
+const AIR_ORBIT := 10
+const AIR_TETHER := 11
+var _skipped_mark := 0
+var _skipped_orbit := 0
 var practice: Courtyard
 var _example := 0
 var _started := 0.0
@@ -69,57 +76,101 @@ static func mark_hint(slot: int, short_line := false) -> String:
 func _unhandled_key_input(ev: InputEvent) -> void:
 	if not ev is InputEventKey or not ev.pressed or ev.echo or ev.is_command_or_control_pressed() or ev.alt_pressed:
 		return
-	if ev.physical_keycode != KEY_G and ev.keycode != KEY_G:
+	var step := 0
+	if ev.physical_keycode == KEY_PAGEUP or ev.keycode == KEY_PAGEUP:
+		step = -1
+	elif ev.physical_keycode in [KEY_G, KEY_PAGEDOWN] or ev.keycode in [KEY_G, KEY_PAGEDOWN]:
+		step = 1
+	if step == 0:
 		return
 	var court: Courtyard = practice if practice != null else lab.court
 	if not is_instance_valid(court) or court.caster.drawing or court.caster.charged():
 		return
 	if lab != null and (lab.lesson or lab._suspended):
 		return
-	_example = (_example + 1) % GLYPH.size()
+	var tip := _suggestion(court)
+	if tip.get("waiting", false):
+		return
+	if not tip.is_empty():
+		var marks: Node = court.get_node_or_null("SchoolMarks")
+		if marks != null and marks.armed():
+			_skipped_mark = marks.active_stamp().get_instance_id()
+		var orbit: Node = court.get_node_or_null("SchoolOrbit")
+		if orbit != null and orbit.left() > 0 and is_instance_valid(orbit.fx):
+			_skipped_orbit = orbit.fx.get_instance_id()
+		_example = tip.slot
+	_example = posmod(_example + step, FORMS.size())
 	_started = _time
 	queue_redraw()
 	get_viewport().set_input_as_handled()
 
 
-func _guide(at: Vector2, court: Courtyard) -> void:
-	var hint: String = [
-		Loc.t("For a Fire Mark, draw M, pause 0.2 s, then go down-right and up-right."),
-		Loc.t("For an Earth Tether, draw a clockwise square, a straight line and a small loop at its tip."),
-		Loc.t("Draw a triangle, then a wide flat loop below it. Release to orbit ice shards."),
-		Loc.t("For a Strut, draw a counterclockwise square, a straight line and a small loop. It pushes the ends apart."),
-		Loc.t("For a Water Mark, draw a wave, pause 0.2 s, then go down-right and up-right."),
-		Loc.t("Draw M and keep holding. You can pause to charge. Circle the whole M once and release."),
-		Loc.t("Draw M and keep holding. You can pause to charge. Go up a little, hook back toward your wizard and release."),
-		Loc.t("Draw a clockwise spiral, pause 0.2 s, then go down-right and up-right."),
-		Loc.t("Draw C, pause 0.2 s, then go down-right and up-right.")
-	][_example]
-	var slot := _example
+static func card_hint(slot: int) -> String:
+	match slot:
+		0: return Loc.t("For a Fire Mark, draw M, pause 0.2 s, then go down-right and up-right.")
+		1: return Loc.t("For an Earth Tether, draw a clockwise square, a straight line and a small loop at its tip.")
+		2: return Loc.t("Draw a triangle, then a wide flat loop below it. Release to orbit ice shards.")
+		STRUT: return Loc.t("For a Strut, draw a counterclockwise square, a straight line and a small loop. It pushes the ends apart.")
+		WATER_MARK: return Loc.t("For a Water Mark, draw a wave, pause 0.2 s, then go down-right and up-right.")
+		5: return Loc.t("Draw M and keep holding. You can pause to charge. Circle the whole M once and release.")
+		6: return Loc.t("Draw M and keep holding. You can pause to charge. Go up a little, hook back toward your wizard and release.")
+		AIR_MARK: return Loc.t("Draw a clockwise spiral, pause 0.2 s, then go down-right and up-right.")
+		TK_MARK: return Loc.t("Draw C, pause 0.2 s, then go down-right and up-right.")
+		EARTH_ORBIT: return Loc.t("Draw a clockwise square, then a wide flat loop below it.")
+		AIR_ORBIT: return Loc.t("Draw a clockwise spiral, then a wide flat loop below it.")
+		AIR_TETHER: return Loc.t("Draw a clockwise spiral, a straight line and a small loop at its tip. The wind clears steam.")
+	return ""
+
+
+static func orbit_slot(school: String) -> int:
+	match school:
+		"earth": return EARTH_ORBIT
+		"air": return AIR_ORBIT
+	return 2
+
+
+static func orbit_hint(slot: int) -> String:
+	match slot:
+		EARTH_ORBIT: return Loc.t("Stones block weak shots and deflect stronger ones. Air knocks them away.")
+		AIR_ORBIT: return Loc.t("Whirlwinds lift light shots, weaken heavy ones and clear steam.")
+	return Loc.t("Move close to attack. Shards also catch bolts. Fire melts them.")
+
+
+## A waiting anchor needs an immediate decision. Other effects suggest a
+## card once, then let the player turn to a different spell during the cast.
+func _suggestion(court: Courtyard) -> Dictionary:
 	var tether: Node = court.get_node_or_null("SchoolTether")
 	var marks: Node = court.get_node_or_null("SchoolMarks")
 	var orbit: Node = court.get_node_or_null("SchoolOrbit")
-	var active := ""
 	if tether != null and tether.state == "waiting":
-		slot = STRUT if tether.brace else 1
-		hint = Loc.t("Click a second point now. Wait to push yourself away for one dash.") if tether.brace \
+		var air: bool = tether.spec != null and tether.spec.subject == "air"
+		var hint := Loc.t("Click a second point now. Wait to push yourself away for one dash.") if tether.brace \
 			else Loc.t("Click a second point now. Wait to pull yourself for one dash.")
-		active = "%.1f s" % tether.window
-	elif marks != null and marks.armed():
+		return {"slot": AIR_TETHER if air else (STRUT if tether.brace else 1), "hint": hint,
+			"active": "%.1f s" % tether.window, "waiting": true}
+	if marks != null and marks.armed():
 		var stamp = marks.active_stamp()
-		slot = mark_slot(stamp.dart.school)
-		hint = mark_hint(slot)
-		active = "%.1f s" % stamp.remaining
-	elif orbit != null and orbit.left() > 0:
-		slot = 2
-		hint = Loc.t("Move close to attack. Shards also catch bolts. Fire melts them.")
-		active = "× %d    %.1f s" % [orbit.left(), orbit.remaining]
+		if stamp.get_instance_id() != _skipped_mark:
+			var slot := mark_slot(stamp.dart.school)
+			return {"slot": slot, "hint": mark_hint(slot), "active": "%.1f s" % stamp.remaining}
+	if orbit != null and orbit.left() > 0 and is_instance_valid(orbit.fx) and orbit.fx.get_instance_id() != _skipped_orbit:
+		var slot := orbit_slot(orbit.school)
+		return {"slot": slot, "hint": orbit_hint(slot),
+			"active": "× %d    %.1f s" % [orbit.left(), orbit.remaining]}
+	return {}
+
+
+func _guide(at: Vector2, court: Courtyard) -> void:
+	var tip := _suggestion(court)
+	var slot: int = tip.get("slot", _example)
+	var hint: String = card_hint(slot) if tip.is_empty() else tip.hint
+	var active: String = tip.get("active", "")
 	var w := _width - 40.0
 	_panel(Rect2(at, Vector2(_width, 179.0 + _size(hint, 19, w))))
 	var pos := at + Vector2(20, 28)
-	var form: String = [Loc.t("Mark"), Loc.t("Tether"), Loc.t("Orbit"), Loc.t("Strut"), Loc.t("Mark"),
-			Loc.t("Nova"), Loc.t("Imbue"), Loc.t("Mark"), Loc.t("Mark")][slot]
+	var form := Loc.t("Strut") if slot == STRUT else Loc.t(FORMS[slot].capitalize())
 	_line(pos, Loc.t(SCHOOL[slot]).to_upper() + "   /   " + form, 18, MINT, true, w * 0.59)
-	var next := "G    " + Loc.t("Next") if active.is_empty() else active
+	var next := "PgUp < %02d/%02d > G" % [slot + 1, FORMS.size()] if active.is_empty() else active
 	_line(pos + Vector2(w * 0.61, 0), next, 17, GOLD, true, w * 0.39)
 	_trace(pos + Vector2(w * 0.5, 61), slot, court.hud.reduce_motion)
 	_wrap(pos + Vector2(0, 137), hint, 19, w, PAPER)
@@ -259,7 +310,7 @@ func _lesson(corner: Vector2) -> void:
 	var text: String = lab.instruction()
 	if not lab.lesson and not lab.court.caster.charged():
 		text = Loc.t("Draw with right click") if lab.court.caster.swap_buttons else Loc.t("Draw with left click")
-		if lab.court.caster.drawing and _example == 1:
+		if lab.court.caster.drawing and _example in [1, AIR_TETHER]:
 			text = Loc.t("Release, aim and click. Click a second point or spend one dash to pull yourself.")
 		elif lab.court.caster.drawing and _example == STRUT:
 			text = Loc.t("Release, aim and click. Pin a second point or spend one dash to move yourself.")

@@ -883,5 +883,12 @@
  "The target flies in the direction of your shot.": "Il bersaglio vola nella direzione del tiro.",
  "Hit the floor, then drag the well with your aim. Jump to escape.": "Colpisci il suolo e trascina il vortice con il mirino. Salta per liberarti.",
  "Crab shuffle": "Ballo del granchio",
- "Hit the floor to pin the wand arm. Step away or swap hands with J.": "Colpisci il suolo per bloccare il braccio con la bacchetta. Spostati o cambia mano con J."
+ "Hit the floor to pin the wand arm. Step away or swap hands with J.": "Colpisci il suolo per bloccare il braccio con la bacchetta. Spostati o cambia mano con J.",
+ "Draw a clockwise square, then a wide flat loop below it.": "Disegna un quadrato in senso orario, poi un anello largo e piatto sotto.",
+ "Draw a clockwise spiral, then a wide flat loop below it.": "Disegna una spirale in senso orario, poi un anello largo e piatto sotto.",
+ "Draw a clockwise spiral, a straight line and a small loop at its tip. The wind clears steam.": "Disegna una spirale in senso orario, una linea retta e un piccolo anello in punta. Il vento disperde il vapore.",
+ "Stones block weak shots and deflect stronger ones. Air knocks them away.": "Le pietre bloccano i colpi deboli e deviano quelli forti. L’aria spazza via le pietre.",
+ "Whirlwinds lift light shots, weaken heavy ones and clear steam.": "I vortici sollevano i proiettili leggeri, indeboliscono quelli pesanti e disperdono il vapore.",
+ "Gravity feeds it. Lower cloud, stronger gust.": "La gravità la carica. Nube più bassa, raffica più forte.",
+ "Levitation feeds it but stops the downdraft.": "Levitazione la carica, ma blocca la raffica discendente."
 }

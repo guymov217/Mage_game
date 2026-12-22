@@ -1,14 +1,21 @@
 extends Node
-## One paid, finite Ice Orbit on the local wizard. The displayed shards
+## One paid, finite Orbit on the local wizard. The displayed bodies
 ## and the physics share the very same slots. A spent slot cannot strike
 ## after it has intercepted, even twice in the same physics tick.
 const NAME := "SchoolOrbit"
+const Draft := preload("res://scripts/duel/air_draft.gd")
+const SCHOOLS := ["ice", "earth", "air"]
+# DESIGN, forms.orbit.schools. Earth rotates at 0.7 in the shared OrbitFx.
+const AIR_LIMIT_KG := 1.0
+const EARTH_TURN_DEG := 10.0
+const DRAFT_STEP := 1.0 / 20.0
 const MASK := VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE
 var court: Courtyard
 var duel: DuelMatch
 var fx: SpellFx
 var ring: OrbitFx
 var source: Fighter
+var school: String = ""
 var data := {}
 var remaining := 0.0
 var body_J := 0.0
@@ -20,6 +27,7 @@ var _pool: ManaPool
 var _forming := 0.0
 var _cooldown := 0.0
 var _exposure := 0.0
+var _draft_in := 0.0
 
 
 static func attach(c: Courtyard) -> Node:
@@ -66,7 +74,7 @@ func allowed(r: RecognitionResult) -> bool:
 	if not _live() or r == null or r.echo or r.ending != "orbit" or r.glyphs.size() != 1:
 		return false
 	var g := r.subject()
-	return g != null and Grammar.school_of(g) == "ice" and g.polarity == RecognitionResult.Polarity.NORMAL \
+	return g != null and Grammar.school_of(g) in SCHOOLS and g.polarity == RecognitionResult.Polarity.NORMAL \
 		and Grammar.judge_quality(r, court.casting.ctx) == RecognitionResult.Quality.CLEAN
 
 
@@ -75,7 +83,7 @@ func launch(ev: CastEvent, copies: Array) -> SpellFx:
 			or ev.caster != court.wizards[0] or not ev.caster.f.alive:
 		return null
 	var s := ev.spec
-	if s == null or s.form != "orbit" or s.subject != "ice" or not s.payload.is_empty() \
+	if s == null or s.form != "orbit" or s.subject not in SCHOOLS or not s.payload.is_empty() \
 			or s.quality != RecognitionResult.Quality.CLEAN or s.polarity != RecognitionResult.Polarity.NORMAL \
 			or s.backfire or s.homing or Grammar.extras(s).get("echo", false) or (ev.result != null and ev.result.echo):
 		return null
@@ -84,6 +92,8 @@ func launch(ev: CastEvent, copies: Array) -> SpellFx:
 		return null
 	_clear(false)
 	source = ev.caster.f
+	school = s.subject
+	_draft_in = 0.0
 	data = d
 	# Grammar's mass includes size, charge and the capped channels.
 	# Dots divide the same 1.5 medium-speed Bolt equivalents among more shards.
@@ -139,6 +149,7 @@ func _clear(fade: bool) -> void:
 		else:
 			fx.finish_now()
 	ring = null
+	school = ""
 	fx = null
 	remaining = 0.0
 	set_physics_process(false)
@@ -165,6 +176,15 @@ func _physics_process(dt: float) -> void:
 		_clear(false)
 		return
 	ring.expire_f = 1 << 30 # the paid spec includes duration modifiers
+	if school == "air":
+		_draft_in -= dt
+		if _draft_in <= 0.0:
+			_draft_in = DRAFT_STEP
+			# Each moving whirlwind clears its own reach. Empty slots,
+			# the centre of the circle and spent darts are not gusts.
+			for b: Dictionary in ring.bodies:
+				if b.state == "circle" and _clear_line(centre(), b.at):
+					Draft.clear(court, b.at, b.at, float(data.intercept_reach_m))
 	_beams(dt)
 	_cooldown -= dt
 	if ring == null or _cooldown > 0.0:
@@ -199,15 +219,16 @@ func _strike(target: Vector3) -> void:
 	var axis := at.direction_to(target)
 	if axis.is_zero_approx():
 		axis = centre().direction_to(target)
-	var cubes := OrbitFx.body_cubes("ice", ring.body_m, fx.f, fx.id * 8 + int(b.k), fx.pal)
-	# A real short-range ice missile. Its geometry can miss a moving target,
+	var cubes := OrbitFx.body_cubes(school, ring.body_m, fx.f, fx.id * 8 + int(b.k), fx.pal)
+	# A real short-range missile. Its geometry can miss a moving target,
 	# hit cover, lodge, shatter or meet a raised Ward. No homing or second hit.
-	last_shard = SpellPhysics.bolt({"cast":fx.id, "school":"ice", "caster":source, "from":at, "to":at + axis,
+	last_shard = SpellPhysics.bolt({"cast":fx.id, "school":school, "caster":source, "from":at, "to":at + axis,
 		"size":0, "charge":fx.charge, "J":body_J, "cubes":cubes, "on_contact":_impact})
 	if last_shard == null:
 		return
+	# SpellPhysics.ward_contact reads this original key for the cost cap.
 	last_shard.set_meta(&"ice_orbit_share", Tuning.f("orbit.total_power") / float(data.bodies))
-	last_shard.kind = "stab"
+	last_shard.kind = "stab" if school == "ice" else ("push" if school == "air" else "blunt")
 	last_shard.can_sever = false
 	last_shard.heat = 0.0 # the ice strike is a stab, never repeated slow
 	strikes += 1
@@ -219,7 +240,7 @@ func _impact(p: SolidPieces.Piece, hit: Dictionary) -> void:
 	if not is_inside_tree() or not hit.get("first", false) or hit.get("ward", false):
 		return
 	var at: Vector3 = hit.at
-	SpellPresenter.director(court).play({"school":"ice", "form":"hit", "size":0, "from":p.prev,
+	SpellPresenter.director(court).play({"school":p.school, "form":"hit", "size":0, "from":p.prev,
 		"to":at, "normal":hit.normal, "surface":"body" if hit.body else "stone",
 		"k":float(NfData.dict("nf.orbit.strike").burst_k)})
 
@@ -239,7 +260,7 @@ func crossing(_start: Vector3, _motion: Vector3, _kind: String, _reach := 0.0) -
 
 func cross_piece(p: SolidPieces.Piece, motion: Vector3) -> Dictionary:
 	if ring == null or _forming > 0.0 or ring.state != "circling" or p.state != SolidPieces.FLY \
-			or p.form not in ["bolt", "burst"] or p.ward_hit or p.contacts > 0 or p.has_meta(&"ice_intercept") \
+			or p.form not in ["bolt", "burst"] or p.ward_hit or p.contacts > 0 or p.has_meta(&"orbit_intercept") \
 			or not _foe(p.caster) or not _live():
 		return {}
 	return _cross(p.pos, motion)
@@ -273,23 +294,43 @@ func _cross(start: Vector3, motion: Vector3) -> Dictionary:
 
 
 func intercept(p: SolidPieces.Piece, cut: Dictionary) -> bool:
-	if ring == null or not _live() or cut.shard.state != "circle" or p.has_meta(&"ice_intercept"):
+	if ring == null or not _live() or cut.shard.state != "circle" or p.has_meta(&"orbit_intercept"):
 		return false
 	# One crossing per incoming body. Strong shots must not pay the same
 	# toll again every physics step or when leaving on the far side.
-	p.set_meta(&"ice_intercept", true)
+	p.set_meta(&"orbit_intercept", true)
+	# Spending the last body can clear the live ring before the turn.
+	var element := school
+	if element == "earth" and p.school == "air":
+		# Carry the dislodged block out of its slot. Only the animation
+		# leaves the circle. The incoming Air still has its entire budget.
+		var lift: Vector3 = cut.at + Vector3.UP * 0.55 + p.vel.normalized() * 0.22
+		_spend(cut.shard, lift if _clear_line(cut.at, lift) else cut.at, false)
+		return false
 	_spend(cut.shard, cut.at, false)
-	if p.school == "fire":
+	if element == "ice" and p.school == "fire":
 		melted += 1
 		return false
 	intercepts += 1
 	var incoming := p.mass_kg * p.vel.length()
-	if incoming > body_J:
-		var keep := (incoming - body_J) / incoming
+	if element == "air" and p.mass_kg < AIR_LIMIT_KG and incoming <= body_J:
+		# A live projectile rises over the caster and can still meet
+		# overhead stone. Preserve its shooter, speed and momentum.
+		var forward := p.vel.slide(Vector3.UP).normalized()
+		var up := (forward + Vector3.UP * 1.6).normalized()
+		return _turn(p, cut.at, up * p.vel.length())
+	if incoming > body_J or element == "air":
+		# A heavy, slow shot may already be below the Air share. Leave
+		# a small positive remainder in that case. Air never blocks.
+		var keep := (incoming - body_J) / incoming if incoming > body_J else 0.05
 		p.mass_kg *= keep
 		p.heat *= keep
 		p.wet *= keep
 		p.charge *= keep
+		if element == "earth":
+			var side := Vector3.UP.cross(p.vel).dot((cut.at as Vector3) - centre())
+			var angle := deg_to_rad(EARTH_TURN_DEG) * (-1.0 if side < 0.0 else 1.0)
+			return _turn(p, cut.at, p.vel.rotated(Vector3.UP, angle))
 		return false # same heading and sweep, with only the surviving budget
 	p.pos = cut.at
 	p.state = SolidPieces.GONE
@@ -302,6 +343,17 @@ func intercept(p: SolidPieces.Piece, cut: Dictionary) -> bool:
 	if p.on_contact.is_valid():
 		p.on_contact.call(p, hit)
 	court.solid.contacted.emit(p, hit)
+	return true
+
+
+## Stop this sweep at the contact point, not at the old target. SolidPieces
+## resumes the new heading on its next tick and checks real cover again.
+static func _turn(p: SolidPieces.Piece, at: Vector3, velocity: Vector3) -> bool:
+	p.pos = at
+	p.vel = velocity
+	p.basis = SolidPieces.basis_fwd(velocity)
+	if velocity.y > 0.0:
+		p.ground = false
 	return true
 
 

@@ -883,5 +883,12 @@
  "The target flies in the direction of your shot.": "Hedef atış yönünde savrulur.",
  "Hit the floor, then drag the well with your aim. Jump to escape.": "Zemine vur, sonra kuyuyu nişangâhla sürükle. Kurtulmak için zıpla.",
  "Crab shuffle": "Yengeç dansı",
- "Hit the floor to pin the wand arm. Step away or swap hands with J.": "Asayı tutan kolu sabitlemek için yere vur. Kenara çekil veya J ile el değiştir."
+ "Hit the floor to pin the wand arm. Step away or swap hands with J.": "Asayı tutan kolu sabitlemek için yere vur. Kenara çekil veya J ile el değiştir.",
+ "Draw a clockwise square, then a wide flat loop below it.": "Saat yönünde bir kare çiz, altına geniş ve yassı bir halka ekle.",
+ "Draw a clockwise spiral, then a wide flat loop below it.": "Saat yönünde bir sarmal çiz, altına geniş ve yassı bir halka ekle.",
+ "Draw a clockwise spiral, a straight line and a small loop at its tip. The wind clears steam.": "Saat yönünde bir sarmal, düz bir çizgi ve ucuna küçük bir halka çiz. Rüzgâr buharı dağıtır.",
+ "Stones block weak shots and deflect stronger ones. Air knocks them away.": "Taşlar zayıf atışları engeller, güçlüleri saptırır. Hava taşları savurur.",
+ "Whirlwinds lift light shots, weaken heavy ones and clear steam.": "Hortumlar hafif mermileri kaldırır, ağırları zayıflatır ve buharı dağıtır.",
+ "Gravity feeds it. Lower cloud, stronger gust.": "Yerçekimi bulutu besler. Bulut alçalır, rüzgâr güçlenir.",
+ "Levitation feeds it but stops the downdraft.": "Havaya kaldırma bulutu besler ama aşağı akımı keser."
 }

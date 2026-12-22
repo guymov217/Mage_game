@@ -417,3 +417,6 @@ test_party_crab
 test_guest_precision
 test_moth_shade
 test_school_palm
+test_cloud_height
+test_orbit_elements
+test_tether_air

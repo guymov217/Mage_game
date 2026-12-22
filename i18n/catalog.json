@@ -2797,5 +2797,26 @@
  ],
  "Hit the floor to pin the wand arm. Step away or swap hands with J.": [
   "scripts/duel/school_picker.gd"
+ ],
+ "Draw a clockwise square, then a wide flat loop below it.": [
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Draw a clockwise spiral, then a wide flat loop below it.": [
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Draw a clockwise spiral, a straight line and a small loop at its tip. The wind clears steam.": [
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Stones block weak shots and deflect stronger ones. Air knocks them away.": [
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Whirlwinds lift light shots, weaken heavy ones and clear steam.": [
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Gravity feeds it. Lower cloud, stronger gust.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Levitation feeds it but stops the downdraft.": [
+  "scripts/creatures/trial_view.gd"
  ]
 }

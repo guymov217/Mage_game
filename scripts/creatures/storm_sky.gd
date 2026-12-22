@@ -7,6 +7,10 @@ const RIME := Color("547cac")
 const GOLD := Color("ffce65")
 const GLACIER := Color("85deff")
 const MIST := Color("b4b8bc")
+const VIOLET := Color("9671e0")
+const LILAC := Color("e6d8ff")
+const IRON := Color("4f4082")
+const SQUALL := Color("ff995d")
 
 
 static func enter(a: Creature) -> void:
@@ -97,6 +101,8 @@ static func cells(a: Creature) -> Array:
 		for i in 9:
 			var q := p + 0.23 * (side * cos(i * 0.7) + up * sin(i * 0.7))
 			cubes.append(VoxelShape.cube(q, 0.14, MOON, 1.1))
+	if a.age<m.altitude_until:
+		_altitude(a,cubes,axis,side,size)
 	if m.storm_move == "chain_storm" or m.chain_left>0:
 		_forks(a,cubes)
 	elif m.storm_move == "inhale" or (not m.hungry and a.age < m.inhale_until):
@@ -104,6 +110,49 @@ static func cells(a: Creature) -> Array:
 	elif m.storm_move != "":
 		_tell(a, cubes, side)
 	return cubes
+
+
+## Paired iron weights on chains, or two upturned pinions lifting the
+## vapour. Neither crosses the exposed eye. Use the existing sky batch.
+static func _altitude(a: Creature, cubes: Array, axis: Vector3, side: Vector3, size: float) -> void:
+	var t := a.age
+	var heavy: bool = a.memory.altitude=="gravity"
+	var k := 0.50+0.50*smoothstep(0.0,0.43,float(a.memory.altitude_until)-t)
+	var front := axis.slide(Vector3.UP).normalized()
+	if front.is_zero_approx():
+		front = Vector3.FORWARD
+	for flank: float in [-1.0,1.0]:
+		var out := side*flank
+		var root := (front*1.44+out*1.74)*size
+		if heavy:
+			var sag := minf(maxf(0.24,a.pos().y-0.58),1.51+0.13*sin(5.2*t+flank))
+			var toe := root+out*(0.12*sin(t*4.7))+Vector3.DOWN*sag
+			for i in 8:
+				var p := root.lerp(toe,i/8.0)
+				cubes.append(VoxelShape.cube(p,0.123 if i%2==0 else 0.095,VIOLET if i%2==0 else MOON,k))
+			cubes.append(VoxelShape.cube(toe,0.68*k,IRON,0.54))
+			# The X is legible even when both flanks are in shadow.
+			for x in range(-2,3):
+				for y: float in [-1.0,1.0]:
+					if x==0 and y<0:
+						continue
+					var p := toe+(front*0.49+out*(x*0.11)+Vector3.UP*(x*0.11*y))*k
+					cubes.append(VoxelShape.cube(p,0.116*k,LILAC,1.65*k,0.0))
+			for i in 9:
+				var f := fposmod(t*1.62+i*0.31,1.0)
+				var p := root+out*(0.084*(i-4))-Vector3.UP*(f*maxf(0.0,a.pos().y-0.12))
+				cubes.append(VoxelShape.cube(p,0.081,GLACIER,k,0.0))
+		else:
+			for i in 6:
+				var u := i/5.0
+				var base := root+Vector3.UP*(u*0.83-0.53)+out*u*u*0.6
+				var tip := base+(out*(0.67-u*0.2)+Vector3.UP*(0.34+u*0.31+0.11*sin(t*4.6)))*k
+				for j in 5:
+					cubes.append(VoxelShape.cube(base.lerp(tip,j*0.25),(0.18-0.021*j)*k,LILAC if j>0 else VIOLET,1.12*k))
+			for i in 8:
+				var f := fposmod(t*0.63+i/8.0,1.0)
+				var p := root+out*(0.82+0.12*sin(f*8.0))+Vector3.UP*(f*2.9-1.76)
+				cubes.append(VoxelShape.cube(p,0.105*k,LILAC,k,0.0))
 
 
 ## Three jagged forks converge on the committed spot. At ankle level
@@ -163,6 +212,19 @@ static func _tell(a: Creature, cubes: Array, side: Vector3) -> void:
 	var progress := 1.0 - a.telegraph / maxf(0.01, float(m.wind))
 	if m.storm_move == "downdraft":
 		# A falling rain curtain with splashes, rather than a flat decal.
+		if m.heavy_rain:
+			# Falling arrowheads follow the strike, not the caster.
+			# Every tip stops just above the actual three-metre footprint.
+			for i in 8:
+				var angle := i*PI*0.25
+				var edge := Vector3(cos(angle),0,sin(angle))
+				var across := edge.cross(Vector3.UP)
+				var point := base+edge*2.70+Vector3.UP*(0.16+1.76*(1.0-progress))
+				for j in range(-2,3):
+					var p := point+across*(j*0.14)+Vector3.UP*(absi(j)*0.13)
+					cubes.append(VoxelShape.cube(p,0.14,SQUALL,1.7,0.0))
+				for j in 4:
+					cubes.append(VoxelShape.cube(point+Vector3.UP*((j+1)*0.15),0.12,GOLD,1.35,0.0))
 		for i in 58:
 			var angle := i * 2.4
 			var edge := Vector3(cos(angle),0,sin(angle))

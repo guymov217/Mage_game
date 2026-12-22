@@ -883,5 +883,12 @@
  "The target flies in the direction of your shot.": "대상이 마력탄이 날아가는 방향으로 튕겨 나갑니다.",
  "Hit the floor, then drag the well with your aim. Jump to escape.": "바닥을 맞힌 뒤 조준점을 움직여 중력 우물을 끌어 보세요. 점프하면 빠져나옵니다.",
  "Crab shuffle": "꽃게 춤",
- "Hit the floor to pin the wand arm. Step away or swap hands with J.": "바닥을 맞혀 지팡이를 든 팔을 누르세요. 자리를 피하거나 J로 지팡이를 옮겨 드세요."
+ "Hit the floor to pin the wand arm. Step away or swap hands with J.": "바닥을 맞혀 지팡이를 든 팔을 누르세요. 자리를 피하거나 J로 지팡이를 옮겨 드세요.",
+ "Draw a clockwise square, then a wide flat loop below it.": "시계 방향으로 정사각형을 그리고 그 아래에 가로로 넓고 납작한 고리를 그리세요.",
+ "Draw a clockwise spiral, then a wide flat loop below it.": "시계 방향으로 나선을 그리고 그 아래에 가로로 넓고 납작한 고리를 그리세요.",
+ "Draw a clockwise spiral, a straight line and a small loop at its tip. The wind clears steam.": "시계 방향으로 나선을 그린 뒤 직선을 긋고 끝에 작은 고리를 그리세요. 바람이 증기를 흩어냅니다.",
+ "Stones block weak shots and deflect stronger ones. Air knocks them away.": "돌은 약한 공격을 막고 강한 공격의 방향을 틉니다. 바람은 돌을 날려 버립니다.",
+ "Whirlwinds lift light shots, weaken heavy ones and clear steam.": "회오리는 가벼운 투사체를 띄우고 무거운 투사체를 약화하며 증기를 흩어냅니다.",
+ "Gravity feeds it. Lower cloud, stronger gust.": "중력은 구름을 충전해요. 구름은 낮아지고 돌풍은 강해져요.",
+ "Levitation feeds it but stops the downdraft.": "공중 부양은 구름을 충전하지만 하강 기류를 멈춰요."
 }

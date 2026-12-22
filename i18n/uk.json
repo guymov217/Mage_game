@@ -883,5 +883,12 @@
  "The target flies in the direction of your shot.": "Ціль відлетить у напрямку пострілу.",
  "Hit the floor, then drag the well with your aim. Jump to escape.": "Влуч у підлогу й веди вир прицілом. Стрибни, щоб вирватися.",
  "Crab shuffle": "Танець краба",
- "Hit the floor to pin the wand arm. Step away or swap hands with J.": "Влуч у підлогу, щоб притиснути руку з паличкою. Відійди або зміни руку клавішею J."
+ "Hit the floor to pin the wand arm. Step away or swap hands with J.": "Влуч у підлогу, щоб притиснути руку з паличкою. Відійди або зміни руку клавішею J.",
+ "Draw a clockwise square, then a wide flat loop below it.": "Намалюйте квадрат за годинниковою стрілкою, а під ним широку пласку петлю.",
+ "Draw a clockwise spiral, then a wide flat loop below it.": "Намалюйте спіраль за годинниковою стрілкою, а під нею широку пласку петлю.",
+ "Draw a clockwise spiral, a straight line and a small loop at its tip. The wind clears steam.": "Намалюйте спіраль за годинниковою стрілкою, пряму лінію й малу петлю на кінці. Вітер розганяє пару.",
+ "Stones block weak shots and deflect stronger ones. Air knocks them away.": "Камені блокують слабкі постріли та відхиляють сильні. Повітря здуває камені.",
+ "Whirlwinds lift light shots, weaken heavy ones and clear steam.": "Вихори підіймають легкі снаряди, послаблюють важкі й розганяють пару.",
+ "Gravity feeds it. Lower cloud, stronger gust.": "Гравітація заряджає хмару. Хмара нижче, порив сильніший.",
+ "Levitation feeds it but stops the downdraft.": "Левітація заряджає хмару, але гасить низхідний потік."
 }

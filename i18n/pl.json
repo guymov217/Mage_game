@@ -883,5 +883,12 @@
  "The target flies in the direction of your shot.": "Cel odleci w kierunku strzału.",
  "Hit the floor, then drag the well with your aim. Jump to escape.": "Traf w ziemię i przeciągnij wir celownikiem. Skocz, by się uwolnić.",
  "Crab shuffle": "Taniec kraba",
- "Hit the floor to pin the wand arm. Step away or swap hands with J.": "Traf w ziemię, by przygnieść rękę z różdżką. Odsuń się lub zmień rękę klawiszem J."
+ "Hit the floor to pin the wand arm. Step away or swap hands with J.": "Traf w ziemię, by przygnieść rękę z różdżką. Odsuń się lub zmień rękę klawiszem J.",
+ "Draw a clockwise square, then a wide flat loop below it.": "Narysuj kwadrat zgodnie z ruchem wskazówek zegara, a pod nim szeroką, płaską pętlę.",
+ "Draw a clockwise spiral, then a wide flat loop below it.": "Narysuj spiralę zgodnie z ruchem wskazówek zegara, a pod nią szeroką, płaską pętlę.",
+ "Draw a clockwise spiral, a straight line and a small loop at its tip. The wind clears steam.": "Narysuj spiralę zgodnie z ruchem wskazówek zegara, prostą linię i małą pętlę na końcu. Wiatr rozwiewa parę.",
+ "Stones block weak shots and deflect stronger ones. Air knocks them away.": "Kamienie blokują słabe strzały i odbijają mocniejsze. Powietrze zdmuchuje kamienie.",
+ "Whirlwinds lift light shots, weaken heavy ones and clear steam.": "Wiry unoszą lekkie pociski, osłabiają ciężkie i rozwiewają parę.",
+ "Gravity feeds it. Lower cloud, stronger gust.": "Grawitacja ładuje chmurę. Chmura niżej, podmuch silniejszy.",
+ "Levitation feeds it but stops the downdraft.": "Lewitacja ładuje chmurę, ale zatrzymuje podmuch w dół."
 }

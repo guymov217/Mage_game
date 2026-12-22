@@ -883,5 +883,12 @@
  "The target flies in the direction of your shot.": "標的が魔弾の進む方向に吹き飛ぶ。",
  "Hit the floor, then drag the well with your aim. Jump to escape.": "床に当てたら照準を動かして重力の渦を引こう。ジャンプで脱出できる。",
  "Crab shuffle": "カニ歩き",
- "Hit the floor to pin the wand arm. Step away or swap hands with J.": "床に当てて杖を持つ腕を押さえよう。印から出るか、J で杖を持ち替えよう。"
+ "Hit the floor to pin the wand arm. Step away or swap hands with J.": "床に当てて杖を持つ腕を押さえよう。印から出るか、J で杖を持ち替えよう。",
+ "Draw a clockwise square, then a wide flat loop below it.": "時計回りに正方形を描き、その下に横長の平たい輪を描こう。",
+ "Draw a clockwise spiral, then a wide flat loop below it.": "時計回りに渦巻きを描き、その下に横長の平たい輪を描こう。",
+ "Draw a clockwise spiral, a straight line and a small loop at its tip. The wind clears steam.": "時計回りに渦巻きを描き、直線を伸ばして先に小さな輪を描こう。風が蒸気を吹き払う。",
+ "Stones block weak shots and deflect stronger ones. Air knocks them away.": "石は弱い弾を止め、強い弾をそらす。風で石を吹き飛ばせる。",
+ "Whirlwinds lift light shots, weaken heavy ones and clear steam.": "つむじ風は軽い弾を吹き上げ、重い弾の威力を弱め、蒸気を吹き払う。",
+ "Gravity feeds it. Lower cloud, stronger gust.": "重力で雲が力を蓄える。雲は下がり、突風は強くなる。",
+ "Levitation feeds it but stops the downdraft.": "浮遊は雲に力を与えるが、下降気流を止められる。"
 }

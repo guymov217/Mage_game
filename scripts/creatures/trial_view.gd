@@ -5,6 +5,7 @@ const INK := Color("10182dee")
 const WHITE := Color("ffefd3")
 const MINT := Color("90dccc")
 const PANEL := Vector2(460, 130)
+const Weather := preload("res://scripts/creatures/storm_boss.gd")
 var d
 var _ui: Control
 var _font: Font
@@ -921,6 +922,8 @@ func _paint() -> void:
 			hints = [_lesson.school]
 		elif _storm():
 			hints = ["ice","fire","water"]
+			if _lesson.get("school","") in ["gravity","levitation"]:
+				hints[0] = _lesson.school
 		elif _mirror():
 			hints = ["ice","earth"]
 		elif d.visitors:
@@ -1358,6 +1361,11 @@ func _combat_first() -> bool:
 	return d.activity in ["sky_signal","koi_eater","koi_whale","night_flock"] and not d.active.is_empty()
 
 
+static func altitude_tip(school: String) -> String:
+	return Loc.t("Gravity feeds it. Lower cloud, stronger gust.") if school=="gravity" \
+		else Loc.t("Levitation feeds it but stops the downdraft.")
+
+
 static func storm_plan(a: Creature, pending: SpellSpec = null) -> Dictionary:
 	var m := a.memory
 	var open: bool = m.hungry and a.age >= m.recover_until
@@ -1366,6 +1374,8 @@ static func storm_plan(a: Creature, pending: SpellSpec = null) -> Dictionary:
 		# even at zero sparks. Steam is only safe during an opening.
 		if "ice" in [pending.subject,pending.payload]:
 			return {"goal":Loc.t("Fire Ice now. It won't feed the cloud."),"school":"ice","bolt":true}
+		if not open and a.age>=m.recover_until and Weather.steers(pending) and Weather.altitude(a)!=pending.subject:
+			return {"goal":altitude_tip(pending.subject),"school":pending.subject,"bolt":true}
 		if not open or not ("fire" in [pending.subject,pending.payload] and "water" in [pending.subject,pending.payload]):
 			return {"goal":Loc.t("Aim away from the cloud. This spell feeds it."),"discharge":true}
 	if open:
@@ -1623,7 +1633,10 @@ func _chapter_ui(size: Vector2, shower: Dictionary) -> void:
 				match move:
 					"storm_bolt","chain_storm": line = Loc.t("Dodge the lightning!")
 					"hail_return": line = Loc.t("Hail! Ward or sidestep.")
-					"downdraft": line = Loc.t("Get clear of the downdraft!")
+					"downdraft":
+						line = Loc.t("Get clear of the downdraft!")
+						if a.memory.heavy_rain:
+							line += "   ×1.3"
 					"inhale": line = Loc.t("The storm pulls you in! Move back.")
 				break
 	if _whale() and not d.finished:
@@ -1836,6 +1849,9 @@ func _storm() -> Creature:
 	for cell: Creature in d.active:
 		if cell.memory.hungry and cell.age >= cell.memory.recover_until:
 			return cell
+	for cell: Creature in d.active:
+		if Weather.altitude(cell)!="":
+			return cell
 	return d.active[0]
 
 
@@ -1876,10 +1892,42 @@ func _sky_meter(a: Creature) -> void:
 		_ui.draw_rect(Rect2(p+Vector2(12,40),Vector2(306,5)),Color("39435f"))
 		if a.age>=m.recover_until:
 			_ui.draw_rect(Rect2(p+Vector2(12,40),Vector2(306*progress,5)),tint)
+			_altitude_choices(a)
 	else:
 		var cold := maxf(0.0,float(m.get("facet_frost_until",-1.0))-a.age)
 		_label(Loc.t("Ice")+"   %.1f s" % cold,p+Vector2(2,29),20,MINT,326)
 		_ui.draw_rect(Rect2(p+Vector2(12,40),Vector2(306*cold/4.0,5)),MINT)
+
+
+## Put optional tactics below the meter. The main coach still offers
+## Ice and steam, and the centre of the screen belongs to attack tells.
+func _altitude_choices(a: Creature) -> void:
+	var m := a.memory
+	var mode := Weather.altitude(a)
+	var p := Vector2(28,177)
+	if _ui.size.x<1370:
+		# The centre alert drops below the title on small windows.
+		p.y = 224
+	if mode!="":
+		var tip := Loc.t(mode.capitalize())+"    %.1f s" % (float(m.altitude_until)-a.age)
+		_ui.draw_rect(Rect2(p,Vector2(205,34)),INK)
+		_label(tip,p+Vector2(5,23),17,Weather.CloudArt.LILAC,195)
+		return
+	if m.hungry or m.charges>0 or a.telegraph>0 or d.drawing() or d.yard.caster.charged():
+		return
+	for school: String in ["gravity","levitation"]:
+		_ui.draw_rect(Rect2(p,Vector2(330,48)),INK)
+		var pts := icon_line(GlyphBank.canonical_path(d.glyph(school)))
+		for i in pts.size():
+			pts[i] = p+Vector2(24,24)+pts[i]*0.70
+		_ui.draw_polyline(pts,Weather.CloudArt.LILAC,2.7,true)
+		_ui.draw_circle(pts[0],3.0,GOLD)
+		var text := altitude_tip(school)
+		var px := 17
+		while px>12 and _font.get_multiline_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,271,px).y>44.0:
+			px -= 1
+		_ui.draw_multiline_string(_font,p+Vector2(49,20),text,HORIZONTAL_ALIGNMENT_LEFT,271,px,2,WHITE)
+		p.y += 50
 
 
 func _live_pause(ci: CasterInput) -> void:
