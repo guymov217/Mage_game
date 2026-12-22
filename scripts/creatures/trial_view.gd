@@ -408,6 +408,8 @@ func _paint() -> void:
 	var heading := "%s   /   %02d     ·     %02d / %02d" % [Loc.t("Master trials") if d.challenge else word("Academy trials"),int(row.stats.chapter.value),step,total]
 	if d.activity=="seminar":
 		heading = "%s    ·    %d / %d" % [Loc.t("Library masterclass"),step,total]
+	elif d.has_meta("sky_seminar"):
+		heading = "%s    ·    %d / %d" % [Loc.t("Storm masterclass"),step,total]
 	_label(heading,top+Vector2(12,29),19,GOLD,306)
 	var title := word(d.label_for(row.id))
 	if d.mystery:
@@ -418,6 +420,9 @@ func _paint() -> void:
 					title = "%s     ·     %d / %d" % ["INK"[step-1],d.mystery.phase,legs]
 				elif d.mixed:
 					title = word("Ink Drops") + " + " + word("Foldling")
+			"wind_harp","sky_signal":
+				if d.active.is_empty():
+					title = "%s    %d / 2" % [Loc.t("Wind harp") if d.activity=="wind_harp" else Loc.t("Storm signal"),mini(2,d.mystery.round_i+1)]
 			"eyes": title = Loc.t("The dreaming eye")
 			"loom": title = Loc.t("The silk loom")
 			"pulse": title = Loc.t("The clockwork heart")
@@ -515,6 +520,10 @@ func _paint() -> void:
 				"seminar":
 					if d.mystery.tile:
 						hints = ["fire","air" if step==2 else "earth"]
+				"wind_harp": hints = ["air","ice"]
+				"sky_signal":
+					if d.active.is_empty():
+						hints = ["lightning"]
 				"eyes": hints = ["psychic","shadow"]
 				"loom": hints = ["fire"]
 				"pulse": hints = ["arcane","blood"]
@@ -948,7 +957,7 @@ func _boss() -> Creature:
 
 
 func _guide() -> Dictionary:
-	if d.mystery:
+	if d.mystery and not (d.activity=="sky_signal" and not d.active.is_empty()):
 		return d.mystery.lesson()
 	if d.visitors:
 		return {"goal":Loc.t(d.visitors.hud_hint()), "school":"water" if d.visitors.actors[0].hp > 0 else "air","bolt":true}
@@ -1046,6 +1055,11 @@ func _chapter_ui(size: Vector2) -> void:
 				line = Loc.t("The chalk falls silent. The head of the Academy is waiting.")
 		elif not d.finished and d.clock < 8.0:
 			line = Loc.t(STORY[beat])
+	if d.has_meta("sky_seminar"):
+		if d.finished and d.victory and d.activity=="sky_kite":
+			line = Loc.t("Lio catches the kite. Its tail still crackles.")
+		elif not d.finished and d.clock<6.5:
+			line = Loc.t(d.get_meta("sky_seminar"))
 	var danger := false
 	if d.challenge and not d.finished and d.challenge.warning() != "":
 		line = Loc.t(d.challenge.warning())
@@ -1113,7 +1127,7 @@ func _chapter_ui(size: Vector2) -> void:
 	if d.finished:
 		return
 	var point := Vector3.INF
-	if d.mystery and d.mystery.completed < 0:
+	if d.mystery and d.mystery.completed < 0 and not (d.activity=="sky_signal" and not d.active.is_empty()):
 		point = d.mystery.focus()
 		if d.activity=="prism":
 			for lane in 2:

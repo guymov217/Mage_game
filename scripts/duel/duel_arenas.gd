@@ -1,11 +1,14 @@
 extends RefCounted
 ## All network arena IDs are data, never resource paths supplied by a peer.
 ## First-time lake play is casual while the environmental rule is playtested.
-const VERSION := 6 # Co-op room rules, wave progress and gates.
+const VERSION := 7 # The social rotation now includes Bell Market.
 const COOP_WAVES := 10
-const EXHIBITS := ["alchemy_lab", "greenhouse", "graveyard"]
+const COLLEGES := ["alchemy_lab", "greenhouse", "graveyard"]
+const EXHIBITS := COLLEGES + ["bell_market"]
 const GROUP := ["lake", "library"] + EXHIBITS
-const CASUAL := ["courtyard", "library", "lake"] + EXHIBITS
+const CASUAL := ["courtyard", "library", "lake"] + COLLEGES
+const SOCIAL := ["courtyard", "library", "lake"] + EXHIBITS
+const EVAL_PAIRS := ["lake", "library"] + COLLEGES
 const RANKED := ["courtyard", "library"]
 const RANKED_DOUBLES := ["library"]
 
@@ -14,7 +17,7 @@ const RANKED_DOUBLES := ["library"]
 ## Do not expand valid(id, true), which also governs approved cup vetoes.
 static func ranked_pool(doubles := false, evaluate_maps := false) -> Array:
 	if doubles:
-		return GROUP if evaluate_maps else RANKED_DOUBLES
+		return EVAL_PAIRS if evaluate_maps else RANKED_DOUBLES
 	return CASUAL if evaluate_maps else RANKED
 
 
@@ -30,7 +33,7 @@ static func valid_room(players: Variant, teams: Variant, open_arena: Variant = f
 
 
 static func valid(id: Variant, ranked := false) -> bool:
-	return id is String and id in (RANKED if ranked else CASUAL)
+	return id is String and id in (RANKED if ranked else SOCIAL)
 
 
 static func make(id: String) -> Courtyard:

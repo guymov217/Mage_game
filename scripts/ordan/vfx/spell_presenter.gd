@@ -15,7 +15,7 @@ extends RefCounted
 ##   draw_only false  the effect IS the physical spell (the duel: SpellFx's SolidPieces/EnergyBody bolt, the burst's
 ##                    pieces and shares, the beam windows, the wall's Breakables and media; docs/tech/spell_physics.md).
 ## Trial Bolts with an advanced glyph use the school gallery along the live path.
-## The original seven and the other forms keep their existing effect families.
+## Rune and Raise keep the source pair for the carved floor and sculpted relief.
 ## Raise and Imbue use the same override hooks as experimental forms. Their native defaults
 ## stay available in the trials and the unrestricted court. DuelMatch limits competitive forms.
 ## Budgets are the director's: the light pool, the decal pool and the ClutterGovernor rank and cap every effect played
@@ -98,6 +98,10 @@ static func opts_of(spec: SpellSpec, from: Vector3, to: Vector3, extra := {}) ->
 	# Unspecified effects keep their school defaults. Mixtures own their contact.
 	if spec.payload.is_empty() and spec.polarity != RecognitionResult.Polarity.NORMAL:
 		o["cast_heat"] = spec.heat
+	if spec.form in ["rune", "raise"]:
+		o["ground_payload"] = spec.payload
+		if spec.form == "rune" and bool(extra.get("draw_only", false)):
+			o["ground_radius"] = spec.radius_m
 	if spec.form == "imbue":
 		o["imbue_spec"] = spec
 	if spec.form == "bolt" and spec.payload != "":
@@ -150,6 +154,14 @@ static func play(d: VfxDirector, form: String, o: Dictionary) -> SpellFx:
 			fx.set_meta("burst_contacts", oo.contacts)   # (BurstFx reads them on its release frame)
 		fx.set_meta("spell_school", String(oo.get("spell_school", oo.get("school", ""))))
 		fx.set_meta("spell_form", form)
+		if form == "rune":
+			var payload := String(oo.get("ground_payload", oo.get("school2", fx.school2)))
+			fx.set_meta("ground_payload", payload)
+			fx.set_meta("ground_radius", float(oo.get("ground_radius", -1.0)))
+			# The existing replica field carries a native payload even for
+			# perfect and repeated runes, whose variant omits the second name.
+			if payload in VfxData.arr("vfx.bolt_schools"):
+				fx.school2 = payload
 		var metas: Dictionary = oo.get("meta", {})
 		for k in metas:
 			fx.set_meta(k, metas[k])   # (wall_hold_s, rune_auto...: read by WallFx / RuneFx on their first frame)

@@ -1,0 +1,270 @@
+extends RefCounted
+## One complete, unattended, offline school-lab round. The bot controls
+## both its movement and pen. The policy can only suggest a stroke.
+const Kit := preload("res://tests/duel_c_kit.gd")
+const Guide := preload("res://tests/test_school_picker.gd")
+const Picker := preload("res://scripts/duel/school_picker.gd")
+const Lab := preload("res://scripts/duel/school_bolt.gd")
+const TOTAL := 812
+const HZ := 120
+
+
+# Same order as the live stroke/contact sweep in tests/spell_route.gd.
+static func plan(index: int) -> Array:
+	var all := GlyphShapes.all_symbols()
+	if all.size() != 28 or index < 1 or index > TOTAL:
+		return []
+	if index <= all.size():
+		return [all[index - 1]]
+	var both := index - all.size() - 1
+	return [all[floori(float(both) / all.size())], all[both % all.size()]]
+
+
+class Specialist extends BotBrain:
+	var chosen: Array = []
+
+	func _init(profile: Dictionary, tactics: Dictionary, sd: int) -> void:
+		super(profile, tactics, sd)
+
+	# The usual delayed sight, body state, reserve, pen noise, reaction
+	# speed, aiming, Ward and dash all still belong to the seated bot.
+	func attack(me: Dictionary, foe: Dictionary, symbols: Array) -> Dictionary:
+		if chosen.is_empty() or foe.is_empty() or float(me.mana) < float(rules.reserve):
+			return {}
+		for symbol: String in chosen:
+			if symbol not in symbols:
+				return {}
+		return {"symbols":chosen.duplicate(), "ending":"bolt", "size":rules.sizes[1],
+			"noise":rank.noise, "speed":float(rules.speed) * float(rank.speed_k),
+			"comma_s":0.55, "charge_s":0.0, "delay":0.0, "feint":false, "echo":false,
+			"high":false, "arm":false}
+
+
+class Ledger extends RefCounted:
+	var symbols: Array
+	var test: Fighter
+	var foe: Fighter
+	var lab: Lab
+	var total_hits := [0, 0]
+	var issued := [0, 0]
+	var guards := [0, 0]
+	var dodges := [0, 0]
+	var down_s := [0.0, 0.0]
+	var streak := [0.0, 0.0]
+	var longest := [0.0, 0.0]
+	var decisions := 0
+	var refused := 0
+	var fizzles := 0
+	var cancels := 0
+	var link_failures := 0
+	var fired := {}
+	var by_id := {}
+	var impacts := {}
+	var reactions := {}
+	var clock := 0.0
+
+	static func matches(ev: CastEvent, symbols: Array) -> bool:
+		var r := ev.result
+		var s := ev.spec
+		if r == null or s == null or r.glyphs.size() != symbols.size() or r.echo or s.backfire \
+				or r.quality != RecognitionResult.Quality.CLEAN or s.quality != RecognitionResult.Quality.CLEAN \
+				or r.ending != "bolt" or s.form != "bolt" or s.copies != 1:
+			return false
+		for i in symbols.size():
+			var g: RecognitionResult.Glyph = r.glyphs[i]
+			if g.symbol != symbols[i] or g.school != GlyphBank.school_of(symbols[i]) or g.polarity != RecognitionResult.Polarity.NORMAL:
+				return false
+		return s.subject == GlyphBank.school_of(symbols[0]) \
+			and s.payload == (GlyphBank.school_of(symbols[1]) if symbols.size() == 2 else "")
+
+
+	# Recompute the ordered price independently from the actual read, cast
+	# context and published factors. There are no wands, Echo or third glyph
+	# in this policy. Live drawing drain and regeneration happen outside spend.
+	static func payment(ev: CastEvent) -> Dictionary:
+		var s := ev.spec
+		var ex := Grammar.extras(s)
+		var base := float(Grammar.school(s.subject).base_cost)
+		var pair := not s.payload.is_empty()
+		if pair:
+			base = maxf(base, float(Grammar.school(s.payload).base_cost))
+		var cost := base * float(Tuning.arr("mana.size_cost")[s.size_class]) * Grammar.charge_cost_of(ev.result)
+		cost *= float(Grammar.ending("bolt").cost) * s.copies
+		if pair:
+			cost *= Tuning.f("mana.payload_cost")
+			if Grammar.matrix_entry(s.subject, s.payload).get("tier") == "control":
+				cost *= Tuning.f("combo.tier_cost_control")
+		if s.perfect and not s.homing:
+			cost *= Tuning.f("quality.perfect_cost")
+		cost *= pow(1.0 + Tuning.f("mana.repeat_tax"), float(ex.get("repeats", 0)))
+		if ev.stance == CastContext.IN_WATER and s.subject == "water":
+			cost *= Tuning.f("mana.in_water_cost")
+		# Siphon is supplied by the body's state, independent of the recipe.
+		var factors: Dictionary = ex.get("cost_parts", {})
+		cost *= float(factors.get("siphon", 1.0))
+		var blood := bool(Grammar.school(s.subject).get("casts_with_blood", false))
+		var mana := 0.0 if blood else cost
+		var paid := minf(mana, ev.mana_before)
+		var debt := cost * Tuning.f("blood.debt_rate") if blood else cost - paid
+		var focus := minf(s.focus_cost, ev.focus_before)
+		var delta := maxf(absf(mana - s.mana_cost), absf(paid - (ev.mana_before - ev.mana_after)))
+		delta = maxf(delta, maxf(absf(debt - s.blood_debt), absf(debt - ev.blood_debt)))
+		delta = maxf(delta, absf(focus - (ev.focus_before - ev.focus_after)))
+		return {"at":ev.time, "size":s.size_class, "stance":ev.stance, "charge":s.charge,
+			"repeat":int(ex.get("repeats", 0)), "perfect":s.perfect,
+			"expected_mana":mana, "expected_paid":paid, "expected_debt":debt, "expected_focus":focus,
+			"quoted_mana":s.mana_cost, "quoted_debt":s.blood_debt, "paid":ev.mana_before - ev.mana_after,
+			"debt":ev.blood_debt, "focus":ev.focus_before - ev.focus_after,
+			"ok":is_finite(delta) and delta <= 0.001 and paid + debt > 0.0}
+
+	func bind(m: DuelMatch, left: DuelBot, ids: Array) -> void:
+		symbols = ids
+		test = m.wizard(0).f
+		foe = m.wizard(1).f
+		lab = m.court.get_node("PartyMagic").get("lab") as Lab
+		for actor: DuelBot in [left, m.bot]:
+			var slot := actor.wizard.slot
+			actor.wizard.f.hit_taken.connect(_hit.bind(slot))
+			actor.acted.connect(_acted.bind(slot))
+		left.caster.refused.connect(func(_ev: CastEvent) -> void: refused += 1)
+		left.caster.cancelled.connect(func(_s: Stroke, _why: Dictionary) -> void: cancels += 1)
+		left.caster.fizzled.connect(func(_s: Stroke, _p: Vector3) -> void: fizzles += 1)
+		(m.court.get_node("DuelSpells") as DuelSpells).released.connect(_release)
+		m.court.solid.contacted.connect(_contact)
+		lab.reacted.connect(_reaction)
+
+	func sample(m: DuelMatch) -> void:
+		var dt := maxf(0.0, m.clock - clock)
+		clock = m.clock
+		for i in 2:
+			if m.wizard(i).f.state == "down":
+				down_s[i] += dt
+				streak[i] += dt
+				longest[i] = maxf(float(longest[i]), float(streak[i]))
+			else:
+				streak[i] = 0.0
+
+	func _hit(_f: Fighter, _res: Dictionary, slot: int) -> void:
+		total_hits[slot] += 1
+
+	func _acted(entry: Dictionary, slot: int) -> void:
+		if entry.what == "draw" and slot == 0:
+			decisions += 1
+		elif entry.what == "ward":
+			guards[slot] += 1
+		elif entry.what == "dodge":
+			dodges[slot] += 1
+
+	func _release(ev: CastEvent, copies: Array) -> void:
+		issued[ev.slot] += 1
+		if ev.slot != 0 or not matches(ev, symbols):
+			return
+		var id := -1
+		var route := "standard"
+		if Lab.takes(ev.spec):
+			route = "lab"
+			if lab.last_body != null and lab.last_body.cast == lab.serial and lab.last_body.caster == test:
+				id = lab.serial
+		elif copies.size() == 1 and copies[0] is SpellFx:
+			id = (copies[0] as SpellFx).id
+			if not ev.spec.payload.is_empty():
+				route = "mix"
+				if not (copies[0] as SpellFx).has_meta("mixed_cast"):
+					id = -1
+		if id < 0 or by_id.has(id):
+			link_failures += 1
+		else:
+			by_id[id] = ev
+		fired[ev] = {"id":id, "route":route, "auto":ev.auto_fired, "at":ev.fired_at}
+
+	# Count at most one first contact per exact attack, even when it
+	# splinters. Do not assign collateral or mood effects to a direct hit.
+	func _contact(p: SolidPieces.Piece, info: Dictionary) -> void:
+		if p.caster != test or p.form != "bolt" or not info.get("first", false) or not by_id.has(p.cast) or impacts.has(p.cast):
+			return
+		var part := info.get("part") as VoxelPart
+		var guarded: bool = p.ward_hit or info.get("curtain", false)
+		var found: bool = not guarded and info.get("body", false) and info.get("fighter") == foe \
+			and is_instance_valid(part) and part.fighter == foe
+		impacts[p.cast] = {"target":found, "guarded":guarded, "surface":str(info.kind),
+			"impulse":float(info.J), "speed":float(info.get("speed", 0.0))}
+
+	# Ambient school-lab reactions are context, not proof of a damaging hit.
+	func _reaction(id: String, _at: Vector3, _amount: float) -> void:
+		reactions[id] = int(reactions.get(id, 0)) + 1
+
+	func report(left: DuelBot) -> Dictionary:
+		var paid := []
+		var misses := {}
+		var body := 0
+		var guarded := 0
+		var debt := 0.0
+		for ev: CastEvent in left.caster.events:
+			debt += ev.blood_debt
+			if not matches(ev, symbols):
+				var key := ev.spec.subject + ">" + ev.spec.payload + "/" + ev.spec.form
+				misses[key] = int(misses.get(key, 0)) + 1
+				continue
+			var bill := payment(ev)
+			if fired.has(ev):
+				var fire: Dictionary = fired[ev]
+				bill["release"] = fire
+				if impacts.has(fire.id):
+					var contact: Dictionary = impacts[fire.id]
+					bill["contact"] = contact
+					body += int(contact.target)
+					guarded += int(contact.guarded)
+			paid.append(bill)
+		return {"draws":decisions, "cancelled":cancels, "fizzles":fizzles, "refusals":refused,
+			"issued":issued, "exact":fired.size(), "unlinked":link_failures,
+			"paid_events":left.caster.events.size(), "other_paid":misses, "bills":paid,
+			"total_debt":debt, "pool_debt":left.caster.pool.blood_debt_total,
+			"direct":body, "blocked":guarded, "lab_reactions":reactions, "hits_taken":total_hits,
+			"guard_attempts":guards, "dodges":dodges, "down_s":down_s, "longest_down_s":longest,
+			"blood_left":[test.blood, foe.blood]}
+
+
+static func play(parent: Node, index: int, sd: int, tier: int, test_seconds := 0.0) -> Dictionary:
+	var ids := plan(index)
+	if ids.is_empty() or sd < 1 or tier < 1 or tier > Tuning.i("bot.levels"):
+		return {}
+	var order := []
+	for symbol: String in ids:
+		order.append(GlyphBank.school_of(symbol))
+	var opts := {"mode":"bot", "foe":"bot", "school_lab":true, "party":true, "max_rounds":1,
+		"bot_tier":tier, "probe":true, "arena":"courtyard", "seed":sd, "school_symbols":ids, "headless":true}
+	if test_seconds > 0.0:
+		opts["round_s"] = test_seconds
+		opts["final_test_at_s"] = test_seconds + 1.0
+	var m := DuelMatch.start(parent, opts)
+	var picker := m.court.get_node("SchoolPicker") as Picker
+	var rs := DuelMatch.round_seed(sd, 1)
+	var left := DuelBot.drive(m.court, m.casters[0], tier, rs)
+	# drive() restores the ordinary duel form list. Reapply the very same
+	# picker vocabulary and Bolt restrictions a local player receives.
+	picker._apply()
+	var policy := Specialist.new(left.brain.rank, left.brain.rules, hash([rs, 0]))
+	policy.chosen = ids.duplicate()
+	left.brain = policy
+	var pen := Guide.GuidePen.new(hash([rs, "flick"]))
+	pen.direction = Picker.flick(ids.back())
+	left.hand.synth = pen
+	var ledger := Ledger.new()
+	ledger.bind(m, left, ids)
+	var ticks := ceili((m.round_s() + Tuning.f("duel.bow_timeout_s") + 2.0) * HZ)
+	for _step in ticks:
+		await parent.get_tree().physics_frame
+		ledger.sample(m)
+		if m.phase == "over":
+			break
+	var version := Engine.get_version_info()
+	var row := ledger.report(left)
+	row.merge({"case":index, "order":order, "symbols":ids, "seed":sd, "tier":tier,
+		"engine":String(version.string) + "/" + String(version["hash"]), "hz":Engine.physics_ticks_per_second,
+		"complete":m.phase == "over" and m.decided, "seconds":m.round_s(), "final_at":m.final_test_at_s(),
+		"bowed":m.bowed.duplicate(), "winner":int(m.last.get("winner_slot", -2)),
+		"elapsed":float(m.last.get("time_s", 0)), "cause":str(m.last.get("cause", "")),
+		"voxels_lost":m.last.get("voxels_lost", []), "lab":bool(m.opts.school_lab) and not m.networked,
+		"smoke":test_seconds > 0})
+	await Kit.close(parent, m)
+	return row

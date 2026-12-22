@@ -69,7 +69,11 @@ func _settings() -> Dictionary:
 			o.teams = mode == "teams"
 			o.open_arena = mode == "open"
 			o.players = 4 + 2 * (index % 2) if o.teams else 4 + index % 5
-			o.arena = Arenas.GROUP[(index + floori(float(index) / 5)) % Arenas.GROUP.size()]
+			# Shift the map once per complete seating cycle. A six-map
+			# rotation must visit every seat count, including eight.
+			var sizes := 2 if o.teams else 5
+			var turn := index % sizes + floori(float(index) / sizes)
+			o.arena = Arenas.GROUP[turn % Arenas.GROUP.size()]
 		"coop":
 			o.coop = true
 			o.players = 1 + index % 4

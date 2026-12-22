@@ -45,7 +45,7 @@ func test_picker_limits_real_input_and_remembers_order() -> void:
 	t.eq(player.symbols, ["wave"], "edits do not change the live caster until confirmed")
 	picker.close()
 	t.eq(player.symbols, ["Z", "triangle"], "both real templates, in the chosen order")
-	t.eq(player.forms_allowed, ["bolt"], "experimental school narrows the ending")
+	t.eq(player.forms_allowed, ["bolt", "rune", "raise"], "the school lab also supports floor casts")
 	t.check(not player.earth_spring, "an experimental loadout cannot use Earth Raise")
 	t.eq(bot.symbols, bot_symbols, "bot was not edited")
 	t.eq(m.inputs[0].strokes_begun, starts, "no synthetic stroke")
@@ -103,7 +103,7 @@ func test_every_canonical_solo_and_ordered_pair_reads_as_shown() -> void:
 				var available := [first] if count == 1 or last == first else expected
 				picker._choices = expected
 				var regular: bool = first in normal and (count == 1 or last in normal)
-				t.eq(picker._forms(), forms if regular else ["bolt"], "allowed forms for " + str(expected))
+				t.eq(picker._forms(), forms if regular else ["bolt", "rune", "raise"], "allowed forms for " + str(expected))
 				pen.direction = Picker.flick(expected[-1])
 				var stroke := pen.draw({"symbols": expected, "ending": "bolt", "noise": 0.0,
 					"size": 0.23, "speed": 1.2, "comma_s": 0.55, "events": true})

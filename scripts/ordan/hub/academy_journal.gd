@@ -61,6 +61,8 @@ func key_press(key: Key) -> void:
 		choose(24)
 	elif key == KEY_M:
 		choose(33)
+	elif key == KEY_V:
+		choose(34)
 	elif key == KEY_R:
 		choose(32)
 	elif key == KEY_F3:
@@ -78,6 +80,8 @@ func choose(id: int) -> void:
 		leave(["story","garden","visitors","expert","sky","atlas","ink","moth","mirror","lecture"][id-22])
 	elif id == 33:
 		leave("seminar")
+	elif id == 34:
+		leave("wind")
 	elif id == 32 and Exam.unlocked():
 		leave("rector")
 	elif id == 21:
@@ -104,11 +108,12 @@ func _draw() -> void:
 		button([22,23,26,27,28,29,30,31][i],rect,label)
 		if i==current:
 			draw_rect(Rect2(rect.position+Vector2(0,43),Vector2(rect.size.x,2)),MINT)
-	button(33,Rect2(390,56,228,46),'M    '+Loc.t("Library masterclass"))
-	button(24,Rect2(630,56,185,46),'F6    '+Loc.t("Garden visitors"))
-	line("ORDAN    /    "+Loc.t("Class journal").to_upper(),Vector2(158,88),218,22,GOLD,true)
-	button(25,Rect2(827,56,264,46),'F7    '+Loc.t("Master trials")+"   %d/%d" % [Course.checkpoint(Course.MASTER),spans[-1].y])
-	button(21,Rect2(1103,56,135,46),'Esc    '+Loc.t("Back"))
+	line(Loc.t("Class journal").to_upper(),Vector2(158,88),145,22,GOLD,true)
+	button(33,Rect2(310,56,194,46),'M    '+Loc.t("Library masterclass"))
+	button(34,Rect2(514,56,194,46),'V    '+Loc.t("Storm masterclass"))
+	button(24,Rect2(718,56,166,46),'F6    '+Loc.t("Garden visitors"))
+	button(25,Rect2(894,56,213,46),'F7    '+Loc.t("Master trials")+"   %d/%d" % [Course.checkpoint(Course.MASTER),spans[-1].y])
+	button(21,Rect2(1117,56,121,46),'Esc    '+Loc.t("Back"))
 	draw_line(Vector2(157,122),Vector2(1237,122),Color("6d5c42"),1.0)
 	draw_line(Vector2(638,152),Vector2(638,642),SURFACE,2.0)
 	line(Loc.t("Four seals"),Vector2(158,175),445,38,PAPER,true)

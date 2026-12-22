@@ -154,6 +154,7 @@ func _identify(peer: int, d: Dictionary) -> void:
 func _public_profile(handle: String) -> Dictionary:
 	var p := store.profile(handle)
 	p.arenas = Arenas.CASUAL.duplicate()
+	p.party_arenas = Arenas.SOCIAL.duplicate()
 	p.ranked_arenas = Arenas.ranked_pool(false, evaluate_maps).duplicate()
 	p.evaluate_maps = evaluate_maps
 	p.doubles = store.doubles_profile(handle)
@@ -404,7 +405,7 @@ func _pair() -> void:
 		ids = []
 		for peer: int in seats:
 			ids.append(profiles[peer].handle)
-		var maps := Arenas.ranked_pool(doubles, evaluate_maps) if ranked else Arenas.CASUAL
+		var maps := Arenas.ranked_pool(doubles, evaluate_maps) if ranked else (Arenas.SOCIAL if party else Arenas.CASUAL)
 		arena = maps[_next[_rotation()] % maps.size()]
 	_session += 1
 	_gone.clear()

@@ -96,7 +96,8 @@ static func start(parent: Node, o: Dictionary) -> DuelMatch:
 	m.opts.party = (wants_open or bool(o.get("party", false))) and not bool(o.get("ranked", false))
 	var testing: bool = o.get("evaluate_maps") == true and o.get("mode") == "net" and o.get("ranked") == true \
 		and (o.get("dedicated") == true or o.get("replica") == true) and not o.get("cup", false)
-	if not Arenas.valid(m.opts.get("arena"), bool(o.get("ranked", false)) and not testing):
+	if not Arenas.valid(m.opts.get("arena"), bool(o.get("ranked", false)) and not testing) \
+			or ((testing or o.get("coop") == true) and m.opts.get("arena") not in Arenas.CASUAL):
 		m.opts.arena = "courtyard"
 	m.networked = String(o.get("mode", "bot")) == "net"
 	m.rector = _exam(o)

@@ -1001,6 +1001,17 @@ static func _throw(k: Knockback, f: Fighter, v: Vector3, info: Dictionary, parts
 			flight.launch = v
 
 
+## During an open-arena return the old wizard leaves the tree immediately.
+## Its fighter and debris stay valid until deferred deletion. Only a body
+## still in the physics world can take part in another follow-up step.
+static func _tracked_body(candidate: Variant) -> bool:
+	if not is_instance_valid(candidate):
+		return false
+	var f := candidate as Fighter
+	return f != null and f.is_inside_tree() and not f.is_queued_for_deletion() \
+		and is_instance_valid(f.torso) and f.torso.is_inside_tree()
+
+
 func _grips(dt: float) -> void:
 	if grips.is_empty():
 		return
@@ -1008,7 +1019,7 @@ func _grips(dt: float) -> void:
 	var up := Vector3.UP * Tuning.f("knockback.tk_float_mps")
 	for g: Dictionary in grips:
 		var fo: Variant = g.f
-		if not is_instance_valid(fo) or (fo as Fighter).torso == null or not is_instance_valid((fo as Fighter).torso):
+		if not _tracked_body(fo):
 			continue
 		var f: Fighter = fo
 		var parts: Array = g.parts
@@ -1107,7 +1118,7 @@ func _dusts(dt: float) -> void:
 	var keep := []
 	for d: Dictionary in dusts:
 		var fo: Variant = d.f
-		if not is_instance_valid(fo):
+		if not _tracked_body(fo):
 			continue
 		var f: Fighter = fo
 		d.t = float(d.t) - dt
@@ -1142,7 +1153,7 @@ func _flights(dt: float) -> void:
 	for fid in flights.keys():
 		var fl: Dictionary = flights[fid]
 		var fo: Variant = fl.f
-		if not is_instance_valid(fo) or (fo as Fighter).torso == null or not is_instance_valid((fo as Fighter).torso) or (fo as Fighter).torso.severed:
+		if not _tracked_body(fo) or (fo as Fighter).torso.severed:
 			flights.erase(fid)
 			continue
 		var f: Fighter = fo
@@ -1249,9 +1260,12 @@ func _tame_loose(f: Fighter, fl: Dictionary) -> void:
 	var tamed: Dictionary = fl.tamed
 	var c0 := f.torso.global_position
 	for ch in Chunk.all:
-		if not (ch is RigidBody3D) or not is_instance_valid(ch) or tamed.has((ch as Object).get_instance_id()):
+		if not is_instance_valid(ch) or not (ch is RigidBody3D):
 			continue
 		var b := ch as RigidBody3D
+		# Chunk.all unregisters at PREDELETE, after a parent's remove_child.
+		if tamed.has(b.get_instance_id()) or not b.is_inside_tree() or b.is_queued_for_deletion():
+			continue
 		if b.global_position.distance_to(c0) > 1.5 * f.S:
 			continue
 		tamed[b.get_instance_id()] = true
@@ -1367,7 +1381,7 @@ func _skids(dt: float) -> void:
 	var keep := []
 	for e: Dictionary in skids:
 		var fo: Variant = e.f
-		if not is_instance_valid(fo):
+		if not _tracked_body(fo):
 			continue
 		var f: Fighter = fo
 		e.t = float(e.t) - dt
@@ -1409,7 +1423,7 @@ func _guards() -> void:
 		return
 	for fid in downs.keys():
 		var fo: Variant = downs[fid]
-		if not is_instance_valid(fo) or not (fo as Fighter).alive:
+		if not _tracked_body(fo) or not (fo as Fighter).alive:
 			downs.erase(fid)
 			grip_guard.erase(fid)
 			continue

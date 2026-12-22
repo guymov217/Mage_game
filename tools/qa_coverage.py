@@ -10,7 +10,7 @@ CHAPTERS = (0, 4, 7, 11, 16, 21, 25, 30, 34)
 MODES = ("story", "trial", "expert", "visitors", "seminar", "lesson", "practice", "spell_practice", "duel", "ranked",
          "party", "teams", "open_arena", "coop", "doubles", "cup", "school_lab",
          "rector", "rector_rematch")
-ARENAS = ("courtyard", "library", "lake", "alchemy_lab", "greenhouse", "graveyard",
+ARENAS = ("courtyard", "library", "lake", "alchemy_lab", "greenhouse", "graveyard", "bell_market",
           "observatory", "atlas_hall", "ink_vault", "moth_hall", "mirror_hall", "lecture_hall", "great_hall")
 ACTIONS = ("draw", "ward", "dodge", "fizzle", "refused", "cancel", "unmatched")
 SPELLS = ("release", "echo", "backfire", "crumble")

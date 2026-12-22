@@ -20,10 +20,11 @@ static func dress(parent: Node3D, kind: String) -> Node3D:
 			"seed", "hedge": kit._garden(kind == "hedge")
 			"glass": kit._panel()
 			"tomb": kit._tomb()
+			"bell", "tower_bell": kit._market_bell(kind == "tower_bell")
 			"bones": kit._guard()
 			"sign_anchor": kit._anchor()
 			"sign_rope": kit._ropes()
-			"sign_alchemy_lab", "sign_greenhouse", "sign_graveyard": kit._sign(kind)
+			"sign_alchemy_lab", "sign_greenhouse", "sign_graveyard", "sign_bell_market": kit._sign(kind)
 			_: kit._trim(kind)
 		_models[kind] = kit._batches()
 	var model := Node3D.new()
@@ -359,6 +360,11 @@ func _trim(kind: String) -> void:
 						_box(p + offset, Vector3(0.19, 0.119, 0.068), "537751" if i % 2 else "769660",
 							0, 0, Basis(Vector3.BACK, 0.4 * cos(i * PI)))
 					_flower(p + Vector3(0, 0.14, 0.07 * s), s, "dda39c")
+				"wall_bell_market":
+					_box(p, Vector3(0.27, 0.66, 0.076), "873657")
+					for j in 3:
+						var pos := p + Vector3(0, 0.20 - j * 0.20, 0.052 * s)
+						_box(pos, Vector3(0.115, 0.115, 0.045), GOLD, 0.12, 0, Basis(Vector3.BACK, PI * 0.25))
 				"wall_graveyard":
 					var tilt := Basis(Vector3.BACK, PI / 4)
 					_box(p, Vector3(0.191, 0.191, 0.072), IRON, 0, 0, tilt)
@@ -389,6 +395,33 @@ func _ropes() -> void:
 		_box(Vector3(x, 1.30, 0), Vector3(0.133, 0.15, 0.132), "ff9b54", 0.92)
 
 
+func _market_bell(hanging: bool) -> void:
+	# Stepped, flared bronze shell. Its gold mouth and striking weight
+	# contrast with the aubergine plinth from every approach.
+	if not hanging:
+		_ring(0.10, 0.70, 0.20, IRON)
+		_ring(0.215, 0.64, 0.07, BRASS)
+		_ring(0.31, 0.48, 0.12, "692d58")
+		_ring(0.39, 0.52, 0.05, GOLD)
+	else:
+		_ring(0.65, 0.068, 0.16, IRON)
+	_ring(0.56, 0.135, 0.20, "ffd888", 1.2)
+	_ring(0.71, 0.67, 0.11, "75442f")
+	_ring(0.792, 0.69, 0.06, GOLD, 0.34)
+	for i in 9:
+		var width := 0.365 + 0.285 * pow(1.0 - i / 8.0, 2.4)
+		_ring(0.861 + i * 0.081, width, 0.081, "b56d36" if i > 1 else "d48c49")
+	for i in 8:
+		var turn := Basis(Vector3.UP, i * PI * 0.25)
+		_box(turn * Vector3(0, 1.284, 0.387), Vector3(0.133, 0.133, 0.041), "ffea9a", 0.84, 0,
+			turn * Basis(Vector3.BACK, PI * 0.25))
+	_ring(1.10, 0.494, 0.055, GOLD, 0.18)
+	_ring(1.46, 0.392, 0.063, GOLD)
+	_ring(1.58, 0.26, 0.082, BRASS)
+	_ring(1.66, 0.155, 0.082, IRON)
+	_box(Vector3(0, 1.76, 0), Vector3.ONE * 0.152, "fdb6a1", 0.83, 0.02, Basis(Vector3.FORWARD, 0.65))
+
+
 func _sign(kind: String) -> void:
 	# Two readable faces, inset woven heraldry and a different device for
 	# each arena. The plank extends to the full width of the collision face.
@@ -399,6 +432,10 @@ func _sign(kind: String) -> void:
 		field = "28634c"
 		thread = "d2fe92"
 		crest = ["...#...", "..###..", "...#...", "##.#.##", ".#####.", "...#...", "..###.."]
+	elif kind == "sign_bell_market":
+		field = "7c2647"
+		thread = "ffdd79"
+		crest = ["...#...", "..###..", ".#####.", ".#####.", ".#####.", "#######", "...#..."]
 	elif kind == "sign_graveyard":
 		field = "653555"
 		thread = "ffcde7"

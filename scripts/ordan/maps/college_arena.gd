@@ -34,7 +34,8 @@ func build(headless_: bool) -> void:
 	cam.look_at(Vector3.UP)
 	cam.current = true
 	if not headless:
-		var scene: Variant = load("res://scripts/ordan/maps/garden_views.gd").new()
+		var art := "market_views" if theme == "bell_market" else "garden_views"
+		var scene: Variant = load("res://scripts/ordan/maps/%s.gd" % art).new()
 		add_child(scene)
 		scene.dress(self, bounds, theme)
 	sound = SoundDirector.attach(self)
@@ -50,6 +51,9 @@ func _teaching_beds() -> void:
 
 
 func _duel_cover() -> void:
+	if theme == "bell_market":
+		_market()
+		return
 	for i in spawns.size():
 		var axis: Vector3 = spawns[i].position.normalized()
 		_lane(axis)
@@ -115,6 +119,35 @@ func _lane(n: Vector3) -> void:
 			relics.place("tomb", flank, yaw + 0.28)
 			relics.place("tomb", edge - t * 2.1, yaw - 0.35)
 			add_wood_screen(n * (_radius + 0.4) + t * 3.8, yaw + PI / 2.0)
+
+
+## A clear spoke for every starting pad. The doors to the next two
+## spokes are offset, so the long lane and the covered route cross.
+## All sectors turn together, including the adjacent seats of a team.
+func _market() -> void:
+	var half_step := PI / spawns.size()
+	var belfry := 7.85 if open_arena else maxf(4.65, _radius * 0.45)
+	var gallery := 15.64 if open_arena else maxf(8.0, _radius + 1.1)
+	for marker: Marker3D in spawns:
+		var n := marker.position.normalized()
+		var t := Vector3(-n.z, 0, n.x)
+		var side := n * cos(half_step) + t * sin(half_step)
+		var yaw := atan2(n.x, n.z)
+		var gate := atan2(side.x, side.z)
+		# One chime at the head of each cross street. No spawn is
+		# inside the warning radius, even when all are armed together.
+		relics.place("bell", side * belfry, gate)
+		relics.hang(side * gallery, gate, theme)
+		add_wood_screen(n * (_radius - 1.9) + t * 2.85, yaw + 0.55)
+		relics.place("seed", n * (_radius - 0.3) - t * 2.46, yaw - 0.42)
+		if open_arena:
+			# A second, lower circuit lets a returning player cross the
+			# exposed stretch in two dashes. The centre remains open.
+			_wall(n * 12.25 - t * 2.7, yaw - 0.44)
+			relics.place("flask", n * 12.9 + t * 2.45, yaw)
+		else:
+			_wall(n * (_radius + 2.75) - t * 3.1, yaw - 0.42)
+			relics.place("flask", side * (gallery + 2.95), gate)
 
 
 func _inner(n: Vector3) -> void:

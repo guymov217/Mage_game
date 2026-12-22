@@ -35,6 +35,8 @@ static var _templates := {}        # symbol -> template points (unit box, y down
 
 var fx: SpellFx
 var school := "fire"
+var carving := ""
+var payload := ""
 var P: Dictionary = {}
 var C := Vector3.ZERO
 var basis := Basis.IDENTITY
@@ -75,11 +77,19 @@ var _trip_at: Variant = null       # the foot that tripped it (world), the warni
 func _init(owner: SpellFx) -> void:
 	fx = owner
 	school = fx.school
+	carving = String(fx.get_meta("spell_school", school))
+	payload = String(fx.get_meta("ground_payload", ""))
+	if not RuneSigil.Ground.valid(carving, payload):
+		carving = school
+		payload = ""
 	_seed = VfxSeed.of(fx.id, "rune")
 	P = params(fx.size)
 	# The burst art is authored at medium scale. TK's ground rings and
 	# every aiming guide instead measure the actual school's trigger.
-	P["trigger_R"] = RuneSigil.radius(school, fx.size)
+	P["trigger_R"] = RuneSigil.radius(carving, fx.size)
+	var trial_radius := float(fx.get_meta("ground_radius", -1.0))
+	if trial_radius > 0.0 and (not carving in RuneSigil.SCHOOLS or not payload.is_empty()):
+		P.trigger_R = trial_radius
 	if school == "telekinesis":
 		P.R = P.trigger_R
 	var fr: Dictionary = VfxData.dict("vfx.form.rune.frames")
@@ -91,7 +101,7 @@ func _init(owner: SpellFx) -> void:
 	flat = flat.normalized() if flat.length() > 0.001 else Vector3.FORWARD
 	basis = SpellFx._basis_fwd(flat)
 	C = Vector3(fx.to.x, fx.director.floor_y, fx.to.z)
-	cells = glyph(school, fx.size)
+	cells = glyph(carving, fx.size)
 	if fx.has_meta("rune_feet"):
 		feet_fn = fx.get_meta("rune_feet")
 	for ph: String in ["preview", "carve", "wait", "burst", "after"]:
@@ -331,7 +341,7 @@ static func paint(sc: String, size: int, kind: String) -> Array:
 	var N := int(p.n) * px
 	var alb := Image.create(N, N, false, Image.FORMAT_RGBA8)
 	alb.fill(Color.TRANSPARENT)
-	var emi := Image.create(N, N, false, Image.FORMAT_RGB8)
+	var emi := Image.create(N, N, false, Image.FORMAT_RGBA8)
 	emi.fill(Color.BLACK)
 	var pal := VfxPalette.get_default()
 	var gr: Dictionary = dict("rune.groove")
@@ -663,7 +673,7 @@ func _strike() -> void:
 	fx.director.feel.impact_near(int(st.trauma_class), fx.director.eye_pos().distance_to(C))
 	# (the sigil lives under the decal pool's node, as the glyph decal did: it outlasts the effect by its scar)
 	sigil = RuneSigil.new()
-	sigil.setup(school, fx.size, _seed, -1.0, fx.variant == "perfect", fx.charge, fx.director.low_graphics)
+	sigil.setup(carving, fx.size, _seed, float(P.trigger_R), fx.variant == "perfect", fx.charge, fx.director.low_graphics, payload)
 	sigil.wait_life = float(expire_f - carved_f) / FPS
 	sigil.transform = Transform3D(basis, C)
 	fx.director.decals.add_child(sigil)

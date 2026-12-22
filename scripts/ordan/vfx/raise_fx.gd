@@ -52,6 +52,9 @@ var peak_lights := 0
 var cpu_us_max := 0                # measured: the most CPU time one frame's rebuild of the disc and column took (us)
 var _col: VoxelShape = null
 var _disc: VoxelShape = null
+const Ground := preload("res://scripts/ordan/vfx/ground_signature.gd")
+var relief: Ground
+var _relief_step := -1
 var _key := ""
 var _disc_key := ""
 var _pit: PitFloor = null
@@ -82,6 +85,10 @@ func setup(d: VfxDirector, id_: int, o: Dictionary) -> void:
 	super.setup(d, id_, oo)
 	name = "RaiseFx_%d" % id
 	reversed = bool(o.get("reversed", false))
+	var primary := String(o.get("spell_school", ""))
+	var secondary := String(o.get("ground_payload", ""))
+	if not reversed and Ground.valid(primary, secondary):
+		relief = Ground.new(primary, secondary)
 	floor_nodes = o.get("floor_nodes", [])
 	sh = RaiseData.school(school)
 	if school == "blades":
@@ -171,6 +178,12 @@ func _strike() -> void:
 	_disc.name = "Disc"
 	_disc.position = at
 	add_child(_disc)
+	if has_meta("party_spring"):
+		relief = null  # Keep the spring's own timing and launch cue.
+	if relief != null:
+		for mm: MultiMesh in [_disc.multimesh, _disc.light.multimesh]:
+			mm.instance_count = Ground.CAP
+			mm.visible_instance_count = 0
 	var pit: Dictionary = RaiseData.dict("raise.pit")
 	floor_cols = PitFloor.floor_colors(floor_nodes, at, radius * 1.2, (pit.floor_fallback as Array).map(func(c: String) -> Color: return Color.html(c)))
 	_spawn("surface.floor", "disc_chips", at + Vector3.UP * 0.02, Vector3.UP, mult * 0.5, "")
@@ -379,6 +392,9 @@ func _update_disc(ff: float) -> void:
 	var shrink := 1.0
 	if ff >= float(hold_end_f):
 		shrink = 1.0 - clampf((ff - float(hold_end_f)) / float(end_done_f - hold_end_f), 0.0, 1.0)
+	if relief != null:
+		_footing(ff, u, shrink)
+		return
 	# (the Pit: once the floor goes down, nothing of the disc is drawn over the hole)
 	var hole := radius + v if reversed and ff >= float(rise_f) else 0.0
 	var key := "%d|%.2f|%.2f" % [n, shrink, hole]
@@ -389,6 +405,35 @@ func _update_disc(ff: float) -> void:
 	if ff >= float(hold_end_f):
 		e *= shrink
 	_disc.set_fade(1.0, e * dim)
+
+
+## The outer footing rises at the live column radius. It never obscures
+## the open pit. Two fixed buffers replace rebuilding its disc mesh.
+func _footing(ff: float, u: float, shrink: float) -> void:
+	var step := floori(ff) if u < 1.0 or shrink < 1.0 else floori(ff * 0.25)
+	if step != _relief_step:
+		_relief_step = step
+		_disc.matter_count = 0
+		_disc.light_count = 0
+		var reach := radius * smoothstep(0.0, 0.8, u)
+		relief.draw(_footing_block, reach, size, ff / FPS, u * shrink, 0.0, 0.0, 1.0, true, director.low_graphics)
+		_disc.multimesh.visible_instance_count = _disc.matter_count
+		_disc.light.multimesh.visible_instance_count = _disc.light_count
+		_disc.count = _disc.matter_count + _disc.light_count
+	_disc.set_fade(1.0, dim * shrink)
+
+
+func _footing_block(p: Vector3, axis: Basis, c: Color, e: float) -> void:
+	var lit := e > 0.0
+	var mm := _disc.light.multimesh if lit else _disc.multimesh
+	var index := _disc.light_count if lit else _disc.matter_count
+	mm.set_instance_transform(index, Transform3D(axis, p))
+	mm.set_instance_color(index, c)
+	mm.set_instance_custom_data(index, Color(e, 0.0 if lit else 1.0, 0.4, 0.0))
+	if lit:
+		_disc.light_count += 1
+	else:
+		_disc.matter_count += 1
 
 
 func _update_column(ff: float) -> void:

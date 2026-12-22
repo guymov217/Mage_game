@@ -797,7 +797,11 @@ func enter_course(restart := false, review := -1, path := "") -> void:
 	input.release_controls()
 	theme.fade_out(Tuning.f("hub.fade_s"))
 	const Courses = preload("res://scripts/ordan/hub/academy_course.gd")
-	var course: Courses = load("res://scripts/ordan/hub/library_seminar.gd").new() if path=="seminar" else Courses.new()
+	var course: Courses
+	match path:
+		"seminar": course = load("res://scripts/ordan/hub/library_seminar.gd").new()
+		"wind": course = load("res://scripts/ordan/hub/sky_seminar.gd").new()
+		_: course = Courses.new()
 	add_child(course)
 	course.prepare(headless,restart,review,path)
 	await ui.cover(course.destination(), Tuning.f("hub.fade_s"))
@@ -890,7 +894,7 @@ func _leave_class(action: String, target: int) -> void:
 				ui.add_child(class_guide)
 			class_guide.call("follow",target)
 		"trial": enter_course(false,target)
-		"story", "garden", "sky", "atlas", "ink", "moth", "mirror", "lecture", "visitors", "expert", "seminar": enter_course(false,-1,action)
+		"story", "garden", "sky", "atlas", "ink", "moth", "mirror", "lecture", "visitors", "expert", "seminar", "wind": enter_course(false,-1,action)
 		"rector": exam_board()
 		"journal": open_class()
 

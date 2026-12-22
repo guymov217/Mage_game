@@ -78,6 +78,23 @@ void fragment() {
 		inlay = vec3(0.19,0.267,0.164);
 		seal = band(radius,2.75,0.084,aa)*0.66 + band(radius,3.04,0.02,aa);
 		roughness = mix(0.72,0.28,smoothstep(0.5,0.76,wear+edge*0.16));
+	} else if (hall == 3) {
+		// A worn eight-point rug woven into dark turquoise and plum tiles.
+		// Read the wide market roads from the double border at their feet.
+		vec2 d = abs(p);
+		vec2 diag = abs(vec2(p.x + p.y, p.x - p.y)) * 0.70710678;
+		float star = min(max(d.x,d.y),max(diag.x,diag.y));
+		float trim_distance = min(min(d.x,d.y),min(diag.x,diag.y));
+		float textile = 1.0 - smoothstep(2.46-aa,2.46+aa,star);
+		base = mix(vec3(0.039,0.071,0.088),vec3(0.122,0.145,0.167),stone*0.55+wear*0.45);
+		base = mix(base,vec3(0.164,0.049,0.087)*(0.71+wear*0.32),textile);
+		inlay = vec3(0.47,0.288,0.092);
+		seal = band(star,2.45,0.049,aa) + band(star,2.26,0.023,aa);
+		seal += band(star,1.15,0.031,aa) + band(radius,0.82,0.017,aa);
+		seal += band(trim_distance,0.5,0.027,aa) * smoothstep(1.4,1.8,radius)
+				* (1.0-smoothstep(2.13,2.22,star));
+		rim += band(border,2.15,0.024,aa);
+		roughness = 0.63;
 	} else {
 		// Rain-darkened stone. The last row gives way to moss.
 		base = mix(vec3(0.048,0.064,0.080), vec3(0.125,0.153,0.169),stone*0.44+wear*0.56);

@@ -3,7 +3,7 @@ extends Node3D
 ## small table in each pose, so missing a frame cannot lose a hedge or trap.
 enum { READY, ACTIVE, SPENT, GROWN }
 const WORLD := VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE
-const SIZES := {"seed": Vector3(2.6, 0.7, 0.85), "hedge": Vector3(2.6, 2.4, 0.85),
+const SIZES := {"bell": Vector3(1.45, 1.85, 1.45), "seed": Vector3(2.6, 0.7, 0.85), "hedge": Vector3(2.6, 2.4, 0.85),
 	"glass": Vector3(3, 0.18, 3), "tomb": Vector3(1.5, 1.9, 0.65),
 	"oil": Vector3(1.26, 1.3, 1.26), "acid": Vector3(1.26, 1.3, 1.26), "flask": Vector3(0.96, 1.3, 0.96)}
 const PULSE = preload("res://scripts/duel/party_rules.gd")
@@ -38,7 +38,7 @@ func _duration(kind: String) -> float:
 	match kind:
 		"flask": return Tuning.f("relics.fuse_s")
 		"glass": return sqrt(2.0 * Tuning.f("relics.roof_m") / float(ProjectSettings.get_setting("physics/3d/default_gravity")))
-		"tomb": return Tuning.f("relics.guard_s")
+		"tomb", "bell": return Tuning.f("relics.guard_s")
 		"seed": return Tuning.f("relics.grow_s")
 	return Tuning.f("relics.spill_s")
 
@@ -66,7 +66,7 @@ func place(kind: String, foot: Vector3, yaw: float) -> void:
 		"acid", "oil": radius = Tuning.f("relics.spill_m")
 		"flask": radius = Tuning.f("relics.flask_m")
 		"glass": radius = Tuning.f("relics.shards_m")
-		"tomb": radius = Tuning.f("relics.guard_m")
+		"tomb", "bell": radius = Tuning.f("relics.guard_m")
 	var p := {"kind": kind, "body": body, "shape": shape, "foot": foot, "radius": radius, "view": null,
 		"state": READY, "due": 0.0, "tick": 0.0, "owner": -1, "duration": _duration(kind)}
 	props.append(p)
@@ -118,6 +118,13 @@ func _stage(p: Dictionary, state: int, due: float, owner: int) -> void:
 		p.shape.position.y = box.size.y * 0.5
 	if p.view != null:
 		p.view.change(state, old)
+	if type == "bell":
+		# Use our own voice budget. A local perfect-cast cue must still play.
+		if is_instance_valid(_court.sound) and (state == ACTIVE or (state == SPENT and old == ACTIVE)):
+			var chime := _court.sound.play("world.market_bell", p.body.position + Vector3.UP, "Market") as AudioStreamPlayer3D
+			if chime:
+				chime.pitch_scale = 0.50 if state == ACTIVE else 0.67
+		return
 	if state != READY and is_instance_valid(_court.sound):
 		var cue := "ward.crack" if type in ["glass", "flask"] else "world.column_crack"
 		_court.sound.play(cue, p.body.position, "ArenaRelic")
@@ -146,7 +153,7 @@ func contact(body: Object, school: String, slot: int, temperature := NAN) -> boo
 	if state == SPENT:
 		return false
 	if state != READY:
-		if p.kind == "flask" and water:
+		if p.kind in ["flask", "bell"] and water:
 			_stage(p, READY, 0, -1)
 		elif p.kind == "seed" and heat:
 			_spend(p)
@@ -162,6 +169,8 @@ func contact(body: Object, school: String, slot: int, temperature := NAN) -> boo
 				if water: return false
 			"flask":
 				if water: return false
+			"bell":
+				if water or school.is_empty(): return false
 			"seed":
 				if school not in ["water", "nature"]: return false
 			"glass":
@@ -321,13 +330,13 @@ func _strike(p: Dictionary) -> void:
 	var school := "fire"
 	match p.kind:
 		"glass": school = "blades"
-		"tomb": school = "air"
+		"tomb", "bell": school = "air"
 		"acid": school = "alchemy"
 	var victims := []
 	for slot in _match.score.size():
 		if _match.is_out(slot) or PULSE.shielded(_match, slot):
 			continue
-		if p.kind == "tomb" and (slot == p.owner or _match.same_team(slot, p.owner)):
+		if p.kind in ["tomb", "bell"] and (slot == p.owner or _match.same_team(slot, p.owner)):
 			continue
 		var f := _match.wizard(slot).f
 		if not f.alive or not is_instance_valid(f.torso) or DuelDodge.passing(f):
@@ -342,7 +351,11 @@ func _strike(p: Dictionary) -> void:
 		if reach <= 0.0 or not _clear(p, origin, pos) or DuelWard.area_take(f, origin, reach, 1, school):
 			continue
 		var axis := delta.normalized() if not delta.is_zero_approx() else Vector3.UP
-		if p.kind == "tomb":
+		if p.kind == "bell":
+			# Launch above cover and drift away. No HitEvent or forced knockdown.
+			var lift := (Vector3.UP + axis.slide(Vector3.UP) * 0.55).normalized()
+			PULSE._push(f, lift * Tuning.f("relics.guard_mps") * sqrt(reach))
+		elif p.kind == "tomb":
 			PULSE._push(f, (axis + Vector3.UP * 0.8) * Tuning.f("relics.guard_mps") * sqrt(reach))
 		else:
 			var ev := HitEvent.new()

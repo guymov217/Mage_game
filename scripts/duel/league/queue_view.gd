@@ -261,10 +261,12 @@ func _eligible() -> bool:
 	return _profile.get("eligible", false) == true
 
 
-func _arena_names(is_ranked: bool) -> String:
+func _arena_names(is_ranked: bool, social := false) -> String:
 	var ids: Variant = _profile.get("arenas", [])
 	if is_ranked:
 		ids = _profile.get("ranked_arenas", ids)
+	elif social:
+		ids = _profile.get("party_arenas", ids)
 	var names := PackedStringArray()
 	for id in DraftView.known_arenas(ids):
 		names.append(DraftView.arena_title(id))
@@ -281,13 +283,14 @@ func _rotation(y: int, names: String) -> bool:
 func _door_arenas(id: String, x: int, names: String) -> void:
 	# Keep whole arena names together and measure each row independently.
 	var pool := names.split("  ·  ")
-	var split := ceili(pool.size() * 0.5) if pool.size() > 3 else pool.size()
-	var first := " · ".join(pool.slice(0, split))
-	var last := " · ".join(pool.slice(split))
-	var label := _text(id, first + ("\n" + last if not last.is_empty() else ""), x, 658, COLUMN, 60, 20, SOFT)
+	var split := mini(3, ceili(pool.size() * 0.5)) if pool.size() > 3 else maxi(1, pool.size())
+	var rows := PackedStringArray()
+	for i in range(0, pool.size(), split):
+		rows.append(" · ".join(pool.slice(i, i + split)))
+	var label := _text(id, "\n".join(rows), x, 658, COLUMN, 76 if rows.size() > 2 else 60, 20, SOFT)
 	var face := HubFonts.face(false)
-	var px := HubFonts.size_for(20)
-	for row: String in [first, last]:
+	var px := mini(HubFonts.size_for(20), 17) if rows.size() > 2 else HubFonts.size_for(20)
+	for row: String in rows:
 		while px > 14 and face.get_string_size(row, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > COLUMN - 4:
 			px -= 1
 	label.add_theme_font_size_override("font_size", px)
@@ -354,8 +357,9 @@ func show_lobby(profile: Dictionary) -> void:
 	_button("Party", "[3]     " + Loc.t("Find opponent"), PARTY_X, 596, 370, _join_party)
 	var casual_maps := _arena_names(false)
 	var ranked_maps := _arena_names(true)
+	var social_maps := _arena_names(false, true)
 	var listed := false
-	if casual_maps == ranked_maps:
+	if casual_maps == ranked_maps and casual_maps == social_maps:
 		listed = _rotation(733, casual_maps)
 	else:
 		_door_arenas("CasualArenas", CASUAL_X, casual_maps)
@@ -364,7 +368,7 @@ func show_lobby(profile: Dictionary) -> void:
 			_text("PairArena", "2 × 2    " + DraftView.arena_title("library"), RANKED_X, 690, COLUMN, 28, 19, SOFT)
 		else:
 			_door_arenas("RankedArenas", RANKED_X, ranked_maps)
-		_door_arenas("PartyArenas", PARTY_X, casual_maps)
+		_door_arenas("PartyArenas", PARTY_X, social_maps)
 	var weekend: Dictionary = profile.get("weekend", {})
 	if int(weekend.get("points", 0)) > 0 or weekend.get("champion", false):
 		_text("CupPoints", Loc.t("Tournament points") + "    " + str(weekend.get("points", 0)), 1262, 742, 472, 38, 22, SOFT)
@@ -394,7 +398,7 @@ func show_queue(is_ranked: bool, position: int, games: int = -1, party := false,
 	_party = party
 	_doubles = doubles
 	_begin("queue")
-	var pool: String = _arena_names(ranked)
+	var pool: String = _arena_names(ranked, party)
 	if doubles:
 		var names := PackedStringArray()
 		for id: String in DuelMatch.Arenas.ranked_pool(true, _profile.get("evaluate_maps") == true):

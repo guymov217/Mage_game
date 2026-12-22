@@ -144,7 +144,12 @@ func _begin(start: Vector3) -> void:
 	var key: String = row.id
 	var cfg: Dictionary = _profiles[key]
 	var first := start + Vector3.RIGHT * float(cfg.distance)
-	if activity == "visitors":
+	if activity == "wind_harp":
+		mystery = load("res://scripts/ordan/hub/sky_instruments.gd").new()
+		add_child(mystery)
+		mystery.start(self)
+		first = mystery.focus()
+	elif activity == "visitors":
 		visitors = load("res://scripts/creatures/garden_visitors.gd").new()
 		add_child(visitors)
 		visitors.start(self)

@@ -88,7 +88,9 @@ func _apply() -> void:
 func _forms() -> Array:
 	for symbol: String in _choices:
 		if not GlyphBank.school_entry(symbol).get("mvp", false):
-			return ["bolt"]
+			# Only the solo lab owns these additional floor casts.
+			# The same pair can be drawn in either order.
+			return ["bolt", "rune", "raise"]
 	return Tuning.arr("duel.forms").duplicate()
 
 
@@ -277,7 +279,10 @@ func _draw_page() -> void:
 		how = Loc.t("Release the %s mouse button. Aim and click. Hit the mark with a Bolt.") % hand
 	if _choices.size() == 2:
 		hint = Loc.t("Keep holding. Pause for more than %.1f s, then draw the second glyph from the same point.") % Tuning.f("casting.comma_pause_s")
-	var ending := Loc.t("Bolt only") if _forms() == ["bolt"] else Loc.t("Bolt")
+	var ending := Loc.t("Bolt")
+	var academy := _forms().has("raise")
+	if academy:
+		_text(_page, Loc.t("Flick down for a Rune or up for a Raise. Aim at the floor and click."), Vector2(245, 838), 900, 22, GOLD)
 	if _choices == ["square"]:
 		ending = Loc.t("Raise")
 		hint = Loc.t("Hold the %s mouse button. Draw a square clockwise, flick up and release.") % hand
@@ -290,7 +295,7 @@ func _draw_page() -> void:
 	elif _choices == ["triangle"]:
 		hint = Loc.t("Draw a triangle, then a wide flat loop below it. Release to orbit ice shards.")
 		how = Loc.t("Bolt") + "    " + how
-	var y := 822 if _choices == ["square"] else 779
+	var y := 822 if _choices == ["square"] else (766 if academy else 779)
 	_text(_page, hint, Vector2(245, y), 900, 23, MINT)
 	_text(_page, how, Vector2(245, y + 32), 900, 23, PAPER)
 	_text(_page, ending, Vector2(96, 828), 150, 22, MINT)

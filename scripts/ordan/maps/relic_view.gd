@@ -4,7 +4,7 @@ extends Node3D
 const Models = preload("res://scripts/ordan/maps/relic_models.gd")
 const COUNT := 48
 const COLORS := {"acid":"bcf043", "oil":"ff9d27", "flask":"ff5038",
-	"glass":"8bf4ff", "tomb":"67ffd2", "seed":"96ed70"}
+	"glass":"8bf4ff", "bell":"ffce55", "tomb":"67ffd2", "seed":"96ed70"}
 var active := false
 var kind := ""
 var radius := 0.0
@@ -127,9 +127,9 @@ func setup(id: String, reach: float) -> void:
 
 
 func change(state: int, old: int) -> void:
-	active = state == 1 or (state == 2 and old == 1 and kind in ["flask", "tomb", "glass"])
+	active = state == 1 or (state == 2 and old == 1 and kind in ["flask", "tomb", "glass", "bell"])
 	_effect.visible = active
-	_base.visible = state == 0 or (state == 1 and kind in ["seed", "flask"])
+	_base.visible = state == 0 or (state == 1 and kind in ["seed", "flask", "bell"])
 	if _other != null:
 		_other.visible = state in [1, 3]
 		if state == 3:
@@ -173,6 +173,11 @@ func update_effect(state: int, left: float, duration: float) -> void:
 				step = Vector3(0.45, 0.03, 0.066)
 				pos.y = 0.10 + (0.45 + k * 2.1) * rise
 				size = Vector3(0.17, 0.033, 0.29)
+			elif kind == "bell":
+				# Gold splinters leap up and a white-hot crest chases them out.
+				step = Vector3(0.16, 0.42 + k * 0.64, 0.09)
+				pos.y = 0.44 + (6.0 + 5.0 * k) * rise
+				size = Vector3(0.12, 0.21, 0.085)
 			elif kind == "tomb":
 				step = Vector3(0.10, 0.9 * k + 0.16, 0.10)
 				pos.y = 0.12 + (4.0 + k * 6.0) * rise
@@ -183,6 +188,15 @@ func update_effect(state: int, left: float, duration: float) -> void:
 				size *= 2.8
 			size *= 1.0 - t
 			step *= 1.0 - t
+		elif kind == "bell":
+			# Fixed teeth mark the safe edge. Four rising arpeggios
+			# gather around the bell as the server's deadline approaches.
+			step = Vector3(0.11, 0.11 + (0.14 if i % 3 else 0.36) * pulse, 0.09)
+			var beat := fposmod(2.0 * t + (i % 12) / 12.0, 1.0)
+			pos = dir * (0.93 + (radius - 1.0) * (1.0 - t) * (1.0 - beat))
+			pos.y = 0.12 + beat * (1.15 + t * 1.31)
+			size = Vector3(0.064, 0.14 + 0.23 * beat, 0.066)
+			spin = Basis(Vector3.UP, -a) * Basis(Vector3.BACK, 0.53)
 		elif kind == "seed":
 			# The hedge is a box in local space, with no circular damage zone.
 			mark = Vector3(2.6 * (k - 0.5), 0, 0.41 if i % 2 else -0.41)

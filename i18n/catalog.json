@@ -2169,5 +2169,167 @@
  ],
  "Three lanterns lit!": [
   "scripts/ordan/hub/yard_relay.gd"
+ ],
+ "Ink scrolls": [
+  "scripts/ordan/book/ink_scrolls.gd"
+ ],
+ "Hold the %s mouse button and copy the glyph in one stroke.": [
+  "scripts/ordan/book/ink_scrolls.gd"
+ ],
+ "Complete this chapter to open its scrolls.": [
+  "scripts/ordan/book/ink_scrolls.gd"
+ ],
+ "Counter glyph": [
+  "scripts/ordan/book/ink_scrolls.gd"
+ ],
+ "Wake the rubble": [
+  "scripts/ordan/book/ink_scrolls.gd"
+ ],
+ "Lift a falling rival": [
+  "scripts/ordan/book/ink_scrolls.gd"
+ ],
+ "A rising shock wave": [
+  "scripts/ordan/book/ink_scrolls.gd"
+ ],
+ "Stop a sprint": [
+  "scripts/ordan/book/ink_scrolls.gd"
+ ],
+ "Heal the caster": [
+  "scripts/ordan/book/ink_scrolls.gd"
+ ],
+ "Turn water to frost": [
+  "scripts/ordan/book/ink_scrolls.gd"
+ ],
+ "Charge wet limbs": [
+  "scripts/ordan/book/ink_scrolls.gd"
+ ],
+ "Pin feet down": [
+  "scripts/ordan/book/ink_scrolls.gd"
+ ],
+ "Turn motion sideways": [
+  "scripts/ordan/book/ink_scrolls.gd"
+ ],
+ "A sideways pounce": [
+  "scripts/ordan/book/ink_scrolls.gd"
+ ],
+ "Lift small limbs": [
+  "scripts/ordan/book/ink_scrolls.gd"
+ ],
+ "Pull loose metal": [
+  "scripts/ordan/book/ink_scrolls.gd"
+ ],
+ "Pull harder when hurt": [
+  "scripts/ordan/book/ink_scrolls.gd"
+ ],
+ "Raise scattered bones": [
+  "scripts/ordan/book/ink_scrolls.gd"
+ ],
+ "Vanish from sight": [
+  "scripts/ordan/book/ink_scrolls.gd"
+ ],
+ "Dispel a decoy": [
+  "scripts/ordan/book/ink_scrolls.gd"
+ ],
+ "Leave a false target": [
+  "scripts/ordan/book/ink_scrolls.gd"
+ ],
+ "Read a rival’s aim": [
+  "scripts/ordan/book/ink_scrolls.gd"
+ ],
+ "Undo momentum": [
+  "scripts/ordan/book/ink_scrolls.gd"
+ ],
+ "A forward shove": [
+  "scripts/ordan/book/ink_scrolls.gd"
+ ],
+ "Six possible effects": [
+  "scripts/ordan/book/ink_scrolls.gd"
+ ],
+ "Bell Market": [
+  "scripts/duel/duel_arenas.gd"
+ ],
+ "Strike bells to launch rivals. Water silences them.": [
+  "scripts/duel/duel_arenas.gd"
+ ],
+ "Storm masterclass": [
+  "scripts/ordan/hub/sky_seminar.gd"
+ ],
+ "Wind harp": [
+  "scripts/ordan/hub/sky_seminar.gd"
+ ],
+ "Storm signal": [
+  "scripts/ordan/hub/sky_seminar.gd"
+ ],
+ "Lio lost his kite. Tune the harps to find it.": [
+  "scripts/ordan/hub/sky_seminar.gd"
+ ],
+ "The mirrors stole its call. Make the chimes answer.": [
+  "scripts/ordan/hub/sky_seminar.gd"
+ ],
+ "The cloud swallowed the kite. Wait for its eye to open.": [
+  "scripts/ordan/hub/sky_seminar.gd"
+ ],
+ "Lio catches the kite. Its tail still crackles.": [
+  "scripts/ordan/hub/sky_seminar.gd"
+ ],
+ "Stand on the footprints and face the harp.": [
+  "scripts/ordan/hub/sky_seminar.gd"
+ ],
+ "Spin the vane with an Air Burst.": [
+  "scripts/ordan/hub/sky_seminar.gd"
+ ],
+ "Fire an Ice Bolt when the hand points to gold.": [
+  "scripts/ordan/hub/sky_seminar.gd"
+ ],
+ "Repeat the lit chimes in order with Lightning Bolts.": [
+  "scripts/ordan/hub/sky_seminar.gd"
+ ],
+ "Listen again. Repeat just this phrase.": [
+  "scripts/ordan/hub/sky_seminar.gd"
+ ],
+ "Raise your Ward or step out of the wind!": [
+  "scripts/ordan/hub/sky_seminar.gd"
+ ],
+ "Flick down for a Rune or up for a Raise. Aim at the floor and click.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Achievements": [
+  "scripts/ordan/book/academy_awards.gd"
+ ],
+ "Paired spells": [
+  "scripts/ordan/book/academy_awards.gd"
+ ],
+ "Bestiary": [
+  "scripts/ordan/book/academy_awards.gd"
+ ],
+ "Chapters": [
+  "scripts/ordan/book/academy_awards.gd"
+ ],
+ "In progress": [
+  "scripts/ordan/book/academy_awards.gd"
+ ],
+ "Finish the first lesson in the lab.": [
+  "scripts/ordan/book/academy_awards.gd"
+ ],
+ "Earn the Fire, Earth, Water and Air seals.": [
+  "scripts/ordan/book/academy_awards.gd"
+ ],
+ "Discover five different spells.": [
+  "scripts/ordan/book/academy_awards.gd"
+ ],
+ "Discover a spell with two different schools.": [
+  "scripts/ordan/book/academy_awards.gd"
+ ],
+ "Decipher every ink scroll in the spellbook.": [
+  "scripts/ordan/book/academy_awards.gd"
+ ],
+ "Collect every creature entry in the bestiary.": [
+  "scripts/ordan/book/academy_awards.gd"
+ ],
+ "Complete all eight story chapters.": [
+  "scripts/ordan/book/academy_awards.gd"
+ ],
+ "Finish the story and defeat the Rector in the Academy trials.": [
+  "scripts/ordan/book/academy_awards.gd"
  ]
 }

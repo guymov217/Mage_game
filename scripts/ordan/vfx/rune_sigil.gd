@@ -23,6 +23,8 @@ extends Node3D
 
 const SHADER := "res://art/shaders/vfx/rune_sigil.gdshader"
 const SHADER_ADD := "res://art/shaders/vfx/rune_sigil_add.gdshader"
+const Ground := preload("res://scripts/ordan/vfx/ground_signature.gd")
+# The seven individually illustrated plates keep their existing material.
 const SCHOOLS := ["fire", "water", "earth", "air", "ice", "telekinesis", "blades"]
 const RUNES := "res://data/runes.json"
 const BAND := 1
@@ -74,6 +76,7 @@ var holes: Array = []
 var wait_life := -1.0               # the rune's own wait (s); the breath quickens over its last rune.look.last_s
 var _step := -1
 var _cap := 0
+var relief: Ground
 var _nm := 0
 var _ne := 0
 var _drain := 0.0
@@ -95,6 +98,8 @@ static func pal_col(sc: String, role: String, pal: VfxPalette = null) -> Color:
 		var steel := d("blades_palette")
 		if steel.has(role):
 			return Color.html(String(steel[role]))
+	if sc not in SCHOOLS and sc in Ground.COLORS:
+		return Color(Ground.COLORS[sc][1 if role == "core" else 0])
 	return pal.color(sc, role)
 
 
@@ -131,6 +136,9 @@ static func look() -> Dictionary:
 ## The sigil's cells for a school and size: the textures (alb, emi, dat, far, scar albedo and glow), the raised relief, the
 ## script's cells (the crescendo samples them), the cells by layer (tests), the grid. Built once per (school, size, variant).
 static func model(sc: String, sz: int, variant := 0) -> Dictionary:
+	# One cached plate per academy school and size, shared by every payload.
+	if sc not in SCHOOLS:
+		variant = 0
 	var key := "%s|%d|%d" % [sc, sz, variant]
 	if _models.has(key):
 		return _models[key]
@@ -151,11 +159,33 @@ static func model(sc: String, sz: int, variant := 0) -> Dictionary:
 			_tk(cv)
 		"blades":
 			_blades(cv)
+		_:
+			_academy(cv)
 	if sc in ["fire", "water", "air", "ice"]:
 		_focal(cv)
 	var m := cv.finish()
 	_models[key] = m
 	return m
+
+
+## The school symbol is the same stroke the player learnt. The engraved
+## nibs point inward for traps that drag, out for expulsive strikes.
+static func _academy(cv: Canvas) -> void:
+	var body := pal_col(cv.sc, "body")
+	var edge := pal_col(cv.sc, "core")
+	_band(cv, _k(body.lerp(edge, 0.45), cv.rank("band")), _k(edge, cv.rank("script")))
+	var inward := cv.sc in ["lightning", "metal", "shadow", "gravity", "nature", "space", "blood"]
+	var n := 4 + 2 * cv.size
+	var outer := cv.bi - 0.75
+	var inner := lerpf(cv.fr, outer, 0.37)
+	for i in n:
+		var a := float(i) * 360.0 / float(n)
+		var r0 := outer if inward else inner
+		var r1 := inner if inward else outer
+		var tip := PackedVector2Array([_pt(a-10.0, r0), _pt(a, r1), _pt(a+10.0, r0)])
+		cv.stroke(tip, float(cv.cut), float(cv.inl), GEOM, cv.dep, _k(body, cv.rank("geometry")),
+			_k(edge, cv.rank("geometry")), 0.33, 0.67, -1.0, -1.0, true)
+	_focal(cv)
 
 
 ## The focal glyph (layer 3): the school's symbol as drawn (data/glyphs.json templates[0]), the deepest cut, a `core` spine
@@ -787,6 +817,10 @@ class Canvas:
 		var B := RuneSigil.d("band")
 		cell = float((VfxData.arr("vfx.voxel_m"))[int(G.cell)])
 		R = RuneSigil.radius(sc, size)
+		# Cap the texture build on first cast, including over three metres.
+		# Only texel density changes. Rc * cell remains the trigger radius.
+		if sc not in RuneSigil.SCHOOLS:
+			cell = maxf(cell, R / (35.0 + 10.0 * size))
 		Rc = R / cell
 		half = int(ceil(Rc * float(G.outer_k)))
 		n = 2 * half + 1
@@ -838,6 +872,8 @@ class Canvas:
 		}
 		var frs: Array = F.get(sc, F.fire)
 		var sd := RuneSigil.SCHOOLS.find(sc) * 97 + 13
+		if sc not in RuneSigil.SCHOOLS:
+			sd = posmod(sc.hash(), 1024)
 		var nl := int(RuneSigil.d("band").letters)
 		for k in nl:
 			var a := int(RuneSigil._h(sd, k, 1) * float(frs.size())) % frs.size()
@@ -1043,7 +1079,7 @@ class Canvas:
 		var em := Image.create(n, n, false, Image.FORMAT_RGBA8)
 		var dat := Image.create(n, n, false, Image.FORMAT_RGBA8)
 		var salb := Image.create(n, n, false, Image.FORMAT_RGBA8)
-		var semi := Image.create(n, n, false, Image.FORMAT_RGB8)
+		var semi := Image.create(n, n, false, Image.FORMAT_RGBA8)
 		var down := int(RuneSigil.d("far").down)
 		var nf := int(ceil(float(n) / float(down)))
 		var farb := PackedColorArray()
@@ -1193,7 +1229,7 @@ static func textures(m: Dictionary) -> Dictionary:
 # ------------------------------------------------------------------------------------------------ the node
 
 ## Makes the sigil's nodes for `sc` at `sz` (its trigger radius `R_` if given, else the rune's own), seeded by `seed_`.
-func setup(sc: String, sz: int, seed_ := 0, R_ := -1.0, perfect_ := false, charge_ := 1.0, low_ := false) -> void:
+func setup(sc: String, sz: int, seed_ := 0, R_ := -1.0, perfect_ := false, charge_ := 1.0, low_ := false, secondary := "") -> void:
 	school = sc
 	size = clampi(sz, 0, 2)
 	seed = seed_
@@ -1203,6 +1239,10 @@ func setup(sc: String, sz: int, seed_ := 0, R_ := -1.0, perfect_ := false, charg
 	name = "RuneSigil_" + sc
 	M = model(sc, size, absi(seed) % 2)
 	R = float(M.R)
+	if Ground.valid(sc, secondary) and (sc not in SCHOOLS or not secondary.is_empty()):
+		relief = Ground.new(sc, secondary)
+		if R_ > 0.0:
+			R = R_
 	var tx := textures(M)
 	if _sh == null:
 		_sh = load(SHADER)
@@ -1220,7 +1260,7 @@ func setup(sc: String, sz: int, seed_ := 0, R_ := -1.0, perfect_ := false, charg
 	plate = MeshInstance3D.new()
 	plate.name = "Plate"
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(float(M.extent_m), float(M.extent_m))
+	pm.size = Vector2.ONE * float(M.extent_m) * (R / float(M.R))
 	plate.mesh = pm
 	plate.material_override = mat
 	plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1235,7 +1275,7 @@ func setup(sc: String, sz: int, seed_ := 0, R_ := -1.0, perfect_ := false, charg
 	for mm: MultiMesh in [vox.multimesh, vox.light.multimesh]:
 		mm.instance_count = _cap
 		mm.visible_instance_count = 0
-	if school == "telekinesis":
+	if school == "telekinesis" and relief == null:
 		ring = MeshInstance3D.new()
 		ring.name = "FloatRing"
 		ring.mesh = _ring_mesh(M)
@@ -1280,8 +1320,8 @@ func _bind(m: ShaderMaterial, tx: Dictionary) -> void:
 	m.set_shader_parameter("t_far", tx.far)
 	m.set_shader_parameter("t_salb", tx.salb)
 	m.set_shader_parameter("t_semi", tx.semi)
-	m.set_shader_parameter("extent_m", float(M.extent_m))
-	m.set_shader_parameter("cell_m", float(M.cell))
+	m.set_shader_parameter("extent_m", float(M.extent_m) * (R / float(M.R)))
+	m.set_shader_parameter("cell_m", float(M.cell) * (R / float(M.R)))
 
 
 func _chase_static() -> void:
@@ -1606,6 +1646,16 @@ func _fill() -> void:
 	var bursting := phase == "burst"
 	var scar := phase == "scar" or phase == "expire"
 	var pal := VfxPalette.get_default()
+	# The plate retains the caster's glyph. The paired figures take the
+	# place of borrowed matter and travel with the warning pivot.
+	if relief != null:
+		if phase in ["wait", "warn", "carve", "burst"]:
+			var flight := clampf(burst_f / float(d("crescendo").frames), 0.0, 1.0) if bursting else 0.0
+			var age := wait_t + clock if phase == "warn" or bursting else t
+			relief.draw(_relief_block, R, size, age, 1.0 if bursting else arrive, maxf(warn, 0.0),
+				flight, dim, false, low or far)
+		_commit()
+		return
 	# the raised relief (with its per-school arrival, flinch, crescendo and scar)
 	var raised: Array = M.raised
 	var n_r := raised.size()
@@ -1735,6 +1785,11 @@ func _fill() -> void:
 	if bursting:
 		_letters()
 	_commit()
+
+
+func _relief_block(p: Vector3, axis: Basis, c: Color, e: float) -> void:
+	if not _in_hole(p):
+		_write(p, axis, c, e, 1.0, 0.4)
 
 
 func _ice_step(angle: float) -> float:

@@ -5,6 +5,9 @@ signal closed
 signal practice(first_lesson: bool)
 
 const Book = preload("res://scripts/ordan/book/grimoire.gd")
+const Scrolls := preload("res://scripts/ordan/book/ink_scrolls.gd")
+const Awards := preload("res://scripts/ordan/book/academy_awards.gd")
+const AwardInk := preload("res://scripts/ordan/book/award_ink.gd")
 const SIZE := Vector2(1440, 800)
 const INK := Color("212d38")
 const TEAL := Color("195354")
@@ -17,6 +20,9 @@ const PAGE := 5
 const Exam = preload("res://scripts/ordan/hub/exam_board.gd")
 const Course = preload("res://scripts/ordan/hub/academy_course.gd")
 var _show_seal := false
+var _medals: Array[Dictionary] = []
+var _medal := -1
+var _return_page: Callable
 
 var rows := []
 var active := 0
@@ -65,6 +71,7 @@ func _reload() -> void:
 
 
 func _select(index: int) -> void:
+	_medal = -1
 	_show_seal = false
 	active = clampi(index, 0, rows.size() - 1)
 	for child in sheet.get_children():
@@ -74,7 +81,8 @@ func _select(index: int) -> void:
 	glyphs.clear()
 	var row: Dictionary = rows[active]
 	var first := floori(float(active) / PAGE) * PAGE
-	_label(Loc.t("The Spellbook"), 74, 42, 574, 68, 46, INK, true)
+	_label(Loc.t("The Spellbook"), 74, 42, 332, 68, 38, INK, true)
+	_button(Loc.t("Ink scrolls"), 416, 55, 172, 44, _open_scrolls, true)
 	var signed := Exam.graduated()
 	_label(Loc.t("First lesson") if primer else Loc.t("Field notes"), 74, 113, 306 if signed else 574, 38, 26, RUST)
 	if signed:
@@ -98,11 +106,12 @@ func _select(index: int) -> void:
 			_label(Loc.t(STATE[r.state]), 500, y + 9, 136, 33, 20, RUST)
 		_ink(r, Vector2(112, y + 40), 47)
 	if rows.size() > PAGE:
-		var prev := _button(Loc.t("Previous"), 77, 693, 143, 49, _select.bind(first - PAGE))
+		var prev := _button(Loc.t("Previous"), 67, 693, 116, 49, _select.bind(first - PAGE))
 		prev.disabled = first == 0
-		var nex := _button(Loc.t("Next"), 493, 693, 143, 49, _select.bind(first + PAGE))
+		var nex := _button(Loc.t("Next"), 293, 693, 116, 49, _select.bind(first + PAGE))
 		nex.disabled = first + PAGE >= rows.size()
-	_label("%d   /   %d" % [active + 1, rows.size()], 235, 698, 246, 39, 23, RUST)
+	_label("%d / %d" % [active + 1, rows.size()], 187, 693, 102, 49, 23, RUST)
+	_award_button(_select.bind(active))
 	var heading := Loc.t(String(row.subject).capitalize()) if primer else Book.title(row)
 	_label(heading, 788, 45, 584, 62, 42 if heading.length() < 21 else 29, INK, primer)
 	_label(Loc.t("Start at the red dot") if primer else _formula(row), 793, 111, 574, 42, 26, RUST)
@@ -118,6 +127,127 @@ func _select(index: int) -> void:
 
 
 
+func _award_button(back: Callable) -> void:
+	# The same footer slot on a primer, a full book, a scroll or a seal.
+	var tab := _button(Loc.t("Achievements"),420,693,229,49,_open_awards.bind(back),true)
+	tab.set_meta("medals",true)
+
+
+func _open_awards(back: Callable) -> void:
+	_return_page = back
+	_medals = Awards.snapshot()
+	var first := 0
+	for i in _medals.size():
+		if _medals[i].earned:
+			first = i
+			break
+	_award_page(first)
+
+
+func _back_from_awards() -> void:
+	if not _return_page.is_valid():
+		return
+	_return_page.call()
+	for child in sheet.get_children():
+		if child is Button and child.visible and child.has_meta("medals"):
+			child.grab_focus()
+			break
+
+
+func _award_page(index: int) -> void:
+	_medal = index
+	_show_seal = false
+	for child in sheet.get_children():
+		child.hide()
+		child.queue_free()
+	edit = null
+	glyphs.clear()
+	var count := 0
+	_label(Loc.t("Achievements"),75,51,355,69,39,INK,true)
+	for i in _medals.size():
+		var item: Dictionary = _medals[i]
+		count += int(item.earned)
+		var y := 160+62*i
+		var b := _button("",70,y,579,54,_award_page.bind(i),false,i==index)
+		b.set_meta("medal",i)
+		b.tooltip_text = item.title
+		_label(item.title,144,y,365,54,24,INK,false,false)
+		_label("%d / %d" % [item.count,item.total],520,y,108,54,22,TEAL if item.earned else RUST)
+		if i==index:
+			b.grab_focus()
+	_label("%d / %d" % [count,_medals.size()],441,59,139,55,29,TEAL,true)
+	var selected_row: Dictionary = _medals[index]
+	_label(selected_row.title,788,54,584,61,40,INK,true)
+	_label(Loc.t("Completed") if selected_row.earned else Loc.t("In progress"),790,117,580,39,24,TEAL if selected_row.earned else RUST)
+	_label(selected_row.task,804,501,552,103,26,INK,false,true,true)
+	_label("%d   /   %d" % [selected_row.count,selected_row.total],802,607,556,50,30,TEAL,true)
+	_button(Loc.t("Close the book")+"   [B]",790,693,260,50,closed.emit)
+	_button(Loc.t("Back"),1071,693,295,50,_back_from_awards,true)
+	sheet.queue_redraw()
+
+
+func _open_scrolls() -> void:
+	var next := Scrolls.next_page()
+	_scroll_page(next.x, next.y)
+
+
+func _scroll_page(chapter: int, slot: int, retry := false) -> void:
+	_medal = -1
+	_show_seal = false
+	for child in sheet.get_children():
+		child.hide()
+		child.queue_free()
+	edit = null
+	glyphs.clear()
+	var known := Scrolls.record()
+	_label(Loc.t("Ink scrolls"), 79, 49, 550, 61, 42, INK, true)
+	_label(Loc.t("Academy trials") + "    ·    %d / 21" % known.size(), 79, 115, 550, 36, 24, TEAL)
+	for i in Scrolls.PAGES.size():
+		var y := 169 + i * 61
+		var earned := Scrolls.earned(i)
+		var count := 0
+		for id: String in Scrolls.PAGES[i]:
+			if known.has(id):
+				count += 1
+		var total := "%d / %d" % [count, Scrolls.PAGES[i].size()] if earned else "—"
+		_button("", 70, y, 579, 53, _scroll_page.bind(i, 0), false, i == chapter)
+		_label("%02d" % (i+1), 84, y, 45, 53, 22, RUST, true)
+		_label(Loc.t(Course.TITLES[i]), 143, y, 385, 53, 24, INK, false, false)
+		_label(total, 536, y, 99, 53, 23, TEAL)
+	var group: Array = Scrolls.PAGES[chapter]
+	if Scrolls.earned(chapter):
+		var id: String = group[slot]
+		var caption := Loc.t(id.capitalize()) if known.has(id) else Loc.t("Chapter %d") % (chapter + 1)
+		_label(caption, 788, 49, 584, 62, 40, INK, true)
+		_label(Loc.t(Scrolls.CLUES[id]), 793, 109, 574, 43, 26, TEAL)
+		var pad := Scrolls.new()
+		_place(pad, 787, 154, 586, 336)
+		pad.prepare(id)
+		pad.finished.connect(func(ok: bool) -> void: _scroll_page(chapter, slot, not ok))
+		var hand := Loc.t("right") if pad.pen == MOUSE_BUTTON_RIGHT else Loc.t("left")
+		var help := Loc.t("Hold the %s mouse button and copy the glyph in one stroke.") % hand
+		if retry:
+			help = Loc.t("Try again") + "   ·   " + help
+		elif known.has(id):
+			help = Loc.t("Completed") + "    ·    " + Loc.t("Counter glyph") + "    " + Loc.t(String(Grammar.school(id).counter).capitalize())
+		_label(help, 803, 491, 554, 87, 23, RUST, false, true, true)
+		for j in group.size():
+			var symbol: String = group[j]
+			var name_tag := Loc.t(symbol.capitalize()) if known.has(symbol) else "?"
+			_button("%02d    %s" % [j+1, name_tag], 1080 - 94 * group.size() + 188*j, 600, 181, 51,
+					_scroll_page.bind(chapter,j), j == slot)
+	else:
+		_label(Loc.t("Chapter %d") % (chapter+1), 797, 55, 566, 64, 39, INK, true)
+		_label(Loc.t(Course.TITLES[chapter]), 798, 120, 564, 42, 24, TEAL)
+		_label("%d / %d" % [Course.bookmark(chapter), Course.pages(chapter)], 935, 270, 290, 100, 52, RUST, true)
+		_label(Loc.t("Complete this chapter to open its scrolls."), 803, 492, 554, 85, 25, INK, false, true, true)
+		_label("F4    ·    " + Loc.t("Class journal"), 796, 598, 568, 54, 25, TEAL)
+	_award_button(_scroll_page.bind(chapter, slot, retry))
+	_button(Loc.t("Close the book") + "   [B]", 790, 693, 260, 50, closed.emit)
+	_button(Loc.t("The Spellbook"), 1071, 693, 295, 50, _select.bind(active), true)
+	sheet.queue_redraw()
+
+
 func _primer_cue(row: Dictionary) -> String:
 	var settings: Variant = Save.get_value("settings",{})
 	var hand := Loc.t("right") if settings is Dictionary and settings.get("swap_buttons")==true else Loc.t("left")
@@ -131,6 +261,7 @@ func _primer_cue(row: Dictionary) -> String:
 func _seal_page() -> void:
 	if not Exam.graduated():
 		return
+	_medal = -1
 	_show_seal = true
 	for child in sheet.get_children():
 		child.hide()
@@ -144,7 +275,8 @@ func _seal_page() -> void:
 		_label("%02d" % (i+1),86,y,50,42,21,RUST,true)
 		_label(Loc.t(Course.TITLES[i]),150,y,399,42,24,INK,false,false)
 		_label("%d / %d" % [Course.bookmark(i),Course.pages(i)],550,y,85,42,21,TEAL)
-	_label(Loc.t("Completed"),83,667,555,48,24,RUST,true)
+	_label(Loc.t("Completed"),83,693,303,48,24,RUST,true)
+	_award_button(_seal_page)
 	_label(Loc.t("The Great Hall"),788,65,584,68,39,INK,true)
 	_label(Loc.t("The last page is yours. The Rector awaits your next challenge."),805,513,550,90,23,TEAL,false,true,true)
 	_label("F4    ·    R       "+Loc.t("Academy Rector"),792,611,576,46,25,RUST)
@@ -334,6 +466,8 @@ func _paint() -> void:
 			_star(centre + v * 144, 12)
 	if _show_seal:
 		_seal_ink(centre)
+	elif _medal>=0:
+		AwardInk.paint(sheet,centre,_medals,_medal)
 	for g: Array in glyphs:
 		var pts: PackedVector2Array = g[0]
 		var width := 7.0 if g[2] else 3.7

@@ -1092,6 +1092,12 @@
    "db_jitter": 1.5,
    "loop": false
   },
+  "world.market_bell": {
+   "doc": "Bell Market. An octave-low warning and a deep chime at lift. Independent of perfect-cast voice limits.",
+   "files": ["sfx/cast_perfect_bell_1.wav", "sfx/cast_perfect_bell_2.wav"],
+   "bus": "SFX", "space": "3d", "db": -1.5, "ref_m": 5.0, "max_m": 27.0,
+   "max_instances": 4, "cooldown_s": 0.12, "pitch_jitter": 0.0, "db_jitter": 0.0, "status": "ready", "loop": false
+  },
   "world.column_crack": {
    "doc": "a stone/marble prop takes a blow (Breakable.hit)",
    "files": [

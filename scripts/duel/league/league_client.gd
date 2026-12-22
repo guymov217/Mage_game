@@ -318,6 +318,7 @@ func _message(kind: String, data: Variant, sender: int) -> void:
 					or data.session <= _session or not data.get("seat") is int or data.seat < 0 or data.seat >= players:
 				return
 			if not _same_mode(data) or not Arenas.valid(data.get("arena"), ranked and not evaluate_maps) or (_private_room() and data.arena != arena) \
+					or (not party and data.arena not in Arenas.CASUAL) \
 					or (doubles and data.arena not in Arenas.ranked_pool(true, evaluate_maps)) \
 					or ((_private_room() and (teams or open_arena or coop)) and data.seat != _waiting_seat):
 				_fail("Server unavailable")

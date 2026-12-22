@@ -41,11 +41,13 @@ static func arena_title(id: String) -> String:
 		"alchemy_lab": return Loc.t("Alchemy Lab")
 		"greenhouse": return Loc.t("Greenhouse")
 		"graveyard": return Loc.t("Founders' Graveyard")
+		"bell_market": return Loc.t("Bell Market")
 	return ""
 
 
 static func arena_hint(id: String) -> String:
 	match id:
+		"bell_market": return Loc.t("Strike bells to launch rivals. Water silences them.")
 		"library": return Loc.t("Hide behind the shelves. Press Shift to dodge across an aisle.")
 		"lake": return Loc.t("Take cover behind pillars. Press Shift while moving to dodge.")
 		"alchemy_lab": return Loc.t("Shoot flasks from cover. Ignite oil or spill acid.")

@@ -252,22 +252,25 @@ goto Play
 echo.
 echo    1  Frozen Lake       2  Great Library
 echo    3  Alchemy Lab       4  Greenhouse        5  Founders' Graveyard
+echo    6  Bell Market
 call :ArenaTips
-choice /C 12345 /N /M "Choose a group arena   "
+choice /C 123456 /N /M "Choose a group arena   "
 set "PICK=%ERRORLEVEL%"
 if "%PICK%"=="1" set "ORDAN_GROUP_MAP=lake"
 if "%PICK%"=="2" set "ORDAN_GROUP_MAP=library"
 if "%PICK%"=="3" set "ORDAN_GROUP_MAP=alchemy_lab"
 if "%PICK%"=="4" set "ORDAN_GROUP_MAP=greenhouse"
 if "%PICK%"=="5" set "ORDAN_GROUP_MAP=graveyard"
+if "%PICK%"=="6" set "ORDAN_GROUP_MAP=bell_market"
 if %PICK% lss 1 exit /b 1
-if %PICK% gtr 5 exit /b 1
+if %PICK% gtr 6 exit /b 1
 exit /b 0
 :ArenaTips
 echo.
 echo    Lab         Hit flasks from cover. Ignite oil or spill acid.
 echo    Greenhouse  Water grows cover. Fire burns it. Earth breaks the glass above.
 echo    Graveyard   Fog hides distant trails. Hit graves to wake the dead.
+if not defined ORDAN_COOP echo    Market      Strike bells to launch rivals. Water silences them.
 echo.
 exit /b 0
 :SchoolLab
@@ -285,8 +288,14 @@ goto Play
 echo.
 echo    1  Academy Courtyard   2  Great Library    3  Frozen Lake
 echo    4  Alchemy Lab         5  Greenhouse       6  Founders' Graveyard
+if not defined ORDAN_COOP echo    7  Bell Market
 call :ArenaTips
+if defined ORDAN_COOP goto StandardPool
+choice /C 1234567 /N /M "Choose an arena   "
+goto ArenaChosen
+:StandardPool
 choice /C 123456 /N /M "Choose an arena   "
+:ArenaChosen
 set "PICK=%ERRORLEVEL%"
 if "%PICK%"=="1" set "ORDAN_GROUP_MAP=courtyard"
 if "%PICK%"=="2" set "ORDAN_GROUP_MAP=library"
@@ -294,8 +303,9 @@ if "%PICK%"=="3" set "ORDAN_GROUP_MAP=lake"
 if "%PICK%"=="4" set "ORDAN_GROUP_MAP=alchemy_lab"
 if "%PICK%"=="5" set "ORDAN_GROUP_MAP=greenhouse"
 if "%PICK%"=="6" set "ORDAN_GROUP_MAP=graveyard"
+if "%PICK%"=="7" set "ORDAN_GROUP_MAP=bell_market"
 if %PICK% lss 1 exit /b 1
-if %PICK% gtr 6 exit /b 1
+if %PICK% gtr 7 exit /b 1
 exit /b 0
 :Evaluation
 echo    EVALUATION ONLY - ratings are separate from the regular league.

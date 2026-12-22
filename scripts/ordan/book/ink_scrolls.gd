@@ -1,0 +1,182 @@
+extends Control
+## Academy only. These are pen exercises, never battle casts or spell unlocks.
+const Course := preload("res://scripts/ordan/hub/academy_course.gd")
+const SAVE := "academy_ink_v2_scrolls"
+const PAGES := [
+	["animation", "levitation", "sound"], ["nature", "life", "alchemy"],
+	["lightning", "gravity", "space"], ["beasts", "size", "metal"],
+	["blood", "necromancy", "shadow"], ["light", "illusion"],
+	["psychic", "time"], ["arcane", "chaos"]
+]
+const CLUES := {
+	"animation": "Wake the rubble", "levitation": "Lift a falling rival", "sound": "A rising shock wave",
+	"nature": "Stop a sprint", "life": "Heal the caster", "alchemy": "Turn water to frost",
+	"lightning": "Charge wet limbs", "gravity": "Pin feet down", "space": "Turn motion sideways",
+	"beasts": "A sideways pounce", "size": "Lift small limbs", "metal": "Pull loose metal",
+	"blood": "Pull harder when hurt", "necromancy": "Raise scattered bones", "shadow": "Vanish from sight",
+	"light": "Dispel a decoy", "illusion": "Leave a false target", "psychic": "Read a rival’s aim",
+	"time": "Undo momentum", "arcane": "A forward shove", "chaos": "Six possible effects"
+}
+const INK := Color("233446")
+const RUST := Color("853927")
+const BRASS := Color("a9814d")
+const TEAL := Color("195354")
+const PAPER := Color("f0e2bf")
+signal finished(ok: bool)
+var scope := ""
+var pen := MOUSE_BUTTON_LEFT
+var line := PackedVector2Array()
+var stencil := PackedVector2Array()
+var color := TEAL
+var clock := 0.0
+var active := false
+var decoded := false
+var failed := false
+
+
+static func earned(chapter: int) -> bool:
+	return chapter >= 0 and chapter < PAGES.size() and Course.bookmark(chapter) == Course.pages(chapter)
+
+
+static func record() -> Dictionary:
+	var written: Variant = Save.get_value(SAVE, {})
+	var valid := {}
+	if written is Dictionary:
+		for chapter in PAGES.size():
+			if earned(chapter):
+				for id: String in PAGES[chapter]:
+					if is_same(written.get(id), true):
+						valid[id] = true
+	return valid
+
+
+static func next_page() -> Vector2i:
+	var known := record()
+	var last := 0
+	for chapter in PAGES.size():
+		if earned(chapter):
+			last = chapter
+			for slot in PAGES[chapter].size():
+				if not known.has(PAGES[chapter][slot]):
+					return Vector2i(chapter, slot)
+	return Vector2i(last, 0)
+
+
+static func pattern(id: String) -> PackedVector2Array:
+	if not CLUES.has(id):
+		return PackedVector2Array()
+	return GlyphBank.canonical_path(Grammar.school(id).symbol)
+
+
+## Both strokes are sampled by distance. Only shape, orientation and stroke order
+## count, so a large freehand copy works exactly like tracing the ink guide.
+static func _unit(points: PackedVector2Array) -> PackedVector2Array:
+	var rect := Rect2(points[0], Vector2.ZERO)
+	for p in points:
+		if not p.is_finite():
+			return PackedVector2Array()
+		rect = rect.expand(p)
+	var span := maxf(rect.size.x, rect.size.y)
+	if span < 0.001 or not is_finite(span):
+		return PackedVector2Array()
+	var norm := PackedVector2Array()
+	for p in points:
+		norm.append((p - rect.get_center()) / span)
+	return QPointRecognizer.resample(norm, 48)
+
+
+static func matches(id: String, points: PackedVector2Array) -> bool:
+	if points.size() < 3 or points.size() > 4096 or not CLUES.has(id):
+		return false
+	var source := _unit(pattern(id))
+	var copy := _unit(points)
+	if source.size() != 48 or copy.size() != 48:
+		return false
+	var error := 0.0
+	for i in source.size():
+		var d := source[i].distance_to(copy[i])
+		if d > 0.4:
+			return false
+		error += d
+	return error / source.size() <= 0.145
+
+
+static func decipher(id: String, points: PackedVector2Array) -> bool:
+	if not matches(id, points):
+		return false
+	for chapter in PAGES.size():
+		if id in PAGES[chapter] and earned(chapter):
+			var known := record()
+			if not known.has(id):
+				known[id] = true
+				Save.set_value(SAVE, known)
+			return true
+	return false
+
+
+func prepare(id: String) -> void:
+	scope = id
+	decoded = record().has(id)
+	var prefs: Variant = Save.get_value("settings", {})
+	if prefs is Dictionary and prefs.get("swap_buttons") == true:
+		pen = MOUSE_BUTTON_RIGHT
+	set_process(not (prefs is Dictionary and prefs.get("camera_motion") in ["reduced", "off"]))
+	color = GlyphBank.color_of(Grammar.school(id).symbol).lerp(INK, 0.50)
+	mouse_default_cursor_shape = CURSOR_CROSS
+	for p in _unit(pattern(id)):
+		stencil.append(size * 0.5 + p * 190.0)
+
+
+func _gui_input(ev: InputEvent) -> void:
+	if ev is InputEventMouseButton and ev.button_index == pen:
+		if ev.pressed:
+			active = true
+			failed = false
+			line = PackedVector2Array([ev.position])
+		elif active:
+			active = false
+			_append(ev.position)
+			failed = not decipher(scope, line)
+			decoded = decoded or not failed
+			finished.emit(not failed)
+		queue_redraw()
+		accept_event()
+	elif ev is InputEventMouseMotion and active:
+		_append(ev.position)
+		queue_redraw()
+		accept_event()
+
+
+func _append(p: Vector2) -> void:
+	if not p.is_finite() or line[-1].distance_squared_to(p) < 1.0:
+		return
+	if line.size() >= 4096:
+		line = QPointRecognizer.resample(line, 512)
+	line.append(p)
+
+
+func _process(dt: float) -> void:
+	if visible and not active and not decoded:
+		clock = fmod(clock + dt, 3.5)
+		queue_redraw()
+
+
+func _draw() -> void:
+	if stencil.size() < 2:
+		return
+	var c := size * 0.5
+	if decoded:
+		for i in 12:
+			var v := Vector2.from_angle(i * TAU / 12)
+			draw_line(c + v * 113, c + v * 126, BRASS, 2.0, true)
+		draw_circle(c + Vector2(105, 97), 21, RUST)
+		draw_polyline([c + Vector2(95, 97), c + Vector2(102, 105), c + Vector2(116, 89)], PAPER, 3.5, true)
+	draw_polyline(stencil, color if decoded else Color(INK, 0.25), 7.0, true)
+	if not decoded and not active:
+		var n := clampi(2 + int(clock / 2.8 * 46), 2, 48) if is_processing() else 11
+		draw_polyline(stencil.slice(0, n), color, 6.0, true)
+		draw_circle(stencil[n-1], 5, BRASS)
+	draw_circle(stencil[0], 10, PAPER)
+	draw_circle(stencil[0], 7, RUST)
+	if line.size() > 1 and (active or failed):
+		draw_polyline(line, Color(RUST, 0.58) if failed else TEAL, 4.0, true)

@@ -327,3 +327,10 @@ test_mouse_sensitivity
 test_trial_chain
 test_trial_signature
 test_yard_relay
+test_ink_scrolls
+test_ground_signature
+test_bell_market
+test_sky_seminar
+test_school_floor
+test_ink_balance
+test_academy_awards

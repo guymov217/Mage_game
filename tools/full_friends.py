@@ -222,7 +222,7 @@ def run_group(project, exe, output, players, arena, estimate, report, wait_secon
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--clients", type=int, choices=(4, 6, 8), nargs="+", default=[4])
-    parser.add_argument("--arena", choices=("lake", "library", "greenhouse", "alchemy_lab", "graveyard"), default="lake")
+    parser.add_argument("--arena", choices=("lake", "library", "greenhouse", "alchemy_lab", "graveyard", "bell_market"), default="lake")
     parser.add_argument("--logs", type=Path, help="existing parent directory for a new report folder")
     parser.add_argument("--wait", type=int, default=0, help="wait up to N seconds for stable memory before boot")
     args = parser.parse_args()

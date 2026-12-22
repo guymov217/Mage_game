@@ -224,12 +224,14 @@ def main():
     parser.add_argument("--open", action="store_true", help="respawning free-for-all with --friends 4 through 8")
     parser.add_argument("--lean", type=int, nargs="?", const=2, metavar="N", help="use N full clients in --open (default 2)")
     parser.add_argument("--teams", action="store_true", help="play 2v2 or 3v3 with --friends 4 or 6")
-    parser.add_argument("--arena", choices=("courtyard", "lake", "library", "alchemy_lab", "greenhouse", "graveyard"), default="lake", help="friends room map")
+    parser.add_argument("--arena", choices=("courtyard", "lake", "library", "alchemy_lab", "greenhouse", "graveyard", "bell_market"), default="lake", help="friends room map")
     args = parser.parse_args()
     if not 1024 <= args.port < 65536:
         parser.error("--port must be between 1024 and 65535")
     if args.coop and (args.friends not in (2, 3, 4) or args.teams or args.open):
         parser.error("--coop requires --friends 2 through 4 without --teams or --open")
+    if args.coop and args.arena == "bell_market":
+        parser.error("Bell Market requires a party or team room")
     if not args.coop and (args.friends == 2 or args.arena == "courtyard"):
         parser.error("two private seats and the courtyard require --coop")
     if args.teams and args.friends not in (4, 6):

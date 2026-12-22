@@ -38,6 +38,7 @@ var _core_mat: ShaderMaterial
 var _halo_mat: ShaderMaterial
 var _ink_mat: ShaderMaterial
 var _wizard: Wizard
+var _has_source := false
 var _offset := Vector3.ZERO      # the glyph's centre from his trunk at the lock (it walks with him while drawn)
 var _min_step := 1.5
 var _line_dirty := false
@@ -119,6 +120,7 @@ static func start(w: Wizard, lock: Vector3, stroke: Stroke) -> WandTrace:
 
 func begin(w: Wizard, lock: Vector3, stroke: Stroke) -> void:
 	_wizard = w
+	_has_source = true
 	lock_point = lock
 	crosshair = stroke.crosshair
 	m_per_px = Tuning.f("trace.size_m_per_screen_h") / stroke.screen_height()
@@ -144,7 +146,7 @@ func begin(w: Wizard, lock: Vector3, stroke: Stroke) -> void:
 
 
 func _trunk() -> Vector3:
-	if _wizard != null and is_instance_valid(_wizard) and _wizard.f != null and _wizard.f.torso != null:
+	if is_instance_valid(_wizard) and is_instance_valid(_wizard.f) and is_instance_valid(_wizard.f.torso) and _wizard.f.torso.is_inside_tree():
 		return _wizard.f.torso.global_position
 	return global_position
 
@@ -159,7 +161,8 @@ func _face_view() -> void:
 	# must still evaluate its own sightline and distance independently.
 	var room := get_parent() as Courtyard
 	if room != null and is_instance_valid(core) and ((room.relics != null and room.relics.fog > 0.0) or room.has_node("PartyMagic")):
-		var show_ink := not eye is MagisterCam or room.can_read_trace(eye.wizard, _wizard)
+		var show_ink: bool = not eye is MagisterCam or (is_instance_valid(eye.wizard) and eye.wizard.is_inside_tree() \
+				and is_instance_valid(_wizard) and _wizard.is_inside_tree() and room.can_read_trace(eye.wizard, _wizard))
 		core.visible = show_ink
 		halo.visible = show_ink
 		sparks.visible = show_ink
@@ -363,6 +366,12 @@ func _shrink_step(dt: float) -> void:
 
 
 func _process(dt: float) -> void:
+	# A trace belongs to the courtyard, so it can outlive its caster during
+	# a respawn. Never show the retired wizard's ink to a spectator.
+	if _has_source and (not is_instance_valid(_wizard) or not _wizard.is_inside_tree() or _wizard.is_queued_for_deletion()):
+		hide()
+		queue_free()
+		return
 	_face_view()
 	# Finish the final batch even when the button came up in the same
 	# frame. A released or shrinking line no longer recentres.

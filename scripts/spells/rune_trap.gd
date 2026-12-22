@@ -88,7 +88,7 @@ var _lips: Array = []             ## {f, t}: bodies the rune moved, followed for
 var _puddle: Dictionary = {}      ## water: {t, T, slick: {fid: Fighter}}
 var _spikes: Array = []           ## earth: the standing spikes (Breakables)
 var _spikes_t := -1.0
-var _placeholder: Node3D = null   ## the old flat ring and glyph: only the academy schools that have no sigil yet
+var _placeholder: Node3D = null   ## fallback for an unknown school outside the gallery
 var _sigil: RuneSigil = null      ## the carved sigil (docs/style/rune_sigils.md) where no RuneFx draws one (the blades, a trap alone)
 var _sigil_beat := "wait"         ## the trap state the sigil last followed
 var _crater_at: Variant = null    ## where the blow that put it out cratered the floor (world)
@@ -350,6 +350,11 @@ func attach_fx(spell_fx: Object) -> void:
 		return
 	fx.set_meta("rune_auto", false)
 	fx.set("on_impact", on_fx_burst)
+	# A ledge can pull the carved mark back from the reticle. Use the
+	# accepted floor point for both the dive and the existing cast replica.
+	if fx is SpellFx and fx.rune != null:
+		fx.to = global_position
+		fx.rune.C = global_position
 
 
 ## The burst's look takes the hold the victim got (ice: the root's frames; telekinesis: the grip's rise, the hang, its height).
@@ -1667,15 +1672,14 @@ static func look() -> Dictionary:
 	return Tuning.value("rune.look")
 
 
-## The rune's floor mark: the carved sigil for the 7 MVP schools (its RuneFx's, or the trap's own where no RuneFx plays:
-## the blades always), the old flat ring and glyph for the academy schools that have no sigil yet.
+## Standalone traps use the same carved plate and relief as a RuneFx.
 func _make_look() -> void:
 	if not is_inside_tree() or state == "expired":
 		return
 	var fx_sigil := fx != null and is_instance_valid(fx) and fx.get("rune") != null
 	if fx_sigil:
 		return
-	if not school in RuneSigil.SCHOOLS:
+	if school not in RuneSigil.Ground.COLORS:
 		_make_placeholder()
 		return
 	_sigil = RuneSigil.new()

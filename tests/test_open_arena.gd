@@ -49,6 +49,8 @@ func test_body_camera_shield_and_clock_survive_returns() -> void:
 	pen.press(pen.wand_hand())
 	t.check(pen.drawing and not w.f.untouchable and m.protected_until[7] == 0.0, "drawing spends protection")
 	pen.cancel("button")
+	# Keep uncommitted ink alive beyond the return delay.
+	var trace := WandTrace.start(w, w.tip() + Vector3.FORWARD * 8, Stroke.new())
 	m.credit(7, 7)
 	w.f.die("bleed")
 	await Kit.steps(self, 2)
@@ -57,6 +59,7 @@ func test_body_camera_shield_and_clock_survive_returns() -> void:
 	await Kit.steps(self, 5)
 	m.clock = m.protected_until[7] - 0.01
 	await Kit.steps(self, 6)
+	t.check(not is_instance_valid(trace), "the courtyard drops the old caster's in-progress ink")
 	t.check(m.life[7] == 2 and not m.wizard(7).f.untouchable and m.round_i == 1, "expiry and second return")
 	t.check(not Kit.cut(m.wizard(7).f).is_empty(), "the new body takes damage after expiry")
 	await Kit.close(self, m)
@@ -135,4 +138,51 @@ func test_offline_seven_bots_and_local_control_after_death() -> void:
 		if m.casters[6].events.size() > before:
 			break
 	t.check(m.casters[6].events.size() > before, "respawned bot draws and attacks again")
+	await Kit.close(self, m)
+
+
+## The old wizard and all its children are still valid for the rest of
+## this step. The next wizard's flight scans the shared debris list now.
+func test_return_during_another_wizards_flight_skips_retired_chunks() -> void:
+	var opts := ROOM.duplicate()
+	opts.merge({"arena":"alchemy_lab", "players":6, "seed":804023}, true)
+	var m := Kit.start(self, opts)
+	await _fight(m)
+	var k := m.court.knock
+	var old := m.wizard(5)
+	var old_id := old.f.get_instance_id()
+	var live := m.wizard(0).f
+	live.teleport(Vector3.ZERO, true)
+	var velocity := Vector3(12, 9, 0)
+	# Register physical pieces explicitly so the headless test needs no mesh.
+	var retired := Chunk.new()
+	var dropping := Chunk.new()
+	var nearby := Chunk.new()
+	for piece: Chunk in [retired, dropping, nearby]:
+		piece.collision_layer = 0
+		piece.collision_mask = 0
+		var holder: Node = old if piece == retired else m.court
+		holder.add_child(piece)
+		piece.global_position = live.torso.global_position
+		piece.linear_velocity = velocity
+		Chunk.all.append(piece)
+	dropping.queue_free()
+	var flight := {"f":live, "t":1.0, "age":0.0, "peak":0.0, "v":Vector3.ZERO, "dv":2.0, "tamed":{}, "struck":{}}
+	k.flights[live.get_instance_id()] = flight
+	k.flights[old_id] = flight.merged({"f":old.f, "tamed":{}}, true)
+	k.downs[old_id] = old.f
+	m.court.rules._out(old, "ring_out")
+	m.respawn(5, m.court.spawns[5].position, 0.0)
+	t.check(is_instance_valid(retired) and not retired.is_inside_tree() and Chunk.all.has(retired), "retired piece awaiting deletion")
+	k._flights(1.0 / 120.0)
+	k._guards()
+	t.check(not k.flights.has(old_id) and not k.downs.has(old_id), "flight and recovery stop with the old body")
+	t.check(not flight.tamed.has(retired.get_instance_id()) and not flight.tamed.has(dropping.get_instance_id()), "no stale piece was counted")
+	t.check(dropping.linear_velocity == velocity, "pending deletion leaves velocity untouched")
+	var caps := Tuning.arr("knockback.loose_cap")
+	t.check(flight.tamed.has(nearby.get_instance_id()) and is_equal_approx(nearby.linear_velocity.x, 2.0 * float(caps[0]))
+		and is_equal_approx(nearby.linear_velocity.y, float(caps[1])), "live piece still takes both caps")
+	nearby.linear_velocity = velocity
+	k._flights(1.0 / 120.0)
+	t.eq(nearby.linear_velocity, velocity, "cap still applied only once per flight")
 	await Kit.close(self, m)

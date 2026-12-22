@@ -56,7 +56,7 @@ func test_both_ends_must_agree_and_rotations_are_separate() -> void:
 		server._message("duel_in", {"op": "identity", "handle": "", "v": Server.PROTOCOL, "evaluate_maps": peer != 6}, peer)
 	t.check(mail.last.op == "error" and not server.profiles.has(6), "ordinary guests refused")
 	for pairs: bool in [false, true]:
-		var maps: Array = Maps.GROUP if pairs else Maps.CASUAL
+		var maps: Array = Maps.EVAL_PAIRS if pairs else Maps.CASUAL
 		for i in maps.size() + 1:
 			for peer in range(2, 6 if pairs else 4):
 				server._joined_at.erase(peer)
