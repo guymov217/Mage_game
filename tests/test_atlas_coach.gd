@@ -170,6 +170,9 @@ func test_practice_endings_in_a_story_fight_are_never_silent_paid_spells() -> vo
 	var d := await _room()
 	var slate := preload("res://scripts/ordan/book/lab_slate.gd")
 	var cs := d.caster
+	# draw() feeds 120 Hz samples. Stamp them on that same simulation clock,
+	# even when the host is rendering another match or running ahead of real time.
+	d.yard.caster.frame_clock = true
 	var hand := d.yard.caster.wand_hand()
 	for i in slate.ENDING.size():
 		d.last_unavailable = null
