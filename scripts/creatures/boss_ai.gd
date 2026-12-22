@@ -383,8 +383,11 @@ static func cast(a: Creature, school: String, _form: String, _power: float, _aim
 		Storm.on_release(a, d.last_cast)
 	if m.has("atlas"):
 		Atlas.release(a,d.last_cast)
-	if m.has("vault") and m.hard and "water" in [school,_payload]:
-		Whale.wash(a)
+	if m.has("vault"):
+		if "water" in [school,_payload]:
+			Whale.wash(a)
+		elif school=="air" and _form=="burst":
+			Whale.fan(a,d.last_cast)
 	if m.has("mother"):
 		Mother.release(a,school,_form,_aim,_payload)
 	if m.has("lecture"):

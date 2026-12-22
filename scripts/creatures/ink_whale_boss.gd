@@ -9,6 +9,8 @@ const BED_LAYER := 1 << 27
 const BELOW := -4.73
 const WALL := Vector3(0.2,2.0,7.91)
 const STORY_BEAT := 20
+const WIND_M := 3.0 # bestiary/ink_whale.md §5, Air
+const WIND_S := 0.18
 const INK := Color("343370")
 const GOLD := Color("ffd67a")
 const LIDS := {"ice":Color("8eeaff"),"earth":Color("c8976c"),"life":Color("5cda89"),
@@ -44,7 +46,8 @@ static func enter(a: Creature) -> void:
 		"up_until":0.0,"next_rise":a.age+3.4,"rise_at":0.0,"scored":false,"exhausted":false,
 		"corner_at":0.0,"drain":0.0,"held":false,"dim_until":0.0,"dilute_until":0.0,
 		"pull_until":0.0,"rain_until":0.0,"rain_at":Vector3.ZERO,"flow_at":Vector3.ZERO,
-		"stain_until":0.0,"washed_until":0.0,
+		"stain_until":0.0,"washed_until":0.0,"rain_ink":null,
+		"rain_from":Vector3.ZERO,"wind_delta":Vector3.ZERO,"wind_at":0.0,
 		"flop_from":0.0,"flop_dir":Vector3.ZERO,"grounded":false,"wait_until":0.0,
 		"next_draw":0.0,"last_hit_at":-1.0,"trail":[],"last_wake":-1.0,"retort":false,
 		"radius":float(_cfg.motion.pool_radius_m),"breach_offset":Vector3.ZERO},true)
@@ -328,6 +331,12 @@ static func _warn(a: Creature, id: String) -> void:
 	m.move = id
 	m.wind = float(move.telegraph_s)
 	m.target = a.director.player()
+	if id == "rain":
+		# The warning commits the fall. Aim tracking for other attacks
+		# cannot follow the wizard or undo a gust while drops are falling.
+		m.rain_from = (m.target as Vector3).slide(Vector3.UP)
+		m.rain_at = m.rain_from
+		m.wind_delta = Vector3.ZERO
 	if id == "flop":
 		m.flop_dir = (m.target-m.current.global_position-m.breach_offset).slide(Vector3.UP).normalized()
 		m.flop_from = a.age+0.60
@@ -532,14 +541,68 @@ static func tick(a: Creature, dt: float) -> void:
 		Art.draw(a,aim(a))
 
 
+## A single paid Air Burst can carry the marked shower downwind.
+## Cast direction and reach are those of the real cone at the wand tip.
+## This is a release response, never a second damage contact.
+static func fan(a: Creature, ev: CastEvent) -> void:
+	var m := a.memory
+	var d = a.director
+	var warning: bool = m.move=="rain" and a.telegraph>0.0
+	if (not warning and a.age>=m.rain_until) or not m.wind_delta.is_zero_approx() \
+			or ev==null or ev!=d.last_cast or ev.caster!=d.wizard or ev.spec==null:
+		return
+	var s := ev.spec
+	if s.form!="burst" or s.subject!="air" or s.payload!="" or s.copies!=1 or ev.results.size()>1 \
+			or s.backfire or s.quality!=RecognitionResult.Quality.CLEAN or not is_finite(s.radius_m) or s.radius_m<=0.0 \
+			or (ev.mana_before<=ev.mana_after and ev.blood_debt<=0.0):
+		return
+	var tip := ev.tip
+	if not tip.is_finite() or tip.y<0.10 or tip.y>4.0 or not ev.aim_dir.is_finite():
+		return
+	# At wand height the shower is a disc. Project the closest ray in
+	# the cone onto it, accounting for how far the player aimed up/down.
+	var horizontal := ev.aim_dir.normalized().slide(Vector3.UP)
+	var threshold := cos(deg_to_rad(float(d.projectiles._cfg.cone_degrees)))
+	if horizontal.length()<threshold:
+		return
+	var axis := horizontal.normalized()
+	var half_angle := acos(clampf(threshold/horizontal.length(),0.0,1.0))
+	var center: Vector3 = m.rain_at+Vector3.UP*tip.y
+	var delta := center-tip
+	var turn := 0.0 if delta.is_zero_approx() else axis.signed_angle_to(delta.normalized(),Vector3.UP)
+	var ray := axis.rotated(Vector3.UP,clampf(turn,-half_angle,half_angle))
+	var contact := tip+ray*clampf(delta.dot(ray),0.0,s.radius_m)
+	if contact.distance_to(center)>Art.RAIN_RADIUS or not d.projectiles._ray(tip,contact).is_empty() \
+			or not d.projectiles._ray(contact,center).is_empty():
+		return
+	# Clip the leading edge against real cover, keeping the footprint
+	# on this side of a wall. A blocked gust spends no further opportunity.
+	var travel := WIND_M
+	var wall: Dictionary = d.projectiles._ray(center,center+axis*(travel+Art.RAIN_RADIUS))
+	if not wall.is_empty():
+		travel = center.distance_to(wall.position)-Art.RAIN_RADIUS
+	if travel>0.0:
+		m.wind_delta = axis*minf(WIND_M,travel)
+		m.wind_at = a.age
+
+
+## Use the same status identity in the coach and at release. A spout
+## can replace a rain stain before the old timer expires.
+static func can_wash(a: Creature) -> bool:
+	var m := a.memory
+	var d = a.director
+	return a.age<m.stain_until and d.has_effect("ink") and is_same(m.rain_ink,d._effects.get("ink"))
+
+
 ## A clean Water release rinses the wand for the rest of this shower.
 ## A cast made before the first drop cannot ward off the next shower.
 static func wash(a: Creature) -> void:
+	if not can_wash(a):
+		return
 	var m := a.memory
 	var d = a.director
-	if a.age>=m.stain_until or not d.has_effect("ink"):
-		return
 	m.stain_until = 0.0
+	m.rain_ink = null
 	m.washed_until = m.rain_until
 	d.disrupt("ink",0.0)
 	d.flash(d.hand(),LIDS.ice,0.31)
@@ -549,11 +612,14 @@ static func _hazards(a: Creature, dt: float) -> void:
 	var m := a.memory
 	var d = a.director
 	var p: Vector3 = d.player()
-	if a.age<m.rain_until and a.age>=m.washed_until and not d.warded() and (p-m.rain_at).slide(Vector3.UP).length()<2.5:
+	if (m.move=="rain" or a.age<m.rain_until) and not m.wind_delta.is_zero_approx():
+		m.rain_at = m.rain_from+m.wind_delta*smoothstep(0.0,WIND_S,a.age-float(m.wind_at))
+	if a.age<m.rain_until and a.age>=m.washed_until and not d.warded() and (p-m.rain_at).slide(Vector3.UP).length()<Art.RAIN_RADIUS:
 		if d.projectiles._ray(p,p+Vector3.UP*3.5).is_empty():
 			var duration := 5.0 if m.hard else 2.0
 			m.stain_until = a.age+duration
 			d.disrupt("ink",duration,0.10)
+			m.rain_ink = d._effects.get("ink")
 	if a.age>=m.pull_until or p.y>1.7:
 		return
 	var toward: Vector3 = (m.flow_at-p).slide(Vector3.UP)
@@ -623,7 +689,6 @@ static func fire(a: Creature) -> void:
 					_reopen(a,pool)
 		"rain":
 			m.rain_until = a.age+float(data.active_s)
-			m.rain_at = Vector3(m.target.x,0.0,m.target.z)
 		"undertow":
 			m.flow_at = m.current.global_position
 			m.pull_until = a.age+float(data.active_s)

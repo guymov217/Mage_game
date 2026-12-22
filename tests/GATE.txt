@@ -399,3 +399,5 @@ test_gallery_wave
 test_moth_gate
 test_wave_library
 test_coop_floe
+test_ink_hint
+test_ink_rain

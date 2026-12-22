@@ -2738,5 +2738,11 @@
  ],
  "Aim at the floor. The bellows push runners back.": [
   "scripts/duel/school_picker.gd"
+ ],
+ "Ink rain! Ward or Air Burst.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Rinse the wand with Water.": [
+  "scripts/creatures/trial_view.gd"
  ]
 }

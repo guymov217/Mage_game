@@ -4,6 +4,7 @@ extends RefCounted
 const U := Vector3.UP
 const X := Vector3.RIGHT
 const Z := Vector3.BACK
+const RAIN_RADIUS := 2.5
 const DARK := Color("101330")
 const BLUE := Color("393669")
 const VIOLET := Color("9978de")
@@ -259,24 +260,22 @@ static func _threats(out: Array, a: Creature) -> void:
 				if i%4==2:
 					_bar(out,c+line*0.17,edge-line*0.09,0.069,GOLD)
 	if m.move=="rain" or t<m.rain_until:
-		var p: Vector3 = m.target if m.move=="rain" else m.rain_at
-		p.y = 0.10
+		var p: Vector3 = m.rain_at+U*0.10
+		var wind: Vector3 = m.wind_delta
+		var lean := wind.limit_length(1.0)*(1.0-smoothstep(0.0,0.72,t-float(m.wind_at)))
+		var gilt: bool = m.move=="rain"
 		for i in 56:
 			var ray := _rad(2.407*i)
 			var y := fposmod(i*0.57-t*5.4,4.0)
 			var foot := p+ray*sqrt(i*0.11)
-			var h := foot+U*y
-			var gilt: bool = m.hard and m.move=="rain"
-			if m.hard:
-				# The first gold drops land on their own ink shadows.
-				# Broken brushstrokes at the rim show how far to step.
-				var size := Vector3(0.14,0.048,0.16+0.17*(1.0-y/4.0))
-				_box(out,foot,size,DARK if gilt else VIOLET,0.48,Basis(U,2.407*i))
-				if i%4==0:
-					_bar(out,p+ray*2.12,p+ray*2.5,0.084,RED,1.37)
-			else:
-				_box(out,p+ray*2.5,Vector3.ONE*0.088,RED)
-			_bar(out,h,h+U*0.22,0.082,GOLD if gilt else (VIOLET if i%3 else DARK),1.32 if gilt else 0.78)
+			# Gilt warning drops become ink. Their shadows and the broken
+			# strokes at the edge always mark the actual landing area.
+			var size := Vector3(0.14,0.048,0.16+0.17*(1.0-y/4.0))
+			_box(out,foot,size,DARK if gilt else VIOLET,0.48,Basis(U,2.407*i))
+			if i%4==0:
+				_bar(out,p+ray*(RAIN_RADIUS-0.38),p+ray*RAIN_RADIUS,0.084,RED,1.37)
+			var h := foot+U*y-lean*y*0.20
+			_bar(out,h,h+U*0.22-lean*0.22,0.082,GOLD if gilt else (VIOLET if i%3 else DARK),1.32 if gilt else 0.78)
 	if m.move=="undertow" or t<m.pull_until:
 		var eye: Vector3 = m.flow_at if t<m.pull_until else origin
 		for i in 72:

@@ -773,8 +773,9 @@ func _paint() -> void:
 	elif d.active.size() > 1:
 		title += "  ×%d" % d.active.size()
 	_label(title,top+Vector2(12,65),28,WHITE,306)
+	var shower := _rain_hint(_whale()) if row.id=="ink_whale" else {}
 	if course or d.challenge:
-		_chapter_ui(size)
+		_chapter_ui(size,shower)
 	var keys := "Tab   ·   %s      PgUp / PgDn   ·   %s / %s      Home   ·   %s      B   ·   %s" % [word("Bestiary"),word("Previous"),word("Next"),word("Retry"),word("Return")]
 	if course:
 		keys = "B   ·   %s      Home   ·   %s      Esc   ·   %s" % [Loc.t("Book"),word("Retry"),word("Return")]
@@ -845,6 +846,8 @@ func _paint() -> void:
 			elif not _lesson.is_empty() and (_mother() or _double() or _lecturer() or _story_bell() or _root_lesson() or d.status_until <= d.clock \
 					or (_snake_coach != null and _snake_coach.phase != "answer")):
 				note = _lesson.goal
+		if not course and not d.challenge and not shower.is_empty() and d.status_until<=d.clock:
+			note = shower.line
 		if is_instance_valid(d.held):
 			note = word("Q  Squeeze     ·     E  Throw")
 		if course:
@@ -902,7 +905,8 @@ func _paint() -> void:
 		elif _mother():
 			hints = ["earth","water","air"]
 		elif _whale():
-			hints = ["ice","earth","fire"]
+			# Keep the pool and breach glyphs in place, even mid-stroke.
+			hints = ["ice","earth",shower.get("school","fire")]
 		elif row.id == "lantern_eater":
 			hints = ["light","fire"]
 		elif row.id == "mana_leech":
@@ -1470,7 +1474,37 @@ func _guide() -> Dictionary:
 	return {}
 
 
-func _chapter_ui(size: Vector2) -> void:
+## One optional counter in the existing warning strip. Never change the
+## drawn lesson, retarget the boss or ask for another spell over a charge.
+func _rain_hint(a: Creature) -> Dictionary:
+	if a==null or not a.alive or d.finished or d.warded() or (d.challenge and d.challenge.warning()!=""):
+		return {}
+	var m := a.memory
+	if m.move in ["spout","flop","undertow"] or (m.mode=="surface" and d.player().distance_to(m.current.global_position)<3.6):
+		return {}
+	var busy: bool = d.yard.caster.charged() or d.has_effect("silence") or is_instance_valid(d.held)
+	if d.Boss.Whale.can_wash(a):
+		if busy or not d.caster.symbols.has(d.glyph("water")):
+			return {}
+		return {"line":Loc.t("Rinse the wand with Water."),"school":"water"}
+	# After the first falling drop, use real contact above. A wizard
+	# under cover or outside the mark has no reason to spend mana.
+	if m.move!="rain" or a.telegraph<=0.0:
+		return {}
+	var gap: Vector3 = (d.player()-m.rain_at).slide(Vector3.UP)
+	if gap.length()>=d.Boss.Whale.Art.RAIN_RADIUS:
+		return {}
+	if not m.wind_delta.is_zero_approx():
+		var end: Vector3 = m.rain_from+m.wind_delta
+		if (d.player()-end).slide(Vector3.UP).length()>=d.Boss.Whale.Art.RAIN_RADIUS:
+			return {}
+		return {"line":Loc.t("Step aside!")}
+	if busy or d.clock<d.broken_until or d.ward_strength<=0.0 or not d.caster.symbols.has(d.glyph("air")):
+		return {"line":Loc.t("Step aside!")}
+	return {"line":Loc.t("Ink rain! Ward or Air Burst."),"school":"air"}
+
+
+func _chapter_ui(size: Vector2, shower: Dictionary) -> void:
 	var beat: int = d.get_meta("story_beat",-1)
 	var line := ""
 	if beat >= 0:
@@ -1576,6 +1610,9 @@ func _chapter_ui(size: Vector2) -> void:
 		if alert != "":
 			line = alert
 			danger = true
+		elif not shower.is_empty():
+			line = shower.line
+			danger = shower.get("school","")!="water"
 	if _atlas() and not d.finished:
 		var m := _atlas().memory
 		if d.Boss.Atlas.folded(_atlas()):
