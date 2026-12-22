@@ -48,7 +48,7 @@ static func enter(a: Creature) -> void:
 		"break_at":-5.0,"wet_until":0.0,"plaster_until":0.0,"frozen_until":0.0,"wear":0.0,
 		"next_draw":0.0,"pause_until":0.0,"bare_until":0.0,"extra":false,"ready":{},
 		"late_at":INF,"pop":false,"shots":[],"lesson_end":-5.0,
-		"dust":Vector3.ZERO,"dust_until":0.0,"ram_from":Vector3.ZERO,
+		"dust":Vector3.ZERO,"dust_until":0.0,"cloud_r":float(_cfg.attacks.eraser_clap.cloud_r_m),"ram_from":Vector3.ZERO,
 		"ram_dir":Vector3.ZERO,"ram_at":-10.0,"ram_hit":false,"ram_stop":5.0,"closing":INF,
 		"home":a.home,"body_losses":0.0,"last_chip":-5.0,"copy_ids":[]},true)
 	a.next_attack = a.age+1.1
@@ -176,6 +176,25 @@ static func story(a: Creature) -> bool:
 	return a.director.activity=="" and a.director.get_meta(&"story_beat",-1)==STORY_BEAT
 
 
+## A local gust shakes chalk loose, a wash settles it. A distant or
+## failed cast never grants a free clean slate.
+static func _clean(a: Creature, ev: CastEvent) -> void:
+	var s := ev.spec
+	var m := a.memory
+	if s==null or s.backfire or s.quality==RecognitionResult.Quality.CRUMBLE:
+		return
+	if s.form!="nova" and s.subject not in ["water","air"] and s.payload not in ["water","air"]:
+		return
+	var d = a.director
+	var point: Vector3 = m.dust+U
+	if (ev.tip-point).slide(U).length()>m.cloud_r or not d.projectiles._ray(ev.tip,point).is_empty():
+		return
+	m.dust_until = 0.0
+	m.chain_until = minf(a.age+0.22,float(m.get("chain_until",0.0)))
+	d.disrupt("ink",0.0)
+	d.flash(point,WET if "water" in [s.subject,s.payload] else CHALK,0.68)
+
+
 ## Called by the director between committing a release and launching it.
 ## Null means the board physically caught it. No cast is duplicated.
 static func judged(d: CreatureDirector, ev: CastEvent) -> CastEvent:
@@ -187,6 +206,8 @@ static func judged(d: CreatureDirector, ev: CastEvent) -> CastEvent:
 	var m := a.memory
 	if m.marked.has(ev):
 		return null
+	if m.hard and a.age<m.dust_until:
+		_clean(a,ev)
 	if m.move!="lesson" or a.telegraph<=0.0 or a.age<m.pause_until or not _allowed(a,ev):
 		return ev
 	var answer := _answer(a,ev)
@@ -408,6 +429,14 @@ static func _warn(a: Creature, id: String) -> void:
 	m.ready[id] = a.age+float(_cfg.attacks[id].cooldown_s)
 	if id=="eraser_clap":
 		m.dust = Vector3(m.target.x,0.09,m.target.z)
+	if id=="chalk_stub" and m.hard:
+		var origin := aim(a)
+		var side := origin.direction_to(m.target).cross(U).normalized()
+		m.stubs = []
+		for n in (3 if m.stage>=1 else 1):
+			var point: Vector3 = m.target+side*float([0.0,-0.64,0.64][n])
+			var flight := origin.distance_to(point)/float(_cfg.attacks[id].hit.speed_mps)
+			m.stubs.append({"origin":origin,"target":point,"stub":true,"flight":flight})
 	if id=="easel_ram":
 		var at := a.pos()
 		var axis: Vector3 = (m.target-at).slide(U).normalized()
@@ -520,22 +549,33 @@ static func fire(a: Creature) -> void:
 				if not d.warded():
 					d.cancel()
 		"chalk_stub":
-			var origin := aim(a)
-			var side := origin.direction_to(m.target).cross(U).normalized()
-			for n in (3 if m.stage>=1 else 1):
-				var offset := [0.0,-0.64,0.64]
-				m.shots.append({"due":a.age+0.18*n,"origin":origin,"stub":true,
-					"target":m.target+side*offset[n]})
+			if m.hard:
+				for n in m.stubs.size():
+					var row: Dictionary = m.stubs[n]
+					row.due = a.age+0.18*n
+					m.shots.append(row)
+					m.chain_until = row.due+row.flight
+			else:
+				var origin := aim(a)
+				var side := origin.direction_to(m.target).cross(U).normalized()
+				for n in (3 if m.stage>=1 else 1):
+					var offset := [0.0,-0.64,0.64]
+					m.shots.append({"due":a.age+0.18*n,"origin":origin,"stub":true,
+						"target":m.target+side*offset[n]})
 			_launch(a)
 			recover += 0.36
 		"eraser_clap":
 			if a.age>=m.wet_until and d.projectiles._ray(at,m.dust+U).is_empty():
 				m.dust_until = a.age+float(_cfg.attacks[id].active_s)
+				if m.hard:
+					m.chain_until = m.dust_until
 				d.flash(m.dust+U,CHALK,1.0)
 		"easel_ram":
 			m.ram_at = a.age
 			m.ram_hit = false
 			recover += float(_cfg.attacks[id].active_s)
+			if m.hard:
+				m.chain_until = a.age+float(_cfg.attacks[id].active_s)
 	m.move = ""
 	a.next_attack = a.age+recover
 
@@ -549,6 +589,19 @@ static func _drive(a: Creature, dt: float) -> void:
 	var face: Vector3 = d.player()
 	if age<float(_cfg.attacks.easel_ram.active_s) and not m.memory_mode:
 		speed = float(_cfg.attacks.easel_ram.hit.speed_mps)
+		if m.hard:
+			# A wall raised after the warning can still stop this rush.
+			# Probe ahead only. Newly raised stone behind him cannot
+			# drag the easel backwards or restart an interrupted ram.
+			var along: float = maxf(0.0,(a.pos()-m.ram_from).dot(m.ram_dir))
+			if along<m.ram_stop:
+				var from: Vector3 = m.ram_from+m.ram_dir*along
+				var wall: Dictionary = d.projectiles._ray(from,m.ram_from+m.ram_dir*m.ram_stop)
+				if not wall.is_empty():
+					m.ram_stop = along+maxf(0.0,from.distance_to(wall.position)-0.8)
+			if along>=m.ram_stop-0.04:
+				speed = 0.0
+				m.ram_hit = true
 		target = m.ram_from+m.ram_dir*minf(m.ram_stop,speed*age+0.65)
 		face = a.pos()+m.ram_dir
 		if not m.ram_hit and a.pos().distance_to(d.player())<1.52 and d.projectiles._ray(a.pos(),d.player()).is_empty():

@@ -32,6 +32,8 @@ var tongue_out := 0.0
 var overload_t := -1.0
 var landed_slam := false
 var air_t := 0.0
+var master := false
+var caught := false
 
 
 static func wire(a: Creature, difficulty := "trials") -> CreatureBrain:
@@ -54,6 +56,7 @@ static func wire(a: Creature, difficulty := "trials") -> CreatureBrain:
 
 func _init(owner: Creature, def: Dictionary, difficulty_ := "normal") -> void:
 	super(owner, def, difficulty_)
+	master = owner.director is CreatureDirector and owner.director.activity=="expert" and owner.director.yard.name=="MirrorHall"
 	speed = Kit.f(owner, "locomotion.hop.speed_mps", 0.65)
 	circle = rng.randf() * TAU
 
@@ -137,7 +140,9 @@ func _lose_tongue() -> void:
 	tongue_out = 0.0
 	pull_left = 0.0
 	c.moves.interrupt("tongue cut")
-	c.moves.list.erase("tongue_lash")
+	# Recovery still needs the configured cooldown after a late cut.
+	if not master:
+		c.moves.list.erase("tongue_lash")
 	c.stagger = maxf(c.stagger, 1.0)
 
 
@@ -178,7 +183,7 @@ func _die() -> void:
 # ------------------------------------------------------------------------------------------------ the brain
 
 func pick_move() -> String:
-	if target == null:
+	if target == null or (master and (c.age<0.68 or Kit.paired_busy(c))):
 		return ""
 	var at := target.torso.global_position
 	var d := Vector2(at.x - c.pos().x, at.z - c.pos().z).length()
@@ -188,7 +193,7 @@ func pick_move() -> String:
 			continue
 		if id == "swallow_spit" and jar.is_empty():
 			continue
-		if id == "tongue_lash" and d < 1.5:
+		if id == "tongue_lash" and (d < 1.5 or c.memory.get("no_tongue",false)):
 			continue
 		if rng.randf() <= float(tier.get("aggression", 0.8)):
 			return id
@@ -223,9 +228,11 @@ func tick(dt: float) -> void:
 		c.memory.state = "sit"
 		return
 	var tpos := target.torso.global_position
-	c.memory.gape = Kit.drawing(c) or not Kit.held_orb(c).is_empty()
+	c.memory.gape = Kit.drawing(c) or (c.director.caster.charge!=null if master else not Kit.held_orb(c).is_empty())
 	if c.moves.busy():
 		go("attack")
+		if master and (c.moves.active() or pull_left>0.0):
+			c.memory.chain_until = c.age+0.28
 		if String(c.moves.cur.id) != "belly_slam" or String(c.moves.cur.phase) == "tell":
 			c.face(tpos, dt)
 		_slam_air(dt)
@@ -254,6 +261,12 @@ func _hop(dt: float, tpos: Vector3) -> void:
 	var cyc := Kit.f(c, "locomotion.hop.cycle_s", 1.7)
 	circle += 0.6 * dt
 	var want := tpos + Vector3(cos(circle), 0.0, sin(circle)) * 5.0
+	if master:
+		# Approach in two lanes. A toad with a full mouth hangs back
+		# to spit, the other closes to the end of its tongue.
+		var side := -1.0 if c.serial%2 else 1.0
+		var offset := Vector3(0.87,0.0,side*0.49)
+		want = tpos+offset*(2.7 if c.memory.jar.is_empty() else 4.9)
 	var to := want - c.pos()
 	to.y = 0.0
 	if hop_t >= cyc:
@@ -285,10 +298,30 @@ func _begin(id: String) -> void:
 			spot = Vector3(tpos.x, c.pos().y, tpos.z)   # (locked at the tell's start)
 			landed_slam = false
 			air_t = 0.0
-			Kit.mark(c, Vector3(spot.x, 0.0, spot.z), Color(0.05, 0.04, 0.03, 0.6), 0.6, float(c.moves.telegraph_of(id)), false, 1.6)
+			if master:
+				_splashes(spot,c.telegraph,AMBER)
+			else:
+				Kit.mark(c, Vector3(spot.x, 0.0, spot.z), Color(0.05, 0.04, 0.03, 0.6), 0.6, float(c.moves.telegraph_of(id)), false, 1.6)
 		"tongue_lash":
 			c.memory.state = "tongue"
 			c.memory.aim = target.hand_world(Kit.wand_side(c)) if target.has_method("hand_world") else tpos
+			caught = false
+			if master:
+				var mouth := c.part_target("head")
+				for i in 7:
+					var u := float(i)/7.0
+					Kit.streak(c,mouth.lerp(c.memory.aim,u),mouth.lerp(c.memory.aim,u+0.09),Color("ff92a1"),0.049,c.telegraph)
+
+
+func _splashes(at: Vector3, life: float, color: Color) -> void:
+	var origin := at.slide(Vector3.UP)+Vector3.UP*0.06
+	var r := Kit.f(c,"attacks.belly_slam.push_wave.radius_m",2.0)
+	for i in 11:
+		var ray := Vector3.RIGHT.rotated(Vector3.UP,i*TAU/11.0)
+		var tip := origin+ray*r
+		var bend := tip-ray*(0.48+0.27*sin(i*2.7))+ray.cross(Vector3.UP)*0.19
+		Kit.streak(c,origin+ray*0.23,bend,color,0.052,life)
+		Kit.streak(c,bend,tip,color,0.068,life)
 
 
 func on_phase(id: String, ph: String) -> void:
@@ -321,6 +354,8 @@ func volume(m: Dictionary) -> Array:
 			var out := clampf(float(c.moves.cur.get("left", 0.0)), 0.0, 1.0)
 			var reach := clampf((float(m.active_s) - out) / maxf(float(m.active_s) * 0.5, 0.01), 0.0, 1.0)
 			var tip := mouth.lerp(aim, reach)
+			if master and (caught or _block(mouth,tip)):
+				return [tip,0.0]
 			Kit.streak(c, mouth, tip, Color("d77a8a"), 0.05, 0.05)
 			return [tip, 0.14]
 		"belly_slam":
@@ -328,8 +363,41 @@ func volume(m: Dictionary) -> Array:
 	return [Vector3(0, -1000, 0), 0.01]
 
 
+## Only a tongue that touches the front pane pulls its owner forward.
+## Stop the sweep before CreatureMoves can also deliver the hand hit.
+func _block(mouth: Vector3, tip: Vector3) -> bool:
+	if caught:
+		return true
+	var d = c.director
+	if not d.projectiles._ray(mouth,tip).is_empty():
+		caught = true
+		return true
+	if not d.warded():
+		return false
+	var axis: Vector3 = d.aim()
+	var pane: Vector3 = d.player()+axis*0.85
+	var front := (mouth-pane).dot(axis)
+	var dist := (tip-pane).dot(axis)
+	if front<=0.0 or dist>0.0:
+		return false
+	var point := mouth.lerp(tip,front/(front-dist))
+	if point.distance_to(pane)>0.96:
+		return false
+	caught = true
+	tongue_out = 0.0
+	pull_left = 0.0
+	d.ward_strength = maxf(0.0,d.ward_strength-12.0)
+	if d.ward_strength<=0.0:
+		d.broken_until = d.clock+Tuning.f("defense.ward_broken_s")
+	var way := (point-c.pos()).slide(Vector3.UP).normalized()
+	c.kick((way*2.8+Vector3.UP*1.36)*c.total_mass())
+	Kit.streak(c,mouth,point,Color("ff92a1"),0.072,0.16)
+	d.flash(point,Color("94f5ef"),0.53)
+	return true
+
+
 func on_landed(id: String, _f: Fighter, part: VoxelPart, _J: float) -> void:
-	if id == "tongue_lash" and not Kit.warded(c):
+	if id == "tongue_lash" and ((_f==target) if master else not Kit.warded(c)):
 		pull_part = part
 		pull_left = Kit.f(c, "attacks.tongue_lash.pull.pull_s", 0.5)
 		pull_from = part.fighter.torso.global_position if part.fighter != null else part.global_position
@@ -344,6 +412,9 @@ func _pull(dt: float) -> void:
 		if tip.distance_to(mouth) > 0.05:
 			Kit.streak(c, mouth, tip, Color("d77a8a"), 0.05, 0.05)
 	if pull_left <= 0.0 or pull_part == null or not is_instance_valid(pull_part):
+		return
+	if master and not c.director.projectiles._ray(c.part_target("head"),pull_part.global_position).is_empty():
+		pull_left = 0.0
 		return
 	pull_left -= dt
 	var pull_m := float(Kit.tv(c, "tongue_pull_m", Kit.f(c, "attacks.tongue_lash.pull.pull_m", 1.4)))
@@ -374,15 +445,20 @@ func _slam_air(dt: float) -> void:
 	if c.moves.cur.is_empty() or String(c.moves.cur.id) != "belly_slam" or String(c.moves.cur.phase) != "active" or landed_slam:
 		return
 	air_t += dt
-	if (air_t > 0.2 and _grounded()) or float(c.moves.cur.left) <= dt * 1.5:
+	# Vertical speed also passes zero at the apex. Wait for the floor.
+	var near_floor := (air_t>0.32 and c.pos().y<=spot.y+0.18) if master else air_t>0.2
+	if (near_floor and _grounded()) or float(c.moves.cur.left) <= dt * 1.5:
 		landed_slam = true
 		var at := Vector3(c.pos().x, 0.0, c.pos().z)
 		var w := Kit.wiz(c)
 		var J := Kit.f(c, "attacks.belly_slam.push_wave.J_Ns", 30.0)
 		var r := Kit.f(c, "attacks.belly_slam.push_wave.radius_m", 2.0)
 		if w != null and w.torso.global_position.distance_to(at) < r + 0.5:
-			Kit.blast(c, w, at, J, r)
-		Kit.mark(c, at, Color("c9b98a"), 0.4, 0.4, true, 5.0)
+			Kit.blast(c, w, at, J*0.5 if master and Kit.warded(c) else J, r)
+		if master:
+			_splashes(at,0.32,Color("ffcc70"))
+		else:
+			Kit.mark(c, at, Color("c9b98a"), 0.4, 0.4, true, 5.0)
 		Kit.cue(c, "slam")
 		if _jar_lost() >= Kit.f(c, "body.jar.slam_crack_from", 0.25):
 			var keys: Array = []
@@ -438,7 +514,8 @@ func _overload_tick(dt: float) -> void:
 	var w := Kit.wiz(c)
 	var r := Kit.f(c, "attacks.overload_burst.push_wave.radius_m", 2.2)
 	if w != null and w.alive and w.torso.global_position.distance_to(jar_at) < r + 0.6:
-		Kit.blast(c, w, jar_at, Kit.f(c, "attacks.overload_burst.push_wave.J_Ns", 60.0), r)
+		var force := Kit.f(c, "attacks.overload_burst.push_wave.J_Ns", 60.0)
+		Kit.blast(c, w, jar_at, force*0.5 if master and Kit.warded(c) else force, r)
 		# 12 glass shards (0.02 kg at 15 m/s, stab: they pit and lodge), seeded over his parts in reach
 		var g := Kit.rng(c, 12)
 		var near: Array = []

@@ -299,6 +299,14 @@ static func _ring(a: Creature, out: Array, row: Dictionary, tr: Transform3D) -> 
 static func _threat(a: Creature, out: Array, tr: Transform3D) -> void:
 	var m := a.memory
 	var t := a.age
+	if m.hard and (m.move=="shard_volley" or not m.volley.is_empty()):
+		var waiting: Array = m.fan if m.move=="shard_volley" else m.volley
+		for part: Dictionary in waiting:
+			_facet(out,part.origin,0.15,FROST,part.slot+2.0*t)
+			for i in 21:
+				var p: Vector3 = part.origin.lerp(part.aim,i/21.0)
+				_box(out,p,Vector3.ONE*0.057,HOT if i%4==0 else PINK,1.36)
+		return
 	match m.move:
 		"shatter_burst":
 			for i in 40:

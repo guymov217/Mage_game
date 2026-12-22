@@ -38,6 +38,9 @@ var fall_t := -1.0
 var muffled_t := 0.0
 var crown := Vector3.ZERO
 var _ball_cell := Vector3i(-1,0,0)
+var master := false
+var pulse: VoxelShape
+var last_frame := -1
 const STORY_BEAT := 31
 const GRIP_S := 3.0
 const STRAP_DROP_M := 0.63
@@ -60,6 +63,13 @@ static func wire(a: Creature, difficulty := "trials") -> CreatureBrain:
 
 func _init(owner: Creature, def: Dictionary, difficulty_ := "normal") -> void:
 	super(owner, def, difficulty_)
+	master = owner.director is CreatureDirector and owner.director.activity=="expert" and owner.director.yard.name=="LectureHall"
+	if master and not owner.director.yard.headless:
+		pulse = VoxelShape.new()
+		owner.add_child(pulse)
+		pulse.top_level = true
+		pulse.global_transform = Transform3D.IDENTITY
+		pulse.hide()
 	speed = 0.0
 	lip_len = owner.extent.y * 0.75
 
@@ -72,9 +82,9 @@ func ring_radius() -> float:
 	return float(Kit.tv(c, "radius_m", Kit.reach(c, "ring", 8.0)))
 
 
-func _story() -> bool:
+func _exposed() -> bool:
 	var d = Kit.director_of(c)
-	return d is CreatureDirector and d.activity=="" and d.get_meta(&"story_beat",-1)==STORY_BEAT
+	return master or (d is CreatureDirector and d.activity=="" and d.get_meta(&"story_beat",-1)==STORY_BEAT)
 
 
 func _gripped() -> bool:
@@ -86,6 +96,8 @@ func _gripped() -> bool:
 ## but cannot replace the physical cut required to sever the iron.
 func _grip() -> void:
 	var m := c.memory
+	if master:
+		m.chain_until = c.age+1.16
 	m.strap_until = c.age+GRIP_S
 	m.clapper_held_until = m.strap_until
 	m.clapper_cuts = maxi(1,int(m.clapper_cuts))
@@ -137,11 +149,13 @@ func hit(_a: Creature, school: String, _form: String, _power: float, _at: Vector
 	if on_clapper and c.age < float(c.memory.get("clapper_frozen_until", -1.0)) and not "ice" in pair:
 		_die("clapper_shattered")
 		return
-	if _story() and _form=="bolt" and "telekinesis" in pair and (part=="shell" or on_clapper) and not fallen and fall_t<0.0:
+	if _exposed() and _form=="bolt" and "telekinesis" in pair and (part=="shell" or on_clapper) and not fallen and fall_t<0.0:
 		_grip()
-	elif _story() and not on_clapper and part=="shell":
+	elif _exposed() and not on_clapper and part=="shell":
 		c.memory.bronze_until = c.age+1.25
 	elif on_clapper and "ice" in pair:
+		if master:
+			c.memory.chain_until = c.age+1.16
 		c.memory.clapper_frozen_until = c.age + 5.0
 		c.memory.frozen_once = true
 		Kit.cue(c, "clapper_frozen")
@@ -168,7 +182,7 @@ func hit(_a: Creature, school: String, _form: String, _power: float, _at: Vector
 
 ## The striker: the amber ball at the clapper rod's free end (its lowest live cell, posed), where a spell in through the mouth meets it.
 func striker() -> Vector3:
-	if _story() and c.active_part("clapper"):
+	if _exposed() and c.active_part("clapper"):
 		# Centre of the gold sphere in the exported clapper mesh. Use
 		# a surviving nearby voxel, not the off-centre rivet below it.
 		if not c.visual.cells.has(_ball_cell):
@@ -213,6 +227,8 @@ func _wear() -> void:
 func _die(why: String) -> void:
 	if not c.alive:
 		return
+	if pulse:
+		pulse.hide()
 	c.memory.died = why
 	Kit.cue(c, "death_" + why)
 	var d = Kit.director_of(c)
@@ -237,7 +253,7 @@ func tick(dt: float) -> void:
 	var wz := Kit.wiz(c)
 	target = wz if wz != null and wz.alive else null
 	_waves(dt)
-	if _story():
+	if _exposed():
 		var m := c.memory
 		if not m.has("bell_left"):
 			# The original ball centre hangs 0.49 m inside the lip.
@@ -263,7 +279,11 @@ func tick(dt: float) -> void:
 		amp = 0.0
 		swing = 0.0
 		return
-	if hum_left >= 0.0:
+	if master and not c.moves.busy() and Kit.paired_busy(c):
+		# Hold the count, including a player-triggered hum. Never drop
+		# a second erasure on the only drawing window between waves.
+		return
+	if hum_left >= 0.0 and (not master or not c.moves.busy()):
 		hum_left -= dt
 		if hum_left < 0.0:
 			_ring(ring_radius(), "self")
@@ -312,6 +332,8 @@ func tick(dt: float) -> void:
 
 
 func on_phase(id: String, ph: String) -> void:
+	if master and ph=="tell" and id in ["ring","great_toll"]:
+		c.director.note(Loc.t("Release before the bell rings!"))
 	match [id, ph]:
 		["ring", "active"]:
 			if not _frozen():
@@ -350,18 +372,73 @@ func _toll(dt: float) -> void:
 ## A ring: a wave from the shell at 16 m/s to `R` (x side_k beside the swing plane).
 func _ring(R: float, why: String) -> void:
 	var at := c.part_target("shell")
-	waves.append({"t0": c.age, "at": at, "R": R, "done": false, "why": why})
+	var wave := {"t0": c.age, "at": at, "R": R, "done": false, "why": why}
+	if master:
+		# A swing after emission cannot sweep the sound into a side aisle.
+		wave.plane = c.torso.global_basis.x.slide(Vector3.UP).normalized()
+		wave.side = Kit.f(c,"attacks.ring.side_k",0.6)
+		c.memory.chain_until = c.age+R/Kit.f(c,"attacks.ring.wave_mps",16.0)+0.58
+	waves.append(wave)
 	var rings: Array = c.memory.rings
 	rings.append({"at": c.age, "why": why, "R": R})
 	Kit.cue(c, "ring" if why != "muffled" else "ring_muffled")
-	Kit.mark(c, Vector3(at.x, 0.0, at.z), BRONZE_GLOW, 1.0, R / Kit.f(c, "attacks.ring.wave_mps", 16.0), true, R)
+	if not master:
+		Kit.mark(c, Vector3(at.x, 0.0, at.z), BRONZE_GLOW, 1.0, R / Kit.f(c, "attacks.ring.wave_mps", 16.0), true, R)
+
+
+static func _reach(wave: Dictionary, ray: Vector3) -> float:
+	var plane: Vector3 = wave.plane
+	var k := absf(ray.normalized().dot(plane)) if ray.length()>0.01 and plane.length()>0.01 else 1.0
+	return float(wave.R)*lerpf(float(wave.side),1.0,k)
+
+
+## A Sound Bolt must actually cross this front. Spending its remaining
+## range here also prevents the same shot from striking the bronze.
+func _silence(wave: Dictionary, r: float, dt: float) -> bool:
+	var d = c.director
+	for shot: Dictionary in d.projectiles._shots:
+		if shot.enemy or shot.left<=0.0 or "sound" not in [shot.school,shot.payload]:
+			continue
+		var line: Vector3 = shot.pos-wave.at
+		var width := float(shot.radius)+0.11+(shot.v as Vector3).length()*dt
+		if absf(line.length()-r)>width or line.length()>_reach(wave,line.slide(Vector3.UP)):
+			continue
+		if not d.projectiles._ray(wave.at,shot.pos).is_empty():
+			continue
+		shot.left = 0.0
+		d.flash(shot.pos,Color("97efe4"),0.71)
+		return true
+	return false
+
+
+## Bell-shaped ripples of brass scales at the wizard's chest height.
+## Each strip ends at its own reach across the swing plane.
+func _scales(wave: Dictionary, r: float, out: Array) -> void:
+	var at: Vector3 = wave.at
+	var height := target.torso.global_position.y
+	var radius := sqrt(maxf(0.0,r*r-pow(at.y-height,2.0)))
+	if radius<=0.07:
+		return
+	for i in 60:
+		var ray := Vector3.RIGHT.rotated(Vector3.UP,i*TAU/60.0)
+		if r>_reach(wave,ray):
+			continue
+		var p := at.slide(Vector3.UP)+Vector3.UP*height+ray*radius
+		for k in 3:
+			var lift := 0.15*k*sin(i*0.63+c.age*9.0)
+			var point := p+Vector3.UP*lift-ray*float(k)*0.097
+			out.append(VoxelShape.cube(point,0.089 if k==0 else 0.056,BRONZE_GLOW if k==0 else Color("df805c"),1.16,0))
 
 
 func _waves(_dt: float) -> void:
 	if waves.is_empty() or target == null:
+		if pulse:
+			pulse.hide()
 		return
 	var v := Kit.f(c, "attacks.ring.wave_mps", 16.0)
 	var keep: Array = []
+	var cells := []
+	var draw := pulse!=null and last_frame!=floori(c.age*45.0)
 	for wv: Dictionary in waves:
 		var r := (c.age - float(wv.t0)) * v
 		var at: Vector3 = wv.at
@@ -372,6 +449,12 @@ func _waves(_dt: float) -> void:
 		plane.y = 0.0
 		var along := absf(flat.normalized().dot(plane.normalized())) if flat.length() > 0.01 and plane.length() > 0.01 else 1.0
 		var reach := float(wv.R) * lerpf(Kit.f(c, "attacks.ring.side_k", 0.6), 1.0, along)
+		if master:
+			if not wv.done and _silence(wv,r,_dt):
+				continue
+			reach = _reach(wv,flat)
+			if draw:
+				_scales(wv,r,cells)
 		if not bool(wv.done) and to.length() <= r:
 			wv.done = true
 			if to.length() <= reach:
@@ -379,6 +462,8 @@ func _waves(_dt: float) -> void:
 					Kit.erase_stroke(c)
 					c.memory.erased = int(c.memory.erased) + 1
 					c.memory.erased_at = c.age
+					if master:
+						c.director.note(Loc.t("The ring erased your stroke. Draw again now."))
 				var d = Kit.director_of(c)
 				var orb := Kit.held_orb(c)
 				if d != null and not orb.is_empty():
@@ -392,6 +477,11 @@ func _waves(_dt: float) -> void:
 		if r < float(wv.R) + 0.5:
 			keep.append(wv)
 	waves = keep
+	if draw:
+		last_frame = floori(c.age*45.0)
+		pulse.visible = not cells.is_empty()
+		if pulse.visible:
+			pulse.set_cubes(cells)
 
 
 ## The countdown band: the twelve hour marks light one by one over the interval (all lit in the strong tell, flickering in a hum).
@@ -416,7 +506,7 @@ func _band() -> void:
 	if clap != null and is_instance_valid(clap):
 		var g := Kit.glow_node(c, "clapper_glow", clap, Vector3.ONE * 0.12, BRONZE_GLOW, Vector3.ZERO, true)
 		var tell := c.moves.busy() and String(c.moves.cur.id) == "ring" and String(c.moves.cur.phase) == "tell"
-		if _story() and g!=null:
+		if _exposed() and g!=null:
 			g.global_position = striker()
 			# Two jaws close on the real ball. Each side is a separate
 			# chevron, leaving the middle clear for the follow-up Bolt.

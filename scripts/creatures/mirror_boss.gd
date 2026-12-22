@@ -84,6 +84,8 @@ static func release(a: Creature, ev: CastEvent) -> void:
 	var m := a.memory
 	if m.serials.has(ev):
 		return
+	if m.hard and not _failed(ev) and ev.spec.form in ["burst","nova"] and "air" in [ev.spec.subject,ev.spec.payload]:
+		_turn_glass(a,ev)
 	m.order += 1
 	m.serials[ev] = m.order
 	if m.serials.size()>40:
@@ -141,12 +143,52 @@ static func _source(a: Creature) -> Vector3:
 	return a.torso.to_global(Vector3(0.88*side,0.41,0.44))
 
 
+## Fire three real splinters on the same twelve-degree fan seen in
+## the shoulders. All origins, heights and bearings commit together.
+static func _fan(a: Creature) -> Array:
+	var source := a.pos()+U*0.38
+	var toward: Vector3 = a.memory.target-source
+	var axis := toward.slide(U).normalized()
+	if axis.is_zero_approx():
+		axis = Vector3.LEFT
+	source += axis*0.53
+	var side := axis.cross(U)
+	var rows := []
+	for slot: float in [-1.0,0.0,1.0]:
+		var origin := source+side*0.53*slot
+		var ray := axis.rotated(U,-slot*deg_to_rad(6.0))
+		var aim := origin+ray*maxf(0.8,toward.slide(U).length()-0.53)+U*toward.y
+		rows.append({"origin":origin,"aim":aim,"slot":slot})
+	return rows
+
+
+## A localized gust turns each incoming shard once. Keep its speed and
+## remaining range so a player walking into the new path can still be hit.
+static func _turn_glass(a: Creature, ev: CastEvent) -> void:
+	var spells = a.director.projectiles
+	var limit := cos(deg_to_rad(float(spells._cfg.cone_degrees)))
+	for s: Dictionary in spells._shots:
+		if not s.has("shard_slot") or s.get("turned",false):
+			continue
+		var to: Vector3 = s.pos-ev.tip
+		if to.length()>ev.spec.radius_m or not spells._ray(ev.tip,s.pos).is_empty():
+			continue
+		if ev.spec.form=="burst" and to.normalized().dot(ev.aim_dir)<limit:
+			continue
+		var side := -1.0 if s.shard_slot<0.0 else 1.0
+		s.v = (s.v as Vector3).rotated(U,-side*PI*0.42)
+		s.turned = true
+		a.director.flash(s.pos,ICE,0.27)
+
+
 static func _warn(a: Creature, id: String) -> void:
 	var m := a.memory
 	m.start = a.age
 	m.move = id
 	m.wind = _tell(a,id)
 	m.target = a.director.player()
+	if id=="shard_volley" and m.hard:
+		m.fan = _fan(a)
 	if id=="mirror_step":
 		m.step_from = a.pos()
 		m.step_to = a.pos()+Vector3.BACK*(3.0 if a.pos().z<0.0 else -3.0)
@@ -558,8 +600,10 @@ static func fire(a: Creature) -> void:
 			a.kick(a.pos().direction_to(m.step_to)*a.total_mass()*2.6)
 		"shard_volley":
 			m.wear += float(row.self_cost)
-			m.volley = [-0.79,0.0,0.79]
+			m.volley = m.fan.duplicate() if m.hard else [-0.79,0.0,0.79]
 			m.volley_at = a.age
+			if m.hard:
+				m.chain_until = a.age+float(row.active_s)+float(row.range_m[1])/float(row.hit.speed_mps)
 		"shatter_burst":
 			m.wear += float(row.self_cost)
 			m.burst_at = a.age
@@ -593,10 +637,15 @@ static func tick(a: Creature, dt: float) -> void:
 		m.copy_at = a.age+a.telegraph
 		m.window_until = m.copy_at+float(m.phrase.size()-1)*float(_cfg.ai.difficulty[m.tier].chain_gap_s)+2.0
 	if not m.volley.is_empty() and a.age>=m.volley_at:
-		var dx := float(m.volley.pop_front())
-		var side := a.torso.global_basis.x*dx
-		var origin := a.pos()+side*0.72+U*0.38
-		_splinter(a,origin,m.target+side,"shard_volley")
+		if m.hard:
+			var row: Dictionary = m.volley.pop_front()
+			_splinter(a,row.origin,row.aim,"shard_volley")
+			a.director.projectiles._shots.back().shard_slot = row.slot
+		else:
+			var dx := float(m.volley.pop_front())
+			var side := a.torso.global_basis.x*dx
+			var origin := a.pos()+side*0.72+U*0.38
+			_splinter(a,origin,m.target+side,"shard_volley")
 		m.volley_at = a.age+0.28
 	while not m.returns.is_empty() and a.age>=m.returns[0].due:
 		_send(a,m.returns.pop_front())

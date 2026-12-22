@@ -159,6 +159,21 @@ static func director_of(a: Creature) -> Variant:
 	return a.director if a.director != null and is_instance_valid(a.director) else null
 
 
+## In the late Master pairs, a player gets one warning at a time.
+## Reserve the floor until a physical wave has passed or a pull ends.
+static func paired_busy(a: Creature) -> bool:
+	var challenge = a.director.challenge
+	if challenge!=null and (challenge.lane_due() or challenge.phase=="fade"):
+		return true
+	for other: Creature in a.director.active:
+		if other==a or other.cid!=a.cid:
+			continue
+		if other.telegraph>0.0 or other.age<float(other.memory.get("chain_until",0.0)) \
+				or (other.moves.busy() and other.moves.active()):
+			return true
+	return false
+
+
 static func wiz(a: Creature) -> Fighter:
 	var d = director_of(a)
 	return d.wizard.f if d != null and d.wizard != null else null

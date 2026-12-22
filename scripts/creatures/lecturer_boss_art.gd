@@ -292,6 +292,18 @@ static func _threats(a: Creature, out: Array) -> void:
 	var m := a.memory
 	var t := a.age
 	var f := clampf(1.0-a.telegraph/maxf(0.01,m.wind),0.0,1.0)
+	if m.hard:
+		var stubs: Array = m.stubs if m.move=="chalk_stub" else m.shots
+		for row: Dictionary in stubs:
+			if not row.has("flight"):
+				continue
+			for i in 14:
+				var u := (i+f)/14.0
+				var p: Vector3 = row.origin.lerp(row.target,u)-U*0.5*pow(u*float(row.flight),2.0)
+				_box(out,p,Vector3.ONE*0.067,CHALK if i%4 else ROSE,1.47)
+		if m.move=="eraser_clap" or t<m.dust_until:
+			_chalk_fall(a,out,f)
+			return
 	if m.move=="eraser_clap" or t<m.dust_until:
 		for i in 28:
 			var p: Vector3 = m.dust+_rad(i*TAU/28.0)*2.89
@@ -316,10 +328,30 @@ static func _threats(a: Creature, out: Array) -> void:
 		var p := a.torso.to_global(Vector3(-0.42,0.04,0.98))
 		if m.move=="pointer_rap":
 			_bar(out,p,p.lerp(m.target,0.53+f*0.39),0.08,ROSE,1.8)
-		else:
+		elif not m.hard:
 			for n in 11:
 				var q := p.lerp(m.target,(n+f)/11.0)
 				_box(out,q,Vector3.ONE*0.052,ROSE,1.46)
+
+
+## Each heavy grain drops straight into a chalk dash at its foot.
+## The last dashes lie at the same radius as the accuracy penalty.
+static func _chalk_fall(a: Creature, out: Array, f: float) -> void:
+	var m := a.memory
+	var tell: bool = m.move=="eraser_clap"
+	if tell:
+		for sign_x: float in [-1.0,1.0]:
+			var p := a.torso.to_global(Vector3(-0.48+sign_x*(1.07-0.98*f),0.4,0.96))
+			_box(out,p,Vector3(0.18,0.59,0.28),ROSE,0.79,a.torso.global_basis)
+	for i in 56:
+		var angle := i*2.40
+		var ray := _rad(angle)
+		var pos: Vector3 = m.dust+ray*m.cloud_r*sqrt(i/55.0)
+		var u := fposmod(i*0.374+a.age*1.37,1.0)
+		var width := 0.09+0.19*(0.5+0.5*cos(i*1.79))
+		_box(out,pos,Vector3(width,0.04,0.086),ROSE if tell else SOFT,1.12,Basis(U,-angle))
+		var grain := pos+U*(1.0-u*u)*(0.41 if tell else 2.23)
+		_box(out,grain,Vector3.ONE*(0.052+0.036*u),CHALK,1.30)
 
 
 static func cells(a: Creature) -> Array:

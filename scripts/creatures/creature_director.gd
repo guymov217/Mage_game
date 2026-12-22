@@ -203,6 +203,14 @@ func _begin(start: Vector3) -> void:
 		first.y = float(cfg.lift)
 		spawn(key,first+Vector3(0.0,0,-1.56))
 		spawn(key,first+Vector3(2.4,0.34,2.2))
+	elif key=="alchemy_toad" and activity=="expert" and yard.name=="MirrorHall":
+		first.y = maxf(float(cfg.lift),(_art[key] as Vector3).y*0.5+0.02)
+		spawn(key,first+Vector3(-0.44,0,-1.18))
+		spawn(key,first+Vector3(1.35,0,1.87))
+	elif key=="living_bell" and activity=="expert" and yard.name=="LectureHall":
+		first.y = maxf(float(cfg.lift),(_art[key] as Vector3).y*0.5+0.02)
+		spawn(key,first+Vector3(0,0,-1.94))
+		spawn(key,first+Vector3(0.78,0,2.08))
 	elif key == "glyph_moth":
 		for i in 3:
 			spawn(key, first + Vector3(i * 0.3, cfg.lift + i * 0.24, (i - 1) * 1.3))
