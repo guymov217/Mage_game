@@ -1,6 +1,7 @@
 extends Node
 ## Optional local QA observer. Only identifiers from the game catalogue and
 ## bounded activity counters go to disk. No input events, names or save access.
+const Screens := preload("res://scripts/qa/screen_evidence.gd")
 const Lab = preload("res://scripts/ordan/book/spell_lab.gd")
 const Practice = preload("res://scripts/ordan/spell_practice.gd")
 const Course = preload("res://scripts/ordan/hub/academy_course.gd")
@@ -22,6 +23,7 @@ var _lesson := false
 var _acc := 0.0
 var _schools := {}
 var _forms := {}
+var _screens := false
 
 
 func _ready() -> void:
@@ -32,6 +34,8 @@ func _ready() -> void:
 		return
 	_automated = _declared=="script" or "--probe" in flags or DisplayServer.get_name()=="headless" \
 		or "--write-movie" in OS.get_cmdline_args() or "--fixed-fps" in OS.get_cmdline_args()
+	_screens = _declared=="script" and DisplayServer.get_name()=="headless" and "--probe" not in flags \
+		and OS.get_environment("ORDAN_QA_SCREEN")=="1"
 	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(FOLDER)) == OK:
 		# Independent of gameplay's seeded RNG. It identifies only this file.
 		var id := Crypto.new().generate_random_bytes(12).hex_encode()
@@ -60,7 +64,7 @@ func _emit(event: String, attempt: int, details := {}) -> void:
 	var record := {"seq":_sequence,"event":event,"attempt":attempt,"ms":Time.get_ticks_msec()-_started}
 	record.merge(details)
 	_sink.store_line(JSON.stringify(record))
-	if event in ["session","result","end"] or _sequence % 32 == 0:
+	if event in ["session","screen","result","end"] or _sequence % 32 == 0:
 		_sink.flush()
 
 
@@ -72,7 +76,9 @@ func _exit_tree() -> void:
 
 
 func _added(node: Node) -> void:
-	if node is CreatureDirector:
+	if _screens and node is AcademySession:
+		node.ready.connect(_screen_after_ready.bind(weakref(node)),CONNECT_ONE_SHOT)
+	elif node is CreatureDirector:
 		# The course assigns its chapter metadata just after open().
 		node.resolved.connect(_resolved.bind(node))
 		_trial.call_deferred(weakref(node))
@@ -100,6 +106,20 @@ func _added(node: Node) -> void:
 		node.raised.connect(_ward.bind(node))
 	elif node is DuelDodge:
 		node.dodged.connect(_dodge.bind(node))
+
+
+func _screen_after_ready(ref: WeakRef) -> void:
+	# Check the same live screen on two
+	# successive idle frames after the layout pass, including a paused book.
+	var tree := get_tree()
+	await tree.process_frame
+	await tree.process_frame
+	var proof := Screens.observe(ref.get_ref() as AcademySession)
+	if proof.is_empty():
+		return
+	await tree.process_frame
+	if proof==Screens.observe(ref.get_ref() as AcademySession):
+		_emit("screen",0,proof)
 
 
 func _begin(node: Node, mode: String, arena: String, details := {}) -> void:

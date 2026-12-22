@@ -49,6 +49,32 @@ class Feed:
 
 
 class TestCoverage(unittest.TestCase):
+    def test_screen_is_optional_and_never_a_room_or_an_action(self):
+        self.assertIsNone(Feed("script", True).as_session()["screen"])
+        f = Feed("script", True)
+        f.put("screen", entry="first_run", screen="language")
+        f.put("end")
+        session = f.as_session()
+        self.assertEqual(session["screen"], {"entry": "first_run", "screen": "language"})
+        self.assertEqual(session["source"], "automation")
+        self.assertFalse(session["runs"] or session["actions"] or session["spells"] or session["wins"])
+        report = qa.summary([session], CAT)
+        self.assertEqual(sum(info["starts"] for info in report["modes"].values()), 0)
+        self.assertEqual(report["sessions_with_releases"], 0)
+
+    def test_screen_requires_script_and_exact_record_fields(self):
+        for source, automated in (("agent", True), ("person", False), ("script", False)):
+            f = Feed(source, automated)
+            f.put("screen", entry="maker", screen="maker")
+            with self.assertRaises(ValueError):
+                f.as_session()
+        for change in ({"attempt": 1}, {"screen": "unknown"}, {"entry": "other"}, {"name": "extra"}):
+            f = Feed("script", True)
+            f.put("screen", entry="maker", screen="maker")
+            f.rows[1].update(change)
+            with self.assertRaises(ValueError):
+                f.as_session()
+
     def test_seminar_is_separate_from_the_story(self):
         f = Feed()
         for stage in (0, 1, 1, 2):

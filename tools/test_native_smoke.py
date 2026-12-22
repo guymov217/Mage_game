@@ -42,6 +42,9 @@ def events(mode, sid):
         if mode.receipt == "coop":
             rows.append(dict(event="wave", number=1))
         rows.append(dict(event="result", outcome="left"))
+    else:
+        entry = mode.name.replace("-", "_")
+        rows.append(dict(event="screen", entry=entry, screen="language" if entry in ("boot", "first_run") else entry))
     rows.append(dict(event="end"))
     return rows
 
@@ -51,7 +54,7 @@ def write_receipt(profile, rows):
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8") as out:
         for seq, row in enumerate(rows, 1):
-            attempt = int(row["event"] not in ("session", "end", "script"))
+            attempt = int(row["event"] not in ("session", "end", "script", "screen"))
             out.write(json.dumps(dict(seq=seq, attempt=attempt, ms=seq * 10, **row)) + "\n")
     return path
 
@@ -99,7 +102,10 @@ class NativeSmokeTests(unittest.TestCase):
             self.assertEqual(self.cli(), 0)
         report = self.report()
         self.assertTrue(report["verified_again"])
-        self.assertEqual([r["evidence"] for r in report["results"]], ["room_start"] * 10 + ["startup_only"] * 6)
+        self.assertEqual([r["evidence"] for r in report["results"]], ["room_start"] * 10 + ["screen_ready"] * 6)
+        self.assertEqual([(r["entry"], r["screen"]) for r in report["results"][10:]],
+                         [("boot", "language"), ("first_run", "language"), ("title", "title"), ("maker", "maker"),
+                          ("hub", "hub"), ("grimoire", "grimoire")])
         self.assertEqual(report["results"][9]["wave"], 1)
         homes = set()
         for args, kwargs in self.spawn.call_args_list:
@@ -110,6 +116,7 @@ class NativeSmokeTests(unittest.TestCase):
             self.assertEqual(kwargs["timeout"], 120)
             env = kwargs["env"]
             self.assertEqual(env["ORDAN_QA_CAPTURE"], "script")
+            self.assertEqual(env["ORDAN_QA_SCREEN"], "1")
             self.assertFalse({"ORDAN_DUEL_ADDRESS", "LD_PRELOAD", "ORDAN_MAP"}.intersection(env))
             for key in ("APPDATA", "LOCALAPPDATA", "HOME", "XDG_DATA_HOME", "XDG_RUNTIME_DIR", "TEMP"):
                 self.assertTrue(Path(env[key]).is_relative_to(self.out))
@@ -165,7 +172,8 @@ class NativeSmokeTests(unittest.TestCase):
         first, second, third = self.report()["results"]
         self.assertIn("Timed out", first["error"])
         self.assertIn("3", second["error"])
-        self.assertEqual(third["evidence"], "startup_only")
+        self.assertEqual(third["evidence"], "screen_ready")
+        self.assertEqual(third["screen"], "title")
         self.assertTrue(self.report()["verified_again"])
 
     def test_bundle_reverified_after_launch(self):
@@ -176,8 +184,47 @@ class NativeSmokeTests(unittest.TestCase):
         self.assertEqual(self.cli("--mode", "lesson"), 2)
         self.assertFalse(self.report()["verified_again"])
 
+    def test_clean_launch_and_shutdown_alone_never_certify_a_screen(self):
+        def old_bundle(cmd, **kwargs):
+            kwargs["stdout"].write(BANNER)
+            rows = events(smoke.MODES["title"], f"{self.spawn.call_count:024x}")
+            rows.pop(1)
+            write_receipt(Path(kwargs["env"]["APPDATA"]), rows)
+            return subprocess.CompletedProcess(cmd, 0)
+
+        self.spawn.side_effect = old_bundle
+        self.assertEqual(self.cli("--mode", "title", "--mode", "grimoire"), 1)
+        self.assertTrue(self.report()["verified_again"])
+        for result in self.report()["results"]:
+            self.assertIn("screen evidence", result["error"])
+            self.assertNotIn("evidence", result)
+
+    def test_screen_evidence_needs_both_the_actual_route_and_the_destination(self):
+        for mode in smoke.STARTUP:
+            for other in smoke.STARTUP:
+                if mode == other:
+                    continue
+                with self.subTest(mode=mode.name, wrong=other.name):
+                    rows = events(other, "a" * 24)
+                    write_receipt(self.temp, rows)
+                    with self.assertRaises(ValueError):
+                        smoke.receipt(self.temp, mode, CAT)
+        for mode in smoke.STARTUP:
+            with self.subTest(mode=mode.name):
+                rows = events(mode, "a" * 24)
+                rows[1]["screen"] = "hub" if rows[1]["screen"] != "hub" else "grimoire"
+                write_receipt(self.temp, rows)
+                with self.assertRaisesRegex(ValueError, "Expected"):
+                    smoke.receipt(self.temp, mode, CAT)
+
     def test_wrong_evidence_and_unearned_results(self):
         for name, change in (
+            ("title", lambda r: r.insert(1, r[1].copy())),
+            ("grimoire", lambda r: r.pop()),
+            ("boot", lambda r: r[1].update(entry="garbage")),
+            ("maker", lambda r: r[1].update(screen="garbage")),
+            ("hub", lambda r: r[1].update(detail="private")),
+            ("lesson", lambda r: r.insert(1, dict(event="screen", entry="title", screen="title"))),
             ("practice", lambda r: r[0].update(declared="person")),
             ("lesson", lambda r: r[0].update(automated=False)),
             ("school-lab", lambda r: r[1].update(mode="party")),

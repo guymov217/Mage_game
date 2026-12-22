@@ -14,6 +14,8 @@ ARENAS = ("courtyard", "library", "lake", "alchemy_lab", "greenhouse", "graveyar
           "observatory", "atlas_hall", "ink_vault", "moth_hall", "mirror_hall", "lecture_hall", "great_hall")
 ACTIONS = ("draw", "ward", "dodge", "fizzle", "refused", "cancel", "unmatched")
 SPELLS = ("release", "echo", "backfire", "crumble")
+SCREEN_ENTRIES = ("boot", "first_run", "title", "maker", "hub", "grimoire")
+SCREENS = ("language", "title", "maker", "hub", "grimoire")
 SOURCES = ("declared_person", "declared_agent", "automation")
 OUTCOMES = ("won", "lost", "draw", "forfeit", "left")
 MANUAL = ("independent participants", "human or agent identity", "readability", "visual quality",
@@ -72,6 +74,7 @@ def parse(rows, catalog):
     wins = []
     clock = -1
     ended = False
+    screen = None
     for seq, row in enumerate(rows, 1):
         require(isinstance(row, dict) and row["seq"] == seq and not ended)
         clock = number(row["ms"], max(0, clock), 10**12)
@@ -81,6 +84,14 @@ def parse(rows, catalog):
             require(key == 0)
             automated |= event == "script"
             ended = event == "end"
+            continue
+        if event == "screen":
+            # Optional automated launch evidence contains only fixed IDs.
+            # It is never a room, a spell action or a completion.
+            require(header["declared"] == "script" and header["automated"] and key == 0 and seq == 2)
+            require(set(row) == {"event", "seq", "attempt", "ms", "entry", "screen"})
+            require(row["entry"] in SCREEN_ENTRIES and row["screen"] in SCREENS)
+            screen = {"entry": row["entry"], "screen": row["screen"]}
             continue
         if event == "start":
             mode, arena = row["mode"], row["arena"]
@@ -131,7 +142,7 @@ def parse(rows, catalog):
         else:
             raise ValueError("unexpected event")
     return dict(id=header["id"], source="automation" if automated else "declared_"+header["declared"],
-                runs=list(starts.values()), actions=activities, spells=spells, wins=wins, ended=ended)
+                runs=list(starts.values()), actions=activities, spells=spells, wins=wins, ended=ended, screen=screen)
 
 
 def witnessed(sequence, start, stop):

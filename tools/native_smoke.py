@@ -53,9 +53,11 @@ SCENES = (
     duel("open", ("--duel-open", "--duel-friends", "8"), "open_arena", "graveyard", 8),
     Mode("coop", ("--duel-coop", "2", "--duel-map", "lake"), "coop", "lake", 1, WAVE_ONE, difficulty=2),
 )
-# The current recorder has no scene-enter marker for these UI paths.
-STARTUP = (Mode("boot", ()),) + tuple(Mode(name, ("--" + name,))
-                                     for name in ("first-run", "title", "maker", "hub", "grimoire"))
+# Launch route and observed screen are checked independently. Fresh ordinary
+# and forced first runs both open on the language picker.
+EXPECTED_SCREENS = {"boot": "language", "first-run": "language", "title": "title",
+                    "maker": "maker", "hub": "hub", "grimoire": "grimoire"}
+STARTUP = tuple(Mode(name, () if name == "boot" else ("--" + name,)) for name in EXPECTED_SCREENS)
 MODES = {mode.name: mode for mode in SCENES + STARTUP}
 require = pack.require
 
@@ -107,7 +109,7 @@ def private_env(profile):
         runtime = profile / "runtime"
         runtime.mkdir(mode=0o700)
         env["XDG_RUNTIME_DIR"] = str(runtime)
-    env.update(ORDAN_QA_CAPTURE="script", ORDAN_MUSIC_TRACE="1")
+    env.update(ORDAN_QA_CAPTURE="script", ORDAN_QA_SCREEN="1", ORDAN_MUSIC_TRACE="1")
     return env
 
 
@@ -148,10 +150,14 @@ def receipt(profile, mode, catalogue):
     require(not session["actions"] and not session["spells"] and not session["wins"],
             "Unexpected player input or progress during smoke run")
     sequence = [e["event"] for e in events if e["event"] != "script"]
-    proof = {"session": session["id"], "evidence": "startup_only"}
+    proof = {"session": session["id"]}
     if mode.receipt is None:
-        require(sequence == ["session", "end"] and not session["runs"], "Unexpected room in startup-only path")
-        return proof
+        require(sequence == ["session", "screen", "end"] and not session["runs"],
+                "Missing or unexpected screen evidence. Use a bundle with the current QA observer")
+        expected = {"entry": mode.name.replace("-", "_"), "screen": EXPECTED_SCREENS[mode.name]}
+        require(session["screen"] == expected,
+                f"Expected {expected['entry']} to open {expected['screen']}, got {session['screen']}")
+        return {**proof, "evidence": "screen_ready", **expected}
 
     expected = ["session", "start"] + (["wave"] if mode.receipt == "coop" else []) + ["result", "end"]
     require(sequence == expected and len(session["runs"]) == 1, "Missing or unexpected room events")
@@ -207,7 +213,7 @@ def main(argv=None):
         out.mkdir(parents=True, exist_ok=False)
         report = {"platform": HOST, "engine": pack.VERSION, "pack_sha256": manifest["files"]["Ordan.pck"],
                   "manifest_music_count": len(manifest["music"]), "requested": [m.name for m in modes],
-                  "scope": "offline automated startup only, no play or audio assessment", "results": [],
+                  "scope": "offline automated room and UI state checks, no gameplay, rendering or audio assessment", "results": [],
                   "verified_again": False}
         summary = out / "summary.json"
         pack.write_json(summary, report)
@@ -231,9 +237,9 @@ def main(argv=None):
         report["verified_again"] = True
         pack.write_json(summary, report)
         rooms = sum(item.get("evidence") == "room_start" for item in report["results"])
-        startup = sum(item.get("evidence") == "startup_only" for item in report["results"])
-        failures = len(modes) - rooms - startup
-        print(f"{rooms} room starts, {startup} startup-only checks, {failures} failures. {summary}")
+        screens = sum(item.get("evidence") == "screen_ready" for item in report["results"])
+        failures = len(modes) - rooms - screens
+        print(f"{rooms} room starts, {screens} screens ready, {failures} failures. {summary}")
         return int(failures > 0)
     except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError) as exc:
         print(f"Smoke check failed. {exc}", file=sys.stderr)

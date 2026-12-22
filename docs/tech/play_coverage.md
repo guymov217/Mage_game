@@ -19,6 +19,15 @@ Choose `person` for a human tester, `agent` for an independently controlled desk
 
 One new `session-*.jsonl` file is written under `user://qa_coverage` per opt-in process. Each file has a random ID, elapsed milliseconds and a sequence of events. The recorder stores no names, account identifiers, addresses, device identifiers, raw mouse paths, keys, save contents or chat. It retains only the in-memory stroke instance number long enough to match drawing to release. Keep only the local files needed for review. Removing the coverage folder leaves the save intact.
 
+The [native smoke checker](native_smoke.md) also opts into
+`ORDAN_QA_SCREEN=1` for its headless script processes. This permits one
+`screen` event in the initial slot of a fresh session. Its only added
+fields are fixed `entry` and `screen` identifiers. The observer verifies
+the actual live controls before emitting the event. Ordinary coverage
+sessions, probes and the test gate leave screen tracing off. The receipt
+reader still supports older gameplay sessions without this optional event.
+Only the smoke checker requires it for the six screen routes.
+
 ## Summarize locally
 
 Run from the project root with Python 3.9 or newer. The default Windows profile uses the following location. Supply more than one directory to review multiple profiles.
