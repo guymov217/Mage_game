@@ -38,6 +38,8 @@ class ScriptWatch:
 
 
 func run(only: String) -> void:
+	# Opt in to locating a native crash between two completed test lines.
+	var trace_tests := OS.get_environment("ORDAN_TEST_TRACE") == "1"
 	var watch := ScriptWatch.new()
 	OS.add_logger(watch)
 	var dir := DirAccess.open("res://tests")
@@ -79,6 +81,8 @@ func run(only: String) -> void:
 			if not n.begins_with("test_"):
 				continue
 			current = "%s.%s" % [f.get_basename(), n]
+			if trace_tests:
+				print("[test] ", current, " reset save")
 			Save.reset()
 			# And in a physics world of its own: in the one world they all shared, the physics
 			# handed out its bodies' places as the tests before had left them, and with them the
@@ -87,17 +91,25 @@ func run(only: String) -> void:
 			# beast's, and a fight between two men, further on).
 			# Keep the old scenario alive until the viewport has detached it.
 			# In Godot 4.7 the setter can otherwise release the last reference early.
+			if trace_tests:
+				print("[test] ", current, " replace world")
 			var previous_world := get_tree().root.world_3d
 			get_tree().root.world_3d = World3D.new()
+			if trace_tests:
+				print("[test] ", current, " release previous world")
 			previous_world = null
 			# Each test draws the same random numbers every run (Godot seeds its generator afresh
 			# at start-up): a blow's chips, a bot's whims and a wound's wander are the same each
 			# time, so a test passes or fails the same way, and a failure can be run again.
 			seed(hash(current))
 			var before := failures
+			if trace_tests:
+				print("[test] ", current, " call")
 			var start := Time.get_ticks_msec()
 			await suite.call(n)
 			var elapsed := Time.get_ticks_msec() - start
+			if trace_tests:
+				print("[test] ", current, " cleanup")
 			# What a test left behind (a world it did not free, its fighters, debris) goes before
 			# the next one starts: left standing where the next one builds, its bodies struck
 			# the next test's and made its results hang on which tests ran before it.

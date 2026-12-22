@@ -635,6 +635,12 @@ static func _mirror_hit(a: Creature, part: String, form: String, school: String,
 			return
 		var pair := [school,payload]
 		var cold := a.age < float(s.get("facet_frost_until",-1.0))
+		# The Master pair shares the attack and reflection clock. End a
+		# pending windup before resetting that clock, or Ice releases
+		# the very volley it was meant to interrupt.
+		if d.activity == "expert" and a.moves != null and a.moves.cur.get("phase","") == "tell":
+			if "ice" in pair or "earth" in pair or (not cold and ("light" in pair or form == "beam")):
+				a.moves.interrupt("facet")
 		if "sound" in pair or "earth" in pair:
 			# A direct stone to the core, or a second blow to a cracked
 			# facet, shatters the whole mirror. Frost makes it brittle.

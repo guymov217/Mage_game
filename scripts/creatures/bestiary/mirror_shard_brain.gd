@@ -11,6 +11,7 @@ extends SmallABrain
 ##   flee           under 50% of its cells it hops away to 8 m and aligns there
 ##   reactions      stagger+ cancels; frost slows its pivots (frosted 3 s); sound sets it ringing (resonating, then its puzzle)
 const DEF_ID := "mirror_shard"
+const GLINT_DEG := 4.0  # Full cone, docs/bestiary/mirror_shard.md §4.
 const PHASE_POSES := {
 	"glint_flash_tell": "dish", "glint_flash_strike": "dish", "glint_flash_recover": "rest",
 	"splinter_spray_tell": "gather", "splinter_spray_strike": "splay", "splinter_spray_recover": "rest",
@@ -22,6 +23,8 @@ var step_dir := Vector3.ZERO
 var ammo := 6
 var dazzle_ok_at := -INF
 var spin := 0.0
+var paired := false  # Master Observatory only.
+var mark := Vector3.INF
 
 
 func setup() -> void:
@@ -50,17 +53,39 @@ func pick_move() -> String:
 		return ""
 	if target == null or step_t >= 0.0:
 		return ""
+	if paired:
+		if d.challenge.lane_due() or d.has_effect("dazzle"):
+			return ""
+		for other: Creature in d.active:
+			if other != c and (other.moves.busy() or other.telegraph > 0.0):
+				return ""
 	var dist := flat_to(target.torso.global_position)
 	var ok := allowed()
 	if ok.has("edge_rake") and c.moves.ready("edge_rake") and dist <= float(c.moves.list.edge_rake.range_m[1]):
 		return "edge_rake"
-	if ok.has("glint_flash") and c.moves.ready("glint_flash") and clock >= dazzle_ok_at and _light_near() != null \
+	if ok.has("glint_flash") and c.moves.ready("glint_flash") and _glint_ready() and _light_near() != null \
 			and dist <= float(c.moves.list.glint_flash.range_m[1]):
 		return "glint_flash"
 	var r: Array = c.moves.list.splinter_spray.range_m
 	if ok.has("splinter_spray") and c.moves.ready("splinter_spray") and ammo > 0 and dist >= float(r[0]) and dist <= float(r[1]):
 		return "splinter_spray"
 	return ""
+
+
+func _glint_ready() -> bool:
+	return d.clock >= d.challenge.glint_after if paired else clock >= dazzle_ok_at
+
+
+func _can_flash(at: Vector3) -> bool:
+	if not mark.is_finite() or not _glint_ready() or d.warded() or not in_view():
+		return false
+	var src := c.part_target("blue")
+	if src.direction_to(at).dot(src.direction_to(mark)) < cos(deg_to_rad(GLINT_DEG*0.5)):
+		return false
+	var q := PhysicsRayQueryParameters3D.create(src,at,VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE | SpellLayers.LAYER_SPELL)
+	q.collide_with_areas = true
+	q.hit_from_inside = true
+	return c.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
 func _light_near() -> Light3D:
@@ -140,6 +165,13 @@ func _pivot(dt: float) -> void:
 
 
 func begin(id: String) -> void:
+	if paired:
+		mark = Vector3.INF
+		if id == "glint_flash":
+			var face := part_of(target,["head"],target.torso.global_position)
+			mark = face.global_position if face != null else target.torso.global_position
+		elif id == "splinter_spray":
+			mark = target.torso.global_position
 	cue({"glint_flash": "glint", "splinter_spray": "splinter", "edge_rake": "rake"}.get(id, "glint"))
 	if id == "glint_flash":
 		flash(c.part_target("blue"), Color("fff6d8"), 0.2)
@@ -163,15 +195,24 @@ func _on_phase(id: String, ph: String) -> void:
 			var lamp := _light_near()
 			if w != null and lamp != null:
 				var head: VoxelPart = part_of(w, ["head"], w.torso.global_position)
-				flash(head.global_position if head != null else w.torso.global_position, Color("fff6d8"), 0.5)
+				var at := head.global_position if head != null else w.torso.global_position
+				if paired and not _can_flash(at):
+					return
+				flash(at, Color("fff6d8"), 0.5)
 				disrupt("dazzle", num("shard.dazzle_s", 1.0), 1.0)
-				dazzle_ok_at = clock + num("shard.dazzle_s", 1.0) + num("shard.dazzle_immune_s", 3.0)
+				var gap := num("shard.dazzle_s", 1.0) + num("shard.dazzle_immune_s", 3.0)
+				dazzle_ok_at = clock + gap
+				if paired:
+					# Count the protection once on the victim's clock, even
+					# when a partner is staggered or the flashing shard breaks.
+					d.challenge.glint_after = d.clock + gap
 		["splinter_spray", "active"]:
 			var w := wiz()
 			if w != null and ammo > 0:
 				var n := mini(int(num("shard.spray_count", 3)), ammo)
 				ammo -= n
-				missiles(c.part_target("blue"), w.torso.global_position, "glass_shard", n, num("shard.spray_fan_deg", 8.0),
+				var at := mark if paired and mark.is_finite() else w.torso.global_position
+				missiles(c.part_target("blue"), at, "glass_shard", n, num("shard.spray_fan_deg", 8.0),
 					specf("attacks.splinter_spray.push.speed_mps", 16.0), specf("attacks.splinter_spray.push.mass_kg", 0.21),
 					num("shard.splinter_size_m", 0.06))
 		["edge_rake", "recover"], ["edge_rake", "interrupted"]:
@@ -181,6 +222,8 @@ func _on_phase(id: String, ph: String) -> void:
 
 ## The rake's spinning edges: a 0.6 m ring of facets carried along its lunge toward him.
 func _volume(_c: Creature, mv: Dictionary) -> Array:
+	if paired and c.moves.cur.get("id","") != "edge_rake":
+		return [Vector3.ZERO,0.0]  # Glint and glass have their own contact.
 	var w := wiz()
 	var to := (w.torso.global_position - c.pos()) if w != null else Vector3.ZERO
 	to.y = 0.0

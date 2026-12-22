@@ -18,7 +18,13 @@ const SLATE := Color(0.10, 0.11, 0.16, 0.92)
 const BRASS := Color(0.86, 0.68, 0.36)
 const WAX := Color(0.52, 0.12, 0.10)
 
-var pad := false                 # the last input was a gamepad (the prompt shows its button)
+var pad := false:                # the last input was a gamepad (the prompt shows its button)
+	set(value):
+		if value == pad:
+			return
+		pad = value
+		if paused and is_instance_valid(pause):
+			_device_hints(pause.get_node("PauseHints") as HBoxContainer)
 var prompt: Control
 var card: Control
 var book: Control
@@ -38,6 +44,12 @@ var _seal_found := false
 func _ready() -> void:
 	layer = 20
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	get_viewport().size_changed.connect(_resize_language_menu)
+
+
+func _resize_language_menu() -> void:
+	if paused and menu == "language" and is_instance_valid(pause) and pause.size != vsize():
+		open_pause(items, menu, "", focused_id())
 
 
 func k() -> float:
@@ -90,7 +102,7 @@ func key_cap(key: String) -> Control:
 	sb.content_margin_right = 9.0 * k()
 	sb.content_margin_top = 2.0 * k()
 	sb.content_margin_bottom = 2.0 * k()
-	var l := _label("A" if pad else key, Tuning.f("hub.prompt_px"), Color(1, 0.93, 0.8), true)
+	var l := _label(key, Tuning.f("hub.prompt_px"), Color(1, 0.93, 0.8), true)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cap.add_child(l)
 	return cap
@@ -109,7 +121,7 @@ func show_prompt(verb: String, key := "E") -> void:
 		return
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", int(10 * k()))
-	row.add_child(key_cap(key))
+	row.add_child(key_cap("A" if pad else key))
 	var l := _label(Loc.t(verb), Tuning.f("hub.prompt_px"), Color(1, 0.96, 0.88))
 	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	l.add_theme_constant_override("outline_size", int(5 * k()))
@@ -268,6 +280,11 @@ func open_pause(list: Array, which := "main", heading := "", focus_id := "") -> 
 	scrim.size = vs
 	root.add_child(scrim)
 	var colw := vs.x * (0.39 if which in ["settings","audio"] else 0.28)
+	if which == "language":
+		colw = minf(690.0 * k(), vs.x * 0.92)
+		heading = "Language"
+		if focus_id.is_empty():
+			focus_id = "lang:" + Loc.code()
 	var colbg := ColorRect.new()
 	colbg.color = Color(PARCHMENT, 0.96)
 	colbg.position = Vector2(vs.x * 0.04, 0)
@@ -287,22 +304,69 @@ func open_pause(list: Array, which := "main", heading := "", focus_id := "") -> 
 	if heading != "":
 		var hl := _label(Loc.t(heading), Tuning.f("hub.menu_px"), INK, true, colw * 0.76)
 		col.add_child(hl)
+	# Sixteen full-size rows ran past the footer. Keep Back below both
+	# columns, with a clear downwards route from either last language.
+	var languages: GridContainer
+	var cell_w := colw * 0.76
+	if which == "language":
+		languages = GridContainer.new()
+		languages.columns = 2
+		var gap := roundi(32.0 * k())
+		languages.add_theme_constant_override("h_separation", gap)
+		languages.add_theme_constant_override("v_separation", int(10 * k()))
+		cell_w = floorf((cell_w - gap) / languages.columns)
+		col.add_child(languages)
 	var first: Button = null
+	var back: Button
 	for it in list:
-		var b := _menu_button(String(it[1]), String(it[0]), colw * 0.76, int(it[2]) if it.size()>2 else -1)
-		col.add_child(b)
+		var language := String(it[0]).begins_with("lang:")
+		var b := _menu_button(String(it[1]), String(it[0]), cell_w if language else colw * 0.76, int(it[2]) if it.size()>2 else -1)
+		if language:
+			languages.add_child(b)
+		else:
+			col.add_child(b)
+			if it[0] == "back":
+				back = b
 		if first == null or it[0] == focus_id:
 			first = b
+	if languages and back:
+		_language_focus(languages, back)
 	# The device's hints along the bottom.
 	var hints := HBoxContainer.new()
+	hints.name = "PauseHints"
 	hints.add_theme_constant_override("separation", int(12 * k()))
-	for h in [["E" if not pad else "A", "Select"], ["Esc" if not pad else "B", "Back"]]:
-		hints.add_child(key_cap(h[0]))
-		hints.add_child(_label(Loc.t(h[1]), Tuning.f("hub.prompt_px"), INK))
+	_device_hints(hints)
 	hints.position = Vector2(vs.x * 0.04 + colw * 0.12, vs.y * 0.9)
 	root.add_child(hints)
 	if first != null:
 		first.grab_focus()
+
+
+# Automatic focus search can prefer the full-width Back button to a
+# neighbouring language in the last row, especially before layout settles.
+func _language_focus(grid: GridContainer, back: Button) -> void:
+	var count := grid.get_child_count()
+	for i in count:
+		var item := grid.get_child(i) as Button
+		item.focus_neighbor_left = item.get_path_to(grid.get_child(i - 1)) if i % 2 == 1 else NodePath(".")
+		item.focus_neighbor_right = item.get_path_to(grid.get_child(i + 1)) if i % 2 == 0 and i + 1 < count else NodePath(".")
+		item.focus_neighbor_top = item.get_path_to(grid.get_child(i - 2)) if i >= 2 else NodePath(".")
+		item.focus_neighbor_bottom = item.get_path_to(grid.get_child(i + 2) if i + 2 < count else back)
+		if i + 2 >= count:
+			item.focus_entered.connect(_return_to_language.bind(back, item))
+
+
+func _return_to_language(back: Button, item: Button) -> void:
+	back.focus_neighbor_top = back.get_path_to(item)
+
+
+func _device_hints(hints: HBoxContainer) -> void:
+	for child in hints.get_children():
+		hints.remove_child(child)
+		child.queue_free()
+	for h in [["A" if pad else "E", "Select"], ["B" if pad else "Esc", "Back"]]:
+		hints.add_child(key_cap(h[0]))
+		hints.add_child(_label(Loc.t(h[1]), Tuning.f("hub.prompt_px"), INK))
 
 
 ## Measure the localized line at its actual fitted font size. Keep the
@@ -332,6 +396,22 @@ func _percent_input(event: InputEvent, button: Button, id: String) -> void:
 func _menu_button(label: String, id: String, w: float, percent := -1) -> Button:
 	var b := Button.new()
 	b.text = Loc.t(label) if not id.begins_with("lang:") else label
+	if id.begins_with("lang:"):
+		b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		b.toggle_mode = true
+		b.button_pressed = id == "lang:" + Loc.code()
+		if b.button_pressed:
+			# The wax diamond stays with the saved choice when focus moves.
+			var mark := ColorRect.new()
+			mark.name = "CurrentLanguage"
+			mark.color = WAX
+			mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			mark.size = Vector2.ONE * 8.0 * k()
+			mark.pivot_offset = mark.size * 0.5
+			mark.rotation = PI * 0.25
+			b.add_child(mark)
+			mark.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT, Control.PRESET_MODE_KEEP_SIZE)
+			mark.position.x -= 18.0 * k()
 	if percent>=0:
 		b.text += "   < %d%% >" % percent
 		b.gui_input.connect(_percent_input.bind(b,id))

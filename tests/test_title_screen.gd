@@ -184,6 +184,68 @@ func test_the_menu_by_keyboard_and_gamepad() -> void:
 	await _done(s)
 
 
+func test_language_settings_fit_and_follow_the_active_language() -> void:
+	var before: Variant = Save.get_value("settings", {})
+	Save.set_value("settings", {"language":"th", "swap_buttons":true})
+	var s := _session("title")
+	await _steps(5)
+	s._on_title("settings")
+	await _key(KEY_E)
+	await _steps(3)
+	t.eq(s.ui.menu, "language", "Settings opens the language list")
+	t.eq(s.ui.focused_id(), "lang:th", "the active language is focused even on the last row")
+	var hints := s.ui.pause.get_node("PauseHints") as HBoxContainer
+	var buttons := s.ui.pause.find_children("*", "Button", true, false)
+	t.eq(buttons.size(), Loc.LANGS.size() + 1, "every language and Back")
+	var occupied: Array[Rect2] = []
+	var last := Vector2.ZERO
+	for node in buttons:
+		var b := node as Button
+		var id := String(b.get_meta("id"))
+		var rect := b.get_global_rect()
+		t.check(rect.has_area() and s.ui.pause.get_global_rect().encloses(rect)
+				and rect.end.y < hints.global_position.y, id + " is on screen above the footer")
+		for other in occupied:
+			t.check(not rect.intersects(other), id + " has its own hit area")
+		occupied.append(rect)
+		if id.begins_with("lang:"):
+			t.eq(b.text, Loc.name_of(id.trim_prefix("lang:")), id + " uses its native name")
+			t.eq(b.button_pressed and b.has_node("CurrentLanguage"), id == "lang:th", id + " selection")
+		if id == "lang:th":
+			last = rect.get_center()
+	await _key(KEY_LEFT)
+	t.eq(s.ui.focused_id(), "lang:uk", "keyboard moves across the bottom row")
+	t.eq(Loc.code(), "th", "moving focus keeps the selected language")
+	await _pad(JOY_BUTTON_DPAD_UP)
+	t.eq(s.ui.focused_id(), "lang:tr", "the d-pad moves up one row")
+	t.eq((hints.get_child(2).get_child(0) as Label).text, "B", "the back hint changes with the device")
+	await _pad(JOY_BUTTON_A)
+	t.eq(Loc.code(), "tr", "A applies the language")
+	t.eq(s.ui.focused_id(), "lang:tr", "the rebuilt menu keeps focus")
+	await _steps(3)
+	await _key(KEY_DOWN)
+	await _key(KEY_DOWN)
+	t.eq(s.ui.focused_id(), "back", "the last row leads to Back")
+	await _key(KEY_E)
+	t.eq(s.ui.focused_id(), "language", "Back returns to the same setting")
+	await _key(KEY_E)
+	await _steps(3)
+	t.eq(s.ui.focused_id(), "lang:tr", "reopening selects the saved language")
+	# Click the last row with a mouse, independent of the draw-button swap.
+	for down in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.position = last
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = down
+		get_viewport().push_input(ev, true)
+	t.eq(Loc.setting(), "th", "the pointer reaches the last language")
+	t.check(Save.get_value("settings", {}).swap_buttons, "unrelated preferences survive")
+	await _pad(JOY_BUTTON_B)
+	t.eq(s.ui.menu, "settings", "B returns to Settings")
+	Save.set_value("settings", before)
+	await _done(s)
+
+
 func test_pause_quit_returns_to_the_title() -> void:
 	Save.set_value("look", LookData.default_look())
 	var s := _session("hub")

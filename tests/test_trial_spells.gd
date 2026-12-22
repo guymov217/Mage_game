@@ -304,13 +304,32 @@ func test_drop_carries_stone_through_split_and_resize() -> void:
 	t.check(a.memory.units < a.memory.spec.body.max_units, "the drop split around the chunk")
 	var load_kg := float(a.memory.get("load_kg",0.0))
 	t.check(load_kg > 0.0, "the largest survivor holds the chunk")
+	var stones: Array = d.projectiles._debris.filter(func(p): return p.get("actor") == a and p.earth)
+	if not t.eq(stones.size(), 1, "one stone stayed on the survivor"):
+		d.yard.queue_free()
+		return
+	var stone: Dictionary = stones.front()
 	CreatureDirector.Chapter._ink_size(a,1)
 	await _steps(3)
 	var ink := a.torso as Creature.Core
 	t.check(is_equal_approx(ink.mass, ink.material_kg + load_kg), "a smaller shape still carries that mass")
+	t.check(stone.body == ink and stone.model == a.model_id and a.visual.cells.has(stone.cell),
+			"the stone rebound to a living cell of the small drop")
 	CreatureDirector.Chapter._ink_size(a,3)
+	# Put the stone on the physical rim. The director follows it before
+	# animate() runs. At full mesh scale it would bind one cell too far in.
+	var rim := ink.fx.find(ink.grid.x - 1)
+	if t.check(rim >= 0 and is_instance_valid(stone.node), "the new rim and stone exist"):
+		stone.node.global_position = ink.world_of(rim)
+		t.check(d.projectiles._follow_shard(stone), "the stone rebinds before animation")
+		t.eq(stone.cell, ink.grid_key(rim), "the stone finds the scaled rim cell")
 	await _steps(3)
 	t.check(is_equal_approx(ink.mass, ink.material_kg + load_kg), "a larger shape carries it exactly once")
+	t.check(stone.body == a.torso and stone.model == a.model_id and a.visual.cells.has(stone.cell),
+			"the stone stays on the larger drop")
+	d.projectiles.clear()
+	t.check(is_zero_approx(float(a.memory.load_kg)) and is_equal_approx(ink.mass, ink.material_kg),
+			"clearing the stone restores dry mass")
 	d.yard.queue_free()
 
 

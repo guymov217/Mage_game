@@ -133,6 +133,144 @@ func test_a_moving_nova_reaches_the_split_drops() -> void:
 	Physique.forced = ""
 
 
+func _rematch(id: String, activity := "expert") -> CreatureDirector:
+	return CreatureDirector.open(self,CreatureDirector.index_of(id),true,false,LookData.default_look(),activity)
+
+
+func test_master_root_miss_exposes_one_real_cut_without_burning() -> void:
+	var d := _rematch("root_lurker")
+	var a := d.active[0]
+	var stalk := a.brain as RootLurkerBrain
+	var h := stalk.lesson
+	t.check(h != null and h.moving and h.focus().is_finite(),"Master opens with a real moving neck")
+	for i in 700:
+		if a.moves.cur.get("id","") == "ankle_snare" and a.telegraph > 0.0:
+			break
+		await _steps(1)
+	if t.check(a.telegraph>0.0 and a.moves.cur.get("id","")=="ankle_snare","the root signals its target"):
+		var spot := stalk.snare_at
+		var wear := a.lost_fraction()
+		var frames := ceili(a.telegraph/DT)
+		d.wizard.f.teleport(d.player()+Vector3.BACK*1.65)
+		d.challenge.left = 0.0
+		await _steps(frames+6)
+		t.check(stalk.snare_at==spot and not d.has_effect("root"),"the green ridge misses a sidestep")
+		t.check(h.glowing() and is_equal_approx(wear,a.lost_fraction()),"no burn required to open the cut")
+		t.eq(d.challenge.phase,"rest","the thorn lane waits for the cut")
+		d.impact(a,"earth","bolt",0.55,h.focus(),Vector3.RIGHT,"","snare",735)
+		await _steps(3)
+		t.check(d.finished and d.victory,"a precise shot can finish without a Fire tax")
+	d.yard.queue_free()
+	await _steps(2)
+	Physique.forced = ""
+
+
+func test_master_root_burn_leaves_a_follow_up() -> void:
+	var d := _rematch("root_lurker")
+	await _steps(10)
+	var a := d.active[0]
+	var h := (a.brain as RootLurkerBrain).lesson
+	d.impact(a,"fire","nova",0.36,h.focus(),Vector3.RIGHT,"","snare",740)
+	await _steps(68)
+	t.check(a.alive and h.glowing() and a.lost_fraction()>0.0,"one fire contact ignites the stalk with real wear")
+	d.yard.queue_free()
+	await _steps(2)
+	Physique.forced = ""
+
+
+func test_master_pot_reserves_the_jar_and_then_takes_turns_with_thorns() -> void:
+	var d := _rematch("pot_heart")
+	await _steps(8)
+	var a := d.active[0]
+	var challenge: Challenge = d.challenge
+	CreatureDirector.Boss.Green._lift(a,0)
+	challenge.left = 0.0
+	await _steps(12)
+	t.check(a.memory.lifted==0 and challenge.phase=="rest","no fresh trap over the raised root")
+	a.memory.thirst_until = a.age
+	await _steps(8)
+	t.check(challenge.phase=="tell" and challenge.pattern=="thorns","the waiting lane starts once the jar closes")
+	a.next_attack = a.age
+	await _steps(12)
+	t.eq(a.telegraph,0.0,"the pot waits instead of stacking a new windup")
+	challenge._fade()
+	await _steps(5)
+	t.check(a.telegraph>0.0,"the same attack can then start")
+	d.yard.queue_free()
+	await _steps(2)
+	Physique.forced = ""
+
+
+func test_master_glint_has_a_direction_cover_and_one_victim_clock() -> void:
+	var d := _rematch("mirror_shard")
+	await _steps(5)
+	var a := d.active[0]
+	var shard := a.brain as MirrorShardBrain
+	var other := d.active[1].brain as MirrorShardBrain
+	var lamp := OmniLight3D.new()
+	d.add_child(lamp)
+	lamp.add_to_group("lights")
+	lamp.global_position = a.pos()+Vector3.UP
+	shard.target = d.wizard.f
+	if t.check(shard.paired and other.paired and shard.start("glint_flash"),"paired flash winds up"):
+		var at := shard.mark
+		t.check(d.challenge._facet_lines().size()==24 and shard._can_flash(at),"one gold path and an open sight line")
+		t.check(not shard._can_flash(at+Vector3.BACK*1.5),"sidestepping clears the narrow flash cone")
+		d.guard_button = MOUSE_BUTTON_RIGHT
+		t.check(not shard._can_flash(at),"Ward blocks a direct flash")
+		d.guard_button = 0
+		d.yard.magister.yaw += PI
+		t.check(not shard._can_flash(at),"looking away works")
+		d.yard.magister.yaw -= PI
+		t.eq(a.moves.volume_of("glint_flash")[1],0.0,"no melee contact hidden in the glint")
+		var wall := StaticBody3D.new()
+		var block := CollisionShape3D.new()
+		block.shape = BoxShape3D.new()
+		wall.collision_layer = VoxelPart.LAYER_WORLD
+		wall.add_child(block)
+		d.add_child(wall)
+		wall.global_position = a.part_target("blue").lerp(at,0.5)
+		await _steps(3)
+		t.check(not shard._can_flash(at),"a solid wall cuts the flash")
+		wall.queue_free()
+		await _steps(ceili(a.telegraph/DT)+4)
+		t.check(d.has_effect("dazzle") and not other._glint_ready(),"the second shard respects the same dazzle")
+		t.check(d.challenge.glint_after-d.clock>3.8,"the victim gets immunity after the dazzle")
+	d.yard.queue_free()
+	await _steps(2)
+	Physique.forced = ""
+
+
+func test_master_shard_locks_the_fan_and_ice_cancels_before_release() -> void:
+	for cold: bool in [false,true]:
+		var d := _rematch("mirror_shard")
+		await _steps(5)
+		var a := d.active[0]
+		var shard := a.brain as MirrorShardBrain
+		shard.target = d.wizard.f
+		if t.check(shard.start("splinter_spray"),"fan winds up"):
+			var lock := shard.mark
+			var frames := ceili(a.telegraph/DT)
+			t.eq(d.challenge._facet_lines().size(),36,"three visible paths")
+			d.challenge.left = 0.0
+			d.wizard.f.teleport(d.player()+Vector3.BACK*1.6)
+			await _steps(6)
+			t.check(shard.mark==lock and lock.distance_to(d.player())>1.1,"fan stays on the old position")
+			t.eq(d.challenge.phase,"rest","the arena waits for the fan")
+			if cold:
+				d.impact(a,"ice","bolt",0.25,a.part_target("blue"),Vector3.RIGHT,"","blue",749)
+			await _steps(frames+5)
+			t.eq(shard.ammo,6 if cold else 3,"ice saves the splinters, a normal release spends three")
+			t.check(d.challenge._facet_lines().is_empty(),"the preview clears with the windup")
+		d.yard.queue_free()
+		await _steps(2)
+	var ordinary := _rematch("mirror_shard","")
+	t.check(not (ordinary.active[0].brain as MirrorShardBrain).paired,"the ordinary Observatory keeps its original moves")
+	ordinary.yard.queue_free()
+	await _steps(2)
+	Physique.forced = ""
+
+
 func test_every_encounter_has_a_rotation_and_defaults_stay_off() -> void:
 	for row in CreatureDirector.encounters():
 		var moves: Array = Challenge.SCORE.get(row.id, [])

@@ -257,6 +257,10 @@ static func tick(a: Creature, dt: float) -> void:
 	a.seek(goal, speed, dt)
 	if a.telegraph > 0.0 or a.age < a.next_attack:
 		return
+	# The Master greenhouse alternates the floor lanes and the pot's
+	# own attacks. Already committed seeds and waves still finish.
+	if m.has("anchors") and d.challenge and d.challenge.phase in ["tell","fire"]:
+		return
 	if a.cid == "open_tome" and int(m.stage) > 0:
 		return
 	if a.cid == "devouring_cloud" and m.hungry:

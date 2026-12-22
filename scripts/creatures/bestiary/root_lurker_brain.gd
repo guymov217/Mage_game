@@ -81,6 +81,8 @@ func pick_move() -> String:
 		return ""
 	if target == null or mode != "fight":
 		return ""
+	if lesson and d.challenge and (lesson.glowing() or d.challenge.lane_due()):
+		return ""
 	var dist := flat_to(target.torso.global_position)
 	var ok := allowed()
 	var order := ["thorn_cradle", "ankle_snare", "thorn_lash", "burr_volley"]
@@ -282,7 +284,9 @@ func begin(id: String) -> void:
 
 func move_step(id: String, ph: String, dt: float) -> void:
 	_face(dt)
-	if id == "ankle_snare" and ph == "tell":
+	# In the Master encounter the first green flash fixes the end of
+	# the ridge. Running out of that patch buys a shot at the stalk.
+	if id == "ankle_snare" and ph == "tell" and not (lesson and d.challenge):
 		var limb: VoxelPart = c.memory.get("ankle")
 		if limb != null and is_instance_valid(limb) and c.telegraph > num("lurker.snare_track_s", 0.2):
 			snare_at = limb.global_position   # (the ridge follows the foot until its last 0.2 s)
@@ -302,6 +306,8 @@ func _on_phase(id: String, ph: String) -> void:
 			var airborne := d != null and is_instance_valid(d) and CastBody.stance(d.wizard) == CastContext.AIRBORNE
 			if off >= num("lurker.dodge_m", 0.85) or airborne:
 				note("snare_missed")
+				if lesson and d.challenge:
+					lesson.released()
 				return
 			c.memory.snared_until = c.age + float(c.moves.list.ankle_snare.active_s)
 			c.memory.mount = c.torso.to_local(c.part_target("root_fan"))

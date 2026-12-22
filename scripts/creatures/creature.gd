@@ -408,7 +408,11 @@ func resize_ink(units: int, available_kg := -1.0) -> void:
 		_kilograms = available_kg * _whole_cells / maxf(1.0,ink.alive_count)
 	ink.material_kg = _kilograms * float(ink.alive_count) / float(_whole_cells)
 	ink.mass = maxf(0.001, ink.material_kg + float(memory.get("load_kg", 0.0)))
+	var previous_scale := ink.part_scale
 	ink.resize(pow(float(units)/capacity, 1.0/3.0) if units > 1 else 1.0)
+	# A lodged stone can bind before the next animation pass. Resize the
+	# current pose with the collider, keeping any squash already in it.
+	visual.transform = visual.transform.scaled(Vector3.ONE * (ink.part_scale / previous_scale))
 	body_mass = ink.mass
 
 

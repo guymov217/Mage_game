@@ -186,12 +186,16 @@ func test_a_look_survives_the_wire_and_bad_values_are_rejected() -> void:
 	t.eq(got[1], LookData.clean(l), "the same look")
 	# Bad values: each key's default, never an error.
 	var d := LookData.default_look()
+	# Godot replaces a NUL in a string literal while parsing the script.
+	# Check that code point directly and exercise the replacement on the wire.
+	t.check(LookData._bad_char(0), "the name filter rejects NUL")
 	var bad := LookNet.unpack({"t": "look", "w": "seven", "look": {"robe": "neon_pink", "trim": 12, "hat": "crown",
-		"skin": null, "frame": ["lean"], "wood": {"x": 1}, "name": "<b>\u0000\u202e</b>", "speed": 99, "v": 999}})
+		"skin": null, "frame": ["lean"], "wood": {"x": 1}, "name": "<b>\t\ufffd\u202e</b>", "speed": 99, "v": 999}})
 	t.eq(int(bad[0]), 0, "a slot that is not a number: 0")
 	for k: String in ["robe", "hat", "skin", "frame", "wood"]:
 		t.eq(bad[1][k], d[k], "a bad %s: the default" % k)
 	t.check(not (bad[1] as Dictionary).has("speed"), "an unknown key dropped")
+	t.eq(bad[1].name, d.name, "only two letters survive the controls and punctuation")
 	t.check(LookData.NAME_MIN <= String(bad[1].name).length() and String(bad[1].name).length() <= LookData.NAME_MAX, "the name cleaned ('%s')" % bad[1].name)
 	t.check(not String(bad[1].name).contains("\u202e"), "no control characters in the name")
 	t.check(LookData.trims_for(String(bad[1].robe)).has(String(bad[1].trim)), "the trim a house pair allows")

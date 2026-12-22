@@ -72,12 +72,15 @@ func _input(ev: InputEvent) -> void:
 	if ui != null and ui.paused:
 		if esc or start or back:
 			session.call("pause_back")
-		elif ev is InputEventKey and (ev as InputEventKey).pressed and (ev as InputEventKey).keycode == KEY_E:
+		elif (ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_E) \
+				or (ev is InputEventJoypadButton and ev.pressed and ev.button_index == JOY_BUTTON_A):
+			# The title and the paused academy both advertise A for Select.
+			# Consume the press before the menu can rebuild under the button.
 			var f := get_viewport().gui_get_focus_owner()
 			if f is Button:
 				(f as Button).pressed.emit()
 		else:
-			return   # (the buttons take the arrows, the d-pad, Enter and A themselves)
+			return   # Buttons handle the arrows, the d-pad and Enter.
 		get_viewport().set_input_as_handled()
 		return
 	var key := KEY_NONE

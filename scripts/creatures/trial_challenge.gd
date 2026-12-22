@@ -71,7 +71,9 @@ var mark := Vector3.ZERO
 var forward := Vector3.RIGHT
 var side := Vector3.BACK
 var gap := Vector3.ZERO
+var glint_after := 0.0
 var _d
+var _prisms := false
 var _score: Array = []
 var _boss := false
 var _turn := 0
@@ -89,6 +91,17 @@ func start(d) -> void:
 	_boss = row.boss
 	if row.id in ["ink_drops","foldling_crane"]:
 		_station_wings()
+	elif row.id == "root_lurker":
+		var root := d.active[0].brain as RootLurkerBrain
+		if root:
+			root.lesson = RootLurkerBrain.Lesson.new()
+			root.lesson.begin(root.c)
+	elif row.id == "mirror_shard" and d.yard.name == "Observatory":
+		for a: Creature in d.active:
+			var shard := a.brain as MirrorShardBrain
+			if shard:
+				shard.paired = true
+				_prisms = true
 	if not d.yard.headless:
 		_art = VoxelShape.new()
 		add_child(_art)
@@ -134,6 +147,11 @@ func warning() -> String:
 	return WARN[pattern] if phase in ["tell", "fire"] else ""
 
 
+func lane_due() -> bool:
+	# New attacks cannot steal the first free frame after recovery.
+	return phase in ["tell","fire"] or (phase == "rest" and left <= 0.0)
+
+
 func _flat(p: Vector3) -> Vector3:
 	return Vector3(p.x, 0, p.z)
 
@@ -162,12 +180,28 @@ func tick(dt: float) -> void:
 	_clock += dt
 	left = maxf(0.0, left - dt)
 	if phase == "rest":
+		if _prisms and _art and _last_frame != floori(_clock*30.0):
+			_last_frame = floori(_clock*30.0)
+			var cells := _facet_lines()
+			_art.visible = not cells.is_empty()
+			if _art.visible:
+				_art.set_fade(1.0)
+				_art.set_cubes(cells)
 		if left > 0.0:
 			return
 		# A storm opening needs time for both glyphs, a pause and an aimed
 		# release. Never layer a fresh lane over that opening or a windup.
 		for actor: Creature in _d.active:
 			var m := actor.memory
+			# Reserve the player's earned shot. Retry at the very first
+			# clear step between a creature's recovery and its next attack.
+			if m.has("root_lesson") and (m.root_lesson.glowing() or actor.moves.busy() or m.has("mount")):
+				return
+			if m.has("anchors") and (actor.telegraph>0.0 or m.lifted>=0 or m.stage==2 \
+					or m.wave_end>actor.age or m.drag_until>actor.age):
+				return
+			if _prisms and (actor.telegraph>0.0 or actor.moves.busy() or _d.has_effect("dazzle")):
+				return
 			# Leave the dousing window, bite and committed dive to the
 			# lantern. Its own AI waits while an arena attack is active.
 			if m.has("mother") and (m.move != "" or m.biter != "" or m.diver != "" \
@@ -337,6 +371,38 @@ func _advance() -> void:
 ## deliberately avoided here: all previews and attacks share world points.
 func _cell(out: Array, p: Vector3, sz: float, color: Color, glow := 0.0) -> void:
 	out.append(VoxelShape.cube(p, sz, color, glow, 0.0 if glow > 0.0 else 1.0))
+
+
+## Reuse the lane batch between attacks. One converging white-gold
+## flash or three blue paths through the same fixed mark used at release.
+func _facet_lines() -> Array:
+	var out := []
+	for actor: Creature in _d.active:
+		var shard := actor.brain as MirrorShardBrain
+		if not shard or not shard.mark.is_finite() or actor.moves.cur.get("phase","") != "tell":
+			continue
+		var src := actor.part_target("blue")
+		var delta := shard.mark - src
+		if actor.moves.cur.id == "glint_flash":
+			var across := delta.cross(Vector3.UP).normalized()
+			for j in range(1,13):
+				var t := j/13.0
+				var p := src + delta*t
+				_cell(out,p,0.081,WHITE,1.1)
+				if j < 7:
+					for signum in [-1.0,1.0]:
+						_cell(out,p+across*(7-j)*0.055*signum,0.066,Color("ffb33d"),0.86)
+		elif actor.moves.cur.id == "splinter_spray":
+			var angle := deg_to_rad(SmallABrain.num("shard.spray_fan_deg",8.0)*0.5)
+			var flight := delta.slide(Vector3.UP).length()/shard.specf("attacks.splinter_spray.push.speed_mps",16.0)
+			var arc := 0.5*absf(SolidPieces.rf("fly.gravity"))*flight*flight
+			for i in range(-1,2):
+				var path := delta.rotated(Vector3.UP,i*angle)
+				for j in range(1,13):
+					var t := j/13.0
+					var p := src + path*t + Vector3.UP*arc*t*(1.0-t)
+					_cell(out,p,0.075,Color("6debff") if i else WHITE,0.82)
+	return out
 
 
 func _draw_lanes() -> Array:

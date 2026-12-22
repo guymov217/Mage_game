@@ -1,5 +1,5 @@
 extends Node3D
-## Chapter 2 only. An exposed tip hunts just above the ground. The pose
+## Chapter 2 and its Master rematch. A tip hunts above the ground. The pose
 ## offset is read by CreatureTrace, so that tip can be hit in motion.
 ## There is no extra hitbox, clock gate or second health bar.
 const STORY := 5
@@ -119,6 +119,10 @@ func _physics_process(_dt: float) -> void:
 func released() -> void:
 	safe_until = a.age + IMMUNITY_S
 	resist = 0.0
+	if a.director.challenge:
+		# A missed or escaped grab exposes the same cut as a burn
+		# without starting a fire or destroying any cells.
+		_glow_until = maxf(_glow_until,a.age+BURN_S)
 
 
 # While rooted trial_walk is zero. Read the caster's movement request,
