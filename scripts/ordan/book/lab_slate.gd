@@ -188,7 +188,7 @@ func _draw() -> void:
 
 func _lesson(corner: Vector2) -> void:
 	var glyphs: Array = lab.lesson_glyphs()
-	var title := Loc.t(NAMES[lab.lesson_step]) if lab.lesson else Loc.t("Spell laboratory")
+	var title: String = lab.title()
 	var text: String = lab.instruction()
 	if not lab.lesson and not lab.court.caster.charged():
 		text = Loc.t("Draw with right click") if lab.court.caster.swap_buttons else Loc.t("Draw with left click")

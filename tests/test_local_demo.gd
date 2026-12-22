@@ -81,6 +81,7 @@ func test_live_lesson_duel_end_rematch_and_study_again() -> void:
 		return
 	var c := lab.court
 	t.eq(c.wizards[0].look.robe, "wine", "wear the chosen robe")
+	t.check(not lab.story_available, "the standalone demo never advertises or unlocks the campaign")
 	for action: Array in [["M","burst"], ["wave","bolt"], ["square","wall"]]:
 		await draw(c, stroke(action[0], action[1], 0.23, 0.2))
 		if action[1] != "burst":

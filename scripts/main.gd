@@ -96,10 +96,9 @@ func _ready() -> void:
 func _academy(silent: bool, mode: String) -> void:
 	var sheet: Travel
 	if not silent:
-		Loc.apply()
 		var destination: String = {"maker":"maker","lab":"practice","lesson":"lesson","demo":"lesson"}.get(mode,"academy")
 		sheet = Travel.new()
-		await sheet.enter(self,destination)
+		await sheet.enter_from_boot(self,destination)
 	if mode == "demo":
 		var demo: AcademySession = load("res://scripts/ordan/hub/local_demo.gd").new()
 		demo.name = "AcademySession"
@@ -115,14 +114,13 @@ func _open(index: int, mixed := false) -> void:
 	_changing = true
 	var sheet: Travel
 	if DisplayServer.get_name() != "headless":
-		Loc.apply()
 		var destination := "practice" if _spell_practice else "duel"
 		if index >= 0:
 			destination = "trials"
 		elif not _spell_practice and OS.get_environment("ORDAN_MAP") == "library":
 			destination = "library"
 		sheet = Travel.new()
-		await sheet.enter(self,destination)
+		await sheet.enter_from_boot(self,destination)
 	# Dispose the previous court before attaching the new world's Combat,
 	# Matter and HitQueue singletons. No queued missile or wound crosses rooms.
 	_trial = null

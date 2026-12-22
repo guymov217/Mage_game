@@ -56,6 +56,25 @@ func test_target_keys_aim_a_real_ray_and_reset_rebuilds_the_court() -> void:
 	await _close(lab)
 
 
+func test_air_bolt_explains_the_stop_and_manual_aim_beats_the_lesson() -> void:
+	var lab := await _open(true)
+	var c := lab.court
+	lab.lesson_step = 1
+	await draw(c, stroke("wave", "bolt", 0.23, 0.20))
+	await tap(c)
+	await _key(KEY_2)
+	await Kit.steps(self, 78)
+	t.eq(lab.selected, 1, "do not pull the camera away from the player's choice")
+	lab.lesson_step = 3
+	await draw(c, stroke("spiral", "bolt", 0.23, 0.20))
+	t.check(c.caster.charged() and c.casting.charge.school == "air", "Air prepared with the wrong ending")
+	t.eq(lab.instruction(), Loc.t("Click to fire. Try again and stop moving before you release."), "specific help while still aiming")
+	await tap(c)
+	t.eq(lab.lesson_step, 3, "a real Air Bolt still needs a retry")
+	t.eq(lab.notice, Loc.t("Stop moving the mouse at the end. Then release for a Burst."), "specific help after firing")
+	await _close(lab)
+
+
 func test_lesson_requires_real_strokes_shield_and_dash() -> void:
 	var lab := await _open(true)
 	var c := lab.court
@@ -63,13 +82,20 @@ func test_lesson_requires_real_strokes_shield_and_dash() -> void:
 	lab.lesson_finished.connect(func(): completed.append(true))
 	for lesson: Array in [["M", "burst"], ["wave", "bolt"], ["square", "wall"], ["spiral", "burst"]]:
 		var before := lab.lesson_step
+		var goal: Array = Lab.LESSON[before]
+		var shown := SpellNames.render(Grammar.name_parts(goal[0], "", goal[2], false), c.casting.language)
+		t.check(shown in lab.title() and Loc.t(Slate.NAMES[before]) in lab.title(), "connect the lesson and the book")
 		await draw(c, stroke(lesson[0], lesson[1], 0.23, 0.20))
 		if lesson[1] != "burst":
 			t.eq(lab.lesson_step, before, "charging alone does not pass")
 			t.check(c.caster.charged(), "a real charged " + lesson[1])
 			await tap(c)
 		t.eq(lab.lesson_step, before + 1, "completed " + str(lesson))
+		if before == 1:
+			t.eq(lab.selected, 0, "the camera stays on Water in flight")
 		await Kit.steps(self, 78)
+		if before == 1:
+			t.eq(lab.selected, 2, "then aim the wall away from the pair exercise")
 	c.caster.press(L)
 	await Kit.steps(self, 3)
 	t.check(lab.ward.up and lab.lesson_step == 5, "empty hand raised the pane")

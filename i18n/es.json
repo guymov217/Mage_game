@@ -783,5 +783,10 @@
  "Fire first. Hold between symbols, then draw Water.": "Primero Fuego. Haz una pausa sin soltar y dibuja Agua.",
  "Ink is leaking onto my map. Block the stream!": "La tinta está cayendo en mi mapa. ¡Corta el flujo!",
  "Steam lifts the paper. Wind sends it home.": "El vapor eleva el papel. El viento lo lleva a casa.",
- "The map leads to the greenhouse. Press Shift + F5 in the courtyard.": "El mapa lleva al invernadero. Pulsa Shift + F5 en el patio."
+ "The map leads to the greenhouse. Press Shift + F5 in the courtyard.": "El mapa lleva al invernadero. Pulsa Shift + F5 en el patio.",
+ "Stop moving the mouse at the end. Then release for a Burst.": "Al terminar, detén el ratón y suelta el botón para una Ráfaga.",
+ "Click to fire. Try again and stop moving before you release.": "Haz clic para disparar. Vuelve a intentarlo y detén el ratón antes de soltar.",
+ "Trace a spiral. Stop the mouse, then release.": "Traza una espiral. Detén el ratón y suelta el botón.",
+ "C shows or hides the comparison. B opens your book. Enter starts a duel.": "C muestra u oculta la comparación. B abre el libro. Enter inicia un duelo.",
+ "F5 starts or resumes the story.": "F5 inicia o continúa la historia."
 }

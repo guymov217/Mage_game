@@ -349,3 +349,4 @@ test_school_contact
 test_local_demo
 test_night_watch
 test_fighter_return
+test_agent_play_device

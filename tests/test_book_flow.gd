@@ -41,6 +41,28 @@ func _done(s: AcademySession) -> void:
 	Physique.forced = ""
 
 
+func test_journal_from_the_book_and_story_from_lesson() -> void:
+	var s := AcademySession.start(self, true, "hub")
+	await _key(KEY_B)
+	t.check(s.ui.book != null, "book open in the hall")
+	await _key(KEY_F4)
+	t.check(s.ui.book == null and s.overlay != null and not get_tree().paused, "class journal takes over and unpauses")
+	await _key(KEY_ESCAPE)
+	s.enter_lab(true)
+	if not t.check(await _until(s, "lab"), "lesson opens"):
+		await _done(s)
+		return
+	await _key(KEY_F5)
+	t.check(not s._busy and s.state == "lab", "no switch while a spell is being taught")
+	var lab := s.scene as Lab
+	lab.lesson_step = Lab.LESSON.size()
+	t.check(lab.story_shortcut() and "F5" in lab.instruction(), "story route advertised on completion")
+	await _key(KEY_F5)
+	t.check(await _until(s, "course") and s.scene.get("mode") == "story", "direct story route")
+	t.check(not is_instance_valid(lab) and not get_tree().paused, "the old yard is completely gone")
+	await _done(s)
+
+
 func test_book_pauses_lab_then_lesson_duel_and_forfeit_return() -> void:
 	var s := AcademySession.start(self, true, "lab")
 	if not t.check(await _until(s, "lab") and s.scene is Lab, "direct laboratory entry"):

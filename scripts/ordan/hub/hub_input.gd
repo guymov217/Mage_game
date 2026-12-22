@@ -89,6 +89,11 @@ func _input(ev: InputEvent) -> void:
 				get_viewport().gui_release_focus()
 				get_viewport().set_input_as_handled()
 			return
+		if key == KEY_F4 and session.get("state") == "hub" and not session.get("_busy"):
+			session.call("close_book")
+			session.call("open_class")
+			get_viewport().set_input_as_handled()
+			return
 		if esc or start or back or key in [KEY_B, KEY_E]:
 			session.call("close_book")
 			get_viewport().set_input_as_handled()
@@ -131,6 +136,10 @@ func _input(ev: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		if lab:
+			if key == KEY_F5 and session.get("scene").story_shortcut() and not session.get("scene").court.caster.drawing:
+				session.call("enter_course", false, -1, "story")
+				get_viewport().set_input_as_handled()
+				return
 			if esc or back or start:
 				session.call("leave_lab")
 				get_viewport().set_input_as_handled()

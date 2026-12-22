@@ -2481,5 +2481,20 @@
  ],
  "The map leads to the greenhouse. Press Shift + F5 in the courtyard.": [
   "scripts/ordan/hub/night_watch.gd"
+ ],
+ "Stop moving the mouse at the end. Then release for a Burst.": [
+  "scripts/ordan/book/spell_lab.gd"
+ ],
+ "Click to fire. Try again and stop moving before you release.": [
+  "scripts/ordan/book/spell_lab.gd"
+ ],
+ "Trace a spiral. Stop the mouse, then release.": [
+  "scripts/ordan/book/spell_lab.gd"
+ ],
+ "C shows or hides the comparison. B opens your book. Enter starts a duel.": [
+  "scripts/ordan/book/spell_lab.gd"
+ ],
+ "F5 starts or resumes the story.": [
+  "scripts/ordan/book/spell_lab.gd"
  ]
 }

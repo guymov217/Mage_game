@@ -382,6 +382,7 @@ func enter_lab(first := false) -> void:
 	lab.leave.connect(leave_lab)
 	lab.book_requested.connect(_on_book.bind(true))
 	lab.duel_requested.connect(_to_duel.bind("training"))
+	lab.story_available = boot != "demo"
 	lab.lesson_finished.connect(_lesson_done)
 	_watch_lab(lab.court)
 	move_child(input, -1)
@@ -789,14 +790,20 @@ func _leave_workshop() -> void:
 
 
 func enter_course(restart := false, review := -1, path := "") -> void:
-	if _busy or not in_hub or state!="hub" or overlay!=null or ui.paused or ui.book!=null:
+	if _busy or overlay!=null or ui.paused or ui.book!=null:
+		return
+	var from_lesson: bool = state == "lab" and path == "story" and boot != "demo" and scene.story_shortcut()
+	if not from_lesson and (not in_hub or state != "hub"):
 		return
 	if path=="story" and Exam.complete() and not Exam.graduated():
 		_start_exam()
 		return
 	_busy=true
 	input.release_controls()
-	theme.fade_out(Tuning.f("hub.fade_s"))
+	if from_lesson:
+		scene.suspend(true)
+	else:
+		theme.fade_out(Tuning.f("hub.fade_s"))
 	const Courses = preload("res://scripts/ordan/hub/academy_course.gd")
 	var course: Courses
 	match path:
@@ -808,9 +815,10 @@ func enter_course(restart := false, review := -1, path := "") -> void:
 	add_child(course)
 	course.prepare(headless,restart,review,path)
 	await ui.cover(course.destination(), Tuning.f("hub.fade_s"))
-	theme.stop()
-	theme.queue_free()
-	theme=null
+	if is_instance_valid(theme):
+		theme.stop()
+		theme.queue_free()
+		theme=null
 	_drop_scene()
 	in_hub=false
 	state="course"
@@ -946,6 +954,9 @@ func _start_exam(level := 0) -> void:
 	elif state=="duel":
 		if not scene is DuelMatch or not scene.rector or not scene.decided:
 			return
+	elif state == "lab":
+		if boot == "demo" or not scene.story_shortcut():
+			return
 	elif state!="course":
 		return
 	if level<0 or level>=Exam.TIERS.size() or (level>0 and not Exam.graduated()):
@@ -957,6 +968,8 @@ func _start_exam(level := 0) -> void:
 		theme.fade_out(fade)
 	if scene is DuelMatch:
 		scene.fade_music(fade)
+	elif state == "lab":
+		scene.suspend(true)
 	await ui.cover("rector",fade)
 	if is_instance_valid(theme):
 		theme.stop()

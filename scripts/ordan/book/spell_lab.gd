@@ -24,6 +24,9 @@ var screen: Breakable
 var stone: Breakable
 var lesson := false
 var lesson_step := 0
+var story_available := false
+var _stone_delay := 0.0
+var _impact_view := Vector2.ZERO
 var comparison: Array = []
 var comparing := false
 var last: Dictionary = {}
@@ -135,6 +138,7 @@ func _replace() -> void:
 		if not is_inside_tree() or is_queued_for_deletion():
 			return
 	_recent.clear()
+	_stone_delay = 0.0
 	notice = ""
 	court.free()
 	_build()
@@ -165,6 +169,7 @@ func select_target(index: int) -> bool:
 	if not at.is_finite():
 		_hint(Loc.t("Target lost. Press R to rebuild."))
 		return false
+	_stone_delay = 0.0
 	selected = index
 	# Leave the camera free afterwards. Its shoulder offset and shortened arm
 	# near the courtyard edge both affect the actual centre ray.
@@ -192,6 +197,21 @@ func _process(dt: float) -> void:
 			notice = ""
 
 
+## The Water Bolt used to leave the screen on its very first frame.
+## Let the hit play out. A manual aim, target key or fresh stroke wins.
+func _physics_process(dt: float) -> void:
+	if _stone_delay <= 0.0 or _suspended or _rebuilding:
+		return
+	var cam := court.magister
+	if not lesson or lesson_step != 2 or court.caster.drawing or court.caster.charged() \
+			or Vector2(cam.yaw, cam.pitch).distance_to(_impact_view) > 0.035:
+		_stone_delay = 0.0
+		return
+	_stone_delay -= dt
+	if _stone_delay <= 0.0:
+		select_target(2)
+
+
 func _fizzled(_stroke: Stroke, _at: Vector3) -> void:
 	_retry()
 
@@ -199,6 +219,8 @@ func _fizzled(_stroke: Stroke, _at: Vector3) -> void:
 func _retry() -> void:
 	if lesson and lesson_step in [6, 7]:
 		_hint(Loc.t("Both symbols must be in one stroke. Wait for the flash between them."))
+	elif lesson and lesson_step in [0, 3]:
+		_hint(Loc.t("Stop moving the mouse at the end. Then release for a Burst."))
 	elif lesson and lesson_step == 1:
 		_hint(Loc.t("Try a slant. Move left as far as you move up."))
 	else:
@@ -222,7 +244,8 @@ func _advance() -> void:
 		lesson_finished.emit()
 	elif lesson_step == 2:
 		# Keep the new wall out of the open lane for the pair exercise.
-		select_target(2)
+		_impact_view = Vector2(court.magister.yaw, court.magister.pitch)
+		_stone_delay = 0.60
 	elif lesson_step in [1, 3, 6]:
 		select_target(0)
 
@@ -310,11 +333,29 @@ func pause_progress() -> float:
 	return clampf(still / Tuning.f("casting.comma_pause_s"), 0.0, 0.999)
 
 
+func story_shortcut() -> bool:
+	return story_available and lesson and lesson_step == LESSON.size()
+
+
+func title() -> String:
+	if not lesson:
+		return Loc.t("Spell laboratory")
+	var task := Loc.t(Slate.NAMES[lesson_step])
+	if lesson_step < 4:
+		var goal: Array = LESSON[lesson_step]
+		var name_in_book := SpellNames.render(Grammar.name_parts(goal[0], "", goal[2], false), court.casting.language)
+		if task != name_in_book:
+			return task + "  ·  " + name_in_book
+	return task
+
+
 func instruction() -> String:
 	var ci := court.caster
 	var right := ci.wand_hand() == ci.hand_of_button(MOUSE_BUTTON_RIGHT)
 	var hand := Loc.t("right") if right else Loc.t("left")
 	if ci.charged():
+		if lesson and lesson_step in [0, 3] and court.casting.charge.school == LESSON[lesson_step][0]:
+			return Loc.t("Click to fire. Try again and stop moving before you release.")
 		return Loc.t("Aim now. Click the %s mouse button to fire.") % hand
 	if not lesson:
 		return Loc.t("Hold the %s mouse button to draw. Release, then aim a Bolt and click again.") % hand
@@ -326,7 +367,7 @@ func instruction() -> String:
 		2:
 			return Loc.t("Draw a square. Finish with a long horizontal line. Release, aim and click to place the Wall.")
 		3:
-			return Loc.t("Trace a spiral. Release at the end for an Air Burst.")
+			return Loc.t("Trace a spiral. Stop the mouse, then release.")
 		4:
 			return Loc.t("Hold the %s mouse button to raise your Ward.") % (Loc.t("left") if right else Loc.t("right"))
 		5:
@@ -337,10 +378,14 @@ func instruction() -> String:
 			if pause_progress() >= 1.0:
 				return Loc.t("Keep holding. Draw %s from the same point, then release.") % second
 			return Loc.t("Hold the %s mouse button. Draw %s. Stop until the ring fills.") % [hand, first]
-	return Loc.t("Compare both orders with C. Open your book with B or press Enter for a duel.")
+	var message := Loc.t("C shows or hides the comparison. B opens your book. Enter starts a duel.")
+	if story_shortcut():
+		message = Loc.t("F5 starts or resumes the story.") + "\n" + message
+	return message
 
 
 func _show_guide(_hand: int, _point: Vector3) -> void:
+	_stone_delay = 0.0
 	notice = ""
 	if _headless or not lesson:
 		return
@@ -353,6 +398,7 @@ func _show_guide(_hand: int, _point: Vector3) -> void:
 
 
 func toggle_lesson() -> void:
+	_stone_delay = 0.0
 	lesson = not lesson
 	if lesson and lesson_step >= LESSON.size():
 		lesson_step = 0

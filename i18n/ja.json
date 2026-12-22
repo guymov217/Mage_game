@@ -783,5 +783,10 @@
  "Fire first. Hold between symbols, then draw Water.": "まず炎。押したまま少し待ち、次に水を描こう。",
  "Ink is leaking onto my map. Block the stream!": "地図にインクが流れてくる。流れを止めて！",
  "Steam lifts the paper. Wind sends it home.": "蒸気で紙が浮く。風が家まで運ぶよ。",
- "The map leads to the greenhouse. Press Shift + F5 in the courtyard.": "地図は温室を示している。中庭で Shift + F5 を押そう。"
+ "The map leads to the greenhouse. Press Shift + F5 in the courtyard.": "地図は温室を示している。中庭で Shift + F5 を押そう。",
+ "Stop moving the mouse at the end. Then release for a Burst.": "最後にマウスを止めてからボタンを離すと、バーストになります。",
+ "Click to fire. Try again and stop moving before you release.": "クリックで発射。次はボタンを離す前にマウスを止めましょう。",
+ "Trace a spiral. Stop the mouse, then release.": "渦巻きを描き、マウスを止めてからボタンを離します。",
+ "C shows or hides the comparison. B opens your book. Enter starts a duel.": "C で比較を表示・非表示。B で本を開き、Enter で決闘開始。",
+ "F5 starts or resumes the story.": "F5 で物語を始めるか再開できます。"
 }

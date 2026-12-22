@@ -783,5 +783,10 @@
  "Fire first. Hold between symbols, then draw Water.": "วาดเพลิงก่อน กดค้างไว้แล้วหยุดสักครู่ จากนั้นวาดวารี",
  "Ink is leaking onto my map. Block the stream!": "หมึกรั่วใส่แผนที่ของฉัน ช่วยกั้นไว้ที!",
  "Steam lifts the paper. Wind sends it home.": "ไอน้ำยกกระดาษขึ้น ลมพามันกลับบ้าน",
- "The map leads to the greenhouse. Press Shift + F5 in the courtyard.": "แผนที่นำไปยังเรือนกระจก กด Shift + F5 ในลาน"
+ "The map leads to the greenhouse. Press Shift + F5 in the courtyard.": "แผนที่นำไปยังเรือนกระจก กด Shift + F5 ในลาน",
+ "Stop moving the mouse at the end. Then release for a Burst.": "หยุดเมาส์เมื่อวาดจบ แล้วปล่อยปุ่มเพื่อระเบิดพลัง",
+ "Click to fire. Try again and stop moving before you release.": "คลิกเพื่อยิง ลองอีกครั้งโดยหยุดเมาส์ก่อนปล่อยปุ่ม",
+ "Trace a spiral. Stop the mouse, then release.": "วาดเกลียว หยุดเมาส์แล้วปล่อยปุ่ม",
+ "C shows or hides the comparison. B opens your book. Enter starts a duel.": "C แสดงหรือซ่อนการเปรียบเทียบ B เปิดหนังสือ Enter เริ่มดวล",
+ "F5 starts or resumes the story.": "F5 เริ่มหรือเล่นเนื้อเรื่องต่อ"
 }

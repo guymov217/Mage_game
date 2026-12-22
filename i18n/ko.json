@@ -783,5 +783,10 @@
  "Fire first. Hold between symbols, then draw Water.": "먼저 화염을 그리세요. 누른 채 잠시 멈춘 뒤 물결을 그리세요.",
  "Ink is leaking onto my map. Block the stream!": "제 지도에 잉크가 새고 있어요. 흐름을 막아 주세요!",
  "Steam lifts the paper. Wind sends it home.": "증기가 종이를 띄우면 바람이 집으로 보내 줍니다.",
- "The map leads to the greenhouse. Press Shift + F5 in the courtyard.": "지도는 온실을 가리켜요. 안뜰에서 Shift + F5를 누르세요."
+ "The map leads to the greenhouse. Press Shift + F5 in the courtyard.": "지도는 온실을 가리켜요. 안뜰에서 Shift + F5를 누르세요.",
+ "Stop moving the mouse at the end. Then release for a Burst.": "끝에서 마우스를 멈춘 뒤 버튼을 놓으면 폭발합니다.",
+ "Click to fire. Try again and stop moving before you release.": "클릭해서 쏘세요. 다시 시도할 때는 놓기 전에 마우스를 멈추세요.",
+ "Trace a spiral. Stop the mouse, then release.": "나선을 그리세요. 마우스를 멈춘 뒤 버튼을 놓으세요.",
+ "C shows or hides the comparison. B opens your book. Enter starts a duel.": "C로 비교를 켜거나 끕니다. B로 책을 열고 Enter로 결투를 시작합니다.",
+ "F5 starts or resumes the story.": "F5로 이야기를 시작하거나 이어갑니다."
 }

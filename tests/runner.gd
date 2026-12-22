@@ -21,7 +21,14 @@ func run(only: String) -> void:
 		# in the same process (test_skin_shells after test_blade_cuts). Each suite starts it empty, as when it runs alone; within
 		# a suite it fills as it always did, as in a match.)
 		Fighter._listed.clear()
-		var suite = load("res://tests/" + f).new()
+		# A parse failure must fail the batch, not leave an unattended process
+		# stuck inside .new() until the wall timeout.
+		var suite_script: Script = load("res://tests/" + f)
+		if suite_script == null or not suite_script.can_instantiate():
+			failures += 1
+			print("FAIL %s did not compile" % f)
+			continue
+		var suite = suite_script.new()
 		suite.set("t", self)
 		add_child(suite)
 		for m in suite.get_method_list():

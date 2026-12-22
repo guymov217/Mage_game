@@ -783,5 +783,10 @@
  "Fire first. Hold between symbols, then draw Water.": "Спершу Вогонь. Не відпускаючи кнопку, зачекай і накресли Воду.",
  "Ink is leaking onto my map. Block the stream!": "Чорнило заливає мою мапу. Зупини потік!",
  "Steam lifts the paper. Wind sends it home.": "Пара піднімає папір. Вітер несе його додому.",
- "The map leads to the greenhouse. Press Shift + F5 in the courtyard.": "Мапа веде до оранжереї. У дворі натисни Shift + F5."
+ "The map leads to the greenhouse. Press Shift + F5 in the courtyard.": "Мапа веде до оранжереї. У дворі натисни Shift + F5.",
+ "Stop moving the mouse at the end. Then release for a Burst.": "Наприкінці зупиніть мишу й відпустіть кнопку для сплеску.",
+ "Click to fire. Try again and stop moving before you release.": "Клацніть для пострілу. Спробуйте ще раз і зупиніть мишу, перш ніж відпустити кнопку.",
+ "Trace a spiral. Stop the mouse, then release.": "Намалюйте спіраль. Зупиніть мишу й відпустіть кнопку.",
+ "C shows or hides the comparison. B opens your book. Enter starts a duel.": "C показує або ховає порівняння. B відкриває книгу. Enter починає дуель.",
+ "F5 starts or resumes the story.": "F5 починає або продовжує історію."
 }

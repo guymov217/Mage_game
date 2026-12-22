@@ -80,6 +80,13 @@ func _ready() -> void:
 	page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
+## Only a cold entry from the application root precedes the session's
+## language setup. A normal room transfer must keep the current locale.
+func enter_from_boot(host: Node, destination: String) -> void:
+	Loc.apply()
+	await enter(host, destination)
+
+
 ## The caller can await this before its synchronous scene build. A finished
 ## tween alone is too early, as it runs before the compositing pass.
 func enter(host: Node, destination: String, seconds := 0.0) -> void:

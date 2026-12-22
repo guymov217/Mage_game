@@ -783,5 +783,10 @@
  "Fire first. Hold between symbols, then draw Water.": "先画火焰。按住不放，停顿后再画激流。",
  "Ink is leaking onto my map. Block the stream!": "墨水流到我的地图上了。快堵住它！",
  "Steam lifts the paper. Wind sends it home.": "蒸汽托起纸张，风将它送回家。",
- "The map leads to the greenhouse. Press Shift + F5 in the courtyard.": "地图指向温室。在庭院按 Shift + F5。"
+ "The map leads to the greenhouse. Press Shift + F5 in the courtyard.": "地图指向温室。在庭院按 Shift + F5。",
+ "Stop moving the mouse at the end. Then release for a Burst.": "画完时停住鼠标。然后松开施放爆发。",
+ "Click to fire. Try again and stop moving before you release.": "点击发射。再试一次，松开前先停住鼠标。",
+ "Trace a spiral. Stop the mouse, then release.": "画一个螺旋。停住鼠标，再松开。",
+ "C shows or hides the comparison. B opens your book. Enter starts a duel.": "C 显示或隐藏对比。B 打开书。Enter 开始决斗。",
+ "F5 starts or resumes the story.": "按 F5 开始或继续故事。"
 }
