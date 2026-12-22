@@ -337,3 +337,4 @@ test_academy_awards
 test_screen_evidence
 test_mirror_garden
 test_gallery
+test_creature_beam

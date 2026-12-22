@@ -904,7 +904,13 @@ static func beam_contact(from: Vector3, to: Vector3, caster: Fighter = null) -> 
 		var pn := pane(f, from)
 		return {"at": pn.at, "n": pn.n, "collider": col, "part": part, "fighter": f, "from": from, "ward": true, "caster_id": seat}
 	if part != null:
-		n = SpellPhysics.part_normal(part, h.position).n
+		var smooth: Vector3 = SpellPhysics.part_normal(part, h.position).n
+		# A hollow or wounded creature can expose a face beyond its part's
+		# centre. Keep the real, incoming face only when the smooth capsule
+		# would report separation. Ward and wizard contacts keep their law.
+		var exposed := f is Creature and f.alive and not part.severed and dir.dot(smooth) >= 0.0
+		if not exposed or dir.dot(n) >= 0.0:
+			n = smooth
 	return {"at": h.position, "n": n, "collider": col, "part": part, "fighter": f, "from": from, "caster_id": seat}
 
 
