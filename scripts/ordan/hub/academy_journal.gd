@@ -1,6 +1,10 @@
 extends "res://scripts/ordan/hub/lesson_panel.gd"
 ## Classes and trials are independent. A seal never locks or skips a fight.
 const Exam = preload("res://scripts/ordan/hub/exam_board.gd")
+# Keep both full-size action buttons clear of the 34-step story strip.
+const RECTOR := Rect2(155,564,447,52)
+const TRIAL := Rect2(675,564,560,52)
+const STORY_ROW := Rect2(155,624,1080,32)
 var spans: Array[Vector2i]
 var cleared := 0
 var selected := 0
@@ -100,7 +104,7 @@ func _draw() -> void:
 	begin()
 	plate(Rect2(121,38,1158,736))
 	var current := Course.resume_chapter()
-	line(Loc.t("Story") + "    %02d / %02d" % [Course.story_completed(),Course.ROOMS.size()],Vector2(155,649),1080,20,GOLD,true)
+	line(Loc.t("Story") + "    %02d / %02d" % [Course.story_completed(),Course.ROOMS.size()],STORY_ROW.position+Vector2(0,23),STORY_ROW.size.x,20,GOLD,true)
 	var hotkeys := ['F5','Shift+F5','F8','F9','F10','F11','F12','Shift+F12']
 	for i in Course.TITLES.size():
 		var title := "%s    %s" % [hotkeys[i],Loc.t(Course.TITLES[i])]
@@ -116,12 +120,12 @@ func _draw() -> void:
 	line(Loc.t("Class journal").to_upper(),Vector2(153,88),128,22,GOLD,true)
 	button(33,Rect2(289,56,181,46),'M   '+Loc.t("Library masterclass"))
 	button(34,Rect2(477,56,174,46),'V   '+Loc.t("Storm masterclass"))
-	button(35,Rect2(658,56,127,46),'N   '+Loc.t("Golden koi"))
-	button(24,Rect2(792,56,143,46),'F6   '+Loc.t("Garden visitors"))
-	button(25,Rect2(942,56,193,46),'F7   '+Loc.t("Master trials")+"   %d/%d" % [Course.checkpoint(Course.MASTER),spans[-1].y])
-	button(21,Rect2(1142,56,101,46),'Esc   '+Loc.t("Back"))
+	button(35,Rect2(658,56,136,46),'N   '+Loc.t("Golden koi"))
+	button(24,Rect2(801,56,143,46),'F6   '+Loc.t("Garden visitors"))
+	button(25,Rect2(951,56,193,46),'F7   '+Loc.t("Master trials")+"   %d/%d" % [Course.checkpoint(Course.MASTER),spans[-1].y])
+	button(21,Rect2(1151,56,101,46),'Esc   '+Loc.t("Back"))
 	draw_line(Vector2(157,122),Vector2(1237,122),Color("6d5c42"),1.0)
-	draw_line(Vector2(638,152),Vector2(638,642),SURFACE,2.0)
+	draw_line(Vector2(638,152),Vector2(638,616),SURFACE,2.0)
 	line(Loc.t("Four seals"),Vector2(158,175),445,38,PAPER,true)
 	line(Loc.t("Find a class"),Vector2(158,211),430,21,GOLD)
 	for i in SUBJECTS.size():
@@ -131,9 +135,9 @@ func _draw() -> void:
 		line(str(i+1)+"     "+Loc.t(SUBJECTS[i].capitalize()),Vector2(237,y+40),175,23,TINT[i],true)
 		line(Loc.t(FORMS[i].capitalize()),Vector2(438,y+40),146,21,DIM)
 	if Exam.unlocked():
-		button(32,Rect2(155,580,447,60),'R     '+Loc.t("Academy Rector")+"     ·     "+Loc.t("Academy seal" if Exam.graduated() else "Duel"),true)
+		button(32,RECTOR,'R     '+Loc.t("Academy Rector")+"     ·     "+Loc.t("Academy seal" if Exam.graduated() else "Duel"),true)
 	else:
-		paragraph(Loc.t("Follow the gold star. Talk to the students with E."),Vector2(158,579),430,77,23,DIM)
+		paragraph(Loc.t("Follow the gold star. Talk to the students with E."),Vector2(158,554),430,62,22,DIM)
 	line(Loc.t("Creature trials"),Vector2(675,175),392,34,PAPER,true)
 	line("%02d    /    %02d" % [cleared,spans[-1].y],Vector2(1104,171),132,23,MINT,true)
 	for i in spans.size():
@@ -152,4 +156,4 @@ func _draw() -> void:
 		for step in range(spans[i].x,spans[i].y):
 			var point := r.position+Vector2(486+(step-spans[i].x)*23,21)
 			draw_circle(point,6,MINT if step < cleared else (GOLD if step == cleared else Color("404d66")))
-	button(20,Rect2(675,580,560,60),'Enter     '+Loc.t("Replay chapter" if cleared >= spans[selected].y else "Start trial"),true)
+	button(20,TRIAL,'Enter     '+Loc.t("Replay chapter" if cleared >= spans[selected].y else "Start trial"),true)

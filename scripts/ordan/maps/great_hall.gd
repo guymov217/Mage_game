@@ -27,6 +27,7 @@ const METAL := Kit.Surface.COPPER
 var _kit: Kit
 var _silk: ShaderMaterial
 var _raised := false
+var _freed: Dictionary = {}
 
 
 ## Pass [null, GreatHall.rector_look()] to spawn_duelists(). Null preserves
@@ -72,6 +73,57 @@ func build(headless_: bool) -> void:
 		_illuminate()
 		_nave()
 	sound = SoundDirector.attach(self)
+
+
+## A toppled wizard can start his rise against a vertical ward while
+## the ground is still out of reach. Give either duellist one ordinary
+## separation impulse per fall and let gravity finish the descent.
+func _physics_process(dt: float) -> void:
+	if not is_instance_valid(ward) or not is_instance_valid(rules) or rules.over:
+		return
+	for w: Wizard in wizards:
+		if is_instance_valid(w) and is_instance_valid(w.f):
+			_free_rise(w.f,dt)
+
+
+func _free_rise(f: Fighter,dt: float) -> bool:
+	var fid := f.get_instance_id()
+	if f.on_ground or f.air_time < Tuning.f("knockback.flight_s"):
+		_freed.erase(fid)
+		return false
+	if _freed.has(fid) or not f.alive or f.untouchable or f.petrified or f.jump_t > 0.0:
+		return false
+	if f.state != "rising" and (f.state != "down" or f.down_timer > dt or not f.can_stand()):
+		return false
+	if not is_instance_valid(f.torso) or f.torso.freeze or f.torso.gravity_scale <= 0.0 or f.gravity <= 0.0:
+		return false
+	if is_instance_valid(f.grabbed_by) or knock.flights.has(fid) or knock.gripped(f):
+		return false
+	if RuneTrap.has_status(f,"floating") or RuneTrap.has_status(f,"hung"):
+		return false
+	var pos := f.torso.global_position
+	var wall := ward.nearest(pos)
+	if not is_equal_approx(pos.y,wall.y) or pos.distance_to(wall) > f.torso_y:
+		return false
+	# Test actual support, including the breakable gallery and rubble.
+	if not f._ground_ray(get_world_3d().direct_space_state,pos).is_empty():
+		return false
+	var speed := Tuning.f("knockback.rise_part_mps")
+	var velocity := Knockback.com_velocity(f)
+	if velocity.length() >= speed:
+		return false
+	var inward := (pos-wall).normalized()
+	if inward.is_zero_approx() or inward.dot(pos) >= 0.0:
+		return false
+	var push := Knockback._cap(f,inward * minf(speed,speed-velocity.dot(inward)))
+	if push.is_zero_approx():
+		return false
+	_freed[fid] = true
+	f.fall(Tuning.f("knockback.rise_wait_s"),true)
+	for part: VoxelPart in f.parts:
+		if is_instance_valid(part) and not part.severed and not part.missing and not part.freeze:
+			part.apply_central_impulse(push*part.mass)
+	return true
 
 
 ## The mosaic travels with its actual stone tile. A hit can break the

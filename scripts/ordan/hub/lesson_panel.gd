@@ -63,11 +63,30 @@ func plate(r: Rect2, fill: Color = INK, rim: Color = Color("a08053")) -> void:
 		draw_colored_polygon(PackedVector2Array([p+Vector2(-5,0),p+Vector2(0,-5),p+Vector2(5,0),p+Vector2(0,5)]),rim)
 
 
+## Hinting changes the width of the final glyph at small sizes. Measure
+## the chosen size as well as the reference size before drawing a label.
+static func fitted_size(face: Font, s: String, w: float, px: int) -> int:
+	var extent := face.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+	var actual := mini(px,maxi(12,floori(px*w/maxf(1.0,extent))))
+	while actual>12 and face.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,actual).x>w:
+		actual -= 1
+	return actual
+
+
 func line(s: String, p: Vector2, w: float, px: int, col: Color, bold := false, centre := false) -> void:
+	if s.is_empty() or w<=0.0:
+		return
 	var face := HubFonts.face(bold)
-	var extent := face.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-	var actual := mini(px, maxi(12, floori(px * w / maxf(1.0, extent))))
-	draw_string(face, p, s, HORIZONTAL_ALIGNMENT_CENTER if centre else HORIZONTAL_ALIGNMENT_LEFT, int(w), actual, col)
+	var actual := fitted_size(face,s,w-2.0,px)
+	var width := face.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,actual).x
+	if width>w:
+		# At the minimum readable height, keep long translated names whole.
+		draw_set_transform(corner+p*scale_ui,0,Vector2(w/width,1.0)*scale_ui)
+		draw_string(face,Vector2.ZERO,s,HORIZONTAL_ALIGNMENT_LEFT,-1,actual,col)
+		draw_set_transform(corner,0,Vector2.ONE*scale_ui)
+		return
+	var at := p + Vector2(0.5*(w-width) if centre else 0.0,0.0)
+	draw_string(face,at,s,HORIZONTAL_ALIGNMENT_LEFT,-1,actual,col)
 
 
 func paragraph(s: String, p: Vector2, w: int, max_h: int, px: int, col: Color) -> void:

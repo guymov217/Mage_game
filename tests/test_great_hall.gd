@@ -16,6 +16,52 @@ func _ray(c: Courtyard, a: Vector3, b: Vector3) -> Dictionary:
 	return c.get_world_3d().direct_space_state.intersect_ray(query)
 
 
+## Recreate the unsupported, slow recovery beside the high back wall.
+## Deliberately use the same altitude over the oak and in the open lane.
+func test_unsupported_ward_rise_leaves_gallery_and_spell_flights_alone() -> void:
+	var c := _hall() as Hall
+	c.spawn_duelists([LookData.default_look(),Hall.rector_look()])
+	c.play()
+	await frames(3)
+	await get_tree().physics_frame
+	var f: Fighter = c.wizards[1].f
+	var dt := 1.0 / float(Engine.physics_ticks_per_second)
+	var edge := Hall.HALF_Z - 0.5 * f.torso_y
+	var overdue := Tuning.f("knockback.flight_s") + dt
+	f.fall(0.0,true)
+	f.on_ground = false
+	f.air_time = overdue
+	f.teleport(Vector3(0.5,Hall.GALLERY_Y,edge),true)
+	t.check(not c._free_rise(f,dt),"oak under the wizard still supports a rise")
+	f.teleport(Vector3(8.0,Hall.GALLERY_Y,0.0),true)
+	t.check(not c._free_rise(f,dt),"open air in the middle is not the ward")
+	f.teleport(Vector3(8.0,Hall.GALLERY_Y,edge),true)
+	var at := f.torso.global_position
+	f.air_time = dt
+	t.check(not c._free_rise(f,dt),"a fresh fall is left alone")
+	f.air_time = overdue
+	var fid := f.get_instance_id()
+	c.knock.flights[fid] = {"f":f}
+	t.check(not c._free_rise(f,dt),"a tracked throw is still in flight")
+	c.knock.flights.erase(fid)
+	for id: String in ["floating","hung"]:
+		RuneTrap._status[fid] = {id:RuneTrap.clock()+1.0}
+		t.check(not c._free_rise(f,dt),"a rune still holds him %s"%id)
+	RuneTrap._status.erase(fid)
+	t.check(c._free_rise(f,dt),"the expired, unsupported rise waits for separation")
+	t.eq(f.torso.global_position,at,"no teleport")
+	t.check(f.down_timer > dt and f.state == "down","no rise motor against the wall")
+	f.down_timer = 0.0
+	t.check(not c._free_rise(f,dt),"cannot repeatedly extend the same fall")
+	f.down_timer = Tuning.f("knockback.rise_wait_s")
+	await frames(5)
+	t.check(Knockback.com_velocity(f).z < 0.0,"the push is into the hall")
+	await frames(120)
+	t.check(f.torso.global_position.y < Hall.GALLERY_Y,"the body descends into the lane")
+	done(c)
+	await frames(3)
+
+
 func test_exam_rebuild_routes_and_gallery() -> void:
 	var c := _hall()
 	await frames(3)
