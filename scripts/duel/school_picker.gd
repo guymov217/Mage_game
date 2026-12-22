@@ -424,6 +424,11 @@ func _draw_button_name() -> String:
 	return Loc.t("right") if ci.swap_buttons else Loc.t("left")
 
 
+static func time_orbit_advice() -> Array:
+	return [Loc.t("Draw an hourglass, then a wide flat loop below it. Release to start Time Orbit."),
+		Loc.t("Amber ticks slow shots and nearby foes. Chaos breaks them.")]
+
+
 func _draw_page() -> void:
 	if is_instance_valid(_offer) and _offer.visible:
 		var tip := Vector2(319, 59)
@@ -464,6 +469,8 @@ func _draw_page() -> void:
 		var instruction := Loc.t("Draw Light alone. Aim beside the decoy before it fades.")
 		_text(_page, ending + "   ·   " + instruction, Vector2(245, 756), 900, 26, GOLD)
 	elif academy:
+		if _choices == ["hourglass"]:
+			_text(_page, time_orbit_advice()[1], Vector2(245, 741), 900, 21, GOLD)
 		var tip := bolt_hint(_choices)
 		if not tip.is_empty():
 			_text(_page, Loc.t("Bolt") + "   ·   " + tip, Vector2(245, 741), 900, 21, GOLD)
@@ -480,6 +487,9 @@ func _draw_page() -> void:
 		how = Loc.t("Release, aim and click. Pin a second point or spend one dash to move yourself.")
 	elif _choices == ["triangle"]:
 		hint = Loc.t("Draw a triangle, then a wide flat loop below it. Release to orbit ice shards.")
+		how = Loc.t("Bolt") + "    " + how
+	elif _choices == ["hourglass"]:
+		hint = time_orbit_advice()[0]
 		how = Loc.t("Bolt") + "    " + how
 	var y := 835 if _choices == ["square"] else (772 if academy else 779)
 	if _lesson:

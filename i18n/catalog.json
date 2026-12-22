@@ -2854,7 +2854,8 @@
  ],
  "Copied from a rival": [
   "scripts/ordan/book/book_view.gd",
-  "scripts/ordan/book/rival_glimpse.gd"
+  "scripts/ordan/book/rival_glimpse.gd",
+  "scripts/ordan/hub/tower_lesson.gd"
  ],
  "Walk around the mill or move it with a Metal Bolt.": [
   "scripts/creatures/trial_view.gd"
@@ -2882,5 +2883,20 @@
  ],
  "Two Earth Bolts at the lamp, then Water.": [
   "scripts/duel/coop_lantern.gd"
+ ],
+ "Watch your rival cast. Draw and fire the same glyph this round to learn it.": [
+  "scripts/ordan/hub/tower_lesson.gd"
+ ],
+ "Draw an hourglass, then a wide flat loop below it. Release to start Time Orbit.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Amber ticks slow shots and nearby foes. Chaos breaks them.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Partner waltz": [
+  "scripts/duel/party_view.gd"
+ ],
+ "Pairs hop! Jump or dash": [
+  "scripts/duel/party_view.gd"
  ]
 }

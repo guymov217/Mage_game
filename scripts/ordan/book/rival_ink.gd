@@ -107,6 +107,10 @@ func release(ev: CastEvent, effects: Array) -> void:
 
 func _send(seat: int, page: Dictionary) -> void:
 	if not relay_only and seat == 0:
+		if duel.opts.has("rival_lesson"):
+			var teacher := duel.court.get_node_or_null("RivalLesson")
+			if teacher != null:
+				teacher.example(page)
 		receive(duel, seat, page)
 	elif relay_only or duel.networked:
 		for_seat.emit(seat, page)

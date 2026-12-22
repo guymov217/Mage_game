@@ -342,6 +342,14 @@ func _hall() -> void:
 
 
 func _scholar(from: Vector3, to: Vector3, id: int, angle := 0.0) -> void:
+	var pair := _scholar_pair(from,to,id,angle,_people.size())
+	_people.append(pair[0])
+	_books.append(pair[1])
+
+
+## Visiting readers use the same robes, arm pivot and book without
+## taking a seat or a numbered turn in the classroom timetable.
+func _scholar_pair(from: Vector3, to: Vector3, id: int, angle: float, idx: int) -> Array:
 	var robe := Color(ROBES[id%6])
 	var face := Color(SKIN[id%4])
 	var hat := robe.darkened(0.34)
@@ -381,14 +389,12 @@ func _scholar(from: Vector3, to: Vector3, id: int, angle := 0.0) -> void:
 		for side in [-1,1]:
 			_box(Vector3(0.087*side,1.46,0.185),Vector3(0.155,0.128,0.012),BRASS)
 		_box(Vector3(0,1.47,0.19),Vector3(0.28,0.017,0.012),BRASS)
-	var idx := _people.size()
 	var sleeve: Transform3D = _items[arm_start][0]
 	var hand: Transform3D = _items[arm_start + 1][0]
 	var student := _batch("student",from,true)
 	student.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	student.rotation.y = angle
 	student.scale *= 0.84+0.038*(idx%5)
-	_people.append([student,from,to,angle,arm_start,sleeve,hand])
 	for s in [-1,1]:
 		var rot := Basis(Vector3.BACK,0.32*s)
 		_box(Vector3(s*0.147,0.038,0),Vector3(0.32,0.082,0.39),Color("813924"),0.12,rot)
@@ -398,7 +404,7 @@ func _scholar(from: Vector3, to: Vector3, id: int, angle := 0.0) -> void:
 	if idx == Steam.VISITOR:
 		Steam.Art.cargo(self)
 	var book := _batch("floating_book", Vector3.ZERO,true)
-	_books.append(book)
+	return [[student,from,to,angle,arm_start,sleeve,hand],book]
 
 
 func _students() -> void:

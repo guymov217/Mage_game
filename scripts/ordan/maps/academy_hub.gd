@@ -172,6 +172,7 @@ func build(visuals_: bool) -> void:
 		var life := Life.new()
 		life.name = "evening_classes"
 		add_child(life)
+		_seat_tower_readers(life)
 		if yard_relay:
 			yard_relay.decorate(life._cube, life._steam.stamps, life._paper_still)
 		var crown := preload("res://scripts/ordan/maps/academy_crown.gd").new()
@@ -1004,6 +1005,14 @@ func _yard_wall(px: float, py: float, nx: float, ny: float) -> void:
 
 
 # ================================================================================================ the five towers
+
+func _seat_tower_readers(life: Node3D) -> void:
+	if not probe_skip.has("towers"):
+		var readers := preload("res://scripts/ordan/hub/tower_pupils.gd").new()
+		readers.name = "TowerReaders"
+		life.add_child(readers)
+		readers.setup(life,spots)
+
 
 func _towers() -> void:
 	var R := 4.0 / (2.0 * tan(PI / 8.0))

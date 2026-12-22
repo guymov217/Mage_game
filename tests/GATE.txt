@@ -433,3 +433,8 @@ test_canal_mill
 test_school_pressure
 test_pressure_ledger
 test_coop_lantern
+test_tower_rival
+test_rival_lesson
+test_tower_pupils
+test_hour_orbit
+test_party_dance

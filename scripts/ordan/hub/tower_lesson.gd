@@ -1,7 +1,7 @@
 extends "res://scripts/ordan/hub/lesson_panel.gd"
 ## A riddle at each tower door. Answer with a drawn glyph anywhere on the
 ## screen. The pen reads only shape and direction, like the book's scrolls.
-## The two records are independent. Nothing is unlocked or cast here.
+## A stamp invites a rival but leaves combat and scroll records alone.
 const Scrolls := preload("res://scripts/ordan/book/ink_scrolls.gd")
 const RECORD := "academy_tower_glyphs_v1"
 const WINGS := {
@@ -17,6 +17,11 @@ const PARTNERS := {
 	"alchemy":"levitation", "sound":"time", "gravity":"telekinesis", "size":"size",
 	"illusion":"light", "light":"illusion", "beasts":"space", "animation":"animation",
 	"nature":"nature", "space":"beasts", "chaos":"chaos"
+}
+# The tower adds one advanced glyph to the student's usual choices.
+const RIVALS := {
+	"elements":"lightning", "forces":"metal", "mind":"shadow",
+	"lifedeath":"life", "meta":"arcane"
 }
 var allow_lab := false
 const RED := Color("ff8879")
@@ -76,6 +81,28 @@ func lab_options() -> Dictionary:
 	return {"mode":"bot", "party":true, "foe":"bot", "bot_tier":2, "school_lab":true,
 		"school_symbols":pair, "rounds_to_win":1, "max_rounds":1, "full_replay":false,
 		"arena":"courtyard", "tower_return":"tower_" + String(door.get_meta("tower"))}
+
+
+func _rival(stamps: Dictionary) -> String:
+	if not allow_lab or not is_instance_valid(door) or not door.enabled:
+		return ""
+	var wing := String(door.get_meta("tower",""))
+	if wing in RIVALS:
+		for id: String in WINGS[wing]:
+			if stamps.has(id):
+				return RIVALS[wing]
+	return ""
+
+
+func rival_options() -> Dictionary:
+	if drawing:
+		return {}
+	var school := _rival(record())
+	if school.is_empty():
+		return {}
+	return {"mode":"bot", "foe":"bot", "bot_tier":2, "party":false, "school_lab":false,
+		"rival_lesson":school, "arena":"courtyard", "rounds_to_win":1, "max_rounds":1,
+		"full_replay":false, "tower_return":"tower_" + String(door.get_meta("tower"))}
 
 
 func setup(spot: HubSpot, practice := false) -> void:
@@ -144,6 +171,10 @@ func _judge() -> void:
 func handle_input(ev: InputEvent) -> bool:
 	if leaving:
 		return true
+	# HubInput updates the device before forwarding the event. A solved
+	# card no longer animates, so refresh its key caps explicitly.
+	if ev is InputEventJoypadButton or ev is InputEventKey or ev is InputEventMouseButton:
+		queue_redraw()
 	if ev is InputEventMouseButton and ev.button_index == pen and not passed:
 		if ev.pressed:
 			if pen == MOUSE_BUTTON_LEFT and hit(ev.position) >= 0:
@@ -159,6 +190,9 @@ func handle_input(ev: InputEvent) -> bool:
 	if drawing and ev is InputEventMouseMotion:
 		_sample(ev.position)
 		return true
+	if ev is InputEventJoypadButton and ev.pressed and ev.button_index == JOY_BUTTON_X:
+		choose(3)
+		return true
 	if ev is InputEventJoypadButton and ev.pressed and ev.button_index == JOY_BUTTON_Y:
 		choose(2)
 		return true
@@ -173,6 +207,8 @@ func key_press(key: Key) -> void:
 		choose(1)
 	elif key == KEY_F2:
 		choose(2)
+	elif key == KEY_T:
+		choose(3)
 
 
 func choose(id: int) -> void:
@@ -182,6 +218,8 @@ func choose(id: int) -> void:
 		_next()
 	elif id == 2 and passed and allow_lab:
 		leave("tower_lab")
+	elif id == 3 and not rival_options().is_empty():
+		leave("tower_rival")
 
 
 func _process(dt: float) -> void:
@@ -220,7 +258,9 @@ func _draw() -> void:
 		return
 	begin()
 	draw_rect(Rect2(-corner/scale_ui,size/scale_ui),Color("070d18a8"))
-	plate(Rect2(145,69,1110,656))
+	var rival := _rival(known)
+	var pad: bool = get_parent() is HubUI and (get_parent() as HubUI).pad
+	plate(Rect2(145,69,1110,656 if rival.is_empty() else 687))
 	line(Loc.t(door.title),Vector2(198,129),750,31,GOLD,true)
 	line("%s   %d / 11" % [Loc.t("Completed"),known.size()],Vector2(948,129),256,21,MINT,true,true)
 	draw_line(Vector2(196,152),Vector2(1204,152),Color("635541"),1.0)
@@ -228,21 +268,32 @@ func _draw() -> void:
 	for i in schools.size():
 		var x := 700.0+(i-(schools.size()-1)*0.5)*344.0
 		_card(schools[(i+1)%schools.size()],x)
-	button(0,Rect2(197,643,208,53),"Esc   "+Loc.t("Back"))
+	var y := 643 if rival.is_empty() else 637
+	var h := 53 if rival.is_empty() else 46
+	button(0,Rect2(197,y,208,h),("B   " if pad else "Esc   ")+Loc.t("Back"))
 	if passed:
 		var counter := String(Grammar.school(question).counter)
 		line(Loc.t("Lesson complete")+"    ·    "+Loc.t(question.capitalize()),Vector2(205,585),990,26,MINT,true,true)
 		line(Loc.t("Counter glyph")+"    "+Loc.t(counter.capitalize()),Vector2(205,619),990,21,PAPER,false,true)
 		if allow_lab:
-			button(2,Rect2(423,643,490,53),"F2   "+Loc.t("Spell laboratory"))
-		button(1,Rect2(931,643,272,53),"Enter   "+(Loc.t("Completed") if pending.is_empty() else Loc.t("Next")),true)
+			button(2,Rect2(423,y,490,h),("Y   " if pad else "F2   ")+Loc.t("Spell laboratory"))
+		button(1,Rect2(931,y,272,h),("A   " if pad else "Enter   ")+(Loc.t("Completed") if pending.is_empty() else Loc.t("Next")),true)
 	else:
 		var hint := Loc.t("Start at the red dot")
 		if retry:
 			hint = Loc.t("Try again")+"    ·    "+Loc.t(question.capitalize())+"    ·    "+hint
 		line(hint,Vector2(205,587),990,23,GOLD,true,true)
 		var hand := Loc.t("right") if pen==MOUSE_BUTTON_RIGHT else Loc.t("left")
-		line(Loc.t("Hold the %s mouse button and copy the glyph in one stroke.") % hand,Vector2(431,677),774,22,PAPER,false,true)
+		line(Loc.t("Hold the %s mouse button and copy the glyph in one stroke.") % hand,Vector2(431,y+h*0.5+7),774,22,PAPER,false,true)
+	if not rival.is_empty():
+		var label := ("X   " if pad else "T   ")+Loc.t("Optional duel")+"   ·   "+Loc.t(rival.capitalize())
+		button(3,Rect2(197,695,354,46),label)
+		if Scrolls.copied(rival):
+			line(Loc.t("Copied from a rival")+"   ·   "+Loc.t("Ink scrolls"),Vector2(567,725),636,21,MINT,true,true)
+		else:
+			var tip := Loc.t("Watch your rival cast. Draw and fire the same glyph this round to learn it.")
+			var tall := HubFonts.face().get_string_size(tip,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x>636
+			paragraph(tip,Vector2(567,712 if tall else 724),636,43,19,PAPER)
 	if drawing and stroke.size()>1:
 		draw_set_transform_matrix(get_global_transform_with_canvas().affine_inverse())
 		draw_polyline(stroke,INK,9.0,true)

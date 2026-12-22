@@ -4,10 +4,11 @@ extends CanvasLayer
 ## The ink stays by the top edge. The sparks at every active player's feet
 ## point along the pulse's direction, even when the players swap sides.
 
-const TINT := {"rebound": Color("ffd970"), "pull": Color("d6a1ff"), "launch": Color("ffbe54"), "repel": Color("60f3ed"),
+const Dance := preload("res://scripts/duel/party_dance.gd")
+const TINT := {"dance": Dance.TINT, "rebound": Color("ffd970"), "pull": Color("d6a1ff"), "launch": Color("ffbe54"), "repel": Color("60f3ed"),
 	"spark": Color("fff380"), "quake": Color("ff956c"), "crab": Color("ff5264"),
 	"whirl": Color("ff92cb"), "leap": Color("ffd983"), "rush": Color("76eaff")}
-const IMPACT := {"rebound": "cast.perfect", "pull": "cast.release", "launch": "cast.perfect", "repel": "ward.crack",
+const IMPACT := {"dance": "cast.perfect", "rebound": "cast.perfect", "pull": "cast.release", "launch": "cast.perfect", "repel": "ward.crack",
 	"spark": "cast.perfect", "quake": "ward.crack", "crab": "cast.perfect",
 	"whirl": "cast.release", "leap": "cast.perfect", "rush": "cast.perfect"}
 const LETTERS := preload("res://scripts/duel/team_insignia.gd").LETTERS
@@ -114,6 +115,8 @@ func _display(on: bool) -> void:
 func _physics_process(_dt: float) -> void:
 	if _id == "rebound" and _due > 0.0 and _mark.visible and duel.court == get_parent():
 		_forecast = _rules.rebound_plan(duel, _holder)
+	elif _id == "dance" and _due > 0.0 and _mark.visible and duel.court == get_parent():
+		_forecast = Dance.plan(duel)
 
 
 func _process(_dt: float) -> void:
@@ -148,7 +151,7 @@ func _process(_dt: float) -> void:
 		if track:
 			if slot == carrier:
 				_carrier_foot = feet.size()
-			if cue.id == "rebound":
+			if cue.id in ["rebound", "dance"]:
 				_seats.append(slot)
 			_directions.append(_rules.facing(duel, slot))
 		feet.append(at)
@@ -173,6 +176,9 @@ func _process(_dt: float) -> void:
 			"rebound": _title.text = Loc.t("Boomerang spark")
 			"quake": _title.text = Loc.t("Ground quake")
 			"crab": _title.text = Loc.t("Crab shuffle")
+			"dance":
+				_title.text = Loc.t("Partner waltz")
+				_forecast.clear()
 		_hint.text = Loc.t("Dash to dodge")
 		if _id == "leap":
 			_hint.text = Loc.t("Face your landing")
@@ -180,6 +186,8 @@ func _process(_dt: float) -> void:
 			_hint.text = Loc.t("Mana and dashes restored")
 		elif _id in ["quake", "crab"]:
 			_hint.text = Loc.t("Jump or dash")
+		elif _id == "dance":
+			_hint.text = Loc.t("Pairs hop! Jump or dash")
 		elif _id == "rebound":
 			if _holder == int(duel.opts.get("local_slot", 0)):
 				_hint.text = Loc.t("You glow! Dodge the return")
@@ -246,6 +254,14 @@ func _draw_mark() -> void:
 		_mark.draw_colored_polygon(rays, col)
 		_mark.draw_circle(Vector2.ZERO, 4.0, Color.WHITE)
 		return
+	if _id == "dance":
+		for side: int in [-1, 1]:
+			var heel := Vector2(side * 6.0, side * sin(left * TAU * 2.0) * 3.5)
+			var shade := Dance.HEEL if side < 0 else col
+			_mark.draw_rect(Rect2(heel - Vector2(3, 8), Vector2(6, 10)), shade)
+			_mark.draw_rect(Rect2(heel + Vector2(-4 - 2 * side, 1), Vector2(10, 5)), shade)
+			_mark.draw_line(heel + Vector2(-4 - 2 * side, 7), heel + Vector2(6 - 2 * side, 7), Color.WHITE, 1.5)
+		return
 	if _id == "quake":
 		var shift := 2.0 * sin(_due * 23.0)
 		var crack := PackedVector2Array([Vector2(-14, 7), Vector2(-6, 7 + shift),
@@ -288,6 +304,16 @@ func _sparks(feet: Array, fade: float) -> void:
 	var cubes := []
 	var age := maxf(0.0, -_due)
 	var charge := clampf(1.0 - _due / _warning, 0.0, 1.0)
+	if _id == "dance":
+		# A forecast only. Never fake an impact if the pair jumped or
+		# a peer missed the last frame. The public bodies show the step.
+		if _due > 0.0:
+			for i in mini(feet.size(), _seats.size()):
+				if _forecast.has(_seats[i]):
+					Dance.shoes(cubes, feet[i], _forecast[_seats[i]], charge)
+		_glints.set_cubes(cubes)
+		_glints.set_fade(fade, 1.0)
+		return
 	if _id == "rebound":
 		_boomerang(cubes, feet, tint, charge, age)
 		_glints.set_cubes(cubes)

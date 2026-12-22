@@ -4,7 +4,8 @@ extends Node
 ## after it has intercepted, even twice in the same physics tick.
 const NAME := "SchoolOrbit"
 const Draft := preload("res://scripts/duel/air_draft.gd")
-const SCHOOLS := ["ice", "earth", "air"]
+const Hour := preload("res://scripts/duel/hour_orbit.gd")
+const SCHOOLS := ["ice", "earth", "air", "time"]
 # DESIGN, forms.orbit.schools. Earth rotates at 0.7 in the shared OrbitFx.
 const AIR_LIMIT_KG := 1.0
 const EARTH_TURN_DEG := 10.0
@@ -28,6 +29,8 @@ var _forming := 0.0
 var _cooldown := 0.0
 var _exposure := 0.0
 var _draft_in := 0.0
+var hours: Hour
+var time_locks := 0
 
 
 static func attach(c: Courtyard) -> Node:
@@ -75,6 +78,7 @@ func allowed(r: RecognitionResult) -> bool:
 		return false
 	var g := r.subject()
 	return g != null and Grammar.school_of(g) in SCHOOLS and g.polarity == RecognitionResult.Polarity.NORMAL \
+		and (Grammar.school_of(g) != "time" or duel != null) \
 		and Grammar.judge_quality(r, court.casting.ctx) == RecognitionResult.Quality.CLEAN
 
 
@@ -88,8 +92,19 @@ func launch(ev: CastEvent, copies: Array) -> SpellFx:
 			or s.backfire or s.homing or Grammar.extras(s).get("echo", false) or (ev.result != null and ev.result.echo):
 		return null
 	var d: Dictionary = Grammar.extras(s).get("orbit", {})
-	if d.is_empty() or d.get("control", true) or d.bodies < 3 or d.bodies > 5 or s.duration_s <= 0.0:
+	if d.is_empty() or d.get("control") != (s.subject == "time") or d.bodies < 3 or d.bodies > 5 or s.duration_s <= 0.0:
 		return null
+	if s.subject == "time":
+		# First controlling Orbit. Only the paid, clean instant release
+		# of the current local reader can arm its control.
+		var costs: Dictionary = Grammar.extras(s).get("cost_parts", {})
+		if duel == null or ev != court.casting.last_event or ev.has_meta(&"hour_release") \
+				or ev.result == null or ev.result.glyphs.size() != 1 or ev.result.ending != "orbit" \
+				or ev.result.subject().symbol != "hourglass" or ev.result.subject().polarity != RecognitionResult.Polarity.NORMAL \
+				or ev.mana_before - ev.mana_after + ev.blood_debt <= 0.0 \
+				or not is_equal_approx(float(costs.get("control",0.0)),Tuning.f("combo.tier_cost_control")):
+			return null
+		ev.set_meta(&"hour_release",true)
 	_clear(false)
 	source = ev.caster.f
 	school = s.subject
@@ -106,6 +121,8 @@ func launch(ev: CastEvent, copies: Array) -> SpellFx:
 	fx.at_release()
 	fx.advance(1.0 / OrbitFx.FPS, false, ev.tip)
 	ring = fx.nf as OrbitFx
+	if school == "time":
+		Hour.dress(ring)
 	var form := NfData.dict("nf.orbit.form")
 	_forming = (float(form.fly_frames) + (int(d.bodies) - 1) * float(form.stagger_frames)) / OrbitFx.FPS
 	_cooldown = 0.0
@@ -219,7 +236,7 @@ func _strike(target: Vector3) -> void:
 	var axis := at.direction_to(target)
 	if axis.is_zero_approx():
 		axis = centre().direction_to(target)
-	var cubes := OrbitFx.body_cubes(school, ring.body_m, fx.f, fx.id * 8 + int(b.k), fx.pal)
+	var cubes := Hour.clock_face(ring.body_m * 0.58) if school == "time" else OrbitFx.body_cubes(school, ring.body_m, fx.f, fx.id * 8 + int(b.k), fx.pal)
 	# A real short-range missile. Its geometry can miss a moving target,
 	# hit cover, lodge, shatter or meet a raised Ward. No homing or second hit.
 	last_shard = SpellPhysics.bolt({"cast":fx.id, "school":school, "caster":source, "from":at, "to":at + axis,
@@ -230,6 +247,10 @@ func _strike(target: Vector3) -> void:
 	last_shard.set_meta(&"ice_orbit_share", Tuning.f("orbit.total_power") / float(data.bodies))
 	last_shard.kind = "stab" if school == "ice" else ("push" if school == "air" else "blunt")
 	last_shard.can_sever = false
+	if school == "time":
+		# Suppress the temporal class's generic delayed second hit.
+		last_shard.set_meta(&"school_trial", true)
+		last_shard.set_meta(&"hour_tick", true)
 	last_shard.heat = 0.0 # the ice strike is a stab, never repeated slow
 	strikes += 1
 	_cooldown = float(data.strike_interval_s)
@@ -237,12 +258,49 @@ func _strike(target: Vector3) -> void:
 
 
 func _impact(p: SolidPieces.Piece, hit: Dictionary) -> void:
+	if p.school == "time" and p.has_meta(&"hour_tick") and not hit.get("ward", false):
+		# energy_contact has already queued the law's impulse. A live
+		# glance can otherwise hit the next limb on the following step.
+		# This spent tick leaves only its visual scatter.
+		p.state = SolidPieces.GONE
+		p.fade = 0.0
 	if not is_inside_tree() or not hit.get("first", false) or hit.get("ward", false):
 		return
 	var at: Vector3 = hit.at
+	if p.school == "time":
+		_time_contact(p, hit, at)
+		return
 	SpellPresenter.director(court).play({"school":p.school, "form":"hit", "size":0, "from":p.prev,
 		"to":at, "normal":hit.normal, "surface":"body" if hit.body else "stone",
 		"k":float(NfData.dict("nf.orbit.strike").burst_k)})
+
+
+func _time_contact(p: SolidPieces.Piece, hit: Dictionary, at: Vector3) -> void:
+	if not _live() or duel == null or p.caster != source or not is_instance_valid(source) or not source.alive \
+			or not p.has_meta(&"hour_tick") or p.ward_hit or p.contacts != 1 or p.has_meta(&"space_crossed") \
+			or hit.get("curtain",false):
+		return
+	p.remove_meta(&"hour_tick")
+	var f := hit.get("fighter") as Fighter
+	var part := hit.get("part") as VoxelPart
+	if not hit.body or f != duel.wizard(1).f or not _foe(f) or not is_instance_valid(part) \
+			or part.missing or part.severed or part.fighter != f:
+		Hour.Impact.play(court,at,"time","",0.24,0.45)
+		return
+	var magic: Node = court.get_node_or_null("PartyMagic")
+	if magic == null or not is_instance_valid(magic.lab):
+		return
+	var lab = magic.lab
+	if not lab.contact._allowed(f) or not lab.contact.pending.is_empty() or DuelDodge.passing(f) \
+			or f.slow_timer > 0.0 or duel.clock < float(lab.ready_at.get(f.slot,-1.0)) \
+			or not RuneTrap.claim_control(f,Hour.SECOND):
+		return
+	lab.ready_at[f.slot] = duel.clock + float(lab.cfg.cooldown_s)
+	f.slow(Hour.SECOND,Hour.PACE)
+	time_locks += 1
+	var cue = Hour.Impact.play(court,at,"time","",Hour.SECOND,0.82)
+	if is_instance_valid(cue):
+		cue.follow = f.torso
 
 
 func _spend(b: Dictionary, at: Vector3, strike: bool) -> void:
@@ -308,6 +366,18 @@ func intercept(p: SolidPieces.Piece, cut: Dictionary) -> bool:
 		_spend(cut.shard, lift if _clear_line(cut.at, lift) else cut.at, false)
 		return false
 	_spend(cut.shard, cut.at, false)
+	if element == "time":
+		if p.school == "chaos":
+			# Chaos breaks one tick and travels on unchanged.
+			melted += 1
+			Hour.Impact.play(court,cut.at,"chaos","",0.23,0.52)
+			return false
+		if hours == null:
+			hours = Hour.new()
+			add_child(hours)
+		hours.delay(court,p,cut.at,body_J)
+		intercepts += 1
+		return true
 	if element == "ice" and p.school == "fire":
 		melted += 1
 		return false

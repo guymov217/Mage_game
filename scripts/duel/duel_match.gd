@@ -101,6 +101,10 @@ static func start(parent: Node, o: Dictionary) -> DuelMatch:
 		m.opts.arena = "courtyard"
 	m.networked = String(o.get("mode", "bot")) == "net"
 	m.rector = _exam(o)
+	if not o.has("rival_lesson") or not load("res://scripts/duel/rival_lesson.gd").requested(o):
+		m.opts.erase("rival_lesson")
+	else:
+		m.opts.merge({"rounds_to_win":1, "max_rounds":1, "full_replay":false}, true)
 	if m.rector:
 		var hall = load("res://scripts/ordan/maps/great_hall.gd")
 		var tier := str(o.get("rector_tier","trials"))
@@ -322,7 +326,7 @@ func _next_round() -> void:
 	c.build_seed = rs if rs != 0 else 1
 	add_child(c)
 	c.build(headless())
-	if opts.arena == "courtyard" and opts.get("probe", false) and opts.get("clear_lane", false):
+	if opts.has("rival_lesson") or (opts.arena == "courtyard" and opts.get("probe", false) and opts.get("clear_lane", false)):
 		c.spawns[0].position = Vector3(6.0, 0.0, 4.5)
 		c.spawns[1].position = Vector3(6.0, 0.0, -7.5)
 	if opts.players == 1:
@@ -347,6 +351,8 @@ func _next_round() -> void:
 	c.play()
 	court = c
 	_duellists(rs)
+	if opts.has("rival_lesson"):
+		load("res://scripts/duel/rival_lesson.gd").teach(self)
 	if c.relics != null:
 		c.relics.bind(self)
 	if open_rules != null:
@@ -684,7 +690,7 @@ func _end_match() -> void:
 	if rector:
 		if winner==0 and last.get("cause")!="forfeit" and is_instance_valid(court):
 			court.call("lift_banners")
-	elif not opts.coop and not opts.school_lab and not opts.get("cup", false) and not headless() and not bool(opts.get("probe", false)):
+	elif not opts.coop and not opts.school_lab and not opts.has("rival_lesson") and not opts.get("cup", false) and not headless() and not bool(opts.get("probe", false)):
 		Save.set_value("duel_matches_played", _played() + 1)
 	match_ended.emit(winner, score.duplicate())
 

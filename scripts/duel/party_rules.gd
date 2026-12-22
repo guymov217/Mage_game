@@ -2,6 +2,7 @@ extends Node
 ## Casual arena pulses. Everyone draws the same warning from the round clock.
 ## Only the offline referee or network authority moves parts, once per pulse.
 
+const Dance := preload("res://scripts/duel/party_dance.gd")
 const PULSES := ["pull", "launch", "repel"]
 const SURPRISES := ["whirl", "leap", "rush"]
 const EXTRAS := ["spark", "quake"]
@@ -65,6 +66,17 @@ static func schedule(round_i: int, clock: float, match_seed: int, seats: int, op
 		else:
 			beat.index += 1
 	if open_arena:
+		# Large open rooms get a dance in the quiet gap *between*
+		# phrases. Number it even when the entrance filter hides it,
+		# and preserve the original spark carrier rotation.
+		if seats in [6, 7, 8] and cycle > 0:
+			beat.phrase = cycle
+			beat.index += cycle
+			if turn == 0 and beat.due > half - Tuning.f("party.after_s") \
+					and clock + beat.due - half < Tuning.f("open.match_s") - 0.00001:
+				beat.id = "dance"
+				beat.index -= 1
+				beat.due -= half
 		# Give the creature an uncontested entrance. The next beat remains
 		# anchored to the same time, including on clients joining mid-cue.
 		var period := Tuning.f("open.creature_every_s")
@@ -87,11 +99,13 @@ static func current(m: DuelMatch) -> Dictionary:
 	var match_seed := int(m.opts.get("seed", 0))
 	var seats := m.score.size()
 	var beat := schedule(m.round_i, m.clock, match_seed, seats, m.opts.get("open_arena", false))
+	if beat.id == "dance" and not Dance.enabled(m):
+		beat.id = ""
 	# Leave custom short rounds without a Ward an ordinary spark.
 	if beat.id == "rebound" and m.clock + beat.due >= m.final_test_at_s() - 0.00001:
 		beat.id = "spark"
 	if beat.id in ["spark", "rebound"]:
-		var cycle := floori(float(beat.index) / (BEATS + EXTRAS.size()))
+		var cycle := int(beat.get("phrase", floori(float(beat.index) / (BEATS + EXTRAS.size()))))
 		var first := posmod((match_seed >> 1) + m.round_i - 1 + cycle, seats)
 		# Give a different wizard the early spark when everyone is up.
 		if beat.id == "rebound":
@@ -166,6 +180,15 @@ func _physics_process(_dt: float) -> void:
 		return
 	var holder := int(event.get("holder", -1))
 	duel._log("party", {"id": event.id, "index": _last, "holder": holder})
+	if event.id == "dance":
+		var lanes := Dance.plan(duel, true)
+		for slot: int in lanes:
+			var f := duel.wizard(slot).f
+			# Each partner was checked on the same tick. A dodge,
+			# protected arrival or blocked lane cancels both steps.
+			if RuneTrap.claim_control(f, Tuning.f("knockback.reel_s")):
+				_slide(f, lanes[slot], Dance.SPEED, INF, Dance.LIFT)
+		return
 	if event.id == "rebound":
 		_rebound(holder)
 		return

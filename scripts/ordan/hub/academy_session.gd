@@ -596,7 +596,7 @@ func back_to_academy() -> void:
 	_busy = true
 	ui.close_pause()
 	var destination := "court" if duel_mode in ["","rector","chapter"] else "dais_" + duel_mode
-	if duel_mode == "training" and scene.opts.get("school_lab",false):
+	if duel_mode == "training" and (scene.opts.get("school_lab",false) or scene.opts.has("rival_lesson")):
 		destination = scene.opts.get("tower_return",destination)
 	await _leave_duel()
 	open_hub(destination)
@@ -959,6 +959,8 @@ func _leave_class(action: String, target: int) -> void:
 	var practice := {}
 	if action == "tower_lab" and boot != "demo" and overlay.has_method("lab_options"):
 		practice = overlay.call("lab_options")
+	elif action == "tower_rival" and boot != "demo" and overlay.has_method("rival_options"):
+		practice = overlay.call("rival_options")
 	var life := scene.get_node_or_null("evening_classes")
 	if life != null:
 		life.call("assignment",-1)
@@ -973,7 +975,7 @@ func _leave_class(action: String, target: int) -> void:
 				class_guide.set("session",self)
 				ui.add_child(class_guide)
 			class_guide.call("follow",target)
-		"tower_lab":
+		"tower_lab", "tower_rival":
 			if not practice.is_empty():
 				_enter_academy_duel("training",practice)
 		"trial": enter_course(false,target)
