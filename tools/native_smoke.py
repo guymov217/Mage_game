@@ -56,7 +56,7 @@ SCENES = (
 # Launch route and observed screen are checked independently. Fresh ordinary
 # and forced first runs both open on the language picker.
 EXPECTED_SCREENS = {"boot": "language", "first-run": "language", "title": "title",
-                    "maker": "maker", "hub": "hub", "grimoire": "grimoire"}
+                    "maker": "maker", "hub": "hub", "grimoire": "grimoire", "demo": "language"}
 STARTUP = tuple(Mode(name, () if name == "boot" else ("--" + name,)) for name in EXPECTED_SCREENS)
 MODES = {mode.name: mode for mode in SCENES + STARTUP}
 require = pack.require

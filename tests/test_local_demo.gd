@@ -103,7 +103,7 @@ func test_live_lesson_duel_end_rematch_and_study_again() -> void:
 		await _close(s)
 		return
 	t.check(get_tree().paused and s.ui.menu == "demo" and s.ui.focused_id() == "again", "Play again in focus")
-	var page := s.ui.pause.get_node("LastPage") as Page
+	var page := s.ui.pause.get_node("last_page") as Page
 	t.check(not page.spell.is_empty() and page.spell in Book.entries(), "the pupil's own successful stroke")
 	s.ui.pause_action.emit("again")
 	if not t.check(await _until(s,"duel"), "a second match starts"):

@@ -44,7 +44,7 @@ def events(mode, sid):
         rows.append(dict(event="result", outcome="left"))
     else:
         entry = mode.name.replace("-", "_")
-        rows.append(dict(event="screen", entry=entry, screen="language" if entry in ("boot", "first_run") else entry))
+        rows.append(dict(event="screen", entry=entry, screen="language" if entry in ("boot", "first_run", "demo") else entry))
     rows.append(dict(event="end"))
     return rows
 
@@ -102,10 +102,10 @@ class NativeSmokeTests(unittest.TestCase):
             self.assertEqual(self.cli(), 0)
         report = self.report()
         self.assertTrue(report["verified_again"])
-        self.assertEqual([r["evidence"] for r in report["results"]], ["room_start"] * 10 + ["screen_ready"] * 6)
+        self.assertEqual([r["evidence"] for r in report["results"]], ["room_start"] * 10 + ["screen_ready"] * 7)
         self.assertEqual([(r["entry"], r["screen"]) for r in report["results"][10:]],
                          [("boot", "language"), ("first_run", "language"), ("title", "title"), ("maker", "maker"),
-                          ("hub", "hub"), ("grimoire", "grimoire")])
+                          ("hub", "hub"), ("grimoire", "grimoire"), ("demo", "language")])
         self.assertEqual(report["results"][9]["wave"], 1)
         homes = set()
         for args, kwargs in self.spawn.call_args_list:
@@ -121,7 +121,7 @@ class NativeSmokeTests(unittest.TestCase):
             for key in ("APPDATA", "LOCALAPPDATA", "HOME", "XDG_DATA_HOME", "XDG_RUNTIME_DIR", "TEMP"):
                 self.assertTrue(Path(env[key]).is_relative_to(self.out))
             homes.add(env["HOME"])
-        self.assertEqual(len(homes), 16)
+        self.assertEqual(len(homes), 17)
 
     def test_selected_windows_and_free_trials(self):
         manifest = pack.read_json(self.manifest)

@@ -144,8 +144,12 @@ func _begin(start: Vector3) -> void:
 	var key: String = row.id
 	var cfg: Dictionary = _profiles[key]
 	var first := start + Vector3.RIGHT * float(cfg.distance)
-	if activity in ["wind_harp","koi_pool"]:
-		var instrument := "koi_route" if activity=="koi_pool" else "sky_instruments"
+	if activity in ["wind_harp","koi_pool","night_river","night_wing"]:
+		var instrument := "sky_instruments"
+		if activity=="koi_pool":
+			instrument = "koi_route"
+		elif activity in ["night_river","night_wing"]:
+			instrument = "night_bindery"
 		mystery = load("res://scripts/ordan/hub/%s.gd" % instrument).new()
 		add_child(mystery)
 		mystery.start(self)
@@ -193,7 +197,7 @@ func _begin(start: Vector3) -> void:
 		first.y = maxf(float(cfg.lift), (_art[key] as Vector3).y * 0.5 + 0.02)
 		spawn(key, first)
 	# Point the camera toward the encounter (never snap the aim during the fight).
-	var target := first if key != "ink_drops" else first + Vector3.UP * 0.15
+	var target := first if key != "ink_drops" or activity=="night_river" else first + Vector3.UP * 0.15
 	if key == "ink_whale" and yard.name=="InkVault":
 		# Begin at the waterline with both nearby pools in the frame.
 		target = Vector3(1.35,0.45,0.0)

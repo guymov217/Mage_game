@@ -17,7 +17,7 @@ python3 -B tools/native_smoke.py --bundle ../playtest/linux --out ../smoke-linux
 python -B tools/native_smoke.py --bundle ../playtest/windows --out ../quick --mode practice --mode trial --mode school-lab
 python3 -B tools/native_smoke.py --bundle ../playtest/linux --out ../ice --mode coop --trial devouring_cloud
 python3 -B tools/native_smoke.py --bundle ../playtest/linux --out ../trials --all-trials
-python -B tools/native_smoke.py --bundle ../playtest/windows --out ../menus --mode boot --mode first-run --mode title --mode maker --mode hub --mode grimoire
+python -B tools/native_smoke.py --bundle ../playtest/windows --out ../menus --mode boot --mode first-run --mode title --mode maker --mode hub --mode grimoire --mode demo
 ```
 
 Selection replaces the default matrix. Repeat `--mode` and `--trial` for
@@ -45,7 +45,7 @@ phase. The co-op observer must see the first battle wave too.
 | open | open_arena | Graveyard with 8 seats |
 | coop | coop | Frozen lake solo at difficulty 2, wave 1 |
 
-The six other defaults require **screen_ready** evidence. The native
+The seven other defaults require **screen_ready** evidence. The native
 observer waits for AcademySession to become ready, skips the initial layout
 pass and checks the same live screen on two consecutive idle frames. This
 also works while the spellbook pauses the courtyard. A session header and
@@ -55,6 +55,7 @@ clean shutdown alone fail, including on older bundles lacking this observer.
 | --- | --- | --- | --- |
 | boot | boot | language | Fresh profile, title camera and all language choices |
 | first-run | first_run | language | Forced first run with the same language grid |
+| demo | demo | language | Offline preview with an in-memory profile |
 | title | title | title | Title camera, logo and connected Start, Settings and Quit controls |
 | maker | maker | maker | Preview wizard, active maker camera, editable rows and four action buttons |
 | hub | hub | hub | Live wizard, player camera, active controls and no modal book |
@@ -112,5 +113,5 @@ These tests intercept process launches and feed synthetic receipts, logs,
 timeouts and transfer errors to the checker. They never start the game.
 Run `--headless --path . --fixed-fps 120 -- --test test_screen_evidence`
 in a development checkout for the separate in-memory engine suite. It
-builds all six entries and checks missing controls, paused UI and teardown.
+builds all seven entries and checks missing controls, paused UI and teardown.
 Rebuild the portable bundle before checking exported routes.

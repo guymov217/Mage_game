@@ -770,5 +770,18 @@
  "Stand on the star to watch us.": "ยืนบนดาวเพื่อชมการแสดง",
  "Remember the glowing symbols.": "จำลำดับสัญลักษณ์ที่เรืองแสง",
  "Aim at the symbols and choose them in order.": "เล็งไปที่สัญลักษณ์แล้วเลือกตามลำดับ",
- "Step off the star and back on for another show.": "ก้าวออกจากดาวแล้วกลับขึ้นไปเพื่อชมการแสดงอีกครั้ง"
+ "Step off the star and back on for another show.": "ก้าวออกจากดาวแล้วกลับขึ้นไปเพื่อชมการแสดงอีกครั้ง",
+ "Nera's night watch": "เวรดึกของเนรา",
+ "Open the book at the lectern. Meet Nera at the door behind it.": "เปิดหนังสือบนแท่น เนรารออยู่ที่ประตูด้านหลังแท่น",
+ "The flooded press": "แท่นพิมพ์จมน้ำ",
+ "Paper courier": "ผู้ส่งสารกระดาษ",
+ "Aim at the gold stripes. Block the ink with an Earth Wall.": "เล็งที่แถบสีทองแล้วใช้กำแพงปฐพีกั้นหมึก",
+ "Cool the red press with a Water Bolt.": "ใช้ศรเวทวารีดับความร้อนของแท่นพิมพ์สีแดง",
+ "Hit the kettle with a Fire + Water Bolt.": "ยิงศรเวทเพลิง + วารีใส่กาต้มน้ำ",
+ "Stand on the footprints and face the paper bird.": "ยืนบนรอยเท้าแล้วหันหน้าไปทางนกกระดาษ",
+ "Send the bird through the arch with an Air Burst.": "ใช้ระเบิดวายุส่งนกให้ลอดซุ้มประตู",
+ "Fire first. Hold between symbols, then draw Water.": "วาดเพลิงก่อน กดค้างไว้แล้วหยุดสักครู่ จากนั้นวาดวารี",
+ "Ink is leaking onto my map. Block the stream!": "หมึกรั่วใส่แผนที่ของฉัน ช่วยกั้นไว้ที!",
+ "Steam lifts the paper. Wind sends it home.": "ไอน้ำยกกระดาษขึ้น ลมพามันกลับบ้าน",
+ "The map leads to the greenhouse. Press Shift + F5 in the courtyard.": "แผนที่นำไปยังเรือนกระจก กด Shift + F5 ในลาน"
 }

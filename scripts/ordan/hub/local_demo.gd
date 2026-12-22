@@ -8,7 +8,7 @@ var _games := 0
 func _ready() -> void:
 	# A direct scene insertion must not turn a regular profile into a demo.
 	if not Save.path.is_empty() and not Save._scratch:
-		push_error("Start the local demo with -- --demo")
+		push_error("local demo requires -- --demo")
 		queue_free()
 		return
 	boot = "first_run"

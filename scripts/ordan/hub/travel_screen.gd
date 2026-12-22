@@ -7,6 +7,8 @@ const PAPER := Color("fff1d3")
 const SKY := Color("b9d3eb")
 const PAGES := {
 	"lamp": ["The Library", "Light the reading lamp with a Fire Bolt."],
+	"night_river": ["Nera's night watch", "Ink is leaking onto my map. Block the stream!"],
+	"night_wing": ["Nera's night watch", "Steam lifts the paper. Wind sends it home."],
 	"seed": ["Greenhouse", "Water the wilted seed with a Water Bolt."],
 	"dial": ["The observatory", "Freeze the fountain with an Ice Bolt."],
 	"lift": ["The floating type", "Lift the stone letter with a Levitation Bolt."],
@@ -48,7 +50,7 @@ const PAGES := {
 	"storm": ["The observatory", "Hold fire. Ice drains a charge."],
 	"lesson": ["First lesson", "A Bolt travels far. A Burst hits nearby targets."],
 }
-const ART := {"lamp":"library","seed":"greenhouse","dial":"observatory","jar":"observatory",
+const ART := {"lamp":"library","night_river":"library","night_wing":"library","seed":"greenhouse","dial":"observatory","jar":"observatory",
 		"lift":"atlas","snake":"atlas","seal":"atlas","orbit":"atlas",
 		"bones":"ink","leech":"ink","sluice":"ink","eater":"ink","whale":"ink","koi":"ink",
 		"eyes":"moth","moth":"moth","loom":"moth","mother":"moth",

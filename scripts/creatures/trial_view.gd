@@ -413,10 +413,15 @@ func _paint() -> void:
 		heading = "%s    ·    %d / %d" % [Loc.t("Storm masterclass"),step,total]
 	elif d.has_meta("ink_seminar"):
 		heading = "%s    ·    %d / %d" % [Loc.t("Golden koi"),step,total]
+	elif d.has_meta("night_watch"):
+		heading = "%s    ·    %d / %d" % [Loc.t("Nera's night watch"),step,total]
 	_label(heading,top+Vector2(12,29),19,GOLD,306)
 	var title := word(d.label_for(row.id))
 	if d.mystery:
 		match d.activity:
+			"night_river": title = Loc.t("The flooded press")
+			"night_wing": title = Loc.t("Paper courier")
+			"night_flock": title = word("Ink Drops") + " + " + word("Foldling")
 			"koi_pool","koi_eater","koi_whale":
 				if d.active.is_empty():
 					title = Loc.t("The pearl gate")
@@ -523,6 +528,8 @@ func _paint() -> void:
 		var hints: Array = ["fire", "earth", "air", "water"] if d.mixed else row.hints
 		if d.mystery and not _combat_first():
 			match d.activity:
+				"night_river": hints = ["earth","water"]
+				"night_wing": hints = ["fire","water","air"]
 				"koi_pool","koi_eater","koi_whale": hints = ["earth","light"]
 				"seminar":
 					if d.mystery.tile:
@@ -964,7 +971,7 @@ func _boss() -> Creature:
 
 
 func _combat_first() -> bool:
-	return d.activity in ["sky_signal","koi_eater","koi_whale"] and not d.active.is_empty()
+	return d.activity in ["sky_signal","koi_eater","koi_whale","night_flock"] and not d.active.is_empty()
 
 
 func _guide() -> Dictionary:
@@ -1066,7 +1073,12 @@ func _chapter_ui(size: Vector2) -> void:
 				line = Loc.t("The chalk falls silent. The head of the Academy is waiting.")
 		elif not d.finished and d.clock < 8.0:
 			line = Loc.t(STORY[beat])
-	if d.has_meta("ink_seminar"):
+	if d.has_meta("night_watch"):
+		if d.activity=="night_flock" and d.mystery.completed>=0.0:
+			line = Loc.t("The map leads to the greenhouse. Press Shift + F5 in the courtyard.")
+		elif not d.finished and d.clock<6.5:
+			line = Loc.t(d.get_meta("night_watch"))
+	elif d.has_meta("ink_seminar"):
 		if d.finished and d.victory and d.activity=="koi_whale":
 			line = Loc.t("Three golden koi swim back into the stars.")
 		elif not d.finished and d.clock<6.5:
@@ -1143,7 +1155,9 @@ func _chapter_ui(size: Vector2) -> void:
 	if d.finished:
 		return
 	var point := Vector3.INF
-	if d.mystery and d.mystery.completed < 0 and not _combat_first():
+	if d.activity=="night_flock" and d.mystery and not d.active.is_empty():
+		point = d.mystery.focus()
+	elif d.mystery and d.mystery.completed < 0 and not _combat_first():
 		point = d.mystery.focus()
 		if d.activity=="prism":
 			for lane in 2:

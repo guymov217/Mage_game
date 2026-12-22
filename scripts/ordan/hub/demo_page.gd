@@ -11,7 +11,7 @@ var spell := {}
 
 
 func mount(parent: Control, scores: Array) -> void:
-	name = "LastPage"
+	name = "last_page"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	score_text = "%d  –  %d" % [scores[0], scores[1]]
 	# Most successful discovery of the visit, with the freshest first

@@ -49,6 +49,20 @@ func test_fresh_ui_entries_wait_for_the_actual_screen() -> void:
 	observer.free()
 
 
+func test_local_demo_enters_the_language_grid_on_its_own_route() -> void:
+	var observer := Witness.new()
+	add_child(observer)
+	var demo := preload("res://scripts/ordan/hub/local_demo.gd").new()
+	demo.headless = true
+	add_child(demo)
+	await _frames(5)
+	t.eq(observer.seen,[{"entry":"demo","screen":"language"}],"distinct demo route and complete language grid")
+	demo.title.langs[0][1].hide()
+	t.check(Screen.observe(demo).is_empty(),"demo also needs every language")
+	await _close(demo)
+	observer.free()
+
+
 func test_hidden_menu_and_incomplete_grid_do_not_count() -> void:
 	var observer := Witness.new()
 	add_child(observer)

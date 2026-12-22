@@ -14,7 +14,7 @@ ARENAS = ("courtyard", "library", "lake", "alchemy_lab", "greenhouse", "graveyar
           "observatory", "atlas_hall", "ink_vault", "moth_hall", "mirror_hall", "lecture_hall", "great_hall")
 ACTIONS = ("draw", "ward", "dodge", "fizzle", "refused", "cancel", "unmatched")
 SPELLS = ("release", "echo", "backfire", "crumble")
-SCREEN_ENTRIES = ("boot", "first_run", "title", "maker", "hub", "grimoire")
+SCREEN_ENTRIES = ("boot", "first_run", "title", "maker", "hub", "grimoire", "demo")
 SCREENS = ("language", "title", "maker", "hub", "grimoire")
 SOURCES = ("declared_person", "declared_agent", "automation")
 OUTCOMES = ("won", "lost", "draw", "forfeit", "left")

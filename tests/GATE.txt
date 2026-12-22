@@ -347,3 +347,4 @@ test_ordered_ground
 test_contact_matrix
 test_school_contact
 test_local_demo
+test_night_watch

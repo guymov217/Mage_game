@@ -95,6 +95,6 @@ static func observe(s: AcademySession) -> Dictionary:
 			screen = "grimoire"
 		elif not paused and hub.caster.can_process() and s.ui.book==null:
 			screen = "hub"
-	if screen.is_empty() or s.boot not in ["boot","first_run","title","maker","hub","grimoire"]:
+	if screen.is_empty() or s.boot not in ["boot","first_run","title","maker","hub","grimoire","demo"]:
 		return {}
 	return {"entry":s.boot,"screen":screen}

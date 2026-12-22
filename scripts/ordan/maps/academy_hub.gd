@@ -68,6 +68,7 @@ const PATH_TO_DAIS := [Vector2(0, 0), Vector2(0, 19.0), Vector2(0, 26.0), Vector
 signal study_requested(station: int)
 signal workshop_requested
 signal course_requested
+signal night_watch_requested
 signal lab_requested
 signal duel_requested(mode: String)
 signal book_toggled(open: bool)
@@ -485,7 +486,7 @@ func _court() -> void:
 	for sy in [-1.0, 1.0]:
 		_banner("book", x0 + 0.4, LIBRARY_DOOR.y + sy * 3.1, 1, 0)
 		_banner("flask", x1 - 0.4, LAB_DOOR.y + sy * 3.1, -1, 0)
-	_plaque(x0 + 0.4, LIBRARY_DOOR.y - 1.75, 1, 0, "The Library", "The spellbook, the lessons and the recordings of your duels.")
+	_plaque(x0 + 0.4, LIBRARY_DOOR.y - 1.75, 1, 0, "The Library", "Open the book at the lectern. Meet Nera at the door behind it.")
 	_plaque(x1 - 0.4, LAB_DOOR.y - 1.75, -1, 0, "The Lab Tower", "Practice spells and compare their order at the tower door.")
 	_plaque(x1 - 0.4, ROBING_DOOR.y - 1.75, -1, 0, "The Robing Room", "Change your robe, your hat and your face. It costs nothing.")
 	_banner("robe", x1 - 0.4, ROBING_DOOR.y + 2.9, -1, 0)
@@ -715,7 +716,13 @@ func _library() -> void:
 		for side in [-1.0, 1.0]:
 			var yaw := HubKit.yaw_to(0, side)
 			kit.piece("hub_roof_m", "stone", HubKit.at(cx, 10.5, ridge), yaw, HubKit.box(Vector3(4.0, 0.35, 14.9)), Vector3(0, 0.17, 7.45), Callable(), Vector3(pitch, yaw, 0.0))
-	_closed_door(lx1 + 0.45, 8.5, 1, 0, "The Library")
+	var watch := _closed_door(lx1 + 0.45, 8.5, 1, 0, "The Library")
+	watch.kind = "use"
+	watch.verb = "Nera's night watch"
+	watch.body = ""
+	watch.action = night_watch_requested.emit
+	if visuals:
+		preload("res://scripts/ordan/hub/night_watch_art.gd").sign_at(watch)
 	# Inside: shelves, candelabra, the lectern with the spellbook.
 	for spec in [[-18.4, 14.1, 0, -1], [-14.6, 14.1, 0, -1], [-18.4, 2.9, 0, 1], [-14.6, 2.9, 0, 1], [-20.1, 4.6, 1, 0], [-20.1, 12.4, 1, 0]]:
 		kit.piece("hub_shelf", "wood", HubKit.at(spec[0], spec[1]), HubKit.yaw_to(spec[2], spec[3]), HubKit.box(Vector3(3.0, 3.2, 0.45)), Vector3(0, 1.6, 0.22))
