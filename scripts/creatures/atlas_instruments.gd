@@ -24,6 +24,8 @@ var _strips: Array[VoxelShape] = []
 var _fx := VoxelShape.new()
 var _lamp := OmniLight3D.new()
 var _frame := -1
+var _still := false
+var _type_samples := {}
 
 
 func build(lift: bool, targets: Array[Vector3]) -> void:
@@ -31,6 +33,19 @@ func build(lift: bool, targets: Array[Vector3]) -> void:
 	var frame := []
 	if lift:
 		_type(frame)
+		var prefs: Variant = Save.get_value("settings",{})
+		if prefs is Dictionary:
+			set_motion_preference(str(prefs.get("camera_motion","normal")))
+		add_to_group(&"ordan_motion_preferences")
+		for glyph: String in ["M","omega","infinity","C","wave"]:
+			var glyph_points := GlyphBank.canonical_path(glyph)
+			var rect := Rect2(glyph_points[0],Vector2.ZERO)
+			for point in glyph_points:
+				rect = rect.expand(point)
+			var path := PackedVector2Array()
+			for point in QPointRecognizer.resample(glyph_points,44 if glyph=="infinity" else 23):
+				path.append((point-rect.get_center())/maxf(rect.size.x,rect.size.y))
+			_type_samples[glyph] = path
 	else:
 		_folio(frame)
 	_part(frame, Vector3.ZERO)
@@ -166,7 +181,41 @@ func _folio(out: Array) -> void:
 			_strips.append(_part(half_ribbon, _points[i]))
 
 
-func pose(time: float, phase: int, focus: Vector3, cuts: Array[float], completed: float) -> void:
+func set_motion_preference(mode: String) -> void:
+	_still = mode in ["off","reduced"]
+
+
+# White infinity under the shooter's feet, then arrowheads pointing
+# along the shot. No input snaps to this line.
+func _lane(out: Array, mark: Vector3, at: Vector3, time: float) -> void:
+	for p: Vector2 in _type_samples.infinity:
+		_put(out,mark-X*p.x*1.48-Z*p.y*1.48,0.11,Color.WHITE,0.96)
+	for i in 3:
+		var tip := mark+Z*(1.05+0.64*i)
+		var energy := 0.77 if _still else 0.83+0.32*cos(4.2*time-1.7*i)
+		for s: float in [-1.0,1.0]:
+			_line(out,tip,tip-Z*0.19+X*0.18*s,0.084,Color.WHITE,energy)
+	# From the launch side the flat tile would otherwise be edge on.
+	for s: float in [-1.0,1.0]:
+		_line(out,at-Z*0.66+Y*s*0.49,at-Z*0.66+Y*s*0.18,0.119,BRASS)
+	_put(out,at-Z*0.69,0.20,Color.WHITE,1.15)
+
+
+func _letters(out: Array, age: float) -> void:
+	var cross := Vector3(-0.88,0.0,0.475)
+	for i in 5:
+		var curve := (i-2)*0.54
+		var t := 0.76 if _still else clampf((age-0.05*absf(i-2))*1.5,0,1)
+		var open := 1.0-pow(1.0-t,2)
+		var center := _points[2]-X*0.78+(cross*sin(curve)+Y*cos(curve))*1.72*open
+		center += Y*0.36*sin(PI*t)
+		var color := Color.WHITE if i==2 else (CYAN if i%2==0 else IVORY)
+		for p: Vector2 in _type_samples[["M","omega","infinity","C","wave"][i]]:
+			_put(out,center+(cross*p.x-Y*p.y)*0.58*open,0.064,color,1.06)
+
+
+func pose(time: float, phase: int, focus: Vector3, cuts: Array[float], completed: float,
+		mark := Vector3.INF, launched := false) -> void:
 	if _letter:
 		_letter.position = focus
 	var frame := floori(time * 30.0)
@@ -180,6 +229,10 @@ func pose(time: float, phase: int, focus: Vector3, cuts: Array[float], completed
 	if _letter:
 		if completed < 0.0:
 			_star(out, focus + Y * (0.99 + 0.062 * sin(time * 3.2)), 0.22, GOLD)
+		if mark.is_finite():
+			_lane(out,mark,focus,time)
+		if launched:
+			_letters(out,age)
 		for i in 38:
 			var a := i * 2.40 + time * 1.6
 			var path := fposmod(i * 0.417 + time * 0.64, 1.0)
@@ -194,7 +247,7 @@ func pose(time: float, phase: int, focus: Vector3, cuts: Array[float], completed
 					_line(out, lead, lead - Z * 0.124 + Y * s * 0.14, 0.055, LILAC, 0.93)
 	else:
 		_book_pose(out, time, phase, cuts, age)
-	if age > 0.6:
+	if age > 0.6 and not launched:
 		var destination := _points[2] if _letter else SPINE - X * 0.56
 		var reveal := smoothstep(0.59, 1.20, age)
 		for i in 52:

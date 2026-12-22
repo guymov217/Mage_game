@@ -24,6 +24,9 @@ var pending_k := 0.8
 var listen_left := -1.0
 var rune_spot := Vector3.INF
 var master := false
+var in_hall := false
+var falling := false
+var rise_until := -1.0
 var aim_spot := Vector3.INF
 var drawn := 0                    # re-drawn glyph segments shown so far
 var glyph := PackedVector3Array()
@@ -50,6 +53,8 @@ static func wire(a: Creature, difficulty := "trials") -> CreatureBrain:
 func _init(owner: Creature, def: Dictionary, difficulty_ := "normal") -> void:
 	super(owner, def, difficulty_)
 	master = owner.director is CreatureDirector and owner.director.activity=="expert" and owner.director.yard.name=="MirrorHall" \
+			and owner.director.room==CreatureDirector.index_of("wandering_echo")
+	in_hall = owner.director is CreatureDirector and owner.director.activity=="" and owner.director.yard.name=="MirrorHall" \
 			and owner.director.room==CreatureDirector.index_of("wandering_echo")
 	speed = Kit.f(owner, "locomotion.drift.speed_mps", 1.2)
 	orbit = float(owner.serial) * PI
@@ -127,6 +132,12 @@ func hit(_a: Creature, school: String, form: String, _power: float, _at: Vector3
 		_lose_copy("time")
 	if "shadow" in pair:
 		c.memory.blind_until = c.age + 4.0
+		if in_hall and pending != null:
+			# A hit during listening or the visible redraw closes the eye.
+			# A copy already in the air has no pending cast to cancel.
+			_lose_copy("shadow")
+			_reset_copy()
+			_answer_mark(true)
 	if "ice" in pair:
 		c.memory.frozen_until = c.age + 4.0
 		_lose_copy("ice")
@@ -136,6 +147,8 @@ func hit(_a: Creature, school: String, form: String, _power: float, _at: Vector3
 	if "fire" in pair:
 		c.memory.soft_until = c.age + 6.0
 	if "gravity" in pair:
+		if in_hall and c.age >= float(c.memory.get("low_until", -1.0)):
+			_answer_mark(false)
 		c.memory.low_until = c.age + 4.0
 	if "psychic" in pair:
 		c.memory.confused_until = c.age + Kit.f(c, "schools.psychic.confused_s", 6.0)   # (it echoes at a seeded random wizard)
@@ -147,6 +160,20 @@ func hit(_a: Creature, school: String, form: String, _power: float, _at: Vector3
 			c.memory.resonance = true
 			Kit.cue(c, "resonance")
 	_wear()
+
+
+## Two crossing strokes close over the eye. A downward chevron points
+## to the ground instead when the ribbon still has its return shot.
+func _answer_mark(blind: bool) -> void:
+	var face := c.pos().direction_to(c.director.player()).slide(Vector3.UP).normalized()
+	var edge := face.cross(Vector3.UP) * 0.31
+	var middle := c.pos() + face * 0.67
+	for s: float in [-1.0, 1.0]:
+		var begin := middle + edge*s + Vector3.UP*0.22
+		var end := middle + Vector3.DOWN*0.22
+		if blind:
+			end -= edge*s
+		Kit.streak(c, begin, end, Color("dd9dff") if blind else Color("94eaff"), 0.068, 0.36)
 
 
 func _lose_copy(why: String) -> void:
@@ -218,6 +245,17 @@ func tick(dt: float) -> void:
 	if rx != null and rx.lying():
 		go("down")
 		return
+	# Drop the entire jointed body, including during the tell. The floor
+	# (or a desk) actually catches it. The ordinary drift lifts it again.
+	if in_hall and (rx == null or not rx.busy()):
+		var pull := c.age < float(c.memory.get("low_until", -1.0))
+		if pull or falling:
+			for part: VoxelPart in c.parts:
+				if not part.severed:
+					part.gravity_scale = 1.0 if pull else 0.0
+			if not pull:
+				rise_until = c.age + 1.25
+			falling = pull
 	# (a push never cancels the re-draw: it continues from wherever it is thrown)
 	if c.moves.busy():
 		go("attack")
@@ -260,7 +298,16 @@ func _drift(dt: float, tpos: Vector3) -> void:
 	c.memory.state = "drift" if not _silenced() else "silenced"
 	orbit += dt * Kit.f(c, "locomotion.drift.speed_mps", 1.2) / 3.8
 	var h := 1.62 + 0.36 * sin(clock * TAU / 3.5 + float(c.serial))
+	if falling:
+		h = 0.0  # Creature.seek steers horizontally and leaves gravity to physics.
 	var g := Vector3(tpos.x, h, tpos.z) + Vector3(cos(orbit), 0.0, sin(orbit)) * 3.8
+	if not falling and c.age < rise_until:
+		# Clear a low wall before resuming the orbit. Steering towards a
+		# distant point across the wall wastes the lift pushing sideways.
+		if c.pos().y < 1.30:
+			g = Vector3(c.pos().x, 1.62, c.pos().z)
+		else:
+			rise_until = -1.0
 	c.seek(g, speed, dt)
 	c.face(tpos, dt)
 
@@ -359,7 +406,15 @@ func _fire() -> void:
 		at = c.part_target("arc") + (ahead.normalized() if ahead.length() > 0.01 else Vector3.BACK) * Kit.reach(c, "echo", 10.0)
 	var origin := c.part_target("arc")
 	if c.age < float(c.memory.get("low_until", -1.0)):
-		origin.y = 0.3   # (pulled to the floor: its copies leave at floor height)
+		if in_hall:
+			# A low cast leaves above the first solid surface. Never start
+			# under a workbench if it caught the falling ribbon.
+			var q := PhysicsRayQueryParameters3D.create(origin, origin + Vector3.DOWN*3.0, VoxelPart.LAYER_WORLD)
+			var floor_hit := c.get_world_3d().direct_space_state.intersect_ray(q)
+			if not floor_hit.is_empty():
+				origin.y = minf(origin.y, (floor_hit.position as Vector3).y + 0.30)
+		else:
+			origin.y = 0.3
 	var sent: Array = c.memory.echoes
 	sent.append({"school": copy.spec.subject, "form": copy.spec.form, "power": copy.spec.power, "payload": copy.spec.payload,
 		"at": c.age, "to": at, "k": pending_k, "copies": copy.spec.copies, "radius": copy.spec.radius_m})

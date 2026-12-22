@@ -922,5 +922,8 @@
  "Roots stunned": "Radici stordite",
  "Aim beside a foe. The ring pulls, then blasts. Face it with your Ward.": "Mira accanto al nemico. L’anello attira, poi respinge. Rivolgi lo scudo verso l’anello.",
  "Aim at a foe to drop a sphere. Step aside or raise a Ward overhead.": "Mira al nemico per far cadere una sfera. Spostati di lato o alza lo scudo sopra la testa.",
- "Two Air Bolts • %.1f s": "Due Lance d’Aria • %.1f s"
+ "Two Air Bolts • %.1f s": "Due Lance d’Aria • %.1f s",
+ "Or fire an Arcane Bolt at the letter from the white mark.": "Oppure, dal segno bianco, scaglia una Lancia di Magia arcana sulla lettera.",
+ "Draw a triangle, a straight line and a small loop. The short cord pushes back for 1 s. Fire melts it.": "Disegna un triangolo, una retta e un piccolo cappio. La corda corta respinge per 1 s. Il fuoco la scioglie.",
+ "Fire a Bolt when the hands frame the bell.": "Scaglia la Lancia quando le mani circondano la campana."
 }

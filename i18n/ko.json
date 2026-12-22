@@ -922,5 +922,8 @@
  "Roots stunned": "뿌리 마비",
  "Aim beside a foe. The ring pulls, then blasts. Face it with your Ward.": "상대 옆을 조준하세요. 고리가 끌어당긴 뒤 밀쳐냅니다. 고리를 향해 방패를 드세요.",
  "Aim at a foe to drop a sphere. Step aside or raise a Ward overhead.": "상대를 조준해 구체를 떨어뜨리세요. 옆으로 비키거나 머리 위로 방패를 드세요.",
- "Two Air Bolts • %.1f s": "바람 마력탄 두 발 • %.1f초"
+ "Two Air Bolts • %.1f s": "바람 마력탄 두 발 • %.1f초",
+ "Or fire an Arcane Bolt at the letter from the white mark.": "흰 표식에서 글자에 비전 마력탄을 쏴도 됩니다.",
+ "Draw a triangle, a straight line and a small loop. The short cord pushes back for 1 s. Fire melts it.": "삼각형을 그리고 직선을 뻗어 끝에 작은 고리를 그리세요. 줄이 짧아지면 1초 동안 밀어냅니다. 불로 녹일 수 있습니다.",
+ "Fire a Bolt when the hands frame the bell.": "종 양옆에 손이 나타나면 마력탄을 쏘세요."
 }

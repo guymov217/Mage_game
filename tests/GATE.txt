@@ -443,3 +443,8 @@ test_tower_guard
 test_pot_lightning
 test_school_implosion
 test_team_gust
+test_exam_ink
+test_tether_ice
+test_atlas_shot
+test_echo_answers
+test_coop_bell

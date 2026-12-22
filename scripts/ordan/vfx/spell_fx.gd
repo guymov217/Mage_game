@@ -165,7 +165,7 @@ func setup(d: VfxDirector, id_: int, o: Dictionary) -> void:
 		if form=="bolt" and draw_only and not threat:
 			_trial_signature = o.get("trial_signature", {})
 	elif form=="bolt" and not draw_only:
-		_trial_signature = o.get("tower_bolt",{})
+		_trial_signature = o.get("academy_bolt",{})
 	glyph_at = o.get("glyph_at", null)
 	glyph_m = float(o.get("glyph_m", VfxData.dict("vfx.glyph").size_m))
 	if variant.begins_with("mix:"):
@@ -597,7 +597,7 @@ func _bolt_frame(k: int) -> void:
 		if not _trial_signature.is_empty():
 			var look := _trial_signature
 			if not draw_only:
-				_tower_shot(look)
+				_academy_shot(look)
 			else:
 				_trial_model = look.model.trial(self, from, aim*speed, look.radius, look.first, look.second)
 			impact_f = 1 << 30
@@ -684,7 +684,7 @@ func _bolt_frame(k: int) -> void:
 		end_f = impact_f + int(VfxData.dict("vfx.form.bolt.frames").dissipate)
 
 
-func _tower_shot(look: Dictionary) -> void:
+func _academy_shot(look: Dictionary) -> void:
 	# The sculpture follows a single physical shot through a Ward return.
 	if SolidLink.live()!=null and SolidLink.has_physics():
 		var at := orb_pos()

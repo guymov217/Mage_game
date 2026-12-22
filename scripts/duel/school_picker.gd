@@ -490,6 +490,8 @@ func _draw_page() -> void:
 		hint = Loc.t("For a Strut, draw a counterclockwise square, a straight line and a small loop. It pushes the ends apart.")
 		how = Loc.t("Release, aim and click. Pin a second point or spend one dash to move yourself.")
 	elif _choices == ["triangle"]:
+		const Slate := preload("res://scripts/ordan/book/lab_slate.gd")
+		_text(_page, Loc.t("Tether") + "   ·   " + Slate.card_hint(Slate.ICE_TETHER), Vector2(245, 741), 900, 21, GOLD)
 		hint = Loc.t("Draw a triangle, then a wide flat loop below it. Release to orbit ice shards.")
 		how = Loc.t("Bolt") + "    " + how
 	elif _choices == ["hourglass"]:

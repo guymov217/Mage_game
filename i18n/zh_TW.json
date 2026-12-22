@@ -922,5 +922,8 @@
  "Roots stunned": "樹根已麻痺",
  "Aim beside a foe. The ring pulls, then blasts. Face it with your Ward.": "瞄準對手身旁。圓環先吸後推。面向圓環舉盾。",
  "Aim at a foe to drop a sphere. Step aside or raise a Ward overhead.": "瞄準對手，讓力球從上方砸下。往旁邊閃或向上舉盾。",
- "Two Air Bolts • %.1f s": "兩支狂風魔箭 • %.1f 秒"
+ "Two Air Bolts • %.1f s": "兩支狂風魔箭 • %.1f 秒",
+ "Or fire an Arcane Bolt at the letter from the white mark.": "也可站在白色標記上，用秘法魔箭擊中字母。",
+ "Draw a triangle, a straight line and a small loop. The short cord pushes back for 1 s. Fire melts it.": "畫三角形，接一條直線，末端畫個小圈。冰索收緊後會推開靠近的目標，持續1秒。火可將它融化。",
+ "Fire a Bolt when the hands frame the bell.": "鐘的兩側出現手掌時，發射魔箭。"
 }

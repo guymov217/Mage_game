@@ -9,6 +9,20 @@ const LEFT := Vector3(0, 1.62, -0.88)
 const RIGHT := Vector3(0, 1.62, 0.88)
 const SEAL := Vector3(-1.85, 0, 0)
 const PAYOFF := 2.48
+# Levitation holds the type level. A side shot can slide it past the
+# left pillar into the catch, then the brass clamp seats it from in front.
+const MARK := Vector3(-0.10,0.045,-4.82)
+const MOUTH := Vector3(-0.10,2.53,1.40)
+const TOLERANCE := 0.36
+const TILE_KG := 3.2
+const QUICK := 1.47
+enum Slide { REST, OUT, BACK, CLAMP, SEATED }
+var slide := Slide.REST
+var arc_serial := 0
+var speed := Vector3.ZERO
+var stopped := false
+var _distance := 0.0
+var _query: PhysicsShapeQueryParameters3D
 
 var d: CreatureDirector
 var library := false
@@ -115,6 +129,8 @@ func hit(slot: int, spec: SpellSpec) -> void:
 		d.flash(focus(), Color("b9feff"), 0.32)
 		if phase == 1:
 			_release = focus()
+			slide = Slide.REST
+			speed = Vector3.ZERO
 			completed = d.clock
 		else:
 			opened = d.clock
@@ -146,12 +162,104 @@ func rune(field: Dictionary) -> bool:
 	return true
 
 
-func tick(_dt: float) -> bool:
+func trick_ready() -> bool:
+	return lift and phase==1 and slide==Slide.REST and d.clock-opened>=0.76 and not d.finished \
+		and d.caster.symbols.has(d.glyph("arcane"))
+
+
+func push_letter(area: Area3D, spec: SpellSpec, serial: int, velocity: Vector3) -> void:
+	if area!=_letter or serial<=0 or serial==arc_serial or not trick_ready() or spec==null \
+			or spec.subject!="arcane" or spec.payload!="" or spec.form!="bolt" or spec.copies!=1 \
+			or spec.quality!=RecognitionResult.Quality.CLEAN or spec.backfire or spec.mass_kg<=0.0 \
+			or spec.polarity!=RecognitionResult.Polarity.NORMAL or not velocity.is_finite():
+		return
+	var ev: CastEvent = d.projectiles.event_for(serial)
+	if ev==null or ev.spec!=spec or ev.caster!=d.wizard or ev.slot!=0 or ev.mana_before<=ev.mana_after \
+			or ev.stroke==null or ev.result==null or ev.result.glyphs.size()!=1 or ev.result.echo \
+			or ev.fired_at<0.0 or not d.caster.events.has(ev):
+		return
+	# Transfer the lateral momentum actually arriving, including a
+	# running caster's carry, never a direction inferred from the socket.
+	speed = (velocity.slide(Vector3.UP)*spec.mass_kg/TILE_KG).limit_length(7.8)
+	if speed.is_zero_approx():
+		return
+	arc_serial = serial
+	slide = Slide.OUT
+	_distance = 0.0
+	stopped = false
+	if _query==null:
+		_query = PhysicsShapeQueryParameters3D.new()
+		_query.shape = (_letter.get_child(0) as CollisionShape3D).shape
+		_query.collision_mask = d.projectiles.BODIES | SpellLayers.LAYER_SPELL
+		_query.collide_with_areas = true
+		_query.exclude = [_letter.get_rid()]
+	d.flash(focus(),Color.WHITE,0.34)
+
+
+func _clear(to: Vector3) -> bool:
+	var space := get_world_3d().direct_space_state
+	_query.transform = _letter.global_transform
+	_query.motion = to-focus()
+	if not space.intersect_shape(_query,1).is_empty():
+		return false
+	return _query.motion.is_zero_approx() or space.cast_motion(_query)[0]>=1.0
+
+
+func _slide(dt: float) -> void:
+	var from := focus()
+	var to := from
+	if slide==Slide.BACK:
+		# A missed shot is drawn back to the first lectern. A moving
+		# obstruction can pause it, but Telekinesis still works throughout.
+		to = from.move_toward(FLOATING,dt*4.8)
+	elif slide==Slide.CLAMP:
+		to = from.move_toward(SOCKET,dt*4.8)
+	else:
+		speed *= exp(-0.42*dt)
+		to = from+speed*dt
+		if from.z<MOUTH.z and to.z>=MOUTH.z:
+			to = from.lerp(to,(MOUTH.z-from.z)/(to.z-from.z))
+			to.z = MOUTH.z
+		_distance += from.distance_to(to)
+	stopped = not _clear(to)
+	if stopped:
+		if slide!=Slide.BACK:
+			d.flash(from,Color("ff9866"),0.25)
+			slide = Slide.BACK
+			speed = Vector3.ZERO
+		return
+	_letter.position = to
+	match slide:
+		Slide.BACK:
+			if to.is_equal_approx(FLOATING):
+				slide = Slide.REST
+		Slide.OUT:
+			if to.z>=MOUTH.z and absf(to.x-MOUTH.x)<=TOLERANCE:
+				slide = Slide.CLAMP
+				speed = Vector3.ZERO
+				d.flash(to,Color("fff2b1"),0.43)
+			elif to.z>=MOUTH.z or _distance>=3.1 or speed.length()<1.0:
+				slide = Slide.BACK
+				speed = Vector3.ZERO
+		Slide.CLAMP:
+			if to.is_equal_approx(SOCKET):
+				slide = Slide.SEATED
+				progress[1] = 1
+				phase = 2
+				completed = d.clock
+				d.flash(SOCKET,Color("61ffe5"),0.54)
+
+
+func tick(dt: float) -> bool:
 	if lift and phase == 1:
-		_letter.position = BASE.lerp(FLOATING, smoothstep(0.0, 0.76, d.clock - opened))
-	elif lift and phase == 2:
+		if slide!=Slide.REST:
+			_slide(dt)
+		else:
+			_letter.position = BASE.lerp(FLOATING, smoothstep(0.0, 0.76, d.clock - opened))
+	elif lift and phase == 2 and slide!=Slide.SEATED:
 		var t := smoothstep(0.0, 1.14, d.clock - completed)
 		_letter.position = _release.lerp(SOCKET, t) + Vector3(-0.46, 0.64, 0) * sin(t * PI)
 	if _art:
-		_art.pose(d.clock, phase, focus(), cuts, completed)
-	return completed >= 0.0 and d.clock >= completed + PAYOFF
+		var mark := MARK if trick_ready() else Vector3.INF
+		_art.pose(d.clock,phase,focus(),cuts,completed,mark,slide==Slide.SEATED)
+	return completed>=0.0 and d.clock>=completed+(QUICK if slide==Slide.SEATED else PAYOFF)

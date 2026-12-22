@@ -922,5 +922,8 @@
  "Roots stunned": "Racines étourdies",
  "Aim beside a foe. The ring pulls, then blasts. Face it with your Ward.": "Vise à côté de l’adversaire. L’anneau attire puis repousse. Oriente ton bouclier vers lui.",
  "Aim at a foe to drop a sphere. Step aside or raise a Ward overhead.": "Vise l’adversaire pour lâcher une sphère. Fais un pas de côté ou lève ton bouclier au-dessus de ta tête.",
- "Two Air Bolts • %.1f s": "Deux Lances d’Air • %.1f s"
+ "Two Air Bolts • %.1f s": "Deux Lances d’Air • %.1f s",
+ "Or fire an Arcane Bolt at the letter from the white mark.": "Ou tire une Lance des Arcanes sur la lettre depuis la marque blanche.",
+ "Draw a triangle, a straight line and a small loop. The short cord pushes back for 1 s. Fire melts it.": "Trace un triangle, une droite et une petite boucle. La corde raccourcie repousse pendant 1 s. Le feu la fait fondre.",
+ "Fire a Bolt when the hands frame the bell.": "Tire une Lance quand les mains encadrent la cloche."
 }

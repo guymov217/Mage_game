@@ -3,6 +3,7 @@ extends Control
 ## bot's plan or a future cast. Only a visible ribbon, a charged orb,
 ## our own Ward and the result of a real collision can update the tip.
 const Reader := preload("res://scripts/duel/bot/rector_eyes.gd")
+const Flock := preload("res://scripts/duel/rector_summons.gd")
 const Exam := preload("res://scripts/duel/bot/rector.gd")
 const GOLD := Color("e7bd76")
 const MINT := Color("93efd4")
@@ -15,6 +16,7 @@ var _line: Label
 var _heading: Label
 var _answer := ""
 var _saw := ""
+var _call_seen := false
 var _last := ""
 var _until := -1.0
 var _flash := -1.0
@@ -118,7 +120,13 @@ func _read() -> void:
 		glyph = _reader.read_path(trace.pts)
 	elif rector.caster.charge!=null and _reader.visible(cam,rector.wizard.tip()):
 		glyph = rector.caster.charge.seen().school
-	if glyph!="" and glyph!="chaos":
+	if glyph!="":
+		# Keep the sighting attached to this cast through its short fade.
+		# The second call spends the last slot when the crane appears.
+		_call_seen = false
+		if glyph=="beasts" and duel.round_i==3:
+			var flock := duel.court.get_node_or_null("OpenCreatures") as Flock
+			_call_seen = flock!=null and flock.calls_left(1)
 		_saw = glyph
 		_answer = Grammar.school(glyph).get("counter","")
 		_until = duel.clock+0.78
@@ -132,11 +140,22 @@ func _hint() -> Dictionary:
 	if duel.clock<_flash:
 		return {"line":Loc.t("Bolt reflected!"),"active":true}
 	var prepared: Dictionary = rector.counters.charges[0]
-	if not prepared.is_empty():
-		return {"line":Loc.t("Counter ready"),"active":true,"school":prepared.school}
 	var pen := duel.court.caster
 	var opening := duel.clock<5.2
-	if duel.round_i>=2 and duel.clock<_until and _answer!="":
+	var visible_ink := duel.round_i>=2 and duel.clock<_until
+	# A visible change of colour replaces the previous advice even on a
+	# bluff. No reading of a paid spec, target, timing or bot intention.
+	if visible_ink and _saw=="chaos":
+		return {"line":Loc.t("Dash to dodge"),"urgent":true,"hazard":"chaos"}
+	if visible_ink and _call_seen:
+		return {"line":lesson(3,pen.swap_buttons),"school":"beasts"}
+	var known := visible_ink and _answer!=""
+	if not prepared.is_empty():
+		if known and prepared.school!=_answer:
+			return {"line":Loc.t("Counter glyph")+"   "+Loc.t(_answer.capitalize()),
+				"urgent":true,"source":_saw,"school":_answer}
+		return {"line":Loc.t("Counter ready"),"active":true,"school":prepared.school}
+	if known:
 		return {"line":lesson(2,pen.swap_buttons),"source":_saw,"school":_answer}
 	if not opening:
 		return {}
@@ -167,7 +186,9 @@ func _process(dt: float) -> void:
 	var source := str(info.get("source",""))
 	var school := str(info.get("school",""))
 	var title := Loc.t("Academy Rector")
-	if source!="":
+	if info.has("hazard"):
+		title = Loc.t(str(info.hazard).capitalize())
+	elif source!="":
 		title = Loc.t(source.capitalize())+"   ›   "+Loc.t(school.capitalize())
 	elif school=="beasts":
 		title = Loc.t("Beasts")+"   /   "+Loc.t("Bolt")
@@ -211,7 +232,7 @@ func _draw() -> void:
 	draw_polyline(points,Color(ink,0.48),3*_k,true)
 	var f := 1.0 if _active else minf(1.0,fposmod(rector.clock,1.6)/1.22)
 	var count := clampi(roundi(f*points.size()),2,points.size())
-	draw_polyline(points.slice(0,count),MINT if _active else ink,4*_k,true)
+	draw_polyline(points.slice(0,count),MINT if _active else WARNING if _urgent else ink,4*_k,true)
 	draw_circle(points[0],4.6*_k,GOLD,true,-1.0,true)
 	draw_circle(points[count-1],3.5*_k,ink,true,-1.0,true)
 	if _active and not rector.counters.charges[0].is_empty():

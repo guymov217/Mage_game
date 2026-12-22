@@ -922,5 +922,8 @@
  "Roots stunned": "รากไม้ชะงัก",
  "Aim beside a foe. The ring pulls, then blasts. Face it with your Ward.": "เล็งข้างศัตรู วงแหวนจะดึงแล้วผลักออก หันโล่เข้าหาวงแหวน",
  "Aim at a foe to drop a sphere. Step aside or raise a Ward overhead.": "เล็งศัตรูเพื่อปล่อยลูกแก้วจากด้านบน หลบไปด้านข้างหรือยกโล่เหนือศีรษะ",
- "Two Air Bolts • %.1f s": "ศรเวทวายุ 2 ดอก • %.1f วิ"
+ "Two Air Bolts • %.1f s": "ศรเวทวายุ 2 ดอก • %.1f วิ",
+ "Or fire an Arcane Bolt at the letter from the white mark.": "หรือยืนบนเครื่องหมายสีขาวแล้วยิงศรเวทลี้ลับใส่ตัวอักษร",
+ "Draw a triangle, a straight line and a small loop. The short cord pushes back for 1 s. Fire melts it.": "วาดสามเหลี่ยม ลากเส้นตรง แล้ววาดห่วงเล็กที่ปลาย พอเชือกหดสั้นจะผลักกลับนาน 1 วินาที ไฟละลายเชือกได้",
+ "Fire a Bolt when the hands frame the bell.": "ยิงศรเวทเมื่อมีมือปรากฏทั้งสองข้างของระฆัง"
 }

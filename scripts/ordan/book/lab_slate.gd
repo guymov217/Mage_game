@@ -21,11 +21,11 @@ var _width := 0.0
 ## Keep the original five practice examples in place for the story guards.
 ## G and PgDown move forward through extra forms. PgUp goes back.
 const ENDING := ["mark", "tether", "orbit", "tether", "mark"]
-const FORMS := ENDING + ["nova", "imbue", "mark", "mark", "orbit", "orbit", "tether", "mark"]
+const FORMS := ENDING + ["nova", "imbue", "mark", "mark", "orbit", "orbit", "tether", "mark", "tether"]
 const SCHOOL := ["Fire", "Earth", "Ice", "Earth", "Water", "Fire", "Fire", "Air", "Telekinesis",
-	"Earth", "Air", "Air", "Ice"]
+	"Earth", "Air", "Air", "Ice", "Ice"]
 const GLYPH := ["M", "square", "triangle", "square", "wave", "M", "M", "spiral", "C",
-	"square", "spiral", "spiral", "triangle"]
+	"square", "spiral", "spiral", "triangle", "triangle"]
 const STRUT := 3
 const WATER_MARK := 4
 const AIR_MARK := 7
@@ -34,6 +34,7 @@ const EARTH_ORBIT := 9
 const AIR_ORBIT := 10
 const AIR_TETHER := 11
 const ICE_MARK := 12
+const ICE_TETHER := 13
 var _skipped_mark := 0
 var _skipped_orbit := 0
 var practice: Courtyard
@@ -126,6 +127,7 @@ static func card_hint(slot: int) -> String:
 		AIR_ORBIT: return Loc.t("Draw a clockwise spiral, then a wide flat loop below it.")
 		ICE_MARK: return Loc.t("Draw a triangle, pause 0.2 s, then go down-right and up-right.")
 		AIR_TETHER: return Loc.t("Draw a clockwise spiral, a straight line and a small loop at its tip. The wind clears steam.")
+		ICE_TETHER: return Loc.t("Draw a triangle, a straight line and a small loop. The short cord pushes back for 1 s. Fire melts it.")
 	return ""
 
 
@@ -150,10 +152,14 @@ func _suggestion(court: Courtyard) -> Dictionary:
 	var marks: Node = court.get_node_or_null("SchoolMarks")
 	var orbit: Node = court.get_node_or_null("SchoolOrbit")
 	if tether != null and tether.state == "waiting":
-		var air: bool = tether.spec != null and tether.spec.subject == "air"
+		var page := STRUT if tether.brace else 1
+		if tether.spec != null and tether.spec.subject == "air":
+			page = AIR_TETHER
+		elif tether.spec != null and tether.spec.subject == "ice":
+			page = ICE_TETHER
 		var hint := Loc.t("Click a second point now. Wait to push yourself away for one dash.") if tether.brace \
 			else Loc.t("Click a second point now. Wait to pull yourself for one dash.")
-		return {"slot": AIR_TETHER if air else (STRUT if tether.brace else 1), "hint": hint,
+		return {"slot": page, "hint": hint,
 			"active": "%.1f s" % tether.window, "waiting": true}
 	if marks != null and marks.armed():
 		var stamp = marks.active_stamp()
@@ -318,7 +324,7 @@ func _lesson(corner: Vector2) -> void:
 	var text: String = lab.instruction()
 	if not lab.lesson and not lab.court.caster.charged():
 		text = Loc.t("Draw with right click") if lab.court.caster.swap_buttons else Loc.t("Draw with left click")
-		if lab.court.caster.drawing and _example in [1, AIR_TETHER]:
+		if lab.court.caster.drawing and _example in [1, AIR_TETHER, ICE_TETHER]:
 			text = Loc.t("Release, aim and click. Click a second point or spend one dash to pull yourself.")
 		elif lab.court.caster.drawing and _example == STRUT:
 			text = Loc.t("Release, aim and click. Pin a second point or spend one dash to move yourself.")

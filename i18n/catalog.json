@@ -2916,5 +2916,14 @@
  ],
  "Two Air Bolts • %.1f s": [
   "scripts/duel/team_gust_cue.gd"
+ ],
+ "Or fire an Arcane Bolt at the letter from the white mark.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Draw a triangle, a straight line and a small loop. The short cord pushes back for 1 s. Fire melts it.": [
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Fire a Bolt when the hands frame the bell.": [
+  "scripts/duel/coop_view.gd"
  ]
 }

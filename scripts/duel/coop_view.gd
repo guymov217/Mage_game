@@ -1,6 +1,7 @@
 extends Control
 ## Shared ten-wave track. All counters, including the break between waves,
 ## come from the same referee snapshot as the beasts and the roster.
+const Bell := preload("res://scripts/duel/coop_bell.gd")
 const Lantern := preload("res://scripts/duel/coop_lantern.gd")
 const Lecture := preload("res://scripts/duel/coop_lecture.gd")
 const Storm := preload("res://scripts/duel/coop_storm.gd")
@@ -111,6 +112,14 @@ func _process(_dt: float) -> void:
 		status = Loc.t("Next wave in %d s") % delay
 	elif rules.stage == "battle":
 		status = Loc.t("Enemies") + "   %d" % rules.remaining()
+		if wave not in [5, 10] and not out:
+			# Give time to draw before the tell. Each bell's open hands
+			# identify the physical target, even if two share this bar.
+			for a: Creature in rules.beasts.active:
+				if a.cid == Bell.ID and a.alive and not a.memory.has("grip_age") and a.bodies.has("clapper"):
+					question = Bell.SCHOOL
+					hint = Loc.t("Fire a Bolt when the hands frame the bell.")
+					countdown = maxi(countdown, ceili(100.0 * Bell.window(a.memory, duel.clock)))
 		if wave in [5, 10]:
 			for a in rules.beasts.active:
 				if is_instance_valid(a) and a.alive and a.boss:
@@ -193,17 +202,18 @@ func _draw() -> void:
 			_diamond(p, 4.6, Storm.WHITE if i < _charge else Teams.BASE)
 		_text(Loc.t("Hold fire. Ice drains a charge."), 241, 128, 331, 16, SILVER)
 	elif not _hint.is_empty():
+		var row := 127 if _boss_hp >= 0.0 else 79
 		if _question.is_empty():
-			_text(_hint, 211, 127, 390, 17, GOLD if _countdown > 0 else SILVER)
+			_text(_hint, 211, row, 390, 17, GOLD if _countdown > 0 else SILVER)
 		else:
 			var points := PackedVector2Array()
 			for q: Vector3 in Lecture.Chalk._points(_question):
-				points.append((Vector2(30, 126) + Vector2(q.x, -q.y) * 19.0) * _k)
+				points.append((Vector2(30, row - 1) + Vector2(q.x, -q.y) * 19.0) * _k)
 			if points.size() >= 2:
 				draw_polyline(points, GOLD, maxf(1.5, 2.5 * _k), true)
-			_text(_hint, 225, 127, 353, 17, SILVER)
+			_text(_hint, 225, row, 353, 17, SILVER)
 		if _countdown > 0:
-			draw_rect(Rect2(Vector2(18, 139) * _k, Vector2(3.86 * _countdown, 3) * _k), GOLD)
+			draw_rect(Rect2(Vector2(18, row + 12) * _k, Vector2(3.86 * _countdown, 3) * _k), GOLD)
 	if _out:
 		_text(Loc.t("Fallen allies return after each wave."), 211, size.y / _k - 19, 404, 19, VIOLET)
 	draw_line(Vector2(0, size.y), size, Color(GOLD, 0.68), 1.5 * _k)

@@ -2,13 +2,15 @@ extends Node
 ## Five visitors read beside the doors. Only after a local stamp do
 ## they trace the rival's stroke, in the orientation seen from the path.
 ## Copy it in the bout and their books grow wings and perch on a hat.
+## Return the rival's bolt on a later visit and a chalk shield repeats
+## the trick over the open book, with the actual answer on its face.
 const Tower := preload("res://scripts/ordan/hub/tower_lesson.gd")
 const Ink := preload("res://scripts/ordan/book/ink_scrolls.gd")
 const Life := preload("res://scripts/ordan/hub/academy_life.gd")
 const MINT := Color("94e9da")
 const START := Color("ff8879")
 const CELLS := 62
-enum { READING, TEACHING, CHEERING }
+enum { READING, TEACHING, CHEERING, DEFLECTING }
 
 
 class Reader:
@@ -16,6 +18,8 @@ class Reader:
 	var school: String
 	var path: PackedVector2Array
 	var color: Color
+	var response: PackedVector2Array
+	var enamel: Color
 	var row: Array
 	var pupil: MultiMeshInstance3D
 	var book: MultiMeshInstance3D
@@ -89,7 +93,17 @@ func sample(eye: Vector3, now: float) -> void:
 			r.stage = READING
 			for id: String in Tower.WINGS[r.door.get_meta("tower")]:
 				if known.has(id):
-					r.stage = CHEERING if Ink.copied(r.school) else TEACHING
+					if Ink.returned(r.school):
+						r.stage = DEFLECTING
+						if r.response.is_empty():
+							# TowerGuard also lends basic counters. They do
+							# not all have study scrolls of their own.
+							var answer: String = Grammar.school(r.school).counter
+							var glyph: String = Grammar.school(answer).symbol
+							r.response = Ink._unit(GlyphShapes.build(glyph))
+							r.enamel = GlyphBank.color_of(glyph).lerp(Life.PALE,0.35)
+					else:
+						r.stage = CHEERING if Ink.copied(r.school) else TEACHING
 					break
 		if before!=r.stage or not r.pupil.visible:
 			r.began = now
@@ -109,6 +123,11 @@ func _paint(r: Reader, beat: float) -> void:
 		flap = sin(18.0*beat)*lift
 	var teach := smoothstep(0.2,0.7,beat)*(1.0-smoothstep(3.0,3.8,beat)) if r.stage!=READING else 0.0
 	var nod := 0.0 if r.still else sin(TAU*beat/3.0)*0.048
+	var phase := 1.9 if r.still else fposmod(beat,3.0)
+	if r.stage==DEFLECTING:
+		teach = 1.0
+		# A little bow when the mote strikes the rim.
+		nod += 0.12*smoothstep(0.56,0.80,phase)*(1.0-smoothstep(0.80,1.23,phase))
 	r.pupil.rotation = Vector3(0.16*(1.0-teach)-0.31*lift+nod,r.row[3],0.0)
 	var pivot := Vector3(0.23,1.14,0)
 	var arm := Basis(Vector3.RIGHT,-1.25*teach-1.65*lift)
@@ -120,7 +139,9 @@ func _paint(r: Reader, beat: float) -> void:
 	r.book.rotation = Vector3(-0.25+0.15*lift,r.row[3],nod*2.0)
 	_life._painting = r.chalk.multimesh
 	_life._painted = 0
-	if r.stage!=READING and beat<4.0:
+	if r.stage==DEFLECTING:
+		_reflection(r,phase)
+	elif r.stage!=READING and beat<4.0:
 		var n := clampi(1+int((beat-0.42)*21.0),1,r.path.size())
 		for i in n:
 			var point := r.path[i]
@@ -136,3 +157,35 @@ func _paint(r: Reader, beat: float) -> void:
 				_life._bar(root,tip,0.052,MINT if j<3 else Life.GOLD,1.45)
 	r.chalk.multimesh.visible_instance_count = _life._painted
 	_life._painting = null
+
+
+## One existing chalk batch. In reduced motion the whole return arrow
+## stays drawn and the mote sits at its tip. No lights or projectiles.
+func _reflection(r: Reader, phase: float) -> void:
+	var centre := Vector3(0.72,1.70,0.56)
+	for i in r.response.size():
+		var point := r.response[i]
+		var tint := START if i==0 else (Life.PALE if i==r.response.size()-1 else r.enamel)
+		var edge := 0.072 if i==0 or i==r.response.size()-1 else 0.046
+		_life._box(centre+Vector3(point.x,-point.y,0)*0.52,Vector3.ONE*edge,tint,1.65)
+	var rim := centre+Vector3.UP*0.46
+	var jewel := centre+Vector3.DOWN*0.55
+	for sign_: float in [-1.0,1.0]:
+		var shoulder := centre+Vector3(0.425*sign_,0.36,0)
+		var hip := centre+Vector3(0.395*sign_,-0.26,0)
+		_life._bar(rim,shoulder,0.054,Life.GOLD,1.35)
+		_life._bar(shoulder,hip,0.046,Life.BRASS,1.15)
+		_life._bar(hip,jewel,0.054,Life.GOLD,1.35)
+	var cut := Basis(Vector3.BACK,PI/4.0)
+	_life._box(jewel,Vector3.ONE*0.085,r.color,1.45,cut)
+	var start := rim+Vector3(-0.72,0.59,0)
+	var end := rim+Vector3(0.41,0.66,0)
+	_life._bar(start,rim,0.031,r.color,0.82)
+	_life._bar(rim,end,0.036,MINT,1.08)
+	_life._bar(end,end+Vector3(-0.18,-0.06,0),0.043,Life.GOLD,1.5)
+	_life._bar(end,end+Vector3(0.02,-0.19,0),0.043,Life.GOLD,1.5)
+	var mote := start.lerp(rim,smoothstep(0.0,0.80,phase)) if phase<0.80 else rim.lerp(end,smoothstep(0.80,1.76,phase))
+	# Shrink the departing spark into its arrow before the next one forms.
+	var shine := lerpf(0.08,1.0,smoothstep(0.0,0.24,phase)*(1.0-smoothstep(2.34,2.90,phase)))
+	_life._box(mote,Vector3.ONE*0.122*shine,r.color,1.6,cut)
+	_life._box(mote+Vector3.BACK*0.066*shine,Vector3.ONE*0.057*shine,Life.PALE,1.7,cut)

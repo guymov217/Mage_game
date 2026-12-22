@@ -1775,6 +1775,8 @@ func _chapter_ui(size: Vector2, shower: Dictionary) -> void:
 				_optional_meter(size,Loc.t("Clear the rails or walk around the mill."),0.0)
 			elif d.mystery.mill_offer():
 				_optional_meter(size,Loc.t("Walk around the mill or move it with a Metal Bolt."),0.0)
+		elif d.activity=="lift" and d.mystery.trick_ready():
+			_optional_meter(size,Loc.t("Or fire an Arcane Bolt at the letter from the white mark."),0.0)
 		elif d.activity=="prism":
 			for lane in 2:
 				var progress: int = d.mystery.progress[lane]

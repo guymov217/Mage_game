@@ -1,5 +1,5 @@
 extends Node
-## One Earth or Air Tether, or Earth Strut, per practice caster. Physics runs on the court's
+## One Earth, Air or Ice Tether, or Earth Strut, per practice caster. Physics runs on the court's
 ## clock. TetherFx gets anchor-local endpoints and tension, never controls motion.
 const Marks := preload("res://scripts/duel/school_marks.gd")
 const Draft := preload("res://scripts/duel/air_draft.gd")
@@ -22,6 +22,9 @@ var rest := 0.0
 var tension := 0.0
 var peak := 0.0
 var brace := false
+var rigid := false
+var _frost_spent := false
+var _thaw_at := 0.0
 var bend_n := 0.0
 var _side := Vector3.ZERO
 var tied_count := 0
@@ -110,7 +113,7 @@ func _ready() -> void:
 
 static func _supported(school: String, polarity: int) -> bool:
 	if polarity == RecognitionResult.Polarity.NORMAL:
-		return school in ["earth", "air"]
+		return school in ["earth", "air", "ice"]
 	return school == "earth" and polarity == RecognitionResult.Polarity.REVERSED
 
 
@@ -135,12 +138,23 @@ func launch(ev: CastEvent, copies: Array) -> SpellFx:
 	if data.is_empty() or data.brace != (s.polarity==RecognitionResult.Polarity.REVERSED) \
 			or data.cords != 1 or float(data.max_length_m) <= 0.0:
 		return null
+	if s.subject == "ice":
+		# The rigid phase belongs to this paid release, never a preview,
+		# dropped charge, second callback or spell borrowed from another court.
+		if ev != court.casting.last_event or ev.has_meta(&"frost_release") \
+				or ev.charged_at < 0.0 or ev.fired_at < ev.charged_at \
+				or ev.mana_before - ev.mana_after + ev.blood_debt <= 0.0 \
+				or not allowed(ev.result) or ev.result.subject().symbol != "triangle":
+			return null
+		ev.set_meta(&"frost_release", true)
 	_end("replace")
 	source = ev.caster
 	hand = ev.hand
 	spec = s
 	cfg = data
 	brace = data.brace
+	rigid = false
+	_frost_spent = false
 	bend_n = 0.0
 	_side = Vector3.ZERO
 	_hold = 0.0
@@ -410,6 +424,8 @@ func _dodging() -> bool:
 	else:
 		# One great chain survives a dash. Let the burst of speed finish
 		# before it tightens again, without resetting the short-hold clock.
+		if rigid:
+			_thaw()
 		var gap := a.at().distance_to(b.at())
 		rest = minf(rest,gap) if brace else minf(float(cfg.max_length_m),maxf(rest,gap))
 		(fx.nf as TetherFx).set_pull(0.0, 0.0)
@@ -423,11 +439,17 @@ func _cut(dt: float) -> bool:
 	# A draft has no links to break. A wall still blocks it in _blocked.
 	if spec.subject == "air":
 		return false
-	# Blades only scratch stone. Test swept blunt missiles against the chain.
+	# Blades only scratch stone. Ice can also be sliced or melted by
+	# a Fire Bolt, even when its kinetic energy is below fracture energy.
+	var ice := spec.subject == "ice"
 	for p: SolidPieces.Piece in court.solid.pieces:
-		if p.state != SolidPieces.FLY or p.form != "bolt" or p.kind != "blunt" or p.ward_hit or p.contacts != 0:
+		if p.state != SolidPieces.FLY or p.form != "bolt" or p.ward_hit or p.contacts != 0:
 			continue
-		var hard := 0.5 * p.mass_kg * p.vel.length_squared() >= Tuning.f("tether.cut_J")
+		var melt := ice and p.school == "fire"
+		var slice := ice and p.kind == "cut"
+		if not (melt or slice or p.kind == "blunt"):
+			continue
+		var hard := melt or slice or 0.5 * p.mass_kg * p.vel.length_squared() >= Tuning.f("tether.cut_J")
 		# A cross strike can buckle the rigid rod even below the stone
 		# fracture energy. Resolve its transverse impulse over this step.
 		var bend := false
@@ -444,7 +466,10 @@ func _cut(dt: float) -> bool:
 			var pair := Geometry3D.get_closest_points_between_segments(prev, next, p.prev, p.pos)
 			if pair[0].distance_squared_to(pair[1]) <= r * r:
 				var u := (i + prev.distance_to(pair[0]) / maxf(prev.distance_to(next), 0.001)) / 6.0
-				_end("bend" if bend else "cut", u)
+				if ice and (melt or not slice):
+					_end("melt" if melt else "shatter", u)
+				else:
+					_end("bend" if bend else "cut", u)
 				return true
 			prev = next
 	return false
@@ -530,10 +555,30 @@ func _pull(point: End, direction: Vector3, impulse: float, dt: float) -> void:
 		body.apply_central_impulse(direction * minf(impulse, body.mass * cap))
 
 
+func _freeze() -> void:
+	_frost_spent = true
+	rigid = true
+	_thaw_at = time_left - float(cfg.rigid_max_s)
+	fx.set_meta(&"ice_rigid", true)
+	fx._cue("impact", (fx.nf as TetherFx).mid())
+
+
+func _thaw() -> void:
+	rigid = false
+	fx.remove_meta(&"ice_rigid")
+	var p := (fx.nf as TetherFx).mid()
+	fx._spawn("ice.impact", "thaw", p, Vector3.UP, fx.mult * 0.35, "")
+	fx._cue("tether_snap", p)
+
+
 func _reel(dt: float) -> void:
 	if not b.valid():
 		_end("lost")
 		return
+	# time_left keeps counting through a surviving dash. Even a great
+	# cord cannot restart the rigid phase when it reels in a second time.
+	if rigid and time_left <= _thaw_at + 0.000001:
+		_thaw()
 	if _dodging():
 		return
 	if _blocked():
@@ -551,11 +596,17 @@ func _reel(dt: float) -> void:
 	var smallest := float(cfg.min_length_m)
 	var travel := float(cfg.reel_mps)*dt
 	rest = minf(limit,rest+travel) if brace else maxf(smallest,rest-travel)
+	var flat := Vector3(delta.x, 0.0, delta.z)
 	if not brace and rest <= smallest:
 		_hold += dt
 		if _hold >= float(cfg.short_hold_max_s):
 			_end("loose")
 			return
+		# Do not spend the only second of resistance while a heavy body
+		# is still catching up with the reel. This is the existing horizontal
+		# stopping distance, including a high hook over a floor anchor.
+		if spec.subject == "ice" and not _frost_spent and flat.length() <= smallest + head.radius:
+			_freeze()
 	# Size-dependent spring constant. A stretch of a quarter of its full
 	# length breaks the chain, well before a blocked pull could pin a body.
 	var spring := float(cfg.break_n) / maxf(smallest,limit*0.25)
@@ -575,16 +626,22 @@ func _reel(dt: float) -> void:
 	if tension > float(cfg.break_n):
 		_end("strain")
 		return
+	# The tether pulls horizontally. Its ordinary solver stops at the
+	# minimum horizontal span, so resist a charge inside that same span.
+	# Build to the existing force cap over one head diameter of travel.
+	# Never pin a torso or apply vertical force, even on a high hook.
+	var repel := rigid and flat.length() < smallest
+	if repel:
+		tension = minf(float(cfg.pull_n), (smallest-flat.length()) * float(cfg.pull_n) / (2.0 * head.radius))
 	var load_k := maxf(stress,tension/float(cfg.break_n))
-	(fx.nf as TetherFx).set_pull(load_k,0.0 if brace else maxf(rest-gap,0.0))
-	var flat := Vector3(delta.x, 0.0, delta.z)
-	if flat.length() <= smallest or tension <= 0.0:
+	(fx.nf as TetherFx).set_pull(load_k,0.0 if brace or rigid else maxf(rest-gap,0.0))
+	if flat.is_zero_approx() or (flat.length() <= smallest and not repel) or tension <= 0.0:
 		return
-	var force := minf(tension, float(cfg.pull_n)) * flat.length() / gap
+	var force := minf(tension, float(cfg.pull_n)) * (1.0 if repel else flat.length() / gap)
 	peak = maxf(peak, force)
 	if spec.subject == "air":
 		_draft(force, dt)
-	var direction := -flat.normalized() if brace else flat.normalized()
+	var direction := -flat.normalized() if brace or repel else flat.normalized()
 	_pull(a,direction,force*dt,dt)
 	_pull(b,-direction,force*dt,dt)
 
@@ -627,6 +684,10 @@ func _end(reason: String, where := 0.5) -> void:
 		if float(RuneTrap._cc_until.get(_cc_key, -1.0)) == _cc_end:
 			RuneTrap._cc_until[_cc_key] = RuneTrap.clock() + Tuning.f("defense.cc_immunity_s")
 		_cc_key = 0
+	if rigid:
+		rigid = false
+		if is_instance_valid(fx):
+			fx.remove_meta(&"ice_rigid")
 	if is_instance_valid(fx) and not fx.done:
 		var line := fx.nf as TetherFx
 		if line != null and line.state in ["latched", "tied"]:

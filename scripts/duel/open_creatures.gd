@@ -260,7 +260,13 @@ func _drive(a: Creature, dt: float) -> void:
 	if s.warn_until > 0.0:
 		a.telegraph = maxf(0.0, s.warn_until - m.clock)
 		if not s.launched:
-			a.face(s.aim, dt)
+			if cid == "living_bell":
+				# The bell locks the floor directly under itself. Turning
+				# toward that point would spin the support at full speed
+				# after a tiny drift. Leave both swinging hinges free.
+				a.torso.angular_velocity.y = 0.0
+			else:
+				a.face(s.aim, dt)
 			if m.clock >= s.started + a.cfg.windup:
 				s.launched = true
 				_launch(a)

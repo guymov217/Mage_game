@@ -922,5 +922,8 @@
  "Roots stunned": "Корни оглушены",
  "Aim beside a foe. The ring pulls, then blasts. Face it with your Ward.": "Целься рядом с врагом. Кольцо притянет и отбросит. Направь щит на кольцо.",
  "Aim at a foe to drop a sphere. Step aside or raise a Ward overhead.": "Целься во врага, чтобы сбросить сферу. Уйди вбок или подними щит над головой.",
- "Two Air Bolts • %.1f s": "Два Копья Воздуха • %.1f с"
+ "Two Air Bolts • %.1f s": "Два Копья Воздуха • %.1f с",
+ "Or fire an Arcane Bolt at the letter from the white mark.": "Или с белой метки порази букву Копьём Тайной магии.",
+ "Draw a triangle, a straight line and a small loop. The short cord pushes back for 1 s. Fire melts it.": "Нарисуй треугольник, прямую и петельку. Стянутый трос отталкивает 1 с. Огонь его растопит.",
+ "Fire a Bolt when the hands frame the bell.": "Метни Копьё, когда рядом с колоколом появятся руки."
 }

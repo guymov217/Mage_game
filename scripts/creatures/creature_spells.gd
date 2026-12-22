@@ -485,7 +485,7 @@ func _travel(s: Dictionary, dt: float) -> bool:
 			body.chill_fold(spec)
 		elif not enemy and body.has_method("pop_seed"):
 			body.pop_seed(spec)
-		_pool(body, spec, p, 0 if enemy else int(s.id))
+		_pool(body, spec, p, 0 if enemy else int(s.id),v)
 		return true
 	if int(s.bounces) > 0 and normal.length_squared() > 0.8:
 		_cover(body, p, direction, s.school, s.power)
@@ -507,8 +507,11 @@ func _travel(s: Dictionary, dt: float) -> bool:
 	return true
 
 
-func _pool(area: Area3D, spec: SpellSpec, p: Vector3, serial := 0) -> void:
+func _pool(area: Area3D, spec: SpellSpec, p: Vector3, serial := 0, velocity := Vector3.ZERO) -> void:
 	if area.has_meta("lesson_target") and spec != null and director.mystery:
+		if director.activity=="lift" and spec.subject=="arcane" and serial>0:
+			director.mystery.push_letter(area,spec,serial,velocity)
+			return
 		if director.activity=="canal" and spec.subject=="metal" and serial>0:
 			director.mystery.pull_mill(area,spec,serial)
 			return

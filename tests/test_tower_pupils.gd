@@ -1,12 +1,14 @@
 extends Node
-## Stage only the two independent ledgers. Read the geometry as it goes
-## into the visual hub's real MultiMeshes, even on a headless renderer.
+## Read geometry as it goes into the real MultiMeshes, even headless.
+## Exercise both staged records and a real tower bout with a reload.
 const Life := preload("res://scripts/ordan/hub/academy_life.gd")
 const Visitors := preload("res://scripts/ordan/hub/tower_pupils.gd")
 const Tower := preload("res://scripts/ordan/hub/tower_lesson.gd")
 const Ink := preload("res://scripts/ordan/book/ink_scrolls.gd")
 const Pen := preload("res://tests/test_tower_lesson.gd")
 const Spar := preload("res://tests/test_rival_lesson.gd")
+const GuardSuite := preload("res://tests/test_tower_guard.gd")
+const Hints := preload("res://scripts/duel/rector_view.gd")
 var t
 
 
@@ -32,6 +34,7 @@ func test_five_door_readers_only_teach_their_rival_after_a_local_stamp() -> void
 		return
 	var stamps: Variant = Save.get_value(Tower.RECORD,{})
 	var copied: Variant = Save.get_value(Ink.STUDY,{})
+	var returns: Variant = Save.get_value(Ink.RETURNS,{})
 	var hub := AcademyHub.open(self,true,"court",false)
 	var life := Campus.new()
 	hub.add_child(life)
@@ -57,6 +60,9 @@ func test_five_door_readers_only_teach_their_rival_after_a_local_stamp() -> void
 		marks[id] = "true"
 		Save.set_value(Tower.RECORD,marks.duplicate())
 		Save.set_value(Ink.STUDY,{})
+		var result := {}
+		result[r.school] = true
+		Save.set_value(Ink.RETURNS,result.duplicate())
 		life.clear_trace()
 		visitors.sample(eye,now)
 		t.check(r.stage==Visitors.READING and r.pupil.visible and life.cells.is_empty(),"no spoilers at "+wing)
@@ -75,6 +81,8 @@ func test_five_door_readers_only_teach_their_rival_after_a_local_stamp() -> void
 		t.check(drawn.size()==48 and life.tints[0]==Visitors.START and
 			Ink.matches(Tower.RIVALS[wing],drawn),"unmirrored rival stroke at "+wing)
 		t.check(not Ink.copied(r.school) and Tower.record().size()==2,"the display earns no ink or stamp")
+		result[r.school] = "true"
+		Save.set_value(Ink.RETURNS,result.duplicate())
 		var learned := {}
 		learned[r.school] = true
 		Save.set_value(Ink.STUDY,learned)
@@ -83,13 +91,32 @@ func test_five_door_readers_only_teach_their_rival_after_a_local_stamp() -> void
 		t.check(r.stage==Visitors.CHEERING and r.book.position.y>1.8,"winged book perches on the hat")
 		visitors.sample(eye,now+6.5)
 		t.check(r.book.position.y<1.1,"the book comes back")
-		visitors.sample(Vector3.ZERO,now+7.0)
+		result[r.school] = true
+		Save.set_value(Ink.RETURNS,result.duplicate())
+		life.clear_trace()
+		visitors.sample(eye,now+7.0)
+		if t.check(r.stage==Visitors.DEFLECTING and life.cells.size()==61,"saved counter at "+wing):
+			var answer: String = Grammar.school(r.school).counter
+			var glyph: String = Grammar.school(answer).symbol
+			var expected := QPointRecognizer.resample(Hints._curve(glyph),48)
+			var aligned := true
+			for i in expected.size():
+				var p := life.cells[i].origin
+				var q := Vector2(p.x-0.72,1.70-p.y)/0.52
+				aligned = aligned and q.distance_to(expected[i])<0.001
+			t.check(aligned and expected.size()==48 and life.tints[0]==Visitors.START,
+				"upright answer matches the live Ward guide for "+answer)
+		Save.set_value(Tower.RECORD,{})
+		visitors.sample(eye,now+7.5)
+		t.check(r.stage==Visitors.READING,"even a return needs the local door stamp")
+		visitors.sample(Vector3.ZERO,now+8.0)
 		t.check(not r.pupil.visible and not r.book.visible and not r.chalk.visible,"hidden at the courtyard")
-		now += 8.0
+		now += 9.0
 	hub.queue_free()
 	await get_tree().process_frame
 	Save.set_value(Tower.RECORD,stamps)
 	Save.set_value(Ink.STUDY,copied)
+	Save.set_value(Ink.RETURNS,returns)
 	Breakable.quiet = false
 	Physique.forced = ""
 
@@ -119,11 +146,12 @@ func test_only_the_copied_rival_gets_wings_on_a_real_return_to_the_door() -> voi
 	if not t.check(Save._scratch,"scratch academy"):
 		return
 	var old := {}
-	for key in [Tower.RECORD,Ink.STUDY,"settings","hub_place"]:
+	for key in [Tower.RECORD,Ink.STUDY,Ink.RETURNS,"settings","hub_place"]:
 		old[key] = Save.get_value(key,null)
 	Save.set_value("settings",{"arrive":"court","camera_motion":"off"})
 	Save.set_value(Tower.RECORD,{"gravity":true})
 	Save.set_value(Ink.STUDY,{})
+	Save.set_value(Ink.RETURNS,{})
 	var hand := Pen.new()
 	add_child(hand)
 	var s := AcademySession.start(self,true)
@@ -188,8 +216,10 @@ func test_wings_stay_in_one_batch_and_reduced_motion_keeps_a_complete_example() 
 		return
 	var stamps: Variant = Save.get_value(Tower.RECORD,{})
 	var copied: Variant = Save.get_value(Ink.STUDY,{})
+	var returns: Variant = Save.get_value(Ink.RETURNS,{})
 	Save.set_value(Tower.RECORD,{"alchemy":true})
 	Save.set_value(Ink.STUDY,{"lightning":true})
+	Save.set_value(Ink.RETURNS,{})
 	var life := Campus.new()
 	add_child(life)
 	life.set_process(false)
@@ -231,3 +261,78 @@ func test_wings_stay_in_one_batch_and_reduced_motion_keeps_a_complete_example() 
 	await get_tree().process_frame
 	Save.set_value(Tower.RECORD,stamps)
 	Save.set_value(Ink.STUDY,copied)
+	Save.set_value(Ink.RETURNS,returns)
+
+
+func test_live_reflection_reloads_as_one_shield_with_a_returning_spark() -> void:
+	if not t.check(Save._scratch,"scratch academy"):
+		return
+	var old := {}
+	for key in [Tower.RECORD,Ink.STUDY,Ink.RETURNS,Ink.SAVE]:
+		old[key] = Save.get_value(key,{})
+		Save.set_value(key,{})
+	# The same second-visit input, armed Ward and paid rival projectile
+	# as the counter suite. Its _answer reloads the saved return.
+	var guard := GuardSuite.new()
+	guard.t = t
+	add_child(guard)
+	var m := await guard._visit("elements")
+	await guard._answer(m)
+	await GuardSuite.Kit.close(self,m)
+	guard.queue_free()
+	var life := Campus.new()
+	add_child(life)
+	life.set_process(false)
+	life.set_motion_preference("normal")
+	var spot := HubSpot.new()
+	spot.set_meta("tower","elements")
+	life.add_child(spot)
+	var guests := Visitors.new()
+	life.add_child(guests)
+	guests.setup(life,[spot])
+	guests.set_process(false)
+	var r := guests.readers[0]
+	var eye := Vector3(0,1.4,2.2)
+	var count := life.get_child_count()
+	var lights := life.find_children("*","Light3D",true,false).size()
+	var motes := PackedVector3Array()
+	var fits := true
+	for i in 61:
+		life.clear_trace()
+		guests.sample(eye,i/20.0)
+		if r.stage!=Visitors.DEFLECTING or life.cells.size()!=61:
+			fits = false
+			break
+		fits = fits and life._painted==life.cells.size() and life._painted<=Visitors.CELLS
+		for cell in life.cells:
+			var half := (cell.basis.x.abs()+cell.basis.y.abs()+cell.basis.z.abs())*0.5
+			var bounds := r.chalk.multimesh.custom_aabb
+			fits = fits and bounds.has_point(cell.origin-half) and bounds.has_point(cell.origin+half)
+		motes.append(life.cells[-2].origin)
+	if t.check(fits and motes.size()==61,"the whole reflection fits the existing chalk batch"):
+		t.check(motes[0].y>motes[16].y and motes[16].y<motes[36].y and motes[0].x<motes[36].x,
+			"the spark descends to the rim then rises on the other side")
+	var now := 4.0
+	for mode in ["reduced","off"]:
+		life.set_motion_preference(mode)
+		life.clear_trace()
+		guests.sample(eye,now)
+		var book := r.book.transform
+		var body := r.pupil.transform
+		t.check(life.cells.size()==61 and life.cells[-2].origin.y>2.7,"complete static answer and return arrow")
+		life.clear_trace()
+		guests.sample(eye,now+2.0)
+		t.check(life.cells.is_empty() and book==r.book.transform and body==r.pupil.transform,"still pose, no repaint")
+		life.set_motion_preference("normal")
+		guests.sample(eye,now+2.1)
+		now += 3.0
+	t.check(life.get_child_count()==count and life.find_children("*","Light3D",true,false).size()==lights,
+		"no celebration nodes or lights")
+	t.eq(Save.get_value(Ink.RETURNS,{}),{"lightning":true},"no other tower or unlock earned")
+	t.check(Ink.record().is_empty() and Tower.record()=={"alchemy":true},"scenery awards nothing")
+	life.queue_free()
+	await get_tree().process_frame
+	for key in old:
+		Save.set_value(key,old[key])
+	Breakable.quiet = false
+	Physique.forced = ""

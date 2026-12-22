@@ -297,6 +297,8 @@ func update(eye: Vector3, _dt: float) -> void:
 		var step := int(floorf(fx.t * VfxData.f("vfx.texture_step_hz")))
 		var cubes := _stone_chain() if school == "earth" and fx.has_meta(&"tether_head") \
 			else cord_cubes(school, a_world, b_world, _sag(), tension_k, fx.t, step, fx.id, fx.pal)
+		if school == "ice" and state == "tied" and fx.has_meta(&"ice_rigid"):
+			_frost_cuffs(cubes)
 		cord.set_cubes(cubes)
 		cord.transform = Transform3D.IDENTITY
 		cord.set_fade(1.0, fx.dim)
@@ -326,6 +328,26 @@ func update(eye: Vector3, _dt: float) -> void:
 
 func director_floor() -> float:
 	return fx.director.floor_y
+
+
+## Three six-point crystals lock around the narrow cord while it resists
+## compression. Visible even looking down the line. Same batch, 24 cells.
+func _frost_cuffs(out: Array) -> void:
+	var span := b_world - a_world
+	if span.length_squared() < 0.01:
+		return
+	var axes := SpellFx._basis_fwd(span.normalized())
+	var centre := mid()
+	var width := float(NfData.school("nf.tether.school", "ice").w)
+	var blue := fx.pal.color("ice", "edge")
+	var white := fx.pal.color("ice", "core")
+	for i in 6:
+		var angle := i * TAU / 6.0
+		var spoke := (axes.x * cos(angle) + axes.y * sin(angle)) * width
+		for u: float in [0.24, 0.76]:
+			out.append(VoxelShape.cube(a_world + span * u + spoke, width, blue, 0.55, 1.0))
+		out.append(VoxelShape.cube(centre + spoke, 1.2 * width, blue, 0.64, 1.0))
+		out.append(VoxelShape.cube(centre + spoke * 2.0, width * 0.86, white, 1.4, 0.0))
 
 
 ## Open alternating links, with the gold pins running towards the second

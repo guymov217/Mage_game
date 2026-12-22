@@ -1,6 +1,7 @@
 extends "res://scripts/duel/open_creatures.gd"
 ## The wave referee chooses the roster. Only its host opens gates, resolves
 ## physical damage and drives attacks. No enemy expires on a timer.
+const Bell := preload("res://scripts/duel/coop_bell.gd")
 const Lantern := preload("res://scripts/duel/coop_lantern.gd")
 const Lecture := preload("res://scripts/duel/coop_lecture.gd")
 const Storm := preload("res://scripts/duel/coop_storm.gd")
@@ -28,6 +29,7 @@ const REPLY_REST_S := 1.5
 const MOTH_LINE_S := 0.62
 var _tier := 1
 var _limits := {}
+var _bell_shots := {}
 var _shots: VoxelShape
 var _sky_stem: PhysicsShapeQueryParameters3D
 
@@ -250,7 +252,9 @@ func _spawn(serial: int, cid: String, at: Vector3, yaw: float, replica: bool) ->
 	a.cfg.windup = float(a.cfg.windup) / sqrt(pace)
 	a.memory.hp_ratio = 1.0
 	a.memory.phase = 1
-	if cid == Lantern.ID:
+	if cid == Bell.ID:
+		Bell.prepare(a)
+	elif cid == Lantern.ID:
 		a.memory.lantern = Lantern.CLOSED
 	elif cid == Storm.ID:
 		a.memory.charge = 2
@@ -295,12 +299,19 @@ func _landed(ev: HitEvent, f: Fighter, _part: VoxelPart, res: Dictionary) -> voi
 
 
 ## The host has recognised, charged and actually released this spell.
-## A chalk answer is timed on release, a lantern hit on first contact.
+## A chalk answer is timed on release. The lamp and bell need physical contact.
 func _boss_release(ev: CastEvent, copies: Array) -> void:
-	if m.phase != "fight" or m.decided or m.coop_rules.wave not in [5, 10] or m.opts.get("replica", false) \
+	if m.phase != "fight" or m.decided or m.opts.get("replica", false) \
 			or ev == null or ev.slot < 0 or ev.slot >= m.score.size() or not _live(ev.slot) \
 			or ev.caster != m.wizard(ev.slot) or m.casters[ev.slot].last_event != ev \
 			or ev.fired_at < 0.0 or copies.size() != 1 or not copies[0] is SpellFx:
+		return
+	if ev.spec != null and ev.spec.subject == Bell.SCHOOL:
+		for bell: Creature in active:
+			if bell.cid == Bell.ID and bell.alive and not bell.memory.has("grip_age"):
+				Bell.track(_bell_shots, ev, copies[0])
+				break
+	if m.coop_rules.wave not in [5, 10]:
 		return
 	for a: Creature in active:
 		if a.cid == Lantern.ID and a.alive:
@@ -317,7 +328,15 @@ func _boss_release(ev: CastEvent, copies: Array) -> void:
 
 
 func _boss_contact(p: SolidPieces.Piece, hit: Dictionary) -> void:
-	if m.phase != "fight" or m.decided or m.coop_rules.wave not in [5, 10] or m.opts.get("replica", false):
+	if m.phase != "fight" or m.decided or m.opts.get("replica", false):
+		return
+	if _bell_shots.has(p.cast):
+		var caught := Bell.contact(_bell_shots, p, hit, m, m.clock)
+		if caught != null:
+			_sound(caught, "weakness")
+			m._log("bell_grip", {"serial":caught.serial, "slot":p.caster.slot})
+			return
+	if m.coop_rules.wave not in [5, 10]:
 		return
 	for a: Creature in active:
 		if a.cid == Lantern.ID and a.alive and Lantern.contact(a, p, hit, m.clock, FLIGHT_S):
@@ -544,6 +563,8 @@ func _launch(a: Creature) -> void:
 func _impact(a: Creature) -> void:
 	if a.cid not in CAST_RADIUS:
 		super._impact(a)
+		if a.cid == Bell.ID and not a.memory.has("grip_age"):
+			a.next_attack -= Bell.HEAD_START
 		return
 	var s := a.memory
 	s.warn_until = 0.0
@@ -633,6 +654,11 @@ func _process(dt: float) -> void:
 		return
 	var cubes := []
 	for a in active:
+		if a.cid == Bell.ID:
+			var eye := get_viewport().get_camera_3d()
+			if eye != null:
+				Bell.draw(cubes, a, eye.global_position, m.clock)
+			continue
 		if a.cid == Storm.ID:
 			Storm.weather(cubes, a, m.clock)
 			continue
@@ -687,7 +713,9 @@ func capture() -> Array:
 	for i in rows.size():
 		rows[i].hp_ratio = active[i].memory.hp_ratio
 		rows[i].phase = active[i].memory.phase
-		if active[i].cid == Lantern.ID and active[i].memory.lantern != Lantern.CLOSED:
+		if active[i].cid == Bell.ID and active[i].memory.has("grip_age"):
+			rows[i].grip_age = active[i].memory.grip_age
+		elif active[i].cid == Lantern.ID and active[i].memory.lantern != Lantern.CLOSED:
 			rows[i].lantern = active[i].memory.lantern
 		elif active[i].cid == Storm.ID:
 			rows[i].charge = active[i].memory.charge
@@ -712,7 +740,7 @@ func valid_snapshot(rows: Variant) -> bool:
 		if row.has("lantern") and (row.cid != Lantern.ID or not row.lantern is int
 				or row.lantern < Lantern.CRACKED or row.lantern > Lantern.DOUSED):
 			return false
-		if not Tome.valid(row):
+		if not Tome.valid(row) or not Bell.valid(row):
 			return false
 		var grid: Vector3i = _limits[row.cid]
 		for key: int in row.scars:
@@ -728,7 +756,9 @@ func restore(rows: Array) -> void:
 			if a.serial == row.serial:
 				a.memory.hp_ratio = row.hp_ratio
 				a.memory.phase = row.phase
-				if row.cid == Lantern.ID:
+				if row.cid == Bell.ID:
+					Bell.restore(a, row)
+				elif row.cid == Lantern.ID:
 					a.memory.lantern = row.get("lantern", Lantern.CLOSED)
 				elif row.cid == Storm.ID:
 					a.memory.charge = row.charge

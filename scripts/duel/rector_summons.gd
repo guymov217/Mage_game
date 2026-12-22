@@ -56,6 +56,11 @@ func _running() -> bool:
 		and not m.networked and m.phase in ["fight","final_test"] and not m.decided and not m.court.rules.over
 
 
+## Counts only the successful public summon entrances.
+func calls_left(slot: int) -> bool:
+	return slot in [0,1] and int(_calls[slot])<mini(2,Tuning.i("duel.max_summons"))
+
+
 ## True consumes this release. If there is no clear space, or the two
 ## exam summons have already been used, the spell remains a regular Bolt.
 func summon_cast(ev: CastEvent) -> bool:
@@ -67,7 +72,7 @@ func summon_cast(ev: CastEvent) -> bool:
 	var slot := ev.slot
 	if slot not in [0,1] or ev.caster != m.wizard(slot) or not ev.caster.f.alive:
 		return false
-	if int(_calls[slot])>=mini(2,Tuning.i("duel.max_summons")):
+	if not calls_left(slot):
 		return false
 	var count := SWARM if _calls[slot]==0 else 1
 	var owned := 0
