@@ -418,7 +418,7 @@ func guide_bolt(ev: CastEvent, order: String, tip: String) -> void:
 	if t < caption_until and caption_kind not in ["round", "spell", "guide"]:
 		return
 	var face := caption.get_theme_font("font")
-	var px := caption.get_theme_font_size("font_size")
+	var px := roundi(Tuning.f("hud.caption_px") * _k())
 	var width := _vs().x * Tuning.f("hud.caption_max_w_frac")
 	_pending_caption.clear()
 	var title := ev.name_local if not SpellLabel.caption_kind(ev, _seen, false).is_empty() else ""
@@ -543,11 +543,25 @@ func _on_hit(_f: Fighter, res: Dictionary) -> void:
 		crescent_ang = -ang
 
 
-func _show_caption(text: String, kind: String, life: float) -> void:
+# A short exercise prompt belongs under the dial. The first Light name
+# can arrive after the hit, so let its result name the spell once.
+func lesson_notice(line: String, life: float, revealed: bool) -> void:
+	if not v2 or not is_instance_valid(duel) or not duel.opts.get("school_lab", false) \
+			or duel.phase != "fight" or (caption_text() != "" and caption_kind in ["verdict","refused","final_test"]):
+		return
+	if revealed:
+		_pending_caption.clear()
+	_show_caption(line, "round", life, true)
+
+
+func _show_caption(text: String, kind: String, life: float, lesson := false) -> void:
 	# A queued name can also arrive after the alert, even when the
 	# player released the spell before the final test started.
 	if kind in ["final_test", "refused", "verdict"] and is_instance_valid(duel) and duel.opts.get("school_lab", false):
 		_pending_caption.clear()
+	var px := roundi((23.0 if lesson else Tuning.f("hud.caption_px")) * _k())
+	if caption.get_theme_font_size("font_size") != px:
+		caption.add_theme_font_size_override("font_size", px)
 	caption.text = text
 	caption_kind = kind
 	caption_until = t + life

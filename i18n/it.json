@@ -343,7 +343,7 @@
  "Swap": "Scambia",
  "One glyph": "Un glifo",
  "Bolt only": "Solo lancia",
- "Hold the %s mouse button. Draw, flick up and left, then release. Aim and click.": "Tieni premuto il tasto %s del mouse. Disegna, traccia una linea rapida verso l’alto a sinistra e rilascia. Mira e fai clic.",
+ "Hold the %s mouse button. Draw, flick up and left, then release. Aim and click.": "Tieni premuto il tasto %s. Disegna, scatta in alto a sinistra e rilascia. Mira e fai clic.",
  "Lightning": "Fulmine",
  "Levitation": "Levitazione",
  "Metal": "Metallo",
@@ -865,5 +865,6 @@
  "Aim beside a foe. The fan pulls them in after a short delay.": "Mira accanto al nemico. La ventola lo attira dopo un attimo.",
  "Aim beside a runner. Roots pull against their stride.": "Mira accanto a chi corre. Le radici ne frenano la corsa.",
  "Hit the floor near a charged wand to delay the shot. A Ward clears it.": "Mira a terra vicino alla bacchetta carica. Lo scudo spezza il silenzio.",
- "The last blank page fills with ink. The Rector awaits.": "L’ultima pagina bianca si riempie di inchiostro. La rettrice ti aspetta."
+ "The last blank page fills with ink. The Rector awaits.": "L’ultima pagina bianca si riempie di inchiostro. La rettrice ti aspetta.",
+ "Draw Light alone. Aim beside the decoy before it fades.": "Disegna solo Luce. Mira accanto all’esca prima che svanisca."
 }

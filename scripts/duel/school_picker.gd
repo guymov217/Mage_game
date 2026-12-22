@@ -10,6 +10,7 @@ const PAPER := Color("f8ebd1")
 const GOLD := Color("e1b875")
 const MINT := Color("93e5d5")
 const MUTE_INK := Color("556678")
+const Tutor := preload("res://scripts/duel/enemy_mirage.gd")
 
 var _match: DuelMatch
 var _choices: Array = ["wave"]
@@ -29,6 +30,10 @@ var _beat := 0.0
 var _outward := false
 var _lassos: Array[Stroke] = []
 var _preview: SubViewport
+var _offer: Button
+var _lesson := false
+var _borrowed := false
+var _previous: Array = []
 
 
 # The two crossing bars of Light can match the mirrored template just as
@@ -95,7 +100,10 @@ func _apply() -> void:
 			or not _choices.all(func(symbol): return _available.has(symbol))):
 		_choices = [_required]
 	var caster: Caster = _match.casters[0]
-	_match.opts.school_symbols = _choices.duplicate()
+	# Closing a reopened sheet without editing must not turn the
+	# tutor's temporary pair into the next round's vocabulary.
+	if not _borrowed and not _lesson:
+		_match.opts.school_symbols = _choices.duplicate()
 	# Repeating a school is a real two-glyph recipe. List its template only once.
 	caster.symbols = [_choices[0]]
 	if _choices.size() == 2 and _choices[1] != _choices[0]:
@@ -138,6 +146,12 @@ func close() -> void:
 	if not _owns_pause:
 		return
 	_apply()
+	if _lesson:
+		_borrowed = Tutor.begin(_match)
+		if _borrowed:
+			# The single lesson borrows this vocabulary for one round.
+			_match.opts.school_symbols = _previous.duplicate()
+		_lesson = false
 	if is_instance_valid(_match.court.hud):
 		_match.court.hud.dismiss_guide()
 	hide()
@@ -183,23 +197,32 @@ func _edit(index: int) -> void:
 	# known school edits its partner, including another copy of the sigil.
 	_slot = 1 - _choices.find(_required) if _required != "" else index
 	if _preview != null:
-		_preview.choose(_choices)
+		_preview.choose(["plus"] if _lesson else _choices)
 	_beat = 0.0
 	_outward = false
 	if _choices == ["square"] and _lassos.is_empty():
 		const Slate := preload("res://scripts/ordan/book/lab_slate.gd")
 		_lassos.append(Slate.example(1))
 		_lassos.append(Slate.example(Slate.STRUT))
-	_swap.disabled = _choices.size() == 1 or _choices[0] == _choices[1]
-	_single.disabled = _choices.size() == 1 and (_required != "" or index == 0)
+	_swap.disabled = _lesson or _choices.size() == 1 or _choices[0] == _choices[1]
+	_single.disabled = _lesson or (_choices.size() == 1 and (_required != "" or index == 0))
+	for symbol: String in _tiles:
+		_tiles[symbol].disabled = _lesson or (_required != "" and not _available.has(symbol))
+	if is_instance_valid(_offer):
+		_offer.visible = Tutor.offered(_match)
+		if _preview != null:
+			_preview.compact_header(_offer.visible)
+		_offer.queue_redraw()
 	_page.queue_redraw()
 	for button: Button in _tiles.values():
 		button.queue_redraw()
 
 
 func _choose(symbol: String) -> void:
-	if _required != "" and not _available.has(symbol):
+	if _lesson or (_required != "" and not _available.has(symbol)):
 		return
+	if _slot == _choices.size() or _choices[_slot] != symbol:
+		_borrowed = false
 	if _slot == _choices.size():
 		_choices.append(symbol)
 	else:
@@ -208,14 +231,32 @@ func _choose(symbol: String) -> void:
 
 
 func _reverse() -> void:
+	if _lesson:
+		return
+	_borrowed = false
 	_choices.reverse()
 	_edit(_slot)
 
 
 func _solo() -> void:
+	if _lesson:
+		return
+	_borrowed = false
 	_choices.resize(1)
 	if _required != "":
 		_choices[0] = _required
+	_edit(0)
+
+
+func _toggle_lesson() -> void:
+	if not Tutor.offered(_match):
+		return
+	_lesson = not _lesson
+	if _lesson:
+		_previous = _choices.duplicate()
+		_choices = ["plus","M"]
+	else:
+		_choices = _previous.duplicate()
 	_edit(0)
 
 
@@ -240,6 +281,11 @@ func _build() -> void:
 		_slots.append(slot)
 	_swap = _button(Rect2(577, 136, 102, 56), _reverse, Loc.t("Swap"))
 	_single = _button(Rect2(1165, 136, 329, 56), _solo, Loc.t("One glyph"))
+	if Tutor.offered(_match):
+		_offer = _button(Rect2(1110, 31, 384, 56), _toggle_lesson)
+		_offer.draw.connect(func():
+			var text := Loc.t("Free practice") if _lesson else Loc.t("Dispel a decoy")
+			_text(_offer,text,Vector2(0,36),384,25,MINT if _lesson else GOLD))
 	# The first three choices compare the three kinds of motion in the lab.
 	var symbols: Array = ["wave", "triangle", "square"]
 	for symbol: String in GlyphShapes.all_symbols():
@@ -357,9 +403,17 @@ func _aim_guide(ev: CastEvent) -> void:
 
 
 func _draw_page() -> void:
-	for x in [106, 375, 1110, 1379]:
-		_page.draw_line(Vector2(x, 59), Vector2(x + 115, 59), Color(GOLD, 0.55), 1.4)
+	if is_instance_valid(_offer) and _offer.visible:
+		var tip := Vector2(319, 59)
+		_page.draw_line(Vector2(277, 59), tip, GOLD, 2.0)
+		for dy in [-7, 7]:
+			_page.draw_line(tip, tip + Vector2(-10, dy), GOLD, 2.0)
+	else:
+		for x in [106, 375, 1110, 1379]:
+			_page.draw_line(Vector2(x, 59), Vector2(x + 115, 59), Color(GOLD, 0.55), 1.4)
 	var headline := Loc.t("Spell laboratory")
+	if _lesson:
+		headline = Loc.t("Dispel a decoy")
 	if _required != "":
 		headline = Loc.t("Cast %s and win") % Loc.t(GlyphBank.school_of(_required).capitalize())
 	_text(_page, headline, Vector2(500, 73), 600, 44, PAPER)
@@ -379,9 +433,16 @@ func _draw_page() -> void:
 		how = Loc.t("Release the %s mouse button. Aim and click. Hit the mark with a Bolt.") % hand
 	if _choices.size() == 2:
 		hint = Loc.t("Keep holding. Pause for more than %.1f s, then draw the second glyph from the same point.") % Tuning.f("casting.comma_pause_s")
+	if _lesson:
+		hint = Loc.t("Bot") + "   ·   " + Loc.t("Illusion") + "   ?       /       " + Loc.t("Light") + "   +"
 	var ending := Loc.t("Bolt")
 	var academy := _forms().has("raise")
-	if academy:
+	if _lesson:
+		# The tutor accepts one Bolt only. Give the player its entire
+		# gesture here and leave the other endings on the free desk.
+		var instruction := Loc.t("Draw Light alone. Aim beside the decoy before it fades.")
+		_text(_page, ending + "   ·   " + instruction, Vector2(245, 756), 900, 26, GOLD)
+	elif academy:
 		var tip := bolt_hint(_choices)
 		if not tip.is_empty():
 			_text(_page, Loc.t("Bolt") + "   ·   " + tip, Vector2(245, 741), 900, 21, GOLD)
@@ -400,8 +461,10 @@ func _draw_page() -> void:
 		hint = Loc.t("Draw a triangle, then a wide flat loop below it. Release to orbit ice shards.")
 		how = Loc.t("Bolt") + "    " + how
 	var y := 835 if _choices == ["square"] else (772 if academy else 779)
+	if _lesson:
+		y = 795
 	_text(_page, hint, Vector2(245, y), 900, 23, MINT)
-	_text(_page, how, Vector2(245, y + 32), 900, 23, PAPER)
+	_text(_page, how, Vector2(245, y + (38 if _lesson or not academy else 32)), 900, 23, PAPER)
 	_text(_page, ending, Vector2(96, 828), 150, 22, MINT)
 	_arrow(_page, Vector2(171, 771), 40)
 
@@ -440,23 +503,26 @@ func _draw_slot(button: Button, index: int) -> void:
 	if index == _slot:
 		button.draw_style_box(_box(Color(GOLD, 0.07), GOLD, 2), Rect2(Vector2.ZERO, button.size))
 	var role := Loc.t("Flight") if index == 0 else Loc.t("Impact")
+	if _lesson:
+		role = Loc.t("Lesson") if index==0 else Loc.t("Free practice")
 	if _required != "" and index != _slot:
 		role = Loc.t("Ink scrolls")
 	if index==0 and _choices == ["square"]:
 		role = Loc.t("Strut") if _outward else Loc.t("Tether")
 	elif index == 0 and (_choices == ["M"] or _choices == ["wave"]):
 		role = Loc.t("Mark")
-	_text(button, "%02d    " % (index + 1) + role.to_upper(), Vector2(182, 42), 260, 19, GOLD)
+	var prefix := "" if _lesson else "%02d    " % (index + 1)
+	_text(button, prefix + role.to_upper(), Vector2(182, 34), 260, 19, GOLD)
 	if index == _choices.size():
 		_text(button, "+", Vector2(0, 76), 182, 54, MINT)
-		_text(button, Loc.t("Select"), Vector2(182, 82), 260, 32, MINT)
+		_text(button, Loc.t("Select"), Vector2(182, 85), 260, 32, MINT)
 		return
 	var symbol: String = _choices[index]
 	var pause := Tuning.f("casting.comma_pause_s")
 	var progress := clampf(_beat - index * (1.0 + pause), 0.0, 1.0)
 	if _choices == ["square"]:
 		_draw_lasso(button)
-		_text(button, Loc.t("Earth"), Vector2(182, 82), 260, 34, PAPER)
+		_text(button, Loc.t("Earth"), Vector2(182, 85), 260, 34, PAPER)
 		return
 	_glyph(button, symbol, Vector2(64, 56), 73, progress)
 	if _choices == ["M"] or _choices == ["wave"]:
@@ -476,7 +542,7 @@ func _draw_slot(button: Button, index: int) -> void:
 			button.draw_line(low, rise, MINT, 3.5, true)
 		if progress >= 1.0:
 			button.draw_circle(dip if tick <= 1.0 / 3.0 else rise, 4.5, Color.WHITE)
-	elif index == _choices.size() - 1:
+	elif _lesson or index == _choices.size() - 1:
 		_arrow(button, Vector2(146, 56), 28)
 	else:
 		var fill := clampf((_beat - 1.0) / pause, 0.0, 1.0)
@@ -487,7 +553,7 @@ func _draw_slot(button: Button, index: int) -> void:
 		for x in [-4, 4]:
 			button.draw_line(joint + Vector2(x, -6), joint + Vector2(x, 6), GOLD, 3)
 		_text(button, "%.1f s" % pause, Vector2(108, 86), 76, 18, MINT)
-	_text(button, Loc.t(GlyphBank.school_of(symbol).capitalize()), Vector2(182, 82), 260, 34, PAPER)
+	_text(button, Loc.t(GlyphBank.school_of(symbol).capitalize()), Vector2(182, 85), 260, 34, PAPER)
 
 
 func _draw_lasso(button: Button) -> void:
@@ -519,7 +585,7 @@ func _draw_lasso(button: Button) -> void:
 
 
 func _draw_tile(tile: Button, symbol: String) -> void:
-	if tile.disabled:
+	if tile.disabled and not _lesson:
 		# An unopened page has neither a glyph nor its true name yet.
 		tile.draw_arc(Vector2(94,40), 17, 1.1*PI, 1.9*PI, 18, MUTE_INK, 3.0, true)
 		tile.draw_rect(Rect2(73,37,42,30), MUTE_INK, false, 2.0)
@@ -530,7 +596,8 @@ func _draw_tile(tile: Button, symbol: String) -> void:
 		var accent := GOLD if active else MINT
 		tile.draw_style_box(_box(Color(accent, 0.08), accent, 2), Rect2(Vector2.ZERO, tile.size))
 		var mark := "1+2" if _choices.count(symbol) == 2 else str(_choices.find(symbol) + 1)
-		_text(tile, mark, Vector2(136, 26), 48, 18, accent)
+		if not _lesson:
+			_text(tile, mark, Vector2(136, 26), 48, 18, accent)
 	_glyph(tile, symbol, Vector2(94, 35), 46, 1.0)
 	_text(tile, Loc.t(GlyphBank.school_of(symbol).capitalize()), Vector2(0, 88), 188, 23, PAPER)
 

@@ -390,3 +390,4 @@ test_clapper_class
 test_mirage_choice
 test_pose_batch
 test_master_counter
+test_enemy_mirage

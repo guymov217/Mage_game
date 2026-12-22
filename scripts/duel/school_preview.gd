@@ -3,6 +3,7 @@ extends SubViewport
 ## the clock, including during pause. No hit tests, lighting or match state.
 const Art := preload("res://scripts/duel/school_fx.gd")
 var stage := Node3D.new()
+var _cards: Array[TextureRect] = []
 var models: Array[VoxelShape] = []
 var impact: Node3D
 var elapsed := 0.0
@@ -41,6 +42,14 @@ func install(page: Control) -> void:
 		card.size = Vector2(128, 96)
 		card.position = Vector2(234 + i * 1004, 7)
 		page.add_child(card)
+		_cards.append(card)
+
+
+# The lesson button takes the old right medallion's place. Keep both the
+# projectile and impact visible, in order, on the other side of the title.
+func compact_header(compact: bool) -> void:
+	for i in _cards.size():
+		_cards[i].position.x = 134 + i * 200 if compact else 234 + i * 1004
 
 
 func choose(choices: Array) -> void:

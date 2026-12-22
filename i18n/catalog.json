@@ -2729,5 +2729,8 @@
  ],
  "The last blank page fills with ink. The Rector awaits.": [
   "scripts/creatures/trial_view.gd"
+ ],
+ "Draw Light alone. Aim beside the decoy before it fades.": [
+  "scripts/duel/school_picker.gd:443"
  ]
 }

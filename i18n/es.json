@@ -343,7 +343,7 @@
  "Swap": "Invertir",
  "One glyph": "Un glifo",
  "Bolt only": "Solo lanza",
- "Hold the %s mouse button. Draw, flick up and left, then release. Aim and click.": "Mantén pulsado el botón %s del ratón. Dibuja, traza una línea rápida hacia arriba a la izquierda y suelta. Apunta y haz clic.",
+ "Hold the %s mouse button. Draw, flick up and left, then release. Aim and click.": "Mantén el botón %s. Dibuja, desliza rápido arriba a la izquierda y suelta. Apunta y haz clic.",
  "Lightning": "Relámpago",
  "Levitation": "Levitación",
  "Metal": "Metal",
@@ -865,5 +865,6 @@
  "Aim beside a foe. The fan pulls them in after a short delay.": "Apunta junto al rival. El ventilador lo atrae tras una breve pausa.",
  "Aim beside a runner. Roots pull against their stride.": "Apunta junto a quien corre. Las raíces frenan su avance.",
  "Hit the floor near a charged wand to delay the shot. A Ward clears it.": "Apunta al suelo cerca de la varita cargada. El escudo quita el silencio.",
- "The last blank page fills with ink. The Rector awaits.": "La tinta llena la última página en blanco. La rectora te espera."
+ "The last blank page fills with ink. The Rector awaits.": "La tinta llena la última página en blanco. La rectora te espera.",
+ "Draw Light alone. Aim beside the decoy before it fades.": "Dibuja solo Luz. Apunta junto al señuelo antes de que desaparezca."
 }

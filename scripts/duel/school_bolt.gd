@@ -26,6 +26,7 @@ var cfg: Dictionary
 var serial := 100000000
 var ready_at := {}
 var mirrors := {}
+var mirage_lesson
 var _decoy: Mirage
 var trick_after := -1.0
 var last_body: SolidPieces.Piece
@@ -107,7 +108,11 @@ func launch(ev: CastEvent) -> bool:
 	var s := ev.spec
 	if not takes(s):
 		return false
-	if not _active() or ev.slot != 0 or not is_instance_valid(ev.caster) or not _live(ev.caster.f):
+	if not _active() or not is_instance_valid(ev.caster) or not _live(ev.caster.f):
+		return true
+	# The optional tutor can spend one verified, hand-drawn Illusion.
+	# Its floor sweep is ordinary. Its picture never enters BotEyes.
+	if ev.slot != 0 and (not is_instance_valid(mirage_lesson) or not mirage_lesson.accept(ev)):
 		return true
 	var plan := recipe(s, cfg)
 	var shared := {"used": false, "double": s.subject == s.payload, "effects": plan.effects, "reverse": s.polarity == RecognitionResult.Polarity.REVERSED}

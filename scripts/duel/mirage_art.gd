@@ -1,6 +1,6 @@
 extends "res://scripts/duel/school_impact.gd"
 ## A paper wizard planted at the exact false reading. The front winks
-## at the observer, the question mark faces the player behind the cape.
+## at the observer. A gold brooch catches the light on either side.
 ## One depth-tested surface, no body, fake projectile, light or UI.
 const PLUM := Color("492671d1")
 const IRIS := Color("9066ffcf")
@@ -41,6 +41,23 @@ func track(remaining: float) -> void:
 	render(elapsed / maxf(0.001, life))
 
 
+# The coat is translucent. A symmetric four-point star stays legible
+# from either side without flipping an inscription as the view turns.
+func _brooch(outward: Vector3, depth: float) -> void:
+	var p := outward * depth
+	var field := p + outward * 0.008
+	var jewel := p + outward * 0.017
+	for s: float in [-1.0,1.0]:
+		var tip := X * s
+		_tri(p + U*0.163, p + tip*0.133, p - U*0.163, GOLD)
+		_tri(field + U*0.129, field + tip*0.103, field - U*0.129, INK)
+		for v: float in [-1.0,1.0]:
+			var notch := jewel + tip*0.022 + U*(0.026*v)
+			_tri(jewel, notch, jewel + U*(0.096*v), EDGE)
+			_tri(jewel, notch, jewel + tip*0.076, Color("86f7ff"))
+	_facet(jewel + outward*0.008,Vector3(0.024,0.032,0.019),Color.WHITE)
+
+
 func render(t: float) -> void:
 	pen.clear_surfaces()
 	pen.surface_begin(Mesh.PRIMITIVE_TRIANGLES, material)
@@ -78,12 +95,8 @@ func render(t: float) -> void:
 		_facet(hand, Vector3(0.063, 0.09, 0.057), EDGE)
 		if s > 0:
 			_facet(hand - X * 0.045, Vector3(0.039, 0.041, 0.049), EDGE)
-	# A flourish readable from the normal third-person view.
-	var mark := Z * 0.138 - U * 0.079
-	_arc(mark, X * 0.097, U * 0.11, PI, -PI * 1.32, 0.039, EDGE, 10)
-	_line(mark + Vector3(0.052, -0.09, 0), mark - U * 0.147, 0.04, EDGE)
-	_line(mark - U * 0.147, mark - U * 0.205, 0.04, EDGE)
-	_facet(mark - U * 0.288, Vector3.ONE * 0.045, GOLD)
+	_brooch(-Z,0.134)
+	_brooch(Z,0.038)
 	_facet(head, Vector3(0.175, 0.202, 0.16), INK)
 	_facet(head + Vector3(-0.062, 0.0, -0.132), Vector3(0.029, 0.045, 0.025), GOLD)
 	_line(head + Vector3(0.025, 0.0, -0.158), head + Vector3(0.108, 0.025, -0.122), 0.027, EDGE)

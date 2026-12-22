@@ -343,7 +343,7 @@
  "Swap": "Поменять",
  "One glyph": "Один глиф",
  "Bolt only": "Только копьё",
- "Hold the %s mouse button. Draw, flick up and left, then release. Aim and click.": "Зажмите %s кнопку мыши. Нарисуйте, резко проведите вверх и влево и отпустите кнопку. Прицельтесь и щёлкните.",
+ "Hold the %s mouse button. Draw, flick up and left, then release. Aim and click.": "Зажмите %s кнопку. Рисуйте, резко ведите влево вверх и отпустите. Прицельтесь и щёлкните.",
  "Lightning": "Молния",
  "Levitation": "Левитация",
  "Metal": "Металл",
@@ -865,5 +865,6 @@
  "Aim beside a foe. The fan pulls them in after a short delay.": "Целься рядом с врагом. Через миг вентилятор притянет его.",
  "Aim beside a runner. Roots pull against their stride.": "Цельтесь рядом с бегущим врагом. Корни затормозят его.",
  "Hit the floor near a charged wand to delay the shot. A Ward clears it.": "Ударьте в пол около заряженного жезла. Щит снимает немоту.",
- "The last blank page fills with ink. The Rector awaits.": "Чернила заполняют последнюю пустую страницу. Ректор ждёт вас."
+ "The last blank page fills with ink. The Rector awaits.": "Чернила заполняют последнюю пустую страницу. Ректор ждёт вас.",
+ "Draw Light alone. Aim beside the decoy before it fades.": "Начертите только Свет. Цельтесь рядом с приманкой, пока она не исчезла."
 }

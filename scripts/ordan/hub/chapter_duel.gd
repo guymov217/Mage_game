@@ -25,7 +25,7 @@ static func caption(chapter: int) -> String:
 	var names := PackedStringArray()
 	for school: String in LESSONS[chapter][2]:
 		names.append(Loc.t(school.capitalize()))
-	return "T  ·  " + Loc.t("Optional duel") + "    " + " / ".join(names)
+	return OS.get_keycode_string(KEY_T) + "  ·  " + Loc.t("Optional duel") + "    " + " / ".join(names)
 
 
 func _init(original: BotBrain, chapter: int) -> void:
