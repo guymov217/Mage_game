@@ -3984,7 +3984,7 @@ const STRUCK_DOWN := 6.0     # m/s downward: driven into the sand no faster than
 ## a beast's tosses and charges are its own).
 const GIANT_OVER := 1.4
 static func is_giant_over(o, f) -> bool:
-	return o is VoxelPart and o.fighter != null and o.fighter != f and not (o.fighter is Beast) and float(o.fighter.S) > float(f.S) * GIANT_OVER
+	return o is VoxelPart and is_instance_valid(o.fighter) and o.fighter != f and not (o.fighter is Beast) and float(o.fighter.S) > float(f.S) * GIANT_OVER
 
 ## A beast's horns, head or bulk thrown about a man: a toss, not a launch (a rhino's charge sent
 ## men six metres up and twenty metres a second along). Not in its hold: a crocodile's roll, a
@@ -4016,6 +4016,11 @@ func _limbs_list() -> void:
 		_limb_p.append(p)
 		_limb_arm.append(1 if p == arm.L.upper or p == arm.L.fore or p == arm.R.upper or p == arm.R.fore else 0)
 
+## A return detaches a wizard's entire body before freeing it. Physics
+## contacts can still contain the old parts for the rest of that step.
+static func _contact_live(body: Variant) -> bool:
+	return is_instance_valid(body) and body.is_inside_tree() and not body.is_queued_for_deletion()
+
 ## What each of his weapons touches, as _no_fling asked it at the head of this step's control: asked once a step (_free_wedged asks the same of the
 ## blade in his hand later in the same control; the answer is the physics' own of the step before, and does not change between the two).
 var _touch_w := {}
@@ -4030,7 +4035,9 @@ func _no_fling() -> void:
 			var touched: Array = w.get_colliding_bodies()
 			_touch_w[w] = touched
 			for b in touched:
-				if is_giant_over(b, self) or (b is Weapon and b.holder != null and b.holder != self and "S" in b.holder and float(b.holder.S) > S * GIANT_OVER):
+				if not _contact_live(b):
+					continue
+				if is_giant_over(b, self) or (b is Weapon and is_instance_valid(b.holder) and b.holder != self and "S" in b.holder and float(b.holder.S) > S * GIANT_OVER):
 					struck_frame = Engine.get_physics_frames()
 					break
 	var tv: Vector3 = torso.linear_velocity
@@ -8565,16 +8572,18 @@ func _free_wedged(side: String, w: Weapon, dt: float) -> void:
 	var now := time
 	for k in range(unwedge.size() - 1, -1, -1):
 		var u: Array = unwedge[k]
-		if now >= float(u[2]):
-			if is_instance_valid(u[0]) and is_instance_valid(u[1]):
-				# Wrenched free, it slides on out: the part lets it through until the blade is
-				# clear of it (given it back while still half in, it caught there again), for a
-				# second and a half at most.
-				if now < float(u[3]) and _blade_in((u[0] as Weapon), (u[1] as VoxelPart)):
-					u[2] = now + 0.1
-					continue
-				(u[0] as Weapon).remove_collision_exception_with(u[1])
-			unwedge.remove_at(k)
+		if _contact_live(u[0]) and _contact_live(u[1]):
+			if now < float(u[2]):
+				continue
+			# Let the blade slide clear before restoring contacts.
+			if now < float(u[3]) and _blade_in((u[0] as Weapon), (u[1] as VoxelPart)):
+				u[2] = now + 0.1
+				continue
+		# Retire either missing endpoint immediately. Valid physics RIDs
+		# can forget the pair without reading either world transform.
+		if is_instance_valid(u[0]) and is_instance_valid(u[1]):
+			(u[0] as Weapon).remove_collision_exception_with(u[1])
+		unwedge.remove_at(k)
 	var held: Dictionary = wedge_t[side]
 	var touched: Array = _touch_w[w] if _touch_frame == Engine.get_physics_frames() and _touch_w.has(w) else w.get_colliding_bodies()
 	if touched.is_empty():
@@ -8584,7 +8593,7 @@ func _free_wedged(side: String, w: Weapon, dt: float) -> void:
 		return
 	var touching := {}
 	for b in touched:
-		if b is VoxelPart and b.fighter != null and b.fighter != self:
+		if _contact_live(b) and b is VoxelPart and is_instance_valid(b.fighter) and b.fighter != self:
 			touching[b] = true
 	for b in held.keys():
 		if not touching.has(b):
