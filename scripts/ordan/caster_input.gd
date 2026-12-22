@@ -49,6 +49,8 @@ var trial_tremor := 0.0
 var trial_walk := 1.0
 var trial_guard := false
 var dominant_hand := Stroke.Hand.RIGHT
+const MouseSensitivity := preload("res://scripts/ordan/mouse_sensitivity.gd")
+var _mouse_gains := Vector2.ONE
 var swap_buttons := false
 var _pressed_hands := {}
 ## The mouse is captured in play (Esc lets it go, a click takes it back without casting); off in probes and headless.
@@ -160,14 +162,18 @@ func reset_life(fresh: Wizard) -> void:
 
 
 func _ready() -> void:
+	# A guest's local replica also receives raw mouse events through DuelCommands.
+	# The host, bots and replays feed look() directly, in already calibrated units.
+	var save := get_node_or_null("/root/Save")
+	var prefs: Variant = save.get_value("settings",{}) if save else {}
+	set_mouse_preferences(prefs)
+	add_to_group(&"ordan_mouse_preferences")
+	add_to_group(&"ordan_button_preferences")
+	if prefs is Dictionary and prefs.get("swap_buttons") is bool:
+		swap_buttons = prefs.swap_buttons
 	if not human:
 		_make_rune()
 		return
-	add_to_group(&"ordan_button_preferences")
-	var save := get_node_or_null("/root/Save")
-	var prefs: Variant = save.get_value("settings",{}) if save else {}
-	if prefs is Dictionary and prefs.get("swap_buttons") is bool:
-		swap_buttons = prefs.swap_buttons
 	Input.use_accumulated_input = false   # every mouse sample reaches the stroke, not one per frame
 	capture_mouse = capture_mouse and DisplayServer.get_name() != "headless"
 	if capture_mouse:
@@ -225,6 +231,14 @@ func stroke_time() -> float:
 	return now() - _t0 if drawing else 0.0
 
 
+func set_mouse_preferences(prefs: Variant) -> void:
+	_mouse_gains = MouseSensitivity.gains(prefs)
+
+
+func mouse_delta(relative: Vector2, pen_down: bool) -> Vector2:
+	return relative * (_mouse_gains.y if pen_down else _mouse_gains.x)
+
+
 func _input(ev: InputEvent) -> void:
 	if wizard == null or cam == null or not human:
 		return
@@ -242,7 +256,9 @@ func _input(ev: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if ev is InputEventMouseMotion:
-		look((ev as InputEventMouseMotion).relative)
+		var relative := mouse_delta((ev as InputEventMouseMotion).relative, drawing)
+		if relative.is_finite():
+			look(relative)
 		get_viewport().set_input_as_handled()
 	elif ev is InputEventMouseButton:
 		var mb := ev as InputEventMouseButton

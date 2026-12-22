@@ -13,6 +13,9 @@ const MASK := VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY | Breakable.LAYER_RUB
 var duel: DuelMatch
 var slot: int
 var watching := -1
+var _lens: MagisterCam
+var _hidden_layer := 0
+var _had_overlay := false
 var markers := {}
 var _clear := {}
 var _camera: Camera3D
@@ -71,26 +74,125 @@ func _active() -> bool:
 		and not (duel.opts.get("dedicated", false) and duel.headless())
 
 
+## The only valid views belong to live wizards already in this match.
+## Choose in stable seat order, independent of score changes. In teams
+## a fallen wizard must never be able to switch to an opponent.
+func _eligible(i: int) -> bool:
+	if i < 0 or i >= duel.cams.size() or i == slot or duel.is_out(i):
+		return false
+	if (_teams or _coop) and not duel.same_team(slot, i):
+		return false
+	if not is_instance_valid(duel.cams[i]):
+		return false
+	var cam := duel.cams[i] as MagisterCam
+	return is_instance_valid(cam) and cam.is_inside_tree() and not cam.is_queued_for_deletion() \
+		and cam.get_viewport() == get_viewport() and cam.wizard == duel.wizard(i)
+
+
+func _manual() -> bool:
+	return not duel.opts.get("ranked", false) and not duel.opts.get("cup", false) \
+		and not duel.opts.get("dedicated", false) and not duel.decided and not duel.court.rules.over \
+		and duel.phase in ["fight", "final_test"] and duel.is_out(slot)
+
+
+func _choices() -> Array[int]:
+	var seats: Array[int] = []
+	if _manual():
+		for i in duel.score.size():
+			if _eligible(i):
+				seats.append(i)
+	return seats
+
+
+## A followed camera shows the world. Keep the wizard's own world preview
+## layer and drawing reticle private. The caster, yaw and input stay put.
+func _release_lens() -> void:
+	if is_instance_valid(_lens):
+		_lens.cull_mask |= _hidden_layer
+		if is_instance_valid(_lens.overlay):
+			_lens.overlay.visible = _had_overlay
+	_lens = null
+	_hidden_layer = 0
+
+
+func _exit_tree() -> void:
+	_release_lens()
+
+
+func _select(i: int) -> void:
+	_release_lens()
+	watching = i
+	markers.clear()
+	_clear.clear()
+	_camera = null
+	if watching >= 0 and _manual():
+		_lens = duel.cams[i] as MagisterCam
+		_hidden_layer = _lens.cull_mask & MagisterCam.caster_layer(i)
+		_lens.cull_mask &= ~_hidden_layer
+		_had_overlay = _lens.overlay.visible
+		_lens.overlay.hide()
+	queue_redraw()
+
+
 func _follow() -> void:
 	# Out flags also arrive in full snapshots, without a death signal.
 	var previous := watching
 	if not duel.is_out(slot):
-		watching = -1
-	elif watching < 0 or duel.is_out(watching):
-		var start := slot if watching < 0 else watching
-		watching = -1
+		if previous >= 0:
+			_select(-1)
+	elif not _eligible(watching):
+		var start := slot if previous < 0 else previous
+		var next := -1
 		for offset in range(1, duel.score.size()):
 			var i := (start + offset) % duel.score.size()
-			if _teams and not duel.same_team(slot, i):
-				continue
-			if not duel.is_out(i) and is_instance_valid(duel.cams[i]):
-				watching = i
+			if _eligible(i):
+				next = i
 				break
+		if next != previous:
+			_select(next)
 	if watching >= 0 or previous >= 0:
 		var index := watching if watching >= 0 else slot
 		var camera: Camera3D = duel.cams[index]
+		var current := get_viewport().get_camera_3d()
+		if current != null and not duel.cams.has(current):
+			return
 		if is_instance_valid(camera) and not camera.current:
 			camera.current = true
+
+
+## This runs after the normal input handlers and GUI. No command or camera
+## instruction ever goes on the wire. Keys are inert during a mouse release,
+## pause, focus change, overlay, replay or while the local seat is alive.
+func _unhandled_input(event: InputEvent) -> void:
+	if _watch_event(event, Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and get_window().has_focus()):
+		get_viewport().set_input_as_handled()
+
+
+func _watch_event(event: InputEvent, captured: bool) -> bool:
+	if not captured or watching < 0 or not is_visible_in_tree() or not _active() or not _manual() \
+			or get_tree().paused or not can_process() or get_viewport().gui_get_focus_owner() != null \
+			or not _eligible(watching) or get_viewport().get_camera_3d() != duel.cams[watching]:
+		return false
+	var modified := event as InputEventWithModifiers
+	if modified == null or modified.alt_pressed or modified.ctrl_pressed or modified.meta_pressed or modified.shift_pressed:
+		return false
+	var direction := 0
+	if event is InputEventKey and event.pressed and not event.echo:
+		var key: int = event.keycode if event.keycode != KEY_NONE else event.physical_keycode
+		if key in [KEY_LEFT, KEY_RIGHT]:
+			direction = 1 if key == KEY_RIGHT else -1
+	elif event is InputEventMouseButton and event.pressed:
+		if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			direction = 1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1
+	if direction == 0:
+		return false
+	var choices := _choices()
+	if choices.size() < 2:
+		return false
+	var index := posmod(choices.find(watching) + direction, choices.size())
+	_select(choices[index])
+	duel.cams[watching].current = true
+	return true
 
 
 func _physics_process(_dt: float) -> void:
@@ -180,8 +282,7 @@ func _draw() -> void:
 	else:
 		_draw_solos(panel)
 	if watching >= 0:
-		var label := Loc.t("Watching %s") % LETTERS.substr(watching, 1)
-		_text(label, Vector2(size.x * 0.5, size.y - 14 * _scale), size.x, 17, LILAC)
+		_draw_watch()
 	for i: int in markers:
 		var point: Vector2 = markers[i] - position
 		if _teams or _coop:
@@ -189,6 +290,44 @@ func _draw() -> void:
 		elif _open and _protected(i):
 			_shield(point, 17 * _scale)
 		_text(LETTERS.substr(i, 1), point, 36 * _scale, 19, OrdanHud.ink(0.94))
+
+
+## Reuse the roster's footer and localized name. The keycaps and wheel
+## disappear when there is just one survivor. No extra HUD panel.
+func _draw_watch() -> void:
+	var label := Loc.t("Watching %s") % LETTERS.substr(watching, 1)
+	var seats := _choices()
+	var y := size.y - 14 * _scale
+	if seats.size() < 2 or not seats.has(watching):
+		_text(label, Vector2(size.x * 0.5, y), size.x, 17, LILAC)
+		return
+	var k := _scale
+	draw_rect(Rect2(0, y - 14*k, size.x, 28*k), Color(LILAC, 0.09))
+	draw_line(Vector2(0, y - 14*k), Vector2(size.x, y - 14*k), Color(LILAC, 0.36), k)
+	for side: float in [-1.0, 1.0]:
+		var key := Vector2(size.x * 0.5 + side * (size.x * 0.5 - 14*k), y)
+		draw_rect(Rect2(key - Vector2(11, 9)*k, Vector2(22, 18)*k), Color(LILAC, 0.16))
+		var tip := key + Vector2(side * 5, 0)*k
+		draw_line(key - Vector2(side * 6, 0)*k, tip, LILAC, 1.7*k, true)
+		for dy: float in [-4.0,4.0]:
+			draw_line(tip, tip + Vector2(-side*4, dy)*k, LILAC, 1.7*k, true)
+	var mouse := Vector2(40*k, y)
+	draw_arc(mouse - Vector2.UP*2*k, 6*k, 0, PI, 10, LILAC, 1.3*k, true)
+	draw_arc(mouse + Vector2.UP*2*k, 6*k, PI, TAU, 10, LILAC, 1.3*k, true)
+	for x: float in [-6.0, 6.0]:
+		draw_line(mouse + Vector2(x,-2)*k, mouse + Vector2(x,2)*k, LILAC, 1.3*k, true)
+	draw_line(mouse - Vector2.UP*k, mouse + Vector2.UP*5*k, GOLD, 2.4*k, true)
+	_text(label, Vector2(size.x * 0.5 - 9*k, y), size.x - 122*k, 17, LILAC)
+	_text("%d/%d" % [seats.find(watching) + 1, seats.size()], Vector2(size.x - 48*k, y), 34*k, 15, GOLD)
+
+
+func _watched_badge(i: int, centre: Vector2) -> void:
+	if i != watching or not _manual():
+		return
+	for side: float in [-1.0, 1.0]:
+		var tip := centre + Vector2(17.5 * side, 0) * _scale
+		for dy: float in [-3.0, 3.0]:
+			draw_line(tip, tip + Vector2(side * 3.0, dy) * _scale, LILAC, 1.8 * _scale, true)
 
 
 func _draw_allies() -> void:
@@ -200,6 +339,7 @@ func _draw_allies() -> void:
 			alive += 1
 		var centre := Vector2(114 + (2 * i - count + 1) * 26, 51) * _scale
 		Teams.mark(self, centre, 15 * _scale, true, out)
+		_watched_badge(i, centre)
 		_text(LETTERS[i], centre, 30 * _scale, 19, OrdanHud.ink(0.55 if out else 1.0))
 		if out:
 			var d := Vector2(12, -12) * _scale
@@ -282,6 +422,7 @@ func _draw_open() -> void:
 			_shield(Vector2(53, y) * _scale, 12 * _scale)
 		if (_departed & (1 << i)) == 0:
 			_text(str(rank), Vector2(17, y) * _scale, 25 * _scale, 15, GOLD if rank == 1 and int(_scores[i]) > 0 else OrdanHud.ink(0.66))
+		_watched_badge(i, Vector2(53, y) * _scale)
 		_text(LETTERS[i], Vector2(53, y) * _scale, 32 * _scale, 18, color)
 		_text(status, Vector2(116, y) * _scale, 91 * _scale, 15, color)
 		_text(str(_scores[i]), Vector2(191, y) * _scale, 38 * _scale, 21, color)
@@ -321,6 +462,7 @@ func _draw_teams() -> void:
 			var centre := Vector2(148 + BADGE_STEP * member, y) * _scale
 			var out := duel.is_out(i)
 			Teams.mark(self, centre, 14 * _scale, row == 0, out)
+			_watched_badge(i, centre)
 			_text(LETTERS[i], centre, 30 * _scale, 18, OrdanHud.ink(0.5 if out else 1.0))
 			if out:
 				var d := Vector2(11, -11) * _scale
@@ -345,6 +487,7 @@ func _draw_solos(panel: Rect2) -> void:
 		var status := _out if out else (_you if i == slot else "")
 		if status != "":
 			_text(status, Vector2(64 * _scale, y), 128 * _scale, 17, col)
+		_watched_badge(i, id)
 		_text(LETTERS.substr(i, 1), id, 34 * _scale, 21, col)
 		_text(str(duel.score[i]), Vector2(203 * _scale, y), 34 * _scale, 21, col)
 		if out:

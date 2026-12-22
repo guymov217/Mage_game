@@ -422,9 +422,14 @@ func _dispatch(ev: CastEvent) -> void:
 # HitEvent and weapon blow as a wizard, then resolve the puzzle in this step
 # before a projectile can hit a part that the first strike just tore off.
 func impact(a: Creature, school: String, form: String, power: float, at: Vector3, direction: Vector3,
-		payload: String = "", part: String = "", spell_id: int = 0, spell: SpellSpec = null, speed := 0.0) -> void:
+		payload: String = "", part: String = "", spell_id: int = 0, spell: SpellSpec = null, speed := 0.0,
+		impact_share := 1.0) -> void:
 	if not is_instance_valid(a) or not (active.has(a) or fallen.has(a)):
 		return
+	# A Lightning hop draws from this contact, never the shared cast
+	# specification. Other copies and the player's history stay intact.
+	impact_share = clampf(impact_share, 0.0, 1.0)
+	power *= impact_share
 	a.last_part = part if part != "" else a.part_at(at)
 	a.last_spell_id = spell_id
 	var body := a.body_for(a.last_part)
@@ -438,11 +443,11 @@ func impact(a: Creature, school: String, form: String, power: float, at: Vector3
 	ev.velocity = -ev.normal * float(_balance.spell_impulse) * power
 	if spell:
 		ev.kind = spell.damage_kind
-		ev.heat = spell.heat
-		ev.wet = spell.wet
-		ev.charge_e = spell.charge_e
+		ev.heat = spell.heat * impact_share
+		ev.wet = spell.wet * impact_share
+		ev.charge_e = spell.charge_e * impact_share
 		if speed > 0.0 and spell.mass_kg > 0.0:
-			ev.mass_kg = spell.mass_kg
+			ev.mass_kg = spell.mass_kg * impact_share
 			ev.velocity = -ev.normal * speed
 	elif school == "blades":
 		ev.kind = "cut"

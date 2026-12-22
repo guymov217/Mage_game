@@ -4,6 +4,13 @@ set "ORDAN_COOP="
 set "ORDAN_CUP="
 set "ORDAN_WEEKEND="
 cd /d "%~dp0"
+if exist "%~dp0Ordan\Ordan.exe" (
+  set "GAME=%~dp0Ordan"
+  set "ENGINE=%~dp0Ordan\Ordan.exe"
+  if not exist "%~dp0Ordan\Ordan.pck" goto Incomplete
+  if not exist "%~dp0Ordan\libvoxelcore.windows.template_release.x86_64.dll" goto Incomplete
+  goto Ready
+)
 set "GAME=%~dp0Mage_game"
 if not exist "%GAME%\project.godot" if exist "%~dp0..\..\project.godot" set "GAME=%~dp0..\.."
 set "ENGINE=%~dp0Godot.exe"
@@ -22,6 +29,7 @@ if not exist "%GAME%\.godot\global_script_class_cache.cfg" (
     exit /b 1
   )
 )
+:Ready
 if /I "%~1"=="school-lab" (
   set "MODE=--duel-bot 2 %RANDOM% --duel-party --school-lab --duel-map courtyard"
   goto Play
@@ -214,7 +222,7 @@ echo This window runs the room. Keep it open until everyone is done.
 echo Use a trusted LAN only. Do not forward the port to the Internet.
 :RunRoom
 set "ORDAN_DUEL_ADDRESS=127.0.0.1"
-powershell.exe -NoProfile -Command "$env:ORDAN_DUEL_LAUNCHER_PID=[string]$PID; $serverArgs=@('--headless','--single-threaded-scene','--path','.','--','--duel-server','27643','--duel-friends',$env:ORDAN_SEATS); if([int]$env:ORDAN_SEATS -gt 1){$serverArgs+='--duel-lan'}; if($env:ORDAN_CUP){$serverArgs+=@('--duel-tournament',$env:ORDAN_CUP,'--cup-tier',$env:ORDAN_CUP_TIER); if($env:ORDAN_WEEKEND){$serverArgs+='--cup-weekend'}; if($env:ORDAN_WEEKEND -eq '2'){$serverArgs+='--cup-rehearsal'}}else{$serverArgs+=@('--duel-map',$env:ORDAN_GROUP_MAP); if($env:ORDAN_TEAMS -eq '1'){$serverArgs+='--duel-teams'}; if($env:ORDAN_OPEN -eq '1'){$serverArgs+='--duel-open'}; if($env:ORDAN_COOP){$serverArgs+='--duel-coop'; $serverArgs+=$env:ORDAN_COOP}}; $proc=Start-Process -WindowStyle Hidden -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList $serverArgs -PassThru; Write-Host 'Opening a private room on UDP 27643...'; if($proc.WaitForExit(8000)){Write-Host 'Could not open the room. Check whether a duel server is already running.';exit 1}; Start-Process -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList '--path','.','--','--duel-queue'; Read-Host 'Press Enter to close the room for everyone' | Out-Null"
+powershell.exe -NoProfile -Command "$env:ORDAN_DUEL_LAUNCHER_PID=[string]$PID; $serverArgs=@('--headless','--single-threaded-scene','--','--duel-server','27643','--duel-friends',$env:ORDAN_SEATS); if([int]$env:ORDAN_SEATS -gt 1){$serverArgs+='--duel-lan'}; if($env:ORDAN_CUP){$serverArgs+=@('--duel-tournament',$env:ORDAN_CUP,'--cup-tier',$env:ORDAN_CUP_TIER); if($env:ORDAN_WEEKEND){$serverArgs+='--cup-weekend'}; if($env:ORDAN_WEEKEND -eq '2'){$serverArgs+='--cup-rehearsal'}}else{$serverArgs+=@('--duel-map',$env:ORDAN_GROUP_MAP); if($env:ORDAN_TEAMS -eq '1'){$serverArgs+='--duel-teams'}; if($env:ORDAN_OPEN -eq '1'){$serverArgs+='--duel-open'}; if($env:ORDAN_COOP){$serverArgs+='--duel-coop'; $serverArgs+=$env:ORDAN_COOP}}; $proc=Start-Process -WindowStyle Hidden -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList $serverArgs -PassThru; Write-Host 'Opening a private room on UDP 27643...'; if($proc.WaitForExit(8000)){Write-Host 'Could not open the room. Check whether a duel server is already running.';exit 1}; Start-Process -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList '--','--duel-queue'; Read-Host 'Press Enter to close the room for everyone' | Out-Null"
 if errorlevel 1 pause
 exit /b
 :OpenTraining
@@ -296,7 +304,7 @@ choice /C 12 /N /M "1 Host a test league   2 Join a test league    "
 if errorlevel 3 exit /b 1
 if errorlevel 2 goto EvaluationClient
 if not errorlevel 1 exit /b 1
-powershell.exe -NoProfile -Command "$env:ORDAN_DUEL_LAUNCHER_PID=[string]$PID; $proc=Start-Process -WindowStyle Hidden -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList '--headless','--single-threaded-scene','--path','.','--','--duel-server','27644','--duel-lan','--duel-evaluate-maps' -PassThru; Write-Host 'Starting Ordan on UDP 27644...'; if($proc.WaitForExit(8000)){Write-Host 'Startup failed. Check the port and Godot log.';exit 1}; Read-Host 'Press Enter to shut down this server after all matches' | Out-Null"
+powershell.exe -NoProfile -Command "$env:ORDAN_DUEL_LAUNCHER_PID=[string]$PID; $proc=Start-Process -WindowStyle Hidden -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList '--headless','--single-threaded-scene','--','--duel-server','27644','--duel-lan','--duel-evaluate-maps' -PassThru; Write-Host 'Starting Ordan on UDP 27644...'; if($proc.WaitForExit(8000)){Write-Host 'Startup failed. Check the port and Godot log.';exit 1}; Read-Host 'Press Enter to shut down this server after all matches' | Out-Null"
 if errorlevel 1 pause
 exit /b
 :EvaluationClient
@@ -307,7 +315,7 @@ goto Play
 :Server
 echo Keep this window open. On both computers use M with the same server address.
 echo Use only on a trusted LAN. Do not forward the port to the Internet.
-powershell.exe -NoProfile -Command "$env:ORDAN_DUEL_LAUNCHER_PID=[string]$PID; $proc=Start-Process -WindowStyle Hidden -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList '--headless','--single-threaded-scene','--path','.','--','--duel-server','27643','--duel-lan' -PassThru; Write-Host 'Starting Ordan on UDP 27643...'; if($proc.WaitForExit(8000)){Write-Host 'Startup failed. Check the port and Godot log.';exit 1}; Read-Host 'Press Enter to shut down this server after all matches' | Out-Null"
+powershell.exe -NoProfile -Command "$env:ORDAN_DUEL_LAUNCHER_PID=[string]$PID; $proc=Start-Process -WindowStyle Hidden -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList '--headless','--single-threaded-scene','--','--duel-server','27643','--duel-lan' -PassThru; Write-Host 'Starting Ordan on UDP 27643...'; if($proc.WaitForExit(8000)){Write-Host 'Startup failed. Check the port and Godot log.';exit 1}; Read-Host 'Press Enter to shut down this server after all matches' | Out-Null"
 if errorlevel 1 pause
 exit /b
 :Connected
@@ -357,4 +365,9 @@ goto Arena
 set "MODE=--spell-practice"
 :Play
 set "ORDAN_DUEL_RESULTS=%~dp0Ordan_Results"
-start "" "%ENGINE%" --path "%GAME%" -- %MODE%
+start "" /D "%GAME%" "%ENGINE%" -- %MODE%
+exit /b %errorlevel%
+:Incomplete
+echo Extract the complete Ordan folder including the PCK and physics library.
+pause
+exit /b 1

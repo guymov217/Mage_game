@@ -1,4 +1,5 @@
 {
+  "double_lightning": {"value": {"radius_m": 3.0, "share": 0.25, "max_Ns": 5.0}, "doc": "docs/tech/school_design_he.md, Lightning double. A single dry hop from a trial Bolt divides its impulse and charge between two visible ordinary creatures.", "impl": true},
   "wall_segment_m": {"value": [0.6, 2.4, 0.45], "doc": "הסיומים: one panel of a trial Wall or Raise (width, height, depth), the sp_wall_stone/ice kit of tests/p3_foundations.gd", "impl": true},
   "ice_wall_depth_m": {"value": 0.4, "doc": "הסיומים: depth of an ice Wall panel", "impl": true},
   "cover_share": {"value": {"solid": 0.85, "other": 0.48, "fire_on_wood_ice": 1.0}, "doc": "הבסטיארי הקסום: share of cover.strong_hit_J a trial spell lands on map cover (solid matter, other schools, fire on wood or ice)", "impl": true},

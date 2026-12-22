@@ -198,6 +198,21 @@ const KINDS := {
 	"ashspark": {"color": Color(1.0, 0.5, 0.15), "life": 1.4, "speed": [0.8, 2.4], "spread": 35.0, "gravity": 0.9, "size": [0.012, 0.028], "tex": "", "emit": 6.0, "drag": 0.5, "shrink": true},
 }
 
+## Immutable particle scales. Match Godot 4.7 CurveTexture's i / width sampling and
+## the scale shader's RGB axes. Upload RGBA floats directly for GPUs without RGBF.
+static func particle_scale_curve(curve: Curve) -> ImageTexture:
+	return ImageTexture.create_from_image(particle_scale_profile(curve))
+
+
+static func particle_scale_profile(curve: Curve) -> Image:
+	const WIDTH := 256
+	var image := Image.create(WIDTH, 1, false, Image.FORMAT_RGBAF)
+	for i in WIDTH:
+		var value := curve.sample_baked(float(i) / WIDTH)
+		image.set_pixel(i, 0, Color(value, value, value, 1.0))
+	return image
+
+
 static func _process_mat(kind: String) -> ParticleProcessMaterial:
 	if _process_mats.has(kind):
 		return _process_mats[kind]
@@ -225,9 +240,7 @@ static func _process_mat(kind: String) -> ParticleProcessMaterial:
 		cs.add_point(Vector2(0.15, 1.0))
 		cs.add_point(Vector2(0.8, 1.0))
 		cs.add_point(Vector2(1, 0.0))
-		var cts := CurveTexture.new()
-		cts.curve = cs
-		pm.scale_curve = cts
+		pm.scale_curve = particle_scale_curve(cs)
 	if k.get("buzz", false):
 		pm.turbulence_enabled = true
 		pm.turbulence_noise_strength = 6.0
@@ -241,24 +254,18 @@ static func _process_mat(kind: String) -> ParticleProcessMaterial:
 		cf.add_point(Vector2(0.3, 1.2))
 		cf.add_point(Vector2(1, 0.0))
 		cf.max_value = 1.2
-		var ctf := CurveTexture.new()
-		ctf.curve = cf
-		pm.scale_curve = ctf
+		pm.scale_curve = particle_scale_curve(cf)
 	elif k.get("grow", 0.0) > 0.0:
 		var c := Curve.new()
 		c.add_point(Vector2(0, 0.5))
 		c.add_point(Vector2(1, k.grow))
 		c.max_value = k.grow
-		var ct := CurveTexture.new()
-		ct.curve = c
-		pm.scale_curve = ct
+		pm.scale_curve = particle_scale_curve(c)
 	if k.get("shrink", false):
 		var c2 := Curve.new()
 		c2.add_point(Vector2(0, 1))
 		c2.add_point(Vector2(1, 0))
-		var ct2 := CurveTexture.new()
-		ct2.curve = c2
-		pm.scale_curve = ct2
+		pm.scale_curve = particle_scale_curve(c2)
 	var g := Gradient.new()
 	var col: Color = k.color
 	if kind in BLOOD_KINDS and blood_red.a > 0.0:

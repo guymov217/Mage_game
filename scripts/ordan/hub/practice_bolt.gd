@@ -7,6 +7,8 @@ extends Node3D
 ## at the end a flash ring and a strike on whatever Breakable it meets (hub.practice_bolt_J). A stroke that reads as
 ## nothing fizzles at the wand (grey puff). Deterministic: moved by the physics clock, a ray each step.
 
+signal prop_struck(prop: Breakable, at: Vector3, ink: Color)
+
 var from := Vector3.ZERO
 var dir := Vector3.FORWARD
 var color := Color(0.9, 0.8, 0.6)
@@ -107,7 +109,9 @@ func _impact(at: Vector3, normal: Vector3, collider: Object) -> void:
 	hit_point = at
 	hit_collider = collider
 	if collider is Breakable and is_instance_valid(collider):
-		(collider as Breakable).struck(at, Tuning.f("hub.practice_bolt_J"), dir)
+		var prop := collider as Breakable
+		if prop.struck(at, Tuning.f("hub.practice_bolt_J"), dir):
+			prop_struck.emit(prop, at, color)
 	elif collider != null and on_ward.is_valid() and (collider as Node).name == "WardPlane":
 		on_ward.call(at)
 	if not visuals:

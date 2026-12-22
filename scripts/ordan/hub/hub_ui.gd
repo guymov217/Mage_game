@@ -288,7 +288,7 @@ func open_pause(list: Array, which := "main", heading := "", focus_id := "") -> 
 		col.add_child(hl)
 	var first: Button = null
 	for it in list:
-		var b := _menu_button(String(it[1]), String(it[0]), colw * 0.76)
+		var b := _menu_button(String(it[1]), String(it[0]), colw * 0.76, int(it[2]) if it.size()>2 else 0)
 		col.add_child(b)
 		if first == null or it[0] == focus_id:
 			first = b
@@ -304,9 +304,23 @@ func open_pause(list: Array, which := "main", heading := "", focus_id := "") -> 
 		first.grab_focus()
 
 
-func _menu_button(label: String, id: String, w: float) -> Button:
+## A click or the usual accept button advances one step. Keyboard and
+## d-pad users can also move either way without cycling the entire range.
+func _percent_input(event: InputEvent, button: Button, id: String) -> void:
+	if not (event is InputEventKey or event is InputEventJoypadButton):
+		return
+	var previous := event.is_action_pressed("ui_left")
+	if previous or event.is_action_pressed("ui_right"):
+		button.accept_event()
+		pause_action.emit("previous:"+id if previous else id)
+
+
+func _menu_button(label: String, id: String, w: float, percent := 0) -> Button:
 	var b := Button.new()
 	b.text = Loc.t(label) if not id.begins_with("lang:") else label
+	if percent>0:
+		b.text += "   < %d%% >" % percent
+		b.gui_input.connect(_percent_input.bind(b,id))
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.custom_minimum_size = Vector2(w, Tuning.f("hub.menu_px") * k() * 1.7)
 	var code := id.trim_prefix("lang:") if id.begins_with("lang:") else Loc.code()

@@ -32,6 +32,8 @@ var charge := 1.0
 const MixedLook = preload("res://scripts/ordan/vfx/mixed_fx.gd")
 const VisionContact := preload("res://scripts/ordan/vfx/vision_impact.gd")
 var _source_school := ""
+var _trial_signature := {}
+var _trial_model: Node3D
 var _mix_spec: SpellSpec
 var cast_heat := NAN
 var variant := ""
@@ -160,6 +162,8 @@ func setup(d: VfxDirector, id_: int, o: Dictionary) -> void:
 	draw_only = bool(o.get("draw_only", false))
 	if o.get("ride") is Callable:
 		_flight_path = o.ride
+		if form=="bolt" and draw_only and not threat:
+			_trial_signature = o.get("trial_signature", {})
 	glyph_at = o.get("glyph_at", null)
 	glyph_m = float(o.get("glyph_m", VfxData.dict("vfx.glyph").size_m))
 	if variant.begins_with("mix:"):
@@ -588,6 +592,11 @@ func _bolt_frame(k: int) -> void:
 		_release(true)
 		phase = "travel"
 		director.governor.set_kind(id, "threat" if threat else "travel")
+		if not _trial_signature.is_empty():
+			var look := _trial_signature
+			_trial_model = look.model.trial(self, from, aim*speed, look.radius, look.first, look.second)
+			impact_f = 1 << 30
+			return
 		_body = VoxelShape.new()
 		_body.name = "Body"
 		add_child(_body)
@@ -816,6 +825,9 @@ func _on_bolt_piece(p: Variant, info: Dictionary) -> void:
 
 
 func _end_body() -> void:
+	if is_instance_valid(_trial_model):
+		_free(_trial_model)
+		_trial_model = null
 	if _body != null:
 		_free(_body)
 		_body = null
@@ -869,6 +881,11 @@ func _release(ring_too: bool) -> void:
 	_beat("release")
 	var at := orb_pos()
 	_cue("release", at)
+	if not _trial_signature.is_empty():
+		director.lights.request("release", _trial_signature.tint, light_k, 1.45, at)
+		if view=="caster":
+			director.feel.release_kick(size, charge, false)
+		return
 	var pin := VoxelShape.new()
 	var v := float(VfxData.arr("vfx.voxel_m")[0])
 	var cubes := []
@@ -949,6 +966,14 @@ func _impact(at: Vector3, n: Vector3, scale_k: float) -> void:
 			VisionContact.play(director,at,n,_source_school,school2)
 	if form == "bolt" and director.has_meta(&"social_impacts") and surface not in ["ward", "none"] and variant not in ["crumble", "backfire"]:
 		preload("res://scripts/duel/school_impact.gd").play(director, at, school, school2, 0.67, 0.78)
+	if not _trial_signature.is_empty():
+		var look := _trial_signature
+		preload("res://scripts/duel/school_impact.gd").play(director, at, look.first, look.second, 0.67, clampf(k*hero_k,0.5,1.15))
+		director.lights.request("impact",look.tint,light_k*k,1.8,at+n*0.14)
+		if director.cues.cues.has("impact_" + surface):
+			_cue("impact_" + surface, at)
+		_impact_response(at,n,k)
+		return
 	for sc: String in ["impact_" + surface, "impact_%s_%s" % [school, surface], "impact_" + school]:
 		if director.cues.cues.has(sc):
 			_cue(sc, at)
@@ -1003,6 +1028,10 @@ func _impact(at: Vector3, n: Vector3, scale_k: float) -> void:
 		{"flicker_hz": float(li.flicker_hz), "flicker_amp": float(li.flicker_amp)})
 	if surface in ["stone", "wood", "floor"]:
 		director.decals.place(String(VfxData.school(school, "decal")), at, n, VfxData.at("vfx.size.secondary_mult", size) * 0.6 + 0.4, id)
+	_impact_response(at,n,k)
+
+
+func _impact_response(at: Vector3, n: Vector3, k: float) -> void:
 	var flags := {"charge": charge, "great": size == 2 and charge >= VfxData.f("vfx.charge.hitstop_class_at")}
 	director.feel.hit(J * k, flags)
 	var klass := FeelService.klass_of(J * k, flags)
@@ -1347,6 +1376,13 @@ func _update_rune(eye: Vector3, dt: float) -> void:
 
 func _continuous(_dt: float, eye: Vector3) -> void:
 	_update_orb(eye)
+	if is_instance_valid(_trial_model) and _flight_path.is_valid():
+		var point: Vector3 = _flight_path.call()
+		if point.is_finite():
+			if _ride_prev.is_finite() and point.distance_to(_ride_prev) > 0.001:
+				aim = _ride_prev.direction_to(point)
+			_ride_prev = point
+			_trial_model.follow(_dt,point,aim*speed,true,dim)
 	if form == "bolt" and _body != null:
 		var ff := t * FPS
 		var u := clampf((t - float(fire_f) / FPS) * speed / maxf((to - from).length(), 0.01), 0.0, 1.0)

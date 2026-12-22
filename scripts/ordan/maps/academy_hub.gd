@@ -78,6 +78,8 @@ var visuals := true
 var trim: RefCounted
 var kit: HubKit
 var repair: HubRepair
+const YardRelay := preload("res://scripts/ordan/hub/yard_relay.gd")
+var yard_relay: YardRelay
 var ward: HubWard
 var astronomy_spot: HubSpot
 var study_spots: Array[HubSpot] = []
@@ -152,6 +154,9 @@ func build(visuals_: bool) -> void:
 	_robing_room()
 	if not probe_skip.has("yard"):
 		_yard()
+		yard_relay = YardRelay.new()
+		add_child(yard_relay)
+		yard_relay.setup(repair)
 	if not probe_skip.has("towers"):
 		_towers()
 	const Life = preload("res://scripts/ordan/hub/academy_life.gd")
@@ -165,6 +170,8 @@ func build(visuals_: bool) -> void:
 		var life := Life.new()
 		life.name = "evening_classes"
 		add_child(life)
+		if yard_relay:
+			yard_relay.decorate(life._cube, life._steam.stamps, life._paper_still)
 		var crown := preload("res://scripts/ordan/maps/academy_crown.gd").new()
 		crown.name = &'GreatClock'
 		add_child(crown)
@@ -1012,6 +1019,8 @@ func _on_stroke(stroke: Stroke, lock_point: Vector3) -> void:
 	var col := Wizard.school_color(res.subject().school)
 	var bolt := PracticeBolt.fire(self, tip, lock_point, col, magister.own_rids(), visuals)
 	bolt.on_ward = func(at: Vector3) -> void: ward.struck(at)
+	if yard_relay:
+		bolt.prop_struck.connect(yard_relay.contact, CONNECT_ONE_SHOT)
 
 
 ## Fire the stand-in bolt at `target` without a stroke (probes and tests of the repair only; casting goes through

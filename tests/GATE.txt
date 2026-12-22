@@ -322,3 +322,8 @@ test_steam_timetable
 test_atlas_coach
 test_coop_tome
 test_library_seminar
+test_live_watch
+test_mouse_sensitivity
+test_trial_chain
+test_trial_signature
+test_yard_relay

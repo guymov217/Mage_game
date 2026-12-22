@@ -1,5 +1,5 @@
 extends Node3D
-## Lab bolts. The physical piece is always at the centre of the large
+## Lab and trial bolts. The swept position is at the centre of the large
 ## sculpture. A smaller, trailing copy of the second school never collides.
 ## All solids and wakes use the existing voxel shader, with no extra lights.
 
@@ -29,7 +29,19 @@ static func missile(court: Node3D, body: SolidPieces.Piece, second: String) -> v
 	# The trail is sampled in render time and already follows swept physics positions.
 	shot.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	court.add_child(shot)
-	shot._begin(body, second)
+	shot._piece = body
+	shot._begin(body.pos, body.vel, body.radius, body.school, second)
+
+
+## The classroom already owns a swept projectile. SpellFx feeds the same
+## sculpture from those positions. It must never create a second collider.
+static func trial(owner_fx: Node3D, start: Vector3, velocity: Vector3, radius: float, first: String, second: String):
+	var shot := new()
+	shot.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	owner_fx.add_child(shot)
+	shot.set_process(false)
+	shot._begin(start, velocity, radius, first, second)
+	return shot
 
 
 static func _form(id: String) -> Form:
@@ -38,10 +50,9 @@ static func _form(id: String) -> Form:
 	return _forms[id]
 
 
-func _begin(body: SolidPieces.Piece, second: String) -> void:
-	_piece = body
-	_unit = clampf(0.042 + body.radius * 0.16, 0.048, 0.065)
-	_primary = _form(body.school)
+func _begin(start: Vector3, velocity: Vector3, radius: float, first: String, second: String) -> void:
+	_unit = clampf(0.042 + radius * 0.16, 0.048, 0.065)
+	_primary = _form(first)
 	_head = _primary.make()
 	add_child(_head)
 	if not second.is_empty():
@@ -59,9 +70,9 @@ func _begin(body: SolidPieces.Piece, second: String) -> void:
 	_wake.visible_instance_count = 0
 	stream.multimesh = _wake
 	add_child(stream)
-	_path.append(body.pos)
-	global_basis = SolidPieces.basis_fwd(body.vel)
-	global_position = body.pos
+	_path.append(start)
+	global_basis = SolidPieces.basis_fwd(velocity)
+	global_position = start
 	_pose(_clearance())
 
 
@@ -74,8 +85,12 @@ func _clearance() -> float:
 
 
 func _process(dt: float) -> void:
+	follow(dt, _piece.pos, _piece.vel, _piece.in_flight() and _age + dt <= 4.0)
+
+
+func follow(dt: float, at: Vector3, velocity: Vector3, flying: bool, dim := 1.0) -> void:
 	_age += dt
-	if not _piece.in_flight() or _age > 4.0:
+	if not flying:
 		_out += dt
 		if _out >= TAIL_S:
 			queue_free()
@@ -84,10 +99,10 @@ func _process(dt: float) -> void:
 		if _satellite != null:
 			_satellite.hide()
 	else:
-		global_position = _piece.pos
-		_speed = _piece.vel.length()
+		global_position = at
+		_speed = velocity.length()
 		if _speed > 0.03:
-			global_basis = SolidPieces.basis_fwd(_piece.vel)
+			global_basis = SolidPieces.basis_fwd(velocity)
 		# A fixed distance between samples keeps the wake continuous on slower
 		# machines. Never bridge an abrupt discontinuity with a screen-long ray.
 		var gap := global_position.distance_to(_path[0])
@@ -101,7 +116,10 @@ func _process(dt: float) -> void:
 	var clear := _clearance()
 	_pose(clear)
 	_step = 0
-	var fade := clear * (1.0 - _out / TAIL_S)
+	_head.set_fade(1.0, dim)
+	if _satellite != null:
+		_satellite.set_fade(1.0, dim)
+	var fade := clear * (1.0 - _out / TAIL_S) * dim
 	if fade > 0.02:
 		_trail(_primary, false, fade)
 		if _secondary != null:
@@ -126,6 +144,8 @@ func _orbit(t: float) -> Vector3:
 
 func _trail(form: Form, second: bool, fade: float) -> void:
 	var speed := maxf(6.0, _speed)
+	var camera := get_viewport().get_camera_3d()
+	var eye := to_local(camera.global_position) if camera!=null else Vector3.INF
 	for i in _path.size():
 		var u := float(i) / SAMPLES
 		var t := _age - _out - i * SPACING / speed
@@ -149,6 +169,12 @@ func _trail(form: Form, second: bool, fade: float) -> void:
 				p += ray * _unit * side * (1.3 + (i % 4))
 			_:
 				p += ray * _unit * side * (1.1 + 3.7 * u)
+		# Fade each point near the lens. The travelling head can already be
+		# far away when the trailing arc passes the viewer's shoulder.
+		if camera!=null:
+			width *= smoothstep(0.48,1.72,eye.distance_to(p))
+			if width<0.002:
+				continue
 		var flash := 0.5 + 0.5 * sin(0.81 * i - _age * 16.0)
 		_bead(p, width, form.glow.lerp(form.pale, 0.38 * flash), (1.8 - u) * fade)
 		if not second and i % 3 == 0:

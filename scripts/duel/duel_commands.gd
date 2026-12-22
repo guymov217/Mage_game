@@ -133,10 +133,12 @@ func _pen_up(ci: CasterInput) -> void:
 ## A local crosshair and camera react immediately. Only the host actually casts.
 func input(ev: InputEvent, ci: CasterInput) -> bool:
 	if ev is InputEventMouseMotion:
+		# Author and preview the same calibrated movement. The host receives
+		# normalized pen samples or absolute aim, as before.
+		var rel := ci.mouse_delta((ev as InputEventMouseMotion).relative, _pen>=0)
+		if not rel.is_finite():
+			return true
 		if _pen >= 0:
-			var rel := (ev as InputEventMouseMotion).relative
-			if not rel.is_finite():
-				return true
 			var ov := ci.cam.overlay
 			var previous := ov.pen_fit
 			_raw_pen += rel
@@ -152,7 +154,7 @@ func input(ev: InputEvent, ci: CasterInput) -> bool:
 					_ink.width = maxf(1.5, _canvas.y / 350.0) / ov.pen_fit
 			_draw(rel, _canvas.y)
 		else:
-			ci.cam.turn(ev.relative)
+			ci.cam.turn(rel)
 			aim(ci.cam.yaw, ci.cam.pitch)
 		return true
 	if ev is InputEventMouseButton:

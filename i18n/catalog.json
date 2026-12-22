@@ -2157,5 +2157,17 @@
  ],
  "Stand on the glowing footprints. Face the letter.": [
   "scripts/ordan/hub/library_relay.gd"
+ ],
+ "Aim sensitivity": [
+  "scripts/ordan/hub/academy_session.gd"
+ ],
+ "Draw sensitivity": [
+  "scripts/ordan/hub/academy_session.gd"
+ ],
+ "Hit the marked target with any glyph.": [
+  "scripts/ordan/hub/yard_relay.gd"
+ ],
+ "Three lanterns lit!": [
+  "scripts/ordan/hub/yard_relay.gd"
  ]
 }

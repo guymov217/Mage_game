@@ -8,6 +8,8 @@ extends Node
 ## -> MAKER (the robing room) -> COURT; later runs TITLE[Continue] -> the last place. Pause > Quit comes back to the
 ## title (a duel asks first and forfeits). The title and the maker are its `overlay`: HubInput hands them the keys.
 
+const MouseSensitivity := preload("res://scripts/ordan/mouse_sensitivity.gd")
+
 var headless := true
 var scene: Node                  # AcademyHub, spell lab, embedded league client or local DuelMatch
 var in_hub := true
@@ -607,6 +609,8 @@ func open_pause(which := "main", focus_id := "") -> void:
 				"off": list.append(["motion","Shake off"])
 				_: list.append(["motion","Normal shake"])
 			list.append(["vision", Vision.caption(prefs)])
+			list.append([MouseSensitivity.AIM,"Aim sensitivity",MouseSensitivity.percent(prefs,MouseSensitivity.AIM)])
+			list.append([MouseSensitivity.DRAW,"Draw sensitivity",MouseSensitivity.percent(prefs,MouseSensitivity.DRAW)])
 			list.append(["back", "Back"])
 		"quit_duel":
 			list.append(["quit_yes", "Forfeit the duel"])
@@ -673,13 +677,19 @@ func _on_pause(id: String) -> void:
 		Loc.apply(id.trim_prefix("lang:"))
 		open_pause("language")
 		return
-	if id in ["buttons","motion","vision"]:
+	var previous := id.begins_with("previous:")
+	if previous:
+		id = id.trim_prefix("previous:")
+	if id in ["buttons","motion","vision",MouseSensitivity.AIM,MouseSensitivity.DRAW]:
 		var saved: Variant = Save.get_value("settings",{})
 		var prefs: Dictionary = saved.duplicate() if saved is Dictionary else {}
 		if id=="buttons":
 			var swapped: bool = prefs.get("swap_buttons") is bool and prefs.swap_buttons
 			prefs.swap_buttons = not swapped
 			get_tree().set_group(&"ordan_button_preferences","swap_buttons",not swapped)
+		elif id in [MouseSensitivity.AIM,MouseSensitivity.DRAW]:
+			prefs[id] = MouseSensitivity.step(prefs,id,-1 if previous else 1)
+			get_tree().call_group(&"ordan_mouse_preferences","set_mouse_preferences",prefs)
 		elif id=="vision":
 			prefs.color_vision = Vision.next_mode(prefs.get("color_vision","standard"))
 		else:

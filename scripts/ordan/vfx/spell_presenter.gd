@@ -14,7 +14,8 @@ extends RefCounted
 ##                    effect makes no SolidPieces body, no SpellPhysics law and no Breakable, and draws where it is told.
 ##   draw_only false  the effect IS the physical spell (the duel: SpellFx's SolidPieces/EnergyBody bolt, the burst's
 ##                    pieces and shares, the beam windows, the wall's Breakables and media; docs/tech/spell_physics.md).
-## All seven launch schools have native looks. Other schools use vfx.play.stand_in.
+## Trial Bolts with an advanced glyph use the school gallery along the live path.
+## The original seven and the other forms keep their existing effect families.
 ## Raise and Imbue use the same override hooks as experimental forms. Their native defaults
 ## stay available in the trials and the unrestricted court. DuelMatch limits competitive forms.
 ## Budgets are the director's: the light pool, the decal pool and the ClutterGovernor rank and cap every effect played
@@ -53,6 +54,18 @@ static func fx_school(school: String) -> String:
 	if si.has(school):
 		return String(si[school])
 	return String(si.get(SpellContact.class_of(school), "fire"))
+
+
+## Only substitute an authored sculpture when either glyph would otherwise
+## fall back to a different school. Creature-only attacks keep their own art.
+static func trial_signature(first: String, second: String, radius: float) -> Dictionary:
+	var colors := preload("res://scripts/duel/school_impact.gd").PALETTE
+	if first not in colors or (second != "" and second not in colors):
+		return {}
+	if fx_school(first)==first and (second=="" or fx_school(second)==second):
+		return {}
+	return {"first":first,"second":second,"tint":Color(colors[first][0]),"radius":radius,
+		"model":preload("res://scripts/duel/school_missile.gd")}
 
 
 ## The cast's variant (bible 3.3): backfire, crumble, perfect, a mixture's second school, or "".

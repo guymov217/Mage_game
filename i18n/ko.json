@@ -675,5 +675,9 @@
  "Wait for the bars to sink or hit the letter with a Fire Bolt.": "창살이 내려갈 때까지 기다리거나 화염 마력탄으로 글자를 맞히세요.",
  "Blow the winged letter along the arrows with an Air Burst.": "바람 분출로 날개 달린 글자를 화살표 방향으로 날리세요.",
  "Push the letter along the arrows with an Earth Bolt.": "대지 마력탄으로 글자를 화살표 방향으로 미세요.",
- "Stand on the glowing footprints. Face the letter.": "빛나는 발자국 위에 서서 글자를 바라보세요."
+ "Stand on the glowing footprints. Face the letter.": "빛나는 발자국 위에 서서 글자를 바라보세요.",
+ "Aim sensitivity": "조준 감도",
+ "Draw sensitivity": "그리기 감도",
+ "Hit the marked target with any glyph.": "아무 문양으로나 표시된 표적을 맞히세요.",
+ "Three lanterns lit!": "등불 세 개가 모두 켜졌어요!"
 }

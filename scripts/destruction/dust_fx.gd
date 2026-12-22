@@ -77,9 +77,7 @@ static func _mat(kind: String) -> ParticleProcessMaterial:
 	c.add_point(Vector2(0, 0.5))
 	c.add_point(Vector2(1, grow))
 	c.max_value = grow
-	var ct := CurveTexture.new()
-	ct.curve = c
-	pm.scale_curve = ct
+	pm.scale_curve = Fx.particle_scale_curve(c)
 	_mats[kind] = pm
 	return pm
 

@@ -6,6 +6,8 @@ extends Node3D
 ## The look is the VFX toolkit's, through the one presentation path (SpellPresenter): every cast plays its form's effect
 ## draw-only (this executor owns the blow and the contact), the Bolt riding the live shot, the impact at the contact.
 
+signal chained(spell_id: int, first: Creature, second: Creature, pulse: HitEvent)
+const Chain := preload("res://scripts/creatures/chain_lightning.gd")
 const Trace := preload("res://scripts/creatures/creature_trace.gd")
 const COVER := VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE
 const BODIES := COVER | VoxelPart.LAYER_BODY
@@ -162,6 +164,11 @@ func _execute(ev: CastEvent, source: Creature = null, target := Vector3.ZERO, or
 	if not enemy and spec.form=="bolt" and director.yard.name=="Observatory":
 		axis = preload("res://scripts/creatures/storm_boss.gd").bend(director.active,tip,axis)
 	var shooter: Fighter = source if enemy else director.wizard.f
+	# All dots point at the same dictionary. Its first contact consumes
+	# the opportunity even when there is no second creature within range.
+	var hop := {}
+	if not enemy and spec.subject == "lightning" and Chain.eligible(director, ev):
+		hop.armed = true
 	for i in spec.copies:
 		var offset := spec.spread_deg * (float(i) - (spec.copies - 1) * 0.5)
 		var aim := axis.rotated(Vector3.UP, deg_to_rad(offset)).normalized()
@@ -175,7 +182,7 @@ func _execute(ev: CastEvent, source: Creature = null, target := Vector3.ZERO, or
 					g = float(_cfg.arc_gravity)
 					velocity.y += 0.5 * g * distance / maxf(spec.speed_mps, 0.1)
 				var r := spec.radius_m * float(_cfg.bolt_core)
-				_shot(tip, velocity, r, spec.subject, spec.power, spec, _parts(shooter), g, enemy, spec.payload)
+				_shot(tip, velocity, r, spec.subject, spec.power, spec, _parts(shooter), g, enemy, spec.payload, hop)
 			"burst":
 				_burst(tip, aim, spec, source)
 			"beam", "nova", "imbue":
@@ -301,7 +308,7 @@ func _world_hit(start: Vector3, delta: Vector3, radius: float, skip: Array[RID],
 
 
 func _shot(origin: Vector3, velocity: Vector3, radius: float, school: String, power: float,
-		spec: SpellSpec, ignored: Array[RID], gravity := 0.0, enemy := false, payload := "") -> void:
+		spec: SpellSpec, ignored: Array[RID], gravity := 0.0, enemy := false, payload := "", hop := {}) -> void:
 	var color := Caster.school_color(school)
 	var target = null
 	if spec != null and spec.homing and not enemy:
@@ -314,6 +321,8 @@ func _shot(origin: Vector3, velocity: Vector3, radius: float, school: String, po
 	var s := {"pos": origin, "v": velocity, "radius": radius, "school": school, "power": power,
 			"spec": spec, "id": _spell_id, "enemy":enemy, "payload": payload, "exclude": ignored, "target": target, "gravity": gravity, "visual": null,
 			"color": color, "left": Tuning.f("aim.max_range_m"), "bounces": spec.bounces if spec != null else 0}
+	if not hop.is_empty():
+		s.hop = hop
 	# The Bolt's look rides this live shot (SpellPresenter): its body is drawn where the shot is each frame, its impact
 	# where the shot's sweep meets something (_travel); the caster's own or the foe's incoming (threat).
 	var to := origin + velocity.normalized() * Tuning.f("aim.max_range_m") if not velocity.is_zero_approx() else origin + Vector3.FORWARD
@@ -321,6 +330,10 @@ func _shot(origin: Vector3, velocity: Vector3, radius: float, school: String, po
 	var o := SpellPresenter.opts_of(spec, origin, to, extra) if spec != null else SpellPresenter.opts_bare(school, origin, to, extra)
 	if spec == null and not payload.is_empty() and SpellPresenter.fx_school(payload) != o.school:
 		o["variant"] = "mix:" + SpellPresenter.fx_school(payload)
+	if not enemy and spec != null and not spec.backfire and spec.quality != RecognitionResult.Quality.CRUMBLE:
+		var look := SpellPresenter.trial_signature(school, payload, radius)
+		if not look.is_empty():
+			o["trial_signature"] = look
 	s["fx"] = SpellPresenter.play(_fx(), "bolt", o)
 	_shots.append(s)
 
@@ -365,6 +378,9 @@ func _travel(s: Dictionary, dt: float) -> bool:
 	var direction := step.normalized()
 	var fx: SpellFx = s.get("fx") if s.get("fx") != null and is_instance_valid(s.fx) else null
 	var face := normal if not normal.is_zero_approx() and normal.dot(direction) < 0.0 else -direction
+	var arc := {}
+	if not enemy and s.has("hop") and s.hop.erase("armed"):
+		arc = Chain.choose(self, hit, spec, v.length())
 	if hit.has("visitor"):
 		director.visitors.impact(hit.visitor, spec, spec.power, hit.position)
 		if fx:
@@ -385,7 +401,9 @@ func _travel(s: Dictionary, dt: float) -> bool:
 					and spec.size_class == RecognitionResult.Size.LARGE and body.fighter.alive
 			if fx and not box:
 				fx.strike(p, face, "body", body)   # (the impact first: a killing blow may end the room in _contact)
-			if _contact(body.fighter, spec, spec.power, p, direction, s.id, hit, v.length()):
+			var generation := _epoch
+			var primary := 1.0 - float(arc.get("share", 0.0))
+			if _contact(body.fighter, spec, spec.power, p, direction, s.id, hit, v.length(), primary):
 				# A folded box returns the intact stone on the actual face normal.
 				if normal.is_zero_approx() or normal.dot(direction) >= 0.0:
 					normal = -direction
@@ -400,6 +418,8 @@ func _travel(s: Dictionary, dt: float) -> bool:
 				return false
 			elif fx and box:
 				fx.strike(p, face, "body", body)
+			elif not arc.is_empty() and generation == _epoch:
+				Chain.discharge(self, hit.actor, p, arc, spec, v.length(), s.id)
 		elif fx:
 			fx.strike(p, face, "body", body)
 		return true
@@ -515,7 +535,7 @@ func lodged_on_wizard() -> int:
 
 
 func _contact(a: Creature, spec: SpellSpec, power: float, p: Vector3, direction: Vector3,
-		cast_id: int, hit: Dictionary, speed := 0.0) -> bool:
+		cast_id: int, hit: Dictionary, speed := 0.0, share := 1.0) -> bool:
 	if not is_instance_valid(a) or (not a.alive and not director.fallen.has(a)):
 		return false
 	var part: String = hit.get("part", "")
@@ -530,7 +550,7 @@ func _contact(a: Creature, spec: SpellSpec, power: float, p: Vector3, direction:
 			_lodge(a, a.body_for(part), p, spec, part)
 	elif spec.subject in FLUID:
 		_scatter(spec.subject, p, -direction)
-	director.impact(a, spec.subject, spec.form, power, p, direction, spec.payload, part, cast_id, spec, speed)
+	director.impact(a, spec.subject, spec.form, power, p, direction, spec.payload, part, cast_id, spec, speed, share)
 	# A drop scatters synchronously. Its original actor keeps the largest
 	# portion, potentially with an entirely new cell grid and rigid bodies.
 	if ink:

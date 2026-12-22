@@ -120,7 +120,7 @@ func _input(ev: InputEvent) -> void:
 			end(0,true)
 		return
 	if ev is InputEventMouseMotion and active:
-		draw(0,ev.relative)
+		draw(0,ci.mouse_delta(ev.relative,true))
 		get_viewport().set_input_as_handled()
 	elif ev is InputEventMouseButton:
 		if ev.button_index==MOUSE_BUTTON_MIDDLE and ev.pressed and active:

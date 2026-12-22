@@ -675,5 +675,9 @@
  "Wait for the bars to sink or hit the letter with a Fire Bolt.": "รอให้ซี่กรงจมลงหรือใช้ศรเวทเพลิงยิงตัวอักษร",
  "Blow the winged letter along the arrows with an Air Burst.": "ใช้ระเบิดวายุเป่าตัวอักษรติดปีกไปตามลูกศร",
  "Push the letter along the arrows with an Earth Bolt.": "ใช้ศรเวทปฐพีดันตัวอักษรไปตามลูกศร",
- "Stand on the glowing footprints. Face the letter.": "ยืนบนรอยเท้าเรืองแสงแล้วหันหน้าเข้าหาตัวอักษร"
+ "Stand on the glowing footprints. Face the letter.": "ยืนบนรอยเท้าเรืองแสงแล้วหันหน้าเข้าหาตัวอักษร",
+ "Aim sensitivity": "ความไวในการเล็ง",
+ "Draw sensitivity": "ความไวในการวาด",
+ "Hit the marked target with any glyph.": "ใช้อักษรใดก็ได้ยิงให้โดนเป้าที่มีเครื่องหมาย",
+ "Three lanterns lit!": "โคมไฟสว่างครบสามดวงแล้ว!"
 }
