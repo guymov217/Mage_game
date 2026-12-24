@@ -7,7 +7,7 @@ const PAPER := Color("0b1227dc")
 const WHITE := Color("ffefd3")
 const MINT := Color("90dccc")
 const DIM := Color("adb9cc")
-const KEY := "H"
+const KEY := "Tab"      # the key that asks in a fight too (trial_guide.gd); H still works
 const FOOT := 60.0      # clear of the key line at the bottom
 const PAD := Vector2(22, 12)
 var puzzle: Node
@@ -52,9 +52,14 @@ func read() -> void:
 func _paint() -> void:
 	var size := _ui.size
 	if sign_shown:
-		var at := Vector2(size.x - 66, size.y - 62)
-		_ui.draw_rect(Rect2(at, Vector2(38, 34)), Color(PAPER, 0.55))
-		_ui.draw_string(_font, at + Vector2(7, 24), KEY + " ?", HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color(WHITE, 0.72))
+		var wide := _font.get_string_size(KEY + " ?", HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + 14.0
+		var at := Vector2(size.x - 28 - wide, size.y - 62)
+		var glow: float = puzzle.nudge()
+		_ui.draw_rect(Rect2(at, Vector2(wide, 34)), Color(PAPER, lerpf(0.55, 0.95, glow)))
+		if glow > 0.0:
+			_ui.draw_rect(Rect2(at, Vector2(wide, 34)).grow(2.0 + 3.0 * glow), Color(GOLD, glow), false, 2.0)
+		_ui.draw_string(_font, at + Vector2(7, 24), KEY + " ?", HORIZONTAL_ALIGNMENT_LEFT, -1, 19,
+			Color(WHITE.lerp(GOLD, glow), lerpf(0.72, 1.0, glow)))
 	if lines.is_empty() or puzzle.d.status_until > puzzle.d.clock:
 		return
 	var widest := size.x * 0.62

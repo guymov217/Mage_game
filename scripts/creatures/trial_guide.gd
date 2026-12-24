@@ -347,7 +347,10 @@ func _input(ev: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 	if not ev is InputEventKey or ev.keycode != KEY_TAB or not d.has_meta("course_step"):
 		return
-	if not ev.echo:
+	if d.mystery and d.mystery.has_method("ask"):   # (a puzzle has its own ladder of hints, one step a press)
+		if ev.pressed and not ev.echo and not ev.alt_pressed and not get_tree().paused and not d.finished:
+			d.mystery.ask()
+	elif not ev.echo:
 		if not ev.pressed:
 			answer(false)
 		elif wait != CARD and not ev.alt_pressed and not d.drawing() and not get_tree().paused and not (d.finished and d.victory):

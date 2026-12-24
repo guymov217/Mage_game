@@ -118,8 +118,28 @@ func test_h_asks_on_the_course_page() -> void:
 	await frames(12)
 	c.press(KEY_H)
 	t.eq(c.trial.mystery.asked, 1, "H asks the room for one hint")
+	var ev := InputEventKey.new()
+	ev.keycode = KEY_TAB
+	ev.pressed = true
+	c.trial.guide._input(ev)
+	t.eq(c.trial.mystery.asked, 2, "Tab, the hint key of the fights, asks for the next one")
+	t.check(not c.trial.guide.asking and not get_tree().paused, "and opens no answer page over the puzzle")
 	c.queue_free()
 	await frames(2)
+
+
+func test_the_sign_glows_once_after_a_long_quiet() -> void:
+	var d := await open("frost")
+	var m = d.mystery
+	var from: float = maxf(m.opened, 0.0) + m.hint_num("nudge_s")
+	var lit: float = m.hint_num("nudge_glow_s")
+	for row: Array in [[from - 1.0, false], [from + lit * 0.5, true], [from + lit + 0.1, false], [from * 3.0, false]]:
+		d.clock = row[0]
+		t.check((m.nudge() > 0.5) == row[1] and m.asked == 0, "at %.0f s the sign glows: %s, and no hint opens" % row)
+	m.ask()
+	d.clock = from + lit * 0.5
+	t.eq(m.nudge(), 0.0, "a player who asked is not reminded")
+	await close(d)
 
 
 func _all_the_way(activities: Array) -> void:

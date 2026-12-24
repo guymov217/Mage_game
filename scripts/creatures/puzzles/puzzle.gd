@@ -158,7 +158,7 @@ func teaches() -> bool:
 	return bool(data()[id].get("teaches", false))
 
 
-## The player asked (H). Three steps; a fourth press folds the answer away, a fifth brings it back.
+## The player asked (Tab, or H). Three steps; a fourth press folds the answer away, a fifth brings it back.
 func ask() -> void:
 	if completed >= 0.0:
 		return
@@ -177,6 +177,15 @@ func revealed() -> bool:
 func offers() -> bool:
 	return teaches() and completed < 0.0 and not shown and asked < LAST_HINT \
 		and (tries >= int(hint_num("wrong_n")) or d.clock - maxf(opened, 0.0) >= hint_num("idle_s"))
+
+
+## After chapter 1 the small sign glows once (0 to 1 and back) when nothing has moved for a long time. It says nothing
+## and opens nothing; the next step forward sets the clock again.
+func nudge() -> float:
+	if teaches() or completed >= 0.0 or shown or asked >= LAST_HINT:
+		return 0.0
+	var t: float = (d.clock - maxf(opened, 0.0) - hint_num("nudge_s")) / hint_num("nudge_glow_s")
+	return sin(t * PI) if t > 0.0 and t < 1.0 else 0.0
 
 
 func hint_line() -> String:

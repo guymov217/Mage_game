@@ -2,7 +2,9 @@
  "_about": "The fourteen campaign puzzles (docs/tech/campaign_puzzles.md, scripts/creatures/puzzles/). Every number is {value, doc}. Metres, seconds.",
  "hint": {
   "idle_s": {"value": 40.0, "doc": "Chapter 1 only: seconds without a step forward before the card offers a hint"},
-  "wrong_n": {"value": 3, "doc": "Chapter 1 only: failed tries before the card offers a hint"}
+  "wrong_n": {"value": 3, "doc": "Chapter 1 only: failed tries before the card offers a hint"},
+  "nudge_s": {"value": 90.0, "doc": "After chapter 1: seconds without a step forward before the small sign glows once"},
+  "nudge_glow_s": {"value": 2.4, "doc": "How long that one glow lasts"}
  },
  "stage": {
   "from_x": {"value": -3.4, "doc": "Where the wizard stands when the scene opens (a fight starts at -6), so the instrument fills the view"},

@@ -8,7 +8,7 @@ physically does. Code: `scripts/creatures/puzzles/`, numbers: `data/creatures/pu
 1. **Chapter 1 teaches, the rest does not** (Guy, 24 Dec: outside the tutorial there is no reason for everything to need an
    explanation). Only `scribe` keeps its riddle on screen, says in a few words what a failed try did, and offers a hint on
    its own (after `hint.idle_s` without progress or `hint.wrong_n` failed tries). From chapter 2 on the screen shows one
-   short story line when the scene opens and one small `H ?` sign. Nothing else: no goal, no offer, no comment on a try.
+   short story line when the scene opens and one small `Tab ?` sign (the hint key of the fights; H works too), which glows once after 90 quiet seconds. Nothing else: no goal, no offer, no comment on a try.
    What is wrong and what changed is said by the room.
 2. The text never names a spell. No arrow, highlighted glyph or drawing demo before the third hint. The book (B) keeps its
    neutral list of glyphs.
