@@ -2991,5 +2991,8 @@
  ],
  "Every page is written. The academy is yours.": [
   "scripts/ordan/hub/academy_porter.gd"
+ ],
+ "The Rector is waiting for you. Follow the star.": [
+  "scripts/ordan/hub/academy_porter.gd"
  ]
 }

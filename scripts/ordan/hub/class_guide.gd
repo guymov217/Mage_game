@@ -9,6 +9,7 @@ const TOP := 22.0
 const PAD := 15.0
 const HIGH := 58.0
 const EDGE := 110.0                 # a star this near the side of the view still gets its arrow
+const BESIDE := 0.8                 # a bubble hangs to the left of its speaker: the star and the way stay in view
 const WRAP := 330.0                 # the widest line of a bubble
 var session: Node
 var target := -1                    # a class the player picked in the journal (its table), or -1
@@ -170,7 +171,7 @@ func _bubble(world: Node3D) -> void:
 	var tall := face.get_multiline_string_size(world.said, HORIZONTAL_ALIGNMENT_LEFT, w, px).y
 	var box := Vector2(w + PAD * 2.0, tall + 42.0)
 	var mouth := cam.unproject_position(world.said_at) / _k
-	var corner := Vector2(clampf(mouth.x - box.x * 0.5, 24.0, area.x - box.x - 24.0), clampf(mouth.y - box.y - 16.0, TOP + HIGH + 14.0, area.y - box.y - 120.0))
+	var corner := Vector2(clampf(mouth.x - box.x * BESIDE, 24.0, area.x - box.x - 24.0), clampf(mouth.y - box.y - 16.0, TOP + HIGH + 14.0, area.y - box.y - 120.0))
 	draw_rect(Rect2(corner + Vector2(0, 4), box), Color("04051266"))
 	draw_rect(Rect2(corner, box), Color(Lesson.INK, 0.93))
 	draw_rect(Rect2(corner, box), Color("a08053"), false, 1.3, true)

@@ -3,6 +3,8 @@ extends "res://tests/campaign_practice.gd"
 ##   godot --path . -- --probe guide_walk
 ## The walker knows nothing of the map. It looks at the gold star, holds W, and presses E when the prompt is the star's.
 ##   STAGE=fresh   an empty save: the first lesson, the missing page (played to its last page), then the water class
+##   STAGE=library three chapters done: Teo, in the library's vestibule
+##   STAGE=rector  the whole story done: the desk in the great hall
 ##   STAGE=journal no walk: Bram, the star and the journal's four pages (SAVE=mid|fresh)
 ##   STAGE=mid     the lesson and the first chapter done: the water class, then the dry canal
 ##   SHOT_DIR=dir  a still of each step (PNG; nothing else is drawn, so it is quick);  FILM=1  draw every frame
@@ -47,6 +49,11 @@ func _start() -> void:
 		Save.set_value(Course.BOOK[0], Course.BREAK)
 		Save.set_value(Course.KEY, Course.route()[3])
 		Save.set_value("study_seals_v1", 1)
+	elif stage in ["library", "rector"]:
+		Save.set_value("first_lesson_done", true)
+		for i in (3 if stage == "library" else Course.BOOK.size()):
+			Save.set_value(Course.BOOK[i], Course.pages(i))
+		Save.set_value("study_seals_v1", 15)
 	campaign = AcademySession.start(self, DisplayServer.get_name() == "headless", "hub")
 	campaign.boot = "boot"
 	_own()
@@ -54,6 +61,8 @@ func _start() -> void:
 	match stage:
 		"journal": done = await _pages()
 		"mid": done = await _mid()
+		"library": done = await _far("chapter_3")
+		"rector": done = await _far("rector")
 		_: done = await _fresh()
 	release_controls()
 	_log("end", {"ok": done, "seconds": snappedf(_clock, 0.1), "next": Path.next().get("id", "")})
@@ -170,6 +179,29 @@ func _fresh() -> bool:
 	if not await _take_errand(0):
 		return false
 	return await _water_class()
+
+
+## A goal out of sight of the court: the star at each of its corners.
+func _far(id: String) -> bool:
+	await _pause(1.6)
+	await _shot("arrival")
+	await _pause(1.0)
+	_watch_star()
+	var there := await follow_star(id)
+	await _shot("there")
+	hit_key(KEY_E)
+	await _pause(1.0)
+	await _shot("panel")
+	return there and campaign.overlay != null
+
+
+func _watch_star() -> void:
+	var at: Vector3 = campaign.guide.star_at
+	while is_instance_valid(campaign.guide) and not campaign.guide.arrived:
+		await get_tree().physics_frame
+		if campaign.guide.star_at.distance_to(at) > 2.0 and campaign.guide.star_at.is_equal_approx(campaign.guide._star_goal()):
+			at = campaign.guide.star_at
+			await _shot("next_corner")
 
 
 func _pages() -> bool:

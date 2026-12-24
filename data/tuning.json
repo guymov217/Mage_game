@@ -478,7 +478,7 @@
   "guide.poll_s": {"value": 0.4, "impl": true, "doc": "האקדמיה כתפריט / docs/tech/academy_guidance.md: the guide reads the save again this often"},
   "guide.leave_way_m": {"value": 1.7, "impl": true, "doc": "האקדמיה כתפריט / docs/tech/academy_guidance.md: the way is worked out again when the player strays this far from it; until then its inlays stay where they are"},
   "guide.corner_m": {"value": 3.6, "impl": true, "doc": "האקדמיה כתפריט / docs/tech/academy_guidance.md: the star moves on from a corner when the player is this close to it"},
-  "guide.star_h_m": {"value": 2.9, "impl": true, "doc": "האקדמיה כתפריט / docs/tech/academy_guidance.md: the star hangs this high over the floor (over a pointed hat)"},
+  "guide.star_h_m": {"value": 2.65, "impl": true, "doc": "האקדמיה כתפריט / docs/tech/academy_guidance.md: the star hangs this high over the floor (over a pointed hat)"},
   "guide.star_door_h_m": {"value": 2.1, "impl": true, "doc": "האקדמיה כתפריט / docs/tech/academy_guidance.md: and this high before a door, a desk or a board, under the arch it is seen through"},
   "guide.star_fly_mps": {"value": 11.0, "impl": true, "doc": "האקדמיה כתפריט / docs/tech/academy_guidance.md: how fast the star flies to its next place"},
   "guide.star_far_m": {"value": 9.0, "impl": true, "doc": "האקדמיה כתפריט / docs/tech/academy_guidance.md: past this distance the star grows, so it stays as large on the screen"},

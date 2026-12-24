@@ -59,8 +59,9 @@ static func line_for(step: Dictionary) -> String:
 			return Loc.t("Welcome! Your first lesson is in the Lab Tower.")
 		"trials", "master":
 			return Loc.t("Follow the star.")
-	var who := String(step.who)
-	return Loc.t("%s is waiting for you. Follow the star.") % (Loc.t(who) if step.kind == "rector" else who)
+		"rector":
+			return Loc.t("The Rector is waiting for you. Follow the star.")
+	return Loc.t("%s is waiting for you. Follow the star.") % String(step.who)
 
 
 func tick(dt: float) -> void:

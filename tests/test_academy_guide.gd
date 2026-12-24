@@ -150,18 +150,17 @@ func test_the_map_is_the_academy_as_built_and_every_goal_has_a_way() -> void:
 
 
 ## A wizard who only walks toward the star gets there, whatever is in between.
-func test_walking_at_the_star_reaches_the_lab_and_the_library() -> void:
+func test_walking_at_the_star_reaches_the_lab_the_library_and_the_great_hall() -> void:
 	var kept := _keep()
-	for row: Array in [[[false], "lesson"], [[true, 3, 14], "chapter_3"]]:
+	for row: Array in [[[false], "lesson"], [[true, 3, 14], "chapter_3"], [[true, 7, 15], "chapter_7"], [[true, 8, 15], "rector"]]:
 		callv("_save", row[0])
 		var s := AcademySession.start(self, true)
 		await _frames(60)
 		var hub := s.scene as AcademyHub
 		var guide := s.guide
 		t.eq(String(guide.step.id), row[1], "the star is for %s" % row[1])
-		t.check(not guide.arrived, "%s is out of sight: the star waits at a corner on the way" % row[1])
-		var moved := 0
-		var last: Vector3 = guide.star_at
+		t.check(guide.way.size() > 2 and not guide.arrived, "%s is out of sight: the star waits at a corner on the way" % row[1])
+		var first: Vector3 = guide.star_at
 		var gap := INF
 		for i in 120 * 40:
 			var to := Vector2(guide.star_at.x, -guide.star_at.z) - hub.player_plan()
@@ -171,12 +170,10 @@ func test_walking_at_the_star_reaches_the_lab_and_the_library() -> void:
 			hub.magister.yaw = atan2(to.x, -to.y)
 			hub.caster.keys.w = true
 			await get_tree().physics_frame
-			if guide.star_at.distance_to(last) > 1.5:
-				moved += 1
-				last = guide.star_at
 		hub.caster.keys.w = false
 		t.check(guide.arrived and gap < 2.6, "walking at the star reaches %s (at %s)" % [row[1], hub.player_plan()])
-		t.check(moved > 0, "the star moved on ahead of him")
+		await _frames(60)
+		t.check(guide.star_at.distance_to(first) > 1.5, "the star moved on ahead of him")
 		await _close(s)
 	_restore(kept)
 

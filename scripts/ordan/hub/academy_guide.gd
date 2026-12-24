@@ -12,6 +12,7 @@ const PALE := Color("ffd27a")
 const STAR := ["......#......", "......#......", ".....###.....", ".....###.....", "....#####....", "..#########..", "#############",
 	"..#########..", "....#####....", ".....###.....", ".....###.....", "......#......", "......#......"]
 const STAR_CUBE := 0.075
+const PASSED_M := 0.3
 const PUPIL := Vector3(0.89, 0, 0) # the one of a table's two who asks (academy_life.gd seats them this far apart)
 
 var session: Node
@@ -182,7 +183,9 @@ func _star_goal() -> Vector3:
 	var s := 0.0
 	for i in range(1, way.size() - 1):
 		s += way[i - 1].distance_to(way[i])
-		if s > along + Tuning.f("guide.corner_m"):
+		var left := s - along
+		# It leaves a corner only once the next one can be walked to in a straight line: chasing it never ends at a wall.
+		if left > Tuning.f("guide.corner_m") or (left > PASSED_M and not walk.clear(hub.player_plan(), way[i + 1])):
 			arrived = false
 			return HubKit.at(way[i].x, way[i].y, walk.height(way[i]) + high)
 	arrived = true
