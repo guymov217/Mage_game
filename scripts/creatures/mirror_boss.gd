@@ -78,10 +78,10 @@ static func _press(a: Creature) -> void:
 		g.cancel("glass_sweep")
 		m.cuts = int((row.cuts as Array)[mini(2,int(m.stage))])
 		m.next_cut = a.age
-		_cut(a)
+		_cut(a,float(row.run_m))
 
 
-static func _cut(a: Creature) -> void:
+static func _cut(a: Creature, far := 0.0) -> void:
 	var m := a.memory
 	var row: Dictionary = Ground.cfg("mirror_double")
 	var sweep: Dictionary = row.chase
@@ -89,12 +89,13 @@ static func _cut(a: Creature) -> void:
 	var from: Vector3 = Ground._flat(a.pos())
 	# First it strides up to the length of its sweep, then it cuts: the mark shows both.
 	var way := (him-from).normalized() if him.distance_to(from) > 0.1 else Vector3.LEFT
-	var foot := from+way*clampf(him.distance_to(from)-float(row.near_m),0.0,float(row.stride_m))
+	var foot := from+way*clampf(him.distance_to(from)-float(row.near_m),0.0,maxf(far,float(row.stride_m)))
 	foot.x = clampf(foot.x,-9.0,9.9)
 	foot.z = clampf(foot.z,-7.6,7.6)
 	m.stride_to = foot
 	m.cuts -= 1
 	var h: Dictionary = Ground.of(a).open(sweep,{"at":foot,"dir":way,"cue":"windup"})
+	h.tell = maxf(float(h.tell),from.distance_to(foot)/float(row.stride_mps)+0.35)
 	m.stride_until = a.age+float(h.tell)+0.1
 	m.next_cut = a.age+float(h.tell)+float(sweep.active)+float(row.gap_s)*float(Ground.tier(a).rest_k)
 	a.next_attack = maxf(a.next_attack,float(m.next_cut)+0.4)
@@ -102,8 +103,12 @@ static func _cut(a: Creature) -> void:
 	Life.of(a).now("glass_sweep",float(h.tell))
 	Life.of(a).lash(-way,0.8)
 	if m.cuts == 0:
-		h.when = func(_h: Dictionary) -> void:
-			if is_instance_valid(a) and a.alive:
+		h.when = func(b: Dictionary) -> void:
+			# Only a cut that meets nothing but the floor buries its staff there. One he took is drawn back out of him.
+			if not is_instance_valid(a) or not a.alive:
+				return
+			m.slipped = not Ground.inside(b,a.director.player(),float(Ground.cfg("rules").body_m))
+			if m.slipped:
 				m.stuck_until = a.age+float(row.stuck_s)
 				m.beat_at = float(m.stuck_until)+0.5
 				a.next_attack = maxf(a.next_attack,float(m.stuck_until)+0.3)
@@ -641,8 +646,9 @@ static func _move(a: Creature, dt: float) -> void:
 	elif a.age-m.step_start<float(_cfg.attacks.mirror_step.active_s):
 		target = m.step_to
 		speed = float(_cfg.locomotion.mirror_step.speed_mps)
-	if at.x<0.95 and a.torso.linear_velocity.x<0.0:
-		# A pushed reflection brakes at the seam by impulse. No teleport.
+	var chasing: bool = a.age < float(m.get("stride_until",-1.0)) or stuck(a) or int(m.get("cuts",0)) > 0
+	if not chasing and at.x<0.95 and a.torso.linear_velocity.x<0.0:
+		# A pushed reflection brakes at the seam by impulse. No teleport. Only its chase carries it across.
 		a.kick(Vector3.RIGHT*minf(6.0,0.50-a.torso.linear_velocity.x)*a.total_mass())
 	# Ground movement must never switch off gravity while the preview holds.
 	target.y = 0.0
@@ -655,7 +661,9 @@ static func _choose(a: Creature) -> void:
 	if m.move!="" or a.age<m.cool_until or a.age<m.shiver_until or in_window(a) or _lane(a) or stuck(a) or int(m.get("cuts",0))>0:
 		return
 	var want := 1 if a.age>=m.lone_at else int(_cfg.attacks.reflection.replays)
-	if m.fresh.size()>=want and _available(a,"reflection") and a.age>=m.blind_until and m.volley.is_empty():
+	# Who stands in its cuts gets more of them. It stops to trace his phrase once he has slipped its blade.
+	var slipped: bool = not is_finite(a.next_attack) or m.get("slipped",false)
+	if slipped and m.fresh.size()>=want and _available(a,"reflection") and a.age>=m.blind_until and m.volley.is_empty():
 		if want==1 and a.age-m.fresh[0].at<float(_cfg.boss.enrage.lone_copy_delay_s):
 			return
 		_preview(a)

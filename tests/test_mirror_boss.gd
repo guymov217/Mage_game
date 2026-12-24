@@ -14,6 +14,9 @@ func _open(hard := false) -> CreatureDirector:
 	d.yard.caster.frame_clock = true
 	for i in 4:
 		await get_tree().physics_frame
+	# He has slipped its blade, so it traces his phrase; its chase is held (test_living_bosses).
+	d.active[0].memory.slipped = true
+	d.active[0].memory.beat_at = INF
 	return d
 
 

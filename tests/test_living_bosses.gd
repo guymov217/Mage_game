@@ -251,6 +251,14 @@ func test_mirror_double() -> void:
 	var cut: Dictionary = Ground.of(a).find("glass_sweep")
 	t.check(not cut.is_empty() and Ground.inside(cut,d.player()) or Ground._flat(d.player()).distance_to(cut.at) > float(cut.r1),"the sweep is cut at him")
 	t.check(not d.Boss.Prism.stuck(a),"it is not stuck yet")
+	var away: Vector3 = Ground._flat(cut.at)+(cut.dir as Vector3)*(float(cut.r1)+1.2)+Vector3.UP
+	if Ground._flat(away).length() > 9.0:
+		away = Ground._flat(cut.at)-(cut.dir as Vector3)*2.0+Vector3.UP
+	d.wizard.f.teleport(Ground._flat(cut.at)+(cut.dir as Vector3)*1.5+Vector3.UP)
+	var taken: Dictionary = cut.duplicate()
+	(cut.when as Callable).call(taken)
+	t.check(not d.Boss.Prism.stuck(a),"a cut that lands in him does not hold it")
+	d.wizard.f.teleport(away)
 	await _steps(float(cut.tell)+0.1)
 	t.check(d.Boss.Prism.stuck(a),"the last cut holds its staff")
 	var before := int(m.stage)

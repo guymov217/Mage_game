@@ -1,6 +1,6 @@
 {
   "_about": "How the story's bosses move their fights (docs/bestiary/living_bosses.md): the dangers of the ground, what a boss does between its blows, and how it falls. Metres, seconds, radians, N s. The puzzle of each boss keeps its own files (bestiary/<id>.json).",
-  "rules": {"value": {"tell_floor_s": 0.6, "mercy_s": 0.8, "body_m": 0.12, "sink_s": 0.4, "rise_s": 0.5, "react_s": 0.3, "walk_mps": 2.1, "bleed_most": 1.0, "down_s": 5.0, "piece_m": 0.34, "piece_kg": 0.6, "clear_m": 1.1}, "doc": "living_bosses.md, Death: piece_m is the side of one shard, piece_kg the most it weighs, clear_m how far from the winner the big remains come down. The ground: he who lies is left alone for down_s; bleed_most is the worst bleeding of the trunk in a story boss fight; no tell of the ground is shorter than tell_floor_s; after a ground blow he is left alone for mercy_s, and a boss aims nothing new at him until rise_s after he is on his feet again; body_m widens a danger for his feet; react_s and walk_mps are the man every danger must leave a way out for", "impl": true},
+  "rules": {"value": {"tell_floor_s": 0.6, "mercy_s": 0.8, "body_m": 0.12, "sink_s": 0.4, "rise_s": 0.5, "react_s": 0.3, "walk_mps": 2.1, "bleed_most": 1.0, "down_s": 5.0, "piece_m": 0.34, "piece_kg": 0.6, "blow_piece_m": 0.45, "blow_pieces": 9, "clear_m": 1.1}, "doc": "living_bosses.md, Death: piece_m is the side of one shard, piece_kg the most it weighs, blow_piece_m and blow_pieces the same for what a blow takes off a living boss, clear_m how far from the winner the big remains come down. The ground: he who lies is left alone for down_s; bleed_most is the worst bleeding of the trunk in a story boss fight; no tell of the ground is shorter than tell_floor_s; after a ground blow he is left alone for mercy_s, and a boss aims nothing new at him until rise_s after he is on his feet again; body_m widens a danger for his feet; react_s and walk_mps are the man every danger must leave a way out for", "impl": true},
   "tiers": {"value": {"story": {"tell_k": 1.0, "damage_k": 1.0, "rest_k": 1.0}, "hard": {"tell_k": 0.88, "damage_k": 1.25, "rest_k": 0.75}}, "doc": "living_bosses.md, The levels: the story is the normal level; the Master's trials press harder (shorter tells, never under the floor; harder blows; shorter rests)", "impl": true},
   "life": {"value": {
     "any": {"shift_s": [1.4,2.8], "shift_rad": 0.03, "watch_rad": 0.03, "near_m": 3.0, "hush_rad": 0.03, "coil_rad": 0.07, "sway_rad": 0.02, "sway_hz": 0.3, "stiff": 38.0, "damp": 7.0, "most_rad": 0.22, "bob_m": 0.02, "start_m": 2.4, "start_k": 0.8, "foot": 0.5},
@@ -14,11 +14,11 @@
   }, "doc": "living_bosses.md, Between the blows: how often and how far it shifts its weight, how far it leans after the player (away from him nearer than near_m), draws back while he draws (hush) and before a blow (coil), its slow sway, and how close a spell must pass to make it start", "impl": true},
   "death": {"value": {
     "pot_heart": {"manner": "fell", "light_s": 0.5, "stain": 0.45, "hold_s": 0.6, "breath_rad": 0.05, "push_rad": 0.32, "rest_rad": 1.36, "bounce": 0.16, "pieces": 5, "jar_pieces": 26, "crush": ["canopy"], "crush_k": 0.55},
-    "devouring_cloud": {"manner": "scatter", "light_s": 0.6, "stain": 0.7, "sound": "spell.water.impact", "shed": ["thunderheads"], "shed_share": 0.02, "pieces": 8, "burst": ["f4fbff","9fc4dc","58627a"], "burst_m": 2.2,
+    "devouring_cloud": {"manner": "scatter", "light_s": 0.6, "stain": 0.3, "embers": ["f0e4ff", "c58cff", "8a4ff0", "5a2ba8"], "embers_s": 1.9, "sparks": ["surface_arcs"], "sound": "spell.water.impact", "shed": ["thunderheads"], "shed_share": 0.02, "pieces": 8, "burst": ["f4fbff","9fc4dc","58627a"], "burst_m": 2.2,
       "fall": {
         "thunderheads": {"wait": 0.2, "drop": 0.55, "drag": 0.4, "spin": 0.25, "rest": 0.3, "shrink": 0.12, "shrink_s": 1.9, "sound": "spell.water.impact", "bits": ["7fd0e4","58627a"]},
         "vortex": {"wait": 0.1, "drop": 0.6, "drag": 0.4, "spin": 3.0, "rest": 0.2, "shrink": 0.05, "shrink_s": 1.1},
-        "surface_arcs": {"shrink": 0.01, "shrink_s": 0.35},
+        "surface_arcs": {"wait": 0.2, "drop": 0.55, "drag": 0.4, "spin": 0.25, "rest": 0.3, "shrink": 0.02, "shrink_s": 1.9},
         "bolt": {"wait": 0.75, "drop": 1.0, "spin": 2.2, "rest": 0.35, "bounce": 0.3, "sound": "spell.ice.impact", "bits": ["dff2ff","8fb7e8"]}}},
     "open_tome": {"manner": "scatter", "light_s": 0.5, "stain": 0.35, "sound": "world.column_crack", "shed": ["left_pages","right_pages"], "shed_share": 0.02, "pieces": 6, "burst": ["fbf0cf","e8d49a","8a2f2a"], "burst_m": 1.4,
       "fall": {
@@ -91,16 +91,16 @@
     "first_s": 1.0,
     "rest_s": [0.5, 0.45, 0.4],
     "open_rest_s": 0.6,
-    "cuts": [3, 3, 4],
+    "cuts": [2, 3, 3],
     "near_m": 1.9,
-    "stride_m": 3.4,
+    "stride_m": 3.4, "run_m": 9.0,
     "stride_mps": 5.5,
     "gap_s": 0.28,
     "stuck_s": 3.4,
-    "chase": {"name": "glass_sweep", "aim": "at", "shape": "wedge", "look": "glass", "tell": 1.05, "active": 0.28, "r0": 0.0, "r1": 3.6, "half": 1.15, "J": 17.0, "push": "out", "school": "ice", "sound": "spell.ice.impact"},
+    "chase": {"name": "glass_sweep", "aim": "at", "shape": "wedge", "look": "glass", "tell": 1.35, "active": 0.28, "r0": 0.0, "r1": 3.3, "half": 1.05, "J": 21.0, "push": "out", "school": "ice", "sound": "spell.ice.impact"},
     "shards": {"name": "glass_lines", "aim": "lane", "count": 3, "deg": 26.0, "shape": "lane", "look": "glass", "tell": 1.05, "lock": 0.75, "active": 0.3, "r0": 0.6, "r1": 12.0, "half": 0.65, "J": 14.0, "push": "along", "school": "ice", "sound": "spell.ice.impact"},
     "score": [["chase", "shards"], ["chase", "shards"], ["chase", "shards", "chase"]]
-  }, "doc": "living_bosses.md, Mirror Double. chase: cuts sweeps in a row, gap_s apart; before each it strides up to stride_m to stand near_m from him, so he must give ground; after the last it is stuck for stuck_s and any direct spell cracks it", "impl": true},
+  }, "doc": "living_bosses.md, Mirror Double. chase: cuts sweeps in a row, gap_s apart; before the first it runs up to run_m, before the others it strides up to stride_m, to stand near_m from him, so he must give ground; after the last, if it met only the floor, it is stuck for stuck_s and any direct spell cracks it", "impl": true},
   "forgotten_lecturer": {"value": {
     "first_s": 0.6,
     "rest_s": [0.4, 0.35, 0.3],

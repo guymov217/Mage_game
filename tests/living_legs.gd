@@ -3,6 +3,9 @@ extends RefCounted
 ## a player sees, a third of a second late: the shapes on the floor and where the boss hides its weak place. It knows nothing
 ## of what comes next. Real key events only (campaign_hand._move, Shift).
 const Ground := preload("res://scripts/creatures/boss_ground.gd")
+var react := 0.3           # (the learner is slower: living_bosses.gd)
+var sure := 1.0            # how often he thinks of the dash in time
+var dice := RandomNumberGenerator.new()
 const REACT := 0.3          # how long after a danger opens before he acts on it
 const WAYS := 16
 const EDGE := 9.4           # he keeps this far inside the arena
@@ -92,7 +95,7 @@ func _step() -> void:
 	var g = Ground.of(boss)
 	var seen := []
 	for h: Dictionary in g.list:
-		if h.phase in ["tell","live"] and d.clock-float(h.born) > REACT and (float(h.J) > 0.0 or float(h.slow) > 0.0):
+		if h.phase in ["tell","live"] and d.clock-float(h.born) > react and (float(h.J) > 0.0 or float(h.slow) > 0.0):
 			if h.name == "whale_hunt" and boss.memory.pools.size() == 1 and Ground.eta(h) > float(h.lock)-0.05:
 				continue   # (he wants it under the lid: he waits for its aim to stop)
 			seen.append(h)
@@ -150,8 +153,9 @@ func _step() -> void:
 		for h: Dictionary in seen:
 			if Ground.inside(h,p,0.1) and Ground.eta(h) < 0.32 and h.phase == "tell" and not Ground.inside(h,p+best*2.6,0.2):
 				_dash_at = d.clock
-				dashes += 1
-				host.hit_key(KEY_SHIFT)
+				if dice.randf() < sure:
+					dashes += 1
+					host.hit_key(KEY_SHIFT)
 				break
 		for h: Dictionary in seen:
 			if h.low and h.phase == "live" and Ground.inside(h,p,0.35,0.25) and d.clock-_dash_at > 0.8:
@@ -198,14 +202,14 @@ func _post() -> Vector3:
 				return Ground._flat(boss.memory.fold.safest_side())
 			var turn: Dictionary = Ground.of(boss).find("page_turn")
 			var at := Ground._flat(d.player())
-			if not turn.is_empty() and d.clock-float(turn.born) > REACT:
+			if not turn.is_empty() and d.clock-float(turn.born) > react:
 				return Vector3(at.x,0.0,-signf(turn.at.z)*1.6)
 			return Vector3(clampf(at.x,-4.5,-1.5),0.0,clampf(at.z,-2.4,2.4))
 		"ink_whale":
 			return _bait()
 		"moth_mother":
 			var glare: Dictionary = Ground.of(boss).find("lamp_glare")
-			if not glare.is_empty() and d.clock-float(glare.born) > REACT:
+			if not glare.is_empty() and d.clock-float(glare.born) > react:
 				var best := INF
 				var spot := Vector3.INF
 				for screen in boss.memory.screens:

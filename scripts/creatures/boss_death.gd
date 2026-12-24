@@ -26,6 +26,26 @@ static func has(c: Creature) -> bool:
 	return c.boss and Ground.cfg("death").has(c.cid)
 
 
+## The cells one blow took, cut into lumps no wider than blow_piece_m; the biggest blow_pieces of them, the rest is dust.
+static func lumps(voxels: Array) -> Array:
+	var rules: Dictionary = Ground.cfg("rules")
+	var side := float(rules.blow_piece_m)
+	var box := AABB(voxels[0].p,Vector3.ZERO)
+	for v: Dictionary in voxels:
+		box = box.expand(v.p)
+	if box.get_longest_axis_size() <= side*1.05:
+		return [voxels]
+	var by := {}
+	for v: Dictionary in voxels:
+		var spot := Vector3i((((v.p as Vector3)-box.position)/side).floor())
+		if not by.has(spot):
+			by[spot] = []
+		by[spot].append(v)
+	var out := by.values()
+	out.sort_custom(func(x: Array, y: Array) -> bool: return x.size() > y.size())
+	return out.slice(0,int(rules.blow_pieces))
+
+
 func _init(c: Creature) -> void:
 	a = c
 	row = Ground.cfg("death")[c.cid]
@@ -58,6 +78,8 @@ func step(dt: float) -> void:
 	age += dt
 	_light()
 	call("_"+String(row.manner),dt)
+	if row.has("embers"):
+		_embers()
 
 
 ## Its light flickers twice and is gone. What was lit is dull stone after that.
@@ -68,7 +90,10 @@ func _light() -> void:
 		k *= 1.6 if fmod(age,0.13) < 0.06 else 0.25
 	var stain: Color = STAIN.get(school,Color("26222a"))
 	var soak := clampf((age-out*0.5)/0.6,0.0,1.0)*float(row.stain)
-	for node: MeshInstance3D in a.visual._parts:
+	for i in a.visual._parts.size():
+		var node: MeshInstance3D = a.visual._parts[i]
+		if String(a.visual._names[i]) in row.get("sparks",[]) and age < float(row.embers_s):
+			continue   # (the lightning still crawls on it, in its own light)
 		node.set_instance_shader_parameter("effects",Vector4(0.0,maxf(0.0,1.0-age*9.0),0.0,k if k > 0.0 else -1.0))
 		node.set_instance_shader_parameter("status",Vector4(stain.r,stain.g,stain.b,soak))
 		node.set_instance_shader_parameter("react",Vector4.ZERO)
@@ -144,6 +169,54 @@ func puff(at: Vector3, colours: Array, wide: float, n := 46) -> void:
 		ramp.add_point(float(i)/(colours.size()-1),colours[i])
 	p.color_initial_ramp = ramp
 	p.emitting = true
+
+
+## What it was made of dies out on what is left of it: its own colours glimmer over the body and its shards for embers_s.
+var _glims := []
+func _embers() -> void:
+	if a.director.yard.headless:
+		return
+	if _glims.is_empty():
+		var bearers := [null]
+		for piece in a.get_tree().get_nodes_in_group(a.CHIP_GROUP):
+			if piece is Node3D:
+				bearers.append(piece)
+		for on in bearers:
+			var p := CPUParticles3D.new()
+			(a if on == null else on).add_child(p)
+			p.top_level = on == null
+			p.local_coords = false
+			p.amount = 70 if on == null else 7
+			p.lifetime = 0.7
+			p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+			p.emission_sphere_radius = 1.3 if on == null else 0.2
+			p.direction = Vector3.UP
+			p.spread = 60.0
+			p.initial_velocity_min = 0.2
+			p.initial_velocity_max = 1.1
+			p.gravity = Vector3.UP*0.6
+			p.scale_amount_min = 0.03
+			p.scale_amount_max = 0.075
+			var box := BoxMesh.new()
+			box.size = Vector3.ONE
+			var mat := StandardMaterial3D.new()
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat.vertex_color_use_as_albedo = true
+			box.material = mat
+			p.mesh = box
+			var ramp := Gradient.new()
+			ramp.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
+			ramp.set_color(0,Color(row.embers[0]))
+			ramp.set_color(1,Color(row.embers[row.embers.size()-1]))
+			for i in range(1,row.embers.size()-1):
+				ramp.add_point(float(i)/row.embers.size(),Color(row.embers[i]))
+			p.color_initial_ramp = ramp
+			_glims.append(p)
+	for p in _glims:
+		if is_instance_valid(p):
+			p.emitting = age < float(row.embers_s)
+			if p.top_level and not _loose.is_empty():
+				p.global_position = _loose[0].at
 
 
 # ---------------------------------------------------------------------------------------------------------- the manners

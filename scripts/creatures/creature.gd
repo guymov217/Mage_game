@@ -575,6 +575,13 @@ func lost_fraction() -> float:
 func _release(part: Core, voxels: Array, axis: Vector3, kg: float) -> void:
 	if voxels.is_empty():
 		return
+	if BossDeath.has(self):
+		# What a blow takes off a boss comes down in lumps: one slab of it would hide the fight and lie on the winner.
+		var lumps := BossDeath.lumps(voxels)
+		if lumps.size() > 1:
+			for lump: Array in lumps:
+				_release(part, lump, axis, kg * lump.size() / voxels.size())
+			return
 	var live := get_tree().get_nodes_in_group(CHIP_GROUP)
 	if live.size() >= PIECE_CAP:
 		live[0].remove_from_group(CHIP_GROUP)

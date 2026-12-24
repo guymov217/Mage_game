@@ -21,6 +21,7 @@ func _open(hard := false) -> CreatureDirector:
 	d.yard.caster.human = false
 	d.yard.caster.frame_clock = true
 	await frames(6)
+	d.active[0].memory.beat_at = INF   # (its chase is held: test_living_bosses)
 	t.check(d.yard.name=="MirrorHall" and d.caster.symbols.has("three_arcs") and d.glyph("sound")=="three_arcs",
 			"Sound is in the real chapter's alphabet")
 	return d
