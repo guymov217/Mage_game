@@ -203,8 +203,37 @@ func test_moth_mother() -> void:
 	var lit := Ground._flat(a.pos())+Ground._flat(screen.global_position-a.pos()).rotated(Vector3.UP,0.0)*0.5
 	t.check(not g.sheltered(h,lit),"and none before it")
 	Mother._spent(a,h)
+	t.check(m.gutter_until-a.age <= float(Ground.cfg("moth_mother").caught_s)+0.01,"caught in the open, he sees the flame only dip")
 	Mother._douse(a,false,a.pos())
 	t.eq(m.stage,1,"after the glare the water goes in")
+	await _close(d)
+
+
+## The screen that saves him burns at the first instant of the flash; the rest of the flash must not reach him through it.
+func test_a_burnt_screen_spares_him_the_whole_glare() -> void:
+	var d := await _open("moth_mother")
+	var a := d.active[0]
+	var m := a.memory
+	var Mother := d.Boss.Mother
+	a.next_attack = a.age+99.0
+	m.beat_at = a.age+99.0
+	await _steps(0.2)
+	var g = Ground.of(a)
+	var hurt := [0]
+	g.struck.connect(func(b: Dictionary, _landed: bool) -> void: hurt[0] += int(b.name == "lamp_glare"))
+	for sheltered in [true,false]:
+		var screen: Node3D = m.screens[0]
+		var h: Dictionary = g.open(Ground.cfg("moth_mother").glare,{"at":Ground._flat(a.pos())})
+		h.when = func(b: Dictionary) -> void: Mother._spent(a,b)
+		h.tell = 0.3
+		var spot := Mother.shade_spot(a,h,screen) if sheltered else Ground._flat(a.pos())+Vector3.LEFT*1.5
+		hurt[0] = 0
+		d.wizard.f.teleport(spot+Vector3.UP)
+		t.eq(g.sheltered(h,spot),sheltered,"his place is what the test says")
+		h.spared = false
+		await _steps(0.3+float(h.active)+0.2)
+		t.eq(hurt[0],0 if sheltered else 1,"spared for the whole flash" if sheltered else "caught in the open")
+		t.eq(m.screens.has(screen),not sheltered,"the screen that saved him is gone, no other")
 	await _close(d)
 
 

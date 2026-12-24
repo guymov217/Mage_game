@@ -14,7 +14,14 @@ func _open(hard := false) -> CreatureDirector:
 	d.yard.caster.frame_clock = true
 	for i in 4:
 		await get_tree().physics_frame
+	_low(d.active[0])
 	return d
+
+
+## As after a glare that burnt a screen: her flame is low, until the next douse. That water boils off a full one:
+## test_living_bosses.
+func _low(a: Creature) -> void:
+	a.memory.gutter_until = INF
 
 
 func _close(d: CreatureDirector) -> void:
@@ -25,6 +32,7 @@ func _close(d: CreatureDirector) -> void:
 
 
 func _hit(a: Creature, school: String, serial: int) -> void:
+	_low(a)
 	a.director.impact(a,school,"bolt",1.0,Mother.aim(a),Vector3.RIGHT,"","lantern",serial)
 
 
@@ -141,6 +149,7 @@ func _aim(d: CreatureDirector, p: Vector3) -> void:
 
 
 func _draw(d: CreatureDirector, a: Creature, glyph: String, form := "bolt") -> bool:
+	_low(a)
 	var pen := d.yard.caster
 	var s := StrokeSynth.new(hash(glyph+form) & 0xffff).draw({"symbol":glyph,"ending":form,
 		"noise":0.25,"size":0.25,"events":true,"hz":120,"screen":get_viewport().get_visible_rect().size})

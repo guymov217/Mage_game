@@ -79,14 +79,14 @@
     "rest_s": [0.4, 0.35, 0.3],
     "open_rest_s": 0.6,
     "screens": [3, 3, 2],
-    "gutter_s": 4.4,
+    "gutter_s": 4.4, "caught_s": 1.3,
     "reach_m": 6.5,
     "sites": [[-5.5, 4.4], [-5.5, -4.4], [-1.8, 3.0], [-1.8, -3.0], [-7.8, 0.0], [2.2, 5.4], [2.2, -5.4], [5.8, 3.0], [5.8, -3.0], [-3.6, 6.6], [-3.6, -6.6], [1.6, 0.0]],
-    "glare": {"name": "lamp_glare", "aim": "self", "shape": "disc", "look": "dust", "tell": 2.0, "active": 0.45, "r1": 13.0, "cover": 3.2, "J": 21.0, "push": "out", "school": "fire", "sound": "spell.air.impact"},
+    "glare": {"name": "lamp_glare", "aim": "self", "shape": "disc", "look": "dust", "tell": 2.0, "active": 0.45, "r1": 13.0, "cover": 3.2, "J": 26.0, "push": "out", "school": "fire", "sound": "spell.air.impact"},
     "scales": {"name": "scale_fall", "aim": "hail", "count": 4, "wide_m": 3.0, "gap_s": 0.2, "shape": "disc", "look": "dust", "tell": 1.0, "active": 0.25, "busy_s": 0.3, "r1": 1.0, "J": 13.0, "push": "up", "school": "fire", "sound": "spell.air.impact"},
     "sweep": {"name": "wing_lanes", "aim": "lane", "count": 2, "deg": 34.0, "shape": "lane", "look": "dust", "tell": 1.1, "lock": 0.8, "active": 0.3, "r0": 1.0, "r1": 14.0, "half": 0.75, "J": 14.0, "push": "along", "school": "air", "sound": "spell.air.impact"},
     "score": [["glare", "scales", "scales"], ["glare", "sweep", "scales"], ["glare", "glare", "sweep"]]
-  }, "doc": "living_bosses.md, Moth Mother. glare: the whole hall but what stands behind something, from cover metres up; it empties her lamp for gutter_s, and only then does water reach the wick. screens: how many her moths keep standing in each phase, at the sites; a screen that saved him burns. reach_m: with no cover nearer than this one is let down beside him", "impl": true},
+  }, "doc": "living_bosses.md, Moth Mother. glare: the whole hall but what stands behind something, from cover metres up; it empties her lamp for gutter_s (caught_s when it caught him in the open), and only then does water reach the wick. screens: how many her moths keep standing in each phase, at the sites; a screen that saved him burns. reach_m: with no cover nearer than this one is let down beside him", "impl": true},
   "mirror_double": {"value": {
     "first_s": 1.0,
     "rest_s": [0.5, 0.45, 0.4],

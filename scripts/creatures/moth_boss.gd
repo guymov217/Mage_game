@@ -153,9 +153,11 @@ static func _spent(a: Creature, h: Dictionary) -> void:
 	var m := a.memory
 	var d = a.director
 	var row: Dictionary = Ground.cfg("moth_mother")
-	m.gutter_until = a.age+float(row.gutter_s)
+	# The opening is earned by place: whom the glare caught in the open sees the flame dip and rise again.
+	var low_s := float(row.gutter_s if h.spared else row.caught_s)
+	m.gutter_until = maxf(float(m.gutter_until),a.age+low_s)
 	m.open_until = maxf(float(m.open_until),float(m.gutter_until))
-	Life.of(a).hang(float(row.gutter_s),0.24)
+	Life.of(a).hang(low_s,0.24)
 	d.cue(a,"weakness")
 	var shade: Dictionary = Ground.of(a).behind(h,d.player())
 	if not shade.is_empty() and shade.collider in m.screens:

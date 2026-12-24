@@ -70,7 +70,7 @@ func open(row: Dictionary, where: Dictionary) -> Dictionary:
 	var k := tier(a)
 	var h := {"id":_n,"name":"","shape":"disc","at":_flat(a.pos()),"dir":Vector3.FORWARD,"r0":0.0,"r1":1.0,"half":0.5,"spin":0.0,
 		"tell":0.9,"lock":0.0,"active":0.3,"stay":0.0,"every":0.0,"J":20.0,"push":"up","school":"","look":"root","low":false,
-		"slow":0.0,"hits":1,"wait":0.0,"cover":0.0,"track":Callable(),"when":Callable(),"cue":"","sound":""}
+		"slow":0.0,"hits":1,"wait":0.0,"cover":0.0,"spared":false,"track":Callable(),"when":Callable(),"cue":"","sound":""}
 	h.merge(row,true)
 	h.merge(where,true)
 	h.tell = maxf(float(h.tell)*float(k.tell_k),float(cfg("rules").tell_floor_s))+float(h.wait)
@@ -232,6 +232,8 @@ func _step(h: Dictionary, dt: float) -> void:
 					h.age = 0.0
 					_sound(h)
 					_break_screens(h)
+					# Behind something as it strikes: the whole flash spares him, though what saved him burns in it.
+					h.spared = float(h.cover) > 0.0 and sheltered(h,d.player())
 					if (h.when as Callable).is_valid():
 						(h.when as Callable).call(h)
 		"live":
@@ -273,7 +275,7 @@ func _touch(h: Dictionary) -> void:
 	var p: Vector3 = d.player()
 	if not inside(h,p,float(cfg("rules").body_m)):
 		return
-	if float(h.cover) > 0.0 and sheltered(h,p):
+	if float(h.cover) > 0.0 and (h.spared or sheltered(h,p)):
 		return
 	if h.low and CastBody.stance(d.wizard) == CastContext.AIRBORNE:
 		return

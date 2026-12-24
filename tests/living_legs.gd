@@ -50,6 +50,7 @@ func busy() -> bool:
 func _judge(h: Dictionary) -> void:
 	var wait := float(h.tell)-float(h.lock) if (h.track as Callable).is_valid() else 0.0
 	var until: float = d.clock+wait
+	await host.get_tree().physics_frame   # (what the boss still settles as it opens: a longer warning, a screen let down)
 	while is_instance_valid(d) and d.clock < until and h.phase == "tell":
 		await host.get_tree().physics_frame
 	if not is_instance_valid(d) or d.finished or h.phase != "tell":
@@ -69,6 +70,13 @@ func _judge(h: Dictionary) -> void:
 			if d.projectiles._ray(p+Vector3.UP*0.2,at+Vector3.UP*0.8).is_empty() and not g.threatens(at,Ground.eta(h)+0.1,0.15):
 				best = minf(best,0.2*k)
 				break
+	if float(h.cover) > 0.0:
+		# The way into the shade goes round the screen: to the spot behind it, and half its width more.
+		for screen in boss.memory.get("screens",[]):
+			if is_instance_valid(screen):
+				var spot: Vector3 = d.Boss.Mother.shade_spot(boss,h,screen)
+				if g.sheltered(h,spot):
+					best = minf(best,spot.distance_to(Ground._flat(p))+0.6)
 	var need := best/maxf(0.05,left)
 	worst_need = maxf(worst_need,need)
 	if need > 2.1:
