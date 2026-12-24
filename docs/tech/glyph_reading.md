@@ -109,21 +109,18 @@ duel, captions stop after the 5th clean cast of a combination. This design:
 
 "Off" still shows outcome reasons such as fizzles and refusals, because those report rules, not names.
 
-### D4. The foe's cast name (needs Guy's decision; the default keeps A5.1)
+### D4. The foe's cast name: practice only (Guy's decision, 24 December 2026)
 
-A5.1 says: "Live duel, other wizards' spells: no names. Ever. Reading the glyph is the skill." Guy's read decision makes
-the foe's **glyph** readable at 15% of the screen height. It says nothing about a name.
+The foe's spell name is shown **in practice and nowhere else**, and there is no player setting for it.
 
-This design adds a setting, "Foe's spell names", that is **off by default in every mode**, so A5.1 holds unless Guy
-decides otherwise. When the setting is on:
+- **Shown:** an offline practice fight against a bot (the training dais, a tower rival's lesson, the demo's bout,
+  `--duel-bot`) and the school lab.
+- **Never:** the hub's own duels, chapter duels, the final exam, ranked, tournaments, every networked fight (a private
+  practice room against people too), co-op, rooms of more than two, and any kind of fight nobody listed.
+- One place decides it: `scripts/duel/fight_kind.gd`. A kind that is not in its list hides the name.
+- In the shown fights the name stands small beside the foe's glyph (B7), never on the glyph or on him.
 
-- The foe's spell name shows under his drawn glyph, in the world, in the reader's language (B7).
-- It never shows in ranked, league or cup play.
-- It is on by default in the school lab and training. These are learning places, like the academy, where names
-  already float.
-
-**Question for Guy:** should it also be on by default in hub duels and chapter duels? Answering means flipping one
-default; nothing needs to be rebuilt.
+This replaces A5.1's "no names, ever" for practice only; in a real fight reading the glyph is still the skill.
 
 ---
 
@@ -420,7 +417,7 @@ Today's gaps are in the coverage audit: the probe output's `cast_name_coverage.m
 | 4 | Fizzles have no text | B4 |
 | 5 | One caption line, replaced by any other caption | B5 |
 | 6 | The world label is cleared at the next stroke | B6 |
-| 7 | Foe and bot casts are never named | B7 (behind D4's setting) |
+| 7 | Foe and bot casts are never named | B7 (practice only: D4) |
 | 8 | Co-op shared spell may show the name from before the mix | B8 |
 
 **B1. Setting "Spell names" (off / discoveries / always, default always).**
@@ -491,10 +488,10 @@ Today's gaps are in the coverage audit: the probe output's `cast_name_coverage.m
 - The next cast's label replaces it (`spawn` already clears).
 - `name_label.above_head_m` drops from 0.62 to 0.45 so the label stays in frame in the over-the-shoulder view.
 
-**B7. The foe's cast, when the D4 setting is on.**
+**B7. The foe's cast, in practice (D4).**
 
-- New `FoeNameTag` (a `Label3D`, built like `SpellLabel`):
-  - placed at the bottom edge of the foe's drawn glyph trace;
+- New `foe_name_tag.gd` (a screen label):
+  - placed beside the foe's drawn glyph, on the side away from him, or under both when there is no room;
   - fixed size `name_label.foe_px` (22 px at 900);
   - the foe's school colour, lightened;
   - fades with the trace.
@@ -519,7 +516,7 @@ Today's gaps are in the coverage audit: the probe output's `cast_name_coverage.m
 |---|---|
 | outcomes | "Crumbled", "Mixture", "Backfire", "Unclear ending" |
 | fizzles | "Fizzled", "The line could not be read", "Nothing to repeat", "The charge was lost with the wand", "The charge faded as the round ended" |
-| settings | "Spell names", "Off", "Discoveries", "Always", "Foe's spell names" |
+| settings | "Spell names", "Off", "Discoveries", "Always" |
 
 - Every string goes into `i18n/catalog.json` and all 16 language files in the same change. `test_loc` fails on a gap.
 - Spell names stay built from translated parts (`SpellNames`). Glyphs are never translated, and no Hebrew appears.
@@ -583,7 +580,7 @@ fixed seeds and small n, so the run stays quick.
 | `test_glyph_attractors` | A12: the level-1.0 pair table. Every listed pair below 3%. Every template still reads as its own symbol at clean confidence. |
 | `test_reading_targets` | The acceptance gate (6.3) on a reduced matrix: 17 symbols × 11 endings × 4 strokes at levels 0 and 1.0, seed 7. Under 6 s. |
 | `test_cast_caption` | B1–B5, B8. A duel is driven through each path and the test checks the cast line's text and slot: instant, charged (named at the charge, stays until fire + 1 s), Beam, refused (form named), each of the four fizzle reasons, Echo, mixture, backfire, unclear ending, co-op mix (name after the mix), the guest's notice (the guest's own language). A verdict or refusal never removes the cast line. |
-| `test_foe_name_tag` | B7: off by default in every mode. When on: shown under the trace and never over the head. It never appears in league or cup. It uses the reader's language. |
+| `test_cast_caption` (D4, B7) | Shown in practice and the school lab, hidden in every other kind of fight and in an unlisted one. Clear of the glyph and the foe. The reader's language. |
 
 ### 6.2 Existing suites that must stay green
 
@@ -644,15 +641,14 @@ after each recognition step.
 5. A9 (Nova), A10 (Tether/Orbit parity).
 6. B1–B6 and B8 (own cast always named; two slots; fizzles; refusals) plus every string in 16 languages.
 7. A12 (structure rules from the pair-feature tool), A13 (rotation), A14 (smoothing), A15 (personal templates).
-8. B7 behind the setting (off), once Guy answers D4.
+8. B7, in practice only (Guy answered D4 on 24 December 2026): built with step 6.
 9. The full probe run, the full gate, the clip and critic, then integration. Update `docs/tech/CONTINUE.md`.
 
 Steps 2 and 6 are what Guy will feel first. They can go to an integration build before steps 7 and 8.
 
 ## 8. Open questions for Guy
 
-1. **D4:** should the foe's spell name show under his glyph in hub duels and chapter duels by default? Learning places
-   would have it on by default; ranked, league and cup never.
+1. **D4:** should the foe's spell name show? **Answered: in practice, and nowhere else (Guy, 24 December 2026).**
 2. **A1:** is 0.55 s to start a Ray acceptable with the ring cue, or should it be 0.5 s? **Answered: 0.55 s (Guy,
    24 December 2026).**
 3. **D1 wording in DESIGN:** may "a form read without confidence comes out as a crumble with its reason" go into
@@ -759,3 +755,20 @@ the ring) and `beam_cue` lets go a reaction time (median 0.22 s) after the ring 
   not met: 6 of its 102 clean rings are missed, and the test allows 7.
 - **A10 is cut.** Read at full resolution, Tether, Orbit and Nova are still 5 to 20 points worse than on the network form.
   Nothing in the game reads at full resolution (the option serves the probe), so no player meets it.
+
+### Step 6: the cast is always named (part B), and the foe's in practice (D4)
+
+- **B1:** the setting's three modes work (`OrdanHud.name_mode`, pref `spell_names` in "settings") and "always" is the
+  default. **The row in the settings list is not built**: that list lives in the academy session, which was being rebuilt
+  at the time. Its strings ("Spell names", "Off", "Discoveries", "Always") are translated and wait for it.
+- **B2 to B6 and B8 are as designed.** A lost charge says why through the Caster's `charge_ended`, not through two more
+  `fizzled` reasons, since that signal already told the two apart. B8 needs no new signal: the line follows the event's
+  own name, and a partner's spell joining it renames the line.
+- **The host tells a guest of a charge and of a fizzle** in the same private notice that names his casts, so the guest's
+  line behaves like the host's.
+- **The foe's tag is a screen label, not a `Label3D`,** so that it can be kept clear of both the glyph and the foe whatever
+  the angle. It lives in `test_cast_caption` with the rest.
+- **A hold cut short breaks its ring** (added to A1 at review): a flick held for 60% of `casting.beam_hold_s` or more and let go
+  before the ring closes leaves the ring broken where it was, as full as it got, for `trace.hold_cut_s`. The foe sees it
+  too. A player who does not wait for the ring still gets a Bolt: at level 1.0 a hand that watches the ring gets its Beam
+  94% of the time, one that guesses 74%.

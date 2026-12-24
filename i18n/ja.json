@@ -925,5 +925,18 @@
  "Two Air Bolts • %.1f s": "風の魔弾を2発 • %.1f秒",
  "Or fire an Arcane Bolt at the letter from the white mark.": "白い印から文字に秘術の魔弾を撃ってもよい。",
  "Draw a triangle, a straight line and a small loop. The short cord pushes back for 1 s. Fire melts it.": "三角形から直線を引き、先に小さな輪を描く。縮んだ氷の縄は1秒間押し返す。火で溶ける。",
- "Fire a Bolt when the hands frame the bell.": "鐘の両脇に手が現れたら魔弾を撃とう。"
+ "Fire a Bolt when the hands frame the bell.": "鐘の両脇に手が現れたら魔弾を撃とう。",
+ "Crumbled": "崩壊",
+ "Mixture": "混合",
+ "Backfire": "逆流",
+ "Unclear ending": "締めくくりが不明瞭",
+ "Fizzled": "不発",
+ "The line could not be read": "線を読み取れなかった",
+ "Nothing to repeat": "繰り返す呪文がない",
+ "The charge was lost with the wand": "杖とともに溜めが失われた",
+ "The charge faded as the round ended": "ラウンド終了で溜めが消えた",
+ "Spell names": "呪文名",
+ "Off": "オフ",
+ "Discoveries": "新発見のみ",
+ "Always": "常に表示"
 }

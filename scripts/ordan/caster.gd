@@ -56,7 +56,7 @@ extends Node
 ## Deterministic on the physics clock: the same strokes give the same specs (tests/test_ordan_casting.gd, test_ordan_mana.gd).
 
 signal cast(ev: CastEvent)
-signal fizzled(stroke: Stroke, lock_point: Vector3)
+signal fizzled(stroke: Stroke, lock_point: Vector3, reason: String)   ## nothing came out: "unreadable" | "no_echo" (an Echo with no spell to repeat)
 signal live_read(part: int, reading: Dictionary)
 signal cancelled(stroke: Stroke, info: Dictionary)   ## {reason, mana_lost, focus_cost, estimate: SpellSpec or null}
 signal hands_lost(wizard: Wizard)                     ## both hands gone: he cannot cast, the round is his loss
@@ -335,7 +335,9 @@ func _on_started(_hand: int, _lock: Vector3) -> void:
 	_paused = false
 	_flick = -1
 	pool.begin_draw()
-	SpellLabel.clear(wizard)   # the last spell's name goes as the next stroke begins
+	var named := SpellLabel.over(wizard)
+	if named != null:
+		named.dimmed = true   # (the last spell's name steps back while the next stroke is drawn; the next name replaces it)
 
 
 ## The live reading and the comma's blink, once a frame while drawing.
@@ -453,6 +455,7 @@ static func school_color(id: String) -> Color:
 ## his drawing ("held"), costs nothing.
 func _on_cancelled(s: Stroke, _lock: Vector3) -> void:
 	pool.drawing = false
+	_undim()
 	var reason := input.cancel_reason if input != null else "button"
 	var info := {"reason": reason, "mana_lost": 0.0, "focus_cost": 0.0, "estimate": null, "time": clock}
 	if not FREE_CANCEL.has(reason):   # (a lost wand, a rune's hold, a dash, the round's end drop it: nothing was chosen, no price)
@@ -537,9 +540,16 @@ func _banned_school(spec: SpellSpec, source: RecognitionResult) -> String:
 	return ""
 
 
+func _undim() -> void:
+	var named := SpellLabel.over(wizard)
+	if named != null:
+		named.dimmed = false
+
+
 ## The release: the stroke is one cast.
 func _on_released(s: Stroke, lock: Vector3) -> void:
 	pool.drawing = false
+	_undim()
 	# A short same-hand tap can tie the second end while the line is slack.
 	# Resolve it before recognition, payment and recording of an Echo.
 	if has_meta(&"tether_tap"):
@@ -569,7 +579,9 @@ func _on_released(s: Stroke, lock: Vector3) -> void:
 	pool.sync(ctx)
 	var spec := Grammar.compose(r, ctx)
 	if spec == null:
-		fizzled.emit(s, lock)
+		if input.last_trace != null and is_instance_valid(input.last_trace):
+			input.last_trace.ash(Color.hex((Tuning.i("trace.cancel_hex") << 8) | 0xff), Tuning.f("trace.cancel_energy"))
+		fizzled.emit(s, lock, "no_echo" if r.echo else "unreadable")
 		return
 	var banned := _banned_school(spec, repeated if r.echo else r)
 	unsupported = unsupported and not spec.backfire
@@ -647,7 +659,11 @@ func _go_out(ev: CastEvent) -> void:
 		_raised_wall(ev)
 	if show_placeholder and wizard.get_parent() != null:
 		CastFlash.spawn(wizard.get_parent(), ev.tip, spec.color, spec.size_class, ev.aim_dir, flash_look(spec))
-		SpellLabel.spawn(wizard, ev.name_local, spec.color, language)
+		var named := SpellLabel.over(wizard)
+		if named != null and named.hold and named.text == ev.name_local:
+			named.hold = false   # (named since it was charged)
+		else:
+			SpellLabel.spawn(wizard, ev.name_local, spec.color, language)
 	cast.emit(ev)
 
 
@@ -714,6 +730,9 @@ func drop_charge(how: String) -> void:
 		return
 	var ev := charge.ev
 	_end_charge()
+	var named := SpellLabel.over(wizard)
+	if named != null and named.hold:
+		SpellLabel.clear(wizard)   # (it never left the wand)
 	charge_ended.emit(ev, how)
 
 
@@ -740,6 +759,10 @@ func _charge(ev: CastEvent) -> void:
 		var tr := input.last_trace
 		if tr != null and is_instance_valid(tr):
 			tr.shrink_into(wizard)   # (the glyph shrinks into the tip: DESIGN "הסמל מתכווץ אל הקצה")
+	if show_placeholder and wizard.get_parent() != null:
+		var named := SpellLabel.spawn(wizard, ev.name_local, ev.spec.color, language)
+		if named != null:
+			named.hold = true
 	if show_charge_view and show_placeholder:
 		ch.view = ChargeView.open(self, ch)
 	charged.emit(ev)

@@ -121,12 +121,14 @@ The **fuse ring** (radius 22 px, 12 ticks, 2 px) surrounds whichever reticle is 
 ## A5. Spell names: when, where, how small
 
 The critic was right: a 30 px label at 12 m outshouts the magic, and the foe learns to read text instead of glyphs. Decisions:
-1. **Live duel, other wizards' spells: no names. Ever.** Reading the glyph is the skill.
+1. **Live duel, other wizards' spells: no names. Ever.** Reading the glyph is the skill. **Except in practice**
+   (an offline fight against a bot, the school lab), where the foe's spell name stands small beside his glyph (Guy,
+   24 December 2026: docs/tech/glyph_reading.md D4).
 2. **Live duel, your own spell:** a caption 0.3 s after release (the flash owns the release frame), 20 px at 1080 (Latin), 1.2 s, 15 % above the self cluster, cream ink on a soft scrim. It shows **only** for:
    - a new combination (a book entry: "?" or new), with the school sigil before it (effects polish item 24);
    - a mixture or a backfire (so you learn what came out);
    - the first `hud.name_teach_casts` 5 clean casts of each combination.
-   The setting "Spell names: off / discoveries (default) / always" controls it. "Always" still never shows names over the foe.
+   The setting "Spell names: off / discoveries / always (default)" controls it (docs/tech/glyph_reading.md D3). "Always" still never shows names over the foe.
 3. **The academy** (practice yard, lab, trials, library lessons): names float in the world over your own spell, 26 px, as phase 2 does today but with the fixes of effects polish item 10. This is where names are learned.
 4. **Recordings, the kill cam and the round-end replay:** full names over the traces, with the glyph overlay (DESIGN "חזרות וצפייה", "מצלמת ההריגה מראה את הקסם").
 

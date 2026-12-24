@@ -180,7 +180,7 @@ func test_a_cancel_right_after_the_press_costs_no_mana() -> void:
 	_done(c)
 
 
-func test_one_name_over_his_hat_and_none_while_he_draws_again() -> void:
+func test_one_name_over_his_hat_and_it_steps_back_while_he_draws_again() -> void:
 	var c := _court()
 	await _frames(60)
 	await _cast(c, clean("M"))
@@ -191,12 +191,13 @@ func test_one_name_over_his_hat_and_none_while_he_draws_again() -> void:
 	t.check(ls.size() == 1 and (ls[0] as SpellLabel).text == c.casting.last_event.name_local, "two casts: one name, the last (%d)" % ls.size())
 	await _play(clean("triangle"), MOUSE_BUTTON_LEFT, 0.5)
 	await _frames(1)
-	t.check(_labels(c).is_empty(), "a new stroke takes the last name away")
+	ls = _labels(c)
+	t.check(ls.is_empty() or (ls.size() == 1 and (ls[0] as SpellLabel).dimmed), "the last name steps back while he draws again")
 	await _button(MOUSE_BUTTON_MIDDLE, true)
 	await _button(MOUSE_BUTTON_MIDDLE, false)
 	await _button(MOUSE_BUTTON_LEFT, false)
 	await _frames(2)
-	t.check(_labels(c).is_empty(), "so a cancel shows no spell's name")
+	t.check(_labels(c).all(func(l: Node) -> bool: return (l as SpellLabel).text == c.casting.last_event.name_local), "a cancel shows no new name")
 	_done(c)
 
 

@@ -925,5 +925,18 @@
  "Two Air Bolts • %.1f s": "ศรเวทวายุ 2 ดอก • %.1f วิ",
  "Or fire an Arcane Bolt at the letter from the white mark.": "หรือยืนบนเครื่องหมายสีขาวแล้วยิงศรเวทลี้ลับใส่ตัวอักษร",
  "Draw a triangle, a straight line and a small loop. The short cord pushes back for 1 s. Fire melts it.": "วาดสามเหลี่ยม ลากเส้นตรง แล้ววาดห่วงเล็กที่ปลาย พอเชือกหดสั้นจะผลักกลับนาน 1 วินาที ไฟละลายเชือกได้",
- "Fire a Bolt when the hands frame the bell.": "ยิงศรเวทเมื่อมีมือปรากฏทั้งสองข้างของระฆัง"
+ "Fire a Bolt when the hands frame the bell.": "ยิงศรเวทเมื่อมีมือปรากฏทั้งสองข้างของระฆัง",
+ "Crumbled": "สลาย",
+ "Mixture": "ผสม",
+ "Backfire": "ย้อนกลับ",
+ "Unclear ending": "ท่าจบไม่ชัดเจน",
+ "Fizzled": "ไม่สำเร็จ",
+ "The line could not be read": "อ่านเส้นไม่ออก",
+ "Nothing to repeat": "ไม่มีคาถาให้ทำซ้ำ",
+ "The charge was lost with the wand": "พลังที่สะสมหายไปพร้อมไม้กายสิทธิ์",
+ "The charge faded as the round ended": "พลังที่สะสมจางหายเมื่อจบยก",
+ "Spell names": "ชื่อคาถา",
+ "Off": "ปิด",
+ "Discoveries": "การค้นพบ",
+ "Always": "เสมอ"
 }

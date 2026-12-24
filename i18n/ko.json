@@ -925,5 +925,18 @@
  "Two Air Bolts • %.1f s": "바람 마력탄 두 발 • %.1f초",
  "Or fire an Arcane Bolt at the letter from the white mark.": "흰 표식에서 글자에 비전 마력탄을 쏴도 됩니다.",
  "Draw a triangle, a straight line and a small loop. The short cord pushes back for 1 s. Fire melts it.": "삼각형을 그리고 직선을 뻗어 끝에 작은 고리를 그리세요. 줄이 짧아지면 1초 동안 밀어냅니다. 불로 녹일 수 있습니다.",
- "Fire a Bolt when the hands frame the bell.": "종 양옆에 손이 나타나면 마력탄을 쏘세요."
+ "Fire a Bolt when the hands frame the bell.": "종 양옆에 손이 나타나면 마력탄을 쏘세요.",
+ "Crumbled": "부서짐",
+ "Mixture": "혼합",
+ "Backfire": "역류",
+ "Unclear ending": "불분명한 마무리",
+ "Fizzled": "불발",
+ "The line could not be read": "선을 읽을 수 없었습니다",
+ "Nothing to repeat": "반복할 주문이 없습니다",
+ "The charge was lost with the wand": "지팡이와 함께 충전이 사라졌습니다",
+ "The charge faded as the round ended": "라운드가 끝나 충전이 사라졌습니다",
+ "Spell names": "주문 이름",
+ "Off": "끄기",
+ "Discoveries": "새 발견",
+ "Always": "항상"
 }

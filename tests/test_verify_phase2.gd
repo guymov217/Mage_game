@@ -244,7 +244,7 @@ func test_v_break_attempts() -> void:
 	var cs := c.casting
 	var p := cs.pool
 	var fizz := []
-	cs.fizzled.connect(func(_s: Stroke, _l: Vector3) -> void: fizz.append(1))
+	cs.fizzled.connect(func(_s: Stroke, _l: Vector3, _why: String) -> void: fizz.append(1))
 	# a tap with nothing to repeat: fizzles, nothing paid
 	var m0 := p.mana
 	var n := cs.events.size()

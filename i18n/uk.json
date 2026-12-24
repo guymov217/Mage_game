@@ -925,5 +925,18 @@
  "Two Air Bolts • %.1f s": "Два Списи Повітря • %.1f с",
  "Or fire an Arcane Bolt at the letter from the white mark.": "Або з білої позначки влуч у літеру Списом Таємної магії.",
  "Draw a triangle, a straight line and a small loop. The short cord pushes back for 1 s. Fire melts it.": "Намалюй трикутник, пряму й петельку. Стягнутий трос відштовхує 1 с. Вогонь його розтопить.",
- "Fire a Bolt when the hands frame the bell.": "Метни Спис, коли обабіч дзвона з’являться руки."
+ "Fire a Bolt when the hands frame the bell.": "Метни Спис, коли обабіч дзвона з’являться руки.",
+ "Crumbled": "Розсипалося",
+ "Mixture": "Суміш",
+ "Backfire": "Віддача",
+ "Unclear ending": "Нечітке завершення",
+ "Fizzled": "Не вийшло",
+ "The line could not be read": "Лінію не вдалося прочитати",
+ "Nothing to repeat": "Нічого повторити",
+ "The charge was lost with the wand": "Заряд зник разом із жезлом",
+ "The charge faded as the round ended": "Заряд згас із кінцем раунду",
+ "Spell names": "Назви заклять",
+ "Off": "Вимк.",
+ "Discoveries": "Відкриття",
+ "Always": "Завжди"
 }

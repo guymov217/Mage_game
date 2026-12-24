@@ -925,5 +925,18 @@
  "Two Air Bolts • %.1f s": "Zwei Luftlanzen • %.1f s",
  "Or fire an Arcane Bolt at the letter from the white mark.": "Oder triff den Buchstaben von der weißen Markierung aus mit einer arkanen Lanze.",
  "Draw a triangle, a straight line and a small loop. The short cord pushes back for 1 s. Fire melts it.": "Zeichne ein Dreieck, eine Gerade und eine kleine Schlaufe. Das kurze Seil stößt 1 s lang ab. Feuer schmilzt es.",
- "Fire a Bolt when the hands frame the bell.": "Wirf die Lanze, wenn Hände die Glocke umrahmen."
+ "Fire a Bolt when the hands frame the bell.": "Wirf die Lanze, wenn Hände die Glocke umrahmen.",
+ "Crumbled": "Zerfallen",
+ "Mixture": "Mischung",
+ "Backfire": "Rückschlag",
+ "Unclear ending": "Unklarer Abschluss",
+ "Fizzled": "Verpufft",
+ "The line could not be read": "Die Linie war nicht lesbar",
+ "Nothing to repeat": "Nichts zu wiederholen",
+ "The charge was lost with the wand": "Die Ladung ging mit dem Stab verloren",
+ "The charge faded as the round ended": "Die Ladung verflog mit dem Rundenende",
+ "Spell names": "Zaubernamen",
+ "Off": "Aus",
+ "Discoveries": "Entdeckungen",
+ "Always": "Immer"
 }

@@ -59,8 +59,12 @@ var prompt: Label                      # "Bow (click)"
 var caption_until := -1.0
 var word_until := -1.0
 var foe_until := -1.0
-var caption_kind := ""                 # what the caption says now: "spell", "refused", "final_test", "verdict", "round"
-var _pending_caption := {}             # {text, at}: the spell's caption waits hud.caption_s[0] after the release
+var caption_kind := ""                 # what the caption says now: "refused", "guide", "final_test", "verdict", "round"
+var cast_name: Label                   # the cast line: your own spell's name in its school's colour...
+var cast_note: Label                   # ... and after it what became of it ("Crumbled", "Fizzled  ·  why"), in ink
+var cast_until := -1.0
+var _cast := {}                        # the cast line's spell: {ev, name, note, color, wait (charged, not fired yet)}
+var _pending_caption := {}             # {ev, text, at}: an instant spell's line waits hud.caption_s[0] after the release
 var _seen := {}                        # combinations cast cleanly (SpellLabel.caption_kind)
 var _prev := {}                        # the values each element showed last tick (change detection)
 var _start_t := -1e9                   # the round's start (the dial's scale)
@@ -127,6 +131,9 @@ func bind_duel(m: DuelMatch, slot_ := 0) -> void:
 		caster.cast.connect(_on_cast)
 		if caster.has_signal("refused"):
 			caster.connect("refused", _on_refused)
+		caster.charged.connect(_on_charged)
+		caster.charge_ended.connect(_on_charge_ended)
+		caster.fizzled.connect(func(_s: Stroke, _at: Vector3, why: String) -> void: _fizzle(why))
 	var w := m.wizard(slot_)
 	if w != null and w.f != null:
 		w.f.hit_taken.connect(_on_hit)
@@ -136,12 +143,17 @@ func bind_duel(m: DuelMatch, slot_ := 0) -> void:
 	if m.opts.get("open_arena", false) or m.opts.get("coop", false):
 		m.respawned.connect(_on_respawned)
 	caption = _label("Caption", Tuning.f("hud.caption_px"))
+	cast_name = _label("CastName", Tuning.f("hud.caption_px"))
+	cast_note = _label("CastNote", Tuning.f("hud.caption_px"))
+	for l: Label in [cast_name, cast_note]:
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF   # (one line in every language: test_cast_caption)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	word = _label("Word", Tuning.f("hud.word_px"))
 	foe_label = _label("FoeName", Tuning.f("hud.caption_px"))
 	prompt = _label("BowPrompt", Tuning.f("hud.caption_px"))
 	if m.score.size() > 2 or (m.opts.get("coop", false) and m.score.size() > 1):
 		roster = load("res://scripts/duel/party_roster.gd").attach(self)
-	for l: Label in [caption, word, foe_label, prompt]:
+	for l: Label in [caption, cast_name, cast_note, word, foe_label, prompt]:
 		l.visible = false
 	_on_phase(m.phase, m.round_i)
 
@@ -161,6 +173,7 @@ func _on_respawned(seat: int) -> void:
 		ghost_t[key] = 0.0
 	_prev.clear()
 	_pending_caption.clear()
+	_clear_cast()
 	caption_until = t
 	crescent_t = -1e9
 	for key: String in alpha:
@@ -259,9 +272,18 @@ func _tick_v2(dt: float) -> void:
 	if caption_kind == "guide" and is_instance_valid(caster) and is_instance_valid(caster.input) and caster.input.drawing:
 		caption_until = t
 	if not _pending_caption.is_empty() and t >= float(_pending_caption.at):
-		_show_caption(String(_pending_caption.text), "spell", float((Tuning.arr("hud.caption_s"))[1]))
+		if _pending_caption.get("ev") != null:
+			_name_cast(_pending_caption.ev, false)
 		_pending_caption = {}
 	caption.visible = t < caption_until
+	# a streaming Beam keeps its name while it streams
+	if not _cast.is_empty() and _cast.ev != null and is_instance_valid(caster) and caster.beam_held() and caster.last_event == _cast.ev:
+		cast_until = maxf(cast_until, t + Tuning.f("hud.cast_line_after_beam_s"))
+	# (a partner's spell joined this one after it was named: TeamCast gives it its new name)
+	if not _cast.is_empty() and _cast.ev != null and _cast.name != "" and _cast.name != _cast.ev.name_local:
+		_name_cast(_cast.ev, _cast.wait)
+	cast_name.visible = cast_text() != ""
+	cast_note.visible = cast_name.visible
 	word.visible = t < word_until
 	foe_label.visible = t < foe_until and duel.phase == "bow"
 	prompt.visible = duel.phase == "bow" and not bool(duel.bowed[slot]) and (roster == null or not duel.is_out(slot))
@@ -296,6 +318,7 @@ func _on_phase(p: String, round_i: int) -> void:
 		"bow":
 			_start_t = t
 			_end_t = -1e9
+			_clear_cast()
 			prompt.text = Loc.t("Bow (click)")
 			if duel.opts.get("coop", false):
 				return
@@ -321,6 +344,9 @@ func _on_phase(p: String, round_i: int) -> void:
 ## The verdict the world cannot show: the time-out's (who lost fewer voxels) and a drawn round.
 func _on_round_ended(info: Dictionary) -> void:
 	_end_t = t
+	# (a spell that left in the round's last moment is still named, under the verdict: the two never share a line)
+	if _pending_caption.get("ev") != null:
+		_name_cast(_pending_caption.ev, false)
 	_pending_caption = {}
 	caption_until = t
 	if duel.opts.get("coop", false):
@@ -421,7 +447,7 @@ func guide_bolt(ev: CastEvent, order: String, tip: String) -> void:
 	var px := roundi(Tuning.f("hud.caption_px") * _k())
 	var width := _vs().x * Tuning.f("hud.caption_max_w_frac")
 	_pending_caption.clear()
-	var title := ev.name_local if not SpellLabel.caption_kind(ev, _seen, false).is_empty() else ""
+	var title := ev.name_local if not SpellLabel.caption_kind(ev, _seen, false, name_mode()).is_empty() else ""
 	_show_caption(guide_line(order, title, tip, face, px, width), "guide", caster.charge.duration_s)
 	caster.charge_ended.connect(_end_guide, CONNECT_ONE_SHOT)
 
@@ -444,40 +470,144 @@ func _end_guide(_ev: CastEvent, how: String) -> void:
 		dismiss_guide()
 
 
+# ------------------------------------------------------------------------------------------------ v2: the cast line
+# (docs/tech/glyph_reading.md part B: your own spell is always named, on a line of its own that no notice takes)
+
+## The player's "Spell names" setting: "always" (the default), "discoveries" (new, mixed, backfired and still being
+## learned) or "off" (no names; what went wrong is still said).
+static func name_mode() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var save := tree.root.get_node_or_null("Save") if tree != null else null
+	var prefs: Variant = save.get_value("settings", {}) if save != null else {}
+	var mode: String = str(prefs.get("spell_names", "always")) if prefs is Dictionary else "always"
+	return mode if mode in ["off", "discoveries"] else "always"
+
+
+## What became of a cast that did not come out clean, in the player's language ("" for a clean one).
+static func outcome_note(ev: CastEvent) -> String:
+	if ev == null or ev.spec == null:
+		return ""
+	var q := ev.result.quality if ev.result != null else ev.spec.quality
+	if ev.spec.backfire or q == RecognitionResult.Quality.BACKFIRE:
+		return Loc.t("Backfire")
+	if q == RecognitionResult.Quality.CRUMBLE:
+		return Loc.t("Unclear ending") if ev.result != null and ev.result.unclear & RecognitionResult.UNCLEAR_ENDING else Loc.t("Crumbled")
+	return Loc.t("Mixture") if q == RecognitionResult.Quality.MIXTURE else ""
+
+
+## The line each fizzle says after "Fizzled": the Caster's fizzled reasons, and a charge that ended unfired.
+static func fizzle_line(why: String) -> String:
+	match why:
+		"no_echo": return Loc.t("Nothing to repeat")
+		"wand_lost", "fizzled": return Loc.t("The charge was lost with the wand")
+		"round_end", "dropped": return Loc.t("The charge faded as the round ended")
+	return Loc.t("The line could not be read")
+
+
+## The cast line now: the name and what became of it ("" when none shows).
+func cast_text() -> String:
+	if cast_name == null or t >= cast_until or _cast.is_empty():
+		return ""
+	if caption_kind == "guide" and t < caption_until and _cast.name != "" and caption.text.contains(_cast.name):
+		return ""   # (the guide's own title carries the name)
+	return "  ·  ".join(PackedStringArray([_cast.name, _cast.note])) if _cast.name != "" and _cast.note != "" else String(_cast.name) + String(_cast.note)
+
+
+func _clear_cast() -> void:
+	_cast = {}
+	cast_until = t
+
+
+func _name_cast(ev: CastEvent, wait: bool) -> void:
+	var c := Caster.school_color(ev.school())
+	_set_cast(ev, ev.name_local, outcome_note(ev), c, 1e9 if wait else t + float((Tuning.arr("hud.caption_s"))[1]))
+	_cast.wait = wait
+
+
+func _set_cast(ev: CastEvent, title: String, note: String, c: Color, until: float) -> void:
+	_cast = {"ev": ev, "name": title, "note": note, "wait": false}
+	cast_name.text = title
+	cast_note.text = ("·  " + note) if title != "" and note != "" else note
+	cast_name.add_theme_color_override("font_color", Color(c.lerp(Color(1.0, 0.97, 0.9), 0.45), 1.0))
+	cast_until = until
+	_place_labels()
+
+
+## A charged spell is named at once: its name was fixed at the release, and it stays until it is fired and a moment after.
+func _on_charged(ev: CastEvent) -> void:
+	_pending_caption = {}
+	if SpellLabel.caption_kind(ev, _seen, false, name_mode()) != "" and ev.name_local != "":
+		_name_cast(ev, true)
+	else:
+		_clear_cast()
+
+
+func _on_charge_ended(ev: CastEvent, how: String) -> void:
+	if how in ["fired", "auto"]:
+		if not _cast.is_empty() and _cast.ev == ev:
+			cast_until = t + Tuning.f("hud.cast_line_after_fire_s")
+			_cast.wait = false
+	else:
+		_fizzle(how)
+
+
+func _fizzle(why: String) -> void:
+	_pending_caption = {}
+	_set_cast(null, "", Loc.t("Fizzled") + "  ·  " + fizzle_line(why), ink(), t + Tuning.f("hud.verdict_s"))
+
+
 func _on_cast(ev: CastEvent) -> void:
-	var kind := SpellLabel.caption_kind(ev, _seen)
-	if t < caption_until and caption_kind in ["refused", "final_test", "verdict"] \
-			and is_instance_valid(duel) and duel.opts.get("school_lab", false):
+	var kind := SpellLabel.caption_kind(ev, _seen, true, name_mode())
+	if kind == "" or ev.name_local == "":
 		return
-	if kind != "" and ev.name_local != "":
-		_pending_caption = {"text": ev.name_local, "at": t + float((Tuning.arr("hud.caption_s"))[0])}
+	if not _cast.is_empty() and _cast.ev == ev:
+		_name_cast(ev, true)      # (named at the charge; read again, a partner's spell may have joined it: TeamCast)
+		return
+	_pending_caption = {"ev": ev, "text": ev.name_local, "at": t + float((Tuning.arr("hud.caption_s"))[0])}
 
 
 func _on_refused(ev: CastEvent) -> void:
-	_refusal(ev.get_meta("banned_school", "") if ev != null else "")
+	if ev == null:
+		_refusal("")
+		return
+	_refusal(ev.get_meta("banned_school", ""), refused_form(ev))
 
 
-func _refusal(ban: Variant) -> void:
+## The form a refused cast asked for.
+static func refused_form(ev: CastEvent) -> String:
+	if ev.has_meta(&"unavailable_form"):
+		return str(ev.get_meta(&"unavailable_form"))
+	return ev.spec.form if ev.spec != null else ""
+
+
+func _refusal(ban: Variant, form: Variant = "") -> void:
 	var line := Loc.t("That form has no power in a duel yet.")
 	if ban is String and ban in VfxData.arr("vfx.bolt_schools"):
 		line = Loc.t("%s is banned for this duel.") % Loc.t(ban.capitalize())
+	elif form is String and not Grammar.ending(form).is_empty():
+		line = Loc.t(form.capitalize()) + "  ·  " + line
+	_pending_caption = {}
+	_clear_cast()
 	_show_caption(line, "refused", Tuning.f("hud.verdict_s"))
 
 
 ## A one-shot HUD event for the guest's own spell. Send only naming inputs.
 ## The recipient uses its own language and teaching history, never the host's.
-static func duel_notice(ev: CastEvent, refused := false) -> Dictionary:
+## `charge`: "" a spell that left the wand, "wait" one that waits charged (named at once, like the host's own).
+static func duel_notice(ev: CastEvent, refused := false, charge := "") -> Dictionary:
 	if refused:
 		if ev != null and ev.has_meta("banned_school"):
 			return {"refused": true, "ban": ev.get_meta("banned_school")}
-		return {"refused": true}
+		var form := refused_form(ev) if ev != null else ""
+		return {"refused": true, "form": form} if form != "" else {"refused": true}
 	if ev == null or ev.spec == null:
 		return {}
 	var s := ev.spec
 	var parts: Dictionary = Grammar.extras(s).get("name_parts", {})
 	var quality := ev.result.quality if ev.result != null else s.quality
 	return {"school": s.subject, "payload": s.payload, "form": s.form, "size": s.size_class,
-		"inverse": s.polarity != RecognitionResult.Polarity.NORMAL, "third": parts.get("third", ""),
+		"inverse": s.polarity != RecognitionResult.Polarity.NORMAL, "third": parts.get("third", ""), "charge": charge,
+		"unclear": ev.result.unclear if ev.result != null else 0,
 		"quality": RecognitionResult.Quality.BACKFIRE if s.backfire else quality}
 
 
@@ -485,12 +615,16 @@ func apply_notice(data: Variant) -> void:
 	if not v2 or not data is Dictionary or duel == null or duel.phase not in ["fight", "final_test"]:
 		return
 	if data.get("refused") is bool and data.refused:
-		_refusal(data.get("ban", ""))
+		_refusal(data.get("ban", ""), data.get("form", ""))
+		return
+	if data.get("fizzled") is String:
+		_fizzle(data.fizzled)
 		return
 	for key in ["school", "payload", "form", "third"]:
 		if not data.get(key) is String or data[key].length() > 64:
 			return
-	if not data.get("inverse") is bool or not data.get("size") is int or not data.get("quality") is int:
+	if not data.get("inverse") is bool or not data.get("size") is int or not data.get("quality") is int \
+			or not data.get("unclear", 0) is int or not data.get("charge", "") is String:
 		return
 	if data["size"] not in RecognitionResult.Size.values() or data.quality not in RecognitionResult.Quality.values():
 		return
@@ -512,7 +646,16 @@ func apply_notice(data: Variant) -> void:
 	ev.spec.form = data.form
 	ev.result = RecognitionResult.new()
 	ev.result.quality = data.quality
+	ev.result.unclear = data.get("unclear", 0)
 	ev.name_local = SpellNames.render(parts, caster.language)
+	if data.get("charge", "") == "wait":
+		_on_charged(ev)
+		return
+	if not _cast.is_empty() and _cast.wait and _cast.ev != null and _cast.ev.spec.form == ev.spec.form:
+		_cast.ev = ev   # (the charge he was told of has left the wand)
+		_on_cast(ev)
+		_on_charge_ended(ev, "fired")
+		return
 	_on_cast(ev)
 
 
@@ -555,10 +698,6 @@ func lesson_notice(line: String, life: float, revealed: bool) -> void:
 
 
 func _show_caption(text: String, kind: String, life: float, lesson := false) -> void:
-	# A queued name can also arrive after the alert, even when the
-	# player released the spell before the final test started.
-	if kind in ["final_test", "refused", "verdict"] and is_instance_valid(duel) and duel.opts.get("school_lab", false):
-		_pending_caption.clear()
 	var px := roundi((23.0 if lesson else Tuning.f("hud.caption_px")) * _k())
 	if caption.get_theme_font_size("font_size") != px:
 		caption.add_theme_font_size_override("font_size", px)
@@ -581,13 +720,23 @@ func _place_labels() -> void:
 	var lines := Tuning.f("hud.caption_max_lines")
 	var dial := _dial_centre()
 	var r := Tuning.f("hud.dial_r_px") * k
-	var cap_h := Tuning.f("hud.caption_px") * k * 1.4 * lines
-	if caption_kind in ["spell", "refused", "guide"]:
-		var q := _quill_rect()
+	var line_h := Tuning.f("hud.caption_px") * k * 1.4
+	var cap_h := line_h * lines
+	var q := _quill_rect()
+	# the cast line, and a refusal above it: the two never share a line
+	var cast_at := Vector2(q.position.x, q.position.y - vs.y * Tuning.f("hud.caption_above_frac") - line_h)
+	cast_name.position = cast_at
+	cast_name.size = Vector2(0.0, line_h)
+	cast_name.size = Vector2(cast_name.get_combined_minimum_size().x, line_h)
+	cast_note.position = cast_at + Vector2(cast_name.size.x + (line_h * 0.4 if cast_name.text != "" else 0.0), 0.0)
+	cast_note.size = Vector2(0.0, line_h)
+	if caption_kind in ["refused", "guide"]:
 		# While aiming, both school seals project below the reticle. Keep
 		# the two-line guide between the seals and the self cluster.
-		var gap := 0.09 if caption_kind == "guide" else Tuning.f("hud.caption_above_frac")
-		caption.position = Vector2(q.position.x, q.position.y - vs.y * gap - cap_h)
+		caption.position = Vector2(q.position.x, q.position.y - vs.y * 0.09 - cap_h if caption_kind == "guide" else cast_at.y - cap_h)
+		if caption_kind == "guide" and t < caption_until:   # (a guide too long to carry the name: it stands above)
+			cast_name.position.y = caption.position.y - line_h
+			cast_note.position.y = cast_name.position.y
 		caption.size = Vector2(mw, cap_h)
 		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	else:
@@ -611,7 +760,7 @@ func _place_labels() -> void:
 # ------------------------------------------------------------------------------------------------ v2: what is seen
 
 ## The elements on the screen now (the calm budget, A2 rule 1): "crosshair" (package A's, always), "dial", "quill",
-## "ward", "dash", "crescent", "caption", "word", "foe", "prompt", "roster", "life".
+## "ward", "dash", "crescent", "cast" (your spell's name), "caption", "word", "foe", "prompt", "roster", "life".
 func visible_elements() -> Array:
 	var out := ["crosshair"]
 	if not v2:
@@ -630,6 +779,8 @@ func visible_elements() -> Array:
 			out.append(e)
 	if _crescent_a() > 0.01:
 		out.append("crescent")
+	if cast_text() != "":
+		out.append("cast")
 	for pair: Array in [["caption", caption], ["word", word], ["foe", foe_label], ["prompt", prompt]]:
 		if pair[1] != null and (pair[1] as Label).visible and (pair[1] as Label).text != "":
 			out.append(pair[0])
@@ -664,6 +815,8 @@ func rects() -> Dictionary:
 			if not roster.life_notice().is_empty():
 				out["life"] = roster.life_rect()
 	out["crescent"] = Rect2(_crescent_at() - Vector2(cr, cr) * 0.5, Vector2(cr, cr))
+	if cast_name != null:
+		out["cast"] = cast_name.get_global_rect().merge(cast_note.get_global_rect())
 	for pair: Array in [["caption", caption], ["word", word], ["foe", foe_label], ["prompt", prompt]]:
 		if pair[1] != null:
 			out[pair[0]] = (pair[1] as Label).get_global_rect()

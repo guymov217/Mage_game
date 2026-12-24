@@ -44,7 +44,7 @@ func test_paid_bolt_uses_the_drawn_order_through_aim_and_release() -> void:
 				hud.tick(2.1)
 				t.eq(hud.caption_text(), "", "lesson expires")
 			else:
-				t.check(not line.contains(cs.charge.ev.name_local), "after learning keep just the order and advice")
+				t.check(line.contains(cs.charge.ev.name_local) or hud.cast_text() == cs.charge.ev.name_local, "still named after learning")
 				t.eq(hud._seen.get("water|gravity|bolt"), Tuning.i("hud.name_teach_casts"), "aiming does not count an extra cast")
 				cs.drop_charge("fizzled")
 				t.check(not hud.caption.visible and hud.caption_text().is_empty(), "cancel immediately removes the tip")

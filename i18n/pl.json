@@ -925,5 +925,18 @@
  "Two Air Bolts • %.1f s": "Dwie Włócznie Powietrza • %.1f s",
  "Or fire an Arcane Bolt at the letter from the white mark.": "Albo z białego znaku traf literę Włócznią Magii tajemnej.",
  "Draw a triangle, a straight line and a small loop. The short cord pushes back for 1 s. Fire melts it.": "Narysuj trójkąt, prostą i małą pętlę. Skrócona lina odpycha przez 1 s. Ogień ją topi.",
- "Fire a Bolt when the hands frame the bell.": "Rzuć Włócznią, gdy przy dzwonie pojawią się dłonie."
+ "Fire a Bolt when the hands frame the bell.": "Rzuć Włócznią, gdy przy dzwonie pojawią się dłonie.",
+ "Crumbled": "Rozsypane",
+ "Mixture": "Mieszanka",
+ "Backfire": "Odrzut",
+ "Unclear ending": "Niejasne zakończenie",
+ "Fizzled": "Nieudane",
+ "The line could not be read": "Nie udało się odczytać linii",
+ "Nothing to repeat": "Nie ma czego powtórzyć",
+ "The charge was lost with the wand": "Ładunek przepadł wraz z różdżką",
+ "The charge faded as the round ended": "Ładunek zgasł z końcem rundy",
+ "Spell names": "Nazwy zaklęć",
+ "Off": "Wył.",
+ "Discoveries": "Odkrycia",
+ "Always": "Zawsze"
 }

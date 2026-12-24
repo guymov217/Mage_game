@@ -925,5 +925,18 @@
  "Two Air Bolts • %.1f s": "两支狂风魔箭 • %.1f 秒",
  "Or fire an Arcane Bolt at the letter from the white mark.": "也可站在白色标记上，用奥术魔箭击中字母。",
  "Draw a triangle, a straight line and a small loop. The short cord pushes back for 1 s. Fire melts it.": "画三角形，接一条直线，末端画个小圈。冰索收紧后会推开靠近的目标，持续1秒。火可将其融化。",
- "Fire a Bolt when the hands frame the bell.": "钟的两侧出现手掌时，发射魔箭。"
+ "Fire a Bolt when the hands frame the bell.": "钟的两侧出现手掌时，发射魔箭。",
+ "Crumbled": "崩散",
+ "Mixture": "混合",
+ "Backfire": "反噬",
+ "Unclear ending": "收尾不清",
+ "Fizzled": "失效",
+ "The line could not be read": "笔迹无法辨认",
+ "Nothing to repeat": "没有可重复的法术",
+ "The charge was lost with the wand": "蓄力随魔杖一同失去",
+ "The charge faded as the round ended": "回合结束，蓄力消散",
+ "Spell names": "法术名称",
+ "Off": "关闭",
+ "Discoveries": "新发现",
+ "Always": "始终"
 }
