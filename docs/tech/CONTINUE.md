@@ -1,6 +1,6 @@
 # Ordan · Continue development here
 
-Checkpoint BX, 24 December 2026. `main` is the current game. Each new piece of work has its own branch, which is merged back into `main` and deleted when it works (CLAUDE.md, BRANCHES). Milestones are tags: `bx-2026-12-24`. The old `integration/*` and `game/*` branches were all contained in `main` and are gone; their commits are in its history.
+Checkpoint BX, 24 December 2026. `main` is the current game. Each new piece of work has its own branch, which is merged back into `main` and deleted when it works (CLAUDE.md, BRANCHES). Milestones are tags: `bx-2026-12-24`. The 267 older branches that `main` already contained were deleted; [their names and commits](merged_branches_2026-12-24.txt) are listed, and the commits stay in its history. Eight older branches hold commits `main` does not have and wait for Guy's answer: `docs/handover`, `docs/handover-gpt`, `docs/handover-2026-12-20-c`, `docs/handover-2026-12-20-d`, `backup/maps-library-wip`, `backup/env-courtyard-wip`, `chore/workflow-scripts`, `sound/sfx-voxel`.
 
 ## Recover the working state
 
