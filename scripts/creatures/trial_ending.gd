@@ -103,6 +103,9 @@ func _subject() -> String:
 
 ## The page is written from the fight that was.
 func _begin() -> void:
+	# (a fire that took a moment to finish its work is still his; one that burned on for long is not his last word)
+	if float(d.tally.ago) > float(cfg("credit_s")):
+		d.tally.spec = null
 	var cast: CastEvent = d.last_cast
 	var spec: SpellSpec = d.tally.spec if d.tally.spec != null else (cast.spec if cast != null else null)
 	_school = spec.subject if spec != null else "arcane"

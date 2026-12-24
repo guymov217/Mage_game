@@ -365,7 +365,8 @@ static func size_in(font: Font, text: String, box: Rect2, big: int, least: int) 
 	while px > least and not _whole(font, text, box, px):
 		px -= 1
 	# A little smaller on one row is better than one word left over on a second.
-	for small in range(px, maxi(least, int(px * 0.84)) - 1, -1):
+	# (not on the chapter's leaf: its story has room for two)
+	for small in range(px, maxi(least, int(px * 0.84)) - 1, -1) if box.size.y < 100.0 else []:
 		if font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x <= box.size.x:
 			return small
 	return px

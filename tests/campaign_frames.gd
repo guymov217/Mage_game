@@ -58,7 +58,7 @@ func _ready() -> void:
 		add_child(course)
 		if _env("TRIALS","") != "":
 			# The same creature in the free trials: a boss that does not end a chapter.
-			Save.set_value(Course.KEY,int(Course.ROOMS[beat]))
+			Save.set_value(Course.KEY,Course.route()[Course.ROOMS[beat]])
 			course.start(false,false,-1,"")
 		else:
 			course.start(false,false,-1,Course.PATHS[chapter])
@@ -81,7 +81,12 @@ func _ready() -> void:
 			if d.guide.wait in [TrialGuide.STORY,TrialGuide.LESSON]:
 				await get_tree().process_frame
 				continue
-			var plan: Dictionary = early.next(beat,d,n,d.clock) if beat < 16 else late.next(beat,d,n,d.clock)
+			var plan: Dictionary
+			if _env("TRIALS","") != "" and not d.active.is_empty():
+				await _rest(d,1.5)
+				plan = {"school":"fire","form":"bolt","aim":d.active[0].pos(),"size":0.3}
+			else:
+				plan = early.next(beat,d,n,d.clock) if beat < 16 else late.next(beat,d,n,d.clock)
 			if plan.has("error"):
 				break
 			if d.guide.wait == TrialGuide.CARD:
