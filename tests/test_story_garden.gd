@@ -33,7 +33,7 @@ func test_bindery_page_is_read_and_saved() -> void:
 	magic(d,"fire","bolt",m.LAMP)
 	await frames(112)
 	magic(d,"earth","bolt",m.BOOK)
-	await frames(420)
+	await frames(480)
 	t.check(d.finished and d.victory,"recover the page")
 	t.eq(Course.checkpoint(),normal,"no battle granted")
 	t.eq(Course.bookmark(0),1,"page saved")

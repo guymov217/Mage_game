@@ -30,6 +30,9 @@ func _trace(d: CreatureDirector, beam: bool) -> bool:
 		d.mystery.ask()          # the drawing demonstration belongs to the third hint
 	var plan: Dictionary = d.mystery.lesson()
 	t.check(Coach.single_shock(plan), "the instrument asks for Lightning")
+	if beam:                     # any form answers the rod; the hint itself shows the bolt
+		plan.erase("bolt")
+		plan.beam = true
 	var how := Loc.t("Draw Z. Pause for 0.1 s. Flick up-right, hold for 0.5 s and release.") if beam else Loc.t("Draw Z. Pause at the bottom right for 0.1 s. Flick up-right and release.")
 	t.eq(Coach.controls(plan,false,true,false,false), how, "the displayed instruction follows the nib")
 	var line := Coach.icon_line(GlyphShapes.build(d.glyph("lightning")))
@@ -60,7 +63,7 @@ func _trace(d: CreatureDirector, beam: bool) -> bool:
 
 func test_animated_z_bolt_wakes_the_dial() -> void:
 	var d := await _open("frost")
-	d.mystery.fill = "water"        # the channel is bridged; test_puzzles_early answers the whole room
+	d.mystery.fill = "wet"        # the channel is bridged; test_puzzles_early answers the whole room
 	if await _trace(d, false):
 		t.check(d.caster.charge.ev.spec.name.ends_with("Shock Lance"), "the demonstrated bolt is a Shock Lance")
 		d.caster.fire({"point":d.mystery.ROD})
@@ -72,7 +75,7 @@ func test_animated_z_bolt_wakes_the_dial() -> void:
 
 func test_animated_z_beam_keeps_its_final_hold() -> void:
 	var d := await _open("frost")
-	d.mystery.fill = "water"
+	d.mystery.fill = "wet"
 	await _trace(d, true)
 	done(d.yard)
 	await frames(2)
