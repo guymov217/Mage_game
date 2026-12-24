@@ -38,6 +38,17 @@ func start() -> void:
 	super()
 
 
+## The wand's side, unless furniture stands there: nobody should have to look for his own spell behind a table.
+func _open_side(way: Vector3) -> float:
+	var from := feet_point() + UP * 0.45
+	var side := way.cross(UP)
+	for s: float in [1.0, -1.0]:
+		var out := from + side * s * float(cfg.start_clear_m)
+		if sees(from, out) and sees(out, out + way * float(cfg.start_m) * 1.6):
+			return s
+	return 1.0
+
+
 func release_look() -> Dictionary:
 	if spec.subject == "nature":
 		return {"chunks": [Color("7ed957"), Color("4caf50"), Color("5d4a26"), Color("6f5b30")], "sparks": [Color("ff7a1a"), Color("ffb52e")], "shape": "leaf", "light": Color("9fd65a")}
@@ -59,12 +70,18 @@ func bolt() -> void:
 	if fuse_first:
 		var way := flat_aim()
 		# It breaks out beside his boots on the wand's side, where he and his foe both see it leave.
-		var from := feet_point() + way * float(cfg.start_m) + way.cross(UP) * float(cfg.start_side_m)
-		var base := ground(from)
+		var base := ground(feet_point() + way * float(cfg.start_m) + way.cross(UP) * float(cfg.start_side_m) * _open_side(way))
 		if not base.is_finite():
 			return
 		var i := roots.add(base, -1, _girth())
 		var seek := ev.lock_point if ev.lock_point.distance_to(base) > 1.0 else Vector3.INF
+		# A root cannot see, but it feels a step: a shot along the floor that passes near his boots is a shot at his boots.
+		var prey := foe()
+		if prey != null and seek.is_finite():
+			var boots := Vector3(prey.torso.global_position.x, base.y, prey.torso.global_position.z)
+			boots += (prey.torso.linear_velocity.slide(UP) * boots.distance_to(base) / float(cfg.root_mps)).limit_length(1.2)
+			if Geometry3D.get_closest_point_to_segment(boots, base, Vector3(seek.x, base.y, seek.z)).distance_to(boots) < float(cfg.aim_feel_m):
+				seek = boots
 		var road := PackedVector3Array()
 		if seek.is_finite():
 			var goal := base + (seek - base).slide(UP).limit_length(by_size("reach_m"))
@@ -390,6 +407,9 @@ func _burst_open(p: SolidPieces.Piece, hit: Dictionary) -> void:
 	cue("wildfire_catch", at)
 	var f: Fighter = hit.fighter if hit.body else null
 	var foot := ground(at, 2.6)
+	for back: float in [0.35, 0.8]:       # (a chair rail or a book under the hit: the floor just this side of it will do)
+		if not foot.is_finite():
+			foot = ground(at + ((hit.normal as Vector3).slide(UP) - (hit.dir as Vector3).slide(UP)).normalized() * back, 2.6)
 	var hub := roots.add(foot if foot.is_finite() else at, -1, _girth())
 	var wood: Breakable = Growth.fuel_of(hit.get("collider"))
 	if wood != null:
@@ -421,7 +441,12 @@ func _erupt(top: Vector3, foot: Vector3, hub: int, way: Vector3) -> void:
 		hunt = to.normalized() if to.length() > 0.3 else way
 	for i in n:
 		var d := hunt.rotated(UP, TAU * i / n)
-		var land := ground(foot + d * float(cfg.arch_m) * (0.85 + 0.3 * rng.randf()) + UP * 0.6, 2.0)
+		var reach := float(cfg.arch_m) * (0.85 + 0.3 * rng.randf())
+		var land := Vector3.INF
+		for k: float in [1.0, 1.5, 0.6]:      # (past a fallen chair, not onto it)
+			land = ground(foot + d * reach * k + UP * 0.6, 2.0)
+			if land.is_finite() and absf(land.y - foot.y) < 0.2:
+				break
 		if not land.is_finite():
 			continue
 		var thick := _girth() * (float(cfg.hunt_k) if i == 0 else float(cfg.arch_k))
@@ -439,7 +464,7 @@ func _erupt(top: Vector3, foot: Vector3, hub: int, way: Vector3) -> void:
 			continue
 		if i == 0 and prey != null:
 			var road := roots.route(land, land + hunt * minf(by_size("hunt_m"), (prey.torso.global_position - land).slide(UP).length()), float(cfg.detour_k))
-			roots.arm(last, hunt, by_size("hunt_m"), {"main": true, "shoots": true, "thick": thick * 0.85, "wait": 0.25, "seek": road[0] if not road.is_empty() else prey.torso.global_position, "road": road})
+			roots.arm(last, hunt, by_size("hunt_m"), {"main": true, "shoots": true, "thick": thick * 0.85, "wait": 0.1, "mps": float(cfg.root_mps) * float(cfg.hunt_mps_k), "seek": road[0] if not road.is_empty() else prey.torso.global_position, "road": road})
 		else:
 			roots.arm(last, d, by_size("seed_reach_m"), {"shoots": true, "mps": 7.5, "thick": _girth(), "wait": 0.25})
 	cue("root_burst", top)

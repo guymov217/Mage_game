@@ -3,7 +3,7 @@ extends "res://tests/pair_kit.gd"
 ## player's own camera, every spell drawn, paid and fired, and a foe who keeps walking.
 const SHOTS := {
 	"wildfire": {"arena": "library", "casts": [
-		[["Y", "M"], "bolt", "foe", 3.0], [["M", "Y"], "bolt", "wood", 2.7], [["Y", "M"], "wall", "ahead", 0.3], [["wave"], "bolt", "hedge", 4.8]]},
+		[["Y", "M"], "bolt", "foe", 3.0], [["M", "Y"], "bolt", "wood", 2.7], [["Y", "M"], "wall", "ahead", 0.3], [["wave"], "bolt", "hedge", 4.4]]},
 	"rootline": {"arena": "library", "casts": [[["Y"], "tether", "foe", 3.6], [["Y"], "tether", "foe", 0.9, "burn"], [["M", "Y"], "bolt", "cord", 3.2]]},
 	"lifeline": {"arena": "library", "casts": [[["heart", "C"], "bolt", "foe", 3.0], [["heart", "C"], "bolt", "foe", 2.2, "bolt_away"], [["heart", "C"], "imbue", "table", 2.4], [["heart", "C"], "raise", "near", 3.4]]},
 	"bonesetter": {"arena": "library", "hurt": true, "casts": [[["C", "heart"], "bolt", "foe", 2.4], [["C", "heart"], "imbue", "ahead", 2.6], [["C", "heart"], "wall", "near", 3.0], [["C", "heart"], "beam", "foe", 2.4]]},
@@ -199,7 +199,7 @@ func _spot(where: String, foe: Fighter) -> Vector3:
 		"hedge":
 			for x: Variant in pairs_of(m).casts:
 				if is_instance_valid(x) and x.spec.form == "wall":
-					return x.posts[x.posts.size() * 6 / 10].foot + UP * 1.0
+					return x.posts[x.posts.size() / 2].foot + UP * 1.5
 			return at
 		"cord":
 			var c: Variant = null

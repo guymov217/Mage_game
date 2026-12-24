@@ -9,7 +9,7 @@ const LEAF := [Color("7ed957"), Color("4caf50"), Color("a6e86b")]
 const THORN := Color("e6d9a4")
 const CINDER := [Color("17110f"), Color("221815"), Color("0e0b0a")]
 const EMBER := Color("ff5a14")
-const FLAME := [Color("ffdc86"), Color("ffb52e"), Color("ff7a1a"), Color("dc3c0c"), Color("7a1c0c")]
+const FLAME := [Color("ffcf62"), Color("ffb52e"), Color("ff7a1a"), Color("dc3c0c"), Color("7a1c0c")]
 const DIRT := Color("4b3c2c")
 var growth: Node3D
 var leafy := 1.0
@@ -185,7 +185,7 @@ func _flames() -> void:
 		var lean := Vector3(sin(t * 4.1 + i * 0.55), 0.0, cos(t * 3.4 + i * 0.7)) * 0.16
 		for j in 5:
 			var u := (j + 0.4) / 5.0
-			var sz := (0.19 if not stack else 0.145) * w * strength * (1.0 - u * 0.74)
+			var sz := (0.155 if not stack else 0.14) * w * strength * (1.0 - u * 0.74)
 			var bend := lean * u * u + Vector3(sin(t * 13.0 - u * 5.0 + i), 0.0, cos(t * 11.0 - u * 5.0 + i)) * 0.035 * u
 			if sz > 0.012:
 				out.append(VoxelShape.cube(g.pos[i] + UP * (0.04 + u * tall) + bend, sz, FLAME[clampi(int(u * 3.6 + core + (1.0 - strength) * 1.6 + 0.3 * h(i, j) + (0.0 if j == 0 else 0.35)), 0, 4)], (1.0 if not stack else 0.7) * (1.0 - 0.62 * u)))
