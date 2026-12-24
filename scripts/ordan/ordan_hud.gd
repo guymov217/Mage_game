@@ -600,6 +600,9 @@ func _place_labels() -> void:
 	# Reserve the word's line as soon as the last round is decided. A time
 	# verdict then stays below it from the slow-motion beat to the fade.
 	if caption_kind == "verdict" and (word.visible or (duel != null and duel.decided)):
+		# (a system's CJK and Thai fallback faces make both lines taller than their boxes: raise the pair off the centre box)
+		var over := maxf(0.0, word.size.y + caption.size.y - (vs.y * float(Tuning.arr("hud.centre_box")[0]) - word.position.y))
+		word.position.y = maxf(0.0, word.position.y - over)
 		caption.position.y = word.get_rect().end.y
 	foe_label.size = Vector2(mw * 0.5, cap_h * 0.5)
 	foe_label.position = Vector2(dial.x + r * 1.5, dial.y + r * 1.4)

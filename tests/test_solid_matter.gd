@@ -336,9 +336,12 @@ func test_lodged_pieces_ride_their_part_and_go_with_it_when_severed() -> void:
 		away = away.normalized() if away.length() > 0.01 else AHEAD
 		arm.apply_central_impulse((away * 4.0 + Vector3.UP * 4.5) * arm.mass)
 		await _steps(4)
+	var ground0 := int(sp.stats.ground)
 	t.check(a.state != SolidPieces.LODGED and int(sp.stats.out_knock) >= 1, "a hard knock shook it out (%s)" % a.state_name())
 	await _steps(240)
-	t.check(a.state == SolidPieces.REST and a.pos.y < 0.3, "and it lies on the floor (%s, y %.2f)" % [a.state_name(), a.pos.y])
+	# (or the tumbling forearm came down on it there: a flake wedged against a part is ground to dust, loose.wedged_contacts)
+	var ground_down: bool = a.state == SolidPieces.GONE and int(sp.stats.ground) - ground0 == 1
+	t.check((a.state == SolidPieces.REST or ground_down) and a.pos.y < 0.3, "and it lies on the floor (%s, y %.2f)" % [a.state_name(), a.pos.y])
 	_done(c)
 
 

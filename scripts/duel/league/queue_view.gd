@@ -465,6 +465,8 @@ func show_friends(joined: int, total: int, arena := "lake", teams := false, seat
 	_friends_count = _text("FriendsCount", count, 800, 517, 510, 78, 53, GOLD, true)
 	var tip := _text("ArenaHint", hint, 800, 599, 1340, 75, 25, SOFT)
 	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# (a system's CJK and Thai fallback faces can make the count taller than its box: the tip starts below what it took)
+	tip.position.y = maxf(tip.position.y, _friends_count.get_rect().end.y + 4.0)
 	_button("Leave", Loc.t("Leave") + "    [Esc]", 800, 737, 364, _leave)
 	_focus_first()
 
