@@ -35,6 +35,8 @@ var _end_age := -1.0  # game seconds since the room ended (frame time, so a slow
 var _flash_mesh: SphereMesh
 var _spark_mesh: BoxMesh
 var _pigment: Color
+## Every line painted in the last frame, in order. Tests and probes count the words a player is asked to read.
+var on_screen: PackedStringArray = []
 
 static func strings() -> Dictionary:
 	var lang := SpellNames.current_code()
@@ -165,6 +167,7 @@ func word(s: String) -> String:
 
 
 func _label(s: String, p: Vector2, sz: int, tint: Color = WHITE, width := -1.0) -> void:
+	on_screen.append(s)
 	# Fit long translated school names and notices in their existing bounds.
 	if width > 0.0:
 		var required := _font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
@@ -699,6 +702,7 @@ func result_footer(advance: String) -> String:
 
 
 func _paint() -> void:
+	on_screen.clear()
 	var size := _ui.size
 	var row: Dictionary = d.encounters()[d.room]
 	var top := Vector2(28,26)
@@ -1388,6 +1392,7 @@ func _optional_meter(size: Vector2, note: String, left: float) -> void:
 	var px := 17
 	while px>12 and _font.get_multiline_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,314,px).y>44.0:
 		px -= 1
+	on_screen.append(note)
 	_ui.draw_multiline_string(_font,p+Vector2(7,20),note,HORIZONTAL_ALIGNMENT_LEFT,314,px,2,
 		GOLD if left>0 and left<0.38 else MINT)
 
@@ -2019,6 +2024,7 @@ func _altitude_choices(a: Creature) -> void:
 		var px := 17
 		while px>12 and _font.get_multiline_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,271,px).y>44.0:
 			px -= 1
+		on_screen.append(text)
 		_ui.draw_multiline_string(_font,p+Vector2(49,20),text,HORIZONTAL_ALIGNMENT_LEFT,271,px,2,WHITE)
 		p.y += 50
 
