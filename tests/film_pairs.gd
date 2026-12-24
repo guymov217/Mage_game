@@ -1,16 +1,48 @@
 extends "res://tests/pair_kit.gd"
 ## Films of the unique pairs (main.gd -- --probe film_pairs; PAIR=wildfire). Not in the gate. The offline School Lab, the
 ## player's own camera, every spell drawn, paid and fired, and a foe who keeps walking.
+const LANE_Z := 0.0                 # open floor beside whatever stands in the middle of an arena
+const GAP := 7.6                    # near enough to see a face
+var _side := 1.0
+var close: Camera3D                 # the shot on the victim
 const SHOTS := {
 	"wildfire": {"arena": "library", "casts": [
 		[["Y", "M"], "bolt", "foe", 3.0], [["M", "Y"], "bolt", "wood", 2.7], [["Y", "M"], "wall", "ahead", 0.3], [["wave"], "bolt", "hedge", 5.0]]},
-	"rootline": {"arena": "library", "casts": [[["Y"], "tether", "lead", 3.6], [["Y"], "tether", "lead", 0.9, "burn"], [["M", "Y"], "bolt", "cord", 3.2]]},
-	"lifeline": {"arena": "library", "casts": [[["heart", "C"], "bolt", "lead", 3.0], [["heart", "C"], "bolt", "lead", 2.2, "bolt_away"], [["heart", "C"], "imbue", "table", 2.4], [["heart", "C"], "raise", "near", 3.4]]},
-	"bonesetter": {"arena": "library", "hurt": true, "casts": [[["C", "heart"], "bolt", "lead", 2.4], [["C", "heart"], "imbue", "ahead", 2.6], [["C", "heart"], "wall", "near", 3.0], [["C", "heart"], "beam", "lead", 2.4]]},
-	"prism": {"arena": "library", "casts": [[["plus", "triangle"], "bolt", "now", 2.2], [["plus", "triangle"], "wall", "ahead", 2.6], [["plus", "triangle"], "bolt", "gem", 2.0], [["plus", "triangle"], "raise", "ahead", 3.6]]},
-	"snowblind": {"arena": "library", "casts": [[["triangle", "plus"], "bolt", "head", 3.4], [["triangle", "plus"], "wall", "ahead", 3.0], [["triangle", "plus"], "imbue", "ahead", 2.0]]},
-	"brand": {"arena": "library", "casts": [[["horseshoe", "M"], "bolt", "lead", 3.4], [["horseshoe", "M"], "wall", "ahead", 2.6], [["horseshoe", "M"], "raise", "near", 5.0]]},
-	"splinter": {"arena": "library", "casts": [[["three_arcs", "triangle"], "bolt", "now", 2.6], [["three_arcs", "triangle"], "wall", "ahead", 2.0], [["three_arcs", "triangle"], "bolt", "now", 2.4], [["three_arcs", "triangle"], "raise", "near", 4.6]]},
+	"rootline": {"arena": "greenhouse", "casts": [
+		[["Y"], "tether", "lead", 2.6],
+		[["Y"], "tether", "lead", 2.0, "close"], [["Y"], "tether", "lead", 0.8],
+		[["M", "Y"], "bolt", "cord", 2.8]]},
+	"lifeline": {"arena": "greenhouse", "casts": [
+		[["heart", "C"], "bolt", "lead", 2.6],
+		[["heart", "C"], "bolt", "lead", 2.4, "close", "bolt_away"],
+		[["heart", "C"], "raise", "near", 3.4]]},
+	"bonesetter": {"arena": "bell_market", "hurt": true, "casts": [
+		[["C", "heart"], "bolt", "lead", 2.4],
+		[["C", "heart"], "imbue", "ahead", 2.4],
+		[["C", "heart"], "bolt", "lead", 2.2, "close"],
+		[["C", "heart"], "wall", "near", 2.6]]},
+	"prism": {"arena": "bell_market", "casts": [
+		[["plus", "triangle"], "bolt", "now", 2.0],
+		[["plus", "triangle"], "bolt", "now", 2.2, "close"],
+		[["plus", "triangle"], "wall", "ahead", 1.6],
+		[["plus", "triangle"], "bolt", "gem", 1.8],
+		[["plus", "triangle"], "raise", "ahead", 3.0]]},
+	"snowblind": {"arena": "bell_market", "casts": [
+		[["triangle", "plus"], "bolt", "head", 2.6],
+		[["triangle", "plus"], "bolt", "head", 2.4, "close"],
+		[["triangle", "plus"], "wall", "ahead", 2.8],
+		[["triangle", "plus"], "imbue", "ahead", 1.6]]},
+	"brand": {"arena": "bell_market", "casts": [
+		[["horseshoe", "M"], "bolt", "lead", 2.8],
+		[["horseshoe", "M"], "bolt", "lead", 2.8, "close"],
+		[["horseshoe", "M"], "wall", "ahead", 2.2],
+		[["horseshoe", "M"], "raise", "near", 3.6]]},
+	"splinter": {"arena": "bell_market", "casts": [
+		[["three_arcs", "triangle"], "bolt", "now", 2.4],
+		[["three_arcs", "triangle"], "bolt", "now", 2.2, "close"],
+		[["three_arcs", "triangle"], "wall", "ahead", 1.2],
+		[["three_arcs", "triangle"], "bolt", "now", 2.0],
+		[["three_arcs", "triangle"], "raise", "near", 3.6]]},
 	"wildfire_forms": {"arena": "library", "casts": [
 		[["Y", "M"], "rune", "near", 2.6], [["Y", "M"], "burst", "foe", 2.4], [["Y", "M"], "nova", "ahead", 2.4], [["Y", "M"], "beam", "foe", 2.8],
 		[["M", "Y"], "nova", "ahead", 2.2], [["M", "Y"], "wall", "ahead", 2.8], [["M", "Y"], "raise", "near", 3.0], [["Y", "M"], "raise", "near", 3.6]]},
@@ -64,8 +96,8 @@ func _physics_process(_dt: float) -> void:
 	if is_instance_valid(foe) and is_instance_valid(foe.f) and foe.f.alive:
 		# He paces across the lane and looks at whoever casts at him.
 		var z := foe.f.torso.global_position.z
-		if absf(z) > 1.7:
-			pace = -signf(z)
+		if absf(z - LANE_Z) > 1.5:
+			pace = -signf(z - LANE_Z)
 		m.inputs[1].move_axis = Vector2(-pace * 0.85, 0.0)
 		aim_at(m, m.wizard(0).f.torso.global_position, 1)
 
@@ -103,32 +135,49 @@ func _run() -> void:
 		var arm: VoxelPart = m.wizard(0).f.by_name["forearmL"]
 		arm.fracture = 2
 		arm.fractured = true
-	await Kit.steps(self, 30)
+	for i in 2:
+		m.wizard(i).f.teleport(Vector3((i - 0.5) * GAP, 0.0, LANE_Z + (0.0 if i == 0 else 0.9)), true)
+	close = Camera3D.new()
+	close.fov = 42.0
+	add_child(close)
+	await Kit.steps(self, 40)
 	print("FILM from frame ", _frame)
 	if stills == "":
 		get_viewport().disable_3d = false
 	for row: Array in casts:
+		if close.current:
+			close.current = false
+			m.court.caster.cam.current = true
 		m.casters[0].pool.mana = Tuning.f("mana.max")
 		var foe := m.wizard(1).f
 		await _choose(row[0])
+		var before: int = pairs_of(m).casts.size() if pairs_of(m) != null else 0
 		aim_at(m, foe.torso.global_position)
 		await draw(m.court, pair_stroke(m, row[0], row[1]), m.court.caster.wand_hand())
-		if not check(m.court.caster.charged(), "%s %s drawn" % [row[0], row[1]]):
+		var out: bool = row[1] == "imbue" and pairs_of(m) != null and pairs_of(m).casts.size() > before     # (a Mantle needs no aim)
+		if not check(out or m.court.caster.charged(), "%s %s drawn" % [row[0], row[1]]):
+			var r: RecognitionResult = m.casters[0].ctx.last_result
+			print("FILM read ", r.ending if r != null else "", " ", r.quality if r != null else -1)
 			continue
-		await Kit.steps(self, 24)
-		await _clear_shot(String(row[2]), foe)
-		aim_at(m, _spot(String(row[2]), foe))
-		if row[1] == "beam":
+		if not out:
+			await Kit.steps(self, 24)
+			await _clear_shot(String(row[2]), foe)
+			aim_at(m, _spot(String(row[2]), foe))
+		if out:
+			pass
+		elif row[1] == "beam":
 			m.court.caster.press(m.court.caster.wand_hand())
 			await get_tree().physics_frame
 		else:
 			await tap(m.court, m.court.caster.wand_hand())
 		_since = 0.0
 		_shot += 1
+		if "close" in row:
+			_close_up(foe, true)
 		_due = Array(OS.get_environment("AT").split_floats(",")) if stills != "" else []
 		var n := roundi(float(row[3]) * HZ)
 		for i in n:
-			if row.size() > 4 and row[4] == "bolt_away" and i in range(130, 150):
+			if "bolt_away" in row and i in range(130, 150):
 				# He bolts for the wall.
 				for p: VoxelPart in foe.parts:
 					if is_instance_valid(p) and not p.freeze:
@@ -137,6 +186,11 @@ func _run() -> void:
 				aim_at(m, foe.torso.global_position)
 			elif row[1] == "beam" and i == 200:
 				m.court.caster.unpress(m.court.caster.wand_hand())
+			elif row[1] != "beam" and i >= 8 and i < 44 and not ("still" in row):
+				# He looks a little past his man, so that his own hat does not hide what he has done.
+				m.court.caster.cam.yaw += deg_to_rad(7.0) / 36.0
+			if close.current:
+				_close_up(foe, false)
 			await get_tree().physics_frame
 		var c: Variant = null
 		for x: Variant in pairs_of(m).casts if pairs_of(m) != null else []:
@@ -144,16 +198,28 @@ func _run() -> void:
 				c = x
 				var g: Variant = x.get("roots")
 				print("FILM told ", x.name, " ", x.spec.form, " ", x.told.keys(), " nodes ", g.pos.size() if g != null else 0, " char ", Array(g.state).filter(func(q): return q >= 2).size() if g != null else 0)
-		if OS.get_environment("DBG") != "" and is_instance_valid(c):
-			var g: Variant = c.roots
-			for i in g.pos.size():
-				if g.state[i] != 0 or i % 10 == 0:
-					print("N ", i, " s", g.state[i], " ", (g.pos[i] as Vector3).snapped(Vector3.ONE * 0.01), " links ", g.links[i], " lit ", snappedf(g.lit_at[i], 0.01), " born ", snappedf(g.born[i], 0.01), " front ", g.front.has(i))
-			print("age ", g.age, " mps ", g.cfg.fire_mps, " front ", g.front.size())
 	get_tree().quit()
 
 
 ## The lab reads the two chosen symbols. The film changes books between spells the way the desk does.
+func _close_up(foe: Fighter, cut: bool) -> void:
+	if not is_instance_valid(foe.torso):
+		return
+	var at := foe.torso.global_position
+	var to := (m.wizard(0).f.torso.global_position - at).slide(UP).normalized()
+	if cut:
+		_side = 1.0
+		for x: float in [1.0, -1.0]:
+			var q := PhysicsRayQueryParameters3D.create(at, at + to * 3.0 + to.cross(UP) * 1.9 * x + UP * 0.3, VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE)
+			if m.court.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+				_side = x
+				break
+	var from := at + to * 3.0 + to.cross(UP) * 1.9 * _side + UP * 0.55
+	close.global_position = from if cut else close.global_position.lerp(from, 0.02)
+	close.look_at(at + UP * 0.02)
+	close.current = true
+
+
 func _choose(symbols: Array) -> void:
 	var desk: Variant = m.court.get_node_or_null("SchoolPicker")
 	if desk == null or desk._choices == symbols:
@@ -192,8 +258,8 @@ func _spot(where: String, foe: Fighter) -> Vector3:
 			# A player leads a walking man.
 			return at + (foe.torso.linear_velocity.slide(UP) * 1.1).limit_length(2.0)
 		"gem": return Vector3(lerpf(a.x, at.x, 0.72), 1.05, at.z)
-		"head": return at + UP * 0.25 + (foe.torso.linear_velocity.slide(UP) * 0.55).limit_length(1.2)
-		"lead": return at + (foe.torso.linear_velocity.slide(UP) * 0.7).limit_length(1.3)
+		"head": return at + UP * 0.25 + (foe.torso.linear_velocity.slide(UP) * 0.38).limit_length(0.8)
+		"lead": return at + UP * 0.12 + (foe.torso.linear_velocity.slide(UP) * 0.42).limit_length(0.9)
 		"now": return at    # (light needs no lead)
 		"wood": return Vector3(3.3, 0.7, -1.7)   # (the reading table)
 		"table": return Vector3(-2.2, 0.0, -2.6)

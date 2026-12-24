@@ -207,7 +207,7 @@ func step(dt: float) -> void:
 		q.t = float(q.t) + dt
 		if float(q.t) >= float(q.due):
 			_spray((q.at as Vector3) + UP * 0.08, UP, 2)
-			if int(q.seed) % 3 == 0:
+			if int(q.seed) % 6 == 0:
 				home.scar.mark(q.at, 0.2, "frost")
 			if not told.has("pulse"):
 				note("pulse")
@@ -410,7 +410,7 @@ func _draw_front(out: Array, w: Dictionary) -> void:
 			for y in rows:
 				var v := float(y) / (rows - 1)
 				var lean := (w.dir as Vector3).rotated(UP, a) * 0.16 * v
-				out.append(VoxelShape.cube(foot + lean + UP * (0.08 + tall * v), 0.15 - 0.03 * c, MINT[(c + y) % 3] if y < rows - 1 else Ice.CORE, 1.25 - 0.3 * c))
+				out.append(VoxelShape.cube(foot + lean + UP * (0.08 + tall * v), 0.15 - 0.03 * c, MINT[(c + y) % 3] if y < rows - 1 else Ice.CORE, 0.9 - 0.25 * c))
 
 
 ## A plate and its needles. In its last moments it trembles and whitens.
@@ -424,10 +424,10 @@ func _draw_crust(out: Array, q: Dictionary) -> void:
 		var tall := (0.10 + 0.20 * Ice.rnd(int(q.seed), i)) * grow
 		var p := (q.at as Vector3) + Vector3(cos(a) * s * 1.1 + shake, 0.02, sin(a) * s * 1.1)
 		var c: Color = (Ice.ICE[(i + int(q.seed)) % 4] as Color).lerp(Ice.CORE, near * 0.8)
-		out.append(VoxelShape.cube(p, s, c, 0.2 + 0.9 * near * near, 1.0, 0.9))
+		out.append(VoxelShape.cube(p, s, c, 0.05 + 0.5 * near * near, 1.0, 0.9))
 		if i < 3:
-			out.append(VoxelShape.cube(p + UP * tall * 0.6, s * 0.6, c, 0.3 + near, 1.0, 0.9))
-			out.append(VoxelShape.cube(p + UP * tall, s * 0.36, Ice.CORE, 0.4 + near, 1.0, 0.9))
+			out.append(VoxelShape.cube(p + UP * tall * 0.6, s * 0.6, c, 0.1 + 0.6 * near, 1.0, 0.9))
+			out.append(VoxelShape.cube(p + UP * tall, s * 0.36, Ice.CORE, 0.15 + 0.6 * near, 1.0, 0.9))
 
 
 func _draw_coat(out: Array, f: Fighter, grow: float, near: float) -> void:
@@ -447,10 +447,10 @@ func _draw_coat(out: Array, f: Fighter, grow: float, near: float) -> void:
 			var spike := t.basis * d
 			var s := 0.11 * grow
 			var tint: Color = (Ice.ICE[(i + n) % 4] as Color).lerp(Ice.CORE, near * 0.8)
-			out.append(VoxelShape.cube(c + spike * 0.02 * sin(age * 80.0 + i) * near, s, tint, 0.25 + 1.1 * near * near, 1.0, 0.9))
+			out.append(VoxelShape.cube(c + spike * 0.02 * sin(age * 80.0 + i) * near, s, tint, 0.08 + 0.6 * near * near, 1.0, 0.9))
 			if i % 3 == 0:
-				out.append(VoxelShape.cube(c + spike * 0.10, s * 0.65, Ice.CORE, 0.4 + near, 1.0, 0.9))
-				out.append(VoxelShape.cube(c + spike * 0.17, s * 0.4, MINT[2], 0.6 + near, 1.0, 0.9))
+				out.append(VoxelShape.cube(c + spike * 0.10, s * 0.65, Ice.CORE, 0.15 + 0.6 * near, 1.0, 0.9))
+				out.append(VoxelShape.cube(c + spike * 0.17, s * 0.4, MINT[2], 0.3 + 0.6 * near, 1.0, 0.9))
 
 
 func _draw_pipe(out: Array, s: Dictionary) -> void:

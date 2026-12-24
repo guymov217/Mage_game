@@ -4,7 +4,7 @@ extends Node3D
 const UP := Vector3.UP
 const KINDS := {
 	"char": {"dark": [Color("16100e"), Color("241814"), Color("0d0a09")], "hot": [Color("ff6a14"), Color("c2320c")]},
-	"frost": {"dark": [Color("b6f2ff"), Color("8fd9ee"), Color("dff9ff")], "hot": [Color("eafcff"), Color("eafcff")]},
+	"frost": {"dark": [Color("8fd0e4"), Color("74bcd4"), Color("5fb6d6")], "hot": [Color("eafcff"), Color("eafcff")]},
 	"soil": {"dark": [Color("3a2d1f"), Color("4b3c2c"), Color("2b2118")], "hot": []},
 }
 const SMOKE := [Color("0d0b0c"), Color("141112"), Color("1b1718"), Color("231e20")]
@@ -59,7 +59,7 @@ func smoke(at: Vector3, r: float, secs: float) -> void:
 func _physics_process(dt: float) -> void:
 	age += dt
 	marks = marks.filter(func(m): return age - float(m.t0) < life)
-	plumes = plumes.filter(func(p): return age - float(p.t0) < float(p.life) + 1.6)
+	plumes = plumes.filter(func(p): return age - float(p.t0) < float(p.life) + 1.1)
 
 
 func _process(_dt: float) -> void:
@@ -98,13 +98,13 @@ func _mark(out: Array, m: Dictionary) -> void:
 func _plume(out: Array, p: Dictionary) -> void:
 	var t: float = age - float(p.t0)
 	for i in 7:
-		var phase := h(i, int(p.seed)) + t * 0.62
-		var born := t - fposmod(phase, 1.0) / 0.62
+		var phase := h(i, int(p.seed)) + t * 0.9
+		var born := t - fposmod(phase, 1.0) / 0.9
 		if born < 0.0 or born > float(p.life):
 			continue
 		var u := fposmod(phase, 1.0)
 		var a := i * 2.4 + float(p.seed)
-		var s := float(p.r) * lerpf(0.5, 1.25, u) * (1.0 - pow(u, 5.0))
+		var s := float(p.r) * lerpf(0.55, 1.05, u) * (1.0 - u * u) * (1.0 - 0.6 * smoothstep(0.4, 1.0, t / float(p.life)))
 		var at := (p.at as Vector3) + Vector3(sin(u * 3.0 + a) * 0.22 * u + 0.3 * u * u, 0.12 + 1.9 * u, cos(u * 2.6 + a) * 0.2 * u)
 		out.append(VoxelShape.cube(at, s, SMOKE[clampi(int(u * 3.0) + i % 2, 0, 3)], 0.0))
 		# A clump, not a crate: three smaller blocks sunk into its shoulders.

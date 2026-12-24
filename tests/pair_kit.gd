@@ -64,10 +64,17 @@ func pair_stroke(m: DuelMatch, symbols: Array, ending: String, size := 0.23) -> 
 		"events": true, "hz": HZ, "screen": get_viewport().get_visible_rect().size}
 	if ending != "imbue":
 		return pen.draw(how)
-	var hook := HookPen.new(12)
+	# The hook toward one's own body is the hardest ending to draw: this hand, like a player's, has several tries at it.
 	var cam: Camera3D = m.inputs[0].cam
-	hook.body = cam.unproject_position(m.wizard(0).f.torso.global_position)
-	var st := hook.draw(how)
+	var st: Stroke
+	for hand in 16:
+		var hook := HookPen.new(13 + hand)
+		hook.body = cam.unproject_position(m.wizard(0).f.torso.global_position)
+		st = hook.draw(how)
+		if m.casters[0].recognizer.recognize(st, m.casters[0].read_opts()).ending == "imbue":
+			if hand > 0:
+				print("imbue read on try ", hand + 1, " ", symbols)
+			break
 	return st
 
 

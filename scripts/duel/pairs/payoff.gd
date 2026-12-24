@@ -158,19 +158,19 @@ func _frost() -> void:
 		if not is_instance_valid(p) or p.severed or p.missing:
 			continue
 		var t := p.global_transform.orthonormalized()
-		for i in 14:
+		for i in 26:
 			var id := n * 31 + i
 			if h(id, 9) > left * 1.15:
 				continue
 			var a := TAU * h(id, 1)
 			var d := Vector3(cos(a), 0, sin(a))
-			var y := lerpf(-1.0, 1.0, (i + 0.5) / 14.0)
-			var at := t * (Vector3(d.x * p.half_ext.x, y * p.half_ext.y, d.z * p.half_ext.z) + d * 0.04)
+			var y := lerpf(-1.0, 1.0, (i + 0.5) / 26.0)
+			var at := t * (Vector3(d.x * p.half_ext.x, y * p.half_ext.y, d.z * p.half_ext.z) + d * 0.028)
 			if (at.y - _low) / _tall > reach:
 				continue
-			out.append(VoxelShape.cube(at, 0.095, FROST[id % 4], 0.18, 1.0, 0.9))
-			if h(id, 2) < 0.4:
-				out.append(VoxelShape.cube(at + t.basis * d * 0.07, 0.055, FROST[0], 0.35, 1.0, 0.9))
+			out.append(VoxelShape.cube(at, 0.06 + 0.03 * h(id, 5), FROST[id % 4], 0.18, 1.0, 0.9))
+			if h(id, 2) < 0.3:
+				out.append(VoxelShape.cube(at + t.basis * d * 0.05, 0.04, FROST[0], 0.35, 1.0, 0.9))
 	var boom := 1.0 - age / 0.4
 	if boom > 0.0:
 		for i in 26:
