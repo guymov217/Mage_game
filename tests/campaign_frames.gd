@@ -74,7 +74,7 @@ func _ready() -> void:
 			if d.guide.wait == TrialGuide.CARD:
 				# The first line drawn begins the fight: the glyph of the card, once it has been read.
 				await _rest(d,1.0+TrialGuide.words(" ".join(d._view.on_screen))/3.0)
-				plan = {"school":d.guide.plan.school,"form":"bolt" if d.guide.plan.bolt else "burst","aim":d.active[0].pos(),"size":0.3}
+				plan = {"school":d.guide.plan.school,"form":TrialGuide.key_of(d.guide.plan).get_slice("/",1),"aim":d.active[0].pos(),"size":0.3}
 			await act(d,plan)
 			n += 1
 		while not stopped:

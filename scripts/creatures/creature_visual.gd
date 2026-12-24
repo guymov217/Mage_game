@@ -679,9 +679,12 @@ func animate(a, dt: float) -> void:
 				offset.z = h*along*0.055*(cos(t*3-along*4)-wind+fire*2)
 				if id=="jaw":
 					axis.x = wind*0.5
-				elif id=="tongue":
+				if id in ["head","jaw","tongue"]:
+					# The head that is about to cast rears and swells: warm light alone is lost among the lit books.
+					size *= 1.0+tell_glow("rune_snake_head")*wind
+				if id=="tongue":
 					offset.z += 0.08*sin(t*20)
-				elif id.begins_with("stone"):
+				if id.begins_with("stone"):
 					var link := int(mem.get("link",0))
 					glint *= 2.7 if i==(1 if link==0 else 2+2*link) else 0.65
 			"alchemy_toad":

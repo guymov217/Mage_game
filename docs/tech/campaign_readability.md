@@ -18,9 +18,9 @@ a panel of two lines at the bottom and the key legend. The first attack came bef
 
 | | Tutorial | Every later fight | Puzzle rooms |
 |---|---|---|---|
-| Opening | a card that waits for the player | the name and one line of story, for its reading time | as before |
-| A new glyph | told once, the world stands still | nothing | as before |
-| During the fight | the glyph's name beside the creature until it was cast once | nothing | the task and the glyph together at the bottom |
+| Opening | a card that waits for the player | the name and one line of story, for its reading time | the name and one line of story, the room does not wait |
+| A new glyph | told once, the world stands still | nothing | only what the puzzle's own `lesson()` gives |
+| During the fight | the glyph's name beside the creature until it was cast once | nothing | that lesson and its glyph together at the bottom, nothing when it is empty |
 | Tab, held | the hint, the room is paused | the hint, the room is paused | the hint |
 
 **The tutorial is the first story chapter, the library** (`tutorial_chapters` in `data/creatures/trial_guidance.json`). It has no
@@ -34,13 +34,26 @@ The academy trials outside the story, the Master trials, the side classes and th
 
 ## The rules a line must keep
 
-1. The opening line of a later fight is story. It never says what to cast, where to aim or what to avoid. `STORY` in
-   `trial_view.gd` and the captions of the illustrated corridor (`travel_screen.gd`) follow it.
+1. The opening line of a later fight is story. It never says what to cast, where to aim or what to avoid.
+   `TrialView.story(beat)` gives it (`OPENINGS` where the older `STORY` line was an instruction). The illustrated corridor
+   before the fight shows the same line. It stands low, like a caption, off the boss and the middle of the room.
 2. No text in the fight. If a fight cannot be read without text, the creature or the room is changed, not the HUD.
 3. A boss keeps a row of small lozenges when its body cannot show how far the fight has come. No digits and no words.
-4. When the weak place leaves the screen an edge mark points at it. On the screen there is no mark.
+4. When the weak place leaves the screen, or something solid hides it (`cover_*` in `trial_view.json`), a mark points at it.
+   In plain sight there is no mark.
 5. One line may answer the player's own act: a form that cannot be cast in the academy says so.
 6. The hint is offered in one place: on the defeat page, after `offer_after` defeats in a row in the same fight.
+
+7. The chapter panel, the mouse legend and the key row are gone from every campaign room, puzzles included. Tab has the keys.
+   A puzzle that has its own card (`ask()`) shows its own sign and gets nothing from the trial view before its last hint.
+
+## The room instead of the text
+
+Every later story fight was photographed without text, with a player who only watches, at the first frames of each threat.
+
+| Reads well by itself | Changed here | Still weak |
+|---|---|---|
+| Root Lurker, Heart of the Pot, Devouring Cloud, Open Tome, Mana Leech, Ink Whale (threats), Mother of Moths, Living Bell, Forgotten Lecturer | brighter warnings (`tell_glow`): Mirror Shard, Rune Snake (its head also swells), Star Grain, Lantern Eater, Glyph Moth, Alchemy Toad. A mark over a creature behind a shelf: Star Grain | Rune Snake: a warm light in a warm library, and nothing says which head wants which spell. Mirror Shard: a small pale change at ten metres. Glyph Moth: small and violet on violet. Mirror Double and Wandering Echo: nothing shows that they answer spells until the player casts one. Ink Whale: nothing shows that ice closes a pool |
 
 ## The wait
 

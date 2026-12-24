@@ -1617,9 +1617,8 @@ func _focus() -> Vector3:
 
 
 ## Rounds of a boss that its body cannot show: how many are done and how many there are. (0,0) for everything else.
+## (The Forgotten Lecturer counts his own on the frame of the board.)
 func _rounds() -> Vector2i:
-	if _lecturer():
-		return Vector2i(_lecturer().memory.stage,_lecturer().memory.goal)
 	if _double():
 		return Vector2i(_double().memory.stage,_double().memory.goal)
 	if _mother():

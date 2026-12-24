@@ -67,6 +67,25 @@ func test_no_words_in_the_trials_and_the_master_trials() -> void:
 			await _watch(0,mode,6.0)
 
 
+func test_puzzle_rooms_have_no_panel_no_legend_and_no_key_row() -> void:
+	for beat in [0,4,7,13,23]:
+		var c := _room(beat)
+		var d := c.trial
+		var view := _screen(d)
+		await _step(1.0)
+		await frames(2)
+		t.check(not d.guide.calm(),"puzzle %d never waits" % beat)
+		var page := "\n".join(view.on_screen)
+		t.check(page.contains(Loc.t(View.story(beat))),"puzzle %d opens on its own line" % beat)
+		for old: String in ["LMB",view.word("Academy trials"),view.word("Retry"),Loc.t("Book")]:
+			t.check(not page.contains(old),"puzzle %d without '%s'" % [beat,old])
+		while d.clock < 8.2:
+			await get_tree().physics_frame
+		await frames(2)
+		t.check(not "\n".join(view.on_screen).contains(Loc.t(View.story(beat))),"puzzle %d: the opening fades" % beat)
+		await _close(c)
+
+
 func test_a_creature_behind_a_shelf_gets_the_mark_and_no_words() -> void:
 	# The torn map: both star grains start behind the marked bookcase.
 	var c := _room(14)
