@@ -394,6 +394,7 @@ func _next_round() -> void:
 			load("res://scripts/duel/rector_view.gd").attach(self)
 		if opts.coop and not headless():
 			load("res://scripts/duel/coop_view.gd").attach(self)
+		preload("res://scripts/duel/foe_name_tag.gd").attach(self)
 		if open_rules != null and not headless():
 			load("res://scripts/duel/beast_view.gd").attach(self)
 	clock = 0.0

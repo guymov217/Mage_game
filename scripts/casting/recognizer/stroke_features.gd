@@ -34,6 +34,7 @@ var pause_speed: float = 0.04
 var twitch_frac: float = 0.006
 var pause_rel: float = 0.2
 var _paths: Dictionary = {}    ## path() results by range
+var _pace: float = 0.0         ## the stroke's median moving speed (screen heights per second)
 
 
 func _init(s: Stroke, pause_speed_frac: float = -1.0) -> void:
@@ -97,9 +98,10 @@ func _analyze() -> void:
 	# a slow, careful drawer (accessibility: "מקל על הציור אבל לא מקצר אותו") slows down in every corner: below
 	# casting.pause_speed_px_frac the pen counts as stopped only while that is also slow for THIS stroke (under
 	# casting.pause_speed_rel x its median moving speed), so a 10-second glyph's corners are not commas
+	fast.sort()
+	_pace = float(fast[fast.size() / 2]) if not fast.is_empty() else 0.0
 	if fast.size() >= 10:
-		fast.sort()
-		pause_speed = minf(pause_speed, pause_rel * float(fast[fast.size() / 2]))
+		pause_speed = minf(pause_speed, pause_rel * _pace)
 	for k in n:
 		moving[k] = 1 if v[k] >= pause_speed else 0
 	# a still hand is never perfectly still: a run of "moving" samples that never leaves a tiny box around where the pen
@@ -140,6 +142,89 @@ func _analyze() -> void:
 		else:
 			stops.append({"k0": a3, "k1": b3, "dur": float(b3 - a3 + 2 * WIN) * dt})
 	final_hold += stroke.end_hold()
+	_settle_end()
+
+
+## The hold at the end as a real hand keeps it. A hand told to hold still drifts, trembles and slips; none of that ends
+## the hold. Walking back from the release, these belong to it:
+##   a movement inside casting.hold_box_frac x the height (a tremble, a mouse that settles),
+##   a drift slower than casting.hold_drift_frac_s (and than casting.pause_speed_rel x 2 of this stroke's own pace: a
+##   slow, careful line is not a drift),
+##   one slip: at most casting.hold_slip_frac x the height and casting.hold_slip_max_s long, after a rest of
+##   casting.hold_slip_still_s and before another one or the release (the button's own jerk).
+## Each of them only while it is under half the shortest flick this drawing could have (ending.tail_min_frac x the size
+## of what was drawn before it): a small deliberate flick after a stop stays a flick. Interior stops are not touched.
+func _settle_end() -> void:
+	if last_k < first_k:
+		return
+	var n := p.size()
+	var lim := maxf(pause_speed, minf(Tuning.f("casting.hold_drift_frac_s"), 2.0 * pause_rel * _pace))
+	var still_s := Tuning.f("casting.hold_slip_still_s")
+	var start := last_k + 1       # the first sample of the hold
+	var slipped := false
+	var rest := stroke.end_hold() # how long the pen has rested after sample k
+	var k := n - 1
+	while true:
+		# a rest, backwards
+		var b := k
+		while k > first_k and (moving[k] == 0 or v[k] < lim):
+			k -= 1
+		if k <= first_k:
+			break
+		if k < b:
+			start = mini(start, k + 1)
+			rest += float(b - k + 2 * WIN) * dt
+		# the movement before it
+		var mb := k
+		while k > first_k and moving[k] == 1 and v[k] >= lim:
+			k -= 1
+		if k <= first_k:
+			break
+		var ma := k + 1
+		# the rest before that
+		var j := k
+		while j > first_k and (moving[j] == 0 or v[j] < lim):
+			j -= 1
+		var before := float(k - j + 2 * WIN) * dt
+		var ext := _extent(maxi(ma - 1, 0), mini(mb + 1, n - 1))
+		var dur := float(mb - ma + 1 - 2 * WIN) * dt
+		var most := 0.5 * Tuning.f("ending.tail_min_frac") * _extent(_part_start(j), j)
+		if ext > most:
+			break
+		if ext > Tuning.f("casting.hold_box_frac") * h:
+			if slipped or ext > Tuning.f("casting.hold_slip_frac") * h or dur > Tuning.f("casting.hold_slip_max_s") + 1e-6 \
+					or before < still_s or (mb < n - 1 and rest < still_s):
+				break
+			slipped = true
+		start = mini(start, ma)
+		rest = 0.0
+	if start > last_k or start <= first_k:
+		return
+	last_k = start - 1
+	final_hold = (t[n - 1] - t[start]) + float(WIN) * dt + stroke.end_hold()
+	for q in range(start, n):
+		moving[q] = 0
+	while not stops.is_empty() and int((stops[stops.size() - 1] as Dictionary)["k1"]) >= last_k:
+		stops.pop_back()
+
+
+## Where the part drawn up to sample k starts: after the last stop of a comma's length before it.
+func _part_start(k: int) -> int:
+	var a := first_k
+	for st: Dictionary in stops:
+		if int(st["k1"]) < k and float(st["dur"]) >= Tuning.f("casting.comma_pause_s"):
+			a = int(st["k1"]) + 1
+	return a
+
+
+## The diagonal of the box around samples [a, b], px.
+func _extent(a: int, b: int) -> float:
+	var mn := p[a]
+	var mx := p[a]
+	for q in range(a + 1, b + 1):
+		mn = Vector2(minf(mn.x, p[q].x), minf(mn.y, p[q].y))
+		mx = Vector2(maxf(mx.x, p[q].x), maxf(mx.y, p[q].y))
+	return (mx - mn).length()
 
 
 ## Moving runs that stay inside a box of casting.twitch_max_frac x the height (together with the still sample next to

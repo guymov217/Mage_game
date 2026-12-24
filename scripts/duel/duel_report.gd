@@ -72,7 +72,7 @@ func _phase(phase: String, index: int) -> void:
 		# Connected after DuelSpells.execute, once per fresh court. Counting
 		# charge/release instead would count a dropped orb as a real choice.
 		cs.cast.connect(_cast.bind(index, slot))
-		cs.fizzled.connect(func(_s: Stroke, _p: Vector3): side.fizzled += 1)
+		cs.fizzled.connect(func(_s: Stroke, _p: Vector3, _why: String): side.fizzled += 1)
 		cs.refused.connect(func(_ev: CastEvent): side.refused += 1)
 		cs.cancelled.connect(func(_s: Stroke, _why: Dictionary): side.cancelled += 1)
 

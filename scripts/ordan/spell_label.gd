@@ -6,26 +6,35 @@ extends Label3D
 ## and fading after name_label.show_s. In the world, so the foe reads it too (in his own language on his own screen).
 ## POLICY (docs/style/hud_hub.md A5; docs/tech/duel_core.md package C): "world" (the academy, the trials, the practice yard:
 ## names float over the caster, where names are learned) or "duel" (a live duel: no name in the world over anyone, ever;
-## the caster's own HUD shows a small caption instead, only for a discovery, a mixture, a backfire or the first
-## hud.name_teach_casts clean casts of a combination: caption_kind). DuelMatch sets it for the duel and puts it back.
+## the caster's own HUD names his spell instead, in the same place and size on his screen alone (NameSpot), as his "Spell
+## names" setting says: caption_kind). DuelMatch sets it for
+## the duel and puts it back.
+## A charged spell's name stays while it waits (`hold`), and a name dims while the next stroke is drawn (`dimmed`).
 
 ## "world" | "duel" (see above). The Caster's call (spawn) is the same either way: the policy is decided here.
 static var policy := "world"
+const Spot := preload("res://scripts/ordan/name_spot.gd")
 
 var wizard: Wizard
 var age := 0.0
 var school_color := Color.WHITE
+var hold := false         ## its spell waits charged: the name does not age
+var dimmed := false       ## a stroke is being drawn: the name steps back (name_label.drawing_alpha)
+var _dim := 1.0
+var _input: CasterInput   ## its caster's own pen and camera: on his screen the name keeps clear of his aim and his glyph
+var _side := -1
 
 
 ## `text` over `w`'s head in colour `c` (the font: OrdanFonts.name_font for the player's language). A new name replaces
 ## his earlier one (two names stacked over one hat read as two casts).
-static func spawn(w: Wizard, text: String, c: Color, code: String = "") -> SpellLabel:
+static func spawn(w: Wizard, text: String, c: Color, code: String = "", input: CasterInput = null) -> SpellLabel:
 	clear(w)
 	if policy == "duel":
 		return null   # (a live duel: the HUD's caption, never a name in the world)
 	var l := SpellLabel.new()
 	l.name = "SpellLabel"
 	l.wizard = w
+	l._input = input
 	l.text = text
 	l.school_color = c
 	l.font = OrdanFonts.name_font(code)
@@ -49,13 +58,22 @@ static func spawn(w: Wizard, text: String, c: Color, code: String = "") -> Spell
 	return l
 
 
-## Take `w`'s name off (a new stroke begins: the last spell's name does not hang over the next one).
-static func clear(w: Wizard) -> void:
+## The name over `w` now (null when none).
+static func over(w: Wizard) -> SpellLabel:
 	if w == null or not is_instance_valid(w) or w.get_parent() == null:
-		return
+		return null
 	for n: Node in w.get_parent().get_children():
 		if n is SpellLabel and (n as SpellLabel).wizard == w and not n.is_queued_for_deletion():
-			n.queue_free()
+			return n
+	return null
+
+
+## Take `w`'s name off.
+static func clear(w: Wizard) -> void:
+	var l := over(w)
+	while l != null:
+		l.queue_free()
+		l = over(w)
 
 
 func _anchor() -> Vector3:
@@ -67,14 +85,31 @@ func _anchor() -> Vector3:
 func _place() -> void:
 	var life := maxf(0.1, Tuning.f("name_label.show_s"))
 	var u := clampf(age / life, 0.0, 1.0)
-	global_position = _anchor() + Vector3(0, Tuning.f("name_label.above_head_m") + Tuning.f("name_label.rise_m") * u, 0)
+	var above := Tuning.f("name_label.above_head_m")
+	var rise := Tuning.f("name_label.rise_m") * u
+	global_position = _anchor() + Vector3(0, above + rise, 0)
+	offset = Vector2.ZERO
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam != null and _input != null and is_instance_valid(_input) and _input.cam == cam and not cam.is_position_behind(global_position):
+		var view := get_viewport().get_visible_rect().size
+		var here := cam.unproject_position(global_position)
+		var hat := cam.unproject_position(_anchor() + Vector3(0, above, 0))
+		var k := Tuning.f("name_label.px") * view.y / 900.0 / font_size   # (a font pixel on this screen)
+		var size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size) * k
+		var got := Spot.place(hat, cam.unproject_position(_anchor()), size, view,
+			[Spot.aim_box(view), Spot.glyph_box(cam, _input)] as Array[Rect2], hat.y - here.y, _side)
+		_side = got.side
+		var move: Vector2 = (got.at + size * 0.5 - here) / k
+		offset = Vector2(move.x, -move.y)
 	var fade := clampf((life - age) / maxf(0.01, Tuning.f("name_label.fade_s")), 0.0, 1.0)
-	modulate.a = fade
-	outline_modulate.a = 0.9 * fade
+	modulate.a = fade * _dim
+	outline_modulate.a = 0.9 * fade * _dim
 
 
 func _process(dt: float) -> void:
-	age += dt
+	if not hold:
+		age += dt
+	_dim = move_toward(_dim, Tuning.f("name_label.drawing_alpha") if dimmed else 1.0, dt / maxf(0.01, Tuning.f("name_label.fade_s")))
 	if age >= Tuning.f("name_label.show_s"):
 		queue_free()
 		return
@@ -82,12 +117,15 @@ func _process(dt: float) -> void:
 
 
 ## In a duel, whether the caster's own caption shows for `ev` and why: "backfire", "mixture", "discovery" (the first cast of
-## the combination), "teach" (one of its first hud.name_teach_casts clean casts) or "" (none). `seen`: combination -> clean
-## casts so far. A preview may check the name before release without recording a cast.
-static func caption_kind(ev: CastEvent, seen: Dictionary, record := true) -> String:
+## the combination), "teach" (one of its first hud.name_teach_casts clean casts), "spell" (every other cast, when `mode`
+## is "always") or "" (none). `mode`: the "Spell names" setting, "always" | "discoveries" | "off". `seen`: combination ->
+## clean casts so far. A preview may check the name before release without recording a cast.
+static func caption_kind(ev: CastEvent, seen: Dictionary, record := true, mode := "discoveries") -> String:
 	if ev == null or ev.spec == null:
 		return ""
 	var s := ev.spec
+	if mode == "off":
+		return ""
 	if s.backfire or (ev.result != null and ev.result.quality == RecognitionResult.Quality.BACKFIRE):
 		return "backfire"
 	if ev.result != null and ev.result.quality == RecognitionResult.Quality.MIXTURE:
@@ -98,4 +136,6 @@ static func caption_kind(ev: CastEvent, seen: Dictionary, record := true) -> Str
 		seen[key] = n + 1
 	if n == 0:
 		return "discovery"
-	return "teach" if n < Tuning.i("hud.name_teach_casts") else ""
+	if n < Tuning.i("hud.name_teach_casts"):
+		return "teach"
+	return "spell" if mode == "always" else ""

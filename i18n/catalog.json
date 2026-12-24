@@ -1571,9 +1571,6 @@
  "Aim at the lens and hold the %s mouse button.": [
   "scripts/creatures/trial_view.gd"
  ],
- "Draw, flick up and left, hold for 0.5 s, then release.": [
-  "scripts/creatures/trial_view.gd"
- ],
  "Draw Fire. Pause until the ring fills. Keep holding and draw Water, flick up and left, then release.": [
   "scripts/creatures/trial_view.gd"
  ],
@@ -2508,9 +2505,6 @@
  "Draw Z. Pause at the bottom right for 0.1 s. Flick up-right and release.": [
   "scripts/creatures/trial_view.gd"
  ],
- "Draw Z. Pause for 0.1 s. Flick up-right, hold for 0.5 s and release.": [
-  "scripts/creatures/trial_view.gd"
- ],
  "Dodge the copies. Next time use Bolts from three different schools.": [
   "scripts/creatures/trial_view.gd"
  ],
@@ -3153,5 +3147,50 @@
  ],
  "Lost? Press %s for the map.": [
   "scripts/ordan/hub/academy_porter.gd"
+ ],
+ "Draw, flick up and left, hold until the ring closes, then release.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Draw Z. Pause for 0.1 s. Flick up-right, hold until the ring closes and release.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Crumbled": [
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "Mixture": [
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "Backfire": [
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "Unclear ending": [
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "Fizzled": [
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "The line could not be read": [
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "Nothing to repeat": [
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "The charge was lost with the wand": [
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "The charge faded as the round ended": [
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "Spell names": [
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "Off": [
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "Discoveries": [
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "Always": [
+  "scripts/ordan/ordan_hud.gd"
  ]
 }

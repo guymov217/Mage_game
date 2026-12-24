@@ -132,7 +132,7 @@ class Ledger extends RefCounted:
 			actor.acted.connect(_acted.bind(slot))
 		left.caster.refused.connect(func(_ev: CastEvent) -> void: refused += 1)
 		left.caster.cancelled.connect(_cancelled)
-		left.caster.fizzled.connect(func(_s: Stroke, _p: Vector3) -> void: fizzles += 1)
+		left.caster.fizzled.connect(func(_s: Stroke, _p: Vector3, _why: String) -> void: fizzles += 1)
 		(m.court.get_node("DuelSpells") as DuelSpells).released.connect(_release.bind(m))
 		m.court.solid.contacted.connect(_contact)
 		lab.reacted.connect(_reaction)

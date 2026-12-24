@@ -94,6 +94,7 @@ static func maybe_start(main: Node, args: PackedStringArray) -> bool:
 	opts.open_arena = args.has("--duel-open")
 	opts.party = args.has("--duel-party") or opts.open_arena
 	opts.school_lab = args.has("--school-lab")
+	opts.practice = true   # (FightKind: one bot, offline, straight from the desktop)
 	if opts.open_arena or args.has("--duel-teams") or (opts.party and args.has("--duel-friends")):
 		var count := args.find("--duel-friends")
 		opts.players = 8 if opts.open_arena else 4

@@ -221,10 +221,10 @@ static func controls(plan: Dictionary, swapped: bool, charge_mode: bool, charged
 		return ""
 	if charge_mode and single_shock(plan):
 		if plan.get("beam",false):
-			return Loc.t("Draw Z. Pause for 0.1 s. Flick up-right, hold for 0.5 s and release.")
+			return Loc.t("Draw Z. Pause for 0.1 s. Flick up-right, hold until the ring closes and release.")
 		return Loc.t("Draw Z. Pause at the bottom right for 0.1 s. Flick up-right and release.")
 	if plan.get("beam",false):
-		return Loc.t("Draw, flick up and left, hold for 0.5 s, then release.")
+		return Loc.t("Draw, flick up and left, hold until the ring closes, then release.")
 	if plan.get("combo",false):
 		if plan.has("payload") and (plan.school != "fire" or plan.payload != "water"):
 			return Loc.t("Draw %s. Hold until the ring fills. Draw %s, flick up and left, then release.") % [Loc.t(String(plan.school).capitalize()),Loc.t(String(plan.payload).capitalize())]
@@ -495,7 +495,7 @@ func _trace(line: PackedVector2Array, tint: Color, bolt: bool, second := false) 
 const SHOCK_STOP := 1.40
 const SHOCK_FLICK := 1.50
 const SHOCK_TIP := 1.64
-const SHOCK_HOLD := 0.50
+const SHOCK_HOLD := 0.75
 
 
 static func single_shock(plan: Dictionary) -> bool:
@@ -833,7 +833,7 @@ func _paint() -> void:
 			note = ""
 		if course and not is_instance_valid(d.held) and not d.has_effect("silence"):
 			var ci: CasterInput = d.yard.caster
-			if _lesson.get("combo",false) or _lesson.get("beam",false):
+			if _lesson.get("combo",false):   # (a Beam's hold has its own ring at the pen: RuneCrosshair.hold)
 				_live_pause(ci)
 			how = controls(_lesson, ci.swap_buttons, d.caster.draw_then_aim, ci.charged(), d.warded())
 			if _lesson.get("imbue",false) and d.activity=="loom":

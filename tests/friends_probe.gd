@@ -235,7 +235,7 @@ func _physics_process(_dt: float) -> void:
 		if server and observed == 1:
 			for cs: Caster in m.casters:
 				cs.cast.connect(_cast)
-				cs.fizzled.connect(func(st: Stroke, _p: Vector3): print("FIZZLE ",cs.wizard.slot," ",st.size()," ",st.duration()))
+				cs.fizzled.connect(func(st: Stroke, _p: Vector3, _why: String): print("FIZZLE ",cs.wizard.slot," ",st.size()," ",st.duration()))
 				cs.charged.connect(func(ev: CastEvent): print("CHARGE ",ev.slot," ",ev.spec.form," ",ev.stroke.duration()))
 				cs.cancelled.connect(func(_st: Stroke, info: Dictionary): print("CANCEL ",cs.wizard.slot," ",info.reason))
 				cs.refused.connect(func(ev: CastEvent): print("REFUSED ",ev.slot," ",ev.spec.form))
