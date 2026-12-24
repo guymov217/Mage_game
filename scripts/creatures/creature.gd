@@ -45,6 +45,8 @@ var visual: Node3D
 var extent := Vector3.ONE
 var telegraph := 0.0
 var next_attack := 0.0
+var still := false      # the room stands still for a reader (TrialGuide): it breathes and does nothing else
+var idle_s := 0.0       # how long it has stood still so far, for its breathing only (never its age: nothing expires meanwhile)
 var _last_removed: Array = []
 var _collapsed := false
 var _whole_cells := 0
@@ -901,6 +903,8 @@ func _physics_process(dt: float) -> void:
 	if _collapsed:
 		death_age += dt
 		_sync_remains()
+		return
+	if still:
 		return
 	if rx != null:
 		rx.tick(dt)

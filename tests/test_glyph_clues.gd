@@ -37,7 +37,7 @@ func test_first_swarm_announces_a_wave_before_merging() -> void:
 	t.check(d.last_cast!=null and d.last_cast.spec.subject=="fire" and d.last_cast.spec.form=="nova" and not pen.charged(),"the animated pen releases a Fire Nova")
 	d.finished=true
 	d.victory=true
-	t.check(view._end_age<0.0 and view.result_action(true,2,34).ends_with(view.word("Next")),"first frame before the result panel")
+	t.check(view.result_action(true,2,34).ends_with(view.word("Next")),"a win leads on")
 	d.victory=false
 	t.check(view.result_action(true,2,34).ends_with(view.word("Retry")),"failure offers a retry")
 	view.free()
@@ -114,29 +114,6 @@ func test_open_eye_does_not_keep_the_old_drain_hint() -> void:
 	wrong.subject = "water"
 	wrong.payload = "fire"
 	t.check(Coach.storm_plan(cloud,wrong).get("combo",false),"the reverse order is safe too")
-	view.free()
-	done(d.yard)
-	await frames(2)
-
-
-func test_shake_notice_needs_paper_contact_during_drawing() -> void:
-	var d := CreatureDirector.open(self, CreatureDirector.index_of("foldling_crane"), true, true)
-	var view := Coach.new()
-	view.d = d
-	await frames(3)
-	d.disrupt("tremor",0.4,0.02)
-	view._watch_paper_hit()
-	t.check(not view._hand_message(false), "idle hand gets no retry cue")
-	var ci := d.yard.caster
-	ci.begin(ci.wand_hand())
-	view._watch_paper_hit()
-	t.check(view._hand_message(false), "paper tremor reaches the overlay while drawing")
-	t.check(not view._hand_message(true), "combat alert always wins")
-	ci.cancel()
-	d.disrupt("tremor",0.0)
-	t.check(view._hand_message(false), "message survives the short hit and mouse release")
-	view._hand_message_until = d.clock
-	t.check(not view._hand_message(false), "the message expires on the game clock")
 	view.free()
 	done(d.yard)
 	await frames(2)

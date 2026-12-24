@@ -3192,5 +3192,74 @@
  ],
  "Always": [
   "scripts/ordan/ordan_hud.gd"
+ ],
+ "Ink drops hop closer and melt together into a big one.": [
+  "scripts/creatures/trial_guide.gd"
+ ],
+ "The paper bird circles, then dives at your wand arm.": [
+  "scripts/creatures/trial_guide.gd"
+ ],
+ "Start drawing when you are ready.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Hold for a hint": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Under the ink, something enormous is singing.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "The ink is alive, and the moth is hungry.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "The Mother of Moths stole the last lamp.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "The hall remembers every spell.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "The toad swallowed the missing hour.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Your reflection has learned to hold a wand.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Every time the bell rings, a word goes missing.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "The storm is repeating our spells.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Fire had the last word.": [
+  "scripts/creatures/trial_ending.gd"
+ ],
+ "The water carried it away.": [
+  "scripts/creatures/trial_ending.gd"
+ ],
+ "A stone settled it.": [
+  "scripts/creatures/trial_ending.gd"
+ ],
+ "The wind took what was left.": [
+  "scripts/creatures/trial_ending.gd"
+ ],
+ "The cold held it still.": [
+  "scripts/creatures/trial_ending.gd"
+ ],
+ "An unseen hand ended it.": [
+  "scripts/creatures/trial_ending.gd"
+ ],
+ "The last word was yours.": [
+  "scripts/creatures/trial_ending.gd"
+ ],
+ "New page in the bestiary": [
+  "scripts/creatures/trial_ending.gd"
+ ],
+ "Not a scratch on you": [
+  "scripts/creatures/trial_ending.gd"
+ ],
+ "This room has told you its secret.": [
+  "scripts/creatures/trial_ending.gd"
+ ],
+ "This page is not finished yet.": [
+  "scripts/creatures/trial_ending.gd"
  ]
 }

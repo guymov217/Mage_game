@@ -50,6 +50,10 @@ const PAGES := {
 	"storm": ["The observatory", "Hold fire. Ice drains a charge."],
 	"lesson": ["First lesson", "A Bolt travels far. A Burst hits nearby targets."],
 }
+## The corridor before a fight past the first chapter tells the story of that page (TrialView.story), never what to cast.
+const STORY_BEAT := {"greenhouse":5,"observatory":8,"storm":10,"snake":12,"orbit":14,"atlas":15,"leech":17,"eater":19,"whale":20,
+	"moth":22,"mother":24,"echo":26,"toad":28,"double":29,"bell":31,"lecturer":33}
+const Pages = preload("res://scripts/creatures/trial_view.gd")
 const ART := {"lamp":"library","night_river":"library","night_wing":"library","seed":"greenhouse","dial":"observatory","jar":"observatory",
 		"lift":"atlas","snake":"atlas","seal":"atlas","orbit":"atlas",
 		"bones":"ink","leech":"ink","sluice":"ink","eater":"ink","whale":"ink","koi":"ink",
@@ -69,6 +73,12 @@ static func for_match(options: Dictionary) -> String:
 	if options.get("school_lab", false):
 		return "practice"
 	return "duel"
+
+
+static func caption(where: String) -> String:
+	if where == "rector":
+		return "The chalk falls silent. The head of the Academy is waiting."
+	return Pages.story(STORY_BEAT[where]) if STORY_BEAT.has(where) else String(PAGES[where][1])
 
 
 func _ready() -> void:
@@ -156,7 +166,7 @@ func _paint() -> void:
 	var body := HubFonts.face(false)
 	var row: Array = PAGES[place]
 	var heading := Loc.t(row[0])
-	var tip := Loc.t(row[1])
+	var tip := Loc.t(caption(place))
 	var limit := minf(644*fit,w*0.43)
 	var px := maxi(1,HubFonts.size_for(82*fit))
 	var width := face.get_string_size(heading,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
