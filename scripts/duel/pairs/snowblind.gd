@@ -28,7 +28,7 @@ func start() -> void:
 
 
 func release_look() -> Dictionary:
-	return {"chunks": [Ice.ICE[2], Ice.CORE, Ice.ICE[0]], "sparks": [Ice.GOLD], "shape": "shard", "light": Ice.CORE, "n": 24}
+	return {"chunks": [Ice.ICE[2], Ice.CORE, Ice.ICE[0]], "sparks": [Ice.GOLD], "shape": "shard", "light": Ice.ICE[0], "n": 24}
 
 
 func bolt() -> void:

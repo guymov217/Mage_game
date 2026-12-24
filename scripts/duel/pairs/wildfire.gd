@@ -763,7 +763,15 @@ func _coat_struck(h: HitEvent, f: Fighter, part: VoxelPart, _res: Dictionary) ->
 
 func water(at: Vector3, r: float) -> void:
 	var before := roots.doused
-	if roots.douse(at, r) > 0:
+	# Water that lands high runs down the stems: the whole column under it is wet, so no flame creeps past at the foot.
+	var under := ground(at, 3.0)
+	var low := under.y if under.is_finite() else at.y
+	var y := at.y
+	var got := 0
+	while y > low - 0.01:
+		got += roots.douse(Vector3(at.x, y, at.z), r)
+		y -= r * 0.7
+	if got > 0:
 		note("wet", at)
 	if roots.doused > before:
 		note("doused", roots.doused)

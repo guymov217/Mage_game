@@ -3,13 +3,13 @@ extends "res://tests/pair_kit.gd"
 ## player's own camera, every spell drawn, paid and fired, and a foe who keeps walking.
 const SHOTS := {
 	"wildfire": {"arena": "library", "casts": [
-		[["Y", "M"], "bolt", "foe", 3.0], [["M", "Y"], "bolt", "wood", 2.7], [["Y", "M"], "wall", "ahead", 0.3], [["wave"], "bolt", "hedge", 4.4]]},
-	"rootline": {"arena": "library", "casts": [[["Y"], "tether", "foe", 3.6], [["Y"], "tether", "foe", 0.9, "burn"], [["M", "Y"], "bolt", "cord", 3.2]]},
-	"lifeline": {"arena": "library", "casts": [[["heart", "C"], "bolt", "foe", 3.0], [["heart", "C"], "bolt", "foe", 2.2, "bolt_away"], [["heart", "C"], "imbue", "table", 2.4], [["heart", "C"], "raise", "near", 3.4]]},
-	"bonesetter": {"arena": "library", "hurt": true, "casts": [[["C", "heart"], "bolt", "foe", 2.4], [["C", "heart"], "imbue", "ahead", 2.6], [["C", "heart"], "wall", "near", 3.0], [["C", "heart"], "beam", "foe", 2.4]]},
+		[["Y", "M"], "bolt", "foe", 3.0], [["M", "Y"], "bolt", "wood", 2.7], [["Y", "M"], "wall", "ahead", 0.3], [["wave"], "bolt", "hedge", 5.0]]},
+	"rootline": {"arena": "library", "casts": [[["Y"], "tether", "lead", 3.6], [["Y"], "tether", "lead", 0.9, "burn"], [["M", "Y"], "bolt", "cord", 3.2]]},
+	"lifeline": {"arena": "library", "casts": [[["heart", "C"], "bolt", "lead", 3.0], [["heart", "C"], "bolt", "lead", 2.2, "bolt_away"], [["heart", "C"], "imbue", "table", 2.4], [["heart", "C"], "raise", "near", 3.4]]},
+	"bonesetter": {"arena": "library", "hurt": true, "casts": [[["C", "heart"], "bolt", "lead", 2.4], [["C", "heart"], "imbue", "ahead", 2.6], [["C", "heart"], "wall", "near", 3.0], [["C", "heart"], "beam", "lead", 2.4]]},
 	"prism": {"arena": "library", "casts": [[["plus", "triangle"], "bolt", "now", 2.2], [["plus", "triangle"], "wall", "ahead", 2.6], [["plus", "triangle"], "bolt", "gem", 2.0], [["plus", "triangle"], "raise", "ahead", 3.6]]},
-	"snowblind": {"arena": "library", "casts": [[["triangle", "plus"], "bolt", "head", 2.6], [["triangle", "plus"], "bolt", "head", 3.0], [["triangle", "plus"], "wall", "ahead", 3.0], [["triangle", "plus"], "imbue", "ahead", 2.0]]},
-	"brand": {"arena": "library", "casts": [[["horseshoe", "M"], "bolt", "foe", 3.4], [["horseshoe", "M"], "wall", "ahead", 2.6], [["horseshoe", "M"], "raise", "near", 5.0]]},
+	"snowblind": {"arena": "library", "casts": [[["triangle", "plus"], "bolt", "head", 3.4], [["triangle", "plus"], "wall", "ahead", 3.0], [["triangle", "plus"], "imbue", "ahead", 2.0]]},
+	"brand": {"arena": "library", "casts": [[["horseshoe", "M"], "bolt", "lead", 3.4], [["horseshoe", "M"], "wall", "ahead", 2.6], [["horseshoe", "M"], "raise", "near", 5.0]]},
 	"splinter": {"arena": "library", "casts": [[["three_arcs", "triangle"], "bolt", "now", 2.6], [["three_arcs", "triangle"], "wall", "ahead", 2.0], [["three_arcs", "triangle"], "bolt", "now", 2.4], [["three_arcs", "triangle"], "raise", "near", 4.6]]},
 	"wildfire_forms": {"arena": "library", "casts": [
 		[["Y", "M"], "rune", "near", 2.6], [["Y", "M"], "burst", "foe", 2.4], [["Y", "M"], "nova", "ahead", 2.4], [["Y", "M"], "beam", "foe", 2.8],
@@ -94,7 +94,7 @@ func _run() -> void:
 	var shot: Dictionary = SHOTS[id]
 	var casts: Array = shot.casts
 	if OS.get_environment("CAST") != "":
-		casts = [casts[int(OS.get_environment("CAST"))]]
+		casts = Array(OS.get_environment("CAST").split(",")).map(func(i): return shot.casts[int(i)])
 	m = await lab_match(casts[0][0], {"headless": false, "arena": String(shot.get("arena", "courtyard")) if OS.get_environment("ARENA") == "" else OS.get_environment("ARENA"), "round_s": 300.0, "final_test_at_s": 290.0})
 	m.inputs[0].frame_clock = true
 	for at: Vector3 in shot.get("wood", []):
@@ -165,7 +165,7 @@ func _choose(symbols: Array) -> void:
 
 ## A player does not shoot into a table. He waits a moment for the man to walk out from behind it.
 func _clear_shot(where: String, foe: Fighter) -> void:
-	if where not in ["head", "now"]:
+	if where not in ["head", "now", "lead"]:
 		return
 	for i in 110:
 		var from: Vector3 = m.wizard(0).tip()
@@ -193,6 +193,7 @@ func _spot(where: String, foe: Fighter) -> Vector3:
 			return at + (foe.torso.linear_velocity.slide(UP) * 1.1).limit_length(2.0)
 		"gem": return Vector3(lerpf(a.x, at.x, 0.72), 1.05, at.z)
 		"head": return at + UP * 0.25 + (foe.torso.linear_velocity.slide(UP) * 0.55).limit_length(1.2)
+		"lead": return at + (foe.torso.linear_velocity.slide(UP) * 0.7).limit_length(1.3)
 		"now": return at    # (light needs no lead)
 		"wood": return Vector3(3.3, 0.7, -1.7)   # (the reading table)
 		"table": return Vector3(-2.2, 0.0, -2.6)
