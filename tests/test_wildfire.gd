@@ -33,7 +33,13 @@ func test_the_root_takes_the_ankles_and_the_fire_follows_it() -> void:
 	t.check(await until(2 * HZ, func(): return c.told.has("fire_arrived")), "the fire arrives along the same wood")
 	t.check((f.torso.global_position - spot).slide(UP).length() < 0.85, "he could not walk out of a living grip")
 	t.check(float(c.told.fire_arrived) - held > 0.15, "a readable beat between root and fire: %.2f s" % (float(c.told.fire_arrived) - held))
-	t.check(await until(HZ, func(): return c.told.get("released", "") == "burnt"), "the fire burns his bond away")
+	var thrown := 0.0
+	for i in HZ / 2:
+		thrown = maxf(thrown, Knockback.com_velocity(f).slide(UP).length())
+		await Kit.steps(self, 1)
+	t.check(thrown > 0.6 and c.told.has("paid_off"), "the burst throws him back: %.2f m/s" % thrown)
+	t.eq(get_tree().get_nodes_in_group("pair_payoffs").size(), 1, "and climbs his robe")
+	t.check(c.told.get("released", "") == "burnt", "the fire burns his bond away: %s" % [c.told.get("released")])
 	# order of ignition follows the graph: nobody catches before the neighbour it was lit from
 	var ok := true
 	for i in c.roots.pos.size():
@@ -45,6 +51,7 @@ func test_the_root_takes_the_ankles_and_the_fire_follows_it() -> void:
 	await Kit.steps(self, HZ)
 	t.check(_voxels(f) < vox, "the blow and the burn took voxels: %d" % (vox - _voxels(f)))
 	t.check(c.roots.state.count(Growth.CHAR) > 10, "char lies where the fire has been")
+	t.check(pairs_of(m).scar.marks.size() > 10, "and the stone is scorched: %d marks" % pairs_of(m).scar.marks.size())
 	await Kit.close(self, m)
 
 

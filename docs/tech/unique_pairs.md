@@ -29,7 +29,7 @@ the spring pair and the tides. Nothing here touches the contracts or the network
 | `sees`, `ground`, `feet_point`, `flat_aim`, `foe`, `others`, `by_size` | Aim, floor and target helpers |
 | `note(what, value)` | Records what happened (`told`), for tests and the film |
 
-Counters arrive as overridable calls: `water`, `flame`, `blade`, `arcane`, `shade`. `ice_points()` offers shining ice to light.
+Counters arrive as overridable calls: `water`, `flame`, `blade`, `arcane`, `shade`, `spark`, `gust`, `shatter`. `ice_points()` offers shining ice to light.
 
 ### Building blocks
 
@@ -60,9 +60,11 @@ One control per body per cast. At most `combo.max_zones_per_player` lasting pair
 | telekinesis + life | (composed) | A hand closes on a broken limb and sets the bone | Interrupt the hand |
 | light + ice | Prism | A ray that arrives at once and leaves its crystal as three; any ice splits it again | Fire on the crystal, shadow, Ward |
 | ice + light | Snowblind | A flash returned by every piece of ice near the eyes; more ice, longer blindness | Fire on the ice, shadow, bare stone, Ward |
+| metal + fire | Brand | A hot slug bends to the wand arm, stays there and burns deeper on every beat | Knock it off, lightning, water, Ward |
+| sound + ice | Splinter | A front lays a crust; one beat later the crust bursts, nearest first | Fire on the crust, air on the front, Ward |
 
-Built earlier with their own scripts: fire and water (tides), shadow and lightning (wire), gravity and telekinesis (trawl), springs, portals,
-and the pairs in `mixed_order.gd`.
+Built earlier, with scripts of their own beside `scripts/duel/pairs`: Shadow with Lightning (`shadow_wire.gd`), Water with Gravity
+(`school_tides.gd`), Telekinesis with Gravity (`school_trawl.gd`), the spring pair (`spring_pair.gd`) and the ones `school_bolt.gd` loads.
 
 ## Next twenty, by value
 
@@ -70,23 +72,23 @@ Value here means: reads at 12 m, changes a decision, and reuses a block above. P
 
 | # | Pair | Name | The one thing | Block |
 | --- | --- | --- | --- | --- |
-| 1 | metal + fire | Brand | A hot slug lodges and keeps sinking into the plate | carrier, a lodged heat source |
-| 2 | lightning + water | Pulse | A live puddle that jolts on a beat | zone, beat |
-| 3 | sound + ice | Splinter | A crust that bursts one beat later | crystal, beat |
-| 4 | space + telekinesis | Snatch | A hand out of a ring drags him through it | hand, portal |
-| 5 | shadow + water | Drizzle | A small rain cloud follows his hat and puts out fire | follower |
-| 6 | blood + water | (composed) | A puddle that leaves footprints seen through smoke | zone |
-| 7 | light + fire | Burning Glass | A focus that must be held on one spot to burn | crystal, bar |
-| 8 | nature + ice | Hoarfrost | Frost runs along living roots | growth, crystal |
-| 9 | nature + water | Grove | Watered roots stand up as cover | growth |
-| 10 | necromancy + earth | Bone and Stone | Bones rise through broken floor | growth, bone art |
-| 11 | necromancy + space | Open Grave | Hands from a hole hold the feet | hand, grip |
-| 12 | life + blood | Leech | A cord that moves mana, not health, while it holds | cord |
-| 13 | blood + earth | Clot | Spilled blood hardens underfoot | zone, grip |
-| 14 | psychic + shadow | Blind Spot | One side of his view is empty | eyes (Snowblind) |
-| 15 | illusion + space | Shell Game | Three rings, one real | portal |
-| 16 | animation + earth | Keystone | The nearest masonry steps in front of him | prop drive |
-| 17 | animation + fire | Firewood | Furniture walks in and burns | growth fire on props |
-| 18 | size + ice | Icicle | An icicle that grows as it flies | crystal, carrier |
-| 19 | chaos + time | Reprise | The last spell seen happens again, crooked | recorder |
-| 20 | light + levitation | Sunmote | A drifting mote that lights whoever hides | crystal |
+| 1 | lightning + water | Pulse | A live puddle that jolts on a beat | zone, beat |
+| 2 | space + telekinesis | Snatch | A hand out of a ring drags him through it | hand, portal |
+| 3 | shadow + water | Drizzle | A small rain cloud follows his hat and puts out fire | follower |
+| 4 | blood + water | (composed) | A puddle that leaves footprints seen through smoke | zone |
+| 5 | light + fire | Burning Glass | A focus that must be held on one spot to burn | crystal, bar |
+| 6 | nature + ice | Hoarfrost | Frost runs along living roots | growth, crystal |
+| 7 | nature + water | Grove | Watered roots stand up as cover | growth |
+| 8 | necromancy + earth | Bone and Stone | Bones rise through broken floor | growth, bone art |
+| 9 | necromancy + space | Open Grave | Hands from a hole hold the feet | hand, grip |
+| 10 | life + blood | Leech | A cord that moves mana, not health, while it holds | cord |
+| 11 | blood + earth | Clot | Spilled blood hardens underfoot | zone, grip |
+| 12 | psychic + shadow | Blind Spot | One side of his view is empty | eyes (Snowblind) |
+| 13 | illusion + space | Shell Game | Three rings, one real | portal |
+| 14 | animation + earth | Keystone | The nearest masonry steps in front of him | prop drive |
+| 15 | animation + fire | Firewood | Furniture walks in and burns | growth fire on props |
+| 16 | size + ice | Icicle | An icicle that grows as it flies | crystal, carrier |
+| 17 | chaos + time | Reprise | The last spell seen happens again, crooked | recorder |
+| 18 | light + levitation | Sunmote | A drifting mote that lights whoever hides | crystal |
+| 19 | shadow + ice | Black Ice | A sheet nobody can see until a boot slides on it | zone, crystal |
+| 20 | gravity + space | Freefall | The floor under him opens and he drops from above | portal |

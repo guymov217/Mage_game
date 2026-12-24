@@ -69,7 +69,7 @@ func nova() -> void:
 	var r := spec.radius_m * float(cfg.nova_k)
 	var at := source.torso.global_position
 	var used := 0
-	for f: Fighter in SolidPieces.fighters():
+	for f: Fighter in Growth.bodies():
 		if f == source or not _within(f, at, r):
 			continue
 		var h := _throw_line(f, func(): return source.torso.global_position)
@@ -167,7 +167,7 @@ func _empty_hand(from: Callable, goal: Vector3) -> void:
 func _grab_nearest(at: Vector3, half_deg: float, r: float, fan: int) -> void:
 	var best: Fighter
 	for want_friend in [true, false]:
-		for f: Fighter in SolidPieces.fighters():
+		for f: Fighter in Growth.bodies():
 			if f == source or friend(f) != want_friend or not _within(f, at, r) \
 					or rad_to_deg((f.torso.global_position - at).slide(UP).angle_to(flat_aim())) > half_deg:
 				continue
@@ -348,7 +348,7 @@ func _unclaim(h: Dictionary) -> void:
 func _watch_stand(s: Dictionary) -> void:
 	if age < float(s.born) + float(cfg.root_s) or age > spec.duration_s or retired:
 		return
-	for f: Fighter in SolidPieces.fighters():
+	for f: Fighter in Growth.bodies():
 		var id := f.get_instance_id()
 		if s.seen.has(id) or not (home.can_hit(f) or friend(f)):
 			continue

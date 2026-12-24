@@ -27,6 +27,10 @@ func start() -> void:
 	super()
 
 
+func release_look() -> Dictionary:
+	return {"chunks": [IRON[0], IRON[1], IRON[2]], "sparks": [HOT[1], HOT[2], HOT[3]], "shape": "scale", "light": HOT[2], "n": 26}
+
+
 func _sling(from: Vector3, dir: Vector3, k: float) -> void:
 	var p := throw_body("metal", budget * k * float(cfg.blow_k), _lodge.bind(k), _slug_cubes, from, dir)
 	if p != null:
@@ -118,6 +122,7 @@ func _brand(f: Fighter, part: VoxelPart, at: Vector3, k: float) -> void:
 	var n := (at - part.global_position).normalized()
 	slugs.append({"f": f, "part": part, "prop": null, "local": part.to_local(at), "at": at, "n": n, "nl": part.global_basis.inverse() * n, "t": 0.0, "next": float(cfg.beat_s), "k": k, "cold": 0.0, "fell": false, "vel": Vector3.ZERO, "beats": 0})
 	note("lodged", String(part.part_name))
+	pay_off(f, (f.torso.global_position - source.torso.global_position).slide(UP).normalized() + UP * 0.12, float(cfg.recoil_mps) * sqrt(clampf(k * 1.5, 0.25, 1.0)), {"kind": "smoulder", "linger_s": float(cfg.lodge_s) + 3.0}, "metal")
 	# One control: the dead weight on that limb. He walks, but he drags it.
 	if RuneTrap.claim_control(f, float(cfg.lodge_s)):
 		f.slow(float(cfg.lodge_s), float(cfg.drag_k))
@@ -147,6 +152,10 @@ func _drop(s: Dictionary, why: String) -> void:
 	if s.fell:
 		return
 	s.fell = true
+	var foot := ground(s.at, 2.5)
+	if foot.is_finite() and float(s.cold) <= 0.0:
+		home.scar.mark(foot, 0.3, "char")
+		home.scar.smoke(foot, 0.14, 2.2)
 	s.t = 0.0
 	s.vel = (s.n as Vector3) * 1.6 + UP * 1.4
 	note(why, s.at)

@@ -9,6 +9,7 @@ enum {GREEN, BURN, CHAR, GONE}
 
 signal reached(f: Fighter, node: int, way: Vector3)
 signal lit(node: int)
+signal charred(i: int)            # the flame has done with this node
 signal grew(node: int)
 
 var cfg: Dictionary
@@ -210,7 +211,7 @@ func route(from: Vector3, to: Vector3, detour: float) -> PackedVector3Array:
 func _footfall(here: Vector3) -> Vector3:
 	var best := float(cfg.feel_m)
 	var out := Vector3.INF
-	for f: Fighter in SolidPieces.fighters():
+	for f: Fighter in bodies():
 		if not is_instance_valid(f) or f == omit or not f.alive or not is_instance_valid(f.torso) or f.in_air() or DuelDodge.passing(f):
 			continue
 		for foot: Vector3 in feet(f):
@@ -223,7 +224,7 @@ func _footfall(here: Vector3) -> Vector3:
 
 ## The tip meets the first boot in its way. Nobody else's: roots stop where they take hold.
 func _bite(node: int, from: Vector3, way: Vector3) -> bool:
-	for f: Fighter in SolidPieces.fighters():
+	for f: Fighter in bodies():
 		if not is_instance_valid(f) or f == omit or not f.alive or not is_instance_valid(f.torso) or f.in_air() or DuelDodge.passing(f):
 			continue
 		for foot: Vector3 in feet(f):
@@ -233,6 +234,18 @@ func _bite(node: int, from: Vector3, way: Vector3) -> bool:
 				reached.emit(f, node, way)
 				return true
 	return false
+
+
+## Everybody a pair can meet: the wizards, and any beast let loose in the arena (they stand beside Combat's own list).
+static func bodies() -> Array:
+	var out := SolidPieces.fighters()
+	if is_instance_valid(HitQueue.current):
+		var loose: Node = HitQueue.current.get_parent().get_node_or_null("OpenCreatures")
+		if loose != null:
+			for a: Variant in loose.active:
+				if is_instance_valid(a) and a.alive and not out.has(a):
+					out.append(a)
+	return out
 
 
 static func feet(f: Fighter) -> Array:
@@ -329,6 +342,7 @@ func _run_fire() -> void:
 			state[i] = CHAR
 			changed[i] = age
 			burning -= 1
+			charred.emit(i)
 
 
 ## Slow: fire leaves the roots for the furniture, runs to the next piece it touches and back into green roots.

@@ -54,7 +54,7 @@ func nova() -> void:
 ## One bone each for up to `most` friends in reach (himself last, when nobody needs it more); foes there are gripped.
 func _reach_round(at: Vector3, r: float, most: int, half_deg: float) -> void:
 	var n := 0
-	for f: Fighter in SolidPieces.fighters():
+	for f: Fighter in Growth.bodies():
 		if n >= most or not f.alive or not is_instance_valid(f.torso) or f.torso.global_position.distance_to(at) > r:
 			continue
 		if f != source and (not sees(at, f.torso.global_position) or rad_to_deg((f.torso.global_position - at).slide(UP).angle_to(flat_aim())) > half_deg):
@@ -245,7 +245,7 @@ func _hold_beam(dt: float) -> void:
 func _watch_stand(s: Dictionary) -> void:
 	if s.has("spent") or retired or age < float(cfg.root_s) + float(s.born) or age > spec.duration_s:
 		return
-	for f: Fighter in SolidPieces.fighters():
+	for f: Fighter in Growth.bodies():
 		var id := f.get_instance_id()
 		if s.seen.has(id) or not f.alive or not is_instance_valid(f.torso) or not (friend(f) or home.can_hit(f)):
 			continue

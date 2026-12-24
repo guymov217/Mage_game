@@ -448,3 +448,10 @@ test_tether_ice
 test_atlas_shot
 test_echo_answers
 test_coop_bell
+test_wildfire
+test_rootline
+test_lifeline
+test_prism
+test_brand
+test_splinter
+test_pair_creatures

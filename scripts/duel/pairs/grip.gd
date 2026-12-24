@@ -78,7 +78,7 @@ func _physics_process(dt: float) -> void:
 		return
 	var torn := (float(look.get("slow", 0.0)) <= 0.0 and f.torso.global_position.distance_to(body0) > float(pair.cfg.tear_m)) or DuelDodge.passing(f) or f.state != "stand"
 	if torn or left <= 0.0:
-		release("torn" if torn else ("burnt" if burning else "time"))
+		release("burnt" if burning else ("torn" if torn else "time"))
 		return
 	f.slow(dt * 3.0, float(look.get("slow", 0.0)))   # (0 holds him; more only drags at him)
 	if float(look.get("slow", 0.0)) > 0.0:
@@ -122,10 +122,10 @@ func _coils() -> Array:
 		var half: Vector3 = p.half_ext
 		var r := maxf(half.x, half.z) * float(look.get("bulk", 1.28)) + w * 0.35
 		var n := 22
-		for s in 2:
+		for s in int(look.get("strands", 2)):
 			for i in int(n * grow):
 				var u := float(i) / n
-				var a := (TAU * turns * u + PI * s) * (1.0 if s == 0 else -1.0)
+				var a := (TAU * turns * u + TAU * s / float(look.get("strands", 2))) * (1.0 if s % 2 == 0 else -1.0)
 				var pinch := 1.0 + 0.10 * sin(age * 7.0 + u * 5.0)
 				var at := t * Vector3(cos(a) * r * pinch, lerpf(-half.y, half.y * 0.85, u), sin(a) * r * pinch)
 				var c: Color = cols[(i + s) % cols.size()]
@@ -138,4 +138,33 @@ func _coils() -> Array:
 						emit = 1.6
 						out.append(VoxelShape.cube(at + UP * (0.06 + 0.16 * fposmod(age * 3.0 + u * 3.0, 1.0)), 0.075, Color("ffb52e"), 1.7))
 				out.append(VoxelShape.cube(at, w * (1.0 - 0.35 * u), c, emit))
+	if int(look.get("claws", 0)) > 0:
+		_claws(out, grow, w, cols)
 	return out
+
+
+## Thick roots that break the floor round his boots and lean in to his knees: from far off this is what holds him.
+func _claws(out: Array, grow: float, w: float, cols: Array) -> void:
+	if not is_instance_valid(f) or not is_instance_valid(f.torso):
+		return
+	var n := int(look.claws)
+	var knee: float = float(look.get("knee_m", 0.55))
+	var mid := Vector3(f.torso.global_position.x, anchor.y, f.torso.global_position.z)
+	for c in n:
+		var a := TAU * c / n + 0.4
+		var d := Vector3(cos(a), 0, sin(a))
+		var tall := knee * (0.85 + 0.35 * fposmod(sin(c * 7.3) * 43.7, 1.0))
+		for i in int(11 * grow):
+			var u := i / 10.0
+			var at := mid + d * lerpf(0.52, 0.17, u * u) + d.cross(UP) * 0.16 * sin(u * 3.0 + c) + UP * tall * sin(u * PI * 0.5)
+			var s := w * lerpf(2.1, 0.9, u)
+			var col: Color = cols[(i + c) % cols.size()]
+			var emit := 0.0
+			if burning:
+				var k := clampf((age - burnt_at) / float(pair.cfg.grip_burn_s) * 1.5 - u * 0.6, 0.0, 1.0)
+				col = col.lerp(Color("17110f"), k)
+				if fposmod(sin(i * 5.1 + c + floorf(age * 12.0)) * 437.5, 1.0) < 0.35:
+					col = Color("ff7a1a")
+					emit = 1.0
+			out.append(VoxelShape.cube(at, s, col, emit))
+			out.append(VoxelShape.cube(at + d * s * 0.5 + UP * s * 0.2, s * 0.7, cols[(i + c + 1) % cols.size()] if not burning else col, emit * 0.6))

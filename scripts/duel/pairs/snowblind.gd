@@ -27,6 +27,10 @@ func start() -> void:
 	super()
 
 
+func release_look() -> Dictionary:
+	return {"chunks": [Ice.ICE[2], Ice.CORE, Ice.ICE[0]], "sparks": [Ice.GOLD], "shape": "shard", "light": Ice.CORE, "n": 24}
+
+
 func bolt() -> void:
 	shards.append(throw_body("ice", budget, _stabbed, _shard_cubes))
 	cue("shard_out", ev.tip)
@@ -162,6 +166,7 @@ func _blind(f: Fighter, secs: float, count: int) -> void:
 	masks.append({"f": f, "until": age + secs, "t0": age, "span": secs})
 	note("blinded", {"secs": secs, "mirrors": count})
 	# He throws his head back and loses a step: a light shove, no wound.
+	pay_off(f, (_eyes(f) - source.torso.global_position).slide(UP).normalized() + UP * 0.1, float(cfg.recoil_mps), {"kind": "frost", "climb_s": 0.15, "burn_s": 0.2, "linger_s": secs + 1.0, "top": 0.95}, "light")
 	f.slow(minf(secs, 0.6), 0.45)
 	if f is Creature:
 		f.stagger = maxf(f.stagger, secs * 0.6)
@@ -175,7 +180,7 @@ func _slab(at: Vector3, way: Vector3, tall: float, wait: float) -> Dictionary:
 	b.collision_mask = 0
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(0.42, tall, 0.26)
+	box.size = Vector3(0.6, tall, 0.26)
 	cs.shape = box
 	b.add_child(cs)
 	add_child(b)
@@ -380,28 +385,30 @@ func _process(_dt: float) -> void:
 	_lamps()
 
 
-## Frost: a fern of flat ice plates over the stone, its edge standing up in little blades.
+## Frost: a sheet frozen flat into the floor, white along its cracks, with a rim of small upright needles.
 func _sheet_cubes(out: Array, s: Dictionary) -> void:
 	var grow := clampf(float(s.t) / 0.28, 0.0, 1.0) * (1.0 - float(s.melt))
 	if grow <= 0.02:
 		return
-	var r := float(s.r) * grow
-	var arms := 7
-	for k in arms:
-		var a := TAU * k / arms + (s.at as Vector3).x
-		var d := Vector3(cos(a), 0, sin(a))
-		var n := maxi(3, int(r / 0.13))
-		for j in n:
-			var u := (j + 0.5) / n
-			var p: Vector3 = s.at + d * r * u
-			var glint := maxf(0.0, sin(age * 1.7 + k * 2.1 + j * 1.3) - 0.93) * 18.0
-			out.append(VoxelShape.cube(p + UP * 0.015, 0.14 - 0.05 * u, Ice.ICE[(j + k) % 4], 0.22 + glint, 1.0, 0.95))
-			for f in [-1.0, 1.0]:
-				var b := d.rotated(UP, f * 0.9)
-				for q in 1 + int(2.0 * (1.0 - u)):
-					out.append(VoxelShape.cube(p + b * 0.12 * (q + 1) + UP * 0.012, 0.105 - 0.02 * q, Ice.ICE[(j + q + k) % 4], 0.2, 1.0, 0.95))
-		for y in 3:
-			out.append(VoxelShape.cube(s.at + d * r + UP * 0.06 * y, 0.07 - 0.015 * y, Ice.ICE[2], 0.35, 1.0, 0.95))
+	var full := float(s.r)
+	var cell := maxf(0.13, full / 9.0)
+	var n := ceili(full * 1.2 / cell)
+	var at: Vector3 = s.at
+	for x in range(-n, n + 1):
+		for z in range(-n, n + 1):
+			var a := atan2(z, x)
+			var edge := full * (0.84 + 0.13 * sin(a * 3.0 + at.x * 7.0) + 0.11 * sin(a * 7.0 + at.z * 5.0))
+			var d := Vector2(x, z).length() * cell
+			if d > edge * grow:
+				continue
+			var i := absi(x * 7 + z * 13 + int(at.x * 10.0))
+			var vein := absf(sin(a * 3.0 + d * 1.6)) < 0.16 or absf(d - edge * 0.55) < cell * 0.4
+			var glint := maxf(0.0, sin(age * 1.9 + float(i)) - 0.95) * 26.0
+			var c: Color = Ice.CORE if vein else (Ice.ICE[2] as Color).lerp(Ice.ICE[i % 4], 0.45)
+			out.append(VoxelShape.cube(at + Vector3(x * cell, 0.0 if not vein else 0.012, z * cell) - UP * cell * 0.36, cell * 1.0, c, 0.16 + glint + (0.3 if vein else 0.0), 1.0, 1.0))
+			if d > edge * 0.86 and i % 3 == 0:
+				for y in 2 + i % 2:
+					out.append(VoxelShape.cube(at + Vector3(x * cell, cell * (0.3 + 0.55 * y), z * cell), cell * (0.62 - 0.17 * y), Ice.CORE if y else Ice.ICE[2], 0.35, 1.0, 1.0))
 
 
 func _slab_cubes(out: Array, w: Dictionary) -> void:
@@ -409,17 +416,23 @@ func _slab_cubes(out: Array, w: Dictionary) -> void:
 	if w.has("beacon"):
 		Ice.cluster(out, w.at, UP, float(w.tall), 0.35 + 0.65 * float(w.lit) + 0.15 * sin(age * 3.0), grow, 3)
 		return
+	# One glacier face made of leaning panes: jagged along the top, dark in the seams, and a bar of light that walks across it.
 	var side: Vector3 = (w.way as Vector3).cross(UP).normalized()
+	var place := (w.at as Vector3).dot(side)
 	var rows := int(float(w.tall) / 0.15)
 	for y in rows:
 		if float(y) / rows > grow:
 			break
-		for x in 3:
-			var p: Vector3 = w.at + UP * (0.15 * y + 0.07) + side * 0.15 * (x - 1)
-			var i := x + y * 3
-			out.append(VoxelShape.cube(p + (w.way as Vector3) * 0.03 * sin(i * 1.7), 0.155, Ice.ICE[(i * 7 + y) % 4], 0.25 + 1.6 * float(w.lit), 1.0, 0.95))
-			if x == 1:
-				out.append(VoxelShape.cube(p, 0.12, Ice.GOLD, 0.7 + 2.0 * float(w.lit)))
+		for x in 4:
+			var peak := rows - absi(x - 1) * 2 - (1 if x == 3 else 0)
+			if y > peak:
+				continue
+			var p: Vector3 = w.at + UP * (0.15 * y + 0.07) + side * 0.15 * (x - 1.5) + (w.way as Vector3) * 0.022 * (x - y * 0.35)
+			var sweep := maxf(0.0, 1.0 - absf(fposmod((place + 0.15 * x + 0.10 * y) * 0.45 - age * 0.55, 1.0) - 0.5) * 9.0)
+			var c: Color = (Ice.ICE[3] as Color).lerp(Ice.ICE[2], clampf(float(y) / rows + 0.15 * sin(x * 2.0 + y), 0.0, 1.0)) if x < 3 else Ice.ICE[3]
+			var lit := float(w.lit)
+			out.append(VoxelShape.cube(p, 0.156, c.lerp(Ice.GOLD, clampf(sweep * 0.8 + lit, 0.0, 1.0)), 0.15 + 0.9 * sweep + 2.0 * lit, 1.0, 1.0))
+	out.append(VoxelShape.cube(w.at + UP * float(w.tall) * grow, 0.11, Ice.CORE, 0.5 + 2.0 * float(w.lit), 1.0, 1.0))
 
 
 ## A crust of white light over his eyes and brow, spitting sparks until he can see again.
@@ -433,14 +446,21 @@ func _mask_cubes(out: Array, m: Dictionary) -> void:
 	var left := clampf((float(m.until) - age) / float(m.span), 0.0, 1.0)
 	var k := minf(1.0, (age - float(m.t0)) * 12.0) * (0.35 + 0.65 * left)
 	var r := maxf(h.x, h.z) + 0.035
-	for i in 22:
-		var a := TAU * i / 22.0
-		var y := h.y * (0.18 + 0.14 * sin(i * 2.7))
-		out.append(VoxelShape.cube(t * Vector3(cos(a) * r, y, sin(a) * r), 0.075 * k, Ice.CORE if i % 3 else Ice.ICE[0], 1.7 + 0.8 * sin(age * 21.0 + i)))
+	for i in 26:
+		var a := TAU * i / 26.0
+		var y := h.y * (0.18 + 0.16 * sin(i * 2.7))
+		out.append(VoxelShape.cube(t * Vector3(cos(a) * r, y, sin(a) * r), 0.095 * k, Ice.CORE if i % 3 else Ice.ICE[0], 1.7 + 0.8 * sin(age * 21.0 + i)))
+	# What he sees, seen from outside: a burst of straight white needles that will not leave his eyes.
+	for i in 9:
+		var a := TAU * i / 9.0 + age * 0.7
+		var d := (t.basis * Vector3(cos(a), 0.25 * sin(i * 2.0), sin(a))).normalized()
+		var long := (0.26 + 0.20 * absf(sin(age * 9.0 + i * 1.7))) * k
+		for j in 4:
+			out.append(VoxelShape.cube(head.global_position + UP * h.y * 0.2 + d * (r + long * (j + 1) / 4.0), (0.10 - 0.018 * j) * k, Ice.GOLD if j < 2 else Ice.ICE[2], 2.0))
 	for i in 9:
 		var u := fposmod(age * 1.3 + i * 0.111, 1.0)
 		var a := i * 2.4 + age
-		out.append(VoxelShape.cube(head.global_position + Vector3(cos(a), 0.4 + u, sin(a)) * (r + u * 0.28), 0.06 * (1.0 - u) * k, Ice.GOLD, 2.0 * (1.0 - u)))
+		out.append(VoxelShape.cube(head.global_position + Vector3(cos(a), 0.4 + u, sin(a)) * (r + u * 0.28), 0.075 * (1.0 - u) * k, Ice.GOLD, 2.0 * (1.0 - u)))
 
 
 func _armour_cubes(out: Array) -> void:

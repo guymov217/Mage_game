@@ -74,6 +74,7 @@ var recognizer: Recognizer
 var ctx: CastContext
 var pool: ManaPool
 var show_placeholder := true        ## the flash and the name (off for silent tests)
+var own_release := Callable()       ## (CastEvent) -> bool: a spell that shows its own release takes the flash's place
 var language := ""                  ## the name's language ("" = the player's, Loc.code())
 var last_event: CastEvent
 var events: Array[CastEvent] = []   ## every cast of this wizard (tests, replays)
@@ -589,7 +590,8 @@ func _go_out(ev: CastEvent) -> void:
 	if spec.form == "wall":
 		_raised_wall(ev)
 	if show_placeholder and wizard.get_parent() != null:
-		CastFlash.spawn(wizard.get_parent(), ev.tip, spec.color, spec.size_class, ev.aim_dir, flash_look(spec))
+		if not own_release.is_valid() or not own_release.call(ev):
+			CastFlash.spawn(wizard.get_parent(), ev.tip, spec.color, spec.size_class, ev.aim_dir, flash_look(spec))
 		SpellLabel.spawn(wizard, ev.name_local, spec.color, language)
 	cast.emit(ev)
 

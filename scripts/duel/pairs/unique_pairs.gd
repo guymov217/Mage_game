@@ -6,6 +6,8 @@ const NAME := "UniquePairs"
 const Wire := preload("res://scripts/duel/shadow_wire.gd")
 const Bolt := preload("res://scripts/duel/school_bolt.gd")
 const Mix := preload("res://scripts/spells/spell_mix.gd")
+const Release := preload("res://scripts/duel/pairs/release.gd")
+const Scar := preload("res://scripts/duel/pairs/scar.gd")
 const TABLE := {
 	"nature+fire": {"script": "res://scripts/duel/pairs/wildfire.gd", "tuning": "lab.wildfire",
 		"forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"]},
@@ -20,6 +22,8 @@ const TABLE := {
 		"forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"]},
 	"metal+fire": {"script": "res://scripts/duel/pairs/brand.gd", "tuning": "lab.brand",
 		"forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"]},
+	"sound+ice": {"script": "res://scripts/duel/pairs/splinter.gd", "tuning": "lab.splinter",
+		"forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"]},
 	"fire+nature": {"script": "res://scripts/duel/pairs/wildfire.gd", "tuning": "lab.wildfire",
 		"forms": ["bolt", "wall", "nova", "rune", "raise"]},
 }
@@ -29,6 +33,7 @@ var court: Courtyard
 var duel: DuelMatch
 var serial := 200000000
 var casts: Array = []
+var scar: Node3D                     # the floor's memory: scorch, frost, smoke
 var last: Node
 var _spread_in := 0.0
 
@@ -52,6 +57,9 @@ static func attach(c: Courtyard) -> Node:
 	u.court = c
 	u.duel = m
 	c.add_child(u)
+	u.scar = Scar.new()
+	u.scar.life = float(Tuning.value("lab.pairs").scar_s)
+	u.add_child(u.scar)
 	c.solid.contacted.connect(u._contact)
 	(c.get_node("DuelSpells") as DuelSpells).released.connect(u._other_spell)
 	return u
@@ -73,13 +81,27 @@ func can_hit(f: Fighter) -> bool:
 
 
 ## Takes the cast only when the pair, its form and the payment are real. Anything else keeps its ordinary road.
-func launch(ev: CastEvent) -> bool:
+## The row of a cast these pairs own, or {}.
+func row_of(ev: CastEvent) -> Dictionary:
 	var s := ev.spec
 	var row: Dictionary = TABLE.get(s.subject + "+" + s.payload, {})
 	if row.is_empty() or s.form not in row.forms or s.backfire or s.quality != RecognitionResult.Quality.CLEAN \
 			or s.polarity != RecognitionResult.Polarity.NORMAL or s.power <= 0.0 or not is_finite(s.power) \
 			or ev.result == null or ev.result.echo or ev.has_meta(&"unique_pair") or not live() \
 			or not is_instance_valid(ev.caster) or not lab()._live(ev.caster.f) or not Wire.paid(duel, ev):
+		return {}
+	return row
+
+
+## The Caster asks before it shows the common flash: an owned pair throws its own matter from the wand instead.
+func own_release(ev: CastEvent) -> bool:
+	return not row_of(ev).is_empty()
+
+
+func launch(ev: CastEvent) -> bool:
+	var s := ev.spec
+	var row := row_of(ev)
+	if row.is_empty():
 		return false
 	var plan := Bolt.recipe(s, Tuning.value("party.lab"))
 	serial += 1
@@ -101,6 +123,7 @@ func launch(ev: CastEvent) -> bool:
 	casts = casts.filter(func(x): return is_instance_valid(x) and not x.is_queued_for_deletion())
 	casts.append(c)
 	last = c
+	Release.spawn(self, ev.tip, ev.aim_dir, s.size_class, c.release_look(), serial)
 	c.start()
 	if c.lasting:
 		var mine := casts.filter(func(x): return x.lasting and not x.retired and x.source == c.source)
@@ -125,6 +148,8 @@ func play(id: String, at: Vector3, seed_: int) -> void:
 
 ## One cast's burning wood lights another's where they touch: a Wildfire that crosses a root cord climbs it.
 func _physics_process(dt: float) -> void:
+	if is_instance_valid(court.casting) and not court.casting.own_release.is_valid():
+		court.casting.own_release = own_release     # (the Caster exists only once the round is played)
 	_spread_in -= dt
 	if _spread_in > 0.0:
 		return
@@ -164,6 +189,7 @@ func touch(school: String, kind: String, at: Vector3, energy := 0.0, from := Vec
 			"arcane": c.arcane(at, r)
 			"shadow": c.shade(at, r)
 			"lightning": c.spark(at, r)
+			"air": c.gust(at, r)
 		if kind == "cut" or school == "blades" or (school in ["earth", "metal"] and energy >= Tuning.f("tether.cut_J")):
 			c.blade(from if from.is_finite() and from.distance_to(at) < r * 2.0 else at, at, r * 0.5)
 

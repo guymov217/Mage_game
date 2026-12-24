@@ -3,7 +3,7 @@ extends RefCounted
 const CORE := Color("eafcff")
 const ICE := [Color("7fe3ff"), Color("4cc7f0"), Color("b6f2ff"), Color("2a93c9")]
 const GOLD := Color("fffbe0")
-const EDGE := [Color("ff5d73"), Color("ffd84a"), Color("5b8cff")]   # the three child rays: red, gold and blue edges
+const EDGE := [Color("ff2f4e"), Color("ffb81f"), Color("2f6bff")]   # the three child rays: red, gold and blue edges
 const UP := Vector3.UP
 
 
@@ -41,7 +41,8 @@ static func cluster(out: Array, at: Vector3, axis: Vector3, size: float, lit: fl
 			spire(out, Transform3D(Basis(s2, lean, s2.cross(lean)).orthonormalized(), at), size * g * (0.42 + 0.26 * rnd(seed_, k + 3)), size * 0.21, lit, seed_ + k)
 
 
-## A bar of light: a solid square rod of white gold with a coloured edge, stepping to nothing from its tail.
+## A bar of light: a solid square rod, white in the heart and coloured on all four sides. It never thins away. It is eaten
+## from its tail, block by block, and the last blocks land where it struck.
 static func bar(out: Array, a: Vector3, b: Vector3, wide: float, edge: Color, k: float, age := 0.0) -> void:
 	var run := a.distance_to(b)
 	if run < 0.05 or k <= 0.02:
@@ -49,19 +50,24 @@ static func bar(out: Array, a: Vector3, b: Vector3, wide: float, edge: Color, k:
 	var axis := (b - a) / run
 	var side := axis.cross(UP).normalized() if absf(axis.y) < 0.98 else Vector3.RIGHT
 	var lift := side.cross(axis)
-	var w := wide * k
-	var step := maxf(0.07, wide * 0.95)
-	var n := mini(150, int(run / step))
+	var step := maxf(0.09, wide * 1.0)
+	var n := clampi(int(run / step), 1, 150)
+	var tail := 1.0 - minf(1.0, k * 1.9)
 	for i in n:
 		var u := (i + 0.5) / n
+		if u < tail:
+			continue
 		var p := a.lerp(b, u)
-		# Steps of brightness run down it, so it has a direction even in a still.
-		var beat := 0.75 + 0.25 * signf(sin(u * run * 5.0 - age * 40.0))
-		out.append(VoxelShape.cube(p, w * 1.05, GOLD, 2.3 * k * beat))
-		if i % 2 == 0:
-			out.append(VoxelShape.cube(p + side * w * 0.85, w * 0.62, edge, 1.5 * k * beat))
-			out.append(VoxelShape.cube(p - side * w * 0.85, w * 0.62, edge, 1.5 * k * beat))
-			out.append(VoxelShape.cube(p + lift * w * 0.85, w * 0.5, edge.lerp(GOLD, 0.5), 1.4 * k))
+		var near_tail := clampf((u - tail) * 9.0, 0.0, 1.0) if tail > 0.0 else 1.0
+		var w := wide * (0.55 + 0.45 * near_tail)
+		if near_tail < 0.75 and i % 2 == 1:
+			# The broken end crumbles off in single blocks.
+			out.append(VoxelShape.cube(p + (side * sin(i * 2.4) + lift * cos(i * 3.1)) * wide * 1.6, wide * 0.55, edge, 0.9))
+			continue
+		var beat := 1.0 if (int(u * run / 0.35 - age * 26.0) % 3) != 0 else 1.25
+		out.append(VoxelShape.cube(p, w * 1.02, GOLD, 1.5))
+		for q: Vector3 in [side, -side, lift, -lift]:
+			out.append(VoxelShape.cube(p + q * w * 0.78, w * 0.72 * beat, edge, 0.75))
 
 
 ## A flare on a shining face: a four-armed star of cubes.

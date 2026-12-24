@@ -9,7 +9,7 @@ const LEAF := [Color("7ed957"), Color("4caf50"), Color("a6e86b")]
 const THORN := Color("e6d9a4")
 const CINDER := [Color("17110f"), Color("221815"), Color("0e0b0a")]
 const EMBER := Color("ff5a14")
-const FLAME := [Color("fff3c4"), Color("ffc23d"), Color("ff7a1a"), Color("d23a0c"), Color("5c1c10")]
+const FLAME := [Color("ffdc86"), Color("ffb52e"), Color("ff7a1a"), Color("dc3c0c"), Color("7a1c0c")]
 const DIRT := Color("4b3c2c")
 var growth: Node3D
 var leafy := 1.0
@@ -150,7 +150,10 @@ func _flames() -> void:
 	# A great fire keeps its whole length: with more wood alight than the budget, every second or third node carries a
 	# broader tongue for its neighbours instead of the far end going dark.
 	var stride := maxi(1, ceili(float(g.burning) * 5.5 / room))
-	var broad := 1.0 + 0.22 * (stride - 1)
+	var broad := 1.0 + 0.10 * (stride - 1)
+	# Wood standing in a stack (a hedge, a tree): only its foot burns white. Above it the tongues are orange, then red, and
+	# there is room between them for the black stems.
+	var stack: bool = g.burning > 45
 	for i in range(g.pos.size() - 1, -1, -1):
 		var t: float = g.age - g.lit_at[i]
 		var w: float = g.girth[i] / float(g.cfg.girth_m)
@@ -176,14 +179,16 @@ func _flames() -> void:
 		# One tongue: a leaning, tapering stack that licks up and drops back, with a single flake torn off its tip.
 		var lick := 0.62 + 0.38 * sin(t * (8.0 + 5.0 * h(i, 4)) + TAU * h(i, 5)) * sin(t * 5.3 + i)
 		w *= broad
+		var low: bool = g.parent[i] < 0 or g.links[i].size() > 2 or g.pos[i].y < g.pos[0].y + 0.3
+		var core := 0.0 if not stack or low else 1.0 + 0.9 * h(i, 14)
 		var tall := (0.42 + 0.34 * h(i, 6)) * w * strength * rush * lick
 		var lean := Vector3(sin(t * 4.1 + i * 0.55), 0.0, cos(t * 3.4 + i * 0.7)) * 0.16
 		for j in 5:
 			var u := (j + 0.4) / 5.0
-			var sz := 0.19 * w * strength * (1.0 - u * 0.74)
+			var sz := (0.19 if not stack else 0.145) * w * strength * (1.0 - u * 0.74)
 			var bend := lean * u * u + Vector3(sin(t * 13.0 - u * 5.0 + i), 0.0, cos(t * 11.0 - u * 5.0 + i)) * 0.035 * u
 			if sz > 0.012:
-				out.append(VoxelShape.cube(g.pos[i] + UP * (0.04 + u * tall) + bend, sz, FLAME[clampi(int(u * 3.6 + (1.0 - strength) * 1.6 + 0.3 * h(i, j)), 0, 4)], 1.55 - 1.05 * u))
+				out.append(VoxelShape.cube(g.pos[i] + UP * (0.04 + u * tall) + bend, sz, FLAME[clampi(int(u * 3.6 + core + (1.0 - strength) * 1.6 + 0.3 * h(i, j) + (0.0 if j == 0 else 0.35)), 0, 4)], (1.0 if not stack else 0.7) * (1.0 - 0.62 * u)))
 		if h(i, 7) < 0.4:
 			var fly := fposmod(t * 1.4 + h(i, 8), 1.0)
 			out.append(VoxelShape.cube(g.pos[i] + UP * (tall + fly * 0.55) + lean * (1.0 + fly * 1.6), 0.055 * w * (1.0 - fly), FLAME[2], 1.3 * (1.0 - fly)))
@@ -204,7 +209,7 @@ func _head(out: Array, i: int, t: float) -> void:
 	for k in 9:
 		var a: float = TAU * k / 9.0 + g.age * 14.0
 		var r := 0.08 + 0.055 * float(k % 3)
-		out.append(VoxelShape.cube(p + Vector3(cos(a) * r, 0.10 + 0.07 * float(k % 4), sin(a) * r), 0.10 * knot, FLAME[k % 2], 2.4))
+		out.append(VoxelShape.cube(p + Vector3(cos(a) * r, 0.10 + 0.07 * float(k % 4), sin(a) * r), 0.10 * knot, FLAME[k % 3], 1.5))
 	var j := i
 	var hops := 0
 	while j >= 0 and hops < 7:

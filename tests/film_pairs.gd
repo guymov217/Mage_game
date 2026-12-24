@@ -7,9 +7,10 @@ const SHOTS := {
 	"rootline": {"arena": "library", "casts": [[["Y"], "tether", "foe", 3.6], [["Y"], "tether", "foe", 0.9, "burn"], [["M", "Y"], "bolt", "cord", 3.2]]},
 	"lifeline": {"arena": "library", "casts": [[["heart", "C"], "bolt", "foe", 3.0], [["heart", "C"], "bolt", "foe", 2.2, "bolt_away"], [["heart", "C"], "imbue", "table", 2.4], [["heart", "C"], "raise", "near", 3.4]]},
 	"bonesetter": {"arena": "library", "hurt": true, "casts": [[["C", "heart"], "bolt", "foe", 2.4], [["C", "heart"], "imbue", "ahead", 2.6], [["C", "heart"], "wall", "near", 3.0], [["C", "heart"], "beam", "foe", 2.4]]},
-	"prism": {"arena": "library", "casts": [[["plus", "triangle"], "bolt", "foe", 2.2], [["plus", "triangle"], "wall", "ahead", 2.6], [["plus", "triangle"], "bolt", "foe", 2.0], [["plus", "triangle"], "raise", "ahead", 3.6]]},
-	"snowblind": {"arena": "library", "casts": [[["triangle", "plus"], "bolt", "foe", 2.6], [["triangle", "plus"], "bolt", "foe", 3.0], [["triangle", "plus"], "wall", "ahead", 3.0], [["triangle", "plus"], "imbue", "ahead", 2.0]]},
+	"prism": {"arena": "library", "casts": [[["plus", "triangle"], "bolt", "now", 2.2], [["plus", "triangle"], "wall", "ahead", 2.6], [["plus", "triangle"], "bolt", "gem", 2.0], [["plus", "triangle"], "raise", "ahead", 3.6]]},
+	"snowblind": {"arena": "library", "casts": [[["triangle", "plus"], "bolt", "head", 2.6], [["triangle", "plus"], "bolt", "head", 3.0], [["triangle", "plus"], "wall", "ahead", 3.0], [["triangle", "plus"], "imbue", "ahead", 2.0]]},
 	"brand": {"arena": "library", "casts": [[["horseshoe", "M"], "bolt", "foe", 3.4], [["horseshoe", "M"], "wall", "ahead", 2.6], [["horseshoe", "M"], "raise", "near", 5.0]]},
+	"splinter": {"arena": "library", "casts": [[["three_arcs", "triangle"], "bolt", "now", 2.6], [["three_arcs", "triangle"], "wall", "ahead", 2.0], [["three_arcs", "triangle"], "bolt", "now", 2.4], [["three_arcs", "triangle"], "raise", "near", 4.6]]},
 	"wildfire_forms": {"arena": "library", "casts": [
 		[["Y", "M"], "rune", "near", 2.6], [["Y", "M"], "burst", "foe", 2.4], [["Y", "M"], "nova", "ahead", 2.4], [["Y", "M"], "beam", "foe", 2.8],
 		[["M", "Y"], "nova", "ahead", 2.2], [["M", "Y"], "wall", "ahead", 2.8], [["M", "Y"], "raise", "near", 3.0], [["Y", "M"], "raise", "near", 3.6]]},
@@ -115,6 +116,7 @@ func _run() -> void:
 		if not check(m.court.caster.charged(), "%s %s drawn" % [row[0], row[1]]):
 			continue
 		await Kit.steps(self, 24)
+		await _clear_shot(String(row[2]), foe)
 		aim_at(m, _spot(String(row[2]), foe))
 		if row[1] == "beam":
 			m.court.caster.press(m.court.caster.wand_hand())
@@ -158,6 +160,27 @@ func _choose(symbols: Array) -> void:
 	await Kit.steps(self, 4)
 
 
+## A player does not shoot into a table. He waits a moment for the man to walk out from behind it.
+func _clear_shot(where: String, foe: Fighter) -> void:
+	if where not in ["head", "now"]:
+		return
+	for i in 110:
+		var from: Vector3 = m.wizard(0).tip()
+		var q := PhysicsRayQueryParameters3D.create(from, _spot(where, foe), VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE)
+		q.hit_from_inside = true
+		var side := from.direction_to(_spot(where, foe)).cross(UP) * 0.3
+		var open := true
+		for k in [-1.0, 1.0]:
+			for y in [-0.25, 0.1]:
+				q.from = from + side * k
+				q.to = _spot(where, foe) + side * k + UP * y
+				open = open and m.court.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+		if open:
+			return
+		aim_at(m, _spot(where, foe))
+		await Kit.steps(self, 1)
+
+
 func _spot(where: String, foe: Fighter) -> Vector3:
 	var a := m.wizard(0).f.torso.global_position
 	var at := foe.torso.global_position
@@ -165,6 +188,9 @@ func _spot(where: String, foe: Fighter) -> Vector3:
 		"foe":
 			# A player leads a walking man.
 			return at + (foe.torso.linear_velocity.slide(UP) * 1.1).limit_length(2.0)
+		"gem": return Vector3(lerpf(a.x, at.x, 0.72), 1.05, at.z)
+		"head": return at + UP * 0.25 + (foe.torso.linear_velocity.slide(UP) * 0.55).limit_length(1.2)
+		"now": return at    # (light needs no lead)
 		"wood": return Vector3(3.3, 0.7, -1.7)   # (the reading table)
 		"table": return Vector3(-2.2, 0.0, -2.6)
 		"cord":

@@ -4,6 +4,7 @@ extends "res://scripts/duel/pairs/pair_cast.gd"
 ## it grew on. Any ray of this spell that meets ice anywhere in the arena splits again, whoever made that ice.
 ## Fire melts the crystal and with it the split; shadow swallows the ray that passes it; the Ward stops the ray that meets it.
 const Ice := preload("res://scripts/duel/pairs/crystal.gd")
+const WHITE_RAY := Color("8fdcff")
 var rays: Array = []                 # {a, b, wide, edge, t, life}
 var gems: Array = []                 # {at, axis, size, t, life, melt, lit, f, part, local, body}
 var grips: Array = []
@@ -25,6 +26,10 @@ func start() -> void:
 		vox.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(vox)
 	super()
+
+
+func release_look() -> Dictionary:
+	return {"chunks": [Ice.ICE[0], Ice.ICE[2], Ice.ICE[1]], "sparks": Ice.EDGE, "shape": "shard", "light": Ice.GOLD, "n": 22}
 
 
 func bolt() -> void:
@@ -56,7 +61,10 @@ func wall() -> void:
 		if foot.is_finite():
 			_gem(foot, UP + side * 0.12 * sin(i * 2.3), float(cfg.wall_tall_m) * (0.86 + 0.14 * sin(i * 1.7)), spec.duration_s, true, 0.04 * i)
 	# Once it stands, his own light goes through it.
-	pending.append({"at": age + float(cfg.wall_wait_s), "run": func(): _shoot(ev.caster.tip(), ev.caster.tip().direction_to(spot + UP * 1.0), by_size("reach_m"), 1.0, 0, false)})
+	if gems.is_empty():
+		return
+	var mid: Vector3 = gems[gems.size() / 2].at + UP * float(cfg.wall_tall_m) * 0.6
+	pending.append({"at": age + float(cfg.wall_wait_s), "run": func(): _shoot(ev.caster.tip(), ev.caster.tip().direction_to(mid), by_size("reach_m"), 1.0, 0, false)})
 	cue("ice_grow", spot)
 
 
@@ -118,7 +126,7 @@ func _bar(a: Vector3, b: Vector3, wide: float, edge: Color, life := -1.0) -> voi
 
 
 ## One ray. `k` is its share of the cast. `seed_ice`: it carries the ice, so it grows a crystal where it lands.
-func _shoot(from: Vector3, dir: Vector3, reach: float, k: float, depth: int, seed_ice: bool, edge := Color("bfeaff"), show := true) -> Dictionary:
+func _shoot(from: Vector3, dir: Vector3, reach: float, k: float, depth: int, seed_ice: bool, edge := WHITE_RAY, show := true) -> Dictionary:
 	var d := dir.normalized()
 	var hit := SpellPhysics.beam_contact(from, from + d * reach, source if depth == 0 else null)
 	if not hit.is_empty() and from.distance_to(hit.at) > reach:
@@ -131,9 +139,11 @@ func _shoot(from: Vector3, dir: Vector3, reach: float, k: float, depth: int, see
 			note("swallowed", near)
 			return {}
 	if show:
-		_bar(from, end, float(cfg.wide_m) * clampf(sqrt(k) * 1.15, 0.55, 1.0), edge)
+		_bar(from, end, float(cfg.wide_m) * clampf(sqrt(k) * 1.4, 0.72, 1.0), edge)
 	if hit.is_empty():
 		return {}
+	if ground(end + UP * 0.1, 0.3).is_finite():
+		home.scar.mark(end, 0.16, "char")
 	var part := hit.collider as VoxelPart
 	var f: Fighter = part.fighter if part != null else null
 	if f != null:
@@ -165,6 +175,8 @@ func _fan(from: Vector3, dir: Vector3, reach: float, k: float, depth: int, about
 	for i in 3:
 		var d := dir.rotated(about, deg_to_rad(float(cfg.spread_deg)) * (i - 1))
 		_shoot(from, d, reach, k * float(cfg.child_power), maxi(depth, 1), false, Ice.EDGE[i])
+		if not rays.is_empty():
+			rays[-1].life = float(cfg.child_s)
 
 
 ## The crystal on a body: it takes the joint, and its three rays leave behind him toward whoever stands there.
@@ -181,6 +193,7 @@ func _seed(f: Fighter, part: VoxelPart, at: Vector3, d: Vector3, k: float, depth
 	pending.append({"at": age + float(cfg.split_s), "run": func():
 		if float(g.melt) > 0.0:
 			return
+		pay_off(f, d.slide(UP).normalized() + UP * 0.1, float(cfg.recoil_mps), {"kind": "frost", "climb_s": 0.2, "burn_s": 0.2, "linger_s": 3.0, "top": 0.8}, "light")
 		g.lit = 1.0
 		cue("prism_split", at)
 		_fan(at + d * float(cfg.through_m), d, by_size("child_m"), k, depth + 1, UP)})
@@ -206,7 +219,7 @@ func _gem(at: Vector3, axis: Vector3, size: float, life: float, solid: bool, wai
 		b.collision_mask = 0
 		var cs := CollisionShape3D.new()
 		var shape := CylinderShape3D.new()
-		shape.radius = size * 0.2
+		shape.radius = size * 0.27
 		shape.height = size
 		cs.shape = shape
 		b.add_child(cs)
@@ -299,9 +312,9 @@ func _sweep(dt: float) -> void:
 	var hand := ev.caster.tip()
 	var aim: Vector3 = ((ev.aim_fn.call() as Vector3) - hand).normalized() if ev.aim_fn.is_valid() else ev.aim_dir
 	var k := float(cfg.beam_tick_s) / spec.duration_s
-	var hit := _shoot(hand, aim, by_size("reach_m"), k, 0, false, Color("bfeaff"), false)
+	var hit := _shoot(hand, aim, by_size("reach_m"), k, 0, false, WHITE_RAY, false)
 	var end: Vector3 = hit.at if not hit.is_empty() else hand + aim * by_size("reach_m")
-	_bar(hand, end, float(cfg.wide_m) * 0.8, Color("bfeaff"), float(cfg.beam_tick_s) * 1.35)
+	_bar(hand, end, float(cfg.wide_m) * 0.8, WHITE_RAY, float(cfg.beam_tick_s) * 1.35)
 	if hit.is_empty():
 		return
 	if gems.is_empty():
@@ -322,7 +335,7 @@ func _sweep(dt: float) -> void:
 			var from: Vector3 = end + d * (float(cfg.through_m) if part != null else 0.35)
 			var h := SpellPhysics.beam_contact(from, from + d * by_size("child_m"), null)
 			var to: Vector3 = h.at if not h.is_empty() and from.distance_to(h.at) < by_size("child_m") else from + d * by_size("child_m")
-			_bar(from, to, float(cfg.wide_m) * 0.55, Ice.EDGE[i], float(cfg.beam_tick_s) * 1.35)
+			_bar(from, to, float(cfg.wide_m) * 0.75, Ice.EDGE[i], float(cfg.beam_tick_s) * 1.35)
 			var p2 := h.get("collider") as VoxelPart
 			if p2 != null and p2.fighter != source and home.can_hit(p2.fighter) and not warded(p2.fighter, d, to, "light"):
 				_burn(p2.fighter, p2, to, d, k * float(cfg.child_power))
@@ -371,7 +384,7 @@ func _hover() -> void:
 	if not sees(tip, mid):
 		return
 	g.lit = 1.0
-	_bar(tip, mid, float(cfg.wide_m) * 0.8, Color("bfeaff"))
+	_bar(tip, mid, float(cfg.wide_m) * 0.8, WHITE_RAY)
 	cue("prism_split", mid)
 	var target := foe()
 	var way := mid.direction_to(target.torso.global_position) if target != null and mid.distance_to(target.torso.global_position) < by_size("child_m") else tip.direction_to(mid)
@@ -426,7 +439,7 @@ func _process(_dt: float) -> void:
 				var a := i * 2.4
 				out.append(VoxelShape.cube(at + Vector3(cos(a), 0, sin(a)) * m * 0.5 + UP * (0.3 * (1.0 - m) - 0.2 * m), 0.07 * (1.0 - m), Ice.ICE[i % 4], 0.3))
 	for r: Dictionary in rays:
-		var k := 1.0 - pow(float(r.t) / float(r.life), 2.0)
+		var k := 1.0 - float(r.t) / float(r.life)
 		Ice.bar(out, r.a, r.b, float(r.wide), r.edge, k, age)
 	if not trap.is_empty():
 		_sigil(out)
@@ -467,7 +480,7 @@ func _lamps() -> void:
 	var spots := []
 	for r: Dictionary in rays:
 		if spots.size() < 3:
-			spots.append([r.b, r.edge if (r.edge as Color) != Color("bfeaff") else Ice.GOLD])
+			spots.append([r.b, r.edge if (r.edge as Color) != WHITE_RAY else Ice.GOLD])
 	for g: Dictionary in gems:
 		if spots.size() < 4 and float(g.t) > 0.0:
 			spots.append([g.at + UP * 0.4, Ice.ICE[0]])

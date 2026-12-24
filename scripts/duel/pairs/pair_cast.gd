@@ -5,6 +5,7 @@ extends Node3D
 const Growth := preload("res://scripts/duel/pairs/growth.gd")
 const Grip := preload("res://scripts/duel/pairs/grip.gd")
 const Carrier := preload("res://scripts/duel/pairs/carrier.gd")
+const Payoff := preload("res://scripts/duel/pairs/payoff.gd")
 const Rules := preload("res://scripts/duel/party_rules.gd")
 const UP := Vector3.UP
 const MASK := VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE
@@ -37,8 +38,11 @@ func flame(_at: Vector3, _r: float) -> void: pass
 func blade(_a: Vector3, _b: Vector3, _r: float) -> void: pass
 func arcane(_at: Vector3, _r: float) -> void: pass
 func shade(_at: Vector3, _r: float) -> void: pass
+func gust(_at: Vector3, _r: float) -> void: pass
+func shatter(at: Vector3, r: float) -> void: flame(at, r)   # ice that rings itself to pieces is as gone as melted ice
 func spark(_at: Vector3, _r: float) -> void: pass
 func hazard(_at: Vector3) -> Vector3: return Vector3.INF   # where a bot standing at `at` would be hurt
+func release_look() -> Dictionary: return {"chunks": [Color("8d8a86"), Color("5f5c5a")], "sparks": [spec.color], "light": spec.color}
 func burning_roots() -> Growth: return null   # wood that can pass fire to, or take it from, another cast's wood
 func ice_points() -> Array: return []          # shining ice of ours that light can split in or bounce off
 func retire() -> void: retired = true
@@ -70,14 +74,14 @@ func by_size(key: String) -> float:
 
 
 func foe() -> Fighter:
-	for f: Fighter in SolidPieces.fighters():
+	for f: Fighter in Growth.bodies():
 		if f != source and home.can_hit(f):
 			return f
 	return null
 
 
 func others() -> Array:
-	return SolidPieces.fighters().filter(func(f): return f != source and home.can_hit(f))
+	return Growth.bodies().filter(func(f): return f != source and home.can_hit(f))
 
 
 func flat_aim() -> Vector3:
@@ -132,6 +136,20 @@ func strike(f: Fighter, part: VoxelPart, at: Vector3, way: Vector3, J: float, sc
 	HitQueue.current.push(h, f, part, J, at, cast_id, way)
 	struck[f.get_instance_id()] = true
 	return h
+
+
+## THE PAYOFF. When the pair's second half reaches a body it must show: he is thrown back along `way` at `dv` m/s (a stagger,
+## through Knockback and his Ward, never above the lab's own dv_mps), and `look` climbs him and stays. Returns the Payoff.
+func pay_off(f: Fighter, way: Vector3, dv: float, look: Dictionary, school: String) -> Payoff:
+	if not is_instance_valid(f) or not is_instance_valid(f.torso):
+		return null
+	var speed := minf(dv, float(Tuning.value("party.lab").dv_mps))
+	Knockback.push_only(f, speed * Knockback.body_mass(f) / maxf(0.2, Knockback.school_k(school)), way, f.torso.global_position, school)
+	note("paid_off", f)
+	var p := Payoff.new()
+	p.setup(f, look)
+	home.add_child(p)     # (it outlives the cast: he carries it)
+	return p
 
 
 func hold(f: Fighter, at: Vector3, seconds: float, look := {}) -> Grip:
@@ -204,7 +222,7 @@ func meet_friend(p: SolidPieces.Piece) -> Dictionary:
 	if p == null or not p.in_flight():
 		return {}
 	var next := p.pos + p.vel * get_physics_process_delta_time() * 2.5
-	for f: Fighter in SolidPieces.fighters():
+	for f: Fighter in Growth.bodies():
 		if f == source or not friend(f) or not f.alive:
 			continue
 		for part: VoxelPart in f.parts:

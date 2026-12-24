@@ -5,6 +5,7 @@ extends "res://tests/pair_kit.gd"
 func _beast(m: DuelMatch, cid: String, at: Vector3) -> Creature:
 	CreatureDirector.encounters()   # (loads the bestiary)
 	var d := CreatureDirector.new()
+	d.name = "OpenCreatures"
 	d.yard = m.court
 	d.wizard = m.wizard(0)
 	d.caster = m.court.casting

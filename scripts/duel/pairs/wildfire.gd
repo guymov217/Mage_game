@@ -33,8 +33,24 @@ func start() -> void:
 	add_child(roots)
 	roots.reached.connect(_reached)
 	roots.lit.connect(_lit)
+	roots.charred.connect(_scorch)
 	lasting = spec.form != "imbue"
 	super()
+
+
+func release_look() -> Dictionary:
+	if spec.subject == "nature":
+		return {"chunks": [Color("7ed957"), Color("4caf50"), Color("5d4a26"), Color("6f5b30")], "sparks": [Color("ff7a1a"), Color("ffb52e")], "shape": "leaf", "light": Color("9fd65a")}
+	return {"chunks": [Color("3a2a17"), Color("17110f"), Color("5d4a26")], "sparks": [Color("ff7a1a"), Color("ffb52e"), Color("e0400e")], "shape": "block", "light": Color("ff8a2a"), "n": 32}
+
+
+## Where wood has burnt out the stone under it stays black, and every few steps it goes on smoking.
+func _scorch(i: int) -> void:
+	var at := ground(roots.pos[i], 0.6)
+	if at.is_finite():
+		home.scar.mark(at, roots.girth[i] * float(cfg.scorch_k), "char")
+	if i % int(cfg.smoke_every) == 0:
+		home.scar.smoke(roots.pos[i], float(cfg.smoke_m), float(cfg.smoke_s))
 
 
 # ------------------------------------------------------------------------------------------------ the forms
@@ -284,7 +300,7 @@ func _nearest(at: Vector3) -> int:
 
 func _hold_at(f: Fighter, node: int) -> void:
 	var under := ground(f.torso.global_position)
-	var g := hold(f, under if under.is_finite() else roots.pos[node], float(cfg.hold_max_s))
+	var g := hold(f, under if under.is_finite() else roots.pos[node], float(cfg.hold_max_s), _knot())
 	if g == null:
 		return
 	g.set_meta("node", node)
@@ -296,25 +312,38 @@ func _hold_at(f: Fighter, node: int) -> void:
 		_burn_grip(g)
 
 
+## Roots as thick as his arm, up to the knee.
+func _knot(limbs := []) -> Dictionary:
+	return {"limbs": limbs, "width_m": float(cfg.knot_m), "turns": 2.6, "strands": 3, "bulk": 1.45, "claws": int(cfg.claws), "knee_m": float(cfg.knee_m)}
+
+
 func _let_go(why: String, g: Grip) -> void:
 	note("released", why)
 	cue("root_snap", g.anchor)
 
 
-## The fire has come as far as his boots: it takes the coil, his hem and his shins, and frees him by burning the grip.
+## THE PAYOFF. The fire has come as far as his boots: it bursts there, throws him back off the roots and climbs his robe.
+## The heat is shared out over the parts it climbs, so the whole of it is still one cast's burn.
 func _burn_grip(g: Grip) -> void:
 	if g.burning or g.done:
 		return
 	g.burn()
 	note("fire_arrived", age)
-	cue("wildfire_catch", g.anchor)
+	cue("wildfire_blast", g.anchor)
 	var f := g.f
 	var limb: VoxelPart = g.limbs[0] if is_instance_valid(g.limbs[0]) else f.torso
-	strike(f, limb, limb.global_position, ((f.torso.global_position - g.anchor).slide(UP).normalized() + UP * 0.4).normalized(),
-		budget * float(cfg.fire_k), "fire", "burn", heat)
-	for p: Variant in g.limbs.slice(1):
-		if is_instance_valid(p) and not p.severed:
-			ClothLayer.ignite(f, p, p.global_position, heat * SpellHits.damage_scale(source.slot, f))
+	var back := (f.torso.global_position - source.torso.global_position).slide(UP).normalized()
+	strike(f, limb, limb.global_position, (back + UP * 0.4).normalized(), budget * float(cfg.fire_k), "fire", "burn", heat * 0.4)
+	var p := pay_off(f, (back + UP * 0.15).normalized(), float(cfg.recoil_mps), {"kind": "flame", "climb_s": float(cfg.climb_s), "burn_s": float(cfg.robe_burn_s), "linger_s": float(cfg.robe_char_s)}, "fire")
+	if p != null:
+		p.climbed.connect(_climb.bind(f))
+		home.scar.mark(g.anchor, 0.42, "char")
+		home.scar.smoke(g.anchor + UP * 0.2, float(cfg.smoke_m) * 1.4, float(cfg.smoke_s) * 1.5)
+
+
+func _climb(part: VoxelPart, at: Vector3, f: Fighter) -> void:
+	if is_instance_valid(f) and f.alive:
+		ClothLayer.ignite(f, part, at, heat * 0.6 / float(cfg.climb_parts) * SpellHits.damage_scale(source.slot, f))
 
 
 func _lit(node: int) -> void:
@@ -367,13 +396,11 @@ func _burst_open(p: SolidPieces.Piece, hit: Dictionary) -> void:
 		roots._catch(wood, at, hub)
 	if foot.is_finite():
 		var way: Vector3 = (hit.dir as Vector3).slide(UP).normalized()
-		for i in int(cfg.seed_arms):
-			var a := TAU * (i + 0.5) / int(cfg.seed_arms)
-			roots.arm(hub, way.rotated(UP, a), by_size("seed_reach_m") * (1.0 + 0.45 * cos(a)), {"shoots": true, "mps": 7.5})
-	_fuse(hub, 0.05)
+		_erupt(at if wood != null else foot, foot, hub, way)
+	_fuse(hub, float(cfg.seed_fuse_s))
 	if f != null and home.can_hit(f):
 		var part: VoxelPart = hit.part
-		var g := hold(f, at if not foot.is_finite() else foot, float(cfg.hold_max_s) * 0.6, {"limbs": [part] + RuneTrap.shins_of(f)})
+		var g := hold(f, at if not foot.is_finite() else foot, float(cfg.hold_max_s) * 0.6, _knot([part] + RuneTrap.shins_of(f)))
 		if g != null:
 			g.ended.connect(_let_go.bind(g))
 			grips.append(g)
@@ -381,6 +408,41 @@ func _burst_open(p: SolidPieces.Piece, hit: Dictionary) -> void:
 			_burn_grip(g)
 		else:
 			ClothLayer.ignite(f, part, at, heat)
+
+
+## Roots as thick as a leg heave out of the struck wood, arch over and come down on the floor all round it. One of them has
+## heard a footstep: it goes on alone, thick and fast, for the foe. The fire is still in the seed; it follows a beat later.
+func _erupt(top: Vector3, foot: Vector3, hub: int, way: Vector3) -> void:
+	var n := int(cfg.seed_arms)
+	var prey := foe()
+	var hunt := way
+	if prey != null:
+		var to := (prey.torso.global_position - foot).slide(UP)
+		hunt = to.normalized() if to.length() > 0.3 else way
+	for i in n:
+		var d := hunt.rotated(UP, TAU * i / n)
+		var land := ground(foot + d * float(cfg.arch_m) * (0.85 + 0.3 * rng.randf()) + UP * 0.6, 2.0)
+		if not land.is_finite():
+			continue
+		var thick := _girth() * (float(cfg.hunt_k) if i == 0 else float(cfg.arch_k))
+		var last := hub
+		for j in int(cfg.arch_nodes):
+			var u := (j + 1.0) / float(cfg.arch_nodes)
+			var p := top.lerp(land, u) + UP * float(cfg.arch_up_m) * sin(u * PI) * (1.15 if i % 2 == 0 else 0.8)
+			var k := roots.add(p, last, thick * (1.0 - 0.25 * u), d.cross(UP).cross(d) if u < 0.9 else UP)
+			if k < 0:
+				break
+			roots.born[k] = age + 0.045 * j + 0.03 * i
+			roots.changed[k] = roots.born[k]
+			last = k
+		if last == hub:
+			continue
+		if i == 0 and prey != null:
+			var road := roots.route(land, land + hunt * minf(by_size("hunt_m"), (prey.torso.global_position - land).slide(UP).length()), float(cfg.detour_k))
+			roots.arm(last, hunt, by_size("hunt_m"), {"main": true, "shoots": true, "thick": thick * 0.85, "wait": 0.25, "seek": road[0] if not road.is_empty() else prey.torso.global_position, "road": road})
+		else:
+			roots.arm(last, d, by_size("seed_reach_m"), {"shoots": true, "mps": 7.5, "thick": _girth(), "wait": 0.25})
+	cue("root_burst", top)
 
 
 # ------------------------------------------------------------------------------------------------ each step
@@ -413,7 +475,7 @@ func step(dt: float) -> void:
 func _scorch_feet() -> void:
 	if roots.burning == 0:
 		return
-	for f: Fighter in SolidPieces.fighters():
+	for f: Fighter in Growth.bodies():
 		if not home.can_hit(f) or f.in_air() or int(burnt.get(f.get_instance_id(), 0)) >= int(cfg.licks_max):
 			continue
 		if f == source and age < 1.0:
