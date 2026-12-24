@@ -349,7 +349,7 @@ static func hit(a: Creature, school: String, payload: String, at: Vector3) -> vo
 			a.director.flash(a.pos(),INK,1.7)
 	if not m.exhausted and (m.pools.size()!=1 or m.scored):
 		return
-	if not m.exhausted and is_finite(a.next_attack) and not dazed(a):
+	if not m.exhausted and is_finite(a.next_attack) and not dazed(a) and m.daze_at <= 0.0:
 		a.director.flash(at,INK,0.5)   # (its blubber closes over the blow: it has to be helpless first)
 		return
 	if not m.exhausted and school not in ["earth","ice","fire","arcane","blades"] and payload not in ["earth","ice","fire","arcane","blades"]:
@@ -376,6 +376,9 @@ static func _hunt(a: Creature) -> void:
 		return
 	var ground = Ground.of(a)
 	m.hunting = not ground.find("whale_hunt").is_empty()
+	if m.mode == "breach" and m.move == "" and not dazed(a):
+		Beats.press(a,int(m.hits),true,["hunt"],a.pos())   # (up and awake it blows ink over the hall)
+		return
 	if m.mode != "swim" or m.move != "" or a.age < float(m.dazed_until) or m.daze_at > 0.0:
 		return
 	var id := Beats.press(a,int(m.hits),false,[],m.current.global_position)

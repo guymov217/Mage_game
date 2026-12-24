@@ -77,6 +77,15 @@ func test_master_lids_and_counters() -> void:
 	await _close(d)
 
 
+## It has just broken its head on a lid he sealed: only then can it be marked (docs/bestiary/living_bosses.md).
+func _rammed(a: Creature) -> void:
+	a.memory.beat_at = INF
+	for pool: Area3D in a.memory.all_pools:
+		if not pool in a.memory.pools:
+			Whale._ram_up(a,{"at":Vector3(pool.global_position.x,0.0,pool.global_position.z)})
+			return
+
+
 func test_telegraphs_and_scoring() -> void:
 	var d := await _open()
 	var a := d.active[0]
@@ -95,6 +104,9 @@ func test_telegraphs_and_scoring() -> void:
 	for i in [1,2]:
 		var pool: Area3D = m.all_pools[i]
 		Whale.seal(a,pool,_spec("ice"),pool.global_position)
+	Whale.hit(a,"earth","",point)
+	t.eq(m.hits,0,"awake, its blubber closes over the blow")
+	_rammed(a)
 	Whale.hit(a,"earth","",point)
 	Whale.hit(a,"earth","",point)
 	t.eq(m.hits,1,"at most one mark per normal breach")
@@ -149,6 +161,7 @@ func test_visible_head_during_rise() -> void:
 	for i in [1,2]:
 		var pool: Area3D = m.all_pools[i]
 		Whale.seal(a,pool,_spec("ice"),pool.global_position)
+	_rammed(a)
 	for frame in 500:
 		if Whale.rising_target(a):
 			break
@@ -193,6 +206,11 @@ func _five_aimed(story: bool) -> void:
 			return
 	for i in 3:
 		d.guard_button = MOUSE_BUTTON_RIGHT
+		for frame in 915:
+			if m.mode=="swim" and m.move=="":
+				break
+			await get_tree().physics_frame
+		_rammed(a)
 		for frame in 915:
 			if (m.mode=="surface" and m.rise_at-a.age<0.62) or d.finished:
 				break
