@@ -18,7 +18,7 @@ const SHOTS := {
 		[["heart", "C"], "raise", "near", 3.4]]},
 	"bonesetter": {"arena": "bell_market", "hurt": true, "casts": [
 		[["C", "heart"], "bolt", "lead", 2.4],
-		[["C", "heart"], "imbue", "ahead", 2.4],
+		[["C", "heart"], "imbue", "ahead", 3.0, "self"],
 		[["C", "heart"], "bolt", "lead", 2.2, "close"],
 		[["C", "heart"], "wall", "near", 2.6]]},
 	"prism": {"arena": "bell_market", "casts": [
@@ -123,6 +123,8 @@ func _process(dt: float) -> void:
 
 func _run() -> void:
 	var id := OS.get_environment("PAIR")
+	if OS.get_environment("HAND") != "":
+		first_hand = int(OS.get_environment("HAND"))
 	var shot: Dictionary = SHOTS[id]
 	var casts: Array = shot.casts
 	if OS.get_environment("CAST") != "":
@@ -172,8 +174,9 @@ func _run() -> void:
 			await tap(m.court, m.court.caster.wand_hand())
 		_since = 0.0
 		_shot += 1
-		if "close" in row:
-			_close_up(foe, true)
+		var star: Fighter = m.wizard(0).f if "self" in row else foe
+		if "close" in row or "self" in row:
+			_close_up(star, true)
 		_due = Array(OS.get_environment("AT").split_floats(",")) if stills != "" else []
 		var n := roundi(float(row[3]) * HZ)
 		for i in n:
@@ -190,7 +193,7 @@ func _run() -> void:
 				# He looks a little past his man, so that his own hat does not hide what he has done.
 				m.court.caster.cam.yaw += deg_to_rad(7.0) / 36.0
 			if close.current:
-				_close_up(foe, false)
+				_close_up(star, false)
 			await get_tree().physics_frame
 		var c: Variant = null
 		for x: Variant in pairs_of(m).casts if pairs_of(m) != null else []:
@@ -206,7 +209,8 @@ func _close_up(foe: Fighter, cut: bool) -> void:
 	if not is_instance_valid(foe.torso):
 		return
 	var at := foe.torso.global_position
-	var to := (m.wizard(0).f.torso.global_position - at).slide(UP).normalized()
+	var other: Fighter = m.wizard(0).f if foe != m.wizard(0).f else m.wizard(1).f
+	var to := (other.torso.global_position - at).slide(UP).normalized()
 	if cut:
 		_side = 1.0
 		for x: float in [1.0, -1.0]:

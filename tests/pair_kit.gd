@@ -23,6 +23,9 @@ func lab_match(symbols: Array, o := {}) -> DuelMatch:
 
 
 ## The hook of an Imbue points at the caster where he stands on this screen.
+var first_hand := 13                 # (which of the practised hands draws a Mantle)
+
+
 class HookPen extends StrokeSynth:
 	var body := Vector2.ZERO
 
@@ -68,7 +71,7 @@ func pair_stroke(m: DuelMatch, symbols: Array, ending: String, size := 0.23) -> 
 	var cam: Camera3D = m.inputs[0].cam
 	var st: Stroke
 	for hand in 16:
-		var hook := HookPen.new(13 + hand)
+		var hook := HookPen.new(first_hand + hand)
 		hook.body = cam.unproject_position(m.wizard(0).f.torso.global_position)
 		st = hook.draw(how)
 		if m.casters[0].recognizer.recognize(st, m.casters[0].read_opts()).ending == "imbue":

@@ -157,6 +157,9 @@ func _lay(f: Fighter, part: VoxelPart, at: Vector3, from: Vector3, quiet: bool) 
 	jobs.append({"f": f, "part": part, "t": 0.0, "need": float(cfg.foe_s) if g != null else 0.35, "from": from, "state": "grip", "was": 0, "hand": from, "grip": g})
 	note("gripped", String(part.part_name))
 	cue("hand_close", at)
+	if f != source and home.can_hit(f):
+		# The hand has him by the joint and tugs: he is pulled off his balance toward the caster.
+		pay_off(f, (source.torso.global_position - f.torso.global_position).slide(UP).normalized(), float(cfg.tug_mps), {"kind": "smoulder", "linger_s": 0.1}, "telekinesis")
 
 
 func _ghost(at: Vector3) -> void:
