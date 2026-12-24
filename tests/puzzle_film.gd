@@ -67,7 +67,7 @@ func _pulse() -> void:
 	await _rest(d, 1.0)
 	await _cast("earth", func() -> Vector3: return m.STANDS[m.real], 1.6)
 	await _cast("earth", func() -> Vector3: return m.STANDS[m.real], 1.4)
-	await _cast("air", func() -> Vector3: return m.STANDS[m.real], 4.2)
+	await _cast("telekinesis", func() -> Vector3: return m.STANDS[m.real], 4.2)
 
 
 func _quill() -> void:

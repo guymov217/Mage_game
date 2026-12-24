@@ -58,3 +58,5 @@ The second run found the four changed rooms fair.
 A puzzle extends `puzzle.gd` and fills in `_build` (targets), `_strike` / `_barrier` / `_field` (what matter does), `answer()` (the next correct
 step from any state: the third hint and the campaign bot both use it), `clues()` and the look (`_paint_room`, `_show`). `tests/test_puzzles_hints.gd`
 runs the rules above over every activity in `tests/puzzle_kit.gd`. `-- --probe puzzle_shots` photographs the rooms from the player's camera.
+The room opens closer than a fight (`stage` in `data/creatures/puzzles.json`, `from_x` per room), so the instrument fills the view.
+`-- --probe puzzle_film` films a wrong idea, a hint and the answer in three rooms.
