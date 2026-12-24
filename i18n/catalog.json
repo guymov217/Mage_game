@@ -1463,13 +1463,10 @@
   "scripts/ordan/hub/study_group.gd"
  ],
  "Light the reading lamp with a Fire Bolt.": [
-  "scripts/creatures/academy_mystery.gd"
+  "scripts/creatures/puzzles/scribe.gd"
  ],
  "Strike the brass lock with an Earth Bolt.": [
-  "scripts/creatures/academy_mystery.gd"
- ],
- "Water the wilted seed with a Water Bolt.": [
-  "scripts/creatures/academy_mystery.gd"
+  "scripts/creatures/puzzles/scribe.gd"
  ],
  "Step close. Use Air Burst on a glowing root.": [
   "scripts/creatures/trial_view.gd"
@@ -1495,11 +1492,8 @@
  "The trail runs under the library, straight to the greenhouse.": [
   "scripts/creatures/trial_view.gd"
  ],
- "Step close. Spin the mill with an Air Burst.": [
-  "scripts/creatures/academy_mystery.gd"
- ],
  "Block the ink at the gold grate with an Earth Wall.": [
-  "scripts/creatures/academy_mystery.gd"
+  "scripts/creatures/puzzles/canal.gd"
  ],
  "Liri found ink in the water. Save her last seedling.": [
   "scripts/creatures/trial_view.gd"
@@ -1539,12 +1533,6 @@
   "scripts/creatures/trial_view.gd"
  ],
  "Roots! Leave the gold lane.": [
-  "scripts/creatures/trial_view.gd"
- ],
- "The seed casts a shadow toward the observatory.": [
-  "scripts/creatures/trial_view.gd"
- ],
- "The weather jar cracked. Its keeper is missing.": [
   "scripts/creatures/trial_view.gd"
  ],
  "A mirror shard is guarding the last lens.": [
@@ -1612,21 +1600,6 @@
  "The weather jar": [
   "scripts/creatures/trial_view.gd"
  ],
- "Freeze the fountain with an Ice Bolt.": [
-  "scripts/creatures/observatory_puzzle.gd"
- ],
- "Power the brass fork with a Lightning Bolt.": [
-  "scripts/creatures/observatory_puzzle.gd"
- ],
- "Keep a Lightning Beam on the left lens.": [
-  "scripts/creatures/observatory_puzzle.gd"
- ],
- "Keep a Lightning Beam on the right lens.": [
-  "scripts/creatures/observatory_puzzle.gd"
- ],
- "Hit the cracked jar with a Fire + Water Bolt.": [
-  "scripts/creatures/observatory_puzzle.gd"
- ],
  "The observatory": [
   "scripts/ordan/hub/academy_journal.gd",
   "scripts/ordan/hub/sky_tutor.gd",
@@ -1649,9 +1622,6 @@
  ],
  "Loading": [
   "scripts/ordan/hub/travel_screen.gd"
- ],
- "The rune leads to a letter carved in stone.": [
-  "scripts/creatures/trial_view.gd"
  ],
  "The letters stir. One line has fangs.": [
   "scripts/creatures/trial_view.gd",
@@ -1683,18 +1653,7 @@
   "scripts/ordan/hub/travel_screen.gd"
  ],
  "Lift the stone letter with a Levitation Bolt.": [
-  "scripts/creatures/atlas_puzzle.gd",
-  "scripts/ordan/hub/travel_screen.gd"
- ],
- "Align the floating letter with a Telekinesis Bolt.": [
-  "scripts/creatures/atlas_puzzle.gd"
- ],
- "Cut both ribbons with Blades Bolts.": [
-  "scripts/creatures/atlas_puzzle.gd",
-  "scripts/ordan/hub/travel_screen.gd"
- ],
- "Place a Fire Rune on the gold seal.": [
-  "scripts/creatures/atlas_puzzle.gd"
+  "scripts/creatures/puzzles/lift.gd"
  ],
  "Draw Fire, flick straight down and release. Aim at the gold seal.": [
   "scripts/creatures/trial_view.gd"
@@ -1710,9 +1669,6 @@
   "scripts/creatures/trial_view.gd"
  ],
  "Step off the glowing page!": [
-  "scripts/creatures/trial_view.gd"
- ],
- "A song rises through the stones. The keeper sends you below.": [
   "scripts/creatures/trial_view.gd"
  ],
  "Something is drinking the light from your wand.": [
@@ -1745,19 +1701,11 @@
   "scripts/ordan/hub/travel_screen.gd"
  ],
  "Awaken the bones with a Necromancy Bolt.": [
-  "scripts/creatures/ink_puzzle.gd",
-  "scripts/ordan/hub/travel_screen.gd",
+  "scripts/creatures/puzzles/bones.gd",
   "scripts/creatures/trial_view.gd"
  ],
  "Give the bird wings with a Life Bolt.": [
-  "scripts/creatures/ink_puzzle.gd"
- ],
- "Cast Earth Raise on the gold seal.": [
-  "scripts/creatures/ink_puzzle.gd",
-  "scripts/ordan/hub/travel_screen.gd"
- ],
- "Wake the lotus with a Life Bolt.": [
-  "scripts/creatures/ink_puzzle.gd"
+  "scripts/creatures/puzzles/bones.gd"
  ],
  "Draw a square, flick straight up and release. Aim at the gold seal.": [
   "scripts/creatures/trial_view.gd"
@@ -1810,22 +1758,8 @@
   "scripts/creatures/trial_view.gd",
   "scripts/ordan/hub/travel_screen.gd"
  ],
- "Open the eye with a Psychic Bolt.": [
-  "scripts/creatures/moth_puzzle.gd",
-  "scripts/ordan/hub/travel_screen.gd"
- ],
- "Hit the lantern under the moth with a Shadow Bolt.": [
-  "scripts/creatures/moth_puzzle.gd"
- ],
  "Light both braziers with Fire Imbue.": [
-  "scripts/creatures/moth_puzzle.gd",
-  "scripts/ordan/hub/travel_screen.gd"
- ],
- "Carry the flame to the other brazier.": [
-  "scripts/creatures/moth_puzzle.gd"
- ],
- "Draw Fire, hook back toward your wizard and release. Walk to the brazier.": [
-  "scripts/creatures/trial_view.gd"
+  "scripts/creatures/puzzles/loom.gd"
  ],
  "The Moth Hall": [
   "scripts/ordan/hub/academy_course.gd",
@@ -1844,15 +1778,9 @@
   "scripts/creatures/trial_view.gd",
   "scripts/ordan/hub/travel_screen.gd"
  ],
- "A sealed letter sleeps behind the eye. Follow the moth to read it.": [
-  "scripts/creatures/trial_view.gd"
- ],
  "The ink is alive. Finish each glyph before the moth feeds.": [
   "scripts/creatures/trial_view.gd",
   "scripts/ordan/hub/travel_screen.gd"
- ],
- "The silk archive has gone dark. Carry a flame between the braziers.": [
-  "scripts/creatures/trial_view.gd"
  ],
  "The Mother stole the last lamp. Put it out to break her hold.": [
   "scripts/creatures/trial_view.gd"
@@ -1874,28 +1802,11 @@
   "scripts/creatures/trial_view.gd",
   "scripts/ordan/hub/travel_screen.gd"
  ],
- "Erase both reflections with Arcane Bolts.": [
-  "scripts/ordan/hub/travel_screen.gd",
-  "scripts/creatures/mirror_puzzle.gd"
- ],
- "Wake the heart with a Blood Bolt.": [
-  "scripts/creatures/mirror_puzzle.gd"
- ],
- "Rewind the pendulum with a Time Bolt.": [
-  "scripts/ordan/hub/travel_screen.gd",
-  "scripts/creatures/mirror_puzzle.gd"
- ],
- "Silence the glowing bell with an Arcane Bolt.": [
-  "scripts/creatures/mirror_puzzle.gd"
- ],
  "The Mirror Hall": [
   "scripts/ordan/hub/academy_course.gd",
   "scripts/ordan/hub/travel_screen.gd"
  ],
  "Mirror Hall cleared": [
-  "scripts/creatures/trial_view.gd"
- ],
- "Only one heart in the mirrors has a pulse.": [
   "scripts/creatures/trial_view.gd"
  ],
  "The hall remembers every spell. Listen for the echo.": [
@@ -1957,36 +1868,17 @@
  "Lecture Hall cleared": [
   "scripts/creatures/trial_view.gd"
  ],
- "Wake the organ with a Sound Bolt.": [
-  "scripts/ordan/hub/travel_screen.gd",
-  "scripts/creatures/lecture_puzzle.gd"
- ],
  "Freeze the gold ball with an Ice Bolt.": [
   "scripts/creatures/trial_view.gd",
-  "scripts/ordan/hub/travel_screen.gd",
-  "scripts/creatures/lecture_puzzle.gd"
+  "scripts/ordan/hub/travel_screen.gd"
  ],
  "Shatter the frozen ball with an Earth Bolt.": [
-  "scripts/creatures/trial_view.gd",
-  "scripts/creatures/lecture_puzzle.gd"
- ],
- "Wake the quill with an Animation Bolt.": [
-  "scripts/ordan/hub/travel_screen.gd",
-  "scripts/creatures/lecture_puzzle.gd"
- ],
- "Hit the book with one Water then Earth Bolt.": [
-  "scripts/creatures/lecture_puzzle.gd"
+  "scripts/creatures/trial_view.gd"
  ],
  "Draw %s. Hold until the ring fills. Draw %s, flick up and left, then release.": [
   "scripts/creatures/trial_view.gd"
  ],
- "The last bell has no voice. Wake the pipes.": [
-  "scripts/creatures/trial_view.gd"
- ],
  "The bell can erase a spell as you draw it.": [
-  "scripts/creatures/trial_view.gd"
- ],
- "The quill remembers how to join two glyphs.": [
   "scripts/creatures/trial_view.gd"
  ],
  "The teacher is gone. His last lesson lives on in the chalk.": [
@@ -2595,9 +2487,6 @@
  "Two leeches. Sidestep when a blue trail appears.": [
   "scripts/creatures/paired_hunt.gd"
  ],
- "Draw M. Go up a little, bend right, then pull down and release. Walk to the brazier.": [
-  "scripts/creatures/trial_view.gd"
- ],
  "Fire one glyph at the teacher. Dodge the other.": [
   "scripts/creatures/trial_view.gd"
  ],
@@ -2857,12 +2746,6 @@
   "scripts/ordan/book/rival_glimpse.gd",
   "scripts/ordan/hub/tower_lesson.gd"
  ],
- "Walk around the mill or move it with a Metal Bolt.": [
-  "scripts/creatures/trial_view.gd"
- ],
- "Clear the rails or walk around the mill.": [
-  "scripts/creatures/trial_view.gd"
- ],
  "Aim at a nearby foe to topple them downwind. A facing Ward blocks the gust.": [
   "scripts/duel/school_picker.gd"
  ],
@@ -2917,13 +2800,253 @@
  "Two Air Bolts • %.1f s": [
   "scripts/duel/team_gust_cue.gd"
  ],
- "Or fire an Arcane Bolt at the letter from the white mark.": [
-  "scripts/creatures/trial_view.gd"
- ],
  "Draw a triangle, a straight line and a small loop. The short cord pushes back for 1 s. Fire melts it.": [
   "scripts/ordan/book/lab_slate.gd"
  ],
  "Fire a Bolt when the hands frame the bell.": [
   "scripts/duel/coop_view.gd"
+ ],
+ "Watch what the bones try to do.": [
+  "scripts/creatures/puzzles/bones.gd"
+ ],
+ "They need something that will hold them together.": [
+  "scripts/creatures/puzzles/bones.gd"
+ ],
+ "Look at its wings.": [
+  "scripts/creatures/puzzles/bones.gd"
+ ],
+ "Bare bones cannot hold air. Something has to grow on them.": [
+  "scripts/creatures/puzzles/bones.gd"
+ ],
+ "Look at the cloth strips. Nothing stirs them.": [
+  "scripts/creatures/puzzles/bones.gd"
+ ],
+ "The wings are ready. The air is not.": [
+  "scripts/creatures/puzzles/bones.gd"
+ ],
+ "Lift the bird with an Air Bolt.": [
+  "scripts/creatures/puzzles/bones.gd"
+ ],
+ "Follow the water back to where it turns violet.": [
+  "scripts/creatures/puzzles/canal.gd"
+ ],
+ "Ink cannot pass something solid.": [
+  "scripts/creatures/puzzles/canal.gd"
+ ],
+ "Watch the wheel. The canal is clean now.": [
+  "scripts/creatures/puzzles/canal.gd"
+ ],
+ "One good push will free it.": [
+  "scripts/creatures/puzzles/canal.gd"
+ ],
+ "Spin the wheel with an Air Bolt.": [
+  "scripts/creatures/puzzles/canal.gd"
+ ],
+ "Watch the bells, and the hand that moves with them.": [
+  "scripts/creatures/puzzles/chimes.gd"
+ ],
+ "To undo a song, play it from its end.": [
+  "scripts/creatures/puzzles/chimes.gd"
+ ],
+ "Play the song backwards. Strike this bell next with an Earth Bolt.": [
+  "scripts/creatures/puzzles/chimes.gd"
+ ],
+ "Watch the moth when its lamp gutters.": [
+  "scripts/creatures/puzzles/eyes.gd"
+ ],
+ "It goes wherever the light is strongest.": [
+  "scripts/creatures/puzzles/eyes.gd"
+ ],
+ "Light the bowl under the eye with a Light Bolt.": [
+  "scripts/creatures/puzzles/eyes.gd"
+ ],
+ "Follow the spark and see where it dies.": [
+  "scripts/creatures/puzzles/frost.gd"
+ ],
+ "Something must carry the charge across the gap.": [
+  "scripts/creatures/puzzles/frost.gd"
+ ],
+ "Now the spark reaches the dial, but it is weak.": [
+  "scripts/creatures/puzzles/frost.gd"
+ ],
+ "The rod is waiting for a far stronger charge.": [
+  "scripts/creatures/puzzles/frost.gd"
+ ],
+ "Fill the dry trough with a Water Bolt.": [
+  "scripts/creatures/puzzles/frost.gd"
+ ],
+ "Melt the ice with a Fire Bolt.": [
+  "scripts/creatures/puzzles/frost.gd"
+ ],
+ "Strike the brass rod with a Lightning Bolt.": [
+  "scripts/creatures/puzzles/frost.gd"
+ ],
+ "Look at the empty frame, and at how deep the letter has sunk.": [
+  "scripts/creatures/puzzles/lift.gd"
+ ],
+ "Nothing this heavy slides. Take its weight away first.": [
+  "scripts/creatures/puzzles/lift.gd"
+ ],
+ "Push it, and watch which way it drifts.": [
+  "scripts/creatures/puzzles/lift.gd"
+ ],
+ "It moves the way your spell flies. Choose where you stand.": [
+  "scripts/creatures/puzzles/lift.gd"
+ ],
+ "Stand to the left of the letter and push it with a Telekinesis Bolt.": [
+  "scripts/creatures/puzzles/lift.gd"
+ ],
+ "Watch what the silk lets through, and what it does not.": [
+  "scripts/creatures/puzzles/loom.gd"
+ ],
+ "It stops whatever is thrown at it. It will not stop you.": [
+  "scripts/creatures/puzzles/loom.gd"
+ ],
+ "Compare each pipe with the bell above it. One pair already agrees.": [
+  "scripts/creatures/puzzles/pipes.gd"
+ ],
+ "The fuller the pipe, the smaller the bell that answers. Water can be added, or boiled away.": [
+  "scripts/creatures/puzzles/pipes.gd"
+ ],
+ "Add water to this pipe with a Water Bolt.": [
+  "scripts/creatures/puzzles/pipes.gd"
+ ],
+ "Boil water out of this pipe with a Fire Bolt.": [
+  "scripts/creatures/puzzles/pipes.gd"
+ ],
+ "Follow the moonlight to the place where it lands.": [
+  "scripts/creatures/puzzles/prism.gd"
+ ],
+ "The mirrors turn when something pushes them. The jar is open on one side.": [
+  "scripts/creatures/puzzles/prism.gd"
+ ],
+ "Turn the left mirror with a Telekinesis Bolt.": [
+  "scripts/creatures/puzzles/prism.gd"
+ ],
+ "Turn the right mirror with a Telekinesis Bolt.": [
+  "scripts/creatures/puzzles/prism.gd"
+ ],
+ "Look at the hollow in the figure's chest.": [
+  "scripts/creatures/puzzles/pulse.gd"
+ ],
+ "The heart is loose now. It only has to get there.": [
+  "scripts/creatures/puzzles/pulse.gd"
+ ],
+ "Look into the mirror, and count the candles.": [
+  "scripts/creatures/puzzles/pulse.gd"
+ ],
+ "A mirror shows only what is really there.": [
+  "scripts/creatures/puzzles/pulse.gd"
+ ],
+ "Send the heart to the empty chest with a Telekinesis Bolt.": [
+  "scripts/creatures/puzzles/pulse.gd"
+ ],
+ "Break the glass over the heart the mirror shows with Earth Bolts.": [
+  "scripts/creatures/puzzles/pulse.gd"
+ ],
+ "Look at the black dust sliding off the page.": [
+  "scripts/creatures/puzzles/quill.gd"
+ ],
+ "The dust is black enough. It needs something to bind it.": [
+  "scripts/creatures/puzzles/quill.gd"
+ ],
+ "Watch what the quill brings up from the bowl.": [
+  "scripts/creatures/puzzles/quill.gd"
+ ],
+ "The bowl is stained black. Something was burnt in it.": [
+  "scripts/creatures/puzzles/quill.gd"
+ ],
+ "Wet the soot in the bowl with a Water Bolt.": [
+  "scripts/creatures/puzzles/quill.gd"
+ ],
+ "Burn the twigs in the bowl with Fire Bolts.": [
+  "scripts/creatures/puzzles/quill.gd"
+ ],
+ "Ask for a hint": [
+  "scripts/creatures/puzzles/riddle_card.gd"
+ ],
+ "The page will not show itself in the dark.": [
+  "scripts/creatures/puzzles/scribe.gd"
+ ],
+ "Look at what stands beside the book.": [
+  "scripts/creatures/puzzles/scribe.gd"
+ ],
+ "A dry wick is only waiting for heat.": [
+  "scripts/creatures/puzzles/scribe.gd"
+ ],
+ "Look closely at the clasp.": [
+  "scripts/creatures/puzzles/scribe.gd"
+ ],
+ "The brass is already cracked. It will not stand a hard blow.": [
+  "scripts/creatures/puzzles/scribe.gd"
+ ],
+ "The flame went out.": [
+  "scripts/creatures/puzzles/scribe.gd"
+ ],
+ "The wick stays cold.": [
+  "scripts/creatures/puzzles/scribe.gd"
+ ],
+ "The book is open, but the page is still black.": [
+  "scripts/creatures/puzzles/scribe.gd"
+ ],
+ "The clasp glows, but it holds.": [
+  "scripts/creatures/puzzles/scribe.gd"
+ ],
+ "The clasp only rattled.": [
+  "scripts/creatures/puzzles/scribe.gd"
+ ],
+ "Look at the places where two ribbons cross.": [
+  "scripts/creatures/puzzles/seal.gd"
+ ],
+ "The one that lies over all the others comes off first.": [
+  "scripts/creatures/puzzles/seal.gd"
+ ],
+ "Cut the top ribbon with a Blades Bolt.": [
+  "scripts/creatures/puzzles/seal.gd"
+ ],
+ "Watch the pointer when something lands in the pan.": [
+  "scripts/creatures/puzzles/sluice.gd"
+ ],
+ "Water runs out through the holes. The weight must stay.": [
+  "scripts/creatures/puzzles/sluice.gd"
+ ],
+ "Load the pan with Earth Bolts.": [
+  "scripts/creatures/puzzles/sluice.gd"
+ ],
+ "The rod is awake. The dial is not.": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "The storm in the jar sleeps until moonlight finds it.": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "The missing letter weighs as much as the wall.": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "The bird wants to fly home. Most of it is missing.": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "A sealed letter sleeps behind the eye. The moth has the key.": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "The silk archive has gone dark.": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "Three hearts beat. Only one of them is there.": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "Every pipe has its own bell. Only one pair agrees.": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "The quill is thirsty. Its page stays white.": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/travel_screen.gd"
  ]
 }

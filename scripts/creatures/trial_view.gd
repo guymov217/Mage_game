@@ -838,11 +838,16 @@ func _paint() -> void:
 			how = controls(_lesson, ci.swap_buttons, d.caster.draw_then_aim, ci.charged(), d.warded())
 			if _lesson.get("imbue",false) and d.activity=="loom":
 				_live_mantle(ci)
-				if not ci.drawing and not ci.charged() and d.mystery._mantle.is_finite():
+				if not ci.drawing and not ci.charged() and d.mystery.carrying():
 					how = Loc.t("Walk up to a brazier before your flame fades.")
 			if d.mystery and d.mystery.completed>=0.0:
 				how = ""
-			if d.mystery and d.mystery.completed >= 0:
+			if _riddle() and _lesson.is_empty():
+				# The room asks. Nothing here answers before the third hint (docs/tech/campaign_puzzles.md).
+				how = ""
+				if d.status_until <= d.clock:
+					note = ""
+			elif d.mystery and d.mystery.completed >= 0:
 				note = word("Clear")
 			elif not _lesson.is_empty() and (_mother() or _double() or _lecturer() or _story_bell() or _root_lesson() or d.status_until <= d.clock \
 					or (_snake_coach != null and _snake_coach.phase != "answer")):
@@ -857,7 +862,11 @@ func _paint() -> void:
 			_label(note, Vector2(0, size.y-82),22,GOLD if d.status_until > d.clock else WHITE,size.x)
 		var right := size.x - 28
 		var hints: Array = ["fire", "earth", "air", "water"] if d.mixed else row.hints
-		if d.mystery and not _combat_first():
+		if _riddle():
+			hints = [_lesson.school] if _lesson.has("school") else []
+			if _lesson.has("payload"):
+				hints.append(_lesson.payload)
+		elif d.mystery and not _combat_first():
 			match d.activity:
 				"night_river": hints = ["earth","water"]
 				"night_wing": hints = ["fire","water","air"]
@@ -869,20 +878,6 @@ func _paint() -> void:
 				"sky_signal":
 					if d.active.is_empty():
 						hints = ["lightning"]
-				"eyes": hints = ["psychic","shadow"]
-				"loom": hints = ["fire"]
-				"pulse": hints = ["arcane","blood"]
-				"chimes": hints = ["time","arcane"]
-				"pipes": hints = ["sound","ice","earth"]
-				"quill": hints = ["animation","water","earth"]
-				"bones": hints = ["necromancy","life"]
-				"sluice": hints = ["earth","life"]
-				"lift": hints = ["levitation","telekinesis"]
-				"seal": hints = ["blades","fire"]
-				"frost": hints = ["ice","lightning"]
-				"prism": hints = ["lightning","fire","water"]
-				"scribe": hints = ["fire","earth"]
-				"canal": hints = ["metal" if d.mystery.mill_offer() else "water","air","earth"]
 		elif _lecturer():
 			var m := _lecturer().memory
 			if m.move=="lesson":
@@ -940,7 +935,7 @@ func _paint() -> void:
 		if d.activity=="loom" and _lesson.get("imbue",false):
 			_mantle_card(right)
 			n = 0
-		else:
+		elif n > 0:
 			_ui.draw_rect(Rect2(right-116*n,26,116*n,107),INK)
 		for i in n:
 			var center := Vector2(right-116*n+116*i+58,68)
@@ -950,7 +945,7 @@ func _paint() -> void:
 				_ui.draw_rect(Rect2(center+Vector2(-56,61),Vector2(112,2)), GOLD)
 			_icon(hints[i], center)
 		var primary_left: bool = not d.yard.caster.swap_buttons
-		_label("%s   %s      ·      %s   %s" % ["LMB" if primary_left else "RMB",word("Draw"),"RMB" if primary_left else "LMB",word("Ward")],Vector2(right-332,162),18,MINT,332)
+		_label("%s   %s      ·      %s   %s" % ["LMB" if primary_left else "RMB",word("Draw"),"RMB" if primary_left else "LMB",word("Ward")],Vector2(right-332,162 if n>0 or _lesson.get("imbue",false) else 52),18,MINT,332)
 		if d.warded() or d.ward_strength < Tuning.f("defense.ward_durability"):
 			var bar := Rect2(size.x*0.5-75,size.y*0.5+56,150,5)
 			_ui.draw_rect(bar, INK)
@@ -1139,32 +1134,32 @@ const STORY := [
 	"Liri found ink in the water. Save her last seedling.",
 	"A hungry root follows the water upstream.",
 	"A century of growth potions. Now the old tree has tasted ink.",
-	"The seed casts a shadow toward the observatory.",
+	"The rod is awake. The dial is not.",
 	"A mirror shard is guarding the last lens.",
-	"The weather jar cracked. Its keeper is missing.",
+	"The storm in the jar sleeps until moonlight finds it.",
 	"Listen. The storm is repeating our spells.",
-	"The rune leads to a letter carved in stone.",
+	"The missing letter weighs as much as the wall.",
 	"The letters stir. One line has fangs.",
 	"The keeper is trapped between two pages.",
 	"Stars spill from the torn map.",
 	"The atlas is writing you into its next page.",
-	"A song rises through the stones. The keeper sends you below.",
+	"The bird wants to fly home. Most of it is missing.",
 	"Something is drinking the light from your wand.",
 	"A buried sluice stands between you and the first letter.",
 	"Even the last lantern has a shadow.",
 	"Seal the pools. The whale must surface to sing.",
-	"A sealed letter sleeps behind the eye. Follow the moth to read it.",
+	"A sealed letter sleeps behind the eye. The moth has the key.",
 	"The ink is alive. Finish each glyph before the moth feeds.",
-	"The silk archive has gone dark. Carry a flame between the braziers.",
+	"The silk archive has gone dark.",
 	"The Mother stole the last lamp. Put it out to break her hold.",
-	"Only one heart in the mirrors has a pulse.",
+	"Three hearts beat. Only one of them is there.",
 	"The hall remembers every spell. Listen for the echo.",
 	"The bells rang before the clock stopped. Undo their song.",
 	"The toad swallowed the missing hour. Watch the jar.",
 	"The double will copy three spells. Break its rhythm.",
-	"The last bell has no voice. Wake the pipes.",
+	"Every pipe has its own bell. Only one pair agrees.",
 	"The bell can erase a spell as you draw it.",
-	"The quill remembers how to join two glyphs.",
+	"The quill is thirsty. Its page stays white.",
 	"The teacher is gone. His last lesson lives on in the chalk."
 ]
 
@@ -1470,6 +1465,11 @@ func _bell_meter(a: Creature) -> void:
 		_ui.draw_rect(Rect2(37+i*26,150,23,4),color if lit else Color("434d63"))
 
 
+## A campaign puzzle: it has its own card (scripts/creatures/puzzles/riddle_card.gd) and guides only when asked.
+func _riddle() -> bool:
+	return d.mystery != null and d.mystery.has_method("ask")
+
+
 func _guide() -> Dictionary:
 	if d.mystery and not _combat_first():
 		return d.mystery.lesson()
@@ -1770,20 +1770,8 @@ func _chapter_ui(size: Vector2, shower: Dictionary) -> void:
 		point = d.mystery.focus()
 	elif d.mystery and d.mystery.completed < 0 and not _combat_first():
 		point = d.mystery.focus()
-		if d.activity=="canal":
-			if d.mystery.blocked:
-				_optional_meter(size,Loc.t("Clear the rails or walk around the mill."),0.0)
-			elif d.mystery.mill_offer():
-				_optional_meter(size,Loc.t("Walk around the mill or move it with a Metal Bolt."),0.0)
-		elif d.activity=="lift" and d.mystery.trick_ready():
-			_optional_meter(size,Loc.t("Or fire an Arcane Bolt at the letter from the white mark."),0.0)
-		elif d.activity=="prism":
-			for lane in 2:
-				var progress: int = d.mystery.progress[lane]
-				var p := Vector2(28+lane*167,117)
-				_ui.draw_rect(Rect2(p,Vector2(163,36)),INK)
-				for j in 3:
-					_ui.draw_rect(Rect2(p+Vector2(10+j*49,14),Vector2(44,8)),MINT if j<progress else Color("465575"))
+		if _riddle() and not d.mystery.revealed():
+			point = Vector3.INF
 	elif _lecturer():
 		var a := _lecturer()
 		var m := a.memory

@@ -509,11 +509,8 @@ func _travel(s: Dictionary, dt: float) -> bool:
 
 func _pool(area: Area3D, spec: SpellSpec, p: Vector3, serial := 0, velocity := Vector3.ZERO) -> void:
 	if area.has_meta("lesson_target") and spec != null and director.mystery:
-		if director.activity=="lift" and spec.subject=="arcane" and serial>0:
-			director.mystery.push_letter(area,spec,serial,velocity)
-			return
-		if director.activity=="canal" and spec.subject=="metal" and serial>0:
-			director.mystery.pull_mill(area,spec,serial)
+		if director.mystery.has_method("strike"):
+			director.mystery.strike(area.get_meta("lesson_target"),spec,p,velocity)
 			return
 		director.mystery.hit(area.get_meta("lesson_target"), spec)
 		return
@@ -859,17 +856,15 @@ func _field_step(field: Dictionary, dt: float) -> bool:
 				return true
 			if field.fx.has_method("contact_origin"):
 				field.center = field.fx.contact_origin()
-				if director.activity == "loom" and director.mystery:
-					director.mystery.imbue(field,dt)
 		field.visual.global_position = field.center
 		field.visual.rotate_y(dt * 1.8)
+		_ask_room(field,dt)
 	if spec.form == "raise":
 		if not is_instance_valid(field.fx) or field.fx.done:
 			return true
 		if field.fx.reversed or field.fx.top_y <= 0.0:
 			return field.life <= 0.0
-		if not field.enemy and director.activity == "sluice" and director.mystery:
-			director.mystery.terrain(field)
+		_ask_room(field,dt)
 	if field.next > 0.0:
 		return field.life <= 0.0
 	var generation := _epoch
@@ -877,7 +872,7 @@ func _field_step(field: Dictionary, dt: float) -> bool:
 	var fired := false
 	if not field.enemy and director.visitors:
 		fired = director.visitors.field_hit(field)
-	if not field.enemy and director.activity == "seal" and director.mystery and spec.form == "rune":
+	if not field.enemy and spec.form == "rune" and director.mystery and director.mystery.has_method("rune"):
 		fired = director.mystery.rune(field)
 	var axis: Vector3 = field.axis
 	var right := Vector3.UP.cross(axis)
@@ -962,6 +957,12 @@ func _field_step(field: Dictionary, dt: float) -> bool:
 	if spec.form != "rune":
 		field.next = float(_cfg.pulse_s)
 	return field.life <= 0.0
+
+
+## A campaign puzzle reads the live fields itself (scripts/creatures/puzzles/puzzle.gd).
+func _ask_room(field: Dictionary, dt: float) -> void:
+	if not field.enemy and director.mystery and director.mystery.has_method("field"):
+		director.mystery.field(field,dt)
 
 
 func _beam(field: Dictionary, dt: float) -> bool:

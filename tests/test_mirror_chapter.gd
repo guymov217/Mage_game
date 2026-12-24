@@ -93,7 +93,10 @@ func test_moth_hall_to_mirror_hall() -> void:
 		t.check(d.caster.draw_then_aim and d.has_meta("story_beat"),"aim mode and dialogue")
 		var ui := View.new()
 		ui.d = d
-		t.eq(ui._guide().school,["arcane","ice","time","earth","fire"][i],"initial gesture prompt")
+		if i in [0,2]:
+			t.eq(ui._guide(),{},"a puzzle gives nothing away before it is asked")
+		else:
+			t.eq(ui._guide().school,["","ice","","earth","fire"][i],"initial gesture prompt")
 		if i in [0,2]:
 			t.check(d.mystery != null and d.active.is_empty(),"no live attacker during either puzzle")
 		elif i == 4:
