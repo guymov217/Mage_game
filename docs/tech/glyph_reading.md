@@ -723,3 +723,19 @@ the ring) and `beam_cue` lets go a reaction time (median 0.22 s) after the ring 
   as a mixture.
 - A quality test held that a spell's quality is always its glyph's confidence band; it now allows the crumble of an unsure
   form.
+
+### Step 4: bands, the forms with power, hooks and ticks (A6, D2, A7, A8)
+
+- **A6: the cones are narrower (24° from vertical, 18° from level), and there is no dead band.** A flick outside them is a
+  Bolt, so a sloppy diagonal has more room; an "unclear" strip between them only turned good Bolts into crumbles. At level
+  1.0 the right Bolts go from 82% to 91%, Runes and Raises lose 1 to 2 points, still above where they began. At level 1.5
+  Runes end 3 points below where they began: a stab that leans by more than 24° is read as a Bolt.
+- **D2 is as designed**: `opts.forms`, from `Caster.forms_here()`. Forms a party gives power to (an earth spring) count
+  as having it. Read with the duel's forms, 93% of the level 1.0 Bolts are Bolts.
+- **A7: a hook does not simply beat the stab down from its tip.** That rule cost a third of the real Runes, since a glyph
+  whose last line rises into a stab has the same shape. The glyph decides: where it reads clearly better without the way
+  out (`ending.hook_clear_margin`), the stab is dropped; else both stand and the scores choose. The way out must be
+  `ending.imbue_min_out_frac` (0.12) of the glyph. The cue floor for hooks is not added, for the same reason.
+- **A8 is a cue floor for a plain tick** (a corner of 90° or more, a rise of 1.1 dips or more). It is worth about a point.
+- The commit of step 3 (`e5c64e11`) went out with the first draft of this step in it, the one that cost the Runes. The
+  commit of step 4 replaces that draft; the numbers given for step 3 were measured without it.

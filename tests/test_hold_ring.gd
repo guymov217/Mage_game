@@ -81,3 +81,17 @@ func test_a_held_glyph_shows_no_ring() -> void:
 	ci.release()
 	t.eq(m.casters[0].last_event.spec.form, "burst", "released: a Burst")
 	await Kit.close(self, m)
+
+
+func test_the_caster_tells_the_reader_what_has_power() -> void:
+	var cs := Caster.new()
+	t.check(cs.forms_here().is_empty(), "everywhere: every form")
+	cs.forms_allowed = Tuning.arr("duel.forms").duplicate()
+	t.eq(cs.forms_here().size(), Tuning.arr("duel.forms").size(), "a duel: its own forms")
+	t.check("raise" not in cs.forms_here() and "bolt" in cs.forms_here(), "no Raise")
+	cs.earth_spring = true
+	t.check("raise" in cs.forms_here(), "but where a party gives it power")
+	cs.forms_allowed = []
+	cs.unavailable_forms = Grammar.DESIGNED_FORMS.duplicate()
+	t.check("mark" not in cs.forms_here() and "raise" in cs.forms_here(), "a trial without the designed forms")
+	cs.free()

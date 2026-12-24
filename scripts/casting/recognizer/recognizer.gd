@@ -111,7 +111,10 @@ var _forms: Array = []        ## opts.forms: the forms that have power here ([]:
 var _core: float
 var _core_hook: float
 var _core_tick: float
+var _tick_clear_turn: float
+var _tick_clear_ratio: float
 var _imbue_out: float
+var _hook_clear: float
 var _recoil_max: float
 var _recoil_max_h: float
 var _recoil_turn: float
@@ -243,7 +246,10 @@ func _init(symbol_set: Array = []) -> void:
 	_core = Tuning.f("ending.prior_core_deg")
 	_core_hook = Tuning.f("ending.prior_hook_min")
 	_core_tick = Tuning.f("ending.prior_tick_ratio")
+	_tick_clear_turn = Tuning.f("ending.mark_clear_turn_deg")
+	_tick_clear_ratio = Tuning.f("ending.mark_clear_ratio")
 	_imbue_out = Tuning.f("ending.imbue_min_out_frac")
+	_hook_clear = Tuning.f("ending.hook_clear_margin")
 	_recoil_max = Tuning.f("ending.recoil_max_frac")
 	_recoil_max_h = Tuning.f("ending.recoil_max_h")
 	_recoil_turn = Tuning.f("ending.recoil_min_turn_deg")
@@ -795,7 +801,7 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			"xloops": int(cl.get("loops", 0)), "apex": ci3 + int(cl.get("apex", 0)), "stop_cue": stop_cue,
 			"tail_need": _flick_need(cl["ending"], tpts, gbox, speed_cue)})
 	_tick_pass(hyps, pts, cum, total, syms, opts, strict)
-	_hook_pass(hyps, cum, total)
+	_hook_pass(hyps, pts, cum, total, syms, opts, strict)
 	if hyps.is_empty():
 		return _finish_final(_burst(pts, burst_loops, syms, opts, strict, 0.0), f, k0, k1, inner_stops, syms, opts, strict)
 	# --- shapes: hypotheses by cue; a hypothesis only matters if it can beat the best so far, which sets $Q's threshold
@@ -990,15 +996,25 @@ func _tick_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, t
 			hyps.remove_at(hi)
 
 
-## Where a hook (imbue) stands, the stab down from its tip is its own way back, not a flick of its own.
-func _hook_pass(hyps: Array, cum: PackedFloat32Array, total: float) -> void:
-	for hy: Dictionary in hyps.duplicate():
-		if hy["ending"] != "imbue":
+## A hook (imbue) and the stab down from its tip are the same line read two ways: the way out is the hook's own, or it is
+## the glyph's last line. Where the glyph reads clearly better without that way out (ending.hook_clear_margin), the stab
+## goes; else both stay and the scores decide.
+func _hook_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, total: float, syms: Array, opts: Dictionary, strict: float) -> void:
+	var gone: Array = []
+	for hy: Dictionary in hyps:
+		if hy["ending"] != "imbue" or hy["closes"]:
 			continue
-		for other: Dictionary in hyps.duplicate():
-			if other["ending"] in FLICKS and int(other["cut"]) > int(hy["cut"]) \
-					and absf(cum[int(other["cut"])] - cum[int(hy["apex"])]) <= 0.04 * total:
-				hyps.erase(other)
+		var apex := int(hy["apex"])
+		var stabs := hyps.filter(func(o: Dictionary) -> bool: return o["ending"] in FLICKS and int(o["cut"]) > int(hy["cut"]) \
+				and absf(cum[int(o["cut"])] - cum[apex]) <= 0.04 * total)
+		if stabs.is_empty():
+			continue
+		var before := _search(hy["gpts"], syms, opts, strict)
+		var whole := _search(pts.slice(0, apex + 1), syms, opts, strict)
+		if before["label"] != "" and float(before["score"]) >= float(whole["score"]) + _hook_clear:
+			gone.append_array(stabs)
+	for hy: Dictionary in gone:
+		hyps.erase(hy)
 
 
 ## Whether `ending` has power where this stroke was drawn (opts.forms).
@@ -1670,8 +1686,12 @@ func _mark_of(tail: PackedVector2Array, glyph: PackedVector2Array, gdiag: float,
 		ok = _turn_into(glyph, a, gdiag) >= _mark_kink or _speed_ratio(cue, 0, n - 1) >= _jump
 	if not ok:
 		return _why_not("mark", "no cue (down end %s, kink %.0f, speed %.2f)" % [ends_going_down(glyph), _turn_into(glyph, a, gdiag), _speed_ratio(cue, 0, n - 1)])
-	return {"ending": "mark", "straight": 1.0, "len": clampf(lb / (0.5 * gdiag), 0.0, 1.0), "dir": b.normalized(), "apex": apex,
+	var out := {"ending": "mark", "straight": 1.0, "len": clampf(lb / (0.5 * gdiag), 0.0, 1.0), "dir": b.normalized(), "apex": apex,
 		"cue_loop": bool(cue.get("loop", false)), "kink": _turn_into(glyph, a, gdiag)}
+	# a plain tick marks its own cut, as a closing loop does: a sharp corner and a rise longer than the dip
+	if tn >= _tick_clear_turn and lb >= _tick_clear_ratio * la:
+		out["cue_floor"] = _lead_cue
+	return out
 
 
 ## Debug only: note why a tail is not a designed ending (last_debug["why"]), and return {}.
