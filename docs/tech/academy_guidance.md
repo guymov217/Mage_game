@@ -48,11 +48,23 @@ This is the full guide, for a new player or one who asked.
 
 - One short line at the top left: the step and who or where. It dims after a few seconds. A small arrow at the edge only while the star is outside the view.
 - The journal has four pages. The first is **now, next, done**. The others (chapters, creature trials, classes) are one key or
-  click away. Every old hotkey still works on every page and in the court.
+  click away. Every old hotkey still works on every page and in the court, but M is the map outside the Classes page.
 
 ## The view
 
 The crowns of the court's four trees dissolve between the camera and the player, and the one by the lab's door stands further from the way.
+
+## The map
+
+**M** (**View** on a pad) opens and closes a parchment sheet anywhere the player walks in the academy; Esc and B close it too. It is also in the pause menu and at the foot of the journal's first page. There is no minimap: the star leads, and the screen stays clear. In the journal M turns to the map, except on the Classes page, where M is still the library masterclass that page names.
+
+- **The plan** is drawn from `data/hub_walk.json`, the floor as measured, so it follows the building. A drawing with the building's own roof stands on each of the 14 landmarks. The academy has one floor; the steps to the Great Hall are ruled across.
+- **Marks.** The player's red arrow with their facing, one gold star with the dashed way to it, and the teachers and givers as small figures. A blue figure has something for the player now, a pale one's chapter is not open yet, and a check is done. A badge tells the kind of place: classes, story, duel, practice, the library, look and wand. The legend names them all.
+- **Choosing.** Mouse, arrow keys or WASD, d-pad or left stick. The side of the sheet says what is done at the place. Enter, A or a click folds the map and sends the star (`academy_guide.visit`), also with the guidance off. At the place the star goes back to the story; for a person, once the player walks on. The map opens on the current goal, so M and Enter mean "lead me". It never moves the player: the longest walk between two places is about 43 s, and from the arrival arch 33 s.
+- **Safety.** Opening lets go of a stroke and of the walk keys, and no key or click reaches the academy until the sheet has folded (`guide.map_open_s`). It does not open over a menu, the book, a loading page or once an opponent is found, and it folds when one is found. Ways keep off the duel and training circles, so following the star never joins a queue.
+- **Learning it.** Bram says it once to a new player, after the first greeting, and never after the first chapter or once the map has been opened.
+
+Code: `academy_places.gd` (the list and the states), `academy_map.gd` (the sheet), `academy_map_ink.gd` (the drawing). `test_academy_map` fails when a spot, an arrival, a tower or a circle lies in no place of the list, when a place has no walk to it, or when a text does not fit in one of the 16 languages. `tests/map_sheet.gd` draws the sheet alone in any language.
 
 ## Freedom
 

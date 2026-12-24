@@ -246,6 +246,7 @@ The Deck floors are above Valve's "smallest character 9 px at 1280x800". We are 
    - Returning players can choose to arrive in the great hall.
 3. **Signage without words.** Light, banners with emblems, brass lines in the paving, and sound. The world holds no readable text (environment bar gate 8). Text appears only as a **plaque card** (B6), a UI element that rises when you stop at a plaque.
 4. **Calm.** In the hub, a calm screen has **zero** screen elements. Only a new player, or one who asked the way, has **one**: the dimmed line of the next step (`docs/tech/academy_guidance.md`). No crosshair outside the practice yard, the lab and the trials. Prompts show only near what you can use.
+   - **No minimap.** M (View on a pad) unfolds a parchment map over the world and folds it again in 0.2 s. It is a sheet, not a menu: it shows places and people, and choosing one only sends the star.
 5. **Everything breaks, and the academy repairs it** (B5). The rule holds in the hub too. Casting is free in the practice yard, the lab and the trials. Elsewhere the wand is "sheathed": holding the button does nothing, and the academy ward shimmers once.
 6. **A night academy of our own.** The environment bar applies here too:
    - moonlit stone, warm pools, the academy livery (slate-indigo, parchment marks, iron);
@@ -414,6 +415,7 @@ Esc / Start opens it.
   - Party (later);
   - Leave the queue (only when queued);
   - Arrive in: where I left (default) / court / great hall (title_and_maker.md 1.3);
+  - Academy map (also M);
   - Skip the apprentice (only while he guides);
   - Network (stats);
   - in a duel, Forfeit, with a confirmation (DESIGN: leaving mid-match is a loss);
