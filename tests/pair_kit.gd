@@ -60,7 +60,7 @@ func pair_stroke(m: DuelMatch, symbols: Array, ending: String, size := 0.23) -> 
 	if ending == "bolt":
 		pen = Guide.GuidePen.new(12)
 		pen.direction = Picker.flick(symbols[-1])
-	var how := {"symbols": symbols, "ending": ending, "noise": 0.0, "size": size, "speed": 1.2, "comma_s": 0.55,
+	var how := {"symbols": symbols, "ending": ending, "noise": 0.0, "size": minf(size, 0.2) if ending == "imbue" else size, "speed": 1.2, "comma_s": 0.55,
 		"events": true, "hz": HZ, "screen": get_viewport().get_visible_rect().size}
 	if ending != "imbue":
 		return pen.draw(how)
@@ -81,7 +81,11 @@ func cast_pair(m: DuelMatch, symbols: Array, ending: String, at: Vector3, size :
 	if ci.charged():
 		await Kit.steps(self, wait)
 		aim_at(m, at)
-		await tap(m.court, ci.wand_hand())
+		if ending == "beam":
+			ci.press(ci.wand_hand())     # (held: `ci.unpress` lets the Beam go)
+			await frames(1)
+		else:
+			await tap(m.court, ci.wand_hand())
 	await Kit.steps(self, 1)
 	var u := pairs_of(m)
 	return u.last if u != null and u.last != before else null

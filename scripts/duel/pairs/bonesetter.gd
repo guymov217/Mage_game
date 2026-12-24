@@ -25,10 +25,6 @@ func start() -> void:
 	super()
 
 
-func friend(f: Fighter) -> bool:
-	return f == source or SpellHits.teammate(source.slot, f)
-
-
 func bolt() -> void:
 	pod = throw_body("telekinesis", budget, _touched, _fist_cubes)
 	cue("hand_out", ev.tip)
@@ -193,6 +189,9 @@ func _mend(j: Dictionary) -> void:
 
 
 func step(dt: float) -> void:
+	var met := meet_friend(pod)
+	if not met.is_empty():
+		_touched(pod, met)
 	if beam_t >= 0.0:
 		_hold_beam(dt)
 	for s: Dictionary in stands:
@@ -207,7 +206,7 @@ func step(dt: float) -> void:
 			j.hand = (j.hand as Vector3).lerp(j.part.global_position, minf(1.0, dt * 16.0))
 		if j.state == "set":
 			var p: VoxelPart = j.part
-			if p.is_inside_tree() and SpellPhysics.on() and Matter.current.wet_part(p) <= 0.0 and Matter.current.part_burning(p):
+			if ClothLayer.on_fire(j.f):   # (living matter will not knit in a fire)
 				_spoil(j, "burnt")
 			elif float(j.t) >= float(j.need):
 				_mend(j)
@@ -341,7 +340,7 @@ func _limb(out: Array, j: Dictionary, t: float, s: float) -> void:
 	var p: VoxelPart = j.part
 	var tr := p.global_transform.orthonormalized()
 	var half: Vector3 = p.half_ext
-	var out_way := (p.global_position - j.f.torso.global_position).slide(UP)
+	var out_way: Vector3 = (p.global_position - j.f.torso.global_position).slide(UP)
 	out_way = out_way.normalized() if out_way.length() > 0.05 else flat_aim()
 	var u := clampf(t / float(j.need), 0.0, 1.0)
 	var shut := clampf(t / 0.16, 0.0, 1.0)

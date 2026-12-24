@@ -1,0 +1,136 @@
+extends "res://tests/pair_kit.gd"
+## Life and Telekinesis, both orders, drawn. Lifeline: a friend is hauled home, a foe is reeled on a line that snaps and
+## lashes. The Bonesetter: one broken bone a cast, spoiled by a blow; a foe's joint is gripped.
+const LT := ["heart", "C"]
+const TL := ["C", "heart"]
+const Setter := preload("res://scripts/duel/pairs/bonesetter.gd")
+
+
+func _voxels(f: Fighter) -> int:
+	var n := 0
+	for p: VoxelPart in f.parts:
+		if is_instance_valid(p):
+			n += p.alive_count
+	return n
+
+
+## The lab seats two rivals. The referee's own mark of a side (SpellHits.teammate) makes the second one a friend here.
+func _befriend(f: Fighter) -> void:
+	f.set_meta(&"duel_side", 0)
+	f.set_meta(&"duel_players", 4)
+
+
+func test_a_foe_is_reeled_slowly_and_snaps_the_line_by_bolting() -> void:
+	var m := await lab_match(LT)
+	await lane(m)
+	var f := m.wizard(1).f
+	var c := await cast_pair(m, LT, "bolt", f.torso.global_position)
+	if t.check(c != null, "a drawn heart then C Bolt is Lifeline"):
+		t.check(await until(2 * HZ, func(): return c.told.has("held")), "the hand takes him")
+		var x := f.torso.global_position.x
+		await Kit.steps(self, 90)
+		t.check(f.torso.global_position.x < x - 0.25, "he is drawn in: %.2f m" % (x - f.torso.global_position.x))
+		t.check(not c.told.has("snapped"), "and a man who stands does not snap it")
+		var vox := _voxels(f)
+		# He bolts: a real shove away, faster than the vine can grow.
+		for p: VoxelPart in f.parts:
+			if is_instance_valid(p) and not p.freeze:
+				p.linear_velocity = Vector3(6.5, 0, 0)
+		t.check(await until(30, func(): return c.told.has("snapped")), "faster than the vine grows, it snaps")
+		await Kit.steps(self, 20)
+		t.check(_voxels(f) < vox, "and the loose end lashes him: %d voxels" % (vox - _voxels(f)))
+	await Kit.close(self, m)
+
+
+func test_a_friend_is_hauled_home_and_his_cut_closes() -> void:
+	var m := await lab_match(LT)
+	await lane(m)
+	var f := m.wizard(1).f
+	_befriend(f)
+	f.torso.bleed = 2.0
+	var vox := _voxels(f)
+	f.slow(3.0, 0.0)
+	var c := await cast_pair(m, LT, "bolt", f.torso.global_position)
+	if t.check(c != null and await until(2 * HZ, func(): return c.told.has("held")), "the hand takes a friend"):
+		t.check(f.slow_timer <= 0.0 and f.torso.bleed <= 0.0, "out of what held him, and one cut closed")
+		t.eq(_voxels(f), vox, "no harm to a friend")
+		t.check(await until(3 * HZ, func(): return c.told.has("home")), "he is brought home")
+		t.check(f.torso.global_position.distance_to(m.wizard(0).f.torso.global_position) < 4.5, "to the caster's side: %.2f m" % f.torso.global_position.distance_to(m.wizard(0).f.torso.global_position))
+	await Kit.close(self, m)
+
+
+func test_fire_eats_the_vine_and_the_ward_refuses_the_hand() -> void:
+	var m := await lab_match(LT)
+	await lane(m)
+	var f := m.wizard(1).f
+	var c := await cast_pair(m, LT, "bolt", f.torso.global_position)
+	if t.check(c != null and await until(2 * HZ, func(): return c.told.has("held")), "held"):
+		await Kit.steps(self, 10)
+		var mid: Vector3 = c.hauls[0].cord.pos[13]
+		SpellPhysics.bolt({"school": "fire", "from": mid + Vector3(0, 0.1, 1.2), "to": mid, "caster": f, "cast": 93, "speed": 20.0})
+		t.check(await until(60, func(): return c.told.has("burnt")), "a fire bolt across it burns it through")
+	await Kit.close(self, m)
+	m = await lab_match(LT)
+	await lane(m)
+	m.inputs[1].press(1 - m.inputs[1].wand_hand())
+	await Kit.steps(self, 20)
+	c = await cast_pair(m, LT, "bolt", m.wizard(1).f.torso.global_position)
+	t.check(c != null and await until(2 * HZ, func(): return c.told.has("ward")) and not c.told.has("held"), "a facing Ward refuses the hand")
+	await Kit.close(self, m)
+
+
+func test_a_broken_bone_is_set_one_step_and_a_blow_spoils_it() -> void:
+	for blow in [false, true]:
+		var m := await lab_match(TL)
+		await lane(m)
+		var me := m.wizard(0).f
+		var f := m.wizard(1).f
+		_befriend(f)
+		var arm: VoxelPart = f.by_name["forearmL"]
+		arm.fracture = 2
+		arm.fractured = true
+		var c := await cast_pair(m, TL, "bolt", f.torso.global_position)
+		if t.check(c != null and await until(2 * HZ, func(): return c.told.has("setting")), "the hand takes the broken limb"):
+			t.eq(c.told.setting, "forearmL", "the most broken bone")
+			await Kit.steps(self, 30)
+			if blow:
+				SpellPhysics.bolt({"school": "earth", "from": f.torso.global_position + Vector3(0, 0.1, 1.4), "to": f.torso.global_position, "caster": null, "cast": 94, "speed": 14.0})
+				t.check(await until(HZ, func(): return c.told.has("spoiled")), "a blow on him spoils the setting")
+				t.eq(arm.fracture, 2, "and the bone stays broken")
+			else:
+				t.check(await until(2 * HZ, func(): return c.told.has("mended")), "a moment of stillness sets it")
+				t.check(arm.fracture == 1 and not arm.fractured, "broken to cracked, one step a cast")
+		t.check(me.alive, "the caster stands")
+		await Kit.close(self, m)
+
+
+func test_the_hand_on_a_foe_grips_the_joint_it_touched() -> void:
+	var m := await lab_match(TL)
+	await lane(m)
+	var f := m.wizard(1).f
+	var vox := _voxels(f)
+	var c := await cast_pair(m, TL, "bolt", f.torso.global_position)
+	if t.check(c != null and await until(2 * HZ, func(): return c.told.has("gripped")), "it closes on him"):
+		await Kit.steps(self, 12)
+		t.check(f.slow_timer > 0.0 and f.slow_factor > 0.2 and f.slow_factor < 0.8, "a drag, not a root")
+		t.check(_voxels(f) < vox, "and the grip has weight")
+	await Kit.close(self, m)
+
+
+func test_every_designed_form_is_drawn_and_lives() -> void:
+	for order in [LT, TL]:
+		for form: String in Pairs.forms_of(order):
+			var m := await lab_match(order)
+			await lane(m, 4.6 if form == "burst" else 6.0)
+			var me := m.wizard(0).f
+			(me.by_name["forearmL"] as VoxelPart).fracture = 1
+			var f := m.wizard(1).f
+			var foot := f.torso.global_position
+			foot.y = 0.0
+			var c := await cast_pair(m, order, form, f.torso.global_position if form in ["bolt", "beam", "burst"] else foot)
+			if t.check(c != null and c.spec.form == form, "%s %s is a live pair cast" % [order, form]):
+				var told: Dictionary = c.told
+				var done_: bool = await until(2 * HZ, func(): return not told.is_empty())
+				t.check(done_, "%s %s does its work: %s" % [order, form, told.keys()])
+				print("DBG ", order, form, told)
+			await Kit.close(self, m)

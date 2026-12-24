@@ -10,6 +10,10 @@ const TABLE := {
 	"nature+fire": {"script": "res://scripts/duel/pairs/wildfire.gd", "tuning": "lab.wildfire",
 		"forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"]},
 	"nature+": {"script": "res://scripts/duel/pairs/rootline.gd", "tuning": "lab.rootline", "forms": ["tether"]},
+	"life+telekinesis": {"script": "res://scripts/duel/pairs/lifeline.gd", "tuning": "lab.lifeline",
+		"forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"]},
+	"telekinesis+life": {"script": "res://scripts/duel/pairs/bonesetter.gd", "tuning": "lab.bonesetter",
+		"forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"]},
 	"fire+nature": {"script": "res://scripts/duel/pairs/wildfire.gd", "tuning": "lab.wildfire",
 		"forms": ["bolt", "wall", "nova", "rune", "raise"]},
 }

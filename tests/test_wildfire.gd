@@ -96,8 +96,6 @@ func test_every_designed_form_is_drawn_and_lives() -> void:
 			foot.y = 0.0
 			var c := await cast_pair(m, order, form, foot if form not in ["beam", "bolt"] else f.torso.global_position)
 			if t.check(c != null and c.spec.form == form, "%s %s is a live pair cast" % [order, form]):
-				if form == "beam":
-					m.court.caster.press(m.court.caster.wand_hand())
 				await Kit.steps(self, roundi(0.6 * HZ))
 				t.check(c.coat.size() > 0 or c.roots.pos.size() > 8, "%s %s: living matter stands there (%d)" % [order, form, c.roots.pos.size()])
 				if form in ["bolt", "burst", "wall", "nova", "raise"]:

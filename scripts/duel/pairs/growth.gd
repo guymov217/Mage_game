@@ -253,6 +253,26 @@ static func lowest(f: Fighter) -> VoxelPart:
 	return best
 
 
+## The room a prop takes, from its own colliders: some furniture is a group of boxes with no box of its own.
+static func box_of(b: Breakable) -> AABB:
+	if b.local_box.size.length() > 0.01:
+		return b.global_transform * b.local_box
+	var out := AABB(b.global_position, Vector3.ZERO)
+	for node: Node in b.find_children("*", "CollisionShape3D", true, false):
+		var cs := node as CollisionShape3D
+		var half := Vector3.ZERO
+		if cs.shape is BoxShape3D:
+			half = (cs.shape as BoxShape3D).size * 0.5
+		elif cs.shape is CylinderShape3D:
+			half = Vector3((cs.shape as CylinderShape3D).radius, (cs.shape as CylinderShape3D).height * 0.5, (cs.shape as CylinderShape3D).radius)
+		elif cs.shape is ConvexPolygonShape3D:
+			for p: Vector3 in (cs.shape as ConvexPolygonShape3D).points:
+				out = out.expand(cs.global_transform * p)
+		if half != Vector3.ZERO:
+			out = out.merge(cs.global_transform * AABB(-half, half * 2.0))
+	return out
+
+
 static func fuel_of(col: Object) -> Breakable:
 	var b := SolidPieces.breakable_of(col)
 	return b if b != null and not b.broken and b.kind in ["wood", "paper", "straw", "cloth"] else null
@@ -322,14 +342,14 @@ func _run_props() -> void:
 		if age < float(v.leap):
 			continue
 		v.leap = age + float(cfg.leap_s)
-		var box: AABB = (b.global_transform * b.local_box).grow(float(cfg.leap_m))
+		var box: AABB = box_of(b).grow(float(cfg.leap_m))
 		for i in pos.size():
 			if state[i] == GREEN and box.has_point(pos[i]):
 				ignite(i)
 		for other: Breakable in Breakable.all:
 			if other == b or other.broken or props_lit.has(other.pid) or fuel_of(other) == null or other.get_parent() != b.get_parent():
 				continue
-			var near: AABB = other.global_transform * other.local_box
+			var near := box_of(other)
 			if box.intersects(near) and near.get_center().distance_to(pos[0]) <= float(cfg.spread_m):
 				_catch(other, box.intersection(near).get_center(), v.from)
 

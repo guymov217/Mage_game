@@ -188,3 +188,26 @@ func haul(end: RefCounted, way: Vector3, impulse: float, cap: float) -> void:
 	for part: VoxelPart in f.parts:
 		if is_instance_valid(part) and not part.severed and not part.missing and not part.freeze:
 			part.apply_central_impulse(d * dv * part.mass)
+
+
+func friend(f: Fighter) -> bool:
+	return f == source or SpellHits.teammate(source.slot, f)
+
+
+## A helping hand never strikes the friend it reaches: it is taken out of the air a step before the contact law would
+## make a blow of it. Returns the hit a contact would have told, or {}.
+func meet_friend(p: SolidPieces.Piece) -> Dictionary:
+	if p == null or not p.in_flight():
+		return {}
+	var next := p.pos + p.vel * get_physics_process_delta_time() * 2.5
+	for f: Fighter in SolidPieces.fighters():
+		if f == source or not friend(f) or not f.alive:
+			continue
+		for part: VoxelPart in f.parts:
+			if not is_instance_valid(part) or part.severed or part.missing:
+				continue
+			var near := Geometry3D.get_closest_point_to_segment(part.global_position, p.pos, next)
+			if near.distance_to(part.global_position) <= p.radius + part.half_ext.length() * 0.75:
+				p.state = SolidPieces.GONE
+				return {"first": true, "body": true, "fighter": f, "part": part, "at": near, "normal": -p.vel.normalized(), "collider": part, "dir": p.vel.normalized()}
+	return {}

@@ -131,10 +131,6 @@ func imbue() -> void:
 
 # ------------------------------------------------------------------------------------------------ taking hold
 
-func friend(f: Fighter) -> bool:
-	return f == source or SpellHits.teammate(source.slot, f)
-
-
 func _within(f: Fighter, at: Vector3, r: float) -> bool:
 	return (home.can_hit(f) or friend(f)) and is_instance_valid(f.torso) and f.torso.global_position.distance_to(at) <= r \
 		and sees(at, f.torso.global_position)
@@ -253,6 +249,9 @@ func _steer_point() -> Vector3:
 
 
 func step(dt: float) -> void:
+	var met := meet_friend(pod)
+	if not met.is_empty():
+		_caught(pod, met)
 	hold_t += dt
 	for h: Dictionary in hauls:
 		h.age = float(h.age) + dt

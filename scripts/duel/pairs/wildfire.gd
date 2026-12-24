@@ -39,7 +39,8 @@ func start() -> void:
 func bolt() -> void:
 	if fuse_first:
 		var way := flat_aim()
-		var from := feet_point() + way * float(cfg.start_m)
+		# It breaks out beside his boots on the wand's side, where he and his foe both see it leave.
+		var from := feet_point() + way * float(cfg.start_m) + way.cross(UP) * float(cfg.start_side_m)
 		var base := ground(from)
 		if not base.is_finite():
 			return
