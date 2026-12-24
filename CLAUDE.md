@@ -175,3 +175,15 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   standing order; Wrecksmith's i18n workflow: i18n/catalog.json + i18n/<code>.json, Loc.t(), test_loc fails on any gap).
   Languages: en, zh_CN, ru, es, es_419, pt_BR, de, ja, fr, pl, ko, zh_TW, tr, it, uk, th (Steam's most played).
   Spell names are built from translated parts (school adjective + form noun), never translated one by one. Glyphs are never translated.
+- **Guy's decisions of 24 December 2026** (details in docs/tech/glyph_reading.md, academy_guidance.md, campaign_puzzles.md and
+  docs/bestiary/living_bosses.md):
+  - **Explain only at the start.** The tutorial and chapter 1 explain each new thing once. After that: no briefing, instruction,
+    glyph demonstration or automatic hint in a fight or a room. One story line may open a scene. Help comes when asked for.
+  - **A puzzle is a question the room asks.** The game never states the answer unasked. No silent failure; accept what the physics
+    suggests; never require a form the player was not taught.
+  - **Boss fights move.** A wizard who stands still and only casts loses on Normal. Every attack is telegraphed and has a safe
+    place. Creatures are busy between attacks, and their death is unmistakable.
+  - **A stage ends with its bestiary page**, inked in and sealed with wax: ordinary, boss, chapter, puzzle and defeat (unsealed).
+  - **Your own spell is always named**, by the wizard. The foe's is named in offline practice and the school lab only.
+  - **The Beam hold is 0.55 s**, shown by a ring that breaks when it is let go early.
+  - **The academy leads by one star**, and after chapter 1 by one quiet mark. The map opens with M; there is no permanent minimap.
