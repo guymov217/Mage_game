@@ -32,7 +32,7 @@ func _ready() -> void:
 	style = {"swap": false, "aim": 100, "draw": 100, "rate": 0.96, "scale": 1.03, "noise": 0.72, "degrees": 270.0,
 		"settle": 0.86, "rhythm": 1.08, "seed": 3371}
 	if film:
-		get_viewport().scaling_3d_scale = 0.62
+		get_viewport().scaling_3d_scale = 0.8
 		get_viewport().positional_shadow_atlas_size = 1024
 	elif shot_dir != "":
 		get_viewport().disable_3d = true     # (the render loop still draws while buffers are pending)
@@ -85,8 +85,10 @@ func _shot(nm: String) -> void:
 	get_viewport().disable_3d = not film
 
 
+## Seconds of game time (frames() counts drawn frames, which a film has fewer of).
 func _pause(s: float) -> void:
-	await frames(ceili(s * Engine.physics_ticks_per_second))
+	for i in ceili(s * Engine.physics_ticks_per_second):
+		await get_tree().physics_frame
 
 
 ## The hub's camera on the physics clock, as every scripted controller has it.
