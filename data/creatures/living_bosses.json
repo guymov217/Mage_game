@@ -16,7 +16,7 @@
     "pot_heart": {"manner": "fell", "light_s": 0.5, "stain": 0.45, "hold_s": 0.28, "push_rad": 0.55, "rest_rad": 1.36, "bounce": 0.16, "pieces": 5, "crush": ["canopy"], "crush_k": 0.55},
     "devouring_cloud": {"manner": "scatter", "light_s": 0.6, "stain": 0.7, "sound": "spell.water.impact", "shed": ["thunderheads"], "shed_share": 0.02, "pieces": 8, "burst": ["f4fbff","9fc4dc","58627a"], "burst_m": 2.2,
       "fall": {
-        "thunderheads": {"wait": 0.25, "drop": 0.32, "drag": 0.5, "spin": 0.25, "rest": 0.3, "shrink": 0.12, "shrink_s": 1.9, "sound": "spell.water.impact", "bits": ["7fd0e4","58627a"]},
+        "thunderheads": {"wait": 0.2, "drop": 0.55, "drag": 0.4, "spin": 0.25, "rest": 0.3, "shrink": 0.12, "shrink_s": 1.9, "sound": "spell.water.impact", "bits": ["7fd0e4","58627a"]},
         "vortex": {"wait": 0.1, "drop": 0.6, "drag": 0.4, "spin": 3.0, "rest": 0.2, "shrink": 0.05, "shrink_s": 1.1},
         "surface_arcs": {"shrink": 0.01, "shrink_s": 0.35},
         "bolt": {"wait": 0.75, "drop": 1.0, "spin": 2.2, "rest": 0.35, "bounce": 0.3, "sound": "spell.ice.impact", "bits": ["dff2ff","8fb7e8"]}}},
