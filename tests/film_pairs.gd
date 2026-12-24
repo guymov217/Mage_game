@@ -140,6 +140,7 @@ func _run() -> void:
 	for i in 2:
 		m.wizard(i).f.teleport(Vector3((i - 0.5) * GAP, 0.0, LANE_Z + (0.0 if i == 0 else 0.9)), true)
 	close = Camera3D.new()
+	close.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	close.fov = 42.0
 	add_child(close)
 	await Kit.steps(self, 40)
