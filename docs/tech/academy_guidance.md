@@ -17,7 +17,21 @@ nothing in the world that said which came next, and a journal with four lists an
 
 A player who skipped the lesson and already has story pages is not sent back to it.
 
+## Two strengths
+
+**A new player is led by the hand** until the first chapter, The missing page, is read (`AcademyPath.newcomer()`): everything below.
+
+**After that the academy steps back.** One small star, without a path, a ring, a beam or a light, hangs over the next person. If they are
+beyond the court, it hangs in the doorway that leads to them. The porter stands easy and nobody calls out a line. The screen is empty. The journal's
+first page still says what is now.
+
+**Unless the player asks.** "Follow the star" in the journal ([F4], or [E] beside Bram) leads them to this one step as a new player is led. So does
+picking a class there. Once the step is done, the guide steps back again.
+
 ## In the world
+
+This is the full guide, for a new player or one who asked.
+
 
 - **The gold star.** One, never more. It hangs over the person or door that matters, with a gold ring on the floor (and a thin shaft of light over a door or a corner).
   When that place is out of sight, the star waits at the next corner on the way and moves on as you come close.
@@ -35,6 +49,10 @@ A player who skipped the lesson and already has story pages is not sent back to 
 - One short line at the top left: the step and who or where. It dims after a few seconds. A small arrow at the edge only while the star is outside the view.
 - The journal has four pages. The first is **now, next, done**. The others (chapters, creature trials, classes) are one key or
   click away. Every old hotkey still works on every page and in the court.
+
+## The view
+
+The crowns of the court's four trees dissolve between the camera and the player, and the one by the lab's door stands further from the way.
 
 ## Freedom
 

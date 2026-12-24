@@ -52,6 +52,7 @@ var _beds: Array[Orchids] = []
 var _couriers: Array = []
 var _story_stage := 0
 var _steam := Steam.new()
+var someone_speaks := false         # a line is up over somebody's head (academy_guide.gd): captions wait
 var _air_mastered := false
 var _paper_still := false
 var _sky_club := {}

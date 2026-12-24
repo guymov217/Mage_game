@@ -316,6 +316,9 @@ func _talk(dt: float) -> void:
 	_said_t = maxf(0.0, _said_t - dt)
 	if _said_t <= 0.0 or not active():
 		said = ""
+	var life := hub.get_node_or_null("evening_classes")
+	if life != null:
+		life.set("someone_speaks", said != "")
 	if not active() or not Path.enabled():
 		return
 	_call_t = maxf(0.0, _call_t - dt)
@@ -325,7 +328,6 @@ func _talk(dt: float) -> void:
 	if hub.player_pos().distance_to(_goal) > Tuning.f("guide.call_m"):
 		return
 	_call_t = Tuning.f("guide.call_gap_s")
-	var life := hub.get_node_or_null("evening_classes")
 	if life != null and station >= 0 and (led or _called != String(step.id)):
 		life.call("beckon", station)
 	if _called != String(step.id):
