@@ -80,20 +80,34 @@ func _sound(ev: String, at := Vector3.INF) -> void:
 		SoundDirector.current.play(ev,at if at.is_finite() else a.pos())
 
 
-## Loose cells of `section` near `at` fly off as real pieces.
-func shed(sections: Array, share: float, axis: Vector3) -> void:
-	var keys := []
-	var i := 0
-	var every := maxi(1,roundi(1.0/maxf(share,0.001)))
+## Loose cells of `sections` fall off as real pieces. Each piece is one lump (cells that lay side by side within piece_m), so
+## it lies where it is seen to lie; `most` pieces at the most, and what is beyond them is dust in the puff. They are light:
+## a dead thing's shards do not knock the winner down.
+func shed(sections: Array, share: float, axis: Vector3, most := 0) -> void:
+	var lumps := {}
+	var side := maxi(1,roundi(float(Ground.cfg("rules").piece_m)/float(a.visual.voxel_m)))
 	for k: Vector3i in a.visual.cells:
 		if a.visual.part_name_at(k) in sections:
-			i += 1
-			if i%every == 0:
-				keys.append(k)
-	# In a handful of pieces, not one cloud: each is a body of its own.
-	var n := int(row.get("pieces",5))
-	for j in n:
-		a.erase_cells(keys.slice(j*keys.size()/n,(j+1)*keys.size()/n),true,axis.rotated(Vector3.UP,TAU*j/n),school)
+			var spot := Vector3i(floori(float(k.x)/side),floori(float(k.y)/side),floori(float(k.z)/side))
+			if not lumps.has(spot):
+				lumps[spot] = []
+			lumps[spot].append(k)
+	var spots := lumps.keys()
+	var take_ := ceili(spots.size()*share)
+	var n := mini(take_,most if most > 0 else int(row.get("pieces",5)))
+	var had := a.get_tree().get_nodes_in_group(a.CHIP_GROUP)
+	var dust := []
+	for i in take_:
+		var cells: Array = lumps[spots[i*spots.size()/take_]]
+		# (every take_/n-th lump is a piece)
+		if i*n/take_ != (i-1)*n/take_ or i == 0:
+			a.erase_cells(cells,true,axis.rotated(Vector3.UP,TAU*i/take_)*0.4,school)
+		else:
+			dust.append_array(cells)
+	a.erase_cells(dust,false)
+	for piece in a.get_tree().get_nodes_in_group(a.CHIP_GROUP):
+		if not piece in had and piece is RigidBody3D:
+			piece.mass = minf(piece.mass,float(Ground.cfg("rules").piece_kg))
 
 
 func puff(at: Vector3, colours: Array, wide: float, n := 46) -> void:
@@ -143,16 +157,24 @@ func _fell(dt: float) -> void:
 		for id: String in ["roots"]:
 			held[id] = (a.visual._parts[a.visual._names.find(id)] as Node3D).global_transform
 		_sound("world.column_crack")
-		shed(["heart","glass_pot"],1.0,Vector3.UP)
+		shed(["heart","glass_pot"],1.0,Vector3.UP,int(row.jar_pieces))
 		puff(a.part_target("mask"),[Color("a8123c"),Color("e0306a"),Color("fcbc32")],0.5,26)
 		_spin = float(row.push_rad)
-	if age < float(row.hold_s) or down:
+	if down:
+		return
+	if age < float(row.hold_s):
+		# Its last breath: it draws itself up and trembles, and its lights go out.
+		var u := age/float(row.hold_s)
+		var foot0 := _foot()
+		var sway := Basis(Vector3.UP.cross(way).normalized(),-float(row.breath_rad)*sin(PI*0.5*u)+0.006*sin(age*70.0)*(1.0-u))
+		_carry(Transform3D(sway,foot0-sway*foot0))
+		_angle = -float(row.breath_rad)*u
 		return
 	if _step == 1:
 		_step = 2
 		_sound("world.column_groan")
 	var high := a.extent.y
-	_spin += 1.5*9.81/high*sin(maxf(_angle,0.05))*dt
+	_spin += 1.5*9.81/high*sin(maxf(_angle,0.04))*dt
 	_angle += _spin*dt
 	if _angle >= float(row.rest_rad):
 		_angle = float(row.rest_rad)
@@ -226,7 +248,7 @@ func _scatter(dt: float) -> void:
 			var out := (at-mid).slide(Vector3.UP)
 			out = out.normalized() if out.length() > 0.1 else way.rotated(Vector3.UP,rng.randf_range(-1.2,1.2))
 			var axis := Vector3(rng.randf_range(-1,1),rng.randf_range(-0.4,0.4),rng.randf_range(-1,1)).normalized()
-			_loose.append({"id":id,"rule":rule,"from":node.global_transform,"c0":at,"at":at,"turn":Basis.IDENTITY,"axis":axis,"spin":float(rule.get("spin",0.0)),
+			_loose.append({"id":id,"rule":rule,"from":node.global_transform,"c0":at,"at":at,"wide":minf(1.6,node.get_aabb().size.length()*0.35*node.global_transform.basis.get_scale().x),"turn":Basis.IDENTITY,"axis":axis,"spin":float(rule.get("spin",0.0)),
 				"v":(out*0.6+way*0.4)*float(rule.get("out",0.0))+Vector3.UP*float(rule.get("up",0.0)),"lies":false,"hops":0,"phase":rng.randf()*TAU})
 			held[id] = node.global_transform
 		_sound(String(row.get("sound","world.column_crack")))
@@ -238,6 +260,7 @@ func _scatter(dt: float) -> void:
 				tones.append(Color(hex))
 			puff(mid,tones,float(row.get("burst_m",0.8)),60)
 	var still := true
+	var him: Vector3 = Ground._flat(a.director.player())
 	for p: Dictionary in _loose:
 		var rule: Dictionary = p.rule
 		var t := age-float(rule.get("wait",0.0))
@@ -253,6 +276,12 @@ func _scatter(dt: float) -> void:
 			if float(rule.get("sway",0.0)) > 0.0:
 				p.at += Vector3(cos(t*2.3+p.phase),0.0,sin(t*1.7+p.phase))*float(rule.sway)*dt
 			p.turn = Basis(p.axis,p.spin*dt)*(p.turn as Basis)
+			# Nothing big comes down on the winner or round him.
+			var off := Ground._flat(p.at)-him
+			var room: float = float(Ground.cfg("rules").clear_m)+float(p.wide)
+			if off.length() < room:
+				var aside := off.normalized() if off.length() > 0.2 else way
+				p.at += aside*minf(room-off.length(),5.0*dt)
 			var floor_ := float(rule.get("rest",0.3))
 			if p.at.y <= floor_ and p.v.y < 0.0:
 				p.at.y = floor_

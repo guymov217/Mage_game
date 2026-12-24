@@ -584,6 +584,7 @@ func _release(part: Core, voxels: Array, axis: Vector3, kg: float) -> void:
 	var piece := Chunk.spawn(part, voxels, axis, null, Vector3.ZERO, 2.0, spin)
 	if piece != null:
 		piece.add_to_group(CHIP_GROUP)
+		piece.set_meta("cells_m3", voxels.size() * pow(part.vf * part.part_scale, 3.0))
 		piece.mass = maxf(0.001, kg)
 
 

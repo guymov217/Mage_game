@@ -3,7 +3,7 @@
   "times": {"value": {
     "ordinary": {"beat": 0.7, "camera": 0.0, "turn": 1.0, "page": 0.1, "fly": 0.5, "ink": 0.5, "ink_s": 0.95, "name": 0.45, "line": 1.05, "facts": 1.2, "wax": 1.15, "press": 1.65, "keys": 0.1},
     "short": {"beat": 0.5, "camera": 0.0, "turn": 0.8, "page": 0.0, "fly": 0.35, "ink": 0.2, "ink_s": 0.3, "name": 0.2, "line": 0.35, "facts": 0.4, "wax": 0.35, "press": 0.75, "keys": 0.0},
-    "boss": {"beat": 1.4, "camera": 0.0, "turn": 1.5, "page": 0.5, "fly": 0.6, "ink": 1.0, "ink_s": 1.5, "name": 0.9, "line": 1.9, "facts": 2.1, "wax": 2.1, "press": 2.75, "keys": 0.3},
+    "boss": {"beat": 2.7, "camera": 0.0, "turn": 1.5, "page": 0.5, "fly": 0.6, "ink": 1.0, "ink_s": 1.5, "name": 0.9, "line": 1.9, "facts": 2.1, "wax": 2.1, "press": 2.75, "keys": 0.3},
     "leaf": {"page": 0.0, "fly": 0.55, "ink": 0.45, "ink_s": 1.0, "name": 0.4, "line": 1.0, "facts": 1.5, "wax": 0.8, "press": 1.45, "keys": 0.0},
     "defeat": {"beat": 0.5, "camera": 0.0, "turn": 1.1, "page": 0.15, "fly": 0.45, "ink": 0.5, "ink_s": 0.6, "name": 0.4, "line": 0.9, "facts": 9.0, "wax": 1e9, "press": 1e9, "keys": 0.0}
   }, "doc": "Guy, 24 Dec: an ordinary stage about 2 s and skippable at once, a boss bigger, the end of a chapter the biggest, a replay short, a defeat brief. beat: the death is left alone this long after the last blow; the rest counts from the end of the beat. camera / turn: when the eye leaves the player's own and how long it takes; page / fly: when the page leaves the remains and how long it flies; ink: the first pen stroke; press: the seal lands; keys: when they show (they work from arm_s on)", "impl": true},
