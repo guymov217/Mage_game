@@ -88,7 +88,7 @@ func test_five_door_readers_only_teach_their_rival_after_a_local_stamp() -> void
 		Save.set_value(Ink.STUDY,learned)
 		visitors.sample(eye,now+4.0)
 		visitors.sample(eye,now+4.6)
-		t.check(r.stage==Visitors.CHEERING and r.book.position.y>1.8,"winged book perches on the hat")
+		t.check(r.stage==Visitors.CHEERING and r.book.position.distance_to(r.pupil.transform*r.pupil.tip)<0.1,"winged book perches on the hat")
 		visitors.sample(eye,now+6.5)
 		t.check(r.book.position.y<1.1,"the book comes back")
 		result[r.school] = true
