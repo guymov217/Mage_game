@@ -12,7 +12,7 @@ static func puzzle(d: CreatureDirector) -> Dictionary:
 	var again := func() -> Vector3:
 		var now: Dictionary = d.mystery.answer()
 		return now.at if now.has("at") else step.at
-	var result := {"school":step.school,"payload":step.get("payload",""),"form":step.form,"aim":again,"size":0.31,"delay":0.59}
+	var result := {"school":step.school,"payload":step.get("payload",""),"form":step.form,"aim":again,"size":0.31,"delay":0.59,"seed":7181+int(d.clock)}      # a misread glyph is drawn anew, not repeated
 	if step.form == "wall":
 		result.merge({"size":0.30,"delay":0.95,"mana":34.0},true)
 	elif step.form == "imbue":
