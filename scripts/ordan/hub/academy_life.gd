@@ -38,6 +38,12 @@ void fragment() {
 	EMISSION = paint.rgb * paint.a * (.66 + grain*.25);
 }
 """
+## The crowns of the court's trees dissolve (view metres) where they would come between the camera and the player.
+const CROWN_FADE := Vector2(3.4, 5.0)
+const FADE := """
+	float mist = smoothstep(%.2f, %.2f, length(VERTEX));
+	if (mist <= fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))))) discard;
+"""
 var _cube: BoxMesh
 var _items := []
 var _people := []
@@ -270,8 +276,6 @@ func _court() -> void:
 	for side in [-1,1]:
 		for y in [0.8,5.3,11.8,16.8]:
 			_garden(HubKit.at(side*10.35,y),1.45,int(y)+side+1)
-		for y in [4.9,16.7]:
-			_tree(HubKit.at(side*9.85 if side<0 and y<6 else side*9.0,y),5.4,int(y)+side)
 		_swag(HubKit.at(side*7.4,19,5.5),HubKit.at(side*2.5,25,6),1.65,false)
 		for y in [4.6,11.0,16.0]:
 			HubKit.lamp(self,HubKit.at(side*5.9,y,2.6),Color("ffd388") if y!=11 else Color("99ddff"),2.6,6.4)
@@ -280,6 +284,15 @@ func _court() -> void:
 	for x in [12.0,19.8,23.6,28.0]:
 		_garden(HubKit.at(x,-3.92),0.76,int(x))
 	_batch("arrival_festival")
+	# The near right one stands back from the way to the lab's door, the near left one from the library's.
+	for p: Vector3 in [Vector3(-9.85,4.9,3),Vector3(-9.0,16.7,15),Vector3(9.7,3.1,5),Vector3(9.0,16.7,17)]:
+		_tree(HubKit.at(p.x,p.y),5.4,int(p.z))
+	var crowns := _batch("court_trees")
+	var sh := Shader.new()
+	sh.code = GLOW.replace("void fragment() {", "void fragment() {" + FADE % [CROWN_FADE.x, CROWN_FADE.y])
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	crowns.material_override = mat
 
 
 func _gardens() -> void:

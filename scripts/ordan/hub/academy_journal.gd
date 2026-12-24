@@ -146,7 +146,7 @@ func choose(id: int) -> void:
 		Sfx.ui("tick",0.25)
 		queue_redraw()
 	elif id == 45:
-		leave("next")
+		leave("lead")
 	elif id == 46:
 		_start_now()
 	elif id == 47:

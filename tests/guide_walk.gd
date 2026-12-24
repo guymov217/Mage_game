@@ -3,7 +3,7 @@ extends "res://tests/campaign_practice.gd"
 ##   godot --path . -- --probe guide_walk
 ## The walker knows nothing of the map. It looks at the gold star, holds W, and presses E when the prompt is the star's.
 ##   STAGE=fresh   an empty save: the first lesson, the missing page (played to its last page), then the water class
-##   STAGE=library three chapters done: Teo, in the library's vestibule
+##   STAGE=library three chapters done: Teo, in the library's vestibule. The quiet mark first, then the journal's "Follow the star"
 ##   STAGE=rector  the whole story done: the desk in the great hall
 ##   STAGE=journal no walk: Bram, the star and the journal's four pages (SAVE=mid|fresh)
 ##   STAGE=mid     the lesson and the first chapter done: the water class, then the dry canal
@@ -85,6 +85,20 @@ func _shot(nm: String) -> void:
 	get_viewport().disable_3d = not film
 
 
+## Everything on the screen and in the air that leads the player now.
+func _sees(when: String) -> void:
+	var guide := campaign.guide
+	_log("sees", {"when": when, "step": guide.step.get("id", ""), "led": guide.led, "on_screen": campaign.ui.shown_count(), "said": guide.said,
+		"star_over": "the goal" if guide.arrived else "a corner or a doorway", "porter": guide.porter.mood})
+
+
+## A stretch the film leaves out (a loading page, a lesson): drawn cheaply, and its frames are named for the cutter.
+func _cut(out: bool) -> void:
+	if film:
+		get_viewport().disable_3d = out
+		_log("cut out" if out else "cut in", {"frame": Engine.get_frames_drawn()})
+
+
 ## Seconds of game time (frames() counts drawn frames, which a film has fewer of).
 func _pause(s: float) -> void:
 	for i in ceili(s * Engine.physics_ticks_per_second):
@@ -151,11 +165,14 @@ func _fresh() -> bool:
 	await _shot("arrival")
 	await _pause(2.6)
 	await _shot("porter_points")
+	_sees("new player")
 	if not await follow_star("lesson", "to_the_lab"):
 		return false
 	await _shot("lab_door")
 	hit_key(KEY_E)
 	await frames(4)
+	await _pause(0.3)
+	_cut(true)
 	if not await _settled() or campaign.state != "lab" or not campaign.scene.lesson:
 		return false
 	campaign.scene.court.caster.frame_clock = true
@@ -171,6 +188,7 @@ func _fresh() -> bool:
 	if not await _settled() or campaign.state != "hub":
 		return false
 	_own()
+	_cut(false)
 	await _pause(1.4)
 	await _shot("back_with_a_check")
 	await _pause(4.0)
@@ -183,10 +201,17 @@ func _fresh() -> bool:
 	return await _water_class()
 
 
-## A goal out of sight of the court: the star at each of its corners.
+## A goal out of sight of the court: the quiet mark at the doorway, then, asked in the journal, the star at each corner.
 func _far(id: String) -> bool:
 	await _pause(1.6)
+	_sees("past the first chapter")
 	await _shot("arrival")
+	hit_key(KEY_F4)
+	await _pause(0.5)
+	hit_key(KEY_ENTER)
+	await _pause(1.0)
+	_sees("asked in the journal")
+	await _shot("asked")
 	await _pause(1.0)
 	_watch_star()
 	var there := await follow_star(id)
@@ -237,10 +262,14 @@ func _take_errand(chapter: int) -> bool:
 	await _pause(0.6)
 	hit_key(KEY_ENTER)
 	await frames(4)
+	await _pause(0.3)
+	_cut(true)
 	if not await _settled() or campaign.state != "course":
 		return false
+	_cut(false)
 	await _pause(1.2)
 	await _shot("chapter_begins")
+	_cut(true)
 	if chapter > 0:
 		return true
 	if brief:
@@ -258,9 +287,12 @@ func _take_errand(chapter: int) -> bool:
 		_log("not home", {"state": campaign.state})
 		return false
 	_own()
+	_cut(false)
 	await _pause(1.4)
 	await _shot("home_with_a_check")
 	await _pause(3.5)
+	_sees("past the first chapter")
+	await _shot("the_quiet_mark")
 	return true
 
 

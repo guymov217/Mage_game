@@ -487,6 +487,6 @@ func focused_id() -> String:
 func shown_count() -> int:
 	var n := 0
 	for c in get_children():
-		if c != fade:
+		if c != fade and (not c is CanvasItem or c.visible):
 			n += 1
 	return n

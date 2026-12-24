@@ -64,6 +64,11 @@ static func line_for(step: Dictionary) -> String:
 	return Loc.t("%s is waiting for you. Follow the star.") % String(step.who)
 
 
+## The player asked: he says it again.
+func again() -> void:
+	_told = ""
+
+
 func tick(dt: float) -> void:
 	_t += dt
 	if not spot.enabled or guide.hub.wizard == null:
@@ -71,7 +76,9 @@ func tick(dt: float) -> void:
 	var player: Vector3 = guide.hub.player_pos()
 	var gap := player.distance_to(global_position)
 	var id := String(guide.step.get("id", "none"))
-	if guide.active() and gap < Tuning.f("guide.greet_m") and _told != id and not guide.session._busy:
+	if not guide.led:
+		mood = WAITING
+	elif guide.active() and gap < Tuning.f("guide.greet_m") and _told != id and not guide.session._busy:
 		_told = id
 		mood = GREETING
 		_t = 0.0

@@ -159,6 +159,8 @@ func test_walking_at_the_star_reaches_the_lab_the_library_and_the_great_hall() -
 		var hub := s.scene as AcademyHub
 		var guide := s.guide
 		t.eq(String(guide.step.id), row[1], "the star is for %s" % row[1])
+		guide.lead()
+		await _frames(120)
 		t.check(guide.way.size() > 2 and not guide.arrived, "%s is out of sight: the star waits at a corner on the way" % row[1])
 		var first: Vector3 = guide.star_at
 		var gap := INF
@@ -191,7 +193,10 @@ func test_only_who_matters_and_the_four_teachers_offer_a_prompt() -> void:
 		words[hub.study_spots[i].who + hub.study_spots[i].verb] = true
 	t.eq(words.size(), open.size(), "no two of them say the same")
 	t.eq(hub.study_spots[14].verb, "The living atlas", "the one who asks offers the chapter")
-	t.check(s.class_guide != null and s.ui.shown_count() == 1, "one line on the screen")
+	t.eq(s.ui.shown_count(), 0, "past the first chapter nothing is on the screen")
+	s.guide.lead()
+	await _frames(4)
+	t.check(s.class_guide != null and s.ui.shown_count() == 1, "one line once the way is asked")
 	# Off: the academy as it was, without a star, a path or a line, and every table open again.
 	s.set_guidance(false)
 	await _frames(60)
@@ -243,6 +248,60 @@ func test_the_giver_asks_and_either_answer_works() -> void:
 	_restore(kept)
 
 
+## Led by the hand until the first chapter is read. After it: one mark, and nothing said or written unless asked.
+func test_the_guide_steps_back_after_the_first_chapter() -> void:
+	var kept := _keep()
+	_save(false)
+	var s := AcademySession.start(self, true)
+	await _frames(60)
+	t.check(s.guide.led and s.guide.said_by == Porter.NAME and s.ui.shown_count() == 1, "a new player: the porter speaks, the line is up")
+	await _close(s)
+	_save(true)
+	s = AcademySession.start(self, true)
+	await _frames(60)
+	t.check(s.guide.led, "still led to the first chapter")
+	# The first chapter is read: its tick, once, and the hand lets go.
+	Save.set_value(Course.BOOK[0], Course.pages(0))
+	s.guide.hush()
+	await _frames(90)
+	t.check(not s.guide.led and s.guide.porter.mood == Porter.WAITING, "the first chapter read, the porter stands easy")
+	t.eq(s.guide.said, "", "and says nothing")
+	t.eq(s.class_guide.done_title, "The missing page", "the chapter is ticked off")
+	await _close(s)
+	# Every step after it: a mark over the person or the doorway to them.
+	for row: Array in [[[true, 1], "class_2"], [[true, 1, 4], "chapter_1"], [[true, 3, 14], "chapter_3"], [[true, 6, 15], "chapter_6"],
+			[[true, 7, 15], "chapter_7"], [[true, 8, 15], "rector"], [[true, 8, 15, "", "", "seal"], "trials"]]:
+		callv("_save", row[0])
+		s = AcademySession.start(self, true)
+		await _frames(90)
+		var guide := s.guide
+		var hub := s.scene as AcademyHub
+		t.eq(String(guide.step.id), row[1], "the mark is for %s" % row[1])
+		t.check(not guide.led and guide.said == "" and s.ui.shown_count() == 0, "%s: no line, no voice" % row[1])
+		var at := Vector2(guide.star_at.x, -guide.star_at.z)
+		var goal := Vector2(guide.person().x, -guide.person().z)
+		if guide.arrived:
+			t.check(at.distance_to(goal) < 0.1, "%s: over the one who matters" % row[1])
+		else:
+			t.check(guide.COURT.grow(0.5).has_point(at) and not guide.COURT.grow(-0.5).has_point(at), "%s: at the court's edge, at %s" % [row[1], at])
+			t.check(guide.walk.clear(at, at) and not guide.COURT.has_point(goal), "%s: in a doorway to them" % row[1])
+		await _close(s)
+	# Asking is one key in the journal, and only for this step.
+	_save(true, 3, 14)
+	s = AcademySession.start(self, true)
+	await _frames(60)
+	await _key(KEY_F4)
+	await _key(KEY_ENTER)
+	await _frames(20)
+	t.check(s.overlay == null and s.guide.led and s.guide.said.contains("Teo"), "Follow the star: he is led to Teo, and the porter says so")
+	t.eq(s.ui.shown_count(), 1, "with the line")
+	Save.set_value(Course.BOOK[3], Course.pages(3))
+	await _frames(90)
+	t.check(not s.guide.led, "the step done, the guide steps back again")
+	await _close(s)
+	_restore(kept)
+
+
 ## The star's own class ends with the star moving on, not with another class.
 func test_a_class_on_the_way_hands_over_to_the_next_step() -> void:
 	var kept := _keep()
@@ -258,8 +317,7 @@ func test_a_class_on_the_way_hands_over_to_the_next_step() -> void:
 	await _frames(60)
 	t.check(s.overlay == null and int(s.class_guide.target) == -1, "the page closes")
 	t.eq(String(s.guide.step.id), "chapter_1", "and the star is for the dry canal")
-	t.eq(s.class_guide.done_title, "Water class", "the finished class is ticked off first")
-	t.eq(s.class_guide.words()[0], Loc.t("The dry canal"), "then the line names the next")
+	t.check(not s.guide.led and s.ui.shown_count() == 0, "marked, without a line")
 	await _close(s)
 	_restore(kept)
 

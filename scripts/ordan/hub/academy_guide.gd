@@ -3,6 +3,8 @@ extends Node3D
 ## matters, a path of small gold inlays to it, the porter who sends you, and the person who calls you over.
 ## It lives in the hub and reads AcademySession; the line on the screen is class_guide.gd's. In a headless run it does
 ## all of it but the drawing.
+## A new player is led all the way. Once the first chapter is read there is only a small star over the next person or
+## door, until the player asks to be led ("Follow the star" in the journal, or a class picked there).
 const Path := preload("res://scripts/ordan/hub/academy_path.gd")
 const Walk := preload("res://scripts/ordan/hub/hub_walk.gd")
 const Porter := preload("res://scripts/ordan/hub/academy_porter.gd")
@@ -13,12 +15,14 @@ const STAR := ["......#......", "......#......", ".....###.....", ".....###.....
 	"..#########..", "....#####....", ".....###.....", ".....###.....", "......#......", "......#......"]
 const STAR_CUBE := 0.075
 const PASSED_M := 0.3
+const COURT := Rect2(-13.0, -3.0, 26.0, 22.0) # plan: the court, whose edge the quiet mark hangs at for a place beyond it
 const PUPIL := Vector3(0.89, 0, 0) # the one of a table's two who asks (academy_life.gd seats them this far apart)
 
 var session: Node
 var hub: AcademyHub
 var walk: RefCounted
 var step := {}                    # what the star is for now (academy_path.gd), {} for nothing
+var led := true                   # star, path, porter and lines (a new player, or one who asked); else the quiet mark
 var way := PackedVector2Array()   # the way there, plan points
 var reach := 0.0                  # its length (m)
 var along := 0.0                  # how far down it the player is
@@ -28,6 +32,7 @@ var said := ""                    # the line in the bubble (already in the playe
 var said_by := ""
 var said_at := Vector3.ZERO
 var porter: Porter
+var _asked := ""                  # the step the player asked to be led to
 var _said_t := 0.0
 var _call_t := 0.0
 var _called := ""
@@ -83,11 +88,22 @@ func refresh() -> void:
 		step.picked = true
 	else:
 		step = Path.next() if Path.enabled() else {}
+	if _asked != String(step.get("id", "")):
+		_asked = ""
+	led = Path.newcomer() or step.get("picked", false) or _asked != ""
 	_offers()
 	var goal := goal_of(step)
 	if String(step.get("id", "")) != before or not goal.is_equal_approx(_goal):
 		_goal = goal
 		_route()
+
+
+## The player asks the way: this step is led like a newcomer's, once.
+func lead() -> void:
+	refresh()
+	_asked = String(step.get("id", ""))
+	led = _asked != ""
+	porter.again()
 
 
 ## Who offers what: with the guide on, only the four teachers and the person the star is for have a prompt.
@@ -180,6 +196,12 @@ func measure(p: Vector2) -> Vector2:
 ## Where the star belongs: over the goal when nothing is in between, else over the next corner of the way.
 func _star_goal() -> Vector3:
 	var high := Tuning.f("guide.star_h_m")
+	if not led:
+		var door := _door_out()
+		if door.is_finite():
+			arrived = false
+			return HubKit.at(door.x, door.y, walk.height(door) + Tuning.f("guide.star_door_h_m"))
+		return _over_goal(high)
 	var s := 0.0
 	for i in range(1, way.size() - 1):
 		s += way[i - 1].distance_to(way[i])
@@ -188,11 +210,34 @@ func _star_goal() -> Vector3:
 		if left > Tuning.f("guide.corner_m") or (left > PASSED_M and not walk.clear(hub.player_plan(), way[i + 1])):
 			arrived = false
 			return HubKit.at(way[i].x, way[i].y, walk.height(way[i]) + high)
+	return _over_goal(high)
+
+
+func _over_goal(high: float) -> Vector3:
 	arrived = true
 	var over := person()
 	if not has_person():
 		high = Tuning.f("guide.star_door_h_m")
 	return Vector3(over.x, walk.height(Vector2(over.x, -over.z)) + high, over.z)
+
+
+## From inside the court, the doorway to a goal that is well beyond it (INF: the goal itself is in view or near).
+func _door_out() -> Vector2:
+	var end := way[-1]
+	if not COURT.has_point(hub.player_plan()) or COURT.grow(Tuning.f("guide.beyond_m")).has_point(end):
+		return Vector2.INF
+	for i in range(1, way.size()):
+		if not COURT.has_point(way[i]):
+			var inside := way[i - 1]
+			var out := way[i]
+			for k in 12:
+				var mid := inside.lerp(out, 0.5)
+				if COURT.has_point(mid):
+					inside = mid
+				else:
+					out = mid
+			return out
+	return Vector2.INF
 
 
 ## Somebody waits there, not only a door or a board.
@@ -281,14 +326,14 @@ func _talk(dt: float) -> void:
 		return
 	_call_t = Tuning.f("guide.call_gap_s")
 	var life := hub.get_node_or_null("evening_classes")
-	if life != null and station >= 0:
+	if life != null and station >= 0 and (led or _called != String(step.id)):
 		life.call("beckon", station)
 	if _called != String(step.id):
 		_called = String(step.id)
-		var line := Path.ask(step)
+		var line := Path.ask(step) if led else ""
 		if line != "":
 			say(String(step.who), Loc.t(line), person() + Vector3.UP * 1.95)
-		else:
+		elif led:
 			mumble(_goal)
 
 
@@ -382,16 +427,17 @@ func _build() -> void:
 
 func _draw_world(on: bool) -> void:
 	_star.visible = on
-	_ring.visible = on and arrived
-	_beam.visible = on and not (arrived and has_person())
-	_inlays.visible = on
+	_ring.visible = on and led and arrived
+	_beam.visible = on and led and not (arrived and has_person())
+	_inlays.visible = on and led
+	_glow.visible = led
 	if not on:
 		return
 	var cam := get_viewport().get_camera_3d()
 	var far := cam.global_position.distance_to(star_at) if cam != null else 1.0
-	var grow := clampf(far / Tuning.f("guide.star_far_m"), 1.0, Tuning.f("guide.star_grow_max"))
+	var grow := clampf(far / Tuning.f("guide.star_far_m"), 1.0, Tuning.f("guide.star_grow_max")) * (1.0 if led else Tuning.f("guide.quiet_k"))
 	var bob := 0.0 if _still else 0.07 * sin(_time * 2.1)
-	_star.position = star_at + Vector3.UP * (bob + 0.38 * (grow - 1.0))
+	_star.position = star_at + Vector3.UP * (bob + 0.38 * maxf(grow - 1.0, 0.0))
 	_star.scale = Vector3.ONE * grow
 	# It faces the player and sways, so it is always a star and never its edge.
 	var facing := 0.0 if cam == null else atan2(cam.global_position.x - star_at.x, cam.global_position.z - star_at.z)
@@ -401,6 +447,8 @@ func _draw_world(on: bool) -> void:
 	_beam.position = Vector3(star_at.x, foot + tall * 0.5, star_at.z)
 	_beam.scale = Vector3(grow, tall, grow)
 	_ring.position = Vector3(star_at.x, foot + 0.03, star_at.z)
+	if not led:
+		return
 	# The inlays belong to the paving: they are lit from the goal's side, so walking never moves one.
 	var gap := Tuning.f("guide.inlay_gap_m")
 	var from := along + Tuning.f("guide.inlay_from_m")

@@ -33,6 +33,17 @@ static func set_enabled(on: bool) -> void:
 	Save.set_value("settings", prefs)
 
 
+## A new player is led by the hand (star, path, porter, lines) until the first chapter is read. After that the academy
+## only marks who is next, unless the player asks.
+static func newcomer() -> bool:
+	if Course.bookmark(0) == Course.pages(0) or Exam.graduated():
+		return false
+	for i in range(1, Course.BOOK.size()):
+		if Course.bookmark(i) > 0:
+			return false
+	return true
+
+
 static func who_at(station: int) -> String:
 	if station == LIO:
 		return 'Lio'

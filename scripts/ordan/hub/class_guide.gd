@@ -17,6 +17,7 @@ var elapsed := 0.0
 var shown := ""                     # the step on the line
 var done_title := ""                # a step just finished: its title with a check
 var _since := 0.0
+var _led := true
 var _k := 1.0
 
 
@@ -31,18 +32,23 @@ func _world() -> Node3D:
 
 func _process(dt: float) -> void:
 	var world := _world()
-	visible = world != null and world.active() and not session._busy and not session.ui.paused
-	if not visible:
+	visible = world != null and world.active() and not session._busy and not session.ui.paused and (world.led or done_title != "")
+	if world == null or not world.active() or session._busy or session.ui.paused:
 		return
 	elapsed += dt
 	_since += dt
+	if world.led != _led:
+		_led = world.led
+		_since = 0.0
 	var id := String(world.step.get("id", ""))
 	if id != shown:
 		shown = id
 		_since = 0.0
 		var last := String(Save.get_value(LAST, ""))
 		var before := Path.find(last) if last != "" and last != id else {}
-		done_title = String(before.title) if before.get("done", false) else ""
+		# A finished step is ticked off while the player is led, and so is the chapter that ends it.
+		var hand_over: bool = before.get("id", "") == "chapter_0"
+		done_title = String(before.title) if before.get("done", false) and (world.led or hand_over) else ""
 		if id != "" and last != id and not world.step.get("picked", false):
 			Save.set_value(LAST, id)
 		if done_title != "":
@@ -99,14 +105,15 @@ func _draw() -> void:
 	if _k <= 0.0:
 		return
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * _k)
-	_objective()
-	_edge(world)
+	_objective(world.led)
+	if world.led:
+		_edge(world)
 	_bubble(world)
 
 
-func _objective() -> void:
+func _objective(led: bool) -> void:
 	var text := words()
-	if text[0] == "" and done_title == "":
+	if done_title == "" and (text[0] == "" or not led):
 		return
 	var hold := Tuning.f("guide.line_bright_s")
 	var light := lerpf(1.0, Tuning.f("guide.line_dim"), smoothstep(hold, hold + 1.5, _since))

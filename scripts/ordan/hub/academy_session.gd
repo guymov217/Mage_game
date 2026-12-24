@@ -1018,10 +1018,12 @@ func _leave_class(action: String, target: int) -> void:
 			show_guidance(true)
 			class_guide.call("follow",target)
 		"talk": open_class(target, null, true)
-		"next":
+		"next", "lead":
 			if is_instance_valid(class_guide):
 				class_guide.set("target", -1)
 			show_guidance()
+			if action == "lead" and is_instance_valid(guide):
+				guide.lead()
 		"lesson": enter_lab(true)
 		"tower_lab", "tower_rival":
 			if not practice.is_empty():
