@@ -8,6 +8,7 @@ extends Node3D
 
 var kind := "use"                # "use" (verb + action), "plaque" (a card), "door" (closed: the card says why)
 var verb := ""                   # the prompt's verb (catalog key)
+var who := ""                    # who offers it (a name, shown before the verb)
 var title := ""                  # the card's title (catalog key)
 var body := ""                   # the card's body (catalog key)
 var reach := 3.0

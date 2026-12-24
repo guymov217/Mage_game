@@ -445,3 +445,5 @@ test_puzzles_early
 test_puzzles_middle
 test_puzzles_late
 test_puzzles_hints
+test_academy_guide
+test_academy_map

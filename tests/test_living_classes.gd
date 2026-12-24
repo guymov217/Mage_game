@@ -50,14 +50,10 @@ func _draw_in_group(g: Group) -> void:
 	_button(path[-1],false)
 
 
-func test_journal_keeps_story_count_below_both_actions_and_above_hotkeys() -> void:
-	for action: Rect2 in [Journal.RECTOR,Journal.TRIAL]:
-		t.check(action.end.y+8.0<=Journal.STORY_ROW.position.y,"no seal or replay button over progress")
-		t.check(action.position.y>197+45*7+41,"last trial remains clickable")
-	t.check(Journal.STORY_ROW.end.y<661,"clear of the two chapter rows")
+func test_long_journal_labels_shrink_to_their_place() -> void:
 	var font := HubFonts.face(true)
-	for text: String in ["N   Golden koi","F7   Master trials   20/20","Shift+F12    The Lecture Hall   4/4"]:
-		var w := 116.0 if text.begins_with("N") else 173.0 if text.begins_with("F7") else 244.0
+	for text: String in ["F7    Master trials    20/20","Shift+F12    The Lecture Hall"]:
+		var w := 331.0
 		var px := Lesson.fitted_size(font,text,w-2.0,22)
 		t.check(font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x<=w,"full label "+text)
 
@@ -149,6 +145,9 @@ func test_review_stays_inside_the_chapter_and_preserves_look_and_save() -> void:
 	var journal := s.overlay as Journal
 	journal.choose(17)
 	t.eq(journal.selected,1,"locked chapter skipped")
+	# The trials are the journal's third page.
+	await _key(KEY_RIGHT)
+	await _key(KEY_RIGHT)
 	await _key(KEY_UP)
 	await _key(KEY_ENTER)
 	await _ready_for_input(s)

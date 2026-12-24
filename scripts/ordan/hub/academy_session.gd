@@ -34,7 +34,10 @@ var _league_address := ""
 const Exam = preload("res://scripts/ordan/hub/exam_board.gd")
 const ChapterDuel := preload("res://scripts/ordan/hub/chapter_duel.gd")
 const Vision = preload("res://scripts/ordan/vision.gd")
-var class_guide: Control
+var class_guide: Control           # the objective line on the screen (class_guide.gd)
+const Path := preload("res://scripts/ordan/hub/academy_path.gd")
+const Guide := preload("res://scripts/ordan/hub/academy_guide.gd")
+var guide: Guide                  # the star, the path and the porter in the hub (none in the demo)
 
 
 ## `boot_`: "hub" (straight into the academy: --hub), "boot" (the boot flow: no arguments), "title" (the title even on
@@ -120,9 +123,10 @@ func _wire_hub(hub: AcademyHub) -> void:
 	if Exam.unlocked():
 		var desk := HubKit.at(hub.HALL.position.x+0.85,37.5,hub.hall_floor_y+1.7)
 		hub.spots.append(HubSpot.make(hub,desk,"use","Academy Rector","","",1.35,exam_board))
+		hub.spots[-1].set_meta("rector", true)
 	hub.duel_requested.connect(_to_duel)
-	hub.lab_requested.connect(enter_lab)
-	hub.course_requested.connect(enter_course)
+	hub.lab_requested.connect(func() -> void: enter_lab(_step_kind() == "lesson"))
+	hub.course_requested.connect(func() -> void: enter_course(false, -1, "expert" if _step_kind() == "master" else ""))
 	hub.night_watch_requested.connect(enter_course.bind(false,-1,"night_watch"))
 	hub.workshop_requested.connect(open_workshop)
 	hub.study_requested.connect(open_class)
@@ -131,8 +135,40 @@ func _wire_hub(hub: AcademyHub) -> void:
 	hub.maker_requested.connect(_on_mirror)
 	scene = hub
 	in_hub = true
+	if boot != "demo":
+		guide = Guide.new()
+		hub.add_child(guide)
+		guide.setup(self, hub)
+		show_guidance()
 	move_child(input, -1)
 	move_child(ui, -1)
+
+
+## The kind of step the star is for ("" with the guide off, or when it has nothing to show).
+func _step_kind() -> String:
+	return String(guide.errand.get("kind", "")) if is_instance_valid(guide) and Path.enabled() else ""
+
+
+## The objective line: up while the guide is on, or while the player follows a class picked in the journal.
+func show_guidance(picked := false) -> void:
+	var wanted := Path.enabled() or picked
+	if wanted and not is_instance_valid(class_guide):
+		class_guide = preload("res://scripts/ordan/hub/class_guide.gd").new()
+		class_guide.set("session", self)
+		ui.add_child(class_guide)
+	elif not wanted and is_instance_valid(class_guide):
+		class_guide.queue_free()
+		ui.remove_child(class_guide)
+		class_guide = null
+	if is_instance_valid(guide) and scene is AcademyHub and scene.wizard != null:
+		guide.refresh()
+
+
+func set_guidance(on: bool) -> void:
+	Path.set_enabled(on)
+	if is_instance_valid(class_guide):
+		class_guide.set("target", -1)
+	show_guidance()
 
 
 ## The academy with no player wizard (the title's backdrop, the maker's room before he is built).
@@ -310,6 +346,7 @@ func _drop_scene() -> void:
 		scene.queue_free()
 		remove_child(scene)
 	scene = null
+	guide = null
 
 
 ## The same pages at the lectern, in the field, and between experiments.
@@ -462,12 +499,12 @@ func _process(_dt: float) -> void:
 		_card_forced = false
 		ui.show_card("", "")
 	# The prompt: one verb beside what you can use (none under an open card).
-	if focus == null and boot in ["boot", "first_run"] and not Save.get_value("first_lesson_done", false):
+	if focus == null and boot in ["boot", "first_run"] and not Path.enabled() and not Save.get_value("first_lesson_done", false):
 		ui.show_prompt("First lesson", "L")
 	elif focus == null or (card_for == focus):
 		ui.show_prompt("")
 	else:
-		ui.show_prompt(focus.prompt_verb(), "F" if focus.verb == "Enter the duel" else "E")
+		ui.show_prompt(focus.prompt_verb(), "F" if focus.verb == "Enter the duel" else "E", focus.who)
 	# The queue seal (top-right) while queued.
 	if hub.queued != "":
 		var full := Tuning.f("hub.queue_cup_s") * float(Tuning.i("hub.queue_cups"))
@@ -629,6 +666,7 @@ func open_pause(which := "main", focus_id := "") -> void:
 			if in_hub and scene is AcademyHub and (scene as AcademyHub).queued != "":
 				list.append(["leave_queue", "Leave the queue"])
 			if in_hub:
+				list.append(["map", "Academy map"])
 				list.append(["lesson", "First lesson"])
 				list.append(["lab", "Enter the lab"])
 				list.append(["book", "Open the book"])
@@ -647,6 +685,7 @@ func open_pause(which := "main", focus_id := "") -> void:
 				"off": list.append(["motion","Shake off"])
 				_: list.append(["motion","Normal shake"])
 			list.append(["vision", Vision.caption(prefs)])
+			list.append(["guidance", "Guidance on" if Path.enabled() else "Guidance off"])
 			list.append([MouseSensitivity.AIM,"Aim sensitivity",MouseSensitivity.percent(prefs,MouseSensitivity.AIM)])
 			list.append([MouseSensitivity.DRAW,"Draw sensitivity",MouseSensitivity.percent(prefs,MouseSensitivity.DRAW)])
 			list.append(["back", "Back"])
@@ -732,6 +771,10 @@ func _on_pause(id: String) -> void:
 		Save.set_value("settings", prefs)
 		open_pause("audio", id)
 		return
+	if id == "guidance":
+		set_guidance(not Path.enabled())
+		open_pause("settings", id)
+		return
 	if id in ["buttons","motion","vision",MouseSensitivity.AIM,MouseSensitivity.DRAW]:
 		var saved: Variant = Save.get_value("settings",{})
 		var prefs: Dictionary = saved.duplicate() if saved is Dictionary else {}
@@ -757,6 +800,9 @@ func _on_pause(id: String) -> void:
 		"lab", "lesson":
 			close_pause()
 			enter_lab(id == "lesson")
+		"map":
+			close_pause()
+			open_map()
 		"book":
 			close_pause()
 			_on_book(true)
@@ -903,7 +949,8 @@ func _leave_course(arrive := "court") -> void:
 	_busy=false
 
 
-func open_class(station := -1, tower: HubSpot = null) -> void:
+## `lesson`: the class itself, even where the star's errand would be offered first.
+func open_class(station := -1, tower: HubSpot = null, lesson := false) -> void:
 	if _busy or state != "hub" or overlay != null or ui.paused or ui.book != null or not (scene is AcademyHub):
 		return
 	var hub := scene as AcademyHub
@@ -920,6 +967,10 @@ func open_class(station := -1, tower: HubSpot = null) -> void:
 		overlay = preload("res://scripts/ordan/hub/tower_lesson.gd").new()
 		ui.add_child(overlay)
 		overlay.call("setup",tower,boot != "demo")
+	elif not lesson and _step_kind() == "chapter" and int(guide.errand.station) == station:
+		overlay = preload("res://scripts/ordan/hub/quest_offer.gd").new()
+		ui.add_child(overlay)
+		overlay.call("setup", guide.errand)
 	elif station == -2:
 		overlay = load("res://scripts/ordan/hub/sky_tutor.gd").new()
 		ui.add_child(overlay)
@@ -930,11 +981,32 @@ func open_class(station := -1, tower: HubSpot = null) -> void:
 		overlay = preload("res://scripts/ordan/hub/study_group.gd").new()
 		ui.add_child(overlay)
 		overlay.call("setup", station)
+		overlay.set("on_way", _step_kind() == "class" and not guide.errand.get("picked", false) and int(guide.errand.subject) == station % 4)
 		var life := scene.get_node_or_null("evening_classes")
 		if life != null:
 			life.call("assignment", station)
 			overlay.connect("retry",life.assignment.bind(station))
 		overlay.connect("passed",_on_seal)
+	overlay.connect("finished",_leave_class,CONNECT_ONE_SHOT)
+	if not headless:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+## The academy map, over the court like the journal: the wizard stands still and the wand is let go first.
+func open_map() -> void:
+	if _busy or state != "hub" or overlay != null or ui.paused or ui.book != null or not (scene is AcademyHub):
+		return
+	var hub := scene as AcademyHub
+	if hub.wizard == null or hub.found or hub.book_open or not is_instance_valid(guide):
+		return
+	input.release_controls()
+	ui.show_card("","")
+	ui.show_prompt("")
+	card_for = null
+	_card_forced = false
+	overlay = preload("res://scripts/ordan/hub/academy_map.gd").new()
+	overlay.set("guide", guide)
+	ui.add_child(overlay)
 	overlay.connect("finished",_leave_class,CONNECT_ONE_SHOT)
 	if not headless:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -947,8 +1019,8 @@ func _on_seal(station: int) -> void:
 	if is_instance_valid(class_guide):
 		var target: int = class_guide.get("target")
 		if target >= 0 and target%4 == station%4:
-			class_guide.queue_free()
-			class_guide = null
+			class_guide.set("target", -1)
+			show_guidance()
 
 
 func _leave_class(action: String, target: int) -> void:
@@ -957,20 +1029,33 @@ func _leave_class(action: String, target: int) -> void:
 		practice = overlay.call("lab_options")
 	elif action == "tower_rival" and boot != "demo" and overlay.has_method("rival_options"):
 		practice = overlay.call("rival_options")
+	var place: Dictionary = overlay.call("picked") if action == "place" else {}
 	var life := scene.get_node_or_null("evening_classes")
 	if life != null:
 		life.call("assignment",-1)
 	overlay.queue_free()
 	overlay = null
+	show_guidance(is_instance_valid(class_guide) and (int(class_guide.get("target")) >= 0 or (is_instance_valid(guide) and guide.visiting())))
 	if not headless:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	match action:
 		"track":
-			if not is_instance_valid(class_guide):
-				class_guide = preload("res://scripts/ordan/hub/class_guide.gd").new()
-				class_guide.set("session",self)
-				ui.add_child(class_guide)
+			show_guidance(true)
 			class_guide.call("follow",target)
+		"talk": open_class(target, null, true)
+		"map": open_map()
+		"place":
+			show_guidance(true)
+			class_guide.set("target", -1)
+			if is_instance_valid(guide):
+				guide.visit(place)
+		"next", "lead":
+			if is_instance_valid(class_guide):
+				class_guide.set("target", -1)
+			show_guidance()
+			if action == "lead" and is_instance_valid(guide):
+				guide.lead()
+		"lesson": enter_lab(true)
 		"tower_lab", "tower_rival":
 			if not practice.is_empty():
 				_enter_academy_duel("training",practice)

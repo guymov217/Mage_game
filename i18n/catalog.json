@@ -3048,5 +3048,110 @@
  "The quill is thirsty. Its page stays white.": [
   "scripts/creatures/trial_view.gd",
   "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "Fire class": [
+  "scripts/ordan/hub/academy_path.gd"
+ ],
+ "Water class": [
+  "scripts/ordan/hub/academy_path.gd"
+ ],
+ "Earth class": [
+  "scripts/ordan/hub/academy_path.gd"
+ ],
+ "Air class": [
+  "scripts/ordan/hub/academy_path.gd"
+ ],
+ "Guidance on": [
+  "scripts/ordan/hub/academy_session.gd"
+ ],
+ "Guidance off": [
+  "scripts/ordan/hub/academy_session.gd"
+ ],
+ "Ask the way": [
+  "scripts/ordan/hub/academy_porter.gd"
+ ],
+ "Welcome! Your first lesson is in the Lab Tower.": [
+  "scripts/ordan/hub/academy_porter.gd"
+ ],
+ "%s is waiting for you. Follow the star.": [
+  "scripts/ordan/hub/academy_porter.gd"
+ ],
+ "Follow the star.": [
+  "scripts/ordan/hub/academy_porter.gd"
+ ],
+ "Follow the star": [
+  "scripts/ordan/hub/academy_journal.gd"
+ ],
+ "Now": [
+  "scripts/ordan/hub/academy_journal.gd"
+ ],
+ "Up next": [
+  "scripts/ordan/hub/academy_journal.gd"
+ ],
+ "Start now": [
+  "scripts/ordan/hub/academy_journal.gd"
+ ],
+ "The greenhouse canal ran dry. Can you wake it?": [
+  "scripts/ordan/hub/academy_path.gd"
+ ],
+ "The storm swallowed my stars. Can you calm it?": [
+  "scripts/ordan/hub/academy_path.gd"
+ ],
+ "A letter fell out of the atlas. Can you lift it?": [
+  "scripts/ordan/hub/academy_path.gd"
+ ],
+ "Ink is rising in the vault. Come quickly!": [
+  "scripts/ordan/hub/academy_path.gd"
+ ],
+ "The moths are trapped in their hall. Set them free!": [
+  "scripts/ordan/hub/academy_path.gd"
+ ],
+ "My reflection cast a spell at me. Will you look?": [
+  "scripts/ordan/hub/academy_path.gd"
+ ],
+ "Someone is still teaching in the empty lecture hall.": [
+  "scripts/ordan/hub/academy_path.gd"
+ ],
+ "Every page is written. The academy is yours.": [
+  "scripts/ordan/hub/academy_porter.gd"
+ ],
+ "The Rector is waiting for you. Follow the star.": [
+  "scripts/ordan/hub/academy_porter.gd"
+ ],
+ "Academy map": [
+  "scripts/ordan/hub/academy_map.gd"
+ ],
+ "You are here": [
+  "scripts/ordan/hub/academy_map.gd"
+ ],
+ "Your goal": [
+  "scripts/ordan/hub/academy_map.gd"
+ ],
+ "Available now": [
+  "scripts/ordan/hub/academy_map.gd"
+ ],
+ "Practice": [
+  "scripts/ordan/hub/academy_map.gd"
+ ],
+ "Look and wand": [
+  "scripts/ordan/hub/academy_map.gd"
+ ],
+ "The Student Stage": [
+  "scripts/ordan/hub/academy_places.gd"
+ ],
+ "Join a class, start the creature trials or ask Bram the way.": [
+  "scripts/ordan/hub/academy_places.gd"
+ ],
+ "Train against the academy. The Rector waits here when the story is read.": [
+  "scripts/ordan/hub/academy_places.gd"
+ ],
+ "Build your wand at the counter.": [
+  "scripts/ordan/hub/academy_places.gd"
+ ],
+ "Practice this tower's glyphs at its door.": [
+  "scripts/ordan/hub/academy_places.gd"
+ ],
+ "Lost? Press %s for the map.": [
+  "scripts/ordan/hub/academy_porter.gd"
  ]
 }
