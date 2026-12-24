@@ -307,6 +307,7 @@ func _scan() -> void:
 			_known[id] = true
 			var ci := ch as CasterInput
 			ci.stroke_started.connect(_on_started.bind(ci))
+			ci.hold_committed.connect(_on_hold_committed.bind(ci))
 			ci.stroke_released.connect(_on_released.bind(ci))
 			ci.stroke_cancelled.connect(_on_cancelled.bind(ci))
 		elif ch.has_signal("cast") and ch.get("wizard") is Wizard:
@@ -448,6 +449,13 @@ func _on_started(_h: int, _lock: Vector3, ci: CasterInput) -> void:
 	st.hum_env = 0.0
 	st.hum_rate = 1.0 / maxf(Tuning.f("sound.hum_fade_in_s"), 0.001)
 	st.spark_t = clock
+
+
+## The hold ring closed: from now on the release is a Beam.
+func _on_hold_committed(ci: CasterInput) -> void:
+	var st := _state_of(ci)
+	if not st.is_empty() and not bool(st.dead):
+		play("cast.hold", _tip.bind(st.w), st.who)
 
 
 func _on_released(_s: Stroke, _lock: Vector3, ci: CasterInput) -> void:

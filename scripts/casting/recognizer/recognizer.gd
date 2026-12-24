@@ -401,13 +401,14 @@ func recognize(stroke: Stroke, opts: Dictionary = {}) -> RecognitionResult:
 	res.ending_direction = fin["dir"]
 	var pre_charge: float = fin["charge"]
 	# --- holds: charge, beam ----------------------------------------------------------------------------------------
-	if res.ending == "bolt" and f.final_hold >= _beam_hold:
+	var end_hold: float = float(fin.get("hold", f.final_hold))
+	if res.ending == "bolt" and end_hold >= _beam_hold:
 		res.ending = "beam"
 	if res.ending == "bolt" or res.ending == "beam":
-		res.beam_hold_s = f.final_hold
+		res.beam_hold_s = end_hold
 		res.charge_s = minf(pre_charge, _full_charge)
 	else:
-		res.charge_s = minf(pre_charge + f.final_hold, _full_charge)
+		res.charge_s = minf(pre_charge + end_hold, _full_charge)
 	# --- adverbs ----------------------------------------------------------------------------------------------------
 	var max_diag := 0.0
 	for gp: PackedVector2Array in glyph_paths:
@@ -600,6 +601,14 @@ func _final_with_charge(f: StrokeFeatures, k0: int, k1: int, stop: Dictionary, s
 	if cl.is_empty() and float(tp["len"]) >= SETTLE_FRAC * stroke.screen_height() \
 			and _held_nova(tpts, gpts) and _clears(tpts, gbox):
 		cl = {"ending": "nova", "p": 1.0}
+	# A hand that slips after a long rest: the rest and the slip are the hold of whatever came before them. When that
+	# ends in a flick, it is that flick, held (a Beam's hand, not a charge); otherwise the glyph was released on itself.
+	if cl.is_empty() and float(tp["len"]) < SETTLE_FRAC * stroke.screen_height():
+		var held := _final_part(f, k0, k1, stroke, syms, opts, strict)
+		if held["ending"] in ["bolt", "wall", "rune", "raise"]:
+			held["hold"] = float(stop["dur"]) + float(f.last_k - int(stop["k1"])) * f.dt + f.final_hold
+			last_debug["cut"] = "held_flick"
+			return held
 	# what follows the stop is not a flick (a settle of the hand, too short or too crooked to be an ending): the glyph
 	# was released on itself, a Burst, and the stop is its charge
 	var ending: String = cl.get("ending", "burst")

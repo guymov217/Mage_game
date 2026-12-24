@@ -59,7 +59,13 @@
   "casting.max_copies": {"value": 3, "doc": "פרמטרי התנועה: נקודות"},
   "casting.full_charge_s": {"value": 1.2, "doc": "כיול לשחקן הממוצע"},
   "casting.charge_power_max": {"value": 2.5, "doc": "פרמטרי התנועה: השהיה בסוף"},
-  "casting.beam_hold_s": {"value": 0.35, "impl": true, "doc": "הסיומים: קרן (נשארים מכוונים ומחזיקים)"},
+  "casting.beam_hold_s": {"value": 0.5, "impl": true, "doc": "הסיומים: קרן (נשארים מכוונים ומחזיקים): clear of an ordinary release (the probe finds none slower); a ring at the pen shows it filling (docs/tech/glyph_reading.md A1)"},
+  "casting.hold_look_s": {"value": 0.12, "impl": true, "doc": "הסיומים: קרן: the pen has rested this long after a flick before the hold ring shows (docs/tech/glyph_reading.md A1)"},
+  "casting.hold_box_frac": {"value": 0.012, "impl": true, "doc": "הסיומים: קרן: in the hold that ends a stroke, a movement inside this x the screen height is still the hold (docs/tech/glyph_reading.md A2)"},
+  "casting.hold_drift_frac_s": {"value": 0.06, "impl": true, "doc": "הסיומים: קרן: a hand that drifts slower than this (screen heights per second) is holding (docs/tech/glyph_reading.md A2)"},
+  "casting.hold_slip_frac": {"value": 0.025, "impl": true, "doc": "הסיומים: קרן: the one slip a hold survives, at most this x the screen height (docs/tech/glyph_reading.md A2)"},
+  "casting.hold_slip_max_s": {"value": 0.15, "impl": true, "doc": "הסיומים: קרן: ... and at most this long (docs/tech/glyph_reading.md A2)"},
+  "casting.hold_slip_still_s": {"value": 0.1, "impl": true, "doc": "הסיומים: קרן: ... with a rest of at least this before and after it (docs/tech/glyph_reading.md A2)"},
   "casting.echo_move_max_frac": {"value": 0.03, "doc": "כיול לשחקן הממוצע (הד)"},
   "casting.echo_power": {"value": 0.6, "doc": "מהירות בלי לאבד את הקסם"},
   "casting.echo_preview_s": {"value": 0.3, "doc": "מהירות בלי לאבד את הקסם"},
@@ -942,6 +948,8 @@
 
   "trace.comma_flash_s": {"value": 0.25, "impl": true, "doc": "פרמטרי התנועה: שרשור (\"הקו מהבהב ברגע שהפסיק נקלט\"): how long the line's blink lasts when a stop of casting.comma_pause_s is reached"},
   "trace.comma_flash_gain": {"value": 1.6, "impl": true, "doc": "פרמטרי התנועה: שרשור: the line's brightness at the blink, x (1 + this)"},
+  "trace.hold_ring_r_m": {"value": 0.09, "impl": true, "doc": "הסיומים: קרן: the ring at the pen that fills while a flick is held, in the world: its radius (docs/tech/glyph_reading.md A1)"},
+  "trace.hold_ring_w_frac": {"value": 0.2, "impl": true, "doc": "הסיומים: קרן: ... its line's width against its radius"},
 
   "casting.live_read_s": {"value": 0.08, "impl": true, "doc": "מהלך הטלה (\"כשהמזהה בטוח מעל 60%, הקו נצבע\"): the live reading (Recognizer.live, ~0.6 ms) runs at most this often while drawing, and only when the pen has moved"},
   "casting.live_stable_reads": {"value": 2, "impl": true, "doc": "מהלך הטלה: the trace takes a school's colour after this many live readings in a row lead with it above casting.color_confidence (a half-drawn square that reads as a wave for one frame does not flash blue), or at once above casting.live_sure_confidence"},

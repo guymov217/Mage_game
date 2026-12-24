@@ -677,3 +677,24 @@ the ring) and `beam_cue` lets go a reaction time (median 0.22 s) after the ring 
 - The new casting suites run in `tests/run_suites.gd`, which finds them by itself. `tests/GATE.txt` lists only the
   physics gate's scenes, so they are not added there.
 - `Stroke.draw_gain` is not added (A2 says why).
+
+### Step 2: Bolt and Beam (A1, A2, A3)
+
+- **`casting.beam_hold_s` is 0.5 s, not 0.55.** Both read every probe Bolt that is released as a Bolt (0.35 s swapped 2.9%
+  of them at level 0.5, 3.8% at level 1.0). A hand that ignores the ring and holds 0.4 to 1.0 s loses less at 0.5 s: at
+  level 0.5 its Beams read right 83.5% of the time, against 77.4% at 0.55 s and 82.4% before this branch. 0.5 s is also
+  what the lessons already say ("hold for 0.5 s") in all 16 languages, and the Beam starts sooner.
+- **The ring asks the recognizer.** The design had a cheap "flick armed" test in `CasterInput`. It would show the ring
+  after a square's or a Z's last side, where a release is a charged Burst, so `Caster._hold` reads the stroke once per rest
+  (`casting.hold_look_s` into it, about 5 ms) and fills the ring from the recognizer's own clock
+  (`StrokeFeatures.final_hold`). The ring is therefore full exactly when the release is a Beam (`test_beam_hold`).
+- **Two rings, one state.** `CasterInput.hold_k` drives the world ring (`WandTrace.hold_ring`, which the foe sees) and a
+  small one round the player's own pen (`RuneCrosshair.hold`), because the player's eye is on the pen and the line in the
+  world is off to the side. A guest gets the host's progress in the pose (`DuelPose`, `line[8]`). The trials' own Beam ring is
+  gone (`trial_view._live_pause` keeps the comma's).
+- **A2 is one pass, `StrokeFeatures._settle_end`**, run before the stops are read, instead of `end_slips` and
+  `merge_end_slip`. The button's own jerk at the release counts as the slip. A drift must also be slow for this stroke
+  (twice `casting.pause_speed_rel` of its pace), so a very slow, careful line is not taken for a hold.
+- **`Stroke.draw_gain` is not added.** With the flat box the hold survives 6 and 8 px slips and a 30 px/s drift at 50%, 100%
+  and 200% sensitivity alike, so the contract, the pen's commands and the replays need no new field.
+- A3 is as designed, with the flick search only for a rest followed by a settle.

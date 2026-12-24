@@ -495,7 +495,7 @@ func _trace(line: PackedVector2Array, tint: Color, bolt: bool, second := false) 
 const SHOCK_STOP := 1.40
 const SHOCK_FLICK := 1.50
 const SHOCK_TIP := 1.64
-const SHOCK_HOLD := 0.50
+const SHOCK_HOLD := 0.75
 
 
 static func single_shock(plan: Dictionary) -> bool:
@@ -833,7 +833,7 @@ func _paint() -> void:
 			note = ""
 		if course and not is_instance_valid(d.held) and not d.has_effect("silence"):
 			var ci: CasterInput = d.yard.caster
-			if _lesson.get("combo",false) or _lesson.get("beam",false):
+			if _lesson.get("combo",false):   # (a Beam's hold has its own ring at the pen: RuneCrosshair.hold)
 				_live_pause(ci)
 			how = controls(_lesson, ci.swap_buttons, d.caster.draw_then_aim, ci.charged(), d.warded())
 			if _lesson.get("imbue",false) and d.activity=="loom":
@@ -2028,6 +2028,5 @@ func _live_pause(ci: CasterInput) -> void:
 		return
 	var second: bool = d.caster.part>0
 	var wait := ci.stroke_time()-ci.stroke.times[-1]
-	var beam: bool = _lesson.get("beam",false)
-	var progress := wait/Tuning.f("casting.beam_hold_s" if beam else "casting.comma_pause_s")
+	var progress := wait/Tuning.f("casting.comma_pause_s")
 	_hold_ring(ci.pen+Vector2(20,-20),1.0 if second else progress)

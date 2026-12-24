@@ -363,6 +363,7 @@ test_scroll_duel
 test_paired_hunt
 test_glass_boots
 test_shock_coach
+test_hold_ring
 test_paper_birds
 test_charged_mark
 test_shadow_wire

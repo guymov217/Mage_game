@@ -170,7 +170,7 @@ func _fighter(m: DuelMatch, s: int, recipient: int, batch: BodyBatch) -> Diction
 		for k in count:
 			samples.append(tr.pts[roundi(float(k * (tr.pts.size() - 1)) / maxi(1, count - 1))])
 		data.line = [ci.strokes_begun, ci.lock_point, ci.stroke.screen_size, samples, tr.part_color(0),
-			tr.part_color(tr.part_count() - 1), ci.stroke.hand, ci.stroke.duration()]
+			tr.part_color(tr.part_count() - 1), ci.stroke.hand, ci.stroke.duration(), ci.hold_k]
 		if s == recipient:
 			data.normal = ci.lock_normal
 	return data
@@ -387,6 +387,7 @@ func _trace(ci: CasterInput, line: Array) -> void:
 	if ci.drawing and (line.is_empty() or ci.strokes_begun != line[0]):
 		if is_instance_valid(ci.trace):
 			ci.trace.release()
+		ci.set_hold(-1.0)
 		ci.drawing = false
 		ci.trace = null
 		ci.stroke = null
@@ -410,6 +411,7 @@ func _trace(ci: CasterInput, line: Array) -> void:
 		ci.stroke.times[i] = float(line[7]) * i / maxi(1, ci.stroke.size() - 1)
 	ci.trace.replace_samples(ci.stroke.points)
 	ci.trace.set_part_gradient(0, line[4], line[5])
+	ci.set_hold(line[8])
 
 
 func _charge(cs: Caster, orb: Array) -> void:

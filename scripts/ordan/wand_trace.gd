@@ -28,10 +28,12 @@ var dim := 1.0                    # brightness against a live trace (a cancelled
 var blur := 0.0                   # 0..1: a ringing head blurs the line ("מכה בראש: הקו מטושטש"): wider, softer, no hot core
 var part_starts: Array[int] = [0] # the index in pts where each part starts (a comma starts the next)
 var part_colors: Array[Color] = []
+var hold_k := -1.0                # 0..1: the held flick at the pen on its way to a Beam (hold_ring); < 0: no ring
 var flash_k := 0.0                # the comma's blink: 1 at the flash, down to 0 over trace.comma_flash_s
 var part_ends: Array[Color] = []  # a part drawn as a run from its colour into this one (a mixture: set_part_gradient); alpha 0 = none
 
 var core: MeshInstance3D
+var ring: MeshInstance3D          # the hold ring (made the first time a flick is held)
 var halo: MeshInstance3D
 var sparks: CPUParticles3D
 var _core_mat: ShaderMaterial
@@ -104,6 +106,30 @@ void fragment() {
 	ALPHA = clamp(a * tint.a * fade, 0.0, 1.0);
 }
 """
+## The hold ring at the pen (docs/tech/glyph_reading.md A1): a dim circle that fills clockwise from the top while a flick
+## is held; full, it opens into the Beam reticle's two arcs. A dark rim keeps it readable on bright stone.
+const RING_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
+uniform float k = 0.0;
+uniform float w = 0.16;
+uniform float gap = 0.0;
+uniform float energy = 1.4;
+uniform vec3 ink : source_color = vec3(1.0);
+void fragment() {
+	vec2 q = UV * 2.0 - 1.0;
+	float d = abs(length(q) - (1.0 - 1.6 * w));
+	float turn = fract(atan(q.x, -q.y) / TAU);
+	float line = 1.0 - smoothstep(0.35 * w, 0.5 * w, d);
+	float rim = 1.0 - smoothstep(0.8 * w, 1.3 * w, d);
+	float side = abs(atan(q.y, abs(q.x)));
+	float open = step(gap, side);
+	float on = step(turn, k);
+	ALBEDO = mix(vec3(0.01, 0.015, 0.03), ink * energy * mix(0.35, 1.0, on), line);
+	ALPHA = open * max(line * mix(0.55, 1.0, on), rim * 0.55);
+}
+"""
+static var _ring_shader: Shader
 static var _shader: Shader
 static var _ink_shader: Shader
 
@@ -318,6 +344,53 @@ func flash() -> void:
 	_apply()
 
 
+## A held flick on its way to a Beam (Caster): `k` 0..1 fills the ring at the pen, 1 is the moment the release becomes a
+## Beam (the line blinks as at a comma and the ring opens into the Beam's reticle); below 0 there is no ring. The ring is
+## in the world like the line, so the foe sees the same commitment.
+func hold_ring(k: float) -> void:
+	if released:
+		k = -1.0
+	var was := hold_k
+	hold_k = k
+	if k < 0.0:
+		if ring != null:
+			ring.visible = false
+		return
+	if ring == null:
+		if _ring_shader == null:
+			_ring_shader = Shader.new()
+			_ring_shader.code = RING_SHADER
+		ring = MeshInstance3D.new()
+		ring.name = "HoldRing"
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var qm := QuadMesh.new()
+		qm.size = Vector2.ONE * 2.0 * Tuning.f("trace.hold_ring_r_m")
+		ring.mesh = qm
+		var mat := ShaderMaterial.new()
+		mat.shader = _ring_shader
+		mat.render_priority = 2
+		mat.set_shader_parameter("w", Tuning.f("trace.hold_ring_w_frac"))
+		mat.set_shader_parameter("energy", Tuning.f("trace.energy"))
+		ring.material_override = mat
+		add_child(ring)
+	var m := ring.material_override as ShaderMaterial
+	var full := k >= 1.0
+	m.set_shader_parameter("k", clampf(k, 0.0, 1.0))
+	m.set_shader_parameter("ink", part_colors[part_colors.size() - 1].lerp(Color.WHITE, 0.5 if full else 0.15))
+	m.set_shader_parameter("gap", deg_to_rad(float((Tuning.value("hud.reticle_px") as Dictionary)["beam_gap_deg"])) * 0.5 if full else 0.0)
+	_place_ring()
+	if full and was >= 0.0 and was < 1.0:
+		flash()
+
+
+func _place_ring() -> void:
+	if ring == null or hold_k < 0.0 or pts.is_empty():
+		return
+	ring.visible = core.visible
+	ring.position = local_of(pts[pts.size() - 1])
+	ring.scale = Vector3(_view_x, 1.0, 1.0)
+
+
 ## A cancelled stroke turns to ash ("ביטול": "העקבה הופכת אפורה ונעלמת"): the line and its last sparks dull grey `c` at
 ## `energy` of a live line's brightness (additive light, so grey is a dim, uncoloured line), then it fades as released.
 func ash(c: Color, energy: float) -> void:
@@ -338,6 +411,7 @@ func ash(c: Color, energy: float) -> void:
 ## The button came up: the line stops growing and fades out in trace.fade_s.
 func release() -> void:
 	released = true
+	hold_ring(-1.0)
 	if sparks != null:
 		sparks.emitting = false
 
@@ -348,6 +422,7 @@ func release() -> void:
 func shrink_into(w: Wizard) -> void:
 	_wizard = w
 	released = true
+	hold_ring(-1.0)
 	shrink = 0.0
 	_shrink_from = global_transform
 	if sparks != null:
@@ -396,6 +471,7 @@ func _process(dt: float) -> void:
 			_line_dirty = true
 		if _line_dirty:
 			_rebuild()
+		_place_ring()
 		return
 	fade -= dt / maxf(0.01, Tuning.f("trace.fade_s"))
 	if fade <= 0.0:

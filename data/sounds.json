@@ -165,6 +165,24 @@
    "db_jitter": 1.5,
    "loop": false
   },
+  "cast.hold": {
+   "doc": "the hold ring closed: a held flick is a Beam from now on (CasterInput.hold_committed): a soft bell at the wand",
+   "files": [
+    "sfx/cast_perfect_bell_1.wav",
+    "sfx/cast_perfect_bell_2.wav"
+   ],
+   "bus": "SFX",
+   "space": "3d",
+   "db": -14.0,
+   "ref_m": 4.0,
+   "max_m": 50.0,
+   "max_instances": 1,
+   "cooldown_s": 0.3,
+   "pitch_jitter": 0.0,
+   "status": "ready",
+   "db_jitter": 0.0,
+   "loop": false
+  },
   "cast.perfect": {
    "doc": "a perfect cast (accuracy above quality.perfect_min): the clean bell",
    "files": [

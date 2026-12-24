@@ -190,7 +190,7 @@ func _begin_stroke(cid: String, target: Creature) -> void:
 		school = "fire"
 	var symbol := str(Grammar.school(school).symbol)
 	_pen = StrokeSynth.new(7181).draw({"symbols":[symbol],"ending":"beam","events":true,
-		"noise":0.15,"size":0.31,"hz":120,"beam_hold_s":0.46,"hand":ci.wand_hand(),
+		"noise":0.15,"size":0.31,"hz":120,"beam_hold_s":0.7,"hand":ci.wand_hand(),
 		"screen":get_viewport().get_visible_rect().size})
 	_cursor = 1
 	_button(_wand(),true)

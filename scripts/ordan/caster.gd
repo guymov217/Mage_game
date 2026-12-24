@@ -126,6 +126,8 @@ var _lead_n := 0
 var _next_read := 0.0
 var _read_size := 0
 var _paused := false
+var _flick := -1                   # the rest at the pen now: 1 after a flick (a release is a Bolt or a Beam), 0 not, -1 not read
+var _flick_t := 0.0                # when that flick ended (s into the stroke)
 var _last_stroke: Stroke              ## the stroke of his last cast that was not an Echo (what an Echo shows before it goes out)
 var _last_trace_result: RecognitionResult
 var _pending: Array = []              ## Echoes shown and waiting to go out: [{ev, due, trace}]
@@ -298,6 +300,7 @@ func _process(_dt: float) -> void:
 	if input != null and input.drawing and input.stroke != null and input.trace != null and is_instance_valid(input.trace):
 		input.trace.set_blur(1.0 if head_hit() else 0.0)   # "מכה בראש: הקו מטושטש"
 		_live()
+		_hold()
 
 
 func _on_started(_hand: int, _lock: Vector3) -> void:
@@ -310,6 +313,7 @@ func _on_started(_hand: int, _lock: Vector3) -> void:
 	last_reading = {}  # No live glyph until this stroke has been recognized.
 	preview = {}
 	_paused = false
+	_flick = -1
 	pool.begin_draw()
 	SpellLabel.clear(wizard)   # the last spell's name goes as the next stroke begins
 
@@ -374,6 +378,38 @@ func _live() -> void:
 		tr.set_part_color(part, school_color(_lead))
 	if part_schools[0] != "":
 		_preview(s)
+
+
+## The hold ring (docs/tech/glyph_reading.md A1): a flick held at the end of the stroke shows how far it is to a Beam. The
+## recognizer itself says whether a release now would be a flick (one reading per rest, casting.hold_look_s into it), and
+## its own clock (StrokeFeatures.final_hold) fills the ring, so the ring is full exactly when the release is a Beam.
+func _hold() -> void:
+	var s := input.stroke
+	var t := input.stroke_time()
+	var size := s.size()
+	if size < 4 or not form_allowed("beam"):
+		input.set_hold(-1.0)
+		return
+	# (nothing to look at while the pen travels: its last casting.hold_look_s of samples leave the hold's box)
+	var look_s := Tuning.f("casting.hold_look_s")
+	var near := Tuning.f("casting.hold_slip_frac") * s.screen_height()
+	var k := size - 1
+	while k > 0 and s.times[k] > t - look_s and s.points[k].distance_to(s.points[size - 1]) <= near:
+		k -= 1
+	if s.times[k] > t - look_s:
+		_flick = -1
+		input.set_hold(-1.0)
+		return
+	s.released_at = t
+	var f := StrokeFeatures.new(Stroke.from_net(s.to_net(), Recognizer.READ_H))
+	if f.empty or f.final_hold < look_s:
+		_flick = -1
+	elif _flick < 0 or absf(f.t[f.last_k] - _flick_t) > look_s:
+		_flick_t = f.t[f.last_k]
+		var r := recognizer.recognize(s, read_opts())
+		_flick = 1 if r.ending in ["bolt", "beam"] and not r.echo else 0
+	s.released_at = -1.0
+	input.set_hold(f.final_hold / Tuning.f("casting.beam_hold_s") if _flick == 1 else -1.0)
 
 
 ## What releasing `s` now would cost (the HUD's quill preview): read and composed, nothing paid. Once the trace has taken

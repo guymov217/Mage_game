@@ -18,7 +18,7 @@ extends RefCounted
 ##     orbit: a flat wide ring drawn just under the glyph
 ##   size: glyph bbox diagonal / screen height (default 0.17..0.32)        speed: mean pen speed, screen heights/s (1.0..1.7)
 ##   dots: stops inside glyph 1 (copies - 1)   dots2: inside glyph 2      comma_s: the stop between glyphs (0.5..0.75)
-##   charge_s: hold before the ending (burst: at the end)                beam_hold_s: hold after a beam flick (0.5..0.9)
+##   charge_s: hold before the ending (burst: at the end)                beam_hold_s: hold after a beam flick (casting.beam_hold_s + 0.12..0.45)
 ##   loops: small closed loops between the last glyph and the ending
 ##   polarity: normal | reversed (drawn the other way round) | mirrored (the mirror image) | random_direction
 ##   hand: Stroke.Hand (default RIGHT)   dominant: Stroke.Hand (default = hand)
@@ -253,7 +253,7 @@ func draw(spec: Dictionary) -> Stroke:
 		plan.append({"pts": tail, "speed": speed * rng.randf_range(1.8, 2.8), "tail": true})
 		pen = tail[tail.size() - 1]
 		if ending == "beam":
-			final_hold = float(spec.get("beam_hold_s", rng.randf_range(0.5, 0.9)))
+			final_hold = float(spec.get("beam_hold_s", Tuning.f("casting.beam_hold_s") + rng.randf_range(0.12, 0.45)))   # (it watches the ring)
 	# --- place on screen: the release relative to the crosshair decides the arc
 	var all_pts := PackedVector2Array()
 	for m: Dictionary in plan:

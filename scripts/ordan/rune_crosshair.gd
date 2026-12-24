@@ -23,6 +23,7 @@ var _profile := "standard"
 var pen: Variant = null          # Vector2 while a stroke is drawn (the cursor), else null
 var pen_fit := 1.0               # uniform display scale, never fed back to the recognizer
 var _pen_origin := Vector2.ZERO
+var hold := -1.0                 # 0..1: a held flick on its way to a Beam (Caster), a ring round the pen; < 0: none
 var _path: Stroke                # local hand only. Guests have a predicted Line2D instead.
 var dim := false                 # a stroke is being drawn: the crosshair steps back, the pen leads
 var form := ""                   # the charged form's reticle ("" the crosshair): bolt | beam | wall | rune | summon
@@ -69,6 +70,7 @@ func move_pen(raw: Vector2) -> void:
 
 func end_pen() -> void:
 	pen = null
+	hold = -1.0
 	pen_fit = 1.0
 	_path = null
 	dim = false
@@ -128,6 +130,24 @@ func _draw() -> void:
 			draw_circle(p, maxf(2.5,3.4*k), Color.WHITE)
 		else:
 			draw_circle(p, 2.4 * k, PEN)
+		if hold >= 0.0:
+			_draw_hold(p, k)
+
+
+## The hold ring round the pen: it fills clockwise from the top; full (the release is a Beam now) it is the Beam's own
+## reticle, an open ring.
+func _draw_hold(p: Vector2, k: float) -> void:
+	var assist := _profile != "standard"
+	if hold >= 1.0:
+		_draw_reticle("beam", p, k, 1.0)
+		return
+	var r := float((Tuning.value("hud.reticle_px") as Dictionary)["beam_r"]) * k
+	var w := (2.1 if assist else 1.6) * k
+	var rim: Color = Vision.RIM if assist else RIM
+	var ink: Color = Color.WHITE if assist else INK
+	draw_arc(p, r, 0.0, TAU, 40, rim, w + 1.8 * k, true)
+	draw_arc(p, r, 0.0, TAU, 40, Color(ink, 0.25), w, true)
+	draw_arc(p, r, -PI * 0.5, -PI * 0.5 + TAU * maxf(hold, 0.001), 40, ink, w, true)
 
 
 func _draw_reticle(r: String, c: Vector2, k: float, a: float) -> void:
