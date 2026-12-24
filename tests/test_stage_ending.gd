@@ -202,7 +202,8 @@ func test_the_shot_holds_the_winner_whole() -> void:
 			t.eq(d.wizard.f.state,"down","he was knocked over")
 		var e := await _end(d,view)
 		await _until(e,float(e._times.camera)+float(e._times.turn)+float(e._times.page)+float(e._times.fly))
-		t.eq(d.wizard.f.state,"stand","beat %d: he is up before the page comes" % beat)
+		t.check(d.wizard.f.state=="stand" and e._up(),"beat %d: he is up before the page comes" % beat)
+		t.check(d.wizard.f.torso.collision_layer==VoxelPart.LAYER_BODY,"beat %d: and as solid as before" % beat)
 		var page := e.page_box()
 		var size := e._ui.get_viewport_rect().size
 		for part: Node3D in d.wizard.f.parts:

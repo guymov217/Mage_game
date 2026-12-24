@@ -45,6 +45,9 @@ var _school := ""
 var _held := {}
 var _lamp: OmniLight3D
 var _lamp_at := 0.0
+var _loose := false
+var _solid := {}                # what his body meets, kept while he gets up {part: layer, mask}
+var _fell := false              # knocked over at the end: "not a scratch" would be a strange thing to say
 
 
 static func cfg(key: String) -> Variant:
@@ -182,7 +185,7 @@ func _facts() -> Array[Dictionary]:
 		out.append({"icon": "spell", "text": SpellNames.of(d.tally.spec), "path": page.sigil})
 	elif d.last_cast != null and d.tally.last.is_empty():
 		out.append({"icon": "spell", "text": SpellNames.of(d.last_cast.spec), "path": page.sigil})
-	if int(d.tally.hits) == 0 and not d.tally.last.is_empty():
+	if int(d.tally.hits) == 0 and not _fell and not d.tally.last.is_empty():
 		out.append({"icon": "whole", "text": Loc.t("Not a scratch on you")})
 	out.append({"icon": "time", "text": "%d:%02d" % [int(d.clock) / 60, int(d.clock) % 60]})
 	return out.slice(0, 3)
@@ -194,7 +197,7 @@ func _facts() -> Array[Dictionary]:
 func _compose(remains: Vector3) -> void:
 	var c: Dictionary = cfg("camera")
 	_about = d.wizard.f.torso.global_position
-	var down: bool = d.wizard.f.state != "stand"
+	var down := not _up()
 	var out := remains - _about
 	out.y = 0.0
 	if out.length() > float(c.remains_m):
@@ -287,10 +290,7 @@ func _process(dt: float) -> void:
 		if not Input.is_key_pressed(key):
 			_held.erase(key)
 	if age < 0.0:
-		var f: Fighter = d.wizard.f
-		if d.victory and f.state == "down":
-			f.down_timer = minf(f.down_timer, 0.0)   # (he has won: he does not lie there)
-		if since < float(_times.beat) or d.victory and f.state != "stand" and since < float(cfg("stand_s")):
+		if since < float(_times.beat) or d.victory and not _up() and since < float(cfg("stand_s")):
 			return
 		age = 0.0
 		_begin()
@@ -315,6 +315,50 @@ func _process(dt: float) -> void:
 			(sheet.art as SubViewport).size = fine
 			(sheet.page as Page).scale = Vector2(fine) / Page.SIZE
 	_ui.queue_redraw()
+
+
+## On his feet, and not standing on paper only (state "stand" is also the first instant of a fall).
+func _up() -> bool:
+	var f: Fighter = d.wizard.f
+	return f.state == "stand" and f.torso.global_basis.y.y > float((cfg("rise") as Dictionary).upright)
+
+
+## He has won, so he does not lie there: he gets up at once, as fast as one who is given a hand, with his back straight.
+## (Among the pieces of what he felled the common rise can end bent double, head down.)
+func _physics_process(_dt: float) -> void:
+	var f: Fighter = d.wizard.f
+	if _loose and (_up() or since > float(cfg("stand_s")) * 1.5):
+		# Solid again, now that he stands (on top of what lies there, as any man who walks over it).
+		_loose = false
+		for part: VoxelPart in _solid:
+			if is_instance_valid(part) and not part.severed:
+				part.collision_layer = _solid[part].x
+				part.collision_mask = _solid[part].y
+		f.set_standing(f.state == "stand")
+	if not d.victory or age >= 0.0:
+		return
+	if f.state == "down":
+		f.down_timer = minf(f.down_timer, 0.0)
+	if f.state != "rising" and f.torso.global_basis.y.y > float((cfg("rise") as Dictionary).upright):
+		return
+	_fell = true
+	if not _loose:
+		# The pieces of what he felled do not pin him under them.
+		_loose = true
+		for part: VoxelPart in f.parts:
+			if is_instance_valid(part) and not part.severed:
+				_solid[part] = Vector2i(part.collision_layer, part.collision_mask)
+				part.collision_layer = 0
+				part.collision_mask = VoxelPart.LAYER_WORLD
+	f.help_t = maxf(f.help_t, 0.1)
+	var rise: Dictionary = cfg("rise")
+	for part: RigidBody3D in [f.torso, f.head]:
+		if not is_instance_valid(part) or part.get("severed") == true:
+			continue
+		var way := Quaternion(part.global_basis.y.normalized(), Vector3.UP)
+		var angle := way.get_angle()
+		if angle > 0.05:
+			part.angular_velocity = part.angular_velocity.lerp(way.get_axis().normalized() * minf(angle * float(rise.back_rate), float(rise.back_max)), float(rise.back_share))
 
 
 ## May this key act now? Not in the first instant, and not one that was already down when the last blow landed.
