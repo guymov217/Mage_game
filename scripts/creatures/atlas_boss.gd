@@ -2,6 +2,9 @@ extends RefCounted
 ## The chapter-four Atlas. Progress is per spell, never per contact.
 ## The ribbon is a real part of the tome's posed voxel mesh. Hide it while
 ## burnt so CreatureTrace can't hit an invisible ribbon on the other side.
+const Ground := preload("res://scripts/creatures/boss_ground.gd")
+const Beats := preload("res://scripts/creatures/boss_beats.gd")
+const Life := preload("res://scripts/creatures/boss_life.gd")
 const Art := preload("res://scripts/creatures/atlas_boss_art.gd")
 const Leaf := preload("res://scripts/creatures/atlas_leaf.gd")
 const TABLE := "res://data/creatures/bestiary/open_tome.json"
@@ -42,7 +45,9 @@ static func enter(a: Creature) -> void:
 		"guard_until":0.0,"smear":false,"wear":false,"sheets":a._remaining.duplicate(),
 		"root_until":0.0,"root_base":Vector3.ZERO,"root_hold":Vector3.ZERO,"moss":{},
 		"hit_at":-1.0,"last_hit":Vector3.ZERO,"stamp":0.0},true)
+	a.memory.merge({"ribbon_until":INF,"turned":false})
 	a.next_attack = a.age + 1.55
+	Beats.start(a)
 	Art.enter(a)
 
 
@@ -77,6 +82,38 @@ static func _jam(a: Creature) -> void:
 	_ribbon_visible(a,false)
 	a.director.flash(ribbon(a),GOLD,0.74)
 	a.director.cue(a,"weakness")
+
+
+## The hall is its open book. It turns the page he stands on: that half of the floor is thrown over, and he has to cross the
+## fold to the other page. Only the turning flings its ribbon out of the leaves; a moment later the book has drawn it in again.
+static func _pages(a: Creature) -> void:
+	var m := a.memory
+	if not is_finite(a.next_attack) or folded(a):
+		return
+	var row: Dictionary = Ground.cfg("open_tome")
+	if m.stage == 0 and m.burn_until <= 0.0:
+		var out: bool = a.age < float(m.ribbon_until)
+		if a.visual.get_node("bookmark").visible != out:
+			_ribbon_visible(a,out)
+			if out:
+				a.director.flash(ribbon(a),RED,0.6)
+	if m.floor_until > 0.0 or m.move != "" or a.age < m.grip_until:
+		return
+	var id := Beats.press(a,(1 if m.unbound else 0) if m.stage == 0 else 2,m.stage == 1,[],Vector3(a.home.x,0.0,a.home.z))
+	if id == "turn":
+		m.turned = true
+		var h: Dictionary = Ground.of(a).find("page_turn")
+		Life.of(a).now("page_turn",float(h.tell))
+		a.next_attack = maxf(a.next_attack,a.age+float(h.tell)+float(row.after_turn_s))
+		h.when = func(_h: Dictionary) -> void:
+			if is_instance_valid(a) and a.alive:
+				a.memory.ribbon_until = a.age+float(row.ribbon_s)
+				a.director.cue(a,"weakness")
+				Life.of(a).lash(a.director.player()-a.pos(),1.6)
+
+
+static func ribbon_out(a: Creature) -> bool:
+	return a.memory.stage == 0 and a.visual.get_node("bookmark").visible
 
 
 static func _wear(a: Creature) -> bool:
@@ -183,7 +220,7 @@ static func hit(a: Creature, school: String, form: String, power: float, at: Vec
 			_jam(a)
 		return
 	if m.stage == 0:
-		if m.burn_until > 0.0:
+		if m.burn_until > 0.0 or not a.visual.get_node("bookmark").visible:
 			return
 		if m.move == "leaf_cut" and part.ends_with("turning_leaf") and ("fire" in elements or "blades" in elements):
 			m.move = ""
@@ -285,6 +322,8 @@ static func _choose(a: Creature) -> void:
 	if m.next != "":
 		var request: String = m.next
 		m.next = ""
+		if request == "floor_page" and (m.turn%3 != 0 or Ground.of(a).live() != "") and not m.hard and not d.get_meta("story_beat",-1) == -1:
+			request = "page_cast"   # (in the story the floor is turned, and only every third page is laid out in strips)
 		if request=="floor_page" and folded(a):
 			request = "page_cast"
 		_warn(a,request)
@@ -328,6 +367,7 @@ static func tick(a: Creature, dt: float) -> void:
 		goal.y -= 0.87
 	a.seek(goal,3.3 if m.move in ["spine_slam","cover_clap"] else float(a.cfg.speed),dt)
 	_watch(a)
+	_pages(a)
 	if m.floor_until > 0.0:
 		_floor_tick(a)
 	if m.echo_at > 0.0 and a.age >= m.echo_at:

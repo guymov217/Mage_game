@@ -1,5 +1,7 @@
 # Heart of the Pot (chapter 2 boss)
 
+**The story's fight (24 Dec, [living_bosses.md](living_bosses.md)):** he circles it. A torn root makes it wrench its jar behind its trunk and stay so; the root is dead after it, so the next opening is another root. Three solving hits. Where the two differ, living_bosses.md holds.
+
 Detailed, buildable design. Data: `data/creatures/bestiary/pot_heart.json`. DESIGN.md: boss table row "לב העציץ" ("a greenhouse tree whose roots are the arena; it throws seeds that grow into cover and obstacles; its heart is in a hanging glass pot: levitate a root out, break the glass, hit the heart") and the Hebrew summary "לב העציץ: התכנון המפורט". Disrupts: **the line of fire** (where you cast from).
 
 **Shared terms (the same in the four boss designs of this group; they extend the chapter 1-4 terms).**

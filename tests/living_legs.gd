@@ -93,6 +93,9 @@ func _step() -> void:
 		here += _cost(seen,p,k/2.1+0.15)
 	var want := post-p if post.is_finite() else Vector3.ZERO
 	want.y = 0.0
+	# He holds a charged spell and sees his mark: he stands to send it, unless the floor says otherwise.
+	if d.yard.caster.charged() and _sees.is_valid() and _sees.call():
+		want = Vector3.ZERO
 	# Something in his way (a screen it grew, a bed of stone): he goes round it, as anyone does.
 	if d.clock-_was_at > 0.4:
 		if _keep != Vector3.ZERO and p.distance_to(_was) < 0.25 and d.wizard.f.state == "stand":
@@ -256,8 +259,29 @@ func _round_the_tree() -> Vector3:
 	return c+me.normalized().rotated(Vector3.UP,signf(ang)*0.5)*5.0
 
 
+## A spell is sent when its mark can be seen, not into whatever stands between.
+var _sees := Callable()
+func plan(director: CreatureDirector) -> Dictionary:
+	var out := _plan(director)
+	_sees = Callable()
+	if out.has("aim") and out.has("school"):
+		var aim: Callable = out.aim
+		_sees = func() -> bool:
+			if not is_instance_valid(boss) or not boss.alive:
+				return true
+			var at: Vector3 = aim.call()
+			if not at.is_finite():
+				return false
+			var hit: Dictionary = d.projectiles.raycast(d.hand(),at+d.hand().direction_to(at)*0.3)
+			return hit.is_empty() or (hit.position as Vector3).distance_to(at) < 0.9 or hit.get("actor") != null
+		if boss.cid == "pot_heart" and boss.memory.stage > 0:
+			_sees = func() -> bool: return not is_instance_valid(boss) or not boss.alive or clear_shot(boss.part_target("glass_pot" if boss.memory.stage == 1 else "heart"))
+		out.release_when = _sees
+	return out
+
+
 ## What he draws now ({}: what the old lesson plan says).
-func plan(_d: CreatureDirector) -> Dictionary:
+func _plan(_d: CreatureDirector) -> Dictionary:
 	if boss == null or not is_instance_valid(boss) or not boss.alive:
 		return {}
 	match boss.cid:

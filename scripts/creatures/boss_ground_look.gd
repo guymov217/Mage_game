@@ -47,6 +47,7 @@ static func make(host: Node3D, h: Dictionary) -> VoxelShape:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([h.id,h.look])
 	h.grains = _rays(host,h,rng) if float(h.cover) > 0.0 else _scatter(h,rng)
+	h.art = v
 	paint(h)
 	return v
 

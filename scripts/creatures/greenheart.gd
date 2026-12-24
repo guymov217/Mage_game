@@ -38,7 +38,7 @@ static func enter(a: Creature) -> void:
 		_data = _read(JSON.parse_string(FileAccess.get_file_as_string(TABLE)))
 	var m := a.memory
 	# The campaign uses the normal two-hit puzzle with the trials move set.
-	m.merge({"anchors": [], "lifted": -1, "thirst_until": 0.0, "regrow_until": 0.0,
+	m.merge({"anchors": [], "lifted": -1, "thirst_until": 0.0, "thirst_from": 0.0, "regrow_until": 0.0,
 		"heart_hits": 0, "heart_goal": int(_data.boss.heart_hits[3 if a.director.difficulty == "hard" else 2]), "frost_until": 0.0,
 		"healing_until": 0.0, "drag_until": 0.0, "snare": false, "runners": [],
 		"crown": Vector3(a.home.x, 0, a.home.z), "reel_until": 0.0,
@@ -246,6 +246,7 @@ static func _lift(a: Creature, slot: int) -> void:
 	m.guard_at = a.age + float(Ground.cfg("pot_heart").guard.first_s)
 	m.beat_at = maxf(float(m.beat_at), a.age + float(Ground.cfg("pot_heart").open_rest_s))
 	m.thirst_until = a.age + float(_data.mechanic.thirst_s)
+	m.thirst_from = a.age
 	m.healing_until = 0.0
 	a.director.flash(m.anchors[slot].global_position, LEAF, 0.65)
 	a.director.cue(a, "weakness")
@@ -392,6 +393,8 @@ static func turn(a: Creature, dt: float) -> void:
 				m.guard = "turn"
 				m.guard_from = a.age
 				m.guard_yaw = m.facing
+				if m.lifted >= 0:
+					m.thirst_until += float(g.longer_s)   # (its weight is off that root while it holds itself turned)
 				m.guard_goal = m.facing+angle_difference(m.facing,_hiding_yaw(a,a.director.player()))
 				_sound(a,"world.column_crack")
 		"turn":
@@ -437,7 +440,7 @@ static func tick(a: Creature, dt: float) -> void:
 		var left := float(m.thirst_until) - a.age
 		var warn := float(_data.attacks.root_stab.telegraph_s) * float(_data.ai.tiers.trials.telegraph_k)
 		var shoots: Node3D = root.get_meta("shoots")
-		var arc := minf(1.0, (float(_data.mechanic.thirst_s) - left) / float(_data.mechanic.updraft_s))
+		var arc := minf(1.0, (a.age - float(m.thirst_from)) / float(_data.mechanic.updraft_s))
 		var height := LIFT * (1.0 - pow(1.0 - arc, 3.0))
 		# If the charge ends before impact, still give the full stab tell.
 		var safe := float(m.get("spark_until",-1.0))>=float(m.thirst_until)

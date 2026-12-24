@@ -3,6 +3,9 @@ extends RefCounted
 ## follows the encounter's simulation clock. The older Courtyard trial and
 ## its Master variant keep their own single-break puzzle in boss_ai.gd.
 const TABLE := "res://data/creatures/bestiary/devouring_cloud.json"
+const Ground := preload("res://scripts/creatures/boss_ground.gd")
+const Beats := preload("res://scripts/creatures/boss_beats.gd")
+const Life := preload("res://scripts/creatures/boss_life.gd")
 const CloudArt := preload("res://scripts/creatures/storm_sky.gd")
 const THUNDER_CADENCE := 0.85 # boss.phases.thunderhead
 const VAPOUR_LEFT := 0.60 # anim.states.phase_change
@@ -40,6 +43,8 @@ static func enter(a: Creature) -> void:
 		"altitude":"","altitude_until":0.0,"heavy_rain":false,
 		"base": a.home, "storm_scale": 1.0, "cell": 0, "released_at": -1.0}, true)
 	a.next_attack = a.age + float(_cfg.attacks.storm_bolt.telegraph_s)
+	Beats.start(a)
+	m.fast_s = float(Ground.cfg("devouring_cloud").fast_s[0])
 	if not a.director.yard.headless:
 		CloudArt.enter(a)
 
@@ -87,7 +92,8 @@ static func _phase(a: Creature, count: int, stage: int, slot: int, at: Vector3) 
 	m.altitude_until = 0.0
 	m.frozen_until = 0.0
 	m.cool_until = 0.0
-	m.fast_s = float(_cfg.boss.thunderhead_fast_s)
+	m.fast_s = float(Ground.cfg("devouring_cloud").fast_s[1])
+	Ground.of(a).end("hail_wall")
 	m.recover_until = a.age + float(m.phase_s)
 	m.fed = m.recover_until
 	m.last_move = ""
@@ -149,6 +155,41 @@ static func _break(a: Creature, at: Vector3) -> void:
 		_phase(a, count, 1, 0, a.home)
 
 
+## The eye of the storm. While it starves, hail falls all round it and leaves a calm place under its heart: the only place
+## the hail does not reach, and the only one a spell gets out of.
+static func _open_eye(a: Creature) -> void:
+	if not is_finite(a.next_attack) or a.memory.stage == 2:
+		return
+	var row: Dictionary = Ground.cfg("devouring_cloud").eye
+	Ground.of(a).cancel()
+	a.memory.eye = Ground._flat(a.pos())
+	Ground.of(a).open(row,{"at":a.memory.eye,"cue":"weakness"})
+	Life.of(a).now("eye",float(row.tell))
+
+
+static func _walled(a: Creature) -> bool:
+	var wall: Dictionary = Ground.of(a).find("hail_wall")
+	if wall.is_empty():
+		return false
+	var ev: CastEvent = a.director.projectiles.event_for(a.last_spell_id)
+	var from: Vector3 = ev.tip if ev != null else a.director.player()
+	return Ground._flat(from).distance_to(wall.at) > float(wall.r0)+float(Ground.cfg("devouring_cloud").eye_edge_m)
+
+
+## The eye drifts once the storm has been broken: he has to walk with it while he draws.
+static func _drift(a: Creature, dt: float) -> void:
+	var wall: Dictionary = Ground.of(a).find("hail_wall")
+	if wall.is_empty():
+		return
+	if a.memory.stage > 0 and wall.phase == "live":
+		var row: Dictionary = Ground.cfg("devouring_cloud")
+		var goal := Vector3(-signf(a.memory.eye.x+0.01)*0.1,0.0,0.0) if wall.has("turned") else Vector3(-float(row.drift_to_m),0.0,float(row.drift_to_m)*(1.0 if a.serial%2 else -1.0))
+		if a.memory.eye.distance_to(goal) < 0.3:
+			wall.turned = true
+		a.memory.eye = (a.memory.eye as Vector3).move_toward(goal,float(row.drift_mps)*dt)
+	wall.at = a.memory.eye
+
+
 static func _capture(a: Creature, school: String, form: String) -> void:
 	var m := a.memory
 	if form != "bolt" or school not in HAIL or m.hail.size() >= int(_cfg.attacks.storm_bolt.charge_cap):
@@ -201,6 +242,11 @@ static func hit(a: Creature, school: String, form: String, at: Vector3, payload:
 		return
 	var steam := ("fire" == school and "water" == payload) or ("water" == school and "fire" == payload)
 	if steam and m.hungry:
+		if _walled(a):
+			# The hail takes it: only he who stands in the eye of the storm can reach its heart.
+			d.flash(at,COOL,0.9)
+			d.cue(a,"hit")
+			return
 		_break(a, at)
 		return
 	var ice := school == "ice" or payload == "ice"
@@ -252,7 +298,9 @@ static func _move(a: Creature, dt: float) -> void:
 	if m.hungry:
 		# Stop drifting sideways while a student draws the chain.
 		goal = a.pos()
-		if away.length() < keep:
+		if not Ground.of(a).find("hail_wall").is_empty():
+			goal = m.eye
+		elif away.length() < keep:
 			goal = player + (away.normalized() if away.length() > 0.01 else Vector3.RIGHT) * keep
 		goal.y = float(_cfg.motion.hungry_lift_m)
 	elif m.storm_move == "downdraft":
@@ -283,6 +331,7 @@ static func _open(a: Creature) -> void:
 	_clear_charges(m)
 	m.hail.clear()
 	a.director.flash(a.pos(), COOL, 1.0)
+	_open_eye(a)
 
 
 static func on_release(a: Creature, shot: CastEvent) -> void:
@@ -467,8 +516,11 @@ static func tick(a: Creature, dt: float) -> void:
 	if m.stage != 0:
 		factor *= pow(VAPOUR_LEFT * (0.5 if m.stage == 2 else 1.0), 1.0 / 3.0)
 	m.storm_scale = factor
+	_drift(a, dt)
 	_move(a, dt)
 	_wind(a, dt)
+	if not m.hungry and a.age >= m.recover_until and m.storm_move == "" and not _inhaling(a) and m.stage < 2:
+		Beats.press(a,int(m.stage),false,[],Ground._flat(a.pos()))
 	if not d.yard.headless:
 		CloudArt.draw(a)
 	if a.age < m.recover_until:
@@ -487,6 +539,7 @@ static func tick(a: Creature, dt: float) -> void:
 		m.hungry = false
 		m.fed = a.age
 		a.next_attack = a.age
+		Ground.of(a).end("hail_wall")
 	if a.telegraph > 0.0:
 		var move: Dictionary = _cfg.attacks[m.storm_move]
 		var lock := float(move.aim.get("lock_s", 0.0))

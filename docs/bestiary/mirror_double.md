@@ -1,5 +1,7 @@
 # Mirror Double (`mirror_double`): detailed design
 
+**The story's fight (24 Dec, [living_bosses.md](living_bosses.md)):** he gives ground. It chases with three or four wide cuts and is stuck after the last; any direct spell cracks it then. The counters to its phrase stay as they are. Where the two differ, living_bosses.md holds.
+
 DESIGN: "הבסטיארי הקסום" (table row and "כפיל המראה: העיצוב המפורט"). Data: `data/creatures/bestiary/mirror_double.json` (every number). Trial chapter 7. Disrupts: **habit: your own pattern of spells comes back at you, and repeated schools stop working on it**. Status: design for the build; what exists today on beasts/chapter1 is listed in section 10 with the changes this design asks for.
 
 The academy's oldest standing mirror has watched students practise for centuries. One night a reflection did not step back when its student did. The Mirror Double is your reflection set free: your wizard in silvered glass. It walks your path mirrored across the room, wand in the hand opposite yours. Its first verb is a true mirror's: the schools of your habit (your last three releases) do not hurt it, they ring off its glass and come back along the mirror law. Its second is the copy: with its wand it traces your glyphs mirror-wise and casts three of your releases back at you, each one once. To break it you must change your style. Cast the counter of what it holds, using a school it has not seen from you.

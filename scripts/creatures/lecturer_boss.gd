@@ -1,6 +1,9 @@
 extends RefCounted
 ## Chapter 8. Only a released spell can be marked. The next step is
 ## independent of the school order in any free-play trial or head duel.
+const Ground := preload("res://scripts/creatures/boss_ground.gd")
+const Beats := preload("res://scripts/creatures/boss_beats.gd")
+const Life := preload("res://scripts/creatures/boss_life.gd")
 const Art := preload("res://scripts/creatures/lecturer_boss_art.gd")
 const Kit := preload("res://scripts/creatures/bestiary/beast_kit_b.gd")
 const DATA := "res://data/creatures/bestiary/forgotten_lecturer.json"
@@ -55,6 +58,8 @@ static func enter(a: Creature) -> void:
 		"ram_dir":Vector3.ZERO,"ram_at":-10.0,"ram_hit":false,"ram_stop":5.0,"closing":INF,
 		"home":a.home,"body_losses":0.0,"last_chip":-5.0,"copy_ids":[]},true)
 	a.next_attack = a.age+1.1
+	m.merge({"seat":Vector3.INF,"seat_at":-INF,"moved":false})
+	Beats.start(a)
 	Art.enter(a)
 
 
@@ -138,10 +143,64 @@ static func _lesson(a: Creature) -> void:
 	m.wind = _seconds(a)
 	m.move = "lesson"
 	m.target = a.director.player()
+	m.moved = false
+	_seat(a)
 	# A glancing hit cannot discard an entire legible assignment.
 	# Specific counters alter the timer explicitly in hit().
 	m.no_interrupt = true
 	a.director.warn(a,m.wind)
+
+
+## Every lesson has a place. He rings one seat on the floor with chalk and strikes the rest of the hall with his ruler until
+## the lesson is over: only there is it quiet, and only from there does he hear an answer.
+static func _seat(a: Creature) -> void:
+	var m := a.memory
+	if not is_finite(a.next_attack):
+		m.seat = Vector3.INF
+		return
+	var row: Dictionary = Ground.cfg("forgotten_lecturer")
+	var ground = Ground.of(a)
+	ground.end("ruler")
+	var him: Vector3 = Ground._flat(a.director.player())
+	var best := him
+	var score := -INF
+	var far: Array = row.seat_m
+	for spot: Array in row.seats:
+		var at := Vector3(spot[0],0.0,spot[1])
+		var gap := at.distance_to(him)
+		var k := -10.0*(maxf(0.0,float(far[0])-gap)+maxf(0.0,gap-float(far[1])))+fmod(absf(at.x*3.7+at.z*5.3+m.sheet*2.9+a.age),3.0)
+		if k > score:
+			score = k
+			best = at
+	m.seat = best
+	m.seat_at = a.age
+	var need: float = maxf(0.0,best.distance_to(him)-float(row.ruler.r0)*0.5)/(float(Ground.cfg("rules").walk_mps)*0.8)+float(Ground.cfg("rules").react_s)+0.35
+	var h: Dictionary = ground.open(row.ruler,{"at":best,"wait":maxf(0.0,need-float(row.ruler.tell)),"cue":"windup"})
+	ground.open(row.mark,{"at":best,"tell":h.tell,"stay":60.0})
+	Life.of(a).now("ruler",float(h.tell))
+
+
+static func seated(a: Creature, from: Vector3) -> bool:
+	var seat: Vector3 = a.memory.seat
+	return not seat.is_finite() or Ground._flat(from).distance_to(seat) <= float(Ground.cfg("forgotten_lecturer").ruler.r0)+0.25
+
+
+static func _rows(a: Creature) -> void:
+	var m := a.memory
+	if m.move == "lesson":
+		# From the second lesson on he makes him change his place in the middle of it.
+		var change: Array = Ground.cfg("forgotten_lecturer").change_s
+		if m.stage >= 1 and not m.moved and is_finite(a.next_attack) and a.age-float(m.seat_at) > float(change[mini(int(m.stage),change.size()-1)]) \
+				and a.telegraph > 2.6 and not a.director.drawing() and not a.director.yard.caster.charged():
+			m.moved = true
+			_seat(a)
+		return
+	if m.seat.is_finite() and m.move != "last_chalk":
+		Ground.of(a).end("ruler")
+		Ground.of(a).end("seat")
+		m.seat = Vector3.INF
+	if m.shots.is_empty() and m.move == "":
+		Beats.press(a,int(m.stage))
 
 
 static func _allowed(a: Creature, ev: CastEvent) -> bool:
@@ -232,6 +291,9 @@ static func judged(d: CreatureDirector, ev: CastEvent) -> CastEvent:
 	if m.hard and a.age<m.dust_until:
 		_clean(a,ev)
 	if m.move!="lesson" or a.telegraph<=0.0 or a.age<m.pause_until or not _allowed(a,ev):
+		return ev
+	if not seated(a,d.player()):
+		d.flash(board(a),RED,0.35)   # (he does not hear those who stand about)
 		return ev
 	var answer := _answer(a,ev)
 	m.marked.append(ev)
@@ -713,6 +775,7 @@ static func tick(a: Creature, dt: float) -> void:
 	if a.age<m.dust_until and not d.warded() and (d.player()-m.dust).slide(U).length()<float(_cfg.attacks.eraser_clap.cloud_r_m):
 		d.disrupt("ink",0.18,float(_cfg.attacks.eraser_clap.smudge))
 	_launch(a)
+	_rows(a)
 	_drive(a,dt)
 	_choose(a)
 	if not d.yard.headless and a.age>=m.next_draw:

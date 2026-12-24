@@ -1,5 +1,7 @@
 # The Open Tome (chapter 4 boss)
 
+**The story's fight (24 Dec, [living_bosses.md](living_bosses.md)):** he crosses. The book turns the half of the hall he stands on, and only the turning throws its red ribbon out, for a few seconds. Where the two differ, living_bosses.md holds.
+
 Detailed, buildable design. Data: `data/creatures/bestiary/open_tome.json`. DESIGN.md: boss table row "הכרך הפתוח" ("a 6 m book that turns its own pages; each page changes the floor (bridge, lava, water) and launches the glyphs written on it; burn the bookmark so it sticks on one page, then hit the cover") and the Hebrew summary "הכרך הפתוח: התכנון המפורט". Disrupts: **where you stand and which school you answer with**.
 
 **Shared terms (the same in the four boss designs of this group; they extend the chapter 1-4 terms).**

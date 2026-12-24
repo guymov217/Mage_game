@@ -2,6 +2,9 @@ extends RefCounted
 ## Chapter 7. A known release rings off the facet it REALLY met. Separately,
 ## fresh releases make a single-use phrase, shown in the glass before it plays.
 ## Neither path reads Caster.preview, a drawn line, or an orb still at the tip.
+const Ground := preload("res://scripts/creatures/boss_ground.gd")
+const Beats := preload("res://scripts/creatures/boss_beats.gd")
+const Life := preload("res://scripts/creatures/boss_life.gd")
 const Kit := preload("res://scripts/creatures/bestiary/beast_kit_b.gd")
 const Art := preload("res://scripts/creatures/mirror_boss_art.gd")
 const Trace := preload("res://scripts/creatures/creature_trace.gd")
@@ -51,6 +54,65 @@ static func enter(a: Creature, counters: Dictionary) -> void:
 	m.ready.reflection = a.age+float(_cfg.boss.intro.length_s)
 	a.next_attack = a.age+0.72
 	Art.enter(a)
+	Beats.start(a)
+
+
+## It comes at him. Three cuts in a row, each a wide sweep of glass that no sidestep leaves, each a stride nearer: he has to
+## give ground. After the last it has overreached; its staff is fast in the floor, and its glass turns nothing back.
+static func _press(a: Creature) -> void:
+	var m := a.memory
+	if not is_finite(a.next_attack) or a.age < m.cool_until or a.age < m.shiver_until or a.age < m.roots_until:
+		return
+	var row: Dictionary = Ground.cfg("mirror_double")
+	if a.age < float(m.get("stuck_until",-1.0)):
+		return
+	var g = Ground.of(a)
+	if int(m.get("cuts",0)) > 0:
+		if a.age >= float(m.next_cut) and not Ground.fallen(a.director):
+			_cut(a)
+		return
+	if m.move != "" or m.cursor < m.phrase.size() or in_window(a):
+		return
+	var id := Beats.press(a,int(m.stage))
+	if id == "chase":
+		g.cancel("glass_sweep")
+		m.cuts = int((row.cuts as Array)[mini(2,int(m.stage))])
+		m.next_cut = a.age
+		_cut(a)
+
+
+static func _cut(a: Creature) -> void:
+	var m := a.memory
+	var row: Dictionary = Ground.cfg("mirror_double")
+	var sweep: Dictionary = row.chase
+	var him: Vector3 = Ground._flat(a.director.player())
+	var from: Vector3 = Ground._flat(a.pos())
+	# First it strides up to the length of its sweep, then it cuts: the mark shows both.
+	var way := (him-from).normalized() if him.distance_to(from) > 0.1 else Vector3.LEFT
+	var foot := from+way*clampf(him.distance_to(from)-float(row.near_m),0.0,float(row.stride_m))
+	foot.x = clampf(foot.x,-9.0,9.9)
+	foot.z = clampf(foot.z,-7.6,7.6)
+	m.stride_to = foot
+	m.cuts -= 1
+	var h: Dictionary = Ground.of(a).open(sweep,{"at":foot,"dir":way,"cue":"windup"})
+	m.stride_until = a.age+float(h.tell)+0.1
+	m.next_cut = a.age+float(h.tell)+float(sweep.active)+float(row.gap_s)*float(Ground.tier(a).rest_k)
+	a.next_attack = maxf(a.next_attack,float(m.next_cut)+0.4)
+	m.beat_at = float(m.next_cut)+0.6
+	Life.of(a).now("glass_sweep",float(h.tell))
+	Life.of(a).lash(-way,0.8)
+	if m.cuts == 0:
+		h.when = func(_h: Dictionary) -> void:
+			if is_instance_valid(a) and a.alive:
+				m.stuck_until = a.age+float(row.stuck_s)
+				m.beat_at = float(m.stuck_until)+0.5
+				a.next_attack = maxf(a.next_attack,float(m.stuck_until)+0.3)
+				Life.of(a).hang(float(row.stuck_s),0.34)
+				a.director.cue(a,"weakness")
+
+
+static func stuck(a: Creature) -> bool:
+	return a.age < float(a.memory.get("stuck_until",-1.0))
 
 
 static func cleanup(a: Creature) -> void:
@@ -424,6 +486,11 @@ static func hit(a: Creature, school: String, form: String, power: float,
 	var ev: CastEvent = d.projectiles.event_for(a.last_spell_id)
 	var rank := int(m.serials.get(ev,0))
 	var direct := form in ["bolt","beam","burst"]
+	if stuck(a) and direct:
+		m.stuck_until = -1.0
+		Life.of(a).slump_until = -INF
+		_crack(a,at)
+		return
 	var released_late: bool = ev==null or rank>m.snapshot
 	var window := in_window(a)
 	var known: Array = m.known if window and released_late else _recent(a,ev)
@@ -565,6 +632,12 @@ static func _move(a: Creature, dt: float) -> void:
 	if m.move!="" or in_window(a) or a.age<m.roots_until or a.age<m.cool_until or a.age<m.shiver_until:
 		target = at
 		speed = 0.0
+	elif a.age<float(m.get("stride_until",-1.0)):
+		target = m.stride_to
+		speed = float(Ground.cfg("mirror_double").stride_mps)
+	elif stuck(a):
+		target = at
+		speed = 0.0
 	elif a.age-m.step_start<float(_cfg.attacks.mirror_step.active_s):
 		target = m.step_to
 		speed = float(_cfg.locomotion.mirror_step.speed_mps)
@@ -579,7 +652,7 @@ static func _move(a: Creature, dt: float) -> void:
 
 static func _choose(a: Creature) -> void:
 	var m := a.memory
-	if m.move!="" or a.age<m.cool_until or a.age<m.shiver_until or in_window(a) or _lane(a):
+	if m.move!="" or a.age<m.cool_until or a.age<m.shiver_until or in_window(a) or _lane(a) or stuck(a) or int(m.get("cuts",0))>0:
 		return
 	var want := 1 if a.age>=m.lone_at else int(_cfg.attacks.reflection.replays)
 	if m.fresh.size()>=want and _available(a,"reflection") and a.age>=m.blind_until and m.volley.is_empty():
@@ -696,6 +769,7 @@ static func tick(a: Creature, dt: float) -> void:
 		_send(a,m.returns.pop_front())
 	if m.move!="reflection" and m.cursor<m.phrase.size() and a.age>=m.copy_at:
 		_copy(a)
+	_press(a)
 	_move(a,dt)
 	_choose(a)
 	if not a.director.yard.headless and a.age>=m.next_draw:

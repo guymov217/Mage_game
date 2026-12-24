@@ -1,5 +1,7 @@
 # Ink Whale (chapter 5 boss)
 
+**The story's fight (24 Dec, [living_bosses.md](living_bosses.md)):** he leads it. It hunts him under the floor; struck against a lid he sealed, it is thrown up helpless, and only then does the last blow count. Where the two differ, living_bosses.md holds.
+
 Detailed, buildable design. Data: `data/creatures/bestiary/ink_whale.json`. DESIGN.md: boss table row "לווייתן הדיו" ("an ink creature that swims inside the walls and the floor; it rises from ink blots; seal blots with ice or fire until one opening is left, and wait for it there") and the Hebrew summary "לווייתן הדיו: התכנון המפורט". Disrupts: **timing and the aim phase** (draw early, hold, release at the breach).
 
 **Shared terms (the same in the four boss designs of this group; they extend the chapter 1-4 terms).**

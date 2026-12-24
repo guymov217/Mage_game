@@ -7,8 +7,9 @@ extends Node3D
 ##   disc    a circle round `at`, `r1` wide
 ##   ring    a band round `at` between `r0` and `r1` (safe inside and outside)
 ##   wedge   a slice round `at`: within `half` radians of `dir`, `r0`..`r1`
-## `cover` (metres): it is a glare from that high over `at`, and whoever stands behind something solid is safe from it.
 ##   arm     a strip that turns round `at` at `spin` rad/s while it is live
+## `cover` (metres): it is a glare from that high over `at`, and whoever stands behind something solid is safe from it.
+## `J` 0: no danger, a mark.
 const Look := preload("res://scripts/creatures/boss_ground_look.gd")
 const TABLE := "res://data/creatures/living_bosses.json"
 const PAINT_HZ := 30.0
@@ -124,7 +125,7 @@ static func inside(h: Dictionary, p: Vector3, margin := 0.0, ahead := 0.0) -> bo
 ## Whether a wizard who stands at `p` would be struck within `within` seconds.
 func threatens(p: Vector3, within: float, margin := 0.0) -> bool:
 	for h: Dictionary in list:
-		if h.phase in ["tell","live"] and eta(h) <= within and inside(h,p,margin,within) and not (float(h.cover) > 0.0 and sheltered(h,p)):
+		if h.phase in ["tell","live"] and float(h.J) > 0.0 and eta(h) <= within and inside(h,p,margin,within) and not (float(h.cover) > 0.0 and sheltered(h,p)):
 			return true
 	return false
 

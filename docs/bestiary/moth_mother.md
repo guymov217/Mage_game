@@ -1,5 +1,7 @@
 # Mother of Moths (`moth_mother`): detailed design
 
+**The story's fight (24 Dec, [living_bosses.md](living_bosses.md)):** he takes cover. Her lamp fills the hall with glare, a screen spares him once and burns, and only after the glare does water reach the wick. Where the two differ, living_bosses.md holds.
+
 DESIGN: "הבסטיארי הקסום" (table row and "אם העש: העיצוב המפורט"). Data: `data/creatures/bestiary/moth_mother.json` (every number). Trial chapter 6. Disrupts: **the length of the stroke (long lines are eaten) and the held charge (light is food)**. Status: design for the build; what exists today on beasts/chapter1 is listed in section 10 with the changes this design asks for.
 
 In the night reading hall a great lantern burned for three hundred years, and every night the moths came. Some hatched in its wax and fed on its light until they were as big as a raised hand. Now they carry it. Four great moths hold it up by silk threads and four more hunt over the floor. They are drawn to the wand's light, and they eat any line that is drawn too slowly. The flame is the mother: put it out and the swarm scatters.
