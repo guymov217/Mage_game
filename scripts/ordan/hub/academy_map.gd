@@ -457,8 +457,8 @@ func _card() -> void:
 			write(_live, Loc.t(row[1]).trim_suffix(".") + ("   ·   " + Loc.t(Places.Path.place_of(p.station)) if p.person else ""), Rect2(x + 4, 188, SIDE.size.x - 8, 26), 18, c, true)
 	write(_live, Loc.t(p.line), Rect2(x + 4, 218, SIDE.size.x - 8, 120), 20, Ink.INK, false, false, 5)
 	var pad: bool = is_instance_valid(guide) and guide.session.ui != null and guide.session.ui.pad
-	_button(GO, Rect2(x + 4, 358, SIDE.size.x - 8, 46), ("A" if pad else "Enter") + "    " + Loc.t("Follow the star"), true)
-	_button(SHUT, Rect2(x + SIDE.size.x - 190, 676, 186, 36), ("B" if pad else "M") + "    " + Loc.t("Leave"), false)
+	_button(GO, Rect2(x + 4, 358, SIDE.size.x - 8, 46), ('A' if pad else 'Enter') + "    " + Loc.t("Follow the star"), true)
+	_button(SHUT, Rect2(x + SIDE.size.x - 190, 676, 186, 36), ('B' if pad else 'M') + "    " + Loc.t("Leave"), false)
 
 
 func _button(id: int, r: Rect2, label: String, main: bool) -> void:
