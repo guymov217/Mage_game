@@ -29,7 +29,7 @@ New-Item -ItemType Directory -Path $scratch | Out-Null
 $env:APPDATA = $scratch
 $env:LOCALAPPDATA = $scratch
 & $env:GODOT --headless --single-threaded-scene --path . --editor --import
-& $env:GODOT --headless --single-threaded-scene --path . --fixed-fps 120 -- --test test_compile,test_echo_answers,test_beast_echo,test_coop_bell,test_coop_counter,test_coop_lantern,test_exam_ink,test_rector,test_tower_pupils,test_tower_guard,test_atlas_shot,test_atlas_puzzle,test_atlas_coach,test_pot_lightning,test_held_guide,test_tether_ice,test_tether_air,test_school_tether,test_school_picker,test_open_creatures
+& $env:GODOT --headless --single-threaded-scene --path . --fixed-fps 120 -- --test test_compile,test_echo_answers,test_beast_echo,test_coop_bell,test_coop_counter,test_coop_lantern,test_exam_ink,test_rector,test_tower_pupils,test_tower_guard,test_puzzles_middle,test_atlas_coach,test_pot_lightning,test_held_guide,test_tether_ice,test_tether_air,test_school_tether,test_school_picker,test_open_creatures
 ```
 
 Check exit codes, errors and individual assertion totals. For complete checks use the suites registered in [GATE.txt](../../tests/GATE.txt) and its matching [minimum](../../tests/GATE.min) in an isolated checkout. The most recent fully verified test package was built from BH. It predates BI through BW. This is a source checkpoint.

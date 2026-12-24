@@ -52,6 +52,8 @@ func test_blades_diagram_fires_a_real_ribbon_cut() -> void:
 	d.yard.magister.frame_clock = true
 	d.set_meta("course_step",14)
 	await frames(18)
+	for i in 3:
+		d.mystery.ask()          # the drawing demonstration belongs to the third hint
 	var plan: Dictionary = d.mystery.lesson()
 	t.eq(Coach.controls(plan,false,true,false,false),Loc.t("Curve up-left. Go halfway back to the dot. Flick up-right and release."),"matches the two arrows")
 	var line := GlyphShapes.build(d.glyph("blades"))
@@ -59,7 +61,8 @@ func test_blades_diagram_fires_a_real_ribbon_cut() -> void:
 	var tip := Coach.blade_nib(line,turn,Coach.BLADE_RELEASE)
 	t.check(line[turn].x < line[-1].x and line[-1].x < tip.x and line[-1].y > tip.y, "arrows point to distinct corners")
 	var cam := d.yard.magister
-	var aim: Vector3 = d.mystery.LEFT
+	var aim: Vector3 = d.mystery.answer().at
+	var ribbons: int = d.mystery.left.size()
 	for i in 6:
 		var way := cam.global_position.direction_to(aim)
 		cam.yaw = atan2(way.x, way.z)
@@ -79,7 +82,7 @@ func test_blades_diagram_fires_a_real_ribbon_cut() -> void:
 		t.check(spec.form == "bolt" and spec.subject == "blades", "Blades Bolt rather than Razor Burst")
 		t.check(d.caster.fire(d.caster.aim_at()),"the charge fires")
 		await frames(110)
-		t.check(d.mystery.progress == [1,0],"the real projectile cut its ribbon")
+		t.eq(d.mystery.left.size(),ribbons-1,"the real projectile cut its ribbon")
 	done(d.yard)
 	await frames(2)
 

@@ -272,29 +272,23 @@ test_expert_brains
 test_sky_chapter
 test_sky_tutor
 test_observatory
-test_observatory_puzzle
 test_storm_boss
 # Illustrated travel and status screens.
 test_travel_screen
 # Moonlit campus, chapter four, the living atlas and its keeper.
 test_academy_art
 test_atlas_chapter
-test_atlas_puzzle
 test_atlas_boss
 # Ink Vault, five story beats and local input and camera preferences.
 test_cast_preferences
 test_ink_chapter
-test_ink_puzzle
 test_ink_whale
 test_duel_full_replay
 test_school_portals
 test_moth_boss
-test_moth_puzzle
 test_moth_chapter
 test_mirror_boss
-test_mirror_puzzle
 test_mirror_chapter
-test_lecture_puzzle
 test_lecture_chapter
 test_lecturer_boss
 test_great_hall
@@ -429,7 +423,6 @@ test_party_return
 test_ice_mark
 test_ink_hourglass
 test_rival_ink
-test_canal_mill
 test_school_pressure
 test_pressure_ledger
 test_coop_lantern
@@ -445,6 +438,10 @@ test_school_implosion
 test_team_gust
 test_exam_ink
 test_tether_ice
-test_atlas_shot
 test_echo_answers
 test_coop_bell
+# Campaign puzzles (docs/tech/campaign_puzzles.md): each solved another way, tried wrongly, and the hint ladder.
+test_puzzles_early
+test_puzzles_middle
+test_puzzles_late
+test_puzzles_hints

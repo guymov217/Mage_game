@@ -1,16 +1,13 @@
 extends RefCounted
 ## Instrumented play. These policies read live targets and clocks and feed
 ## strokes to real input. No puzzle writes, early round exits or stat changes.
+const Early := preload("res://tests/campaign_input_early.gd")
 const Board := preload("res://scripts/ordan/hub/exam_board.gd")
 
 
 func next(beat:int, d:CreatureDirector, _n:int, _elapsed:float) -> Dictionary:
 	if d.mystery:
-		var task: Dictionary = d.mystery.lesson()
-		if task.is_empty() or d.caster.pool.mana < (42.0 if task.has("payload") else 29.0):
-			return {"wait":0.18}
-		return {"school":task.school, "payload":task.get("payload",""),"aim":d.mystery.focus,
-				"size":0.25,"delay":0.55}
+		return Early.puzzle(d) if d.caster.pool.mana >= 29.0 else {"wait":0.18}
 	if d.active.is_empty():
 		return {"wait":0.12}
 	var a:=d.active[0]

@@ -1,0 +1,93 @@
+{
+ "_about": "The fourteen campaign puzzles (docs/tech/campaign_puzzles.md, scripts/creatures/puzzles/). Every number is {value, doc}. Metres, seconds.",
+ "hint": {
+  "idle_s": {"value": 40.0, "doc": "Chapter 1 only: seconds without a step forward before the card offers a hint"},
+  "wrong_n": {"value": 3, "doc": "Chapter 1 only: failed tries before the card offers a hint"}
+ },
+ "contact": {
+  "gap_s": {"value": 0.35, "doc": "One target answers one spell at a time: the copies and pulses inside this time are the same blow"},
+  "rune_s": {"value": 0.7, "doc": "A rune is carved for this long before it can go off under an instrument"},
+  "imbue_m": {"value": 0.7, "doc": "How far a mantle's element reaches from the wizard"},
+  "body_m": {"value": 0.45, "doc": "Half the width of an instrument, for waves, runes, mantles and pillars"}
+ },
+ "scribe": {
+  "teaches": true,
+  "payoff_s": {"value": 3.4, "doc": "The map rises off the page before the room closes"},
+  "hot_s": {"value": 9.0, "doc": "How long the clasp stays red: long enough to draw a second glyph and chill it"},
+  "peek_s": {"value": 4.0, "doc": "Unclasped in the dark, the cover lifts on its black page and falls shut every this many seconds"}
+ },
+ "canal": {
+  "payoff_s": {"value": 4.2, "doc": "The seedling blooms"},
+  "spill_s": {"value": 5.0, "doc": "The wheel carries ink this long before it clogs again"},
+  "perk_s": {"value": 5.0, "doc": "Water poured on the plant holds it up this long"},
+  "dry_s": {"value": 6.0, "doc": "A wall across the clean canal keeps the bed dry this long"}
+ },
+ "frost": {
+  "payoff_s": {"value": 3.6, "doc": "The frost falls off and the dial turns"}
+ },
+ "prism": {
+  "payoff_s": {"value": 4.0, "doc": "The storm leaves its jar"}
+ },
+ "lift": {
+  "payoff_s": {"value": 3.4, "doc": "The letter locks and its word lights up"},
+  "float_s": {"value": 16.0, "doc": "How long a letter without weight stays up before it sinks back"},
+  "reach_m": {"value": 4.4, "doc": "How far one push carries the floating letter before it drifts home"},
+  "catch_m": {"value": 1.2, "doc": "The frame takes the letter when it passes this close to its hollow"},
+  "shrink_s": {"value": 4.0, "doc": "A shrunken letter grows back after this long"}
+ },
+ "seal": {
+  "payoff_s": {"value": 4.2, "doc": "The book opens and lets its keeper out"},
+  "knit_s": {"value": 1.6, "doc": "A ribbon cut under another is drawn tight and knits in this time"}
+ },
+ "bones": {
+  "payoff_s": {"value": 4.4, "doc": "The bird flies up to its nest"},
+  "grip_s": {"value": 4.0, "doc": "Telekinesis holds the bones together this long, and lets them go"},
+  "fall_s": {"value": 1.8, "doc": "A tumble off the perch and back"}
+ },
+ "sluice": {
+  "payoff_s": {"value": 4.2, "doc": "The gate rises and the ink drains"},
+  "need": {"value": 3, "doc": "The weight that outweighs the gate"},
+  "drain_s": {"value": 3.0, "doc": "Water leaves the pierced pan in this time"},
+  "force_s": {"value": 8.0, "doc": "How long gravity on the pan or levitation on the gate lasts"},
+  "lighter": {"value": 2, "doc": "What levitation takes off the gate"},
+  "swing_s": {"value": 1.4, "doc": "A push rocks the pan this long"}
+ },
+ "eyes": {
+  "payoff_s": {"value": 4.2, "doc": "The eye opens and gives up its letter"},
+  "lamps": {"value": [1.0, 0.8, 0.65], "doc": "How bright the three lamps burn"},
+  "bowl_step": {"value": 0.5, "doc": "What one flame adds to the bowl: dimmer than any lamp"},
+  "bowl_light": {"value": 1.6, "doc": "What Light adds"},
+  "gutter_every_s": {"value": 6.0, "doc": "The brightest lamp gutters once in this time"},
+  "gutter_s": {"value": 2.2, "doc": "for this long"},
+  "settle_s": {"value": 1.2, "doc": "The moth must stay on the bowl this long"},
+  "moth_mps": {"value": 2.6, "doc": "The moth's flight"},
+  "scare_s": {"value": 2.0, "doc": "A moth that was struck flutters this long before it looks for a light again"}
+ },
+ "loom": {
+  "payoff_s": {"value": 4.4, "doc": "The loom runs and its cloth lights the archive"},
+  "veil_m": {"value": 1.35, "doc": "The silk hangs this far around each brazier"}
+ },
+ "pulse": {
+  "payoff_s": {"value": 4.2, "doc": "The tubes fill and the figure stands"},
+  "blows": {"value": 2, "doc": "Blows the glass dome takes"},
+  "swap_s": {"value": 0.9, "doc": "The hearts change stands in this time"},
+  "candles": {"value": [1, 2, 3], "doc": "Candles on the left, middle and right stand: how a stand is known again in the mirror"}
+ },
+ "chimes": {
+  "payoff_s": {"value": 4.0, "doc": "The clock runs backwards and the hour returns"},
+  "song": {"value": [0, 2, 1, 2], "doc": "The bells, left 0 to right 2, in the order they ring"},
+  "note_s": {"value": 0.75, "doc": "Between two notes"},
+  "loop_s": {"value": 5.5, "doc": "The song starts again after this long"},
+  "quiet_s": {"value": 9.0, "doc": "The bells keep silent this long after the player rings one"}
+ },
+ "pipes": {
+  "payoff_s": {"value": 4.2, "doc": "The organ plays"},
+  "levels": {"value": [0, 1, 2], "doc": "Water in each pipe at the start: empty, half, full"},
+  "tuned": {"value": [1, 0, 2], "doc": "The level each bell agrees with: middle bell half, large bell empty, small bell full"},
+  "sigh_s": {"value": 3.6, "doc": "The bellows breathe once in this time"}
+ },
+ "quill": {
+  "payoff_s": {"value": 4.4, "doc": "The page fills"},
+  "cycle_s": {"value": 5.0, "doc": "The quill dips and tries to write once in this time"}
+ }
+}

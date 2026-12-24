@@ -93,15 +93,9 @@ func test_the_letter_passes_from_the_whale_to_the_lantern() -> void:
 		t.check(d.caster.draw_then_aim and d.has_meta("story_beat"),"aim mode and dialogue")
 		if i in [0,2]:
 			t.check(d.mystery!=null and d.active.is_empty(),"no enemy attacks during a lesson")
-			var plan: Dictionary = d.mystery.lesson()
-			if i==0:
-				t.check(plan.school=="psychic" and plan.bolt,"the sleeping eye is first")
-				var sight: Vector3 = d.mystery.focus()-d.yard.magister.global_position
-				t.check(d.yard.magister.look_dir().dot(sight.normalized())>0.98,"the camera faces the raised eye, not a ground target")
-			else:
-				t.check(plan.get("imbue",false) and not plan.bolt,"the loom requests a mantle")
-				t.eq(View.controls(plan,false,true,false,false),Loc.t("Draw M and pause 0.2 s. Still holding, go halfway up, curl right and pull below M. Release."),"the player learns the hook ending")
-				t.eq(View.controls(plan,true,true,true,false),Loc.t("Click to fire. Try again with a smaller hook after M."),"a Snare on the wand needs a retry")
+			t.check(d.mystery.lesson().is_empty(),"the room asks, and does not answer")
+			var sight: Vector3 = d.mystery.focus()-d.yard.magister.global_position
+			t.check(d.yard.magister.look_dir().dot(sight.normalized())>0.96,"the camera faces the room's question, not the ground")
 		elif i==1:
 			t.check(d.active.size()==3 and d.active[0].cid=="glyph_moth","the live swarm")
 		else:

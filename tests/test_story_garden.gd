@@ -19,7 +19,7 @@ func _open(mode: String) -> Course:
 	return c
 
 
-func test_bindery_requires_the_correct_targets_in_order() -> void:
+func test_bindery_page_is_read_and_saved() -> void:
 	var before: Variant = Save.get_value(Course.BOOK[0],0)
 	var normal := Course.checkpoint()
 	Save.set_value(Course.BOOK[0],0)
@@ -27,16 +27,13 @@ func test_bindery_requires_the_correct_targets_in_order() -> void:
 	var d := c.trial
 	var m = d.mystery
 	t.eq(d.yard.name,"LibraryDuel","library opens")
-	magic(d,"earth","bolt",m.PRESS)
-	await frames(112)
 	magic(d,"water","bolt",m.LAMP)
 	await frames(112)
-	t.eq(m.phase,0,"wrong school and wrong order are safe")
+	t.check(m.completed<0.0,"a wrong idea is safe")
 	magic(d,"fire","bolt",m.LAMP)
 	await frames(112)
-	t.eq(m.phase,1,"light the lamp")
-	magic(d,"earth","bolt",m.PRESS)
-	await frames(315)
+	magic(d,"earth","bolt",m.BOOK)
+	await frames(420)
 	t.check(d.finished and d.victory,"recover the page")
 	t.eq(Course.checkpoint(),normal,"no battle granted")
 	t.eq(Course.bookmark(0),1,"page saved")
@@ -50,7 +47,7 @@ func test_bindery_requires_the_correct_targets_in_order() -> void:
 	Save.set_value(Course.BOOK[0],before)
 
 
-func test_garden_uses_cone_and_real_wall_span() -> void:
+func test_garden_uses_the_real_wall_span() -> void:
 	var before: Variant = Save.get_value(Course.BOOK[1],0)
 	var page := Course.bookmark(0)
 	var normal := Course.checkpoint()
@@ -59,20 +56,15 @@ func test_garden_uses_cone_and_real_wall_span() -> void:
 	var d := c.trial
 	var m = d.mystery
 	t.eq(d.yard.name,"Greenhouse","chapter two")
-	magic(d,"water","bolt",m.SEED)
-	await frames(114)
-	t.eq(m.phase,1,"water the seed")
-	d.wizard.f.teleport(m.MILL+Vector3(-1.85,-0.3,0))
-	await frames(18)
-	magic(d,"air","burst",m.MILL)
-	await frames(115)
-	t.eq(m.phase,2,"air turns the blades")
 	magic(d,"earth","wall",Vector3(-2,0,4))
 	await frames(175)
-	t.eq(m.phase,2,"remote wall cannot clear canal")
-	magic(d,"earth","wall",m.DRAIN)
-	await frames(310)
-	t.check(d.finished and d.victory,"wall across ink stream")
+	t.check(not m.blocked,"a remote wall cannot clear the canal")
+	magic(d,"earth","wall",m.answer().at)
+	await frames(175)
+	t.check(m.blocked,"a wall across the ink stream")
+	magic(d,"air","bolt",m.WHEEL)
+	await frames(560)
+	t.check(d.finished and d.victory,"clean water reaches the seedling")
 	t.eq(Course.bookmark(1),1,"separate garden save")
 	t.eq(Course.bookmark(0),page,"chapter one untouched")
 	t.eq(Course.checkpoint(),normal,"no skip")
