@@ -57,7 +57,7 @@ func setup(life: Life, spots: Array) -> void:
 		var pair := life._scholar_pair(feet,feet,life._who("readers",readers.size()),spot.rotation.y+0.59,idx)
 		r.row = pair[0]
 		r.pupil = r.row[0]
-		r.pupil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		r.pupil.shade.hide()
 		r.book = pair[1]
 		r.chalk = life._batch("DoorScript",feet,true)
 		r.chalk.basis = spot.basis

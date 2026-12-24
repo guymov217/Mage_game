@@ -1,7 +1,9 @@
 {
  "_about": "Who the people of the academy are (docs/tech/academy_people.md). tools/gen_academy_people.py sculpts each one of `people` into art/people/<id>.res; `seats` says who stands where; `spare` are the looks the unnamed ones wear, each again and again in other colours. Every number is impl: chosen by eye. Metres on a person 1.78 m tall, a head's in its fine cells (0.9 cm), colours hex sRGB.",
  "impl": true,
- "level_edge_m": [0.01, 0.024, 0.06],
+ "level_edge_m": [0.0055, 0.012, 0.026],
+ "shade_level": 3,
+ "fill": 0.24,
  "base": {
   "tall": 0.9,
   "pose": "read",
@@ -32,7 +34,7 @@
    "head": {"face": "fair", "size": 0.93, "wide": 1.06, "long": 0.95, "hair": "curls", "eyes": 1.16, "glasses": 1, "freckles": 1, "blush": 1, "cheeks": 0.3},
    "hat": {"height": 46, "base": 15.2, "brim": 23, "bend": 8, "side": -14, "rings": 1.2, "droop": 10, "fall": 0.8, "fall_side": -7, "tip": 13, "sit": 9.6, "wave": 1.6, "curl": 2.2},
    "extras": [{"kind": "scarf", "tail": 0.36}, {"kind": "satchel", "side": -1, "scroll": 1}],
-   "colors": {"skin": "#eac3a4", "hair": "#a4562c", "iris": "#4f6b4a", "robe": "#83403c", "trim": "#b9824e", "lining": "#4e2530", "sash": "#4a2230", "tunic": "#d8cbae", "felt": "#3b3450", "band": "#c9803f", "extra": "#c9583a", "extra2": "#e8c27a", "metal": "#c9a55c"}
+   "colors": {"skin": "#eac3a4", "hair": "#a4562c", "iris": "#4f6b4a", "robe": "#a43f39", "trim": "#cc833e", "lining": "#622434", "sash": "#5d2035", "tunic": "#d8cbae", "felt": "#453a64", "band": "#db7c27", "extra": "#db4d27", "extra2": "#dbb05f", "metal": "#c9a55c"}
   },
   "tavi": {
    "about": "A stocky boy with earth on his boots and a cloud of dark hair under a flat cap; a mason's apron over a moss-green tunic, his sleeves gathered.",
@@ -43,7 +45,7 @@
    "head": {"face": "adept", "size": 0.95, "wide": 1.12, "long": 0.92, "hair": "puff", "eyes": 1.14, "nose": 1.0, "cheeks": 0.5, "smile": 1},
    "hat": {"kind": "beret", "tip": 16, "sit": 11.5},
    "extras": [{"kind": "apron", "slot": "leather", "to": 0.5}, {"kind": "pouch", "x": -0.13}],
-   "colors": {"skin": "#7d5236", "hair": "#1f1613", "iris": "#3a2a1e", "robe": "#5f6b3c", "trim": "#a8894a", "sash": "#4a3422", "boot": "#5a4028", "felt": "#7a5a34", "band": "#54402a", "leather": "#8a6238"}
+   "colors": {"skin": "#7d5236", "hair": "#1f1613", "iris": "#3a2a1e", "robe": "#74863f", "trim": "#b9903d", "sash": "#5d3b20", "boot": "#5a4028", "felt": "#986830", "band": "#694b2a", "leather": "#8a6238"}
   },
   "liri": {
    "about": "The keeper of the greenhouse seedlings: two heavy plaits, a wide straw-coloured hat ringed with flowers, a knitted shawl and leaves in her belt.",
@@ -54,7 +56,7 @@
    "head": {"face": "fair", "size": 0.92, "wide": 1.04, "hair": "pigtails", "eyes": 1.14, "blush": 1, "cheeks": 0.2},
    "hat": {"height": 30, "base": 15.4, "brim": 33, "bend": 7, "side": 3, "rings": 0.6, "band": 5, "flowers": 6, "tip": 11, "wave": 2.2, "curl": 0.6, "edge": 0, "sit": 9.4},
    "extras": [{"kind": "shawl", "to": 1.2, "wide": 0.27, "deep": 0.2, "folds": 8}, {"kind": "sprigs"}],
-   "colors": {"skin": "#c58f6a", "hair": "#4a2c1a", "iris": "#3f6a5a", "robe": "#2f6a78", "trim": "#7fae9a", "sash": "#c9a25a", "lining": "#234650", "felt": "#b99a5c", "band": "#3f7a72", "extra": "#6f9a5a", "extra2": "#e8b8a4"}
+   "colors": {"skin": "#c58f6a", "hair": "#4a2c1a", "iris": "#3f6a5a", "robe": "#298196", "trim": "#81bfa5", "sash": "#dba84a", "lining": "#215564", "felt": "#dbaf57", "band": "#40988c", "extra": "#76a45c", "extra2": "#dba58e"}
   },
   "orin": {
    "about": "All legs and elbows, his fair hair blown to one side as if the wind never let go of it; a scarf far too long and a pale open robe.",
@@ -65,7 +67,7 @@
    "head": {"face": "adept", "size": 0.88, "wide": 0.98, "hair": "side", "eyes": 1.05, "nose": 0.8},
    "hat": {"kind": "none"},
    "extras": [{"kind": "scarf", "tail": 0.55}],
-   "colors": {"skin": "#ecccb2", "hair": "#c2a064", "iris": "#5a7a84", "robe": "#76988c", "trim": "#cfd8c4", "sash": "#4a5a5c", "tunic": "#e2dcc8", "lining": "#46605c", "extra": "#d8d2b8", "extra2": "#5f9a8c"}
+   "colors": {"skin": "#ecccb2", "hair": "#c2a064", "iris": "#5a7a84", "robe": "#8bbeac", "trim": "#d0dbc3", "sash": "#587073", "tunic": "#e2dcc8", "lining": "#517872", "extra": "#dbd4b4", "extra2": "#5ca997"}
   },
   "arden": {
    "about": "Senior apprentice of the ink vault: straight black hair, a dark high-collared robe, vials at her belt and one lit.",
@@ -76,7 +78,7 @@
    "head": {"face": "braid", "size": 0.89, "hair": "long", "eyes": 1.05, "earrings": 1},
    "hat": {"height": 58, "base": 14.6, "brim": 24, "bend": 10, "side": 5, "rings": 0.4, "tip": 9, "curl": 2.6},
    "extras": [{"kind": "vials", "lit": 1}, {"kind": "cape", "to": 1.27, "wide": 0.235, "deep": 0.17, "folds": 5, "fold": 0.02, "slot": "robe"}],
-   "colors": {"skin": "#d9ab88", "hair": "#16110f", "iris": "#6a3f2a", "robe": "#4c2f3a", "trim": "#b8623c", "sash": "#241a20", "extra": "#6a3038", "extra2": "#b8623c", "glow": "#ff9a4a", "felt": "#35222c"}
+   "colors": {"skin": "#d9ab88", "hair": "#16110f", "iris": "#6a3f2a", "robe": "#7c3350", "trim": "#f08a4c", "sash": "#2d1e27", "extra": "#842e39", "extra2": "#ca5927", "glow": "#ff9a4a", "felt": "#6a2c48"}
   },
   "tess": {
    "about": "The youngest of the stone class: a chestnut bob, a round beret pulled to one side, a satchel as big as she is.",
@@ -87,7 +89,7 @@
    "head": {"face": "fair", "size": 0.96, "wide": 1.1, "long": 0.92, "hair": "bob", "eyes": 1.22, "blush": 1, "cheeks": 0.5},
    "hat": {"kind": "beret", "tip": 14, "cock": -12, "sit": 10.5},
    "extras": [{"kind": "satchel", "side": -1, "scroll": 1}, {"kind": "scarf", "tail": 0.2}],
-   "colors": {"skin": "#e6bf9e", "hair": "#6e4428", "iris": "#5e5a3a", "robe": "#7d6038", "trim": "#cdb27a", "sash": "#4a3a24", "felt": "#8a4a34", "band": "#5e3426", "extra": "#b98a48", "extra2": "#6b7a44"}
+   "colors": {"skin": "#e6bf9e", "hair": "#6e4428", "iris": "#5e5a3a", "robe": "#9c7135", "trim": "#dbb971", "sash": "#5d4524", "felt": "#ac4d2b", "band": "#763722", "extra": "#db983b", "extra2": "#72863f"}
   },
   "wynn": {
    "about": "He writes everything down: narrow, stooped over his notes, round glasses, a very tall thin hat and a book under one arm.",
@@ -98,7 +100,7 @@
    "head": {"face": "master", "size": 0.87, "wide": 0.96, "hair": "short", "glasses": 1, "nose": 1.2, "beard": "goatee"},
    "hat": {"height": 72, "base": 14.6, "brim": 18, "bend": 9, "side": -7, "rings": 0.3, "band": 6, "tip": 8},
    "extras": [{"kind": "book"}, {"kind": "pouch", "x": -0.1}],
-   "colors": {"skin": "#d6b092", "hair": "#5a4a40", "iris": "#5a5e62", "robe": "#34566f", "trim": "#a9b4b4", "sash": "#26323e", "felt": "#2a4256", "band": "#8fa0a4", "extra": "#3f7288", "tunic": "#d8ceb4"}
+   "colors": {"skin": "#d6b092", "hair": "#5a4a40", "iris": "#5a5e62", "robe": "#377099", "trim": "#c4d2d2", "sash": "#2a3c4e", "felt": "#325e82", "band": "#8fb0c4", "extra": "#3d89aa", "tunic": "#d8ceb4"}
   },
   "kite": {
    "about": "The smallest of them all, in an older brother's robe: hair in every direction and a hat that falls over his ears.",
@@ -109,7 +111,7 @@
    "head": {"face": "adept", "size": 0.98, "wide": 1.14, "long": 0.88, "hair": "tousled", "eyes": 1.28, "blush": 1, "cheeks": 0.6, "freckles": 1},
    "hat": {"height": 48, "base": 16.6, "brim": 25, "bend": 15, "side": 12, "rings": 1.4, "droop": 20, "fall": 1.0, "fall_side": 9, "tip": 17, "wave": 2.4, "sit": 9.6},
    "extras": [{"kind": "hood"}],
-   "colors": {"skin": "#f0d0b6", "hair": "#b0783c", "iris": "#4a7a72", "robe": "#5f9484", "trim": "#e0d2a4", "sash": "#3c5650", "felt": "#417064", "band": "#e0b45c"}
+   "colors": {"skin": "#f0d0b6", "hair": "#b0783c", "iris": "#4a7a72", "robe": "#6ab9a1", "trim": "#dbcb95", "sash": "#456c63", "felt": "#468c7a", "band": "#dba840"}
   },
   "mika": {
    "about": "The fire class's show-off: long locs with brass beads, a short cape thrown back, sleeves cut for wide gestures.",
@@ -120,7 +122,7 @@
    "head": {"face": "adept", "size": 0.89, "wide": 1.04, "hair": "locs", "beads": 1, "beard": "stubble", "nose": 0.7},
    "hat": {"kind": "none"},
    "extras": [{"kind": "cape", "to": 1.16, "wide": 0.3, "deep": 0.22, "open": 0.16, "folds": 7, "clasp": 1}],
-   "colors": {"skin": "#5e3c28", "hair": "#19110e", "iris": "#3a2a1e", "robe": "#8a4630", "trim": "#dca650", "sash": "#3a2020", "tunic": "#cbb489", "extra": "#b4562e", "extra2": "#e6b85c", "metal": "#d8a648"}
+   "colors": {"skin": "#5e3c28", "hair": "#19110e", "iris": "#3a2a1e", "robe": "#ac4625", "trim": "#db9b34", "sash": "#482222", "tunic": "#cbb489", "extra": "#db5d27", "extra2": "#dba73d", "metal": "#d8a648"}
   },
   "suri": {
    "about": "Calm as the stones she stacks: a high bun, a long fringed shawl, a plain clay robe to the ground.",
@@ -131,7 +133,7 @@
    "head": {"face": "braid", "size": 0.89, "wide": 1.02, "hair": "bun", "eyes": 1.08, "earrings": 1},
    "hat": {"kind": "none"},
    "extras": [{"kind": "shawl", "to": 1.05, "wide": 0.31, "deep": 0.23, "folds": 6, "point": 0.12}],
-   "colors": {"skin": "#96653f", "hair": "#1c1411", "iris": "#4b3a2a", "robe": "#96694a", "trim": "#e0b070", "sash": "#5a3a2c", "extra": "#4f6a58", "extra2": "#d6a45c", "metal": "#d8ae58"}
+   "colors": {"skin": "#96653f", "hair": "#1c1411", "iris": "#4b3a2a", "robe": "#bc784a", "trim": "#dba358", "sash": "#71402b", "extra": "#5c846a", "extra2": "#db9e45", "metal": "#d8ae58"}
   },
   "pax": {
    "about": "A round, contented boy with a bowl of straight dark hair and pockets full of lunch.",
@@ -142,7 +144,7 @@
    "head": {"face": "scholar", "size": 0.95, "wide": 1.12, "long": 0.9, "hair": "bowl", "eyes": 1.12, "blush": 1, "cheeks": 0.9, "nose": 0.6, "brows": 0.55},
    "hat": {"height": 26, "base": 15.4, "brim": 0, "roll": 3.0, "bend": 9, "side": 6, "rings": 0.6, "tip": 16, "sit": 11, "droop": 10},
    "extras": [{"kind": "pouch", "x": -0.1}, {"kind": "pouch", "x": 0.12}, {"kind": "hood"}],
-   "colors": {"skin": "#e2b48c", "hair": "#1d1512", "iris": "#3a2a1e", "robe": "#3c7590", "trim": "#d8cfae", "sash": "#6a4a30", "felt": "#2c5268", "band": "#c9b27c"}
+   "colors": {"skin": "#e2b48c", "hair": "#1d1512", "iris": "#3a2a1e", "robe": "#368cb4", "trim": "#dbd0a8", "sash": "#84552e", "felt": "#286182", "band": "#dbbd76"}
   },
   "elva": {
    "about": "Pale and tall, silver-gold hair in waves to her waist, a robe sewn with stars.",
@@ -153,7 +155,7 @@
    "head": {"face": "fair", "size": 0.86, "hair": "waves", "eyes": 1.06},
    "hat": {"height": 66, "base": 14.4, "brim": 22, "bend": 18, "rings": 0, "tip": 10, "band": 4, "star": 1},
    "extras": [],
-   "colors": {"skin": "#f0d8c6", "hair": "#cfc0a0", "iris": "#6f8f9a", "robe": "#5c7f8c", "trim": "#d8dcc8", "sash": "#93a898", "lining": "#34505c", "felt": "#456470", "band": "#d8dcc8", "metal": "#e6dca8"}
+   "colors": {"skin": "#f0d8c6", "hair": "#cfc0a0", "iris": "#6f8f9a", "robe": "#679baf", "trim": "#d7dbc3", "sash": "#b2d2ba", "lining": "#376173", "felt": "#4c7a8c", "band": "#d7dbc3", "metal": "#e6dca8"}
   },
   "rill": {
    "about": "Hair like a struck match, patched robe singed at the hem, always about to run.",
@@ -164,7 +166,7 @@
    "head": {"face": "adept", "size": 0.92, "wide": 1.05, "long": 0.95, "hair": "tousled", "eyes": 1.16, "freckles": 1, "nose": 0.5},
    "hat": {"kind": "none"},
    "extras": [{"kind": "satchel", "side": -1}, {"kind": "scarf", "tail": 0.26}],
-   "colors": {"skin": "#efc8aa", "hair": "#c25a26", "iris": "#4f7a5a", "robe": "#74423a", "trim": "#3a2a28", "sash": "#c98a3c", "extra": "#d88a3c", "extra2": "#8a2f2a", "tunic": "#b9a88a"}
+   "colors": {"skin": "#efc8aa", "hair": "#c25a26", "iris": "#4f7a5a", "robe": "#91463a", "trim": "#402b28", "sash": "#db8b27", "extra": "#db8127", "extra2": "#98221b", "tunic": "#b9a88a"}
   },
   "fenn": {
    "about": "Watcher of the moth hall: long and thin, a pointed beard, a feathered hat and a moth-brown cloak to the knee.",
@@ -175,7 +177,7 @@
    "head": {"face": "master", "size": 0.86, "hair": "tail", "beard": "goatee", "nose": 1.0},
    "hat": {"height": 44, "base": 14.8, "brim": 29, "bend": 8, "side": 9, "rings": 0.7, "feather": 1, "buckle": 1, "tip": 8, "cock": -6, "edge": 0},
    "extras": [{"kind": "cape", "to": 0.74, "wide": 0.335, "deep": 0.25, "open": 0.24, "folds": 9, "fold": 0.06, "clasp": 1}],
-   "colors": {"skin": "#c99d7c", "hair": "#6a5038", "iris": "#5e5a3a", "robe": "#5b4a34", "trim": "#c2a468", "sash": "#33281e", "extra": "#8a7452", "extra2": "#d8c08a", "felt": "#54442f", "band": "#2e241c"}
+   "colors": {"skin": "#c99d7c", "hair": "#6a5038", "iris": "#5e5a3a", "robe": "#80633e", "trim": "#d5ae5f", "sash": "#402f20", "extra": "#ac8c59", "extra2": "#dbbe7c", "felt": "#6c5433", "band": "#3a2a1f"}
   },
   "teo": {
    "about": "The atlas boy: a long tail of brown hair, a beret, rolled maps standing out of his bag.",
@@ -186,7 +188,7 @@
    "head": {"face": "adept", "size": 0.91, "wide": 1.03, "hair": "tail", "eyes": 1.1, "nose": 0.9, "brows": 0.9},
    "hat": {"kind": "beret", "tip": 13, "cock": 14, "sit": 11},
    "extras": [{"kind": "satchel", "side": -1, "scroll": 1}, {"kind": "hood"}],
-   "colors": {"skin": "#b98458", "hair": "#3a2417", "iris": "#3c4a52", "robe": "#3f5f7c", "trim": "#c4a878", "sash": "#2c3a4a", "felt": "#6a3f3a", "band": "#4a2c2a", "tunic": "#dccfae"}
+   "colors": {"skin": "#b98458", "hair": "#3a2417", "iris": "#3c4a52", "robe": "#406f9b", "trim": "#d8b373", "sash": "#2f455d", "felt": "#84443d", "band": "#5d302d", "tunic": "#dccfae"}
   },
   "iva": {
    "about": "Keeper of the south gate's birds: a grey plait, a kind lined face, a short cape and a soft pointed cap.",
@@ -197,7 +199,7 @@
    "head": {"face": "crone", "size": 0.89, "hair": "braid", "age": 2, "earrings": 1},
    "hat": {"height": 40, "base": 15.2, "brim": 0, "roll": 2.4, "bend": 16, "rings": 0.8, "droop": 16, "fall": 0.9, "tip": 15, "sit": 10},
    "extras": [{"kind": "cape", "to": 1.17, "wide": 0.27, "deep": 0.2, "folds": 8, "open": 0.05, "clasp": 1}],
-   "colors": {"skin": "#c08e68", "hair": "#9a9086", "iris": "#5a6a5e", "robe": "#5a8078", "trim": "#dfd2ac", "sash": "#6a5638", "extra": "#8fae98", "extra2": "#e6dcb6", "felt": "#3f635c", "band": "#dcc88e"}
+   "colors": {"skin": "#c08e68", "hair": "#9a9086", "iris": "#5a6a5e", "robe": "#67a094", "trim": "#dbcc9f", "sash": "#846739", "extra": "#abdab8", "extra2": "#dbd0a4", "felt": "#467c71", "band": "#dbc37e"}
   },
   "lio": {
    "about": "The stargazer: a thoughtful young man in an indigo robe sewn with stars, silver-rimmed glasses and the tallest hat in the court.",
@@ -208,7 +210,7 @@
    "head": {"face": "adept", "size": 0.88, "hair": "curls", "glasses": 1, "beard": "stubble"},
    "hat": {"height": 74, "base": 14.6, "brim": 25, "bend": 14, "side": 4, "rings": 0.5, "star": 1, "tip": 10, "band": 5},
    "extras": [{"kind": "hood"}],
-   "colors": {"skin": "#a9754e", "hair": "#231712", "iris": "#4b3a2a", "robe": "#3b4163", "trim": "#c9b87a", "sash": "#5d5478", "lining": "#232850", "felt": "#2c3152", "band": "#c9b87a", "metal": "#e8d48a"}
+   "colors": {"skin": "#a9754e", "hair": "#231712", "iris": "#4b3a2a", "robe": "#444e85", "trim": "#dbc574", "sash": "#6e6096", "lining": "#212864", "felt": "#323a71", "band": "#dbc574", "metal": "#e8d48a"}
   },
   "rector": {
    "about": "The Academy Rector: silver hair, a tall folded hat, a slate robe to the floor under a plum mantle, the chain of office and a crescent staff.",
@@ -289,16 +291,16 @@
   }
  },
  "school_colors": {
-  "fire": {"robe": "#7f3f35", "trim": "#d0934c", "sash": "#3e2226", "lining": "#452326", "extra": "#bb5a34", "extra2": "#e4b866"},
-  "earth": {"robe": "#725833", "trim": "#c9ab6c", "sash": "#3f3220", "lining": "#3e301e", "extra": "#8c7a42", "extra2": "#dcc48a"},
-  "water": {"robe": "#335f7a", "trim": "#7fa3ad", "sash": "#22384a", "lining": "#1f3a4c", "extra": "#4a90a6", "extra2": "#d4dfd4"},
-  "air": {"robe": "#648f82", "trim": "#d8d8b8", "sash": "#3c5852", "lining": "#35534c", "extra": "#9cc0a8", "extra2": "#eee6c4"},
-  "house_fire": {"robe": "#474a5c", "trim": "#c0673f", "sash": "#8c3b32", "lining": "#2e3040", "extra": "#b04a36", "extra2": "#e0b060"},
-  "house_earth": {"robe": "#4f4c48", "trim": "#b8954c", "sash": "#6e5430", "lining": "#302e2c", "extra": "#8a6a34", "extra2": "#d6bd80"},
-  "house_water": {"robe": "#434a5e", "trim": "#6aa6b8", "sash": "#2f6480", "lining": "#2a3040", "extra": "#3f7f9c", "extra2": "#cfdcd6"},
-  "house_air": {"robe": "#4c5558", "trim": "#9cc4ac", "sash": "#4c7a6c", "lining": "#2e3638", "extra": "#7cae98", "extra2": "#e8e2c4"},
-  "violet": {"robe": "#594a72", "trim": "#c4a8c0", "sash": "#33284a", "lining": "#352a48", "extra": "#84659a", "extra2": "#e0cfe0"},
-  "wine": {"robe": "#6a3a52", "trim": "#d0a890", "sash": "#3a2030", "lining": "#40222f", "extra": "#a05a70", "extra2": "#e6c8a8"},
+  "fire": {"robe": "#b0452f", "trim": "#f0b45a", "sash": "#5a2a2c", "lining": "#6e2f2a", "extra": "#e07a3c", "extra2": "#f4d080"},
+  "earth": {"robe": "#a87a38", "trim": "#ecd08a", "sash": "#5a4426", "lining": "#66492a", "extra": "#8aa04a", "extra2": "#f0dca0"},
+  "water": {"robe": "#2f7fae", "trim": "#a8dce4", "sash": "#234e70", "lining": "#235a7a", "extra": "#4cb4cc", "extra2": "#e6f2e8"},
+  "air": {"robe": "#5fae94", "trim": "#f0ecc4", "sash": "#3c7466", "lining": "#3f7a6a", "extra": "#a4dcb8", "extra2": "#fbf4d4"},
+  "house_fire": {"robe": "#87404a", "trim": "#f0a45a", "sash": "#b04a36", "lining": "#58303a", "extra": "#e0693c", "extra2": "#f6cc78"},
+  "house_earth": {"robe": "#7c7440", "trim": "#e4c878", "sash": "#8a6430", "lining": "#545030", "extra": "#c0924a", "extra2": "#f0dca4"},
+  "house_water": {"robe": "#46639e", "trim": "#8fd4e4", "sash": "#2f78a0", "lining": "#32487a", "extra": "#48a4c8", "extra2": "#e4f0ec"},
+  "house_air": {"robe": "#4a8c94", "trim": "#c4ecc8", "sash": "#4c9a80", "lining": "#33646c", "extra": "#90d0b0", "extra2": "#f6f0d0"},
+  "violet": {"robe": "#7a5cae", "trim": "#e4c4e0", "sash": "#46346e", "lining": "#503c78", "extra": "#b088cc", "extra2": "#f0dcf0"},
+  "wine": {"robe": "#a04472", "trim": "#f0c4a4", "sash": "#5a2a48", "lining": "#6c3050", "extra": "#d07a94", "extra2": "#f6dcc0"},
   "f1": {"skin": "#f0cfb4", "hair": "#a87a44", "iris": "#4f6f80"},
   "f2": {"skin": "#a06c46", "hair": "#1c1310", "iris": "#3a2a1e"},
   "f3": {"skin": "#5c3a26", "hair": "#17100d", "iris": "#33241a"},

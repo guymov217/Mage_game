@@ -84,7 +84,7 @@ POSES = {
     "read": {"R": ((0.178, 1.405, -0.008), (0.238, 1.165, 0.02), (0.135, 1.13, 0.235)), "L": None},
     "ease": {"R": ((0.178, 1.405, -0.008), (0.245, 1.155, -0.015), (0.215, 0.95, 0.105)), "L": None},
     "staff": {"R": ((0.178, 1.405, -0.008), (0.245, 1.155, -0.015), (0.215, 0.95, 0.105)),
-              "L": ((-0.178, 1.405, -0.008), (-0.26, 1.18, 0.03), (-0.31, 1.17, 0.25))},
+              "L": ((-0.178, 1.405, -0.008), (-0.285, 1.185, -0.02), (-0.385, 1.17, 0.175))},
     "clasp": {"R": ((0.178, 1.405, -0.008), (0.25, 1.17, 0.03), (0.055, 1.09, 0.205)),
               "L": ((-0.178, 1.405, -0.008), (-0.25, 1.17, 0.03), (-0.03, 1.07, 0.215))},
 }
@@ -284,7 +284,7 @@ def extras(L, P, p, A, arms, g):
             q = np.sqrt((X / rx) ** 2 + ((Z + 0.004) / rz) ** 2)
             lo_ = lo + (0.05 * np.abs(np.sin(ang * 6)) if k == "shawl" else 0) + (e.get("point", 0.0) * np.clip(np.abs(X) / 0.2, 0, 1) if e.get("point") else 0)
             o = np.maximum((q - 1) * np.minimum(rx, rz) * 0.85, np.maximum(lo_ - Y, Y - 1.51))
-            o = np.maximum(o, -((q - 1) * np.minimum(rx, rz) + 0.022))
+            o = np.maximum(o, -((q - 1) * np.minimum(rx, rz) + max(0.022, 1.7 * (X[1, 0, 0] - X[0, 0, 0]))))         # (never thinner than its tiles)
             if e.get("open"):
                 o = np.where((Z > 0) & (np.abs(X) < e["open"] * t), FAR, o)
             sh = (1 - 0.13 * np.clip(-wob, 0, 1) * t) * (1 if k == "cape" else 0.92 + 0.14 * ((np.floor(Y / CELL) + np.floor(ang * 14)) % 2))
@@ -357,9 +357,9 @@ def extras(L, P, p, A, arms, g):
             L.add(cap(P, (c[0], 0.02, c[2]), (c[0], th, c[2]), 0.0155) - kn, WOOD, 0.95 + 0.08 * np.sin(Y * 37))
             L.add(cap(P, (c[0], 0.012, c[2]), (c[0], 0.05, c[2]), 0.02), METAL)
             if e.get("head") == "lantern":
-                hx, hz = c[0], c[2] + 0.16
-                L.add(cap(P, (c[0], th - 0.02, c[2]), (c[0], th + 0.045, c[2] + 0.07), 0.013), METAL)
-                L.add(cap(P, (c[0], th + 0.045, c[2] + 0.07), (hx, th + 0.02, hz), 0.012), METAL)
+                hx, hz = c[0] - 0.035, c[2] + 0.1
+                L.add(cap(P, (c[0], th - 0.02, c[2]), (c[0] - 0.015, th + 0.045, c[2] + 0.045), 0.013), METAL)
+                L.add(cap(P, (c[0] - 0.015, th + 0.045, c[2] + 0.045), (hx, th + 0.02, hz), 0.012), METAL)
                 L.add(cap(P, (hx, th + 0.02, hz), (hx, th - 0.05, hz), 0.0065), METAL)
                 y0 = th - 0.17
                 L.add(np.maximum(cap(P, (hx, y0, hz), (hx, y0 + 0.07, hz), 0.043, 0.036), 0 * X - 1), GLOW)
@@ -770,7 +770,7 @@ def person(p):
     levels = []
     for k in LODS:
         h = CELL * k / s                                            # (a small person is made of the same voxels, not smaller ones)
-        org, G = grid((-0.46, 0.0, -0.42), (0.46, 2.2 if has_staff else 1.62, 0.52), h)
+        org, G = grid((-0.54, 0.0, -0.42), (0.46, 2.2 if has_staff else 1.62, 0.52), h)
         L, B, AL, AB = body(G, p)
         fat = 0.12 * h * (k > 1) * (1 + (k > 2))
         hf = HF * hs / s
@@ -804,7 +804,7 @@ def person(p):
         if e.get("head") == "lantern":                              # (where its flame is: a light of its own there)
             W = A[-1][2]
             f = (W - A[-1][1]) / np.linalg.norm(W - A[-1][1])
-            meta["lamp"] = list((W + f * 0.075 + V(0, e["tall"] - 0.14 - W[1], 0.16)) * s)
+            meta["lamp"] = list((W + f * 0.075 + V(-0.035, e["tall"] - 0.14 - W[1], 0.1)) * s)
     return levels, meta
 
 

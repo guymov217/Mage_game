@@ -15,13 +15,13 @@ func _init() -> void:
 		var id := file.get_basename()
 		if file.get_extension() != "bin" or (args.size() > 1 and not args.slice(1).has(id)):
 			continue
-		var mesh := bake(FileAccess.open(args[0].path_join(file), FileAccess.READ), edges)
+		var mesh := bake(FileAccess.open(args[0].path_join(file), FileAccess.READ), edges, int(data.shade_level))
 		var err := ResourceSaver.save(mesh, OUT + id + ".res", ResourceSaver.FLAG_COMPRESS)
 		print("%s: %d verts, %d tris, error %d" % [id, mesh.surface_get_array_len(0), mesh.surface_get_array_index_len(0) / 3, err])
 	quit()
 
 
-func bake(f: FileAccess, edges: Array) -> ArrayMesh:
+func bake(f: FileAccess, edges: Array, shade: int) -> ArrayMesh:
 	var head: Dictionary = JSON.parse_string(f.get_buffer(f.get_32()).get_string_from_utf8())
 	var pos := PackedVector3Array()
 	var nrm := PackedVector3Array()
@@ -47,25 +47,36 @@ func bake(f: FileAccess, edges: Array) -> ArrayMesh:
 			index = tri
 		else:
 			lods[float(edges[i - 1])] = tri
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = pos
-	arrays[Mesh.ARRAY_NORMAL] = nrm
-	arrays[Mesh.ARRAY_COLOR] = col
-	arrays[Mesh.ARRAY_CUSTOM0] = lat
-	arrays[Mesh.ARRAY_CUSTOM1] = bone
-	arrays[Mesh.ARRAY_INDEX] = index
-	var mesh := ArrayMesh.new()
-	var flags := (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) \
-		| Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods, flags)
-	# (Room for a raised arm: the box is what is culled.)
-	mesh.custom_aabb = mesh.get_aabb().grow(float(head.tall) * 0.22)
+	var grow := float(head.tall) * 0.22                 # (room for a raised arm: the box is what is culled)
+	var mesh := _mesh([pos, nrm, col, lat, bone, index], lods, grow)
+	# The shadow's own mesh: one coarse level, nothing else.
+	var a := 0
+	for i in shade:
+		a += int(head.levels[i][0])
+	var b := a + int(head.levels[shade][0])
+	var only := PackedInt32Array()
+	for i: int in lods[float(edges[shade - 1])]:
+		only.append(i - a)
+	mesh.set_meta("shade", _mesh([pos.slice(a, b), nrm.slice(a, b), col.slice(a, b), lat.slice(a * 4, b * 4), bone.slice(a * 4, b * 4), only], {}, grow))
 	for k: String in ["shoulder", "elbow", "wrist", "neck", "eye", "tip", "hold", "lamp"]:
 		if not head.has(k):
 			continue
 		mesh.set_meta(k, Vector3(head[k][0], head[k][1], head[k][2]))
 	mesh.set_meta("tall", float(head.tall))
+	return mesh
+
+
+static func _mesh(from: Array, lods: Dictionary, grow: float) -> ArrayMesh:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	var kinds := [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_CUSTOM0, Mesh.ARRAY_CUSTOM1, Mesh.ARRAY_INDEX]
+	for i in kinds.size():
+		arrays[kinds[i]] = from[i]
+	var mesh := ArrayMesh.new()
+	var flags := (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) \
+		| Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods, flags)
+	mesh.custom_aabb = mesh.get_aabb().grow(grow)
 	return mesh
 
 

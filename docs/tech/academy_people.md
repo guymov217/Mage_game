@@ -12,7 +12,7 @@ sculpted offline and drawn as one mesh.
 1. `data/academy_people.json` describes a person: height, build, robe, face, hair, hat, what they carry, colours.
 2. `tools/gen_academy_people.py` (numpy, scipy) builds them as distance fields on the wizard's lattice: 1.4 cm for the body, 0.9 cm for the head,
    with the wizards' own faces (`data/fine_head_wizard_*.json`, `tools/gen_wizard_head.py`). Only the skin is kept, in four levels
-   of detail (1, 2, 4 and 7 voxels to a tile).
+   of detail (1, 2, 4 and 7 voxels to a tile). The coarsest also throws the shadow, from a twin node (`shade`).
 3. `tools/bake_academy_people.gd` writes `art/people/<id>.res`; Godot picks the level by its size on the screen (`level_edge_m`).
 4. `scripts/ordan/hub/academy_person.gd` is the person in the hub; `shaders/academy_person.gdshader` paints the palette slots and does the moving:
    the free arm (`reach`, `point`), the head (`look`), the step (`walk`), and a blink.

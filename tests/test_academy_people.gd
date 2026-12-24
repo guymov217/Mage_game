@@ -28,7 +28,8 @@ func test_every_person_is_one_mesh_with_levels() -> void:
 		t.eq(p.mesh.get_surface_count(), 1, id + " is one draw")
 		t.check(p.tip.y > p.eye.y and p.eye.y > p.shoulder.y and p.shoulder.y > p.hold.y, id + " stands upright")
 		t.check(p.tip.y > 1.4 and p.tip.y < 2.4, "%s is as tall as a person: %.2f" % [id, p.tip.y])
-		t.eq(p.get_child_count(), 0, id + " has no body")
+		t.eq(p.find_children("*", "CollisionObject3D", true, false).size(), 0, id + " has no body")
+		t.check(p.shade.mesh.surface_get_array_index_len(0) < p.mesh.surface_get_array_index_len(0) / 8, id + " throws a cheap shadow")
 		p.free()
 
 

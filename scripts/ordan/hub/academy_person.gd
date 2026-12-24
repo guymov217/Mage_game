@@ -16,6 +16,7 @@ var wrist := Vector3.ZERO
 var eye := Vector3.ZERO             # between the eyes, in the person's own space (as all of these)
 var tip := Vector3.ZERO             # the top of the hat
 var hold := Vector3.ZERO            # between the hands
+var shade: MeshInstance3D            # the coarse twin that throws the shadow
 var _gaze := Vector2.ZERO
 
 
@@ -34,7 +35,14 @@ static func make(id_: String, colors := {}, seed_ := 0) -> AcademyPerson:
 	for k: String in ["shoulder", "elbow", "wrist", "eye", "tip", "hold"]:
 		p.set(k, p.mesh.get_meta(k))
 	p.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	p.set_instance_shader_parameter(&"who", fposmod(seed_ * 0.618034, 1.0))
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.shade = MeshInstance3D.new()
+	p.shade.mesh = p.mesh.get_meta("shade")
+	p.shade.material_override = p.material_override
+	p.shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	p.shade.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	p.add_child(p.shade)
+	p._set_pose(&"who", fposmod(seed_ * 0.618034, 1.0))
 	return p
 
 
@@ -47,8 +55,8 @@ static func _paint(id_: String, colors: Dictionary, m: Mesh) -> ShaderMaterial:
 	c.merge(colors, true)
 	var skin := Color(String(c.skin))
 	var hair := Color(String(c.hair))
-	var own := {"lip": skin * Color(0.86, 0.6, 0.6), "blush": skin * Color(0.98, 0.8, 0.76), "brow": hair.darkened(0.1).lerp(skin, 0.18), "beard": hair, "white": Color("d8d2c4"), "dark": Color("17110f"),
-		"felt": Color(String(c.robe)).darkened(0.2), "band": Color(String(c.trim)).lerp(Color(String(c.robe)), 0.4)}
+	var own := {"lip": skin * Color(0.86, 0.6, 0.6), "blush": skin * Color(0.99, 0.87, 0.84), "brow": hair.darkened(0.1).lerp(skin, 0.18), "beard": hair, "white": Color("d8d2c4"), "dark": Color("17110f"),
+		"felt": Color(String(c.robe)).darkened(0.12), "band": Color(String(c.trim)).lerp(Color(String(c.robe)), 0.22)}
 	var paint := PackedColorArray()
 	for s: String in SLOTS:
 		paint.append(Color(String(c[s])) if c.has(s) else own[s])
@@ -56,16 +64,22 @@ static func _paint(id_: String, colors: Dictionary, m: Mesh) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/academy_person.gdshader")
 	mat.set_shader_parameter(&"paint", paint)
+	mat.set_shader_parameter(&"fill", float(data().fill))
 	for k: String in ["shoulder", "elbow", "neck", "tall"]:
 		mat.set_shader_parameter(StringName(k), m.get_meta(k))
 	_paints[key] = mat
 	return mat
 
 
+func _set_pose(what: StringName, v: Variant) -> void:
+	set_instance_shader_parameter(what, v)
+	shade.set_instance_shader_parameter(what, v)
+
+
 ## The free arm turned at the shoulder, and the forearm at the elbow before it.
 func reach(turn: Basis, bend := Basis.IDENTITY) -> void:
-	set_instance_shader_parameter(&"arm_turn", _quat(turn))
-	set_instance_shader_parameter(&"elbow_turn", _quat(bend))
+	_set_pose(&"arm_turn", _quat(turn))
+	_set_pose(&"elbow_turn", _quat(bend))
 
 
 ## The free arm straight out along `way` (the person's own space), `k` of the way there.
@@ -80,17 +94,17 @@ func look(at: Vector3, k := 1.0) -> void:
 	var to := at - eye
 	var want := Vector2(clampf(atan2(to.x, to.z), -0.95, 0.95), clampf(-atan2(to.y, Vector2(to.x, to.z).length()), -0.4, 0.35))
 	_gaze = _gaze.lerp(want, k)
-	set_instance_shader_parameter(&"gaze", _gaze)
+	_set_pose(&"gaze", _gaze)
 
 
 func ahead(k := 1.0) -> void:
 	if _gaze.length_squared() > 1e-6:
 		_gaze = _gaze.lerp(Vector2.ZERO, k)
-		set_instance_shader_parameter(&"gaze", _gaze)
+		_set_pose(&"gaze", _gaze)
 
 
 func walk(phase: float) -> void:
-	set_instance_shader_parameter(&"step_phase", phase)
+	_set_pose(&"step_phase", phase)
 
 
 static func _quat(b: Basis) -> Vector4:

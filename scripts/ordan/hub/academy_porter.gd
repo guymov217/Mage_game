@@ -94,6 +94,11 @@ func _pose(player: Vector3, gap: float) -> void:
 	var to := player - global_position
 	var still: bool = guide._still
 	var face := atan2(to.x, to.z)
+	var eyes := get_viewport().get_camera_3d()
+	if eyes != null and gap < Tuning.f("guide.greet_m") * 2.0:
+		# Turned to whoever is watching, so his staff does not stand before his face.
+		var seen := eyes.global_position - global_position
+		face = lerp_angle(face, atan2(seen.x, seen.z), 0.9)
 	var point := Vector3.INF
 	if mood == POINTING and guide.way.size() > 1 and gap > 1.9:
 		# Half turned: his face is still the player's, his arm is the path's.
