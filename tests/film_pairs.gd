@@ -3,13 +3,16 @@ extends "res://tests/pair_kit.gd"
 ## player's own camera, every spell drawn, paid and fired, and a foe who keeps walking.
 const SHOTS := {
 	"wildfire": {"arena": "library", "casts": [
-		[["Y", "M"], "bolt", "foe", 2.9], [["M", "Y"], "bolt", "wood", 2.8], [["Y", "M"], "wall", "ahead", 3.2], [["Y", "M"], "raise", "near", 3.4]]},
+		[["Y", "M"], "bolt", "foe", 2.9], [["M", "Y"], "bolt", "wood", 2.8], [["Y", "M"], "wall", "ahead", 3.4]]},
 	"rootline": {"arena": "library", "casts": [[["Y"], "tether", "foe", 3.6], [["Y"], "tether", "foe", 0.9, "burn"], [["M", "Y"], "bolt", "cord", 3.2]]},
 	"lifeline": {"arena": "library", "casts": [[["heart", "C"], "bolt", "foe", 3.0], [["heart", "C"], "bolt", "foe", 2.2, "bolt_away"], [["heart", "C"], "imbue", "table", 2.4], [["heart", "C"], "raise", "near", 3.4]]},
 	"bonesetter": {"arena": "library", "hurt": true, "casts": [[["C", "heart"], "bolt", "foe", 2.4], [["C", "heart"], "imbue", "ahead", 2.6], [["C", "heart"], "wall", "near", 3.0], [["C", "heart"], "beam", "foe", 2.4]]},
+	"prism": {"arena": "library", "casts": [[["plus", "triangle"], "bolt", "foe", 2.2], [["plus", "triangle"], "wall", "ahead", 2.6], [["plus", "triangle"], "bolt", "foe", 2.0], [["plus", "triangle"], "raise", "ahead", 3.6]]},
+	"snowblind": {"arena": "library", "casts": [[["triangle", "plus"], "bolt", "foe", 2.6], [["triangle", "plus"], "bolt", "foe", 3.0], [["triangle", "plus"], "wall", "ahead", 3.0], [["triangle", "plus"], "imbue", "ahead", 2.0]]},
+	"brand": {"arena": "library", "casts": [[["horseshoe", "M"], "bolt", "foe", 3.4], [["horseshoe", "M"], "wall", "ahead", 2.6], [["horseshoe", "M"], "raise", "near", 5.0]]},
 	"wildfire_forms": {"arena": "library", "casts": [
 		[["Y", "M"], "rune", "near", 2.6], [["Y", "M"], "burst", "foe", 2.4], [["Y", "M"], "nova", "ahead", 2.4], [["Y", "M"], "beam", "foe", 2.8],
-		[["M", "Y"], "nova", "ahead", 2.2], [["M", "Y"], "wall", "ahead", 2.8], [["M", "Y"], "raise", "near", 3.0]]},
+		[["M", "Y"], "nova", "ahead", 2.2], [["M", "Y"], "wall", "ahead", 2.8], [["M", "Y"], "raise", "near", 3.0], [["Y", "M"], "raise", "near", 3.6]]},
 }
 var m: DuelMatch
 var clock := 0
@@ -135,7 +138,13 @@ func _run() -> void:
 			await get_tree().physics_frame
 		var c = pairs_of(m).last if pairs_of(m) != null else null
 		if is_instance_valid(c):
-			print("FILM told ", c.told.keys(), " nodes ", c.get("roots").pos.size() if c.get("roots") != null else 0)
+			print("FILM told ", c.told.keys(), " nodes ", c.get("roots").pos.size() if c.get("roots") != null else 0, " burnt ", Array(c.get("roots").state).filter(func(x): return x >= 2).size() if c.get("roots") != null else 0)
+		if OS.get_environment("DBG") != "" and is_instance_valid(c):
+			var g: Variant = c.roots
+			for i in g.pos.size():
+				if g.state[i] != 0 or i % 10 == 0:
+					print("N ", i, " s", g.state[i], " ", (g.pos[i] as Vector3).snapped(Vector3.ONE * 0.01), " links ", g.links[i], " lit ", snappedf(g.lit_at[i], 0.01), " born ", snappedf(g.born[i], 0.01), " front ", g.front.has(i))
+			print("age ", g.age, " mps ", g.cfg.fire_mps, " front ", g.front.size())
 	get_tree().quit()
 
 

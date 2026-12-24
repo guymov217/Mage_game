@@ -24,6 +24,9 @@ var coat := {}
 func start() -> void:
 	fuse_first = spec.subject == "nature"
 	heat = float(share.get("fire", 0.0)) * float(cfg.heat_k)
+	if spec.form == "wall":
+		cfg = cfg.duplicate()
+		cfg.fire_mps = cfg.hedge_fire_mps      # (a standing hedge is eaten column by column, not run through like a fuse)
 	roots = Growth.new(cfg, rng.randi(), source)
 	roots.wet_at = home.soaked
 	roots.hot = not fuse_first
@@ -99,8 +102,9 @@ func wall() -> void:
 		var x := lerpf(-half, half, float(c) / (cols - 1))
 		var foot := ground(at + side * x)
 		if not foot.is_finite() or not sees(at + UP * 0.4, foot + UP * 0.4):
+			continue      # (furniture stands here: the hedge closes over the gap, so the fire has a road across it)
+		if not prev.is_empty() and roots.pos[prev[0]].distance_to(foot) > float(cfg.hedge_gap_m):
 			prev = PackedInt32Array()
-			continue
 		var stack := PackedInt32Array()
 		var rows := int(cfg.hedge_rows)
 		for y in rows:

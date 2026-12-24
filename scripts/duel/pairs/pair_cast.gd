@@ -37,8 +37,10 @@ func flame(_at: Vector3, _r: float) -> void: pass
 func blade(_a: Vector3, _b: Vector3, _r: float) -> void: pass
 func arcane(_at: Vector3, _r: float) -> void: pass
 func shade(_at: Vector3, _r: float) -> void: pass
+func spark(_at: Vector3, _r: float) -> void: pass
 func hazard(_at: Vector3) -> Vector3: return Vector3.INF   # where a bot standing at `at` would be hurt
 func burning_roots() -> Growth: return null   # wood that can pass fire to, or take it from, another cast's wood
+func ice_points() -> Array: return []          # shining ice of ours that light can split in or bounce off
 func retire() -> void: retired = true
 func over() -> bool: return true
 func step(_dt: float) -> void: pass
@@ -145,6 +147,8 @@ func hold(f: Fighter, at: Vector3, seconds: float, look := {}) -> Grip:
 func throw_body(school: String, J: float, hit: Callable, look: Callable, from := Vector3.INF, dir := Vector3.INF, mps := -1.0) -> SolidPieces.Piece:
 	var a: Vector3 = from if from.is_finite() else ev.tip
 	var d: Vector3 = dir if dir.is_finite() else ev.aim_dir
+	if mps <= 0.0 and spec.speed_mps < 1.0:
+		mps = float(home.throw_mps())   # (only a Bolt's recipe has a flight speed)
 	var p := SpellPhysics.bolt({"cast": cast_id, "school": school, "from": a, "to": a + d.normalized(), "size": spec.size_class,
 		"charge": spec.charge, "caster": source, "draw": false, "speed": mps if mps > 0.0 else spec.speed_mps, "J": J, "on_contact": hit})
 	if p != null:

@@ -147,6 +147,10 @@ func _flames() -> void:
 	var sum := Vector3.ZERO
 	var count := 0
 	var room := int(g.cfg.flame_cubes)
+	# A great fire keeps its whole length: with more wood alight than the budget, every second or third node carries a
+	# broader tongue for its neighbours instead of the far end going dark.
+	var stride := maxi(1, ceili(float(g.burning) * 5.5 / room))
+	var broad := 1.0 + 0.22 * (stride - 1)
 	for i in range(g.pos.size() - 1, -1, -1):
 		var t: float = g.age - g.lit_at[i]
 		var w: float = g.girth[i] / float(g.cfg.girth_m)
@@ -163,7 +167,7 @@ func _flames() -> void:
 		if g.lit_at[i] > last:
 			last = g.lit_at[i]
 			head = i
-		if out.size() >= room:
+		if i % stride != 0:
 			continue
 		var life: float = g.cfg.burn_s
 		var k_in := minf(1.0, t / 0.10)
@@ -171,6 +175,7 @@ func _flames() -> void:
 		var rush := 1.0 + 0.9 * maxf(0.0, 1.0 - t / 0.35)
 		# One tongue: a leaning, tapering stack that licks up and drops back, with a single flake torn off its tip.
 		var lick := 0.62 + 0.38 * sin(t * (8.0 + 5.0 * h(i, 4)) + TAU * h(i, 5)) * sin(t * 5.3 + i)
+		w *= broad
 		var tall := (0.42 + 0.34 * h(i, 6)) * w * strength * rush * lick
 		var lean := Vector3(sin(t * 4.1 + i * 0.55), 0.0, cos(t * 3.4 + i * 0.7)) * 0.16
 		for j in 5:

@@ -14,6 +14,12 @@ const TABLE := {
 		"forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"]},
 	"telekinesis+life": {"script": "res://scripts/duel/pairs/bonesetter.gd", "tuning": "lab.bonesetter",
 		"forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"]},
+	"light+ice": {"script": "res://scripts/duel/pairs/prism.gd", "tuning": "lab.prism",
+		"forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"]},
+	"ice+light": {"script": "res://scripts/duel/pairs/snowblind.gd", "tuning": "lab.snowblind",
+		"forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"]},
+	"metal+fire": {"script": "res://scripts/duel/pairs/brand.gd", "tuning": "lab.brand",
+		"forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"]},
 	"fire+nature": {"script": "res://scripts/duel/pairs/wildfire.gd", "tuning": "lab.wildfire",
 		"forms": ["bolt", "wall", "nova", "rune", "raise"]},
 }
@@ -157,6 +163,7 @@ func touch(school: String, kind: String, at: Vector3, energy := 0.0, from := Vec
 			"fire": c.flame(at, r)
 			"arcane": c.arcane(at, r)
 			"shadow": c.shade(at, r)
+			"lightning": c.spark(at, r)
 		if kind == "cut" or school == "blades" or (school in ["earth", "metal"] and energy >= Tuning.f("tether.cut_J")):
 			c.blade(from if from.is_finite() and from.distance_to(at) < r * 2.0 else at, at, r * 0.5)
 
@@ -178,6 +185,19 @@ func _other_spell(ev: CastEvent, _effects: Array) -> void:
 		var foot := at + off
 		foot.y = 0.0
 		touch(s.subject, "cut" if s.subject == "blades" else "", foot)
+
+
+func throw_mps() -> float:
+	return float(Tuning.value("lab.pairs").throw_mps)
+
+
+## Eyes. A bot that is blind sees nobody: it keeps what it remembers and guesses (SchoolBolt.perceived asks here).
+func blind(f: Fighter, secs: float) -> void:
+	f.set_meta(&"pair_blind", duel.clock + secs)
+
+
+func blinded(f: Fighter) -> bool:
+	return is_instance_valid(f) and duel.clock < float(f.get_meta(&"pair_blind", -1.0))
 
 
 func soaked(at: Vector3) -> bool:

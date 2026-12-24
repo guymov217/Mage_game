@@ -132,5 +132,4 @@ func test_every_designed_form_is_drawn_and_lives() -> void:
 				var told: Dictionary = c.told
 				var done_: bool = await until(2 * HZ, func(): return not told.is_empty())
 				t.check(done_, "%s %s does its work: %s" % [order, form, told.keys()])
-				print("DBG ", order, form, told)
 			await Kit.close(self, m)
