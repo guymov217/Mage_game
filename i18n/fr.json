@@ -948,5 +948,17 @@
  "My reflection cast a spell at me. Will you look?": "Mon reflet m’a jeté un sort. Tu viens voir ?",
  "Someone is still teaching in the empty lecture hall.": "Quelqu’un enseigne encore dans l’amphithéâtre vide.",
  "Every page is written. The academy is yours.": "Toutes les pages sont écrites. L’académie est à toi.",
- "The Rector is waiting for you. Follow the star.": "La Rectrice t’attend. Suis l’étoile."
+ "The Rector is waiting for you. Follow the star.": "La Rectrice t’attend. Suis l’étoile.",
+ "Academy map": "Carte de l’Académie",
+ "You are here": "Tu es ici",
+ "Your goal": "Ton objectif",
+ "Available now": "Disponible",
+ "Practice": "Entraînement",
+ "Look and wand": "Tenue et baguette",
+ "The Student Stage": "La Scène des élèves",
+ "Join a class, start the creature trials or ask Bram the way.": "Suis un cours, commence les épreuves des créatures ou demande ton chemin à Bram.",
+ "Train against the academy. The Rector waits here when the story is read.": "Entraîne-toi contre l’Académie. La Rectrice t’attend ici à la fin de l’histoire.",
+ "Build your wand at the counter.": "Fabrique ta baguette au comptoir.",
+ "Practice this tower's glyphs at its door.": "Entraîne-toi aux glyphes de cette tour devant sa porte.",
+ "Lost? Press %s for the map.": "Tu cherches ton chemin ? Appuie sur %s pour la carte."
 }

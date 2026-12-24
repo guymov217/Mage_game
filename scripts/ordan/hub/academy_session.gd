@@ -146,7 +146,7 @@ func _wire_hub(hub: AcademyHub) -> void:
 
 ## The kind of step the star is for ("" with the guide off, or when it has nothing to show).
 func _step_kind() -> String:
-	return String(guide.step.get("kind", "")) if is_instance_valid(guide) and Path.enabled() else ""
+	return String(guide.errand.get("kind", "")) if is_instance_valid(guide) and Path.enabled() else ""
 
 
 ## The objective line: up while the guide is on, or while the player follows a class picked in the journal.
@@ -666,6 +666,7 @@ func open_pause(which := "main", focus_id := "") -> void:
 			if in_hub and scene is AcademyHub and (scene as AcademyHub).queued != "":
 				list.append(["leave_queue", "Leave the queue"])
 			if in_hub:
+				list.append(["map", "Academy map"])
 				list.append(["lesson", "First lesson"])
 				list.append(["lab", "Enter the lab"])
 				list.append(["book", "Open the book"])
@@ -799,6 +800,9 @@ func _on_pause(id: String) -> void:
 		"lab", "lesson":
 			close_pause()
 			enter_lab(id == "lesson")
+		"map":
+			close_pause()
+			open_map()
 		"book":
 			close_pause()
 			_on_book(true)
@@ -963,10 +967,10 @@ func open_class(station := -1, tower: HubSpot = null, lesson := false) -> void:
 		overlay = preload("res://scripts/ordan/hub/tower_lesson.gd").new()
 		ui.add_child(overlay)
 		overlay.call("setup",tower,boot != "demo")
-	elif not lesson and _step_kind() == "chapter" and int(guide.step.station) == station:
+	elif not lesson and _step_kind() == "chapter" and int(guide.errand.station) == station:
 		overlay = preload("res://scripts/ordan/hub/quest_offer.gd").new()
 		ui.add_child(overlay)
-		overlay.call("setup", guide.step)
+		overlay.call("setup", guide.errand)
 	elif station == -2:
 		overlay = load("res://scripts/ordan/hub/sky_tutor.gd").new()
 		ui.add_child(overlay)
@@ -977,12 +981,32 @@ func open_class(station := -1, tower: HubSpot = null, lesson := false) -> void:
 		overlay = preload("res://scripts/ordan/hub/study_group.gd").new()
 		ui.add_child(overlay)
 		overlay.call("setup", station)
-		overlay.set("on_way", _step_kind() == "class" and not guide.step.get("picked", false) and int(guide.step.subject) == station % 4)
+		overlay.set("on_way", _step_kind() == "class" and not guide.errand.get("picked", false) and int(guide.errand.subject) == station % 4)
 		var life := scene.get_node_or_null("evening_classes")
 		if life != null:
 			life.call("assignment", station)
 			overlay.connect("retry",life.assignment.bind(station))
 		overlay.connect("passed",_on_seal)
+	overlay.connect("finished",_leave_class,CONNECT_ONE_SHOT)
+	if not headless:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+## The academy map, over the court like the journal: the wizard stands still and the wand is let go first.
+func open_map() -> void:
+	if _busy or state != "hub" or overlay != null or ui.paused or ui.book != null or not (scene is AcademyHub):
+		return
+	var hub := scene as AcademyHub
+	if hub.wizard == null or hub.found or hub.book_open or not is_instance_valid(guide):
+		return
+	input.release_controls()
+	ui.show_card("","")
+	ui.show_prompt("")
+	card_for = null
+	_card_forced = false
+	overlay = preload("res://scripts/ordan/hub/academy_map.gd").new()
+	overlay.set("guide", guide)
+	ui.add_child(overlay)
 	overlay.connect("finished",_leave_class,CONNECT_ONE_SHOT)
 	if not headless:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -1005,12 +1029,13 @@ func _leave_class(action: String, target: int) -> void:
 		practice = overlay.call("lab_options")
 	elif action == "tower_rival" and boot != "demo" and overlay.has_method("rival_options"):
 		practice = overlay.call("rival_options")
+	var place: Dictionary = overlay.call("picked") if action == "place" else {}
 	var life := scene.get_node_or_null("evening_classes")
 	if life != null:
 		life.call("assignment",-1)
 	overlay.queue_free()
 	overlay = null
-	show_guidance(is_instance_valid(class_guide) and int(class_guide.get("target")) >= 0)
+	show_guidance(is_instance_valid(class_guide) and (int(class_guide.get("target")) >= 0 or (is_instance_valid(guide) and guide.visiting())))
 	if not headless:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	match action:
@@ -1018,6 +1043,12 @@ func _leave_class(action: String, target: int) -> void:
 			show_guidance(true)
 			class_guide.call("follow",target)
 		"talk": open_class(target, null, true)
+		"map": open_map()
+		"place":
+			show_guidance(true)
+			class_guide.set("target", -1)
+			if is_instance_valid(guide):
+				guide.visit(place)
 		"next", "lead":
 			if is_instance_valid(class_guide):
 				class_guide.set("target", -1)

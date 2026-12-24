@@ -103,7 +103,8 @@ func _play() -> void:
 	if not session.overlay is Journal:
 		_finish_run(false,"Journal did not open")
 		return
-	print("SEMINAR_START ",JSON.stringify({"source":"scripted_controller","keys":["F4","M"]}))
+	print("SEMINAR_START ",JSON.stringify({"source":"scripted_controller","keys":["F4","Left","M"]}))
+	hit_key(KEY_LEFT)
 	hit_key(KEY_M)
 	var room := 0
 	var previous := 0

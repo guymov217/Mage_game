@@ -7,6 +7,7 @@ extends Node3D
 ## door, until the player asks to be led ("Follow the star" in the journal, or a class picked there).
 const Path := preload("res://scripts/ordan/hub/academy_path.gd")
 const Walk := preload("res://scripts/ordan/hub/hub_walk.gd")
+const Places := preload("res://scripts/ordan/hub/academy_places.gd")
 const Porter := preload("res://scripts/ordan/hub/academy_porter.gd")
 const GOLD := Color("ff9a1f")
 const PALE := Color("ffd27a")
@@ -22,6 +23,7 @@ var session: Node
 var hub: AcademyHub
 var walk: RefCounted
 var step := {}                    # what the star is for now (academy_path.gd), {} for nothing
+var errand := {}                  # the step the story asks for, also while the star leads to a place picked on the map
 var led := true                   # star, path, porter and lines (a new player, or one who asked); else the quiet mark
 var way := PackedVector2Array()   # the way there, plan points
 var reach := 0.0                  # its length (m)
@@ -32,6 +34,8 @@ var said := ""                    # the line in the bubble (already in the playe
 var said_by := ""
 var said_at := Vector3.ZERO
 var porter: Porter
+var _visit := {}                  # a place or a person picked on the map (academy_places.gd)
+var _met := false                 # and the player has reached it
 var _asked := ""                  # the step the player asked to be led to
 var _said_t := 0.0
 var _call_t := 0.0
@@ -56,6 +60,8 @@ func setup(s: Node, h: AcademyHub) -> void:
 	walk = Walk.open()
 	for point: Vector3 in Path.Lesson.Life.class_spots():
 		walk.keep_clear(Vector2(point.x, -point.z), Tuning.f("guide.crowd_m"))
+	for d: Dictionary in hub.daises.values():      # a way never crosses a circle that would queue the player
+		walk.keep_clear(Vector2(d.pos.x, -d.pos.z), 2.2)
 	add_to_group(&"ordan_motion_preferences")
 	var prefs: Variant = Save.get_value("settings", {})
 	set_motion_preference(str(prefs.get("camera_motion", "normal")) if prefs is Dictionary else "normal")
@@ -64,6 +70,7 @@ func setup(s: Node, h: AcademyHub) -> void:
 	porter.setup(self, hub.get_node_or_null("evening_classes"))
 	hub.spots.append(porter.spot)
 	if hub.visuals:
+		preload("res://scripts/ordan/hub/academy_map_ink.gd").plan(walk.rows, walk.origin, Walk.CELL)   # (the map opens without a hitch)
 		_build()
 
 
@@ -86,8 +93,12 @@ func refresh() -> void:
 	if picked >= 0:
 		step = Path.class_step(Path.Lesson.SUBJECTS.find(Path.Lesson.Life.school_at(picked)), picked)
 		step.picked = true
+		_visit = {}
+	elif not _visit.is_empty():
+		step = Places.step_to(_visit)
 	else:
 		step = Path.next() if Path.enabled() else {}
+	errand = (Path.next() if Path.enabled() else {}) if step.get("kind", "") == "place" else step
 	if _asked != String(step.get("id", "")):
 		_asked = ""
 	led = Path.newcomer() or step.get("picked", false) or _asked != ""
@@ -100,31 +111,57 @@ func refresh() -> void:
 
 ## The player asks the way: this step is led like a newcomer's, once.
 func lead() -> void:
+	_visit = {}
 	refresh()
 	_asked = String(step.get("id", ""))
 	led = _asked != ""
 	porter.again()
 
 
+## The star leads to a place or a person picked on the map, then goes back to the story.
+func visit(p: Dictionary) -> void:
+	_visit = p
+	_met = false
+	refresh()
+	porter.again()
+
+
+func visiting() -> bool:
+	return not _visit.is_empty()
+
+
+## The one picked is reached: a place at once, a person once the player walks on.
+func _visited() -> void:
+	if _visit.is_empty():
+		return
+	var gap := hub.player_plan().distance_to(_visit.goal)
+	if gap < Tuning.f("guide.visit_near_m"):
+		_met = true
+	if _met and (not _visit.person or gap > Tuning.f("guide.visit_leave_m")):
+		_visit = {}
+		session.show_guidance()
+
+
 ## Who offers what: with the guide on, only the four teachers and the person the star is for have a prompt.
 func _offers() -> void:
 	var on := Path.enabled()
-	var wanted := int(step.get("station", -1))
+	var wanted := int(errand.get("station", -1))
+	var visited := int(step.get("station", -1))
 	for i in hub.study_spots.size():
 		var spot := hub.study_spots[i]
-		var own: bool = step.get("kind", "") == "chapter" and i == wanted
-		spot.enabled = not on or i < Path.TEACHERS or i == wanted
+		var own: bool = errand.get("kind", "") == "chapter" and i == wanted
+		spot.enabled = not on or i < Path.TEACHERS or i == wanted or i == visited
 		spot.who = Path.who_at(i)
-		spot.verb = String(step.title) if own else Path.CLASS_NAMES[i % Path.CLASS_NAMES.size()]
-	var lio: bool = step.get("kind", "") == "chapter" and wanted == Path.LIO
+		spot.verb = String(errand.title) if own else Path.CLASS_NAMES[i % Path.CLASS_NAMES.size()]
+	var lio: bool = errand.get("kind", "") == "chapter" and wanted == Path.LIO
 	hub.astronomy_spot.who = 'Lio'
-	hub.astronomy_spot.verb = String(step.title) if lio else "Ask about the storm"
+	hub.astronomy_spot.verb = String(errand.title) if lio else "Ask about the storm"
 	porter.show_for(on)
 	for s: HubSpot in hub.spots:
 		if s.has_meta("lab_door"):
-			s.verb = "First lesson" if step.get("kind", "") == "lesson" else "Enter the lab"
+			s.verb = "First lesson" if errand.get("kind", "") == "lesson" else "Enter the lab"
 		elif s.has_meta("waystand"):
-			s.verb = "Master trials" if step.get("kind", "") == "master" else "Academy trials"
+			s.verb = "Master trials" if errand.get("kind", "") == "master" else "Academy trials"
 
 
 ## The place in the world a step is about.
@@ -133,6 +170,11 @@ func goal_of(s: Dictionary) -> Vector3:
 	match String(s.get("kind", "")):
 		"class", "chapter":
 			return hub.astronomy_spot.global_position if station == Path.LIO else hub.study_spots[station].global_position
+		"place":
+			if station != -1:
+				return hub.astronomy_spot.global_position if station == Path.LIO else hub.study_spots[station].global_position
+			var p: Vector2 = Places.find(String(s.place_id)).goal
+			return HubKit.at(p.x, p.y, walk.height(p) + 1.2)
 		"lesson":
 			return _spot_with("lab_door")
 		"trials", "master":
@@ -242,7 +284,7 @@ func _door_out() -> Vector2:
 
 ## Somebody waits there, not only a door or a board.
 func has_person() -> bool:
-	return String(step.get("kind", "")) in ["chapter", "class"]
+	return String(step.get("kind", "")) in ["chapter", "class"] or int(step.get("station", -1)) != -1
 
 
 ## Where the one who matters stands (the goal itself for a door).
@@ -258,6 +300,7 @@ func _process(dt: float) -> void:
 	if _poll <= 0.0:
 		_poll = Tuning.f("guide.poll_s")
 		if hub.wizard != null:
+			_visited()
 			refresh()
 	var on := active() and way.size() >= 2
 	if on:

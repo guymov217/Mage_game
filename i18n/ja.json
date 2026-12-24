@@ -948,5 +948,17 @@
  "My reflection cast a spell at me. Will you look?": "鏡の中の自分に呪文をかけられたの。見てくれる？",
  "Someone is still teaching in the empty lecture hall.": "誰もいない講堂で、まだ誰かが教えている。",
  "Every page is written. The academy is yours.": "すべてのページが書き上がった。学院は君のものだ。",
- "The Rector is waiting for you. Follow the star.": "学院長が待っているよ。星を追って。"
+ "The Rector is waiting for you. Follow the star.": "学院長が待っているよ。星を追って。",
+ "Academy map": "学院の地図",
+ "You are here": "現在地",
+ "Your goal": "目的地",
+ "Available now": "利用できる",
+ "Practice": "練習",
+ "Look and wand": "見た目と杖",
+ "The Student Stage": "学生の舞台",
+ "Join a class, start the creature trials or ask Bram the way.": "授業に出る、魔物の試練に挑む、Bramに道をたずねる。",
+ "Train against the academy. The Rector waits here when the story is read.": "学院を相手に練習できる。物語を終えると学院長が待っている。",
+ "Build your wand at the counter.": "カウンターで杖を作る。",
+ "Practice this tower's glyphs at its door.": "扉の前でこの塔の紋章を練習する。",
+ "Lost? Press %s for the map.": "迷ったら%sで地図を開こう。"
 }

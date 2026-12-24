@@ -948,5 +948,17 @@
  "My reflection cast a spell at me. Will you look?": "เงาสะท้อนของฉันร่ายคาถาใส่ฉัน ช่วยดูให้หน่อยได้ไหม",
  "Someone is still teaching in the empty lecture hall.": "ยังมีใครบางคนสอนอยู่ในห้องบรรยายที่ว่างเปล่า",
  "Every page is written. The academy is yours.": "ทุกหน้าเขียนครบแล้ว สถาบันเวทเป็นของคุณ",
- "The Rector is waiting for you. Follow the star.": "อธิการบดีรอคุณอยู่ ตามดาวไปเลย"
+ "The Rector is waiting for you. Follow the star.": "อธิการบดีรอคุณอยู่ ตามดาวไปเลย",
+ "Academy map": "แผนที่สถาบัน",
+ "You are here": "คุณอยู่ที่นี่",
+ "Your goal": "เป้าหมายของคุณ",
+ "Available now": "ไปได้ตอนนี้",
+ "Practice": "ฝึกฝน",
+ "Look and wand": "รูปลักษณ์และไม้กายสิทธิ์",
+ "The Student Stage": "เวทีนักเรียน",
+ "Join a class, start the creature trials or ask Bram the way.": "เข้าชั้นเรียน เริ่มบททดสอบสัตว์วิเศษ หรือถามทางจาก Bram",
+ "Train against the academy. The Rector waits here when the story is read.": "ฝึกซ้อมกับสถาบัน อธิการบดีรออยู่ที่นี่เมื่ออ่านเรื่องราวจบ",
+ "Build your wand at the counter.": "สร้างไม้กายสิทธิ์ที่เคาน์เตอร์",
+ "Practice this tower's glyphs at its door.": "ฝึกอักขระของหอนี้ที่หน้าประตู",
+ "Lost? Press %s for the map.": "หลงทางหรือ กด %s เพื่อเปิดแผนที่"
 }

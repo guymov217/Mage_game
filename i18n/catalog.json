@@ -2994,5 +2994,41 @@
  ],
  "The Rector is waiting for you. Follow the star.": [
   "scripts/ordan/hub/academy_porter.gd"
+ ],
+ "Academy map": [
+  "scripts/ordan/hub/academy_map.gd"
+ ],
+ "You are here": [
+  "scripts/ordan/hub/academy_map.gd"
+ ],
+ "Your goal": [
+  "scripts/ordan/hub/academy_map.gd"
+ ],
+ "Available now": [
+  "scripts/ordan/hub/academy_map.gd"
+ ],
+ "Practice": [
+  "scripts/ordan/hub/academy_map.gd"
+ ],
+ "Look and wand": [
+  "scripts/ordan/hub/academy_map.gd"
+ ],
+ "The Student Stage": [
+  "scripts/ordan/hub/academy_places.gd"
+ ],
+ "Join a class, start the creature trials or ask Bram the way.": [
+  "scripts/ordan/hub/academy_places.gd"
+ ],
+ "Train against the academy. The Rector waits here when the story is read.": [
+  "scripts/ordan/hub/academy_places.gd"
+ ],
+ "Build your wand at the counter.": [
+  "scripts/ordan/hub/academy_places.gd"
+ ],
+ "Practice this tower's glyphs at its door.": [
+  "scripts/ordan/hub/academy_places.gd"
+ ],
+ "Lost? Press %s for the map.": [
+  "scripts/ordan/hub/academy_porter.gd"
  ]
 }

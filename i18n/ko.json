@@ -948,5 +948,17 @@
  "My reflection cast a spell at me. Will you look?": "거울 속 내가 나한테 주문을 걸었어. 봐 줄래?",
  "Someone is still teaching in the empty lecture hall.": "빈 강의실에서 누군가 아직도 가르치고 있어.",
  "Every page is written. The academy is yours.": "모든 페이지가 채워졌어. 아카데미는 이제 네 거야.",
- "The Rector is waiting for you. Follow the star.": "학장님이 기다리고 계셔. 별을 따라가."
+ "The Rector is waiting for you. Follow the star.": "학장님이 기다리고 계셔. 별을 따라가.",
+ "Academy map": "학원 지도",
+ "You are here": "현재 위치",
+ "Your goal": "목표",
+ "Available now": "지금 가능",
+ "Practice": "연습",
+ "Look and wand": "외형과 지팡이",
+ "The Student Stage": "학생 무대",
+ "Join a class, start the creature trials or ask Bram the way.": "수업을 듣거나 마물 시련을 시작하거나 Bram에게 길을 물어보세요.",
+ "Train against the academy. The Rector waits here when the story is read.": "학원을 상대로 훈련하세요. 이야기를 마치면 학장이 이곳에서 기다립니다.",
+ "Build your wand at the counter.": "카운터에서 지팡이를 만드세요.",
+ "Practice this tower's glyphs at its door.": "탑의 문 앞에서 이 탑의 문양을 연습하세요.",
+ "Lost? Press %s for the map.": "길을 잃었나요? %s 키로 지도를 여세요."
 }

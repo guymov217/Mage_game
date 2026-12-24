@@ -1,7 +1,7 @@
 extends "res://scripts/ordan/hub/lesson_panel.gd"
 ## The class journal (docs/tech/academy_guidance.md). The first page answers one question: what now. The chapters, the
 ## creature trials and the classes are a page each. Classes and trials are independent: a seal never locks or skips a
-## fight. Every hotkey works on every page.
+## fight. Every hotkey works on every page, but M is the map outside the classes page.
 const Exam = preload("res://scripts/ordan/hub/exam_board.gd")
 const Path := preload("res://scripts/ordan/hub/academy_path.gd")
 enum Page { NOW, STORY, TRIALS, CLASSES }
@@ -115,7 +115,7 @@ func key_press(key: Key) -> void:
 		KEY_F11: choose(29)
 		KEY_F12: choose(30)
 		KEY_R: choose(32)
-		KEY_M: choose(33)
+		KEY_M: choose(33 if page == Page.CLASSES else 48)   # its own page names the masterclass; elsewhere M is the map
 		KEY_V: choose(34)
 		KEY_N: choose(35)
 		KEY_G: choose(44)
@@ -145,6 +145,8 @@ func choose(id: int) -> void:
 		Path.set_enabled(not Path.enabled())
 		Sfx.ui("tick",0.25)
 		queue_redraw()
+	elif id == 48:
+		leave("map")
 	elif id == 45:
 		leave("lead")
 	elif id == 46:
@@ -263,6 +265,7 @@ func _now() -> void:
 		var s := written[written.size()-1-i]
 		_check(Vector2(743,top+62+i*42))
 		line(Loc.t(String(s.title)),Vector2(766,top+69+i*42),470,22,DIM)
+	button(48,Rect2(LEFT+WIDE-330,FOOT-36,330,42),'M    '+Loc.t("Academy map"))
 	button(44,Rect2(LEFT,FOOT-36,330,42),'G    '+Loc.t("Guidance on" if Path.enabled() else "Guidance off"))
 
 

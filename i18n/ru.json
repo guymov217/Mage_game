@@ -948,5 +948,17 @@
  "My reflection cast a spell at me. Will you look?": "Моё отражение бросило в меня заклинание. Взглянешь?",
  "Someone is still teaching in the empty lecture hall.": "В пустом лекционном зале кто-то всё ещё ведёт урок.",
  "Every page is written. The academy is yours.": "Все страницы написаны. Академия твоя.",
- "The Rector is waiting for you. Follow the star.": "Ректор ждёт тебя. Следуй за звездой."
+ "The Rector is waiting for you. Follow the star.": "Ректор ждёт тебя. Следуй за звездой.",
+ "Academy map": "Карта Академии",
+ "You are here": "Вы здесь",
+ "Your goal": "Ваша цель",
+ "Available now": "Доступно сейчас",
+ "Practice": "Практика",
+ "Look and wand": "Облик и палочка",
+ "The Student Stage": "Студенческая сцена",
+ "Join a class, start the creature trials or ask Bram the way.": "Занятия, испытания существ и Bram, который покажет дорогу.",
+ "Train against the academy. The Rector waits here when the story is read.": "Тренируйтесь с Академией. После всех глав здесь ждёт Ректор.",
+ "Build your wand at the counter.": "Соберите палочку у прилавка.",
+ "Practice this tower's glyphs at its door.": "Изучайте знаки этой башни у её двери.",
+ "Lost? Press %s for the map.": "Заблудились? Нажмите %s, чтобы открыть карту."
 }

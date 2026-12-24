@@ -948,5 +948,17 @@
  "My reflection cast a spell at me. Will you look?": "Yansımam bana büyü yaptı. Bir bakar mısın?",
  "Someone is still teaching in the empty lecture hall.": "Boş amfide biri hâlâ ders veriyor.",
  "Every page is written. The academy is yours.": "Bütün sayfalar yazıldı. Akademi senin.",
- "The Rector is waiting for you. Follow the star.": "Rektör seni bekliyor. Yıldızı izle."
+ "The Rector is waiting for you. Follow the star.": "Rektör seni bekliyor. Yıldızı izle.",
+ "Academy map": "Akademi haritası",
+ "You are here": "Buradasın",
+ "Your goal": "Hedefin",
+ "Available now": "Şimdi açık",
+ "Practice": "Alıştırma",
+ "Look and wand": "Görünüş ve asa",
+ "The Student Stage": "Öğrenci Sahnesi",
+ "Join a class, start the creature trials or ask Bram the way.": "Derse katıl, yaratık sınavlarına başla ya da Bram'a yolu sor.",
+ "Train against the academy. The Rector waits here when the story is read.": "Akademiye karşı çalış. Hikâye bitince Rektör burada bekler.",
+ "Build your wand at the counter.": "Tezgâhta asanı yap.",
+ "Practice this tower's glyphs at its door.": "Bu kulenin gliflerini kapısında çalış.",
+ "Lost? Press %s for the map.": "Yolunu mu kaybettin? Harita için %s tuşuna bas."
 }

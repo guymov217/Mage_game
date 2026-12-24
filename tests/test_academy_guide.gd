@@ -363,7 +363,7 @@ func test_the_journal_opens_on_what_is_next_and_keeps_the_rest_a_step_away() -> 
 			await get_tree().process_frame
 			var ids := j.buttons.keys()
 			t.check(ids.size() > 4, "page %d is drawn (%d buttons)" % [i, ids.size()])
-			t.check(i > 0 or ids.size() <= 8, "the first page is not a wall of buttons (%d)" % ids.size())
+			t.check(i > 0 or ids.size() <= 9, "the first page is not a wall of buttons: four tabs, Back, two for the step, the guidance and the map (%d)" % ids.size())
 			for a: int in ids.size():
 				reach[ids[a]] = true
 				var r: Rect2 = j.buttons[ids[a]]

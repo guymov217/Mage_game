@@ -3,6 +3,7 @@ extends Node3D
 ## [E] beside him opens the journal. Scenery like the pupils: no body, no part in any match.
 const Path := preload("res://scripts/ordan/hub/academy_path.gd")
 const NAME := 'Bram'
+const MAP_KNOWN := "academy_map_known" # he has told of the map, or the player has opened it
 const AT := Vector2(-1.5, 2.6)      # plan: left of the arrival, clear of the walkers' lane
 const HEIGHT := 1.5
 const ARM := Vector3(0.258, -0.572, 0.779) # the way the scholars' free arm hangs (academy_life._scholar_pair)
@@ -57,7 +58,7 @@ static func line_for(step: Dictionary) -> String:
 			return Loc.t("Every page is written. The academy is yours.")
 		"lesson":
 			return Loc.t("Welcome! Your first lesson is in the Lab Tower.")
-		"trials", "master":
+		"trials", "master", "place":
 			return Loc.t("Follow the star.")
 		"rector":
 			return Loc.t("The Rector is waiting for you. Follow the star.")
@@ -85,6 +86,10 @@ func tick(dt: float) -> void:
 		guide.say(NAME, line_for(guide.step), global_position + Vector3.UP * 2.35)
 	elif mood == GREETING and _t > 2.4:
 		mood = POINTING
+	elif mood == POINTING and _t > Tuning.f("guide.map_hint_s") and gap < Tuning.f("guide.greet_m") and guide.active() \
+			and Path.newcomer() and not bool(Save.get_value(MAP_KNOWN, false)):
+		Save.set_value(MAP_KNOWN, true)
+		guide.say(NAME, Loc.t("Lost? Press %s for the map.") % ('View' if guide.session.ui.pad else 'M'), global_position + Vector3.UP * 2.35)
 	_pose(player, gap)
 
 

@@ -6,6 +6,7 @@ extends "res://tests/campaign_practice.gd"
 ##   STAGE=library three chapters done: Teo, in the library's vestibule. The quiet mark first, then the journal's "Follow the star"
 ##   STAGE=rector  the whole story done: the desk in the great hall
 ##   STAGE=journal no walk: Bram, the star and the journal's four pages (SAVE=mid|fresh)
+##   STAGE=map     M, a look over the sheet with the arrow keys, the great hall chosen, and the walk after its star (SAVE=mid)
 ##   STAGE=mid     the lesson and the first chapter done: the water class, then the dry canal
 ##   SHOT_DIR=dir  a still of each step (PNG; nothing else is drawn, so it is quick);  FILM=1  draw every frame
 ##                 (--write-movie), the 3D at a lower scale;   BRIEF=1  leave a lesson or a chapter as soon as it has opened, and
@@ -61,6 +62,7 @@ func _start() -> void:
 	match stage:
 		"journal": done = await _pages()
 		"mid": done = await _mid()
+		"map": done = await _map()
 		"library": done = await _far("chapter_3")
 		"rector": done = await _far("rector")
 		_: done = await _fresh()
@@ -243,6 +245,53 @@ func _pages() -> bool:
 	hit_key(KEY_ESCAPE)
 	await _pause(0.3)
 	return campaign.overlay == null
+
+
+func _map() -> bool:
+	await _pause(1.0)
+	hit_key(KEY_M)
+	await _pause(1.5)
+	await _shot("open")
+	for id: String in ["library", "tower_forces", "hall"]:
+		for key: Key in _keys_to(id):
+			hit_key(key)
+			await _pause(0.3)
+		await _pause(0.6)
+		await _shot("on_" + id)
+	hit_key(KEY_ENTER)
+	await _pause(0.5)
+	var guide := campaign.guide
+	_sees("a place chosen on the map")
+	var ok: bool = campaign.overlay == null and guide.step.get("place_id", "") == "hall"
+	var began := _clock
+	while guide.visiting() and _clock - began < 40.0:
+		_key(KEY_W, _turn_to(guide.star_at - Vector3.UP * 1.1) < 0.6)
+		await get_tree().physics_frame
+	_key(KEY_W, false)
+	_log("walked to the great hall", {"seconds": snappedf(_clock - began, 0.1), "to": str(campaign.scene.player_plan())})
+	await _pause(1.0)
+	return ok and not guide.visiting()
+
+
+## The arrow keys that lead over the map to a place.
+func _keys_to(id: String) -> Array:
+	var m: Control = campaign.overlay
+	var from: int = m.sel
+	var way := {from: []}
+	var open := [from]
+	var found := []
+	while not open.is_empty() and found.is_empty():
+		var at: int = open.pop_front()
+		for row: Array in [[KEY_LEFT, Vector2.LEFT], [KEY_RIGHT, Vector2.RIGHT], [KEY_UP, Vector2.UP], [KEY_DOWN, Vector2.DOWN]]:
+			m.sel = at
+			m._move(row[1])
+			if not way.has(m.sel):
+				way[m.sel] = way[at] + [row[0]]
+				open.append(m.sel)
+				if m.items[m.sel].id == id:
+					found = way[m.sel]
+	m.sel = from
+	return found
 
 
 func _mid() -> bool:
