@@ -37,7 +37,7 @@ func test_first_swarm_announces_a_wave_before_merging() -> void:
 	t.check(d.last_cast!=null and d.last_cast.spec.subject=="fire" and d.last_cast.spec.form=="nova" and not pen.charged(),"the animated pen releases a Fire Nova")
 	d.finished=true
 	d.victory=true
-	t.check(view._end_age<0.0 and view.result_action(true,2,34).ends_with(view.word("Next")),"first frame before the result panel")
+	t.check(view.result_action(true,2,34).ends_with(view.word("Next")),"a win leads on")
 	d.victory=false
 	t.check(view.result_action(true,2,34).ends_with(view.word("Retry")),"failure offers a retry")
 	view.free()

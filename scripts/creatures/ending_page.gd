@@ -9,8 +9,13 @@ const RUST := Color("8a3b22")
 const FADED := Color("8d6d47")
 const BRASS := Color("b98a45")
 const PLATE := Rect2(66, 134, 468, 366)
-const SEAL := Vector2(474, 690)
-const SEAL_R := 62.0
+const NAME_BOX := Rect2(62, 46, 476, 62)
+const LINE_BOX := Rect2(70, 504, 460, 78)
+const STORY_BOX := Rect2(64, 510, 472, 146)
+const NEXT_BOX := Rect2(256, 672, 280, 70)
+const FLAGS := TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+const LEAF_RING := Vector2(300, 306)
+const AwardInk := preload("res://scripts/ordan/book/award_ink.gd")
 const PAPER := """
 shader_type canvas_item;
 uniform vec2 size = vec2(600.0,800.0);
@@ -79,8 +84,16 @@ void fragment() {
 }
 """
 
-## What to show (trial_ending.gd fills it): plate (CreatureInk), or mark (a glyph path) for a room with no creature.
+## Which page: "plain" (a creature or a room), "boss" (gilt, the larger seal), "begun" (a defeat: a first sketch, no seal),
+## "leaf" (a chapter's own page: its great seal, its rooms round it, and where the trail goes on).
+var kind := "plain"
+## What to show (trial_ending.gd fills it): plate (CreatureInk), or marks (the glyphs that answered) for a room with no creature.
 var plate := {}
+var marks: Array[Dictionary] = []   # {path, color}
+var rooms := 0                      # a leaf: the rooms of its chapter
+var next := ""                      # and the name of the one the trail leads to
+var emblem := 0
+var share := 1.0                    # how much of the drawing gets done
 var title := ""
 var line := ""
 var facts: Array[Dictionary] = []   # {icon, text, path?}
@@ -95,13 +108,21 @@ var _paper: ColorRect
 var _wax: ColorRect
 var _over: Control
 var _total := 0.0
+var _seal := Vector2(474, 690)
+var _seal_r := 62.0
 
 
 func _ready() -> void:
 	size = SIZE
+	if kind == "boss":
+		_seal = Vector2(462, 678)
+		_seal_r = 76.0
+	elif kind == "leaf":
+		_seal = LEAF_RING
+		_seal_r = 112.0
 	_paper = _sheet(PAPER, Rect2(Vector2.ZERO, SIZE))
 	_paper.show_behind_parent = true
-	_wax = _sheet(WAX, Rect2(SEAL - Vector2.ONE * SEAL_R * 1.25, Vector2.ONE * SEAL_R * 2.5))
+	_wax = _sheet(WAX, Rect2(_seal - Vector2.ONE * _seal_r * 1.25, Vector2.ONE * _seal_r * 2.5))
 	(_wax.material as ShaderMaterial).set_shader_parameter("tint", wax_of(tint))
 	_over = Control.new()
 	_over.size = SIZE
@@ -112,7 +133,7 @@ func _ready() -> void:
 
 ## The school's colour as wax: deep enough for the light to model it, never pale.
 static func wax_of(c: Color) -> Color:
-	return Color.from_hsv(c.h, clampf(c.s * 1.05, 0.0, 0.92), clampf(c.v * 0.72, 0.30, 0.66))
+	return Color.from_hsv(c.h, clampf(c.s * 1.05, 0.0, 0.92), clampf(c.v * 0.72, 0.36, 0.66))
 
 
 func _sheet(code: String, at: Rect2) -> ColorRect:
@@ -147,13 +168,22 @@ func _k(key: String, span: float) -> float:
 func _paint() -> void:
 	on_screen.clear()
 	_frame()
-	_drawing()
+	if kind == "leaf":
+		_ring()
+	elif plate.is_empty():
+		_answer()
+	else:
+		_drawing()
 	_words()
 
 
 func _frame() -> void:
 	var c := Color(FADED, 0.75)
 	var r := Rect2(Vector2.ZERO, SIZE).grow(-30)
+	if kind in ["boss", "leaf"]:
+		# Gilt: a warm band with a lit and a shaded side.
+		for band: Array in [[3.0, BRASS, 5.0], [4.6, Color("f3d58d"), 1.2], [0.8, Color("6e4a1c"), 1.2]]:
+			draw_rect(r.grow(float(band[0])), band[1], false, float(band[2]))
 	draw_rect(r, c, false, 1.3)
 	draw_rect(r.grow(-6), Color(c, 0.45), false, 0.9)
 	for sx: float in [0.0, 1.0]:
@@ -182,10 +212,10 @@ func _drawing() -> void:
 		_wash = ImageTexture.create_from_image(plate.wash)
 		for stroke: Dictionary in plate.strokes:
 			_total += _cost(stroke)
-	var done := _k("ink", float(times.ink_s))
+	var done := _k("ink", float(times.ink_s)) * share
 	# A soft ground under the feet, then the wash, both after the outline stands.
 	var wet := smoothstep(0.35, 1.0, done)
-	if wet > 0.0:
+	if wet > 0.0 and share >= 1.0:
 		draw_texture_rect(_wash, Rect2(mid - span * k * 0.5, span * k), false, Color(1, 1, 1, wet))
 	var budget := _total * (done * done * (3.0 - 2.0 * done) if done < 1.0 else 1.0)
 	var weight := k / 400.0
@@ -205,9 +235,87 @@ func _drawing() -> void:
 		draw_polyline(out, Color(INK, 0.94 if int(stroke.layer) < 2 else 0.7), float(stroke.width) * weight * 1.5, true)
 		budget -= cost
 	if nib.is_finite() and done < 1.0:
-		draw_circle(nib, 3.6, INK)
+		# (a page left unfinished keeps the blot where the pen was lifted)
+		var blot := 3.6 + 4.5 * clampf((age - float(times.ink) - float(times.ink_s)) / 0.3, 0.0, 1.0)
+		draw_circle(nib, blot, INK)
+		if blot > 4.0:
+			for i in 5:
+				draw_circle(nib + Vector2.from_angle(i * 2.4 + 0.6) * (blot + 3.0 + i * 1.6), 2.6 - i * 0.35, INK)
 		draw_circle(nib + Vector2(-1, -1.2), 1.1, Color(1, 1, 1, 0.75))
 	draw_set_transform(Vector2.ZERO)
+
+
+## A room with no creature: the glyphs that answered it, in one broad brush stroke each.
+func _answer() -> void:
+	var done := _k("ink", float(times.ink_s)) * share
+	var mid := PLATE.get_center()
+	draw_circle(mid, 150.0, Color(FADED, 0.10 * minf(1.0, done * 2.0)))
+	for ring: Array in [[168.0, 1.6], [158.0, 0.9]]:
+		draw_arc(mid, float(ring[0]), -PI * 0.5, -PI * 0.5 + TAU * minf(1.0, done * 1.6), 120, Color(FADED, 0.8), float(ring[1]), true)
+	for i in 24:
+		if done * 1.6 > float(i) / 24.0:
+			var way := Vector2.UP.rotated(TAU * i / 24.0)
+			draw_line(mid + way * 168.0, mid + way * (180.0 if i % 6 == 0 else 174.0), Color(RUST if i % 6 == 0 else FADED, 0.85), 1.6, true)
+	var wide := 218.0 if marks.size() < 2 else 132.0
+	for i in marks.size():
+		var at := mid + Vector2((i - (marks.size() - 1) * 0.5) * 152.0, 0)
+		var line := _fitted(marks[i].path, at, wide)
+		var part := clampf(done * marks.size() - i, 0.0, 1.0)
+		var n := int(line.size() * part)
+		if n < 2:
+			continue
+		var tone := (marks[i].color as Color)
+		draw_polyline(line.slice(0, n), Color(tone.r, tone.g, tone.b, 0.20), 30.0, true)
+		for k in range(1, n):
+			var f := float(k) / line.size()
+			var press := 6.0 + 6.0 * sin(f * PI) + 2.4 * sin(f * 17.0 + i)
+			draw_line(line[k-1], line[k], INK, press, true)
+			draw_circle(line[k], press * 0.5, INK)
+		draw_circle(line[0], 7.5, RUST)
+	if marks.is_empty() and done > 0.0:
+		_star(mid, 104.0 * done, INK)
+		_star(mid, 52.0 * done, RUST)
+
+
+func _fitted(path: PackedVector2Array, at: Vector2, span: float) -> PackedVector2Array:
+	var box := Rect2(path[0], Vector2.ZERO)
+	for q in path:
+		box = box.expand(q)
+	var k := span / maxf(0.01, maxf(box.size.x, box.size.y))
+	var out: PackedVector2Array = []
+	for q in path:
+		out.append(at + (q - box.get_center()) * k)
+	return out
+
+
+## A chapter's leaf: one star for each of its rooms on the ring round the seal, and the trail that leaves the page.
+func _ring() -> void:
+	var done := _k("ink", float(times.ink_s))
+	var r := 168.0
+	draw_arc(LEAF_RING, r, -PI * 0.5, -PI * 0.5 + TAU * done, 140, Color(BRASS, 0.9), 2.2, true)
+	draw_arc(LEAF_RING, r - 9.0, -PI * 0.5, -PI * 0.5 + TAU * done, 140, Color(FADED, 0.7), 1.0, true)
+	for i in rooms:
+		var k := clampf(done * (rooms + 1) - i, 0.0, 1.0)
+		if k <= 0.0:
+			continue
+		var p := LEAF_RING + Vector2.UP.rotated(TAU * i / rooms) * r
+		draw_circle(p, 16.0 * k, Color("ecd9ae"))
+		_star(p, 17.0 * k, INK)
+		_star(p, 9.0 * k, BRASS)
+	var go := _k("facts", 0.6)
+	if next == "" or go <= 0.0:
+		return
+	var from := Vector2(70, 742)
+	var n := 13
+	for i in n:
+		if go * n < i:
+			break
+		var p := from + Vector2(i * 11.0, -sin(i * 0.52) * 24.0 - i * 2.2)
+		draw_set_transform(p, -0.2 - cos(i * 0.52) * 0.6)
+		draw_rect(Rect2(-3.4, -1.3, 6.8, 2.6), RUST)
+		draw_set_transform(Vector2.ZERO)
+	if go > 0.8:
+		_star(Vector2(230, 706), 13.0 * (go - 0.8) * 5.0, RUST)
 
 
 ## Outline and edges take the pen's time; hatching is quick work.
@@ -220,39 +328,62 @@ func _words() -> void:
 	var plain := HubFonts.face(false)
 	var a := _k("name", 0.35)
 	if a > 0.0 and title != "":
-		_fit(face, title, Rect2(62, 46, 476, 62), 45, 30, INK, a, HORIZONTAL_ALIGNMENT_CENTER)
+		_fit(face, title, NAME_BOX, 45, 30, INK, a, HORIZONTAL_ALIGNMENT_CENTER)
 		var half := 150.0 * a
 		draw_line(Vector2(300 - half, 119), Vector2(300 + half, 119), Color(RUST, 0.8 * a), 1.4, true)
 		_star(Vector2(300, 119), 7.0 * a, RUST)
 	a = _k("line", 0.3)
 	if a > 0.0 and line != "":
-		_fit(plain, line, Rect2(70, 508, 460, 74), 30, 22, INK, a, HORIZONTAL_ALIGNMENT_CENTER)
+		_fit(plain, line, LINE_BOX if kind != "leaf" else STORY_BOX, 30, 22, INK, a, HORIZONTAL_ALIGNMENT_CENTER)
+	if kind == "leaf":
+		a = _k("facts", 0.4)
+		if a > 0.0 and next != "":
+			_fit(face, next, NEXT_BOX, 31, 21, RUST, a, HORIZONTAL_ALIGNMENT_LEFT)
+		return
+	if kind == "begun":
+		# The place kept for the seal.
+		for i in 26:
+			draw_arc(_seal, _seal_r * 0.86, TAU * i / 26.0, TAU * (i + 0.55) / 26.0, 4, Color(FADED, 0.75 * a), 1.8, true)
 	var y := 602.0
+	var wide := 268.0 if kind != "boss" else 246.0
 	for i in facts.size():
 		a = clampf((age - float(times.facts) - i * 0.12) / 0.25, 0.0, 1.0)
 		if a <= 0.0:
 			break
 		if i == 0:
-			draw_line(Vector2(76, 592), Vector2(76 + 316 * a, 592), Color(FADED, 0.8), 1.2, true)
+			draw_line(Vector2(76, 592), Vector2(76 + (wide + 48.0) * a, 592), Color(FADED, 0.8), 1.2, true)
 		_icon(String(facts[i].icon), Vector2(94, y + 27), a, facts[i].get("path", PackedVector2Array()))
-		_fit(plain, String(facts[i].text), Rect2(124, y + 2, 268, 50), 25, 19, INK, a, HORIZONTAL_ALIGNMENT_LEFT)
+		_fit(plain, String(facts[i].text), Rect2(124, y + 2, wide, 50), 25, 19, INK, a, HORIZONTAL_ALIGNMENT_LEFT)
 		y += 54.0
 
 
-## A line in its box: one line if it fits, else two, else smaller. Never cut.
+## The largest size at which a line stands whole in its box, on as many rows as the box has room for.
+static func size_in(font: Font, text: String, box: Rect2, big: int, least: int) -> int:
+	var px := HubFonts.size_for(big)
+	while px > least and not _whole(font, text, box, px):
+		px -= 1
+	return px
+
+
+static func fits(font: Font, text: String, box: Rect2, big: int, least: int) -> bool:
+	return _whole(font, text, box, size_in(font, text, box, big, least))
+
+
+static func _whole(font: Font, text: String, box: Rect2, px: int) -> bool:
+	var used := font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, box.size.x, px, -1, FLAGS)
+	# (a word wider than the box would be broken inside)
+	for word in text.split(" "):
+		if font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > box.size.x:
+			return Loc.code() in ["zh_CN", "zh_TW", "ja", "th"] and used.y <= box.size.y
+	return used.y <= box.size.y and used.x <= box.size.x + 1.0
+
+
 func _fit(font: Font, text: String, box: Rect2, big: int, least: int, c: Color, a: float, align: HorizontalAlignment) -> void:
 	on_screen.append(text)
-	var px := HubFonts.size_for(big)
-	var flags := TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
-	var used := Vector2.INF
-	while px > least:
-		used = font.get_multiline_string_size(text, align, box.size.x, px, -1, flags)
-		if used.y <= box.size.y and used.x <= box.size.x + 1.0:
-			break
-		px -= 1
-	used = font.get_multiline_string_size(text, align, box.size.x, px, -1, flags)
+	var px := size_in(font, text, box, big, least)
+	var used := font.get_multiline_string_size(text, align, box.size.x, px, -1, FLAGS)
 	var y := box.position.y + (box.size.y - used.y) * 0.5 + font.get_ascent(px)
-	draw_multiline_string(font, Vector2(box.position.x, y), text, align, box.size.x, px, -1, Color(c, a), flags)
+	draw_multiline_string(font, Vector2(box.position.x, y), text, align, box.size.x, px, -1, Color(c, a), FLAGS)
 
 
 func _icon(kind: String, p: Vector2, a: float, path: PackedVector2Array) -> void:
@@ -285,28 +416,26 @@ func _icon(kind: String, p: Vector2, a: float, path: PackedVector2Array) -> void
 ## Over the wax: the sign pressed into it, and the brass die on its way down and up again.
 func _paint_over() -> void:
 	var hit := age - float(times.press)
-	if hit >= 0.0 and sigil.size() > 1:
-		var box := Rect2(sigil[0], Vector2.ZERO)
-		for q in sigil:
-			box = box.expand(q)
-		var k := SEAL_R * 0.92 / maxf(0.01, maxf(box.size.x, box.size.y))
-		var out: PackedVector2Array = []
-		for q in sigil:
-			out.append(SEAL + (q - box.get_center()) * k)
+	if hit >= 0.0 and (kind == "leaf" or sigil.size() > 1):
+		# Pressed in: a lit lower lip, a dark upper one, and the shaded floor between them.
 		var wax := wax_of(tint)
+		var out := _fitted(sigil, _seal, _seal_r * 0.92) if kind != "leaf" else PackedVector2Array()
 		for step: Array in [[Vector2(1.7, 2.0), wax.lightened(0.42), 6.0], [Vector2(-1.3, -1.6), wax.darkened(0.66), 6.0], [Vector2.ZERO, wax.darkened(0.36), 5.2]]:
-			_over.draw_set_transform(step[0])
-			_over.draw_polyline(out, step[1], step[2], true)
+			_over.draw_set_transform(step[0] if kind != "leaf" else _seal + step[0], 0.0, Vector2.ONE if kind != "leaf" else Vector2.ONE * _seal_r / 122.0)
+			if kind == "leaf":
+				AwardInk._emblem(_over, Vector2.ZERO, emblem, step[1], step[1], wax.darkened(0.08))
+			else:
+				_over.draw_polyline(out, step[1], step[2], true)
 		_over.draw_set_transform(Vector2.ZERO)
 	# The die: seen from above, larger while it is nearer the eye.
 	var down := clampf((hit + 0.2) / 0.2, 0.0, 1.0)
 	var up := clampf((hit - 0.10) / 0.24, 0.0, 1.0)
-	if down > 0.0 and up < 1.0:
+	if kind != "begun" and down > 0.0 and up < 1.0:
 		var lift := 1.0 - down * down + up * up
-		var r := SEAL_R * (0.74 + 0.8 * lift)
-		var p := SEAL + Vector2(26, -74) * lift
+		var r := _seal_r * (0.74 + 0.8 * lift)
+		var p := _seal + Vector2(26, -74) * lift
 		var a := (down if hit < 0.0 else 1.0 - up)
-		_over.draw_circle(SEAL + Vector2(10, 16) * lift, r * (1.0 + 0.12 * lift), Color(0.08, 0.04, 0.02, 0.42 * a))
+		_over.draw_circle(_seal + Vector2(10, 16) * lift, r * (1.0 + 0.12 * lift), Color(0.08, 0.04, 0.02, 0.42 * a))
 		for ring: Array in [[1.0, "5b3a19"], [0.94, "c2914a"], [0.82, "8d6229"], [0.78, "d9ac61"], [0.5, "7a5220"], [0.45, "b98a45"]]:
 			_over.draw_circle(p, r * float(ring[0]), Color(ring[1], a))
 		_over.draw_arc(p, r * 0.88, PI * 1.02, PI * 1.62, 24, Color(1, 0.95, 0.8, 0.8 * a), 3.0, true)
@@ -317,7 +446,7 @@ func _paint_over() -> void:
 			var way := Vector2.from_angle(i * 2.39996 + 0.4)
 			var far := (0.55 + 0.45 * fposmod(i * 0.618, 1.0))
 			var fly := 1.0 - pow(1.0 - hit / 0.75, 2.4)
-			var p := SEAL + way * (SEAL_R * 0.95 + 120.0 * far * fly) + Vector2(0, 60.0 * hit * hit)
+			var p := _seal + way * (_seal_r * 0.95 + 120.0 * far * fly) + Vector2(0, 60.0 * hit * hit)
 			var r := 7.5 * far * (1.0 - hit / 0.75)
 			_over.draw_set_transform(p, way.angle())
 			_over.draw_colored_polygon([Vector2(r * 1.9, 0), Vector2(0, r * 0.6), Vector2(-r * 1.9, 0), Vector2(0, -r * 0.6)], tint.lightened(0.25 + 0.4 * (i % 2)))

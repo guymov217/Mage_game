@@ -24,7 +24,7 @@ func _ready() -> void:
 		for a in ages:
 			var t := Time.get_ticks_msec()
 			var page := Page.new()
-			page.plate = Ink.plate(key, cfg.plate.value)
+			page.plate = Ink.plate(key, cfg.plate.value, cfg.folded.value)
 			print(key, " strokes ", page.plate.strokes.size(), " ms ", Time.get_ticks_msec() - t)
 			page.title = CreatureDirector.creature_name(key).replace("foldling_crane", "Foldling  ·  Crane")
 			page.line = "Fire had the last word."

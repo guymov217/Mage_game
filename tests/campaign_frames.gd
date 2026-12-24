@@ -9,6 +9,7 @@ extends "res://tests/campaign_hand.gd"
 ##   FILM      1: draw every frame (for --write-movie), read each card and lesson at three words a second and act only then
 ##   SCALE_3D  the room's own render scale in a film (1 when absent), for slow software rendering. The words stay sharp
 ##   AFTER     photograph this many seconds after the room was won or lost instead, and stop after the last
+##   FORCE     win or lose: end the room after the first spell instead of playing it (layout photographs of the endings)
 ##   FROM      in a film, leave the room undrawn until this second (the part before it is cut away)
 ##   TAB       1: hold Tab once the opening is over
 ##   IDLE      1: read the opening, then only look and step aside, to see what the creature does by itself
@@ -84,6 +85,15 @@ func _ready() -> void:
 				plan = {"school":d.guide.plan.school,"form":TrialGuide.key_of(d.guide.plan).get_slice("/",1),"aim":d.active[0].pos(),"size":0.3}
 			await act(d,plan)
 			n += 1
+			if _env("FORCE","") != "":
+				await _rest(d,0.4)
+				var spec: SpellSpec = d.last_cast.spec if d.last_cast != null else null
+				if _env("FORCE","") == "win":
+					for a: Creature in d.active.duplicate():
+						d.impact(a,spec.subject if spec else "fire",spec.form if spec else "bolt",1.0,a.pos(),d.aim(),"","",0,spec)
+						d.defeat(a)
+				if not d.finished:
+					d._finish(_env("FORCE","") == "win")
 		while not stopped:
 			await get_tree().process_frame
 		release_controls()

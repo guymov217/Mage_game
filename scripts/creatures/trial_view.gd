@@ -4,7 +4,6 @@ const GOLD := Color("eace94")
 const INK := Color("10182dee")
 const WHITE := Color("ffefd3")
 const MINT := Color("90dccc")
-const PANEL := Vector2(460, 130)
 const Weather := preload("res://scripts/creatures/storm_boss.gd")
 var d
 var _ui: Control
@@ -12,7 +11,6 @@ var _font: Font
 var _text := {}
 var _glyphs := {}
 const AtlasCoach := preload("res://scripts/creatures/atlas_coach.gd")
-const ChapterDuel := preload("res://scripts/ordan/hub/chapter_duel.gd")
 var _snake_coach: AtlasCoach
 var _lesson := {}
 var _beat := 0.0
@@ -30,14 +28,13 @@ var _next_drip := 0.0
 var _bead: BoxMesh
 var _flash_cfg := {}
 var _view_cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/creatures/trial_view.json"))
-var _end_age := -1.0  # game seconds since the room ended (frame time, so a slowed or recorded run waits as long)
 var _flash_mesh: SphereMesh
 var _spark_mesh: BoxMesh
 var _pigment: Color
 ## Every line painted in the last frame, in order. Tests and probes count the words a player is asked to read.
 var on_screen: PackedStringArray = []
 const Ending := preload("res://scripts/creatures/trial_ending.gd")
-var ending: Ending               # the page a won room ends with (docs/tech/stage_ending.md)
+var ending: Ending               # the page a room ends with (docs/tech/stage_ending.md)
 var room_name := ""              # what this room was called while it was being fought
 
 static func strings() -> Dictionary:
@@ -100,8 +97,7 @@ func _process(dt: float) -> void:
 		_beat = 0.0
 		_lesson = plan
 	if d.finished:
-		_end_age = maxf(_end_age, 0.0) + dt
-		if ending == null and d.victory and not d.mystery:
+		if ending == null:
 			ending = Ending.new()
 			ending.d = d
 			ending.view = self
@@ -694,15 +690,6 @@ func result_action(course: bool, step: int, total: int) -> String:
 	return "Enter   ·   "+action
 
 
-func result_footer(advance: String) -> String:
-	var controls := "Home   ·   "+word("Retry")+"      Esc   ·   "+word("Return")
-	# Keep Enter discoverable during the shatter. When the chapter card
-	# takes over, leave the meters clear and show each choice just once.
-	if d.victory and d.has_meta("chapter_duel") and _end_age >= float(_view_cfg.panel_delay_s.value):
-		return controls
-	return advance+"      "+controls
-
-
 func _paint() -> void:
 	on_screen.clear()
 	var size := _ui.size
@@ -778,7 +765,7 @@ func _paint() -> void:
 		title += "  ×%d" % d.active.size()
 	if not d.finished:
 		room_name = title.get_slice("  ×",0)
-	elif ending != null:
+	elif ending != null and not d.guide.asking:
 		on_screen.append_array(ending.on_screen)
 		return
 	var fight: bool = not d.mystery or _combat_first()
@@ -797,56 +784,9 @@ func _paint() -> void:
 		_label(heading,top+Vector2(12,29),19,GOLD,306)
 		_label(title,top+Vector2(12,65),28,WHITE,306)
 		keys = "Tab   ·   %s      PgUp / PgDn   ·   %s / %s      Home   ·   %s      B   ·   %s" % [word("Bestiary"),word("Previous"),word("Next"),word("Retry"),word("Return")]
-	var advance := result_action(course,step,total)
-	var practice := ""
-	var hall := ""
-	if d.finished and course:
-		keys = result_footer(advance)
-		if d.victory and d.has_meta("chapter_duel"):
-			practice = ChapterDuel.caption(d.get_meta("chapter_duel"))
-			if d.has_meta("casual_hall"):
-				hall = "P  ·  " + Loc.t("Duel hall") + "  ·  " + Loc.t("Casual duel")
-	if keys != "":
-		_label(keys,Vector2(28,size.y-28),18,GOLD if d.finished and course else WHITE,size.x-56)
-	if d.finished:
-		# Let the payoff (the shatter, the burn, the fall) play before the panel, and keep the
-		# panel in the lower third, off the target.
-		if _end_age >= float(_view_cfg.panel_delay_s.value):
-			var x := size.x * 0.5 - PANEL.x * 0.5
-			# Off whatever is left of the fight: of the lower third and the top, the place that covers
-			# the least of the remains' screen boxes (a tall floating tome as well as low shards).
-			var y := size.y * float(_view_cfg.panel_y.value)
-			var remains := _remains_on_screen()
-			var least := INF
-			for share in [float(_view_cfg.panel_y.value), float(_view_cfg.panel_top_y.value)]:
-				var place := Rect2(Vector2(x, size.y * share), PANEL)
-				var covered := 0.0
-				for box: Rect2 in remains:
-					covered += place.intersection(box).get_area()
-				if covered < least:
-					least = covered
-					y = size.y * share
-			_ui.draw_rect(Rect2(Vector2(x, y), PANEL),INK)
-			var result := word("Clear" if d.victory else "Defeat")
-			if d.victory and d.get_meta("story_beat",-1)==24:
-				result = Loc.t("Moth Hall cleared")
-			elif d.victory and d.get_meta("story_beat",-1)==29:
-				result = Loc.t("Mirror Hall cleared")
-			elif d.victory and d.get_meta("story_beat",-1)==33:
-				result = Loc.t("Lecture Hall cleared")
-			if practice.is_empty():
-				_label(result, Vector2(x,y+53),37,GOLD,PANEL.x)
-				_label(advance,Vector2(x,y+98),21,WHITE,PANEL.x)
-			else:
-				var offset := 0 if hall != "" else 11
-				_label(result,Vector2(x,y+35+offset),30,GOLD,PANEL.x)
-				_label(advance,Vector2(x,y+64+offset),21,WHITE,PANEL.x)
-				_label(practice,Vector2(x+8,y+92+offset),18,MINT,PANEL.x-16)
-				if hall != "":
-					_label(hall,Vector2(x+8,y+117),18,MINT,PANEL.x-16)
-			if course and d.guide.offers():
-				_label("Tab   ·   "+Loc.t("Hold for a hint"),Vector2(x,y+PANEL.y+28),18,MINT,PANEL.x)
-	elif not fight:
+	if keys != "" and not d.finished:
+		_label(keys,Vector2(28,size.y-28),18,WHITE,size.x-56)
+	if not fight and not d.finished:
 		_puzzle_ui(size)
 	_ward_bar(size)
 	for i in range(_reward_marks.size()-1,-1,-1):
@@ -868,25 +808,6 @@ func collect(at: Vector3, _id: String, boss: bool) -> void:
 ## A creature-sized impact flash at the contact point: a small hot core and a few sparks that
 ## are gone in a blink, so the hit itself (the voxels it took, the push) stays readable.
 ## Never a scaled cast flash: that swelled into pale domes over the creature and the caster.
-## Screen boxes of the fallen creatures (their body box around where each lies), for the end panel.
-func _remains_on_screen() -> Array[Rect2]:
-	var out: Array[Rect2] = []
-	var camera := get_viewport().get_camera_3d()
-	if camera == null:
-		return out
-	for dead in d.fallen:
-		if not is_instance_valid(dead) or camera.is_position_behind(dead.pos()):
-			continue
-		var half: Vector3 = dead.extent * 0.5
-		var box := Rect2(camera.unproject_position(dead.pos()), Vector2.ZERO)
-		for i in 8:
-			var corner: Vector3 = dead.pos() + Vector3(half.x * (1 if i & 1 else -1), half.y * (1 if i & 2 else -1), half.z * (1 if i & 4 else -1))
-			if not camera.is_position_behind(corner):
-				box = box.expand(camera.unproject_position(corner))
-		out.append(box)
-	return out
-
-
 func spark(at: Vector3, color: Color, size: float) -> void:
 	if _flash_cfg.is_empty():
 		var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/creatures/creature_spells.json"))
@@ -1423,60 +1344,55 @@ func _sap_hint(a: Creature) -> String:
 	return Loc.t("Move or hit a root with a Lightning Bolt!") if danger else ""
 
 
-## The story line and the target of a puzzle room, and the last line of any finished one.
+## What the story tells once this room is won ("" for most rooms). The ending's page says it.
+func closing() -> String:
+	const TOLD := {
+		3: "The trail runs under the library, straight to the greenhouse.",
+		6: "The ink clears. A single seed falls into your hand.",
+		7: "The dial points to a pair of moving mirrors.",
+		9: "A note from the keeper. Let the storm go hungry.",
+		10: "The storm clears. A rune glows inside the empty jar.",
+		15: "The keeper steps out. A whale sings beneath the ink.",
+		20: "A golden letter floats free. A moth steals it.",
+		24: "The silk parts. Beyond the lamps, you hear the tick of a clock.",
+		29: "At midnight a forgotten voice calls from the lecture hall.",
+		33: "The chalk falls silent. The head of the Academy is waiting.",
+	}
+	var beat: int = d.get_meta("story_beat",-1)
+	if beat >= 0 and beat < 33 and d.get_meta("course_end",34) == beat + 1:
+		return Loc.t("The last blank page fills with ink. The Rector awaits.")
+	if TOLD.has(beat):
+		return Loc.t(TOLD[beat])
+	if d.has_meta("night_watch") and d.activity=="night_flock":
+		return Loc.t("The map leads to the greenhouse. Press Shift + F5 in the courtyard.")
+	if d.has_meta("ink_seminar") and d.activity=="koi_whale":
+		return Loc.t("Three golden koi swim back into the stars.")
+	if d.has_meta("sky_seminar") and d.activity=="sky_kite":
+		return Loc.t("Lio catches the kite. Its tail still crackles.")
+	return ""
+
+
+## The story line and the target of a puzzle room. How a finished one is shown: trial_ending.gd.
 func _chapter_ui(size: Vector2, title: String) -> void:
+	if d.finished:
+		return
 	var beat: int = d.get_meta("story_beat",-1)
 	var line := ""
-	if beat >= 0:
-		if d.finished and d.victory:
-			if beat < 33 and d.get_meta("course_end",34) == beat + 1:
-				line = Loc.t("The last blank page fills with ink. The Rector awaits.")
-			elif beat==3:
-				line = Loc.t("The trail runs under the library, straight to the greenhouse.")
-			elif beat==6:
-				line = Loc.t("The ink clears. A single seed falls into your hand.")
-			elif beat==7:
-				line = Loc.t("The dial points to a pair of moving mirrors.")
-			elif beat==9:
-				line = Loc.t("A note from the keeper. Let the storm go hungry.")
-			elif beat==10:
-				line = Loc.t("The storm clears. A rune glows inside the empty jar.")
-			elif beat==15:
-				line = Loc.t("The keeper steps out. A whale sings beneath the ink.")
-			elif beat==20:
-				line = Loc.t("A golden letter floats free. A moth steals it.")
-			elif beat==24:
-				line = Loc.t("The silk parts. Beyond the lamps, you hear the tick of a clock.")
-			elif beat==29:
-				line = Loc.t("At midnight a forgotten voice calls from the lecture hall.")
-			elif beat==33:
-				line = Loc.t("The chalk falls silent. The head of the Academy is waiting.")
-		elif not d.finished and d.clock < 8.0:
-			line = Loc.t(story(beat))
+	if beat >= 0 and d.clock < 8.0:
+		line = Loc.t(story(beat))
 	if d.has_meta("night_watch"):
 		if d.activity=="night_flock" and d.mystery.completed>=0.0:
-			line = Loc.t("The map leads to the greenhouse. Press Shift + F5 in the courtyard.")
-		elif not d.finished and d.clock<6.5:
+			line = closing()
+		elif d.clock<6.5:
 			line = Loc.t(d.get_meta("night_watch"))
-	elif d.has_meta("ink_seminar"):
-		if d.finished and d.victory and d.activity=="koi_whale":
-			line = Loc.t("Three golden koi swim back into the stars.")
-		elif not d.finished and d.clock<6.5:
-			line = Loc.t(d.get_meta("ink_seminar"))
-	elif d.has_meta("sky_seminar"):
-		if d.finished and d.victory and d.activity=="sky_kite":
-			line = Loc.t("Lio catches the kite. Its tail still crackles.")
-		elif not d.finished and d.clock<6.5:
-			line = Loc.t(d.get_meta("sky_seminar"))
-	if line != "" and d.finished:
-		# (what the victory tells, at the top: the result stands below)
-		_band(size,size.y*0.035,"",line,1.0)
-	elif line != "" and not (_riddle() and d.mystery.teaches()):
+	elif d.has_meta("ink_seminar") and d.clock<6.5:
+		line = Loc.t(d.get_meta("ink_seminar"))
+	elif d.has_meta("sky_seminar") and d.clock<6.5:
+		line = Loc.t(d.get_meta("sky_seminar"))
+	if line != "" and not (_riddle() and d.mystery.teaches()):
 		# Where a task panel already stands at the bottom the opening goes to the top.
 		var fade := clampf(minf(d.clock,8.0-d.clock)/0.35,0.0,1.0)
 		_band(size,size.y*0.035 if not _lesson.is_empty() else _band_y(size),title,line,fade)
-	if d.finished:
-		return
 	var point := Vector3.INF
 	if d.mystery and d.mystery.completed < 0 and not _combat_first():
 		point = d.mystery.focus()

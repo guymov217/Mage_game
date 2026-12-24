@@ -27,6 +27,7 @@ test_inner_flesh
 test_input_delay
 test_campaign_calm
 test_campaign_quiet
+test_stage_ending
 test_landing
 test_lead
 test_lead_view
