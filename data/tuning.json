@@ -968,7 +968,7 @@
   "trace.comma_flash_s": {"value": 0.25, "impl": true, "doc": "פרמטרי התנועה: שרשור (\"הקו מהבהב ברגע שהפסיק נקלט\"): how long the line's blink lasts when a stop of casting.comma_pause_s is reached"},
   "trace.comma_flash_gain": {"value": 1.6, "impl": true, "doc": "פרמטרי התנועה: שרשור: the line's brightness at the blink, x (1 + this)"},
   "trace.hold_cut_s": {"value": 0.7, "impl": true, "doc": "docs/tech/glyph_reading.md A1 (a hold cut short: its ring breaks and is gone in this long)"},
-  "trace.hold_ring_r_m": {"value": 0.09, "impl": true, "doc": "הסיומים: קרן: the ring at the pen that fills while a flick is held, in the world: its radius (docs/tech/glyph_reading.md A1)"},
+  "trace.hold_ring_r_m": {"value": 0.13, "impl": true, "doc": "הסיומים: קרן: the ring at the pen that fills while a flick is held, in the world: its radius (docs/tech/glyph_reading.md A1)"},
   "trace.hold_ring_w_frac": {"value": 0.2, "impl": true, "doc": "הסיומים: קרן: ... its line's width against its radius"},
 
   "casting.live_read_s": {"value": 0.08, "impl": true, "doc": "מהלך הטלה (\"כשהמזהה בטוח מעל 60%, הקו נצבע\"): the live reading (Recognizer.live, ~0.6 ms) runs at most this often while drawing, and only when the pen has moved"},
@@ -1499,6 +1499,8 @@
   "casting.fire_grace_s": {"value": 0.25, "impl": true, "doc": "צייר, ואז כוון: a press of the wand hand within this long after its charged spell left (fired or by itself) is consumed: no stroke, no camera freeze, no Echo (docs/tech/duel_core.md 4.1 input table)"},
   "duel.forms": {"value": ["burst", "bolt", "beam", "wall", "rune", "nova"], "impl": true, "doc": "docs/tech/duel_core.md 5A.6 (the DESIGN MVP table's forms, plus Nova, which the duel's executor plays physically): the forms with power in a duel (Caster.forms_allowed); any other (raise, imbue, mark, tether, orbit) reads as a crumble there: its crumble price, no spell"},
   "trace.shrink_s": {"value": 0.18, "impl": true, "doc": "צייר, ואז כוון: הסמל מתכווץ אל הקצה והופך לכדור זוהר: the released glyph of a charged spell is drawn into the wand's tip over this long (WandTrace.shrink_into)"},
+  "hud.hold_ring_r_px": {"value": 24, "impl": true, "doc": "docs/tech/glyph_reading.md A1 (the hold ring round the pen, twice a reticle: its radius at 900; it must not be missed, a hold let go before it closes is a Bolt)"},
+  "hud.hold_ring_w_px": {"value": 3.2, "impl": true, "doc": "docs/tech/glyph_reading.md A1 (and its line's width)"},
   "hud.reticle_px": {"value": {"tick": [4.5, 8.5], "beam_r": 11.7, "beam_gap_deg": 50.0, "bar": [15.0, 2.5], "rune_r": 6.5, "chevron": 6.0, "fuse_tick": 4.2, "fuse_w": 1.7}, "impl": true, "doc": "docs/style/hud_hub.md A4 (px at 900 high): the form reticles: a Bolt's four ticks run from tick[0] to tick[1] off the dot; a Beam's open ring (14 px at 1080) with gaps of beam_gap_deg left and right; a Wall's bar (length, end-tick half height); a Rune's small circle; a summon's chevron half width; the fuse ring's tick length and width (2 px at 1080)"},
   "hud.ghost_hex": {"value": 15918792, "impl": true, "doc": "docs/style/hud_hub.md A4: the world ghosts' cream ink (#F2E6C8; caster only, at hud.ghost_alpha)"},
   "hud.ghost_line_m": {"value": 0.035, "impl": true, "doc": "docs/style/hud_hub.md A4: the width of a world ghost's ink line (m)"},

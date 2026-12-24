@@ -158,11 +158,11 @@ func _draw_hold(p: Vector2, k: float) -> void:
 	if hold >= 1.0:
 		_draw_reticle("beam", p, k, 1.0)
 		return
-	var r := float((Tuning.value("hud.reticle_px") as Dictionary)["beam_r"]) * k
-	var w := (2.1 if assist else 1.6) * k
+	var r := Tuning.f("hud.hold_ring_r_px") * k
+	var w := Tuning.f("hud.hold_ring_w_px") * (1.3 if assist else 1.0) * k
 	var rim: Color = Vision.RIM if assist else RIM
 	var ink: Color = Color.WHITE if assist else INK
-	draw_arc(p, r, 0.0, TAU, 40, rim, w + 1.8 * k, true)
+	draw_arc(p, r, 0.0, TAU, 40, rim, w + 2.4 * k, true)
 	draw_arc(p, r, 0.0, TAU, 40, Color(ink, 0.25), w, true)
 	draw_arc(p, r, -PI * 0.5, -PI * 0.5 + TAU * maxf(hold, 0.001), 40, ink, w, true)
 
@@ -171,8 +171,8 @@ func _draw_hold(p: Vector2, k: float) -> void:
 func _draw_cut(k: float) -> void:
 	const SHARDS := 5
 	var assist := _profile != "standard"
-	var r := float((Tuning.value("hud.reticle_px") as Dictionary)["beam_r"]) * k
-	var w := (2.6 if assist else 2.1) * k
+	var r := Tuning.f("hud.hold_ring_r_px") * k
+	var w := Tuning.f("hud.hold_ring_w_px") * (1.3 if assist else 1.0) * k
 	var fade := 1.0 - cut * cut
 	var rim: Color = Vision.RIM if assist else RIM
 	var ink: Color = Color.WHITE if assist else INK
@@ -181,7 +181,7 @@ func _draw_cut(k: float) -> void:
 		var a1 := -PI * 0.5 + TAU * (float(i) + 0.92) / float(SHARDS)
 		var lit := clampf(-PI * 0.5 + TAU * _cut_k, a0, a1)
 		var p := _cut_at + Vector2.from_angle((a0 + a1) * 0.5) * r * 0.55 * cut
-		draw_arc(p, r, a0, a1, 10, Color(rim, rim.a * fade), w + 1.8 * k, true)
+		draw_arc(p, r, a0, a1, 10, Color(rim, rim.a * fade), w + 2.4 * k, true)
 		draw_arc(p, r, a0, a1, 10, Color(ink, 0.3 * fade), w, true)
 		if lit > a0:
 			draw_arc(p, r, a0, lit, 10, Color(ink, ink.a * fade), w, true)

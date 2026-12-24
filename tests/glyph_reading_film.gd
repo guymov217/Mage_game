@@ -23,6 +23,7 @@ var right := 0
 func _ready() -> void:
 	m = Kit.start(self, {"mode": "bot", "foe": "bot", "bot_tier": 1, "practice": true, "probe": true, "headless": false,
 		"clear_lane": true, "round_s": 160.0, "final_test_at_s": 150.0, "seed": 7})
+	get_viewport().scaling_3d_scale = 0.6   # (a software renderer on a shared machine; the HUD stays at full size)
 	var layer := CanvasLayer.new()
 	layer.layer = 50
 	add_child(layer)

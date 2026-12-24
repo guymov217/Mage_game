@@ -772,3 +772,5 @@ the ring) and `beam_cue` lets go a reaction time (median 0.22 s) after the ring 
   before the ring closes leaves the ring broken where it was, as full as it got, for `trace.hold_cut_s`. The foe sees it
   too. A player who does not wait for the ring still gets a Bolt: at level 1.0 a hand that watches the ring gets its Beam
   94% of the time, one that guesses 74%.
+- **The hold ring is twice the size first built** (`hud.hold_ring_r_px` 24, `trace.hold_ring_r_m` 0.13): seen in the film, a
+  ring the size of a reticle was lost beside a torch.
