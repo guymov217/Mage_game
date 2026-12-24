@@ -58,13 +58,12 @@ func _frost() -> void:
 
 func _pulse() -> void:
 	var m = d.mystery
-	await _rest(d, 2.6)
-	hit_key(KEY_H)
-	await _align(d, m.MIRROR, 60)
-	await _rest(d, 3.0)
+	await _rest(d, 2.4)
+	c.press(KEY_H)               # the hub hands the key on in the game; the film opens the course without a hub
+	await _rest(d, 3.8)
 	await _cast("earth", m.STANDS[(m.real + 2) % 3], 1.9)       # wrong: nothing is there
-	await _align(d, m.MIRROR, 60)
-	await _rest(d, 1.0)
+	await _align(d, m.overview, 60)
+	await _rest(d, 1.4)
 	await _cast("earth", func() -> Vector3: return m.STANDS[m.real], 1.6)
 	await _cast("earth", func() -> Vector3: return m.STANDS[m.real], 1.4)
 	await _cast("telekinesis", func() -> Vector3: return m.STANDS[m.real], 4.2)
