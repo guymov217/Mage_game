@@ -20,16 +20,30 @@ var age := 0.0
 var school_color := Color.WHITE
 var hold := false         ## its spell waits charged: the name does not age
 var dimmed := false       ## a stroke is being drawn: the name steps back (name_label.drawing_alpha)
+static var _seen := {}    ## the player's combinations cast cleanly outside the duel (line_for)
 var _dim := 1.0
 var _input: CasterInput   ## its caster's own pen and camera: on his screen the name keeps clear of his aim and his glyph
 var _side := -1
+
+
+## What stands over his hat for `ev`: its name, and what went wrong with the drawing ("Unclear ending", "Crumbled"), the
+## same words as in a duel. The player's own casts follow his "Spell names" setting; a rival's name is always whole. The
+## line is settled once per cast (charging it and firing it are one).
+static func line_for(ev: CastEvent, own: bool) -> String:
+	if not own:
+		return ev.name_local
+	if not ev.has_meta("name_line"):
+		var shown := caption_kind(ev, _seen, true, OrdanHud.name_mode()) != ""
+		var parts: Array[String] = [ev.name_local if shown else "", OrdanHud.outcome_note(ev)]
+		ev.set_meta("name_line", "  ·  ".join(parts.filter(func(s: String) -> bool: return s != "")))
+	return ev.get_meta("name_line")
 
 
 ## `text` over `w`'s head in colour `c` (the font: OrdanFonts.name_font for the player's language). A new name replaces
 ## his earlier one (two names stacked over one hat read as two casts).
 static func spawn(w: Wizard, text: String, c: Color, code: String = "", input: CasterInput = null) -> SpellLabel:
 	clear(w)
-	if policy == "duel":
+	if policy == "duel" or text == "":
 		return null   # (a live duel: the HUD's caption, never a name in the world)
 	var l := SpellLabel.new()
 	l.name = "SpellLabel"

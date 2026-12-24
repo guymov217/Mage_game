@@ -348,7 +348,7 @@ func open_pause(list: Array, which := "main", heading := "", focus_id := "") -> 
 	var back: Button
 	for it in list:
 		var language := String(it[0]).begins_with("lang:")
-		var b := _menu_button(String(it[1]), String(it[0]), cell_w if language else colw * 0.76, int(it[2]) if it.size()>2 else -1)
+		var b := _menu_button(String(it[1]), String(it[0]), cell_w if language else colw * 0.76, int(it[2]) if it.size()>2 and it[2] is int else -1, str(it[2]) if it.size()>2 and it[2] is String else "")
 		if language:
 			languages.add_child(b)
 		else:
@@ -421,7 +421,7 @@ func _percent_input(event: InputEvent, button: Button, id: String) -> void:
 		pause_action.emit("previous:"+id if previous else id)
 
 
-func _menu_button(label: String, id: String, w: float, percent := -1) -> Button:
+func _menu_button(label: String, id: String, w: float, percent := -1, choice := "") -> Button:
 	var b := Button.new()
 	b.text = Loc.t(label) if not id.begins_with("lang:") else label
 	if id.begins_with("lang:"):
@@ -440,6 +440,8 @@ func _menu_button(label: String, id: String, w: float, percent := -1) -> Button:
 			b.add_child(mark)
 			mark.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT, Control.PRESET_MODE_KEEP_SIZE)
 			mark.position.x -= 18.0 * k()
+	if choice != "":
+		b.text += "   ·   " + Loc.t(choice)
 	if percent>=0:
 		b.text += "   < %d%% >" % percent
 		b.gui_input.connect(_percent_input.bind(b,id))

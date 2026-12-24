@@ -116,6 +116,22 @@ func test_the_setting() -> void:
 	t.eq(SpellLabel.caption_kind(ev, seen, false, "discoveries"), "", "discoveries: not one he knows")
 	t.eq(SpellLabel.caption_kind(ev, {}, false, "off"), "", "off: none")
 	t.eq(OrdanHud.name_mode(), "always", "the default")
+	# the campaign's name over the hat follows the same setting, and says what went wrong in the same words
+	var was: Variant = Save.get_value("settings", {})
+	ev.name_local = "Bolt"
+	SpellLabel._seen = {"%s|%s|%s" % [ev.spec.subject, ev.spec.payload, ev.spec.form]: 99}   # (one he knows)
+	var lines: Array[String] = []
+	for mode: String in ["always", "off", "discoveries"]:
+		Save.set_value("settings", {"spell_names": mode})
+		for unclear in [false, true]:
+			ev.remove_meta("name_line")
+			ev.result.quality = RecognitionResult.Quality.CRUMBLE if unclear else RecognitionResult.Quality.CLEAN
+			ev.result.unclear = RecognitionResult.UNCLEAR_ENDING if unclear else 0
+			lines.append(SpellLabel.line_for(ev, true))
+	t.eq(lines, ["Bolt", "Bolt  ·  Unclear ending", "", "Unclear ending", "", "Unclear ending"] as Array[String],
+		"the three modes over the hat")
+	t.eq(SpellLabel.line_for(ev, false), "Bolt", "a rival's name is whole")
+	Save.set_value("settings", was)
 
 
 func test_every_name_fits_in_sixteen_languages() -> void:

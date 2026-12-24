@@ -685,6 +685,7 @@ func open_pause(which := "main", focus_id := "") -> void:
 				"off": list.append(["motion","Shake off"])
 				_: list.append(["motion","Normal shake"])
 			list.append(["vision", Vision.caption(prefs)])
+			list.append(["names", "Spell names", {"off": "Off", "discoveries": "Discoveries"}.get(OrdanHud.name_mode(), "Always")])
 			list.append(["guidance", "Guidance on" if Path.enabled() else "Guidance off"])
 			list.append([MouseSensitivity.AIM,"Aim sensitivity",MouseSensitivity.percent(prefs,MouseSensitivity.AIM)])
 			list.append([MouseSensitivity.DRAW,"Draw sensitivity",MouseSensitivity.percent(prefs,MouseSensitivity.DRAW)])
@@ -775,7 +776,7 @@ func _on_pause(id: String) -> void:
 		set_guidance(not Path.enabled())
 		open_pause("settings", id)
 		return
-	if id in ["buttons","motion","vision",MouseSensitivity.AIM,MouseSensitivity.DRAW]:
+	if id in ["buttons","motion","vision","names",MouseSensitivity.AIM,MouseSensitivity.DRAW]:
 		var saved: Variant = Save.get_value("settings",{})
 		var prefs: Dictionary = saved.duplicate() if saved is Dictionary else {}
 		if id=="buttons":
@@ -785,6 +786,8 @@ func _on_pause(id: String) -> void:
 		elif id in [MouseSensitivity.AIM,MouseSensitivity.DRAW]:
 			prefs[id] = MouseSensitivity.step(prefs,id,-1 if previous else 1)
 			get_tree().call_group(&"ordan_mouse_preferences","set_mouse_preferences",prefs)
+		elif id=="names":
+			prefs.spell_names = {"always": "discoveries", "discoveries": "off", "off": "always"}[OrdanHud.name_mode()]
 		elif id=="vision":
 			prefs.color_vision = Vision.next_mode(prefs.get("color_vision","standard"))
 		else:

@@ -1,7 +1,7 @@
 extends SceneTree
 ## Ordan's headless suite runner for pure-logic suites (casting, grammar, data).
 ##   godot --headless --path . --script res://tests/run_suites.gd                 # every tests/**/test_*.gd that extends OrdanTest
-##   godot --headless --path . --script res://tests/run_suites.gd -- recognizer   # suites whose file name contains "recognizer"
+##   godot --headless --path . --script res://tests/run_suites.gd -- recognizer   # suites whose file name contains "recognizer" (or one of a,b,c)
 ## Exit code 0 when everything passes. Deterministic: each suite gets seed(1234) before every test.
 
 const ROOTS := ["res://tests/casting", "res://tests/data", "res://tests/destruction"]
@@ -41,7 +41,7 @@ func _init() -> void:
 	var failed := 0
 	var t0 := Time.get_ticks_msec()
 	for path in files:
-		if filt != "" and path.get_file().find(filt) < 0:
+		if filt != "" and not Array(filt.split(",", false)).any(func(part: String) -> bool: return path.get_file().contains(part)):
 			continue
 		var scr: Script = load(path)
 		if scr == null:
