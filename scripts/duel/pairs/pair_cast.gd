@@ -184,7 +184,8 @@ func throw_body(school: String, J: float, hit: Callable, look: Callable, from :=
 
 
 ## PULL. Draws what an End holds along `way` with no lift and no teleport, never faster than `cap`. His feet follow the
-## speed the impulse has already made (SchoolTether._pull's rule), so a hauled man slides; he is not carried.
+## speed the impulse has already made (SchoolTether._pull's rule), so a hauled man slides; he is not carried. A foe who walks
+## sets his heels against it. A friend goes along, whichever way he was walking.
 func haul(end: RefCounted, way: Vector3, impulse: float, cap: float) -> void:
 	if impulse <= 0.0 or way.length() < 0.05:
 		return
@@ -199,7 +200,7 @@ func haul(end: RefCounted, way: Vector3, impulse: float, cap: float) -> void:
 	var f: Fighter = end.fighter
 	var along := f.torso.linear_velocity.dot(d)
 	var dv := minf(impulse / maxf(0.1, Knockback.body_mass(f)), maxf(0.0, cap - along))
-	if f.last_move.is_zero_approx() and f.on_ground and f.reel_t <= dt + 0.00001:
+	if (f.last_move.is_zero_approx() or friend(f)) and f.on_ground and f.reel_t <= dt + 0.00001:
 		var carried := clampf(along, 0.0, cap)
 		f.reel_v = d * carried
 		f.reel_s = dt

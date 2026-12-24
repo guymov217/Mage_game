@@ -94,6 +94,11 @@ func test_a_friend_is_hauled_home_and_his_cut_closes() -> void:
 	if t.check(c != null and await until(2 * HZ, func(): return c.told.has("held")), "the hand takes a friend"):
 		t.check(f.slow_timer <= 0.0 and f.torso.bleed <= 0.0, "out of what held him, and one cut closed")
 		t.eq(_voxels(f), vox, "no harm to a friend")
+		m.inputs[1].move_axis = Vector2(0, -1)     # he is still walking his own way
+		var x := f.torso.global_position.x
+		await Kit.steps(self, HZ)
+		t.check(f.torso.global_position.x < x - 4.0, "yanked, not led: %.2f m in a second" % (x - f.torso.global_position.x))
+		m.inputs[1].move_axis = Vector2.ZERO
 		t.check(await until(3 * HZ, func(): return c.told.has("home")), "he is brought home")
 		t.check(f.torso.global_position.distance_to(m.wizard(0).f.torso.global_position) < 4.5, "to the caster's side: %.2f m" % f.torso.global_position.distance_to(m.wizard(0).f.torso.global_position))
 	await Kit.close(self, m)

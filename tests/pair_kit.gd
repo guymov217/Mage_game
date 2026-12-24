@@ -74,7 +74,8 @@ func pair_stroke(m: DuelMatch, symbols: Array, ending: String, size := 0.23) -> 
 		var hook := HookPen.new(first_hand + hand)
 		hook.body = cam.unproject_position(m.wizard(0).f.torso.global_position)
 		st = hook.draw(how)
-		if m.casters[0].recognizer.recognize(st, m.casters[0].read_opts()).ending == "imbue":
+		var read: RecognitionResult = m.casters[0].recognizer.recognize(st, m.casters[0].read_opts())
+		if read.ending == "imbue" and read.glyphs.map(func(g): return g.symbol) == symbols:
 			if hand > 0:
 				print("imbue read on try ", hand + 1, " ", symbols)
 			break
@@ -98,6 +99,13 @@ func cast_pair(m: DuelMatch, symbols: Array, ending: String, at: Vector3, size :
 			await tap(m.court, ci.wand_hand())
 	await Kit.steps(self, 1)
 	var u := pairs_of(m)
+	if ending == "imbue" and first_hand < 16 and (u == null or u.last == before or u.last.spec.form != "imbue"):
+		# The live pen samples the hook a little differently from the sheet it was practised on: he draws it again.
+		print("imbue drawn again after hand ", first_hand)
+		first_hand += 1
+		var again := await cast_pair(m, symbols, ending, at, size, wait)
+		first_hand -= 1
+		return again
 	return u.last if u != null and u.last != before else null
 
 

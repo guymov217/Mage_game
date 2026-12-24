@@ -12,9 +12,10 @@ const SHOTS := {
 		[["Y"], "tether", "lead", 2.6],
 		[["Y"], "tether", "lead", 2.0, "close"], [["Y"], "tether", "lead", 0.8],
 		[["M", "Y"], "bolt", "cord", 2.8]]},
-	"lifeline": {"arena": "greenhouse", "casts": [
-		[["heart", "C"], "bolt", "lead", 2.6],
-		[["heart", "C"], "bolt", "now", 2.8, "close", "bolt_away"]]},
+	"lifeline": {"arena": "greenhouse", "ally": true, "wood": [Vector3(3.0, 0.0, -3.4)], "casts": [
+		[["heart", "C"], "bolt", "now", 3.0, "threat"],
+		[["heart", "C"], "imbue", "post", 2.4, "still"],
+		[["heart", "C"], "bolt", "now", 3.0, "threat", "close"]]},
 	"bonesetter": {"arena": "bell_market", "hurt": true, "casts": [
 		[["C", "heart"], "bolt", "lead", 2.4],
 		[["C", "heart"], "imbue", "ahead", 3.0, "self"],
@@ -136,6 +137,10 @@ func _run() -> void:
 		var arm: VoxelPart = m.wizard(0).f.by_name["forearmL"]
 		arm.fracture = 2
 		arm.fractured = true
+	if shot.get("ally", false):
+		# The lab seats two. The referee's own mark of a side makes the second one a friend.
+		m.wizard(1).f.set_meta(&"duel_side", 0)
+		m.wizard(1).f.set_meta(&"duel_players", 4)
 	for i in 2:
 		m.wizard(i).f.teleport(Vector3((i - 0.5) * GAP, 0.0, LANE_Z + (0.0 if i == 0 else 0.9)), true)
 	close = Camera3D.new()
@@ -153,10 +158,10 @@ func _run() -> void:
 		m.casters[0].pool.mana = Tuning.f("mana.max")
 		var foe := m.wizard(1).f
 		await _choose(row[0])
-		var before: int = pairs_of(m).casts.size() if pairs_of(m) != null else 0
-		aim_at(m, foe.torso.global_position)
+		var before: Variant = pairs_of(m).last if pairs_of(m) != null else null
+		aim_at(m, _spot(String(row[2]), foe) if row[2] == "post" else foe.torso.global_position)
 		await draw(m.court, pair_stroke(m, row[0], row[1]), m.court.caster.wand_hand())
-		var out: bool = row[1] == "imbue" and pairs_of(m) != null and pairs_of(m).casts.size() > before     # (a Mantle needs no aim)
+		var out: bool = row[1] == "imbue" and pairs_of(m) != null and pairs_of(m).last != before and pairs_of(m).last.spec.form == "imbue"     # (a Mantle needs no aim)
 		if not check(out or m.court.caster.charged(), "%s %s drawn" % [row[0], row[1]]):
 			var r: RecognitionResult = m.casters[0].ctx.last_result
 			print("FILM read ", r.ending if r != null else "", " ", r.quality if r != null else -1)
@@ -164,6 +169,10 @@ func _run() -> void:
 		if not out:
 			await Kit.steps(self, 24)
 			await _clear_shot(String(row[2]), foe)
+			aim_at(m, _spot(String(row[2]), foe))
+		if "threat" in row:
+			_threat(foe)
+			await Kit.steps(self, 40)
 			aim_at(m, _spot(String(row[2]), foe))
 		if out:
 			pass
@@ -204,6 +213,12 @@ func _run() -> void:
 	get_tree().quit()
 
 
+## A great ball of fire comes down on the spot where the ally stands.
+func _threat(ally: Fighter) -> void:
+	var at := Vector3(ally.torso.global_position.x, 0.1, ally.torso.global_position.z)
+	SpellPhysics.bolt({"school": "fire", "from": at + Vector3(1.6, 6.4, -2.6), "to": at, "size": 2, "charge": 1.0, "cast": 9300 + _shot, "speed": 5.2})
+
+
 ## The lab reads the two chosen symbols. The film changes books between spells the way the desk does.
 func _close_up(foe: Fighter, cut: bool) -> void:
 	if not is_instance_valid(foe.torso):
@@ -241,7 +256,7 @@ func _clear_shot(where: String, foe: Fighter) -> void:
 		var from: Vector3 = m.wizard(0).tip()
 		var q := PhysicsRayQueryParameters3D.create(from, _spot(where, foe), VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE)
 		q.hit_from_inside = true
-		var side := from.direction_to(_spot(where, foe)).cross(UP) * 0.3
+		var side := from.direction_to(_spot(where, foe)).cross(UP) * (0.3 if not SpellHits.teammate(0, foe) else 0.65)     # (a friend must fit through, not only the shot)
 		var open := true
 		for k in [-1.0, 1.0]:
 			for y in [-0.25, 0.1]:
@@ -278,6 +293,7 @@ func _spot(where: String, foe: Fighter) -> Vector3:
 				if is_instance_valid(x) and x.spec.form == "tether" and x.base != null:
 					c = x
 			return c.base.at() if c != null else at
+		"post": return Vector3(3.0, 1.0, -3.4)
 		"near": return Vector3(at.x - 1.0, 0.0, at.z)
 		"ahead": return Vector3(lerpf(a.x, at.x, 0.72), 0.0, at.z)
 	return at
