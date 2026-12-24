@@ -470,7 +470,7 @@ static func tell_glow(model: String) -> float:
 
 func animate(a, dt: float) -> void:
 	var age: float = a.age
-	var t: float = age + a.idle_s + float(a.serial)*1.7
+	var t: float = age + (float(a.idle_s) if a is Creature else 0.0) + float(a.serial)*1.7
 	var mem: Dictionary = a.memory
 	var state: String = mem.get("state","")
 	var charging: bool = a.telegraph > 0.0
