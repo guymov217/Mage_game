@@ -7,6 +7,8 @@ extends "res://tests/campaign_hand.gd"
 ##   LANG_CODE a language code to play in
 ##   TELLS     also photograph this many threats, each move once, a third of a second into its warning
 ##   FILM      1: draw every frame (for --write-movie), read each card and lesson at three words a second and act only then
+##   SCALE_3D  the room's own render scale in a film (1 when absent), for slow software rendering. The words stay sharp
+##   TAB       1: hold Tab once the opening is over
 ##   IDLE      1: read the opening, then only look and step aside, to see what the creature does by itself
 ## Run: xvfb-run ... --fixed-fps 30 -- --probe campaign_frames
 const Course := preload("res://scripts/ordan/hub/academy_course.gd")
@@ -37,6 +39,8 @@ func _process(dt: float) -> void:
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	get_viewport().scaling_3d_scale = float(_env("SCALE_3D","1"))
 	var lang := _env("LANG_CODE","en")
 	if lang != "en":
 		Loc.apply(lang)
