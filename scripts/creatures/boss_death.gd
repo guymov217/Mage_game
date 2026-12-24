@@ -40,7 +40,7 @@ func _init(c: Creature) -> void:
 	if v.length() > 0.05:
 		side *= signf(v.dot(side)) if absf(v.dot(side)) > 0.001 else 1.0
 	# Across the player's view, and away from him: a fall straight away from the eye does not read, one onto him is unfair.
-	way = (side+from*0.45).normalized()
+	way = (side*0.8+from).normalized()
 	_from = a.torso.global_transform
 
 

@@ -25,6 +25,15 @@ func _close(d: CreatureDirector) -> void:
 	Physique.forced = ""
 
 
+## The open eye stands in a wall of hail: he answers it from the calm under it (docs/bestiary/living_bosses.md).
+func _into_the_eye(d: CreatureDirector, a: Creature) -> void:
+	var wall: Dictionary = preload("res://scripts/creatures/boss_ground.gd").of(a).find("hail_wall")
+	if a.memory.stage == 2:
+		return   # (two cells on Master keep no eye)
+	if t.check(not wall.is_empty(),"hail falls round the open eye"):
+		d.wizard.f.teleport(Vector3(wall.at.x-1.3,d.player().y,wall.at.z))
+
+
 func _hit(a: Creature, school: String, n: int, payload := "") -> void:
 	a.director.impact(a,school,"bolt",1.0,a.pos(), Vector3.RIGHT,payload,"vortex",n)
 
@@ -127,15 +136,18 @@ func _run(hard: bool, goal: int) -> void:
 	var d := await _open(hard, true)
 	for count in goal:
 		d.guard_button = MOUSE_BUTTON_RIGHT
-		for i in 1100:
+		for i in 1900:
 			await get_tree().physics_frame
 			if d.finished or d.active[0].memory.hungry:
 				break
-		if not t.check(not d.finished and d.active[0].memory.hungry, "opening %d" % (count + 1)):
+		if not t.check(not d.finished and d.active[0].memory.hungry, "opening %d (over %s, blood %d)" % [count + 1,d.finished,d.wizard.f.blood]):
 			break
 		d.guard_button = 0
 		await get_tree().physics_frame
 		var a := d.active[0]
+		_into_the_eye(d,a)
+		for i in 24:
+			await get_tree().physics_frame
 		if not await _steam(d,a):
 			break
 		for i in 128:
@@ -160,6 +172,8 @@ func test_downdraft_and_shared_meal() -> void:
 	a.age = float(m.fast_s) + 0.1
 	Storm.tick(a,0.0)
 	t.check(m.hungry and is_equal_approx(m.cool_until - a.age,4.0),"one interval on Master")
+	_into_the_eye(d,a)
+	await get_tree().physics_frame
 	_hit(a,"fire",10,"water")
 	t.check(m.stage == 1 and m.breaks == 1, "reverse order works")
 	d.wizard.f.teleport(a.pos() + Vector3.LEFT * 4.2)
@@ -172,6 +186,8 @@ func test_downdraft_and_shared_meal() -> void:
 	t.check(d.has_effect("storm_wet"), "the committed column wets a wizard standing inside")
 	a.age = float(m.fed) + float(m.fast_s) + 0.01
 	Storm.tick(a,0.0)
+	_into_the_eye(d,a)
+	await get_tree().physics_frame
 	_hit(a,"water",11,"fire")
 	if t.eq(d.active.size(),2,"two cells"):
 		var twin := d.active[1]
