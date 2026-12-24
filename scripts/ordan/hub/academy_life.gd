@@ -107,6 +107,12 @@ func assignment(i: int) -> void:
 		_last_sample[i] = -1.0
 
 
+## A pupil waves the player over (academy_guide.gd).
+func beckon(i: int) -> void:
+	if i >= 0 and i < _wave_ends.size() and _wave_ends[i] < _time:
+		_wave_ends[i] = _time + 1.42
+
+
 func celebrate(i: int) -> void:
 	_solved = i == _assignment
 	if i >= 0 and i < _success.size():
@@ -349,8 +355,8 @@ func _scholar(from: Vector3, to: Vector3, id: int, angle := 0.0) -> void:
 
 ## Visiting readers use the same robes, arm pivot and book without
 ## taking a seat or a numbered turn in the classroom timetable.
-func _scholar_pair(from: Vector3, to: Vector3, id: int, angle: float, idx: int) -> Array:
-	var robe := Color(ROBES[id%6])
+func _scholar_pair(from: Vector3, to: Vector3, id: int, angle: float, idx: int, cloth := "") -> Array:
+	var robe := Color(ROBES[id%6] if cloth.is_empty() else cloth)
 	var face := Color(SKIN[id%4])
 	var hat := robe.darkened(0.34)
 	var ink := Color("241931")

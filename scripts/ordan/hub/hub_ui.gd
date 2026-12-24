@@ -109,8 +109,8 @@ func key_cap(key: String) -> Control:
 
 
 ## Show the prompt for `verb` (a catalog key) with `key`, or hide it (verb "").
-func show_prompt(verb: String, key := "E") -> void:
-	var id := verb + "|" + key + "|" + str(pad) + "|" + Loc.code()
+func show_prompt(verb: String, key := "E", who := "") -> void:
+	var id := who + "|" + verb + "|" + key + "|" + str(pad) + "|" + Loc.code()
 	if id == _prompt_key:
 		return
 	_prompt_key = id
@@ -122,7 +122,7 @@ func show_prompt(verb: String, key := "E") -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", int(10 * k()))
 	row.add_child(key_cap("A" if pad else key))
-	var l := _label(Loc.t(verb), Tuning.f("hub.prompt_px"), Color(1, 0.96, 0.88))
+	var l := _label((who + "   ·   " if who != "" else "") + Loc.t(verb), Tuning.f("hub.prompt_px"), Color(1, 0.96, 0.88))
 	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	l.add_theme_constant_override("outline_size", int(5 * k()))
 	row.add_child(l)

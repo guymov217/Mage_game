@@ -19,7 +19,7 @@ A player who skipped the lesson and already has story pages is not sent back to 
 
 ## In the world
 
-- **The gold star.** One, never more. It hangs over the person or door that matters, with a thin shaft of light and a gold ring on the floor.
+- **The gold star.** One, never more. It hangs over the person or door that matters, with a gold ring on the floor (and a thin shaft of light over a door or a corner).
   When that place is out of sight, the star waits at the next corner on the way and moves on as you come close.
 - **The path.** Small gold inlays light up in the paving ahead of you, to the star. They stand still in the paving; you do not push them along.
   `scripts/ordan/hub/hub_walk.gd` finds the way over `data/hub_walk.json`, a half-metre map of where feet can go. The map is measured from the

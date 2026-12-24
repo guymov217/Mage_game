@@ -1,9 +1,22 @@
 extends Control
-## One quiet marker, only for a tracked class. No labels on every pupil.
+## The one line on the screen that says what is next (docs/tech/academy_guidance.md), an arrow at the edge while the
+## star is out of view, and the words of whoever is speaking, over their head. What is in the world is academy_guide.gd's.
 const Lesson = preload("res://scripts/ordan/hub/lesson_panel.gd")
+const Path := preload("res://scripts/ordan/hub/academy_path.gd")
+const LAST := "guide_last"          # the step shown last, so a finished one can be ticked off
+const LEFT := 24.0
+const TOP := 22.0
+const PAD := 15.0
+const HIGH := 58.0
+const EDGE := 110.0                 # a star this near the side of the view still gets its arrow
+const WRAP := 330.0                 # the widest line of a bubble
 var session: Node
-var target := -1
+var target := -1                    # a class the player picked in the journal (its table), or -1
 var elapsed := 0.0
+var shown := ""                     # the step on the line
+var done_title := ""                # a step just finished: its title with a check
+var _since := 0.0
+var _k := 1.0
 
 
 func _ready() -> void:
@@ -11,12 +24,32 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
+func _world() -> Node3D:
+	return session.guide if session != null and is_instance_valid(session.guide) else null
+
+
 func _process(dt: float) -> void:
-	var active: bool = session != null and session.state == "hub" and not session._busy and session.overlay == null and not session.ui.paused and session.ui.book == null and session.scene != null and session.scene.queued == "" and not session.scene.in_yard()
-	visible = active and target >= 0
-	if visible:
-		elapsed += dt
-		queue_redraw()
+	var world := _world()
+	visible = world != null and world.active() and not session._busy and not session.ui.paused
+	if not visible:
+		return
+	elapsed += dt
+	_since += dt
+	var id := String(world.step.get("id", ""))
+	if id != shown:
+		shown = id
+		_since = 0.0
+		var last := String(Save.get_value(LAST, ""))
+		var before := Path.find(last) if last != "" and last != id else {}
+		done_title = String(before.title) if before.get("done", false) else ""
+		if id != "" and last != id and not world.step.get("picked", false):
+			Save.set_value(LAST, id)
+		if done_title != "":
+			Sfx.ui("tick", 0.36)
+	if done_title != "" and _since > Tuning.f("guide.check_s"):
+		done_title = ""
+		_since = 0.0
+	queue_redraw()
 
 
 func follow(subject: int) -> void:
@@ -33,53 +66,116 @@ func follow(subject: int) -> void:
 		if dist < best:
 			target = i
 			best = dist
+	if _world() != null:
+		_world().refresh()
+
+
+## The line's words: [title, who and where].
+func words() -> Array[String]:
+	var world := _world()
+	if world == null or world.step.is_empty():
+		return ["", ""]
+	var step: Dictionary = world.step
+	var parts: Array[String] = []
+	for part: String in [String(step.who), String(step.place)]:
+		if part != "":
+			parts.append(Loc.t(part))
+	return [Loc.t(String(step.title)), "   ·   ".join(parts)]
+
+
+func _star(at: Vector2, r: float, col: Color) -> void:
+	var points := PackedVector2Array()
+	for i in 8:
+		points.append(at + Vector2.UP.rotated(TAU * i / 8.0) * (r if i % 2 == 0 else r * 0.34))
+	draw_colored_polygon(points, col)
 
 
 func _draw() -> void:
-	if not is_instance_valid(session) or session.state != "hub" or session.overlay != null:
+	var world := _world()
+	if world == null or not visible:
 		return
-	var hub := session.scene as AcademyHub
-	if not is_instance_valid(hub) or not is_instance_valid(hub.magister):
+	_k = minf(size.x / 1400.0, size.y / 790.0)
+	if _k <= 0.0:
 		return
-	var k := minf(size.x/1400.,size.y/790.)
-	if k <= 0:
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * _k)
+	_objective()
+	_edge(world)
+	_bubble(world)
+
+
+func _objective() -> void:
+	var text := words()
+	if text[0] == "" and done_title == "":
 		return
-	var area := size/k
-	draw_set_transform(Vector2.ZERO,0.0,Vector2.ONE*k)
-	var face := HubFonts.face(true)
-	var header := 'F4     '+Loc.t("Class journal")
-	var width := maxf(170.0,face.get_string_size(header,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x+34.0)
-	draw_rect(Rect2(23,23,width,42),Lesson.INK)
-	draw_rect(Rect2(23,23,3,42),Lesson.GOLD)
-	draw_string(face,Vector2(40,51),header,HORIZONTAL_ALIGNMENT_LEFT,-1,20,Lesson.GOLD)
-	if target < 0 or target >= hub.study_spots.size():
+	var hold := Tuning.f("guide.line_bright_s")
+	var light := lerpf(1.0, Tuning.f("guide.line_dim"), smoothstep(hold, hold + 1.5, _since))
+	var bold := HubFonts.face(true)
+	var face := HubFonts.face()
+	var x := LEFT + 46.0
+	if done_title != "":
+		var name_ := Loc.t(done_title)
+		var w := bold.get_string_size(name_, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+		draw_rect(Rect2(LEFT, TOP, w + 46.0 + PAD, 44), Color(Lesson.INK, 0.82))
+		draw_rect(Rect2(LEFT, TOP, 3, 44), Lesson.MINT)
+		var c := Vector2(LEFT + 24, TOP + 22)
+		draw_polyline(PackedVector2Array([c + Vector2(-8, 0), c + Vector2(-2, 6), c + Vector2(9, -7)]), Lesson.MINT, 3.2, true)
+		draw_string(bold, Vector2(x, TOP + 30), name_, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Lesson.MINT)
 		return
-	var cam := hub.magister
-	var group := hub.study_spots[target]
-	var at := group.global_position + Vector3.UP*1.18
-	var point := cam.unproject_position(at)/k
-	var lo := Vector2(118,119)
-	var hi := area-Vector2(118,104)
-	var heading := 0
-	if cam.is_position_behind(at):
-		heading = 1 if cam.to_local(at).x >= 0 else -1
-		point = Vector2(hi.x if heading > 0 else lo.x,area.y*0.5)
-	elif point.x < lo.x or point.x > hi.x:
-		heading = -1 if point.x < lo.x else 1
-	point = point.clamp(lo,hi)
-	var ext := Vector2(103,19)
-	draw_rect(Rect2(point-ext,ext*2),Lesson.INK)
-	var meters := roundi(hub.player_pos().distance_to(group.global_position))
-	var school := Loc.t(Lesson.Life.school_at(target).capitalize())
-	var caption := school+"   "+str(meters)+" m"
-	var font_size := mini(20, floori(3700.0/maxf(1.0,face.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x)))
-	draw_string(face,point+Vector2(-100,7),caption,HORIZONTAL_ALIGNMENT_CENTER,200,font_size,Lesson.PAPER)
-	var star := point+Vector2(0,37+3*sin(elapsed*3))
-	if heading != 0:
-		star = point+Vector2(heading*(79+3*sin(elapsed*3)),37)
-		draw_polyline(PackedVector2Array([star+Vector2(0,-7),star+Vector2(heading*8,0),star+Vector2(0,7)]),Lesson.GOLD,3,true)
-	else:
-		var points := PackedVector2Array()
-		for i in 8:
-			points.append(star+Vector2.UP.rotated(TAU*i/8.0)*(15 if i%2 == 0 else 5))
-		draw_colored_polygon(points,Lesson.GOLD)
+	var cap := "" if session.ui.pad else 'F4'
+	var w := maxf(bold.get_string_size(text[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x, face.get_string_size(text[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x)
+	var full := w + 46.0 + PAD + (44.0 if cap != "" else 0.0)
+	draw_rect(Rect2(LEFT, TOP, full, HIGH), Color(Lesson.INK, 0.8))
+	draw_rect(Rect2(LEFT, TOP, 3, HIGH), Color(Lesson.GOLD, light))
+	_star(Vector2(LEFT + 24, TOP + HIGH * 0.5), 13.0, Color(Lesson.GOLD, light))
+	draw_string(bold, Vector2(x, TOP + 26), text[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 23, Color(Lesson.PAPER, light))
+	draw_string(face, Vector2(x, TOP + 48), text[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(Lesson.DIM, light))
+	if cap != "":
+		var box := Rect2(LEFT + full - 42.0, TOP + 17, 30, 24)
+		draw_rect(box, Color(Lesson.DIM, 0.5 * light), false, 1.2)
+		draw_string(face, box.position + Vector2(0, 17), cap, HORIZONTAL_ALIGNMENT_CENTER, 30, 15, Color(Lesson.DIM, light))
+
+
+## An arrow at the screen's edge, only while the star is out of view.
+func _edge(world: Node3D) -> void:
+	if world.way.size() < 2:
+		return
+	var cam: Camera3D = world.hub.magister
+	if not is_instance_valid(cam):
+		return
+	var area := size / _k
+	var at: Vector3 = world.star_at
+	var point := cam.unproject_position(at) / _k
+	var behind := cam.is_position_behind(at)
+	if not behind and point.x > EDGE and point.x < area.x - EDGE:
+		return
+	var side := (1.0 if cam.to_local(at).x >= 0.0 else -1.0) if behind else signf(point.x - area.x * 0.5)
+	var nudge := 4.0 * sin(elapsed * 3.0)
+	var tip := Vector2(area.x - 40.0 if side > 0.0 else 40.0, area.y * 0.46) + Vector2(side * nudge, 0)
+	_star(tip - Vector2(side * 30.0, 0), 13.0, Lesson.GOLD)
+	draw_polyline(PackedVector2Array([tip + Vector2(-side * 7, -13), tip + Vector2(side * 7, 0), tip + Vector2(-side * 7, 13)]), Color(Lesson.INK, 0.8), 7.0, true)
+	draw_polyline(PackedVector2Array([tip + Vector2(-side * 7, -13), tip + Vector2(side * 7, 0), tip + Vector2(-side * 7, 13)]), Lesson.GOLD, 3.5, true)
+
+
+## Who speaks says it over their own head, never in the middle of the view.
+func _bubble(world: Node3D) -> void:
+	var cam: Camera3D = world.hub.magister
+	if world.said == "" or not is_instance_valid(cam) or cam.is_position_behind(world.said_at):
+		return
+	var area := size / _k
+	var px := HubFonts.size_for(Tuning.f("guide.bubble_px"))
+	var face := HubFonts.face()
+	var bold := HubFonts.face(true)
+	var flat := face.get_string_size(world.said, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var w := maxf(minf(flat + 2.0, WRAP), bold.get_string_size(world.said_by, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x)
+	var tall := face.get_multiline_string_size(world.said, HORIZONTAL_ALIGNMENT_LEFT, w, px).y
+	var box := Vector2(w + PAD * 2.0, tall + 42.0)
+	var mouth := cam.unproject_position(world.said_at) / _k
+	var corner := Vector2(clampf(mouth.x - box.x * 0.5, 24.0, area.x - box.x - 24.0), clampf(mouth.y - box.y - 16.0, TOP + HIGH + 14.0, area.y - box.y - 120.0))
+	draw_rect(Rect2(corner + Vector2(0, 4), box), Color("04051266"))
+	draw_rect(Rect2(corner, box), Color(Lesson.INK, 0.93))
+	draw_rect(Rect2(corner, box), Color("a08053"), false, 1.3, true)
+	if mouth.x > corner.x + 14.0 and mouth.x < corner.x + box.x - 14.0 and mouth.y > corner.y + box.y:
+		var root := Vector2(mouth.x, corner.y + box.y)
+		draw_colored_polygon(PackedVector2Array([root + Vector2(-9, -1), root + Vector2(9, -1), root + Vector2(0, 12)]), Color("a08053"))
+	draw_string(bold, corner + Vector2(PAD, 24), world.said_by, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Lesson.GOLD)
+	draw_multiline_string(face, corner + Vector2(PAD, 30 + face.get_ascent(px)), world.said, HORIZONTAL_ALIGNMENT_LEFT, w, px, -1, Lesson.PAPER)
