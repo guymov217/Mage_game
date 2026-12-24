@@ -63,7 +63,7 @@ static func _paper(from: Dictionary, cfg: Dictionary) -> Dictionary:
 			if top[int(p.y) * n + int(p.x)] <= int(edge[2]):
 				line.append(p)
 			if (top[int(p.y) * n + int(p.x)] > int(edge[2]) or k == far) and not line.is_empty():
-				if line.size() > 5:
+				if line.size() > 18:   # (what a shared edge leaves of the hidden one)
 					strokes.append({"line": line, "width": float(edge[3]), "layer": int(edge[4])})
 				line = PackedVector2Array()
 	var dark := _zeros(n * n)
@@ -417,6 +417,6 @@ static func _hatch(strokes: Array[Dictionary], dark: PackedFloat32Array, w: int,
 			if on:
 				line.append(p)
 			if (not on or k == reach) and not line.is_empty():
-				if line.size() > 5:
+				if line.size() > 18:   # (what a shared edge leaves of the hidden one)
 					strokes.append({"line": line, "width": width, "layer": layer})
 				line = PackedVector2Array()

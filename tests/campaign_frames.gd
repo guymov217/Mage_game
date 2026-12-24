@@ -9,6 +9,7 @@ extends "res://tests/campaign_hand.gd"
 ##   FILM      1: draw every frame (for --write-movie), read each card and lesson at three words a second and act only then
 ##   SCALE_3D  the room's own render scale in a film (1 when absent), for slow software rendering. The words stay sharp
 ##   AFTER     photograph this many seconds after the room was won or lost instead, and stop after the last
+##   TRIALS    1: the creature of that beat, but in the free trials
 ##   FORCE     win or lose: end the room after the first spell instead of playing it (layout photographs of the endings)
 ##   FROM      in a film, leave the room undrawn until this second (the part before it is cut away)
 ##   TAB       1: hold Tab once the opening is over
@@ -55,7 +56,12 @@ func _ready() -> void:
 		Save.set_value(Course.BOOK[chapter],beat-int(Course.STARTS[chapter]))
 		var course := Course.new()
 		add_child(course)
-		course.start(false,false,-1,Course.PATHS[chapter])
+		if _env("TRIALS","") != "":
+			# The same creature in the free trials: a boss that does not end a chapter.
+			Save.set_value(Course.KEY,int(Course.ROOMS[beat]))
+			course.start(false,false,-1,"")
+		else:
+			course.start(false,false,-1,Course.PATHS[chapter])
 		var d := course.trial
 		current_beat = beat
 		attach(d)

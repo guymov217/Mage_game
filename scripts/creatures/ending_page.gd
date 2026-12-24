@@ -80,6 +80,8 @@ void fragment() {
 	c = mix(c, tint.rgb*1.5+vec3(0.38,0.17,0.04), heat*0.62);
 	float cover = smoothstep(rim+0.012,rim-0.012,r);
 	float shade = smoothstep(rim+0.16,rim-0.06,length(p-vec2(0.035,0.055)))*0.42;
+	vec2 q = abs(UV-0.5)*2.0;
+	shade *= smoothstep(1.0,0.90,max(q.x,q.y));   // (never cut off at the edge of its box)
 	COLOR = mix(vec4(0.10,0.05,0.02,shade*(1.0-cover)), vec4(c,1.0), cover);
 }
 """
@@ -362,6 +364,10 @@ static func size_in(font: Font, text: String, box: Rect2, big: int, least: int) 
 	var px := HubFonts.size_for(big)
 	while px > least and not _whole(font, text, box, px):
 		px -= 1
+	# A little smaller on one row is better than one word left over on a second.
+	for small in range(px, maxi(least, int(px * 0.84)) - 1, -1):
+		if font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x <= box.size.x:
+			return small
 	return px
 
 

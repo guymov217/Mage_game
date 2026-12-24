@@ -1814,8 +1814,9 @@ func _puzzle_ui(size: Vector2) -> void:
 			if not ci.drawing and not ci.charged() and carried:
 				how = Loc.t("Walk up to a brazier before your flame fades.")
 		if d.mystery.completed >= 0.0:
+			# (solved: the room itself shows it, and the ending's page says it)
 			how = ""
-			note = word("Clear")
+			note = ""
 		elif _riddle() and _lesson.is_empty():
 			how = ""   # (the room asks: nothing here answers before the last hint)
 		elif not _lesson.is_empty() and d.status_until <= d.clock:
@@ -1844,6 +1845,8 @@ func _ward_bar(size: Vector2) -> void:
 	_ui.draw_rect(bar, INK)
 	bar.size.x *= d.ward_strength / Tuning.f("defense.ward_durability")
 	_ui.draw_rect(bar, MINT)
+
+
 func _pointer(point: Vector3, size: Vector2) -> void:
 	var cam: Camera3D = d.yard.magister
 	var where := cam.unproject_position(point)
