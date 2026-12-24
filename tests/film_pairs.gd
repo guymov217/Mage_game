@@ -3,7 +3,7 @@ extends "res://tests/pair_kit.gd"
 ## player's own camera, every spell drawn, paid and fired, and a foe who keeps walking.
 const SHOTS := {
 	"wildfire": {"arena": "library", "casts": [
-		[["Y", "M"], "bolt", "foe", 2.9], [["M", "Y"], "bolt", "wood", 2.8], [["Y", "M"], "wall", "ahead", 3.4]]},
+		[["Y", "M"], "bolt", "foe", 3.0], [["M", "Y"], "bolt", "wood", 2.7], [["Y", "M"], "wall", "ahead", 0.3], [["wave"], "bolt", "hedge", 4.8]]},
 	"rootline": {"arena": "library", "casts": [[["Y"], "tether", "foe", 3.6], [["Y"], "tether", "foe", 0.9, "burn"], [["M", "Y"], "bolt", "cord", 3.2]]},
 	"lifeline": {"arena": "library", "casts": [[["heart", "C"], "bolt", "foe", 3.0], [["heart", "C"], "bolt", "foe", 2.2, "bolt_away"], [["heart", "C"], "imbue", "table", 2.4], [["heart", "C"], "raise", "near", 3.4]]},
 	"bonesetter": {"arena": "library", "hurt": true, "casts": [[["C", "heart"], "bolt", "foe", 2.4], [["C", "heart"], "imbue", "ahead", 2.6], [["C", "heart"], "wall", "near", 3.0], [["C", "heart"], "beam", "foe", 2.4]]},
@@ -138,9 +138,12 @@ func _run() -> void:
 			elif row[1] == "beam" and i == 200:
 				m.court.caster.unpress(m.court.caster.wand_hand())
 			await get_tree().physics_frame
-		var c = pairs_of(m).last if pairs_of(m) != null else null
-		if is_instance_valid(c):
-			print("FILM told ", c.told.keys(), " nodes ", c.get("roots").pos.size() if c.get("roots") != null else 0, " burnt ", Array(c.get("roots").state).filter(func(x): return x >= 2).size() if c.get("roots") != null else 0)
+		var c: Variant = null
+		for x: Variant in pairs_of(m).casts if pairs_of(m) != null else []:
+			if is_instance_valid(x):
+				c = x
+				var g: Variant = x.get("roots")
+				print("FILM told ", x.name, " ", x.spec.form, " ", x.told.keys(), " nodes ", g.pos.size() if g != null else 0, " char ", Array(g.state).filter(func(q): return q >= 2).size() if g != null else 0)
 		if OS.get_environment("DBG") != "" and is_instance_valid(c):
 			var g: Variant = c.roots
 			for i in g.pos.size():
@@ -193,6 +196,11 @@ func _spot(where: String, foe: Fighter) -> Vector3:
 		"now": return at    # (light needs no lead)
 		"wood": return Vector3(3.3, 0.7, -1.7)   # (the reading table)
 		"table": return Vector3(-2.2, 0.0, -2.6)
+		"hedge":
+			for x: Variant in pairs_of(m).casts:
+				if is_instance_valid(x) and x.spec.form == "wall":
+					return x.posts[x.posts.size() * 6 / 10].foot + UP * 1.0
+			return at
 		"cord":
 			var c: Variant = null
 			for x in pairs_of(m).casts:

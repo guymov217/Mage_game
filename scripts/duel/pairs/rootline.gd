@@ -54,6 +54,10 @@ func start() -> void:
 	cue("root_creep", ev.tip)
 
 
+func release_look() -> Dictionary:
+	return {"chunks": [Color("5d4a26"), Color("6f5b30"), Color("4caf50"), Color("7ed957")], "shape": "leaf", "light": Color("9fd65a"), "n": 24}
+
+
 func _pod_cubes(t: float, _v: float) -> Array:
 	var out := []
 	for i in 22:
@@ -204,6 +208,14 @@ func _pull(dt: float) -> void:
 			return
 	if rise < 1.0:
 		return
+	if not told.has("jerk"):
+		# The line snaps straight: one hard yank off his balance, and the stone cracks where the foot of it holds.
+		note("jerk", age)
+		if base.host == court.floor_body:
+			home.scar.mark(a, 0.55, "soil")
+		if held.fighter != null:
+			pay_off(held.fighter, (a - b).slide(UP).normalized(), float(cfg.jerk_mps), {"kind": "smoulder", "linger_s": 0.1}, "nature")
+			cue("root_burst", a)
 	var gap := a.distance_to(b)
 	var smallest := float(cord.min_length_m)
 	rest = maxf(smallest, rest - float(cord.reel_mps) * dt)
@@ -301,6 +313,7 @@ func _fire_at_end(i: int) -> void:
 	if held.fighter != null:
 		var part := held.host as VoxelPart
 		strike(held.fighter, part, held.at(), (held.at() - base.at()).normalized(), budget * float(cfg.fire_k), "fire", "burn", float(cfg.fire_heat))
+		pay_off(held.fighter, (held.at() - base.at()).slide(UP).normalized() + UP * 0.15, float(cfg.recoil_mps), {"kind": "flame", "climb_s": 0.45, "burn_s": 1.1, "linger_s": 4.0}, "fire")
 	else:
 		var wood: Breakable = Growth.fuel_of(held.host)
 		if wood != null:

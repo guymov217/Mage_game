@@ -23,6 +23,10 @@ func start() -> void:
 	opened = true
 
 
+func release_look() -> Dictionary:
+	return {"chunks": [VINE[0], VINE[1], VINE[2]] + LEAF, "sparks": [BUD, Color("d9b3ff")], "shape": "leaf", "light": VINE[1], "n": 24}
+
+
 func bolt() -> void:
 	pod = throw_body("life", budget * float(cfg.pod_k), _caught, _pod_cubes)
 	var c := _cord(func(): return ev.caster.tip(), func(): return pod.pos if pod != null else ev.tip)
@@ -335,6 +339,8 @@ func _snap(h: Dictionary, way: Vector3) -> void:
 	var part := e.host as VoxelPart
 	note("snapped", String(part.part_name))
 	(h.cord as Cord).part(Cord.N / 2, true)
+	if e.fighter != null:     # the loose end whips him the way he was running
+		pay_off(e.fighter, -way.normalized() + UP * 0.1, float(cfg.whip_mps), {"kind": "smoulder", "linger_s": 0.1}, "life")
 	strike(e.fighter, part, e.at(), way.normalized(), budget * float(cfg.lash_k), "life")
 	cue("vine_snap", e.at())
 

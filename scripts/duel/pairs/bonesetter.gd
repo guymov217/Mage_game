@@ -25,6 +25,10 @@ func start() -> void:
 	super()
 
 
+func release_look() -> Dictionary:
+	return {"chunks": [Color("5a22a8"), Color("9b4dff"), Color("1c0a33")], "sparks": KNIT, "shape": "block", "light": Color("9b4dff"), "n": 22}
+
+
 func bolt() -> void:
 	pod = throw_body("telekinesis", budget, _touched, _fist_cubes)
 	cue("hand_out", ev.tip)

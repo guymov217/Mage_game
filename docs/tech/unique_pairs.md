@@ -40,9 +40,26 @@ Counters arrive as overridable calls: `water`, `flame`, `blade`, `arcane`, `shad
 | `cord.gd` | **Pull and anchor**: a carried line between two moving points |
 | `carrier.gd` | **Throw**: draws any cubes on a solid flying piece |
 | `hand.gd` | **Hand**: the closed violet hand of telekinesis |
+| `release.gd`, `payoff.gd`, `scar.gd` | **Leave, land, remain**: see the bar below |
 | `crystal.gd` | **Split and reflect**: crystals, bars of light, `mirrors()` finds every shining thing near a point |
 
 A new pair should be mostly data plus one short file. If two pairs would look or act alike after a recolour, one of them is wrong.
+
+### The bar
+
+Every pair passes these six before its film goes to the critic. Each has a shared piece, so a pair that skips one has a reason.
+
+| # | What must be seen | Piece |
+| --- | --- | --- |
+| 1 | **The body answers.** The spell's second half throws him back, climbs him and stays on him for seconds. A flinch is a fail | `pay_off(f, way, dv, look, school)` in `pair_cast.gd`, drawn by `payoff.gd` (`flame`, `frost`, `smoulder`) |
+| 2 | **It leaves the wand as itself.** Chunks of the pair's own matter, never the common ring, discs and wash | `release_look()`, drawn by `release.gd`; `Caster.own_release` takes the common flash away |
+| 3 | **It starts where the caster can see it**, 1.3 to 2 m ahead and to the wand side, with no slab of light at its near end | the pair's own start distance |
+| 4 | **The arena remembers.** Scorched, frosted or broken stone, and dark smoke in clumps | `home.scar.mark(at, r, kind)`, `home.scar.smoke(at, r, secs)` in `scar.gd` |
+| 5 | **Colour holds.** White only in the smallest hottest core, the school's colour on the body of the effect, voxels still countable | emission near 1, not 2 |
+| 6 | **Its counter is visible**: what water, fire or a blade does to it can be seen from the other side of the arena | the counter calls above |
+
+The recoil is a real push (`Knockback.push_only`) in m/s, held under `party.lab.dv_mps`. The heat, cold or cut of the payoff is a share of the cast's
+own budget, never an extra blow.
 
 ### Budget
 
