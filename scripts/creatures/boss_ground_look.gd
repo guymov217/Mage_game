@@ -140,6 +140,9 @@ static func paint(h: Dictionary) -> void:
 	var beat := 0.5+0.5*sin(age*(10.0+16.0*p))
 	var warn: float = (0.5+1.6*p*p+0.6*beat*p) if h.phase == "tell" else (1.6 if h.phase == "live" else 0.7*(1.0-sink))
 	var size := float(s.size)
+	# Dull while there is time, bright only when it is about to strike: of several dangers the next one stands out, and the
+	# bare floor between them stays the calmest thing in the hall.
+	var hot := 0.18+0.67*p*p if h.phase == "tell" else 0.5*(1.0-sink)
 	for i in h.grains.size():
 		var g: Array = h.grains[i]
 		var at := Vector3(g[0],0.0,-float(g[1])) if strip else Vector3(sin(float(g[0]))*float(g[1]),0.0,-cos(float(g[0]))*float(g[1]))
@@ -151,7 +154,7 @@ static func paint(h: Dictionary) -> void:
 			continue
 		var c: Color = s.body[i%3]
 		var grow := 1.0-0.65*sink
-		out.append([at+Vector3.UP*(0.035-0.08*sink),size*(1.15+0.5*float(g[3]))*open*grow,(s.crack as Color).lerp(s.tip,0.3+0.55*p if rim else 0.14*p),
+		out.append([at+Vector3.UP*(0.035-0.08*sink),size*(1.15+0.5*float(g[3]))*open*grow,(s.crack as Color).lerp(s.tip,hot if rim else 0.1*p),
 			warn if rim else 0.0,0.0 if rim else 1.0])
 		var tall := float(s.high)*(0.55+0.75*float(g[3]))
 		var shake := 0.05*p*sin(age*34.0+i*2.1) if h.phase == "tell" else 0.0
@@ -168,7 +171,7 @@ static func paint(h: Dictionary) -> void:
 			# past his own feet while he looks up at the boss.
 			var peak := (0.10+0.42*p)*(0.7+0.6*float(g[3]))
 			out.append([at+Vector3(shake,peak*0.4,0.0),size*0.62,c,0.0,1.0])
-			out.append([at+Vector3(shake*1.6,peak,0.0),size*0.46,s.tip,1.2+1.8*p,0.0])
+			out.append([at+Vector3(shake*1.6,peak,0.0),size*0.46,(c as Color).lerp(s.tip,0.35+0.65*p*p),0.5+2.4*p*p,0.0])
 		if spray >= 0.0 and spray < 0.75 and i%2 == 1:
 			var fly := Vector3(cos(i*1.7)*1.3,3.0+2.4*float(g[4]),sin(i*1.7)*1.3)*spray+Vector3.DOWN*4.9*spray*spray
 			if fly.y > -0.05:

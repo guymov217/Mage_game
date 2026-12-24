@@ -219,6 +219,7 @@ func _step(h: Dictionary, dt: float) -> void:
 					h.phase = "live"
 					h.age = 0.0
 					_sound(h)
+					_break_screens(h)
 					if (h.when as Callable).is_valid():
 						(h.when as Callable).call(h)
 		"live":
@@ -237,6 +238,15 @@ func _step(h: Dictionary, dt: float) -> void:
 		if h.turn >= 1.0/PAINT_HZ:
 			h.turn = 0.0
 			Look.paint(h)
+
+
+## Its own screens do not stop it: what it has grown in the way bursts with the floor, so no wall hides it from him for long.
+func _break_screens(h: Dictionary) -> void:
+	if float(h.J) <= 0.0:
+		return
+	for wall in a.memory.get("seeds",[]).duplicate():
+		if is_instance_valid(wall) and wall is Breakable and not wall.broken and inside(h,wall.global_position,0.9):
+			wall.burst_now(wall.global_position+Vector3.UP,(h.dir as Vector3)+Vector3.UP*0.4,120.0)
 
 
 func _sound(h: Dictionary) -> void:

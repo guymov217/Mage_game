@@ -5,6 +5,7 @@ extends "res://tests/campaign_hand.gd"
 ##             moves: the same hand on a body that walks and dashes, with a man's reaction time
 ##             idle: he neither draws nor steps (what the boss does by itself)
 ##   SECONDS   when to give up, default 100
+##   FROM, TO  movie frames: the world is drawn only between them (a film in short pieces; the fight itself is the same one)
 ##   FILM      1: draw every frame (for --write-movie), and stay AFTER seconds past the end
 ## Run: --headless --single-threaded-scene --path . --fixed-fps 120 -- --probe living_bosses
 const Course := preload("res://scripts/ordan/hub/academy_course.gd")
@@ -25,9 +26,19 @@ func env(key: String, fallback: String) -> String:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_viewport().scaling_3d_scale = float(env("SCALE_3D","1"))
+	if env("FROM","") != "":
+		get_viewport().disable_3d = true
+		get_tree().process_frame.connect(_shutter)
 	for id in env("BOSS","pot_heart").split(","):
 		await play(id,env("PLAYER","still"),float(env("SECONDS","100")))
 	get_tree().quit()
+
+
+func _shutter() -> void:
+	var n := Engine.get_process_frames()
+	get_viewport().disable_3d = n < int(env("FROM","0")) or n > int(env("TO","999999"))
+	if n > int(env("TO","999999")):
+		get_tree().quit()
 
 
 func play(id: String, how: String, limit: float) -> Dictionary:
@@ -47,12 +58,13 @@ func play(id: String, how: String, limit: float) -> Dictionary:
 		"stood_now":0.0,"at":d.player(),"boss_at":Vector3.ZERO,"kinds":{},"why":{},"limit":limit}
 	legs.begin(self,d,how=="moves")
 	await read_opening(d)
+	print("LIVING_BEGIN frame ",Engine.get_process_frames())
 	_watch(d)
 	Legs.Ground.of(d.active[0]).struck.connect(func(h: Dictionary, landed: bool) -> void:
 		await get_tree().physics_frame
 		await get_tree().physics_frame
 		if is_instance_valid(d):
-			print("LIVING_BLOW ",h.name," landed ",landed," at ",snappedf(d.clock,0.1)," vigour ",snappedf(vigour(d.wizard.f),0.01)," blood ",roundi(d.wizard.f.blood)," torso ",roundi(d.wizard.f.torso.hp)," state ",d.wizard.f.state))
+			print("LIVING_BLOW ",h.name," landed ",landed," frame ",Engine.get_process_frames()," at ",snappedf(d.clock,0.1)," vigour ",snappedf(vigour(d.wizard.f),0.01)," blood ",roundi(d.wizard.f.blood)," torso ",roundi(d.wizard.f.torso.hp)," state ",d.wizard.f.state))
 	var early := Early.new()
 	var late := Late.new()
 	var n := 0
@@ -85,7 +97,7 @@ func play(id: String, how: String, limit: float) -> Dictionary:
 		"moves_per_10s":snappedf(10.0*s.moves/maxf(s.t,0.1),0.1),"kinds":s.kinds,"why":s.why,
 		"walk_per_10s":snappedf(10.0*s.walked/maxf(s.t,0.1),0.1),"stood":"%d%%" % roundi(100.0*s.stood/maxf(s.t,0.1)),
 		"stood_longest":snappedf(s.stood_worst,0.1),"dashes":legs.dashes,"no_way":legs.no_way,"worst_need":snappedf(legs.worst_need,0.01)}
-	print("LIVING ",JSON.stringify(out))
+	print("LIVING ",JSON.stringify(out)," frame ",Engine.get_process_frames())
 	if env("FILM","") != "" and d.finished:
 		await get_tree().create_timer(float(env("AFTER","6")),true,false,true).timeout
 	stopped = true
