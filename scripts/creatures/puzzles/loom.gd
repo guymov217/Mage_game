@@ -189,7 +189,7 @@ func _show(out: Array, time: float) -> void:
 			strand.rotation = Vector3(0.012 * sin(time * 1.4 + k), -a + 0.35 * (1 if k % 2 else -1), 0.012 * cos(time * 1.1 + k))     # pleats
 			for h in 9:
 				var y := 0.35 + 0.29 * h
-				if y < rise * 3.0 or (flash < 0.05 and (h + k) % 4):
+				if y < rise * 3.0 or flash < 0.05:
 					continue
 				var r := radius + 0.03 * sin(time * 1.4 + k + h * 0.5) - 0.10 * flash
 				v(out, Vector3(at.x + cos(a) * r, y - at.y + at.y, at.z + sin(a) * r), 0.052 + 0.06 * flash, SILK.lerp(Color.WHITE, flash), 0.35 + 0.9 * flash)
