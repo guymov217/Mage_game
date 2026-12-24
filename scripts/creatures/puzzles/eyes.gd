@@ -161,10 +161,10 @@ func _paint_room() -> void:
 			for k in 16:
 				var p := Vector3(0.0, s * (0.05 + i * 0.13), (k - 7.5) * 0.14)
 				if pow(p.y / 0.70, 2) + pow(p.z / 1.10, 2) < 1.0:
-					v(skin, p, 0.145, VIOLET if i else Color("49325e"), 0.05)
+					v(skin, p, 0.145, Color("8a63b8") if i else Color("c9a0d8"), 0.22)
 		if s < 0:
 			for k in 9:
-				line(skin, Vector3(-0.05, -0.08, (k - 4) * 0.2), Vector3(-0.22, -0.20, (k - 4) * 0.23), 0.05, DARK)
+				line(skin, Vector3(-0.05, -0.08, (k - 4) * 0.2), Vector3(-0.22, -0.20, (k - 4) * 0.23), 0.06, GOLD, 0.4)
 		part(skin, Vector3.ZERO, lid)
 		_lids.append(lid)
 	_guide = pivot(moth)

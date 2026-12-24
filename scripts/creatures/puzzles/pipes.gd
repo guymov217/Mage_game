@@ -4,8 +4,8 @@ extends "res://scripts/creatures/puzzles/puzzle.gd"
 const PIPES := [Vector3(0.3, 1.55, -1.9), Vector3(0.3, 1.55, 0), Vector3(0.3, 1.55, 1.9)]
 const TALL := 1.7
 const PITCH := [0.75, 1.0, 1.5]        # by level: the fuller, the higher
-const CHESTNUT := Color("703421")
-const COPPER := Color("c9713c")
+const CHESTNUT := Color("8a4229")
+const COPPER := Color("e08a4a")
 var level: Array[int] = []
 var fill_t: Array[float] = [-1e6, -1e6, -1e6]
 var boil_t: Array[float] = [-1e6, -1e6, -1e6]
@@ -107,7 +107,7 @@ func _paint_room() -> void:
 		var at: Vector3 = PIPES[i]
 		# A copper kettle for a foot, over an iron grate.
 		for h in 4:
-			rim(out, Vector3(at.x, 0.16 + 0.12 * h, at.z), 0.40 - 0.03 * absf(h - 1.5), 0.13, COPPER if h < 3 else GOLD, 0.05)
+			rim(out, Vector3(at.x, 0.16 + 0.12 * h, at.z), 0.40 - 0.03 * absf(h - 1.5), 0.13, COPPER if h < 3 else GOLD, 0.15)
 		line(out, Vector3(at.x - 0.40, 0.40, at.z + 0.25), Vector3(at.x - 0.62, 0.62, at.z + 0.42), 0.09, COPPER)
 		for k in 4:
 			var ray := X.rotated(Y, k * PI / 2 + PI / 4) * 0.27
@@ -124,7 +124,7 @@ func _paint_room() -> void:
 		line(bell, Vector3.ZERO, Y * -0.14, 0.06, GOLD)
 		for h in 8:
 			var u := h / 7.0
-			rim(bell, Y * (-0.16 - 0.62 * u * k), (0.10 + 0.17 * u + 0.15 * u * u * u) * k, 0.10 * k, GOLD if h in [0, 7] else Color("b36536"), 0.1)
+			rim(bell, Y * (-0.16 - 0.62 * u * k), (0.10 + 0.17 * u + 0.15 * u * u * u) * k, 0.10 * k, GOLD if h in [0, 7] else Color("d98b45"), 0.22)
 		v(bell, Y * (-0.20 - 0.66 * k), 0.13 * k, GOLD)
 		part(bell, Vector3.ZERO, hang)
 		_bells.append(hang)

@@ -4,7 +4,7 @@ extends "res://scripts/creatures/puzzles/puzzle.gd"
 ## then hand the loose heart to the figure whose chest is empty.
 const STANDS := [Vector3(0.0, 1.55, -1.9), Vector3(0.0, 1.55, -0.2), Vector3(0.0, 1.55, 1.5)]
 const MIRROR := Vector3(0.9, 1.75, 3.25)
-const FIGURE := Vector3(2.6, 1.9, 0.6)
+const FIGURE := Vector3(2.6, 2.35, 0.65)
 const RUBY := Color("f72652")
 const GLASS := Color("a6efff")
 var real := 0
@@ -118,7 +118,7 @@ func _paint_room() -> void:
 	_ghost = part(_heart(0.05), Vector3.ZERO, _room)
 	# The figure: brass ribs, an empty heart-shaped hollow, slack tubes.
 	var man := []
-	stand(man, FIGURE + X * 0.1, 0.6, 0.5, Color("254561"))
+	stand(man, FIGURE + X * 0.1, 0.6, 0.95, Color("254561"))
 	for s: float in [-1.0, 1.0]:
 		line(man, FIGURE + Vector3(0, -1.3, s * 0.24), FIGURE + Vector3(0, -0.6, s * 0.28), 0.17, BRASS)
 		line(man, FIGURE + Vector3(0, 0.45, s * 0.55), FIGURE + Vector3(-0.1, -0.35, s * 0.78), 0.14, BRASS)

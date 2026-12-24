@@ -1,12 +1,12 @@
 extends "res://scripts/creatures/puzzles/puzzle.gd"
 ## The sealed atlas. Kind: an order read from a knot. Four ribbons cross over the book. What lies on top of everything comes off
 ## first; anything under another ribbon is drawn tight and knits. The loose ends always belong to the top one.
-const BOOK := Vector3(0.7, 1.72, 0)
-const HALF := Vector2(1.0, 1.1)       # half height, half width
-const WIDE := 0.34
+const BOOK := Vector3(0.7, 2.02, 0)
+const HALF := Vector2(1.3, 1.5)       # half height, half width
+const WIDE := 0.46
 const FACE := -0.24                    # the cover, toward the player
 ## From the top of the stack down: vertical?, where it crosses the cover, colour.
-const RIBBONS := [[true, 0.46, "e6395a"], [false, 0.42, "f2b13f"], [true, -0.46, "34c3a4"], [false, -0.42, "e9e4f5"]]
+const RIBBONS := [[true, 0.66, "ff4468"], [false, 0.58, "ffc04a"], [true, -0.66, "2fd6b0"], [false, -0.58, "f4f0ff"]]
 var left: Array[int] = [0, 1, 2, 3]   # ribbons still tied, top first
 var cut_t: Array[float] = [-1e6, -1e6, -1e6, -1e6]
 var burnt: Array[bool] = [false, false, false, false]
@@ -21,7 +21,7 @@ var _light: OmniLight3D
 func _build() -> void:
 	targets.assign([BOOK])
 	overview = BOOK + Y * -0.2
-	_area(0, BOOK, Vector3(0.7, 2.3, 2.5))
+	_area(0, BOOK, Vector3(0.7, 2.9, 3.3))
 
 
 func clues() -> Array[String]:
@@ -78,29 +78,33 @@ func _strike(_slot: int, spec: SpellSpec, p: Vector3, v0: Vector3) -> void:
 
 
 func _paint_room() -> void:
-	pedestal(Vector3(BOOK.x + 0.1, 0.55, 0), 1.7, BLUE)
+	pedestal(Vector3(BOOK.x + 0.1, 0.62, 0), 2.1, BLUE)
 	box(BOOK + X * 0.12, Vector3(0.22, HALF.y * 1.72, HALF.x * 2.0), IVORY)
 	box(BOOK + X * 0.26, Vector3(0.08, HALF.y * 1.9, HALF.x * 2.24), Color("24375f"))
 	for s: int in [-1, 1]:
 		var hinge := pivot(BOOK + Vector3(-0.02, 0, HALF.y * s))
 		box(Vector3(0, 0, -s * HALF.y * 0.5), Vector3(0.09, HALF.x * 1.96, HALF.y), Color("24375f"), hinge)
-		for h: float in [-0.86, 0.86]:
+		for h: float in [-1.14, 1.14]:
 			box(Vector3(-0.03, h, -s * 0.16), Vector3(0.1, 0.22, 0.3), GOLD, hinge)
 		_covers.append(hinge)
 	for r in 4:
 		var row: Array = RIBBONS[r]
 		var ink := Color(row[2])
-		var band := pivot(BOOK + X * (FACE + 0.055 * r))
+		var band := pivot(BOOK + X * (FACE - 0.12 + 0.075 * r))
 		var out := []
 		var reach := (HALF.x if row[0] else HALF.y) + 0.10
 		var n := ceili(reach * 2.0 / 0.085)
 		for i in n + 1:
-			for k in 4:
+			for k in 6:
 				var along := lerpf(-reach, reach, i / float(n))
-				var across: float = row[1] + (k - 1.5) * WIDE / 4.0
+				var across: float = row[1] + (k - 2.5) * WIDE / 6.0
 				var p := Vector3(0, along, across) if row[0] else Vector3(0, across, along)
-				# Edges are dark, so that at a crossing the eye sees which one runs unbroken.
-				v(out, p, 0.088, ink.darkened(0.45) if k in [0, 3] else ink, 0.12)
+				# A thin dark edge, and a shadow where another ribbon lies over this one: the eye sees which one runs unbroken.
+				var shade := 0.0
+				for over in r:
+					if RIBBONS[over][0] != row[0] and absf(along - float(RIBBONS[over][1])) < WIDE * 0.5 + 0.17:
+						shade = 0.62
+				v(out, p, 0.088, ink.darkened(maxf(shade, 0.5 if k in [0, 5] else 0.0)), 0.34 if shade == 0.0 and k not in [0, 5] else 0.0)
 		part(out, Vector3.ZERO, band)
 		_bands.append(band)
 	var man := []
@@ -129,7 +133,7 @@ func _show(out: Array, time: float) -> void:
 		_bands[r].visible = r in left or gone < 0.05
 		if gone < 1.8:       # it falls away in two halves, or burns along its length
 			for i in 24:
-				var along := lerpf(-1.1, 1.1, i / 23.0)
+				var along := lerpf(-HALF.y, HALF.y, i / 23.0)
 				var p := Vector3(FACE - 0.1, along, row[1]) if row[0] else Vector3(FACE - 0.1, row[1], along)
 				if burnt[r]:
 					if absf(along) < gone * 0.8:
@@ -141,21 +145,23 @@ func _show(out: Array, time: float) -> void:
 		var top := left[0]
 		var row: Array = RIBBONS[top]
 		for s: int in [-1, 1]:
-			var root := BOOK + (Vector3(FACE - 0.05, -1.02, row[1] + 0.09 * s) if row[0] else Vector3(FACE - 0.05, row[1] - 0.05 + 0.08 * s, -1.16))
-			for i in 9:
-				var sway := 0.05 * i * sin(time * 2.2 + i * 0.4 + s)
-				v(out, root + Vector3(-0.05 * i, -0.065 * i, sway + 0.03 * s * i), 0.10, Color(row[2]).lightened(0.15), 0.2)
-		var bow := BOOK + (Vector3(FACE - 0.08, -0.02, row[1]) if row[0] else Vector3(FACE - 0.08, row[1], 0.0))
+			var root := BOOK + (Vector3(FACE - 0.16, -HALF.x, row[1] + 0.12 * s) if row[0] else Vector3(FACE - 0.16, row[1] - 0.05 + 0.1 * s, -HALF.y - 0.08))
+			for i in 13:       # long, free and stirring: nothing holds this one down
+				var sway := 0.035 * i * sin(time * 2.2 + i * 0.35 + s)
+				for w in 2:
+					v(out, root + Vector3(-0.055 * i, -0.06 * i, sway + 0.045 * s * i + 0.09 * w), 0.11, Color(row[2]).lightened(0.15), 0.45)
+		var bow := BOOK + (Vector3(FACE - 0.22, -0.02, row[1]) if row[0] else Vector3(FACE - 0.22, row[1], 0.0))
 		for s: int in [-1, 1]:
-			for i in 5:
-				v(out, bow + Vector3(-0.02, 0.09 * sin(i * 0.8) + 0.02 * sin(time * 2 + i), s * (0.06 + 0.06 * i)), 0.10, Color(row[2]).lightened(0.2), 0.2)
+			for i in 12:
+				var a := i * TAU / 12.0
+				v(out, bow + Vector3(-0.03, 0.17 * sin(a) + 0.02 * sin(time * 2 + i), s * (0.26 + 0.22 * cos(a))), 0.11, Color(row[2]).lightened(0.2), 0.4)
 	var k := time - knit_t
 	if knit >= 0 and knit in left and k < num("knit_s"):
 		# Cut under another: the gap opens, the ones above it squeeze, and it is whole again.
 		var row: Array = RIBBONS[knit]
 		var u := k / num("knit_s")
 		var gap := sin(u * PI) * 0.16
-		var at := _bare(knit) + X * (0.055 * knit - 0.06)
+		var at := _bare(knit) + X * (0.075 * knit - 0.20)
 		var dir := Y if row[0] else Z
 		for s: int in [-1, 1]:
 			for i in 4:
@@ -165,8 +171,8 @@ func _show(out: Array, time: float) -> void:
 				break
 			var over: Array = RIBBONS[r]
 			for i in 14:
-				var along := lerpf(-1.0, 1.0, i / 13.0)
-				var q := Vector3(FACE - 0.07, along, over[1]) if over[0] else Vector3(FACE - 0.07, over[1], along)
+				var along := lerpf(-HALF.x, HALF.x, i / 13.0)
+				var q := Vector3(FACE - 0.2, along, over[1]) if over[0] else Vector3(FACE - 0.2, over[1], along)
 				v(out, BOOK + q, 0.12 + 0.07 * sin(u * PI), Color(over[2]), 1.1 * sin(u * PI))
 	var knock := maxf(0.0, sin(time * 0.9)) * absf(sin(time * 9.0)) * 0.03      # someone knocks from inside
 	knock += 0.05 * absf(sin(time * 40.0)) * maxf(0.0, 0.3 - since(0))

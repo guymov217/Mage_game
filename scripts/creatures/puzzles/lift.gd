@@ -23,7 +23,7 @@ func _build() -> void:
 	targets.assign([HOME, FRAME])
 	overview = Vector3(0.3, 1.5, 0)
 	_body = _area(0, HOME, Vector3(1.0, 1.4, 1.1))
-	_area(1, FRAME, Vector3(0.6, 1.7, 0.7))
+	_area(1, FRAME, Vector3(0.6, 1.7, 1.2))
 
 
 func light() -> bool:
@@ -125,39 +125,28 @@ func _paint_room() -> void:
 	# An inlaid line on the floor from the plinth to the frame.
 	line(out, Vector3(0.3, 0.02, HOME.z + 0.8), Vector3(0.3, 0.02, FRAME.z - 0.5), 0.07, GOLD, 0.4)
 	part(out)
-	# The frame: open on the letter's side, its hollow in the letter's own shape.
+	# The frame faces the player: rails above and below, a post at the far end, open on the letter's side, and the letter's hollow.
 	var f := []
-	for x: float in [-0.52, 0.52]:
-		line(f, Vector3(FRAME.x + x, 0.1, FRAME.z + 0.15), FRAME + Vector3(x, 0.85, 0.15), 0.15, BLUESTONE)
-		line(f, FRAME + Vector3(x, -0.72, 0.0), FRAME + Vector3(x, 0.72, 0.0), 0.11, GOLD, 0.2)
-		v(f, FRAME + Vector3(x, 0.98, 0.15), 0.22, GOLD, 0.4)
-	for h: float in [-0.76, 0.76]:
-		line(f, FRAME + Vector3(-0.5, h, 0.05), FRAME + Vector3(0.5, h, 0.05), 0.14, GOLD, 0.1)
-	line(f, FRAME + Vector3(-0.5, -0.9, 0.15), FRAME + Vector3(0.5, -0.9, 0.15), 0.14, BLUESTONE)
+	for h: float in [-0.80, 0.80]:
+		for x: float in [-0.18, 0.18]:
+			line(f, FRAME + Vector3(x, h, -0.72), FRAME + Vector3(x, h, 0.60), 0.13, GOLD, 0.15)
+	line(f, Vector3(FRAME.x, 0.1, FRAME.z + 0.66), FRAME + Vector3(0, 0.95, 0.66), 0.20, BLUESTONE)
+	line(f, Vector3(FRAME.x + 0.34, 0.1, FRAME.z - 0.3), FRAME + Vector3(0.34, 0.8, -0.3), 0.18, BLUESTONE)
+	line(f, FRAME + Vector3(0.1, -0.94, -0.3), FRAME + Vector3(0.1, -0.94, 0.6), 0.15, BLUESTONE)
+	v(f, FRAME + Vector3(0, 1.06, 0.66), 0.26, GOLD, 0.4)
 	part(f)
-	box(FRAME + Z * 0.26, Vector3(0.95, 1.4, 0.06), DARK)
+	box(FRAME + X * 0.24, Vector3(0.06, 1.5, 1.14), DARK)
 	var hollow := []
-	_letter(hollow, 0.10, Color("6ff0dc"), 0.55)
-	part(hollow, FRAME + Z * 0.2)
-	# Seen from where the player stands the frame is edge on, so the hollow is drawn on its near post as well.
-	var badge := []
-	_letter(badge, 0.055, Color("6ff0dc"), 0.7)
-	var b := part(badge, FRAME + Vector3(-0.62, 0.0, 0.15))
-	b.rotation.y = -PI / 2
-	b.scale = Vector3.ONE * 0.62
-	box(FRAME + Vector3(-0.59, 0.0, 0.15), Vector3(0.05, 0.95, 0.72), DARK)
+	_letter(hollow, 0.12, Color("3a4a66"), 0.0)
+	_letter(hollow, 0.05, Color("6ff0dc"), 0.8)
+	part(hollow, FRAME + X * 0.18).rotation.y = -PI / 2
 	_tile = pivot(HOME)
-	box(Vector3.ZERO, Vector3(0.92, 1.32, 0.30), STONE, _tile)
-	box(X * -0.02, Vector3(0.98, 1.18, 0.24), STONE.darkened(0.18), _tile)
-	for z: float in [0.2, -0.2]:
+	box(Vector3.ZERO, Vector3(0.30, 1.32, 0.92), STONE, _tile)
+	box(Vector3.ZERO, Vector3(0.24, 1.18, 0.98), STONE.darkened(0.18), _tile)
+	for x: float in [-0.17, 0.17]:
 		var letter := []
-		_letter(letter, 0.10, GOLD, 0.35)
-		part(letter, Z * z, _tile)
-	var side := []
-	_letter(side, 0.055, GOLD, 0.35)
-	var s := part(side, Vector3(-0.52, 0.0, 0.0), _tile)
-	s.rotation.y = -PI / 2
-	s.scale = Vector3.ONE * 0.45
+		_letter(letter, 0.11, Color("a8731f"), 0.15)
+		part(letter, X * x, _tile).rotation.y = -PI / 2
 	_hum = lamp(HOME, Color("c69aff"), 0.0, 2.6)
 
 

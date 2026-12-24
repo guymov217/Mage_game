@@ -4,6 +4,11 @@
   "idle_s": {"value": 40.0, "doc": "Chapter 1 only: seconds without a step forward before the card offers a hint"},
   "wrong_n": {"value": 3, "doc": "Chapter 1 only: failed tries before the card offers a hint"}
  },
+ "stage": {
+  "from_x": {"value": -3.4, "doc": "Where the wizard stands when the scene opens (a fight starts at -6), so the instrument fills the view"},
+  "look_low": {"value": 0.55, "doc": "The first view looks this far under the instrument, so it stands clear of the wizard's hat"},
+  "look_left": {"value": 0.7, "doc": "... and this far to its left, so it stands beside the wizard"}
+ },
  "contact": {
   "gap_s": {"value": 0.35, "doc": "One target answers one spell at a time: the copies and pulses inside this time are the same blow"},
   "rune_s": {"value": 0.7, "doc": "A rune is carved for this long before it can go off under an instrument"},
@@ -12,11 +17,13 @@
  },
  "scribe": {
   "teaches": true,
+  "from_x": {"value": -4.4, "doc": "The desk stands nearer than the other instruments"},
   "payoff_s": {"value": 3.4, "doc": "The map rises off the page before the room closes"},
   "hot_s": {"value": 9.0, "doc": "How long the clasp stays red: long enough to draw a second glyph and chill it"},
   "peek_s": {"value": 4.0, "doc": "Unclasped in the dark, the cover lifts on its black page and falls shut every this many seconds"}
  },
  "canal": {
+  "from_x": {"value": -5.2, "doc": "The seedling stands in front of the canal: any nearer and it hides the wheel"},
   "payoff_s": {"value": 4.2, "doc": "The seedling blooms"},
   "spill_s": {"value": 5.0, "doc": "The wheel carries ink this long before it clogs again"},
   "perk_s": {"value": 5.0, "doc": "Water poured on the plant holds it up this long"},

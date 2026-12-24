@@ -1,8 +1,10 @@
 extends "res://scripts/creatures/puzzles/puzzle.gd"
 ## The bone bird. Kind: what is missing. The bones nearly make a bird and fall apart. Something to hold them together, something on
 ## the wings to catch the air, then air: nothing moves down here.
-const PERCH := Vector3(0.5, 1.55, 0)
-const NEST := Vector3(1.9, 3.7, -1.5)
+const PERCH := Vector3(0.3, 2.05, 0.5)
+const NEST := Vector3(1.9, 3.9, -1.7)
+const CORD := Vector3(1.6, 3.3, 0.5)
+const BIG := 1.3                       # the bird, against the size its bones were drawn at
 const BONE := Color("e9dcc0")
 const PLUME := [Color("1fb7c4"), Color("2f7be0"), Color("ff9d4d")]
 enum {PILE, BARE, FEATHERED}
@@ -22,7 +24,7 @@ var _nest: OmniLight3D
 func _build() -> void:
 	targets.assign([PERCH])
 	overview = Vector3(0.7, 1.9, 0)
-	_area(0, PERCH + Y * 0.1, Vector3(1.1, 1.5, 2.0))
+	_area(0, PERCH + Y * 0.1, Vector3(1.1, 1.7, 2.4))
 
 
 func clues() -> Array[String]:
@@ -74,10 +76,20 @@ func _strike(_slot: int, spec: SpellSpec, _p: Vector3, _v: Vector3) -> void:
 
 func _paint_room() -> void:
 	var out := []
-	stand(out, PERCH, 0.75, 0.9, Color("49557b"))
-	rim(out, Vector3(PERCH.x, 0.98, PERCH.z), 0.62, 0.13, Color("6b4b35"))
-	rim(out, Vector3(PERCH.x, 1.06, PERCH.z), 0.70, 0.12, Color("80603f"))
+	stand(out, PERCH, 0.75, PERCH.y - 0.65, Color("49557b"))
+	rim(out, PERCH + Y * -0.57, 0.72, 0.13, Color("6b4b35"))
+	rim(out, PERCH + Y * -0.49, 0.80, 0.12, Color("80603f"))
 	line(out, PERCH + Vector3(0, -0.45, -0.55), PERCH + Vector3(0, -0.45, 0.55), 0.10, Color("80603f"))
+	# What it has lost: three great feathers stuck in the rim, the last of a coat.
+	for i in 3:
+		var root := PERCH + Vector3(-0.35 + 0.1 * i, -0.45, [-0.75, 0.72, 0.95][i])
+		var tip := root + Vector3(-0.1, [0.75, 0.85, 0.55][i], [-0.45, 0.25, 0.65][i])
+		line(out, root, tip, 0.05, IVORY, 0.3)
+		for k in 8:
+			var u := 0.25 + 0.75 * k / 7.0
+			for s: float in [-1.0, 1.0]:
+				for w in 2:
+					v(out, root.lerp(tip, u) + Vector3(-0.02, -0.03 * w, s * (0.05 + 0.06 * w) * (1.15 - 0.8 * absf(u - 0.55))), 0.085, PLUME[(i + w) % 3], 0.35)
 	# Its real nest, high on a bracket, warm and empty.
 	for i in 3:
 		rim(out, NEST + Y * (-0.12 + 0.1 * i), 0.42 + 0.06 * i, 0.12, Color("80603f") if i % 2 else Color("6b4b35"))
@@ -88,9 +100,15 @@ func _paint_room() -> void:
 	line(out, NEST + Vector3(1.0, 0.9, -0.2), NEST + Vector3(0, 0.95, 0), 0.12, BRASS)
 	rim(out, NEST + Y * 0.72, 0.16, 0.10, GOLD, 0.5)
 	disc(out, NEST + Y * 0.60, 0.10, 0.12, Color("ffe386"), 1.2)
+	for s: float in [CORD.z - 2.0, CORD.z + 2.0]:
+		line(out, Vector3(CORD.x, 0.1, s), Vector3(CORD.x, CORD.y + 0.1, s), 0.13, Color("49557b"))
+		v(out, Vector3(CORD.x, CORD.y + 0.25, s), 0.2, GOLD, 0.3)
+	for i in 41:
+		v(out, Vector3(CORD.x, CORD.y - 0.16 + 0.16 * pow((i - 20) / 20.0, 2.0), CORD.z - 2.0 + 0.1 * i), 0.06, Color("6b4b35"))
 	part(out)
 	_nest = lamp(NEST + Y * 0.4, Color("ffcf72"), 1.5, 2.6)
 	_bird = pivot(PERCH)
+	_bird.scale = Vector3.ONE * BIG
 	var body := []
 	for i in 7:       # spine and ribs, seen from the front: the chest faces the player
 		v(body, Vector3(0.10, -0.30 + i * 0.1, 0), 0.10, BONE)
@@ -144,11 +162,25 @@ func _show(out: Array, time: float) -> void:
 		var rise := smoothstep(0.35, 0.62, u) * (1.0 - smoothstep(0.72, 0.78, u))
 		for i in 30:
 			var a := i * 2.4
-			var heap := PERCH + Vector3(cos(a) * 0.42 * sqrt(i / 30.0), -0.43 + 0.05 * (i % 3), sin(a) * 0.42 * sqrt(i / 30.0))
+			var heap := PERCH + Vector3(cos(a) * 0.55 * sqrt(i / 30.0), -0.43 + 0.05 * (i % 3), sin(a) * 0.55 * sqrt(i / 30.0))
 			var s := 1.0 if i % 2 else -1.0
 			var goal := PERCH + Vector3(0.05, -0.3 + 0.13 * (i % 7), 0.0) if i < 12 else PERCH + Vector3(0.05, 0.24 + 0.1 * sin((i - 12) * 0.3), s * (0.15 + 0.05 * (i - 12)))
 			var shake := 0.012 * sin(time * 31.0 + i) * float(rise > 0.0 or since(0) < 0.5)
-			v(out, heap.lerp(goal, rise * 0.88) + Vector3(shake, 0, shake), 0.095 if i % 3 else 0.13, BONE)
+			v(out, heap.lerp(goal, rise * 0.88) + Vector3(shake, 0, shake), 0.11 if i % 3 else 0.15, BONE, 0.35)
+		# The skull and two long wing bones lie on top, so the heap is plainly what is left of a bird.
+		var skull := PERCH + Vector3(-0.35, -0.05, 0.0).lerp(Vector3(-0.02, 0.72, 0.0), rise) + X * 0.012 * sin(time * 31.0) * float(rise > 0.0)
+		disc(out, skull, 0.23, 0.11, BONE, 0.4, X)
+		v(out, skull + Vector3(0.12, 0.05, 0), 0.32, BONE, 0.35)
+		for s: float in [-0.11, 0.11]:
+			v(out, skull + Vector3(-0.09, 0.05, s), 0.12, DARK)
+		for i in 4:
+			v(out, skull + Vector3(-0.12 - 0.05 * i, -0.08 - 0.055 * i, 0), 0.15 - 0.022 * i, Color("ffa23c"), 0.4)
+		for s: float in [-1.0, 1.0]:
+			var elbow := PERCH + Vector3(-0.1, -0.30, s * 0.40).lerp(Vector3(0.05, 0.48, s * 0.70), rise)
+			var tip := PERCH + Vector3(-0.2, 0.12, s * 1.25).lerp(Vector3(0.05, 0.30, s * 1.5), rise)
+			line(out, elbow, tip, 0.10, BONE, 0.4)
+			for i in 3:
+				line(out, elbow.lerp(tip, 0.3 + 0.3 * i), elbow.lerp(tip, 0.3 + 0.3 * i) + Vector3(0, -0.36 * rise - 0.02, s * 0.16), 0.06, BONE, 0.2)
 		var moss := (1.0 - smoothstep(5.0, 7.0, time - moss_t)) * smoothstep(0.0, 0.5, time - moss_t)
 		for i in 24:
 			v(out, PERCH + Vector3(cos(i * 2.4) * 0.45 * sqrt(i / 24.0), -0.34, sin(i * 2.4) * 0.45 * sqrt(i / 24.0)), 0.12 * moss + 0.002, Color("6fae4a"), 0.1)
@@ -189,13 +221,13 @@ func _show(out: Array, time: float) -> void:
 	_bird.rotation.x = roll
 	for i in 2:
 		_wings[i].rotation.x = ([-1, 1][i] as int) * (1.15 - 1.35 * spread) * 1.0
-	# Six strips of cloth from the perch rail. They hang dead still until there is wind.
+	# Strips of cloth on a cord behind the perch. They hang dead still until there is wind.
 	var gust := maxf(0.0, 1.0 - since(0) / 1.5) if touched.has(0) and has(touched[0].spec, WIND) else 0.0
 	if done:
 		gust = 1.0
-	for i in 6:
-		var root := PERCH + Vector3(-0.1, -0.62, -1.0 + 0.4 * i)
-		if i in [2, 3]:
-			root.y -= 0.12
-		for k in 7:
-			v(out, root + Vector3(gust * 0.10 * k + 0.02 * gust * sin(time * 14 + k), -0.075 * k + gust * 0.05 * k, gust * 0.02 * k), 0.085, Color("8f3046") if i % 2 else Color("c9a052"), 0.1)
+	for i in 8:
+		var z := CORD.z - 1.75 + 0.5 * i
+		var root := Vector3(CORD.x, CORD.y - 0.16 + 0.05 * absf(i - 3.5), z)
+		for k in 9:
+			var blow := gust * k
+			v(out, root + Vector3(0.10 * blow + 0.03 * gust * sin(time * 14 + k), -0.10 * k + 0.055 * blow, 0.03 * blow), 0.125, Color("c2435c") if i % 2 else Color("e0b45e"), 0.15)

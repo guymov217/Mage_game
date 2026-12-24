@@ -52,6 +52,23 @@ func test_no_room_tells_its_answer() -> void:
 		await close(d)
 
 
+## Seen from where the scene opens, no instrument stands in front of another: what the player aims at is what is hit.
+func test_every_target_can_be_reached_from_the_first_step() -> void:
+	const BEHIND := {"prism": [3], "loom": [2]}       # the jar's window is meant to be walked to; the loom stands behind its veils
+	for activity: String in ACTORS:
+		var d := await open(activity)
+		for slot: int in d.mystery._areas:
+			if slot in BEHIND.get(activity, []):
+				continue
+			var ray := PhysicsRayQueryParameters3D.create(d.hand(), d.mystery.spot(slot), 0xffffffff)
+			ray.collide_with_areas = true
+			ray.collide_with_bodies = false
+			var got := d.get_world_3d().direct_space_state.intersect_ray(ray)
+			var first = got.collider.get_meta("lesson_target", -1) if got else -1
+			t.eq(first, slot, "%s: target %d is in the open" % [activity, slot])
+		await close(d)
+
+
 func test_only_the_first_chapter_offers_help_by_itself() -> void:
 	for activity: String in ACTORS:
 		var d := await open(activity)

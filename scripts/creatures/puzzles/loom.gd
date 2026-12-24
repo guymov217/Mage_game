@@ -14,6 +14,7 @@ var _mantle_t := -1e6
 var _cloth: Node3D
 var _shuttle: Node3D
 var _moth: Node3D
+var _strands: Array[MeshInstance3D] = []
 var _lights: Array[OmniLight3D] = []
 
 
@@ -107,6 +108,8 @@ func _paint_room() -> void:
 		for i in 4:
 			rim(out, at + Y * (-0.24 + 0.07 * i), 0.22 + 0.07 * i, 0.10, GOLD if i == 3 else BRASS, 0.15)
 		disc(out, at + Y * -0.10, 0.26, 0.12, DARK)
+		for k in 30:
+			_strands.append(box(at, Vector3(0.02, 2.65, 0.24), Color(Color("ffe3d6") if k % 2 else Color("e08aa6"), 0.55), null, 0.5 if k % 2 else 0.2))
 		rim(out, at + Y * 1.75, num("veil_m"), 0.10, GOLD, 0.2)       # the hoop the silk hangs from
 	stand(out, LOOM + X * 0.2, 0.9, 0.7, Color("49325e"))
 	for z: float in [-1.05, 1.05]:
@@ -140,6 +143,12 @@ func _paint_room() -> void:
 	_lights.append(lamp(LOOM + X * -1.0, Color("ff9ad0"), 0.35, 4.0))
 
 
+## Two small moths by each brazier wander in and out as they please.
+static func _moth_at(i: int, k: int, time: float) -> Vector3:
+	var u := time * 0.5 + k * 2.1 + i
+	return BRAZIERS[i] + Vector3(-1.75 * absf(sin(u)) * (1.0 if k else 0.9), 0.75 + 0.3 * sin(u * 2.3), 0.9 * sin(u * 0.7 + k))
+
+
 func _show(out: Array, time: float) -> void:
 	var done := completed >= 0.0
 	var radius := num("veil_m")
@@ -166,10 +175,21 @@ func _show(out: Array, time: float) -> void:
 			var part_by := wrapf(a - toward, -PI, PI)
 			if absf(part_by) < 0.75:
 				a += signf(part_by) * (0.75 - absf(part_by)) * near
+			for m in 2:          # and they part for a moth just as they do for the wizard
+				var wing := _moth_at(i, m, time) - at
+				var off := wrapf(a - Vector2(wing.x, wing.z).angle(), -PI, PI)
+				if absf(off) < 0.42:
+					a += signf(off) * (0.42 - absf(off)) * maxf(0.0, 1.0 - absf(Vector2(wing.x, wing.z).length() - radius) / 0.45)
 			var flash := fling * maxf(0.0, 1.0 - absf(wrapf(a - struck, -PI, PI)) / 0.6)
+			var strand := _strands[i * 30 + k]
+			var low := maxf(0.25, rise * 3.0)
+			strand.visible = low < 2.9
+			strand.scale.y = maxf(0.01, (2.9 - low) / 2.65)
+			strand.position = Vector3(at.x + cos(a) * radius, (low + 2.9) * 0.5, at.z + sin(a) * radius)
+			strand.rotation = Vector3(0.012 * sin(time * 1.4 + k), -a + 0.35 * (1 if k % 2 else -1), 0.012 * cos(time * 1.1 + k))     # pleats
 			for h in 9:
 				var y := 0.35 + 0.29 * h
-				if y < rise * 3.0:
+				if y < rise * 3.0 or (flash < 0.05 and (h + k) % 4):
 					continue
 				var r := radius + 0.03 * sin(time * 1.4 + k + h * 0.5) - 0.10 * flash
 				v(out, Vector3(at.x + cos(a) * r, y - at.y + at.y, at.z + sin(a) * r), 0.052 + 0.06 * flash, SILK.lerp(Color.WHITE, flash), 0.35 + 0.9 * flash)
@@ -186,8 +206,7 @@ func _show(out: Array, time: float) -> void:
 			var far := radius + (1.5 * (1.0 - u / 0.55) if u < 0.55 else 1.1 * (u - 0.55) / 0.45) + 0.06
 			v(out, Vector3(at.x + cos(a) * far, 1.0 + 0.22 * k - (0.0 if u < 0.55 else 1.1 * (u - 0.55)), at.z + sin(a) * far), 0.10, Color("a8713c"), 0.05)
 		for k in 2:
-			var u := time * 0.5 + k * 2.1 + i
-			var p := at + Vector3(-1.75 * absf(sin(u)) * (1.0 if k else 0.9), 0.75 + 0.3 * sin(u * 2.3), 0.9 * sin(u * 0.7 + k))
+			var p := _moth_at(i, k, time)
 			var flap := 0.07 * absf(sin(time * 17.0 + k))
 			v(out, p, 0.07, IVORY, 1.0)
 			for s: float in [-1.0, 1.0]:

@@ -77,11 +77,21 @@ func start(owner_trial: CreatureDirector) -> void:
 	d = owner_trial
 	id = d.activity
 	_build()
+	_step_in()
 	if not d.yard.headless:
 		draw_room()
 		_card = preload("res://scripts/creatures/puzzles/riddle_card.gd").new()
 		_card.puzzle = self
 		add_child(_card)
+
+
+## A riddle is read up close: the wizard starts nearer than in a fight, and the first view leaves the instrument above and beside the hat.
+func _step_in() -> void:
+	var from: Dictionary = data().stage
+	var x := float((data()[id] as Dictionary).get("from_x", from.from_x).value)
+	d.wizard.f.teleport(Vector3(x, 0.0, 0.0), true)
+	d.yard.magister.place(0.0)
+	overview += Vector3(0.0, -float(from.look_low.value), -float(from.look_left.value))
 
 
 ## The look. Separate from the rules, so a headless test can ask for it too.

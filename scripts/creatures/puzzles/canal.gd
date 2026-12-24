@@ -5,7 +5,7 @@ const SPRING := Vector3(0.3, 0.45, -4.1)
 const MEET := Vector3(0.3, 0.16, -1.55)
 const GRATE := Vector3(3.9, 0.45, -1.55)
 const WHEEL := Vector3(0.3, 1.18, 2.1)
-const SEED := Vector3(-1.5, 0.92, 0.5)
+const SEED := Vector3(-1.5, 0.92, 0.4)
 const RIM := 0.98
 const VIOLET := Color("8d3fe0")
 const STONE := Color("7b7f8f")
@@ -32,7 +32,7 @@ var _last := 0.0
 func _build() -> void:
 	targets.assign([SEED, WHEEL, GRATE, Vector3(2.0, 0.14, -1.55)])
 	overview = Vector3(0.6, 0.9, 0.0)
-	_area(0, SEED + Y * 0.15, Vector3(0.8, 1.1, 0.8))
+	_area(0, SEED + Y * 0.15, Vector3(0.62, 1.1, 0.62))
 	_area(1, WHEEL, Vector3(0.8, 2.1, 2.1))
 	_area(2, GRATE, Vector3(0.9, 1.1, 0.9))
 	_area(3, targets[3], Vector3(2.6, 0.28, 0.75))

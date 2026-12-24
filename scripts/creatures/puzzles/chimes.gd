@@ -1,9 +1,9 @@
 extends "res://scripts/creatures/puzzles/puzzle.gd"
 ## The missing hour. Kind: heard, seen and played back. Three bells ring four notes and the clock hand steps forward with each, then
 ## drops back. The same song from its end moves the hand the other way. Time on the pendulum does it in one stroke.
-const BELLS := [Vector3(0.2, 2.0, -1.9), Vector3(0.2, 2.15, 0), Vector3(0.2, 2.0, 1.9)]
-const PENDULUM := Vector3(0.7, 0.85, 0)
-const CLOCK := Vector3(2.0, 3.05, 0)
+const BELLS := [Vector3(0.2, 1.95, -2.6), Vector3(0.2, 2.1, -1.15), Vector3(0.2, 2.2, 0.3)]
+const PENDULUM := Vector3(0.2, 0.85, 2.6)
+const CLOCK := Vector3(0.5, 2.75, 2.6)
 const PITCH := [1.0, 1.25, 1.5]
 const JADE := Color("2a817e")
 const MINUTES := 0.62                 # how far the hand steps for a note, in radians
@@ -25,7 +25,7 @@ func _build() -> void:
 	targets.assign(BELLS)
 	targets.append(PENDULUM)
 	targets.append(CLOCK)
-	overview = Vector3(0.8, 1.9, 0)
+	overview = Vector3(0.4, 1.75, 0)
 	for i in 3:
 		_area(i, BELLS[i], Vector3(0.9, 1.3, 1.1))
 	_area(3, PENDULUM, Vector3(0.7, 1.0, 1.3))
@@ -107,12 +107,12 @@ func _step(dt: float) -> void:
 
 func _paint_room() -> void:
 	var out := []
-	for z: float in [-3.0, 3.0]:
+	for z: float in [-3.6, 1.2]:
 		slab(out, Vector3(0.4, 1.6, z), Vector3(0.3, 3.2, 0.3), 0.15, Color("254561"), BRASS)
-	slab(out, Vector3(0.4, 3.0, 0), Vector3(0.26, 0.26, 6.2), 0.13, Color("254561"), BRASS)
-	stand(out, PENDULUM + X * 0.5, 0.7, 0.5, Color("254561"))
-	# The clock above them, one hand, and the gap where an hour is missing.
-	slab(out, CLOCK + Vector3(0.3, -1.5, 0), Vector3(0.4, 2.2, 1.2), 0.16, Color("254561"), BRASS)
+	slab(out, Vector3(0.4, 3.0, -1.2), Vector3(0.26, 0.26, 5.0), 0.13, Color("254561"), BRASS)
+	stand(out, PENDULUM + X * 0.6, 0.75, 0.4, Color("254561"))
+	# The clock beside them, one hand, and the gap where an hour is missing.
+	slab(out, CLOCK + Vector3(0.35, -1.35, 0), Vector3(0.4, 2.0, 1.2), 0.16, Color("254561"), BRASS)
 	disc(out, CLOCK + X * 0.1, 0.80, 0.14, Color("fff4db"), 0.15, X)
 	rim(out, CLOCK, 0.92, 0.16, GOLD, 0.2, X)
 	for i in 12:
@@ -127,14 +127,14 @@ func _paint_room() -> void:
 		line(bell, Vector3.ZERO, Y * (BELLS[i].y - 2.95 + 0.45 * k), 0.07, GOLD)
 		for h in 9:
 			var u := h / 8.0
-			rim(bell, Y * (BELLS[i].y - 2.95 + (0.42 - 0.85 * u) * k), (0.14 + 0.16 * u + 0.16 * u * u * u) * k, 0.11 * k, GOLD if h in [0, 6, 8] else JADE.lightened(0.12 * i), 0.1)
+			rim(bell, Y * (BELLS[i].y - 2.95 + (0.42 - 0.85 * u) * k), (0.14 + 0.16 * u + 0.16 * u * u * u) * k, 0.11 * k, GOLD if h in [0, 6, 8] else JADE.lightened(0.15 + 0.12 * i), 0.2)
 		part(bell, Vector3.ZERO, hang)
 		_bodies.append(hang)
-	_bob = pivot(Vector3(0.7, 1.9, 0))
-	box(Y * -0.5, Vector3(0.06, 1.0, 0.06), GOLD, _bob)
+	_bob = pivot(Vector3(PENDULUM.x, 1.75, PENDULUM.z))
+	box(Y * -0.5, Vector3(0.06, 0.9, 0.06), GOLD, _bob)
 	var disc_cells := []
-	disc(disc_cells, Y * -1.08, 0.22, 0.10, Color("ffe386"), 0.35, X)
-	rim(disc_cells, Y * -1.08, 0.30, 0.09, BRASS, 0.1, X)
+	disc(disc_cells, Y * -0.92, 0.22, 0.10, Color("ffe386"), 0.35, X)
+	rim(disc_cells, Y * -0.92, 0.30, 0.09, BRASS, 0.1, X)
 	part(disc_cells, Vector3.ZERO, _bob)
 	_hand = pivot(CLOCK + X * -0.12)
 	box(Y * 0.30, Vector3(0.07, 0.66, 0.10), Color("871e42"), _hand, 0.25)
@@ -168,7 +168,7 @@ func _show(out: Array, time: float) -> void:
 	if not done:       # the hour that is not there: a dark notch, and one light for every note undone
 		v(out, CLOCK + Vector3(-0.03, 0.68, 0), 0.17, DARK)
 		for i in song().size():
-			v(out, CLOCK + Vector3(-0.1, -1.02, 0.30 * (i - 1.5)), 0.15, MINT if i < played else Color("3a4866"), 1.2 if i < played else 0.0)
+			v(out, CLOCK + Vector3(0.0, -1.08, 0.27 * (i - 1.5)), 0.16, MINT if i < played else Color("3a4866"), 1.2 if i < played else 0.0)
 	else:
 		var u := smoothstep(1.0, 2.0, time - completed)
 		v(out, CLOCK + Vector3(-0.06, 0.68, 0), 0.05 + 0.18 * u, MINT, 1.4)

@@ -19,9 +19,12 @@ func _ready() -> void:
 		c.trial.yard.caster.capture_mouse = false
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		var until := c.trial.clock + wait
+		RenderingServer.render_loop_enabled = false      # only the last frames need drawing
 		while c.trial.clock < until:
 			await get_tree().process_frame
-		await RenderingServer.frame_post_draw
+		RenderingServer.render_loop_enabled = true
+		for i in 3:
+			await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/%s_%02d_%s.png" % [dir,tag,beat,Course.TASKS[beat]])
 		print("SHOT ",beat," ",Course.TASKS[beat])
 		c.queue_free()
