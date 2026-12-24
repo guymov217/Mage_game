@@ -42,6 +42,46 @@ func test_a_foe_is_reeled_slowly_and_snaps_the_line_by_bolting() -> void:
 	await Kit.close(self, m)
 
 
+func test_the_vine_never_stands_in_a_body() -> void:
+	var m := await lab_match(LT, {"arena": "bell_market"})     # (open paving on every side)
+	for i in 2:
+		m.wizard(i).f.teleport(Vector3((i - 0.5) * 7.0, 0.0, 0.0), true)
+	await Kit.steps(self, 40)
+	var f := m.wizard(1).f
+	var at := f.torso.global_position
+	# The hand is thrown well past his shoulder. While it still flies he stands in the line behind it.
+	var c := await cast_pair(m, LT, "bolt", at + Vector3(0, 0.05, -1.15), 0.23, 1)
+	if t.check(c != null, "drawn"):
+		await until(HZ, func(): return c.pod == null or not c.pod.in_flight() or c.pod.pos.x > 1.5)
+		t.check(not c.told.has("held"), "the hand itself has missed him")
+		var cord: Variant = c.hauls[0].cord
+		var spot: Vector3 = cord.pos[13]
+		f.teleport(Vector3(spot.x, 0.0, spot.z), true)
+		t.check(await until(12, func(): return c.told.has("snagged")), "the vine winds round the body in its way: %s" % [c.told.keys()])
+		t.check(c.told.has("held") and c.hauls[0].end != null and c.hauls[0].end.fighter == f, "and holds him")
+		await Kit.steps(self, 4)
+		t.check(cord.pos[-1].distance_to(c.hauls[0].end.at()) < 0.05, "it ends on him, not beyond him")
+	await Kit.close(self, m)
+
+
+func test_the_mantle_hauls_its_caster_to_matter() -> void:
+	var m := await lab_match(LT)
+	await lane(m)
+	var me := m.wizard(0).f
+	var from := me.torso.global_position
+	var post := m.court.add_wood_screen(Vector3(2.4, 0.0, 3.6), PI * 0.5)
+	await Kit.steps(self, 10)
+	aim_at(m, post.global_position + Vector3(0, 1.0, 0))
+	await draw(m.court, pair_stroke(m, LT, "imbue"), m.court.caster.wand_hand())
+	await Kit.steps(self, 1)
+	var c: Node = pairs_of(m).last
+	if t.check(c != null and c.spec.form == "imbue", "a drawn Mantle"):
+		t.check(await until(2 * HZ, func(): return c.told.has("home")), "the vine brings him there: %s" % [c.told.keys()])
+		var went := (me.torso.global_position - from).slide(UP).length()
+		t.check(went > 3.0, "across the yard: %.2f m" % went)
+	await Kit.close(self, m)
+
+
 func test_a_friend_is_hauled_home_and_his_cut_closes() -> void:
 	var m := await lab_match(LT)
 	await lane(m)

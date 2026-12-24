@@ -14,8 +14,7 @@ const SHOTS := {
 		[["M", "Y"], "bolt", "cord", 2.8]]},
 	"lifeline": {"arena": "greenhouse", "casts": [
 		[["heart", "C"], "bolt", "lead", 2.6],
-		[["heart", "C"], "bolt", "lead", 2.4, "close", "bolt_away"],
-		[["heart", "C"], "raise", "near", 3.4]]},
+		[["heart", "C"], "bolt", "now", 2.8, "close", "bolt_away"]]},
 	"bonesetter": {"arena": "bell_market", "hurt": true, "casts": [
 		[["C", "heart"], "bolt", "lead", 2.4],
 		[["C", "heart"], "imbue", "ahead", 3.0, "self"],

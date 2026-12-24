@@ -177,6 +177,7 @@ func _fan(from: Vector3, dir: Vector3, reach: float, k: float, depth: int, about
 		_shoot(from, d, reach, k * float(cfg.child_power), maxi(depth, 1), false, Ice.EDGE[i])
 		if not rays.is_empty():
 			rays[-1].life = float(cfg.child_s)
+			rays[-1].hold = float(cfg.child_hold_s)
 
 
 ## The crystal on a body: it takes the joint, and its three rays leave behind him toward whoever stands there.
@@ -438,9 +439,17 @@ func _process(_dt: float) -> void:
 			for i in 10:
 				var a := i * 2.4
 				out.append(VoxelShape.cube(at + Vector3(cos(a), 0, sin(a)) * m * 0.5 + UP * (0.3 * (1.0 - m) - 0.2 * m), 0.07 * (1.0 - m), Ice.ICE[i % 4], 0.3))
+	var eye := get_viewport().get_camera_3d()
 	for r: Dictionary in rays:
 		var k := 1.0 - float(r.t) / float(r.life)
-		Ice.bar(out, r.a, r.b, float(r.wide), r.edge, k, age)
+		var wide := float(r.wide)
+		if r.has("hold"):
+			# A coloured ray stands whole for `hold`, then burns away from its tail. The hit was over in its first step.
+			# From across the yard it is drawn wider, so the three colours still part to the eye.
+			k = 1.0 if float(r.t) < float(r.hold) else 0.52 * (float(r.life) - float(r.t)) / maxf(0.01, float(r.life) - float(r.hold))
+			if eye != null:
+				wide *= clampf(eye.global_position.distance_to(r.a) / float(cfg.child_near_m), 1.0, float(cfg.child_far_k))
+		Ice.bar(out, r.a, r.b, wide, r.edge, k, age)
 	if not trap.is_empty():
 		_sigil(out)
 	if charges > 0:

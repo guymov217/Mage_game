@@ -208,6 +208,8 @@ func _bind(h: Dictionary) -> void:
 	h.flying = false
 	h.age = 0.0
 	h.rest = (h.to.call() as Vector3).distance_to(h.end.at())
+	var held: End = h.end
+	(h.cord as Cord).to_fn = func(): return held.at() if held.ok() else (h.cord as Cord).pos[-1]     # it goes where he goes
 	note("held", h.end.fighter)
 	cue("hand_close", h.end.at())
 
@@ -261,6 +263,8 @@ func step(dt: float) -> void:
 		h.age = float(h.age) + dt
 		var c: Cord = h.cord
 		c.step(dt)
+		if c.alive() and h.end == null:
+			_snag(h)
 		if not c.alive():
 			_unclaim(h)
 			continue
@@ -277,6 +281,38 @@ func step(dt: float) -> void:
 		_watch_stand(s)
 	if not self_haul.is_empty():
 		_haul_self(dt)
+
+
+## The vine behind the hand is as solid as the hand. A body that steps into it before it has hold of anybody is the body it
+## winds round: nobody stands with a rope through his chest.
+func _snag(h: Dictionary) -> void:
+	var c: Cord = h.cord
+	var space := get_world_3d().direct_space_state
+	var skip: Array[RID] = []
+	for p: VoxelPart in source.parts:
+		if is_instance_valid(p):
+			skip.append(p.get_rid())
+	for i in range(1, Cord.N):
+		if c.pos[i].distance_squared_to(c.pos[i - 1]) < 0.0001:
+			continue
+		var q := PhysicsRayQueryParameters3D.create(c.pos[i - 1], c.pos[i], VoxelPart.LAYER_BODY, skip)
+		q.hit_from_inside = true
+		var hit := space.intersect_ray(q)
+		var part: VoxelPart = hit.collider as VoxelPart if not hit.is_empty() else null
+		if part == null or part.severed or not is_instance_valid(part.fighter) or part.fighter == source \
+				or not (home.can_hit(part.fighter) or friend(part.fighter)):
+			continue
+		if pod != null and h.flying:
+			pod.state = SolidPieces.GONE
+		h.empty = false
+		var way := c.pos[0].direction_to(c.pos[i])
+		if not friend(part.fighter) and warded(part.fighter, way, c.pos[i], "life"):
+			c.part(i, false)
+			note("ward")
+			return
+		note("snagged", part.fighter)
+		_take(h, part.fighter, part, c.pos[i])
+		return
 
 
 func _held_beam(h: Dictionary) -> void:
@@ -332,6 +368,10 @@ func _haul(h: Dictionary, dt: float) -> void:
 		h.beat = beat
 		if beat > 0:
 			cue("vine_haul", e.at())
+			if not kind and e.fighter != null and way.length() > float(cfg.near_m):
+				# Heave: every pull on the vine takes him off his balance, a stumble toward the caster.
+				Knockback.push_only(e.fighter, float(cfg.heave_mps) * Knockback.body_mass(e.fighter) / maxf(0.2, Knockback.school_k("life")), way.normalized(), e.at(), "life")
+				note("heaved", came)
 
 
 func _snap(h: Dictionary, way: Vector3) -> void:
