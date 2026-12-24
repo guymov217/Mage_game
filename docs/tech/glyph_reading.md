@@ -739,3 +739,16 @@ the ring) and `beam_cue` lets go a reaction time (median 0.22 s) after the ring 
 - **A8 is a cue floor for a plain tick** (a corner of 90° or more, a rise of 1.1 dips or more). It is worth about a point.
 - The commit of step 3 (`e5c64e11`) went out with the first draft of this step in it, the one that cost the Runes. The
   commit of step 4 replaces that draft; the numbers given for step 3 were measured without it.
+
+### Step 5: Nova (A9); A10 is not built
+
+- **A9 looks for the ring twice.** First as before, about the middle of the stroke's first two fifths; where that finds
+  none, about the ring's own middle (`_ring_centre`), so a short glyph in a long ring and a ring off its centre are seen.
+- **The cut was the larger fault.** A full turn back from the stroke's end is already on the ring, so the way out to it was
+  left on the glyph and spoiled it. `_ring_starts` also tries the sharpest turn and the point nearest the middle before it.
+- **A spiral's own outer turn is not a ring**: `_curls_on` leaves out a cut where the line only goes on curling the way it
+  came. A Nova drawn round a C in the same sense, with no corner, can be lost to this.
+- Right Novas: 65% to 85% at level 0.5 and 50% to 73% at level 1.0 in the probe. The 97% asked of the test's clean rings is
+  not met: 6 of its 102 clean rings are missed, and the test allows 7.
+- **A10 is cut.** Read at full resolution, Tether, Orbit and Nova are still 5 to 20 points worse than on the network form.
+  Nothing in the game reads at full resolution (the option serves the probe), so no player meets it.

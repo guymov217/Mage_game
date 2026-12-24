@@ -1978,6 +1978,8 @@ func _nova_cut(pts: PackedVector2Array, cum: PackedFloat32Array, total: float) -
 	var n := pts.size()
 	if n < 12:
 		return []
+	# the ring's centre: the glyph's own (its first two fifths), or, where those are not the glyph alone (a short glyph in
+	# a long ring) or the ring is off its centre, the ring's (_ring_centre)
 	var i40 := _index_at(cum, total * 0.4)
 	var c := Vector2.ZERO
 	for k in i40 + 1:
@@ -1986,6 +1988,41 @@ func _nova_cut(pts: PackedVector2Array, cum: PackedFloat32Array, total: float) -
 	var r := 0.0
 	for k in i40 + 1:
 		r = maxf(r, pts[k].distance_to(c))
+	var out := _loop_about(pts, c, 0.75 * r)
+	if out.is_empty():
+		var ring := _ring_centre(pts)
+		if ring.z > 0.0:
+			out = _loop_about(pts, Vector2(ring.x, ring.y), 0.75 * ring.z).filter(
+					func(k: int) -> bool: return not _curls_on(pts, k))
+	return out
+
+
+## The ring that ends the stroke, if it holds everything drawn before it: x, y its centre and z its smaller radius (0: none).
+## It holds the whole stroke's box, so it starts from there and closes in on the pen's own last turn.
+func _ring_centre(pts: PackedVector2Array) -> Vector3:
+	var n := pts.size()
+	var box := _bbox(pts)
+	for step in 2:
+		var c := box.get_center()
+		var acc := 0.0
+		var k := n - 1
+		while k > 0 and absf(acc) < TAU:
+			var a := pts[k] - c
+			var b := pts[k - 1] - c
+			if minf(a.length(), b.length()) < 0.25 * minf(box.size.x, box.size.y):
+				break
+			acc += b.angle_to(a)
+			k -= 1
+		if absf(rad_to_deg(acc)) < _nova_sweep:
+			return Vector3.ZERO
+		box = _bbox(pts.slice(k))
+	var mid := box.get_center()
+	return Vector3(mid.x, mid.y, 0.5 * minf(box.size.x, box.size.y))
+
+
+## The cuts where the loop that ends the stroke begins, seen from `c` (at least `near` away from it all the way round).
+func _loop_about(pts: PackedVector2Array, c: Vector2, near: float) -> Array:
+	var n := pts.size()
 	var acc := 0.0
 	var k2 := n - 1
 	var k_full := -1      # where the loop has swept a full turn back from the end
@@ -1993,7 +2030,7 @@ func _nova_cut(pts: PackedVector2Array, cum: PackedFloat32Array, total: float) -
 	while k2 > 0:
 		var a := pts[k2] - c
 		var b := pts[k2 - 1] - c
-		if b.length() < 0.75 * r or a.length() < 0.75 * r:
+		if b.length() < near or a.length() < near:
 			break
 		acc += b.angle_to(a)
 		k2 -= 1
@@ -2049,7 +2086,52 @@ func _nova_cut(pts: PackedVector2Array, cum: PackedFloat32Array, total: float) -
 	if k_more < k_full - 2 and k_more > n / 5:
 		out.append(k_more)
 		out.append((k_full + k_more) / 2)
+	for k in _ring_starts(pts, c, k_full):
+		if out.all(func(o: int) -> bool: return absi(o - k) > 1):
+			out.append(k)
 	return out
+
+
+## Where the pen left the glyph for the ring: a full turn back from the end is already on the ring, and the way out to it
+## is no part of the glyph. Its sharpest turn, and where it was nearest to the ring's centre, within a fifth of the stroke
+## before `k_full`.
+func _ring_starts(pts: PackedVector2Array, c: Vector2, k_full: int) -> Array:
+	var from := maxi(pts.size() / 5, k_full - pts.size() / 5)
+	var turn := 0.0
+	var k_turn := -1
+	var near := INF
+	var k_near := -1
+	for k in range(maxi(from, 3), k_full):
+		if pts[k].distance_to(c) < near:
+			near = pts[k].distance_to(c)
+			k_near = k
+		if k + 3 < pts.size():
+			var bend := absf((pts[k] - pts[k - 3]).angle_to(pts[k + 3] - pts[k]))
+			if bend > turn:
+				turn = bend
+				k_turn = k
+	return [k_turn, k_near].filter(func(k: int) -> bool: return k > 0 and not _curls_on(pts, k))
+
+
+## Whether the stroke curls on through `cut` the way it came: a spiral's next turn, not a ring drawn round something.
+## (nearly all the turning before the cut goes the way of the ring, a third of a turn of it at least, and no corner parts them)
+func _curls_on(pts: PackedVector2Array, cut: int) -> bool:
+	const STEP := 3
+	var signed := 0.0
+	var turned := 0.0
+	var ring := 0.0
+	var corner := 0.0
+	for k in range(STEP, pts.size() - STEP):
+		var bend := (pts[k] - pts[k - STEP]).angle_to(pts[k + STEP] - pts[k])
+		if absi(k - cut) <= STEP:
+			corner = bend if absf(bend) > absf(corner) else corner
+		elif k < cut:
+			signed += bend / float(STEP)
+			turned += absf(bend) / float(STEP)
+		else:
+			ring += bend
+	# (a spiral's middle is tight: its own curl can turn 90 degrees over these samples)
+	return corner * ring > 0.0 and absf(corner) < 0.55 * PI and absf(signed) >= 0.6 * PI and signed * ring > 0.0 and absf(signed) >= 0.7 * turned
 
 
 ## A loop around the glyph clears it: past its first fifth (the pen reaching out) it stays at least
