@@ -129,6 +129,7 @@ func show_prompt(verb: String, key := "E", who := "") -> void:
 	var display: Control = row
 	if verb == "Open the book":
 		display = _lectern(row)
+	display.modulate.a = 0.0      # until it is in its place: never a frame in the corner
 	add_child(display)
 	prompt = display
 	# Below the centre box (the middle 40%), a little right of the middle: beside the thing, never over the crosshair.
@@ -136,6 +137,7 @@ func show_prompt(verb: String, key := "E", who := "") -> void:
 	if is_instance_valid(display):
 		var vs := vsize()
 		display.position = Vector2(vs.x * 0.5 - display.size.x * 0.5, vs.y * 0.72)
+		display.modulate.a = 1.0
 
 
 ## The book clears the prompt on entry. On return, follow the same filtered
