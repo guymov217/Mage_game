@@ -4,6 +4,7 @@ extends Node
 const Ground := preload("res://scripts/creatures/boss_ground.gd")
 const Beats := preload("res://scripts/creatures/boss_beats.gd")
 const Life := preload("res://scripts/creatures/boss_life.gd")
+const Ending := preload("res://scripts/creatures/trial_ending.gd")
 const BOSSES := ["pot_heart","devouring_cloud","open_tome","ink_whale","moth_mother","mirror_double","forgotten_lecturer"]
 var t
 
@@ -265,6 +266,8 @@ func test_deaths() -> void:
 			t.check(true,"%s is gone" % id)
 			await _close(d)
 			continue
+		var late: float = Ending.cfg("times").boss.beat+Ending.cfg("times").boss.page
+		t.check(fall.landed_at < late,"%s lies before its page leaves (%.1f of %.1f s)" % [id,fall.landed_at,late])
 		t.check(fall.down,"%s lies within five seconds" % id)
 		t.check(_top(a) < high*0.65,"%s is down where a standing thing was (%.1f of %.1f m)" % [id,_top(a),high])
 		# (its matter may dry up and the last of it be taken away: then there is nothing left to idle)

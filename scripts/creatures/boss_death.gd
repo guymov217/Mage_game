@@ -11,6 +11,7 @@ var row: Dictionary
 var age := 0.0
 var way := Vector3.RIGHT       # the way it goes down (flat)
 var school := ""
+var landed_at := INF          # when its weight met the floor (what only drifts may still come down after it)
 var down := false              # it lies: nothing more will happen but settling
 var held := {}                 # section -> the global transform its drawing keeps (what stays standing)
 var _from := Transform3D()
@@ -158,6 +159,7 @@ func _fell(dt: float) -> void:
 		_bounce += 1
 		var at := _foot()+way*high*0.6+Vector3.UP*0.3
 		if _bounce == 1:
+			landed_at = age
 			_sound("world.column_crash",at)
 			_sound("world.rubble",at)
 			a.director.cue(a,"hit")
@@ -277,6 +279,8 @@ func _scatter(dt: float) -> void:
 			size = lerpf(1.0,float(rule.shrink),clampf(t/float(rule.get("shrink_s",1.0)),0.0,1.0))
 		var frame := Transform3D((p.turn as Basis).scaled(Vector3.ONE*maxf(0.001,size)),p.at)
 		held[p.id] = frame*Transform3D(Basis.IDENTITY,-(p.c0 as Vector3))*(p.from as Transform3D)
+	if not is_finite(landed_at) and _loose.all(func(p: Dictionary) -> bool: return p.hops > 0 or p.lies or p.rule.has("sway")):
+		landed_at = age
 	if still and not down:
 		down = true
 	# What the fight's own rules ask about still lies where the body lies.
