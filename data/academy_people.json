@@ -291,7 +291,7 @@
  "school_colors": {
   "fire": {"robe": "#7f3f35", "trim": "#d0934c", "sash": "#3e2226", "lining": "#452326", "extra": "#bb5a34", "extra2": "#e4b866"},
   "earth": {"robe": "#725833", "trim": "#c9ab6c", "sash": "#3f3220", "lining": "#3e301e", "extra": "#8c7a42", "extra2": "#dcc48a"},
-  "water": {"robe": "#335f7a", "trim": "#a4bfc0", "sash": "#22384a", "lining": "#1f3a4c", "extra": "#4a90a6", "extra2": "#d4dfd4"},
+  "water": {"robe": "#335f7a", "trim": "#7fa3ad", "sash": "#22384a", "lining": "#1f3a4c", "extra": "#4a90a6", "extra2": "#d4dfd4"},
   "air": {"robe": "#648f82", "trim": "#d8d8b8", "sash": "#3c5852", "lining": "#35534c", "extra": "#9cc0a8", "extra2": "#eee6c4"},
   "house_fire": {"robe": "#474a5c", "trim": "#c0673f", "sash": "#8c3b32", "lining": "#2e3040", "extra": "#b04a36", "extra2": "#e0b060"},
   "house_earth": {"robe": "#4f4c48", "trim": "#b8954c", "sash": "#6e5430", "lining": "#302e2c", "extra": "#8a6a34", "extra2": "#d6bd80"},

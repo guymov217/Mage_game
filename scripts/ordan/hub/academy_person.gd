@@ -48,7 +48,7 @@ static func _paint(id_: String, colors: Dictionary, m: Mesh) -> ShaderMaterial:
 	var skin := Color(String(c.skin))
 	var hair := Color(String(c.hair))
 	var own := {"lip": skin * Color(0.86, 0.6, 0.6), "blush": skin * Color(0.98, 0.8, 0.76), "brow": hair.darkened(0.1).lerp(skin, 0.18), "beard": hair, "white": Color("d8d2c4"), "dark": Color("17110f"),
-		"felt": Color(String(c.robe)).darkened(0.2), "band": Color(String(c.trim))}
+		"felt": Color(String(c.robe)).darkened(0.2), "band": Color(String(c.trim)).lerp(Color(String(c.robe)), 0.4)}
 	var paint := PackedColorArray()
 	for s: String in SLOTS:
 		paint.append(Color(String(c[s])) if c.has(s) else own[s])

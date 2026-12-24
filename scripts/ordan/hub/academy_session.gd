@@ -125,7 +125,7 @@ func _wire_hub(hub: AcademyHub) -> void:
 		hub.spots.append(HubSpot.make(hub,desk,"use","Academy Rector","","",1.35,exam_board))
 		hub.spots[-1].set_meta("rector", true)
 		if campus != null:
-			campus.call("seat_rector", HubKit.at(hub.HALL.position.x+1.25,37.5,hub.hall_floor_y))
+			campus.call("seat_rector", HubKit.at(hub.HALL.position.x+1.25,36.4,hub.hall_floor_y))
 	hub.duel_requested.connect(_to_duel)
 	hub.lab_requested.connect(func() -> void: enter_lab(_step_kind() == "lesson"))
 	hub.course_requested.connect(func() -> void: enter_course(false, -1, "expert" if _step_kind() == "master" else ""))
