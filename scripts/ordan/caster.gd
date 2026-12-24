@@ -663,7 +663,7 @@ func _go_out(ev: CastEvent) -> void:
 		if named != null and named.hold and named.text == ev.name_local:
 			named.hold = false   # (named since it was charged)
 		else:
-			SpellLabel.spawn(wizard, ev.name_local, spec.color, language)
+			SpellLabel.spawn(wizard, ev.name_local, spec.color, language, input)
 	cast.emit(ev)
 
 
@@ -760,7 +760,7 @@ func _charge(ev: CastEvent) -> void:
 		if tr != null and is_instance_valid(tr):
 			tr.shrink_into(wizard)   # (the glyph shrinks into the tip: DESIGN "הסמל מתכווץ אל הקצה")
 	if show_placeholder and wizard.get_parent() != null:
-		var named := SpellLabel.spawn(wizard, ev.name_local, ev.spec.color, language)
+		var named := SpellLabel.spawn(wizard, ev.name_local, ev.spec.color, language, input)
 		if named != null:
 			named.hold = true
 	if show_charge_view and show_placeholder:

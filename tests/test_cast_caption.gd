@@ -1,7 +1,7 @@
 extends Node
 ## Your own cast is always named (docs/tech/glyph_reading.md part B): instant and charged, clean and crumbled, first and
-## twentieth; a fizzle and a refused form say why; the name has a line of its own that no notice takes and that fits in
-## one line in every language.
+## twentieth; a fizzle and a refused form say why; the name has a line of its own that no notice takes and that fits
+## in every language; it stands by the wizard, where the campaign's does (NameSpot).
 ## THE FOE'S spell name (D4; Guy, 24 December 2026): practice shows it beside the glyph, every other fight hides it.
 const Kit := preload("res://tests/duel_c_kit.gd")
 const Kind := preload("res://scripts/duel/fight_kind.gd")
@@ -118,27 +118,87 @@ func test_the_setting() -> void:
 	t.eq(OrdanHud.name_mode(), "always", "the default")
 
 
-func test_one_line_in_sixteen_languages() -> void:
-	# the name and what became of it, side by side from the quill to well short of the prompt's corner
+func test_every_name_fits_in_sixteen_languages() -> void:
+	# the longest names (two schools, reversed, Great) and every note, at their size on a 900-high screen
 	var was := Loc.code()
-	var room := 1600.0 * 0.6
-	var px := int(round(Tuning.f("hud.caption_px")))
-	var widest := 0.0
+	var room := 1600.0 * 0.45
+	var rows := {}
 	for code: String in CODES:
 		Loc.apply(code)
 		var font := OrdanFonts.name_font(code)
-		var lines := []
+		var widest := 0.0
 		for form: String in Tuning.arr("duel.forms"):
 			for pair: Array in [["telekinesis", "water"], ["lightning", "earth"], ["blades", "telekinesis"]]:
-				lines.append(SpellNames.render(Grammar.name_parts(pair[0], pair[1], form, true), code) + "  ·  " + Loc.t("Unclear ending"))
+				var line := SpellNames.render(Grammar.name_parts(pair[0], pair[1], form, true, "", RecognitionResult.Size.LARGE), code)
+				var wide := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, Tuning.i("name_label.px")).x
+				widest = maxf(widest, wide)
+				t.check(wide <= room and OrdanFonts.covers(font, line), "%s: %s (%.0f px)" % [code, line, wide])
+		var notes := ["Unclear ending", "Crumbled", "Mixture", "Backfire"].map(func(n: String) -> String: return Loc.t(n))
 		for why: String in ["unreadable", "no_echo", "fizzled", "dropped"]:
-			lines.append(Loc.t("Fizzled") + "  ·  " + OrdanHud.fizzle_line(why))
-		for line: String in lines:
-			var wide := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-			widest = maxf(widest, wide)
+			notes.append(Loc.t("Fizzled") + "  ·  " + OrdanHud.fizzle_line(why))
+		for line: String in notes:
+			var wide := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, Tuning.i("name_label.note_px")).x
 			t.check(wide <= room and OrdanFonts.covers(font, line), "%s: %s (%.0f px)" % [code, line, wide])
-	print("   widest cast line: %.0f px of %.0f" % [widest, room])
+		rows[code] = roundi(widest)
+	print("   widest name of %.0f px: %s" % [room, rows])
 	Loc.apply(was)
+
+
+func test_the_name_stands_by_the_wizard() -> void:
+	# the campaign's place and size, on his own screen: near him, clear of his aim and of the foe, for a short name and a
+	# long one with a note, wherever he looks
+	var m := await _start({"mode":"bot", "foe":"bot", "bot_tier":2, "practice":true})
+	m.bot.set_physics_process(false)
+	var h: OrdanHud = m.court.hud
+	var cam := get_viewport().get_camera_3d() as MagisterCam
+	t.check(cam != null and cam == m.inputs[0].cam, "his own camera")
+	var view := get_viewport().get_visible_rect().size
+	var sides := {}
+	for yaw: float in [-0.25, 0.0, 0.25]:
+		for pitch: float in [-0.15, 0.0, 0.2]:
+			cam.yaw += yaw
+			cam.pitch += pitch
+			await Kit.steps(self, 40)
+			await get_tree().process_frame
+			for title: String in ["Fire Bolt", "Great Reversed Mind-Hand & Lightning Lance"]:
+				var note := "" if title == "Fire Bolt" else "Unclear ending"
+				h._set_cast(null, title, note, Color.ORANGE, h.t + 9.0)
+				var r: Rect2 = h.rects().cast
+				var me := cam.unproject_position(m.wizard(0).f.head.global_position)
+				var at := "%s at %.2f, %.2f: %s" % [title, yaw, pitch, r]
+				sides[h._cast_side] = int(sides.get(h._cast_side, 0)) + 1
+				t.check(Rect2(Vector2.ZERO, view).encloses(r), "on the screen: " + at)
+				t.check(not r.intersects(Tag.Spot.aim_box(view)), "clear of his aim: " + at)
+				t.check(not r.intersects(Tag.Spot.body_box(cam, m.wizard(1))), "clear of the foe: " + at)
+				t.check(not r.has_point(me), "clear of his own head: " + at)
+				var near := me.clamp(r.position, r.end).distance_to(me)
+				t.check(near < view.y * 0.2, "near him (%.0f px): %s" % [near, at])
+			cam.yaw -= yaw
+			cam.pitch -= pitch
+	t.check(h.cast_name.get_theme_font_size("font_size") == roundi(Tuning.f("name_label.px") * view.y / 900.0), "as large as in the campaign")
+	print("   over the hat 0, left 1, right 2, on his back 3: %s" % sides)
+	await Kit.close(self, m)
+
+
+func test_the_spot() -> void:
+	var view := Vector2(1600, 900)
+	var size := Vector2(180, 40)
+	var hat := Vector2(740, 520)
+	var head := Vector2(740, 600)
+	var none: Array[Rect2] = []
+	var got: Dictionary = Tag.Spot.place(hat, head, size, view, none)
+	t.eq([got.side, got.at], [0, hat - size * 0.5], "over his hat")
+	var aim: Array[Rect2] = [Tag.Spot.aim_box(view)]
+	got = Tag.Spot.place(hat, head, size, view, aim, 60.0)
+	t.check(got.side == 0 and got.at.y >= aim[0].end.y, "its drift stops under the aim point: %s" % got)
+	var man: Array[Rect2] = [Rect2(700, 480, 60, 60)]
+	got = Tag.Spot.place(hat, head, size, view, man)
+	t.check(got.side == 1 and got.at.x + size.x < head.x, "a foe there: left of him")
+	t.eq(Tag.Spot.place(hat, head, size, view, none, 0.0, 1).side, 1, "and it stays there")
+	man.append(Rect2(300, 560, 300, 80))
+	t.eq(Tag.Spot.place(hat, head, size, view, man, 0.0, 1).side, 2, "that taken too: right")
+	man.append(Rect2(850, 560, 300, 80))
+	t.eq(Tag.Spot.place(hat, head, size, view, man, 0.0, 1).side, 3, "and that: across his back")
 
 
 # ------------------------------------------------------------------------------------------------ the foe's name (D4)
@@ -211,7 +271,7 @@ func _foe_casts(opts: Dictionary) -> Array:
 		if seen != "":
 			var name_at: Rect2 = tag.label.get_global_rect()
 			var cam := get_viewport().get_camera_3d()
-			t.check(not name_at.intersects(Tag._box(cam, tag.glyph)), "clear of the glyph")
+			t.check(not name_at.intersects(Tag.Spot.box(cam, tag.glyph)), "clear of the glyph")
 			var head := cam.unproject_position(m.wizard(1).f.head.global_position)
 			t.check(not name_at.grow(2.0).has_point(head), "and of the foe")
 			t.check(name_at.size.y < get_viewport().get_visible_rect().size.y * 0.05, "small")

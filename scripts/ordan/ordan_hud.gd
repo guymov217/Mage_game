@@ -9,7 +9,7 @@ extends CanvasLayer
 ## v2 (a duel: bind_duel; hud_hub.md B11 step 1): NO FOCUS BAR (the line's tremor and the breath say focus). One ink family
 ## (hud.ink over the dark rim hud.rim), no plates, no frames; every element fades in over hud.fade_in_s, holds while its
 ## value changes and fades out over hud.fade_out_s from hud.linger_s after its last change (A2); nothing in the centre box
-## (hud.centre_box) but the crosshair / reticle (package A's); a calm frame holds at most hud.calm_max elements:
+## (hud.centre_box) but the crosshair / reticle (package A's) and his own spell's name, which may reach into its lower part; a calm frame holds at most hud.calm_max elements:
 ##   the mana QUILL      bottom left, only while mana is not full, while drawing (the COST PREVIEW once the trace took its
 ##                       colour: Caster.preview; a cost past what he has is a HATCHED debt segment left of zero) and when
 ##                       low (under hud.low_mana its end pulses in value at hud.low_pulse_hz)
@@ -22,8 +22,9 @@ extends CanvasLayer
 ##                       before the final test and before the end; x hud.dial_start at a round's start; at a round's end
 ##                       it moves down and grows (hud.round_end_dial) while the rest fades out (hud.fade_s)
 ##   the DAMAGE CRESCENT on the screen's edge toward the foe, only when he was more than hud.dmg_offview_deg off the view
-##   CAPTIONS            (Loc, 16 languages) your own spell's name for a discovery, a mixture, a backfire or the first
-##                       casts (SpellLabel.caption_kind; never a name over the foe), "That form has no power in a duel
+##   the CAST LINE       your own spell's name and what became of it, by your wizard, on your screen alone (NameSpot,
+##                       SpellLabel.caption_kind; docs/tech/glyph_reading.md part B)
+##   CAPTIONS            (Loc, 16 languages) "That form has no power in a duel
 ##                       yet." (Caster.refused), the final test's line in a player's first matches, the round and the foe's
 ##                       name at the bow, the bow prompt, the time-out verdict (the world cannot show who lost fewer
 ##                       voxels), "Round drawn", and Victory / Defeat / Draw. Wrapped, never cut.
@@ -31,6 +32,7 @@ extends CanvasLayer
 ## player's Fighter.hit_taken and the round's verdict. It writes nothing.
 
 const Vision := preload("res://scripts/ordan/vision.gd")
+const Spot := preload("res://scripts/ordan/name_spot.gd")
 const Teams := preload("res://scripts/duel/team_insignia.gd")
 
 var _profile := "standard"
@@ -52,7 +54,7 @@ var alpha := {"quill": 0.0, "ward": 0.0, "dash": 0.0}   # each fading element's 
 var last_change := {"quill": -1e9, "ward": -1e9, "dash": -1e9}
 var crescent_t := -1e9                 # when the damage crescent was last struck
 var crescent_ang := 0.0                # its direction round the screen (0: ahead/top, +: clockwise)
-var caption: Label                     # one caption line (the spell's name, the refusal, the final test, the verdict...)
+var caption: Label                     # one caption line (the refusal, the final test, the verdict...)
 var word: Label                        # Victory / Defeat / Draw
 var foe_label: Label                   # the foe's name under the dial's right pips (the bow)
 var prompt: Label                      # "Bow (click)"
@@ -64,6 +66,7 @@ var cast_name: Label                   # the cast line: your own spell's name in
 var cast_note: Label                   # ... and after it what became of it ("Crumbled", "Fizzled  ·  why"), in ink
 var cast_until := -1.0
 var _cast := {}                        # the cast line's spell: {ev, name, note, color, wait (charged, not fired yet)}
+var _cast_side := -1                   # where it stands (NameSpot): -1 new, 0 over his hat, 1 left of his head, 2 right, 3 on his back
 var _pending_caption := {}             # {ev, text, at}: an instant spell's line waits hud.caption_s[0] after the release
 var _seen := {}                        # combinations cast cleanly (SpellLabel.caption_kind)
 var _prev := {}                        # the values each element showed last tick (change detection)
@@ -143,9 +146,10 @@ func bind_duel(m: DuelMatch, slot_ := 0) -> void:
 	if m.opts.get("open_arena", false) or m.opts.get("coop", false):
 		m.respawned.connect(_on_respawned)
 	caption = _label("Caption", Tuning.f("hud.caption_px"))
-	cast_name = _label("CastName", Tuning.f("hud.caption_px"))
-	cast_note = _label("CastNote", Tuning.f("hud.caption_px"))
+	cast_name = _label("CastName", Tuning.f("name_label.px"))
+	cast_note = _label("CastNote", Tuning.f("name_label.note_px"))
 	for l: Label in [cast_name, cast_note]:
+		l.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.09, 0.9))
 		l.autowrap_mode = TextServer.AUTOWRAP_OFF   # (one line in every language: test_cast_caption)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	word = _label("Word", Tuning.f("hud.word_px"))
@@ -525,9 +529,11 @@ func _name_cast(ev: CastEvent, wait: bool) -> void:
 
 
 func _set_cast(ev: CastEvent, title: String, note: String, c: Color, until: float) -> void:
+	if ev == null or _cast.get("ev") != ev:
+		_cast_side = -1
 	_cast = {"ev": ev, "name": title, "note": note, "wait": false}
 	cast_name.text = title
-	cast_note.text = ("·  " + note) if title != "" and note != "" else note
+	cast_note.text = note
 	cast_name.add_theme_color_override("font_color", Color(c.lerp(Color(1.0, 0.97, 0.9), 0.45), 1.0))
 	cast_until = until
 	_place_labels()
@@ -723,20 +729,12 @@ func _place_labels() -> void:
 	var line_h := Tuning.f("hud.caption_px") * k * 1.4
 	var cap_h := line_h * lines
 	var q := _quill_rect()
-	# the cast line, and a refusal above it: the two never share a line
-	var cast_at := Vector2(q.position.x, q.position.y - vs.y * Tuning.f("hud.caption_above_frac") - line_h)
-	cast_name.position = cast_at
-	cast_name.size = Vector2(0.0, line_h)
-	cast_name.size = Vector2(cast_name.get_combined_minimum_size().x, line_h)
-	cast_note.position = cast_at + Vector2(cast_name.size.x + (line_h * 0.4 if cast_name.text != "" else 0.0), 0.0)
-	cast_note.size = Vector2(0.0, line_h)
+	_place_cast(vs, k)
 	if caption_kind in ["refused", "guide"]:
 		# While aiming, both school seals project below the reticle. Keep
 		# the two-line guide between the seals and the self cluster.
-		caption.position = Vector2(q.position.x, q.position.y - vs.y * 0.09 - cap_h if caption_kind == "guide" else cast_at.y - cap_h)
-		if caption_kind == "guide" and t < caption_until:   # (a guide too long to carry the name: it stands above)
-			cast_name.position.y = caption.position.y - line_h
-			cast_note.position.y = cast_name.position.y
+		caption.position = Vector2(q.position.x, q.position.y - vs.y * 0.09 - cap_h if caption_kind == "guide" \
+			else q.position.y - vs.y * Tuning.f("hud.caption_above_frac") - cap_h)
 		caption.size = Vector2(mw, cap_h)
 		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	else:
@@ -755,6 +753,51 @@ func _place_labels() -> void:
 	foe_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	prompt.size = Vector2(mw, cap_h)
 	prompt.position = Vector2(vs.x * 0.5 - mw * 0.5, vs.y * Tuning.f("hud.prompt_y_frac"))
+
+
+## The cast line stands where the campaign's name does, by the same rule (NameSpot; docs/tech/glyph_reading.md B9): over
+## his hat, clear of his aim, his glyph, everyone else, their glyphs and the foe's name tag. With no view of himself, above
+## the self cluster. What became of the spell stands beside the name, or under it when both are too long for one row.
+func _place_cast(vs: Vector2, k: float) -> void:
+	for pair: Array in [[cast_name, "name_label.px"], [cast_note, "name_label.note_px"]]:
+		var l: Label = pair[0]
+		var px := roundi(Tuning.f(pair[1]) * k)
+		if l.get_theme_font_size("font_size") != px:
+			l.add_theme_font_size_override("font_size", px)
+		l.add_theme_constant_override("outline_size", roundi(Tuning.f("name_label.outline_px") * k))
+		l.size = Vector2.ZERO
+		l.size = l.get_combined_minimum_size() if l.text != "" else Vector2.ZERO
+	var a := cast_name.size
+	var b := cast_note.size
+	var space := Tuning.f("name_label.gap_px") * k if a.x > 0.0 and b.x > 0.0 else 0.0
+	var row := a.x + space + b.x <= vs.x * Tuning.f("name_label.max_w_frac")
+	var size := Vector2(a.x + space + b.x, maxf(a.y, b.y)) if row else Vector2(maxf(a.x, b.x), a.y + b.y)
+	var at := Vector2(_quill_rect().position.x, _quill_rect().position.y - vs.y * Tuning.f("hud.caption_above_frac") - size.y)
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var w: Wizard = duel.wizard(slot) if is_instance_valid(duel) else null
+	if cam != null and w != null and is_instance_valid(w) and w.f != null and is_instance_valid(w.f.head):
+		var head := w.f.head.global_position
+		var hat := head + Vector3.UP * Tuning.f("name_label.above_head_m")
+		if not cam.is_position_behind(head) and not cam.is_position_behind(hat):
+			var got := Spot.place(cam.unproject_position(hat), cam.unproject_position(head), size, vs, _not_over(cam, vs), 0.0, _cast_side)
+			_cast_side = got.side
+			at = got.at
+	cast_name.position = at + (Vector2(0.0, (size.y - a.y) * 0.5) if row else Vector2((size.x - a.x) * 0.5, 0.0))
+	cast_note.position = at + (Vector2(a.x + space, (size.y - b.y) * 0.5) if row else Vector2((size.x - b.x) * 0.5, a.y))
+
+
+## What the cast line may not cover on `cam`'s screen.
+func _not_over(cam: Camera3D, vs: Vector2) -> Array[Rect2]:
+	var out: Array[Rect2] = [Spot.aim_box(vs)]
+	for i in duel.casters.size():
+		out.append(Spot.glyph_box(cam, duel.inputs[i] if i < duel.inputs.size() else null))
+		var w: Wizard = duel.wizard(i)
+		if i != slot and w != null and is_instance_valid(w) and w.f != null and is_instance_valid(w.f.head) and is_instance_valid(w.f.torso):
+			out.append(Spot.body_box(cam, w))
+	var tag := duel.court.get_node_or_null("FoeNameTag") if is_instance_valid(duel.court) else null
+	if tag != null and tag.text() != "":
+		out.append(tag.label.get_global_rect())
+	return out
 
 
 # ------------------------------------------------------------------------------------------------ v2: what is seen

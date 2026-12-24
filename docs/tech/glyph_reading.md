@@ -456,7 +456,7 @@ Today's gaps are in the coverage audit: the probe output's `cast_name_coverage.m
   fizz sound. The foe sees the same trace, with no text.
 - Mana is unchanged (the existing rules).
 
-**B5. Two caption slots: a cast line and a notice line.**
+**B5. Two caption slots: a cast line and a notice line.** (The cast line's place and size were changed at review: B9.)
 
 - **Cast line:** the spell name, with an outcome word when the cast was not clean:
   `Fire Bolt  ·  Crumbled`, `· Mixture`, `· Backfire`, `· Unclear ending`, or `Fizzled · …`.
@@ -774,3 +774,12 @@ the ring) and `beam_cue` lets go a reaction time (median 0.22 s) after the ring 
   94% of the time, one that guesses 74%.
 - **The hold ring is twice the size first built** (`hud.hold_ring_r_px` 24, `trace.hold_ring_r_m` 0.13): seen in the film, a
   ring the size of a reticle was lost beside a torch.
+- **B9, the name stands by the wizard** (added at review: in the film the cast line, 16.7 px above the mana bar, was too easy to
+  miss). One rule, `scripts/ordan/name_spot.gd`, places both the campaign's label in the world and the duel's line on the
+  caster's own screen, at one size (`name_label.px` 30) and in the school's colour: over his hat; when that would cover the
+  aim point, a foe, a foe's name tag or a glyph being drawn, left of his head, right of it, or across his back. It keeps its place
+  while that is clear. In a duel the note ("Unclear ending") stands beside the name at `name_label.note_px` 22, or
+  under it when the two are wider than `name_label.max_w_frac` of the screen. Only his own screen shows it. The campaign's
+  label drifts up as before, now only as far as the aim point allows. Longest names (two schools, reversed, Great) at 900 px
+  high: Ukrainian 659 px, Russian 637, Polish 606, German 575, English 457, Thai 450; `test_cast_caption` holds them to
+  45% of the width.

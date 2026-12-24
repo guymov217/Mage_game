@@ -2,6 +2,7 @@ extends CanvasLayer
 ## The foe's spell name, in practice only (FightKind; docs/tech/glyph_reading.md D4, B7): small, beside the glyph he drew,
 ## from the moment his stroke is read, in the reader's own language and the spell's school colour. It stands clear of both
 ## the glyph and the foe (`place`), never over his head, and goes out by itself. A wall between hides it as it hides him.
+const Spot := preload("res://scripts/ordan/name_spot.gd")
 const Kind := preload("res://scripts/duel/fight_kind.gd")
 
 var duel: DuelMatch
@@ -51,12 +52,7 @@ func _read(ev: CastEvent, cs: Caster) -> void:
 		return
 	_ev = ev
 	foe = cs.wizard
-	var lo := trace.pts[0]
-	var hi := lo
-	for p in trace.pts:
-		lo = lo.min(p)
-		hi = hi.max(p)
-	glyph = [trace.world_of(lo), trace.world_of(Vector2(hi.x, lo.y)), trace.world_of(hi), trace.world_of(Vector2(lo.x, hi.y))]
+	glyph = Spot.corners(trace)
 	var code: String = (duel.casters[0] as Caster).language
 	var note := OrdanHud.outcome_note(ev)
 	label.text = SpellNames.of(ev.spec, code) + ("  ·  " + note if note != "" else "")
@@ -80,30 +76,18 @@ func _process(dt: float) -> void:
 	label.visible = age < life and _seen and cam != null and is_instance_valid(foe) and duel.phase in ["fight", "final_test"]
 	if not label.visible:
 		return
-	var body: Array[Vector3] = [foe.f.head.global_position + Vector3.UP * 0.4, foe.f.torso.global_position,
-		Vector3(foe.f.torso.global_position.x, foe.global_position.y, foe.f.torso.global_position.z)]
-	for p: Vector3 in glyph + body:
-		if cam.is_position_behind(p):
-			label.hide()
-			return
+	var man := Spot.body_box(cam, foe)
+	if not man.has_area() or glyph.any(func(p: Vector3) -> bool: return cam.is_position_behind(p)):
+		label.hide()
+		return
 	var view := get_viewport().get_visible_rect().size
 	var k := view.y / 900.0
 	label.add_theme_font_size_override("font_size", int(round(Tuning.f("name_label.foe_px") * k)))
 	label.add_theme_constant_override("outline_size", int(round(Tuning.f("name_label.outline_px") * k)))
 	label.size = Vector2.ZERO
 	label.size = label.get_combined_minimum_size()
-	var man := _box(cam, body)
-	# (a man is about a third as wide as he is tall, and his arms are out while he casts)
-	man = man.grow_individual(man.size.y * 0.22, 0.0, man.size.y * 0.22, 0.0)
-	label.position = place(_box(cam, glyph), man, label.size, view, Tuning.f("name_label.foe_gap_frac") * view.y)
+	label.position = place(Spot.box(cam, glyph), man, label.size, view, Tuning.f("name_label.foe_gap_frac") * view.y)
 	label.modulate.a = clampf((life - age) / maxf(0.01, Tuning.f("name_label.fade_s")), 0.0, 1.0)
-
-
-static func _box(cam: Camera3D, points: Array[Vector3]) -> Rect2:
-	var out := Rect2(cam.unproject_position(points[0]), Vector2.ZERO)
-	for p in points:
-		out = out.expand(cam.unproject_position(p))
-	return out
 
 
 ## Where a name of `size` goes: level with the glyph's lower edge, on the side of it that is away from the foe, clear of
