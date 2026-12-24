@@ -113,18 +113,24 @@ func test_solve_with_real_wand() -> void:
 		return
 	# Keep a fixed shooting lane. Seed screens have separate cover tests.
 	a.next_attack = INF
-	await _cast(d, "C", m.anchors[0].global_position + Vector3.RIGHT * 0.85)
-	t.eq(m.stage, 1, "telekinesis lifts a real arena anchor")
-	await _cast(d, "square", a.part_target("heart"))
-	t.eq(m.stage, 2, "earth breaks the jar")
-	await _cast(d, "M", a.part_target("heart"))
-	t.check(a.alive and m.heart_hits == 1, "first bolt reaches the exposed heart")
-	await _cast(d, "C", m.anchors[0].global_position + Vector3.RIGHT * 0.85)
-	t.eq(m.stage, 1, "second opening")
-	await _cast(d, "square", a.part_target("heart"))
-	t.eq(m.stage, 2, "second shatter")
-	await _cast(d, "M", a.part_target("heart"))
-	t.check(d.finished and d.victory, "second hit completes the trial")
+	# A root torn once is dead: each opening needs another, from its own side of the tree.
+	for n in 3:
+		var root: Area3D = m.anchors[n]
+		var way: Vector3 = (root.global_position - m.crown).slide(Vector3.UP).normalized()
+		if n > 0:
+			d.wizard.f.teleport(Vector3(m.crown.x, d.player().y, m.crown.z) + way * 6.6)
+			await get_tree().create_timer(0.3).timeout
+		await _cast(d, "C", root.global_position - way * 0.85)
+		t.eq(m.stage, 1, "telekinesis lifts a real arena anchor (%d)" % n)
+		# Round to where the jar hangs.
+		var side: Vector3 = (a.part_target("glass_pot") - m.crown).slide(Vector3.UP).normalized()
+		d.wizard.f.teleport(Vector3(m.crown.x, d.player().y, m.crown.z) + side * 6.0)
+		await get_tree().create_timer(0.3).timeout
+		await _cast(d, "square", a.part_target("heart"))
+		t.eq(m.stage, 2, "earth breaks the jar (%d)" % n)
+		await _cast(d, "M", a.part_target("heart"))
+		t.eq(m.heart_hits, n + 1, "a bolt reaches the exposed heart (%d)" % n)
+	t.check(d.finished and d.victory, "the third hit completes the trial")
 	await _close(d)
 
 

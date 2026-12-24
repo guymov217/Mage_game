@@ -197,6 +197,9 @@ func step(dt: float) -> void:
 static func post_visual(c: Creature, dt: float) -> void:
 	if c.anim != null:
 		c.anim.step(dt)
+	if c.memory.has("life"):
+		c.memory.life.step(dt)      # (what it does between its blows: boss_life.gd)
+		c.memory.life.pose(c.visual)
 	var off := Vector3.ZERO
 	var sq := 0.0
 	var way := Vector3.UP

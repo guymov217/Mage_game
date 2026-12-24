@@ -414,7 +414,9 @@ func _travel(s: Dictionary, dt: float) -> bool:
 		if s.get("fx") != null and is_instance_valid(s.fx):
 			s.fx.spent()
 		return true
-	var hit := _sweep(start, step, s.radius, s.exclude, enemy)
+	# A dash carries him through an aimed shot, as in a duel (defense.dodge_iframes_s).
+	var skip: Array = s.exclude + _parts(director.wizard.f) if enemy and DuelDodge.passing(director.wizard.f) else s.exclude
+	var hit := _sweep(start, step, s.radius, skip, enemy)
 	if hit.is_empty():
 		s.pos = start + step
 		return false

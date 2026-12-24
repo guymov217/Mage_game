@@ -312,7 +312,7 @@ Nine moves in three phases. Its body hits (bough sweep, bough slam, root stab, r
 - **Puzzle (Guy's decision, kept):** DESIGN: 'its heart hangs in a glass pot: levitate a root out, break the glass, hit the heart'. Kept and made physical: the glass heals while all roots drink; a root torn out of its anchor stops the sap 8 s (levitation, telekinesis, or an air Burst's updraft: chapter 2 can solve it); earth, ice or sound break the glass in that window; any spell on the bare heart is a solving hit
 - **Guarded parts:** glass, heart and the jar bough are guarded while the puzzle is not at their step (a wrong answer chips 30% of the blow, never below 75% of the part, as on beasts/chapter1)
 - **Wear (players vs bots):** three cracks open at once break even healing glass (four wizards hitting together); cutting all six roots un-anchors it: it topples by physics, the jar smashes, the heart is bare on the floor for 6 s and any hit counts; burning the bare heart 3 s counts as a solving hit
-- **heart_hits by tier (trials / easy / normal / hard):** 1 / 2 / 2 / 3
+- **heart_hits by tier (trials / easy / normal / hard):** 1 / 2 / 3 / 3
 - **Guard (shared rule):** a wrong answer chips 0.3 of the blow, never below 0.75 of the part. glass, heart and jar bough while the puzzle is not at their step; roots, boughs and canopy are never guarded
 - **Wear threshold reachable under the guard:** all six roots cut (the topple) at 1; roots are never guarded, and the three-crack break counts open cracks, not glass cells, so neither path meets the 75% floor
 - **Enrage:** after the second solving hit (or 240 s): Bloom - every blossom opens, seed lobs come in pairs, up to 5 screens, cooldowns x0.85; telegraphs unchanged
@@ -467,7 +467,7 @@ Anchored and patient: it reshapes the room around its heart and punishes standin
 | test_pot_heart (gate, to build) | `test_glass_heals_while_drinking` | with all six roots seated a crack seals in 1.2 s +-0.1; with one root torn no crack seals for 8 s |
 | test_pot_heart | `test_seed_blocks_line` | the seed lands within 0.3 m of the line from the target to the jar, at least 1.8 m from any wizard; the grown screen stops a Bolt aimed at the jar |
 | test_pot_heart | `test_bough_sweep_contact` | the bough's collider meets the wizard and gives his centre of mass 2.5-3.5 m/s (knockdown); a wizard at 4.5 m is untouched |
-| test_pot_heart | `test_heart_hits_by_tier` | normal: two solving hits on the bare heart end the fight; between them the glass regrows in 10 s; trials: one |
+| test_pot_heart | `test_heart_hits_by_tier` | normal: three solving hits on the bare heart end the fight; between them the glass regrows in 10 s; trials: one |
 | test_pot_heart | `test_wear_topple` | cutting all six roots releases the anchor; the trunk tilts past 60 degrees within 3 s by physics and the jar breaks |
 | test_pot_heart | `test_telegraph_floor` | on hard every attack's windup state lasts >= 0.3 s from its first frame to the active frame |
 | test_pot_heart | `test_deterministic` | two runs with the same room seed give the same attack sequence and seed spots |

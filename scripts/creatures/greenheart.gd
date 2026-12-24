@@ -4,6 +4,10 @@ extends RefCounted
 const TABLE := "res://data/creatures/bestiary/pot_heart.json"
 const Pod := preload("res://scripts/creatures/pot_seed.gd")
 const Spark := preload("res://scripts/creatures/pot_spark.gd")
+const Ground := preload("res://scripts/creatures/boss_ground.gd")
+const Life := preload("res://scripts/creatures/boss_life.gd")
+const Beats := preload("res://scripts/creatures/boss_beats.gd")
+const JAR_YAW := 1.36 # the jar hangs this far to the side of its face (the model)
 const ROOTS := 6 # body.arena_roots_x6
 const SEGMENTS := 3 # body.arena_roots_x6
 const LIFT := 1.2 # attacks.root_stab.read
@@ -35,10 +39,12 @@ static func enter(a: Creature) -> void:
 	var m := a.memory
 	# The campaign uses the normal two-hit puzzle with the trials move set.
 	m.merge({"anchors": [], "lifted": -1, "thirst_until": 0.0, "regrow_until": 0.0,
-		"heart_hits": 0, "heart_goal": int(_data.boss.heart_hits[2]), "frost_until": 0.0,
+		"heart_hits": 0, "heart_goal": int(_data.boss.heart_hits[3 if a.director.difficulty == "hard" else 2]), "frost_until": 0.0,
 		"healing_until": 0.0, "drag_until": 0.0, "snare": false, "runners": [],
 		"crown": Vector3(a.home.x, 0, a.home.z), "reel_until": 0.0,
 		"phase_move": "", "wave_end": 0.0, "wave_limit": 0.0})
+	m.merge({"guard":"", "guard_at":INF, "facing":a.torso.global_rotation.y, "spent":[]})
+	Beats.start(a)
 	for i in ROOTS:
 		_anchor(a, i)
 
@@ -116,6 +122,8 @@ static func _anchor(a: Creature, i: int) -> void:
 
 
 static func cleanup(a: Creature) -> void:
+	if a.memory.has("ground") and is_instance_valid(a.memory.ground):
+		a.memory.ground.cancel()
 	_clear_tell(a)
 	if is_instance_valid(a.memory.get("spark_art")):
 		a.memory.spark_art.queue_free()
@@ -229,8 +237,14 @@ static func _lift(a: Creature, slot: int) -> void:
 	var m := a.memory
 	if m.stage != 0:
 		return
+	if slot in m.spent:
+		# A root that has been torn out once is dead wood: it stirs and stays where it is.
+		a.director.flash(m.anchors[slot].global_position, BARK, 0.4)
+		return
 	m.stage = 1
 	m.lifted = slot
+	m.guard_at = a.age + float(Ground.cfg("pot_heart").guard.first_s)
+	m.beat_at = maxf(float(m.beat_at), a.age + float(Ground.cfg("pot_heart").open_rest_s))
 	m.thirst_until = a.age + float(_data.mechanic.thirst_s)
 	m.healing_until = 0.0
 	a.director.flash(m.anchors[slot].global_position, LEAF, 0.65)
@@ -272,6 +286,7 @@ static func hit(a: Creature, school: String, form: String, at: Vector3, payload:
 			var root: Area3D = m.anchors[m.lifted]
 			_set_lift(root, 0.0)
 			root.get_meta("shoots").visible = false
+			_wither(a, m.lifted)
 		m.lifted = -1
 		m.thirst_until = 0.0
 		m.stage = 0
@@ -299,6 +314,7 @@ static func hit(a: Creature, school: String, form: String, at: Vector3, payload:
 		m.frost_until = 0.0
 		m.regrow_until = m.thirst_until + float(_data.mechanic.glass_regrow_s)
 		_glass(a).visible = false
+		m.guard_at = maxf(a.age + float(Ground.cfg("pot_heart").guard.bare_s), float(m.guard_at) if m.guard == "turn" else 0.0)
 		d.flash(at, GLASS, 0.95)
 	elif "ice" in types and m.stage == 1:
 		m.frost_until = a.age + float(_data.schools.ice.freeze_s)
@@ -319,8 +335,99 @@ static func _set_lift(root: Area3D, raised: float) -> void:
 	shaft.position = Vector3(0, raised * 0.5, -length + cos(shaft.rotation.x) * length * 0.5)
 
 
+static func _wither(a: Creature, slot: int) -> void:
+	var m := a.memory
+	if slot in m.spent:
+		return
+	m.spent.append(slot)
+	var root: Area3D = m.anchors[slot]
+	var shaft: CollisionShape3D = root.get_meta("shaft")
+	for part in root.find_children("*","MeshInstance3D",true,false):
+		var paint := (part as MeshInstance3D).mesh.surface_get_material(0) as StandardMaterial3D
+		paint.emission_enabled = false
+		paint.albedo_color = Color("5b5450").darkened(0.25)
+	if shaft.get_child_count() > 0:
+		(shaft.get_child(0) as Node3D).scale = Vector3(1.0,0.45,1.0)
+
+
+## Which way its face must look for the jar to hang behind the trunk, seen from `eye`.
+static func _hiding_yaw(a: Creature, eye: Vector3) -> float:
+	var away := _floor_point(a.memory.crown)-_floor_point(eye)
+	# Behind the trunk and a little to one side: the shorter way round is the way he went.
+	var yaw := atan2(away.x,away.z)-JAR_YAW
+	var off := PI-float(Ground.cfg("pot_heart").guard.hide_rad)
+	return yaw+off*(1.0 if angle_difference(yaw,a.memory.facing) > 0.0 else -1.0)
+
+
+## It looks at him while all its roots drink. Once a root is torn it turns its heart behind its trunk, away from where he
+## stands, and holds it there for a while: he has to go round it. It turns again only when that while is over.
+static func turn(a: Creature, dt: float) -> void:
+	var m := a.memory
+	var g: Dictionary = Ground.cfg("pot_heart").guard
+	var life = Life.of(a)
+	m.facing = a.torso.global_rotation.y
+	if m.stage == 0 or a.age < float(m.reel_until):
+		m.guard = ""
+		var to: Vector3 = a.director.player()-a.pos()
+		var left := angle_difference(m.facing,atan2(to.x,to.z))
+		_spin_to(a,m.facing+clampf(left,-float(g.face_rps)*dt,float(g.face_rps)*dt),dt)
+		return
+	match String(m.guard):
+		"":
+			_spin_to(a,m.facing,dt)
+			if a.age >= float(m.guard_at) and is_finite(a.next_attack):
+				m.guard = "tell"
+				m.guard_from = a.age
+				life.now("turning",float(g.tell_s)+float(g.turn_s))
+				a.director.cue(a,"windup")
+				_sound(a,"world.column_groan")
+				var goal := _hiding_yaw(a,a.director.player())
+				m.guard_sign = signf(angle_difference(m.facing,goal))
+		"tell":
+			# The trunk winds up the other way first, creaking.
+			life.push.y = 0.0
+			life.lean.y = lerpf(life.lean.y,-float(m.guard_sign)*float(g.coil_rad),1.0-exp(-dt*9.0))
+			_spin_to(a,m.facing,dt)
+			if a.age-float(m.guard_from) >= float(g.tell_s):
+				m.guard = "turn"
+				m.guard_from = a.age
+				m.guard_yaw = m.facing
+				m.guard_goal = m.facing+angle_difference(m.facing,_hiding_yaw(a,a.director.player()))
+				_sound(a,"world.column_crack")
+		"turn":
+			var u := clampf((a.age-float(m.guard_from))/float(g.turn_s),0.0,1.0)
+			var e := u*u*(3.0-2.0*u)
+			_spin_to(a,lerpf(m.guard_yaw,m.guard_goal,e),dt)
+			if u >= 1.0:
+				m.guard = ""
+				m.guard_at = a.age+float(g.hold_s)
+				life.rate.y += float(m.guard_sign)*1.6
+
+
+static func _spin_to(a: Creature, yaw: float, dt: float) -> void:
+	a.face(a.pos()+Vector3(sin(yaw),0.0,cos(yaw)),dt)
+
+
+static func _sound(a: Creature, ev: String) -> void:
+	if SoundDirector.current != null:
+		SoundDirector.current.play(ev,a.pos())
+
+
+## The ground's part of the fight. Between the tree's own blows (seeds, snares, thorns) its roots strike where he stands;
+## never while it holds him, and never two floors at once except round the turning arms, which leave a way of their own.
+static func pressure(a: Creature) -> void:
+	var m := a.memory
+	if m.drag_until > a.age or m.snare or a.age < float(m.reel_until) or shocked(a) or m.guard in ["tell","turn"]:
+		return
+	var open: bool = m.stage > 0
+	if open:
+		Ground.of(a).end("root_arms")   # (the sweeping roots go slack with the one he tore out)
+	Beats.press(a,int(m.heart_hits),open,Ground.cfg("pot_heart").open_skip if open else [],Vector3(m.crown.x,0.0,m.crown.z))
+
+
 static func tick(a: Creature, dt: float) -> void:
 	_update_move(a)
+	pressure(a)
 	var m := a.memory
 	var d = a.director
 	if m.has("pod"):
@@ -494,6 +601,7 @@ static func _reel(a: Creature) -> void:
 	_end_snare(a)
 	a.telegraph = 0.0
 	m.reel_until = a.age + float(_data.knock.down_s) + float(_data.knock.getup_s)
+	Life.of(a).now("reel", float(m.reel_until)-a.age)
 	if is_finite(a.next_attack):
 		a.next_attack = m.reel_until
 	m.phase_turn = 0
@@ -635,20 +743,8 @@ static func _heave(a: Creature) -> void:
 	if feet.distance_to(point) >= radius or not _obstruction(a, base, feet).is_empty():
 		return
 	var blow := float(_data.attacks.root_heave.push.J_Ns) * float(_data.ai.tiers.trials.damage_k)
-	if d.warded() and base.direction_to(d.player()).dot(d.aim()) < 0.0:
-		d.strike_at(base, "nature", blow / float(d._balance.enemy_impulse))
-		return
-	var hit := HitEvent.new()
-	hit.kind = "blunt"
-	hit.school = "nature"
-	hit.point = point
-	hit.normal = Vector3.DOWN
-	hit.radius_m = radius
-	hit.mass_kg = 1.0
-	hit.velocity = Vector3.UP * blow
-	hit.time = d.clock
-	hit.can_sever = false
-	d.yard.hits.push_area(hit, d.wizard.f)
+	# The wave meets his trunk and throws him. It never takes the legs he needs to answer it.
+	d.strike_at(d.player()-(base.direction_to(feet)*0.7+Vector3.UP*0.5).normalized()*1.1, "nature", blow / float(d._balance.enemy_impulse))
 	d.flash(point, LEAF, 0.55)
 
 

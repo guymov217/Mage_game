@@ -126,6 +126,7 @@ static func open(parent: Node, index: int, headless: bool, mixed_chapter := fals
 	d.caster.refused.connect(d._refused)
 	d.caster.symbols = GlyphBank.launch_symbols() + GlyphBank.academy_symbols()
 	c.add_child(d)
+	DuelDodge.attach(d.wizard, c.caster)   # (Shift dashes and Space jumps in the academy's rooms as in a duel)
 	if not headless:
 		if chapter == 1:
 			(c as LibraryDuel).hall.light_duelists(c.wizards)

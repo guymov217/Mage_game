@@ -4,6 +4,7 @@ extends Fighter
 ## attacks. A body always stays in Jolt, including while hovering or refolding.
 const Rig := preload("res://scripts/creatures/creature_rig.gd")
 const Art := preload("res://scripts/creatures/creature_visual.gd")
+const BossDeath := preload("res://scripts/creatures/boss_death.gd")
 const CATALOG := "res://art/creatures/catalog.json"
 
 # Solver and local debris limits (data/creatures/body.json). World distances in metres, impulses in N s.
@@ -868,6 +869,8 @@ func collapse() -> void:
 			else:
 				part.apply_central_impulse((spread + Vector3.UP * 0.4) * part.mass)
 				part.angular_velocity += Vector3(0.35, -0.7, 0.6) * (1 + parts.find(part) % 3)
+	if BossDeath.has(self):
+		memory.fall = BossDeath.new(self)   # (a boss gives way in a manner of its own: boss_death.gd)
 	_sync_remains()
 	died.emit(self, "creature")
 
@@ -895,6 +898,9 @@ func _sync_remains() -> void:
 			continue
 		var part: Core = bodies[primary]
 		var mesh: MeshInstance3D = visual._parts[i]
+		if memory.has("fall") and memory.fall.held.has(section):
+			mesh.global_transform = memory.fall.held[section]
+			continue
 		var frame := part.global_transform.scaled_local(Vector3.ONE * part.part_scale)
 		mesh.global_transform = frame.translated_local(visual._rest[i] - centers[primary])
 
@@ -902,6 +908,8 @@ func _sync_remains() -> void:
 func _physics_process(dt: float) -> void:
 	if _collapsed:
 		death_age += dt
+		if memory.has("fall"):
+			memory.fall.step(dt)
 		_sync_remains()
 		return
 	if still:

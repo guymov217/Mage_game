@@ -1,0 +1,164 @@
+extends "res://tests/campaign_hand.gd"
+## A boss of the story played by the scripted hand with real key and mouse events, and measured (docs/bestiary/living_bosses.md).
+##   BOSS      which boss (one id, or several with commas), default pot_heart
+##   PLAYER    still: he draws every answer the boss asks for and never takes a step
+##             moves: the same hand on a body that walks and dashes, with a man's reaction time
+##             idle: he neither draws nor steps (what the boss does by itself)
+##   SECONDS   when to give up, default 100
+##   FILM      1: draw every frame (for --write-movie), and stay AFTER seconds past the end
+## Run: --headless --single-threaded-scene --path . --fixed-fps 120 -- --probe living_bosses
+const Course := preload("res://scripts/ordan/hub/academy_course.gd")
+const Early := preload("res://tests/campaign_input_early.gd")
+const Late := preload("res://tests/campaign_input_late.gd")
+const Legs := preload("res://tests/living_legs.gd")
+const BEAT := {"pot_heart":6,"devouring_cloud":10,"open_tome":15,"ink_whale":20,"moth_mother":24,"mirror_double":29,"forgotten_lecturer":33}
+const REST_MPS := 0.2   # (slower than this, with no attack under way, a boss does nothing)
+var legs := Legs.new()
+var _seen := {}
+
+
+func env(key: String, fallback: String) -> String:
+	var v := OS.get_environment(key)
+	return fallback if v.is_empty() else v
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	get_viewport().scaling_3d_scale = float(env("SCALE_3D","1"))
+	for id in env("BOSS","pot_heart").split(","):
+		await play(id,env("PLAYER","still"),float(env("SECONDS","100")))
+	get_tree().quit()
+
+
+func play(id: String, how: String, limit: float) -> Dictionary:
+	var beat: int = BEAT[id]
+	var chapter := Course.STARTS.bsearch(beat,false)-1
+	Save.set_value(Course.BOOK[chapter],beat-int(Course.STARTS[chapter]))
+	var course := Course.new()
+	add_child(course)
+	course.start(DisplayServer.get_name()=="headless",false,-1,Course.PATHS[chapter])
+	var d := course.trial
+	current_beat = beat
+	casts = 0
+	attach(d)
+	d.yard.caster.capture_mouse = false
+	stopped = false
+	_seen = {"t":0.0,"idle":0.0,"worst":0.0,"gap":0.0,"moves":0,"was":"","walked":0.0,"stood":0.0,"stood_worst":0.0,
+		"stood_now":0.0,"at":d.player(),"boss_at":Vector3.ZERO,"kinds":{},"why":{},"limit":limit}
+	legs.begin(self,d,how=="moves")
+	await read_opening(d)
+	_watch(d)
+	Legs.Ground.of(d.active[0]).struck.connect(func(h: Dictionary, landed: bool) -> void:
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		if is_instance_valid(d):
+			print("LIVING_BLOW ",h.name," landed ",landed," at ",snappedf(d.clock,0.1)," vigour ",snappedf(vigour(d.wizard.f),0.01)," blood ",roundi(d.wizard.f.blood)," torso ",roundi(d.wizard.f.torso.hp)," state ",d.wizard.f.state))
+	var early := Early.new()
+	var late := Late.new()
+	var n := 0
+	while not stopped and not d.finished:
+		if how=="idle" or d.active.is_empty():
+			await _rest(d,0.2)
+			continue
+		if legs.busy():
+			await _rest(d,0.02)
+			continue
+		var plan: Dictionary = legs.plan(d) if how=="moves" else {}
+		if plan.is_empty():
+			plan = early.next(beat,d,n,d.clock) if beat<16 else late.next(beat,d,n,d.clock)
+		if how=="still":
+			# He answers from where he stands: whatever step the plan asked for is not taken.
+			plan.erase("move")
+			if plan.has("toward"):
+				plan = {"wait":0.12}
+		elif legs.on and (plan.has("move") or plan.has("toward")):
+			plan = {"wait":0.08}
+		if plan.has("error"):
+			break
+		await act(d,plan)
+		n += 1
+	var f := d.wizard.f
+	var s := _seen
+	var out := {"boss":id,"player":how,"end":"won" if d.finished and d.victory else ("lost" if d.finished else "timeout"),
+		"t":snappedf(s.t,0.1),"casts":casts,"hits":d.tally.hits,"blood":snappedf(f.blood,1),"body":snappedf(vigour(f),0.01),
+		"idle":"%d%%" % roundi(100.0*s.idle/maxf(s.t,0.1)),"idle_longest":snappedf(s.worst,0.1),
+		"moves_per_10s":snappedf(10.0*s.moves/maxf(s.t,0.1),0.1),"kinds":s.kinds,"why":s.why,
+		"walk_per_10s":snappedf(10.0*s.walked/maxf(s.t,0.1),0.1),"stood":"%d%%" % roundi(100.0*s.stood/maxf(s.t,0.1)),
+		"stood_longest":snappedf(s.stood_worst,0.1),"dashes":legs.dashes,"no_way":legs.no_way,"worst_need":snappedf(legs.worst_need,0.01)}
+	print("LIVING ",JSON.stringify(out))
+	if env("FILM","") != "" and d.finished:
+		await get_tree().create_timer(float(env("AFTER","6")),true,false,true).timeout
+	stopped = true
+	legs.end()
+	release_controls()
+	course.queue_free()
+	for i in 4:
+		await get_tree().process_frame
+	return out
+
+
+## His legs belong to `legs` while they move: the plan's own steps (and the stop after each) are not theirs.
+func _move(axis: Vector2) -> void:
+	if not legs.on:
+		super(axis)
+
+
+func stride(axis: Vector2) -> void:
+	super._move(axis)
+
+
+## How whole he is, 0..1: his blood and the worst of his trunk and head.
+static func vigour(f: Fighter) -> float:
+	return 0.0 if not f.alive else clampf(minf(f.blood/100.0,minf(f.torso.hp,f.head.hp)/100.0),0.0,1.0)
+
+
+static func attack(a: Creature) -> String:
+	if a.moves != null and a.moves.busy():
+		return String(a.moves.cur.id)
+	for key in ["move","phase_move","storm_move"]:
+		if String(a.memory.get(key,"")) != "":
+			return String(a.memory[key])
+	return "blow" if a.telegraph > 0.0 else ""
+
+
+func _watch(d: CreatureDirector) -> void:
+	var s := _seen
+	var dt := 1.0/Engine.physics_ticks_per_second
+	while not stopped and is_instance_valid(d) and not d.finished:
+		await get_tree().physics_frame
+		if stopped or not is_instance_valid(d) or d.finished or d.active.is_empty():
+			break
+		if d.guide.calm() or not d.active[0].alive:
+			continue
+		s.t += dt
+		if s.t > s.limit:
+			stopped = true
+			break
+		var a: Creature = d.active[0]
+		var what := attack(a)
+		var life = a.memory.get("life")
+		if life != null:
+			what = life.doing()
+		if what != "" and what != s.was:
+			s.moves += 1
+			s.kinds[what] = int(s.kinds.get(what,0))+1
+		s.was = what
+		var v := a.pos().distance_to(s.boss_at)/dt
+		s.boss_at = a.pos()
+		if what == "" and v < REST_MPS:
+			s.idle += dt
+			var why := "fallen" if Legs.Ground.fallen(d) else ("room" if d.challenge and d.challenge.phase in ["tell","fire"] else ("rest" if a.age < float(a.memory.get("beat_at",0.0)) else ("stagger" if a.stagger > 0.0 else "other")))
+			s.why[why] = snappedf(float(s.why.get(why,0.0))+dt,0.001)
+			s.gap += dt
+			s.worst = maxf(s.worst,s.gap)
+		else:
+			s.gap = 0.0
+		var step: float = ((d.player()-s.at) as Vector3).slide(Vector3.UP).length()
+		s.at = d.player()
+		if step/dt > 0.5:
+			s.walked += step
+			s.stood_now = 0.0
+		else:
+			s.stood += dt
+			s.stood_now += dt
+			s.stood_worst = maxf(s.stood_worst,s.stood_now)
