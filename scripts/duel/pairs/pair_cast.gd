@@ -1,0 +1,190 @@
+extends Node3D
+## One paid cast of a unique pair. The form chooses where the matter starts; the pair chooses what the matter does.
+## Subclasses define a method per form (bolt, burst, beam, wall, nova, rune, raise, imbue) and answer the counters
+## (water, flame, blade). Every blow goes through HitQueue, every hold through RuneTrap.claim_control.
+const Growth := preload("res://scripts/duel/pairs/growth.gd")
+const Grip := preload("res://scripts/duel/pairs/grip.gd")
+const Carrier := preload("res://scripts/duel/pairs/carrier.gd")
+const Rules := preload("res://scripts/duel/party_rules.gd")
+const UP := Vector3.UP
+const MASK := VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE
+
+var home: Node                       # UniquePairs
+var ev: CastEvent
+var spec: SpellSpec
+var source: Fighter
+var court: Courtyard
+var duel: DuelMatch
+var cfg: Dictionary
+var budget := 0.0                    # N s of the whole cast, the lab's own cap
+var share := {}                      # school -> power
+var cast_id := 0
+var rng: RandomNumberGenerator
+var age := 0.0
+var lasting := false                 # counts toward combo.max_zones_per_player
+var retired := false
+var told := {}                       # what happened, for tests and the bot
+var blocked := {}                    # fighters whose Ward took this cast
+var struck := {}
+
+
+func start() -> void:
+	call(spec.form)
+
+
+func water(_at: Vector3, _r: float) -> void: pass
+func flame(_at: Vector3, _r: float) -> void: pass
+func blade(_a: Vector3, _b: Vector3, _r: float) -> void: pass
+func arcane(_at: Vector3, _r: float) -> void: pass
+func shade(_at: Vector3, _r: float) -> void: pass
+func hazard(_at: Vector3) -> Vector3: return Vector3.INF   # where a bot standing at `at` would be hurt
+func burning_roots() -> Growth: return null   # wood that can pass fire to, or take it from, another cast's wood
+func retire() -> void: retired = true
+func over() -> bool: return true
+func step(_dt: float) -> void: pass
+
+
+func _physics_process(dt: float) -> void:
+	age += dt
+	if not home.live():
+		queue_free()
+		return
+	step(dt)
+	if over() or (retired and age > float(cfg.get("life_s", 12.0)) + spec.duration_s):
+		queue_free()
+
+
+func note(event: String, value: Variant = true) -> void:
+	told[event] = value
+	home.said.emit(self, event)
+
+
+func cue(id: String, at: Vector3) -> void:
+	home.play(id, at, cast_id + told.size())
+
+
+func by_size(key: String) -> float:
+	return float((cfg[key] as Array)[clampi(spec.size_class, 0, 2)])
+
+
+func foe() -> Fighter:
+	for f: Fighter in SolidPieces.fighters():
+		if f != source and home.can_hit(f):
+			return f
+	return null
+
+
+func others() -> Array:
+	return SolidPieces.fighters().filter(func(f): return f != source and home.can_hit(f))
+
+
+func flat_aim() -> Vector3:
+	var d := ev.aim_dir.slide(UP)
+	return d.normalized() if d.length() > 0.01 else Vector3(sin(ev.caster.face_yaw), 0, cos(ev.caster.face_yaw))
+
+
+func sees(a: Vector3, b: Vector3) -> bool:
+	if a.distance_squared_to(b) < 0.0001:
+		return true
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, MASK)).is_empty()
+
+
+func ground(at: Vector3, reach := 3.0) -> Vector3:
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + UP * 0.25, at - UP * reach, MASK))
+	return hit.position if not hit.is_empty() and (hit.normal as Vector3).y > 0.5 else Vector3.INF
+
+
+func feet_point() -> Vector3:
+	var at := ground(source.torso.global_position)
+	return at if at.is_finite() else Vector3(source.torso.global_position.x, 0.0, source.torso.global_position.z)
+
+
+## Whether his raised Ward takes something of this cast coming along `way`. The pane pays once per cast.
+func warded(f: Fighter, way: Vector3, at: Vector3, school: String) -> bool:
+	if blocked.has(f.get_instance_id()):
+		return true
+	if not DuelWard.covers(f, way):
+		return false
+	blocked[f.get_instance_id()] = true
+	DuelWard.take(f, float(Tuning.arr("defense.ward_bolt_damage")[0]) * clampf(spec.power, 0.0, 1.5), at, school)
+	Knockback.push_only(f, budget * Tuning.f("defense.ward_push"), way, at, school, true)
+	note("ward")
+	return true
+
+
+func strike(f: Fighter, part: VoxelPart, at: Vector3, way: Vector3, J: float, school: String, kind := "blunt", heat := 0.0) -> HitEvent:
+	if J <= 0.0 or not is_instance_valid(HitQueue.current) or not is_instance_valid(part):
+		return null
+	var h := HitEvent.new()
+	h.caster_id = source.slot if is_instance_valid(source) else -1
+	h.spell_name = spec.name
+	h.school = school
+	h.kind = kind
+	h.heat = heat
+	h.point = at
+	h.normal = -way
+	h.velocity = way.normalized() * float(cfg.strike_mps)
+	h.mass_kg = J / float(cfg.strike_mps)
+	h.can_sever = false
+	h.set_meta("no_auto_ignite", true)
+	HitQueue.current.push(h, f, part, J, at, cast_id, way)
+	struck[f.get_instance_id()] = true
+	return h
+
+
+func hold(f: Fighter, at: Vector3, seconds: float, look := {}) -> Grip:
+	if not is_instance_valid(f) or not f.alive or f.state != "stand" or Knockback.guarded(f) or not RuneTrap.claim_control(f, seconds):
+		return null
+	var g := Grip.new()
+	g.setup(self, f, at, seconds, look)
+	add_child(g)
+	return g
+
+
+## A swept body with the pair's own look. It keeps the ordinary contact law: Ward, cover, clashes and knockback.
+func throw_body(school: String, J: float, hit: Callable, look: Callable, from := Vector3.INF, dir := Vector3.INF, mps := -1.0) -> SolidPieces.Piece:
+	var a: Vector3 = from if from.is_finite() else ev.tip
+	var d: Vector3 = dir if dir.is_finite() else ev.aim_dir
+	var p := SpellPhysics.bolt({"cast": cast_id, "school": school, "from": a, "to": a + d.normalized(), "size": spec.size_class,
+		"charge": spec.charge, "caster": source, "draw": false, "speed": mps if mps > 0.0 else spec.speed_mps, "J": J, "on_contact": hit})
+	if p != null:
+		p.heat = 0.0
+		p.wet = 0.0
+		p.charge = 0.0
+		p.set_meta(&"school_trial", true)
+		p.set_meta(&"unique_pair", self)
+		if DisplayServer.get_name() != "headless":
+			var c := Carrier.new()
+			c.piece = p
+			c.paint = look
+			add_child(c)
+	return p
+
+
+## PULL. Draws what an End holds along `way` with no lift and no teleport, never faster than `cap`. His feet follow the
+## speed the impulse has already made (SchoolTether._pull's rule), so a hauled man slides; he is not carried.
+func haul(end: RefCounted, way: Vector3, impulse: float, cap: float) -> void:
+	if impulse <= 0.0 or way.length() < 0.05:
+		return
+	var dt := get_physics_process_delta_time()
+	var d := way.normalized()
+	if end.fighter == null:
+		var body := end.host as RigidBody3D
+		if body != null and not body.freeze:
+			body.sleeping = false
+			body.apply_central_impulse(d * minf(impulse, body.mass * maxf(0.0, cap - body.linear_velocity.dot(d))))
+		return
+	var f: Fighter = end.fighter
+	var along := f.torso.linear_velocity.dot(d)
+	var dv := minf(impulse / maxf(0.1, Knockback.body_mass(f)), maxf(0.0, cap - along))
+	if f.last_move.is_zero_approx() and f.on_ground and f.reel_t <= dt + 0.00001:
+		var carried := clampf(along, 0.0, cap)
+		f.reel_v = d * carried
+		f.reel_s = dt
+		f.reel_t = 2.0 * dt
+		for foot: Variant in f.feet.values():
+			if foot != null and not foot.swing:
+				foot.anchor += d * (carried * dt)
+	for part: VoxelPart in f.parts:
+		if is_instance_valid(part) and not part.severed and not part.missing and not part.freeze:
+			part.apply_central_impulse(d * dv * part.mass)

@@ -1,6 +1,7 @@
 extends Node
 
 const Picker := preload("res://scripts/duel/school_picker.gd")
+const Pairs := preload("res://scripts/duel/pairs/unique_pairs.gd")
 const Charge := preload("res://scripts/duel/school_charge.gd")
 const Kit := preload("res://tests/duel_c_kit.gd")
 
@@ -180,7 +181,11 @@ func test_every_canonical_solo_and_ordered_pair_reads_as_shown() -> void:
 				var available := [first] if count == 1 or last == first else expected
 				picker._choices = expected
 				var regular: bool = first in normal and (count == 1 or last in normal)
-				t.eq(picker._forms(), forms if regular else ["bolt", "rune", "raise"], "allowed forms for " + str(expected))
+				var opened: Array = ["bolt", "rune", "raise"]
+				for form: String in Pairs.forms_of(expected):   # (a pair with its own mechanic opens the endings it was designed for)
+					if form not in opened and form != "tether":
+						opened.append(form)
+				t.eq(picker._forms(), forms if regular else opened, "allowed forms for " + str(expected))
 				pen.direction = Picker.flick(expected[-1])
 				var stroke := pen.draw({"symbols": expected, "ending": "bolt", "noise": 0.0,
 					"size": 0.23, "speed": 1.2, "comma_s": 0.55, "events": true})

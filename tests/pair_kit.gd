@@ -1,0 +1,95 @@
+extends "res://tests/duel_a_kit.gd"
+## Shared by the unique-pair suites and films: an offline School Lab, a pair DRAWN with the wand hand, one manual fire.
+const Kit := preload("res://tests/duel_c_kit.gd")
+const Guide := preload("res://tests/test_school_picker.gd")
+const Picker := preload("res://scripts/duel/school_picker.gd")
+const Pairs := preload("res://scripts/duel/pairs/unique_pairs.gd")
+const HZ := 120
+const UP := Vector3.UP
+
+
+func lab_match(symbols: Array, o := {}) -> DuelMatch:
+	var opts := {"mode": "bot", "party": true, "school_lab": true, "school_symbols": symbols, "arena": "courtyard",
+		"players": 2, "round_s": 90.0, "final_test_at_s": 80.0}
+	opts.merge(o, true)
+	var m := Kit.start(self, opts)
+	for ci: CasterInput in m.inputs:
+		ci.human = false
+		ci.frame_clock = true
+		ci.cam.frame_clock = true
+	await Kit.fight(self, m)
+	await Kit.steps(self, 30)
+	return m
+
+
+## The hook of an Imbue points at the caster where he stands on this screen.
+class HookPen extends StrokeSynth:
+	var body := Vector2.ZERO
+
+	func _tail(ending: String, glyph: PackedVector2Array, pen: Vector2, gbox: Rect2, st: Stroke, hand: int, noise: float) -> PackedVector2Array:
+		st.caster_screen = body
+		return super(ending, glyph, pen, gbox, st, hand, noise)
+
+
+## The clear lane beside the courtyard's fountain.
+func lane(m: DuelMatch, gap := 10.0) -> void:
+	for i in 2:
+		m.wizard(i).f.teleport(Vector3((i - 0.5) * gap, 0.0, 2.6), true)
+	await Kit.steps(self, 40)
+	aim_at(m, m.wizard(1).f.torso.global_position)
+	aim_at(m, m.wizard(0).f.torso.global_position, 1)
+	await Kit.steps(self, 4)
+
+
+func pairs_of(m: DuelMatch) -> Node:
+	return m.court.get_node_or_null(Pairs.NAME)
+
+
+func aim_at(m: DuelMatch, at: Vector3, slot := 0) -> void:
+	var cam: Variant = m.inputs[slot].cam
+	for i in 7:
+		var d: Vector3 = at - cam.global_position
+		cam.yaw = atan2(d.x, d.z)
+		cam.pitch = atan2(d.y, Vector2(d.x, d.z).length())
+		cam.place(0.0)
+	m.wizard(slot).face_yaw = cam.yaw
+
+
+func pair_stroke(m: DuelMatch, symbols: Array, ending: String, size := 0.23) -> Stroke:
+	var pen: StrokeSynth = StrokeSynth.new(12)
+	if ending == "bolt":
+		pen = Guide.GuidePen.new(12)
+		pen.direction = Picker.flick(symbols[-1])
+	var how := {"symbols": symbols, "ending": ending, "noise": 0.0, "size": size, "speed": 1.2, "comma_s": 0.55,
+		"events": true, "hz": HZ, "screen": get_viewport().get_visible_rect().size}
+	if ending != "imbue":
+		return pen.draw(how)
+	var hook := HookPen.new(12)
+	var cam: Camera3D = m.inputs[0].cam
+	hook.body = cam.unproject_position(m.wizard(0).f.torso.global_position)
+	var st := hook.draw(how)
+	return st
+
+
+## Draws, charges, aims at `at` and fires. Returns the live PairCast, or null when the drawing did not become one.
+func cast_pair(m: DuelMatch, symbols: Array, ending: String, at: Vector3, size := 0.23, wait := 6) -> Node:
+	var ci := m.court.caster
+	m.casters[0].pool.mana = Tuning.f("mana.max")
+	var before: Node = pairs_of(m).last if pairs_of(m) != null else null
+	aim_at(m, m.wizard(1).f.torso.global_position)
+	await draw(m.court, pair_stroke(m, symbols, ending, size), ci.wand_hand())
+	if ci.charged():
+		await Kit.steps(self, wait)
+		aim_at(m, at)
+		await tap(m.court, ci.wand_hand())
+	await Kit.steps(self, 1)
+	var u := pairs_of(m)
+	return u.last if u != null and u.last != before else null
+
+
+func until(n: int, done_fn: Callable) -> bool:
+	for i in n:
+		if done_fn.call():
+			return true
+		await Kit.steps(self, 1)
+	return bool(done_fn.call())

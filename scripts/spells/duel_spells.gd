@@ -163,6 +163,8 @@ func _play_cast(ev: CastEvent, copies: Array) -> SpellFx:
 		if b != null:
 			b.strike(ev.tip, -ev.aim_dir, "none")
 		return b
+	if court.has_node("UniquePairs") and court.get_node("UniquePairs").launch(ev):
+		return null   # (a pair that owns its whole spell: docs/tech/unique_pairs.md)
 	if s.form == "mark" and court.has_node("SchoolMarks"):
 		return court.get_node("SchoolMarks").launch(ev, copies)
 	if s.form == "tether" and court.has_node("SchoolTether"):
