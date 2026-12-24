@@ -1,4 +1,4 @@
-# Branches merged into main and deleted on 24 December 2026
+# Branches fully contained in main on 24 December 2026, approved for deletion
 #
 # Every commit below is in the history of main. To bring one back: git branch NAME COMMIT
 3660a1c76c54 beasts/bestiary
