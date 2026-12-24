@@ -5,10 +5,13 @@ extends "res://tests/campaign_hand.gd"
 ##   SHOTS     when to photograph, seconds, default "1,4,8"
 ##   SHOT_DIR  where the PNGs go (none: only count)
 ##   LANG_CODE a language code to play in
+##   TELLS     also photograph this many threats, each move once, a third of a second into its warning
+##   IDLE      1: read the opening, then only look and step aside, to see what the creature does by itself
 ## Run: xvfb-run ... --fixed-fps 30 -- --probe campaign_frames
 const Course := preload("res://scripts/ordan/hub/academy_course.gd")
 const Early := preload("res://tests/campaign_input_early.gd")
 const Late := preload("res://tests/campaign_input_late.gd")
+const WARM := 0.3   # seconds drawn before each photograph
 var _clock := 0.0
 
 
@@ -53,7 +56,14 @@ func _ready() -> void:
 		stopped = false
 		_film(d,beat,lang)
 		var n := 0
+		while d.guide.wait == TrialGuide.STORY and not stopped:
+			await get_tree().process_frame
 		while not stopped and not d.finished:
+			if _env("IDLE","") != "":
+				await act(d,{"wait":0.6})
+				if not d.active.is_empty() and d.active[0].alive:
+					await _align(d,d.active[0].pos(),30)
+				continue
 			var plan: Dictionary = early.next(beat,d,n,d.clock) if beat < 16 else late.next(beat,d,n,d.clock)
 			if plan.has("error"):
 				break
@@ -68,6 +78,15 @@ func _ready() -> void:
 	get_tree().quit()
 
 
+static func _threat(a: Creature) -> String:
+	if a.moves != null and a.moves.busy():
+		return String(a.moves.cur.id)
+	for key in ["move","phase_move","storm_move","state"]:
+		if String(a.memory.get(key,"")) != "":
+			return String(a.memory[key])
+	return a.cid
+
+
 func _film(d: CreatureDirector, beat: int, lang: String) -> void:
 	var shots := _env("SHOTS","1,4,8").split_floats(",")
 	var dest := OS.get_environment("SHOT_DIR")
@@ -76,8 +95,28 @@ func _film(d: CreatureDirector, beat: int, lang: String) -> void:
 	var total := 0
 	var most := 0
 	var kinds := {}
+	var tells := int(_env("TELLS","0"))
+	var told := {}
 	while _clock < limit:
-		await RenderingServer.frame_post_draw
+		if tells > told.size() and is_instance_valid(d) and not d.guide.calm():
+			for a: Creature in d.active:
+				if a.telegraph <= 0.0:
+					continue
+				var move := _threat(a)
+				if told.has(move):
+					continue
+				told[move] = true
+				shots.append(_clock+WARM+0.05)
+				shots.sort()
+				print("CALM_TELL ",JSON.stringify({"beat":beat,"at":snappedf(_clock+WARM+0.05,0.1),"who":a.cid,"move":move,"wind":a.telegraph}))
+				break
+		# Software rendering is slow. Draw only the last frames before a photograph (exposure and trails settle).
+		var soon := not shots.is_empty() and dest != "" and shots[0]-_clock < WARM
+		get_viewport().disable_3d = not soon
+		if soon:
+			await RenderingServer.frame_post_draw
+		else:
+			await get_tree().process_frame
 		if not is_instance_valid(d):
 			return
 		var lines: PackedStringArray = d._view.on_screen
@@ -92,6 +131,8 @@ func _film(d: CreatureDirector, beat: int, lang: String) -> void:
 				get_viewport().get_texture().get_image().save_png(dest.path_join("beat%02d_%s_%04.1f.png" % [beat,lang,shots[0]]))
 			print("CALM_LINES ",JSON.stringify({"beat":beat,"at":shots[0],"words":count,"lines":lines}))
 			shots.remove_at(0)
+			print("CALM_WALL ",Time.get_ticks_msec()/1000)
 	print("CALM_WORDS ",JSON.stringify({"beat":beat,"mean":snappedf(float(total)/maxf(1,frames_n),0.1),"most":most,
 		"different_lines":kinds.size(),"finished":d.finished}))
+	get_viewport().disable_3d = false
 	stopped = true

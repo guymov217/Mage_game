@@ -20,7 +20,6 @@ var _mantle_stroke: Stroke
 var _mantle_stop := Vector2.ZERO
 var _mantle_size := 0.0
 var _mantle_time := 0.0
-var _hand_message_until := -1.0
 var _reward_marks: Array[Dictionary] = []
 var _school_colors := {}
 var _tones := {}
@@ -76,25 +75,6 @@ func _physics_process(_dt: float) -> void:
 	# The coach traces cover in the physics tick, never during canvas draw.
 	if _snake_coach != null:
 		_snake_coach.update()
-	if d.has_meta("course_step") and not d.finished:
-		_watch_paper_hit()
-
-
-# A Foldling interrupt changes the sampled line while leaving the cursor
-# under player control. Keep a short explanation after the actual shake,
-# without suggesting a fizzle on a clean stroke or an unrelated injury.
-func _watch_paper_hit() -> void:
-	if d.drawing() and d.yard.caster.trial_tremor > 0.0 and d.has_effect("tremor"):
-		for actor: Creature in d.active:
-			if actor.alive and actor.cid == "foldling_crane":
-				_hand_message_until = d.clock + 1.2
-				return
-
-
-func _hand_message(danger: bool) -> bool:
-	return not danger and not d.finished and d.clock < _hand_message_until \
-			and not d.has_effect("silence") and not is_instance_valid(d.held) \
-			and not d.yard.caster.charged() and not d.warded()
 
 
 func _process(dt: float) -> void:
@@ -102,18 +82,11 @@ func _process(dt: float) -> void:
 	if d.has_meta("course_step") and not d.finished:
 		if _snake_coach == null and d.get_meta("story_beat", -1) == AtlasCoach.STORY_BEAT:
 			_snake_coach = AtlasCoach.attach(d) as AtlasCoach
-		_beat += dt
-		# A bite starts during a stroke. Do not suppress its release cue
-		# just because the pen is still held or its orb is charged.
-		var moving_gate: bool = d.activity=="koi_whale" and d.active.is_empty()
-		moving_gate = moving_gate or (_boss() and _boss().memory.has("pod"))
-		moving_gate = moving_gate or _root_lesson()!=null or _story_bell()!=null
-		# The eye can open or close while a Bolt is already on the wand.
-		if _snake_coach != null or _mother() or _double() or _lecturer() or _storm() or moving_gate or (_atlas() and _atlas().memory.has("fold")) or (not d.drawing() and not d.yard.caster.charged()):
-			var plan := _guide()
-			if plan != _lesson:
-				_beat = 0.0
-				_lesson = plan
+	_beat += dt
+	var plan := _shown()
+	if plan != _lesson:
+		_beat = 0.0
+		_lesson = plan
 	if d.finished:
 		_end_age = maxf(_end_age, 0.0) + dt
 	if d.has_effect("ink") or _ink_left > 0.0:
@@ -122,6 +95,15 @@ func _process(dt: float) -> void:
 	if _ward.visible:
 		_ward.global_position = d.player() + d.aim() * 0.85
 		_ward.global_basis = Basis(Quaternion(Vector3.UP, d.aim().normalized()))
+
+
+## The spell on show: the puzzle's, the tutorial's, or, in any other fight, none until the player asks.
+func _shown() -> Dictionary:
+	if d.guide.asking:
+		return _guide()
+	if d.mystery and not _combat_first():
+		return _lesson if d.drawing() or d.yard.caster.charged() else _guide()
+	return d.guide.plan
 
 
 func _show_ink() -> void:
@@ -368,8 +350,8 @@ func _hook_guide(stop: Vector2, diag: float, elapsed: float, live := false) -> v
 		_hold_ring(stop,1.0+elapsed/M_PAUSE)
 
 
-func _mantle_card(right: float) -> void:
-	var top := Vector2(right-256,26)
+func _mantle_card(right: float, height: float) -> void:
+	var top := Vector2(right-256,height)
 	_ui.draw_rect(Rect2(top,Vector2(256,107)),INK)
 	_ui.draw_rect(Rect2(top+Vector2(0,105),Vector2(256,2)),GOLD)
 	var phase := fposmod(_beat,2.85)
@@ -610,7 +592,7 @@ static func icon_line(path: PackedVector2Array) -> PackedVector2Array:
 	return points
 
 
-func _icon(school: String, origin: Vector2) -> void:
+func _icon(school: String, origin: Vector2, k := 1.0, named := true) -> void:
 	if not _glyphs.has(school):
 		var path := GlyphShapes.build(d.glyph(school)) if d.has_meta("course_step") else GlyphBank.canonical_path(d.glyph(school))
 		if path.is_empty():
@@ -618,13 +600,13 @@ func _icon(school: String, origin: Vector2) -> void:
 		_glyphs[school] = icon_line(path)
 		_school_colors[school] = Wizard.school_color(school).lightened(0.27)
 	var line: PackedVector2Array = _glyphs[school]
-	_ui.draw_set_transform(origin)
+	_ui.draw_set_transform(origin,0.0,Vector2.ONE*k)
 	var chain: bool = _lesson.get("combo",false)
 	var second: bool = chain and school==_lesson.get("payload","water")
 	var active: bool = _lesson.get("school","") == school or second
 	if active:
 		if _lesson.get("nova",false):
-			_ui.draw_set_transform(origin,0.0,Vector2.ONE*0.82)
+			_ui.draw_set_transform(origin,0.0,Vector2.ONE*k*0.82)
 		if school == "blades" and not chain and _lesson.get("bolt",false) and d.caster.draw_then_aim:
 			_blade_demo(line, _school_colors[school])
 		elif single_shock(_lesson) and d.caster.draw_then_aim:
@@ -635,6 +617,8 @@ func _icon(school: String, origin: Vector2) -> void:
 		_ui.draw_polyline(line, _school_colors[school], 3.0, true)
 	_ui.draw_circle(line[0], 3.5, GOLD)
 	_ui.draw_set_transform(Vector2.ZERO)
+	if not named:
+		return
 	var name_text := Loc.t(school.capitalize()) if _snake_coach != null or d.yard.name in ["MirrorHall","LectureHall"] else word(school.capitalize())
 	if active:
 		if chain:
@@ -657,9 +641,9 @@ func _icon(school: String, origin: Vector2) -> void:
 
 # Reserve the corners for the wand meters. The backing follows the
 # translated strings and disappears between lessons, including the reveal.
-func _instruction(size: Vector2, goal: String, action: String, hot: bool) -> void:
+func _instruction(size: Vector2, goal: String, action: String, hot: bool) -> Rect2:
 	if goal.is_empty() and action.is_empty():
-		return
+		return Rect2(size.x*0.5,size.y-49.0,0,0)
 	var goal_width := _font.get_string_size(goal, HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x
 	var action_width := _font.get_string_size(action, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
 	var width := minf(size.x - 60.0, maxf(370.0, maxf(goal_width, action_width) + 68.0))
@@ -678,6 +662,7 @@ func _instruction(size: Vector2, goal: String, action: String, hot: bool) -> voi
 		_label(goal, pos + Vector2(20,33), 25, GOLD if hot else WHITE, width-40)
 	if not action.is_empty():
 		_label(action, pos + Vector2(20,64 if both else 32), 21, MINT, width-40)
+	return panel
 
 
 func result_action(course: bool, step: int, total: int) -> String:
@@ -718,8 +703,6 @@ func _paint() -> void:
 		for i in 4:
 			var pen: Vector2 = d.yard.caster.pen
 			_ui.draw_circle(pen + Vector2.from_angle(i*2.4)*(4+i*5), (4+i)*_ink_left, Color("0b0c24da"))
-	_ui.draw_rect(Rect2(top, Vector2(330,86)), INK)
-	_ui.draw_rect(Rect2(top, Vector2(3,86)), GOLD)
 	var course: bool = d.has_meta("course_step")
 	var step: int = d.get_meta("course_step") if course else d.room+1
 	var total: int = d.get_meta("course_total") if course else d.encounters().size()
@@ -732,7 +715,6 @@ func _paint() -> void:
 		heading = "%s    ·    %d / %d" % [Loc.t("Golden koi"),step,total]
 	elif d.has_meta("night_watch"):
 		heading = "%s    ·    %d / %d" % [Loc.t("Nera's night watch"),step,total]
-	_label(heading,top+Vector2(12,29),19,GOLD,306)
 	var title := word(d.label_for(row.id))
 	if d.mystery:
 		match d.activity:
@@ -777,13 +759,22 @@ func _paint() -> void:
 		title = word("Great Ink Drop" if d.active[0].model_id == "great_ink_drop" else "Ink Drop")
 	elif d.active.size() > 1:
 		title += "  ×%d" % d.active.size()
+	var fight: bool = not d.mystery or _combat_first()
+	if d.guide.asking:
+		_answer_page(size,title)
+		return
+	if fight and not d.finished and (course or d.challenge):
+		_fight_ui(size,title)
+		return
+	_ui.draw_rect(Rect2(top, Vector2(330,86)), INK)
+	_ui.draw_rect(Rect2(top, Vector2(3,86)), GOLD)
+	_label(heading,top+Vector2(12,29),19,GOLD,306)
 	_label(title,top+Vector2(12,65),28,WHITE,306)
-	var shower := _rain_hint(_whale()) if row.id=="ink_whale" else {}
 	if course or d.challenge:
-		_chapter_ui(size,shower)
+		_chapter_ui(size)
 	var keys := "Tab   ·   %s      PgUp / PgDn   ·   %s / %s      Home   ·   %s      B   ·   %s" % [word("Bestiary"),word("Previous"),word("Next"),word("Retry"),word("Return")]
 	if course:
-		keys = "B   ·   %s      Home   ·   %s      Esc   ·   %s" % [Loc.t("Book"),word("Retry"),word("Return")]
+		keys = _course_keys()
 	var advance := result_action(course,step,total)
 	var practice := ""
 	var hall := ""
@@ -830,136 +821,11 @@ func _paint() -> void:
 				_label(practice,Vector2(x+8,y+92+offset),18,MINT,PANEL.x-16)
 				if hall != "":
 					_label(hall,Vector2(x+8,y+117),18,MINT,PANEL.x-16)
-	else:
-		var how := ""
-		var note: String = d.status if d.status_until > d.clock else word(row.lesson)
-		if d.activity=="seminar" and d.mystery and d.mystery.tile and d.status_until <= d.clock:
-			note = ""
-		if course and not is_instance_valid(d.held) and not d.has_effect("silence"):
-			var ci: CasterInput = d.yard.caster
-			if _lesson.get("combo",false) or _lesson.get("beam",false):
-				_live_pause(ci)
-			how = controls(_lesson, ci.swap_buttons, d.caster.draw_then_aim, ci.charged(), d.warded())
-			if _lesson.get("imbue",false) and d.activity=="loom":
-				_live_mantle(ci)
-				if not ci.drawing and not ci.charged() and d.mystery._mantle.is_finite():
-					how = Loc.t("Walk up to a brazier before your flame fades.")
-			if d.mystery and d.mystery.completed>=0.0:
-				how = ""
-			if d.mystery and d.mystery.completed >= 0:
-				note = word("Clear")
-			elif not _lesson.is_empty() and (_mother() or _double() or _lecturer() or _story_bell() or _root_lesson() or d.status_until <= d.clock \
-					or (_snake_coach != null and _snake_coach.phase != "answer")):
-				note = _lesson.goal
-		if not course and not d.challenge and not shower.is_empty() and d.status_until<=d.clock:
-			note = shower.line
-		if is_instance_valid(d.held):
-			note = word("Q  Squeeze     ·     E  Throw")
-		if course:
-			_instruction(size, note, how, d.status_until > d.clock)
-		else:
-			_label(note, Vector2(0, size.y-82),22,GOLD if d.status_until > d.clock else WHITE,size.x)
-		var right := size.x - 28
-		var hints: Array = ["fire", "earth", "air", "water"] if d.mixed else row.hints
-		if d.mystery and not _combat_first():
-			match d.activity:
-				"night_river": hints = ["earth","water"]
-				"night_wing": hints = ["fire","water","air"]
-				"koi_pool","koi_eater","koi_whale": hints = ["earth","light"]
-				"seminar":
-					if d.mystery.tile:
-						hints = ["fire","air" if step==2 else "earth"]
-				"wind_harp": hints = ["air","ice"]
-				"sky_signal":
-					if d.active.is_empty():
-						hints = ["lightning"]
-				"eyes": hints = ["psychic","shadow"]
-				"loom": hints = ["fire"]
-				"pulse": hints = ["arcane","blood"]
-				"chimes": hints = ["time","arcane"]
-				"pipes": hints = ["sound","ice","earth"]
-				"quill": hints = ["animation","water","earth"]
-				"bones": hints = ["necromancy","life"]
-				"sluice": hints = ["earth","life"]
-				"lift": hints = ["levitation","telekinesis"]
-				"seal": hints = ["blades","fire"]
-				"frost": hints = ["ice","lightning"]
-				"prism": hints = ["lightning","fire","water"]
-				"scribe": hints = ["fire","earth"]
-				"canal": hints = ["metal" if d.mystery.mill_offer() else "water","air","earth"]
-		elif _lecturer():
-			var m := _lecturer().memory
-			if m.move=="lesson":
-				hints = [m.subject]
-				if m.payload != "":
-					hints.append(m.payload)
-				elif m.alternate != "":
-					hints.append(m.alternate)
-			elif m.move in ["last_chalk","last_flight"]:
-				hints = [m.lesson]
-			else:
-				hints = ["fire","water","earth"]
-		elif _double():
-			hints = ["fire","earth","ice"]
-			if _lesson.has("school") and _lesson.school not in hints:
-				hints[2] = _lesson.school
-		elif _story_bell():
-			hints = ["ice","earth"] if _lesson.get("school","")=="earth" else ["telekinesis","blades"]
-		elif row.id == "wandering_echo" and course:
-			hints = ["ice","earth","sound"]
-		elif _mother():
-			hints = ["earth","water","air"]
-			if not _mother().memory.shade.is_empty():
-				hints[2] = "necromancy"
-		elif _whale():
-			# Keep the pool and breach glyphs in place, even mid-stroke.
-			hints = ["ice","earth",shower.get("school","time" if _time_clue(_whale()) else "fire")]
-		elif row.id == "lantern_eater":
-			hints = ["light","fire"]
-		elif row.id == "mana_leech":
-			hints = ["lightning","fire"]
-		elif _atlas():
-			hints = ["fire","earth","ice"] if d.Boss.Atlas.folded(_atlas()) else ["fire","earth","blades"]
-			if not d.Boss.Atlas.folded(_atlas()) and (_nature_lane(_atlas()) or _atlas().memory.stage==0):
-				hints.append("nature")
-		elif _root_lesson():
-			hints = ["fire","earth"]
-		elif row.id == "rune_snake" and not _lesson.is_empty():
-			hints = [_lesson.school]
-		elif _storm():
-			hints = ["ice","fire","water"]
-			if _lesson.get("school","") in ["gravity","levitation"]:
-				hints[0] = _lesson.school
-		elif _mirror():
-			hints = ["ice","earth"]
-		elif d.visitors:
-			hints = ["water","air"]
-		elif _boss():
-			hints = ["air","earth","fire"]
-		elif d.challenge and row.id == "forgotten_lecturer":
-			hints = ["fire","earth","ice","water"]
-		elif course and d.mixed:
-			hints = ["fire","earth","air"]
-		var n: int = hints.size()
-		if d.activity=="loom" and _lesson.get("imbue",false):
-			_mantle_card(right)
-			n = 0
-		else:
-			_ui.draw_rect(Rect2(right-116*n,26,116*n,107),INK)
-		for i in n:
-			var center := Vector2(right-116*n+116*i+58,68)
-			var examination: bool = d.challenge != null and row.id=="forgotten_lecturer" and d.active.size()>0
-			if _lesson.get("school","") == hints[i] or (_lesson.get("combo",false) and hints[i]==_lesson.get("payload","water")) or (examination and d.active[0].memory.get("lesson","")==hints[i]):
-				_ui.draw_rect(Rect2(center-Vector2(56,40),Vector2(112,103)), Color(GOLD,0.12))
-				_ui.draw_rect(Rect2(center+Vector2(-56,61),Vector2(112,2)), GOLD)
-			_icon(hints[i], center)
-		var primary_left: bool = not d.yard.caster.swap_buttons
-		_label("%s   %s      ·      %s   %s" % ["LMB" if primary_left else "RMB",word("Draw"),"RMB" if primary_left else "LMB",word("Ward")],Vector2(right-332,162),18,MINT,332)
-		if d.warded() or d.ward_strength < Tuning.f("defense.ward_durability"):
-			var bar := Rect2(size.x*0.5-75,size.y*0.5+56,150,5)
-			_ui.draw_rect(bar, INK)
-			bar.size.x *= d.ward_strength / Tuning.f("defense.ward_durability")
-			_ui.draw_rect(bar, MINT)
+			if course and d.guide.offers():
+				_label("Tab   ·   "+Loc.t("Hold for a hint"),Vector2(x,y+PANEL.y+28),18,MINT,PANEL.x)
+	elif not fight:
+		_puzzle_ui(size)
+	_ward_bar(size)
 	for i in range(_reward_marks.size()-1,-1,-1):
 		var item: Dictionary = _reward_marks[i]
 		var f := minf(1.0, (Time.get_ticks_msec() - int(item.t))/800.0)
@@ -1135,6 +1001,7 @@ func _noise_burst(mix: PackedFloat32Array, rate: int, t0: float, span: float, hz
 		mix[at] += mid * env * level
 
 
+## The line a page opens on. A fight past the first chapter opens on story alone: it never says what to cast or how.
 const STORY := [
 	"Nera lost a page. Its ink is still moving.",
 	"The lamp reveals a map in the ink. Catch the drops!",
@@ -1146,7 +1013,7 @@ const STORY := [
 	"The seed casts a shadow toward the observatory.",
 	"A mirror shard is guarding the last lens.",
 	"The weather jar cracked. Its keeper is missing.",
-	"Listen. The storm is repeating our spells.",
+	"The storm is repeating our spells.",
 	"The rune leads to a letter carved in stone.",
 	"The letters stir. One line has fangs.",
 	"The keeper is trapped between two pages.",
@@ -1156,18 +1023,18 @@ const STORY := [
 	"Something is drinking the light from your wand.",
 	"A buried sluice stands between you and the first letter.",
 	"Even the last lantern has a shadow.",
-	"Seal the pools. The whale must surface to sing.",
+	"Under the ink, something enormous is singing.",
 	"A sealed letter sleeps behind the eye. Follow the moth to read it.",
-	"The ink is alive. Finish each glyph before the moth feeds.",
+	"The ink is alive, and the moth is hungry.",
 	"The silk archive has gone dark. Carry a flame between the braziers.",
-	"The Mother stole the last lamp. Put it out to break her hold.",
+	"The Mother of Moths stole the last lamp.",
 	"Only one heart in the mirrors has a pulse.",
-	"The hall remembers every spell. Listen for the echo.",
+	"The hall remembers every spell.",
 	"The bells rang before the clock stopped. Undo their song.",
-	"The toad swallowed the missing hour. Watch the jar.",
-	"The double will copy three spells. Break its rhythm.",
+	"The toad swallowed the missing hour.",
+	"Your reflection has learned to hold a wand.",
 	"The last bell has no voice. Wake the pipes.",
-	"The bell can erase a spell as you draw it.",
+	"Every time the bell rings, a word goes missing.",
 	"The quill remembers how to join two glyphs.",
 	"The teacher is gone. His last lesson lives on in the chalk."
 ]
@@ -1272,47 +1139,6 @@ func _resonance_hint(a: Creature) -> String:
 	return ""
 
 
-func _double_meter(a: Creature) -> void:
-	var m := a.memory
-	var window: bool = d.Boss.Prism.in_window(a)
-	var status := "%d / %d" % [m.stage,m.goal]
-	if window:
-		status += "   ·   %.1f s" % maxf(0.0,m.window_until-a.age)
-	_ui.draw_rect(Rect2(28,116,330,42),INK)
-	_label(status,Vector2(34,145),21,GOLD if window else MINT,177)
-	var phrase: Array = m.phrase if window else m.fresh
-	var n := phrase.size() if window else (1 if a.age >= m.lone_at else 3)
-	for j in n:
-		var p := Vector2(235 + j*43,137)
-		var color := Color("435479")
-		if j < phrase.size():
-			color = Wizard.school_color(phrase[j].school).lightened(0.26)
-		_ui.draw_colored_polygon([p+Vector2.UP*12,p+Vector2.RIGHT*9,p+Vector2.DOWN*12,p+Vector2.LEFT*9],color)
-		if window and j == 0:
-			_ui.draw_arc(p,16,0,TAU,26,GOLD,1.9,true)
-	if window:
-		var answer := String(_lesson.get("school",""))
-		if answer != "":
-			var pair := "%s   →   %s" % [Loc.t(String(m.copied).capitalize()),Loc.t(answer.capitalize())]
-			_ui.draw_rect(Rect2(28,160,330,35),INK)
-			_label(pair,Vector2(33,184),19,GOLD,320)
-	else:
-		# Budget for each missing short bolt and the answer. Longer strokes
-		# can cost more. The meter never locks or changes an actual cast.
-		var reserve := _phrase_budget(n, phrase.size())
-		if reserve > 0:
-			var mana := clampf(d.caster.pool.mana,0.0,Tuning.f("mana.max"))
-			var ready := mana >= reserve
-			var tint := MINT if ready else GOLD
-			var caption := Loc.t("Lower your Ward to cast.") if not ready and d.warded() else "%s  %d   ·   ≥ %d" % [Loc.t("Mana"),floori(mana),reserve]
-			_ui.draw_rect(Rect2(28,160,330,35),INK)
-			_label(caption,Vector2(34,184),18,tint,244)
-			_ui.draw_rect(Rect2(287,174,57,5),Color("435479"))
-			_ui.draw_rect(Rect2(287,174,57.0*minf(1.0,mana/float(reserve)),5),tint)
-			if ready:
-				_ui.draw_polyline(PackedVector2Array([Vector2(265,176),Vector2(271,182),Vector2(280,169)]),MINT,2.0,true)
-
-
 static func _phrase_budget(length: int, used: int) -> int:
 	return 17 * (length - used + 1) if used < length else 0
 
@@ -1360,28 +1186,6 @@ func _boss() -> Creature:
 func _nature_lane(a: Creature) -> bool:
 	var m := a.memory
 	return m.page=="fire" and (m.next=="floor_page" or d.Boss.Atlas.lava(a))
-
-
-func _nature_meter(a: Creature, size: Vector2) -> void:
-	var m := a.memory
-	if d.Boss.Atlas.folded(a):
-		return
-	var note := ""
-	var left := 0.0
-	if _nature_lane(a):
-		if m.moss.is_empty():
-			note = Loc.t("Nature makes one lava strip safe for up to 2 s.")
-		else:
-			left = float(m.moss.until)-a.age
-			if left<=0.0 and m.move!="floor_page":
-				return
-			note = Loc.t("Nature")
-	elif m.stage==0 and m.burn_until<=0.0:
-		left = float(m.root_until)-a.age
-		note = Loc.t("Nature pins the bookmark for 1.5 s.") if left<=0.0 else Loc.t("Nature")
-	if note.is_empty():
-		return
-	_optional_meter(size,note,left)
 
 
 func _optional_meter(size: Vector2, note: String, left: float) -> void:
@@ -1445,34 +1249,6 @@ func _story_bell() -> Creature:
 	if d.get_meta("story_beat",-1)==31 and not d.active.is_empty() and d.active[0].cid=="living_bell":
 		return d.active[0]
 	return null
-
-
-func _bell_meter(a: Creature) -> void:
-	var m := a.memory
-	var left := float(m.get("bell_left",4.0))
-	var label := Loc.t("Ring in %.1f s") % left
-	var color := GOLD
-	var progress := 1.0-left/maxf(0.1,a.brain.call("interval"))
-	if a.age<float(m.get("clapper_frozen_until",-1.0)):
-		left = m.clapper_frozen_until-a.age
-		label = Loc.t("Ice")+"   %.1f s"%left
-		color = MINT
-		progress = left/5.0
-	elif a.age<float(m.get("strap_until",-1.0)):
-		left = m.strap_until-a.age
-		label = Loc.t("Telekinesis")+"   %.1f s"%left
-		color = Color("cfacff")
-		progress = left/3.0
-	elif m.state in ["hang","creak","fallen"]:
-		label = word("Living Bell")
-		progress = 0.0
-	var marks := 1 if int(m.clapper_cuts)>0 or _lesson.get("school","")=="earth" else 0
-	_ui.draw_rect(Rect2(28,117,330,43),INK)
-	_label(label,Vector2(34,141),19,color,247)
-	_label("%d / 2"%marks,Vector2(284,141),19,MINT if marks>0 else WHITE,67)
-	for i in 12:
-		var lit := progress>(float(i)+0.45)/12.0
-		_ui.draw_rect(Rect2(37+i*26,150,23,4),color if lit else Color("434d63"))
 
 
 func _guide() -> Dictionary:
@@ -1616,7 +1392,8 @@ func _sap_hint(a: Creature) -> String:
 	return Loc.t("Move or hit a root with a Lightning Bolt!") if danger else ""
 
 
-func _chapter_ui(size: Vector2, shower: Dictionary) -> void:
+## The story line and the target of a puzzle room, and the last line of any finished one.
+func _chapter_ui(size: Vector2) -> void:
 	var beat: int = d.get_meta("story_beat",-1)
 	var line := ""
 	if beat >= 0:
@@ -1660,120 +1437,19 @@ func _chapter_ui(size: Vector2, shower: Dictionary) -> void:
 			line = Loc.t("Lio catches the kite. Its tail still crackles.")
 		elif not d.finished and d.clock<6.5:
 			line = Loc.t(d.get_meta("sky_seminar"))
-	var danger := false
-	if d.challenge and not d.finished and d.challenge.warning() != "":
-		line = Loc.t(d.challenge.warning())
-		danger = true
-	if _lecturer() and not d.finished:
-		var m := _lecturer().memory
-		if m.move in ["last_chalk","last_flight"]:
-			line = Loc.t("Dodge the spell")
-			danger = true
-		elif m.move in ["red_correction","eraser_clap","easel_ram","pointer_rap","chalk_stub"]:
-			line = Loc.t("Move out of the path of your own spells.") if m.move=="red_correction" else Loc.t("Step aside!")
-			danger = true
-	elif _story_bell() and not d.finished:
-		var bell := _story_bell()
-		var m := bell.memory
-		if bell.age-float(m.get("erased_at",-5.0))<1.15:
-			line = Loc.t("The ring erased your stroke. Draw again now.")
-			danger = true
-		elif m.get("bell_wave",false):
-			line = Loc.t("Let the wave pass before drawing.")
-			danger = true
-		elif bell.moves.busy() and bell.moves.cur.id=="ring" and bell.moves.cur.phase=="tell":
-			line = Loc.t("Release before the bell rings!") if d.drawing() else Loc.t("Let the wave pass before drawing.")
-			danger = true
-		elif bell.age<float(m.get("bronze_until",-1.0)):
-			line = Loc.t("You hit bronze. Aim below the rim.")
-			danger = true
-	elif not d.active.is_empty() and d.active[0].cid=="living_bell" and d.active[0].memory.get("state","") in ["ring_tell","toll","creak"]:
-		line = Loc.t("Release before the bell rings!")
-		danger = true
-	if _double() and not d.finished:
-		var a := _double()
-		if not a.memory.returns.is_empty() or (d.Boss.Prism.in_window(a) and a.memory.cursor < a.memory.phrase.size()):
-			line = Loc.t("Move out of the path of your own spells.")
-			danger = true
-		elif line.is_empty():
-			line = _resonance_hint(a)
-	if _storm() and not d.finished:
-		for a: Creature in d.active:
-			var move: String = a.memory.get("storm_move","")
-			if float(a.memory.get("inhale_until",-1.0))>a.age:
-				line = Loc.t("The storm pulls you in! Move back.")
-				danger = true
-				break
-			if move!="" and a.telegraph>0.0:
-				danger = true
-				match move:
-					"storm_bolt","chain_storm": line = Loc.t("Dodge the lightning!")
-					"hail_return": line = Loc.t("Hail! Ward or sidestep.")
-					"downdraft":
-						line = Loc.t("Get clear of the downdraft!")
-						if a.memory.heavy_rain:
-							line += "   ×1.3"
-					"inhale": line = Loc.t("The storm pulls you in! Move back.")
-				break
-	if _whale() and not d.finished:
-		var m := _whale().memory
-		var alert := ""
-		match m.move:
-			"spout": alert = Loc.t("Dodge the ink jet!")
-			"flop": alert = Loc.t("Keep clear of the falling whale!")
-			"undertow": alert = Loc.t("Move away from the whirlpool!")
-		if m.mode=="surface" and d.player().distance_to(m.current.global_position)<3.6:
-			alert = Loc.t("The pool is swelling. Step back!")
-		if alert != "":
-			line = alert
-			danger = true
-		elif not shower.is_empty():
-			line = shower.line
-			danger = shower.get("school","")!="water"
-	if _atlas() and not d.finished:
-		var m := _atlas().memory
-		if d.Boss.Atlas.folded(_atlas()):
-			line = Loc.t("The folded page blocks your shots. Leave the hot strip!")
-			danger = true
-		elif m.move == "floor_page" or m.floor_until > _atlas().age:
-			if d.Boss.Atlas.moss_at(_atlas(),d.player()) and (m.move=="floor_page" or float(m.moss.until)-_atlas().age>0.38):
-				line = Loc.t("Nature makes one lava strip safe for up to 2 s.")
-				danger = false
-			else:
-				line = Loc.t("Stay on the stone bridge!") if m.page == "earth" else Loc.t("Step off the glowing page!")
-				danger = true
-	if _boss() and not d.finished:
-		var move: String = _boss().memory.get("phase_move","")
-		if move in ["thorn_volley","root_heave"]:
-			line = Loc.t("Thorns! Ward or sidestep." if move=="thorn_volley" else "Roots! Leave the gold lane.")
-			danger = true
-		else:
-			var hint := _sap_hint(_boss())
-			if not hint.is_empty():
-				line = hint
-				danger = not d.Boss.Green.shocked(_boss())
-	# Use the spare meter row below the title of the paper encounter,
-	# leaving the story, the spell diagram and action instructions intact.
-	if _hand_message(danger):
-		_ui.draw_rect(Rect2(28,117,330,42),INK)
-		_ui.draw_rect(Rect2(28,117,3,42),GOLD)
-		_label(Loc.t("A hit shook your hand. Redraw."),Vector2(36,145),20,GOLD,314)
 	if line != "":
 		var width := minf(740.0,size.x-54)
 		var y := 32.0 if size.x>=1370 else 174.0
 		if y==32:
-			width = minf(width,size.x-(1010 if d.challenge or _atlas() else 770))
+			width = minf(width,size.x-770)
 		var origin := Vector2((size.x-width)*0.5,y)
-		var accent := Color("ff9965") if danger else GOLD
-		_ui.draw_rect(Rect2(origin,Vector2(width,45)),Color("381827f5") if danger else INK)
-		_ui.draw_rect(Rect2(origin,Vector2(3,45)),accent)
-		_label(line,origin+Vector2(12,30),21,accent if danger else WHITE,width-24)
+		_ui.draw_rect(Rect2(origin,Vector2(width,45)),INK)
+		_ui.draw_rect(Rect2(origin,Vector2(3,45)),GOLD)
+		_label(line,origin+Vector2(12,30),21,WHITE,width-24)
 	if d.finished:
 		return
 	var point := Vector3.INF
-	if d.activity=="night_flock" and d.mystery and not d.active.is_empty():
-		point = d.mystery.focus()
-	elif d.mystery and d.mystery.completed < 0 and not _combat_first():
+	if d.mystery and d.mystery.completed < 0 and not _combat_first():
 		point = d.mystery.focus()
 		if d.activity=="canal":
 			if d.mystery.blocked:
@@ -1789,138 +1465,437 @@ func _chapter_ui(size: Vector2, shower: Dictionary) -> void:
 				_ui.draw_rect(Rect2(p,Vector2(163,36)),INK)
 				for j in 3:
 					_ui.draw_rect(Rect2(p+Vector2(10+j*49,14),Vector2(44,8)),MINT if j<progress else Color("465575"))
-	elif _lecturer():
-		var a := _lecturer()
-		var m := a.memory
-		point = d.Boss.Lecturer.aim(a)
-		var status := "%d / %d" % [m.stage,m.goal]
-		var active: bool = m.move=="lesson" and a.telegraph>0.0
-		if active:
-			status += "   ·   %.1f s" % a.telegraph
-		_ui.draw_rect(Rect2(28,116,330,44),INK)
-		_label(status,Vector2(34,144),21,GOLD if active else MINT,187)
-		for j in int(m.goal):
-			var start := Vector2(246+22*j,145)
-			_ui.draw_line(start,start+Vector2(7,-16),MINT if j<m.stage else Color("6e6e78"),4.0,true)
-		if active:
-			var fill := clampf(a.telegraph/maxf(m.wind,0.001),0.0,1.0)
-			_ui.draw_rect(Rect2(31,154,324*fill,4),Color("ff7457") if fill<0.3 else GOLD)
-	elif not d.active.is_empty() and d.active[0].cid=="living_bell":
-		var bell: Creature = d.active[0]
-		if _story_bell():
-			_bell_meter(bell)
-		point = bell.brain.call("striker") if bell.brain and bell.brain.has_method("striker") else bell.part_target("clapper")
-	elif _double():
-		var a := _double()
-		point = d.Boss.Prism.aim(a)
-		_double_meter(a)
-	elif not d.active.is_empty() and d.active[0].cid == "wandering_echo":
-		point = d.active[0].pos()
-	elif not d.active.is_empty() and d.active[0].cid == "alchemy_toad":
-		point = d.active[0].part_target("head")
-	elif _mother():
-		var a := _mother()
-		var m := a.memory
-		point = d.Boss.Mother.aim(a)
-		var exposed: bool = d.Boss.Mother.opening(a) and a.age >= m.guard_until
-		var status := "%d / %d" % [m.stage,m.goal]
-		if exposed and m.open_until>a.age and m.pane<2:
-			status += "    ·    %.1f s" % (m.open_until-a.age)
-		_ui.draw_rect(Rect2(28,116,207,42),INK)
-		_label(status,Vector2(37,145),22,GOLD if exposed else MINT,189)
-		for i in 2:
-			var at := Vector2(252+i*26,137)
-			var tint := GOLD if i<m.pane else Color("41536b")
-			_ui.draw_colored_polygon([at+Vector2.UP*10,at+Vector2.RIGHT*7,at+Vector2.DOWN*10,at+Vector2.LEFT*7],tint)
-		if not m.shade.is_empty() and a.age<m.shade.until:
-			var tip := Loc.t("Awaken the bones with a Necromancy Bolt.") if m.shade.serial==0 else Loc.t("Necromancy")
-			_ui.draw_rect(Rect2(28,161,330,34),INK)
-			_label(tip,Vector2(33,184),17,MINT,262)
-			_label("%.1f s" % (m.shade.until-a.age),Vector2(296,184),17,GOLD,59)
-	elif _whale():
-		var a := _whale()
-		var m := a.memory
-		point = d.Boss.Whale.aim(a)
-		var status := "%d / %d" % [m.hits,m.goal]
-		var exposed: bool = m.mode=="breach" and m.pools.size()==1 and not m.scored
-		if exposed and is_finite(m.up_until):
-			status += "    ·    %.1f s" % maxf(0,m.up_until-a.age)
-		_ui.draw_rect(Rect2(28,116,207,42),INK)
-		_label(status,Vector2(37,145),22,GOLD if exposed else MINT,189)
-		for i in m.pools.size():
-			var p := Vector2(258+i*27,137)
-			_ui.draw_circle(p,9,INK)
-			_ui.draw_arc(p,7,0,TAU,24,GOLD if m.pools.size()==1 else MINT,2.0,true)
-		if not danger and shower.is_empty():
-			if not m.sand.is_empty() and (m.mode in ["dive","swim"] or not m.scored):
-				_optional_meter(size,Loc.t("Time")+"   ×2",float(m.rise_at)-a.age if m.mode=="surface" else 0.0)
-			elif _time_clue(a):
-				_optional_meter(size,Loc.t("A Time Bolt on the last pool slows one rise."),0.0)
-	elif _atlas():
-		var a := _atlas()
-		var m := a.memory
-		var open: bool = m.stage == 1 or m.burn_until > a.age
-		point = d.Boss.Atlas.cover(a) if open else d.Boss.Atlas.ribbon(a)
-		if d.Boss.Atlas.folded(a):
-			point = m.fold.seam()
-		var status := "%d / %d" % [m.hits,m.goal]
-		if m.stage == 1 and not m.wear:
-			status += "    ·    %.1f s" % maxf(0.0,m.jam_until-a.age)
-		_ui.draw_rect(Rect2(28,116,207,42),INK)
-		_label(status,Vector2(37,145),22,GOLD if open else MINT,189)
-		_nature_meter(a,size)
-	elif _root_lesson():
-		point = _root_lesson().focus()
-	elif _snake_coach != null:
-		if not d.drawing() and _snake_coach.draw_head(_ui, size, String(_lesson.get("school", ""))):
-			return
-		point = _snake_coach.point
-	elif not d.active.is_empty() and d.active[0].cid == "rune_snake":
-		point = d.active[0].part_target(d.active[0].memory.head)
-	elif _storm():
-		_sky_meter(_storm())
-		if _storm().memory.hungry:
-			point = _storm().pos()
-	elif _mirror():
-		var mirror := _mirror()
-		if mirror.age < float(mirror.memory.get("facet_frost_until",-1.0)):
-			_sky_meter(mirror)
-		point = mirror.pos()
-	elif d.visitors:
-		var i := 0
-		for a in d.visitors.actors:
-			var origin := Vector2(28.0,116.0+i*40.0)
-			_ui.draw_rect(Rect2(origin,Vector2(226,38)),INK)
-			_label(Loc.t(a.label),origin+Vector2(4,22),17,WHITE,218)
-			_ui.draw_rect(Rect2(origin+Vector2(8,29),Vector2(210*clampf(a.hp/a.maximum,0,1),4)),MINT if i==0 else Color("ee9bca"))
-			i += 1
-	elif _boss():
-		var a := _boss()
-		var m := a.memory
-		var status := "%d / %d" % [m.heart_hits,m.heart_goal]
-		if m.stage==0:
-			var gap := INF
-			for anchor: Node3D in m.anchors:
-				var dist := anchor.global_position.distance_to(d.player())
-				if dist<gap:
-					gap = dist
-					point = anchor.global_position
-		else:
-			point = a.part_target("heart")
-			var until: float = m.thirst_until if m.stage==1 else m.regrow_until
-			status += "     ·     %.1f s" % maxf(0,until-a.age)
-		if m.has("pod") and (m.pod.airborne or m.pod.blocking):
-			point = m.pod.focus()
-		_ui.draw_rect(Rect2(28,116,207,42),INK)
-		_label(status,Vector2(37,145),22,MINT,189)
-		for j in m.heart_goal:
-			var center := Vector2(256+32*j,137)
-			var fill := Color("ff755f") if j<m.heart_hits else Color("705966")
-			_ui.draw_colored_polygon([center+Vector2(-11,-5),center+Vector2(-6,-10),center+Vector2(0,-5),center+Vector2(6,-10),center+Vector2(11,-5),center+Vector2(0,9)],fill)
 	if point.is_finite() and not d.drawing():
 		_pointer(point,size)
 
 
+## What threatens the player this moment, in words. Only the answer page says it: in the fight the creature says it.
+func _alert() -> String:
+	var line := ""
+	if d.challenge and d.challenge.warning() != "":
+		line = Loc.t(d.challenge.warning())
+	if _lecturer():
+		var m := _lecturer().memory
+		if m.move in ["last_chalk","last_flight"]:
+			line = Loc.t("Dodge the spell")
+		elif m.move in ["red_correction","eraser_clap","easel_ram","pointer_rap","chalk_stub"]:
+			line = Loc.t("Move out of the path of your own spells.") if m.move=="red_correction" else Loc.t("Step aside!")
+	elif _story_bell():
+		var bell := _story_bell()
+		var m := bell.memory
+		if bell.age-float(m.get("erased_at",-5.0))<1.15:
+			line = Loc.t("The ring erased your stroke. Draw again now.")
+		elif m.get("bell_wave",false):
+			line = Loc.t("Let the wave pass before drawing.")
+		elif bell.moves.busy() and bell.moves.cur.id=="ring" and bell.moves.cur.phase=="tell":
+			line = Loc.t("Release before the bell rings!") if d.drawing() else Loc.t("Let the wave pass before drawing.")
+		elif bell.age<float(m.get("bronze_until",-1.0)):
+			line = Loc.t("You hit bronze. Aim below the rim.")
+	elif not d.active.is_empty() and d.active[0].cid=="living_bell" and d.active[0].memory.get("state","") in ["ring_tell","toll","creak"]:
+		line = Loc.t("Release before the bell rings!")
+	if _double():
+		var a := _double()
+		if not a.memory.returns.is_empty() or (d.Boss.Prism.in_window(a) and a.memory.cursor < a.memory.phrase.size()):
+			line = Loc.t("Move out of the path of your own spells.")
+		elif line.is_empty():
+			line = _resonance_hint(a)
+	if _storm():
+		for a: Creature in d.active:
+			var move: String = a.memory.get("storm_move","")
+			if float(a.memory.get("inhale_until",-1.0))>a.age:
+				line = Loc.t("The storm pulls you in! Move back.")
+				break
+			if move!="" and a.telegraph>0.0:
+				match move:
+					"storm_bolt","chain_storm": line = Loc.t("Dodge the lightning!")
+					"hail_return": line = Loc.t("Hail! Ward or sidestep.")
+					"downdraft":
+						line = Loc.t("Get clear of the downdraft!")
+						if a.memory.heavy_rain:
+							line += "   ×1.3"
+					"inhale": line = Loc.t("The storm pulls you in! Move back.")
+				break
+	if _whale():
+		var shower := _rain_hint(_whale())
+		var m := _whale().memory
+		var alert := ""
+		match m.move:
+			"spout": alert = Loc.t("Dodge the ink jet!")
+			"flop": alert = Loc.t("Keep clear of the falling whale!")
+			"undertow": alert = Loc.t("Move away from the whirlpool!")
+		if m.mode=="surface" and d.player().distance_to(m.current.global_position)<3.6:
+			alert = Loc.t("The pool is swelling. Step back!")
+		if alert != "":
+			line = alert
+		elif not shower.is_empty():
+			line = shower.line
+	if _atlas():
+		var m := _atlas().memory
+		if d.Boss.Atlas.folded(_atlas()):
+			line = Loc.t("The folded page blocks your shots. Leave the hot strip!")
+		elif m.move == "floor_page" or m.floor_until > _atlas().age:
+			if d.Boss.Atlas.moss_at(_atlas(),d.player()) and (m.move=="floor_page" or float(m.moss.until)-_atlas().age>0.38):
+				line = Loc.t("Nature makes one lava strip safe for up to 2 s.")
+			else:
+				line = Loc.t("Stay on the stone bridge!") if m.page == "earth" else Loc.t("Step off the glowing page!")
+	if _boss():
+		var move: String = _boss().memory.get("phase_move","")
+		if move in ["thorn_volley","root_heave"]:
+			line = Loc.t("Thorns! Ward or sidestep." if move=="thorn_volley" else "Roots! Leave the gold lane.")
+		else:
+			var hint := _sap_hint(_boss())
+			if not hint.is_empty():
+				line = hint
+	return line
+
+
+## A second way to play this moment, for the answer page.
+func _tip() -> String:
+	if d.mystery or d.finished:
+		return ""
+	if _whale() and _time_clue(_whale()):
+		return Loc.t("A Time Bolt on the last pool slows one rise.")
+	if _atlas() and not d.Boss.Atlas.folded(_atlas()):
+		if _nature_lane(_atlas()):
+			return Loc.t("Nature makes one lava strip safe for up to 2 s.")
+		if _atlas().memory.stage == 0:
+			return Loc.t("Nature pins the bookmark for 1.5 s.")
+	if _storm() and not _storm().memory.hungry and _storm().memory.charges <= 0:
+		return altitude_tip("levitation")
+	return ""
+
+
+## The place that is weak now: where the edge mark points when the creature is out of sight, and what the answer page rings.
+func _focus() -> Vector3:
+	if d.activity=="night_flock" and d.mystery and not d.active.is_empty():
+		return d.mystery.focus()
+	if _lecturer():
+		return d.Boss.Lecturer.aim(_lecturer())
+	if d.active.is_empty():
+		return Vector3.INF
+	var a: Creature = d.active[0]
+	if a.cid=="living_bell":
+		return a.brain.call("striker") if a.brain and a.brain.has_method("striker") else a.part_target("clapper")
+	if _double():
+		return d.Boss.Prism.aim(_double())
+	if a.cid == "alchemy_toad":
+		return a.part_target("head")
+	if _mother():
+		return d.Boss.Mother.aim(_mother())
+	if _whale():
+		return d.Boss.Whale.aim(_whale())
+	if _atlas():
+		if d.Boss.Atlas.folded(a):
+			return a.memory.fold.seam()
+		return d.Boss.Atlas.cover(a) if a.memory.stage == 1 or a.memory.burn_until > a.age else d.Boss.Atlas.ribbon(a)
+	if _root_lesson():
+		return _root_lesson().focus()
+	if _snake_coach != null:
+		return _snake_coach.point
+	if a.cid == "rune_snake":
+		return a.part_target(a.memory.head)
+	if _storm():
+		return _storm().pos()
+	if _mirror():
+		return _mirror().pos()
+	if _boss():
+		var m := a.memory
+		if m.has("pod") and (m.pod.airborne or m.pod.blocking):
+			return m.pod.focus()
+		if m.stage!=0:
+			return a.part_target("heart")
+		var best := Vector3.INF
+		for anchor: Node3D in m.anchors:
+			if not best.is_finite() or anchor.global_position.distance_to(d.player()) < best.distance_to(d.player()):
+				best = anchor.global_position
+		return best
+	return a.pos()
+
+
+## Rounds of a boss that its body cannot show: how many are done and how many there are. (0,0) for everything else.
+func _rounds() -> Vector2i:
+	if _lecturer():
+		return Vector2i(_lecturer().memory.stage,_lecturer().memory.goal)
+	if _double():
+		return Vector2i(_double().memory.stage,_double().memory.goal)
+	if _mother():
+		return Vector2i(_mother().memory.stage,_mother().memory.goal)
+	if _whale():
+		return Vector2i(_whale().memory.hits,_whale().memory.goal)
+	if _atlas():
+		return Vector2i(_atlas().memory.hits,_atlas().memory.goal)
+	if _storm():
+		return Vector2i(_storm().memory.breaks,_storm().memory.break_goal)
+	if _boss():
+		return Vector2i(_boss().memory.heart_hits,_boss().memory.heart_goal)
+	return Vector2i.ZERO
+
+
+## A row of small lozenges in the corner, no words and no numbers.
+func _draw_rounds() -> void:
+	var rounds := _rounds()
+	for i in rounds.y:
+		var p := Vector2(40+i*26,40)
+		for r: float in [10.0,7.0]:
+			_ui.draw_colored_polygon([p+Vector2.UP*r,p+Vector2.RIGHT*r*0.75,p+Vector2.DOWN*r,p+Vector2.LEFT*r*0.75],
+				INK if r>7.0 else (GOLD if i<rounds.x else Color("465575")))
+
+
+## A campaign fight. Its edges are empty: the opening line, the tutorial's one plate, a boss's rounds and nothing else.
+func _fight_ui(size: Vector2, title: String) -> void:
+	var guide: TrialGuide = d.guide
+	if guide.wait == TrialGuide.CARD:
+		_card(size,title)
+		return
+	if guide.wait == TrialGuide.STORY:
+		_opening(size,title,guide)
+		return
+	_draw_rounds()
+	if d.status_answer and d.status_until > d.clock:
+		_label(d.status,Vector2(0,size.y*0.68),20,GOLD,size.x)
+	if not guide.plan.is_empty() or not guide.line.is_empty():
+		_plate(size,guide)
+	else:
+		_plate_at = Vector2.INF
+	var point := _focus()
+	if point.is_finite() and not d.drawing() and not _seen(point,size):
+		_pointer(point,size)
+
+
+func _seen(point: Vector3, size: Vector2) -> bool:
+	var cam: Camera3D = d.yard.magister
+	return not cam.is_position_behind(point) and Rect2(Vector2.ZERO,size).has_point(cam.unproject_position(point))
+
+
+## The scene opens: the creature's name and one line of story, high above it. Nobody moves until it can have been read.
+func _opening(size: Vector2, title: String, guide: TrialGuide) -> void:
+	var fade := minf(1.0,minf(guide.since,guide.left)/0.35)
+	var band := Rect2(0,size.y*0.09,size.x,104)
+	# Dark behind the words and fading to nothing at both sides: no box.
+	var dark := Color(0.02,0.03,0.09,0.72*fade)
+	var none := Color(dark,0.0)
+	for half: Array in [[0.0,0.32,none,dark],[0.32,0.68,dark,dark],[0.68,1.0,dark,none]]:
+		var x0: float = size.x*half[0]
+		var x1: float = size.x*half[1]
+		_ui.draw_polygon([Vector2(x0,band.position.y),Vector2(x1,band.position.y),Vector2(x1,band.end.y),Vector2(x0,band.end.y)],
+			[half[2],half[3],half[3],half[2]])
+	_label(title,Vector2(0,band.position.y+38),22,Color(GOLD,fade),size.x)
+	_label(guide.story,Vector2(size.x*0.1,band.position.y+78),29,Color(WHITE,fade),size.x*0.8)
+
+
+## Wraps `text` in `width` from the top of the line at `p` and returns the height it took.
+func _block(text: String, p: Vector2, width: float, px: int, tint: Color, centred := false) -> float:
+	if text.is_empty():
+		return 0.0
+	on_screen.append(text)
+	var align := HORIZONTAL_ALIGNMENT_CENTER if centred else HORIZONTAL_ALIGNMENT_LEFT
+	var base := p+Vector2.DOWN*_font.get_ascent(px)
+	_ui.draw_multiline_string_outline(_font,base,text,align,width,px,-1,5,Color("080c1fde"))
+	_ui.draw_multiline_string(_font,base,text,align,width,px,-1,tint)
+	return _font.get_multiline_string_size(text,align,width,px).y
+
+
+func _tall(text: String, width: float, px: int) -> float:
+	return 0.0 if text.is_empty() else _font.get_multiline_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,width,px).y
+
+
+## The glyphs of the spell on show, side by side, each drawn by the moving pen.
+func _glyph_row(p: Vector2, k: float) -> void:
+	_icon(_lesson.school,p,k,false)
+	if _lesson.get("combo",false):
+		_icon(_lesson.get("payload","water"),p+Vector2.RIGHT*66.0*k,k,false)
+
+
+const PAGE_W := 440.0
+
+## The tutorial's opening card, right of the lane: a line of story, what the creature does, the glyph to draw.
+func _card(size: Vector2, title: String) -> void:
+	var guide: TrialGuide = d.guide
+	var how := controls(_lesson,d.yard.caster.swap_buttons,d.caster.draw_then_aim,false,false)
+	_page(size,title,[guide.story if not guide.idea.is_empty() else "",guide.idea],"",how if not guide.idea.is_empty() else "",
+		Loc.t("Start drawing when you are ready."),"")
+
+
+## The page behind Tab: what to do now, how to draw it, what is coming at you, and the keys.
+func _answer_page(size: Vector2, title: String) -> void:
+	var goal := String(_lesson.get("goal",""))
+	if goal.is_empty() and not d.mystery:
+		goal = word(d.encounters()[d.room].lesson)
+	var how := controls(_lesson,d.yard.caster.swap_buttons,d.caster.draw_then_aim,d.yard.caster.charged(),d.warded())
+	var alert := _alert() if not d.mystery or _combat_first() else ""
+	_page(size,title,[_tip() if alert.is_empty() else "",alert],goal,how,"",_course_keys())
+	var point := _focus() if not d.mystery or _combat_first() else Vector3.INF
+	if _snake_coach != null and _snake_coach.draw_head(_ui,size,String(_lesson.get("school",""))):
+		return
+	if point.is_finite():
+		_pointer(point,size)
+
+
+func _page(size: Vector2, title: String, lines: Array, goal: String, how: String, ready: String, keys: String) -> void:
+	var inner := PAGE_W-48.0
+	var glyph := _lesson.has("school")
+	var rows := [[lines[0],19,Color("c3cbe6")],[lines[1],23,WHITE],[goal,23,WHITE],[how,18,MINT],[keys,16,Color("c3cbe6")]]
+	var height := 74.0+(128.0 if glyph else 0.0)+(48.0 if ready != "" else 6.0)
+	for row: Array in rows:
+		if row[0] != "":
+			height += _tall(row[0],inner,row[1])+14.0
+	var at := Vector2(size.x-PAGE_W-48.0,maxf(20.0,(size.y-height)*0.5))
+	_ui.draw_rect(Rect2(at,Vector2(PAGE_W,height)),INK)
+	_ui.draw_rect(Rect2(at,Vector2(PAGE_W,height)),Color("aa894aab"),false,1.0)
+	_ui.draw_rect(Rect2(at,Vector2(3,height)),GOLD)
+	_label(title,at+Vector2(24,46),29,GOLD,inner)
+	var y := at.y+66.0
+	for i in rows.size():
+		if i == 2 and glyph:
+			_glyph_row(Vector2(at.x+84.0,y+58.0),1.9)
+			var name_x := 178.0+(125.0 if _lesson.get("combo",false) else 0.0)
+			_block(TrialGuide.label_of(_lesson),Vector2(at.x+name_x,y+42.0),PAGE_W-name_x-16.0,24 if name_x<200.0 else 19,GOLD)
+			y += 128.0
+		var row: Array = rows[i]
+		if row[0] != "":
+			y += _block(row[0],Vector2(at.x+24.0,y),inner,row[1],row[2])+14.0
+	if ready != "":
+		var pulse := 0.72+0.28*sin(_beat*3.0)
+		_label(ready,Vector2(at.x+24.0,y+22.0),20,Color(GOLD,pulse),inner)
+
+
+func _course_keys() -> String:
+	return "B   ·   %s      Home   ·   %s      Esc   ·   %s" % [Loc.t("Book"),word("Retry"),word("Return")]
+
+
+var _plate_at := Vector2.INF
+var _plate_side := 0
+
+## The tutorial's one place in a fight: beside the creature. A new glyph unfolds with its sentence while the world waits.
+## Then only the glyph and its name stay, until it has been cast once.
+func _plate(size: Vector2, guide: TrialGuide) -> void:
+	var glyph := _lesson.has("school")
+	var px := 21
+	var width := 300.0 if guide.line != "" else 172.0
+	var tall := _tall(guide.line,width-28.0,px)
+	var box := Vector2(width,(78.0 if glyph else 14.0)+(tall+12.0 if tall>0.0 else 0.0))
+	var boxes := _creature_boxes()
+	var spot := place(boxes,box,size,_plate_side)
+	_plate_side = int(spot.z)
+	var goal := Vector2(spot.x,spot.y)
+	# While the world waits the plate keeps still too: words do not move under the eye.
+	if not _plate_at.is_finite():
+		_plate_at = goal
+	elif guide.wait == "":
+		_plate_at = _plate_at.lerp(goal,1.0-exp(-TrialGuide.num("plate_follow_hz")*get_process_delta_time()))
+	var at := _plate_at-box*0.5
+	_ui.draw_rect(Rect2(at,box),Color(INK,0.86))
+	_ui.draw_rect(Rect2(at,Vector2(3,box.y)),GOLD)
+	if glyph:
+		_glyph_row(at+Vector2(42,40),1.15)
+		var x := 80.0+(74.0 if _lesson.get("combo",false) else 0.0)
+		_label(TrialGuide.label_of(_lesson),at+Vector2(x,47),20,GOLD,width-x-10.0)
+	if tall > 0.0:
+		_block(guide.line,at+Vector2(16,78.0 if glyph else 12.0),width-28.0,px,WHITE)
+	if guide.wait == TrialGuide.LESSON:
+		_ui.draw_rect(Rect2(at+Vector2(3,box.y-3),Vector2((width-3.0)*clampf(guide.left/maxf(guide.span,0.01),0.0,1.0),3)),MINT)
+
+
+## Screen boxes of the living creatures.
+func _creature_boxes() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	var cam: Camera3D = d.yard.magister
+	for a: Creature in d.active:
+		if a.alive and not cam.is_position_behind(a.pos()):
+			out.append(_screen_box(cam,a.pos(),a.extent*0.5))
+	return out
+
+
+static func _screen_box(cam: Camera3D, centre: Vector3, half: Vector3) -> Rect2:
+	var box := Rect2(cam.unproject_position(centre),Vector2.ZERO)
+	for i in 8:
+		var corner := centre+Vector3(half.x*(1 if i&1 else -1),half.y*(1 if i&2 else -1),half.z*(1 if i&4 else -1))
+		if not cam.is_position_behind(corner):
+			box = box.expand(cam.unproject_position(corner))
+	return box
+
+
+## Where a plate of `box` goes so that it lies beside the creature nearest the crosshair and covers none of them, nor the
+## crosshair and the strokes drawn around it. x, y: its centre. z: the side it chose, kept while it is as good.
+static func place(boxes: Array[Rect2], box: Vector2, size: Vector2, side: int) -> Vector3:
+	var mid := size*0.5
+	var unit := size.y/900.0
+	var gap := TrialGuide.num("plate_gap_px")*unit
+	var reach := TrialGuide.num("plate_reach")*size.y
+	var near := Rect2(mid,Vector2.ZERO)
+	var best := INF
+	for b in boxes:
+		var away := b.get_center().distance_to(mid)
+		if away < best and away < reach*2.0:
+			best = away
+			near = b
+	var pen := Rect2(mid-Vector2(90,70)*unit,Vector2(180,250)*unit)
+	var spots: Array[Vector2] = [
+		Vector2(near.end.x+gap+box.x*0.5,near.get_center().y),
+		Vector2(near.position.x-gap-box.x*0.5,near.get_center().y),
+		Vector2(near.get_center().x,near.position.y-gap-box.y*0.5),
+		mid+Vector2(reach+box.x*0.5,0.0),
+		mid-Vector2(reach+box.x*0.5,0.0)]
+	var chosen := 0
+	var least := INF
+	for i in spots.size():
+		var room := Rect2(box*0.5+Vector2.ONE*24.0,size-box-Vector2.ONE*48.0)
+		spots[i] = spots[i].clamp(room.position,room.end)
+		var spot := Rect2(spots[i]-box*0.5,box)
+		var cost := spots[i].distance_to(mid)+0.35*spots[i].distance_to(near.get_center())
+		for other in boxes:
+			cost += 0.25*spot.intersection(other.grow(gap*0.5)).get_area()/unit
+		cost += 0.25*spot.intersection(pen).get_area()/unit
+		if i == side:
+			cost -= 60.0*unit
+		if cost < least:
+			least = cost
+			chosen = i
+	return Vector3(spots[chosen].x,spots[chosen].y,chosen)
+
+
+## A puzzle room has time to read: the task and the way to draw stay together at the bottom, the glyph beside them.
+func _puzzle_ui(size: Vector2) -> void:
+	var how := ""
+	var note: String = d.status if d.status_until > d.clock else ""
+	if not is_instance_valid(d.held) and not d.has_effect("silence"):
+		var ci: CasterInput = d.yard.caster
+		if _lesson.get("combo",false) or _lesson.get("beam",false):
+			_live_pause(ci)
+		how = controls(_lesson, ci.swap_buttons, d.caster.draw_then_aim, ci.charged(), d.warded())
+		if _lesson.get("imbue",false) and d.activity=="loom":
+			_live_mantle(ci)
+			if not ci.drawing and not ci.charged() and d.mystery._mantle.is_finite():
+				how = Loc.t("Walk up to a brazier before your flame fades.")
+		if d.mystery.completed >= 0.0:
+			how = ""
+			note = word("Clear")
+		elif not _lesson.is_empty() and d.status_until <= d.clock:
+			note = _lesson.goal
+	if is_instance_valid(d.held):
+		note = word("Q  Squeeze     ·     E  Throw")
+	var panel := _instruction(size, note, how, d.status_until > d.clock)
+	if not _lesson.has("school") or d.mystery.completed >= 0.0:
+		return
+	if d.activity=="loom" and _lesson.get("imbue",false):
+		_mantle_card(panel.end.x if panel.size.x>0.0 else size.x*0.5+128.0, panel.position.y-119.0)
+		return
+	var n := 2 if _lesson.get("combo",false) else 1
+	var card := Rect2(Vector2(size.x*0.5-58.0*n,panel.position.y-119.0),Vector2(116*n,107))
+	_ui.draw_rect(card,INK)
+	_ui.draw_rect(Rect2(card.position+Vector2(0,105),Vector2(card.size.x,2)),GOLD)
+	_icon(_lesson.school,card.position+Vector2(58,42))
+	if n == 2:
+		_icon(_lesson.get("payload","water"),card.position+Vector2(174,42))
+
+
+func _ward_bar(size: Vector2) -> void:
+	if d.finished or not (d.warded() or d.ward_strength < Tuning.f("defense.ward_durability")):
+		return
+	var bar := Rect2(size.x*0.5-75,size.y*0.5+56,150,5)
+	_ui.draw_rect(bar, INK)
+	bar.size.x *= d.ward_strength / Tuning.f("defense.ward_durability")
+	_ui.draw_rect(bar, MINT)
 func _pointer(point: Vector3, size: Vector2) -> void:
 	var cam: Camera3D = d.yard.magister
 	var where := cam.unproject_position(point)
@@ -1968,65 +1943,6 @@ func _mirror() -> Creature:
 			priority = aim
 			best = a
 	return best
-
-
-func _sky_meter(a: Creature) -> void:
-	var m := a.memory
-	var p := Vector2(28,117)
-	_ui.draw_rect(Rect2(p,Vector2(330,55)),INK)
-	if m.get("storm",false):
-		var charges := int(m.charges)
-		var progress := clampf((a.age-float(m.fed))/maxf(0.1,float(m.fast_s)),0,1)
-		var tint := MINT if m.hungry else Color("bbcaff")
-		if m.hungry:
-			progress = clampf((float(m.cool_until)-a.age)/(float(a.cfg.interval)*(1.0 if m.hard else 2.0)),0,1)
-			_label("%.1f s" % maxf(0.0,float(m.cool_until)-a.age),p+Vector2(181,28),18,MINT,64)
-		_label("%d  /  %d" % [m.breaks,m.break_goal],p+Vector2(6,28),22,WHITE,78)
-		for i in m.break_goal:
-			var x: float = 96.0+24*i
-			_ui.draw_colored_polygon([p+Vector2(x,8),p+Vector2(x+7,18),p+Vector2(x,28),p+Vector2(x-7,18)],MINT if i<m.breaks else Color("465575"))
-		_ui.draw_colored_polygon([p+Vector2(255,8),p+Vector2(246,22),p+Vector2(254,22),p+Vector2(250,32),p+Vector2(267,16),p+Vector2(258,16),p+Vector2(264,8)], GOLD)
-		_label(str(charges),p+Vector2(263,28),21,GOLD,48)
-		_ui.draw_rect(Rect2(p+Vector2(12,40),Vector2(306,5)),Color("39435f"))
-		if a.age>=m.recover_until:
-			_ui.draw_rect(Rect2(p+Vector2(12,40),Vector2(306*progress,5)),tint)
-			_altitude_choices(a)
-	else:
-		var cold := maxf(0.0,float(m.get("facet_frost_until",-1.0))-a.age)
-		_label(Loc.t("Ice")+"   %.1f s" % cold,p+Vector2(2,29),20,MINT,326)
-		_ui.draw_rect(Rect2(p+Vector2(12,40),Vector2(306*cold/4.0,5)),MINT)
-
-
-## Put optional tactics below the meter. The main coach still offers
-## Ice and steam, and the centre of the screen belongs to attack tells.
-func _altitude_choices(a: Creature) -> void:
-	var m := a.memory
-	var mode := Weather.altitude(a)
-	var p := Vector2(28,177)
-	if _ui.size.x<1370:
-		# The centre alert drops below the title on small windows.
-		p.y = 224
-	if mode!="":
-		var tip := Loc.t(mode.capitalize())+"    %.1f s" % (float(m.altitude_until)-a.age)
-		_ui.draw_rect(Rect2(p,Vector2(205,34)),INK)
-		_label(tip,p+Vector2(5,23),17,Weather.CloudArt.LILAC,195)
-		return
-	if m.hungry or m.charges>0 or a.telegraph>0 or d.drawing() or d.yard.caster.charged():
-		return
-	for school: String in ["gravity","levitation"]:
-		_ui.draw_rect(Rect2(p,Vector2(330,48)),INK)
-		var pts := icon_line(GlyphBank.canonical_path(d.glyph(school)))
-		for i in pts.size():
-			pts[i] = p+Vector2(24,24)+pts[i]*0.70
-		_ui.draw_polyline(pts,Weather.CloudArt.LILAC,2.7,true)
-		_ui.draw_circle(pts[0],3.0,GOLD)
-		var text := altitude_tip(school)
-		var px := 17
-		while px>12 and _font.get_multiline_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,271,px).y>44.0:
-			px -= 1
-		on_screen.append(text)
-		_ui.draw_multiline_string(_font,p+Vector2(49,20),text,HORIZONTAL_ALIGNMENT_LEFT,271,px,2,WHITE)
-		p.y += 50
 
 
 func _live_pause(ci: CasterInput) -> void:

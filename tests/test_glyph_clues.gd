@@ -114,26 +114,3 @@ func test_open_eye_does_not_keep_the_old_drain_hint() -> void:
 	view.free()
 	done(d.yard)
 	await frames(2)
-
-
-func test_shake_notice_needs_paper_contact_during_drawing() -> void:
-	var d := CreatureDirector.open(self, CreatureDirector.index_of("foldling_crane"), true, true)
-	var view := Coach.new()
-	view.d = d
-	await frames(3)
-	d.disrupt("tremor",0.4,0.02)
-	view._watch_paper_hit()
-	t.check(not view._hand_message(false), "idle hand gets no retry cue")
-	var ci := d.yard.caster
-	ci.begin(ci.wand_hand())
-	view._watch_paper_hit()
-	t.check(view._hand_message(false), "paper tremor reaches the overlay while drawing")
-	t.check(not view._hand_message(true), "combat alert always wins")
-	ci.cancel()
-	d.disrupt("tremor",0.0)
-	t.check(view._hand_message(false), "message survives the short hit and mouse release")
-	view._hand_message_until = d.clock
-	t.check(not view._hand_message(false), "the message expires on the game clock")
-	view.free()
-	done(d.yard)
-	await frames(2)

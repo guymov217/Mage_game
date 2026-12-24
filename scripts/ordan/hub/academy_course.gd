@@ -193,6 +193,7 @@ func open_prepared() -> void:
 	trial.set_meta("course_total",total)
 	trial.set_meta("course_end",_end)
 	trial.resolved.connect(_record,CONNECT_ONE_SHOT)
+	trial.guide.open()
 	_changing=false
 	if not headless:
 		Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
@@ -236,6 +237,7 @@ func _next_page() -> int:
 func press(key: Key) -> bool:
 	if _changing or not is_instance_valid(trial):
 		return true
+	trial.guide.answer(false)   # (the hint pauses the room: no page turns under it)
 	if key == KEY_ESCAPE:
 		_changing=true
 		returned.emit.call_deferred()

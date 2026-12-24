@@ -1319,6 +1319,18 @@
  "Dry nearby drops before they merge.": [
   "scripts/creatures/trial_view.gd"
  ],
+ "Ink drops hop closer and melt together into a big one.": [
+  "scripts/creatures/trial_guide.gd"
+ ],
+ "The paper bird circles, then dives at your wand arm.": [
+  "scripts/creatures/trial_guide.gd"
+ ],
+ "Start drawing when you are ready.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Hold for a hint": [
+  "scripts/creatures/trial_view.gd"
+ ],
  "Split the big drop with an Earth Bolt.": [
   "scripts/creatures/trial_view.gd"
  ],
@@ -1550,8 +1562,9 @@
  "A mirror shard is guarding the last lens.": [
   "scripts/creatures/trial_view.gd"
  ],
- "Listen. The storm is repeating our spells.": [
-  "scripts/creatures/trial_view.gd"
+ "The storm is repeating our spells.": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/travel_screen.gd"
  ],
  "The dial points to a pair of moving mirrors.": [
   "scripts/creatures/trial_view.gd"
@@ -1726,8 +1739,9 @@
   "scripts/creatures/trial_view.gd",
   "scripts/ordan/hub/travel_screen.gd"
  ],
- "Seal the pools. The whale must surface to sing.": [
-  "scripts/creatures/trial_view.gd"
+ "Under the ink, something enormous is singing.": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/travel_screen.gd"
  ],
  "A golden letter floats free. A moth steals it.": [
   "scripts/creatures/trial_view.gd"
@@ -1847,15 +1861,16 @@
  "A sealed letter sleeps behind the eye. Follow the moth to read it.": [
   "scripts/creatures/trial_view.gd"
  ],
- "The ink is alive. Finish each glyph before the moth feeds.": [
+ "The ink is alive, and the moth is hungry.": [
   "scripts/creatures/trial_view.gd",
   "scripts/ordan/hub/travel_screen.gd"
  ],
  "The silk archive has gone dark. Carry a flame between the braziers.": [
   "scripts/creatures/trial_view.gd"
  ],
- "The Mother stole the last lamp. Put it out to break her hold.": [
-  "scripts/creatures/trial_view.gd"
+ "The Mother of Moths stole the last lamp.": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/travel_screen.gd"
  ],
  "The silk parts. Beyond the lamps, you hear the tick of a clock.": [
   "scripts/creatures/trial_view.gd"
@@ -1898,18 +1913,18 @@
  "Only one heart in the mirrors has a pulse.": [
   "scripts/creatures/trial_view.gd"
  ],
- "The hall remembers every spell. Listen for the echo.": [
+ "The hall remembers every spell.": [
   "scripts/creatures/trial_view.gd",
   "scripts/ordan/hub/travel_screen.gd"
  ],
  "The bells rang before the clock stopped. Undo their song.": [
   "scripts/creatures/trial_view.gd"
  ],
- "The toad swallowed the missing hour. Watch the jar.": [
+ "The toad swallowed the missing hour.": [
   "scripts/creatures/trial_view.gd",
   "scripts/ordan/hub/travel_screen.gd"
  ],
- "The double will copy three spells. Break its rhythm.": [
+ "Your reflection has learned to hold a wand.": [
   "scripts/creatures/trial_view.gd",
   "scripts/ordan/hub/travel_screen.gd"
  ],
@@ -1983,8 +1998,9 @@
  "The last bell has no voice. Wake the pipes.": [
   "scripts/creatures/trial_view.gd"
  ],
- "The bell can erase a spell as you draw it.": [
-  "scripts/creatures/trial_view.gd"
+ "Every time the bell rings, a word goes missing.": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/travel_screen.gd"
  ],
  "The quill remembers how to join two glyphs.": [
   "scripts/creatures/trial_view.gd"

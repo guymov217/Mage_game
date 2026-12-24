@@ -7,6 +7,7 @@ const Ordinary = preload("res://scripts/creatures/creature_ai.gd")
 const Boss = preload("res://scripts/creatures/boss_ai.gd")
 const Spells = preload("res://scripts/creatures/creature_spells.gd")
 const Presentation = preload("res://scripts/creatures/trial_view.gd")
+const Guide = preload("res://scripts/creatures/trial_guide.gd")
 const TABLE := "res://data/creatures/encounters.json"
 
 ## Bestiary groups whose `wire(a, difficulty)` gives a creature its framework brain (docs/bestiary/FRAMEWORK.md). Append only.
@@ -35,6 +36,7 @@ var finished := false
 var victory := false
 var status := ""
 var status_until := 0.0
+var status_answer := false       # the note answers something the player just did (a form that cannot be cast here)
 var ward_strength := 0.0
 var broken_until := 0.0
 var guard_button := 0
@@ -42,6 +44,7 @@ var held: Creature
 var squeezing := false
 var _toss := false
 var _view
+var guide                        # TrialGuide: who explains, when, and for how long the room waits (docs/tech/campaign_readability.md)
 var _audio
 var _score: OrdanScore
 var _effects := {}
@@ -141,6 +144,8 @@ func _begin(start: Vector3) -> void:
 		_view = Presentation.new()
 		_view.d = self
 		add_child(_view)
+	guide = Guide.new(self)
+	add_child(guide)
 	var row: Dictionary = _encounters[room]
 	var key: String = row.id
 	var cfg: Dictionary = _profiles[key]
@@ -355,6 +360,9 @@ func _physics_process(dt: float) -> void:
 		if victory:
 			projectiles.advance(dt)
 		return
+	if wizard.f.alive and guide.step(dt):
+		_stand_still(dt)
+		return
 	clock += dt
 	if not wizard.f.alive or yard.lost_slot == 0 or player().y < -3.0:
 		_finish(false)
@@ -402,6 +410,15 @@ func _physics_process(dt: float) -> void:
 		_finish(wizard.f.alive)
 
 
+## The room waits for a reader: no clock, no decision, no shot. The creatures breathe, the player looks, walks and guards.
+func _stand_still(dt: float) -> void:
+	_statuses(0.0)
+	for a: Creature in active:
+		if a.alive and is_instance_valid(a.visual):
+			a.idle_s += dt
+			a.visual.animate(a, dt)
+
+
 ## These mirrors hover. Catch the pivot's physical kick at their starting height
 ## and brake between steps, including during a tell. Frost gives a steady shot.
 func _land_mirror(a: Creature, dt: float) -> void:
@@ -428,6 +445,7 @@ func _refused(ev: CastEvent) -> void:
 	last_unavailable = ev
 	var form := Loc.t(String(ev.get_meta(&"unavailable_form")).capitalize())
 	note(form + "   ·   " + Loc.t("Practice only. No mana spent."))
+	status_answer = true
 
 
 func _cast(ev: CastEvent) -> void:
@@ -690,6 +708,7 @@ func glyph(school: String) -> String:
 
 func note(text: String, args: Array = []) -> void:
 	var message: String = _view.word(text) if _view else text
+	status_answer = false
 	status = message if args.is_empty() else message % args
 	status_until = clock + float(_balance.notice_s)
 

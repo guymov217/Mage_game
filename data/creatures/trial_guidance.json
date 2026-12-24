@@ -1,0 +1,19 @@
+{
+  "_about": "Who explains, when, and for how long the world waits for a reader (docs/tech/campaign_readability.md). Guy, 24 Dec: explanations live in the tutorial only.",
+  "tutorial_chapters": {"value": 1, "doc": "docs/tech/campaign_readability.md 1: story chapters that explain (the library, four pages, ends with the ink and paper exam). Every later fight is learnt by watching", "impl": true},
+  "words_per_s": {"value": 2.8, "doc": "docs/tech/campaign_readability.md 3: the slow reader the world waits for, words a second", "impl": true},
+  "cjk_per_word": {"value": 2.0, "doc": "docs/tech/campaign_readability.md 3: Chinese and Japanese signs that read as long as one word", "impl": true},
+  "thai_per_word": {"value": 4.0, "doc": "docs/tech/campaign_readability.md 3: Thai letters that read as long as one word (no spaces between words)", "impl": true},
+  "notice_s": {"value": 0.6, "doc": "docs/tech/campaign_readability.md 3: time to notice a new line before reading it, seconds", "impl": true},
+  "glyph_s": {"value": 0.9, "doc": "docs/tech/campaign_readability.md 3: extra time to look at a glyph shown with a line, seconds", "impl": true},
+  "wait_max_s": {"value": 9.0, "doc": "docs/tech/campaign_readability.md 3: the longest the world waits for one line, seconds", "impl": true},
+  "linger_s": {"value": 1.5, "doc": "docs/tech/campaign_readability.md 2: a line stays this long after the fight goes on, then folds to its glyph and name, seconds", "impl": true},
+  "settle_s": {"value": 0.25, "doc": "docs/tech/campaign_readability.md 3: a new thing must stay the answer this long before it is explained, seconds", "impl": true},
+  "arm_s": {"value": 0.9, "doc": "docs/tech/campaign_readability.md 2: the opening card ignores every button and key this long, seconds (a click or an Enter left over from the page before)", "impl": true},
+  "pen_share": {"value": 0.05, "doc": "docs/tech/campaign_readability.md 2: a stroke this long (share of the screen height) is a glyph begun, not a stray click", "impl": true},
+  "act_s": {"value": 0.35, "doc": "docs/tech/campaign_readability.md 3: a button pressed after this long says the line was read, seconds", "impl": true},
+  "offer_after": {"value": 2, "doc": "docs/tech/campaign_readability.md 4: defeats in one fight before the defeat page offers the hint key", "impl": true},
+  "plate_gap_px": {"value": 34, "doc": "docs/tech/campaign_readability.md 2: distance of the guidance plate from the creature's outline, pixels at 900 lines", "impl": true},
+  "plate_reach": {"value": 0.3, "doc": "docs/tech/campaign_readability.md 2: the plate stays within this share of the screen height from the crosshair", "impl": true},
+  "plate_follow_hz": {"value": 5.0, "doc": "docs/tech/campaign_readability.md 2: how fast the plate follows the creature (first-order rate, 1/s)", "impl": true}
+}
