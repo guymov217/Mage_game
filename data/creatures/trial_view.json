@@ -13,8 +13,5 @@
   "tell_glow": {"value": {"mirror_shard": 2.2, "rune_snake": 2.6, "rune_snake_head": 0.4, "star_grain": 2.2, "lantern_eater": 1.7, "glyph_moth": 2.4, "alchemy_toad": 1.8}, "doc": "CLAUDE.md 'every attack is read before it lands': how much brighter than the common warm glow a small creature's warning is, by model (1 where absent). rune_snake_head: how much its casting head swells instead (share). docs/tech/campaign_readability.md", "impl": true},
   "cover_check_s": {"value": 0.15, "doc": "docs/tech/campaign_readability.md: seconds between two looks from the eye to the weak place", "impl": true},
   "cover_gap_m": {"value": 1.0, "doc": "docs/tech/campaign_readability.md: what stops the look counts as cover only this far in front of the weak place", "impl": true},
-  "cover_checks": {"value": 4, "doc": "docs/tech/campaign_readability.md: looks in a row that must find it covered before the mark is drawn (no flicker as a pillar passes)", "impl": true},
-  "panel_delay_s": {"value": 1.75, "doc": "הבסטיארי הקסום: the Clear / Defeat panel waits this long after the end so the shatter, burn or fall is seen first", "impl": true},
-  "panel_top_y": {"value": 0.16, "doc": "הבסטיארי הקסום: top of the end panel when the remains lie low on the screen (under the title, off the remains)", "impl": true},
-  "panel_y": {"value": 0.7, "doc": "הבסטיארי הקסום: top of the end panel as a share of the screen height (the lower third, away from the target)", "impl": true}
+  "cover_checks": {"value": 4, "doc": "docs/tech/campaign_readability.md: looks in a row that must find it covered before the mark is drawn (no flicker as a pillar passes)", "impl": true}
 }

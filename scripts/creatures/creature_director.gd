@@ -53,8 +53,8 @@ var _next_id := 1
 var _started := false
 var _rewards := {}
 ## What the ending may say about this fight (docs/tech/stage_ending.md): blows that landed on the wizard, the last creature
-## that fell {id, at}, the spell that felled it (null: something slower did), and whether the bestiary did not know it.
-var tally := {"hits": 0, "last": {}, "spec": null, "first": false}
+## that fell {id, at}, the spell that felled it (null: no spell did) and how long before it had struck, and whether the bestiary did not know it.
+var tally := {"hits": 0, "last": {}, "spec": null, "ago": 0.0, "first": false}
 var _blow := {}
 static var _encounters: Array = []
 static var _profiles := {}
@@ -323,9 +323,10 @@ func defeat(a: Creature, reward: bool = true) -> void:
 	if reward:
 		cue(a, "death")
 		_rewards[a.cid] = true
-		var struck: bool = _blow.get("id", 0) == a.get_instance_id() and clock - float(_blow.at) <= float(_balance.telegraph_min_s)
+		var struck: bool = _blow.get("id", 0) == a.get_instance_id()
 		tally.last = {"id": a.cid, "at": a.pos()}
 		tally.spec = _blow.spec if struck else null
+		tally.ago = clock - float(_blow.at) if struck else 0.0
 		if _view:
 			_view.collect(a.pos(), a.cid, a.cfg.boss)
 		a.collapse()

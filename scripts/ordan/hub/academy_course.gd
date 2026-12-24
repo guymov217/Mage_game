@@ -185,10 +185,16 @@ func open_prepared() -> void:
 		total = 1
 	elif mode != "":
 		trial.set_meta("story_beat",beat)
+		var chapter := STARTS.bsearch(beat,false)-1
+		trial.set_meta("replay",mode in PATHS and beat-STARTS[chapter] < bookmark(chapter))
+		if mode in PATHS and beat+1-STARTS[chapter] == pages(chapter):
+			trial.set_meta("chapter_end",chapter)
 		if beat in [14,17]:
 			preload("res://scripts/creatures/paired_hunt.gd").open(trial)
 		page = beat+1
 		total = ROOMS.size()
+	else:
+		trial.set_meta("replay",index < checkpoint(MASTER if expert else KEY))
 	trial.set_meta("course_step",page)
 	trial.set_meta("course_total",total)
 	trial.set_meta("course_end",_end)
@@ -236,6 +242,9 @@ func _next_page() -> int:
 
 func press(key: Key) -> bool:
 	if _changing or not is_instance_valid(trial):
+		return true
+	# The page of a finished room: a key left over from the fight turns nothing.
+	if key != KEY_ESCAPE and trial.finished and trial._view != null and trial._view.ending != null and not trial._view.ending.takes(key):
 		return true
 	if trial.guide != null:
 		trial.guide.answer(false)   # (the hint pauses the room: no page turns under it)

@@ -8,8 +8,11 @@ static var _done := {}
 
 
 ## {strokes: [{line, width, layer}], wash: Image, size: Vector2 (the plate's share of a unit square, centred on 0)}
-static func plate(key: String, cfg: Dictionary) -> Dictionary:
+static func plate(key: String, cfg: Dictionary, folded := {}) -> Dictionary:
 	if _done.has(key):
+		return _done[key]
+	if folded.has(key):
+		_done[key] = _paper(folded[key], cfg)
 		return _done[key]
 	var raw := FileAccess.get_file_as_bytes(ART + key + ".vox")
 	if raw.is_empty():
@@ -19,6 +22,68 @@ static func plate(key: String, cfg: Dictionary) -> Dictionary:
 	var made := _draw(raw, Basis(Vector3.RIGHT, deg_to_rad(float(view[1]))) * Basis(Vector3.UP, deg_to_rad(float(view[0]))), cfg, crease)
 	_done[key] = made
 	return made
+
+
+## A folded sheet: flat facets, straight edges, a light hatch on the ones that turn from the lamp.
+static func _paper(from: Dictionary, cfg: Dictionary) -> Dictionary:
+	var n := int(cfg.grid)
+	var facets: Array[PackedVector2Array] = []
+	for row: Dictionary in from.facets:
+		var shape: PackedVector2Array = []
+		for p: Array in row.at:
+			shape.append(Vector2(4 + float(p[0]) * (n - 8), 4 + float(p[1]) * (n - 8)))
+		facets.append(shape)
+	var top: PackedInt32Array = []
+	top.resize(n * n)
+	top.fill(-1)
+	for i in facets.size():
+		var box := Rect2(facets[i][0], Vector2.ZERO)
+		for p in facets[i]:
+			box = box.expand(p)
+		for y in range(int(box.position.y), int(box.end.y) + 1):
+			for x in range(int(box.position.x), int(box.end.x) + 1):
+				if Geometry2D.is_point_in_polygon(Vector2(x, y), facets[i]):
+					top[y * n + x] = i
+	var strokes: Array[Dictionary] = []
+	var edges: Array = []
+	for i in facets.size():
+		var ring := facets[i].duplicate()
+		ring.append(ring[0])
+		for j in ring.size() - 1:
+			edges.append([ring[j], ring[j+1], i, float(cfg.edge_px) * 1.15, 0])
+	for line: Array in from.lines:
+		edges.append([Vector2(4 + float(line[0][0]) * (n - 8), 4 + float(line[0][1]) * (n - 8)), Vector2(4 + float(line[1][0]) * (n - 8), 4 + float(line[1][1]) * (n - 8)),
+			facets.size(), float(cfg.paint_px), 2])
+	for edge: Array in edges:
+		# (an edge under a nearer facet is not drawn)
+		var line: PackedVector2Array = []
+		var far := int((edge[0] as Vector2).distance_to(edge[1]))
+		for k in far + 1:
+			var p: Vector2 = (edge[0] as Vector2).lerp(edge[1], float(k) / far)
+			if top[int(p.y) * n + int(p.x)] <= int(edge[2]):
+				line.append(p)
+			if (top[int(p.y) * n + int(p.x)] > int(edge[2]) or k == far) and not line.is_empty():
+				if line.size() > 18:   # (what a shared edge leaves of the hidden one)
+					strokes.append({"line": line, "width": float(edge[3]), "layer": int(edge[4])})
+				line = PackedVector2Array()
+	var dark := _zeros(n * n)
+	var wash := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var i := top[y * n + x]
+			if i >= 0:
+				dark[y * n + x] = float(from.facets[i].tone)
+				wash.set_pixel(x, y, Color("fff6df").lerp(Color(cfg.wash_hex), dark[y * n + x]) * Color(1, 1, 1, 0.8))
+			else:
+				wash.set_pixel(x, y, Color("fff6df00"))
+	var row: Array = cfg.hatch[0]
+	_hatch(strokes, dark, n, n, float(row[0]), float(row[1]) * 1.25, float(row[2]), float(row[3]), int(row[4]))
+	for stroke in strokes:
+		var line: PackedVector2Array = stroke.line
+		for i in line.size():
+			line[i] = line[i] / n - Vector2.ONE * 0.5
+		stroke.line = line
+	return {"strokes": strokes, "wash": wash, "size": Vector2.ONE}
 
 
 static func _draw(raw: PackedByteArray, turn: Basis, cfg: Dictionary, crease: float) -> Dictionary:
@@ -352,6 +417,6 @@ static func _hatch(strokes: Array[Dictionary], dark: PackedFloat32Array, w: int,
 			if on:
 				line.append(p)
 			if (not on or k == reach) and not line.is_empty():
-				if line.size() > 5:
+				if line.size() > 18:   # (what a shared edge leaves of the hidden one)
 					strokes.append({"line": line, "width": width, "layer": layer})
 				line = PackedVector2Array()

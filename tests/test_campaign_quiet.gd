@@ -146,8 +146,7 @@ func test_the_hint_is_offered_after_two_defeats_and_only_on_the_defeat_page() ->
 		var view := _screen(d)
 		await _step(0.2)
 		d._finish(false)
-		view._end_age = 60.0
-		await frames(3)
+		await _step(1.2)
 		t.eq("\n".join(view.on_screen).contains(offer),i>=1,"defeat %d" % (i+1))
 		await _close(c)
 	var last := _room(6)

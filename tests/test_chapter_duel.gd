@@ -26,22 +26,29 @@ func _close(s: AcademySession) -> void:
 	Physique.forced = ""
 
 
-func test_footer_hands_enter_to_the_chapter_card_after_the_shatter() -> void:
+func test_the_end_of_a_chapter_shows_each_choice_once() -> void:
+	var c := Course.new()
+	add_child(c)
+	c.chapter_duel_requested.connect(func(): pass)
+	c.casual_hall_requested.connect(func(): pass)
+	Save.set_value(Course.BOOK[1],2)
+	c.start(true,false,-1,"garden")
+	var d := c.trial
 	var view := preload("res://scripts/creatures/trial_view.gd").new()
-	var d := CreatureDirector.new()
 	view.d = d
-	d.finished = true
-	d.victory = true
-	d.set_meta("chapter_duel",1)
-	d.set_meta("casual_hall",true)
-	var advance := view.result_action(true,7,34)
-	t.check(view.result_footer(advance).begins_with(advance),"Enter is visible before the panel")
-	view._end_age = float(view._view_cfg.panel_delay_s.value)
-	t.eq(view.result_footer(advance),"Home   ·   Retry      Esc   ·   Return","only Home and Esc stay in the footer")
-	d.remove_meta("chapter_duel")
-	t.check(view.result_footer(advance).begins_with(advance),"other room results retain their existing prompt")
-	view.free()
-	d.free()
+	d._view = view
+	d.add_child(view)
+	d.guide.go()
+	d._finish(true)
+	for i in 900:
+		await frames(1)
+		if view.ending != null and view.ending.age > 0.6:
+			break
+	var said := "\n".join(view.ending.on_screen)
+	for choice: String in [view.result_action(true,7,34),"Home   ·   ","Esc   ·   ","T  ·  ","P  ·  "]:
+		t.eq(said.count(choice),1,"once: "+choice)
+	c.queue_free()
+	await frames(3)
 
 
 func test_offer_only_on_winning_story_endings() -> void:

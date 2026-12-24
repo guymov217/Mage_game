@@ -9,6 +9,8 @@ extends "res://tests/campaign_hand.gd"
 ##   FILM      1: draw every frame (for --write-movie), read each card and lesson at three words a second and act only then
 ##   SCALE_3D  the room's own render scale in a film (1 when absent), for slow software rendering. The words stay sharp
 ##   AFTER     photograph this many seconds after the room was won or lost instead, and stop after the last
+##   TRIALS    1: the creature of that beat, but in the free trials
+##   FORCE     win, lose or die: end the room after the first spell instead of playing it (layout photographs of the endings)
 ##   FROM      in a film, leave the room undrawn until this second (the part before it is cut away)
 ##   TAB       1: hold Tab once the opening is over
 ##   IDLE      1: read the opening, then only look and step aside, to see what the creature does by itself
@@ -54,7 +56,12 @@ func _ready() -> void:
 		Save.set_value(Course.BOOK[chapter],beat-int(Course.STARTS[chapter]))
 		var course := Course.new()
 		add_child(course)
-		course.start(false,false,-1,Course.PATHS[chapter])
+		if _env("TRIALS","") != "":
+			# The same creature in the free trials: a boss that does not end a chapter.
+			Save.set_value(Course.KEY,Course.route()[Course.ROOMS[beat]])
+			course.start(false,false,-1,"")
+		else:
+			course.start(false,false,-1,Course.PATHS[chapter])
 		var d := course.trial
 		current_beat = beat
 		attach(d)
@@ -74,7 +81,12 @@ func _ready() -> void:
 			if d.guide.wait in [TrialGuide.STORY,TrialGuide.LESSON]:
 				await get_tree().process_frame
 				continue
-			var plan: Dictionary = early.next(beat,d,n,d.clock) if beat < 16 else late.next(beat,d,n,d.clock)
+			var plan: Dictionary
+			if _env("TRIALS","") != "" and not d.active.is_empty():
+				await _rest(d,1.5)
+				plan = {"school":"fire","form":"bolt","aim":d.active[0].pos(),"size":0.3}
+			else:
+				plan = early.next(beat,d,n,d.clock) if beat < 16 else late.next(beat,d,n,d.clock)
 			if plan.has("error"):
 				break
 			if d.guide.wait == TrialGuide.CARD:
@@ -84,6 +96,19 @@ func _ready() -> void:
 				plan = {"school":d.guide.plan.school,"form":TrialGuide.key_of(d.guide.plan).get_slice("/",1),"aim":d.active[0].pos(),"size":0.3}
 			await act(d,plan)
 			n += 1
+			if _env("FORCE","") != "":
+				await _rest(d,0.4)
+				var spec: SpellSpec = d.last_cast.spec if d.last_cast != null else null
+				if _env("FORCE","") == "win":
+					for a: Creature in d.active.duplicate():
+						d.impact(a,spec.subject if spec else "fire",spec.form if spec else "bolt",1.0,a.pos(),d.aim(),"","",0,spec)
+						d.defeat(a)
+				if _env("FORCE","") == "die":
+					d.wizard.f.die("probe")
+					while not d.finished:
+						await get_tree().process_frame
+				if not d.finished:
+					d._finish(_env("FORCE","") == "win")
 		while not stopped:
 			await get_tree().process_frame
 		release_controls()
