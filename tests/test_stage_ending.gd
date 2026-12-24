@@ -217,6 +217,32 @@ func test_the_shot_holds_the_winner_whole() -> void:
 	get_window().size = was
 
 
+## A real defeat: he lies where he fell, seen from above, whole, and the page is beside him.
+func test_the_fallen_one_is_seen_whole_too() -> void:
+	var c := _room(6)
+	var d := c.trial
+	var view := _screen(d)
+	d.guide.go()
+	await _step(0.3)
+	d.wizard.f.die("test")
+	for i in 600:
+		await frames(1)
+		if d.finished:
+			break
+	t.check(d.finished and not d.victory,"his death ends the room")
+	await frames(2)
+	var e := view.ending
+	await _until(e,1.6)
+	t.eq(e.weight,"defeat","weight")
+	var size := e._ui.get_viewport_rect().size
+	for part: Node3D in d.wizard.f.parts:
+		if not is_instance_valid(part) or part.get("severed") == true:
+			continue
+		var p := e.lens.unproject_position(part.global_position)
+		t.check(Rect2(Vector2.ZERO,size).has_point(p) and not e.page_box().has_point(p),"%s is in frame, off the page" % part.name)
+	await _close(c)
+
+
 func test_a_winner_gets_up_however_he_fell() -> void:
 	for i in 6:
 		var c := _room(2)

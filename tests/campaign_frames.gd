@@ -10,7 +10,7 @@ extends "res://tests/campaign_hand.gd"
 ##   SCALE_3D  the room's own render scale in a film (1 when absent), for slow software rendering. The words stay sharp
 ##   AFTER     photograph this many seconds after the room was won or lost instead, and stop after the last
 ##   TRIALS    1: the creature of that beat, but in the free trials
-##   FORCE     win or lose: end the room after the first spell instead of playing it (layout photographs of the endings)
+##   FORCE     win, lose or die: end the room after the first spell instead of playing it (layout photographs of the endings)
 ##   FROM      in a film, leave the room undrawn until this second (the part before it is cut away)
 ##   TAB       1: hold Tab once the opening is over
 ##   IDLE      1: read the opening, then only look and step aside, to see what the creature does by itself
@@ -103,6 +103,10 @@ func _ready() -> void:
 					for a: Creature in d.active.duplicate():
 						d.impact(a,spec.subject if spec else "fire",spec.form if spec else "bolt",1.0,a.pos(),d.aim(),"","",0,spec)
 						d.defeat(a)
+				if _env("FORCE","") == "die":
+					d.wizard.f.die("probe")
+					while not d.finished:
+						await get_tree().process_frame
 				if not d.finished:
 					d._finish(_env("FORCE","") == "win")
 		while not stopped:
