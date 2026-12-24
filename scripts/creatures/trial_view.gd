@@ -36,6 +36,9 @@ var _spark_mesh: BoxMesh
 var _pigment: Color
 ## Every line painted in the last frame, in order. Tests and probes count the words a player is asked to read.
 var on_screen: PackedStringArray = []
+const Ending := preload("res://scripts/creatures/trial_ending.gd")
+var ending: Ending               # the page a won room ends with (docs/tech/stage_ending.md)
+var room_name := ""              # what this room was called while it was being fought
 
 static func strings() -> Dictionary:
 	var lang := SpellNames.current_code()
@@ -98,6 +101,11 @@ func _process(dt: float) -> void:
 		_lesson = plan
 	if d.finished:
 		_end_age = maxf(_end_age, 0.0) + dt
+		if ending == null and d.victory and not d.mystery:
+			ending = Ending.new()
+			ending.d = d
+			ending.view = self
+			add_child(ending)
 	if d.has_effect("ink") or _ink_left > 0.0:
 		_show_ink()
 	_ward.visible = d.warded()
@@ -768,6 +776,11 @@ func _paint() -> void:
 		title = word("Great Ink Drop" if d.active[0].model_id == "great_ink_drop" else "Ink Drop")
 	elif d.active.size() > 1:
 		title += "  ×%d" % d.active.size()
+	if not d.finished:
+		room_name = title.get_slice("  ×",0)
+	elif ending != null:
+		on_screen.append_array(ending.on_screen)
+		return
 	var fight: bool = not d.mystery or _combat_first()
 	if d.guide.asking:
 		_answer_page(size,title)

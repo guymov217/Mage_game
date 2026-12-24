@@ -8,6 +8,8 @@ extends "res://tests/campaign_hand.gd"
 ##   TELLS     also photograph this many threats, each move once, a third of a second into its warning
 ##   FILM      1: draw every frame (for --write-movie), read each card and lesson at three words a second and act only then
 ##   SCALE_3D  the room's own render scale in a film (1 when absent), for slow software rendering. The words stay sharp
+##   AFTER     photograph this many seconds after the room was won or lost instead, and stop after the last
+##   FROM      in a film, leave the room undrawn until this second (the part before it is cut away)
 ##   TAB       1: hold Tab once the opening is over
 ##   IDLE      1: read the opening, then only look and step aside, to see what the creature does by itself
 ## Run: xvfb-run ... --fixed-fps 30 -- --probe campaign_frames
@@ -101,7 +103,7 @@ static func _threat(a: Creature) -> String:
 
 
 func _film(d: CreatureDirector, beat: int, lang: String) -> void:
-	var shots := _env("SHOTS","1,4,8").split_floats(",")
+	var shots := _env("SHOTS","1,4,8" if _env("AFTER","")=="" else "9999").split_floats(",")
 	var dest := OS.get_environment("SHOT_DIR")
 	var limit := float(_env("SECONDS","9"))
 	var frames_n := 0
@@ -110,7 +112,17 @@ func _film(d: CreatureDirector, beat: int, lang: String) -> void:
 	var kinds := {}
 	var tells := int(_env("TELLS","0"))
 	var told := {}
+	var after := _env("AFTER","").split_floats(",",false)
+	var over := false
 	while _clock < limit:
+		if d.finished and not over:
+			over = true
+			print("CALM_END ",_clock)
+			if not after.is_empty():
+				shots.clear()
+				for t in after:
+					shots.append(_clock+t)
+				limit = shots[-1]+0.1
 		if tells > told.size() and is_instance_valid(d) and not d.guide.calm():
 			for a: Creature in d.active:
 				if a.telegraph <= 0.0:
@@ -124,7 +136,7 @@ func _film(d: CreatureDirector, beat: int, lang: String) -> void:
 				print("CALM_TELL ",JSON.stringify({"beat":beat,"at":snappedf(_clock+WARM+0.05,0.1),"who":a.cid,"move":move,"wind":a.telegraph}))
 				break
 		# Software rendering is slow. Draw only the last frames before a photograph (exposure and trails settle).
-		var soon := _env("FILM","") != "" or not shots.is_empty() and dest != "" and shots[0]-_clock < WARM
+		var soon := _env("FILM","") != "" and _clock >= float(_env("FROM","0")) or not shots.is_empty() and dest != "" and shots[0]-_clock < WARM
 		get_viewport().disable_3d = not soon
 		if soon:
 			await RenderingServer.frame_post_draw

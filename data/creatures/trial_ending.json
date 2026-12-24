@@ -1,0 +1,19 @@
+{
+  "_about": "How a room of the academy ends: the bestiary page that is inked in front of the player and sealed with wax in the school that won, and the camera's eased turn to the wizard and what is left. docs/tech/stage_ending.md. Times are seconds of game time from the last blow; page lengths are of a 600 x 800 page.",
+  "times": {"value": {
+    "ordinary": {"camera": 0.25, "turn": 1.15, "page": 0.4, "fly": 0.5, "ink": 0.8, "ink_s": 0.95, "name": 0.75, "line": 1.35, "facts": 1.5, "wax": 1.45, "press": 1.95, "keys": 0.4}
+  }, "doc": "Guy, 24 Dec: an ordinary stage takes about 2 s and is skippable at once. camera / turn: when it leaves the player's eye and how long it takes; page / fly: when the page leaves the remains and how long it flies; ink: the first pen stroke; press: the seal lands; keys: when they show and work", "impl": true},
+  "arm_s": {"value": 0.3, "doc": "Guy, 24 Dec: a key left over from the fight cannot skip the ending: presses this soon after the last blow, and keys still held from before it, do nothing", "impl": true},
+  "page_share": {"value": 0.78, "doc": "docs/tech/stage_ending.md: the page's height as a share of the screen's", "impl": true},
+  "page_at": {"value": [0.735, 0.46], "doc": "docs/tech/stage_ending.md: the middle of the page as a share of the screen", "impl": true},
+  "page_tilt_deg": {"value": 3.2, "doc": "docs/tech/stage_ending.md: how far the page leans, as a sheet held up by hand", "impl": true},
+  "page_sharp": {"value": 1.35, "doc": "docs/tech/stage_ending.md: the page is painted this much finer than it is shown", "impl": true},
+  "camera": {"value": {"reach_m": 3.7, "rise_m": 0.55, "aim_y_m": 0.15, "fov": 50.0, "group_x": -0.42, "turns_deg": [55, 40, 70, 28, 85, 15, 100, 0], "remains_m": 3.2, "gap_m": 0.35}, "doc": "docs/tech/stage_ending.md: the composed view: distance and height over the wizard's chest, where the wizard and the remains stand on the screen (-1 left edge, 1 right edge), and the turns round the wizard tried in this order until one sees both freely", "impl": true},
+  "plate": {"value": {
+    "view_deg": [-34, 20],
+    "views": {"foldling_crane": [-45, 55], "foldling_sheet": [-30, 55], "rune_snake": [-48, 30], "glyph_moth": [-14, 40], "open_tome": [-24, 34], "ink_whale": [-52, 18]},
+    "grid": 230, "smooth_cubes": 0.45, "crease": {"foldling_crane": 0.55, "foldling_frog": 0.9, "foldling_box": 0.9, "foldling_sheet": 0.8, "mirror_shard": 0.7}, "outline_px": 3.0, "outline_run": 74, "edge_px": 2.0, "edge_cells": 2.4, "paint_px": 1.2, "paint_min": 14, "paint_levels": [0.32, 0.62], "dark_paint": 0.5,
+    "hatch": [[-52, 4.4, 0.47, 1.15, 3], [24, 4.4, 0.66, 1.05, 4]],
+    "wash_hex": "8a6a43", "wash_colour": 0.72, "wash_alpha": [0.3, 0.62]
+  }, "doc": "docs/tech/stage_ending.md: how a creature's voxels become an ink drawing (view: yaw and pitch in degrees; grid: cells of the drawing; edge_cells: how many cubes nearer a part must be to get its own line; hatch: angle, gap, darkness it begins at, width, order)", "impl": true}
+}

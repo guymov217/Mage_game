@@ -937,5 +937,16 @@
  "Two Air Bolts • %.1f s": "ศรเวทวายุ 2 ดอก • %.1f วิ",
  "Or fire an Arcane Bolt at the letter from the white mark.": "หรือยืนบนเครื่องหมายสีขาวแล้วยิงศรเวทลี้ลับใส่ตัวอักษร",
  "Draw a triangle, a straight line and a small loop. The short cord pushes back for 1 s. Fire melts it.": "วาดสามเหลี่ยม ลากเส้นตรง แล้ววาดห่วงเล็กที่ปลาย พอเชือกหดสั้นจะผลักกลับนาน 1 วินาที ไฟละลายเชือกได้",
- "Fire a Bolt when the hands frame the bell.": "ยิงศรเวทเมื่อมีมือปรากฏทั้งสองข้างของระฆัง"
+ "Fire a Bolt when the hands frame the bell.": "ยิงศรเวทเมื่อมีมือปรากฏทั้งสองข้างของระฆัง",
+ "Fire had the last word.": "ไฟเป็นฝ่ายพูดคำสุดท้าย",
+ "The water carried it away.": "สายน้ำพัดพามันไปแล้ว",
+ "A stone settled it.": "หินก้อนเดียวตัดสินทุกอย่าง",
+ "The wind took what was left.": "สายลมพัดเอาส่วนที่เหลือไป",
+ "The cold held it still.": "ความหนาวตรึงมันให้นิ่งสนิท",
+ "An unseen hand ended it.": "มือที่มองไม่เห็นเป็นผู้ปิดฉาก",
+ "The last word was yours.": "คำสุดท้ายเป็นของคุณ",
+ "New page in the bestiary": "หน้าใหม่ในสารานุกรมสัตว์วิเศษ",
+ "Not a scratch on you": "ไม่มีแม้แต่รอยขีดข่วน",
+ "This room has told you its secret.": "ห้องนี้เล่าความลับให้คุณฟังแล้ว",
+ "This page is not finished yet.": "หน้านี้ยังวาดไม่เสร็จ"
 }

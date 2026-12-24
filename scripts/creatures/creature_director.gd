@@ -52,6 +52,10 @@ var _pending: Array[CastEvent] = []
 var _next_id := 1
 var _started := false
 var _rewards := {}
+## What the ending may say about this fight (docs/tech/stage_ending.md): blows that landed on the wizard, the last creature
+## that fell {id, at}, the spell that felled it (null: something slower did), and whether the bestiary did not know it.
+var tally := {"hits": 0, "last": {}, "spec": null, "first": false}
+var _blow := {}
 static var _encounters: Array = []
 static var _profiles := {}
 static var _names := {}
@@ -137,6 +141,9 @@ func _begin(start: Vector3) -> void:
 	projectiles.director = self
 	add_child(projectiles)
 	yard.magister.creature_ray = projectiles.raycast
+	yard.hits.landed.connect(func(_ev: HitEvent, f: Fighter, _part: VoxelPart, _res: Dictionary) -> void:
+		if f == wizard.f and not finished:
+			tally.hits += 1)
 	caster.cast.connect(_cast)
 	if not yard.headless:
 		_audio = preload("res://scripts/creatures/trial_audio.gd").new()
@@ -315,6 +322,9 @@ func defeat(a: Creature, reward: bool = true) -> void:
 	if reward:
 		cue(a, "death")
 		_rewards[a.cid] = true
+		var struck: bool = _blow.get("id", 0) == a.get_instance_id() and clock - float(_blow.at) <= float(_balance.telegraph_min_s)
+		tally.last = {"id": a.cid, "at": a.pos()}
+		tally.spec = _blow.spec if struck else null
 		if _view:
 			_view.collect(a.pos(), a.cid, a.cfg.boss)
 		a.collapse()
@@ -338,6 +348,10 @@ func _finish(won: bool) -> void:
 	projectiles.clear()
 	_effects.clear()
 	_statuses(0.0)
+	if won:
+		var known: Dictionary = Save.get_value("ordan_bestiary", {})
+		for cid in _rewards:
+			tally.first = tally.first or not known.has(cid)
 	# The test runner has a private save. Exercise the same persistence there
 	# while leaving the user's campaign untouched in unattended headless runs.
 	if won and (not yard.headless or OS.get_cmdline_user_args().has("--test")):
@@ -485,6 +499,7 @@ func impact(a: Creature, school: String, form: String, power: float, at: Vector3
 	power *= impact_share
 	a.last_part = part if part != "" else a.part_at(at)
 	a.last_spell_id = spell_id
+	_blow = {"id": a.get_instance_id(), "at": clock, "spec": spell}
 	var body := a.body_for(a.last_part)
 	var ev := HitEvent.new()
 	ev.point = at

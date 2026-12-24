@@ -1,0 +1,44 @@
+extends Node2D
+## The ending page alone, at chosen ages, without a room. Env: KEYS (models), AGES, OUT, LANG_CODE; VIEWS yaw:pitch,... draws
+## the first model from each angle instead. Not a suite.
+const Page := preload("res://scripts/creatures/ending_page.gd")
+const Ink := preload("res://scripts/creatures/creature_ink.gd")
+
+
+func _ready() -> void:
+	RenderingServer.set_default_clear_color(Color("1b2233"))
+	var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/creatures/trial_ending.json"))
+	var keys := OS.get_environment("KEYS").split(",")
+	var ages := OS.get_environment("AGES").split_floats(",")
+	var pages: Array = []
+	var n := 0
+	var views := OS.get_environment("VIEWS").split(",",false)
+	if not views.is_empty():
+		for i in views.size()-1:
+			keys.append(keys[0])
+	for j in keys.size():
+		var key := keys[j]
+		if not views.is_empty():
+			cfg.plate.value.views[key] = Array(views[j].split_floats(":"))
+			Ink._done.clear()
+		for a in ages:
+			var t := Time.get_ticks_msec()
+			var page := Page.new()
+			page.plate = Ink.plate(key, cfg.plate.value)
+			print(key, " strokes ", page.plate.strokes.size(), " ms ", Time.get_ticks_msec() - t)
+			page.title = CreatureDirector.creature_name(key).replace("foldling_crane", "Foldling  ·  Crane")
+			page.line = "Fire had the last word."
+			page.times = cfg.times.value.ordinary
+			page.tint = Color("f37c1b")
+			page.sigil = GlyphShapes.build("M")
+			page.facts.assign([{"icon": "first", "text": "New page in the bestiary"}, {"icon": "spell", "text": "Fire Lance", "path": GlyphShapes.build("M")}, {"icon": "whole", "text": "Not a scratch"}])
+			add_child(page)
+			var k := get_viewport_rect().size.x / (ages.size() if keys.size() == 1 else 4) / 610.0
+			page.scale = Vector2.ONE * k
+			page.position = Vector2(n % (ages.size() if keys.size() == 1 else 4) * 610, n / (ages.size() if keys.size() == 1 else 4) * 810) * k
+			page.show_age(a)
+			n += 1
+	for i in 3:
+		await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(OS.get_environment("OUT"))
+	get_tree().quit()

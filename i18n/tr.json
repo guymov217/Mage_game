@@ -937,5 +937,16 @@
  "Two Air Bolts • %.1f s": "İki Hava Mızrağı • %.1f sn",
  "Or fire an Arcane Bolt at the letter from the white mark.": "Ya da beyaz işaretten harfe bir Gizem Mızrağı fırlat.",
  "Draw a triangle, a straight line and a small loop. The short cord pushes back for 1 s. Fire melts it.": "Bir üçgen, düz bir çizgi ve küçük bir ilmek çiz. Kısalan ip 1 sn boyunca geri iter. Ateş ipi eritir.",
- "Fire a Bolt when the hands frame the bell.": "Çanın iki yanında eller belirdiğinde Mızrak fırlat."
+ "Fire a Bolt when the hands frame the bell.": "Çanın iki yanında eller belirdiğinde Mızrak fırlat.",
+ "Fire had the last word.": "Son sözü ateş söyledi.",
+ "The water carried it away.": "Su onu alıp götürdü.",
+ "A stone settled it.": "İşi bir taş bitirdi.",
+ "The wind took what was left.": "Kalanı rüzgâr götürdü.",
+ "The cold held it still.": "Soğuk onu olduğu yerde durdurdu.",
+ "An unseen hand ended it.": "Buna görünmez bir el son verdi.",
+ "The last word was yours.": "Son söz senindi.",
+ "New page in the bestiary": "Yaratık rehberinde yeni sayfa",
+ "Not a scratch on you": "Tek bir çizik bile yok",
+ "This room has told you its secret.": "Oda sana sırrını anlattı.",
+ "This page is not finished yet.": "Bu sayfa henüz bitmedi."
 }

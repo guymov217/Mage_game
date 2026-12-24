@@ -2961,5 +2961,38 @@
  ],
  "Fire a Bolt when the hands frame the bell.": [
   "scripts/duel/coop_view.gd"
+ ],
+ "Fire had the last word.": [
+  "scripts/creatures/trial_ending.gd"
+ ],
+ "The water carried it away.": [
+  "scripts/creatures/trial_ending.gd"
+ ],
+ "A stone settled it.": [
+  "scripts/creatures/trial_ending.gd"
+ ],
+ "The wind took what was left.": [
+  "scripts/creatures/trial_ending.gd"
+ ],
+ "The cold held it still.": [
+  "scripts/creatures/trial_ending.gd"
+ ],
+ "An unseen hand ended it.": [
+  "scripts/creatures/trial_ending.gd"
+ ],
+ "The last word was yours.": [
+  "scripts/creatures/trial_ending.gd"
+ ],
+ "New page in the bestiary": [
+  "scripts/creatures/trial_ending.gd"
+ ],
+ "Not a scratch on you": [
+  "scripts/creatures/trial_ending.gd"
+ ],
+ "This room has told you its secret.": [
+  "scripts/creatures/trial_ending.gd"
+ ],
+ "This page is not finished yet.": [
+  "scripts/creatures/trial_ending.gd"
  ]
 }
