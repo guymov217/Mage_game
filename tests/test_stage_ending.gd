@@ -217,6 +217,27 @@ func test_the_shot_holds_the_winner_whole() -> void:
 	get_window().size = was
 
 
+func test_a_winner_gets_up_however_he_fell() -> void:
+	for i in 6:
+		var c := _room(2)
+		var d := c.trial
+		var view := _screen(d)
+		d.guide.go()
+		await _step(0.1)
+		var f: Fighter = d.wizard.f
+		f.fall(2.0,true)
+		for part: RigidBody3D in [f.torso,f.head]:
+			part.linear_velocity = Vector3(cos(i*1.7)*4.0,2.0,sin(i*1.7)*4.0)
+			part.angular_velocity = Vector3(sin(i*2.3)*6.0,i%3-1,cos(i*2.3)*6.0)
+		await _step(0.25+0.15*(i%3))
+		var e := await _end(d,view)
+		await _until(e,0.0)
+		t.check(e._up() and e.since<1.6,"fall %d: up after %.2f s" % [i,e.since])
+		await _step(0.3)
+		t.check(e._up() and f.torso.collision_mask!=0,"fall %d: and he stays up, solid" % i)
+		await _close(c)
+
+
 func test_every_creature_has_its_plate() -> void:
 	var cfg: Dictionary = Ending.cfg("plate")
 	for row: Dictionary in CreatureDirector.encounters():

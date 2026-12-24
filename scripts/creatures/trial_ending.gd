@@ -330,8 +330,8 @@ func _physics_process(_dt: float) -> void:
 	if _loose and (_up() or since > float(cfg("stand_s")) * 1.5):
 		# Solid again, now that he stands (on top of what lies there, as any man who walks over it).
 		_loose = false
-		for part: VoxelPart in _solid:
-			if is_instance_valid(part) and not part.severed:
+		for part: RigidBody3D in _solid:
+			if is_instance_valid(part) and part.get("severed") != true:
 				part.collision_layer = _solid[part].x
 				part.collision_mask = _solid[part].y
 		f.set_standing(f.state == "stand")
@@ -345,11 +345,16 @@ func _physics_process(_dt: float) -> void:
 	if not _loose:
 		# The pieces of what he felled do not pin him under them.
 		_loose = true
-		for part: VoxelPart in f.parts:
-			if is_instance_valid(part) and not part.severed:
+		for part: RigidBody3D in f.parts + f.weapons.values():
+			if is_instance_valid(part) and part.get("severed") != true:
 				_solid[part] = Vector2i(part.collision_layer, part.collision_mask)
 				part.collision_layer = 0
 				part.collision_mask = VoxelPart.LAYER_WORLD
+	if f.state == "rising" and f.rise_t > 0.25:
+		# (nor does his wand, caught under a stone, nor the edge of a table: the rise itself carries him from here on)
+		for part: RigidBody3D in _solid:
+			if is_instance_valid(part):
+				part.collision_mask = 0
 	f.help_t = maxf(f.help_t, 0.1)
 	var rise: Dictionary = cfg("rise")
 	for part: RigidBody3D in [f.torso, f.head]:
