@@ -116,6 +116,8 @@ var _tick_clear_ratio: float
 var _imbue_out: float
 var _hook_clear: float
 var _hook_outs: Array
+var _hook_deep: Array          ## ending.hook_deep_fracs
+var _hook_deep_gain: float
 var _recoil_max: float
 var _recoil_max_h: float
 var _recoil_turn: float
@@ -252,6 +254,8 @@ func _init(symbol_set: Array = []) -> void:
 	_imbue_out = Tuning.f("ending.imbue_min_out_frac")
 	_hook_clear = Tuning.f("ending.hook_clear_margin")
 	_hook_outs = Tuning.arr("ending.hook_out_fracs")
+	_hook_deep = Tuning.arr("ending.hook_deep_fracs")
+	_hook_deep_gain = Tuning.f("ending.hook_deep_gain")
 	_recoil_max = Tuning.f("ending.recoil_max_frac")
 	_recoil_max_h = Tuning.f("ending.recoil_max_h")
 	_recoil_turn = Tuning.f("ending.recoil_min_turn_deg")
@@ -770,7 +774,7 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			cl = _classify_tail(tpts, gpts, gbox, stroke.caster_screen, {"stop": c["kind"] == "stop",
 				"loop": int(_strip_loops(gpts, gbox.size.length())["loops"]) > 0,
 				"vs": vs.slice(ci3), "glyph_speed": glyph_speed})
-		if cl.is_empty():
+		if cl.is_empty() or (c["kind"] == "hook_on" and cl["ending"] != "imbue"):   # (that cut is only ever a hook's)
 			continue
 		# the cue that a flick starts here: a stop (charge), a speed jump, a corner, a closing loop
 		# (a speed-up weighs more than a corner: glyphs have corners of their own)
@@ -1008,6 +1012,17 @@ func _tick_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, t
 ## goes; else both stay and the scores decide.
 func _hook_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, total: float, syms: Array, opts: Dictionary, strict: float) -> void:
 	var gone: Array = []
+	var deep := _deep_hook(hyps, pts, cum, syms, opts, strict)
+	if not deep.is_empty():
+		var tip := int(deep["apex"])
+		for hy: Dictionary in hyps:
+			if hy != deep and (hy["ending"] == "imbue" or hy["ending"] in FLICKS and absf(cum[int(hy["cut"])] - cum[tip]) <= 0.04 * total):
+				gone.append(hy)
+		for hy: Dictionary in gone:
+			hyps.erase(hy)
+		deep["closes"] = false
+		deep["cue"] = 1.0
+		return
 	for hy: Dictionary in hyps:
 		if hy["ending"] != "imbue" or hy["closes"]:
 			continue
@@ -1028,6 +1043,37 @@ func _hook_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, t
 			gone.append(hy)   # (no corner parts it from the glyph's last line, and the glyph does not miss that line)
 	for hy: Dictionary in gone:
 		hyps.erase(hy)
+
+
+## The hook whose way out runs on from the glyph's last line, or {}. Cut a hook's own length before its tip, a glyph that
+## was whole there reads better the more of that line goes; one that needed the line falls apart. So the glyph is read at
+## the tip and at ending.hook_deep_fracs before it, and the hook stands when the mean gain is ending.hook_deep_gain.
+func _deep_hook(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, syms: Array, opts: Dictionary, strict: float) -> Dictionary:
+	var hooks := hyps.filter(func(o: Dictionary) -> bool: return o["ending"] == "imbue" and o["kind"] == "hook_on")
+	if hooks.is_empty():
+		return {}
+	var apex := int((hooks[0] as Dictionary)["apex"])
+	var gdiag := _bbox(pts.slice(0, apex + 1)).size.length()
+	var whole := float(_search(pts.slice(0, apex + 1), syms, opts, strict)["score"])
+	var gain := 0.0
+	var top := 0.0
+	for k: float in _hook_deep:
+		var at := _index_at(cum, cum[apex] - k * gdiag)
+		if at < 4:
+			return {}
+		var sc := float(_search(pts.slice(0, at + 1), syms, opts, strict)["score"])
+		gain += (sc - whole) / float(_hook_deep.size())
+		top = maxf(top, sc)
+	if gain < _hook_deep_gain or top < _mixture_floor:
+		return {}
+	var best := {}
+	var best_sc := -INF
+	for hy: Dictionary in hooks:
+		var sc := float(_search(hy["gpts"], syms, opts, strict)["score"])
+		if sc > best_sc:
+			best_sc = sc
+			best = hy
+	return best
 
 
 ## Whether `ending` has power where this stroke was drawn (opts.forms).

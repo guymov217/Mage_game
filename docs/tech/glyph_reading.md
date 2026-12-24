@@ -737,6 +737,12 @@ the ring) and `beam_cue` lets go a reaction time (median 0.22 s) after the ring 
   that line and the pen did not speed up only at the tip: right Imbues go from 77% to 80% at level 0.5 and from 71% to 75%
   at level 1.0, at no cost to the Runes. Without those two conditions the gain was twice that, and squares lost their
   Runes. (Its own commit, after step 5.)
+- **A7, second pass (24 December, `_deep_hook`).** Of 83 Imbues lost in 408, 67 had no hook among the readings left: the
+  speed rule above had dropped it. The line itself decides better than the pen's speed. The glyph is read at the tip and
+  again 0.3 and 0.4 diagonals before it (`ending.hook_deep_fracs`). A glyph that was whole reads better the more of the
+  line goes; a glyph that needed the line falls apart. A mean gain of `ending.hook_deep_gain` (0.045) makes it a hook.
+  On strokes of another hand (`glyph_confusion_probe.gd -- <out> matrix 10 77`, 170 a row), right Imbues go from 79% to
+  88% at level 0.5, 76% to 84% at 1.0 and 57% to 63% at 1.5; Runes lose 0, 1 and 1 stroke of 170.
 - **Still open: a Mark read as a Bolt** (about one in seven at level 1.0). Its misses have no single cause: a dip that runs on from
   the glyph's last line, a corner under 60°, a dip without a cue of its own. Each guard is there to keep a glyph's own last corner.
 - **A8 is a cue floor for a plain tick** (a corner of 90° or more, a rise of 1.1 dips or more). It is worth about a point.
