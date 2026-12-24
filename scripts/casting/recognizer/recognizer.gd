@@ -115,6 +115,7 @@ var _tick_clear_turn: float
 var _tick_clear_ratio: float
 var _imbue_out: float
 var _hook_clear: float
+var _hook_outs: Array
 var _recoil_max: float
 var _recoil_max_h: float
 var _recoil_turn: float
@@ -250,6 +251,7 @@ func _init(symbol_set: Array = []) -> void:
 	_tick_clear_ratio = Tuning.f("ending.mark_clear_ratio")
 	_imbue_out = Tuning.f("ending.imbue_min_out_frac")
 	_hook_clear = Tuning.f("ending.hook_clear_margin")
+	_hook_outs = Tuning.arr("ending.hook_out_fracs")
 	_recoil_max = Tuning.f("ending.recoil_max_frac")
 	_recoil_max_h = Tuning.f("ending.recoil_max_h")
 	_recoil_turn = Tuning.f("ending.recoil_min_turn_deg")
@@ -700,6 +702,11 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			var hs := _straight_run_before(pts, ia)
 			if hs > 0 and cum[hs] >= 0.3 * total:
 				cands.append({"cut": hs, "kind": "hook"})
+			# the way out may run on from the glyph's last line with no corner between them: cut at a hook's own length too
+			for out_k: float in _hook_outs:
+				var hk := _index_at(cum, cum[ia] - out_k * _bbox(pts.slice(0, ia + 1)).size.length())
+				if hk > 0 and cum[hk] >= 0.3 * total:
+					cands.append({"cut": hk, "kind": "hook_on"})
 			if corners.size() >= 2:
 				var pc: Dictionary = corners[corners.size() - 2]
 				if cum[int(pc["i"])] >= 0.3 * total:
@@ -1007,12 +1014,18 @@ func _hook_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, t
 		var apex := int(hy["apex"])
 		var stabs := hyps.filter(func(o: Dictionary) -> bool: return o["ending"] in FLICKS and int(o["cut"]) > int(hy["cut"]) \
 				and absf(cum[int(o["cut"])] - cum[apex]) <= 0.04 * total)
-		if stabs.is_empty():
+		if stabs.is_empty() and hy["kind"] != "hook_on":
+			continue
+		# (a pen that speeds up only at the tip drew the way out at the glyph's own pace: that line is the glyph's)
+		if hy["kind"] == "hook_on" and stabs.any(func(o: Dictionary) -> bool: return float(o["cue"]) >= _lead_cue):
+			gone.append(hy)
 			continue
 		var before := _search(hy["gpts"], syms, opts, strict)
 		var whole := _search(pts.slice(0, apex + 1), syms, opts, strict)
 		if before["label"] != "" and float(before["score"]) >= float(whole["score"]) + _hook_clear:
 			gone.append_array(stabs)
+		elif hy["kind"] == "hook_on":
+			gone.append(hy)   # (no corner parts it from the glyph's last line, and the glyph does not miss that line)
 	for hy: Dictionary in gone:
 		hyps.erase(hy)
 

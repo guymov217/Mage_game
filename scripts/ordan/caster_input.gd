@@ -37,6 +37,7 @@ extends Node
 signal stroke_started(hand: int, lock_point: Vector3)
 signal stroke_released(stroke: Stroke, lock_point: Vector3)
 signal stroke_cancelled(stroke: Stroke, lock_point: Vector3)
+signal hold_broken(k: float)            ## the held flick was let go before its ring closed, `k` of the way (cut_hold)
 signal hold_committed()                 ## the held flick became a Beam: the hold ring closed (casting.beam_hold_s)
 # (duel core, docs/tech/duel_core.md: the interface stub; package A owns this file and wires the mouse and keys onto it)
 signal ward_button(down: bool)          ## the EMPTY hand's button went down / up (package B: DuelWard raises / lowers the Ward)
@@ -407,6 +408,18 @@ func set_hold(k: float) -> void:
 		hold_committed.emit()
 
 
+## A flick was held, and let go before the ring closed: the ring breaks where it was, as full as it got, so he sees that
+## the hold was cut short (and why he has a Bolt). A hold shorter than casting.hold_cut_min_frac is only a release.
+func cut_hold(held: float, pen_at: Vector2) -> void:
+	if held < Tuning.f("casting.hold_cut_min_frac") or held >= 1.0:
+		return
+	if last_trace != null and is_instance_valid(last_trace):
+		last_trace.break_ring(held)
+	if cam != null and is_instance_valid(cam) and cam.overlay != null:
+		cam.overlay.break_hold(held, pen_at)
+	hold_broken.emit(held)
+
+
 ## Play clock: the OS hands a frame's mouse samples over in one batch, all stamped at nearly the same instant; the
 ## mouse moved them over the frame, so they are spread evenly from the previous frame's dispatch to their own (the
 ## recognizer's speed and pauses read these times). A frame with no samples still moves the start of the next batch
@@ -440,8 +453,13 @@ func release() -> void:
 	_spread_batch()
 	var last := stroke.times[stroke.times.size() - 1]
 	stroke.released_at = maxf(now() - _t0, last)
+	var held := hold_k
+	var pen_at := pen
 	var s := _end_stroke(false)
+	caster.read_as = ""
 	stroke_released.emit(s, lock_point)
+	if caster.read_as != "beam":
+		cut_hold(held, pen_at)
 
 
 ## The stroke is dropped, no spell (the middle button, Esc, the wand lost from the drawing hand): the trace greys and fades.

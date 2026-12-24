@@ -130,6 +130,7 @@ var _flick := -1                   # the rest at the pen now: 1 after a flick (a
 var _flick_t := 0.0                # when that flick ended (s into the stroke)
 var _last_stroke: Stroke              ## the stroke of his last cast that was not an Echo (what an Echo shows before it goes out)
 var _last_trace_result: RecognitionResult
+var read_as := ""                         ## the form the last released stroke was read as ("" not read)
 var _pending: Array = []              ## Echoes shown and waiting to go out: [{ev, due, trace}]
 
 
@@ -547,6 +548,7 @@ func _on_released(s: Stroke, lock: Vector3) -> void:
 			return
 	var t0 := Time.get_ticks_usec()
 	var r := recognizer.recognize(s, read_opts())
+	read_as = r.ending
 	var us := Time.get_ticks_usec() - t0
 	var tip := wizard.tip()
 	var aim := lock - tip

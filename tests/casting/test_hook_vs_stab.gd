@@ -20,7 +20,7 @@ func _count(ending: String, want: String, level: float) -> Array:
 
 func test_hooks_are_imbues() -> void:
 	var r := _count("imbue", "imbue", 0.5)
-	at_least(r[0], 0.72, "careful hooks: %s" % r[1])
+	at_least(r[0], 0.78, "careful hooks: %s" % r[1])
 
 
 func test_stabs_are_runes() -> void:

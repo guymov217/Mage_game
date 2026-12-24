@@ -387,6 +387,7 @@ func _trace(ci: CasterInput, line: Array) -> void:
 	if ci.drawing and (line.is_empty() or ci.strokes_begun != line[0]):
 		if is_instance_valid(ci.trace):
 			ci.trace.release()
+		ci.cut_hold(ci.hold_k, ci.pen)
 		ci.set_hold(-1.0)
 		ci.drawing = false
 		ci.trace = null

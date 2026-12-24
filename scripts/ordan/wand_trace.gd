@@ -115,11 +115,15 @@ uniform float k = 0.0;
 uniform float w = 0.16;
 uniform float gap = 0.0;
 uniform float energy = 1.4;
+uniform float cut = 0.0;   // 0..1: the ring breaks (break_ring): five shards slide out and fade, the unfilled ones first
 uniform vec3 ink : source_color = vec3(1.0);
 void fragment() {
 	vec2 q = UV * 2.0 - 1.0;
-	float d = abs(length(q) - (1.0 - 1.6 * w));
 	float turn = fract(atan(q.x, -q.y) / TAU);
+	float shard = (floor(turn * 5.0) + 0.5) / 5.0;
+	float broken = step(0.0001, cut);
+	q = q * mix(1.0, 1.45, broken) - vec2(sin(shard * TAU), -cos(shard * TAU)) * 0.38 * cut;
+	float d = abs(length(q) - (1.0 - 1.6 * w));
 	float line = 1.0 - smoothstep(0.35 * w, 0.5 * w, d);
 	float rim = 1.0 - smoothstep(0.8 * w, 1.3 * w, d);
 	float side = abs(atan(q.y, abs(q.x)));
@@ -127,6 +131,8 @@ void fragment() {
 	float on = step(turn, k);
 	ALBEDO = mix(vec3(0.01, 0.015, 0.03), ink * energy * mix(0.35, 1.0, on), line);
 	ALPHA = open * max(line * mix(0.55, 1.0, on), rim * 0.55);
+	float crack = abs(fract(turn * 5.0) - 0.5);
+	ALPHA *= mix(1.0, (1.0 - smoothstep(0.38, 0.42, crack)) * (1.0 - cut * cut), broken);
 }
 """
 static var _ring_shader: Shader
@@ -381,6 +387,28 @@ func hold_ring(k: float) -> void:
 	_place_ring()
 	if full and was >= 0.0 and was < 1.0:
 		flash()
+
+
+## The hold was cut short at `k` (CasterInput.cut_hold): the ring stays where it was for trace.hold_cut_s, split into
+## shards that slide apart, lit as far as it had filled. It leaves the line, which may already be on its way to the wand.
+func break_ring(k: float) -> void:
+	if ring == null or not is_inside_tree():
+		return
+	var shards := ring
+	ring = null
+	var at := shards.global_transform
+	remove_child(shards)
+	get_parent().add_child(shards)
+	# (the broken quad is larger, so the shards have room to leave: the shader draws the ring at its old size)
+	shards.global_transform = at.scaled_local(Vector3(1.45, 1.45, 1.0))
+	shards.name = "HoldRingBroken"
+	shards.visible = true
+	var m := shards.material_override as ShaderMaterial
+	m.set_shader_parameter("k", k)
+	m.set_shader_parameter("cut", 0.001)
+	var tw := shards.create_tween()
+	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("cut", v), 0.001, 1.0, Tuning.f("trace.hold_cut_s"))
+	tw.tween_callback(shards.queue_free)
 
 
 func _place_ring() -> void:

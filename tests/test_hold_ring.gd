@@ -57,8 +57,11 @@ func test_the_ring_fills_and_the_release_is_a_beam() -> void:
 	var line: Array = bytes_to_var(var_to_bytes(Pose.new().capture(m))).fighters[0].line
 	t.eq(line[8], 1.0, "and on the foe's machine")
 	var tr := ci.trace
+	var broke := [0]
+	ci.hold_broken.connect(func(_k: float) -> void: broke[0] += 1)
 	ci.release()
 	t.eq(m.casters[0].last_event.spec.form, "beam", "released: a Beam")
+	t.check(broke[0] == 0 and ci.cam.overlay.cut < 0.0, "a ring that closed does not break")
 	t.check(not tr.ring.visible and ci.cam.overlay.hold < 0.0 and ci.hold_k < 0.0, "the ring goes with the pen")
 	await Kit.close(self, m)
 
@@ -68,8 +71,27 @@ func test_a_release_before_it_closes_is_a_bolt() -> void:
 	var ci: CasterInput = m.inputs[0]
 	var seen := await _hold(m, "bolt", Tuning.f("casting.beam_hold_s") - 0.15)
 	t.check(seen[-1] > 0.4 and seen[-1] < 1.0, "part full: %.2f" % seen[-1])
+	var broke := [0.0]
+	ci.hold_broken.connect(func(k: float) -> void: broke[0] = k)
 	ci.release()
 	t.eq(m.casters[0].last_event.spec.form, "bolt", "released: a Bolt")
+	t.check(absf(broke[0] - seen[-1]) < 0.05, "the ring breaks, as full as it was")
+	t.check(ci.cam.overlay.cut >= 0.0, "at the pen")
+	var shards := m.find_children("HoldRingBroken", "", true, false)
+	t.eq(shards.size(), 1, "and in the world")
+	await Kit.steps(self, int(ceil((Tuning.f("trace.hold_cut_s") + 0.2) * Engine.physics_ticks_per_second)))
+	await get_tree().process_frame
+	t.check(ci.cam.overlay.cut < 0.0 and m.find_children("HoldRingBroken", "", true, false).is_empty(), "then it is gone")
+	# a quick release is an ordinary Bolt: nothing breaks
+	broke[0] = 0.0
+	if m.casters[0].charge != null:
+		ci.press(ci.wand_hand())
+		ci.unpress(ci.wand_hand())
+		await Kit.steps(self, 60)
+	seen = await _hold(m, "bolt", Tuning.f("casting.beam_hold_s") * Tuning.f("casting.hold_cut_min_frac") - 0.08)
+	ci.release()
+	t.eq(m.casters[0].last_event.spec.form, "bolt", "a quick Bolt")
+	t.eq(broke[0], 0.0, "breaks no ring")
 	await Kit.close(self, m)
 
 

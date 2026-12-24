@@ -736,6 +736,13 @@ the ring) and `beam_cue` lets go a reaction time (median 0.22 s) after the ring 
   whose last line rises into a stab has the same shape. The glyph decides: where it reads clearly better without the way
   out (`ending.hook_clear_margin`), the stab is dropped; else both stand and the scores choose. The way out must be
   `ending.imbue_min_out_frac` (0.12) of the glyph. The cue floor for hooks is not added, for the same reason.
+  Many hooks still lost had no cut at all: the way out ran on from the glyph's last line without a corner. Two cuts at a
+  hook's own length before its tip (`ending.hook_out_fracs`) find some of them, where the glyph reads clearly better without
+  that line and the pen did not speed up only at the tip: right Imbues go from 77% to 80% at level 0.5 and from 71% to 75%
+  at level 1.0, at no cost to the Runes. Without those two conditions the gain was twice that, and squares lost their
+  Runes. (Its own commit, after step 5.)
+- **Still open: a Mark read as a Bolt** (about one in seven at level 1.0). Its misses have no single cause: a dip that runs on from
+  the glyph's last line, a corner under 60°, a dip without a cue of its own. Each guard is there to keep a glyph's own last corner.
 - **A8 is a cue floor for a plain tick** (a corner of 90° or more, a rise of 1.1 dips or more). It is worth about a point.
 - The commit of step 3 (`e5c64e11`) went out with the first draft of this step in it, the one that cost the Runes. The
   commit of step 4 replaces that draft; the numbers given for step 3 were measured without it.
