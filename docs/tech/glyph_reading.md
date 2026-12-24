@@ -8,8 +8,9 @@ Design for Guy's playtest report of 23 December 2026:
 
 This page covers both halves: (A) reading strokes so imperfect drawing gives the intended spell or an honest, named
 weaker one, and (B) naming every cast. The lobby-guidance part of the report is a separate track and is not covered here.
-Everything here is a design. No game code has changed yet. The measurements come from the probe committed in 42347a78
-(`tests/casting/human_hand.gd`, `tests/casting/glyph_confusion_probe.gd`).
+The measurements come from the probe committed in 42347a78 (`tests/casting/human_hand.gd`,
+`tests/casting/glyph_confusion_probe.gd`). Section 9 says what is built, what was changed on the way and why; where it
+and the sections above disagree, section 9 is what the code does.
 
 The rules this design keeps: DESIGN "כשל הטלה" (failure is part of the fun; confidence bands clean / mixture /
 crumble / backfire), DESIGN "סיכונים" (a crooked drawing never produces nothing), draw-then-aim, Guy's read decision (the
@@ -655,3 +656,24 @@ Steps 2 and 6 are what Guy will feel first. They can go to an integration build 
 2. **A1:** is 0.55 s to start a Ray acceptable with the ring cue, or should it be 0.5 s?
 3. **D1 wording in DESIGN:** may "a form read without confidence comes out as a crumble with its reason" go into
    "כשל הטלה"?
+
+## 9. What is built, and what changed on the way
+
+Every number below is the probe's own (`glyph_confusion_probe.gd -- <out> matrix 20`, seed 7, 340 strokes per ending and
+level). The probe draws a Beam twice with the same hand: `beam` holds as long as it feels like (0.4 to 1.0 s, blind to
+the ring) and `beam_cue` lets go a reaction time (median 0.22 s) after the ring closes. Only `beam` counts in the totals.
+
+### Step 1: the network form (A11, `Stroke.net_samples`)
+
+- **Rests shrink to their two ends**, as designed. A rest is a run inside `casting.twitch_max_frac` for 0.12 s or more; its
+  ends are the first and last sample near the run's middle, because the box also holds the last steps of the flick into
+  it. A long gap in the reports is a rest too.
+- **The moving line is sampled evenly by report, not by arc length.** Arc length was built and measured: it leaves a slow
+  corner so sparse in time that the reader takes it for a pause, and three casting suites failed (tether and omega).
+- **"Within 1% of full resolution" is dropped as a target.** Full resolution reads *worse* than the network form (73.4%
+  against 76.7% at level 1.0 before the change), because the recognizer was tuned on the network form, and nothing in the
+  game reads at full resolution. `test_net_parity` checks what matters instead: the wire form of a wire form is itself
+  (the caster and the host read the same numbers), and a rest keeps its length at any poll rate and tremor.
+- The new casting suites run in `tests/run_suites.gd`, which finds them by itself. `tests/GATE.txt` lists only the
+  physics gate's scenes, so they are not added there.
+- `Stroke.draw_gain` is not added (A2 says why).

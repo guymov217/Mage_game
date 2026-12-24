@@ -26,7 +26,12 @@ extends RefCounted
 ##   the horizontal, screen y down), blend / end_curl (bool: force the flick's rounded corner / its rebound curl),
 ##   slip_at_s (when the Beam hold's slip comes), nova_r (ring radius x the glyph's half-diagonal), nova_aspect,
 ##   nova_sweep_deg, imbue_out / imbue_back (the hook's legs x the glyph's diagonal), tremor_px (the hand's 8..11 Hz
-##   tremor amplitude, px), poll_hz, screen (Vector2).
+##   tremor amplitude, px), poll_hz, screen (Vector2),
+##   beam_cue (bool, default false: the Beam's hold is a hand's own guess, 0.4 .. 1.0 s): the hand watches the hold ring
+##   (WandTrace.hold_ring) and lets go a reaction time after it closes: casting.beam_hold_s + a log-normal reaction with
+##   median 0.22 s, kept within 0.12 .. 0.45 s, drawn from a generator of its own, so the stroke is otherwise the same,
+##   gamepad (bool: a stick: no tremor, no drift and no slip at rest), mirror (bool: the stroke of a left-handed player,
+##   x turned over, hand and dominant_hand LEFT).
 ## last: what was drawn ({gain, size, rot, dwell, in_motion, flick_deg, poll_hz, errors: Array of the errors applied}).
 ## Deterministic: one seeded RandomNumberGenerator (and the seeded StrokeSynth it borrows shapes from).
 
@@ -391,12 +396,20 @@ func draw(spec: Dictionary) -> Stroke:
 	# --- the release ------------------------------------------------------------------------------------------------
 	var end_p: Vector2 = (tl[tl.size() - 1] as Array)[0]
 	if ending == "beam":
+		var state := rng.state
 		dwell = float(spec.get("dwell_s", _u(0.4, 1.0)))
+		if bool(spec.get("beam_cue", false)):
+			var react := RandomNumberGenerator.new()
+			react.seed = hash([state, "beam_cue"])
+			dwell = Tuning.f("casting.beam_hold_s") + clampf(0.22 * exp(react.randfn(0.0, 0.35)), 0.12, 0.45)
 		var drift_v: float = float(spec.get("drift_px_s", absf(_n(6.0 * level))))
 		var dd := Vector2.from_angle(_u(0.0, TAU))
 		var slip: float = float(spec.get("slip_px", _u(3.0, 10.0) if (level > 0.0 and _chance(0.25 * level)) else 0.0))
 		var slip_at: float = float(spec.get("slip_at_s", _u(0.15, 0.85) * dwell))
 		var slip_d := Vector2.from_angle(_u(0.0, TAU))
+		if bool(spec.get("gamepad", false)):
+			drift_v = 0.0
+			slip = 0.0
 		if slip > 0.0:
 			errors.append("hold_slip")
 		var k := 0
@@ -419,7 +432,20 @@ func draw(spec: Dictionary) -> Stroke:
 		tl.append([end_p, t])
 	last["dwell"] = dwell
 	last["in_motion"] = in_motion
-	return _mouse(st, tl, t, gain, level, spec)
+	st = _mouse(st, tl, t, gain, level, spec)
+	return _mirrored(st) if bool(spec.get("mirror", false)) else st
+
+
+## The same stroke drawn by a left-handed player: turned over left to right.
+static func _mirrored(st: Stroke) -> Stroke:
+	var w := st.screen_size.x
+	for k in st.points.size():
+		st.points[k] = Vector2(w - st.points[k].x, st.points[k].y)
+	st.crosshair.x = w - st.crosshair.x
+	st.caster_screen.x = w - st.caster_screen.x
+	st.hand = Stroke.Hand.LEFT
+	st.dominant_hand = Stroke.Hand.LEFT
+	return st
 
 
 static func _at(pts: PackedVector2Array, cum: PackedFloat32Array, s: float) -> Vector2:
@@ -442,6 +468,8 @@ func _mouse(st: Stroke, tl: Array, t_end: float, gain: float, level: float, spec
 	var poll: float = float(spec.get("poll_hz", [125.0, 500.0, 1000.0][rng.randi_range(0, 2)]))
 	last["poll_hz"] = poll
 	var trem_a: float = float(spec.get("tremor_px", _u(0.15, 0.6) * maxf(level, 0.2)))
+	if bool(spec.get("gamepad", false)):
+		trem_a = 0.0
 	var trem_f := _u(8.0, 11.0)
 	var trem_ph := _u(0.0, TAU)
 	var o: Vector2 = (tl[0] as Array)[0]

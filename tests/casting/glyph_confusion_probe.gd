@@ -10,7 +10,12 @@ extends SceneTree
 ##           all     both
 ##   env PROBE_SYMBOLS=launch|mvp|all (default launch: the 17 a player draws by default), PROBE_LEVELS=0.5,1,1.5
 ##
+## A Beam is drawn twice by the same hand (the same stroke but for the length of the hold): `beam` holds as long as it
+## feels like (0.4 .. 1.0 s, blind to the hold ring) and `beam_cue` lets go a reaction time after the ring closes. The
+## game shows the ring; the blind row is what a player who ignores it gets, and is what every total counts.
+##
 ## Files: <out_dir>/strokes_L<level>.csv (one row per stroke), <out_dir>/summary.md (matrices, pairs over 3%),
+##        <out_dir>/outcomes.csv (level, drawn ending, and the share of each outcome: what before / after tables read),
 ##        <out_dir>/sweep.md (the Bolt / Beam boundary).
 
 const HumanHand := preload("res://tests/casting/human_hand.gd")
@@ -21,6 +26,7 @@ const PAIR_FLOOR := 0.03
 var rec: Recognizer
 var syms: Array = []
 var md: PackedStringArray = []
+var outcomes: PackedStringArray = ["level,drawn,n,ending_right,both_right,clean,weak,unclear,wrong_clean,wrong_weak"]
 var ropts := {}   ## extra Recognizer opts (env PROBE_FULLRES=1: read every raw sample, not the network form)
 
 
@@ -55,6 +61,7 @@ func _init() -> void:
 		for level: float in levels:
 			_matrix(out_dir, level, n, sd)
 		_write(out_dir + "/summary.md", md)
+		_write(out_dir + "/outcomes.csv", outcomes)
 		md = []
 	if mode == "sweep" or mode == "all":
 		_sweep(out_dir, maxi(n, 20), sd + 7)
@@ -79,9 +86,23 @@ static func _final_hold(st: Stroke) -> float:
 	return StrokeFeatures.new(s2).final_hold
 
 
+## Counts one reading: the ending right, both right, and one outcome of clean / weak (the drawn spell), unclear (the
+## recognizer said it was not sure of the form), wrong_clean / wrong_weak (another spell). Returns the outcome.
+static func _count(o: Dictionary, sym: String, e: String, r: RecognitionResult) -> String:
+	var form_ok := not r.echo and r.ending == e
+	var ok: bool = form_ok and r.subject() != null and r.subject().symbol == sym
+	var clean := r.quality == RecognitionResult.Quality.CLEAN
+	var out := ("clean" if clean else "weak") if ok else ("wrong_clean" if clean else "wrong_weak")
+	if int(r.get("unclear") if r.get("unclear") != null else 0) != 0:
+		out = "unclear"
+	for k: String in ["n", out] + (["ending"] if form_ok else []) + (["both"] if ok else []):
+		o[k] = int(o.get(k, 0)) + 1
+	return out
+
+
 func _matrix(out_dir: String, level: float, n: int, sd: int) -> void:
 	var hand = HumanHand.new(sd + int(level * 1000.0))
-	var csv: PackedStringArray = ["sym,ending,i,got_sym,conf,runner,runner_conf,quality,got_ending,ending_conf,dir_deg,final_hold,dwell,in_motion,gain,size,rot,flick_deg,poll,errors"]
+	var csv: PackedStringArray = ["sym,ending,i,got_sym,conf,runner,runner_conf,quality,got_ending,ending_conf,outcome,dir_deg,final_hold,dwell,in_motion,gain,size,rot,flick_deg,poll,errors"]
 	var gm := {}       # drawn sym -> {read sym: count}
 	var em := {}       # drawn ending -> {read ending: count}
 	var em_err := {}   # drawn ending -> read ending -> {error: count}
@@ -90,6 +111,9 @@ func _matrix(out_dir: String, level: float, n: int, sd: int) -> void:
 	var total := 0
 	var both_ok := 0
 	var us := 0
+	var oc := {}       # drawn ending (and beam_cue) -> {outcome: count}
+	for e: String in ENDINGS + ["beam_cue"]:
+		oc[e] = {}
 	for e: String in ENDINGS:
 		em[e] = {}
 		em_err[e] = {}
@@ -98,10 +122,21 @@ func _matrix(out_dir: String, level: float, n: int, sd: int) -> void:
 		gm[sym] = {}
 		for e: String in ENDINGS:
 			for i in n:
-				var st: Stroke = hand.draw({"symbol": sym, "ending": e, "level": level})
+				var spec := {"symbol": sym, "ending": e, "level": level}
+				if e == "beam":
+					# the same stroke with the ring watched, counted beside the blind one
+					var s1: int = hand.rng.state
+					var s2: int = hand.synth.rng.state
+					var cued: Dictionary = spec.duplicate()
+					cued["beam_cue"] = true
+					_count(oc["beam_cue"], sym, e, rec.recognize(hand.draw(cued), ropts))
+					hand.rng.state = s1
+					hand.synth.rng.state = s2
+				var st: Stroke = hand.draw(spec)
 				var info: Dictionary = hand.last
 				var r := rec.recognize(st, ropts)
 				us += rec.last_us
+				var outcome := _count(oc[e], sym, e, r)
 				var g := r.subject()
 				var got_sym: String = "(echo)" if r.echo else (g.symbol if g != null else "")
 				var got_e: String = "echo" if r.echo else r.ending
@@ -121,9 +156,9 @@ func _matrix(out_dir: String, level: float, n: int, sd: int) -> void:
 				if got_sym == sym and got_e == e:
 					both_ok += 1
 				var dir_deg := rad_to_deg(atan2(-r.ending_direction.y, r.ending_direction.x)) if r.ending_direction != Vector2.ZERO else 0.0
-				csv.append("%s,%s,%d,%s,%.3f,%s,%.3f,%d,%s,%.2f,%.0f,%.3f,%.3f,%s,%.2f,%.3f,%.1f,%.0f,%d,%s" % [sym, e, i, got_sym,
+				csv.append("%s,%s,%d,%s,%.3f,%s,%.3f,%d,%s,%.2f,%s,%.0f,%.3f,%.3f,%s,%.2f,%.3f,%.1f,%.0f,%d,%s" % [sym, e, i, got_sym,
 					g.confidence if g != null else 0.0, g.runner_up if g != null else "", g.runner_up_confidence if g != null else 0.0,
-					r.quality, got_e, r.ending_confidence, dir_deg, _final_hold(st), float(info.get("dwell", 0.0)),
+					r.quality, got_e, r.ending_confidence, outcome, dir_deg, _final_hold(st), float(info.get("dwell", 0.0)),
 					str(info.get("in_motion", false)), float(info["gain"]), float(info["size"]), float(info.get("rot", 0.0)),
 					float(info.get("flick_deg", 0.0)), int(info.get("poll_hz", 0)), "|".join(PackedStringArray(info["errors"]))])
 	_write(out_dir + "/strokes_L%.1f.csv" % level, csv)
@@ -131,6 +166,26 @@ func _matrix(out_dir: String, level: float, n: int, sd: int) -> void:
 	md.append("\n## Level %.1f (%s)\n" % [level, {0.5: "careful player", 1.0: "typical player", 1.5: "sloppy / hurried player"}.get(level, "level")])
 	md.append("%d strokes, %.1f ms per read. Both glyph and ending right: %s. Quality clean/mixture/crumble/backfire: %s.\n" % [total,
 		float(us) / 1000.0 / float(maxi(total, 1)), _pct(both_ok, total), str(qual)])
+	# --- outcomes
+	md.append("### What came out (share of the strokes drawn; wrong and clean = silently another spell)\n")
+	md.append("| drawn | ending right | both right | right and clean | right, weaker | unclear | **wrong and clean** | wrong, weaker |")
+	md.append("|---|---:|---:|---:|---:|---:|---:|---:|")
+	var all := {}
+	for e: String in ENDINGS:
+		for k: String in oc[e]:
+			all[k] = int(all.get(k, 0)) + int(oc[e][k])
+	oc["all"] = all
+	for e: String in ENDINGS + ["beam_cue", "all"]:
+		var o: Dictionary = oc[e]
+		var on := int(o.get("n", 0))
+		var line := "| %s |" % e
+		var row := "%.1f,%s,%d" % [level, e, on]
+		for k: String in ["ending", "both", "clean", "weak", "unclear", "wrong_clean", "wrong_weak"]:
+			line += " %s |" % _pct(int(o.get(k, 0)), on)
+			row += ",%.1f" % (100.0 * float(o.get(k, 0)) / float(maxi(on, 1)))
+		md.append(line)
+		outcomes.append(row)
+	md.append("")
 	# --- endings
 	md.append("### Endings (rows drawn, %d strokes each; duel forms: %s)\n" % [per_cell, ", ".join(DUEL_FORMS)])
 	var cols: Array = ENDINGS + ["echo"]
