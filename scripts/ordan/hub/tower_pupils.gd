@@ -21,7 +21,7 @@ class Reader:
 	var response: PackedVector2Array
 	var enamel: Color
 	var row: Array
-	var pupil: MultiMeshInstance3D
+	var pupil: AcademyPerson
 	var book: MultiMeshInstance3D
 	var chalk: MultiMeshInstance3D
 	var stage := -1
@@ -54,7 +54,7 @@ func setup(life: Life, spots: Array) -> void:
 		# Keep the 2.4 m door and the walkers crossing the north path clear.
 		var feet := spot.position.slide(Vector3.UP) - spot.basis.x*2.04
 		var idx := life._people.size()+readers.size()
-		var pair := life._scholar_pair(feet,feet,idx,spot.rotation.y+0.59,idx)
+		var pair := life._scholar_pair(feet,feet,life._who("readers",readers.size()),spot.rotation.y+0.59,idx)
 		r.row = pair[0]
 		r.pupil = r.row[0]
 		r.pupil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -64,7 +64,7 @@ func setup(life: Life, spots: Array) -> void:
 		var mm := r.chalk.multimesh
 		mm.instance_count = CELLS
 		mm.visible_instance_count = 0
-		mm.custom_aabb = AABB(Vector3(-0.75,0.66,-0.48),Vector3(2.0,2.44,1.38))
+		mm.custom_aabb = AABB(Vector3(-0.95,0.66,-0.98),Vector3(2.2,2.54,1.88))
 		r.show(false)
 		readers.append(r)
 
@@ -129,14 +129,12 @@ func _paint(r: Reader, beat: float) -> void:
 		# A little bow when the mote strikes the rim.
 		nod += 0.12*smoothstep(0.56,0.80,phase)*(1.0-smoothstep(0.80,1.23,phase))
 	r.pupil.rotation = Vector3(0.16*(1.0-teach)-0.31*lift+nod,r.row[3],0.0)
-	var pivot := Vector3(0.23,1.14,0)
-	var arm := Basis(Vector3.RIGHT,-1.25*teach-1.65*lift)
-	var motion := Transform3D(arm,pivot-arm*pivot)
-	r.pupil.multimesh.set_instance_transform(r.row[4],motion*r.row[5])
-	r.pupil.multimesh.set_instance_transform(r.row[4]+1,motion*r.row[6])
-	var page := Vector3(0.38,0.97+nod,0.47).lerp(Vector3(0.06,2.24*r.pupil.scale.y,0.26),lift)
+	r.pupil.reach(Basis(Vector3.RIGHT,-1.25*teach-1.65*lift))
+	r.pupil.look(r.pupil.hold+Vector3(0.05,0,0.24))
+	var crown: Vector3 = r.chalk.transform.affine_inverse()*(r.pupil.transform*r.pupil.tip)
+	var page: Vector3 = Vector3(0.38,0.97+nod,0.47).lerp(crown+Vector3(0,0.03,0),lift)
 	r.book.position = r.chalk.transform*page
-	r.book.rotation = Vector3(-0.25+0.15*lift,r.row[3],nod*2.0)
+	r.book.rotation = Vector3(0.36-0.36*lift,r.row[3],nod*2.0)
 	_life._painting = r.chalk.multimesh
 	_life._painted = 0
 	if r.stage==DEFLECTING:

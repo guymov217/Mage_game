@@ -523,6 +523,8 @@
   "guide.crowd_m": {"value": 1.35, "impl": true, "doc": "האקדמיה כתפריט / docs/tech/academy_guidance.md: the path goes round a table of pupils by this much"},
   "guide.call_m": {"value": 7.5, "impl": true, "doc": "האקדמיה כתפריט / docs/tech/academy_guidance.md: the person who needs you calls from this far"},
   "guide.call_gap_s": {"value": 5.5, "impl": true, "doc": "האקדמיה כתפריט / docs/tech/academy_guidance.md: and waves again after this"},
+  "guide.lantern_energy": {"value": 0.7, "impl": true, "doc": "האקדמיה כתפריט / docs/tech/academy_people.md: the light of the porter's lantern"},
+  "guide.lantern_m": {"value": 3.0, "impl": true, "doc": "האקדמיה כתפריט / docs/tech/academy_people.md: how far it reaches (no shadow)"},
   "guide.greet_m": {"value": 9.0, "impl": true, "doc": "האקדמיה כתפריט / docs/tech/academy_guidance.md: the porter greets a player who arrives within this"},
   "guide.bubble_s": {"value": 6.5, "impl": true, "doc": "האקדמיה כתפריט / docs/tech/academy_guidance.md: a spoken line stays this long"},
   "guide.bubble_px": {"value": 22, "impl": true, "doc": "האקדמיה כתפריט / docs/tech/academy_guidance.md: its text (px at 900 high)"},
