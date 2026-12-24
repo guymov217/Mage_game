@@ -41,6 +41,7 @@ static func make(id_: String, colors := {}, seed_ := 0) -> AcademyPerson:
 	p.shade.material_override = p.material_override
 	p.shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	p.shade.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	p.shade.visibility_range_end = float(data().shade_m)
 	p.add_child(p.shade)
 	p._set_pose(&"who", fposmod(seed_ * 0.618034, 1.0))
 	return p

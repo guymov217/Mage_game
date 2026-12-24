@@ -97,6 +97,9 @@ func _run() -> void:
 	var cam := Camera3D.new()
 	hub.add_child(cam)
 	var names: Array = VIEWS.keys() if OS.get_environment("VIEWS") in ["", "all"] else Array(OS.get_environment("VIEWS").split(","))
+	if OS.get_environment("WALK") == "1":
+		await _walk(cam)
+		return
 	for id: String in names:
 		var v: Array = VIEWS[id]
 		if v.is_empty():
@@ -151,3 +154,37 @@ func _cost(id: String) -> void:
 			out[k].static_mb = snappedf(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, 0.1)
 	life.visible = true
 	print("LOOK ", JSON.stringify(out))
+
+
+## A walk at eye height, past Bram and the classes of the court, into the hall and up to the Rector (for --write-movie).
+## Each row: where he is, what he looks at, the second he is there.
+const STEPS := [
+	[Vector3(0.3, 1.65, 1.2), Vector3(-0.8, 1.35, -2.9), 0.0], [Vector3(0.5, 1.65, -0.6), Vector3(-0.8, 1.35, -2.9), 2.5],
+	[Vector3(1.7, 1.65, -3.2), Vector3(4.4, 1.2, -7.0), 5.0], [Vector3(2.6, 1.65, -5.6), Vector3(5.0, 1.25, -8.0), 7.0],
+	[Vector3(3.1, 1.65, -10.6), Vector3(5.4, 1.35, -10.7), 9.0], [Vector3(3.2, 1.7, -12.9), Vector3(5.8, 1.2, -16.0), 11.5],
+	[Vector3(0.6, 1.9, -16.5), Vector3(-1.0, 2.0, -28.0), 14.0], [Vector3(0.0, 2.9, -24.5), Vector3(0.0, 2.2, -36.0), 17.0],
+	[Vector3(-3.2, 2.95, -29.0), Vector3(-5.0, 2.3, -35.0), 19.5], [Vector3(-7.2, 2.95, -32.6), Vector3(-10.0, 2.4, -38.0), 22.0],
+	[Vector3(-10.2, 2.95, -35.2), Vector3(-13.25, 2.6, -36.4), 24.5], [Vector3(-11.5, 2.95, -35.8), Vector3(-13.25, 2.7, -36.4), 26.0]]
+
+
+func _walk(cam: Camera3D) -> void:
+	get_viewport().scaling_3d_scale = 0.75
+	cam.fov = 58.0
+	cam.current = true
+	var t := float(OS.get_environment("FROM")) if OS.get_environment("FROM") != "" else 0.0
+	life.set("_time", 4.0 + t)
+	var last := float(STEPS[-1][2])
+	while t < last:
+		var i := 1
+		while float(STEPS[i][2]) < t:
+			i += 1
+		var k := (t - float(STEPS[i - 1][2])) / (float(STEPS[i][2]) - float(STEPS[i - 1][2]))
+		var rows := [STEPS[maxi(i - 2, 0)], STEPS[i - 1], STEPS[i], STEPS[mini(i + 1, STEPS.size() - 1)]]
+		cam.look_at_from_position((rows[1][0] as Vector3).cubic_interpolate(rows[2][0], rows[0][0], rows[3][0], k),
+			(rows[1][1] as Vector3).cubic_interpolate(rows[2][1], rows[0][1], rows[3][1], k))
+		await get_tree().process_frame
+		t += float(OS.get_environment("STRIDE")) if OS.get_environment("STRIDE") != "" else get_process_delta_time()
+		if dir != "" and OS.get_environment("STRIDE") != "":
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(dir.path_join("w%05.1f.png" % t))
+	get_tree().quit(0)

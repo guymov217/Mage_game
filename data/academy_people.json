@@ -1,8 +1,9 @@
 {
  "_about": "Who the people of the academy are (docs/tech/academy_people.md). tools/gen_academy_people.py sculpts each one of `people` into art/people/<id>.res; `seats` says who stands where; `spare` are the looks the unnamed ones wear, each again and again in other colours. Every number is impl: chosen by eye. Metres on a person 1.78 m tall, a head's in its fine cells (0.9 cm), colours hex sRGB.",
  "impl": true,
- "level_edge_m": [0.0055, 0.012, 0.026],
+ "level_edge_m": [0.0042, 0.01, 0.021],
  "shade_level": 3,
+ "shade_m": 18,
  "fill": 0.24,
  "base": {
   "tall": 0.9,

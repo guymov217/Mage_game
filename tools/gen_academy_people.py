@@ -354,7 +354,7 @@ def extras(L, P, p, A, arms, g):
             c = W + f * 0.075 - V(0, 0.025, 0)
             th = e.get("tall", 1.95)
             kn = 0.0015 * np.sin(Y * 60)
-            L.add(cap(P, (c[0], 0.02, c[2]), (c[0], th, c[2]), 0.0155) - kn, WOOD, 0.95 + 0.08 * np.sin(Y * 37))
+            L.add(cap(P, (c[0], 0.02, c[2]), (c[0], th, c[2]), max(0.0155, 0.62 * (X[1, 0, 0] - X[0, 0, 0]))) - kn, WOOD, 0.95 + 0.08 * np.sin(Y * 37))
             L.add(cap(P, (c[0], 0.012, c[2]), (c[0], 0.05, c[2]), 0.02), METAL)
             if e.get("head") == "lantern":
                 hx, hz = c[0] - 0.035, c[2] + 0.1

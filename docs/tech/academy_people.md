@@ -28,6 +28,11 @@ fill the other places. School colours are on robe, trim and scarf, muted, and ha
 
 Pupils within `LOOK_M` look up at the player. The Rector stands by the exam board once it is open.
 
+## What it costs
+
+Same cameras, 1600x900, against the box people they replace: the same number of draws (arrival 269 for 270), 1.3 to 1.8 % more
+triangles in the whole frame with shadows, and 43 MB more video memory. The coarse twin (`shade_level`) keeps the shadows cheap and is not drawn beyond `shade_m`.
+
 ## Looking at them and measuring
 
 `tests/people_look.gd`: `VIEWS=arrival,court,hall SHOT_DIR=<dir> COST=1 ... -- --probe people_look`, and `ROW=bram,nera` for a row beside the player.
