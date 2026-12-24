@@ -35,6 +35,7 @@ var _linger := 0.0
 var _next := {}
 var _next_for := 0.0
 var _shaken := false
+var _settle := false
 var _begun := 0            # strokes begun when the wait started: one more says the line was read
 var _coach: Object         # reads the fight: the view, or one of its own where there is no screen
 var _effects: Node         # the spell pictures, held with the fight
@@ -132,7 +133,7 @@ func open() -> void:
 	if beat < 0 or d.mystery or d.visitors:
 		return
 	var page := "page %d" % beat
-	story = Loc.t(d.Presentation.STORY[beat])
+	story = Loc.t(d.Presentation.story(beat))
 	if teaches():
 		d.caster.cast.connect(_used)
 		var id: String = d.encounters()[d.room].id
@@ -189,11 +190,16 @@ func _pause(why: String, seconds: float) -> void:
 	left = seconds
 	since = 0.0
 	_begun = d.yard.caster.strokes_begun
-	_freeze()
+	# An opening lets the room take one step first, so that everything a creature's mind places is in its place.
+	_settle = why != LESSON
+	if not _settle:
+		_freeze()
 
 
 ## The fight goes on: the reader is done, or said so by acting.
 func go() -> void:
+	if not calm():
+		return
 	var was := wait
 	wait = NOTHING
 	d.yard.caster.holds.erase("card")
@@ -215,6 +221,11 @@ func step(dt: float) -> bool:
 		if teaches():
 			_teach(dt)
 		return calm()
+	if _settle:
+		_settle = false
+		return false
+	if since == 0.0 and wait != LESSON:
+		_freeze()
 	since += dt
 	left -= dt
 	var ci := d.yard.caster

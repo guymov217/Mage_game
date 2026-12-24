@@ -25,6 +25,8 @@ test_hit_match
 test_hurt_grip
 test_inner_flesh
 test_input_delay
+test_campaign_calm
+test_campaign_quiet
 test_landing
 test_lead
 test_lead_view
@@ -448,5 +450,3 @@ test_tether_ice
 test_atlas_shot
 test_echo_answers
 test_coop_bell
-test_campaign_calm
-test_campaign_quiet

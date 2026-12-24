@@ -194,6 +194,7 @@ func _start() -> void:
 		var before := casts
 		var n := 0
 		attach(d)
+		await read_opening(d)
 		while not stopped and not d.finished:
 			var action: Dictionary
 			if expected < FIRST_LATE:

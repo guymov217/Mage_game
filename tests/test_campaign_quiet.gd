@@ -21,7 +21,7 @@ func _watch(beat: int, mode: String, seconds: float) -> void:
 		if view.on_screen.size()==2:
 			heading = view.on_screen[0]
 	if mode == "":
-		t.check(heading!="" and view.on_screen==PackedStringArray([heading,Loc.t(View.STORY[beat])]),"%s: nothing but its name and the story" % tag)
+		t.check(heading!="" and view.on_screen==PackedStringArray([heading,Loc.t(View.story(beat))]),"%s: nothing but its name and the story" % tag)
 	t.check(_hits==0 and d.clock<0.05,"%s: nobody attacks before that" % tag)
 	# (one frame for the view to paint the fight)
 	await frames(2)
@@ -65,6 +65,24 @@ func test_no_words_in_the_trials_and_the_master_trials() -> void:
 		for mode in ["trials","expert"]:
 			Save.set_value(Course.MASTER if mode=="expert" else Course.KEY,Course.route()[index])
 			await _watch(0,mode,6.0)
+
+
+func test_a_creature_behind_a_shelf_gets_the_mark_and_no_words() -> void:
+	# The torn map: both star grains start behind the marked bookcase.
+	var c := _room(14)
+	var d := c.trial
+	var view := _screen(d)
+	while d.guide.calm():
+		await get_tree().physics_frame
+	await _align(d,d.active[0].pos(),60)
+	await _step(1.0)
+	var size := get_viewport().get_visible_rect().size
+	var eye := d.yard.magister.global_position
+	var hit: Dictionary = d.projectiles.raycast(eye,view._focus())
+	t.check(not hit.is_empty() and hit.get("actor")==null,"the shelf stands between the eye and the creature")
+	t.check(not view._seen(view._focus(),size),"so a mark is drawn over it")
+	t.check(view.on_screen.is_empty(),"and still no words")
+	await _close(c)
 
 
 func test_tab_answers_while_it_is_held_and_the_room_waits() -> void:

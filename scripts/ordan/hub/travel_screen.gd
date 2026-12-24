@@ -15,41 +15,45 @@ const PAGES := {
 	"snake": ["The living atlas", "The letters stir. One line has fangs."],
 	"seal": ["The sealed atlas", "Cut both ribbons with Blades Bolts."],
 	"orbit": ["The living atlas", "Stars spill from the torn map."],
-	"atlas": ["The living atlas", "The atlas is writing you into its next page."],
+	"atlas": ["The living atlas", "Burn the red bookmark with a Fire Bolt."],
 	"bones": ["The bone bird", "Awaken the bones with a Necromancy Bolt."],
 	"leech": ["The ink vault", "Something is drinking the light from your wand."],
 	"koi": ["Golden koi", "Guide the koi through the arch of pearls."],
 	"sluice": ["The ink sluice", "Cast Earth Raise on the gold seal."],
 	"eater": ["The ink vault", "Even the last lantern has a shadow."],
-	"whale": ["The ink vault", "Under the ink, something enormous is singing."],
+	"whale": ["The ink vault", "Seal all but one pool with Ice Bolts."],
 	"eyes": ["The dreaming eye", "Open the eye with a Psychic Bolt."],
-	"moth": ["The Moth Hall", "The ink is alive, and the moth is hungry."],
+	"moth": ["The Moth Hall", "The ink is alive. Finish each glyph before the moth feeds."],
 	"loom": ["The silk loom", "Light both braziers with Fire Imbue."],
-	"mother": ["Mother of Moths", "The Mother of Moths stole the last lamp."],
+	"mother": ["Mother of Moths", "Crack the glass with two Earth Bolts."],
 	"pulse": ["The clockwork heart", "Erase both reflections with Arcane Bolts."],
-	"echo": ["The Mirror Hall", "The hall remembers every spell."],
+	"echo": ["The Mirror Hall", "The hall remembers every spell. Listen for the echo."],
 	"chimes": ["The missing hour", "Rewind the pendulum with a Time Bolt."],
-	"toad": ["The Mirror Hall", "The toad swallowed the missing hour."],
-	"double": ["The Mirror Hall", "Your reflection has learned to hold a wand."],
+	"toad": ["The Mirror Hall", "The toad swallowed the missing hour. Watch the jar."],
+	"double": ["The Mirror Hall", "The double will copy three spells. Break its rhythm."],
 	"pipes": ["The silent organ", "Wake the organ with a Sound Bolt."],
-	"bell": ["Living Bell", "Every time the bell rings, a word goes missing."],
+	"bell": ["Living Bell", "Freeze the gold ball with an Ice Bolt."],
 	"quill": ["The enchanted quill", "Wake the quill with an Animation Bolt."],
-	"lecturer": ["The Forgotten Lecturer", "The teacher is gone. His last lesson lives on in the chalk."],
+	"lecturer": ["The Forgotten Lecturer", "Copy the glyph and fire at the teacher before time runs out."],
 	"jar": ["The observatory", "Keep a Lightning Beam on the left lens."],
 	"academy": ["The Academy", "Follow the gold star. Talk to the students with E."],
 	"library": ["The Library", "Dry nearby drops before they merge."],
-	"greenhouse": ["Greenhouse", "A hungry root follows the water upstream."],
-	"observatory": ["The observatory", "A mirror shard is guarding the last lens."],
+	"greenhouse": ["Greenhouse", "Thorns! Ward or sidestep."],
+	"observatory": ["The observatory", "Frost a mirror with Ice to stop reflections."],
 	"maker": ["The Robing Room", "Change your robe, your hat and your face. It costs nothing."],
-	"rector": ["Academy Rector", "The chalk falls silent. The head of the Academy is waiting."],
+	"rector": ["Academy Rector", "Hold your Ward and draw the counter glyph before the Bolt hits."],
 	"duel": ["Duel", "Lower your Ward to cast."],
 	"practice": ["Free practice", "Cast two different glyphs to compare their order."],
 	"league": ["Duel hall", "In different groups? Play together in a private room."],
 	"trials": ["Academy trials", "A Bolt travels far. A Burst hits nearby targets."],
 	"coop": ["Co-op", "Fallen allies return after each wave."],
-	"storm": ["The observatory", "The storm is repeating our spells."],
+	"storm": ["The observatory", "Hold fire. Ice drains a charge."],
 	"lesson": ["First lesson", "A Bolt travels far. A Burst hits nearby targets."],
 }
+## The corridor before a fight past the first chapter tells the story of that page (TrialView.story), never what to cast.
+const STORY_BEAT := {"greenhouse":5,"observatory":8,"storm":10,"snake":12,"orbit":14,"atlas":15,"leech":17,"eater":19,"whale":20,
+	"moth":22,"mother":24,"echo":26,"toad":28,"double":29,"bell":31,"lecturer":33}
+const Pages = preload("res://scripts/creatures/trial_view.gd")
 const ART := {"lamp":"library","night_river":"library","night_wing":"library","seed":"greenhouse","dial":"observatory","jar":"observatory",
 		"lift":"atlas","snake":"atlas","seal":"atlas","orbit":"atlas",
 		"bones":"ink","leech":"ink","sluice":"ink","eater":"ink","whale":"ink","koi":"ink",
@@ -69,6 +73,12 @@ static func for_match(options: Dictionary) -> String:
 	if options.get("school_lab", false):
 		return "practice"
 	return "duel"
+
+
+static func caption(where: String) -> String:
+	if where == "rector":
+		return "The chalk falls silent. The head of the Academy is waiting."
+	return Pages.story(STORY_BEAT[where]) if STORY_BEAT.has(where) else String(PAGES[where][1])
 
 
 func _ready() -> void:
@@ -156,7 +166,7 @@ func _paint() -> void:
 	var body := HubFonts.face(false)
 	var row: Array = PAGES[place]
 	var heading := Loc.t(row[0])
-	var tip := Loc.t(row[1])
+	var tip := Loc.t(caption(place))
 	var limit := minf(644*fit,w*0.43)
 	var px := maxi(1,HubFonts.size_for(82*fit))
 	var width := face.get_string_size(heading,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x

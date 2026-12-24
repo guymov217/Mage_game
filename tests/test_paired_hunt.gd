@@ -20,6 +20,7 @@ func _open(beat: int) -> Course:
 	course.open_prepared()
 	current_beat = beat
 	attach(course.trial)
+	course.trial.guide.go()   # (the opening line has been read)
 	return course
 
 

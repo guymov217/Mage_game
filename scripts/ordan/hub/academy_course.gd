@@ -237,7 +237,8 @@ func _next_page() -> int:
 func press(key: Key) -> bool:
 	if _changing or not is_instance_valid(trial):
 		return true
-	trial.guide.answer(false)   # (the hint pauses the room: no page turns under it)
+	if trial.guide != null:
+		trial.guide.answer(false)   # (the hint pauses the room: no page turns under it)
 	if key == KEY_ESCAPE:
 		_changing=true
 		returned.emit.call_deferred()
