@@ -1583,7 +1583,7 @@
  "Aim at the lens and hold the %s mouse button.": [
   "scripts/creatures/trial_view.gd"
  ],
- "Draw, flick up and left, hold for 0.5 s, then release.": [
+ "Draw, flick up and left, hold until the ring closes, then release.": [
   "scripts/creatures/trial_view.gd"
  ],
  "Draw Fire. Pause until the ring fills. Keep holding and draw Water, flick up and left, then release.": [
@@ -2619,7 +2619,7 @@
  "Draw Z. Pause at the bottom right for 0.1 s. Flick up-right and release.": [
   "scripts/creatures/trial_view.gd"
  ],
- "Draw Z. Pause for 0.1 s. Flick up-right, hold for 0.5 s and release.": [
+ "Draw Z. Pause for 0.1 s. Flick up-right, hold until the ring closes and release.": [
   "scripts/creatures/trial_view.gd"
  ],
  "Dodge the copies. Next time use Bolts from three different schools.": [

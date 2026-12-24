@@ -221,10 +221,10 @@ static func controls(plan: Dictionary, swapped: bool, charge_mode: bool, charged
 		return ""
 	if charge_mode and single_shock(plan):
 		if plan.get("beam",false):
-			return Loc.t("Draw Z. Pause for 0.1 s. Flick up-right, hold for 0.5 s and release.")
+			return Loc.t("Draw Z. Pause for 0.1 s. Flick up-right, hold until the ring closes and release.")
 		return Loc.t("Draw Z. Pause at the bottom right for 0.1 s. Flick up-right and release.")
 	if plan.get("beam",false):
-		return Loc.t("Draw, flick up and left, hold for 0.5 s, then release.")
+		return Loc.t("Draw, flick up and left, hold until the ring closes, then release.")
 	if plan.get("combo",false):
 		if plan.has("payload") and (plan.school != "fire" or plan.payload != "water"):
 			return Loc.t("Draw %s. Hold until the ring fills. Draw %s, flick up and left, then release.") % [Loc.t(String(plan.school).capitalize()),Loc.t(String(plan.payload).capitalize())]
@@ -2028,5 +2028,6 @@ func _live_pause(ci: CasterInput) -> void:
 		return
 	var second: bool = d.caster.part>0
 	var wait := ci.stroke_time()-ci.stroke.times[-1]
-	var progress := wait/Tuning.f("casting.comma_pause_s")
+	var beam: bool = _lesson.get("beam",false)
+	var progress := wait/Tuning.f("casting.beam_hold_s" if beam else "casting.comma_pause_s")
 	_hold_ring(ci.pen+Vector2(20,-20),1.0 if second else progress)

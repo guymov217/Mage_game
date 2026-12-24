@@ -125,6 +125,11 @@ static func school(id: String) -> Dictionary:
 	return _schools.get(id, {})
 
 
+static func ending_ids() -> Array:
+	_load()
+	return _endings.keys()
+
+
 static func ending(id: String) -> Dictionary:
 	_load()
 	return _endings.get(id, {})

@@ -653,7 +653,8 @@ Steps 2 and 6 are what Guy will feel first. They can go to an integration build 
 
 1. **D4:** should the foe's spell name show under his glyph in hub duels and chapter duels by default? Learning places
    would have it on by default; ranked, league and cup never.
-2. **A1:** is 0.55 s to start a Ray acceptable with the ring cue, or should it be 0.5 s?
+2. **A1:** is 0.55 s to start a Ray acceptable with the ring cue, or should it be 0.5 s? **Answered: 0.55 s (Guy,
+   24 December 2026).**
 3. **D1 wording in DESIGN:** may "a form read without confidence comes out as a crumble with its reason" go into
    "כשל הטלה"?
 
@@ -680,10 +681,11 @@ the ring) and `beam_cue` lets go a reaction time (median 0.22 s) after the ring 
 
 ### Step 2: Bolt and Beam (A1, A2, A3)
 
-- **`casting.beam_hold_s` is 0.5 s, not 0.55.** Both read every probe Bolt that is released as a Bolt (0.35 s swapped 2.9%
-  of them at level 0.5, 3.8% at level 1.0). A hand that ignores the ring and holds 0.4 to 1.0 s loses less at 0.5 s: at
-  level 0.5 its Beams read right 83.5% of the time, against 77.4% at 0.55 s and 82.4% before this branch. 0.5 s is also
-  what the lessons already say ("hold for 0.5 s") in all 16 languages, and the Beam starts sooner.
+- **`casting.beam_hold_s` is 0.55 s: Guy's decision, 24 December 2026.** Step 2 was first committed at 0.5 s. Both read
+  every probe Bolt that is released as a Bolt (0.35 s swapped 2.9% of them at level 0.5, 3.8% at level 1.0). The price of
+  0.55 s falls on a hand that ignores the ring and holds 0.4 to 1.0 s: a hold it ends before 0.55 s is a Bolt. A hand that
+  watches the ring pays nothing (`beam_cue`). Two trial lessons said "hold for 0.5 s"; they now say to hold until the ring
+  closes, in all 16 languages, so no text carries the number.
 - **The ring asks the recognizer.** The design had a cheap "flick armed" test in `CasterInput`. It would show the ring
   after a square's or a Z's last side, where a release is a charged Burst, so `Caster._hold` reads the stroke once per rest
   (`casting.hold_look_s` into it, about 5 ms) and fills the ring from the recognizer's own clock
@@ -698,3 +700,26 @@ the ring) and `beam_cue` lets go a reaction time (median 0.22 s) after the ring 
 - **`Stroke.draw_gain` is not added.** With the flat box the hold survives 6 and 8 px slips and a 30 px/s drift at 50%, 100%
   and 200% sensitivity alike, so the contract, the pen's commands and the replays need no new field.
 - A3 is as designed, with the flick search only for a rest followed by a settle.
+
+### Step 3: flicks lost in a Burst (A5, A4, D1)
+
+- **A5 is `Recognizer._recoil_at`**, on the whole part before its last straight run is looked for and again in
+  `_classify_tail`. It measures the recoil against the straight line that leads into it, not against the whole tail, so it
+  works before the tail is known. The "pen is slowing down" test is dropped: the wire form keeps too few samples of a
+  recoil to time it, and the size and the turn were enough (no Burst lost at any level).
+- **A4 is a sliding bar, not a fixed one.** The design let a tail with evidence of 0.7 or more win within 0.04 of the
+  whole glyph. Measured on 22,440 probe strokes, evidence and score trade against each other: a long flick that leaves
+  the glyph's box may score a little less than the whole, a short one inside it must score clearly more. `_flick_need` is
+  that trade: `ending.strong_base` less what the flick leaves the box, its speed-up and its length, more when the whole
+  line reads well as a glyph (`strong_whole`) or the flick closes it (`strong_closes`). The terms were found on seed 7
+  and checked on seed 11, then rounded. The corner at the cut and the tail's straightness are left out: neither told a
+  flick from a glyph's last line.
+- **The template guard (`GlyphBank.end_run_frac`) is not built.** The whole line's own score (`strong_whole`), and how
+  nearly it comes back to its own start (`strong_home`: an hourglass's last line), do its
+  work: a Z drawn whole scores high as a Z.
+- **D1: `UNCLEAR_ENDING` is set by the distance to that bar** (under `ending.unclear_margin`, 0.02), for a flick against no
+  flick. The other pairs in A4's table have no unclear band: a flick inside a band's edge is a Bolt (A6), and Bolt and Beam
+  are told apart by the ring. `UNCLEAR_GLYPH` is reserved in the contract and not set: two close symbols already come out
+  as a mixture.
+- A quality test held that a spell's quality is always its glyph's confidence band; it now allows the crumble of an unsure
+  form.

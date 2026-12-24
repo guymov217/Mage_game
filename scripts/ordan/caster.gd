@@ -210,7 +210,26 @@ func read_opts() -> Dictionary:
 		o["symbols"] = symbols
 	if head_hit():
 		o["head_hit"] = true
+	var here := forms_here()
+	if not here.is_empty():
+		o["forms"] = here
 	return o
+
+
+## The endings with power here, for the reader ([]: every one): another one is read only when it is drawn plainly
+## (Recognizer: opts.forms), so a crooked Bolt is not refused as a Raise.
+func forms_here() -> Array:
+	if forms_allowed.is_empty() and unavailable_forms.is_empty():
+		return []
+	var out: Array = []
+	for form: String in Grammar.ending_ids():
+		if form in unavailable_forms:
+			continue
+		var gated := form in Grammar.DESIGNED_FORMS and has_meta(&"mark_gate")
+		if (has_meta(StringName(form + "_gate")) if gated else forms_allowed.is_empty() or form in forms_allowed) \
+				or (earth_spring and form == "raise"):
+			out.append(form)
+	return out
 
 
 func head_hit() -> bool:

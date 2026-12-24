@@ -9,6 +9,9 @@ enum Size { SMALL, MEDIUM, LARGE }                        ## bbox diagonal / scr
 enum Polarity { NORMAL, REVERSED, MIRRORED }              ## the glyph drawn the other way round / in a mirror
 enum Speed { SLOW, MEDIUM, FAST }
 
+const UNCLEAR_GLYPH := 1                                  ## bits of `unclear`: two symbols read almost alike (a mixture) ...
+const UNCLEAR_ENDING := 2                                 ## ... or two forms: the likelier one comes out, crumbled, and is named so
+
 ## One glyph of the chain (the first is the subject, the second the payload, a third only after mastery).
 class Glyph:
 	var symbol: String = ""          ## a symbol id from data/glyphs.json ("M", "wave", "square"...)
@@ -27,6 +30,9 @@ class Glyph:
 var glyphs: Array[Glyph] = []      ## in drawing order; separated by "commas" (a stop >= 0.4 s); empty = nothing readable
 var ending: String = "burst"       ## an ending id from data/endings.json
 var ending_confidence: float = 1.0
+var ending_runner_up: String = ""  ## the form it could as well have been ("": no other came near)
+var ending_margin: float = 1.0     ## by how much that one lost (0..1; below ending.unclear_margin: UNCLEAR_ENDING)
+var unclear: int = 0               ## UNCLEAR_* bits: what the reader was not sure of
 var size_ratio: float = 0.0        ## bbox diagonal of the whole stroke / screen height
 var size_class: int = Size.SMALL
 var speed: float = 0.0             ## mean pen speed in screen heights per second
@@ -55,7 +61,8 @@ func to_dict() -> Dictionary:
 	var g: Array = []
 	for x in glyphs:
 		g.append(x.to_dict())
-	return {"glyphs": g, "ending": ending, "ending_confidence": snappedf(ending_confidence, 0.001), "size_ratio": snappedf(size_ratio, 0.001),
+	return {"glyphs": g, "ending": ending, "ending_confidence": snappedf(ending_confidence, 0.001),
+		"ending_runner_up": ending_runner_up, "ending_margin": snappedf(ending_margin, 0.001), "unclear": unclear, "size_ratio": snappedf(size_ratio, 0.001),
 		"size_class": size_class, "speed": snappedf(speed, 0.001), "speed_class": speed_class, "charge_s": snappedf(charge_s, 0.001),
 		"beam_hold_s": snappedf(beam_hold_s, 0.001), "duration_s": snappedf(duration_s, 0.001), "arc": arc, "echo": echo,
 		"quality": quality, "perfect": perfect, "accuracy": snappedf(accuracy, 0.001)}

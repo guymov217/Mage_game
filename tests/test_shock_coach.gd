@@ -28,7 +28,7 @@ func _open(room: String) -> CreatureDirector:
 func _trace(d: CreatureDirector, beam: bool) -> bool:
 	var plan: Dictionary = d.mystery.lesson()
 	t.check(Coach.single_shock(plan), "the instrument asks for Lightning")
-	var how := Loc.t("Draw Z. Pause for 0.1 s. Flick up-right, hold for 0.5 s and release.") if beam else Loc.t("Draw Z. Pause at the bottom right for 0.1 s. Flick up-right and release.")
+	var how := Loc.t("Draw Z. Pause for 0.1 s. Flick up-right, hold until the ring closes and release.") if beam else Loc.t("Draw Z. Pause at the bottom right for 0.1 s. Flick up-right and release.")
 	t.eq(Coach.controls(plan,false,true,false,false), how, "the displayed instruction follows the nib")
 	var line := Coach.icon_line(GlyphShapes.build(d.glyph("lightning")))
 	var corner := Coach.shock_nib(line, Coach.SHOCK_STOP)

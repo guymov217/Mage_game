@@ -27,7 +27,8 @@ var rec: Recognizer
 var syms: Array = []
 var md: PackedStringArray = []
 var outcomes: PackedStringArray = ["level,drawn,n,ending_right,both_right,clean,weak,unclear,wrong_clean,wrong_weak"]
-var ropts := {}   ## extra Recognizer opts (env PROBE_FULLRES=1: read every raw sample, not the network form)
+var ropts := {}   ## extra Recognizer opts (env PROBE_FULLRES=1: read every raw sample, not the network form; PROBE_FORMS=duel:
+                  ## only the duel's forms have power)
 
 
 func _init() -> void:
@@ -46,6 +47,8 @@ func _init() -> void:
 		syms = GlyphBank.launch_symbols()
 	rec = Recognizer.new(syms)
 	ropts = {"symbols": syms}
+	if OS.get_environment("PROBE_FORMS") == "duel":
+		ropts["forms"] = DUEL_FORMS
 	if OS.get_environment("PROBE_FULLRES") == "1":
 		ropts["full_resolution"] = true
 	var t0 := Time.get_ticks_msec()
