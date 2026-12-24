@@ -1,8 +1,34 @@
-extends OrdanTest
+extends Node
 ## The seventh school is tested independently of the six-school reference matrix.
-## Exercise the actual renderers without autoloads, including rise, contact and collapse.
+## Exercise the actual renderers, including rise, contact and collapse. It runs in the game's own suites (tests/runner.gd):
+## the effects now reach the voxel body, which needs the autoloads the pure-logic runner lacks.
+var t
 
 const DT := 1.0 / 60.0
+
+
+func check(cond: bool, msg := "check failed") -> bool:
+	return t.check(cond, msg)
+
+
+func eq(a: Variant, b: Variant, msg := "") -> bool:
+	return t.eq(a, b, msg)
+
+
+func near(a: float, b: float, tol: float, msg := "") -> bool:
+	return t.check(absf(a - b) <= tol, "%s expected %.4f +- %.4f, got %.4f" % [msg, b, tol, a])
+
+
+func at_least(a: float, b: float, msg := "") -> bool:
+	return t.check(a >= b, "%s expected >= %.4f, got %.4f" % [msg, b, a])
+
+
+func at_most(a: float, b: float, msg := "") -> bool:
+	return t.check(a <= b, "%s expected <= %.4f, got %.4f" % [msg, b, a])
+
+
+func report(line: String) -> void:
+	print("  | ", line)
 
 
 func _director() -> VfxDirector:

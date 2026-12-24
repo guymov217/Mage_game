@@ -449,3 +449,4 @@ test_puzzles_hints
 test_academy_guide
 test_academy_map
 test_cast_caption
+test_blade_forms
