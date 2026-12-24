@@ -61,6 +61,12 @@ Every pair passes these six before its film goes to the critic. Each has a share
 The recoil is a real push (`Knockback.push_only`) in m/s, held under `party.lab.dv_mps`. The heat, cold or cut of the payoff is a share of the cast's
 own budget, never an extra blow.
 
+### Filming a pair
+
+`tests/film_pairs.gd` (`--probe film_pairs`, `PAIR=<name>`, optional `CAST=0,2`) draws every cast. Film in a bright arena (`bell_market`,
+`greenhouse`), with the foe at 7.6 m, and give one row `"close"` for the victim or `"self"` for the caster. Look at stills first
+(`STILLS=<folder> AT=0.3,1.1`): they take two minutes where a film takes fifteen.
+
 ### Budget
 
 One cast gives one body at most `SchoolBolt.recipe(...)` momentum (`party.lab.max_J`), however many rays, shards or roots reach it.
