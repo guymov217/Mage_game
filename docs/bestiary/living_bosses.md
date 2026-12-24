@@ -33,8 +33,9 @@ player can be in place, which is time for a hand to draw and an orb to fly.
 - **Aim follows, then locks.** A followed danger tracks him until `lock` before the strike, then it stays. A walking player leaves every
   danger after the lock; the way out never needs more than a walk (2.1 m/s) for a player who is already moving, and a dash for one who stood.
 - **Tells** are never under 0.6 s. Dangers whose way out is far (a page, a screen, a seat) grow their tell with the distance.
-- **Mercy.** A blow of the ground throws him and takes voxels, and leaves him alone for 0.8 s; a man on the floor is not struck and
+- **Mercy.** A blow of the ground throws him and takes voxels, and leaves him alone for 0.8 s; a man on the floor is not struck (for 5 s: he who cannot rise has lost) and
   nothing new is aimed at him until 0.5 s after he stands. A blow of the ground meets the trunk, never the legs he needs to answer it.
+  In the story no boss blow leaves the trunk a wound that bleeds him to death.
 - **Cover** (`cover`): a glare is cast from a height, and the rays on the floor stop at whatever stands in them.
 - The ground never strikes while the boss's own blow is on its way, while it holds him, or while the room fires.
 - **Dash and jump** (`DuelDodge`) work in the academy's rooms as in a duel: a dash passes aimed bolts, a jump clears low roots.

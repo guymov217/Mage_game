@@ -45,7 +45,7 @@ static func enter(a: Creature) -> void:
 		"guard_until":0.0,"smear":false,"wear":false,"sheets":a._remaining.duplicate(),
 		"root_until":0.0,"root_base":Vector3.ZERO,"root_hold":Vector3.ZERO,"moss":{},
 		"hit_at":-1.0,"last_hit":Vector3.ZERO,"stamp":0.0},true)
-	a.memory.merge({"ribbon_until":INF,"turned":false})
+	a.memory.merge({"ribbon_until":a.age,"turned":false})
 	a.next_attack = a.age + 1.55
 	Beats.start(a)
 	Art.enter(a)
@@ -240,7 +240,7 @@ static func hit(a: Creature, school: String, form: String, power: float, at: Vec
 		return
 	if part not in BINDINGS or (not m.wear and a.age >= m.jam_until):
 		return
-	# Stone lodges in the stitching for two marks. Other heavy Bolts use
+	# On Master stone lodges in the stitching for two marks. Other heavy Bolts use
 	# their actual momentum, not the spell's visual size.
 	var stone := "earth" in elements and form == "bolt"
 	var ev: CastEvent = d.projectiles.event_for(a.last_spell_id)
@@ -249,9 +249,13 @@ static func hit(a: Creature, school: String, form: String, power: float, at: Vec
 		force = ev.spec.speed_mps * ev.spec.mass_kg
 	if not stone and force < float(_cfg.mechanic.solving_hit_J):
 		return
-	m.hits = mini(m.goal,int(m.hits)+(2 if stone else 1))
+	m.hits = mini(m.goal,int(m.hits)+(2 if stone and m.hard else 1))
 	m.hit_at = a.age
 	m.last_hit = at
+	if not m.hard and not m.wear:
+		# The blow shakes the stuck page loose: it reads on, and he has to cross for the next one.
+		m.jam_until = minf(float(m.jam_until),a.age+float(Ground.cfg("open_tome").after_blow_s))
+		m.ribbon_until = a.age
 	var cracked := bool(m.unbound)
 	m.unbound = int(m.hits)*2 >= int(m.goal)
 	d.flash(at,GOLD,0.83)

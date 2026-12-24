@@ -93,6 +93,11 @@ func _step() -> void:
 		here += _cost(seen,p,k/2.1+0.15)
 	var want := post-p if post.is_finite() else Vector3.ZERO
 	want.y = 0.0
+	# It draws back for a blow of its own (seen in its body): he does not wait for it where he stands.
+	var blow := _blow()
+	if blow > 0.0 and blow < 0.8 and want.length() < 1.2:
+		var side := (p-boss.pos()).slide(Vector3.UP).cross(Vector3.UP).normalized()
+		want += side*(1.5 if side.dot(-p) > 0.0 else -1.5)
 	# He holds a charged spell and sees his mark: he stands to send it, unless the floor says otherwise.
 	if d.yard.caster.charged() and _sees.is_valid() and _sees.call():
 		want = Vector3.ZERO
@@ -126,9 +131,13 @@ func _step() -> void:
 		if d.wizard.f.state == "down":
 			print("LIVING_DOWN can stand ",d.wizard.f.can_stand()," cord ",d.wizard.f.cord_legs," pelvis ",d.wizard.f.pelvis_f," conc ",snappedf(d.wizard.f.concussion,0.01)," L/R ",d.wizard.f.leg_func("L"),"/",d.wizard.f.leg_func("R")," legs ",d.wizard.f.parts.map(func(q): return "%s%d" % [q.name.left(8),roundi(q.hp)] if is_instance_valid(q) else "-"))
 		print("TRACE ",snappedf(d.clock,0.1)," p ",p.snappedf(0.1)," post ",post.snappedf(0.1)," best ",best.snappedf(0.1)," seen ",seen.size()," state ",d.wizard.f.state,
-			" stage ",boss.memory.get("stage")," doing ",boss.memory.life.doing()," mw ",d.wizard.move_world.length()," draw ",d.drawing()," mana ",roundi(d.caster.pool.mana)," t/h/b ",roundi(d.wizard.f.torso.hp),"/",roundi(d.wizard.f.head.hp),"/",roundi(d.wizard.f.blood))
+			" stage ",boss.memory.get("stage")," doing ",boss.memory.life.doing()," mw ",d.wizard.move_world.length()," draw ",d.drawing()," mana ",roundi(d.caster.pool.mana)," t/h/b ",roundi(d.wizard.f.torso.hp),"/",roundi(d.wizard.f.head.hp),"/",roundi(d.wizard.f.blood)," bleed ",d.wizard.f.parts.filter(func(q): return is_instance_valid(q) and q.bleed+q.artery > 0.3).map(func(q): return "%s %.1f+%.1f" % [q.name,q.bleed,q.artery]))
 	host.stride(Vector2(best.dot(cam.flat_right()),best.dot(cam.flat_forward())))
 	# A dash when a walk would not clear it, and not in the middle of a stroke unless it is that or the blow.
+	if best != Vector3.ZERO and d.clock-_dash_at > 0.8 and blow > 0.0 and blow < 0.14 and not d.drawing():
+		_dash_at = d.clock
+		dashes += 1
+		host.hit_key(KEY_SHIFT)
 	if best != Vector3.ZERO and d.clock-_dash_at > 0.8:
 		for h: Dictionary in seen:
 			if Ground.inside(h,p,0.1) and Ground.eta(h) < 0.32 and h.phase == "tell" and not Ground.inside(h,p+best*2.6,0.2):
@@ -141,6 +150,15 @@ func _step() -> void:
 				_dash_at = d.clock
 				host.hit_key(KEY_SPACE)
 				break
+
+
+## How long until the nearest blow that is not the ground's (INF: none is on its way).
+func _blow() -> float:
+	var out := INF
+	for other: Creature in d.active:
+		if other.alive and other.telegraph > 0.0:
+			out = minf(out,other.telegraph)
+	return out
 
 
 func _cost(seen: Array, at: Vector3, ahead: float) -> float:

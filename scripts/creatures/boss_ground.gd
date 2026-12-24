@@ -131,8 +131,14 @@ func threatens(p: Vector3, within: float, margin := 0.0) -> bool:
 
 
 ## He lies on the floor: nothing of the ground strikes him, and no boss aims a new danger at him until he is on his feet.
+## (Who stays down longer than down_s is fair game again: a man who cannot rise has lost.)
 static func fallen(d_) -> bool:
-	return d_.wizard.f.state != "stand"
+	if d_.wizard.f.state == "stand":
+		d_.set_meta("down_at",INF)
+		return false
+	var since: float = minf(d_.get_meta("down_at",INF),d_.clock)
+	d_.set_meta("down_at",since)
+	return d_.clock-since < float(cfg("rules").down_s)
 
 
 ## Whether something solid stands between the glare and `p`.
@@ -197,6 +203,12 @@ func _physics_process(_dt: float) -> void:
 		if a.alive and not d.finished:
 			return   # (the room waits for a reader, or this step belongs to no fight time)
 		dt = _dt     # (the fight is over: what is still on the floor sinks back)
+	if d.difficulty != "hard" and d.wizard.f.alive:
+		# In the story a boss beats him down blow by blow. It never opens one wound he bleeds to death from with the fight
+		# still in his hands.
+		var trunk: VoxelPart = d.wizard.f.torso
+		trunk.artery = 0.0
+		trunk.bleed = minf(trunk.bleed,float(cfg("rules").bleed_most))
 	for h: Dictionary in list.duplicate():
 		_step(h,dt)
 		if h.phase == "over":

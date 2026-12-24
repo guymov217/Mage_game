@@ -151,6 +151,10 @@ func _watch(d: CreatureDirector) -> void:
 		var life = a.memory.get("life")
 		if life != null:
 			what = life.doing()
+		if what == "":
+			for h: Dictionary in Legs.Ground.of(a).list:
+				if h.phase == "live" and float(h.J) > 0.0:
+					what = h.name   # (what lasts, a wall of hail, a ruler that goes on striking)
 		if what != "" and what != s.was:
 			s.moves += 1
 			s.kinds[what] = int(s.kinds.get(what,0))+1
