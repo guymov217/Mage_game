@@ -258,7 +258,7 @@ static func _lift(a: Creature, slot: int) -> void:
 	m.lifted = slot
 	m.guard_at = a.age + float(Ground.cfg("pot_heart").guard.first_s)
 	m.beat_at = maxf(float(m.beat_at), a.age + float(Ground.cfg("pot_heart").open_rest_s))
-	m.thirst_until = a.age + float(_data.mechanic.thirst_s)
+	m.thirst_until = a.age + float(_data.mechanic.thirst_s) + Acts.drier(a)
 	m.thirst_from = a.age
 	m.healing_until = 0.0
 	a.director.flash(m.anchors[slot].global_position, LEAF, 0.65)
@@ -483,6 +483,7 @@ static func tick(a: Creature, dt: float) -> void:
 			m.frost_until = 0.0
 			if m.stage == 1:
 				m.stage = 0
+				Acts.outlasted(a)
 			if not safe and _floor_point(d.player()).distance_to(root.global_position) < PATCH and CastBody.stance(d.wizard) != CastContext.AIRBORNE:
 				var blow := float(_data.attacks.root_stab.damage.J) * float(_data.ai.tiers.trials.damage_k)
 				var base := float(d._balance.enemy_impulse) * float(d._balance.hostile_mass_kg)

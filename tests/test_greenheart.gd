@@ -259,3 +259,32 @@ func test_what_he_opened_stays_begun() -> void:
 	hit.call("heart", "earth")
 	t.check(m.heart_hits == 3, "so one blow is all that is left")
 	await _close(d)
+
+
+## He tore a root out and did not get to the glass in time: the next thirst is longer, up to three times, until he hits its heart.
+func test_an_outlasted_thirst_makes_the_next_one_longer() -> void:
+	var d := await _open()
+	var a := d.active[0]
+	var m := a.memory
+	m.beat = 1
+	var Green := d.Boss.Green
+	var long := []
+	for go in 5:
+		m.beat_at = a.age + 99.0
+		a.next_attack = a.age + 99.0
+		m.torn = 0
+		m.spent = []
+		Green._lift(a, 0)
+		if not t.check(m.stage == 1, "it thirsts"):
+			break
+		m.guard_at = INF       # (it does not hold itself turned here, which lengthens a thirst too)
+		long.append(roundi(m.thirst_until - a.age))
+		a.age = m.thirst_until + 0.01
+		m.beat_at = a.age + 99.0
+		a.next_attack = a.age + 99.0
+		Boss.tick(a, 0.0)
+		t.check(m.stage == 0, "and finds its way back")
+	t.eq(long, [8, 12, 16, 20, 20], "seconds he has")
+	Green.Acts.struck(a)
+	t.eq(Green.Acts.drier(a), 0.0, "a blow on the heart ends it")
+	await _close(d)

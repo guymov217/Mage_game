@@ -100,6 +100,16 @@ static func clear(a: Creature) -> void:
 # He opened it and was too slow for the heart: that work is not lost (Guy, 25 Dec). The glass that grows back is a thin skin with
 # amber seams, which bursts by itself as soon as it thirsts again; a crown that has burnt does not close a second time.
 
+## It found its way back into the floor before he had broken the glass: it is drier for it, and thirsts longer the next time.
+static func outlasted(a: Creature) -> void:
+	if on(a):
+		a.memory.dry = mini(int(a.memory.get("dry",0))+1,int(Ground.cfg("pot_heart").dry_most))
+
+
+static func drier(a: Creature) -> float:
+	return int(a.memory.get("dry",0))*float(Ground.cfg("pot_heart").dry_s) if on(a) else 0.0
+
+
 static func thin(a: Creature) -> bool:
 	return bool(a.memory.get("thin",false))
 
@@ -136,6 +146,7 @@ static func regrown(a: Creature) -> void:
 static func struck(a: Creature) -> void:
 	a.memory.thin = false
 	a.memory.crown_down = false
+	a.memory.dry = 0
 	if is_instance_valid(a.memory.get("seams")):
 		a.memory.seams.visible = false
 

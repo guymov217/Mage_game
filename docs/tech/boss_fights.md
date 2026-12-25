@@ -57,7 +57,8 @@ Before, every fight was too short, and five of them asked one question three tim
 
 Guy, 25 Dec. Once he has broken its jar and the glass has grown back before he reached the heart, that glass is a thin skin with
 amber seams: as soon as the next root is out it bursts by itself. A crown of thorns that has burnt does not close again before the
-next blow on the heart. Roots he has torn out stay counted. He still has to tear a root out and go round it. A blow on the heart
+next blow on the heart. Roots he has torn out stay counted. And each time it drinks again before he has broken the glass, the next
+thirst is 4 s longer (three times at most, `dry_s`): this is where a slow player lost most of his time. He still has to tear a root out and go round it. A blow on the heart
 makes everything whole again (`heart_acts.gd`: `thin`, `regrown`, `struck`).
 
 ## No dead ends
