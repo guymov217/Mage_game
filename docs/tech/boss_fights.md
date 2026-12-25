@@ -16,17 +16,40 @@ deaths work: [living_bosses.md](../bestiary/living_bosses.md). This page holds t
 
 W won, L lost; seconds. Both halves are played by the same three players, so they compare like with like.
 
-| Boss | right | learns, seeds 1 to 5 | still |
+| Boss | right | learns, seeds 1 to 5 | still | out of range |
+|---|---|---|---|---|
+| Heart of the Pot, before | W 40 | W 46, L 33, 20, 32, 47 | L 32, 30, 30 | |
+| **now** | W 71, 48, 62 | W 128, 75, 197, 182, unfinished at 300 | L 37, 38, 38 | one 48 (60 to 90 is meant); a slow hand goes round and round |
+| Devouring Cloud, before | W 40 | W 29, 23, L 36, 35, W 22 | L 72, 81, 24 | |
+| **now** | L 93, W 90, 99 | W 91, 96, 88, 112, 122 | L 39, 51, 38 | |
+| The Open Tome, before | W 20 | L 35, 16, W 26, 22, L 24 | L 12, 15, 19 | |
+| **now** | W 94, 100, 81 | L 146, 137, 132, W 114, 97 | L 20, 24, 15 | one 81 |
+| Ink Whale, before | W 66 | W 41, L 73, W 38, 37, 39 | L 36, 35, 34 | |
+| **now** | W 118, 194, 99 | W 96, 81, 118, L 129, W 98 | L 43, 43, 31 | one 194 |
+| Moth Mother, before | W 18 | W 17, L 22, W 20, 21, 22 | L 12, 11, 17 | |
+| **now** | L 121, W 154, 140 | L 120, W 131, L 96, W 117, L 220 | L 58, 39, 48 | one 154, one 220; the right player lost one |
+| Mirror Double, before | W 28 | W 24, L 23, 22, 36, 19 | L 34, 31, 32 | |
+| **now** | W 80, 77, 79 | W 80, 92, L 93, 94, 113 | L 38, 36, 37 | about 11 s under 90 for the right player |
+| Forgotten Lecturer, before | L 69 | L 76, 34, 43, 29, 27 | L 14, 17, 17 | |
+| **now** | W 85, 76, 115 | W 75, 119, 118, L 172, W 101 | L 16, 17, 17 | 85 and 76 are under 90 |
+
+Meant: the right player wins in 90 to 150 s (the Pot, the first boss: 60 to 90), the learner wins at least two of five, and who stands
+still loses. Since the "before" runs the scripted player has got a player's gaze and dashes no longer drive him into walls.
+
+**Was he warned?** Blows the learner took, and how many had their warning in his picture; the rest were shown at the edge of the picture,
+or only heard.
+
+| Boss | normal gaze: blows, in picture, edge, heard only | never looks off the body (seeds 1 to 3) | his fights then |
 |---|---|---|---|
-| Heart of the Pot, before | W 40 | W 46, L 33, 20, 32, 47 | L 32, 30, 30 |
-| Devouring Cloud, before | W 40 | W 29, 23, L 36, 35, W 22 | L 72, 81, 24 |
-| The Open Tome, before | W 20 | L 35, 16, W 26, 22, L 24 | L 12, 15, 19 |
-| **The Open Tome, after** | W 103, L 176, W 106 | W 113, 108, L 102, W 100, 106 | L 12, 15, 21 |
-| Ink Whale, before | W 66 | W 41, L 73, W 38, 37, 39 | L 36, 35, 34 |
-| Moth Mother, before | W 18 | W 17, L 22, W 20, 21, 22 | L 12, 11, 17 |
-| **Moth Mother, after** (being measured again) | W 137, 130, 119 | W 128, L 125, 144, 125, 120 | L 42, 41, 62 |
-| Mirror Double, before | W 28 | W 24, L 23, 22, 36, 19 | L 34, 31, 32 |
-| Forgotten Lecturer, before | L 69 | L 76, 34, 43, 29, 27 | L 14, 17, 17 |
+| Heart of the Pot | 73, 70, 1, 2 | 40, 26, 10, 4 | W 106, 149, 180 |
+| Devouring Cloud | 36, 31, 5, 0 | 21, 10, 11, 0 | W 113, L 90, W 117 |
+| The Open Tome | 68, 59, 6, 3 | 32, 10, 21, 1 | W 103, 102, 102 |
+| Ink Whale | 38, 35, 3, 0 | 12, 12, 0, 0 | W 86, 110, 80 |
+| Moth Mother | 44, 35, 8, 1 | 15, 9, 5, 1 | W 116, 117, 154 |
+| Mirror Double | 37, 31, 6, 0 | 18, 17, 1, 0 | L 79, W 81, L 109 |
+| Forgotten Lecturer | 38, 34, 4, 0 | 23, 9, 14, 0 | W 82, 106, 98 |
+
+Every danger is heard as it opens, those in "heard only" too; the edge shows one danger at a time, the one that strikes first.
 
 Before, every fight was too short, and five of them asked one question three times.
 

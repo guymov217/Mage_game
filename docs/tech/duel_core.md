@@ -347,6 +347,12 @@ slants and corners). "Stuck": he does not get half a metre in any of three direc
 | story_mirror_hall | 7, 0, 7 | 0, 0, 0 |
 | story_lecture_hall | 13, 2, 15 | 1, 0, 0 |
 
+The one left in the moth hall and the lecture hall was the same corner: a scroll rack 0.8 m from the side wall, beside the reading
+table. The racks now stand against the table, and 90 dashes there in each hall leave him free every time.
+
+What it costs: up to twelve rays a step, only while a dash lasts. Four wizards dashing into corners at once: 0.12 to 0.22 ms a physics
+tick for all four (mean, on a busy machine), 1.5 to 2.7 % of the 8.3 ms a tick has.
+
 ### 4.4 Round controller and HUD (files owned by C; stub committed for DuelMatch)
 
 ```
