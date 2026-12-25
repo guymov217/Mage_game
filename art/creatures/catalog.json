@@ -78,7 +78,7 @@
       1.118
     ],
     "cell_count": 9558,
-    "triangles": 11940,
+    "triangles": 19704,
     "parts": [
       "afterimage",
       "rebound",
@@ -265,7 +265,7 @@
       1.4
     ],
     "cell_count": 7192,
-    "triangles": 12482,
+    "triangles": 19016,
     "parts": [
       "snare",
       "thorns",
@@ -413,7 +413,7 @@
       5.3924
     ],
     "cell_count": 71329,
-    "triangles": 58552,
+    "triangles": 98100,
     "parts": [
       "spine",
       "left_binding",
@@ -443,7 +443,7 @@
       1.8
     ],
     "cell_count": 46694,
-    "triangles": 18168,
+    "triangles": 58556,
     "parts": [
       "easel",
       "slate",
@@ -506,7 +506,7 @@
       4.18
     ],
     "cell_count": 58236,
-    "triangles": 42206,
+    "triangles": 70096,
     "parts": [
       "finial",
       "filigree",
@@ -540,7 +540,7 @@
       0.812
     ],
     "cell_count": 23115,
-    "triangles": 23248,
+    "triangles": 40196,
     "parts": [
       "boot_l",
       "mantle",
@@ -581,7 +581,7 @@
       4.65
     ],
     "cell_count": 87031,
-    "triangles": 55770,
+    "triangles": 105444,
     "parts": [
       "trunk",
       "moss",
@@ -611,7 +611,7 @@
       5.244
     ],
     "cell_count": 114866,
-    "triangles": 45138,
+    "triangles": 81724,
     "parts": [
       "thunderheads",
       "vortex",

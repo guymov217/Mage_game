@@ -1,6 +1,6 @@
 extends Node
 ## How much each creature's drawn body bends while it fights: its cells' places, seen from its own middle, thirty times a second.
-## Run: --headless --single-threaded-scene --path . --fixed-fps 120 -- --probe creature_motion   (OUT=file, SET=0/2, ONLY=id, WATCH=s)
+## Run: --headless --single-threaded-scene --path . --fixed-fps 120 -- --probe creature_motion   (OUT=file, SET=0/2, ONLY=id, WATCH=s, FORM=another model it turns into)
 ## tests/creature_motion.py takes out the turn of the whole body and reports what is left, in per cent of its size.
 const CELLS := 160
 
@@ -34,6 +34,10 @@ func _watch(i: int, out: FileAccess) -> void:
 		await get_tree().process_frame
 		return
 	var a: Creature = d.active[0]
+	if OS.get_environment("FORM") != "":
+		a.change_model(OS.get_environment("FORM"))
+		for k in 200:       # (the fold itself is over)
+			await get_tree().physics_frame
 	var v = a.visual
 	var keys: Array = v.cells.keys()
 	var pick: Array = []
