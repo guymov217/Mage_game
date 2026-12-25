@@ -4,10 +4,11 @@ extends CreatureMotion
 func pose(dt: float) -> void:
 	var rear := wind*(1.0-fire)
 	var breath := sin(t*1.5)
-	_bend("lantern",Vector3(0.11*sin(t*1.15)+0.14*fire,0.10*sin(t*0.6),0.13*sin(t*0.93)+0.03*rear*sin(t*26.0)))
-	_bend("foot",Vector3(0.13*sin(t*1.15-1.1)-0.10*fire,0.12*sin(t*0.6-0.8),0.15*sin(t*0.93-1.1)))
-	var girth := 1.0+0.035*breath-0.10*rear+0.10*fire
-	grow("lantern",Vector3(girth,girth,1.0+0.02*sin(t*1.5-0.9)+0.05*rear-0.04*fire))
+	_bend("handle",Vector3(0.07*sin(t*1.15+0.7)-0.10*rear+0.12*fire,0,0.10*sin(t*0.93+0.7)))
+	_bend("lantern",Vector3(0.17*sin(t*1.15)-0.12*rear+0.26*fire,0.20*sin(t*0.6),0.22*sin(t*0.93)+0.05*rear*sin(t*26.0)))
+	_bend("foot",Vector3(0.24*sin(t*1.15-1.1)+0.16*rear-0.24*fire,0.24*sin(t*0.6-0.8),0.28*sin(t*0.93-1.1)))
+	var girth := 1.0+0.07*breath-0.15*rear+0.17*fire
+	grow("lantern",Vector3(girth,girth,1.0-0.05*sin(t*1.5-0.5)+0.09*rear-0.07*fire))
 	for i in 8:
 		var n := "moth_%02d" % i
 		var beat := sin(t*(17.0+i*0.8)*(1.0+0.5*wind)+i*1.9)
