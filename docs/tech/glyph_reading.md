@@ -743,8 +743,12 @@ the ring) and `beam_cue` lets go a reaction time (median 0.22 s) after the ring 
   line goes; a glyph that needed the line falls apart. A mean gain of `ending.hook_deep_gain` (0.045) makes it a hook.
   On strokes of another hand (`glyph_confusion_probe.gd -- <out> matrix 10 77`, 170 a row), right Imbues go from 79% to
   88% at level 0.5, 76% to 84% at 1.0 and 57% to 63% at 1.5; Runes lose 0, 1 and 1 stroke of 170.
-- **Still open: a Mark read as a Bolt** (about one in seven at level 1.0). Its misses have no single cause: a dip that runs on from
-  the glyph's last line, a corner under 60°, a dip without a cue of its own. Each guard is there to keep a glyph's own last corner.
+- **A8, second pass (25 December, `_deep_tick`).** A dip that runs on from the glyph's last line gives no sign of where the
+  tick starts, so no Mark was even proposed. As with the hook, the glyph is read down to the tick's corner and again 0.1 to
+  0.25 diagonals before it (`ending.mark_deep_fracs`); where it reads `ending.mark_deep_gain` (0.05) better without the dip,
+  the tick stands. A flick is longer than such a rise (`ending.mark_deep_max_rise`, 0.4). It is asked only when no other tick
+  was found and the place gives Mark power. On 1,020 strokes of another hand right Marks go from 171 to 181 of 204; no Bolt,
+  Raise, Beam or Burst changed. **Still lost:** about one in nine, mostly a C or an eye whose dip reads as its own last line.
 - **A8 is a cue floor for a plain tick** (a corner of 90° or more, a rise of 1.1 dips or more). It is worth about a point.
 - The commit of step 3 (`e5c64e11`) went out with the first draft of this step in it, the one that cost the Runes. The
   commit of step 4 replaces that draft; the numbers given for step 3 were measured without it.

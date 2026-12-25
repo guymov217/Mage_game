@@ -118,6 +118,9 @@ var _hook_clear: float
 var _hook_outs: Array
 var _hook_deep: Array          ## ending.hook_deep_fracs
 var _hook_deep_gain: float
+var _mark_deep: Array          ## ending.mark_deep_fracs
+var _mark_deep_gain: float
+var _mark_deep_rise: float
 var _recoil_max: float
 var _recoil_max_h: float
 var _recoil_turn: float
@@ -256,6 +259,9 @@ func _init(symbol_set: Array = []) -> void:
 	_hook_outs = Tuning.arr("ending.hook_out_fracs")
 	_hook_deep = Tuning.arr("ending.hook_deep_fracs")
 	_hook_deep_gain = Tuning.f("ending.hook_deep_gain")
+	_mark_deep = Tuning.arr("ending.mark_deep_fracs")
+	_mark_deep_gain = Tuning.f("ending.mark_deep_gain")
+	_mark_deep_rise = Tuning.f("ending.mark_deep_max_rise")
 	_recoil_max = Tuning.f("ending.recoil_max_frac")
 	_recoil_max_h = Tuning.f("ending.recoil_max_h")
 	_recoil_turn = Tuning.f("ending.recoil_min_turn_deg")
@@ -1005,6 +1011,55 @@ func _tick_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, t
 	for hi in range(hyps.size() - 1, -1, -1):
 		if dead.has(hi):
 			hyps.remove_at(hi)
+	if corners.is_empty() and _has_power("mark"):
+		var deep := _deep_tick(pts, cum, total, syms, opts, strict)
+		if not deep.is_empty():
+			# the flicks and hooks read at the tick's corner are its own rise
+			hyps.assign(hyps.filter(func(o: Dictionary) -> bool: return absf(cum[int(o["cut"])] - cum[int(deep["apex"])]) > 0.04 * total))
+			hyps.append(deep)
+
+
+## A tick whose dip runs on from the glyph's last line, with nothing of its own to mark where it starts, or {}. As with
+## _deep_hook, the line decides: the glyph is read down to the tick's corner and at ending.mark_deep_fracs before it, and
+## the tick stands when the glyph reads ending.mark_deep_gain better without the dip (the mean of its two best cuts).
+func _deep_tick(pts: PackedVector2Array, cum: PackedFloat32Array, total: float, syms: Array, opts: Dictionary, strict: float) -> Dictionary:
+	var n := pts.size()
+	var apex := n - 1
+	for k in range(n - 1, 0, -1):
+		if cum[k] < 0.5 * total:
+			break
+		if pts[k].y > pts[apex].y:
+			apex = k
+	if apex >= n - 3 or apex < 8:
+		return {}
+	var gdiag := _bbox(pts.slice(0, apex + 1)).size.length()
+	var rise := pts[n - 1] - pts[apex]
+	var up := rad_to_deg(atan2(-rise.y, absf(rise.x)))
+	if rise.length() < _tail_min * gdiag or rise.length() > _mark_deep_rise * gdiag or up < _mark_rise_min or up > _mark_rise_max:
+		return {}
+	var dip := pts[apex] - pts[_index_at(cum, cum[apex] - _mark_dip_min * 1.5 * gdiag)]
+	var turn := rad_to_deg(absf(dip.angle_to(rise)))
+	if turn < _mark_turn_min or turn > _mark_turn_max or rad_to_deg(absf(dip.angle_to(Vector2.DOWN))) > _mark_dip_cone:
+		return {}
+	var whole := float(_search(pts.slice(0, apex + 1), syms, opts, strict)["score"])
+	var first := -INF
+	var second := -INF
+	var cut := 0
+	for u: float in _mark_deep:
+		var at := _index_at(cum, cum[apex] - u * gdiag)
+		if at < 4:
+			return {}
+		var sc := float(_search(pts.slice(0, at + 1), syms, opts, strict)["score"])
+		if sc > first:
+			second = first
+			first = sc
+			cut = at
+		else:
+			second = maxf(second, sc)
+	if first < _mixture_floor or 0.5 * (first + second) < whole + _mark_deep_gain:
+		return {}
+	return {"kind": "tick_on", "cut": cut, "ending": "mark", "p": 1.0, "cue": 1.0, "charge": 0.0, "dir": rise.normalized(),
+		"gpts": pts.slice(0, cut + 1), "closes": false, "xloops": 0, "apex": apex, "stop_cue": false, "tail_need": INF}
 
 
 ## A hook (imbue) and the stab down from its tip are the same line read two ways: the way out is the hook's own, or it is
