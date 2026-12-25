@@ -154,6 +154,7 @@ func _harden(s: Dictionary) -> void:
 	var limbs := f.parts.filter(func(p): return is_instance_valid(p) and not p.severed and p != f.head and p != f.torso)
 	freeze(f, limbs, secs, f.torso.global_position, 1.15)
 	f.slow(secs, 0.0)
+	_stiff(f)
 	f.stagger = maxf(f.stagger, secs * float(home.room.dazes(f)) if f is Creature else f.stagger)
 	blow(f, f.torso, f.torso.global_position - (s.way as Vector3) * 0.2, s.way, budget * float(cfg.bite_k), "ice", "stab")
 	pay_off(f, s.way, float(cfg.recoil_mps), {"kind": "frost", "climb_s": 0.12, "burn_s": secs, "linger_s": 2.5, "top": 1.0}, "ice")
@@ -168,6 +169,7 @@ func _glide(dt: float) -> void:
 		if not is_instance_valid(g.f) or not g.f.alive or frozen(g.f) == null or (g.v as Vector3).length() < 0.3:
 			gliders.erase(id)
 			continue
+		_stiff(g.f)
 		var on: bool = not ice.under(g.f).is_empty()
 		g.v = (g.v as Vector3).move_toward(Vector3.ZERO, (float(cfg.glide_mps2) if on else float(cfg.rough_mps2)) * dt)
 		if not carry(g.f, g.v, float(cfg.carry_mps2), dt) and float(g.t) > 0.1:
@@ -178,6 +180,12 @@ func _glide(dt: float) -> void:
 			continue
 		if (g.from as Vector3).distance_to(g.f.torso.global_position) > 1.0 and not told.has("glided"):
 			note("glided", g.f)
+
+
+## He stands in the ice as in a mould: he can slide, he cannot fall over till it breaks.
+func _stiff(f: Fighter) -> void:
+	if not f is Creature:
+		f.keep_feet_t = maxf(f.keep_feet_t, 0.05)
 
 
 func thawed(m: Rime) -> void:

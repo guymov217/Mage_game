@@ -150,10 +150,11 @@ func test_scholars_trade_hits() -> void:
 
 
 func test_archmage_beats_initiate_by_the_body() -> void:
-	# (Each round in a space of its own, so it is the same every run. Measured 25 December over 12 seeds: he wins 11, 9 of them by the body
-	# within the 45 s, the others on time. In one shared space no round was the same twice, and two of three failed now and then.)
+	# (Each round in a space of its own, so it is the same every run. Every new batch of pairs reshuffles the seeds, so the sample is twelve:
+	# five of them held 5, 5 and 2 body wins while the twelve held 9, 10 and 9. Measured 25 December, twelve seeds, rank 5 against rank 1:
+	# no pairs drawn 11 wins, 9 by the body; batch A 12 and 10; batches A and B 11 and 9. The rest are won on time.)
 	var victories := 0
-	for sd in range(1, 6):
+	for sd in range(1, 13):
 		await get_tree().process_frame
 		var home := Duel.own_space(self)
 		var r := await Duel.play(home, 5, 1, sd, 45.0)
@@ -161,4 +162,4 @@ func test_archmage_beats_initiate_by_the_body() -> void:
 		t.check(r.ended, "round ended, seed %d" % sd)
 		if r.ended and r.winner_slot == 0 and r.cause in BODY:
 			victories += 1
-	t.check(victories >= 3, "body victories in five rounds: %d" % victories)
+	t.check(victories >= 7, "body victories in twelve rounds: %d" % victories)

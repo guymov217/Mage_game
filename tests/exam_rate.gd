@@ -37,7 +37,8 @@ func _ready() -> void:
 	s.scene = scene
 	var times := []
 	scene.round_ended.connect(func(i: Dictionary): times.append([i.winner_slot, snappedf(i.time_s, 0.1), i.voxels_lost]))
-	var won: bool = await End.new().rector(self, s)
+	await End.new().rector(self, s)
+	var won := int(scene.score[0]) > int(scene.score[1])      # (the match alone: graduation also asks for a finished campaign)
 	print("RATE ", JSON.stringify({"seed":int(OS.get_environment("SEED")),"won":won,"score":scene.score,"rounds":times,"casts":casts,"his":foe_spells}))
 	s.free()
 	get_tree().quit()

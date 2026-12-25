@@ -7,6 +7,7 @@ extends "res://tests/pair_kit.gd"
 const LANE_Z := 0.0                 # open floor beside whatever stands in the middle of an arena
 var GAP := (5.4 if "+" in OS.get_environment("PAIR") else 7.6) if OS.get_environment("GAP") == "" else float(OS.get_environment("GAP"))     # near enough to see a face
 var _side := 1.0
+var _stands := false               # he waits for it: the lens is beside him, and a quick shot must not pass him by
 var _drawing := false              # the rival stands and draws
 var _wide := false                  # the shot takes in what stands before him
 var close: Camera3D                 # the shot on the victim
@@ -137,8 +138,10 @@ func _physics_process(_dt: float) -> void:
 	var foe := m.wizard(1)
 	if is_instance_valid(foe) and is_instance_valid(foe.f) and foe.f.alive:
 		# He paces across the lane and looks at whoever casts at him.
-		if _drawing:
+		if _drawing or _stands:
 			m.inputs[1].move_axis = Vector2.ZERO
+			if _stands and not (pairs_of(m) != null and pairs_of(m).blinded(foe.f)):
+				aim_at(m, m.wizard(0).f.torso.global_position, 1)
 			return
 		var z := foe.f.torso.global_position.z
 		if absf(z - LANE_Z) > 1.5:
@@ -227,6 +230,7 @@ func _run() -> void:
 				m.wizard(i).f.teleport(Vector3((i - 0.5) * GAP, 0.0, LANE_Z + 0.9 * i), true)
 			await Kit.steps(self, 40)
 		var began := _frame
+		_stands = std and "close" in row
 		if row[1] == "rival":
 			# He stands still to draw, and the player only looks at him: the picture is the player's own.
 			aim_at(m, foe.torso.global_position)
