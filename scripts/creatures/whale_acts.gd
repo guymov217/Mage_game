@@ -41,7 +41,7 @@ static func helpless(a: Creature) -> bool:
 	return on(a) and a.memory.mode == "breach" and a.age < float(a.memory.dazed_until)
 
 
-static func step(a: Creature) -> void:
+static func step(a: Creature, dt: float) -> void:
 	if not on(a):
 		return
 	var m := a.memory
@@ -50,6 +50,15 @@ static func step(a: Creature) -> void:
 	if int(m.get("part",LID)) != act(a) and m.mode in ["swim","dive"]:
 		m.part = act(a)
 		_change(a)
+	if not m.get("apart",false):
+		# It is as big as the hall is wide: its weight must never pin him into a wall. It shoulders him aside instead.
+		m.apart = true
+		for part: VoxelPart in a.parts:
+			for own: VoxelPart in a.director.wizard.f.parts:
+				if is_instance_valid(part) and is_instance_valid(own):
+					part.add_collision_exception_with(own)
+	if m.mode == "breach":
+		_shoulder(a,dt)
 	if m.get("flooded",false):
 		if a.director.player().y < 1.7 and not dry(a,Ground._flat(a.director.player())):
 			a.director.disrupt("slow",0.12,float(cfg().wade))
@@ -261,6 +270,25 @@ static func _beach(a: Creature, at: Vector3) -> void:
 	Life.of(a).now("dazed",float(row.dazed_s))
 	Life.of(a).hang(float(row.dazed_s),0.42)
 	d.cue(a,"weakness")
+
+
+## Whoever walks into the lying whale is pressed out of it again, to the side that has room.
+static func _shoulder(a: Creature, dt: float) -> void:
+	var c := cfg()
+	var off := Ground._flat(a.director.player())-Ground._flat(a.pos())
+	if off.length() > float(c.side_m):
+		return
+	var way := off.normalized() if off.length() > 0.2 else -Ground._flat(a.pos()).normalized()
+	var at := Ground._flat(a.pos())+way*float(c.side_m)
+	if absf(at.x) > float(c.hall_m[0])-0.8 or absf(at.z) > float(c.hall_m[1])-0.8:
+		way = (way-Ground._flat(a.pos()).normalized()*1.5).normalized()
+	_press(a,way*float(c.side_mps2)*dt)
+
+
+static func _press(a: Creature, dv: Vector3) -> void:
+	for part: VoxelPart in a.director.wizard.f.parts:
+		if is_instance_valid(part) and not part.severed and not part.missing:
+			part.apply_central_impulse(dv*part.mass)
 
 
 static func _crash(at: Vector3) -> void:

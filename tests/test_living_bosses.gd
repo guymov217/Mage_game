@@ -107,7 +107,32 @@ func test_a_ward_shows_that_it_will_not_hold() -> void:
 	t.check(d.ward_strength < whole*0.75,"it is seen to run out a second before the blow (%.2f)" % (d.ward_strength/whole))
 	await _steps(0.9)
 	t.check(d.ward_strength <= whole*(float(Ground.cfg("rules").ward_left)+0.05),"and is nearly gone when it falls")
+	await _steps(1.2)
+	d.ward_strength = whole
+	d.broken_until = 0.0
+	row.J = 8.0
+	var sound: float = d.wizard.f.torso.hp
+	g.open(row,{"at":Ground._flat(d.player())+Ground._flat(d.aim())})   # (from the front: he holds it that way)
+	await _steps(1.9)
+	t.check(d.ward_strength <= 0.0 or d.clock < d.broken_until,"the blow breaks it")
+	t.check(d.wizard.f.torso.hp < sound,"and he is hurt behind it (%.1f, then %.1f)" % [sound,d.wizard.f.torso.hp])
 	d.guard_button = 0
+	await _close(d)
+
+
+## A dash can carry him into the bound of the hall. He is given back, and the bound is solid to him again.
+func test_nobody_stays_in_the_wall() -> void:
+	var d := await _open("ink_whale")
+	var a := d.active[0]
+	a.next_attack = a.age+99.0
+	a.memory.beat_at = a.age+99.0
+	var bound = d.yard.ward
+	for corner in [Vector3(-1.0,1.0,bound.z0-0.15),Vector3(bound.x1+0.1,1.0,bound.z1+0.1)]:
+		d.wizard.f.teleport(corner)
+		await _steps(1.5)
+		var p: Vector3 = d.player()
+		t.check(p.x > bound.x0 and p.x < bound.x1 and p.z > bound.z0 and p.z < bound.z1,"he is back in the hall from %s (%s)" % [corner,p])
+		t.check(not bound in d.wizard.f.torso.get_collision_exceptions(),"and the wall holds him again (%s)" % [d.wizard.f.parts.map(func(q): return q.global_position.snappedf(0.01))])
 	await _close(d)
 
 

@@ -18,6 +18,7 @@ var d
 var a: Creature
 var list: Array[Dictionary] = []
 var lumps                    # what his blows knocked out of him (boss_lump.gd; the first ground of a fight steps it)
+var _wedged := false               # part of him is in the bound of the hall (_off_the_wall)
 var last_blow := -INF        # when the ground last hit him (the mercy after a blow)
 var _clock := 0.0
 var _n := 0
@@ -230,6 +231,7 @@ func _physics_process(_dt: float) -> void:
 		var trunk: VoxelPart = d.wizard.f.torso
 		trunk.artery = 0.0
 		trunk.bleed = minf(trunk.bleed,float(cfg("rules").bleed_most))
+	_off_the_wall(dt)
 	if is_instance_valid(lumps):
 		lumps.step(dt)
 	for h: Dictionary in list.duplicate():
@@ -237,6 +239,35 @@ func _physics_process(_dt: float) -> void:
 		if h.phase == "over":
 			_drop(h)
 			list.erase(h)
+
+
+## A dash at the bound of the hall can carry his chest into it, and there its own solidity holds him for good (his legs do not
+## meet walls). No boss fight may end like that: while he is in it, it lets him through, and he is pressed back into the hall.
+func _off_the_wall(dt: float) -> void:
+	var bound = d.yard.get("ward")
+	if not is_instance_valid(bound):
+		return
+	var rules := cfg("rules")
+	var m := float(rules.wall_m) if _wedged else float(rules.wall_in_m)
+	var way := Vector3.ZERO
+	for part: VoxelPart in [d.wizard.f.torso,d.wizard.f.head]:   # (a hand may reach into it, his chest may not)
+		if is_instance_valid(part) and not part.severed and not part.missing:
+			var p := part.global_position
+			way.x += float(p.x < bound.x0+m)-float(p.x > bound.x1-m)
+			way.z += float(p.z < bound.z0+m)-float(p.z > bound.z1-m)
+	if _wedged != (way != Vector3.ZERO):
+		_wedged = not _wedged
+		for part: VoxelPart in d.wizard.f.parts:
+			if is_instance_valid(part):
+				if _wedged:
+					part.add_collision_exception_with(bound)
+				else:
+					part.remove_collision_exception_with(bound)
+	if not _wedged:
+		return
+	for part: VoxelPart in d.wizard.f.parts:
+		if is_instance_valid(part) and not part.severed and not part.missing:
+			part.apply_central_impulse(way.sign().normalized()*float(rules.wall_mps2)*dt*part.mass)
 
 
 func _step(h: Dictionary, dt: float) -> void:
@@ -350,6 +381,10 @@ func blow(h: Dictionary, p: Vector3) -> bool:
 		"along": way = ((h.dir as Vector3)+Vector3.UP*0.25).normalized()
 		"spin": way = (Vector3.UP.cross(h.dir)*signf(float(h.spin))+Vector3.UP*0.2).normalized()
 	# It meets his trunk, not his shins: a blow of the ground throws him, it never takes the legs he needs to answer it.
-	if d.warded() and way.dot(d.aim()) < 0.0:
-		j *= float(h.get("ward_k",1.0))   # (a ward answers one such blow; nobody lives behind it)
-	return d.strike_at(p-way*1.1,String(h.school),j/float(d._balance.enemy_impulse))
+	var from := p-way*1.1
+	if d.warded() and way.dot(d.aim()) < 0.0 and float(h.get("ward_k",1.0)) > 1.0:
+		# It cuts the ward he holds, and what the ward did not stop goes on into him: nobody lives behind one.
+		d.strike_at(from,String(h.school),j*float(h.ward_k)/float(d._balance.enemy_impulse))
+		if not d.warded():
+			j *= float(cfg("rules").ward_through)
+	return d.strike_at(from,String(h.school),j/float(d._balance.enemy_impulse))

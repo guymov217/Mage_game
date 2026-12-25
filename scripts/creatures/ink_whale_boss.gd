@@ -349,7 +349,7 @@ static func hit(a: Creature, school: String, payload: String, at: Vector3) -> vo
 			m.scored = false
 			m.up_until = INF
 			a.director.flash(a.pos(),INK,1.7)
-	if not m.exhausted and (m.pools.size()!=1 and Acts.act(a) == Acts.LID or m.scored):
+	if not m.exhausted and (m.pools.size()!=1 and not Acts.helpless(a) or m.scored):
 		return
 	if not m.exhausted and is_finite(a.next_attack) and not dazed(a) and m.daze_at <= 0.0:
 		a.director.flash(at,INK,0.5)   # (its blubber closes over the blow: it has to be helpless first)
@@ -650,7 +650,7 @@ static func tick(a: Creature, dt: float) -> void:
 	if m.move in ["plug","spout"] and a.telegraph > float(_attack(m.move).aim.lock_s):
 		m.target = d.player()
 	_hazards(a,dt)
-	Acts.step(a)
+	Acts.step(a,dt)
 	a.face(Acts.heading(a),dt)
 	match m.mode:
 		"dive":

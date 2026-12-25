@@ -409,7 +409,12 @@ func _bait() -> Vector3:
 	match Whale.act(boss):
 		Whale.LEAP:
 			if m.mode == "breach":
-				return boss.pos()+(d.player()-boss.pos()).slide(Vector3.UP).normalized()*4.0
+				# (five steps from it, on the side where the hall is open)
+				var lies: Vector3 = Ground._flat(boss.pos())
+				var side: Vector3 = lies+(Ground._flat(d.player())-lies).normalized()*5.0
+				if absf(side.x) > 10.5 or absf(side.z) > 6.6:
+					side = lies+Vector3(-signf(lies.x) if absf(lies.x) > 0.1 else 1.0,0.0,0.35*signf(d.player().z))*5.0
+				return side
 			# (his back to the wall, five steps from the mouth it comes out of)
 			var from: Vector3 = Ground._flat(m.current.global_position)
 			var best := Vector3(-4.6,0.0,0.0)
@@ -419,7 +424,7 @@ func _bait() -> Vector3:
 				var wall: Dictionary = d.projectiles._ray(from+Vector3.UP*1.3,from+way*13.0+Vector3.UP*1.3)
 				if wall.is_empty():
 					continue
-				var at: Vector3 = Ground._flat(wall.position)-way*1.5
+				var at: Vector3 = Ground._flat(wall.position)-way*2.2
 				var k := -at.distance_to(Ground._flat(d.player()))
 				if at.distance_to(from) > 2.6 and k > gain:
 					gain = k
