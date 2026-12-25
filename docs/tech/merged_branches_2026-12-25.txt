@@ -10,3 +10,4 @@ c6430f950038 game/pairs-in-play-2026-12-25
 35ebd848ead2 game/join-pot-pairs-2026-12-25
 dd9a82499fb9 game/pot-dries-2026-12-25
 57616dc5ea92 game/merge-motion-pairs-2026-12-25
+f87eb6ef21ee game/merge-2026-12-25-b

@@ -150,10 +150,15 @@ func test_scholars_trade_hits() -> void:
 
 
 func test_archmage_beats_initiate_by_the_body() -> void:
+	# (Each round in a space of its own, so it is the same every run. Measured 25 December over 12 seeds: he wins 11, 9 of them by the body
+	# within the 45 s, the others on time. In one shared space no round was the same twice, and two of three failed now and then.)
 	var victories := 0
-	for sd in range(1, 4):
-		var r := await Duel.play(self, 5, 1, sd, 45.0)
+	for sd in range(1, 6):
+		await get_tree().process_frame
+		var home := Duel.own_space(self)
+		var r := await Duel.play(home, 5, 1, sd, 45.0)
+		home.queue_free()
 		t.check(r.ended, "round ended, seed %d" % sd)
 		if r.ended and r.winner_slot == 0 and r.cause in BODY:
 			victories += 1
-	t.check(victories >= 2, "body victories in three rounds: %d" % victories)
+	t.check(victories >= 3, "body victories in five rounds: %d" % victories)

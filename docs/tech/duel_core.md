@@ -626,7 +626,7 @@ CasterInput, and the count of casts equals the count of released strokes; every 
 its camera never turns faster than `turn_deg_s` over any physics step; no action on a foe's cast before visible +
 `bot.read_floor_s`; at tier >= 3 it raises the Ward or dashes against an incoming Bolt within its reaction; **the source
 scan** (4.5); a tier-3 vs tier-3 round (`round_s` 30) **lands at least 3 body hits** and ends by a legal cause; **tier 5
-beats tier 1 by a body cause (not by time) in at least 2 of 3 seeds** (`round_s` 45); the same seed gives the same
+beats tier 1 by a body cause (not by time) in at least 3 of 5 seeds** (`round_s` 45, each round in a physics space of its own); the same seed gives the same
 `history`). Pure: `test_bot_brain` (the tier table's monotony incl. `turn_deg_s`; reaction never under the floor; aim
 error seeded within its s.d.; `bot.beginner` has every key a tier row has). Probes (not gated, run once
 for the report): `duel_bot_ladder` (20 seeds per adjacent pair: the higher tier wins more) and `duel_bot_beginner` (tier
