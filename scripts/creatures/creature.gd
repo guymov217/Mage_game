@@ -878,7 +878,7 @@ func collapse() -> void:
 			else:
 				part.apply_central_impulse((spread + Vector3.UP * 0.4) * part.mass)
 				part.angular_velocity += Vector3(0.35, -0.7, 0.6) * (1 + parts.find(part) % 3)
-	if BossDeath.has(self):
+	if BossDeath.has(self) and director is CreatureDirector:   # (a body alone, with no fight round it, just falls apart)
 		memory.fall = BossDeath.new(self)   # (a boss gives way in a manner of its own: boss_death.gd)
 	_sync_remains()
 	died.emit(self, "creature")

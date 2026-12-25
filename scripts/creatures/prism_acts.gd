@@ -20,7 +20,7 @@ static func cfg() -> Dictionary:
 
 ## (Tests of its body hold its will or its score, or set memory.plain: then the parts are off.)
 static func on(a: Creature) -> bool:
-	return is_finite(a.next_attack) and is_finite(float(a.memory.get("beat_at",INF))) and not a.memory.get("plain",false)
+	return is_finite(a.next_attack) and is_finite(float(a.memory.get("beat_at",INF))) and not a.memory.hard and not a.memory.get("plain",false)
 
 
 static func act(a: Creature) -> int:

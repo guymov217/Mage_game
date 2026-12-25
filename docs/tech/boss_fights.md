@@ -67,7 +67,7 @@ boss's parts live in a file of their own (`scripts/creatures/*_acts.gd`), its nu
   still being announced, and what goes through it is `rules.ward_through` of the blow.
 - **Hurt legs are felt, and do not end him.** In the story's boss fights a cut spine leaves him `rules.cord_least` (0.7) of his legs, and
   a leg broken through becomes a cracked one. He walks at 2.0 m/s whole, 1.64 with a cut spine, 1.86 on a cracked leg and 1.54 with both;
-  before, he crawled at 0.6 for the rest of the fight. Every warning grows by as much as he is slower. The Master's trials spare him nothing.
+  before, he crawled at 0.6 for the rest of the fight. Every warning grows by as much as he is slower. The Master's trials spare him nothing. The parts of a fight belong to the story: in the Master's trials and in lessons a boss keeps its older, shorter plan.
 - **The wall lets him go.** A dash stops before a wall (`docs/tech/duel_core.md`, "The dash at a wall"). `boss_ground._off_the_wall` is
   the last resort for a blow that throws him into one.
 

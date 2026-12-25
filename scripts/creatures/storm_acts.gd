@@ -22,7 +22,7 @@ static func cfg() -> Dictionary:
 ## Only the story's own storm (the Master's keeps its older order; tests of its body hold its will or set memory.plain).
 static func on(a: Creature) -> bool:
 	return is_finite(a.next_attack) and a.memory.has("beat") and is_finite(float(a.memory.beat_at)) \
-		and not a.memory.hard and not a.memory.get("plain",false)
+		and not a.memory.hard and a.director.activity == "" and not a.memory.get("plain",false)
 
 
 static func act(a: Creature) -> int:

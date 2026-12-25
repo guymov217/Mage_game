@@ -24,6 +24,7 @@ func _low(a: Creature) -> void:
 	a.memory.act = Mother.Acts.LAST if a.memory.stage >= 2 else Mother.Acts.FLAME
 	a.memory.beat_at = INF
 	a.memory.gutter_until = INF
+	a.memory.rounds = int(Mother.Acts.cfg().last_times)   # (her last burning is over)
 	a.memory.guard_until = minf(a.memory.guard_until,a.age)
 
 
