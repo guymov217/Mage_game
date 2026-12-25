@@ -128,6 +128,10 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   matter (paper burns and curls, ink splashes, glass cracks, wax melts, a bell rings, frozen, soaked, gripped, cut). The hit
   interrupts or delays its attack as its design says (bosses resist by phase, never ignore). Nothing absorbs a spell without
   a visible answer. Design: docs/bestiary/REACTIONS.md.
+- NO CREATURE IS A STATUE (Guy, 25 Dec: "no boss or monster may be static or without animation"). Its own body moves, at
+  rest, going about, before a blow, in it, hurt and dying; one block that slides, turns or bobs does not count, however busy
+  the fight is. Never approve a creature from single stills: look at consecutive frames and run the motion measurement (no
+  large part stiff). How: docs/tech/creature_motion.md.
 - RUNES AND SPELLS LOOK RICH (Guy, 20 Dec: "invest more in the visuals of the runes and the spells; the runes' floor mark
   is too simple"). A rune's floor mark is never a plain thin ring with a small glyph: it is a carved, layered sigil (outer
   band with its own micro-script, inner rings, the school's own geometry and matter, real voxel relief in the floor, living

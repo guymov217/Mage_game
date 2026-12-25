@@ -69,3 +69,16 @@ func pose(dt: float) -> void:
 		grow(e,Vector3(1.0,1.0,1.0))
 		b.size[_i(e)] = Vector3(1.0,lid,1.0)
 	grow("pool",Vector3.ONE)
+
+
+func limp() -> void:
+	nod("neck",-0.32)
+	nod("head",-0.30)
+	nod("jaw",-0.42)
+	for i in TAIL.size():
+		nod(TAIL[i],-0.13)
+	for s: String in ["near","far"]:
+		for i in 3:
+			nod("fin_%s_%d" % [s,i+1],-0.3)
+	for e: String in ["eye_near","eye_far"]:
+		b.size[_i(e)] = Vector3(1.0,0.12,1.0)

@@ -2,8 +2,8 @@
 
 A skeleton names its bones (joint, tip and parent, in the model's own cell coordinates as in the sculpting modules) and its layers.
 A layer is a set of cells with the bones they may follow; between two layers the surface is closed on both sides (a jaw opens
-onto a mouth, not onto nothing). export_models.py bakes, for every corner of the grid and every layer, the two nearest bones
-along the body and how much of the second: neighbouring cells share their corners, so the skin never tears.
+onto a mouth, not onto nothing). export_models.py bakes, for every corner of the grid and every layer, up to four bones
+and how much of each it follows: neighbouring cells share their corners, so the skin never tears.
 """
 import base64, json, zlib
 from math import hypot
@@ -35,11 +35,12 @@ class Rig:
             self.bone(name, parent, a, b, soft)
             parent = name
 
-    def layer(self, name, test, bones):
-        self.layers.append((name, test, bones))
+    def layer(self, name, test, bones, near=None):
+        """near: for flesh that branches, a cell follows its two nearest bones, blended over that many cells."""
+        self.layers.append((name, test, bones, near))
 
     def layer_of(self, x, y, z, part):
-        for i, (_, test, _b) in enumerate(self.layers):
+        for i, (_, test, *_b) in enumerate(self.layers):
             if test(x, y, z, part):
                 return i
         return 0
@@ -51,6 +52,21 @@ def _smooth(t):
 def weights(rig, layer, P):
     """For points P (n,3): the bone, its partner, the partner's share."""
     ids = [rig.index(b) for b in rig.layers[layer][2]]
+    near = rig.layers[layer][3]
+    if near and len(ids) == 1:
+        return np.full(len(P), ids[0]), np.full(len(P), ids[0]), np.zeros(len(P))
+    if near:
+        D = []
+        for i in ids:
+            a, b = np.array(rig.bones[i]['at'], float), np.array(rig.bones[i]['tip'], float)
+            L = max(((b - a) ** 2).sum(), 1e-9)
+            t = np.clip(((P - a) @ (b - a)) / L, 0, 1)
+            D.append(np.linalg.norm(P - (a + t[:, None] * (b - a)), axis=1) * rig.bones[i].get('thin', 1))
+        D = np.array(D); order = np.argsort(D, axis=0, kind='stable')[:2]
+        idx = np.arange(len(P)); d1, d2 = D[order[0], idx], D[order[1], idx]
+        w = .5 * (1 - _smooth((d2 - d1) / near))
+        o, p = np.array(ids)[order[0]], np.array(ids)[order[1]]
+        return o, np.where(w > 0, p, o), w
     best = np.full(len(P), 1e9); owner = np.zeros(len(P), int); along = np.zeros(len(P)); length = np.ones(len(P))
     for i in ids:
         a, b = np.array(rig.bones[i]['at'], float), np.array(rig.bones[i]['tip'], float)
@@ -85,15 +101,49 @@ def weights(rig, layer, P):
         share[mine], partner[mine] = w, p
     return owner, partner, share
 
+def spread(owner, partner, share, used, turns=14):
+    """Flesh that touches moves together: the hold of every bone seeps through the cells it is joined to, then the four strongest
+    stay."""
+    names = sorted(set(owner) | set(partner))
+    total = np.zeros((len(names),) + used.shape, np.float32)
+    slot = {b: i for i, b in enumerate(names)}
+    where = np.nonzero(used)
+    total[(np.array([slot[b] for b in owner]),) + where] += 1 - share
+    total[(np.array([slot[b] for b in partner]),) + where] += share
+    pad = np.pad(used, 1).astype(np.float32)
+    inner = (slice(1, -1),) * 3
+    def around(v):
+        out = np.zeros(used.shape, np.float32)
+        for axis in range(3):
+            for step in (0, 2):
+                cut = [slice(1, -1)] * 3
+                cut[axis] = slice(step, v.shape[axis] - 2 + step)
+                out += v[tuple(cut)]
+        return out
+    ties = around(pad)
+    for i in range(len(names)):
+        for _ in range(turns):
+            total[i] = np.where(used, (total[i] * 2 + around(np.pad(total[i], 1))) / (2 + ties), 0)
+    flat = total[(slice(None),) + where]
+    order = np.argsort(-flat, axis=0, kind='stable')[:4]
+    k = np.arange(flat.shape[1])
+    hold = np.stack([flat[o, k] for o in order])
+    if len(order) == 4 and len(names) > 4:      # (the fifth fades the fourth out before it takes its place, and so on up)
+        fifth = np.sort(flat, axis=0)[-5]
+        hold = np.maximum(hold - fifth, 0)
+    hold /= np.maximum(hold.sum(0), 1e-6)
+    names = np.array(names)
+    return names[order], hold
+
 def bake(rig, cells, limits, scale):
     """cells {(x,y,z): layer}; returns the text the game reads (json) and the packed grid (x fastest, then y, then z, per layer)."""
     lo = np.array([a for a, _ in limits], float)
     dims = np.array([b - a + 1 for a, b in limits]) + 1
     n = int(dims.prod())
-    grid = np.zeros((len(rig.layers), n, 4), np.uint8)
+    grid = np.zeros((len(rig.layers), n, 8), np.uint8)   # four bones, the share of the last three, and in layer 0 the cell's layer
     for (x, y, z), layer in cells.items():
         i = (x - int(lo[0])) + dims[0] * ((y - int(lo[1])) + dims[1] * (z - int(lo[2])))
-        grid[0, i, 3] = layer
+        grid[0, i, 7] = layer
     zz, yy, xx = np.meshgrid(*[np.arange(d) for d in dims[::-1]], indexing='ij')
     P = np.stack([xx.ravel(), yy.ravel(), zz.ravel()], 1) + lo - .5
     for layer in range(len(rig.layers)):
@@ -105,7 +155,14 @@ def bake(rig, cells, limits, scale):
                     q = a + [c & 1, c >> 1 & 1, c >> 2]
                     used[q[0] + dims[0] * (q[1] + dims[1] * q[2])] = True
         o, p, w = weights(rig, layer, P[used])
-        grid[layer, used, 0], grid[layer, used, 1], grid[layer, used, 2] = o, p, np.round(w * 255)
+        if rig.layers[layer][3] and len(rig.layers[layer][2]) > 1:
+            who, hold = spread(o, p, w, used.reshape(dims[::-1]))
+        else:
+            who, hold = np.stack([o, p]), np.stack([1 - w, w])
+        for i in range(len(who)):
+            grid[layer, used, i] = who[i]
+            if i:
+                grid[layer, used, 3 + i] = np.round(hold[i] * 255)
     size = np.array([b - a + 1 for a, b in limits]) * scale
     metres = lambda v: [round(float(k), 5) for k in (np.array(v, float) - lo + .5) * scale - size * .5]
     rows = [dict(id=b['id'], parent=b['parent'], at=metres(b['at']), tip=metres(b['tip'])) for b in rig.bones]
@@ -157,4 +214,87 @@ def _whale():
     r.layer('eye_near', lambda x, y, z, p: p == 'eye_near', ['eye_near'])
     r.layer('eye_far', lambda x, y, z, p: p == 'eye_far', ['eye_far'])
     r.layer('pool', lambda x, y, z, p: p in ('ink_pool', 'splash'), ['pool'])
+    return r
+
+
+@skeleton('pot_heart')
+def _tree():
+    from math import cos, sin, pi
+    # A trunk that sways over roots that crawl; two arms, the jar on one of them, a crown in four masses, a face with a jaw.
+    r = Rig('ground', (-9, 0, 0))
+    r.chain(['trunk_1', 'trunk_2', 'trunk_3'], 'ground', [(-9, 6, 0), (-10, 27, 0), (-10, 46, 1), (-7, 64, -3)])
+    for i in range(6):
+        a = i * pi / 3 + .32
+        at = lambda k, y: (-9 + cos(a) * k, y, sin(a) * k)
+        r.bone('root_%d' % (i + 1), 'ground', at(11, 9), at(23, 4))
+        r.bone('toe_%d' % (i + 1), 'root_%d' % (i + 1), at(23, 4), at(38, 1))
+    r.chain(['arm_r1', 'arm_r2', 'arm_r3'], 'trunk_2', [(-7, 33, 0), (7, 48, -1), (22, 62, 3), (40, 52, 1)])
+    r.chain(['arm_l1', 'arm_l2', 'arm_l3'], 'trunk_1', [(-12, 27, -2), (-26, 35, 1), (-38, 33, 6), (-45, 47, 7)])
+    r.bone('twig_l', 'arm_l1', (-27, 38, 1), (-32, 54, 3))
+    r.bone('jar', 'arm_r2', (26, 62, 5), (26, 26, 5))
+    r.bone('face', 'trunk_2', (-8, 40, 4), (-8, 40, 18))
+    r.bone('jaw', 'face', (-8, 37, 6), (-8, 27, 13))
+    r.bone('crown', 'trunk_3', (-10, 58, 0), (-10, 78, 0))
+    r.bone('crown_l', 'crown', (-20, 60, -2), (-36, 62, 0))
+    r.bone('crown_r', 'crown', (2, 64, 0), (12, 68, 0))
+    r.bone('crown_far', 'arm_r2', (22, 62, 2), (30, 67, 0))
+    roots = [k % i for i in range(1, 7) for k in ('root_%d', 'toe_%d')]
+    r.layer('wood', lambda x, y, z, p: False, ['ground', 'trunk_1', 'trunk_2', 'trunk_3', 'arm_r1', 'arm_r2', 'arm_r3', 'arm_l1', 'arm_l2', 'arm_l3'], 9)
+    r.layer('roots', lambda x, y, z, p: p == 'roots' or p == 'moss' and y < 14, ['ground'] + roots, 24)
+    # (the left arm's twig touches the bough above it: they pass each other instead of being stretched between the two)
+    r.layer('left arm', lambda x, y, z, p: p in ('trunk', 'bough', 'moss') and x < -17 and 20 < y < 45 - (12 + x) * .5, ['trunk_1', 'trunk_2', 'arm_l1', 'arm_l2', 'arm_l3', 'twig_l'], 9)
+    r.layer('face', lambda x, y, z, p: p == 'mask' and y >= 36, ['face'])
+    r.layer('jaw', lambda x, y, z, p: p == 'mask', ['jaw'])
+    r.layer('crown', lambda x, y, z, p: p == 'canopy', ['crown', 'crown_l', 'crown_r', 'crown_far'], 14)
+    r.layer('jar', lambda x, y, z, p: p in ('hanging_chain', 'glass_pot', 'heart'), ['jar'])
+    return r
+
+@skeleton('root_lurker')
+def _lurker():
+    from math import cos, sin, pi
+    # A stalk like a snake standing on its roots, a hooked head, and every leaf on its own stem.
+    r = Rig('ground', (-7, 0, 0))
+    stalk = [(-7, 6, 0), (-3, 15, 0), (6, 20, -1), (13, 29, -4), (11, 39, -3), (3, 44, 0), (-5, 43, 3), (-10, 36, 7)]
+    r.chain(['stalk_%d' % (i + 1) for i in range(7)], 'ground', stalk)
+    r.bone('hook', 'stalk_7', (-10, 38, 6), (-6, 30, 11))
+    for i in range(4):
+        a = i * pi / 2 + .5
+        r.bone('root_%d' % (i + 1), 'ground', (-7 + cos(a) * 6, 5, sin(a) * 6), (-7 + cos(a) * 18, 0, sin(a) * 18))
+    leaves = [((-9, 9, 2), (-8, 8, -3), 1), ((-11, 10, 3), (-9, 2, 3), 1), ((-11, 8, 4), (-7, -3, 6), 1), ((12, 26, 0), (10, 5, 3), 3),
+              ((15, 26, 1), (8, -2, 7), 3), ((16, 28, -1), (6, 8, 2), 4), ((9, 40, -1), (7, 7, -4), 5), ((4, 43, 2), (-2, -6, 5), 5),
+              ((0, 43, 2), (-5, -2, 6), 6), ((3, 16, 4), (5, -6, 4), 2), ((8, 20, 2), (8, 2, 4), 3), ((-6, 41, 6), (-7, -1, -2), 7)]
+    names = []
+    for i, (b, v, on) in enumerate(leaves):
+        names.append('leaf_%d' % (i + 1))
+        r.bone(names[-1], 'stalk_%d' % on, b, tuple(p + q for p, q in zip(b, v)))
+    stem = ['stalk_%d' % (i + 1) for i in range(7)] + ['hook']
+    r.layer('stalk', lambda x, y, z, p: False, ['ground'] + stem, 7)
+    r.layer('roots', lambda x, y, z, p: p == 'root_fan', ['ground'] + ['root_%d' % (i + 1) for i in range(4)], 8)
+    r.layer('leaves', lambda x, y, z, p: p == 'shoots', names, .5)
+    return r
+
+@skeleton('moth_mother')
+def _moths():
+    from math import cos, sin
+    # The lantern swings from its handle and its glass swells with its breath; round it eight moths, each with two beating wings.
+    r = Rig('handle', (0, 78, 0))
+    r.bone('lantern', 'handle', (0, 70, 0), (0, 40, 0))
+    r.bone('foot', 'lantern', (0, 24, 0), (0, 0, 0))
+    r.layer('lantern', lambda x, y, z, p: False, ['handle', 'lantern', 'foot'], 12)
+    swarm = [(-24,71,6,.52),(-34,49,16,-.7),(-32,25,6,.39),(-12,17,32,-.58),(25,32,26,.54),(35,43,1,-.25),(29,67,-5,.55),(1,58,-34,-.72)]
+    for i, (x, y, z, roll) in enumerate(swarm):
+        n = 'moth_%02d' % i
+        r.bone(n, 'handle', (x, y, z), (x, y, z + 1))
+        for w in 'lr':     # the bone lies along the wing's hinge, so that its roll is the beat
+            r.bone('%s_%s' % (n, w), n, (x, y, z), (x + 4 * sin(roll), y + 4 * cos(roll), z))
+    def wing(s):
+        def test(a, h, d, part):
+            if not part.startswith('moth_'):
+                return False
+            x, y, z, roll = swarm[int(part[5:])]
+            return s * ((a - x) * cos(roll) - (h - y) * sin(roll)) > .75
+        return test
+    r.layer('left wings', wing(-1), ['moth_%02d_l' % i for i in range(8)], .1)
+    r.layer('right wings', wing(1), ['moth_%02d_r' % i for i in range(8)], .1)
+    r.layer('moths', lambda a, h, d, p: p.startswith('moth_'), ['moth_%02d' % i for i in range(8)], .1)
     return r

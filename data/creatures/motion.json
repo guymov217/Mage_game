@@ -8,8 +8,30 @@
 		"still": 5.5,
 		"most": 0.42,
 		"body_every": 3,
-		"loose": {"neck": 0.10, "head": 0.16, "jaw": 0.25, "back": 0.06, "loin": 0.11, "tail": 0.16, "stock": 0.22, "fluke": 0.34,
-			"fin_near_1": 0.2, "fin_near_2": 0.3, "fin_near_3": 0.4, "fin_far_1": 0.2, "fin_far_2": 0.3, "fin_far_3": 0.4,
-			"dorsal_1": 0.2, "dorsal_2": 0.4, "dorsal_3": 0.6}
+		"loose": {"neck": 0.1, "head": 0.16, "jaw": 0.25, "back": 0.06, "loin": 0.11, "tail": 0.16, "stock": 0.22, "fluke": 0.34, "fin_near_1": 0.2, "fin_near_2": 0.3, "fin_near_3": 0.4, "fin_far_1": 0.2, "fin_far_2": 0.3, "fin_far_3": 0.4, "dorsal_1": 0.2, "dorsal_2": 0.4, "dorsal_3": 0.6}
+	},
+	"pot_heart": {
+		"back": 22.0,
+		"still": 3.6,
+		"most": 0.4,
+		"body_every": 4,
+		"limp_s": 1.4,
+		"loose": {"trunk_2": 0.02, "trunk_3": 0.04, "arm_l1": 0.1, "arm_l2": 0.16, "arm_l3": 0.24, "arm_r2": 0.08, "arm_r3": 0.14, "crown": 0.05, "crown_l": 0.12, "crown_r": 0.12, "crown_far": 0.16, "jar": 0.2, "jaw": 0.1}
+	},
+	"root_lurker": {
+		"back": 34.0,
+		"still": 4.5,
+		"most": 0.6,
+		"body_every": 3,
+		"limp_s": 0.7,
+		"loose": {"stalk_1": 0.05, "stalk_2": 0.1, "stalk_3": 0.15000000000000002, "stalk_4": 0.2, "stalk_5": 0.25, "stalk_6": 0.30000000000000004, "stalk_7": 0.35000000000000003, "hook": 0.4, "leaf_1": 0.35, "leaf_2": 0.35, "leaf_3": 0.35, "leaf_4": 0.35, "leaf_5": 0.35, "leaf_6": 0.35, "leaf_7": 0.35, "leaf_8": 0.35, "leaf_9": 0.35, "leaf_10": 0.35, "leaf_11": 0.35, "leaf_12": 0.35}
+	},
+	"moth_mother": {
+		"back": 18.0,
+		"still": 2.6,
+		"most": 0.5,
+		"body_every": 4,
+		"limp_s": 0.8,
+		"loose": {"lantern": 0.12, "foot": 0.2}
 	}
 }

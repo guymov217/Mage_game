@@ -41,12 +41,8 @@ void vertex() {
     }
 #ifdef BONES
     vec3 rest_at = VERTEX + origin - half_size;
-    vec4 hold = bone_corner((VERTEX + origin)/unit_m,int(UV.x*16.0));
-    int bone_a = int(hold.x+0.5);
-    int bone_b = int(hold.y+0.5);
-    float share = hold.z/255.0;
-    VERTEX = mix(bone_point(bone_a,rest_at),bone_point(bone_b,rest_at),share) + half_size - origin;
-    NORMAL = normalize(mix(bone_way(bone_a,NORMAL),bone_way(bone_b,NORMAL),share));
+    bone_bend((VERTEX + origin)/unit_m,int(UV.x*16.0),rest_at,NORMAL);
+    VERTEX = rest_at + half_size - origin;
 #endif
 }
 void fragment() {
@@ -89,7 +85,7 @@ void fragment() {
     ALBEDO = base;
     METALLIC = metal;
     ROUGHNESS = effects.z < 0.0 ? 0.94 : gloss;
-    float edge = pow(1.0-max(0.0,dot(VIEW,NORMAL)),2.5);
+    float edge = pow(1.0-clamp(dot(VIEW,NORMAL),0.0,1.0),2.5);
     EMISSION = base * (mark > 0.0 ? heat : luminous * max(0.0, effects.w))
         + vec3(1.0,0.24,0.035) * (0.14+edge*1.15) * effects.x
         + vec3(0.64,0.81,1.0) * (effects.y+max(0.0,effects.z)*edge*0.7);
@@ -138,12 +134,8 @@ uniform float unit_m;
 void vertex() {
     vec3 middle = INSTANCE_CUSTOM.xyz;
     vec3 rest_at = middle + VERTEX;
-    vec4 hold = bone_corner((middle + half_size)/unit_m + sign(VERTEX)*0.5,int(INSTANCE_CUSTOM.w+0.5));
-    int bone_a = int(hold.x+0.5);
-    int bone_b = int(hold.y+0.5);
-    float share = hold.z/255.0;
-    VERTEX = mix(bone_point(bone_a,rest_at),bone_point(bone_b,rest_at),share) - middle;
-    NORMAL = normalize(mix(bone_way(bone_a,NORMAL),bone_way(bone_b,NORMAL),share));
+    bone_bend((middle + half_size)/unit_m + sign(VERTEX)*0.5,int(INSTANCE_CUSTOM.w+0.5),rest_at,NORMAL);
+    VERTEX = rest_at - middle;
 }
 void fragment() { ALBEDO = COLOR.rgb; ROUGHNESS = 0.8; }
 """

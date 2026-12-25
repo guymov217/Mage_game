@@ -1,7 +1,7 @@
 class_name CreatureBones
 extends RefCounted
 ## A soft skeleton inside a creature's voxels (art/creatures/source/bones.py bakes it; docs/tech/creature_motion.md). The model is
-## one piece of cells; its bones bend it: every corner between cells follows two bones, so rows of cells curve and never tear.
+## one piece of cells; its bones bend it: every corner between cells follows up to four bones, so rows of cells curve and never tear.
 ## The same bend moves what is seen (the vertex shader), what is struck (bend, near) and what is touched (follow: the collider's
 ## boxes). A motion (scripts/creatures/motion/) only says how each bone stands; the weight of the body adds the follow-through.
 ## Space: metres from the middle of the model, as the creature's own body.
@@ -14,10 +14,19 @@ uniform vec3 half_size;
 uniform vec4 bones[96];
 vec3 bone_point(int b, vec3 p) { vec4 q = vec4(p,1.0); return vec3(dot(bones[b*3],q),dot(bones[b*3+1],q),dot(bones[b*3+2],q)); }
 vec3 bone_way(int b, vec3 p) { return vec3(dot(bones[b*3].xyz,p),dot(bones[b*3+1].xyz,p),dot(bones[b*3+2].xyz,p)); }
-vec4 bone_corner(vec3 at, int layer) {
+void bone_bend(vec3 at, int layer, inout vec3 p, inout vec3 way) {
     ivec3 k = clamp(ivec3(round(at)),ivec3(0),corner_dims-ivec3(1));
-    int i = k.x + corner_dims.x*(k.y + corner_dims.y*(k.z + corner_dims.z*layer));
-    return texelFetch(bone_map,ivec2(i%2048,i/2048),0)*255.0;
+    int i = 2*(k.x + corner_dims.x*(k.y + corner_dims.y*(k.z + corner_dims.z*layer)));
+    ivec4 b = ivec4(texelFetch(bone_map,ivec2(i%2048,i/2048),0)*255.0+0.5);
+    vec3 w = texelFetch(bone_map,ivec2(i%2048+1,i/2048),0).xyz;
+    float first = 1.0-w.x-w.y-w.z;
+    vec3 q = bone_point(b.x,p)*first;
+    vec3 n = bone_way(b.x,way)*first;
+    if (w.x > 0.0) { q += bone_point(b.y,p)*w.x; n += bone_way(b.y,way)*w.x; }
+    if (w.y > 0.0) { q += bone_point(b.z,p)*w.y; n += bone_way(b.z,way)*w.y; }
+    if (w.z > 0.0) { q += bone_point(b.w,p)*w.z; n += bone_way(b.w,way)*w.z; }
+    p = q;
+    way = normalize(n);
 }
 """
 static var _models := {}
@@ -151,31 +160,41 @@ func strike(p: Vector3, way: Vector3, k: float) -> void:
 
 
 func _corner(c: Vector3i, layer: int) -> int:
-	return 4*(c.x+_dims.x*(c.y+_dims.y*(c.z+_dims.z*layer)))
+	return 8*(c.x+_dims.x*(c.y+_dims.y*(c.z+_dims.z*layer)))
 
 
 ## Where the middle of cell `k` stands (model space).
 func cell(k: Vector3i) -> Vector3:
 	var p := (Vector3(k)+Vector3.ONE*0.5)*_unit-_half
-	var i := _corner(k,int(_grid[_corner(k,0)+3]))
-	var w := float(_grid[i+2])/255.0
-	if w <= 0.0:
-		return now[_grid[i]]*p
-	return (now[_grid[i]]*p).lerp(now[_grid[i+1]]*p,w)
+	var i := _corner(k,int(_grid[_corner(k,0)+7]))
+	var held := now[_grid[i]]*p
+	var out := held
+	for n in range(1,4):
+		var w := _grid[i+3+n]
+		if w > 0:
+			out += (now[_grid[i+n]]*p-held)*(w/255.0)
+	return out
 
 
 func layer_of(k: Vector3i) -> int:
-	return _grid[_corner(k,0)+3]
+	return _grid[_corner(k,0)+7]
 
 
 func bone_of(k: Vector3i) -> int:
-	return _grid[_corner(k,int(_grid[_corner(k,0)+3]))]
+	return _grid[_corner(k,int(_grid[_corner(k,0)+7]))]
 
 
 ## A place of the body at rest, where the bend has carried it (the layer of the cell there, or the first).
 func bend(p: Vector3) -> Vector3:
 	var k := Vector3i(((p+_half)/_unit).floor()).clamp(Vector3i.ZERO,_dims-Vector3i.ONE*2)
 	return cell(k)+p-((Vector3(k)+Vector3.ONE*0.5)*_unit-_half)
+
+
+## How the flesh at `p` has turned and gone: for a mark that lies on the skin.
+func frame_at(p: Vector3) -> Transform3D:
+	var k := Vector3i(((p+_half)/_unit).floor()).clamp(Vector3i.ZERO,_dims-Vector3i.ONE*2)
+	var i := _corner(k,layer_of(k))
+	return now[_grid[i]].interpolate_with(now[_grid[i+1]],float(_grid[i+4])/255.0)
 
 
 func sort_cells(cells: Dictionary) -> void:

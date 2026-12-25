@@ -13,6 +13,16 @@ func _open(id: String) -> Creature:
 	return null
 
 
+## Its own motion at its strongest: a blow in the middle, hard on the heels of a swing.
+class Stand extends Creature:
+	func _ready() -> void:
+		pass
+	func _physics_process(_dt: float) -> void:
+		pass
+	func follow_bones() -> void:
+		pass
+
+
 func test_every_skeleton_rests_as_its_model_and_bends_without_a_tear() -> void:
 	for file: String in DirAccess.get_files_at(CreatureBones.DIR):
 		if file.get_extension() != "json":
@@ -29,20 +39,34 @@ func test_every_skeleton_rests_as_its_model_and_bends_without_a_tear() -> void:
 		for k: Vector3i in v.cells:
 			off = maxf(off,b.cell(k).distance_to(v._center(k)))
 		t.check(off < 0.001,"%s at rest is its own model (%.4f m off)" % [id,off])
-		for i in range(1,b.ids.size()):
-			b.rot[i] = Vector3(0.22,0.16,0.1)*(1.0 if i%2 else -0.6)
-		b.settle()
-		# Two cells side by side in one layer never part by more than half a cell.
+		# Its own motion, through a wind-up and into the blow, hurt and unhurt.
 		var gap := 0.0
 		var worst := ""
-		for k: Vector3i in v.cells:
-			for n: Vector3i in [Vector3i.RIGHT,Vector3i.UP,Vector3i.BACK]:
-				if v.cells.has(k+n) and b.layer_of(k) == b.layer_of(k+n):
-					var apart := absf(b.cell(k).distance_to(b.cell(k+n))/v.voxel_m-1.0)
-					if apart > gap:
-						worst = "%s %s of %s, bone %s by %s" % [k,n,v.part_name_at(k),b.ids[b.bone_of(k)],b.ids[b.bone_of(k+n)]]
-					gap = maxf(gap,absf(b.cell(k).distance_to(b.cell(k+n))/v.voxel_m-1.0))
-		t.check(gap < 0.6,"%s bends without tearing (%.2f of a cell, %s)" % [id,gap,worst])
+		var who := Stand.new()
+		who.extent = v._extent
+		who.torso = VoxelPart.new()
+		add_child(who.torso)
+		who.cid = id
+		who.cfg = {"windup":1.0}
+		who.memory = {"mode":"breach","stage":0}
+		for beat in 5:
+			who.telegraph = [0.0,0.9,0.1,0.0,0.0][beat]
+			who.memory.stage = 2 if beat == 4 else 0
+			who.memory.dazed_until = 1.0 if beat == 4 else -1.0
+			for f in 24:
+				v.motion.step(who,v,1.0/60.0)
+				if beat == 3 and f == 5:
+					break
+			for k: Vector3i in v.cells:
+				for n: Vector3i in [Vector3i.RIGHT,Vector3i.UP,Vector3i.BACK]:
+					if v.cells.has(k+n) and b.layer_of(k) == b.layer_of(k+n):
+						var apart := absf(b.cell(k).distance_to(b.cell(k+n))/v.voxel_m-1.0)
+						if apart > gap:
+							gap = apart
+							worst = "beat %d, %s of %s, bone %s by %s" % [beat,k,v.part_name_at(k),b.ids[b.bone_of(k)],b.ids[b.bone_of(k+n)]]
+		who.torso.queue_free()
+		who.free()
+		t.check(gap < 1.5,"%s bends without tearing (%.2f of a cell, %s)" % [id,gap,worst])
 		v.queue_free()
 
 

@@ -75,6 +75,13 @@ func lean(id: String, base: Vector3, by: Vector3) -> void:
 	b.shift[i] += base+turned*(b.at[i]-base)-b.at[i]
 
 
+## The same said in the model's own axes (x: over its side towards the front, y: about itself, z: over its front), whatever way
+## the bone lies.
+func _bend(id: String, by: Vector3) -> void:
+	var i := _i(id)
+	b.rot[i] += b.frame[i].transposed()*by
+
+
 func grow(id: String, k: Vector3) -> void:
 	b.size[_i(id)] *= k
 
@@ -97,6 +104,29 @@ func lids(dt: float) -> float:
 	if _blink < -0.22:
 		_blink = 0.12 if _rng.randf() < 0.2 else _rng.randf_range(1.6,5.0)
 	return clampf(absf(_blink+0.11)/0.11,0.08,1.0) if _blink < 0.0 else 1.0
+
+
+## Dead: whatever it was doing goes out of it in a moment, and it hangs as `limp` says.
+var _last := PackedVector3Array()
+var _dead := 0.0
+func fall(v: Node3D, dt: float) -> void:
+	var span := float(row.get("limp_s",0.9))
+	if _dead >= span+0.5:
+		return
+	if _last.is_empty():
+		_last = b.rot.duplicate()
+	_dead += dt
+	b.rest()
+	limp()
+	var k := smoothstep(0.0,span,_dead)
+	for i in b.rot.size():
+		b.rot[i] = _last[i].lerp(b.rot[i],k)
+	b.settle()
+	v.show_bones()
+
+
+func limp() -> void:
+	pass
 
 
 func step(who: Creature, v: Node3D, dt: float) -> void:

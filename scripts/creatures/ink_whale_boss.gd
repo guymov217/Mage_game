@@ -167,7 +167,7 @@ static func aim(a: Creature) -> Vector3:
 	var center := Vector3(0.83,1.60,0.02)
 	if m.mode == "breach":
 		var model: Node3D = a.visual.get_node("whale")
-		return model.to_global(center-a.visual._pivot("whale"))
+		return model.to_global(a.visual.bent(center)-a.visual._pivot("whale"))
 	return _crest(a)+a.torso.global_basis*center
 
 

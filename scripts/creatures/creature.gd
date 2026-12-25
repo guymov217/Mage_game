@@ -138,7 +138,7 @@ class Core extends VoxelPart:
 		bins = size.min(Vector3i.ONE * BINS)
 		counts.resize(bins.x * bins.y * bins.z)
 		counts.fill(0)
-		var skel: CreatureBones = (actor as Creature).visual.bones if actor is Creature else null
+		var skel: CreatureBones = (actor as Creature).visual.bones if actor is Creature and (actor as Creature).visual != null else null
 		bone_of_bin.clear()
 		var votes := {}
 		var n := cells.size()
@@ -815,7 +815,7 @@ func chip(at: Vector3, direction: Vector3, impulse: float, school: String, secti
 		axis = Vector3.UP
 	last_part = part_at(at) if section == "" else section
 	if visual.bones != null and not _collapsed:
-		visual.bones.strike(torso.to_local(at),torso.global_basis.inverse()*axis,clampf(impulse/maxf(1.0,total_mass()),0.4,3.0)*float(_body.get("bone_throw",1.2)))
+		visual.bones.strike(torso.to_local(at),torso.global_basis.inverse()*axis,clampf(impulse/maxf(1.0,total_mass()),0.4,3.0)*float(_body.get("bone_throw",2.6)))
 	var struck := body_for(last_part) as Core
 	if not is_instance_valid(struck):
 		return 0
@@ -1009,6 +1009,8 @@ func _physics_process(dt: float) -> void:
 		death_age += dt
 		if memory.has("fall"):
 			memory.fall.step(dt)
+		if visual.motion != null:
+			visual.motion.fall(visual,dt)
 		_sync_remains()
 		return
 	if still:
