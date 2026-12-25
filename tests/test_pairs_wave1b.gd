@@ -99,6 +99,16 @@ func test_the_stone_comes_down_on_his_head() -> void:
 		t.check(await until(HZ, func(): return told.has("struck")), "it strikes him")
 		t.check(not told.has("came_down"), "once")
 		t.check(await until(2 * HZ, func(): return told.has("came_down")), "and comes down on him: %s" % [told.keys()])
+	# (thrown at a man who stands still a second time: he does not fly off from under it)
+	await Kit.steps(self, 3 * HZ)
+	for k in 2:
+		f.teleport(Vector3(2.5, 0, 0.6 * k), true)
+		await Kit.steps(self, HZ / 2)
+		var d := await cast_pair(m, BOOK.hailstone, "bolt", f.torso.global_position + Vector3(0, 0.12, 0))
+		if t.check(d != null, "another"):
+			var seen: Dictionary = d.told
+			t.check(await until(3 * HZ, func(): return seen.has("came_down")), "and that one comes down on him: %s" % [seen.keys()])
+		await Kit.steps(self, 2 * HZ)
 	await Kit.close(self, m)
 
 
