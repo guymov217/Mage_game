@@ -33,6 +33,10 @@ static func nearest(d: CreatureDirector) -> Creature:
 		if not a.alive:
 			continue
 		var distance := d.hand().distance_to(a.pos())
+		if a.memory.get("state","") == "silk":
+			distance += 40.0   # (it sleeps)
+		elif a.memory.get("state","") == "write":
+			distance += 20.0   # (in its dust)
 		# Ink first in the mixed-room exercise. Target the other drop
 		# while a dried one is already crumbling.
 		if a.cid == "ink_drops" and a.memory.get("state","") != "dried":
@@ -127,6 +131,9 @@ func next(beat: int, d: CreatureDirector, n: int, _elapsed: float) -> Dictionary
 			if m.has("root_lesson"):
 				var lesson = m.root_lesson
 				if lesson.moving:
+					if d.course and not d.course.hunt.is_empty() and d.caster.pool.mana > 45.0 and d.course.hunt.phase in ["aim","run"]:
+						# (its crest shows above the floor: a stone there brings it up)
+						return {"school":"earth","aim":func() -> Vector3: return d.course.crest(a) if is_instance_valid(a) and a.alive and lesson.moving else Vector3.INF,"size":0.27,"delay":0.2}
 					return {"wait":0.09}
 				var tip := func() -> Vector3:
 					if not is_instance_valid(a) or not a.alive:
@@ -139,8 +146,16 @@ func next(beat: int, d: CreatureDirector, n: int, _elapsed: float) -> Dictionary
 		6:
 			return _greenheart(a)
 		8:
+			if d.course:
+				# (he goes on with the one he has frosted, and keeps his stones while they whirl)
+				for other: Creature in d.active:
+					if other.age < float(other.memory.get("facet_frost_until",-1.0)):
+						a = other
+						m = a.memory
 			var frosted := a.age < float(m.get("facet_frost_until",-1.0))
-			return {"school":"earth" if frosted or m.get("cracked",false) else "ice","aim":a.pos,
+			if frosted and d.course and d.course.guards(a):
+				return {"wait":0.08}
+			return {"school":"earth" if frosted or m.get("cracked",false) else "ice","aim":func() -> Vector3: return Vector3.INF if not is_instance_valid(a) or not a.alive else (a.part_target("violet") if int(m.get("skin",0)) > 0 and a.active_part("violet") else a.pos()),
 				"size":0.27,"delay":0.37}
 		10:
 			return _storm(d)

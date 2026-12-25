@@ -52,7 +52,9 @@ func next(beat: int, d: CreatureDirector, n: int, elapsed: float) -> Dictionary:
 			if gap < 2.9:
 				return {"school":"fire","form":"nova" if gap<1.35 else "burst","size":0.34,
 					"aim":a.pos,"delay":0.21}
-			return {"school":"fire","size":0.25,"speed":1.75,"aim":Early.tracking(a),"delay":0.26}
+			var mark: WeakRef = weakref(a)
+			return {"school":"fire","size":0.25,"speed":1.75,"aim":Early.tracking(a),"delay":0.26,
+				"release_when":func() -> bool: return mark.get_ref() == null or mark.get_ref().memory.get("state","") != "write"}   # (it burns when it rests)
 		24:
 			if a.age < m.guard_until:
 				return {"wait":0.11}

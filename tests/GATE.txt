@@ -278,6 +278,7 @@ test_observatory
 test_storm_boss
 # The seven story bosses: the ground, the parts of each fight, what is left of them.
 test_living_bosses
+test_living_fights
 test_boss_acts
 test_creature_bones
 test_remains

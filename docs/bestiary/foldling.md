@@ -1,5 +1,7 @@
 # Foldling (chapter 1): crane, frog, box, sheet
 
+**The story's library crane (25 Dec, [living_fights.md](living_fights.md)):** after the first right answer the fight goes on: it calls the leaves of its book.
+
 Detailed, buildable design on top of DESIGN "קיפולית: העיצוב המלא" (DESIGN.md 749-836) and its data
 (`data/creatures/folding.json`, `data/creatures/fold_map.json`), which stay the source for what they already fixed. New data:
 `data/creatures/bestiary/foldling.json` (entries marked `same_as` repeat a chapter-1 number and are checked equal). Hebrew

@@ -187,6 +187,7 @@ func test_bell_toll() -> void:
 func _story_bell() -> CreatureDirector:
 	var d := CreatureDirector.open(self,CreatureDirector.index_of("living_bell"),true,false,AcademySession.saved_look())
 	d.set_meta("story_beat",31)
+	d.set_meta("plain",true)     # (the lesson alone; what follows it: test_living_fights.gd)
 	d.set_meta("course_step",32)
 	d.caster.draw_then_aim = true
 	d.yard.caster.frame_clock = true

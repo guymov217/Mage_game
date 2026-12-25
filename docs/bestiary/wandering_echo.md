@@ -1,5 +1,7 @@
 # Wandering Echo (`wandering_echo`): detailed design
 
+**The story's fight (25 Dec, [living_fights.md](living_fights.md)):** after the first right answer the fight goes on: broken, it runs the way he has just gone.
+
 DESIGN: "הבסטיארי הקסום" (table row and "הד תועה: העיצוב המפורט"). Data: `data/creatures/bestiary/wandering_echo.json` (every number). Trial chapter 7. Disrupts: **the release (whatever is cast near it comes back)**. Status: design for the build; what exists today on beasts/chapter1 is listed in section 10 with the changes this design asks for.
 
 Sometimes a spell is begun and never ended: the wizard is hit, cancels, or runs. Its trace should fade grey and vanish. In the academy's oldest halls some did not: they hardened into glassy ribbons that loop through the air looking for an ending. A Wandering Echo repeats what it hears: any spell cast near it is drawn again inside it and cast back at its caster a second later. A deliberate cancel near it gives it the ending it lacks, and it unravels.

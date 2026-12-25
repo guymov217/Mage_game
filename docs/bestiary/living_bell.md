@@ -1,5 +1,7 @@
 # Living Bell (`living_bell`): detailed design
 
+**The story's fight (25 Dec, [living_fights.md](living_fights.md)):** after the first right answer the fight goes on: off its beam, it rolls.
+
 DESIGN: "הבסטיארי הקסום" (table row and "פעמון חי: העיצוב המפורט"). Data: `data/creatures/bestiary/living_bell.json` (every number). Trial chapter 8. Disrupts: **timing (the rhythm of drawing)**. Status: design for the build; what exists today on beasts/chapter1 is listed in section 10 with the changes this design asks for.
 
 For three hundred years this bell rang the academy's lesson hours. It rang so long that it learned the beat by heart, and now it rings by itself. Each ring is a pressure wave that erases any glyph still being drawn within 8 m. It does not hunt: it keeps time, and the player must learn to draw between its beats.

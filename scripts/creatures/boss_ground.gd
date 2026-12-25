@@ -11,7 +11,7 @@ extends Node3D
 ## `cover` (metres): it is a glare from that high over `at`, and whoever stands behind something solid is safe from it.
 ## `J` 0: no danger, a mark.
 const Look := preload("res://scripts/creatures/boss_ground_look.gd")
-const TABLE := "res://data/creatures/living_bosses.json"
+const TABLES := ["res://data/creatures/living_bosses.json","res://data/creatures/living_fights.json"]
 const PAINT_HZ := 30.0
 static var _data := {}
 var d
@@ -28,10 +28,11 @@ signal struck(hazard: Dictionary, landed: bool)
 
 static func cfg(id: String) -> Dictionary:
 	if _data.is_empty():
-		var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TABLE))
-		for key: String in raw:
-			if not key.begins_with("_"):
-				_data[key] = _plain(raw[key])
+		for table: String in TABLES:
+			var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(table))
+			for key: String in raw:
+				if not key.begins_with("_"):
+					_data[key] = _plain(raw[key])
 	return _data[id]
 
 
