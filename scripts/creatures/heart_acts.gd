@@ -32,8 +32,18 @@ static func drinks(a: Creature, slot: int) -> bool:
 	if int(a.memory.torn) >= int(need[mini(int(a.memory.heart_hits),need.size()-1)]):
 		a.memory.torn = int(a.memory.torn)-1   # (the last one may still find its way back into the floor)
 		return false
-	a.memory.lost_root = slot
+	# It clutches at the floor with the rest, and tears two of them half out itself, on its other sides: any bolt does for those.
+	a.memory.loose = []
+	for off: int in [2,4,3,1,5]:
+		var other := (slot+off)%(a.memory.anchors as Array).size()
+		if not other in a.memory.spent and a.memory.loose.size() < int(cfg().loosened):
+			a.memory.loose.append(other)
 	return true
+
+
+## A bolt at a root that hangs half out of the floor tears it out.
+static func loose(a: Creature, slot: int, form: String) -> bool:
+	return on(a) and slot in a.memory.get("loose",[]) and form in ["bolt","burst","beam"]
 
 
 ## What burns its thorns.
@@ -142,6 +152,13 @@ static func step(a: Creature) -> void:
 		clear(a)
 	if m.stage != 2:
 		m.crowned = false
+	if m.stage != 0 and not m.get("loose",[]).is_empty():
+		for slot: int in m.loose:
+			if slot != int(m.lifted):
+				a.director.Boss.Green._set_lift(m.anchors[slot],0.0)
+		m.loose = []
+	for slot: int in m.get("loose",[]):
+		a.director.Boss.Green._set_lift(m.anchors[slot],float(cfg().loose_m)+0.05*sin(a.age*31.0+slot))
 	if is_instance_valid(m.get("thorns")):
 		paint(a)
 
@@ -170,9 +187,9 @@ static func paint(a: Creature) -> void:
 				p += Vector3(p.x,0.0,p.z)*burn*1.3+UP*(0.5*burn-2.6*burn*burn)
 				hue = hue.lerp(EMBER,clampf(1.6-burn*1.6+0.2*sin(i*3.1+j),0.0,1.0))
 				glow = 2.2*(1.0-burn)
-			out.append([p,Vector3.ONE*0.13*(1.0-0.75*burn),hue,glow,0.1])
+			out.append([p,0.13*(1.0-0.75*burn),hue,glow,0.1])
 			if j%3 == 1:
-				out.append([p+Vector3(cos(turn+u*1.1),0.25,sin(turn+u*1.1))*0.13,Vector3.ONE*0.07*(1.0-burn),TIP,0.7,0.0])
+				out.append([p+Vector3(cos(turn+u*1.1),0.25,sin(turn+u*1.1))*0.13,0.07*(1.0-burn),TIP,0.7,0.0])
 	m.thorns.set_cubes(out)
 
 

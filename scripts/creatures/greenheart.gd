@@ -166,6 +166,8 @@ static func root_hit(root: Area3D, spell: SpellSpec, at: Vector3, serial := 0) -
 	var gust := "air" in types and spell.form == "burst" and spell.size_class >= RecognitionResult.Size.MEDIUM
 	if gust or "levitation" in types or "telekinesis" in types:
 		_lift(a, int(root.get_meta("slot")))
+	elif Acts.loose(a,int(root.get_meta("slot")),spell.form):
+		_lift(a, int(root.get_meta("slot")))
 	elif _sap_hit(a,spell,serial,at):
 		return
 	else:

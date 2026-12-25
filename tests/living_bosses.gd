@@ -8,6 +8,7 @@ extends "res://tests/campaign_hand.gd"
 ##             idle: he neither draws nor steps (what the boss does by itself)
 ##   SECONDS   when to give up, default 100
 ##   FROM, TO  movie frames: the world is drawn only between them (a film in short pieces; the fight itself is the same one)
+##   EVERY     n: only every nth of those (stills of a whole fight, to look it through)
 ##   FILM      1: draw every frame (for --write-movie), and stay AFTER seconds past the end
 ## Run: --headless --single-threaded-scene --path . --fixed-fps 120 -- --probe living_bosses
 const Course := preload("res://scripts/ordan/hub/academy_course.gd")
@@ -44,7 +45,7 @@ func _ready() -> void:
 
 func _shutter() -> void:
 	var n := Engine.get_process_frames()
-	get_viewport().disable_3d = n < int(env("FROM","0")) or n > int(env("TO","999999"))
+	get_viewport().disable_3d = n < int(env("FROM","0")) or n > int(env("TO","999999")) or n%int(env("EVERY","1")) != 0
 	if n > int(env("TO","999999")):
 		get_tree().quit()
 

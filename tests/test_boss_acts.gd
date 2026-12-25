@@ -380,6 +380,69 @@ func test_forgotten_lecturer() -> void:
 	await _close(d)
 
 
+## Its heart is opened three times: one root, two roots, and the thorns it closes over it.
+func test_pot_heart() -> void:
+	var d := await _open("pot_heart")
+	var a := d.active[0]
+	var m := a.memory
+	var Green := d.Boss.Green
+	var Acts := Green.Acts
+	var known := open_by("pot_heart")
+	t.check(["telekinesis","levitation","air"].any(func(s: String) -> bool: return s in known) and "earth" in known and "fire" in known,"what tears a root, breaks the glass and burns thorns is open by its room")
+	var root := func(slot: int, school: String) -> void:
+		var spec := _spec(school)
+		spec.form = "bolt"
+		Green.root_hit(m.anchors[slot],spec,m.anchors[slot].global_position)
+	var body := func(part: String, school: String) -> void:
+		a.last_part = part
+		Green.hit(a,school,"bolt",a.pos(),"")
+	m.beat = 1
+	await _steps(0.1)
+	_hold(a)
+	t.eq(m.heart_goal,int(Acts.cfg().goal),"three times")
+	for part in 3:
+		var one: int = range((m.anchors as Array).size()).filter(func(i: int) -> bool: return not i in m.spent)[0]
+		root.call(one,"earth")
+		t.eq(m.stage,0,"a stone does not tear a root out of the floor")
+		root.call(one,"telekinesis")
+		if int((Acts.cfg().roots as Array)[part]) > 1:
+			t.eq(m.stage,0,"it drinks on through another")
+			t.check(m.loose.size() in [1,int(Acts.cfg().loosened)],"which it has torn half out itself (%d)" % m.loose.size())
+			for slot: int in m.loose:
+				t.check(not slot in m.spent,"and that is still alive")
+			await _steps(0.1)
+			_hold(a)
+			root.call(m.loose[0],"earth")
+		t.eq(m.stage,1,"part %d: it thirsts" % (part+1))
+		body.call("glass_pot","earth")
+		t.eq(m.stage,2,"the glass breaks")
+		if part == 2:
+			t.check(Acts.crowned(a),"the thorns close")
+			body.call("heart","earth")
+			t.eq(m.heart_hits,2,"a stone does not reach it")
+			body.call("heart","fire")
+			t.check(not Acts.crowned(a) and m.heart_hits == 2,"fire opens them, and is spent on it")
+			await _steps(float(Acts.cfg().burn_s)+0.1)
+			_hold(a)
+		body.call("heart","earth")
+		if part < 2:
+			t.eq(m.heart_hits,part+1,"the heart is hit")
+			await _steps(float(m.reel_until)-a.age+0.2)
+			_hold(a)
+		if part == 0:
+			t.eq(m.hedges.size(),int(Acts.cfg().hedges),"hedges grow")
+			for h: Dictionary in Ground.of(a).list:
+				if h.name == "thorn_hedge":
+					t.check(not Ground.inside(h,d.player(),0.5),"none where he stands")
+			(m.hedges[0].get_meta("spell_mark") as Callable).call(_spec("fire"),m.hedges[0].global_position)
+			t.eq(Ground.of(a).list.filter(func(h: Dictionary) -> bool: return h.name == "thorn_hedge" and h.phase in ["tell","live"]).size(),int(Acts.cfg().hedges)-1,"fire clears one")
+		if part == 1:
+			t.check(m.hedges.is_empty(),"and they go when it is hit again")
+	t.check(m.spent.size() < (m.anchors as Array).size(),"it never runs out of roots before he does")
+	t.check(not a.alive or d.finished,"the third time it breaks")
+	await _close(d)
+
+
 ## What a blow knocks out of him lies where he can walk to it, only he can lift it, and it never gives more than it took.
 func test_lumps() -> void:
 	var d := await _open("moth_mother")

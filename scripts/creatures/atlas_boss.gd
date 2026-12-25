@@ -380,6 +380,8 @@ static func tick(a: Creature, dt: float) -> void:
 	else:
 		a.face(a.pos()*2.0-d.player() if away else d.player(),dt)
 	Acts.swing(a,dt)
+	Acts.sheet(a)
+	Acts.stone(a)
 	var over := Acts.place(a)
 	if over.is_finite():
 		goal = over

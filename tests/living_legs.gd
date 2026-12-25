@@ -225,6 +225,8 @@ func _step() -> void:
 		host.hit_key(KEY_SHIFT)
 	if best != Vector3.ZERO and d.clock-_dash_at > 0.8:
 		for h: Dictionary in seen:
+			if float(h.cover) > 0.0 and (g.sheltered(h,p) or not g.sheltered(h,p+best*2.6)):
+				continue   # (he stands in the shade already, or a dash would not bring him into it)
 			if Ground.inside(h,p,0.1) and Ground.eta(h) < 0.32 and h.phase == "tell" and not Ground.inside(h,p+best*2.6,0.2):
 				_dash_at = d.clock
 				if dice.randf() < sure:
@@ -256,6 +258,8 @@ func _cost(seen: Array, at: Vector3, ahead: float) -> float:
 
 
 func _keep_off() -> float:
+	if boss.cid == "moth_mother" and not (boss.memory.orbit as Dictionary).is_empty():
+		return 0.0   # (she flies overhead)
 	return {"pot_heart":3.6,"devouring_cloud":0.0,"open_tome":3.0,"mirror_double":3.2,"ink_whale":0.0}.get(boss.cid,2.0)
 
 
@@ -404,7 +408,7 @@ func _round_the_tree() -> Vector3:
 		var from := (d.player()-c).slide(Vector3.UP).normalized()
 		var turn := INF
 		for root: Area3D in m.anchors:
-			if int(root.get_meta("slot")) in m.spent:
+			if int(root.get_meta("slot")) in m.spent or not m.get("loose",[]).is_empty() and not int(root.get_meta("slot")) in m.loose:
 				continue
 			var a := from.signed_angle_to((root.global_position-c).slide(Vector3.UP).normalized(),Vector3.UP)
 			if absf(a) < absf(turn):
@@ -454,7 +458,7 @@ func _plan(_d: CreatureDirector) -> Dictionary:
 					var best := INF
 					var at := Vector3.INF
 					for root: Area3D in m.anchors:
-						if int(root.get_meta("slot")) in m.spent:
+						if int(root.get_meta("slot")) in m.spent or not m.get("loose",[]).is_empty() and not int(root.get_meta("slot")) in m.loose:
 							continue
 						var gap := root.global_position.distance_to(d.player())
 						if d.projectiles.raycast(d.hand(),root.global_position+root.global_position.direction_to(m.crown)*0.5).get("collider") not in [root,null]:
@@ -463,6 +467,8 @@ func _plan(_d: CreatureDirector) -> Dictionary:
 							best = gap
 							at = root.global_position+root.global_position.direction_to(m.crown)*0.5
 					return at
+				if not m.get("loose",[]).is_empty():
+					return {"school":"earth","aim":tip,"delay":0.1,"size":0.25,"mana":18.0}
 				return {"school":"telekinesis","aim":tip,"delay":0.2,"size":0.25,"mana":56.0}
 			var part := "glass_pot" if m.stage == 1 else "heart"
 			if m.stage == 2 and not d.Boss.Green.Acts.crowned(boss) and boss.age < float(m.get("burnt_at",-INF))+0.6:

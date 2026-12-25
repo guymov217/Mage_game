@@ -112,7 +112,7 @@ static func _pane(a: Creature, at: Vector3, yaw: float) -> void:
 			var rim := i in [0,12] or j in [0,11]
 			var gleam := absi(i-j) in [2,3]
 			if rim or gleam or (i*5+j*3)%7 == 0:
-				out.append([Vector3(x,y,0.0),Vector3(size.x/12.5,size.y/11.8,0.16 if rim else 0.05),RIM if rim else GLASS,0.55 if gleam else (0.0 if rim else 0.18),0.5 if rim else 0.0])
+				out.append([Vector3(x,y,0.0),0.22 if rim else 0.18,RIM if rim else GLASS,0.55 if gleam else (0.0 if rim else 0.18),0.5 if rim else 0.0])
 	art.set_cubes(out)
 	a.director.flash(at+UP,GLASS,0.9)
 
@@ -159,7 +159,7 @@ static func _shards(host: Node, at: Vector3, along: Vector3) -> void:
 			var fall := minf(s,(b[1].y+sqrt(b[1].y*b[1].y+19.6*b[0].y))/9.8)
 			var p: Vector3 = b[0]+b[1]*fall+Vector3.DOWN*4.9*fall*fall
 			p.y = maxf(0.03,p.y)
-			out.append([p,Vector3(b[2],0.03 if fall < s else b[2]*1.4,b[2]*0.8)*(1.0-sink),GLASS if i%3 else RIM,0.5*(1.0-sink),0.2])
+			out.append([p,float(b[2])*1.2*(1.0-sink),GLASS if i%3 else RIM,0.5*(1.0-sink),0.2])
 		art.set_cubes(out)
 	var tw := art.create_tween()
 	tw.tween_method(paint,0.0,2.4,2.4)

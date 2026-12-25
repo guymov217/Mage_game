@@ -43,6 +43,10 @@ static func ribbon(a: Creature) -> bool:
 static func turned(a: Creature, h: Dictionary) -> void:
 	var n := int((cfg().leaves as Array)[act(a)])
 	var m := a.memory
+	if act(a) == LAST:
+		# Its last pages run out. After that nothing hides the ribbon any more, however little mana he has left.
+		n = mini(n,int(cfg().last_leaves)-int(m.get("last_torn",0)))
+		m.last_torn = int(m.get("last_torn",0))+maxi(0,n)
 	var him: Vector3 = Ground._flat(a.director.player())
 	var side := signf((h.at as Vector3).z-a.home.z)
 	for i in n:
@@ -246,6 +250,9 @@ static func cleanup(a: Creature) -> void:
 	for leaf: Dictionary in a.memory.get("leaves",[]):
 		if is_instance_valid(leaf.node):
 			leaf.node.queue_free()
+	for key in ["page_art","stone_art"]:
+		if is_instance_valid(a.memory.get(key)):
+			a.memory[key].queue_free()
 
 
 # ------------------------------------------------------------------------------------------------------------ how it looks
@@ -267,10 +274,76 @@ static func _paint(a: Creature, leaf: Dictionary) -> void:
 			var curl := 0.10*maxf(0.0,(i+j-10.0)/4.0)+0.35*lift*sin(a.age*5.0+x*3.0)*0.2
 			var line: bool = j%2 == 1 and i > 0 and i < 8 and (i*3+j)%7 != 0
 			var c := Color("ff7a2a") if hot else (INK if line else PAPER)
-			out.append([Vector3(x,0.05+lift+curl,z),Vector3(0.185,0.045,0.185),c,1.8 if hot else (0.35 if line else 0.0),0.0 if hot else 0.8])
+			out.append([Vector3(x,0.0+lift+curl,z),0.18,c,1.8 if hot else 0.12,0.0 if hot else 0.8])
 	if burn > 0.0:
 		for i in 14:
 			var u := fposmod(a.age*1.3+i*0.271,1.0)
 			var at := Vector3(sin(i*2.4)*0.7,0.1+u*0.9,cos(i*3.1)*0.5)*Vector3(1.0-burn*0.4,1.0,1.0-burn*0.4)
-			out.append([at,Vector3.ONE*0.13*(1.0-u),Color("ffd27a") if u < 0.4 else Color("ff6a2a"),1.9,0.0])
+			out.append([at,0.13*(1.0-u),Color("ffd27a") if u < 0.4 else Color("ff6a2a"),1.9,0.0])
 	(leaf.art as VoxelShape).set_cubes(out)
+
+
+## The half of the floor that is turned is a page: it whitens under his feet from the fold outward, its far edge lifts, and at
+## the strike it stands up and goes over in pieces.
+static func sheet(a: Creature) -> void:
+	var m := a.memory
+	if a.director.yard.headless:
+		return
+	var h: Dictionary = m.get("page_h",{})
+	if h.is_empty() or not String(h.get("phase","over")) in ["tell","live","gone"]:
+		h = Ground.of(a).find("page_turn")
+		m.page_h = h
+		if not h.is_empty():
+			m.page_born = a.age
+			m.page_hit = INF
+	if h.is_empty():
+		if is_instance_valid(m.get("page_art")):
+			m.page_art.visible = false
+		return
+	if not is_instance_valid(m.get("page_art")):
+		m.page_art = VoxelShape.new()
+		a.director.add_child(m.page_art)
+		m.page_art.top_level = true
+	var art: VoxelShape = m.page_art
+	art.visible = true
+	var side := signf((h.at as Vector3).z-a.home.z)
+	art.global_transform = Transform3D(Basis.IDENTITY,Vector3(0,0,a.home.z))
+	if String(h.phase) != "tell" and not is_finite(float(m.page_hit)):
+		m.page_hit = a.age
+	var p := clampf(float(h.age)/float(h.tell),0.0,1.0) if String(h.phase) == "tell" else 1.0
+	var after := maxf(0.0,a.age-float(m.page_hit)) if is_finite(float(m.page_hit)) else 0.0
+	var turn := 0.16*p*p+clampf(after/0.42,0.0,1.0)*1.75
+	var fade := clampf((after-0.30)/0.55,0.0,1.0)
+	var out := []
+	for i in 30:
+		for j in 13:
+			var x := -9.6+0.64*i
+			var r := 0.55+0.64*j
+			var u := j/12.0
+			if p*2.6 < u or fade >= 1.0:
+				continue
+			var line: bool = j%3 == 1 and i > 1 and i < 28 and (i*7+j*5)%11 > 1
+			var bend := turn*(0.35+0.65*u)
+			var at := Vector3(x,0.02+r*sin(bend)+(0.05*p*sin(a.age*30.0+i) if after <= 0.0 else 0.0),side*r*cos(bend))
+			at += Vector3(sin(i*2.4+j),1.2-3.6*fade,cos(i*1.7))*fade*(0.6+u)
+			out.append([at,0.56*(1.0-fade),INK.lightened(0.12) if line else PAPER,0.10+0.5*p*p*(1.0 if j == 12 else 0.0),0.7])
+	art.set_cubes(out)
+
+
+## The stone that holds the boards apart, seen between them.
+static func stone(a: Creature) -> void:
+	var m := a.memory
+	if a.director.yard.headless:
+		return
+	var there := bool(m.wedged)
+	if not is_instance_valid(m.get("stone_art")):
+		if not there:
+			return
+		m.stone_art = VoxelShape.new()
+		a.visual._parts[a.visual._names.find("spine")].add_child(m.stone_art)
+		var out := []
+		for i in 34:
+			var at := Vector3(sin(i*2.399),2.0*fposmod(i*0.618,1.0)-1.0,cos(i*2.399))
+			out.append([at*Vector3(0.62,0.85,0.55)*(0.45+0.55*fposmod(i*0.37,1.0)),0.34,Color("84726a").lerp(Color("5f5a58"),fposmod(i*0.29,1.0)),0.0,1.0])
+		m.stone_art.set_cubes(out)
+	m.stone_art.visible = there
