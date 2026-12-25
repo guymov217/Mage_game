@@ -4,6 +4,7 @@ extends RefCounted
 const Ground := preload("res://scripts/creatures/boss_ground.gd")
 const Beats := preload("res://scripts/creatures/boss_beats.gd")
 const Life := preload("res://scripts/creatures/boss_life.gd")
+const Acts := preload("res://scripts/creatures/exam_acts.gd")
 const Art := preload("res://scripts/creatures/lecturer_boss_art.gd")
 const Kit := preload("res://scripts/creatures/bestiary/beast_kit_b.gd")
 const DATA := "res://data/creatures/bestiary/forgotten_lecturer.json"
@@ -46,7 +47,7 @@ static func enter(a: Creature) -> void:
 	session.set_meta(&"slate_attempt",seed_n+1)
 	var m := a.memory
 	m.merge({"lecture":true,"hard":hard,"tier":tier,"stage":0,"goal":int(_cfg.ai.difficulty[tier].lessons),
-		"sheet":seed_n+(1 if hard else 0),"last":[],"claimed":[],"lesson":"","subject":"",
+		"sheet":seed_n+(1 if hard else 0),"last":[],"claimed":[],"asked":[],"lesson":"","subject":"",
 		"payload":"","alternate":"","phase":"lecture","start":0.0,"move":"","wind":0.0,
 		"mistake":null,"marked":[],"correct":0,"refund":0.0,"flourish":-5.0,"bad_at":-5.0,
 		"hourglass":null,"rewind_at":-5.0,"rewind_s":0.0,
@@ -83,7 +84,7 @@ static func board(a: Creature) -> Vector3:
 
 
 static func _phase(a: Creature) -> String:
-	return PHASE[mini(2,a.memory.stage)]
+	return Acts.PHASE[Acts.act(a)] if Acts.on(a) else PHASE[mini(2,a.memory.stage)]
 
 
 static func _tell(a: Creature, id: String) -> float:
@@ -94,7 +95,7 @@ static func _tell(a: Creature, id: String) -> float:
 static func _seconds(a: Creature) -> float:
 	var m := a.memory
 	var id := "examination" if _phase(a)=="examination" else "chalk_lesson"
-	var seconds := _tell(a,"lesson_from_memory" if m.memory_mode else id)
+	var seconds := _tell(a,"lesson_from_memory" if m.memory_mode else id)*Acts.pace(a)
 	if not m.memory_mode:
 		if a.age<m.board_wet:
 			seconds += 1.5
@@ -108,6 +109,7 @@ static func _seconds(a: Creature) -> float:
 
 static func _school_pair(a: Creature, pool: Array) -> Array:
 	var m := a.memory
+	pool = Acts.ask(a,pool)
 	for step in pool.size():
 		var pair: Array = pool[(int(m.sheet)+step)%pool.size()]
 		if not m.last.has(pair[0]) and not m.last.has(pair[1]):
@@ -122,13 +124,15 @@ static func _lesson(a: Creature) -> void:
 	m.rewind_at = -5.0
 	m.rewind_s = 0.0
 	m.retry_exam = false
+	m.start = a.age
 	m.claimed = []
 	m.mistake = null
 	m.payload = ""
 	m.alternate = ""
 	match m.phase:
 		"lecture":
-			m.subject = FIRST[int(m.sheet)%FIRST.size()]
+			var first: Array = Acts.ask(a,FIRST)
+			m.subject = first[int(m.sheet)%first.size()]
 		"seminar":
 			var pair := _school_pair(a,PAIRS)
 			m.subject = pair[0]
@@ -137,6 +141,11 @@ static func _lesson(a: Creature) -> void:
 			var pair := _school_pair(a,FINALS)
 			m.subject = pair[0]
 			m.alternate = pair[1]
+	var again := Acts.again(a)
+	if not again.is_empty():
+		m.subject = again.subject
+		m.payload = again.payload
+		m.phase = "seminar" if m.payload != "" else "lecture"
 	m.last = [m.subject,m.payload,m.alternate]
 	m.lesson = m.subject
 	m.start = a.age
@@ -155,7 +164,7 @@ static func _lesson(a: Creature) -> void:
 ## the lesson is over: only there is it quiet, and only from there does he hear an answer.
 static func _seat(a: Creature) -> void:
 	var m := a.memory
-	if not is_finite(a.next_attack):
+	if not is_finite(a.next_attack) or m.get("plain",false):
 		m.seat = Vector3.INF
 		return
 	var row: Dictionary = Ground.cfg("forgotten_lecturer")
@@ -174,10 +183,20 @@ static func _seat(a: Creature) -> void:
 			best = at
 	m.seat = best
 	m.seat_at = a.age
-	var need: float = maxf(0.0,best.distance_to(him)-float(row.ruler.r0)*0.5)/(float(Ground.cfg("rules").walk_mps)*0.8)+float(Ground.cfg("rules").react_s)+0.35
+	var need: float = Ground.walk_s(a.director,maxf(0.0,best.distance_to(him)-float(row.ruler.r0)*0.5))+0.35
 	var h: Dictionary = ground.open(row.ruler,{"at":best,"wait":maxf(0.0,need-float(row.ruler.tell)),"cue":"windup"})
 	ground.open(row.mark,{"at":best,"tell":h.tell,"stay":60.0})
 	Life.of(a).now("ruler",float(h.tell))
+	if Acts.on(a) and m.move == "lesson":
+		# (never less time than the way there and one spell take: a hurt leg does not fail an exam)
+		_delay_to(a,need+float(Acts.cfg().draw_s))
+
+
+static func _delay_to(a: Creature, seconds: float) -> void:
+	if a.telegraph > 0.0:
+		_delay(a,maxf(0.0,seconds-a.telegraph))
+	else:
+		a.memory.wind = maxf(float(a.memory.wind),seconds)
 
 
 static func seated(a: Creature, from: Vector3) -> bool:
@@ -189,18 +208,18 @@ static func _rows(a: Creature) -> void:
 	var m := a.memory
 	if m.move == "lesson":
 		# From the second lesson on he makes him change his place in the middle of it.
-		var change: Array = Ground.cfg("forgotten_lecturer").change_s
-		if m.stage >= 1 and not m.moved and is_finite(a.next_attack) and a.age-float(m.seat_at) > float(change[mini(int(m.stage),change.size()-1)]) \
-				and a.telegraph > 2.6 and not a.director.drawing() and not a.director.yard.caster.charged():
+		var change: Array = Acts.cfg().change_s if Acts.on(a) else Ground.cfg("forgotten_lecturer").change_s
+		if m.stage >= 1 and not m.moved and is_finite(a.next_attack) and a.age-float(m.seat_at) > float(change[mini(Acts.act(a) if Acts.on(a) else int(m.stage),change.size()-1)]) \
+				and a.telegraph > (0.6 if Acts.on(a) else 2.6) and not a.director.drawing() and not a.director.yard.caster.charged():
 			m.moved = true
 			_seat(a)
 		return
-	if m.seat.is_finite() and m.move != "last_chalk":
+	if m.seat.is_finite():   # (also while his last chalk flies: he needs the floor to step off its line)
 		Ground.of(a).end("ruler")
 		Ground.of(a).end("seat")
 		m.seat = Vector3.INF
 	if m.shots.is_empty() and m.move == "":
-		Beats.press(a,int(m.stage))
+		Beats.press(a,Acts.act(a) if Acts.on(a) else int(m.stage))
 
 
 static func _allowed(a: Creature, ev: CastEvent) -> bool:
@@ -333,6 +352,12 @@ static func judged(d: CreatureDirector, ev: CastEvent) -> CastEvent:
 	m.copy_ids.append(shot)
 	d.flash(board(a),CHALK,0.71)
 	d.cue(a,"weakness")
+	Acts.learnt(a)
+	if Acts.on(a) and Acts.act(a) == Acts.MEMORY and m.claimed.size() == 1:
+		# One of two is right: the other, from another seat.
+		m.lesson = m.alternate if answer==m.subject else m.subject
+		_seat(a)
+		return shot
 	if m.phase=="examination" and story(a) and m.claimed.size()==1:
 		# Answering cancels exactly one glyph. Fix the other one's lane
 		# now, before either the stolen spell or a sidestep moves a body.
@@ -358,7 +383,7 @@ static func judged(d: CreatureDirector, ev: CastEvent) -> CastEvent:
 		return shot
 	if m.stage==2:
 		m.late_at = a.age+float(_cfg.boss.enrage.pop_quiz_after_s)
-	if m.phase=="examination" and m.claimed.size()==1:
+	if m.phase=="examination" and m.claimed.size()==1 and not Acts.on(a):
 		# Master: keep the other glyph live on the same clock. Its
 		# companion is already yours and can no longer fire at you.
 		m.lesson = m.alternate if answer==m.subject else m.subject
@@ -508,11 +533,19 @@ static func hit(a: Creature, school: String, at: Vector3, payload: String) -> vo
 	var lost := float(a.last_cells.size())*k/body
 	m.wear += lost
 	m.body_losses += lost
+	if Acts.on(a) and Acts.act(a) != Acts.FINAL:
+		m.body_losses = minf(m.body_losses,float(_cfg.body.wear.lost_dead)*0.9)   # (he does not leave in the middle of the year)
 	if m.body_losses>=float(_cfg.body.wear.lost_dead):
 		a.director.defeat(a)
 		return
 	if m.wear>=float(_cfg.body.wear.step_lost):
 		m.wear = 0.0
+		if Acts.on(a):
+			# Chipped, he breaks the lesson off and asks another. Only an answer takes him on.
+			m.flourish = a.age
+			if m.move != "":
+				_rest(a)
+			return
 		m.stage += 1
 		m.flourish = a.age
 		if m.stage>=m.goal:
@@ -761,6 +794,8 @@ static func tick(a: Creature, dt: float) -> void:
 		elif not d.yard.headless:
 			Art.draw(a)
 		return
+	if Acts.on(a) and int(m.beat) > 0:
+		m.goal = (Acts.cfg().parts as Array).size()
 	if m.move!="" and a.telegraph<=0.0:
 		m.no_interrupt = false
 		m.move = ""

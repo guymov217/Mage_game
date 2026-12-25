@@ -318,6 +318,68 @@ func test_mirror_double() -> void:
 	await _close(d)
 
 
+## A year of lessons: he asks only what his pupil was taught, each from its seat, and only answers take it on.
+func test_forgotten_lecturer() -> void:
+	var d := await _open("forgotten_lecturer")
+	var a := d.active[0]
+	var m := a.memory
+	var Lecturer := d.Boss.Lecturer
+	var Acts := Lecturer.Acts
+	var known := open_by("forgotten_lecturer")
+	var parts: Array = Acts.cfg().parts
+	m.goal = parts.size()
+	var release := func(school: String, payload: String) -> CastEvent:
+		var ev := CastEvent.new()
+		ev.spec = _spec(school)
+		ev.spec.form = "bolt"
+		ev.spec.payload = payload
+		ev.spec.speed_mps = 14.0
+		ev.spec.radius_m = 0.11
+		ev.tip = d.hand()
+		ev.lock_point = Lecturer.aim(a)
+		ev.aim_dir = ev.tip.direction_to(ev.lock_point)
+		return ev
+	# Chipped, he only starts another lesson.
+	m.wear = 10.0
+	m.body_losses = 10.0
+	a.last_part = "mantle"
+	Lecturer.hit(a,"earth",a.pos(),"")
+	t.check(m.stage == 0 and a.alive,"blows alone do not end the year")
+	var seen := {}
+	for part in range(0,parts.size()):
+		_hold(a)
+		Ground.of(a).clear()
+		m.move = ""
+		Lecturer._lesson(a)
+		var act: int = Acts.act(a)
+		seen[act] = true
+		t.check(m.subject in known and (m.payload == "" or m.payload in known) and (m.alternate == "" or m.alternate in known),"part %d asks what he was taught (%s %s %s)" % [act,m.subject,m.payload,m.alternate])
+		t.check((m.seat as Vector3).is_finite() and a.telegraph >= Ground.walk_s(d,maxf(0.0,(m.seat as Vector3).distance_to(Ground._flat(d.player()))-0.7))+1.5,"time for the way to the seat and one spell (%.1f s)" % a.telegraph)
+		if act == Acts.MEMORY:
+			t.check(not Acts.wiped(a),"he shows both glyphs")
+			a.age += float(Acts.cfg().show_s)+0.1
+			t.check(Acts.wiped(a),"and rubs them out")
+		if act == Acts.REPEAT:
+			t.check(m.asked.any(func(r: Dictionary) -> bool: return r.subject == m.subject and r.payload == m.payload),"he asks again what was answered before")
+		var before: int = m.stage
+		var standing := d.player()
+		var ev: CastEvent = release.call(m.subject,m.payload)
+		if not Lecturer.seated(a,standing):
+			t.check(Lecturer.judged(d,ev) == ev and m.stage == before,"who stands about is not heard")
+		d.wizard.f.teleport(Vector3(m.seat.x,1.0,m.seat.z))
+		await get_tree().physics_frame
+		ev = release.call(m.subject,m.payload)
+		t.check(Lecturer.judged(d,ev) != ev,"from the seat he is")
+		if act == Acts.MEMORY:
+			t.eq(m.stage,before,"half of it is not enough")
+			d.wizard.f.teleport(Vector3(m.seat.x,1.0,m.seat.z))
+			await get_tree().physics_frame
+			Lecturer.judged(d,release.call(m.alternate,""))
+		t.eq(m.stage,before+1,"part %d answered" % act)
+	t.eq(seen.size(),5,"five different parts")
+	await _close(d)
+
+
 ## What a blow knocks out of him lies where he can walk to it, only he can lift it, and it never gives more than it took.
 func test_lumps() -> void:
 	var d := await _open("moth_mother")

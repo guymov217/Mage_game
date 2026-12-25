@@ -113,14 +113,15 @@
   }, "doc": "living_bosses.md, Mirror Double. acts (prism_acts.gd): parts: what each opening is part of (0 chase, 1 panes, 2 echo, 3 twins); cuts, score and rest go by it; wears: how many of his last schools ring back while it is stuck; panes: x, z and turn of the glass; ring_k: how much of a spell the glass gives back; twin_deg: how far round him the second stands. chase: cuts sweeps in a row, gap_s apart; before the first it runs up to run_m, before the others it strides up to stride_m, to stand near_m from him, so he must give ground; after the last, if it met only the floor, it is stuck for stuck_s and any direct spell cracks it", "impl": true},
   "forgotten_lecturer": {"value": {
     "first_s": 0.6,
-    "rest_s": [0.4, 0.35, 0.3],
+    "rest_s": [0.4, 0.35, 0.9, 0.4],
     "open_rest_s": 0.6,
-    "seat_m": [3.0, 5.0],
+    "seat_m": [3.4, 6.0],
     "change_s": [99.0, 2.6, 2.4],
     "seats": [[-6.5, 0.0], [-6.0, 3.6], [-6.0, -3.6], [-3.2, 1.6], [-3.2, -1.6], [-2.4, 5.0], [-2.4, -5.0], [-8.2, 1.8], [-8.2, -1.8], [-0.6, 3.4], [-0.6, -3.4]],
     "ruler": {"name": "ruler", "aim": "at", "shape": "ring", "look": "chalk", "tell": 2.0, "active": 0.4, "stay": 60.0, "every": 1.5, "hits": 0, "r0": 1.35, "r1": 9.0, "J": 15.0, "push": "in", "school": "earth", "sound": "world.wood_hit"},
     "mark": {"name": "seat", "aim": "at", "shape": "disc", "look": "dust", "active": 0.3, "r1": 0.9, "J": 0.0},
     "blots": {"name": "chalk_fall", "aim": "hail", "count": 4, "wide_m": 2.8, "gap_s": 0.18, "shape": "disc", "look": "chalk", "tell": 0.95, "active": 0.25, "busy_s": 0.2, "r1": 0.95, "J": 13.0, "push": "up", "school": "earth", "sound": "world.rubble"},
-    "score": [["blots"], ["blots"], ["blots"]]
-  }, "doc": "living_bosses.md, Forgotten Lecturer. Each lesson rings one of the seats, seat_m from him, and the ruler strikes everything within r1 of it but the seat (r0) until the lesson ends; an answer counts only from the seat. change_s: how far into the lesson he has to change his seat, in each phase", "impl": true}
+    "score": [["blots"], ["blots"], ["blots"], ["blots"], ["blots"]],
+    "acts": {"parts": [0, 0, 1, 1, 1, 2, 2, 3, 3, 4], "time_k": [1.1, 1.15, 2.6, 1.0, 1.3], "change_s": [99.0, 1.8, 99.0, 1.6, 99.0], "draw_s": 2.0, "write_s": 0.9, "show_s": 2.0}
+  }, "doc": "living_bosses.md, Forgotten Lecturer. acts (exam_acts.gd): parts: what each right answer is part of (0 lecture, 1 move, 2 memory, 3 repeat, 4 final); time_k stretches his lesson times; the memory glyphs are written in write_s and rubbed out after show_s; draw_s: the time for one spell on top of the way to a seat. Each lesson rings one of the seats, seat_m from him, and the ruler strikes everything within r1 of it but the seat (r0) until the lesson ends; an answer counts only from the seat. change_s: how far into the lesson he has to change his seat, in each phase", "impl": true}
 }
