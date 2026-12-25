@@ -174,8 +174,8 @@ func _blind(f: Fighter, secs: float, count: int) -> void:
 		note("immune")
 		return
 	home.blind(f, secs)
-	if Veil.mine(duel, f):
-		Veil.over(home, duel, f, cfg, secs, is_instance_valid(court.hud) and court.hud.reduce_motion)
+	if home.room.mine(f):
+		Veil.over(home, home.room, f, cfg, secs, is_instance_valid(court.hud) and court.hud.reduce_motion)
 	masks.append({"f": f, "until": age + secs, "t0": age, "span": secs})
 	note("blinded", {"secs": secs, "mirrors": count})
 	# He throws his head back and loses a step: a light shove, no wound.

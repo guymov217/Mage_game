@@ -1,9 +1,10 @@
 extends Node
-## The room for ordered pairs that own their whole spell, in every form. Offline School Lab only, like its peers
-## (shadow_wire, spring_pair, tides): ranked, network and story duels never attach it. One paid drawing = one PairCast.
+## The home of ordered pairs that own their whole spell, in every form. The School Lab, an offline duel of two whose books hold
+## both schools of a pair, and the campaign's creature rooms attach it (rooms.gd says what each allows); ranked and network
+## duels do not. One paid drawing = one PairCast.
 ## docs/tech/unique_pairs.md says how to add a pair.
 const NAME := "UniquePairs"
-const Wire := preload("res://scripts/duel/shadow_wire.gd")
+const Rooms := preload("res://scripts/duel/pairs/rooms.gd")
 const Bolt := preload("res://scripts/duel/school_bolt.gd")
 const Mix := preload("res://scripts/spells/spell_mix.gd")
 const Release := preload("res://scripts/duel/pairs/release.gd")
@@ -30,12 +31,14 @@ const TABLE := {
 
 signal said(cast: Node, event: String)
 var court: Courtyard
-var duel: DuelMatch
+var duel: DuelMatch                   # null in a story room
+var room: Rooms.Room
 var serial := 200000000
 var casts: Array = []
 var scar: Node3D                     # the floor's memory: scorch, frost, smoke
 var last: Node
 var _spread_in := 0.0
+var _waits := false
 
 
 ## Extra endings a chosen pair of symbols may be drawn with ([]: nothing of its own).
@@ -46,38 +49,68 @@ static func forms_of(symbols: Array) -> Array:
 	return (TABLE.get(ids[0] + "+" + (ids[1] if ids.size() == 2 else ""), {}).get("forms", []) as Array).duplicate()
 
 
+## The pairs whose two schools these symbols hold: ["nature+fire", ...]. Only what a duel may draw counts (`forms` empty: any form).
+static func in_book(symbols: Array, forms := []) -> Array:
+	var ids := symbols.map(func(sym): return GlyphBank.school_entry(sym).get("id", ""))
+	return TABLE.keys().filter(func(key):
+		var two: PackedStringArray = key.split("+")
+		return two[0] in ids and (two[1] == "" or two[1] in ids) \
+			and (forms.is_empty() or (TABLE[key].forms as Array).any(func(f): return f in forms)))
+
+
 static func attach(c: Courtyard) -> Node:
-	var m := c.get_parent() as DuelMatch
-	if m == null or m.networked or not m.opts.get("school_lab", false) or m.opts.get("ranked", false) or m.opts.players != 2:
+	return _join(c, Rooms.of_match(c))
+
+
+## An ordinary offline duel, at the start of each round: only where a book holds a pair. The seven schools of the ordinary duel
+## hold none, so nothing of this is in that duel at all.
+static func attach_books(c: Courtyard, casters: Array) -> Node:
+	for cs: Variant in casters:
+		if is_instance_valid(cs) and not in_book(cs.symbols, cs.forms_allowed).is_empty():
+			return attach(c)
+	return null
+
+
+## A creature room of the campaign.
+static func enter(d: CreatureDirector) -> Node:
+	var u := _join(d.yard, Rooms.of_story(d))
+	d.projectiles.pairs = u
+	return u
+
+
+static func _join(c: Courtyard, r: Rooms.Room) -> Node:
+	if r == null:
 		return null
 	if c.has_node(NAME):
 		return c.get_node(NAME)
 	var u := new()
 	u.name = NAME
 	u.court = c
-	u.duel = m
+	u.duel = r.duel
+	u.room = r
 	c.add_child(u)
 	u.scar = Scar.new()
 	u.scar.life = float(Tuning.value("lab.pairs").scar_s)
 	u.add_child(u.scar)
 	c.solid.contacted.connect(u._contact)
-	(c.get_node("DuelSpells") as DuelSpells).released.connect(u._other_spell)
+	var spells := c.get_node_or_null("DuelSpells") as DuelSpells
+	if spells != null:
+		spells.released.connect(u._other_spell)
 	return u
 
 
 func lab() -> Node:
-	var magic := court.get_node_or_null("PartyMagic")
-	return magic.lab if magic != null else null
+	return room.lab() if room is Rooms.Lab else null
 
 
 func live() -> bool:
-	return is_instance_valid(duel) and duel.court == court and is_instance_valid(lab()) and lab()._active()
+	return room.live()
 
 
 func can_hit(f: Fighter) -> bool:
 	if not is_instance_valid(f) or not f.alive or not is_instance_valid(f.torso) or f.untouchable:
 		return false
-	return f is Creature or lab()._live(f)
+	return room.can_hit(f)
 
 
 ## Takes the cast only when the pair, its form and the payment are real. Anything else keeps its ordinary road.
@@ -88,18 +121,9 @@ func row_of(ev: CastEvent) -> Dictionary:
 	if row.is_empty() or s.form not in row.forms or s.backfire or s.quality != RecognitionResult.Quality.CLEAN \
 			or s.polarity != RecognitionResult.Polarity.NORMAL or s.power <= 0.0 or not is_finite(s.power) \
 			or ev.result == null or ev.result.echo or ev.has_meta(&"unique_pair") or not live() \
-			or not is_instance_valid(ev.caster) or not lab()._live(ev.caster.f) or not _paid(ev):
+			or not is_instance_valid(ev.caster) or not is_instance_valid(ev.caster.f) or not ev.caster.f.alive or not room.can_cast(ev.caster.f) or not room.paid(ev):
 		return {}
 	return row
-
-
-## The lab's own rule: only the player's seat casts its trials. `pairs_both_seats` (off unless a match asks for it) lets the rival's
-## paid drawing count too, so that what a pair does to the player himself can be tried.
-func _paid(ev: CastEvent) -> bool:
-	if Wire.paid(duel, ev):
-		return true
-	return duel.opts.get("pairs_both_seats", false) and ev.slot in [0, 1] and ev.caster == duel.wizard(ev.slot) \
-		and (duel.casters[ev.slot] as Caster).last_event == ev and ev.mana_before - ev.mana_after + ev.blood_debt > 0.0
 
 
 ## The Caster asks before it shows the common flash: an owned pair throws its own matter from the wand instead.
@@ -111,8 +135,10 @@ func launch(ev: CastEvent) -> bool:
 	var s := ev.spec
 	var row := row_of(ev)
 	if row.is_empty():
+		if room is Rooms.Story:
+			_other_spell(ev, [])     # (its ordinary spells are not DuelSpells')
 		return false
-	var plan := Bolt.recipe(s, Tuning.value("party.lab"))
+	var plan := Bolt.recipe(s, room.limits())
 	serial += 1
 	var c = load(row.script).new()
 	c.name = "Pair_%d" % serial
@@ -126,7 +152,8 @@ func launch(ev: CastEvent) -> bool:
 	c.budget = _budget(s, plan)
 	c.share = plan.effects
 	c.cast_id = serial
-	c.rng = VfxSeed.rng(serial, "pair", int(duel.opts.get("seed", 0)))
+	c.trial_id = room.d.projectiles.enroll(ev) if room is Rooms.Story else 0
+	c.rng = VfxSeed.rng(serial, "pair", room.seed_of())
 	ev.set_meta(&"unique_pair", serial)
 	add_child(c)
 	casts = casts.filter(func(x): return is_instance_valid(x) and not x.is_queued_for_deletion())
@@ -141,12 +168,12 @@ func launch(ev: CastEvent) -> bool:
 	return true
 
 
-## The same ceiling for every form: what the lab lets one Bolt of this drawing carry.
+## The same ceiling for every form: what the room lets one Bolt of this drawing carry.
 func _budget(s: SpellSpec, plan: Dictionary) -> float:
 	var J := float(plan.momentum)
 	if J <= 0.0:
 		J = SpellPhysics.momentum(s.subject, "bolt", s.size_class, s.charge) * clampf(s.power, 0.0, 1.5)
-	return minf(float(Tuning.value("party.lab").max_J), J)
+	return minf(float(room.limits().max_J), J)
 
 
 func play(id: String, at: Vector3, seed_: int) -> void:
@@ -157,7 +184,15 @@ func play(id: String, at: Vector3, seed_: int) -> void:
 
 ## One cast's burning wood lights another's where they touch: a Wildfire that crosses a root cord climbs it.
 func _physics_process(dt: float) -> void:
-	for hand: Variant in duel.casters:
+	room.step(self)
+	var waits := room.paused()
+	if waits != _waits:
+		_waits = waits
+		for c in get_children():         # (the world stands still for a reader: so does what was cast)
+			c.process_mode = Node.PROCESS_MODE_DISABLED if waits else Node.PROCESS_MODE_INHERIT
+	if waits:
+		return
+	for hand: Variant in room.hands():
 		if is_instance_valid(hand) and not (hand as Caster).own_release.is_valid():
 			hand.own_release = own_release     # (a Caster exists only once the round is played)
 	_spread_in -= dt
@@ -229,15 +264,16 @@ func throw_mps() -> float:
 
 ## Eyes. A bot that is blind sees nobody: it keeps what it remembers and guesses (SchoolBolt.perceived asks here).
 func blind(f: Fighter, secs: float) -> void:
-	f.set_meta(&"pair_blind", duel.clock + secs)
+	f.set_meta(&"pair_blind", room.clock() + secs)
 
 
 func blinded(f: Fighter) -> bool:
-	return is_instance_valid(f) and duel.clock < float(f.get_meta(&"pair_blind", -1.0))
+	return is_instance_valid(f) and room.clock() < float(f.get_meta(&"pair_blind", -1.0))
 
 
 func soaked(at: Vector3) -> bool:
-	for node in court.get_node("DuelSpells").get_children():
+	var spells := court.get_node_or_null("DuelSpells")
+	for node in spells.get_children() if spells != null else []:
 		if node is Mix:
 			return node._wet_floor(at + Vector3.UP * 0.2)   # (it asks every live pool of the court, not only its own)
 	return false

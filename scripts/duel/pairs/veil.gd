@@ -22,23 +22,19 @@ void fragment() {
 """
 const UNDER_THE_LINE := -20
 var cfg: Dictionary
-var duel: DuelMatch
+var room: RefCounted                  # rooms.gd
 var victim: Fighter
 var t := 0.0
 var span := 1.0
 var top := 0.42                       # (blended in linear light: 0.42 looks like 60 % on the screen)
 
 
-## Only the blinded player's own screen: `f` must be the wizard of the seat this machine plays.
-static func mine(duel_: DuelMatch, f: Fighter) -> bool:
-	return is_instance_valid(f) and duel_.wizard(int(duel_.opts.get("local_slot", 0))).f == f
-
-
-static func over(home: Node, duel_: DuelMatch, f: Fighter, cfg_: Dictionary, secs: float, calm: bool) -> MeshInstance3D:
+## Only the blinded player's own screen: the room says whose eyes this machine shows (Room.mine).
+static func over(home: Node, room_: RefCounted, f: Fighter, cfg_: Dictionary, secs: float, calm: bool) -> MeshInstance3D:
 	var v: MeshInstance3D = load("res://scripts/duel/pairs/veil.gd").new()
 	v.name = "SnowVeil"
 	v.cfg = cfg_
-	v.duel = duel_
+	v.room = room_
 	v.victim = f
 	v.span = secs
 	v.top = float(cfg_.veil_calm_top if calm else cfg_.veil_top)
@@ -70,6 +66,6 @@ func level(at: float) -> float:
 func _physics_process(dt: float) -> void:
 	t += dt
 	(material_override as ShaderMaterial).set_shader_parameter("level", level(t))
-	if t >= span or not is_instance_valid(victim) or not victim.alive or not is_instance_valid(duel) or duel.phase != "fight":
+	if t >= span or not is_instance_valid(victim) or not victim.alive or not room.fighting():
 		visible = false
 		queue_free()

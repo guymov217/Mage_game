@@ -84,12 +84,13 @@ func _physics_process(dt: float) -> void:
 	if float(look.get("slow", 0.0)) > 0.0:
 		return
 	# The knot is tied down: the leg is drawn back to it, with no lift and no extra blow.
+	var k: float = pair.home.room.yields(f)
 	for p: Variant in limbs:
 		if not is_instance_valid(p) or p.severed or p.freeze:
 			continue
 		var d: Vector3 = (anchor - p.global_position).slide(UP)
 		if d.length() > float(pair.cfg.grip_slack_m):
-			p.apply_central_impulse(d.normalized() * p.mass * float(pair.cfg.grip_mps2) * dt)
+			p.apply_central_impulse(d.normalized() * p.mass * float(pair.cfg.grip_mps2) * k * dt)
 
 
 func _process(_dt: float) -> void:

@@ -26,6 +26,7 @@ var _epoch := 0
 var _spell_id := 0
 var _events: Dictionary = {}
 var _vfx: VfxDirector = null
+var pairs: Node = null        # UniquePairs: an ordered pair that owns its whole spell takes its cast from here
 var bolt_observer: Callable # optional Atlas HUD coach, observes resolved player shots only
 
 
@@ -54,6 +55,9 @@ func _settle_notes(leaving := false) -> void:
 		for field in _fields:
 			if not field.enemy:
 				live[field.id] = true
+		if is_instance_valid(pairs):
+			for c in pairs._alive():
+				live[c.trial_id] = true
 	for id: int in _pending_notes.keys():
 		if not live.has(id):
 			_resolve_note(id,"")
@@ -105,8 +109,21 @@ func _dispose(item) -> void:
 
 
 func launch(ev: CastEvent) -> void:
-	if ev != null and ev.spec != null:
+	if ev != null and ev.spec != null and not (is_instance_valid(pairs) and pairs.launch(ev)):
 		_casts.append(ev)
+
+
+## A pair's cast takes a number like any other spell, so a creature's puzzle can ask which drawing struck it.
+func enroll(ev: CastEvent) -> int:
+	_spell_id += 1
+	_events[_spell_id] = ev
+	if not director.finished and director.has_meta("course_step") and ev.stroke != null:
+		_pending_notes[_spell_id] = true
+	return _spell_id
+
+
+func landed(id: int) -> void:
+	_resolve_note(id, "body")
 
 
 func hostile(a: Creature, school: String, at: Vector3, power: float) -> void:

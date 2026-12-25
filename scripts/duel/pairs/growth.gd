@@ -240,7 +240,10 @@ func _bite(node: int, from: Vector3, way: Vector3) -> bool:
 static func bodies() -> Array:
 	var out := SolidPieces.fighters()
 	if is_instance_valid(HitQueue.current):
-		var loose: Node = HitQueue.current.get_parent().get_node_or_null("OpenCreatures")
+		var yard := HitQueue.current.get_parent()
+		var loose: Node = yard.get_node_or_null("OpenCreatures")
+		if loose == null:
+			loose = yard.get_node_or_null("CreatureDirector")     # (a creature room of the campaign)
 		if loose != null:
 			for a: Variant in loose.active:
 				if is_instance_valid(a) and a.alive and not out.has(a):

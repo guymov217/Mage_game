@@ -15,11 +15,12 @@ var ev: CastEvent
 var spec: SpellSpec
 var source: Fighter
 var court: Courtyard
-var duel: DuelMatch
+var duel: DuelMatch                   # null in a story room
 var cfg: Dictionary
-var budget := 0.0                    # N s of the whole cast, the lab's own cap
+var budget := 0.0                    # N s of the whole cast, the room's own cap
 var share := {}                      # school -> power
 var cast_id := 0
+var trial_id := 0                    # its number among a story room's spells
 var rng: RandomNumberGenerator
 var age := 0.0
 var lasting := false                 # counts toward combo.max_zones_per_player
@@ -52,7 +53,7 @@ func step(_dt: float) -> void: pass
 
 func _physics_process(dt: float) -> void:
 	age += dt
-	if not home.live():
+	if not home.room.stands():
 		queue_free()
 		return
 	step(dt)
@@ -133,17 +134,18 @@ func strike(f: Fighter, part: VoxelPart, at: Vector3, way: Vector3, J: float, sc
 	h.mass_kg = J / float(cfg.strike_mps)
 	h.can_sever = false
 	h.set_meta("no_auto_ignite", true)
-	HitQueue.current.push(h, f, part, J, at, cast_id, way)
+	if not home.room.strike(self, f, h, J):
+		HitQueue.current.push(h, f, part, J, at, cast_id, way)
 	struck[f.get_instance_id()] = true
 	return h
 
 
 ## THE PAYOFF. When the pair's second half reaches a body it must show: he is thrown back along `way` at `dv` m/s (a stagger,
-## through Knockback and his Ward, never above the lab's own dv_mps), and `look` climbs him and stays. Returns the Payoff.
+## through Knockback and his Ward, never above the room's own dv_mps), and `look` climbs him and stays. Returns the Payoff.
 func pay_off(f: Fighter, way: Vector3, dv: float, look: Dictionary, school: String) -> Payoff:
 	if not is_instance_valid(f) or not is_instance_valid(f.torso):
 		return null
-	var speed := minf(dv, float(Tuning.value("party.lab").dv_mps))
+	var speed := minf(dv, float(home.room.limits().dv_mps))
 	Knockback.push_only(f, speed * Knockback.body_mass(f) / maxf(0.2, Knockback.school_k(school)), way, f.torso.global_position, school)
 	note("paid_off", f)
 	var p := Payoff.new()
@@ -210,6 +212,8 @@ func thing_ahead(f: Fighter, way: Vector3, look: float) -> Dictionary:
 ## speed the impulse has already made (SchoolTether._pull's rule), so a hauled man slides; he is not carried. A foe who walks
 ## sets his heels against it. A friend goes along, whichever way he was walking.
 func haul(end: RefCounted, way: Vector3, impulse: float, cap: float) -> void:
+	if end.fighter != null:
+		impulse *= home.room.yields(end.fighter)
 	if impulse <= 0.0 or way.length() < 0.05:
 		return
 	var dt := get_physics_process_delta_time()

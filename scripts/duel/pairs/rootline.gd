@@ -110,7 +110,7 @@ func _tap(stroke: Stroke, lock: Vector3) -> bool:
 	if StrokeFeatures.new(stroke).max_excursion >= Tuning.f("casting.echo_move_max_frac"):
 		return false   # (a new drawing, not a tap)
 	var from := source_tip()
-	var ray := PhysicsRayQueryParameters3D.create(from, lock + from.direction_to(lock) * 0.08, SolidPieces.mask(), duel.inputs[source.slot].cam.own_rids())
+	var ray := PhysicsRayQueryParameters3D.create(from, lock + from.direction_to(lock) * 0.08, SolidPieces.mask(), home.room.own_rids(source.slot))
 	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
 	if hit.is_empty() or held.at().distance_to(hit.position) > float(cord.max_length_m):
 		return true
@@ -347,7 +347,7 @@ func _let_control() -> void:
 
 ## The Caster of the seat that threw it: the second tap is his.
 func _hand() -> Caster:
-	var c: Variant = duel.casters[source.slot] if is_instance_valid(duel) and is_instance_valid(source) else null
+	var c: Variant = home.room.hand(source.slot) if home.room.stands() and is_instance_valid(source) else null
 	return c if is_instance_valid(c) else null
 
 

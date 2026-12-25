@@ -140,6 +140,7 @@ func _begin(start: Vector3) -> void:
 	projectiles = Spells.new()
 	projectiles.director = self
 	add_child(projectiles)
+	load("res://scripts/duel/pairs/unique_pairs.gd").enter(self)   # (the ordered pairs that own their whole spell)
 	yard.magister.creature_ray = projectiles.raycast
 	yard.hits.landed.connect(func(_ev: HitEvent, f: Fighter, _part: VoxelPart, _res: Dictionary) -> void:
 		if f == wizard.f and not finished:

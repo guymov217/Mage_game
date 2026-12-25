@@ -185,16 +185,15 @@ func test_the_veil_ends_with_the_man_and_with_the_round() -> void:
 
 ## Whose screen: the seat this machine plays, no other. (A networked duel has no unique pairs at all yet.)
 func test_only_the_blinded_player_sees_the_veil() -> void:
-	const Veil := preload("res://scripts/duel/pairs/veil.gd")
 	var m := await lab_match(IL)
 	await lane(m)
 	var c := await cast_pair(m, IL, "bolt", m.wizard(1).f.torso.global_position)
 	if t.check(c != null, "drawn"):
 		c._blind(m.wizard(1).f, 1.5, 4)
 		t.check(pairs_of(m).get_node_or_null("SnowVeil") == null, "his foe's blindness is not on this screen")
-		t.check(Veil.mine(m, m.wizard(0).f) and not Veil.mine(m, m.wizard(1).f), "seat 0 at seat 0's machine")
+		t.check(pairs_of(m).room.mine(m.wizard(0).f) and not pairs_of(m).room.mine(m.wizard(1).f), "seat 0 at seat 0's machine")
 		m.opts.local_slot = 1
-		t.check(Veil.mine(m, m.wizard(1).f) and not Veil.mine(m, m.wizard(0).f), "seat 1 at seat 1's")
+		t.check(pairs_of(m).room.mine(m.wizard(1).f) and not pairs_of(m).room.mine(m.wizard(0).f), "seat 1 at seat 1's")
 		m.opts.local_slot = 0
 	var court := m.court
 	court.get_node(Pairs.NAME).name = "Old"
