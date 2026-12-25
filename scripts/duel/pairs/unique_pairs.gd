@@ -88,9 +88,18 @@ func row_of(ev: CastEvent) -> Dictionary:
 	if row.is_empty() or s.form not in row.forms or s.backfire or s.quality != RecognitionResult.Quality.CLEAN \
 			or s.polarity != RecognitionResult.Polarity.NORMAL or s.power <= 0.0 or not is_finite(s.power) \
 			or ev.result == null or ev.result.echo or ev.has_meta(&"unique_pair") or not live() \
-			or not is_instance_valid(ev.caster) or not lab()._live(ev.caster.f) or not Wire.paid(duel, ev):
+			or not is_instance_valid(ev.caster) or not lab()._live(ev.caster.f) or not _paid(ev):
 		return {}
 	return row
+
+
+## The lab's own rule: only the player's seat casts its trials. `pairs_both_seats` (off unless a match asks for it) lets the rival's
+## paid drawing count too, so that what a pair does to the player himself can be tried.
+func _paid(ev: CastEvent) -> bool:
+	if Wire.paid(duel, ev):
+		return true
+	return duel.opts.get("pairs_both_seats", false) and ev.slot in [0, 1] and ev.caster == duel.wizard(ev.slot) \
+		and (duel.casters[ev.slot] as Caster).last_event == ev and ev.mana_before - ev.mana_after + ev.blood_debt > 0.0
 
 
 ## The Caster asks before it shows the common flash: an owned pair throws its own matter from the wand instead.
@@ -148,8 +157,9 @@ func play(id: String, at: Vector3, seed_: int) -> void:
 
 ## One cast's burning wood lights another's where they touch: a Wildfire that crosses a root cord climbs it.
 func _physics_process(dt: float) -> void:
-	if is_instance_valid(court.casting) and not court.casting.own_release.is_valid():
-		court.casting.own_release = own_release     # (the Caster exists only once the round is played)
+	for hand: Variant in duel.casters:
+		if is_instance_valid(hand) and not (hand as Caster).own_release.is_valid():
+			hand.own_release = own_release     # (a Caster exists only once the round is played)
 	_spread_in -= dt
 	if _spread_in > 0.0:
 		return

@@ -4,6 +4,7 @@ extends "res://tests/pair_kit.gd"
 const LANE_Z := 0.0                 # open floor beside whatever stands in the middle of an arena
 var GAP := 7.6 if OS.get_environment("GAP") == "" else float(OS.get_environment("GAP"))     # near enough to see a face
 var _side := 1.0
+var _drawing := false              # the rival stands and draws
 var _wide := false                  # the shot takes in what stands before him
 var close: Camera3D                 # the shot on the victim
 const SHOTS := {
@@ -28,10 +29,13 @@ const SHOTS := {
 		[["plus", "triangle"], "bolt", "gem", 1.8],
 		[["plus", "triangle"], "raise", "ahead", 3.0]]},
 	"snowblind": {"arena": "bell_market", "casts": [
-		[["triangle", "plus"], "bolt", "head", 2.6],
 		[["triangle", "plus"], "wall", "ahead", 1.0],
-		[["triangle", "plus"], "bolt", "head", 3.0, "close", "wide"],
+		[["triangle", "plus"], "bolt", "head", 2.6, "close", "wide"],
 		[["triangle", "plus"], "bolt", "head", 2.8]]},
+	"on_you": {"arena": "bell_market", "both": true, "casts": [     # (what a person sees on his own screen when the rival's pair hits him)
+		[["Y", "M"], "rival", "", 2.6], [["M", "Y"], "rival", "", 2.6], [["heart", "C"], "rival", "", 2.6], [["C", "heart"], "rival", "", 2.6],
+		[["plus", "triangle"], "rival", "", 2.6], [["triangle", "plus"], "rival", "", 2.6], [["horseshoe", "M"], "rival", "", 2.6],
+		[["three_arcs", "triangle"], "rival", "", 2.6]]},
 	"brand": {"arena": "bell_market", "casts": [
 		[["horseshoe", "M"], "bolt", "lead", 3.0, "close"],     # (first: the slug may set the flower bed alight, and the camera stands beside it)
 		[["horseshoe", "M"], "bolt", "lead", 2.8],
@@ -95,6 +99,9 @@ func _physics_process(_dt: float) -> void:
 	var foe := m.wizard(1)
 	if is_instance_valid(foe) and is_instance_valid(foe.f) and foe.f.alive:
 		# He paces across the lane and looks at whoever casts at him.
+		if _drawing:
+			m.inputs[1].move_axis = Vector2.ZERO
+			return
 		var z := foe.f.torso.global_position.z
 		if absf(z - LANE_Z) > 1.5:
 			pace = -signf(z - LANE_Z)
@@ -132,7 +139,7 @@ func _run() -> void:
 	var casts: Array = shot.casts
 	if OS.get_environment("CAST") != "":
 		casts = Array(OS.get_environment("CAST").split(",")).map(func(i): return shot.casts[int(i)])
-	m = await lab_match(casts[0][0], {"headless": false, "arena": String(shot.get("arena", "courtyard")) if OS.get_environment("ARENA") == "" else OS.get_environment("ARENA"), "round_s": 300.0, "final_test_at_s": 290.0})
+	m = await lab_match(casts[0][0], {"headless": false, "arena": String(shot.get("arena", "courtyard")) if OS.get_environment("ARENA") == "" else OS.get_environment("ARENA"), "pairs_both_seats": shot.get("both", false), "round_s": 300.0, "final_test_at_s": 290.0})
 	m.inputs[0].frame_clock = true
 	for at: Vector3 in shot.get("wood", []):
 		m.court.add_wood_screen(at, 0.5)
@@ -164,6 +171,18 @@ func _run() -> void:
 			m.court.caster.cam.current = true
 		m.casters[0].pool.mana = Tuning.f("mana.max")
 		var foe := m.wizard(1).f
+		if row[1] == "rival":
+			# He stands still to draw, and the player only looks at him: the picture is the player's own.
+			aim_at(m, foe.torso.global_position)
+			_drawing = true
+			var his: Variant = await rival_casts(m, row[0])
+			_drawing = false
+			check(his != null, "%s by the rival" % [row[0]])
+			_since = 0.0
+			_shot += 1
+			_due = Array(OS.get_environment("AT").split_floats(",")) if stills != "" else []
+			await Kit.steps(self, roundi(float(row[3]) * HZ))
+			continue
 		await _choose(row[0])
 		var before: Variant = pairs_of(m).last if pairs_of(m) != null else null
 		aim_at(m, _spot(String(row[2]), foe) if row[2] == "post" else foe.torso.global_position)

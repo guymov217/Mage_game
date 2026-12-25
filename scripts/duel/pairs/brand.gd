@@ -455,8 +455,9 @@ func _process(_dt: float) -> void:
 		var u := float(q.t) / 1.1
 		for i in 4:
 			var a := i * 1.7 + (q.at as Vector3).x * 9.0
-			var c := Color("dfe9ee") if q.steam else Color("4a4348").lerp(Color("857d80"), u)
-			out.append(VoxelShape.cube(q.at + Vector3(cos(a) * 0.12 * (1 + u), 0.15 + u * (0.7 + 0.14 * i), sin(a) * 0.12 * (1 + u)), (0.09 + 0.12 * u) * (1.0 - u * u), c, 0.05, 0.0))
+			# Lit matter (no emission: a trace of it would draw them unlit, as black holes): charcoal at the iron, warm grey above.
+			var c := Color("dfe9ee") if q.steam else Color("57504c").lerp(Color("a89c90"), minf(1.0, u + 0.12 * i))
+			out.append(VoxelShape.cube(q.at + Vector3(cos(a) * 0.12 * (1 + u), 0.15 + u * (0.7 + 0.14 * i), sin(a) * 0.12 * (1 + u)), 0.15 * (1.0 - 0.12 * i) * minf(1.0, u * 8.0) * (1.0 - u), c, 0.0))
 	for q in drops:
 		var u := float(q.t) / 0.7
 		out.append(VoxelShape.cube(q.at, 0.065 * (1.0 - 0.6 * u), forge(1.0 - u * 0.8, 0), 2.2 * (1.0 - u)))
@@ -512,21 +513,22 @@ func _draw_buried(out: Array) -> void:
 
 
 func _draw_hornet(out: Array) -> void:
-	var t := Transform3D(SolidPieces.basis_fwd(hornet.vel if (hornet.vel as Vector3).length() > 0.4 else flat_aim()), hornet.at)
+	var big := float(cfg.hornet_k)
+	var t := Transform3D(SolidPieces.basis_fwd(hornet.vel if (hornet.vel as Vector3).length() > 0.4 else flat_aim()) * Basis.from_scale(Vector3.ONE * big), hornet.at)
 	# Head, thorax, three-ringed belly and a white-hot sting; four iron wings that blur.
 	for i in 5:
 		var w: float = [0.17, 0.21, 0.23, 0.19, 0.12][i]
 		for k in 6:
 			var a := TAU * k / 6.0
-			out.append(VoxelShape.cube(t * Vector3(cos(a) * w * 0.6, sin(a) * w * 0.6, -0.26 + 0.14 * i), 0.13, forge(0.15 + 0.2 * i if i > 1 else 0.0, k + i), 0.3 * i, 1.0 if i < 2 else 0.0))
+			out.append(VoxelShape.cube(t * Vector3(cos(a) * w * 0.6, sin(a) * w * 0.6, -0.26 + 0.14 * i), 0.13 * big, forge(0.25 + 0.2 * i if i > 1 else 0.0, k + i), 0.42 * i, 1.0 if i < 2 else 0.0))
 	for j in 4:
-		out.append(VoxelShape.cube(t * Vector3(0, -0.03 * j, 0.42 + 0.07 * j), 0.085 - 0.014 * j, HOT[0], 2.6))
+		out.append(VoxelShape.cube(t * Vector3(0, -0.03 * j, 0.42 + 0.07 * j), (0.085 - 0.014 * j) * big, HOT[0], 2.6))
 	for s in [-1.0, 1.0]:
-		out.append(VoxelShape.cube(t * Vector3(s * 0.08, 0.06, -0.36), 0.075, HOT[1], 2.0))
+		out.append(VoxelShape.cube(t * Vector3(s * 0.08, 0.06, -0.36), 0.075 * big, HOT[1], 2.0))
 		for w in 2:
 			var beat := sin(age * 60.0 + w) * 0.5
 			for j in 5:
-				out.append(VoxelShape.cube(t * Vector3(s * (0.14 + 0.1 * j), 0.16 + beat * 0.07 * j, -0.05 + 0.2 * w), 0.09, IRON[(j + w) % 4], 0.1, 1.0, 1.0))
+				out.append(VoxelShape.cube(t * Vector3(s * (0.14 + 0.1 * j), 0.16 + beat * 0.07 * j, -0.05 + 0.2 * w), 0.09 * big, IRON[(j + w) % 4], 0.1, 1.0, 1.0))
 
 
 func _lamps() -> void:

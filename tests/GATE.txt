@@ -455,3 +455,4 @@ test_prism
 test_brand
 test_splinter
 test_pair_creatures
+test_pair_player

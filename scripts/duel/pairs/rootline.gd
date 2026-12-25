@@ -84,7 +84,7 @@ func _bit(p: SolidPieces.Piece, hit: Dictionary) -> void:
 		var host: Node3D = SolidPieces.breakable_of(hit.collider)
 		held = End.make(host if host != null else hit.collider as Node3D, at)
 	window = float(cord.second_end_s)
-	court.casting.set_meta(&"tether_tap", _tap)
+	_hand().set_meta(&"tether_tap", _tap)
 	note("bit", at)
 	if held.fighter != null:
 		_plant_below()
@@ -110,7 +110,7 @@ func _tap(stroke: Stroke, lock: Vector3) -> bool:
 	if StrokeFeatures.new(stroke).max_excursion >= Tuning.f("casting.echo_move_max_frac"):
 		return false   # (a new drawing, not a tap)
 	var from := source_tip()
-	var ray := PhysicsRayQueryParameters3D.create(from, lock + from.direction_to(lock) * 0.08, SolidPieces.mask(), court.caster.cam.own_rids())
+	var ray := PhysicsRayQueryParameters3D.create(from, lock + from.direction_to(lock) * 0.08, SolidPieces.mask(), duel.inputs[source.slot].cam.own_rids())
 	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
 	if hit.is_empty() or held.at().distance_to(hit.position) > float(cord.max_length_m):
 		return true
@@ -345,10 +345,17 @@ func _let_control() -> void:
 		_cc = 0
 
 
+## The Caster of the seat that threw it: the second tap is his.
+func _hand() -> Caster:
+	var c: Variant = duel.casters[source.slot] if is_instance_valid(duel) and is_instance_valid(source) else null
+	return c if is_instance_valid(c) else null
+
+
 func _shut() -> void:
 	window = 0.0
-	if court.casting.has_meta(&"tether_tap") and court.casting.get_meta(&"tether_tap") == _tap:
-		court.casting.remove_meta(&"tether_tap")
+	var hand := _hand()
+	if hand != null and hand.has_meta(&"tether_tap") and hand.get_meta(&"tether_tap") == _tap:
+		hand.remove_meta(&"tether_tap")
 
 
 func _exit_tree() -> void:

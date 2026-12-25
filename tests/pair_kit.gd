@@ -115,3 +115,39 @@ func until(n: int, done_fn: Callable) -> bool:
 			return true
 		await Kit.steps(self, 1)
 	return bool(done_fn.call())
+
+
+## The rival draws, charges and fires at the player (a match with `pairs_both_seats`).
+func rival_casts(m: DuelMatch, symbols: Array, form := "bolt") -> Node:
+	var ci: CasterInput = m.inputs[1]
+	var me := m.wizard(0).f
+	m.casters[1].pool.mana = Tuning.f("mana.max")
+	m.casters[1].symbols = symbols.duplicate()     # (his book holds this pair's two symbols, as the player's desk gives the player)
+	for gate: StringName in [&"mark_gate", &"tether_gate"]:     # (the lab opens the designed endings on the player's Caster only)
+		if m.casters[0].has_meta(gate) and not m.casters[1].has_meta(gate):
+			m.casters[1].set_meta(gate, m.casters[0].get_meta(gate))
+	aim_at(m, me.torso.global_position, 1)
+	var st := pair_stroke(m, symbols, form)
+	ci.press(ci.wand_hand())
+	var i := 1
+	var fr := 0
+	while true:     # (the timing of the kit's own `draw`, with the rival's pen)
+		fr += 1
+		while i < st.size() and st.times[i] <= float(fr) / HZ:
+			ci.look(st.points[i] - st.points[i - 1])
+			i += 1
+		await frames(1)
+		if float(fr) / HZ >= maxf(st.released_at, st.times[-1]) and i >= st.size():
+			break
+	ci.unpress(ci.wand_hand())
+	await frames(1)
+	if not ci.charged():
+		print("the rival's ", symbols, " did not charge")
+		return null
+	await Kit.steps(self, 6)
+	aim_at(m, me.torso.global_position + me.torso.linear_velocity.slide(UP) * 0.3, 1)
+	ci.press(ci.wand_hand())
+	await frames(2)
+	ci.unpress(ci.wand_hand())
+	await Kit.steps(self, 2)
+	return pairs_of(m).last if pairs_of(m) != null else null

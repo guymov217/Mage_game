@@ -103,6 +103,107 @@ func test_blindness_grows_with_the_ice_around_him() -> void:
 	await Kit.close(self, m)
 
 
+## The light comes from the ice, but it is a flash and no ray: a fan of slivers to where his eyes were, and gone.
+func test_the_returned_flash_is_a_short_fan_of_slivers() -> void:
+	var m := await lab_match(IL)
+	await lane(m)
+	var f := m.wizard(1).f
+	var c := await cast_pair(m, IL, "wall", f.torso.global_position)
+	var most := 0
+	var from := {}
+	var steps := 0
+	if t.check(c != null and await until(4 * HZ, func(): return c.flashes.any(func(x): return x.kind == "sliver")), "the ice sends the flash back"):
+		var first: Dictionary = c.flashes.filter(func(x): return x.kind == "sliver")[0]
+		var to: Vector3 = first.to
+		var moved := false
+		while first in c.flashes and steps < HZ:
+			var now: Array = c.flashes.filter(func(x): return x.kind == "sliver")
+			most = maxi(most, now.size())
+			for x: Dictionary in now:
+				from[x.at] = true
+			moved = moved or (first.to as Vector3) != to
+			steps += 1
+			await get_tree().physics_frame
+		t.check(most >= 4 and most <= 6 and from.size() == most, "4 to 6 slivers, each from its own facet: %d from %d" % [most, from.size()])
+		t.check(steps <= roundi(0.25 * HZ), "all gone in a quarter of a second: %d steps" % steps)
+		t.check(not moved, "it does not follow his head")
+	await Kit.close(self, m)
+
+
+## A person at the screen: one soft rise and one fall, never opaque, never twice at once.
+func test_a_blinded_player_sees_a_soft_veil() -> void:
+	var m := await lab_match(IL)
+	await lane(m)
+	var me := m.wizard(0).f
+	var c := await cast_pair(m, IL, "bolt", m.wizard(1).f.torso.global_position)
+	if t.check(c != null, "drawn"):
+		c._blind(me, 2.1, 9)
+		var veil: Node = pairs_of(m).get_node_or_null("SnowVeil")
+		if t.check(veil != null, "the player's own view is veiled"):
+			var top := 0.0
+			var turns := 0
+			var last := 0.0
+			var rising := true
+			for i in 211:
+				var now: float = veil.level(i * 0.01)
+				top = maxf(top, now)
+				if (now < last - 0.0001) == rising and absf(now - last) > 0.0001:
+					rising = not rising
+					turns += 1
+				last = now
+			t.check(top <= 0.6 and top > 0.3, "it dims the middle of the view and never hides it: %.2f" % top)
+			t.eq(turns, 1, "it rises once and falls once")
+			t.check(last < 0.01, "and is gone when he can see")
+			t.check(float(veil.cfg.veil_clear_from) < 0.6 and float(veil.cfg.veil_calm_top) < float(veil.cfg.veil_top), "clear edges, and thinner with reduced motion")
+			c._blind(me, 2.1, 9)
+			t.eq(pairs_of(m).find_children("SnowVeil*", "MeshInstance3D", false, false).size(), 1, "a second flash does not lie on the first")
+			t.check(await until(3 * HZ, func(): return not is_instance_valid(veil)), "the veil is taken away")
+	await Kit.close(self, m)
+
+
+func test_the_veil_ends_with_the_man_and_with_the_round() -> void:
+	const Veil := preload("res://scripts/duel/pairs/veil.gd")
+	for how: String in ["death", "round end"]:
+		var m := await lab_match(IL)
+		await lane(m)
+		var me := m.wizard(0).f
+		var c := await cast_pair(m, IL, "bolt", m.wizard(1).f.torso.global_position)
+		if t.check(c != null, "drawn"):
+			c._blind(me, 2.1, 9)
+			await Kit.steps(self, 20)
+			var veil: Node = pairs_of(m).get_node_or_null("SnowVeil")
+			t.check(veil != null and veil.visible, "%s: veiled" % how)
+			(me if how == "death" else m.wizard(1).f).die("test")
+			t.check(await until(HZ if how == "round end" else 3, func(): return not is_instance_valid(veil) or m.phase == "fight" and not veil.visible), "%s: it ends at once" % how)
+			var round_was: int = m.round_i
+			if await until(20 * HZ, func(): return m.round_i != round_was and m.phase == "fight"):
+				t.check(get_tree().root.find_children("SnowVeil*", "MeshInstance3D", true, false).is_empty(), "the next round starts with clear eyes")
+			else:
+				t.check(false, "the next round came")
+		await Kit.close(self, m)
+
+
+## Whose screen: the seat this machine plays, no other. (A networked duel has no unique pairs at all yet.)
+func test_only_the_blinded_player_sees_the_veil() -> void:
+	const Veil := preload("res://scripts/duel/pairs/veil.gd")
+	var m := await lab_match(IL)
+	await lane(m)
+	var c := await cast_pair(m, IL, "bolt", m.wizard(1).f.torso.global_position)
+	if t.check(c != null, "drawn"):
+		c._blind(m.wizard(1).f, 1.5, 4)
+		t.check(pairs_of(m).get_node_or_null("SnowVeil") == null, "his foe's blindness is not on this screen")
+		t.check(Veil.mine(m, m.wizard(0).f) and not Veil.mine(m, m.wizard(1).f), "seat 0 at seat 0's machine")
+		m.opts.local_slot = 1
+		t.check(Veil.mine(m, m.wizard(1).f) and not Veil.mine(m, m.wizard(0).f), "seat 1 at seat 1's")
+		m.opts.local_slot = 0
+	var court := m.court
+	court.get_node(Pairs.NAME).name = "Old"
+	m.networked = true
+	t.check(Pairs.attach(court) == null, "no unique pair in a networked duel")
+	m.networked = false
+	await Kit.close(self, m)
+
+
 func test_a_blind_bot_sees_nobody() -> void:
 	var m := await lab_match(IL)
 	var f := m.wizard(1).f

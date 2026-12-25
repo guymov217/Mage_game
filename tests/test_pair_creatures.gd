@@ -14,7 +14,8 @@ func _beast(m: DuelMatch, cid: String, at: Vector3) -> Creature:
 
 
 func test_a_beast_answers_every_attacking_pair() -> void:
-	for row: Array in [[["Y", "M"], "gripped"], [["plus", "triangle"], "locked"], [["triangle", "plus"], "blinded"], [["M", "Y"], ""]]:
+	for row: Array in [[["Y", "M"], "gripped"], [["plus", "triangle"], "locked"], [["triangle", "plus"], "blinded"], [["M", "Y"], ""],
+			[["heart", "C"], "held"], [["C", "heart"], "gripped"], [["horseshoe", "M"], "lodged"], [["three_arcs", "triangle"], ""]]:
 		var m := await lab_match(row[0])
 		await lane(m)
 		m.wizard(1).f.teleport(Vector3(5.0, 0.0, -4.0), true)

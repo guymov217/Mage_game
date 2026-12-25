@@ -4,6 +4,7 @@ extends "res://scripts/duel/pairs/pair_cast.gd"
 ## does not help: the light comes from the ice, not from the caster. On bare stone it is over almost at once.
 ## Each cast leaves a sheet of frost, so the second one is worse. Fire melts the ice, shadow dulls the flash, the Ward stops the shard.
 const Ice := preload("res://scripts/duel/pairs/crystal.gd")
+const Veil := preload("res://scripts/duel/pairs/veil.gd")
 var shards: Array = []
 var sheets: Array = []               # frost left on the floor: {at, r, t, life, melt}
 var flashes: Array = []              # {at, to, t, wait, kind}
@@ -147,8 +148,18 @@ func _flash(at: Vector3, r: float, base_s: float, known := []) -> void:
 		if blocked.has(f.get_instance_id()):
 			continue
 		var mirrors: Array = known if not known.is_empty() else Ice.mirrors(home, eyes, float(cfg.radius_m), int(cfg.mirrors_max))
+		# A flash, not a ray: a fan of slivers from different facets, all together and gone at once.
+		var fan: int = clampi(mirrors.size(), int(cfg.slivers_min), int(cfg.slivers_max)) if not mirrors.is_empty() else 0
+		for i in fan:
+			# (from one end of the ice to the other, high and low by turns, so that they meet at him from different sides)
+			var facet: Vector3 = mirrors[roundi(lerpf(0.0, mirrors.size() - 1.0, float(i) / (fan - 1)))]
+			var foot := ground(facet + UP * 0.2, 2.5)
+			var low := foot.is_finite() and facet.y - foot.y < 0.4
+			facet += UP * float(cfg.facet_m) * (0.25 * (i % 3) if low else [1.0, -1.4, 0.3, -0.6, 0.9, -1.1][i % 6])
+			if i >= mirrors.size() or low:
+				facet += Vector3(cos(i * 2.4), 0.0, sin(i * 2.4)) * float(cfg.facet_m)
+			flashes.append({"at": facet, "to": eyes, "t": 0.0, "wait": 0.0, "kind": "sliver", "n": i})
 		for i in mirrors.size():
-			flashes.append({"at": mirrors[i], "to": eyes, "t": 0.0, "wait": 0.05 + float(cfg.mirror_gap_s) * i, "kind": "mirror", "f": f})
 			home.play("snow_glint", mirrors[i], cast_id + i)
 		var secs := base_s * minf(float(cfg.max_mult), 1.0 + float(cfg.per_mirror) * mirrors.size())
 		_blind(f, secs, mirrors.size())
@@ -163,6 +174,8 @@ func _blind(f: Fighter, secs: float, count: int) -> void:
 		note("immune")
 		return
 	home.blind(f, secs)
+	if Veil.mine(duel, f):
+		Veil.over(home, duel, f, cfg, secs, is_instance_valid(court.hud) and court.hud.reduce_motion)
 	masks.append({"f": f, "until": age + secs, "t0": age, "span": secs})
 	note("blinded", {"secs": secs, "mirrors": count})
 	# He throws his head back and loses a step: a light shove, no wound.
@@ -207,9 +220,7 @@ func step(dt: float) -> void:
 		x.wait = float(x.wait) - dt
 		if float(x.wait) <= 0.0:
 			x.t = float(x.t) + dt
-		if x.has("f") and is_instance_valid(x.f):
-			x.to = _eyes(x.f)     # (it is his eyes it goes to, wherever he throws his head)
-	flashes = flashes.filter(func(x): return float(x.t) < maxf(0.5, float(cfg.mirror_hold_s) + float(cfg.mirror_fade_s)))
+	flashes = flashes.filter(func(x): return float(x.t) < (float(cfg.sliver_s) if x.kind == "sliver" else 0.36))
 	for list in [sheets, walls]:
 		for s: Dictionary in list:
 			s.t = float(s.t) + dt
@@ -365,15 +376,7 @@ func _process(_dt: float) -> void:
 				for j in 3:
 					out.append(VoxelShape.cube(x.at + d * (0.25 + t * 5.0 + 0.13 * j), (0.12 - 0.025 * j) * k, Ice.GOLD if j == 0 else Ice.ICE[2], 2.6 * k))
 		else:
-			# Every piece of ice sends the flash on to his eyes: its ray stands long enough to be counted, then burns away.
-			var held := float(cfg.mirror_hold_s)
-			var k := 1.0 if t < held else 0.52 * maxf(0.0, 1.0 - (t - held) / float(cfg.mirror_fade_s))
-			Ice.star(out, x.at + UP * 0.08, 0.75, k, 0.8)
-			var run := clampf(t / 0.07, 0.0, 1.0)
-			var wide := float(cfg.mirror_wide_m)
-			if eye != null:
-				wide *= clampf(eye.global_position.distance_to(x.at) / float(cfg.mirror_near_m), 1.0, float(cfg.mirror_far_k))
-			Ice.bar(out, x.at, (x.at as Vector3).lerp(x.to, run), wide, Ice.ICE[0], k, age)
+			_sliver_cubes(out, x, eye)
 	for m: Dictionary in masks:
 		_mask_cubes(out, m)
 	if hold_t >= 0.0 and has_meta(&"glare"):
@@ -443,7 +446,32 @@ func _slab_cubes(out: Array, w: Dictionary) -> void:
 	out.append(VoxelShape.cube(w.at + UP * float(w.tall) * grow, 0.11, Ice.CORE, 0.5 + 2.0 * float(w.lit), 1.0, 1.0))
 
 
-## A crust of white light over his eyes and brow, spitting sparks until he can see again.
+## One broken sliver of the flash: it leaps from its facet to the place his eyes were, and dies from the facet on.
+func _sliver_cubes(out: Array, x: Dictionary, eye: Camera3D) -> void:
+	var u := float(x.t) / float(cfg.sliver_s)
+	var at: Vector3 = x.at
+	var far := _far(eye, at)
+	Ice.star(out, at, float(cfg.facet_star_m) * far, 1.0 - u, 0.8 + int(x.n))
+	var run := at.distance_to(x.to)
+	var size := float(cfg.sliver_m) * far
+	var n := int(run / size)
+	var head := clampf(u / 0.3, 0.0, 1.0)
+	var tail := clampf((u - 0.35) / 0.65, 0.0, 1.0)
+	for i in n:
+		var w := float(i) / maxf(1.0, n)
+		# (broken: three blocks of light, then a gap, another place in every sliver)
+		if w > head or w < tail or (i + int(x.n) * 2) % 5 >= 3:
+			continue
+		out.append(VoxelShape.cube(at.lerp(x.to, w), size * lerpf(1.15, 0.6, w), Color.WHITE.lerp(Ice.ICE[2], w), lerpf(3.0, 1.2, w)))
+
+
+## Small things are drawn a little larger far away, so that the player still reads them across the yard.
+func _far(eye: Camera3D, at: Vector3) -> float:
+	return clampf(eye.global_position.distance_to(at) / float(cfg.far_from_m), 1.0, float(cfg.far_k)) if eye != null else 1.0
+
+
+## On him: at the moment it lands, a great star and one halo. Then a mask of rime over his eyes with a small still star in it, as long as
+## he is blind. Nothing in it flickers.
 func _mask_cubes(out: Array, m: Dictionary) -> void:
 	var f: Fighter = m.f
 	if not is_instance_valid(f.head) and not is_instance_valid(f.torso):
@@ -451,24 +479,28 @@ func _mask_cubes(out: Array, m: Dictionary) -> void:
 	var head: VoxelPart = f.head if is_instance_valid(f.head) else f.torso
 	var t := head.global_transform.orthonormalized()
 	var h: Vector3 = head.half_ext
-	var left := clampf((float(m.until) - age) / float(m.span), 0.0, 1.0)
-	var k := minf(1.0, (age - float(m.t0)) * 12.0) * (0.35 + 0.65 * left)
-	var r := maxf(h.x, h.z) + 0.035
-	for i in 26:
-		var a := TAU * i / 26.0
-		var y := h.y * (0.18 + 0.16 * sin(i * 2.7))
-		out.append(VoxelShape.cube(t * Vector3(cos(a) * r, y, sin(a) * r), 0.095 * k, Ice.CORE if i % 3 else Ice.ICE[0], 1.7 + 0.8 * sin(age * 21.0 + i)))
-	# What he sees, seen from outside: a burst of straight white needles that will not leave his eyes.
-	for i in 9:
-		var a := TAU * i / 9.0 + age * 0.7
-		var d := (t.basis * Vector3(cos(a), 0.25 * sin(i * 2.0), sin(a))).normalized()
-		var long := (0.26 + 0.20 * absf(sin(age * 9.0 + i * 1.7))) * k
-		for j in 4:
-			out.append(VoxelShape.cube(head.global_position + UP * h.y * 0.2 + d * (r + long * (j + 1) / 4.0), (0.10 - 0.018 * j) * k, Ice.GOLD if j < 2 else Ice.ICE[2], 2.0))
-	for i in 9:
-		var u := fposmod(age * 1.3 + i * 0.111, 1.0)
-		var a := i * 2.4 + age
-		out.append(VoxelShape.cube(head.global_position + Vector3(cos(a), 0.4 + u, sin(a)) * (r + u * 0.28), 0.075 * (1.0 - u) * k, Ice.GOLD, 2.0 * (1.0 - u)))
+	var on := age - float(m.t0)
+	var k := minf(1.0, on * 16.0) * clampf((float(m.until) - age) / 0.25, 0.0, 1.0)
+	var far := _far(get_viewport().get_camera_3d(), head.global_position)
+	var cell := 0.072 * far
+	var front := t * Vector3(0, h.y * 0.12, h.z + 0.05 * far)
+	for c in range(-5, 6):
+		var a := c * 0.27
+		var drop := 1 + absi(c * 3 + 1) % 3     # (icicles of different length along the lower edge)
+		for y in range(-drop, 3):
+			var r := Vector3(sin(a) * (h.x + 0.05 * far), h.y * 0.12 + y * cell * 0.92, cos(a) * (h.z + 0.05 * far))
+			out.append(VoxelShape.cube(t * r, cell * (1.0 if y > -drop else 0.7) * k, Ice.CORE if (c + y) % 3 else Ice.ICE[2], 0.75, 1.0, 1.0))
+	for i in 14:     # frost right round the head, so that it reads from the side and from behind
+		var a := TAU * i / 14.0
+		out.append(VoxelShape.cube(t * Vector3(sin(a) * (h.x + 0.04), h.y * 0.42, cos(a) * (h.z + 0.04)), cell * 0.9 * k, Ice.ICE[2], 0.6, 1.0, 1.0))
+	var land := clampf(1.0 - on / float(cfg.land_s), 0.0, 1.0)
+	Ice.star(out, front, (float(cfg.eye_star_m) + float(cfg.land_star_m) * land) * far, k, 0.0)
+	if land > 0.0:
+		var r := float(cfg.halo_m) * far * (1.0 - 0.45 * land)
+		var side := t.basis.x
+		for i in 20:
+			var a := TAU * i / 20.0
+			out.append(VoxelShape.cube(front + (side * cos(a) + t.basis.y * sin(a)) * r, 0.10 * far * land, Color.WHITE, 2.6 * land))
 
 
 func _armour_cubes(out: Array) -> void:
