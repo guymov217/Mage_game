@@ -119,7 +119,8 @@ func test_a_sweep_finds_the_first_cell_of_the_bent_body() -> void:
 		var frames := a._frames()
 		var spots := []
 		for k: Vector3i in a.visual.cells:
-			if (a.visual._parts[a.visual._ids[a.visual._slots[k]]] as Node3D).visible:
+			# (A spell goes between floating specks.)
+			if (a.visual._parts[a.visual._ids[a.visual._slots[k]]] as Node3D).visible and not a._section(k) in Trace.AIRY:
 				spots.append([k,a.cell_world(k,frames)])
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 7

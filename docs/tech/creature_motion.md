@@ -41,3 +41,17 @@ Never from single stills: that is how a whale made of one block was approved.
 - `test_creature_bones`: every skeleton at rest is its own model, bends without a tear, and is struck where it is seen.
 - `creature_cost` (probe): what the motion costs a step. The hit boxes take turns (`boxes_a_step`, 20 for a whole creature), because the engine
   rebuilds the shape of the whole body for each box that moves: all of them at once cost 2 to 7 ms on a busy machine.
+
+## Breaking and cutting
+
+- A blow takes little: only the heart of its crater goes (`break_share` in `body.json`), the whole crater counts as wear
+  (`last_wear`, `part_left`). Ask those, never how many cells are gone.
+- What no longer holds to the body's base falls whole (`drop_cut`): the biggest lump is the base, or the one named in
+  `Creature.BASE` (the lecturer, not his blackboard). It repeats until all that is left holds.
+- What floats is noted before the first blow (`note_floating`). A leaf that nearly touches its twig falls with the twig. A drop
+  or a rune in the open air falls when the flesh nearest to it is cut off. Of a floating thing that is itself cut, one piece hangs on.
+- A fallen half has boxes fitted to its form (`_fit`), so that it lies on its own flesh.
+- Anything drawn on a creature stands on its flesh: `flesh_at(p)`, `flesh_frame(p)`, `visual.on_part(part, p)`,
+  `visual.carry(node, part, spot)`.
+- Film a cut before saying that it works: `CUT=<share>[,axis] ONLY=<encounter> ... --probe creature_stage`, six blows and a
+  cut through the body. Look for things left in the air. `test_break_off` holds the numbers.

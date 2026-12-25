@@ -833,12 +833,43 @@ func _release(part: Core, voxels: Array, axis: Vector3, kg: float, whole := fals
 		piece.set_meta("cells_m3", voxels.size() * pow(part.vf * part.part_scale, 3.0))
 		piece.mass = maxf(0.001, kg)
 		if whole:
+			_fit(piece, voxels)
 			piece.set_meta("cut_off", voxels.size())
 			piece.linear_velocity = part.velocity_at(piece.global_position) + axis * 0.7
 			piece.angular_velocity = Vector3.UP.cross(axis) * 0.9
 			get_tree().create_timer(float(_body.whole_piece_s), false, true).timeout.connect(func():
 				if is_instance_valid(piece):
 					piece.queue_free())
+
+
+## A great piece lies on its own flesh, not on the corners of the box round it: a box for each third of it, each way.
+func _fit(piece: Chunk, voxels: Array) -> void:
+	var into := piece.global_transform.affine_inverse()
+	var shape: CollisionShape3D = null
+	for n in piece.get_children():
+		if n is CollisionShape3D:
+			shape = n
+	if shape == null or voxels.size() < 60:
+		return
+	var whole := AABB(shape.position - piece.half, piece.half * 2.0)
+	var steps := Vector3.ONE
+	for i in 3:
+		steps[i] = clampf(ceilf(whole.size[i] / (whole.size[whole.size.max_axis_index()] / 4.0)), 1.0, 4.0)
+	var rough := {}
+	for v in voxels:
+		var p: Vector3 = into * (v.p as Vector3)
+		var at := Vector3i(((p - whole.position) / whole.size * steps).clamp(Vector3.ZERO, steps - Vector3.ONE * 0.01))
+		rough[at] = (rough[at] as AABB).expand(p) if rough.has(at) else AABB(p, Vector3.ZERO)
+	var unit: float = visual.voxel_m
+	shape.free()
+	for at: Vector3i in rough:
+		var box := BoxShape3D.new()
+		var room := (rough[at] as AABB).grow(unit * 0.5)
+		box.size = room.size
+		var part := CollisionShape3D.new()
+		part.shape = box
+		part.position = room.get_center()
+		piece.add_child(part)
 
 
 func erase_cells(keys: Array, scatter: bool = false, axis := Vector3.DOWN, school := "", whole := false) -> int:
@@ -1008,6 +1039,7 @@ func _separate(part: Core, axis: Vector3, school: String) -> void:
 				leaning.erase(loose)
 				for idx: int in loose:
 					adrift.erase(part.grid_key(idx))
+	_let_float(part, pieces, adrift)
 	for loose in pieces:
 		var lump := []
 		var attached := false
@@ -1030,6 +1062,49 @@ func _separate(part: Core, axis: Vector3, school: String) -> void:
 	if part.alive_count * 2 > int(_counts[part.primary]) or _holds_quest(part):
 		return
 	_part_off(_cells_of(part), axis, school)
+
+
+## A drop that floats by itself belongs to the flesh it floats by: where that has just been cut off, it falls too.
+func _let_float(part: Core, pieces: Array, adrift: Dictionary) -> void:
+	if adrift.size() < 200:
+		return
+	var small := []
+	var floating := {}
+	for loose in pieces:
+		if int(part.anchor_cells.get(loose[0], 0)) > 0 and loose.size() * 40 < _whole_cells and not adrift.has(part.grid_key(loose[0])):
+			small.append(loose)
+			for idx: int in loose:
+				floating[idx] = true
+	if small.is_empty():
+		return
+	# (Some fifteen hundred cells of each side are enough to tell which is nearer.)
+	var gone := PackedVector3Array()
+	var keys := adrift.keys()
+	for n in range(0, keys.size(), maxi(1, keys.size() / 1500)):
+		gone.append(Vector3(keys[n]))
+	var stays := PackedVector3Array()
+	var step := maxi(1, part.alive_count / 1500)
+	var seen := 0
+	for idx in part.alive.size():
+		if not part.alive[idx] or floating.has(idx):
+			continue
+		seen += 1
+		if seen % step == 0:
+			var k := part.grid_key(idx)
+			if not adrift.has(k):
+				stays.append(Vector3(k))
+	for loose in small:
+		var p := Vector3(part.grid_key(loose[loose.size() / 2]))
+		if _gap(gone, p) < _gap(stays, p):
+			for idx: int in loose:
+				adrift[part.grid_key(idx)] = true
+
+
+static func _gap(points: PackedVector3Array, p: Vector3) -> float:
+	var least := INF
+	for q in points:
+		least = minf(least, q.distance_squared_to(p))
+	return least
 
 
 ## What floats of a body before it is first struck: every cell of it, with the number of its piece; below 0 if that does not hang in

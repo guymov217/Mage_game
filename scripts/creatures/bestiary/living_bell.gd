@@ -145,7 +145,11 @@ func hit(_a: Creature, school: String, _form: String, _power: float, _at: Vector
 	var pair := [school, payload]
 	var part := c.last_part
 	# (the clapper ball hangs inside the mouth: only a spell that reaches it is on the clapper, never one on the shell around it)
-	var on_clapper := part == "clapper" or c.part_at(_at) == "clapper"
+	# (the blow has already taken the bronze it struck: what is nearest now may be the clapper far behind it, so it has to touch)
+	var on_clapper := part == "clapper"
+	if not on_clapper and c.part_at(_at) == "clapper":
+		var gap := c.torso.to_global(c.visual.posed_point(c._nearest(_at,"clapper"))).distance_to(_at)
+		on_clapper = gap < 0.07
 	if on_clapper and c.age < float(c.memory.get("clapper_frozen_until", -1.0)) and not "ice" in pair:
 		_die("clapper_shattered")
 		return
