@@ -15,6 +15,7 @@ func _open(hard := false, lanes := false) -> CreatureDirector:
 		d.challenge.stop() # isolate forced timings in the direct mechanics check
 	for i in 3:
 		await get_tree().physics_frame
+	d.active[0].memory.plain = true   # (its body and its two old breaks; the parts of the story fight: test_boss_acts.gd)
 	return d
 
 
@@ -23,6 +24,15 @@ func _close(d: CreatureDirector) -> void:
 	await get_tree().process_frame
 	await get_tree().physics_frame
 	Physique.forced = ""
+
+
+## The open eye stands in a wall of hail: he answers it from the calm under it (docs/bestiary/living_bosses.md).
+func _into_the_eye(d: CreatureDirector, a: Creature) -> void:
+	var wall: Dictionary = preload("res://scripts/creatures/boss_ground.gd").of(a).find("hail_wall")
+	if a.memory.stage == 2:
+		return   # (two cells on Master keep no eye)
+	if t.check(not wall.is_empty(),"hail falls round the open eye"):
+		d.wizard.f.teleport(Vector3(wall.at.x-1.3,d.player().y,wall.at.z))
 
 
 func _hit(a: Creature, school: String, n: int, payload := "") -> void:
@@ -95,7 +105,7 @@ func test_hail_returns_solid_matter() -> void:
 func _steam(d: CreatureDirector, a: Creature, hold := false) -> bool:
 	var cam := d.yard.magister
 	var pen := d.yard.caster
-	var target := a.pos()
+	var target := a.part_target("vortex") if a.active_part("vortex") else a.pos()     # (its flesh, where the bend has it)
 	for i in 5:
 		var way := cam.global_position.direction_to(target)
 		cam.yaw = atan2(way.x, way.z)
@@ -116,6 +126,13 @@ func _steam(d: CreatureDirector, a: Creature, hold := false) -> bool:
 	pen.release()
 	if hold:
 		return d.yard.caster.charged()
+	# Draw, then aim: the cloud has drifted and boiled on while he drew.
+	target = a.part_target("vortex") if a.active_part("vortex") else a.pos()
+	for i in 5:
+		var way := cam.global_position.direction_to(target)
+		cam.yaw = atan2(way.x, way.z)
+		cam.pitch = clampf(asin(way.y),deg_to_rad(Tuning.f("camera.pitch_min_deg")),deg_to_rad(Tuning.f("camera.pitch_max_deg")))
+		cam.place(0.0)
 	if not t.check(d.caster.fire(), "the two glyphs charge an aimed shot"):
 		return false
 	var s: SpellSpec = d.caster.events.back().spec
@@ -127,15 +144,18 @@ func _run(hard: bool, goal: int) -> void:
 	var d := await _open(hard, true)
 	for count in goal:
 		d.guard_button = MOUSE_BUTTON_RIGHT
-		for i in 1100:
+		for i in 1900:
 			await get_tree().physics_frame
 			if d.finished or d.active[0].memory.hungry:
 				break
-		if not t.check(not d.finished and d.active[0].memory.hungry, "opening %d" % (count + 1)):
+		if not t.check(not d.finished and d.active[0].memory.hungry, "opening %d (over %s, blood %d)" % [count + 1,d.finished,d.wizard.f.blood]):
 			break
 		d.guard_button = 0
 		await get_tree().physics_frame
 		var a := d.active[0]
+		_into_the_eye(d,a)
+		for i in 24:
+			await get_tree().physics_frame
 		if not await _steam(d,a):
 			break
 		for i in 128:
@@ -143,7 +163,7 @@ func _run(hard: bool, goal: int) -> void:
 			if d.finished or (not d.active.is_empty() and d.active[0].memory.breaks > count):
 				break
 		if count + 1 == goal:
-			t.check(d.finished and d.victory, "only the final break ends the fight")
+			t.check(d.finished and d.victory, "only the final break ends the fight (breaks %d of %d, struck %s, hungry %s, spell %d)" % [a.memory.breaks,goal,a.last_part,a.memory.hungry,a.last_spell_id])
 		elif not t.check(not d.finished and d.active[0].memory.breaks == count + 1, "one aimed steam bolt solves one phase %d" % (count + 1)):
 			break
 		elif count == 0:
@@ -160,6 +180,8 @@ func test_downdraft_and_shared_meal() -> void:
 	a.age = float(m.fast_s) + 0.1
 	Storm.tick(a,0.0)
 	t.check(m.hungry and is_equal_approx(m.cool_until - a.age,4.0),"one interval on Master")
+	_into_the_eye(d,a)
+	await get_tree().physics_frame
 	_hit(a,"fire",10,"water")
 	t.check(m.stage == 1 and m.breaks == 1, "reverse order works")
 	d.wizard.f.teleport(a.pos() + Vector3.LEFT * 4.2)
@@ -172,6 +194,8 @@ func test_downdraft_and_shared_meal() -> void:
 	t.check(d.has_effect("storm_wet"), "the committed column wets a wizard standing inside")
 	a.age = float(m.fed) + float(m.fast_s) + 0.01
 	Storm.tick(a,0.0)
+	_into_the_eye(d,a)
+	await get_tree().physics_frame
 	_hit(a,"water",11,"fire")
 	if t.eq(d.active.size(),2,"two cells"):
 		var twin := d.active[1]
@@ -256,3 +280,14 @@ func test_chapter_through_the_wand() -> void:
 
 func test_master_through_the_wand() -> void:
 	await _run(true,4)
+
+
+## Thrown down, his wand lies on the stone: a bolt that rises from there flies, and one aimed into the stone lands in it.
+func test_a_bolt_rises_from_a_wand_on_the_floor() -> void:
+	var d := await _open()
+	var tip := Vector3(-3.0,0.06,2.0)
+	for up in [true,false]:
+		var way := Vector3(0.3,1.0 if up else -1.0,0.2).normalized()*17.0
+		var from: Vector3 = d.projectiles._clear(tip,way,0.15)
+		t.eq(d.projectiles._sweep(from,way/120.0,0.15,[],false).is_empty(),up,"rising %s" % up)
+	await _close(d)

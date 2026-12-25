@@ -1,5 +1,6 @@
 """Build GLB meshes, MagicaVoxel source and the in-game model catalog. Python 3.10+."""
 import json, sys, struct, re, importlib, base64, zlib
+from bones import SKELETONS, bake
 from collections import defaultdict
 from pathlib import Path
 from math import prod
@@ -68,7 +69,23 @@ def quads(cells):
                         verts.append(p)
                     yield col,n,(verts if sign>0 else verts[::-1])
 
-def glb(m,limits):
+def skinned_quads(cells,layers):
+    """One face per exposed cell side, never joined, so a bend runs through every row of cells. A side between two layers is
+    closed on both: what moves apart shows its inside, never a hole."""
+    for p,col in cells.items():
+        for axis in range(3):
+            u,v=(axis+1)%3,(axis+2)%3
+            for sign in (1,-1):
+                q=list(p); q[axis]+=sign; q=tuple(q)
+                if q in cells and layers[q]==layers[p]: continue
+                n=[0,0,0]; n[axis]=sign
+                verts=[]
+                for s,t in ((0,0),(1,0),(1,1),(0,1)):
+                    w=[0,0,0]; w[axis]=p[axis]+.5*sign; w[u]=p[u]+s-.5; w[v]=p[v]+t-.5
+                    verts.append(w)
+                yield col,n,(verts if sign>0 else verts[::-1]),layers[p]
+
+def glb(m,limits,layers=None):
     doc={'asset':{'version':'2.0','generator':'Ordan voxel mesh builder'},'scene':0,'scenes':[{'nodes':[0]}],
          'nodes':[{'name':m.name,'children':[]}],'meshes':[],'materials':[],'accessors':[],'bufferViews':[]}
     binary=bytearray()
@@ -99,16 +116,17 @@ def glb(m,limits):
         trans=[(pivot[i]-root[i])*m.scale for i in range(3)]
         mesh={'name':part,'primitives':[]}
         by_mat=defaultdict(list)
-        for col,n,verts in quads(cells):
+        for col,n,verts,*layer in (skinned_quads(cells,layers) if layers else quads(cells)):
             key=col if col.endswith('!') else col[6:]
-            by_mat[key].append((col,n,verts))
+            by_mat[key].append((col,n,verts,*layer))
         for key,faces in by_mat.items():
-            pos=bytearray(); normals=bytearray(); colors=bytearray(); idx=bytearray()
+            uvs=bytearray(); pos=bytearray(); normals=bytearray(); colors=bytearray(); idx=bytearray()
             lo=[1e6]*3; hi=[-1e6]*3
-            for f,(col,n,quad) in enumerate(faces):
+            for f,(col,n,quad,*layer) in enumerate(faces):
                 k=f*4
                 idx.extend(pack('6I',k,k+1,k+2,k,k+2,k+3))
                 normals.extend(pack('3f',*n)*4)
+                if layer: uvs.extend(pack('2f',(layer[0]+.5)/16,.5)*4)
                 colors.extend(pack('4H',*(round(l*65535) for l in linear(col)),65535)*4)
                 for vertex in quad:
                     xyz=[(v-p)*m.scale for v,p in zip(vertex,pivot)]
@@ -120,6 +138,7 @@ def glb(m,limits):
                                 'NORMAL':access(normals,34962,nf*4,'VEC3',5126),
                                 'COLOR_0':access(colors,34962,nf*4,'VEC4',5123,normalized=True)},
                   'indices':access(idx,34963,nf*6,'SCALAR',5125),'material':material(key)}
+            if uvs: prim['attributes']['TEXCOORD_0']=access(uvs,34962,nf*4,'VEC2',5126)
             mesh['primitives'].append(prim)
         doc['nodes'][0]['children'].append(len(doc['nodes']))
         doc['nodes'].append({'name':part,'mesh':len(doc['meshes']),'translation':trans})
@@ -132,7 +151,12 @@ def glb(m,limits):
 
 def export(m):
     limits=bounds(m.cells)
-    glbdata,tris,parts=glb(m,limits)
+    rig=SKELETONS[m.name]() if m.name in SKELETONS else None
+    layers={p:rig.layer_of(*p,part) for p,(_,part) in m.cells.items()} if rig else None
+    glbdata,tris,parts=glb(m,limits,layers)
+    if rig:
+        (OUT/'bones').mkdir(exist_ok=True)
+        (OUT/'bones'/(m.name+'.json')).write_text(json.dumps(bake(rig,layers,limits,m.scale))+'\n',encoding='ascii')
     voxdata=magica(m,limits)
     for directory,ext,raw in [('models','.glb',glbdata),('voxels','.vox',voxdata)]:
         (OUT/directory).mkdir(exist_ok=True)

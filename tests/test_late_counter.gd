@@ -104,7 +104,8 @@ func test_master_cover_breaks_one_pull_and_a_second_hit_cannot_extend_it() -> vo
 	var a := d.active[0]
 	var m := a.memory
 	_bolt(a,71)
-	a.last_cells = [Vector3i.ZERO]
+	a.last_wear = 1.0
+	m.gutter_until = a.age+60.0     # (hot glass gives: the frame dents only while the lamp burns low)
 	_impact(a)
 	var deadline := float(m.magnet_until)
 	t.check(m.hard and deadline>a.age and is_equal_approx(m.wear*float(a._whole_cells),0.8),"Master brass dent")

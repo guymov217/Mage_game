@@ -2,6 +2,10 @@ extends RefCounted
 ## Chapter 5. Each opening is a real spell target independent of the
 ## creature. While diving the same articulated body swims in the vault's
 ## submerged collision layer. No hiding, respawning or frozen bodies.
+const Ground := preload("res://scripts/creatures/boss_ground.gd")
+const Beats := preload("res://scripts/creatures/boss_beats.gd")
+const Life := preload("res://scripts/creatures/boss_life.gd")
+const Acts := preload("res://scripts/creatures/whale_acts.gd")
 const Art := preload("res://scripts/creatures/ink_whale_art.gd")
 const TABLE := "res://data/creatures/bestiary/ink_whale.json"
 const INK_LAYER := 1 << 26
@@ -51,6 +55,8 @@ static func enter(a: Creature) -> void:
 		"flop_from":0.0,"flop_dir":Vector3.ZERO,"grounded":false,"wait_until":0.0,
 		"next_draw":0.0,"last_hit_at":-1.0,"trail":[],"last_wake":-1.0,"retort":false,
 		"radius":float(_cfg.motion.pool_radius_m),"breach_offset":Vector3.ZERO,"sand":{}},true)
+	m.merge({"dazed_until":0.0,"daze_at":-1.0,"hunting":false,"leap_until":0.0})
+	Beats.start(a)
 	a.visual.get_node("ink_pool").visible = false
 	var sites := [Vector3(3.9,0.07,0),Vector3(-0.18,0.07,-3.55),Vector3(-0.18,0.07,3.55),Vector3(5.9,0.07,-3.8)]
 	for i in int(_cfg.mechanic.pools[tier]):
@@ -98,6 +104,7 @@ static func enter(a: Creature) -> void:
 
 static func cleanup(a: Creature) -> void:
 	var m := a.memory
+	Acts.cleanup(a)
 	for area in m.all_pools:
 		if is_instance_valid(area):
 			area.collision_layer = 0
@@ -144,7 +151,7 @@ static func _layer(a: Creature, up: bool) -> void:
 
 static func aim(a: Creature) -> Vector3:
 	var m := a.memory
-	if m.pools.size() > 1 and not m.exhausted:
+	if m.pools.size() > 1 and not m.exhausted and Acts.act(a) == Acts.LID:
 		# Keep a clear line to the far pool. Avoid taking a shot through
 		# a creature currently filling one of the closer mouths.
 		var best: Area3D = m.pools.back()
@@ -160,7 +167,7 @@ static func aim(a: Creature) -> Vector3:
 	var center := Vector3(0.83,1.60,0.02)
 	if m.mode == "breach":
 		var model: Node3D = a.visual.get_node("whale")
-		return model.to_global(center-a.visual._pivot("whale"))
+		return model.to_global(a.visual.bent(center)-a.visual._pivot("whale"))
 	return _crest(a)+a.torso.global_basis*center
 
 
@@ -334,15 +341,18 @@ static func hit(a: Creature, school: String, payload: String, at: Vector3) -> vo
 		m.held = true
 		m.up_until += float(_cfg.schools.telekinesis.hold_s)
 	# Loss of ink is independent of the body's guarded voxel budget.
-	if not m.exhausted:
+	if not m.exhausted and not Acts.on(a):   # (in the story only its own four mistakes end it)
 		var gain := 1.2 if "water" in elements else 1.0
-		m.drain = minf(1.0,float(m.drain)+gain*maxf(0.037,float(a.last_cells.size())/maxf(1.0,float(a._whole_cells))))
+		m.drain = minf(1.0,float(m.drain)+gain*maxf(0.037,a.last_wear/maxf(1.0,float(a._whole_cells))))
 		if m.drain >= float(_cfg.boss.drained_share):
 			m.exhausted = true
 			m.scored = false
 			m.up_until = INF
 			a.director.flash(a.pos(),INK,1.7)
-	if not m.exhausted and (m.pools.size()!=1 or m.scored):
+	if not m.exhausted and (m.pools.size()!=1 and not Acts.helpless(a) or m.scored):
+		return
+	if not m.exhausted and is_finite(a.next_attack) and not dazed(a) and m.daze_at <= 0.0:
+		a.director.flash(at,INK,0.5)   # (its blubber closes over the blow: it has to be helpless first)
 		return
 	if not m.exhausted and school not in ["earth","ice","fire","arcane","blades"] and payload not in ["earth","ice","fire","arcane","blades"]:
 		return
@@ -357,6 +367,57 @@ static func hit(a: Creature, school: String, payload: String, at: Vector3) -> vo
 			if other != a and other.cid == "ink_drops":
 				a.director.defeat(other,false)
 		a.director.defeat(a)
+
+
+## Between two openings it hunts under the floor: its shadow runs after him, stops, and the stone bursts where he stood. It
+## is as heavy as a house and it does not look up: led under a lid he has sealed, it breaks its own head on it, and is thrown
+## out of the last open pool with its belly up. Nothing else brings it up helpless.
+static func _hunt(a: Creature) -> void:
+	var m := a.memory
+	if not is_finite(a.next_attack) or m.exhausted:
+		return
+	var ground = Ground.of(a)
+	m.hunting = not ground.find("whale_hunt").is_empty()
+	if m.mode == "breach" and m.move == "" and not dazed(a):
+		Beats.press(a,int(m.hits),true,["hunt"],a.pos())   # (up and awake it blows ink over the hall)
+		return
+	if m.mode != "swim" or m.move != "" or a.age < float(m.dazed_until) or m.daze_at > 0.0:
+		return
+	var id := Beats.press(a,int(m.hits),false,[],m.current.global_position)
+	if id == "hunt":
+		m.hunting = true
+		m.next_rise = maxf(float(m.next_rise),a.age+float(Ground.cfg("ink_whale").hunt.tell)+float(_cfg.mechanic.breach_tell_s)+0.6)
+		ground.find("whale_hunt").when = func(h: Dictionary) -> void:
+			if is_instance_valid(a) and a.alive:
+				_ram_up(a,h)
+
+
+static func sealed_near(a: Creature, p: Vector3) -> Area3D:
+	for pool: Area3D in a.memory.all_pools:
+		if not pool in a.memory.pools and Ground._flat(pool.global_position).distance_to(Ground._flat(p)) <= float(Ground.cfg("ink_whale").lid_m):
+			return pool
+	return null
+
+
+static func _ram_up(a: Creature, h: Dictionary) -> void:
+	var m := a.memory
+	m.leap_until = a.age+0.45
+	a.kick(Vector3.UP*a.total_mass()*2.5)
+	var lid := sealed_near(a,h.at)
+	if lid == null:
+		return
+	# The lid rings and holds. Its own weight comes back at it.
+	m.daze_at = a.age+float(Ground.cfg("ink_whale").thrown_s)
+	Life.of(a).now("dazed",float(Ground.cfg("ink_whale").thrown_s)+float(Ground.cfg("ink_whale").dazed_s))
+	a.director.flash(lid.global_position+Vector3.UP*0.3,GOLD,1.5)
+	for ev in ["world.column_crash","world.column_groan"]:
+		if SoundDirector.current != null:
+			SoundDirector.current.play(ev,lid.global_position)
+	a.director.cry(a,"hurt","hit")
+
+
+static func dazed(a: Creature) -> bool:
+	return a.age < float(a.memory.dazed_until)
 
 
 static func _attack(id: String) -> Dictionary:
@@ -478,6 +539,17 @@ static func _breach(a: Creature) -> void:
 	m.next_rise = a.age+float(_cfg.boss.cornered_interval_s)
 	_layer(a,true)
 	_blast(a,m.current.global_position,"rim")
+	if m.daze_at > 0.0:
+		var row: Dictionary = Ground.cfg("ink_whale")
+		m.daze_at = -1.0
+		m.dazed_until = a.age+float(row.dazed_s)
+		m.up_until = m.dazed_until
+		m.next_rise = float(m.dazed_until)+float(_cfg.boss.cornered_interval_s)
+		a.next_attack = a.age+float(a.cfg.interval)
+		Life.of(a).hang(float(row.dazed_s),0.42)
+		a.director.cue(a,"weakness")
+		a.director.flash(m.current.global_position,GOLD,1.0)
+		return
 	_choose(a)
 	if m.move == "spout":
 		m.up_until = a.age+float(_cfg.motion.spyhop_s)
@@ -530,9 +602,21 @@ static func _emerged(a: Creature, dt: float) -> void:
 
 static func _swim(a: Creature, dt: float) -> void:
 	var m := a.memory
+	if Acts.swim(a,dt):
+		return
+	_hunt(a)
 	var q := _point(m.current,BELOW)
+	if m.hunting:
+		q = Ground.of(a).find("whale_hunt").at
+		q.y = BELOW
+	if a.age < float(m.leap_until):
+		q = Vector3(a.pos().x,BELOW+float(Ground.cfg("ink_whale").leap_m),a.pos().z)
 	_drive(a,q,float(_cfg.motion.swim_mps),dt)
-	if m.move!="" or _lane(a):
+	if m.daze_at > 0.0:
+		if a.age >= m.daze_at and a.pos().distance_to(_point(m.current,BELOW)) < 0.5:
+			_rise(a)
+		return
+	if m.move!="" or _lane(a) or m.hunting or a.age < float(m.leap_until):
 		return
 	_counter(a)
 	if m.move!="":
@@ -566,7 +650,8 @@ static func tick(a: Creature, dt: float) -> void:
 	if m.move in ["plug","spout"] and a.telegraph > float(_attack(m.move).aim.lock_s):
 		m.target = d.player()
 	_hazards(a,dt)
-	a.face(d.player(),dt)
+	Acts.step(a,dt)
+	a.face(Acts.heading(a),dt)
 	match m.mode:
 		"dive":
 			var t := clampf((a.age-float(m.since))/float(_cfg.motion.submerge_s),0.0,1.0)
@@ -583,6 +668,8 @@ static func tick(a: Creature, dt: float) -> void:
 			_drive(a,(m.from as Vector3).lerp(goal,t),13.6,dt)
 			if remaining <= 0.0 and a.pos().y > a.extent.y*0.5:
 				_breach(a)
+		"leap":
+			Acts.leap(a,dt)
 		"breach":
 			_emerged(a,dt)
 	if not d.yard.headless and a.age >= m.next_draw:

@@ -261,6 +261,7 @@ static func _letter(out: Array, a: Creature, _aim: Vector3) -> void:
 	var m := a.memory
 	var model: Node3D = a.visual.get_node("whale")
 	var rest: Vector3 = a.visual._pivot("whale")
+	var cheek: Transform3D = a.visual.bones.frame_at(Vector3(0.83,1.60,0.02))
 	var active: bool = m.mode=="breach" and (m.exhausted or (not m.scored and m.pools.size()==1))
 	var halo := SILK if active else GOLD
 	var glow := 1.88 if active else 0.64
@@ -273,12 +274,12 @@ static func _letter(out: Array, a: Creature, _aim: Vector3) -> void:
 		for i in 6:
 			var p: Vector3 = base+Vector3(ink[i].x,ink[i].y,0)
 			var q: Vector3 = base+Vector3(ink[i+1].x,ink[i+1].y,0)
-			_bar(out,model.to_global(p-rest),model.to_global(q-rest),0.078,halo,glow)
+			_bar(out,model.to_global(cheek*p-rest),model.to_global(cheek*q-rest),0.078,halo,glow)
 		if active:
 			for i in 12:
 				var rad := a.age*1.38+TAU*i/12
 				var point := base+Vector3(cos(rad),sin(rad),0)*0.86
-				_box(out,model.to_global(point-rest),Vector3.ONE*0.089,GOLD,1.54)
+				_box(out,model.to_global(cheek*point-rest),Vector3.ONE*0.089,GOLD,1.54)
 
 
 static func _threats(out: Array, a: Creature) -> void:

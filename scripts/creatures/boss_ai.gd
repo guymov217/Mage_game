@@ -192,6 +192,8 @@ static func tick(a: Creature, dt: float) -> void:
 	# A burned book turns around and offers its leather covers.
 	if a.cid == "open_tome" and int(m.stage) > 0:
 		a.face(2.0*a.pos() - player, dt)
+	elif m.has("anchors"):
+		Green.turn(a, dt)
 	else:
 		a.face(player, dt)
 	match a.cid:
@@ -668,7 +670,7 @@ static func _grow(a: Creature) -> void:
 	wall.solid_rubble = true
 	m.seeds.append(wall)
 	if m.seeds.size() > int(_rules.screens):
-		var old: Breakable = m.seeds.pop_front()
+		var old = m.seeds.pop_front() # (it may have been broken and swept away already)
 		if is_instance_valid(old):
 			old.queue_free()
 	a.director.flash(seed, LEAF, 0.6)

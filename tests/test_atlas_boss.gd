@@ -14,7 +14,17 @@ func _open(hard := false) -> CreatureDirector:
 	d.yard.caster.frame_clock = true
 	for i in 4:
 		await get_tree().physics_frame
+	_flung(d.active[0])
 	return d
+
+
+## As after a page has turned: the ribbon hangs out (living_bosses.md; that it comes out only then: test_living_bosses).
+## (memory.plain: the rules of its body alone. The parts of its fight: test_boss_acts.)
+func _flung(a: Creature) -> void:
+	a.memory.plain = true
+	a.memory.goal = int(Atlas._cfg.boss.solving_hits[3 if a.memory.hard else 2])
+	a.memory.ribbon_until = INF
+	Atlas._ribbon_visible(a,true)
 
 
 func _close(d: CreatureDirector) -> void:
@@ -49,9 +59,14 @@ func test_read_burn_expose_regrow() -> void:
 	_hit(a,"air","right_binding",4)
 	t.eq(m.hits,0,"same cast and weak hit excluded")
 	_hit(a,"earth","left_binding",5)
-	t.eq(m.hits,2,"a stone Bolt leaves two marks")
+	t.eq(m.hits,1,"a stone Bolt leaves its mark")
+	t.check(m.jam_until-a.age < 1.0,"and shakes the stuck page loose: one blow for one crossing")
+	_hit(a,"earth","right_binding",55)
+	t.eq(m.hits,2,"a second in the same moment counts")
 	a.age = m.jam_until+0.01
 	Boss.tick(a,0.0)
+	t.check(not Atlas.ribbon_out(a),"the new ribbon waits for the next turned page")
+	_flung(a)
 	t.check(m.stage == 0 and a.visual.get_node("bookmark").visible,"ribbon regrows")
 	_hit(a,"earth","spine",6)
 	t.eq(m.hits,2,"regrowth guards the cracked spine")
@@ -105,6 +120,7 @@ func test_unbound_lanes_commit_before_the_floor_hits() -> void:
 	Boss.tick(a,0.0)
 	t.check(m.move == "floor_page" and m.lanes == [0.0],"single frame before the spine cracks")
 	_hit(a,"earth","left_binding",32)
+	_hit(a,"earth","left_binding",33)
 	t.check(m.unbound and m.lanes == [0.0],"a hit cannot add hazards mid-warning")
 	a.telegraph = 0.0
 	Boss.fire(a)
@@ -175,16 +191,26 @@ func test_fight_through_the_wand() -> void:
 	var d := await _open()
 	var a := d.active[0]
 	var m := a.memory
-	if not await _draw(d,a,"M") or not t.check(m.burn_until > a.age,"the real Fire Bolt hits the tassel"):
-		await _close(d)
-		return
-	for i in 180:
-		await get_tree().physics_frame
-		if m.stage == 1:
+	for n in 3:
+		for i in 240:
+			if m.stage == 0:
+				break
+			await get_tree().physics_frame
+		_flung(a)
+		# (The ribbon moves and a page may pass before it: he has three tries, as a player would.)
+		for again in 3:
+			if not await _draw(d,a,"M") or m.burn_until > a.age:
+				break
+			await get_tree().create_timer(0.8,true,true).timeout
+		if not t.check(m.burn_until > a.age,"the real Fire Bolt hits the tassel (%d)" % n):
 			break
-	if t.check(m.stage == 1,"turns the binding toward the player"):
+		for i in 180:
+			await get_tree().physics_frame
+			if m.stage == 1:
+				break
+		if not t.check(m.stage == 1,"turns the binding toward the player (%d)" % n):
+			break
 		await _draw(d,a,"square")
-		if t.eq(m.hits,2,"real Earth Bolt leaves two marks"):
-			await _draw(d,a,"square")
-			t.check(d.finished and d.victory,"final stone breaks the spine")
+		t.eq(m.hits,n+1,"a real Earth Bolt leaves its mark")
+	t.check(d.finished and d.victory,"the third stone breaks the spine")
 	await _close(d)

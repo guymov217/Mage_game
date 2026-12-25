@@ -2,6 +2,10 @@ extends RefCounted
 ## Chapter 7. A known release rings off the facet it REALLY met. Separately,
 ## fresh releases make a single-use phrase, shown in the glass before it plays.
 ## Neither path reads Caster.preview, a drawn line, or an orb still at the tip.
+const Ground := preload("res://scripts/creatures/boss_ground.gd")
+const Beats := preload("res://scripts/creatures/boss_beats.gd")
+const Life := preload("res://scripts/creatures/boss_life.gd")
+const Acts := preload("res://scripts/creatures/prism_acts.gd")
 const Kit := preload("res://scripts/creatures/bestiary/beast_kit_b.gd")
 const Art := preload("res://scripts/creatures/mirror_boss_art.gd")
 const Trace := preload("res://scripts/creatures/creature_trace.gd")
@@ -43,14 +47,86 @@ static func enter(a: Creature, counters: Dictionary) -> void:
 		"hot_until":0.0,"heat":0,"mist_until":0.0,"burst_at":-5.0,"lone_at":INF,
 		"trail":[],"step_start":-5.0,"step_to":Vector3.ZERO,"step_from":Vector3.ZERO,
 		"volley":[],"volley_at":0.0,"next_draw":0.0,"slice":0.0,"bounce_at":-5.0,
+		"panes":[],"raised":false,"twin":null,
 		"shiver_until":0.0,"tuned":{},"chime_at":-5.0},true)
 	# Unsuccessful releases skip Boss.cast in the director. Listen only
 	# to that case so a failure also consumes a slot and replays as a fizzle.
 	m.listen = _failure.bind(a)
 	d.caster.cast.connect(m.listen)
+	m.taken = func(p: Vector3) -> bool: return Acts.taken(a,p)
 	m.ready.reflection = a.age+float(_cfg.boss.intro.length_s)
 	a.next_attack = a.age+0.72
 	Art.enter(a)
+	Beats.start(a)
+
+
+## It comes at him. Three cuts in a row, each a wide sweep of glass that no sidestep leaves, each a stride nearer: he has to
+## give ground. After the last it has overreached; its staff is fast in the floor, and its glass turns nothing back.
+static func _press(a: Creature) -> void:
+	var m := a.memory
+	if not is_finite(a.next_attack) or a.age < m.cool_until or a.age < m.shiver_until or a.age < m.roots_until:
+		return
+	var row: Dictionary = Ground.cfg("mirror_double")
+	if a.age < float(m.get("stuck_until",-1.0)):
+		return
+	var g = Ground.of(a)
+	if int(m.get("cuts",0)) > 0:
+		if a.age >= float(m.next_cut) and not Ground.fallen(a.director):
+			_cut(a)
+		return
+	if m.move != "" or m.cursor < m.phrase.size() or in_window(a):
+		return
+	var act := Acts.act(a) if Acts.on(a) else mini(2,int(m.stage))
+	var id := Beats.press(a,act)
+	if id == "chase":
+		g.cancel("glass_sweep")
+		m.cuts = int((row.cuts as Array)[act])
+		m.next_cut = a.age
+		_cut(a,float(row.run_m))
+
+
+static func _cut(a: Creature, far := 0.0) -> void:
+	var m := a.memory
+	var row: Dictionary = Ground.cfg("mirror_double")
+	var sweep: Dictionary = row.chase
+	var him: Vector3 = Ground._flat(a.director.player())
+	var from: Vector3 = Ground._flat(a.pos())
+	# First it strides up to the length of its sweep, then it cuts: the mark shows both.
+	var way := (him-from).normalized() if him.distance_to(from) > 0.1 else Vector3.LEFT
+	var foot := from+way*clampf(him.distance_to(from)-float(row.near_m),0.0,maxf(far,float(row.stride_m)))
+	foot.x = clampf(foot.x,-9.0,9.9)
+	foot.z = clampf(foot.z,-7.6,7.6)
+	m.stride_to = foot
+	m.cuts -= 1
+	var h: Dictionary = Ground.of(a).open(sweep,{"at":foot,"dir":way,"cue":"windup"})
+	h.tell = maxf(float(h.tell),from.distance_to(foot)/float(row.stride_mps)+0.35)
+	Acts.twin_cut(a,h,m.cuts == 0)
+	m.stride_until = a.age+float(h.tell)+0.1
+	m.next_cut = a.age+float(h.tell)+float(sweep.active)+float(row.gap_s)*float(Ground.tier(a).rest_k)
+	a.next_attack = maxf(a.next_attack,float(m.next_cut)+0.4)
+	m.beat_at = float(m.next_cut)+0.6
+	Life.of(a).now("glass_sweep",float(h.tell))
+	Life.of(a).lash(-way,0.8)
+	var last: bool = m.cuts == 0
+	if last or not m.panes.is_empty():
+		h.when = func(b: Dictionary) -> void:
+			# Only a cut that meets nothing but the floor buries its staff there. One he took is drawn back out of him.
+			if not is_instance_valid(a) or not a.alive:
+				return
+			Acts.cut_fell(a,b)
+			if not last:
+				return
+			m.slipped = not Ground.inside(b,a.director.player(),float(Ground.cfg("rules").body_m))
+			if m.slipped and Acts.holds(a):
+				m.stuck_until = a.age+float(row.stuck_s)
+				m.beat_at = float(m.stuck_until)+0.5
+				a.next_attack = maxf(a.next_attack,float(m.stuck_until)+0.3)
+				Life.of(a).hang(float(row.stuck_s),0.34)
+				a.director.cue(a,"weakness")
+
+
+static func stuck(a: Creature) -> bool:
+	return a.age < float(a.memory.get("stuck_until",-1.0))
 
 
 static func cleanup(a: Creature) -> void:
@@ -60,12 +136,13 @@ static func cleanup(a: Creature) -> void:
 	m.erase("listen")
 	for key in ["fresh","recent","phrase","returns","volley","serials"]:
 		m[key].clear()
+	Acts.cleanup(a)
 	if is_instance_valid(m.get("facets")):
 		m.facets.queue_free()
 
 
 static func aim(a: Creature) -> Vector3:
-	return a.torso.to_global(Vector3(0.028,0.014,0.226))
+	return a.flesh_at(Vector3(0.028,0.014,0.226))
 
 
 static func _failure(ev: CastEvent, a: Creature) -> void:
@@ -142,7 +219,7 @@ static func _source(a: Creature) -> Vector3:
 	var side := -1.0 if a.director.wizard.wand_side()=="L" else 1.0
 	if not a.active_part("arm_r" if side>0.0 else "arm_l"):
 		side *= -1.0
-	return a.torso.to_global(Vector3(0.88*side,0.41,0.44))
+	return a.flesh_at(Vector3(0.88*side,0.41,0.44))
 
 
 ## Fire three real splinters on the same twelve-degree fan seen in
@@ -230,6 +307,8 @@ static func _preview(a: Creature) -> void:
 			m.answer = ""
 	m.cursor = 0
 	m.copy_k = float(_cfg.ai.difficulty[m.tier].power_k)*(0.7 if m.sand else 1.0)
+	if Acts.on(a) and not m.hard:
+		m.copy_k *= float(Acts.cfg().copy_k)   # (his own spell comes back smaller: a mistake, not the end of the fight)
 	m.sand = false
 	m.copy_at = a.age+float(m.wind)
 	m.window_until = m.copy_at+(n-1)*float(_cfg.ai.difficulty[m.tier].chain_gap_s)+2.0
@@ -277,11 +356,20 @@ static func _silence(a: Creature) -> void:
 	m.cursor = m.phrase.size()
 
 
-static func _crack(a: Creature, at: Vector3) -> void:
+static func _crack(a: Creature, at: Vector3, stuck_ := false) -> void:
 	var m := a.memory
 	if a.age<m.cool_until:
 		return
 	_silence(a)
+	if not stuck_:
+		if not Acts.may_crack(a):
+			# The glass gives and closes again: it has to stop for that, and that is all.
+			m.wear = 0.0
+			m.shiver_until = a.age+0.9
+			m.window_until = 0.0
+			a.director.flash(at,ICE,0.6)
+			return
+		m.side_crack = Acts.act(a)
 	a.telegraph = 0.0
 	m.move = ""
 	m.window_until = 0.0
@@ -295,7 +383,11 @@ static func _crack(a: Creature, at: Vector3) -> void:
 	a.next_attack = m.cool_until
 	a.director.flash(at,ICE,1.0)
 	if m.stage>=m.goal:
+		Acts.over(a)
 		a.director.defeat(a)
+	elif Acts.on(a):
+		if Acts.act(a) >= Acts.ECHO and not is_finite(float(m.lone_at)):
+			m.lone_at = a.age+float(_cfg.boss.enrage.lone_copy_after_s)
 	elif m.stage==2:
 		m.lone_at = a.age+float(_cfg.boss.enrage.lone_copy_after_s)
 
@@ -407,13 +499,13 @@ static func _resonate(a: Creature, radius: float) -> void:
 		var local := bounds.get_center()
 		local.z += bounds.size.z*0.42
 		for side: float in [0.0,-0.24 if limb.ends_with("_l") else 0.24]:
-			var target := part.to_global(local+Vector3.RIGHT*side*bounds.size.x)
+			var target: Vector3 = a.visual.on_part(limb,local+Vector3.RIGHT*side*bounds.size.x+a.visual._pivot(limb))
 			var hit := Trace.actor(a,center,center.direction_to(target)*radius,0.0)
 			if hit.get("part","")!=limb or not a.director.projectiles._ray(center,hit.position).is_empty():
 				continue
 			m.cracks[limb] = 1
 			m.chime_at = a.age
-			m.tuned[limb] = {"local":part.to_local(hit.position),"at":a.age}
+			m.tuned[limb] = {"cell":a._nearest(hit.position,limb),"at":a.age}
 			break
 
 
@@ -424,6 +516,14 @@ static func hit(a: Creature, school: String, form: String, power: float,
 	var ev: CastEvent = d.projectiles.event_for(a.last_spell_id)
 	var rank := int(m.serials.get(ev,0))
 	var direct := form in ["bolt","beam","burst"]
+	if stuck(a) and direct and Acts.wears(a) and school in Acts.worn(a,ev):
+		_ring(a,at,direction,_normal(a,at,direction),ev,school,power,0.60)
+		return
+	if stuck(a) and direct:
+		m.stuck_until = -1.0
+		Life.of(a).slump_until = -INF
+		_crack(a,at,true)
+		return
 	var released_late: bool = ev==null or rank>m.snapshot
 	var window := in_window(a)
 	var known: Array = m.known if window and released_late else _recent(a,ev)
@@ -452,7 +552,7 @@ static func hit(a: Creature, school: String, form: String, power: float,
 		return
 	if a.age<m.cool_until:
 		return
-	if m.stage==2 and a.last_part in ["prism","clasp"] and school in ["earth","sound","metal"]:
+	if m.stage>=2 and a.last_part in ["prism","clasp"] and school in ["earth","sound","metal"]:
 		_crack(a,at)
 		return
 	if "arcane" in [school,payload]:
@@ -516,21 +616,28 @@ static func hit(a: Creature, school: String, form: String, power: float,
 		m.heat = 0
 		d.flash(at,ICE,0.66)
 	var part := a.last_part
+	if form=="bolt" and part not in LIMBS and part!="mask":
+		# Its robe swings before its limbs: a stone that hits the cloth right over a glowing mark has hit the mark.
+		for limb: String in m.tuned:
+			if a.active_part(limb) and Art.tuned_at(a,limb).distance_to(at)<0.45:
+				part = limb
 	if (part=="mask" or (not resonance and part in LIMBS)) and school in ["earth","sound","blades","telekinesis","metal"]:
 		m.cracks[part] = int(m.cracks.get(part,0))+1
 		if m.cracks[part]==2 and a.active_part(part):
 			a.sever_piece(part)
 			m.tuned.erase(part)
+			if part!="mask":
+				return      # (a limb broken off is the whole of that blow: it does not wear the glass as well)
 	if not a.active_part("mask") and not m.mask_lost:
 		m.mask_lost = true
 		_crack(a,at)
 		return
 	# Quest protection preserves a physical target. Count the surface
 	# cells actually lost, with the school's documented wear factor.
-	m.wear += k*float(a.last_cells.size())/maxf(1.0,float(a._stock.get("mantle",a._whole_cells)))
+	m.wear += k*a.last_wear/maxf(1.0,float(a._stock.get("mantle",a._whole_cells)))
 	if m.wear>=float(_cfg.boss.resolve.step_lost):
 		_crack(a,at)
-	elif m.stage==2 and a.age>=m.slice and d.player().distance_to(at)<float(_cfg.boss.enrage.spray_m):
+	elif m.stage>=2 and a.age>=m.slice and d.player().distance_to(at)<float(_cfg.boss.enrage.spray_m):
 		m.slice = a.age+0.42
 		if not d.warded():
 			d.strike_at(at,"ice",0.32)
@@ -565,11 +672,18 @@ static func _move(a: Creature, dt: float) -> void:
 	if m.move!="" or in_window(a) or a.age<m.roots_until or a.age<m.cool_until or a.age<m.shiver_until:
 		target = at
 		speed = 0.0
+	elif a.age<float(m.get("stride_until",-1.0)):
+		target = m.stride_to
+		speed = float(Ground.cfg("mirror_double").stride_mps)
+	elif stuck(a):
+		target = at
+		speed = 0.0
 	elif a.age-m.step_start<float(_cfg.attacks.mirror_step.active_s):
 		target = m.step_to
 		speed = float(_cfg.locomotion.mirror_step.speed_mps)
-	if at.x<0.95 and a.torso.linear_velocity.x<0.0:
-		# A pushed reflection brakes at the seam by impulse. No teleport.
+	var chasing: bool = a.age < float(m.get("stride_until",-1.0)) or stuck(a) or int(m.get("cuts",0)) > 0
+	if not chasing and at.x<0.95 and a.torso.linear_velocity.x<0.0:
+		# A pushed reflection brakes at the seam by impulse. No teleport. Only its chase carries it across.
 		a.kick(Vector3.RIGHT*minf(6.0,0.50-a.torso.linear_velocity.x)*a.total_mass())
 	# Ground movement must never switch off gravity while the preview holds.
 	target.y = 0.0
@@ -579,10 +693,12 @@ static func _move(a: Creature, dt: float) -> void:
 
 static func _choose(a: Creature) -> void:
 	var m := a.memory
-	if m.move!="" or a.age<m.cool_until or a.age<m.shiver_until or in_window(a) or _lane(a):
+	if m.move!="" or a.age<m.cool_until or a.age<m.shiver_until or in_window(a) or _lane(a) or stuck(a) or int(m.get("cuts",0))>0:
 		return
 	var want := 1 if a.age>=m.lone_at else int(_cfg.attacks.reflection.replays)
-	if m.fresh.size()>=want and _available(a,"reflection") and a.age>=m.blind_until and m.volley.is_empty():
+	# Who stands in its cuts gets more of them. It stops to trace his phrase once he has slipped its blade.
+	var slipped: bool = not is_finite(a.next_attack) or m.get("slipped",false)
+	if slipped and m.fresh.size()>=want and _available(a,"reflection") and a.age>=m.blind_until and m.volley.is_empty():
 		if want==1 and a.age-m.fresh[0].at<float(_cfg.boss.enrage.lone_copy_delay_s):
 			return
 		_preview(a)
@@ -594,7 +710,7 @@ static func _choose(a: Creature) -> void:
 		_warn(a,"mirror_shove")
 	elif gap<1.6 and _available(a,"staff_strike"):
 		_warn(a,"staff_strike")
-	elif m.stage==2 and gap<4.0 and _available(a,"shatter_burst"):
+	elif m.stage>=2 and gap<4.0 and _available(a,"shatter_burst"):
 		_warn(a,"shatter_burst")
 	elif m.stage>=1 and _available(a,"mirror_pane") and _habit(a)!="":
 		_warn(a,"mirror_pane")
@@ -610,7 +726,7 @@ static func _splinter(a: Creature, from: Vector3, target: Vector3, id: String) -
 	var data: Dictionary = _cfg.attacks[id].hit
 	sp.subject = "ice"
 	sp.form = "bolt"
-	sp.mass_kg = float(data.mass_kg)
+	sp.mass_kg = float(data.mass_kg)*(float(Acts.cfg().shard_k) if Acts.on(a) and not a.memory.hard else 1.0)
 	sp.speed_mps = float(data.speed_mps)
 	sp.radius_m = 0.062
 	sp.damage_kind = "stab"
@@ -672,6 +788,9 @@ static func fire(a: Creature) -> void:
 
 static func tick(a: Creature, dt: float) -> void:
 	var m := a.memory
+	for limb: String in (m.tuned as Dictionary).keys():
+		if not a.active_part(limb):
+			m.tuned.erase(limb)      # (what has fallen off rings no more)
 	if m.move!="" and a.telegraph<=0.0:
 		# Ordinary recoil cannot erase the answer window of an already
 		# committed preview. A named counter or silence can cancel it.
@@ -696,6 +815,10 @@ static func tick(a: Creature, dt: float) -> void:
 		_send(a,m.returns.pop_front())
 	if m.move!="reflection" and m.cursor<m.phrase.size() and a.age>=m.copy_at:
 		_copy(a)
+	if Acts.on(a) and int(m.beat) > 0:
+		m.goal = (Acts.cfg().parts as Array).size()
+	Acts.step(a)
+	_press(a)
 	_move(a,dt)
 	_choose(a)
 	if not a.director.yard.headless and a.age>=m.next_draw:

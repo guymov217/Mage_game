@@ -84,7 +84,7 @@ func test_cloud_volume_scales_live_hinges_and_collision_boxes() -> void:
 	var initial := {}
 	for body: VoxelPart in storm.parts:
 		var shape: CollisionShape3D = body.boxes[0]
-		initial[body] = [body.half_ext, shape.position, shape.shape.size]
+		initial[body] = [body.half_ext, body.box_rest[0].get_center(), shape.shape.size]   # (where the bend starts from)
 	for factor: float in [1.28, 0.88, 1.0, 0.88]:
 		storm.memory.hungry = factor < 1.0
 		storm.memory.charges = 4 if factor > 1.0 else 0
@@ -99,7 +99,7 @@ func test_cloud_volume_scales_live_hinges_and_collision_boxes() -> void:
 			var shape: CollisionShape3D = body.boxes[0]
 			var rest: Array = initial[body]
 			t.check(body.half_ext.is_equal_approx(rest[0] * factor), "voxel bounds resize " + body.part_name)
-			t.check(shape.position.is_equal_approx(rest[1] * factor), "box centers resize " + body.part_name)
+			t.check(body.box_rest[0].get_center().is_equal_approx(rest[1] * factor), "box centers resize " + body.part_name)
 			t.check(shape.shape.size.is_equal_approx(rest[2] * factor), "box sizes resize " + body.part_name)
 			if body != storm.torso:
 				t.check(_gap(body) < 0.01, "new pivot stays attached " + body.part_name)

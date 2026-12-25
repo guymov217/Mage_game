@@ -21,6 +21,7 @@ func _open(hard := false) -> CreatureDirector:
 	d.yard.caster.human = false
 	d.yard.caster.frame_clock = true
 	await frames(6)
+	d.active[0].memory.beat_at = INF   # (its chase is held: test_living_bosses)
 	t.check(d.yard.name=="MirrorHall" and d.caster.symbols.has("three_arcs") and d.glyph("sound")=="three_arcs",
 			"Sound is in the real chapter's alphabet")
 	return d
@@ -155,7 +156,7 @@ func test_sound_tip_defers_to_challenge_preview_and_known_earth() -> void:
 	t.eq(ui._resonance_hint(a),Loc.t("Pause after Sound. Circle it to crack limbs."),"hold still at the comma")
 	ci.cancel()
 	a.memory.chime_at = a.age
-	a.memory.tuned.boot_l = {"local":Vector3.ZERO,"at":a.age}
+	a.memory.tuned.boot_l = {"cell":Vector3i(-1,-1,-1),"at":a.age}
 	t.eq(ui._resonance_hint(a),Loc.t("Aim an Earth Bolt at a glowing arm or boot."),"follow up after contact")
 	t.eq(ui._double_guide(a),lesson,"three Bolt objective unchanged")
 	a.memory.recent.append({"school":"earth","ev":CastEvent.new()})

@@ -101,6 +101,7 @@ static func cells(a: Creature) -> Array:
 		for i in 9:
 			var q := p + 0.23 * (side * cos(i * 0.7) + up * sin(i * 0.7))
 			cubes.append(VoxelShape.cube(q, 0.14, MOON, 1.1))
+	cubes.append_array(preload("res://scripts/creatures/storm_acts.gd").cells(a,side,face,size))
 	if a.age<m.altitude_until:
 		_altitude(a,cubes,axis,side,size)
 	if m.storm_move == "chain_storm" or m.chain_left>0:

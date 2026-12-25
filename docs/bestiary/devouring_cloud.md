@@ -1,5 +1,7 @@
 # Devouring Cloud (chapter 3 boss)
 
+**The story's fight (24 Dec, [living_bosses.md](living_bosses.md)):** he runs in. The open eye stands in a wall of hail, and only a spell from the calm under it reaches the heart. Where the two differ, living_bosses.md holds.
+
 Detailed, buildable design. Data: `data/creatures/bestiary/devouring_cloud.json`. DESIGN.md: boss table row "הענן הבולע" ("a storm cloud that grows from every spell that enters it; it returns what it swallowed as lightning; starve it, then cast water and fire together so it falls apart into steam") and the Hebrew summary "הענן הבולע: התכנון המפורט". Disrupts: **resources and restraint** (what you spend, and the spell waiting at your wand tip).
 
 **Shared terms (the same in the four boss designs of this group; they extend the chapter 1-4 terms).**

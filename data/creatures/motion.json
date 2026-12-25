@@ -1,0 +1,69 @@
+{
+	"doc": "How creatures with bones move (scripts/creatures/motion/<model>.gd, docs/tech/creature_motion.md). loose: how far each bone is left behind by the body's own weight; back, still: how hard it is drawn home and how soon it rests; most: radians.",
+	"ink_whale": {
+		"beat_hz": [0.45, 1.4],
+		"beat_rad": [0.15, 0.36],
+		"breath_hz": 0.22,
+		"back": 30.0,
+		"still": 5.5,
+		"most": 0.42,
+		"loose": {"neck": 0.1, "head": 0.16, "jaw": 0.25, "back": 0.06, "loin": 0.11, "tail": 0.16, "stock": 0.22, "fluke": 0.34, "fin_near_1": 0.2, "fin_near_2": 0.3, "fin_near_3": 0.4, "fin_far_1": 0.2, "fin_far_2": 0.3, "fin_far_3": 0.4, "dorsal_1": 0.2, "dorsal_2": 0.4, "dorsal_3": 0.6}
+	},
+	"pot_heart": {
+		"gain": 1.9,
+		"back": 22.0,
+		"still": 3.6,
+		"most": 0.4,
+		"limp_s": 1.4,
+		"loose": {"trunk_2": 0.02, "trunk_3": 0.04, "arm_l1": 0.1, "arm_l2": 0.16, "arm_l3": 0.24, "arm_r2": 0.08, "arm_r3": 0.14, "crown": 0.05, "crown_l": 0.12, "crown_r": 0.12, "crown_far": 0.16, "jar": 0.2, "jaw": 0.1}
+	},
+	"root_lurker": {
+		"back": 34.0,
+		"still": 4.5,
+		"most": 0.6,
+		"limp_s": 0.7,
+		"loose": {"stalk_1": 0.05, "stalk_2": 0.1, "stalk_3": 0.15000000000000002, "stalk_4": 0.2, "stalk_5": 0.25, "stalk_6": 0.30000000000000004, "stalk_7": 0.35000000000000003, "hook": 0.4, "leaf_1": 0.35, "leaf_2": 0.35, "leaf_3": 0.35, "leaf_4": 0.35, "leaf_5": 0.35, "leaf_6": 0.35, "leaf_7": 0.35, "leaf_8": 0.35, "leaf_9": 0.35, "leaf_10": 0.35, "leaf_11": 0.35, "leaf_12": 0.35}
+	},
+	"moth_mother": {
+		"back": 18.0,
+		"still": 2.6,
+		"most": 0.5,
+		"limp_s": 0.8,
+		"loose": {"lantern": 0.12, "foot": 0.2}
+	},
+	"open_tome": {
+		"back": 26.0,
+		"still": 3.8,
+		"most": 0.45,
+		"limp_s": 0.8,
+		"loose": {"board_l2": 0.05, "board_r2": 0.05, "page_l2": 0.05, "page_l3": 0.09, "page_r2": 0.05, "page_r3": 0.09, "leaf_l2": 0.12, "leaf_l3": 0.2, "leaf_r2": 0.12, "leaf_r3": 0.2, "mark_1": 0.12, "mark_2": 0.2, "mark_3": 0.3}
+	},
+	"forgotten_lecturer": {
+		"back": 26.0,
+		"still": 4.0,
+		"most": 0.5,
+		"limp_s": 0.9,
+		"loose": {"chest": 0.03, "head": 0.06, "beard": 0.12, "hat": 0.1, "tassel": 0.7, "skirt_1": 0.08, "skirt_2": 0.14, "tail_1": 0.24, "tail_2": 0.36, "arm_l1": 0.08, "arm_l2": 0.12, "arm_r1": 0.06, "arm_r2": 0.08}
+	},
+	"mirror_double": {
+		"gain": 1.5,
+		"back": 32.0,
+		"still": 4.6,
+		"most": 0.5,
+		"limp_s": 0.6,
+		"loose": {"chest": 0.03, "head": 0.05, "hat_1": 0.1, "hat_2": 0.2, "hat_3": 0.35, "robe_front": 0.14, "robe_back": 0.16, "robe_left": 0.14, "robe_right": 0.14, "arm_l1": 0.06, "arm_l2": 0.08, "arm_r1": 0.03}
+	},
+	"wandering_echo": {
+		"back": 24.0,
+		"still": 3.0,
+		"most": 0.5,
+		"limp_s": 0.7,
+		"loose": {"foot_1": 0.1, "foot_2": 0.2, "curl_1": 0.06, "curl_2": 0.1, "curl_3": 0.15, "curl_4": 0.2, "after_1": 0.16, "after_2": 0.26, "again_1": 0.14, "again_2": 0.22}
+	},
+	"devouring_cloud": {
+		"back": 16.0,
+		"still": 2.8,
+		"most": 0.35,
+		"loose": {"lobe_1": 0.05, "lobe_2": 0.05, "lobe_3": 0.05, "lobe_4": 0.05, "lobe_5": 0.05, "lobe_6": 0.05, "lobe_7": 0.05, "lobe_8": 0.05, "bolt_2": 0.08, "bolt_3": 0.12}
+	}
+}

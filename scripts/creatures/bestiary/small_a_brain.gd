@@ -522,4 +522,4 @@ func unshape() -> void:
 ## Cells left in GLB part `name` as a share of its first count (1 when it has none).
 func part_share(name: String) -> float:
 	var stock := float(c._stock.get(name, 0))
-	return float(c._remaining.get(name, 0)) / stock if stock > 0.0 else 1.0
+	return float(c.part_left(name)) / stock if stock > 0.0 else 1.0

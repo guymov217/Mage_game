@@ -126,6 +126,7 @@ static func open(parent: Node, index: int, headless: bool, mixed_chapter := fals
 	d.caster.refused.connect(d._refused)
 	d.caster.symbols = GlyphBank.launch_symbols() + GlyphBank.academy_symbols()
 	c.add_child(d)
+	DuelDodge.attach(d.wizard, c.caster)   # (Shift dashes and Space jumps in the academy's rooms as in a duel)
 	if not headless:
 		if chapter == 1:
 			(c as LibraryDuel).hall.light_duelists(c.wizards)
@@ -534,6 +535,11 @@ func impact(a: Creature, school: String, form: String, power: float, at: Vector3
 		a.pending_hit = {"section": a.last_part, "spell": spell_id, "solution": a.boss}
 		if ev.kind == "cut":
 			a.pending_hit.axis = Vector3.UP.cross(direction)
+		if school == "sound" and (a.memory.get("tuned", {}) as Dictionary).has(a.last_part):
+			# (Sound makes that limb ring and only chips it, wave after wave; what breaks it is the answer to the ringing.)
+			a.pending_hit.nosever = true
+			a.pending_hit.chip_share = float(_balance.guarded_chip_share)
+			a.pending_hit.impulse = j * float(_balance.guarded_chip_share)
 		SpellHits.apply(ev, a, body, j)
 	a.pending_hit = {}
 	if not a.alive:

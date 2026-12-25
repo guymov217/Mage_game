@@ -1,6 +1,9 @@
 extends RefCounted
 ## Rig definition is shared by the voxel partitioner and the physics driver.
 const DEFS := "res://data/creatures/joints.json"
+## Bodies whose bones move them: their joints only give way to a blow, except the parts named here, which still turn on theirs.
+const BENT := {"ink_whale":[],"pot_heart":["glass_pot"],"root_lurker":[],"moth_mother":["moth_"],
+	"open_tome":["left_","right_"],"forgotten_lecturer":[],"mirror_double":[],"wandering_echo":[],"devouring_cloud":["vortex","bolt"]}
 static var _data := {}
 static var _settings := {}
 
@@ -130,6 +133,8 @@ func _connect(a: Creature, parent_id: String, key: String, spec: Dictionary) -> 
 
 
 func _target(a: Creature, key: String, axis: Vector3) -> float:
+	if a.visual.bones != null and BENT.has(_key) and not (BENT[_key] as Array).any(func(k: String) -> bool: return key.begins_with(k)):
+		return 0.0      # (its bones move it; the hinge only gives way to a blow)
 	var part: MeshInstance3D = a.visual._parts[_ids[key]]
 	var q := part.basis.orthonormalized().get_rotation_quaternion()
 	# Extract twist only. A rotating orbit can also be tilted off-axis;

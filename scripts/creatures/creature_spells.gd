@@ -241,7 +241,7 @@ func _execute(ev: CastEvent, source: Creature = null, target := Vector3.ZERO, or
 					g = float(_cfg.arc_gravity)
 					velocity.y += 0.5 * g * distance / maxf(spec.speed_mps, 0.1)
 				var r := spec.radius_m * float(_cfg.bolt_core)
-				_shot(tip, velocity, r, spec.subject, spec.power, spec, _parts(shooter), g, enemy, spec.payload, hop)
+				_shot(_clear(tip, velocity, r), velocity, r, spec.subject, spec.power, spec, _parts(shooter), g, enemy, spec.payload, hop)
 			"burst":
 				_burst(tip, aim, spec, source)
 			"beam", "nova", "imbue":
@@ -284,6 +284,22 @@ func _ray(start: Vector3, finish: Vector3, mask: int = COVER, skip: Array[RID] =
 ## a sweep through only the live cells of each articulated mesh.
 func raycast(start: Vector3, finish: Vector3) -> Dictionary:
 	return _sweep(start, finish-start, 0.0, [], false)
+
+
+## A wizard thrown to the floor has his wand on it: what leaves the wand away from the stone does not land in that stone.
+func _clear(tip: Vector3, way: Vector3, radius: float) -> Vector3:
+	if radius <= 0.0:
+		return tip
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.collision_mask = VoxelPart.LAYER_WORLD
+	_probe.radius = radius
+	query.shape = _probe
+	query.transform = Transform3D(Basis.IDENTITY, tip)
+	var rest := get_world_3d().direct_space_state.get_rest_info(query)
+	if rest.is_empty() or (rest.normal as Vector3).dot(way) <= 0.0:
+		return tip
+	var normal: Vector3 = rest.normal
+	return tip + normal * maxf(0.0, radius + 0.01 - (tip - (rest.point as Vector3)).dot(normal))
 
 
 func _sweep(start: Vector3, delta: Vector3, radius: float, skip: Array, enemy: bool) -> Dictionary:
@@ -359,7 +375,7 @@ func _world_hit(start: Vector3, delta: Vector3, radius: float, skip: Array[RID],
 			if hit.is_empty():
 				return {}
 			hit.fraction = start.distance_to(hit.position)/delta.length()
-		if not enemy or not hit.collider is Area3D or not (hit.collider.has_meta("pool_owner") or hit.collider.has_meta("root_owner")):
+		if not enemy or not hit.collider is Area3D or not (hit.collider.has_meta("pool_owner") or hit.collider.has_meta("spell_mark") or hit.collider.has_meta("root_owner")):
 			return hit
 		# A whale can shoot from a pool without catching its own attack.
 		skip.append(hit.rid)
@@ -431,7 +447,9 @@ func _travel(s: Dictionary, dt: float) -> bool:
 		if s.get("fx") != null and is_instance_valid(s.fx):
 			s.fx.spent()
 		return true
-	var hit := _sweep(start, step, s.radius, s.exclude, enemy)
+	# A dash carries him through an aimed shot, as in a duel (defense.dodge_iframes_s).
+	var skip: Array = s.exclude + _parts(director.wizard.f) if enemy and DuelDodge.passing(director.wizard.f) else s.exclude
+	var hit := _sweep(start, step, s.radius, skip, enemy)
 	if hit.is_empty():
 		s.pos = start + step
 		return false
@@ -533,6 +551,9 @@ func _pool(area: Area3D, spec: SpellSpec, p: Vector3, serial := 0, velocity := V
 		return
 	if area.has_meta("root_owner") and spec != null:
 		director.Boss.root_hit(area, spec, p, serial)
+		return
+	if area.has_meta("spell_mark") and spec != null:
+		(area.get_meta("spell_mark") as Callable).call(spec, p)   # (a thing of a boss's own, that any of his spells may meet)
 		return
 	if area.has_meta("pool_owner") and spec != null:
 		var whale = area.get_meta("pool_owner")

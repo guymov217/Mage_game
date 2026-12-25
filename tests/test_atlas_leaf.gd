@@ -16,6 +16,8 @@ func _room(story := true) -> CreatureDirector:
 		d.set_meta("course_step",16)
 	for i in 15:
 		await get_tree().physics_frame
+	d.active[0].memory.ribbon_until = INF   # (a page has turned: the ribbon hangs out)
+	Atlas._ribbon_visible(d.active[0],true)
 	return d
 
 
@@ -32,6 +34,7 @@ func _hit(a: Creature, school: String, piece: String, serial: int) -> void:
 func _crack(a: Creature) -> void:
 	_hit(a,"blades","bookmark",91)
 	_hit(a,"earth","left_binding",92)
+	_hit(a,"earth","left_binding",94)
 
 
 func _cast(d: CreatureDirector, at: Vector3, symbol: String) -> void:
@@ -59,6 +62,7 @@ func test_fold_replaces_committed_spikes_and_never_adds_health() -> void:
 	Boss.fire(a)
 	t.check(m.has("bridge") and m.floor_until>a.age,"a committed bridge")
 	_hit(a,"earth","left_binding",92)
+	_hit(a,"earth","left_binding",94)
 	if t.check(Atlas.folded(a),"the first crack lifts the leaf"):
 		var leaf: Leaf = m.fold
 		t.check(not m.has("bridge") and m.floor_until==0.0,"no conflicting spike strip")

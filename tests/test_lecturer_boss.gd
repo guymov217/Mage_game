@@ -15,6 +15,7 @@ func _open(hard := false) -> CreatureDirector:
 	d.yard.caster.frame_clock = true
 	for i in 4:
 		await get_tree().physics_frame
+	d.active[0].memory.plain = true   # (his three plain lessons; the parts of his fight: test_boss_acts)
 	return d
 
 

@@ -4,6 +4,7 @@ extends Fighter
 ## attacks. A body always stays in Jolt, including while hovering or refolding.
 const Rig := preload("res://scripts/creatures/creature_rig.gd")
 const Art := preload("res://scripts/creatures/creature_visual.gd")
+const BossDeath := preload("res://scripts/creatures/boss_death.gd")
 const CATALOG := "res://art/creatures/catalog.json"
 
 # Solver and local debris limits (data/creatures/body.json). World distances in metres, impulses in N s.
@@ -64,6 +65,10 @@ var _severed: Array = []
 var last_part := ""
 var last_spell_id := 0
 var last_cells: Array = []
+var last_wear := 0.0               # what the last blow was worth in cells (it breaks out fewer: body.json break_share)
+var _unseen := 0.0                 # wear that has broken nothing out, as a share of the whole
+var _worn := {}                    # the same in cells, by part (a puzzle part's floor counts it)
+var _tired := {}                   # the cells a blow has worn and left standing: they are worn once
 var death_age := 0.0
 # The shared framework (docs/bestiary/FRAMEWORK.md): its answer to spells (CreatureReact, made on first use), its moves
 # (CreatureMoves), its state machine (CreatureBrain) and its animation (CreatureAnimator). A creature with none of the last three
@@ -94,6 +99,10 @@ class Core extends VoxelPart:
 	var bins := Vector3i.ONE
 	var counts := PackedInt32Array()
 	var speed_limit := 0.0
+	var bone_of_bin := PackedInt32Array()   # (a body that bends: which bone carries each bin)
+	var box_bone := PackedInt32Array()
+	var box_rest := []
+	var _turn := 0
 
 	func configure(actor: Fighter, cells: Dictionary, size: Vector3i, unit: float, kg: float) -> void:
 		fighter = actor
@@ -133,6 +142,9 @@ class Core extends VoxelPart:
 		bins = size.min(Vector3i.ONE * BINS)
 		counts.resize(bins.x * bins.y * bins.z)
 		counts.fill(0)
+		var skel: CreatureBones = (actor as Creature).visual.bones if actor is Creature and (actor as Creature).visual != null else null
+		bone_of_bin.clear()
+		var votes := {}
 		var n := cells.size()
 		fx.resize(n)
 		fy.resize(n)
@@ -151,7 +163,18 @@ class Core extends VoxelPart:
 			fz[i] = key.z
 			colors[i] = cells[key]
 			counts[_bin(key)] += 1
+			if skel != null:
+				var vote := Vector2i(_bin(key),skel.bone_of(low+key))
+				votes[vote] = int(votes.get(vote,0))+1
 			i += 1
+		if skel != null:
+			bone_of_bin.resize(counts.size())
+			var most := PackedInt32Array()
+			most.resize(counts.size())
+			for vote: Vector2i in votes:
+				if votes[vote] > most[vote.x]:
+					most[vote.x] = votes[vote]
+					bone_of_bin[vote.x] = vote.y
 		_lpos.clear()
 		_single = 1
 		_index_cells()
@@ -173,7 +196,54 @@ class Core extends VoxelPart:
 		var index := Vector3i((Vector3(key) + Vector3.ONE * 0.5) * Vector3(bins) / Vector3(grid))
 		return index.x + bins.x * (index.y + bins.y * index.z)
 
+	## A bending body's boxes each belong to one bone, and stand where it has carried them (Creature.follow_bones).
+	func _fit_bones() -> void:
+		var step := (half_ext * 2.0) / Vector3(bins)
+		var slabs := []
+		box_bone.clear()
+		var kinds_ := {}
+		for i in counts.size():
+			if counts[i] > 0:
+				if not kinds_.has(bone_of_bin[i]):
+					var mask := PackedByteArray()
+					mask.resize(counts.size())
+					kinds_[bone_of_bin[i]] = mask
+				kinds_[bone_of_bin[i]][i] = 1
+		for id: int in kinds_:
+			for b: Array in Greedy.boxes(bins.x, bins.y, bins.z, kinds_[id]):
+				var corner := Vector3(b[0], b[1], b[2])
+				var end := Vector3(b[3], b[4], b[5]) + Vector3.ONE
+				slabs.append(AABB(corner * step - half_ext, (end - corner) * step))
+				box_bone.append(id)
+		box_rest = slabs
+		for cs: CollisionShape3D in boxes:
+			cs.basis = Basis.IDENTITY
+		_set_boxes(slabs)
+
+	## The engine rebuilds the body's whole shape for every box that moves, so they take turns: `most` boxes a step, and only
+	## those that have really gone somewhere. `most` 0: all of them, now.
+	func follow_bones(skel: CreatureBones, middle: Vector3, most := 0) -> void:
+		var k := part_scale
+		var n := mini(boxes.size(),box_bone.size())
+		var moved := 0
+		for look in (n if most == 0 else mini(n,most*4)):
+			_turn = (_turn+1)%n
+			var t: Transform3D = skel.now[box_bone[_turn]]
+			var c := (box_rest[_turn] as AABB).get_center()
+			var to := Transform3D(t.basis.orthonormalized(),(t*(c/k+middle)-middle)*k)
+			var cs := boxes[_turn] as CollisionShape3D
+			var was := cs.transform
+			if was.origin.distance_squared_to(to.origin) < 0.0002*k*k and was.basis.x.dot(to.basis.x) > 0.9992 and was.basis.y.dot(to.basis.y) > 0.9992:
+				continue
+			cs.transform = to
+			moved += 1
+			if moved == most:
+				return
+
 	func fit_collider() -> void:
+		if not bone_of_bin.is_empty():
+			_fit_bones()
+			return
 		var solid := PackedByteArray()
 		solid.resize(counts.size())
 		for i in counts.size():
@@ -232,7 +302,17 @@ class Core extends VoxelPart:
 			keys.append(k)
 			out.append({"p": gt * lps[i], "color": colors[i], "kind": kinds[i], "veil": false, "i": i})
 		if not keys.is_empty():
+			if not a.model_id.begins_with("foldling_") and a.cid != "ink_drops":
+				var more := 1.0 / float(a._body.break_share) - 1.0
+				a._unseen += keys.size() * more / maxf(1.0, a._whole_cells)
+				var by := {}
+				for k: Vector3i in keys:
+					by[a._section(k)] = int(by.get(a._section(k), 0)) + 1
+				for sec: String in by:
+					a._worn[sec] = int(a._worn.get(sec, 0)) + roundi(by[sec] * more)
 			a.erase_cells(keys, false)
+			if strikes > 0:
+				a.drop_cut([self], Vector3.DOWN, "")
 		return out
 
 	func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
@@ -398,6 +478,8 @@ func _build_parts() -> void:
 		part.reset_physics_interpolation()
 	body_mass = total_mass()
 	rig.build(self, bodies, centers)
+	if visual.cells.size() == _whole_cells:
+		_links_of()          # (while it is whole, and before anyone fights it)
 
 
 func resize_ink(units: int, available_kg := -1.0) -> void:
@@ -421,6 +503,17 @@ func resize_ink(units: int, available_kg := -1.0) -> void:
 func drive_joints(dt: float) -> void:
 	if not _collapsed:
 		rig.drive(self, dt)
+
+
+## The colliders go where the bones have carried what they stand for.
+func follow_bones(most := 0) -> void:
+	if visual.bones == null or _collapsed:
+		return
+	var each := ceili(float(most)/bodies.size())      # (`most` boxes a step for the whole creature; 0: all of them)
+	for primary: String in bodies:
+		var part: Core = bodies[primary]
+		if is_instance_valid(part) and part.alive_count > 0:
+			part.follow_bones(visual.bones,centers[primary],each)
 
 
 func set_pose(pose: Transform3D) -> void:
@@ -481,7 +574,31 @@ func cell_world(key: Vector3i, frames: Array[Transform3D] = []) -> Vector3:
 		return torso.to_global(visual.posed_point(key))
 	if frames.is_empty():
 		frames = _frames()
-	return frames[visual._ids[visual._slots[key]]] * (Vector3(key) * float(visual.voxel_m))
+	return frames[visual._ids[visual._slots[key]]] * _place(key)
+
+
+## Cell `key` in its part's own grid (metres), bent as the body is.
+func _place(key: Vector3i) -> Vector3:
+	var unit: float = visual.voxel_m
+	if visual.bones == null:
+		return Vector3(key)*unit
+	return visual.bones.cell(key)+extent*0.5-Vector3.ONE*unit*0.5
+
+
+## Its parts, those that stand on one frame together: [[the frame (a part's own grid, metres, to the world), {part ids}], ...].
+func _groups(frames: Array[Transform3D]) -> Array:
+	var out := []
+	for id in frames.size():
+		var mine := []
+		for g: Array in out:
+			if (g[0] as Transform3D).is_equal_approx(frames[id]):
+				mine = g
+				break
+		if mine.is_empty():
+			mine = [frames[id], {}]
+			out.append(mine)
+		mine[1][id] = true
+	return out
 
 
 func _moving_paper() -> bool:
@@ -496,17 +613,117 @@ func _nearest(at: Vector3, section: String = "") -> Vector3i:
 	var ids: PackedByteArray = visual._ids
 	var slots: Dictionary = visual._slots
 	var filter: int = visual._names.find(section)
-	var moving := _moving_paper()
-	for k: Vector3i in visual.cells:
-		var i := ids[slots[k]]
-		if filter >= 0 and i != filter:
+	if _moving_paper():
+		for k: Vector3i in visual.cells:
+			if filter >= 0 and ids[slots[k]] != filter:
+				continue
+			var ds := at.distance_squared_to(torso.to_global(visual.posed_point(k)))
+			if ds < best:
+				closest = k
+				best = ds
+		return closest
+	var groups := _groups(frames)
+	# (What does not bend is looked for close by first, in every part; only where there is none of it, one cell after another.)
+	var tries := groups if visual.bones != null else groups+groups
+	for turn in tries.size():
+		var g: Array = tries[turn]
+		var only: Dictionary = g[1]
+		if filter >= 0:
+			if not only.has(filter):
+				continue
+			only = {filter: true}
+		var all_ := turn >= groups.size()
+		if all_ and best < pow(8.0*unit*float(visual.global_basis.get_scale().x),2.0):
+			break
+		var f: Transform3D = g[0]
+		if absf(f.basis.determinant()) < 1.0e-10:
 			continue
-		var spot := torso.to_global(visual.posed_point(k)) if moving else frames[i] * (Vector3(k) * unit)
-		var ds := at.distance_squared_to(spot)
-		if ds < best:
-			closest = k
-			best = ds
+		var p := f.affine_inverse()*at
+		var scale := f.basis.get_scale().abs().x
+		var found := []
+		if visual.bones != null:
+			found = visual.bones.nearest(p-extent*0.5+Vector3.ONE*unit*0.5,visual.cells,ids,slots,only,sqrt(best)/scale)
+		else:
+			found = _nearest_still(p/unit,only,sqrt(best)/scale/unit,all_)
+		if not found.is_empty():
+			closest = found[0]
+			best = pow(float(found[1])*scale*(1.0 if visual.bones != null else unit),2.0)
 	return closest
+
+
+## The live cell of the parts `only` nearest to `c` (in cells): [cell, distance], or nothing nearer than `most`: ring by ring
+## outward through 8 of them, or (`all_`) one by one.
+func _nearest_still(c: Vector3, only: Dictionary, most: float, all_: bool) -> Array:
+	var ids: PackedByteArray = visual._ids
+	var slots: Dictionary = visual._slots
+	var cells: Dictionary = visual.cells
+	var best := most
+	var out := []
+	var mid := Vector3i(c.round())
+	if not all_:
+		if not AABB(-Vector3.ONE*9.0,Vector3(_grid)+Vector3.ONE*18.0).has_point(c):
+			return out
+		for r in 9:
+			if r-0.87 > best:
+				return out
+			for x in range(-r,r+1):
+				for y in range(-r,r+1):
+					var step := 1 if absi(x) == r or absi(y) == r or r == 0 else 2*r
+					for z in range(-r,r+1,step):
+						var k := mid+Vector3i(x,y,z)
+						if cells.has(k) and only.has(ids[slots[k]]):
+							var d := c.distance_to(k)
+							if d < best:
+								best = d
+								out = [k,d]
+		return out
+	for k: Vector3i in cells:
+		if only.has(ids[slots[k]]):
+			var d := c.distance_to(k)
+			if d < best:
+				best = d
+				out = [k,d]
+	return out
+
+
+## The live cells within `reach` (metres) of cell `center`, each with how far it lies from it in the world. What bends is measured
+## along its flesh, as it was built.
+func _about(center: Vector3i, near: Vector3, reach: float) -> Array:
+	var out := []
+	if _moving_paper():
+		for k: Vector3i in visual.cells:
+			var d := torso.to_global(visual.posed_point(k))-near
+			if d.length_squared() <= reach*reach:
+				out.append([k,d])
+		return out
+	var unit: float = visual.voxel_m
+	var ids: PackedByteArray = visual._ids
+	var slots: Dictionary = visual._slots
+	var cells: Dictionary = visual.cells
+	for g: Array in _groups(_frames()):
+		var f: Transform3D = g[0]
+		if absf(f.basis.determinant()) < 1.0e-10:
+			continue
+		var c := Vector3(center)
+		var turn := f.basis*unit
+		if visual.bones != null:
+			turn = f.basis*visual.bones.frame_at(visual._center(center)).basis*unit
+		else:
+			c = f.affine_inverse()*near/unit
+		var r := reach/maxf(0.0001,turn.get_scale().abs()[turn.get_scale().abs().min_axis_index()])
+		var lo := Vector3i((c-Vector3.ONE*r).ceil()).clamp(Vector3i.ZERO,_grid)
+		var hi := Vector3i((c+Vector3.ONE*r).floor()).clamp(-Vector3i.ONE,_grid-Vector3i.ONE)
+		for x in range(lo.x,hi.x+1):
+			for y in range(lo.y,hi.y+1):
+				var flat := r*r-(x-c.x)*(x-c.x)-(y-c.y)*(y-c.y)
+				if flat < 0.0:
+					continue
+				var deep := sqrt(flat)
+				for z in range(maxi(lo.z,ceili(c.z-deep)),mini(hi.z,floori(c.z+deep))+1):
+					var k := Vector3i(x,y,z)
+					if cells.has(k) and g[1].has(ids[slots[k]]):
+						out.append([k,turn*(Vector3(k)-c)])
+	return out
 
 
 func part_at(at: Vector3) -> String:
@@ -523,6 +740,23 @@ func part_target(section: String) -> Vector3:
 	var point: Vector3 = visual._parts[i].global_position
 	var k := _nearest(point, section)
 	return torso.to_global(visual.posed_point(k)) if k.x >= 0 else point
+
+
+## A place on the body as it was modelled (in the torso's own frame), where its flesh is now, in the world. Every aim, mark and
+## string that lies on a creature asks here; `torso.to_global` is only where it would be if the body never bent.
+func flesh_at(p: Vector3) -> Vector3:
+	if visual == null or visual.bones == null:
+		return torso.to_global(p)
+	var tr: Transform3D = visual.transform
+	var q := tr.affine_inverse()*p
+	return torso.global_transform*(tr*(visual.bones.flesh(q)*q))
+
+
+## The same, with how the flesh has turned there: a frame to paint in.
+func flesh_frame(p: Vector3) -> Transform3D:
+	if visual == null or visual.bones == null:
+		return torso.global_transform.translated_local(p)
+	return Transform3D(torso.global_basis*visual.bones.flesh(visual.transform.affine_inverse()*p).basis,flesh_at(p))
 
 
 func pos() -> Vector3:
@@ -567,14 +801,28 @@ func kick(impulse: Vector3) -> void:
 			part.apply_central_impulse(dv * part.mass)
 
 
+## How far it is worn down: what it has lost, and what the blows were worth beyond what they broke out.
 func lost_fraction() -> float:
-	return 1.0 - float(visual.cell_count()) / maxf(1.0, _whole_cells)
+	return minf(1.0, 1.0 - float(visual.cell_count()) / maxf(1.0, _whole_cells) + _unseen)
 
 
-func _release(part: Core, voxels: Array, axis: Vector3, kg: float) -> void:
+## What is left of a part, in cells, as the rules count it: the wear that broke nothing out is gone too.
+func part_left(section: String) -> int:
+	return maxi(0, int(_remaining.get(section, 0)) - int(_worn.get(section, 0)))
+
+
+func _release(part: Core, voxels: Array, axis: Vector3, kg: float, whole := false) -> void:
 	if voxels.is_empty():
 		return
-	var live := get_tree().get_nodes_in_group(CHIP_GROUP)
+	if BossDeath.has(self) and not whole:
+		# What a blow takes off a boss comes down in lumps: one slab of it would hide the fight and lie on the winner.
+		var lumps := BossDeath.lumps(voxels)
+		if lumps.size() > 1:
+			for lump: Array in lumps:
+				_release(part, lump, axis, kg * lump.size() / voxels.size())
+			return
+	# (A cut-off half is no chip: the next ones do not push it out.)
+	var live := get_tree().get_nodes_in_group(CHIP_GROUP).filter(func(c: Node) -> bool: return not c.has_meta("cut_off"))
 	if live.size() >= PIECE_CAP:
 		live[0].remove_from_group(CHIP_GROUP)
 		live[0].queue_free()
@@ -583,10 +831,49 @@ func _release(part: Core, voxels: Array, axis: Vector3, kg: float) -> void:
 	var piece := Chunk.spawn(part, voxels, axis, null, Vector3.ZERO, 2.0, spin)
 	if piece != null:
 		piece.add_to_group(CHIP_GROUP)
+		piece.set_meta("cells_m3", voxels.size() * pow(part.vf * part.part_scale, 3.0))
 		piece.mass = maxf(0.001, kg)
+		if whole:
+			_fit(piece, voxels)
+			piece.set_meta("cut_off", voxels.size())
+			piece.linear_velocity = part.velocity_at(piece.global_position) + axis * 0.7
+			piece.angular_velocity = Vector3.UP.cross(axis) * 0.9
+			get_tree().create_timer(float(_body.whole_piece_s), false, true).timeout.connect(func():
+				if is_instance_valid(piece):
+					piece.queue_free())
 
 
-func erase_cells(keys: Array, scatter: bool = false, axis := Vector3.DOWN, school := "") -> int:
+## A great piece lies on its own flesh, not on the corners of the box round it: a box for each third of it, each way.
+func _fit(piece: Chunk, voxels: Array) -> void:
+	var into := piece.global_transform.affine_inverse()
+	var shape: CollisionShape3D = null
+	for n in piece.get_children():
+		if n is CollisionShape3D:
+			shape = n
+	if shape == null or voxels.size() < 60:
+		return
+	var whole := AABB(shape.position - piece.half, piece.half * 2.0)
+	var steps := Vector3.ONE
+	for i in 3:
+		steps[i] = clampf(ceilf(whole.size[i] / (whole.size[whole.size.max_axis_index()] / 4.0)), 1.0, 4.0)
+	var rough := {}
+	for v in voxels:
+		var p: Vector3 = into * (v.p as Vector3)
+		var at := Vector3i(((p - whole.position) / whole.size * steps).clamp(Vector3.ZERO, steps - Vector3.ONE * 0.01))
+		rough[at] = (rough[at] as AABB).expand(p) if rough.has(at) else AABB(p, Vector3.ZERO)
+	var unit: float = visual.voxel_m
+	shape.free()
+	for at: Vector3i in rough:
+		var box := BoxShape3D.new()
+		var room := (rough[at] as AABB).grow(unit * 0.5)
+		box.size = room.size
+		var part := CollisionShape3D.new()
+		part.shape = box
+		part.position = room.get_center()
+		piece.add_child(part)
+
+
+func erase_cells(keys: Array, scatter: bool = false, axis := Vector3.DOWN, school := "", whole := false) -> int:
 	var buckets := {}
 	for key: Vector3i in keys:
 		if not visual.cells.has(key):
@@ -612,6 +899,9 @@ func erase_cells(keys: Array, scatter: bool = false, axis := Vector3.DOWN, schoo
 			var k := part.grid_key(index)
 			var section := _section(k)
 			_remaining[section] -= 1
+			if _tired.erase(k):
+				_worn[section] = int(_worn.get(section, 0)) - 1
+				_unseen -= 1.0 / maxf(1.0, _whole_cells)
 			all_keys.append(k)
 			if not scatter:
 				continue
@@ -623,8 +913,9 @@ func erase_cells(keys: Array, scatter: bool = false, axis := Vector3.DOWN, schoo
 				tint = tint.darkened(0.56)
 			elif school == "ice":
 				tint = tint.lerp(Color("b2f1ff"), 0.5)
+			tint = BossDeath.tone(self, tint)
 			var frame: Transform3D = frames[visual._ids[visual._slots[k]]]
-			var point := torso.to_global(visual.posed_point(k)) if moving else frame * (Vector3(k) * float(visual.voxel_m))
+			var point := torso.to_global(visual.posed_point(k)) if moving else frame * _place(k)
 			voxels.append({"p": point, "color": tint, "i": index})
 		var unit_kg := float(_chapter_kg.sheet if model_id.begins_with("foldling_") else _kilograms) / _whole_cells
 		var kg := minf(part.material_kg, unit_kg * indices.size())
@@ -639,7 +930,7 @@ func erase_cells(keys: Array, scatter: bool = false, axis := Vector3.DOWN, schoo
 				if not mark.is_empty():
 					visual.stain(mark.position,mark.normal,part.vf*pow(voxels.size(),1.0/3.0))
 			else:
-				_release(part, voxels, axis, kg)
+				_release(part, voxels, axis, kg, whole)
 			_last_removed.append({"part": part, "indices": indices, "voxels": voxels, "chunk": not liquid})
 			voxels_lost.emit(self, parts.find(part), indices, voxels)
 		removed_count += indices.size()
@@ -661,7 +952,7 @@ func sever_piece(section: String) -> void:
 	for k: Vector3i in visual.cells:
 		if _section(k) == section:
 			keys.append(k)
-	erase_cells(keys, true)
+	erase_cells(keys, true, Vector3.DOWN, "", true)
 
 
 ## A copied lesson is still a real blow, but its caster has to remain
@@ -673,50 +964,272 @@ func _quest_parts() -> Array:
 	return QUEST_PARTS
 
 
+## After a blow on these of its bodies: everything it has cut loose falls, and what hung on that, until all that is left holds.
+func drop_cut(struck: Array, axis: Vector3, school: String) -> void:
+	for turn in 4:
+		var had: int = visual.cell_count()
+		for part: Core in struck:
+			_separate(part, axis, school)
+		_let_unheld(axis, school)
+		if visual.cell_count() == had:
+			return
+		struck = parts.filter(func(p: Core) -> bool: return p.strikes > 0 and p.alive_count > 0)
+
+
+## Where the biggest lump is not the creature itself: the part that is (the lecturer, not his blackboard).
+const BASE := {"forgotten_lecturer": "mantle"}
+
+
+## The lumps of a body beside its base: all but the biggest, or but the one with most of the part that is its base.
+func _pieces(part: Core) -> Array:
+	var out := part.loose_lumps()
+	var base := str(BASE.get(model_id, ""))
+	if out.is_empty() or base == "" or _layout.get(base, "") != part.primary or not active_part(base):
+		return out
+	var most := int(_remaining[base])
+	var holds := -1
+	for i in out.size():
+		var n := 0
+		for idx: int in out[i]:
+			n += int(_section(part.grid_key(idx)) == base)
+		if n * 2 > int(_remaining[base]):
+			holds = i
+		most -= n
+	if holds < 0 or most * 2 > int(_remaining[base]):
+		return out
+	var other := {}
+	for loose in out:
+		for idx: int in loose:
+			other[idx] = true
+	var big := PackedInt32Array()
+	for i in part.alive.size():
+		if part.alive[i] and not other.has(i):
+			big.append(i)
+	out[holds] = big
+	return out
+
+
+## What no longer holds to the body's base falls off it in one piece (Guy, 25 Dec: as in WRECKSMITH). The base of each body is its
+## biggest lump. Runes, orbiting specks and other pieces that floated before the cut keep their own anchors; of a living boss the
+## lump that still has most of a puzzle part stays too.
 func _separate(part: Core, axis: Vector3, school: String) -> void:
 	if part.alive_count == 0:
 		return
 	var anchors := _quest_parts()
-	# Same face-connected flood as a wounded wizard. Runes, orbiting specks
-	# and other pieces that floated before the cut keep their own anchors.
-	for loose in part.loose_lumps():
+	var pieces := _pieces(part)
+	# Leaves and gems that never touched the body but sat on it go when what they sat on has gone; several may sit on one another.
+	var leaning := []
+	var adrift := {}
+	# (Of a thing that hung free and is itself cut, the biggest piece hangs on.)
+	var biggest := {}
+	for loose in pieces:
+		var id := int(part.anchor_cells.get(loose[0], 0))
+		if id > 0 and loose.size() > (biggest[id].size() if biggest.has(id) else 0):
+			biggest[id] = loose
+	for loose in pieces:
+		var id := int(part.anchor_cells.get(loose[0], 0))
+		if id > 0 and biggest[id] == loose:
+			continue
+		if id < 0:
+			leaning.append(loose)
+		for idx: int in loose:      # (what has just been cut off holds nothing any more)
+			adrift[part.grid_key(idx)] = true
+	var found := true
+	while found and not leaning.is_empty():
+		found = false
+		for loose in leaning.duplicate():
+			if _leans(part, loose, adrift):
+				found = true
+				leaning.erase(loose)
+				for idx: int in loose:
+					adrift.erase(part.grid_key(idx))
+	_let_float(part, pieces, adrift)
+	for loose in pieces:
 		var lump := []
 		var attached := false
+		var quest := {}
 		for idx: int in loose:
 			var k := part.grid_key(idx)
-			if part.anchor_cells.has(idx) or (boss and _section(k) in anchors):
+			if part.anchor_cells.has(idx) and not adrift.has(k):
 				attached = true
 				break
+			var name_ := _section(k)
+			if boss and not _collapsed and name_ in anchors:
+				quest[name_] = int(quest.get(name_, 0)) + 1
 			lump.append(k)
+		for name_: String in quest:
+			attached = attached or int(quest[name_]) * 2 > int(_remaining[name_])
 		if not attached:
-			erase_cells(lump, true, axis, school)
+			_part_off(lump, axis, school)
 	if part == torso or part.alive_count == 0 or part.strikes < 2:
 		return
-	if part.alive_count * 2 > int(_counts[part.primary]):
+	if part.alive_count * 2 > int(_counts[part.primary]) or _holds_quest(part):
 		return
-	# A torn outer page can share a rigid body with a guarded cover or
-	# the glass around a heart. Do not detach the puzzle along with it.
+	_part_off(_cells_of(part), axis, school)
+
+
+## A drop that floats by itself belongs to the flesh it floats by: where that has just been cut off, it falls too.
+func _let_float(part: Core, pieces: Array, adrift: Dictionary) -> void:
+	if adrift.size() < 200:
+		return
+	var small := []
+	var floating := {}
+	for loose in pieces:
+		if int(part.anchor_cells.get(loose[0], 0)) > 0 and loose.size() * 40 < _whole_cells and not adrift.has(part.grid_key(loose[0])):
+			small.append(loose)
+			for idx: int in loose:
+				floating[idx] = true
+	if small.is_empty():
+		return
+	# (Some fifteen hundred cells of each side are enough to tell which is nearer.)
+	var gone := PackedVector3Array()
+	var keys := adrift.keys()
+	for n in range(0, keys.size(), maxi(1, keys.size() / 1500)):
+		gone.append(Vector3(keys[n]))
+	var stays := PackedVector3Array()
+	var step := maxi(1, part.alive_count / 1500)
+	var seen := 0
+	for idx in part.alive.size():
+		if not part.alive[idx] or floating.has(idx):
+			continue
+		seen += 1
+		if seen % step == 0:
+			var k := part.grid_key(idx)
+			if not adrift.has(k):
+				stays.append(Vector3(k))
+	for loose in small:
+		var p := Vector3(part.grid_key(loose[loose.size() / 2]))
+		if _gap(gone, p) < _gap(stays, p):
+			for idx: int in loose:
+				adrift[part.grid_key(idx)] = true
+
+
+static func _gap(points: PackedVector3Array, p: Vector3) -> float:
+	var least := INF
+	for q in points:
+		least = minf(least, q.distance_squared_to(p))
+	return least
+
+
+## What floats of a body before it is first struck: every cell of it, with the number of its piece; below 0 if that does not hang in
+## the air by itself (a rune, a spark) but sits right by the body without quite touching it (a leaf on its twig).
+func note_floating(part: Core) -> void:
+	var id := 0
+	for loose in _pieces(part):
+		var own := {}
+		for idx: int in loose:
+			own[part.grid_key(idx)] = true
+		id += 1
+		# (A great piece is a thing of its own: a blackboard does not fall with the sleeve that touched it.)
+		var mark := -id if loose.size() * 7 < _whole_cells and _leans(part, loose, own) else id
+		for idx: int in loose:
+			part.anchor_cells[idx] = mark
+
+
+## Whether a live cell that is not of `but` lies within two cells of the lump (of a big one, some forty of its cells are asked).
+func _leans(part: Core, loose: Array, but: Dictionary) -> bool:
+	for n in range(0, loose.size(), maxi(1, loose.size()/40)):
+		var k := part.grid_key(loose[n])
+		for x in range(-2, 3):
+			for y in range(-2, 3):
+				for z in range(-2, 3):
+					var near := k + Vector3i(x, y, z)
+					if visual.cells.has(near) and not but.has(near):
+						return true
+	return false
+
+
+## A torn outer page can share a rigid body with a guarded cover or the glass around a heart: the puzzle never goes along with it.
+func _holds_quest(part: Core) -> bool:
 	if boss and not _collapsed:
-		for section: String in anchors:
+		for section: String in _quest_parts():
 			if active_part(section) and body_for(section) == part:
-				return
-	var rest := []
+				return true
+	return false
+
+
+func _cells_of(part: Core) -> Array:
+	var out := []
 	for i in part.alive.size():
 		if part.alive[i]:
-			rest.append(part.grid_key(i))
-	erase_cells(rest, true, axis, school)
+			out.append(part.grid_key(i))
+	return out
+
+
+func _part_off(lump: Array, axis: Vector3, school: String) -> void:
+	if boss and not _collapsed:
+		# What is left keeps its own floor: the lost half is no debt of it.
+		for k: Vector3i in lump:
+			_stock[_section(k)] -= 1
+	erase_cells(lump, true, axis, school, lump.size() > 40)
+
+
+## Where two of its bodies touched when it was whole: {body: {other body: [[cell, neighbour], ...]}}; the same for every one of a model.
+static var _touching := {}
+func _links_of() -> Dictionary:
+	if not _touching.has(model_id):
+		var out := {}
+		if bodies.size() > 1 and not model_id.begins_with("foldling_"):
+			for id: String in bodies:
+				if bodies[id] == torso:
+					continue
+				for k: Vector3i in _cells_of(bodies[id]):
+					for step: Vector3i in [Vector3i.RIGHT,Vector3i.LEFT,Vector3i.UP,Vector3i.DOWN,Vector3i.BACK,Vector3i.FORWARD]:
+						if not visual.cells.has(k+step):
+							continue
+						var other: String = _layout[_section(k+step)]
+						if other == id:
+							continue
+						for pair: Array in [[id,other,k,k+step],[other,id,k+step,k]]:
+							if not out.has(pair[0]):
+								out[pair[0]] = {}
+							if not out[pair[0]].has(pair[1]):
+								out[pair[0]][pair[1]] = []
+							out[pair[0]][pair[1]].append([pair[2],pair[3]])
+		_touching[model_id] = out
+	return _touching[model_id]
+
+
+## A limb whose joint has been shot away on either side falls off whole.
+func _let_unheld(axis: Vector3, school: String) -> void:
+	if bodies.size() < 2 or not _touching.has(model_id) or model_id.begins_with("foldling_") or cid == "ink_drops":
+		return
+	var links := _links_of()
+	var held := [torso]
+	var i := 0
+	while i < held.size():
+		var id: String = (held[i] as Core).primary
+		i += 1
+		for other: String in links.get(id, {}):
+			var part = bodies.get(other)
+			if not is_instance_valid(part) or part in held or part.alive_count == 0:
+				continue
+			for pair: Array in links[id][other]:
+				if visual.cells.has(pair[0]) and visual.cells.has(pair[1]):
+					held.append(part)
+					break
+	for id: String in bodies:
+		var part: Core = bodies[id]
+		# (One that never touched another hangs by a chain, a thread or a spell: its joint is not of flesh.)
+		if part in held or part.alive_count == 0 or not links.has(id) or _holds_quest(part):
+			continue
+		_part_off(_cells_of(part), axis, school)
 
 
 func chip(at: Vector3, direction: Vector3, impulse: float, school: String, section := "", cut_normal := Vector3.ZERO, pointed := false, guarded := false, push := true) -> int:
 	_last_removed = []
 	last_cells = []
+	last_wear = 0.0
 	_severed.clear()
 	if impulse <= 0.0 or visual.cells.is_empty():
 		return 0
 	var axis := direction.normalized()
 	if axis.is_zero_approx():
 		axis = Vector3.UP
-	last_part = part_at(at) if section == "" else section
+	var center := _nearest(at, section)
+	last_part = section if section != "" else (_section(center) if center.x >= 0 else "")
+	if visual.bones != null and not _collapsed:
+		visual.bones.strike(torso.to_local(at),torso.global_basis.inverse()*axis,clampf(impulse/maxf(1.0,total_mass()),0.4,3.0)*float(_body.get("bone_throw",2.6)))
 	var struck := body_for(last_part) as Core
 	if not is_instance_valid(struck):
 		return 0
@@ -735,15 +1248,15 @@ func chip(at: Vector3, direction: Vector3, impulse: float, school: String, secti
 	var scales: Array = _body.crater_scale
 	var volume_radius := pow(float(_whole_cells), 1.0/3.0) * struck.vf * struck.part_scale
 	var radius := maxf(struck.vf * struck.part_scale, volume_radius * width * clampf(pow(impulse / STANDARD_BLOW, 1.0/3.0), float(scales[0]), float(scales[1])))
+	var share := 1.0 if model_id.begins_with("foldling_") or cid == "ink_drops" else float(_body.break_share)
 	if model_id.begins_with("foldling_") and age < float(memory.get("wet", 0.0)):
 		radius *= pow(float(memory.spec.damage.wet_tear_mult), 1.0/3.0)
-	var center := _nearest(at, last_part)
+	if share < 1.0 and not cut_normal.is_zero_approx():
+		share = sqrt(share)      # (an edge goes on through: that is how a body is cut in two)
+	# The whole of the blow wears the body down (last_wear); only its heart, of this radius to the whole, breaks out.
+	var heart := clampf(maxf(struck.vf * struck.part_scale, radius * pow(share, 1.0/3.0)) / radius, 0.0, 1.0)
 	if center.x < 0:
 		return 0
-	var frames := _frames()
-	var ids: PackedByteArray = visual._ids
-	var slots: Dictionary = visual._slots
-	var moving := _moving_paper()
 	var unit: float = visual.voxel_m
 	var near := torso.to_global(visual.posed_point(center))
 	# As with Fighter.apply_hit, a blade cuts in the plane of its edge
@@ -760,35 +1273,51 @@ func chip(at: Vector3, direction: Vector3, impulse: float, school: String, secti
 	if boss and not _collapsed:
 		for quest: String in _quest_parts():
 			if _stock.has(quest) and (guarded or quest != last_part or quest not in QUEST_PARTS):
-				spare[quest] = int(_remaining.get(quest, 0)) - ceili(float(_stock[quest]) * floor_share)
-	for key: Vector3i in visual.cells:
-		var point := torso.to_global(visual.posed_point(key)) if moving else frames[ids[slots[key]]] * (Vector3(key) * unit)
-		var delta := point - near
+				spare[quest] = int(_remaining.get(quest, 0)) - int(_worn.get(quest, 0)) - ceili(float(_stock[quest]) * floor_share)
+		if visual.cell_count() < float(_body.base_min) * _whole_cells:
+			for name_: String in _stock:
+				spare[name_] = 0
+	var reach := radius * (2.0 if slice else 1.0) + (radius * 2.0 if pointed else 0.0)
+	for row: Array in _about(center, near, reach):
+		var key: Vector3i = row[0]
+		var delta: Vector3 = row[1]
+		var in_heart := true
 		if pointed:
 			# Ice and metal pierce along the incoming velocity.
 			var depth := delta.dot(axis)
-			if depth < -thickness or depth > radius * 2.0 or delta.slide(axis).length_squared() > limit * 0.42:
+			var wide := delta.slide(axis).length_squared()
+			if depth < -thickness or depth > radius * 2.0 or wide > limit * 0.42:
 				continue
-		elif delta.length_squared() > limit or (slice and absf(plane.dot(delta)) > thickness):
-			continue
+			in_heart = depth <= radius * 2.0 * heart and wide <= limit * 0.42 * heart * heart
+		else:
+			var far := delta.length_squared()
+			if far > limit or (slice and absf(plane.dot(delta)) > thickness):
+				continue
+			in_heart = far <= limit * heart * heart
 		var name_ := _section(key)
+		var tired := _tired.has(key)
+		if tired and not in_heart:
+			continue
 		if spare.has(name_):
 			if int(spare[name_]) <= 0:
 				continue
-			spare[name_] = int(spare[name_]) - 1
+			spare[name_] = int(spare[name_]) - int(not tired)
+		last_wear += 0.0 if tired else 1.0
+		if not in_heart:
+			_tired[key] = true
+			_worn[name_] = int(_worn.get(name_, 0)) + 1
+			_unseen += 1.0 / maxf(1.0, _whole_cells)
+			continue
 		var part := body_for(name_) as Core
 		affected[part] = true
 		last_cells.append(key)
 	for part: Core in affected:
 		if part.strikes == 0:
-			for loose in part.loose_lumps():
-				if not loose.is_empty():
-					part.anchor_cells[loose[0]] = true
+			note_floating(part)
 		part.strikes += 1
 	var count: int = visual.cell_count()
 	erase_cells(last_cells, true, axis, school)
-	for part: Core in affected:
-		_separate(part, axis, school)
+	drop_cut(affected.keys(), axis, school)
 	return count - int(visual.cell_count())
 
 
@@ -827,7 +1356,8 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		var shares: Array = CreatureReactData.arr("creature_max_share")
 		var cap := float(shares[1] if str(hit.get("section", last_part)) in (row.get("sever", {}) as Dictionary) else shares[0]) * float(_whole_cells) / 0.8
 		var dmg := float(hit.get("impulse", 0.0)) * CreatureReactData.f("chip_dmg_per_Ns") * resist * float(hit.get("chip_share", 1.0))
-		result.dmg = maxf(float(result.dmg), minf(dmg, cap))
+		# (HitChips breaks out its share too, and the rest is wear: break_share.)
+		result.dmg = maxf(float(result.dmg), minf(dmg, cap) * (1.0 if model_id.begins_with("foldling_") or cid == "ink_drops" else float(_body.break_share)))
 		_sever_by_damage(part, hit, result)
 	result.removed = _last_removed
 	result.severed = _severed.duplicate()
@@ -868,6 +1398,8 @@ func collapse() -> void:
 			else:
 				part.apply_central_impulse((spread + Vector3.UP * 0.4) * part.mass)
 				part.angular_velocity += Vector3(0.35, -0.7, 0.6) * (1 + parts.find(part) % 3)
+	if BossDeath.has(self) and director is CreatureDirector:   # (a body alone, with no fight round it, just falls apart)
+		memory.fall = BossDeath.new(self)   # (a boss gives way in a manner of its own: boss_death.gd)
 	_sync_remains()
 	died.emit(self, "creature")
 
@@ -895,6 +1427,9 @@ func _sync_remains() -> void:
 			continue
 		var part: Core = bodies[primary]
 		var mesh: MeshInstance3D = visual._parts[i]
+		if memory.has("fall") and memory.fall.held.has(section):
+			mesh.global_transform = memory.fall.held[section]
+			continue
 		var frame := part.global_transform.scaled_local(Vector3.ONE * part.part_scale)
 		mesh.global_transform = frame.translated_local(visual._rest[i] - centers[primary])
 
@@ -902,6 +1437,10 @@ func _sync_remains() -> void:
 func _physics_process(dt: float) -> void:
 	if _collapsed:
 		death_age += dt
+		if memory.has("fall"):
+			memory.fall.step(dt)
+		if visual.motion != null:
+			visual.motion.fall(visual,dt)
 		_sync_remains()
 		return
 	if still:
@@ -971,7 +1510,7 @@ func quest_floor() -> Dictionary:
 	var floor_share := float(CreatureDirector._balance.get("guarded_floor", 1.0))
 	for quest: String in _quest_parts():
 		if _stock.has(quest) and (quest not in QUEST_PARTS or not bool(pending_hit.get("solution", false))):
-			keep[quest] = int(_remaining.get(quest, 0)) - ceili(float(_stock[quest]) * floor_share)
+			keep[quest] = int(_remaining.get(quest, 0)) - int(_worn.get(quest, 0)) - ceili(float(_stock[quest]) * floor_share)
 	return keep
 
 

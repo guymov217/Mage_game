@@ -2,8 +2,12 @@ extends RefCounted
 ## The chapter-four Atlas. Progress is per spell, never per contact.
 ## The ribbon is a real part of the tome's posed voxel mesh. Hide it while
 ## burnt so CreatureTrace can't hit an invisible ribbon on the other side.
+const Ground := preload("res://scripts/creatures/boss_ground.gd")
+const Beats := preload("res://scripts/creatures/boss_beats.gd")
+const Life := preload("res://scripts/creatures/boss_life.gd")
 const Art := preload("res://scripts/creatures/atlas_boss_art.gd")
 const Leaf := preload("res://scripts/creatures/atlas_leaf.gd")
+const Acts := preload("res://scripts/creatures/tome_acts.gd")
 const TABLE := "res://data/creatures/bestiary/open_tome.json"
 const PAGES := ["earth","fire","water"]
 const BINDINGS := ["spine","left_binding","right_binding"]
@@ -42,15 +46,18 @@ static func enter(a: Creature) -> void:
 		"guard_until":0.0,"smear":false,"wear":false,"sheets":a._remaining.duplicate(),
 		"root_until":0.0,"root_base":Vector3.ZERO,"root_hold":Vector3.ZERO,"moss":{},
 		"hit_at":-1.0,"last_hit":Vector3.ZERO,"stamp":0.0},true)
+	a.memory.merge({"ribbon_until":a.age,"turned":false,"leaves":[],"torn":0,"burnt":0,"wedges":0,"wedged":false,"split":false,
+		"jammed_at":-1,"shut_at":-INF,"clap":{},"clap_k":0.0})
+	a.memory.taken = func(p: Vector3) -> bool: return Acts.taken(a,p)
 	a.next_attack = a.age + 1.55
+	Beats.start(a)
 	Art.enter(a)
 
 
 # Coordinates in the source volume, transformed by the animated part
 # instead of its physics proxy. The ribbon's lower tassel is the widest.
 static func _mark(a: Creature, part: String, local: Vector3) -> Vector3:
-	var model: Node3D = a.visual.get_node(part)
-	return model.to_global(local - a.visual._pivot(part))
+	return a.visual.on_part(part,local)
 
 
 static func ribbon(a: Creature) -> Vector3:
@@ -79,10 +86,51 @@ static func _jam(a: Creature) -> void:
 	a.director.cue(a,"weakness")
 
 
+## The hall is its open book. It turns the page he stands on: that half of the floor is thrown over, and he has to cross the
+## fold to the other page. Only the turning flings its ribbon out of the leaves; a moment later the book has drawn it in again.
+static func _pages(a: Creature) -> void:
+	var m := a.memory
+	if not is_finite(a.next_attack) or folded(a):
+		return
+	var row: Dictionary = Ground.cfg("open_tome")
+	Acts.step(a)
+	if m.beat > 0 and Acts.on(a):
+		m.goal = int(Acts.cfg().goal)   # (from its first page on it is the fight in parts)
+	if m.stage == 0 and m.burn_until <= 0.0:
+		var out: bool = a.age < float(m.ribbon_until) and Acts.ribbon(a)
+		if a.visual.get_node("bookmark").visible != out:
+			_ribbon_visible(a,out)
+			if out:
+				a.director.flash(ribbon(a),RED,0.6)
+	if m.floor_until > 0.0 or m.move != "" or a.age < m.grip_until:
+		return
+	var id := Beats.press(a,(Acts.act(a) if Acts.on(a) else 0) if m.stage == 0 else Acts.JAMMED,m.stage == 1,[],Vector3(a.home.x,0.0,a.home.z))
+	if id == "turn":
+		m.turned = true
+		var h: Dictionary = Ground.of(a).find("page_turn")
+		Life.of(a).now("page_turn",float(h.tell))
+		a.next_attack = maxf(a.next_attack,a.age+float(h.tell)+float(row.after_turn_s))
+		h.when = func(_h: Dictionary) -> void:
+			if is_instance_valid(a) and a.alive:
+				a.memory.ribbon_until = a.age+float(row.ribbon_s)
+				Acts.turned(a,h)
+				if Acts.ribbon(a):
+					a.director.cue(a,"weakness")
+				Life.of(a).lash(a.director.player()-a.pos(),1.6)
+
+
+	elif id == "clap":
+		Acts.clap(a,Ground.of(a).find("board_clap"))
+
+
+static func ribbon_out(a: Creature) -> bool:
+	return a.memory.stage == 0 and a.visual.get_node("bookmark").visible
+
+
 static func _wear(a: Creature) -> bool:
 	for part in ["left_pages","right_pages"]:
 		var original := float(a.memory.sheets.get(part,0))
-		if original <= 0.0 or float(a._remaining.get(part,0)) > (1.0-float(_cfg.boss.pages_jam_share))*original:
+		if original <= 0.0 or float(a.part_left(part)) > (1.0-float(_cfg.boss.pages_jam_share))*original:
 			return false
 	return true
 
@@ -177,13 +225,15 @@ static func hit(a: Creature, school: String, form: String, power: float, at: Vec
 		a.telegraph = 0.0
 		m.move = ""
 		a.next_attack = a.age + float(_cfg.schools.lightning.stun_s)
-	if not m.wear and _wear(a):
+	if m.stage == 0 and Acts.wedge(a,elements,at):
+		return
+	if not m.wear and not Acts.on(a) and _wear(a):
 		m.wear = true
 		if m.stage == 0:
 			_jam(a)
 		return
 	if m.stage == 0:
-		if m.burn_until > 0.0:
+		if m.burn_until > 0.0 or not a.visual.get_node("bookmark").visible:
 			return
 		if m.move == "leaf_cut" and part.ends_with("turning_leaf") and ("fire" in elements or "blades" in elements):
 			m.move = ""
@@ -203,7 +253,7 @@ static func hit(a: Creature, school: String, form: String, power: float, at: Vec
 		return
 	if part not in BINDINGS or (not m.wear and a.age >= m.jam_until):
 		return
-	# Stone lodges in the stitching for two marks. Other heavy Bolts use
+	# On Master stone lodges in the stitching for two marks. Other heavy Bolts use
 	# their actual momentum, not the spell's visual size.
 	var stone := "earth" in elements and form == "bolt"
 	var ev: CastEvent = d.projectiles.event_for(a.last_spell_id)
@@ -212,9 +262,13 @@ static func hit(a: Creature, school: String, form: String, power: float, at: Vec
 		force = ev.spec.speed_mps * ev.spec.mass_kg
 	if not stone and force < float(_cfg.mechanic.solving_hit_J):
 		return
-	m.hits = mini(m.goal,int(m.hits)+(2 if stone else 1))
+	m.hits = mini(m.goal,int(m.hits)+(2 if stone and m.hard and not Acts.on(a) else 1))
 	m.hit_at = a.age
 	m.last_hit = at
+	if not m.hard and not m.wear:
+		# The blow shakes the stuck page loose: it reads on, and he has to cross for the next one.
+		m.jam_until = minf(float(m.jam_until),a.age+float(Ground.cfg("open_tome").after_blow_s))
+		m.ribbon_until = a.age
 	var cracked := bool(m.unbound)
 	m.unbound = int(m.hits)*2 >= int(m.goal)
 	d.flash(at,GOLD,0.83)
@@ -285,7 +339,9 @@ static func _choose(a: Creature) -> void:
 	if m.next != "":
 		var request: String = m.next
 		m.next = ""
-		if request=="floor_page" and folded(a):
+		if request == "floor_page" and (m.turn%3 != 0 or Ground.of(a).live() != "") and not m.hard and not d.get_meta("story_beat",-1) == -1:
+			request = "page_cast"   # (in the story the floor is turned, and only every third page is laid out in strips)
+		if request=="floor_page" and (folded(a) or Acts.on(a) and Acts.act(a) != Acts.READ):   # (later the torn pages take the floor)
 			request = "page_cast"
 		_warn(a,request)
 		return
@@ -322,12 +378,19 @@ static func tick(a: Creature, dt: float) -> void:
 		a.torso.angular_velocity = a.torso.angular_velocity.move_toward(Vector3.ZERO,dt*18.0)
 	else:
 		a.face(a.pos()*2.0-d.player() if away else d.player(),dt)
+	Acts.swing(a,dt)
+	Acts.sheet(a)
+	Acts.stone(a)
+	var over := Acts.place(a)
+	if over.is_finite():
+		goal = over
 	if m.move == "spine_slam":
 		goal.y += 1.6
 	elif m.move == "cover_clap":
 		goal.y -= 0.87
-	a.seek(goal,3.3 if m.move in ["spine_slam","cover_clap"] else float(a.cfg.speed),dt)
+	a.seek(goal,float(Acts.cfg().fly_mps) if over.is_finite() else 3.3 if m.move in ["spine_slam","cover_clap"] else float(a.cfg.speed),dt)
 	_watch(a)
+	_pages(a)
 	if m.floor_until > 0.0:
 		_floor_tick(a)
 	if m.echo_at > 0.0 and a.age >= m.echo_at:
@@ -473,6 +536,7 @@ static func _bridge(a: Creature) -> void:
 
 static func cleanup(a: Creature) -> void:
 	_remove_bridge(a)
+	Acts.cleanup(a)
 	if is_instance_valid(a.memory.get("fold")):
 		a.memory.fold.away()
 		a.memory.erase("fold")

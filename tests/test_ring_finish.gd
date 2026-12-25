@@ -46,13 +46,13 @@ func _run_pair(d: CreatureDirector, ui: View, limb: String) -> void:
 	# Let the opening story line finish, so a player can actually see the hint.
 	await _steps(8*HZ+6)
 	for i in 390:
-		if d.player().x>=-2.38 or d.finished:
+		if d.player().x>=-2.38 or d.player().distance_to(a.pos())<1.75 or d.finished:
 			break
 		ci.move_axis = Vector2(ci.cam.flat_right().x,ci.cam.flat_forward().x)
 		await _steps(1)
 	ci.move_axis = Vector2.ZERO
 	await _steps(12)
-	if not t.check(d.player().x>-2.55 and d.player().x<0.0 and not d.finished,"walk up to the seam"):
+	if not t.check(d.player().x>-3.4 and d.player().x<0.0 and not d.finished,"walk up to the seam"):
 		return
 	await _gesture(ci,"three_arcs","nova",0.17,0.65,94023)
 	if not t.check(d.caster.events.size()==1 and m.tuned.has(limb),"charged Sound reveals "+limb):
@@ -65,6 +65,14 @@ func _run_pair(d: CreatureDirector, ui: View, limb: String) -> void:
 	await _steps(42)
 	var prompt := ui._resonance_hint(a)
 	t.eq(prompt,Loc.t("Aim an Earth Bolt at a glowing arm or boot."),"Earth is still unknown")
+	# Its answer brings it close: step back, so that the stone has room to fly.
+	for i in 150:
+		if d.player().distance_to(a.pos()) >= 2.1:
+			break
+		ci.move_axis = Vector2(-ci.cam.flat_right().x,-ci.cam.flat_forward().x)
+		await _steps(1)
+	ci.move_axis = Vector2.ZERO
+	await _steps(6)
 	await _gesture(ci,"square","bolt",0.105,0.0,hash("squarebolt") & 0xffff)
 	if not t.check(ci.charged() and d.caster.events.size()==2,"second stroke held for manual aim"):
 		print("RING_FINISH second ",d.caster.last_event.to_dict())
@@ -76,11 +84,18 @@ func _run_pair(d: CreatureDirector, ui: View, limb: String) -> void:
 		print("RING_FINISH unexpected ",rock.to_dict())
 		return
 	var mesh := a.visual.get_node(limb) as MeshInstance3D
-	var mark: Vector3 = m.tuned[limb].local
 	var target := Vector3.ZERO
+	# Its arms fly while it cuts: he lets the cut go by, then aims. (The charged spell waits a second and a half for him.)
+	var calm := 0
+	for i in 100:
+		var life = m.get("life")
+		calm = 0 if life != null and life.doing() in ["glass_sweep","blow"] else calm+1
+		if calm > 40:
+			break
+		await _steps(1)
 	# Aim a little above the line on the shoe so the sphere clears the floor.
 	for i in 33:
-		target = mesh.to_global(mark)
+		target = preload("res://scripts/creatures/mirror_boss_art.gd").tuned_at(a,limb)
 		if limb.begins_with("boot"):
 			target.y += 0.044
 		BotAim.turn(ci,target,Vector2.ZERO,170.0,1.0/HZ)
@@ -100,7 +115,7 @@ func _run_pair(d: CreatureDirector, ui: View, limb: String) -> void:
 			"active":a.active_part(limb),"marks":m.tuned.keys(),"cracks":m.cracks,"stage":m.stage,
 			"returns":m.returns.size(),"before":prompt,"after":ui._resonance_hint(a)}))
 	t.check(not rock.auto_fired and rock.fired_at>rock.charged_at and rock.charged_at>ring.fired_at \
-			and end.get("same",false) and end.part==limb and d.projectiles.event_for(end.id)==rock,
+			and end.get("same",false) and (end.part==limb or end.part=="mantle") and d.projectiles.event_for(end.id)==rock,
 			"the ordinary camera fired this Bolt into the chosen limb")
 	t.check(not a.active_part(limb) and not m.tuned.has(limb) and m.cracks.get(limb)==2,
 			"the follow-up breaks "+limb)

@@ -1,5 +1,7 @@
 # The Forgotten Lecturer (`forgotten_lecturer`): detailed design
 
+**The story's fight (24 Dec, [living_bosses.md](living_bosses.md)):** he takes his place. Every lesson rings one seat, the ruler strikes the rest of the hall, and an answer counts only from the seat. Where the two differ, living_bosses.md holds.
+
 DESIGN: "הבסטיארי הקסום" (table row and "המרצה שנשכח: העיצוב המפורט"). Data: `data/creatures/bestiary/forgotten_lecturer.json` (every number). Trial chapter 8. Disrupts: **recall under time pressure: what to draw, read from a foe's board, before he finishes**. Status: design for the build; what exists today on beasts/chapter1 is listed in section 10 with the changes this design asks for.
 
 Nobody remembers the lecturer's name. They remember the lecture: it went on in the old hall long after he left. The chalk dust of a thousand lessons kept his shape, his gown, his spectacles and his pointer. He still teaches: he chalks a glyph on the board, stroke by stroke, and when it is finished it flies. Copy it before he finishes and the spell is yours, mana and all, and losing a lesson cracks him. Copy it wrong and he rings your mistake in red chalk and sends it back.

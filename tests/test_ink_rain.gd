@@ -13,6 +13,7 @@ func _open(hard := false) -> CreatureDirector:
 	attach(d)
 	for frame in 6:
 		await get_tree().physics_frame
+	d.active[0].memory.plain = true   # (its body and its old order; the parts of the story fight: test_boss_acts.gd)
 	return d
 
 

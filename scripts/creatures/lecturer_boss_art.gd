@@ -1,6 +1,7 @@
 extends RefCounted
 ## One batch for the gilded slate, flying chalk, mistakes and dust.
 ## The glyphs use exactly the recognizer's path and reading direction.
+const Acts := preload("res://scripts/creatures/exam_acts.gd")
 const U := Vector3.UP
 const X := Vector3.RIGHT
 const Z := Vector3.BACK
@@ -95,7 +96,7 @@ static func _rad(t: float) -> Vector3:
 
 
 static func board_basis(a: Creature) -> Transform3D:
-	return a.torso.global_transform.translated_local(Vector3(1.38,0.28,-0.04))
+	return a.flesh_frame(Vector3(1.38,0.28,-0.04))
 
 
 static func side_basis(a: Creature) -> Transform3D:
@@ -205,7 +206,7 @@ static func _ribbon(a: Creature, out: Array, face: Transform3D, school: String, 
 	var nib := f*float(pts.size()-1)
 	var index := mini(floori(nib),pts.size()-2)
 	var end := face*(pts[index].lerp(pts[index+1],nib-index)*2.70+Vector3(0.11,-0.11,0.29))
-	var start := a.torso.to_global(Vector3(-0.96,-0.28+0.065*cos(a.age*2.2),0.58))
+	var start := a.flesh_at(Vector3(-0.96,-0.28,0.58))
 	var elbow := start.lerp(end,0.5)+face.basis*Vector3(-0.52,-0.77,0.40)
 	for i in 18:
 		var u := (i+fposmod(a.age*5.0,1.0))/18.0
@@ -265,6 +266,24 @@ static func _hourglass(out: Array, tr: Transform3D, dt: float) -> void:
 			_box(out,frame*Vector3(0.0,y,0.046),Vector3.ONE*0.056,MINT,1.72,frame.basis)
 
 
+## The sponge goes over it in three strokes and leaves a wet, empty board.
+static func _smear(out: Array, face: Transform3D, dt: float) -> void:
+	for n in 3:
+		var u := clampf(dt*3.6-n*0.8,0.0,1.0)
+		if u <= 0.0:
+			continue
+		var from := Vector3(-1.15 if n%2 == 0 else 1.15,0.85-0.8*n,0.05)
+		var to := Vector3(-from.x,from.y-0.25,0.05)
+		var end := from.lerp(to,u)
+		_bar(out,face*from,face*end,0.42,GRAY,0.30)
+		_bar(out,face*(from+U*0.16),face*(end+U*0.16),0.05,CHALK,0.42)
+		if u < 1.0:
+			_box(out,face*(end+Z*0.12),Vector3(0.52,0.36,0.26),BRASS,1.1,face.basis)
+			for i in 10:
+				var s := fposmod(dt*2.0+i*0.137,1.0)
+				_box(out,face*(end+Vector3(sin(i*2.4)*0.5*s,0.2*s,0.2+0.6*s))-U*0.7*s*s,Vector3.ONE*0.07*(1.0-s),CHALK,1.3)
+
+
 static func _lesson(a: Creature, tr: Transform3D, out: Array) -> void:
 	var m := a.memory
 	var t := a.age
@@ -309,7 +328,10 @@ static func _lesson(a: Creature, tr: Transform3D, out: Array) -> void:
 				if m.move=="last_chalk":
 					_glyph(out,m.reply_face,school,2.70,1.0,ROSE,t,m.memory_mode or side)
 				else:
-					_glyph(out,face,school,2.70,f,color,t,m.memory_mode or side)
+					if Acts.wiped(a):
+						_smear(out,face,t-float(m.start)-float(Acts.cfg().show_s))
+						continue
+					_glyph(out,face,school,2.70,Acts.written(a,f),color,t,m.memory_mode or side)
 					if side:
 						_ribbon(a,out,face,school,f)
 	for n in 30:
@@ -354,7 +376,7 @@ static func _threats(a: Creature, out: Array) -> void:
 			var marker: Vector3 = m.ram_from.lerp(end,f).slide(U)+U*0.053
 			_bar(out,marker,marker+offset*0.52-m.ram_dir*0.66,0.093,ROSE,1.68)
 	elif m.move in ["pointer_rap","chalk_stub"]:
-		var p := a.torso.to_global(Vector3(-0.42,0.04,0.98))
+		var p := a.flesh_at(Vector3(-0.42,0.04,0.98))
 		if m.move=="pointer_rap":
 			_bar(out,p,p.lerp(m.target,0.53+f*0.39),0.08,ROSE,1.8)
 		elif not m.hard:

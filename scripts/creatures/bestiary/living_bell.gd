@@ -145,7 +145,11 @@ func hit(_a: Creature, school: String, _form: String, _power: float, _at: Vector
 	var pair := [school, payload]
 	var part := c.last_part
 	# (the clapper ball hangs inside the mouth: only a spell that reaches it is on the clapper, never one on the shell around it)
-	var on_clapper := part == "clapper" or c.part_at(_at) == "clapper"
+	# (the blow has already taken the bronze it struck: what is nearest now may be the clapper far behind it, so it has to touch)
+	var on_clapper := part == "clapper"
+	if not on_clapper and c.part_at(_at) == "clapper":
+		var gap := c.torso.to_global(c.visual.posed_point(c._nearest(_at,"clapper"))).distance_to(_at)
+		on_clapper = gap < 0.07
 	if on_clapper and c.age < float(c.memory.get("clapper_frozen_until", -1.0)) and not "ice" in pair:
 		_die("clapper_shattered")
 		return
@@ -204,14 +208,14 @@ func striker() -> Vector3:
 
 
 func _shell_lost() -> float:
-	return 1.0 - float(c._remaining.get("shell", 0)) / maxf(1.0, float(c._stock.get("shell", 0)))
+	return 1.0 - float(c.part_left("shell")) / maxf(1.0, float(c._stock.get("shell", 0)))
 
 
 func _mount_lost() -> float:
 	var lost := 0.0
 	for s: String in ["yoke", "corbel"]:
 		if int(c._stock.get(s, 0)) > 0:
-			lost = maxf(lost, 1.0 - float(c._remaining.get(s, 0)) / float(c._stock.get(s, 1)))
+			lost = maxf(lost, 1.0 - float(c.part_left(s)) / float(c._stock.get(s, 1)))
 	return lost
 
 

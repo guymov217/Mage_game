@@ -14,6 +14,7 @@ func _open() -> CreatureDirector:
 	attach(d)
 	for frame in 5:
 		await get_tree().physics_frame
+	d.active[0].memory.plain = true   # (its body, not the parts of the story fight: test_boss_acts.gd)
 	return d
 
 
@@ -78,6 +79,10 @@ func _paid(school: String) -> void:
 	await act(d,{"wait":1.50,"guard":true})
 	t.check(Storm.altitude(a)=="" and _tone(a,Storm.CloudArt.IRON)==0 and _tone(a,Storm.CloudArt.LILAC)==0,
 		"only the real hunger timer survives")
+	for frame in 4*Engine.physics_ticks_per_second:
+		if m.hungry or d.finished:
+			break
+		await get_tree().physics_frame
 	t.check(m.hungry and Coach.storm_plan(a).get("combo",false),"Fire and Water still required")
 	await _close(d)
 
@@ -168,6 +173,10 @@ func test_weight_cannot_stack_or_buff_a_locked_normal_gust() -> void:
 	t.check(m.altitude_until==end and m.charges==2,"feeding twice never extends the same effect")
 	Storm._open(a)
 	t.check(Coach.storm_plan(a,valid.spec).get("discharge",false),"never encourage feeding an open eye")
+	# (Its hail lets a spell through only from the calm under the eye.)
+	d.wizard.f.teleport(Vector3(m.eye.x,d.player().y,m.eye.z))
+	await get_tree().physics_frame
+	a.last_spell_id = 0
 	Storm.hit(a,"fire","bolt",a.pos(),"water")
 	t.check(m.breaks==1 and Storm.altitude(a)=="" and not m.heavy_rain,"the next phase starts clean")
 	await _close(d)

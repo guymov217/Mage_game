@@ -126,7 +126,10 @@ static func cells(a: Creature, ribbon: Vector3, left: Vector3, right: Vector3) -
 	var folded: bool = m.has("fold") and m.fold.opened<0.0
 	if m.has("fold"):
 		_crease(out,m.fold,now)
-	if m.stage == 0 and not folded:
+	var shown: bool = m.stage != 0 or a.visual.get_node("bookmark").visible or m.burn_until > 0.0 or now<m.root_until
+	if folded or not shown:
+		pass   # (while it keeps its ribbon in, nothing points at it)
+	elif m.stage == 0:
 		# A scarlet pennant and a V-shaped tassel at the physical bookmark.
 		var center := ribbon+face*0.19
 		if now<m.root_until:
@@ -147,7 +150,7 @@ static func cells(a: Creature, ribbon: Vector3, left: Vector3, right: Vector3) -
 			_bar(out,q+u*0.19,q-x*s*0.15,0.073,PAPER)
 			if m.shut or now < m.guard_until:
 				_bar(out,center+x*s*0.52-u*0.56+face*0.28,center-x*s*0.52+u*0.56+face*0.28,0.17,INK)
-	elif not folded:
+	else:
 		for focus: Vector3 in [left,right]:
 			var pos := focus+face*0.19
 			var r := 0.62+sin(now*5)*0.04

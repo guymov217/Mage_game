@@ -24,6 +24,8 @@ instance uniform vec4 react;
 instance uniform vec4 status;
 instance uniform float rim;
 varying vec3 cell;
+varying flat vec3 facing;
+//BONES
 #ifdef PAPER_MARGIN
 """ + FoldlingSurface.MARGIN + """
 #endif
@@ -32,12 +34,18 @@ void vertex() {
     paper_face = abs(NORMAL);
 #endif
     cell = (VERTEX + origin) / unit_m - NORMAL * 0.125;
+    facing = abs(NORMAL);
     if (ink.w > 0.0) {
         vec3 centered = VERTEX + origin;
         centered.y *= 1.0 - 0.99*ink.w;
         centered.xz = mix(centered.xz, vec2(float(dims.x),float(dims.z))*unit_m*0.5, ink.w*ink.w);
         VERTEX = centered-origin;
     }
+#ifdef BONES
+    vec3 rest_at = VERTEX + origin - half_size;
+    bone_bend((VERTEX + origin)/unit_m,int(UV.x*16.0),rest_at,NORMAL);
+    VERTEX = rest_at + half_size - origin;
+#endif
 }
 void fragment() {
     ivec3 p = clamp(ivec3(floor(cell)),ivec3(0),dims-ivec3(1));
@@ -48,6 +56,27 @@ void fragment() {
     vec3 ruled = paper_margin(mark > 0.05 ? torn_edge.rgb : COLOR.rgb,cell,page.gba,paper_face);
 #else
     float mark = texelFetch(removed_map,ivec2(i%1024,i/1024),0).r;
+    if (mark > 0.0 && mark < 0.04) {
+        // The rim of a face, and more of it the flatter it is seen, is asked for in the empty cells beside it: it belongs to the
+        // nearest cell of that face, or a body that is gone leaves its outline in the air.
+        ivec3 u = facing.x > 0.5 ? ivec3(0,1,0) : ivec3(1,0,0);
+        ivec3 w = facing.z > 0.5 ? ivec3(0,1,0) : ivec3(0,0,1);
+        float nearest = 1000.0;
+        float found = 1.0;
+        for (int a = -3; a <= 3; a++) {
+            for (int b = -3; b <= 3; b++) {
+                ivec3 q = p + u*a + w*b;
+                if (any(lessThan(q,ivec3(0))) || any(greaterThanEqual(q,dims))) { continue; }
+                vec3 gap = vec3(q) + 0.5 - cell;
+                float far = dot(gap,gap);
+                if (far >= nearest) { continue; }
+                int j = q.x + dims.x*(q.y + dims.y*q.z);
+                float there = texelFetch(removed_map,ivec2(j%1024,j/1024),0).r;
+                if (there == 0.0 || there >= 0.04) { nearest = far; found = there; }
+            }
+        }
+        mark = found;
+    }
 #endif
     if (mark > 0.9) { discard; }
     vec3 base = mix(COLOR.rgb, potion.rgb, potion.a * 0.75);
@@ -79,7 +108,7 @@ void fragment() {
     ALBEDO = base;
     METALLIC = metal;
     ROUGHNESS = effects.z < 0.0 ? 0.94 : gloss;
-    float edge = pow(1.0-max(0.0,dot(VIEW,NORMAL)),2.5);
+    float edge = pow(1.0-clamp(dot(VIEW,NORMAL),0.0,1.0),2.5);
     EMISSION = base * (mark > 0.0 ? heat : luminous * max(0.0, effects.w))
         + vec3(1.0,0.24,0.035) * (0.14+edge*1.15) * effects.x
         + vec3(0.64,0.81,1.0) * (effects.y+max(0.0,effects.z)*edge*0.7);
@@ -120,7 +149,24 @@ void fragment() {
     }
 }
 """
+## What fills the rim of a wound (cubes just inside it) bends with the same bones.
+const CAP := """
+shader_type spatial;
+uniform float unit_m;
+//BONES
+void vertex() {
+    vec3 middle = INSTANCE_CUSTOM.xyz;
+    vec3 rest_at = middle + VERTEX;
+    bone_bend((middle + half_size)/unit_m + sign(VERTEX)*0.5,int(INSTANCE_CUSTOM.w+0.5),rest_at,NORMAL);
+    VERTEX = rest_at - middle;
+}
+void fragment() { ALBEDO = COLOR.rgb; ROUGHNESS = 0.8; }
+"""
+## The mark of a place in the grid where the model has no cell (of 255; below every real mark).
+const NEVER := 5
 static var _shader: Shader
+static var _bent: Shader
+static var _cap: Shader
 static var _catalog: Dictionary
 static var _indices: Dictionary
 static var _glow: Dictionary
@@ -146,6 +192,9 @@ var _release := 0.0
 var _warning := false
 var _paper: FoldlingSurface
 var _ink: InkSurface
+var bones: CreatureBones            # (null: its parts are rigid)
+var _mats: Array[ShaderMaterial] = []
+var motion: CreatureMotion          # (how it moves its bones)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
@@ -209,6 +258,8 @@ func load_art(key: String, extent: Vector3) -> void:
 	assert(n == _ids.size() and n == int(info.cell_count))
 	_image = Image.create(1024, ceili(_dims.x*_dims.y*_dims.z / 1024.0), false,
 			Image.FORMAT_RGBA8 if _paper else Image.FORMAT_R8)
+	if not _paper:
+		_image.fill(Color8(NEVER,0,0))      # (where no cell ever was; those that are get theirs below)
 	var palette: Array[Color] = []
 	for i in 256:
 		var off := 72 + n * 4 + i * 4
@@ -224,8 +275,20 @@ func load_art(key: String, extent: Vector3) -> void:
 			_mark(grid)
 		else:
 			cells[grid] = palette[raw[b+3]-1]
+			if not _paper:
+				var index := grid.x+_dims.x*(grid.y+_dims.y*grid.z)
+				_image.set_pixel(index%1024,index/1024,Color.BLACK)
 	_write_marks()
 	_texture = ImageTexture.create_from_image(_image)
+	bones = CreatureBones.of(key,voxel_m,extent)
+	_mats.clear()
+	if bones:
+		bones.sort_cells(cells)
+		if _bent == null:
+			_bent = Shader.new()
+			_bent.code = SURFACE.replace("shader_type spatial;","shader_type spatial;\n#define BONES").replace("//BONES",CreatureBones.SHADER)
+			_cap = Shader.new()
+			_cap.code = CAP.replace("//BONES",CreatureBones.SHADER)
 	var scene: PackedScene = load(ART + "models/" + key + ".glb")
 	var root := scene.instantiate()
 	for part_id in _names:
@@ -240,7 +303,10 @@ func load_art(key: String, extent: Vector3) -> void:
 		for surface in mesh.mesh.get_surface_count():
 			var src := mesh.mesh.surface_get_material(surface) as StandardMaterial3D
 			var mat := ShaderMaterial.new()
-			mat.shader = FoldlingSurface.ruled_shader(SURFACE) if _paper else _shader
+			mat.shader = FoldlingSurface.ruled_shader(SURFACE) if _paper else _bent if bones else _shader
+			if bones:
+				bones.bind(mat)
+				_mats.append(mat)
 			mat.set_shader_parameter("unit_m", voxel_m)
 			mat.set_shader_parameter("dims", _dims)
 			mat.set_shader_parameter("origin", mesh.position + extent*0.5)
@@ -252,6 +318,11 @@ func load_art(key: String, extent: Vector3) -> void:
 				mat.set_shader_parameter("torn_edge", FoldlingSurface.INKS.tear)
 			mesh.set_surface_override_material(surface,mat)
 	root.free()
+	if bones:
+		for mesh in _parts:
+			mesh.extra_cull_margin = extent.length()*0.5   # (bent, it leaves the box it was made in)
+		motion = CreatureMotion.of(key,bones)
+		show_bones()
 	if not _holes.is_empty():
 		_close_faces()
 	transform = Transform3D.IDENTITY
@@ -283,13 +354,44 @@ func part_name_at(p: Vector3i) -> String:
 	return _names[_ids[_slots[p]]] if _slots.has(p) else ""
 
 
+## The bend, handed to everything that draws it.
+func show_bones() -> void:
+	var rows := bones.rows()
+	for mat in _mats:
+		mat.set_shader_parameter("bones",rows)
+	for r: Array in _riders:
+		if is_instance_valid(r[0]):
+			var f := bones.flesh(r[2])
+			r[0].transform = Transform3D(f.basis,f*(r[1] as Vector3)-r[1])
+
+
+## A place on the resting body (metres from its middle), where it is now in the body's own frame.
+func bent(p: Vector3) -> Vector3:
+	return bones.bend(p) if bones else p
+
+
+## The same for a place that belongs to a part which may also turn on its joint: in the world. `p`: in the model.
+func on_part(part: String, p: Vector3) -> Vector3:
+	var i := _names.find(part)
+	return _parts[i].to_global((bones.flesh(p)*p if bones else p)-_rest[i])
+
+
+## Something hung on a part goes with its flesh round `spot` (in the model) instead of standing where the part once was.
+var _riders := []
+func carry(node: Node3D, part: String, spot: Vector3) -> void:
+	var i := _names.find(part)
+	_parts[i].add_child(node)
+	if bones:
+		_riders.append([node,_rest[i],spot])
+
+
 func posed_point(p: Vector3i) -> Vector3:
 	if not _slots.has(p):
 		return transform * _center(p)
 	if _paper and not _paper.positions.is_empty():
 		return transform * _paper.positions[paper_id(p)]
 	var i := _ids[_slots[p]]
-	return transform * (_parts[i].transform * (_center(p)-_rest[i]))
+	return transform * (_parts[i].transform * ((bones.cell(p) if bones else _center(p))-_rest[i]))
 
 
 func paper_id(p: Vector3i) -> int:
@@ -438,7 +540,16 @@ func _close_faces() -> void:
 			var cube := BoxMesh.new()
 			cube.size = Vector3.ONE * voxel_m * 0.998
 			cube.material = material
+			if bones:
+				var skin := ShaderMaterial.new()
+				skin.shader = _cap
+				skin.set_shader_parameter("unit_m",voxel_m)
+				bones.bind(skin)
+				skin.set_shader_parameter("bones",bones.rows())
+				_mats.append(skin)
+				cube.material = skin
 			var batch := MultiMesh.new()
+			batch.use_custom_data = bones != null
 			batch.transform_format = MultiMesh.TRANSFORM_3D
 			batch.use_colors = true
 			batch.mesh = cube
@@ -452,6 +563,9 @@ func _close_faces() -> void:
 		for j in groups[id].size():
 			var p: Vector3i = groups[id][j]
 			cap.multimesh.set_instance_transform(j, Transform3D(Basis.IDENTITY, _center(p)-_rest[id]))
+			if bones:
+				var c := _center(p)
+				cap.multimesh.set_instance_custom_data(j,Color(c.x,c.y,c.z,float(bones.layer_of(p))))
 			var tint := cells[p]
 			if _paper:
 				tint = FoldlingSurface.INKS.get(_paper.damage.get(paper_id(p),""),tint)
@@ -736,6 +850,10 @@ func animate(a, dt: float) -> void:
 					pivot = _pivot("spine")
 					var angle := side*(0.17*sin(t*2.1+phase)+wind*0.36)
 					axis = Vector3(0.0,-0.73,0.68)*angle
+				elif id.begins_with("left_") or id.begins_with("right_"):
+					# Its boards swing on the spine (memory.clap_k: under 0 open past flat, over 0 closing on each other).
+					pivot = _pivot("spine")
+					axis = Vector3(0.0,-0.73,0.68)*(-1.0 if id.begins_with("left_") else 1.0)*float(mem.get("clap_k",0.0))
 				elif id=="bookmark":
 					axis.z = 0.09*sin(4*t)
 				elif id=="cast_sparks":
@@ -833,5 +951,7 @@ func animate(a, dt: float) -> void:
 		a.drive_joints(dt)
 	if a is Creature:
 		CreatureAnimator.post_visual(a as Creature, dt)   # (the flinch's drawn shove and squash, on top of the bodies: REACTIONS.md 2.5)
+	if motion and a is Creature:
+		motion.step(a,self,dt)
 	if _paper:
 		_paper.step(self,mem,age)

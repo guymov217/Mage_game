@@ -14,6 +14,7 @@ func _open() -> CreatureDirector:
 	attach(d)
 	for i in 5:
 		await get_tree().physics_frame
+	d.active[0].memory.plain = true   # (its body and its old order; the parts of the story fight: test_boss_acts.gd)
 	return d
 
 
@@ -41,6 +42,7 @@ func test_paid_last_pool_time_then_earth_hits_after_the_normal_spout() -> void:
 	var d := await _open()
 	var a := d.active[0]
 	var m := a.memory
+	m.beat_at = INF   # (its hunts would drag it off the mouth the clock runs in)
 	t.check(d.caster.symbols.has("hourglass") and d.glyph("time")=="hourglass" and _sand(a)==0,"Time in the vault")
 	for i in 2:
 		await act(d,{"school":"ice","aim":Whale.aim(a),"noise":0.0,"size":0.23,"speed":1.65,"delay":0.03})
@@ -81,6 +83,7 @@ func test_paid_last_pool_time_then_earth_hits_after_the_normal_spout() -> void:
 	t.check(is_equal_approx(span,4.0) and absf(a.telegraph-0.95)<0.03,"double the exposure, same spout warning")
 	await act(d,{"wait":2.04,"guard":true})
 	t.check(m.mode=="breach" and m.ready.has("spout"),"the jet still fired")
+	m.dazed_until = m.up_until   # (only a dazed whale is marked: living_bosses.md)
 	await act(d,{"school":"earth","aim":func(): return Whale.aim(a),"size":0.24,"noise":0.0,"speed":1.35,"delay":0.03})
 	for tick in Engine.physics_ticks_per_second:
 		if m.hits==1:
