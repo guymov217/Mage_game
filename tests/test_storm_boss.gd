@@ -126,6 +126,13 @@ func _steam(d: CreatureDirector, a: Creature, hold := false) -> bool:
 	pen.release()
 	if hold:
 		return d.yard.caster.charged()
+	# Draw, then aim: the cloud has drifted and boiled on while he drew.
+	target = a.part_target("vortex") if a.active_part("vortex") else a.pos()
+	for i in 5:
+		var way := cam.global_position.direction_to(target)
+		cam.yaw = atan2(way.x, way.z)
+		cam.pitch = clampf(asin(way.y),deg_to_rad(Tuning.f("camera.pitch_min_deg")),deg_to_rad(Tuning.f("camera.pitch_max_deg")))
+		cam.place(0.0)
 	if not t.check(d.caster.fire(), "the two glyphs charge an aimed shot"):
 		return false
 	var s: SpellSpec = d.caster.events.back().spec
@@ -273,3 +280,14 @@ func test_chapter_through_the_wand() -> void:
 
 func test_master_through_the_wand() -> void:
 	await _run(true,4)
+
+
+## Thrown down, his wand lies on the stone: a bolt that rises from there flies, and one aimed into the stone lands in it.
+func test_a_bolt_rises_from_a_wand_on_the_floor() -> void:
+	var d := await _open()
+	var tip := Vector3(-3.0,0.06,2.0)
+	for up in [true,false]:
+		var way := Vector3(0.3,1.0 if up else -1.0,0.2).normalized()*17.0
+		var from: Vector3 = d.projectiles._clear(tip,way,0.15)
+		t.eq(d.projectiles._sweep(from,way/120.0,0.15,[],false).is_empty(),up,"rising %s" % up)
+	await _close(d)

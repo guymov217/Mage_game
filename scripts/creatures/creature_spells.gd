@@ -241,7 +241,7 @@ func _execute(ev: CastEvent, source: Creature = null, target := Vector3.ZERO, or
 					g = float(_cfg.arc_gravity)
 					velocity.y += 0.5 * g * distance / maxf(spec.speed_mps, 0.1)
 				var r := spec.radius_m * float(_cfg.bolt_core)
-				_shot(tip, velocity, r, spec.subject, spec.power, spec, _parts(shooter), g, enemy, spec.payload, hop)
+				_shot(_clear(tip, velocity, r), velocity, r, spec.subject, spec.power, spec, _parts(shooter), g, enemy, spec.payload, hop)
 			"burst":
 				_burst(tip, aim, spec, source)
 			"beam", "nova", "imbue":
@@ -284,6 +284,22 @@ func _ray(start: Vector3, finish: Vector3, mask: int = COVER, skip: Array[RID] =
 ## a sweep through only the live cells of each articulated mesh.
 func raycast(start: Vector3, finish: Vector3) -> Dictionary:
 	return _sweep(start, finish-start, 0.0, [], false)
+
+
+## A wizard thrown to the floor has his wand on it: what leaves the wand away from the stone does not land in that stone.
+func _clear(tip: Vector3, way: Vector3, radius: float) -> Vector3:
+	if radius <= 0.0:
+		return tip
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.collision_mask = VoxelPart.LAYER_WORLD
+	_probe.radius = radius
+	query.shape = _probe
+	query.transform = Transform3D(Basis.IDENTITY, tip)
+	var rest := get_world_3d().direct_space_state.get_rest_info(query)
+	if rest.is_empty() or (rest.normal as Vector3).dot(way) <= 0.0:
+		return tip
+	var normal: Vector3 = rest.normal
+	return tip + normal * maxf(0.0, radius + 0.01 - (tip - (rest.point as Vector3)).dot(normal))
 
 
 func _sweep(start: Vector3, delta: Vector3, radius: float, skip: Array, enemy: bool) -> Dictionary:
