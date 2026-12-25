@@ -106,11 +106,22 @@ func test_a_whale_cut_in_two_drops_its_tail() -> void:
 
 
 func test_other_bodies_cut_across_drop_the_cut_half() -> void:
-	for row: Array in [["forgotten_lecturer",1,0.62],["mirror_double",1,0.7],["root_lurker",1,0.5]]:
+	for row: Array in [["mirror_double",1,0.7],["root_lurker",1,0.5]]:
 		var a := await _open(row[0])
 		await _cut(a,row[1],row[2])
 		a.director.yard.queue_free()
 		await get_tree().physics_frame
+
+
+func test_the_lecturer_not_his_board_is_the_base() -> void:
+	var a := await _open("forgotten_lecturer")
+	var whole := {}
+	for k: Vector3i in a.visual.cells:
+		whole[a._section(k)] = int(whole.get(a._section(k),0))+1
+	await _cut(a,1,0.62)
+	for id: String in ["mantle","slate"]:
+		t.check(a.part_left(id)*3 > int(whole[id]),"%s: most of it is still there (%d of %d)" % [id,a.part_left(id),whole[id]])
+	a.director.yard.queue_free()
 
 
 func test_a_blow_breaks_out_little_and_still_wears_it_down() -> void:

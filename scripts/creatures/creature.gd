@@ -941,6 +941,39 @@ func drop_cut(struck: Array, axis: Vector3, school: String) -> void:
 		struck = parts.filter(func(p: Core) -> bool: return p.strikes > 0 and p.alive_count > 0)
 
 
+## Where the biggest lump is not the creature itself: the part that is (the lecturer, not his blackboard).
+const BASE := {"forgotten_lecturer": "mantle"}
+
+
+## The lumps of a body beside its base: all but the biggest, or but the one with most of the part that is its base.
+func _pieces(part: Core) -> Array:
+	var out := part.loose_lumps()
+	var base := str(BASE.get(model_id, ""))
+	if out.is_empty() or base == "" or _layout.get(base, "") != part.primary or not active_part(base):
+		return out
+	var most := int(_remaining[base])
+	var holds := -1
+	for i in out.size():
+		var n := 0
+		for idx: int in out[i]:
+			n += int(_section(part.grid_key(idx)) == base)
+		if n * 2 > int(_remaining[base]):
+			holds = i
+		most -= n
+	if holds < 0 or most * 2 > int(_remaining[base]):
+		return out
+	var other := {}
+	for loose in out:
+		for idx: int in loose:
+			other[idx] = true
+	var big := PackedInt32Array()
+	for i in part.alive.size():
+		if part.alive[i] and not other.has(i):
+			big.append(i)
+	out[holds] = big
+	return out
+
+
 ## What no longer holds to the body's base falls off it in one piece (Guy, 25 Dec: as in WRECKSMITH). The base of each body is its
 ## biggest lump. Runes, orbiting specks and other pieces that floated before the cut keep their own anchors; of a living boss the
 ## lump that still has most of a puzzle part stays too.
@@ -948,7 +981,7 @@ func _separate(part: Core, axis: Vector3, school: String) -> void:
 	if part.alive_count == 0:
 		return
 	var anchors := _quest_parts()
-	var pieces := part.loose_lumps()
+	var pieces := _pieces(part)
 	# Leaves and gems that never touched the body but sat on it go when what they sat on has gone; several may sit on one another.
 	var leaning := []
 	var adrift := {}
@@ -1003,12 +1036,13 @@ func _separate(part: Core, axis: Vector3, school: String) -> void:
 ## the air by itself (a rune, a spark) but sits right by the body without quite touching it (a leaf on its twig).
 func note_floating(part: Core) -> void:
 	var id := 0
-	for loose in part.loose_lumps():
+	for loose in _pieces(part):
 		var own := {}
 		for idx: int in loose:
 			own[part.grid_key(idx)] = true
 		id += 1
-		var mark := -id if _leans(part, loose, own) else id
+		# (A great piece is a thing of its own: a blackboard does not fall with the sleeve that touched it.)
+		var mark := -id if loose.size() * 7 < _whole_cells and _leans(part, loose, own) else id
 		for idx: int in loose:
 			part.anchor_cells[idx] = mark
 
