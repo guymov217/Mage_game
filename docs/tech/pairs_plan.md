@@ -93,7 +93,10 @@ Blocks: slide, frozen limb, snow, grip.
 | air + ice | Blizzard | Snow driven sideways by the wind: one hard slow per body, thinned sight and a slick frozen floor left behind. |
 | ice + air | Blizzard | A blizzard that stands where the shard lands: a turning snow column with one hard slow, no view out, a circular shove and a slick floor inside. |
 
-### C. Wind that carries matter
+### C. Wind that carries matter (in work, not run yet, `game/pairs-wave1c-2026-12-25`)
+
+Written otherwise than the rows below say: water + air is a bubble and not a ring of spray (a ring read as Steam cloud without its colour); air + fire is a
+breaker that rolls and not a cone (three cones in one batch look alike). Its flare on other fires stayed.
 
 Blocks: a cone of real particles, blast ring.
 

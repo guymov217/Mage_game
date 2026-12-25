@@ -128,6 +128,12 @@ One control per body per cast. At most `combo.max_zones_per_player` lasting pair
 | earth + ice | Permafrost | The frost runs through the floor as a crack of heaved slabs, past where the rock fell. It plants his boots: no push moves him, a blow twists him where he stands, and he walks off with clods on his feet | Jump it, fire stops it and thaws him, Ward |
 | air + ice | Blizzard, driven | Snow blown one way: it pushes, blows shots back and packs on him till his legs are done. Its Wall is a snowbank that walks, its Raise an avalanche | Step out of the wind, dash shakes it off, fire |
 | ice + air | Blizzard, turning | A standing white column that turns: it carries him round and lets him go sideways, bends every shot, and nobody sees through it | Wind undoes it, walk round it, fire in it |
+| air + fire | Firestorm | A breaker of fire as high as a man rolls down the lane, wider at every metre, and carries him along with it. Any fire in its way makes it taller | Dash or jump through the crest, water stops it, wind turns it back on its maker |
+| fire + air | Blastfire | A small hard ball sits down and breathes in: loose things and people are drawn to it. Then it goes off and throws them all outward under a mushroom of fire. Its Wall is a row that goes off in a chain | Lie down: it passes over; water puts the ball out before it goes |
+| air + water | Spindrift, driven | Rain blown flat washes his feet out and slides him back down the lane. A rainbow stands where it passed, and no fire gets through under it | Turn a corner: spray does not; frost makes hail of it |
+| water + air | Spindrift, blown | A bubble closes on him and lifts him off the floor; when it bursts he drops and its ring throws whoever is near. A free bubble catches a shot and floats off with it | Any blow bursts it, his friend's too |
+| air + earth | Grit | Low sand that eats at the side that faces it, takes the coats off him and blinds him only if he looks into it. His clean shadow stays in the sand | Turn your back on it, close the eyes behind a Ward |
+| earth + air | Shrapnel | The rock need not hit: level with him it stops, hangs, whistles and goes off in all directions, past a Ward held to the front | A pillar between, wind carries the stone off, step away while it hangs |
 
 Built earlier, with scripts of their own beside `scripts/duel/pairs`: Shadow with Lightning (`shadow_wire.gd`), Water with Gravity
 (`school_tides.gd`), Telekinesis with Gravity (`school_trawl.gd`), the spring pair (`spring_pair.gd`) and the ones `school_bolt.gd` loads.
