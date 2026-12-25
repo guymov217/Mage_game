@@ -39,3 +39,5 @@ Never from single stills: that is how a whale made of one block was approved.
 - `ONLY=<encounter> ... --write-movie x.avi -- --probe creature_stage`: rest, blow, hit, run and lying open on a plain floor.
   Look at consecutive frames, then at the film of a real fight.
 - `test_creature_bones`: every skeleton at rest is its own model, bends without a tear, and is struck where it is seen.
+- `creature_cost` (probe): what the motion costs a step. The hit boxes take turns (`boxes_a_step`, 20 for a whole creature), because the engine
+  rebuilds the shape of the whole body for each box that moves: all of them at once cost 2 to 7 ms on a busy machine.

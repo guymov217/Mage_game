@@ -99,6 +99,7 @@ class Core extends VoxelPart:
 	var bone_of_bin := PackedInt32Array()   # (a body that bends: which bone carries each bin)
 	var box_bone := PackedInt32Array()
 	var box_rest := []
+	var _turn := 0
 
 	func configure(actor: Fighter, cells: Dictionary, size: Vector3i, unit: float, kg: float) -> void:
 		fighter = actor
@@ -216,12 +217,25 @@ class Core extends VoxelPart:
 			cs.basis = Basis.IDENTITY
 		_set_boxes(slabs)
 
-	func follow_bones(skel: CreatureBones, middle: Vector3) -> void:
+	## The engine rebuilds the body's whole shape for every box that moves, so they take turns: `most` boxes a step, and only
+	## those that have really gone somewhere. `most` 0: all of them, now.
+	func follow_bones(skel: CreatureBones, middle: Vector3, most := 0) -> void:
 		var k := part_scale
-		for i in mini(boxes.size(),box_bone.size()):
-			var t: Transform3D = skel.now[box_bone[i]]
-			var c := (box_rest[i] as AABB).get_center()
-			boxes[i].transform = Transform3D(t.basis.orthonormalized(),(t*(c/k+middle)-middle)*k)
+		var n := mini(boxes.size(),box_bone.size())
+		var moved := 0
+		for look in (n if most == 0 else mini(n,most*4)):
+			_turn = (_turn+1)%n
+			var t: Transform3D = skel.now[box_bone[_turn]]
+			var c := (box_rest[_turn] as AABB).get_center()
+			var to := Transform3D(t.basis.orthonormalized(),(t*(c/k+middle)-middle)*k)
+			var cs := boxes[_turn] as CollisionShape3D
+			var was := cs.transform
+			if was.origin.distance_squared_to(to.origin) < 0.0002*k*k and was.basis.x.dot(to.basis.x) > 0.9992 and was.basis.y.dot(to.basis.y) > 0.9992:
+				continue
+			cs.transform = to
+			moved += 1
+			if moved == most:
+				return
 
 	func fit_collider() -> void:
 		if not bone_of_bin.is_empty():
@@ -477,13 +491,14 @@ func drive_joints(dt: float) -> void:
 
 
 ## The colliders go where the bones have carried what they stand for.
-func follow_bones() -> void:
+func follow_bones(most := 0) -> void:
 	if visual.bones == null or _collapsed:
 		return
+	var each := ceili(float(most)/bodies.size())      # (`most` boxes a step for the whole creature; 0: all of them)
 	for primary: String in bodies:
 		var part: Core = bodies[primary]
 		if is_instance_valid(part) and part.alive_count > 0:
-			part.follow_bones(visual.bones,centers[primary])
+			part.follow_bones(visual.bones,centers[primary],each)
 
 
 func set_pose(pose: Transform3D) -> void:

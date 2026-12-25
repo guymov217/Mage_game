@@ -19,7 +19,7 @@ class Stand extends Creature:
 		pass
 	func _physics_process(_dt: float) -> void:
 		pass
-	func follow_bones() -> void:
+	func follow_bones(_most := 0) -> void:
 		pass
 
 

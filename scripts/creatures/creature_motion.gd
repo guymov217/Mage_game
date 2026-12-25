@@ -20,7 +20,6 @@ var _mood := {}
 var _loose := PackedFloat32Array()
 var _blink := 2.0
 var _charged := false
-var _tick := 0
 var _at := {}
 var _rng := RandomNumberGenerator.new()
 
@@ -153,8 +152,6 @@ func step(who: Creature, v: Node3D, dt: float) -> void:
 			b.rot[i] *= gain
 	b.follow_through(a.torso,velocity,a.torso.angular_velocity,dt,_loose,float(row.get("back",26.0)),float(row.get("still",5.0)),float(row.get("most",0.5)))
 	b.settle()
-	_tick += 1
-	if _tick%int(row.get("body_every",3)) == 0:
-		a.follow_bones()
+	a.follow_bones(int(row.get("boxes_a_step",20)))
 	if a.director == null or not a.director.yard.headless:
 		v.show_bones()
