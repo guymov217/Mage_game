@@ -37,6 +37,14 @@ Counted from the data on 25 December. The older 24 also need their other forms: 
 | Batch | Pairs | Time per pair | Remarks |
 | --- | --- | --- | --- |
 | A | 6 | about 35 minutes (the lead's measure) | includes the shared forms, floor, steam and lodged blocks, the common matrix of forms and the film script |
+| B | 6 | about 40 minutes of work, and as much again of runs (tests, bots, film) | the ice floor, rime and snow blocks are new; the harness and the film script of batch A were used as they stood. The slowest part is one engine at a time |
+
+### What to check in every batch (each of these was found late once)
+
+- A drawing the reader is not sure of crumbles, in play too: the test kit draws it again (`quality`), it does not loosen the check.
+- A breath, a cone or a wave looks for the SKIN of a great beast (`meets_at`, `brushes`), never for the middle of its body.
+- Two walls of one colour from the player's place: side by side, before the film. Earth + water got its watchmen that way.
+- New pairs reshuffle every seeded bot match. Compare whole samples (12 or 20 seeds with the pairs, without, and with the last batch only), not one seed.
 
 ## The test that they differ
 

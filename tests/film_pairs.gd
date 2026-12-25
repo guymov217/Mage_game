@@ -87,6 +87,7 @@ const SHOTS := {
 const Wide := preload("res://tests/pair_duel_kit.gd")
 const TAKE_S := 2.6
 const WIDE_S := 1.7
+const REST := 300          ## steps between two takes, picture off
 var casts_std: Array = []
 var m: DuelMatch
 var clock := 0
@@ -221,7 +222,7 @@ func _run() -> void:
 		var foe := m.wizard(1).f
 		if std and _shot > 0:
 			get_viewport().disable_3d = true          # (only the first drawing is shown)
-			await Kit.steps(self, HZ)
+			await Kit.steps(self, REST)              # (a man held a moment ago cannot be held again: defense.cc_immunity_s)
 			for i in 2:
 				m.wizard(i).f.teleport(Vector3((i - 0.5) * GAP, 0.0, LANE_Z + 0.9 * i), true)
 			await Kit.steps(self, 40)
