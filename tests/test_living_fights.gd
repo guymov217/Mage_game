@@ -87,8 +87,22 @@ func test_only_the_story() -> void:
 	await _close(d)
 
 
+## A body pressed through the boards would fall for ever, out of every spell's reach, and the fight could not be won.
+func test_nothing_falls_out_of_the_hall() -> void:
+	for id: String in ["root_lurker","foldling_crane"]:
+		var d := await _open(id)
+		var a := d.active[0]
+		var pose := a.torso.global_transform
+		pose.origin += Vector3.DOWN*(a.pos().y+3.0)
+		a.set_pose(pose)
+		await _steps(0.5)
+		t.check(a.alive and a.pos().y > float(Ground.cfg("fight_rules").under_m),"%s comes up through the floor again (%.1f m)" % [id,a.pos().y])
+		await _close(d)
+
+
 func test_the_crane_calls_the_pages() -> void:
 	var d := await _open("foldling_crane")
+	_spared = d
 	t.check(d.course != null,"the story's crane has a course")
 	var most := 0
 	var waves: Array = d.course.row.waves
@@ -100,7 +114,7 @@ func test_the_crane_calls_the_pages() -> void:
 		await _steps(0.1)
 		t.check(not d.finished,"and the fight goes on")
 	t.eq(most,3,"never more than three at once")
-	var flew := await _until(func() -> bool: return Ground.of(d.active[0]).list.any(func(h: Dictionary) -> bool: return h.name == "crane_pass"),8.0)
+	var flew := await _until(func() -> bool: return Ground.of(d.active[0]).list.any(func(h: Dictionary) -> bool: return h.name == "crane_pass"),25.0)   # (a lesson of the first chapter may hold the fight for a while)
 	t.check(flew,"the last cranes fly in line")
 	for a: Creature in d.active.duplicate():
 		d.defeat(a)
@@ -205,6 +219,7 @@ func test_the_moths_write() -> void:
 
 func test_the_echo_walks_in_his_steps() -> void:
 	var d := await _open("wandering_echo")
+	_spared = d
 	var a := d.active[0]
 	var c = d.course
 	await _steps(1.0)

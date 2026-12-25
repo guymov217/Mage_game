@@ -5,18 +5,19 @@
 "foldling_crane": {
 	"value": {
 		"waves": [
-			{"left": 0, "pages": [["foldling_frog",28,6.0],["foldling_frog",-28,6.0]]},
-			{"left": 0, "pages": [["foldling_box",0,5.5],["foldling_crane",55,7.0]]},
-			{"left": 0, "pages": [["foldling_frog",-60,6.0],["foldling_box",30,5.5],["foldling_crane",90,7.0]]},
-			{"left": 0, "flock": true, "pages": [["foldling_crane",-40,7.0],["foldling_crane",0,7.5],["foldling_crane",40,7.0]]}
+			{"left": 0, "pages": [["foldling_frog",28],["foldling_frog",-28]]},
+			{"left": 0, "flock": true, "pages": [["foldling_box",0],["foldling_crane",55]]},
+			{"left": 0, "pages": [["foldling_frog",70],["foldling_frog",-110]]},
+			{"left": 0, "flock": true, "pages": [["foldling_frog",-60],["foldling_box",30],["foldling_crane",90]]},
+			{"left": 0, "flock": true, "pages": [["foldling_crane",-40],["foldling_crane",0],["foldling_crane",40]]}
 		],
-		"clap_m": 1.0, "page_edge_m": 5.8, "page_high_m": 3.7, "shelf_k": 1.1, "shelf_m": 4.2, "slide_s": 1.1, "slide_mps": 5.0,
+		"clap_m": 1.0, "page_edge_m": 5.8, "page_high_m": 3.7, "shelf_m": 4.2, "slide_mps": 5.0,
 		"first_pass_s": 0.4, "between_s": 2.2, "line_s": 1.3, "gather_mps": 9.0, "line_m": 2.5, "low_m": 1.15, "pass_mps": 11.0, "late_s": 0.5, "gap_m": 2.7, "edge_m": 7.5,
-		"swoop_from_m": 6.0, "swoop_past_m": 3.0, "spent_s": 1.2,
-		"swoop": {"name": "crane_swoop", "shape": "lane", "look": "leaf", "tell": 1.15, "active": 0.2, "r0": 0.3, "r1": 9.0, "half": 0.6, "J": 15.0, "push": "along", "school": "", "sound": "world.robe_move"},
+		"swoop_from_m": 6.0, "swoop_past_m": 3.0, "swoop_gap_s": 1.0, "spent_s": 1.2,
+		"swoop": {"name": "crane_swoop", "shape": "lane", "look": "leaf", "tell": 1.15, "active": 0.2, "r0": 0.3, "r1": 9.0, "half": 0.6, "J": 13.0, "push": "along", "school": "", "sound": "world.robe_move"},
 		"pass": {"name": "crane_pass", "shape": "lane", "look": "leaf", "tell": 0.95, "active": 0.2, "r0": 0.3, "r1": 17.0, "half": 0.62, "J": 15.0, "push": "along", "school": "", "sound": "world.robe_move"}
 	},
-	"doc": "swoop_from_m, swoop_past_m: the first page of each wave comes from so far behind him and goes so far past. spent_s: a sheet too torn for any shape goes out so long after its rest. late_s: a pass that something stops is over so long after its time. page_edge_m, page_high_m: a page that strays farther out or higher comes back over the floor first. clap_m: a page too torn to unfold rolls after him until it is so near. waves: the pages each fall lets loose [form, degrees from the line player-to-fallen, metres from him]; left: how many may still stand when the next come; shelf_k, shelf_m: they start so much farther out and so high; slide_s, slide_mps: how long and how fast they slide down while they fold. flock: the last pages fly in line: first_pass_s after they folded, between_s between two passes, line_s at most to gather at gather_mps, line_m high; the pass is low_m over the floor at pass_mps, the strips gap_m apart and never farther out than edge_m."
+	"doc": "swoop_from_m, swoop_past_m: each page of a wave comes from so far off across him and goes so far past, swoop_gap_s after the one before. spent_s: a sheet too torn for any shape goes out so long after its rest. late_s: a pass that something stops is over so long after its time. page_edge_m, page_high_m: a page that strays farther out or higher comes back over the floor first. clap_m: a page too torn to unfold rolls after him until it is so near. waves: the pages each fall lets loose [form, degrees from the line player-to-fallen]; left: how many may still stand when the next come; shelf_m: they start so high; slide_mps: how fast a stray is brought back. flock: the cranes of this wave fly in line: first_pass_s after they folded, between_s between two passes, line_s at most to gather at gather_mps, line_m high; the pass is low_m over the floor at pass_mps, the strips gap_m apart and never farther out than edge_m."
 },
 "root_lurker": {
 	"value": {
@@ -48,7 +49,7 @@
 },
 "glyph_moth": {
 	"value": {
-		"cocoons": [[6.5,-5.5],[7.0,5.0],[-1.0,7.4],[0.5,-7.4],[-6.8,-6.2],[-6.8,6.4],[7.4,-0.4],[-3.8,-7.6],[3.6,7.6]], "hang_m": 2.5, "thin": 2, "hatch": [1,1,2,3], "hatch_s": 1.6,
+		"cocoons": [[6.5,-5.5],[7.0,5.0],[-1.0,7.4],[0.5,-7.4],[-6.8,-6.2],[-6.8,6.4],[7.4,-0.4],[-3.8,-7.6],[3.6,7.6]], "hang_m": 2.5, "thin": 2, "hatch": [1,1,2], "hatch_s": 1.8,
 		"first_s": 0.3, "between_s": 0.1, "rest_s": 2.3, "fleck_s": 0.3, "shook_s": 0.8, "figure_m": 4.4, "out_mps": 8.5, "out_high_m": 2.1, "write_mps": 9.5, "write_high_m": 0.75, "rest_high_m": 1.35,
 		"line": {"name": "moth_line", "shape": "lane", "look": "dust", "tell": 1.25, "active": 0.25, "r0": 0.0, "half": 0.42, "J": 20.0, "push": "along", "school": "air", "sound": "world.robe_move"}
 	},

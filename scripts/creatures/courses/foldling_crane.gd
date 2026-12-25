@@ -1,13 +1,13 @@
 extends "res://scripts/creatures/courses/course.gd"
 ## The crane of the library calls the leaves of its book. Every page that burns to the end lets the next ones loose: they
-## slide out from above the shelves, fold in the air into a frog, a box, a crane, and each has to be burnt or opened on its
-## own terms (chapter_ai.gd). The last three are cranes that fly as one: a line of wings along the wall, three strips marked
-## on the floor, and the pass, a stride above it; between two passes they dive at his hand as cranes do.
+## slide out from above the shelves, cut down through the air across the place where he stands, fold into a frog, a box, a
+## crane, and each has to be burnt or opened on its own terms (chapter_ai.gd). Cranes fly as one: a line of wings along the
+## wall, their strips marked on the floor, and the pass, a stride above it; between two passes they dive at his hand as
+## cranes do. The last three pages are all cranes.
 const Paper := preload("res://scripts/creatures/chapter_ai.gd")
 var flight := {}       # the pass under way: {posts, way, lanes, at, phase}
 var _fly_at := INF
 var _turns := 0
-var _coming := {}      # page -> where it lands, while it slides down
 var _swoop := {}       # the page of a wave that comes down across him: page -> {from, lane}
 
 
@@ -24,29 +24,23 @@ func _call(from: Vector3) -> void:
 	out = out.normalized() if out.length() > 0.5 else Vector3.RIGHT
 	for i in wave.pages.size():
 		var page: Array = wave.pages[i]
-		var at := _clear(him(),out.rotated(U,deg_to_rad(float(page[1]))),float(page[2]))
-		var from_: Vector3 = at*float(row.shelf_k)
-		var late := num("slide_s")
-		if i == 0:
-			from_ = _clear(him(),(him()-at).normalized(),num("swoop_from_m"))
+		# Each comes from over his shoulder, one after the other: a sheet on its edge, down across the place where he stands.
+		var from_ := _clear(him(),out.rotated(U,deg_to_rad(float(page[1]))),num("swoop_from_m"))
 		var a: Creature = d.spawn("foldling_crane",from_+U*num("shelf_m"),Paper.SHEET)
 		if a == null:
 			continue
-		if i == 0:
-			# The first one comes from over his shoulder: a sheet on its edge, down across the place where he stands.
-			var way := him()-from_
-			var h: Dictionary = Ground.of(a).open(row.swoop,{"at":from_,"dir":way.normalized(),"r1":way.length()+num("swoop_past_m"),"cue":"dive"})
-			sweep(h,num("pass_mps"))
-			_swoop[a] = {"from":from_,"lane":h}
-			late = float(h.near)+float(h.r1)/num("pass_mps")
-			at = keep(from_+way.normalized()*float(h.r1),num("page_edge_m"))
+		var way := him()-from_
+		var h: Dictionary = Ground.of(a).open(row.swoop,{"at":from_,"dir":way.normalized(),"r1":way.length()+num("swoop_past_m"),
+			"tell":float(row.swoop.tell)+num("swoop_gap_s")*i,"cue":"dive" if i == 0 else ""})
+		sweep(h,num("pass_mps"))
+		_swoop[a] = {"from":from_,"lane":h}
+		var late := float(h.near)+float(h.r1)/num("pass_mps")
 		Paper._fold(a,String(page[0]),true)
 		a.memory.fold_start = a.age+late-0.4
 		a.memory.fold_at = a.age+late
 		a.memory.act = part
 		a.next_attack = a.age+late+rng.randf_range(0.3,1.2)
-		_coming[a] = at+U*(float(a.cfg.lift) if page[0] == Paper.CRANE else 0.4)
-	_fly_at = d.clock+num("slide_s")+num("first_pass_s") if bool(wave.get("flock",false)) else INF
+	_fly_at = d.clock+float(row.swoop.tell)+num("swoop_gap_s")*wave.pages.size()+num("first_pass_s") if bool(wave.get("flock",false)) else INF
 	sound("world.robe_move",d.player()+out*3.0)
 
 
@@ -60,9 +54,8 @@ func _clear(from: Vector3, way: Vector3, far: float) -> Vector3:
 
 
 func tick(_dt: float) -> void:
-	for a in _coming.keys():
+	for a in _swoop.keys():
 		if not is_instance_valid(a) or not a.alive or a.memory.fold_target == "":
-			_coming.erase(a)
 			_swoop.erase(a)
 	for a: Creature in _swoop:
 		sweep(_swoop[a].lane,num("pass_mps"))
@@ -109,7 +102,7 @@ func _along(a: Creature) -> float:
 
 
 func _line_up() -> void:
-	var wing: Array = d.active.filter(func(a: Creature) -> bool: return _able(a) and not _coming.has(a))
+	var wing: Array = d.active.filter(func(a: Creature) -> bool: return _able(a) and not _swoop.has(a))
 	if wing.is_empty():
 		_fly_at = d.clock+0.5
 		return
@@ -119,6 +112,8 @@ func _line_up() -> void:
 	var mid := him().dot(side)
 	flight = {"wing":wing,"way":way,"posts":{},"lanes":{},"at":d.clock,"phase":"line"}
 	var half: float = num("gap_m")*(wing.size()-1)*0.5
+	if wing.size()%2 == 0:
+		mid += num("gap_m")*(0.5 if rng.randf() < 0.5 else -0.5)   # (one wing always goes through where he stands)
 	mid = clampf(mid,-num("edge_m")+half,num("edge_m")-half)
 	wing.sort_custom(func(x: Creature, y: Creature) -> bool: return x.pos().dot(side) < y.pos().dot(side))
 	for i in wing.size():
@@ -137,7 +132,7 @@ func _over() -> void:
 func drives(a: Creature, dt: float) -> bool:
 	var out := flat(a.pos())
 	var strays: bool = keep(out,num("page_edge_m")) != out or a.pos().y > num("page_high_m")
-	if strays and not (not flight.is_empty() and a in flight.wing) and not _coming.has(a) and d.held != a:
+	if strays and not (not flight.is_empty() and a in flight.wing) and not _swoop.has(a) and d.held != a:
 		# Never up among the shelves, where no spell reaches it: it comes back over the floor first.
 		var way := keep(out,num("page_edge_m")-0.6)
 		if a.model_id == Paper.CRANE or a.pos().y > num("page_high_m"):
@@ -152,9 +147,6 @@ func drives(a: Creature, dt: float) -> bool:
 		var dip := smoothstep(0.0,1.0,clampf(gone/maxf(0.5,float(h.r1)-num("swoop_past_m")),0.0,1.0))
 		a.face(along+(h.dir as Vector3)*2.0,dt*4.0)
 		a.seek(along+U*(lerpf(num("shelf_m"),num("low_m"),dip)+(0.08*sin(a.age*23.0) if gone < 0.0 else 0.0)),num("pass_mps")*1.3,dt)
-		return false
-	if _coming.has(a):
-		a.seek(_coming[a],num("slide_mps"),dt)
 		return false
 	var m := a.memory
 	if a.model_id == Paper.SHEET and m.fold_target == "" and a.age > float(m.hold)+num("spent_s") and d.held != a:

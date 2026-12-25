@@ -3,7 +3,7 @@ extends "res://scripts/creatures/courses/course.gd"
 ## round him, dust falls along its lines, and each moth goes down its own line: five of them write a star, four a square,
 ## three a triangle, two a cross, the last one a single stroke. After the last line they rest where it ended, wings open.
 ## In the corners of the hall hang the next ones in their silk. Whenever the flock is thin some hatch, one at first and
-## three together at the last. Fire on the silk only wakes the one in it, and one just hatched or writing is wrapped
+## two and two. Fire on the silk only wakes the one in it, and one just hatched or writing is wrapped
 ## in its own dust: a spell burns the dust off, and the line it meant to write flares all the same. Written, the dust lies on the floor,
 ## and it burns as he learnt.
 var figure := {}      # {phase, at, who:{a: {from,to,lane}}}
