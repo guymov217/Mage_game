@@ -58,15 +58,15 @@ func aim_at(m: DuelMatch, at: Vector3, slot := 0) -> void:
 	m.wizard(slot).face_yaw = cam.yaw
 
 
-func pair_stroke(m: DuelMatch, symbols: Array, ending: String, size := 0.23) -> Stroke:
-	var pen: StrokeSynth = StrokeSynth.new(12)
+func pair_stroke(m: DuelMatch, symbols: Array, ending: String, size := 0.23, first := 0) -> Stroke:
+	var pen: StrokeSynth = StrokeSynth.new(12 + first)
 	if ending == "bolt":
-		pen = Guide.GuidePen.new(12)
+		pen = Guide.GuidePen.new(12 + first)
 		pen.direction = Picker.flick(symbols[-1])
 	var how := {"symbols": symbols, "ending": ending, "noise": 0.0, "size": minf(size, 0.2) if ending == "imbue" else size, "speed": 1.2, "comma_s": 0.55,
 		"events": true, "hz": HZ, "screen": get_viewport().get_visible_rect().size}
 	if ending != "imbue":
-		return pen.draw(how)
+		return practised(m.casters[0], symbols, ending, how, pen, first)
 	# The hook toward one's own body is the hardest ending to draw: this hand, like a player's, has several tries at it.
 	var cam: Camera3D = m.inputs[0].cam
 	var st: Stroke
@@ -86,13 +86,47 @@ func pair_stroke(m: DuelMatch, symbols: Array, ending: String, size := 0.23) -> 
 	return st
 
 
+## The first of a dozen hands whose sheet the game reads as meant: a drawing that is misread is tried again, as a player would.
+static func practised(c: Caster, symbols: Array, ending: String, how: Dictionary, pen: StrokeSynth, first := 0) -> Stroke:
+	var st: Stroke
+	for hand in range(first, first + 12):
+		if hand > first:
+			var next := StrokeSynth.new(12 + hand)
+			if pen is Guide.GuidePen:
+				next = Guide.GuidePen.new(12 + hand)
+				next.direction = pen.direction
+			pen = next
+		st = pen.draw(how)
+		var read: RecognitionResult = c.recognizer.recognize(st, c.read_opts())
+		if read.ending == ending and read.glyphs.map(func(g): return g.symbol) == symbols:
+			break
+	return st
+
+
+## Draws it with one hand after another until the live pen reads what was meant: it samples a drawing a little differently
+## from the sheet. What it misread goes out unfired.
+func draw_until(court: Node, c: Caster, symbols: Array, ending: String, sheet: Callable) -> void:
+	var ci: CasterInput = court.caster
+	for first in 4 if ending != "imbue" else 1:
+		var old := c.last_event
+		await draw(court, sheet.call(first * 12), ci.wand_hand())
+		var ev: CastEvent = c.charge.ev if c.charge != null else (c.last_event if c.last_event != old else null)
+		var got: SpellSpec = ev.spec if ev != null else null
+		if ending == "imbue" or (got != null and got.form == ending and [got.subject, got.payload] == symbols.map(func(s): return GlyphBank.school_of(s))):
+			return
+		print("misread %s %s as %s: drawn again" % [symbols, ending, [got.subject, got.payload, got.form] if got != null else []])
+		c.drop_charge("dropped")
+		c.pool.mana = Tuning.f("mana.max")
+		await Kit.steps(self, 40)
+
+
 ## Draws, charges, aims at `at` and fires. Returns the live PairCast, or null when the drawing did not become one.
 func cast_pair(m: DuelMatch, symbols: Array, ending: String, at: Vector3, size := 0.23, wait := 6) -> Node:
 	var ci := m.court.caster
 	m.casters[0].pool.mana = Tuning.f("mana.max")
-	var before: Node = pairs_of(m).last if pairs_of(m) != null else null
+	var before: Variant = pairs_of(m).last if pairs_of(m) != null and is_instance_valid(pairs_of(m).last) else null
 	aim_at(m, m.wizard(1).f.torso.global_position)
-	await draw(m.court, pair_stroke(m, symbols, ending, size), ci.wand_hand())
+	await draw_until(m.court, m.casters[0], symbols, ending, func(first: int) -> Stroke: return pair_stroke(m, symbols, ending, size, first))
 	if ci.charged():
 		await Kit.steps(self, wait)
 		aim_at(m, at)
@@ -103,14 +137,14 @@ func cast_pair(m: DuelMatch, symbols: Array, ending: String, at: Vector3, size :
 			await tap(m.court, ci.wand_hand())
 	await Kit.steps(self, 1)
 	var u := pairs_of(m)
-	if ending == "imbue" and first_hand < 20 and (u == null or u.last == before or u.last.spec.form != "imbue"):
+	if ending == "imbue" and first_hand < 20 and (u == null or not is_instance_valid(u.last) or u.last == before or u.last.spec.form != "imbue"):
 		# The live pen samples the hook a little differently from the sheet it was practised on: he draws it again.
 		print("imbue drawn again after hand ", first_hand)
 		first_hand += 1
 		var again := await cast_pair(m, symbols, ending, at, size, wait)
 		first_hand -= 1
 		return again
-	return u.last if u != null and u.last != before else null
+	return u.last if u != null and is_instance_valid(u.last) and u.last != before else null
 
 
 func until(n: int, done_fn: Callable) -> bool:

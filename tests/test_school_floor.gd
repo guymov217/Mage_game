@@ -6,6 +6,8 @@ const MORE := ["burst","beam","wall","nova","imbue"]
 ## The built pairs and what they open beyond Bolt, Rune and Raise (docs/tech/unique_pairs.md). A new pair adds its row here.
 const OWN_FORMS := {"nature+fire":MORE,"life+telekinesis":MORE,"telekinesis+life":MORE,"light+ice":MORE,
 	"ice+light":MORE,"metal+fire":MORE,"sound+ice":MORE,"fire+nature":["wall","nova"]}
+## The pairs of two ordinary schools: not a room of the School Lab's picker by themselves, but their forms open there too.
+const PLAIN_FORMS := ["fire+water","water+fire","fire+earth","earth+fire","water+earth","earth+water"]
 
 
 func _exercise(a: String, b: String, form: String) -> void:
@@ -60,20 +62,27 @@ func test_all_ordered_advanced_loadouts_have_a_real_rune_definition() -> void:
 	var picker := Picker.new()
 	var total := 0
 	var own := 0
+	var plain := 0
 	for a: String in GlyphShapes.all_symbols():
 		for b: String in GlyphShapes.all_symbols():
 			picker._choices=[a,b]
 			if not picker._forms().has("raise"):
 				continue
+			var id := "%s+%s" % [GlyphBank.school_entry(a).id, GlyphBank.school_entry(b).id]
+			if id in PLAIN_FORMS:
+				plain += 1
+				for form: String in Tuning.arr("duel.forms") + ["raise","imbue"]:
+					t.check(picker._forms().has(form),"%s opens %s" % [id,form])
+				continue
 			total += 1
 			t.check(not RuneTrap.row_of(GlyphBank.school_of(a)).is_empty() and not RuneTrap.row_of(GlyphBank.school_of(b)).is_empty(),"both drawing orders have physical triggers")
 			# The pairs with a mechanic of their own open the endings they were designed for; every other pair keeps three.
-			var id := "%s+%s" % [GlyphBank.school_entry(a).id, GlyphBank.school_entry(b).id]
 			var want: Array = ["bolt","rune","raise"]
 			if OWN_FORMS.has(id):
 				own += 1
 				want.append_array(OWN_FORMS[id])
 			t.eq(picker._forms(),want,"%s: exactly its own forms" % id)
 	t.eq(total,735,"all ordered pairs containing an advanced glyph")
+	t.eq(plain,PLAIN_FORMS.size(),"every pair of ordinary schools with its own spell was seen")
 	t.eq(own,OWN_FORMS.size(),"every pair with its own mechanic was seen")
 	picker.free()

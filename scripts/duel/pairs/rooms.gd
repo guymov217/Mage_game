@@ -9,7 +9,7 @@ const Rules := preload("res://scripts/duel/party_rules.gd")
 ## An offline duel of two whose books are wide enough for a pair. Null: this duel keeps its ordinary spells.
 static func of_match(c: Courtyard) -> Room:
 	var m := c.get_parent() as DuelMatch
-	if m == null or m.networked or m.opts.get("ranked", false) or m.opts.players != 2:
+	if m == null or m.networked or m.opts.get("ranked", false) or m.opts.get("cup", false) or m.opts.players != 2:
 		return null
 	var r: Room = Lab.new() if m.opts.get("school_lab", false) else Duel.new()
 	r.duel = m
@@ -44,8 +44,8 @@ class Room extends RefCounted:
 	func paid(ev: CastEvent) -> bool:
 		return ev.slot in [0, 1] and ev.caster == duel.wizard(ev.slot) and hand(ev.slot).last_event == ev and spent(ev)
 	func spent(ev: CastEvent) -> bool: return ev.mana_before - ev.mana_after + ev.blood_debt > 0.0
-	func skin() -> bool: return true                     # a blow opens the skin first, wherever in the limb it was meant
 	func any_way() -> bool: return true                  # a glyph drawn the other way round still makes the pair
+	func bends(_tip: Vector3, aim: Vector3) -> Vector3: return aim   # what the room itself does to a Bolt's way at the wand
 	func yields(_f: Fighter) -> float: return 1.0        # the share of a steady pull that moves this body
 	func dazes(_f: Fighter) -> float: return 1.0         # the share of a daze it feels
 	func drop_m() -> float: return 0.0                   # how far under the mark the floor may be (a mark on a tall beast)
@@ -65,7 +65,6 @@ class Lab extends Room:
 	func can_cast(f: Fighter) -> bool: return lab()._live(f)
 	func limits() -> Dictionary: return Tuning.value("party.lab")
 	func any_way() -> bool: return false
-	func skin() -> bool: return false
 	func paid(ev: CastEvent) -> bool: return Wire.paid(duel, ev) or (duel.opts.get("pairs_both_seats", false) and super(ev))
 
 
@@ -84,6 +83,8 @@ class Story extends Room:
 
 	func live() -> bool: return stands() and d.mystery == null and d.visitors == null and d.wizard.f.alive
 	func stands() -> bool: return is_instance_valid(d) and d._started and (not d.finished or d.victory)
+	func bends(tip: Vector3, aim: Vector3) -> Vector3:      # (the storm that breathes in)
+		return preload("res://scripts/creatures/storm_boss.gd").bend(d.active, tip, aim) if d.yard.name == "Observatory" else aim
 	func paused() -> bool: return not d.finished and d.guide != null and d.guide.calm()
 	func can_hit(f: Fighter) -> bool: return (f is Creature and d.active.has(f)) or f == d.wizard.f
 	func clock() -> float: return d.clock

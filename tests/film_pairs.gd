@@ -1,6 +1,9 @@
 extends "res://tests/pair_kit.gd"
 ## Films of the unique pairs (main.gd -- --probe film_pairs; PAIR=wildfire). Not in the gate. The offline School Lab, the
 ## player's own camera, every spell drawn, paid and fired, and a foe who keeps walking.
+## THE STANDARD TAKE: PAIR=water+fire (any row of data/pairs.json) needs no entry here. Every pair is filmed alike, in an ordinary duel:
+## same yard, same distance, a Bolt at a walking man, then its Wall, at which he fires a stone. The game's own caption is hidden, and
+## the frames of each take are printed for tools/pair_reel.py, which cuts and joins them, with names or without.
 const LANE_Z := 0.0                 # open floor beside whatever stands in the middle of an arena
 var GAP := 7.6 if OS.get_environment("GAP") == "" else float(OS.get_environment("GAP"))     # near enough to see a face
 var _side := 1.0
@@ -47,10 +50,43 @@ const SHOTS := {
 		[["three_arcs", "triangle"], "wall", "ahead", 1.2],
 		[["three_arcs", "triangle"], "bolt", "now", 2.0],
 		[["three_arcs", "triangle"], "raise", "near", 3.6]]},
+	"steam_cloud": {"arena": "bell_market", "casts": [
+		[["M", "wave"], "bolt", "lead", 3.2],
+		[["M", "wave"], "bolt", "lead", 2.6, "close"],
+		[["M", "wave"], "wall", "ahead", 2.8],
+		[["M", "wave"], "beam", "lead", 2.8]]},
+	"steam_vents": {"arena": "bell_market", "casts": [
+		[["wave", "M"], "bolt", "lead", 3.0],
+		[["wave", "M"], "bolt", "lead", 2.6, "close"],
+		[["wave", "M"], "wall", "ahead", 3.0, "shot"],
+		[["wave", "M"], "raise", "near", 3.4]]},
+	"magma_pool": {"arena": "bell_market", "casts": [
+		[["M", "square"], "bolt", "lead", 3.4],
+		[["M", "square"], "bolt", "lead", 2.8, "close"],
+		[["M", "square"], "wall", "ahead", 3.0, "shot"],
+		[["M", "square"], "raise", "near", 4.4]]},
+	"magma_rock": {"arena": "bell_market", "casts": [
+		[["square", "M"], "bolt", "lead", 3.4],
+		[["square", "M"], "bolt", "lead", 2.8, "close"],
+		[["square", "M"], "wall", "ahead", 3.2, "shot"],
+		[["square", "M"], "raise", "near", 3.8]]},
+	"mud_pool": {"arena": "bell_market", "casts": [
+		[["wave", "square"], "bolt", "lead", 3.4],
+		[["wave", "square"], "bolt", "lead", 2.8, "close"],
+		[["wave", "square"], "wall", "ahead", 3.0, "shot"],
+		[["wave", "square"], "raise", "near", 2.8]]},
+	"mud_cast": {"arena": "bell_market", "casts": [
+		[["square", "wave"], "bolt", "lead", 3.2],
+		[["square", "wave"], "bolt", "lead", 2.8, "close"],
+		[["square", "wave"], "wall", "ahead", 3.0, "shot"],
+		[["square", "wave"], "raise", "near", 4.2]]},
 	"wildfire_forms": {"arena": "library", "casts": [
 		[["Y", "M"], "rune", "near", 2.6], [["Y", "M"], "burst", "foe", 2.4], [["Y", "M"], "nova", "ahead", 2.4], [["Y", "M"], "beam", "foe", 2.8],
 		[["M", "Y"], "nova", "ahead", 2.2], [["M", "Y"], "wall", "ahead", 2.8], [["M", "Y"], "raise", "near", 3.0], [["Y", "M"], "raise", "near", 3.6]]},
 }
+const Wide := preload("res://tests/pair_duel_kit.gd")
+const TAKE_S := 2.9
+var casts_std: Array = []
 var m: DuelMatch
 var clock := 0
 var pace := 1.0
@@ -135,11 +171,16 @@ func _run() -> void:
 	var id := OS.get_environment("PAIR")
 	if OS.get_environment("HAND") != "":
 		first_hand = int(OS.get_environment("HAND"))
-	var shot: Dictionary = SHOTS[id]
+	var std := "+" in id
+	if std:
+		var syms := Array(id.split("+")).map(func(s): return Grammar.school(s).symbol)
+		var form := OS.get_environment("SECOND") if OS.get_environment("SECOND") != "" else "wall"
+		casts_std = [[syms, "bolt", "lead", TAKE_S], [syms, form, "ahead" if form in ["wall", "nova"] else "near" if form in ["rune", "raise"] else "lead", TAKE_S, "shot"]]
+	var shot: Dictionary = {"arena": "bell_market", "casts": casts_std} if std else SHOTS[id]
 	var casts: Array = shot.casts
 	if OS.get_environment("CAST") != "":
 		casts = Array(OS.get_environment("CAST").split(",")).map(func(i): return shot.casts[int(i)])
-	m = await lab_match(casts[0][0], {"headless": false, "arena": String(shot.get("arena", "courtyard")) if OS.get_environment("ARENA") == "" else OS.get_environment("ARENA"), "pairs_both_seats": shot.get("both", false), "round_s": 300.0, "final_test_at_s": 290.0})
+	m = await lab_match(casts[0][0], {"headless": false, "arena": String(shot.get("arena", "courtyard")) if OS.get_environment("ARENA") == "" else OS.get_environment("ARENA"), "pairs_both_seats": shot.get("both", false), "round_s": 300.0, "final_test_at_s": 290.0}.merged({"school_lab": false, "party": false, "foe": "still", "book": Wide.wide()} if std else {}, true))
 	m.inputs[0].frame_clock = true
 	for at: Vector3 in shot.get("wood", []):
 		m.court.add_wood_screen(at, 0.5)
@@ -160,6 +201,10 @@ func _run() -> void:
 	add_child(close)
 	await Kit.steps(self, 40)
 	print("FILM from frame ", _frame)
+	if std:
+		for hud: Node in m.court.find_children("*", "OrdanHud", true, false) + get_tree().root.find_children("*", "OrdanHud", true, false):
+			hud.cast_name.modulate.a = 0.0
+			hud.cast_note.modulate.a = 0.0
 	if stills == "":
 		get_viewport().disable_3d = false
 	for row: Array in casts:
@@ -171,6 +216,13 @@ func _run() -> void:
 			m.court.caster.cam.current = true
 		m.casters[0].pool.mana = Tuning.f("mana.max")
 		var foe := m.wizard(1).f
+		if std and _shot > 0:
+			get_viewport().disable_3d = true          # (only the first drawing is shown)
+			await Kit.steps(self, HZ)
+			for i in 2:
+				m.wizard(i).f.teleport(Vector3((i - 0.5) * GAP, 0.0, LANE_Z + 0.9 * i), true)
+			await Kit.steps(self, 40)
+		var began := _frame
 		if row[1] == "rival":
 			# He stands still to draw, and the player only looks at him: the picture is the player's own.
 			aim_at(m, foe.torso.global_position)
@@ -202,6 +254,9 @@ func _run() -> void:
 			await Kit.steps(self, 24)
 			await _clear_shot(String(row[2]), foe)
 			aim_at(m, _spot(String(row[2]), foe))
+			if std and stills == "":
+				get_viewport().disable_3d = false
+		var fired := _frame
 		if "threat" in row:
 			_threat(foe)
 			await Kit.steps(self, 40)
@@ -222,6 +277,8 @@ func _run() -> void:
 		_due = Array(OS.get_environment("AT").split_floats(",")) if stills != "" else []
 		var n := roundi(float(row[3]) * HZ)
 		for i in n:
+			if "shot" in row and i == 96:
+				_shoot(foe)
 			if "bolt_away" in row and i in range(130, 150):
 				# He bolts for the wall.
 				for p: VoxelPart in foe.parts:
@@ -237,6 +294,7 @@ func _run() -> void:
 			if close.current:
 				_close_up(star, false)
 			await get_tree().physics_frame
+		print("FILM take ", _shot, " ", began, " ", fired, " ", _frame)
 		var c: Variant = null
 		for x: Variant in pairs_of(m).casts if pairs_of(m) != null else []:
 			if is_instance_valid(x):
@@ -244,6 +302,13 @@ func _run() -> void:
 				var g: Variant = x.get("roots")
 				print("FILM told ", x.name, " ", x.spec.form, " ", x.told.keys(), " ", x.told.get("gripped", x.told.get("lodged", "")), " nodes ", g.pos.size() if g != null else 0, " char ", Array(g.state).filter(func(q): return q >= 2).size() if g != null else 0)
 	get_tree().quit()
+
+
+## The rival's plain stone at the player's chest: what does the wall between them do with it?
+func _shoot(foe: Fighter) -> void:
+	var to := m.wizard(0).f.torso.global_position
+	var from := foe.torso.global_position + (to - foe.torso.global_position).slide(UP).normalized() * 0.7 + UP * 0.2
+	SpellPhysics.bolt({"school": "earth", "from": from, "to": to, "size": 1, "charge": 1.0, "cast": 9500 + _shot, "speed": 13.0, "J": 24.0, "caster": foe})
 
 
 ## A great ball of fire comes down on the spot where the ally stands.

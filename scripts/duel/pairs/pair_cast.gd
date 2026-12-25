@@ -35,6 +35,7 @@ func start() -> void:
 
 
 func water(_at: Vector3, _r: float) -> void: pass
+func cold(at: Vector3, r: float) -> void: water(at, r)
 func flame(_at: Vector3, _r: float) -> void: pass
 func blade(_a: Vector3, _b: Vector3, _r: float) -> void: pass
 func arcane(_at: Vector3, _r: float) -> void: pass
@@ -42,6 +43,9 @@ func shade(_at: Vector3, _r: float) -> void: pass
 func gust(_at: Vector3, _r: float) -> void: pass
 func shatter(at: Vector3, r: float) -> void: flame(at, r)   # ice that rings itself to pieces is as gone as melted ice
 func spark(_at: Vector3, _r: float) -> void: pass
+func felt(_school: String, _at: Vector3, _r: float, _energy: float, _from: Vector3) -> void: pass   # every contact, before its own counter
+func meets() -> bool: return false             # its thrown matter counters another cast's as an ordinary spell does
+func obscures(_a: Vector3, _b: Vector3) -> bool: return false
 func hazard(_at: Vector3) -> Vector3: return Vector3.INF   # where a bot standing at `at` would be hurt
 func release_look() -> Dictionary: return {"chunks": [Color("8d8a86"), Color("5f5c5a")], "sparks": [spec.color], "light": spec.color}
 func burning_roots() -> Growth: return null   # wood that can pass fire to, or take it from, another cast's wood
@@ -167,7 +171,7 @@ func warded(f: Fighter, way: Vector3, at: Vector3, school: String) -> bool:
 func strike(f: Fighter, part: VoxelPart, at: Vector3, way: Vector3, J: float, school: String, kind := "blunt", heat := 0.0) -> HitEvent:
 	if J <= 0.0 or not is_instance_valid(HitQueue.current) or not is_instance_valid(part):
 		return null
-	if home.room.skin() and not f is Creature:
+	if not f is Creature:
 		at = _comes_in(part, at, way)
 	var h := HitEvent.new()
 	h.caster_id = source.slot if is_instance_valid(source) else -1
@@ -248,6 +252,8 @@ func throw_body(school: String, J: float, hit: Callable, look: Callable, from :=
 			var c := Carrier.new()
 			c.piece = p
 			c.paint = look
+			if meets():
+				c.glow = release_look().light
 			add_child(c)
 	return p
 

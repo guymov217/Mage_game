@@ -5,18 +5,21 @@ built as its own mechanic, with its own matter, motion, sound and counter. This 
 
 Where they work, for both seats: the offline School Lab (F2, G), any offline duel of two whose books hold both schools of a pair, and the
 campaign's creature rooms. Not in ranked, cup, co-op, party or networked play, nor in puzzle and visitor rooms. The ordinary duel keeps its
-seven schools, which make no pair, so nothing of theirs is in its court. Nothing here touches the contracts or the network path.
+seven schools: since wave 1 those have pairs of their own, so the offline ordinary duel plays them. Ranked, cup, co-op and network duels keep the old mixes. Nothing here touches the contracts or the network path.
 
 ## How a pair is built
 
-1. **Read the row.** `mechanic`, `forms`, `counter`, `vfx`. The row is the brief; if the build differs, say so below.
-2. **Add the row to `UniquePairs.TABLE`** (`scripts/duel/pairs/unique_pairs.gd`): `"subject+payload": {script, tuning, forms}`.
-   The picker lists the forms by itself.
-3. **Write `scripts/duel/pairs/<name>.gd`**, extending `pair_cast.gd`. One method per form (`bolt`, `burst`, `beam`, `wall`, `nova`,
-   `rune`, `raise`, `imbue`), then `step(dt)`, `over()`, and the counters it answers.
+1. **Read the row** of `data/interactions.json`: `mechanic`, `forms`, `counter`, `vfx`. The row is the brief; if the build differs, say so below.
+2. **One row in `data/pairs.json`**: `"subject+payload": {script, tuning, forms, bot}`. The picker, the launch, the bot and the film read it.
+   `bot` says when a bot draws it: the first line whose every condition holds (the conditions are `BotSense.now`).
+3. **One file, `scripts/duel/pairs/<name>.gd`**, extending `pair_forms.gd`. One method per form (`bolt`, `burst`, `beam`, `wall`, `nova`,
+   `rune`, `raise`, `imbue`); `work(dt)` for what its matter does, `paint(out)` for its cubes, `busy()` while that matter lives, and the
+   counters it answers. (The first eight extend `pair_cast.gd` directly, from before the shared forms.)
 4. **Numbers** go in `data/tuning.json` as `lab.<name>`; **sounds** are cues in `data/vfx.json` that point at files already in the bank.
-5. **Tests** extend `tests/pair_kit.gd` and cast by drawing: mechanic, counter, physics (push and voxels), every form.
-6. **Film**: a row in `SHOTS` of `tests/film_pairs.gd`. `PAIR=<name>` plays it; `STILLS=<dir> AT=0.4,0.9` draws only those moments.
+5. **Tests** cast by drawing. A line in `BOOK` of `tests/pair_duel_kit.gd` puts the pair in the shared suites (both seats, one bolt does not
+   end a duel, creature rooms). The suite of a batch extends `tests/pair_wave_kit.gd`: its three
+   sweeps run every form on a man, on a beast and from the rival's seat; the rest of the suite holds what only this pair does.
+6. **Film**: nothing to write. `tools/pair_reel.py` films any row the same way and joins them, with names or `--blind`.
 
 ### What the base gives (`pair_cast.gd`)
 
@@ -33,6 +36,17 @@ seven schools, which make no pair, so nothing of theirs is in its court. Nothing
 
 Counters arrive as overridable calls: `water`, `flame`, `blade`, `arcane`, `shade`, `spark`, `gust`, `shatter`. `ice_points()` offers shining ice to light.
 
+### What the shared forms give (`pair_forms.gd`)
+
+| Call | Does |
+| --- | --- |
+| `blow(f, part, at, way, J, school, kind, heat)` | A `strike` inside the budget of the whole cast: whatever the form throws, one body takes no more than one Bolt carries |
+| `eats(blow, metres)` | Matter that eats its way in: a hole through the robe and what is under it. (A light blunt blow on a whole robe is the robe's to take) |
+| `spot_ahead`, `row(n, half)`, `ring(n, r)`, `near(at, r)`, `leg(f)` | Where a form lands and who is there |
+| `set_trap` / `sprung`, `beam` / `stream(dt)`, `set_coat(fn)` | The waiting Rune, the held Beam, the Imbue that answers a blow |
+| `fling`, `splash` | Loose cubes that fall, bounce off bodies and lie still. A picture only: none are made headless |
+| `meets()` | True: other spells' flying matter and this pair's meet in the air |
+
 ### Building blocks
 
 | File | Block |
@@ -45,6 +59,10 @@ Counters arrive as overridable calls: `water`, `flame`, `blade`, `arcane`, `shad
 | `veil.gd` | **Blind**: rime over the middle of a blinded player's own view; one rise, one fade, clear edges, never opaque, thinner with reduced motion |
 | `release.gd`, `payoff.gd`, `scar.gd` | **Leave, land, remain**: see the bar below |
 | `crystal.gd` | **Split and reflect**: crystals, bars of light, `mirrors()` finds every shining thing near a point, `clear_eye()` shrinks cubes that fly past the player's camera |
+
+| `floor_zone.gd` | **Zone**: floor cells of 0.2 m that run out from a pour, round corners and down steps, never through a wall. `under(f)` gives the cells beneath a body's feet |
+| `steam.gd` | **Cloud**: parcels that rise, curl behind whoever runs through, thin in wind, fall as water in frost; `obscures(a, b)` hides from bots what it hides from a player |
+| `lodged.gd` | **Stuck on**: matter that rides on a body. On a creature it holds one cell (`Creature._nearest`) and asks `cell_world` for it every step, so it bends with the flesh and drops off with that cell |
 
 A new pair should be mostly data plus one short file. If two pairs would look or act alike after a recolour, one of them is wrong.
 
@@ -65,6 +83,9 @@ The recoil is a real push (`Knockback.push_only`) in m/s, held under `party.lab.
 own budget, never an extra blow.
 
 ### Filming a pair
+
+**The standard take** (`PAIR=water+fire`, any row of `data/pairs.json`): an ordinary duel, the same yard and distance, a Bolt at a walking man, then its
+Wall, at which he fires a stone (`SECOND=<form>` for another). `tools/pair_reel.py --out F --work DIR <pairs>` films, cuts and joins them; `--blind` leaves out names and drawings.
 
 `tests/film_pairs.gd` (`--probe film_pairs`, `PAIR=<name>`, optional `CAST=0,2`) draws every cast. Film in a bright arena (`bell_market`,
 `greenhouse`), with the foe at 7.6 m, and give one row `"close"` for the victim or `"self"` for the caster. Look at stills first
@@ -92,6 +113,12 @@ One control per body per cast. At most `combo.max_zones_per_player` lasting pair
 | ice + light | Snowblind | A fan of short slivers from the ice round him meets at his eyes; more ice, longer blindness, and a mask of rime for as long | Fire on the ice, shadow, bare stone, Ward |
 | metal + fire | Brand | A hot iron slug bends to the wand arm, stays in it cold end out and burns deeper on every beat | Knock it off, lightning, water, Ward |
 | sound + ice | Splinter | A front lays a crust; one beat later the crust bursts, nearest first | Fire on the crust, air on the front, Ward |
+| fire + water | Steam cloud | A ball that goes off as a white cloud. Whoever is in it is scalded and cannot be seen; fires in it go out | Wind scatters it, frost drops it as sleet |
+| water + fire | Steam vents | The jet's lane breaks open behind it as a row of geysers: a shot that crosses one goes over your head, a man goes up | Ice plugs a vent, wind bends it |
+| fire + earth | Magma pool | The floor melts; a crust plate bears one step, then sinks with whoever stands on it. The Wall is a falling curtain that eats shots | Water makes it stone again |
+| earth + fire | Magma rock | A boulder with its own weight rolls, bounces off walls, knocks a man aside and leaves a burning lane. A row of them rolls when struck | Water leaves a cold stone, wind or a blow sends it back |
+| water + earth | Mud pool | A bog holds the first foot once, then drags. Its bank slumps on whoever comes near | Dash, fire bakes it to a crust that breaks |
+| earth + water | Mud cast | A clod stays on the limb it hits and weighs: a slow pen, a leg that cannot dash, a covered face. The clay wall sends a clod back | Water washes it off; baked, the next blow breaks it off him |
 
 Built earlier, with scripts of their own beside `scripts/duel/pairs`: Shadow with Lightning (`shadow_wire.gd`), Water with Gravity
 (`school_tides.gd`), Telekinesis with Gravity (`school_trawl.gd`), the spring pair (`spring_pair.gd`) and the ones `school_bolt.gd` loads.
