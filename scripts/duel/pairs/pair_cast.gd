@@ -167,6 +167,8 @@ func warded(f: Fighter, way: Vector3, at: Vector3, school: String) -> bool:
 func strike(f: Fighter, part: VoxelPart, at: Vector3, way: Vector3, J: float, school: String, kind := "blunt", heat := 0.0) -> HitEvent:
 	if J <= 0.0 or not is_instance_valid(HitQueue.current) or not is_instance_valid(part):
 		return null
+	if home.room.skin() and not f is Creature:
+		at = _comes_in(part, at, way)
 	var h := HitEvent.new()
 	h.caster_id = source.slot if is_instance_valid(source) else -1
 	h.spell_name = spec.name
@@ -184,6 +186,21 @@ func strike(f: Fighter, part: VoxelPart, at: Vector3, way: Vector3, J: float, sc
 		HitQueue.current.push(h, f, part, J, at, cast_id, way)
 	struck[f.get_instance_id()] = true
 	return h
+
+
+## Where a blow along `way` meant for `at`, inside the limb, comes in. (Struck at its middle, a trunk's burn opened the heart:
+## one drawing ended a duel.)
+func _comes_in(part: VoxelPart, at: Vector3, way: Vector3) -> Vector3:
+	var p := part.to_local(at)
+	var half := part.half_ext
+	if way.length() < 0.01 or absf(p.x) >= half.x or absf(p.y) >= half.y or absf(p.z) >= half.z:
+		return at
+	var back := (part.to_local(at - way.normalized()) - p)
+	var out := INF
+	for i in 3:
+		if absf(back[i]) > 0.001:
+			out = minf(out, (half[i] - p[i] * signf(back[i])) / absf(back[i]))
+	return part.to_global(p + back * out)
 
 
 ## THE PAYOFF. When the pair's second half reaches a body it must show: he is thrown back along `way` at `dv` m/s (a stagger,

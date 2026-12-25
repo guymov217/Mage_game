@@ -454,7 +454,7 @@ test_academy_map
 test_academy_people
 test_cast_caption
 test_blade_forms
-# Unique pairs in the School Lab (docs/tech/unique_pairs.md).
+# Unique pairs: the School Lab, offline duels and the creature rooms (docs/tech/unique_pairs.md).
 test_wildfire
 test_rootline
 test_lifeline
@@ -463,3 +463,6 @@ test_brand
 test_splinter
 test_pair_creatures
 test_pair_player
+test_pair_duel
+test_pair_beasts
+test_pair_bot

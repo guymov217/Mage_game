@@ -3,8 +3,9 @@
 Every ordered pair of schools has a designed idea in `data/interactions.json` (`matrix`). A **unique pair** is one whose idea is
 built as its own mechanic, with its own matter, motion, sound and counter. This page says how to add one, what is done and what is next.
 
-Unique pairs run in the offline School Lab only (F2, G; two seats, not ranked, not co-op, not networked), like the shadow wire,
-the spring pair and the tides. Nothing here touches the contracts or the network path.
+Where they work, for both seats: the offline School Lab (F2, G), any offline duel of two whose books hold both schools of a pair, and the
+campaign's creature rooms. Not in ranked, cup, co-op, party or networked play, nor in puzzle and visitor rooms. The ordinary duel keeps its
+seven schools, which make no pair, so nothing of theirs is in its court. Nothing here touches the contracts or the network path.
 
 ## How a pair is built
 
@@ -97,31 +98,28 @@ Built earlier, with scripts of their own beside `scripts/duel/pairs`: Shadow wit
 
 ## What stands between the pairs and the other modes
 
-Today only the player's seat in the offline School Lab casts them (`UniquePairs.attach` and `Wire.paid`). `pairs_both_seats` (a match option, off
-everywhere) lets the rival's paid drawing count too; `tests/test_pair_player.gd` uses it to try every pair on the player.
+**What is in place** (`scripts/duel/pairs/rooms.gd`). A pair never asks where it is. It asks its room: may he be hit, is the fight on, how hard
+may a blow be, whose hand is this, who has paid. There are three rooms.
 
-**Any mode**
+- `Lab`: the School Lab as it was, with `party.lab`'s limits. `pairs_both_seats` lets the rival's drawing count (`test_pair_player.gd`).
+- `Duel`: an offline duel of two. `opts.book` gives both seats a wider book (a match option, no screen offers it yet). Limits: `pairs.play`.
+  A blow starts at the skin, not at the middle of the limb: struck there, Firewild's burn opened the heart and one Bolt ended a duel.
+- `Story`: a creature room. Every blow goes through `CreatureDirector.impact`, one for each beast in a step, so a boss's guarded parts, its
+  share of a push and its defeat are its own. Vines and notes reach up to a beast that hangs in the air (`pairs.afloat`).
 
-- `attach()` asks for `school_lab`, `players == 2`, not `networked`, not `ranked`. `live()` and `can_hit()` go through the lab node
-  (`PartyMagic.lab`, `SchoolBolt._active/_live`), which exists only in the lab. The pairs need their own "is this fight live" and "may he be hit".
-- The endings Tether, Mark and Orbit are opened by gates on seat 0's Caster (`tether_gate`, `mark_gate`); another seat's lasso reads as a crumble.
-- `_paid()` falls back on `Wire.paid`, which is written for seat 0.
-- `foe()` returns the first body that can be hit. With more than two bodies it must be the one aimed at. It steers Brand's slug and some raised things.
-- Blindness: `SchoolBolt.perceived` hides the player from the bot of seat 1 only, and asks through the lab.
-- The budget of a cast is `party.lab.max_J`. Outside the lab the pairs need the duel's own ceiling and a balance pass.
-- `DuelSpells` hands a cast to the pairs before it builds its base row, where `view` and `threat` are set from seat 0. The pairs draw no threat mark.
+**The bot** (`bot_sense.gd`, `pairs.bot`). With a pair in its book it draws one for one plain reason each, by rank (6 to 55 in 100 thoughts, when a
+reason stands), from its own seeded stream. A flash blinds it like anybody. It walks out of the zones it notices (`hazard(at)` of each pair).
+The Rector's exam keeps its syllabus and only leaves zones. `duel_bot_batch <tier> <seed> --pairs` plays it with the wide book.
 
-**Duels against the bot**
+**Still open**
 
-- The bot's vocabulary must hold the pairs, and its choice must know what each is for (Bonesetter only on a broken limb, Snowblind near ice).
-- It must answer them: `hazard(at)` exists for zones, but nothing tells it to melt a crystal, cut a root or knock the slug off.
-
-**Campaign and creatures**
-
-- `attach()` is made for a duel court with a `DuelMatch`; story courts and co-op need the same room without one.
-- Tried on one small beast only (`tests/test_pair_creatures.gd`). Blindness gives a creature a stagger, not lost sight: its AI never asks `blinded()`.
-- Bonesetter hauls arms through `Wizard.hauled`. A creature's limb is gripped and pushed, never stretched out of its pose.
-- Bosses keep their own rules for what may move, hold or stagger them. No pair has been tried on one.
+- The campaign's ordinary bolts and the creatures' shots are not matter pieces: they neither light nor douse what a pair has grown (its bursts,
+  novas and walls do). The storm boss does not bend a pair's flight.
+- Blindness is a stagger to a creature: its AI never asks `blinded()`. A gripped limb of a creature is pushed, never stretched out of its pose.
+- Matter already in flight is not stopped while the guide holds a creature room for reading.
+- The bot leaves zones but does not melt a crystal, cut a root or knock the slug off.
+- `foe()` returns the first body that can be hit. With more than two bodies it must be the one aimed at.
+- The gates of Tether, Mark and Orbit open on seat 0's Caster in the lab only.
 
 **Network play**
 

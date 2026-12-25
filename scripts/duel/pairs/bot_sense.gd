@@ -1,7 +1,8 @@
 extends RefCounted
 ## What a duel bot makes of the unique pairs: when to draw one (one plain reason each, looked for only when its book holds the
 ## pair), and how it leaves their zones. Its own seeded stream: a duel without pairs never reaches this file, and with them the
-## brain's other choices fall as they would have. It sees what its eyes saw, as late as they do.
+## brain's other choices fall as they would have. Where the other
+## is and what he does it knows from its eyes, as late as they do; ice, wood and wet floors it reads as they stand.
 const Ice := preload("res://scripts/duel/pairs/crystal.gd")
 const Bones := preload("res://scripts/duel/pairs/bonesetter.gd")
 const Growth := preload("res://scripts/duel/pairs/growth.gd")
@@ -10,6 +11,7 @@ var bot: DuelBot
 var home: Node
 var cfg: Dictionary
 var rng := RandomNumberGenerator.new()
+var draws := true                    # (the Rector's exam follows its own syllabus: it only leaves the zones)
 var _felt: Array = []                # {t, spot}: a zone is known one reaction after he comes to it
 var _in := false                     # he has answered this zone
 var _away := Vector3.INF
@@ -25,13 +27,14 @@ static func join(b: DuelBot) -> RefCounted:
 	s.bot = b
 	s.home = u
 	s.cfg = Tuning.value("pairs.bot")
+	s.draws = b.get("exam") == null
 	s.rng.seed = hash([b.seed_value, b.wizard.slot, "pairs"])
 	return s
 
 
 ## The pair he draws in place of `plain` (the brain's own choice), or `plain`.
 func attack(me: Dictionary, foe: Dictionary, symbols: Array, plain: Dictionary) -> Dictionary:
-	if float(me.mana) < float(cfg.mana) or me.down or not foe.has("drawing") or rng.randf() >= float((cfg.draw_p as Array)[bot.tier - 1]):
+	if not draws or float(me.mana) < float(cfg.mana) or me.down or not foe.has("drawing") or rng.randf() >= float((cfg.draw_p as Array)[bot.tier - 1]):
 		return plain
 	var held: Array = home.in_book(symbols, bot.caster.forms_allowed)
 	var open := reasons(me, foe).filter(func(r): return r.pair in held)

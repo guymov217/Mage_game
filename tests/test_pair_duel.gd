@@ -65,3 +65,16 @@ func test_a_finished_round_keeps_its_fire_and_strikes_nobody() -> void:
 			t.check(pairs_of(m) != null and pairs_of(m).casts.is_empty(), "with the pairs, and a clean floor")
 			t.eq(m.casters[1].symbols, wide(), "and the same book")
 	await Kit.close(self, m)
+
+
+## A bolt to the chest of a man who stands there and takes it: it wounds, and the duel goes on.
+func test_no_pair_ends_a_duel_with_one_bolt() -> void:
+	for id: String in BOOK:
+		var m := await duel()
+		await lane(m, 7.0)
+		var v := m.wizard(1).f
+		var c := await cast_pair(m, BOOK[id], "bolt", v.torso.global_position + UP * -0.12)
+		if t.check(c != null, "%s is drawn" % id):
+			await until(10 * HZ, func(): return not v.alive)
+			t.check(v.alive and v.blood > 50.0, "%s: he lives, with %.0f of his blood" % [id, v.blood])
+		await Kit.close(self, m)

@@ -44,6 +44,7 @@ class Room extends RefCounted:
 	func paid(ev: CastEvent) -> bool:
 		return ev.slot in [0, 1] and ev.caster == duel.wizard(ev.slot) and hand(ev.slot).last_event == ev and spent(ev)
 	func spent(ev: CastEvent) -> bool: return ev.mana_before - ev.mana_after + ev.blood_debt > 0.0
+	func skin() -> bool: return true                     # a blow opens the skin first, wherever in the limb it was meant
 	func any_way() -> bool: return true                  # a glyph drawn the other way round still makes the pair
 	func yields(_f: Fighter) -> float: return 1.0        # the share of a steady pull that moves this body
 	func dazes(_f: Fighter) -> float: return 1.0         # the share of a daze it feels
@@ -64,6 +65,7 @@ class Lab extends Room:
 	func can_cast(f: Fighter) -> bool: return lab()._live(f)
 	func limits() -> Dictionary: return Tuning.value("party.lab")
 	func any_way() -> bool: return false
+	func skin() -> bool: return false
 	func paid(ev: CastEvent) -> bool: return Wire.paid(duel, ev) or (duel.opts.get("pairs_both_seats", false) and super(ev))
 
 
