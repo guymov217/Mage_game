@@ -260,8 +260,14 @@ func _physics_process(_dt: float) -> void:
 		var trunk: VoxelPart = d.wizard.f.torso
 		trunk.artery = 0.0
 		trunk.bleed = minf(trunk.bleed,float(cfg("rules").bleed_most))
-		# A cut cord never heals, and he would crawl through the rest of a fight he can no longer answer.
+		# A cut cord never heals and a leg broken through carries nothing: he would crawl through the rest of a fight he can no
+		# longer answer. The one leaves him cord_least of his legs, the other a cracked bone: he limps to the end.
 		d.wizard.f.cord_legs = maxf(d.wizard.f.cord_legs,float(cfg("rules").cord_least))
+		for id: String in ["thighL","shinL","thighR","shinR"]:
+			var leg: VoxelPart = d.wizard.f.by_name.get(id)
+			if is_instance_valid(leg) and leg.fractured and not leg.severed:
+				d.wizard.f._unbreak(leg)
+				leg.fracture = 1
 	_off_the_wall(dt)
 	if is_instance_valid(lumps):
 		lumps.step(dt)
