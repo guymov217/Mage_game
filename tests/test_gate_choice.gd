@@ -40,7 +40,7 @@ func _aim(c: Courtyard, target: Vector3) -> void:
 
 
 func _cast(m: DuelMatch, w: Route.Witness, order: Array, row: Dictionary) -> CastEvent:
-	var ids := ["claws", "two_bars"] if order[0] == "beasts" else ["two_bars", "claws"]
+	var ids := ["horns", "stairs"] if order[0] == "beasts" else ["stairs", "horns"]
 	var pen := Guide.GuidePen.new(12)
 	pen.direction = Picker.flick(ids[-1])
 	var path := pen.draw({"symbols":ids, "ending":"bolt", "noise":0.0, "size":0.23,
@@ -172,7 +172,7 @@ func _compare(wall: bool, guard: String) -> void:
 	var rows := []
 	for order: Array in [["beasts", "space"], ["space", "beasts"]]:
 		var m := Kit.start(self, {"mode":"bot", "party":true, "school_lab":true, "probe":true,
-			"school_symbols":["claws", "two_bars"], "clear_lane":true, "arena":"courtyard",
+			"school_symbols":["horns", "stairs"], "clear_lane":true, "arena":"courtyard",
 			"foe":"dummy", "seed":7, "headless":true, "round_s":120.0, "final_test_at_s":110.0})
 		var row := {"order":order, "wall":wall, "guard":guard}
 		await _trial(m, order, wall, guard, row)

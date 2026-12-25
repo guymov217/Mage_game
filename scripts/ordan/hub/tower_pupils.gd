@@ -80,6 +80,7 @@ func _process(_delta: float) -> void:
 
 func sample(eye: Vector3, now: float) -> void:
 	for r in readers:
+		r.pupil.here(r.door.enabled)
 		var d := eye.distance_squared_to(r.chalk.global_position+Vector3.UP*1.42)
 		if d>225.0 or d<1.44 or not r.door.enabled:
 			if r.pupil.visible:

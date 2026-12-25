@@ -12,13 +12,13 @@ class Pen extends StrokeSynth:
 	func _tail(_end: String, _glyph: PackedVector2Array, pen: Vector2, box: Rect2, _st: Stroke,
 			_hand: int, _noise: float) -> PackedVector2Array:
 		var out := PackedVector2Array([pen])
-		_line_to(out, pen + Picker.flick("two_bars").normalized() * box.size.length() * 0.65, 10)
+		_line_to(out, pen + Picker.flick("stairs").normalized() * box.size.length() * 0.65, 10)
 		return out
 
 
 func _room() -> DuelMatch:
 	var m := Kit.start(self, {"mode":"bot", "party":true, "school_lab":true, "probe":true,
-		"clear_lane":true, "round_s":120.0, "final_test_at_s":110.0, "school_symbols":["claws", "two_bars"]})
+		"clear_lane":true, "round_s":120.0, "final_test_at_s":110.0, "school_symbols":["horns", "stairs"]})
 	t.check(await Kit.fight(self, m), "lab open")
 	m.wizard(0).f.teleport(Vector3(6, 0, 3), true)
 	m.wizard(1).f.teleport(Vector3(6, 0, -1.5), true)
@@ -59,7 +59,7 @@ func _face(m: DuelMatch, way: Vector3) -> void:
 func _summon(m: DuelMatch, box: bool) -> Gate:
 	var lab: Trial = m.court.get_node("PartyMagic").lab
 	var cs: Caster = m.casters[0]
-	if not await _draw(m, ["claws", "two_bars"] if box else ["two_bars", "claws"]):
+	if not await _draw(m, ["horns", "stairs"] if box else ["stairs", "horns"]):
 		return null
 	if not t.check(cs.fire({"point":m.wizard(1).f.torso.global_position}), "wand release"):
 		return null

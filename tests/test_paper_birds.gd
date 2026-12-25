@@ -13,7 +13,7 @@ func test_only_two_orders_have_a_paper_flight() -> void:
 			if Flight.accepts(GlyphBank.school_of(one), GlyphBank.school_of(two), 1.0):
 				keys.append(one + "+" + two)
 	keys.sort()
-	t.eq(keys, ["claws+spiral", "spiral+claws"], "only two physical studies")
+	t.eq(keys, ["horns+spiral", "spiral+horns"], "only two physical studies")
 	t.check(not Flight.accepts("beasts", "air", NAN) and not Flight.accepts("air", "beasts", 0.0), "finite paid power")
 
 
@@ -61,7 +61,7 @@ func _obstacle(m: DuelMatch, bird: Flight) -> void:
 
 
 func _exercise(dive: bool, block := "") -> void:
-	var symbols := ["claws", "spiral"] if dive else ["spiral", "claws"]
+	var symbols := ["horns", "spiral"] if dive else ["spiral", "horns"]
 	var m := Kit.start(self, {"mode":"bot", "party":true, "school_lab":true, "probe":true, "clear_lane":true,
 		"round_s":120.0, "final_test_at_s":110.0, "school_symbols":symbols})
 	if not t.check(await Kit.fight(self, m), "local lab"):

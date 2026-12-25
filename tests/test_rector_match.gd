@@ -183,7 +183,7 @@ func test_real_three_round_exam_and_summons() -> void:
 		await Kit.close(self,m)
 		return
 	var cs: Caster = m.casters[1]
-	t.check("claws" in cs.symbols and "claws" in m.casters[0].symbols and "water" in cs.ctx.mastered,"shared unlocked grammar")
+	t.check("horns" in cs.symbols and "horns" in m.casters[0].symbols and "water" in cs.ctx.mastered,"shared unlocked grammar")
 	m.bot.brain.rank.noise = 0.0
 	await Kit.fight(self,m)
 	for i in 7*Engine.physics_ticks_per_second:

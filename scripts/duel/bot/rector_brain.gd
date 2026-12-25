@@ -128,7 +128,7 @@ func attack(me: Dictionary, foe: Dictionary, _symbols: Array) -> Dictionary:
 		return _recipe(["M"],"bolt","opening",0.22,0.42)
 	if lesson==3 and rich and gap>4.0 and summons<2 and (summons==0 or count>=6):
 		summons += 1
-		return _recipe(["claws"],"bolt","summon",0.26)
+		return _recipe(["horns"],"bolt","summon",0.26)
 	if lesson==3 and rank.feints and not bluffed and count>=3:
 		bluffed = true
 		return _recipe(["triangle"],"bolt","feint",0.29)
@@ -151,7 +151,7 @@ func attack(me: Dictionary, foe: Dictionary, _symbols: Array) -> Dictionary:
 			return _recipe([first,"Z" if first!="Z" else "triangle"],"bolt","chain",0.21,0.14)
 	var pool := schools(lesson)
 	# The two deliberate summons above are the only Beast plans.
-	pool.erase("claws")
+	pool.erase("horns")
 	pool.erase(last_spell)
 	var symbol := str(pool[rng.randi_range(0,pool.size()-1)])
 	if lesson==3 and rich:

@@ -12,7 +12,7 @@ const UP := Vector3.UP
 
 func _room() -> DuelMatch:
 	var m := Kit.start(self, {"mode":"bot", "party":true, "school_lab":true, "probe":true,
-		"clear_lane":true, "round_s":120.0, "final_test_at_s":110.0, "school_symbols":["spiral","X"]})
+		"clear_lane":true, "round_s":120.0, "final_test_at_s":110.0, "school_symbols":["spiral","anchor"]})
 	m.court.caster.human = false
 	m.court.caster.frame_clock = true
 	m.court.magister.frame_clock = true
@@ -35,7 +35,7 @@ func _aim(c: Courtyard, at: Vector3) -> void:
 
 func _release(m: DuelMatch, down: bool, point: Vector3) -> Front:
 	var c := m.court
-	var ids := ["X","spiral"] if down else ["spiral","X"]
+	var ids := ["anchor","spiral"] if down else ["spiral","anchor"]
 	var pen := Guide.GuidePen.new(12)
 	pen.direction = Picker.flick(ids[-1])
 	var ink := pen.draw({"symbols":ids,"ending":"bolt","size":0.23,"speed":1.2,"noise":0.0,
@@ -191,11 +191,11 @@ func test_pressure_directions_and_hints() -> void:
 	var old := Loc.code()
 	var english := []
 	Loc.apply("en")
-	for pair in [["spiral","X"],["X","spiral"]]:
+	for pair in [["spiral","anchor"],["anchor","spiral"]]:
 		english.append(Picker.bolt_hint(pair))
 	for lang: Array in Loc.LANGS:
 		Loc.apply(lang[0])
-		var lines := [Picker.bolt_hint(["spiral","X"]),Picker.bolt_hint(["X","spiral"])]
+		var lines := [Picker.bolt_hint(["spiral","anchor"]),Picker.bolt_hint(["anchor","spiral"])]
 		t.check(lines[0] != lines[1] and not lines.has(""), "distinct directions " + str(lang[0]))
 		for i in 2:
 			var w := HubFonts.face(true).get_string_size(Loc.t("Bolt") + "   ·   " + lines[i],HORIZONTAL_ALIGNMENT_LEFT,-1,14).x

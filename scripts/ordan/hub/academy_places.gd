@@ -13,7 +13,7 @@ const TOWER_R := 4.83               # an octagon tower's inner radius (m), as ac
 const HALL_FROM_TOWERS := Vector2(0.0, 41.5)
 
 
-## Every place: {id, kind, name, line, goal (plan, where the star leads), area (plan Rect2: what belongs to it)}.
+## Every place: {id, kind, name, line, goal (plan, where the compass leads), area (plan Rect2: what belongs to it)}.
 static func places() -> Array[Dictionary]:
 	var out: Array[Dictionary] = [
 		_place("court", "class", "Courtyard", "Join a class, start the creature trials or ask Bram the way.", Vector2(-3.6, 4.4),
@@ -54,7 +54,7 @@ static func find(id: String) -> Dictionary:
 	return {}
 
 
-## Everything on the map for this save: the places, then the people who teach or ask. `step` is what the star is for.
+## Everything on the map for this save: the places, then the people who teach or ask. `step` is what the compass is for.
 static func all(step: Dictionary) -> Array[Dictionary]:
 	var out := places()
 	var goal := ""
@@ -115,7 +115,7 @@ static func person(station: int, step: Dictionary) -> Dictionary:
 	return out
 
 
-## A step for the star that leads to any of these.
+## A step for the compass that leads to any of these.
 static func step_to(p: Dictionary) -> Dictionary:
 	return {"id": "place_" + String(p.id), "kind": "place", "place_id": p.id, "title": p.line if p.person else p.name,
 		"who": p.name if p.person else "", "place": Path.place_of(int(p.station)) if p.person else "", "station": p.station,

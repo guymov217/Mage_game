@@ -19,8 +19,8 @@ func test_paid_bolt_uses_the_drawn_order_through_aim_and_release() -> void:
 		hud.set_motion_preference("off")
 		if not reverse:
 			hud._seen["water|gravity|bolt"] = Tuning.i("hud.name_teach_casts")
-		var symbols := ["X","wave"] if reverse else ["wave","X"]
-		t.eq(m.opts.school_symbols, ["wave","X"], "same desk for both drawings")
+		var symbols := ["anchor","wave"] if reverse else ["wave","anchor"]
+		t.eq(m.opts.school_symbols, ["wave","anchor"], "same desk for both drawings")
 		if await scene._draw(m, symbols):
 			var tip := Picker.bolt_hint(symbols)
 			var line := hud.caption_text()
@@ -66,7 +66,7 @@ func test_urgent_caption_survives_a_new_cast() -> void:
 	hud._on_phase("final_test", 1)
 	hud.tick(0.31)
 	t.eq(hud.caption_text(), notice, "new warning cancels a name queued before it")
-	if await scene._draw(m, ["wave","X"]):
+	if await scene._draw(m, ["wave","anchor"]):
 		t.eq(hud.caption_text(), notice, "critical message while aiming")
 		t.check(m.casters[0].fire({"point":Room.LAND}), "the warning does not block firing")
 		hud.tick(0.7)
@@ -136,7 +136,7 @@ func test_spring_caption_follows_the_charged_order_and_draw_button() -> void:
 
 
 func test_all_advice_lines_fit_the_existing_caption_in_every_language() -> void:
-	var examples := [["Y","Y"],["three_arcs","three_arcs"],["horseshoe","spiral"],["spiral","horseshoe"],["two_bars","claws"],["claws","two_bars"],["wave","X"],["X","wave"],
+	var examples := [["Y","Y"],["three_arcs","three_arcs"],["horseshoe","spiral"],["spiral","horseshoe"],["stairs","horns"],["horns","stairs"],["wave","anchor"],["anchor","wave"],
 		["three_arcs","hourglass"],["hourglass","three_arcs"],["Z","crescent"],["crescent","Z"],
 		["S","triangle"],["S","square"],["S","omega"],["omega","S"]]
 	var old := Loc.code()

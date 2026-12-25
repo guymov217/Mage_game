@@ -12,7 +12,7 @@ func test_paid_pressure_tracks_actual_contact_and_rejects_a_duplicate_piece() ->
 	for mode in ["topple","ward","slam","leave"]:
 		var m := await scene._room()
 		var ledger := Bench.Ledger.new()
-		ledger.symbols = ["spiral","X"] if mode in ["topple","ward"] else ["X","spiral"]
+		ledger.symbols = ["spiral","anchor"] if mode in ["topple","ward"] else ["anchor","spiral"]
 		ledger.test = m.wizard(0).f
 		ledger.foe = m.wizard(1).f
 		ledger.lab = m.court.get_node("PartyMagic").lab

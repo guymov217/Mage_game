@@ -6,7 +6,7 @@ const Art := preload("res://scripts/duel/school_portal_art.gd")
 const Picker := preload("res://scripts/duel/school_picker.gd")
 const Kit := preload("res://tests/duel_c_kit.gd")
 const LAB := {"mode":"bot", "party":true, "school_lab":true, "probe":true, "clear_lane":true,
-	"round_s":120.0, "final_test_at_s":110.0, "school_symbols":["two_bars"]}
+	"round_s":120.0, "final_test_at_s":110.0, "school_symbols":["stairs"]}
 const A := Vector3(6, 0, 2.15)
 const B := Vector3(6, 0,-2.65)
 var t
@@ -16,13 +16,13 @@ class Pen extends StrokeSynth:
 	func _tail(_end: String, _glyph: PackedVector2Array, pen: Vector2, box: Rect2, _st: Stroke,
 			_hand: int, _noise: float) -> PackedVector2Array:
 		var out := PackedVector2Array([pen])
-		_line_to(out, pen + Picker.flick("two_bars").normalized() * box.size.length() * 0.65, 10)
+		_line_to(out, pen + Picker.flick("stairs").normalized() * box.size.length() * 0.65, 10)
 		return out
 
 
 func _shot(m: DuelMatch, target: Vector3, axis: Vector3, shortcut := false) -> void:
 	var caster: Caster = m.casters[0]
-	var symbols := ["two_bars", "two_bars"] if shortcut else ["two_bars"]
+	var symbols := ["stairs", "stairs"] if shortcut else ["stairs"]
 	var stroke := Pen.new(12).draw({"symbols":symbols, "ending":"bolt", "noise":0.0,
 			"size":0.23, "speed":1.2, "comma_s":0.55, "events":true})
 	var read := caster.recognizer.recognize(stroke, caster.read_opts())

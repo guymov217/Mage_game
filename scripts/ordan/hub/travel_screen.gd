@@ -36,7 +36,7 @@ const PAGES := {
 	"quill": ["The enchanted quill", "The quill is thirsty. Its page stays white."],
 	"lecturer": ["The Forgotten Lecturer", "Copy the glyph and fire at the teacher before time runs out."],
 	"jar": ["The observatory", "The storm in the jar sleeps until moonlight finds it."],
-	"academy": ["The Academy", "Follow the gold star. Talk to the students with E."],
+	"academy": ["The Academy", "Follow the compass. Talk to the students with E."],
 	"library": ["The Library", "Dry nearby drops before they merge."],
 	"greenhouse": ["Greenhouse", "Thorns! Ward or sidestep."],
 	"observatory": ["The observatory", "Frost a mirror with Ice to stop reflections."],

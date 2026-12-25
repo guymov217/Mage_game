@@ -245,7 +245,7 @@ func _now() -> void:
 		var guided := Path.enabled()
 		var y := NOW.position.y+190
 		if guided:
-			button(45,Rect2(x,y,430,52),'Enter    '+Loc.t("Follow the star"),true)
+			button(45,Rect2(x,y,430,52),'Enter    '+Loc.t("Follow the compass"),true)
 		if STEP_KEYS.has(s.kind):
 			button(46,Rect2(x+(446 if guided else 0),y,300,52),('%s    ' % STEP_KEYS[s.kind] if guided else 'Enter    ')+Loc.t("Start now"),not guided)
 	var top := 442.0
@@ -301,6 +301,7 @@ func _story() -> void:
 
 func _trials() -> void:
 	line(Loc.t("Creature trials"),Vector2(LEFT,164),600,30,PAPER,true)
+	line(Loc.t("Optional"),Vector2(LEFT+620,164),300,20,DIM)
 	_tally("%d / %d" % [cleared,spans[-1].y],162)
 	for i in spans.size():
 		var r := Rect2(LEFT,184+56*i,WIDE,50)
@@ -326,12 +327,13 @@ func _trials() -> void:
 
 func _classes() -> void:
 	line(Loc.t("Four seals"),Vector2(LEFT,164),600,30,PAPER,true)
+	line(Loc.t("Optional"),Vector2(LEFT+620,164),300,20,DIM)
 	line(Loc.t("Find a class"),Vector2(LEFT,196),600,20,GOLD)
 	for i in SUBJECTS.size():
 		var r := Rect2(LEFT+(i%2)*551,216+int(i/2.0)*104,535,90)
 		button(i,r,"")
 		seal(i,r.position+Vector2(56,45),29)
-		line(str(i+1)+"    "+Loc.t(SUBJECTS[i].capitalize()),r.position+Vector2(108,41),240,26,TINT[i],true)
+		line(str(i+1)+"    "+Loc.t(Path.CLASS_NAMES[i]),r.position+Vector2(108,41),412,26,TINT[i],true)
 		line(Path.who_at(i)+"   ·   "+Loc.t(FORMS[i].capitalize()),r.position+Vector2(108,69),400,19,DIM)
 	draw_line(Vector2(LEFT,446),Vector2(LEFT+WIDE,446),SURFACE,2)
 	var rows := [[33,'M',"Library masterclass"],[34,'V',"Storm masterclass"],[35,'N',"Golden koi"]]

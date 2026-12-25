@@ -1,0 +1,33 @@
+{
+  "_about": "What the line of each symbol is made of, as hands draw it: [lowest, highest]. MEASURED by tests/casting/glyph_profiles.gd, do not hand-edit. crossings: with itself; runs_y / runs_x: strokes up and down / left and right; gap: end to start over the diagonal; turn: degrees turned one way (absolute); bend: degrees turned in all; aspect: log2(width / height). Read by GlyphStructure. Doc: 'איך מזהים סמל: החלטה טכנית'.",
+  "symbols": {
+    "M": {"crossings": [0.0, 0.0], "runs_y": [2.0, 4.0], "runs_x": [1.0, 1.0], "gap": [0.51, 0.84], "turn": [10.54, 302.23], "bend": [346.6, 640.54], "aspect": [-0.68, 0.61]},
+    "wave": {"crossings": [0.0, 0.0], "runs_y": [1.0, 3.0], "runs_x": [1.0, 1.0], "gap": [0.69, 1.0], "turn": [0.02, 188.47], "bend": [131.62, 436.99], "aspect": [-0.07, 2.71]},
+    "square": {"crossings": [0.0, 1.0], "runs_y": [2.0, 3.0], "runs_x": [2.0, 3.0], "gap": [0.0, 0.35], "turn": [107.43, 407.72], "bend": [265.18, 512.58], "aspect": [-0.62, 0.79]},
+    "spiral": {"crossings": [0.0, 0.0], "runs_y": [2.0, 5.0], "runs_x": [2.0, 5.0], "gap": [0.31, 0.6], "turn": [535.99, 1047.31], "bend": [537.1, 1051.5], "aspect": [-0.83, 0.93]},
+    "triangle": {"crossings": [0.0, 1.0], "runs_y": [2.0, 3.0], "runs_x": [2.0, 3.0], "gap": [0.0, 0.24], "turn": [93.85, 426.59], "bend": [225.74, 501.3], "aspect": [-0.93, 0.67]},
+    "Z": {"crossings": [0.0, 0.0], "runs_y": [1.0, 2.0], "runs_x": [1.0, 3.0], "gap": [0.72, 1.0], "turn": [0.0, 174.56], "bend": [254.33, 531.72], "aspect": [-0.74, 0.94]},
+    "C": {"crossings": [0.0, 0.0], "runs_y": [1.0, 2.0], "runs_x": [2.0, 2.0], "gap": [0.22, 0.75], "turn": [94.32, 459.41], "bend": [215.89, 459.41], "aspect": [-0.98, 0.67]},
+    "omega": {"crossings": [0.0, 0.0], "runs_y": [2.0, 2.0], "runs_x": [1.0, 2.0], "gap": [0.38, 0.86], "turn": [0.0, 165.8], "bend": [388.74, 710.73], "aspect": [-0.94, 0.72]},
+    "horseshoe": {"crossings": [0.0, 0.0], "runs_y": [2.0, 2.0], "runs_x": [1.0, 1.0], "gap": [0.41, 0.86], "turn": [7.95, 314.71], "bend": [179.99, 377.35], "aspect": [-1.12, 0.87]},
+    "eye": {"crossings": [0.0, 3.0], "runs_y": [3.0, 5.0], "runs_x": [3.0, 4.0], "gap": [0.22, 0.58], "turn": [500.28, 771.6], "bend": [622.7, 906.72], "aspect": [-0.19, 1.81]},
+    "crescent": {"crossings": [0.0, 2.0], "runs_y": [2.0, 2.0], "runs_x": [2.0, 4.0], "gap": [0.0, 0.34], "turn": [98.99, 490.81], "bend": [376.02, 676.63], "aspect": [-1.31, 0.42]},
+    "star": {"crossings": [3.0, 6.0], "runs_y": [3.0, 4.0], "runs_x": [3.0, 4.0], "gap": [0.0, 0.72], "turn": [442.98, 710.49], "bend": [572.44, 752.27], "aspect": [-0.87, 0.7]},
+    "heart": {"crossings": [0.0, 2.0], "runs_y": [2.0, 4.0], "runs_x": [2.0, 3.0], "gap": [0.0, 0.26], "turn": [217.49, 640.44], "bend": [417.61, 718.38], "aspect": [-0.66, 0.82]},
+    "drop": {"crossings": [0.0, 2.0], "runs_y": [2.0, 3.0], "runs_x": [2.0, 3.0], "gap": [0.0, 0.31], "turn": [34.44, 407.38], "bend": [223.16, 524.74], "aspect": [-1.59, 0.23]},
+    "infinity": {"crossings": [0.0, 3.0], "runs_y": [2.0, 5.0], "runs_x": [2.0, 3.0], "gap": [0.0, 0.39], "turn": [0.0, 168.18], "bend": [460.38, 707.78], "aspect": [0.02, 2.01]},
+    "hourglass": {"crossings": [1.0, 3.0], "runs_y": [2.0, 2.0], "runs_x": [2.0, 4.0], "gap": [0.0, 0.41], "turn": [10.38, 242.24], "bend": [340.18, 609.31], "aspect": [-1.47, 0.31]},
+    "barb": {"crossings": [0.0, 1.0], "runs_y": [1.0, 2.0], "runs_x": [1.0, 2.0], "gap": [0.37, 0.75], "turn": [10.11, 363.21], "bend": [198.03, 506.8], "aspect": [-1.64, 1.25]},
+    "anchor": {"crossings": [0.0, 14.0], "runs_y": [1.0, 4.0], "runs_x": [2.0, 3.0], "gap": [0.47, 0.77], "turn": [12.42, 344.48], "bend": [417.11, 710.02], "aspect": [-1.08, 0.5]},
+    "stairs": {"crossings": [0.0, 0.0], "runs_y": [1.0, 1.0], "runs_x": [1.0, 1.0], "gap": [0.87, 1.0], "turn": [0.0, 157.36], "bend": [318.06, 692.93], "aspect": [-1.14, 1.51]},
+    "S": {"crossings": [0.0, 0.0], "runs_y": [1.0, 2.0], "runs_x": [3.0, 3.0], "gap": [0.73, 0.93], "turn": [0.05, 169.53], "bend": [365.35, 589.84], "aspect": [-1.34, 0.49]},
+    "swell": {"crossings": [0.0, 1.0], "runs_y": [1.0, 2.0], "runs_x": [2.0, 4.0], "gap": [0.49, 0.78], "turn": [157.64, 778.59], "bend": [533.17, 819.17], "aspect": [-1.33, 0.02]},
+    "question": {"crossings": [0.0, 0.0], "runs_y": [1.0, 2.0], "runs_x": [1.0, 2.0], "gap": [0.52, 0.78], "turn": [26.99, 313.98], "bend": [271.72, 512.57], "aspect": [-1.33, 0.21]},
+    "three_arcs": {"crossings": [0.0, 1.0], "runs_y": [3.0, 3.0], "runs_x": [1.0, 3.0], "gap": [0.59, 0.89], "turn": [14.55, 231.28], "bend": [526.64, 789.92], "aspect": [-1.28, 0.44]},
+    "Y": {"crossings": [0.0, 5.0], "runs_y": [1.0, 3.0], "runs_x": [1.0, 2.0], "gap": [0.63, 0.92], "turn": [1.59, 499.06], "bend": [308.13, 558.75], "aspect": [-0.74, 0.63]},
+    "plus": {"crossings": [1.0, 6.0], "runs_y": [2.0, 3.0], "runs_x": [2.0, 4.0], "gap": [0.41, 0.64], "turn": [18.16, 580.73], "bend": [441.19, 680.74], "aspect": [-0.89, 0.74]},
+    "T": {"crossings": [0.0, 5.0], "runs_y": [1.0, 2.0], "runs_x": [2.0, 3.0], "gap": [0.64, 0.91], "turn": [22.84, 391.51], "bend": [258.6, 480.2], "aspect": [-1.0, 0.64]},
+    "horns": {"crossings": [0.0, 1.0], "runs_y": [2.0, 2.0], "runs_x": [1.0, 5.0], "gap": [0.42, 0.82], "turn": [6.69, 644.04], "bend": [630.86, 941.81], "aspect": [-1.03, 0.48]},
+    "three_loops": {"crossings": [1.0, 3.0], "runs_y": [5.0, 7.0], "runs_x": [1.0, 1.0], "gap": [0.61, 0.91], "turn": [379.67, 1174.7], "bend": [935.63, 1212.6], "aspect": [-0.08, 1.43]}
+  }
+}

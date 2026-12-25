@@ -8,7 +8,7 @@ extends RefCounted
 ##
 ## features(pts) -> PackedFloat32Array indexed by the F_* constants:
 ##   F_CLOSE   distance from the last point to the first, over the bbox diagonal (0 = closed)
-##   F_CROSS   1 when the line crosses itself (segments that are not neighbours), else 0
+##   F_CROSS   how often the line crosses itself (segments that are not neighbours)
 ##   F_TURN    total signed turning, degrees (+ = clockwise on screen)
 ##   F_ABS     total absolute turning, degrees
 ##   F_FEET    the weaker of the two end corners: the sharpest turn (chords to the points 2 back and 2 ahead) in the
@@ -36,6 +36,10 @@ extends RefCounted
 ##   F_DIP     the deepest dip between two heights (screen up), in units of the larger side: over every point, the
 ##             smaller of how far the line rose above it before and rises above it after (an M's valley between its
 ##             two peaks, even a shallow one; a horseshoe's dome has none)
+##   F_RUNS_Y  how many strokes up and down the line is made of (a turn back counts once it has gone LEG_FRAC of the
+##             height): an M four, claws five, stairs one
+##   F_RUNS_X  the same, left and right: a Z three, an M one
+##   F_ASPECT  log2 of the width over the height
 ##
 ## contradictions(f, labels) -> {label: 0..1}: how strongly the line's structure contradicts that symbol. The rules (all
 ## thresholds data/tuning.json "structure.*", impl; a ramp [a, b] is 0 at a and 1 at b):
@@ -63,11 +67,15 @@ extends RefCounted
 ##   structure.closed symbols: the line ends far from its start (F_CLOSE, structure.closed_open)
 ##   every symbol: the line hardly turns at all (F_ABS, structure.line_turn_deg): no symbol is a straight line, so a cut
 ##              that leaves only a Z's top bar (the rest taken for a hook) reads as no symbol, not as a flat wave
+##   every symbol: what its line is made of (PROFILE features) lies outside what hands draw for it (data/glyph_profiles.json,
+##              measured over four hand models and the templates by tests/casting/glyph_profiles.gd): a star crosses itself
+##              five times and claws never do, however near their clouds. 0 inside the symbol's own range, 1 at a feature's
+##              PROFILE step beyond it
 ## Recognizer subtracts casting.structure_weight x the contradiction from that label's score (QPointRecognizer
 ## opts.penalty), so it re-ranks only symbols whose clouds are already close, and lowers the confidence of a reading
 ## whose line is not that symbol's line (a plain circle read as a square has no corners).
 
-enum { F_CLOSE, F_CROSS, F_TURN, F_ABS, F_FEET, F_LOOPGAP, F_OUTER, F_PEAK, F_FOOT, F_PEAK_MID, F_SECOND, F_SPLAY, F_SPLAY_MAX, F_DIP, F_COUNT }
+enum { F_CLOSE, F_CROSS, F_TURN, F_ABS, F_FEET, F_LOOPGAP, F_OUTER, F_PEAK, F_FOOT, F_PEAK_MID, F_SECOND, F_SPLAY, F_SPLAY_MAX, F_DIP, F_RUNS_Y, F_RUNS_X, F_ASPECT, F_COUNT }
 
 ## Shape-reading constants (how the features are measured, not gameplay numbers):
 const END_FRAC := 0.3      ## F_FEET: the end corners are looked for in this share of the line at each end
@@ -78,7 +86,13 @@ const MID_SKIP := 4        ## F_PEAK_MID leaves out this many points at each end
 const SPLAY_END := 3       ## F_SPLAY: the end chord spans this many points (~10% of the line)
 const SPLAY_LEG := 5       ## F_SPLAY: the leg chord before it spans this many points
 
+const LEG_FRAC := 0.35     ## F_RUNS_*: a run back shorter than this share of the line's height (width) is no stroke
+const PROFILES := "res://data/glyph_profiles.json"
+## The features a symbol's profile holds, and how far outside its range one is a full contradiction.
+const PROFILE := {F_CROSS: 1.5, F_RUNS_Y: 1.5, F_RUNS_X: 1.5, F_CLOSE: 0.18, F_TURN: 160.0, F_ABS: 200.0, F_ASPECT: 0.7}
+
 static var _t: Dictionary = {}
+static var _profiles: Dictionary = {}   # symbol -> [[feature, low, high, step], ...]
 
 
 ## A ramp from data/tuning.json "structure.<key>" = [a, b]: 0 at a, 1 at b (either way round).
@@ -259,10 +273,7 @@ static func features(p: PackedVector2Array) -> PackedFloat32Array:
 				continue
 			var db := b1 - b0
 			if (db.cross(a0 - b0) > 0.0) != (db.cross(p[i + 1] - b0) > 0.0):
-				cross = 1
-				break
-		if cross > 0:
-			break
+				cross += 1
 	f[F_CROSS] = cross
 	# the best-closed full turn (only C reads it, and only when its turning does not already rule C out: a line turning
 	# more than structure.c_turn_deg's far end, a spiral, an eye, is left at 1)
@@ -295,7 +306,62 @@ static func features(p: PackedVector2Array) -> PackedFloat32Array:
 					break
 				j2 += 1
 	f[F_LOOPGAP] = best
+	f[F_RUNS_Y] = _runs(p, 1, LEG_FRAC * (mx.y - mn.y))
+	f[F_RUNS_X] = _runs(p, 0, LEG_FRAC * (mx.x - mn.x))
+	f[F_ASPECT] = log(maxf(mx.x - mn.x, 1e-6) / maxf(mx.y - mn.y, 1e-6)) / log(2.0)
 	return f
+
+
+## How many strokes along one axis the line is made of; a way back shorter than `least` is not one.
+static func _runs(p: PackedVector2Array, axis: int, least: float) -> float:
+	var lo := p[0][axis]
+	var hi := lo
+	var way := 0
+	var turns := 0
+	for q in p:
+		var x: float = q[axis]
+		if way >= 0:
+			hi = maxf(hi, x)
+			if hi - x > least:
+				turns += absi(way)
+				way = -1
+				lo = x
+				continue
+		if way <= 0:
+			lo = minf(lo, x)
+			if x - lo > least:
+				turns += absi(way)
+				way = 1
+				hi = x
+	return float(turns + 1)
+
+
+static func _profile(label: String) -> Array:
+	if _profiles.is_empty():
+		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(PROFILES))
+		_profiles = {"": []}
+		if d is Dictionary:
+			for sym: String in d.symbols:
+				var rows := []
+				var r: Dictionary = d.symbols[sym]
+				for k: int in PROFILE:
+					var span: Array = r[feature_name(k)]
+					rows.append([k, float(span[0]), float(span[1]), float(PROFILE[k])])
+				_profiles[sym] = rows
+	return _profiles.get(label, [])
+
+
+static func feature_name(k: int) -> String:
+	return {F_CROSS: "crossings", F_RUNS_Y: "runs_y", F_RUNS_X: "runs_x", F_CLOSE: "gap", F_TURN: "turn", F_ABS: "bend", F_ASPECT: "aspect"}[k]
+
+
+## 0 while the line is made as hands make this symbol, up to 1 where it is not.
+static func out_of_profile(f: PackedFloat32Array, label: String) -> float:
+	var worst := 0.0
+	for row: Array in _profile(label):
+		var x := absf(f[row[0]]) if row[0] == F_TURN else f[row[0]]
+		worst = maxf(worst, maxf(float(row[1]) - x, x - float(row[2])) / float(row[3]))
+	return minf(worst, 1.0)
 
 
 ## The turn (degrees) from the chord a->b to the chord b->c.
@@ -345,7 +411,7 @@ static func contradictions(f: PackedFloat32Array, labels: Array) -> Dictionary:
 			p = maxf(p, p_corner)
 		if closed.has(label):
 			p = maxf(p, p_closed)
-		p = maxf(p, p_line)
+		p = maxf(maxf(p, p_line), out_of_profile(f, label))
 		if p > 0.0:
 			out[label] = p
 	return out
@@ -354,5 +420,5 @@ static func contradictions(f: PackedFloat32Array, labels: Array) -> Dictionary:
 static func describe(f: PackedFloat32Array) -> String:
 	if f.size() < F_COUNT:
 		return ""
-	return "close=%.2f cross=%d turn=%.0f abs=%.0f feet=%.0f loopgap=%.2f outer=%.0f peak=%.2f foot=%.0f peakmid=%.2f second=%.0f splay=%.0f/%.0f dip=%.2f" % [f[F_CLOSE], int(f[F_CROSS]),
-		f[F_TURN], f[F_ABS], f[F_FEET], f[F_LOOPGAP], f[F_OUTER], f[F_PEAK], f[F_FOOT], f[F_PEAK_MID], f[F_SECOND], f[F_SPLAY], f[F_SPLAY_MAX], f[F_DIP]]
+	return "close=%.2f cross=%d turn=%.0f abs=%.0f feet=%.0f loopgap=%.2f outer=%.0f peak=%.2f foot=%.0f peakmid=%.2f second=%.0f splay=%.0f/%.0f dip=%.2f runs=%d/%d aspect=%.2f" % [f[F_CLOSE], int(f[F_CROSS]),
+		f[F_TURN], f[F_ABS], f[F_FEET], f[F_LOOPGAP], f[F_OUTER], f[F_PEAK], f[F_FOOT], f[F_PEAK_MID], f[F_SECOND], f[F_SPLAY], f[F_SPLAY_MAX], f[F_DIP], int(f[F_RUNS_Y]), int(f[F_RUNS_X]), f[F_ASPECT]]

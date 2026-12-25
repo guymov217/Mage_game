@@ -21,7 +21,6 @@ var subject := 0
 var hint := false
 var slate: Slate
 var welcome := ""
-var on_way := false                # this class is the step the gold star is for: after it, the star moves on
 
 
 func setup(i: int) -> void:
@@ -91,11 +90,7 @@ func choose(id: int) -> void:
 	elif step == Step.DONE:
 		match id:
 			3:
-				if on_way:
-					leave()
-					return
-				var next := missing(seals)
-				leave("track" if next >= 0 else "journal", next)
+				leave()                    # (the star is still where the story is)
 			4: leave("trial")
 			5:
 				step = Step.DRAW
@@ -113,7 +108,7 @@ func _draw() -> void:
 	plate(Rect2(18,16,460,304 if asking else 229), INK, tint)
 	seal(subject, Vector2(71,71),30)
 	line(String(PUPILS[station]).capitalize(),Vector2(119,66),332,32,PAPER,true)
-	line(school + "    /    " + Loc.t("Classes"),Vector2(119,94),330,20,tint,true)
+	line(Loc.t(load("res://scripts/ordan/hub/academy_path.gd").CLASS_NAMES[subject]),Vector2(119,94),330,20,tint,true)
 	draw_line(Vector2(39,112),Vector2(455,112),SURFACE,2)
 	if asking:
 		paragraph(Loc.t(PROBLEMS[subject]),Vector2(40,144),412,80,23,PAPER)
@@ -134,8 +129,7 @@ func _draw() -> void:
 		if missing(seals) == -1:
 			plate(Rect2(391,552,618,70),INK,GOLD)
 			line(Loc.t("The four seals are yours."),Vector2(413,596),574,26,GOLD,true,true)
-		var onward := "Next" if on_way else ("Next class" if missing(seals) >= 0 else "Class journal")
-		button(3,Rect2(366,650,344,56),'Enter    '+Loc.t(onward),true)
+		button(3,Rect2(366,650,344,56),'Enter    '+Loc.t("Back to the courtyard"),true)
 		button(5,Rect2(722,650,310,56),'R    '+Loc.t("Try again"))
 	var footer := 'Esc    '+Loc.t("Back")
 	draw_rect(Rect2(19,733,244,41),INK)

@@ -368,25 +368,25 @@ static func bolt_hint(choices: Array) -> String:
 			return Loc.t("Aim at the floor in front of a foe. The glove punches straight ahead.")
 		"spiral+horseshoe":
 			return Loc.t("Aim beside a foe. The fan pulls them in after a short delay.")
-		"two_bars+claws":
+		"stairs+horns":
 			return Loc.t("A wall behind your target blocks the ambush. Look for open space.")
-		"claws+two_bars":
+		"horns+stairs":
 			return Loc.t("Catch an incoming bolt. If none comes, the beast rushes in to bite.")
-		"C+X":
+		"C+anchor":
 			return Loc.t("Hit the floor, then drag the well with your aim. Jump to escape.")
-		"X+C":
+		"anchor+C":
 			return Loc.t("Hit the floor to pin the wand arm. Step away or swap hands with J.")
-		"wave+X":
+		"wave+anchor":
 			return Loc.t("Aim at the ground beside a runner to pull them into a whirlpool.")
-		"X+wave":
+		"anchor+wave":
 			return Loc.t("Aim ahead of a runner. Water drops from above after a short delay.")
-		"spiral+X":
+		"spiral+anchor":
 			return Loc.t("Aim at a nearby foe to topple them downwind. A facing Ward blocks the gust.")
-		"X+spiral":
+		"anchor+spiral":
 			return Loc.t("Mark the floor ahead. The downdraft knocks foes and flying bolts down.")
-		"two_bars+infinity":
+		"stairs+infinity":
 			return Loc.t("Aim beside a foe. The ring pulls, then blasts. Face it with your Ward.")
-		"infinity+two_bars":
+		"infinity+stairs":
 			return Loc.t("Aim at a foe to drop a sphere. Step aside or raise a Ward overhead.")
 		"three_arcs+hourglass":
 			return Loc.t("Hit a foe near a wall. The echo strikes back from behind.")

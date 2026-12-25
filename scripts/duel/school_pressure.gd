@@ -41,8 +41,8 @@ static func matches(ev: CastEvent) -> bool:
 		and s.form == "bolt" and s.quality == RecognitionResult.Quality.CLEAN and s.polarity == RecognitionResult.Polarity.NORMAL \
 		and s.copies == 1 and s.bounces == 0 and not s.homing and not s.backfire and is_finite(s.power) and s.power > 0.0 \
 		and ev.result != null and ev.result.glyphs.size() == 2 and not ev.result.echo \
-		and ev.result.glyphs[0].symbol == ("spiral" if s.subject == "air" else "X") \
-		and ev.result.glyphs[1].symbol == ("spiral" if s.payload == "air" else "X") \
+		and ev.result.glyphs[0].symbol == ("spiral" if s.subject == "air" else "anchor") \
+		and ev.result.glyphs[1].symbol == ("spiral" if s.payload == "air" else "anchor") \
 		and not Grammar.extras(s).get("echo", false) and not Grammar.extras(s).has("payload2")
 
 

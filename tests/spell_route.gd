@@ -346,7 +346,7 @@ func _try_one(m: DuelMatch, st: Stroke, row: Dictionary, gate_space: bool) -> St
 		# Separate single-case fixture. Keep the original court and caster.
 		# Move the dummy to the lane midpoint once, before settling and
 		# drawing. The camera, clearances and hit rules remain in charge.
-		if row.case != 559 or row.order != ["space", "beasts"] or row.symbols != ["two_bars", "claws"] \
+		if row.case != 559 or row.order != ["space", "beasts"] or row.symbols != ["stairs", "horns"] \
 				or m.networked or not m.opts.school_lab or m.opts.arena != "courtyard" or m.opts.foe != "dummy" \
 				or not m.opts.get("probe", false) or not m.opts.get("clear_lane", false):
 			return "wrong_room"

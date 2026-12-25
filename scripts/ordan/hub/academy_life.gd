@@ -5,6 +5,8 @@ const Paper := preload("res://scripts/ordan/hub/paper_flight.gd")
 const Chimes := preload("res://scripts/ordan/hub/clapper_class.gd")
 const Steam := preload("res://scripts/ordan/hub/steam_timetable.gd")
 const Person := preload("res://scripts/ordan/hub/academy_person.gd")
+const Ways := preload("res://scripts/ordan/hub/hub_walk.gd")
+const WalkTo := preload("res://scripts/ordan/hub/people_walk.gd")
 const Orchids := preload("res://scripts/ordan/maps/moon_orchids.gd")
 const A := Vector3.UP
 const BRASS := Color("cd8946")
@@ -73,6 +75,7 @@ var _greet := PackedFloat32Array()
 var _wave_ends := PackedFloat32Array()
 var _class_feet: Array[Vector3] = []
 var _desk_start := 0
+var _walkers := {}                 # index -> how he goes to and fro (people_walk.gd)
 var _painting: MultiMesh
 var _painted := 0
 var _chime: AudioStreamPlayer3D
@@ -141,6 +144,7 @@ func _read_air_seal() -> void:
 
 func set_motion_preference(mode: String) -> void:
 	_paper_still = mode in ["reduced", "off"]
+	Person.Motion.still = _paper_still
 	_refresh_flights()
 
 
@@ -381,6 +385,7 @@ func _scholar_pair(from: Vector3, to: Vector3, who: Array, angle: float, idx: in
 	person.rotation.y = angle
 	person.visibility_range_end = 37.0
 	add_child(person)
+	person.solid()
 	if idx == Steam.VISITOR:
 		Steam.Art.cargo(self)
 	# A real book: thin boards, a round back and leaves that bow to the middle.
@@ -402,19 +407,26 @@ func _scholar_pair(from: Vector3, to: Vector3, who: Array, angle: float, idx: in
 
 func _students() -> void:
 	# Walk only on continuous paved lanes. Readers face their partners.
+	var ways: RefCounted = Ways.open()
+	for point: Vector3 in class_spots():
+		ways.keep_clear(Vector2(point.x, -point.z), 1.5)
 	for a in [
 		[-2.5,3.1,-2.5,11.6],[2.4,15.5,2.4,3.6],[-8.3,9,-5.5,9],[6.65,5.6,6.65,14.4],
 		[-6.6,28,-6.6,40],[7.25,39,7.25,27],[9,43,9,52],[-9,53,-9,44],
 		[-20.8,33,-20.8,54],[20.8,34,20.8,54],[-9,64,9,64],[-14,71.5,14,71.5],
-		[4,-4,10.8,-4],[-6,-3.6,-13,-3.6],
+		[4,-4,8.3,-4],[-6,-3.6,-13,-3.6],
 		[-3.65,17.8,-3.65,27.5],[3.65,27.5,3.65,17.8]]:
 		var h := _floor_height(a[0],a[1])
 		_scholar(HubKit.at(a[0],a[1],h),HubKit.at(a[2],a[3],h),_who("walkers",_people.size()))
+		_walkers[_people.size() - 1] = WalkTo.between(ways, Vector2(a[0], a[1]), Vector2(a[2], a[3]), fposmod(_people.size() * 0.618034, 1.0))
+	_walkers.erase(Steam.VISITOR)
 	_desk_start = _people.size()
 	for pos: Vector3 in class_spots():
 		for s in [-1,1]:
 			var point: Vector3 = pos + Vector3.RIGHT * 0.89 * s
 			_scholar(point, point, _who("tables", _people.size() - _desk_start), -1.16 * s)
+			if s > 0:
+				_people[-1][0].motion.habits = Person.Motion.IN_TALK
 		_class_feet.append(pos)
 		_success.append(-1.0)
 		_wave_ends.append(-4.0)
@@ -453,6 +465,7 @@ func seat_rector(p: Vector3) -> void:
 		_rector = Person.make("rector")
 		_rector.rotation.y = HubKit.yaw_to(1, 0)
 		add_child(_rector)
+		_rector.solid()
 	_rector.position = p
 
 
@@ -744,6 +757,21 @@ func _bell_pair(i: int) -> bool:
 	return i==Chimes.STATION and (_steam.stamps & Chimes.LECTURE)!=0 and i!=_assignment and _success[i]<=_time
 
 
+## Whoever a walker might run into: the player and the others on their feet near him (plan points).
+func _round_him(i: int, player: Vector3) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	var at: Vector2 = _walkers[i].at
+	if player.is_finite() and at.distance_squared_to(Vector2(player.x, -player.z)) < 4.0:
+		out.append(Vector2(player.x, -player.z))
+	for j: int in _walkers:
+		if j != i and at.distance_squared_to(_walkers[j].at) < 4.0:
+			out.append(_walkers[j].at)
+	var visitor: Vector3 = _people[Steam.VISITOR][0].position
+	if at.distance_squared_to(Vector2(visitor.x, -visitor.z)) < 4.0:
+		out.append(Vector2(visitor.x, -visitor.z))
+	return out
+
+
 func _gesture(row: Array, i: int, yaw: float, player: Vector3) -> float:
 	var person: Person = row[0]
 	var group := (i-_desk_start)/2
@@ -778,7 +806,7 @@ func _gesture(row: Array, i: int, yaw: float, player: Vector3) -> float:
 			var novice := cycle >= PRACTICE_S and not _air_mastered
 			var response := Paper.reaction(_paper_beat(cycle), novice, i % 2 == 1)
 			raise_hand = maxf(raise_hand, response)
-	person.reach(Basis(Vector3.BACK,-raise_hand*(0.55+sway))*Basis(Vector3.RIGHT,-1.70*raise_hand))
+	person.reach(Basis(Vector3.BACK,-raise_hand*(0.55+sway))*Basis(Vector3.RIGHT,-1.70*raise_hand) if raise_hand > 0.03 else Basis.IDENTITY)
 	if player.is_finite() and _greet[group] > 0.005:
 		var vec := player - person.position
 		yaw = lerp_angle(yaw, atan2(vec.x, vec.z), _greet[group])
@@ -804,46 +832,29 @@ func _process(dt: float) -> void:
 		var person: Person = row[0]
 		var book: Node3D = _books[i]
 		var p: Vector3 = row[1]
-		var q: Vector3 = row[2]
-		var dist := p.distance_to(q)
 		var yaw: float = row[3]
-		var beat := _time*1.72+i*4.25
-		var footstep := 0.0
+		var beat := 0.0 if _paper_still else _time*1.72+i*4.25
+		var walker: RefCounted = _walkers.get(i)
 		if i == Steam.VISITOR:
 			p = _steam.position_at(_time)
 			yaw = _steam.heading(_time)
-			if _paper_still:
-				beat = 0.0
-			elif fposmod(_time, CYCLE_S*2.0) >= BREAK_S:
-				footstep = sin(beat*2.9)
-				p += A*absf(footstep)*0.032
-		elif dist > 0.01:
-			var t := fposmod(_time*1.25+i*3.31,2.0*(dist+1.3))
-			var back := t >= dist+1.3
-			if back:
-				t -= dist+1.3
-				var tmp := q
-				q=p
-				p=tmp
-			var v := p.direction_to(q)
-			yaw=atan2(v.x,v.z)+smoothstep(dist,dist+1.3,t)*PI
-			p=p.lerp(q,minf(t/dist,1.0))
-			if absf(p.x)<6.0 and -p.z>17.5 and -p.z<28.0:
-				p.y = _floor_height(p.x,-p.z)
-			if t<dist:
-				footstep=sin(beat*2.9)
-				p+=A*absf(footstep)*0.032
+		elif walker != null:
+			walker.tick(dt, _round_him(i, player))
+			p = HubKit.at(walker.at.x, walker.at.y)
+			p.y = _floor_height(walker.at.x, walker.at.y)
+			yaw = walker.yaw
 		var d := cam.global_position.distance_squared_to(p+A)
 		person.visible=d>1.85 and d<1250
 		var watching := _sky_club.has(i)
 		if watching:
-			person.visible = person.visible and (_story_stage >= 3 or p == STARGAZER)
+			var came: bool = _story_stage >= 3 or p == STARGAZER
+			person.here(came)
+			person.visible = person.visible and came
 			_sky_club[i][0].visible = person.visible
 		book.visible=person.visible and not watching
+		person.position=p
 		if not person.visible:
 			continue
-		person.walk(footstep)
-		person.position=p
 		if watching:
 			_observe(i,person,yaw)
 			continue
@@ -852,28 +863,28 @@ func _process(dt: float) -> void:
 			yaw = _gesture(row, i, yaw, player)
 			var group := (i - _desk_start) / 2
 			if group==Chimes.STATION and _bell_pair(group):
-				if _paper_still:
-					beat = 0.0
-				else:
-					var bell_beat := fposmod(_time,CYCLE_S)
-					if bell_beat<BREAK_S:
-						duck = Chimes.recoil(bell_beat)*(1.0-_greet[group])
-			if group in Steam.HOSTS and _paper_still:
-				beat = 0.0
+				var bell_beat := fposmod(_time,CYCLE_S)
+				if not _paper_still and bell_beat<BREAK_S:
+					duck = Chimes.recoil(bell_beat)*(1.0-_greet[group])
 			if Paper.hosts(group):
 				var lesson := fposmod(_time, CYCLE_S)
-				if _paper_still:
-					beat = 0.0
-				elif group != _assignment and i % 2 == 0 and not _air_mastered and lesson >= PRACTICE_S and lesson < BREAK_S:
+				if not _paper_still and group != _assignment and i % 2 == 0 and not _air_mastered and lesson >= PRACTICE_S and lesson < BREAK_S:
 					duck = 0.16 * Paper.reaction(_paper_beat(lesson), true, false)
-		person.rotation=Vector3(0.032*sin(beat) + duck,yaw+0.052*cos(beat),0.027*sin(beat*2.0))
-		book.position=person.transform*(person.hold+Vector3(0.012*sin(beat),0.055+0.022*sin(beat),0.17))
+		# They turn round on their feet, whatever asked them to.
+		if walker == null and dt > 0.0:
+			yaw = rotate_toward(person.rotation.y, yaw, 3.4 * dt)
+		person.rotation = Vector3(duck, yaw, 0.0)
+		# The book hangs in the air before them; on the way it is shut and goes along in the hand at their side.
+		var shut: float = person.motion.carry
+		var open_at := person.motion.bent(person.hold + Vector3(0.012*sin(beat), 0.055+0.022*sin(beat), 0.17), 0.6)
+		book.position = person.transform * open_at.lerp(person.motion.hand(1) + Vector3(0.0, 0.03, 0.02), shut)
 		# They read, and look up at whoever comes by.
 		if d<LOOK_M*LOOK_M and player.is_finite() and player.distance_squared_to(p+A)<LOOK_M*LOOK_M:
 			person.look(person.transform.affine_inverse()*(player+A*0.45),0.12)
 		elif d<16.0*LOOK_M:
 			person.look(person.hold+Vector3(0,0,0.24),0.08)
-		book.rotation=Vector3(0.42+0.05*sin(beat),yaw,0.04*cos(beat))
+		book.rotation = Vector3(lerpf(0.42 + 0.05*sin(beat), 0.15, shut), yaw, lerpf(0.04*cos(beat), 1.45, shut))
+		book.scale = Vector3(lerpf(1.0, 0.5, shut), lerpf(1.0, 0.8, shut), 1.0)
 
 
 func _paint_lesson(i: int, detail: bool) -> void:

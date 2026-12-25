@@ -12,13 +12,13 @@ class Pen extends StrokeSynth:
 	func _tail(_end: String, _glyph: PackedVector2Array, pen: Vector2, box: Rect2, _st: Stroke,
 			_hand: int, _noise: float) -> PackedVector2Array:
 		var out := PackedVector2Array([pen])
-		_line_to(out, pen + Picker.flick("X").normalized() * box.size.length() * 0.65, 10)
+		_line_to(out, pen + Picker.flick("anchor").normalized() * box.size.length() * 0.65, 10)
 		return out
 
 
 func _room() -> DuelMatch:
 	var m := Kit.start(self, {"mode":"bot", "party":true, "school_lab":true, "probe":true,
-		"clear_lane":true, "round_s":120.0, "final_test_at_s":110.0, "school_symbols":["wave", "X"]})
+		"clear_lane":true, "round_s":120.0, "final_test_at_s":110.0, "school_symbols":["wave", "anchor"]})
 	t.check(await Kit.fight(self, m), "lab open")
 	m.wizard(0).f.teleport(Vector3(6, 0, 3), true)
 	m.wizard(1).f.teleport(Vector3(6, 0, -1.5), true)
@@ -54,7 +54,7 @@ func test_paid_orders_push_across_and_in_or_straight_out() -> void:
 		var lab: Trial = m.court.get_node("PartyMagic").lab
 		var f := m.wizard(1).f
 		var board := m.court.add_wood_screen(LAND + Vector3.FORWARD * 1.55, 0.0)
-		if await _draw(m, ["X", "wave"] if drop else ["wave", "X"]):
+		if await _draw(m, ["anchor", "wave"] if drop else ["wave", "anchor"]):
 			var hits := _hits(m)
 			var start := f.torso.global_position
 			var grip := float(f.mods.accel)
@@ -93,7 +93,7 @@ func test_deluge_has_one_vertical_body_or_an_avoidable_miss() -> void:
 		var m := await _room()
 		var lab: Trial = m.court.get_node("PartyMagic").lab
 		var f := m.wizard(1).f
-		if await _draw(m, ["X", "wave"]):
+		if await _draw(m, ["anchor", "wave"]):
 			var hits := _hits(m)
 			var target := LAND if mode == "jump" else f.torso.global_position
 			t.check(m.casters[0].fire({"point":target}), "marked drop")

@@ -9,8 +9,8 @@ const Fold := preload("res://scripts/duel/school_implosion.gd")
 const Doors := preload("res://scripts/duel/school_portals.gd")
 const Bench := preload("res://tests/ink_balance_kit.gd")
 const U := Vector3.UP
-const SIDE := ["two_bars","infinity"]
-const TOP := ["infinity","two_bars"]
+const SIDE := ["stairs","infinity"]
+const TOP := ["infinity","stairs"]
 
 
 func _room(ids: Array) -> DuelMatch:

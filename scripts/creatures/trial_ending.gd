@@ -560,7 +560,7 @@ func _keys() -> void:
 	elif d.guide.offers():
 		_line("Tab   ·   " + Loc.t("Hold for a hint"), Vector2(x, row.call(y)), 18 * k, Color("90dccc", a), width)
 		y = 0.975
-	_line(("Home   ·   " + view.word("Retry") + "          " if d.victory or not course else "") + ("Esc" if course else "B") + "   ·   " + view.word("Return"), Vector2(x, row.call(y)), 18 * k, small, width)
+	_line(("Home   ·   " + view.word("Retry") + "          " if (d.victory and not d.get_meta("one_way", false)) or not course else "") + ("Esc" if course else "B") + "   ·   " + view.word("Return"), Vector2(x, row.call(y)), 18 * k, small, width)
 
 
 func _line(text: String, at: Vector2, px: float, tint: Color, width: float) -> void:

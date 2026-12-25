@@ -164,9 +164,11 @@ func build(visuals_: bool) -> void:
 	const Life = preload("res://scripts/ordan/hub/academy_life.gd")
 	for point: Vector3 in Life.class_spots():
 		var group := HubSpot.make(self, point + Vector3.UP * 1.5, "use", "Talk to the students", "", "", 0.94, study_requested.emit.bind(study_spots.size()))
+		group.sort = "class"
 		study_spots.append(group)
 	# At equal angles a lectern, door or dais must still win over a nearby group.
 	astronomy_spot = HubSpot.make(self,Life.STARGAZER+Vector3.UP*1.33,"use","Ask about the storm","","",0.84,study_requested.emit.bind(-2))
+	astronomy_spot.sort = "class"
 	spots = [astronomy_spot] + study_spots + spots
 	if visuals:
 		var life := Life.new()
@@ -483,6 +485,7 @@ func _court() -> void:
 	var ws := kit.piece("hub_waystand", "stone", HubKit.at(-4.5, 6.5), 0.0, HubKit.cyl(0.18, 3.4), Vector3(0, 1.7, 0), Callable(), Vector3(NAN, 0, 0), 0.8)
 	spots.append(HubSpot.make(self,HubKit.at(-4.5,6.18,1.45),"use","Academy trials","","",0.65,course_requested.emit))
 	spots[-1].set_meta("waystand", true)
+	spots[-1].sort = "trial"
 	if visuals:
 		for k in 5:
 			_lamp(ws, Vector3(0, 2.3 + 0.22 * k, 0), Color(1.0, 0.72, 0.45), 0.35, 2.5)
@@ -680,6 +683,7 @@ func _daises() -> void:
 		var verb := "Duel hall" if portal else "Enter the duel"
 		var s := HubSpot.make(self, pos + Vector3(0, 0.4, 0), "use", verb, String(spec[3]), String(spec[4]), 1.5, _enter.bind(String(spec[0])))
 		s.enabled = false
+		s.sort = "practice" if spec[0] == "training" else "duel"
 		spots.append(s)
 		var card := HubSpot.make(self, pos + Vector3(0, 1.0, 0), "plaque", "Read", String(spec[3]), String(spec[4]), 0.9)
 		spots.append(card)
@@ -728,6 +732,7 @@ func _library() -> void:
 			kit.piece("hub_roof_m", "stone", HubKit.at(cx, 10.5, ridge), yaw, HubKit.box(Vector3(4.0, 0.35, 14.9)), Vector3(0, 0.17, 7.45), Callable(), Vector3(pitch, yaw, 0.0))
 	var watch := _closed_door(lx1 + 0.45, 8.5, 1, 0, "The Library")
 	watch.kind = "use"
+	watch.sort = "trial"
 	watch.verb = "Nera's night watch"
 	watch.body = ""
 	watch.action = night_watch_requested.emit
@@ -748,6 +753,7 @@ func _library() -> void:
 	if visuals:
 		_lamp(self, HubKit.at(LECTERN.x + 0.6, LECTERN.y, 2.6), Color(1.0, 0.72, 0.45), 1.8, 6.0, true)
 	var book := HubSpot.make(self, HubKit.at(LECTERN.x, LECTERN.y, 1.15), "use", "Open the book", "", "", 0.5, _toggle_book)
+	book.sort = "book"
 	spots.append(book)
 
 
@@ -774,6 +780,7 @@ func _lab() -> void:
 	kit.piece("hub_troof_lab", "stone", HubKit.at(c.x, c.y, 15.0), 0.0, HubKit.cyl(8.0, 7.4), Vector3(0, 3.7, 0), Callable(), Vector3(NAN, 0, 0), 3.0)
 	var door := _closed_door(c.x - R - 0.45, c.y, -1, 0, "The Lab Tower")
 	door.kind = "use"
+	door.sort = "practice"
 	door.verb = "Enter the lab"
 	door.action = lab_requested.emit
 	door.set_meta("lab_door", true)
@@ -815,6 +822,7 @@ func _wand_house() -> void:
 	var counter := _closed_door(WAND_DOOR.x, WAND_DOOR.y + 0.45, 0, 1, "The Wand House")
 	counter.kind = "use"
 	counter.body = ""
+	counter.sort = "gear"
 	counter.verb = "Build a wand"
 	counter.action = workshop_requested.emit
 	_banner("wand", WAND_DOOR.x + 4.0, y1 + 0.4, 0, 1)
@@ -904,6 +912,7 @@ func _robing_room() -> void:
 	kit.piece("hub_hat_stand", "wood", HubKit.at(13.45, -0.35), 0.0, HubKit.cyl(0.25, 1.9), Vector3(0, 0.95, 0), Callable(), Vector3(NAN, 0, 0), 0.4)
 	robing_pieces = kit.placed.slice(before)
 	mirror_spot = HubSpot.make(self, HubKit.at(MIRROR.x - 0.35, MIRROR.y, 1.5), "use", "Change your look", "", "", 0.9, func() -> void: maker_requested.emit())
+	mirror_spot.sort = "gear"
 	spots.append(mirror_spot)
 	if visuals:
 		# The one shadowed lamp, over the dais (hud_hub.md B10's budget), and the window's warm glow from outside.
@@ -1041,6 +1050,7 @@ func _towers() -> void:
 		kit.piece("hub_troof_" + fam, "stone", HubKit.at(c.x, c.y, 15.0), 0.0, HubKit.cyl(5.2, 2.0), Vector3(0, 1.0, 0), Callable(), Vector3(NAN, 0, 0), 3.0)
 		var door := _closed_door(c.x + to.x * (R + 0.45), c.y + to.y * (R + 0.45), to.x, to.y, String(spec[2]))
 		door.kind = "use"
+		door.sort = "practice"
 		door.verb = "Practice glyph"
 		door.body = ""
 		door.set_meta("tower",fam)

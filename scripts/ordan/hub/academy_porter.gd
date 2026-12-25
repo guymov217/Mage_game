@@ -31,6 +31,7 @@ func setup(g: Node3D, l: Node3D) -> void:
 	_body = AcademyPerson.make("bram")
 	_body.position = position
 	life.add_child(_body)
+	_body.solid()
 	var flame := OmniLight3D.new()
 	flame.position = _body.mesh.get_meta("lamp") + Vector3(0, 0, 0.1)
 	flame.light_color = LIGHT
@@ -54,10 +55,10 @@ static func line_for(step: Dictionary) -> String:
 		"lesson":
 			return Loc.t("Welcome! Your first lesson is in the Lab Tower.")
 		"trials", "master", "place":
-			return Loc.t("Follow the star.")
+			return Loc.t("Follow the compass.")
 		"rector":
-			return Loc.t("The Rector is waiting for you. Follow the star.")
-	return Loc.t("%s is waiting for you. Follow the star.") % String(step.who)
+			return Loc.t("The Rector is waiting for you. Follow the compass.")
+	return Loc.t("%s is waiting for you. Follow the compass.") % String(step.who)
 
 
 ## The player asked: he says it again.
@@ -72,7 +73,7 @@ func tick(dt: float) -> void:
 	var player: Vector3 = guide.hub.player_pos()
 	var gap := player.distance_to(global_position)
 	var id := String(guide.step.get("id", "none"))
-	if not guide.led:
+	if not guide.voiced:
 		mood = WAITING
 	elif guide.active() and gap < Tuning.f("guide.greet_m") and _told != id and not guide.session._busy:
 		_told = id

@@ -11,15 +11,15 @@ extends SceneTree
 ##   mirror            "symmetric": the mirror image is the same shape (a mirrored drawing just has the opposite winding)
 ##                     "polarity":  the mirror image is the same symbol with Polarity.MIRRORED (asymmetric glyphs)
 ##                     "alternate": the mirror image is the same symbol, NORMAL (only the one-stroke connector moved:
-##                                  X, two bars, Y, plus, T); mirrored copies are added as ordinary templates
+##                                  the anchor, the stairs (they go up as well as down), Y, plus, T); mirrored copies are added as ordinary templates
 ##   winding           the canonical winding: +1 / -1, measured by winding_by:
 ##                     "turn" total signed turning (+ = clockwise on screen), "area" signed area closed by the chord
 ##                     (+ = clockwise), "lr" left to right = +1, "tb" top to bottom = +1, "first" first move rightward = +1
 
 const OUT := "res://data/glyphs.json"
 const PATH_POINTS := 64
-const POLARITY := ["wave", "spiral", "Z", "C", "crescent", "barb", "S", "less_than", "question", "three_arcs", "claws", "three_loops"]
-const ALTERNATE := ["X", "two_bars", "Y", "plus", "T"]
+const POLARITY := ["wave", "spiral", "Z", "C", "crescent", "barb", "S", "swell", "question", "three_arcs", "three_loops"]
+const ALTERNATE := ["anchor", "stairs", "Y", "plus", "T"]
 ## How far the templates spread around the canonical shape (template shapes, not gameplay numbers). Players draw
 ## wider than the parametric ranges: an M with upright or splayed legs, a spiral of 1.7 to 3 turns, rotated by
 ## +-12 deg, stretched and sheared. An independent hand model (tests/casting/verify_recognizer_suite.gd) showed the

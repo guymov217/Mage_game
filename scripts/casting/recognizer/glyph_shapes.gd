@@ -12,7 +12,7 @@ extends RefCounted
 
 const LAUNCH := ["M", "wave", "square", "spiral", "triangle", "Z", "C", "omega", "horseshoe", "eye", "crescent", "star",
 	"heart", "drop", "infinity", "hourglass", "barb"]
-const ACADEMY := ["X", "two_bars", "S", "less_than", "question", "three_arcs", "Y", "plus", "T", "claws", "three_loops"]
+const ACADEMY := ["anchor", "stairs", "S", "swell", "question", "three_arcs", "Y", "plus", "T", "horns", "three_loops"]
 ## Symbols added after the first set of templates was generated (the blades' "cut and barb", Guy's decision). Their
 ## templates are generated after all the others (generation_order), so adding one leaves every earlier symbol's templates
 ## exactly as they were (tools/gen_glyphs.gd draws them all from one seeded RNG, in this order).
@@ -200,19 +200,35 @@ static func build(symbol: String, v: Array = [0.0, 0.0, 0.0, 0.0], style: Dictio
 				_line(p2, barb_end, out, 12)
 			else:
 				_line(out[out.size() - 1], barb_end, out, 14)
-		"X":
-			_poly([Vector2(0, 0), Vector2(0.9 + 0.08 * a, 1.0), Vector2(0.9 + 0.08 * a, 0.0 + 0.05 * b), Vector2(0.0 + 0.05 * c, 1.0)],
-				out, rnd, over)
-		"two_bars":
-			_poly([Vector2(0.0, 0.0), Vector2(0.0 + 0.03 * a, 1.0), Vector2(0.55 + 0.08 * b, 0.0), Vector2(0.55 + 0.08 * b + 0.03 * c, 1.0)],
-				out, rnd, over)
+		"anchor":
+			# a weight that holds: down the shaft, up round the left arm, back over the foot to the end of the right one. (Until
+			# 25 December this was an X in one line, down, up, down: what is left of an M when a leg is lost, glyph_reading.md A16.)
+			var r := 0.45 + 0.04 * a
+			var arm := 12.0 + 8.0 * b
+			var foot := Vector2(0.5, 1.0)
+			_line(Vector2(0.5 + 0.03 * c, 0.0), foot, out, 40)
+			_arc(foot - Vector2(0, r), r, r, 90.0, 180.0 - arm, out, 14)
+			_arc(foot - Vector2(0, r), r, r, 180.0 - arm, arm + 6.0 * d, out, 40)
+		"stairs":
+			# two steps down, left to right, every corner square: from one place to another. (Until 25 December this was two
+			# bars and the line between them, an N: an M whose first or last leg was lost, docs/tech/glyph_reading.md A16.)
+			var tread := 0.36 + 0.05 * a
+			var rise := 0.46 + 0.05 * b
+			var last := 0.36 + 0.06 * c
+			_poly([Vector2(0.0, 0.0), Vector2(tread, 0.0), Vector2(tread + 0.02 * d, rise), Vector2(tread * 2.0, rise),
+				Vector2(tread * 2.0 + 0.02 * d, rise * 2.0), Vector2(tread * 2.0 + last, rise * 2.0)], out, rnd, over)
 		"S":
 			var w := 0.7 + 0.08 * a
 			_bez3(Vector2(w, 0.12), Vector2(w * 0.8, -0.05), Vector2(0.0, -0.02 + 0.04 * b), Vector2(0.05, 0.25), out, 24)
 			_bez3(Vector2(0.05, 0.25), Vector2(0.1, 0.48), Vector2(w, 0.46), Vector2(w, 0.72), out, 24)
 			_bez3(Vector2(w, 0.72), Vector2(w, 1.02 + 0.04 * c), Vector2(0.2, 1.05), Vector2(0.0 + 0.03 * d, 0.86), out, 24)
-		"less_than":
-			_poly([Vector2(0.8 + 0.06 * a, 0.0), Vector2(0.0, 0.5 + 0.06 * b), Vector2(0.8 + 0.06 * c, 1.0)], out, rnd, over)
+		"swell":
+			# a small bow, and under it one twice as big (mirrored, the bows open the other way). (Until 25 December this was a <,
+			# which is the first two lines of a Z, of a triangle and of an hourglass, glyph_reading.md A16.)
+			var small := 0.17 + 0.02 * a
+			var big := 0.35 + 0.02 * b
+			_arc(Vector2(0.3, small), small, small, 195.0 + 8.0 * c, 440.0, out, 22)
+			_arc(Vector2(0.32, small * 2.0 + big - 0.02), big, big, -95.0, 150.0 + 10.0 * d, out, 34)
 		"question":
 			var r := 0.36 + 0.04 * a
 			_arc(Vector2(0.4, r), r, r, 190.0, 400.0 + 10.0 * b, out, 36)
@@ -239,14 +255,16 @@ static func build(symbol: String, v: Array = [0.0, 0.0, 0.0, 0.0], style: Dictio
 		"T":
 			_poly([Vector2(0.0, 0.0), Vector2(1.0, 0.0 + 0.03 * a), Vector2(0.5 + 0.03 * b, 0.0), Vector2(0.5 + 0.03 * c, 1.0)],
 				out, rnd * 0.5, over)
-		"claws":
-			var lean := 0.22 + 0.04 * a
-			var pts2: Array = []
-			for k in 3:
-				var x0 := 0.38 * float(k)
-				pts2.append(Vector2(x0, 1.0))
-				pts2.append(Vector2(x0 + lean, 0.0 + 0.04 * b * float(k)))
-			_poly(pts2, out, rnd * 0.5, over)
+		"horns":
+			# a beast's head: one horn, once round the head, the other horn. (Until 25 December this was three claws in one line,
+			# up, down, up, down, up: an M with a stroke up after it, which is what Fire raised looks like, glyph_reading.md A16.)
+			var head := 0.3 + 0.03 * a
+			var horn := 0.42 + 0.03 * b
+			var tip := 6.0 + 6.0 * c
+			var brow := Vector2(0.5, horn)
+			_arc(Vector2(0.5, 0.0), horn, horn, 180.0 - tip, 90.0, out, 14)
+			_arc(brow + Vector2(0, head), head, head * (1.0 + 0.06 * d), -90.0, -450.0, out, 36)
+			_arc(Vector2(0.5, 0.0), horn, horn, 90.0, tip, out, 14)
 		"three_loops":
 			var k2 := 1.8 + 0.3 * a
 			for i in 151:

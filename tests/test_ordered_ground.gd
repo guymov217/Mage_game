@@ -14,7 +14,7 @@ func test_order_scope_and_bounded_budget() -> void:
 			if k != "":
 				keys.append(a + "+" + b + "=" + k)
 	keys.sort()
-	t.eq(keys, ["X+omega=counterweight", "omega+X=carousel"], "only the deliberate pair")
+	t.eq(keys, ["anchor+omega=counterweight", "omega+anchor=carousel"], "only the deliberate pair")
 	var cfg: Dictionary = Tuning.value("lab.ordered_ground")
 	var arc := deg_to_rad(float(cfg.arc_deg))
 	t.check(cfg.budget_k * (1.0 + cfg.tangent_k * arc) <= 1.0, "integrated orbit fits one budget")
@@ -38,7 +38,7 @@ func test_readable_shapes_and_bounded_pool() -> void:
 
 
 func _draw_ground(m: DuelMatch, reverse: bool, form: String, miss: bool) -> Ground:
-	var symbols := ["X", "omega"] if reverse else ["omega", "X"]
+	var symbols := ["anchor", "omega"] if reverse else ["omega", "anchor"]
 	var pen := StrokeSynth.new(643)
 	var cs: Caster = m.casters[0]
 	m.inputs[0].frame_clock = true
@@ -82,7 +82,7 @@ func _draw_ground(m: DuelMatch, reverse: bool, form: String, miss: bool) -> Grou
 
 func _exercise(reverse: bool, form: String, block := "") -> void:
 	var m := Kit.start(self, {"mode":"bot", "party":true, "school_lab":true, "probe":true, "clear_lane":true,
-		"round_s":120.0, "final_test_at_s":110.0, "school_symbols":["omega", "X"]})
+		"round_s":120.0, "final_test_at_s":110.0, "school_symbols":["omega", "anchor"]})
 	if not t.check(await Kit.fight(self, m), "the local laboratory opens"):
 		await Kit.close(self, m)
 		return

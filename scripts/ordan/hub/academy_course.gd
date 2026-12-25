@@ -198,6 +198,7 @@ func open_prepared() -> void:
 	trial.set_meta("course_step",page)
 	trial.set_meta("course_total",total)
 	trial.set_meta("course_end",_end)
+	trial.set_meta("one_way",mode == "story")      # (a won page of the story names the way on and the way out, nothing else)
 	trial.resolved.connect(_record,CONNECT_ONE_SHOT)
 	trial.guide.open()
 	_changing=false
@@ -215,7 +216,8 @@ func _record(won: bool) -> void:
 			Save.set_value(BOOK[chapter],next)
 		# Only the victory screen offers these exits. The existing bookmark
 		# already points beyond the chapter even if the player ignores both.
-		if mode in PATHS and next == pages(chapter) and is_instance_valid(trial):
+		# In the story there is one way on, the next page: they are only offered to whoever opened this chapter by name.
+		if mode in PATHS and mode != "story" and next == pages(chapter) and is_instance_valid(trial):
 			if not chapter_duel_requested.get_connections().is_empty():
 				trial.set_meta("chapter_duel",chapter)
 			if chapter == 1 and not casual_hall_requested.get_connections().is_empty():

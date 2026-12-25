@@ -40,7 +40,7 @@ static func matches(ev: CastEvent) -> bool:
 		and s.polarity == RecognitionResult.Polarity.NORMAL and s.copies == 1 and s.power > 0.0 \
 		and not s.backfire and not s.homing and s.bounces == 0 and ev.result != null \
 		and not ev.result.echo and not Grammar.extras(s).get("echo", false) \
-		and ev.result.glyphs.size() == 2 and ev.result.glyphs[0].symbol == "X" and ev.result.glyphs[1].symbol == "C"
+		and ev.result.glyphs.size() == 2 and ev.result.glyphs[0].symbol == "anchor" and ev.result.glyphs[1].symbol == "C"
 
 
 func _ready() -> void:

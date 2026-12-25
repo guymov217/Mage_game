@@ -1357,7 +1357,7 @@
  "Find a class": [
   "scripts/ordan/hub/academy_journal.gd"
  ],
- "Follow the gold star. Talk to the students with E.": [
+ "Follow the compass. Talk to the students with E.": [
   "scripts/ordan/hub/academy_journal.gd"
  ],
  "Four seals": [
@@ -1406,9 +1406,6 @@
  "Try again": [
   "scripts/ordan/hub/study_group.gd",
   "scripts/ordan/hub/tower_lesson.gd"
- ],
- "Next class": [
-  "scripts/ordan/hub/study_group.gd"
  ],
  "Back to the courtyard": [
   "scripts/ordan/hub/academy_journal.gd"
@@ -3043,16 +3040,19 @@
   "scripts/creatures/trial_view.gd",
   "scripts/ordan/hub/travel_screen.gd"
  ],
- "Fire class": [
+ "Optional": [
+  "scripts/ordan/hub/hub_signs.gd"
+ ],
+ "The spilled ink": [
   "scripts/ordan/hub/academy_path.gd"
  ],
- "Water class": [
+ "The burning sleeve": [
   "scripts/ordan/hub/academy_path.gd"
  ],
- "Earth class": [
+ "The giant drop": [
   "scripts/ordan/hub/academy_path.gd"
  ],
- "Air class": [
+ "The stuck paper box": [
   "scripts/ordan/hub/academy_path.gd"
  ],
  "Guidance on": [
@@ -3067,13 +3067,13 @@
  "Welcome! Your first lesson is in the Lab Tower.": [
   "scripts/ordan/hub/academy_porter.gd"
  ],
- "%s is waiting for you. Follow the star.": [
+ "%s is waiting for you. Follow the compass.": [
   "scripts/ordan/hub/academy_porter.gd"
  ],
- "Follow the star.": [
+ "Follow the compass.": [
   "scripts/ordan/hub/academy_porter.gd"
  ],
- "Follow the star": [
+ "Follow the compass": [
   "scripts/ordan/hub/academy_journal.gd"
  ],
  "Now": [
@@ -3109,7 +3109,7 @@
  "Every page is written. The academy is yours.": [
   "scripts/ordan/hub/academy_porter.gd"
  ],
- "The Rector is waiting for you. Follow the star.": [
+ "The Rector is waiting for you. Follow the compass.": [
   "scripts/ordan/hub/academy_porter.gd"
  ],
  "Academy map": [

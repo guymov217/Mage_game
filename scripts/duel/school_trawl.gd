@@ -46,7 +46,7 @@ static func _single_bolt(ev: CastEvent) -> bool:
 
 static func matches(ev: CastEvent) -> bool:
 	return _single_bolt(ev) and ev.spec.subject == "telekinesis" and ev.spec.payload == "gravity" \
-		and ev.result.glyphs.size() == 2 and ev.result.glyphs[0].symbol == "C" and ev.result.glyphs[1].symbol == "X"
+		and ev.result.glyphs.size() == 2 and ev.result.glyphs[0].symbol == "C" and ev.result.glyphs[1].symbol == "anchor"
 
 
 static func counter(ev: CastEvent) -> bool:
