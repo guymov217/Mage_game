@@ -6,6 +6,9 @@ var t
 func _open() -> CreatureDirector:
 	var d := CreatureDirector.open(self, CreatureDirector.index_of("pot_heart"), true, false, AcademySession.saved_look())
 	d.caster.draw_then_aim = true
+	d.yard.caster.human = false        # (his hand goes by the game's clock, not the machine's)
+	d.yard.caster.frame_clock = true
+	d.yard.magister.frame_clock = true
 	for i in 3:
 		await get_tree().physics_frame
 	return d
@@ -60,14 +63,19 @@ func test_anchor_glass_and_regrowth() -> void:
 	await _close(d)
 
 
-func _cast(d: CreatureDirector, glyph: String, target: Vector3) -> void:
-	var cam := d.yard.magister
-	var pen := d.yard.caster
+func _look(cam: MagisterCam, target: Vector3) -> void:
 	for i in 5:
 		var facing := cam.global_position.direction_to(target)
 		cam.yaw = atan2(facing.x, facing.z)
 		cam.pitch = clampf(asin(facing.y), deg_to_rad(Tuning.f("camera.pitch_min_deg")), deg_to_rad(Tuning.f("camera.pitch_max_deg")))
 		cam.place(0.0)
+
+
+## `part`: draw, then aim at where that part of it is now.
+func _cast(d: CreatureDirector, glyph: String, target: Vector3, part := "") -> void:
+	var cam := d.yard.magister
+	var pen := d.yard.caster
+	_look(cam, target)
 	var stroke := StrokeSynth.new(hash(glyph + "bolt") & 0xffff).draw({
 		"symbol":glyph, "ending":"burst" if glyph == "spiral" else "bolt", "noise":0.25 if glyph == "spiral" else 0.6, "size":0.25, "events":true,
 		"hz":120, "screen":get_viewport().get_visible_rect().size})
@@ -83,6 +91,8 @@ func _cast(d: CreatureDirector, glyph: String, target: Vector3) -> void:
 		var ev: CastEvent = d.caster.events.back()
 		t.check(ev.spec.subject == "air" and ev.spec.form == "burst", "the recognizer read the Air Burst")
 		t.check(ev.lock_point.distance_to(target) < 0.85, "the crosshair locked onto the selected root")
+	if part != "":
+		_look(cam, d.active[0].part_target(part))
 	if glyph != "spiral":
 		t.check(d.caster.fire(), "charged " + glyph)
 	for i in 105:
@@ -126,9 +136,9 @@ func test_solve_with_real_wand() -> void:
 		var side: Vector3 = (a.part_target("glass_pot") - m.crown).slide(Vector3.UP).normalized()
 		d.wizard.f.teleport(Vector3(m.crown.x, d.player().y, m.crown.z) + side * 6.0)
 		await get_tree().create_timer(0.3).timeout
-		await _cast(d, "square", a.part_target("heart"))
+		await _cast(d, "square", a.part_target("heart"), "heart")
 		t.eq(m.stage, 2, "earth breaks the jar (%d)" % n)
-		await _cast(d, "M", a.part_target("heart"))
+		await _cast(d, "M", a.part_target("heart"), "heart")
 		t.eq(m.heart_hits, n + 1, "a bolt reaches the exposed heart (%d)" % n)
 	t.check(d.finished and d.victory, "the third hit completes the trial")
 	await _close(d)
@@ -215,4 +225,37 @@ func test_root_heave_lane_cover_and_ward() -> void:
 	await get_tree().process_frame
 	Boss.Green._heave(a)
 	t.check(queue.size() > before, "an unguarded hit reaches actual wizard limbs")
+	await _close(d)
+
+
+## He opened it and was too slow: the glass that grows back bursts by itself when it thirsts again, and burnt thorns stay down.
+func test_what_he_opened_stays_begun() -> void:
+	var d := await _open()
+	var a := d.active[0]
+	var m := a.memory
+	m.beat = 1
+	m.beat_at = a.age + 99.0
+	a.next_attack = a.age + 99.0
+	m.heart_hits = 2
+	var Green := d.Boss.Green
+	var hit := func(part: String, school: String) -> void:
+		a.last_part = part
+		Green.hit(a, school, "bolt", a.pos(), "")
+	m.stage = 1
+	m.lifted = 0
+	m.thirst_until = a.age + 8.0
+	hit.call("glass_pot", "earth")
+	t.check(m.stage == 2 and Green.Acts.crowned(a), "open, and the thorns close")
+	hit.call("heart", "fire")
+	a.age = m.regrow_until + 0.01
+	m.beat_at = a.age + 99.0
+	a.next_attack = a.age + 99.0
+	Boss.tick(a, 0.0)
+	t.check(m.stage == 0 and Green.Acts.thin(a), "too late: a thin skin of glass is back")
+	m.torn = 1
+	Green._lift(a, 3)
+	t.check(m.stage == 2 and not Green.Acts.crowned(a), "the next root out bursts it, and no thorns close")
+	m.burnt_at = -INF
+	hit.call("heart", "earth")
+	t.check(m.heart_hits == 3, "so one blow is all that is left")
 	await _close(d)

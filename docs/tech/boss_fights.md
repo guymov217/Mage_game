@@ -53,6 +53,13 @@ Every danger is heard as it opens, those in "heard only" too; the edge shows one
 
 Before, every fight was too short, and five of them asked one question three times.
 
+## A slow hand keeps what it has done (the Heart of the Pot)
+
+Guy, 25 Dec. Once he has broken its jar and the glass has grown back before he reached the heart, that glass is a thin skin with
+amber seams: as soon as the next root is out it bursts by itself. A crown of thorns that has burnt does not close again before the
+next blow on the heart. Roots he has torn out stay counted. He still has to tear a root out and go round it. A blow on the heart
+makes everything whole again (`heart_acts.gd`: `thin`, `regrown`, `struck`).
+
 ## No dead ends
 
 Every part can be won with the schools the rooms up to that boss have shown him (`hints` in `encounters.json`), and
