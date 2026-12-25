@@ -1,9 +1,10 @@
 extends "res://tests/pair_duel_kit.gd"
 ## The unique pairs in a real offline duel, without the School Lab: either seat, a book that holds them, the duel's own limits.
-## The seven schools of the ordinary duel make six pairs of their own (wave 1 batch A); a ranked, cup or network duel keeps its mixes.
+## The seven schools of the ordinary duel make twelve pairs of their own (wave 1 batches A and B); a ranked, cup or network duel keeps its mixes.
 
 func test_where_the_pairs_live() -> void:
-	t.eq(Pairs.in_book(GlyphBank.mvp_symbols(), Tuning.arr("duel.forms")), ["fire+water", "water+fire", "fire+earth", "earth+fire", "water+earth", "earth+water"], "what the seven schools make")
+	t.eq(Pairs.in_book(GlyphBank.mvp_symbols(), Tuning.arr("duel.forms")), ["fire+water", "water+fire", "fire+earth", "earth+fire", "water+earth", "earth+water",
+		"water+ice", "ice+water", "ice+earth", "earth+ice", "air+ice", "ice+air"], "what the seven schools make")
 	t.eq(Pairs.in_book(wide(), Tuning.arr("duel.forms")).size(), BOOK.size(), "the wide book holds all that a duel can draw")
 	var plain := await duel({"book": []})
 	t.check(pairs_of(plain) != null, "the ordinary duel has its own")

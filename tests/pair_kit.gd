@@ -98,7 +98,7 @@ static func practised(c: Caster, symbols: Array, ending: String, how: Dictionary
 			pen = next
 		st = pen.draw(how)
 		var read: RecognitionResult = c.recognizer.recognize(st, c.read_opts())
-		if read.ending == ending and read.glyphs.map(func(g): return g.symbol) == symbols:
+		if read.quality == RecognitionResult.Quality.CLEAN and read.ending == ending and read.glyphs.map(func(g): return g.symbol) == symbols:
 			break
 	return st
 
@@ -112,9 +112,9 @@ func draw_until(court: Node, c: Caster, symbols: Array, ending: String, sheet: C
 		await draw(court, sheet.call(first * 12), ci.wand_hand())
 		var ev: CastEvent = c.charge.ev if c.charge != null else (c.last_event if c.last_event != old else null)
 		var got: SpellSpec = ev.spec if ev != null else null
-		if ending == "imbue" or (got != null and got.form == ending and [got.subject, got.payload].filter(func(x): return x != "") == symbols.map(func(s): return GlyphBank.school_of(s))):
+		if ending == "imbue" or (got != null and got.quality == RecognitionResult.Quality.CLEAN and got.form == ending and [got.subject, got.payload].filter(func(x): return x != "") == symbols.map(func(s): return GlyphBank.school_of(s))):
 			return
-		print("misread %s %s as %s: drawn again" % [symbols, ending, [got.subject, got.payload, got.form] if got != null else []])
+		print("misread %s %s as %s: drawn again" % [symbols, ending, [got.subject, got.payload, got.form, "quality %d" % got.quality] if got != null else []])
 		c.drop_charge("dropped")
 		c.pool.mana = Tuning.f("mana.max")
 		await Kit.steps(self, 40)

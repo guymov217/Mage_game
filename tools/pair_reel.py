@@ -4,6 +4,8 @@
     tools/pair_reel.py --out reel.mp4 --work DIR water+fire fire+water ...     (names on the picture)
     tools/pair_reel.py --out blind.mp4 --work DIR --blind --shuffle 7 ...      (no names, no drawing; the key goes to DIR/key.txt)
 
+    tools/pair_reel.py ... water+earth:2                                       (only that take of the pair: 0 the lane, 1 close by, 2 the Wall)
+
 Takes that are already in --work are not filmed again, so the named reel and the blind one come from the same frames.
 """
 import argparse, os, random, re, subprocess, sys
@@ -13,11 +15,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def film(pair, work, godot):
-    mp4, log = (os.path.join(work, pair + e) for e in (".mp4", ".log"))
+    pair, _, take = pair.partition(":")
+    only, name = take, pair + ("_" + take if take else "")
+    mp4, log = (os.path.join(work, name + e) for e in (".mp4", ".log"))
     if os.path.exists(mp4):
         return mp4, log
-    avi = os.path.join(work, pair + ".avi")
-    env = dict(os.environ, PAIR=pair)
+    avi = os.path.join(work, name + ".avi")
+    env = dict(os.environ, PAIR=pair, CAST=only)
     with open(log, "w") as out:
         subprocess.run(["xvfb-run", "-a", "-s", "-screen 0 1600x900x24", godot, "--path", ROOT, "--resolution", "1600x900", "--fixed-fps", str(FPS),
                         "--write-movie", avi, "--", "--probe", "film_pairs"], env=env, stdout=out, stderr=subprocess.STDOUT, timeout=5400)
@@ -35,6 +39,7 @@ def takes(log):
 
 def title(pair):
     import json
+    pair = pair.partition(":")[0]
     row = json.load(open(os.path.join(ROOT, "data/pairs.json")))[pair]
     name = os.path.basename(row["script"])[:-3].replace("_", " ").capitalize()
     a, b = (s.capitalize() for s in pair.split("+"))
@@ -58,7 +63,7 @@ def main():
     for n, pair in enumerate(pairs, 1):
         mp4, log = film(pair, a.work, a.godot)
         for i, (began, fired, end) in enumerate(takes(log)):
-            start = fired + 1 if a.blind or i > 0 else began + 4     # (between two takes the picture is switched off)
+            start = fired + 1 if a.blind or i > 0 or ":" in pair else began + 4     # (between two takes the picture is switched off)
             text = "%d" % n if a.blind else title(pair)
             part = os.path.join(a.work, "part_%02d_%d.mp4" % (n, i))
             cut = "trim=start_frame=%d:end_frame=%d,setpts=PTS-STARTPTS,drawtext=text='%s':fontsize=40:fontcolor=white:borderw=3:bordercolor=black@0.8:x=(w-text_w)/2:y=h-90" % (start, end, text)

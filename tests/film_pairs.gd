@@ -85,8 +85,8 @@ const SHOTS := {
 		[["M", "Y"], "nova", "ahead", 2.2], [["M", "Y"], "wall", "ahead", 2.8], [["M", "Y"], "raise", "near", 3.0], [["Y", "M"], "raise", "near", 3.6]]},
 }
 const Wide := preload("res://tests/pair_duel_kit.gd")
-const TAKE_S := 2.7
-const WIDE_S := 1.9
+const TAKE_S := 2.6
+const WIDE_S := 1.7
 var casts_std: Array = []
 var m: DuelMatch
 var clock := 0
