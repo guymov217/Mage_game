@@ -7,6 +7,7 @@ const Spark := preload("res://scripts/creatures/pot_spark.gd")
 const Ground := preload("res://scripts/creatures/boss_ground.gd")
 const Life := preload("res://scripts/creatures/boss_life.gd")
 const Beats := preload("res://scripts/creatures/boss_beats.gd")
+const Acts := preload("res://scripts/creatures/heart_acts.gd")
 const JAR_YAW := 1.36 # the jar hangs this far to the side of its face (the model)
 const ROOTS := 6 # body.arena_roots_x6
 const SEGMENTS := 3 # body.arena_roots_x6
@@ -132,6 +133,7 @@ static func cleanup(a: Creature) -> void:
 	for root in a.memory.anchors:
 		root.collision_layer = 0
 		root.queue_free()
+	Acts.cleanup(a)
 	_end_snare(a)
 
 
@@ -241,6 +243,15 @@ static func _lift(a: Creature, slot: int) -> void:
 		# A root that has been torn out once is dead wood: it stirs and stays where it is.
 		a.director.flash(m.anchors[slot].global_position, BARK, 0.4)
 		return
+	if Acts.drinks(a,slot):
+		# It has another one in the water: this one dies where it lies, and it drinks on.
+		_set_lift(m.anchors[slot],0.0)
+		_wither(a,slot)
+		a.director.flash(m.anchors[slot].global_position,LEAF,0.65)
+		a.director.cue(a,"weakness")
+		_sound(a,"world.column_crack")
+		Life.of(a).lash(m.anchors[slot].global_position-a.pos(),0.8)
+		return
 	m.stage = 1
 	m.lifted = slot
 	m.guard_at = a.age + float(Ground.cfg("pot_heart").guard.first_s)
@@ -273,9 +284,10 @@ static func hit(a: Creature, school: String, form: String, at: Vector3, payload:
 				_sap_hit(a,ev.spec,a.last_spell_id,at)
 		return
 	if m.stage == 2:
-		if part != "heart":
+		if part != "heart" or Acts.shields(a,school,payload,at):
 			return
 		m.heart_hits += 1
+		m.torn = 0
 		d.flash(at, HEART, 0.8)
 		if m.heart_hits >= m.heart_goal:
 			d.defeat(a)
@@ -315,6 +327,7 @@ static func hit(a: Creature, school: String, form: String, at: Vector3, payload:
 		m.frost_until = 0.0
 		m.regrow_until = m.thirst_until + float(_data.mechanic.glass_regrow_s)
 		_glass(a).visible = false
+		Acts.bared(a)
 		m.guard_at = maxf(a.age + float(Ground.cfg("pot_heart").guard.bare_s), float(m.guard_at) if m.guard == "turn" else 0.0)
 		d.flash(at, GLASS, 0.95)
 	elif "ice" in types and m.stage == 1:
@@ -425,11 +438,12 @@ static func pressure(a: Creature) -> void:
 	var open: bool = m.stage > 0
 	if open:
 		Ground.of(a).end("root_arms")   # (the sweeping roots go slack with the one he tore out)
-	Beats.press(a,int(m.heart_hits),open,Ground.cfg("pot_heart").open_skip if open else [],Vector3(m.crown.x,0.0,m.crown.z))
+	Beats.press(a,int(m.heart_hits),open,Ground.cfg("pot_heart").open_skip if open and not Acts.crowned(a) else [],Vector3(m.crown.x,0.0,m.crown.z))
 
 
 static func tick(a: Creature, dt: float) -> void:
 	_update_move(a)
+	Acts.step(a)
 	pressure(a)
 	var m := a.memory
 	var d = a.director
