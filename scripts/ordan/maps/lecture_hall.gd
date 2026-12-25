@@ -94,7 +94,7 @@ func _lecterns() -> void:
 		for sz: float in [-1.0,1.0]:
 			var angle := -sx * PI * 0.5
 			low_walls.append(_paper("lib_table",Vector3(sx*8.84,0,sz*9.04),angle,Vector3(1.0,1.0,2.8)))
-			columns.append(_paper("lib_scroll_rack",Vector3(sx*10.96,0,sz*9.0),angle,Vector3(1.0,1.6,0.45)))
+			columns.append(_paper("lib_scroll_rack",Vector3(sx*10.48,0,sz*9.04),angle,Vector3(1.0,1.6,0.45)))
 
 
 func _paper(model: String, at: Vector3, yaw: float, size: Vector3) -> Breakable:
