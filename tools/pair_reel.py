@@ -58,7 +58,7 @@ def main():
     for n, pair in enumerate(pairs, 1):
         mp4, log = film(pair, a.work, a.godot)
         for i, (began, fired, end) in enumerate(takes(log)):
-            start = fired - 6 if a.blind or i > 0 else began
+            start = fired + 1 if a.blind or i > 0 else began + 4     # (between two takes the picture is switched off)
             text = "%d" % n if a.blind else title(pair)
             part = os.path.join(a.work, "part_%02d_%d.mp4" % (n, i))
             cut = "trim=start_frame=%d:end_frame=%d,setpts=PTS-STARTPTS,drawtext=text='%s':fontsize=40:fontcolor=white:borderw=3:bordercolor=black@0.8:x=(w-text_w)/2:y=h-90" % (start, end, text)

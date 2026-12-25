@@ -62,6 +62,9 @@ Counters arrive as overridable calls: `water`, `flame`, `blade`, `arcane`, `shad
 
 | `floor_zone.gd` | **Zone**: floor cells of 0.2 m that run out from a pour, round corners and down steps, never through a wall. `under(f)` gives the cells beneath a body's feet |
 | `steam.gd` | **Cloud**: parcels that rise, curl behind whoever runs through, thin in wind, fall as water in frost; `obscures(a, b)` hides from bots what it hides from a player |
+| `ice_floor.gd` | **Slide**: a floor zone of ice. Whoever stands on it has a tenth of his grip; fire makes it water |
+| `rime.gd` | **Frozen limb**: ice over some limbs or a patch of a creature's flesh; they are stiff for as long, and the next blow on him breaks it off |
+| `snow.gd` | **Snow**: flakes that go where their owner's wind sends them, and the snow that stays packed on a body |
 | `lodged.gd` | **Stuck on**: matter that rides on a body. On a creature it holds one cell (`Creature._nearest`) and asks `cell_world` for it every step, so it bends with the flesh and drops off with that cell |
 
 A new pair should be mostly data plus one short file. If two pairs would look or act alike after a recolour, one of them is wrong.
@@ -119,6 +122,12 @@ One control per body per cast. At most `combo.max_zones_per_player` lasting pair
 | earth + fire | Magma rock | A boulder with its own weight rolls, bounces off walls, knocks a man aside and leaves a burning lane. A row of them rolls when struck | Water leaves a cold stone, wind or a blow sends it back |
 | water + earth | Mud pool | A bog holds the first foot once, then drags. Its bank slumps on whoever comes near | Dash, fire bakes it to a crust that breaks |
 | earth + water | Mud cast | A clod stays on the limb it hits and weighs: a slow pen, a leg that cannot dash, a covered face. The clay wall sends a clod back | Water washes it off; baked, the next blow breaks it off him |
+| water + ice | Freezing, by the water | He is soaked, and a breath later it sets. He goes on down the lane as he stood, stiff, a figure in glass, till something stops him. The splash is a slide | Fire; a blow breaks him out; a dash before it sets |
+| ice + water | Freezing, by the ice | A star of long spikes grows out of the hit. One that reaches a wall, a prop or wet floor nails him to it; in the open it only locks the limb | Fire, a blow on the star, keep clear of walls |
+| ice + earth | Hailstone | A stone in a coat of ice that bounces: off the floor, off walls, and off him, up and down on his head behind the Ward. Its Wall is a curtain of hail that beats shots down | Step aside once it goes up, roof over the head |
+| earth + ice | Permafrost | The frost runs through the floor as a crack of heaved slabs, past where the rock fell. It plants his boots: no push moves him, a blow twists him where he stands, and he walks off with clods on his feet | Jump it, fire stops it and thaws him, Ward |
+| air + ice | Blizzard, driven | Snow blown one way: it pushes, blows shots back and packs on him till his legs are done. Its Wall is a snowbank that walks, its Raise an avalanche | Step out of the wind, dash shakes it off, fire |
+| ice + air | Blizzard, turning | A standing white column that turns: it carries him round and lets him go sideways, bends every shot, and nobody sees through it | Wind undoes it, walk round it, fire in it |
 
 Built earlier, with scripts of their own beside `scripts/duel/pairs`: Shadow with Lightning (`shadow_wire.gd`), Water with Gravity
 (`school_tides.gd`), Telekinesis with Gravity (`school_trawl.gd`), the spring pair (`spring_pair.gd`) and the ones `school_bolt.gd` loads.

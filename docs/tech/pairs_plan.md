@@ -72,9 +72,9 @@ Blocks: zone, steam, stuck on.
 | water + earth | Mud | The only zone that holds the feet once and then only drags, and that plasters the body with mud; fire bakes it into a crust that breaks. |
 | earth + water | Mud | Mud as a CAST: the hit limb is plastered and weighted (a heavy wand arm draws slower, a mud-caked leg drags), and the floor patch is only the splash. |
 
-### B. Frozen ground and frozen joints
+### B. Frozen ground and frozen joints (built, `game/pairs-wave1b-2026-12-25`)
 
-Blocks: crystal, zone, grip.
+Blocks: slide, frozen limb, snow, grip.
 
 | Pair | Name | The one thing |
 | --- | --- | --- |

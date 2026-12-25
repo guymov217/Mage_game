@@ -13,6 +13,8 @@ var _cell := Vector3i(-1, -1, -1)
 func _init(body: Fighter, limb: VoxelPart, at: Vector3, out: Vector3) -> void:
 	f = body
 	part = limb
+	if f is Creature and not at.is_finite():
+		return        # (of_cell names it)
 	if f is Creature:
 		_cell = (f as Creature)._nearest(at)
 		part = (f as Creature).body_for((f as Creature)._section(_cell)) if _cell.x >= 0 else limb
@@ -20,6 +22,15 @@ func _init(body: Fighter, limb: VoxelPart, at: Vector3, out: Vector3) -> void:
 	else:
 		_at = part.to_local(at)
 		_n = part.global_basis.inverse() * out
+
+
+## A place on one known cell of a beast's flesh.
+static func of_cell(a: Creature, key: Vector3i, way: Vector3) -> RefCounted:
+	var l = new(a, a.torso, Vector3.INF, way)
+	l._cell = key
+	l.part = a.body_for(a._section(key))
+	l._n = l.part.global_basis.inverse() * way.normalized()
+	return l
 
 
 func holds() -> bool:

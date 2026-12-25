@@ -4,6 +4,8 @@ extends "res://scripts/duel/pairs/pair_forms.gd"
 ## nothing for a moment. Water washes it off. Fire bakes it hard: then the next blunt blow, or a wall he is thrown against,
 ## breaks it off, and a splinter of him with it.
 const WET := [Color("6d4a2c"), Color("7d5836"), Color("5a3b22"), Color("8f6840")]
+const CLAY := [Color("b98553"), Color("a97546"), Color("c99763"), Color("96643a")]     # the watchmen of the Wall: potter's clay, paler than any mud
+const SHOULDER := 0.78               # of a watchman's height
 const BAKED := [Color("c79d6c"), Color("b58a5b"), Color("d6b083")]
 var casts_: Array = []               # {on: Lodged, k, t, life, baked, slot, kg, arm}
 var slings: Array = []               # flying clods
@@ -76,7 +78,7 @@ func rune() -> void:
 		cue("mud_out", spot)
 
 
-## A wall of wet clay. What strikes it stays in it, and a clod goes back at the hand that sent it.
+## Five watchmen of wet clay, arm in arm. What strikes one stays in him, and he slings a clod back at the hand that sent it.
 func wall() -> void:
 	lasting = true
 	var way := flat_aim()
@@ -88,11 +90,16 @@ func wall() -> void:
 		var b := StaticBody3D.new()
 		b.collision_layer = VoxelPart.LAYER_WORLD
 		b.collision_mask = 0
-		var cs := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = Vector3(2.0 * spec.radius_m * float(cfg.wall_k) / maxi(1, feet.size() - 1), float(s.tall), 0.36)
-		cs.shape = box
-		b.add_child(cs)
+		s["wide"] = 2.0 * spec.radius_m * float(cfg.wall_k) / maxi(1, feet.size() - 1)
+		# (closed up to the shoulders; between two heads there is air)
+		var tall := float(s.tall)
+		for q: Array in [[Vector3(s.wide, tall * SHOULDER, 0.36), tall * (SHOULDER - 1.0) * 0.5], [Vector3(0.36, tall * (1.0 - SHOULDER), 0.34), tall * SHOULDER * 0.5]]:
+			var cs := CollisionShape3D.new()
+			var box := BoxShape3D.new()
+			box.size = q[0]
+			cs.shape = box
+			cs.position.y = q[1]
+			b.add_child(cs)
 		add_child(b)
 		b.global_transform = Transform3D(Basis(way.cross(UP).normalized(), UP, -way).orthonormalized(), (s.at as Vector3) + UP * float(s.tall) * 0.5)
 		s["body"] = b
@@ -480,19 +487,45 @@ func _cast_cubes(out: Array, c: Dictionary) -> void:
 static func front_wide(j: int) -> float: return 1.0 - 0.17 * j
 
 
+## A watchman: a skirt that touches the next one's, a chest, a round head with two thumb holes for eyes, arms linked at the shoulder. He grows
+## out of the floor, sways a little, and the one that was struck bends back and swings his arm.
 func _clay(out: Array, s: Dictionary) -> void:
 	var up := clampf(age * 3.0 - int(s.n) * 0.08, 0.0, 1.0)
 	s.dent = maxf(0.0, float(s.dent) - 0.03)
+	var hit := float(s.dent)
 	var way := flat_aim()
 	var side := way.cross(UP).normalized()
-	# Laid in courses, like brick not yet fired: straight and square, where the other mud's bank is a slope.
+	var foot: Vector3 = s.at
+	var c := float(s.tall) / 11.0
+	var sway := 0.02 * sin(age * 1.6 + int(s.n) * 1.9)
+	var put := func(x: float, row: float, z: float, id: int, size := 1.12) -> void:
+		var h := row / 11.0
+		var lean := -way * 0.16 * hit * h + side * sway * h * 3.0
+		out.append(VoxelShape.cube(foot + side * x + way * z + lean + UP * (row + 0.5) * c * up, c * size, CLAY[absi(id) % 4], 0.0, 1.0, 0.55))
 	for j in 9:
-		for x in range(-2, 3):
-			var id := j * 11 + x * 3 + int(s.n) * 7
-			var off := 0.1 * (j % 2)
-			out.append(VoxelShape.cube((s.at as Vector3) + side * (x * 0.2 + off) - way * 0.12 * float(s.dent) * cos(x * 0.6) + UP * (float(s.tall) * (j + 0.5) / 9.0) * up, 0.235, WET[absi(id) % 4], 0.0, 1.0, 0.5))
-			if (id + x) % 2 == 0:
-				out.append(VoxelShape.cube((s.at as Vector3) + side * (x * 0.2 + off) + way * 0.16 + UP * (float(s.tall) * (j + 0.5) / 9.0) * up, 0.2, WET[absi(id + 1) % 4], 0.0, 1.0, 0.5))
+		# (skirt, waist, chest, shoulders)
+		var half: float = float(s.wide) * [0.5, 0.48, 0.44, 0.37, 0.33, 0.37, 0.42, 0.44, 0.3][j]
+		var deep: float = [0.2, 0.19, 0.18, 0.16, 0.14, 0.16, 0.17, 0.15, 0.12][j]
+		var n := maxi(2, roundi(2.0 * half / c))
+		for i in n + 1:
+			var x := lerpf(-half, half, i / float(n))
+			var z := deep * sqrt(maxf(0.0, 1.0 - pow(x / (half + 0.05), 2.0)))
+			for f: float in [-1.0, 1.0]:
+				put.call(x, float(j), z * f, j * 13 + i * 5 + int(s.n) * 7)
+	for j in 3:            # the head
+		var r: float = [0.13, 0.17, 0.12][j]
+		for i in 9:
+			var a := TAU * i / 9.0
+			if j == 1 and (i == 1 or i == 3):
+				continue       # (his eyes: two holes, on the side the foe is)
+			put.call(cos(a) * r, 8.4 + j, sin(a) * r, j * 7 + i + int(s.n), 0.98)
+		put.call(0.0, 8.4 + j, 0.0, 3 if j == 1 else j, 1.0)
+	for k: float in [-1.0, 1.0]:
+		var swing := hit if k > 0.0 else 0.0
+		for i in 5:         # an arm over the next one's shoulder, or up and over when he throws
+			var u := i / 4.0
+			var at := Vector3(k * (0.2 + 0.26 * u * (1.0 - 0.6 * swing)), 7.6 + (0.9 * sin(u * PI) + swing * 3.6 * u), 0.1 + 0.5 * swing * u * (1.0 - hit))
+			put.call(at.x, at.y, at.z, i + int(s.n) * 3 + (0 if k > 0.0 else 9), 1.2)
 
 
 ## A squat clay pot on its side, mouth up to the foe; it swells before it throws.

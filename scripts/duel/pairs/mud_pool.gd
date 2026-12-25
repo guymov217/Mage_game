@@ -437,13 +437,22 @@ func _bank(out: Array, s: Dictionary) -> void:
 		for z in range(-4, 5):
 			var u := z / 4.6
 			var id := int(s.n) * 97 + x * 13 + z
-			var top := float(s.tall) * (1.0 - u * u) * up * (0.94 + 0.12 * rnd(id, 1))
+			# (heaps that ran into each other: high in their middles, low where two meet, and lower still as they slump)
+			var hump := 0.66 + 0.34 * cos((x - 2) * 1.15) + 0.05 * sin(age * 1.3 + int(s.n) * 2.0 + x)
+			var top := float(s.tall) * (1.0 - u * u) * up * hump * (0.94 + 0.12 * rnd(id, 1))
 			for j in 2:
 				var y := top - 0.2 * j
 				if y < 0.0:
 					break
 				var lean: Vector3 = (s.way as Vector3) * fall * fall * y * 1.1
 				out.append(VoxelShape.cube((s.at as Vector3) + side * ((x - 2) * seg / 5.0) + way * (z * 0.145) + lean + UP * (y * (1.0 - fall * fall * 0.8) - 0.05 * fposmod(age * 0.3 + rnd(id, 2), 1.0)), 0.25, WET[absi(id + j) % 4], 0.0, 1.0, 0.9))
+	# Water runs down both its slopes and stands at its foot.
+	for i in 14:
+		var run := fposmod(age * 0.45 + rnd(int(s.n) * 17 + i, 3), 1.0)
+		var z := run * (1.0 if i % 2 else -1.0)
+		var x := floorf(rnd(int(s.n) * 17 + i, 4) * 5.0) - 2.0
+		var h := float(s.tall) * (1.0 - z * z) * up * (0.66 + 0.34 * cos(x * 1.15)) + 0.1
+		out.append(VoxelShape.cube((s.at as Vector3) + side * (x * seg / 5.0) + way * (z * 0.72) + UP * h * (1.0 - fall), 0.11, POND[i % 2], 0.0, 1.0, 1.0))
 
 
 func _heap(out: Array) -> void:

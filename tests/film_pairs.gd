@@ -5,7 +5,7 @@ extends "res://tests/pair_kit.gd"
 ## same yard, same distance, a Bolt at a walking man, then its Wall, at which he fires a stone. The game's own caption is hidden, and
 ## the frames of each take are printed for tools/pair_reel.py, which cuts and joins them, with names or without.
 const LANE_Z := 0.0                 # open floor beside whatever stands in the middle of an arena
-var GAP := 7.6 if OS.get_environment("GAP") == "" else float(OS.get_environment("GAP"))     # near enough to see a face
+var GAP := (5.4 if "+" in OS.get_environment("PAIR") else 7.6) if OS.get_environment("GAP") == "" else float(OS.get_environment("GAP"))     # near enough to see a face
 var _side := 1.0
 var _drawing := false              # the rival stands and draws
 var _wide := false                  # the shot takes in what stands before him
@@ -85,7 +85,8 @@ const SHOTS := {
 		[["M", "Y"], "nova", "ahead", 2.2], [["M", "Y"], "wall", "ahead", 2.8], [["M", "Y"], "raise", "near", 3.0], [["Y", "M"], "raise", "near", 3.6]]},
 }
 const Wide := preload("res://tests/pair_duel_kit.gd")
-const TAKE_S := 2.9
+const TAKE_S := 2.7
+const WIDE_S := 1.9
 var casts_std: Array = []
 var m: DuelMatch
 var clock := 0
@@ -175,12 +176,14 @@ func _run() -> void:
 	if std:
 		var syms := Array(id.split("+")).map(func(s): return Grammar.school(s).symbol)
 		var form := OS.get_environment("SECOND") if OS.get_environment("SECOND") != "" else "wall"
-		casts_std = [[syms, "bolt", "lead", TAKE_S], [syms, form, "ahead" if form in ["wall", "nova"] else "near" if form in ["rune", "raise"] else "lead", TAKE_S, "shot"]]
+		var spot := "ahead" if form in ["wall", "nova"] else "near" if form in ["rune", "raise"] else "lead"
+		# (the lane from his own eyes, then the same blow with the lens beside the man, then the second form)
+		casts_std = [[syms, "bolt", "lead", WIDE_S], [syms, "bolt", "lead", TAKE_S, "close"], [syms, form, spot, TAKE_S, "shot"]]
 	var shot: Dictionary = {"arena": "bell_market", "casts": casts_std} if std else SHOTS[id]
 	var casts: Array = shot.casts
 	if OS.get_environment("CAST") != "":
 		casts = Array(OS.get_environment("CAST").split(",")).map(func(i): return shot.casts[int(i)])
-	m = await lab_match(casts[0][0], {"headless": false, "arena": String(shot.get("arena", "courtyard")) if OS.get_environment("ARENA") == "" else OS.get_environment("ARENA"), "pairs_both_seats": shot.get("both", false), "round_s": 300.0, "final_test_at_s": 290.0}.merged({"school_lab": false, "party": false, "foe": "still", "book": Wide.wide()} if std else {}, true))
+	m = await lab_match(casts[0][0], {"headless": false, "arena": String(shot.get("arena", "courtyard")) if OS.get_environment("ARENA") == "" else OS.get_environment("ARENA"), "pairs_both_seats": shot.get("both", false), "round_s": 300.0, "final_test_at_s": 290.0}.merged({"school_lab": false, "party": false, "foe": "still", "book": Wide.wide(), "clear_lane": true} if std else {}, true))
 	m.inputs[0].frame_clock = true
 	for at: Vector3 in shot.get("wood", []):
 		m.court.add_wood_screen(at, 0.5)
@@ -290,7 +293,7 @@ func _run() -> void:
 				m.court.caster.unpress(m.court.caster.wand_hand())
 			elif row[1] != "beam" and i >= 8 and i < 44 and not ("still" in row):
 				# He looks a little past his man, so that his own hat does not hide what he has done.
-				m.court.caster.cam.yaw += deg_to_rad(7.0) / 36.0
+				m.court.caster.cam.yaw += deg_to_rad(10.0 if std else 7.0) / 36.0
 			if close.current:
 				_close_up(star, false)
 			await get_tree().physics_frame
@@ -306,7 +309,8 @@ func _run() -> void:
 
 ## The rival's plain stone at the player's chest: what does the wall between them do with it?
 func _shoot(foe: Fighter) -> void:
-	var to := m.wizard(0).f.torso.global_position
+	# (past his shoulder: what gets through the wall shall not cover the picture, nor take his hat)
+	var to := m.wizard(0).f.torso.global_position + (Vector3(0, 0.1, 1.1) if casts_std else Vector3.ZERO)
 	var from := foe.torso.global_position + (to - foe.torso.global_position).slide(UP).normalized() * 0.7 + UP * 0.2
 	SpellPhysics.bolt({"school": "earth", "from": from, "to": to, "size": 1, "charge": 1.0, "cast": 9500 + _shot, "speed": 13.0, "J": 24.0, "caster": foe})
 

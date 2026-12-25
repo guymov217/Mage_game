@@ -3,8 +3,9 @@ extends "res://tests/pair_kit.gd"
 const BOOK := {"wildfire": ["Y", "M"], "firewild": ["M", "Y"], "lifeline": ["heart", "C"], "bonesetter": ["C", "heart"],
 	"prism": ["plus", "triangle"], "snowblind": ["triangle", "plus"], "brand": ["horseshoe", "M"], "splinter": ["three_arcs", "triangle"],
 	"steam_cloud": ["M", "wave"], "steam_vents": ["wave", "M"], "magma_pool": ["M", "square"], "magma_rock": ["square", "M"],
-	"mud_pool": ["wave", "square"], "mud_cast": ["square", "wave"]}
-const WAVE := ["steam_cloud", "steam_vents", "magma_pool", "magma_rock", "mud_pool", "mud_cast"]
+	"mud_pool": ["wave", "square"], "mud_cast": ["square", "wave"],
+	"black_ice": ["wave", "triangle"], "ice_star": ["triangle", "wave"], "hailstone": ["triangle", "square"], "permafrost": ["square", "triangle"],
+	"snow_drive": ["spiral", "triangle"], "snow_whirl": ["triangle", "spiral"]}
 const EXTRA := ["Y", "heart", "C", "plus", "horseshoe", "three_arcs"]
 
 

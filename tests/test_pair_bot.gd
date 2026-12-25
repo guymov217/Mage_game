@@ -35,7 +35,7 @@ func test_each_pair_has_its_one_reason() -> void:
 	var names := func(foe: Dictionary) -> Array:
 		var sc := _scene(m, foe)
 		return s.reasons(sc[0], sc[1]).map(func(r): return r.pair)
-	var early := func(foe: Dictionary) -> Array: return names.call(foe).filter(func(id): return id not in ["earth+fire", "water+earth"])
+	var early := func(foe: Dictionary) -> Array: return names.call(foe).filter(func(id): return id not in ["earth+fire", "water+earth", "ice+earth"])
 	t.eq(early.call({"ward": true}), [], "a running man behind his Ward gives reason only for what lies on the floor")
 	t.check("water+earth" in names.call({}) and "water+earth" not in names.call({"vel": Vector3.ZERO}), "he runs: mud")
 	t.check("earth+fire" in names.call({}) and "earth+fire" not in names.call({"airborne": true}), "room to roll: the boulder")
@@ -43,6 +43,12 @@ func test_each_pair_has_its_one_reason() -> void:
 	t.check("fire+water" in names.call({"drawing": true}) and "fire+water" not in names.call({}), "he draws: the cloud")
 	t.check("earth+water" in names.call({"drawing": true, "pos": m.wizard(1).f.torso.global_position + Vector3(-4, 0, 0)}), "his arm is out and near: clay on it")
 	t.check("fire+earth" in names.call({"down": true}) and "fire+earth" not in names.call({}), "he is down: the melt")
+	var close := {"pos": m.wizard(1).f.torso.global_position + Vector3(-3, 0, 0)}
+	t.check("water+ice" in names.call({}) and "water+ice" not in names.call({"vel": Vector3.ZERO}), "he runs: ice under him")
+	t.check("ice+earth" in names.call(close.merged({"ward": true})) and "ice+earth" not in names.call(close), "his Ward is up: the stone that comes down behind it")
+	t.check("earth+ice" in names.call({"vel": Vector3.ZERO}) and "earth+ice" not in names.call({}), "he stands: the crack plants him")
+	t.check("air+ice" in names.call(close) and "air+ice" not in names.call({}), "he is on it: the snow drives him off")
+	t.check("ice+air" in names.call({"drawing": true}) and "ice+air" not in names.call({}), "he draws far off: the whirl shuts his eyes")
 	t.check("light+ice" in names.call({}), "far and in the clear: Prism")
 	t.check("nature+fire" in names.call({"vel": Vector3.ZERO}), "he stands: Wildfire")
 	t.check("fire+nature" in names.call({"down": true}), "he is down: the burning seed")

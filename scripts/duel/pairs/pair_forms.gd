@@ -5,12 +5,19 @@ extends "res://scripts/duel/pairs/pair_cast.gd"
 const Zone := preload("res://scripts/duel/pairs/floor_zone.gd")
 const Steam := preload("res://scripts/duel/pairs/steam.gd")
 const Lodged := preload("res://scripts/duel/pairs/lodged.gd")
+const IceFloor := preload("res://scripts/duel/pairs/ice_floor.gd")
+const Rime := preload("res://scripts/duel/pairs/rime.gd")
+const Snow := preload("res://scripts/duel/pairs/snow.gd")
 const Eye := preload("res://scripts/duel/pairs/crystal.gd")
 var vox: VoxelShape
 var held := -1.0                     # seconds of the held Beam (< 0: none)
 var trap := {}                       # {at, r, arm}
 var coat := 0.0                      # seconds left of the Imbue
 var bits: Array = []                 # {at, vel, size, c, emit, t, life, lies}
+var ice: IceFloor                    # frozen floor of this cast (make_ice)
+var snow: Snow                       # its snow (make_snow)
+var rimes: Array = []                # Rime: limbs it froze (freeze)
+var thrown: Array = []               # its bodies in flight: the cast lives as long as they do
 var _given := {}                     # body -> N s it took from this cast
 var _lamps: Array = []
 var _beat := 0
@@ -40,11 +47,24 @@ func step(dt: float) -> void:
 	if not trap.is_empty() and (age > spec.duration_s or retired):
 		trap = {}
 	work(dt)
+	if ice != null:
+		if retired:
+			ice.life = minf(ice.life, 1.0)
+		ice.ride(dt)
+	if snow != null:
+		snow.step(dt)
+	for m: Rime in rimes.duplicate():
+		if not m.step(dt):
+			rimes.erase(m)
+			thawed(m)
 	_fall(dt)
 
 
 func over() -> bool:
-	return age > 0.3 and bits.is_empty() and held < 0.0 and trap.is_empty() and coat <= 0.0 and not busy()
+	if (ice != null and not ice.cells.is_empty()) or (snow != null and not (snow.flakes.is_empty() and snow.packs.is_empty())) or not rimes.is_empty():
+		return false
+	thrown = thrown.filter(func(p): return p.in_flight())
+	return age > 0.3 and thrown.is_empty() and bits.is_empty() and held < 0.0 and trap.is_empty() and coat <= 0.0 and not busy()
 
 
 # ------------------------------------------------------------------------------------------------ blows
@@ -56,6 +76,13 @@ func blow(f: Fighter, part: VoxelPart, at: Vector3, way: Vector3, J: float, scho
 		return null
 	_given[f.get_instance_id()] = float(_given.get(f.get_instance_id(), 0.0)) + J
 	return strike(f, part, at, way, J, school, kind, heat)
+
+
+func throw_body(school: String, J: float, hit: Callable, look: Callable, from := Vector3.INF, dir := Vector3.INF, mps := -1.0) -> SolidPieces.Piece:
+	var p := super(school, J, hit, look, from, dir, mps)
+	if p != null:
+		thrown.append(p)
+	return p
 
 
 ## Matter that eats its way in (melt, acid): a hole of `m` metres through the robe and what is under it, for one blow.
@@ -85,6 +112,28 @@ func near(at: Vector3, r: float, own := false) -> Array:
 		if d <= r and sees(at, part.global_position):
 			out.append([f, d, part])
 	return out
+
+
+## Moves his whole body over the floor toward the speed `v`, by no more than `mps2`: he slides, his boots with him. A wall stops him.
+## A beast goes by its own share of a pull. Returns false when something solid is in the way.
+func carry(f: Fighter, v: Vector3, mps2: float, dt: float) -> bool:
+	var beast := f is Creature
+	var now := f.torso.linear_velocity.slide(UP)
+	var dv := (v.slide(UP) - now).limit_length(mps2 * dt * float(home.room.yields(f)))
+	var next := now + dv
+	if not beast and f.on_ground and f.state == "stand" and next.length() > 0.2:
+		if not thing_ahead(f, next.normalized(), 0.35).is_empty():
+			return false
+		f.reel_v = next
+		f.reel_s = dt
+		f.reel_t = 2.0 * dt
+		for foot: Variant in f.feet.values():
+			if foot != null and not foot.swing:
+				foot.anchor += next * dt
+	for part: VoxelPart in f.parts:
+		if is_instance_valid(part) and not part.severed and not part.missing and not part.freeze:
+			part.apply_central_impulse(dv * part.mass)
+	return true
 
 
 # ------------------------------------------------------------------------------------------------ forms
@@ -162,6 +211,76 @@ func set_coat(hit: Callable) -> void:
 			hit.call(h, part))
 
 
+# ------------------------------------------------------------------------------------------------ frozen
+
+func make_ice(secs: float, mps := 7.0) -> IceFloor:
+	ice = IceFloor.new(self, mps)
+	ice.life = secs
+	ice.grip = float(cfg.grip)
+	return ice
+
+
+func make_snow(wind: Callable) -> Snow:
+	snow = Snow.new(self)
+	snow.wind = wind
+	return snow
+
+
+## Ice closes over `limbs` of his for `secs`. The next blow that lands on him, of any other cast, breaks it off and bites.
+func freeze(f: Fighter, limbs: Array, secs: float, at: Vector3, thick := 1.0) -> Rime:
+	for m: Rime in rimes:
+		if m.f == f:
+			m.secs = maxf(m.secs, m.t + secs)
+			return m
+	if rimes.is_empty() and not court.hits.landed.is_connected(_on_ice):
+		court.hits.landed.connect(_on_ice)
+	var made := Rime.new(self, f, limbs, secs, at, thick)
+	rimes.append(made)
+	note("froze", f)
+	return made
+
+
+func frozen(f: Fighter) -> Rime:
+	for m: Rime in rimes:
+		if m.f == f:
+			return m
+	return null
+
+
+func thawed(_m: Rime) -> void: pass
+
+
+func _on_ice(h: HitEvent, f: Fighter, _part: VoxelPart, _res: Dictionary) -> void:
+	var m := frozen(f)
+	if m != null and h.get_meta(&"pair", "") != spec.subject + "+" + spec.payload and h.kind != "burn":
+		_crack.call_deferred(m, h.velocity.normalized())
+
+
+func _crack(m: Rime, way: Vector3) -> void:
+	if m.done or not m.f.alive:
+		return
+	rimes.erase(m)
+	m.crack(way)
+	note("cracked", m.f)
+	var part: VoxelPart = m.parts[0] if not m.parts.is_empty() and is_instance_valid(m.parts[0]) else m.f.torso
+	eats(blow(m.f, part, part.global_position, way, budget * float(cfg.crack_k), "ice", "blunt"), float(cfg.crack_m))
+	thawed(m)
+
+
+## Fire's answer to anything frozen: the floor runs away as water and he comes free.
+func melt(at: Vector3, r: float) -> void:
+	if ice != null and ice.melt(at, r + 0.3):
+		note("melted", at)
+		splash(at, UP, 6, 1.6, 0.1, [Color("5fc0e6"), Color("9fdcf2")], 0.0, 1.0)
+	for m: Rime in rimes.duplicate():
+		if m.parts.any(func(p): return is_instance_valid(p) and p.global_position.distance_to(at) < r + 0.3) or (m.f is Creature and brushes(m.f, at, r) != null):
+			rimes.erase(m)
+			m.thaw()
+			note("thawed", m.f)
+			cue("steam_hiss", at)
+			thawed(m)
+
+
 # ------------------------------------------------------------------------------------------------ loose matter
 
 func fling(at: Vector3, vel: Vector3, size: float, c: Color, emit := 0.0, life := 1.2, sheen := 0.0) -> void:
@@ -211,6 +330,12 @@ func _process(_dt: float) -> void:
 		return
 	var out := []
 	paint(out)
+	if ice != null:
+		ice.paint(out)
+	if snow != null:
+		snow.paint(out)
+	for m: Rime in rimes:
+		m.paint(out)
 	for b: Dictionary in bits:
 		var u := float(b.t) / float(b.life)
 		var s := float(b.size) * minf(1.0, (1.0 - u) * 3.0)
@@ -231,6 +356,8 @@ func _process(_dt: float) -> void:
 
 
 func _exit_tree() -> void:
+	if ice != null:
+		ice.let_go()
 	if is_instance_valid(VfxDirector.current):
 		for l in _lamps:
 			VfxDirector.current.lights.release(l)
