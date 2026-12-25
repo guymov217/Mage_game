@@ -485,6 +485,25 @@ func test_the_wand_lost_mid_stroke_cancels_and_an_empty_hand_never_draws() -> vo
 	_done(c)
 
 
+## A hat knocked off his head is felt in the air behind him, no wall: the lens keeps its distance and the aim goes through it.
+func test_his_flying_hat_does_not_pull_the_camera_in() -> void:
+	var c := _court()
+	await _steps(30)
+	var cam := c.caster.cam
+	t.check(cam.arm_k > 0.99, "the lens stands at its full distance: %.2f" % cam.arm_k)
+	var hat: WizardHat = c.wizards[0].hat
+	hat.fly()
+	var least := 1.0
+	for i in 200:
+		await _steps(1)
+		least = minf(least, cam.arm_k)
+	t.check(is_instance_valid(hat.body_), "the hat is off")
+	t.check(least > 0.99, "and the lens never comes in: %.2f" % least)
+	t.check(hat.body_.global_position.y < 0.6, "it falls to the floor: %.2f m" % hat.body_.global_position.y)
+	_done(c)
+	await _frames(2)
+
+
 ## (Verifier, step 2) Fallen rubble is cover: the crosshair's ray stops on it, and so does the camera's ball.
 func test_fallen_rubble_blocks_the_lock_and_the_camera() -> void:
 	var c := _court()
