@@ -106,12 +106,12 @@ func row(n: int, half: float) -> Array:
 	return out
 
 
-func ring(n: int, r: float, from := Vector3.INF) -> Array:
+func ring(n: int, r: float, from := Vector3.INF, turn := 0.0) -> Array:
 	var c: Vector3 = from if from.is_finite() else feet_point()
 	var a0 := flat_aim()
 	var out := []
 	for i in n:
-		var foot := ground(c + a0.rotated(UP, TAU * i / n) * r)
+		var foot := ground(c + a0.rotated(UP, TAU * i / n + turn) * r)
 		if foot.is_finite() and sees(c + UP * 0.6, foot + UP * 0.6):
 			out.append(foot)
 	return out

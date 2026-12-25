@@ -332,7 +332,14 @@ func _ooze() -> void:
 	pillar.left = int(pillar.left) - 1
 	var f := foe()
 	var way := (f.torso.global_position - (pillar.at as Vector3)).slide(UP).normalized() if f != null else flat_aim()
-	_launch(pillar.at + UP * float(cfg.pillar_m) + way * 0.35, way * float(cfg.roll_mps) * 0.7 + UP * 1.2, by_size("rock_m") * 0.75, 0.5)
+	var lip: Vector3 = pillar.at + UP * float(cfg.pillar_m) + way * 0.35
+	var mps := float(cfg.roll_mps) * 0.7
+	if f != null:       # (whoever stands under the lip has it dropped on him, not rolled over his head)
+		var fall := sqrt(2.0 * float(cfg.pillar_m) / 9.8)
+		var to := (f.torso.global_position + f.torso.linear_velocity * fall - lip).slide(UP)
+		way = to.normalized() if to.length() > 0.05 else way
+		mps = clampf(to.length() / fall, 1.0, mps)
+	_launch(lip, way * mps, by_size("rock_m") * 0.75, 0.5)
 	cue("rock_roll", pillar.at)
 
 

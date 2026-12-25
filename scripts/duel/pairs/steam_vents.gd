@@ -55,8 +55,13 @@ func wall() -> void:
 func nova() -> void:
 	for k in int(cfg.rings):
 		var r := spec.radius_m * (k + 1.0) / float(cfg.rings)
-		for foot: Vector3 in ring(5 + 4 * k, r):
+		for foot: Vector3 in ring(6 + 4 * k, r, Vector3.INF, PI / (6 + 4 * k) * (k % 2)):      # (each ring stands in the gaps of the one inside it)
 			_open(foot, 0.16 * k, float(cfg.vent_s), float(cfg.tall_m), 1.0)
+	# (the wave breaks out where a boot weighs on the floor: he who has moved on when it comes is past it)
+	for q: Array in near(feet_point() + UP * 0.4, spec.radius_m):
+		var foot := ground(q[0].torso.global_position)
+		if foot.is_finite():
+			_open(foot, 0.16 * float(cfg.rings) * (foot - feet_point()).length() / spec.radius_m, float(cfg.vent_s), float(cfg.tall_m), 1.0)
 	cue("vent_out", feet_point())
 
 

@@ -135,3 +135,25 @@ func test_the_room_keeps_its_own_spells_and_its_own_silence() -> void:
 	t.check(not pairs_in(d).live(), "a puzzle keeps the ordinary mixes")
 	d.set_physics_process(false)
 	await shut(d)
+
+
+## Steam, magma and mud: all their forms, on a beast that walks. What is laid on the floor is laid where it stands.
+func test_every_form_of_the_first_wave() -> void:
+	for id: String in WAVE:
+		for form: String in Pairs.forms_of(BOOK[id]):
+			if form in ["bolt", "imbue"]:      # (the Bolt has its own tests; a Mantle answers whoever strikes its owner)
+				continue
+			var d := await room("alchemy_toad")
+			var a: Creature = d.active[0]
+			var way := (d.player() - a.pos()).slide(UP).normalized()
+			d.wizard.f.teleport(Vector3(a.pos().x, d.player().y - d.wizard.f.torso.global_position.y, a.pos().z) + way * (2.4 if form in ["nova", "burst"] else 5.0), true)
+			await Kit.steps(self, 20)
+			var cells: int = a.visual.cell_count()
+			var c := await cast_at(d, a, BOOK[id], form)
+			if t.check(c != null, "%s %s in a creature's room" % [id, form]):
+				var told: Dictionary = c.told
+				t.check(await until(5 * HZ, func(): return not is_instance_valid(a) or not a.alive or a.visual.cell_count() < cells), "%s %s takes matter off the toad: %s" % [id, form, told.keys()])
+				print("BEAST-FORM %-12s %-6s cells %d, %s" % [id, form, cells - (a.visual.cell_count() if is_instance_valid(a) and a.alive else 0), told.keys()])
+			if form == "beam":
+				d.yard.caster.unpress(d.yard.caster.wand_hand())
+			await shut(d)
