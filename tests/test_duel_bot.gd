@@ -150,7 +150,7 @@ func test_scholars_trade_hits() -> void:
 
 
 func test_archmage_beats_initiate_by_the_body() -> void:
-	# (Each round in a space of its own, so it is the same every run. Measured 25 December over 11 seeds: he wins 10, 8 of them by the body
+	# (Each round in a space of its own, so it is the same every run. Measured 25 December over 12 seeds: he wins 11, 9 of them by the body
 	# within the 45 s, the others on time. In one shared space no round was the same twice, and two of three failed now and then.)
 	var victories := 0
 	for sd in range(1, 6):
