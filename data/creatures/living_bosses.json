@@ -70,7 +70,7 @@
   }, "doc": "living_bosses.md, Open Tome. acts (tome_acts.gd): score and rest go by the part (0 read, 1 torn pages, 2 clap, 3 and 4 the last stand, 5 jammed); leaves: how many tear at a turn, burn of them open the boards; a page lights what lies within catch_m; clap: from open_s on something of wedge_with holds the boards, wedges of them jam it. turn: the half of the hall he stands in is thrown over (tell grows with his way to the fold); its strike flings the ribbon out for ribbon_s, the only time it can be burnt; after_turn_s: its own next page waits that long.", "impl": true},
   "ink_whale": {"value": {
     "first_s": 0.8,
-    "rest_s": [0.4, 0.35, 0.3],
+    "rest_s": [0.4, 0.35, 0.9, 0.4],
     "open_rest_s": 0.6,
     "lid_m": 1.9,
     "leap_m": 3.0,
