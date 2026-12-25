@@ -63,6 +63,8 @@ static func of(boss: Creature) -> Node3D:
 			boss.director.add_child(g.lumps)
 			g.lumps.begin(boss.director,boss.director.wizard.f)
 		boss.memory.ground = g
+		if not boss.director.yard.headless:
+			load("res://scripts/creatures/boss_edge.gd").attach(g)
 	return g
 
 
@@ -95,6 +97,11 @@ func open(row: Dictionary, where: Dictionary) -> Dictionary:
 	list.append(h)
 	if not d.yard.headless:
 		h.art = Look.make(self,h)
+	if float(h.J) > 0.0 and SoundDirector.current != null:
+		# It is heard coming, from the side it comes from.
+		var rules := cfg("rules")
+		var off := _flat(d.player()-(h.at as Vector3)).limit_length(float(h.r1)*0.7)
+		SoundDirector.current.play(rules.warn_sound.get(h.look,rules.warn_sound.other),(h.at as Vector3)+off+Vector3.UP*0.3,"warn",float(rules.warn_db))
 	if String(h.cue) != "":
 		d.cue(a,h.cue)
 	opened.emit(h)
@@ -207,6 +214,28 @@ func end(name_: String) -> void:
 			h.age = 0.0
 
 
+## He stands in a danger that is about to strike, and no part of it near him is in his picture (boss_edge.gd warns him then).
+func unseen(h: Dictionary) -> bool:
+	var p: Vector3 = d.player()
+	if not h.phase in ["tell","live"] or float(h.J) <= 0.0 or eta(h) > float(cfg("rules").edge.show_s) or not inside(h,p,0.3,eta(h)):
+		return false
+	return not (float(h.cover) > 0.0 and sheltered(h,p)) and not in_picture(h)
+
+
+## Whether he can see it: at least three spots of it within three steps of him are in the picture (16 to 9, the camera's own height).
+func in_picture(h: Dictionary) -> bool:
+	var p := _flat(d.player())
+	var view: Transform3D = d.yard.magister.global_transform.affine_inverse()
+	var half := tan(deg_to_rad(Tuning.f("camera.fov_deg")*0.5))*0.97
+	var n := 0
+	for i in 24:
+		var at := p+Vector3.FORWARD.rotated(Vector3.UP,TAU*i/8.0)*(floorf(i/8.0)+0.4)
+		var v := view*(at+Vector3.UP*0.05)
+		if v.z < -0.2 and absf(v.y/v.z) < half and absf(v.x/v.z) < half*16.0/9.0 and inside(h,at):
+			n += 1
+	return n >= 3
+
+
 func find(name_: String) -> Dictionary:
 	for h: Dictionary in list:
 		if h.phase in ["tell","live"] and h.name == name_:
@@ -231,6 +260,8 @@ func _physics_process(_dt: float) -> void:
 		var trunk: VoxelPart = d.wizard.f.torso
 		trunk.artery = 0.0
 		trunk.bleed = minf(trunk.bleed,float(cfg("rules").bleed_most))
+		# A cut cord never heals, and he would crawl through the rest of a fight he can no longer answer.
+		d.wizard.f.cord_legs = maxf(d.wizard.f.cord_legs,float(cfg("rules").cord_least))
 	_off_the_wall(dt)
 	if is_instance_valid(lumps):
 		lumps.step(dt)

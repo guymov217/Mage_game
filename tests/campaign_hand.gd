@@ -134,6 +134,15 @@ func _align(d: CreatureDirector, raw: Variant, limit: int) -> void:
 			return
 
 
+## Before the glyph, and while a charged spell waits for its moment: this hand keeps its eye on the mark.
+func _ready_aim(d: CreatureDirector, plan: Dictionary) -> void:
+	await _align(d,plan.aim,54)
+
+
+func _wait_look(ci: CasterInput, plan: Dictionary) -> void:
+	_point(ci,_target(plan.aim))
+
+
 func _rest(d: CreatureDirector, seconds: float) -> void:
 	for i in maxi(1, ceili(seconds*Engine.physics_ticks_per_second)):
 		if stopped or d.finished:
@@ -203,7 +212,7 @@ func act(d: CreatureDirector, plan: Dictionary) -> void:
 		hit_key(KEY_J)
 		await _rest(d,0.32)
 		return
-	await _align(d,plan.aim,54)
+	await _ready_aim(d,plan)
 	if d.finished or stopped:
 		return
 	if not ci.charged() and not ci.can_begin(ci.wand_hand()):
@@ -230,7 +239,7 @@ func act(d: CreatureDirector, plan: Dictionary) -> void:
 			for i in ceili(Tuning.f("casting.charge_max_s")*Engine.physics_ticks_per_second):
 				if stopped or d.finished or not ci.charged() or release_when.call():
 					break
-				_point(ci,_target(plan.aim))
+				_wait_look(ci,plan)
 				await get_tree().physics_frame
 		await _align(d,plan.aim,30)
 		if not stopped and not d.finished and ci.charged():

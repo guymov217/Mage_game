@@ -16,11 +16,13 @@ const Course := preload("res://scripts/ordan/hub/academy_course.gd")
 const Early := preload("res://tests/campaign_input_early.gd")
 const Late := preload("res://tests/campaign_input_late.gd")
 const Legs := preload("res://tests/living_legs.gd")
+const Eyes := preload("res://tests/living_eyes.gd")
 const BEAT := {"pot_heart":6,"devouring_cloud":10,"open_tome":15,"ink_whale":20,"moth_mother":24,"mirror_double":29,"forgotten_lecturer":33}
 const MISS := 0.35
 const LATE := [0.5,0.4,0.3]
 const REST_MPS := 0.2   # (slower than this, with no attack under way, a boss does nothing)
 var legs := Legs.new()
+var eyes := Eyes.new()
 var _seen := {}
 var luck := 0
 
@@ -77,6 +79,7 @@ func play(id: String, how: String, limit: float) -> Dictionary:
 	legs.late = LATE if how=="learns" else []
 	legs.sure = 0.75 if how=="learns" else 1.0
 	legs.begin(self,d,walks)
+	eyes.begin(self,d)
 	await read_opening(d)
 	print("LIVING_BEGIN frame ",Engine.get_process_frames())
 	if luck > 0:
@@ -121,7 +124,7 @@ func play(id: String, how: String, limit: float) -> Dictionary:
 		n += 1
 	var f := d.wizard.f
 	var s := _seen
-	var out := {"boss":id,"player":how,"seed":luck,"wide":s_wide,"stages":s.stages,"quiet_longest":snappedf(s.quiet,0.1),"cuts":s.cuts,"end":"won" if d.finished and d.victory else ("lost" if d.finished else "timeout"),
+	var out := {"boss":id,"player":how,"seed":luck,"wide":s_wide,"stages":s.stages,"quiet_longest":snappedf(s.quiet,0.1),"cuts":s.cuts,"warned":eyes.report(),"end":"won" if d.finished and d.victory else ("lost" if d.finished else "timeout"),
 		"t":snappedf(s.t,0.1),"casts":casts,"hits":d.tally.hits,"blood":snappedf(f.blood,1),"body":snappedf(vigour(f),0.01),
 		"idle":"%d%%" % roundi(100.0*s.idle/maxf(s.t,0.1)),"idle_longest":snappedf(s.worst,0.1),
 		"moves_per_10s":snappedf(10.0*s.moves/maxf(s.t,0.1),0.1),"kinds":s.kinds,"why":s.why,
@@ -132,6 +135,7 @@ func play(id: String, how: String, limit: float) -> Dictionary:
 		await get_tree().create_timer(float(env("AFTER","6")),true,false,true).timeout
 	stopped = true
 	legs.end()
+	eyes.end()
 	release_controls()
 	course.queue_free()
 	for i in 4:
@@ -143,6 +147,26 @@ func play(id: String, how: String, limit: float) -> Dictionary:
 func _move(axis: Vector2) -> void:
 	if not legs.on:
 		super(axis)
+
+
+## He draws with his eyes on the fight and looks at his mark only to send the spell.
+func _ready_aim(_d: CreatureDirector, _plan: Dictionary) -> void:
+	pass
+
+
+func _wait_look(_ci: CasterInput, _plan: Dictionary) -> void:
+	pass
+
+
+func _align(d: CreatureDirector, raw: Variant, _limit: int) -> void:
+	eyes.aiming = true
+	await super(d,raw,72)
+	eyes.until = d.clock+0.12   # (he sees it leave his hand, then looks back)
+	eyes.aiming = false
+
+
+func _point(ci: CasterInput, at: Vector3) -> bool:
+	return eyes.turn(ci,at,320.0) if at.is_finite() else false
 
 
 func stride(axis: Vector2) -> void:

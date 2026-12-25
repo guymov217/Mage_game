@@ -136,6 +136,31 @@ func test_nobody_stays_in_the_wall() -> void:
 	await _close(d)
 
 
+## A danger under his feet that he does not see, because he looks up, warns him at the edge of his picture; one he sees does not.
+func test_a_danger_out_of_his_picture() -> void:
+	var d := await _open("ink_whale")
+	var a := d.active[0]
+	a.next_attack = a.age+99.0
+	a.memory.beat_at = a.age+99.0
+	var g = Ground.of(a)
+	g.clear()
+	var h: Dictionary = g.open({"name":"t","shape":"disc","tell":2.0,"active":0.2,"r1":1.5,"J":1.0,"school":"ice","look":"ink"},{"at":Ground._flat(d.player())})
+	var cam = d.yard.magister
+	cam.pitch = deg_to_rad(-12.0)
+	await _steps(0.2)
+	t.check(g.in_picture(h) and not g.unseen(h),"he looks down: he sees it")
+	cam.pitch = deg_to_rad(30.0)
+	await _steps(0.2)
+	t.check(not g.in_picture(h),"he looks up: it is out of his picture")
+	t.check(not g.unseen(h),"and far from striking")
+	await _steps(0.8)
+	t.check(g.unseen(h),"nearer to the blow the edge warns him")
+	d.wizard.f.teleport(d.player()+Vector3(-4.0,0.0,0.0) if d.player().x > 0.0 else d.player()+Vector3(4.0,0.0,0.0))
+	await _steps(0.2)
+	t.check(not g.unseen(h),"but not when he does not stand in it")
+	await _close(d)
+
+
 ## The tree hides its jar behind its trunk from where he stands, and a root torn out once is dead.
 func test_pot_heart() -> void:
 	var d := await _open("pot_heart")
