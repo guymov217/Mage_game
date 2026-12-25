@@ -682,6 +682,9 @@ the ring) and `beam_cue` lets go a reaction time (median 0.22 s) after the ring 
   0.55 s falls on a hand that ignores the ring and holds 0.4 to 1.0 s: a hold it ends before 0.55 s is a Bolt. A hand that
   watches the ring pays nothing (`beam_cue`). Two trial lessons said "hold for 0.5 s"; they now say to hold until the ring
   closes, in all 16 languages, so no text carries the number.
+  Measured again on 25 December with a hand that waits for the ring (`beam_cue`, 204 strokes a level): 197 right at level
+  0.5 and 182 at level 1.0. The lost ones are spread over the glyph and the flick (a steep flick held on is a charged Raise,
+  4 of 204), with no single cause left, so nothing was changed.
 - **The ring asks the recognizer.** The design had a cheap "flick armed" test in `CasterInput`. It would show the ring
   after a square's or a Z's last side, where a release is a charged Burst, so `Caster._hold` reads the stroke once per rest
   (`casting.hold_look_s` into it, about 5 ms) and fills the ring from the recognizer's own clock
