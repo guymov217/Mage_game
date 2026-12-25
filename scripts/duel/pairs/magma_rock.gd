@@ -51,7 +51,12 @@ func _launch(at: Vector3, vel: Vector3, r: float, k: float, rest := false) -> Di
 
 func bolt() -> void:
 	var d := flat_aim()
-	_launch(ev.tip + d * 0.2, d * float(cfg.roll_mps) + UP * (clampf(ev.aim_dir.y, 0.0, 0.5) * float(cfg.roll_mps) - float(cfg.drop_mps)), by_size("rock_m"), 1.0)
+	var v := d * float(cfg.roll_mps) - UP * float(cfg.drop_mps)
+	var up := ev.lock_point.y - feet_point().y
+	if up > float(cfg.lob_from_m):       # (what hangs in the air, or stands on something: it is lobbed there)
+		var t := maxf(0.25, (ev.lock_point - ev.tip).slide(UP).length() / float(cfg.roll_mps))
+		v.y = minf(float(cfg.lob_mps), (ev.lock_point.y - ev.tip.y) / t + 4.9 * t)
+	_launch(ev.tip + d * 0.2, v, by_size("rock_m"), 1.0)
 	cue("rock_roll", ev.tip)
 
 

@@ -14,6 +14,7 @@ var gobs: Array = []                 # flying melt of the vent
 var ball: SolidPieces.Piece
 var moat: VoxelShape
 var _tick := 0.0
+var _lump_at := 0.0
 var _next := {}                      # body -> when the melt bites again
 var _print := Vector3.INF
 var _draw := 0
@@ -260,7 +261,7 @@ func _bite(f: Fighter) -> void:
 	var sole := limb.global_position - UP * limb.half_ext.y * 0.7
 	if first_:      # (the first time the stone itself takes a piece of him; after that he only burns)
 		var out_ := (f.torso.global_position - pool.middle()).slide(UP)
-		blow(f, limb, limb.global_position, (out_.normalized() if out_.length() > 0.1 else -flat_aim()), budget * float(cfg.bite_k), "earth", "blunt")
+		eats(blow(f, limb, limb.global_position - UP * limb.half_ext.y * 0.9, (out_.normalized() if out_.length() > 0.1 else -flat_aim()), budget * float(cfg.bite_k), "earth", "blunt"), float(cfg.eat_m))
 	else:
 		blow(f, limb, sole, UP, budget * float(cfg.bite_k) * 0.5, "fire", "burn", float(cfg.heat))
 	note("in_melt", f)
@@ -284,9 +285,11 @@ func _drip(jet: Dictionary) -> void:
 		cue("magma_pour", jet.to)
 	var f: Fighter = jet.hit.get("fighter")
 	if f != null and home.can_hit(f) and not jet.hit.get("ward", false):
-		var k := _tick / spec.duration_s
-		blow(f, jet.hit.part, jet.to, jet.dir, budget * 0.5 * k, "earth", "blunt")
-		blow(f, jet.hit.part, jet.to, jet.dir, budget * 0.5 * k, "fire", "burn", float(cfg.heat) * 0.4)
+		if age >= _lump_at:       # (it comes in lumps, not as a mist: each of them is felt)
+			_lump_at = age + float(cfg.beam_bite_s)
+			var k := float(cfg.beam_bite_s) / spec.duration_s
+			eats(blow(f, jet.hit.part, jet.to, jet.dir, budget * float(cfg.beam_stone_k) * k, "earth", "blunt"), float(cfg.eat_m))
+			blow(f, jet.hit.part, jet.to, jet.dir, budget * 0.5 * k, "fire", "burn", float(cfg.heat) * 0.4)
 		if not told.has("poured_on"):
 			note("poured_on", f)
 			pay_off(f, jet.dir.slide(UP), float(cfg.recoil_mps) * 0.7, _stuck(0.5, 0.9), "earth")
@@ -442,8 +445,8 @@ func _curtain(out: Array) -> void:
 				var y := (j + 1.0 - slide) * 0.19
 				var top := float(j) / maxi(1, rows - 1)
 				var mark := (j + int(age * (1.1 + 0.4 * rnd(id, 1)))) * 7 + id
-				var scab := posmod(mark * 13, 11) < 3
-				out.append(VoxelShape.cube(foot + UP * y + flat_aim() * (0.16 * sin(top * PI * 0.5) + 0.05 * sin(id + j)), 0.21, CRUST[posmod(mark, 4)] if scab else MELT[clampi(int((1.0 - top) * 2.2 + rnd(id, j)), 0, 3)], 0.0 if scab else 1.7))
+				var scab := posmod(mark * 13, 11) < 5 or top > 0.92
+				out.append(VoxelShape.cube(foot + UP * y + flat_aim() * (0.16 * sin(top * PI * 0.5) + 0.05 * sin(id + j)), 0.21, CRUST[posmod(mark, 4)] if scab else MELT[clampi(int(top * 2.6 + rnd(id, j) * 1.2), 0, 3)], 0.0 if scab else 1.25))
 
 
 func _pouring(out: Array) -> void:

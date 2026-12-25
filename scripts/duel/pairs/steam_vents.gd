@@ -215,8 +215,9 @@ func _lift(v: Dictionary) -> void:
 			continue
 		var k := float(v.k)
 		var low := leg(f)
+		var side_ := (f.torso.global_position - at).slide(UP)
 		# (the column comes in from below: it scalds the leg first and throws the whole man)
-		blow(f, low, low.global_position, UP, budget * float(cfg.scald_k) * k, "fire", "burn", float(cfg.heat))
+		blow(f, low, low.global_position - UP * low.half_ext.y * 0.8, (side_ if side_.length() > 0.05 else flat_aim()).normalized() + UP, budget * float(cfg.scald_k) * k, "water")
 		var side := (f.torso.global_position - at).slide(UP)
 		_throw(f, (side.normalized() if side.length() > 0.05 else flat_aim()), k)
 		home.play("vent_blow", at, cast_id + int(age * 7.0))
@@ -241,6 +242,7 @@ func _throw(f: Fighter, side: Vector3, k: float) -> void:
 	pay_off(f, side * 0.6 + UP, float(cfg.throw_mps) * sqrt(k), _look(), "water")
 	if not f is Creature:
 		var up := minf(float(cfg.hop_mps) * sqrt(k), float(cfg.hop_max_mps))
+		f.jump_t = maxf(f.jump_t, 2.0 * up / 9.8)       # (his feet leave the floor as in a jump of his own: his legs do not hold him down)
 		for p: VoxelPart in f.parts:
 			if is_instance_valid(p) and not p.severed and not p.missing and not p.freeze and p.linear_velocity.y < up:
 				p.apply_central_impulse(UP * p.mass * (up - maxf(0.0, p.linear_velocity.y)))

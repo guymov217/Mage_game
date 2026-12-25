@@ -38,7 +38,7 @@ func busy() -> bool:
 # ------------------------------------------------------------------------------------------------ forms
 
 func _sling(from: Vector3, dir: Vector3, k: float, mps := -1.0, g := 0.0) -> void:
-	var p := throw_body("earth", budget * float(cfg.clod_k) * k, _stick.bind(k), _clod.bind(k), from, dir, mps)
+	var p := throw_body("earth", budget * lerpf(1.0, float(cfg.clod_k), k) * k, _stick.bind(k), _clod.bind(k), from, dir, mps)
 	if p != null:
 		p.g = g
 	slings.append(p)

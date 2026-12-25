@@ -58,6 +58,12 @@ func blow(f: Fighter, part: VoxelPart, at: Vector3, way: Vector3, J: float, scho
 	return strike(f, part, at, way, J, school, kind, heat)
 
 
+## Matter that eats its way in (melt, acid): a hole of `m` metres through the robe and what is under it, for one blow.
+static func eats(h: HitEvent, m: float) -> void:
+	if h != null:
+		h.set_meta(&"crush", m)
+
+
 func left_for(f: Fighter) -> float:
 	return budget - float(_given.get(f.get_instance_id(), 0.0))
 
