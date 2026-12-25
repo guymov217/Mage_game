@@ -898,18 +898,17 @@ func animate(a, dt: float) -> void:
 					axis.z = 0.13*sin(t*1.8)
 					if mem.has("anchors"):
 						axis.z = 0.12 * sin(t * TAU / 2.5) # pot_heart.mechanic.jar_swing
+						# (only what can be struck now glows: heart_acts.gd light)
 						if id == "glass_pot":
-							glint *= 1.7 if mem.stage == 1 else 0.85
+							glint *= 1.9 if mem.get("lit","") == id else 0.35
 							if age < mem.frost_until:
 								frozen = 1.0
-							elif age < mem.healing_until:
-								glint *= 1.8 + sin(age * 18.0)
-						elif id == "heart" and mem.stage == 2:
-							glint *= 1.45
-							size *= 1.08
+						elif id == "heart":
+							glint *= 1.6 if mem.get("lit","") == id else 0.3
+							size *= 1.08 if mem.get("lit","") == id else 1.0
 					if id=="heart":
 						size *= 1.0+0.11*pow(maxf(0.0,sin(t*6)),4)
-						glint *= 1.4+0.6*sin(t*6)+float(mem.get("stage",0))*0.42
+						glint *= 1.4+0.6*sin(t*6)
 				elif id=="canopy":
 					axis.z = sin(t*2)*0.022
 					if mem.get("heart_hits",0) > 0:

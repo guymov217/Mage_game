@@ -32,17 +32,14 @@ func test_anchor_glass_and_regrowth() -> void:
 		return
 	t.eq(m.anchors.size(), 6, "six roots")
 	_hit(a, "earth", "glass_pot", 1)
-	t.eq(m.stage, 0, "sap heals the glass")
+	t.check(m.stage == 0 and not Boss.Green.Acts.thin(a), "the glass is shut while it drinks")
 	var air := SpellSpec.new()
 	air.subject = "air"
 	air.form = "burst"
 	air.size_class = RecognitionResult.Size.SMALL
 	var root: Area3D = m.anchors[2]
-	Boss.root_hit(root, air, root.global_position)
-	t.eq(m.stage, 0, "small gust does not lift")
-	air.size_class = RecognitionResult.Size.MEDIUM
 	Boss.updraft(d.active, air, root.global_position)
-	t.check(m.stage == 1 and m.lifted == 2, "updraft lifts the nearest socket")
+	t.check(m.stage == 1 and m.lifted == 2, "a gust of any size lifts the nearest socket")
 	a.age = m.thirst_until + 0.01
 	Boss.tick(a, 0.0)
 	t.check(m.stage == 0 and m.lifted == -1, "re-seating restores the shield")
@@ -284,7 +281,8 @@ func test_an_outlasted_thirst_makes_the_next_one_longer() -> void:
 		a.next_attack = a.age + 99.0
 		Boss.tick(a, 0.0)
 		t.check(m.stage == 0, "and finds its way back")
-	t.eq(long, [8, 12, 16, 20, 20], "seconds he has")
+	var first := roundi(float(Green.Acts.cfg().thirst_s[0]))
+	t.eq(long, [first, first+4, first+8, first+12, first+12], "seconds he has")
 	Green.Acts.struck(a)
 	t.eq(Green.Acts.drier(a), 0.0, "a blow on the heart ends it")
 	await _close(d)

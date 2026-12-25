@@ -3261,5 +3261,17 @@
  ],
  "This page is not finished yet.": [
   "scripts/creatures/trial_ending.gd"
+ ],
+ "Tear out a glowing root.": [
+  "scripts/creatures/heart_acts.gd"
+ ],
+ "Burn the thorns off the heart.": [
+  "scripts/creatures/heart_acts.gd"
+ ],
+ "Strike the open heart with any spell!": [
+  "scripts/creatures/heart_acts.gd"
+ ],
+ "Go round the tree: its heart hangs behind it.": [
+  "scripts/creatures/heart_acts.gd"
  ]
 }

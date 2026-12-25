@@ -41,7 +41,7 @@ static func enter(a: Creature) -> void:
 	# The campaign uses the normal two-hit puzzle with the trials move set.
 	m.merge({"anchors": [], "lifted": -1, "thirst_until": 0.0, "thirst_from": 0.0, "regrow_until": 0.0,
 		"heart_hits": 0, "heart_goal": int(_data.boss.heart_hits[3 if a.director.difficulty == "hard" else 2]), "frost_until": 0.0,
-		"healing_until": 0.0, "drag_until": 0.0, "snare": false, "runners": [],
+		"bare_from": 0.0, "lit": "roots", "drag_until": 0.0, "snare": false, "runners": [],
 		"crown": Vector3(a.home.x, 0, a.home.z), "reel_until": 0.0,
 		"phase_move": "", "wave_end": 0.0, "wave_limit": 0.0})
 	m.merge({"guard":"", "guard_at":INF, "facing":a.torso.global_rotation.y, "spent":[]})
@@ -67,6 +67,10 @@ static func _piece(parent: Node3D, p: Vector3, size: Vector3, tint: Color, glow 
 	return mesh
 
 
+static func _glow(mesh: MeshInstance3D) -> StandardMaterial3D:
+	return mesh.mesh.surface_get_material(0)
+
+
 static func _anchor(a: Creature, i: int) -> void:
 	var m := a.memory
 	var span := float(_data.attacks.root_stab.range_m[1])
@@ -87,6 +91,7 @@ static func _anchor(a: Creature, i: int) -> void:
 	# Three linked segments with the outer one pivoting out of its socket.
 	var length := span / SEGMENTS
 	var shapes := []
+	var veins := []   # [paint, how bright, how far along from the tip]: Acts.light
 	for j in SEGMENTS:
 		var shaft := CollisionShape3D.new()
 		var block := BoxShape3D.new()
@@ -102,7 +107,7 @@ static func _anchor(a: Creature, i: int) -> void:
 				var side := 1.0 if (k + i) % 2 == 0 else -1.0
 				var spot := Vector3(side * 0.09, width * 0.44, length * (k - 1.5) * 0.25)
 				_piece(shaft, spot, Vector3(width * 0.78,0.12,0.32), Color("8a5236")).rotation.y = side * 0.24
-				_piece(shaft, spot + Vector3(0,0.065,0), Vector3(0.06,0.04,0.26), SAP, 0.8)
+				veins.append([_glow(_piece(shaft, spot + Vector3(0,0.065,0), Vector3(0.06,0.04,0.26), SAP, 0.8)),1.6,j * length + length * (0.5 - (k - 1.5) * 0.25)])
 	var tip := Node3D.new()
 	shapes[0].add_child(tip)
 	tip.position.z = length * 0.5
@@ -116,8 +121,10 @@ static func _anchor(a: Creature, i: int) -> void:
 			var out := Vector3(cos(turn),0,sin(turn))
 			var blade := _piece(tip, out * 0.14 + Vector3(0,0.29,-0.1), Vector3(0.13,0.32,0.13), LEAF, 0.55)
 			blade.rotation = Vector3(out.z * 0.8,0,-out.x * 0.8)
+			veins.append([_glow(blade),1.1,0.0])
 			_piece(shoots, out * 0.44, Vector3(0.12,0.45,0.12), LEAF, 1.8)
 			_piece(shoots, out * 0.44 + Vector3.UP * 0.32, Vector3.ONE * 0.1, SAP, 1.6)
+	root.set_meta("veins", veins)
 	root.set_meta("shoots", shoots)
 	root.set_meta("shaft", shapes[0])
 
@@ -162,16 +169,13 @@ static func root_hit(root: Area3D, spell: SpellSpec, at: Vector3, serial := 0) -
 	var a: Creature = root.get_meta("root_owner")
 	if not is_instance_valid(a) or not a.alive or not a.memory.anchors.has(root):
 		return
-	var types := [spell.subject, spell.payload]
-	var gust := "air" in types and spell.form == "burst" and spell.size_class >= RecognitionResult.Size.MEDIUM
-	if gust or "levitation" in types or "telekinesis" in types:
-		_lift(a, int(root.get_meta("slot")))
-	elif Acts.loose(a,int(root.get_meta("slot")),spell.form):
-		_lift(a, int(root.get_meta("slot")))
-	elif _sap_hit(a,spell,serial,at):
-		return
-	else:
-		a.director.flash(at, SAP, 0.2)
+	_sap_hit(a,spell,serial,at)   # (water and lightning run on through the whole root besides)
+	Acts.root_blow(a,int(root.get_meta("slot")),spell,serial)
+
+
+## Its next step, for whoever tells the player anything (boss_clue.gd).
+static func next(a: Creature) -> Dictionary:
+	return Acts.next(a) if a.alive else {}
 
 
 static func story(a: Creature) -> bool:
@@ -242,27 +246,26 @@ static func _lift(a: Creature, slot: int) -> void:
 	if m.stage != 0:
 		return
 	if slot in m.spent:
-		# A root that has been torn out once is dead wood: it stirs and stays where it is.
-		a.director.flash(m.anchors[slot].global_position, BARK, 0.4)
-		return
+		return   # (a root that has been torn out once is dead wood)
 	if Acts.drinks(a,slot):
 		# It has another one in the water: this one dies where it lies, and it drinks on.
 		_set_lift(m.anchors[slot],0.0)
 		_wither(a,slot)
 		a.director.flash(m.anchors[slot].global_position,LEAF,0.65)
-		a.director.cue(a,"weakness")
+		a.director.cue(a,"hit")
 		_sound(a,"world.column_crack")
 		Life.of(a).lash(m.anchors[slot].global_position-a.pos(),0.8)
 		return
 	m.stage = 1
 	m.lifted = slot
-	m.guard_at = a.age + float(Ground.cfg("pot_heart").guard.first_s)
+	Acts.sunk(a)
+	# (the first time it only hangs there, thirsty, and holds still: it turns its heart away from the second on)
+	m.guard_at = a.age + float(Ground.cfg("pot_heart").guard.first_s) if int(m.heart_hits) >= int(Ground.cfg("pot_heart").guard.from_hit) else INF
 	m.beat_at = maxf(float(m.beat_at), a.age + float(Ground.cfg("pot_heart").open_rest_s))
-	m.thirst_until = a.age + float(_data.mechanic.thirst_s) + Acts.drier(a)
+	m.thirst_until = a.age + Acts.thirst(a,float(_data.mechanic.thirst_s)) + Acts.drier(a)
 	m.thirst_from = a.age
-	m.healing_until = 0.0
 	a.director.flash(m.anchors[slot].global_position, LEAF, 0.65)
-	a.director.cue(a, "weakness")
+	Life.of(a).hang(m.thirst_until-a.age)
 	if Acts.thin(a):
 		# Its glass has been broken before and only sap held the new skin: thirsty, it falls to pieces by itself.
 		_bare(a, a.part_target("glass_pot"))
@@ -273,6 +276,7 @@ static func _bare(a: Creature, at: Vector3) -> void:
 	var m := a.memory
 	m.stage = 2
 	m.frost_until = 0.0
+	m.bare_from = a.age
 	m.regrow_until = m.thirst_until + float(_data.mechanic.glass_regrow_s)
 	_glass(a).visible = false
 	Acts.bared(a)
@@ -288,16 +292,15 @@ static func hit(a: Creature, school: String, form: String, at: Vector3, payload:
 	var d = a.director
 	var types := [school, payload]
 	var part := a.last_part
-	# A shot into the opening of the protected jar hits its sap shield.
 	if part == "roots":
-		if "levitation" in types or "telekinesis" in types:
-			_lift(a, _nearest(a, at))
-		elif "air" in types and form == "burst" and d.last_cast != null and d.last_cast.spec != null:
-			updraft([a], d.last_cast.spec, at)
-		elif school in ["lightning","water"] and a.last_spell_id>0:
-			var ev: CastEvent = d.projectiles.event_for(a.last_spell_id)
-			if ev!=null and ev.spec!=null and ev.spec.subject==school:
-				_sap_hit(a,ev.spec,a.last_spell_id,at)
+		var ev: CastEvent = d.projectiles.event_for(a.last_spell_id) if a.last_spell_id > 0 else null
+		if ev != null and ev.spec != null and ev.spec.subject == school:
+			_sap_hit(a,ev.spec,a.last_spell_id,at)
+		var spec := SpellSpec.new()
+		spec.subject = school
+		spec.payload = payload
+		spec.form = form
+		Acts.root_blow(a,_nearest(a,at),spec,a.last_spell_id)
 		return
 	if m.stage == 2:
 		if part != "heart" or Acts.shields(a,school,payload,at):
@@ -338,16 +341,18 @@ static func hit(a: Creature, school: String, form: String, at: Vector3, payload:
 		return
 	if part not in ["glass_pot","heart"]:
 		return
-	var breaks: bool = ("earth" in types and form == "bolt") or ("sound" in types and d.hand().distance_to(at) <= SOUND_RANGE) or a.age < m.frost_until
+	var breaks: bool = ("earth" in types and form == "bolt") or ("sound" in types and d.hand().distance_to(at) <= SOUND_RANGE) or a.age < m.frost_until or Acts.thin(a)
 	if m.stage == 1 and a.age < m.thirst_until and breaks:
 		_bare(a, at)
-		m.guard_at = maxf(a.age + float(Ground.cfg("pot_heart").guard.bare_s), float(m.guard_at) if m.guard == "turn" else 0.0)
+		if is_finite(float(m.guard_at)):
+			m.guard_at = maxf(a.age + float(Ground.cfg("pot_heart").guard.bare_s), float(m.guard_at) if m.guard == "turn" else 0.0)
 	elif "ice" in types and m.stage == 1:
 		m.frost_until = a.age + float(_data.schools.ice.freeze_s)
 		d.flash(at, GLASS, 0.5)
-	else:
-		m.healing_until = a.age + float(_data.mechanic.heal_s)
-		d.flash(at, SAP, 0.4)
+	elif m.stage == 1:
+		Acts.cracked(a)
+		d.flash(at, GLASS, 0.5)
+	# (while it drinks the glass is shut: BossClue answers the blow)
 
 
 static func _floor_point(point: Vector3) -> Vector3:
@@ -450,12 +455,15 @@ static func pressure(a: Creature) -> void:
 	var open: bool = m.stage > 0
 	if open:
 		Ground.of(a).end("root_arms")   # (the sweeping roots go slack with the one he tore out)
+		if int(m.heart_hits) < int(Ground.cfg("pot_heart").guard.from_hit) and Acts.on(a):
+			return   # (the first opening is his: nothing strikes while he looks for what has changed)
 	Beats.press(a,int(m.heart_hits),open,Ground.cfg("pot_heart").open_skip if open and not Acts.crowned(a) else [],Vector3(m.crown.x,0.0,m.crown.z))
 
 
 static func tick(a: Creature, dt: float) -> void:
 	_update_move(a)
 	Acts.step(a)
+	Acts.light(a)
 	pressure(a)
 	var m := a.memory
 	var d = a.director
@@ -568,7 +576,7 @@ static func _end_snare(a: Creature) -> void:
 
 # The regular cone sweep tests the trunk centre, but an anchor can be
 # six metres closer. Sample the short updraft at the real aimed ground
-# contact too. A small teaching cast only lifts on a precise direct hit.
+# contact too.
 static func _ground_cast(a: Creature, ev: CastEvent) -> void:
 	var d = a.director
 	if ev == null or ev.spec == null or ev.aim_dir.y >= 0.0:
@@ -583,9 +591,10 @@ static func _ground_cast(a: Creature, ev: CastEvent) -> void:
 	var slot := _nearest(a, floor_hit)
 	var root: Area3D = a.memory.anchors[slot]
 	var closest := Geometry3D.get_closest_point_to_segment(floor_hit, _floor_point(a.memory.crown), root.global_position)
-	var radius := UPDRAFT if ev.spec.size_class >= RecognitionResult.Size.MEDIUM else 0.28
-	if closest.distance_to(floor_hit) <= radius and d.projectiles._ray(floor_hit, closest).is_empty():
+	if closest.distance_to(floor_hit) <= UPDRAFT and d.projectiles._ray(floor_hit, closest).is_empty():
+		var had: Array = d.clue.before()
 		_lift(a, slot)
+		d.clue.judge(had, floor_hit)
 
 
 static func release(a: Creature, school: String, form: String, aim: Vector3) -> void:
@@ -641,6 +650,9 @@ static func _reel(a: Creature) -> void:
 
 static func warn_attack(a: Creature) -> bool:
 	var m := a.memory
+	if Acts.on(a) and int(m.heart_hits) < int(Ground.cfg("pot_heart").guard.from_hit):
+		a.next_attack = a.age+float(a.cfg.interval)   # (one kind of danger at first: the roots in the floor)
+		return true
 	if m.heart_hits == 0:
 		return warn_snare(a)
 	var beat := int(m.phase_turn) % 3

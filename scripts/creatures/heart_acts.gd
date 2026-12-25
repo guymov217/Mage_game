@@ -1,9 +1,8 @@
 extends RefCounted
-## The Heart of the Pot is opened three times, and each time it holds on to more (docs/tech/boss_fights.md; numbers in
-## living_bosses.json pot_heart.acts):
-##   1  one root torn out lets it thirst: break its jar, hit its heart.
-##   2  it drinks through two roots, and thorn hedges grow out from its trunk: the way round it goes outside them, over them,
-##      or through them with fire.
+## The Heart of the Pot is opened three times (docs/tech/boss_fights.md; numbers in living_bosses.json pot_heart.acts). One law
+## for all of it: strike what glows.
+##   1  one root torn out lets it thirst: break its jar, hit its heart. It holds still and nothing hides.
+##   2  it drinks through two roots, and turns its heart behind its trunk: go round it.
 ##   3  its last stand: it closes a crown of thorns over its bare heart while its roots sweep. Burn the crown open.
 const Ground := preload("res://scripts/creatures/boss_ground.gd")
 const Life := preload("res://scripts/creatures/boss_life.gd")
@@ -12,6 +11,7 @@ const THORN := Color("5a2a4a")
 const TIP := Color("c8f05a")
 const EMBER := Color("ff8a32")
 const SEAM := Color("ffb23e")
+const GOLD := Color("ffc24a")
 
 
 static func cfg() -> Dictionary:
@@ -34,17 +34,12 @@ static func drinks(a: Creature, slot: int) -> bool:
 		a.memory.torn = int(a.memory.torn)-1   # (the last one may still find its way back into the floor)
 		return false
 	# It clutches at the floor with the rest, and tears two of them half out itself, on its other sides: any bolt does for those.
-	a.memory.loose = []
+	a.memory.loose = (a.memory.get("loose",[]) as Array).filter(func(i: int) -> bool: return i != slot)
 	for off: int in [2,4,3,1,5]:
 		var other := (slot+off)%(a.memory.anchors as Array).size()
-		if not other in a.memory.spent and a.memory.loose.size() < int(cfg().loosened):
+		if not other in a.memory.spent and not other in a.memory.loose and a.memory.loose.size() < int(cfg().loosened):
 			a.memory.loose.append(other)
 	return true
-
-
-## A bolt at a root that hangs half out of the floor tears it out.
-static func loose(a: Creature, slot: int, form: String) -> bool:
-	return on(a) and slot in a.memory.get("loose",[]) and form in ["bolt","burst","beam"]
 
 
 ## What burns its thorns.
@@ -52,48 +47,195 @@ static func burns(school: String, payload: String) -> bool:
 	return (cfg().burn_with as Array).any(func(s: String) -> bool: return s in [school,payload])
 
 
-# ----------------------------------------------------------------------------------------------------------- the hedges
+# ------------------------------------------------------------------------------------------------------------- the one law
+# Strike what glows. The right school does it in one blow, any other one in two, and the first of the two is seen: a root hangs
+# half out of the floor, the glass has cracks, half of the thorns are gone. Nothing that he has begun is taken back.
 
-static func grow(a: Creature) -> void:
+## What lifts a root out in one blow.
+static func lifts(school: String, payload: String, form: String) -> bool:
+	return "levitation" in [school,payload] or "telekinesis" in [school,payload] or "air" in [school,payload] and form == "burst"
+
+
+## A blow of any spell on a root. `serial`: the cast; the rest of the same cast is not a second blow.
+static func root_blow(a: Creature, slot: int, spec: SpellSpec, serial := 0) -> void:
 	var m := a.memory
-	var crown := Vector3(m.crown.x,0.0,m.crown.z)
-	var to := Ground._flat(a.director.player())-crown
-	var face := atan2(to.x,to.z)
-	for i in int(cfg().hedges):
-		# Never across the place where he stands: the first two to his sides.
-		var way := Vector3.BACK.rotated(UP,face+PI/float(cfg().hedges)+TAU*i/float(cfg().hedges))
-		var h: Dictionary = Ground.of(a).open(cfg().hedge,{"at":crown,"dir":way})
-		var node := Area3D.new()
-		node.name = "ThornHedge"
-		node.collision_layer = SpellLayers.LAYER_SPELL
-		node.collision_mask = 0
-		node.monitoring = false
-		var box := CollisionShape3D.new()
-		box.shape = BoxShape3D.new()
-		(box.shape as BoxShape3D).size = Vector3(0.7,0.6,float(h.r1)-float(h.r0))
-		node.add_child(box)
-		a.director.add_child(node)
-		node.global_position = crown+way*(float(h.r0)+float(h.r1))*0.5+UP*0.3
-		node.rotation.y = atan2(way.x,way.z)
-		node.set_meta("spell_mark",func(spec: SpellSpec, p: Vector3) -> void:
-			if not is_instance_valid(a):
-				return
-			if burns(spec.subject,spec.payload):
-				a.director.flash(p,EMBER,1.0)
-				h.phase = "gone"
-				h.age = 0.0
-				node.queue_free()
-			else:
-				a.director.flash(p,TIP,0.35))
-		m.hedges.append(node)
+	if m.stage != 0 or slot in m.spent:
+		return
+	if lifts(spec.subject,spec.payload,spec.form) or slot in m.get("loose",[]) and (serial <= 0 or serial != int(m.get("loose_by",-1))):
+		a.director.Boss.Green._lift(a,slot)
+	elif not slot in m.get("loose",[]):
+		m.loose = m.get("loose",[])+[slot]
+		m.loose_by = serial
+		a.director.flash(m.anchors[slot].global_position,GOLD,0.5)
+		a.director.cue(a,"hit")
+		_crack(a,"world.wood_hit")
 
 
-static func clear(a: Creature) -> void:
-	Ground.of(a).end("thorn_hedge")
-	for node in a.memory.get("hedges",[]):
-		if is_instance_valid(node):
-			node.queue_free()
-	a.memory.hedges = []
+## It thirsts: the others that hung half out sink back, and are whole again when it drinks.
+static func sunk(a: Creature) -> void:
+	for slot: int in a.memory.get("loose",[]):
+		if slot != int(a.memory.lifted):
+			a.director.Boss.Green._set_lift(a.memory.anchors[slot],0.0)
+	a.memory.loose = []
+
+
+static func _crack(a: Creature, name_: String) -> void:
+	if SoundDirector.current != null:
+		SoundDirector.current.play(name_,a.pos())
+
+
+## The jar has taken one blow of the wrong school: it is cracked, and stays so.
+static func cracked(a: Creature) -> void:
+	a.memory.thin = true
+	_seams(a)
+	a.director.cue(a,"hit")
+
+
+# ---------------------------------------------------------------------------------------------------------- the next step
+
+## The way round the trunk from `from` to where `at` can be struck: floor points, and none when nothing stands between.
+static func way(a: Creature, from: Vector3, at: Vector3, root := false) -> Array:
+	var row: Dictionary = cfg().way
+	var c := Ground._flat(a.memory.crown)
+	var me := Ground._flat(from)-c
+	var to := Ground._flat(at)-c
+	var turn := me.signed_angle_to(to,UP)
+	if absf(turn) < deg_to_rad(float(row.clear_deg)) and _clear(a,at) and Ground._flat(from).distance_to(Ground._flat(at)) > float(row.near_m):
+		return []
+	# Where he has it before him: in front of the glass, or a few steps out from the root (beside it, by the wall).
+	var stand := _stand(a,c,at) if root else c+to.normalized()*float(row.ring_m)
+	var points := []
+	var steps := ceili(absf(turn)/deg_to_rad(float(row.step_deg)))
+	for i in range(1,steps):
+		points.append(c+me.normalized().rotated(UP,turn*i/steps)*lerpf(maxf(me.length(),float(row.ring_m)),float(row.ring_m),float(i)/steps))
+	points.append(stand)
+	return points
+
+
+## A place a few steps from a root from which nothing hides it (the greenhouse has beds and benches): outside it first, then
+## beside it.
+static func _stand(a: Creature, c: Vector3, at: Vector3) -> Vector3:
+	var m := a.memory
+	var was: Array = m.get("stand",[-INF,Vector3.INF,Vector3.INF])
+	if a.age-float(was[0]) < 0.5 and a.age >= float(was[0]) and at.distance_to(was[1]) < 0.3:
+		return was[2]
+	var out := (Ground._flat(at)-c).normalized()
+	var best := Vector3.INF
+	for deg: float in [0.0,45.0,-45.0,90.0,-90.0,130.0,-130.0]:
+		var p := Ground._flat(at)+out.rotated(UP,deg_to_rad(deg))*float(cfg().way.root_m)
+		if maxf(absf(p.x),absf(p.z)) > float(cfg().way.edge_m):
+			continue
+		# (a spell is as wide as a fist: a bench close to the line would take it)
+		var side := (at-p).cross(UP).normalized()*float(cfg().way.wide_m)
+		if [Vector3.ZERO,side,-side].all(func(o: Vector3) -> bool:
+				var hit: Dictionary = a.director.projectiles._ray(p+o+UP*1.2,at+o*0.5)
+				return hit.is_empty() or (hit.position as Vector3).distance_to(at) < float(cfg().way.off_m)):
+			best = p
+			break
+	if not best.is_finite():
+		best = Ground._flat(at)+out*float(cfg().way.root_m)
+	m.stand = [a.age,at,best]
+	return best
+
+
+## Whether a spell from his hand would reach it. (Asked again a few times a second: a ray.)
+static func _clear(a: Creature, at: Vector3) -> bool:
+	var m := a.memory
+	var was: Array = m.get("clear",[-INF,Vector3.INF,true])
+	if a.age-float(was[0]) < float(cfg().way.look_s) and a.age >= float(was[0]) and at.distance_to(was[1]) < 0.3:
+		return was[2]
+	var d = a.director
+	var hit: Dictionary = d.projectiles.raycast(d.hand(),at)
+	var open: bool = hit.is_empty() or (hit.position as Vector3).distance_to(at) < float(cfg().way.off_m)
+	m.clear = [a.age,at,open]
+	return open
+
+
+## The root that is nearest to him on his way round, of those that still drink. One that hangs half out comes first.
+static func root_next(a: Creature) -> int:
+	var m := a.memory
+	var c := Ground._flat(m.crown)
+	var me := Ground._flat(a.director.player())-c
+	var best := INF
+	var slot := -1
+	for i in (m.anchors as Array).size():
+		if i in m.spent:
+			continue
+		var cost := absf(me.signed_angle_to(Ground._flat(m.anchors[i].global_position)-c,UP))
+		if i in m.get("loose",[]):
+			cost -= float(cfg().way.loose_first)
+		if i == int(m.get("clue_slot",-1)):
+			cost -= 0.12   # (the light does not jump between two of them)
+		if cost < best:
+			best = cost
+			slot = i
+	m.clue_slot = slot
+	return slot
+
+
+static func root_at(a: Creature, slot: int) -> Vector3:
+	var p: Vector3 = a.memory.anchors[slot].global_position
+	var up := float(cfg().loose_m) if slot in a.memory.get("loose",[]) else 0.0
+	return p+Ground._flat(Vector3(a.memory.crown)-p).normalized()*0.5+UP*(0.12+up*0.8)
+
+
+## The tree's next step, from its own state (boss_clue.gd). The strip, its glyph, the ring, the thread and the tree's own glow
+## read this and nothing else.
+static func next(a: Creature) -> Dictionary:
+	var m := a.memory
+	var d = a.director
+	var Clue = d.Clue
+	var need: Array = cfg().roots
+	var roots := int(need[mini(int(m.heart_hits),need.size()-1)]) if on(a) else 1
+	var out := {}
+	var pod = m.get("pod")
+	if is_instance_valid(pod) and pod.blocking:
+		out = Clue.row("vines","Go around the vines or burn them with a Fire Bolt.","fire",pod.focus())
+	elif m.stage == 0:
+		var slot := root_next(a)
+		if slot < 0:
+			return {}
+		var school: String = Clue.known(d,["telekinesis","levitation","air"])
+		out = Clue.row("root","Tear out a glowing root.",school if school != "" else "earth",root_at(a,slot),{"any":true,"slot":slot,"wide":0.5})
+		if school == "air":
+			out.bolt = false
+	elif m.stage == 1:
+		var frozen: bool = a.age < float(m.frost_until)
+		out = Clue.row("jar","Earth Bolt: shatter the glass.","earth",a.part_target("glass_pot"),
+			{"any":true,"until":float(m.thirst_until),"span":float(m.thirst_until)-float(m.thirst_from),"wide":0.8,"out":0.75,"open":true,"frozen":frozen})
+	elif crowned(a):
+		out = Clue.row("crown","Burn the thorns off the heart.","fire",a.part_target("heart"),
+			{"any":true,"until":float(m.regrow_until),"span":float(m.regrow_until)-float(m.crown_at),"wide":0.75,"out":0.85})
+	else:
+		out = Clue.row("heart","Strike the open heart with any spell!","earth",a.part_target("heart"),
+			{"any":true,"until":float(m.regrow_until),"span":float(m.regrow_until)-float(m.bare_from),"wide":0.6,"out":0.6,"open":true})
+	if out.id in ["root","jar","crown","heart"]:
+		out.via = way(a,d.player(),out.at,out.id == "root")
+		if not (out.via as Array).is_empty():
+			out.stand = out.via.back()
+			if out.id != "root":
+				out.say = "Go round the tree: its heart hangs behind it."
+				out.id += "_behind"
+	out.done = [int(m.heart_hits),(m.spent as Array).size(),int(m.lifted) >= 0,(m.get("loose",[]) as Array).size(),thin(a),
+		int(m.stage),not crowned(a),int(m.get("crown_worn",0)),a.age < float(m.frost_until),not is_instance_valid(pod)]
+	out.parts = [int(m.get("torn",0)) if m.stage == 0 else roots,roots]
+	return out
+
+
+## What glows on the tree is what can be struck now: the living roots while it drinks, the glass while it thirsts, the heart
+## while it is open. Everything else is dark. (The jar and the heart themselves: CreatureVisual reads memory.lit.)
+static func light(a: Creature) -> void:
+	var m := a.memory
+	m.lit = "roots" if m.stage == 0 else "glass_pot" if m.stage == 1 else "" if crowned(a) else "heart"
+	if a.director.yard.headless:
+		return
+	for i in (m.anchors as Array).size():
+		if i in m.spent:
+			continue
+		var on_ := 1.0 if m.stage == 0 else 0.0
+		for row: Array in m.anchors[i].get_meta("veins",[]):
+			# Its sap runs inward, to the trunk: what glows is what it drinks through.
+			row[0].emission_energy_multiplier = on_*float(row[1])*(0.35+1.15*maxf(0.0,sin(a.age*5.0-float(row[2])*2.2)))
 
 
 # ------------------------------------------------------------------------------------------------------- what he keeps
@@ -104,6 +246,12 @@ static func clear(a: Creature) -> void:
 static func outlasted(a: Creature) -> void:
 	if on(a):
 		a.memory.dry = mini(int(a.memory.get("dry",0))+1,int(Ground.cfg("pot_heart").dry_most))
+
+
+## How long it thirsts: longest the first time.
+static func thirst(a: Creature, plain: float) -> float:
+	var row: Array = cfg().thirst_s
+	return float(row[mini(int(a.memory.heart_hits),row.size()-1)]) if on(a) else plain
 
 
 static func drier(a: Creature) -> float:
@@ -119,6 +267,12 @@ static func regrown(a: Creature) -> void:
 		return
 	var m := a.memory
 	m.thin = true
+	_seams(a)
+
+
+## Amber cracks all over the glass: the next blow, or the next thirst, breaks it.
+static func _seams(a: Creature) -> void:
+	var m := a.memory
 	if a.director.yard.headless:
 		return
 	if not is_instance_valid(m.get("seams")):
@@ -146,6 +300,7 @@ static func regrown(a: Creature) -> void:
 static func struck(a: Creature) -> void:
 	a.memory.thin = false
 	a.memory.crown_down = false
+	a.memory.crown_worn = 0
 	a.memory.dry = 0
 	if is_instance_valid(a.memory.get("seams")):
 		a.memory.seams.visible = false
@@ -179,21 +334,24 @@ static func bared(a: Creature) -> void:
 	paint(a)
 
 
-## A spell reaches the crowned heart. Returns whether the thorns took it.
+## A spell reaches the crowned heart. Returns whether the thorns took it: fire opens them, anything else tears half of them off.
 static func shields(a: Creature, school: String, payload: String, at: Vector3) -> bool:
 	var m := a.memory
 	if not crowned(a):
-		return a.age < float(m.get("burnt_at",-INF))+float(cfg().burn_s)
-	if burns(school,payload):
+		return false
+	m.crown_worn = int(m.get("crown_worn",0))+1
+	if burns(school,payload) or int(m.crown_worn) > 1:
 		m.crowned = false
 		m.crown_down = true
 		m.burnt_at = a.age
-		m.regrow_until = maxf(float(m.regrow_until),a.age+float(cfg().bare_s))
+		m.bare_from = a.age
+		m.regrow_until = a.age+maxf(float(m.regrow_until)-a.age,float(cfg().bare_s))
 		a.director.flash(at,EMBER,1.4)
-		a.director.cue(a,"hit")
 		Life.of(a).lash((a.pos()-a.director.player()).slide(UP),1.0)
 	else:
-		a.director.flash(at,TIP,0.5)
+		a.director.flash(at,EMBER,0.6)
+		_crack(a,"world.wood_hit")
+	a.director.cue(a,"hit")
 	return true
 
 
@@ -203,19 +361,8 @@ static func step(a: Creature) -> void:
 		return
 	if int(m.beat) > 0:
 		m.heart_goal = int(cfg().goal)
-	if int(m.heart_hits) == 1 and not m.get("grown",false) and a.age > float(m.reel_until):
-		m.grown = true
-		m.hedges = []
-		grow(a)
-	elif int(m.heart_hits) > 1 and not m.get("hedges",[]).is_empty():
-		clear(a)
 	if m.stage != 2:
 		m.crowned = false
-	if m.stage != 0 and not m.get("loose",[]).is_empty():
-		for slot: int in m.loose:
-			if slot != int(m.lifted):
-				a.director.Boss.Green._set_lift(m.anchors[slot],0.0)
-		m.loose = []
 	for slot: int in m.get("loose",[]):
 		a.director.Boss.Green._set_lift(m.anchors[slot],float(cfg().loose_m)+0.05*sin(a.age*31.0+slot))
 	if is_instance_valid(m.get("thorns")):
@@ -233,6 +380,8 @@ static func paint(a: Creature) -> void:
 	m.thorns.visible = true
 	var out := []
 	for i in 9:
+		if i%2 == 1 and int(m.get("crown_worn",0)) == 1 and crowned(a):
+			continue   # (one blow of another school has torn these off)
 		var turn := TAU*i/9.0
 		for j in 9:
 			var u := j/8.0
@@ -253,9 +402,6 @@ static func paint(a: Creature) -> void:
 
 
 static func cleanup(a: Creature) -> void:
-	for node in a.memory.get("hedges",[]):
-		if is_instance_valid(node):
-			node.queue_free()
 	for id: String in ["thorns","seams"]:
 		if is_instance_valid(a.memory.get(id)):
 			a.memory[id].queue_free()

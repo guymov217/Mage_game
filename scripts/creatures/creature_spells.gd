@@ -550,10 +550,14 @@ func _pool(area: Area3D, spec: SpellSpec, p: Vector3, serial := 0, velocity := V
 		director.mystery.hit(area.get_meta("lesson_target"), spec)
 		return
 	if area.has_meta("root_owner") and spec != null:
+		var had: Array = director.clue.before()
 		director.Boss.root_hit(area, spec, p, serial)
+		director.clue.judge(had, p, serial)
 		return
 	if area.has_meta("spell_mark") and spec != null:
+		var had: Array = director.clue.before()
 		(area.get_meta("spell_mark") as Callable).call(spec, p)   # (a thing of a boss's own, that any of his spells may meet)
+		director.clue.judge(had, p, serial)
 		return
 	if area.has_meta("pool_owner") and spec != null:
 		var whale = area.get_meta("pool_owner")

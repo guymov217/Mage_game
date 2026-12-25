@@ -8,6 +8,7 @@ var late := []             # the learner: how late he sees an attack the first t
 var _met := {}
 var sure := 1.0            # how often he thinks of the dash in time
 var dice := RandomNumberGenerator.new()
+var naive := false         # he knows nothing of the trick (living_bosses.gd PLAYER=naive)
 const REACT := 0.3          # how long after a danger opens before he acts on it
 const WAYS := 16
 const EDGE := 9.4           # he keeps this far inside the arena
@@ -39,6 +40,9 @@ func begin(h, director: CreatureDirector, moving: bool) -> void:
 	boss = d.active[0]
 	# (every fight has a clock of its own: nothing of the last one's may reach into it)
 	_dash_at = -INF
+	_lead_till = -INF
+	_spot_till = -INF
+	guesses = {}
 	_way_seen = -1.0
 	_blocked_till = -INF
 	_was_at = 0.0
@@ -336,7 +340,68 @@ func _keep_off() -> float:
 # ------------------------------------------------------------------------------------------------------ boss by boss
 
 ## Where a sensible man stands now.
+# ---------------------------------------------------------------------------------------------------- he who does not know
+# He aims at the brightest thing he sees, and that is the ring of light if there is one, else at its body. He throws whatever
+# spell comes to his mind. He goes where a thread of light leads, and otherwise wanders round it when nothing helps.
+var _lead := Vector3.INF
+var _lead_till := -INF
+var _spot := Vector3.INF
+var _spot_till := -INF
+var guesses := {}
+
+
+func _ring_seen() -> bool:
+	var at: Vector3 = d.clue.focus()
+	if not at.is_finite() or d.clue.step.get("shut",false):
+		return false
+	var cam := d.yard.magister
+	if cam.is_position_behind(at) or not get_rect().has_point(cam.unproject_position(at)):
+		return false
+	var hit: Dictionary = d.projectiles.raycast(d.hand(),at)
+	return hit.is_empty() or (hit.position as Vector3).distance_to(at) < 0.8
+
+
+func get_rect() -> Rect2:
+	return host.get_viewport().get_visible_rect()
+
+
+func _led() -> Vector3:
+	var p := Ground._flat(d.player())
+	if not d.clue.thread.is_empty() and d.clock-_lead_till > -5.0:
+		_lead = d.clue.thread.to
+		_lead_till = d.clock+7.0
+	var foe := Ground._flat(boss.pos())
+	if d.clock < _lead_till and not _ring_seen():
+		# To the side of it from which its end can be seen.
+		var to := Ground._flat(_lead)
+		var out := (to-foe).normalized() if to.distance_to(foe) > 0.4 else (p-foe).normalized()
+		return foe+out*maxf(to.distance_to(foe)+2.4,5.2)
+	if d.clock > _spot_till:
+		_spot_till = d.clock+dice.randf_range(4.0,8.0)
+		var way := (p-foe).normalized().rotated(Vector3.UP,dice.randf_range(-1.2,1.2) if d.clue.stuck > 8.0 else dice.randf_range(-0.3,0.3))
+		_spot = foe+way*dice.randf_range(5.0,7.0)
+	return _spot
+
+
+func _guess() -> Dictionary:
+	var can := []
+	for row: Dictionary in CreatureDirector.encounters():   # (the schools that the rooms up to this one have shown him)
+		for school: String in row.get("hints",[]):
+			if not school in can and not school in ["life","time"]:   # (a cure, a wait: nobody throws those)
+				can.append(school)
+		if row.id == boss.cid:
+			break
+	var with: String = can[dice.randi()%can.size()]
+	guesses[with] = int(guesses.get(with,0))+1
+	return {"school":with,"size":0.25,"delay":dice.randf_range(0.2,0.8),"mana":20.0,"aim":func() -> Vector3:
+		if not is_instance_valid(boss) or not boss.alive:
+			return Vector3.INF
+		return d.clue.focus() if _ring_seen() else boss.pos()}
+
+
 func _post() -> Vector3:
+	if naive:
+		return _led()
 	match boss.cid:
 		"mana_leech":
 			return _dry()
@@ -537,16 +602,11 @@ func _round_the_tree() -> Vector3:
 	var m := boss.memory
 	var c := Vector3(m.crown.x,0,m.crown.z)
 	if m.stage == 0:
-		# In front of the nearest root that still drinks, by the way round the tree.
+		# In front of the root that the light shows, by the way round the tree.
 		var from := (d.player()-c).slide(Vector3.UP).normalized()
-		var turn := INF
-		for root: Area3D in m.anchors:
-			if int(root.get_meta("slot")) in m.spent or not m.get("loose",[]).is_empty() and not int(root.get_meta("slot")) in m.loose:
-				continue
-			var a := from.signed_angle_to((root.global_position-c).slide(Vector3.UP).normalized(),Vector3.UP)
-			if absf(a) < absf(turn):
-				turn = a
-		return c+from.rotated(Vector3.UP,0.0 if absf(turn) < 0.35 or not is_finite(turn) else signf(turn)*minf(absf(turn),0.6))*6.4
+		var at: Vector3 = d.clue.focus()
+		var turn := from.signed_angle_to((at-c).slide(Vector3.UP).normalized(),Vector3.UP) if at.is_finite() else 0.0
+		return c+from.rotated(Vector3.UP,0.0 if absf(turn) < 0.35 else signf(turn)*minf(absf(turn),0.6))*6.4
 	# On the side where the jar hangs, by the shorter way round.
 	var jar := (boss.part_target("glass_pot")-c).slide(Vector3.UP).normalized()
 	var me := (d.player()-c).slide(Vector3.UP)
@@ -559,8 +619,10 @@ func _round_the_tree() -> Vector3:
 ## A spell is sent when its mark can be seen, not into whatever stands between.
 var _sees := Callable()
 func plan(director: CreatureDirector) -> Dictionary:
-	var out := _plan(director)
 	_sees = Callable()
+	if naive:
+		return _guess() if boss != null and is_instance_valid(boss) and boss.alive else {}
+	var out := _plan(director)
 	if out.has("aim") and out.has("school"):
 		var aim: Callable = out.aim
 		_sees = func() -> bool:
@@ -587,25 +649,12 @@ func _plan(_d: CreatureDirector) -> Dictionary:
 			if m.stage == 0:
 				if boss.age < float(m.reel_until):
 					return {"wait":0.05}
-				var tip := func() -> Vector3:
-					var best := INF
-					var at := Vector3.INF
-					for root: Area3D in m.anchors:
-						if int(root.get_meta("slot")) in m.spent or not m.get("loose",[]).is_empty() and not int(root.get_meta("slot")) in m.loose:
-							continue
-						var gap := root.global_position.distance_to(d.player())
-						if d.projectiles.raycast(d.hand(),root.global_position+root.global_position.direction_to(m.crown)*0.5).get("collider") not in [root,null]:
-							gap += 20.0
-						if gap < best:
-							best = gap
-							at = root.global_position+root.global_position.direction_to(m.crown)*0.5
-					return at
+				# (the nearest one that still drinks: what the light shows him)
+				var tip := func() -> Vector3: return d.clue.focus() if is_instance_valid(boss) and boss.memory.stage == 0 else Vector3.INF
 				if not m.get("loose",[]).is_empty():
 					return {"school":"earth","aim":tip,"delay":0.1,"size":0.25,"mana":18.0}
 				return {"school":"telekinesis","aim":tip,"delay":0.2,"size":0.25,"mana":56.0}
 			var part := "glass_pot" if m.stage == 1 else "heart"
-			if m.stage == 2 and not d.Boss.Green.Acts.crowned(boss) and boss.age < float(m.get("burnt_at",-INF))+0.6:
-				return {"wait":0.03}
 			var c0 := Vector3(m.crown.x,0,m.crown.z)
 			if absf((d.player()-c0).slide(Vector3.UP).signed_angle_to((boss.part_target("glass_pot")-c0).slide(Vector3.UP),Vector3.UP)) > 1.0:
 				return {"wait":0.03}

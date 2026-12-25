@@ -11,6 +11,7 @@ var _font: Font
 var _text := {}
 var _glyphs := {}
 const AtlasCoach := preload("res://scripts/creatures/atlas_coach.gd")
+const Clue := preload("res://scripts/creatures/boss_clue.gd")
 var _snake_coach: AtlasCoach
 var _lesson := {}
 var _beat := 0.0
@@ -1176,7 +1177,8 @@ static func altitude_tip(school: String) -> String:
 static func storm_plan(a: Creature, pending: SpellSpec = null) -> Dictionary:
 	var m := a.memory
 	var open: bool = m.hungry and a.age >= m.recover_until
-	if pending != null:
+	var Storm := preload("res://scripts/creatures/storm_boss.gd")
+	if pending != null and Storm.Acts.act(a) == Storm.Acts.EYE and not (open and Storm.Acts.on(a)):
 		# Ice never feeds the storm. A primed ordinary spell will feed it
 		# even at zero sparks. Steam is only safe during an opening.
 		if "ice" in [pending.subject,pending.payload]:
@@ -1185,11 +1187,7 @@ static func storm_plan(a: Creature, pending: SpellSpec = null) -> Dictionary:
 			return {"goal":altitude_tip(pending.subject),"school":pending.subject,"bolt":true}
 		if not open or not ("fire" in [pending.subject,pending.payload] and "water" in [pending.subject,pending.payload]):
 			return {"goal":Loc.t("Aim away from the cloud. This spell feeds it."),"discharge":true}
-	if open:
-		return {"goal":Loc.t("Aim a Fire and Water Bolt at the open eye."),"school":"fire","payload":"water","combo":true,"bolt":true}
-	if m.charges > 0 and a.age >= m.recover_until:
-		return {"goal":Loc.t("Fire an Ice Bolt to remove one charge."),"school":"ice","bolt":true}
-	return {"goal":Loc.t("Wait for the eye to open. Dodge the storm."),"release":true}
+	return Clue.shown(Storm.Acts.next(a))
 
 
 func _story_bell() -> Creature:
@@ -1206,6 +1204,12 @@ func _riddle() -> bool:
 func _guide() -> Dictionary:
 	if d.mystery and not _combat_first():
 		return d.mystery.lesson()
+	# What the fight's own state says comes next (boss_clue.gd). Nothing below may say it a second time.
+	if _storm():   # (a charged spell he holds may be one that feeds it)
+		return storm_plan(_storm(),d.caster.charge.ev.spec if d.yard.caster.charged() else null)
+	var told: Dictionary = d.clue.plan()
+	if not told.is_empty():
+		return told
 	if d.visitors:
 		return {"goal":Loc.t(d.visitors.hud_hint()), "school":"water" if d.visitors.actors[0].hp > 0 else "air","bolt":true}
 	if _lecturer():
@@ -1228,25 +1232,11 @@ func _guide() -> Dictionary:
 		if a.memory.stage == 1 or a.memory.burn_until > a.age:
 			return {"goal":Loc.t("Strike the gold cover with an Earth Bolt."),"school":"earth","bolt":true}
 		return {"goal":Loc.t("Burn the red bookmark with a Fire Bolt."),"school":"fire","bolt":true}
-	if _storm():
-		var pending: SpellSpec = d.caster.charge.ev.spec if d.yard.caster.charged() else null
-		return storm_plan(_storm(), pending)
 	if _mirror():
 		var a := _mirror()
 		if a.age<float(a.memory.get("facet_frost_until",-1.0)) or a.memory.get("cracked",false):
 			return {"goal":Loc.t("Break the mirror with an Earth Bolt."),"school":"earth","bolt":true}
 		return {"goal":Loc.t("Frost a mirror with Ice to stop reflections."),"school":"ice","bolt":true}
-	if _boss():
-		var pod = _boss().memory.get("pod")
-		if is_instance_valid(pod):
-			if pod.airborne:
-				return {"goal":Loc.t("Hit the seed with a Bolt before it sprouts!"),"school":"fire","bolt":true}
-			if pod.blocking:
-				return {"goal":Loc.t("Go around the vines or burn them with a Fire Bolt."),"school":"fire","bolt":true}
-		match _boss().memory.stage:
-			0: return {"goal":Loc.t("Step close. Use Air Burst on a glowing root."),"school":"air","bolt":false}
-			1: return {"goal":Loc.t("Earth Bolt: shatter the glass."),"school":"earth","bolt":true}
-			2: return {"goal":word("Glass shattered. Strike the exposed heart!"),"school":"fire","bolt":true}
 	match d.encounters()[d.room].id:
 		"living_bell":
 			if not d.active.is_empty() and d.active[0].age < float(d.active[0].memory.get("clapper_frozen_until",-1.0)):
@@ -1507,6 +1497,8 @@ func _focus() -> Vector3:
 	if d.active.is_empty():
 		return Vector3.INF
 	var a: Creature = d.active[0]
+	if d.clue.focus().is_finite():
+		return d.clue.focus()
 	if a.cid=="living_bell":
 		return a.brain.call("striker") if a.brain and a.brain.has_method("striker") else a.part_target("clapper")
 	if _double():
@@ -1531,17 +1523,6 @@ func _focus() -> Vector3:
 		return _storm().pos()
 	if _mirror():
 		return _mirror().pos()
-	if _boss():
-		var m := a.memory
-		if m.has("pod") and (m.pod.airborne or m.pod.blocking):
-			return m.pod.focus()
-		if m.stage!=0:
-			return a.part_target("heart")
-		var best := Vector3.INF
-		for anchor: Node3D in m.anchors:
-			if not best.is_finite() or anchor.global_position.distance_to(d.player()) < best.distance_to(d.player()):
-				best = anchor.global_position
-		return best
 	return a.pos()
 
 

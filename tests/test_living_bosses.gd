@@ -193,6 +193,11 @@ func test_pot_heart() -> void:
 	var m := a.memory
 	var Green := d.Boss.Green
 	Green._lift(a,0)
+	t.check(m.stage == 1 and not is_finite(float(m.guard_at)),"a root is out, and the first time it turns nothing away")
+	m.stage = 0
+	m.heart_hits = 1   # (from the first blow on its heart on it hides it)
+	m.torn = 1
+	Green._lift(a,0)
 	t.eq(m.stage,1,"a root is out")
 	a.next_attack = a.age+99.0
 	m.beat_at = a.age+99.0

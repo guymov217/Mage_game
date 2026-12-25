@@ -80,10 +80,22 @@ static func _jam(a: Creature) -> void:
 	m.root_until = 0.0
 	m.seen = -1.0
 	m.burn_until = 0.0
+	m.half = false
 	m.jam_until = a.age + float(_cfg.mechanic.jam_s)
 	_ribbon_visible(a,false)
 	a.director.flash(ribbon(a),GOLD,0.74)
 	a.director.cue(a,"weakness")
+
+
+## Any other spell on the ribbon only pulls at it; the second one tears it out.
+static func _tug(a: Creature) -> void:
+	if a.memory.get("half",false):
+		a.memory.half = false
+		_jam(a)
+		return
+	a.memory.half = true
+	a.director.flash(ribbon(a),RED,0.4)
+	a.director.cue(a,"hit")
 
 
 ## The hall is its open book. It turns the page he stands on: that half of the floor is thrown over, and he has to cross the
@@ -250,6 +262,8 @@ static func hit(a: Creature, school: String, form: String, power: float, at: Vec
 			m.seen = -1.0
 			m.shut = false
 			d.flash(ribbon(a),RED,0.52)
+		elif touches and Acts.on(a) and a.age >= m.guard_until and not m.shut:
+			_tug(a)
 		return
 	if part not in BINDINGS or (not m.wear and a.age >= m.jam_until):
 		return
@@ -261,7 +275,11 @@ static func hit(a: Creature, school: String, form: String, power: float, at: Vec
 	if ev != null and ev.spec != null:
 		force = ev.spec.speed_mps * ev.spec.mass_kg
 	if not stone and force < float(_cfg.mechanic.solving_hit_J):
-		return
+		if not Acts.on(a) or not m.get("half",false):
+			m.half = Acts.on(a)   # (a lighter blow splits the leather: the second one is through)
+			d.flash(at,GOLD,0.5)
+			return
+	m.half = false
 	m.hits = mini(m.goal,int(m.hits)+(2 if stone and m.hard and not Acts.on(a) else 1))
 	m.hit_at = a.age
 	m.last_hit = at

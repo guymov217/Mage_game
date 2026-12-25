@@ -5,6 +5,8 @@ extends "res://tests/campaign_hand.gd"
 ##             moves: the same hand on a body that walks and dashes, with a man's reaction time
 ##             learns: he knows the fight, but sees each kind of danger LATE s after it opens (first, second, later meetings), forgets one dash in four, takes a breath
 ##             between two spells and sends a MISS share of them wide (SEED rolls his dice)
+##             naive: he does not know the trick. He aims at the brightest thing (the ring of light) or the body, with whatever
+##             spell comes to his mind, follows a thread of light, and steps out of what he sees coming
 ##             idle: he neither draws nor steps (what the boss does by itself)
 ##   SECONDS   when to give up, default 100
 ##   PLAIN     1: an ordinary fight without its course (docs/bestiary/living_fights.md), to compare
@@ -78,10 +80,11 @@ func play(id: String, how: String, limit: float) -> Dictionary:
 	stopped = false
 	_seen = {"t":0.0,"idle":0.0,"worst":0.0,"gap":0.0,"moves":0,"was":"","walked":0.0,"stood":0.0,"stood_worst":0.0,
 		"stood_now":0.0,"news":0.0,"quiet":0.0,"stage":0,"stages":[],"whole":1.0,"cuts":[],"open":0,"at":d.player(),"boss_at":Vector3.ZERO,"kinds":{},"why":{},"limit":limit}
-	var walks: bool = how in ["moves","learns"]
+	var walks: bool = how in ["moves","learns","naive"]
 	legs.dice.seed = hash([id,luck])
-	legs.late = LATE if how=="learns" else []
-	legs.sure = 0.75 if how=="learns" else 1.0
+	legs.naive = how=="naive"
+	legs.late = LATE if how in ["learns","naive"] else []
+	legs.sure = 0.75 if how in ["learns","naive"] else 1.0
 	legs.begin(self,d,walks)
 	eyes.begin(self,d)
 	await read_opening(d)
@@ -112,7 +115,7 @@ func play(id: String, how: String, limit: float) -> Dictionary:
 			plan = {"wait":0.08}
 		if plan.has("error"):
 			break
-		if how=="learns" and plan.has("aim") and plan.has("school"):
+		if how in ["learns","naive"] and plan.has("aim") and plan.has("school"):
 			plan.delay = float(plan.get("delay",0.42))+legs.dice.randf_range(0.2,0.9)
 			if legs.dice.randf() < MISS:
 				s_wide += 1
@@ -128,7 +131,7 @@ func play(id: String, how: String, limit: float) -> Dictionary:
 		"idle":"%d%%" % roundi(100.0*s.idle/maxf(s.t,0.1)),"idle_longest":snappedf(s.worst,0.1),
 		"moves_per_10s":snappedf(10.0*s.moves/maxf(s.t,0.1),0.1),"kinds":s.kinds,"why":s.why,
 		"walk_per_10s":snappedf(10.0*s.walked/maxf(s.t,0.1),0.1),"stood":"%d%%" % roundi(100.0*s.stood/maxf(s.t,0.1)),
-		"stood_longest":snappedf(s.stood_worst,0.1),"dashes":legs.dashes,"no_way":legs.no_way,"lumps":Legs.Ground.of(d.active[0]).lumps.fetched if not d.active.is_empty() and is_instance_valid(Legs.Ground.of(d.active[0]).lumps) else -1,"worst_need":snappedf(legs.worst_need,0.01)}
+		"stood_longest":snappedf(s.stood_worst,0.1),"dashes":legs.dashes,"no_way":legs.no_way,"lumps":Legs.Ground.of(d.active[0]).lumps.fetched if not d.active.is_empty() and is_instance_valid(Legs.Ground.of(d.active[0]).lumps) else -1,"worst_need":snappedf(legs.worst_need,0.01),"threads":d.clue.threads,"refused":d.clue.refusals,"guesses":legs.guesses}
 	print("LIVING ",JSON.stringify(out)," frame ",Engine.get_process_frames())
 	if env("FILM","") != "" and d.finished:
 		await get_tree().create_timer(float(env("AFTER","6")),true,false,true).timeout
@@ -220,6 +223,11 @@ func _watch(d: CreatureDirector) -> void:
 		if env("TRACE","") != "" and Engine.get_physics_frames()%120 == 0:
 			for c: Creature in d.active:
 				print("BODY ",snappedf(d.clock,0.1)," part ",d.course.part if d.course else -1," ",c.name," ",c.model_id," ",c.pos().snappedf(0.1)," left ",c.visual.cell_count()," mode ",c.memory.get("mode","")," ",c.memory.get("state","")," tele ",snappedf(c.telegraph,0.1)," does ",attack(c)," stagger ",snappedf(c.stagger,0.1))
+		var told := "%s %s refused %d" % [d.clue.step.get("id",""),d.clue.step.get("done",[]),d.clue.refusals]
+		if told != s.get("told",""):
+			s.told = told
+			if env("TRACE","") != "":
+				print("CLUE ",snappedf(d.clock,0.1)," ",told," ",d.active[0].last_part)
 		var a: Creature = d.active[0]
 		var what := attack(a)
 		var life = a.memory.get("life")

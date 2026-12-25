@@ -24,6 +24,9 @@ const MOVES := {"spout":"ink_spout","rim":"breach_strike","flop":"belly_flop","r
 static var _cfg := {}
 
 
+const HARD := ["earth","ice","fire","arcane","blades"]   # what goes through its blubber in one blow
+
+
 static func _read(row: Dictionary) -> Dictionary:
 	var out := {}
 	for key in row:
@@ -354,8 +357,12 @@ static func hit(a: Creature, school: String, payload: String, at: Vector3) -> vo
 	if not m.exhausted and is_finite(a.next_attack) and not dazed(a) and m.daze_at <= 0.0:
 		a.director.flash(at,INK,0.5)   # (its blubber closes over the blow: it has to be helpless first)
 		return
-	if not m.exhausted and school not in ["earth","ice","fire","arcane","blades"] and payload not in ["earth","ice","fire","arcane","blades"]:
+	if not m.exhausted and not HARD.any(func(s: String) -> bool: return s in elements) and not m.get("half",false):
+		m.half = true   # (what does not bruise it needs a second blow)
+		a.director.flash(at,GOLD,0.6)
+		a.director.cue(a,"hit")
 		return
+	m.half = false
 	m.scored = not m.exhausted
 	m.hits += 1
 	m.last_hit_at = a.age

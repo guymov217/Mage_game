@@ -57,6 +57,10 @@ static func press(a: Creature, phase: int, open := false, skip := [], base := Ve
 	if id == "":
 		return ""
 	var row: Dictionary = cfg[id]
+	var slow: Array = cfg.get("tell_k",[])
+	if not slow.is_empty():
+		row = row.duplicate()
+		row.tell = float(row.tell)*float(slow[clampi(phase,0,slow.size()-1)])
 	if live != "" and String(row.shape) == "arm":
 		return ""
 	var last := strike(a,row,base)

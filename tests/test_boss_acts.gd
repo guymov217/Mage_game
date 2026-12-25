@@ -402,12 +402,15 @@ func test_pot_heart() -> void:
 	t.eq(m.heart_goal,int(Acts.cfg().goal),"three times")
 	for part in 3:
 		var one: int = range((m.anchors as Array).size()).filter(func(i: int) -> bool: return not i in m.spent)[0]
-		root.call(one,"earth")
-		t.eq(m.stage,0,"a stone does not tear a root out of the floor")
-		root.call(one,"telekinesis")
+		if not one in m.get("loose",[]):
+			root.call(one,"earth")
+			t.check(m.stage == 0 and one in m.loose,"a stone does not tear a root out at once: it loosens it")
+			root.call(one,"earth")   # (and the second one does)
+		else:
+			root.call(one,"earth")
 		if int((Acts.cfg().roots as Array)[part]) > 1:
 			t.eq(m.stage,0,"it drinks on through another")
-			t.check(m.loose.size() in [1,int(Acts.cfg().loosened)],"which it has torn half out itself (%d)" % m.loose.size())
+			t.check(m.loose.size() in range(1,int(Acts.cfg().loosened)+2),"which it has torn half out itself (%d)" % m.loose.size())
 			for slot: int in m.loose:
 				t.check(not slot in m.spent,"and that is still alive")
 			await _steps(0.1)
@@ -419,25 +422,14 @@ func test_pot_heart() -> void:
 		if part == 2:
 			t.check(Acts.crowned(a),"the thorns close")
 			body.call("heart","earth")
-			t.eq(m.heart_hits,2,"a stone does not reach it")
+			t.check(Acts.crowned(a) and m.heart_hits == 2 and m.crown_worn == 1,"a stone does not reach it, but breaks half of them off")
 			body.call("heart","fire")
 			t.check(not Acts.crowned(a) and m.heart_hits == 2,"fire opens them, and is spent on it")
-			await _steps(float(Acts.cfg().burn_s)+0.1)
-			_hold(a)
 		body.call("heart","earth")
 		if part < 2:
 			t.eq(m.heart_hits,part+1,"the heart is hit")
 			await _steps(float(m.reel_until)-a.age+0.2)
 			_hold(a)
-		if part == 0:
-			t.eq(m.hedges.size(),int(Acts.cfg().hedges),"hedges grow")
-			for h: Dictionary in Ground.of(a).list:
-				if h.name == "thorn_hedge":
-					t.check(not Ground.inside(h,d.player(),0.5),"none where he stands")
-			(m.hedges[0].get_meta("spell_mark") as Callable).call(_spec("fire"),m.hedges[0].global_position)
-			t.eq(Ground.of(a).list.filter(func(h: Dictionary) -> bool: return h.name == "thorn_hedge" and h.phase in ["tell","live"]).size(),int(Acts.cfg().hedges)-1,"fire clears one")
-		if part == 1:
-			t.check(m.hedges.is_empty(),"and they go when it is hit again")
 	t.check(m.spent.size() < (m.anchors as Array).size(),"it never runs out of roots before he does")
 	t.check(not a.alive or d.finished,"the third time it breaks")
 	await _close(d)

@@ -95,16 +95,16 @@ static func hit(a: Creature, school: String, payload: String, steam: bool, walle
 	var d = a.director
 	match act(a):
 		EYE:
-			if not steam or walled or not m.hungry:
+			if not m.hungry:
 				return false
-			_burst(a,at)
+			if walled:
+				d.flash(at,d.Boss.Storm.COOL,0.9)   # (the hail takes whatever comes from outside the calm)
+				return true
+			_wound(a,at,steam)
 			return true
 		HEAVY:
 			if m.hungry:
-				if steam or school in c.burst_with or payload in c.burst_with:
-					_burst(a,at)
-				else:
-					_swallow(a,school,at)
+				_wound(a,at,steam or school in c.burst_with or payload in c.burst_with)
 				return true
 			if not school in c.heavy and not payload in c.heavy:
 				return false
@@ -119,9 +119,7 @@ static func hit(a: Creature, school: String, payload: String, steam: bool, walle
 			if m.hungry:
 				if school != String(m.ate) or steam:
 					_burst(a,at)
-				else:
-					d.flash(at,Wizard.school_color(school),0.6)
-				return true
+				return true   # (what it has just eaten through the other one does it no harm)
 			if other == null:
 				return false
 			_swallow(a,school,at)
@@ -135,7 +133,6 @@ static func hit(a: Creature, school: String, payload: String, steam: bool, walle
 				return false
 			if walled:
 				d.flash(at,d.Boss.Storm.COOL,0.9)
-				d.cue(a,"hit")
 				return true
 			for i in (2 if steam else 1):
 				_swallow(a,school if i == 0 else payload,at)
@@ -149,10 +146,22 @@ static func hit(a: Creature, school: String, payload: String, steam: bool, walle
 	return false
 
 
+## A spell in its open eye. What is right for this part bursts it at once, anything else does half of that.
+static func _wound(a: Creature, at: Vector3, right: bool) -> void:
+	if right or a.memory.get("half",false):
+		_burst(a,at)
+		return
+	a.memory.half = true
+	a.director.flash(at,Color.WHITE,0.7)
+	a.director.cue(a,"hit")
+	Life.of(a).lash(at-a.pos()+Vector3.UP,0.8)
+
+
 ## It is struck where it is open. In some parts that has to be done more than once: it spills half of what it holds, and shuts.
 static func _burst(a: Creature, at: Vector3) -> void:
 	var m := a.memory
 	var other := twin(a)
+	m.half = false
 	var n := int(m.get("bursts",0))+1
 	if n >= int((cfg().bursts as Array)[act(a)]):
 		m.bursts = 0
@@ -193,12 +202,63 @@ static func _gape(a: Creature, seconds: float) -> void:
 	a.director.Boss.Storm._clear_charges(m)
 	m.hail.clear()
 	m.hungry = true
+	m.open_at = a.age
 	m.cool_until = a.age+seconds
 	m.cool_cap = m.cool_until
 	Ground.of(a).cancel()
 	a.director.flash(a.pos(),a.director.Boss.Storm.COOL,1.1)
 	a.director.cue(a,"weakness")
 	Life.of(a).lash(Vector3.DOWN,0.9)
+
+
+# ---------------------------------------------------------------------------------------------------------- the next step
+
+## The storm's next step, from its own state (boss_clue.gd).
+static func next(a: Creature) -> Dictionary:
+	var d = a.director
+	var Clue = d.Clue
+	var c := cfg()
+	var part := act(a)
+	var cells: Array = d.Boss.Storm._cells(a)
+	if cells.is_empty():
+		return {}
+	var mark := a
+	for cell: Creature in cells:
+		if cell.memory.hungry and cell.age >= float(cell.memory.recover_until):
+			mark = cell
+	var m := mark.memory
+	var out: Dictionary = Clue.row("shut","Wait for the eye to open. Dodge the storm.","",mark.pos(),{"shut":true})
+	var wide := {"wide":1.0,"out":1.2,"open":true,"until":float(m.cool_until),"span":float(m.cool_until)-float(m.get("open_at",m.cool_until))}
+	if mark.age < float(m.recover_until):
+		pass
+	elif m.hungry:
+		var wall: Dictionary = Ground.of(mark).find("hail_wall")
+		var calm: bool = wall.is_empty() or Ground._flat(d.player()).distance_to(wall.at) <= float(wall.r0)
+		if not calm:
+			out = Clue.row("calm","Step into the calm under its eye.","",(wall.at as Vector3)+UP*0.15,{"walk":true,"stand":wall.at,"wide":float(wall.r0)*0.8,"until":wide.until,"span":wide.span})
+		elif part == LAST:
+			out = Clue.row("gorge","Feed it any spell from inside until it bursts!","earth",mark.pos(),wide.merged({"any":true}))
+		elif part == TWINS:
+			out = Clue.row("twin_open","Strike the open eye, but not with what it has just eaten!","fire" if String(m.ate) != "fire" else "earth",mark.pos(),
+				wide.merged({"any":true,"but":[String(m.ate)]}))
+		elif part == HEAVY:
+			out = Clue.row("sunk","It is too full to fly. Burst it with Fire!","fire",mark.pos(),wide.merged({"any":true}))
+		else:
+			out = Clue.row("eye","Aim a Fire and Water Bolt at the open eye.","fire",mark.pos(),wide.merged({"payload":"water","combo":true,"any":on(a)}))
+	elif part == HEAVY:
+		out = Clue.row("feed","Feed it Earth until it is too heavy to fly.","earth",mark.pos(),{"with":c.heavy,"wide":1.0,"out":1.2})
+	elif part == TWINS and cells.size() > 1:
+		for cell: Creature in cells:
+			if twin(cell).age >= float(twin(cell).memory.recover_until) and cell.age >= float(cell.memory.recover_until):
+				out = Clue.row("twin","Strike one with any spell: the eye of the other opens.","earth",cell.pos(),{"any":true,"wide":1.0,"out":1.2})
+				break
+	var meals := 0
+	for cell: Creature in cells:
+		meals += (cell.memory.get("belly",[]) as Array).size()
+	out.done = [int(m.breaks),int(m.get("bursts",0)),int(m.get("half",false)),cells.any(func(x: Creature) -> bool: return x.memory.hungry),meals]
+	out.parts = [m.get("belly",[]).size(),int(c.need)] if part == HEAVY and not m.hungry else [m.get("belly",[]).size(),int(c.gorge)] if part == LAST \
+		else [int(m.get("bursts",0)),int((c.bursts as Array)[part])]
+	return out
 
 
 # ------------------------------------------------------------------------------------------------------------ how it looks

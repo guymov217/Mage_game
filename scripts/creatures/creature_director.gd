@@ -8,6 +8,7 @@ const Boss = preload("res://scripts/creatures/boss_ai.gd")
 const Spells = preload("res://scripts/creatures/creature_spells.gd")
 const Presentation = preload("res://scripts/creatures/trial_view.gd")
 const Guide = preload("res://scripts/creatures/trial_guide.gd")
+const Clue = preload("res://scripts/creatures/boss_clue.gd")
 const TABLE := "res://data/creatures/encounters.json"
 
 ## Bestiary groups whose `wire(a, difficulty)` gives a creature its framework brain (docs/bestiary/FRAMEWORK.md). Append only.
@@ -46,6 +47,7 @@ var held: Creature
 var squeezing := false
 var _toss := false
 var _view
+var clue                         # BossClue: the one true next step, and everything that shows it (docs/tech/boss_fights.md)
 var guide                        # TrialGuide: who explains, when, and for how long the room waits (docs/tech/campaign_readability.md)
 var _audio
 var _score: OrdanScore
@@ -157,6 +159,8 @@ func _begin(start: Vector3) -> void:
 		add_child(_view)
 	guide = Guide.new(self)
 	add_child(guide)
+	clue = Clue.create(self)
+	add_child(clue)
 	var row: Dictionary = _encounters[room]
 	var key: String = row.id
 	var cfg: Dictionary = _profiles[key]
@@ -412,6 +416,7 @@ func _physics_process(dt: float) -> void:
 			release_grip()
 		if a.alive and is_instance_valid(a.visual):
 			a.visual.animate(a, dt)
+	clue.advance(dt)
 	if challenge and not active.is_empty():
 		if _vault_hunt:
 			_vault_hunt.reserve_floor()
@@ -557,8 +562,10 @@ func impact(a: Creature, school: String, form: String, power: float, at: Vector3
 	a.pending_hit = {}
 	if not a.alive:
 		return
+	var had: Array = clue.before()
 	if course == null or not course.took(a, school, payload, form, at):
 		_ai(a).hit(a, school, form, power, at, direction, payload)
+	clue.judge(had, at, spell_id)
 	if a.alive and a.cid not in ["ink_drops","foldling_crane"] and a.boss and previous != int(a.memory.get("stage", 0)):
 		cue(a, "weakness")   # (its hurt cry is CreatureReact's, once a window: cry)
 	if a.alive and not a.boss and a.visual.cell_count() == 0:
