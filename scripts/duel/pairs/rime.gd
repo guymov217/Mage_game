@@ -20,10 +20,15 @@ func _init(owner: Node3D, body: Fighter, limbs: Array, seconds: float, at: Vecto
 	parts = limbs.filter(func(p): return is_instance_valid(p) and not p.severed and not p.missing)
 	secs = seconds
 	thick = thick_
+	# (Frost takes four fifths of a leg's strength, and a man with both like that goes down at once. Ice round both legs is a mould: it bears him.
+	# What keeps him from walking is the slow its owner lays on him.)
+	var legs := ["L", "R"].map(func(side): return [f.by_name.get("thigh" + side), f.by_name.get("shin" + side)])
+	var bears: bool = not f is Creature and legs.all(func(leg): return leg.any(func(q): return q in parts))
 	for p: VoxelPart in parts:
-		p.frozen_until = maxf(p.frozen_until, VoxelPart.clock() + seconds)
+		if not (bears and legs.any(func(leg): return p in leg)):
+			p.frozen_until = maxf(p.frozen_until, VoxelPart.clock() + seconds)
+			Fire.add_spot(p, "frost", seconds, p.global_position)      # (the spot freezes the limb too, at every tick)
 		ClothLayer.frost(f, p, p.global_position, 1.0)
-		Fire.add_spot(p, "frost", seconds, p.global_position)
 	if f is Creature:
 		_grip_beast(at)
 

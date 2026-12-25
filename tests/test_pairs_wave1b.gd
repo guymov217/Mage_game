@@ -29,6 +29,7 @@ func blow_on(f: Fighter, part: VoxelPart, J := 9.0, id := 78) -> void:
 
 ## It is water first and ice a breath later; he goes down the lane in it, stiff, and what strikes him breaks him out.
 func test_the_water_on_him_sets_and_he_glides_in_it() -> void:
+	Fighter.trace_falls = true
 	var m := await plain()
 	await lane(m, 5.0)
 	var f := m.wizard(1).f
@@ -38,14 +39,19 @@ func test_the_water_on_him_sets_and_he_glides_in_it() -> void:
 		t.check(await until(HZ, func(): return told.has("soaked")) and c.frozen(f) == null, "he is wet first, and not frozen")
 		var from := f.torso.global_position
 		t.check(await until(HZ, func(): return told.has("froze")), "then it sets")
-		t.check(f.by_name["thighR"].frozen_until > VoxelPart.clock(), "his legs are stiff")
-		await Kit.steps(self, roundi(0.75 * HZ))
+		t.check(f.slow_timer > 0.0 and f.slow_factor <= 0.01 and f.by_name["forearmR"].frozen_until > VoxelPart.clock(), "he cannot step, and his arms are stiff")
+		var fell := ""
+		for i in roundi(0.75 * HZ):
+			await get_tree().physics_frame
+			if fell == "" and f.state != "stand":
+				fell = "%s after %.2f s: %s" % [f.state, i / float(HZ), f.fall_stack.slice(0, 3)]
+		t.eq(fell, "", "he stands in it like a figure in glass")
 		t.check((f.torso.global_position - from).slide(UP).length() > 1.2, "and he glides: %.1f m" % (f.torso.global_position - from).slide(UP).length())
 		t.check(told.has("slips"), "the floor under him is slippery")
 		blow_on(f, f.torso)
 		t.check(await until(20, func(): return told.has("cracked")), "a blow breaks the ice off him: %s" % [told.keys()])
 		await Kit.steps(self, 6)
-		t.check(f.by_name["thighR"].frozen_until <= VoxelPart.clock(), "and he is loose")
+		t.check(f.by_name["forearmR"].frozen_until <= VoxelPart.clock() and f.slow_timer <= 0.0, "and he is loose")
 		pairs_of(m).touch("fire", "burn", c.ice.middle(), 6.0, from)
 		t.check(told.has("melted"), "fire melts the floor")
 		await Kit.steps(self, roundi(6.5 * HZ))
@@ -137,6 +143,8 @@ func test_the_crack_runs_on_and_plants_him() -> void:
 		t.check((f.torso.global_position - from).slide(UP).length() < 0.45, "a push of 3 m/s moves him %.2f m" % (f.torso.global_position - from).slide(UP).length())
 		t.check(told.has("twisted"), "it twists him instead")
 		t.check(await until(2 * HZ, func(): return told.has("tore_free")), "then he tears free, clods and all")
+		await Kit.steps(self, HZ / 2)
+		t.eq(f.state, "stand", "and walks off on his feet with them")
 	await Kit.close(self, m)
 
 
