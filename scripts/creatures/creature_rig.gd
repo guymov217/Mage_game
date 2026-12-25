@@ -2,7 +2,8 @@ extends RefCounted
 ## Rig definition is shared by the voxel partitioner and the physics driver.
 const DEFS := "res://data/creatures/joints.json"
 ## Bodies whose bones move them: their joints only give way to a blow, except the parts named here, which still turn on theirs.
-const BENT := {"ink_whale":[],"pot_heart":["glass_pot"],"root_lurker":[],"moth_mother":["moth_"]}
+const BENT := {"ink_whale":[],"pot_heart":["glass_pot"],"root_lurker":[],"moth_mother":["moth_"],
+	"open_tome":["left_","right_"],"forgotten_lecturer":[],"mirror_double":[],"wandering_echo":[]}
 static var _data := {}
 static var _settings := {}
 

@@ -1,0 +1,49 @@
+extends CreatureMotion
+## The Forgotten Lecturer. He floats and never stands still: the robe streams behind him, he turns his head to his pupil and back
+## to the board, mutters into his beard, beats time with the pointer and leafs through his notes. Before a blow he leans back and
+## raises the pointer; the blow brings it down and shakes the slate on its easel.
+func pose(dt: float) -> void:
+	var rear := wind*(1.0-fire)
+	var p := player()
+	var look := soft("look",clampf(atan2(p.x+0.5,maxf(0.6,p.z)),-1.0,1.0),4.0,dt)
+	# Now and then he looks over at the board instead.
+	var board := soft("board",1.0 if sin(t*0.47) > 0.72 and wind < 0.05 else 0.0,3.5,dt)
+	var turned := look*(1.0-board)+0.95*board
+	var h := a.extent.y
+	b.shift[_i("hover")] += Vector3(0.012*h*sin(t*0.8),0.024*h*sin(t*1.9)+0.02*h*rear-0.03*h*fire,0.010*h*sin(t*1.1))
+	_bend("hover",Vector3(0.07*sin(t*1.3)-0.10*rear+0.16*fire,turned*0.22,0.07*sin(t*0.9)))
+	_bend("chest",Vector3(0.06*sin(t*1.9-0.6)-0.16*rear+0.26*fire,turned*0.20,0.05*sin(t*1.1-0.5)))
+	grow("chest",Vector3(1.0+0.02*sin(t*1.9),1.0+0.02*sin(t*1.9),1.0))
+	_bend("head",Vector3(0.10*sin(t*1.7)-0.12*rear+0.22*fire,turned*0.45,0.10*sin(t*0.73)))
+	var talk := maxf(0.0,sin(t*0.61+0.8))*absf(sin(t*6.1))
+	_bend("beard",Vector3(-0.20*talk-0.35*rear+0.06*sin(t*2.1),0,0.08*sin(t*1.5)))
+	_bend("hat",Vector3(0.05*sin(t*1.7-0.8),0.06*sin(t*1.2),0.08*sin(t*1.3-0.6)))
+	_bend("tassel",Vector3(0.30*sin(t*2.4),0,0.28*sin(t*1.9)))
+	# The robe: one wave from the belt to the last tail.
+	var flow := t*2.3
+	for i in 4:
+		var id: String = ["skirt_1","skirt_2","tail_1","tail_2"][i]
+		var k := [0.10,0.16,0.24,0.34][i] as float
+		_bend(id,Vector3(0,k*sin(flow-i*0.95),k*0.85*sin(flow*0.8-i*0.9+0.6)-0.10*rear+0.16*fire*(i+1)*0.4))
+	# His hands.
+	var time := sin(t*2.6)
+	_bend("arm_r1",Vector3(0.10*sin(t*1.3)-0.35*rear+0.55*fire,0,0.16*time*(1.0-wind)+0.55*rear-0.65*fire))
+	_bend("arm_r2",Vector3(-0.25*rear+0.35*fire,0.15*sin(t*1.7),0.20*sin(t*2.6-0.7)*(1.0-wind)+0.35*rear-0.45*fire))
+	_bend("pointer",Vector3(0.14*sin(t*2.6-1.2),0,0.22*sin(t*2.6-1.3)+0.40*rear-0.80*fire))
+	_bend("arm_l1",Vector3(0.12*sin(t*1.2+1.0),0,0.12*sin(t*1.1)-0.18*rear+0.25*fire))
+	_bend("arm_l2",Vector3(0.13*sin(t*1.5),0.12*sin(t*1.2),0.10*sin(t*1.6)))
+	_bend("notes",Vector3(0.10*sin(t*2.2),0.13*sin(t*1.4),0.14*sin(t*1.8)))
+	# The room's things answer him: the slate rocks on its easel, and jumps at a blow; his books slide and hop.
+	var jolt := fire*sin(t*31.0)
+	_bend("easel",Vector3(0.02*sin(t*0.9),0,0.018*sin(t*1.1)+0.03*jolt))
+	_bend("slate",Vector3(0.045*sin(t*1.1)+0.05*jolt,0.035*sin(t*0.7),0.035*sin(t*1.1-0.6)+0.05*jolt))
+	b.shift[_i("books")] += Vector3.UP*h*0.012*(absf(jolt)*2.0+maxf(0.0,sin(t*1.3))*0.5)
+	_bend("books",Vector3(0,0.10*sin(t*0.8),0.05*jolt))
+
+
+func limp() -> void:
+	_bend("head",Vector3(0.45,0,0.2))
+	_bend("chest",Vector3(0.3,0,0))
+	_bend("arm_r1",Vector3(0.1,0,-0.6))
+	_bend("arm_l1",Vector3(0.1,0,0.4))
+	_bend("slate",Vector3(-0.08,0,0.07))

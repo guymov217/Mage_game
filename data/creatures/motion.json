@@ -33,5 +33,37 @@
 		"body_every": 4,
 		"limp_s": 0.8,
 		"loose": {"lantern": 0.12, "foot": 0.2}
+	},
+	"open_tome": {
+		"back": 26.0,
+		"still": 3.8,
+		"most": 0.45,
+		"body_every": 4,
+		"limp_s": 0.8,
+		"loose": {"board_l2": 0.05, "board_r2": 0.05, "page_l2": 0.05, "page_l3": 0.09, "page_r2": 0.05, "page_r3": 0.09, "leaf_l2": 0.12, "leaf_l3": 0.2, "leaf_r2": 0.12, "leaf_r3": 0.2, "mark_1": 0.12, "mark_2": 0.2, "mark_3": 0.3}
+	},
+	"forgotten_lecturer": {
+		"back": 26.0,
+		"still": 4.0,
+		"most": 0.5,
+		"body_every": 4,
+		"limp_s": 0.9,
+		"loose": {"chest": 0.03, "head": 0.06, "beard": 0.12, "hat": 0.1, "tassel": 0.7, "skirt_1": 0.08, "skirt_2": 0.14, "tail_1": 0.24, "tail_2": 0.36, "arm_l1": 0.08, "arm_l2": 0.12, "arm_r1": 0.06, "arm_r2": 0.08}
+	},
+	"mirror_double": {
+		"back": 32.0,
+		"still": 4.6,
+		"most": 0.5,
+		"body_every": 3,
+		"limp_s": 0.6,
+		"loose": {"chest": 0.03, "head": 0.05, "hat_1": 0.1, "hat_2": 0.2, "hat_3": 0.35, "robe_front": 0.14, "robe_back": 0.16, "robe_left": 0.14, "robe_right": 0.14, "arm_l1": 0.06, "arm_l2": 0.08, "arm_r1": 0.03}
+	},
+	"wandering_echo": {
+		"back": 24.0,
+		"still": 3.0,
+		"most": 0.5,
+		"body_every": 4,
+		"limp_s": 0.7,
+		"loose": {"foot_1": 0.1, "foot_2": 0.2, "curl_1": 0.06, "curl_2": 0.1, "curl_3": 0.15, "curl_4": 0.2, "after_1": 0.16, "after_2": 0.26, "again_1": 0.14, "again_2": 0.22}
 	}
 }

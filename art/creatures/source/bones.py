@@ -298,3 +298,106 @@ def _moths():
     r.layer('right wings', wing(1), ['moth_%02d_r' % i for i in range(8)], .1)
     r.layer('moths', lambda a, h, d, p: p.startswith('moth_'), ['moth_%02d' % i for i in range(8)], .1)
     return r
+
+@skeleton('open_tome')
+def _tome():
+    from math import sin, pi
+    # A book that breathes: boards that flex, pages that roll outward in waves, two loose leaves that turn, a tongue of ribbon.
+    def P(x, t, d):
+        s = abs(x) * .36 + 2 * sin(abs(x) * pi / 33)
+        return (x, 22 + .73 * t + .68 * (d + s), 15 - .68 * t + .73 * (d + s))
+    r = Rig('spine', P(0, 24, -11))
+    for s, w in ((-1, 'l'), (1, 'r')):
+        r.chain(['board_%s1' % w, 'board_%s2' % w], 'spine', [P(s * 3, 24, -11), P(s * 22, 24, -11), P(s * 42, 24, -11)])
+        r.chain(['page_%s%d' % (w, i) for i in (1, 2, 3)], 'board_%s1' % w, [P(s * 2, 24, -4), P(s * 14, 24, -4), P(s * 27, 24, -4), P(s * 40, 24, -4)])
+        def leaf(q):
+            u = 1 + q * (3 if s < 0 else 18)
+            return P(s * (u - .8 * sin(q * pi) - 1.2 * q), 24, (15 if s < 0 else 23) * q + 2.2 * sin(q * pi) + 2 * q)
+        r.chain(['leaf_%s%d' % (w, i) for i in (1, 2, 3)], 'spine', [leaf(0), leaf(.33), leaf(.67), leaf(1)])
+    r.chain(['mark_1', 'mark_2', 'mark_3'], 'spine', [(7, 21, 21), (10, 17, 25), (14, 10, 29), (10, 0, 31)])
+    r.bone('sparks', 'spine', P(0, 31, 10), P(0, 31, 10))
+    r.layer('boards', lambda x, y, z, p: False, ['spine', 'board_l1', 'board_l2', 'board_r1', 'board_r2'], 12)
+    for w, n in (('l', 'left'), ('r', 'right')):
+        r.layer(n + ' pages', lambda x, y, z, p, n=n: p == n + '_pages', ['page_%s%d' % (w, i) for i in (1, 2, 3)], 10)
+        r.layer(n + ' leaf', lambda x, y, z, p, n=n: p == n + '_turning_leaf', ['leaf_%s%d' % (w, i) for i in (1, 2, 3)], 6)
+    r.layer('ribbon', lambda x, y, z, p: p == 'bookmark', ['spine', 'mark_1', 'mark_2', 'mark_3'], 6)
+    r.layer('sparks', lambda x, y, z, p: p == 'cast_sparks', ['sparks'], 1)
+    return r
+
+@skeleton('forgotten_lecturer')
+def _lecturer():
+    # The ghost: a robe that trails away into tails, two sleeves, a head with its beard and board. His slate rocks on its easel.
+    r = Rig('stand', (5, 2, -15))
+    r.bone('easel', 'stand', (5, 4, -15), (5, 14, -15))
+    r.bone('slate', 'easel', (5, 15, -14), (5, 65, -14))
+    r.bone('books', 'slate', (27, 16, -7), (27, 28, -7))
+    r.bone('hover', 'stand', (-14, 28, 4), (-14, 30, 4))
+    r.bone('chest', 'hover', (-14, 29, 4), (-14, 47, 4))
+    r.chain(['skirt_1', 'skirt_2', 'tail_1', 'tail_2'], 'hover', [(-14, 29, 4), (-17, 18, 4), (-23, 10, 4), (-33, 6, 4), (-44, 4, 4)])
+    r.bone('head', 'chest', (-13, 46, 4), (-14, 60, 4))
+    r.bone('beard', 'head', (-12, 49, 9), (-10, 37, 16))
+    r.bone('hat', 'head', (-14, 60, 5), (-14, 68, 5))
+    r.bone('tassel', 'hat', (-28, 64, 5), (-29, 50, 5))
+    r.chain(['arm_l1', 'arm_l2'], 'chest', [(-22, 43, 4), (-29, 30, 7), (-20, 29, 16)])
+    r.bone('notes', 'arm_l2', (-20, 28, 15), (-10, 28, 15))
+    r.chain(['arm_r1', 'arm_r2'], 'chest', [(-7, 43, 3), (0, 35, 7), (9, 41, 7)])
+    r.bone('pointer', 'arm_r2', (8, 38, 9), (18, 48, -7))
+    r.layer('robe', lambda x, y, z, p: False, ['hover', 'chest', 'skirt_1', 'skirt_2', 'tail_1', 'tail_2'], 10)
+    r.layer('easel', lambda x, y, z, p: p == 'easel', ['stand', 'easel', 'slate'], 14)
+    r.layer('slate', lambda x, y, z, p: p in ('slate', 'proof'), ['slate'], 1)
+    r.layer('books', lambda x, y, z, p: p == 'desk', ['books'], 1)
+    r.layer('hat', lambda x, y, z, p: p == 'mortarboard' and not (x < -27 and y < 63), ['hat'], 1)
+    r.layer('tassel', lambda x, y, z, p: p == 'mortarboard', ['tassel'], 1)
+    r.layer('head', lambda x, y, z, p: p == 'head', ['head'], 1)
+    r.layer('beard', lambda x, y, z, p: p == 'beard', ['beard'], 1)
+    r.layer('left sleeve', lambda x, y, z, p: p == 'sleeve_left', ['arm_l1', 'arm_l2'], 8)
+    r.layer('notes', lambda x, y, z, p: p == 'notes', ['notes'], 1)
+    r.layer('right sleeve', lambda x, y, z, p: p == 'sleeve_right', ['arm_r1', 'arm_r2'], 8)
+    r.layer('pointer', lambda x, y, z, p: p == 'pointer', ['pointer'], 1)
+    return r
+
+@skeleton('mirror_double')
+def _double():
+    # A wizard: legs, a robe that swings in four panels, two arms, a head under a tall soft hat, a wand; round him four slivers.
+    r = Rig('ground', (0, 0, 0))
+    r.bone('hips', 'ground', (0, 26, 0), (0, 33, 0))
+    r.bone('chest', 'hips', (0, 33, 0), (0, 47, 0))
+    r.bone('head', 'chest', (0, 47, 0), (0, 59, 0))
+    r.chain(['hat_1', 'hat_2', 'hat_3'], 'head', [(0, 60, 0), (1, 70, 0), (6, 79, 0), (16, 74, 0)])
+    for n, x, z in (('front', 0, 1), ('back', 0, -1), ('left', -1, 0), ('right', 1, 0)):
+        r.bone('robe_' + n, 'hips', (x * 7, 30, z * 5), (x * 17, 6, z * 9))
+    for s, w in ((-1, 'l'), (1, 'r')):
+        r.bone('leg_' + w, 'hips', (s * 4, 25, 0), (s * 7, 2, 1))
+        r.chain(['arm_%s1' % w, 'arm_%s2' % w], 'chest', [(s * 9, 45, 0), (s * 15, 34, 2), (s * 24, 41 if s > 0 else 34, 10)])
+    r.bone('wand', 'arm_r2', (24, 41, 11), (31, 55, 13))
+    echo = [('echo_1', -31, 49, 10), ('echo_2', -25, 65, -3), ('echo_3', 26, 18, 0)]
+    for n, x, y, z in echo:
+        r.bone(n, 'ground', (x, y, z), (x, y + 5, z))
+    r.bone('glints', 'ground', (0, 40, 0), (0, 41, 0))
+    r.layer('robe', lambda x, y, z, p: False, ['hips', 'chest', 'robe_front', 'robe_back', 'robe_left', 'robe_right'], 9)
+    r.layer('left arm', lambda x, y, z, p: p in ('arm_l', 'pauldron_l'), ['arm_l1', 'arm_l2'], 8)
+    r.layer('right arm', lambda x, y, z, p: p in ('arm_r', 'pauldron_r'), ['arm_r1', 'arm_r2'], 8)
+    r.layer('wand', lambda x, y, z, p: p in ('staff', 'staff_gem'), ['wand'], 1)
+    r.layer('head', lambda x, y, z, p: p in ('mask', 'brim', 'crown', 'hat_gem'), ['head', 'hat_1', 'hat_2', 'hat_3'], 7)
+    r.layer('left leg', lambda x, y, z, p: p == 'boot_l', ['leg_l'], 1)
+    r.layer('right leg', lambda x, y, z, p: p == 'boot_r', ['leg_r'], 1)
+    for n, *_ in echo:
+        r.layer(n, lambda x, y, z, p, n=n: p == n, [n], 1)
+    r.layer('glints', lambda x, y, z, p: p == 'glints', ['glints'], 1)
+    return r
+
+@skeleton('wandering_echo')
+def _wave():
+    # A curl of sound: the wave runs along it without end, and its two fainter copies run after it.
+    from spirits import _orient
+    r = Rig('heart', _orient(8, 2, 1))
+    r.chain(['foot_1', 'foot_2'], 'heart', [_orient(*q) for q in ((8, 2, 1), (2, -13, 0), (-18, -21, 0))])
+    r.chain(['curl_1', 'curl_2', 'curl_3', 'curl_4'], 'heart', [_orient(*q) for q in ((8, 2, 1), (-1, 14, 3), (-15, 13, 4), (-17, -3, 4), (-8, 2, 9))])
+    r.chain(['after_1', 'after_2'], 'heart', [_orient(*q) for q in ((10, -10, -14), (28, 4, -15), (16, 9, -13))])
+    r.chain(['again_1', 'again_2'], 'heart', [_orient(*q) for q in ((2, -12, -5), (20, -4, -4), (25, -12, -3))])
+    r.bone('lights', 'heart', _orient(-5, 0, 3), _orient(-5, 0, 5))
+    r.layer('wave', lambda x, y, z, p: False, ['heart', 'foot_1', 'foot_2', 'curl_1', 'curl_2', 'curl_3', 'curl_4'], 9)
+    r.layer('after', lambda x, y, z, p: p == 'afterimage', ['after_1', 'after_2'], 8)
+    r.layer('again', lambda x, y, z, p: p == 'rebound', ['again_1', 'again_2'], 8)
+    r.layer('lights', lambda x, y, z, p: p == 'suspended_light', ['lights'], 1)
+    return r
