@@ -1,0 +1,25 @@
+extends CreatureMotion
+## The Devouring Cloud. It boils: its eight heads swell and roll over one another in turn, round and round. Hungry, it is drawn
+## in towards its own eye; before a blow it piles up and trembles; the blow bursts out of it. Its lightning whips as it hangs.
+func pose(dt: float) -> void:
+	var rear := wind*(1.0-fire)
+	var hungry := soft("hungry",1.0 if a.memory.get("hungry",false) else 0.0,2.0,dt)
+	var stiff := 0.25 if a.age < float(a.memory.get("frozen_until",-1.0)) else 1.0
+	_roll += dt*(1.35+1.3*wind+0.8*hungry)*stiff
+	var h := a.extent.y
+	for i in 8:
+		var id := "lobe_%d" % (i+1)
+		var s := sin(_roll-i*TAU/8.0*2.0)
+		var c := cos(_roll-i*TAU/8.0*2.0)
+		var out := (b.frame[_i(id)].z).normalized()
+		grow(id,Vector3(1.0+0.13*s+0.10*rear,1.0+0.13*s+0.10*rear,1.0+0.10*c-0.14*hungry+0.16*fire))
+		b.shift[_i(id)] += out*h*(0.026*c+0.02*rear-0.035*hungry*(0.6+0.4*s)+0.04*fire)+Vector3.UP*h*0.02*rear*sin(t*21.0+i)
+		_bend(id,Vector3(0.10*c,0.16*s,0.14*c))
+	_bend("core",Vector3(0.05*sin(t*0.7),0.07*sin(t*0.5),0.05*sin(t*0.9)))
+	var pull := 1.0+0.07*sin(_roll*2.0)+0.10*hungry*absf(sin(t*3.1))-0.10*rear+0.14*fire
+	grow("eye",Vector3(pull,pull,1.0+0.10*sin(_roll*2.0-1.0)))
+	for i in 3:
+		_bend("bolt_%d" % (i+1),Vector3(0.20*sin(t*5.3-i),0,0.26*sin(t*4.1-i*1.2)+0.12*rear*sin(t*37.0)))
+	_bend("fork_l",Vector3(0,0,0.35*sin(t*3.7)))
+	_bend("fork_r",Vector3(0.2*sin(t*4.4),0,0.30*sin(t*3.3+1.0)))
+var _roll := 0.0

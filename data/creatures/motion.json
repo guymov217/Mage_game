@@ -11,6 +11,7 @@
 		"loose": {"neck": 0.1, "head": 0.16, "jaw": 0.25, "back": 0.06, "loin": 0.11, "tail": 0.16, "stock": 0.22, "fluke": 0.34, "fin_near_1": 0.2, "fin_near_2": 0.3, "fin_near_3": 0.4, "fin_far_1": 0.2, "fin_far_2": 0.3, "fin_far_3": 0.4, "dorsal_1": 0.2, "dorsal_2": 0.4, "dorsal_3": 0.6}
 	},
 	"pot_heart": {
+		"gain": 1.9,
 		"back": 22.0,
 		"still": 3.6,
 		"most": 0.4,
@@ -65,5 +66,12 @@
 		"body_every": 4,
 		"limp_s": 0.7,
 		"loose": {"foot_1": 0.1, "foot_2": 0.2, "curl_1": 0.06, "curl_2": 0.1, "curl_3": 0.15, "curl_4": 0.2, "after_1": 0.16, "after_2": 0.26, "again_1": 0.14, "again_2": 0.22}
+	},
+	"devouring_cloud": {
+		"back": 16.0,
+		"still": 2.8,
+		"most": 0.35,
+		"body_every": 5,
+		"loose": {"lobe_1": 0.05, "lobe_2": 0.05, "lobe_3": 0.05, "lobe_4": 0.05, "lobe_5": 0.05, "lobe_6": 0.05, "lobe_7": 0.05, "lobe_8": 0.05, "bolt_2": 0.08, "bolt_3": 0.12}
 	}
 }

@@ -19,7 +19,7 @@ func pose(dt: float) -> void:
 	for i in 3:
 		var k := (i+1)/3.0
 		var s := t*0.9*pace-i*0.7
-		_bend(TRUNK[i],Vector3(0.055*k*sin(s*0.8)-0.09*rear+0.17*fire*k+0.10*open_,look*0.22,0.075*k*sin(s)+0.07*open_*sin(t*0.6)))
+		_bend(TRUNK[i],Vector3(0.055*k*sin(s*0.8)-0.11*rear+0.17*fire*k+0.10*open_,look*0.22,0.075*k*sin(s)+0.07*open_*sin(t*0.6)))
 	# The crown lags behind it and shivers when it is hurt or about to strike.
 	var shake := (0.05*rear+0.03*rage)*sin(t*23.0)
 	_bend("crown",Vector3(0.06*sin(t*1.1-1.4)+0.12*fire,0.05*sin(t*0.7),0.08*sin(t*0.9-2.0)+shake))

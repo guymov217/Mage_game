@@ -57,10 +57,15 @@ func test_every_skeleton_rests_as_its_model_and_bends_without_a_tear() -> void:
 				v.motion.step(who,v,1.0/60.0)
 				if beat == 3 and f == 5:
 					break
+			var at := {}
+			var layer := {}
 			for k: Vector3i in v.cells:
+				at[k] = b.cell(k)
+				layer[k] = b.layer_of(k)
+			for k: Vector3i in at:
 				for n: Vector3i in [Vector3i.RIGHT,Vector3i.UP,Vector3i.BACK]:
-					if v.cells.has(k+n) and b.layer_of(k) == b.layer_of(k+n):
-						var apart := absf(b.cell(k).distance_to(b.cell(k+n))/v.voxel_m-1.0)
+					if at.has(k+n) and layer[k] == layer[k+n]:
+						var apart := absf((at[k] as Vector3).distance_to(at[k+n])/v.voxel_m-1.0)
 						if apart > gap:
 							gap = apart
 							worst = "beat %d, %s of %s, bone %s by %s" % [beat,k,v.part_name_at(k),b.ids[b.bone_of(k)],b.ids[b.bone_of(k+n)]]

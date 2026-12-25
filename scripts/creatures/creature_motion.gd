@@ -147,6 +147,10 @@ func step(who: Creature, v: Node3D, dt: float) -> void:
 	fire = move_toward(fire,0.0,dt*2.4)
 	b.rest()
 	pose(dt)
+	var gain := float(row.get("gain",1.0))
+	if gain != 1.0:
+		for i in b.rot.size():
+			b.rot[i] *= gain
 	b.follow_through(a.torso,velocity,a.torso.angular_velocity,dt,_loose,float(row.get("back",26.0)),float(row.get("still",5.0)),float(row.get("most",0.5)))
 	b.settle()
 	_tick += 1

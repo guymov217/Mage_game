@@ -401,3 +401,21 @@ def _wave():
     r.layer('again', lambda x, y, z, p: p == 'rebound', ['again_1', 'again_2'], 8)
     r.layer('lights', lambda x, y, z, p: p == 'suspended_light', ['lights'], 1)
     return r
+
+@skeleton('devouring_cloud')
+def _storm():
+    # A cloud boils: eight heads round a core swell and roll one after another, the eye breathes, the lightning whips under it.
+    r = Rig('core', (0, 53, 0))
+    r.bones[0]['thin'] = .5        # (the middle belongs to the core, not to eight heads at once)
+    lobes = [(0, 74, -2), (16, 67, -3), (29, 57, 0), (21, 41, 0), (-2, 33, 0), (-22, 40, 0), (-31, 55, 0), (-18, 67, -2)]
+    names = ['lobe_%d' % (i + 1) for i in range(8)]
+    for n, (x, y, z) in zip(names, lobes):
+        r.bone(n, 'core', (x * .55, 53 + (y - 53) * .55, z), (x * 1.1, 53 + (y - 53) * 1.1, z))
+    r.bone('eye', 'core', (7, 52, 0), (7, 52, 18))
+    r.chain(['bolt_1', 'bolt_2', 'bolt_3'], 'core', [(5, 38, 28), (-4, 27, 18), (-12, 15, 12), (-23, 1, 4)])
+    r.bone('fork_l', 'core', (-27, 38, 8), (-40, 20, 6))
+    r.bone('fork_r', 'core', (30, 42, 13), (28, 24, 16))
+    r.layer('cloud', lambda x, y, z, p: False, ['core'] + names, 20)
+    r.layer('eye', lambda x, y, z, p: p == 'vortex', ['eye'], 1)
+    r.layer('bolt', lambda x, y, z, p: p == 'bolt', ['bolt_1', 'bolt_2', 'bolt_3', 'fork_l', 'fork_r'], 6)
+    return r

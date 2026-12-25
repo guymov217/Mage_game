@@ -66,13 +66,14 @@ func _physics_process(dt: float) -> void:
 	a.telegraph = 0.0
 	a.memory.mode = "breach"
 	a.memory.dazed_until = -1.0
+	a.memory.stage = 0
 	if t > 5.0 and t < 9.0:
 		now = "blow"
 		a.telegraph = maxf(0.0,6.2-t) if t < 6.2 else maxf(0.0,8.0-t) if t > 7.0 and t < 8.0 else 0.0
 	elif t >= 9.0 and t < 11.0:
 		now = "hit"
 		if mark != now:
-			a.visual.bones.strike(Vector3(0,a.extent.y*0.25,a.extent.z*0.2),Vector3(-0.6,0.1,-0.8),2.5) if a.visual.bones else null
+			a.visual.bones.strike(Vector3(0,a.extent.y*0.25,a.extent.z*0.2),Vector3(-0.6,0.1,-0.8),7.0) if a.visual.bones else null
 	elif t >= 11.0 and t < 15.0:
 		now = "move"
 		a.memory.mode = "leap"
@@ -80,6 +81,7 @@ func _physics_process(dt: float) -> void:
 	elif t >= 15.0 and t < 20.0:
 		now = "open"
 		a.memory.dazed_until = a.age+1.0
+		a.memory.stage = 2
 	mark = now
 	tag.text = now
 	for part: VoxelPart in a.parts:

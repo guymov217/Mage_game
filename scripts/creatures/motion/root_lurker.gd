@@ -11,8 +11,8 @@ func pose(dt: float) -> void:
 		var id := "stalk_%d" % (i+1)
 		_bend(id,Vector3(0.12*k*cos(t*1.7-i*0.85),way*0.13,(0.10+0.07*k)*sin(t*1.7-i*0.85)))
 		# Coil: the lower half folds back and the head comes down over it; the whip unrolls from the foot up.
-		nod(id,(0.17 if i%2 else -0.21)*rear)
-		_bend(id,Vector3(0.20*fire*k,0,-0.20*fire*k))
+		nod(id,(0.24 if i%2 else -0.30)*rear)
+		_bend(id,Vector3(0.36*fire*k,0,-0.30*fire*k))
 	_bend("hook",Vector3(-0.35*rear+0.75*fire+0.13*sin(t*2.6),0.16*sin(t*1.9),0.12*sin(t*2.1)))
 	for i in 12:
 		var id := "leaf_%d" % (i+1)
