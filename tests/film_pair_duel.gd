@@ -1,7 +1,7 @@
 extends "res://tests/pair_duel_kit.gd"
 ## A film of one real duel with the wide book (main.gd -- --probe film_pair_duel). Not in the gate. Both seats are the game's own duel
 ## bot: nothing is staged but the place and the camera. SEED, FROM and TO (seconds of the fight) choose the stretch that is drawn; with
-## STILLS (a folder) and AT only those moments are, as PNG. Under --headless it only prints what the pairs did.
+## STILLS (a folder) and AT only those moments are, as PNG. With STILLS and no AT it only prints what the pairs did.
 var m: DuelMatch
 var cam: Camera3D
 var stills := OS.get_environment("STILLS")
@@ -30,7 +30,7 @@ func check(ok: bool, _what: String) -> bool:
 
 func _run() -> void:
 	var sd := int(OS.get_environment("SEED"))
-	m = DuelMatch.start(self, {"seed": sd, "book": wide(), "round_s": 90.0, "headless": true, "max_rounds": 1, "bot_tier": 5, "foe": "bot",
+	m = DuelMatch.start(self, {"seed": sd, "book": wide(), "round_s": 90.0, "headless": false, "max_rounds": 1, "bot_tier": 5, "foe": "bot",
 		"arena": OS.get_environment("ARENA") if OS.get_environment("ARENA") != "" else "bell_market"})
 	DuelBot.drive(m.court, m.casters[0], 5, DuelMatch.round_seed(sd, 1), {})
 	cam = Camera3D.new()
@@ -59,8 +59,9 @@ func _process(dt: float) -> void:
 		return
 	_look(dt)
 	if stills == "":
-		if m.clock >= from:
+		if m.clock >= from and get_viewport().disable_3d:
 			get_viewport().disable_3d = false
+			print("FILM from frame %d" % Engine.get_frames_drawn())
 	elif not _due.is_empty() and m.clock >= float(_due[0]):
 		var at := float(_due.pop_front())
 		get_viewport().disable_3d = false
@@ -91,9 +92,9 @@ func _look(dt: float) -> void:
 		eye = spot + back * 1.5 + way.cross(UP) * _side * 3.0 + UP * 0.5
 	else:
 		# From behind the first one's shoulder, well to the side: both are in the picture and what flies crosses it.
-		var off := maxf(5.0, gap * 0.8)
+		var off := maxf(lerpf(5.0, 5.6, _drawn_back()), gap * lerpf(0.8, 0.95, _drawn_back()))
 		var best := _side
-		for x: float in [_side, -_side]:
+		for x: float in [_side, -_side] if OS.get_environment("STAY") == "" else []:     # (STAY: this side whatever stands before it)
 			if _clear(_wide(mid, way, off, gap, x), a.global_position) and _clear(_wide(mid, way, off, gap, x), b.global_position):
 				best = x
 				break
@@ -104,16 +105,21 @@ func _look(dt: float) -> void:
 	if _was != close or not _eye.is_finite():
 		_eye = eye
 		_was = close
-	_eye = _eye.lerp(eye, 1.0 - exp(-2.5 * dt))
+	_eye = _eye.lerp(eye, 1.0 - exp(-4.0 * dt))
 	cam.global_position = _eye
 	cam.look_at(spot + UP * (0.05 if close >= 0 else -0.1))
 	cam.current = true
 
 
 func _wide(mid: Vector3, way: Vector3, off: float, gap: float, side: float) -> Vector3:
-	return mid - way * gap * 0.35 + way.cross(UP) * side * off + UP * 1.1
+	return mid - way * gap * lerpf(0.35, 0.22, _drawn_back()) + way.cross(UP) * side * off + UP * 1.1
 
 
 func _clear(p: Vector3, at: Vector3) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(p, at, VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE)
 	return m.court.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## The shot opens near and draws back as the two spread out.
+func _drawn_back() -> float:
+	return smoothstep(4.0, 8.0, m.clock)
