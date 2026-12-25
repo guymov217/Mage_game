@@ -73,7 +73,7 @@
   }, "doc": "living_bosses.md, Open Tome. acts (tome_acts.gd): score and rest go by the part (0 read, 1 torn pages, 2 clap, 3 and 4 the last stand, 5 jammed); leaves: how many tear at a turn, burn of them open the boards; a page lights what lies within catch_m; clap: from open_s on something of wedge_with holds the boards, wedges of them jam it. turn: the half of the hall he stands in is thrown over (tell grows with his way to the fold); its strike flings the ribbon out for ribbon_s, the only time it can be burnt; after_turn_s: its own next page waits that long.", "impl": true},
   "ink_whale": {"value": {
     "first_s": 0.8,
-    "rest_s": [0.4, 0.35, 0.9, 0.4],
+    "rest_s": [0.4, 0.35, 0.9, 0.4, 0.4, 0.5],
     "open_rest_s": 0.6,
     "lid_m": 1.9,
     "leap_m": 3.0,
@@ -81,8 +81,13 @@
     "dazed_s": 5.0,
     "hunt": {"name": "whale_hunt", "aim": "at", "shape": "disc", "look": "ink", "tell": 2.3, "lock": 1.0, "active": 0.4, "r1": 1.55, "J": 20.0, "push": "up", "school": "water", "sound": "world.column_crack"},
     "spray": {"name": "ink_spray", "aim": "hail", "count": 5, "wide_m": 3.4, "gap_s": 0.2, "shape": "disc", "look": "ink", "tell": 1.0, "active": 0.25, "busy_s": 0.3, "r1": 1.05, "J": 14.0, "push": "up", "school": "water", "sound": "spell.water.impact"},
-    "score": [["hunt", "spray", "hunt"], ["hunt", "hunt", "spray"], ["hunt", "spray", "hunt", "hunt"]]
-  }, "doc": "living_bosses.md, Ink Whale. hunt: its shadow follows him until lock, then it bursts out there; within lid_m of a pool he has sealed it strikes the lid instead and thrown_s later is thrown out of the last open pool, helpless for dazed_s; only then does a blow count. leap_m: how high its back comes under the floor", "impl": true},
+    "leap": {"name": "whale_leap", "aim": "lane", "shape": "lane", "look": "ink", "tell": 1.9, "lock": 1.0, "active": 0.45, "busy_s": 1.4, "r1": 9.0, "half": 1.3, "J": 22.0, "push": "out", "school": "water", "sound": "world.column_crack"},
+    "slap": {"name": "tail_wave", "aim": "lane", "shape": "lane", "look": "ink", "tell": 1.4, "lock": 0.6, "active": 0.3, "r1": 8.0, "half": 0.85, "J": 18.0, "push": "out", "school": "water", "sound": "spell.water.impact"},
+    "score": [["hunt", "spray", "hunt"], ["hunt", "hunt", "spray"], ["hunt", "spray", "hunt", "hunt"], ["spray", "leap", "leap"], ["spray", "hunt", "hunt"], ["slap", "slap", "spray"]],
+    "acts": {"parts": [0, 1, 1, 2, 2, 3, 3], "change_s": 1.4, "over_m": 3.0, "nose_m": 3.0, "leap_s": 1.3, "arc_m": 10.0, "toss_m": 2.0, "body_m": 4.4, "clear_m": 5.2,
+      "hall_m": [12.0, 8.0], "islands": [[-5.6, 0.0, 1.9], [0.6, 4.6, 1.7], [0.6, -4.6, 1.7]], "islands_left": 1, "last_island": [-3.0, 0.0, 2.6],
+      "wade": 0.45, "ices": 2, "ice_m": 1.35, "ice_s": 14.0, "ring_m": 5.0, "ring_mps": 3.4, "back_m": -2.6, "crashes": 2, "angrier": 1.3}
+  }, "doc": "living_bosses.md, Ink Whale. acts (whale_acts.gd): parts: what each blow it takes belongs to (0 lid, 1 leap, 2 flood, 3 circle); score and rest rows 4 to 6 are those of the last three; body_m, clear_m: half its length and how far from him it comes to lie; over_m: how far past him it leaps, and so how near a wall has to stand behind him; islands: x, z and radius of what stays dry; wade: what the ink takes off his pace; ice_m, ice_s: how wide and how long his ice holds; ring_m, ring_mps: its round about the last island, crashes: how often ice must stop it, angrier: how much faster it swims after each. hunt: its shadow follows him until lock, then it bursts out there; within lid_m of a pool he has sealed it strikes the lid instead and thrown_s later is thrown out of the last open pool, helpless for dazed_s; only then does a blow count. leap_m: how high its back comes under the floor", "impl": true},
   "moth_mother": {"value": {
     "first_s": 1.6,
     "rest_s": [0.4, 0.35, 0.9, 0.4],
@@ -110,7 +115,7 @@
     "stride_mps": 5.5,
     "gap_s": 0.45,
     "stuck_s": 3.4,
-    "chase": {"name": "glass_sweep", "ward_k": 2.2, "aim": "at", "shape": "wedge", "look": "glass", "tell": 1.55, "active": 0.28, "r0": 0.0, "r1": 3.3, "half": 1.05, "J": 11.0, "push": "out", "school": "ice", "sound": "spell.ice.impact"},
+    "chase": {"name": "glass_sweep", "ward_k": 2.2, "aim": "at", "shape": "wedge", "look": "glass", "tell": 1.75, "active": 0.28, "r0": 0.0, "r1": 3.1, "half": 0.9, "J": 11.0, "push": "out", "school": "ice", "sound": "spell.ice.impact"},
     "shards": {"name": "glass_lines", "aim": "lane", "count": 3, "deg": 26.0, "shape": "lane", "look": "glass", "tell": 1.05, "lock": 0.75, "active": 0.3, "r0": 0.6, "r1": 12.0, "half": 0.65, "J": 8.0, "push": "along", "school": "ice", "sound": "spell.ice.impact"},
     "score": [["chase", "shards"], ["chase", "shards", "chase"], ["chase", "shards", "chase"], ["chase", "shards", "chase"]],
     "acts": {"parts": [0, 1, 2, 2, 3, 3], "copy_k": 0.55, "shard_k": 0.6, "wears": 2, "panes": [[-6.4, -4.4, 25], [-6.2, 4.6, -30], [-2.2, 4.4, 10], [-2.0, -4.2, -15]], "pane_m": [2.4, 2.2], "reach_m": 0.8, "ring_s": 0.7, "ring_k": 0.5, "twin_deg": 95, "twin_tell_s": 2.0,

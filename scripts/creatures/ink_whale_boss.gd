@@ -5,6 +5,7 @@ extends RefCounted
 const Ground := preload("res://scripts/creatures/boss_ground.gd")
 const Beats := preload("res://scripts/creatures/boss_beats.gd")
 const Life := preload("res://scripts/creatures/boss_life.gd")
+const Acts := preload("res://scripts/creatures/whale_acts.gd")
 const Art := preload("res://scripts/creatures/ink_whale_art.gd")
 const TABLE := "res://data/creatures/bestiary/ink_whale.json"
 const INK_LAYER := 1 << 26
@@ -103,6 +104,7 @@ static func enter(a: Creature) -> void:
 
 static func cleanup(a: Creature) -> void:
 	var m := a.memory
+	Acts.cleanup(a)
 	for area in m.all_pools:
 		if is_instance_valid(area):
 			area.collision_layer = 0
@@ -149,7 +151,7 @@ static func _layer(a: Creature, up: bool) -> void:
 
 static func aim(a: Creature) -> Vector3:
 	var m := a.memory
-	if m.pools.size() > 1 and not m.exhausted:
+	if m.pools.size() > 1 and not m.exhausted and Acts.act(a) == Acts.LID:
 		# Keep a clear line to the far pool. Avoid taking a shot through
 		# a creature currently filling one of the closer mouths.
 		var best: Area3D = m.pools.back()
@@ -339,7 +341,7 @@ static func hit(a: Creature, school: String, payload: String, at: Vector3) -> vo
 		m.held = true
 		m.up_until += float(_cfg.schools.telekinesis.hold_s)
 	# Loss of ink is independent of the body's guarded voxel budget.
-	if not m.exhausted:
+	if not m.exhausted and not Acts.on(a):   # (in the story only its own four mistakes end it)
 		var gain := 1.2 if "water" in elements else 1.0
 		m.drain = minf(1.0,float(m.drain)+gain*maxf(0.037,float(a.last_cells.size())/maxf(1.0,float(a._whole_cells))))
 		if m.drain >= float(_cfg.boss.drained_share):
@@ -347,7 +349,7 @@ static func hit(a: Creature, school: String, payload: String, at: Vector3) -> vo
 			m.scored = false
 			m.up_until = INF
 			a.director.flash(a.pos(),INK,1.7)
-	if not m.exhausted and (m.pools.size()!=1 or m.scored):
+	if not m.exhausted and (m.pools.size()!=1 and Acts.act(a) == Acts.LID or m.scored):
 		return
 	if not m.exhausted and is_finite(a.next_attack) and not dazed(a) and m.daze_at <= 0.0:
 		a.director.flash(at,INK,0.5)   # (its blubber closes over the blow: it has to be helpless first)
@@ -600,6 +602,8 @@ static func _emerged(a: Creature, dt: float) -> void:
 
 static func _swim(a: Creature, dt: float) -> void:
 	var m := a.memory
+	if Acts.swim(a,dt):
+		return
 	_hunt(a)
 	var q := _point(m.current,BELOW)
 	if m.hunting:
@@ -646,7 +650,8 @@ static func tick(a: Creature, dt: float) -> void:
 	if m.move in ["plug","spout"] and a.telegraph > float(_attack(m.move).aim.lock_s):
 		m.target = d.player()
 	_hazards(a,dt)
-	a.face(d.player(),dt)
+	Acts.step(a)
+	a.face(Acts.heading(a),dt)
 	match m.mode:
 		"dive":
 			var t := clampf((a.age-float(m.since))/float(_cfg.motion.submerge_s),0.0,1.0)
@@ -663,6 +668,8 @@ static func tick(a: Creature, dt: float) -> void:
 			_drive(a,(m.from as Vector3).lerp(goal,t),13.6,dt)
 			if remaining <= 0.0 and a.pos().y > a.extent.y*0.5:
 				_breach(a)
+		"leap":
+			Acts.leap(a,dt)
 		"breach":
 			_emerged(a,dt)
 	if not d.yard.headless and a.age >= m.next_draw:

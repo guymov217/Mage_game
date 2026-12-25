@@ -576,3 +576,107 @@ func test_lumps() -> void:
 		t.check(f.torso.hp > low and f.torso.hp <= full,"he has most of it back, and not more than he lost (%.0f)" % f.torso.hp)
 		t.eq(lumps.fetched,1,"once")
 	await _close(d)
+
+
+## The whale never looks: a lid, a wall, ice in the flood and ice on its round each stop it, and only then does a blow count.
+func test_ink_whale() -> void:
+	var d := await _open("ink_whale")
+	var a := d.active[0]
+	var m := a.memory
+	var Whale := d.Boss.Whale
+	var Acts := Whale.Acts
+	var known := open_by("ink_whale")
+	for school: String in ["ice","earth"]:
+		t.check(school in known,"%s is open by its room" % school)
+	var strike := func(what: String) -> void:
+		var before: int = m.hits
+		a.memory.dazed_until = 0.0
+		Whale.hit(a,"earth","",a.pos()+Vector3.UP*0.5)
+		t.eq(m.hits,before,"awake it cannot be hurt")
+		a.memory.dazed_until = a.age+4.0
+		a.last_part = "whale"
+		Whale.hit(a,"earth","",a.pos()+Vector3.UP*0.5)
+		Whale.hit(a,"earth","",a.pos()+Vector3.UP*0.5)
+		t.eq(m.hits,before+1,what)
+		m.up_until = 0.0
+		m.dazed_until = 0.0
+		await _steps(0.9)
+		_hold(a)
+		for i in 60*6:
+			await get_tree().physics_frame
+			if m.mode == "swim":
+				break
+	m.beat = 1
+	await _steps(0.1)
+	_hold(a)
+	t.eq(m.goal,Acts.cfg().parts.size(),"as many blows as its parts say")
+	for i in [1,2]:
+		m.pools.erase(m.all_pools[i])
+		m.mouths[m.all_pools[i]].seal = "ice"
+	Whale._ram_up(a,{"at":Ground._flat(m.all_pools[1].global_position)})
+	for i in 60*8:
+		await get_tree().physics_frame
+		if Whale.dazed(a):
+			break
+	t.check(Whale.dazed(a),"his lid")
+	await strike.call("once for the lid")
+	await _steps(0.1)
+	t.eq(m.pools.size(),m.all_pools.size(),"its lids have burst")
+	for i in 2:
+		t.eq(Acts.act(a),Acts.LEAP,"it leaps")
+		m.current = m.all_pools[0]
+		a.set_pose(Transform3D(a.torso.global_basis,Whale._point(m.current,Whale.BELOW)))
+		var from: Vector3 = Ground._flat(m.current.global_position)
+		var h := {"at":from,"dir":Vector3.LEFT,"tell":1.0,"age":0.9,"lock":0.5}
+		m.mark = from+Vector3.LEFT*4.0
+		if i == 0:
+			Acts._aim(a,h)
+			t.check(not h.rams,"with the open hall behind him it goes over and in again")
+		h = {"at":from,"dir":Vector3.RIGHT,"tell":1.0,"age":0.9,"lock":0.5}
+		m.mark = from+Vector3.RIGHT*8.0
+		Acts._aim(a,h)
+		t.check(h.rams,"with a wall behind him it hits that")
+		Acts._jump(a,h)
+		await _steps(float(Acts.cfg().leap_s)+0.3)
+		t.check(Acts.helpless(a),"and lies there")
+		await strike.call("once for the wall")
+	await _steps(0.1)
+	for i in 2:
+		t.eq(Acts.act(a),Acts.FLOOD,"the hall floods")
+		t.check(m.flooded and is_instance_valid(m.sea),"with ink")
+		if i == 0:
+			var n: int = m.islands.size()
+			Acts._ram(a,{"at":m.islands[0].at})
+			t.eq(m.islands.size(),n-1,"an island breaks and does it no harm")
+			t.check(not Acts.helpless(a),"not in the least")
+			t.check(not Acts.dry(a,Vector3(7.0,0.0,0.0)),"there is ink out there")
+		var spec := SpellSpec.new()
+		spec.subject = "ice"
+		spec.form = "bolt"
+		(m.sea.get_meta("spell_mark") as Callable).call(spec,Vector3(4.0,0.0,0.0))
+		t.check(Acts.dry(a,Vector3(4.0,0.0,0.0)),"his ice is a place to stand")
+		Acts._ram(a,{"at":Vector3(4.0,0.0,0.0)})
+		await _steps(1.6)
+		t.check(Acts.helpless(a) and m.ices.is_empty() and a.pos().y > 3.0,"and stops it, and it lies on the stone")
+		await strike.call("once for the ice")
+	await _steps(0.1)
+	t.eq(Acts.act(a),Acts.CIRCLE,"it goes round the last island")
+	t.eq(m.islands.size(),1,"there is only one")
+	a.memory.beat_at = a.age+999.0
+	for i in int(Acts.cfg().crashes):
+		t.check(not Acts.helpless(a),"it swims on")
+		var way: float = m.way
+		Acts.freeze(a,Acts.ring_at(a,m.ring+m.way*0.9))
+		for j in 60*6:
+			await get_tree().physics_frame
+			if m.ices.is_empty():
+				break
+		if i == 0:
+			t.eq(m.way,-way,"ice in its way turns it round")
+	await _steps(1.6)
+	t.check(Acts.helpless(a),"and in the end throws it out")
+	a.last_part = "whale"
+	m.hits = m.goal-1
+	Whale.hit(a,"earth","",a.pos()+Vector3.UP*0.5)
+	t.check(not a.alive,"for the last time")
+	await _close(d)

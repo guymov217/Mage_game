@@ -66,6 +66,18 @@ func _round(to: Vector3) -> Vector3:
 	var from := Ground._flat(d.player())
 	if not to.is_finite() or from.distance_to(to) < 0.4 or _open_way(from,to):
 		return to
+	if d.clock-_way_seen < 0.1 and to.distance_to(_way_to) < 0.4:
+		return _way_by   # (he looks for the way round ten times a second, not at every step)
+	_way_seen = d.clock
+	_way_to = to
+	_way_by = _way_round(from,to)
+	return _way_by
+
+
+var _way_seen := -1.0
+var _way_to := Vector3.ZERO
+var _way_by := Vector3.ZERO
+func _way_round(from: Vector3, to: Vector3) -> Vector3:
 	var best := to
 	var least := INF
 	for i in 24:
@@ -171,7 +183,7 @@ func _step() -> void:
 	var seen := []
 	for h: Dictionary in g.list:
 		if h.phase in ["tell","live"] and d.clock-float(h.born) > _late(h.name) and (float(h.J) > 0.0 or float(h.slow) > 0.0):
-			if h.name == "whale_hunt" and boss.memory.pools.size() == 1 and Ground.eta(h) > float(h.lock)-0.05:
+			if h.name == "whale_hunt" and (boss.memory.pools.size() == 1 or not boss.memory.get("ices",[]).is_empty()) and Ground.eta(h) > float(h.lock)-0.05:
 				continue   # (he wants it under the lid: he waits for its aim to stop)
 			seen.append(h)
 	# (its cut is wide: he looks a stride farther for the way out of it)
@@ -219,7 +231,7 @@ func _step() -> void:
 	if OS.get_environment("TRACE") != "" and Engine.get_physics_frames()%60 == 0:
 		if d.wizard.f.state == "down":
 			print("LIVING_DOWN can stand ",d.wizard.f.can_stand()," cord ",d.wizard.f.cord_legs," pelvis ",d.wizard.f.pelvis_f," conc ",snappedf(d.wizard.f.concussion,0.01)," L/R ",d.wizard.f.leg_func("L"),"/",d.wizard.f.leg_func("R")," legs ",d.wizard.f.parts.map(func(q): return "%s%d" % [q.name.left(8),roundi(q.hp)] if is_instance_valid(q) else "-"))
-		print("TRACE ",snappedf(d.clock,0.1)," p ",p.snappedf(0.1)," post ",post.snappedf(0.1)," best ",best.snappedf(0.1)," seen ",seen.size()," state ",d.wizard.f.state,
+		print("TRACE ",snappedf(d.clock,0.1)," wall ",Time.get_ticks_msec()/1000," p ",p.snappedf(0.1)," post ",post.snappedf(0.1)," best ",best.snappedf(0.1)," seen ",seen.size()," state ",d.wizard.f.state,
 			" stage ",boss.memory.get("stage")," mode ",boss.memory.get("mode")," move ",boss.memory.get("move")," tele ",snappedf(boss.telegraph,0.1)," doing ",boss.memory.life.doing()," mw ",d.wizard.move_world.length()," draw ",d.drawing()," mana ",roundi(d.caster.pool.mana)," t/h/b ",roundi(d.wizard.f.torso.hp),"/",roundi(d.wizard.f.head.hp),"/",roundi(d.wizard.f.blood) ," legs ",snappedf(d.wizard.f.leg_func("L"),0.01),"/",snappedf(d.wizard.f.leg_func("R"),0.01)," pace ",snappedf(d.wizard.f.pace_now,0.01)," slow ",snappedf(d.wizard.f.slow_timer,0.1)," v ",snappedf(d.wizard.f.torso.linear_velocity.slide(Vector3.UP).length(),0.1)," bleed ",d.wizard.f.parts.filter(func(q): return is_instance_valid(q) and q.bleed+q.artery > 0.3).map(func(q): return "%s %.1f+%.1f" % [q.name,q.bleed,q.artery]))
 		if want.length() > 0.6 and d.wizard.f.torso.linear_velocity.length() < 0.2:
 			print("LIVING_STUCK best ",best," want ",want.snappedf(0.1)," feet ",[0.1,0.3,0.6,1.1].map(func(y): var q := Vector3(p.x,y,p.z); var r: Dictionary = d.projectiles._ray(q,q+want.normalized()*0.8); return r.collider.name if not r.is_empty() else "-"))
@@ -393,6 +405,37 @@ func _ring_post(far: float) -> Vector3:
 ## The lid he baits the whale under: once its shadow has stopped he is gone from there.
 func _bait() -> Vector3:
 	var m := boss.memory
+	var Whale = d.Boss.Whale.Acts
+	match Whale.act(boss):
+		Whale.LEAP:
+			if m.mode == "breach":
+				return boss.pos()+(d.player()-boss.pos()).slide(Vector3.UP).normalized()*4.0
+			# (his back to the wall, five steps from the mouth it comes out of)
+			var from: Vector3 = Ground._flat(m.current.global_position)
+			var best := Vector3(-4.6,0.0,0.0)
+			var gain := -INF
+			for i in 24:
+				var way := Vector3.FORWARD.rotated(Vector3.UP,TAU*i/24)
+				var wall: Dictionary = d.projectiles._ray(from+Vector3.UP*1.3,from+way*13.0+Vector3.UP*1.3)
+				if wall.is_empty():
+					continue
+				var at: Vector3 = Ground._flat(wall.position)-way*1.5
+				var k := -at.distance_to(Ground._flat(d.player()))
+				if at.distance_to(from) > 2.6 and k > gain:
+					gain = k
+					best = at
+			return best
+		Whale.FLOOD,Whale.CIRCLE:
+			if not m.get("flooded",false):
+				return Vector3(-4.6,0.0,0.0)
+			var isle: Vector3 = m.islands[0].at
+			for island: Dictionary in m.islands:
+				if (island.at as Vector3).distance_to(d.player()) < isle.distance_to(d.player()):
+					isle = island.at
+			var after: Dictionary = Ground.of(boss).find("whale_hunt")
+			if Whale.act(boss) == Whale.CIRCLE or m.mode == "breach" or m.ices.is_empty() or not after.is_empty() and Ground.eta(after) <= float(after.lock)-0.05:
+				return isle
+			return m.ices.back().at
 	if m.pools.size() > 1:
 		return Vector3(-4.6,0.0,0.0)
 	var hunt: Dictionary = Ground.of(boss).find("whale_hunt")
@@ -544,6 +587,26 @@ func _plan(_d: CreatureDirector) -> Dictionary:
 			var m := boss.memory
 			var mark := func() -> Vector3:
 				return d.Boss.Whale.aim(boss) if is_instance_valid(boss) and boss.alive else Vector3.INF
+			var Whale = d.Boss.Whale.Acts
+			var part: int = Whale.act(boss)
+			if part != Whale.LID:
+				if Whale.helpless(boss) and not m.scored:
+					return {"school":"earth","aim":mark,"delay":0.1,"size":0.27,"mana":20.0}
+				if not m.get("flooded",false) or part == Whale.LEAP or m.mode == "breach":
+					return {"wait":0.04}
+				if part == Whale.FLOOD and m.ices.is_empty():
+					return {"school":"ice","delay":0.1,"size":0.27,"mana":20.0,"aim":func() -> Vector3:
+						if not is_instance_valid(boss) or not boss.alive or m.islands.is_empty():
+							return Vector3.INF
+						var isle: Dictionary = m.islands[0]
+						for island: Dictionary in m.islands:
+							if (island.at as Vector3).distance_to(d.player()) < (isle.at as Vector3).distance_to(d.player()):
+								isle = island
+						return (isle.at as Vector3)+Vector3(float(isle.r)+1.1,0.05,0.0)}
+				if part == Whale.CIRCLE and m.ices.is_empty():
+					return {"school":"ice","delay":0.05,"size":0.27,"mana":20.0,"aim":func() -> Vector3:
+						return Whale.ring_at(boss,float(m.ring)+float(m.way)*1.1)+Vector3.UP*0.05 if is_instance_valid(boss) and boss.alive and m.has("ring") else Vector3.INF}
+				return {"wait":0.04}
 			if m.pools.size() > 1:
 				return {"school":"ice","aim":mark,"delay":0.1,"size":0.27,"mana":20.0}
 			if d.Boss.Whale.dazed(boss) and not m.scored:
