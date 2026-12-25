@@ -279,7 +279,9 @@ static func _spin_screen(a: Creature, at: Vector3, turn := 0.0) -> void:
 	for i in 34:
 		var x := -1.15+2.3*fmod(i*0.382,1.0)
 		var y := 0.12+1.75*fmod(i*0.618,1.0)
-		out.append([Vector3(x,y,0.24 if i%2 else -0.24),Vector3(0.34,0.07,0.05) if i%3 else Vector3(0.06,0.4,0.05),Color("e6d6c0"),0.25,0.0])
+		for k in 6:   # (threads, across and down)
+			var off := (Vector3.RIGHT if i%3 else UP)*(k-2.5)*0.065
+			out.append([Vector3(x,y,0.24 if i%2 else -0.24)+off,0.06,Color("e6d6c0"),0.0,0.3])
 	silk.set_cubes(out)
 	a.director.flash(at+UP,HONEY,0.7)
 

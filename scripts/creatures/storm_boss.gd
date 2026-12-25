@@ -164,7 +164,7 @@ static func _break(a: Creature, at: Vector3) -> void:
 ## The eye of the storm. While it starves, hail falls all round it and leaves a calm place under its heart: the only place
 ## the hail does not reach, and the only one a spell gets out of.
 static func _open_eye(a: Creature) -> void:
-	if not is_finite(a.next_attack) or a.memory.stage == 2:
+	if not is_finite(a.next_attack) or a.memory.stage == 2 or a.director.activity not in ["","expert"]:   # (no hail in a lesson)
 		return
 	var row: Dictionary = Ground.cfg("devouring_cloud").eye
 	Ground.of(a).cancel()

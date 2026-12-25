@@ -170,6 +170,7 @@ func test_copy_priority_and_wrong_aim() -> void:
 	await _close(d)
 	var story_room := await _open(false)
 	var teacher := story_room.active[0]
+	teacher.memory.plain = true   # (the seats of his story lesson: test_living_bosses)
 	Lecturer._lesson(teacher)
 	t.check(Lecturer.judged(story_room,_bolt(teacher))==null and teacher.memory.move=="red_correction","normal room unchanged")
 	await _close(story_room)

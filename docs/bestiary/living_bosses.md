@@ -18,6 +18,8 @@ the floor and the body.
 | **Mirror Double** | **give ground** | it strides at him and cuts three or four times, each a sweep too wide to sidestep | a last cut that met only the floor holds its staff there and its glass turns nothing back: any direct spell cracks it; only then does it also stop to trace his phrase, with its old answer, the counter | lines of glass between the chases; the last phase chases with one cut more | freezes, cracks through and falls in shards; the staff topples after it |
 | **Forgotten Lecturer** | **take your place** | every lesson rings one seat with chalk, and his ruler strikes the rest of the hall until it ends | only from the seat does he hear the answer to his lesson | 2 and 3: the seat changes in the middle of the lesson | crumbles to chalk dust; the cap floats down on it, and the easel falls over |
 
+The table gives each boss's plain rule. The parts that vary it, up to the last stand, are in [boss_fights.md](../tech/boss_fights.md).
+
 ## The three beats
 
 Pressure, then an opening earned by being in the right place, then a few seconds to draw. An opening lasts at least 3.4 s after the
@@ -36,6 +38,8 @@ player can be in place, which is time for a hand to draw and an orb to fly.
 - **Mercy.** A blow of the ground throws him and takes voxels, and leaves him alone for 0.8 s; a man on the floor is not struck (for 5 s: he who cannot rise has lost) and
   nothing new is aimed at him until 0.5 s after he stands. A blow of the ground meets the trunk, never the legs he needs to answer it.
   In the story no boss blow leaves the trunk a wound that bleeds him to death.
+- **Heard and, when he looks elsewhere, shown at the edge** of his picture (boss_fights.md, "A danger he does not see").
+- **Lumps.** What a blow knocks out of him lies on the floor for some seconds and can be fetched (boss_fights.md, "Getting back what was lost").
 - **Cover** (`cover`): a glare is cast from a height, and the rays on the floor stop at whatever stands in them.
 - The ground never strikes while the boss's own blow is on its way, while it holds him, or while the room fires.
 - **Dash and jump** (`DuelDodge`) work in the academy's rooms as in a duel: a dash passes aimed bolts, a jump clears low roots.

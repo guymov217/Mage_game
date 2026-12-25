@@ -61,7 +61,7 @@ static func doused(a: Creature) -> void:
 ## The first water of the last part leaves a spark: she burns up once more, and flies faster.
 static func clings(a: Creature, at: Vector3) -> bool:
 	var m := a.memory
-	if act(a) != LAST or int(m.rounds) >= int(cfg().last_times):
+	if act(a) != LAST or int(m.get("rounds",0)) >= int(cfg().last_times):
 		return false
 	m.half = true
 	m.gutter_until = -INF

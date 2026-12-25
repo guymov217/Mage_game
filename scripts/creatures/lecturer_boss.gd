@@ -164,7 +164,7 @@ static func _lesson(a: Creature) -> void:
 ## the lesson is over: only there is it quiet, and only from there does he hear an answer.
 static func _seat(a: Creature) -> void:
 	var m := a.memory
-	if not is_finite(a.next_attack) or m.get("plain",false):
+	if not is_finite(a.next_attack) or m.hard or m.get("plain",false):   # (his Master keeps to the slate and the hourglass)
 		m.seat = Vector3.INF
 		return
 	var row: Dictionary = Ground.cfg("forgotten_lecturer")

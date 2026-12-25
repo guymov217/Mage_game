@@ -136,6 +136,31 @@ func test_nobody_stays_in_the_wall() -> void:
 	await _close(d)
 
 
+## A cut spine or a broken leg is felt to the end of a story fight, and does not leave him crawling. In a Master's trial it does.
+func test_he_limps_and_does_not_crawl() -> void:
+	for level in ["normal","hard"]:
+		var d := await _open("pot_heart")
+		var a := d.active[0]
+		a.next_attack = a.age+99.0
+		a.memory.beat_at = a.age+99.0
+		Ground.of(a)
+		d.difficulty = level
+		var f: Fighter = d.wizard.f
+		f.by_name.thighL.fracture = 2
+		f.by_name.thighL.fractured = true
+		await _steps(0.1)
+		var left: float = f.leg_func("L")
+		f.cord_legs = 0.0
+		await _steps(0.1)
+		if level == "hard":
+			t.check(left < 0.1 and f.leg_func("R") < 0.1,"the Master's trials spare him nothing")
+		else:
+			t.check(left > 0.5 and left < 0.9,"a broken leg is a cracked one: he limps (%.2f)" % left)
+			t.eq(f.leg_func("R"),float(Ground.cfg("rules").cord_least),"a cut spine leaves him slower")
+			t.check(f.can_stand(),"and he stands")
+		await _close(d)
+
+
 ## A danger under his feet that he does not see, because he looks up, warns him at the edge of his picture; one he sees does not.
 func test_a_danger_out_of_his_picture() -> void:
 	var d := await _open("ink_whale")

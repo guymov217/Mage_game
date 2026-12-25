@@ -21,7 +21,7 @@ static func cfg() -> Dictionary:
 
 ## (Tests of its body hold its will, or set memory.plain: then the parts are off and the plain rules hold.)
 static func on(a: Creature) -> bool:
-	return is_finite(a.next_attack) and not a.memory.get("plain",false)
+	return is_finite(a.next_attack) and not a.memory.hard and not a.memory.get("plain",false)
 
 
 static func act(a: Creature) -> int:

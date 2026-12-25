@@ -276,6 +276,10 @@ test_sky_chapter
 test_sky_tutor
 test_observatory
 test_storm_boss
+# The seven story bosses: the ground, the parts of each fight, what is left of them.
+test_living_bosses
+test_boss_acts
+test_remains
 # Illustrated travel and status screens.
 test_travel_screen
 # Moonlit campus, chapter four, the living atlas and its keeper.
