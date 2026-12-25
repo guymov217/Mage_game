@@ -1,32 +1,6 @@
-extends "res://tests/pair_kit.gd"
+extends "res://tests/pair_duel_kit.gd"
 ## The unique pairs in a real offline duel, without the School Lab: either seat, a book that holds them, the duel's own limits.
 ## The ordinary duel of seven schools holds no pair and nothing of theirs is in its court.
-const BOOK := {"wildfire": ["Y", "M"], "firewild": ["M", "Y"], "lifeline": ["heart", "C"], "bonesetter": ["C", "heart"],
-	"prism": ["plus", "triangle"], "snowblind": ["triangle", "plus"], "brand": ["horseshoe", "M"], "splinter": ["three_arcs", "triangle"]}
-const EXTRA := ["Y", "heart", "C", "plus", "horseshoe", "three_arcs"]
-
-
-static func wide() -> Array:
-	var out := GlyphBank.mvp_symbols()
-	for sym: String in EXTRA:
-		if sym not in out:
-			out.append(sym)
-	return out
-
-
-func duel(o := {}) -> DuelMatch:
-	var opts := {"school_lab": false, "party": false, "foe": "still", "book": wide()}
-	opts.merge(o, true)
-	return await lab_match([], opts)
-
-
-func _voxels(f: Fighter) -> int:
-	var n := 0
-	for p: VoxelPart in f.parts:
-		if is_instance_valid(p) and not p.severed:
-			n += p.alive_count
-	return n
-
 
 func test_the_ordinary_duel_holds_no_pair() -> void:
 	t.eq(Pairs.in_book(GlyphBank.mvp_symbols(), Tuning.arr("duel.forms")), [], "the seven schools make no unique pair")

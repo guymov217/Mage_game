@@ -31,7 +31,7 @@ static func join(b: DuelBot) -> RefCounted:
 
 ## The pair he draws in place of `plain` (the brain's own choice), or `plain`.
 func attack(me: Dictionary, foe: Dictionary, symbols: Array, plain: Dictionary) -> Dictionary:
-	if float(me.mana) < float(cfg.mana) or me.down or foe.is_empty() or rng.randf() >= float((cfg.draw_p as Array)[bot.tier - 1]):
+	if float(me.mana) < float(cfg.mana) or me.down or not foe.has("drawing") or rng.randf() >= float((cfg.draw_p as Array)[bot.tier - 1]):
 		return plain
 	var held: Array = home.in_book(symbols, bot.caster.forms_allowed)
 	var open := reasons(me, foe).filter(func(r): return r.pair in held)

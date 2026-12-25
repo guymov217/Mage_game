@@ -1,7 +1,5 @@
-extends "res://tests/pair_kit.gd"
+extends "res://tests/pair_duel_kit.gd"
 ## The unique pairs in the campaign's creature rooms: a real room, its own creature with its own rules, the drawn spell.
-const BOOK := {"wildfire": ["Y", "M"], "firewild": ["M", "Y"], "lifeline": ["heart", "C"], "bonesetter": ["C", "heart"],
-	"prism": ["plus", "triangle"], "snowblind": ["triangle", "plus"], "brand": ["horseshoe", "M"], "splinter": ["three_arcs", "triangle"]}
 
 
 func room(key: String) -> CreatureDirector:

@@ -1,0 +1,27 @@
+extends "res://tests/pair_kit.gd"
+## A real offline duel, without the School Lab, whose books hold the unique pairs.
+const BOOK := {"wildfire": ["Y", "M"], "firewild": ["M", "Y"], "lifeline": ["heart", "C"], "bonesetter": ["C", "heart"],
+	"prism": ["plus", "triangle"], "snowblind": ["triangle", "plus"], "brand": ["horseshoe", "M"], "splinter": ["three_arcs", "triangle"]}
+const EXTRA := ["Y", "heart", "C", "plus", "horseshoe", "three_arcs"]
+
+
+static func wide() -> Array:
+	var out := GlyphBank.mvp_symbols()
+	for sym: String in EXTRA:
+		if sym not in out:
+			out.append(sym)
+	return out
+
+
+func duel(o := {}) -> DuelMatch:
+	var opts := {"school_lab": false, "party": false, "foe": "still", "book": wide()}
+	opts.merge(o, true)
+	return await lab_match([], opts)
+
+
+func _voxels(f: Fighter) -> int:
+	var n := 0
+	for p: VoxelPart in f.parts:
+		if is_instance_valid(p) and not p.severed:
+			n += p.alive_count
+	return n

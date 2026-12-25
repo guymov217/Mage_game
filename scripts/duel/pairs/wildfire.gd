@@ -888,6 +888,8 @@ func blade(a: Vector3, b: Vector3, r: float) -> void:
 
 
 func hazard(at: Vector3) -> Vector3:
+	if not trap.is_empty() and near_flat(trap.at, at, float(trap.r)):
+		return trap.at
 	var i := roots.fire_at(at, float(cfg.lick_m) * 2.0)
 	return roots.pos[i] if i >= 0 else Vector3.INF
 
