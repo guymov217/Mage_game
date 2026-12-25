@@ -736,6 +736,10 @@ func animate(a, dt: float) -> void:
 					pivot = _pivot("spine")
 					var angle := side*(0.17*sin(t*2.1+phase)+wind*0.36)
 					axis = Vector3(0.0,-0.73,0.68)*angle
+				elif id.begins_with("left_") or id.begins_with("right_"):
+					# Its boards swing on the spine (memory.clap_k: under 0 open past flat, over 0 closing on each other).
+					pivot = _pivot("spine")
+					axis = Vector3(0.0,-0.73,0.68)*(-1.0 if id.begins_with("left_") else 1.0)*float(mem.get("clap_k",0.0))
 				elif id=="bookmark":
 					axis.z = 0.09*sin(4*t)
 				elif id=="cast_sparks":

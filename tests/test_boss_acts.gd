@@ -149,6 +149,90 @@ func test_moth_mother() -> void:
 	await _close(d)
 
 
+## One blow to the binding in each part: the ribbon, the torn pages, the stone between the boards, and both once more.
+func test_open_tome() -> void:
+	var d := await _open("open_tome")
+	var a := d.active[0]
+	var m := a.memory
+	var Tome := d.Boss.Atlas
+	var Acts := Tome.Acts
+	var known := open_by("open_tome")
+	t.check("fire" in known and Acts.cfg().burn_with.has("fire"),"what burns its pages is open by its chapter")
+	t.check(Acts.cfg().wedge_with.any(func(s: String) -> bool: return s in known),"and so is a stone")
+	var serial := [500]
+	var bind_ := func() -> void:
+		serial[0] += 1
+		a.last_spell_id = serial[0]
+		a.last_part = "left_binding"
+		Tome.hit(a,"earth","bolt",3.0,Tome.cover(a),"")
+	m.goal = int(Acts.cfg().goal)
+	bind_.call()
+	t.eq(m.hits,0,"unjammed, its binding holds")
+	t.check(Acts.ribbon(a),"in the first part the turning flings the ribbon out")
+	Tome._jam(a)
+	bind_.call()
+	t.eq(Acts.act(a),Acts.PAGES,"one blow, one part")
+	m.jam_until = 0.0
+	await _steps(0.3)
+	_hold(a)
+	t.check(not Acts.ribbon(a),"now it keeps its ribbon in")
+	t.eq(m.stage,0,"and reads on")
+	# The torn pages lie where the floor was turned, never on the fold, and light one another.
+	var g = Ground.of(a)
+	for round_ in 4:
+		d.wizard.f.teleport(Vector3(-4,1,-3 if round_%2 else 3))
+		await _steps(0.1)
+		Acts.turned(a,{"at":Vector3(0,0,a.home.z+(-6.0 if round_%2 else 6.0))})
+	t.check(m.leaves.size() <= int(Acts.cfg().most) and m.leaves.size() >= 6,"the room fills, and not over (%d)" % m.leaves.size())
+	for leaf: Dictionary in m.leaves:
+		t.check(absf(leaf.at.z-a.home.z) >= 1.9 and absf(leaf.at.x) < 10.0 and absf(leaf.at.z) < 9.0,"a page lies on its half, not on the fold (%s)" % leaf.at.snappedf(0.1))
+		t.check(Acts.taken(a,leaf.at),"nothing of his falls there")
+	await _steps(1.0)
+	var need := int(Acts.cfg().burn)
+	for i in 40:
+		if m.stage == 1:
+			break
+		if m.leaves.is_empty():
+			Acts.turned(a,{"at":Vector3(0,0,a.home.z+6.0)})
+		var one: Dictionary = m.leaves[0]
+		(one.node.get_meta("spell_mark") as Callable).call(_spec("water"),one.at)
+		if float(one.lit) < 0.0:
+			(one.node.get_meta("spell_mark") as Callable).call(_spec("fire"),one.at)
+		t.check(float(one.lit) >= 0.0,"fire burns a page")
+		await _steps(float(Acts.cfg().burn_s)+0.2)
+	t.check(m.stage == 1 and int(m.burnt) >= need,"enough of it has burnt: its boards hang loose (%d)" % m.burnt)
+	bind_.call()
+	t.eq(Acts.act(a),Acts.CLAP,"the second blow")
+	m.jam_until = 0.0
+	await _steps(0.3)
+	for part in [Acts.CLAP,Acts.CLOSING]:
+		if part == Acts.CLOSING:
+			m.hits = Acts.CLOSING
+			m.stage = 0
+			m.wedges = 0
+			m.jammed_at = -1
+			if Tome.folded(a):
+				m.fold.away()
+				m.erase("fold")
+		for i in int((Acts.cfg().wedges as Array)[part]):
+			_hold(a)
+			t.check(not Acts.wedge(a,["earth"],a.pos()),"while its boards are not open a stone is only a stone")
+			var h: Dictionary = g.open(Ground.cfg("open_tome").clap,{"at":Vector3(-3,0,0)})
+			Acts.clap(a,h)
+			await _steps(0.6)
+			t.check(not Acts.wedge(a,["fire"],a.pos()),"fire does not hold them")
+			t.check(Acts.wedge(a,["earth"],a.pos()),"a stone does")
+			t.check(h.phase == "gone","and the clap is off")
+		t.eq(m.stage,1,"they are stuck")
+		if part == Acts.CLAP:
+			bind_.call()
+			t.eq(Acts.act(a),Acts.LAST,"the third blow")
+			t.check(Acts.ribbon(a) or m.leaves.size() > int(Acts.cfg().bare),"it reads on with its ribbon flying")
+	bind_.call()
+	t.check(not a.alive or d.finished,"and the last blow closes it")
+	await _close(d)
+
+
 ## What a blow knocks out of him lies where he can walk to it, only he can lift it, and it never gives more than it took.
 func test_lumps() -> void:
 	var d := await _open("moth_mother")

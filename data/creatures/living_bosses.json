@@ -56,12 +56,16 @@
     "score": [["bolt","walk","hail","bolt"], ["walk","gust","hail","bolt","gust"]]
   }, "doc": "living_bosses.md, Devouring Cloud. fast_s: how long it must be starved in each phase. eye: the wall of hail round the calm place under its open heart (r0 is the calm); the hail holds off up to eye_wait_s longer when he is far; a spell sent from farther out than eye_edge_m past r0 is lost in the hail. The eye drifts at drift_mps toward drift_to_m once the storm was broken", "impl": true},
   "open_tome": {"value": {
-    "first_s": 0.6, "rest_s": [0.35, 0.3, 0.6], "open_rest_s": 0.6, "ribbon_s": 4.4, "after_turn_s": 1.0, "after_blow_s": 0.7,
+    "first_s": 0.6, "rest_s": [0.35, 0.4, 0.4, 0.3, 0.4, 0.6], "open_rest_s": 0.6, "ribbon_s": 4.4, "after_turn_s": 1.0, "after_blow_s": 0.7,
+    "acts": {"goal": 5, "leaves": [0, 3, 0, 1, 1], "most": 8, "burn": 9, "bare": 1, "burn_with": ["fire", "lightning", "light"], "catch_m": 1.8, "catch_s": 0.9, "burn_s": 1.7,
+        "leaf": {"name": "torn_leaf", "aim": "at", "shape": "disc", "look": "ink", "tell": 0.9, "active": 0.2, "stay": 9999.0, "every": 1.1, "hits": 0, "r1": 0.85, "J": 8.0, "push": "up", "school": "water", "sound": "spell.water.impact"},
+        "open_s": 0.35, "wedges": [0, 0, 3, 0, 2], "wedge_with": ["earth", "ice", "nature", "metal", "crystal"], "spit_s": 1.6, "behind_m": 1.7, "sink_m": 1.0, "fly_mps": 5.5},
+    "clap": {"name": "board_clap", "aim": "at", "shape": "disc", "look": "dust", "tell": 2.4, "lock": 1.2, "active": 0.35, "busy_s": 0.9, "r1": 2.1, "J": 21.0, "push": "out", "school": "earth", "sound": "world.column_crash"},
     "turn": {"name": "page_turn", "aim": "half", "shape": "lane", "look": "dust", "tell": 1.7, "active": 0.45, "r1": 26.0, "half": 6.4, "J": 19.0, "push": "up", "school": "air", "sound": "world.column_crash", "lash": 1.2},
-    "blot": {"name": "ink_blot", "aim": "at", "shape": "disc", "look": "ink", "tell": 1.2, "lock": 0.72, "active": 0.3, "r1": 1.05, "J": 15.0, "push": "out", "school": "water", "sound": "spell.water.impact"},
-    "lines": {"name": "ink_lines", "aim": "lane", "count": 3, "deg": 28.0, "shape": "lane", "look": "ink", "tell": 1.1, "lock": 0.78, "active": 0.3, "r0": 1.0, "r1": 14.0, "half": 0.7, "J": 15.0, "push": "along", "school": "water", "sound": "spell.water.impact"},
-    "score": [["turn","blot","blot"], ["turn","lines","turn","blot"], ["blot","lines"]]
-  }, "doc": "living_bosses.md, Open Tome. turn: the half of the hall he stands in is thrown over (tell grows with his way to the fold); its strike flings the ribbon out for ribbon_s, the only time it can be burnt; after_turn_s: its own next page waits that long. The third score is played while it is jammed", "impl": true},
+    "blot": {"name": "ink_blot", "aim": "at", "shape": "disc", "look": "ink", "tell": 1.2, "lock": 0.72, "active": 0.3, "r1": 1.05, "J": 12.0, "push": "out", "school": "water", "sound": "spell.water.impact"},
+    "lines": {"name": "ink_lines", "aim": "lane", "count": 3, "deg": 28.0, "shape": "lane", "look": "ink", "tell": 1.1, "lock": 0.78, "active": 0.3, "r0": 1.0, "r1": 14.0, "half": 0.7, "J": 12.0, "push": "along", "school": "water", "sound": "spell.water.impact"},
+    "score": [["turn","blot","blot"], ["turn","blot","turn","lines"], ["clap","lines","blot"], ["turn","lines","turn","blot"], ["clap","turn","blot"], ["blot","lines"]]
+  }, "doc": "living_bosses.md, Open Tome. acts (tome_acts.gd): score and rest go by the part (0 read, 1 torn pages, 2 clap, 3 and 4 the last stand, 5 jammed); leaves: how many tear at a turn, burn of them open the boards; a page lights what lies within catch_m; clap: from open_s on something of wedge_with holds the boards, wedges of them jam it. turn: the half of the hall he stands in is thrown over (tell grows with his way to the fold); its strike flings the ribbon out for ribbon_s, the only time it can be burnt; after_turn_s: its own next page waits that long.", "impl": true},
   "ink_whale": {"value": {
     "first_s": 0.8,
     "rest_s": [0.4, 0.35, 0.3],

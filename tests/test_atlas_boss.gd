@@ -19,7 +19,10 @@ func _open(hard := false) -> CreatureDirector:
 
 
 ## As after a page has turned: the ribbon hangs out (living_bosses.md; that it comes out only then: test_living_bosses).
+## (memory.plain: the rules of its body alone. The parts of its fight: test_boss_acts.)
 func _flung(a: Creature) -> void:
+	a.memory.plain = true
+	a.memory.goal = int(Atlas._cfg.boss.solving_hits[3 if a.memory.hard else 2])
 	a.memory.ribbon_until = INF
 	Atlas._ribbon_visible(a,true)
 

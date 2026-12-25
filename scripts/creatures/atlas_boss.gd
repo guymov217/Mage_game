@@ -7,6 +7,7 @@ const Beats := preload("res://scripts/creatures/boss_beats.gd")
 const Life := preload("res://scripts/creatures/boss_life.gd")
 const Art := preload("res://scripts/creatures/atlas_boss_art.gd")
 const Leaf := preload("res://scripts/creatures/atlas_leaf.gd")
+const Acts := preload("res://scripts/creatures/tome_acts.gd")
 const TABLE := "res://data/creatures/bestiary/open_tome.json"
 const PAGES := ["earth","fire","water"]
 const BINDINGS := ["spine","left_binding","right_binding"]
@@ -45,7 +46,9 @@ static func enter(a: Creature) -> void:
 		"guard_until":0.0,"smear":false,"wear":false,"sheets":a._remaining.duplicate(),
 		"root_until":0.0,"root_base":Vector3.ZERO,"root_hold":Vector3.ZERO,"moss":{},
 		"hit_at":-1.0,"last_hit":Vector3.ZERO,"stamp":0.0},true)
-	a.memory.merge({"ribbon_until":a.age,"turned":false})
+	a.memory.merge({"ribbon_until":a.age,"turned":false,"leaves":[],"torn":0,"burnt":0,"wedges":0,"wedged":false,"split":false,
+		"jammed_at":-1,"shut_at":-INF,"clap":{},"clap_k":0.0})
+	a.memory.taken = func(p: Vector3) -> bool: return Acts.taken(a,p)
 	a.next_attack = a.age + 1.55
 	Beats.start(a)
 	Art.enter(a)
@@ -91,15 +94,18 @@ static func _pages(a: Creature) -> void:
 	if not is_finite(a.next_attack) or folded(a):
 		return
 	var row: Dictionary = Ground.cfg("open_tome")
+	Acts.step(a)
+	if m.beat > 0 and Acts.on(a):
+		m.goal = int(Acts.cfg().goal)   # (from its first page on it is the fight in parts)
 	if m.stage == 0 and m.burn_until <= 0.0:
-		var out: bool = a.age < float(m.ribbon_until)
+		var out: bool = a.age < float(m.ribbon_until) and Acts.ribbon(a)
 		if a.visual.get_node("bookmark").visible != out:
 			_ribbon_visible(a,out)
 			if out:
 				a.director.flash(ribbon(a),RED,0.6)
 	if m.floor_until > 0.0 or m.move != "" or a.age < m.grip_until:
 		return
-	var id := Beats.press(a,(1 if m.unbound else 0) if m.stage == 0 else 2,m.stage == 1,[],Vector3(a.home.x,0.0,a.home.z))
+	var id := Beats.press(a,(Acts.act(a) if Acts.on(a) else 0) if m.stage == 0 else Acts.JAMMED,m.stage == 1,[],Vector3(a.home.x,0.0,a.home.z))
 	if id == "turn":
 		m.turned = true
 		var h: Dictionary = Ground.of(a).find("page_turn")
@@ -108,8 +114,14 @@ static func _pages(a: Creature) -> void:
 		h.when = func(_h: Dictionary) -> void:
 			if is_instance_valid(a) and a.alive:
 				a.memory.ribbon_until = a.age+float(row.ribbon_s)
-				a.director.cue(a,"weakness")
+				Acts.turned(a,h)
+				if Acts.ribbon(a):
+					a.director.cue(a,"weakness")
 				Life.of(a).lash(a.director.player()-a.pos(),1.6)
+
+
+	elif id == "clap":
+		Acts.clap(a,Ground.of(a).find("board_clap"))
 
 
 static func ribbon_out(a: Creature) -> bool:
@@ -214,7 +226,9 @@ static func hit(a: Creature, school: String, form: String, power: float, at: Vec
 		a.telegraph = 0.0
 		m.move = ""
 		a.next_attack = a.age + float(_cfg.schools.lightning.stun_s)
-	if not m.wear and _wear(a):
+	if m.stage == 0 and Acts.wedge(a,elements,at):
+		return
+	if not m.wear and not Acts.on(a) and _wear(a):
 		m.wear = true
 		if m.stage == 0:
 			_jam(a)
@@ -249,7 +263,7 @@ static func hit(a: Creature, school: String, form: String, power: float, at: Vec
 		force = ev.spec.speed_mps * ev.spec.mass_kg
 	if not stone and force < float(_cfg.mechanic.solving_hit_J):
 		return
-	m.hits = mini(m.goal,int(m.hits)+(2 if stone and m.hard else 1))
+	m.hits = mini(m.goal,int(m.hits)+(2 if stone and m.hard and not Acts.on(a) else 1))
 	m.hit_at = a.age
 	m.last_hit = at
 	if not m.hard and not m.wear:
@@ -328,7 +342,7 @@ static func _choose(a: Creature) -> void:
 		m.next = ""
 		if request == "floor_page" and (m.turn%3 != 0 or Ground.of(a).live() != "") and not m.hard and not d.get_meta("story_beat",-1) == -1:
 			request = "page_cast"   # (in the story the floor is turned, and only every third page is laid out in strips)
-		if request=="floor_page" and folded(a):
+		if request=="floor_page" and (folded(a) or Acts.on(a) and Acts.act(a) != Acts.READ):   # (later the torn pages take the floor)
 			request = "page_cast"
 		_warn(a,request)
 		return
@@ -365,11 +379,15 @@ static func tick(a: Creature, dt: float) -> void:
 		a.torso.angular_velocity = a.torso.angular_velocity.move_toward(Vector3.ZERO,dt*18.0)
 	else:
 		a.face(a.pos()*2.0-d.player() if away else d.player(),dt)
+	Acts.swing(a,dt)
+	var over := Acts.place(a)
+	if over.is_finite():
+		goal = over
 	if m.move == "spine_slam":
 		goal.y += 1.6
 	elif m.move == "cover_clap":
 		goal.y -= 0.87
-	a.seek(goal,3.3 if m.move in ["spine_slam","cover_clap"] else float(a.cfg.speed),dt)
+	a.seek(goal,float(Acts.cfg().fly_mps) if over.is_finite() else 3.3 if m.move in ["spine_slam","cover_clap"] else float(a.cfg.speed),dt)
 	_watch(a)
 	_pages(a)
 	if m.floor_until > 0.0:
@@ -517,6 +535,7 @@ static func _bridge(a: Creature) -> void:
 
 static func cleanup(a: Creature) -> void:
 	_remove_bridge(a)
+	Acts.cleanup(a)
 	if is_instance_valid(a.memory.get("fold")):
 		a.memory.fold.away()
 		a.memory.erase("fold")
