@@ -1,21 +1,22 @@
 extends OrdanTest
-## A Nova whose ring begins where no sign shows it (docs/tech/glyph_reading.md A9, second pass), and the strokes most like
+## A Nova, a Tether or an Orbit whose loop begins where no sign shows it (docs/tech/glyph_reading.md A9, second pass), and the strokes most like
 ## it, which the rule must leave as they were.
 const HumanHand := preload("res://tests/casting/human_hand.gd")
 
 
-func test_most_novas_are_novas_of_their_glyph() -> void:
+func test_forms_that_end_in_a_loop_keep_their_glyph() -> void:
 	var r := Recognizer.new()
-	var hand = HumanHand.new(1077)
 	var syms := GlyphBank.launch_symbols()
-	var right := 0
-	for sym: String in syms:
-		for k in 6:
-			var got := r.recognize(hand.draw({"symbol": sym, "ending": "nova", "level": 0.5 + 0.5 * (k % 2)}), {"symbols": syms})
-			if got.ending == "nova" and got.subject() != null and got.subject().symbol == sym:
-				right += 1
-	report("Novas read with their glyph: %d of %d" % [right, syms.size() * 6])
-	at_most(86, right, "at least 86 of the 102 Novas are read with their own glyph")
+	for form: Array in [["nova", 86], ["tether", 86], ["orbit", 90]]:
+		var hand = HumanHand.new(1077)
+		var right := 0
+		for sym: String in syms:
+			for k in 6:
+				var got := r.recognize(hand.draw({"symbol": sym, "ending": form[0], "level": 0.5 + 0.5 * (k % 2)}), {"symbols": syms})
+				if got.ending == form[0] and got.subject() != null and got.subject().symbol == sym:
+					right += 1
+		report("%s read with their glyph: %d of 102" % [form[0], right])
+		at_most(int(form[1]), right, "at least %d of the 102 %s strokes are read with their own glyph" % [form[1], form[0]])
 
 
 func test_spirals_and_closed_glyphs_stay_what_they_were() -> void:

@@ -123,6 +123,8 @@ var _mark_deep_gain: float
 var _mark_deep_rise: float
 var _nova_deep: Array          ## ending.nova_deep_cuts: from, to, step
 var _nova_deep_gain: float
+var _nova_deep_floor: float
+var _teth_deep_gain: float
 var _nova_deep_near: float
 var _nova_deep_far: float
 var _nova_deep_size: float
@@ -269,6 +271,8 @@ func _init(symbol_set: Array = []) -> void:
 	_mark_deep_rise = Tuning.f("ending.mark_deep_max_rise")
 	_nova_deep = Tuning.arr("ending.nova_deep_cuts")
 	_nova_deep_gain = Tuning.f("ending.nova_deep_gain")
+	_nova_deep_floor = Tuning.f("ending.nova_deep_floor")
+	_teth_deep_gain = Tuning.f("ending.tether_deep_gain")
 	_nova_deep_near = Tuning.f("ending.nova_deep_near")
 	_nova_deep_far = Tuning.f("ending.nova_deep_far")
 	_nova_deep_size = Tuning.f("ending.nova_deep_size")
@@ -973,42 +977,66 @@ func _square_joins_flick(hyps: Array, pts: PackedVector2Array, cum: PackedFloat3
 	return false
 
 
-## A Nova's ring that _nova_cut did not find, or cut in the wrong place (docs/tech/glyph_reading.md A9). The way out from the
-## glyph to the ring is part of neither, so where the ring begins cannot be told from the ring: the glyph decides. Each cut
-## along the stroke whose tail goes round what was drawn before it is read, and the best glyph stands if it reads
-## ending.nova_deep_gain better than the whole line and than every other cut.
+## The forms that end in a loop (Nova, Tether, Orbit), where no cut found the loop's start or one found it in the wrong
+## place (docs/tech/glyph_reading.md A9). The way out from the glyph to the loop is part of neither, so the loop cannot say
+## where it begins: the glyph decides. Each cut along the stroke whose tail has the form's shape is read, and the best glyph
+## stands if it reads ending.nova_deep_gain better than the whole line and than every other cut.
 func _ring_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, total: float, syms: Array, opts: Dictionary, strict: float) -> void:
-	if not _has_power("nova"):
-		return
 	var n := pts.size()
-	var cuts: Array = []
+	var best := {}
+	var top := -INF
+	var read := ""
+	var last := -1
 	var u := float(_nova_deep[0])
 	while u <= float(_nova_deep[1]) + 1e-6:
 		var k := _index_at(cum, u * total)
 		u += float(_nova_deep[2])
-		if k >= 6 and k <= n - 10 and not k in cuts and _rings(pts, k):
-			cuts.append(k)
-	if cuts.is_empty():
+		if k < 6 or k > n - 10 or k == last:
+			continue
+		last = k
+		var glyph := pts.slice(0, k + 1)
+		var form := _loop_form(pts, k, glyph)
+		if form.is_empty():
+			continue
+		var sr := _search(glyph, syms, opts, strict)
+		if sr["label"] != "" and float(sr["score"]) > top:
+			top = float(sr["score"])
+			read = sr["label"]
+			best = {"kind": "nova", "cut": k, "ending": form["ending"], "p": 1.0, "cue": 1.0, "charge": 0.0, "dir": form["dir"],
+				"gpts": glyph, "closes": false, "xloops": int(form.get("loops", 0)), "apex": k, "stop_cue": false, "tail_need": INF}
+	if best.is_empty() or top < _nova_deep_floor or (best["ending"] != "orbit" and _curls_on(pts, int(best["cut"]))):
 		return
-	var best := {}
-	var cut := 0
-	for k: int in cuts:
-		var sr := _search(pts.slice(0, k + 1), syms, opts, strict)
-		if sr["label"] != "" and (best.is_empty() or float(sr["score"]) > float(best["score"])):
-			best = sr
-			cut = k
-	if best.is_empty() or float(best["score"]) < _mixture_floor or _curls_on(pts, cut):
-		return
-	var bar := float(_search(pts, syms, opts, strict)["score"])
-	var others := hyps.filter(func(o: Dictionary) -> bool: return o["ending"] == "nova")
+	var whole := _search(pts, syms, opts, strict)
+	# (small loops at the end of a whole glyph are its modifier, not a lasso's)
+	var bare := _strip_loops(pts, _bbox(pts).size.length())
+	if int(bare["loops"]) > 0:
+		var sr := _search(bare["pts"], syms, opts, strict)
+		if float(sr["score"]) > float(whole["score"]):
+			whole = sr
+	# a glyph's own last line with a small loop at its tip has a lasso's shape, and the glyph may read without that line
+	var gain := _nova_deep_gain
+	if best["ending"] == "tether" and whole["label"] == read:
+		gain = maxf(gain, _teth_deep_gain)
+	var bar := float(whole["score"])
 	for o: Dictionary in hyps:
 		bar = maxf(bar, float(_search(o["gpts"], syms, opts, strict)["score"]))
-	if float(best["score"]) < bar + _nova_deep_gain:
+	if top < maxf(bar + _nova_deep_gain, float(whole["score"]) + gain):
 		return
-	for o: Dictionary in others:
-		hyps.erase(o)
-	hyps.append({"kind": "nova", "cut": cut, "ending": "nova", "p": 1.0, "cue": 1.0, "charge": 0.0, "dir": Vector2.ZERO,
-		"gpts": pts.slice(0, cut + 1), "closes": false, "xloops": 0, "apex": cut, "stop_cue": false, "tail_need": INF})
+	hyps.assign(hyps.filter(func(o: Dictionary) -> bool: return not o["ending"] in ["nova", "tether", "orbit"]))
+	hyps.append(best)
+
+
+## The form with a loop that the stroke from `cut` on has the shape of, whatever marks its start, or {}.
+func _loop_form(pts: PackedVector2Array, cut: int, glyph: PackedVector2Array) -> Dictionary:
+	if _has_power("nova") and _rings(pts, cut):
+		return {"ending": "nova", "dir": Vector2.ZERO}
+	var tail := pts.slice(cut)
+	var box := _bbox(glyph)
+	if _has_power("orbit"):
+		var orb := _orbit_of(tail, glyph, box)
+		if not orb.is_empty():
+			return orb
+	return _tether_of(tail, glyph, box.size.length(), {}, true) if _has_power("tether") else {}
 
 
 ## Whether the stroke from `cut` on is one ring round all that was drawn before it.
