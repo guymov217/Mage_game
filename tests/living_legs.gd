@@ -37,6 +37,14 @@ func begin(h, director: CreatureDirector, moving: bool) -> void:
 	worst_need = 0.0
 	no_way = 0
 	boss = d.active[0]
+	# (every fight has a clock of its own: nothing of the last one's may reach into it)
+	_dash_at = -INF
+	_way_seen = -1.0
+	_blocked_till = -INF
+	_was_at = 0.0
+	_was = Vector3.ZERO
+	_keep = Vector3.ZERO
+	post = Vector3.INF
 	_tick = _step
 	h.get_tree().physics_frame.connect(_tick)
 	_met = {}
@@ -48,7 +56,8 @@ var _known := []
 ## In a fight of several each has a ground of its own (docs/bestiary/living_fights.md): he sees them all.
 func _meet(g) -> void:
 	_known.append(g)
-	g.struck.connect(host._struck)
+	if host.has_method("_struck"):
+		g.struck.connect(host._struck)
 	g.opened.connect(_judge.bind(g))
 	g.opened.connect(func(h: Dictionary) -> void:
 		var met: Dictionary = _met.get_or_add(h.name,{"n":0,"at":-INF})

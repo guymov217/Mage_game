@@ -18,6 +18,9 @@ var _away := Vector3.INF
 var _until := -1.0
 
 
+var _drawn: Array = []               # the pairs it drew last
+
+
 ## Null in the School Lab (its rival is taught by the lab) and wherever there are no pairs.
 static func join(b: DuelBot) -> RefCounted:
 	var u := b.court.get_node_or_null("UniquePairs")
@@ -34,13 +37,20 @@ static func join(b: DuelBot) -> RefCounted:
 
 ## The pair he draws in place of `plain` (the brain's own choice), or `plain`.
 func attack(me: Dictionary, foe: Dictionary, symbols: Array, plain: Dictionary) -> Dictionary:
+	var last: Variant = home.last
+	if is_instance_valid(last) and last.source == bot.wizard.f and last.age < float(cfg.follow_s) and last.told.has("paid_off"):
+		return plain      # (the pair has opened him: now the plain blow that ends it)
 	if not draws or float(me.mana) < float(cfg.mana) or me.down or not foe.has("drawing") or rng.randf() >= float((cfg.draw_p as Array)[bot.tier - 1]):
 		return plain
 	var held: Array = home.in_book(symbols, bot.caster.forms_allowed)
 	var open := reasons(me, foe).filter(func(r): return r.pair in held)
 	if open.is_empty():
 		return plain
+	var fresh := open.filter(func(r): return r.pair not in _drawn)      # (he does not show the same trick twice running)
+	if not fresh.is_empty():
+		open = fresh
 	var pick: Dictionary = open[rng.randi_range(0, open.size() - 1)]
+	_drawn = [pick.pair] + _drawn.slice(0, int(cfg.repeat) - 1)
 	var ids := (pick.pair as String).split("+")
 	var glyphs := []
 	for id in ids:
@@ -52,35 +62,50 @@ func attack(me: Dictionary, foe: Dictionary, symbols: Array, plain: Dictionary) 
 		"speed": float(rules.speed) * float(rank.speed_k), "delay": 0.0, "feint": false, "echo": false, "high": false, "arm": bool(pick.get("arm", false))}
 
 
-## Every pair whose moment this is: {pair, form, why}.
+## Every pair whose moment this is: {pair, form, why, arm}. The rows of data/pairs.json say when; the first that holds counts.
 func reasons(me: Dictionary, foe: Dictionary) -> Array:
+	var true_now := now(me, foe)
 	var out := []
+	var rows: Dictionary = home.table()
+	for id: String in rows:
+		for r: Dictionary in rows[id].bot:
+			if (r["when"] as Array).all(func(c): return true_now[c]):
+				var pick := r.duplicate()
+				pick["pair"] = id
+				out.append(pick)
+				break
+	return out
+
+
+## What a bot can tell about this moment, by the names data/pairs.json uses.
+func now(me: Dictionary, foe: Dictionary) -> Dictionary:
 	var at: Vector3 = foe.pos
 	var far := at.distance_to(me.pos)
-	var f := bot.wizard.f
+	var pace := (foe.vel as Vector3).slide(UP).length()
 	var here := home as Node
-	if Bones.worst_bone(f) != null:
-		out.append({"pair": "telekinesis+life", "form": "nova", "why": "own broken limb"})
-	elif foe.drawing and far <= float(cfg.near_m) and not foe.ward:
-		out.append({"pair": "telekinesis+life", "form": "bolt", "why": "his wand arm is out", "arm": true})
-	if not foe.airborne and (foe.vel as Vector3).slide(UP).length() <= float(cfg.still_mps):
-		out.append({"pair": "nature+fire", "form": "bolt", "why": "he stands"})
-	if foe.down or _wood(at):
-		out.append({"pair": "fire+nature", "form": "bolt", "why": "he is down" if foe.down else "wood beside him"})
-	var mid: Vector3 = here.hazard(at.lerp(me.pos, 0.35))
-	if mid.is_finite() and not foe.ward:
-		out.append({"pair": "life+telekinesis", "form": "bolt", "why": "a zone between them"})
-	if far >= float(cfg.far_m) and not foe.ward:
-		out.append({"pair": "light+ice", "form": "bolt", "why": "far and in the clear"})
-	var ice := Ice.mirrors(here, at, float(cfg.ice_m), 9).size()
-	if ice >= int(cfg.ice_n):
-		out.append({"pair": "ice+light", "form": "bolt", "why": "ice round him"})
-	if foe.drawing and not foe.ward:
-		out.append({"pair": "metal+fire", "form": "bolt", "why": "he draws", "arm": true})
 	var other: Wizard = bot.court.wizards[foe.slot] if foe.has("slot") else null
-	if ice >= int(cfg.ice_n) or here.soaked(at.slide(UP)) or (other != null and ClothLayer.soak_k(other.f) >= float(cfg.wet_k)):
-		out.append({"pair": "sound+ice", "form": "bolt", "why": "wet or frozen"})
-	return out
+	var ice := Ice.mirrors(here, at, float(cfg.ice_m), 9).size() >= int(cfg.ice_n)
+	var floor_ := not bool(foe.airborne)
+	return {"own_break": Bones.worst_bone(bot.wizard.f) != null, "he_draws": foe.drawing, "no_ward": not foe.ward, "ward": foe.ward,
+		"near": far <= float(cfg.near_m), "far": far >= float(cfg.far_m), "close": far <= float(cfg.close_m),
+		"on_floor": floor_, "still": pace <= float(cfg.still_mps), "runs": floor_ and pace >= float(cfg.runs_mps), "down": foe.down,
+		"wood": _wood(at), "ice": ice, "cornered": floor_ and _cornered(at, me.pos),
+		"wet": here.soaked(at.slide(UP)) or (other != null and ClothLayer.soak_k(other.f) >= float(cfg.wet_k)),
+		"zone_between": (here.hazard(at.lerp(me.pos, 0.35)) as Vector3).is_finite(),
+		"shots": _shot_at(me), "held_fast": other != null and other.f.slow_timer > 0.0 and other.f.slow_factor <= 0.05,
+		"own_low": float(me.mana) <= float(cfg.low_mana)}
+
+
+## Something flies at him that a row of vents would carry over his head.
+func _shot_at(me: Dictionary) -> bool:
+	return (bot._seen.get("incoming", []) as Array).any(func(p): return (p.vel as Vector3).dot((me.pos as Vector3) - (p.pos as Vector3)) > 0.0)
+
+
+## A wall close behind him, seen from where the bot stands.
+func _cornered(at: Vector3, from: Vector3) -> bool:
+	var way := (at - from).slide(UP).normalized()
+	var space := home.court.get_world_3d().direct_space_state as PhysicsDirectSpaceState3D
+	return not space.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + way * float(cfg.corner_m), VoxelPart.LAYER_WORLD)).is_empty()
 
 
 func _wood(at: Vector3) -> bool:

@@ -127,7 +127,11 @@ func _forms() -> Array:
 				if form not in open_ and form != "tether":   # (SchoolTether.allowed is the lasso's own gate)
 					open_.append(form)
 			return open_
-	return Tuning.arr("duel.forms").duplicate()
+	var plain: Array = Tuning.arr("duel.forms").duplicate()
+	for form: String in Pairs.forms_of(_choices):      # (two of the seven that own their spell: its campaign forms too)
+		if form not in plain:
+			plain.append(form)
+	return plain
 
 
 func open() -> void:

@@ -16,13 +16,15 @@ var linger_s := 4.5
 var age := 0.0
 var vox: VoxelShape
 var light := -1
+var look := {}
 var _low := 0.0
 var _tall := 1.7
 var _met := {}
 
 
-func setup(victim: Fighter, look: Dictionary) -> void:
+func setup(victim: Fighter, look_: Dictionary) -> void:
 	f = victim
+	look = look_
 	kind = look.get("kind", "flame")
 	climb_s = float(look.get("climb_s", climb_s))
 	top = float(look.get("top", top))
@@ -83,6 +85,9 @@ func _process(_dt: float) -> void:
 		return
 	if kind == "frost":
 		_frost()
+		return
+	if kind == "plaster":
+		_plaster()
 		return
 	if kind == "smoulder":
 		return          # (the pair draws its own wound; only the recoil and the smoke below it are shared)
@@ -145,6 +150,42 @@ func _process(_dt: float) -> void:
 	elif light >= 0 and is_instance_valid(dir):
 		dir.lights.release(light)
 		light = -1
+
+
+## Matter that sticks: lumps of `colors` on his limbs up to `top`, `fill` of them, hot ones cooling into `cold`; `steam` wisps
+## that go on rising from him; and what does not hold on drips off.
+func _plaster() -> void:
+	var out := []
+	var n := 0
+	var reach := minf(1.0, age / climb_s) * top
+	var left := clampf((climb_s + burn_s + linger_s - age) / 1.2, 0.0, 1.0)
+	var hot := float(look.get("emit", 0.0)) * clampf(1.0 - (age - climb_s) / maxf(0.1, burn_s), 0.0, 1.0)
+	var cols: Array = look.colors
+	var cold: Array = look.get("cold", cols)
+	for p: VoxelPart in f.parts:
+		n += 1
+		if not is_instance_valid(p) or p.severed or p.missing:
+			continue
+		var t := p.global_transform.orthonormalized()
+		for i in 18:
+			var id := n * 31 + i
+			if h(id, 9) > float(look.get("fill", 0.6)):
+				continue
+			var a := TAU * h(id, 1)
+			var d := Vector3(cos(a), 0, sin(a))
+			var y := lerpf(-1.0, 1.0, (i + 0.5) / 18.0)
+			var s := float(look.get("size", 0.09)) * (0.6 + 0.8 * h(id, 5)) * left
+			var run := float(look.get("run_m", 0.0)) * minf(1.0, age * (0.3 + 0.5 * h(id, 6)))
+			var at := t * (Vector3(d.x * p.half_ext.x, y * p.half_ext.y, d.z * p.half_ext.z) + d * s * 0.3) - UP * run
+			if (at.y - _low) / _tall > reach:
+				continue
+			out.append(VoxelShape.cube(at, s, (cold[id % cold.size()] as Color).lerp(cols[id % cols.size()], clampf(hot * 2.0, 0.0, 1.0) if look.has("cold") else 1.0), hot * h(id, 7), 1.0, float(look.get("sheen", 0.0)) * left))
+	for i in int(look.get("steam", 0)):
+		var u := fposmod(age * (0.55 + 0.3 * h(i, 3)) + h(i, 11), 1.0)
+		var s := (0.07 + 0.15 * u) * (1.0 - pow(u, 3.0)) * minf(1.0, left * 1.5)
+		var a := i * 2.4
+		out.append(VoxelShape.cube(Vector3(f.torso.global_position.x, _low + _tall * (0.35 + 0.6 * h(i, 12)), f.torso.global_position.z) + Vector3(cos(a), 0, sin(a)) * (0.24 + 0.12 * u) + UP * u * 0.9, s, Color("ffffff").lerp(Color("cdd7dc"), u), 0.0))
+	vox.set_cubes(out)
 
 
 ## Ice: needles burst off him, and what is left is a rime that whitens his clothes and drops away flake by flake.

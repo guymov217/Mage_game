@@ -258,11 +258,25 @@ static func _lift(a: Creature, slot: int) -> void:
 	m.lifted = slot
 	m.guard_at = a.age + float(Ground.cfg("pot_heart").guard.first_s)
 	m.beat_at = maxf(float(m.beat_at), a.age + float(Ground.cfg("pot_heart").open_rest_s))
-	m.thirst_until = a.age + float(_data.mechanic.thirst_s)
+	m.thirst_until = a.age + float(_data.mechanic.thirst_s) + Acts.drier(a)
 	m.thirst_from = a.age
 	m.healing_until = 0.0
 	a.director.flash(m.anchors[slot].global_position, LEAF, 0.65)
 	a.director.cue(a, "weakness")
+	if Acts.thin(a):
+		# Its glass has been broken before and only sap held the new skin: thirsty, it falls to pieces by itself.
+		_bare(a, a.part_target("glass_pot"))
+
+
+## The jar bursts, and the heart hangs free until its glass has grown again.
+static func _bare(a: Creature, at: Vector3) -> void:
+	var m := a.memory
+	m.stage = 2
+	m.frost_until = 0.0
+	m.regrow_until = m.thirst_until + float(_data.mechanic.glass_regrow_s)
+	_glass(a).visible = false
+	Acts.bared(a)
+	a.director.flash(at, GLASS, 0.95)
 
 
 static func _glass(a: Creature) -> MeshInstance3D:
@@ -290,6 +304,7 @@ static func hit(a: Creature, school: String, form: String, at: Vector3, payload:
 			return
 		m.heart_hits += 1
 		m.torn = 0
+		Acts.struck(a)
 		d.flash(at, HEART, 0.8)
 		if m.heart_hits >= m.heart_goal:
 			d.defeat(a)
@@ -325,13 +340,8 @@ static func hit(a: Creature, school: String, form: String, at: Vector3, payload:
 		return
 	var breaks: bool = ("earth" in types and form == "bolt") or ("sound" in types and d.hand().distance_to(at) <= SOUND_RANGE) or a.age < m.frost_until
 	if m.stage == 1 and a.age < m.thirst_until and breaks:
-		m.stage = 2
-		m.frost_until = 0.0
-		m.regrow_until = m.thirst_until + float(_data.mechanic.glass_regrow_s)
-		_glass(a).visible = false
-		Acts.bared(a)
+		_bare(a, at)
 		m.guard_at = maxf(a.age + float(Ground.cfg("pot_heart").guard.bare_s), float(m.guard_at) if m.guard == "turn" else 0.0)
-		d.flash(at, GLASS, 0.95)
 	elif "ice" in types and m.stage == 1:
 		m.frost_until = a.age + float(_data.schools.ice.freeze_s)
 		d.flash(at, GLASS, 0.5)
@@ -473,6 +483,7 @@ static func tick(a: Creature, dt: float) -> void:
 			m.frost_until = 0.0
 			if m.stage == 1:
 				m.stage = 0
+				Acts.outlasted(a)
 			if not safe and _floor_point(d.player()).distance_to(root.global_position) < PATCH and CastBody.stance(d.wizard) != CastContext.AIRBORNE:
 				var blow := float(_data.attacks.root_stab.damage.J) * float(_data.ai.tiers.trials.damage_k)
 				var base := float(d._balance.enemy_impulse) * float(d._balance.hostile_mass_kg)
@@ -483,6 +494,7 @@ static func tick(a: Creature, dt: float) -> void:
 		m.stage = 0
 		m.regrow_until = 0.0
 		_glass(a).visible = true
+		Acts.regrown(a)
 		d.flash(_glass(a).global_position, GLASS, 0.6)
 	if m.snare:
 		if a.telegraph <= 0.0:

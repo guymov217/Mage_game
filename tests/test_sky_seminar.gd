@@ -210,9 +210,16 @@ func test_ward_blocks_wind_and_real_steam_still_opens_the_boss() -> void:
 		var path := stroke("M","bolt",0.23,0.16,17,{"symbols":["M","wave"],"speed":1.2,"comma_s":0.55})
 		d.caster._on_released(path,point)
 		t.check(d.caster.fire(d.caster.aim_at()),"real two-glyph charge fires")
+		var boss := d.active[0]
 		for i in 145:
 			await get_tree().physics_frame
-			if d.finished or d.active[0].memory.breaks>count:
+			if d.finished or not is_instance_valid(boss) or boss.memory.breaks>count:
 				break
+		t.eq(boss.memory.breaks if is_instance_valid(boss) else count+1,count+1,"real steam opens it once")
+	# (The second break kills it at once; the lesson is won when it has finished dying.)
+	for i in 600:
+		if d.finished:
+			break
+		await get_tree().physics_frame
 	t.check(d.victory and gust.phase=="off","defeating both phases stops the gust")
 	await _end(route)

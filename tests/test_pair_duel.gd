@@ -1,11 +1,14 @@
 extends "res://tests/pair_duel_kit.gd"
 ## The unique pairs in a real offline duel, without the School Lab: either seat, a book that holds them, the duel's own limits.
-## The ordinary duel of seven schools holds no pair and nothing of theirs is in its court.
+## The seven schools of the ordinary duel make six pairs of their own (wave 1 batch A); a ranked, cup or network duel keeps its mixes.
 
-func test_the_ordinary_duel_holds_no_pair() -> void:
-	t.eq(Pairs.in_book(GlyphBank.mvp_symbols(), Tuning.arr("duel.forms")), [], "the seven schools make no unique pair")
-	t.eq(Pairs.in_book(wide(), Tuning.arr("duel.forms")).size(), 8, "the wide book holds the eight that a duel can draw")
-	for o: Dictionary in [{"book": []}, {"book": wide(), "ranked": true}, {"book": wide(), "cup": true}]:
+func test_where_the_pairs_live() -> void:
+	t.eq(Pairs.in_book(GlyphBank.mvp_symbols(), Tuning.arr("duel.forms")), ["fire+water", "water+fire", "fire+earth", "earth+fire", "water+earth", "earth+water"], "what the seven schools make")
+	t.eq(Pairs.in_book(wide(), Tuning.arr("duel.forms")).size(), BOOK.size(), "the wide book holds all that a duel can draw")
+	var plain := await duel({"book": []})
+	t.check(pairs_of(plain) != null, "the ordinary duel has its own")
+	await Kit.close(self, plain)
+	for o: Dictionary in [{"book": [], "ranked": true}, {"book": wide(), "ranked": true}, {"book": wide(), "cup": true}]:
 		var m := await duel(o)
 		t.check(pairs_of(m) == null, "%s: no pairs in the court" % [o.keys()])
 		t.eq(m.casters[0].symbols, GlyphBank.mvp_symbols(), "%s: and the seven in the book" % [o.keys()])

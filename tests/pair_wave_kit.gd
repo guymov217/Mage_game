@@ -1,0 +1,133 @@
+extends "res://tests/pair_beast_kit.gd"
+## ONE HARNESS FOR EVERY BATCH of docs/tech/pairs_plan.md. A batch's suite extends this, names its pairs, calls the three sweeps below and
+## then tests only what each pair does of its own. ONLY=<id> runs the sweeps for one pair, by hand.
+const COAT_ANSWERS := ["burst_coat", "blew", "shed"]          # (what an Imbue notes when it answers a blow)
+const COMES_NEAR := ["mud_pool"]                              # (their Raise works on whoever comes close to it)
+var ONLY := OS.get_environment("ONLY")
+
+
+func plain(o := {}) -> DuelMatch:
+	var opts := {"book": []}
+	opts.merge(o, true)
+	return await duel(opts)
+
+
+## The rival's plain stone at `at`, through the same flight and contact as a drawn Bolt.
+func stone_at(m: DuelMatch, at: Vector3, school := "earth") -> SolidPieces.Piece:
+	var from := m.wizard(1).f.torso.global_position + (at - m.wizard(1).f.torso.global_position).slide(UP).normalized() * 0.7
+	return SpellPhysics.bolt({"cast": 991, "school": school, "from": from, "to": at, "size": "medium", "charge": 1.0,
+		"caster": m.wizard(1).f, "draw": false, "speed": 14.0, "J": 24.0})
+
+
+func foot_of(f: Fighter) -> Vector3:
+	return Vector3(f.torso.global_position.x, 0.0, f.torso.global_position.z)
+
+
+## Every form of `ids` on a man: it moves him, takes matter, and leaves him alive.
+func forms_on_a_man(ids: Array) -> void:
+	for id: String in ids if ONLY == "" else [ONLY]:
+		for form: String in Pairs.forms_of(BOOK[id]):
+			await _form(id, form)
+
+
+func _form(id: String, form: String) -> void:
+	var story: bool = form in ["raise", "imbue"]
+	var m: DuelMatch = await lab_match(BOOK[id]) if story else await plain()
+	await lane(m, 2.6 if form in ["burst", "nova"] else 5.0)
+	var f := m.wizard(1).f
+	var me := m.wizard(0).f
+	var foot := f.torso.global_position
+	foot.y = 0.0
+	var whole := _voxels(f)
+	var spot := foot if form in ["rune", "raise"] else (foot - Vector3(1.0, 0, 0) if form == "wall" else f.torso.global_position)
+	if form == "rune":
+		f.teleport(foot + Vector3(0, 0, -2.4), true)
+	if form == "raise":
+		spot = foot - Vector3(1.6, 0, 0.8)
+	var c := await cast_pair(m, BOOK[id], form, spot, 0.16 if form == "imbue" else 0.23)
+	if t.check(c != null and c.spec.form == form, "%s %s is a live cast" % [id, form]):
+		var told: Dictionary = c.told
+		var J: float = c.budget
+		if form == "rune":
+			await Kit.steps(self, HZ)
+			t.check(c.struck.is_empty(), "%s: the trap waits" % id)
+			f.teleport(foot, true)
+		if form == "imbue":
+			await Kit.steps(self, 30)
+			var h := HitEvent.new()
+			h.caster_id = 1
+			h.school = "earth"
+			h.kind = "blunt"
+			h.velocity = Vector3(-9, 0, 0)
+			h.mass_kg = 1.0
+			HitQueue.current.push(h, me, me.torso, 9.0, me.torso.global_position + Vector3(0.1, 0, 0), 77, Vector3(-1, 0, 0))
+		if form == "raise" and id in COMES_NEAR:
+			await Kit.steps(self, HZ)
+			f.teleport(spot + Vector3(1.0, 0, 0), true)       # (he comes near the heap)
+		if form == "wall":
+			await Kit.steps(self, HZ / 2)
+			f.teleport(spot + Vector3(0.25, 0, 0), true)
+		var fast := 0.0
+		var most := 0
+		var torn := {}
+		m.court.hits.landed.connect(func(_h: HitEvent, who: Fighter, _p: VoxelPart, res: Dictionary) -> void:
+			if who == f:
+				for op: String in (res.get("cloth", {}) as Dictionary).get("ops", []):
+					torn[op] = true)
+		var t0 := Time.get_ticks_usec()
+		var n := 0
+		for i in roundi((4.5 if form == "raise" else 2.5) * HZ):
+			await get_tree().physics_frame
+			n += 1
+			if not f.alive:
+				break
+			fast = maxf(fast, f.torso.linear_velocity.length())
+			most = maxi(most, whole - _voxels(f))
+		if form == "beam":
+			m.court.caster.unpress(m.court.caster.wand_hand())
+		var spent: float = c._given.get(f.get_instance_id(), 0.0) if is_instance_valid(c) else -1.0
+		print("WAVE %-12s %-6s  %.1f of %.0f N s, %.1f m/s, voxels %d, robe %s, blood %.0f, %.2f ms/step, %s" % [id, form, spent, J, fast, most, torn.keys(), f.blood, (Time.get_ticks_usec() - t0) / 1000.0 / n, told.keys()])
+		t.check(f.alive, "%s %s: he lives" % [id, form])
+		if form != "imbue":
+			t.check(fast > 0.7, "%s %s moves him: %.1f m/s" % [id, form, fast])
+			# (a light blow on a whole robe is the robe's to take: then it is the robe that must show it)
+			t.check(most > 0 or not torn.is_empty(), "%s %s takes matter: %d voxels, robe %s" % [id, form, most, torn.keys()])
+		else:
+			t.check(told.keys().any(func(k): return k in COAT_ANSWERS), "%s: the coat answers the blow" % id)
+	await Kit.close(self, m)
+
+
+## The same on a beast that walks. What is laid on the floor is laid where it stands.
+func forms_on_a_beast(ids: Array) -> void:
+	for id: String in ids if ONLY == "" else [ONLY]:
+		for form: String in Pairs.forms_of(BOOK[id]):
+			if form in ["bolt", "imbue"]:      # (the Bolt has its own tests; a Mantle answers whoever strikes its owner)
+				continue
+			var d := await room("alchemy_toad")
+			var a: Creature = d.active[0]
+			var way := (d.player() - a.pos()).slide(UP).normalized()
+			d.wizard.f.teleport(Vector3(a.pos().x, d.player().y - d.wizard.f.torso.global_position.y, a.pos().z) + way * (2.4 if form in ["nova", "burst"] else 5.0), true)
+			await Kit.steps(self, 20)
+			var cells: int = a.visual.cell_count()
+			var c := await cast_at(d, a, BOOK[id], form)
+			if t.check(c != null, "%s %s in a creature's room" % [id, form]):
+				var told: Dictionary = c.told
+				t.check(await until(5 * HZ, func(): return not is_instance_valid(a) or not a.alive or a.visual.cell_count() < cells), "%s %s takes matter off the toad: %s" % [id, form, told.keys()])
+				print("BEAST-FORM %-12s %-6s cells %d, %s" % [id, form, cells - (a.visual.cell_count() if is_instance_valid(a) and a.alive else 0), told.keys()])
+			if form == "beam":
+				d.yard.caster.unpress(d.yard.caster.wand_hand())
+			await shut(d)
+
+
+## And from the other seat, at a player.
+func from_the_other_seat(ids: Array) -> void:
+	for id: String in ids if ONLY == "" else [ONLY]:
+		var m := await plain({"book": wide()})
+		await lane(m, 6.0)
+		var me := m.wizard(0).f
+		var c := await rival_casts(m, BOOK[id])
+		if t.check(c != null, "%s from the other seat" % id):
+			var told: Dictionary = c.told
+			t.check(await until(2 * HZ, func(): return told.has("paid_off")), "%s reaches me: %s" % [id, told.keys()])
+			t.check(me.alive, "and I live")
+		await Kit.close(self, m)

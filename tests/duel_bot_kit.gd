@@ -5,6 +5,17 @@ extends RefCounted
 const Kit := preload("res://tests/duel_c_kit.gd")
 
 
+## A place with a physics space of its own. Matches that share a space do not start alike: the engine hands the second one the body numbers the
+## first gave back, in another order, and solves a man's joints in the order of those numbers. That is 0.04 to 0.15 mm on the first step.
+static func own_space(parent: Node) -> SubViewport:
+	var home := SubViewport.new()
+	home.own_world_3d = true
+	home.size = Vector2i(64, 64)
+	home.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	parent.add_child(home)
+	return home
+
+
 ## With reverse, A plays slot 1. Keep match and seat seeds unchanged and
 ## leave every result indexed by the actual slot (including winner_slot). `book`: symbols for both seats in place of the seven.
 static func play(parent: Node, a: int, b: int, sd: int, seconds: float, beginner := false, reverse := false, book := []) -> Dictionary:

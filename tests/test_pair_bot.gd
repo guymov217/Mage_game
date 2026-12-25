@@ -3,9 +3,9 @@ extends "res://tests/pair_duel_kit.gd"
 const Sense := preload("res://scripts/duel/pairs/bot_sense.gd")
 
 
-func test_the_seven_schools_teach_it_nothing_of_them() -> void:
-	var m := await duel({"foe": "bot", "bot_tier": 5, "book": []})
-	t.check(pairs_of(m) == null and m.bot._pairs == null, "the seven schools give the bot nothing of the pairs")
+func test_a_ranked_duel_teaches_it_nothing_of_them() -> void:
+	var m := await duel({"foe": "bot", "bot_tier": 5, "book": [], "ranked": true})
+	t.check(pairs_of(m) == null and m.bot._pairs == null, "a ranked duel gives the bot nothing of the pairs")
 	await Kit.close(self, m)
 
 
@@ -35,7 +35,14 @@ func test_each_pair_has_its_one_reason() -> void:
 	var names := func(foe: Dictionary) -> Array:
 		var sc := _scene(m, foe)
 		return s.reasons(sc[0], sc[1]).map(func(r): return r.pair)
-	t.eq(names.call({"ward": true}), [], "a running man behind his Ward gives no reason for any")
+	var early := func(foe: Dictionary) -> Array: return names.call(foe).filter(func(id): return id not in ["earth+fire", "water+earth"])
+	t.eq(early.call({"ward": true}), [], "a running man behind his Ward gives reason only for what lies on the floor")
+	t.check("water+earth" in names.call({}) and "water+earth" not in names.call({"vel": Vector3.ZERO}), "he runs: mud")
+	t.check("earth+fire" in names.call({}) and "earth+fire" not in names.call({"airborne": true}), "room to roll: the boulder")
+	t.check("water+fire" in names.call({}) and "water+fire" not in names.call({"ward": true}), "a long lane: vents")
+	t.check("fire+water" in names.call({"drawing": true}) and "fire+water" not in names.call({}), "he draws: the cloud")
+	t.check("earth+water" in names.call({"drawing": true, "pos": m.wizard(1).f.torso.global_position + Vector3(-4, 0, 0)}), "his arm is out and near: clay on it")
+	t.check("fire+earth" in names.call({"down": true}) and "fire+earth" not in names.call({}), "he is down: the melt")
 	t.check("light+ice" in names.call({}), "far and in the clear: Prism")
 	t.check("nature+fire" in names.call({"vel": Vector3.ZERO}), "he stands: Wildfire")
 	t.check("fire+nature" in names.call({"down": true}), "he is down: the burning seed")
@@ -77,7 +84,7 @@ func test_a_higher_rank_draws_them_more() -> void:
 		sc[0].mana = 10.0
 		t.eq(m.bot._pairs.attack(sc[0], sc[1], m.casters[1].symbols, plain), plain, "no pair without the mana")
 		sc[0].mana = 100.0
-		t.eq(m.bot._pairs.attack(sc[0], sc[1], GlyphBank.mvp_symbols(), plain), plain, "and none its book does not hold")
+		t.eq(m.bot._pairs.attack(sc[0], sc[1], ["M"], plain), plain, "and none its book does not hold")
 		await Kit.close(self, m)
 	print("BOT pairs of 400 thoughts, ranks 1, 3, 5: ", drawn)
 	t.check(drawn[0] > 0 and drawn[0] * 2 < drawn[1] and drawn[1] < drawn[2], "rarely at the lowest rank, often at the highest: %s" % [drawn])

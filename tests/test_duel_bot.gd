@@ -124,11 +124,23 @@ func test_sees_a_bolt_then_defends() -> void:
 	await Kit.close(self, m)
 
 
+## Each match in a space of its own: then the seed is all there is, to the last bit. Measured with a recorder of every body, piece in the air and
+## pair cast on every step: in one shared space the men part on step 1 (before any spell, on fe3025bc as well, where the decisions then part at
+## 5.2 s of a 12 s round), in spaces of their own nothing parts in 3709 steps, 30 s with pairs. So a difference here is state that one match
+## leaves to the next, or chance that is not the seed's.
 func test_history_is_seeded() -> void:
-	var a := await Duel.play(self, 2, 2, 105, 5.0)
-	var b := await Duel.play(self, 2, 2, 105, 5.0)
-	t.check(a.ended and b.ended and a.history[0].size() > 1 and a.history[1].size() > 1, "both rounds ran with decisions")
-	t.eq(a.history, b.history, "same seed, same decisions")
+	var runs := []
+	for i in 2:
+		await get_tree().process_frame     # (begun between two steps, both of them: begun inside one, the first step is another)
+		var home := Duel.own_space(self)
+		runs.append(await Duel.play(home, 2, 2, 105, 12.0))
+		home.queue_free()
+	var a: Dictionary = runs[0]
+	var b: Dictionary = runs[1]
+	t.check(a.ended and b.ended and a.history[0].size() > 4 and a.history[1].size() > 4, "both rounds ran with decisions")
+	t.check(not (a.pairs[0] as Dictionary).is_empty() or not (a.pairs[1] as Dictionary).is_empty(), "with a unique pair among them")
+	for k: String in ["history", "hits", "mana", "wards", "pairs", "voxels_lost"]:
+		t.eq(a.get(k), b.get(k), "same seed, same %s" % k)
 
 
 func test_scholars_trade_hits() -> void:

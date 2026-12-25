@@ -173,6 +173,10 @@ func fly() -> void:
 	body_ = RigidBody3D.new()
 	body_.name = "FlyingHat"
 	body_.mass = Tuning.f("wizard.hat_mass_kg")
+	# (Felt that lies about, like any piece knocked off him: a body left on the engine's own layer 1 is the world, and the lens, the aim
+	# and every spell's sight took his flying hat for a wall.)
+	body_.collision_layer = VoxelPart.LAYER_DEBRIS
+	body_.collision_mask = VoxelPart.LAYER_WORLD | VoxelPart.LAYER_DEBRIS | Breakable.LAYER_RUBBLE
 	var shape := CollisionShape3D.new()
 	var cyl := CylinderShape3D.new()
 	cyl.radius = Tuning.f("wizard.hat_body_radius_m")

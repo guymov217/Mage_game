@@ -228,6 +228,8 @@ class Core extends VoxelPart:
 		var moved := 0
 		for look in (n if most == 0 else mini(n,most*4)):
 			_turn = (_turn+1)%n
+			if skel.ids[box_bone[_turn]] in CreatureBones.SPILT:
+				continue   # (the whale's ink stays on the stone as it leaps: its box down there stood the whale on a pillar)
 			var t: Transform3D = skel.now[box_bone[_turn]]
 			var c := (box_rest[_turn] as AABB).get_center()
 			var to := Transform3D(t.basis.orthonormalized(),(t*(c/k+middle)-middle)*k)
@@ -838,9 +840,7 @@ func _release(part: Core, voxels: Array, axis: Vector3, kg: float, whole := fals
 			piece.set_meta("cut_off", voxels.size())
 			piece.linear_velocity = part.velocity_at(piece.global_position) + axis * 0.7
 			piece.angular_velocity = Vector3.UP.cross(axis) * 0.9
-			get_tree().create_timer(float(_body.whole_piece_s), false, true).timeout.connect(func():
-				if is_instance_valid(piece):
-					piece.queue_free())
+			get_tree().create_timer(float(_body.whole_piece_s), false, true).timeout.connect(piece.queue_free)   # (gone with its room before that: no call)
 
 
 ## A great piece lies on its own flesh, not on the corners of the box round it: a box for each third of it, each way.

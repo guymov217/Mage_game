@@ -1,0 +1,12 @@
+# Branches fully contained in main on 25 December 2026, finished work
+#
+# Every commit below is in the history of main. To bring one back: git branch NAME COMMIT
+ebdbfc09d6e1 game/academy-people-2026-12-24
+ae395179572c game/unique-spells-2026-12-24
+b0c11a94b6db game/creature-motion-2026-12-25
+e1a5eddf1466 game/living-bosses-2026-12-24
+c6430f950038 game/pairs-in-play-2026-12-25
+4a5f3146316b game/pot-keeps-progress-2026-12-25
+35ebd848ead2 game/join-pot-pairs-2026-12-25
+dd9a82499fb9 game/pot-dries-2026-12-25
+57616dc5ea92 game/merge-motion-pairs-2026-12-25
