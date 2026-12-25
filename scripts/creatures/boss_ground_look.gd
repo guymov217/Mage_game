@@ -11,6 +11,7 @@ const STYLE := {
 	"stone":  {"crack": "2c2a30", "body": ["5f5a58","84726a","a5968a"], "tip": "e8c98a", "high": 1.1, "lean": 0.35, "size": 0.25, "spray": "84726a"},
 	"flood":  {"crack": "153246", "body": ["1f5a7c","3d93b8","8fdcea"], "tip": "c9f6ff", "high": 0.6, "lean": 0.2, "size": 0.22, "spray": "7fd0e4"},
 	"ink":    {"crack": "14122a", "body": ["1d1a3c","2d2a66","3535a7"], "tip": "7f78ff", "high": 0.9, "lean": 0.4, "size": 0.23, "spray": "3535a7"},
+	"leaf":   {"crack": "2c2140", "body": ["2c2140","3a2c55","4a3a70"], "tip": "8f88ff", "high": 0.35, "lean": 0.5, "size": 0.12, "spray": "3535a7"},
 	"dust":   {"crack": "4a3a58", "body": ["7a6488","b29ab8","e6d6c0"], "tip": "ffe29a", "high": 0.8, "lean": 0.7, "size": 0.15, "spray": "ffe8b8"},
 	"glass":  {"crack": "2b3f55", "body": ["5d87a8","9cc6dc","e2f6ff"], "tip": "ffffff", "high": 1.35, "lean": 0.6, "size": 0.19, "spray": "cfefff"},
 	"chalk":  {"crack": "e8e4d4", "body": ["b9b4a4","dcd8c8","fbf8ee"], "tip": "ffffff", "high": 0.9, "lean": 0.25, "size": 0.16, "spray": "f4f0e2"},

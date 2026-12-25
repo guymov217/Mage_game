@@ -513,7 +513,8 @@ static func _choose(a: Creature) -> void:
 	var mode := altitude(a)
 	var heavy: bool = mode=="gravity" and m.stage!=2 and a.age+0.80<m.altitude_until
 	var ordinary: bool = m.stage == 1 and m.turn % 2 == 0 and m.charges == 0
-	if (heavy or ordinary) and mode!="levitation" and a.age >= float(m.ready.get("downdraft",0.0)):
+	# (In the parts of the story fight its water comes down in marked lanes: the unmarked fall of it breaks his legs.)
+	if not Acts.on(a) and (heavy or ordinary) and mode!="levitation" and a.age >= float(m.ready.get("downdraft",0.0)):
 		var span := float(_cfg.attacks.downdraft.range_m[1])
 		if distance <= span:
 			_warn(a, "downdraft")

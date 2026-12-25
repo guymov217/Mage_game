@@ -10,6 +10,7 @@ const Ground := preload("res://scripts/creatures/boss_ground.gd")
 const Life := preload("res://scripts/creatures/boss_life.gd")
 enum {READ,PAGES,CLAP,LAST,CLOSING,JAMMED}
 const UP := Vector3.UP
+const Page := preload("res://scripts/creatures/tome_page.gd")
 const PAPER := Color("eadcb4")
 const INK := Color("2c2140")
 
@@ -257,34 +258,19 @@ static func cleanup(a: Creature) -> void:
 
 # ------------------------------------------------------------------------------------------------------------ how it looks
 
-## A leaf that floats down, lies with one corner curled, its lines of ink crawling; and burns from the edge in.
+## A leaf that floats down, lies with one corner curled, and burns from the edge in.
 static func _paint(a: Creature, leaf: Dictionary) -> void:
-	var out := []
 	var fall := clampf((a.age-float(leaf.born))/0.9,0.0,1.0)
 	var burn := clampf((a.age-float(leaf.lit))/float(cfg().burn_s),0.0,1.0) if float(leaf.lit) >= 0.0 else 0.0
-	var lift := pow(1.0-fall,2.0)*4.0
-	for i in 9:
-		for j in 7:
-			var x := -0.72+0.18*i
-			var z := -0.54+0.18*j
-			var edge: float = minf(minf(i,8-i),minf(j,6-j))/3.0+0.2*sin(i*2.7+j*4.1)
-			if burn > 0.0 and burn*1.5 > edge+0.45:
-				continue
-			var hot: bool = burn > 0.0 and burn*1.5 > edge+0.1
-			var curl := 0.10*maxf(0.0,(i+j-10.0)/4.0)+0.35*lift*sin(a.age*5.0+x*3.0)*0.2
-			var line: bool = j%2 == 1 and i > 0 and i < 8 and (i*3+j)%7 != 0
-			var c := Color("ff7a2a") if hot else (INK if line else PAPER)
-			out.append([Vector3(x,lift+curl,z),0.18,c,1.8 if hot else 0.0,0.0 if hot else 0.8])
-	if burn > 0.0:
-		for i in 14:
-			var u := fposmod(a.age*1.3+i*0.271,1.0)
-			var at := Vector3(sin(i*2.4)*0.7,0.1+u*0.9,cos(i*3.1)*0.5)*Vector3(1.0-burn*0.4,1.0,1.0-burn*0.4)
-			out.append([at,0.13*(1.0-u),Color("ffd27a") if u < 0.4 else Color("ff6a2a"),1.9,0.0])
-	(leaf.art as VoxelShape).set_cubes(out)
+	if fall >= 1.0 and burn <= 0.0:
+		if leaf.get("lies",false):
+			return
+		leaf.lies = true
+	(leaf.art as VoxelShape).set_cubes(Page.leaf(a.age,fall,burn))
 
 
-## The half of the floor that is turned is a page: it whitens under his feet from the fold outward, its far edge lifts, and at
-## the strike it stands up and goes over in pieces.
+## The half of the floor that is turned is a page: it whitens under his feet from the fold outward, its far edge curls, and at
+## the strike it stands up and goes over, and crumbles.
 static func sheet(a: Creature) -> void:
 	var m := a.memory
 	if a.director.yard.headless:
@@ -293,45 +279,28 @@ static func sheet(a: Creature) -> void:
 	if h.is_empty() or not String(h.get("phase","over")) in ["tell","live","gone"]:
 		h = Ground.of(a).find("page_turn")
 		m.page_h = h
-		if not h.is_empty():
-			m.page_born = a.age
-			m.page_hit = INF
+		m.page_hit = INF
+	var art = m.get("page_art")
 	if h.is_empty():
-		if is_instance_valid(m.get("page_art")):
-			m.page_art.visible = false
+		if is_instance_valid(art):
+			art.visible = false
 		return
-	if not is_instance_valid(m.get("page_art")):
-		m.page_art = VoxelShape.new()
-		a.director.add_child(m.page_art)
-		m.page_art.top_level = true
-	var art: VoxelShape = m.page_art
-	art.visible = true
-	var side := signf((h.at as Vector3).z-a.home.z)
-	art.global_transform = Transform3D(Basis.IDENTITY,Vector3(0,0,a.home.z))
+	if not is_instance_valid(art):
+		art = Page.build(a.director)
+		m.page_art = art
 	if String(h.phase) != "tell" and not is_finite(float(m.page_hit)):
 		m.page_hit = a.age
 	var p := clampf(float(h.age)/float(h.tell),0.0,1.0) if String(h.phase) == "tell" else 1.0
 	var after := maxf(0.0,a.age-float(m.page_hit)) if is_finite(float(m.page_hit)) else 0.0
-	var turn := 0.16*p*p+clampf(after/0.42,0.0,1.0)*1.75
-	var fade := clampf((after-0.30)/0.55,0.0,1.0)
-	var out := []
-	var cam := a.get_viewport().get_camera_3d()
-	for i in 30:
-		for j in 13:
-			var x := -9.6+0.64*i
-			var r := 0.55+0.64*j
-			var u := j/12.0
-			if p*2.6 < u or fade >= 1.0:
-				continue
-			var line: bool = j%3 == 1 and i > 1 and i < 28 and (i*7+j*5)%11 > 1
-			var bend := turn*(0.35+0.65*u)
-			var at := Vector3(x,0.02+r*sin(bend)+(0.05*p*sin(a.age*30.0+i) if after <= 0.0 else 0.0),side*r*cos(bend))
-			at += Vector3(sin(i*2.4+j),1.2-3.6*fade,cos(i*1.7))*fade*(0.6+u)
-			# (nothing of it flies into the eyes that look over his shoulder)
-			if cam != null and art.to_global(at).distance_to(cam.global_position) < 2.4:
-				continue
-			out.append([at,0.56*(1.0-fade),INK.lightened(0.12) if line else PAPER,0.0,0.7])
-	art.set_cubes(out)
+	var fade := clampf((after-0.34)/0.6,0.0,1.0)
+	art.visible = fade < 1.0
+	var mat: ShaderMaterial = art.material_override
+	mat.set_shader_parameter("fold_z",a.home.z)
+	mat.set_shader_parameter("side",signf((h.at as Vector3).z-a.home.z))
+	mat.set_shader_parameter("shown",minf(1.0,p*2.4))
+	mat.set_shader_parameter("turn",0.12*p*p+0.008*p*sin(a.age*30.0)+smoothstep(0.0,0.46,after)*1.8)
+	mat.set_shader_parameter("curl",0.16+0.5*p*p)
+	mat.set_shader_parameter("fade",fade)
 
 
 ## The stone that holds the boards apart, seen between them.

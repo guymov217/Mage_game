@@ -84,6 +84,33 @@ func test_blow_and_mercy() -> void:
 	await _close(d)
 
 
+## A ward that a blow will break runs out while the blow is still being announced, and only then.
+func test_a_ward_shows_that_it_will_not_hold() -> void:
+	var d := await _open("mirror_double")
+	var a := d.active[0]
+	a.next_attack = a.age+99.0
+	a.memory.beat_at = a.age+99.0
+	var g = Ground.of(a)
+	g.clear()
+	var whole := Tuning.f("defense.ward_durability")
+	d.guard_button = MOUSE_BUTTON_RIGHT
+	await _steps(0.2)
+	t.check(d.warded(),"he holds a ward")
+	var row := {"name":"t","shape":"disc","tell":1.5,"active":0.2,"r1":1.5,"J":0.0,"school":"ice"}
+	g.open(row,{"at":Ground._flat(d.player())})
+	await _steps(1.0)
+	t.eq(d.ward_strength,whole,"a common blow lets it be")
+	await _steps(1.2)
+	row.ward_k = 2.0
+	g.open(row,{"at":Ground._flat(d.player())})
+	await _steps(0.5)
+	t.check(d.ward_strength < whole*0.75,"it is seen to run out a second before the blow (%.2f)" % (d.ward_strength/whole))
+	await _steps(0.9)
+	t.check(d.ward_strength <= whole*(float(Ground.cfg("rules").ward_left)+0.05),"and is nearly gone when it falls")
+	d.guard_button = 0
+	await _close(d)
+
+
 ## The tree hides its jar behind its trunk from where he stands, and a root torn out once is dead.
 func test_pot_heart() -> void:
 	var d := await _open("pot_heart")

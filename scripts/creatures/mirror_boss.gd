@@ -307,6 +307,8 @@ static func _preview(a: Creature) -> void:
 			m.answer = ""
 	m.cursor = 0
 	m.copy_k = float(_cfg.ai.difficulty[m.tier].power_k)*(0.7 if m.sand else 1.0)
+	if Acts.on(a) and not m.hard:
+		m.copy_k *= float(Acts.cfg().copy_k)   # (his own spell comes back smaller: a mistake, not the end of the fight)
 	m.sand = false
 	m.copy_at = a.age+float(m.wind)
 	m.window_until = m.copy_at+(n-1)*float(_cfg.ai.difficulty[m.tier].chain_gap_s)+2.0
@@ -717,7 +719,7 @@ static func _splinter(a: Creature, from: Vector3, target: Vector3, id: String) -
 	var data: Dictionary = _cfg.attacks[id].hit
 	sp.subject = "ice"
 	sp.form = "bolt"
-	sp.mass_kg = float(data.mass_kg)
+	sp.mass_kg = float(data.mass_kg)*(float(Acts.cfg().shard_k) if Acts.on(a) and not a.memory.hard else 1.0)
 	sp.speed_mps = float(data.speed_mps)
 	sp.radius_m = 0.062
 	sp.damage_kind = "stab"

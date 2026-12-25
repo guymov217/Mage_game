@@ -250,6 +250,8 @@ func _step(h: Dictionary, dt: float) -> void:
 			else:
 				if (h.track as Callable).is_valid() and float(h.tell)-float(h.age) > float(h.lock):
 					(h.track as Callable).call(h)
+				if float(h.get("ward_k",1.0)) > 1.0:
+					_thin(h,dt)
 				if h.age >= h.tell:
 					h.phase = "live"
 					h.age = 0.0
@@ -278,6 +280,19 @@ func _step(h: Dictionary, dt: float) -> void:
 				h.cast = h.age
 				Look.recast(self,h)   # (its lamp moves, so the shadows do)
 			Look.paint(h)
+
+
+## A blow that a ward does not hold says so from the moment it is announced: the ward he holds up in its way runs out before
+## his eyes and sheds splinters, so there is time to step out of it instead.
+func _thin(h: Dictionary, dt: float) -> void:
+	if not d.warded() or not inside(h,d.player(),0.3):
+		return
+	var whole := Tuning.f("defense.ward_durability")
+	d.ward_strength = minf(d.ward_strength,maxf(whole*float(cfg("rules").ward_left),d.ward_strength-whole*dt/maxf(0.4,float(h.tell)*0.8)))
+	if _clock-float(h.get("shed",-1.0)) > 0.16:
+		h.shed = _clock
+		var front: Vector3 = d.player()+d.aim()*0.9
+		d.flash(front+Vector3(sin(_clock*31.0)*0.45,cos(_clock*23.0)*0.5,0.0),Color("ff7a5a"),0.22+0.3*float(h.age)/float(h.tell))
 
 
 ## Its own screens do not stop it: what it has grown in the way bursts with the floor, so no wall hides it from him for long.
