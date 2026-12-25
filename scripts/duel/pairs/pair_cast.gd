@@ -135,6 +135,11 @@ func brushes(f: Fighter, at: Vector3, reach: float) -> VoxelPart:
 	return best
 
 
+## The place on a body that `from` finds first: a man's chest, of a beast the nearest point of its skin.
+func skin_at(f: Fighter, from: Vector3) -> Vector3:
+	return meets_at(f, from, Vector3.ZERO, 0.0)[0] if f is Creature else f.torso.global_position
+
+
 ## Where a breath from `from` along `dir` first finds a body: a man's chest; of a beast the skin nearest to it, or nearest to its line (the middle
 ## of a great beast lies far behind both).
 func meets_at(f: Fighter, from: Vector3, dir: Vector3, far: float) -> Array:

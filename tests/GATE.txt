@@ -473,4 +473,5 @@ test_pair_beasts
 test_pair_bot
 test_pairs_wave1a
 test_pairs_wave1b
+test_pairs_wave1c
 test_break_off

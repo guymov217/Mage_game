@@ -4,7 +4,8 @@ extends "res://tests/pair_duel_kit.gd"
 
 func test_where_the_pairs_live() -> void:
 	t.eq(Pairs.in_book(GlyphBank.mvp_symbols(), Tuning.arr("duel.forms")), ["fire+water", "water+fire", "fire+earth", "earth+fire", "water+earth", "earth+water",
-		"water+ice", "ice+water", "ice+earth", "earth+ice", "air+ice", "ice+air"], "what the seven schools make")
+		"water+ice", "ice+water", "ice+earth", "earth+ice", "air+ice", "ice+air",
+		"air+fire", "fire+air", "air+water", "water+air", "air+earth", "earth+air"], "what the seven schools make")
 	t.eq(Pairs.in_book(wide(), Tuning.arr("duel.forms")).size(), BOOK.size(), "the wide book holds all that a duel can draw")
 	var plain := await duel({"book": []})
 	t.check(pairs_of(plain) != null, "the ordinary duel has its own")

@@ -8,7 +8,8 @@ const OWN_FORMS := {"nature+fire":MORE,"life+telekinesis":MORE,"telekinesis+life
 	"ice+light":MORE,"metal+fire":MORE,"sound+ice":MORE,"fire+nature":["wall","nova"]}
 ## The pairs of two ordinary schools: not a room of the School Lab's picker by themselves, but their forms open there too.
 const PLAIN_FORMS := ["fire+water","water+fire","fire+earth","earth+fire","water+earth","earth+water",
-	"water+ice","ice+water","ice+earth","earth+ice","air+ice","ice+air"]
+	"water+ice","ice+water","ice+earth","earth+ice","air+ice","ice+air",
+	"air+fire","fire+air","air+water","water+air","air+earth","earth+air"]
 
 
 func _exercise(a: String, b: String, form: String) -> void:
