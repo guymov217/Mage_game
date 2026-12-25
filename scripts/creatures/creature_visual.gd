@@ -24,6 +24,7 @@ instance uniform vec4 react;
 instance uniform vec4 status;
 instance uniform float rim;
 varying vec3 cell;
+varying flat vec3 facing;
 //BONES
 #ifdef PAPER_MARGIN
 """ + FoldlingSurface.MARGIN + """
@@ -33,6 +34,7 @@ void vertex() {
     paper_face = abs(NORMAL);
 #endif
     cell = (VERTEX + origin) / unit_m - NORMAL * 0.125;
+    facing = abs(NORMAL);
     if (ink.w > 0.0) {
         vec3 centered = VERTEX + origin;
         centered.y *= 1.0 - 0.99*ink.w;
@@ -55,18 +57,25 @@ void fragment() {
 #else
     float mark = texelFetch(removed_map,ivec2(i%1024,i/1024),0).r;
     if (mark > 0.0 && mark < 0.04) {
-        // The very rim of a face falls in the empty cell beside it: it belongs to the cell on this side, or a body that is gone
-        // leaves its outline in the air.
-        vec3 to_rim = fract(cell) - 0.5;
-        mark = 0.0;
-        for (int n = 1; n < 8; n++) {
-            vec3 side = vec3(float(n & 1),float((n >> 1) & 1),float((n >> 2) & 1));
-            if (dot(side,vec3(lessThan(abs(to_rim),vec3(0.45)))) > 0.0) { continue; }
-            ivec3 q = clamp(p + ivec3(sign(to_rim)*side),ivec3(0),dims-ivec3(1));
-            int j = q.x + dims.x*(q.y + dims.y*q.z);
-            float there = texelFetch(removed_map,ivec2(j%1024,j/1024),0).r;
-            if (there == 0.0 || there >= 0.04) { mark = there; break; }
+        // The rim of a face, and more of it the flatter it is seen, is asked for in the empty cells beside it: it belongs to the
+        // nearest cell of that face, or a body that is gone leaves its outline in the air.
+        ivec3 u = facing.x > 0.5 ? ivec3(0,1,0) : ivec3(1,0,0);
+        ivec3 w = facing.z > 0.5 ? ivec3(0,1,0) : ivec3(0,0,1);
+        float nearest = 1000.0;
+        float found = 1.0;
+        for (int a = -3; a <= 3; a++) {
+            for (int b = -3; b <= 3; b++) {
+                ivec3 q = p + u*a + w*b;
+                if (any(lessThan(q,ivec3(0))) || any(greaterThanEqual(q,dims))) { continue; }
+                vec3 gap = vec3(q) + 0.5 - cell;
+                float far = dot(gap,gap);
+                if (far >= nearest) { continue; }
+                int j = q.x + dims.x*(q.y + dims.y*q.z);
+                float there = texelFetch(removed_map,ivec2(j%1024,j/1024),0).r;
+                if (there == 0.0 || there >= 0.04) { nearest = far; found = there; }
+            }
         }
+        mark = found;
     }
 #endif
     if (mark > 0.9) { discard; }

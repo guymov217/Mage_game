@@ -39,9 +39,23 @@ func _adrift(a: Creature, apart: Dictionary) -> Array:
 	lumps.sort_custom(func(x,y): return x.size() > y.size())
 	var out := []
 	for lump: Array in lumps.slice(1):
-		if lump.size() > 24 and not lump.any(func(k): return apart.has(k)):
+		if not lump.any(func(k): return apart.has(k)) and not _beside(a,lump):
 			out.append(lump)
 	return out
+
+
+## Whether it sits right by the body (or by what does): a leaf that never quite touched its twig.
+func _beside(a: Creature, lump: Array) -> bool:
+	var own := {}
+	for k: Vector3i in lump:
+		own[k] = true
+	for k: Vector3i in lump:
+		for x in range(-2,3):
+			for y in range(-2,3):
+				for z in range(-2,3):
+					if a.visual.cells.has(k+Vector3i(x,y,z)) and not own.has(k+Vector3i(x,y,z)):
+						return true
+	return false
 
 
 func _cut(a: Creature, axis: int, share: float) -> void:
@@ -52,21 +66,19 @@ func _cut(a: Creature, axis: int, share: float) -> void:
 		hi = maxi(hi,k[axis])
 	var at := lo+roundi((hi-lo)*share)
 	var apart := {}
-	for lump: Array in _adrift(a,{}):
-		for k: Vector3i in lump:
-			apart[k] = true
 	var before: int = a.visual.cell_count()
 	var had := _fallen().size()
 	for part: Creature.Core in a.parts:
-		for loose in part.loose_lumps():
-			part.anchor_cells[loose[0]] = true
+		if part.strikes == 0:
+			a.note_floating(part)
 		part.strikes += 1
+		for idx: int in part.anchor_cells:
+			if part.anchor_cells[idx] > 0:
+				apart[part.grid_key(idx)] = true
 	var slab: Array = a.visual.cells.keys().filter(func(k): return absi(k[axis]-at) <= 1)
 	var t0 := Time.get_ticks_usec()
 	a.erase_cells(slab,true)
-	for part: Creature.Core in a.parts.duplicate():
-		a._separate(part,Vector3.DOWN,"")
-	a._let_unheld(Vector3.DOWN,"")
+	a.drop_cut(a.parts.duplicate(),Vector3.DOWN,"")
 	var ms := (Time.get_ticks_usec()-t0)/1000.0
 	var fell := _fallen()
 	var lost: int = before-slab.size()-a.visual.cell_count()
@@ -74,6 +86,12 @@ func _cut(a: Creature, axis: int, share: float) -> void:
 	t.check(lost > before/30 and fell.size() > had,"%s: what the cut parted came off (%d cells in %d pieces)" % [a.cid,lost,fell.size()-had])
 	var drift := _adrift(a,apart)
 	t.check(drift.is_empty(),"%s: nothing of it is left hanging in the air (%s)" % [a.cid,drift.map(func(l): return "%d of %s" % [l.size(),a._section(l[0])])])
+	for part: Creature.Core in a.parts:
+		var hung := {}
+		for loose in part.loose_lumps():
+			var id: int = part.anchor_cells.get(loose[0],0)
+			t.check(id <= 0 or not hung.has(id),"%s: of a piece that hung free, one is left" % a.cid)
+			hung[id] = true
 	var top: Chunk = fell[-1] if not fell.is_empty() else null
 	var y := top.global_position.y if top else 0.0
 	for i in 90:

@@ -311,7 +311,7 @@ class Core extends VoxelPart:
 					a._worn[sec] = int(a._worn.get(sec, 0)) + roundi(by[sec] * more)
 			a.erase_cells(keys, false)
 			if strikes > 0:
-				a._separate(self, Vector3.DOWN, "")
+				a.drop_cut([self], Vector3.DOWN, "")
 		return out
 
 	func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
@@ -929,6 +929,18 @@ func _quest_parts() -> Array:
 	return QUEST_PARTS
 
 
+## After a blow on these of its bodies: everything it has cut loose falls, and what hung on that, until all that is left holds.
+func drop_cut(struck: Array, axis: Vector3, school: String) -> void:
+	for turn in 4:
+		var had: int = visual.cell_count()
+		for part: Core in struck:
+			_separate(part, axis, school)
+		_let_unheld(axis, school)
+		if visual.cell_count() == had:
+			return
+		struck = parts.filter(func(p: Core) -> bool: return p.strikes > 0 and p.alive_count > 0)
+
+
 ## What no longer holds to the body's base falls off it in one piece (Guy, 25 Dec: as in WRECKSMITH). The base of each body is its
 ## biggest lump. Runes, orbiting specks and other pieces that floated before the cut keep their own anchors; of a living boss the
 ## lump that still has most of a puzzle part stays too.
@@ -936,13 +948,40 @@ func _separate(part: Core, axis: Vector3, school: String) -> void:
 	if part.alive_count == 0:
 		return
 	var anchors := _quest_parts()
-	for loose in part.loose_lumps():
+	var pieces := part.loose_lumps()
+	# Leaves and gems that never touched the body but sat on it go when what they sat on has gone; several may sit on one another.
+	var leaning := []
+	var adrift := {}
+	# (Of a thing that hung free and is itself cut, the biggest piece hangs on.)
+	var biggest := {}
+	for loose in pieces:
+		var id := int(part.anchor_cells.get(loose[0], 0))
+		if id > 0 and loose.size() > (biggest[id].size() if biggest.has(id) else 0):
+			biggest[id] = loose
+	for loose in pieces:
+		var id := int(part.anchor_cells.get(loose[0], 0))
+		if id > 0 and biggest[id] == loose:
+			continue
+		if id < 0:
+			leaning.append(loose)
+		for idx: int in loose:      # (what has just been cut off holds nothing any more)
+			adrift[part.grid_key(idx)] = true
+	var found := true
+	while found and not leaning.is_empty():
+		found = false
+		for loose in leaning.duplicate():
+			if _leans(part, loose, adrift):
+				found = true
+				leaning.erase(loose)
+				for idx: int in loose:
+					adrift.erase(part.grid_key(idx))
+	for loose in pieces:
 		var lump := []
 		var attached := false
 		var quest := {}
 		for idx: int in loose:
 			var k := part.grid_key(idx)
-			if part.anchor_cells.has(idx):
+			if part.anchor_cells.has(idx) and not adrift.has(k):
 				attached = true
 				break
 			var name_ := _section(k)
@@ -958,6 +997,33 @@ func _separate(part: Core, axis: Vector3, school: String) -> void:
 	if part.alive_count * 2 > int(_counts[part.primary]) or _holds_quest(part):
 		return
 	_part_off(_cells_of(part), axis, school)
+
+
+## What floats of a body before it is first struck: every cell of it, with the number of its piece; below 0 if that does not hang in
+## the air by itself (a rune, a spark) but sits right by the body without quite touching it (a leaf on its twig).
+func note_floating(part: Core) -> void:
+	var id := 0
+	for loose in part.loose_lumps():
+		var own := {}
+		for idx: int in loose:
+			own[part.grid_key(idx)] = true
+		id += 1
+		var mark := -id if _leans(part, loose, own) else id
+		for idx: int in loose:
+			part.anchor_cells[idx] = mark
+
+
+## Whether a live cell that is not of `but` lies within two cells of the lump (of a big one, some forty of its cells are asked).
+func _leans(part: Core, loose: Array, but: Dictionary) -> bool:
+	for n in range(0, loose.size(), maxi(1, loose.size()/40)):
+		var k := part.grid_key(loose[n])
+		for x in range(-2, 3):
+			for y in range(-2, 3):
+				for z in range(-2, 3):
+					var near := k + Vector3i(x, y, z)
+					if visual.cells.has(near) and not but.has(near):
+						return true
+	return false
 
 
 ## A torn outer page can share a rigid body with a guarded cover or the glass around a heart: the puzzle never goes along with it.
@@ -1130,15 +1196,11 @@ func chip(at: Vector3, direction: Vector3, impulse: float, school: String, secti
 		last_cells.append(key)
 	for part: Core in affected:
 		if part.strikes == 0:
-			for loose in part.loose_lumps():
-				if not loose.is_empty():
-					part.anchor_cells[loose[0]] = true
+			note_floating(part)
 		part.strikes += 1
 	var count: int = visual.cell_count()
 	erase_cells(last_cells, true, axis, school)
-	for part: Core in affected:
-		_separate(part, axis, school)
-	_let_unheld(axis, school)
+	drop_cut(affected.keys(), axis, school)
 	return count - int(visual.cell_count())
 
 

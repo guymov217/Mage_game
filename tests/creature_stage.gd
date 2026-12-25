@@ -78,13 +78,11 @@ func _cutting() -> void:
 		var at := roundi(a._grid[axis]*cut[0])
 		var slab: Array = a.visual.cells.keys().filter(func(k): return absi(k[axis]-at) <= 1)
 		for part: Creature.Core in a.parts:
-			for loose in part.loose_lumps():
-				part.anchor_cells[loose[0]] = true
+			if part.strikes == 0:
+				a.note_floating(part)
 			part.strikes += 2
 		a.erase_cells(slab,true,Vector3.RIGHT)
-		for part: Creature.Core in a.parts.duplicate():
-			a._separate(part,Vector3.RIGHT,"")
-		a._let_unheld(Vector3.RIGHT,"")
+		a.drop_cut(a.parts.duplicate(),Vector3.RIGHT,"")
 		tag.text = "cut through"
 
 
