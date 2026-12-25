@@ -154,11 +154,52 @@ func _physics_process(dt: float) -> void:
 		var moved := (wizard.f.torso.global_position - dash_from).dot(dash_dir)
 		var left_s := maxf(dash_until - clock, dt)
 		var v := clampf((Tuning.f("defense.dodge_m") - moved) / left_s, 0.0, _speed() * Tuning.f("defense.dodge_speed_cap_k"))
-		_drive(dash_dir * v, 1.0)
+		var go := _clear(dash_dir * v, dt)
+		# (his feet go where he can go; stopped at a wall he is still in his dash, which dash_v tells the others)
+		wizard.dash_v = go if go.length() > 0.05 else dash_dir * 0.05
+		_drive(go, 1.0)
 	elif _end_due:
 		_end_due = false
 		wizard.dash_v = Vector3.ZERO
-		_drive(dash_dir * _speed() * Tuning.f("defense.dodge_exit_k"), 1.0)
+		_drive(_clear(dash_dir * _speed() * Tuning.f("defense.dodge_exit_k"), dt), 1.0)
+
+
+## `v` without what would carry his trunk nearer than defense.dodge_wall_m to something solid in this step: straight at a wall he
+## stops before it, at a slant he goes on along it, and in a corner he stops. Felt for at the hip and the chest, in front and at
+## both shoulders.
+func _clear(v: Vector3, dt: float) -> Vector3:
+	var keep := Tuning.f("defense.dodge_wall_m")
+	var t := wizard.f.torso
+	var space := t.get_world_3d().direct_space_state
+	var own: Array[RID] = []
+	for p in wizard.f.parts:
+		if is_instance_valid(p):
+			own.append(p.get_rid())
+	for turn in 2:
+		if v.length() < 0.05:
+			return Vector3.ZERO
+		var way := v.normalized()
+		var side := way.cross(Vector3.UP) * keep * 0.5
+		var near := INF
+		var normal := Vector3.ZERO
+		for up: float in [-0.35, 0.15]:
+			for off: Vector3 in [Vector3.ZERO, side, -side]:
+				var from := t.global_position + Vector3.UP * up
+				var q := PhysicsRayQueryParameters3D.create(from + off, from + off + way * (keep * 2.0 + v.length() * dt), VoxelPart.LAYER_WORLD, own)
+				var hit := space.intersect_ray(q)
+				if hit.is_empty() or absf(hit.normal.y) > 0.6:
+					continue
+				var n := Vector3(hit.normal.x, 0.0, hit.normal.z).normalized()
+				# how far his middle is from that wall, straight at it
+				var gap: float = (from - (hit.position as Vector3)).dot(n) - keep
+				if gap < near:
+					near = gap
+					normal = n
+		var into := -v.dot(normal)
+		if normal == Vector3.ZERO or into * dt <= near:
+			return v
+		v += normal * (into - maxf(near, 0.0) / dt)
+	return Vector3.ZERO
 
 
 ## Every part of him that is still on him to flat velocity `v` (its own fall kept): the dash's impulse program.

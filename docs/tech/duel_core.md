@@ -320,6 +320,33 @@ VFX lab). B drives `WardFx.hit/step` from its own `struck` signal, never from `w
 falls and rune bursts never ask: a Burst still hits a dashing wizard. No `Fighter.untouchable` interim: until R3 lands
 the dodge only moves him (the test of the pass-through waits on R3, its other tests do not).
 
+#### The dash at a wall
+
+The dash sets his speed at every step (12 to 24 m/s, up to 0.2 m a step), and the arena's bound is 0.2 m thick: his trunk was driven
+into it, and the wall itself then held him there, for the rest of the fight. `DuelDodge._clear` now feels ahead of his trunk at the hip
+and the chest and takes away what would carry him nearer than `defense.dodge_wall_m` to something solid: straight at a wall he stops,
+at a slant he goes on along it. Measured by `tests/dash_walls.gd` (two dashes, then he walks away; 36 places a map, every kind of wall,
+slants and corners). "Stuck": he does not get half a metre in any of three directions. "Not played": he could not stand up for the next case.
+
+| Map | before: stuck, in the wall or outside, not played | after |
+|---|---|---|
+| courtyard | 1, 0, 0 | 0, 0, 0 |
+| library | 0, 0, 0 | 0, 0, 0 |
+| lake | 6, 0, 15 | 0, 0, 0 |
+| alchemy_lab | 6, 3, 1 | 0, 0, 0 |
+| greenhouse | 8, 2, 20 | 0, 0, 0 |
+| graveyard | 7, 2, 4 | 0, 0, 0 |
+| bell_market | 6, 2, 4 | 0, 0, 0 |
+| great_hall | 9, 1, 7 | 0, 0, 0 |
+| story_library | 2, 0, 2 | 0, 0, 0 |
+| story_greenhouse | 5, 0, 27 | 0, 0, 0 |
+| story_observatory | 0, 0, 0 | 0, 0, 0 |
+| story_atlas_hall | 9, 0, 9 | 0, 0, 0 |
+| story_ink_vault | 9, 0, 17 | 0, 0, 0 |
+| story_moth_hall | 12, 1, 15 | 1, 0, 0 |
+| story_mirror_hall | 7, 0, 7 | 0, 0, 0 |
+| story_lecture_hall | 13, 2, 15 | 1, 0, 0 |
+
 ### 4.4 Round controller and HUD (files owned by C; stub committed for DuelMatch)
 
 ```

@@ -250,3 +250,34 @@ func test_a_beam_looks_past_a_dash() -> void:
 	t.check(DuelDodge.passing(f), "the dash is active")
 	t.check(SpellPhysics.beam_contact(from, at).get("fighter") != f, "the beam sees past him")
 	await _done(c)
+
+
+## Straight at a wall, at a slant and into a corner: he stops before it or goes on along it, and walks away from it afterwards.
+## Every map and every kind of wall: tests/dash_walls.gd.
+func test_a_wall_stops_the_dash_and_lets_him_go() -> void:
+	var c := _court()
+	await _steps(120)
+	var d := _gear(c)
+	var f: Fighter = c.wizards[0].f
+	var bound := c.ward
+	var keep := Tuning.f("defense.dodge_wall_m")
+	for row: Array in [["straight", Vector3(3.0, 1.0, bound.z1 - 1.4), Vector3(0, 0, 1), Vector3(0, 0, -1)],
+			["at a slant", Vector3(3.0, 1.0, bound.z1 - 1.4), Vector3(0.7, 0, 0.7), Vector3(0, 0, -1)],
+			["into the corner", Vector3(bound.x1 - 1.4, 1.0, bound.z1 - 1.4), Vector3(0.6, 0, 0.8), Vector3(-0.7, 0, -0.7)]]:
+		f.teleport(row[1])
+		await _steps(60)
+		for i in 2:
+			d.charges = 2
+			d.dodge(row[2])
+			await _steps(1)
+			t.check(not d.wizard.dash_v.is_zero_approx(), "%s: he is in his dash" % row[0])
+			await _steps(41)
+		var p: Vector3 = f.torso.global_position
+		t.check(p.x < bound.x1 - keep * 0.5 and p.z < bound.z1 - keep * 0.5, "%s: he stays in the arena (%.2f and %.2f m off)" % [row[0], bound.x1 - p.x, bound.z1 - p.z])
+		t.check(f.state == "stand", "%s: on his feet" % row[0])
+		c.caster.cam.yaw = atan2(row[3].x, row[3].z)
+		c.caster.keys.w = true
+		await _secs(1.0)
+		c.caster.keys.w = false
+		t.check((f.torso.global_position - p).dot(row[3]) > 0.6, "%s: he walks away (%.2f m)" % [row[0], (f.torso.global_position - p).dot(row[3])])
+	await _done(c)
