@@ -457,7 +457,7 @@ func _process(_dt: float) -> void:
 		for i in charges:
 			var a := age * 2.6 + TAU * i / charges
 			Ice.spire(out, Transform3D(Basis(Vector3.UP, a), tip + Vector3(cos(a), 0.05, sin(a)) * 0.2 - UP * 0.1), 0.26, 0.12, 0.45 + 0.3 * sin(age * 5.0 + i), i)
-	vox.set_cubes(out)
+	vox.set_cubes(Ice.clear_eye(out, get_viewport().get_camera_3d()))
 	_lamps()
 
 

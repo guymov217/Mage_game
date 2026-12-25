@@ -362,6 +362,9 @@ func _haul(h: Dictionary, dt: float) -> void:
 	else:
 		if e.fighter != null:
 			_free(e.fighter)
+			Knockback._hold_hat(e.fighter)     # a rescue costs him nothing, his hat neither
+			if _vault(e.fighter, way.normalized(), h):
+				return
 		haul(e, way, float(cfg.friend_N) * dt, speed)
 	var beat := int(float(h.age) / float(cfg.beat_s))
 	if beat != int(h.get("beat", -1)):
@@ -372,6 +375,24 @@ func _haul(h: Dictionary, dt: float) -> void:
 				# Heave: every pull on the vine takes him off his balance, a stumble toward the caster.
 				Knockback.push_only(e.fighter, float(cfg.heave_mps) * Knockback.body_mass(e.fighter) / maxf(0.2, Knockback.school_k("life")), way.normalized(), e.at(), "life")
 				note("heaved", came)
+
+
+## Feet are planted, not swept: a man pulled at a low thing would slide his shins through it. He jumps it instead, with his own
+## legs and the vine's lift. True while the pull has to wait for his feet.
+func _vault(f: Fighter, way: Vector3, h: Dictionary) -> bool:
+	var it := thing_ahead(f, way, float(cfg.vault_look_m))
+	if it.is_empty():
+		return false
+	var near := float(it.near)
+	if float(it.tall) > float(cfg.vault_top_m):
+		return near < float(cfg.vault_wait_m)     # (too high to jump: he comes up against it and stays outside it)
+	if f.on_ground and f.jump_t <= 0.0:
+		var w := f.get_parent() as Wizard
+		if w != null and w.jump():
+			note("vaulted", f)
+	h.age = maxf(0.0, float(h.get("age", 0.0)) - get_physics_process_delta_time())     # (the leap is not taken off his time)
+	var feet := minf((f.by_name["shinL"] as VoxelPart).global_position.y, (f.by_name["shinR"] as VoxelPart).global_position.y)
+	return near < float(cfg.vault_wait_m) and feet < f.ground_level + float(it.tall)
 
 
 func _snap(h: Dictionary, way: Vector3) -> void:
@@ -440,6 +461,8 @@ func _haul_self(dt: float) -> void:
 	if way.length() < float(cfg.near_m) or float(self_haul.left) <= 0.0 or not source.alive:
 		c.part(Cord.N - 3, false)
 		note("home", source)
+		return
+	if _vault(source, way.normalized(), self_haul):
 		return
 	haul(End.make(source.torso, source.torso.global_position, source), way, float(cfg.friend_N) * dt, float(cfg.friend_mps))
 

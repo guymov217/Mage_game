@@ -381,7 +381,7 @@ func _process(_dt: float) -> void:
 		_armour_cubes(out)
 	if not trap.is_empty():
 		Ice.star(out, trap.at + UP * 0.14, 0.34, 0.55 + 0.35 * sin(age * 3.0), age * 0.6)
-	vox.set_cubes(out)
+	vox.set_cubes(Ice.clear_eye(out, get_viewport().get_camera_3d()))
 	_lamps()
 
 

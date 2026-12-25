@@ -2,7 +2,7 @@ extends "res://tests/pair_kit.gd"
 ## Films of the unique pairs (main.gd -- --probe film_pairs; PAIR=wildfire). Not in the gate. The offline School Lab, the
 ## player's own camera, every spell drawn, paid and fired, and a foe who keeps walking.
 const LANE_Z := 0.0                 # open floor beside whatever stands in the middle of an arena
-const GAP := 7.6                    # near enough to see a face
+var GAP := 7.6 if OS.get_environment("GAP") == "" else float(OS.get_environment("GAP"))     # near enough to see a face
 var _side := 1.0
 var close: Camera3D                 # the shot on the victim
 const SHOTS := {
@@ -229,11 +229,11 @@ func _close_up(foe: Fighter, cut: bool) -> void:
 	if cut:
 		_side = 1.0
 		for x: float in [1.0, -1.0]:
-			var q := PhysicsRayQueryParameters3D.create(at, at + to * 3.0 + to.cross(UP) * 1.9 * x + UP * 0.3, VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE)
+			var q := PhysicsRayQueryParameters3D.create(at, at + to * 1.3 + to.cross(UP) * 3.3 * x + UP * 0.3, VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE)
 			if m.court.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
 				_side = x
 				break
-	var from := at + to * 3.0 + to.cross(UP) * 1.9 * _side + UP * 0.55
+	var from := at + to * 1.3 + to.cross(UP) * 3.3 * _side + UP * 0.55     # (beside the flight, not in it)
 	close.global_position = from if cut else close.global_position.lerp(from, 0.02)
 	close.look_at(at + UP * 0.02)
 	close.current = true

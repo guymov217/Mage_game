@@ -42,6 +42,47 @@ func test_a_foe_is_reeled_slowly_and_snaps_the_line_by_bolting() -> void:
 	await Kit.close(self, m)
 
 
+## A rescue runs over whatever stands in the way: he goes over it, round it or breaks it, and never through it. His hat stays on.
+func test_a_rescue_never_drags_him_through_a_flower_bed() -> void:
+	var m := await lab_match(LT, {"arena": "greenhouse"})
+	var bed: Dictionary = {}
+	for p: Dictionary in m.court.relics.props:
+		if p.kind == "seed":
+			bed = p
+	if not t.check(not bed.is_empty(), "the greenhouse has its flower beds"):
+		return
+	var size: Vector3 = (bed.shape.shape as BoxShape3D).size
+	var body: StaticBody3D = bed.body
+	var out: Vector3 = body.global_basis.z.normalized()
+	var f := m.wizard(1).f
+	var foot: Vector3 = bed.foot
+	m.wizard(0).f.teleport(foot - out * 4.0, true)
+	f.teleport(foot + out * (size.z * 0.5 + 0.7), true)
+	_befriend(f)
+	await Kit.steps(self, 40)
+	aim_at(m, m.wizard(0).f.torso.global_position, 1)
+	var hat: WizardHat = m.wizard(1).hat
+	var c := await cast_pair(m, LT, "bolt", f.torso.global_position)
+	if t.check(c != null and await until(2 * HZ, func(): return c.told.has("held")), "the hand takes him over the bed"):
+		var deep := 0
+		var worst := ""
+		for k in 3 * HZ:
+			await get_tree().physics_frame
+			if not is_instance_valid(c):
+				break
+			for part: VoxelPart in f.parts:
+				if not is_instance_valid(part) or part.severed:
+					continue
+				var q: Vector3 = (body.global_transform.affine_inverse() * part.global_position - (bed.shape as Node3D).position).abs()
+				if q.x < size.x * 0.5 - 0.06 and q.y < size.y * 0.5 - 0.06 and q.z < size.z * 0.5 - 0.06:
+					deep += 1
+					worst = String(part.part_name)
+		t.eq(deep, 0, "no part of him is ever inside the bed (%s)" % worst)
+		t.check(body.to_local(f.torso.global_position).z < -size.z * 0.5, "he jumped it and is on the caster's side")
+		t.check(not hat.flown, "and his hat is on his head")
+	await Kit.close(self, m)
+
+
 func test_the_vine_never_stands_in_a_body() -> void:
 	var m := await lab_match(LT, {"arena": "bell_market"})     # (open paving on every side)
 	for i in 2:

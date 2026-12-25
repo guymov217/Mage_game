@@ -91,3 +91,12 @@ func test_every_designed_form_is_drawn_and_crusts() -> void:
 				m.court.hits.push(h, m.wizard(0).f, m.wizard(0).f.torso, 8.0)
 			t.check(await until(4 * HZ, func(): return told.has("crusted")), "%s crusts him: %s" % [form, told.keys()])
 		await Kit.close(self, m)
+
+
+func test_a_shard_never_fills_the_players_eye() -> void:
+	var eye := Camera3D.new()
+	add_child(eye)
+	var ice := preload("res://scripts/duel/pairs/crystal.gd")
+	var out := ice.clear_eye([VoxelShape.cube(Vector3(0, 0, 0.4), 0.2, Color.WHITE, 0.0), VoxelShape.cube(Vector3(0, 0, 1.0), 0.2, Color.WHITE, 0.0), VoxelShape.cube(Vector3(0, 0, 3.0), 0.2, Color.WHITE, 0.0)], eye)
+	t.check(out[0][1] <= 0.0 and out[1][1] > 0.0 and out[1][1] < 0.2 and is_equal_approx(out[2][1], 0.2), "gone at arm's length, smaller near, whole beyond: %s" % [out.map(func(c): return c[1])])
+	eye.queue_free()

@@ -70,6 +70,21 @@ static func bar(out: Array, a: Vector3, b: Vector3, wide: float, edge: Color, k:
 			out.append(VoxelShape.cube(p + q * w * 0.78, w * 0.72 * beat, edge, 0.75))
 
 
+## Flying matter never fills the player's own eye: a cube shrinks as it nears the camera and is gone at `near_m`. The look only.
+static func clear_eye(out: Array, eye: Camera3D) -> Array:
+	if eye == null:
+		return out
+	var t: Dictionary = Tuning.value("lab.eye")
+	var at := eye.global_position
+	var near := float(t.near_m)
+	var clear := float(t.clear_m)
+	for c: Array in out:
+		var d := at.distance_to(c[0])
+		if d < clear:
+			c[1] = float(c[1]) * clampf((d - near) / (clear - near), 0.0, 1.0)
+	return out
+
+
 ## A flare on a shining face: a four-armed star of cubes.
 static func star(out: Array, at: Vector3, size: float, k: float, spin := 0.0) -> void:
 	if k <= 0.02:

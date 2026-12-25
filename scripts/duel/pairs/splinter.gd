@@ -389,7 +389,7 @@ func _process(_dt: float) -> void:
 		_draw_trap(out)
 	if armour > 0.0:
 		_draw_coat(out, source, clampf(age * 4.0, 0.0, 1.0), 0.35 + 0.2 * sin(age * 9.0))
-	vox.set_cubes(out)
+	vox.set_cubes(Ice.clear_eye(out, get_viewport().get_camera_3d()))
 
 
 ## Three solid crests one behind the other, knee high at the sides and chest high in the middle, stepping in time.

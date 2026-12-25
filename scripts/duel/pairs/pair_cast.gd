@@ -183,6 +183,29 @@ func throw_body(school: String, J: float, hit: Callable, look: Callable, from :=
 	return p
 
 
+## The solid thing in front of his shins on the way he is drawn: {near, tall} in metres, or {}. A standing man's legs are planted by
+## his own steps and meet no wall, so whoever draws him asks first.
+func thing_ahead(f: Fighter, way: Vector3, look: float) -> Dictionary:
+	var t: Dictionary = Tuning.value("lab.haul")
+	var half := float(t.half_m)
+	var at := f.torso.global_position
+	var low := Vector3(at.x, f.ground_level + float(t.low_m), at.z)
+	var space := get_world_3d().direct_space_state
+	var near := INF
+	var tall := 0.0
+	for k in [-1.0, 0.0, 1.0]:
+		var from: Vector3 = low + way.cross(UP) * half * k
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from - way * half, from + way * look, VoxelPart.LAYER_WORLD))
+		if hit.is_empty() or absf((hit.normal as Vector3).y) > float(t.floor_y):
+			continue
+		near = minf(near, maxf(0.0, (hit.position - from as Vector3).dot(way)))
+		var over: Vector3 = hit.position + way * float(t.lid_m)
+		var lid := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(over.x, f.ground_level + float(t.sky_m), over.z), over, VoxelPart.LAYER_WORLD))
+		if not lid.is_empty():
+			tall = maxf(tall, lid.position.y - f.ground_level)
+	return {} if near == INF else {"near": near, "tall": tall}
+
+
 ## PULL. Draws what an End holds along `way` with no lift and no teleport, never faster than `cap`. His feet follow the
 ## speed the impulse has already made (SchoolTether._pull's rule), so a hauled man slides; he is not carried. A foe who walks
 ## sets his heels against it. A friend goes along, whichever way he was walking.
@@ -198,6 +221,10 @@ func haul(end: RefCounted, way: Vector3, impulse: float, cap: float) -> void:
 			body.apply_central_impulse(d * minf(impulse, body.mass * maxf(0.0, cap - body.linear_velocity.dot(d))))
 		return
 	var f: Fighter = end.fighter
+	if not friend(f) and f.on_ground:
+		var it := thing_ahead(f, d, float((Tuning.value("lab.haul") as Dictionary).half_m) * 1.5)
+		if not it.is_empty():
+			return     # (he is pulled up against it, not through it)
 	var along := f.torso.linear_velocity.dot(d)
 	var dv := minf(impulse / maxf(0.1, Knockback.body_mass(f)), maxf(0.0, cap - along))
 	if (f.last_move.is_zero_approx() or friend(f)) and f.on_ground and f.reel_t <= dt + 0.00001:
