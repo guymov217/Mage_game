@@ -285,3 +285,24 @@ func test_story_tell_is_locked_and_the_flop_lane_follows_the_whale() -> void:
 	Whale.seal(a,m.current,_spec("ice"),opening)
 	t.check(m.current==side and Whale._bank(a).x< -2.0 and Whale._bank(a).z==0.0,"a side pool banks along the vault")
 	await _close(d)
+
+
+## Up after its leap it hangs where its own rules hold it. (The box of its ink, left on the stone, once stood it on a pillar 2.5 m
+## high, with its eye out of reach.)
+func test_nothing_holds_it_up_but_itself() -> void:
+	var d := await _open()
+	var a := d.active[0]
+	var worst := 0.0
+	var seen := 0
+	for i in 1500:
+		await get_tree().physics_frame
+		if a.memory.mode == "breach" and a.memory.move == "" and a.memory.flop_from <= 0.0:
+			seen += 1
+			if seen > 24:
+				worst = maxf(worst, a.pos().y - d.Boss.Whale._crest(a).y)
+		elif seen > 24:
+			break
+	t.check(seen > 24, "it came up and rested there")
+	t.check(worst < 0.35, "no higher than it means to be: %.2f m over" % worst)
+	d.yard.queue_free()
+	await get_tree().process_frame
