@@ -257,7 +257,9 @@ func _bite(f: Fighter) -> void:
 	var first_ := not _next.has(f.get_instance_id())
 	_next[f.get_instance_id()] = age + float(cfg.bite_s)
 	var limb := leg(f)
-	blow(f, limb, limb.global_position - UP * limb.half_ext.y * 0.7, UP, budget * float(cfg.bite_k), "fire", "burn", float(cfg.heat))
+	var sole := limb.global_position - UP * limb.half_ext.y * 0.7
+	blow(f, limb, sole, UP, budget * float(cfg.bite_k) * 0.5, "earth", "blunt")
+	blow(f, limb, sole, UP, budget * float(cfg.bite_k) * 0.5, "fire", "burn", float(cfg.heat))
 	note("in_melt", f)
 	cue("steam_hiss", limb.global_position)
 	var out := (f.torso.global_position - pool.middle()).slide(UP)

@@ -47,6 +47,42 @@ const SHOTS := {
 		[["three_arcs", "triangle"], "wall", "ahead", 1.2],
 		[["three_arcs", "triangle"], "bolt", "now", 2.0],
 		[["three_arcs", "triangle"], "raise", "near", 3.6]]},
+	"steam_cloud": {"arena": "bell_market", "casts": [
+		[["M", "wave"], "bolt", "lead", 3.4],
+		[["M", "wave"], "bolt", "lead", 3.0, "close"],
+		[["M", "wave"], "wall", "ahead", 3.0],
+		[["M", "wave"], "raise", "near", 5.0],
+		[["M", "wave"], "beam", "lead", 3.0], [["M", "wave"], "nova", "ahead", 2.6], [["M", "wave"], "rune", "near", 3.0], [["M", "wave"], "burst", "lead", 2.6]]},
+	"steam_vents": {"arena": "bell_market", "casts": [
+		[["wave", "M"], "bolt", "lead", 3.4],
+		[["wave", "M"], "bolt", "lead", 3.0, "close"],
+		[["wave", "M"], "wall", "ahead", 3.0],
+		[["wave", "M"], "raise", "near", 5.0],
+		[["wave", "M"], "beam", "lead", 3.0], [["wave", "M"], "nova", "ahead", 2.6], [["wave", "M"], "rune", "near", 3.0], [["wave", "M"], "burst", "lead", 2.6]]},
+	"magma_pool": {"arena": "bell_market", "casts": [
+		[["M", "square"], "bolt", "lead", 3.4],
+		[["M", "square"], "bolt", "lead", 3.0, "close"],
+		[["M", "square"], "wall", "ahead", 3.0],
+		[["M", "square"], "raise", "near", 5.0],
+		[["M", "square"], "beam", "lead", 3.0], [["M", "square"], "nova", "ahead", 2.6], [["M", "square"], "rune", "near", 3.0], [["M", "square"], "burst", "lead", 2.6]]},
+	"magma_rock": {"arena": "bell_market", "casts": [
+		[["square", "M"], "bolt", "lead", 3.4],
+		[["square", "M"], "bolt", "lead", 3.0, "close"],
+		[["square", "M"], "wall", "ahead", 3.0],
+		[["square", "M"], "raise", "near", 5.0],
+		[["square", "M"], "beam", "lead", 3.0], [["square", "M"], "nova", "ahead", 2.6], [["square", "M"], "rune", "near", 3.0], [["square", "M"], "burst", "lead", 2.6]]},
+	"mud_pool": {"arena": "bell_market", "casts": [
+		[["wave", "square"], "bolt", "lead", 3.4],
+		[["wave", "square"], "bolt", "lead", 3.0, "close"],
+		[["wave", "square"], "wall", "ahead", 3.0],
+		[["wave", "square"], "raise", "near", 5.0],
+		[["wave", "square"], "beam", "lead", 3.0], [["wave", "square"], "nova", "ahead", 2.6], [["wave", "square"], "rune", "near", 3.0], [["wave", "square"], "burst", "lead", 2.6]]},
+	"mud_cast": {"arena": "bell_market", "casts": [
+		[["square", "wave"], "bolt", "lead", 3.4],
+		[["square", "wave"], "bolt", "lead", 3.0, "close"],
+		[["square", "wave"], "wall", "ahead", 3.0],
+		[["square", "wave"], "raise", "near", 5.0],
+		[["square", "wave"], "beam", "lead", 3.0], [["square", "wave"], "nova", "ahead", 2.6], [["square", "wave"], "rune", "near", 3.0], [["square", "wave"], "burst", "lead", 2.6]]},
 	"wildfire_forms": {"arena": "library", "casts": [
 		[["Y", "M"], "rune", "near", 2.6], [["Y", "M"], "burst", "foe", 2.4], [["Y", "M"], "nova", "ahead", 2.4], [["Y", "M"], "beam", "foe", 2.8],
 		[["M", "Y"], "nova", "ahead", 2.2], [["M", "Y"], "wall", "ahead", 2.8], [["M", "Y"], "raise", "near", 3.0], [["Y", "M"], "raise", "near", 3.6]]},

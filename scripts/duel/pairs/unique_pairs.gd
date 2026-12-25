@@ -212,9 +212,11 @@ func _alive() -> Array:
 func _contact(p: SolidPieces.Piece, hit: Dictionary) -> void:
 	if p.ward_hit or not hit.get("first", false):
 		return
-	var own: Variant = p.get_meta(&"unique_pair", null)
-	if own != null and (not is_instance_valid(own) or not own.meets()):
-		return
+	var own: Node = null
+	if p.has_meta(&"unique_pair"):
+		if not is_instance_valid(p.get_meta(&"unique_pair")) or not p.get_meta(&"unique_pair").meets():
+			return
+		own = p.get_meta(&"unique_pair")
 	touch(p.school, p.kind, hit.at, 0.5 * p.mass_kg * p.vel.length_squared() if p.vel != Vector3.ZERO else float(hit.J) * 10.0, p.prev, own)
 
 

@@ -15,6 +15,7 @@ var _burnt := {}                     # body -> when it is scalded again
 
 func start() -> void:
 	cloud = Steam.new(self)
+	cloud.hot = 1.0
 	add_child(cloud)
 	super()
 
@@ -39,7 +40,7 @@ func bolt() -> void:
 
 
 func burst() -> void:
-	_go_off(source.torso.global_position + flat_aim() * 0.5, 1.15, UP)
+	_go_off(source.torso.global_position + flat_aim() * float(cfg.burst_m), 1.15, UP)
 
 
 func wall() -> void:
@@ -165,8 +166,10 @@ func work(dt: float) -> void:
 		for foe_: Fighter in others():
 			if float(_burnt.get(foe_.get_instance_id(), 0.0)) < age:
 				var part: VoxelPart = foe_.torso if not foe_ is Creature else leg(foe_)
-				if cloud.at_point(part.global_position) > 0.35:
-					_scald(foe_, part, UP, 1.0)
+				if cloud.at_point(part.global_position) > float(cfg.inside):
+					# (the first breath in it is the worst)
+					var first_ := not _burnt.has(foe_.get_instance_id())
+					_scald(foe_, part, (foe_.torso.linear_velocity.slide(UP) * -1.0).normalized() if first_ and foe_.torso.linear_velocity.slide(UP).length() > 0.3 else UP, 0.7 if first_ else 1.0, first_)
 
 
 ## The Beam: wet fire that goes off again and again where it lands, so that the cloud grows there.
@@ -182,9 +185,9 @@ func _breathe(jet: Dictionary, dt: float) -> void:
 		cue("steam_hiss", to)
 		_douse(to, 0.8)
 	var f: Fighter = jet.hit.get("fighter")
-	if f != null and home.can_hit(f) and not jet.hit.get("ward", false):
-		_scald(f, jet.hit.part, jet.dir, _puff / spec.duration_s / float(cfg.tick_k) * 0.9)
-		Knockback.push_only(f, budget * _puff / spec.duration_s, jet.dir, to, "water")
+	if f != null and home.can_hit(f) and not jet.hit.get("ward", false) and float(_burnt.get(f.get_instance_id(), 0.0)) < age:
+		_scald(f, jet.hit.part, jet.dir, 1.2, true)
+		_burnt[f.get_instance_id()] = age + float(cfg.beam_bite_s)
 		note("scalded", f)
 
 

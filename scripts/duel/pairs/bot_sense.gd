@@ -82,7 +82,13 @@ func now(me: Dictionary, foe: Dictionary) -> Dictionary:
 		"wood": _wood(at), "ice": ice, "cornered": floor_ and _cornered(at, me.pos),
 		"wet": here.soaked(at.slide(UP)) or (other != null and ClothLayer.soak_k(other.f) >= float(cfg.wet_k)),
 		"zone_between": (here.hazard(at.lerp(me.pos, 0.35)) as Vector3).is_finite(),
+		"shots": _shot_at(me), "held_fast": other != null and other.f.slow_timer > 0.0 and other.f.slow_factor <= 0.05,
 		"own_low": float(me.mana) <= float(cfg.low_mana)}
+
+
+## Something flies at him that a row of vents would carry over his head.
+func _shot_at(me: Dictionary) -> bool:
+	return (bot._seen.get("incoming", []) as Array).any(func(p): return (p.vel as Vector3).dot((me.pos as Vector3) - (p.pos as Vector3)) > 0.0)
 
 
 ## A wall close behind him, seen from where the bot stands.

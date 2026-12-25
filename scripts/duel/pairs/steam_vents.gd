@@ -11,6 +11,7 @@ var chimney := {}
 var _ball: SolidPieces.Piece
 var _last := Vector3.INF             # where the bolt last opened a vent
 var _tick := 0.0
+var _times := {}                     # body -> how often one cast has lifted it
 var _popped := {}                    # body -> when a column may lift it again
 
 
@@ -94,6 +95,7 @@ func _open(at: Vector3, wait: float, life: float, tall: float, k: float) -> void
 			v.life = maxf(float(v.life), float(v.t) + life)
 			return
 	if vents.size() < int(cfg.vents_max):
+		_toss(at)
 		vents.append({"at": at, "wait": wait, "t": 0.0, "life": life, "tall": tall, "k": k, "plug": false, "bent": Vector3.ZERO, "n": vents.size() + cast_id})
 
 
@@ -174,7 +176,9 @@ func work(dt: float) -> void:
 				home.play("vent_blow", v.at, int(v.n))
 		v.t = float(v.t) + dt
 		if _live(v):
-			_lift(v, dt)
+			v["odd"] = not v.get("odd", false)      # (every second step is enough for a column 0.6 m wide)
+			if v.odd:
+				_lift(v)
 			if fposmod(float(v.t) + int(v.n) * 0.13, 0.4) < dt:
 				mist.puff(v.at + UP * _high(v) + v.bent, UP * 0.7 + (v.bent as Vector3) * 0.5, 0.34, 0.9)
 	if retired:
@@ -184,20 +188,20 @@ func work(dt: float) -> void:
 
 
 ## THE LIFT. What crosses the column is thrown up: a shot, a loose thing, a body.
-func _lift(v: Dictionary, dt: float) -> void:
+func _lift(v: Dictionary) -> void:
 	var at: Vector3 = v.at
 	var tall := _high(v)
 	var r := float(cfg.column_m)
 	for p: SolidPieces.Piece in court.solid.live():
 		if p.in_flight() and p != _ball and p.contacts == 0 and p.pos.y < at.y + tall and p.pos.y > at.y - 0.2:
-			var near_ := Geometry2D.get_closest_point_to_segment(Vector2(at.x, at.z), Vector2(p.prev.x, p.prev.z), Vector2(p.pos.x, p.pos.z))
+			var near_ := Geometry2D.get_closest_point_to_segment(Vector2(at.x, at.z), Vector2(p.prev.x - p.vel.x * 0.01, p.prev.z - p.vel.z * 0.01), Vector2(p.pos.x, p.pos.z))
 			if near_.distance_to(Vector2(at.x, at.z)) < r + p.radius and p.vel.y < float(cfg.shot_up_mps):
 				p.vel.y = float(cfg.shot_up_mps)
 				note("lifted_shot", p.pos)
 				mist.burst(p.pos, 3, 1.4, 0.3, 0.6)
 	for f: Fighter in others():
 		var id := f.get_instance_id()
-		if float(_popped.get(id, -1.0)) > age:
+		if float(_popped.get(id, -1.0)) > age or int(_times.get(id, 0)) >= int(cfg.lifts_max):
 			continue
 		var part := brushes(f, Vector3(at.x, clampf(f.torso.global_position.y, at.y, at.y + tall), at.z), r + 0.12)
 		if part == null and f is Creature:
@@ -206,6 +210,7 @@ func _lift(v: Dictionary, dt: float) -> void:
 		if part == null:
 			continue
 		_popped[id] = age + float(cfg.again_s)
+		_times[id] = int(_times.get(id, 0)) + 1
 		if warded(f, UP, part.global_position, "water"):
 			continue
 		var k := float(v.k)
@@ -215,9 +220,21 @@ func _lift(v: Dictionary, dt: float) -> void:
 		var side := (f.torso.global_position - at).slide(UP)
 		_throw(f, (side.normalized() if side.length() > 0.05 else flat_aim()), k)
 		home.play("vent_blow", at, cast_id + int(age * 7.0))
-	for b: Breakable in Breakable.all:
-		if is_instance_valid(b) and not b.broken and not b.freeze and Growth.box_of(b).get_center().distance_to(at + UP * 0.4) < r + 0.5:
-			b.apply_central_impulse(UP * b.mass * float(cfg.prop_mps2) * dt)
+
+
+## Loose furniture and rubble over a new vent goes up with it, once.
+func _toss(at: Vector3) -> void:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = float(cfg.column_m) + 0.15
+	q.shape = ball
+	q.transform.origin = at + UP * 0.45
+	q.collision_mask = MASK
+	for hit: Dictionary in get_world_3d().direct_space_state.intersect_shape(q, 6):
+		var b := hit.collider as RigidBody3D
+		if b != null and not b is VoxelPart and not b.freeze:
+			b.sleeping = false
+			b.apply_central_impulse(UP * b.mass * float(cfg.prop_mps))
 
 
 func _throw(f: Fighter, side: Vector3, k: float) -> void:

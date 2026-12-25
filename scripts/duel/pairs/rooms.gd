@@ -9,7 +9,7 @@ const Rules := preload("res://scripts/duel/party_rules.gd")
 ## An offline duel of two whose books are wide enough for a pair. Null: this duel keeps its ordinary spells.
 static func of_match(c: Courtyard) -> Room:
 	var m := c.get_parent() as DuelMatch
-	if m == null or m.networked or m.opts.get("ranked", false) or m.opts.players != 2:
+	if m == null or m.networked or m.opts.get("ranked", false) or m.opts.get("cup", false) or m.opts.players != 2:
 		return null
 	var r: Room = Lab.new() if m.opts.get("school_lab", false) else Duel.new()
 	r.duel = m

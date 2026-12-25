@@ -4,11 +4,11 @@ extends Node3D
 ## drawn and from a bot's because it asks here. The floor clears first: the parcels leave it. Air drives them off, frost makes
 ## them fall as sleet.
 const UP := Vector3.UP
-const WHITE := [Color("f4f7f8"), Color("e6ecef"), Color("d3dce1"), Color("bcc8cf")]
+const WHITE := [Color("fbfdfd"), Color("e4ebef"), Color("c3ced6"), Color("9fadb8")]
 var cast: Node3D
 var t := {}                          # tuning pairs.steam
 var parcels: Array = []              # {at, vel, r, r1, t, life, n, wet}
-var thick := 1.0
+var hot := 0.0                       # 1: born from fire, it glows through while it opens
 var vox: VoxelShape
 var _beat := 0
 var _count := 0
@@ -126,15 +126,24 @@ func _process(_dt: float) -> void:
 		return
 	var out := []
 	var eye := get_viewport().get_camera_3d()
+	var low := INF
+	var high := -INF
+	for p: Dictionary in parcels:
+		low = minf(low, p.at.y - float(p.r))
+		high = maxf(high, p.at.y + float(p.r))
+	var tall := maxf(0.6, high - low)
 	for p: Dictionary in parcels:
 		var k := fade(p)
 		var r := float(p.r)
-		for i in 7:
-			var id := int(p.n) * 7 + i
+		var glow := hot * maxf(0.0, 1.0 - float(p.t) / float(t.glow_s))
+		for i in 12:
+			var id := int(p.n) * 12 + i
 			var a := i * 2.4 + float(p.n) + float(p.t) * 0.7
-			var y := 1.0 - 2.0 * (i + 0.5) / 7.0
+			var y := 1.0 - 2.0 * (i + 0.5) / 12.0
 			var f := sqrt(1.0 - y * y)
-			var s: float = r * (0.62 + 0.3 * cast.rnd(id, 2)) * k
-			# (flat steps of white, never see-through: a blocky cloud, lighter on top)
-			out.append(VoxelShape.cube(p.at + Vector3(cos(a) * f, y * 0.85, sin(a) * f) * r * 0.55, s, WHITE[clampi(int(2.4 - 1.7 * y + cast.rnd(id, 3)), 0, 3)], 0.0))
+			var s: float = r * (0.3 + 0.24 * cast.rnd(id, 2)) * k
+			var at: Vector3 = p.at + Vector3(cos(a) * f, y * 0.85, sin(a) * f) * r * (0.62 + 0.4 * cast.rnd(id, 5))
+			# (flat steps of white, never see-through: a blocky cloud, bright on top and grey beneath)
+			var shade := clampi(int((1.0 - (at.y - low) / tall) * 4.0 + cast.rnd(id, 3) * 1.4 - 0.7), 0, 3)
+			out.append(VoxelShape.cube(at, s, (WHITE[shade] as Color).lerp(Color("ff9a3c"), minf(0.85, glow * (1.2 - 0.8 * f))), glow * 0.9))
 	vox.set_cubes(cast.Eye.clear_eye(out, eye) if eye != null else out)
