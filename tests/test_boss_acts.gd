@@ -443,6 +443,94 @@ func test_pot_heart() -> void:
 	await _close(d)
 
 
+## Starved, weighed down, one of two, and fed until it bursts: each with schools he has by its room.
+func test_devouring_cloud() -> void:
+	var d := await _open("devouring_cloud")
+	var a := d.active[0]
+	var m := a.memory
+	var Storm := d.Boss.Storm
+	var Acts := Storm.Acts
+	var known := open_by("devouring_cloud")
+	for school: String in ["water","fire","earth","ice"]:
+		t.check(school in known,"%s is open by its room" % school)
+	var serial := [700]
+	var send := func(c: Creature, school: String, payload := "") -> void:
+		serial[0] += 1
+		d.impact(c,school,"bolt",1.0,c.pos(),Vector3.RIGHT,payload,"vortex",serial[0])
+	var settle := func() -> void:
+		await _steps(float(d.active[0].memory.recover_until)-d.active[0].age+0.2)
+		for c: Creature in d.active:
+			_hold(c)
+			Ground.of(c).clear()
+	m.beat = 1
+	await _steps(0.1)
+	_hold(a)
+	t.eq(m.break_goal,int(Acts.cfg().goal),"four times")
+	var wall: Dictionary
+	for i in int(Acts.cfg().bursts[Acts.EYE]):
+		t.eq(m.breaks,0,"it is not broken yet")
+		Storm._open(a)
+		await _steps(0.1)
+		wall = Ground.of(a).find("hail_wall")
+		d.wizard.f.teleport(wall.at+Vector3.UP)
+		send.call(a,"fire","water")
+		_hold(a)
+	t.eq(m.breaks,1,"steam from the calm breaks it")
+	await settle.call()
+	send.call(a,"fire")
+	t.check(m.belly.is_empty(),"fire has no weight")
+	var high := a.pos().y
+	for i in int(Acts.cfg().need):
+		t.check(not m.hungry,"still too high")
+		send.call(a,["earth","water"][i%2])
+	t.check(m.hungry and Acts.sunk(a),"what it has swallowed drags it down")
+	await _steps(2.4)
+	_hold(a)
+	t.check(a.pos().y < high-1.1,"to where he reaches it (%.1f to %.1f)" % [high,a.pos().y])
+	send.call(a,"earth")
+	t.eq(m.breaks,1,"a stone does not burst it")
+	send.call(a,"fire")
+	t.check(m.breaks == 1 and not m.hungry and m.belly.size() == int(Acts.cfg().keep),"fire does, and half of it spills")
+	for i in int(Acts.cfg().need)-int(Acts.cfg().keep):
+		send.call(a,"earth")
+	send.call(a,"fire")
+	t.eq(m.breaks,2,"the second time it breaks")
+	t.eq(d.active.size(),2,"there are two of it")
+	await settle.call()
+	var one: Creature = d.active[0]
+	var two: Creature = d.active[1]
+	send.call(one,"earth")
+	t.check(two.memory.hungry and not one.memory.hungry,"one eats, the other gapes")
+	send.call(two,"earth")
+	t.eq(d.active.size(),2,"it takes what the first has just eaten")
+	send.call(two,"fire")
+	for i in int(Acts.cfg().bursts[Acts.TWINS])-1:
+		t.eq(d.active.filter(func(c: Creature) -> bool: return c.alive).size(),2,"anything else bursts it, and both close up again")
+		send.call(two,"earth")
+		t.check(one.memory.hungry,"now the other gapes")
+		send.call(one,"fire")
+	await _steps(0.1)
+	var left: Array = d.active.filter(func(c: Creature) -> bool: return c.alive)
+	t.eq(left.size(),1,"until one of them breaks, and one is left")
+	a = left[0]
+	m = a.memory
+	t.eq(m.breaks,3,"for its last part")
+	await settle.call()
+	Storm._open(a)
+	await _steps(0.1)
+	wall = Ground.of(a).find("hail_wall")
+	t.check(not wall.is_empty(),"it draws in its own hail")
+	d.wizard.f.teleport(wall.at+Vector3(float(wall.r1)-1.0,1.0,0.0))
+	send.call(a,"earth")
+	t.eq(m.belly.size(),0,"from outside the hail takes it")
+	d.wizard.f.teleport(wall.at+Vector3.UP)
+	for i in int(Acts.cfg().gorge):
+		t.check(a.alive and not d.finished,"it eats on")
+		send.call(a,["earth","fire","ice"][i%3])
+	t.check(not a.alive or d.finished,"until it bursts")
+	await _close(d)
+
+
 ## What a blow knocks out of him lies where he can walk to it, only he can lift it, and it never gives more than it took.
 func test_lumps() -> void:
 	var d := await _open("moth_mother")

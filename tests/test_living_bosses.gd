@@ -116,6 +116,7 @@ func test_devouring_cloud() -> void:
 	var d := await _open("devouring_cloud")
 	var a := d.active[0]
 	var m := a.memory
+	m.plain = true   # (one steam, one break: the parts of the fight are in test_boss_acts.gd)
 	a.next_attack = a.age+99.0
 	m.beat_at = a.age+99.0
 	d.Boss.Storm._open(a)

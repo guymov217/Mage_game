@@ -15,6 +15,7 @@ func _open(hard := false, lanes := false) -> CreatureDirector:
 		d.challenge.stop() # isolate forced timings in the direct mechanics check
 	for i in 3:
 		await get_tree().physics_frame
+	d.active[0].memory.plain = true   # (its body and its two old breaks; the parts of the story fight: test_boss_acts.gd)
 	return d
 
 

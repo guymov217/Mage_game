@@ -6,6 +6,7 @@ const TABLE := "res://data/creatures/bestiary/devouring_cloud.json"
 const Ground := preload("res://scripts/creatures/boss_ground.gd")
 const Beats := preload("res://scripts/creatures/boss_beats.gd")
 const Life := preload("res://scripts/creatures/boss_life.gd")
+const Acts := preload("res://scripts/creatures/storm_acts.gd")
 const CloudArt := preload("res://scripts/creatures/storm_sky.gd")
 const THUNDER_CADENCE := 0.85 # boss.phases.thunderhead
 const VAPOUR_LEFT := 0.60 # anim.states.phase_change
@@ -141,6 +142,9 @@ static func _break(a: Creature, at: Vector3) -> void:
 			return
 		twin.age = a.age
 		twin.memory.resolved = m.resolved.duplicate()
+		twin.memory.break_goal = m.break_goal
+		twin.memory.beat = m.beat
+		twin.memory.plain = m.get("plain",false)
 		_phase(a, count, 2, -1, center - wing)
 		_phase(twin, count, 2, 1, center + wing)
 	else:
@@ -151,6 +155,8 @@ static func _break(a: Creature, at: Vector3) -> void:
 				cell.memory.breaks = count
 				cell.memory.resolved.append(a.last_spell_id)
 				d.defeat(a, false)
+				if Acts.on(cell):
+					_phase(cell,count,1,0,cell.home)   # (in the story what is left gathers itself once more)
 				return
 		_phase(a, count, 1, 0, a.home)
 
@@ -244,6 +250,8 @@ static func hit(a: Creature, school: String, form: String, at: Vector3, payload:
 	if a.age < m.recover_until:
 		return
 	var steam := ("fire" == school and "water" == payload) or ("water" == school and "fire" == payload)
+	if Acts.hit(a,school,payload,steam,m.hungry and _walled(a),at):
+		return
 	if steam and m.hungry:
 		if _walled(a):
 			# The hail takes it: only he who stands in the eye of the storm can reach its heart.
@@ -314,6 +322,9 @@ static func _move(a: Creature, dt: float) -> void:
 		goal.y = float(_cfg.boss.thunderhead_lift_m)
 	else:
 		goal.y += float(_cfg.motion.bob_m) * sin(a.age)
+	goal = Acts.place(a,goal)
+	if Acts.sunk(a):
+		speed = float(Acts.cfg().sink_mps)
 	var mode := altitude(a)
 	if mode!="":
 		# Let the normal force-limited drive lower or lift the entire rig.
@@ -334,6 +345,7 @@ static func _open(a: Creature) -> void:
 	_clear_charges(m)
 	m.hail.clear()
 	a.director.flash(a.pos(), COOL, 1.0)
+	Acts.opened(a)
 	_open_eye(a)
 
 
@@ -518,12 +530,13 @@ static func tick(a: Creature, dt: float) -> void:
 	var factor := (float(_cfg.look.hungry_scale) if m.hungry else 1.0 + float(_cfg.look.scale_per_charge) * int(m.charges))
 	if m.stage != 0:
 		factor *= pow(VAPOUR_LEFT * (0.5 if m.stage == 2 else 1.0), 1.0 / 3.0)
-	m.storm_scale = factor
+	Acts.step(a,dt)
+	m.storm_scale = factor*Acts.swell(a)
 	_drift(a, dt)
 	_move(a, dt)
 	_wind(a, dt)
-	if not m.hungry and a.age >= m.recover_until and m.storm_move == "" and not _inhaling(a) and m.stage < 2:
-		Beats.press(a,int(m.stage),false,[],Ground._flat(a.pos()))
+	if not m.hungry and a.age >= m.recover_until and m.storm_move == "" and not _inhaling(a) and (m.stage < 2 or Acts.on(a) and m.cell == -1):
+		Beats.press(a,Acts.act(a) if Acts.on(a) else int(m.stage),false,[],Ground._flat(a.pos()))
 	if not d.yard.headless:
 		CloudArt.draw(a)
 	if a.age < m.recover_until:
@@ -541,6 +554,7 @@ static func tick(a: Creature, dt: float) -> void:
 			return
 		m.hungry = false
 		m.fed = a.age
+		Acts.shut(a)
 		a.next_attack = a.age
 		Ground.of(a).end("hail_wall")
 	if a.telegraph > 0.0:

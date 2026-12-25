@@ -157,6 +157,12 @@ func _judge(h: Dictionary) -> void:
 
 
 func _step() -> void:
+	if on and is_instance_valid(d) and not d.finished and (not is_instance_valid(boss) or not boss.alive):
+		for other: Creature in d.active:   # (one of two is gone: the other goes on)
+			if other.alive:
+				boss = other
+				Ground.of(boss).opened.connect(_judge)
+				break
 	if not on or not is_instance_valid(d) or d.finished or host.stopped or not is_instance_valid(boss) or not boss.alive:
 		return
 	post = _round(_errand(_post()))
@@ -485,6 +491,26 @@ func _plan(_d: CreatureDirector) -> Dictionary:
 			return {"school":"earth" if m.stage == 1 else "fire","size":0.25,"delay":0.15,"mana":16.0,
 				"aim":func(): return boss.part_target(part) if is_instance_valid(boss) and boss.alive else Vector3.INF}
 		"devouring_cloud":
+			var Storm = d.Boss.Storm.Acts
+			var part: int = Storm.act(boss)
+			if part != Storm.EYE:
+				var mark := boss
+				for other: Creature in d.active:
+					if other.alive and other.memory.hungry:
+						mark = other
+				if boss.age < float(boss.memory.recover_until):
+					return {"wait":0.05}
+				var with := "earth"
+				if mark.memory.hungry and part == Storm.HEAVY:
+					with = "fire"
+				elif mark.memory.hungry and part == Storm.TWINS:
+					with = "fire" if mark.memory.ate != "fire" else "earth"
+				elif part == Storm.LAST:
+					var calm: Dictionary = Ground.of(mark).find("hail_wall")
+					if calm.is_empty() or Ground._flat(d.player()).distance_to(calm.at) > float(calm.r0)-0.1:
+						return {"wait":0.05}
+				return {"school":with,"size":0.23,"delay":0.1,"mana":17.0 if mark.memory.hungry else 36.0,
+					"aim":func(): return mark.pos() if is_instance_valid(mark) and mark.alive else Vector3.INF}
 			var c := boss
 			for other: Creature in d.active:
 				if other.alive and other.memory.hungry:

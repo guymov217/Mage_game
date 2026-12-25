@@ -335,4 +335,6 @@ func blow(h: Dictionary, p: Vector3) -> bool:
 		"along": way = ((h.dir as Vector3)+Vector3.UP*0.25).normalized()
 		"spin": way = (Vector3.UP.cross(h.dir)*signf(float(h.spin))+Vector3.UP*0.2).normalized()
 	# It meets his trunk, not his shins: a blow of the ground throws him, it never takes the legs he needs to answer it.
+	if d.warded() and way.dot(d.aim()) < 0.0:
+		j *= float(h.get("ward_k",1.0))   # (a ward answers one such blow; nobody lives behind it)
 	return d.strike_at(p-way*1.1,String(h.school),j/float(d._balance.enemy_impulse))
