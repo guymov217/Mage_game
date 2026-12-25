@@ -289,6 +289,14 @@ func test_storm_must_starve_before_steam_is_possible() -> void:
 
 ## End-to-end. Aim the real crosshair by turning the camera, draw in real
 ## simulation time, let Jolt choose the lock point and the bolts' first hit.
+func _look(cam: MagisterCam, target: Vector3) -> void:
+	for i in 5:
+		var facing := cam.global_position.direction_to(target)
+		cam.yaw = atan2(facing.x, facing.z)
+		cam.pitch = clampf(asin(facing.y), deg_to_rad(Tuning.f("camera.pitch_min_deg")), deg_to_rad(Tuning.f("camera.pitch_max_deg")))
+		cam.place(0.0)
+
+
 func _aim_and_cast(d: CreatureDirector, glyph: String) -> void:
 	var a := d.active[0]
 	var cam := d.yard.magister
@@ -313,11 +321,7 @@ func _aim_and_cast(d: CreatureDirector, glyph: String) -> void:
 				target = a.memory.pools[1].global_position
 			else:
 				target = a.part_target("eye_near")
-	for i in 5:
-		var facing := cam.global_position.direction_to(target)
-		cam.yaw = atan2(facing.x, facing.z)
-		cam.pitch = clampf(asin(facing.y), deg_to_rad(Tuning.f("camera.pitch_min_deg")), deg_to_rad(Tuning.f("camera.pitch_max_deg")))
-		cam.place(0.0)
+	_look(cam, target)
 	var s := StrokeSynth.new(hash(glyph + "bolt") & 0xffff)
 	var drawn: Stroke
 	if glyph != "steam":
@@ -339,6 +343,11 @@ func _aim_and_cast(d: CreatureDirector, glyph: String) -> void:
 	if not t.check(pen.drawing, "%s can complete the %s stroke" % [a.cid, glyph]):
 		return
 	pen.release()
+	if d.caster.draw_then_aim:
+		# (the tree sways while he draws: he looks again, as in the game, and lets it go where the heart is now)
+		if glyph == "M":
+			_look(cam, a.part_target("heart"))
+		t.check(d.caster.fire(), "charged " + glyph)
 	if t.eq(d.caster.events.size(), count + 1, "one cast on release"):
 		var spec: SpellSpec = d.caster.events.back().spec
 		t.eq(spec.form, "bolt", "the flick produced a moving spell")
@@ -363,6 +372,8 @@ func test_all_seven_solutions_through_the_wand() -> void:
 	for key: String in solutions:
 		var d := await _open(key)
 		d.yard.caster.frame_clock = true
+		d.yard.magister.frame_clock = true
+		d.caster.draw_then_aim = key == "pot_heart"
 		d.caster.show_placeholder = false
 		for i in 40:
 			await get_tree().physics_frame
