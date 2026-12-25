@@ -92,9 +92,19 @@ func _i(id: String) -> int:
 	return _at[id]
 
 
-## Where the player is, from its own middle and in its own frame.
+## Where the wizard it looks at is, from its own middle and in its own frame. In a room shared by several: the one it has chosen.
 func player() -> Vector3:
-	return a.torso.global_basis.orthonormalized().inverse()*(a.director.player()-a.pos()) if a.director else Vector3.BACK
+	var d = a.director
+	var at := Vector3.INF
+	if d != null and d.has_method("player"):
+		at = d.player()
+	elif d != null and d.get("m") is DuelMatch:
+		var slot := int(a.memory.get("target_slot",-1))
+		if slot < 0:
+			slot = d.nearest(a.pos())
+		if slot >= 0:
+			at = d.m.wizard(slot).f.torso.global_position
+	return a.torso.global_basis.orthonormalized().inverse()*(at-a.pos()) if at.is_finite() else Vector3.BACK*4.0
 
 
 ## 1 with the eyes open, 0 shut: now and then both lids at once, twice in a row sometimes.
@@ -153,5 +163,5 @@ func step(who: Creature, v: Node3D, dt: float) -> void:
 	b.follow_through(a.torso,velocity,a.torso.angular_velocity,dt,_loose,float(row.get("back",26.0)),float(row.get("still",5.0)),float(row.get("most",0.5)))
 	b.settle()
 	a.follow_bones(int(row.get("boxes_a_step",20)))
-	if a.director == null or not a.director.yard.headless:
+	if DisplayServer.get_name() != "headless":
 		v.show_bones()

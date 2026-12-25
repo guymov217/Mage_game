@@ -142,7 +142,7 @@ static func cleanup(a: Creature) -> void:
 
 
 static func aim(a: Creature) -> Vector3:
-	return a.torso.to_global(Vector3(0.028,0.014,0.226))
+	return a.flesh_at(Vector3(0.028,0.014,0.226))
 
 
 static func _failure(ev: CastEvent, a: Creature) -> void:
@@ -219,7 +219,7 @@ static func _source(a: Creature) -> Vector3:
 	var side := -1.0 if a.director.wizard.wand_side()=="L" else 1.0
 	if not a.active_part("arm_r" if side>0.0 else "arm_l"):
 		side *= -1.0
-	return a.torso.to_global(Vector3(0.88*side,0.41,0.44))
+	return a.flesh_at(Vector3(0.88*side,0.41,0.44))
 
 
 ## Fire three real splinters on the same twelve-degree fan seen in
@@ -499,13 +499,13 @@ static func _resonate(a: Creature, radius: float) -> void:
 		var local := bounds.get_center()
 		local.z += bounds.size.z*0.42
 		for side: float in [0.0,-0.24 if limb.ends_with("_l") else 0.24]:
-			var target := part.to_global(local+Vector3.RIGHT*side*bounds.size.x)
+			var target: Vector3 = a.visual.on_part(limb,local+Vector3.RIGHT*side*bounds.size.x+a.visual._pivot(limb))
 			var hit := Trace.actor(a,center,center.direction_to(target)*radius,0.0)
 			if hit.get("part","")!=limb or not a.director.projectiles._ray(center,hit.position).is_empty():
 				continue
 			m.cracks[limb] = 1
 			m.chime_at = a.age
-			m.tuned[limb] = {"local":part.to_local(hit.position),"at":a.age}
+			m.tuned[limb] = {"cell":a._nearest(hit.position,limb),"at":a.age}
 			break
 
 
@@ -616,18 +616,25 @@ static func hit(a: Creature, school: String, form: String, power: float,
 		m.heat = 0
 		d.flash(at,ICE,0.66)
 	var part := a.last_part
+	if form=="bolt" and part not in LIMBS and part!="mask":
+		# Its robe swings before its limbs: a stone that hits the cloth right over a glowing mark has hit the mark.
+		for limb: String in m.tuned:
+			if a.active_part(limb) and Art.tuned_at(a,limb).distance_to(at)<0.45:
+				part = limb
 	if (part=="mask" or (not resonance and part in LIMBS)) and school in ["earth","sound","blades","telekinesis","metal"]:
 		m.cracks[part] = int(m.cracks.get(part,0))+1
 		if m.cracks[part]==2 and a.active_part(part):
 			a.sever_piece(part)
 			m.tuned.erase(part)
+			if a.last_part!=part:
+				return      # (the cloth before it is not worn as well)
 	if not a.active_part("mask") and not m.mask_lost:
 		m.mask_lost = true
 		_crack(a,at)
 		return
 	# Quest protection preserves a physical target. Count the surface
 	# cells actually lost, with the school's documented wear factor.
-	m.wear += k*float(a.last_cells.size())/maxf(1.0,float(a._stock.get("mantle",a._whole_cells)))
+	m.wear += k*a.last_wear/maxf(1.0,float(a._stock.get("mantle",a._whole_cells)))
 	if m.wear>=float(_cfg.boss.resolve.step_lost):
 		_crack(a,at)
 	elif m.stage>=2 and a.age>=m.slice and d.player().distance_to(at)<float(_cfg.boss.enrage.spray_m):

@@ -102,6 +102,56 @@ func test_a_bent_body_is_struck_where_it_is_seen() -> void:
 	a.director.yard.queue_free()
 
 
+## Spells meet the body where it has bent to: the quick sweep against one that asks every single cell.
+func test_a_sweep_finds_the_first_cell_of_the_bent_body() -> void:
+	var Trace := preload("res://scripts/creatures/creature_trace.gd")
+	for id: String in ["ink_whale","pot_heart","moth_mother","mirror_double"]:
+		var a: Creature = await _open(id)
+		if a == null:
+			t.check(false,"%s opens" % id)
+			continue
+		var b: CreatureBones = a.visual.bones
+		a.director.set_physics_process(false)
+		for i in b.rot.size():
+			b.rot[i] = Vector3(0.22,-0.18,0.15)*(1.0 if i%2 else -0.7)
+		b.settle()
+		a.follow_bones()
+		var frames := a._frames()
+		var spots := []
+		for k: Vector3i in a.visual.cells:
+			if (a.visual._parts[a.visual._ids[a.visual._slots[k]]] as Node3D).visible:
+				spots.append([k,a.cell_world(k,frames)])
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 7
+		var unit: float = a.visual.voxel_m*a.visual.global_basis.get_scale().x
+		var wrong := 0
+		var struck := 0
+		var took := 0
+		for n in 24:
+			var goal: Vector3 = spots[rng.randi()%spots.size()][1]
+			var from := goal+Vector3(rng.randf_range(-1,1),rng.randf_range(-0.4,1),rng.randf_range(-1,1)).normalized()*9.0
+			var way := (goal-from)*1.3
+			var r := 0.0 if n%2 else 0.12
+			var t0 := Time.get_ticks_usec()
+			var hit := Trace.actor(a,from,way,r)
+			took += Time.get_ticks_usec()-t0
+			# The earliest any cell could be met lies between its ball inside the cube and its ball round it.
+			var soon := INF
+			var sure := INF
+			for s: Array in spots:
+				soon = minf(soon,CreatureBones._enter(from,way,s[1],r+unit*0.9,1.0))
+				sure = minf(sure,CreatureBones._enter(from,way,s[1],r+unit*0.45,1.0))
+			if sure > 1.0:
+				continue
+			struck += 1
+			if hit.is_empty() or hit.fraction < soon-0.001 or hit.fraction > sure+0.001 or (hit.position as Vector3).distance_to(a.cell_world(hit.cell,frames)) > unit:
+				wrong += 1
+		t.check(struck >= 20 and wrong == 0,"%s: every sweep meets the first cell in its way (%d struck, %d wrong)" % [id,struck,wrong])
+		print("SWEEP ",id," cells ",spots.size()," us each ",took/24)
+		a.director.yard.queue_free()
+		await get_tree().physics_frame
+
+
 func test_the_whale_moves_all_of_its_body() -> void:
 	var a: Creature = await _open("ink_whale")
 	var picks: Array = []

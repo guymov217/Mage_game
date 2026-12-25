@@ -96,7 +96,7 @@ static func _rad(t: float) -> Vector3:
 
 
 static func board_basis(a: Creature) -> Transform3D:
-	return a.torso.global_transform.translated_local(Vector3(1.38,0.28,-0.04))
+	return a.flesh_frame(Vector3(1.38,0.28,-0.04))
 
 
 static func side_basis(a: Creature) -> Transform3D:
@@ -206,7 +206,7 @@ static func _ribbon(a: Creature, out: Array, face: Transform3D, school: String, 
 	var nib := f*float(pts.size()-1)
 	var index := mini(floori(nib),pts.size()-2)
 	var end := face*(pts[index].lerp(pts[index+1],nib-index)*2.70+Vector3(0.11,-0.11,0.29))
-	var start := a.torso.to_global(Vector3(-0.96,-0.28+0.065*cos(a.age*2.2),0.58))
+	var start := a.flesh_at(Vector3(-0.96,-0.28,0.58))
 	var elbow := start.lerp(end,0.5)+face.basis*Vector3(-0.52,-0.77,0.40)
 	for i in 18:
 		var u := (i+fposmod(a.age*5.0,1.0))/18.0
@@ -376,7 +376,7 @@ static func _threats(a: Creature, out: Array) -> void:
 			var marker: Vector3 = m.ram_from.lerp(end,f).slide(U)+U*0.053
 			_bar(out,marker,marker+offset*0.52-m.ram_dir*0.66,0.093,ROSE,1.68)
 	elif m.move in ["pointer_rap","chalk_stub"]:
-		var p := a.torso.to_global(Vector3(-0.42,0.04,0.98))
+		var p := a.flesh_at(Vector3(-0.42,0.04,0.98))
 		if m.move=="pointer_rap":
 			_bar(out,p,p.lerp(m.target,0.53+f*0.39),0.08,ROSE,1.8)
 		elif not m.hard:

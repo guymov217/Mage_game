@@ -2,6 +2,7 @@ extends Node
 ## One creature alone on a plain floor, filmed from its side: its rest, a blow, a hit, a run, and lying open. For judging how a
 ## body moves without the fight around it (docs/tech/creature_motion.md).
 ## Run: ONLY=ink_whale godot --path . --resolution 960x540 --fixed-fps 30 --write-movie x.avi -- --probe creature_stage   (FROM=0, SECS=20, CAM=yaw,height,distance k)
+## CUT=0.35: instead of that, six ordinary blows (2 s on), then a blade right through it at that share of its length (axis z; CUT=0.35,1: y).
 var a: Creature
 var t := 0.0
 var mark := ""
@@ -30,6 +31,12 @@ func _ready() -> void:
 	plane.material = mat
 	floor_.mesh = plane
 	add_child(floor_)
+	var ground := StaticBody3D.new()
+	ground.collision_layer = VoxelPart.LAYER_WORLD
+	var slab_ := CollisionShape3D.new()
+	slab_.shape = WorldBoundaryShape3D.new()
+	ground.add_child(slab_)
+	add_child(ground)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48,-35,0)
 	sun.shadow_enabled = true
@@ -57,6 +64,30 @@ func _ready() -> void:
 	a.torso.reset_physics_interpolation()
 
 
+var _blows := 0
+func _cutting() -> void:
+	var cut := OS.get_environment("CUT").split_floats(",")
+	var axis := int(cut[1]) if cut.size() > 1 else 2
+	if _blows < 6 and t > 1.0+_blows*0.7:
+		var from := a.pos()+Vector3(1.0,0.35*sin(_blows*2.0),1.2*cos(_blows*1.9))*a.extent.length()
+		var skin := a.cell_world(a._nearest(from))
+		tag.text = "blow %d: %d cells of %d" % [_blows+1,a.chip(skin,a.pos()-skin,12.0,["earth","ice","fire"][_blows%3]),a._whole_cells]
+		_blows += 1
+	elif _blows == 6 and t > 6.0:
+		_blows += 1
+		var at := roundi(a._grid[axis]*cut[0])
+		var slab: Array = a.visual.cells.keys().filter(func(k): return absi(k[axis]-at) <= 1)
+		for part: Creature.Core in a.parts:
+			for loose in part.loose_lumps():
+				part.anchor_cells[loose[0]] = true
+			part.strikes += 2
+		a.erase_cells(slab,true,Vector3.RIGHT)
+		for part: Creature.Core in a.parts.duplicate():
+			a._separate(part,Vector3.RIGHT,"")
+		a._let_unheld(Vector3.RIGHT,"")
+		tag.text = "cut through"
+
+
 func _physics_process(dt: float) -> void:
 	t += dt
 	a.age += dt
@@ -82,8 +113,17 @@ func _physics_process(dt: float) -> void:
 		now = "open"
 		a.memory.dazed_until = a.age+1.0
 		a.memory.stage = 2
+	if OS.has_environment("CUT"):
+		now = "rest"
+		goal = home+Vector3(0,a.extent.y*0.35,0)
+		a.memory.mode = "breach"
+		a.memory.stage = 0
+		a.memory.dazed_until = -1.0
+		a.telegraph = 0.0
+		_cutting()
 	mark = now
-	tag.text = now
+	if not OS.has_environment("CUT"):
+		tag.text = now
 	for part: VoxelPart in a.parts:
 		if part == a.torso:
 			part.linear_velocity = (goal-a.pos())*9.0

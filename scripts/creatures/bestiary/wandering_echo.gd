@@ -200,7 +200,7 @@ func _arc_lost() -> float:
 	var left := 0
 	for s: String in ["arc", "undertow", "spell_line"]:
 		stock += int(c._stock.get(s, 0))
-		left += int(c._remaining.get(s, 0))
+		left += int(c.part_left(s))
 	return 1.0 - float(left) / maxf(1.0, float(stock))
 
 

@@ -163,7 +163,7 @@ func _end_dark() -> void:
 ## The cells each hit took, weighted by the light now (the wear rule's damage, not the voxels: those always go).
 func _take() -> void:
 	var n := int(c.visual.cell_count()) if c.visual != null else 0
-	var h := int(c._remaining.get("heart", 0))
+	var h := int(c.part_left("heart"))
 	if cells_seen >= 0 and n < cells_seen:
 		var total := maxf(1.0, float(_stock_total()))
 		c.memory.wear = float(c.memory.wear) + float(cells_seen - n) / total * light_k()

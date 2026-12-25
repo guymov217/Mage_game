@@ -117,7 +117,7 @@ static func bared(a: Creature) -> void:
 		return
 	if not is_instance_valid(m.get("thorns")):
 		m.thorns = VoxelShape.new()
-		a.visual._parts[a.visual._names.find("heart")].add_child(m.thorns)
+		a.visual.carry(m.thorns,"heart",a.visual._pivot("heart"))
 	paint(a)
 
 

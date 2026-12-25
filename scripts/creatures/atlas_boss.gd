@@ -57,8 +57,7 @@ static func enter(a: Creature) -> void:
 # Coordinates in the source volume, transformed by the animated part
 # instead of its physics proxy. The ribbon's lower tassel is the widest.
 static func _mark(a: Creature, part: String, local: Vector3) -> Vector3:
-	var model: Node3D = a.visual.get_node(part)
-	return model.to_global(local - a.visual._pivot(part))
+	return a.visual.on_part(part,local)
 
 
 static func ribbon(a: Creature) -> Vector3:
@@ -131,7 +130,7 @@ static func ribbon_out(a: Creature) -> bool:
 static func _wear(a: Creature) -> bool:
 	for part in ["left_pages","right_pages"]:
 		var original := float(a.memory.sheets.get(part,0))
-		if original <= 0.0 or float(a._remaining.get(part,0)) > (1.0-float(_cfg.boss.pages_jam_share))*original:
+		if original <= 0.0 or float(a.part_left(part)) > (1.0-float(_cfg.boss.pages_jam_share))*original:
 			return false
 	return true
 

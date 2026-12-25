@@ -212,8 +212,8 @@ static func _lamp(a: Creature, out: Array) -> void:
 	var amber := PEACH if t>=m.fed_until else FEED
 	var faded: bool = t<m.guard_until or t<m.dim_until
 	var hue := ICE if t<m.frost_until else (PINK if faded else amber)
-	var central := a.torso.global_transform
-	var plane := central.translated_local(Vector3(0.025,-0.28,1.30))
+	var plane := a.flesh_frame(Vector3(0.025,-0.28,1.30))
+	var central := plane
 	# Copper ribs over a six-sided glazed face, dark hinged shutters
 	# that fan out along both edges on the attack's anticipation.
 	var corners := [Vector2(0,0.89),Vector2(0.63,0.53),Vector2(0.69,-0.43),
@@ -300,7 +300,7 @@ static func _moth(a: Creature, bug: Dictionary, out: Array) -> void:
 	var rush: bool = bug.id in [m.sipper,m.biter,m.diver]
 	var eyes := HOT if m.stage==2 or rush else FEED
 	if bug.role in ["bearer","climb"]:
-		var hook := a.torso.to_global(Vector3(0.38,2.04,-0.20))
+		var hook := a.flesh_at(Vector3(0.38,2.04,-0.20))
 		var sag := 0.34 if bug.role=="climb" else clampf(0.5-0.26*p.distance_to(hook),0.043,0.42)
 		var before := hook
 		for i in range(1,11):
@@ -409,7 +409,7 @@ static func _moves(a: Creature, out: Array) -> void:
 			p.y = 0.13+float(i%4)*0.41
 			_bar(out,p,p+tr.basis*ray*0.19,0.053,GOLD if i%3 else SILK)
 	if m.move=="lantern_flare":
-		var source := a.torso.to_global(Vector3(0.0,-0.26,1.47))
+		var source := a.flesh_at(Vector3(0.0,-0.26,1.47))
 		for i in 27:
 			var u := fposmod(i*0.19+t*1.62,1.0)
 			var at := source.lerp(m.target,u*0.93)

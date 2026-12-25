@@ -144,7 +144,7 @@ func tick(dt: float) -> bool:
 		_scorch()
 	if _spent():
 		return true
-	_lost = a._whole_cells - a.visual.cell_count()
+	_lost = roundi(a.lost_fraction()*a._whole_cells)
 	if b.snared():
 		_struggle(dt)
 	if marks and a.age>=_paint:
@@ -206,7 +206,7 @@ func contact(pair: Array, form: String, part: String, at: Vector3, power: float)
 		var cutting := "earth" in pair or "ice" in pair or "blades" in pair
 		if cutting and (glowing() or size>=RecognitionResult.Size.MEDIUM) and _neck_hit(at):
 			a.sever_piece("snare")
-	_lost = a._whole_cells - a.visual.cell_count()
+	_lost = roundi(a.lost_fraction()*a._whole_cells)
 	_spent()
 
 
@@ -257,7 +257,7 @@ func _light(size: int) -> void:
 	_ash.reverse()
 	var shares: Array = b.spec("schools.fire.burn_share",[0.25,0.35,0.60])
 	var cells := roundi(a._whole_cells * float(shares[clampi(size,0,2)]))
-	var lost: int = a._whole_cells - a.visual.cell_count()
+	var lost: int = roundi(a.lost_fraction()*a._whole_cells)
 	# Consecutive, distinct bolts can build on the same advancing front.
 	_take = mini(a._whole_cells,maxi(_base+_take,_lost)+cells)
 	_base = lost
@@ -269,7 +269,7 @@ func _light(size: int) -> void:
 func _scorch() -> void:
 	_front += 1
 	var goal := _base + roundi(_take*(_front/5.0))
-	var count: int = goal - (a._whole_cells-a.visual.cell_count())
+	var count: int = goal - roundi(a.lost_fraction()*a._whole_cells)
 	var removed := []
 	while count>0 and not _ash.is_empty():
 		var cell: Vector3i = _ash.pop_back()

@@ -6,6 +6,7 @@ extends RefCounted
 ## boxes). A motion (scripts/creatures/motion/) only says how each bone stands; the weight of the body adds the follow-through.
 ## Space: metres from the middle of the model, as the creature's own body.
 const DIR := "res://art/creatures/bones/"
+const STRETCH := 1.6                 # how much farther apart a bend may pull the cells of a block
 const BLOCK := 8                    # cells a side: how the cells are looked up after a bend
 const SHADER := """
 uniform sampler2D bone_map : filter_nearest, repeat_disable;
@@ -48,6 +49,11 @@ var _grid: PackedByteArray
 var _unit: float
 var _half: Vector3
 var _blocks := {}                   # block -> cells
+var _lists: Array = []              # the same blocks in order: their cells,
+var _heart: Array[Vector3i] = []    # the cell in the middle of each,
+var _reach := PackedFloat32Array()  # how far the others lie from it at rest (metres),
+var _seen_at := PackedVector3Array() # and where that middle stands in this pose (empty: not asked yet)
+var _all := AABB()
 var _was := Vector3.ZERO
 var _spin := Vector3.ZERO
 var _begun := false
@@ -120,6 +126,7 @@ func settle() -> void:
 		b = b*f.transposed()
 		var own := Transform3D(b,at[i]-b*at[i]+shift[i])
 		now[i] = now[parent[i]]*own if parent[i] >= 0 else own
+	_seen_at = PackedVector3Array()
 
 
 ## The body's own weight: what hangs far from its middle is left behind when it sets off or turns, and swings on when it stops.
@@ -197,6 +204,40 @@ func frame_at(p: Vector3) -> Transform3D:
 	return now[_grid[i]].interpolate_with(now[_grid[i+1]],float(_grid[i+4])/255.0)
 
 
+## How the flesh nearest to `p` has turned and gone (model space at rest -> now), as one stiff piece: for what is painted on the
+## body, hangs from it or floats just off it. The nearest cell is looked for once a place.
+var _skin := {}
+func flesh(p: Vector3) -> Transform3D:
+	var spot := Vector3i((p*50.0).round())
+	if not _skin.has(spot):
+		if _skin.size() > 600:
+			_skin.clear()
+		_skin[spot] = _nearest_cell(p)
+	var k: Vector3i = _skin[spot]
+	var r := (Vector3(k)+Vector3.ONE*0.5)*_unit-_half
+	var turn := frame_at(r).basis.orthonormalized()
+	return Transform3D(turn,cell(k)-turn*r)
+
+
+func _nearest_cell(p: Vector3) -> Vector3i:
+	var f := (p+_half)/_unit-Vector3.ONE*0.5
+	var best := INF
+	var at_ := Vector3i(f.round()).clamp(Vector3i.ZERO,_dims-Vector3i.ONE*2)
+	var order := []
+	for b: Vector3i in _blocks:
+		order.append([(Vector3(b*BLOCK)+Vector3.ONE*(BLOCK-1)*0.5).distance_to(f),b])
+	order.sort_custom(func(x,y): return x[0] < y[0])
+	for row: Array in order:
+		if row[0]-BLOCK > best:
+			break
+		for k: Vector3i in _blocks[row[1]]:
+			var gap := Vector3(k).distance_to(f)
+			if gap < best:
+				best = gap
+				at_ = k
+	return at_
+
+
 func sort_cells(cells: Dictionary) -> void:
 	_blocks.clear()
 	for k: Vector3i in cells:
@@ -204,19 +245,124 @@ func sort_cells(cells: Dictionary) -> void:
 		if not _blocks.has(b):
 			_blocks[b] = []
 		_blocks[b].append(k)
-
-
-## The cells that may lie within `r` of `p` now (model space, bent): every one that does, and few more.
-func near(p: Vector3, r: float, cells: Dictionary) -> Array:
-	var out := []
-	var wide := r+BLOCK*_unit*1.25
+	_heart.clear()
+	_reach.clear()
 	for b: Vector3i in _blocks:
 		var list: Array = _blocks[b]
-		if cell(list[list.size()/2]).distance_squared_to(p) > wide*wide:
-			continue
+		var box := AABB(list[0],Vector3.ZERO)
 		for k: Vector3i in list:
-			if cells.has(k):
-				out.append(k)
+			box = box.expand(k)
+		var mid := box.get_center()
+		var best: Vector3i = list[0]
+		for k: Vector3i in list:
+			if Vector3(k).distance_squared_to(mid) < Vector3(best).distance_squared_to(mid):
+				best = k
+		var far := 0.0
+		for k: Vector3i in list:
+			far = maxf(far,Vector3(k).distance_to(best))
+		_heart.append(best)
+		_reach.append((far+0.9)*_unit)
+	_lists = _blocks.values()
+	_seen_at = PackedVector3Array()
+
+
+## The blocks of cells a ball of radius `r` may touch on its way from `p` over `v`, nearest first: [[the earliest share of the way,
+## the cells], ...]. Model space, bent. Where the blocks stand is worked out once a pose, and only when something asks.
+func along(p: Vector3, v: Vector3, r: float, limit: float) -> Array:
+	_look()
+	var out := []
+	var end := p+v*limit
+	if not _all.grow(r).has_point(p) and not _all.grow(r).intersects_segment(p,end):
+		return out
+	for i in _seen_at.size():
+		var at_ := _enter(p,v,_seen_at[i],_reach[i]*STRETCH+r,limit)
+		if at_ <= limit:
+			out.append([at_,_lists[i],i])
+	out.sort_custom(func(x,y): return x[0] < y[0])
+	return out
+
+
+## Of block `i`, the cells whose middle may come within `r` of the line from `p` over `v`: judged by how the block's own middle lies,
+## with room for the bend inside it, so that hardly a cell has to be placed for nothing.
+func beside(i: int, p: Vector3, v: Vector3, r: float) -> Array:
+	var out := []
+	var f := frame_at((Vector3(_heart[i])+Vector3.ONE*0.5)*_unit-_half)
+	var way := v.normalized()
+	var o := f*(Vector3.ONE*0.5*_unit-_half)-p
+	var b := f.basis*_unit
+	var room := r+_reach[i]*(STRETCH-1.0)
+	room *= room
+	for k: Vector3i in _lists[i]:
+		var d := o+b*Vector3(k)
+		var s := d.dot(way)
+		if d.length_squared()-s*s <= room:
+			out.append(k)
+	return out
+
+
+func _look() -> void:
+	if not _seen_at.is_empty():
+		return
+	_seen_at.resize(_heart.size())
+	_all = AABB()
+	for i in _heart.size():
+		var c := cell(_heart[i])
+		_seen_at[i] = c
+		var room := _reach[i]*STRETCH
+		var box := AABB(c-Vector3.ONE*room,Vector3.ONE*room*2.0)
+		_all = box if i == 0 else _all.merge(box)
+
+
+## When the way from `p` over `v` first comes within `r` of `c` (2: never before `limit`).
+static func _enter(p: Vector3, v: Vector3, c: Vector3, r: float, limit: float) -> float:
+	var d := p-c
+	var gap := d.length_squared()-r*r
+	if gap <= 0.0:
+		return 0.0
+	var a := v.length_squared()
+	var b := d.dot(v)
+	var disc := b*b-a*gap
+	if a < 1.0e-12 or b >= 0.0 or disc < 0.0:
+		return 2.0
+	var t := (-b-sqrt(disc))/a
+	return t if t <= limit else 2.0
+
+
+## The live cell of the parts `only` nearest to `p` (model space, bent): [cell, distance], or nothing nearer than `most`.
+func nearest(p: Vector3, cells: Dictionary, ids_: PackedByteArray, slots: Dictionary, only: Dictionary, most: float) -> Array:
+	_look()
+	var order := []
+	for i in _seen_at.size():
+		var gap := _seen_at[i].distance_to(p)-_reach[i]*STRETCH
+		if gap < most:
+			order.append([gap,i])
+	order.sort_custom(func(x,y): return x[0] < y[0])
+	var best := most
+	var out := []
+	for row: Array in order:
+		if row[0] > best:
+			break
+		var i: int = row[1]
+		# How the block's middle lies tells about where the rest are; only those that may beat the best are placed exactly.
+		var f := frame_at((Vector3(_heart[i])+Vector3.ONE*0.5)*_unit-_half)
+		var o := f*(Vector3.ONE*0.5*_unit-_half)-p
+		var b := f.basis*_unit
+		var slack := _reach[i]*(STRETCH-1.0)
+		var likely := []
+		var least := INF
+		for k: Vector3i in _lists[i]:
+			var d := (o+b*Vector3(k)).length()
+			if d < minf(best,least)+slack and cells.has(k) and only.has(ids_[slots[k]]):
+				least = minf(least,d)
+				likely.append([d,k])
+		likely.sort_custom(func(x,y): return x[0] < y[0])
+		for it: Array in likely:
+			if it[0] > best+slack:
+				break
+			var d := cell(it[1]).distance_to(p)
+			if d < best:
+				best = d
+				out = [it[1],d]
 	return out
 
 

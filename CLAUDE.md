@@ -138,6 +138,10 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   rest, going about, before a blow, in it, hurt and dying; one block that slides, turns or bobs does not count, however busy
   the fight is. Never approve a creature from single stills: look at consecutive frames and run the motion measurement (no
   large part stiff). How: docs/tech/creature_motion.md.
+- CREATURES BREAK LITTLE, AND A CUT HALF FALLS (Guy, 25 Dec: "break fewer pieces off the bosses and monsters; and if one is cut
+  in two, as in Wrecksmith, the piece that is off the base is severed and falls"). A blow breaks out only the heart of its
+  crater (body.json break_share); the rest wears the body down unseen, so fights last as long. Whatever no longer holds to the
+  body's biggest lump comes off whole and drops; nothing of a creature hangs in the air. test_break_off.
 - RUNES AND SPELLS LOOK RICH (Guy, 20 Dec: "invest more in the visuals of the runes and the spells; the runes' floor mark
   is too simple"). A rune's floor mark is never a plain thin ring with a small glyph: it is a carved, layered sigil (outer
   band with its own micro-script, inner rings, the school's own geometry and matter, real voxel relief in the floor, living

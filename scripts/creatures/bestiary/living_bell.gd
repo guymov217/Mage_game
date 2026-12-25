@@ -204,14 +204,14 @@ func striker() -> Vector3:
 
 
 func _shell_lost() -> float:
-	return 1.0 - float(c._remaining.get("shell", 0)) / maxf(1.0, float(c._stock.get("shell", 0)))
+	return 1.0 - float(c.part_left("shell")) / maxf(1.0, float(c._stock.get("shell", 0)))
 
 
 func _mount_lost() -> float:
 	var lost := 0.0
 	for s: String in ["yoke", "corbel"]:
 		if int(c._stock.get(s, 0)) > 0:
-			lost = maxf(lost, 1.0 - float(c._remaining.get(s, 0)) / float(c._stock.get(s, 1)))
+			lost = maxf(lost, 1.0 - float(c.part_left(s)) / float(c._stock.get(s, 1)))
 	return lost
 
 

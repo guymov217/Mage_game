@@ -313,7 +313,7 @@ static func stone(a: Creature) -> void:
 		if not there:
 			return
 		m.stone_art = VoxelShape.new()
-		a.visual._parts[a.visual._names.find("spine")].add_child(m.stone_art)
+		a.visual.carry(m.stone_art,"spine",a.visual._pivot("spine"))
 		var out := []
 		for i in 34:
 			var at := Vector3(sin(i*2.399),2.0*fposmod(i*0.618,1.0)-1.0,cos(i*2.399))

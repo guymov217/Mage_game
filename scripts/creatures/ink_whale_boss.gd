@@ -343,7 +343,7 @@ static func hit(a: Creature, school: String, payload: String, at: Vector3) -> vo
 	# Loss of ink is independent of the body's guarded voxel budget.
 	if not m.exhausted and not Acts.on(a):   # (in the story only its own four mistakes end it)
 		var gain := 1.2 if "water" in elements else 1.0
-		m.drain = minf(1.0,float(m.drain)+gain*maxf(0.037,float(a.last_cells.size())/maxf(1.0,float(a._whole_cells))))
+		m.drain = minf(1.0,float(m.drain)+gain*maxf(0.037,a.last_wear/maxf(1.0,float(a._whole_cells))))
 		if m.drain >= float(_cfg.boss.drained_share):
 			m.exhausted = true
 			m.scored = false

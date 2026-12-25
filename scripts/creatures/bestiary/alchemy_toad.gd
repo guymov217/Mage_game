@@ -158,7 +158,7 @@ func _jar_lost() -> float:
 	var left := 0
 	for s: String in ["jar", "jar_rim"]:
 		stock += int(c._stock.get(s, 0))
-		left += int(c._remaining.get(s, 0))
+		left += int(c.part_left(s))
 	return 1.0 - float(left) / maxf(1.0, float(stock))
 
 

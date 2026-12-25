@@ -44,6 +44,12 @@ func test_paid_vines_steady_the_visible_bookmark_without_burning_it() -> void:
 	var m := a.memory
 	t.check(m.has("atlas") and d.caster.symbols.has(d.glyph("nature")) and _green(a)==0,"unbound tassel")
 	var aim := func(): return Atlas.ribbon(a)
+	# (The book lets its ribbon hang out only between its blows.)
+	for i in 8*Engine.physics_ticks_per_second:
+		if Atlas.ribbon_out(a):
+			break
+		await get_tree().physics_frame
+	t.check(Atlas.ribbon_out(a),"the bookmark hangs out")
 	await act(d,{"school":"nature","aim":aim,"size":0.23,"noise":0.0,"speed":1.32,"delay":0.03})
 	t.check(m.root_until==0.0,"no roots at release")
 	for i in Engine.physics_ticks_per_second:

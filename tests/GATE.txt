@@ -471,3 +471,4 @@ test_pair_player
 test_pair_duel
 test_pair_beasts
 test_pair_bot
+test_break_off

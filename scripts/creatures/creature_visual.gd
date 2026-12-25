@@ -329,11 +329,30 @@ func show_bones() -> void:
 	var rows := bones.rows()
 	for mat in _mats:
 		mat.set_shader_parameter("bones",rows)
+	for r: Array in _riders:
+		if is_instance_valid(r[0]):
+			var f := bones.flesh(r[2])
+			r[0].transform = Transform3D(f.basis,f*(r[1] as Vector3)-r[1])
 
 
 ## A place on the resting body (metres from its middle), where it is now in the body's own frame.
 func bent(p: Vector3) -> Vector3:
 	return bones.bend(p) if bones else p
+
+
+## The same for a place that belongs to a part which may also turn on its joint: in the world. `p`: in the model.
+func on_part(part: String, p: Vector3) -> Vector3:
+	var i := _names.find(part)
+	return _parts[i].to_global((bones.flesh(p)*p if bones else p)-_rest[i])
+
+
+## Something hung on a part goes with its flesh round `spot` (in the model) instead of standing where the part once was.
+var _riders := []
+func carry(node: Node3D, part: String, spot: Vector3) -> void:
+	var i := _names.find(part)
+	_parts[i].add_child(node)
+	if bones:
+		_riders.append([node,_rest[i],spot])
 
 
 func posed_point(p: Vector3i) -> Vector3:

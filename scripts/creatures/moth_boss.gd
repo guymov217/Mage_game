@@ -288,7 +288,7 @@ static func _spin_screen(a: Creature, at: Vector3, turn := 0.0) -> void:
 
 static func aim(a: Creature) -> Vector3:
 	# Centre of the glazed face, slightly above the grille.
-	return a.torso.to_global(Vector3(0.025,-0.26,0.54))
+	return a.flesh_at(Vector3(0.025,-0.26,0.54))
 
 
 static func opening(a: Creature) -> bool:
@@ -693,7 +693,7 @@ static func hit(a: Creature, school: String, form: String, power: float, at: Vec
 	# Independently of the minimum quest material retained by Creature,
 	# ordinary blows wear down the frame. One quarter costs one stage.
 	var dent := METAL_DENT if metal else 1.0
-	m.wear += dent*float(a.last_cells.size())/maxf(1.0,float(a._whole_cells))
+	m.wear += dent*a.last_wear/maxf(1.0,float(a._whole_cells))
 	if m.wear>=float(_cfg.body.wear.frame_step_lost):
 		_douse(a,false,at)
 
@@ -774,7 +774,7 @@ static func fire(a: Creature) -> void:
 	match id:
 		"lantern_flare":
 			m.open_until = a.age+float(spec.recover_s)
-			var start := a.torso.to_global(Vector3(0.0,-0.26,1.32))
+			var start := a.flesh_at(Vector3(0.0,-0.26,1.32))
 			d.shoot_from(a,start,"fire",m.target,1.0)
 			a.torso.apply_central_impulse((start-m.target).normalized()*float(spec.push.J_Ns))
 			d.flash(start,GOLD,0.73)
@@ -1089,7 +1089,7 @@ static func _swarm(a: Creature, dt: float) -> void:
 				else:
 					# A flexible thread pulls only under tension. Apply the
 					# opposite impulse to the lamp and the individual bearer.
-					var anchor := a.torso.to_global(Vector3(0.38,2.04,-0.20))
+					var anchor := a.flesh_at(Vector3(0.38,2.04,-0.20))
 					var delta := part.global_position-anchor
 					var pull := delta.normalized()*clampf((delta.length()-1.60)*56.0,0.0,48.0)*dt
 					a.torso.apply_central_impulse(pull)
@@ -1100,7 +1100,7 @@ static func _swarm(a: Creature, dt: float) -> void:
 				goal = bug.waypoint
 				max_speed = 4.2
 			"return":
-				var vent := a.torso.to_global(UP*1.48)
+				var vent := a.flesh_at(UP*1.48)
 				var u := clampf(elapsed/4.0,0.0,1.0)
 				goal = (bug.from as Vector3).lerp(vent,u)+Vector3(cos(t*4.0),0.3,sin(t*4.0))*sin(u*PI)*0.74
 				max_speed = 3.0

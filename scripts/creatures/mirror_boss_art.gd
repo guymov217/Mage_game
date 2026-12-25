@@ -146,6 +146,12 @@ static func cells(a: Creature) -> Array:
 	return out
 
 
+## Where the mark of a tuned limb is now.
+static func tuned_at(a: Creature, limb: String) -> Vector3:
+	var k: Vector3i = a.memory.tuned[limb].cell
+	return a._frames()[a.visual._names.find(limb)]*a._place(k) if k.x >= 0 else a.part_target(limb)
+
+
 ## A fork in each live glass surface, anchored in the struck part's pose.
 ## A short pair of echoes peels away. The split remains a target even
 ## without motion or colour. At most nine boxes per limb in SilverScript.
@@ -160,7 +166,7 @@ static func _fissures(a: Creature, out: Array) -> void:
 		var age := a.age-float(row.at)
 		var x := part.global_basis.x*(-1.0 if limb.ends_with("_l") else 1.0)
 		var y := part.global_basis.y
-		var p := part.to_global(row.local)+part.global_basis.z*0.032
+		var p := tuned_at(a,limb)+part.global_basis.z*0.032
 		var k := 0.095 if limb.begins_with("boot") else 0.15
 		var bend := p+(x*0.23-y*0.29)*k
 		var top := p+(y+x*0.38)*k
@@ -184,6 +190,8 @@ static func _fissures(a: Creature, out: Array) -> void:
 
 static func _body(a: Creature, out: Array, tr: Transform3D) -> void:
 	var m := a.memory
+	var chest := a.flesh_frame(Vector3(0.0,0.1,0.3)).basis
+	var brow := a.flesh_frame(Vector3(0.0,0.29,0.29)).basis
 	var t := a.age
 	var cold: bool = t<m.frost_until
 	var hot: bool = t<m.hot_until and m.heat>=2
@@ -196,8 +204,8 @@ static func _body(a: Creature, out: Array, tr: Transform3D) -> void:
 		var side_x := -1.0 if i == 0 else 1.0
 		var hue := Caster.school_color(worn[i])
 		for j in 5:
-			_box(out,tr*Vector3(side_x*(0.40+0.05*j),0.52-0.055*j*(1.0+0.12*j),0.10),Vector3(0.17,0.09,0.42-0.03*j),hue,1.25,tr.basis)
-		_bar(out,tr*Vector3(side_x*0.33,0.42,0.33),tr*Vector3(side_x*0.10,-0.18,0.36),0.07,hue,1.4)
+			_box(out,a.flesh_at(Vector3(side_x*(0.40+0.05*j),0.52-0.055*j*(1.0+0.12*j),0.10)),Vector3(0.17,0.09,0.42-0.03*j),hue,1.25,chest)
+		_bar(out,a.flesh_at(Vector3(side_x*0.33,0.42,0.33)),a.flesh_at(Vector3(side_x*0.10,-0.18,0.36)),0.07,hue,1.4)
 	for i in 3:
 		var phase := t*1.25+i*TAU/3.0
 		var p := tr*Vector3(cos(phase)*1.06,0.51+sin(phase*2)*0.23,sin(phase)*0.55)
@@ -212,30 +220,31 @@ static func _body(a: Creature, out: Array, tr: Transform3D) -> void:
 	var thread := 0.067 if live else 0.035
 	var color := Caster.school_color(m.copied) if live and m.copied!="" else BRIGHT
 	var side := -1.0 if a.director.wizard.wand_side()=="L" else 1.0
-	var hand := tr*Vector3(0.71*side,0.023,0.35)
-	var tip := tr*Vector3(0.886*side,0.41,0.431)
+	var hand := a.flesh_at(Vector3(0.71*side,0.023,0.35))
+	var tip := a.flesh_at(Vector3(0.886*side,0.41,0.431))
+	var heart := a.flesh_at(Vector3(0.18*side,0.1,0.24))
 	_bar(out,hand,tip,thread,color)
 	for j in 10:
 		var u := fposmod(t*1.52+j*0.10,1.0)
-		var q := tr*Vector3((0.18+0.57*u)*side,0.1+sin(PI*u)*0.13,0.24+u*0.14)
+		var q := heart.lerp(hand,u)+U*sin(PI*u)*0.13
 		_box(out,q,Vector3.ONE*(0.084-u*0.03),color,1.65)
 	if t<m.blind_until:
 		for i in range(-4,5):
-			_box(out,tr*Vector3(i*0.051,0.303,0.318),Vector3(0.065,0.087,0.06),FROST if cold else DEEP,0.65,tr.basis)
+			_box(out,a.flesh_at(Vector3(i*0.051,0.303,0.318)),Vector3(0.065,0.087,0.06),FROST if cold else DEEP,0.65,brow)
 	if m.mask_lost:
 		# A mirror plate replaces the broken face immediately.
 		for i in range(-4,5):
 			var span := 0.56-0.053*absf(i)
-			_box(out,tr*Vector3(i*0.055,0.27,0.283),Vector3(0.062,span,0.082),SILVER if i<2 else BRIGHT,0.84,tr.basis)
+			_box(out,a.flesh_at(Vector3(i*0.055,0.27,0.283)),Vector3(0.062,span,0.082),SILVER if i<2 else BRIGHT,0.84,brow)
 	for i in mini(2,int(m.stage)):
 		var dir := 1.0 if i==0 else -1.0
 		var line := [Vector3(0.023,0.02,0.385),Vector3(0.13,-0.073,0.335),Vector3(0.17,-0.22,0.307),
 			Vector3(0.09,-0.34,0.307),Vector3(0.24,-0.63,0.307),Vector3(0.19,-0.73,0.31)]
 		for j in 5:
 			var v := Vector3(dir,1.0,1.0)
-			_bar(out,tr*(line[j]*v),tr*(line[j+1]*v),0.026,glow,1.57)
+			_bar(out,a.flesh_at(line[j]*v),a.flesh_at(line[j+1]*v),0.026,glow,1.57)
 	if m.stage>=2:
-		var core := tr*Vector3(0.028,0.009,0.38)
+		var core := a.flesh_at(Vector3(0.028,0.009,0.38))
 		_facet(out,core,0.086+0.022*sin(t*7.8),FROST,t*3.4)
 
 
@@ -380,7 +389,7 @@ static func _threat(a: Creature, out: Array, tr: Transform3D) -> void:
 					var point := p.lerp(q,i/23.0)
 					_box(out,point,Vector3.ONE*0.048,HOT if i%4==0 else PINK,1.36)
 		"staff_strike","mirror_shove":
-			var from := tr*Vector3(0.77,0.72,0.53)
+			var from := a.flesh_at(Vector3(0.77,0.72,0.53))
 			for i in 12:
 				_box(out,from.lerp(m.target,i/12.0),Vector3.ONE*0.064,HOT,1.21)
 		"mirror_step":

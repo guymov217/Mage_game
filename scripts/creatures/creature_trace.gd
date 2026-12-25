@@ -4,6 +4,8 @@ extends RefCounted
 ## Distances along the sweep are fractions of the original world segment.
 
 const EPS := 0.000001
+## Specks of light that hover round a body: a spell flies through them to what it was aimed at.
+const AIRY := ["glints"]
 
 # Slab interval of a ray against an axis aligned box.
 static func _clip(p: Vector3, v: Vector3, lo: Vector3, hi: Vector3, end: float) -> Vector2:
@@ -76,6 +78,8 @@ static func actor(a: Creature, from: Vector3, delta: Vector3, radius: float, lim
 	if art._paper:
 		best = _folding(a,from,delta,radius,limit)
 		limit = best.get("fraction",limit)
+	if art.bones != null:
+		return _bending(a,from,delta,radius,limit)
 	for id in art._parts.size():
 		var model: MeshInstance3D = art._parts[id]
 		if not is_instance_valid(model) or not model.visible:
@@ -146,6 +150,69 @@ static func actor(a: Creature, from: Vector3, delta: Vector3, radius: float, lim
 					var part: String = art._names[id]
 					best = {"position":pose*closest, "normal":normal.normalized(), "part":part,
 							"fraction":time, "cell":cell, "actor":a, "collider":a.body_for(part)}
+	return best
+
+
+# A body with bones: every cell stands where the bend has carried it, turned as the flesh there is. Parts that stand on the same
+# frame are swept together; those on a joint of their own (CreatureRig.BENT) each on theirs.
+static func _bending(a: Creature, from: Vector3, delta: Vector3, radius: float, limit: float) -> Dictionary:
+	var art = a.visual
+	var bones: CreatureBones = art.bones
+	var unit: float = art.voxel_m
+	var best := {}
+	var groups := []
+	for id in art._parts.size():
+		var model: MeshInstance3D = art._parts[id]
+		if not is_instance_valid(model) or not model.visible or art._names[id] in AIRY:
+			continue
+		var pose := model.global_transform.translated_local(-art._rest[id])
+		var mine := []
+		for g: Array in groups:
+			if (g[0] as Transform3D).is_equal_approx(pose):
+				mine = g
+		if mine.is_empty():
+			mine = [pose,{}]
+			groups.append(mine)
+		mine[1][id] = true
+	for g: Array in groups:
+		var pose: Transform3D = g[0]
+		if absf(pose.basis.determinant()) < 1.0e-10:
+			continue
+		var inv := pose.affine_inverse()
+		var p := inv*from
+		var v := inv.basis*delta
+		var scale := pose.basis.get_scale().abs().x
+		var r := radius/scale
+		var size := Vector3.ONE*unit
+		var reach := r+unit*0.9
+		for row: Array in bones.along(p,v,r,limit):
+			if row[0] > limit:
+				break
+			for k: Vector3i in bones.beside(row[2],p,v,reach):
+				if not art.cells.has(k) or not g[1].has(art._ids[art._slots[k]]):
+					continue
+				var c := bones.cell(k)
+				if CreatureBones._enter(p,v,c,reach,limit) > limit:
+					continue
+				var turn := bones.now[bones.bone_of(k)].basis.orthonormalized()
+				var back := turn.transposed()
+				var q := back*(p-c)+size*0.5
+				var w := back*v
+				var time := _touch(q,w,size,r,limit)
+				if time > limit or (time == limit and not best.is_empty()):
+					continue
+				limit = time
+				var center := q+w*time
+				var closest := center.clamp(Vector3.ZERO,size)
+				var normal := center-closest
+				if normal.length_squared() < EPS*EPS:
+					var face := closest/unit-Vector3.ONE*0.5
+					var major := face.abs().max_axis_index()
+					normal = Vector3.ZERO
+					normal[major] = signf(face[major])
+				var part: String = art._names[art._ids[art._slots[k]]]
+				best = {"position":pose*(turn*(closest-size*0.5)+c), "normal":(pose.basis*(turn*normal)).normalized(), "part":part,
+						"fraction":time, "cell":k, "actor":a, "collider":a.body_for(part)}
 	return best
 
 

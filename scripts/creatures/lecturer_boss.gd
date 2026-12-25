@@ -76,7 +76,7 @@ static func cleanup(a: Creature) -> void:
 
 
 static func aim(a: Creature) -> Vector3:
-	return a.torso.to_global(Vector3(-0.55,0.06,0.48))
+	return a.flesh_at(Vector3(-0.55,0.06,0.48))
 
 
 static func board(a: Creature) -> Vector3:
@@ -337,7 +337,7 @@ static func judged(d: CreatureDirector, ev: CastEvent) -> CastEvent:
 	shot.lock_point = aim(a)
 	if story(a):
 		m.copy_anchors = COPY_ANCHORS
-		shot.lock_point = a.torso.to_global(Vector3(-0.55,-0.39,0.48))
+		shot.lock_point = a.flesh_at(Vector3(-0.55,-0.39,0.48))
 	shot.aim_dir = shot.tip.direction_to(shot.lock_point)
 	shot.aim_fn = ev.aim_fn
 	shot.held_fn = ev.held_fn
@@ -530,7 +530,7 @@ static func hit(a: Creature, school: String, at: Vector3, payload: String) -> vo
 		k *= 2.0
 	m.last_chip = a.age
 	var body := maxf(1.0,float(a._whole_cells)-float(a._stock.get("slate",0))-float(a._stock.get("proof",0))-float(a._stock.get("easel",0)))
-	var lost := float(a.last_cells.size())*k/body
+	var lost := a.last_wear*k/body
 	m.wear += lost
 	m.body_losses += lost
 	if Acts.on(a) and Acts.act(a) != Acts.FINAL:

@@ -46,6 +46,7 @@
 		"loose": {"chest": 0.03, "head": 0.06, "beard": 0.12, "hat": 0.1, "tassel": 0.7, "skirt_1": 0.08, "skirt_2": 0.14, "tail_1": 0.24, "tail_2": 0.36, "arm_l1": 0.08, "arm_l2": 0.12, "arm_r1": 0.06, "arm_r2": 0.08}
 	},
 	"mirror_double": {
+		"gain": 1.5,
 		"back": 32.0,
 		"still": 4.6,
 		"most": 0.5,
