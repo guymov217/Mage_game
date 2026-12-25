@@ -159,7 +159,11 @@ func _drive(g: Dictionary, dt: float) -> void:
 	for f: Fighter in others():
 		var id := f.get_instance_id()
 		var at := f.torso.global_position
-		var w := _at(g, at)
+		var w := [0.0, UP]
+		for p: Vector3 in meets_at(f, g.from, g.dir, float(g.far)):
+			if float(w[0]) <= 0.0:
+				at = p
+				w = _at(g, p)
 		if float(w[0]) <= 0.0 or not sees(g.from, at) or warded(f, w[1], at, "air"):
 			continue
 		_buffet(f, w[1], float(w[0]), dt)

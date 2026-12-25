@@ -135,6 +135,20 @@ func brushes(f: Fighter, at: Vector3, reach: float) -> VoxelPart:
 	return best
 
 
+## Where a breath from `from` along `dir` first finds a body: a man's chest; of a beast the skin nearest to it, or nearest to its line (the middle
+## of a great beast lies far behind both).
+func meets_at(f: Fighter, from: Vector3, dir: Vector3, far: float) -> Array:
+	if not f is Creature:
+		return [f.torso.global_position]
+	var out := []
+	for p: Vector3 in [from, from + dir * clampf((f.torso.global_position - from).dot(dir) * 0.7, 0.0, far)]:
+		var part := brushes(f, p, 99.0)
+		if part != null:
+			var t := part.global_transform
+			out.append(t * (t.affine_inverse() * p).clamp(-part.half_ext, part.half_ext))
+	return out
+
+
 ## A beast that hangs in the air: how high its underside is over the floor, and that lowest point. {} for whoever stands.
 func afloat(f: Fighter) -> Dictionary:
 	if not f is Creature:
