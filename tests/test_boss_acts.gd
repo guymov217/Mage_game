@@ -233,6 +233,91 @@ func test_open_tome() -> void:
 	await _close(d)
 
 
+## Its staff stuck in the floor, and what else that takes: glass broken by its own blade, a school it does not wear, the true
+## one of two.
+func test_mirror_double() -> void:
+	var d := await _open("mirror_double")
+	var a := d.active[0]
+	var m := a.memory
+	var Prism := d.Boss.Prism
+	var Acts := Prism.Acts
+	var g = Ground.of(a)
+	var known := open_by("mirror_double")
+	t.check(known.size() > int(Acts.cfg().wears)+2,"by its chapter he has more schools than it can wear (%d)" % known.size())
+	m.goal = (Acts.cfg().parts as Array).size()
+	var serial := [700]
+	var send := func(school: String) -> CastEvent:
+		serial[0] += 1
+		var ev := CastEvent.new()
+		ev.spec = _spec(school)
+		ev.spec.form = "bolt"
+		ev.tip = d.hand()
+		Prism.release(a,ev)
+		d.projectiles._events[serial[0]] = ev
+		a.last_spell_id = serial[0]
+		a.last_part = "mantle"
+		Prism.hit(a,school,"bolt",1.0,Prism.aim(a),Vector3.RIGHT,"")
+		return ev
+	var stick := func() -> void:
+		m.cool_until = 0.0
+		m.stuck_until = a.age+3.0
+	var parts: Array = Acts.cfg().parts
+	stick.call()
+	send.call("earth")
+	t.eq(m.stage,1,"stuck, any spell cracks it")
+	t.eq(Acts.act(a),Acts.PANES,"and its glass goes up")
+	await _steps(0.2)
+	_hold(a)
+	t.eq(m.panes.size(),(Acts.cfg().panes as Array).size(),"every pane stands")
+	t.check(not Acts.holds(a),"its blade slides off the floor while they stand")
+	Prism._crack(a,a.pos())
+	t.eq(m.stage,1,"and nothing else cracks it")
+	for pane: StaticBody3D in m.panes:
+		t.check(pane.global_position.distance_to(Ground._flat(d.player())) > 1.2,"no pane goes up on him")
+		t.check(Acts.taken(a,pane.global_position),"nothing of his falls into it")
+	# His spell rings back from the glass, once, with a warning.
+	var first: StaticBody3D = m.panes[0]
+	(first.get_child(1).get_meta("spell_mark") as Callable).call(_spec("fire"),first.global_position+Vector3.UP)
+	t.check(m.returns.size() == 1 and float(m.returns[0].due) > a.age+0.4,"a spell at the glass comes back, not at once")
+	m.returns.clear()
+	while not m.panes.is_empty():
+		var pane: StaticBody3D = m.panes[0]
+		var n: int = m.panes.size()
+		Acts.cut_fell(a,{"shape":"wedge","at":pane.global_position+Vector3.RIGHT*2.0,"dir":Vector3.LEFT,"r0":0.0,"r1":3.3,"half":1.0})
+		if not t.check(m.panes.size() < n,"its own cut breaks what stands in it"):
+			break
+	t.check(Acts.holds(a),"without them it is stuck again")
+	stick.call()
+	send.call("ice")
+	t.eq(Acts.act(a),Acts.ECHO,"the glass is done")
+	# What he sent last rings back, and is fresh again after `wears` others.
+	for part in range(int(m.stage),parts.size()):
+		_hold(a)
+		var before: int = m.stage
+		var used: Array = Acts.worn(a)
+		t.eq(used.size(),int(Acts.cfg().wears),"it wears his last schools")
+		stick.call()
+		m.blind_until = 0.0
+		send.call(used[0])
+		t.eq(m.stage,before,"%s it wears, so %s comes back" % [used[0],used[0]])
+		t.check(m.returns.size() > 0 and Prism.stuck(a),"and it is still stuck")
+		m.returns.clear()
+		var fresh: String = known.filter(func(s: String) -> bool: return not s in Acts.worn(a))[0]
+		if parts[part] == Acts.TWINS:
+			var h: Dictionary = g.open(Ground.cfg("mirror_double").chase,{"at":Vector3(-1,0,0),"dir":Vector3.LEFT})
+			Acts.twin_cut(a,h,true)
+			t.check(is_instance_valid(m.twin) and g.list.filter(func(b: Dictionary) -> bool: return b.name == "glass_sweep").size() >= 2,"two of it, two cuts")
+			t.check(float(h.tell) >= float(Acts.cfg().twin_tell_s)-0.01,"and time to see both")
+			(m.twin.get_meta("spell_mark") as Callable).call(_spec(fresh),m.twin.global_position)
+			t.check(m.twin == null and not g.find("splinters").is_empty() and m.stage == before,"the one without a shadow bursts, and that is all")
+			g.clear()
+			stick.call()
+		send.call(fresh)
+		t.eq(m.stage,before+1,"%s it does not wear" % fresh)
+	t.check(not a.alive or d.finished,"the last one breaks it")
+	await _close(d)
+
+
 ## What a blow knocks out of him lies where he can walk to it, only he can lift it, and it never gives more than it took.
 func test_lumps() -> void:
 	var d := await _open("moth_mother")

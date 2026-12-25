@@ -1,6 +1,7 @@
 extends RefCounted
 ## Mirror Hall. One batch carries the floating glyphs, angled returns,
 ## illuminated seams, and the facets falling from a shattered plane.
+const Acts := preload("res://scripts/creatures/prism_acts.gd")
 const Kit := preload("res://scripts/creatures/bestiary/beast_kit_b.gd")
 const U := Vector3.UP
 const X := Vector3.RIGHT
@@ -189,13 +190,23 @@ static func _body(a: Creature, out: Array, tr: Transform3D) -> void:
 	var glow := HOT if hot else FROST
 	var live: bool = t<m.window_until
 	var stored := mini(3,m.fresh.size())
+	# From its third part on it wears what he sent last: a plate of each colour on either shoulder, and those give back.
+	var worn: Array = Acts.worn(a) if Acts.wears(a) else []
+	for i in worn.size():
+		var side_x := -1.0 if i == 0 else 1.0
+		var hue := Caster.school_color(worn[i])
+		for j in 5:
+			_box(out,tr*Vector3(side_x*(0.40+0.05*j),0.52-0.055*j*(1.0+0.12*j),0.10),Vector3(0.17,0.09,0.42-0.03*j),hue,1.25,tr.basis)
+		_bar(out,tr*Vector3(side_x*0.33,0.42,0.33),tr*Vector3(side_x*0.10,-0.18,0.36),0.07,hue,1.4)
 	for i in 3:
 		var phase := t*1.25+i*TAU/3.0
 		var p := tr*Vector3(cos(phase)*1.06,0.51+sin(phase*2)*0.23,sin(phase)*0.55)
 		var hue := SILVER
-		if i<stored and not m.fresh[i].failed:
+		if i < worn.size():
+			hue = Caster.school_color(worn[i])
+		elif worn.is_empty() and i<stored and not m.fresh[i].failed:
 			hue = Caster.school_color(m.fresh[i].school)
-		_facet(out,p,0.144 if i<stored else 0.089,hue,phase)
+		_facet(out,p,0.144 if i<stored or i < worn.size() else 0.089,hue,phase)
 		if cold:
 			_bar(out,p,p+U*0.13,0.069,FROST,1.67)
 	var thread := 0.067 if live else 0.035
@@ -216,14 +227,14 @@ static func _body(a: Creature, out: Array, tr: Transform3D) -> void:
 		for i in range(-4,5):
 			var span := 0.56-0.053*absf(i)
 			_box(out,tr*Vector3(i*0.055,0.27,0.283),Vector3(0.062,span,0.082),SILVER if i<2 else BRIGHT,0.84,tr.basis)
-	for i in int(m.stage):
+	for i in mini(2,int(m.stage)):
 		var dir := 1.0 if i==0 else -1.0
 		var line := [Vector3(0.023,0.02,0.385),Vector3(0.13,-0.073,0.335),Vector3(0.17,-0.22,0.307),
 			Vector3(0.09,-0.34,0.307),Vector3(0.24,-0.63,0.307),Vector3(0.19,-0.73,0.31)]
 		for j in 5:
 			var v := Vector3(dir,1.0,1.0)
 			_bar(out,tr*(line[j]*v),tr*(line[j+1]*v),0.026,glow,1.57)
-	if m.stage==2:
+	if m.stage>=2:
 		var core := tr*Vector3(0.028,0.009,0.38)
 		_facet(out,core,0.086+0.022*sin(t*7.8),FROST,t*3.4)
 

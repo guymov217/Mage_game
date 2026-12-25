@@ -97,18 +97,20 @@
   }, "doc": "living_bosses.md, Moth Mother. acts (moth_acts.gd): 0 glass, 1 flame, 2 candles, 3 the last glare; screens, score and rest go by them; burns: glares in a row before her lamp cools; every feed_s a moth carries fire from a candle, fuel_full of them give one glare; last: burns stay seconds while she flies radius_m round great_at, caught hits in it and she keeps her flame. glare: the whole hall but what stands behind something, from cover metres up; it empties her lamp for gutter_s (caught_s when it caught him in the open), and only then does water reach the wick. screens: how many her moths keep standing in each phase, at the sites; a screen that saved him burns. reach_m: with no cover nearer than this one is let down beside him", "impl": true},
   "mirror_double": {"value": {
     "first_s": 1.0,
-    "rest_s": [0.5, 0.45, 0.4],
+    "rest_s": [0.5, 0.45, 0.4, 0.4],
     "open_rest_s": 0.6,
-    "cuts": [2, 3, 3],
+    "cuts": [2, 3, 3, 2],
     "near_m": 1.9,
     "stride_m": 3.4, "run_m": 9.0,
     "stride_mps": 5.5,
     "gap_s": 0.28,
     "stuck_s": 3.4,
-    "chase": {"name": "glass_sweep", "aim": "at", "shape": "wedge", "look": "glass", "tell": 1.35, "active": 0.28, "r0": 0.0, "r1": 3.3, "half": 1.05, "J": 21.0, "push": "out", "school": "ice", "sound": "spell.ice.impact"},
-    "shards": {"name": "glass_lines", "aim": "lane", "count": 3, "deg": 26.0, "shape": "lane", "look": "glass", "tell": 1.05, "lock": 0.75, "active": 0.3, "r0": 0.6, "r1": 12.0, "half": 0.65, "J": 14.0, "push": "along", "school": "ice", "sound": "spell.ice.impact"},
-    "score": [["chase", "shards"], ["chase", "shards"], ["chase", "shards", "chase"]]
-  }, "doc": "living_bosses.md, Mirror Double. chase: cuts sweeps in a row, gap_s apart; before the first it runs up to run_m, before the others it strides up to stride_m, to stand near_m from him, so he must give ground; after the last, if it met only the floor, it is stuck for stuck_s and any direct spell cracks it", "impl": true},
+    "chase": {"name": "glass_sweep", "aim": "at", "shape": "wedge", "look": "glass", "tell": 1.35, "active": 0.28, "r0": 0.0, "r1": 3.3, "half": 1.05, "J": 16.0, "push": "out", "school": "ice", "sound": "spell.ice.impact"},
+    "shards": {"name": "glass_lines", "aim": "lane", "count": 3, "deg": 26.0, "shape": "lane", "look": "glass", "tell": 1.05, "lock": 0.75, "active": 0.3, "r0": 0.6, "r1": 12.0, "half": 0.65, "J": 11.0, "push": "along", "school": "ice", "sound": "spell.ice.impact"},
+    "score": [["chase", "shards"], ["chase", "shards", "chase"], ["chase", "shards", "chase"], ["chase", "shards", "chase"]],
+    "acts": {"parts": [0, 1, 2, 2, 3, 3], "wears": 2, "panes": [[-6.4, -4.4, 25], [-6.2, 4.6, -30], [-2.2, 4.4, 10], [-2.0, -4.2, -15]], "pane_m": [2.4, 2.2], "reach_m": 0.8, "ring_s": 0.7, "ring_k": 0.5, "twin_deg": 95, "twin_tell_s": 2.0,
+      "splinters": {"name": "splinters", "shape": "disc", "look": "glass", "tell": 0.9, "active": 0.25, "r0": 0.0, "r1": 2.6, "J": 12.0, "push": "out", "school": "ice", "sound": "spell.ice.impact"}}
+  }, "doc": "living_bosses.md, Mirror Double. acts (prism_acts.gd): parts: what each opening is part of (0 chase, 1 panes, 2 echo, 3 twins); cuts, score and rest go by it; wears: how many of his last schools ring back while it is stuck; panes: x, z and turn of the glass; ring_k: how much of a spell the glass gives back; twin_deg: how far round him the second stands. chase: cuts sweeps in a row, gap_s apart; before the first it runs up to run_m, before the others it strides up to stride_m, to stand near_m from him, so he must give ground; after the last, if it met only the floor, it is stuck for stuck_s and any direct spell cracks it", "impl": true},
   "forgotten_lecturer": {"value": {
     "first_s": 0.6,
     "rest_s": [0.4, 0.35, 0.3],
