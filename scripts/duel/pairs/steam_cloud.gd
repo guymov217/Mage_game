@@ -4,6 +4,7 @@ extends "res://scripts/duel/pairs/pair_forms.gd"
 ## nothing. It rises, so the floor clears first. Air blows it away, ice brings it down as sleet, a Ward keeps it off a body.
 const HOT := [Color("fff3d6"), Color("ffc46a"), Color("ff8a2a")]
 const DROPS := [Color("e9f6fb"), Color("bfe3f0"), Color("8cc7de")]
+var _far := Vector3.INF               # where the held jet lands
 var cloud: Steam
 var posts: Array = []                # the Wall's cracks: {at, next}
 var kettle := {}
@@ -174,6 +175,7 @@ func work(dt: float) -> void:
 
 ## The Beam: wet fire that goes off again and again where it lands, so that the cloud grows there.
 func _breathe(jet: Dictionary, dt: float) -> void:
+	_far = jet.to
 	if _puff > 0.0:
 		return
 	_puff = float(cfg.beam_every_s)
@@ -292,8 +294,19 @@ func paint(out: Array) -> void:
 			out.append(VoxelShape.cube(p.at + Vector3((i - 1) * 0.16, 0.02, 0.07 * (i % 2)), 0.17, [Color("4b4f55"), Color("6a7077"), Color("3a3e44")][i], 0.0))
 	if not kettle.is_empty():
 		_kettle(out)
-	if held >= 0.0:
+	if held >= 0.0 and _far.is_finite():
 		var hand := ev.caster.tip()
+		var way := _far - hand
+		var side := way.cross(UP).normalized()
+		var top := side.cross(way).normalized()
+		var n := clampi(int(way.length() / 0.11), 8, 110)
+		# (a jet: hard and narrow at the hand with fire in its throat, wide and slow where it lands)
+		for i in n:
+			var u := fposmod(rnd(i, 1) + age * 3.2, 1.0)
+			var a := i * 2.4 + u * 5.0
+			var wide := 0.04 + 0.34 * u * u
+			var fire := u < 0.28 and i % 3 == 0
+			out.append(VoxelShape.cube(hand + way * u + (side * cos(a) + top * sin(a)) * wide * (0.4 + 0.6 * rnd(i, 2)), 0.08 + 0.17 * u, HOT[i % 3] if fire else Steam.WHITE[i % 3], 1.4 if fire else 0.0))
 		for i in 9:
 			out.append(VoxelShape.cube(hand + Vector3(sin(i * 2.4 + age * 11.0), cos(i * 1.7 + age * 9.0), sin(i * 3.1)) * 0.11, 0.075, DROPS[i % 3] if i % 3 else HOT[1], 1.2 if i % 3 == 0 else 0.0, 1.0, 0.8))
 

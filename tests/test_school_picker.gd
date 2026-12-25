@@ -185,7 +185,11 @@ func test_every_canonical_solo_and_ordered_pair_reads_as_shown() -> void:
 				for form: String in Pairs.forms_of(expected):   # (a pair with its own mechanic opens the endings it was designed for)
 					if form not in opened and form != "tether":
 						opened.append(form)
-				t.eq(picker._forms(), forms if regular else opened, "allowed forms for " + str(expected))
+				var plain: Array = forms.duplicate()            # (two of the seven keep the duel's six, and add what their own spell has)
+				for form: String in Pairs.forms_of(expected):
+					if form not in plain:
+						plain.append(form)
+				t.eq(picker._forms(), plain if regular else opened, "allowed forms for " + str(expected))
 				pen.direction = Picker.flick(expected[-1])
 				var stroke := pen.draw({"symbols": expected, "ending": "bolt", "noise": 0.0,
 					"size": 0.23, "speed": 1.2, "comma_s": 0.55, "events": true})
