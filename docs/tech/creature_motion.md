@@ -55,3 +55,15 @@ Never from single stills: that is how a whale made of one block was approved.
   `visual.carry(node, part, spot)`.
 - Film a cut before saying that it works: `CUT=<share>[,axis] ONLY=<encounter> ... --probe creature_stage`, six blows and a
   cut through the body. Look for things left in the air. `test_break_off` holds the numbers.
+
+## Great moves
+
+- `build(id,dt)` rises 0 to 1 while a great move is drawn back, `after(id,lag,span)` is the blow itself, later for what hangs
+  farther out; `beat(x,span)` is one swing there and back. `act` is what the fight (BossLife) says the boss is doing.
+- Film them: `MOVES=1 ONLY=<boss> CAM=yaw,height,distance,aim height ... --probe creature_stage`, ten seconds; judge
+  consecutive frames.
+- A bone that is one point (an eye, a pool) holds its own cells wholly (`bones.py`, `weights`). What stays behind on the floor
+  when its owner leaps, as the whale's ink does, is moved down by the height of the leap.
+- `Creature._tired`: a cell that a blow has worn and left standing is worn only once, so repeated blows on one place do not add
+  up to a boss's step.
+- The Mirror: sound makes a limb ring and only chips it; a limb broken off is the whole of that blow, not wear as well.

@@ -1,7 +1,7 @@
 extends Node
 ## One creature alone on a plain floor, filmed from its side: its rest, a blow, a hit, a run, and lying open. For judging how a
 ## body moves without the fight around it (docs/tech/creature_motion.md).
-## Run: ONLY=ink_whale godot --path . --resolution 960x540 --fixed-fps 30 --write-movie x.avi -- --probe creature_stage   (FROM=0, SECS=20, CAM=yaw,height,distance k)
+## Run: ONLY=ink_whale godot --path . --resolution 960x540 --fixed-fps 30 --write-movie x.avi -- --probe creature_stage   (FROM=0, SECS=20, CAM=yaw,height,distance k,aim height k)
 ## CUT=0.35: instead of that, six ordinary blows (2 s on), then a blade right through it at that share of its length (axis z; CUT=0.35,1: y).
 ## MOVES=1: a boss's own great moves instead, each twice, ten seconds.
 class Told:      # (stands in for BossLife, which needs a whole fight round it)
@@ -67,7 +67,7 @@ func _ready() -> void:
 	var c := OS.get_environment("CAM").split_floats(",") if OS.get_environment("CAM") != "" else PackedFloat64Array([20.0,0.12,0.72])
 	var way := Vector3(sin(deg_to_rad(c[0])),c[1],cos(deg_to_rad(c[0])))
 	cam.position = Vector3(0,a.extent.y*0.5,0)+way*size*c[2]
-	cam.look_at(Vector3(0,a.extent.y*0.5,0))
+	cam.look_at(Vector3(0,a.extent.y*(c[3] if c.size() > 3 else 0.5),0))
 	cam.current = true
 	t = float(OS.get_environment("FROM"))   # (a piece of the tour, so pieces can be filmed side by side)
 	tag.position = Vector2(16,10)

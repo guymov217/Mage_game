@@ -89,7 +89,7 @@ def weights(rig, layer, P):
         a, b = np.array(rig.bones[i]['at'], float), np.array(rig.bones[i]['tip'], float)
         if inside or here(a):          # it goes on into its parent, or into what hangs from its root
             w, p = .5 * (1 - _smooth(t / soft)), np.full(len(p), parent if inside else here(a)[0])
-        elif parent >= 0 and not rig.bones[i]['free']:   # it grows out of another layer: at its root it is that body
+        elif parent >= 0 and not rig.bones[i]['free'] and L > 1e-3:   # it grows out of another layer: at its root it is that body (a bone that is one point, an eye or a pool, is wholly its own)
             w, p = 1 - _smooth(t / soft), np.full(len(p), parent)
         kids = here(b)
         if kids and L > 1e-3:

@@ -91,7 +91,10 @@ func pose(dt: float) -> void:
 	for e: String in ["eye_near","eye_far"]:
 		grow(e,Vector3(1.0,1.0,1.0))
 		b.size[_i(e)] = Vector3(1.0,lid,1.0)
-	grow("pool",Vector3.ONE)
+	# The ink it stands in stays on the floor when it leaps, and draws together under it.
+	var off := maxf(0.0,a.torso.global_position.y-a.extent.y*0.5-0.05)
+	b.shift[_i("pool")] += a.torso.global_basis.inverse()*Vector3.DOWN*off
+	grow("pool",Vector3.ONE*lerpf(1.0,0.45,clampf(off/2.5,0.0,1.0)))
 
 
 func limp() -> void:
