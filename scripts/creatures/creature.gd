@@ -838,9 +838,7 @@ func _release(part: Core, voxels: Array, axis: Vector3, kg: float, whole := fals
 			piece.set_meta("cut_off", voxels.size())
 			piece.linear_velocity = part.velocity_at(piece.global_position) + axis * 0.7
 			piece.angular_velocity = Vector3.UP.cross(axis) * 0.9
-			get_tree().create_timer(float(_body.whole_piece_s), false, true).timeout.connect(func():
-				if is_instance_valid(piece):
-					piece.queue_free())
+			get_tree().create_timer(float(_body.whole_piece_s), false, true).timeout.connect(piece.queue_free)   # (gone with its room before that: no call)
 
 
 ## A great piece lies on its own flesh, not on the corners of the box round it: a box for each third of it, each way.
