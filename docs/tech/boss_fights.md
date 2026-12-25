@@ -46,19 +46,44 @@ others. The Lecturer asks only schools from that list.
 6. **Mirror Double**: may not repeat yourself: it gives your own last spells back, and only its missed lunge holds it still.
 7. **Forgotten Lecturer**: sit an exam: the right spell, from the right seat, before the chalk runs out.
 
-## The phases planned
+## The parts of each fight
 
-Each phase changes the arena, the attacks and the way it is hurt. The last stand asks for everything he has learned, once.
+Every part changes the arena, the attacks and the way the boss is hurt. The last one asks for everything he has learned, once. Each
+boss's parts live in a file of their own (`scripts/creatures/*_acts.gd`), its numbers under `acts` in `living_bosses.json`.
 
-| Boss | 1 | 2 | 3 | Last stand |
-|---|---|---|---|---|
-| Heart of the Pot (60 to 90 s) | roots drink: tear three, each on another side | it hides the jar behind its trunk, hedges grow: round it, break the glass | the heart is bare, two roots sweep like clock hands: jump, and hit it | it closes its crown over the heart: burn the crown open while all its roots strike |
-| Devouring Cloud | starved, it opens its eye: into the calm under it | it hangs too high: feed it earth or water until its weight brings it down | two clouds that share one hunger: let one eat, strike the other | it eats the hail wall itself and closes in: overfeed it from the calm |
-| The Open Tome | cross the fold, burn the ribbon, strike the binding | torn pages stay on the floor and take the room away: burn them | the boards clap shut at him: lure it over the fold, wedge a stone between them | pages turn on both sides in turn, the ribbon out all the time |
-| Ink Whale | hunted: bait it under a sealed lid | the lids crack, it leaps through them: bait it into the wall | the floor floods: islands of stone only, ice makes a new one | it circles the last island: seal its way out as it passes |
-| Moth Mother | shutters closed: shade, then crack the glass while she is low | the flame: two glares in a row, wings sweep, shade, then water | ember: she is dark and hunts from above; candles feed her: put them out | she burns up all she has: one screen, and its shadow turns with her |
-| Mirror Double | its chase: give ground, strike it while its staff is stuck | panes of glass cut the hall: its own lunge has to break them | it plays his last spells back: only a school he has not used cracks it | two reflections, one casts no shadow: only the true one gets stuck |
-| Forgotten Lecturer | lesson and seat | the seat changes in the middle of the lesson | he rubs out half of the board: remember the lesson | the examination: every lesson once more, faster, seat to seat |
+| Boss (file) | The parts |
+|---|---|
+| Heart of the Pot (`heart_acts`) | **1** one root torn out lets it thirst: round the trunk, break its jar, hit its heart. **2** it drinks through two roots, and thorn hedges grow from its trunk: round them, over them, or through them with fire. **Last** it closes a crown of thorns over its bare heart while its roots sweep: burn the crown open |
+| Devouring Cloud (`storm_acts`) | **Eye** starved, it opens its eye in a wall of hail: only from the calm under it does steam reach its heart. **Heavy** it hangs too high: stone and water in its belly drag it down, and then whatever burns bursts it. **Twins** two of it share one hunger: what one eats springs the other's eye open. **Last** it draws its hail in over itself, and the calm shrinks: from inside, make it eat until it bursts |
+| The Open Tome (`tome_acts`) | **Read** it turns the half of the hall he stands on, and its ribbon flies out: burnt, the book jams. **Pages** torn leaves stay where they fell and strike whoever steps on them: they burn, and light one another. **Clap** its boards clap shut over him: a stone between them holds them open. **Last** both sides in turn, then one more clap |
+| Ink Whale (`whale_acts`) | **Lid** led under a lid he sealed, it breaks its head on it. **Leap** its lids burst and it leaps over him: with a wall close behind him it hits that. **Flood** the hall is full of ink with islands of stone, and it breaks each one it comes up under: ice he makes himself holds. **Circle** it swims round the last island: ice in its way stops it |
+| Moth Mother (`moth_acts`) | **Glass** her glare heats her shutters: only just after it does stone crack them. **Flame** she burns twice in a row: two screens, then water on the wick. **Candles** an ember: her moths carry fire to her from the candles, so he puts those out. **Last** she burns up all she has and flies round the one great screen: its shadow turns with her |
+| Mirror Double (`prism_acts`) | It is open only while its staff is fast in the floor, after a chase whose last cut met nothing. **Chase** give ground, then strike. **Panes** glass cuts the hall and saves its blade: he stands so that it cuts through its own panes. **Echo** it wears the colours of his last spells and gives those back: another school cracks it. **Twins** two close in, and one throws no shadow |
+| Forgotten Lecturer (`exam_acts`) | **Lecture** one glyph, one seat. **Move** two glyphs, and a new seat in the middle of the lesson. **Memory** two at once, and he rubs them out: by heart, each from its own seat. **Repeat** what he answered before, faster. **Final** one of two glyphs, and the other one comes for him |
+
+## No trick ends a fight, and none ends the player
+
+- **A ward is no hiding place.** The Mirror's cut (`ward_k`) breaks the ward he holds. The ward is seen to run out while the cut is
+  still being announced, and what goes through it is `rules.ward_through` of the blow.
+- **Hurt legs are felt, and do not end him.** In the story's boss fights a cut spine leaves him `rules.cord_least` (0.7) of his legs, and
+  a leg broken through becomes a cracked one. He walks at 2.0 m/s whole, 1.64 with a cut spine, 1.86 on a cracked leg and 1.54 with both;
+  before, he crawled at 0.6 for the rest of the fight. Every warning grows by as much as he is slower. The Master's trials spare him nothing.
+- **The wall lets him go.** A dash stops before a wall (`docs/tech/duel_core.md`, "The dash at a wall"). `boss_ground._off_the_wall` is
+  the last resort for a blow that throws him into one.
+
+## A danger he does not see
+
+He looks up at a body over him, and the floor under him is about to strike. Three things answer that:
+
+- every danger is heard as it opens, from its own side (`rules.warn_sound`, by its look);
+- the points of the coming matter stand out of the floor along its whole rim;
+- when he stands in a danger that strikes within `rules.edge.show_s` and none of it near him is in his picture, points of its matter
+  rise at the edge of the picture, from the side it lies on (`boss_edge.gd`). One danger at a time, the one that strikes first, no
+  words, and nothing the moment he sees it.
+
+`tests/living_eyes.gd` gives the scripted player a player's gaze: on the fight and the floor, up only for what leaps, at his mark only to
+send. Of every blow he takes it asks: was its warning in his picture for 0.2 s of the last second? `LOOK=body` is the worst case: he
+never takes his eyes off its body.
 
 ## Getting back what was lost
 
