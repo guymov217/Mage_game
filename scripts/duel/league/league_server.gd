@@ -517,6 +517,9 @@ func _phase(phase: String, round_i: int) -> void:
 		looks.append(LookData.to_wire(_looks[s]))
 		m.casters[s].cast.connect(_notice.bind(false, s, round_i))
 		m.casters[s].refused.connect(_notice.bind(true, s, round_i))
+		m.casters[s].charged.connect(_charge_named.bind(s, round_i))
+		m.casters[s].charge_ended.connect(_charge_lost.bind(s, round_i))
+		m.casters[s].fizzled.connect(_fizzled.bind(s, round_i))
 		DuelWard.of(m.wizard(s)).set_host_rtt_ms(_rtt[s])
 	_both({"op": "build", "evaluate_maps": evaluate_maps, "party": party, "teams": teams, "doubles": doubles, "open_arena": open_arena, "arena": arena, "thawed": [], "round": round_i, "seed": m.opts.seed, "bans": _rules.reveal(),
 		"coop": coop, "difficulty": difficulty, "names": names, "looks": looks, "wands": _wands})
@@ -535,6 +538,24 @@ func _ink_for_seat(slot: int, page: Dictionary, round_i: int) -> void:
 func _journal(data: Dictionary, round_i: int) -> void:
 	if state == "play" and m.round_i == round_i:
 		_both({"op": "journal", "event": data, "round": round_i})
+
+
+func _charge_named(event: CastEvent, slot: int, round_i: int) -> void:
+	_own_notice(OrdanHud.duel_notice(event, false, "wait"), slot, round_i)
+
+
+func _charge_lost(_event: CastEvent, how: String, slot: int, round_i: int) -> void:
+	if how not in ["fired", "auto"]:
+		_own_notice({"fizzled": how}, slot, round_i)
+
+
+func _fizzled(_stroke: Stroke, _at: Vector3, why: String, slot: int, round_i: int) -> void:
+	_own_notice({"fizzled": why}, slot, round_i)
+
+
+func _own_notice(notice: Dictionary, slot: int, round_i: int) -> void:
+	if state == "play" and m.round_i == round_i and not notice.is_empty():
+		_send(slot, {"op": "hud", "round": round_i, "event": notice})
 
 
 func _notice(event: CastEvent, refused: bool, slot: int, round_i: int) -> void:

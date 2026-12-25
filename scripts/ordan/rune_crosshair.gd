@@ -23,6 +23,10 @@ var _profile := "standard"
 var pen: Variant = null          # Vector2 while a stroke is drawn (the cursor), else null
 var pen_fit := 1.0               # uniform display scale, never fed back to the recognizer
 var _pen_origin := Vector2.ZERO
+var hold := -1.0                 # 0..1: a held flick on its way to a Beam (Caster), a ring round the pen; < 0: none
+var cut := -1.0                  # 0..1: a hold cut short at the pen breaks its ring (break_hold), this far through it; < 0: none
+var _cut_k := 0.0
+var _cut_at := Vector2.ZERO
 var _path: Stroke                # local hand only. Guests have a predicted Line2D instead.
 var dim := false                 # a stroke is being drawn: the crosshair steps back, the pen leads
 var form := ""                   # the charged form's reticle ("" the crosshair): bolt | beam | wall | rune | summon
@@ -67,8 +71,17 @@ func move_pen(raw: Vector2) -> void:
 	pen = _pen_origin + offset * pen_fit
 
 
+## He let go before the ring closed: it breaks at the pen's last place, `k` of it lit (CasterInput.cut_hold).
+func break_hold(k: float, raw: Vector2) -> void:
+	var offset := raw - _pen_origin
+	_cut_k = k
+	_cut_at = _pen_origin + offset * fit_pen(offset, _pen_origin)
+	cut = 0.0
+
+
 func end_pen() -> void:
 	pen = null
+	hold = -1.0
 	pen_fit = 1.0
 	_path = null
 	dim = false
@@ -79,6 +92,10 @@ func _process(dt: float) -> void:
 		_prev = shown
 		shown = form
 		_morph = 0.0
+	if cut >= 0.0:
+		cut += dt / maxf(Tuning.f("trace.hold_cut_s"), 1e-3)
+		if cut >= 1.0:
+			cut = -1.0
 	_morph = minf(1.0, _morph + dt / maxf(Tuning.f("hud.reticle_morph_s"), 1e-3))
 	queue_redraw()
 
@@ -113,6 +130,8 @@ func _draw() -> void:
 	_draw_reticle(shown, cs if shown != "" else c, k, a * (mk if _morph < 1.0 else 1.0))
 	if fuse >= 0.0:
 		_draw_fuse(cs, k)
+	if cut >= 0.0:
+		_draw_cut(k)
 	if pen is Vector2:
 		var p: Vector2 = pen
 		if pen_fit < 1.0 and _path != null and _path.size() > 1:
@@ -128,6 +147,44 @@ func _draw() -> void:
 			draw_circle(p, maxf(2.5,3.4*k), Color.WHITE)
 		else:
 			draw_circle(p, 2.4 * k, PEN)
+		if hold >= 0.0:
+			_draw_hold(p, k)
+
+
+## The hold ring round the pen: it fills clockwise from the top; full (the release is a Beam now) it is the Beam's own
+## reticle, an open ring.
+func _draw_hold(p: Vector2, k: float) -> void:
+	var assist := _profile != "standard"
+	if hold >= 1.0:
+		_draw_reticle("beam", p, k, 1.0)
+		return
+	var r := Tuning.f("hud.hold_ring_r_px") * k
+	var w := Tuning.f("hud.hold_ring_w_px") * (1.3 if assist else 1.0) * k
+	var rim: Color = Vision.RIM if assist else RIM
+	var ink: Color = Color.WHITE if assist else INK
+	draw_arc(p, r, 0.0, TAU, 40, rim, w + 2.4 * k, true)
+	draw_arc(p, r, 0.0, TAU, 40, Color(ink, 0.25), w, true)
+	draw_arc(p, r, -PI * 0.5, -PI * 0.5 + TAU * maxf(hold, 0.001), 40, ink, w, true)
+
+
+## The broken ring: its five shards slide out, the lit ones bright as far as it had filled, the missing ones dim.
+func _draw_cut(k: float) -> void:
+	const SHARDS := 5
+	var assist := _profile != "standard"
+	var r := Tuning.f("hud.hold_ring_r_px") * k
+	var w := Tuning.f("hud.hold_ring_w_px") * (1.3 if assist else 1.0) * k
+	var fade := 1.0 - cut * cut
+	var rim: Color = Vision.RIM if assist else RIM
+	var ink: Color = Color.WHITE if assist else INK
+	for i in SHARDS:
+		var a0 := -PI * 0.5 + TAU * (float(i) + 0.08) / float(SHARDS)
+		var a1 := -PI * 0.5 + TAU * (float(i) + 0.92) / float(SHARDS)
+		var lit := clampf(-PI * 0.5 + TAU * _cut_k, a0, a1)
+		var p := _cut_at + Vector2.from_angle((a0 + a1) * 0.5) * r * 0.55 * cut
+		draw_arc(p, r, a0, a1, 10, Color(rim, rim.a * fade), w + 2.4 * k, true)
+		draw_arc(p, r, a0, a1, 10, Color(ink, 0.3 * fade), w, true)
+		if lit > a0:
+			draw_arc(p, r, a0, lit, 10, Color(ink, ink.a * fade), w, true)
 
 
 func _draw_reticle(r: String, c: Vector2, k: float, a: float) -> void:

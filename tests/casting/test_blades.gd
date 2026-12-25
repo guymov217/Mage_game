@@ -146,21 +146,23 @@ func test_drawn_blade_every_mvp_ending() -> void:
 func test_drawn_named_pairs_and_sizes() -> void:
 	var synth := StrokeSynth.new(777)
 	var rec := Recognizer.new()
+	const DRAWN := 40   # (ten were too few: one unsure drawing more or less decided the test)
+	# (medium drawings: the synth's own sizes reach past casting.size_medium_max, where "Great" is the right name)
 	var cases := [
-		{"spec": {"symbols": ["barb", "M"], "ending": "bolt"}, "name": "Searing Lance"},
-		{"spec": {"symbols": ["barb", "triangle"], "ending": "bolt"}, "name": "Frostbite Lance"},
-		{"spec": {"symbols": ["M", "barb"], "ending": "bolt"}, "name": "Cinder Lance"},
+		{"spec": {"symbols": ["barb", "M"], "ending": "bolt", "size": 0.28}, "name": "Searing Lance"},
+		{"spec": {"symbols": ["barb", "triangle"], "ending": "bolt", "size": 0.28}, "name": "Frostbite Lance"},
+		{"spec": {"symbols": ["M", "barb"], "ending": "bolt", "size": 0.28}, "name": "Cinder Lance"},
 		{"spec": {"symbol": "barb", "ending": "bolt", "size": 0.5}, "name": "Great Razor Lance"},
 		{"spec": {"symbol": "barb", "ending": "wall", "size": 0.1}, "name": "Razor Wall"},
 	]
 	for c: Dictionary in cases:
 		var ok := 0
 		var got: Dictionary = {}
-		for i in 10:
+		for i in DRAWN:
 			var d := _draw_and_cast(synth, rec, c["spec"])
 			var spell: SpellSpec = d["spell"]
 			got[spell.name] = int(got.get(spell.name, 0)) + 1
 			if spell.name == c["name"]:
 				ok += 1
-		report("%-18s %d/10 %s" % [c["name"], ok, str(got)])
-		at_least(ok, 9, "%s drawn and named (%s)" % [c["name"], str(got)])
+		report("%-18s %d/%d %s" % [c["name"], ok, DRAWN, str(got)])
+		at_least(ok, 0.9 * DRAWN, "%s drawn and named (%s)" % [c["name"], str(got)])

@@ -107,7 +107,13 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   clutter of a lived-in academy) and a composed, beautiful light (moon key, warm and cool pools, depth fog, a sky with stars). It stays
   cheap (ambient life is pooled, LOD'd and sleeps off-screen), never clutters the 12 m duel lane or hides a wizard (wizards separate from
   the background by value), and everything still breaks.
-- INTEGRATE OFTEN (Guy's order): every few hours, and after any big feature lands on its branch, merge ALL active work branches together on a dated integration branch (integration/YYYY-MM-DD-x, cut from main) and prove they play together: resolve every conflict by understanding both sides (never by dropping one side), run the import, the pure suites and the full gate (GATE.min = the combined ok count), play the real duel and the trials headless, and render one combined clip where the features meet (a hit that pushes, chips voxels, lodges stone and severs; a rune; a creature). Cross-feature bugs are fixed on the integration branch and reported. A branch whose own workflow and critics are done is promoted to main from a green integration run. Branch work continues on its branch and merges main afterwards.
+- BRANCHES (Guy's order, 24 Dec 2026; it replaces the dated integration branches): `main` is the current game. Open a branch for each new
+  piece of work, cut from `main`. When the piece is finished and works, merge it back into `main` and delete the branch, on GitHub and
+  locally. Merge often: every few hours, and after any big feature lands. "Works" means proven together with what is on `main`: resolve
+  every conflict by understanding both sides (never by dropping one side), run the import, the pure suites and the full gate (GATE.min =
+  the combined ok count), play the real duel and the trials headless, and render one combined clip where the features meet. Only then
+  does `main` move, and only forward (never a force push). Mark a milestone with a tag, not a branch. Never delete a branch that holds
+  commits `main` does not have without looking at them and asking Guy.
 - SPELL MATTER IS SOLID (Guy's order): stone, ice, metal and every other physical piece a spell throws (Burst chunks, Bolt bodies, shards, wall and pillar debris) is a physical object. It never passes through a wizard, a prop or a wall: it hits the first thing in its path, pushes it (knockback model), takes voxels there (voxel loss), and then lodges in the body (sharp shards and small stones stay stuck in the part they hit and move with it) or bounces and falls at his feet (large blunt chunks). This holds for EVERY school of physical matter, in every form: earth (stone), ice (shards), metal and magnetism, blades, necromancy (bone), life and nature (thorns, wood, vines and roots wrap a part, never pass through it), alchemy (whatever the matter became), animation (animated objects), beasts (creature bodies) and the debris gravity or telekinesis throws. Fluids (water, blood) never pass through either: they splash on the body, soak the robe and drip. Pure energy (fire, light, air's gust, telekinesis's field, lightning, sound, psychic, shadow, arcane) may wrap around a body but never ignores it (see EVERY SPELL IS PHYSICAL). Visual-only debris is allowed only if it is too small to read as an object.
 - EVERY SPELL IS PHYSICAL (Guy's order, 20 Dec): every spell of every school, in every form, is physically affected by
   what it meets, not only the physical schools. It carries momentum (mass x speed, scaled by size/charge/perfect); when it
@@ -175,3 +181,15 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   standing order; Wrecksmith's i18n workflow: i18n/catalog.json + i18n/<code>.json, Loc.t(), test_loc fails on any gap).
   Languages: en, zh_CN, ru, es, es_419, pt_BR, de, ja, fr, pl, ko, zh_TW, tr, it, uk, th (Steam's most played).
   Spell names are built from translated parts (school adjective + form noun), never translated one by one. Glyphs are never translated.
+- **Guy's decisions of 24 December 2026** (details in docs/tech/glyph_reading.md, academy_guidance.md, campaign_puzzles.md and
+  docs/bestiary/living_bosses.md):
+  - **Explain only at the start.** The tutorial and chapter 1 explain each new thing once. After that: no briefing, instruction,
+    glyph demonstration or automatic hint in a fight or a room. One story line may open a scene. Help comes when asked for.
+  - **A puzzle is a question the room asks.** The game never states the answer unasked. No silent failure; accept what the physics
+    suggests; never require a form the player was not taught.
+  - **Boss fights move.** A wizard who stands still and only casts loses on Normal. Every attack is telegraphed and has a safe
+    place. Creatures are busy between attacks, and their death is unmistakable.
+  - **A stage ends with its bestiary page**, inked in and sealed with wax: ordinary, boss, chapter, puzzle and defeat (unsealed).
+  - **Your own spell is always named**, by the wizard. The foe's is named in offline practice and the school lab only.
+  - **The Beam hold is 0.55 s**, shown by a ring that breaks when it is let go early.
+  - **The academy leads by one star**, and after chapter 1 by one quiet mark. The map opens with M; there is no permanent minimap.

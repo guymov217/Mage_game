@@ -212,7 +212,7 @@ func _physics_process(dt: float) -> void:
 		select_target(2)
 
 
-func _fizzled(_stroke: Stroke, _at: Vector3) -> void:
+func _fizzled(_stroke: Stroke, _at: Vector3, _why: String) -> void:
 	_retry()
 
 

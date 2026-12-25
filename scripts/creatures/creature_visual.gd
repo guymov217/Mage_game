@@ -123,6 +123,7 @@ void fragment() {
 static var _shader: Shader
 static var _catalog: Dictionary
 static var _indices: Dictionary
+static var _glow: Dictionary
 
 var cells: Dictionary[Vector3i, Color] = {}
 var removed: Array[Vector3i] = []
@@ -461,9 +462,15 @@ func _pivot(id: String) -> Vector3:
 	return _rest[i] if i >= 0 else Vector3.ZERO
 
 
+static func tell_glow(model: String) -> float:
+	if _glow.is_empty():
+		_glow = JSON.parse_string(FileAccess.get_file_as_string("res://data/creatures/trial_view.json")).tell_glow.value
+	return float(_glow.get(model,1.0))
+
+
 func animate(a, dt: float) -> void:
 	var age: float = a.age
-	var t: float = age + float(a.serial)*1.7
+	var t: float = age + (float(a.idle_s) if a is Creature else 0.0) + float(a.serial)*1.7
 	var mem: Dictionary = a.memory
 	var state: String = mem.get("state","")
 	var charging: bool = a.telegraph > 0.0
@@ -478,6 +485,8 @@ func animate(a, dt: float) -> void:
 	if not mem.get("phase_move","").is_empty():
 		wind = 0.28 + 0.72 * clampf(1.0 - float(a.telegraph)/float(mem.phase_wind), 0.0, 1.0)
 	var fire := _release*_release
+	# A small body far off or in a bright room needs more light than a big one for its warning to be seen.
+	var warn := (wind+fire)*tell_glow(_model)
 	var frozen := 1.0 if state == "frozen" else (-1.0 if state == "dried" else 0.0)
 	var breath := 1.0 + 0.13*sin(t*3.0)
 	var rot := Vector3(-wind*0.09+fire*0.2,0.0,0.0)
@@ -670,9 +679,12 @@ func animate(a, dt: float) -> void:
 				offset.z = h*along*0.055*(cos(t*3-along*4)-wind+fire*2)
 				if id=="jaw":
 					axis.x = wind*0.5
-				elif id=="tongue":
+				if id in ["head","jaw","tongue"]:
+					# The head that is about to cast rears and swells: warm light alone is lost among the lit books.
+					size *= 1.0+tell_glow("rune_snake_head")*wind
+				if id=="tongue":
 					offset.z += 0.08*sin(t*20)
-				elif id.begins_with("stone"):
+				if id.begins_with("stone"):
 					var link := int(mem.get("link",0))
 					glint *= 2.7 if i==(1 if link==0 else 2+2*link) else 0.65
 			"alchemy_toad":
@@ -810,7 +822,7 @@ func animate(a, dt: float) -> void:
 					glint *= 1.05+sin(t*13)*0.32
 		var basis_delta := Basis.from_euler(axis).scaled_local(size)
 		node.transform = Transform3D(basis_delta, pivot + basis_delta*(p-pivot) + offset)
-		node.set_instance_shader_parameter("effects",Vector4(wind+fire,_flash,frozen,glint))
+		node.set_instance_shader_parameter("effects",Vector4(warn,_flash,frozen,glint))
 		if not rx_acc.is_empty():
 			var fc: Color = rx_acc[0]
 			var tc: Color = rx_tint[0]

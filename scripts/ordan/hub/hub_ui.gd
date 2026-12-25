@@ -109,8 +109,8 @@ func key_cap(key: String) -> Control:
 
 
 ## Show the prompt for `verb` (a catalog key) with `key`, or hide it (verb "").
-func show_prompt(verb: String, key := "E") -> void:
-	var id := verb + "|" + key + "|" + str(pad) + "|" + Loc.code()
+func show_prompt(verb: String, key := "E", who := "") -> void:
+	var id := who + "|" + verb + "|" + key + "|" + str(pad) + "|" + Loc.code()
 	if id == _prompt_key:
 		return
 	_prompt_key = id
@@ -122,13 +122,14 @@ func show_prompt(verb: String, key := "E") -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", int(10 * k()))
 	row.add_child(key_cap("A" if pad else key))
-	var l := _label(Loc.t(verb), Tuning.f("hub.prompt_px"), Color(1, 0.96, 0.88))
+	var l := _label((who + "   ·   " if who != "" else "") + Loc.t(verb), Tuning.f("hub.prompt_px"), Color(1, 0.96, 0.88))
 	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	l.add_theme_constant_override("outline_size", int(5 * k()))
 	row.add_child(l)
 	var display: Control = row
 	if verb == "Open the book":
 		display = _lectern(row)
+	display.modulate.a = 0.0      # until it is in its place: never a frame in the corner
 	add_child(display)
 	prompt = display
 	# Below the centre box (the middle 40%), a little right of the middle: beside the thing, never over the crosshair.
@@ -136,6 +137,7 @@ func show_prompt(verb: String, key := "E") -> void:
 	if is_instance_valid(display):
 		var vs := vsize()
 		display.position = Vector2(vs.x * 0.5 - display.size.x * 0.5, vs.y * 0.72)
+		display.modulate.a = 1.0
 
 
 ## The book clears the prompt on entry. On return, follow the same filtered
@@ -346,7 +348,7 @@ func open_pause(list: Array, which := "main", heading := "", focus_id := "") -> 
 	var back: Button
 	for it in list:
 		var language := String(it[0]).begins_with("lang:")
-		var b := _menu_button(String(it[1]), String(it[0]), cell_w if language else colw * 0.76, int(it[2]) if it.size()>2 else -1)
+		var b := _menu_button(String(it[1]), String(it[0]), cell_w if language else colw * 0.76, int(it[2]) if it.size()>2 and it[2] is int else -1, str(it[2]) if it.size()>2 and it[2] is String else "")
 		if language:
 			languages.add_child(b)
 		else:
@@ -419,7 +421,7 @@ func _percent_input(event: InputEvent, button: Button, id: String) -> void:
 		pause_action.emit("previous:"+id if previous else id)
 
 
-func _menu_button(label: String, id: String, w: float, percent := -1) -> Button:
+func _menu_button(label: String, id: String, w: float, percent := -1, choice := "") -> Button:
 	var b := Button.new()
 	b.text = Loc.t(label) if not id.begins_with("lang:") else label
 	if id.begins_with("lang:"):
@@ -438,6 +440,8 @@ func _menu_button(label: String, id: String, w: float, percent := -1) -> Button:
 			b.add_child(mark)
 			mark.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT, Control.PRESET_MODE_KEEP_SIZE)
 			mark.position.x -= 18.0 * k()
+	if choice != "":
+		b.text += "   ·   " + Loc.t(choice)
 	if percent>=0:
 		b.text += "   < %d%% >" % percent
 		b.gui_input.connect(_percent_input.bind(b,id))
@@ -487,6 +491,6 @@ func focused_id() -> String:
 func shown_count() -> int:
 	var n := 0
 	for c in get_children():
-		if c != fade:
+		if c != fade and (not c is CanvasItem or c.visible):
 			n += 1
 	return n

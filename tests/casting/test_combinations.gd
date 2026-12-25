@@ -318,7 +318,7 @@ func test_named_pairs_and_counts() -> void:
 	eq(int(kinds["double"]), 28, "28 doubles")
 	eq(int(kinds["named"]), 237, "237 named mixed pairs (DESIGN: target 150-250)")
 	eq(int(kinds["plain"]), 519, "519 plain pairs")
-	eq(names.size(), 207, "207 names on mixed pairs (29 kept by both orders)")
+	eq(names.size(), 208, "208 names on mixed pairs (29 kept by both orders)")
 	eq(control, 448, "448 pairs in the control tier")
 	# the two retired school parts (DESIGN "שני תארים שהוחלפו")
 	eq(Grammar.adjective("lightning"), "Shock", "lightning's part")

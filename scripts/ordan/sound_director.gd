@@ -307,6 +307,7 @@ func _scan() -> void:
 			_known[id] = true
 			var ci := ch as CasterInput
 			ci.stroke_started.connect(_on_started.bind(ci))
+			ci.hold_committed.connect(_on_hold_committed.bind(ci))
 			ci.stroke_released.connect(_on_released.bind(ci))
 			ci.stroke_cancelled.connect(_on_cancelled.bind(ci))
 		elif ch.has_signal("cast") and ch.get("wizard") is Wizard:
@@ -324,6 +325,8 @@ func _watch_caster(source: Node) -> void:
 		_known[id] = true
 		# The same caster can launch spells from several successive bodies.
 		source.connect("cast", _on_cast.bind(source))
+		if source is Caster:
+			source.connect("fizzled", _on_fizzled.bind(source))
 
 
 func _add_wizard(w: Wizard) -> void:
@@ -448,6 +451,20 @@ func _on_started(_h: int, _lock: Vector3, ci: CasterInput) -> void:
 	st.hum_env = 0.0
 	st.hum_rate = 1.0 / maxf(Tuning.f("sound.hum_fade_in_s"), 0.001)
 	st.spark_t = clock
+
+
+## A stroke that gave nothing (Caster.fizzled) sounds like a cancelled one.
+func _on_fizzled(_s: Stroke, _at: Vector3, _why: String, source: Node) -> void:
+	var st := _state_of(source.get("input"))
+	if not st.is_empty() and not bool(st.dead):
+		play("cast.cancel", _tip.bind(st.w), st.who)
+
+
+## The hold ring closed: from now on the release is a Beam.
+func _on_hold_committed(ci: CasterInput) -> void:
+	var st := _state_of(ci)
+	if not st.is_empty() and not bool(st.dead):
+		play("cast.hold", _tip.bind(st.w), st.who)
 
 
 func _on_released(_s: Stroke, _lock: Vector3, ci: CasterInput) -> void:

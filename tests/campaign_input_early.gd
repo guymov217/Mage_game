@@ -2,39 +2,23 @@ extends RefCounted
 ## Chapters 1–4. This controller knows the live lesson and enemy poses.
 ## All progress is left to spells, collisions, survival and campaign logic.
 
+## The bot thinks like the third hint: the room's next correct step, drawn, aimed and paid for like everything else.
 static func puzzle(d: CreatureDirector) -> Dictionary:
-	var lesson: Dictionary = d.mystery.lesson()
-	if lesson.is_empty():
+	var step: Dictionary = d.mystery.answer()
+	if step.is_empty() or d.clock < d.mystery.opened + 0.82:
 		return {"wait":0.12}
-	var at: Vector3 = d.mystery.focus()
-	if d.activity == "canal" and d.mystery.phase == 1:
-		# Approach from the left and stay far enough to angle the camera.
-		var stand := at - Vector3.RIGHT*1.60
-		if (d.player()-stand).slide(Vector3.UP).length() > 0.50:
-			return {"toward":stand,"stop":0.24}
-		return {"school":"air","form":"burst","size":0.37,"aim":at,"delay":0.50}
-	if d.activity == "canal" and d.mystery.phase == 2:
-		# The mill blocks a shot from the Burst position. Walk around the
-		# seedling, then lay the wall across the grate from the open bank.
-		var bank := Vector3(-3.82,0,-3.93)
-		if (d.player()-bank).slide(Vector3.UP).length() > 0.65:
-			return {"toward":bank,"stop":0.18,"timeout":3.6}
-		return {"school":"earth","form":"wall","size":0.30,"aim":at,"delay":0.95,"mana":34.0}
-	var form := "bolt"
-	for key: String in ["wall","rune","beam","raise","imbue"]:
-		if lesson.get(key,false):
-			form = key
-	var result := {"school":lesson.school,"payload":lesson.get("payload",""),"form":form,
-		"aim":Callable(d.mystery,"focus"),"size":0.31,"delay":0.59}
-	if form == "beam":
-		# Do not chase a new focus partway through the same channel.
-		result.aim = at
-		result.hold = 1.04
-		result.mana = 38.0
-	if lesson.get("payload","") != "":
+	if step.has("from") and (d.player()-step.from).slide(Vector3.UP).length() > 0.36:
+		return {"toward":step.from,"stop":0.2,"timeout":3.6}
+	var again := func() -> Vector3:
+		var now: Dictionary = d.mystery.answer()
+		return now.at if now.has("at") else step.at
+	var result := {"school":step.school,"payload":step.get("payload",""),"form":step.form,"aim":again,"size":0.31,"delay":0.59,"seed":7181+int(d.clock)}      # a misread glyph is drawn anew, not repeated
+	if step.form == "wall":
+		result.merge({"size":0.30,"delay":0.95,"mana":34.0},true)
+	elif step.form == "imbue":
+		result.merge({"size":0.25,"noise":0.12,"seed":hash("Mimbue") & 0xffff,"aim":step.at+Vector3.RIGHT*4.5,"delay":0.86},true)
+	if step.has("payload"):
 		result.merge(_steam_parameters(),true)
-	if d.activity in ["lift","bones","sluice"] and d.mystery.phase == 1 and d.clock < d.mystery.opened+0.82:
-		return {"wait":0.11}
 	return result
 
 

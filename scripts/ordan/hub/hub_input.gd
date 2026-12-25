@@ -3,6 +3,7 @@ extends Node
 ## The academy's own keys and buttons on top of CasterInput (docs/style/hud_hub.md B1, B3, B8):
 ##   E / F / gamepad A   use what the prompt shows (open the book, read a plaque, enter the found duel)
 ##   Esc / Start         the pause overlay (and back out of it, B too); arrows, the d-pad or the stick move its focus
+##   M / View            the academy map
 ##   Shift               toggles walking; the hub stride (the Fighter's sprint pace, hub.stride_mps) is the default, no fatigue
 ##   left stick / right stick   walk and look on a gamepad
 ##   the wand's button outside the practice yard: sheathed, nothing is drawn; a faint shimmer at the wand tip says so
@@ -117,6 +118,10 @@ func _input(ev: InputEvent) -> void:
 			return
 		if key != KEY_NONE and session.get("scene").press(key):
 			get_viewport().set_input_as_handled()
+		return
+	if session.get("state") == "hub" and (key == KEY_M or (ev is InputEventJoypadButton and ev.pressed and ev.button_index == JOY_BUTTON_BACK)):
+		session.call("open_map")
+		get_viewport().set_input_as_handled()
 		return
 	if session.get("state") == "hub" and key in [KEY_I,KEY_F3,KEY_F4,KEY_F5,KEY_F6,KEY_F7,KEY_F8,KEY_F9,KEY_F10,KEY_F11,KEY_F12]:
 		if key == KEY_F5:

@@ -333,7 +333,11 @@ func test_a_calm_screen_shows_nothing_and_the_book_opens() -> void:
 	var h := s.scene as AcademyHub
 	t.check(h != null and s.in_hub, "the session opens in the academy")
 	await get_tree().process_frame
-	t.eq(s.ui.shown_count(), 0, "a calm screen has no screen element")
+	t.eq(s.ui.shown_count(), 1, "a calm screen has the one line of what is next")
+	s.set_guidance(false)
+	await get_tree().process_frame
+	t.eq(s.ui.shown_count(), 0, "and with the guidance off no screen element at all")
+	s.set_guidance(true)
 	t.check(not h.magister.overlay.visible, "no crosshair outside the practice yard")
 	h.wizard.sprint = true
 	var ws := await _walk(h, LECTERN_PATH, 20.0)

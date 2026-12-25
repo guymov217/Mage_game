@@ -1,6 +1,8 @@
 extends Node
 ## How busy each trial creature is against a wizard who only stands there, and what its fall looks like.
-## Run: --headless --single-threaded-scene --path . --fixed-fps 120 -- --probe creature_pulse   (SET=0/2 takes every second one)
+## Run: --headless --single-threaded-scene --path . --fixed-fps 120 -- --probe creature_pulse   (SET=0/2 takes every second one,
+## ONLY=glyph_moth,mana_leech just those). In the story's own room and lesson; ROOM=trial measures the bare trial.
+const Course := preload("res://scripts/ordan/hub/academy_course.gd")
 const WATCH_S := 16.0
 
 
@@ -9,13 +11,22 @@ func _ready() -> void:
 	var from := int(part.get_slice("/", 0)) if part != "" else 0
 	var step := int(part.get_slice("/", 1)) if part != "" else 1
 	for i in range(from, CreatureDirector.encounters().size(), step):
-		await _watch(i)
+		var only := OS.get_environment("ONLY")
+		if only == "" or String(CreatureDirector.encounters()[i].id) in only.split(","):
+			await _watch(i)
 	get_tree().quit()
 
 
 func _watch(i: int) -> void:
 	var key: String = CreatureDirector.encounters()[i].id
-	var d := CreatureDirector.open(self, i, true)
+	var d := CreatureDirector.open(self, i, true, false, {} if OS.get_environment("ROOM") == "trial" else AcademySession.saved_look())
+	# AcademyCourse tells the creature which page of the story it is on, and some hunt another way there.
+	if OS.get_environment("ROOM") != "trial":
+		for beat in Course.ROOMS.size():
+			if Course.TASKS[beat] == "" and Course.route()[Course.ROOMS[beat]] == key:
+				d.set_meta("story_beat", beat)
+				d.set_meta("course_step", beat + 1)
+				break
 	for k in 10:
 		await get_tree().physics_frame
 	if d.active.is_empty():

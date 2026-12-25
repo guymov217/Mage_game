@@ -7,6 +7,7 @@ const Ordinary = preload("res://scripts/creatures/creature_ai.gd")
 const Boss = preload("res://scripts/creatures/boss_ai.gd")
 const Spells = preload("res://scripts/creatures/creature_spells.gd")
 const Presentation = preload("res://scripts/creatures/trial_view.gd")
+const Guide = preload("res://scripts/creatures/trial_guide.gd")
 const TABLE := "res://data/creatures/encounters.json"
 
 ## Bestiary groups whose `wire(a, difficulty)` gives a creature its framework brain (docs/bestiary/FRAMEWORK.md). Append only.
@@ -35,6 +36,7 @@ var finished := false
 var victory := false
 var status := ""
 var status_until := 0.0
+var status_answer := false       # the note answers something the player just did (a form that cannot be cast here)
 var ward_strength := 0.0
 var broken_until := 0.0
 var guard_button := 0
@@ -42,6 +44,7 @@ var held: Creature
 var squeezing := false
 var _toss := false
 var _view
+var guide                        # TrialGuide: who explains, when, and for how long the room waits (docs/tech/campaign_readability.md)
 var _audio
 var _score: OrdanScore
 var _effects := {}
@@ -49,6 +52,10 @@ var _pending: Array[CastEvent] = []
 var _next_id := 1
 var _started := false
 var _rewards := {}
+## What the ending may say about this fight (docs/tech/stage_ending.md): blows that landed on the wizard, the last creature
+## that fell {id, at}, the spell that felled it (null: no spell did) and how long before it had struck, and whether the bestiary did not know it.
+var tally := {"hits": 0, "last": {}, "spec": null, "ago": 0.0, "first": false}
+var _blow := {}
 static var _encounters: Array = []
 static var _profiles := {}
 static var _names := {}
@@ -134,6 +141,9 @@ func _begin(start: Vector3) -> void:
 	projectiles.director = self
 	add_child(projectiles)
 	yard.magister.creature_ray = projectiles.raycast
+	yard.hits.landed.connect(func(_ev: HitEvent, f: Fighter, _part: VoxelPart, _res: Dictionary) -> void:
+		if f == wizard.f and not finished:
+			tally.hits += 1)
 	caster.cast.connect(_cast)
 	if not yard.headless:
 		_audio = preload("res://scripts/creatures/trial_audio.gd").new()
@@ -141,6 +151,8 @@ func _begin(start: Vector3) -> void:
 		_view = Presentation.new()
 		_view.d = self
 		add_child(_view)
+	guide = Guide.new(self)
+	add_child(guide)
 	var row: Dictionary = _encounters[room]
 	var key: String = row.id
 	var cfg: Dictionary = _profiles[key]
@@ -161,18 +173,7 @@ func _begin(start: Vector3) -> void:
 		visitors.start(self)
 		first = player() + Vector3(6.4,0.1,0)
 	elif activity in ["scribe","canal","frost","prism","lift","seal","bones","sluice","eyes","loom","pulse","chimes","pipes","quill"]:
-		var puzzle := "observatory_puzzle" if activity in ["frost","prism"] else "academy_mystery"
-		if activity in ["lift","seal"]:
-			puzzle = "atlas_puzzle"
-		elif activity in ["bones","sluice"]:
-			puzzle = "ink_puzzle"
-		elif activity in ["eyes","loom"]:
-			puzzle = "moth_puzzle"
-		elif activity in ["pulse","chimes"]:
-			puzzle = "mirror_puzzle"
-		elif activity in ["pipes","quill"]:
-			puzzle = "lecture_puzzle"
-		mystery = load("res://scripts/creatures/%s.gd" % puzzle).new()
+		mystery = load("res://scripts/creatures/puzzles/%s.gd" % activity).new()
 		add_child(mystery)
 		mystery.start(self)
 		first = mystery.focus()
@@ -310,6 +311,10 @@ func defeat(a: Creature, reward: bool = true) -> void:
 	if reward:
 		cue(a, "death")
 		_rewards[a.cid] = true
+		var struck: bool = _blow.get("id", 0) == a.get_instance_id()
+		tally.last = {"id": a.cid, "at": a.pos()}
+		tally.spec = _blow.spec if struck else null
+		tally.ago = clock - float(_blow.at) if struck else 0.0
 		if _view:
 			_view.collect(a.pos(), a.cid, a.cfg.boss)
 		a.collapse()
@@ -333,6 +338,10 @@ func _finish(won: bool) -> void:
 	projectiles.clear()
 	_effects.clear()
 	_statuses(0.0)
+	if won:
+		var known: Dictionary = Save.get_value("ordan_bestiary", {})
+		for cid in _rewards:
+			tally.first = tally.first or not known.has(cid)
 	# The test runner has a private save. Exercise the same persistence there
 	# while leaving the user's campaign untouched in unattended headless runs.
 	if won and (not yard.headless or OS.get_cmdline_user_args().has("--test")):
@@ -354,6 +363,9 @@ func _physics_process(dt: float) -> void:
 	if finished:
 		if victory:
 			projectiles.advance(dt)
+		return
+	if wizard.f.alive and guide.step(dt):
+		_stand_still(dt)
 		return
 	clock += dt
 	if not wizard.f.alive or yard.lost_slot == 0 or player().y < -3.0:
@@ -402,6 +414,15 @@ func _physics_process(dt: float) -> void:
 		_finish(wizard.f.alive)
 
 
+## The room waits for a reader: no clock, no decision, no shot. The creatures breathe, the player looks, walks and guards.
+func _stand_still(dt: float) -> void:
+	_statuses(0.0)
+	for a: Creature in active:
+		if a.alive and is_instance_valid(a.visual):
+			a.idle_s += dt
+			a.visual.animate(a, dt)
+
+
 ## These mirrors hover. Catch the pivot's physical kick at their starting height
 ## and brake between steps, including during a tell. Frost gives a steady shot.
 func _land_mirror(a: Creature, dt: float) -> void:
@@ -428,6 +449,7 @@ func _refused(ev: CastEvent) -> void:
 	last_unavailable = ev
 	var form := Loc.t(String(ev.get_meta(&"unavailable_form")).capitalize())
 	note(form + "   ·   " + Loc.t("Practice only. No mana spent."))
+	status_answer = true
 
 
 func _cast(ev: CastEvent) -> void:
@@ -467,6 +489,7 @@ func impact(a: Creature, school: String, form: String, power: float, at: Vector3
 	power *= impact_share
 	a.last_part = part if part != "" else a.part_at(at)
 	a.last_spell_id = spell_id
+	_blow = {"id": a.get_instance_id(), "at": clock, "spec": spell}
 	var body := a.body_for(a.last_part)
 	var ev := HitEvent.new()
 	ev.point = at
@@ -690,6 +713,7 @@ func glyph(school: String) -> String:
 
 func note(text: String, args: Array = []) -> void:
 	var message: String = _view.word(text) if _view else text
+	status_answer = false
 	status = message if args.is_empty() else message % args
 	status_until = clock + float(_balance.notice_s)
 

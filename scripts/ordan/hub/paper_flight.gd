@@ -60,9 +60,9 @@ static func flight(t: float, hat: Vector3, mistake: bool) -> Vector3:
 
 static func paint(life, i: int, t: float, mistake: bool, trained: bool, detail: bool, still: bool) -> void:
 	var face := -1.0 if i == GATE else 1.0
-	var student: Node3D = life._people[life._desk_start + i * 2][0]
-	# Use the actual scaled hat. Even while greeting, the page follows its tip.
-	var hat: Vector3 = student.transform * Vector3(0.24, 2.32, 0.0) - life._class_feet[i]
+	var student: AcademyPerson = life._people[life._desk_start + i * 2][0]
+	# The actual tip of the hat. Even while greeting, the page follows it.
+	var hat: Vector3 = student.transform * student.tip - life._class_feet[i]
 	var open := _window(t, 0.66, 1.17, 7.02, 7.67)
 	var fold := _window(t, 0.99, 1.74, 6.34, 7.18)
 	_box_lesson(life, t, open, detail)

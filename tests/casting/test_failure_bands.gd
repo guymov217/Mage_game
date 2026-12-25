@@ -34,6 +34,8 @@ func test_crooked_strokes_mix_by_the_doc_table() -> void:
 			if g.confidence >= mix_min and g.confidence < clean_min and g.runner_up == "":
 				band_alone += 1
 			var want := Grammar.quality_band(g.confidence, Grammar.has_close_second(g))
+			if r.unclear & RecognitionResult.UNCLEAR_ENDING:
+				want = maxi(want, RecognitionResult.Quality.CRUMBLE)   # (the form itself was unsure: glyph_reading.md D1)
 			if r.quality != want:
 				off_band += 1
 		report("noise %.1f, %d unpicked seeds: clean/mixture/crumble/backfire %s" % [noise, n, str(hist)])

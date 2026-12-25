@@ -132,6 +132,18 @@ func _tutorial() -> bool:
 		await get_tree().physics_frame
 	if stopped or not campaign.scene is Lab:
 		return false
+	if not await play_lesson():
+		return false
+	if stopped or not _saved_style():
+		return false
+	hit_key(KEY_ESCAPE)
+	while not stopped and (campaign._busy or not campaign.in_hub):
+		await get_tree().physics_frame
+	return not stopped and campaign.scene is AcademyHub
+
+
+## The first lesson, start to end, by the player's own keys and strokes (tests/guide_walk.gd plays it too).
+func play_lesson() -> bool:
 	var lab := campaign.scene as Lab
 	var c := lab.court
 	var ci := c.caster
@@ -191,12 +203,7 @@ func _tutorial() -> bool:
 			return false
 		await frames(78 if step != 4 else 5)
 	release_controls()
-	if stopped or not _saved_style():
-		return false
-	hit_key(KEY_ESCAPE)
-	while not stopped and (campaign._busy or not campaign.in_hub):
-		await get_tree().physics_frame
-	return not stopped and campaign.scene is AcademyHub
+	return not stopped
 
 
 func draw_button() -> MouseButton:

@@ -56,7 +56,7 @@ extends Node
 ## Deterministic on the physics clock: the same strokes give the same specs (tests/test_ordan_casting.gd, test_ordan_mana.gd).
 
 signal cast(ev: CastEvent)
-signal fizzled(stroke: Stroke, lock_point: Vector3)
+signal fizzled(stroke: Stroke, lock_point: Vector3, reason: String)   ## nothing came out: "unreadable" | "no_echo" (an Echo with no spell to repeat)
 signal live_read(part: int, reading: Dictionary)
 signal cancelled(stroke: Stroke, info: Dictionary)   ## {reason, mana_lost, focus_cost, estimate: SpellSpec or null}
 signal hands_lost(wizard: Wizard)                     ## both hands gone: he cannot cast, the round is his loss
@@ -127,8 +127,11 @@ var _lead_n := 0
 var _next_read := 0.0
 var _read_size := 0
 var _paused := false
+var _flick := -1                   # the rest at the pen now: 1 after a flick (a release is a Bolt or a Beam), 0 not, -1 not read
+var _flick_t := 0.0                # when that flick ended (s into the stroke)
 var _last_stroke: Stroke              ## the stroke of his last cast that was not an Echo (what an Echo shows before it goes out)
 var _last_trace_result: RecognitionResult
+var read_as := ""                         ## the form the last released stroke was read as ("" not read)
 var _pending: Array = []              ## Echoes shown and waiting to go out: [{ev, due, trace}]
 
 
@@ -209,7 +212,26 @@ func read_opts() -> Dictionary:
 		o["symbols"] = symbols
 	if head_hit():
 		o["head_hit"] = true
+	var here := forms_here()
+	if not here.is_empty():
+		o["forms"] = here
 	return o
+
+
+## The endings with power here, for the reader ([]: every one): another one is read only when it is drawn plainly
+## (Recognizer: opts.forms), so a crooked Bolt is not refused as a Raise.
+func forms_here() -> Array:
+	if forms_allowed.is_empty() and unavailable_forms.is_empty():
+		return []
+	var out: Array = []
+	for form: String in Grammar.ending_ids():
+		if form in unavailable_forms:
+			continue
+		var gated := form in Grammar.DESIGNED_FORMS and has_meta(&"mark_gate")
+		if (has_meta(StringName(form + "_gate")) if gated else forms_allowed.is_empty() or form in forms_allowed) \
+				or (earth_spring and form == "raise"):
+			out.append(form)
+	return out
 
 
 func head_hit() -> bool:
@@ -299,6 +321,7 @@ func _process(_dt: float) -> void:
 	if input != null and input.drawing and input.stroke != null and input.trace != null and is_instance_valid(input.trace):
 		input.trace.set_blur(1.0 if head_hit() else 0.0)   # "מכה בראש: הקו מטושטש"
 		_live()
+		_hold()
 
 
 func _on_started(_hand: int, _lock: Vector3) -> void:
@@ -311,8 +334,11 @@ func _on_started(_hand: int, _lock: Vector3) -> void:
 	last_reading = {}  # No live glyph until this stroke has been recognized.
 	preview = {}
 	_paused = false
+	_flick = -1
 	pool.begin_draw()
-	SpellLabel.clear(wizard)   # the last spell's name goes as the next stroke begins
+	var named := SpellLabel.over(wizard)
+	if named != null:
+		named.dimmed = true   # (the last spell's name steps back while the next stroke is drawn; the next name replaces it)
 
 
 ## The live reading and the comma's blink, once a frame while drawing.
@@ -377,6 +403,38 @@ func _live() -> void:
 		_preview(s)
 
 
+## The hold ring (docs/tech/glyph_reading.md A1): a flick held at the end of the stroke shows how far it is to a Beam. The
+## recognizer itself says whether a release now would be a flick (one reading per rest, casting.hold_look_s into it), and
+## its own clock (StrokeFeatures.final_hold) fills the ring, so the ring is full exactly when the release is a Beam.
+func _hold() -> void:
+	var s := input.stroke
+	var t := input.stroke_time()
+	var size := s.size()
+	if size < 4 or not form_allowed("beam"):
+		input.set_hold(-1.0)
+		return
+	# (nothing to look at while the pen travels: its last casting.hold_look_s of samples leave the hold's box)
+	var look_s := Tuning.f("casting.hold_look_s")
+	var near := Tuning.f("casting.hold_slip_frac") * s.screen_height()
+	var k := size - 1
+	while k > 0 and s.times[k] > t - look_s and s.points[k].distance_to(s.points[size - 1]) <= near:
+		k -= 1
+	if s.times[k] > t - look_s:
+		_flick = -1
+		input.set_hold(-1.0)
+		return
+	s.released_at = t
+	var f := StrokeFeatures.new(Stroke.from_net(s.to_net(), Recognizer.READ_H))
+	if f.empty or f.final_hold < look_s:
+		_flick = -1
+	elif _flick < 0 or absf(f.t[f.last_k] - _flick_t) > look_s:
+		_flick_t = f.t[f.last_k]
+		var r := recognizer.recognize(s, read_opts())
+		_flick = 1 if r.ending in ["bolt", "beam"] and not r.echo else 0
+	s.released_at = -1.0
+	input.set_hold(f.final_hold / Tuning.f("casting.beam_hold_s") if _flick == 1 else -1.0)
+
+
 ## What releasing `s` now would cost (the HUD's quill preview): read and composed, nothing paid. Once the trace has taken
 ## a school's colour (the quill shows the cost from then on: docs/style/hud_hub.md A4).
 func _preview(s: Stroke) -> void:
@@ -398,6 +456,7 @@ static func school_color(id: String) -> Color:
 ## his drawing ("held"), costs nothing.
 func _on_cancelled(s: Stroke, _lock: Vector3) -> void:
 	pool.drawing = false
+	_undim()
 	var reason := input.cancel_reason if input != null else "button"
 	var info := {"reason": reason, "mana_lost": 0.0, "focus_cost": 0.0, "estimate": null, "time": clock}
 	if not FREE_CANCEL.has(reason):   # (a lost wand, a rune's hold, a dash, the round's end drop it: nothing was chosen, no price)
@@ -482,9 +541,16 @@ func _banned_school(spec: SpellSpec, source: RecognitionResult) -> String:
 	return ""
 
 
+func _undim() -> void:
+	var named := SpellLabel.over(wizard)
+	if named != null:
+		named.dimmed = false
+
+
 ## The release: the stroke is one cast.
 func _on_released(s: Stroke, lock: Vector3) -> void:
 	pool.drawing = false
+	_undim()
 	# A short same-hand tap can tie the second end while the line is slack.
 	# Resolve it before recognition, payment and recording of an Echo.
 	if has_meta(&"tether_tap"):
@@ -493,6 +559,7 @@ func _on_released(s: Stroke, lock: Vector3) -> void:
 			return
 	var t0 := Time.get_ticks_usec()
 	var r := recognizer.recognize(s, read_opts())
+	read_as = r.ending
 	var us := Time.get_ticks_usec() - t0
 	var tip := wizard.tip()
 	var aim := lock - tip
@@ -513,7 +580,9 @@ func _on_released(s: Stroke, lock: Vector3) -> void:
 	pool.sync(ctx)
 	var spec := Grammar.compose(r, ctx)
 	if spec == null:
-		fizzled.emit(s, lock)
+		if input.last_trace != null and is_instance_valid(input.last_trace):
+			input.last_trace.ash(Color.hex((Tuning.i("trace.cancel_hex") << 8) | 0xff), Tuning.f("trace.cancel_energy"))
+		fizzled.emit(s, lock, "no_echo" if r.echo else "unreadable")
 		return
 	var banned := _banned_school(spec, repeated if r.echo else r)
 	unsupported = unsupported and not spec.backfire
@@ -592,7 +661,12 @@ func _go_out(ev: CastEvent) -> void:
 	if show_placeholder and wizard.get_parent() != null:
 		if not own_release.is_valid() or not own_release.call(ev):
 			CastFlash.spawn(wizard.get_parent(), ev.tip, spec.color, spec.size_class, ev.aim_dir, flash_look(spec))
-		SpellLabel.spawn(wizard, ev.name_local, spec.color, language)
+		var named := SpellLabel.over(wizard)
+		var line := SpellLabel.line_for(ev, input != null and input.human)
+		if named != null and named.hold and named.text == line:
+			named.hold = false   # (named since it was charged)
+		else:
+			SpellLabel.spawn(wizard, line, spec.color, language, input)
 	cast.emit(ev)
 
 
@@ -659,6 +733,9 @@ func drop_charge(how: String) -> void:
 		return
 	var ev := charge.ev
 	_end_charge()
+	var named := SpellLabel.over(wizard)
+	if named != null and named.hold:
+		SpellLabel.clear(wizard)   # (it never left the wand)
 	charge_ended.emit(ev, how)
 
 
@@ -685,6 +762,10 @@ func _charge(ev: CastEvent) -> void:
 		var tr := input.last_trace
 		if tr != null and is_instance_valid(tr):
 			tr.shrink_into(wizard)   # (the glyph shrinks into the tip: DESIGN "הסמל מתכווץ אל הקצה")
+	if show_placeholder and wizard.get_parent() != null:
+		var named := SpellLabel.spawn(wizard, SpellLabel.line_for(ev, input != null and input.human), ev.spec.color, language, input)
+		if named != null:
+			named.hold = true
 	if show_charge_view and show_placeholder:
 		ch.view = ChargeView.open(self, ch)
 	charged.emit(ev)

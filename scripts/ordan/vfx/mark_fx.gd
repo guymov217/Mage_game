@@ -212,7 +212,7 @@ func detonate(trigger: String, dir: Vector3, J := 0.0) -> void:
 
 ## The ice mark's shell (DESIGN: the frost grows into a shell that locks the nearest joint for 1 s): rime cubes grow over
 ## the point one row at a time, hold, and crack off.
-func _shell(limb: VoxelPart = null) -> void:
+func _shell(limb: Node3D = null) -> void:   # (a VoxelPart, untyped: SolidLink)
 	var sd: Dictionary = NfData.dict("nf.mark.shell")
 	var s := VoxelShape.new()
 	s.name = "IceShell"

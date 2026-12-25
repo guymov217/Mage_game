@@ -20,27 +20,11 @@ func _whale(d: CreatureDirector, a: Creature) -> Dictionary:
 	return {"wait":0.10}
 
 
-func _loom(d: CreatureDirector) -> Dictionary:
-	var loom: Variant = d.mystery
-	if loom.completed >= 0.0:
-		return {"wait":0.12}
-	# The wearer has to approach the open rim. Carry a live mantle to
-	# the next bowl. Recast if the unassisted walk outlasted its flame.
-	var at: Vector3 = loom.focus()
-	var stand := at - Vector3.RIGHT * 0.86
-	if (d.player()-stand).slide(Vector3.UP).length() > 0.39:
-		return {"toward":stand,"stop":0.21,"timeout":2.4}
-	if loom.charge[loom.selected] > 0.0:
-		return {"wait":0.12}
-	return {"school":"fire","form":"imbue","size":0.25,"noise":0.12,
-		"seed":hash("Mimbue") & 0xffff,"aim":at+Vector3.RIGHT * 4.5,"delay":0.86}
-
-
 func next(beat: int, d: CreatureDirector, n: int, elapsed: float) -> Dictionary:
 	if beat >= 25:
 		return _end.next(beat,d,n,elapsed)
 	if d.mystery:
-		return _loom(d) if beat == 23 else Early.puzzle(d)
+		return Early.puzzle(d)
 	var a := Early.nearest(d)
 	if a == null:
 		return {"wait":0.08}

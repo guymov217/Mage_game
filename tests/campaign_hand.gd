@@ -164,6 +164,14 @@ func _approach(d: CreatureDirector, plan: Dictionary) -> void:
 	await _rest(d,0.16)
 
 
+## Reads the room's opening line to its end, or the tutorial's card and then says Enter.
+func read_opening(d: CreatureDirector) -> void:
+	while not stopped and d.guide.wait in [TrialGuide.STORY,TrialGuide.CARD]:
+		if d.guide.wait == TrialGuide.CARD and d.guide.since > TrialGuide.num("arm_s")+0.1:
+			hit_key(KEY_ENTER)
+		await get_tree().physics_frame
+
+
 func act(d: CreatureDirector, plan: Dictionary) -> void:
 	_n += 1
 	var ci := d.yard.caster

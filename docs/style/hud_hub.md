@@ -40,7 +40,7 @@ Three outcomes for every candidate:
 ## A2. Hard rules
 
 1. **Calm budget.** In a calm moment (no stroke, no charge, everything full, no threat), at most 3 small screen elements are visible. The target is **2**: the crosshair and the dimmed duel dial.
-2. **Clear centre.** No screen element in the centre box (x 30-70 %, y 30-70 % of the screen) except the crosshair/reticle and its fuse ring. World elements (the foe, glyphs, the orb, the aim ghosts, the lock mark over your own head) live where the world puts them.
+2. **Clear centre.** No screen element in the centre box (x 30-70 %, y 30-70 % of the screen) except the crosshair/reticle and its fuse ring, and the caster's own spell name by his wizard, which stays clear of the aim point and the foe (A5). World elements (the foe, glyphs, the orb, the aim ghosts, the lock mark over your own head) live where the world puts them.
 3. **Fade when not changing.** Every screen element has the same life:
    - it appears in `hud.fade_in_s` 0.12;
    - it holds while its value changes;
@@ -68,7 +68,7 @@ Three outcomes for every candidate:
 | **Hit markers (you hit him)** | Yes: hitstop 40-60 ms, the impact, the wound, the sound. | **NOTHING** | No X on the reticle. The hitstop is the hit marker. |
 | **Damage direction (you were hit)** | Only when the source was in view. | **SCREEN, edge band, rare** | A dark **crescent** with a warm rim on the edge toward the source. It appears only when the source was more than `hud.dmg_offview_deg` 50 off your view or out of line of sight. It lasts 0.8 s, has no red flood, and can be turned off in settings. |
 | **Homing lock on you** | DESIGN: "סמל אדום מעל הראש" and a sound. | **WORLD + SCREEN chevron** | WORLD: the **three-barbed ring** over your own head (A6), red-orange with a white inner rim, pulsing at 2 Hz. SCREEN: a chevron in the edge band, only while the homing spell itself is out of view. |
-| **Spell names** | The glyph and the effect ARE the name, for the foe. | **Mostly NOTHING** (A5) | Never over the foe in a live duel. For the caster: a tiny caption, only for discoveries, mixtures and the first casts of a combination. Full names in recordings, the kill cam and the academy. |
+| **Spell names** | The glyph and the effect ARE the name, for the foe. | **Mostly NOTHING** (A5) | Never over the foe in a live duel. For the caster: his own spell's name by his wizard, on his screen alone. Full names in recordings, the kill cam and the academy. |
 | **Crosshair / reticle per form** | No. Aim is yours. | **RETICLE** (A4) | The rune crosshair while free. While drawing, the camera is frozen and the crosshair gives way to the lock rune on the frozen point (phase 2; it stays, because release above it means an arc). Charged, it morphs to the form, and the form's ghost lies in the world. |
 | **Apprentice guide line** | It is in the world already (next to the stroke). | **WORLD, caster only** | A dotted chalk ghost of the new glyph beside the trace, at 25 % value, with no school colour. It fades after 10 clean casts of that glyph (DESIGN "שוליה"). The foe never sees it. |
 | **Ping / network** | No. | **SCREEN, only when bad** | A three-arc mark at the top-right edge, only while RTT > 150 ms (DESIGN's rewind window) or loss > 2 %. Full stats are in the pause overlay. |
@@ -121,12 +121,16 @@ The **fuse ring** (radius 22 px, 12 ticks, 2 px) surrounds whichever reticle is 
 ## A5. Spell names: when, where, how small
 
 The critic was right: a 30 px label at 12 m outshouts the magic, and the foe learns to read text instead of glyphs. Decisions:
-1. **Live duel, other wizards' spells: no names. Ever.** Reading the glyph is the skill.
-2. **Live duel, your own spell:** a caption 0.3 s after release (the flash owns the release frame), 20 px at 1080 (Latin), 1.2 s, 15 % above the self cluster, cream ink on a soft scrim. It shows **only** for:
+1. **Live duel, other wizards' spells: no names. Ever.** Reading the glyph is the skill. **Except in practice**
+   (an offline fight against a bot, the school lab), where the foe's spell name stands small beside his glyph (Guy,
+   24 December 2026: docs/tech/glyph_reading.md D4).
+2. **Live duel, your own spell:** named 0.3 s after release (the flash owns the release frame), a charged one at the charge,
+   in its school's colour by your own wizard, where and as large as the campaign's names, on your screen alone
+   (docs/tech/glyph_reading.md B9). With the setting at "discoveries" it shows **only** for:
    - a new combination (a book entry: "?" or new), with the school sigil before it (effects polish item 24);
    - a mixture or a backfire (so you learn what came out);
    - the first `hud.name_teach_casts` 5 clean casts of each combination.
-   The setting "Spell names: off / discoveries (default) / always" controls it. "Always" still never shows names over the foe.
+   The setting "Spell names: off / discoveries / always (default)" controls it (docs/tech/glyph_reading.md D3). "Always" still never shows names over the foe.
 3. **The academy** (practice yard, lab, trials, library lessons): names float in the world over your own spell, 26 px, as phase 2 does today but with the fixes of effects polish item 10. This is where names are learned.
 4. **Recordings, the kill cam and the round-end replay:** full names over the traces, with the glyph overlay (DESIGN "חזרות וצפייה", "מצלמת ההריגה מראה את הקסם").
 
@@ -245,7 +249,8 @@ The Deck floors are above Valve's "smallest character 9 px at 1280x800". We are 
    - The hub stride is the Fighter's sprint pace, 3.8 m/s: `hub.stride_mps`, with no fatigue; Shift toggles walk.
    - Returning players can choose to arrive in the great hall.
 3. **Signage without words.** Light, banners with emblems, brass lines in the paving, and sound. The world holds no readable text (environment bar gate 8). Text appears only as a **plaque card** (B6), a UI element that rises when you stop at a plaque.
-4. **Calm.** In the hub, a calm screen has **zero** screen elements: no crosshair outside the practice yard, the lab and the trials. Prompts show only near what you can use.
+4. **Calm.** In the hub, a calm screen has **zero** screen elements. Only a new player, or one who asked the way, has **one**: the dimmed line of the next step (`docs/tech/academy_guidance.md`). No crosshair outside the practice yard, the lab and the trials. Prompts show only near what you can use.
+   - **No minimap.** M (View on a pad) unfolds a parchment map over the world and folds it again in 0.2 s. It is a sheet, not a menu: it shows places and people, and choosing one only sends the star.
 5. **Everything breaks, and the academy repairs it** (B5). The rule holds in the hub too. Casting is free in the practice yard, the lab and the trials. Elsewhere the wand is "sheathed": holding the button does nothing, and the academy ward shimmers once.
 6. **A night academy of our own.** The environment bar applies here too:
    - moonlit stone, warm pools, the academy livery (slate-indigo, parchment marks, iron);
@@ -414,6 +419,7 @@ Esc / Start opens it.
   - Party (later);
   - Leave the queue (only when queued);
   - Arrive in: where I left (default) / court / great hall (title_and_maker.md 1.3);
+  - Academy map (also M);
   - Skip the apprentice (only while he guides);
   - Network (stats);
   - in a duel, Forfeit, with a confirmation (DESIGN: leaving mid-match is a loss);

@@ -21,6 +21,7 @@ var subject := 0
 var hint := false
 var slate: Slate
 var welcome := ""
+var on_way := false                # this class is the step the gold star is for: after it, the star moves on
 
 
 func setup(i: int) -> void:
@@ -90,6 +91,9 @@ func choose(id: int) -> void:
 	elif step == Step.DONE:
 		match id:
 			3:
+				if on_way:
+					leave()
+					return
 				var next := missing(seals)
 				leave("track" if next >= 0 else "journal", next)
 			4: leave("trial")
@@ -130,11 +134,9 @@ func _draw() -> void:
 		if missing(seals) == -1:
 			plate(Rect2(391,552,618,70),INK,GOLD)
 			line(Loc.t("The four seals are yours."),Vector2(413,596),574,26,GOLD,true,true)
-		button(3,Rect2(190,650,344,56),'Enter    '+Loc.t("Next class" if missing(seals) >= 0 else "Class journal"),true)
-		button(4,Rect2(546,650,344,56),'F3    '+Loc.t("Start trial"))
-		button(5,Rect2(902,650,310,56),'R    '+Loc.t("Try again"))
-	if step!=Step.DRAW:
-		button(6,Rect2(568,733,351,41),'F5    '+Loc.t(Course.TITLES[Course.resume_chapter()]))
+		var onward := "Next" if on_way else ("Next class" if missing(seals) >= 0 else "Class journal")
+		button(3,Rect2(366,650,344,56),'Enter    '+Loc.t(onward),true)
+		button(5,Rect2(722,650,310,56),'R    '+Loc.t("Try again"))
 	var footer := 'Esc    '+Loc.t("Back")
 	draw_rect(Rect2(19,733,244,41),INK)
 	line(footer,Vector2(32,760),216,20,DIM,true)
