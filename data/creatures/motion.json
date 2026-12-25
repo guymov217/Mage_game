@@ -1,0 +1,15 @@
+{
+	"doc": "How creatures with bones move (scripts/creatures/motion/<model>.gd, docs/tech/creature_motion.md). loose: how far each bone is left behind by the body's own weight; back, still: how hard it is drawn home and how soon it rests; most: radians.",
+	"ink_whale": {
+		"beat_hz": [0.45, 1.4],
+		"beat_rad": [0.15, 0.36],
+		"breath_hz": 0.22,
+		"back": 30.0,
+		"still": 5.5,
+		"most": 0.42,
+		"body_every": 3,
+		"loose": {"neck": 0.10, "head": 0.16, "jaw": 0.25, "back": 0.06, "loin": 0.11, "tail": 0.16, "stock": 0.22, "fluke": 0.34,
+			"fin_near_1": 0.2, "fin_near_2": 0.3, "fin_near_3": 0.4, "fin_far_1": 0.2, "fin_far_2": 0.3, "fin_far_3": 0.4,
+			"dorsal_1": 0.2, "dorsal_2": 0.4, "dorsal_3": 0.6}
+	}
+}

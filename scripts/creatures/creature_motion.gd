@@ -1,0 +1,126 @@
+class_name CreatureMotion
+extends RefCounted
+## How a creature with bones (CreatureBones) moves its body. Each has a file of its own in scripts/creatures/motion/<model>.gd with
+## `pose(dt)`; everything here is what they share: time, eased moods, a look at the player, blinking, breath, the pull of the
+## body's own weight, and handing the bend to the drawing and the colliders. Numbers: data/creatures/motion.json, a row a model.
+const DIR := "res://scripts/creatures/motion/"
+const NUMBERS := "res://data/creatures/motion.json"
+static var _rows := {}
+
+var b: CreatureBones
+var a: Creature
+var row: Dictionary
+var t := 0.0
+var speed := 0.0                    # how fast it goes, eased
+var vel := Vector3.ZERO             # in its own frame, eased
+var wind := 0.0                     # 0..1: a blow on its way
+var fire := 0.0                     # 1 at the blow, gone soon after
+var open_ := 0.0                    # 0..1: it lies open and helpless
+var _mood := {}
+var _loose := PackedFloat32Array()
+var _blink := 2.0
+var _charged := false
+var _tick := 0
+var _at := {}
+var _rng := RandomNumberGenerator.new()
+
+
+static func of(key: String, bones: CreatureBones) -> CreatureMotion:
+	if _rows.is_empty():
+		_rows = JSON.parse_string(FileAccess.get_file_as_string(NUMBERS))
+	if not ResourceLoader.exists(DIR+key+".gd"):
+		return null
+	var m: CreatureMotion = load(DIR+key+".gd").new()
+	m.b = bones
+	m.row = _rows.get(key,{})
+	m._loose.resize(bones.ids.size())
+	for id: String in m.row.get("loose",{}):
+		m._loose[bones.index(id)] = float(m.row.loose[id])
+	m.start()
+	return m
+
+
+func start() -> void:
+	pass
+
+
+func pose(_dt: float) -> void:
+	pass
+
+
+## A wanted value reached softly: `ease("jaw", 0.6, 5.0, dt)`.
+func soft(id: String, goal: float, rate: float, dt: float) -> float:
+	var v := lerpf(float(_mood.get(id,goal)),goal,1.0-exp(-rate*dt))
+	_mood[id] = v
+	return v
+
+
+func nod(id: String, x: float) -> void:
+	b.rot[_i(id)].x += x
+
+
+func turn(id: String, y: float) -> void:
+	b.rot[_i(id)].y += y
+
+
+func roll(id: String, z: float) -> void:
+	b.rot[_i(id)].z += z
+
+
+## The whole of it turned about a place it stands on (`base`, metres from its middle; `by`: radians about the model's own axes).
+func lean(id: String, base: Vector3, by: Vector3) -> void:
+	var i := _i(id)
+	var turned := Basis.from_euler(by)
+	b.rot[i] += (b.frame[i].transposed()*turned*b.frame[i]).get_euler()
+	b.shift[i] += base+turned*(b.at[i]-base)-b.at[i]
+
+
+func grow(id: String, k: Vector3) -> void:
+	b.size[_i(id)] *= k
+
+
+func _i(id: String) -> int:
+	if not _at.has(id):
+		_at[id] = b.index(id)
+		assert(_at[id] >= 0,"no bone "+id)
+	return _at[id]
+
+
+## Where the player is, from its own middle and in its own frame.
+func player() -> Vector3:
+	return a.torso.global_basis.orthonormalized().inverse()*(a.director.player()-a.pos()) if a.director else Vector3.BACK
+
+
+## 1 with the eyes open, 0 shut: now and then both lids at once, twice in a row sometimes.
+func lids(dt: float) -> float:
+	_blink -= dt
+	if _blink < -0.22:
+		_blink = 0.12 if _rng.randf() < 0.2 else _rng.randf_range(1.6,5.0)
+	return clampf(absf(_blink+0.11)/0.11,0.08,1.0) if _blink < 0.0 else 1.0
+
+
+func step(who: Creature, v: Node3D, dt: float) -> void:
+	if a == null:
+		a = who
+		_rng.seed = hash([a.cid,a.serial,"motion"])
+	if dt <= 0.0 or not is_instance_valid(a.torso):
+		return
+	t += dt
+	var velocity := a.torso.linear_velocity
+	vel = vel.lerp(a.torso.global_basis.orthonormalized().inverse()*velocity,1.0-exp(-8.0*dt))
+	speed = vel.length()
+	var charging := a.telegraph > 0.0
+	wind = soft("wind",clampf(1.0-a.telegraph/maxf(0.3,float(a.cfg.windup)),0.15,1.0) if charging else 0.0,9.0 if charging else 14.0,dt)
+	if _charged and not charging and a.stagger <= 0.0:
+		fire = 1.0
+	_charged = charging
+	fire = move_toward(fire,0.0,dt*2.4)
+	b.rest()
+	pose(dt)
+	b.follow_through(a.torso,velocity,a.torso.angular_velocity,dt,_loose,float(row.get("back",26.0)),float(row.get("still",5.0)),float(row.get("most",0.5)))
+	b.settle()
+	_tick += 1
+	if _tick%int(row.get("body_every",3)) == 0:
+		a.follow_bones()
+	if a.director == null or not a.director.yard.headless:
+		v.show_bones()

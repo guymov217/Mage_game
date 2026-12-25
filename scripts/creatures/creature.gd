@@ -77,6 +77,7 @@ var def: Dictionary = {}           # data/creatures/bestiary/<id>.json (Creature
 var last_knock: Dictionary = {}    # the last push it took (CreatureKnock.receive)
 var pending_hit: Dictionary = {}   # what the next apply_hit must know that SpellHits' hit dict cannot carry: {section, guarded, chip_share, axis}
 var _row: Dictionary = {}
+var _joint_play := 0.6             # how far a hinge may have carried a part beyond the bones' own bend (metres)
 const QUEST_PARTS := ["bookmark", "left_binding", "right_binding", "spine", "roots", "heart", "glass_pot", "lantern", "whale", "vortex", "prism", "slate"]
 
 # Use the same indexed voxels as the drawing, without allocating a second
@@ -95,6 +96,9 @@ class Core extends VoxelPart:
 	var bins := Vector3i.ONE
 	var counts := PackedInt32Array()
 	var speed_limit := 0.0
+	var bone_of_bin := PackedInt32Array()   # (a body that bends: which bone carries each bin)
+	var box_bone := PackedInt32Array()
+	var box_rest := []
 
 	func configure(actor: Fighter, cells: Dictionary, size: Vector3i, unit: float, kg: float) -> void:
 		fighter = actor
@@ -134,6 +138,9 @@ class Core extends VoxelPart:
 		bins = size.min(Vector3i.ONE * BINS)
 		counts.resize(bins.x * bins.y * bins.z)
 		counts.fill(0)
+		var skel: CreatureBones = (actor as Creature).visual.bones if actor is Creature else null
+		bone_of_bin.clear()
+		var votes := {}
 		var n := cells.size()
 		fx.resize(n)
 		fy.resize(n)
@@ -152,7 +159,18 @@ class Core extends VoxelPart:
 			fz[i] = key.z
 			colors[i] = cells[key]
 			counts[_bin(key)] += 1
+			if skel != null:
+				var vote := Vector2i(_bin(key),skel.bone_of(low+key))
+				votes[vote] = int(votes.get(vote,0))+1
 			i += 1
+		if skel != null:
+			bone_of_bin.resize(counts.size())
+			var most := PackedInt32Array()
+			most.resize(counts.size())
+			for vote: Vector2i in votes:
+				if votes[vote] > most[vote.x]:
+					most[vote.x] = votes[vote]
+					bone_of_bin[vote.x] = vote.y
 		_lpos.clear()
 		_single = 1
 		_index_cells()
@@ -174,7 +192,41 @@ class Core extends VoxelPart:
 		var index := Vector3i((Vector3(key) + Vector3.ONE * 0.5) * Vector3(bins) / Vector3(grid))
 		return index.x + bins.x * (index.y + bins.y * index.z)
 
+	## A bending body's boxes each belong to one bone, and stand where it has carried them (Creature.follow_bones).
+	func _fit_bones() -> void:
+		var step := (half_ext * 2.0) / Vector3(bins)
+		var slabs := []
+		box_bone.clear()
+		var kinds_ := {}
+		for i in counts.size():
+			if counts[i] > 0:
+				if not kinds_.has(bone_of_bin[i]):
+					var mask := PackedByteArray()
+					mask.resize(counts.size())
+					kinds_[bone_of_bin[i]] = mask
+				kinds_[bone_of_bin[i]][i] = 1
+		for id: int in kinds_:
+			for b: Array in Greedy.boxes(bins.x, bins.y, bins.z, kinds_[id]):
+				var corner := Vector3(b[0], b[1], b[2])
+				var end := Vector3(b[3], b[4], b[5]) + Vector3.ONE
+				slabs.append(AABB(corner * step - half_ext, (end - corner) * step))
+				box_bone.append(id)
+		box_rest = slabs
+		for cs: CollisionShape3D in boxes:
+			cs.basis = Basis.IDENTITY
+		_set_boxes(slabs)
+
+	func follow_bones(skel: CreatureBones, middle: Vector3) -> void:
+		var k := part_scale
+		for i in mini(boxes.size(),box_bone.size()):
+			var t: Transform3D = skel.now[box_bone[i]]
+			var c := (box_rest[i] as AABB).get_center()
+			boxes[i].transform = Transform3D(t.basis.orthonormalized(),(t*(c/k+middle)-middle)*k)
+
 	func fit_collider() -> void:
+		if not bone_of_bin.is_empty():
+			_fit_bones()
+			return
 		var solid := PackedByteArray()
 		solid.resize(counts.size())
 		for i in counts.size():
@@ -424,6 +476,16 @@ func drive_joints(dt: float) -> void:
 		rig.drive(self, dt)
 
 
+## The colliders go where the bones have carried what they stand for.
+func follow_bones() -> void:
+	if visual.bones == null or _collapsed:
+		return
+	for primary: String in bodies:
+		var part: Core = bodies[primary]
+		if is_instance_valid(part) and part.alive_count > 0:
+			part.follow_bones(visual.bones,centers[primary])
+
+
 func set_pose(pose: Transform3D) -> void:
 	var delta := pose * torso.global_transform.affine_inverse()
 	for part: VoxelPart in parts:
@@ -482,7 +544,22 @@ func cell_world(key: Vector3i, frames: Array[Transform3D] = []) -> Vector3:
 		return torso.to_global(visual.posed_point(key))
 	if frames.is_empty():
 		frames = _frames()
-	return frames[visual._ids[visual._slots[key]]] * (Vector3(key) * float(visual.voxel_m))
+	return frames[visual._ids[visual._slots[key]]] * _place(key)
+
+
+## Cell `key` in its part's own grid (metres), bent as the body is.
+func _place(key: Vector3i) -> Vector3:
+	var unit: float = visual.voxel_m
+	if visual.bones == null:
+		return Vector3(key)*unit
+	return visual.bones.cell(key)+extent*0.5-Vector3.ONE*unit*0.5
+
+
+## The cells worth looking at for something within `r` of `p`: all of them, or of a body that bends only those near it.
+func _around(p: Vector3, r: float) -> Array:
+	if visual.bones == null:
+		return visual.cells.keys()
+	return visual.bones.near(visual.global_transform.affine_inverse()*p,r/maxf(0.01,visual.global_basis.get_scale().x)+_joint_play,visual.cells)
 
 
 func _moving_paper() -> bool:
@@ -498,11 +575,21 @@ func _nearest(at: Vector3, section: String = "") -> Vector3i:
 	var slots: Dictionary = visual._slots
 	var filter: int = visual._names.find(section)
 	var moving := _moving_paper()
-	for k: Vector3i in visual.cells:
+	var among: Array = []
+	if visual.bones != null:
+		for r: float in [0.3,1.2,4.0]:
+			among = _around(at,r)
+			if filter >= 0:
+				among = among.filter(func(k: Vector3i) -> bool: return ids[slots[k]] == filter)
+			if not among.is_empty():
+				break
+	if among.is_empty():
+		among = visual.cells.keys()
+	for k: Vector3i in among:
 		var i := ids[slots[k]]
 		if filter >= 0 and i != filter:
 			continue
-		var spot := torso.to_global(visual.posed_point(k)) if moving else frames[i] * (Vector3(k) * unit)
+		var spot := torso.to_global(visual.posed_point(k)) if moving else frames[i] * (_place(k) if visual.bones else Vector3(k) * unit)
 		var ds := at.distance_squared_to(spot)
 		if ds < best:
 			closest = k
@@ -634,7 +721,7 @@ func erase_cells(keys: Array, scatter: bool = false, axis := Vector3.DOWN, schoo
 				tint = tint.lerp(Color("b2f1ff"), 0.5)
 			tint = BossDeath.tone(self, tint)
 			var frame: Transform3D = frames[visual._ids[visual._slots[k]]]
-			var point := torso.to_global(visual.posed_point(k)) if moving else frame * (Vector3(k) * float(visual.voxel_m))
+			var point := torso.to_global(visual.posed_point(k)) if moving else frame * _place(k)
 			voxels.append({"p": point, "color": tint, "i": index})
 		var unit_kg := float(_chapter_kg.sheet if model_id.begins_with("foldling_") else _kilograms) / _whole_cells
 		var kg := minf(part.material_kg, unit_kg * indices.size())
@@ -727,6 +814,8 @@ func chip(at: Vector3, direction: Vector3, impulse: float, school: String, secti
 	if axis.is_zero_approx():
 		axis = Vector3.UP
 	last_part = part_at(at) if section == "" else section
+	if visual.bones != null and not _collapsed:
+		visual.bones.strike(torso.to_local(at),torso.global_basis.inverse()*axis,clampf(impulse/maxf(1.0,total_mass()),0.4,3.0)*float(_body.get("bone_throw",1.2)))
 	var struck := body_for(last_part) as Core
 	if not is_instance_valid(struck):
 		return 0
@@ -771,8 +860,9 @@ func chip(at: Vector3, direction: Vector3, impulse: float, school: String, secti
 		for quest: String in _quest_parts():
 			if _stock.has(quest) and (guarded or quest != last_part or quest not in QUEST_PARTS):
 				spare[quest] = int(_remaining.get(quest, 0)) - ceili(float(_stock[quest]) * floor_share)
-	for key: Vector3i in visual.cells:
-		var point := torso.to_global(visual.posed_point(key)) if moving else frames[ids[slots[key]]] * (Vector3(key) * unit)
+	var reach := radius * (2.0 if slice else 1.0) + (radius * 2.0 if pointed else 0.0)
+	for key: Vector3i in _around(near, reach):
+		var point := torso.to_global(visual.posed_point(key)) if moving else frames[ids[slots[key]]] * (_place(key) if visual.bones else Vector3(key) * unit)
 		var delta := point - near
 		if pointed:
 			# Ice and metal pierce along the incoming velocity.
