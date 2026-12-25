@@ -9,25 +9,8 @@ const Bolt := preload("res://scripts/duel/school_bolt.gd")
 const Mix := preload("res://scripts/spells/spell_mix.gd")
 const Release := preload("res://scripts/duel/pairs/release.gd")
 const Scar := preload("res://scripts/duel/pairs/scar.gd")
-const TABLE := {
-	"nature+fire": {"script": "res://scripts/duel/pairs/wildfire.gd", "tuning": "lab.wildfire",
-		"forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"]},
-	"nature+": {"script": "res://scripts/duel/pairs/rootline.gd", "tuning": "lab.rootline", "forms": ["tether"]},
-	"life+telekinesis": {"script": "res://scripts/duel/pairs/lifeline.gd", "tuning": "lab.lifeline",
-		"forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"]},
-	"telekinesis+life": {"script": "res://scripts/duel/pairs/bonesetter.gd", "tuning": "lab.bonesetter",
-		"forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"]},
-	"light+ice": {"script": "res://scripts/duel/pairs/prism.gd", "tuning": "lab.prism",
-		"forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"]},
-	"ice+light": {"script": "res://scripts/duel/pairs/snowblind.gd", "tuning": "lab.snowblind",
-		"forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"]},
-	"metal+fire": {"script": "res://scripts/duel/pairs/brand.gd", "tuning": "lab.brand",
-		"forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"]},
-	"sound+ice": {"script": "res://scripts/duel/pairs/splinter.gd", "tuning": "lab.splinter",
-		"forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"]},
-	"fire+nature": {"script": "res://scripts/duel/pairs/wildfire.gd", "tuning": "lab.wildfire",
-		"forms": ["bolt", "wall", "nova", "rune", "raise"]},
-}
+const FILE := "res://data/pairs.json"
+static var _table := {}
 
 signal said(cast: Node, event: String)
 var court: Courtyard
@@ -41,29 +24,36 @@ var _spread_in := 0.0
 var _waits := false
 
 
+## Every pair that owns its spell: "first+second" -> {script, tuning, forms, bot}. One row of data and one script per pair.
+static func table() -> Dictionary:
+	if _table.is_empty():
+		_table = JSON.parse_string(FileAccess.get_file_as_string(FILE))
+		_table.erase("_about")
+	return _table
+
+
 ## Extra endings a chosen pair of symbols may be drawn with ([]: nothing of its own).
 static func forms_of(symbols: Array) -> Array:
 	if symbols.size() not in [1, 2]:
 		return []
 	var ids := symbols.map(func(sym): return GlyphBank.school_entry(sym).get("id", ""))
-	return (TABLE.get(ids[0] + "+" + (ids[1] if ids.size() == 2 else ""), {}).get("forms", []) as Array).duplicate()
+	return (table().get(ids[0] + "+" + (ids[1] if ids.size() == 2 else ""), {}).get("forms", []) as Array).duplicate()
 
 
 ## The pairs whose two schools these symbols hold: ["nature+fire", ...]. Only what a duel may draw counts (`forms` empty: any form).
 static func in_book(symbols: Array, forms := []) -> Array:
 	var ids := symbols.map(func(sym): return GlyphBank.school_entry(sym).get("id", ""))
-	return TABLE.keys().filter(func(key):
+	return table().keys().filter(func(key):
 		var two: PackedStringArray = key.split("+")
 		return two[0] in ids and (two[1] == "" or two[1] in ids) \
-			and (forms.is_empty() or (TABLE[key].forms as Array).any(func(f): return f in forms)))
+			and (forms.is_empty() or (table()[key].forms as Array).any(func(f): return f in forms)))
 
 
 static func attach(c: Courtyard) -> Node:
 	return _join(c, Rooms.of_match(c))
 
 
-## An ordinary offline duel, at the start of each round: only where a book holds a pair. The seven schools of the ordinary duel
-## hold none, so nothing of this is in that duel at all.
+## An ordinary offline duel, at the start of each round: only where a book holds a pair.
 static func attach_books(c: Courtyard, casters: Array) -> Node:
 	for cs: Variant in casters:
 		if is_instance_valid(cs) and not in_book(cs.symbols, cs.forms_allowed).is_empty():
@@ -117,7 +107,7 @@ func can_hit(f: Fighter) -> bool:
 ## The row of a cast these pairs own, or {}.
 func row_of(ev: CastEvent) -> Dictionary:
 	var s := ev.spec
-	var row: Dictionary = TABLE.get(s.subject + "+" + s.payload, {})
+	var row: Dictionary = table().get(s.subject + "+" + s.payload, {})
 	if row.is_empty() or s.form not in row.forms or s.backfire or s.quality != RecognitionResult.Quality.CLEAN \
 			or (s.polarity != RecognitionResult.Polarity.NORMAL and not room.any_way()) or s.power <= 0.0 or not is_finite(s.power) \
 			or ev.result == null or ev.result.echo or ev.has_meta(&"unique_pair") or not live() \
@@ -220,16 +210,23 @@ func _alive() -> Array:
 
 ## Counters arrive as real contacts: what touched, where. The pair decides what it does to its own matter.
 func _contact(p: SolidPieces.Piece, hit: Dictionary) -> void:
-	if p.has_meta(&"unique_pair") or p.ward_hit or not hit.get("first", false):
+	if p.ward_hit or not hit.get("first", false):
 		return
-	touch(p.school, p.kind, hit.at, 0.5 * p.mass_kg * p.vel.length_squared() if p.vel != Vector3.ZERO else float(hit.J) * 10.0, p.prev)
+	var own: Variant = p.get_meta(&"unique_pair", null)
+	if own != null and (not is_instance_valid(own) or not own.meets()):
+		return
+	touch(p.school, p.kind, hit.at, 0.5 * p.mass_kg * p.vel.length_squared() if p.vel != Vector3.ZERO else float(hit.J) * 10.0, p.prev, own)
 
 
-func touch(school: String, kind: String, at: Vector3, energy := 0.0, from := Vector3.INF) -> void:
+func touch(school: String, kind: String, at: Vector3, energy := 0.0, from := Vector3.INF, own: Node = null) -> void:
 	var r := float(Tuning.value("lab.pairs").touch_m)
 	for c in _alive():
+		if c == own:
+			continue
+		c.felt(school, at, r, energy, from)
 		match school:
-			"water", "ice": c.water(at, r)
+			"water": c.water(at, r)
+			"ice": c.cold(at, r)
 			"fire": c.flame(at, r)
 			"arcane": c.arcane(at, r)
 			"shadow": c.shade(at, r)
@@ -265,6 +262,11 @@ func throw_mps() -> float:
 ## Eyes. A bot that is blind sees nobody: it keeps what it remembers and guesses (SchoolBolt.perceived asks here).
 func blind(f: Fighter, secs: float) -> void:
 	f.set_meta(&"pair_blind", room.clock() + secs)
+
+
+## Matter in the air that hides what is behind it (a bot's eyes ask through BotEyes.visible).
+func obscures(a: Vector3, b: Vector3) -> bool:
+	return _alive().any(func(c): return c.obscures(a, b))
 
 
 func blinded(f: Fighter) -> bool:

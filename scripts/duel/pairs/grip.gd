@@ -112,6 +112,8 @@ func _process(_dt: float) -> void:
 func _coils() -> Array:
 	var out := []
 	var cols: Array = look.get("colors", [Color("5d4a26"), Color("6f5b30"), Color("6f9a35")])
+	if look.has("mound_m"):
+		return _mound(cols)
 	var w := float(look.get("width_m", 0.062))
 	var turns := float(look.get("turns", 2.3))
 	var grow := clampf(age / float(look.get("wrap_s", 0.16)), 0.0, 1.0)
@@ -141,6 +143,24 @@ func _coils() -> Array:
 				out.append(VoxelShape.cube(at, w * (1.0 - 0.35 * u), c, emit))
 	if int(look.get("claws", 0)) > 0:
 		_claws(out, grow, w, cols)
+	return out
+
+
+## Heavy wet matter that has closed over his boots and stands up round his shins, sucked in at every pull.
+func _mound(cols: Array) -> Array:
+	var out := []
+	for li in limbs.size():
+		var p: Variant = limbs[li]
+		if not is_instance_valid(p) or p.severed:
+			continue
+		var foot: Vector3 = p.global_transform * Vector3(0.0, -p.half_ext.y, 0.0)
+		var tall := float(look.mound_m) * clampf(age / 0.18, 0.0, 1.0)
+		for j in 5:
+			var u := j / 4.0
+			var r := lerpf(0.3, 0.13, sqrt(u)) + 0.02 * sin(age * 9.0 + j)
+			for i in 9 - j:
+				var a := TAU * i / (9 - j) + j * 0.5
+				out.append(VoxelShape.cube(foot + Vector3(cos(a) * r, tall * u, sin(a) * r), 0.14 - 0.05 * u, cols[(i * 3 + j + li) % cols.size()], 0.0, 1.0, 0.8))
 	return out
 
 

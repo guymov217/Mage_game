@@ -48,6 +48,7 @@ signal bow_pressed()                    ## either hand's button while holds["bow
 var wizard: Wizard
 var cam: MagisterCam
 var trial_tremor := 0.0
+var arm_load := 0.0               # 0..1: matter caked on the wand arm: pen and eye come round this much less for the same hand
 var trial_walk := 1.0
 var trial_guard := false
 var dominant_hand := Stroke.Hand.RIGHT
@@ -600,6 +601,7 @@ func unpress(h: int) -> void:
 ## The mouse moved `rel` px: the pen's motion while a stroke is drawn, else the camera turns (free aim, a charge waiting
 ## included). The bot's only pen path (pen_to stays internal).
 func look(rel: Vector2) -> void:
+	rel *= 1.0 - arm_load
 	if drawing:
 		pen_to(pen + rel)
 	elif cam != null:

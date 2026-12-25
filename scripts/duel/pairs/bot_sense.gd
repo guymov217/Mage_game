@@ -52,35 +52,44 @@ func attack(me: Dictionary, foe: Dictionary, symbols: Array, plain: Dictionary) 
 		"speed": float(rules.speed) * float(rank.speed_k), "delay": 0.0, "feint": false, "echo": false, "high": false, "arm": bool(pick.get("arm", false))}
 
 
-## Every pair whose moment this is: {pair, form, why}.
+## Every pair whose moment this is: {pair, form, why, arm}. The rows of data/pairs.json say when; the first that holds counts.
 func reasons(me: Dictionary, foe: Dictionary) -> Array:
+	var true_now := now(me, foe)
 	var out := []
+	var rows: Dictionary = home.table()
+	for id: String in rows:
+		for r: Dictionary in rows[id].bot:
+			if (r["when"] as Array).all(func(c): return true_now[c]):
+				var pick := r.duplicate()
+				pick["pair"] = id
+				out.append(pick)
+				break
+	return out
+
+
+## What a bot can tell about this moment, by the names data/pairs.json uses.
+func now(me: Dictionary, foe: Dictionary) -> Dictionary:
 	var at: Vector3 = foe.pos
 	var far := at.distance_to(me.pos)
-	var f := bot.wizard.f
+	var pace := (foe.vel as Vector3).slide(UP).length()
 	var here := home as Node
-	if Bones.worst_bone(f) != null:
-		out.append({"pair": "telekinesis+life", "form": "nova", "why": "own broken limb"})
-	elif foe.drawing and far <= float(cfg.near_m) and not foe.ward:
-		out.append({"pair": "telekinesis+life", "form": "bolt", "why": "his wand arm is out", "arm": true})
-	if not foe.airborne and (foe.vel as Vector3).slide(UP).length() <= float(cfg.still_mps):
-		out.append({"pair": "nature+fire", "form": "bolt", "why": "he stands"})
-	if foe.down or _wood(at):
-		out.append({"pair": "fire+nature", "form": "bolt", "why": "he is down" if foe.down else "wood beside him"})
-	var mid: Vector3 = here.hazard(at.lerp(me.pos, 0.35))
-	if mid.is_finite() and not foe.ward:
-		out.append({"pair": "life+telekinesis", "form": "bolt", "why": "a zone between them"})
-	if far >= float(cfg.far_m) and not foe.ward:
-		out.append({"pair": "light+ice", "form": "bolt", "why": "far and in the clear"})
-	var ice := Ice.mirrors(here, at, float(cfg.ice_m), 9).size()
-	if ice >= int(cfg.ice_n):
-		out.append({"pair": "ice+light", "form": "bolt", "why": "ice round him"})
-	if foe.drawing and not foe.ward:
-		out.append({"pair": "metal+fire", "form": "bolt", "why": "he draws", "arm": true})
 	var other: Wizard = bot.court.wizards[foe.slot] if foe.has("slot") else null
-	if ice >= int(cfg.ice_n) or here.soaked(at.slide(UP)) or (other != null and ClothLayer.soak_k(other.f) >= float(cfg.wet_k)):
-		out.append({"pair": "sound+ice", "form": "bolt", "why": "wet or frozen"})
-	return out
+	var ice := Ice.mirrors(here, at, float(cfg.ice_m), 9).size() >= int(cfg.ice_n)
+	var floor_ := not bool(foe.airborne)
+	return {"own_break": Bones.worst_bone(bot.wizard.f) != null, "he_draws": foe.drawing, "no_ward": not foe.ward, "ward": foe.ward,
+		"near": far <= float(cfg.near_m), "far": far >= float(cfg.far_m), "close": far <= float(cfg.close_m),
+		"on_floor": floor_, "still": pace <= float(cfg.still_mps), "runs": floor_ and pace >= float(cfg.runs_mps), "down": foe.down,
+		"wood": _wood(at), "ice": ice, "cornered": floor_ and _cornered(at, me.pos),
+		"wet": here.soaked(at.slide(UP)) or (other != null and ClothLayer.soak_k(other.f) >= float(cfg.wet_k)),
+		"zone_between": (here.hazard(at.lerp(me.pos, 0.35)) as Vector3).is_finite(),
+		"own_low": float(me.mana) <= float(cfg.low_mana)}
+
+
+## A wall close behind him, seen from where the bot stands.
+func _cornered(at: Vector3, from: Vector3) -> bool:
+	var way := (at - from).slide(UP).normalized()
+	var space := home.court.get_world_3d().direct_space_state as PhysicsDirectSpaceState3D
+	return not space.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + way * float(cfg.corner_m), VoxelPart.LAYER_WORLD)).is_empty()
 
 
 func _wood(at: Vector3) -> bool:

@@ -85,7 +85,7 @@ func can_dash() -> bool:
 	if charges <= 0 or dashing() or wizard == null or not is_instance_valid(wizard):
 		return false
 	var f := wizard.f
-	if f == null or not is_instance_valid(f) or not f.alive or f.state != "stand" or wizard.airborne():
+	if f == null or not is_instance_valid(f) or not f.alive or f.state != "stand" or wizard.airborne() or f.has_meta(&"caked_leg"):
 		return false
 	return not RuneTrap.takes(f).has("dodge")
 
