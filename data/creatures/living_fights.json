@@ -31,7 +31,7 @@
 },
 "mirror_shard": {
 	"value": {
-		"first_s": 1.6, "again_s": 0.9, "alone_s": 1.4, "lights": 2, "between_s": 0.9, "round_rps": 0.09, "round_m": 4.6, "round_edge_m": 7.0, "round_mps": 4.5, "spent_s": 3.4, "skin_frost_s": 6.0, "frost_s": 8.0, "fly_mps": 5.0, "sag_m": 0.35,
+		"first_s": 1.6, "again_s": 0.9, "alone_s": 1.4, "lights": 3, "between_s": 0.9, "round_rps": 0.09, "round_m": 4.6, "round_edge_m": 7.0, "round_mps": 4.5, "spent_s": 3.4, "skin_frost_s": 6.0, "frost_s": 8.0, "fly_mps": 5.0, "sag_m": 0.35,
 		"mid_m": 3.0, "post_m": 5.2, "post_mps": 8.0, "ray_high_m": 1.15, "whirl_rps": 2.2, "spin": 0.95, "spin_more": 0.16, "frost_k": 0.45, "frost_left_s": 1.1,
 		"blocks": 3, "block_m": 3.7, "block_size": [1.0,1.7,0.35], "leg_s": 0.3, "leg_far_m": 13.0,
 		"ray": {"name": "mirror_ray", "shape": "arm", "look": "glass", "tell": 1.25, "active": 4.2, "r0": 0.3, "half": 0.3, "J": 20.0, "push": "spin", "school": "light", "low": true, "hits": 0, "every": 1.2, "sound": "spell.ice.cast"},
@@ -41,7 +41,7 @@
 },
 "mana_leech": {
 	"value": {
-		"tides": ["half","island","strip"], "brood": [4,4,5], "tell_s": 1.9, "every_s": 1.9, "most": 3,
+		"tides": ["half","island","strip"], "brood": [5,5,5], "tell_s": 1.9, "every_s": 1.9, "most": 3,
 		"hall_m": 9.0, "island_m": 2.3, "island_off_m": 3.0, "strip_m": 1.5, "strip_off_m": 3.2, "swim_mps": 3.6, "swim_m": 0.7, "spring_m": 2.6, "shock_J": 9.0,
 		"pool": {"name": "ink_tide", "look": "flood", "tell": 1.9, "active": 0.3, "stay": 9999.0, "every": 1.8, "hits": 0, "J": 8.5, "push": "up", "school": "water", "slow": 0.45, "sound": "spell.water.cast"}
 	},
@@ -50,14 +50,14 @@
 "glyph_moth": {
 	"value": {
 		"cocoons": [[6.5,-5.5],[7.0,5.0],[-1.0,7.4],[0.5,-7.4],[-6.8,-6.2],[-6.8,6.4],[7.4,-0.4],[-3.8,-7.6],[3.6,7.6]], "hang_m": 2.5, "thin": 2, "hatch": [1,1,2], "hatch_s": 1.8,
-		"first_s": 0.3, "between_s": 0.1, "rest_s": 2.3, "fleck_s": 0.3, "shook_s": 0.8, "figure_m": 4.4, "out_mps": 8.5, "out_high_m": 2.1, "write_mps": 9.5, "write_high_m": 0.75, "rest_high_m": 1.35,
-		"line": {"name": "moth_line", "shape": "lane", "look": "dust", "tell": 1.25, "active": 0.25, "r0": 0.0, "half": 0.42, "J": 20.0, "push": "along", "school": "air", "sound": "world.robe_move"}
+		"first_s": 0.3, "between_s": 0.1, "rest_s": 2.3, "fleck_s": 0.3, "shook_s": 0.8, "figure_m": 4.4, "out_mps": 8.5, "out_high_m": 2.1, "write_mps": 12.0, "write_high_m": 0.75, "rest_high_m": 1.35,
+		"line": {"name": "moth_line", "shape": "lane", "look": "dust", "tell": 1.0, "active": 0.25, "r0": 0.0, "half": 0.42, "J": 24.0, "push": "along", "school": "air", "sound": "world.robe_move"}
 	},
 	"doc": "shook_s: so long after its dust burnt the same fire does not take the moth. fleck_s: how often a fleck falls from one in its dust. cocoons: where in the hall they hang (x, z), hang_m high; so many hatch each time (the last number is the last time), hatch_s after the flock is down to `thin`. first_s, between_s: when the flock writes; figure_m: from the figure's middle to its corners; out_mps, write_mps: how fast they fly to the corners and down the lines; rest_s: how long they rest, wings open, rest_high_m over the floor."
 },
 "wandering_echo": {
 	"value": {
-		"walks": [{"for_s": 5.0, "pace": 1.0, "behind": [2.6]}, {"for_s": 6.0, "pace": 1.0, "behind": [2.4,4.6]}, {"for_s": 6.5, "pace": 1.35, "behind": [3.4,5.6]}],
+		"walks": [{"for_s": 5.8, "pace": 1.0, "behind": [2.6]}, {"for_s": 7.0, "pace": 1.0, "behind": [2.4,4.6]}, {"for_s": 7.5, "pace": 1.35, "behind": [3.4,5.6]}],
 		"wind_s": 0.9, "step_s": 0.1, "step_m": 0.12, "still_s": 0.6, "least_s": 0.7, "print_m": 0.85, "again_s": 1.3, "low_m": 0.75, "run_mps": 7.0, "unroll_s": 0.8, "shakes": 2, "shake_s": 1.1,
 		"footprint": {"name": "echo_step", "shape": "disc", "look": "shade", "tell": 0.75, "active": 0.25, "r1": 0.95, "J": 10.0, "push": "up", "school": "sound", "sound": "world.robe_move"}
 	},
