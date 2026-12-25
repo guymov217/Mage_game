@@ -146,6 +146,8 @@ func launch(ev: CastEvent) -> bool:
 	c.rng = VfxSeed.rng(serial, "pair", room.seed_of())
 	ev.set_meta(&"unique_pair", serial)
 	add_child(c)
+	if s.form == "bolt":
+		ev.aim_dir = room.bends(ev.tip, ev.aim_dir)
 	casts = casts.filter(func(x): return is_instance_valid(x) and not x.is_queued_for_deletion())
 	casts.append(c)
 	last = c

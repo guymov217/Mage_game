@@ -4,6 +4,10 @@ Guy, 25 December 2026: build all of them. There are 756 ordered pairs of two dif
 designed idea in `data/interactions.json` (`matrix`). "Built" means a mechanic of its own that passes the bar in `docs/tech/unique_pairs.md` (written on
 the branch `game/unique-spells-2026-12-24`). A pair that is not built can still be cast: it has a name and does what the physics of its two schools does.
 
+Every pair is meant at the full level: its own matter, motion, effect on the body and look, in all eight forms. Guy asked on 25 December whether all of them
+can be; the lead said yes, at the cost of time. There is no lighter level unless he says otherwise. What cannot be made different is written down openly
+(see "Pairs that will not come apart"), never filled up.
+
 ## Order
 
 | Step | What | Pairs |
@@ -28,11 +32,36 @@ Counted from the data on 25 December. The older 24 also need their other forms: 
 5. **A batch is merged when its suites and the full gate pass**, then its branch is deleted.
 6. **Balance before the next wave**: bots fight with and against the new pairs (`duel_bot_batch`). A pair that decides a fight alone is corrected first.
 
+7. **Measure.** After each batch its time per pair goes in the table below. What makes the next batch faster is shared: blocks, one test harness, one film script.
+
+| Batch | Pairs | Time per pair | Remarks |
+| --- | --- | --- | --- |
+| A | 6 | about 35 minutes (the lead's measure) | includes the shared forms, floor, steam and lodged blocks, the common matrix of forms and the film script |
+
+## The test that they differ
+
+A promise is not enough. After the 42 pairs of wave 1, and again after every wave, a critic who built none of them sees short films **without names** and says
+which pair each one is and what is special about it.
+
+- `tools/pair_reel.py --blind --shuffle <seed> --out blind.mp4 --work DIR <pairs>`: every pair in the same yard, at the same distance, for the same length, a Bolt and
+  its Wall. No caption, no drawing, only a number. The key goes to `DIR/key.txt` and is not shown to the critic.
+- The critic gets the list of names and the one-line ideas, not the order. For each film: the pair, what is special, and how sure.
+- A pair passes when it is named, or when only its mirror is named and the special thing is described rightly. A pair that is taken for another, or of which nothing special is
+  said, goes back to work. The score of each wave is written here.
+- **The hard cases** go in every round, side by side, because nature makes them alike: water + ice with ice + water; ice + air with air + ice; steam with spindrift (fire + water,
+  water + fire, air + water, water + air); fire + ice with ice + fire (both end as hot water); air + fire with fire + air; air + earth with air + blades; earth + blades with earth + air;
+  blades + ice with ice + blades; and the two of each mirrored pair of batch A.
+- What a film cannot show (a slow pen, a planted foot) is measured by the pair's own suite.
+
+### Pairs that will not come apart
+
+None so far. Whoever finds two that cannot be made to differ in a way one sees or feels names them here.
+
 ## Wave 1, in batches
 
-### A. Heat, water and earth on the floor
+### A. Heat, water and earth on the floor (built, `game/pairs-wave1a-2026-12-25`)
 
-Blocks: zone, steam.
+Blocks: zone, steam, stuck on.
 
 | Pair | Name | The one thing |
 | --- | --- | --- |

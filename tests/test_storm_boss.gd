@@ -246,7 +246,12 @@ func test_inhale_preserves_charge_and_bends_bolt() -> void:
 		await get_tree().physics_frame
 		if not d.projectiles._shots.is_empty():
 			break
-	if t.check(not d.projectiles._shots.is_empty(),"player launch"):
+	# (steam owns its Bolt now, scripts/duel/pairs: its ball leaves the wand as bent as a common shot)
+	var home := d.yard.get_node_or_null("UniquePairs")
+	if home != null and is_instance_valid(home.last):
+		var way: Vector3 = home.last.ev.aim_dir
+		t.check(way.slide(Vector3.UP).angle_to(bent.slide(Vector3.UP)) < 0.03, "the pair's Bolt bends at release (actual %s, expected %s)" % [way, bent])
+	elif t.check(not d.projectiles._shots.is_empty(),"player launch"):
 		var shot: Dictionary = d.projectiles._shots.back()
 		# Momentum and arc lift are added after the bend. Compare the
 		# horizontal heading, independent of the wizard's stance.

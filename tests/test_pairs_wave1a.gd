@@ -1,100 +1,21 @@
-extends "res://tests/pair_duel_kit.gd"
+extends "res://tests/pair_wave_kit.gd"
 ## Steam, magma and mud, both ways round (docs/tech/pairs_plan.md, wave 1 batch A), drawn in the ordinary duel of seven schools.
-
-var ONLY := OS.get_environment("ONLY")          # (one pair of the matrix, by hand)
-
-
-func plain(o := {}) -> DuelMatch:
-	var opts := {"book": []}
-	opts.merge(o, true)
-	return await duel(opts)
+const BATCH := ["steam_cloud", "steam_vents", "magma_pool", "magma_rock", "mud_pool", "mud_cast"]
 
 
 func test_every_form_reaches_him() -> void:
-	for id: String in WAVE if ONLY == "" else [ONLY]:
-		for form: String in Pairs.forms_of(BOOK[id]):
-			await _form(id, form)
+	await forms_on_a_man(BATCH)
 
 
-func _form(id: String, form: String) -> void:
-	var story: bool = form in ["raise", "imbue"]
-	var m: DuelMatch = await lab_match(BOOK[id]) if story else await plain()
-	await lane(m, 2.6 if form in ["burst", "nova"] else 5.0)
-	var f := m.wizard(1).f
-	var me := m.wizard(0).f
-	var foot := f.torso.global_position
-	foot.y = 0.0
-	var whole := _voxels(f)
-	var spot := foot if form in ["rune", "raise"] else (foot - Vector3(1.0, 0, 0) if form == "wall" else f.torso.global_position)
-	if form == "rune":
-		f.teleport(foot + Vector3(0, 0, -2.4), true)
-	if form == "raise":
-		spot = foot - Vector3(1.6, 0, 0.8)
-	var c := await cast_pair(m, BOOK[id], form, spot, 0.16 if form == "imbue" else 0.23)
-	if t.check(c != null and c.spec.form == form, "%s %s is a live cast" % [id, form]):
-		var told: Dictionary = c.told
-		var J: float = c.budget
-		if form == "rune":
-			await Kit.steps(self, HZ)
-			t.check(c.struck.is_empty(), "%s: the trap waits" % id)
-			f.teleport(foot, true)
-		if form == "imbue":
-			await Kit.steps(self, 30)
-			var h := HitEvent.new()
-			h.caster_id = 1
-			h.school = "earth"
-			h.kind = "blunt"
-			h.velocity = Vector3(-9, 0, 0)
-			h.mass_kg = 1.0
-			HitQueue.current.push(h, me, me.torso, 9.0, me.torso.global_position + Vector3(0.1, 0, 0), 77, Vector3(-1, 0, 0))
-		if form == "raise" and id == "mud_pool":
-			await Kit.steps(self, HZ)
-			f.teleport(spot + Vector3(1.0, 0, 0), true)       # (he comes near the heap)
-		if form == "wall":
-			await Kit.steps(self, HZ / 2)
-			f.teleport(spot + Vector3(0.25, 0, 0), true)
-		var fast := 0.0
-		var most := 0
-		var torn := {}
-		m.court.hits.landed.connect(func(_h: HitEvent, who: Fighter, _p: VoxelPart, res: Dictionary) -> void:
-			if who == f:
-				for op: String in (res.get("cloth", {}) as Dictionary).get("ops", []):
-					torn[op] = true)
-		var t0 := Time.get_ticks_usec()
-		var n := 0
-		for i in roundi((4.5 if form == "raise" else 2.5) * HZ):
-			await get_tree().physics_frame
-			n += 1
-			if not f.alive:
-				break
-			fast = maxf(fast, f.torso.linear_velocity.length())
-			most = maxi(most, whole - _voxels(f))
-		if form == "beam":
-			m.court.caster.unpress(m.court.caster.wand_hand())
-		var spent: float = c._given.get(f.get_instance_id(), 0.0) if is_instance_valid(c) else -1.0
-		print("WAVE %-12s %-6s  %.1f of %.0f N s, %.1f m/s, voxels %d, robe %s, blood %.0f, %.2f ms/step, %s" % [id, form, spent, J, fast, most, torn.keys(), f.blood, (Time.get_ticks_usec() - t0) / 1000.0 / n, told.keys()])
-		t.check(f.alive, "%s %s: he lives" % [id, form])
-		if form != "imbue":
-			t.check(fast > 0.7, "%s %s moves him: %.1f m/s" % [id, form, fast])
-			# (a light blow on a whole robe is the robe's to take: then it is the robe that must show it)
-			t.check(most > 0 or not torn.is_empty(), "%s %s takes matter: %d voxels, robe %s" % [id, form, most, torn.keys()])
-		else:
-			t.check(told.keys().any(func(k): return k in ["burst_coat", "blew", "shed"]), "%s: the coat answers the blow" % id)
-	await Kit.close(self, m)
+func test_every_form_on_a_beast() -> void:
+	await forms_on_a_beast(BATCH)
+
+
+func test_the_rival_has_them_too() -> void:
+	await from_the_other_seat(BATCH)
 
 
 # ------------------------------------------------------------------------------------------------ what each of them does of its own
-
-## The rival's plain stone at `at`, through the same flight and contact as a drawn Bolt.
-func stone_at(m: DuelMatch, at: Vector3, school := "earth") -> SolidPieces.Piece:
-	var from := m.wizard(1).f.torso.global_position + (at - m.wizard(1).f.torso.global_position).slide(UP).normalized() * 0.7
-	return SpellPhysics.bolt({"cast": 991, "school": school, "from": from, "to": at, "size": "medium", "charge": 1.0,
-		"caster": m.wizard(1).f, "draw": false, "speed": 14.0, "J": 24.0})
-
-
-func foot_of(f: Fighter) -> Vector3:
-	return Vector3(f.torso.global_position.x, 0.0, f.torso.global_position.z)
-
 
 func test_a_cloud_hides_and_wind_and_frost_take_it() -> void:
 	for how: String in ["air", "ice"]:
@@ -253,17 +174,4 @@ func test_a_clod_weighs_on_the_limb_that_wears_it() -> void:
 				h.mass_kg = 1.0
 				HitQueue.current.push(h, f, arm, 9.0, arm.global_position, 78, Vector3(1, 0, 0))
 				t.check(await until(20, func(): return told.has("broke_off")), "and the next blow breaks it off him")
-		await Kit.close(self, m)
-
-
-func test_the_rival_has_them_too() -> void:
-	for id: String in WAVE:
-		var m := await plain({"book": wide()})
-		await lane(m, 6.0)
-		var me := m.wizard(0).f
-		var c := await rival_casts(m, BOOK[id])
-		if t.check(c != null, "%s from the other seat" % id):
-			var told: Dictionary = c.told
-			t.check(await until(2 * HZ, func(): return told.has("paid_off")), "%s reaches me: %s" % [id, told.keys()])
-			t.check(me.alive, "and I live")
 		await Kit.close(self, m)

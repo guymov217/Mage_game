@@ -66,7 +66,7 @@ func pair_stroke(m: DuelMatch, symbols: Array, ending: String, size := 0.23) -> 
 	var how := {"symbols": symbols, "ending": ending, "noise": 0.0, "size": minf(size, 0.2) if ending == "imbue" else size, "speed": 1.2, "comma_s": 0.55,
 		"events": true, "hz": HZ, "screen": get_viewport().get_visible_rect().size}
 	if ending != "imbue":
-		return pen.draw(how)
+		return practised(m.casters[0], symbols, ending, how, pen)
 	# The hook toward one's own body is the hardest ending to draw: this hand, like a player's, has several tries at it.
 	var cam: Camera3D = m.inputs[0].cam
 	var st: Stroke
@@ -82,6 +82,25 @@ func pair_stroke(m: DuelMatch, symbols: Array, ending: String, size := 0.23) -> 
 		if read.ending == "imbue" and read.glyphs.map(func(g): return g.symbol) == symbols:
 			if hand > 0:
 				print("imbue read on try ", hand + 1, " ", symbols)
+			break
+	return st
+
+
+## The first of a dozen hands whose sheet the game reads as meant: a drawing that is misread is tried again, as a player would.
+static func practised(c: Caster, symbols: Array, ending: String, how: Dictionary, pen: StrokeSynth) -> Stroke:
+	var st: Stroke
+	for hand in 12:
+		if hand > 0:
+			var next := StrokeSynth.new(12 + hand)
+			if pen is Guide.GuidePen:
+				next = Guide.GuidePen.new(12 + hand)
+				next.direction = pen.direction
+			pen = next
+		st = pen.draw(how)
+		var read: RecognitionResult = c.recognizer.recognize(st, c.read_opts())
+		if read.ending == ending and read.glyphs.map(func(g): return g.symbol) == symbols:
+			if hand > 0:
+				print("read on try ", hand + 1, " ", symbols, " ", ending)
 			break
 	return st
 
