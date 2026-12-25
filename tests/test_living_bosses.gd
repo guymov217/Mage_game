@@ -40,9 +40,10 @@ func test_data() -> void:
 		t.check(Ground.cfg("death").has(id) and Ground.cfg("life").has(id),"%s has a life and a death of its own" % id)
 		for phase: Array in row.score:
 			for name_: String in phase:
-				if not t.check(row.has(name_),"%s: %s is a blow" % [id,name_]):
+				var own: Dictionary = row.get("acts",{})   # (blows that belong to one part of the fight)
+				if not t.check(row.has(name_) or own.has(name_),"%s: %s is a blow" % [id,name_]):
 					continue
-				var h: Dictionary = row[name_]
+				var h: Dictionary = row.get(name_,own.get(name_))
 				t.check(float(h.tell) >= float(rules.tell_floor_s),"%s.%s is told in time" % [id,name_])
 				if float(h.get("lock",0.0)) > 0.0:
 					var out := float(h.half if h.shape == "lane" else h.r1)+float(rules.body_m)
@@ -192,6 +193,7 @@ func test_moth_mother() -> void:
 	m.beat_at = a.age+99.0
 	await _steps(0.2)
 	t.eq(m.screens.size(),int(Ground.cfg("moth_mother").screens[0]),"her moths have spun their screens")
+	m.act = Mother.Acts.FLAME
 	m.stage = 0
 	m.guard_until = 0.0
 	Mother._douse(a,false,a.pos())
@@ -202,7 +204,9 @@ func test_moth_mother() -> void:
 	t.check(g.sheltered(h,Mother.shade_spot(a,h,screen)),"there is shade behind a screen")
 	var lit := Ground._flat(a.pos())+Ground._flat(screen.global_position-a.pos()).rotated(Vector3.UP,0.0)*0.5
 	t.check(not g.sheltered(h,lit),"and none before it")
+	m.act = Mother.Acts.GLASS
 	Mother._spent(a,h)
+	m.act = Mother.Acts.FLAME
 	t.check(m.gutter_until-a.age <= float(Ground.cfg("moth_mother").caught_s)+0.01,"caught in the open, he sees the flame only dip")
 	Mother._douse(a,false,a.pos())
 	t.eq(m.stage,1,"after the glare the water goes in")

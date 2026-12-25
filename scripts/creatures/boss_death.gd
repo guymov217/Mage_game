@@ -26,6 +26,14 @@ static func has(c: Creature) -> bool:
 	return c.boss and Ground.cfg("death").has(c.cid)
 
 
+## What falls off it keeps its own colour, however it was struck (living_bosses.json death.<id>.tone: a colour, and how much).
+static func tone(c: Creature, tint: Color) -> Color:
+	if not has(c):
+		return tint
+	var own: Array = Ground.cfg("death")[c.cid].get("tone",[])
+	return tint if own.is_empty() else tint.lerp(Color(own[0]),float(own[1]))
+
+
 ## The cells one blow took, cut into lumps no wider than blow_piece_m; the biggest blow_pieces of them, the rest is dust.
 static func lumps(voxels: Array) -> Array:
 	var rules: Dictionary = Ground.cfg("rules")

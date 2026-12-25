@@ -31,6 +31,8 @@ static func ready(a: Creature) -> bool:
 	if Ground.fallen(d):
 		m.beat_at = maxf(float(m.beat_at),a.age+float(Ground.cfg("rules").rise_s))
 		return false
+	if d.wizard.f.torso.linear_velocity.slide(Vector3.UP).length() > float(Ground.cfg("rules").flung_mps):
+		return false   # (a blow or his own dash still carries him: what is judged by his place waits until he has one)
 	return a.age >= float(m.beat_at) and a.telegraph <= 0.0 and not (d.challenge and d.challenge.phase in ["tell","fire"])
 
 
@@ -102,10 +104,9 @@ static func strike(a: Creature, row: Dictionary, base := Vector3.INF) -> float:
 			"half":
 				# The half of the hall he stands in (across the boss's own line). The farther in he is, the longer it tells.
 				var side := 1.0 if him.z >= foot.z else -1.0
-				var rules: Dictionary = Ground.cfg("rules")
 				where.dir = Vector3.RIGHT
 				where.at = Vector3(-float(row.r1)*0.5,0.0,foot.z+side*(float(row.half)-0.35))
-				where.wait = maxf(0.0,(absf(him.z-foot.z)+0.6)/(float(rules.walk_mps)*0.8)+float(rules.react_s)+0.2-float(row.tell))
+				where.wait = maxf(0.0,Ground.walk_s(a.director,absf(him.z-foot.z)+0.6)+0.2-float(row.tell))
 			"walk":
 				where.at = him+to*float(row.gap_m)*(i-1)
 				where.wait = float(row.gap_s)*i

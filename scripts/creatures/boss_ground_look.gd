@@ -52,6 +52,12 @@ static func make(host: Node3D, h: Dictionary) -> VoxelShape:
 	return v
 
 
+static func recast(host: Node3D, h: Dictionary) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([h.id,h.look])
+	h.grains = _rays(host,h,rng)
+
+
 ## A glare lies on the floor in rays from its lamp, and every ray ends at the first thing that stands in it: the dark behind
 ## a screen is the safe place, and is seen as it is.
 static func _rays(host: Node3D, h: Dictionary, rng: RandomNumberGenerator) -> Array:

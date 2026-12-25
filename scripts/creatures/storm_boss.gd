@@ -164,9 +164,8 @@ static func _open_eye(a: Creature) -> void:
 	Ground.of(a).cancel()
 	a.memory.eye = Ground._flat(a.pos())
 	# The farther he stands from the calm, the longer the hail holds off: a walk reaches it.
-	var rules: Dictionary = Ground.cfg("rules")
 	var gap: float = maxf(0.0,Ground._flat(a.director.player()).distance_to(a.memory.eye)-float(row.r0)*0.6)
-	var wait: float = maxf(0.0,gap/(float(rules.walk_mps)*0.8)+float(rules.react_s)+0.3-float(row.tell))
+	var wait: float = maxf(0.0,Ground.walk_s(a.director,gap)+0.3-float(row.tell))
 	var h: Dictionary = Ground.of(a).open(row,{"at":a.memory.eye,"cue":"weakness","wait":minf(wait,float(Ground.cfg("devouring_cloud").eye_wait_s))})
 	Life.of(a).now("eye",float(h.tell))
 

@@ -3,7 +3,9 @@ extends RefCounted
 ## a player sees, a third of a second late: the shapes on the floor and where the boss hides its weak place. It knows nothing
 ## of what comes next. Real key events only (campaign_hand._move, Shift).
 const Ground := preload("res://scripts/creatures/boss_ground.gd")
-var react := 0.3           # (the learner is slower: living_bosses.gd)
+var react := 0.3
+var late := []             # the learner: how late he sees an attack the first times he meets it (living_bosses.gd)
+var _met := {}
 var sure := 1.0            # how often he thinks of the dash in time
 var dice := RandomNumberGenerator.new()
 const REACT := 0.3          # how long after a danger opens before he acts on it
@@ -37,6 +39,12 @@ func begin(h, director: CreatureDirector, moving: bool) -> void:
 	_tick = _step
 	h.get_tree().physics_frame.connect(_tick)
 	Ground.of(boss).opened.connect(_judge)
+	_met = {}
+	Ground.of(boss).opened.connect(func(h: Dictionary) -> void:
+		var met: Dictionary = _met.get_or_add(h.name,{"n":0,"at":-INF})
+		if d.clock-float(met.at) > 1.0:
+			met.n += 1   # (one volley is one meeting)
+		met.at = d.clock)
 
 
 func end() -> void:
@@ -46,6 +54,67 @@ func end() -> void:
 
 
 func busy() -> bool:
+	return false
+
+
+func _late(name_: String) -> float:
+	return react if late.is_empty() else float(late[clampi(int(_met.get(name_,{"n":1}).n)-1,0,late.size()-1)])
+
+
+## The first place on the way to `to` when something solid stands between.
+func _round(to: Vector3) -> Vector3:
+	var from := Ground._flat(d.player())
+	if not to.is_finite() or from.distance_to(to) < 0.4 or _open_way(from,to):
+		return to
+	var best := to
+	var least := INF
+	for i in 24:
+		for far: float in [1.2,2.2,3.4]:
+			var at := from+Vector3.FORWARD.rotated(Vector3.UP,TAU*i/24.0)*far
+			var way := far+at.distance_to(to)
+			if way < least and maxf(absf(at.x),absf(at.z)) < EDGE+1.5 and _open_way(from,at) and _open_way(at,to):
+				least = way
+				best = at
+	return best
+
+
+func _open_way(from: Vector3, to: Vector3) -> bool:
+	var side := from.direction_to(to).cross(Vector3.UP)*0.28
+	return d.projectiles._ray(from+side+Vector3.UP*0.6,to+side+Vector3.UP*0.6).is_empty() and d.projectiles._ray(from-side+Vector3.UP*0.6,to-side+Vector3.UP*0.6).is_empty()
+
+
+## A lump of himself lies on the floor: he fetches it when nothing better calls him.
+func _errand(there: Vector3) -> Vector3:
+	var lost = d.get_node_or_null("BossLumps")
+	if lost == null or _urgent():
+		return there
+	var best := INF
+	for lump: Dictionary in lost.list:
+		var gap: float = (lump.at as Vector3).distance_to(Ground._flat(d.player()))
+		if lump.phase == "lie" and gap < best and gap < (9.0-float(lump.age))*2.0:
+			best = gap
+			there = lump.at
+	return there
+
+
+## Whether this moment asks for the place the boss's own rule names, and nothing else.
+func _urgent() -> bool:
+	var m := boss.memory
+	if d.yard.caster.charged() or d.drawing():
+		return true
+	match boss.cid:
+		"moth_mother":
+			return not (m.orbit as Dictionary).is_empty() or d.Boss.Mother.low(boss) or not Ground.of(boss).find("lamp_glare").is_empty()
+		"mirror_double":
+			return d.Boss.Prism.stuck(boss)
+		"ink_whale":
+			return d.Boss.Whale.dazed(boss)
+		"devouring_cloud":
+			return not Ground.of(boss).find("hail_wall").is_empty()
+		"forgotten_lecturer":
+			return m.move == "lesson"
+		"open_tome":
+			return not Ground.of(boss).find("page_turn").is_empty() or d.Boss.Atlas.ribbon_out(boss)
 	return false
 
 
@@ -90,17 +159,19 @@ func _judge(h: Dictionary) -> void:
 func _step() -> void:
 	if not on or not is_instance_valid(d) or d.finished or host.stopped or not is_instance_valid(boss) or not boss.alive:
 		return
-	post = _post()
+	post = _round(_errand(_post()))
 	var p := d.player()
 	var g = Ground.of(boss)
 	var seen := []
 	for h: Dictionary in g.list:
-		if h.phase in ["tell","live"] and d.clock-float(h.born) > react and (float(h.J) > 0.0 or float(h.slow) > 0.0):
+		if h.phase in ["tell","live"] and d.clock-float(h.born) > _late(h.name) and (float(h.J) > 0.0 or float(h.slow) > 0.0):
 			if h.name == "whale_hunt" and boss.memory.pools.size() == 1 and Ground.eta(h) > float(h.lock)-0.05:
 				continue   # (he wants it under the lid: he waits for its aim to stop)
 			seen.append(h)
+	# (its cut is wide: he looks a stride farther for the way out of it)
+	var far := [0.35,0.8,1.4,2.2,3.1] if boss.cid == "mirror_double" else [0.35,0.8,1.4,2.2]
 	var here := 0.0
-	for k: float in [0.35,0.8,1.4,2.2]:
+	for k: float in far:
 		here += _cost(seen,p,k/2.1+0.15)
 	var want := post-p if post.is_finite() else Vector3.ZERO
 	want.y = 0.0
@@ -117,6 +188,7 @@ func _step() -> void:
 		if _keep != Vector3.ZERO and p.distance_to(_was) < 0.25 and d.wizard.f.state == "stand":
 			_blocked = _keep
 			_blocked_till = d.clock+1.2
+			host.hit_key(KEY_SPACE)   # (rubble round his shins: over it)
 		_was = p
 		_was_at = d.clock
 	var best := Vector3.ZERO
@@ -124,7 +196,7 @@ func _step() -> void:
 	for i in WAYS:
 		var way := Vector3.FORWARD.rotated(Vector3.UP,TAU*i/WAYS)
 		var c := 0.0
-		for k: float in [0.35,0.8,1.4,2.2]:
+		for k: float in far:
 			var at := p+way*k
 			c += _cost(seen,at,k/2.1+0.15)
 			c += 3.0*maxf(0.0,maxf(absf(at.x),absf(at.z))-maxf(EDGE,maxf(absf(p.x),absf(p.z))-k*0.5))
@@ -142,7 +214,9 @@ func _step() -> void:
 		if d.wizard.f.state == "down":
 			print("LIVING_DOWN can stand ",d.wizard.f.can_stand()," cord ",d.wizard.f.cord_legs," pelvis ",d.wizard.f.pelvis_f," conc ",snappedf(d.wizard.f.concussion,0.01)," L/R ",d.wizard.f.leg_func("L"),"/",d.wizard.f.leg_func("R")," legs ",d.wizard.f.parts.map(func(q): return "%s%d" % [q.name.left(8),roundi(q.hp)] if is_instance_valid(q) else "-"))
 		print("TRACE ",snappedf(d.clock,0.1)," p ",p.snappedf(0.1)," post ",post.snappedf(0.1)," best ",best.snappedf(0.1)," seen ",seen.size()," state ",d.wizard.f.state,
-			" stage ",boss.memory.get("stage")," mode ",boss.memory.get("mode")," move ",boss.memory.get("move")," tele ",snappedf(boss.telegraph,0.1)," doing ",boss.memory.life.doing()," mw ",d.wizard.move_world.length()," draw ",d.drawing()," mana ",roundi(d.caster.pool.mana)," t/h/b ",roundi(d.wizard.f.torso.hp),"/",roundi(d.wizard.f.head.hp),"/",roundi(d.wizard.f.blood)," bleed ",d.wizard.f.parts.filter(func(q): return is_instance_valid(q) and q.bleed+q.artery > 0.3).map(func(q): return "%s %.1f+%.1f" % [q.name,q.bleed,q.artery]))
+			" stage ",boss.memory.get("stage")," mode ",boss.memory.get("mode")," move ",boss.memory.get("move")," tele ",snappedf(boss.telegraph,0.1)," doing ",boss.memory.life.doing()," mw ",d.wizard.move_world.length()," draw ",d.drawing()," mana ",roundi(d.caster.pool.mana)," t/h/b ",roundi(d.wizard.f.torso.hp),"/",roundi(d.wizard.f.head.hp),"/",roundi(d.wizard.f.blood) ," legs ",snappedf(d.wizard.f.leg_func("L"),0.01),"/",snappedf(d.wizard.f.leg_func("R"),0.01)," pace ",snappedf(d.wizard.f.pace_now,0.01)," slow ",snappedf(d.wizard.f.slow_timer,0.1)," v ",snappedf(d.wizard.f.torso.linear_velocity.slide(Vector3.UP).length(),0.1)," bleed ",d.wizard.f.parts.filter(func(q): return is_instance_valid(q) and q.bleed+q.artery > 0.3).map(func(q): return "%s %.1f+%.1f" % [q.name,q.bleed,q.artery]))
+		if want.length() > 0.6 and d.wizard.f.torso.linear_velocity.length() < 0.2:
+			print("LIVING_STUCK best ",best," want ",want.snappedf(0.1)," feet ",[0.1,0.3,0.6,1.1].map(func(y): var q := Vector3(p.x,y,p.z); var r: Dictionary = d.projectiles._ray(q,q+want.normalized()*0.8); return r.collider.name if not r.is_empty() else "-"))
 	host.stride(Vector2(best.dot(cam.flat_right()),best.dot(cam.flat_forward())))
 	# A dash when a walk would not clear it, and not in the middle of a stroke unless it is that or the blow.
 	if best != Vector3.ZERO and d.clock-_dash_at > 0.8 and blow > 0.0 and blow < 0.14 and not d.drawing():
@@ -202,14 +276,14 @@ func _post() -> Vector3:
 				return Ground._flat(boss.memory.fold.safest_side())
 			var turn: Dictionary = Ground.of(boss).find("page_turn")
 			var at := Ground._flat(d.player())
-			if not turn.is_empty() and d.clock-float(turn.born) > react:
+			if not turn.is_empty() and d.clock-float(turn.born) > _late(turn.name):
 				return Vector3(at.x,0.0,-signf(turn.at.z)*1.6)
 			return Vector3(clampf(at.x,-4.5,-1.5),0.0,clampf(at.z,-2.4,2.4))
 		"ink_whale":
 			return _bait()
 		"moth_mother":
 			var glare: Dictionary = Ground.of(boss).find("lamp_glare")
-			if not glare.is_empty() and d.clock-float(glare.born) > react:
+			if not glare.is_empty() and d.clock-float(glare.born) > _late(glare.name):
 				var best := INF
 				var spot := Vector3.INF
 				for screen in boss.memory.screens:
@@ -220,8 +294,35 @@ func _post() -> Vector3:
 							best = gap
 							spot = at
 				return spot
+			if not (boss.memory.orbit as Dictionary).is_empty() and not boss.memory.screens.is_empty():
+				# He walks with the shadow, a little ahead of it.
+				var o: Dictionary = boss.memory.orbit
+				var mid: Vector3 = o.mid
+				var spot: Vector3 = d.Boss.Mother.shade_spot(boss,o.h,boss.memory.screens[0])
+				return mid+(spot-mid).rotated(Vector3.UP,float(o.spin)*0.25)
+			if d.Boss.Mother.Acts.act(boss) == 2:
+				var c := _candle()
+				if c != null and not _candle_seen(c):
+					var foot := Ground._flat(c.global_position)
+					var spot := foot*0.6
+					var gap := INF
+					for i in 16:
+						var at := foot+Vector3.FORWARD.rotated(Vector3.UP,TAU*i/16.0)*3.0
+						var away := at.distance_to(Ground._flat(d.player()))
+						if maxf(absf(at.x),absf(at.z)) < EDGE and away < gap and d.projectiles._ray(at+Vector3.UP*1.4,c.global_position+Vector3.UP*0.5).is_empty():
+							gap = away
+							spot = at
+					return spot
 			return _ring_post(6.0)
 		"mirror_double":
+			# While its glass stands he waits with his back to a pane and steps aside at the last moment.
+			var near: StaticBody3D = null
+			for pane: StaticBody3D in boss.memory.panes:
+				if is_instance_valid(pane) and (near == null or pane.global_position.distance_to(d.player()) < near.global_position.distance_to(d.player())):
+					near = pane
+			if near != null:
+				var out := Ground._flat(near.global_position-boss.pos()).normalized()
+				return Ground._flat(near.global_position)-out*1.8
 			return _ring_post(5.6)
 		"forgotten_lecturer":
 			var m := boss.memory
@@ -237,6 +338,35 @@ func _post() -> Vector3:
 
 
 ## So far from it, on his own side, drawn toward the middle of the hall when his back is to a wall.
+## The torn page nearest to him that he can see and that does not burn yet.
+func _leaf() -> Dictionary:
+	var out := {}
+	var best := INF
+	for leaf: Dictionary in boss.memory.leaves:
+		if float(leaf.lit) >= 0.0 or boss.age-float(leaf.born) < 0.5:
+			continue
+		var hit: Dictionary = d.projectiles.raycast(d.hand(),leaf.at+Vector3.UP*0.2)
+		var gap: float = leaf.at.distance_to(Ground._flat(d.player()))
+		if gap < best and (hit.is_empty() or hit.get("collider") == leaf.node):
+			best = gap
+			out = leaf
+	return out
+
+
+func _candle() -> Area3D:
+	var best: Area3D = null
+	for c: Area3D in d.Boss.Mother.Acts.lit(boss):
+		if best == null or c.global_position.distance_to(d.player()) < best.global_position.distance_to(d.player()):
+			best = c
+	return best
+
+
+func _candle_seen(c: Area3D) -> bool:
+	var to := c.global_position+Vector3.UP*0.1
+	var hit: Dictionary = d.projectiles.raycast(d.hand(),to)
+	return hit.is_empty() or hit.get("collider") == c
+
+
 func _ring_post(far: float) -> Vector3:
 	var c := Ground._flat(boss.pos())
 	var out := Ground._flat(d.player())-c
@@ -335,6 +465,8 @@ func _plan(_d: CreatureDirector) -> Dictionary:
 					return at
 				return {"school":"telekinesis","aim":tip,"delay":0.2,"size":0.25,"mana":56.0}
 			var part := "glass_pot" if m.stage == 1 else "heart"
+			if m.stage == 2 and not d.Boss.Green.Acts.crowned(boss) and boss.age < float(m.get("burnt_at",-INF))+0.6:
+				return {"wait":0.03}
 			var c0 := Vector3(m.crown.x,0,m.crown.z)
 			if absf((d.player()-c0).slide(Vector3.UP).signed_angle_to((boss.part_target("glass_pot")-c0).slide(Vector3.UP),Vector3.UP)) > 1.0:
 				return {"wait":0.03}
@@ -357,6 +489,16 @@ func _plan(_d: CreatureDirector) -> Dictionary:
 			return action
 		"open_tome":
 			var m := boss.memory
+			var Tome = d.Boss.Atlas.Acts
+			if m.stage == 0 and m.burn_until <= 0.0 and (Tome.act(boss) == Tome.PAGES or Tome.act(boss) == Tome.LAST and not d.Boss.Atlas.ribbon_out(boss) and m.leaves.size() > int(Tome.cfg().bare)) and not d.Boss.Atlas.folded(boss):
+				var leaf := _leaf()
+				if leaf.is_empty():
+					return {"wait":0.04}
+				return {"school":"fire","aim":func(): return leaf.node.global_position+Vector3.UP*0.2 if is_instance_valid(leaf.node) else Vector3.INF,"delay":0.05,"size":0.25,"mana":18.0}
+			if m.stage == 0 and Tome.act(boss) in [Tome.CLAP,Tome.CLOSING] and not d.Boss.Atlas.folded(boss):
+				if Tome.clapping(boss) and float(m.clap.age) > _late("board_clap")*0.5:
+					return {"school":"earth","aim":func(): return boss.pos() if is_instance_valid(boss) and Tome.clapping(boss) else Vector3.INF,"delay":0.02,"size":0.25,"mana":18.0}
+				return {"wait":0.03}
 			if d.Boss.Atlas.folded(boss) or m.stage == 0 and (m.burn_until > 0.0 or not d.Boss.Atlas.ribbon_out(boss)):
 				return {"wait":0.04}
 			if m.stage == 0:
@@ -372,12 +514,28 @@ func _plan(_d: CreatureDirector) -> Dictionary:
 				return {"school":"earth","aim":mark,"delay":0.1,"size":0.27,"mana":20.0}
 			return {"wait":0.04}
 		"moth_mother":
+			var act: int = d.Boss.Mother.Acts.act(boss)
+			if act == 2:
+				var c := _candle()
+				if c != null and _candle_seen(c) and Ground.of(boss).find("lamp_glare").is_empty():
+					return {"school":"water","aim":func(): return c.global_position+Vector3.UP*0.1 if is_instance_valid(c) else Vector3.INF,"delay":0.05,"size":0.25,"mana":18.0}
+				return {"wait":0.04}
+			if act == 0:
+				if d.Boss.Mother.low(boss) and boss.age >= boss.memory.guard_until:
+					return {"school":"earth","aim":func(): return d.Boss.Mother.aim(boss),"delay":0.05,"size":0.25,"mana":18.0}
+				return {"wait":0.04}
 			if d.Boss.Mother.opening(boss) and d.Boss.Mother.low(boss) and boss.age >= boss.memory.guard_until:
 				return {"school":"water","aim":func(): return d.Boss.Mother.aim(boss),"delay":0.05,"size":0.25,"mana":18.0}
 			return {"wait":0.04}
 		"mirror_double":
 			if d.Boss.Prism.stuck(boss) and boss.age >= boss.memory.cool_until:
-				return {"school":"earth","aim":func(): return d.Boss.Prism.aim(boss),"delay":0.05,"size":0.27,"mana":18.0}
+				var school := "earth"
+				if d.Boss.Prism.Acts.wears(boss):
+					for other: String in ["earth","fire","ice","lightning"]:
+						if not other in d.Boss.Prism.Acts.worn(boss):
+							school = other
+							break
+				return {"school":school,"aim":func(): return d.Boss.Prism.aim(boss),"delay":0.05,"size":0.27,"mana":18.0}
 			return {"wait":0.04}
 		"forgotten_lecturer":
 			var m := boss.memory

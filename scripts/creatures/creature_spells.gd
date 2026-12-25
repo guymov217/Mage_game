@@ -342,7 +342,7 @@ func _world_hit(start: Vector3, delta: Vector3, radius: float, skip: Array[RID],
 			if hit.is_empty():
 				return {}
 			hit.fraction = start.distance_to(hit.position)/delta.length()
-		if not enemy or not hit.collider is Area3D or not (hit.collider.has_meta("pool_owner") or hit.collider.has_meta("root_owner")):
+		if not enemy or not hit.collider is Area3D or not (hit.collider.has_meta("pool_owner") or hit.collider.has_meta("spell_mark") or hit.collider.has_meta("root_owner")):
 			return hit
 		# A whale can shoot from a pool without catching its own attack.
 		skip.append(hit.rid)
@@ -521,6 +521,9 @@ func _pool(area: Area3D, spec: SpellSpec, p: Vector3, serial := 0, velocity := V
 		return
 	if area.has_meta("root_owner") and spec != null:
 		director.Boss.root_hit(area, spec, p, serial)
+		return
+	if area.has_meta("spell_mark") and spec != null:
+		(area.get_meta("spell_mark") as Callable).call(spec, p)   # (a thing of a boss's own, that any of his spells may meet)
 		return
 	if area.has_meta("pool_owner") and spec != null:
 		var whale = area.get_meta("pool_owner")

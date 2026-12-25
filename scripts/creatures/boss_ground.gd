@@ -17,6 +17,7 @@ static var _data := {}
 var d
 var a: Creature
 var list: Array[Dictionary] = []
+var lumps                    # what his blows knocked out of him (boss_lump.gd; the first ground of a fight steps it)
 var last_blow := -INF        # when the ground last hit him (the mercy after a blow)
 var _clock := 0.0
 var _n := 0
@@ -55,6 +56,11 @@ static func of(boss: Creature) -> Node3D:
 		g.d = boss.director
 		g._clock = boss.director.clock
 		boss.director.add_child(g)
+		if not is_instance_valid(boss.director.get_node_or_null("BossLumps")):
+			g.lumps = load("res://scripts/creatures/boss_lump.gd").new()
+			g.lumps.name = "BossLumps"
+			boss.director.add_child(g.lumps)
+			g.lumps.begin(boss.director,boss.director.wizard.f)
 		boss.memory.ground = g
 	return g
 
@@ -70,10 +76,13 @@ func open(row: Dictionary, where: Dictionary) -> Dictionary:
 	var k := tier(a)
 	var h := {"id":_n,"name":"","shape":"disc","at":_flat(a.pos()),"dir":Vector3.FORWARD,"r0":0.0,"r1":1.0,"half":0.5,"spin":0.0,
 		"tell":0.9,"lock":0.0,"active":0.3,"stay":0.0,"every":0.0,"J":20.0,"push":"up","school":"","look":"root","low":false,
-		"slow":0.0,"hits":1,"wait":0.0,"cover":0.0,"spared":false,"track":Callable(),"when":Callable(),"cue":"","sound":""}
+		"slow":0.0,"hits":1,"wait":0.0,"cover":0.0,"spared":false,"sweeps":false,"track":Callable(),"when":Callable(),"cue":"","sound":""}
 	h.merge(row,true)
 	h.merge(where,true)
-	h.tell = maxf(float(h.tell)*float(k.tell_k),float(cfg("rules").tell_floor_s))+float(h.wait)
+	# (whoever limps is warned earlier by as much as he is slower: a hurt leg is a trouble, not a sentence)
+	var limp := 1.0/legs(d)
+	h.tell = maxf(float(h.tell)*float(k.tell_k),float(cfg("rules").tell_floor_s))*limp+float(h.wait)
+	h.lock = float(h.lock)*limp
 	h.J = float(h.J)*float(k.damage_k)
 	h.born = _clock
 	h.age = 0.0
@@ -93,6 +102,18 @@ func open(row: Dictionary, where: Dictionary) -> Dictionary:
 
 static func _flat(p: Vector3) -> Vector3:
 	return Vector3(p.x,0.0,p.z)
+
+
+## The seconds he needs to see a warning and walk `metres` out of it: with hurt legs he needs longer, and gets it.
+static func walk_s(d_, metres: float) -> float:
+	var rules: Dictionary = cfg("rules")
+	return metres/(float(rules.walk_mps)*float(rules.walk_share)*legs(d_))+float(rules.react_s)
+
+
+## What is left of his walk (1: whole): his legs, and whatever slows them now (cold, a ringing head, a stagger).
+static func legs(d_) -> float:
+	var f = d_.wizard.f
+	return clampf(minf((f.leg_func("L")+f.leg_func("R"))*0.5,float(f.pace_now)),float(cfg("rules").lame),1.0)
 
 
 ## How long until it strikes (0 while it is live, INF when it is over).
@@ -209,6 +230,8 @@ func _physics_process(_dt: float) -> void:
 		var trunk: VoxelPart = d.wizard.f.torso
 		trunk.artery = 0.0
 		trunk.bleed = minf(trunk.bleed,float(cfg("rules").bleed_most))
+	if is_instance_valid(lumps):
+		lumps.step(dt)
 	for h: Dictionary in list.duplicate():
 		_step(h,dt)
 		if h.phase == "over":
@@ -233,7 +256,7 @@ func _step(h: Dictionary, dt: float) -> void:
 					_sound(h)
 					_break_screens(h)
 					# Behind something as it strikes: the whole flash spares him, though what saved him burns in it.
-					h.spared = float(h.cover) > 0.0 and sheltered(h,d.player())
+					h.spared = float(h.cover) > 0.0 and not h.sweeps and sheltered(h,d.player())
 					if (h.when as Callable).is_valid():
 						(h.when as Callable).call(h)
 		"live":
@@ -251,6 +274,9 @@ func _step(h: Dictionary, dt: float) -> void:
 		h.turn += dt
 		if h.turn >= 1.0/PAINT_HZ:
 			h.turn = 0.0
+			if h.sweeps and h.phase in ["tell","live"] and h.age-float(h.get("cast",-1.0)) > 0.09:
+				h.cast = h.age
+				Look.recast(self,h)   # (its lamp moves, so the shadows do)
 			Look.paint(h)
 
 

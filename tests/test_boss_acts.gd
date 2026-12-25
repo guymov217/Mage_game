@@ -1,0 +1,196 @@
+extends Node
+## The parts of the story's boss fights (docs/tech/boss_fights.md): what may hurt a boss in each part, that each part leads to
+## the next with nothing but the schools his chapters have shown him, and what a blow knocks out of him and gives back.
+## (Whole fights are played with real input by tests/living_bosses.gd, a probe.)
+const Ground := preload("res://scripts/creatures/boss_ground.gd")
+var t
+
+
+func _open(id: String) -> CreatureDirector:
+	var d := CreatureDirector.open(self,CreatureDirector.index_of(id),true,false,AcademySession.saved_look())
+	d.caster.show_placeholder = false
+	if d.challenge:
+		d.challenge.stop()
+	for i in 3:
+		await get_tree().physics_frame
+	_hold(d.active[0])
+	Ground.of(d.active[0]).clear()
+	return d
+
+
+## Its will is held, but the rules of its parts apply.
+func _hold(a: Creature) -> void:
+	a.next_attack = a.age+999.0
+	a.memory.beat_at = a.age+999.0
+	a.memory.feed_at = a.age+999.0
+
+
+func _close(d: CreatureDirector) -> void:
+	d.yard.queue_free()
+	await get_tree().process_frame
+	await get_tree().physics_frame
+
+
+func _steps(seconds: float) -> void:
+	for i in ceili(seconds*Engine.physics_ticks_per_second):
+		await get_tree().physics_frame
+
+
+## The schools the rooms up to this boss's have shown him (encounters.json hints).
+static func open_by(id: String) -> Array:
+	var out := []
+	for row: Dictionary in CreatureDirector.encounters():
+		for school: String in row.get("hints",[]):
+			if not school in out:
+				out.append(school)
+		if row.id == id:
+			break
+	return out
+
+
+func _spec(school: String) -> SpellSpec:
+	var spec := SpellSpec.new()
+	spec.subject = school
+	return spec
+
+
+## Glass, flame, candles and the last glare, in that order, each one with schools he has.
+func test_moth_mother() -> void:
+	var d := await _open("moth_mother")
+	var a := d.active[0]
+	var m := a.memory
+	var Mother := d.Boss.Mother
+	var Acts := Mother.Acts
+	var known := open_by("moth_mother")
+	for school: String in ["water","earth","ice","air"]:
+		t.check(school in known,"%s is open by her chapter" % school)
+	var serial := [100]
+	var throw_ := func(school: String) -> void:
+		serial[0] += 1
+		m.guard_until = 0.0
+		d.impact(a,school,"bolt",1.0,Mother.aim(a),Vector3.RIGHT,"","lantern",serial[0])
+	throw_.call("earth")
+	t.eq(m.pane,0,"hot glass gives and does not crack")
+	for i in 2:
+		m.gutter_until = a.age+4.0
+		throw_.call("earth")
+		t.eq(m.pane,i+1,"one crack while it cools")
+		t.check(not Mother.low(a),"one crack for one glare")
+	t.eq(m.act,Acts.FLAME,"the glass is gone")
+	for i in 2:
+		m.gutter_until = a.age+4.0
+		throw_.call("water")
+		t.eq(m.stage,i+1,"water reaches the wick")
+		m.gutter_until = 0.0
+	t.eq(m.act,Acts.CANDLES,"an ember: the candles come down")
+	t.check(a.alive,"and she lives")
+	var rows: Array = Acts.cfg().candles
+	t.eq(Acts.lit(a).size(),rows.size(),"all of them burn")
+	m.gutter_until = a.age+4.0
+	throw_.call("water")
+	t.eq(m.stage,2,"while a candle burns the ember does not drown")
+	# Every candle can be seen and hit from open floor near it.
+	for c: Area3D in Acts.lit(a):
+		var foot := Ground._flat(c.global_position)
+		var places := 0
+		for i in 16:
+			var at := foot+Vector3.FORWARD.rotated(Vector3.UP,TAU*i/16.0)*3.0
+			if maxf(absf(at.x),absf(at.z)) > 8.5 or not d.projectiles._ray(at+Vector3.UP*0.5,at+Vector3.UP*1.4).is_empty():
+				continue
+			var hit: Dictionary = d.projectiles.raycast(at+Vector3.UP*1.4,c.global_position)
+			places += int(hit.is_empty() or hit.get("collider") == c)
+		t.check(places >= 4,"a candle at %s is hit from open floor (%d places)" % [foot.snappedf(0.1),places])
+	# Fire carried to her gives one more glare, and no more.
+	m.fuel = 0
+	for i in int(Acts.cfg().fuel_full):
+		Acts.fed(a)
+	t.check(is_finite(m.blaze_at) and m.fuel == 0,"enough fire makes one glare")
+	m.blaze_at = INF
+	var with := ["water","earth","ice","air","water"]
+	var left := rows.size()
+	for c: Area3D in Acts.lit(a):
+		(c.get_meta("spell_mark") as Callable).call(_spec(with[left%with.size()]),c.global_position)
+		left -= 1
+		t.eq(Acts.lit(a).size(),left,"%s puts a candle out" % with[(left+1)%with.size()])
+		if left == 2:
+			(c.get_meta("spell_mark") as Callable).call(_spec("fire"),c.global_position)
+			t.eq(Acts.lit(a).size(),3,"fire lights it again")
+			(c.get_meta("spell_mark") as Callable).call(_spec("water"),c.global_position)
+	t.eq(m.act,Acts.LAST,"the hall is dark: she burns up what she has left")
+	for round_ in int(Acts.cfg().last_times):
+		_hold(a)
+		Acts.burn_all(a)
+		var h: Dictionary = m.orbit.h
+		var post: Vector3 = Mother.shade_spot(a,h,m.screens[0])
+		t.check(Ground.of(a).sheltered(h,post),"there is shade behind the great screen")
+		d.wizard.f.teleport(post+Vector3.UP)
+		h.tell = 0.2
+		var lit := 0
+		h.landed = 0
+		var walk := 0.0
+		var was := post
+		for i in 200:
+			if (m.orbit as Dictionary).is_empty() or d.finished:
+				break
+			await _steps(0.1)
+			d.wizard.f.torso.hp = 100.0
+			if h.phase == "live":
+				lit += int(not Ground.of(a).sheltered(h,post))
+			var now: Vector3 = Mother.shade_spot(a,h,m.screens[0]) if not m.screens.is_empty() and is_instance_valid(m.screens[0]) else was
+			walk = maxf(walk,now.distance_to(was)/0.1)
+			was = now
+		t.check(lit > 30,"the shadow leaves the place where it began (%d tenths of a second)" % lit)
+		t.check(int(h.landed) >= 2,"who stays there is burnt (%d times)" % int(h.landed))
+		t.check(walk < 2.1,"and no faster than he walks (%.2f m/s)" % walk)
+		t.check(Mother.low(a),"then the lamp is empty")
+		t.check(a.alive,"and she is not dead before the water comes")
+		throw_.call("water")
+	t.check(m.stage >= 3 or not a.alive or d.finished,"the second water ends her")
+	await _close(d)
+
+
+## What a blow knocks out of him lies where he can walk to it, only he can lift it, and it never gives more than it took.
+func test_lumps() -> void:
+	var d := await _open("moth_mother")
+	var g = Ground.of(d.active[0])
+	var lumps = g.lumps
+	var f: Fighter = d.wizard.f
+	var spots := [Vector3(-9.0,1,8.5),Vector3(-9.2,1,-8.6),Vector3(0,1,0),Vector3(8.8,1,-7.0)]
+	d.active[0].memory.taken = func(p: Vector3) -> bool: return p.x > 0.0 and p.z > -0.5
+	var total := 0
+	for spot: Vector3 in spots:
+		f.teleport(spot)
+		await _steps(0.3)
+		for i in 5:
+			lumps.owner_f = f
+			lumps._open = {f.torso:{"hp":20.0,"cells":[],"tints":[]}}
+			lumps._throw()
+			lumps._open = {}
+			var lump: Dictionary = lumps.list.back()
+			var from := Ground._flat(f.torso.global_position)
+			var at: Vector3 = lump.at
+			total += 1
+			t.check(at == from or lumps._free(f.torso.global_position,at),"it lies on free floor (%s)" % at.snappedf(0.1))
+			t.check(at == from or not d.active[0].memory.taken.call(at),"never in what the boss has taken")
+			t.check(absf(at.x) < 9.8 and absf(at.z) < 9.8,"inside the hall")
+	t.eq(total,20,"every throw left one")
+	lumps.list.clear()
+	d.active[0].memory.erase("taken")
+	f.teleport(Vector3(-3,1,0))
+	await _steps(0.4)
+	for part: VoxelPart in f.parts:
+		lumps._hp[part] = part.hp
+	var full: float = f.torso.hp
+	g.open({"name":"t","shape":"disc","tell":0.6,"active":0.2,"r1":1.2,"J":20.0,"school":"nature","push":"none"},{"at":Vector3(-3,0,0)})
+	await _steps(1.4)
+	var low: float = f.torso.hp
+	t.check(low < full and lumps.list.size() == 1,"the blow took something and it lies there (%.0f of %.0f, %s, fetched %d)" % [low,full,lumps.list.map(func(q): return [q.phase,q.hp,q.at]),lumps.fetched])
+	if not lumps.list.is_empty():
+		var lump: Dictionary = lumps.list[0]
+		var other := Vector3(lump.at)
+		t.check(lumps.owner_f == f,"it is his alone")
+		f.teleport(other+Vector3.UP)
+		await _steps(0.2)
+		t.check(f.torso.hp > low and f.torso.hp <= full,"he has most of it back, and not more than he lost (%.0f)" % f.torso.hp)
+		t.eq(lumps.fetched,1,"once")
+	await _close(d)

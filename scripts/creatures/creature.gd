@@ -632,6 +632,7 @@ func erase_cells(keys: Array, scatter: bool = false, axis := Vector3.DOWN, schoo
 				tint = tint.darkened(0.56)
 			elif school == "ice":
 				tint = tint.lerp(Color("b2f1ff"), 0.5)
+			tint = BossDeath.tone(self, tint)
 			var frame: Transform3D = frames[visual._ids[visual._slots[k]]]
 			var point := torso.to_global(visual.posed_point(k)) if moving else frame * (Vector3(k) * float(visual.voxel_m))
 			voxels.append({"p": point, "color": tint, "i": index})

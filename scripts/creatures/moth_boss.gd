@@ -6,6 +6,7 @@ const Ground := preload("res://scripts/creatures/boss_ground.gd")
 const Beats := preload("res://scripts/creatures/boss_beats.gd")
 const Life := preload("res://scripts/creatures/boss_life.gd")
 const Art := preload("res://scripts/creatures/moth_boss_art.gd")
+const Acts := preload("res://scripts/creatures/moth_acts.gd")
 const FRAME := ["lantern","filigree","handle","finial"]
 const PHASE := ["blaze","flame","ember"]
 const WATER := Color("93d9ef")
@@ -55,7 +56,7 @@ static func enter(a: Creature) -> void:
 		"next_draw":0.0,"vines_until":0.0,
 		"magnet_until":0.0,"magnet_axis":Vector3.ZERO,"shade":{},"chaser":"",
 		"rekindle_at":INF,"rekindle_stop":0.0,"kindling":0},true)
-	m.merge({"screens":[],"site":0,"gutter_until":-INF,"hang_until":0.0})
+	m.merge({"screens":[],"site":0,"gutter_until":-INF,"hang_until":0.0,"act":0,"burnt":0,"orbit":{},"candles":[],"fetcher":"","blaze_at":INF})
 	Beats.start(a)
 	# Free the display hinges without deleting the bodies from the rig.
 	# Its post-animation pass continues to pose each mesh on its rigid body.
@@ -109,6 +110,7 @@ static func cleanup(a: Creature) -> void:
 	for screen in m.screens:
 		if is_instance_valid(screen):
 			screen.queue_free()
+	Acts.cleanup(a)
 	if is_instance_valid(m.get("silk")):
 		m.silk.queue_free()
 	m.stroke = null
@@ -126,39 +128,83 @@ static func _blaze(a: Creature) -> void:
 	for screen in m.screens.duplicate():
 		if not is_instance_valid(screen) or screen.broken:
 			m.screens.erase(screen)
-	while m.screens.size() < int((row.screens as Array)[mini(int(m.stage),2)]):
+	var act := Acts.act(a)
+	while act < Acts.LAST and m.screens.size() < int((row.screens as Array)[act]):
 		_spin_screen(a,_free_site(a))
-	if m.move != "" or m.diver != "" or a.age < float(m.gutter_until):
+	Acts.step(a)
+	if m.move != "" or m.diver != "" or a.age < float(m.gutter_until) or not (m.orbit as Dictionary).is_empty():
 		return
-	var id := Beats.press(a,int(m.stage),false,[],Vector3(a.pos().x,0.0,a.pos().z))
+	var id := ""
+	if a.age >= float(m.blaze_at) and Beats.ready(a) and Ground.of(a).live() == "":
+		# The candles have given her fire enough for one more glare.
+		m.blaze_at = INF
+		id = "glare"
+		m.beat_at = a.age+Beats.strike(a,row.glare,Vector3(a.pos().x,0.0,a.pos().z))+1.0
+	elif int(m.burnt) > 0 and Beats.ready(a):
+		id = "glare"
+		m.beat_at = a.age+Beats.strike(a,row.glare,Vector3(a.pos().x,0.0,a.pos().z))+0.6
+	elif act == Acts.LAST and Beats.ready(a) and row.score[act][int(m.beat)%(row.score[act] as Array).size()] == "last":
+		m.beat += 1
+		Acts.burn_all(a)
+		return
+	else:
+		id = Beats.press(a,act,false,["last"],Vector3(a.pos().x,0.0,a.pos().z))
 	if id == "glare":
-		var h: Dictionary = Ground.of(a).find("lamp_glare")
-		var away := _nearest_shade(a,h)
-		if away > float(row.reach_m):
-			# No cover he could walk to: her moths have just let one down beside him.
-			var to: Vector3 = Ground._flat(a.pos()-a.director.player()).normalized()
-			_spin_screen(a,Ground._flat(a.director.player())+to*1.6+to.cross(UP)*2.4)
-			away = 3.2
-		var need: float = away/(float(Ground.cfg("rules").walk_mps)*0.8)+float(Ground.cfg("rules").react_s)+0.35
-		h.tell = maxf(float(h.tell),need)
-		m.hang_until = a.age+float(h.tell)+0.6
-		a.next_attack = maxf(a.next_attack,a.age+float(h.tell)+1.2)
-		Life.of(a).now("lamp_glare",float(h.tell))
-		h.when = func(b: Dictionary) -> void:
-			if is_instance_valid(a) and a.alive:
-				_spent(a,b)
+		_shade_for(a)
+
+
+## There is always shade he can walk to in time, or her moths let a screen down beside him.
+static func _shade_for(a: Creature) -> void:
+	var m := a.memory
+	var row: Dictionary = Ground.cfg("moth_mother")
+	var h: Dictionary = Ground.of(a).find("lamp_glare")
+	var away := _nearest_shade(a,h)
+	if away > float(row.reach_m):
+		var to: Vector3 = Ground._flat(a.pos()-a.director.player()).normalized()
+		_spin_screen(a,Ground._flat(a.director.player())+to*1.6+to.cross(UP)*2.4)
+		away = 3.2
+	for screen in m.screens:
+		if is_instance_valid(screen):
+			screen.hp = maxf(screen.hp,1e6)   # (while she draws breath for the glare no stray blow takes his shade from him)
+	var need: float = Ground.walk_s(a.director,away)+float(row.slack_s)
+	h.tell = maxf(float(h.tell),need)
+	m.beat_at = maxf(float(m.beat_at),a.age+float(h.tell)+0.5)
+	m.hang_until = a.age+float(h.tell)+0.6
+	a.next_attack = maxf(a.next_attack,a.age+float(h.tell)+1.2)
+	Life.of(a).now("lamp_glare",float(h.tell))
+	h.when = func(b: Dictionary) -> void:
+		if is_instance_valid(a) and a.alive:
+			_spent(a,b)
 
 
 static func _spent(a: Creature, h: Dictionary) -> void:
 	var m := a.memory
 	var d = a.director
 	var row: Dictionary = Ground.cfg("moth_mother")
+	m.burnt = int(m.burnt)+1
+	if h.spared and int(m.burnt) < Acts.burns(a):
+		# She has more in her: the next glare follows at once, and the screen that saved him is burning.
+		_burn_shade(a,h)
+		m.beat_at = a.age+float(row.acts.again_s)
+		m.guard_until = maxf(float(m.guard_until),a.age+0.3)
+		return
+	m.burnt = 0
+	if Acts.act(a) == Acts.CANDLES:
+		_burn_shade(a,h)
+		return   # (borrowed fire: it is gone, and there is nothing in the lamp to put out)
 	# The opening is earned by place: whom the glare caught in the open sees the flame dip and rise again.
 	var low_s := float(row.gutter_s if h.spared else row.caught_s)
 	m.gutter_until = maxf(float(m.gutter_until),a.age+low_s)
 	m.open_until = maxf(float(m.open_until),float(m.gutter_until))
 	Life.of(a).hang(low_s,0.24)
 	d.cue(a,"weakness")
+	_burn_shade(a,h)
+
+
+## The screen that stood between them burns.
+static func _burn_shade(a: Creature, h: Dictionary) -> void:
+	var m := a.memory
+	var d = a.director
 	var shade: Dictionary = Ground.of(a).behind(h,d.player())
 	if not shade.is_empty() and shade.collider in m.screens:
 		var screen: Breakable = shade.collider
@@ -173,14 +219,17 @@ static func low(a: Creature) -> bool:
 
 
 static func shade_spot(a: Creature, h: Dictionary, screen: Node3D) -> Vector3:
-	return Ground._flat(screen.global_position)+Ground._flat(screen.global_position-(h.at as Vector3)).normalized()*1.15
+	return Ground._flat(screen.global_position)+Ground._flat(screen.global_position-(h.at as Vector3)).normalized()*float(screen.get_meta("behind",1.15))
 
 
 static func _nearest_shade(a: Creature, h: Dictionary) -> float:
 	var best := INF
 	for screen in a.memory.screens:
 		if is_instance_valid(screen):
-			best = minf(best,shade_spot(a,h,screen).distance_to(Ground._flat(a.director.player())))
+			var spot := shade_spot(a,h,screen)
+			var him: Vector3 = Ground._flat(a.director.player())
+			# (from the lit side the way goes round the screen)
+			best = minf(best,spot.distance_to(him)+(0.0 if a.director.projectiles._ray(him+UP*0.6,spot+UP*0.6).is_empty() else 1.3))
 	return best
 
 
@@ -197,18 +246,29 @@ static func _free_site(a: Creature) -> Vector3:
 				k -= maxf(0.0,4.5-screen.global_position.distance_to(at))*2.0
 		if at.distance_to(him) < 1.8:
 			k -= 20.0
+		for c: Area3D in Acts.lit(a):
+			if Ground._flat(c.global_position).distance_to(at) < 3.0:
+				k -= 40.0   # (nothing of hers stands before a candle)
 		if k > score:
 			score = k
 			best = at
 	return best
 
 
-static func _spin_screen(a: Creature, at: Vector3) -> void:
+## The great screen of the last glare: two, set crosswise, so there is shade on every side of it. Only her burning out takes it down.
+static func spin_great(a: Creature, at: Vector3) -> void:
+	for turn: float in [0.0,PI*0.5]:
+		_spin_screen(a,at,turn)
+		a.memory.screens[-1].hp = 1e9
+		a.memory.screens[-1].set_meta("behind",1.75)
+
+
+static func _spin_screen(a: Creature, at: Vector3, turn := 0.0) -> void:
 	var m := a.memory
 	var box := BoxShape3D.new()
 	box.size = Vector3(2.4,1.82,0.42)
 	var to: Vector3 = Ground._flat(a.pos())-at
-	var screen := Breakable.make(a.director,"ac_wood_screen","wood",at,atan2(to.x,to.z),box,Vector3(0.0,0.91,0.0),[],{},not a.director.yard.headless)
+	var screen := Breakable.make(a.director,"ac_wood_screen","wood",at,atan2(to.x,to.z)+turn,box,Vector3(0.0,0.91,0.0),[],{},not a.director.yard.headless)
 	screen.solid_rubble = true
 	m.screens.append(screen)
 	if a.director.yard.headless:
@@ -308,6 +368,11 @@ static func _douse(a: Creature, half: bool, at: Vector3) -> void:
 		a.director.flash(at,WATER,0.7)   # (a full flame boils it off before it reaches the wick)
 		a.director.cue(a,"hit")
 		return
+	if is_finite(a.next_attack) and Acts.act(a) in [Acts.GLASS,Acts.CANDLES]:
+		a.director.flash(at,WATER,0.5)   # (the panes are still in the way; or it is the candles that keep her alight)
+		return
+	if is_finite(a.next_attack) and Acts.clings(a,at):
+		return
 	if half and not m.half:
 		m.half = true
 		a.director.flash(at,WATER,0.53)
@@ -332,6 +397,7 @@ static func _douse(a: Creature, half: bool, at: Vector3) -> void:
 	_send_off(a,"bearer")
 	_send_off(a,"hunter")
 	a.next_attack = m.guard_until+0.30
+	Acts.doused(a)
 	if m.stage==2:
 		m.burn_until = 0.0
 		m.ready.moth_dive = m.guard_until
@@ -599,13 +665,16 @@ static func hit(a: Creature, school: String, form: String, power: float, at: Vec
 	if exposed and "water" in spells:
 		_douse(a,grate and m.fell,at)
 		return
-	if exposed and "fire" in spells:
+	if exposed and "fire" in spells and Acts.act(a) < Acts.CANDLES:
 		_feed(a)
 		return
 	if exposed and "air" in spells:
 		if m.move=="lantern_flare":
 			_stop(a)
 		m.dim_until = a.age+1.5
+	if pane and m.pane<int(_cfg.body.wear.pane_hits) and not low(a):
+		a.director.flash(at,GOLD,0.35)   # (hot glass gives; it only cracks while it cools)
+		return
 	if pane and m.pane<int(_cfg.body.wear.pane_hits):
 		if "earth" in spells or "sound" in spells or "ice" in spells or ("water" in spells and m.stage==0):
 			m.pane += 1
@@ -614,6 +683,7 @@ static func hit(a: Creature, school: String, form: String, power: float, at: Vec
 				if m.move=="lantern_flare":
 					_stop(a)
 			a.director.flash(at,WATER if m.pane==1 else GOLD,0.64)
+			Acts.cracked(a)
 			return
 	elif exposed and ("earth" in spells or "ice" in spells):
 		_douse(a,true,at)
@@ -698,7 +768,7 @@ static func fire(a: Creature) -> void:
 	var spec: Dictionary = _cfg.attacks[id]
 	m.move = ""
 	m.ready[id] = a.age+float(spec.cooldown_s)
-	a.next_attack = a.age+float(spec.recover_s)+0.46
+	a.next_attack = a.age+float(spec.recover_s)+0.46+(float(Acts.cfg().dive_rest_s) if Acts.act(a) == Acts.CANDLES and not m.hard else 0.0)
 	match id:
 		"lantern_flare":
 			m.open_until = a.age+float(spec.recover_s)
@@ -938,6 +1008,10 @@ static func _carrier(a: Creature, dt: float) -> void:
 	point.y = target_y+0.12*sin(2.4*a.age)
 	if a.age>=m.vines_until:
 		point += lateral.cross(UP)*drift
+	var round_it := Acts.path(a,dt)
+	if round_it.is_finite():
+		_fly(lamp,round_it+UP*point.y,7.5,16.0,dt,4.0)
+		return
 	var speed := float(_cfg.locomotion.grounded_drag.speed_mps if m.grounded else _cfg.locomotion.carried.speed_mps)
 	if not axis.is_zero_approx():
 		# _fly converts offset to speed and applies one acceleration-limited
@@ -1020,11 +1094,18 @@ static func _swarm(a: Creature, dt: float) -> void:
 					part.apply_central_impulse(-pull)
 			"fled":
 				goal = bug.waypoint+UP*0.32*cos(t*1.7+float(bug.index))
+			"fetch":
+				goal = bug.waypoint
+				max_speed = 4.2
 			"return":
 				var vent := a.torso.to_global(UP*1.48)
 				var u := clampf(elapsed/4.0,0.0,1.0)
 				goal = (bug.from as Vector3).lerp(vent,u)+Vector3(cos(t*4.0),0.3,sin(t*4.0))*sin(u*PI)*0.74
 				max_speed = 3.0
+				if part.global_position.distance_to(vent)<0.42 and String(m.fetcher)==String(bug.id):
+					_flit(a,bug,"hunter")
+					Acts.fed(a)
+					continue
 				if part.global_position.distance_to(vent)<0.42:
 					m.kindling += 1
 					_kill(a,bug)

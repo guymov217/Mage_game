@@ -19,9 +19,12 @@ func _open(hard := false) -> CreatureDirector:
 
 
 ## As after a glare that burnt a screen: her flame is low, until the next douse. That water boils off a full one:
-## test_living_bosses.
+## test_living_bosses. (The parts of her fight, and when each hurt counts: test_boss_acts.)
 func _low(a: Creature) -> void:
+	a.memory.act = Mother.Acts.LAST if a.memory.stage >= 2 else Mother.Acts.FLAME
+	a.memory.beat_at = INF
 	a.memory.gutter_until = INF
+	a.memory.guard_until = minf(a.memory.guard_until,a.age)
 
 
 func _close(d: CreatureDirector) -> void:

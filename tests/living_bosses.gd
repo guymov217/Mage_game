@@ -3,7 +3,7 @@ extends "res://tests/campaign_hand.gd"
 ##   BOSS      which boss (one id, or several with commas), default pot_heart
 ##   PLAYER    still: he draws every answer the boss asks for and never takes a step
 ##             moves: the same hand on a body that walks and dashes, with a man's reaction time
-##             learns: he knows the fight, but sees a danger LATE s after it opens, forgets one dash in four, takes a breath
+##             learns: he knows the fight, but sees each kind of danger LATE s after it opens (first, second, later meetings), forgets one dash in four, takes a breath
 ##             between two spells and sends a MISS share of them wide (SEED rolls his dice)
 ##             idle: he neither draws nor steps (what the boss does by itself)
 ##   SECONDS   when to give up, default 100
@@ -16,7 +16,7 @@ const Late := preload("res://tests/campaign_input_late.gd")
 const Legs := preload("res://tests/living_legs.gd")
 const BEAT := {"pot_heart":6,"devouring_cloud":10,"open_tome":15,"ink_whale":20,"moth_mother":24,"mirror_double":29,"forgotten_lecturer":33}
 const MISS := 0.35
-const LATE := 0.45
+const LATE := [0.5,0.4,0.3]
 const REST_MPS := 0.2   # (slower than this, with no attack under way, a boss does nothing)
 var legs := Legs.new()
 var _seen := {}
@@ -66,7 +66,7 @@ func play(id: String, how: String, limit: float) -> Dictionary:
 		"stood_now":0.0,"news":0.0,"quiet":0.0,"stage":0,"stages":[],"whole":1.0,"cuts":[],"open":0,"at":d.player(),"boss_at":Vector3.ZERO,"kinds":{},"why":{},"limit":limit}
 	var walks: bool = how in ["moves","learns"]
 	legs.dice.seed = hash([id,luck])
-	legs.react = LATE if how=="learns" else Legs.REACT
+	legs.late = LATE if how=="learns" else []
 	legs.sure = 0.75 if how=="learns" else 1.0
 	legs.begin(self,d,walks)
 	await read_opening(d)
@@ -118,7 +118,7 @@ func play(id: String, how: String, limit: float) -> Dictionary:
 		"idle":"%d%%" % roundi(100.0*s.idle/maxf(s.t,0.1)),"idle_longest":snappedf(s.worst,0.1),
 		"moves_per_10s":snappedf(10.0*s.moves/maxf(s.t,0.1),0.1),"kinds":s.kinds,"why":s.why,
 		"walk_per_10s":snappedf(10.0*s.walked/maxf(s.t,0.1),0.1),"stood":"%d%%" % roundi(100.0*s.stood/maxf(s.t,0.1)),
-		"stood_longest":snappedf(s.stood_worst,0.1),"dashes":legs.dashes,"no_way":legs.no_way,"worst_need":snappedf(legs.worst_need,0.01)}
+		"stood_longest":snappedf(s.stood_worst,0.1),"dashes":legs.dashes,"no_way":legs.no_way,"lumps":Legs.Ground.of(d.active[0]).lumps.fetched if not d.active.is_empty() and is_instance_valid(Legs.Ground.of(d.active[0]).lumps) else -1,"worst_need":snappedf(legs.worst_need,0.01)}
 	print("LIVING ",JSON.stringify(out)," frame ",Engine.get_process_frames())
 	if env("FILM","") != "" and d.finished:
 		await get_tree().create_timer(float(env("AFTER","6")),true,false,true).timeout
@@ -178,14 +178,17 @@ func _watch(d: CreatureDirector) -> void:
 				if h.phase == "live" and float(h.J) > 0.0:
 					what = h.name   # (what lasts, a wall of hail, a ruler that goes on striking)
 		var marks: int = Legs.Ground.of(a).list.filter(func(h: Dictionary) -> bool: return h.phase == "tell").size()
-		var at_stage: int = maxi(int(a.memory.get("stage",0)),int(a.memory.get("hits",0)))
+		var at_stage: int = maxi(int(a.memory.get("stage",0)),int(a.memory.get("hits",0)))+int(a.memory.get("act",0))*10
+		at_stage += int(a.memory.get("burnt",0))*1000+int(a.memory.get("wedges",0))*10000
+		at_stage += int((a.memory.get("orbit",{}) as Dictionary).get("turned",0))*100   # (the last glare turns back: he must too)
+		at_stage += (a.memory.get("panes",[]) as Array).size()*100
 		if (what != "" and what != s.was) or marks > s.open or at_stage != s.stage:
 			s.news = s.t
 		s.open = marks
 		s.quiet = maxf(s.quiet,s.t-s.news)
 		if at_stage != s.stage:
 			s.stage = at_stage
-			s.stages.append(snappedf(s.t,0.1))
+			s.stages.append([at_stage,roundi(s.t)])
 		var whole := vigour(d.wizard.f)
 		if whole < s.whole-0.03:
 			s.cuts.append(snappedf(s.whole-whole,0.01))
