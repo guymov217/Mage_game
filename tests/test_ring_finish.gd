@@ -85,6 +85,14 @@ func _run_pair(d: CreatureDirector, ui: View, limb: String) -> void:
 		return
 	var mesh := a.visual.get_node(limb) as MeshInstance3D
 	var target := Vector3.ZERO
+	# Its arms fly while it cuts: he lets the cut go by, then aims. (The charged spell waits a second and a half for him.)
+	var calm := 0
+	for i in 100:
+		var life = m.get("life")
+		calm = 0 if life != null and life.doing() in ["glass_sweep","blow"] else calm+1
+		if calm > 40:
+			break
+		await _steps(1)
 	# Aim a little above the line on the shoe so the sphere clears the floor.
 	for i in 33:
 		target = preload("res://scripts/creatures/mirror_boss_art.gd").tuned_at(a,limb)

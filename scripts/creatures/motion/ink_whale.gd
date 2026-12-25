@@ -3,8 +3,13 @@ extends CreatureMotion
 ## whale beats up and down. The head looks for him, the jaw sings, gapes before a blow and snaps on it, the fins scull and spread
 ## in the air. Thrown out on the stone it is a heavy animal out of water: it sags, heaves, slaps its tail and gapes for breath.
 const TAIL := ["back","loin","tail","stock","fluke"]
+const SPINE := ["head","neck","back","loin","tail","stock","fluke"]
 var _beat := 0.0
 var _slap := 0.0
+var _leap := INF                    # how long ago it leapt, and ran its head into something
+var _knock := INF
+var _was := ""
+var _crashes := 0
 
 
 func pose(dt: float) -> void:
@@ -42,6 +47,24 @@ func pose(dt: float) -> void:
 	var song := maxf(0.0,sin(t*0.83))*maxf(0.0,sin(t*3.1))*0.42
 	var gape := (song+0.07)*up*(1.0-air)+0.95*rear+0.45*air*absf(sin(_beat*0.5))+open_*(0.30+0.24*breath)
 	nod("jaw",-soft("jaw",gape*(1.0-0.9*fire),16.0 if fire > 0.3 else 8.0,dt))
+	# A leap goes through it as one wave, the head first and the flukes last; coming down it is the head again that dips first.
+	_leap += dt
+	_knock += dt
+	if mode == "leap" and _was != "leap":
+		_leap = 0.0
+	_was = mode
+	var hits := int(m.get("crashes",0))+int(dazed)
+	if hits > _crashes:
+		_knock = 0.0
+	_crashes = hits
+	var falls := soft("falls",clampf(-a.torso.linear_velocity.y/7.0,0.0,1.0)*air,6.0,dt)
+	for i in SPINE.size():
+		var wave := beat(_leap-i*0.075,0.62)
+		var after_ := beat(_leap-0.38-i*0.075,0.8)
+		nod(SPINE[i],[0.34,0.30,0.16,0.18,0.20,0.24,0.32][i]*(wave-0.55*after_)-[0.20,0.22,0.08,0.06,0.0,-0.06,-0.10][i]*falls)
+		# (Its head has met the stone: it stops, and all that comes behind it runs up into it.)
+		nod(SPINE[i],[-0.55,0.42,-0.16,0.20,-0.18,0.24,-0.30][i]*beat(_knock-i*0.035,0.75))
+	b.shift[_i("chest")] -= Vector3(a.extent.x*0.05,0,0)*beat(_knock,0.6)
 	# The fins scull in turn, spread wide in the air and brace before a blow.
 	for s: String in ["near","far"]:
 		var side := 1.0 if s == "near" else -1.0

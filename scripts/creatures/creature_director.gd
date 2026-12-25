@@ -535,6 +535,11 @@ func impact(a: Creature, school: String, form: String, power: float, at: Vector3
 		a.pending_hit = {"section": a.last_part, "spell": spell_id, "solution": a.boss}
 		if ev.kind == "cut":
 			a.pending_hit.axis = Vector3.UP.cross(direction)
+		if school == "sound" and (a.memory.get("tuned", {}) as Dictionary).has(a.last_part):
+			# (Sound makes that limb ring and only chips it, wave after wave; what breaks it is the answer to the ringing.)
+			a.pending_hit.nosever = true
+			a.pending_hit.chip_share = float(_balance.guarded_chip_share)
+			a.pending_hit.impulse = j * float(_balance.guarded_chip_share)
 		SpellHits.apply(ev, a, body, j)
 	a.pending_hit = {}
 	if not a.alive:

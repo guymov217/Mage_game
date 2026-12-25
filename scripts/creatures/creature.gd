@@ -68,6 +68,7 @@ var last_cells: Array = []
 var last_wear := 0.0               # what the last blow was worth in cells (it breaks out fewer: body.json break_share)
 var _unseen := 0.0                 # wear that has broken nothing out, as a share of the whole
 var _worn := {}                    # the same in cells, by part (a puzzle part's floor counts it)
+var _tired := {}                   # the cells a blow has worn and left standing: they are worn once
 var death_age := 0.0
 # The shared framework (docs/bestiary/FRAMEWORK.md): its answer to spells (CreatureReact, made on first use), its moves
 # (CreatureMoves), its state machine (CreatureBrain) and its animation (CreatureAnimator). A creature with none of the last three
@@ -898,6 +899,9 @@ func erase_cells(keys: Array, scatter: bool = false, axis := Vector3.DOWN, schoo
 			var k := part.grid_key(index)
 			var section := _section(k)
 			_remaining[section] -= 1
+			if _tired.erase(k):
+				_worn[section] = int(_worn.get(section, 0)) - 1
+				_unseen -= 1.0 / maxf(1.0, _whole_cells)
 			all_keys.append(k)
 			if not scatter:
 				continue
@@ -1291,12 +1295,16 @@ func chip(at: Vector3, direction: Vector3, impulse: float, school: String, secti
 				continue
 			in_heart = far <= limit * heart * heart
 		var name_ := _section(key)
+		var tired := _tired.has(key)
+		if tired and not in_heart:
+			continue
 		if spare.has(name_):
 			if int(spare[name_]) <= 0:
 				continue
-			spare[name_] = int(spare[name_]) - 1
-		last_wear += 1.0
+			spare[name_] = int(spare[name_]) - int(not tired)
+		last_wear += 0.0 if tired else 1.0
 		if not in_heart:
+			_tired[key] = true
 			_worn[name_] = int(_worn.get(name_, 0)) + 1
 			_unseen += 1.0 / maxf(1.0, _whole_cells)
 			continue

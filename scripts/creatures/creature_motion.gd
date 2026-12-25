@@ -16,6 +16,11 @@ var vel := Vector3.ZERO             # in its own frame, eased
 var wind := 0.0                     # 0..1: a blow on its way
 var fire := 0.0                     # 1 at the blow, gone soon after
 var open_ := 0.0                    # 0..1: it lies open and helpless
+var act := ""                       # the move it is busy with, as its own rules call it (BossLife.now), and how far that is, 0..1
+var rise := 0.0
+var _act_from := 0.0
+var _act_until := 0.0
+var _over := {}                     # a move that is over: how long ago
 var _mood := {}
 var _loose := PackedFloat32Array()
 var _blink := 2.0
@@ -45,6 +50,38 @@ func start() -> void:
 
 func pose(_dt: float) -> void:
 	pass
+
+
+func _watch(dt: float) -> void:
+	for id: String in _over:
+		_over[id] += dt
+	var life = a.memory.get("life")
+	if life == null:
+		return
+	var until: float = life.act_until
+	var now := String(life.act) if a.age < until else ""
+	if now != act or now != "" and until > _act_until+0.001:
+		if act != "":
+			_over[act] = 0.0
+		act = now
+		_act_from = a.age
+	_act_until = until
+	rise = clampf((a.age-_act_from)/maxf(0.05,until-_act_from),0.0,1.0) if act != "" else 0.0
+
+
+## How far it is wound up for that move of its own, 0..1.
+func build(id: String, dt: float) -> float:
+	return soft("act_"+id,smoothstep(0.0,0.7,rise) if act == id else 0.0,16.0 if act != id else 9.0,dt)
+
+
+## The blow of that move going through a limb: up at once, down slowly, `lag` seconds after the first limb that leads it.
+func after(id: String, lag := 0.0, span := 0.6) -> float:
+	return beat(float(_over.get(id,INF))-lag,span)
+
+
+static func beat(x: float, span: float) -> float:
+	x /= span
+	return 0.0 if x <= 0.0 or x >= 1.0 else smoothstep(0.0,0.22,x) if x < 0.22 else 1.0-smoothstep(0.22,1.0,x)
 
 
 ## A wanted value reached softly: `ease("jaw", 0.6, 5.0, dt)`.
@@ -154,6 +191,7 @@ func step(who: Creature, v: Node3D, dt: float) -> void:
 		fire = 1.0
 	_charged = charging
 	fire = move_toward(fire,0.0,dt*2.4)
+	_watch(dt)
 	b.rest()
 	pose(dt)
 	var gain := float(row.get("gain",1.0))

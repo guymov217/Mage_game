@@ -7,6 +7,28 @@ func pose(dt: float) -> void:
 	var stiff := 0.25 if a.age < float(a.memory.get("frozen_until",-1.0)) else 1.0
 	_roll += dt*(1.35+1.3*wind+0.8*hungry)*stiff
 	var h := a.extent.y
+	# Each blow gathers somewhere else in it: a bolt in the belly and then in the flank towards him, a rain in the sagging belly
+	# that drags the crown down, hail in the rim as it curls under. Closing its eye it parts in the middle and the rim runs round.
+	if wind > 0.02 and String(a.memory.get("storm_move","")) != "":
+		_blow = a.memory.storm_move
+	var bolts := 1.0 if _blow in ["storm_bolt","chain_storm"] else 0.0
+	var heavy := 1.0 if _blow == "downdraft" else 0.0
+	var hail := 1.0 if _blow == "hail_return" else 0.0
+	var p := player()
+	var parts := maxf(build("eye",dt),soft("parts",hungry,1.5,dt)*0.5)
+	_roll += dt*2.2*parts*stiff
+	for i in 8:
+		var id := "lobe_%d" % (i+1)
+		var way := b.at[_i(id)]-b.at[_i("core")]
+		way = Vector3(way.x,way.y,0).normalized()
+		var low := maxf(0.0,-way.y)
+		var side := maxf(0.0,way.x*signf(p.x+0.001))
+		var belly := smoothstep(0.0,0.6,wind)*(1.0-fire)
+		var flank := smoothstep(0.45,1.0,wind)*(1.0-fire)
+		grow(id,Vector3.ONE*(1.0+bolts*(0.26*low*belly*(1.0-0.6*flank)+0.30*side*flank)+heavy*0.34*low*belly-0.10*parts))
+		b.shift[_i(id)] += a.extent.y*(way*(0.05*parts+bolts*(0.05*side*flank+0.09*side*fire))
+			+Vector3.DOWN*heavy*(0.10*low+0.05)*belly+Vector3.DOWN*heavy*0.07*fire)
+		_bend(id,Vector3(0,0,-signf(way.x+0.001)*hail*(0.42*belly*(1.0-low)-0.35*fire)))
 	for i in 8:
 		var id := "lobe_%d" % (i+1)
 		var s := sin(_roll-i*TAU/8.0*2.0)
@@ -23,3 +45,4 @@ func pose(dt: float) -> void:
 	_bend("fork_l",Vector3(0,0,0.35*sin(t*3.7)))
 	_bend("fork_r",Vector3(0.2*sin(t*4.4),0,0.30*sin(t*3.3+1.0)))
 var _roll := 0.0
+var _blow := ""

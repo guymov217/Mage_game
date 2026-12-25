@@ -626,8 +626,8 @@ static func hit(a: Creature, school: String, form: String, power: float,
 		if m.cracks[part]==2 and a.active_part(part):
 			a.sever_piece(part)
 			m.tuned.erase(part)
-			if a.last_part!=part:
-				return      # (the cloth before it is not worn as well)
+			if part!="mask":
+				return      # (a limb broken off is the whole of that blow: it does not wear the glass as well)
 	if not a.active_part("mask") and not m.mask_lost:
 		m.mask_lost = true
 		_crack(a,at)
@@ -788,6 +788,9 @@ static func fire(a: Creature) -> void:
 
 static func tick(a: Creature, dt: float) -> void:
 	var m := a.memory
+	for limb: String in (m.tuned as Dictionary).keys():
+		if not a.active_part(limb):
+			m.tuned.erase(limb)      # (what has fallen off rings no more)
 	if m.move!="" and a.telegraph<=0.0:
 		# Ordinary recoil cannot erase the answer window of an already
 		# committed preview. A named counter or silence can cancel it.

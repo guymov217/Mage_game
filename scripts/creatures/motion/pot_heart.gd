@@ -15,13 +15,25 @@ func pose(dt: float) -> void:
 	var rear := wind*(1.0-fire)
 	var p := player()
 	# Its trunk twists towards him; hiding its jar, it twists on away from him, and never brings the jar round again.
-	var hides: bool = String(a.memory.get("guard","")) != ""
+	var hides: bool = String(a.memory.get("guard","")) != "" or int(a.memory.get("stage",0)) == 1
 	var look := soft("look",clampf(atan2(p.x,maxf(0.8,p.z)),-0.9,0.9)*(-0.25 if hides else 1.0-open_),2.0,dt)
 	# The trunk: a slow sway that climbs it, a twist towards him, a rear and a throw.
 	for i in 3:
 		var k := (i+1)/3.0
 		var s := t*0.9*pace-i*0.7
 		_bend(TRUNK[i],Vector3(0.055*k*sin(s*0.8)-0.11*rear+0.17*fire*k+0.10*open_,look*0.22,0.075*k*sin(s)+0.07*open_*sin(t*0.6)))
+	# Turning its jar away it winds itself up like a wrung cloth, root to crown, and unwinds past its rest.
+	var wring := soft("wring",{"tell":-1.0,"turn":1.0}.get(String(a.memory.get("guard","")),0.0)*float(a.memory.get("guard_sign",0.0)),7.0,dt)
+	for i in 3:
+		_bend(TRUNK[i],Vector3(0.05*absf(wring),0.15*wring*(i+1)/3.0,0))
+	_bend("crown",Vector3(0,0.22*soft("wring_late",wring,4.0,dt),0))
+	# Its crown of thorns closes over the bare heart: the boughs draw together and up.
+	var shut := soft("shut",1.0 if a.memory.get("crowned",false) else 0.0,3.0,dt)
+	grow("crown",Vector3(1.0-0.12*shut,1.0+0.05*shut,1.0-0.12*shut))
+	_bend("crown_l",Vector3(0,0,-0.45*shut))
+	_bend("crown_r",Vector3(0,0,0.40*shut))
+	_bend("crown_far",Vector3(0,0,0.35*shut))
+	_bend("arm_l1",Vector3(0,0,-0.25*shut))
 	# The crown lags behind it and shivers when it is hurt or about to strike.
 	var shake := (0.05*rear+0.03*rage)*sin(t*23.0)
 	_bend("crown",Vector3(0.06*sin(t*1.1-1.4)+0.12*fire,0.05*sin(t*0.7),0.08*sin(t*0.9-2.0)+shake))

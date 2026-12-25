@@ -28,7 +28,22 @@ func pose(dt: float) -> void:
 			var c := _leaf_t*1.6-i*0.9+off*2.0
 			_lift("leaf_%s%d" % [w,i+1],(0.20+0.13*i)*sin(c)+0.25*rear-0.45*fire)
 			_bend("leaf_%s%d" % [w,i+1],Vector3(0.10*sin(c*0.7+i),0,0))
+	# Its clap (memory.clap_k: under 0 the boards lie open past flat, over 0 they close on each other): the boards lead, every
+	# page is a little later than the one before it, and the loose leaves come last.
+	var k := float(a.memory.get("clap_k",0.0))
+	var late := soft("clap",k,11.0,dt)
+	var last := soft("clap_leaf",k,7.0,dt)
+	var leaf := after("board_clap",0.10,0.7)
+	var turned := sin(PI*rise) if act == "page_turn" else 0.0
+	for w: String in ["l","r"]:
+		_lift("board_%s1" % w,0.66*k)
+		_lift("board_%s2" % w,0.34*k)
+		for i in 3:
+			_lift("page_%s%d" % [w,i+1],(late-k)*(0.22+0.10*i)+0.16*leaf*sin(t*30.0-i))
+			_lift("leaf_%s%d" % [w,i+1],last*[0.62,0.20,0.10][i]+turned*[0.55,0.25,0.15][i])
+	_bend("spine",Vector3(-0.16*maxf(0.0,-k)+0.14*maxf(0.0,late),0,0))
 	for i in 3:
+		_bend("mark_%d" % (i+1),Vector3(0.35*(late-k),0,0))
 		_bend("mark_%d" % (i+1),Vector3(0.20*sin(t*2.2-i*0.9)-0.30*rear+0.55*fire,0,0.17*sin(t*1.6-i*0.8)))
 	var gaze := soft("look",clampf(atan2(player().x,maxf(1.0,player().z)),-0.6,0.6),2.5,dt)
 	_bend("spine",Vector3(0.05*sin(t*1.1)-0.07*rear+0.12*fire,gaze*0.25,0.06*sin(t*0.8)))

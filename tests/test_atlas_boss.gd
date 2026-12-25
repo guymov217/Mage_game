@@ -197,7 +197,12 @@ func test_fight_through_the_wand() -> void:
 				break
 			await get_tree().physics_frame
 		_flung(a)
-		if not await _draw(d,a,"M") or not t.check(m.burn_until > a.age,"the real Fire Bolt hits the tassel (%d)" % n):
+		# (The ribbon moves and a page may pass before it: he has three tries, as a player would.)
+		for again in 3:
+			if not await _draw(d,a,"M") or m.burn_until > a.age:
+				break
+			await get_tree().create_timer(0.8,true,true).timeout
+		if not t.check(m.burn_until > a.age,"the real Fire Bolt hits the tassel (%d)" % n):
 			break
 		for i in 180:
 			await get_tree().physics_frame
