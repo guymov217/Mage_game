@@ -209,9 +209,9 @@ func _roll(b: Dictionary, dt: float) -> void:
 
 ## A body in its way. The stone gives it a share of its own momentum and goes on with what is left.
 func _strikes(b: Dictionary) -> void:
-	for f: Fighter in others():
+	for f: Fighter in others() + ([source] if source.alive and float(b.t) > 0.4 else []):
 		var v: Vector3 = b.vel
-		if b.met.has(f.get_instance_id()):
+		if f == source or b.met.has(f.get_instance_id()):
 			# (it goes round him, never through)
 			var touch := brushes(f, b.at, float(b.r) * 0.95)
 			if touch != null:
@@ -407,10 +407,11 @@ func paint(out: Array) -> void:
 ## A rough ball of stone lumps with fire in the joints, turning as it rolls. It sags wide while it rests.
 func _boulder(out: Array, b: Dictionary) -> void:
 	var r := float(b.r)
-	var size := r * 0.5
+	var grain := minf(r * 0.5, float(cfg.grain_m))      # (a bigger boulder has more voxels, not bigger ones)
+	var size := grain
 	var grow := minf(1.0, float(b.t) * 6.0 + 0.3)
 	var squat := 0.86 + 0.06 * sin(age * 4.0 + int(b.n)) if b.rest else 1.0
-	for c: Vector3 in VoxelShape.shell_cells(Vector3.ONE * r * 0.92, r * 0.46):
+	for c: Vector3 in VoxelShape.shell_cells(Vector3.ONE * r * 0.92, grain * 0.92):
 		var id := hash(Vector3i(c * 40.0)) & 0xfff
 		var joint := id % 100 < 34
 		var at := (b.turn as Basis) * (c * (1.0 + (0.0 if joint else 0.13 * rnd(id, 2)))) * grow

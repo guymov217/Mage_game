@@ -316,7 +316,7 @@ func _eat_shots() -> void:
 func _spurt(s: Dictionary) -> float:
 	if float(age) < 0.25:
 		return 0.0
-	return float(cfg.spurt_tall_m) * (0.72 + 0.28 * sin(age * 5.0 + int(s.n) * 1.9)) * _fade() * minf(1.0, age * 2.0)
+	return float(cfg.spurt_tall_m) * (0.84 + 0.16 * sin(age * 5.0 + int(s.n) * 1.9)) * _fade() * minf(1.0, age * 2.0)
 
 
 func _spit() -> void:

@@ -18,6 +18,9 @@ var _away := Vector3.INF
 var _until := -1.0
 
 
+var _drawn: Array = []               # the pairs it drew last
+
+
 ## Null in the School Lab (its rival is taught by the lab) and wherever there are no pairs.
 static func join(b: DuelBot) -> RefCounted:
 	var u := b.court.get_node_or_null("UniquePairs")
@@ -43,7 +46,11 @@ func attack(me: Dictionary, foe: Dictionary, symbols: Array, plain: Dictionary) 
 	var open := reasons(me, foe).filter(func(r): return r.pair in held)
 	if open.is_empty():
 		return plain
+	var fresh := open.filter(func(r): return r.pair not in _drawn)      # (he does not show the same trick twice running)
+	if not fresh.is_empty():
+		open = fresh
 	var pick: Dictionary = open[rng.randi_range(0, open.size() - 1)]
+	_drawn = [pick.pair] + _drawn.slice(0, int(cfg.repeat) - 1)
 	var ids := (pick.pair as String).split("+")
 	var glyphs := []
 	for id in ids:

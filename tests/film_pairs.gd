@@ -48,41 +48,35 @@ const SHOTS := {
 		[["three_arcs", "triangle"], "bolt", "now", 2.0],
 		[["three_arcs", "triangle"], "raise", "near", 3.6]]},
 	"steam_cloud": {"arena": "bell_market", "casts": [
-		[["M", "wave"], "bolt", "lead", 3.4],
-		[["M", "wave"], "bolt", "lead", 3.0, "close"],
-		[["M", "wave"], "wall", "ahead", 3.0],
-		[["M", "wave"], "raise", "near", 5.0],
-		[["M", "wave"], "beam", "lead", 3.0], [["M", "wave"], "nova", "ahead", 2.6], [["M", "wave"], "rune", "near", 3.0], [["M", "wave"], "burst", "lead", 2.6]]},
+		[["M", "wave"], "bolt", "lead", 3.2],
+		[["M", "wave"], "bolt", "lead", 2.6, "close"],
+		[["M", "wave"], "wall", "ahead", 2.8],
+		[["M", "wave"], "beam", "lead", 2.8]]},
 	"steam_vents": {"arena": "bell_market", "casts": [
-		[["wave", "M"], "bolt", "lead", 3.4],
-		[["wave", "M"], "bolt", "lead", 3.0, "close"],
-		[["wave", "M"], "wall", "ahead", 3.0],
-		[["wave", "M"], "raise", "near", 5.0],
-		[["wave", "M"], "beam", "lead", 3.0], [["wave", "M"], "nova", "ahead", 2.6], [["wave", "M"], "rune", "near", 3.0], [["wave", "M"], "burst", "lead", 2.6]]},
+		[["wave", "M"], "bolt", "lead", 3.0],
+		[["wave", "M"], "bolt", "lead", 2.6, "close"],
+		[["wave", "M"], "wall", "ahead", 3.0, "shot"],
+		[["wave", "M"], "raise", "near", 3.4]]},
 	"magma_pool": {"arena": "bell_market", "casts": [
 		[["M", "square"], "bolt", "lead", 3.4],
-		[["M", "square"], "bolt", "lead", 3.0, "close"],
-		[["M", "square"], "wall", "ahead", 3.0],
-		[["M", "square"], "raise", "near", 5.0],
-		[["M", "square"], "beam", "lead", 3.0], [["M", "square"], "nova", "ahead", 2.6], [["M", "square"], "rune", "near", 3.0], [["M", "square"], "burst", "lead", 2.6]]},
+		[["M", "square"], "bolt", "lead", 2.8, "close"],
+		[["M", "square"], "wall", "ahead", 3.0, "shot"],
+		[["M", "square"], "raise", "near", 4.4]]},
 	"magma_rock": {"arena": "bell_market", "casts": [
 		[["square", "M"], "bolt", "lead", 3.4],
-		[["square", "M"], "bolt", "lead", 3.0, "close"],
-		[["square", "M"], "wall", "ahead", 3.0],
-		[["square", "M"], "raise", "near", 5.0],
-		[["square", "M"], "beam", "lead", 3.0], [["square", "M"], "nova", "ahead", 2.6], [["square", "M"], "rune", "near", 3.0], [["square", "M"], "burst", "lead", 2.6]]},
+		[["square", "M"], "bolt", "lead", 2.8, "close"],
+		[["square", "M"], "wall", "ahead", 3.2, "shot"],
+		[["square", "M"], "raise", "near", 3.8]]},
 	"mud_pool": {"arena": "bell_market", "casts": [
 		[["wave", "square"], "bolt", "lead", 3.4],
-		[["wave", "square"], "bolt", "lead", 3.0, "close"],
-		[["wave", "square"], "wall", "ahead", 3.0],
-		[["wave", "square"], "raise", "near", 5.0],
-		[["wave", "square"], "beam", "lead", 3.0], [["wave", "square"], "nova", "ahead", 2.6], [["wave", "square"], "rune", "near", 3.0], [["wave", "square"], "burst", "lead", 2.6]]},
+		[["wave", "square"], "bolt", "lead", 2.8, "close"],
+		[["wave", "square"], "wall", "ahead", 3.0, "shot"],
+		[["wave", "square"], "raise", "near", 2.8]]},
 	"mud_cast": {"arena": "bell_market", "casts": [
-		[["square", "wave"], "bolt", "lead", 3.4],
-		[["square", "wave"], "bolt", "lead", 3.0, "close"],
-		[["square", "wave"], "wall", "ahead", 3.0],
-		[["square", "wave"], "raise", "near", 5.0],
-		[["square", "wave"], "beam", "lead", 3.0], [["square", "wave"], "nova", "ahead", 2.6], [["square", "wave"], "rune", "near", 3.0], [["square", "wave"], "burst", "lead", 2.6]]},
+		[["square", "wave"], "bolt", "lead", 3.2],
+		[["square", "wave"], "bolt", "lead", 2.8, "close"],
+		[["square", "wave"], "wall", "ahead", 3.0, "shot"],
+		[["square", "wave"], "raise", "near", 4.2]]},
 	"wildfire_forms": {"arena": "library", "casts": [
 		[["Y", "M"], "rune", "near", 2.6], [["Y", "M"], "burst", "foe", 2.4], [["Y", "M"], "nova", "ahead", 2.4], [["Y", "M"], "beam", "foe", 2.8],
 		[["M", "Y"], "nova", "ahead", 2.2], [["M", "Y"], "wall", "ahead", 2.8], [["M", "Y"], "raise", "near", 3.0], [["Y", "M"], "raise", "near", 3.6]]},
@@ -258,6 +252,8 @@ func _run() -> void:
 		_due = Array(OS.get_environment("AT").split_floats(",")) if stills != "" else []
 		var n := roundi(float(row[3]) * HZ)
 		for i in n:
+			if "shot" in row and i == 96:
+				_shoot(foe)
 			if "bolt_away" in row and i in range(130, 150):
 				# He bolts for the wall.
 				for p: VoxelPart in foe.parts:
@@ -280,6 +276,13 @@ func _run() -> void:
 				var g: Variant = x.get("roots")
 				print("FILM told ", x.name, " ", x.spec.form, " ", x.told.keys(), " ", x.told.get("gripped", x.told.get("lodged", "")), " nodes ", g.pos.size() if g != null else 0, " char ", Array(g.state).filter(func(q): return q >= 2).size() if g != null else 0)
 	get_tree().quit()
+
+
+## The rival's plain stone at the player's chest: what does the wall between them do with it?
+func _shoot(foe: Fighter) -> void:
+	var to := m.wizard(0).f.torso.global_position
+	var from := foe.torso.global_position + (to - foe.torso.global_position).slide(UP).normalized() * 0.7 + UP * 0.2
+	SpellPhysics.bolt({"school": "earth", "from": from, "to": to, "size": 1, "charge": 1.0, "cast": 9500 + _shot, "speed": 13.0, "J": 24.0, "caster": foe})
 
 
 ## A great ball of fire comes down on the spot where the ally stands.
