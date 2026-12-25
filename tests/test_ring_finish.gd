@@ -102,9 +102,9 @@ func _run_pair(d: CreatureDirector, ui: View, limb: String) -> void:
 		await _steps(1)
 	print("RING_FINISH ",JSON.stringify({"limb":limb,"nova_mana":ring.mana_before-ring.mana_after,
 			"bolt_mana":paid,"form":rock.spec.form,"body":rock.spec.subject,"size":rock.result.size_ratio,
-			"target":str(target),"mirror":str(a.pos()),"stand":str(d.player()),"aim":str(rock.lock_point),"tip":str(rock.tip),"arc":rock.spec.arc,
+			"target":str(target),"aim":str(rock.lock_point),"tip":str(rock.tip),"arc":rock.spec.arc,
 			"first":ring.fired_at,"second":rock.fired_at,"auto":rock.auto_fired,"hit":end,
-			"active":a.active_part(limb),"now":str(a.pos()),"marks":m.tuned.keys(),"cracks":m.cracks,"stage":m.stage,
+			"active":a.active_part(limb),"marks":m.tuned.keys(),"cracks":m.cracks,"stage":m.stage,
 			"returns":m.returns.size(),"before":prompt,"after":ui._resonance_hint(a)}))
 	t.check(not rock.auto_fired and rock.fired_at>rock.charged_at and rock.charged_at>ring.fired_at \
 			and end.get("same",false) and (end.part==limb or end.part=="mantle") and d.projectiles.event_for(end.id)==rock,

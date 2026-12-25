@@ -105,7 +105,7 @@ func test_hail_returns_solid_matter() -> void:
 func _steam(d: CreatureDirector, a: Creature, hold := false) -> bool:
 	var cam := d.yard.magister
 	var pen := d.yard.caster
-	var target := a.pos()
+	var target := a.part_target("vortex") if a.active_part("vortex") else a.pos()     # (its flesh, where the bend has it)
 	for i in 5:
 		var way := cam.global_position.direction_to(target)
 		cam.yaw = atan2(way.x, way.z)
@@ -156,7 +156,7 @@ func _run(hard: bool, goal: int) -> void:
 			if d.finished or (not d.active.is_empty() and d.active[0].memory.breaks > count):
 				break
 		if count + 1 == goal:
-			t.check(d.finished and d.victory, "only the final break ends the fight")
+			t.check(d.finished and d.victory, "only the final break ends the fight (breaks %d of %d, struck %s, hungry %s, spell %d)" % [a.memory.breaks,goal,a.last_part,a.memory.hungry,a.last_spell_id])
 		elif not t.check(not d.finished and d.active[0].memory.breaks == count + 1, "one aimed steam bolt solves one phase %d" % (count + 1)):
 			break
 		elif count == 0:

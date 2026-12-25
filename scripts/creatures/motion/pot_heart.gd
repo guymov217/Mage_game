@@ -14,7 +14,9 @@ func pose(dt: float) -> void:
 	var pace := 1.0+0.6*rage
 	var rear := wind*(1.0-fire)
 	var p := player()
-	var look := soft("look",clampf(atan2(p.x,maxf(0.8,p.z)),-0.9,0.9)*(1.0-open_),2.0,dt)
+	# Its trunk twists towards him; hiding its jar, it twists on away from him, and never brings the jar round again.
+	var hides: bool = String(a.memory.get("guard","")) != ""
+	var look := soft("look",clampf(atan2(p.x,maxf(0.8,p.z)),-0.9,0.9)*(-0.25 if hides else 1.0-open_),2.0,dt)
 	# The trunk: a slow sway that climbs it, a twist towards him, a rear and a throw.
 	for i in 3:
 		var k := (i+1)/3.0
