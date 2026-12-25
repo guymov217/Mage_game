@@ -339,11 +339,34 @@ func _fly(dt: float) -> void:
 	var want := (goal - (hornet.at as Vector3)).limit_length(1.0) * (float(cfg.dive_mps) if hornet.dive else float(cfg.fly_mps))
 	hornet.vel = (hornet.vel as Vector3).lerp(want, clampf(dt * (7.0 if hornet.dive else 3.0), 0.0, 1.0))
 	var next: Vector3 = hornet.at + hornet.vel * dt
-	if sees(hornet.at, next):
+	# (its nose meets the wall, not its middle)
+	if sees(hornet.at, next + (hornet.vel as Vector3).normalized() * float(cfg.hornet_nose_m) * float(cfg.hornet_k)):
 		hornet.at = next
 	else:
 		hornet.vel = -(hornet.vel as Vector3) * 0.5
 		hornet.dive = false
+	hornet.fit = minf(_room(f) / float(cfg.hornet_long_m), float(hornet.get("fit", 0.0)) + float(cfg.hornet_grow_s) * dt)
+
+
+## The clear way (m) from the hornet to the man it hunts and to the walls about it.
+func _room(f: Fighter) -> float:
+	var room := float(cfg.hornet_long_m) * float(cfg.hornet_k) * float(cfg.hornet_far_k)
+	if f != null:
+		room = minf(room, (hornet.at as Vector3).distance_to(f.torso.global_position) - f.torso.half_ext.x)
+	var b := SolidPieces.basis_fwd(hornet.vel)
+	for way: Vector3 in [b.z, -b.z, b.x, -b.x]:
+		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(hornet.at, hornet.at + way * room, MASK))
+		if not hit.is_empty():
+			room = (hornet.at as Vector3).distance_to(hit.position)
+	return maxf(0.0, room)
+
+
+## How large it is drawn. Larger far from the eye, so that the man it hunts and the man who sent it both see it across the yard;
+## never larger than the room about it, so it is back at its own size when it strikes and never shows through a head or a wall.
+func hornet_size() -> float:
+	var eye := get_viewport().get_camera_3d()
+	var far := clampf(eye.global_position.distance_to(hornet.at) / float(cfg.hornet_near_m), 1.0, float(cfg.hornet_far_k)) if eye != null else 1.0
+	return float(cfg.hornet_k) * clampf(float(hornet.get("fit", 0.0)) / float(cfg.hornet_k), 1.0, far)
 
 
 func _reach(dt: float) -> void:
@@ -513,9 +536,7 @@ func _draw_buried(out: Array) -> void:
 
 
 func _draw_hornet(out: Array) -> void:
-	# Drawn larger far away, so that the man it hunts and the man who sent it both see it across the yard.
-	var eye := get_viewport().get_camera_3d()
-	var big := float(cfg.hornet_k) * (clampf(eye.global_position.distance_to(hornet.at) / float(cfg.hornet_near_m), 1.0, float(cfg.hornet_far_k)) if eye != null else 1.0)
+	var big := hornet_size()
 	var t := Transform3D(SolidPieces.basis_fwd(hornet.vel if (hornet.vel as Vector3).length() > 0.4 else flat_aim()) * Basis.from_scale(Vector3.ONE * big), hornet.at)
 	# Head, thorax, three-ringed belly and a white-hot sting; four iron wings that blur.
 	for i in 5:
