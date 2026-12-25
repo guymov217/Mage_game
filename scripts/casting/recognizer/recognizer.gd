@@ -121,6 +121,11 @@ var _hook_deep_gain: float
 var _mark_deep: Array          ## ending.mark_deep_fracs
 var _mark_deep_gain: float
 var _mark_deep_rise: float
+var _nova_deep: Array          ## ending.nova_deep_cuts: from, to, step
+var _nova_deep_gain: float
+var _nova_deep_near: float
+var _nova_deep_far: float
+var _nova_deep_size: float
 var _recoil_max: float
 var _recoil_max_h: float
 var _recoil_turn: float
@@ -262,6 +267,11 @@ func _init(symbol_set: Array = []) -> void:
 	_mark_deep = Tuning.arr("ending.mark_deep_fracs")
 	_mark_deep_gain = Tuning.f("ending.mark_deep_gain")
 	_mark_deep_rise = Tuning.f("ending.mark_deep_max_rise")
+	_nova_deep = Tuning.arr("ending.nova_deep_cuts")
+	_nova_deep_gain = Tuning.f("ending.nova_deep_gain")
+	_nova_deep_near = Tuning.f("ending.nova_deep_near")
+	_nova_deep_far = Tuning.f("ending.nova_deep_far")
+	_nova_deep_size = Tuning.f("ending.nova_deep_size")
 	_recoil_max = Tuning.f("ending.recoil_max_frac")
 	_recoil_max_h = Tuning.f("ending.recoil_max_h")
 	_recoil_turn = Tuning.f("ending.recoil_min_turn_deg")
@@ -817,6 +827,7 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			"dir": cl.get("dir", Vector2.ZERO), "gpts": gpts, "closes": c["kind"] != "nova" and cl["ending"] != "orbit" and _tail_closes(tpts, gpts, gbox, cl["ending"] != "wall"),
 			"xloops": int(cl.get("loops", 0)), "apex": ci3 + int(cl.get("apex", 0)), "stop_cue": stop_cue,
 			"tail_need": _flick_need(cl["ending"], tpts, gbox, speed_cue)})
+	_ring_pass(hyps, pts, cum, total, syms, opts, strict)
 	_tick_pass(hyps, pts, cum, total, syms, opts, strict)
 	_hook_pass(hyps, pts, cum, total, syms, opts, strict)
 	if hyps.is_empty():
@@ -960,6 +971,64 @@ func _square_joins_flick(hyps: Array, pts: PackedVector2Array, cum: PackedFloat3
 		if flick["ending"] == "bolt" and float(flick["cue"]) >= _lead_cue and absf(cum[int(flick["cut"])] - cum[apex]) <= join:
 			return true
 	return false
+
+
+## A Nova's ring that _nova_cut did not find, or cut in the wrong place (docs/tech/glyph_reading.md A9). The way out from the
+## glyph to the ring is part of neither, so where the ring begins cannot be told from the ring: the glyph decides. Each cut
+## along the stroke whose tail goes round what was drawn before it is read, and the best glyph stands if it reads
+## ending.nova_deep_gain better than the whole line and than every other cut.
+func _ring_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, total: float, syms: Array, opts: Dictionary, strict: float) -> void:
+	if not _has_power("nova"):
+		return
+	var n := pts.size()
+	var cuts: Array = []
+	var u := float(_nova_deep[0])
+	while u <= float(_nova_deep[1]) + 1e-6:
+		var k := _index_at(cum, u * total)
+		u += float(_nova_deep[2])
+		if k >= 6 and k <= n - 10 and not k in cuts and _rings(pts, k):
+			cuts.append(k)
+	if cuts.is_empty():
+		return
+	var best := {}
+	var cut := 0
+	for k: int in cuts:
+		var sr := _search(pts.slice(0, k + 1), syms, opts, strict)
+		if sr["label"] != "" and (best.is_empty() or float(sr["score"]) > float(best["score"])):
+			best = sr
+			cut = k
+	if best.is_empty() or float(best["score"]) < _mixture_floor or _curls_on(pts, cut):
+		return
+	var bar := float(_search(pts, syms, opts, strict)["score"])
+	var others := hyps.filter(func(o: Dictionary) -> bool: return o["ending"] == "nova")
+	for o: Dictionary in hyps:
+		bar = maxf(bar, float(_search(o["gpts"], syms, opts, strict)["score"]))
+	if float(best["score"]) < bar + _nova_deep_gain:
+		return
+	for o: Dictionary in others:
+		hyps.erase(o)
+	hyps.append({"kind": "nova", "cut": cut, "ending": "nova", "p": 1.0, "cue": 1.0, "charge": 0.0, "dir": Vector2.ZERO,
+		"gpts": pts.slice(0, cut + 1), "closes": false, "xloops": 0, "apex": cut, "stop_cue": false, "tail_need": INF})
+
+
+## Whether the stroke from `cut` on is one ring round all that was drawn before it.
+func _rings(pts: PackedVector2Array, cut: int) -> bool:
+	var glyph := pts.slice(0, cut + 1)
+	var tail := pts.slice(cut)
+	var box := _bbox(glyph)
+	var half := 0.5 * box.size.length()
+	if 2.0 * half > _nova_deep_size * _bbox(tail).size.length():
+		return false
+	var c := box.get_center()
+	var acc := 0.0
+	var skip := tail.size() / 6      # (the pen on its way out to the ring)
+	for j in range(1, tail.size()):
+		acc += (tail[j - 1] - c).angle_to(tail[j] - c)
+		var r := tail[j].distance_to(c)
+		if j > skip and (r < _nova_deep_near * half or r > _nova_deep_far * half):
+			return false
+	var sweep := absf(rad_to_deg(acc))
+	return sweep >= _nova_sweep and sweep <= NOVA_MAX_SWEEP and _encloses(tail, glyph)
 
 
 ## The ticks among the hypotheses (docs/DESIGN.md "סמלי הסיום: סימן"):

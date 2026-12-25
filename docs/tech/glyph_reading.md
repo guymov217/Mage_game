@@ -763,6 +763,12 @@ the ring) and `beam_cue` lets go a reaction time (median 0.22 s) after the ring 
   came. A Nova drawn round a C in the same sense, with no corner, can be lost to this.
 - Right Novas: 65% to 85% at level 0.5 and 50% to 73% at level 1.0 in the probe. The 97% asked of the test's clean rings is
   not met: 6 of its 102 clean rings are missed, and the test allows 7.
+- **A9, second pass (25 December, `_ring_pass`).** The way out from the glyph to the ring belongs to neither, so the ring
+  cannot say where it begins; one lost Nova in three had a cut, but a wrong one, and the rest had none. Now each cut from
+  0.16 to 0.6 of the stroke (`ending.nova_deep_cuts`) whose tail goes once round what came before it is read, and the best
+  glyph stands if it reads `ending.nova_deep_gain` (0.05) better than the whole line and than every other cut. On 204 fresh
+  strokes (levels 0.5 and 1.0) Novas with the right glyph go from 154 to 186. Of 552 strokes most like a Nova (spirals and
+  closed glyphs with other endings) none changed; in an earlier set of 918 other strokes one spiral Burst became a Nova.
 - **A10 is cut.** Read at full resolution, Tether, Orbit and Nova are still 5 to 20 points worse than on the network form.
   Nothing in the game reads at full resolution (the option serves the probe), so no player meets it.
 
