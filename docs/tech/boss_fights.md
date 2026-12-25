@@ -59,7 +59,17 @@ Guy, 25 Dec. Once he has broken its jar and the glass has grown back before he r
 amber seams: as soon as the next root is out it bursts by itself. A crown of thorns that has burnt does not close again before the
 next blow on the heart. Roots he has torn out stay counted. And each time it drinks again before he has broken the glass, the next
 thirst is 4 s longer (three times at most, `dry_s`): this is where a slow player lost most of his time. He still has to tear a root out and go round it. A blow on the heart
-makes everything whole again (`heart_acts.gd`: `thin`, `regrown`, `struck`).
+makes everything whole again (`heart_acts.gd`: `thin`, `regrown`, `struck`, `outlasted`).
+
+The learner, seeds 1 to 12, each fight in a run of its own:
+
+| | won | mean | longest |
+|---|---|---|---|
+| before | 11 of 12 | 101 s | 229 s |
+| **now** | 11 of 12 | 88 s | 135 s |
+
+It is no easier to win, and nobody goes round and round any more. (Older figures from several seeds in one run are too harsh: the
+scripted player's dash clock went over from one fight to the next, so he could not dash at first. `living_legs.gd` resets it now.)
 
 ## No dead ends
 
