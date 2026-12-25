@@ -41,13 +41,15 @@ func pairs_in(d: CreatureDirector) -> Node:
 func cast_at(d: CreatureDirector, a: Creature, symbols: Array, form := "bolt") -> Node:
 	var ci := d.yard.caster
 	d.caster.pool.mana = Tuning.f("mana.max")
-	var before: Node = pairs_in(d).last
+	var before: Variant = pairs_in(d).last if is_instance_valid(pairs_in(d).last) else null
 	look(d, a.pos())
-	var pen := Guide.GuidePen.new(12)
-	pen.direction = Picker.flick(symbols[-1])
-	var st := practised(d.caster, symbols, form, {"symbols": symbols, "ending": form, "noise": 0.0, "size": 0.23, "speed": 1.2, "comma_s": 0.55,
-		"events": true, "hz": HZ, "screen": get_viewport().get_visible_rect().size}, pen if form == "bolt" else StrokeSynth.new(12))
-	await draw(d.yard, st, ci.wand_hand())
+	var sheet := func(first: int) -> Stroke:
+		var pen: StrokeSynth = Guide.GuidePen.new(12 + first) if form == "bolt" else StrokeSynth.new(12 + first)
+		if form == "bolt":
+			pen.direction = Picker.flick(symbols[-1])
+		return practised(d.caster, symbols, form, {"symbols": symbols, "ending": form, "noise": 0.0, "size": 0.23, "speed": 1.2, "comma_s": 0.55,
+		"events": true, "hz": HZ, "screen": get_viewport().get_visible_rect().size}, pen, first)
+	await draw_until(d.yard, d.caster, symbols, form, sheet)
 	if ci.charged():
 		await Kit.steps(self, 4)
 		if is_instance_valid(a):
@@ -55,6 +57,6 @@ func cast_at(d: CreatureDirector, a: Creature, symbols: Array, form := "bolt") -
 		await tap(d.yard, ci.wand_hand())
 	for i in 4:
 		await Kit.steps(self, 1)
-		if pairs_in(d).last != before:
+		if is_instance_valid(pairs_in(d).last) and pairs_in(d).last != before:
 			return pairs_in(d).last
 	return null
