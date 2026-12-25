@@ -9,6 +9,7 @@ extends "res://tests/campaign_hand.gd"
 ##   SECONDS   when to give up, default 100
 ##   FROM, TO  movie frames: the world is drawn only between them (a film in short pieces; the fight itself is the same one)
 ##   EVERY     n: only every nth of those (stills of a whole fight, to look it through)
+##   PIECES    "100-200,350-400": only these movie frames, instead of FROM and TO (one short film out of a whole fight)
 ##   FILM      1: draw every frame (for --write-movie), and stay AFTER seconds past the end
 ## Run: --headless --single-threaded-scene --path . --fixed-fps 120 -- --probe living_bosses
 const Course := preload("res://scripts/ordan/hub/academy_course.gd")
@@ -32,7 +33,7 @@ func env(key: String, fallback: String) -> String:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_viewport().scaling_3d_scale = float(env("SCALE_3D","1"))
-	if env("FROM","") != "":
+	if env("FROM","") != "" or env("PIECES","") != "":
 		get_viewport().disable_3d = true
 		get_tree().process_frame.connect(_shutter)
 	for id in env("BOSS","pot_heart").split(","):
@@ -45,6 +46,12 @@ func _ready() -> void:
 
 func _shutter() -> void:
 	var n := Engine.get_process_frames()
+	if env("PIECES","") != "":
+		var pieces := Array(env("PIECES","").split(",")).map(func(piece: String) -> PackedStringArray: return piece.split("-"))
+		get_viewport().disable_3d = not pieces.any(func(piece: PackedStringArray) -> bool: return n >= int(piece[0]) and n <= int(piece[1]))
+		if n > int(pieces[-1][1]):
+			get_tree().quit()
+		return
 	get_viewport().disable_3d = n < int(env("FROM","0")) or n > int(env("TO","999999")) or n%int(env("EVERY","1")) != 0
 	if n > int(env("TO","999999")):
 		get_tree().quit()

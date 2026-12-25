@@ -176,7 +176,7 @@ func _step() -> void:
 	var want := post-p if post.is_finite() else Vector3.ZERO
 	want.y = 0.0
 	# It draws back for a blow of its own (seen in its body): he does not wait for it where he stands.
-	var blow := _blow()
+	var blow := _blow() if not _shaded(seen) else 0.0   # (a glare is not stepped aside from: its shade is the answer)
 	if blow > 0.0 and blow < 0.8 and want.length() < 1.2:
 		var side := (p-boss.pos()).slide(Vector3.UP).cross(Vector3.UP).normalized()
 		want += side*(1.5 if side.dot(-p) > 0.0 else -1.5)
@@ -185,7 +185,7 @@ func _step() -> void:
 		want = Vector3.ZERO
 	# Something in his way (a screen it grew, a bed of stone): he goes round it, as anyone does.
 	if d.clock-_was_at > 0.4:
-		if _keep != Vector3.ZERO and p.distance_to(_was) < 0.25 and d.wizard.f.state == "stand":
+		if _keep != Vector3.ZERO and want.length() > 0.7 and p.distance_to(_was) < 0.25 and d.wizard.f.state == "stand":
 			_blocked = _keep
 			_blocked_till = d.clock+1.2
 			host.hit_key(KEY_SPACE)   # (rubble round his shins: over it)
@@ -238,6 +238,10 @@ func _step() -> void:
 				_dash_at = d.clock
 				host.hit_key(KEY_SPACE)
 				break
+
+
+func _shaded(seen: Array) -> bool:
+	return seen.any(func(h: Dictionary) -> bool: return float(h.cover) > 0.0)
 
 
 ## How long until the nearest blow that is not the ground's (INF: none is on its way).

@@ -182,7 +182,7 @@ static func paint(a: Creature) -> void:
 			var r := 0.62*sin(PI*(0.16+0.74*u))+0.05
 			var p := Vector3(cos(turn+u*1.1)*r,-0.55+1.25*u,sin(turn+u*1.1)*r)
 			var hue := THORN if j%2 else THORN.lightened(0.16)
-			var glow := 0.05
+			var glow := 0.0
 			if burn > 0.0:
 				p += Vector3(p.x,0.0,p.z)*burn*1.3+UP*(0.5*burn-2.6*burn*burn)
 				hue = hue.lerp(EMBER,clampf(1.6-burn*1.6+0.2*sin(i*3.1+j),0.0,1.0))

@@ -136,9 +136,9 @@ static func _paint(a: Creature, c: Area3D) -> void:
 		out.append([way*0.12+UP*-0.17,0.13,Color("7a5a48"),0.0,0.6])
 	for i in 36:
 		var way := Vector3(sin(TAU*(i%3)/3.0),0,cos(TAU*(i%3)/3.0))*0.24
-		out.append([way*(1.0-float(i)/36.0)+UP*(-0.05+0.034*i),0.03,Color("e6d6c0"),0.25,0.0])
+		out.append([way*(1.0-float(i)/36.0)+UP*(-0.05+0.034*i),0.03,Color("e6d6c0"),0.0,0.0])
 	for i in 48:
-		out.append([UP*(1.2+0.075*i),0.03,Color("e6d6c0"),0.25,0.0])
+		out.append([UP*(1.2+0.075*i),0.03,Color("e6d6c0"),0.0,0.0])
 	for j in 3:
 		var foot := Vector3(0.13*cos(TAU*j/3.0),-0.05,0.13*sin(TAU*j/3.0))
 		for i in [4,6,3][j]:

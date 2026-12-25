@@ -274,7 +274,7 @@ static func _paint(a: Creature, leaf: Dictionary) -> void:
 			var curl := 0.10*maxf(0.0,(i+j-10.0)/4.0)+0.35*lift*sin(a.age*5.0+x*3.0)*0.2
 			var line: bool = j%2 == 1 and i > 0 and i < 8 and (i*3+j)%7 != 0
 			var c := Color("ff7a2a") if hot else (INK if line else PAPER)
-			out.append([Vector3(x,0.0+lift+curl,z),0.18,c,1.8 if hot else 0.12,0.0 if hot else 0.8])
+			out.append([Vector3(x,lift+curl,z),0.18,c,1.8 if hot else 0.0,0.0 if hot else 0.8])
 	if burn > 0.0:
 		for i in 14:
 			var u := fposmod(a.age*1.3+i*0.271,1.0)
@@ -315,6 +315,7 @@ static func sheet(a: Creature) -> void:
 	var turn := 0.16*p*p+clampf(after/0.42,0.0,1.0)*1.75
 	var fade := clampf((after-0.30)/0.55,0.0,1.0)
 	var out := []
+	var cam := a.get_viewport().get_camera_3d()
 	for i in 30:
 		for j in 13:
 			var x := -9.6+0.64*i
@@ -326,7 +327,10 @@ static func sheet(a: Creature) -> void:
 			var bend := turn*(0.35+0.65*u)
 			var at := Vector3(x,0.02+r*sin(bend)+(0.05*p*sin(a.age*30.0+i) if after <= 0.0 else 0.0),side*r*cos(bend))
 			at += Vector3(sin(i*2.4+j),1.2-3.6*fade,cos(i*1.7))*fade*(0.6+u)
-			out.append([at,0.56*(1.0-fade),INK.lightened(0.12) if line else PAPER,0.10+0.5*p*p*(1.0 if j == 12 else 0.0),0.7])
+			# (nothing of it flies into the eyes that look over his shoulder)
+			if cam != null and art.to_global(at).distance_to(cam.global_position) < 2.4:
+				continue
+			out.append([at,0.56*(1.0-fade),INK.lightened(0.12) if line else PAPER,0.0,0.7])
 	art.set_cubes(out)
 
 

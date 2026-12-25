@@ -112,7 +112,7 @@ static func _pane(a: Creature, at: Vector3, yaw: float) -> void:
 			var rim := i in [0,12] or j in [0,11]
 			var gleam := absi(i-j) in [2,3]
 			if rim or gleam or (i*5+j*3)%7 == 0:
-				out.append([Vector3(x,y,0.0),0.22 if rim else 0.18,RIM if rim else GLASS,0.55 if gleam else (0.0 if rim else 0.18),0.5 if rim else 0.0])
+				out.append([Vector3(x,y,0.0),0.22 if rim else 0.18,RIM if rim else GLASS,0.55 if gleam else (0.0 if rim else 0.45),0.5 if rim else 0.0])
 	art.set_cubes(out)
 	a.director.flash(at+UP,GLASS,0.9)
 
