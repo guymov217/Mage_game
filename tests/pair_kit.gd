@@ -118,7 +118,7 @@ func until(n: int, done_fn: Callable) -> bool:
 
 
 ## The rival draws, charges and fires at the player (a match with `pairs_both_seats`).
-func rival_casts(m: DuelMatch, symbols: Array, form := "bolt") -> Node:
+func rival_casts(m: DuelMatch, symbols: Array, form := "bolt", limb := "") -> Node:
 	var ci: CasterInput = m.inputs[1]
 	var me := m.wizard(0).f
 	m.casters[1].pool.mana = Tuning.f("mana.max")
@@ -145,7 +145,8 @@ func rival_casts(m: DuelMatch, symbols: Array, form := "bolt") -> Node:
 		print("the rival's ", symbols, " did not charge")
 		return null
 	await Kit.steps(self, 6)
-	aim_at(m, me.torso.global_position + me.torso.linear_velocity.slide(UP) * 0.3, 1)
+	var mark: VoxelPart = me.by_name.get(limb, me.torso)
+	aim_at(m, mark.global_position + me.torso.linear_velocity.slide(UP) * 0.3, 1)
 	ci.press(ci.wand_hand())
 	await frames(2)
 	ci.unpress(ci.wand_hand())

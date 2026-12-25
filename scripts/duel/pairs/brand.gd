@@ -513,14 +513,16 @@ func _draw_buried(out: Array) -> void:
 
 
 func _draw_hornet(out: Array) -> void:
-	var big := float(cfg.hornet_k)
+	# Drawn larger far away, so that the man it hunts and the man who sent it both see it across the yard.
+	var eye := get_viewport().get_camera_3d()
+	var big := float(cfg.hornet_k) * (clampf(eye.global_position.distance_to(hornet.at) / float(cfg.hornet_near_m), 1.0, float(cfg.hornet_far_k)) if eye != null else 1.0)
 	var t := Transform3D(SolidPieces.basis_fwd(hornet.vel if (hornet.vel as Vector3).length() > 0.4 else flat_aim()) * Basis.from_scale(Vector3.ONE * big), hornet.at)
 	# Head, thorax, three-ringed belly and a white-hot sting; four iron wings that blur.
 	for i in 5:
 		var w: float = [0.17, 0.21, 0.23, 0.19, 0.12][i]
 		for k in 6:
 			var a := TAU * k / 6.0
-			out.append(VoxelShape.cube(t * Vector3(cos(a) * w * 0.6, sin(a) * w * 0.6, -0.26 + 0.14 * i), 0.13 * big, forge(0.25 + 0.2 * i if i > 1 else 0.0, k + i), 0.42 * i, 1.0 if i < 2 else 0.0))
+			out.append(VoxelShape.cube(t * Vector3(cos(a) * w * 0.6, sin(a) * w * 0.6, -0.26 + 0.14 * i), 0.13 * big, forge(0.45 + 0.16 * i if i > 1 else 0.0, k + i), 0.6 * i, 1.0 if i < 2 else 0.0))
 	for j in 4:
 		out.append(VoxelShape.cube(t * Vector3(0, -0.03 * j, 0.42 + 0.07 * j), (0.085 - 0.014 * j) * big, HOT[0], 2.6))
 	for s in [-1.0, 1.0]:

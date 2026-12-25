@@ -149,6 +149,10 @@ he walks and draws again. `PAIR=on_you` shows it from the player's own camera.
 | Splinter | thrown back 3.8 m/s, 9 voxels | slowed 0.6 s |
 | Nature Tether | drawn 1.0 m to the root in a second | held on the cord |
 
+**Why the Bonesetter may hold a player's arm for 1.8 s.** The hand takes his feet and the aim of that arm, never his pen: he can draw while he is
+dragged, with the wand arm held too, and a two-glyph spell is ready after about 1.4 s, still inside the grip. So he has time for one answer. The hold
+is the cast's one control and shorter than the common immunity of 2 s that follows it. Whoever makes it longer, or takes the pen away, breaks that.
+
 ## Next twenty, by value
 
 Value here means: reads at 12 m, changes a decision, and reuses a block above. Planned pairs that were never built come first.

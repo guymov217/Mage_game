@@ -110,3 +110,51 @@ func test_the_rivals_root_holds_the_player() -> void:
 		print("HUMAN tether draws the player from %.2f to %.2f m" % [gap, now])
 		t.check(now < gap - 0.15, "it draws him in: %.2f to %.2f m" % [gap, now])
 	await Kit.close(self, m)
+
+
+## The Bonesetter's hand on the player's own arm, the one with the wand and the other. For as long as it holds, the arm is not his;
+## his pen is: he can draw his way out. When it lets go he has his arm, his feet and his wand again.
+func test_the_player_gets_his_arm_back() -> void:
+	for wand: bool in [true, false]:
+		var what := "wand arm" if wand else "other arm"
+		var m := await lab_match(BOOK.bonesetter, {"pairs_both_seats": true})
+		await lane(m, 7.0)
+		var w := m.wizard(0)
+		var me := w.f
+		var side := w.wand_side() if wand else ("L" if w.wand_side() == "R" else "R")
+		var c := await rival_casts(m, BOOK.bonesetter, "bolt", "forearm" + side)
+		if not t.check(c != null and await until(2 * HZ, func(): return w.hauled.has(side)), "%s: the hand takes it: %s" % [what, w.hauled.keys()]):
+			await Kit.close(self, m)
+			continue
+		var from := me.torso.global_position
+		var clock := [0]
+		var tick := func(): clock[0] += 1
+		get_tree().physics_frame.connect(tick)
+		# He draws while he is dragged.
+		m.casters[0].pool.mana = Tuning.f("mana.max")
+		await draw(m.court, pair_stroke(m, BOOK.bonesetter, "bolt"), m.court.caster.wand_hand())
+		var drawn := m.court.caster.charged()
+		var still := w.hauled.has(side)
+		var drawn_s := float(clock[0]) / HZ
+		if drawn:
+			aim_at(m, m.wizard(1).f.torso.global_position)
+			await tap(m.court, m.court.caster.wand_hand())
+		await until(4 * HZ, func(): return w.hauled.is_empty())
+		get_tree().physics_frame.disconnect(tick)
+		print("HUMAN %s held %.2f s, dragged %.2f m; drew while held: %s (ready after %.2f s, still held: %s)" % [what, float(clock[0]) / HZ, from.distance_to(me.torso.global_position), drawn, drawn_s, still])
+		t.check(drawn, "%s: he can still draw" % what)
+		t.check(w.hauled.is_empty() and float(clock[0]) / HZ <= Tuning.f("defense.cc_immunity_s"), "%s: held no longer than the common control: %.2f s" % [what, float(clock[0]) / HZ])
+		await Kit.steps(self, HZ)
+		# His own arm: he points his wand where he looks, and it goes there.
+		from = me.torso.global_position
+		m.inputs[0].move_axis = Vector2(1, 0)
+		await Kit.steps(self, HZ)
+		m.inputs[0].move_axis = Vector2.ZERO
+		t.check(from.distance_to(me.torso.global_position) > 0.8, "%s: he walks: %.2f m" % [what, from.distance_to(me.torso.global_position)])
+		m.casters[0].pool.mana = Tuning.f("mana.max")
+		aim_at(m, m.wizard(1).f.torso.global_position)
+		await draw(m.court, pair_stroke(m, BOOK.bonesetter, "bolt"), m.court.caster.wand_hand())
+		t.check(m.court.caster.charged(), "%s: and draws with his own arm" % what)
+		var ahead := (w.tip() - me.torso.global_position).slide(UP).normalized().dot(Vector3(sin(w.face_yaw), 0, cos(w.face_yaw)))
+		t.check(ahead > 0.3, "%s: his wand points where he looks: %.2f" % [what, ahead])
+		await Kit.close(self, m)
