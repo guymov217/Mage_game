@@ -94,6 +94,7 @@ func drives(a: Creature, dt: float) -> bool:
 				_splash(a,h.at)
 				bout.left -= 1
 		"sit":
+			_off(a,dt)
 			var press := exp(-t*7.0)
 			_sway(a,1.0+0.22*press,1.0-0.30*press)
 			if t > float(brew().sit_s):
@@ -112,6 +113,7 @@ func drives(a: Creature, dt: float) -> bool:
 			# It pants: the belly swells and sinks, the head hangs.
 			b.go("hurt")
 			a.face(d.player(),dt*0.5)
+			_off(a,dt)
 			var pant := sin(t*9.0)
 			_sway(a,1.0+0.07*pant,0.94+0.05*pant)
 			if t > num("winded_s"):
@@ -119,6 +121,14 @@ func drives(a: Creature, dt: float) -> bool:
 				a.memory.gape = false
 				_crouch(a)
 	return true
+
+
+## It never sits on him: what it came down on it slides off.
+func _off(a: Creature, dt: float) -> void:
+	var gap := flat(a.pos())-him()
+	if gap.length() < num("off_m"):
+		var out := gap.normalized() if gap.length() > 0.05 else -flat(him()).normalized()
+		slip(a,keep(him()+out*num("off_m"),num("land_edge_m"))+U*a.pos().y,num("off_mps"),dt)
 
 
 func _sway(a: Creature, wide: float, high: float) -> void:

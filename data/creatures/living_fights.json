@@ -7,32 +7,34 @@
 		"waves": [
 			{"left": 0, "pages": [["foldling_frog",28,6.0],["foldling_frog",-28,6.0]]},
 			{"left": 0, "pages": [["foldling_box",0,5.5],["foldling_crane",55,7.0]]},
-			{"left": 0, "pages": [["foldling_frog",-60,6.0],["foldling_box",30,5.5]]},
+			{"left": 0, "pages": [["foldling_frog",-60,6.0],["foldling_box",30,5.5],["foldling_crane",90,7.0]]},
 			{"left": 0, "flock": true, "pages": [["foldling_crane",-40,7.0],["foldling_crane",0,7.5],["foldling_crane",40,7.0]]}
 		],
 		"clap_m": 1.0, "page_edge_m": 5.8, "page_high_m": 3.7, "shelf_k": 1.1, "shelf_m": 4.2, "slide_s": 1.1, "slide_mps": 5.0,
-		"first_pass_s": 0.4, "between_s": 3.4, "line_s": 1.3, "gather_mps": 9.0, "line_m": 2.5, "low_m": 1.15, "pass_mps": 11.0, "late_s": 0.5, "gap_m": 2.7, "edge_m": 7.5,
-		"pass": {"name": "crane_pass", "shape": "lane", "look": "leaf", "tell": 0.95, "active": 0.2, "r0": 0.3, "r1": 17.0, "half": 0.62, "J": 9.0, "push": "along", "school": "air", "sound": "world.robe_move"}
+		"first_pass_s": 0.4, "between_s": 2.2, "line_s": 1.3, "gather_mps": 9.0, "line_m": 2.5, "low_m": 1.15, "pass_mps": 11.0, "late_s": 0.5, "gap_m": 2.7, "edge_m": 7.5,
+		"swoop_from_m": 6.0, "swoop_past_m": 3.0, "spent_s": 1.2,
+		"swoop": {"name": "crane_swoop", "shape": "lane", "look": "leaf", "tell": 1.15, "active": 0.2, "r0": 0.3, "r1": 9.0, "half": 0.6, "J": 15.0, "push": "along", "school": "", "sound": "world.robe_move"},
+		"pass": {"name": "crane_pass", "shape": "lane", "look": "leaf", "tell": 0.95, "active": 0.2, "r0": 0.3, "r1": 17.0, "half": 0.62, "J": 15.0, "push": "along", "school": "", "sound": "world.robe_move"}
 	},
-	"doc": "late_s: a pass that something stops is over so long after its time. page_edge_m, page_high_m: a page that strays farther out or higher comes back over the floor first. clap_m: a page too torn to unfold rolls after him until it is so near. waves: the pages each fall lets loose [form, degrees from the line player-to-fallen, metres from him]; left: how many may still stand when the next come; shelf_k, shelf_m: they start so much farther out and so high; slide_s, slide_mps: how long and how fast they slide down while they fold. flock: the last pages fly in line: first_pass_s after they folded, between_s between two passes, line_s at most to gather at gather_mps, line_m high; the pass is low_m over the floor at pass_mps, the strips gap_m apart and never farther out than edge_m."
+	"doc": "swoop_from_m, swoop_past_m: the first page of each wave comes from so far behind him and goes so far past. spent_s: a sheet too torn for any shape goes out so long after its rest. late_s: a pass that something stops is over so long after its time. page_edge_m, page_high_m: a page that strays farther out or higher comes back over the floor first. clap_m: a page too torn to unfold rolls after him until it is so near. waves: the pages each fall lets loose [form, degrees from the line player-to-fallen, metres from him]; left: how many may still stand when the next come; shelf_k, shelf_m: they start so much farther out and so high; slide_s, slide_mps: how long and how fast they slide down while they fold. flock: the last pages fly in line: first_pass_s after they folded, between_s between two passes, line_s at most to gather at gather_mps, line_m high; the pass is low_m over the floor at pass_mps, the strips gap_m apart and never farther out than edge_m."
 },
 "root_lurker": {
 	"value": {
 		"heads": 5, "runs": [3,3,3,3], "deep_m": 1.5, "down_s": 0.7, "shiver_m": 0.05, "crest_m": 0.35, "run_mps": 9.5, "past_m": 3.5, "bare_s": 2.6,
 		"hedge_every_m": 1.15, "ring_m": 3.1, "ring_s": 2.3, "ring_sides": 9, "ring_stay_s": 3.2, "ring_edge_m": 5.0,
-		"run": {"name": "root_run", "shape": "lane", "look": "root", "tell": 0.95, "active": 0.2, "r0": 0.4, "half": 0.7, "J": 12.0, "push": "up", "school": "nature", "sound": "world.column_groan"},
-		"hedge": {"name": "root_hedge", "shape": "lane", "look": "thorn", "tell": 0.6, "active": 0.2, "stay": 5.5, "every": 1.2, "hits": 0, "r0": -0.55, "r1": 0.55, "half": 0.3, "J": 5.0, "push": "out", "school": "nature"},
-		"burst": {"name": "root_burst", "shape": "disc", "look": "root", "tell": 1.25, "active": 0.3, "r1": 1.9, "J": 14.0, "push": "out", "school": "nature", "sound": "world.column_crack"}
+		"run": {"name": "root_run", "shape": "lane", "look": "root", "tell": 1.15, "active": 0.2, "r0": 0.4, "half": 0.7, "J": 14.0, "push": "up", "school": "nature", "sound": "world.column_groan"},
+		"hedge": {"name": "root_hedge", "shape": "lane", "look": "thorn", "tell": 0.6, "active": 0.2, "stay": 5.5, "every": 1.2, "hits": 0, "r0": -0.55, "r1": 0.55, "half": 0.3, "J": 4.0, "push": "out", "school": "nature"},
+		"burst": {"name": "root_burst", "shape": "disc", "look": "root", "tell": 1.4, "active": 0.3, "r1": 1.9, "J": 14.0, "push": "out", "school": "nature", "sound": "world.column_crack"}
 	},
 	"doc": "heads: how many are cut before it is over. runs: how often it runs at him in each hunt between two heads. deep_m: how far the body sinks (the crest of leaves stays above the floor, its middle crest_m high), down_s: in how long. run_mps, past_m: how fast it runs under the floor and how far past him. bare_s: how long a crest that was struck lies bare. hedge_every_m: a clump of thorns so often along its furrow. ring_*: the last hunt's ring round him, one side short of closed, no farther out than ring_edge_m."
 },
 "mirror_shard": {
 	"value": {
 		"first_s": 1.6, "again_s": 0.9, "alone_s": 1.4, "lights": 2, "between_s": 0.9, "round_rps": 0.09, "round_m": 4.6, "round_edge_m": 7.0, "round_mps": 4.5, "spent_s": 3.4, "skin_frost_s": 6.0, "frost_s": 8.0, "fly_mps": 5.0, "sag_m": 0.35,
-		"mid_m": 3.0, "post_m": 5.2, "post_mps": 8.0, "ray_high_m": 1.15, "whirl_rps": 2.2, "spin": 0.62, "spin_more": 0.16, "frost_k": 0.45, "frost_left_s": 1.1,
+		"mid_m": 3.0, "post_m": 5.2, "post_mps": 8.0, "ray_high_m": 1.15, "whirl_rps": 2.2, "spin": 0.95, "spin_more": 0.16, "frost_k": 0.45, "frost_left_s": 1.1,
 		"blocks": 3, "block_m": 3.7, "block_size": [1.0,1.7,0.35], "leg_s": 0.3, "leg_far_m": 13.0,
-		"ray": {"name": "mirror_ray", "shape": "arm", "look": "glass", "tell": 1.25, "active": 4.2, "r0": 0.3, "half": 0.3, "J": 8.0, "push": "spin", "school": "light", "low": true, "hits": 0, "every": 1.2, "sound": "spell.ice.cast"},
-		"leg": {"name": "mirror_leg", "shape": "lane", "look": "bolt", "tell": 1.15, "lock": 0.6, "active": 0.35, "r0": 0.2, "half": 0.42, "J": 10.0, "push": "along", "school": "light", "sound": "spell.ice.cast"}
+		"ray": {"name": "mirror_ray", "shape": "arm", "look": "glass", "tell": 1.25, "active": 4.2, "r0": 0.3, "half": 0.3, "J": 20.0, "push": "spin", "school": "light", "low": true, "hits": 0, "every": 1.2, "sound": "spell.ice.cast"},
+		"leg": {"name": "mirror_leg", "shape": "lane", "look": "bolt", "tell": 1.15, "lock": 0.6, "active": 0.35, "r0": 0.2, "half": 0.42, "J": 24.0, "push": "along", "school": "light", "sound": "spell.ice.cast"}
 	},
 	"doc": "frost_s: so long frost holds on a mirror here. skin_frost_s: so long a frosted mirror stays brittle after its skin has gone. first_s, again_s: when the ray first comes, and after a skin has gone. spent_s: how long the pair hangs spent after it (sag_m lower), lights, between_s: the last mirror sends so many, so far apart, and then hangs spent; the rest it circles him, round_m away, round_rps times a second, never farther than round_edge_m from the middle. post_m: how far from the middle each stands, mid_m: how far that middle may be from the hall's. spin: the ray's rad/s, spin_more: so much faster for each skin gone; frost_k, frost_left_s: a frozen mirror slows it and it lasts no longer than that. blocks: the splinters round him, block_m away; leg_s: from one leg of the light to the next."
 },
@@ -40,29 +42,29 @@
 	"value": {
 		"tides": ["half","island","strip"], "brood": [4,4,5], "tell_s": 1.9, "every_s": 1.9, "most": 3,
 		"hall_m": 9.0, "island_m": 2.3, "island_off_m": 3.0, "strip_m": 1.5, "strip_off_m": 3.2, "swim_mps": 3.6, "swim_m": 0.7, "spring_m": 2.6, "shock_J": 9.0,
-		"pool": {"name": "ink_tide", "look": "flood", "tell": 1.9, "active": 0.3, "stay": 9999.0, "every": 1.8, "hits": 0, "J": 4.5, "push": "up", "school": "water", "slow": 0.45, "sound": "spell.water.cast"}
+		"pool": {"name": "ink_tide", "look": "flood", "tell": 1.9, "active": 0.3, "stay": 9999.0, "every": 1.8, "hits": 0, "J": 8.5, "push": "up", "school": "water", "slow": 0.45, "sound": "spell.water.cast"}
 	},
 	"doc": "tides: what stays dry each time the ink comes (one half of the hall, an island island_m wide, a strip strip_m to each side); brood: how many leeches each tide carries, one every every_s, never more than `most` at once. hall_m: half the hall's side. swim_mps: a leech in the ink, spring_m: from where it leaps, swim_m: lower than this it is in the ink. shock_J: what he takes himself when lightning runs through the ink he wades in."
 },
 "glyph_moth": {
 	"value": {
-		"cocoons": [[6.5,-5.5],[7.0,5.0],[-1.0,7.4],[0.5,-7.4],[-6.8,-6.2],[-6.8,6.4],[7.4,-0.4]], "hang_m": 2.5, "thin": 2, "hatch": [1,1,2,3], "hatch_s": 1.6,
-		"first_s": 0.3, "between_s": 1.0, "rest_s": 1.7, "figure_m": 4.4, "out_mps": 8.5, "out_high_m": 2.1, "write_mps": 9.5, "write_high_m": 0.75, "rest_high_m": 1.35,
-		"line": {"name": "moth_line", "shape": "lane", "look": "dust", "tell": 1.25, "active": 0.25, "r0": 0.0, "half": 0.42, "J": 7.0, "push": "along", "school": "air", "sound": "world.robe_move"}
+		"cocoons": [[6.5,-5.5],[7.0,5.0],[-1.0,7.4],[0.5,-7.4],[-6.8,-6.2],[-6.8,6.4],[7.4,-0.4],[-3.8,-7.6],[3.6,7.6]], "hang_m": 2.5, "thin": 2, "hatch": [1,1,2,3], "hatch_s": 1.6,
+		"first_s": 0.3, "between_s": 0.1, "rest_s": 2.3, "fleck_s": 0.3, "shook_s": 0.8, "figure_m": 4.4, "out_mps": 8.5, "out_high_m": 2.1, "write_mps": 9.5, "write_high_m": 0.75, "rest_high_m": 1.35,
+		"line": {"name": "moth_line", "shape": "lane", "look": "dust", "tell": 1.25, "active": 0.25, "r0": 0.0, "half": 0.42, "J": 20.0, "push": "along", "school": "air", "sound": "world.robe_move"}
 	},
-	"doc": "cocoons: where in the hall they hang (x, z), hang_m high; so many hatch each time (the last number is the last time), hatch_s after the flock is down to `thin`. first_s, between_s: when the flock writes; figure_m: from the figure's middle to its corners; out_mps, write_mps: how fast they fly to the corners and down the lines; rest_s: how long they rest, wings open, rest_high_m over the floor."
+	"doc": "shook_s: so long after its dust burnt the same fire does not take the moth. fleck_s: how often a fleck falls from one in its dust. cocoons: where in the hall they hang (x, z), hang_m high; so many hatch each time (the last number is the last time), hatch_s after the flock is down to `thin`. first_s, between_s: when the flock writes; figure_m: from the figure's middle to its corners; out_mps, write_mps: how fast they fly to the corners and down the lines; rest_s: how long they rest, wings open, rest_high_m over the floor."
 },
 "wandering_echo": {
 	"value": {
 		"walks": [{"for_s": 5.0, "pace": 1.0, "behind": [2.6]}, {"for_s": 6.0, "pace": 1.0, "behind": [2.4,4.6]}, {"for_s": 6.5, "pace": 1.35, "behind": [3.4,5.6]}],
 		"wind_s": 0.9, "step_s": 0.1, "step_m": 0.12, "still_s": 0.6, "least_s": 0.7, "print_m": 0.85, "again_s": 1.3, "low_m": 0.75, "run_mps": 7.0, "unroll_s": 0.8, "shakes": 2, "shake_s": 1.1,
-		"footprint": {"name": "echo_step", "shape": "disc", "look": "shade", "tell": 0.75, "active": 0.25, "r1": 0.95, "J": 6.0, "push": "up", "school": "sound", "sound": "world.robe_move"}
+		"footprint": {"name": "echo_step", "shape": "disc", "look": "shade", "tell": 0.75, "active": 0.25, "r1": 0.95, "J": 10.0, "push": "up", "school": "sound", "sound": "world.robe_move"}
 	},
 	"doc": "walks: one for every break but the last: for_s long, at `pace` times his own speed, `behind` seconds behind him (two numbers: two echoes). wind_s: how long it winds itself up first. step_s, step_m, still_s: how his way is remembered. least_s: never nearer behind him than that. print_m: from one ringing footprint to the next, again_s: the same place rings again. shakes, shake_s: a spell that meets it shortens the way by so much, so many times."
 },
 "alchemy_toad": {
 	"value": {
-		"first_s": 3.2, "mix_s": 1.2, "land_edge_m": 9.0, "leap_m": 2.3,
+		"first_s": 3.2, "mix_s": 1.2, "land_edge_m": 9.0, "leap_m": 2.3, "off_m": 1.5, "off_mps": 3.0,
 		"brews": [
 			{"kind": "amber", "look": "stone", "school": "earth", "tint": "ff9c13", "hurts": 1, "leaps": 2, "tell": 1.5, "sit_s": 0.5},
 			{"kind": "fire", "look": "fire", "school": "earth", "tint": "ff5a1c", "hurts": 2, "leaps": 2, "tell": 1.5, "sit_s": 0.5},
@@ -70,11 +72,11 @@
 			{"kind": "boil", "look": "fire", "school": "earth", "tint": "b7ff5a", "hurts": 1, "leaps": 3, "tell": 1.4, "sit_s": 0.25}
 		],
 		"fly_s": 1.0, "winded_s": 3.6, "again_s": 1.7, "wave_rings": 3, "wave_m": 1.0, "wave_gap_s": 0.16,
-		"landing": {"name": "toad_landing", "shape": "disc", "lock": 1.15, "active": 0.25, "r1": 1.4, "J": 2.8, "push": "out", "sound": "world.column_crack"},
-		"puddle": {"name": "toad_puddle", "shape": "disc", "look": "fire", "tell": 1.1, "active": 0.2, "stay": 4.0, "every": 1.2, "hits": 0, "r1": 1.05, "J": 1.4, "push": "up"},
-		"wave": {"name": "toad_wave", "shape": "ring", "look": "hail", "tell": 0.75, "active": 0.18, "J": 3.0, "push": "out", "school": "ice", "low": true}
+		"landing": {"name": "toad_landing", "shape": "disc", "lock": 1.15, "active": 0.25, "r1": 1.4, "J": 6.5, "push": "out", "sound": "world.column_crack"},
+		"puddle": {"name": "toad_puddle", "shape": "disc", "look": "fire", "tell": 1.1, "active": 0.2, "stay": 4.0, "every": 1.2, "hits": 0, "r1": 1.05, "J": 2.5, "push": "up"},
+		"wave": {"name": "toad_wave", "shape": "ring", "look": "hail", "tell": 0.75, "active": 0.18, "J": 5.0, "push": "out", "school": "ice", "low": true}
 	},
-	"doc": "first_s: its own old game (tongue, jar) lasts that long; mix_s: so long it mixes the next brew. land_edge_m: how near the wall it can land, leap_m: how high it goes. brews: one after another; leaps before it is out of breath, tell: from the shadow to the landing, sit_s: how long it sits after one, hurts: how many blows spoil it. fly_s: how long it is in the air (the aim is locked by then). winded_s: how long it lies open; again_s: at least so long is left after the first. wave_*: the frost runs out in so many rings, so wide, one after another."
+	"doc": "off_m, off_mps: it slides off him to that distance after a landing. first_s: its own old game (tongue, jar) lasts that long; mix_s: so long it mixes the next brew. land_edge_m: how near the wall it can land, leap_m: how high it goes. brews: one after another; leaps before it is out of breath, tell: from the shadow to the landing, sit_s: how long it sits after one, hurts: how many blows spoil it. fly_s: how long it is in the air (the aim is locked by then). winded_s: how long it lies open; again_s: at least so long is left after the first. wave_*: the frost runs out in so many rings, so wide, one after another."
 },
 "living_bell": {
 	"value": {

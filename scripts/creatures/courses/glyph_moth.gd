@@ -3,8 +3,9 @@ extends "res://scripts/creatures/courses/course.gd"
 ## round him, dust falls along its lines, and each moth goes down its own line: five of them write a star, four a square,
 ## three a triangle, two a cross, the last one a single stroke. After the last line they rest where it ended, wings open.
 ## In the corners of the hall hang the next ones in their silk. Whenever the flock is thin some hatch, one at first and
-## three together at the last. Fire on the silk only wakes the one in it, and one that is writing is wrapped in its own dust:
-## a spell burns the dust off and wipes its line away. Without dust, or at rest, it burns as he learnt.
+## three together at the last. Fire on the silk only wakes the one in it, and one just hatched or writing is wrapped
+## in its own dust: a spell burns the dust off, and the line it meant to write flares all the same. Written, the dust lies on the floor,
+## and it burns as he learnt.
 var figure := {}      # {phase, at, who:{a: {from,to,lane}}}
 var _next := 0.0
 var _hatch_at := INF
@@ -42,8 +43,10 @@ func falls(a: Creature) -> bool:
 	if silk.has(a):
 		_wake(a)
 		return true
-	if writes(a):
+	if dusty(a):
 		_shake(a)
+		return true
+	if _spared(a):
 		return true
 	if loose().size() <= int(num("thin"))+1 and not silk.is_empty():
 		_hatch_at = minf(_hatch_at,d.clock+(num("hatch_s") if loose().size() > 1 else 0.2))
@@ -55,32 +58,40 @@ func _wake(a: Creature) -> void:
 	_unwrap(a)
 	a.memory.state = "drift"
 	a.memory.act = part
+	a.memory.dust = true
 	a.age = maxf(a.age,1.0)
 	d.cue(a,"flutter")
 
 
 func guards(a: Creature) -> bool:
-	return silk.has(a) or writes(a)
+	return silk.has(a) or dusty(a) or _spared(a)
 
 
-func writes(a: Creature) -> bool:
-	return not figure.is_empty() and figure.phase != "rest" and figure.who.has(a)
+func dusty(a: Creature) -> bool:
+	return a.memory.get("dust",false)
 
 
-## The silk takes the blow for it, and lets it go too early; the dust takes it, and the line is gone.
+## Shaken a moment ago.
+func _spared(a: Creature) -> bool:
+	return d.clock < float(a.memory.get("safe_until",0.0))
+
+
+## The silk takes the blow for it, and lets it go too early; the dust takes it.
 func took(a: Creature, _school: String, _payload: String, _form: String, _at: Vector3) -> bool:
-	if writes(a):
+	if dusty(a):
 		_shake(a)
 		return true
 	if not silk.has(a):
-		return false
+		return _spared(a)
 	_wake(a)
 	return true
 
 
 func _shake(a: Creature) -> void:
-	Ground.of(a).end("moth_line")
-	figure.who.erase(a)
+	if not figure.is_empty():
+		figure.who.erase(a)
+	a.memory.dust = false
+	a.memory.safe_until = d.clock+num("shook_s")   # (that fire is spent on the dust)
 	a.memory.state = "drift"
 	d.cue(a,"flutter")
 	for i in 6:
@@ -97,6 +108,10 @@ func _unwrap(a: Creature) -> void:
 
 
 func tick(_dt: float) -> void:
+	for a: Creature in loose():
+		if dusty(a) and d.clock >= float(a.memory.get("fleck",0.0)):
+			a.memory.fleck = d.clock+num("fleck_s")
+			d.flash(a.pos()-U*0.15,Color("f2c98a"),0.2)
 	for a in silk.keys():
 		if not is_instance_valid(a) or not a.alive:
 			silk.erase(a)
@@ -137,6 +152,7 @@ func tick(_dt: float) -> void:
 				figure.phase = "rest"
 				figure.at = d.clock
 				for a: Creature in who:
+					a.memory.dust = false   # (all of it lies along the line now)
 					Life.of(a).now("rest",num("rest_s"))
 		"rest":
 			if t >= num("rest_s"):
@@ -172,6 +188,7 @@ func _draw() -> void:
 	for i in n:
 		var a: Creature = flock[i]
 		a.moves.interrupt("write")
+		a.memory.dust = true
 		var from: Vector3 = lines[i][0]
 		var to: Vector3 = lines[i][1]
 		var lane: Dictionary = Ground.of(a).open(row.line,{"at":from,"dir":from.direction_to(to),"r1":from.distance_to(to),"cue":"commit" if i == 0 else "","sound":row.line.sound if i == 0 else ""})

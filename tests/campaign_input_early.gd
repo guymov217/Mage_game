@@ -35,7 +35,7 @@ static func nearest(d: CreatureDirector) -> Creature:
 		var distance := d.hand().distance_to(a.pos())
 		if a.memory.get("state","") == "silk":
 			distance += 40.0   # (it sleeps)
-		elif a.memory.get("state","") == "write":
+		elif a.memory.get("dust",false):
 			distance += 20.0   # (in its dust)
 		# Ink first in the mixed-room exercise. Target the other drop
 		# while a dried one is already crumbling.

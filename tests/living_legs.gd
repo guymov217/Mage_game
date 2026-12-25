@@ -123,6 +123,12 @@ func _open_way(from: Vector3, to: Vector3) -> bool:
 	return d.projectiles._ray(from+side+Vector3.UP*0.6,to+side+Vector3.UP*0.6).is_empty() and d.projectiles._ray(from-side+Vector3.UP*0.6,to-side+Vector3.UP*0.6).is_empty()
 
 
+## A column, a bench: not a body, which moves or lets him through.
+func _shut(from: Vector3, to: Vector3) -> bool:
+	var r: Dictionary = d.projectiles._ray(from+Vector3.UP*0.6,to+Vector3.UP*0.6)
+	return not r.is_empty() and not r.collider is VoxelPart
+
+
 ## A lump of himself lies on the floor: he fetches it when nothing better calls him.
 func _errand(there: Vector3) -> Vector3:
 	var lost = d.get_node_or_null("BossLumps")
@@ -252,7 +258,7 @@ func _step() -> void:
 			c += 3.0*maxf(0.0,maxf(absf(at.x),absf(at.z))-maxf(EDGE,maxf(absf(p.x),absf(p.z))-k*0.5))
 			var body := (at-boss.pos()).slide(Vector3.UP).length()
 			c += maxf(0.0,_keep_off()-body)*2.0
-		if not seen.is_empty() and Course.has(boss.cid) and not _open_way(from,from+way*0.9):
+		if not seen.is_empty() and Course.has(boss.cid) and _shut(from,from+way*0.9):
 			c += 3.0   # (a column, a bench: he sees that nobody goes through there)
 		if d.clock < _blocked_till:
 			c += maxf(0.0,way.dot(_blocked)-0.2)*4.0

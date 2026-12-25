@@ -189,7 +189,10 @@ func test_the_moths_write() -> void:
 	var n: int = c.silk.size()
 	var one: Creature = c.loose()[0]
 	d.defeat(one)
-	t.check(one.alive and not c.figure.who.has(one),"in its dust it does not burn, and its line is wiped away")
+	t.check(one.alive and not c.dusty(one),"in its dust it does not burn: the dust does")
+	d.defeat(one)
+	t.check(one.alive,"nor of the same fire")
+	await _steps(float(c.row.shook_s)+0.1)
 	d.defeat(one)
 	t.check(not one.alive,"without the dust it burns")
 	t.check(await _until(func() -> bool: return c.silk.size() < n,5.0),"a thin flock: one hatches")

@@ -8,6 +8,7 @@ var flight := {}       # the pass under way: {posts, way, lanes, at, phase}
 var _fly_at := INF
 var _turns := 0
 var _coming := {}      # page -> where it lands, while it slides down
+var _swoop := {}       # the page of a wave that comes down across him: page -> {from, lane}
 
 
 func falls(a: Creature) -> bool:
@@ -21,16 +22,29 @@ func _call(from: Vector3) -> void:
 	turn(part+1)
 	var out := flat(from-d.player())
 	out = out.normalized() if out.length() > 0.5 else Vector3.RIGHT
-	for page: Array in wave.pages:
+	for i in wave.pages.size():
+		var page: Array = wave.pages[i]
 		var at := _clear(him(),out.rotated(U,deg_to_rad(float(page[1]))),float(page[2]))
-		var a: Creature = d.spawn("foldling_crane",at*float(row.shelf_k)+U*num("shelf_m"),Paper.SHEET)
+		var from_: Vector3 = at*float(row.shelf_k)
+		var late := num("slide_s")
+		if i == 0:
+			from_ = _clear(him(),(him()-at).normalized(),num("swoop_from_m"))
+		var a: Creature = d.spawn("foldling_crane",from_+U*num("shelf_m"),Paper.SHEET)
 		if a == null:
 			continue
+		if i == 0:
+			# The first one comes from over his shoulder: a sheet on its edge, down across the place where he stands.
+			var way := him()-from_
+			var h: Dictionary = Ground.of(a).open(row.swoop,{"at":from_,"dir":way.normalized(),"r1":way.length()+num("swoop_past_m"),"cue":"dive"})
+			sweep(h,num("pass_mps"))
+			_swoop[a] = {"from":from_,"lane":h}
+			late = float(h.near)+float(h.r1)/num("pass_mps")
+			at = keep(from_+way.normalized()*float(h.r1),num("page_edge_m"))
 		Paper._fold(a,String(page[0]),true)
-		a.memory.fold_start = a.age+num("slide_s")-0.4
-		a.memory.fold_at = a.age+num("slide_s")
+		a.memory.fold_start = a.age+late-0.4
+		a.memory.fold_at = a.age+late
 		a.memory.act = part
-		a.next_attack = a.age+num("slide_s")+rng.randf_range(0.3,1.2)
+		a.next_attack = a.age+late+rng.randf_range(0.3,1.2)
 		_coming[a] = at+U*(float(a.cfg.lift) if page[0] == Paper.CRANE else 0.4)
 	_fly_at = d.clock+num("slide_s")+num("first_pass_s") if bool(wave.get("flock",false)) else INF
 	sound("world.robe_move",d.player()+out*3.0)
@@ -49,6 +63,9 @@ func tick(_dt: float) -> void:
 	for a in _coming.keys():
 		if not is_instance_valid(a) or not a.alive or a.memory.fold_target == "":
 			_coming.erase(a)
+			_swoop.erase(a)
+	for a: Creature in _swoop:
+		sweep(_swoop[a].lane,num("pass_mps"))
 	if flight.is_empty():
 		if d.clock >= _fly_at:
 			_line_up()
@@ -128,10 +145,24 @@ func drives(a: Creature, dt: float) -> bool:
 			Paper._burn(a)
 			Paper._paper_dead(a)
 			return a.memory.fold_target == ""
+	if _swoop.has(a):
+		var h: Dictionary = _swoop[a].lane
+		var gone: float = (d.clock-float(h.born)-float(h.near))*num("pass_mps")
+		var along: Vector3 = _swoop[a].from+(h.dir as Vector3)*clampf(gone,0.0,float(h.r1))
+		var dip := smoothstep(0.0,1.0,clampf(gone/maxf(0.5,float(h.r1)-num("swoop_past_m")),0.0,1.0))
+		a.face(along+(h.dir as Vector3)*2.0,dt*4.0)
+		a.seek(along+U*(lerpf(num("shelf_m"),num("low_m"),dip)+(0.08*sin(a.age*23.0) if gone < 0.0 else 0.0)),num("pass_mps")*1.3,dt)
+		return false
 	if _coming.has(a):
 		a.seek(_coming[a],num("slide_mps"),dt)
 		return false
 	var m := a.memory
+	if a.model_id == Paper.SHEET and m.fold_target == "" and a.age > float(m.hold)+num("spent_s") and d.held != a:
+		var holes: Dictionary = a.visual.paper_holes()
+		if [Paper.CRANE,Paper.FROG,Paper.BOX].all(func(shape: String) -> bool: return Paper.Fold.locked(shape,holes)):
+			a.visual.fade_knot()   # (too torn to be anything any more: its ink goes out)
+			d.defeat(a)
+			return true
 	if a.model_id == Paper.BOX and m.fold_target == "" and a.age > float(m.hold)+0.3 and Paper._free_to_move(a) and not a.moves.busy() and d.held != a:
 		# Too torn to fold into anything else: it rolls after him, lid clapping, until it is opened or eaten by the fire.
 		Paper._burn(a)
