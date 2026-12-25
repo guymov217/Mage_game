@@ -183,6 +183,7 @@
  "Overgrowth": "Wucher",
  "Open Grave": {"stem": "Offengrab", "hyphen": true},
  "Calcify": {"stem": "Verkalkungs", "hyphen": true},
+ "Bonesetter": {"stem": "Knocheneinrenker", "hyphen": true},
  "Lifeline": {"stem": "Rettungsleinen", "hyphen": true},
  "Mooring": {"stem": "Ankertau", "hyphen": true},
  "Poppy": "Mohn",
