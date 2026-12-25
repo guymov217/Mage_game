@@ -54,6 +54,20 @@ void fragment() {
     vec3 ruled = paper_margin(mark > 0.05 ? torn_edge.rgb : COLOR.rgb,cell,page.gba,paper_face);
 #else
     float mark = texelFetch(removed_map,ivec2(i%1024,i/1024),0).r;
+    if (mark > 0.0 && mark < 0.04) {
+        // The very rim of a face falls in the empty cell beside it: it belongs to the cell on this side, or a body that is gone
+        // leaves its outline in the air.
+        vec3 to_rim = fract(cell) - 0.5;
+        mark = 0.0;
+        for (int n = 1; n < 8; n++) {
+            vec3 side = vec3(float(n & 1),float((n >> 1) & 1),float((n >> 2) & 1));
+            if (dot(side,vec3(lessThan(abs(to_rim),vec3(0.45)))) > 0.0) { continue; }
+            ivec3 q = clamp(p + ivec3(sign(to_rim)*side),ivec3(0),dims-ivec3(1));
+            int j = q.x + dims.x*(q.y + dims.y*q.z);
+            float there = texelFetch(removed_map,ivec2(j%1024,j/1024),0).r;
+            if (there == 0.0 || there >= 0.04) { mark = there; break; }
+        }
+    }
 #endif
     if (mark > 0.9) { discard; }
     vec3 base = mix(COLOR.rgb, potion.rgb, potion.a * 0.75);
@@ -139,6 +153,8 @@ void vertex() {
 }
 void fragment() { ALBEDO = COLOR.rgb; ROUGHNESS = 0.8; }
 """
+## The mark of a place in the grid where the model has no cell (of 255; below every real mark).
+const NEVER := 5
 static var _shader: Shader
 static var _bent: Shader
 static var _cap: Shader
@@ -233,6 +249,8 @@ func load_art(key: String, extent: Vector3) -> void:
 	assert(n == _ids.size() and n == int(info.cell_count))
 	_image = Image.create(1024, ceili(_dims.x*_dims.y*_dims.z / 1024.0), false,
 			Image.FORMAT_RGBA8 if _paper else Image.FORMAT_R8)
+	if not _paper:
+		_image.fill(Color8(NEVER,0,0))      # (where no cell ever was; those that are get theirs below)
 	var palette: Array[Color] = []
 	for i in 256:
 		var off := 72 + n * 4 + i * 4
@@ -248,6 +266,9 @@ func load_art(key: String, extent: Vector3) -> void:
 			_mark(grid)
 		else:
 			cells[grid] = palette[raw[b+3]-1]
+			if not _paper:
+				var index := grid.x+_dims.x*(grid.y+_dims.y*grid.z)
+				_image.set_pixel(index%1024,index/1024,Color.BLACK)
 	_write_marks()
 	_texture = ImageTexture.create_from_image(_image)
 	bones = CreatureBones.of(key,voxel_m,extent)
