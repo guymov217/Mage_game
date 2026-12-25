@@ -19,9 +19,8 @@ const SHOTS := {
 		[["heart", "C"], "bolt", "now", 3.0, "threat", "close"]]},
 	"bonesetter": {"arena": "bell_market", "hurt": true, "casts": [
 		[["C", "heart"], "imbue", "ahead", 2.8, "self", "injury"],
-		[["C", "heart"], "bolt", "arm", 2.4],
 		[["C", "heart"], "bolt", "arm", 2.4, "close"],
-		[["C", "heart"], "wall", "near", 2.6]]},
+		[["C", "heart"], "bolt", "arm", 2.6]]},
 	"prism": {"arena": "bell_market", "casts": [
 		[["plus", "triangle"], "bolt", "now", 2.0],
 		[["plus", "triangle"], "bolt", "now", 2.2, "close"],
@@ -34,8 +33,8 @@ const SHOTS := {
 		[["triangle", "plus"], "bolt", "head", 3.0, "close", "wide"],
 		[["triangle", "plus"], "bolt", "head", 2.8]]},
 	"brand": {"arena": "bell_market", "casts": [
+		[["horseshoe", "M"], "bolt", "lead", 3.0, "close"],     # (first: the slug may set the flower bed alight, and the camera stands beside it)
 		[["horseshoe", "M"], "bolt", "lead", 2.8],
-		[["horseshoe", "M"], "bolt", "lead", 2.8, "close"],
 		[["horseshoe", "M"], "wall", "ahead", 2.2],
 		[["horseshoe", "M"], "raise", "near", 3.6]]},
 	"splinter": {"arena": "bell_market", "casts": [
@@ -139,8 +138,9 @@ func _run() -> void:
 		m.court.add_wood_screen(at, 0.5)
 	if shot.get("hurt", false):
 		var arm: VoxelPart = m.wizard(0).f.by_name["forearmL"]
-		arm.fracture = 2
-		arm.fractured = true
+		arm.fracture = 1
+		m.wizard(0).f._fracture(arm, Vector3.ZERO, 40.0, {}, 2, Vector3(0, 0, 1))     # (the game's own broken bone, with its kink)
+		print("FILM arm ", arm.fracture, " ", arm.fractured)
 	if shot.get("ally", false):
 		# The lab seats two. The referee's own mark of a side makes the second one a friend.
 		m.wizard(1).f.set_meta(&"duel_side", 0)
@@ -157,6 +157,9 @@ func _run() -> void:
 		get_viewport().disable_3d = false
 	for row: Array in casts:
 		if close.current:
+			# Behind the cut he is back at his distance.
+			if m.wizard(1).f.alive and m.wizard(1).f.torso.global_position.distance_to(m.wizard(0).f.torso.global_position) < GAP - 1.5:
+				m.wizard(1).f.teleport(Vector3(m.wizard(0).f.torso.global_position.x + GAP, 0.0, LANE_Z + 0.9), true)
 			close.current = false
 			m.court.caster.cam.current = true
 		m.casters[0].pool.mana = Tuning.f("mana.max")
@@ -220,7 +223,7 @@ func _run() -> void:
 			if is_instance_valid(x):
 				c = x
 				var g: Variant = x.get("roots")
-				print("FILM told ", x.name, " ", x.spec.form, " ", x.told.keys(), " ", x.told.get("gripped", ""), " nodes ", g.pos.size() if g != null else 0, " char ", Array(g.state).filter(func(q): return q >= 2).size() if g != null else 0)
+				print("FILM told ", x.name, " ", x.spec.form, " ", x.told.keys(), " ", x.told.get("gripped", x.told.get("lodged", "")), " nodes ", g.pos.size() if g != null else 0, " char ", Array(g.state).filter(func(q): return q >= 2).size() if g != null else 0)
 	get_tree().quit()
 
 

@@ -212,13 +212,15 @@ func _steer(p: SolidPieces.Piece, dt: float) -> void:
 	var f := foe()
 	if f == null:
 		return
-	var arm: VoxelPart = f.by_name.get("handR", f.torso)
-	if not is_instance_valid(arm) or arm.severed:
-		arm = f.torso
-	var to := arm.global_position - p.pos
+	var arm: VoxelPart = f.torso
+	for name_: String in ["handR", "forearmR"]:
+		var a: VoxelPart = f.by_name.get(name_)
+		if is_instance_valid(a) and not a.severed and not a.missing:
+			arm = a
+	var to := arm.global_position + arm.linear_velocity * minf(0.25, p.pos.distance_to(arm.global_position) / maxf(1.0, p.vel.length())) - p.pos
 	if to.length() > float(cfg.home_m) or to.normalized().dot(p.vel.normalized()) < 0.55:
 		return
-	var turn := minf(p.vel.angle_to(to), deg_to_rad(float(cfg.turn_deg_s)) * dt)
+	var turn := minf(p.vel.angle_to(to), deg_to_rad(lerpf(float(cfg.turn_near_deg_s), float(cfg.turn_deg_s), clampf(to.length() / float(cfg.near_m), 0.0, 1.0))) * dt)
 	var axis := p.vel.cross(to)
 	if axis.length() > 0.0001:
 		p.vel = p.vel.rotated(axis.normalized(), turn)
@@ -399,7 +401,7 @@ static func forge(k: float, i: int) -> Color:
 
 
 ## A forged billet: a square iron bar with a hammered head, collars and a chisel nose.
-static func billet(out: Array, t: Transform3D, size: float, heat: float, seed_ := 0) -> void:
+static func billet(out: Array, t: Transform3D, size: float, heat: float, seed_ := 0, bite := 0.0) -> void:
 	var rows := 8
 	var s := size / 5.0
 	for z in rows:
@@ -412,7 +414,8 @@ static func billet(out: Array, t: Transform3D, size: float, heat: float, seed_ :
 				if maxi(absi(x), absi(y)) < half and z > 0 and z < 7:
 					continue
 				var i := x * 3 + y * 5 + z * 7 + seed_
-				var hot := clampf(heat * (0.55 + 0.75 * u), 0.0, 1.0)
+				# (Lodged, only the end in him is hot: what stands out of him is black iron.)
+				var hot := clampf(heat * lerpf(0.55 + 0.75 * u, 1.5 * u * u - 0.05, bite), 0.0, 1.0)
 				out.append(VoxelShape.cube(t * Vector3(x * s, y * s, (3.0 - z) * s), s * 1.04, forge(hot, absi(i)), 0.15 + 2.1 * hot * hot, 0.0 if hot > 0.3 else 1.0))
 
 
@@ -477,7 +480,7 @@ func _draw_slug(out: Array, s: Dictionary) -> void:
 	var n: Vector3 = s.n if s.f == null or s.fell else (s.part.global_basis * (s.nl as Vector3)).normalized()
 	var shrink := 1.0 if not s.fell else clampf((float(cfg.lie_s) - float(s.t)) * 2.0, 0.0, 1.0)
 	var size := by_size("slug_m") * lerpf(0.6, 1.0, sqrt(clampf(float(s.k) * 1.4, 0.0, 1.0)))
-	billet(out, Transform3D(SolidPieces.basis_fwd(-n) if not s.fell else Basis(Vector3.RIGHT, 1.3), s.at + n * size * 0.35), size * shrink, heat, int(s.beats))
+	billet(out, Transform3D(SolidPieces.basis_fwd(-n) if not s.fell else Basis(Vector3.RIGHT, 1.3), s.at + n * size * (0.35 if s.fell else 0.55)), size * shrink * (1.0 if s.fell else float(cfg.lodged_k)), heat, int(s.beats), 0.0 if s.fell else 1.0 - 0.15 * float(s.beats))
 	if s.fell:
 		return
 	# The ring of glowing matter round the bite widens beat by beat: this is where the hole will be.
