@@ -116,14 +116,18 @@ static func regrown(a: Creature) -> void:
 		a.visual.carry(m.seams,"glass_pot",a.visual._pivot("glass_pot"))
 		var out := []
 		var half: Vector3 = (a.visual._parts[a.visual._names.find("glass_pot")] as MeshInstance3D).get_aabb().size*0.5
-		for i in 7:
-			var turn := TAU*i/7.0
+		# Forked cracks: each runs down the belly in short slanting strokes, and half of them throw off a branch.
+		for i in 6:
+			var turn := TAU*(i+0.13*sin(i*5.1))/6.0
 			var side := 0.0
-			for j in 12:
-				var u := j/11.0
-				side += (0.13 if (j+i)%4 < 2 else -0.13)
-				var belly := lerpf(0.62,1.0,sin(PI*clampf(u*1.15,0.0,1.0)))
-				out.append([Vector3(cos(turn+side)*half.x*belly,lerpf(-0.86,0.7,u)*half.y,sin(turn+side)*half.z*belly),0.075,SEAM,1.6,0.0])
+			for j in 34:
+				var u := j/33.0
+				side += 0.055*(1.0 if posmod(int(j/5.0)+i,3) != 1 else -1.3)
+				var belly := lerpf(0.66,1.0,sin(PI*clampf(u*1.15,0.0,1.0)))+0.02
+				out.append([Vector3(cos(turn+side)*half.x*belly,lerpf(0.66,-0.84,u)*half.y,sin(turn+side)*half.z*belly),0.062-0.026*u,SEAM,1.5,0.0])
+				if i%2 == 0 and j > 11 and j < 21:
+					var off := side-0.075*(j-11)
+					out.append([Vector3(cos(turn+off)*half.x*belly,lerpf(0.66,-0.84,u)*half.y,sin(turn+off)*half.z*belly),0.045,SEAM,1.5,0.0])
 		m.seams.set_cubes(out)
 	m.seams.visible = true
 
