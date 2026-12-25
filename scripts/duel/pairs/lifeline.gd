@@ -421,7 +421,7 @@ func _watch_stand(s: Dictionary) -> void:
 			continue
 		if f == source and s.kind == "raise" and age < 1.0:
 			continue
-		var d := (f.torso.global_position - (s.at as Vector3)).slide(UP).length()
+		var d := flat_gap(f, s.at)
 		if d > float(s.r) or (s.kind == "rune" and f.in_air()):
 			continue
 		for other: Dictionary in stands:
@@ -627,3 +627,11 @@ func _stem_cubes(out: Array, at: Vector3, tall: float, tree: bool, turn: float) 
 		var a := TAU * k / 3.0 + turn + sin(age * 0.8) * 0.3
 		var way := Vector3(cos(a), 0.9 if tree else 1.6, sin(a)) if tree else (Vector3(sin(turn + age * 0.9), 1.5, cos(turn + age * 0.9)))
 		Hand.far_cubes(out, Hand.facing(top + way.normalized() * 0.16 + Vector3(sin(age * 1.8 + turn + 2.0), 0, cos(age * 1.4 + turn + 2.3)) * 0.13, way), by_size("hand_m") * 0.8, 0.25 + 0.2 * sin(age * 2.0 + k + turn), 0.9)
+
+
+## Where a bot at `at` would be caught (see UniquePairs.hazard).
+func hazard(at: Vector3) -> Vector3:
+	for s: Dictionary in stands:
+		if not s.has("spent") and near_flat(s.at, at, float(s.r)):
+			return s.at
+	return Vector3.INF

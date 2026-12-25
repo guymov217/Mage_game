@@ -97,8 +97,53 @@ func sees(a: Vector3, b: Vector3) -> bool:
 
 
 func ground(at: Vector3, reach := 3.0) -> Vector3:
+	if reach == 3.0:
+		reach = maxf(reach, home.room.drop_m())
 	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + UP * 0.25, at - UP * reach, MASK))
 	return hit.position if not hit.is_empty() and (hit.normal as Vector3).y > 0.5 else Vector3.INF
+
+
+## Whether somebody at `at` is inside `r` of `spot`, or about to step into it.
+func near_flat(spot: Vector3, at: Vector3, r: float) -> bool:
+	return (spot - at).slide(UP).length() <= r + float(Tuning.value("lab.pairs").touch_m) * 0.5
+
+
+## How far his body is from `at` over the floor. A man is where his trunk is; a great beast is wherever a part of it hangs over.
+func flat_gap(f: Fighter, at: Vector3) -> float:
+	var best := (f.torso.global_position - at).slide(UP).length()
+	if f is Creature:
+		for p: VoxelPart in f.parts:
+			if is_instance_valid(p) and not p.severed and not p.missing:
+				best = minf(best, maxf(0.0, (p.global_position - at).slide(UP).length() - minf(p.half_ext.x, p.half_ext.z)))
+	return best
+
+
+## The part of a beast nearest to `at` when it is within `reach` of it, or null.
+func brushes(f: Fighter, at: Vector3, reach: float) -> VoxelPart:
+	var best: VoxelPart = null
+	for p: VoxelPart in f.parts:
+		if not is_instance_valid(p) or p.severed or p.missing:
+			continue
+		var out := ((p.global_transform.affine_inverse() * at).abs() - p.half_ext).max(Vector3.ZERO).length()
+		if out <= reach:
+			reach = out
+			best = p
+	return best
+
+
+## A beast that hangs in the air: how high its underside is over the floor, and that lowest point. {} for whoever stands.
+func afloat(f: Fighter) -> Dictionary:
+	if not f is Creature:
+		return {}
+	var low := Vector3(0, INF, 0)
+	for p: VoxelPart in f.parts:
+		if is_instance_valid(p) and not p.severed and not p.missing and p.global_position.y - p.half_ext.y < low.y:
+			low = p.global_position - UP * p.half_ext.y
+	var t: Dictionary = Tuning.value("pairs.afloat")
+	var under := ground(low, float(t.top_m)) if low.is_finite() else Vector3.INF
+	if not under.is_finite() or low.y - under.y < float(t.from_m):
+		return {}
+	return {"high": low.y - under.y, "low": low, "under": under}
 
 
 func feet_point() -> Vector3:
@@ -134,6 +179,7 @@ func strike(f: Fighter, part: VoxelPart, at: Vector3, way: Vector3, J: float, sc
 	h.mass_kg = J / float(cfg.strike_mps)
 	h.can_sever = false
 	h.set_meta("no_auto_ignite", true)
+	h.set_meta(&"pair", spec.subject + "+" + spec.payload)
 	if not home.room.strike(self, f, h, J):
 		HitQueue.current.push(h, f, part, J, at, cast_id, way)
 	struck[f.get_instance_id()] = true
@@ -146,7 +192,11 @@ func pay_off(f: Fighter, way: Vector3, dv: float, look: Dictionary, school: Stri
 	if not is_instance_valid(f) or not is_instance_valid(f.torso):
 		return null
 	var speed := minf(dv, float(home.room.limits().dv_mps))
-	Knockback.push_only(f, speed * Knockback.body_mass(f) / maxf(0.2, Knockback.school_k(school)), way, f.torso.global_position, school)
+	# (a beast heavier than a man takes what a man would, and a boss its own share of that: its rule for a push stands)
+	var mass := Knockback.body_mass(f)
+	if f is Creature and is_instance_valid(source):
+		mass = minf(mass, Knockback.body_mass(source)) * maxf(0.2, home.room.yields(f))
+	Knockback.push_only(f, speed * mass / maxf(0.2, Knockback.school_k(school)), way, f.torso.global_position, school)
 	note("paid_off", f)
 	var p := Payoff.new()
 	p.setup(f, look)

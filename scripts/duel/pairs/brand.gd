@@ -285,14 +285,15 @@ func _wait() -> void:
 	for f: Fighter in others():
 		var body := f.torso.global_position
 		for r: Dictionary in rack.duplicate():
-			if float(r.t) < 0.3 or (r.at as Vector3).distance_to(body) > float(cfg.rack_near_m) + f.torso.half_ext.x:
+			if float(r.t) < 0.3 or (brushes(f, r.at, float(cfg.rack_near_m)) == null if f is Creature \
+					else (r.at as Vector3).distance_to(body) > float(cfg.rack_near_m) + f.torso.half_ext.x):
 				continue
 			rack.erase(r)
 			var way := (body - (r.at as Vector3)).slide(UP).normalized()
 			if warded(f, way, r.at, "metal"):
 				continue
 			_strike_and_brand(f, _nearest(f, r.at), way, 1.0 / 3.0)
-		if not buried.is_empty() and age >= float(buried.arm) and not f.in_air() and (body - (buried.at as Vector3)).slide(UP).length() <= float(buried.r):
+		if not buried.is_empty() and age >= float(buried.arm) and not f.in_air() and flat_gap(f, buried.at) <= float(buried.r):
 			buried = {}
 			var limb: VoxelPart = Growth.lowest(f)
 			note("sprung", f)
@@ -581,3 +582,13 @@ func _exit_tree() -> void:
 	if is_instance_valid(VfxDirector.current):
 		for l in lamps:
 			VfxDirector.current.lights.release(l)
+
+
+## Where a bot at `at` would be caught (see UniquePairs.hazard).
+func hazard(at: Vector3) -> Vector3:
+	if not buried.is_empty() and near_flat(buried.at, at, float(buried.r)):
+		return buried.at
+	for r: Dictionary in rack:
+		if near_flat(r.at, at, float(cfg.rack_near_m)):
+			return r.at
+	return Vector3.INF

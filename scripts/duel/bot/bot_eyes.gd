@@ -159,6 +159,12 @@ func see(c: Courtyard, ci: CasterInput, now: float) -> Dictionary:
 			state.foe = magic.lab.perceived(human)
 			if not state.foe.is_empty() and not visible(ci.cam, state.foe.pos):
 				state.foe = {}
+	# Blinded (a unique pair's flash): nobody and nothing in the air until his eyes come back.
+	var pairs := c.get_node_or_null("UniquePairs")
+	if pairs != null and pairs.blinded(w.f):
+		state.foe = {}
+		if pairs.lab() == null:
+			return observe(now, state)
 	# The sweep's read-only fallback for R9. Only the visible flight is copied.
 	if is_instance_valid(c.solid):
 		for p: SolidPieces.Piece in c.solid.pieces:

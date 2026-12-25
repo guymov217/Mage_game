@@ -143,7 +143,7 @@ func _flash(at: Vector3, r: float, base_s: float, known := []) -> void:
 		return
 	for f: Fighter in others():
 		var eyes := _eyes(f)
-		if eyes.distance_to(at) > r or not (eyes.distance_to(at) < 0.8 or sees(at.lerp(eyes, 0.1), eyes)):
+		if (flat_gap(f, at) if f is Creature else eyes.distance_to(at)) > r or not (eyes.distance_to(at) < 0.8 or sees(at.lerp(eyes, 0.1), eyes)):
 			continue
 		if blocked.has(f.get_instance_id()):
 			continue
@@ -182,7 +182,7 @@ func _blind(f: Fighter, secs: float, count: int) -> void:
 	pay_off(f, (_eyes(f) - source.torso.global_position).slide(UP).normalized() + UP * 0.1, float(cfg.recoil_mps), {"kind": "frost", "climb_s": 0.15, "burn_s": 0.2, "linger_s": secs + 1.0, "top": 0.95}, "light")
 	f.slow(minf(secs, 0.6), 0.45)
 	if f is Creature:
-		f.stagger = maxf(f.stagger, secs * 0.6)
+		f.stagger = maxf(f.stagger, secs * 0.6 * home.room.dazes(f))
 
 
 # ------------------------------------------------------------------------------------------------ each step
@@ -241,7 +241,7 @@ func step(dt: float) -> void:
 			trap = {}
 			return
 		for f: Fighter in others():
-			if not f.in_air() and (f.torso.global_position - (trap.at as Vector3)).slide(UP).length() <= float(trap.r):
+			if not f.in_air() and flat_gap(f, trap.at) <= float(trap.r):
 				var at: Vector3 = trap.at
 				trap = {}
 				note("sprung", f)
@@ -255,7 +255,7 @@ func step(dt: float) -> void:
 			pulses = {}
 			return
 		pulses.next = age + float(pulses.every)
-		var near := others().any(func(f): return _eyes(f).distance_to(pulses.at) <= float(pulses.r))
+		var near := others().any(func(f): return (flat_gap(f, pulses.at) if f is Creature else _eyes(f).distance_to(pulses.at)) <= float(pulses.r))
 		if near or walls[0].has("beacon"):
 			pulses.left = int(pulses.left) - 1
 			for w: Dictionary in walls:
@@ -544,3 +544,10 @@ func _exit_tree() -> void:
 	if is_instance_valid(VfxDirector.current):
 		for l in lamps:
 			VfxDirector.current.lights.release(l)
+
+
+## Where a bot at `at` would be caught (see UniquePairs.hazard).
+func hazard(at: Vector3) -> Vector3:
+	if not trap.is_empty() and near_flat(trap.at, at, float(trap.r)):
+		return trap.at
+	return pulses.at if not pulses.is_empty() and near_flat(pulses.at, at, float(pulses.r)) else Vector3.INF

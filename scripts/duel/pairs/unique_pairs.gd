@@ -119,7 +119,7 @@ func row_of(ev: CastEvent) -> Dictionary:
 	var s := ev.spec
 	var row: Dictionary = TABLE.get(s.subject + "+" + s.payload, {})
 	if row.is_empty() or s.form not in row.forms or s.backfire or s.quality != RecognitionResult.Quality.CLEAN \
-			or s.polarity != RecognitionResult.Polarity.NORMAL or s.power <= 0.0 or not is_finite(s.power) \
+			or (s.polarity != RecognitionResult.Polarity.NORMAL and not room.any_way()) or s.power <= 0.0 or not is_finite(s.power) \
 			or ev.result == null or ev.result.echo or ev.has_meta(&"unique_pair") or not live() \
 			or not is_instance_valid(ev.caster) or not is_instance_valid(ev.caster.f) or not ev.caster.f.alive or not room.can_cast(ev.caster.f) or not room.paid(ev):
 		return {}
@@ -279,9 +279,11 @@ func soaked(at: Vector3) -> bool:
 	return false
 
 
-## For a bot: the spot of the nearest live danger under or beside it, or INF.
-func hazard(at: Vector3) -> Vector3:
+## For a bot: the spot of a live danger under or beside it, or INF. `own`: whose zones do not count.
+func hazard(at: Vector3, own: Fighter = null) -> Vector3:
 	for c in _alive():
+		if own != null and c.source == own and c.burning_roots() == null:
+			continue      # (his own fire burns him like anybody's)
 		var spot: Vector3 = c.hazard(at)
 		if spot.is_finite():
 			return spot

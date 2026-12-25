@@ -127,7 +127,9 @@ func _roll(w: Dictionary, dt: float) -> void:
 		if w.seen.has(id) or not _in_arc(w, body, 0.35):
 			continue
 		var d := (body - (w.at as Vector3)).slide(UP)
-		if d.length() > float(w.r) + 0.2 or absf(body.y - (w.at as Vector3).y) > float(cfg.tall_m):
+		if f is Creature:
+			d = d.limit_length(flat_gap(f, w.at))     # (the note meets the near side of a great beast, not its middle)
+		if d.length() > float(w.r) + 0.2 or (absf(body.y - (w.at as Vector3).y) > float(cfg.tall_m) and not _up_to(f)):
 			continue
 		w.seen[id] = true
 		var way := d.normalized() if d.length() > 0.1 else w.dir as Vector3
@@ -160,6 +162,17 @@ func _roll(w: Dictionary, dt: float) -> void:
 					c.shatter(p, 0.3)
 					_spray(p, UP, 7)
 					note("broke_ice", p)
+
+
+## Sound needs no floor: a tall beast, or one that hangs over the lane, hears the note too, and the crust leaps up to it.
+func _up_to(f: Fighter) -> bool:
+	if not f is Creature:
+		return false
+	var air := afloat(f)
+	if not air.is_empty():
+		for k in 5:
+			_spray((air.under as Vector3).lerp(air.low, k / 5.0), UP, 3)
+	return air.is_empty() or float(air.high) <= float(Tuning.value("pairs.afloat").top_m)
 
 
 func _blow(f: Fighter, part: VoxelPart, at: Vector3, way: Vector3, J: float, school: String, kind: String) -> void:
@@ -259,7 +272,7 @@ func _wait_trap() -> void:
 	if age < float(trap.arm):
 		return
 	for f: Fighter in others():
-		if not f.in_air() and (f.torso.global_position - (trap.at as Vector3)).slide(UP).length() <= float(trap.r):
+		if not f.in_air() and flat_gap(f, trap.at) <= float(trap.r):
 			var at: Vector3 = trap.at
 			trap = {}
 			note("sprung", f)
@@ -293,7 +306,7 @@ func _hum(dt: float) -> void:
 			continue
 		var hit := false
 		for f: Fighter in others():
-			if (f.torso.global_position - (s.at as Vector3)).slide(UP).length() < float(cfg.wall_near_m):
+			if flat_gap(f, s.at) < float(cfg.wall_near_m):
 				hit = true
 		for p: SolidPieces.Piece in court.solid.live():
 			if p.caster != source and p.in_flight() and (p.pos - (s.at as Vector3)).slide(UP).length() < 0.5 and p.pos.y < (s.at as Vector3).y + float(s.tall):
@@ -505,3 +518,15 @@ func _draw_trap(out: Array) -> void:
 			out.append(VoxelShape.cube(at + Vector3(x * 0.13 * up, 0.03, -0.02 - 0.11 * j), 0.11, Ice.CORE, 0.8 + 0.4 * sin(age * 25.0)))
 	for j in 5:
 		out.append(VoxelShape.cube(at + Vector3(0, 0.03, 0.1 + 0.11 * j), 0.11, Ice.CORE, 0.8))
+
+
+## Where a bot at `at` would be caught (see UniquePairs.hazard).
+func hazard(at: Vector3) -> Vector3:
+	if not trap.is_empty() and near_flat(trap.at, at, float(trap.r)):
+		return trap.at
+	if not bell.is_empty() and near_flat(bell.at, at, by_size("bell_reach_m")):
+		return bell.at
+	for s: Dictionary in slabs:
+		if near_flat(s.at, at, float(cfg.wall_near_m)):
+			return s.at
+	return Vector3.INF

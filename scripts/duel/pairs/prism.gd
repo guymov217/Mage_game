@@ -64,6 +64,12 @@ func wall() -> void:
 	if gems.is_empty():
 		return
 	var mid: Vector3 = gems[gems.size() / 2].at + UP * float(cfg.wall_tall_m) * 0.6
+	var prey := foe()
+	if prey is Creature:     # (low or high, he sends the light through the wall where it will come out at the beast)
+		var line := prey.torso.global_position - ev.caster.tip()
+		var far := line.slide(UP).length()
+		if far > 0.5:
+			mid.y = clampf(ev.caster.tip().y + line.y * (mid - ev.caster.tip()).slide(UP).length() / far, spot.y + 0.25, spot.y + float(cfg.wall_tall_m) * 0.9)
 	pending.append({"at": age + float(cfg.wall_wait_s), "run": func(): _shoot(ev.caster.tip(), ev.caster.tip().direction_to(mid), by_size("reach_m"), 1.0, 0, false)})
 	cue("ice_grow", spot)
 
@@ -77,11 +83,22 @@ func nova() -> void:
 		var foot := ground(c + d * r)
 		if foot.is_finite() and sees(c + UP * 0.8, foot + UP * 0.8):
 			var g := _gem(foot, UP + d * 0.35, float(cfg.nova_tall_m), float(cfg.gem_s), false, 0.02 * i)
-			pending.append({"at": age + 0.24 + 0.02 * i, "run": func(): _fan(g.at + UP * 0.6, d, by_size("child_m") * 0.8, 1.0 / 8.0, 1, UP)})
+			var beam_way := d
+			var prey := foe()
+			if prey is Creature:     # (the crystal on its side turns its light up or down to a beast)
+				var to := prey.torso.global_position - (g.at as Vector3) - UP * 0.6
+				if to.slide(UP).length() > 0.05 and d.angle_to(to.slide(UP)) <= PI / 8.0 + 0.01:
+					beam_way = to.normalized()
+			pending.append({"at": age + 0.24 + 0.02 * i, "run": func(): _fan(g.at + UP * 0.6, beam_way, by_size("child_m") * 0.8, 1.0 / 8.0, 1, UP)})
 	pending.append({"at": age + 0.12, "run": func():
 		for i in 8:
 			var a := TAU * i / 8.0
-			_bar(c + UP * 0.9, c + UP * 0.6 + Vector3(cos(a), 0, sin(a)) * r, float(cfg.wide_m) * 0.8, Ice.EDGE[1])})
+			_bar(c + UP * 0.9, c + UP * 0.6 + Vector3(cos(a), 0, sin(a)) * r, float(cfg.wide_m) * 0.8, Ice.EDGE[1])
+		for f: Fighter in others():
+			if f is Creature and flat_gap(f, c) <= r:     # (a great beast stands over the crystals: the light meets it on the way)
+				var chest := c + UP * 0.9
+				var to := f.torso.global_position - chest
+				_shoot(chest + to.normalized() * 0.4, to.normalized(), r + to.length(), 0.5, 1, false, Ice.EDGE[1])})
 	cue("ice_grow", c)
 
 
@@ -350,7 +367,7 @@ func _wait_trap() -> void:
 	if age < float(trap.arm):
 		return
 	for f: Fighter in others():
-		if f.in_air() or (f.torso.global_position - (trap.at as Vector3)).slide(UP).length() > float(trap.r):
+		if f.in_air() or flat_gap(f, trap.at) > float(trap.r):
 			continue
 		# The crystal shoots up under his boot, and the light it kept leaves it upward in three.
 		var at: Vector3 = trap.at
@@ -505,3 +522,8 @@ func _exit_tree() -> void:
 	if is_instance_valid(VfxDirector.current):
 		for l in lamps:
 			VfxDirector.current.lights.release(l)
+
+
+## Where a bot at `at` would be caught (see UniquePairs.hazard).
+func hazard(at: Vector3) -> Vector3:
+	return trap.at if not trap.is_empty() and near_flat(trap.at, at, float(trap.r)) else Vector3.INF

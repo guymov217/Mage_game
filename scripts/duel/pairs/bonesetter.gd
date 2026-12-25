@@ -318,7 +318,7 @@ func _watch_stand(s: Dictionary) -> void:
 		var id := f.get_instance_id()
 		if s.seen.has(id) or not f.alive or not is_instance_valid(f.torso) or not (friend(f) or home.can_hit(f)):
 			continue
-		if (f.torso.global_position - (s.at as Vector3)).slide(UP).length() > float(s.r) or f.in_air():
+		if flat_gap(f, s.at) > float(s.r) or f.in_air():
 			continue
 		if friend(f) and _worst(f) == null:
 			continue
@@ -519,3 +519,11 @@ func _exit_tree() -> void:
 		for j: Dictionary in jobs:
 			if j.has("lamp"):
 				VfxDirector.current.lights.release(j.lamp)
+
+
+## Where a bot at `at` would be caught (see UniquePairs.hazard).
+func hazard(at: Vector3) -> Vector3:
+	for s: Dictionary in stands:
+		if not s.has("spent") and near_flat(s.at, at, float(s.r)):
+			return s.at
+	return Vector3.INF

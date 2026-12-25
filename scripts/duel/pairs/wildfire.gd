@@ -19,6 +19,8 @@ var trunk_hit := false
 var whip := {}
 var trap := {}
 var coat := {}
+var vines: Array = []               # {f, node, left, nodes, rest, ...}: up to a beast that hangs over the roots
+var _known := 0
 
 
 func start() -> void:
@@ -282,7 +284,7 @@ func _post(foot: Vector3, way: Vector3, nodes: PackedInt32Array, size := Vector3
 func _heave(c: Vector3, r: float, school: String) -> void:
 	for f: Fighter in others():
 		var d := (f.torso.global_position - c).slide(UP)
-		if d.length() > r + 0.3 or f.in_air() or not sees(c + UP * 0.5, f.torso.global_position):
+		if flat_gap(f, c) > r + 0.3 or f.in_air() or not sees(c + UP * 0.5, f.torso.global_position):
 			continue
 		var way := (d.normalized() + UP * float(cfg.heave_up)).normalized() if d.length() > 0.05 else UP
 		if warded(f, way.slide(UP).normalized(), f.torso.global_position, school):
@@ -307,6 +309,63 @@ func _reached(f: Fighter, node: int, way: Vector3) -> void:
 	_hold_at(f, node)
 
 
+## A beast that hangs over the roots is not out of their reach: a vine stands up out of the floor under it, winds itself to its
+## underside and takes hold there. The fire climbs the same vine.
+func _reach_up() -> void:
+	for v: Dictionary in vines:
+		if is_instance_valid(v.f) and v.f.alive:
+			# It hangs on as the beast drifts: the vine leans after it from the root up.
+			var gone := ((v.limb as VoxelPart).global_position + (v.hook as Vector3) - (v.low as Vector3)).limit_length(float(v.give)) if is_instance_valid(v.limb) else Vector3.ZERO
+			for k in v.nodes.size():
+				var u: float = (k + 1.0) / v.nodes.size()
+				roots.pos[v.nodes[k]] = v.rest[k] + gone * u * u
+		if v.left > 0.0:
+			v.left = float(v.left) - get_physics_process_delta_time()
+			if v.left <= 0.0 and is_instance_valid(v.f) and v.f.alive and roots.state[v.node] in [Growth.GREEN, Growth.BURN]:
+				_reached(v.f, v.node, UP)
+	var n := roots.pos.size()
+	if n == _known or not trap.is_empty():
+		return
+	var tune: Dictionary = Tuning.value("pairs.afloat")
+	for f: Fighter in others():
+		if vines.any(func(v): return v.f == f):
+			continue
+		var air := afloat(f)
+		if air.is_empty():
+			continue
+		for i in range(_known, n):
+			if (roots.pos[i] - (air.under as Vector3)).slide(UP).length() <= float(tune.near_m):
+				_vine(f, i, air.low, tune)
+				break
+	_known = roots.pos.size()
+
+
+func _vine(f: Fighter, from: int, low: Vector3, tune: Dictionary) -> void:
+	var a := roots.pos[from]
+	var rows := maxi(3, int(a.distance_to(low) / float(tune.step_m)))
+	var last := from
+	var wide := float(tune.sway_m)
+	var nodes := PackedInt32Array()
+	var rest := PackedVector3Array()
+	for k in rows:
+		var u := (k + 1.0) / rows
+		var turn := u * TAU * 1.5
+		var i := roots.add(a.lerp(low, u) + Vector3(cos(turn), 0, sin(turn)) * wide * sin(u * PI), last, _girth() * lerpf(1.5, 0.9, u))
+		if i < 0:
+			break
+		roots.born[i] = age + a.distance_to(roots.pos[i]) / float(tune.vine_mps)
+		roots.changed[i] = roots.born[i]
+		last = i
+		nodes.append(i)
+		rest.append(roots.pos[i])
+	var limb := Growth.lowest(f)
+	if roots.art != null:
+		roots.art.moving = true
+	vines.append({"f": f, "node": last, "left": maxf(0.01, roots.born[last] - age), "nodes": nodes, "rest": rest, "low": low,
+		"limb": limb, "hook": low - limb.global_position, "give": float(tune.give_m)})
+	cue("root_burst", a)
+
+
 func _nearest(at: Vector3) -> int:
 	var best := -1
 	for i in roots.pos.size():
@@ -316,8 +375,11 @@ func _nearest(at: Vector3) -> int:
 
 
 func _hold_at(f: Fighter, node: int) -> void:
-	var under := ground(f.torso.global_position)
-	var g := hold(f, under if under.is_finite() else roots.pos[node], float(cfg.hold_max_s), _knot())
+	var under := ground(f.torso.global_position, 3.0 if not f is Creature else float(Tuning.value("pairs.afloat").top_m))
+	var knot := _knot()
+	if vines.any(func(v): return v.f == f):     # (no boots, no floor: the vine drags at what hangs from it)
+		knot.merge({"limbs": [Growth.lowest(f)], "claws": 0, "slow": float(Tuning.value("pairs.afloat").drag)}, true)
+	var g := hold(f, under if under.is_finite() else roots.pos[node], float(cfg.hold_max_s), knot)
 	if g == null:
 		return
 	g.set_meta("node", node)
@@ -360,6 +422,9 @@ func _burn_grip(g: Grip) -> void:
 
 func _climb(part: VoxelPart, at: Vector3, f: Fighter) -> void:
 	if is_instance_valid(f) and f.alive:
+		if f is Creature and home.room.scorches():
+			strike(f, part, at, UP, budget * float(cfg.fire_k) / float(cfg.climb_parts), "fire", "burn", heat * 0.6 / float(cfg.climb_parts))
+			return     # (it wears no robe: the flame that climbs it eats into its own matter)
 		ClothLayer.ignite(f, part, at, heat * 0.6 / float(cfg.climb_parts) * SpellHits.damage_scale(source.slot, f))
 
 
@@ -485,6 +550,7 @@ func step(dt: float) -> void:
 	if not coat.is_empty():
 		_wear(dt)
 	roots.tick(dt)
+	_reach_up()
 	_stand_posts()
 	_topple(dt)
 	_lick -= dt
@@ -505,6 +571,9 @@ func _scorch_feet() -> void:
 			continue
 		if f == source and age < 1.0:
 			continue
+		if f is Creature and home.room.scorches():
+			_scorch_beast(f)
+			continue
 		for foot: Vector3 in Growth.feet(f):
 			var i := roots.fire_at(foot, float(cfg.lick_m))
 			if i < 0 or blocked.has(f.get_instance_id()):
@@ -514,6 +583,23 @@ func _scorch_feet() -> void:
 			var limb: VoxelPart = Growth.lowest(f)
 			ClothLayer.ignite(f, limb, foot + UP * 0.12, float(cfg.lick_heat) * float(share.get("fire", 0.0)) * SpellHits.damage_scale(source.slot, f))
 			break
+
+
+## Whatever part of a beast is in the flames is eaten by them, a lick at a time.
+func _scorch_beast(f: Fighter) -> void:
+	for p: VoxelPart in f.parts:
+		if not is_instance_valid(p) or p.severed or p.missing:
+			continue
+		var i := roots.fire_at(p.global_position, float(cfg.lick_m) + maxf(p.half_ext.x, p.half_ext.z))
+		if i < 0:
+			continue
+		var limb := brushes(f, roots.pos[i], float(cfg.lick_m) * 2.0)
+		if limb == null:
+			continue
+		burnt[f.get_instance_id()] = int(burnt.get(f.get_instance_id(), 0)) + 1
+		note("licked", burnt.size())
+		strike(f, limb, roots.pos[i], UP, budget * float(cfg.fire_k) / float(cfg.licks_max), "fire", "burn", float(cfg.lick_heat) * float(share.get("fire", 0.0)))
+		return
 
 
 func _wither() -> void:
@@ -674,6 +760,11 @@ func _wait_trap() -> void:
 	for f: Fighter in others():
 		if f.in_air():
 			continue
+		if f is Creature and flat_gap(f, trap.at) < float(trap.r) and not afloat(f).is_empty():
+			trap.sprung = true
+			_spring(f)
+			trap = {}
+			return
 		for foot: Vector3 in Growth.feet(f):
 			if (foot - (trap.at as Vector3)).slide(UP).length() < float(trap.r) and absf(foot.y - (trap.at as Vector3).y) < 0.3:
 				trap.sprung = true

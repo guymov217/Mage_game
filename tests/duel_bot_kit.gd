@@ -6,12 +6,12 @@ const Kit := preload("res://tests/duel_c_kit.gd")
 
 
 ## With reverse, A plays slot 1. Keep match and seat seeds unchanged and
-## leave every result indexed by the actual slot (including winner_slot).
-static func play(parent: Node, a: int, b: int, sd: int, seconds: float, beginner := false, reverse := false) -> Dictionary:
+## leave every result indexed by the actual slot (including winner_slot). `book`: symbols for both seats in place of the seven.
+static func play(parent: Node, a: int, b: int, sd: int, seconds: float, beginner := false, reverse := false, book := []) -> Dictionary:
 	var left_tier := b if reverse else a
 	var right_tier := a if reverse else b
 	var left_profile: Dictionary = Tuning.value("bot.beginner") if beginner and reverse else {}
-	var m := DuelMatch.start(parent, {"seed": sd, "round_s": seconds, "headless": true, "max_rounds": 1,
+	var m := DuelMatch.start(parent, {"seed": sd, "book": book, "round_s": seconds, "headless": true, "max_rounds": 1,
 		"bot_tier": right_tier, "foe": "beginner" if beginner and not reverse else "bot"})
 	var left := DuelBot.drive(m.court, m.casters[0], left_tier, DuelMatch.round_seed(sd, 1), left_profile)
 	var right := m.bot
@@ -19,12 +19,28 @@ static func play(parent: Node, a: int, b: int, sd: int, seconds: float, beginner
 	for slot in 2:
 		var w := m.wizard(slot)
 		w.f.hit_taken.connect(func(_f: Fighter, _res: Dictionary) -> void: hits[slot] += 1)
+	# What the unique pairs did: how many each seat released, and the voxels their blows took off the other.
+	var pairs := [{}, {}]
+	m.court.hits.landed.connect(func(ev: HitEvent, f: Fighter, _p: VoxelPart, res: Dictionary) -> void:
+		if ev.has_meta(&"pair") and f.slot in [0, 1] and ev.caster_id in [0, 1] and ev.caster_id != f.slot:
+			var row: Dictionary = pairs[ev.caster_id]
+			var id: String = ev.get_meta(&"pair")
+			row[id + " dmg"] = snappedf(float(row.get(id + " dmg", 0.0)) + float(res.get("dmg", 0.0)), 0.01))
+	var u := m.court.get_node_or_null("UniquePairs")
+	if u != null:
+		u.said.connect(func(c: Node, _e: String) -> void:
+			if not c.has_meta(&"counted") and is_instance_valid(c.source):
+				c.set_meta(&"counted", true)
+				var row: Dictionary = pairs[c.source.slot]
+				var id: String = c.spec.subject + "+" + c.spec.payload
+				row[id] = int(row.get(id, 0)) + 1)
 	var time_cap := seconds + Tuning.f("duel.bow_timeout_s") + 1.0
 	var ended: bool = await Kit.wait_phase(parent, m, "over", int(ceil(time_cap * Engine.physics_ticks_per_second)))
 	var result := m.last.duplicate(true)
 	result["ended"] = ended
 	result["hits"] = hits
 	result["history"] = [left.history, right.history]
+	result["pairs"] = pairs
 	result["mana"] = [left.caster.pool.mana, right.caster.pool.mana]
 	result["wards"] = [DuelWard.of(left.wizard).hp, DuelWard.of(right.wizard).hp]
 	print("duel %d / %d seed %d t %.2f winner %d (%s) hits %s mana %s Wards %s lost %s" %
