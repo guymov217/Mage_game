@@ -2,6 +2,7 @@ extends "res://scripts/duel/pairs/pair_cast.gd"
 ## Metal then Fire: BRAND. A slug of iron, glowing from the forge, bends its flight to the wand arm, hits blunt and STAYS.
 ## It hangs there with its own weight and sinks: every beat it burns a little deeper at the same spot. It does not spread
 ## as flame. Knock it off (any solid blow on that part, or lightning), or quench it in water: the rest of the burn is lost.
+const Ice := preload("res://scripts/duel/pairs/crystal.gd")     # (its clear_eye)
 const IRON := [Color("9fb3c8"), Color("6d7f94"), Color("4b596b"), Color("c3d0dd")]
 const HOT := [Color("fff0c2"), Color("ffc24a"), Color("ff7a1c"), Color("e23a12"), Color("7a1f12")]
 var slugs: Array = []                # {f, part, prop, local, at, n, t, left, cold, fell, vel}
@@ -461,7 +462,7 @@ func _process(_dt: float) -> void:
 		for i in 8:
 			var a := TAU * i / 8.0 + age * 5.0
 			out.append(VoxelShape.cube(hand + (Vector3(cos(a), sin(a), 0)) * 0.14, 0.07, forge(0.85, i), 1.4))
-	vox.set_cubes(out)
+	vox.set_cubes(Ice.clear_eye(out, get_viewport().get_camera_3d()))
 	_lamps()
 
 

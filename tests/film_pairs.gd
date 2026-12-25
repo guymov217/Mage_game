@@ -4,6 +4,7 @@ extends "res://tests/pair_kit.gd"
 const LANE_Z := 0.0                 # open floor beside whatever stands in the middle of an arena
 var GAP := 7.6 if OS.get_environment("GAP") == "" else float(OS.get_environment("GAP"))     # near enough to see a face
 var _side := 1.0
+var _wide := false                  # the shot takes in what stands before him
 var close: Camera3D                 # the shot on the victim
 const SHOTS := {
 	"wildfire": {"arena": "library", "casts": [
@@ -17,9 +18,9 @@ const SHOTS := {
 		[["heart", "C"], "imbue", "post", 2.4, "still"],
 		[["heart", "C"], "bolt", "now", 3.0, "threat", "close"]]},
 	"bonesetter": {"arena": "bell_market", "hurt": true, "casts": [
-		[["C", "heart"], "bolt", "lead", 2.4],
-		[["C", "heart"], "imbue", "ahead", 3.0, "self"],
-		[["C", "heart"], "bolt", "lead", 2.2, "close"],
+		[["C", "heart"], "imbue", "ahead", 2.8, "self", "injury"],
+		[["C", "heart"], "bolt", "arm", 2.4],
+		[["C", "heart"], "bolt", "arm", 2.4, "close"],
 		[["C", "heart"], "wall", "near", 2.6]]},
 	"prism": {"arena": "bell_market", "casts": [
 		[["plus", "triangle"], "bolt", "now", 2.0],
@@ -29,9 +30,9 @@ const SHOTS := {
 		[["plus", "triangle"], "raise", "ahead", 3.0]]},
 	"snowblind": {"arena": "bell_market", "casts": [
 		[["triangle", "plus"], "bolt", "head", 2.6],
-		[["triangle", "plus"], "bolt", "head", 2.4, "close"],
-		[["triangle", "plus"], "wall", "ahead", 2.8],
-		[["triangle", "plus"], "imbue", "ahead", 1.6]]},
+		[["triangle", "plus"], "wall", "ahead", 1.0],
+		[["triangle", "plus"], "bolt", "head", 3.0, "close", "wide"],
+		[["triangle", "plus"], "bolt", "head", 2.8]]},
 	"brand": {"arena": "bell_market", "casts": [
 		[["horseshoe", "M"], "bolt", "lead", 2.8],
 		[["horseshoe", "M"], "bolt", "lead", 2.8, "close"],
@@ -98,6 +99,9 @@ func _physics_process(_dt: float) -> void:
 		var z := foe.f.torso.global_position.z
 		if absf(z - LANE_Z) > 1.5:
 			pace = -signf(z - LANE_Z)
+		if pairs_of(m) != null and pairs_of(m).blinded(foe.f):
+			m.inputs[1].move_axis = Vector2(0.0, -0.4)     # he sees nobody, as a blinded bot does: he gropes ahead and no longer turns to him
+			return
 		m.inputs[1].move_axis = Vector2(-pace * 0.85, 0.0)
 		aim_at(m, m.wizard(0).f.torso.global_position, 1)
 
@@ -160,6 +164,12 @@ func _run() -> void:
 		await _choose(row[0])
 		var before: Variant = pairs_of(m).last if pairs_of(m) != null else null
 		aim_at(m, _spot(String(row[2]), foe) if row[2] == "post" else foe.torso.global_position)
+		if "injury" in row:
+			# The broken arm first, alone in the picture.
+			_close_up(m.wizard(0).f, true)
+			await Kit.steps(self, roundi(0.7 * HZ))
+			close.current = false
+			m.court.caster.cam.current = true
 		await draw(m.court, pair_stroke(m, row[0], row[1]), m.court.caster.wand_hand())
 		var out: bool = row[1] == "imbue" and pairs_of(m) != null and pairs_of(m).last != before and pairs_of(m).last.spec.form == "imbue"     # (a Mantle needs no aim)
 		if not check(out or m.court.caster.charged(), "%s %s drawn" % [row[0], row[1]]):
@@ -184,6 +194,7 @@ func _run() -> void:
 		_since = 0.0
 		_shot += 1
 		var star: Fighter = m.wizard(0).f if "self" in row else foe
+		_wide = "wide" in row
 		if "close" in row or "self" in row:
 			_close_up(star, true)
 		_due = Array(OS.get_environment("AT").split_floats(",")) if stills != "" else []
@@ -209,7 +220,7 @@ func _run() -> void:
 			if is_instance_valid(x):
 				c = x
 				var g: Variant = x.get("roots")
-				print("FILM told ", x.name, " ", x.spec.form, " ", x.told.keys(), " nodes ", g.pos.size() if g != null else 0, " char ", Array(g.state).filter(func(q): return q >= 2).size() if g != null else 0)
+				print("FILM told ", x.name, " ", x.spec.form, " ", x.told.keys(), " ", x.told.get("gripped", ""), " nodes ", g.pos.size() if g != null else 0, " char ", Array(g.state).filter(func(q): return q >= 2).size() if g != null else 0)
 	get_tree().quit()
 
 
@@ -226,16 +237,19 @@ func _close_up(foe: Fighter, cut: bool) -> void:
 	var at := foe.torso.global_position
 	var other: Fighter = m.wizard(0).f if foe != m.wizard(0).f else m.wizard(1).f
 	var to := (other.torso.global_position - at).slide(UP).normalized()
-	if cut:
+	var own := foe == m.wizard(0).f
+	if cut and own:
+		_side = -1.0     # (his hurt arm is the left)
+	elif cut:
 		_side = 1.0
 		for x: float in [1.0, -1.0]:
 			var q := PhysicsRayQueryParameters3D.create(at, at + to * 1.3 + to.cross(UP) * 3.3 * x + UP * 0.3, VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE)
 			if m.court.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
 				_side = x
 				break
-	var from := at + to * 1.3 + to.cross(UP) * 3.3 * _side + UP * 0.55     # (beside the flight, not in it)
+	var from := at + to * (1.9 if own else (0.7 if _wide else 1.3)) + to.cross(UP) * (1.6 if own else (4.4 if _wide else 3.3)) * _side + UP * 0.55     # (beside the flight, not in it)
 	close.global_position = from if cut else close.global_position.lerp(from, 0.02)
-	close.look_at(at + UP * 0.02)
+	close.look_at(at + UP * 0.02 + to * (1.0 if _wide else 0.0))
 	close.current = true
 
 
@@ -250,7 +264,7 @@ func _choose(symbols: Array) -> void:
 
 ## A player does not shoot into a table. He waits a moment for the man to walk out from behind it.
 func _clear_shot(where: String, foe: Fighter) -> void:
-	if where not in ["head", "now", "lead"]:
+	if where not in ["head", "now", "lead", "arm"]:
 		return
 	for i in 110:
 		var from: Vector3 = m.wizard(0).tip()
@@ -279,6 +293,8 @@ func _spot(where: String, foe: Fighter) -> Vector3:
 		"gem": return Vector3(lerpf(a.x, at.x, 0.72), 1.05, at.z)
 		"head": return at + UP * 0.25 + (foe.torso.linear_velocity.slide(UP) * 0.38).limit_length(0.8)
 		"lead": return at + UP * 0.12 + (foe.torso.linear_velocity.slide(UP) * 0.42).limit_length(0.9)
+		"arm":   # (the arm without the wand)
+			return (foe.by_name["forearmL"] as VoxelPart).global_position + (foe.torso.linear_velocity.slide(UP) * 0.42).limit_length(0.9)
 		"now": return at    # (light needs no lead)
 		"wood": return Vector3(3.3, 0.7, -1.7)   # (the reading table)
 		"table": return Vector3(-2.2, 0.0, -2.6)

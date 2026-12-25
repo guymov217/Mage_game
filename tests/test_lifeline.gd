@@ -200,6 +200,87 @@ func test_the_hand_on_a_foe_grips_the_joint_it_touched() -> void:
 		await Kit.steps(self, 12)
 		t.check(f.slow_timer > 0.0 and f.slow_factor > 0.2 and f.slow_factor < 0.8, "a drag, not a root")
 		t.check(_voxels(f) < vox, "and the grip has weight")
+		var x := f.torso.global_position.x
+		var part: VoxelPart = c.jobs[0].part
+		var rest := part.global_position - f.torso.global_position
+		var far := 0.0
+		for k in 130:
+			await Kit.steps(self, 1)
+			if is_instance_valid(part):
+				far = maxf(far, (part.global_position - f.torso.global_position - rest).length())
+		t.check(far > 0.15, "the limb is hauled out of his pose: %.2f m" % far)
+		t.check(x - f.torso.global_position.x > 0.8, "and the man comes after it: %.2f m" % (x - f.torso.global_position.x))
+		t.check(await until(HZ, func(): return m.wizard(1).hauled.is_empty()), "the arm is his own again")
+	await Kit.close(self, m)
+
+
+## An arm in the hand's grip is not its owner's. It is again the moment the grip ends, however it ends.
+func test_a_hauled_arm_is_given_back() -> void:
+	for how: String in ["let go", "severed", "foe dies", "caster dies"]:
+		var m := await lab_match(TL)
+		await lane(m)
+		var w := m.wizard(1)
+		var f := w.f
+		var c := await cast_pair(m, TL, "bolt", f.torso.global_position)
+		if not t.check(c != null and await until(2 * HZ, func(): return not w.hauled.is_empty()), "%s: his arm is hauled" % how):
+			await Kit.close(self, m)
+			continue
+		await Kit.steps(self, 30)
+		match how:
+			"severed":
+				var arm: VoxelPart = f.by_name["forearm" + String(w.hauled.keys()[0])]
+				f.sever(arm, {"removed": [], "severed": []}, PackedInt32Array())
+				t.check(arm.severed, "the forearm is off")
+			"foe dies": f.die("test")
+			"caster dies": m.wizard(0).f.die("test")
+		var wait := 3 * HZ if how == "let go" else 6
+		t.check(await until(wait, func(): return not is_instance_valid(w) or w.hauled.is_empty()), "%s: the arm is let go" % how)
+		if how == "let go":
+			await Kit.steps(self, 40)
+			var at := f.torso.global_position
+			m.inputs[1].move_axis = Vector2(1, 0)
+			await Kit.steps(self, HZ)
+			m.inputs[1].move_axis = Vector2.ZERO
+			t.check(f.torso.global_position.distance_to(at) > 0.8, "and he walks: %.2f m" % f.torso.global_position.distance_to(at))
+			var ci: CasterInput = m.inputs[1]
+			m.casters[1].pool.mana = Tuning.f("mana.max")
+			var st := pair_stroke(m, TL, "bolt")
+			ci.press(ci.wand_hand())
+			var i := 1
+			for fr in ceili(maxf(st.released_at, st.times[-1]) * 120.0) + 1:
+				while i < st.size() and st.times[i] <= (fr + 1) / 120.0:
+					ci.look(st.points[i] - st.points[i - 1])
+					i += 1
+				await frames(1)
+			ci.unpress(ci.wand_hand())
+			await frames(1)
+			t.check(ci.charged(), "and he draws and charges a spell of his own")
+		await Kit.close(self, m)
+
+
+## Nor does the hand drag a foe through what stands in his way.
+func test_a_hauled_foe_stops_at_a_flower_bed() -> void:
+	var m := await lab_match(TL, {"arena": "greenhouse"})
+	var bed: Dictionary = m.court.relics.props.filter(func(p): return p.kind == "seed")[-1]
+	var size: Vector3 = (bed.shape.shape as BoxShape3D).size
+	var body: StaticBody3D = bed.body
+	var out: Vector3 = body.global_basis.z.normalized()
+	var f := m.wizard(1).f
+	m.wizard(0).f.teleport(bed.foot - out * 4.0, true)
+	f.teleport(bed.foot + out * (size.z * 0.5 + 0.9), true)
+	await Kit.steps(self, 40)
+	aim_at(m, m.wizard(0).f.torso.global_position, 1)
+	var c := await cast_pair(m, TL, "bolt", f.torso.global_position + Vector3.UP * 0.1)
+	if t.check(c != null and await until(2 * HZ, func(): return c.told.has("dragged")), "he is dragged at the bed"):
+		var deep := 0
+		for k in 2 * HZ:
+			await get_tree().physics_frame
+			for part: VoxelPart in [f.torso, f.by_name["shinL"], f.by_name["shinR"], f.by_name["thighL"], f.by_name["thighR"]]:
+				var q: Vector3 = (body.global_transform.affine_inverse() * part.global_position - (bed.shape as Node3D).position).abs()
+				if q.x < size.x * 0.5 - 0.06 and q.y < size.y * 0.5 - 0.06 and q.z < size.z * 0.5 - 0.06:
+					deep += 1
+		t.eq(deep, 0, "no part of him goes into it")
+		t.check(body.to_local(f.torso.global_position).z > 0.0, "and he is still on his own side: %.2f" % body.to_local(f.torso.global_position).z)
 	await Kit.close(self, m)
 
 

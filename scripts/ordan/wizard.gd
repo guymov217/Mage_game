@@ -64,6 +64,7 @@ var slot := 0                    # his place in the duel (0: A, 1: B); the magis
 ## and the point the wand arm points at while a stroke is drawn (null: the calm stance).
 var move_world := Vector3.ZERO
 var aim_point: Variant = null
+var hauled := {}                 # {"L"/"R": world point}: an arm in somebody else's grip goes where the grip takes it
 ## The hub's stride (docs/style/hud_hub.md B1: the Fighter's sprint pace, no fatigue): HubInput sets it while he walks the academy.
 var sprint := false
 var conduct: WandConduct      # his wand conducts the glyph while he draws (WandConduct: the hand's small motion, the thread)
@@ -424,7 +425,7 @@ func _physics_process(dt: float) -> void:
 ## while drawing, the wand arm pointed at the locked point (wand_mark).
 func drive_input() -> Dictionary:
 	var react := RuneTrap.reaction(f)
-	if move_world.length_squared() < 1e-6 and aim_point == null and react.is_empty() and not _jump_due and dash_v.length_squared() == 0.0:
+	if move_world.length_squared() < 1e-6 and aim_point == null and react.is_empty() and hauled.is_empty() and not _jump_due and dash_v.length_squared() == 0.0:
 		return _stance
 	var inp := _stance.duplicate(true)
 	if _jump_due:
@@ -462,6 +463,8 @@ func drive_input() -> Dictionary:
 		var side := wand_side()
 		var mk := wand_mark(aim_point, side)
 		inp["main" if side == f.two_side else "off"] = conduct.mark(mk, side) if conduct != null else mk
+	for side: String in hauled:
+		inp["main" if side == f.two_side else "off"] = wand_mark(hauled[side], side)
 	return inp
 
 

@@ -26,7 +26,7 @@ func start() -> void:
 
 
 func release_look() -> Dictionary:
-	return {"chunks": [Color("5a22a8"), Color("9b4dff"), Color("1c0a33")], "sparks": KNIT, "shape": "block", "light": Color("9b4dff"), "n": 22}
+	return {"chunks": [Color("5a22a8"), Color("9b4dff"), Color("7d3ce0")], "sparks": KNIT, "shape": "block", "light": Color("9b4dff"), "n": 6 if spec.form == "imbue" else 22}
 
 
 func bolt() -> void:
@@ -149,6 +149,7 @@ func _lay(f: Fighter, part: VoxelPart, at: Vector3, from: Vector3, quiet: bool) 
 		cue("hand_close", bone.global_position)
 		return
 	var way := (at - from).normalized()
+	part = _limb_near(f, part, at)
 	if quiet:
 		strike(f, part, at, way, budget * float(cfg.touch_k), "telekinesis")
 	var g := hold(f, at, float(cfg.foe_s), {"limbs": [part], "slow": float(cfg.limb_slow), "colors": KNIT + [Color("1d7a3f")], "turns": 3.2, "width_m": 0.055, "emit": 0.35, "wrap_s": 0.3})
@@ -160,6 +161,19 @@ func _lay(f: Fighter, part: VoxelPart, at: Vector3, from: Vector3, quiet: bool) 
 	if f != source and home.can_hit(f):
 		# The hand has him by the joint and tugs: he is pulled off his balance toward the caster.
 		pay_off(f, (source.torso.global_position - f.torso.global_position).slide(UP).normalized(), float(cfg.tug_mps), {"kind": "smoulder", "linger_s": 0.1}, "telekinesis")
+
+
+## The hand takes a limb. Touching his trunk, it shuts on the arm that hangs nearest.
+func _limb_near(f: Fighter, part: VoxelPart, at: Vector3) -> VoxelPart:
+	if f is Creature or part not in [f.torso, f.head]:
+		return part
+	var best := part
+	for n: String in ["forearmL", "forearmR"]:
+		var p: VoxelPart = f.by_name.get(n)
+		if p != null and is_instance_valid(p) and not p.severed and not p.missing \
+				and (best == part or p.global_position.distance_to(at) < best.global_position.distance_to(at)):
+			best = p
+	return best
 
 
 func _ghost(at: Vector3) -> void:
@@ -206,11 +220,20 @@ func step(dt: float) -> void:
 	for k in range(jobs.size() - 1, -1, -1):
 		var j: Dictionary = jobs[k]
 		j.t = float(j.t) + dt
+		if j.state != "grip":
+			_let_arm(j)
 		if j.state in ["set", "grip"]:
+			if not source.alive:
+				if j.get("grip") != null and is_instance_valid(j.grip):
+					j.grip.release("let_go")
+				_spoil(j, "let_go")
+				continue
 			if not is_instance_valid(j.part) or j.part.severed or not is_instance_valid(j.f) or not j.f.alive:
 				_spoil(j, "gone")
 				continue
 			j.hand = (j.hand as Vector3).lerp(j.part.global_position, minf(1.0, dt * 16.0))
+		if j.state == "grip" and j.f != source and home.can_hit(j.f):
+			_drag(j, dt)
 		if j.state == "set":
 			var p: VoxelPart = j.part
 			if ClothLayer.on_fire(j.f):   # (living matter will not knit in a fire)
@@ -227,6 +250,45 @@ func step(dt: float) -> void:
 			j.t = 0.0
 		elif j.state in ["done", "lost", "empty"] and float(j.t) > 0.7:
 			jobs.remove_at(k)
+
+
+## The hand hauls the limb it holds toward the caster, out of his pose, and at every beat the man himself comes after it.
+func _drag(j: Dictionary, dt: float) -> void:
+	var f: Fighter = j.f
+	var part: VoxelPart = j.part
+	var way := (source.torso.global_position - f.torso.global_position).slide(UP)
+	if way.length() < float(cfg.drag_near_m):
+		return
+	way = way.normalized()
+	var w := f.get_parent() as Wizard
+	var arm := String(part.part_name).right(1) if String(part.part_name).contains("arm") or String(part.part_name).begins_with("hand") else ""
+	if w != null and arm != "":
+		# The arm is stretched out toward the caster and down, whatever its owner wants of it.
+		w.hauled[arm] = f.torso.global_position + way * float(cfg.arm_out_m) - UP * float(cfg.arm_down_m)
+		j.arm = [w, arm]
+	if not part.freeze and part != f.torso:
+		var want := (way - UP * float(cfg.arm_down_m)).normalized()
+		var dv := minf(float(cfg.limb_mps2) * dt, maxf(0.0, float(cfg.limb_mps) - (part.linear_velocity - f.torso.linear_velocity).dot(want)))
+		part.apply_central_impulse(want * dv * part.mass)
+	var n := int(float(j.t) / float(cfg.drag_beat_s))
+	if n == int(j.get("beat", -1)):
+		return
+	# A tug: his hands answer less, his trunk is bent over the arm and turned by it, and his feet stumble after.
+	j.beat = n
+	var beat := float(cfg.drag_beat_s)
+	f.daze(beat)
+	if f.state == "stand" and f.on_ground and thing_ahead(f, way, float(cfg.drag_look_m)).is_empty():
+		var hand_side := signf((part.global_position - f.torso.global_position).dot(way.cross(UP)))
+		f.reel(way * float(cfg.drag_mps), beat, -hand_side * deg_to_rad(float(cfg.drag_turn_deg)), UP.cross(way) * deg_to_rad(float(cfg.drag_lean_deg)), beat * 1.1, 0.35)
+	note("dragged", n)
+	if n > 0:
+		cue("vine_haul", part.global_position)
+
+
+func _let_arm(j: Dictionary) -> void:
+	if j.has("arm") and is_instance_valid(j.arm[0]):
+		(j.arm[0] as Wizard).hauled.erase(j.arm[1])
+	j.erase("arm")
 
 
 func _hold_beam(dt: float) -> void:
@@ -350,14 +412,21 @@ func _limb(out: Array, j: Dictionary, t: float, s: float) -> void:
 	var out_way: Vector3 = (p.global_position - j.f.torso.global_position).slide(UP)
 	out_way = out_way.normalized() if out_way.length() > 0.05 else flat_aim()
 	var u := clampf(t / float(j.need), 0.0, 1.0)
-	var shut := clampf(t / 0.16, 0.0, 1.0)
+	# It arrives open, palm to whoever watches, swings round the limb and only then shuts, fingers first and the thumb over them.
+	var came := clampf(t / (float(j.need) * float(cfg.arrive_k if j.state == "set" else cfg.arrive_foe_k)), 0.0, 1.0) if j.state in ["set", "grip"] else 1.0
+	var shut := smoothstep(0.45, 1.0, came)
 	var fade := 1.0 if j.state in ["set", "grip"] else clampf(1.0 - t / 0.5, 0.0, 1.0)
 	var open: float = 0.0 if j.state in ["set", "grip"] else 0.7 * clampf(t / 0.25, 0.0, 1.0)
 	# It shakes as it pulls and then goes still on the click.
 	var strain := sin(age * 52.0) * 0.014 * (1.0 - u) if j.state == "set" else 0.0
-	var seat: Vector3 = (j.hand as Vector3) + out_way * (half.x + s * 0.34 + open * 0.3) + UP * strain
 	if fade > 0.05:
-		Hand.cubes(out, Hand.facing(seat, -out_way).rotated_local(Vector3.FORWARD, PI * 0.5), s * (0.6 + 0.4 * fade), 0.9 * shut - open, (1.0 + 0.6 * u) * fade)
+		var from_way := out_way
+		var eye := get_viewport().get_camera_3d()
+		if eye != null and came < 1.0:
+			var away := (p.global_position - eye.global_position).slide(tr.basis.y).normalized()
+			from_way = out_way.slerp(away, 1.0 - smoothstep(0.2, 0.9, came)).normalized() if away.length() > 0.5 and out_way.dot(away) > -0.95 else out_way
+		var seat: Vector3 = (j.hand as Vector3) + from_way * open * 0.3 + out_way * (1.0 - came) * 0.62 + UP * (strain + (1.0 - came) * 0.34)
+		Hand.cubes(out, Hand.round_limb(seat, tr.basis.y, from_way, half.x, s), s * (0.6 + 0.4 * fade), 0.92 * shut - open, (1.0 + 0.6 * u) * fade)
 	var n := 13
 	var r := maxf(half.x, half.z) * 1.35 + 0.05
 	var full: float = u if j.state == "set" else (1.0 if j.state == "done" else 0.0)
@@ -381,9 +450,9 @@ func _limb(out: Array, j: Dictionary, t: float, s: float) -> void:
 			out.append(VoxelShape.cube((j.hand as Vector3) + Vector3(cos(a), 0.3, sin(a)) * (0.15 + t * 0.9) - UP * 4.0 * t * t, 0.08 * maxf(0.0, 1.0 - t * 1.6), Hand.MAIN if i % 2 else Hand.DEEP, 0.7))
 	var d := VfxDirector.current
 	if is_instance_valid(d) and not j.has("lamp"):
-		j.lamp = d.lights.request("travel", KNIT[0] if friend(j.f) else Hand.MAIN, 2.4, 3.4, p.global_position)
+		j.lamp = d.lights.request("travel", KNIT[0] if friend(j.f) else Hand.MAIN, float(cfg.lamp), float(cfg.lamp_m), p.global_position)
 	if is_instance_valid(d):
-		d.lights.move(j.lamp, p.global_position + UP * 0.3)
+		d.lights.move(j.lamp, p.global_position + out_way * 0.45 - UP * 0.1)     # (outside the sleeve: it lights the hand, not the inside of his arm)
 		if j.state not in ["set", "grip"]:
 			d.lights.release(j.lamp)
 
@@ -440,10 +509,12 @@ func _stand_cubes(out: Array, st: Dictionary, s: float) -> void:
 			var a := TAU * j / 3.0 + u * 5.0
 			out.append(VoxelShape.cube(at + Vector3(cos(a), 0, sin(a)) * 0.085 + UP * tall * u, 0.12, KNIT[1] if (i + j) % 4 == 0 else (Hand.DEEP if st.kind == "wall" else BONE.darkened(0.15)), 0.3))
 	var way := Vector3(sin(float(st.turn) + age * 0.5) * 0.5, 1.0, cos(float(st.turn) + age * 0.6) * 0.5)
-	Hand.cubes(out, Hand.facing(at + UP * (tall + s * 0.35), way), s * k * (1.0 if st.kind == "wall" else 1.2), 0.18 + 0.16 * sin(age * 2.0 + float(st.turn)), 1.0)
+	Hand.far_cubes(out, Hand.facing(at + UP * (tall + s * 0.35), way), s * k * (1.0 if st.kind == "wall" else 1.2), 0.18 + 0.16 * sin(age * 2.0 + float(st.turn)), 1.0)
 
 
 func _exit_tree() -> void:
+	for j: Dictionary in jobs:
+		_let_arm(j)
 	if is_instance_valid(VfxDirector.current):
 		for j: Dictionary in jobs:
 			if j.has("lamp"):

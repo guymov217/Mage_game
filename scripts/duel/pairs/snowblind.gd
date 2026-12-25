@@ -148,7 +148,7 @@ func _flash(at: Vector3, r: float, base_s: float, known := []) -> void:
 			continue
 		var mirrors: Array = known if not known.is_empty() else Ice.mirrors(home, eyes, float(cfg.radius_m), int(cfg.mirrors_max))
 		for i in mirrors.size():
-			flashes.append({"at": mirrors[i], "to": eyes, "t": 0.0, "wait": 0.05 + float(cfg.mirror_gap_s) * i, "kind": "mirror"})
+			flashes.append({"at": mirrors[i], "to": eyes, "t": 0.0, "wait": 0.05 + float(cfg.mirror_gap_s) * i, "kind": "mirror", "f": f})
 			home.play("snow_glint", mirrors[i], cast_id + i)
 		var secs := base_s * minf(float(cfg.max_mult), 1.0 + float(cfg.per_mirror) * mirrors.size())
 		_blind(f, secs, mirrors.size())
@@ -207,7 +207,9 @@ func step(dt: float) -> void:
 		x.wait = float(x.wait) - dt
 		if float(x.wait) <= 0.0:
 			x.t = float(x.t) + dt
-	flashes = flashes.filter(func(x): return float(x.t) < 0.5)
+		if x.has("f") and is_instance_valid(x.f):
+			x.to = _eyes(x.f)     # (it is his eyes it goes to, wherever he throws his head)
+	flashes = flashes.filter(func(x): return float(x.t) < maxf(0.5, float(cfg.mirror_hold_s) + float(cfg.mirror_fade_s)))
 	for list in [sheets, walls]:
 		for s: Dictionary in list:
 			s.t = float(s.t) + dt
@@ -342,6 +344,7 @@ func _process(_dt: float) -> void:
 	if vox == null:
 		return
 	var out := []
+	var eye := get_viewport().get_camera_3d()
 	for s: Dictionary in sheets:
 		_sheet_cubes(out, s)
 	for w: Dictionary in walls:
@@ -362,10 +365,15 @@ func _process(_dt: float) -> void:
 				for j in 3:
 					out.append(VoxelShape.cube(x.at + d * (0.25 + t * 5.0 + 0.13 * j), (0.12 - 0.025 * j) * k, Ice.GOLD if j == 0 else Ice.ICE[2], 2.6 * k))
 		else:
-			var k := maxf(0.0, 1.0 - t / 0.30)
+			# Every piece of ice sends the flash on to his eyes: its ray stands long enough to be counted, then burns away.
+			var held := float(cfg.mirror_hold_s)
+			var k := 1.0 if t < held else 0.52 * maxf(0.0, 1.0 - (t - held) / float(cfg.mirror_fade_s))
 			Ice.star(out, x.at + UP * 0.08, 0.75, k, 0.8)
 			var run := clampf(t / 0.07, 0.0, 1.0)
-			Ice.bar(out, x.at, (x.at as Vector3).lerp(x.to, run), 0.085, Ice.ICE[0], k, age)
+			var wide := float(cfg.mirror_wide_m)
+			if eye != null:
+				wide *= clampf(eye.global_position.distance_to(x.at) / float(cfg.mirror_near_m), 1.0, float(cfg.mirror_far_k))
+			Ice.bar(out, x.at, (x.at as Vector3).lerp(x.to, run), wide, Ice.ICE[0], k, age)
 	for m: Dictionary in masks:
 		_mask_cubes(out, m)
 	if hold_t >= 0.0 and has_meta(&"glare"):
@@ -381,7 +389,7 @@ func _process(_dt: float) -> void:
 		_armour_cubes(out)
 	if not trap.is_empty():
 		Ice.star(out, trap.at + UP * 0.14, 0.34, 0.55 + 0.35 * sin(age * 3.0), age * 0.6)
-	vox.set_cubes(Ice.clear_eye(out, get_viewport().get_camera_3d()))
+	vox.set_cubes(Ice.clear_eye(out, eye))
 	_lamps()
 
 
