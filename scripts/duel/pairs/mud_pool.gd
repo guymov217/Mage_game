@@ -4,6 +4,7 @@ extends "res://scripts/duel/pairs/pair_forms.gd"
 ## to a pale crust: whoever is in it then stands fast until it is broken, and the baked floor bears anyone and breaks up
 ## underfoot. Shallow or deep, it never hurts by itself: what it takes is the floor.
 const WET := [Color("4a3320"), Color("5a3f27"), Color("3a2818"), Color("6b4c30")]
+const POND := [Color("7f9aa8"), Color("6a8391")]
 const BAKED := [Color("b08a5e"), Color("c29a6b"), Color("9a7650")]
 var bog: Zone
 var ball: SolidPieces.Piece
@@ -407,14 +408,17 @@ func _cells(out: Array) -> void:
 			var seam := (k.x * 2 + k.y + (n % 3)) % 4 == 0
 			out.append(VoxelShape.cube(at + UP * (-0.03 if seam else 0.02), Zone.CELL * (0.98 if not seam else 0.8), BAKED[n % 3] if not seam else Color("5f4a33"), 0.0))
 			continue
-		var rise := 0.035 * sin(k.x * 1.3 + k.y * 0.9 + age * 0.9) + 0.05 * rnd(n, 1)
+		if n % 8 == 0:       # (standing water in the hollows: flat, pale, still)
+			out.append(VoxelShape.cube(at + UP * -0.06, Zone.CELL * 1.1, POND[n % 2], 0.0, 1.0, 1.0))
+			continue
+		var rise := 0.05 * sin(k.x * 1.3 + k.y * 0.9 + age * 0.9) + 0.13 * rnd(n, 1) * rnd(n, 1)
 		for w: Dictionary in waves:
 			var d := at.distance_to(w.at)
 			var off := d - float(w.t) * 1.7
 			if absf(off) < 0.32:
-				rise += 0.17 * (1.0 - absf(off) / 0.32) * maxf(0.0, 1.0 - float(w.t) / 1.4)
+				rise += 0.24 * (1.0 - absf(off) / 0.32) * maxf(0.0, 1.0 - float(w.t) / 1.4)
 		var up := minf(1.0, float(c.t) * 5.0)
-		var tone := clampi(int(1.5 + rise * 16.0 + rnd(n, 4)), 0, 3)
+		var tone := clampi(int(0.7 + rise * 13.0 + rnd(n, 4)), 0, 3)
 		out.append(VoxelShape.cube(at + UP * (rise - 0.05) * up, Zone.CELL * 1.06, [WET[2], WET[0], WET[1], WET[3]][tone], 0.0, 1.0, 0.9))
 		if n % 13 == 0:
 			var u := fposmod(age * 0.45 + n * 0.017, 1.0)
@@ -422,20 +426,24 @@ func _cells(out: Array) -> void:
 				out.append(VoxelShape.cube(at + UP * (0.02 + 0.09 * u), 0.2 * u, WET[3], 0.0, 1.0, 1.0))
 
 
+## An embankment, not a wall: broad at its foot, round on top, sweating down its own slope. It leans over before it goes.
 func _bank(out: Array, s: Dictionary) -> void:
 	var up := clampf(age * 3.0 - int(s.n) * 0.08, 0.0, 1.0)
-	var side := flat_aim().cross(UP).normalized()
+	var way := flat_aim()
+	var side := way.cross(UP).normalized()
 	var fall := clampf(float(s.fell) / 0.45, 0.0, 1.0)
-	var tall := float(s.tall) * up
-	for j in 8:
-		var u := j / 7.0
-		var over: Vector3 = (s.way as Vector3) * fall * fall * u * 1.3
-		var drop := tall * u * (1.0 - fall * fall * 0.85)
-		for x in range(-2, 3):
-			for z in 2:
-				var id := int(s.n) * 97 + j * 13 + x * 5 + z
-				var bulge := (0.3 - 0.14 * u) * (z * 2 - 1) + 0.05 * sin(id * 1.7)
-				out.append(VoxelShape.cube((s.at as Vector3) + side * (x * 0.17) + flat_aim() * bulge + UP * drop + over - UP * 0.04 * fposmod(age * 0.3 + rnd(id, 1), 1.0), 0.25, WET[absi(id) % 4], 0.0, 1.0, 0.75))
+	var seg := 2.0 * spec.radius_m * float(cfg.wall_k) / (int(cfg.wall_n) - 1)
+	for x in 5:
+		for z in range(-4, 5):
+			var u := z / 4.6
+			var id := int(s.n) * 97 + x * 13 + z
+			var top := float(s.tall) * (1.0 - u * u) * up * (0.94 + 0.12 * rnd(id, 1))
+			for j in 2:
+				var y := top - 0.2 * j
+				if y < 0.0:
+					break
+				var lean: Vector3 = (s.way as Vector3) * fall * fall * y * 1.1
+				out.append(VoxelShape.cube((s.at as Vector3) + side * ((x - 2) * seg / 5.0) + way * (z * 0.145) + lean + UP * (y * (1.0 - fall * fall * 0.8) - 0.05 * fposmod(age * 0.3 + rnd(id, 2), 1.0)), 0.25, WET[absi(id + j) % 4], 0.0, 1.0, 0.9))
 
 
 func _heap(out: Array) -> void:

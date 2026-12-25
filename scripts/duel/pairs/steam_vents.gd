@@ -31,7 +31,7 @@ func busy() -> bool: return not vents.is_empty() or not chimney.is_empty() or no
 # ------------------------------------------------------------------------------------------------ forms
 
 func bolt() -> void:
-	_last = feet_point()
+	_last = feet_point() + flat_aim() * float(cfg.apart_m)
 	_ball = throw_body("water", budget * float(cfg.jet_k), _met, _spear)
 	cue("vent_out", ev.tip)
 
@@ -339,7 +339,7 @@ func _spear(t: float, _v: float) -> Array:
 		var u := i / 15.0
 		var w := size * (0.35 + 0.5 * sin(PI * minf(1.0, u * 1.5)))
 		var a := t * 26.0 + i * 0.9
-		out.append(VoxelShape.cube(Vector3(cos(a), sin(a), 0) * w * 0.35 + Vector3(0, 0, (u - 0.35) * size * 5.0), w, [Color("5fc0e6"), Color("9fdcf2"), Color("e6f8fd")][i % 3], 0.35, 1.0, 1.0))
+		out.append(VoxelShape.cube(Vector3(cos(a), sin(a), 0) * w * 0.35 + Vector3(0, 0, (u - 0.35) * size * 5.0), w, [Color("5fc0e6"), Color("9fdcf2"), Color("e6f8fd")][i % 3], 0.0, 1.0, 1.0))
 	for i in 18:
 		var u := fposmod(t * 3.4 + i * 0.171, 1.0)
 		var a := i * 2.4
@@ -381,7 +381,7 @@ func paint(out: Array) -> void:
 		for i in n:
 			var u := fposmod((i + age * 24.0) / n, 1.0)
 			var a := i * 1.3 + age * 20.0
-			out.append(VoxelShape.cube(hand.lerp(to, u) + Vector3(cos(a), sin(a), sin(a * 0.7)) * 0.05 * (1.0 + 2.0 * u), 0.12 + 0.1 * u, CORE[i % 3] if i % 2 else Color("8fd6ef"), 0.15, 1.0, 0.8))
+			out.append(VoxelShape.cube(hand.lerp(to, u) + Vector3(cos(a), sin(a), sin(a * 0.7)) * 0.05 * (1.0 + 2.0 * u), 0.12 + 0.1 * u, CORE[i % 3] if i % 2 else Color("8fd6ef"), 0.0, 1.0, 0.8))
 
 
 ## The hole's broken rim, and in it the column: cubes that race up it, thin at the foot and torn open at the head.
@@ -395,7 +395,7 @@ func _vent(out: Array, v: Dictionary) -> void:
 		out.append(VoxelShape.cube(at + Vector3(cos(a), 0.12, sin(a)) * 0.24, 0.12, RIM[i % 3], 0.0))
 	if v.plug:
 		for i in 7:
-			out.append(VoxelShape.cube(at + Vector3(cos(i * 2.4) * 0.09, 0.07 * i, sin(i * 2.4) * 0.09), 0.2 - 0.018 * i, [Color("eafcff"), Color("b6f2ff"), Color("7fe3ff")][i % 3], 0.15, 1.0, 1.0))
+			out.append(VoxelShape.cube(at + Vector3(cos(i * 2.4) * 0.09, 0.07 * i, sin(i * 2.4) * 0.09), 0.2 - 0.018 * i, [Color("eafcff"), Color("b6f2ff"), Color("7fe3ff")][i % 3], 0.0, 1.0, 1.0))
 		return
 	if tall < 0.1:
 		return
@@ -404,4 +404,4 @@ func _vent(out: Array, v: Dictionary) -> void:
 		var u := fposmod(float(i) / n + age * 2.7, 1.0)
 		var a := i * 2.4 + age * 6.0
 		var r := lerpf(0.05, 0.27, u * u)
-		out.append(VoxelShape.cube(at + Vector3(cos(a) * r, tall * u, sin(a) * r) + (v.bent as Vector3) * u * u, lerpf(0.2, 0.15, u) * (1.0 - 0.6 * pow(u, 5.0)), CORE[i % 3], 0.05))
+		out.append(VoxelShape.cube(at + Vector3(cos(a) * r, tall * u, sin(a) * r) + (v.bent as Vector3) * u * u, lerpf(0.2, 0.15, u) * (1.0 - 0.6 * pow(u, 5.0)), CORE[i % 3], 0.0))

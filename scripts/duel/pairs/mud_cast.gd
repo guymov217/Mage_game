@@ -38,7 +38,7 @@ func busy() -> bool:
 # ------------------------------------------------------------------------------------------------ forms
 
 func _sling(from: Vector3, dir: Vector3, k: float, mps := -1.0, g := 0.0) -> void:
-	var p := throw_body("earth", budget * k, _stick.bind(k), _clod.bind(k), from, dir, mps)
+	var p := throw_body("earth", budget * float(cfg.clod_k) * k, _stick.bind(k), _clod.bind(k), from, dir, mps)
 	if p != null:
 		p.g = g
 	slings.append(p)
@@ -459,6 +459,10 @@ func _cast_cubes(out: Array, c: Dictionary) -> void:
 	var span := minf(half.y * 0.9, s * 2.2)
 	var mid := clampf(at.y, -half.y + span, half.y - span)
 	var face := atan2(at.z, at.x)
+	var wide := 0.0
+	if c.kind == "leg":       # (round his boot and the hem of his robe with it: that is what he drags)
+		mid = -half.y + span * 0.7
+		wide = float(cfg.boot_m) * minf(1.0, k + 0.3)
 	for j in 6:
 		var y := mid + lerpf(-span, span, j / 5.0)
 		for i in 10:
@@ -470,7 +474,10 @@ func _cast_cubes(out: Array, c: Dictionary) -> void:
 				continue
 			var fat := s * (0.55 + 0.6 * front * (1.0 - absf(j - 2.5) / 3.5))
 			var sag := 0.0 if c.baked else 0.05 * minf(1.0, float(c.t) * 0.5) * rnd(id, 4)
-			out.append(VoxelShape.cube(t * Vector3(cos(a) * (half.x + fat * 0.3), y, sin(a) * (half.z + fat * 0.3)) - UP * sag, fat * left * (0.95 + 0.25 * rnd(id, 5)), cols[id % cols.size()], 0.0, 1.0, sheen))
+			out.append(VoxelShape.cube(t * Vector3(cos(a) * (half.x + wide * front_wide(j) + fat * 0.3), y, sin(a) * (half.z + wide * front_wide(j) + fat * 0.3)) - UP * sag, fat * left * (0.95 + 0.25 * rnd(id, 5)), cols[id % cols.size()], 0.0, 1.0, sheen))
+
+
+static func front_wide(j: int) -> float: return 1.0 - 0.17 * j
 
 
 func _clay(out: Array, s: Dictionary) -> void:

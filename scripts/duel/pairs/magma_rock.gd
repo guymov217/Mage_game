@@ -51,7 +51,7 @@ func _launch(at: Vector3, vel: Vector3, r: float, k: float, rest := false) -> Di
 
 func bolt() -> void:
 	var d := flat_aim()
-	_launch(ev.tip + d * 0.2, d * float(cfg.roll_mps) + UP * clampf(ev.aim_dir.y, -0.15, 0.35) * float(cfg.roll_mps), by_size("rock_m"), 1.0)
+	_launch(ev.tip + d * 0.2, d * float(cfg.roll_mps) + UP * (clampf(ev.aim_dir.y, 0.0, 0.5) * float(cfg.roll_mps) - float(cfg.drop_mps)), by_size("rock_m"), 1.0)
 	cue("rock_roll", ev.tip)
 
 

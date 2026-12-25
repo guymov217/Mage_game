@@ -136,14 +136,18 @@ func _process(_dt: float) -> void:
 		var k := fade(p)
 		var r := float(p.r)
 		var glow := hot * maxf(0.0, 1.0 - float(p.t) / float(t.glow_s))
-		for i in 12:
-			var id := int(p.n) * 12 + i
+		for i in 22:
+			var id := int(p.n) * 22 + i
 			var a := i * 2.4 + float(p.n) + float(p.t) * 0.7
-			var y := 1.0 - 2.0 * (i + 0.5) / 12.0
+			var y := 1.0 - 2.0 * (i + 0.5) / 22.0
 			var f := sqrt(1.0 - y * y)
-			var s: float = r * (0.3 + 0.24 * cast.rnd(id, 2)) * k
+			var s: float = r * (0.17 + 0.15 * cast.rnd(id, 2)) * k
 			var at: Vector3 = p.at + Vector3(cos(a) * f, y * 0.85, sin(a) * f) * r * (0.62 + 0.4 * cast.rnd(id, 5))
 			# (flat steps of white, never see-through: a blocky cloud, bright on top and grey beneath)
 			var shade := clampi(int((1.0 - (at.y - low) / tall) * 4.0 + cast.rnd(id, 3) * 1.4 - 0.7), 0, 3)
-			out.append(VoxelShape.cube(at, s, (WHITE[shade] as Color).lerp(Color("ff9a3c"), minf(0.85, glow * (1.2 - 0.8 * f))), glow * 0.9))
+			var lit: float = glow * (1.3 - 0.7 * f) - 0.35 * cast.rnd(id, 6)
+			if lit > 0.35:       # (still fire: a cube glows or is lit, never a little of both, which would draw it dark)
+				out.append(VoxelShape.cube(at, s, Color("ffd9a0").lerp(Color("ff8a2e"), cast.rnd(id, 7)), 1.5))
+			else:
+				out.append(VoxelShape.cube(at, s, WHITE[shade], 0.0))
 	vox.set_cubes(cast.Eye.clear_eye(out, eye) if eye != null else out)

@@ -252,6 +252,8 @@ func throw_body(school: String, J: float, hit: Callable, look: Callable, from :=
 			var c := Carrier.new()
 			c.piece = p
 			c.paint = look
+			if meets():
+				c.glow = release_look().light
 			add_child(c)
 	return p
 

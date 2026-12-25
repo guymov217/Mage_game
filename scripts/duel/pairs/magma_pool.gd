@@ -66,7 +66,7 @@ func burst() -> void:
 			_splashed(q[0], q[2], way, 0.8)
 
 
-## A trench of melt across the way: it throws up tongues that eat what flies through them.
+## A trench of melt across the way, and out of it stands a curtain of it, always running down: it eats what flies through.
 func wall() -> void:
 	for foot: Vector3 in row(int(cfg.wall_n), spec.radius_m * float(cfg.wall_k)):
 		pool.pour(foot, float(cfg.trench_m))
@@ -176,7 +176,7 @@ func _plate(k: Vector2i) -> Vector2i:
 			elif d < next:
 				next = d
 	c["p"] = id
-	c["rim"] = next - best < 0.75        # (between two plates the melt shows)
+	c["rim"] = next - best < 1.05        # (between two plates the melt shows)
 	if not plates.has(id):
 		plates[id] = {"k": 1.0, "load": false, "tip": Vector3(sin(h2(id)), 0, cos(h2(id)))}
 	return id
@@ -258,8 +258,11 @@ func _bite(f: Fighter) -> void:
 	_next[f.get_instance_id()] = age + float(cfg.bite_s)
 	var limb := leg(f)
 	var sole := limb.global_position - UP * limb.half_ext.y * 0.7
-	blow(f, limb, sole, UP, budget * float(cfg.bite_k) * 0.5, "earth", "blunt")
-	blow(f, limb, sole, UP, budget * float(cfg.bite_k) * 0.5, "fire", "burn", float(cfg.heat))
+	if first_:      # (the first time the stone itself takes a piece of him; after that he only burns)
+		var out_ := (f.torso.global_position - pool.middle()).slide(UP)
+		blow(f, limb, limb.global_position, (out_.normalized() if out_.length() > 0.1 else -flat_aim()), budget * float(cfg.bite_k), "earth", "blunt")
+	else:
+		blow(f, limb, sole, UP, budget * float(cfg.bite_k) * 0.5, "fire", "burn", float(cfg.heat))
 	note("in_melt", f)
 	cue("steam_hiss", limb.global_position)
 	var out := (f.torso.global_position - pool.middle()).slide(UP)
@@ -407,13 +410,7 @@ func paint(out: Array) -> void:
 		var flat := []
 		_cells(flat)
 		moat.set_cubes(flat)
-	for s: Dictionary in spurts:
-		var high := _spurt(s)
-		var n := 9
-		for i in n:
-			var u := fposmod(float(i) / n + age * 1.3 + int(s.n) * 0.3, 1.0)
-			var a := i * 2.4 + int(s.n)
-			out.append(VoxelShape.cube(s.at + Vector3(cos(a) * 0.17 * u, high * sin(u * PI * 0.62), sin(a) * 0.17 * u), 0.2 * (1.0 - 0.5 * u), MELT[clampi(int(u * 4.0), 0, 3)], 1.9 - u))
+	_curtain(out)
 	if not cone.is_empty():
 		_cone(out)
 	if coat > 0.0:
@@ -423,6 +420,30 @@ func paint(out: Array) -> void:
 				out.append(VoxelShape.cube(p + Vector3(cos(a) * 0.11, 0.03 + 0.03 * (i % 4), sin(a) * 0.11), 0.09, MELT[i % 4] if i % 3 else CRUST[1], 1.6 if i % 3 else 0.0))
 	if held >= 0.0:
 		_pouring(out)
+
+
+## One sheet from end to end: a crest that rolls, bright melt sliding down the face of it, black scabs riding along.
+func _curtain(out: Array) -> void:
+	for i in range(1, spurts.size()):
+		var a: Dictionary = spurts[i - 1]
+		var b: Dictionary = spurts[i]
+		var wide := (b.at as Vector3).distance_to(a.at)
+		if wide > 1.6:
+			continue
+		var n := maxi(2, int(wide / 0.19))
+		for x in n:
+			var u := float(x) / n
+			var high := lerpf(_spurt(a), _spurt(b), u)
+			var foot := (a.at as Vector3).lerp(b.at, u)
+			var id := i * 31 + x
+			var rows := int(high / 0.19)
+			for j in rows:
+				var slide := fposmod(age * (1.1 + 0.4 * rnd(id, 1)), 1.0)
+				var y := (j + 1.0 - slide) * 0.19
+				var top := float(j) / maxi(1, rows - 1)
+				var mark := (j + int(age * (1.1 + 0.4 * rnd(id, 1)))) * 7 + id
+				var scab := posmod(mark * 13, 11) < 3
+				out.append(VoxelShape.cube(foot + UP * y + flat_aim() * (0.16 * sin(top * PI * 0.5) + 0.05 * sin(id + j)), 0.21, CRUST[posmod(mark, 4)] if scab else MELT[clampi(int((1.0 - top) * 2.2 + rnd(id, j)), 0, 3)], 0.0 if scab else 1.7))
 
 
 func _pouring(out: Array) -> void:

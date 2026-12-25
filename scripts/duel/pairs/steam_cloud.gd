@@ -186,7 +186,7 @@ func _breathe(jet: Dictionary, dt: float) -> void:
 		_douse(to, 0.8)
 	var f: Fighter = jet.hit.get("fighter")
 	if f != null and home.can_hit(f) and not jet.hit.get("ward", false) and float(_burnt.get(f.get_instance_id(), 0.0)) < age:
-		_scald(f, jet.hit.part, jet.dir, 1.2, true)
+		_scald(f, jet.hit.part, jet.dir, 1.6, true)
 		_burnt[f.get_instance_id()] = age + float(cfg.beam_bite_s)
 		note("scalded", f)
 
@@ -235,7 +235,7 @@ func cold(at: Vector3, r: float) -> void:
 	var fell := cloud.condense(at, r + float(cfg.gust_m))
 	for p: Vector3 in fell:
 		for i in 3:
-			fling(p + Vector3(rnd(i, 1) - 0.5, rnd(i, 2) - 0.5, rnd(i, 3) - 0.5) * 0.5, UP * 0.4, 0.07, Color("eafcff"), 0.1, 1.6, 0.9)
+			fling(p + Vector3(rnd(i, 1) - 0.5, rnd(i, 2) - 0.5, rnd(i, 3) - 0.5) * 0.5, UP * 0.4, 0.07, Color("eafcff"), 0.0, 1.6, 0.9)
 	if not fell.is_empty():
 		note("sleet", at)
 		home.scar.mark(ground(at) if ground(at).is_finite() else at, 0.6, "frost")
@@ -276,7 +276,7 @@ func _ball(t: float, _v: float) -> Array:
 		var f := sqrt(1.0 - y * y)
 		var swell := 1.0 + 0.22 * sin(t * 31.0 + i * 1.9)
 		out.append(VoxelShape.cube(Vector3(cos(a) * f, y, sin(a) * f) * size * 0.32, size * 0.34, HOT[i % 3], 1.4))
-		out.append(VoxelShape.cube(Vector3(cos(a + t * 9.0) * f, y, sin(a + t * 9.0) * f) * size * 0.72 * swell, size * 0.3, DROPS[i % 3], 0.05, 1.0, 1.0))
+		out.append(VoxelShape.cube(Vector3(cos(a + t * 9.0) * f, y, sin(a + t * 9.0) * f) * size * 0.72 * swell, size * 0.3, DROPS[i % 3], 0.0, 1.0, 1.0))
 	for i in 20:
 		var u := fposmod(t * 2.6 + i * 0.137, 1.0)
 		var a := i * 2.4
