@@ -7,6 +7,7 @@ extends RefCounted
 ## Space: metres from the middle of the model, as the creature's own body.
 const DIR := "res://art/creatures/bones/"
 const STRETCH := 1.6                 # how much farther apart a bend may pull the cells of a block
+const SPILT := ["pool"]             # bones of what lies on the floor and is not flesh: no solid box follows them
 const BLOCK := 8                    # cells a side: how the cells are looked up after a bend
 const SHADER := """
 uniform sampler2D bone_map : filter_nearest, repeat_disable;

@@ -228,6 +228,8 @@ class Core extends VoxelPart:
 		var moved := 0
 		for look in (n if most == 0 else mini(n,most*4)):
 			_turn = (_turn+1)%n
+			if skel.ids[box_bone[_turn]] in CreatureBones.SPILT:
+				continue   # (the whale's ink stays on the stone as it leaps: its box down there stood the whale on a pillar)
 			var t: Transform3D = skel.now[box_bone[_turn]]
 			var c := (box_rest[_turn] as AABB).get_center()
 			var to := Transform3D(t.basis.orthonormalized(),(t*(c/k+middle)-middle)*k)
