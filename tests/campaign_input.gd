@@ -7,10 +7,16 @@ const Course := preload("res://scripts/ordan/hub/academy_course.gd")
 const Exam := preload("res://scripts/ordan/hub/exam_board.gd")
 const Early := preload("res://tests/campaign_input_early.gd")
 const Late := preload("res://tests/campaign_input_late.gd")
+const Legs := preload("res://tests/living_legs.gd")
+const Eyes := preload("res://tests/living_eyes.gd")
+## The seven bosses of the story beat a man who stands still: there he fights on the body and with the eyes of living_bosses.gd.
+const BOSSES := [6,10,15,20,24,29,33]
 const FIRST_LATE := 16
 const FINAL := 34
 var early := Early.new()
 var late := Late.new()
+var legs := Legs.new()
+var eyes := Eyes.new()
 var persistent := false
 var checkpoint_after := -1
 var through := 15
@@ -194,18 +200,35 @@ func _start() -> void:
 		var before := casts
 		var n := 0
 		attach(d)
+		var boss := expected in BOSSES
+		if boss:
+			legs.dice.seed = hash([expected,tries])
+			legs.begin(self,d,true)
+			eyes.begin(self,d)
 		await read_opening(d)
 		while not stopped and not d.finished:
 			var action: Dictionary
-			if expected < FIRST_LATE:
+			if boss and legs.busy():
+				await _rest(d,0.02)
+				continue
+			if boss:
+				action = legs.plan(d)
+			if not action.is_empty():
+				pass
+			elif expected < FIRST_LATE:
 				action = early.next(expected,d,n,d.clock-start)
 			else:
 				action = late.next(expected,d,n,d.clock-start)
 			if action.has("error"):
 				_close(false,action.error)
 				return
+			if boss and (action.has("move") or action.has("toward")):
+				action = {"wait":0.08}   # (his legs carry him where he wants to be)
 			await act(d,action)
 			n += 1
+		if boss:
+			legs.end()
+			eyes.end()
 		if stopped:
 			return
 		release_controls()
@@ -228,3 +251,47 @@ func _start() -> void:
 		# A normal victory advances. On a real loss the same key retries.
 		await frames(2)
 		hit_key(KEY_ENTER)
+
+
+# ------------------------------------------------------------------------------------- against a boss (living_bosses.gd)
+
+func stride(axis: Vector2) -> void:
+	super._move(axis)
+
+
+## His legs are their own while they move.
+func _move(axis: Vector2) -> void:
+	if not legs.on:
+		super(axis)
+
+
+## He draws with his eyes on the fight, and looks at his mark only to send the spell.
+func _ready_aim(d: CreatureDirector, plan: Dictionary) -> void:
+	if not legs.on:
+		await super(d,plan)
+
+
+func _wait_look(ci: CasterInput, plan: Dictionary) -> void:
+	if not legs.on:
+		super(ci,plan)
+
+
+func _align(d: CreatureDirector, raw: Variant, limit: int) -> void:
+	if not legs.on:
+		await super(d,raw,limit)
+		return
+	eyes.aiming = true
+	await super(d,raw,72)
+	eyes.until = d.clock+0.12
+	eyes.aiming = false
+
+
+func _point(ci: CasterInput, at: Vector3) -> bool:
+	if not legs.on:
+		return super(ci,at)
+	return eyes.turn(ci,at,320.0) if at.is_finite() else false
+
+
+## How whole he is, 0..1: his blood and the worst of his trunk and head.
+static func vigour(f: Fighter) -> float:
+	return 0.0 if not f.alive else clampf(minf(f.blood/100.0,minf(f.torso.hp,f.head.hp)/100.0),0.0,1.0)

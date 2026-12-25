@@ -50,14 +50,43 @@ func test_paid_fire_then_star_returns_one_hunter_as_a_lure() -> void:
 	# Let the hunters spread out. Track a wing in flight, then re-aim
 	# at the scales it left on the floor. Neither target is repositioned.
 	await _rest(d,2.24)
-	var prey := "moth_06"
-	if not t.check(m.moths[prey].role=="hunter","high hunter in flight"):
+	# They cross his view at a metre a second and more, and the Bolt needs a third of one. He does as anyone would: he picks a
+	# hunter that is neither diving nor over his own feet (he cannot look down at what falls there), and leads her.
+	var bug := {"body":null}
+	var steady := func(one: Dictionary) -> bool:
+		return is_instance_valid(one.body) and one.role=="hunter" and one.body.linear_velocity.length()<1.6 \
+			and d.player().distance_to(one.body.global_position)>3.2
+	var pick := func() -> void:
+		if bug.body!=null and steady.call(m.moths[bug.id]):
+			return
+		var cam: MagisterCam = d.yard.magister
+		var near := INF
+		for id: String in m.moths:
+			var one: Dictionary = m.moths[id]
+			if steady.call(one):
+				var off := cam.look_dir().angle_to(cam.global_position.direction_to(one.body.global_position))
+				if off<near:
+					near = off
+					bug.assign(one)
+					bug.id = id
+	pick.call()
+	if not t.check(bug.body!=null,"a hunter in steady flight"):
 		await _close(d)
 		return
-	var bug: Dictionary = m.moths[prey]
-	var track := func(): return _flying(a,bug)
-	var ready := func(): return d.yard.magister.aim_hit().collider==bug.body
-	await act(d,{"school":"fire","aim":track,"release_when":ready,"speed":1.34,"size":0.34,"noise":0.0,"delay":0.22})
+	var pace: float = Tuning.arr("spell.bolt_speed_mps")[1]
+	var track := func() -> Vector3:
+		pick.call()
+		var at := _flying(a,bug)
+		return at+bug.body.linear_velocity*d.hand().distance_to(at)/pace
+	var ready := func() -> bool:
+		var cam: MagisterCam = d.yard.magister
+		return cam.look_dir().angle_to(cam.global_position.direction_to(track.call()))<0.03 and steady.call(m.moths[bug.id])
+	for go in 3:
+		await act(d,{"school":"fire","aim":track,"release_when":ready,"speed":1.34,"size":0.34,"noise":0.0,"delay":0.45})
+		if not m.shade.is_empty() or d.finished:
+			break
+	var prey: String = bug.id
+	var fires := d.caster.events.size()
 	if not t.check(not m.shade.is_empty(),"paid Fire struck a hunter, aimed at "+prey+", struck "+a.last_part):
 		print("MOTH_TRACK ",JSON.stringify({"age":a.age,"target":_xyz(_flying(a,bug)),
 			"body":_xyz(bug.body.global_position),"camera":_xyz(d.yard.magister.global_position),
@@ -81,7 +110,7 @@ func test_paid_fire_then_star_returns_one_hunter_as_a_lure() -> void:
 		return
 	var star: CastEvent = d.projectiles.event_for(g.serial)
 	t.check(star!=null and star.spec.subject=="necromancy" and star.spec.form=="bolt" and star.mana_before>star.mana_after \
-			and d.caster.events.size()==2,"one paid star, no automatic spell")
+			and d.caster.events.size()==fires+1,"one paid star, no automatic spell")
 	var chase: String = m.chaser
 	var hunter: VoxelPart = m.moths[chase].body
 	var begin := hunter.global_position

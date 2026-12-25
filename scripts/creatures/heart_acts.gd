@@ -11,6 +11,7 @@ const UP := Vector3.UP
 const THORN := Color("5a2a4a")
 const TIP := Color("c8f05a")
 const EMBER := Color("ff8a32")
+const SEAM := Color("ffb23e")
 
 
 static func cfg() -> Dictionary:
@@ -95,6 +96,61 @@ static func clear(a: Creature) -> void:
 	a.memory.hedges = []
 
 
+# ------------------------------------------------------------------------------------------------------- what he keeps
+# He opened it and was too slow for the heart: that work is not lost (Guy, 25 Dec). The glass that grows back is a thin skin with
+# amber seams, which bursts by itself as soon as it thirsts again; a crown that has burnt does not close a second time.
+
+## It found its way back into the floor before he had broken the glass: it is drier for it, and thirsts longer the next time.
+static func outlasted(a: Creature) -> void:
+	if on(a):
+		a.memory.dry = mini(int(a.memory.get("dry",0))+1,int(Ground.cfg("pot_heart").dry_most))
+
+
+static func drier(a: Creature) -> float:
+	return int(a.memory.get("dry",0))*float(Ground.cfg("pot_heart").dry_s) if on(a) else 0.0
+
+
+static func thin(a: Creature) -> bool:
+	return bool(a.memory.get("thin",false))
+
+
+static func regrown(a: Creature) -> void:
+	if not on(a):
+		return
+	var m := a.memory
+	m.thin = true
+	if a.director.yard.headless:
+		return
+	if not is_instance_valid(m.get("seams")):
+		m.seams = VoxelShape.new()
+		a.visual.carry(m.seams,"glass_pot",a.visual._pivot("glass_pot"))
+		var out := []
+		var half: Vector3 = (a.visual._parts[a.visual._names.find("glass_pot")] as MeshInstance3D).get_aabb().size*0.5
+		# Forked cracks: each runs down the belly in short slanting strokes, and half of them throw off a branch.
+		for i in 6:
+			var turn := TAU*(i+0.13*sin(i*5.1))/6.0
+			var side := 0.0
+			for j in 34:
+				var u := j/33.0
+				side += 0.055*(1.0 if posmod(int(j/5.0)+i,3) != 1 else -1.3)
+				var belly := lerpf(0.66,1.0,sin(PI*clampf(u*1.15,0.0,1.0)))+0.02
+				out.append([Vector3(cos(turn+side)*half.x*belly,lerpf(0.66,-0.84,u)*half.y,sin(turn+side)*half.z*belly),0.062-0.026*u,SEAM,1.5,0.0])
+				if i%2 == 0 and j > 11 and j < 21:
+					var off := side-0.075*(j-11)
+					out.append([Vector3(cos(turn+off)*half.x*belly,lerpf(0.66,-0.84,u)*half.y,sin(turn+off)*half.z*belly),0.045,SEAM,1.5,0.0])
+		m.seams.set_cubes(out)
+	m.seams.visible = true
+
+
+## A blow on the heart: whatever he had kept is spent, and the glass after it is whole.
+static func struck(a: Creature) -> void:
+	a.memory.thin = false
+	a.memory.crown_down = false
+	a.memory.dry = 0
+	if is_instance_valid(a.memory.get("seams")):
+		a.memory.seams.visible = false
+
+
 # ------------------------------------------------------------------------------------------------------------ the crown
 
 static func crowned(a: Creature) -> bool:
@@ -104,7 +160,9 @@ static func crowned(a: Creature) -> bool:
 ## Its glass is gone. In its last stand the thorns close over the heart before he can strike it.
 static func bared(a: Creature) -> void:
 	var m := a.memory
-	if not on(a) or int(m.heart_hits) < int(cfg().goal)-1:
+	if is_instance_valid(m.get("seams")):
+		m.seams.visible = false
+	if not on(a) or int(m.heart_hits) < int(cfg().goal)-1 or m.get("crown_down",false):
 		return
 	m.crowned = true
 	m.crown_at = a.age
@@ -128,6 +186,7 @@ static func shields(a: Creature, school: String, payload: String, at: Vector3) -
 		return a.age < float(m.get("burnt_at",-INF))+float(cfg().burn_s)
 	if burns(school,payload):
 		m.crowned = false
+		m.crown_down = true
 		m.burnt_at = a.age
 		m.regrow_until = maxf(float(m.regrow_until),a.age+float(cfg().bare_s))
 		a.director.flash(at,EMBER,1.4)
@@ -197,5 +256,6 @@ static func cleanup(a: Creature) -> void:
 	for node in a.memory.get("hedges",[]):
 		if is_instance_valid(node):
 			node.queue_free()
-	if is_instance_valid(a.memory.get("thorns")):
-		a.memory.thorns.queue_free()
+	for id: String in ["thorns","seams"]:
+		if is_instance_valid(a.memory.get(id)):
+			a.memory[id].queue_free()

@@ -145,7 +145,7 @@ func _stations() -> void:
 		beacon.omni_range = 7.3
 		beacon.position = Vector3.UP*4.85
 		col.add_child(beacon)
-		col.broke.connect(beacon.queue_free)
+		col.broke.connect(func(_prop: Breakable): beacon.queue_free(), CONNECT_ONE_SHOT)
 		beacon.add_to_group("lights")
 	for side: float in [-1.0,1.0]:
 		for sign_x: float in [-1.0,1.0]:
@@ -168,6 +168,6 @@ func _stations() -> void:
 		focus.omni_range = 5.4
 		globe.add_child(focus)
 		focus.add_to_group("lights")
-		globe.broke.connect(focus.queue_free)
+		globe.broke.connect(func(_prop: Breakable): focus.queue_free(), CONNECT_ONE_SHOT)
 	for model in ["lib_globe","ac_low_wall"]:
 		Breakable.warm(model,true)
