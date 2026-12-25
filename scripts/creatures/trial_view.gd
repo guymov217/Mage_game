@@ -219,10 +219,10 @@ static func controls(plan: Dictionary, swapped: bool, charge_mode: bool, charged
 		return ""
 	if charge_mode and single_shock(plan):
 		if plan.get("beam",false):
-			return Loc.t("Draw Z. Pause for 0.1 s. Flick up-right, hold for 0.5 s and release.")
+			return Loc.t("Draw Z. Pause for 0.1 s. Flick up-right, hold until the ring closes and release.")
 		return Loc.t("Draw Z. Pause at the bottom right for 0.1 s. Flick up-right and release.")
 	if plan.get("beam",false):
-		return Loc.t("Draw, flick up and left, hold for 0.5 s, then release.")
+		return Loc.t("Draw, flick up and left, hold until the ring closes, then release.")
 	if plan.get("combo",false):
 		if plan.has("payload") and (plan.school != "fire" or plan.payload != "water"):
 			return Loc.t("Draw %s. Hold until the ring fills. Draw %s, flick up and left, then release.") % [Loc.t(String(plan.school).capitalize()),Loc.t(String(plan.payload).capitalize())]
@@ -493,7 +493,7 @@ func _trace(line: PackedVector2Array, tint: Color, bolt: bool, second := false) 
 const SHOCK_STOP := 1.40
 const SHOCK_FLICK := 1.50
 const SHOCK_TIP := 1.64
-const SHOCK_HOLD := 0.50
+const SHOCK_HOLD := 0.75
 
 
 static func single_shock(plan: Dictionary) -> bool:
@@ -953,32 +953,32 @@ const STORY := [
 	"Liri found ink in the water. Save her last seedling.",
 	"A hungry root follows the water upstream.",
 	"A century of growth potions. Now the old tree has tasted ink.",
-	"The seed casts a shadow toward the observatory.",
+	"The rod is awake. The dial is not.",
 	"A mirror shard is guarding the last lens.",
-	"The weather jar cracked. Its keeper is missing.",
+	"The storm in the jar sleeps until moonlight finds it.",
 	"Listen. The storm is repeating our spells.",
-	"The rune leads to a letter carved in stone.",
+	"The missing letter weighs as much as the wall.",
 	"The letters stir. One line has fangs.",
 	"The keeper is trapped between two pages.",
 	"Stars spill from the torn map.",
 	"The atlas is writing you into its next page.",
-	"A song rises through the stones. The keeper sends you below.",
+	"The bird wants to fly home. Most of it is missing.",
 	"Something is drinking the light from your wand.",
 	"A buried sluice stands between you and the first letter.",
 	"Even the last lantern has a shadow.",
 	"Seal the pools. The whale must surface to sing.",
-	"A sealed letter sleeps behind the eye. Follow the moth to read it.",
+	"A sealed letter sleeps behind the eye. The moth has the key.",
 	"The ink is alive. Finish each glyph before the moth feeds.",
-	"The silk archive has gone dark. Carry a flame between the braziers.",
+	"The silk archive has gone dark.",
 	"The Mother stole the last lamp. Put it out to break her hold.",
-	"Only one heart in the mirrors has a pulse.",
+	"Three hearts beat. Only one of them is there.",
 	"The hall remembers every spell. Listen for the echo.",
 	"The bells rang before the clock stopped. Undo their song.",
 	"The toad swallowed the missing hour. Watch the jar.",
 	"The double will copy three spells. Break its rhythm.",
-	"The last bell has no voice. Wake the pipes.",
+	"Every pipe has its own bell. Only one pair agrees.",
 	"The bell can erase a spell as you draw it.",
-	"The quill remembers how to join two glyphs.",
+	"The quill is thirsty. Its page stays white.",
 	"The teacher is gone. His last lesson lives on in the chalk."
 ]
 
@@ -1198,7 +1198,7 @@ func _story_bell() -> Creature:
 	return null
 
 
-## A campaign puzzle that asks: it has its own card and sign, and guides only when asked.
+## A campaign puzzle that asks: it has its own card and sign (puzzles/riddle_card.gd), and guides only when asked.
 func _riddle() -> bool:
 	return d.mystery != null and d.mystery.has_method("ask")
 
@@ -1805,12 +1805,12 @@ func _puzzle_ui(size: Vector2) -> void:
 	var note: String = d.status if d.status_until > d.clock else ""
 	if not is_instance_valid(d.held) and not d.has_effect("silence"):
 		var ci: CasterInput = d.yard.caster
-		if _lesson.get("combo",false) or _lesson.get("beam",false):
+		if _lesson.get("combo",false):   # (a Beam's hold has its own ring at the pen: RuneCrosshair.hold)
 			_live_pause(ci)
 		how = controls(_lesson, ci.swap_buttons, d.caster.draw_then_aim, ci.charged(), d.warded())
 		if _lesson.get("imbue",false) and d.activity=="loom":
 			_live_mantle(ci)
-			var carried: bool = d.mystery.carrying() if d.mystery.has_method("carrying") else d.mystery._mantle.is_finite()
+			var carried: bool = d.mystery.carrying()
 			if not ci.drawing and not ci.charged() and carried:
 				how = Loc.t("Walk up to a brazier before your flame fades.")
 		if d.mystery.completed >= 0.0:

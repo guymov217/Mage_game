@@ -21,7 +21,7 @@ func _cast(m: DuelMatch, school: String, dots := 0) -> Orbit:
 	# The two pauses must both sit inside the spiral, clear of the
 	# transition to its horizontal loop.
 	var dotted_air := school == "air" and dots == 2
-	var gesture := stroke(symbol, "orbit", 0.31 if dotted_air else 0.23, 0.0, 19 if dotted_air else 12,
+	var gesture := stroke(symbol, "orbit", 0.31 if dotted_air else 0.23, 0.0, 100 if dotted_air else 12,
 		{"speed":1.2, "dots":dots})
 	var cs := m.court.casting
 	var r := cs.recognizer.recognize(gesture, cs.read_opts())

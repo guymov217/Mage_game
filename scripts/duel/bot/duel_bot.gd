@@ -42,6 +42,7 @@ var _route := PackedVector3Array()
 var _waypoint := 0
 var _check_at := 0.0
 var _check_pos := Vector3.INF
+var _pairs: RefCounted                # BotSense: null in a duel whose books hold no unique pair
 
 
 static func attach(c: Courtyard, w: Wizard, tier_: int, seed_: int, profile := {}) -> DuelBot:
@@ -133,6 +134,11 @@ func _physics_process(dt: float) -> void:
 		input.unpress(input.fire_hand)
 		_note("end_beam")
 	_answer(me, foe)
+	if _pairs == null:
+		if court.has_node("UniquePairs"):
+			_pairs = load("res://scripts/duel/pairs/bot_sense.gd").join(self)
+	elif _pairs.leave(me):
+		_next_walk = clock + float(brain.rules.walk_s) * 0.5
 	if hand.path != null:
 		if court.rules.teams and input.drawing and _unsafe(me.pos, input.lock_point):
 			input.cancel("button")
@@ -172,6 +178,8 @@ func _physics_process(dt: float) -> void:
 		if not caster.schools_banned.is_empty():
 			choices = choices.filter(func(glyph): return GlyphBank.school_of(glyph) not in caster.schools_banned)
 		_intent = brain.attack(me, foe, choices)
+		if _pairs != null:
+			_intent = _pairs.attack(me, foe, choices, _intent)
 		_aim_error = brain.aim_error()
 		_next_attack = clock + float(brain.rank.think_s)
 		if not _intent.is_empty():

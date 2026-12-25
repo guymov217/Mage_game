@@ -325,7 +325,7 @@ func _mixed_bolt(first: String, second: String, perfect: bool, covered: bool) ->
 	var hits := [0]
 	foe.f.hit_taken.connect(func(_f: Fighter, _res: Dictionary): hits[0] += 1)
 	var drawn := StrokeSynth.new(5 if second == "air" else 2).draw({"symbols": [SYMBOL[first], SYMBOL[second]], "ending": "bolt",
-			"noise": 0.25 if perfect else 0.62, "size": 0.23, "speed": 1.2, "comma_s": 0.55,
+			"noise": 0.25 if perfect else (0.8 if second == "water" else 0.62), "size": 0.23, "speed": 1.2, "comma_s": 0.55,
 			"events": true, "hz": 120, "screen": get_viewport().get_visible_rect().size})
 	var n0 := _fresh_log()
 	var spec := await _play_stroke(c.caster, c.casting, drawn, foe.f.torso.global_position, me)

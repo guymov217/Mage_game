@@ -4,8 +4,8 @@ extends "res://tests/duel_a_kit.gd"
 const Mantle := preload("res://scripts/ordan/vfx/imbue_fx.gd")
 
 
-func _cast(c: Courtyard, symbol: String = "M") -> SpellSpec:
-	var p := stroke(symbol, "imbue", 0.25, 0.12)
+func _cast(c: Courtyard, symbol: String = "M", seed_v := -1) -> SpellSpec:
+	var p := stroke(symbol, "imbue", 0.25, 0.12, seed_v)
 	var ci := c.caster
 	ci.press(ci.wand_hand())
 	for i in range(1, p.size()):
@@ -149,7 +149,7 @@ func test_unrestricted_draw_enters_the_live_executor_once() -> void:
 func test_ice_cools_and_sheds_one_physical_shard_on_contact() -> void:
 	var c := court()
 	await frames(60)
-	var spec := await _cast(c, "triangle")
+	var spec := await _cast(c, "triangle", 1037)   # (a hook the reader knows: about one in five is still read as a Rune, glyph_reading.md)
 	if not t.check(spec != null and spec.subject == "ice", "frost hook"):
 		done(c)
 		return

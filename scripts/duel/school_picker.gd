@@ -11,6 +11,7 @@ const GOLD := Color("e1b875")
 const MINT := Color("93e5d5")
 const MUTE_INK := Color("556678")
 const Tutor := preload("res://scripts/duel/enemy_mirage.gd")
+const Pairs := preload("res://scripts/duel/pairs/unique_pairs.gd")
 
 var _match: DuelMatch
 var _choices: Array = ["wave"]
@@ -82,6 +83,7 @@ static func attach(m: DuelMatch) -> Node:
 	preload("res://scripts/duel/school_marks.gd").attach(m.court)
 	preload("res://scripts/duel/school_tether.gd").attach(m.court)
 	preload("res://scripts/duel/school_orbit.gd").attach(m.court)
+	Pairs.attach(m.court)
 	picker._apply()
 	if not m.headless():
 		picker.open()
@@ -118,8 +120,13 @@ func _forms() -> Array:
 	for symbol: String in _choices:
 		if not GlyphBank.school_entry(symbol).get("mvp", false):
 			# Only the solo lab owns these additional floor casts.
-			# The same pair can be drawn in either order.
-			return ["bolt", "rune", "raise"]
+			# The same pair can be drawn in either order. A pair with its
+			# own mechanic also opens the other endings it was designed for.
+			var open_: Array = ["bolt", "rune", "raise"]
+			for form: String in Pairs.forms_of(_choices):
+				if form not in open_ and form != "tether":   # (SchoolTether.allowed is the lasso's own gate)
+					open_.append(form)
+			return open_
 	return Tuning.arr("duel.forms").duplicate()
 
 

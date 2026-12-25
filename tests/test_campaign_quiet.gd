@@ -76,7 +76,10 @@ func test_puzzle_rooms_have_no_panel_no_legend_and_no_key_row() -> void:
 		await frames(2)
 		t.check(not d.guide.calm(),"puzzle %d never waits" % beat)
 		var page := "\n".join(view.on_screen)
-		t.check(page.contains(Loc.t(View.story(beat))),"puzzle %d opens on its own line" % beat)
+		if d.mystery.teaches():   # (chapter 1: the puzzle's own card says its riddle, test_puzzles_hints; not said twice)
+			t.check(d.mystery.riddle() != "" and not page.contains(Loc.t(View.story(beat))),"puzzle %d opens on its riddle alone" % beat)
+		else:
+			t.check(page.contains(Loc.t(View.story(beat))),"puzzle %d opens on its own line" % beat)
 		for old: String in ["LMB",view.word("Academy trials"),view.word("Retry"),Loc.t("Book")]:
 			t.check(not page.contains(old),"puzzle %d without '%s'" % [beat,old])
 		while d.clock < 8.2:

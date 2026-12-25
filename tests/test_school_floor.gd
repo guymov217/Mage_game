@@ -2,6 +2,10 @@ extends "res://tests/duel_a_kit.gd"
 const Kit := preload("res://tests/duel_c_kit.gd")
 const Picker := preload("res://scripts/duel/school_picker.gd")
 const Rising := preload("res://scripts/spells/duel_raise.gd")
+const MORE := ["burst","beam","wall","nova","imbue"]
+## The built pairs and what they open beyond Bolt, Rune and Raise (docs/tech/unique_pairs.md). A new pair adds its row here.
+const OWN_FORMS := {"nature+fire":MORE,"life+telekinesis":MORE,"telekinesis+life":MORE,"light+ice":MORE,
+	"ice+light":MORE,"metal+fire":MORE,"sound+ice":MORE,"fire+nature":["wall","nova"]}
 
 
 func _exercise(a: String, b: String, form: String) -> void:
@@ -55,6 +59,7 @@ func test_real_gestures_create_an_armed_trap_and_a_live_raise() -> void:
 func test_all_ordered_advanced_loadouts_have_a_real_rune_definition() -> void:
 	var picker := Picker.new()
 	var total := 0
+	var own := 0
 	for a: String in GlyphShapes.all_symbols():
 		for b: String in GlyphShapes.all_symbols():
 			picker._choices=[a,b]
@@ -62,6 +67,13 @@ func test_all_ordered_advanced_loadouts_have_a_real_rune_definition() -> void:
 				continue
 			total += 1
 			t.check(not RuneTrap.row_of(GlyphBank.school_of(a)).is_empty() and not RuneTrap.row_of(GlyphBank.school_of(b)).is_empty(),"both drawing orders have physical triggers")
-			t.eq(picker._forms(),["bolt","rune","raise"],"only the three supported local forms")
+			# The pairs with a mechanic of their own open the endings they were designed for; every other pair keeps three.
+			var id := "%s+%s" % [GlyphBank.school_entry(a).id, GlyphBank.school_entry(b).id]
+			var want: Array = ["bolt","rune","raise"]
+			if OWN_FORMS.has(id):
+				own += 1
+				want.append_array(OWN_FORMS[id])
+			t.eq(picker._forms(),want,"%s: exactly its own forms" % id)
 	t.eq(total,735,"all ordered pairs containing an advanced glyph")
+	t.eq(own,OWN_FORMS.size(),"every pair with its own mechanic was seen")
 	picker.free()

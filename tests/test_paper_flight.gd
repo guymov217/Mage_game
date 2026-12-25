@@ -118,8 +118,8 @@ func test_paper_flight_timing_motion_and_budget() -> void:
 	var quiet := life.frame_at(gate, 9.1)
 	t.check(quiet == life.frame_at(gate, 15.8), "no spins, flight or flashing at rest")
 	get_tree().call_group(&"ordan_motion_preferences", "set_motion_preference", "normal")
-	var receiver: Node3D = life._people[life._desk_start + gate * 2][0]
-	var crown: Vector3 = receiver.transform * Vector3(0.24, 2.32, 0.0) - life._class_feet[gate]
+	var receiver: AcademyPerson = life._people[life._desk_start + gate * 2][0]
+	var crown: Vector3 = receiver.transform * receiver.tip - life._class_feet[gate]
 	var landed := false
 	var perch := life.frame_at(gate, 12.1)
 	for xf: Transform3D in perch:

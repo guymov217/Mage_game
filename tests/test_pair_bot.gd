@@ -1,0 +1,121 @@
+extends "res://tests/pair_duel_kit.gd"
+## A duel bot with a wide book: it draws a pair for a reason and by its rank, a flash takes its sight, and it walks out of zones.
+const Sense := preload("res://scripts/duel/pairs/bot_sense.gd")
+
+
+func test_the_seven_schools_teach_it_nothing_of_them() -> void:
+	var m := await duel({"foe": "bot", "bot_tier": 5, "book": []})
+	t.check(pairs_of(m) == null and m.bot._pairs == null, "the seven schools give the bot nothing of the pairs")
+	await Kit.close(self, m)
+
+
+## The bot of a wide-book duel, its hands stilled: what it makes of a scene is asked directly.
+func _thinker(tier := 5) -> DuelMatch:
+	var m := await duel({"foe": "bot", "bot_tier": tier})
+	await lane(m, 7.0)
+	await until(HZ, func(): return m.bot._pairs != null)
+	m.bot.set_physics_process(false)
+	return m
+
+
+func _scene(m: DuelMatch, foe := {}) -> Array:
+	var him := m.wizard(0).f
+	var me := {"pos": m.wizard(1).f.torso.global_position, "mana": 100.0, "down": false}
+	var seen := {"slot": 0, "pos": him.torso.global_position, "vel": Vector3(4, 0, 0), "airborne": false, "down": false, "drawing": false, "ward": false}
+	seen.merge(foe, true)
+	return [me, seen]
+
+
+func test_each_pair_has_its_one_reason() -> void:
+	var m := await _thinker()
+	var s: Sense = m.bot._pairs
+	if not t.check(s != null, "the bot knows its pairs"):
+		await Kit.close(self, m)
+		return
+	var names := func(foe: Dictionary) -> Array:
+		var sc := _scene(m, foe)
+		return s.reasons(sc[0], sc[1]).map(func(r): return r.pair)
+	t.eq(names.call({"ward": true}), [], "a running man behind his Ward gives no reason for any")
+	t.check("light+ice" in names.call({}), "far and in the clear: Prism")
+	t.check("nature+fire" in names.call({"vel": Vector3.ZERO}), "he stands: Wildfire")
+	t.check("fire+nature" in names.call({"down": true}), "he is down: the burning seed")
+	t.check("metal+fire" in names.call({"drawing": true}), "he draws: Brand")
+	var near := {"drawing": true, "pos": m.wizard(1).f.torso.global_position + Vector3(-4, 0, 0)}
+	t.check("telekinesis+life" in names.call(near), "his wand arm is out and near: Bonesetter")
+	t.check("ice+light" not in names.call({}) and "sound+ice" not in names.call({}), "no ice and no water: neither Snowblind nor Splinter")
+	var arm: VoxelPart = m.wizard(1).f.by_name.shinL
+	arm.fracture = 1
+	t.check("telekinesis+life" in names.call({}), "its own broken limb: Bonesetter")
+	arm.fracture = 0
+	# Ice round him, really there: the crystals of a Prism wall.
+	var c := await cast_pair(m, BOOK.prism, "wall", m.wizard(0).f.torso.global_position + Vector3(1.6, -1.0, 0))
+	if t.check(c != null, "crystals beside him"):
+		await Kit.steps(self, HZ / 2)
+		t.check("ice+light" in names.call({"pos": _gem_at(c)}), "ice round him: Snowblind")
+	await Kit.close(self, m)
+
+
+func _gem_at(c: Node) -> Vector3:
+	for g: Dictionary in c.gems:
+		return (g.at as Vector3) + UP * 0.8
+	return Vector3.ZERO
+
+
+func test_a_higher_rank_draws_them_more() -> void:
+	var drawn := []
+	for tier: int in [1, 3, 5]:
+		var m := await _thinker(tier)
+		var sc := _scene(m, {"vel": Vector3.ZERO})
+		var plain := {"symbols": ["M"], "ending": "bolt"}
+		var n := 0
+		for i in 400:
+			var got: Dictionary = m.bot._pairs.attack(sc[0], sc[1], m.casters[1].symbols, plain)
+			n += int(got != plain)
+			if got != plain:
+				t.check(got.symbols.size() == 2 and got.symbols.all(func(sym): return sym in m.casters[1].symbols), "two symbols of its own book")
+		drawn.append(n)
+		sc[0].mana = 10.0
+		t.eq(m.bot._pairs.attack(sc[0], sc[1], m.casters[1].symbols, plain), plain, "no pair without the mana")
+		sc[0].mana = 100.0
+		t.eq(m.bot._pairs.attack(sc[0], sc[1], GlyphBank.mvp_symbols(), plain), plain, "and none its book does not hold")
+		await Kit.close(self, m)
+	print("BOT pairs of 400 thoughts, ranks 1, 3, 5: ", drawn)
+	t.check(drawn[0] > 0 and drawn[0] * 2 < drawn[1] and drawn[1] < drawn[2], "rarely at the lowest rank, often at the highest: %s" % [drawn])
+
+
+func test_a_flash_takes_its_sight() -> void:
+	var m := await _thinker()
+	var eyes: BotEyes = m.bot.eyes
+	eyes.reaction_s = 0.0
+	aim_at(m, m.wizard(0).f.torso.global_position, 1)
+	t.check(not eyes.see(m.court, m.inputs[1], 100.0).foe.is_empty(), "it sees him")
+	pairs_of(m).blind(m.wizard(1).f, 0.5)
+	t.check(eyes.see(m.court, m.inputs[1], 101.0).foe.is_empty(), "blinded, it sees nobody")
+	await Kit.steps(self, HZ)
+	aim_at(m, m.wizard(0).f.torso.global_position, 1)
+	t.check(not eyes.see(m.court, m.inputs[1], 102.0).foe.is_empty(), "and then again")
+	await Kit.close(self, m)
+
+
+func test_it_walks_out_of_a_zone() -> void:
+	for id: String in ["wildfire", "lifeline", "snowblind"]:
+		var m := await duel({"foe": "bot", "bot_tier": 5})
+		await lane(m, 7.0)
+		await until(HZ, func(): return m.bot._pairs != null)
+		m.bot.brain.rank.read_p = 1.0
+		m.bot.set_physics_process(false)
+		var him := m.wizard(1).f
+		var foot := him.torso.global_position + Vector3(-1.2, 0, 0)
+		foot.y = 0.0
+		var c := await cast_pair(m, BOOK[id], "rune", foot)
+		if not t.check(c != null, "%s: a trap in front of the bot" % id):
+			await Kit.close(self, m)
+			continue
+		var u := pairs_of(m)
+		m.bot._next_attack = INF
+		m.bot.set_physics_process(true)
+		var left := func() -> bool: return not (u.hazard(him.torso.global_position, him) as Vector3).is_finite()
+		if t.check(not left.call(), "%s: it stands in the zone" % id):
+			t.check(await until(4 * HZ, left), "%s: and walks out of it" % id)
+			t.check(m.bot.history.any(func(e): return e.what == "leave"), "%s: because it saw it" % id)
+		await Kit.close(self, m)

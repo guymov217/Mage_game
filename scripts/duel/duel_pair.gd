@@ -412,6 +412,9 @@ func _host_round() -> void:
 				observer.study.connect("for_seat", _ink.bind(m.round_i))
 		m.casters[1].cast.connect(_notice.bind(false, m.round_i))
 		m.casters[1].refused.connect(_notice.bind(true, m.round_i))
+		m.casters[1].charged.connect(_notice.bind(false, m.round_i, "wait"))
+		m.casters[1].charge_ended.connect(_charge_notice.bind(m.round_i))
+		m.casters[1].fizzled.connect(_fizzle_notice.bind(m.round_i))
 	_clock = 0.0
 	_ready_round = m.round_i
 	_status_text("Preparing round %d..." % m.round_i)
@@ -445,12 +448,23 @@ func _journal(data: Dictionary, which: int) -> void:
 		net.send_to(peer, "duel_out", {"op": "journal", "round": which, "event": data})
 
 
-func _notice(ev: CastEvent, refused: bool, which: int) -> void:
-	if peer == 0 or waiting or closed or which != _ready_round:
+func _notice(ev: CastEvent, refused: bool, which: int, charge := "") -> void:
+	_send_notice(OrdanHud.duel_notice(ev, refused, charge), which)
+
+
+func _charge_notice(_ev: CastEvent, how: String, which: int) -> void:
+	if how not in ["fired", "auto"]:
+		_send_notice({"fizzled": how}, which)
+
+
+func _fizzle_notice(_s: Stroke, _at: Vector3, why: String, which: int) -> void:
+	_send_notice({"fizzled": why}, which)
+
+
+func _send_notice(notice: Dictionary, which: int) -> void:
+	if peer == 0 or waiting or closed or which != _ready_round or notice.is_empty():
 		return
-	var notice := OrdanHud.duel_notice(ev, refused)
-	if not notice.is_empty():
-		net.send_to(peer, "duel_out", {"op": "hud", "round": which, "event": notice})
+	net.send_to(peer, "duel_out", {"op": "hud", "round": which, "event": notice})
 
 
 func _guest_round(d: Dictionary) -> void:

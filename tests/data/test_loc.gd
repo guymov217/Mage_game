@@ -10,7 +10,10 @@ const HUB_SOURCES := ["res://scripts/ordan/hub", "res://scripts/ordan/maps/acade
 const NOT_LINES := ["A", "B", "E", "F", "Esc", "Moon", "Bedrock", "Lectern", "HallPortal", "ArrivalArch", "WardPlane",
 	"AcademyHub", "AcademySession", "AcademyWard", "PracticeBolt", "HubRepair", "BookCam", "MagisterUI", "Wizard",
 	"TitleScreen", "TitleCam", "TitleLogo", "Theme", "LookMaker", "MakerCam", "Column", "NameEdit", "RobingDais",
-	"RobingProbe", "Aldric", "Venn", "Aldric Venn", "Net", "MenuShade", "PauseHints", "CurrentLanguage"]
+	"RobingProbe", "Aldric", "Venn", "Aldric Venn", "Net", "MenuShade", "PauseHints", "CurrentLanguage",
+	# node names, and the keys and pad buttons shown before a line
+	"InkHint", "Glyphs", "DoorScript", "TowerReaders", "B  ›  ", "A   ", "B   ", "X   ", "Y   ", "T   ", "F2   ", "Esc   ",
+	"Enter   "]
 ## Scripts that hold no player lines (font family names).
 const NOT_LINE_FILES := ["hub_fonts.gd"]
 ## Steam's 16 most played languages (scripts/autoload/loc.gd LANGS), English first.

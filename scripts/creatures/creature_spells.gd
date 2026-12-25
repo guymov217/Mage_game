@@ -26,6 +26,7 @@ var _epoch := 0
 var _spell_id := 0
 var _events: Dictionary = {}
 var _vfx: VfxDirector = null
+var pairs: Node = null        # UniquePairs: an ordered pair that owns its whole spell takes its cast from here
 var bolt_observer: Callable # optional Atlas HUD coach, observes resolved player shots only
 
 
@@ -54,6 +55,9 @@ func _settle_notes(leaving := false) -> void:
 		for field in _fields:
 			if not field.enemy:
 				live[field.id] = true
+		if is_instance_valid(pairs):
+			for c in pairs._alive():
+				live[c.trial_id] = true
 	for id: int in _pending_notes.keys():
 		if not live.has(id):
 			_resolve_note(id,"")
@@ -105,8 +109,21 @@ func _dispose(item) -> void:
 
 
 func launch(ev: CastEvent) -> void:
-	if ev != null and ev.spec != null:
+	if ev != null and ev.spec != null and not (is_instance_valid(pairs) and pairs.launch(ev)):
 		_casts.append(ev)
+
+
+## A pair's cast takes a number like any other spell, so a creature's puzzle can ask which drawing struck it.
+func enroll(ev: CastEvent) -> int:
+	_spell_id += 1
+	_events[_spell_id] = ev
+	if not director.finished and director.has_meta("course_step") and ev.stroke != null:
+		_pending_notes[_spell_id] = true
+	return _spell_id
+
+
+func landed(id: int) -> void:
+	_resolve_note(id, "body")
 
 
 func hostile(a: Creature, school: String, at: Vector3, power: float) -> void:
@@ -511,11 +528,8 @@ func _travel(s: Dictionary, dt: float) -> bool:
 
 func _pool(area: Area3D, spec: SpellSpec, p: Vector3, serial := 0, velocity := Vector3.ZERO) -> void:
 	if area.has_meta("lesson_target") and spec != null and director.mystery:
-		if director.activity=="lift" and spec.subject=="arcane" and serial>0:
-			director.mystery.push_letter(area,spec,serial,velocity)
-			return
-		if director.activity=="canal" and spec.subject=="metal" and serial>0:
-			director.mystery.pull_mill(area,spec,serial)
+		if director.mystery.has_method("strike"):
+			director.mystery.strike(area.get_meta("lesson_target"),spec,p,velocity)
 			return
 		director.mystery.hit(area.get_meta("lesson_target"), spec)
 		return
@@ -864,17 +878,15 @@ func _field_step(field: Dictionary, dt: float) -> bool:
 				return true
 			if field.fx.has_method("contact_origin"):
 				field.center = field.fx.contact_origin()
-				if director.activity == "loom" and director.mystery:
-					director.mystery.imbue(field,dt)
 		field.visual.global_position = field.center
 		field.visual.rotate_y(dt * 1.8)
+		_ask_room(field,dt)
 	if spec.form == "raise":
 		if not is_instance_valid(field.fx) or field.fx.done:
 			return true
 		if field.fx.reversed or field.fx.top_y <= 0.0:
 			return field.life <= 0.0
-		if not field.enemy and director.activity == "sluice" and director.mystery:
-			director.mystery.terrain(field)
+		_ask_room(field,dt)
 	if field.next > 0.0:
 		return field.life <= 0.0
 	var generation := _epoch
@@ -882,7 +894,7 @@ func _field_step(field: Dictionary, dt: float) -> bool:
 	var fired := false
 	if not field.enemy and director.visitors:
 		fired = director.visitors.field_hit(field)
-	if not field.enemy and director.activity == "seal" and director.mystery and spec.form == "rune":
+	if not field.enemy and spec.form == "rune" and director.mystery and director.mystery.has_method("rune"):
 		fired = director.mystery.rune(field)
 	var axis: Vector3 = field.axis
 	var right := Vector3.UP.cross(axis)
@@ -967,6 +979,12 @@ func _field_step(field: Dictionary, dt: float) -> bool:
 	if spec.form != "rune":
 		field.next = float(_cfg.pulse_s)
 	return field.life <= 0.0
+
+
+## A campaign puzzle reads the live fields itself (scripts/creatures/puzzles/puzzle.gd).
+func _ask_room(field: Dictionary, dt: float) -> void:
+	if not field.enemy and director.mystery and director.mystery.has_method("field"):
+		director.mystery.field(field,dt)
 
 
 func _beam(field: Dictionary, dt: float) -> bool:

@@ -394,6 +394,7 @@ func _next_round() -> void:
 			load("res://scripts/duel/rector_view.gd").attach(self)
 		if opts.coop and not headless():
 			load("res://scripts/duel/coop_view.gd").attach(self)
+		preload("res://scripts/duel/foe_name_tag.gd").attach(self)
 		if open_rules != null and not headless():
 			load("res://scripts/duel/beast_view.gd").attach(self)
 	clock = 0.0
@@ -476,6 +477,12 @@ func _duellists(rs: int) -> void:
 		DuelDodge.attach(w, ci)
 		if opts.training and s > 0:
 			training_bots.append(DuelBot.drive(court, cs, int(opts.get("bot_tier", 2)), rs))
+	if opts.players == 2 and not networked and not opts.school_lab and not opts.get("ranked", false):
+		var book: Variant = opts.get("book")     # (a wider book for both seats, an offline duel's own choice: symbols)
+		if book is Array and not book.is_empty() and not rector and not opts.get("cup", false):
+			for cs: Caster in casters:
+				cs.symbols = book.filter(func(sym): return not GlyphBank.school_entry(sym).is_empty())
+		load("res://scripts/duel/pairs/unique_pairs.gd").attach_books(court, casters)
 	DuelWard.install_hooks()
 
 

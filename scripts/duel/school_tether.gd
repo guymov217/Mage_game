@@ -113,7 +113,7 @@ func _ready() -> void:
 
 static func _supported(school: String, polarity: int) -> bool:
 	if polarity == RecognitionResult.Polarity.NORMAL:
-		return school in ["earth", "air", "ice"]
+		return school in ["earth", "air", "ice", "nature"]   # (nature's cord lives in pairs/rootline.gd)
 	return school == "earth" and polarity == RecognitionResult.Polarity.REVERSED
 
 
@@ -130,7 +130,7 @@ func launch(ev: CastEvent, copies: Array) -> SpellFx:
 			or not is_instance_valid(ev.caster) or not ev.caster.f.alive or ev.aim_dir.is_zero_approx():
 		return null
 	var s := ev.spec
-	if s == null or s.form != "tether" or not _supported(s.subject, s.polarity) or s.copies != 1 or s.speed_mps <= 0.0 \
+	if s == null or s.form != "tether" or s.subject == "nature" or not _supported(s.subject, s.polarity) or s.copies != 1 or s.speed_mps <= 0.0 \
 			or not s.payload.is_empty() or s.quality != RecognitionResult.Quality.CLEAN or s.backfire or s.homing \
 			or Grammar.extras(s).get("echo", false) or Grammar.extras(s).has("payload2"):
 		return null

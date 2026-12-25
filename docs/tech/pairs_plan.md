@@ -1,0 +1,246 @@
+# The plan for every pair
+
+Guy, 25 December 2026: build all of them. There are 756 ordered pairs of two different schools (the 28 doubles are apart). Each one has a
+designed idea in `data/interactions.json` (`matrix`). "Built" means a mechanic of its own that passes the bar in `docs/tech/unique_pairs.md` (written on
+the branch `game/unique-spells-2026-12-24`). A pair that is not built can still be cast: it has a name and does what the physics of its two schools does.
+
+## Order
+
+| Step | What | Pairs |
+| --- | --- | --- |
+| done | Eight pairs in all eight ordinary forms (fire + nature: five), and 24 older ones, most of them in one form | 32 |
+| 0 | The built pairs leave the School Lab: duels against the bot, then the campaign, then network play. Later waves are built for every mode from the start | |
+| 1 | Both schools are among the seven of an ordinary duel | 42 |
+| 2 | The twenty chosen for what they change in a fight | 20 |
+| 3 | One of the seven with another school of the first seventeen | 129 |
+| 4 | Two schools of the first seventeen, neither among the seven | 86 |
+| 5 | One of the seven with an academy school | 134 |
+| 6 | All the rest | 313 |
+
+Counted from the data on 25 December. The older 24 also need their other forms: do each with the wave that builds its neighbours.
+
+## How to build many without making them alike
+
+1. **Batches of five to seven that share a building block**, one branch a batch. The block is built once and made better in one place.
+2. **The row is the brief.** Its `hook` says the one thing nobody else does. If two pairs of a batch look the same on stills at 12 m with the colour taken away, one is wrong.
+3. **Both seats and every mode from the first commit**: the rival casts it at the player in a test, and no code asks for seat 0.
+4. **Stills first, one film for a batch**: a close shot and the player's view of every pair in it. The six points of the bar apply to each pair.
+5. **A batch is merged when its suites and the full gate pass**, then its branch is deleted.
+6. **Balance before the next wave**: bots fight with and against the new pairs (`duel_bot_batch`). A pair that decides a fight alone is corrected first.
+
+## Wave 1, in batches
+
+### A. Heat, water and earth on the floor
+
+Blocks: zone, steam.
+
+| Pair | Name | The one thing |
+| --- | --- | --- |
+| fire + water | Steam | Fire meets water at the ball: a rising white scalding cloud that blinds and never ignites (the only blind that clears from the floor up). |
+| water + fire | Steam | The only cloud laid as a LINE: a scalding steam corridor that climbs along the whole jet path, and the jet arrives dry. |
+| fire + earth | Magma | Heat melts the stone floor into a lasting magma pool with a black crust: the only melted-floor zone. |
+| earth + fire | Magma | A molten rock that ROLLS: magma splashes the body it strikes, then the pool forms where the rock stops, with a lane of burning drips between. |
+| water + earth | Mud | The only zone that holds the feet once and then only drags, and that plasters the body with mud; fire bakes it into a crust that breaks. |
+| earth + water | Mud | Mud as a CAST: the hit limb is plastered and weighted (a heavy wand arm draws slower, a mud-caked leg drags), and the floor patch is only the splash. |
+
+### B. Frozen ground and frozen joints
+
+Blocks: crystal, zone, grip.
+
+| Pair | Name | The one thing |
+| --- | --- | --- |
+| water + ice | Freezing | Wet then frozen: every joint the water covered locks and the puddle becomes a slide; the freeze is stage 1 for any part but the trunk, the neck included, and a frozen neck breaks only to a large blow. |
+| ice + water | Freezing | Freezing from a point: a star of ice spikes from the stab locks the struck part and its neighbour, and reaches the feet only if he stands in water. |
+| ice + earth | Hailstone | A STONE-CORED SHARD: a stab that cracks the bone under it and knocks back hard, and leaves its broken core as stone chips for the next throw. |
+| earth + ice | Permafrost | Freezes the FEET TO THE FLOOR, not a joint: the foe is planted (he can turn, cast and Ward but not step), and the frost-heaved patch cracks into a pothole when he tears free. |
+| air + ice | Blizzard | Snow driven sideways by the wind: one hard slow per body, thinned sight and a slick frozen floor left behind. |
+| ice + air | Blizzard | A blizzard that stands where the shard lands: a turning snow column with one hard slow, no view out, a circular shove and a slick floor inside. |
+
+### C. Wind that carries matter
+
+Blocks: a cone of real particles, blast ring.
+
+| Pair | Name | The one thing |
+| --- | --- | --- |
+| air + fire | Firestorm | Wind-fed fire from the caster: a widening flame cone that burns and shoves, and fans every fire already burning in it into a flare that leaps downwind. |
+| fire + air | Blastfire | The fire ball itself explodes outward: a fire mushroom and a blast ring that throws everything from the burst centre. |
+| air + water | Spindrift | Spindrift from the wand: a cone of driven spray that soaks the whole fan, douses its fires and rains its clouds out of the air, leaving the lane clear. |
+| water + air | Spindrift | Spray bursting outward from the IMPACT POINT in a flat ring (air then water is a cone from the caster): soaks and douses a ring, shoves everyone out of it. |
+| air + earth | Grit | A low sand cone that blinds only those who face it and sands every coating off the bodies in it. |
+| earth + air | Shrapnel | The rock EXPLODES INTO ITS OWN GRAVEL: a spherical burst of blunt fragments that pockmarks every body and pane in range with many small voxel bites; it never blinds. |
+
+### D. The hand uses the room
+
+Blocks: hand, prop drive.
+
+| Pair | Name | The one thing |
+| --- | --- | --- |
+| telekinesis + fire | Torch | A real burning missile chosen from the arena's fuel, which stays lit where it lands and can be thrown again by either side. |
+| telekinesis + water | (composed) | The hand MOVES A PUDDLE: the nearest puddle (anyone's, live or slick) is peeled off the floor and laid under the foe, drying the ground it left. |
+| telekinesis + earth | Hurled Stone | The hand QUARRIES the arena: the block is torn out of a wall, pillar or floor, so the hole it leaves in cover is part of the attack. |
+| telekinesis + air | (composed) | Through and beyond: the burst at contact throws the foe back and blows the thrown object apart, its pieces flying on down the throw line into whoever stands behind him. |
+| telekinesis + ice | (composed) | The hand POSES the limb before the frost locks it: the wand arm frozen behind the back, so he must turn round or change hands to aim. |
+| telekinesis + blades | Talons | Three parallel cuts while the hand holds him still: a pin and a rake, never a pull. |
+
+### E. The hand after the hit
+
+Blocks: hand, grip, haul.
+
+| Pair | Name | The one thing |
+| --- | --- | --- |
+| fire + telekinesis | (composed) | The hand grabs the burning CLOTH, not the body: the drag lasts until the fire eats through and the hem tears off. |
+| water + telekinesis | Undertow | The only grab that works only on wet ground: the ankles are taken, the foe slides on his back along the jet's lane to the caster, and the grip dies where the floor is dry. |
+| earth + telekinesis | Hurled Stone | RICOCHET VOLLEY: the debris the rock knocks loose is caught by the hand and thrown again at the same foe from the impact point, a spray of chunks from a new angle. |
+| air + telekinesis | Whiplash | Opposite forces on one body: the gust shoves the whole body while a hand holds one limb back, so he spins and face-plants where he stood, with a cracked joint. |
+| ice + telekinesis | Rivet | A RIVET OF ICE: the hand drives the lodged shard in and snaps it off flush, a cold plug that stops the bleeding until the next blunt blow bursts it inside the wound. |
+| blades + telekinesis | Hook | A barb and a yank: an intact limb is dragged to the caster; a large barb in a part already at stage 1 tears it off and it flies to him. |
+
+### F. Edges that carry an element
+
+Blocks: carrier, cut.
+
+| Pair | Name | The one thing |
+| --- | --- | --- |
+| blades + fire | Searing | A cauterised cut: it never bleeds, its char delays heals, and the fire runs outward along the slit cloth line. |
+| blades + water | (composed) | A wet blade that paints a wet streak on the floor along its whole flight: a fuse line from caster to foe that conducts and freezes, both ways. |
+| blades + earth | Cleaver | The cleaver: cut plus a blunt crack in the same place, and its stone back drops at his feet as a throwable chunk. |
+| blades + air | Scythe | One wide flat crescent that mows a horizontal lane at one height: every rope, banner and limb in its plane is cut. |
+| blades + ice | Frostbite | A frozen cut: no bleeding while frozen, the nearest joint locks, and the part is stage 1 for a blunt shatter. |
+
+### G. Matter with an edge, and the two thaws
+
+Blocks: carrier, cut, crystal.
+
+| Pair | Name | The one thing |
+| --- | --- | --- |
+| fire + blades | Cinder | The ball breaks into a forward fan of burning blade shards: many shallow seared cuts in a cone behind the hit. |
+| water + blades | Jetcut | Pressurised water with an edge: a thin wet cut with a shove, and as a beam the only pair that truly scores stone. |
+| earth + blades | Flint | A LOW RING OF FLINT CHIPS that cut shallow and STRIKE SPARKS on metal, lighting the cloth of whoever wears it. |
+| air + blades | Shear | A gust full of small blades: many shallow cuts on the facing side of everyone in the cone, cloth shredded, balance lost. |
+| ice + blades | (composed) | A glass-cutter: a thin cut that bleeds normally on warm flesh; a large shard scores any frozen part and it snaps off whole. |
+| fire + ice | Thaw | The ice load melts in the ball into scalding water: a wet, scalded, unburnt target, and every ice near it unlocks. |
+| ice + fire | Thaw | Thaw from inside the stab: the shard melts in the wound and its scalding runoff soaks and unfreezes only the body below the impact point. |
+
+## Wave 2 (20)
+
+| First school | Second school |
+| --- | --- |
+| lightning | water |
+| psychic | shadow |
+| shadow | water, ice |
+| necromancy | earth, space |
+| life | blood |
+| blood | water, earth |
+| gravity | space |
+| space | telekinesis |
+| size | ice |
+| illusion | space |
+| nature | water, ice |
+| light | fire, levitation |
+| animation | fire, earth |
+| chaos | time |
+
+## Wave 3 (129)
+
+| First school | Second school |
+| --- | --- |
+| fire | lightning, levitation, metal, psychic, shadow, necromancy, life, blood, arcane, time |
+| water | lightning, levitation, metal, psychic, shadow, necromancy, life, blood, arcane, time |
+| earth | lightning, levitation, metal, psychic, shadow, necromancy, life, blood, arcane, time |
+| air | lightning, levitation, psychic, shadow, necromancy, life, blood, arcane, time |
+| ice | lightning, levitation, metal, psychic, shadow, necromancy, life, blood, arcane, time |
+| lightning | fire, earth, air, ice, telekinesis, blades |
+| telekinesis | lightning, levitation, metal, psychic, shadow, necromancy, blood, arcane, time |
+| levitation | fire, water, earth, air, ice, telekinesis, blades |
+| metal | water, earth, ice, telekinesis, blades |
+| psychic | fire, water, earth, air, ice, telekinesis, blades |
+| shadow | fire, earth, air, telekinesis, blades |
+| necromancy | fire, water, air, ice, telekinesis, blades |
+| life | fire, water, earth, air, ice, blades |
+| blood | fire, air, ice, telekinesis, blades |
+| arcane | fire, water, earth, air, ice, telekinesis, blades |
+| time | fire, water, earth, air, ice, telekinesis, blades |
+| blades | lightning, levitation, metal, psychic, shadow, necromancy, life, blood, arcane, time |
+
+## Wave 4 (86)
+
+| First school | Second school |
+| --- | --- |
+| lightning | levitation, metal, psychic, necromancy, life, blood, arcane, time |
+| levitation | lightning, metal, psychic, shadow, necromancy, life, blood, arcane, time |
+| metal | lightning, levitation, psychic, shadow, necromancy, life, blood, arcane, time |
+| psychic | lightning, levitation, metal, necromancy, life, blood, arcane, time |
+| shadow | levitation, metal, psychic, necromancy, life, blood, arcane, time |
+| necromancy | lightning, levitation, metal, psychic, shadow, life, blood, arcane, time |
+| life | lightning, levitation, metal, psychic, shadow, necromancy, arcane, time |
+| blood | lightning, levitation, metal, psychic, shadow, necromancy, life, arcane, time |
+| arcane | lightning, levitation, metal, psychic, shadow, necromancy, life, blood, time |
+| time | lightning, levitation, metal, psychic, shadow, necromancy, life, blood, arcane |
+
+## Wave 5 (134)
+
+| First school | Second school |
+| --- | --- |
+| fire | gravity, space, alchemy, size, illusion, sound, light, animation, beasts, chaos |
+| water | space, alchemy, size, illusion, sound, nature, light, animation, beasts, chaos |
+| earth | gravity, space, alchemy, size, illusion, sound, nature, light, animation, beasts, chaos |
+| air | space, alchemy, size, illusion, sound, nature, light, animation, beasts, chaos |
+| ice | gravity, space, alchemy, size, illusion, sound, nature, animation, beasts, chaos |
+| telekinesis | space, alchemy, size, illusion, sound, nature, light, animation, beasts, chaos |
+| blades | gravity, space, alchemy, size, illusion, sound, nature, light, animation, beasts, chaos |
+| gravity | fire, earth, ice, blades |
+| space | fire, water, earth, air, ice, blades |
+| alchemy | fire, water, air, telekinesis, blades |
+| size | fire, water, earth, air, telekinesis, blades |
+| illusion | fire, water, earth, air, ice, telekinesis, blades |
+| sound | fire, water, earth, air, telekinesis, blades |
+| nature | earth, air, telekinesis, blades |
+| light | water, earth, air, telekinesis, blades |
+| animation | water, air, ice, telekinesis, blades |
+| beasts | fire, water, earth, air, ice, telekinesis, blades |
+| chaos | fire, water, earth, air, ice, telekinesis, blades |
+
+## Wave 6 (313)
+
+| First school | Second school |
+| --- | --- |
+| lightning | gravity, space, alchemy, size, illusion, nature, light, animation, beasts, chaos |
+| levitation | space, size, illusion, sound, nature, light, animation, beasts, chaos |
+| metal | gravity, space, alchemy, size, illusion, sound, nature, light, animation, beasts, chaos |
+| psychic | gravity, space, alchemy, size, illusion, sound, nature, light, animation, beasts, chaos |
+| shadow | gravity, space, alchemy, size, illusion, sound, nature, light, animation, beasts, chaos |
+| necromancy | gravity, alchemy, size, illusion, sound, nature, light, animation, beasts, chaos |
+| life | gravity, space, alchemy, size, illusion, sound, nature, light, animation, beasts, chaos |
+| blood | gravity, space, alchemy, size, illusion, sound, nature, light, animation, beasts, chaos |
+| arcane | gravity, alchemy, size, illusion, sound, nature, light, animation, beasts, chaos |
+| time | gravity, space, alchemy, size, illusion, nature, light, animation, beasts, chaos |
+| gravity | lightning, metal, psychic, shadow, necromancy, life, blood, arcane, time, alchemy, size, illusion, sound, nature, light, animation, beasts, chaos |
+| space | lightning, levitation, metal, psychic, shadow, necromancy, life, blood, time, gravity, alchemy, size, illusion, sound, nature, light, animation, chaos |
+| alchemy | lightning, metal, psychic, shadow, necromancy, life, blood, arcane, time, gravity, space, size, illusion, sound, nature, light, animation, beasts, chaos |
+| size | lightning, levitation, metal, psychic, shadow, necromancy, life, blood, arcane, time, gravity, space, alchemy, illusion, sound, nature, light, animation, beasts, chaos |
+| illusion | lightning, levitation, metal, psychic, shadow, necromancy, life, blood, arcane, time, gravity, alchemy, size, sound, nature, light, animation, beasts, chaos |
+| sound | levitation, metal, psychic, shadow, necromancy, life, blood, arcane, gravity, space, alchemy, size, illusion, nature, light, animation, beasts, chaos |
+| nature | lightning, levitation, metal, psychic, shadow, necromancy, life, blood, arcane, time, gravity, space, alchemy, size, illusion, sound, light, animation, beasts, chaos |
+| light | lightning, metal, psychic, shadow, necromancy, life, blood, arcane, time, gravity, space, alchemy, size, illusion, sound, nature, animation, beasts, chaos |
+| animation | lightning, levitation, metal, psychic, shadow, necromancy, life, blood, arcane, time, gravity, space, alchemy, size, illusion, sound, nature, light, beasts, chaos |
+| beasts | lightning, levitation, metal, psychic, shadow, necromancy, life, blood, arcane, time, gravity, alchemy, size, illusion, sound, nature, light, animation, chaos |
+| chaos | lightning, levitation, metal, psychic, shadow, necromancy, life, blood, arcane, gravity, space, alchemy, size, illusion, sound, nature, light, animation, beasts |
+
+## Older pairs, mostly one form (24)
+
+| First school | Second school |
+| --- | --- |
+| water | gravity |
+| air | metal, gravity |
+| lightning | shadow, sound |
+| telekinesis | gravity |
+| levitation | gravity, alchemy |
+| metal | air |
+| shadow | lightning |
+| arcane | space |
+| time | sound |
+| gravity | water, air, telekinesis, levitation |
+| space | arcane, beasts |
+| alchemy | earth, ice, levitation |
+| sound | lightning, time |
+| beasts | space |

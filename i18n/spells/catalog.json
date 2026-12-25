@@ -1249,6 +1249,13 @@
   ],
   "note": "necromancy then alchemy: Calcify: to harden into chalky, bone-like matter; translate as the verb or its short noun, whichever reads as a name."
  },
+ "Bonesetter": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix telekinesis>life"
+  ],
+  "note": "telekinesis then life: Bonesetter: a folk healer who puts broken bones back in place. One part. Translate as the traditional trade, not as a doctor or a surgeon. The present translations have not been checked by native speakers."
+ },
  "Lifeline": {
   "kind": "modifier",
   "from": [

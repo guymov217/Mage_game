@@ -1,0 +1,158 @@
+extends "res://tests/duel_a_kit.gd"
+## Shared by the unique-pair suites and films: an offline School Lab, a pair DRAWN with the wand hand, one manual fire.
+const Kit := preload("res://tests/duel_c_kit.gd")
+const Guide := preload("res://tests/test_school_picker.gd")
+const Picker := preload("res://scripts/duel/school_picker.gd")
+const Pairs := preload("res://scripts/duel/pairs/unique_pairs.gd")
+const HZ := 120
+const UP := Vector3.UP
+
+
+func lab_match(symbols: Array, o := {}) -> DuelMatch:
+	var opts := {"mode": "bot", "party": true, "school_lab": true, "school_symbols": symbols, "arena": "courtyard",
+		"players": 2, "round_s": 90.0, "final_test_at_s": 80.0}
+	opts.merge(o, true)
+	var m := Kit.start(self, opts)
+	for ci: CasterInput in m.inputs:
+		ci.human = false
+		ci.frame_clock = true
+		ci.cam.frame_clock = true
+	await Kit.fight(self, m)
+	await Kit.steps(self, 30)
+	return m
+
+
+## The hook of an Imbue points at the caster where he stands on this screen.
+var first_hand := 13                 # (which of the practised hands draws a Mantle)
+
+
+class HookPen extends StrokeSynth:
+	var body := Vector2.ZERO
+
+	func _tail(ending: String, glyph: PackedVector2Array, pen: Vector2, gbox: Rect2, st: Stroke, hand: int, noise: float) -> PackedVector2Array:
+		st.caster_screen = body
+		return super(ending, glyph, pen, gbox, st, hand, noise)
+
+
+## The clear lane beside the courtyard's fountain.
+func lane(m: DuelMatch, gap := 10.0) -> void:
+	for i in 2:
+		m.wizard(i).f.teleport(Vector3((i - 0.5) * gap, 0.0, 2.6), true)
+	await Kit.steps(self, 40)
+	aim_at(m, m.wizard(1).f.torso.global_position)
+	aim_at(m, m.wizard(0).f.torso.global_position, 1)
+	await Kit.steps(self, 4)
+
+
+func pairs_of(m: DuelMatch) -> Node:
+	return m.court.get_node_or_null(Pairs.NAME)
+
+
+func aim_at(m: DuelMatch, at: Vector3, slot := 0) -> void:
+	var cam: Variant = m.inputs[slot].cam
+	for i in 7:
+		var d: Vector3 = at - cam.global_position
+		cam.yaw = atan2(d.x, d.z)
+		cam.pitch = atan2(d.y, Vector2(d.x, d.z).length())
+		cam.place(0.0)
+	m.wizard(slot).face_yaw = cam.yaw
+
+
+func pair_stroke(m: DuelMatch, symbols: Array, ending: String, size := 0.23) -> Stroke:
+	var pen: StrokeSynth = StrokeSynth.new(12)
+	if ending == "bolt":
+		pen = Guide.GuidePen.new(12)
+		pen.direction = Picker.flick(symbols[-1])
+	var how := {"symbols": symbols, "ending": ending, "noise": 0.0, "size": minf(size, 0.2) if ending == "imbue" else size, "speed": 1.2, "comma_s": 0.55,
+		"events": true, "hz": HZ, "screen": get_viewport().get_visible_rect().size}
+	if ending != "imbue":
+		return pen.draw(how)
+	# The hook toward one's own body is the hardest ending to draw: this hand, like a player's, has several tries at it.
+	var cam: Camera3D = m.inputs[0].cam
+	var st: Stroke
+	for hand in 16:
+		var hook := HookPen.new(first_hand + hand)
+		hook.body = cam.unproject_position(m.wizard(0).f.torso.global_position)
+		st = hook.draw(how)
+		# (read where the live pen puts it: it begins on the crosshair, and the way to the body is measured from there)
+		var shift := st.crosshair - st.points[0]
+		for i in st.points.size():
+			st.points[i] += shift
+		var read: RecognitionResult = m.casters[0].recognizer.recognize(st, m.casters[0].read_opts())
+		if read.ending == "imbue" and read.glyphs.map(func(g): return g.symbol) == symbols:
+			if hand > 0:
+				print("imbue read on try ", hand + 1, " ", symbols)
+			break
+	return st
+
+
+## Draws, charges, aims at `at` and fires. Returns the live PairCast, or null when the drawing did not become one.
+func cast_pair(m: DuelMatch, symbols: Array, ending: String, at: Vector3, size := 0.23, wait := 6) -> Node:
+	var ci := m.court.caster
+	m.casters[0].pool.mana = Tuning.f("mana.max")
+	var before: Node = pairs_of(m).last if pairs_of(m) != null else null
+	aim_at(m, m.wizard(1).f.torso.global_position)
+	await draw(m.court, pair_stroke(m, symbols, ending, size), ci.wand_hand())
+	if ci.charged():
+		await Kit.steps(self, wait)
+		aim_at(m, at)
+		if ending == "beam":
+			ci.press(ci.wand_hand())     # (held: `ci.unpress` lets the Beam go)
+			await frames(1)
+		else:
+			await tap(m.court, ci.wand_hand())
+	await Kit.steps(self, 1)
+	var u := pairs_of(m)
+	if ending == "imbue" and first_hand < 20 and (u == null or u.last == before or u.last.spec.form != "imbue"):
+		# The live pen samples the hook a little differently from the sheet it was practised on: he draws it again.
+		print("imbue drawn again after hand ", first_hand)
+		first_hand += 1
+		var again := await cast_pair(m, symbols, ending, at, size, wait)
+		first_hand -= 1
+		return again
+	return u.last if u != null and u.last != before else null
+
+
+func until(n: int, done_fn: Callable) -> bool:
+	for i in n:
+		if done_fn.call():
+			return true
+		await Kit.steps(self, 1)
+	return bool(done_fn.call())
+
+
+## The rival draws, charges and fires at the player (a match with `pairs_both_seats`).
+func rival_casts(m: DuelMatch, symbols: Array, form := "bolt", limb := "") -> Node:
+	var ci: CasterInput = m.inputs[1]
+	var me := m.wizard(0).f
+	m.casters[1].pool.mana = Tuning.f("mana.max")
+	m.casters[1].symbols = symbols.duplicate()     # (his book holds this pair's two symbols, as the player's desk gives the player)
+	for gate: StringName in [&"mark_gate", &"tether_gate"]:     # (the lab opens the designed endings on the player's Caster only)
+		if m.casters[0].has_meta(gate) and not m.casters[1].has_meta(gate):
+			m.casters[1].set_meta(gate, m.casters[0].get_meta(gate))
+	aim_at(m, me.torso.global_position, 1)
+	var st := pair_stroke(m, symbols, form)
+	ci.press(ci.wand_hand())
+	var i := 1
+	var fr := 0
+	while true:     # (the timing of the kit's own `draw`, with the rival's pen)
+		fr += 1
+		while i < st.size() and st.times[i] <= float(fr) / HZ:
+			ci.look(st.points[i] - st.points[i - 1])
+			i += 1
+		await frames(1)
+		if float(fr) / HZ >= maxf(st.released_at, st.times[-1]) and i >= st.size():
+			break
+	ci.unpress(ci.wand_hand())
+	await frames(1)
+	if not ci.charged():
+		print("the rival's ", symbols, " did not charge")
+		return null
+	await Kit.steps(self, 6)
+	var mark: VoxelPart = me.by_name.get(limb, me.torso)
+	aim_at(m, mark.global_position + me.torso.linear_velocity.slide(UP) * 0.3, 1)
+	ci.press(ci.wand_hand())
+	await frames(2)
+	ci.unpress(ci.wand_hand())
+	await Kit.steps(self, 2)
+	return pairs_of(m).last if pairs_of(m) != null else null

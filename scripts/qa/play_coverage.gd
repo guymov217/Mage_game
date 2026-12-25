@@ -312,7 +312,7 @@ func _dodge(_wizard: Wizard, _dir: Vector3, dodge: DuelDodge) -> void:
 	_activity("dodge",dodge.input)
 
 
-func _fizzle(_s: Stroke, _p: Vector3, c: Caster) -> void:
+func _fizzle(_s: Stroke, _p: Vector3, _why: String, c: Caster) -> void:
 	_activity("fizzle",c.input)
 
 

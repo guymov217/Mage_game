@@ -64,6 +64,7 @@ const OUTSIDE_FRAC := 0.7        ## a point this far out (x the farthest point's
 ## Strokes are read at this screen height (px): the network form is rebuilt at it, so a reading does not depend on the
 ## screen it was drawn on (client and server agree bit for bit). Pixel outputs (Glyph.bbox, last_parts) are scaled back.
 const READ_H := 900.0
+const FLICKS := ["bolt", "wall", "rune", "raise"]   ## the endings that are one straight line
 ## live() reads only this many symbols (by the cheap chamfer pre-ranking), one template each: it runs while drawing.
 const LIVE_SHORTLIST := 3
 
@@ -104,6 +105,32 @@ var _max_dots: int
 var _max_glyphs: int
 var _straight: float
 var _bow: float
+var _strong := {}   ## the strong flick's weights (ending.strong_*: _flick_need)
+var _unclear_margin: float
+var _forms: Array = []        ## opts.forms: the forms that have power here ([]: every form); another is read only from its core
+var _core: float
+var _core_hook: float
+var _core_tick: float
+var _tick_clear_turn: float
+var _tick_clear_ratio: float
+var _imbue_out: float
+var _hook_clear: float
+var _hook_outs: Array
+var _hook_deep: Array          ## ending.hook_deep_fracs
+var _hook_deep_gain: float
+var _mark_deep: Array          ## ending.mark_deep_fracs
+var _mark_deep_gain: float
+var _mark_deep_rise: float
+var _nova_deep: Array          ## ending.nova_deep_cuts: from, to, step
+var _nova_deep_gain: float
+var _nova_deep_floor: float
+var _teth_deep_gain: float
+var _nova_deep_near: float
+var _nova_deep_far: float
+var _nova_deep_size: float
+var _recoil_max: float
+var _recoil_max_h: float
+var _recoil_turn: float
 var _tail_min: float
 var _wall_angle: float
 var _wall_frac: float
@@ -226,6 +253,32 @@ func _init(symbol_set: Array = []) -> void:
 	_max_glyphs = Tuning.i("casting.max_glyphs")
 	_straight = Tuning.f("ending.tail_straightness")
 	_bow = Tuning.f("ending.tail_max_bow")
+	for k: String in ["base", "whole", "exit", "speed", "len", "closes", "home", "slack"]:
+		_strong[k] = Tuning.f("ending.strong_" + k)
+	_unclear_margin = Tuning.f("ending.unclear_margin")
+	_core = Tuning.f("ending.prior_core_deg")
+	_core_hook = Tuning.f("ending.prior_hook_min")
+	_core_tick = Tuning.f("ending.prior_tick_ratio")
+	_tick_clear_turn = Tuning.f("ending.mark_clear_turn_deg")
+	_tick_clear_ratio = Tuning.f("ending.mark_clear_ratio")
+	_imbue_out = Tuning.f("ending.imbue_min_out_frac")
+	_hook_clear = Tuning.f("ending.hook_clear_margin")
+	_hook_outs = Tuning.arr("ending.hook_out_fracs")
+	_hook_deep = Tuning.arr("ending.hook_deep_fracs")
+	_hook_deep_gain = Tuning.f("ending.hook_deep_gain")
+	_mark_deep = Tuning.arr("ending.mark_deep_fracs")
+	_mark_deep_gain = Tuning.f("ending.mark_deep_gain")
+	_mark_deep_rise = Tuning.f("ending.mark_deep_max_rise")
+	_nova_deep = Tuning.arr("ending.nova_deep_cuts")
+	_nova_deep_gain = Tuning.f("ending.nova_deep_gain")
+	_nova_deep_floor = Tuning.f("ending.nova_deep_floor")
+	_teth_deep_gain = Tuning.f("ending.tether_deep_gain")
+	_nova_deep_near = Tuning.f("ending.nova_deep_near")
+	_nova_deep_far = Tuning.f("ending.nova_deep_far")
+	_nova_deep_size = Tuning.f("ending.nova_deep_size")
+	_recoil_max = Tuning.f("ending.recoil_max_frac")
+	_recoil_max_h = Tuning.f("ending.recoil_max_h")
+	_recoil_turn = Tuning.f("ending.recoil_min_turn_deg")
 	_tail_min = Tuning.f("ending.tail_min_frac")
 	_wall_angle = Tuning.f("ending.wall_max_angle_deg")
 	_wall_frac = Tuning.f("ending.wall_min_width_frac")
@@ -324,6 +377,7 @@ func recognize(stroke: Stroke, opts: Dictionary = {}) -> RecognitionResult:
 			stroke = _scaled(stroke, 1.0 / px_back)
 	var f := StrokeFeatures.new(stroke)
 	_gamepad = bool(opts.get("gamepad", false))
+	_forms = opts.get("forms", [])
 	res.duration_s = stroke.duration()
 	last_parts = {"glyphs": [], "tail": PackedVector2Array()}
 	if f.empty or f.max_excursion < _echo_frac or f.last_k < f.first_k:
@@ -399,15 +453,20 @@ func recognize(stroke: Stroke, opts: Dictionary = {}) -> RecognitionResult:
 	res.ending = fin["ending"]
 	res.ending_confidence = fin["ending_conf"]
 	res.ending_direction = fin["dir"]
+	res.ending_runner_up = fin.get("other", "")
+	res.ending_margin = clampf(float(fin.get("margin", 1.0)), 0.0, 1.0)
+	if res.ending_runner_up != "" and res.ending_margin < _unclear_margin:
+		res.unclear |= RecognitionResult.UNCLEAR_ENDING
 	var pre_charge: float = fin["charge"]
 	# --- holds: charge, beam ----------------------------------------------------------------------------------------
-	if res.ending == "bolt" and f.final_hold >= _beam_hold:
+	var end_hold: float = float(fin.get("hold", f.final_hold))
+	if res.ending == "bolt" and end_hold >= _beam_hold:
 		res.ending = "beam"
 	if res.ending == "bolt" or res.ending == "beam":
-		res.beam_hold_s = f.final_hold
+		res.beam_hold_s = end_hold
 		res.charge_s = minf(pre_charge, _full_charge)
 	else:
-		res.charge_s = minf(pre_charge + f.final_hold, _full_charge)
+		res.charge_s = minf(pre_charge + end_hold, _full_charge)
 	# --- adverbs ----------------------------------------------------------------------------------------------------
 	var max_diag := 0.0
 	for gp: PackedVector2Array in glyph_paths:
@@ -600,6 +659,14 @@ func _final_with_charge(f: StrokeFeatures, k0: int, k1: int, stop: Dictionary, s
 	if cl.is_empty() and float(tp["len"]) >= SETTLE_FRAC * stroke.screen_height() \
 			and _held_nova(tpts, gpts) and _clears(tpts, gbox):
 		cl = {"ending": "nova", "p": 1.0}
+	# A hand that slips after a long rest: the rest and the slip are the hold of whatever came before them. When that
+	# ends in a flick, it is that flick, held (a Beam's hand, not a charge); otherwise the glyph was released on itself.
+	if cl.is_empty() and float(tp["len"]) < SETTLE_FRAC * stroke.screen_height():
+		var held := _final_part(f, k0, k1, stroke, syms, opts, strict)
+		if held["ending"] in ["bolt", "wall", "rune", "raise"]:
+			held["hold"] = float(stop["dur"]) + float(f.last_k - int(stop["k1"])) * f.dt + f.final_hold
+			last_debug["cut"] = "held_flick"
+			return held
 	# what follows the stop is not a flick (a settle of the hand, too short or too crooked to be an ending): the glyph
 	# was released on itself, a Burst, and the stop is its charge
 	var ending: String = cl.get("ending", "burst")
@@ -635,6 +702,8 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 	var burst_loops := _strip_loops(pts, _bbox(pts).size.length())
 	# a part that ends where it began is a closed glyph drawn whole: cutting off its closing line needs more evidence
 	var closed_whole := pts[n - 1].distance_to(pts[0]) < CLOSED_END_FRAC * _bbox(pts).size.length()
+	# how nearly it came back to its start: a line that ends there is more likely the glyph's own last one (_flick_need)
+	var back_home := clampf(1.5 - pts[n - 1].distance_to(pts[0]) / maxf(float(_strong["home"]) * _bbox(pts).size.length(), 1.0), 0.0, 1.0)
 	if n < 6 or total <= 0.0:
 		return _finish_final(_burst(pts, burst_loops, syms, opts, strict, 0.0), f, k0, k1, inner_stops, syms, opts, strict)
 	# --- candidate cuts
@@ -657,6 +726,11 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			var hs := _straight_run_before(pts, ia)
 			if hs > 0 and cum[hs] >= 0.3 * total:
 				cands.append({"cut": hs, "kind": "hook"})
+			# the way out may run on from the glyph's last line with no corner between them: cut at a hook's own length too
+			for out_k: float in _hook_outs:
+				var hk := _index_at(cum, cum[ia] - out_k * _bbox(pts.slice(0, ia + 1)).size.length())
+				if hk > 0 and cum[hk] >= 0.3 * total:
+					cands.append({"cut": hk, "kind": "hook_on"})
 			if corners.size() >= 2:
 				var pc: Dictionary = corners[corners.size() - 2]
 				if cum[int(pc["i"])] >= 0.3 * total:
@@ -665,8 +739,13 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 	if sj > 0:
 		cands.append({"cut": sj, "kind": "speed"})
 	# the straight run that ends the stroke, loosely (a hand-drawn flick) and tightly (where a curve meets the flick)
+	# (without the small spring back at a flick's end: _recoil_at)
+	var run_pts := pts
+	var spring := _recoil_at(pts)
+	if spring > 0:
+		run_pts = pts.slice(0, spring + 1)
 	for tol: float in [0.6, 0.25]:
-		var ss := _straight_suffix(pts, cum, total, tol)
+		var ss := _straight_suffix(run_pts, cum, cum[run_pts.size() - 1], tol)
 		if ss > 0 and cum[ss] >= 0.35 * total:
 			cands.append({"cut": ss, "kind": "straight"})
 		# a long straight run may be the glyph's last line carried on by the flick: try cuts along it too
@@ -715,7 +794,7 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			cl = _classify_tail(tpts, gpts, gbox, stroke.caster_screen, {"stop": c["kind"] == "stop",
 				"loop": int(_strip_loops(gpts, gbox.size.length())["loops"]) > 0,
 				"vs": vs.slice(ci3), "glyph_speed": glyph_speed})
-		if cl.is_empty():
+		if cl.is_empty() or (c["kind"] == "hook_on" and cl["ending"] != "imbue"):   # (that cut is only ever a hook's)
 			continue
 		# the cue that a flick starts here: a stop (charge), a speed jump, a corner, a closing loop
 		# (a speed-up weighs more than a corner: glyphs have corners of their own)
@@ -750,8 +829,11 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 		var p := clampf(0.5 * cue + 0.25 * float(cl.get("straight", 1.0)) + 0.25 * float(cl.get("len", 1.0)), 0.0, 1.0)
 		hyps.append({"kind": c["kind"], "cut": ci3, "ending": cl["ending"], "p": p, "cue": cue, "charge": float(c.get("stop", 0.0)),
 			"dir": cl.get("dir", Vector2.ZERO), "gpts": gpts, "closes": c["kind"] != "nova" and cl["ending"] != "orbit" and _tail_closes(tpts, gpts, gbox, cl["ending"] != "wall"),
-			"xloops": int(cl.get("loops", 0)), "apex": ci3 + int(cl.get("apex", 0)), "stop_cue": stop_cue})
+			"xloops": int(cl.get("loops", 0)), "apex": ci3 + int(cl.get("apex", 0)), "stop_cue": stop_cue,
+			"tail_need": _flick_need(cl["ending"], tpts, gbox, speed_cue)})
+	_ring_pass(hyps, pts, cum, total, syms, opts, strict)
 	_tick_pass(hyps, pts, cum, total, syms, opts, strict)
+	_hook_pass(hyps, pts, cum, total, syms, opts, strict)
 	if hyps.is_empty():
 		return _finish_final(_burst(pts, burst_loops, syms, opts, strict, 0.0), f, k0, k1, inner_stops, syms, opts, strict)
 	# --- shapes: hypotheses by cue; a hypothesis only matters if it can beat the best so far, which sets $Q's threshold
@@ -784,6 +866,8 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 	var dbg: Array = []
 	var tried: Array = []
 	var alts := {}
+	var edge := INF         # the last step across the bar between the whole glyph and a flick (< 0: short of it)
+	var edge_as := ""
 	if sr0["label"] != "":
 		_note_alt(alts, sr0["label"], conf0)
 		if String(sr0.get("runner_up", "")) != "":
@@ -802,7 +886,15 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 		tried.append(int(hy["cut"]))
 		var bonus := _hyp_bonus(hy)
 		var extra := _hyp_extra(hy, closed_whole)
-		var need := maxf(float(best["score"]), conf0 + _min_gain + extra) - bonus
+		var bar := conf0 + _min_gain + extra - bonus
+		# a flick that plainly leaves the glyph is not swallowed into another symbol: its own bar (_flick_need)
+		var flick_bar := INF
+		if float(hy.get("tail_need", INF)) < INF:
+			flick_bar = conf0 + maxf(-float(_strong["slack"]), float(hy["tail_need"]) + float(_strong["whole"]) * (conf0 - 0.8)
+				+ float(_strong["closes"]) * (1.0 if hy["closes"] else back_home) + (_nocue_gain if closed_whole else 0.0))
+		var need := minf(bar, flick_bar)
+		if best["kind"] != "burst":
+			need = maxf(need, float(best["score"]) - bonus)
 		# modifier loops between the glyph and the flick are matched without them (checked again for the winner below)
 		var mpts: PackedVector2Array = hy["gpts"]
 		var lp := {"loops": 0}
@@ -827,7 +919,13 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			_note_alt(alts, sr["near_label"], float(sr["near_score"]) + bonus)
 		if debug:
 			dbg.append("%s@%.2f %s cue=%.2f%s %s=%.3f" % [hy["kind"], cum[int(hy["cut"])] / total, hy["ending"], hy["cue"], " closes" if hy["closes"] else "", sr["label"], sr["score"]])
-		if sr["label"] != "" and sc > float(best["score"]) and sc >= conf0 + _min_gain + extra:
+		if sr["label"] != "" and best["kind"] == "burst" and flick_bar < INF and sr0["label"] != "":
+			# how far the closest flick is from the bar that parts it from the whole glyph
+			var past := float(sr["score"]) - minf(bar, flick_bar)
+			if edge == INF or past > edge:
+				edge = past
+				edge_as = hy["ending"]
+		if sr["label"] != "" and float(sr["score"]) >= need:
 			if debug:
 				last_debug["win_rank"] = tried.size()
 			best = {"kind": hy["kind"], "cut": hy["cut"], "score": sc, "sr": sr, "ending": hy["ending"], "p": hy["p"],
@@ -843,6 +941,14 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			alt_sc = float(alts[lb])
 	if win != "" and alt_sc > -INF:
 		(best["sr"] as Dictionary)["cut_gap"] = float(best["score"]) - alt_sc
+	# the ending's own runner-up, and by how much it lost
+	if edge != INF:
+		if best["kind"] == "burst":
+			best["other"] = edge_as
+			best["margin"] = -edge
+		elif best["ending"] in FLICKS:
+			best["other"] = "burst"
+			best["margin"] = edge
 	# the winner's loops: kept only when the glyph with them matches clearly worse ("the symbol's own loops don't count")
 	if best["kind"] != "burst" and int(best["loops"]) > 0:
 		var srr := _search(best["raw"], syms, opts, strict)
@@ -869,6 +975,88 @@ func _square_joins_flick(hyps: Array, pts: PackedVector2Array, cum: PackedFloat3
 		if flick["ending"] == "bolt" and float(flick["cue"]) >= _lead_cue and absf(cum[int(flick["cut"])] - cum[apex]) <= join:
 			return true
 	return false
+
+
+## The forms that end in a loop (Nova, Tether, Orbit), where no cut found the loop's start or one found it in the wrong
+## place (docs/tech/glyph_reading.md A9). The way out from the glyph to the loop is part of neither, so the loop cannot say
+## where it begins: the glyph decides. Each cut along the stroke whose tail has the form's shape is read, and the best glyph
+## stands if it reads ending.nova_deep_gain better than the whole line and than every other cut.
+func _ring_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, total: float, syms: Array, opts: Dictionary, strict: float) -> void:
+	var n := pts.size()
+	var best := {}
+	var top := -INF
+	var read := ""
+	var last := -1
+	var u := float(_nova_deep[0])
+	while u <= float(_nova_deep[1]) + 1e-6:
+		var k := _index_at(cum, u * total)
+		u += float(_nova_deep[2])
+		if k < 6 or k > n - 10 or k == last:
+			continue
+		last = k
+		var glyph := pts.slice(0, k + 1)
+		var form := _loop_form(pts, k, glyph)
+		if form.is_empty():
+			continue
+		var sr := _search(glyph, syms, opts, strict)
+		if sr["label"] != "" and float(sr["score"]) > top:
+			top = float(sr["score"])
+			read = sr["label"]
+			best = {"kind": "nova", "cut": k, "ending": form["ending"], "p": 1.0, "cue": 1.0, "charge": 0.0, "dir": form["dir"],
+				"gpts": glyph, "closes": false, "xloops": int(form.get("loops", 0)), "apex": k, "stop_cue": false, "tail_need": INF}
+	if best.is_empty() or top < _nova_deep_floor or (best["ending"] != "orbit" and _curls_on(pts, int(best["cut"]))):
+		return
+	var whole := _search(pts, syms, opts, strict)
+	# (small loops at the end of a whole glyph are its modifier, not a lasso's)
+	var bare := _strip_loops(pts, _bbox(pts).size.length())
+	if int(bare["loops"]) > 0:
+		var sr := _search(bare["pts"], syms, opts, strict)
+		if float(sr["score"]) > float(whole["score"]):
+			whole = sr
+	# a glyph's own last line with a small loop at its tip has a lasso's shape, and the glyph may read without that line
+	var gain := _nova_deep_gain
+	if best["ending"] == "tether" and whole["label"] == read:
+		gain = maxf(gain, _teth_deep_gain)
+	var bar := float(whole["score"])
+	for o: Dictionary in hyps:
+		bar = maxf(bar, float(_search(o["gpts"], syms, opts, strict)["score"]))
+	if top < maxf(bar + _nova_deep_gain, float(whole["score"]) + gain):
+		return
+	hyps.assign(hyps.filter(func(o: Dictionary) -> bool: return not o["ending"] in ["nova", "tether", "orbit"]))
+	hyps.append(best)
+
+
+## The form with a loop that the stroke from `cut` on has the shape of, whatever marks its start, or {}.
+func _loop_form(pts: PackedVector2Array, cut: int, glyph: PackedVector2Array) -> Dictionary:
+	if _has_power("nova") and _rings(pts, cut):
+		return {"ending": "nova", "dir": Vector2.ZERO}
+	var tail := pts.slice(cut)
+	var box := _bbox(glyph)
+	if _has_power("orbit"):
+		var orb := _orbit_of(tail, glyph, box)
+		if not orb.is_empty():
+			return orb
+	return _tether_of(tail, glyph, box.size.length(), {}, true) if _has_power("tether") else {}
+
+
+## Whether the stroke from `cut` on is one ring round all that was drawn before it.
+func _rings(pts: PackedVector2Array, cut: int) -> bool:
+	var glyph := pts.slice(0, cut + 1)
+	var tail := pts.slice(cut)
+	var box := _bbox(glyph)
+	var half := 0.5 * box.size.length()
+	if 2.0 * half > _nova_deep_size * _bbox(tail).size.length():
+		return false
+	var c := box.get_center()
+	var acc := 0.0
+	var skip := tail.size() / 6      # (the pen on its way out to the ring)
+	for j in range(1, tail.size()):
+		acc += (tail[j - 1] - c).angle_to(tail[j] - c)
+		var r := tail[j].distance_to(c)
+		if j > skip and (r < _nova_deep_near * half or r > _nova_deep_far * half):
+			return false
+	var sweep := absf(rad_to_deg(acc))
+	return sweep >= _nova_sweep and sweep <= NOVA_MAX_SWEEP and _encloses(tail, glyph)
 
 
 ## The ticks among the hypotheses (docs/DESIGN.md "סמלי הסיום: סימן"):
@@ -920,6 +1108,129 @@ func _tick_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, t
 	for hi in range(hyps.size() - 1, -1, -1):
 		if dead.has(hi):
 			hyps.remove_at(hi)
+	if corners.is_empty() and _has_power("mark"):
+		var deep := _deep_tick(pts, cum, total, syms, opts, strict)
+		if not deep.is_empty():
+			# the flicks and hooks read at the tick's corner are its own rise
+			hyps.assign(hyps.filter(func(o: Dictionary) -> bool: return absf(cum[int(o["cut"])] - cum[int(deep["apex"])]) > 0.04 * total))
+			hyps.append(deep)
+
+
+## A tick whose dip runs on from the glyph's last line, with nothing of its own to mark where it starts, or {}. As with
+## _deep_hook, the line decides: the glyph is read down to the tick's corner and at ending.mark_deep_fracs before it, and
+## the tick stands when the glyph reads ending.mark_deep_gain better without the dip (the mean of its two best cuts).
+func _deep_tick(pts: PackedVector2Array, cum: PackedFloat32Array, total: float, syms: Array, opts: Dictionary, strict: float) -> Dictionary:
+	var n := pts.size()
+	var apex := n - 1
+	for k in range(n - 1, 0, -1):
+		if cum[k] < 0.5 * total:
+			break
+		if pts[k].y > pts[apex].y:
+			apex = k
+	if apex >= n - 3 or apex < 8:
+		return {}
+	var gdiag := _bbox(pts.slice(0, apex + 1)).size.length()
+	var rise := pts[n - 1] - pts[apex]
+	var up := rad_to_deg(atan2(-rise.y, absf(rise.x)))
+	if rise.length() < _tail_min * gdiag or rise.length() > _mark_deep_rise * gdiag or up < _mark_rise_min or up > _mark_rise_max:
+		return {}
+	var dip := pts[apex] - pts[_index_at(cum, cum[apex] - _mark_dip_min * 1.5 * gdiag)]
+	var turn := rad_to_deg(absf(dip.angle_to(rise)))
+	if turn < _mark_turn_min or turn > _mark_turn_max or rad_to_deg(absf(dip.angle_to(Vector2.DOWN))) > _mark_dip_cone:
+		return {}
+	var whole := float(_search(pts.slice(0, apex + 1), syms, opts, strict)["score"])
+	var first := -INF
+	var second := -INF
+	var cut := 0
+	for u: float in _mark_deep:
+		var at := _index_at(cum, cum[apex] - u * gdiag)
+		if at < 4:
+			return {}
+		var sc := float(_search(pts.slice(0, at + 1), syms, opts, strict)["score"])
+		if sc > first:
+			second = first
+			first = sc
+			cut = at
+		else:
+			second = maxf(second, sc)
+	if first < _mixture_floor or 0.5 * (first + second) < whole + _mark_deep_gain:
+		return {}
+	return {"kind": "tick_on", "cut": cut, "ending": "mark", "p": 1.0, "cue": 1.0, "charge": 0.0, "dir": rise.normalized(),
+		"gpts": pts.slice(0, cut + 1), "closes": false, "xloops": 0, "apex": apex, "stop_cue": false, "tail_need": INF}
+
+
+## A hook (imbue) and the stab down from its tip are the same line read two ways: the way out is the hook's own, or it is
+## the glyph's last line. Where the glyph reads clearly better without that way out (ending.hook_clear_margin), the stab
+## goes; else both stay and the scores decide.
+func _hook_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, total: float, syms: Array, opts: Dictionary, strict: float) -> void:
+	var gone: Array = []
+	var deep := _deep_hook(hyps, pts, cum, syms, opts, strict)
+	if not deep.is_empty():
+		var tip := int(deep["apex"])
+		for hy: Dictionary in hyps:
+			if hy != deep and (hy["ending"] == "imbue" or hy["ending"] in FLICKS and absf(cum[int(hy["cut"])] - cum[tip]) <= 0.04 * total):
+				gone.append(hy)
+		for hy: Dictionary in gone:
+			hyps.erase(hy)
+		deep["closes"] = false
+		deep["cue"] = 1.0
+		return
+	for hy: Dictionary in hyps:
+		if hy["ending"] != "imbue" or hy["closes"]:
+			continue
+		var apex := int(hy["apex"])
+		var stabs := hyps.filter(func(o: Dictionary) -> bool: return o["ending"] in FLICKS and int(o["cut"]) > int(hy["cut"]) \
+				and absf(cum[int(o["cut"])] - cum[apex]) <= 0.04 * total)
+		if stabs.is_empty() and hy["kind"] != "hook_on":
+			continue
+		# (a pen that speeds up only at the tip drew the way out at the glyph's own pace: that line is the glyph's)
+		if hy["kind"] == "hook_on" and stabs.any(func(o: Dictionary) -> bool: return float(o["cue"]) >= _lead_cue):
+			gone.append(hy)
+			continue
+		var before := _search(hy["gpts"], syms, opts, strict)
+		var whole := _search(pts.slice(0, apex + 1), syms, opts, strict)
+		if before["label"] != "" and float(before["score"]) >= float(whole["score"]) + _hook_clear:
+			gone.append_array(stabs)
+		elif hy["kind"] == "hook_on":
+			gone.append(hy)   # (no corner parts it from the glyph's last line, and the glyph does not miss that line)
+	for hy: Dictionary in gone:
+		hyps.erase(hy)
+
+
+## The hook whose way out runs on from the glyph's last line, or {}. Cut a hook's own length before its tip, a glyph that
+## was whole there reads better the more of that line goes; one that needed the line falls apart. So the glyph is read at
+## the tip and at ending.hook_deep_fracs before it, and the hook stands when the mean gain is ending.hook_deep_gain.
+func _deep_hook(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, syms: Array, opts: Dictionary, strict: float) -> Dictionary:
+	var hooks := hyps.filter(func(o: Dictionary) -> bool: return o["ending"] == "imbue" and o["kind"] == "hook_on")
+	if hooks.is_empty():
+		return {}
+	var apex := int((hooks[0] as Dictionary)["apex"])
+	var gdiag := _bbox(pts.slice(0, apex + 1)).size.length()
+	var whole := float(_search(pts.slice(0, apex + 1), syms, opts, strict)["score"])
+	var gain := 0.0
+	var top := 0.0
+	for k: float in _hook_deep:
+		var at := _index_at(cum, cum[apex] - k * gdiag)
+		if at < 4:
+			return {}
+		var sc := float(_search(pts.slice(0, at + 1), syms, opts, strict)["score"])
+		gain += (sc - whole) / float(_hook_deep.size())
+		top = maxf(top, sc)
+	if gain < _hook_deep_gain or top < _mixture_floor:
+		return {}
+	var best := {}
+	var best_sc := -INF
+	for hy: Dictionary in hooks:
+		var sc := float(_search(hy["gpts"], syms, opts, strict)["score"])
+		if sc > best_sc:
+			best_sc = sc
+			best = hy
+	return best
+
+
+## Whether `ending` has power where this stroke was drawn (opts.forms).
+func _has_power(ending: String) -> bool:
+	return _forms.is_empty() or ending in _forms
 
 
 ## The angle between a tail's first-half and second-half chords (signed, degrees): a flick is straight (drawn flicks
@@ -1003,7 +1314,7 @@ func _finish_final(best: Dictionary, f: StrokeFeatures, k0: int, k1: int, inner_
 		var P2 := f.path(k0, k1)
 		tail_pts = (P2["pts"] as PackedVector2Array).slice(int(best["cut"]))
 	return {"glyph": g, "glyph_pts": gpts, "tail_pts": tail_pts, "ending": best["ending"], "ending_conf": clampf(float(best["p"]), 0.0, 1.0),
-		"dir": best["dir"], "charge": best["charge"]}
+		"dir": best["dir"], "charge": best["charge"], "other": best.get("other", ""), "margin": best.get("margin", 1.0)}
 
 
 ## Does the tail close the glyph? The glyph ends away from its start and the tail, past its first fifth, comes back
@@ -1169,7 +1480,7 @@ func _classify_tail(tail: PackedVector2Array, glyph: PackedVector2Array, gbox: R
 			return teth
 	var straight := chord.length() / arc
 	# hook: out along the first direction, then back (imbue)
-	var min_out := 0.08 * gdiag
+	var min_out := _imbue_out * gdiag
 	var d0 := (tail[mini(tail.size() - 1, maxi(2, tail.size() / 5))] - tail[0])
 	# After a long hold the speed window can include repeated still positions
 	# at the front of a fast hook. Only recover a missing initial direction.
@@ -1202,12 +1513,20 @@ func _classify_tail(tail: PackedVector2Array, glyph: PackedVector2Array, gbox: R
 			if small and legs_straight and turn >= _imbue_turn and b_vec.length() >= _tail_min * gdiag * 0.8 and a_vec.length() >= min_out:
 				var to_caster := caster - tail[apex]
 				var aim := rad_to_deg(absf(b_vec.angle_to(to_caster)))
-				if aim <= _imbue_aim:
-					return {"ending": "imbue", "straight": 1.0, "len": clampf(b_vec.length() / (0.5 * gdiag), 0.0, 1.0), "dir": b_vec.normalized()}
+				# (where an imbue has no power, only a hook with a long way back is one)
+				if aim <= _imbue_aim and (_has_power("imbue") or b_vec.length() >= _core_hook * gdiag):
+					return {"ending": "imbue", "apex": apex, "straight": 1.0, "len": clampf(b_vec.length() / (0.5 * gdiag), 0.0, 1.0), "dir": b_vec.normalized()}
 	# the tick (mark): after the hook, before the straight flicks
 	var mk := _mark_of(tail, glyph, gdiag, cue, after_stop)
 	if not mk.is_empty():
 		return mk
+	# a fast flick springs back a little at its end: the straight tests read it without that
+	var spring := _recoil_at(tail)
+	if spring > 0:
+		tail = tail.slice(0, spring + 1)
+		chord = tail[tail.size() - 1] - tail[0]
+		arc = GlyphShapes.length(tail)
+		straight = chord.length() / maxf(arc, 1e-6)
 	if straight < _straight or _bow_of(tail) > _bow:
 		return {}
 	# a flick is one straight stroke: a corner inside it means the tail still holds the glyph's own last line (an
@@ -1225,9 +1544,9 @@ func _classify_tail(tail: PackedVector2Array, glyph: PackedVector2Array, gbox: R
 			ending = "wall"
 		elif length < _tail_min * gdiag:
 			return {}
-	elif absf(ang + 90.0) <= _cone:
+	elif absf(ang + 90.0) <= (_cone if _has_power("rune") else _core):
 		ending = "rune"
-	elif absf(ang - 90.0) <= _cone:
+	elif absf(ang - 90.0) <= (_cone if _has_power("raise") else _core):
 		ending = "raise"
 	if length < _tail_min * gdiag:
 		return {}
@@ -1236,6 +1555,53 @@ func _classify_tail(tail: PackedVector2Array, glyph: PackedVector2Array, gbox: R
 
 
 # --- the designed endings (mark, tether, orbit) ------------------------------------------------------------------
+
+## The gain in score a straight flick needs over the whole part read as one glyph (_final_part: conf0), before the
+## whole's own score is weighed in. A flick is told from a glyph's own last line by how far it leaves the glyph
+## (ending.strong_exit), how much faster it is drawn (strong_speed) and how long it is against the glyph (strong_len):
+## each lowers the bar. INF: not a straight flick.
+func _flick_need(ending: String, tail: PackedVector2Array, gbox: Rect2, speed_cue: float) -> float:
+	if ending not in FLICKS:
+		return INF
+	var gdiag := maxf(gbox.size.length(), 1.0)
+	var out := 0.0
+	for p in tail:
+		out = maxf(out, maxf(maxf(gbox.position.x - p.x, p.x - gbox.end.x), maxf(gbox.position.y - p.y, p.y - gbox.end.y)))
+	var length := tail[0].distance_to(tail[tail.size() - 1])
+	return float(_strong["base"]) - float(_strong["exit"]) * minf(out / gdiag, 0.3) - float(_strong["speed"]) * speed_cue \
+		- float(_strong["len"]) * minf(length / gdiag, 0.8)
+
+
+## Where a flick's recoil starts: the point after which a short last stretch turns away from the line that led into it
+## (-1: none). It is at most ending.recoil_max_frac of the straight line before it and ending.recoil_max_h of the screen height,
+## and it turns by ending.recoil_min_turn_deg or more. An imbue's way back is longer than that.
+func _recoil_at(pts: PackedVector2Array) -> int:
+	var n := pts.size()
+	var end := pts[n - 1]
+	var most := _recoil_max_h * READ_H
+	var back := 0.0
+	var found := -1
+	for k in range(n - 2, 1, -1):
+		back += pts[k].distance_to(pts[k + 1])
+		if back > most:
+			break
+		var out := end - pts[k]
+		# the way in: the stretch before k, long enough for the spring to be small beside it
+		var need := back / _recoil_max
+		var j := k
+		var way := 0.0
+		while j > 0 and way < need:
+			way += pts[j].distance_to(pts[j - 1])
+			j -= 1
+		if way < need * 0.98:
+			break
+		var into := pts[k] - pts[j]
+		if into.length() < way * 0.9 or out.length() < 1e-6:
+			continue
+		if absf(rad_to_deg(into.angle_to(out))) >= _recoil_turn:
+			found = k
+	return found
+
 
 ## Does a drawn glyph end going down (screen y down)? Its last ending.down_end_frac of length runs more than
 ## ending.down_end_deg below the horizontal. Decided from the stroke as drawn, never from a list of symbols, so a reversed
@@ -1505,6 +1871,8 @@ func _mark_of(tail: PackedVector2Array, glyph: PackedVector2Array, gdiag: float,
 		return _why_not("mark", "if _bbox(tail).size.length() > _mark_size * gdiag:")
 	if lb < _tail_min * gdiag or la < _mark_dip_min * gdiag or la > _mark_dip_max * gdiag:
 		return _why_not("mark", "lengths la=%.2f lb=%.2f (x g)" % [la / gdiag, lb / gdiag])
+	if not _has_power("mark") and lb < _core_tick * la:
+		return _why_not("mark", "no power here, and not plainly a tick")
 	if la < _mark_dip_ratio * lb or la > _mark_dip_max_ratio * lb:
 		return _why_not("mark", "ratio la/lb=%.2f" % (la / lb))
 	var ra := rad_to_deg(atan2(-b.y, b.x))
@@ -1529,8 +1897,12 @@ func _mark_of(tail: PackedVector2Array, glyph: PackedVector2Array, gdiag: float,
 		ok = _turn_into(glyph, a, gdiag) >= _mark_kink or _speed_ratio(cue, 0, n - 1) >= _jump
 	if not ok:
 		return _why_not("mark", "no cue (down end %s, kink %.0f, speed %.2f)" % [ends_going_down(glyph), _turn_into(glyph, a, gdiag), _speed_ratio(cue, 0, n - 1)])
-	return {"ending": "mark", "straight": 1.0, "len": clampf(lb / (0.5 * gdiag), 0.0, 1.0), "dir": b.normalized(), "apex": apex,
+	var out := {"ending": "mark", "straight": 1.0, "len": clampf(lb / (0.5 * gdiag), 0.0, 1.0), "dir": b.normalized(), "apex": apex,
 		"cue_loop": bool(cue.get("loop", false)), "kink": _turn_into(glyph, a, gdiag)}
+	# a plain tick marks its own cut, as a closing loop does: a sharp corner and a rise longer than the dip
+	if tn >= _tick_clear_turn and lb >= _tick_clear_ratio * la:
+		out["cue_floor"] = _lead_cue
+	return out
 
 
 ## Debug only: note why a tail is not a designed ending (last_debug["why"]), and return {}.
@@ -1817,6 +2189,8 @@ func _nova_cut(pts: PackedVector2Array, cum: PackedFloat32Array, total: float) -
 	var n := pts.size()
 	if n < 12:
 		return []
+	# the ring's centre: the glyph's own (its first two fifths), or, where those are not the glyph alone (a short glyph in
+	# a long ring) or the ring is off its centre, the ring's (_ring_centre)
 	var i40 := _index_at(cum, total * 0.4)
 	var c := Vector2.ZERO
 	for k in i40 + 1:
@@ -1825,6 +2199,41 @@ func _nova_cut(pts: PackedVector2Array, cum: PackedFloat32Array, total: float) -
 	var r := 0.0
 	for k in i40 + 1:
 		r = maxf(r, pts[k].distance_to(c))
+	var out := _loop_about(pts, c, 0.75 * r)
+	if out.is_empty():
+		var ring := _ring_centre(pts)
+		if ring.z > 0.0:
+			out = _loop_about(pts, Vector2(ring.x, ring.y), 0.75 * ring.z).filter(
+					func(k: int) -> bool: return not _curls_on(pts, k))
+	return out
+
+
+## The ring that ends the stroke, if it holds everything drawn before it: x, y its centre and z its smaller radius (0: none).
+## It holds the whole stroke's box, so it starts from there and closes in on the pen's own last turn.
+func _ring_centre(pts: PackedVector2Array) -> Vector3:
+	var n := pts.size()
+	var box := _bbox(pts)
+	for step in 2:
+		var c := box.get_center()
+		var acc := 0.0
+		var k := n - 1
+		while k > 0 and absf(acc) < TAU:
+			var a := pts[k] - c
+			var b := pts[k - 1] - c
+			if minf(a.length(), b.length()) < 0.25 * minf(box.size.x, box.size.y):
+				break
+			acc += b.angle_to(a)
+			k -= 1
+		if absf(rad_to_deg(acc)) < _nova_sweep:
+			return Vector3.ZERO
+		box = _bbox(pts.slice(k))
+	var mid := box.get_center()
+	return Vector3(mid.x, mid.y, 0.5 * minf(box.size.x, box.size.y))
+
+
+## The cuts where the loop that ends the stroke begins, seen from `c` (at least `near` away from it all the way round).
+func _loop_about(pts: PackedVector2Array, c: Vector2, near: float) -> Array:
+	var n := pts.size()
 	var acc := 0.0
 	var k2 := n - 1
 	var k_full := -1      # where the loop has swept a full turn back from the end
@@ -1832,7 +2241,7 @@ func _nova_cut(pts: PackedVector2Array, cum: PackedFloat32Array, total: float) -
 	while k2 > 0:
 		var a := pts[k2] - c
 		var b := pts[k2 - 1] - c
-		if b.length() < 0.75 * r or a.length() < 0.75 * r:
+		if b.length() < near or a.length() < near:
 			break
 		acc += b.angle_to(a)
 		k2 -= 1
@@ -1888,7 +2297,52 @@ func _nova_cut(pts: PackedVector2Array, cum: PackedFloat32Array, total: float) -
 	if k_more < k_full - 2 and k_more > n / 5:
 		out.append(k_more)
 		out.append((k_full + k_more) / 2)
+	for k in _ring_starts(pts, c, k_full):
+		if out.all(func(o: int) -> bool: return absi(o - k) > 1):
+			out.append(k)
 	return out
+
+
+## Where the pen left the glyph for the ring: a full turn back from the end is already on the ring, and the way out to it
+## is no part of the glyph. Its sharpest turn, and where it was nearest to the ring's centre, within a fifth of the stroke
+## before `k_full`.
+func _ring_starts(pts: PackedVector2Array, c: Vector2, k_full: int) -> Array:
+	var from := maxi(pts.size() / 5, k_full - pts.size() / 5)
+	var turn := 0.0
+	var k_turn := -1
+	var near := INF
+	var k_near := -1
+	for k in range(maxi(from, 3), k_full):
+		if pts[k].distance_to(c) < near:
+			near = pts[k].distance_to(c)
+			k_near = k
+		if k + 3 < pts.size():
+			var bend := absf((pts[k] - pts[k - 3]).angle_to(pts[k + 3] - pts[k]))
+			if bend > turn:
+				turn = bend
+				k_turn = k
+	return [k_turn, k_near].filter(func(k: int) -> bool: return k > 0 and not _curls_on(pts, k))
+
+
+## Whether the stroke curls on through `cut` the way it came: a spiral's next turn, not a ring drawn round something.
+## (nearly all the turning before the cut goes the way of the ring, a third of a turn of it at least, and no corner parts them)
+func _curls_on(pts: PackedVector2Array, cut: int) -> bool:
+	const STEP := 3
+	var signed := 0.0
+	var turned := 0.0
+	var ring := 0.0
+	var corner := 0.0
+	for k in range(STEP, pts.size() - STEP):
+		var bend := (pts[k] - pts[k - STEP]).angle_to(pts[k + STEP] - pts[k])
+		if absi(k - cut) <= STEP:
+			corner = bend if absf(bend) > absf(corner) else corner
+		elif k < cut:
+			signed += bend / float(STEP)
+			turned += absf(bend) / float(STEP)
+		else:
+			ring += bend
+	# (a spiral's middle is tight: its own curl can turn 90 degrees over these samples)
+	return corner * ring > 0.0 and absf(corner) < 0.55 * PI and absf(signed) >= 0.6 * PI and signed * ring > 0.0 and absf(signed) >= 0.7 * turned
 
 
 ## A loop around the glyph clears it: past its first fifth (the pen reaching out) it stays at least
@@ -2015,6 +2469,9 @@ func _quality(res: RecognitionResult, subj: RecognitionResult.Glyph, stroke: Str
 		res.quality = RecognitionResult.Quality.CRUMBLE
 	else:
 		res.quality = RecognitionResult.Quality.BACKFIRE
+	# a form that could as well be another comes out crumbled, and says so: never a confident different spell
+	if res.unclear & RecognitionResult.UNCLEAR_ENDING and res.quality in [RecognitionResult.Quality.CLEAN, RecognitionResult.Quality.MIXTURE]:
+		res.quality = RecognitionResult.Quality.CRUMBLE
 	# accuracy: the off hand is 30% less accurate (its error grows by casting.offhand_accuracy_penalty)
 	var off: bool = opts.get("off_hand", stroke.hand != stroke.dominant_hand)
 	var acc := conf

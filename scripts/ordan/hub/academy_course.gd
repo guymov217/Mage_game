@@ -251,6 +251,8 @@ func press(key: Key) -> bool:
 	if key == KEY_ESCAPE:
 		_changing=true
 		returned.emit.call_deferred()
+	elif key == KEY_H and trial.mystery and trial.mystery.has_method("ask"):
+		trial.mystery.ask()
 	elif key == KEY_T and trial.has_meta("chapter_duel"):
 		_changing=true
 		chapter_duel_requested.emit.call_deferred()

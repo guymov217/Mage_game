@@ -482,6 +482,7 @@ func _court() -> void:
 	# The Waystand, off the hall's axis (never in front of the doors).
 	var ws := kit.piece("hub_waystand", "stone", HubKit.at(-4.5, 6.5), 0.0, HubKit.cyl(0.18, 3.4), Vector3(0, 1.7, 0), Callable(), Vector3(NAN, 0, 0), 0.8)
 	spots.append(HubSpot.make(self,HubKit.at(-4.5,6.18,1.45),"use","Academy trials","","",0.65,course_requested.emit))
+	spots[-1].set_meta("waystand", true)
 	if visuals:
 		for k in 5:
 			_lamp(ws, Vector3(0, 2.3 + 0.22 * k, 0), Color(1.0, 0.72, 0.45), 0.35, 2.5)
@@ -775,6 +776,7 @@ func _lab() -> void:
 	door.kind = "use"
 	door.verb = "Enter the lab"
 	door.action = lab_requested.emit
+	door.set_meta("lab_door", true)
 	if visuals:
 		# The one cool-white lamp at the top (neutral, not a school's colour): the lab's sign from the court.
 		_lamp(self, HubKit.at(c.x, c.y, 23.2), Color(0.86, 0.9, 1.0), 2.5, 10.0)

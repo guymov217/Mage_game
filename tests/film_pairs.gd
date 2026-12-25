@@ -1,0 +1,337 @@
+extends "res://tests/pair_kit.gd"
+## Films of the unique pairs (main.gd -- --probe film_pairs; PAIR=wildfire). Not in the gate. The offline School Lab, the
+## player's own camera, every spell drawn, paid and fired, and a foe who keeps walking.
+const LANE_Z := 0.0                 # open floor beside whatever stands in the middle of an arena
+var GAP := 7.6 if OS.get_environment("GAP") == "" else float(OS.get_environment("GAP"))     # near enough to see a face
+var _side := 1.0
+var _drawing := false              # the rival stands and draws
+var _wide := false                  # the shot takes in what stands before him
+var close: Camera3D                 # the shot on the victim
+const SHOTS := {
+	"wildfire": {"arena": "library", "casts": [
+		[["Y", "M"], "bolt", "foe", 3.0], [["M", "Y"], "bolt", "wood", 2.7], [["Y", "M"], "wall", "ahead", 0.3], [["wave"], "bolt", "hedge", 5.0]]},
+	"rootline": {"arena": "greenhouse", "casts": [
+		[["Y"], "tether", "lead", 2.6],
+		[["Y"], "tether", "lead", 2.0, "close"], [["Y"], "tether", "lead", 0.8],
+		[["M", "Y"], "bolt", "cord", 2.8]]},
+	"lifeline": {"arena": "greenhouse", "ally": true, "wood": [Vector3(3.0, 0.0, -3.4)], "casts": [
+		[["heart", "C"], "bolt", "now", 3.0, "threat"],
+		[["heart", "C"], "imbue", "post", 2.4, "still"],
+		[["heart", "C"], "bolt", "now", 3.0, "threat", "close"]]},
+	"bonesetter": {"arena": "bell_market", "hurt": true, "casts": [
+		[["C", "heart"], "imbue", "ahead", 2.8, "self", "injury"],
+		[["C", "heart"], "bolt", "arm", 2.4, "close"],
+		[["C", "heart"], "bolt", "arm", 2.6]]},
+	"prism": {"arena": "bell_market", "casts": [
+		[["plus", "triangle"], "bolt", "now", 2.0],
+		[["plus", "triangle"], "bolt", "now", 2.2, "close"],
+		[["plus", "triangle"], "wall", "ahead", 1.6],
+		[["plus", "triangle"], "bolt", "gem", 1.8],
+		[["plus", "triangle"], "raise", "ahead", 3.0]]},
+	"snowblind": {"arena": "bell_market", "casts": [
+		[["triangle", "plus"], "wall", "ahead", 1.0],
+		[["triangle", "plus"], "bolt", "head", 2.6, "close", "wide"],
+		[["triangle", "plus"], "bolt", "head", 2.8]]},
+	"on_you": {"arena": "bell_market", "both": true, "casts": [     # (what a person sees on his own screen when the rival's pair hits him)
+		[["Y", "M"], "rival", "", 2.6], [["M", "Y"], "rival", "", 2.6], [["heart", "C"], "rival", "", 2.6], [["C", "heart"], "rival", "", 2.6],
+		[["plus", "triangle"], "rival", "", 2.6], [["triangle", "plus"], "rival", "", 2.6], [["horseshoe", "M"], "rival", "", 2.6],
+		[["three_arcs", "triangle"], "rival", "", 2.6]]},
+	"brand": {"arena": "bell_market", "casts": [
+		[["horseshoe", "M"], "bolt", "lead", 3.0, "close"],     # (first: the slug may set the flower bed alight, and the camera stands beside it)
+		[["horseshoe", "M"], "bolt", "lead", 2.8],
+		[["horseshoe", "M"], "wall", "ahead", 2.2],
+		[["horseshoe", "M"], "raise", "near", 3.6]]},
+	"splinter": {"arena": "bell_market", "casts": [
+		[["three_arcs", "triangle"], "bolt", "now", 2.4],
+		[["three_arcs", "triangle"], "bolt", "now", 2.2, "close"],
+		[["three_arcs", "triangle"], "wall", "ahead", 1.2],
+		[["three_arcs", "triangle"], "bolt", "now", 2.0],
+		[["three_arcs", "triangle"], "raise", "near", 3.6]]},
+	"wildfire_forms": {"arena": "library", "casts": [
+		[["Y", "M"], "rune", "near", 2.6], [["Y", "M"], "burst", "foe", 2.4], [["Y", "M"], "nova", "ahead", 2.4], [["Y", "M"], "beam", "foe", 2.8],
+		[["M", "Y"], "nova", "ahead", 2.2], [["M", "Y"], "wall", "ahead", 2.8], [["M", "Y"], "raise", "near", 3.0], [["Y", "M"], "raise", "near", 3.6]]},
+}
+var m: DuelMatch
+var clock := 0
+var pace := 1.0
+var stills := OS.get_environment("STILLS")     # a folder: only these moments are drawn (seconds after the release), as PNG
+var _due: Array = []
+var _since := -1.0
+var _frame := 0
+var _shot := 0
+
+
+func _ready() -> void:
+	t = self
+	process_priority = 1000
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	get_viewport().scaling_3d_scale = float(OS.get_environment("SCALE3D")) if OS.get_environment("SCALE3D") != "" else 0.6
+	get_viewport().disable_3d = true     # (the court is built and the bow made unseen: a film starts at the cast)
+	_run.call_deferred()
+
+
+func check(ok: bool, what: String) -> bool:
+	print("FILM ", "ok " if ok else "BAD ", what)
+	return ok
+
+
+## The kit draws one sample row a rendered frame. A film renders 30 of them a second, so this one keeps the physics clock.
+func draw(c: Courtyard, st: Stroke, h := R) -> void:
+	var ci := c.caster
+	ci.press(h)
+	var end_t := maxf(st.released_at, st.times[st.size() - 1])
+	var i := 1
+	var fr := 0
+	while fr / 120.0 < end_t or i < st.size():
+		fr += 1
+		while i < st.size() and st.times[i] <= fr / 120.0:
+			ci.look(st.points[i] - st.points[i - 1])
+			i += 1
+		await get_tree().physics_frame
+	ci.unpress(h)
+	await get_tree().physics_frame
+
+
+func _physics_process(_dt: float) -> void:
+	if not is_instance_valid(m) or m.phase != "fight" or m.court.wizards.size() < 2:
+		return
+	clock += 1
+	var foe := m.wizard(1)
+	if is_instance_valid(foe) and is_instance_valid(foe.f) and foe.f.alive:
+		# He paces across the lane and looks at whoever casts at him.
+		if _drawing:
+			m.inputs[1].move_axis = Vector2.ZERO
+			return
+		var z := foe.f.torso.global_position.z
+		if absf(z - LANE_Z) > 1.5:
+			pace = -signf(z - LANE_Z)
+		if pairs_of(m) != null and pairs_of(m).blinded(foe.f):
+			m.inputs[1].move_axis = Vector2(0.0, -0.4)     # he sees nobody, as a blinded bot does: he gropes ahead and no longer turns to him
+			return
+		m.inputs[1].move_axis = Vector2(-pace * 0.85, 0.0)
+		aim_at(m, m.wizard(0).f.torso.global_position, 1)
+
+
+func _process(dt: float) -> void:
+	_frame += 1
+	if _frame % 20 == 0:
+		print("FILM f ", _frame, " ms ", Time.get_ticks_msec(), " drawn ", Engine.get_frames_drawn())
+	if get_tree().paused:
+		var desk := get_tree().root.find_child("SchoolPicker", true, false)
+		if desk != null:
+			desk.close()
+	if _since < 0.0 or stills == "":
+		return
+	_since += dt
+	if not _due.is_empty() and _since >= float(_due[0]):
+		var at := float(_due.pop_front())
+		get_viewport().disable_3d = false
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/%s_%02d_%03d.png" % [stills, OS.get_environment("PAIR") + OS.get_environment("CAST"), _shot, roundi(at * 100.0)])
+		get_viewport().disable_3d = true
+
+
+func _run() -> void:
+	var id := OS.get_environment("PAIR")
+	if OS.get_environment("HAND") != "":
+		first_hand = int(OS.get_environment("HAND"))
+	var shot: Dictionary = SHOTS[id]
+	var casts: Array = shot.casts
+	if OS.get_environment("CAST") != "":
+		casts = Array(OS.get_environment("CAST").split(",")).map(func(i): return shot.casts[int(i)])
+	m = await lab_match(casts[0][0], {"headless": false, "arena": String(shot.get("arena", "courtyard")) if OS.get_environment("ARENA") == "" else OS.get_environment("ARENA"), "pairs_both_seats": shot.get("both", false), "round_s": 300.0, "final_test_at_s": 290.0})
+	m.inputs[0].frame_clock = true
+	for at: Vector3 in shot.get("wood", []):
+		m.court.add_wood_screen(at, 0.5)
+	if shot.get("hurt", false):
+		var arm: VoxelPart = m.wizard(0).f.by_name["forearmL"]
+		arm.fracture = 1
+		m.wizard(0).f._fracture(arm, Vector3.ZERO, 40.0, {}, 2, Vector3(0, 0, 1))     # (the game's own broken bone, with its kink)
+		print("FILM arm ", arm.fracture, " ", arm.fractured)
+	if shot.get("ally", false):
+		# The lab seats two. The referee's own mark of a side makes the second one a friend.
+		m.wizard(1).f.set_meta(&"duel_side", 0)
+		m.wizard(1).f.set_meta(&"duel_players", 4)
+	for i in 2:
+		m.wizard(i).f.teleport(Vector3((i - 0.5) * GAP, 0.0, LANE_Z + (0.0 if i == 0 else 0.9)), true)
+	close = Camera3D.new()
+	close.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	close.fov = 42.0
+	add_child(close)
+	await Kit.steps(self, 40)
+	print("FILM from frame ", _frame)
+	if stills == "":
+		get_viewport().disable_3d = false
+	for row: Array in casts:
+		if close.current:
+			# Behind the cut he is back at his distance.
+			if m.wizard(1).f.alive and m.wizard(1).f.torso.global_position.distance_to(m.wizard(0).f.torso.global_position) < GAP - 1.5:
+				m.wizard(1).f.teleport(Vector3(m.wizard(0).f.torso.global_position.x + GAP, 0.0, LANE_Z + 0.9), true)
+			close.current = false
+			m.court.caster.cam.current = true
+		m.casters[0].pool.mana = Tuning.f("mana.max")
+		var foe := m.wizard(1).f
+		if row[1] == "rival":
+			# He stands still to draw, and the player only looks at him: the picture is the player's own.
+			aim_at(m, foe.torso.global_position)
+			_drawing = true
+			var his: Variant = await rival_casts(m, row[0])
+			_drawing = false
+			check(his != null, "%s by the rival" % [row[0]])
+			_since = 0.0
+			_shot += 1
+			_due = Array(OS.get_environment("AT").split_floats(",")) if stills != "" else []
+			await Kit.steps(self, roundi(float(row[3]) * HZ))
+			continue
+		await _choose(row[0])
+		var before: Variant = pairs_of(m).last if pairs_of(m) != null else null
+		aim_at(m, _spot(String(row[2]), foe) if row[2] == "post" else foe.torso.global_position)
+		if "injury" in row:
+			# The broken arm first, alone in the picture.
+			_close_up(m.wizard(0).f, true)
+			await Kit.steps(self, roundi(0.7 * HZ))
+			close.current = false
+			m.court.caster.cam.current = true
+		await draw(m.court, pair_stroke(m, row[0], row[1]), m.court.caster.wand_hand())
+		var out: bool = row[1] == "imbue" and pairs_of(m) != null and pairs_of(m).last != before and pairs_of(m).last.spec.form == "imbue"     # (a Mantle needs no aim)
+		if not check(out or m.court.caster.charged(), "%s %s drawn" % [row[0], row[1]]):
+			var r: RecognitionResult = m.casters[0].ctx.last_result
+			print("FILM read ", r.ending if r != null else "", " ", r.quality if r != null else -1)
+			continue
+		if not out:
+			await Kit.steps(self, 24)
+			await _clear_shot(String(row[2]), foe)
+			aim_at(m, _spot(String(row[2]), foe))
+		if "threat" in row:
+			_threat(foe)
+			await Kit.steps(self, 40)
+			aim_at(m, _spot(String(row[2]), foe))
+		if out:
+			pass
+		elif row[1] == "beam":
+			m.court.caster.press(m.court.caster.wand_hand())
+			await get_tree().physics_frame
+		else:
+			await tap(m.court, m.court.caster.wand_hand())
+		_since = 0.0
+		_shot += 1
+		var star: Fighter = m.wizard(0).f if "self" in row else foe
+		_wide = "wide" in row
+		if "close" in row or "self" in row:
+			_close_up(star, true)
+		_due = Array(OS.get_environment("AT").split_floats(",")) if stills != "" else []
+		var n := roundi(float(row[3]) * HZ)
+		for i in n:
+			if "bolt_away" in row and i in range(130, 150):
+				# He bolts for the wall.
+				for p: VoxelPart in foe.parts:
+					if is_instance_valid(p) and not p.freeze:
+						p.linear_velocity.x = maxf(p.linear_velocity.x, 6.0)
+			if row[1] == "beam" and i < 200:
+				aim_at(m, foe.torso.global_position)
+			elif row[1] == "beam" and i == 200:
+				m.court.caster.unpress(m.court.caster.wand_hand())
+			elif row[1] != "beam" and i >= 8 and i < 44 and not ("still" in row):
+				# He looks a little past his man, so that his own hat does not hide what he has done.
+				m.court.caster.cam.yaw += deg_to_rad(7.0) / 36.0
+			if close.current:
+				_close_up(star, false)
+			await get_tree().physics_frame
+		var c: Variant = null
+		for x: Variant in pairs_of(m).casts if pairs_of(m) != null else []:
+			if is_instance_valid(x):
+				c = x
+				var g: Variant = x.get("roots")
+				print("FILM told ", x.name, " ", x.spec.form, " ", x.told.keys(), " ", x.told.get("gripped", x.told.get("lodged", "")), " nodes ", g.pos.size() if g != null else 0, " char ", Array(g.state).filter(func(q): return q >= 2).size() if g != null else 0)
+	get_tree().quit()
+
+
+## A great ball of fire comes down on the spot where the ally stands.
+func _threat(ally: Fighter) -> void:
+	var at := Vector3(ally.torso.global_position.x, 0.1, ally.torso.global_position.z)
+	SpellPhysics.bolt({"school": "fire", "from": at + Vector3(1.6, 6.4, -2.6), "to": at, "size": 2, "charge": 1.0, "cast": 9300 + _shot, "speed": 5.2})
+
+
+## The lab reads the two chosen symbols. The film changes books between spells the way the desk does.
+func _close_up(foe: Fighter, cut: bool) -> void:
+	if not is_instance_valid(foe.torso):
+		return
+	var at := foe.torso.global_position
+	var other: Fighter = m.wizard(0).f if foe != m.wizard(0).f else m.wizard(1).f
+	var to := (other.torso.global_position - at).slide(UP).normalized()
+	var own := foe == m.wizard(0).f
+	if cut and own:
+		_side = -1.0     # (his hurt arm is the left)
+	elif cut:
+		_side = 1.0
+		for x: float in [1.0, -1.0]:
+			var q := PhysicsRayQueryParameters3D.create(at, at + to * 1.3 + to.cross(UP) * 3.3 * x + UP * 0.3, VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE)
+			if m.court.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+				_side = x
+				break
+	var from := at + to * (1.9 if own else (0.7 if _wide else 1.3)) + to.cross(UP) * (1.6 if own else (4.4 if _wide else 3.3)) * _side + UP * 0.55     # (beside the flight, not in it)
+	close.global_position = from if cut else close.global_position.lerp(from, 0.02)
+	close.look_at(at + UP * 0.02 + to * (1.0 if _wide else 0.0))
+	close.current = true
+
+
+func _choose(symbols: Array) -> void:
+	var desk: Variant = m.court.get_node_or_null("SchoolPicker")
+	if desk == null or desk._choices == symbols:
+		return
+	desk._choices = symbols.duplicate()
+	desk._apply()
+	await Kit.steps(self, 4)
+
+
+## A player does not shoot into a table. He waits a moment for the man to walk out from behind it.
+func _clear_shot(where: String, foe: Fighter) -> void:
+	if where not in ["head", "now", "lead", "arm"]:
+		return
+	for i in 110:
+		var from: Vector3 = m.wizard(0).tip()
+		var q := PhysicsRayQueryParameters3D.create(from, _spot(where, foe), VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE)
+		q.hit_from_inside = true
+		var side := from.direction_to(_spot(where, foe)).cross(UP) * (0.3 if not SpellHits.teammate(0, foe) else 0.65)     # (a friend must fit through, not only the shot)
+		var open := true
+		for k in [-1.0, 1.0]:
+			for y in [-0.25, 0.1]:
+				q.from = from + side * k
+				q.to = _spot(where, foe) + side * k + UP * y
+				open = open and m.court.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+		if open:
+			return
+		aim_at(m, _spot(where, foe))
+		await Kit.steps(self, 1)
+
+
+func _spot(where: String, foe: Fighter) -> Vector3:
+	var a := m.wizard(0).f.torso.global_position
+	var at := foe.torso.global_position
+	match where:
+		"foe":
+			# A player leads a walking man.
+			return at + (foe.torso.linear_velocity.slide(UP) * 1.1).limit_length(2.0)
+		"gem": return Vector3(lerpf(a.x, at.x, 0.72), 1.05, at.z)
+		"head": return at + UP * 0.25 + (foe.torso.linear_velocity.slide(UP) * 0.38).limit_length(0.8)
+		"lead": return at + UP * 0.12 + (foe.torso.linear_velocity.slide(UP) * 0.42).limit_length(0.9)
+		"arm":   # (the arm without the wand)
+			return (foe.by_name["forearmL"] as VoxelPart).global_position + (foe.torso.linear_velocity.slide(UP) * 0.42).limit_length(0.9)
+		"now": return at    # (light needs no lead)
+		"wood": return Vector3(3.3, 0.7, -1.7)   # (the reading table)
+		"table": return Vector3(-2.2, 0.0, -2.6)
+		"hedge":
+			for x: Variant in pairs_of(m).casts:
+				if is_instance_valid(x) and x.spec.form == "wall":
+					return x.posts[x.posts.size() / 2].foot + UP * 1.5
+			return at
+		"cord":
+			var c: Variant = null
+			for x in pairs_of(m).casts:
+				if is_instance_valid(x) and x.spec.form == "tether" and x.base != null:
+					c = x
+			return c.base.at() if c != null else at
+		"post": return Vector3(3.0, 1.0, -3.4)
+		"near": return Vector3(at.x - 1.0, 0.0, at.z)
+		"ahead": return Vector3(lerpf(a.x, at.x, 0.72), 0.0, at.z)
+	return at

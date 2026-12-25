@@ -4,29 +4,26 @@ extends Node3D
 const Paper := preload("res://scripts/ordan/hub/paper_flight.gd")
 const Chimes := preload("res://scripts/ordan/hub/clapper_class.gd")
 const Steam := preload("res://scripts/ordan/hub/steam_timetable.gd")
+const Person := preload("res://scripts/ordan/hub/academy_person.gd")
 const Orchids := preload("res://scripts/ordan/maps/moon_orchids.gd")
 const A := Vector3.UP
 const BRASS := Color("cd8946")
 const GOLD := Color("ffe593")
 const BLUE := Color("77efff")
 const ROBES := ["478ab5", "aa363c", "754baf", "0e867e", "ba6731", "aa4779"]
-const SKIN := ["e59d72", "a86347", "f2bc86", "804630"]
 const PALE := Color("fffae7")
+const PAGE := Color("efe3c4")
+const INK := Color("4b3a3a")
+const LEATHERS := ["6b3a2e", "2f4a57", "4d3a63", "3c5440", "7a5a2e"]
+const LOOK_M := 6.5                 # a person this near looks at whoever comes by
 const GLOW := """
 shader_type spatial;
 render_mode specular_disabled;
 varying vec4 paint;
 varying vec3 local;
-instance uniform float step_phase;
 void vertex() {
 	paint = INSTANCE_CUSTOM;
 	local = VERTEX * vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
-	if (paint.a > 8.0) {
-		float s = sign(paint.a - 10.0);
-		VERTEX.z += step_phase * s * 0.78;
-		VERTEX.y += max(0., step_phase * s) * 0.45;
-		paint.a = 0.07;
-	}
 }
 void fragment() {
 	vec3 cell = floor(local*22.0);
@@ -38,14 +35,22 @@ void fragment() {
 	EMISSION = paint.rgb * paint.a * (.66 + grain*.25);
 }
 """
+## The crowns of the court's trees dissolve (view metres) where they would come between the camera and the player.
+const CROWN_FADE := Vector2(3.4, 5.0)
+const FADE := """
+	float mist = smoothstep(%.2f, %.2f, length(VERTEX));
+	if (mist <= fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))))) discard;
+"""
 var _cube: BoxMesh
 var _items := []
+var _rector: Person = null
 var _people := []
 var _books := []
 var _beds: Array[Orchids] = []
 var _couriers: Array = []
 var _story_stage := 0
 var _steam := Steam.new()
+var someone_speaks := false         # a line is up over somebody's head (academy_guide.gd): captions wait
 var _air_mastered := false
 var _paper_still := false
 var _sky_club := {}
@@ -105,6 +110,12 @@ func assignment(i: int) -> void:
 	if i >= 0:
 		_success[i] = -1.0
 		_last_sample[i] = -1.0
+
+
+## A pupil waves the player over (academy_guide.gd).
+func beckon(i: int) -> void:
+	if i >= 0 and i < _wave_ends.size() and _wave_ends[i] < _time:
+		_wave_ends[i] = _time + 1.42
 
 
 func celebrate(i: int) -> void:
@@ -264,8 +275,6 @@ func _court() -> void:
 	for side in [-1,1]:
 		for y in [0.8,5.3,11.8,16.8]:
 			_garden(HubKit.at(side*10.35,y),1.45,int(y)+side+1)
-		for y in [4.9,16.7]:
-			_tree(HubKit.at(side*9.85 if side<0 and y<6 else side*9.0,y),5.4,int(y)+side)
 		_swag(HubKit.at(side*7.4,19,5.5),HubKit.at(side*2.5,25,6),1.65,false)
 		for y in [4.6,11.0,16.0]:
 			HubKit.lamp(self,HubKit.at(side*5.9,y,2.6),Color("ffd388") if y!=11 else Color("99ddff"),2.6,6.4)
@@ -274,6 +283,15 @@ func _court() -> void:
 	for x in [12.0,19.8,23.6,28.0]:
 		_garden(HubKit.at(x,-3.92),0.76,int(x))
 	_batch("arrival_festival")
+	# The near right one stands back from the way to the lab's door, the near left one from the library's.
+	for p: Vector3 in [Vector3(-9.85,4.9,3),Vector3(-9.0,16.7,15),Vector3(9.7,3.1,5),Vector3(9.0,16.7,17)]:
+		_tree(HubKit.at(p.x,p.y),5.4,int(p.z))
+	var crowns := _batch("court_trees")
+	var sh := Shader.new()
+	sh.code = GLOW.replace("void fragment() {", "void fragment() {" + FADE % [CROWN_FADE.x, CROWN_FADE.y])
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	crowns.material_override = mat
 
 
 func _gardens() -> void:
@@ -341,70 +359,45 @@ func _hall() -> void:
 		_rings.append(_batch("orrery",center,true))
 
 
-func _scholar(from: Vector3, to: Vector3, id: int, angle := 0.0) -> void:
-	var pair := _scholar_pair(from,to,id,angle,_people.size())
+## Who stands at place `i` of `group` (data/academy_people.json "seats"): [person, their colours].
+func _who(group: String, i: int) -> Array:
+	var seats: Array = Person.data().seats[group]
+	var seat := String(seats[i % seats.size()]).split("@")
+	return [seat[0], Person.data().school_colors[seat[1]] if seat.size() > 1 else {}]
+
+
+func _scholar(from: Vector3, to: Vector3, who: Array, angle := 0.0) -> void:
+	var pair := _scholar_pair(from, to, who, angle, _people.size())
 	_people.append(pair[0])
 	_books.append(pair[1])
 
 
-## Visiting readers use the same robes, arm pivot and book without
+## One of the academy's people and their book: [[person, from, to, yaw], book]. Visiting readers use it too, without
 ## taking a seat or a numbered turn in the classroom timetable.
-func _scholar_pair(from: Vector3, to: Vector3, id: int, angle: float, idx: int) -> Array:
-	var robe := Color(ROBES[id%6])
-	var face := Color(SKIN[id%4])
-	var hat := robe.darkened(0.34)
-	var ink := Color("241931")
-	var hair := Color(["583025","ecdbb7","371e23","c67638"][id%4])
-	for i in 5:
-		var w := 0.63-0.065*i
-		_box(A*(0.23+0.18*i),Vector3(w,0.21,w*0.74),robe.lightened(0.04*i),0.30)
-		_box(Vector3(0,0.23+0.18*i,w*0.37),Vector3(0.07,0.19,0.04),BRASS,0.65)
-	_box(A*0.16,Vector3(0.65,0.063,0.49),BRASS,0.36)
-	_box(A*0.82,Vector3(0.44,0.095,0.34),hat)
-	_box(A*1.06,Vector3(0.49,0.28,0.36),robe,0.34)
-	_box(A*1.23,Vector3(0.41,0.12,0.42),BRASS,0.45)
-	_box(A*1.45,Vector3(0.37,0.37,0.36),face,0.37)
-	_box(Vector3(0,1.45,-0.11),Vector3(0.45,0.52,0.23),hair)
-	var arm_start := -1
-	for s in [-1,1]:
-		_box(Vector3(0.087*s,1.46,0.19),Vector3(0.052,0.059,0.035),ink)
-		_box(Vector3(0.2*s,1.48,0.04),Vector3(0.065,0.26,0.19),hair)
-		if s == 1:
-			arm_start = _items.size()
-		_bar(Vector3(0.23*s,1.14,0),Vector3(0.32*s,0.94,0.27),0.18,robe,0.28)
-		_box(Vector3(0.30*s,0.96,0.32),Vector3.ONE*0.134,face,0.36)
-		_box(Vector3(0.135*s,0.065,0.04),Vector3(0.15,0.13,0.24),ink,10.0+s)
-	_box(A*1.62,Vector3(0.78,0.072,0.76),hat,0.4)
-	for j in 5:
-		var w := 0.55-0.1*j
-		_box(Vector3(j*j*0.012,1.7+j*0.12,0),Vector3(w,0.14,w),BRASS if j==0 else robe,0.34)
-	_box(Vector3(0.25,2.19,0),Vector3.ONE*0.07,GOLD,1.4)
-	_box(Vector3(0,0.83,0.193),Vector3(0.10,0.083,0.045),GOLD,0.83)
-	for j in 3:
-		_box(Vector3(0,0.94+0.08*j,0.194),Vector3.ONE*0.037,GOLD,0.8)
-	_bar(Vector3(-0.17,1.27,0.176),Vector3(0,1.12,0.216),0.052,hat)
-	_bar(Vector3(0.17,1.27,0.176),Vector3(0,1.12,0.216),0.052,hat)
-	_box(Vector3(0,1.44,0.195),Vector3(0.056,0.05,0.08),face.darkened(0.1),0.3)
-	if id%3 == 1:
-		for side in [-1,1]:
-			_box(Vector3(0.087*side,1.46,0.185),Vector3(0.155,0.128,0.012),BRASS)
-		_box(Vector3(0,1.47,0.19),Vector3(0.28,0.017,0.012),BRASS)
-	var sleeve: Transform3D = _items[arm_start][0]
-	var hand: Transform3D = _items[arm_start + 1][0]
-	var student := _batch("student",from,true)
-	student.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	student.rotation.y = angle
-	student.scale *= 0.84+0.038*(idx%5)
-	for s in [-1,1]:
-		var rot := Basis(Vector3.BACK,0.32*s)
-		_box(Vector3(s*0.147,0.038,0),Vector3(0.32,0.082,0.39),Color("813924"),0.12,rot)
-		_box(Vector3(s*0.146,0.085,0),Vector3(0.31,0.039,0.36),GOLD,1.2,rot)
-		for j in 3:
-			_box(Vector3(s*0.146,0.109,0.08*(j-1)),Vector3(0.16,0.01,0.014),ink,0.1,rot)
+func _scholar_pair(from: Vector3, to: Vector3, who: Array, angle: float, idx: int) -> Array:
+	var person := Person.make(String(who[0]), who[1], idx)
+	person.name = "student"
+	person.position = from
+	person.rotation.y = angle
+	person.visibility_range_end = 37.0
+	add_child(person)
 	if idx == Steam.VISITOR:
 		Steam.Art.cargo(self)
-	var book := _batch("floating_book", Vector3.ZERO,true)
-	return [[student,from,to,angle,arm_start,sleeve,hand],book]
+	# A real book: thin boards, a round back and leaves that bow to the middle.
+	var leather := Color(LEATHERS[idx % LEATHERS.size()])
+	_bar(Vector3(0, 0.0, -0.125), Vector3(0, 0.0, 0.125), 0.022, leather, 0.1)
+	for s: float in [-1.0, 1.0]:
+		var rot := Basis(Vector3.BACK, 0.2 * s)
+		_box(Vector3(s * 0.096, 0.014, 0), Vector3(0.186, 0.011, 0.262), leather, 0.1, rot)
+		for j in 4:
+			var leaf := Basis(Vector3.BACK, s * (0.62 - 0.22 * j))
+			var at := Vector3(s * (0.024 + 0.043 * j), 0.036 + 0.004 * sin(j * 1.2), 0)
+			_box(at, Vector3(0.047, 0.021, 0.24), PAGE, 0.34, leaf)
+			for k in 5:
+				if (j + k + idx) % 4 != 0:
+					_box(at + leaf.y * 0.0108 + Vector3(0, 0, 0.038 * (k - 2)), Vector3(0.036, 0.002, 0.007), INK, 0.1, leaf)
+	var book := _batch("floating_book", Vector3.ZERO, true)
+	return [[person, from, to, angle], book]
 
 
 func _students() -> void:
@@ -416,12 +409,12 @@ func _students() -> void:
 		[4,-4,10.8,-4],[-6,-3.6,-13,-3.6],
 		[-3.65,17.8,-3.65,27.5],[3.65,27.5,3.65,17.8]]:
 		var h := _floor_height(a[0],a[1])
-		_scholar(HubKit.at(a[0],a[1],h),HubKit.at(a[2],a[3],h),_people.size())
+		_scholar(HubKit.at(a[0],a[1],h),HubKit.at(a[2],a[3],h),_who("walkers",_people.size()))
 	_desk_start = _people.size()
 	for pos: Vector3 in class_spots():
 		for s in [-1,1]:
 			var point: Vector3 = pos + Vector3.RIGHT * 0.89 * s
-			_scholar(point, point, _people.size(), -1.16 * s)
+			_scholar(point, point, _who("tables", _people.size() - _desk_start), -1.16 * s)
 		_class_feet.append(pos)
 		_success.append(-1.0)
 		_wave_ends.append(-4.0)
@@ -454,6 +447,15 @@ func _students() -> void:
 
 ## Visual echoes of completed chapters. Books always deliver letters.
 ## The first lesson frees a paper escort, the second attracts butterflies.
+## The Rector, by the exam board of the great hall (academy_session.gd, once the board is open).
+func seat_rector(p: Vector3) -> void:
+	if _rector == null:
+		_rector = Person.make("rector")
+		_rector.rotation.y = HubKit.yaw_to(1, 0)
+		add_child(_rector)
+	_rector.position = p
+
+
 func set_story_stage(stage: int) -> void:
 	_story_stage = clampi(stage,0,3)
 	if is_instance_valid(_planetarium):
@@ -602,7 +604,7 @@ func _star_watch() -> void:
 			HubKit.at(22.5,32),HubKit.at(-22.5,32),HubKit.at(-3.7,65.5)]:
 		var idx := _people.size()
 		var yaw := STARGAZER_YAW if p==STARGAZER else atan2(-p.x, p.z)
-		_scholar(p,p,_sky_club.size(),yaw)
+		_scholar(p,p,_who("stargazers",_sky_club.size()),yaw)
 		_books[idx].visible = false
 		var chart := _batch('Telescope',p,true)
 		chart.multimesh.instance_count = 106
@@ -612,7 +614,7 @@ func _star_watch() -> void:
 	set_story_stage(_story_stage)
 
 
-func _observe(i: int, student: MultiMeshInstance3D, yaw: float) -> void:
+func _observe(i: int, student: Person, yaw: float) -> void:
 	var row: Array = _sky_club[i]
 	if _time-float(row[1]) < 1.0/30:
 		return
@@ -625,7 +627,7 @@ func _observe(i: int, student: MultiMeshInstance3D, yaw: float) -> void:
 	_painting = art.multimesh
 	_painted = 0
 	var tube := Basis(A,turn)*Basis(Vector3.RIGHT,-tilt)
-	var eye := student.basis*Vector3(0.09,1.43,0.245)
+	var eye := student.basis*(student.eye+Vector3(0.03,0.0,0.05))
 	var post := eye+tube.z*0.61
 	var foot := Vector3(post.x,0.03,post.z)
 	var ink := Color("21284b")
@@ -743,7 +745,7 @@ func _bell_pair(i: int) -> bool:
 
 
 func _gesture(row: Array, i: int, yaw: float, player: Vector3) -> float:
-	var person: MultiMeshInstance3D = row[0]
+	var person: Person = row[0]
 	var group := (i-_desk_start)/2
 	var cycle := fposmod(_time, CYCLE_S)
 	var raise_hand := 0.0
@@ -776,11 +778,7 @@ func _gesture(row: Array, i: int, yaw: float, player: Vector3) -> float:
 			var novice := cycle >= PRACTICE_S and not _air_mastered
 			var response := Paper.reaction(_paper_beat(cycle), novice, i % 2 == 1)
 			raise_hand = maxf(raise_hand, response)
-	var pivot := Vector3(0.23,1.14,0)
-	var gesture := Basis(Vector3.BACK,-raise_hand*(0.55+sway))*Basis(Vector3.RIGHT,-1.70*raise_hand)
-	var motion := Transform3D(gesture, pivot - gesture*pivot)
-	person.multimesh.set_instance_transform(row[4], motion*row[5])
-	person.multimesh.set_instance_transform(row[4]+1, motion*row[6])
+	person.reach(Basis(Vector3.BACK,-raise_hand*(0.55+sway))*Basis(Vector3.RIGHT,-1.70*raise_hand))
 	if player.is_finite() and _greet[group] > 0.005:
 		var vec := player - person.position
 		yaw = lerp_angle(yaw, atan2(vec.x, vec.z), _greet[group])
@@ -798,9 +796,12 @@ func _process(dt: float) -> void:
 	if _story_stage >= 3:
 		_orbit(cam)
 	var player := _class_clock(cam,dt)
+	if _rector != null and player.is_finite():
+		var near := player.distance_squared_to(_rector.position+A)<LOOK_M*LOOK_M
+		_rector.look(_rector.transform.affine_inverse()*(player+A*0.45) if near else _rector.eye+Vector3(0,0,2),0.08)
 	for i in _people.size():
 		var row: Array = _people[i]
-		var person: Node3D = row[0]
+		var person: Person = row[0]
 		var book: Node3D = _books[i]
 		var p: Vector3 = row[1]
 		var q: Vector3 = row[2]
@@ -841,7 +842,7 @@ func _process(dt: float) -> void:
 		book.visible=person.visible and not watching
 		if not person.visible:
 			continue
-		person.set_instance_shader_parameter(&"step_phase",footstep)
+		person.walk(footstep)
 		person.position=p
 		if watching:
 			_observe(i,person,yaw)
@@ -866,8 +867,13 @@ func _process(dt: float) -> void:
 				elif group != _assignment and i % 2 == 0 and not _air_mastered and lesson >= PRACTICE_S and lesson < BREAK_S:
 					duck = 0.16 * Paper.reaction(_paper_beat(lesson), true, false)
 		person.rotation=Vector3(0.032*sin(beat) + duck,yaw+0.052*cos(beat),0.027*sin(beat*2.0))
-		book.position=person.transform*Vector3(0.03*sin(beat),1.03+0.08*sin(beat),0.48)
-		book.rotation=Vector3(-0.33+0.09*sin(beat),yaw,0.07*cos(beat))
+		book.position=person.transform*(person.hold+Vector3(0.012*sin(beat),0.055+0.022*sin(beat),0.17))
+		# They read, and look up at whoever comes by.
+		if d<LOOK_M*LOOK_M and player.is_finite() and player.distance_squared_to(p+A)<LOOK_M*LOOK_M:
+			person.look(person.transform.affine_inverse()*(player+A*0.45),0.12)
+		elif d<16.0*LOOK_M:
+			person.look(person.hold+Vector3(0,0,0.24),0.08)
+		book.rotation=Vector3(0.42+0.05*sin(beat),yaw,0.04*cos(beat))
 
 
 func _paint_lesson(i: int, detail: bool) -> void:

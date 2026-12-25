@@ -652,6 +652,9 @@ func _perception(id: String, caster: Fighter, at: Vector3, side: Vector3, k: flo
 
 
 func perceived(human: Dictionary) -> Dictionary:
+	var pairs: Node = duel.court.get_node_or_null("UniquePairs")
+	if pairs != null and pairs.blinded(duel.wizard(1).f):
+		return {}   # (Snowblind)
 	if perception:
 		var echo:Variant=perception.perceived(human)
 		if echo is Dictionary:

@@ -38,6 +38,7 @@ func test_journal_retry_and_return_preserve_records() -> void:
 	var session := AcademySession.start(self,true)
 	await _press_key(KEY_F4)
 	t.check(session.overlay is Journal,"journal is reachable")
+	await _press_key(KEY_LEFT)
 	await _press_key(KEY_M)
 	await _settle(session)
 	var course := session.scene as Seminar

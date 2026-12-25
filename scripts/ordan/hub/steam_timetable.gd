@@ -169,7 +169,7 @@ func update(life, player: Vector3, camera: Camera3D) -> void:
 	if at == LIBRARY:
 		p.x -= 0.22
 	var delta: Vector3 = life.to_global(p)-camera.global_position
-	_caption.visible = -camera.global_basis.z.dot(delta.normalized()) > 0.80
+	_caption.visible = -camera.global_basis.z.dot(delta.normalized()) > 0.80 and not life.someone_speaks
 	_caption.position = p
 	if now<_next_hint and _near==at:
 		return

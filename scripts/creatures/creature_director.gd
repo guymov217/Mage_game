@@ -141,6 +141,7 @@ func _begin(start: Vector3) -> void:
 	projectiles = Spells.new()
 	projectiles.director = self
 	add_child(projectiles)
+	load("res://scripts/duel/pairs/unique_pairs.gd").enter(self)   # (the ordered pairs that own their whole spell)
 	yard.magister.creature_ray = projectiles.raycast
 	yard.hits.landed.connect(func(_ev: HitEvent, f: Fighter, _part: VoxelPart, _res: Dictionary) -> void:
 		if f == wizard.f and not finished:
@@ -174,18 +175,7 @@ func _begin(start: Vector3) -> void:
 		visitors.start(self)
 		first = player() + Vector3(6.4,0.1,0)
 	elif activity in ["scribe","canal","frost","prism","lift","seal","bones","sluice","eyes","loom","pulse","chimes","pipes","quill"]:
-		var puzzle := "observatory_puzzle" if activity in ["frost","prism"] else "academy_mystery"
-		if activity in ["lift","seal"]:
-			puzzle = "atlas_puzzle"
-		elif activity in ["bones","sluice"]:
-			puzzle = "ink_puzzle"
-		elif activity in ["eyes","loom"]:
-			puzzle = "moth_puzzle"
-		elif activity in ["pulse","chimes"]:
-			puzzle = "mirror_puzzle"
-		elif activity in ["pipes","quill"]:
-			puzzle = "lecture_puzzle"
-		mystery = load("res://scripts/creatures/%s.gd" % puzzle).new()
+		mystery = load("res://scripts/creatures/puzzles/%s.gd" % activity).new()
 		add_child(mystery)
 		mystery.start(self)
 		first = mystery.focus()
