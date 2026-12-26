@@ -12,6 +12,10 @@ var _text := {}
 var _glyphs := {}
 const AtlasCoach := preload("res://scripts/creatures/atlas_coach.gd")
 const Clue := preload("res://scripts/creatures/boss_clue.gd")
+const Pot := preload("res://scripts/creatures/pot_guidance.gd")
+## What the live Pot strip painted, including the chevrons in screen space.
+var pot_tip := {}
+var _pot_route := Pot.new()
 var _snake_coach: AtlasCoach
 var _lesson := {}
 var _beat := 0.0
@@ -72,6 +76,13 @@ func _ready() -> void:
 
 
 func _physics_process(dt: float) -> void:
+	if _story_pot() and not d.guide.asking:
+		var tree := _boss()
+		var ci: CasterInput = d.yard.caster
+		var moving: bool = (ci.keys.w != ci.keys.s or ci.keys.a != ci.keys.d) if ci.human else not ci.move_axis.is_zero_approx()
+		var route: bool = not d.clue.step.get("via",[]).is_empty() and not tree.memory.snare \
+			and tree.age >= float(tree.memory.drag_until) and ci.holds.is_empty()
+		_pot_route.track(d.clock,d.player(),route,moving)
 	# The course adds its metadata after this view has entered the tree.
 	# The coach traces cover in the physics tick, never during canvas draw.
 	if _snake_coach != null:
@@ -111,12 +122,14 @@ func _process(dt: float) -> void:
 		_ward.global_basis = Basis(Quaternion(Vector3.UP, d.aim().normalized()))
 
 
-## The spell on show: the puzzle's, the tutorial's, or, in any other fight, none until the player asks.
+## The puzzle, the tutorial and the first story boss show a step. Other fights wait to be asked.
 func _shown() -> Dictionary:
 	if d.guide.asking:
 		return _guide()
 	if d.mystery and not _combat_first():
 		return _lesson if d.drawing() or d.yard.caster.charged() else _guide()
+	if _story_pot() and not d.guide.calm() and not d.drawing():
+		return Pot.plan(d.clue.step,_boss().memory,_pot_route.hop)
 	return d.guide.plan
 
 
@@ -693,6 +706,7 @@ func result_action(course: bool, step: int, total: int) -> String:
 
 func _paint() -> void:
 	on_screen.clear()
+	pot_tip = {}
 	var size := _ui.size
 	var row: Dictionary = d.encounters()[d.room]
 	var top := Vector2(28,26)
@@ -1144,6 +1158,15 @@ func _boss() -> Creature:
 	return null
 
 
+func _story_pot() -> bool:
+	var a := _boss()
+	return a != null and d.Boss.Green.story(a)
+
+
+func _pot_walk() -> Vector2:
+	return Pot.direction(d.clue.step.get("via",[]),d.player(),d.yard.magister.global_basis.x)
+
+
 func _nature_lane(a: Creature) -> bool:
 	var m := a.memory
 	return m.page=="fire" and (m.next=="floor_page" or d.Boss.Atlas.lava(a))
@@ -1207,6 +1230,8 @@ func _guide() -> Dictionary:
 	# What the fight's own state says comes next (boss_clue.gd). Nothing below may say it a second time.
 	if _storm():   # (a charged spell he holds may be one that feeds it)
 		return storm_plan(_storm(),d.caster.charge.ev.spec if d.yard.caster.charged() else null)
+	if _story_pot():
+		return Pot.plan(Clue.next(d),_boss().memory,_pot_route.hop)
 	var told: Dictionary = d.clue.plan()
 	if not told.is_empty():
 		return told
@@ -1323,7 +1348,7 @@ func _sap_hint(a: Creature) -> String:
 	if m.phase_move!="" or (m.has("pod") and m.pod.airborne):
 		return ""
 	if d.Boss.Green.shocked(a):
-		return Loc.t("Roots stunned")+"   ·   %.1f s" % (m.spark_until-a.age)
+		return Loc.t("Roots stunned")
 	if d.warded() or d.has_effect("silence") or d.yard.caster.charged() or d.drawing() \
 			or not d.caster.symbols.has(d.glyph("lightning")) or a.age<float(m.get("spark_ready",0.0)):
 		return ""
@@ -1554,7 +1579,7 @@ func _draw_rounds() -> void:
 				INK if r>7.0 else (GOLD if i<rounds.x else Color("465575")))
 
 
-## A campaign fight. Its edges are empty: the opening line, the tutorial's one plate, a boss's rounds and nothing else.
+## Campaign combat. Only the first boss adds its current action below the round diamonds.
 func _fight_ui(size: Vector2, title: String) -> void:
 	var guide: TrialGuide = d.guide
 	if guide.wait == TrialGuide.CARD:
@@ -1570,6 +1595,12 @@ func _fight_ui(size: Vector2, title: String) -> void:
 		_plate(size,guide)
 	else:
 		_plate_at = Vector2.INF
+	if _story_pot() and not _lesson.is_empty() and not d.drawing() and not d.clue.step.is_empty():
+		pot_tip = _lesson.duplicate()
+		pot_tip.move = _pot_walk()
+		Pot.paint(self,pot_tip,d.clue.step,size)
+		if not pot_tip.has("school"):
+			return
 	var point := _focus()
 	if point.is_finite() and not d.drawing() and not _seen(point,size):
 		_pointer(point,size)
@@ -1648,6 +1679,9 @@ func _answer_page(size: Vector2, title: String) -> void:
 	var how := controls(_lesson,d.yard.caster.swap_buttons,d.caster.draw_then_aim,d.yard.caster.charged(),d.warded())
 	var alert := _alert() if not d.mystery or _combat_first() else ""
 	_page(size,title,[_tip() if alert.is_empty() else "",alert],goal,how,"",_course_keys())
+	if _story_pot() and _lesson.get("release",false):
+		Pot.arrows(_ui,Vector2(maxf(48,(size.x-PAGE_W-48)*0.5),size.y*0.5),_pot_walk(),MINT,INK,_beat)
+		return
 	var point := _focus() if not d.mystery or _combat_first() else Vector3.INF
 	if _snake_coach != null and _snake_coach.draw_head(_ui,size,String(_lesson.get("school",""))):
 		return

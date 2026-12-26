@@ -1,5 +1,11 @@
 # Ordan · Continue development here
 
+## Heart of the Pot • 26 December
+
+On `game/longer-fights-2026-12-25` the first visible-HUD version passed all twelve seeds in the chapter two story room. See [input measurements](heart_input_he.md). The new direction after this checkpoint is subtler live cues, explicit help by request or after getting stuck, and repairing the visible connection between the jar and its supporting branch. Repeat the input series after those changes. Keep the earlier tree as a reference. The Open Tome and Ink Whale failures in `test_boss_acts` remain open here. During rendered shutdown we observed retained audio and some multi-boss tests reported retained scripts. Hold main until the full integration tests pass.
+
+## Previous checkpoint
+
 Checkpoint BX, 24 December 2026. `main` is the current game. Each new piece of work has its own branch, which is merged back into `main` and deleted when it works (CLAUDE.md, BRANCHES). The milestone BX is commit `84caa039`. 267 older branches are fully contained in `main` and Guy approved deleting them; [their names and commits](merged_branches_2026-12-24.txt) are listed. The cloud session cannot delete branches or push tags (GitHub answers 403), so run this from a computer with full access, in Git Bash: `grep -v "^#" docs/tech/merged_branches_2026-12-24.txt | tr -d "\r" | cut -d" " -f2 | xargs -n 40 git push origin --delete`. Branches finished on 25 December are in [a second list](merged_branches_2026-12-25.txt); the same command with that file name deletes them. Eight older branches hold commits `main` does not have and wait for Guy's answer: `docs/handover`, `docs/handover-gpt`, `docs/handover-2026-12-20-c`, `docs/handover-2026-12-20-d`, `backup/maps-library-wip`, `backup/env-courtyard-wip`, `chore/workflow-scripts`, `sound/sfx-voxel`.
 
 ## Recover the working state

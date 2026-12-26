@@ -1042,5 +1042,13 @@
  "Tear out a glowing root.": "ถอนรากที่เรืองแสงขึ้นมา",
  "Burn the thorns off the heart.": "เผาหนามที่หุ้มหัวใจ",
  "Strike the open heart with any spell!": "โจมตีหัวใจที่เปิดออกด้วยเวทใดก็ได้!",
- "Go round the tree: its heart hangs behind it.": "อ้อมไปหลังต้นไม้ หัวใจของมันแขวนอยู่ที่นั่น"
+ "Go round the tree: its heart hangs behind it.": "อ้อมไปหลังต้นไม้ หัวใจของมันแขวนอยู่ที่นั่น",
+ "Follow the arrows for a clear shot at the heart.": "เดินตามลูกศรไปยังจุดที่ยิงหัวใจได้ถนัด",
+ "Follow the arrows for a clear shot at the root.": "เดินตามลูกศรไปยังจุดที่ยิงรากไม้ได้ถนัด",
+ "Follow the arrows for a clear shot at the glass.": "เดินตามลูกศรไปยังจุดที่ยิงกระจกได้ถนัด",
+ "Hit the raised root in the gold ring.": "ยิงรากไม้ที่ยกขึ้นในวงสีทอง",
+ "Hit the same root twice. Aim at the gold ring.": "ยิงรากไม้เดิมสองครั้ง เล็งที่วงสีทอง",
+ "Aim low. Hit the root in the gold ring.": "เล็งลงต่ำ ยิงรากไม้ในวงสีทอง",
+ "Break the glass around the heart.": "ทำลายกระจกที่หุ้มหัวใจ",
+ "Press Space to jump over the obstacle or walk around it.": "กด Space เพื่อกระโดดข้ามสิ่งกีดขวาง หรือเดินอ้อมไป"
 }

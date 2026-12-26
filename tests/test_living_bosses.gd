@@ -136,6 +136,37 @@ func test_nobody_stays_in_the_wall() -> void:
 	await _close(d)
 
 
+## A hard hit just after the wall let him go used to send him hundreds
+## of metres away before the inward shove could catch up.
+func test_pot_wall_catches_outward_speed_without_stopping_a_slide() -> void:
+	var d := await _open("pot_heart")
+	var g = Ground.of(d.active[0])
+	var f: Fighter = d.wizard.f
+	var wall = d.yard.ward
+	var slide := Vector3(-2.0,1.25,1.5)
+	f.torso.linear_velocity = slide
+	g._off_the_wall(0.0)
+	t.eq(f.torso.linear_velocity,slide,"inside the room the ward does not change movement")
+	f.teleport(Vector3(wall.x0-0.1,1.0,0.0))
+	f.torso.linear_velocity = slide
+	g._off_the_wall(0.0)
+	t.check(wall in f.torso.get_collision_exceptions(),"the chest has entered the wall")
+	t.eq(f.torso.linear_velocity,Vector3(0.0,slide.y,slide.z),"the wall preserves jumping and sliding")
+	# Apply a real impulse after the collision exception is already in
+	# force. Observe the live physics body throughout the recovery.
+	for part: VoxelPart in f.parts:
+		if is_instance_valid(part) and not part.severed and not part.missing:
+			part.apply_central_impulse(Vector3.LEFT*135.0*part.mass)
+	var farthest := 0.0
+	for i in 2*Engine.physics_ticks_per_second:
+		await get_tree().physics_frame
+		farthest = maxf(farthest,wall.x0-d.player().x)
+	t.check(farthest < 3.0,"outward travel is arrested within a step (%.2f m)" % farthest)
+	t.check(d.player().x > wall.x0 and d.player().x < wall.x1 and not wall in f.torso.get_collision_exceptions(),
+		"back in the greenhouse with the ward solid again")
+	await _close(d)
+
+
 ## A cut spine or a broken leg is felt to the end of a story fight, and does not leave him crawling. In a Master's trial it does.
 func test_he_limps_and_does_not_crawl() -> void:
 	for level in ["normal","hard"]:

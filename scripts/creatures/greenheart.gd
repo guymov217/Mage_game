@@ -424,7 +424,11 @@ static func turn(a: Creature, dt: float) -> void:
 				m.guard_from = a.age
 				m.guard_yaw = m.facing
 				if m.lifted >= 0:
-					m.thirst_until += float(g.longer_s)   # (its weight is off that root while it holds itself turned)
+					# The weight comes off the root while it turns, but it must settle
+					# by the time the glass regrows and another root can be lifted.
+					m.thirst_until += float(g.longer_s)
+					if m.stage == 2:
+						m.thirst_until = minf(m.thirst_until,m.regrow_until)
 				m.guard_goal = m.facing+angle_difference(m.facing,_hiding_yaw(a,a.director.player()))
 				_sound(a,"world.column_crack")
 		"turn":

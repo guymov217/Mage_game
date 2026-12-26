@@ -1042,5 +1042,13 @@
  "Tear out a glowing root.": "光る根を引き抜こう。",
  "Burn the thorns off the heart.": "心臓を覆う茨を焼き払おう。",
  "Strike the open heart with any spell!": "むき出しの心臓をどの魔法でもいいから撃とう！",
- "Go round the tree: its heart hangs behind it.": "木の裏へ回ろう。心臓はそこに下がっている。"
+ "Go round the tree: its heart hangs behind it.": "木の裏へ回ろう。心臓はそこに下がっている。",
+ "Follow the arrows for a clear shot at the heart.": "矢印に沿って移動し、心臓を狙える位置へ。",
+ "Follow the arrows for a clear shot at the root.": "矢印に沿って移動し、根を狙える位置へ。",
+ "Follow the arrows for a clear shot at the glass.": "矢印に沿って移動し、ガラスを狙える位置へ。",
+ "Hit the raised root in the gold ring.": "金色の輪の中で浮き上がった根を撃とう。",
+ "Hit the same root twice. Aim at the gold ring.": "金色の輪を狙い、同じ根を二度撃とう。",
+ "Aim low. Hit the root in the gold ring.": "下を狙い、金色の輪の中の根を撃とう。",
+ "Break the glass around the heart.": "心臓を包むガラスを割ろう。",
+ "Press Space to jump over the obstacle or walk around it.": "スペースキーで障害物を飛び越えるか、回り込もう。"
 }

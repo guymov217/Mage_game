@@ -128,8 +128,8 @@ static func _stand(a: Creature, c: Vector3, at: Vector3) -> Vector3:
 		# (a spell is as wide as a fist: a bench close to the line would take it)
 		var side := (at-p).cross(UP).normalized()*float(cfg().way.wide_m)
 		if [Vector3.ZERO,side,-side].all(func(o: Vector3) -> bool:
-				var hit: Dictionary = a.director.projectiles._ray(p+o+UP*1.2,at+o*0.5)
-				return hit.is_empty() or (hit.position as Vector3).distance_to(at) < float(cfg().way.off_m)):
+				var hit: Dictionary = a.director.projectiles.raycast(p+o+UP*1.2,at+o*0.5)
+				return _reaches_root(m,hit)):
 			best = p
 			break
 	if not best.is_finite():
@@ -138,17 +138,35 @@ static func _stand(a: Creature, c: Vector3, at: Vector3) -> Vector3:
 	return best
 
 
-## Whether a spell from his hand would reach it. (Asked again a few times a second: a ray.)
-static func _clear(a: Creature, at: Vector3) -> bool:
+## Use the same shot for the trellis and the way round the tree. Recheck
+## immediately on an opening, a new target or a quick move of the wand.
+static func _contact(a: Creature, at: Vector3) -> Dictionary:
 	var m := a.memory
-	var was: Array = m.get("clear",[-INF,Vector3.INF,true])
-	if a.age-float(was[0]) < float(cfg().way.look_s) and a.age >= float(was[0]) and at.distance_to(was[1]) < 0.3:
+	var hand: Vector3 = a.director.hand()
+	var was: Array = m.get("clear",[])
+	if not was.is_empty() and was[3] == m.stage and a.age >= float(was[0]) and a.age-float(was[0]) < float(cfg().way.look_s) \
+			and at.distance_to(was[1]) < 0.3 and hand.distance_to(was[4]) < 0.3:
 		return was[2]
-	var d = a.director
-	var hit: Dictionary = d.projectiles.raycast(d.hand(),at)
-	var open: bool = hit.is_empty() or (hit.position as Vector3).distance_to(at) < float(cfg().way.off_m)
-	m.clear = [a.age,at,open]
-	return open
+	var hit: Dictionary = a.director.projectiles.raycast(hand,at)
+	m.clear = [a.age,at,hit,m.stage,hand]
+	return hit
+
+
+static func _reaches_root(m: Dictionary, hit: Dictionary) -> bool:
+	var slot := int(m.get("clue_slot",-1))
+	return hit.is_empty() or (slot >= 0 and hit.get("collider") == m.anchors[slot])
+
+
+static func _clear(a: Creature, at: Vector3) -> bool:
+	var hit := _contact(a,at)
+	if hit.is_empty():
+		return true
+	# A long shaft may catch the shot well before its tip. A bench, dead
+	# root or trunk can catch it right next to the mark and still block it.
+	var m := a.memory
+	if m.stage == 0:
+		return _reaches_root(m,hit)
+	return hit.get("actor") == a and (hit.get("part") == "heart" or (m.stage == 1 and hit.get("part") == "glass_pot"))
 
 
 ## The root that is nearest to him on his way round, of those that still drink. One that hangs half out comes first.
@@ -189,19 +207,21 @@ static func next(a: Creature) -> Dictionary:
 	var roots := int(need[mini(int(m.heart_hits),need.size()-1)]) if on(a) else 1
 	var out := {}
 	var pod = m.get("pod")
-	if is_instance_valid(pod) and pod.blocking:
-		out = Clue.row("vines","Go around the vines or burn them with a Fire Bolt.","fire",pod.focus())
-	elif m.stage == 0:
+	if m.stage == 0:
 		var slot := root_next(a)
 		if slot < 0:
 			return {}
-		var school: String = Clue.known(d,["telekinesis","levitation","air"])
+		var school: String = Clue.known(d,["telekinesis","levitation","earth","air"])
+		if slot in m.get("loose",[]) and Clue.known(d,["earth"]) != "":
+			school = "earth"   # a loose shaft only needs an ordinary Bolt
 		out = Clue.row("root","Tear out a glowing root.",school if school != "" else "earth",root_at(a,slot),{"any":true,"slot":slot,"wide":0.5})
 		if school == "air":
 			out.bolt = false
 	elif m.stage == 1:
 		var frozen: bool = a.age < float(m.frost_until)
-		out = Clue.row("jar","Earth Bolt: shatter the glass.","earth",a.part_target("glass_pot"),
+		# The nearest cell of the hollow jar can jump across its surface as
+		# it swings. Aim through its centre. The intact glass stops the shot.
+		out = Clue.row("jar","Earth Bolt: shatter the glass.","earth",a.part_target("heart"),
 			{"any":true,"until":float(m.thirst_until),"span":float(m.thirst_until)-float(m.thirst_from),"wide":0.8,"out":0.75,"open":true,"frozen":frozen})
 	elif crowned(a):
 		out = Clue.row("crown","Burn the thorns off the heart.","fire",a.part_target("heart"),
@@ -209,6 +229,11 @@ static func next(a: Creature) -> Dictionary:
 	else:
 		out = Clue.row("heart","Strike the open heart with any spell!","earth",a.part_target("heart"),
 			{"any":true,"until":float(m.regrow_until),"span":float(m.regrow_until)-float(m.bare_from),"wide":0.6,"out":0.6,"open":true})
+	# The trellis can hide the jar while the next root is on this side
+	# of it. Ask for a Fire Bolt only if the wood blocks this shot.
+	if is_instance_valid(pod) and not pod.airborne and is_instance_valid(pod.screen) \
+			and _contact(a,out.at).get("collider") == pod.screen:
+		out = Clue.row("vines","Go around the vines or burn them with a Fire Bolt.","fire",pod.focus())
 	if out.id in ["root","jar","crown","heart"]:
 		out.via = way(a,d.player(),out.at,out.id == "root")
 		if not (out.via as Array).is_empty():

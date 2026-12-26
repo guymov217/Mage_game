@@ -3273,5 +3273,29 @@
  ],
  "Go round the tree: its heart hangs behind it.": [
   "scripts/creatures/heart_acts.gd"
+ ],
+ "Follow the arrows for a clear shot at the heart.": [
+  "scripts/creatures/pot_guidance.gd"
+ ],
+ "Follow the arrows for a clear shot at the root.": [
+  "scripts/creatures/pot_guidance.gd"
+ ],
+ "Follow the arrows for a clear shot at the glass.": [
+  "scripts/creatures/pot_guidance.gd"
+ ],
+ "Hit the raised root in the gold ring.": [
+  "scripts/creatures/pot_guidance.gd"
+ ],
+ "Hit the same root twice. Aim at the gold ring.": [
+  "scripts/creatures/pot_guidance.gd"
+ ],
+ "Aim low. Hit the root in the gold ring.": [
+  "scripts/creatures/pot_guidance.gd"
+ ],
+ "Break the glass around the heart.": [
+  "scripts/creatures/pot_guidance.gd"
+ ],
+ "Press Space to jump over the obstacle or walk around it.": [
+  "scripts/creatures/pot_guidance.gd"
  ]
 }

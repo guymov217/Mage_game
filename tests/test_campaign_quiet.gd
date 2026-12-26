@@ -1,5 +1,5 @@
 extends "res://tests/campaign_calm_kit.gd"
-## After the first chapter no fight tells the player what to do unless he asks (docs/tech/campaign_readability.md).
+## After the first chapter only the first story boss shows its next action during combat.
 
 
 ## The fights after the tutorial, each played for a while by the scripted hand and drawn by the real view.
@@ -26,6 +26,9 @@ func _watch(beat: int, mode: String, seconds: float) -> void:
 	# (one frame for the view to paint the fight)
 	await frames(2)
 	var said := {}
+	var pot := mode.is_empty() and beat==6
+	if pot:
+		_check_pot(view)
 	var early := Early.new()
 	var late := Late.new()
 	var n := 0
@@ -35,22 +38,41 @@ func _watch(beat: int, mode: String, seconds: float) -> void:
 			plan = early.next(beat,d,n,d.clock) if beat<16 else late.next(beat,d,n,d.clock)
 		if plan.has("error"):
 			plan = {"wait":0.5}
-		_note_lines(d,view,said)
+		_note_lines(d,view,said,pot)
 		await act(d,plan)
-		_note_lines(d,view,said)
+		_note_lines(d,view,said,pot)
 		n += 1
 	t.check(said.is_empty(),"%s: no words in the fight, found %s" % [tag,said.keys()])
-	t.check(guide.plan.is_empty() and guide.line=="" and view._lesson.is_empty(),"%s: no glyph and no line" % tag)
+	t.check(guide.plan.is_empty() and guide.line=="" and (pot or view._lesson.is_empty()),"%s: no tutorial or unrelated glyph" % tag)
 	await _close(c)
 
 
-func _note_lines(d: CreatureDirector, view: View, said: Dictionary) -> void:
+func _check_pot(view: View) -> void:
+	var tip := view.pot_tip
+	t.check(not tip.is_empty(),"the first story boss shows a step")
+	if tip.is_empty():
+		return
+	var lines := PackedStringArray()
+	if tip.has("school"):
+		t.check(tip.move == Vector2.ZERO and tip.bolt,"clear shot shows a Bolt, no walking arrows")
+		lines.append(TrialGuide.label_of(tip))
+	else:
+		t.check(is_equal_approx(tip.move.length(),1.0),"a blocked shot shows a direction instead of a spell")
+	lines.append(tip.goal)
+	lines.append("Tab   ·   "+Loc.t("Hold for a hint"))
+	t.eq(view.on_screen,lines,"only the current step and how to ask for help")
+
+
+func _note_lines(d: CreatureDirector, view: View, said: Dictionary, pot: bool) -> void:
 	if not d.finished and is_instance_valid(view):
+		if pot and not view.pot_tip.is_empty():
+			_check_pot(view)
+			return
 		for line in view.on_screen:
 			said[line] = 1
 
 
-func test_no_words_in_the_fights_of_chapters_two_to_four() -> void:
+func test_quiet_fights_and_the_first_story_boss_in_chapters_two_to_four() -> void:
 	for beat in LATER.filter(func(b: int) -> bool: return b<16):
 		await _watch(beat,"",7.0)
 
@@ -125,11 +147,12 @@ func test_tab_answers_while_it_is_held_and_the_room_waits() -> void:
 	_key(KEY_TAB,false)
 	await frames(3)
 	t.check(not get_tree().paused and not d.guide.asking and d.clock>clock,"let go and the fight goes on")
-	t.check(view.on_screen.is_empty(),"and the page is gone")
+	_check_pot(view)
 	d.yard.caster.begin(d.yard.caster.wand_hand())
 	_key(KEY_TAB,true)
 	await frames(2)
 	t.check(not get_tree().paused,"never in the middle of a stroke")
+	t.check(view.pot_tip.is_empty() and view.on_screen.is_empty(),"the entire drawing area is clear")
 	_key(KEY_TAB,false)
 	d.yard.caster.cancel("held")
 	_key(KEY_TAB,true)
@@ -141,7 +164,45 @@ func test_tab_answers_while_it_is_held_and_the_room_waits() -> void:
 	await _close(c)
 
 
-func test_the_hint_is_offered_after_two_defeats_and_only_on_the_defeat_page() -> void:
+func test_first_boss_helps_only_when_walking_stalls() -> void:
+	var route := View.Pot.new()
+	for i in 24:
+		route.track(i*0.1,Vector3.ZERO,true,false)
+	t.check(not route.hop,"no jump prompt while reading")
+	for i in 16:
+		route.track(2.4+i*0.1,Vector3.UP*0.1,true,i%2==0)
+	t.check(route.hop,"pushing against a bench reveals jump even with short key taps")
+	var s := View.Clue.row("jar_behind","", "earth",Vector3.ZERO,{"via":[Vector3.RIGHT]})
+	var remedy := View.Pot.plan(s,{},route.hop)
+	t.check(remedy.get("hop",false) and remedy.goal==Loc.t("Press Space to jump over the obstacle or walk around it."),"explain how to get past")
+	route.track(4.0,Vector3.RIGHT,true,true)
+	t.check(not route.hop,"follow the route again after getting clear")
+	route.track(4.1,Vector3.RIGHT,false,true)
+	s.via = []
+	s.id = "jar"
+	t.eq(View.Pot.plan(s,{},true).school,"earth","no movement tip may outlive the blocked shot")
+
+
+func test_first_boss_shows_the_way_then_the_target() -> void:
+	var s := View.Clue.row("root","Tear out a glowing root.","telekinesis",Vector3.ZERO,{"slot":2,"via":[Vector3.RIGHT]})
+	var move := View.Pot.plan(s,{})
+	t.check(not move.has("school") and move.goal == Loc.t("Follow the arrows for a clear shot at the root."),"walk before aiming")
+	t.eq(View.Pot.direction(s.via,Vector3.ZERO,Vector3.RIGHT),Vector2.RIGHT,"walk right")
+	t.eq(View.Pot.direction(s.via,Vector3.ZERO,Vector3.BACK),Vector2.UP,"turn right and now walk forward")
+	s.via = []
+	var root := View.Pot.plan(s,{})
+	t.check(root.school == "telekinesis" and root.goal == Loc.t("Aim low. Hit the root in the gold ring."),"a clear pull")
+	s.school = "earth"
+	t.eq(View.Pot.plan(s,{"loose":[2]}).goal,Loc.t("Hit the raised root in the gold ring."),"finish the half raised root")
+	s.id = "jar_behind"
+	s.via = [Vector3.BACK]
+	t.eq(View.Pot.plan(s,{}).goal,Loc.t("Follow the arrows for a clear shot at the glass."),"the jar, not the heart")
+	s.id = "jar"
+	s.via = []
+	t.eq(View.Pot.plan(s,{}).goal,Loc.t("Break the glass around the heart."),"then break the jar")
+
+
+func test_the_defeat_page_offers_help_after_two_defeats() -> void:
 	var offer := Loc.t("Hold for a hint")
 	for i in 3:
 		var c := _room(6)
