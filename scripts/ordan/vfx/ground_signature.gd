@@ -3,6 +3,7 @@ extends RefCounted
 ## answering figures share the owner's two instance buffers. All dimensions
 ## are in local metres once transformed. No scene nodes, lights or clocks.
 const COLORS := preload("res://scripts/duel/school_impact.gd").PALETTE
+const Wake := preload("res://scripts/duel/mixed_wake.gd")
 const UP := Vector3.UP
 const X := Vector3.RIGHT
 const Z := Vector3.BACK
@@ -17,6 +18,7 @@ var _air := false
 var _frame := Transform3D.IDENTITY
 var _write: Callable
 var _glow := 1.0
+var _crest: Wake
 
 
 static func valid(a: String, b: String) -> bool:
@@ -26,6 +28,9 @@ static func valid(a: String, b: String) -> bool:
 func _init(a: String, b: String) -> void:
 	first = a
 	second = b
+	# Advanced mixed fields already carry a separate contact trace.
+	if b in Wake.EDGES and (a == b or (a in Wake.Profile.NATIVE and b in Wake.Profile.NATIVE)):
+		_crest = Wake.new(b, true)
 
 
 ## In a Rune, the existing carved plate reaches the true trigger edge.
@@ -62,7 +67,10 @@ func draw(write: Callable, radius: float, size: int, t: float, arrive: float, wa
 		# when the same hue is already bright on the floor.
 		_box(Vector3(0, 0.018, 0), Vector3(0.29, 0.054, 0.15), _ink.darkened(0.42))
 		_box(Vector3(0, 0.05, 0.018), Vector3(0.20, 0.023, 0.13), _rim, 0.68)
-		_figure(sc, wind, beat)
+		if answering and _crest != null:
+			_answer(beat)
+		else:
+			_figure(sc, wind, beat)
 	_write = Callable()
 
 
@@ -80,6 +88,32 @@ func _link(a: Vector2, b: Vector2, w: float, c: Color, e := 0.0, z := 0.0) -> vo
 
 func _gem(x: float, y: float, s: float, k := 1.35) -> void:
 	_box(Vector3(x, y, 0.04), Vector3.ONE * s, _rim, k, PI * 0.25)
+
+
+## Two matching schools grow opposed wings from a shared jewel. A
+## different second glyph unfurls its own wake across a short standard.
+## At most twelve strokes in place of one figure, also on low detail.
+func _answer(beat: float) -> void:
+	var h := 0.195 + 0.044 * beat
+	if first == second:
+		_link(Vector2(0, 0.04), Vector2(0, h), 0.058, _ink, 0.4)
+		for side: float in SIDES:
+			var root := Vector2(0, h)
+			for i in 5:
+				var p := _crest.sample(float(i + 1) / 5.0)
+				var tip := Vector2(side * p.x * 0.016, h + p.x * 0.006 + p.y * 0.015)
+				_link(root, tip, 0.04, _rim if i == 4 else _ink, 0.65 + i * 0.14)
+				root = tip
+		_gem(0, h, 0.092)
+	else:
+		var last := Vector2(-0.135, h)
+		_link(Vector2(0, 0.045), last, 0.05, _ink)
+		for i in range(1, _crest.points.size()):
+			var p := _crest.points[i]
+			var tip := Vector2(-0.135 + p.x * 0.022, h + p.y * 0.016)
+			_link(last, tip, 0.043, _rim if i % 2 == 0 else _ink, 0.85)
+			last = tip
+		_gem(last.x, last.y, 0.067)
 
 
 ## At most twelve strokes per figure. Identity comes from silhouette and

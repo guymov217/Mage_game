@@ -118,6 +118,16 @@ func _recipe(glyphs: Array, form: String, kind: String, size := 0.24, pause := 0
 		"feint":kind=="feint","echo":false,"high":false,"arm":lesson>=2 and rng.randf()<0.18}
 
 
+func _ray(glyph: String) -> Dictionary:
+	# A readable, sustained ending. The ordinary hand still draws it,
+	# pays for it and aims from the wand the student can see.
+	var recipe := _recipe([glyph],"beam","beam",0.24,0.26)
+	recipe.noise = minf(0.17,rank.noise)
+	recipe.arm = false
+	recipe.beam_hold_s = 0.57
+	return recipe
+
+
 func attack(me: Dictionary, foe: Dictionary, _symbols: Array) -> Dictionary:
 	if me.down or float(me.mana)<float(rules.reserve):
 		return {}
@@ -136,6 +146,10 @@ func attack(me: Dictionary, foe: Dictionary, _symbols: Array) -> Dictionary:
 		return _recipe(["square"],"bolt","structure_break",0.36)
 	if gap<float(rules.burst_m):
 		return _recipe(["spiral"],"burst","disengage",0.23)
+	# One predictable chance to repeat the tower exercise. A visible
+	# orb would otherwise prompt cover just as the pupil prepares.
+	if lesson==1 and count==3 and rich:
+		return _ray("wave")
 	if rich and not foe.orb.is_empty() and count-block_at>=4:
 		block_at = count
 		return _recipe(["square"],"wall","cover",0.26)
@@ -157,5 +171,5 @@ func attack(me: Dictionary, foe: Dictionary, _symbols: Array) -> Dictionary:
 	if lesson==3 and rich:
 		return _recipe([symbol],"bolt","held_orb",0.29,1.10)
 	if rich and count%5==3:
-		return _recipe(["Z"],"beam","beam",0.24)
+		return _ray("M")
 	return _recipe([symbol],"bolt","reading_bolt",0.28 if rich else 0.17)

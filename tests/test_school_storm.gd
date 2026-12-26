@@ -179,7 +179,7 @@ func test_both_storm_tips_fit_the_desk_and_caption_in_each_language() -> void:
 			t.check(desk.x <= 888, str(locale[0]) + " fits picker")
 			var first := GlyphBank.school_of(pair[0])
 			var second := GlyphBank.school_of(pair[1])
-			var order := "1  %s    2  %s" % [Loc.t(first.capitalize()), Loc.t(second.capitalize())]
+			var order := "%s   ›   %s" % [Loc.t(first.capitalize()), Loc.t(second.capitalize())]
 			var local_name := SpellNames.render(Grammar.name_parts(first,second,"bolt",false),locale[0])
 			for canvas in [Vector2(1600,900),Vector2(1280,720),Vector2(1200,900)]:
 				var width := float(canvas.x) * Tuning.f("hud.caption_max_w_frac")

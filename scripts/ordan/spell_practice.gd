@@ -2,6 +2,7 @@ extends Node
 ## Unrestricted single-player court. Training equipment is local to the room.
 const TARGETS := ["body", "wand", "item"]
 const Slate := preload("res://scripts/ordan/book/lab_slate.gd")
+const EndingHelp := preload("res://scripts/ordan/book/ending_help.gd")
 var court: Courtyard
 var index := 0
 var ward: DuelWard
@@ -159,6 +160,10 @@ static func pen_controls(swapped: bool) -> String:
 	return "%s   %s     ·     %s   %s     ·     R   %s" % [primary, Loc.t("Draw glyph"), guard, Loc.t("Ward"), Loc.t("Reset")]
 
 
+static func glyph_hint() -> String:
+	return "M %s    ~ %s     ·     ↖ %s" % [Loc.t("Fire"), Loc.t("Water"), EndingHelp.comparison()]
+
+
 func _process(_dt: float) -> void:
 	if label == null:
 		return
@@ -178,7 +183,7 @@ func _process(_dt: float) -> void:
 	_last_swap = ci.swap_buttons
 	_language = Loc.code()
 	var controls := pen_controls(ci.swap_buttons)
-	var line := "M   %s      ~   %s      ·      ↖   %s" % [Loc.t("Fire"), Loc.t("Water"), Loc.t("Bolt")]
+	var line := glyph_hint()
 	if mark_slot >= 0:
 		line = Slate.mark_hint(mark_slot, true)
 	match phase:
@@ -191,7 +196,7 @@ func _process(_dt: float) -> void:
 		"ward":
 			line = Loc.t("Ward")
 		"charged":
-			line = Loc.t("Aim now. Click the %s mouse button to fire.") % (Loc.t("right") if ci.swap_buttons else Loc.t("left"))
+			line = EndingHelp.aim(court.casting.charge.form, Loc.t("right") if ci.swap_buttons else Loc.t("left"))
 	var target := Loc.t(["Body", "Wand", "Weapon"][index])
 	label.text = controls + "\n" + line + "\n↑   %s      ↩   %s    ·    V   %s" % [Loc.t("Raise"), Loc.t("Imbue"), target]
 

@@ -11,6 +11,22 @@ const HIGH := 58.0
 const EDGE := 110.0                 # a star this near the side of the view still gets its arrow
 const BESIDE := 0.8                 # a bubble hangs to the left of its speaker: the star and the way stay in view
 const WRAP := 330.0                 # the widest line of a bubble
+# Story contacts can also be requested directly from Chapters. They use the
+# existing map route, so the HUD and in-world guide share one destination.
+const Course = Lesson.Course
+const Exam = Path.Exam
+const KEY := Lesson.KEY
+const PUPILS := Lesson.PUPILS
+const HOSTS := [0,2,3,1,4,5,6,7]
+const Trail = preload("res://scripts/ordan/hub/campus_path.gd")
+const CARD := Rect2(24,TOP,340,HIGH)
+var corner := Vector2.ZERO
+var scale_ui: float:
+	get: return _k
+var chapter := -1
+var story_station := -1
+var destination: HubSpot
+var trail: Trail
 var session: Node
 var target := -1                    # a class the player picked in the journal (its table), or -1
 var elapsed := 0.0
@@ -21,9 +37,19 @@ var _led := true
 var _k := 1.0
 
 
+static func contact(station: int) -> String:
+	return Loc.t("Talk to %s") % Path.who_at(station)
+
+
+static func saved_seals() -> int:
+	return Lesson.saved_seals()
+
+
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if is_instance_valid(session):
+		follow(-1)
 
 
 func _world() -> Node3D:
@@ -32,8 +58,12 @@ func _world() -> Node3D:
 
 func _process(dt: float) -> void:
 	var world := _world()
-	visible = world != null and world.active() and not session._busy and not session.ui.paused and (world.led or done_title != "")
-	if world == null or not world.active() or session._busy or session.ui.paused:
+	var active: bool = world != null and world.active() and not session._busy and not session.ui.paused \
+		and session.card_for == null and not world.hub.in_yard()
+	visible = active and ((world.led and world.way.size() >= 2) or done_title != "")
+	if is_instance_valid(trail):
+		trail.visible = visible and is_instance_valid(destination) and session.focus != destination
+	if not active:
 		return
 	elapsed += dt
 	_since += dt
@@ -61,20 +91,53 @@ func _process(dt: float) -> void:
 
 func follow(subject: int) -> void:
 	target = -1
+	chapter = Course.resume_chapter()
+	story_station = -1 if Exam.complete() else HOSTS[chapter]
+	destination = null
 	var hub := session.scene as AcademyHub
-	if subject < 0 or subject >= Lesson.SUBJECTS.size() or hub == null:
+	if hub == null:
 		return
-	# Pick once. The student does not change when the player turns a corner.
-	var best := INF
-	for i in hub.study_spots.size():
-		if Lesson.Life.school_at(i) != Lesson.SUBJECTS[subject]:
-			continue
-		var dist := hub.player_pos().distance_squared_to(hub.study_spots[i].global_position)
-		if dist < best:
-			target = i
-			best = dist
-	if _world() != null:
+	if subject >= 0 and subject < Lesson.SUBJECTS.size():
+		# Pick once. The student does not change when the player turns a corner.
+		var best := INF
+		for i in hub.study_spots.size():
+			if Lesson.Life.school_at(i) != Lesson.SUBJECTS[subject]:
+				continue
+			var dist := hub.player_pos().distance_squared_to(hub.study_spots[i].global_position)
+			if dist < best:
+				target = i
+				best = dist
+	var station := target if target >= 0 else story_station
+	if station >= 0 and station < hub.study_spots.size():
+		destination = hub.study_spots[station]
+	elif Exam.complete() and not Exam.graduated():
+		for spot: HubSpot in hub.spots:
+			if spot.verb == "Academy Rector":
+				destination = spot
+				break
+	if _world() != null and hub.wizard != null:
 		_world().refresh()
+
+
+## Ask a pupil for the next unread chapter even when the usual objective
+## would be a preparatory lesson. Walking away restores the usual route.
+func follow_story() -> void:
+	follow(-1)
+	var world := _world()
+	if world == null:
+		return
+	if story_station < 0 or not is_instance_valid(destination):
+		world.lead()
+		return
+	var p := destination.global_position
+	world.visit({"id": "story_host_%d" % story_station, "person": true, "station": story_station,
+		"name": Path.who_at(story_station), "line": Course.TITLES[chapter], "goal": Vector2(p.x, -p.z)})
+
+
+func story_at(station: int) -> bool:
+	if target >= 0 or station < 0 or station != story_station or _world() == null:
+		return false
+	return _world().step.get("place_id", "") == "story_host_%d" % station
 
 
 ## The line's words: [title, who and where].
@@ -87,6 +150,8 @@ func words() -> Array[String]:
 	for part: String in [String(step.who), String(step.place)]:
 		if part != "":
 			parts.append(Loc.t(part))
+	if story_at(story_station):
+		return [Loc.t(String(step.title)), contact(story_station)]
 	return [Loc.t(String(step.title)), "   ·   ".join(parts)]
 
 
@@ -178,12 +243,12 @@ func _bubble(world: Node3D) -> void:
 	var tall := face.get_multiline_string_size(world.said, HORIZONTAL_ALIGNMENT_LEFT, w, px).y
 	var box := Vector2(w + PAD * 2.0, tall + 42.0)
 	var mouth := cam.unproject_position(world.said_at) / _k
-	var corner := Vector2(clampf(mouth.x - box.x * BESIDE, 24.0, area.x - box.x - 24.0), clampf(mouth.y - box.y - 16.0, TOP + HIGH + 14.0, area.y - box.y - 120.0))
-	draw_rect(Rect2(corner + Vector2(0, 4), box), Color("04051266"))
-	draw_rect(Rect2(corner, box), Color(Lesson.INK, 0.93))
-	draw_rect(Rect2(corner, box), Color("a08053"), false, 1.3, true)
-	if mouth.x > corner.x + 14.0 and mouth.x < corner.x + box.x - 14.0 and mouth.y > corner.y + box.y:
-		var root := Vector2(mouth.x, corner.y + box.y)
+	var bubble_corner := Vector2(clampf(mouth.x - box.x * BESIDE, 24.0, area.x - box.x - 24.0), clampf(mouth.y - box.y - 16.0, TOP + HIGH + 14.0, area.y - box.y - 120.0))
+	draw_rect(Rect2(bubble_corner + Vector2(0, 4), box), Color("04051266"))
+	draw_rect(Rect2(bubble_corner, box), Color(Lesson.INK, 0.93))
+	draw_rect(Rect2(bubble_corner, box), Color("a08053"), false, 1.3, true)
+	if mouth.x > bubble_corner.x + 14.0 and mouth.x < bubble_corner.x + box.x - 14.0 and mouth.y > bubble_corner.y + box.y:
+		var root := Vector2(mouth.x, bubble_corner.y + box.y)
 		draw_colored_polygon(PackedVector2Array([root + Vector2(-9, -1), root + Vector2(9, -1), root + Vector2(0, 12)]), Color("a08053"))
-	draw_string(bold, corner + Vector2(PAD, 24), world.said_by, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Lesson.GOLD)
-	draw_multiline_string(face, corner + Vector2(PAD, 30 + face.get_ascent(px)), world.said, HORIZONTAL_ALIGNMENT_LEFT, w, px, -1, Lesson.PAPER)
+	draw_string(bold, bubble_corner + Vector2(PAD, 24), world.said_by, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Lesson.GOLD)
+	draw_multiline_string(face, bubble_corner + Vector2(PAD, 30 + face.get_ascent(px)), world.said, HORIZONTAL_ALIGNMENT_LEFT, w, px, -1, Lesson.PAPER)

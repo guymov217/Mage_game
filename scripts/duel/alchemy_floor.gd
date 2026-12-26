@@ -3,6 +3,7 @@ extends Node
 ## lattice belongs to the arena, so a partial overlap has a stable edge.
 const Inlay := preload("res://scripts/duel/alchemy_floor_art.gd")
 const Spring := preload("res://scripts/duel/spring_pair.gd")
+const Murk := preload("res://scripts/duel/school_murk.gd")
 const Mix := preload("res://scripts/spells/spell_mix.gd")
 const Slide := preload("res://scripts/duel/party_slide.gd")
 const U := Vector3.UP
@@ -105,6 +106,12 @@ func land(p: SolidPieces.Piece, hit: Dictionary, payload: String, power: float, 
 	# A glancing alchemy bead cannot bounce into another paid surface.
 	p.state = SolidPieces.GONE
 	p.fade = 0.0
+	_lay(p, h, "glass" if payload == "ice" else "stone", power, spring)
+
+
+# One lattice and one zone cap. Frost can cover an alchemical tile
+# or be paved over without either application erasing the older layer.
+func _lay(p: SolidPieces.Piece, h: Dictionary, material: String, power: float, spring := {}) -> void:
 	if h.is_empty():
 		return
 	var point: Vector3 = h.position
@@ -125,7 +132,6 @@ func land(p: SolidPieces.Piece, hit: Dictionary, payload: String, power: float, 
 				tiles[k] = {"at":ground.position, "rid":ground.rid}
 	if tiles.is_empty() and not hanging:
 		return
-	var material := "glass" if payload == "ice" else "stone"
 	var area := {"cast":p.cast, "source":p.caster, "kind":material, "point":point, "host":h.rid,
 		"tiles":tiles, "spent":{}, "born":duel.clock, "end":duel.clock + float(cfg.life_s), "warm":0.0,
 		"factor":clampf(power * Tuning.f("combo.payload_share"), 0.0, 1.0), "art":null}
@@ -139,6 +145,8 @@ func land(p: SolidPieces.Piece, hit: Dictionary, payload: String, power: float, 
 		area.device = device
 		area.art = device.look
 		area.end = device.expires
+	elif material in Murk.LAYERS:
+		Murk.dress(self, area)
 	elif not duel.headless() and DisplayServer.get_name() != "headless":
 		var picture := Inlay.new()
 		duel.court.add_child(picture)
@@ -152,6 +160,9 @@ func land(p: SolidPieces.Piece, hit: Dictionary, payload: String, power: float, 
 		last = area.device.last
 		return
 	last = {"cast":p.cast, "result":material, "at":point}
+	if material in Murk.LAYERS:
+		_note("spell.ice.impact", point, 0.78 if material == Murk.FOG else 1.22)
+		return
 	_note("cast.spark" if material == "glass" else "spell.earth.impact", point, 1.38 if material == "glass" else 0.76)
 
 
@@ -227,20 +238,25 @@ func peel(p: SolidPieces.Piece, hit: Dictionary) -> bool:
 	if h.is_empty():
 		return false
 	var layer := surface(h.position)
-	if layer.is_empty():
+	if layer.is_empty() or layer.kind in Murk.LAYERS:
 		return false
 	_remove(layer.cast, "restored")
 	return true
 
 
 func _counter(p: SolidPieces.Piece, hit: Dictionary) -> void:
-	if fields.is_empty() or p.form != "bolt" or p.school not in ["sound", "fire"] or not is_instance_valid(p.caster):
+	if fields.is_empty() or p.form != "bolt" or p.school not in ["sound", "fire", "light"] or not is_instance_valid(p.caster):
 		return
 	var h := _landing(p, hit)
 	if h.is_empty():
 		return
 	var layer := surface(h.position)
-	if layer.is_empty() or layer.kind != "glass":
+	if layer.is_empty():
+		return
+	if layer.kind in Murk.LAYERS:
+		Murk.counter(self, layer, p.school, h.position)
+		return
+	if layer.kind != "glass" or p.school == "light":
 		return
 	if p.school == "sound":
 		_remove(layer.cast, "shattered")
@@ -290,7 +306,7 @@ func _release(id: int) -> void:
 func _footing(w: Wizard) -> Dictionary:
 	for foot: Vector3 in RuneTrap.feet_of(w.f):
 		var layer := surface(foot)
-		if not layer.is_empty() and layer.kind == "glass" and duel.clock >= float(layer.warm):
+		if not layer.is_empty() and (layer.kind == "glass" or layer.kind in Murk.LAYERS) and duel.clock >= float(layer.warm):
 			return layer
 	return {}
 
@@ -301,7 +317,7 @@ func _step(w: Wizard) -> void:
 	var layer := {}
 	if not w.airborne() and f.on_ground:
 		layer = _footing(w)
-		if not layer.is_empty() and float(falls.get(id, 0.0)) >= float(cfg.fall_mps):
+		if not layer.is_empty() and layer.kind == "glass" and float(falls.get(id, 0.0)) >= float(cfg.fall_mps):
 			_remove(layer.cast, "shattered")
 			layer = {}
 		falls.erase(id)
@@ -317,6 +333,12 @@ func _step(w: Wizard) -> void:
 		_release(id)
 	if layer.spent.has(id) or slide._riders.has(id) or lab.duel.clock < float(lab.ready_at.get(f.slot, -1.0)):
 		return
+	if layer.kind in Murk.LAYERS:
+		if not lab.contact.pending.is_empty():
+			return
+		if layer.kind == Murk.BLACK:
+			Murk.cross(self, layer, f)
+			return
 	var duration := minf(float(cfg.skid_s), float(layer.end) - duel.clock)
 	if not RuneTrap.claim_control(f, duration):
 		return

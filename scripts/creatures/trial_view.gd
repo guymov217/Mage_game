@@ -219,16 +219,16 @@ static func controls(plan: Dictionary, swapped: bool, charge_mode: bool, charged
 		return ""
 	if charge_mode and single_shock(plan):
 		if plan.get("beam",false):
-			return Loc.t("Draw Z. Pause for 0.1 s. Flick up-right, hold until the ring closes and release.")
-		return Loc.t("Draw Z. Pause at the bottom right for 0.1 s. Flick up-right and release.")
+			return Loc.t("Draw Z. Pause briefly, then flick up and right. Hold still until the ring fills, then release.")
+		return Loc.t("Draw Z. Pause briefly at the bottom right. Flick up and right and release immediately.")
 	if plan.get("beam",false):
-		return Loc.t("Draw, flick up and left, hold until the ring closes, then release.")
+		return Loc.t("Draw, then flick up and left. Hold still at the tip until the ring fills, then release.")
 	if plan.get("combo",false):
 		if plan.has("payload") and (plan.school != "fire" or plan.payload != "water"):
 			return Loc.t("Draw %s. Hold until the ring fills. Draw %s, flick up and left, then release.") % [Loc.t(String(plan.school).capitalize()),Loc.t(String(plan.payload).capitalize())]
 		return Loc.t("Draw Fire. Pause until the ring fills. Keep holding and draw Water, flick up and left, then release.")
 	if plan.get("imbue",false):
-		return Loc.t("Draw M and pause 0.2 s. Still holding, go halfway up, curl right and pull below M. Release.")
+		return Loc.t("Draw M and pause briefly. Still holding, go halfway up, curl right and pull below M. Release.")
 	if plan.get("raise",false):
 		return Loc.t("Draw a square, flick straight up and release. Aim at the gold seal.")
 	if plan.get("rune",false):
@@ -389,9 +389,15 @@ func _mantle_card(right: float, height: float) -> void:
 	_label(Loc.t("Fire")+" · "+Loc.t("Imbue"),top+Vector2(106,25),18,GOLD,144)
 	var pause := top+Vector2(142,58)
 	var waiting := phase>=M_END and phase<M_LIFT
-	for dx: float in [-4.0,4.0]:
-		_ui.draw_line(pause+Vector2(dx,-8),pause+Vector2(dx,8),WHITE if waiting else MINT,4.0)
-	_label("%.1f s"%M_PAUSE,top+Vector2(110,89),18,WHITE if waiting else MINT,64)
+	_ui.draw_arc(pause,16,0,TAU,32,Color(WHITE,0.27),2.5,true)
+	if phase>M_END:
+		var fill := clampf((phase-M_END)/M_PAUSE,0.0,1.0)
+		_ui.draw_arc(pause,16,-PI/2,-PI/2+TAU*fill,32,GOLD if waiting else MINT,2.5,true)
+	if phase>=M_LIFT:
+		_ui.draw_polyline([pause+Vector2(-8,0),pause+Vector2(-3,5),pause+Vector2(8,-6)],MINT,3,true)
+	else:
+		for dx: float in [-4.0,4.0]:
+			_ui.draw_line(pause+Vector2(dx,-7),pause+Vector2(dx,7),WHITE if waiting else MINT,3.0)
 	var detail := top+Vector2(207,70)
 	_hook_guide(detail,109.0,phase-M_LIFT)
 	_ui.draw_circle(_hook_point(detail,109.0,phase-M_LIFT),3.8,WHITE)
@@ -1400,6 +1406,11 @@ func _chapter_ui(size: Vector2, title: String) -> void:
 			point = Vector3.INF
 	if point.is_finite() and not d.drawing():
 		_pointer(point,size)
+	var lecturer := _lecturer()
+	if lecturer and lecturer.age < float(lecturer.memory.get("desk_until",-1.0)):
+		var left := float(lecturer.memory.desk_until)-lecturer.age
+		var fraction := clampf(left/d.Boss.Lecturer.DESK_PAUSE,0.0,1.0)
+		_ui.draw_rect(Rect2(Vector2(size.x*0.38,size.y*0.16),Vector2(size.x*0.24*fraction,3)),MINT)
 
 
 ## What threatens the player this moment, in words. Only the answer page says it: in the fight the creature says it.
@@ -1408,7 +1419,12 @@ func _alert() -> String:
 	if d.challenge and d.challenge.warning() != "":
 		line = Loc.t(d.challenge.warning())
 	if _lecturer():
-		var m := _lecturer().memory
+		var lecturer := _lecturer()
+		var m := lecturer.memory
+		if lecturer.age < float(m.get("desk_until",-1.0)):
+			return Loc.t("Chalk paused. Answer now!")
+		if lecturer.telegraph > 1.0 and d.Boss.Lecturer.desk_offer(lecturer) and not d.drawing() and not d.yard.caster.charged():
+			return Loc.t("Hit the books with an Animation Bolt to pause the lesson.")
 		if m.move in ["last_chalk","last_flight"]:
 			line = Loc.t("Dodge the spell")
 		elif m.move in ["red_correction","eraser_clap","easel_ram","pointer_rap","chalk_stub"]:

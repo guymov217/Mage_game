@@ -311,7 +311,8 @@
   "scripts/ordan/ordan_hud.gd"
  ],
  "Draw": [
-  "scripts/ordan/ordan_hud.gd"
+  "scripts/ordan/ordan_hud.gd",
+  "scripts/ordan/hub/tower_lesson.gd"
  ],
  "Round %d": [
   "scripts/ordan/ordan_hud.gd"
@@ -626,7 +627,8 @@
   "scripts/ordan/book/lab_slate.gd:190"
  ],
  "Leave": [
-  "scripts/ordan/book/lab_slate.gd:191"
+  "scripts/ordan/book/lab_slate.gd:191",
+  "scripts/ordan/hub/academy_session.gd"
  ],
  "Burst": [
   "scripts/ordan/book/book_view.gd",
@@ -3161,7 +3163,8 @@
   "scripts/ordan/ordan_hud.gd"
  ],
  "Backfire": [
-  "scripts/ordan/ordan_hud.gd"
+  "scripts/ordan/ordan_hud.gd",
+  "scripts/ordan/cast_readout.gd"
  ],
  "Unclear ending": [
   "scripts/ordan/ordan_hud.gd"
@@ -3261,5 +3264,128 @@
  ],
  "This page is not finished yet.": [
   "scripts/creatures/trial_ending.gd"
+ ],
+ "Keep holding. When the ring fills, draw the next glyph from the same point.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Draw, then flick up and left. Hold still at the tip until the ring fills, then release.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "For a Fire Mark, draw M, pause briefly, then go down-right and up-right.": [
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Draw Z. Pause briefly at the bottom right. Flick up and right and release immediately.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Draw Z. Pause briefly, then flick up and right. Hold still until the ring fills, then release.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Draw M and pause briefly. Still holding, go halfway up, curl right and pull below M. Release.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "For a Water Mark, draw a wave, pause briefly, then go down-right and up-right.": [
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Draw a clockwise spiral, pause briefly, then go down-right and up-right.": [
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Draw C, pause briefly, then go down-right and up-right.": [
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Draw a triangle, pause briefly, then go down-right and up-right.": [
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Talk to %s": [
+  "scripts/ordan/hub/class_guide.gd"
+ ],
+ "Track story": [
+  "scripts/ordan/hub/academy_journal.gd"
+ ],
+ "Hide guide": [
+  "scripts/ordan/hub/academy_journal.gd"
+ ],
+ "Ready": [
+  "scripts/ordan/cast_readout.gd"
+ ],
+ "Fired": [
+  "scripts/ordan/cast_readout.gd"
+ ],
+ "Weak cast": [
+  "scripts/ordan/cast_readout.gd"
+ ],
+ "Cancelled": [
+  "scripts/ordan/cast_readout.gd"
+ ],
+ "No cast": [
+  "scripts/ordan/cast_readout.gd"
+ ],
+ "release now": [
+  "scripts/ordan/book/ending_help.gd"
+ ],
+ "hold until it lights up": [
+  "scripts/ordan/book/ending_help.gd"
+ ],
+ "Draw a wave. Flick up and left.": [
+  "scripts/ordan/book/spell_lab.gd"
+ ],
+ "Aim and hold the %s mouse button to fire.": [
+  "scripts/ordan/book/ending_help.gd"
+ ],
+ "You held too long. Release as soon as the flick ends.": [
+  "scripts/ordan/book/spell_lab.gd"
+ ],
+ "Hit thin cover to knock back a foe hiding behind it.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Hit a foe on stone to pin a boot. Jump to break free.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Hit the books with an Animation Bolt to pause the lesson.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Chalk paused. Answer now!": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Aim at the floor. Light lifts the fog, leaving slick ice.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Hit a foe to lay black ice. Walk slowly or jump. Fire melts it.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Ray duel": [
+  "scripts/ordan/hub/tower_lesson.gd"
+ ],
+ "Draw M and flick up and right. Hold until the ring fills, then release.": [
+  "scripts/duel/beam_meeting.gd"
+ ],
+ "Aim at their wand. Hold to fire when their Ray appears.": [
+  "scripts/duel/beam_meeting.gd"
+ ],
+ "Keep holding and circle the mouse. Let go to break away.": [
+  "scripts/duel/beam_meeting.gd"
+ ],
+ "Your Ray wins!": [
+  "scripts/duel/beam_meeting.gd"
+ ],
+ "Their Ray wins!": [
+  "scripts/duel/beam_meeting.gd"
+ ],
+ "Steam blocks sight.": [
+  "scripts/duel/beam_meeting.gd"
+ ],
+ "Circle the right stick. Release to break away.": [
+  "scripts/duel/beam_meeting.gd"
+ ],
+ "Their Ray": [
+  "scripts/duel/beam_meeting.gd"
+ ],
+ "Draw a Ray instead. Finish up and right, then hold still.": [
+  "scripts/duel/beam_meeting.gd"
+ ],
+ "Fire meets Water. Let the steam hide you.": [
+  "scripts/duel/beam_meeting.gd"
+ ],
+ "Try again or leave through the menu.": [
+  "scripts/duel/beam_meeting.gd"
  ]
 }

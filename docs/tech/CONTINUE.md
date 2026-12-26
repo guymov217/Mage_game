@@ -69,3 +69,5 @@ Check exit codes, errors and individual assertion totals. For complete checks us
 | Unique pairs | 25 December, branch `game/unique-spells-2026-12-24` with main c9af83a8 joined. Eight ordered pairs and the Nature Tether have their own mechanic, in the School Lab only, each with a drawn suite (49 tests in 8 suites). 32 suites around them and all 465 drawing and data tests pass on the joined source; the full gate was not run. What is built, what stands between them and the other modes: [unique_pairs.md](unique_pairs.md). Bonesetter's name in 15 languages has not been checked by native speakers. |
 
 After each tested milestone, update the branch pointer, evidence, unresolved findings and next action here. Commit source and tests on a work branch and verify the corresponding integration tree. Keep generated videos, user data, private paths and machine-specific log files outside Git.
+
+[Branch notes at 9a5702f3](integration_ca_notes_9a5702f3.md)

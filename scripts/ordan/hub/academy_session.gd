@@ -38,6 +38,8 @@ var class_guide: Control           # the objective line on the screen (class_gui
 const Path := preload("res://scripts/ordan/hub/academy_path.gd")
 const Guide := preload("res://scripts/ordan/hub/academy_guide.gd")
 var guide: Guide                  # the star, the path and the porter in the hub (none in the demo)
+var guide_hidden: bool:
+	get: return not Path.enabled()
 
 
 ## `boot_`: "hub" (straight into the academy: --hub), "boot" (the boot flow: no arguments), "title" (the title even on
@@ -157,7 +159,10 @@ func show_guidance(picked := false) -> void:
 	if wanted and not is_instance_valid(class_guide):
 		class_guide = preload("res://scripts/ordan/hub/class_guide.gd").new()
 		class_guide.set("session", self)
+		# Prompts, pages and the travel cover draw above the guide.
+		class_guide.process_mode = Node.PROCESS_MODE_ALWAYS
 		ui.add_child(class_guide)
+		ui.move_child(class_guide, 0)
 	elif not wanted and is_instance_valid(class_guide):
 		class_guide.queue_free()
 		ui.remove_child(class_guide)
@@ -169,7 +174,9 @@ func show_guidance(picked := false) -> void:
 func set_guidance(on: bool) -> void:
 	Path.set_enabled(on)
 	if is_instance_valid(class_guide):
-		class_guide.set("target", -1)
+		class_guide.call("follow", -1)
+	if not on and is_instance_valid(guide) and guide.visiting():
+		guide.lead()
 	show_guidance()
 
 
@@ -644,7 +651,10 @@ func _leave_duel() -> void:
 	var duel := scene as DuelMatch
 	if duel != null:
 		if not duel.decided:
-			duel.forfeit(0)
+			if duel.ray_lesson():
+				duel._stop_casting()
+			else:
+				duel.forfeit(0)
 		duel.fade_music(Tuning.f("hub.fade_s"))
 	await ui.cover("academy", Tuning.f("hub.fade_s"))
 
@@ -673,6 +683,8 @@ func open_pause(which := "main", focus_id := "") -> void:
 				list.append(["lab", "Enter the lab"])
 				list.append(["book", "Open the book"])
 				list.append(["arrive", _arrive_label()])
+			elif scene is DuelMatch and scene.ray_lesson():
+				list.append(["leave_ray", "Leave"])
 			else:
 				list.append(["forfeit", "Forfeit"])
 			list.append(["quit", "Quit to the title"])
@@ -832,11 +844,14 @@ func _on_pause(id: String) -> void:
 			open_pause("main")
 		"forfeit":
 			open_pause("forfeit")
+		"leave_ray":
+			if scene is DuelMatch and scene.ray_lesson():
+				back_to_academy()
 		"forfeit_yes":
 			back_to_academy()
 		"quit":
 			# Back to the title (1.1): in the hub at once; a duel asks first and counts as a loss.
-			if in_hub:
+			if in_hub or (scene is DuelMatch and scene.ray_lesson()):
 				ui.close_pause()
 				quit_to_title()
 			else:
@@ -968,11 +983,12 @@ func open_class(station := -1, tower: HubSpot = null, lesson := false) -> void:
 	_card_forced = false
 	# Keep the hub alive while the pupils talk and demonstrate. HubInput
 	# consumes all events and holds the avatar still for this overlay.
+	var requested_story: bool = not lesson and is_instance_valid(class_guide) and class_guide.call("story_at", station)
 	if tower != null:
 		overlay = preload("res://scripts/ordan/hub/tower_lesson.gd").new()
 		ui.add_child(overlay)
 		overlay.call("setup",tower,boot != "demo")
-	elif not lesson and _step_kind() == "chapter" and int(guide.errand.station) == station:
+	elif not requested_story and not lesson and _step_kind() == "chapter" and int(guide.errand.station) == station:
 		overlay = preload("res://scripts/ordan/hub/quest_offer.gd").new()
 		ui.add_child(overlay)
 		overlay.call("setup", guide.errand)
@@ -984,6 +1000,8 @@ func open_class(station := -1, tower: HubSpot = null, lesson := false) -> void:
 		ui.add_child(overlay)
 	else:
 		overlay = preload("res://scripts/ordan/hub/study_group.gd").new()
+		overlay.set("story_key","A" if ui.pad else "F5")
+		overlay.set("story_offer", requested_story)
 		ui.add_child(overlay)
 		overlay.call("setup", station)
 		overlay.set("on_way", _step_kind() == "class" and not guide.errand.get("picked", false) and int(guide.errand.subject) == station % 4)
@@ -1024,7 +1042,7 @@ func _on_seal(station: int) -> void:
 	if is_instance_valid(class_guide):
 		var target: int = class_guide.get("target")
 		if target >= 0 and target%4 == station%4:
-			class_guide.set("target", -1)
+			class_guide.call("follow", -1)
 			show_guidance()
 
 
@@ -1045,18 +1063,23 @@ func _leave_class(action: String, target: int) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	match action:
 		"track":
-			show_guidance(true)
-			class_guide.call("follow",target)
+			if target < 0:
+				set_guidance(true)
+				class_guide.call("follow_story")
+			else:
+				show_guidance(true)
+				class_guide.call("follow",target)
+		"hide_guide": set_guidance(false)
 		"talk": open_class(target, null, true)
 		"map": open_map()
 		"place":
 			show_guidance(true)
-			class_guide.set("target", -1)
+			class_guide.call("follow", -1)
 			if is_instance_valid(guide):
 				guide.visit(place)
 		"next", "lead":
 			if is_instance_valid(class_guide):
-				class_guide.set("target", -1)
+				class_guide.call("follow", -1)
 			show_guidance()
 			if action == "lead" and is_instance_valid(guide):
 				guide.lead()

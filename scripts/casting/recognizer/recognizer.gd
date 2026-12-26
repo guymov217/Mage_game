@@ -460,7 +460,7 @@ func recognize(stroke: Stroke, opts: Dictionary = {}) -> RecognitionResult:
 	var pre_charge: float = fin["charge"]
 	# --- holds: charge, beam ----------------------------------------------------------------------------------------
 	var end_hold: float = float(fin.get("hold", f.final_hold))
-	if res.ending == "bolt" and end_hold >= _beam_hold:
+	if res.ending == "bolt" and roundi(end_hold * 1000.0) >= roundi(_beam_hold * 1000.0):
 		res.ending = "beam"
 	if res.ending == "bolt" or res.ending == "beam":
 		res.beam_hold_s = end_hold

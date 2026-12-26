@@ -2,6 +2,7 @@ extends Node
 ## A single paid contact on a real body. One CC claim, then at most one
 ## short, avoidable reply. No ray damage, delayed status application or
 ## second hit event. The second school samples the motion it inherits.
+const Transfer := preload("res://scripts/duel/mixed_reply.gd")
 const Profile := preload("res://scripts/duel/contact_profile.gd")
 const Trace := preload("res://scripts/duel/school_contact_art.gd")
 const U := Vector3.UP
@@ -54,13 +55,21 @@ func _physics_process(_dt: float) -> void:
 	if old.distance_to(chest) > float(cfg.escape_m):
 		_cancel("escaped")
 		return
+	# Use the same frame of reference as the arrow at the point of
+	# contact. A step sideways can turn a pull or redirect a skid.
+	var travel := (chest-old)/float(cfg.escape_m)
 	if lab.duel.clock < float(pending.when):
+		if is_instance_valid(cue) and not pending.lead.is_zero_approx():
+			var expected := Transfer.reply(pending.id,pending.axis,pending.lead,pending.preview,travel)
+			if not expected.is_zero_approx():
+				cue.set("heading",expected.normalized())
 		return
 	if not lab._clear(old, chest):
 		_cancel("covered")
 		return
 	var part: VoxelPart = pending.part if is_instance_valid(pending.part) else f.torso
 	var sample := Profile.current(lab, f, part, pending.axis, pending.id)
+	sample = Transfer.reply(pending.id,pending.axis,pending.lead,sample,travel)
 	var wish := Profile.combine(sample, pending.native_request, pending.share)
 	var actual := _apply(f, pending.id, wish)
 	last["reply"] = actual
@@ -85,11 +94,13 @@ func start(f: Fighter, part: VoxelPart, axis: Vector3, a: String, b: String, str
 		first = _apply(f, a, Profile.combine(lead, native_first, cap * share))
 	var delay := float(Profile.definition(b)[2])
 	var follow := Profile.current(lab, f, part, axis, b)
+	var carried := (first / maxf(0.001, cap*share)).limit_length(1.0)
+	var predicted := Transfer.reply(b,axis,carried,follow,Vector3.ZERO)
 	var at := f.torso.global_position
 	pending = {"f":f, "part":part, "id":b, "when":lab.duel.clock + delay, "from":at, "axis":axis,
-		"native_request":native_last, "share":cap * (1.0 - share)}
+		"lead":carried, "preview":follow, "native_request":native_last, "share":cap * (1.0 - share)}
 	last = {"a":a, "b":b, "outcome":"pending", "first":first, "reply":Vector3.ZERO, "budget":cap}
-	cue = Trace.answer(lab.duel.court, at, b, follow, delay)
+	cue = Trace.answer(lab.duel.court, at, b, predicted, delay)
 	set_physics_process(true)
 	return true
 

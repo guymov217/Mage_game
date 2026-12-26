@@ -33,7 +33,7 @@ func _trace(d: CreatureDirector, beam: bool) -> bool:
 	if beam:                     # any form answers the rod; the hint itself shows the bolt
 		plan.erase("bolt")
 		plan.beam = true
-	var how := Loc.t("Draw Z. Pause for 0.1 s. Flick up-right, hold until the ring closes and release.") if beam else Loc.t("Draw Z. Pause at the bottom right for 0.1 s. Flick up-right and release.")
+	var how := Loc.t("Draw Z. Pause briefly, then flick up and right. Hold still until the ring fills, then release.") if beam else Loc.t("Draw Z. Pause briefly at the bottom right. Flick up and right and release immediately.")
 	t.eq(Coach.controls(plan,false,true,false,false), how, "the displayed instruction follows the nib")
 	var line := Coach.icon_line(GlyphShapes.build(d.glyph("lightning")))
 	var corner := Coach.shock_nib(line, Coach.SHOCK_STOP)

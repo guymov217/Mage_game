@@ -7,6 +7,7 @@ signal scroll_duel(school: String)
 var in_course := false
 
 const Book = preload("res://scripts/ordan/book/grimoire.gd")
+const EndingHelp := preload("res://scripts/ordan/book/ending_help.gd")
 const Scrolls := preload("res://scripts/ordan/book/ink_scrolls.gd")
 const Contest := preload("res://scripts/ordan/book/scroll_duel.gd")
 const Awards := preload("res://scripts/ordan/book/academy_awards.gd")
@@ -117,7 +118,10 @@ func _select(index: int) -> void:
 	_award_button(_select.bind(active))
 	var heading := Loc.t(String(row.subject).capitalize()) if primer else Book.title(row)
 	_label(heading, 788, 45, 584, 62, 42 if heading.length() < 21 else 29, INK, primer)
-	_label(Loc.t("Start at the red dot") if primer else _formula(row), 793, 111, 574, 42, 26, RUST)
+	var compare: bool = not primer and row.form in ["bolt", "beam"]
+	_label(Loc.t("Start at the red dot") if primer else _formula(row), 793, 104 if compare else 111, 574, 42, 26, RUST)
+	if compare:
+		_label(EndingHelp.comparison(), 793, 146, 574, 29, 20, TEAL)
 	_ink(row, Vector2(1080, 322), 175)
 	if primer:
 		_label(_primer_cue(row), 804, 475, 552, 117, 23, INK, false, true, true)
@@ -304,7 +308,7 @@ func _primer_cue(row: Dictionary) -> String:
 		"air": return Loc.t("Trace a spiral. Release at the end for an Air Burst.")
 		"earth": return Loc.t("Draw a square. Finish with a long horizontal line. Release, aim and click to place the Wall.")
 		"fire": return Loc.t("Hold the %s mouse button. Draw an M from the lower left and release for a close Burst.") % hand
-	return Loc.t("Hold the %s mouse button. Draw, flick up and left, then release. Aim and click.") % hand
+	return Loc.t("Hold the %s mouse button. Draw, flick up and left, then release. Aim and click.") % hand + "\n" + EndingHelp.comparison()
 
 
 func _seal_page() -> void:
@@ -405,7 +409,7 @@ func _formula(row: Dictionary) -> String:
 	var line := Loc.t(String(row.subject).capitalize())
 	if row.payload != "":
 		line += "  +  " + Loc.t(String(row.payload).capitalize())
-	return line + "    /    " + Loc.t(String(row.form).capitalize())
+	return line + "    /    " + EndingHelp.form_name(row.form)
 
 
 func _place(c: Control, x: int, y: int, w: int, h: int) -> void:

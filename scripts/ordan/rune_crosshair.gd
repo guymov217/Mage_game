@@ -28,6 +28,9 @@ var cut := -1.0                  # 0..1: a hold cut short at the pen breaks its 
 var _cut_k := 0.0
 var _cut_at := Vector2.ZERO
 var _path: Stroke                # local hand only. Guests have a predicted Line2D instead.
+const EndingHelp := preload("res://scripts/ordan/book/ending_help.gd")
+var pause_fraction := -1.0        # ready to append another symbol
+var tip_fraction := -1.0         # 0..1 only for a recognized Bolt ending
 var dim := false                 # a stroke is being drawn: the crosshair steps back, the pen leads
 var form := ""                   # the charged form's reticle ("" the crosshair): bolt | beam | wall | rune | summon
 var fuse := -1.0                 # the charged spell's fuse left, 1..0 (< 0: none)
@@ -59,6 +62,8 @@ static func fit_pen(offset: Vector2, half: Vector2) -> float:
 
 func begin_pen(viewport_size: Vector2, path: Stroke = null) -> void:
 	_pen_origin = viewport_size * 0.5
+	pause_fraction = -1.0
+	tip_fraction = -1.0
 	pen_fit = 1.0
 	_path = path
 	pen = _pen_origin
@@ -82,6 +87,8 @@ func break_hold(k: float, raw: Vector2) -> void:
 func end_pen() -> void:
 	pen = null
 	hold = -1.0
+	pause_fraction = -1.0
+	tip_fraction = -1.0
 	pen_fit = 1.0
 	_path = null
 	dim = false
@@ -147,6 +154,20 @@ func _draw() -> void:
 			draw_circle(p, maxf(2.5,3.4*k), Color.WHITE)
 		else:
 			draw_circle(p, 2.4 * k, PEN)
+		# The shared hold ring takes priority, including on guests. Use
+		# the local guide only while no authoritative ring is drawn.
+		var progress := tip_fraction if tip_fraction>=0.0 else pause_fraction
+		if hold < 0.0 and progress >= 0.0:
+			var radius := maxf(11,14*k)
+			var mint := Color("90ffe0")
+			draw_arc(p,radius,0,TAU,40,Color("101628db"),5*k,true)
+			if progress>0.0:
+				draw_arc(p,radius,-PI/2,TAU*progress-PI/2,40,mint if progress>=1.0 else PEN,3*k,true)
+			if progress>=1.0:
+				draw_circle(p,0.82*radius,Color("101628ec"))
+				draw_polyline([p+Vector2(-0.51,0.0)*radius,p+Vector2(-0.13,0.4)*radius,p+Vector2(0.54,-0.33)*radius],mint,2.6*k,true)
+		if hold < 0.0 and tip_fraction >= 0.0 and OrdanHud.name_mode() != "off":
+			_draw_tip(p,vs,clampf(k,0.78,1.7))
 		if hold >= 0.0:
 			_draw_hold(p, k)
 
@@ -185,6 +206,37 @@ func _draw_cut(k: float) -> void:
 		draw_arc(p, r, a0, a1, 10, Color(ink, 0.3 * fade), w, true)
 		if lit > a0:
 			draw_arc(p, r, a0, lit, 10, Color(ink, ink.a * fade), w, true)
+
+
+## Keep the form meter beside the fitted pen even on very large drawings.
+## The bright underline changes sides so colour is not the only cue.
+func _draw_tip(p: Vector2, vs: Vector2, k: float) -> void:
+	var font := OrdanFonts.name_font(Loc.code())
+	var px := roundi(18*k)
+	var bolt := Loc.t("Bolt")
+	var ray := EndingHelp.form_name("beam")
+	var left := ceilf(font.get_string_size(bolt,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x)
+	var right := ceilf(font.get_string_size(ray,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x)
+	var w := minf(left+right+85*k,vs.x-12)
+	var pos := Vector2(clampf(p.x-w*0.5,6.0,vs.x-w-6),p.y+20*k)
+	if pos.y+40*k>vs.y:
+		pos.y = p.y-55*k
+	var active := tip_fraction>=1.0
+	var dimmed := Color("bdc3c9")
+	var mint := Color("90ffe0")
+	draw_rect(Rect2(pos,Vector2(w,34*k)),Color("101628ed"))
+	var y := 17*k
+	var x0 := 10*k
+	var x1 := w-right-10*k
+	draw_string(font,pos+Vector2(x0,22*k),bolt,HORIZONTAL_ALIGNMENT_LEFT,-1,px,dimmed if active else PEN)
+	draw_string(font,pos+Vector2(x1,22*k),ray,HORIZONTAL_ALIGNMENT_LEFT,-1,px,mint if active else dimmed)
+	var a := pos+Vector2(x0+left+9*k,y)
+	var b := pos+Vector2(x1-9*k,y)
+	draw_line(a,b,Color("525768"),3*k,true)
+	draw_line(a,a.lerp(b,tip_fraction),mint if active else PEN,3*k,true)
+	draw_circle(a.lerp(b,tip_fraction),3.4*k,mint if active else PEN)
+	var edge := pos+Vector2(x1 if active else x0,29*k)
+	draw_line(edge,edge+Vector2.RIGHT*(right if active else left),mint if active else PEN,2*k,true)
 
 
 func _draw_reticle(r: String, c: Vector2, k: float, a: float) -> void:
