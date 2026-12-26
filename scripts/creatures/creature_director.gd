@@ -503,6 +503,12 @@ func impact(a: Creature, school: String, form: String, power: float, at: Vector3
 	ev.velocity = -ev.normal * float(_balance.spell_impulse) * power
 	if spell:
 		ev.kind = spell.damage_kind
+		if spell.has_meta(&"pair_contact"):
+			var original: HitEvent = spell.get_meta(&"pair_contact")
+			ev.can_sever = original.can_sever
+			for key: StringName in [&"bone_safe", &"no_auto_ignite"]:
+				if original.has_meta(key):
+					ev.set_meta(key, original.get_meta(key))
 		# A story contact rebuilds the HitEvent from the pair's spec.
 		# Preserve the shallow rake even on a limb already close to severing.
 		if spell.subject == "telekinesis" and spell.payload == "blades":

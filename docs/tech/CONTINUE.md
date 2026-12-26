@@ -2,6 +2,14 @@
 
 Checkpoint BX, 24 December 2026. `main` is the current game. Each new piece of work has its own branch, which is merged back into `main` and deleted when it works (CLAUDE.md, BRANCHES). The milestone BX is commit `84caa039`. 267 older branches are fully contained in `main` and Guy approved deleting them; [their names and commits](merged_branches_2026-12-24.txt) are listed. The cloud session cannot delete branches or push tags (GitHub answers 403), so run this from a computer with full access, in Git Bash: `grep -v "^#" docs/tech/merged_branches_2026-12-24.txt | tr -d "\r" | cut -d" " -f2 | xargs -n 40 git push origin --delete`. Branches finished on 25 December are in [a second list](merged_branches_2026-12-25.txt); the same command with that file name deletes them. Eight older branches hold commits `main` does not have and wait for Guy's answer: `docs/handover`, `docs/handover-gpt`, `docs/handover-2026-12-20-c`, `docs/handover-2026-12-20-d`, `backup/maps-library-wip`, `backup/env-courtyard-wip`, `chore/workflow-scripts`, `sound/sfx-voxel`.
 
+## 26 December · first seven of Wave 2
+
+`game/pairs-wave2h-2026-12-26` builds on G. The registry now has 56 of 756 ordered mixed pairs with eight forms. 700 remain short of eight, including Fire then Nature. This count describes implemented forms. The full combined gate, human balance, online and ranked play are open. See [H in the pairs plan](pairs_plan.md).
+
+Run `test_pairs_pulse,test_grove,test_hoarfrost,test_pairs_burning_glass,test_nightglass,test_pairs_icicle,test_leech,test_pairs_wave2h,test_pair_bot` plus the beast and seat sweeps. For an unassisted first release across the 56 new forms, run `--fixed-fps 120 -- --probe pair_first_draw pulse,grove,hoarfrost,burning_glass,nightglass,icicle,leech 3`. Keep failures. H's first-release run got 166/168. Leech Nova seed 12 spent on Life + Air Burst. Leech Imbue seed 36 spent on Life + Blood Rune. Work on recognition separately before integration. The other suites can redraw an uncertain glyph and cannot stand in for this probe.
+
+Next work in parallel is the existing book's evidence-based notes, the recognizer, then batch I. Keep the campaign boss, academy and broader input work queued. Preserve the separate integration run.
+
 ## 26 December · the last seven ordinary pairs
 
 `game/pairs-wave1g-2026-12-26` follows E. The ordinary seven have all 42 ordered pairs in the registry. Across all schools 49 of 756 ordered mixed pairs have eight forms, with 707 still short of that mark including Fire then Nature. Nature's solo tether is outside that count. See [batch G and the wave review](pairs_plan.md). This is a development branch. Ranked and network integration, human tests and the full combined gate are still open. Keep main unchanged until the combined gate passes.

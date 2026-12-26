@@ -3,9 +3,9 @@ extends Node
 ## Run one of five four-seed blocks per pairing. Tier 0 measures the default
 ## against the scripted beginner. --pairs gives both seats a wide book.
 ## --count=N runs consecutive seeds in one process. --only-pairs=a+b,c+d
-## or --skip-pairs=a+b,c+d changes the probe's ordinary pair registry,
+## or --skip-pairs=a+b,c+d changes this probe's active pair registry,
 ## never the glyphs, spell payment or combat code. --skip-pairs=all disables
-## ordinary overrides. The normal seven-school book stays the same.
+## the book's overrides. The same glyphs stay available to both seats.
 const Duel := preload("res://tests/duel_bot_kit.gd")
 const Wide := preload("res://tests/pair_duel_kit.gd")
 const Pairs := preload("res://scripts/duel/pairs/unique_pairs.gd")
@@ -54,18 +54,19 @@ func _ready() -> void:
 	if wide:
 		header["pairs"] = true
 	if not subset.is_empty():
-		var choices := Pairs.in_book(GlyphBank.mvp_symbols(), Tuning.arr("duel.forms"))
+		var glyphs := Wide.wide() if wide else GlyphBank.mvp_symbols()
+		var choices := Pairs.in_book(glyphs, Tuning.arr("duel.forms"))
 		var selected: Array = choices if subset == "all" else Array(subset.split(","))
-		if wide or not selected.all(func(id): return id in choices):
+		if not selected.all(func(id): return id in choices):
 			_usage()
 			return
-		# The table also contains non-ordinary rows. Leave those intact
-		# so that an empty selection does not reload the file on access.
+		# Leave the solo tether in place. No duel form selects it and
+		# table() would otherwise reload the registry if it were empty.
 		var rows := Pairs.table()
 		for id: String in choices:
 			if (id in selected) != keep:
 				rows.erase(id)
-		var active := Pairs.in_book(GlyphBank.mvp_symbols(), Tuning.arr("duel.forms"))
+		var active := Pairs.in_book(glyphs, Tuning.arr("duel.forms"))
 		if active.size() != (selected.size() if keep else choices.size() - selected.size()):
 			_usage()
 			return
@@ -75,6 +76,13 @@ func _ready() -> void:
 	var failed := false
 	for sd in range(first, first + count):
 		var r := await Duel.play(self, a, b, sd, cap, beginner, reverse, Wide.wide() if wide else [])
+		# Decisions, announced casts and landed hits are three different things.
+		var planned := [{}, {}]
+		for slot in 2:
+			for entry: Dictionary in r.history[slot]:
+				if entry.what == "pair":
+					planned[slot][entry.pair] = int(planned[slot].get(entry.pair, 0)) + 1
+		r["planned"] = planned
 		r.erase("history")
 		r["seed"] = sd
 		print("RESULT ", JSON.stringify(r))
@@ -84,5 +92,5 @@ func _ready() -> void:
 
 
 func _usage() -> void:
-	printerr("duel_bot_batch expects a tier (0 or 2 to %d) and first seed (1, 5, 9, 13 or 17), optionally --count=N, --reverse and --pairs, or an ordinary --only-pairs=LIST / --skip-pairs=LIST" % Tuning.i("bot.levels"))
+	printerr("duel_bot_batch expects a tier (0 or 2 to %d) and first seed (1, 5, 9, 13 or 17), optionally --count=N, --reverse and --pairs, with optional --only-pairs=LIST / --skip-pairs=LIST" % Tuning.i("bot.levels"))
 	get_tree().quit(2)

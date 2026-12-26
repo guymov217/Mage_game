@@ -498,3 +498,11 @@ test_glass_cut
 test_thaw_splash
 test_thaw_runoff
 test_edge_pairs
+test_pairs_pulse
+test_grove
+test_hoarfrost
+test_pairs_burning_glass
+test_nightglass
+test_pairs_icicle
+test_leech
+test_pairs_wave2h

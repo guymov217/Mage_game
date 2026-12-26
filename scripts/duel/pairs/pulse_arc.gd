@@ -1,0 +1,88 @@
+extends RefCounted
+## Resolve conductors at the moment of the splash. All links, including
+## those via loose metal or a puddle, spend the same hop allowance.
+const UP := Vector3.UP
+const METALS := ["iron", "steel", "gold", "bronze", "metal"]
+
+
+static func conductive(c: Node, f: Fighter) -> bool:
+	if is_instance_valid(Matter.current):
+		for p: VoxelPart in f.parts:
+			if not is_instance_valid(p) or p.missing or p.severed:
+				continue
+			if float(Matter.current.read(p).wet) > 0.05:
+				return true
+			for plate: Dictionary in p.get_meta(&"armor", []):
+				if plate.mat in METALS and 1 in plate.on:
+					return true
+	if not f is Creature:
+		if ClothLayer.on() and ClothLayer.soak_k(f) > 0.06:
+			return true
+		for sole: Vector3 in RuneTrap.feet_of(f):
+			if c.home.soaked(sole):
+				return true
+	return false
+
+
+static func candidates(c: Node, from: Vector3) -> Array:
+	var out := []
+	for f: Fighter in c.others():
+		if not DuelDodge.passing(f) and conductive(c, f):
+			out.append({"at": c.skin_at(f, from), "f": f})
+	for p: SolidPieces.Piece in c.court.solid.live():
+		if p.school == "metal" or p.mat.begins_with("metal"):
+			out.append({"at": p.pos, "f": null})
+	for pool: Dictionary in c.home.water_floor.pools:
+		if float(pool.chill) <= 0.0:
+			out.append({"at": pool.at + UP * 0.07, "f": null})
+	return out
+
+
+static func closest(c: Node, points: Array, at: Vector3, reach: float, aim := Vector3.ZERO) -> Dictionary:
+	var best := {}
+	for point: Dictionary in points:
+		var d: Vector3 = point.at - at
+		var gap := d.length()
+		if gap <= 0.13 or gap >= reach:
+			continue
+		if not aim.is_zero_approx() and aim.angle_to(d) > deg_to_rad(float(c.cfg.seek_cone_deg)):
+			continue
+		if c.sees(at, point.at):
+			best = point
+			reach = gap
+	return best
+
+
+## Change the launch direction only. The real sweep still hits the first
+## intervening body, so moving after the wand flashes makes the arc miss.
+static func launch(c: Node, from: Vector3, aim: Vector3) -> Vector3:
+	var best := closest(c, candidates(c, from), from, float(c.cfg.beam_m), aim)
+	if best.is_empty():
+		return aim
+	c.note("bent", best.at)
+	return from.direction_to(best.at)
+
+
+static func chain(c: Node, start: Vector3, first: Fighter) -> void:
+	var points := candidates(c, start)
+	points = points.filter(func(n): return n.f == null or (n.f != first and not c.struck.has(n.f.get_instance_id())))
+	var at := start
+	for i in int(c.cfg.chain_links):
+		var next := closest(c, points, at, float(c.cfg.chain_range_m))
+		if next.is_empty():
+			break
+		points.erase(next)
+		var f: Fighter = next.f
+		var d := at.direction_to(next.at)
+		c.trace(at, next.at)
+		c.note("links", i + 1)
+		if f != null:
+			if c.warded(f, d, next.at, "lightning"):
+				break
+			var p: VoxelPart = c.brushes(f, next.at, 0.32)
+			if p == null:
+				break
+			c.jolt(f, p, next.at, d, float(c.cfg.chain_link_share), false)
+		else:
+			c.home.touch("lightning", "burn", next.at, 0.0, at, c, c.source.slot)
+		at = next.at

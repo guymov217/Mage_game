@@ -96,6 +96,7 @@ func now(me: Dictionary, foe: Dictionary) -> Dictionary:
 		"wet": here.soaked(at.slide(UP)) or (other != null and ClothLayer.soak_k(other.f) >= float(cfg.wet_k)),
 		"zone_between": (here.hazard(at.lerp(me.pos, 0.35)) as Vector3).is_finite(),
 		"shots": _shot_at(me), "held_fast": other != null and other.f.slow_timer > 0.0 and other.f.slow_factor <= 0.05,
+		"open_cut": bool(foe.get("open_cut", false)),
 		"own_low": float(me.mana) <= float(cfg.low_mana)}
 
 

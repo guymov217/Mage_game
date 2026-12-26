@@ -115,7 +115,7 @@ class Story extends Room:
 			if e.a == f and e.cast == cast and e.school == ev.school:
 				e.J += J
 				return true
-		waiting.append({"a": f, "school": ev.school, "kind": ev.kind, "heat": ev.heat, "at": ev.point, "way": -ev.normal, "J": J,
+		waiting.append({"a": f, "school": ev.school, "contact": ev, "at": ev.point, "way": -ev.normal, "J": J,
 			"mps": maxf(1.0, ev.velocity.length()), "cast": cast, "spec": cast.spec, "id": cast.trial_id})
 		return true
 
@@ -147,10 +147,15 @@ class Story extends Room:
 			if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
 				one.set(p.name, s.get(p.name))
 		one.mass_kg = float(e.J) / float(e.mps)
-		one.damage_kind = e.kind
-		one.heat = e.heat
-		one.wet = 0.0
-		one.charge_e = 0.0
+		# A pair finishes dressing its HitEvent after strike() returns.
+		# Read the contact here. The first hit defines the point and its
+		# material, later hits in this step only contribute momentum.
+		var hit: HitEvent = e.contact
+		one.damage_kind = hit.kind
+		one.heat = hit.heat
+		one.wet = hit.wet
+		one.charge_e = hit.charge_e
+		one.set_meta(&"pair_contact", hit)
 		var other: String = s.payload if e.school == s.subject else s.subject
 		d.projectiles.landed(e.id)
 		d.impact(e.a, e.school, s.form, s.power, e.at, e.way, other, "", e.id, one, e.mps)

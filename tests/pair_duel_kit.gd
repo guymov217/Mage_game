@@ -1,6 +1,13 @@
 extends "res://tests/pair_kit.gd"
 ## A real offline duel, without the School Lab, whose books hold the unique pairs.
-const BOOK := {"thaw_runoff": ["triangle", "M"],
+const BOOK := {"leech": ["heart", "drop"],
+	"icicle": ["less_than", "triangle"],
+	"nightglass": ["crescent", "triangle"],
+	"burning_glass": ["plus", "M"],
+	"hoarfrost": ["Y", "triangle"],
+	"grove": ["Y", "wave"],
+	"pulse": ["Z", "wave"],
+	"thaw_runoff": ["triangle", "M"],
 	"thaw_splash": ["M", "triangle"],
 	"glass_cut": ["triangle", "barb"],
 	"shear": ["spiral", "barb"],
@@ -33,6 +40,11 @@ static func wide() -> Array:
 	for sym: String in EXTRA:
 		if sym not in out:
 			out.append(sym)
+	# Keep the familiar ordering, then include every new pair's glyphs.
+	for symbols: Array in BOOK.values():
+		for glyph: String in symbols:
+			if glyph not in out:
+				out.append(glyph)
 	return out
 
 

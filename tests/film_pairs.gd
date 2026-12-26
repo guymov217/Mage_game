@@ -213,6 +213,7 @@ func _session(id: String) -> void:
 	if OS.get_environment("HAND") != "":
 		first_hand = int(OS.get_environment("HAND"))
 	var std := "+" in id
+	var setup := OS.get_environment("PAIR_SCENE") == "examples" and id in ["size+ice", "life+blood", "lightning+water"]
 	if std:
 		var syms := Array(id.split("+")).map(func(s): return Grammar.school(s).symbol)
 		var form := OS.get_environment("SECOND") if OS.get_environment("SECOND") != "" else "wall"
@@ -221,6 +222,11 @@ func _session(id: String) -> void:
 		casts_std = [[syms, "bolt", "lead", WIDE_S], [syms, "bolt", "lead", TAKE_S, "close"], [syms, form, spot, TAKE_S, "shot"]]
 		if film_endings:
 			casts_std = [[syms, "bolt", "lead", WIDE_S], [syms, "beam", "lead", TAKE_S]]
+		if setup:
+			# Separate examples. Never substitute these for the identical
+			# unlabelled takes used in a recognition comparison.
+			GAP = 8.7 if id == "size+ice" else (1.6 if id == "lightning+water" else 5.4)
+			casts_std = [[syms, "nova", "ahead", 3.1, "shot", "still"]] if id == "lightning+water" else [[syms, "bolt", "now", 3.0, "close", "still"]]
 	var shot: Dictionary = {"arena": "bell_market", "casts": casts_std} if std else SHOTS[id]
 	var casts: Array = shot.casts
 	if OS.get_environment("CAST") != "":
@@ -228,6 +234,12 @@ func _session(id: String) -> void:
 	m = await lab_match(casts[0][0], {"headless": false, "arena": String(shot.get("arena", "courtyard")) if OS.get_environment("ARENA") == "" else OS.get_environment("ARENA"), "pairs_both_seats": shot.get("both", false), "round_s": 300.0, "final_test_at_s": 290.0}.merged({"school_lab": false, "party": false, "foe": "still", "book": Wide.wide(), "clear_lane": true} if std else {}, true))
 	m.inputs[0].frame_clock = true
 	m.inputs[1].frame_clock = true
+	var observed := {}
+	if setup:
+		_stands = true
+		pairs_of(m).said.connect(func(c: Node, what: String) -> void:
+			if c.spec.subject + "+" + c.spec.payload == id:
+				observed[what] = true)
 	for at: Vector3 in shot.get("wood", []):
 		m.court.add_wood_screen(at, 0.5)
 	if shot.get("hurt", false):
@@ -269,6 +281,20 @@ func _session(id: String) -> void:
 				m.wizard(i).f.teleport(Vector3((i - 0.5) * GAP, 0.0, LANE_Z + 0.9 * i), true)
 			await Kit.steps(self, 40)
 		var began := _frame
+		if setup and id == "life+blood":
+			# Open a wound with a real blade. A fresh cut from Leech itself
+			# must never be the source of its own healing.
+			var ci := m.court.caster
+			aim_at(m, foe.torso.global_position)
+			await draw(m.court, pair_stroke(m, ["barb"], "bolt"), ci.wand_hand())
+			if not check(ci.charged() and m.casters[0].charge.ev.spec.subject == "blades", "draw the cutting blade"):
+				continue
+			aim_at(m, foe.torso.global_position)
+			await tap(m.court, ci.wand_hand())
+			await Kit.steps(self, HZ)
+			var vein := preload("res://scripts/duel/pairs/leech_vine.gd").nearest(foe, foe.torso.global_position)
+			if not check(vein != null and foe.alive, "real blade wound before Life"):
+				continue
 		# Film the prerequisite as input too. There is no pool on dry stone.
 		if id == "telekinesis+water":
 			var foot := m.wizard(0).f.torso.global_position.slide(UP)
@@ -309,7 +335,8 @@ func _session(id: String) -> void:
 			# Same flick on both takes. Only the release changes.
 			gesture.released_at = gesture.times[-1] + (Tuning.f("casting.beam_hold_s") + 0.35 if row[1] == "beam" else 0.33)
 		await draw(m.court, gesture, m.court.caster.wand_hand())
-		var out: bool = row[1] == "imbue" and pairs_of(m) != null and pairs_of(m).last != before and pairs_of(m).last.spec.form == "imbue"     # (a Mantle needs no aim)
+		# Mantles and self-centred Novas can leave on release.
+		var out: bool = row[1] in ["imbue", "nova"] and pairs_of(m) != null and is_instance_valid(pairs_of(m).last) and pairs_of(m).last != before and pairs_of(m).last.spec.form == row[1]
 		if not check(out or m.court.caster.charged(), "%s %s drawn" % [row[0], row[1]]):
 			var r: RecognitionResult = m.casters[0].ctx.last_result
 			print("FILM read ", r.ending if r != null else "", " ", r.quality if r != null else -1)
@@ -320,12 +347,17 @@ func _session(id: String) -> void:
 			aim_at(m, _spot(String(row[2]), foe))
 			if std and stills == "":
 				get_viewport().disable_3d = false
-		if std and not out:
-			var spell: SpellSpec = m.casters[0].charge.ev.spec
+		if std:
+			var spell: SpellSpec = pairs_of(m).last.spec if out else m.casters[0].charge.ev.spec
 			if not check(spell.subject+"+"+spell.payload==id and spell.form==row[1] \
 					and spell.quality==RecognitionResult.Quality.CLEAN,"clean "+id+" "+String(row[1])):
 				m.court.caster.cancel("held")
 				continue
+		if setup and id == "size+ice":
+			var back := foe.torso.global_position.slide(UP) + Vector3.RIGHT * 0.68
+			m.court.add_wood_screen(back, PI * 0.5)
+			await Kit.steps(self, 5)
+			aim_at(m, foe.torso.global_position)
 		var fired := _frame
 		if "threat" in row:
 			_threat(foe)
@@ -352,7 +384,7 @@ func _session(id: String) -> void:
 			if answer and not replied and not m.casters[1]._twist_direction().is_zero_approx():
 				replied = true
 				_cast_back()
-			if "shot" in row and i == 96:
+			if "shot" in row and i == 96 and not setup:
 				_shoot(foe)
 			if "bolt_away" in row and i in range(130, 150):
 				# He bolts for the wall.
@@ -371,6 +403,10 @@ func _session(id: String) -> void:
 			await get_tree().physics_frame
 		if answer:
 			check(replied and not _drawing, "the rival had time to answer the twist")
+		if setup:
+			var wanted: String = {"life+blood": "drank", "size+ice": "pinned", "lightning+water": "wet_step"}[id]
+			print("FILM observed ", id, " ", observed.keys())
+			check(observed.has(wanted), "example shows " + wanted)
 		print("FILM take ", _shot, " ", began, " ", fired, " ", _frame)
 		var c: Variant = null
 		for x: Variant in pairs_of(m).casts if pairs_of(m) != null else []:
