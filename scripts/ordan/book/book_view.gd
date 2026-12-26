@@ -20,6 +20,11 @@ const PAPER := Color("f0e2bf")
 const EXAMPLES := ["fire", "water", "earth", "air"]
 const STATE := {"seen": "Seen", "tried": "Tried", "known": "Discovered"}
 const PAGE := 5
+const NOTES := {
+	"icicle_pin": "The icicle held the cloth fast against a solid surface.",
+	"leech_flow": "The vine drew blood from a wound that was already open.",
+	"pulse_step": "The shock traveled through the water underfoot.",
+}
 const Exam = preload("res://scripts/ordan/hub/exam_board.gd")
 const Course = preload("res://scripts/ordan/hub/academy_course.gd")
 var _show_seal := false
@@ -35,6 +40,7 @@ var sheet: Control
 var glyphs := []
 var primer := false
 var _title: Font
+var _note: Label
 
 
 func _ready() -> void:
@@ -106,7 +112,8 @@ func _select(index: int) -> void:
 		_label(title, 157, y + 3, 333, 43, 28, INK, false, false)
 		_label(subtitle, 157, y + 43, 449, 32, 21, TEAL, false, false)
 		if not primer:
-			_label(Loc.t(STATE[r.state]), 500, y + 9, 136, 33, 20, RUST)
+			var filed := not Book.observations(r).is_empty()
+			_label(Loc.t("Field notes") if filed else Loc.t(STATE[r.state]), 500, y + 9, 136, 33, 20, RUST, filed)
 		_ink(r, Vector2(112, y + 40), 47)
 	if rows.size() > PAGE:
 		var prev := _button(Loc.t("Previous"), 67, 693, 116, 49, _select.bind(first - PAGE))
@@ -118,7 +125,13 @@ func _select(index: int) -> void:
 	var heading := Loc.t(String(row.subject).capitalize()) if primer else Book.title(row)
 	_label(heading, 788, 45, 584, 62, 42 if heading.length() < 21 else 29, INK, primer)
 	_label(Loc.t("Start at the red dot") if primer else _formula(row), 793, 111, 574, 42, 26, RUST)
-	_ink(row, Vector2(1080, 322), 175)
+	var notes := [] if primer else Book.observations(row)
+	var annotated := not notes.is_empty()
+	_ink(row, Vector2(1080, 270 if annotated else 322), 126 if annotated else 175)
+	if annotated:
+		var copied := Scrolls.copied(row.subject)
+		_note = _label(Loc.t(NOTES[notes[0]]), 826, 380, 508, 56 if copied else 78, 23, RUST, false, true, true)
+		_note.name = "Observation"
 	if primer:
 		_label(_primer_cue(row), 804, 475, 552, 117, 23, INK, false, true, true)
 		_label(Loc.t("Every spell can be cast before it appears here."), 795, 601, 570, 62, 22, TEAL, false, true, true)
@@ -361,7 +374,7 @@ func _filter() -> void:
 
 func _details(row: Dictionary) -> void:
 	if Scrolls.copied(row.subject):
-		_label(Loc.t("Copied from a rival") + "    ·    " + Loc.t(String(row.subject).capitalize()), 793, 421, 574, 41, 23, RUST, true)
+		_label(Loc.t("Copied from a rival") + "    ·    " + Loc.t(String(row.subject).capitalize()), 793, 436 if not Book.observations(row).is_empty() else 421, 574, 36, 23, RUST, true)
 	var known: bool = row.state == "known"
 	var detail := Loc.t("Seen across the court. Try the drawing yourself.") if row.state == "seen" else Loc.t("Try again. A successful cast reveals the name and effect.")
 	if known:
@@ -415,7 +428,7 @@ func _place(c: Control, x: int, y: int, w: int, h: int) -> void:
 
 
 func _label(line: String, x: int, y: int, w: int, h: int, px: int, colour: Color,
-		display := false, centre := true, wrap := false) -> void:
+		display := false, centre := true, wrap := false) -> Label:
 	var l := Label.new()
 	l.mouse_filter = MOUSE_FILTER_IGNORE
 	l.text = line
@@ -437,6 +450,7 @@ func _label(line: String, x: int, y: int, w: int, h: int, px: int, colour: Color
 	l.add_theme_font_size_override("font_size", px)
 	l.add_theme_color_override("font_color", colour)
 	_place(l, x, y, w, h)
+	return l
 
 
 func _box(bg: Color, edge: Color) -> StyleBoxFlat:
@@ -507,7 +521,16 @@ func _paint() -> void:
 	# A ribbon, the compass on the right page and a small ink seal at the start.
 	sheet.draw_colored_polygon([Vector2(599, 9), Vector2(633, 9), Vector2(633, 105), Vector2(616, 91), Vector2(599, 105)], RUST)
 	_star(Vector2(616, 63), 11)
+	# A learned technique shares the page with the actual stroke. Other
+	# spreads hide the label before the next draw, even on the same frame.
+	var annotated := is_instance_valid(_note) and _note.visible
 	var centre := Vector2(1080, 322)
+	if annotated:
+		var band := Rect2(798, 380, 564, _note.size.y)
+		sheet.draw_rect(band, Color(RULE, 0.09))
+		for edge in [band.position.x + 14, band.end.x - 14]:
+			_star(Vector2(edge, band.get_center().y), 9)
+		sheet.draw_set_transform(Vector2(1080, 270) - centre * 0.69, 0.0, Vector2.ONE * 0.69)
 	for radius in [138, 144]:
 		sheet.draw_arc(centre, radius, 0, TAU, 144, Color(RULE, 0.73), 1.4, true)
 	for i in 60:
@@ -515,6 +538,8 @@ func _paint() -> void:
 		sheet.draw_line(centre + v * 132, centre + v * (145 if i % 5 == 0 else 137), RULE, 1.6, true)
 		if i % 15 == 0:
 			_star(centre + v * 144, 12)
+	if annotated:
+		sheet.draw_set_transform(Vector2.ZERO)
 	if _show_seal:
 		_seal_ink(centre)
 	elif _medal>=0:

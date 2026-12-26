@@ -3261,5 +3261,23 @@
  ],
  "This page is not finished yet.": [
   "scripts/creatures/trial_ending.gd"
+ ],
+ "The icicle held the cloth fast against a solid surface.": [
+  "scripts/ordan/book/book_view.gd:24"
+ ],
+ "The vine drew blood from a wound that was already open.": [
+  "scripts/ordan/book/book_view.gd:25"
+ ],
+ "The shock traveled through the water underfoot.": [
+  "scripts/ordan/book/book_view.gd:26"
+ ],
+ "A spike of ice pierces the target.": [
+  "scripts/ordan/book/grimoire.gd:248"
+ ],
+ "A seed strikes the target.": [
+  "scripts/ordan/book/grimoire.gd:249"
+ ],
+ "A surge of water crackles with lightning.": [
+  "scripts/ordan/book/grimoire.gd:250"
  ]
 }

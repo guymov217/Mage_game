@@ -158,4 +158,10 @@ class Story extends Room:
 		one.set_meta(&"pair_contact", hit)
 		var other: String = s.payload if e.school == s.subject else s.subject
 		d.projectiles.landed(e.id)
+		# Only this accepted contact can confirm a queued discovery.
+		if is_instance_valid(e.cast) and not e.cast.retired:
+			if e.cast.ev.has_meta(&"field_cast"):
+				e.cast.set_meta(&"field_landed", true)
+			if hit.has_meta(&"charged_step") and not e.cast.told.has("charged_step"):
+				e.cast.note("charged_step", e.a)
 		d.impact(e.a, e.school, s.form, s.power, e.at, e.way, other, "", e.id, one, e.mps)

@@ -173,3 +173,67 @@ func test_hub_book_links_to_lab_and_l_starts_the_first_lesson() -> void:
 	t.check(await _until(s, "lab") and s.scene is Lab and (s.scene as Lab).lesson and
 		(s.scene as Lab).lesson_step == 0, "L starts the first exercise in a new lab")
 	await _done(s)
+
+
+func test_technique_is_hidden_until_observed_then_stays_on_its_own_page() -> void:
+	var snapshot: Variant = Save.get_value(Book.SAVE_KEY, [])
+	Save.set_value(Book.SAVE_KEY, [])
+	var attempt := {"subject": "size", "payload": "ice", "form": "bolt", "outcome": "known", "surface": "body"}
+	Book.record(attempt)
+	var view := preload("res://scripts/ordan/book/book_view.gd").new()
+	add_child(view)
+	await get_tree().process_frame
+	t.check(not is_instance_valid(view._note), "a clean hit does not spoil the pin")
+	t.eq(Book.effect(view.rows[0]), Loc.t("A spike of ice pierces the target."), "ordinary hit does not reveal the surface trick")
+	var older: Dictionary = view.rows[0].duplicate()
+	older.effect = "Impact"
+	t.eq(Book.effect(older), Loc.t("Impact"), "preserve older and networked contact descriptions")
+	t.check(Book.observe("size", "ice", "bolt", "icicle_pin"), "the pin is recorded")
+	view._reload()
+	await get_tree().process_frame
+	t.check(is_instance_valid(view._note) and view._note.visible, "observed technique on its own page")
+	view.edit.text = "Frost Needle"
+	view._rename()
+	await get_tree().process_frame
+	t.check(view.rows[0].alias == "Frost Needle" and is_instance_valid(view._note), "renaming keeps the field note")
+	Book.record({"subject": "size", "payload": "ice", "form": "burst", "outcome": "known", "surface": "body"})
+	view._reload()
+	await get_tree().process_frame
+	t.check(not is_instance_valid(view._note), "a different ending has its own page")
+	view._select(1)
+	await get_tree().process_frame
+	t.check(is_instance_valid(view._note) and view._note.visible, "return to the annotated page")
+	view.queue_free()
+	await get_tree().process_frame
+	Save.set_value(Book.SAVE_KEY, snapshot)
+
+
+func test_learned_techniques_fit_the_spellbook_in_each_language() -> void:
+	var snapshot: Variant = Save.get_value(Book.SAVE_KEY, [])
+	var lang := Loc.code()
+	Save.set_value(Book.SAVE_KEY, [])
+	for pair: String in Book.FIELD_IDS:
+		var schools := pair.split("+")
+		Book.record({"subject": schools[0], "payload": schools[1], "form": "bolt", "outcome": "known", "surface": "body"})
+		t.check(Book.observe(schools[0], schools[1], "bolt", Book.FIELD_IDS[pair]), "view fixture " + pair)
+	var view := preload("res://scripts/ordan/book/book_view.gd").new()
+	add_child(view)
+	for language: Array in Loc.LANGS:
+		Loc.apply(language[0])
+		for i in view.rows.size():
+			view._select(i)
+			await get_tree().process_frame
+			var l: Label = view._note
+			if not t.check(is_instance_valid(l), "note visible " + language[0]):
+				continue
+			var row: Dictionary = view.rows[i]
+			var key: String = Book.FIELD_IDS[row.subject + "+" + row.payload]
+			var english: String = view.NOTES[key]
+			t.eq(l.text, Loc.t(english), "correct observation for " + key)
+			t.check(language[0] == "en" or l.text != english, "translated " + key + " " + language[0])
+			t.check(l.get_line_count() <= l.get_visible_line_count() and l.position.y + l.size.y < 473,
+				"full observation fits before effect " + key + " " + language[0])
+	Loc.apply(lang)
+	view.queue_free()
+	await get_tree().process_frame
+	Save.set_value(Book.SAVE_KEY, snapshot)
