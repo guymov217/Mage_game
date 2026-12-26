@@ -19,6 +19,7 @@ var turns := 0
 var travel := 0.0
 var previous := Vector3.ZERO
 var rival_shots := 0
+var guarded_shots := 0
 var paid := 0
 
 
@@ -36,6 +37,10 @@ func check(ok:bool, why:String) -> bool:
 
 func frames(n: int) -> void:
 	await Kit.steps(self,n)
+
+
+func _in_hand(idx: int) -> bool:
+	return panel.page == idx and panel.volume.is_visible_in_tree() and not panel.visible and panel.get_child_count() == 0
 
 
 func _process(_dt: float) -> void:
@@ -112,6 +117,8 @@ func _run() -> void:
 	get_viewport().disable_3d=false
 	m.casters[1].cast.connect(func(ev:CastEvent):
 		rival_shots+=1
+		if m.court.caster.ward_held() and not panel.volume.visible and not panel.visible:
+			guarded_shots+=1
 		print("RIVAL ",reel_frame," ",ev.spec.subject," ",ev.spec.form))
 	m.casters[0].cast.connect(func(ev:CastEvent):
 		if ev.mana_before>ev.mana_after:
@@ -124,45 +131,42 @@ func _run() -> void:
 	await frames(18)
 	print("CHAPTER ",reel_frame," Glance while moving")
 	await _key(true)
-	check(panel.showing and panel.volume.visible,"book open")
-	await frames(58)
-	await _wheel()
-	check(panel.page==1,"wheel while moving")
-	await frames(95)
-	await _wheel()
-	await frames(95)
-	await _wheel()
-	await frames(55)
+	check(panel.showing and _in_hand(0),"only the book in the hand")
+	await frames(162)
 	await _key(false)
-	check(panel.pinned and not panel.showing and panel.page==0,"chosen pattern stays")
-	await frames(38)
+	check(panel.pinned and not panel.showing and _in_hand(0),"chosen page stays open")
+	await frames(60)
 	await _use(0)
 	await frames(65)
 	print("CHAPTER ",reel_frame," Change spell under fire")
 	_enemy()
 	await _key(true)
 	await _wheel()
-	await frames(88)
+	check(panel.showing and _in_hand(1),"wheel while moving")
+	await frames(108)
 	var ci:=m.court.caster
 	var free:=L if ci.wand_hand()==R else R
 	ci.press(free)
+	check(not panel.volume.visible and not panel.visible,"immediate hand-off to Ward")
 	await frames(6)
 	check(ci.ward_held() and panel.pinned and not panel.showing,"Ward takes priority over the open page")
 	await _key(false)
-	await frames(132)
+	await frames(112)
 	ci.unpress(free)
-	await frames(26)
+	await frames(52)
+	check(not ci.ward_held() and panel.pinned and _in_hand(1),"same page returns to the hand")
 	await _use(1)
 	await frames(90)
 	print("CHAPTER ",reel_frame," Draw straight from the page")
 	await _key(true)
 	await _wheel()
-	await frames(77)
+	await frames(168)
+	check(panel.showing and _in_hand(2),"the Ray page is in the hand")
 	await _use(2)
 	await _key(false)
 	await frames(135)
 	print("END ",reel_frame," distance ",travel," casts ",paid," incoming ",rival_shots)
-	check(travel>0.6 and paid==3 and turns==5 and rival_shots>0,"moving caster, rival and three spells")
+	check(travel>0.6 and paid==3 and turns==2 and guarded_shots>0,"moving caster, Ward raised as rival fires and three spells")
 	recording=false
 	await Kit.close(self,m)
 	get_tree().quit(1 if failed else 0)
@@ -175,14 +179,14 @@ func _verify() -> void:
 	await key_ev(KEY_W,true)
 	await _key(true)
 	await frames(25)
-	check(panel.showing and panel.volume.visible and ci.keys.w,"live forward input and book")
+	check(panel.showing and _in_hand(0) and ci.keys.w,"live forward input and book")
 	await _wheel()
 	await _key(false)
 	await key_ev(KEY_W,false)
-	check(panel.pinned and panel.page==1,"pin from live controls")
+	check(panel.pinned and _in_hand(1),"page kept in hand from live controls")
 	await key_ev(KEY_ESCAPE,true)
 	await key_ev(KEY_ESCAPE,false)
-	check(not panel.pinned and not get_tree().paused,"cancel leaves combat live")
+	check(not panel.pinned and not panel.volume.visible and not panel.visible and not get_tree().paused,"cancel leaves combat live")
 	await Kit.close(self,m)
 	get_tree().quit(1 if failed else 0)
 
@@ -195,9 +199,11 @@ func _use(idx:int) -> void:
 	var r: Dictionary=LESSON[idx]
 	var ci:=m.court.caster
 	var prior := paid
+	var title := String(panel.cards[idx].name)
 	var st:=pair_stroke(m,[r.a,r.b],r.form,0.19)
+	print("DRAW ",reel_frame," ",title)
 	await draw(m.court,st,ci.wand_hand())
-	check(ci.charged() and panel.pinned and not panel.showing,"ink ready "+r.name)
+	check(ci.charged() and panel.pinned and not panel.showing and _in_hand(idx),"ink ready "+title)
 	if not ci.charged():
 		return
 	chase=false
@@ -214,12 +220,14 @@ func _use(idx:int) -> void:
 		await frames(105)
 	ci.unpress(ci.wand_hand())
 	await frames(5)
-	check(not panel.pinned and paid>prior,"cast cleared page "+r.name)
+	check(not panel.pinned and not panel.volume.visible and not panel.visible and paid>prior,"cast stowed the book "+title)
 
 
 func draw(c: Courtyard, st: Stroke, h := R) -> void:
 	var ci := c.caster
+	var chosen := panel.page
 	ci.press(h)
+	check(ci.drawing and panel.pinned and _in_hand(chosen),"drawing from the open book")
 	var end_t := maxf(st.released_at, st.times[st.size() - 1])
 	var i := 1
 	var fr := 0
