@@ -35,6 +35,10 @@ static func place_s(wall_m: float, rate: float) -> float:
 ## No access to a hidden reading. A misshapen glyph, a badly timed charge
 ## or an unexpected size can fool this estimate just as they fool a player.
 static func bolt_speed(school: String, drawing: Dictionary, own_pen: Stroke) -> float:
+	# No flight time on a direct arc. Keep the delayed sighting and aim
+	# error. A different colour at the wand invalidates our expectation.
+	if school != "" and drawing.get("instant_subject", "") == school:
+		return INF
 	var pace := float(drawing.speed)
 	var size := float(drawing.size)
 	var pause := float(drawing.charge_s)

@@ -2,6 +2,10 @@ extends Node3D
 ## One paid cast of a unique pair. The form chooses where the matter starts; the pair chooses what the matter does.
 ## Subclasses define a method per form (bolt, burst, beam, wall, nova, rune, raise, imbue) and answer the counters
 ## (water, flame, blade). Every blow goes through HitQueue, every hold through RuneTrap.claim_control.
+## Sent by this cast after the recoil and the visible body effect have been applied.
+## A drawing, queued blow, obstacle, or intercepted shot alone cannot emit it.
+signal body_affected(target: Fighter)
+
 const Growth := preload("res://scripts/duel/pairs/growth.gd")
 const Grip := preload("res://scripts/duel/pairs/grip.gd")
 const Carrier := preload("res://scripts/duel/pairs/carrier.gd")
@@ -50,6 +54,28 @@ func hazard(_at: Vector3) -> Vector3: return Vector3.INF   # where a bot standin
 func release_look() -> Dictionary: return {"chunks": [Color("8d8a86"), Color("5f5c5a")], "sparks": [spec.color], "light": spec.color}
 func burning_roots() -> Growth: return null   # wood that can pass fire to, or take it from, another cast's wood
 func ice_points() -> Array: return []          # shining ice of ours that light can split in or bounce off
+## Two Blood recipes let Life close their own casting cut. Only match
+## the correct arm, with a clear path to the contacting spell.
+func casting_arm() -> VoxelPart:
+	if not is_instance_valid(source) or not source.arm.has(CastBody.side_of(ev.hand)):
+		return null
+	var p: VoxelPart = source.arm[CastBody.side_of(ev.hand)].fore
+	return p if is_instance_valid(p) and not p.severed and not p.missing else null
+
+
+func close_price(at: Vector3, r: float, event: String) -> void:
+	var p := casting_arm()
+	ev.sync_cut(p)
+	if ev.open_cut <= 0.0 or p.global_position.distance_to(at) > r or not sees(at, p.global_position):
+		return
+	var saved := minf(ev.open_cut, p.bleed)
+	p.bleed -= saved
+	ev.sync_cut(p)
+	ev.open_cut = 0.0
+	note(event, saved)
+	cue("orb_seat", p.global_position)
+
+
 func retire() -> void: retired = true
 func over() -> bool: return true
 func step(_dt: float) -> void: pass
@@ -133,6 +159,25 @@ func brushes(f: Fighter, at: Vector3, reach: float) -> VoxelPart:
 			reach = out
 			best = p
 	return best
+
+
+## The place on a body that `from` finds first: a man's chest, of a beast the nearest point of its skin.
+func skin_at(f: Fighter, from: Vector3) -> Vector3:
+	return meets_at(f, from, Vector3.ZERO, 0.0)[0] if f is Creature else f.torso.global_position
+
+
+## Where a breath from `from` along `dir` first finds a body: a man's chest; of a beast the skin nearest to it, or nearest to its line (the middle
+## of a great beast lies far behind both).
+func meets_at(f: Fighter, from: Vector3, dir: Vector3, far: float) -> Array:
+	if not f is Creature:
+		return [f.torso.global_position]
+	var out := []
+	for p: Vector3 in [from, from + dir * clampf((f.torso.global_position - from).dot(dir) * 0.7, 0.0, far)]:
+		var part := brushes(f, p, 99.0)
+		if part != null:
+			var t := part.global_transform
+			out.append(t * (t.affine_inverse() * p).clamp(-part.half_ext, part.half_ext))
+	return out
 
 
 ## A beast that hangs in the air: how high its underside is over the floor, and that lowest point. {} for whoever stands.
@@ -222,6 +267,7 @@ func pay_off(f: Fighter, way: Vector3, dv: float, look: Dictionary, school: Stri
 	var p := Payoff.new()
 	p.setup(f, look)
 	home.add_child(p)     # (it outlives the cast: he carries it)
+	body_affected.emit(f)
 	return p
 
 

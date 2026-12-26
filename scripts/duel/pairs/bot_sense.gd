@@ -43,7 +43,7 @@ func attack(me: Dictionary, foe: Dictionary, symbols: Array, plain: Dictionary) 
 	if not draws or float(me.mana) < float(cfg.mana) or me.down or not foe.has("drawing") or rng.randf() >= float((cfg.draw_p as Array)[bot.tier - 1]):
 		return plain
 	var held: Array = home.in_book(symbols, bot.caster.forms_allowed)
-	var open := reasons(me, foe).filter(func(r): return r.pair in held)
+	var open := reasons(me, foe, bot.caster.forms_allowed).filter(func(r): return r.pair in held)
 	if open.is_empty():
 		return plain
 	var fresh := open.filter(func(r): return r.pair not in _drawn)      # (he does not show the same trick twice running)
@@ -58,18 +58,26 @@ func attack(me: Dictionary, foe: Dictionary, symbols: Array, plain: Dictionary) 
 	var rules := bot.brain.rules
 	var rank := bot.brain.rank
 	bot._note("pair", {"pair": pick.pair, "why": pick.why})
-	return {"symbols": glyphs, "ending": pick.form, "size": rules.sizes[1], "noise": rank.noise, "charge_s": 0.0,
+	var plan := {"symbols": glyphs, "ending": pick.form, "size": rules.sizes[1], "noise": rank.noise, "charge_s": 0.0,
 		"speed": float(rules.speed) * float(rank.speed_k), "delay": 0.0, "feint": false, "echo": false, "high": false, "arm": bool(pick.get("arm", false))}
+	if pick.form == "bolt" and bool(pick.get("instant", false)):
+		plan["instant_subject"] = ids[0]
+	return plan
 
 
 ## Every pair whose moment this is: {pair, form, why, arm}. The rows of data/pairs.json say when; the first that holds counts.
-func reasons(me: Dictionary, foe: Dictionary) -> Array:
+func reasons(me: Dictionary, foe: Dictionary, forms := []) -> Array:
 	var true_now := now(me, foe)
 	var out := []
 	var rows: Dictionary = home.table()
 	for id: String in rows:
 		for r: Dictionary in rows[id].bot:
+			# A book can hold the pair but only some of its endings.
+			if not forms.is_empty() and r.form not in forms:
+				continue
 			if (r["when"] as Array).all(func(c): return true_now[c]):
+				if id.begins_with("animation+") and preload("res://scripts/duel/pairs/prop_stock.gd").nearest(bot.court, me.pos, id == "animation+earth").is_empty():
+					continue
 				var pick := r.duplicate()
 				pick["pair"] = id
 				out.append(pick)
@@ -86,14 +94,47 @@ func now(me: Dictionary, foe: Dictionary) -> Dictionary:
 	var other: Wizard = bot.court.wizards[foe.slot] if foe.has("slot") else null
 	var ice := Ice.mirrors(here, at, float(cfg.ice_m), 9).size() >= int(cfg.ice_n)
 	var floor_ := not bool(foe.airborne)
+	var wet: bool = here.soaked(at.slide(UP)) or (other != null and ClothLayer.soak_k(other.f) >= float(cfg.wet_k))
+	# Only use a facing captured in the delayed visible snapshot.
+	var looks := false
+	if foe.has("facing"):
+		var yaw := float(foe.facing)
+		var toward := ((me.pos as Vector3) - at).slide(UP).normalized()
+		looks = Vector3(sin(yaw), 0, cos(yaw)).dot(toward) >= cos(deg_to_rad(float(Tuning.value("lab.blind_spot").face_deg)))
 	return {"own_break": Bones.worst_bone(bot.wizard.f) != null, "he_draws": foe.drawing, "no_ward": not foe.ward, "ward": foe.ward,
 		"near": far <= float(cfg.near_m), "far": far >= float(cfg.far_m), "close": far <= float(cfg.close_m),
-		"on_floor": floor_, "still": pace <= float(cfg.still_mps), "runs": floor_ and pace >= float(cfg.runs_mps), "down": foe.down,
+		"on_floor": floor_, "faces_me": looks, "still": pace <= float(cfg.still_mps), "runs": floor_ and pace >= float(cfg.runs_mps), "down": foe.down,
 		"wood": _wood(at), "ice": ice, "cornered": floor_ and _cornered(at, me.pos),
-		"wet": here.soaked(at.slide(UP)) or (other != null and ClothLayer.soak_k(other.f) >= float(cfg.wet_k)),
+		"wet": wet, "dry_hem": floor_ and not wet,
 		"zone_between": (here.hazard(at.lerp(me.pos, 0.35)) as Vector3).is_finite(),
 		"shots": _shot_at(me), "held_fast": other != null and other.f.slow_timer > 0.0 and other.f.slow_factor <= 0.05,
+		"visible_fire": bool(foe.get("flames", false)),
+		"open_cut": bool(foe.get("open_cut", false)),
+		"no_flames": not bool(foe.get("flames", false)),
+		"healthy_arm": _healthy_arm(),
+		"dry_self": not preload("res://scripts/duel/pairs/arc_path.gd").wet(self, bot.wizard.f),
 		"own_low": float(me.mana) <= float(cfg.low_mana)}
+
+
+## Blood subject spells cut the current casting arm. No observation of
+## other players is needed to know whether our own hand can afford it.
+func _healthy_arm() -> bool:
+	var hand := bot.input.wand_hand()
+	if hand < 0:
+		return false
+	var side := CastBody.side_of(hand)
+	var w := bot.wizard
+	var row: Dictionary = Tuning.value("pairs.blood_bot")
+	if not w.f.alive or w.f.blood < float(row.reserve) or not CastBody.hand_there(w, side) or CastBody.arm_fracture(w, side) >= 2:
+		return false
+	var fore: VoxelPart = w.f.arm[side].fore
+	if fore.artery > 0.0 or fore.bleed >= float(row.forearm_flow):
+		return false
+	var flow := 0.0
+	for p: VoxelPart in w.f.parts:
+		if is_instance_valid(p) and not p.severed and not p.missing:
+			flow += p.bleed + p.artery
+	return flow < float(row.total_flow)
 
 
 ## Something flies at him that a row of vents would carry over his head.

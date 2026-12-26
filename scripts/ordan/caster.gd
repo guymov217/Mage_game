@@ -133,6 +133,12 @@ var _tip_anchor := Vector2.ZERO
 var _paused := false
 var _flick := -1                   # the rest at the pen now: 1 after a flick (a release is a Bolt or a Beam), 0 not, -1 not read
 var _flick_t := 0.0                # when that flick ended (s into the stroke)
+var _flick_wire := PackedInt32Array() # canonical positions and sample times at the last reading
+var _flick_ms := 0                   # button-up clock of that reading, in wire milliseconds
+var _flick_held := 0.0               # exact hold awarded by Recognizer, including a recovered slip
+var _flick_extra := 0.0              # recovered rest before a slip at the end
+var _flick_motion := PackedVector2Array() # samples used to decide the flick, excluding the idle tail
+var _flick_stops: Array = []
 var _last_stroke: Stroke              ## the stroke of his last cast that was not an Echo (what an Echo shows before it goes out)
 var _last_trace_result: RecognitionResult
 var read_as := ""                         ## the form the last released stroke was read as ("" not read)
@@ -413,19 +419,19 @@ func _live() -> void:
 		_preview(s)
 
 
-## The hold ring (docs/tech/glyph_reading.md A1): a flick held at the end of the stroke shows how far it is to a Beam. The
-## recognizer itself says whether a release now would be a flick (one reading per rest, casting.hold_look_s into it), and
-## its own clock (StrokeFeatures.final_hold) fills the ring, so the ring is full exactly when the release is a Beam.
+## Read a stationary flick once. A drifting mouse can change which 64 samples
+## survive on the wire even when the end of the movement seems unchanged.
+## Confirm that reading at the threshold before announcing a Ray.
 func _hold() -> void:
 	var s := input.stroke
 	var t := input.stroke_time()
 	var size := s.size()
 	if size < 4 or not form_allowed("beam"):
+		_flick = -1
 		input.set_hold(-1.0)
 		return
-	# (nothing to look at while the pen travels: its last casting.hold_look_s of samples leave the hold's box)
 	var look_s := Tuning.f("casting.hold_look_s")
-	var near := Tuning.f("casting.hold_slip_frac") * s.screen_height()
+	var near := maxf(Tuning.f("casting.hold_slip_frac"), Recognizer.SETTLE_FRAC) * s.screen_height()
 	var k := size - 1
 	while k > 0 and s.times[k] > t - look_s and s.points[k].distance_to(s.points[size - 1]) <= near:
 		k -= 1
@@ -433,16 +439,51 @@ func _hold() -> void:
 		_flick = -1
 		input.set_hold(-1.0)
 		return
-	s.released_at = t
-	var f := StrokeFeatures.new(Stroke.from_net(s.to_net(), Recognizer.READ_H))
-	if f.empty or f.final_hold < look_s:
+	# No synthetic release on the live pen. Read exactly what a client would send.
+	var wire := s.to_net()
+	var ms := roundi(t * 1000.0)
+	wire.rel = ms
+	var need := Tuning.f("casting.beam_hold_s")
+	var changed: bool = wire.q != _flick_wire
+	if _flick >= 0 and not changed and ms >= _flick_ms:
+		# No new reports. The last idle gap is the only number that advanced.
+		# Keep the reader's own floating point comparison right on the boundary.
+		var elapsed := _flick_held + float(ms - _flick_ms) / 1000.0
+		if absf(elapsed - need) > 0.001:
+			input.set_hold(elapsed / need if _flick == 1 else -1.0)
+			return
+	var sample := Stroke.from_net(wire, Recognizer.READ_H)
+	var f := StrokeFeatures.new(sample)
+	if f.empty or f.last_k < 0:
 		_flick = -1
-	elif _flick < 0 or absf(f.t[f.last_k] - _flick_t) > look_s:
+		input.set_hold(-1.0)
+		return
+	var moved := _flick < 0 or absf(f.t[f.last_k] - _flick_t) > look_s
+	var slip := false
+	if not f.stops.is_empty():
+		var last: Dictionary = f.stops[-1]
+		slip = float(last.dur) >= Tuning.f("casting.comma_pause_s") and f.p[int(last.k1)].distance_to(f.p[f.last_k]) < Recognizer.SETTLE_FRAC * f.h
+	if f.final_hold < look_s and not slip:
+		_flick = -1
+		input.set_hold(-1.0)
+		return
+	var held_s := f.final_hold + (_flick_extra if slip and not moved else 0.0)
+	# A compressed sample can change even on the very last mouse report.
+	# Compare the moving path, ignoring extra stationary samples at the tip.
+	var motion := f.p.slice(0, f.last_k + 1)
+	var verify := changed and (held_s >= need or slip) and (motion != _flick_motion or f.stops != _flick_stops)
+	if moved or verify or absf(held_s - need) <= 0.001:
 		_flick_t = f.t[f.last_k]
-		var r := recognizer.recognize(s, read_opts())
+		_flick_wire = wire.q
+		_flick_ms = ms
+		var r := recognizer.recognize(sample, read_opts())
 		_flick = 1 if r.ending in ["bolt", "beam"] and not r.echo else 0
-	s.released_at = -1.0
-	input.set_hold(f.final_hold / Tuning.f("casting.beam_hold_s") if _flick == 1 else -1.0)
+		held_s = r.beam_hold_s if _flick == 1 else f.final_hold
+		_flick_held = held_s
+		_flick_extra = maxf(0.0, held_s - f.final_hold)
+		_flick_motion = motion
+		_flick_stops = f.stops
+	input.set_hold(held_s / need if _flick == 1 else -1.0)
 
 
 ## What releasing `s` now would cost (the HUD's quill preview): read and composed, nothing paid. Once the trace has taken
@@ -675,7 +716,7 @@ func _on_released(s: Stroke, lock: Vector3) -> void:
 		return
 	ev.blood_debt = spec.blood_debt
 	if spec.blood_debt > 0.0:
-		ev.wound_bleed = _debt_wound(s.hand, spec.blood_debt)
+		ev.wound_bleed = _debt_wound(ev, spec.blood_debt)
 	if bool(Grammar.extras(spec).get("wand_damage", false)):
 		ev.wand_voxels_lost = _chip_wand()
 	_final_colors(r, spec)
@@ -703,9 +744,28 @@ func _on_released(s: Stroke, lock: Vector3) -> void:
 	_go_out(ev)
 
 
+## A reversed wand still belongs to one arm. The other hand is free,
+## and changing facing changes the direction of the backward shot.
+func _twist_direction() -> Vector3:
+	if not is_instance_valid(wizard) or not is_instance_valid(wizard.f) or not wizard.f.has_meta(&"cold_twist"):
+		return Vector3.ZERO
+	var lock: Dictionary = wizard.f.get_meta(&"cold_twist")
+	if not lock.settled or wizard.wand_side() != lock.side or wizard.f.state != "stand":
+		return Vector3.ZERO
+	return Vector3(-sin(wizard.face_yaw), -float(lock.lower), -cos(wizard.face_yaw)).normalized()
+
+
 ## The spell leaves the wand: the placeholder (flash and name) and `cast`.
 func _go_out(ev: CastEvent) -> void:
 	var spec := ev.spec
+	if spec.form in ["bolt", "beam", "burst"] and not spec.backfire:
+		var turned := _twist_direction()
+		if not turned.is_zero_approx():
+			ev.aim_dir = turned
+			ev.lock_point = ev.tip + turned * maxf(1.0, ev.tip.distance_to(ev.lock_point))
+			ev.lock_normal = -turned
+			if spec.form == "beam" and not _beam.is_empty():
+				_beam.dir = turned
 	if spec.form == "wall":
 		_raised_wall(ev)
 	if show_placeholder and wizard.get_parent() != null:
@@ -881,7 +941,8 @@ func _fire_now(auto: bool, at: Dictionary) -> void:
 		var d := ev.aim_dir
 		_beam = {"ev": ev, "dir": d, "dist": maxf(tip.distance_to(ev.lock_point), 1.0), "auto": auto,
 			"until": clock + (Tuning.f("aim.autofire_beam_s") if auto else ev.spec.duration_s), "hand": ch.hand,
-			"drain": float(Grammar.extras(ev.spec).get("beam_mana_per_s", 0.0))}
+			"drain": float(Grammar.extras(ev.spec).get("beam_mana_per_s", 0.0)),
+			"blood": float(Grammar.extras(ev.spec).get("beam_blood_per_s", 0.0))}
 	_end_charge(true)
 	_go_out(ev)
 	charge_ended.emit(ev, "auto" if auto else "fired")
@@ -933,8 +994,21 @@ func _beam_step(dt: float) -> void:
 	if not beam_held() or not CastBody.hand_there(wizard, CastBody.side_of(int(_beam.hand))):
 		_beam = {}
 		return
-	if pool.drain(float(_beam.drain) * dt) > 0.0:
+	if float(_beam.get("blood", 0.0)) > 0.0:
+		var fore: VoxelPart = wizard.f.arm[CastBody.side_of(int(_beam.hand))].fore
+		if not is_instance_valid(fore) or fore.severed or fore.missing:
+			_beam = {}
+			return
+		# Deepen the existing wound without rebuilding a wound mesh each tick.
+		var price := pool.drain_blood(float(_beam.blood) * dt)
+		var ev: CastEvent = _beam.ev
+		ev.price_cut(fore, price * Tuning.f("blood.debt_bleed_per_mana"))
+	elif pool.drain(float(_beam.drain) * dt) > 0.0:
 		_beam = {}
+		return
+	var turned := _twist_direction()
+	if not turned.is_zero_approx():
+		_beam.dir = turned
 		return
 	var hit := aim_at()
 	var tip := wizard.tip()
@@ -1012,15 +1086,15 @@ static func flash_look(spec: SpellSpec) -> Dictionary:
 
 ## Casting in debt ("הטלה בחוב"): the shortfall opens a bleeding wound on the casting forearm, through Wrecksmith's own
 ## bleeding (VoxelPart.bleed; it clots and drains his blood as any wound does). Returns the bleed opened.
-func _debt_wound(hand: int, debt: float) -> float:
-	var side := CastBody.side_of(hand)
+func _debt_wound(ev: CastEvent, debt: float) -> float:
+	var side := CastBody.side_of(ev.hand)
 	if wizard.f == null or not wizard.f.arm.has(side):
 		return 0.0
 	var fore: VoxelPart = wizard.f.arm[side].fore
 	if fore == null or not is_instance_valid(fore) or fore.severed:
 		return 0.0
 	var b := debt * Tuning.f("blood.debt_bleed_per_mana")
-	fore.bleed += b
+	ev.price_cut(fore, b)
 	# the wound on the outside of the forearm (the alive voxel farthest out along its local x)
 	var lps := fore.local_positions()
 	var best := Vector3.ZERO

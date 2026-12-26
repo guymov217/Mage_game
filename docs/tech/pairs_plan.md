@@ -37,6 +37,22 @@ Counted from the data on 25 December. The older 24 also need their other forms: 
 | Batch | Pairs | Time per pair | Remarks |
 | --- | --- | --- | --- |
 | A | 6 | about 35 minutes (the lead's measure) | includes the shared forms, floor, steam and lodged blocks, the common matrix of forms and the film script |
+| B | 6 | about 40 minutes of work, and as much again of runs (tests, bots, film) | the ice floor, rime and snow blocks are new; the harness and the film script of batch A were used as they stood. The slowest part is one engine at a time |
+| G | 7 | about 4 minutes per pair for final integration and checks, excluding parallel preparation | roughly 29 minutes from joining the seven contributions through tests and the second recording. Includes the 42-pair visual review. The full gate remains open. |
+| H | 7 | about 5 minutes per pair from integration through filming, excluding parallel preparation | Includes investigating first-release errors, replaying three conditional outcomes and checking creature state. The combined gate remains open. |
+| K | 6 | roughly 5 minutes per pair during integration and verification | Six lightning orders, separate preproduction in parallel. Full combined gate pending. |
+| L | 7 | about two minutes per pair through initial checks and filming | Excludes parallel preparation and pending full roster sweeps. |
+| P | 6 | about two minutes per pair to focused checks | Ice, hands and cutting edges around iron. Three paid misses left to diagnose. |
+| O | 7 | about two minutes per pair to focused checks | Two blade spins and five iron reactions. Five input misses need follow-up. |
+| N | 6 | about two minutes per pair to focused checks | Includes geometry and motion debugging. Initial Nova error logged for a separate branch. |
+| M | 6 | about two minutes per pair to the first complete scoped rerun | Excludes parallel preparation, the end of filming and full roster sweeps. |
+
+### What to check in every batch (each of these was found late once)
+
+- A drawing the reader is not sure of crumbles, in play too: the test kit draws it again (`quality`), it does not loosen the check.
+- A breath, a cone or a wave looks for the SKIN of a great beast (`meets_at`, `brushes`), never for the middle of its body.
+- Two walls of one colour from the player's place: side by side, before the film. Earth + water got its watchmen that way.
+- New pairs reshuffle every seeded bot match. Compare whole samples (12 or 20 seeds with the pairs, without, and with the last batch only), not one seed.
 
 ## The test that they differ
 
@@ -72,9 +88,9 @@ Blocks: zone, steam, stuck on.
 | water + earth | Mud | The only zone that holds the feet once and then only drags, and that plasters the body with mud; fire bakes it into a crust that breaks. |
 | earth + water | Mud | Mud as a CAST: the hit limb is plastered and weighted (a heavy wand arm draws slower, a mud-caked leg drags), and the floor patch is only the splash. |
 
-### B. Frozen ground and frozen joints
+### B. Frozen ground and frozen joints (built, `game/pairs-wave1b-2026-12-25`)
 
-Blocks: crystal, zone, grip.
+Blocks: slide, frozen limb, snow, grip.
 
 | Pair | Name | The one thing |
 | --- | --- | --- |
@@ -85,58 +101,91 @@ Blocks: crystal, zone, grip.
 | air + ice | Blizzard | Snow driven sideways by the wind: one hard slow per body, thinned sight and a slick frozen floor left behind. |
 | ice + air | Blizzard | A blizzard that stands where the shard lands: a turning snow column with one hard slow, no view out, a circular shove and a slick floor inside. |
 
-### C. Wind that carries matter
+### C. Wind that carries matter (`game/pairs-wave1c-repair-2026-12-26`)
+
+The repair branch includes the newer Hailstone tuning from B. `test_pairs_wave1c` checks contact with a wizard and a beast, as well as grip, cover and the directions of the two blasts. A charged Shrapnel block now also breaks when pressed. Firestorm's leading Ray crest places heat on the hit accepted by the queue. Balance samples and the full gate remain separate.
+
+Written otherwise than the rows below say: water + air is a bubble and not a ring of spray (a ring read as Steam cloud without its colour); air + fire is a
+breaker that rolls and not a cone (three cones in one batch look alike). Its flare on other fires stayed.
 
 Blocks: a cone of real particles, blast ring.
 
 | Pair | Name | The one thing |
 | --- | --- | --- |
-| air + fire | Firestorm | Wind-fed fire from the caster: a widening flame cone that burns and shoves, and fans every fire already burning in it into a flare that leaps downwind. |
+| air + fire | Firestorm | A rolling flame front carries the target along and feeds on burning material. A headwind turns the front. |
 | fire + air | Blastfire | The fire ball itself explodes outward: a fire mushroom and a blast ring that throws everything from the burst centre. |
 | air + water | Spindrift | Spindrift from the wand: a cone of driven spray that soaks the whole fan, douses its fires and rains its clouds out of the air, leaving the lane clear. |
-| water + air | Spindrift | Spray bursting outward from the IMPACT POINT in a flat ring (air then water is a cone from the caster): soaks and douses a ring, shoves everyone out of it. |
+| water + air | Bubble | A floating bubble traps a shot or carries someone off the ground. A blow bursts it and drops the captive. |
 | air + earth | Grit | A low sand cone that blinds only those who face it and sands every coating off the bodies in it. |
 | earth + air | Shrapnel | The rock EXPLODES INTO ITS OWN GRAVEL: a spherical burst of blunt fragments that pockmarks every body and pane in range with many small voxel bites; it never blinds. |
 
-### D. The hand uses the room
+### D. The hand uses the room (local implementation on `game/pairs-wave1d-2026-12-26`)
+
+Each new entry advertises Bolt, Burst, Beam, Wall, Nova, Rune, Raise and Imbue. See `test_pairs_wave1d` for the shared sweeps and each pair's interaction checks. The caster can still swap hands, turn around or melt the grip of Cold Twist. Throughshot fragments can return from close stone. A dry cast of Lift Water only has a handful of water. Quarry reuses a fallen block before chipping more cover.
+
+For films use `-- --probe film_pairs` with `PAIR=telekinesis+ice` (or another D key) and `SECOND=wall`. Use a private save path. In the close shot of Cold Twist the other wizard draws and releases a normal Fire Bolt, and the runner checks both tip position and direction. Both pens run on physics frames. Check every take for a clean spell and a real response.
 
 Blocks: hand, prop drive.
 
 | Pair | Name | The one thing |
 | --- | --- | --- |
 | telekinesis + fire | Torch | A real burning missile chosen from the arena's fuel, which stays lit where it lands and can be thrown again by either side. |
-| telekinesis + water | (composed) | The hand MOVES A PUDDLE: the nearest puddle (anyone's, live or slick) is peeled off the floor and laid under the foe, drying the ground it left. |
-| telekinesis + earth | Hurled Stone | The hand QUARRIES the arena: the block is torn out of a wall, pillar or floor, so the hole it leaves in cover is part of the attack. |
-| telekinesis + air | (composed) | Through and beyond: the burst at contact throws the foe back and blows the thrown object apart, its pieces flying on down the throw line into whoever stands behind him. |
-| telekinesis + ice | (composed) | The hand POSES the limb before the frost locks it: the wand arm frozen behind the back, so he must turn round or change hands to aim. |
+| telekinesis + water | Lift Water | The hand MOVES A PUDDLE: the nearest puddle (anyone's, live or slick) is peeled off the floor and laid under the foe, drying the ground it left. |
+| telekinesis + earth | Quarry | The hand QUARRIES the arena: the block is torn out of a wall, pillar or floor, so the hole it leaves in cover is part of the attack. |
+| telekinesis + air | Throughshot | Through and beyond: the burst at contact throws the foe back and blows the thrown object apart, its pieces flying on down the throw line into whoever stands behind him. |
+| telekinesis + ice | Cold Twist | The hand POSES the limb before the frost locks it: the wand arm frozen behind the back, so he must turn round or change hands to aim. |
 | telekinesis + blades | Talons | Three parallel cuts while the hand holds him still: a pin and a rake, never a pull. |
 
-### E. The hand after the hit
+### E. The hand after the hit (`game/pairs-wave1e-2026-12-26`)
 
 Blocks: hand, grip, haul.
 
+Each of the six forms of contact has eight endings. A hand on a robe pulls gently enough for a dry hem to tear before the grip breaks. A wet hem stays whole. Undertow runs thin inward streams over real cells of floor. Ricochet locks in the old position, Whiplash counters a gust with a grip, Rivet responds to a subsequent blow, and Hook checks the injury before cutting. Rescue cancels the grip without removing the barb.
+
+On 26 December, 48 wizard form cases and 36 moving toad cases passed. The creature sweep skips Bolt and Imbue. The six wizard Bolt pairs also passed three noisy paid first attempts apiece. General sweeps allow redrawing. All 15 wall comparisons used the same projection at twelve metres, with a maximum overlap of 0.7563 for Rivet and Ricochet. Include those two in the blind review. On this courtyard fixture, spawn settling moved fighters from 2.6 m to 3.78 m apart before release. The close sweep starts the six new pairs nearer so the test actually exercises a close spell. No spell range was increased.
+
 | Pair | Name | The one thing |
 | --- | --- | --- |
-| fire + telekinesis | (composed) | The hand grabs the burning CLOTH, not the body: the drag lasts until the fire eats through and the hem tears off. |
+| fire + telekinesis | Fire Grasp | The hand grabs the burning CLOTH, not the body: the drag lasts until the fire eats through and the hem tears off. |
 | water + telekinesis | Undertow | The only grab that works only on wet ground: the ankles are taken, the foe slides on his back along the jet's lane to the caster, and the grip dies where the floor is dry. |
 | earth + telekinesis | Hurled Stone | RICOCHET VOLLEY: the debris the rock knocks loose is caught by the hand and thrown again at the same foe from the impact point, a spray of chunks from a new angle. |
 | air + telekinesis | Whiplash | Opposite forces on one body: the gust shoves the whole body while a hand holds one limb back, so he spins and face-plants where he stood, with a cracked joint. |
 | ice + telekinesis | Rivet | A RIVET OF ICE: the hand drives the lodged shard in and snaps it off flush, a cold plug that stops the bleeding until the next blunt blow bursts it inside the wound. |
 | blades + telekinesis | Hook | A barb and a yank: an intact limb is dragged to the caster; a large barb in a part already at stage 1 tears it off and it flies to him. |
 
-### F. Edges that carry an element
+### F. Edges that carry an element (`game/pairs-wave1f-2026-12-26`)
+
+Built on the corrected Bolt and Ray cue branch. The five combinations have independent artwork and contact rules. Searing leaves a hot split, Wet Line leaves a reversible conductor, Cleaver separates the second blow from the cut, Scythe checks a flat moving plane and Frostbite freezes the cut and one joint. Their walls use rising coals, a travelling crest, reciprocating stone blades, a broad horizontal sweep and branching ice respectively.
+
+Run the five focused suites `test_pairs_wave1f,test_pairs_wet_line,test_pairs_cleaver,test_pairs_scythe,test_frostbite`. The first includes three noisy first attempts per pair and projects the actual wall voxels from twelve metres without colour. This projection is a regression check. Still review the moving effects in game. Check the same five pairs in `test_pair_bot` and `test_pair_duel` and leave the full gate and bot balance samples open until run.
+
+For multiple clips in one session use `PAIR=blades+fire,blades+water,blades+earth,blades+air,blades+ice`, an isolated save path, `--fixed-fps 30 --write-movie fight.avi -- --probe film_pairs` and save stdout plus stderr to run.log. Each new pair opens a fresh duel. The tool checks the two clean Bolt takes and one Wall for each pair before cutting the video.
+```
+python tools/pair_reel.py --recording fight.avi --session-log run.log --out edges.mp4 blades+fire blades+water blades+earth blades+air blades+ice
+```
+
 
 Blocks: carrier, cut.
 
 | Pair | Name | The one thing |
 | --- | --- | --- |
 | blades + fire | Searing | A cauterised cut: it never bleeds, its char delays heals, and the fire runs outward along the slit cloth line. |
-| blades + water | (composed) | A wet blade that paints a wet streak on the floor along its whole flight: a fuse line from caster to foe that conducts and freezes, both ways. |
+| blades + water | Wet Line | A wet blade that paints a wet streak on the floor along its whole flight: a fuse line from caster to foe that conducts and freezes, both ways. |
 | blades + earth | Cleaver | The cleaver: cut plus a blunt crack in the same place, and its stone back drops at his feet as a throwable chunk. |
 | blades + air | Scythe | One wide flat crescent that mows a horizontal lane at one height: every rope, banner and limb in its plane is cut. |
 | blades + ice | Frostbite | A frozen cut: no bleeding while frozen, the nearest joint locks, and the part is stage 1 for a blunt shatter. |
 
-### G. Matter with an edge, and the two thaws
+### G. Matter with an edge, and the two thaws (`game/pairs-wave1g-2026-12-26`)
+
+Each row has eight forms. A paid sweep exercised 56 wizard cases, plus 42 moving toad cases for the six forms in the creature sweep. For all 50 mixed registry entries, including the five-form Fire then Nature, there were 100 Bolt casts from both seats, 50 single chest Bolt survival checks and 200 Bolt encounters across a toad, a living bell, the Pot Heart and the Moth Mother. These runs use the normal recognition path with redraws allowed. The separate first-attempt check got 21 of 21 paid Bolts for G with the three fixed noise and tilt samples in `test_edge_pairs`. This gives no guarantee for other drawings or endings.
+
+The first thaw Walls looked too close in projection. Splash now throws arcing spray above the hot jets. Runoff leaves gaps between the spillways. Colourless projected overlap at twelve metres fell from 0.748 to 0.445 between them. The largest of 21 comparisons in G was 0.676. The runoff suite also checks flight art and actual firing lanes.
+
+#### Review of the 42 ordinary pairs
+
+A separate agent received a numbered, shuffled set without captions, spell gestures or sound and the list of ideas. It reviewed sampled frames of each launch, close impact and Wall in the same courtyard. This used 15 frames per clip from the recorded takes. Durations differed. The key was held separately. It named 42/42, with 35 high and seven medium confidence. The two small blue shots Jetcut and Glass Cut were especially hard to separate at the wrist. The other uncertain reads were Quarry, Hailstone, Water then Fire, Ice then Telekinesis and Blades then Ice. A continuous groove in stone and a snap on an already frozen limb require separate setups. A human review at combat speed is still due.
+
+The same 12 seeds (1 through 12) ran with tier 5 in the first seat against tier 4. Use `--probe duel_bot_batch 5 1 --count=12` with `--skip-pairs=all`, `--skip-pairs=<G>`, `--only-pairs=<G>` and `--only-pairs=all`. Substitute `fire+blades,water+blades,earth+blades,air+blades,ice+blades,fire+ice,ice+fire` for <G>. All 48 fights finished. The higher tier won 12, 9, 11 and 7 respectively. The first two samples predate the surface-cut correction. All precede the restricted-book ending fix. All ordinary bot tactics already use allowed duel endings. The log counts first emitted pair events and tagged hits. A missed cast may emit no event. Shear had no event in those samples. A focused test checks that the planner picks Shear against a running caster with either a Bolt-only or a Burst-only book. Repeat with swapped seats and check natural close play before drawing balance conclusions.
 
 Blocks: carrier, cut, crystal.
 
@@ -146,11 +195,37 @@ Blocks: carrier, cut, crystal.
 | water + blades | Jetcut | Pressurised water with an edge: a thin wet cut with a shove, and as a beam the only pair that truly scores stone. |
 | earth + blades | Flint | A LOW RING OF FLINT CHIPS that cut shallow and STRIKE SPARKS on metal, lighting the cloth of whoever wears it. |
 | air + blades | Shear | A gust full of small blades: many shallow cuts on the facing side of everyone in the cone, cloth shredded, balance lost. |
-| ice + blades | (composed) | A glass-cutter: a thin cut that bleeds normally on warm flesh; a large shard scores any frozen part and it snaps off whole. |
-| fire + ice | Thaw | The ice load melts in the ball into scalding water: a wet, scalded, unburnt target, and every ice near it unlocks. |
-| ice + fire | Thaw | Thaw from inside the stab: the shard melts in the wound and its scalding runoff soaks and unfreezes only the body below the impact point. |
+| ice + blades | Glass Cut | A glass-cutter: a thin cut that bleeds normally on warm flesh; a large shard scores any frozen part and it snaps off whole. |
+| fire + ice | Thaw Splash | The ice load melts in the ball into scalding water: a wet, scalded, unburnt target, and every ice near it unlocks. |
+| ice + fire | Thaw Runoff | Thaw from inside the stab: the shard melts in the wound and its scalding runoff soaks and unfreezes only the body below the impact point. |
 
 ## Wave 2 (20)
+
+### H. Seven in play (`game/pairs-wave2h-2026-12-26`)
+
+Pulse (Lightning then Water), Grove (Nature then Water), Hoarfrost (Nature then Ice), Burning Glass (Light then Fire), Nightglass (Shadow then Ice), Icicle (Size then Ice) and Leech (Life then Blood). Each has its eight deliveries, a pair handler, art, defences, bot logic and tests. The active book now uses 57 entries including the five-form partial pair.
+
+- Check for a wall and intact cloth before Icicle recoil can floor the wearer. Test release, fire and tear-off. Pulse should leave the wearer able to step out. Its wet spokes reach inward with the same tile budget, preserving a dry eye. A moving toad uncovered the gap. Story impacts now transfer late wet and charge values to the part that was hit. Test actual matter on living parts. Look for fibre lost on a burn even when there is no immediate HP change.
+- H focused suites passed 11 + 46 + 22 tests in Godot. The shared four-species sweep passed 6 tests. After addressing the Pulse entry contact, rechecked 114 casts from both seats and the seven-pair seat group. The largest projected wall overlap at twelve metres was Grove / Hoarfrost (0.603). Compare in motion too. The three clean conditional takes in `tests/film_pairs.gd` use PAIR_SCENE=examples in the order Lightning + Water, Size + Ice, Life + Blood. Verify wet_step, pinned and drank in the log.
+- Same twelve seeds at tiers 5 vs 4 gave seat zero 10 wins with the previous book, 11 with H alone and 4 with the combined book. Two prior runs went to time. Hoarfrost never got chosen in these samples. Treat that as a planner and balance question. The bots sample Bolt and Wall. These runs do not validate Nova.
+- Independent first-draw probe with three increasingly imperfect traces per delivery recorded 166/168 launches as intended. Both misreads were paid. See CONTINUE for the exact replays. No combined gate sign-off.
+
+### I. Tracks, a blind side and a passage through bone (`game/pairs-wave2i-2026-12-26`)
+
+Redwater (Blood then Water) prints a trail on real ground. Drizzle (Shadow then Water) follows under open sky, douses fire and invites lightning. Clot (Blood then Earth) splints one joint, sometimes saving the wearer from the next blow. Sunmote (Light then Levitation) steers by light. Blind Spot (Psychic then Shadow) hides only the caster, only from someone looking. Ossuary (Necromancy then Earth) raises bone guards and separate breakable bays. Open Grave (Necromancy then Space) fixes a visible exit on suitable remains, otherwise the fall is local.
+
+- Blood beams collect their held cost in blood. Life only closes what remains of that cast's own wound. Keep earlier injuries, later cuts and the price already paid intact. Test secondary contact across pairs, free movement on falling under a brace, cover, raised weapons, the shared story summon budget and a real roof over a grave.
+- Wall projection at twelve metres had its greatest overlap between Ossuary and Sunmote (0.604). Recheck in motion at the blind review. The film shows two Bolts and a Wall per pair. Open Grave has no remote remains in those takes.
+- Tier 5 vs 4 over the same twelve seeds yielded 8 wins for seat zero with the previous book, 6 with I alone, 10 with the full 64. None went to time. All seven were planned in the I-only games. The old event counter registered no releases for Drizzle, Clot or Blind Spot in that sample. Future batches count the paid instance entering play even if it makes no contact. Recheck actual choices and balance on the combined book.
+
+### J. Openings, objects and a second roll (`game/pairs-wave2j-2026-12-26`)
+
+Freefall (Gravity then Space) carries downward speed between mouths. A single escape dash can break the loop. Snatch (Space then Telekinesis) leads with the arm, checks shoulders along the lane and checks the receiving space again before passage. Ward faces the aperture even if the arm swings. Shell Game (Illusion then Space) offers four pictures and one actual crossing. Firewood (Animation then Fire) leaves hot splinters. Keystone (Animation then Earth) can remove masonry and leave ammunition. Both need a real source. Reprise (Chaos then Time) rerolls at fixed coordinates. Its wall waits for the warning before striking.
+
+- All 60 focused tests passed, including 48 wizard and 36 moving toad form rows. The latter exclude Bolt and Imbue. Some form tests redraw. Rebuilding the yard for each filmed angle preserves a real source for each animation cast. The recording checks both material removal and wall construction.
+- Comparing the same twelve seeds per loadout at tiers 5 and 4, seat zero won 9 with the prior book, 8 with J alone and 6 with all entries. No timeouts. Every new pair launched with J alone. Snatch scored no bot contact in that sample, so revisit bot aim. These are small samples, not balance certification.
+- The greatest projected wall overlap at twelve metres was Firewood versus Keystone (0.735). Their timber and stonework were distinguishable in the independent review.
+- Wave 2 identification on 26 December used 20 shuffled silent clips without glyphs or titles. An independent agent given the roster and twelve chronological frames per clip matched 20 of 20 with distinct visual cues. Fifteen high, four medium, Nightglass low. Revisit ice material, Icicle growth, Sunmote ascent, the Leech transfer, Clot's heart motif and readability of the repeat hit. This does not measure human perception under pressure. A second independent critic reviewed the 22 difficult Wave 1 cases side by side on the existing anonymous sheets during this round. All 22 were named correctly, five with medium confidence. Those were Shrapnel, Glass Cut, Water then Ice, Water then Fire and Frostbite. No new recording of the older pairs.
 
 | First school | Second school |
 | --- | --- |
@@ -170,6 +245,98 @@ Blocks: carrier, cut, crystal.
 | chaos | time |
 
 ## Wave 3 (129)
+
+### K. Six orders around Lightning (`game/pairs-wave3k-2026-12-26`)
+
+| First, then second | What to watch | How to answer |
+| --- | --- | --- |
+| Fire + Lightning | The fireball dries the contact. One arc prefers a real flame over another conductor. | Douse the flame, block the approach or ground the jump. |
+| Lightning + Fire | Entry and exit share one dose. Boots complete the path. The rune reverses it. | Jump to disconnect the return, or get wet to vent heat. |
+| Earth + Lightning | The rock jolts on contact and a displaceable basalt post grounds arcs from either side. | Leave the wall as its sparks climb. Knock the post out of line. |
+| Lightning + Earth | A crown of glass fuses to the floor under the strike. Running and landing matter. | Walk, break it with stone or cross timber. |
+| Water + Lightning | An exposed wet caster can be caught in the same discharge. Charged water responds to new footfalls. | Stay dry or ground the pulse while it gathers. |
+| Air + Lightning | Pressure narrows the live paths to bodies in the moving front. Even dry bodies can relay the arc. | Move to the side or breach a column with Earth. |
+
+- The same physical ray, material and Ward checks apply to redirection. A ground stake intercepts existing Pulse, Lightning and Shadow Wire paths. The Fulgurite timber check puts the fixture in a clear lane and verifies the height of its top. The original ray hit LowWall2. The old second Fire Shock pool was behind cover. Both new pools are real and only the nearer one charges.
+- KBatch26 passed 60 tests, including 48 wizard form cases and 36 moving creature deliveries. Bolt and Imbue also have separate creature checks. Some Imbue entries in the general kit take another drawing. That kit is for delivery, not first-attempt reliability. The 15 pairwise monochrome wall comparisons at twelve metres peaked at 0.578. The blind review of the wave is still ahead.
+- KCore26 passed 42 checks for Field Notes, bot decisions, existing pulses, school bolts and the shadow wire. KSeats26 and KBeasts26 cover both seats and four creature bodies. KSeats26 passed all four checks with 152 seat launches and 76 single-Bolt survival cases. KBeasts26 passed six checks with 304 Bolt rows. The Bell Market recording StormSchool shows eighteen clean releases in three views per order. A release does not guarantee a hit.
+- In twelve seeds per book, seat zero (tier 5 vs 4) won 5 with the prior book, 8 with just K and 9 with everything. Seeds 3 and 9 of the full book reached the clock. Fire + Lightning never came up in K-only. With only this order enabled and sides swapped on seeds 13 to 16, both bots launched it and one hit was credited. K-only saw no credited Fulgurite or Charged hits despite launches. Investigate leading a running target and count non-damaging water contacts separately. A small bot sample cannot settle balance.
+- KNoisy26 launched 142 of 144 first attempts correctly. Two paid solo Orbits replaced Earth + Lightning Wall and Air + Lightning Wall. Keep the original failures. Replay the same inputs after a separate reader change. The gate for main has not run on the combined work.
+
+### L. Seven more Lightning orders (`game/pairs-wave3l-2026-12-26`)
+
+| First, then second | What to watch | How to answer |
+| --- | --- | --- |
+| Lightning + Air | Each hop blows its target away from the last link. A puddle can send a gust too. | Spread out before the strike. Leave the water. |
+| Ice + Lightning | A charge stays in the struck limb. A hit on the wand arm interferes with drawing. | Move the wand to the free arm. |
+| Lightning + Ice | Current freezes its wet entry point. A frozen step can end the chain. | Stay dry. Fire can restore movement and conductivity. |
+| Telekinesis + Lightning | The wand is primed to shock its owner on the next drawing motion. | Touch its tip to the ground before drawing. |
+| Lightning + Telekinesis | A brief loss of muscle control lets the ankle swing round before a sideways throw. | Use a facing Ward or break the hold with Arcane. |
+| Blades + Lightning | A moving edge can jump a small gap to a conductor. A nearer dry arm can still catch the blade. | Stay dry and out of reach. Deflect the edge with earth. |
+| Lightning + Blades | Shallow cuts branch out in sequence from the point of contact. | Armour limits branching. Earth can stop the arc. |
+
+The eight forms deliver each order's mechanic in different ways. A hit, a launch and a tactical choice are separate observations. The registry now has 82 ordered mixed pairs covering eight forms. Fire + Nature still has partial coverage. Of 756 orders, 674 still need one or more forms.
+
+In the L tests, 56 wizard deliveries and 42 moving creature cases ran alongside specific checks on the other seat, Wards, bolts and coats. The greatest overlap among the 21 wall silhouette comparisons at twelve metres was 0.673. The input probe made 168 paid first releases of the intended form across three generated hands. The dry forearm and the offset path to the wet chest are separate regression cases. A successful input does not imply that the intended limb was struck.
+
+### M. Six ways to lift a body or change its cover (`game/pairs-wave3m-2026-12-26`)
+
+| First, then second | What to watch | How to answer |
+| --- | --- | --- |
+| Fire + Levitation | The flames on the robe power the rise. A hotter fire lifts faster. | Douse the robe or turn the fireball with a stream. |
+| Levitation + Fire | A separate drifting lantern drops hot coals. | Move out from under the light, blow it aside or quench the coals. |
+| Water + Levitation | A screen of floating beads works in both directions. A shot spends one bead. | Freeze beads or fire through a gap. |
+| Levitation + Water | One suspended globe stalls physical ammunition, snuffs fire and slows entrants. | Stand clear when it releases its contents. |
+| Earth + Levitation | A slab carries riders up and exposes them above cover. | Jump off or use the height and ride it down. |
+| Levitation + Earth | A hanging rock blocks shots. Contact makes the rock fall on whoever is beneath it. | Nudge it aside, or trigger it from safety. |
+
+There are 88 mixed orders with all eight entries in the catalogue. Another 668 orders still need work, including Fire + Nature. A catalogue entry is not proof of balance, netplay or reliable player input.
+
+The final scoped suites passed 53 checks including the bot tests. The harness logged 48 wizard form cases, 36 moving beast form cases, 18 first-release Bolts and 15 wall comparisons at 12 m with maximum overlap 0.499. The separate three-hand probe delivered 144 of 144 first casts to the intended pair. These are controlled strokes. The broader mouse replay on the parent found many mistakes and remains the more demanding input check.
+
+### N. Lift with wind, ice or a spectral hand (`game/pairs-wave3n-2026-12-26`)
+
+| First, then second | What to watch | How to answer |
+| --- | --- | --- |
+| Air + Levitation | A curved gust rolls the victim by turning the torso and ankles. | Meet the front with earth or interrupt the ride with gravity. |
+| Levitation + Air | A moving air pocket cuts sight lines through steam and a patch of sand. Its first body contact bursts it. | Earth softens the burst. Gravity drops the pocket. |
+| Ice + Levitation | A shard lifts a robe to a real wall or overhead surface, fastening it by an intact stitch. | Tear cloth with a jump, melt it or pull it down. |
+| Levitation + Ice | A slick shelf supports either fighter. Its side can lock a joint. The beam tows a narrower shelf through gaps. | Land on top, jump away or destroy the ice. |
+| Telekinesis + Levitation | An upright hand carries a target to the lowest obstacle above either shoulder. The legs kick before the release. | Ward, interrupt the hold with Arcane or use gravity. |
+| Levitation + Telekinesis | A hanging hand grabs a physical missile and throws that same piece back at a foe. | Fire an energy spell through it or drop the missile with gravity. |
+
+94 orders have eight entries. 662 are incomplete. Scoped checks passed 64/64. The log includes 48 wizard form rows, 36 moving beast rows, separate Bolt and coat checks, 18 first Bolt attempts and 15 wall comparisons at 12 m (maximum mask overlap 0.309). The first controlled eight-form input pass logged 143/144 intended releases. One Telekinesis then Levitation Nova was read as two Telekinesis glyphs. Keep the failing stroke as a regression fixture. Network parity, player testing and the combined gate remain open.
+
+### O. Swinging edges and metal bonds (`game/pairs-wave3o-2026-12-26`)
+
+| First, then second | What to watch | How to answer |
+| --- | --- | --- |
+| Levitation + Blades | A pivot sweeps the lane with a gold cutting edge. | Move through on the silver return or use Gravity to drop the pivot. |
+| Blades + Levitation | The cut turns the body in a suspended arc, with beads hanging where the cut landed. | Back into a rail or restore weight with Gravity. The camera stays free. |
+| Water + Metal | A skipping jet tugs sideways. A metal wand can slide out of a wet hand. | Oak stays in hand. Lightning interrupts the magnetic pull. |
+| Metal + Water | A lodged slug leaves a wet trail that can carry lightning back. | Break the wet path, freeze the trail or protect the feet. |
+| Earth + Metal | An iron-faced die buckles a plate into a joint. | Dash to tear free. Bare legs take the hit without binding. |
+| Metal + Earth | An ore shell bursts and the iron weighs down the struck part. A full chest hit can knock down once. | Strip the shell with wind or deflect the core with lightning. |
+| Fire + Metal | Heat links an intact plate to exposed metal or folds the gauntlet against the chest. | Quench the joint or dash to tear the tile away. |
+
+101 of the 756 orders now have all eight forms in the registry. 655 are incomplete, including Fire + Nature. Focused runs cover 72 distinct tests (nine repeated Pendulum tests counted once), 56 wizard form rows, 42 moving-creature rows plus separate Bolt and Imbue checks. All 21 first Bolts and 21 wall mask comparisons at 12 m passed. Maximum overlap 0.529 for the two water/metal orders. The first automated eight-form drawing sample was 163/168. Four hooks became Runes and one Fire + Metal Nova became Fire + Air Burst. Do not call this complete recognition coverage. Live balance, network parity, player evaluation and the full combined gate remain open.
+
+### P. How the metal is attached (`game/pairs-wave3p-2026-12-26`)
+
+| First, then second | What to watch | How to answer |
+| --- | --- | --- |
+| Ice + Metal | A forked needle chills a specific tile or iron pin. A second blunt impact there sheds magnetic splinters. | Heat thaws. Lightning sends the splinters straight instead of following iron. |
+| Metal + Ice | A heavy horseshoe freezes onto a limb. A boot cannot sprint or jump. Arm hits weigh down the swing. | Heat releases the cuff. Dodge still works. Deflect the flying iron before it freezes. |
+| Telekinesis + Metal | A floating clasp leads the body by a plate, or the casting arm alone on a robe. Moving the aim steers it. | Break sight, shed the plate or interrupt the magnetic grip with lightning. |
+| Metal + Telekinesis | A lodged handle becomes the pivot for one hammer throw. Late aim sets the release direction. | Break the hand with Arcane, knock the handle free with lightning or put cover in the way. |
+| Blades + Metal | A conductive edge leaves iron in a cut. Nearby metal pulls on that point even through cloth. | A magnetic curtain can steal the blade in flight. Earth can deflect it. |
+| Metal + Blades | A toothed disc lodges on plate, weighs down the limb, saws a narrow opening and splits into flying halves. | Lightning throws off the disc. Earth dulls the teeth but leaves the weight. |
+
+107 full orders out of 756 are registered, with 649 incomplete including Fire + Nature. Its five forms are Bolt, Wall, Nova, Rune and Raise. The 28 same-school doubles do not count toward this total. PFrostB26, PHand26 and PTeeth26 passed 64 distinct tests. There were 48 wizard form cases, 36 moving-creature form cases plus separate Bolt and Imbue coverage, 18 first Bolts in the wide book and 15 distinct pairs of uncoloured wall masks at 12 m. Maximum overlap 0.688 for Iron Edge and Cold Short. The film probe accepts PAIR_SCENE=iron to give its target an actual breastplate and arm guards for Ice + Metal and Metal + Blades.
+
+The separate 144-attempt input probe launched 141 requested casts. Telekinesis + Metal Nova at seed 36 became Telekinesis + Levitation Burst. Both orders of Telekinesis and Metal Imbue at seed 24 became Rune. All three spent mana. No retries or forced recognition. The full combined gate and human balance review are still outstanding.
+
+### Planned roster
 
 | First school | Second school |
 | --- | --- |

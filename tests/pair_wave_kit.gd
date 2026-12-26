@@ -12,6 +12,13 @@ func plain(o := {}) -> DuelMatch:
 	return await duel(opts)
 
 
+func _pair_match(id: String) -> DuelMatch:
+	var base := GlyphBank.mvp_symbols()
+	if BOOK[id].all(func(sym): return sym in base):
+		return await plain()
+	return await duel()
+
+
 ## The rival's plain stone at `at`, through the same flight and contact as a drawn Bolt.
 func stone_at(m: DuelMatch, at: Vector3, school := "earth") -> SolidPieces.Piece:
 	var from := m.wizard(1).f.torso.global_position + (at - m.wizard(1).f.torso.global_position).slide(UP).normalized() * 0.7
@@ -23,6 +30,15 @@ func foot_of(f: Fighter) -> Vector3:
 	return Vector3(f.torso.global_position.x, 0.0, f.torso.global_position.z)
 
 
+# Direct cloth events (e.g. a growing scorch) can open a real hole
+# between impacts. Count changed cells independently of the event log.
+func _open_cells(f: Fighter) -> int:
+	var total := 0
+	for surf: ClothSurface in ClothLayer.surfaces_of(f):
+		total += surf.gone_count()
+	return total
+
+
 ## Every form of `ids` on a man: it moves him, takes matter, and leaves him alive.
 func forms_on_a_man(ids: Array) -> void:
 	for id: String in ids if ONLY == "" else [ONLY]:
@@ -32,16 +48,30 @@ func forms_on_a_man(ids: Array) -> void:
 
 func _form(id: String, form: String) -> void:
 	var story: bool = form in ["raise", "imbue"]
-	var m: DuelMatch = await lab_match(BOOK[id]) if story else await plain()
-	await lane(m, 2.6 if form in ["burst", "nova"] else 5.0)
+	var m: DuelMatch = await lab_match(BOOK[id]) if story else await _pair_match(id)
+	# Feet settle outwards by about 0.6 m per fighter after the spawn warp.
+	# Keep short-range spells near the intended 2.6 m at the actual release.
+	var close_gap := 1.5 if id in ["fire_grasp", "undertow", "ricochet_volley", "whiplash", "rivet", "hook",
+		"flint", "shear", "cinder", "jetcut", "glass_cut", "thaw_splash", "thaw_runoff",
+		"pulse", "grove", "hoarfrost", "burning_glass", "nightglass", "icicle", "leech",
+		"redwater", "drizzle", "clot", "sunmote", "blind_spot", "ossuary", "open_grave",
+		"fire_shock", "shock_fire", "ground_stake", "fulgurite", "charged", "tempest",
+		"scatter", "insulator", "shiver", "sting", "sling", "arc_gap", "fernmark",
+		"sky_lantern", "lantern", "floating_screen", "water_globe", "raft", "deadweight",
+		"tumble", "clean_air", "frost_weld", "ice_step", "ceiling_press", "catcher",
+		"pendulum", "spinning_top", "iron_slip", "drip_trail", "dent", "ore", "weld",
+		"cold_short", "shackle", "iron_leash", "hammer_throw", "iron_edge", "disc_saw"] else 2.6
+	await lane(m, close_gap if form in ["burst", "nova"] else 5.0)
 	var f := m.wizard(1).f
 	var me := m.wizard(0).f
 	var foot := f.torso.global_position
 	foot.y = 0.0
 	var whole := _voxels(f)
+	var open_before := _open_cells(f)
 	var spot := foot if form in ["rune", "raise"] else (foot - Vector3(1.0, 0, 0) if form == "wall" else f.torso.global_position)
 	if form == "rune":
-		f.teleport(foot + Vector3(0, 0, -2.4), true)
+		# The water rune alone can reach beyond 2.4 m. Start in the opposite lane.
+		f.teleport(foot + Vector3(0, 0, -4.4), true)
 	if form == "raise":
 		spot = foot - Vector3(1.6, 0, 0.8)
 	var c := await cast_pair(m, BOOK[id], form, spot, 0.16 if form == "imbue" else 0.23)
@@ -49,7 +79,12 @@ func _form(id: String, form: String) -> void:
 		var told: Dictionary = c.told
 		var J: float = c.budget
 		if form == "rune":
+			if not c.trap.is_empty():
+				t.check(c.flat_gap(f,c.trap.at)>c.trap.r,"%s: the target starts outside the rune" % id)
 			await Kit.steps(self, HZ)
+			if not t.check(is_instance_valid(c), "%s: the rune must survive arming without a target. Events %s"%[id,told.keys()]):
+				await Kit.close(self,m)
+				return
 			t.check(c.struck.is_empty(), "%s: the trap waits" % id)
 			f.teleport(foot, true)
 		if form == "imbue":
@@ -66,6 +101,8 @@ func _form(id: String, form: String) -> void:
 			f.teleport(spot + Vector3(1.0, 0, 0), true)       # (he comes near the heap)
 		if form == "wall":
 			await Kit.steps(self, HZ / 2)
+			if id == "cold_short":
+				t.check(not told.has("stab"), "no puncture while the rival is clear of the ice")
 			f.teleport(spot + Vector3(0.25, 0, 0), true)
 		var fast := 0.0
 		var most := 0
@@ -86,6 +123,9 @@ func _form(id: String, form: String) -> void:
 		if form == "beam":
 			m.court.caster.unpress(m.court.caster.wand_hand())
 		var spent: float = c._given.get(f.get_instance_id(), 0.0) if is_instance_valid(c) else -1.0
+		var opened := _open_cells(f) - open_before
+		if opened > 0:
+			torn["opened cells %d" % opened] = true
 		print("WAVE %-12s %-6s  %.1f of %.0f N s, %.1f m/s, voxels %d, robe %s, blood %.0f, %.2f ms/step, %s" % [id, form, spent, J, fast, most, torn.keys(), f.blood, (Time.get_ticks_usec() - t0) / 1000.0 / n, told.keys()])
 		t.check(f.alive, "%s %s: he lives" % [id, form])
 		if form != "imbue":
@@ -106,7 +146,8 @@ func forms_on_a_beast(ids: Array) -> void:
 			var d := await room("alchemy_toad")
 			var a: Creature = d.active[0]
 			var way := (d.player() - a.pos()).slide(UP).normalized()
-			d.wizard.f.teleport(Vector3(a.pos().x, d.player().y - d.wizard.f.torso.global_position.y, a.pos().z) + way * (2.4 if form in ["nova", "burst"] else 5.0), true)
+			var gap := 2.4 if form in ["nova", "burst"] else 5.0
+			d.wizard.f.teleport(Vector3(a.pos().x, d.player().y - d.wizard.f.torso.global_position.y, a.pos().z) + way * gap, true)
 			await Kit.steps(self, 20)
 			var cells: int = a.visual.cell_count()
 			var c := await cast_at(d, a, BOOK[id], form)
@@ -130,4 +171,79 @@ func from_the_other_seat(ids: Array) -> void:
 			var told: Dictionary = c.told
 			t.check(await until(2 * HZ, func(): return told.has("paid_off")), "%s reaches me: %s" % [id, told.keys()])
 			t.check(me.alive, "and I live")
+		await Kit.close(self, m)
+
+
+func noisy_bolts(batch: Array) -> void:
+	# The form sweeps use practised hands. These are independent first
+	# attempts in fresh duels, without reading ahead or replacing a stroke.
+	for id: String in batch:
+		var symbols: Array = BOOK[id]
+		var payload := GlyphBank.school_of(symbols[-1])
+		for i in 3:
+			var m := await _pair_match(id)
+			await lane(m, 6.0)
+			var seed_id := 12 + i * 12
+			var pen := Guide.GuidePen.new(seed_id)
+			var tilt: float = [0.0, -4.0, 7.0][i]
+			pen.direction = Picker.flick(symbols[-1]).rotated(deg_to_rad(tilt))
+			var noise := 0.16 + 0.12 * i
+			var path := pen.draw({"symbols": symbols, "ending": "bolt", "size": 0.21 + 0.02 * i,
+				"speed": 1.12 + 0.12 * i, "noise": noise, "comma_s": 0.55, "events": true, "hz": HZ,
+				"screen": get_viewport().get_visible_rect().size})
+			var ci := m.court.caster
+			await draw(m.court, path, ci.wand_hand())
+			if ci.charged():
+				await tap(m.court, ci.wand_hand())
+			var ev: CastEvent = m.casters[0].last_event
+			var u := pairs_of(m)
+			var cast: Variant = u.last if is_instance_valid(u) else null
+			var got := "none"
+			if ev != null and ev.spec != null:
+				got = "%s+%s/%s" % [ev.spec.subject, ev.spec.payload, ev.spec.form]
+			var ok: bool = ev != null and ev.stroke != null and ev.spec != null and ev.spec.subject == GlyphBank.school_of(symbols[0]) \
+				and ev.spec.payload == payload and ev.spec.form == "bolt" and (ev.mana_before > ev.mana_after or ev.blood_debt > 0.0) \
+				and is_instance_valid(cast) and cast.ev == ev
+			var trial := "%s seed=%d noise=%.2f tilt=%.0f got=%s" % [id, seed_id, noise, tilt, got]
+			print("PAIR_FIRST_TRY %s launched=%s" % [trial, ok])
+			t.check(ok, "first pass must release the paid pair, " + trial)
+			await Kit.close(self, m)
+
+
+## Drop all colours and project the actual voxels against the same image
+## plane. Equal silhouettes cannot pass merely by using different palettes.
+func distinct_walls(batch: Array) -> void:
+	var masks := {}
+	for id: String in batch:
+		var m := await _pair_match(id)
+		await lane(m, 7.0)
+		var centre := m.wizard(1).f.torso.global_position.slide(UP) - Vector3.RIGHT * 2.0
+		var c := await cast_pair(m, BOOK[id], "wall", centre)
+		await Kit.steps(self, 42)
+		if not t.check(is_instance_valid(c) and c.spec.form == "wall", id + " wall is standing"):
+			await Kit.close(self, m)
+			continue
+		var cubes := []
+		c.paint(cubes)
+		var mask := {}
+		var forward: Vector3 = c.flat_aim()
+		var right := forward.cross(UP)
+		for block: Array in cubes:
+			var d: Vector3 = block[0] - centre
+			var scale_px := 180.0 / maxf(1.0, 12.0 + d.dot(forward))
+			var at := Vector2(d.dot(right), d.y - 1.0) * scale_px
+			var r := maxf(0.5, float(block[1]) * 0.5 * scale_px)
+			for x in range(floori(at.x - r), ceili(at.x + r)):
+				for y in range(floori(at.y - r), ceili(at.y + r)):
+					mask[Vector2i(x, y)] = true
+		t.check(mask.size() > 10, id + " has a visible silhouette")
+		for other: String in masks:
+			var prior: Dictionary = masks[other]
+			var common := 0
+			for cell: Vector2i in mask:
+				common += int(prior.has(cell))
+			var ratio := float(common) / maxi(1, mask.size() + prior.size() - common)
+			print("WALL MASK ", id, " ", other, " ", ratio)
+			t.check(ratio < 0.80, "%s and %s should differ without colour" % [id, other])
+		masks[id] = mask
 		await Kit.close(self, m)

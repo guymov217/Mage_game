@@ -303,7 +303,7 @@ static func fighters() -> Array:
 	var out := []
 	if Combat.current != null and is_instance_valid(Combat.current):
 		for f in Combat.current.fighters:
-			if f is Fighter and is_instance_valid(f):
+			if is_instance_valid(f) and f is Fighter:
 				out.append(f)
 	return out
 
@@ -348,6 +348,13 @@ func step(dt: float) -> void:
 	var space := get_world_3d().direct_space_state
 	var swept := {}
 	for p: Piece in pieces.duplicate():   # (a contact can add pieces: a snapped rest, shards, a bolt's flakes)
+		# A weightless globe owns only its captured loose pieces. Keep
+		# drawing their real models but suspend gravity and contact until
+		# release. A removed owner can never strand debris in mid-air.
+		if p.state == LOOSE and p.has_meta(&"water_globe"):
+			if is_instance_valid(p.get_meta(&"water_globe")):
+				continue
+			p.remove_meta(&"water_globe")
 		match p.state:
 			FLY, LOOSE:
 				# (sweep.max_per_cast_step: a cast's pieces past the budget wait a step, still where they were)
@@ -372,6 +379,15 @@ func step(dt: float) -> void:
 
 func _fly(p: Piece, dt: float, space: PhysicsDirectSpaceState3D) -> void:
 	p.prev = p.pos
+	# Catcher arrests a single live missile in its own mesh. A stale
+	# owner can only drop it, never strand it or arm it a second time.
+	if p.has_meta(&"catcher_hold"):
+		if is_instance_valid(p.get_meta(&"catcher_hold")):
+			return
+		p.remove_meta(&"catcher_hold")
+		p.state = LOOSE
+		p.g = rf("fly.gravity")
+		p.g_after = 0.0
 	p.prev_basis = p.basis
 	p.age += dt
 	if p.pos.y < rf("fly.lost_below_m"):
@@ -1134,6 +1150,10 @@ func _flush() -> void:
 			ev.set_meta(&"no_auto_ignite", true)
 		if p.has_meta(&"fixed_throw"):
 			ev.set_meta(&"fixed_throw", true)
+		# Keep the contact school and damage. The unique pair can own
+		# its motion without also starting an ordinary telekinetic throw.
+		if p.school == "telekinesis" and p.has_meta(&"unique_pair") and p.has_meta(&"mark_motion"):
+			ev.set_meta(&"mark_motion", p.get_meta(&"mark_motion"))
 		ev.point = e.at
 		var jv: Vector3 = e.jv
 		var way: Vector3 = jv.normalized() if jv.length() > 1e-6 else (e.dir as Vector3)

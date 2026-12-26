@@ -85,7 +85,7 @@ func can_dash() -> bool:
 	if charges <= 0 or dashing() or wizard == null or not is_instance_valid(wizard):
 		return false
 	var f := wizard.f
-	if f == null or not is_instance_valid(f) or not f.alive or f.state != "stand" or wizard.airborne() or f.has_meta(&"caked_leg"):
+	if f == null or not is_instance_valid(f) or not f.alive or f.state != "stand" or (wizard.airborne() and not f.has_meta(&"freefall_first")) or f.has_meta(&"caked_leg"):
 		return false
 	return not RuneTrap.takes(f).has("dodge")
 
@@ -102,6 +102,9 @@ func dodge(dir: Vector3) -> bool:
 	if flat.length() < 1e-3:
 		var y := wizard.face_yaw
 		flat = -Vector3(sin(y), 0.0, cos(y))   # ("או אחורה כשעומדים")
+	# Freefall alone exposes the lip for a sideways escape on the first descent.
+	if wizard.f.has_meta(&"freefall_first") and absf(flat.normalized().dot(wizard.f.get_meta(&"freefall_first"))) > 0.7:
+		return false
 	dash_dir = flat.normalized()
 	charges -= 1
 	refill.append(0.0)

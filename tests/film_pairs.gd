@@ -5,8 +5,9 @@ extends "res://tests/pair_kit.gd"
 ## same yard, same distance, a Bolt at a walking man, then its Wall, at which he fires a stone. The game's own caption is hidden, and
 ## the frames of each take are printed for tools/pair_reel.py, which cuts and joins them, with names or without.
 const LANE_Z := 0.0                 # open floor beside whatever stands in the middle of an arena
-var GAP := 7.6 if OS.get_environment("GAP") == "" else float(OS.get_environment("GAP"))     # near enough to see a face
+var GAP := (5.4 if "+" in OS.get_environment("PAIR") else 7.6) if OS.get_environment("GAP") == "" else float(OS.get_environment("GAP"))     # near enough to see a face
 var _side := 1.0
+var _stands := false               # he waits for it: the lens is beside him, and a quick shot must not pass him by
 var _drawing := false              # the rival stands and draws
 var _wide := false                  # the shot takes in what stands before him
 var close: Camera3D                 # the shot on the victim
@@ -85,9 +86,12 @@ const SHOTS := {
 		[["M", "Y"], "nova", "ahead", 2.2], [["M", "Y"], "wall", "ahead", 2.8], [["M", "Y"], "raise", "near", 3.0], [["Y", "M"], "raise", "near", 3.6]]},
 }
 const Wide := preload("res://tests/pair_duel_kit.gd")
-const TAKE_S := 2.9
+const TAKE_S := 2.6
+const WIDE_S := 1.7
+const REST := 300          ## steps between two takes, picture off
 var casts_std: Array = []
 var m: DuelMatch
+var film_endings := OS.get_environment("FILM_ENDINGS") == "1"
 var clock := 0
 var pace := 1.0
 var stills := OS.get_environment("STILLS")     # a folder: only these moments are drawn (seconds after the release), as PNG
@@ -95,6 +99,8 @@ var _due: Array = []
 var _since := -1.0
 var _frame := 0
 var _shot := 0
+var _pair_id := ""
+var _failed := false
 
 
 func _ready() -> void:
@@ -107,8 +113,16 @@ func _ready() -> void:
 
 
 func check(ok: bool, what: String) -> bool:
+	_failed = _failed or not ok
 	print("FILM ", "ok " if ok else "BAD ", what)
 	return ok
+
+
+## The opponent's pen in rival_casts uses frames(). Keep both seats
+## on the same physics clock regardless of recording frame rate.
+func frames(n: int) -> void:
+	for i in n:
+		await get_tree().physics_frame
 
 
 ## The kit draws one sample row a rendered frame. A film renders 30 of them a second, so this one keeps the physics clock.
@@ -124,6 +138,8 @@ func draw(c: Courtyard, st: Stroke, h := R) -> void:
 			ci.look(st.points[i] - st.points[i - 1])
 			i += 1
 		await get_tree().physics_frame
+	if film_endings:
+		print("FILM ending ", _frame, " ", RuneCrosshair.release_form(ci.hold_k), " ", ci.hold_k)
 	ci.unpress(h)
 	await get_tree().physics_frame
 
@@ -135,8 +151,10 @@ func _physics_process(_dt: float) -> void:
 	var foe := m.wizard(1)
 	if is_instance_valid(foe) and is_instance_valid(foe.f) and foe.f.alive:
 		# He paces across the lane and looks at whoever casts at him.
-		if _drawing:
+		if _drawing or _stands:
 			m.inputs[1].move_axis = Vector2.ZERO
+			if _stands and not _drawing and not (pairs_of(m) != null and pairs_of(m).blinded(foe.f)):
+				aim_at(m, m.wizard(0).f.torso.global_position, 1)
 			return
 		var z := foe.f.torso.global_position.z
 		if absf(z - LANE_Z) > 1.5:
@@ -163,25 +181,78 @@ func _process(dt: float) -> void:
 		var at := float(_due.pop_front())
 		get_viewport().disable_3d = false
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("%s/%s_%02d_%03d.png" % [stills, OS.get_environment("PAIR") + OS.get_environment("CAST"), _shot, roundi(at * 100.0)])
+		get_viewport().get_texture().get_image().save_png("%s/%s_%02d_%03d.png" % [stills, _pair_id + OS.get_environment("CAST"), _shot, roundi(at * 100.0)])
 		get_viewport().disable_3d = true
 
 
+## PAIR may be a comma-separated reel. Keep one renderer and start a
+## fresh match for each pair, so debris and damage stay in their own take.
 func _run() -> void:
-	var id := OS.get_environment("PAIR")
+	for item in OS.get_environment("PAIR").split(",", false):
+		_pair_id = item.strip_edges()
+		if not check(_pair_id in SHOTS or ("+" in _pair_id and _pair_id in Pairs.table()), "film pair " + _pair_id):
+			continue
+		print("FILM session ", _pair_id)
+		_shot = 0
+		# Each angle uses the same intact yard. Once torn out, a real
+		# support or a wooden prop cannot be used in the next take.
+		var stock := _pair_id in ["animation+fire", "animation+earth"] and not film_endings and OS.get_environment("CAST") == ""
+		for index in (3 if stock else 1):
+			_stands = false
+			_drawing = false
+			pace = 1.0
+			clock = 0
+			_since = -1.0
+			_due.clear()
+			casts_std = []
+			get_viewport().disable_3d = true
+			await _session(_pair_id, index if stock else -1)
+			close.queue_free()
+			await Kit.close(self, m)
+			m = null
+	get_tree().quit(1 if _failed or _pair_id.is_empty() else 0)
+
+
+func _session(id: String, single := -1) -> void:
 	if OS.get_environment("HAND") != "":
 		first_hand = int(OS.get_environment("HAND"))
 	var std := "+" in id
+	var setup := OS.get_environment("PAIR_SCENE") == "examples" and id in ["size+ice", "life+blood", "lightning+water"]
 	if std:
 		var syms := Array(id.split("+")).map(func(s): return Grammar.school(s).symbol)
 		var form := OS.get_environment("SECOND") if OS.get_environment("SECOND") != "" else "wall"
-		casts_std = [[syms, "bolt", "lead", TAKE_S], [syms, form, "ahead" if form in ["wall", "nova"] else "near" if form in ["rune", "raise"] else "lead", TAKE_S, "shot"]]
+		var spot := "ahead" if form in ["wall", "nova"] else "near" if form in ["rune", "raise"] else "lead"
+		# (the lane from his own eyes, then the same blow with the lens beside the man, then the second form)
+		casts_std = [[syms, "bolt", "lead", WIDE_S], [syms, "bolt", "lead", TAKE_S, "close"], [syms, form, spot, TAKE_S, "shot"]]
+		if film_endings:
+			casts_std = [[syms, "bolt", "lead", WIDE_S], [syms, "beam", "lead", TAKE_S]]
+		if setup:
+			# Separate examples. Never substitute these for the identical
+			# unlabelled takes used in a recognition comparison.
+			GAP = 8.7 if id == "size+ice" else (1.6 if id == "lightning+water" else 5.4)
+			casts_std = [[syms, "nova", "ahead", 3.1, "shot", "still"]] if id == "lightning+water" else [[syms, "bolt", "now", 3.0, "close", "still"]]
 	var shot: Dictionary = {"arena": "bell_market", "casts": casts_std} if std else SHOTS[id]
-	var casts: Array = shot.casts
+	var casts: Array = shot.casts if single < 0 else [shot.casts[single]]
 	if OS.get_environment("CAST") != "":
 		casts = Array(OS.get_environment("CAST").split(",")).map(func(i): return shot.casts[int(i)])
-	m = await lab_match(casts[0][0], {"headless": false, "arena": String(shot.get("arena", "courtyard")) if OS.get_environment("ARENA") == "" else OS.get_environment("ARENA"), "pairs_both_seats": shot.get("both", false), "round_s": 300.0, "final_test_at_s": 290.0}.merged({"school_lab": false, "party": false, "foe": "still", "book": Wide.wide()} if std else {}, true))
+	m = await lab_match(casts[0][0], {"headless": false, "arena": String(shot.get("arena", "courtyard")) if OS.get_environment("ARENA") == "" else OS.get_environment("ARENA"), "pairs_both_seats": shot.get("both", false), "round_s": 300.0, "final_test_at_s": 290.0}.merged({"school_lab": false, "party": false, "foe": "still", "book": Wide.wide(), "clear_lane": true} if std else {}, true))
+	if setup and OS.get_environment("PAIR_NOTES") == "1":
+		m.inputs[0].capture_mouse = false
+		m.inputs[0].set_process_input(false)
+		m.inputs[0].human = true
 	m.inputs[0].frame_clock = true
+	m.inputs[1].frame_clock = true
+	var observed := {}
+	# Opt in for the iron examples only. Standard comparison takes stay unarmoured.
+	var iron_demo := OS.get_environment("PAIR_SCENE") == "iron" and std
+	if iron_demo and id in ["ice+metal", "metal+blades"]:
+		m.wizard(1).f.set_armor_pieces(["lorica", "manica"])
+	if setup:
+		_stands = true
+	if setup or single >= 0 or iron_demo:
+		pairs_of(m).said.connect(func(c: Node, what: String) -> void:
+			if c.spec.subject + "+" + c.spec.payload == id:
+				observed[what] = true)
 	for at: Vector3 in shot.get("wood", []):
 		m.court.add_wood_screen(at, 0.5)
 	if shot.get("hurt", false):
@@ -201,7 +272,7 @@ func _run() -> void:
 	add_child(close)
 	await Kit.steps(self, 40)
 	print("FILM from frame ", _frame)
-	if std:
+	if std and not film_endings:
 		for hud: Node in m.court.find_children("*", "OrdanHud", true, false) + get_tree().root.find_children("*", "OrdanHud", true, false):
 			hud.cast_name.modulate.a = 0.0
 			hud.cast_note.modulate.a = 0.0
@@ -216,13 +287,43 @@ func _run() -> void:
 			m.court.caster.cam.current = true
 		m.casters[0].pool.mana = Tuning.f("mana.max")
 		var foe := m.wizard(1).f
+		if iron_demo:
+			observed.clear()
 		if std and _shot > 0:
-			get_viewport().disable_3d = true          # (only the first drawing is shown)
-			await Kit.steps(self, HZ)
+			get_viewport().disable_3d = not film_endings
+			await Kit.steps(self, REST)              # (a man held a moment ago cannot be held again: defense.cc_immunity_s)
 			for i in 2:
 				m.wizard(i).f.teleport(Vector3((i - 0.5) * GAP, 0.0, LANE_Z + 0.9 * i), true)
 			await Kit.steps(self, 40)
 		var began := _frame
+		if setup and id == "life+blood":
+			# Open a wound with a real blade. A fresh cut from Leech itself
+			# must never be the source of its own healing.
+			var ci := m.court.caster
+			aim_at(m, foe.torso.global_position)
+			await draw(m.court, pair_stroke(m, ["barb"], "bolt"), ci.wand_hand())
+			if not check(ci.charged() and m.casters[0].charge.ev.spec.subject == "blades", "draw the cutting blade"):
+				continue
+			aim_at(m, foe.torso.global_position)
+			await tap(m.court, ci.wand_hand())
+			await Kit.steps(self, HZ)
+			var vein := preload("res://scripts/duel/pairs/leech_vine.gd").nearest(foe, foe.torso.global_position)
+			if not check(vein != null and foe.alive, "real blade wound before Life"):
+				continue
+		# Film the prerequisite as input too. There is no pool on dry stone.
+		if id == "telekinesis+water":
+			var foot := m.wizard(0).f.torso.global_position.slide(UP)
+			var water := foot + Vector3(2.35,0.0,0.35)
+			aim_at(m,water)
+			await draw(m.court,pair_stroke(m,["wave"],"bolt"),m.court.caster.wand_hand())
+			if not check(m.court.caster.charged(),"draw Water before lifting it"):
+				continue
+			aim_at(m,water)
+			await tap(m.court,m.court.caster.wand_hand())
+			await Kit.steps(self,HZ/2)
+			if not check(pairs_of(m).soaked(water),"Water reaches the lane"):
+				continue
+		_stands = std and "close" in row
 		if row[1] == "rival":
 			# He stands still to draw, and the player only looks at him: the picture is the player's own.
 			aim_at(m, foe.torso.global_position)
@@ -244,8 +345,13 @@ func _run() -> void:
 			await Kit.steps(self, roundi(0.7 * HZ))
 			close.current = false
 			m.court.caster.cam.current = true
-		await draw(m.court, pair_stroke(m, row[0], row[1]), m.court.caster.wand_hand())
-		var out: bool = row[1] == "imbue" and pairs_of(m) != null and pairs_of(m).last != before and pairs_of(m).last.spec.form == "imbue"     # (a Mantle needs no aim)
+		var gesture := pair_stroke(m, row[0], "bolt" if film_endings else row[1])
+		if film_endings:
+			# Same flick on both takes. Only the release changes.
+			gesture.released_at = gesture.times[-1] + (Tuning.f("casting.beam_hold_s") + 0.35 if row[1] == "beam" else 0.33)
+		await draw(m.court, gesture, m.court.caster.wand_hand())
+		# Mantles and self-centred Novas can leave on release.
+		var out: bool = row[1] in ["imbue", "nova"] and pairs_of(m) != null and is_instance_valid(pairs_of(m).last) and pairs_of(m).last != before and pairs_of(m).last.spec.form == row[1]
 		if not check(out or m.court.caster.charged(), "%s %s drawn" % [row[0], row[1]]):
 			var r: RecognitionResult = m.casters[0].ctx.last_result
 			print("FILM read ", r.ending if r != null else "", " ", r.quality if r != null else -1)
@@ -256,6 +362,19 @@ func _run() -> void:
 			aim_at(m, _spot(String(row[2]), foe))
 			if std and stills == "":
 				get_viewport().disable_3d = false
+		if std:
+			var receipt: CastEvent = pairs_of(m).last.ev if out else m.casters[0].charge.ev
+			var spell: SpellSpec = receipt.spec
+			if not check(spell.subject+"+"+spell.payload==id and spell.form==row[1] \
+					and (receipt.blood_debt > 0.0 or receipt.mana_before > receipt.mana_after) \
+					and spell.quality==RecognitionResult.Quality.CLEAN,"clean "+id+" "+String(row[1])):
+				m.court.caster.cancel("held")
+				continue
+		if setup and id == "size+ice":
+			var back := foe.torso.global_position.slide(UP) + Vector3.RIGHT * 0.68
+			m.court.add_wood_screen(back, PI * 0.5)
+			await Kit.steps(self, 5)
+			aim_at(m, foe.torso.global_position)
 		var fired := _frame
 		if "threat" in row:
 			_threat(foe)
@@ -276,8 +395,13 @@ func _run() -> void:
 			_close_up(star, true)
 		_due = Array(OS.get_environment("AT").split_floats(",")) if stills != "" else []
 		var n := roundi(float(row[3]) * HZ)
+		var answer := id == "telekinesis+ice" and "close" in row
+		var replied := false
 		for i in n:
-			if "shot" in row and i == 96:
+			if answer and not replied and not m.casters[1]._twist_direction().is_zero_approx():
+				replied = true
+				_cast_back()
+			if "shot" in row and i == 96 and not setup:
 				_shoot(foe)
 			if "bolt_away" in row and i in range(130, 150):
 				# He bolts for the wall.
@@ -290,10 +414,32 @@ func _run() -> void:
 				m.court.caster.unpress(m.court.caster.wand_hand())
 			elif row[1] != "beam" and i >= 8 and i < 44 and not ("still" in row):
 				# He looks a little past his man, so that his own hat does not hide what he has done.
-				m.court.caster.cam.yaw += deg_to_rad(7.0) / 36.0
+				m.court.caster.cam.yaw += deg_to_rad(10.0 if std else 7.0) / 36.0
 			if close.current:
 				_close_up(star, false)
 			await get_tree().physics_frame
+		if iron_demo:
+			print("FILM impact ", id, " ", row[1], " ", observed.keys())
+		if answer:
+			check(replied and not _drawing, "the rival had time to answer the twist")
+		if setup:
+			var wanted: String = {"life+blood": "drank", "size+ice": "pinned", "lightning+water": "wet_step"}[id]
+			print("FILM observed ", id, " ", observed.keys())
+			check(observed.has(wanted), "example shows " + wanted)
+		if setup and OS.get_environment("PAIR_NOTES") == "1":
+			var book := preload("res://scripts/ordan/book/book_view.gd").new()
+			add_child(book)
+			await frames(3)
+			var notes := preload("res://scripts/ordan/book/grimoire.gd").observations(book.rows[book.active])
+			print("FILM notes ", id, " ", notes, " page ", book.rows[book.active].get("key"))
+			check(notes == [{"life+blood": "leech_flow", "size+ice": "icicle_pin", "lightning+water": "pulse_step"}[id]], "page earned " + id)
+			print("FILM spread ", _frame)
+			await frames(290)
+			book.queue_free()
+			await frames(3)
+		if single >= 0:
+			print("FILM material ", id, " ", observed.keys())
+			check(observed.has("lifted") and (row[1] != "wall" or observed.has("barricade")), "real material " + id + " " + row[1])
 		print("FILM take ", _shot, " ", began, " ", fired, " ", _frame)
 		var c: Variant = null
 		for x: Variant in pairs_of(m).casts if pairs_of(m) != null else []:
@@ -301,12 +447,26 @@ func _run() -> void:
 				c = x
 				var g: Variant = x.get("roots")
 				print("FILM told ", x.name, " ", x.spec.form, " ", x.told.keys(), " ", x.told.get("gripped", x.told.get("lodged", "")), " nodes ", g.pos.size() if g != null else 0, " char ", Array(g.state).filter(func(q): return q >= 2).size() if g != null else 0)
-	get_tree().quit()
+
+
+## Keep the camera running while the opponent draws his own Fire Bolt.
+func _cast_back() -> void:
+	_drawing = true
+	var before: CastEvent = m.casters[1].last_event
+	await rival_casts(m, ["M"])
+	_drawing = false
+	var ev: CastEvent = m.casters[1].last_event
+	var w := m.wizard(1)
+	var front := Vector3(sin(w.face_yaw), 0, cos(w.face_yaw))
+	check(ev != null and ev != before and ev.spec.subject == "fire" and ev.spec.form == "bolt"
+		and ev.mana_before > ev.mana_after and ev.aim_dir.dot(front) < -0.9
+		and (ev.tip - w.f.torso.global_position).dot(front) < 0.0, "rival fires over his own shoulder")
 
 
 ## The rival's plain stone at the player's chest: what does the wall between them do with it?
 func _shoot(foe: Fighter) -> void:
-	var to := m.wizard(0).f.torso.global_position
+	# (past his shoulder: what gets through the wall shall not cover the picture, nor take his hat)
+	var to := m.wizard(0).f.torso.global_position + (Vector3(0, 0.1, 1.1) if casts_std else Vector3.ZERO)
 	var from := foe.torso.global_position + (to - foe.torso.global_position).slide(UP).normalized() * 0.7 + UP * 0.2
 	SpellPhysics.bolt({"school": "earth", "from": from, "to": to, "size": 1, "charge": 1.0, "cast": 9500 + _shot, "speed": 13.0, "J": 24.0, "caster": foe})
 

@@ -8,7 +8,9 @@ const Rooms := preload("res://scripts/duel/pairs/rooms.gd")
 const Bolt := preload("res://scripts/duel/school_bolt.gd")
 const Mix := preload("res://scripts/spells/spell_mix.gd")
 const Release := preload("res://scripts/duel/pairs/release.gd")
+const RoomWater := preload("res://scripts/duel/pairs/room_water.gd")
 const Scar := preload("res://scripts/duel/pairs/scar.gd")
+const FieldNotes := preload("res://scripts/ordan/book/field_notes.gd")
 const FILE := "res://data/pairs.json"
 static var _table := {}
 
@@ -18,6 +20,7 @@ var duel: DuelMatch                   # null in a story room
 var room: Rooms.Room
 var serial := 200000000
 var casts: Array = []
+var water_floor: RoomWater
 var scar: Node3D                     # the floor's memory: scorch, frost, smoke
 var last: Node
 var _spread_in := 0.0
@@ -82,6 +85,8 @@ static func _join(c: Courtyard, r: Rooms.Room) -> Node:
 	u.scar = Scar.new()
 	u.scar.life = float(Tuning.value("lab.pairs").scar_s)
 	u.add_child(u.scar)
+	u.water_floor = RoomWater.new()
+	u.add_child(u.water_floor)
 	c.solid.contacted.connect(u._contact)
 	var spells := c.get_node_or_null("DuelSpells") as DuelSpells
 	if spells != null:
@@ -109,7 +114,7 @@ func row_of(ev: CastEvent) -> Dictionary:
 	var s := ev.spec
 	var row: Dictionary = table().get(s.subject + "+" + s.payload, {})
 	if row.is_empty() or s.form not in row.forms or s.backfire or s.quality != RecognitionResult.Quality.CLEAN \
-			or (s.polarity != RecognitionResult.Polarity.NORMAL and not room.any_way()) or s.power <= 0.0 or not is_finite(s.power) \
+			or (s.polarity != RecognitionResult.Polarity.NORMAL and not room.any_way() and not (s.subject == "size" and s.payload == "ice" and s.polarity == RecognitionResult.Polarity.REVERSED)) or s.power <= 0.0 or not is_finite(s.power) \
 			or ev.result == null or ev.result.echo or ev.has_meta(&"unique_pair") or not live() \
 			or not is_instance_valid(ev.caster) or not is_instance_valid(ev.caster.f) or not ev.caster.f.alive or not room.can_cast(ev.caster.f) or not room.paid(ev):
 		return {}
@@ -152,6 +157,7 @@ func launch(ev: CastEvent) -> bool:
 	casts.append(c)
 	last = c
 	Release.spawn(self, ev.tip, ev.aim_dir, s.size_class, c.release_look(), serial)
+	FieldNotes.watch(c)
 	c.start()
 	if c.lasting:
 		var mine := casts.filter(func(x): return x.lasting and not x.retired and x.source == c.source)
@@ -219,11 +225,15 @@ func _contact(p: SolidPieces.Piece, hit: Dictionary) -> void:
 		if not is_instance_valid(p.get_meta(&"unique_pair")) or not p.get_meta(&"unique_pair").meets():
 			return
 		own = p.get_meta(&"unique_pair")
-	touch(p.school, p.kind, hit.at, 0.5 * p.mass_kg * p.vel.length_squared() if p.vel != Vector3.ZERO else float(hit.J) * 10.0, p.prev, own)
+	if own == null and p.school == "water" and p.form == "bolt" and not p.has_meta(&"mix") and not p.has_meta(&"school_trial") \
+			and hit.get("floor", false) and not hit.get("curtain", false) and live():
+		water_floor.splash_at(hit.at)
+	touch(p.school, p.kind, hit.at, 0.5 * p.mass_kg * p.vel.length_squared() if p.vel != Vector3.ZERO else float(hit.J) * 10.0, p.prev, own, p.caster.slot if is_instance_valid(p.caster) else -1)
 
 
-func touch(school: String, kind: String, at: Vector3, energy := 0.0, from := Vector3.INF, own: Node = null) -> void:
+func touch(school: String, kind: String, at: Vector3, energy := 0.0, from := Vector3.INF, own: Node = null, seat := -1) -> void:
 	var r := float(Tuning.value("lab.pairs").touch_m)
+	water_floor.contact(school, at, r)
 	for c in _alive():
 		if c == own:
 			continue
@@ -234,7 +244,11 @@ func touch(school: String, kind: String, at: Vector3, energy := 0.0, from := Vec
 			"fire": c.flame(at, r)
 			"arcane": c.arcane(at, r)
 			"shadow": c.shade(at, r)
-			"lightning": c.spark(at, r)
+			"lightning":
+				if c.has_method(&"conduct"):
+					c.conduct(at, r, seat)
+				else:
+					c.spark(at, r)
 			"air": c.gust(at, r)
 		if kind == "cut" or school == "blades" or (school in ["earth", "metal"] and energy >= Tuning.f("tether.cut_J")):
 			c.blade(from if from.is_finite() and from.distance_to(at) < r * 2.0 else at, at, r * 0.5)
@@ -256,7 +270,7 @@ func _other_spell(ev: CastEvent, _effects: Array) -> void:
 			off = ev.aim_dir.cross(Vector3.UP).normalized() * s.radius_m * (i - 1)
 		var foot := at + off
 		foot.y = 0.0
-		touch(s.subject, "cut" if s.subject == "blades" else "", foot)
+		touch(s.subject, "cut" if s.subject == "blades" else "", foot, 0.0, Vector3.INF, null, ev.slot)
 
 
 func throw_mps() -> float:
@@ -278,6 +292,11 @@ func blinded(f: Fighter) -> bool:
 
 
 func soaked(at: Vector3) -> bool:
+	if water_floor.wet_at(at):
+		return true
+	for c in _alive():
+		if c.has_method("wet_at") and c.wet_at(at):
+			return true
 	var spells := court.get_node_or_null("DuelSpells")
 	for node in spells.get_children() if spells != null else []:
 		if node is Mix:

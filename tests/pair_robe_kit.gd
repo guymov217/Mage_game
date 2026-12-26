@@ -1,0 +1,48 @@
+extends "res://tests/pair_wave_kit.gd"
+## Complete the beast sweep with an Imbue drawn toward the player's
+## own body on the room camera. Both paths use CreatureDirector.open and
+## its live Caster, recognizer and projectile room, just as the campaign
+## does. No headless-only glyph choices, direct launch or fake payment.
+
+
+func coat_in_room(d: CreatureDirector, a: Creature, symbols: Array) -> Node:
+	var ci := d.yard.caster
+	look(d, a.pos())
+	var recipe := {"symbols": symbols, "ending": "imbue", "noise": 0.0, "size": 0.16, "speed": 1.2,
+		"comma_s": 0.55, "events": true, "hz": HZ, "screen": get_viewport().get_visible_rect().size}
+	for i in 32:
+		var pen := HookPen.new(first_hand + i)
+		pen.body = ci.cam.unproject_position(d.wizard.f.torso.global_position)
+		var path := pen.draw(recipe)
+		var shift := path.crosshair - path.points[0]
+		for j in path.points.size():
+			path.points[j] += shift
+		var preview := d.caster.recognizer.recognize(path, d.caster.read_opts())
+		if preview.quality != RecognitionResult.Quality.CLEAN or preview.ending != "imbue" or preview.glyphs.map(func(g): return g.symbol) != symbols:
+			continue
+		await draw(d.yard, path, ci.wand_hand())
+		if ci.charged():
+			d.caster.drop_charge("dropped")
+		await Kit.steps(self, 3)
+		if is_instance_valid(pairs_in(d).last) and pairs_in(d).last.spec.form == "imbue":
+			return pairs_in(d).last
+		await Kit.steps(self, 38)
+	return null
+
+
+func beast_bolt_and_coat(id: String) -> void:
+	for form: String in ["bolt", "imbue"]:
+		var d := await room("alchemy_toad")
+		var a: Creature = d.active[0]
+		var cells: int = a.visual.cell_count()
+		var c := await coat_in_room(d, a, BOOK[id]) if form == "imbue" else await cast_at(d, a, BOOK[id])
+		if t.check(is_instance_valid(c) and c.ev.stroke != null and c.ev.mana_after < c.ev.mana_before
+				and c.spec.form == form and c.spec.subject == GlyphBank.school_of(BOOK[id][0])
+				and c.spec.payload == GlyphBank.school_of(BOOK[id][1]), id + " paid " + form + " in a real creature room"):
+			if form == "bolt":
+				var marks: Dictionary = c.told
+				t.check(await until(2 * HZ, func(): return not is_instance_valid(a) or not a.alive or a.visual.cell_count() < cells), id + " takes matter from the moving toad")
+				t.check(marks.has("paid_off"), id + " reached the director")
+			else:
+				t.check(c.coat > 0.0 and c.struck.is_empty(), id + " stays on the wizard until a blow")
+		await shut(d)

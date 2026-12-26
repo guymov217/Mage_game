@@ -83,6 +83,8 @@ func _paint() -> void:
 		_text(Parts.NAMES[j][k],187,y+39,24,PAPER,true,160.0)
 		_text(">",355,y+38,24,PAPER,true)
 		var note := String(Parts.NOTES[j][k])
+		if j == 1 and Parts.iron_pin(code):
+			note = "Iron pin. Magnets can pull it from a wet hand."
 		if j==2 and k!=0:
 			note=Loc.t("%s +6% power, other schools -4%").replace("%s",Loc.t(note))
 		_text(note,406,y+37,20,COOL,false,534.0)

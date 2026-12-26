@@ -104,6 +104,11 @@ static func hit_dict(ev: HitEvent, part: VoxelPart, J := -1.0, face: Variant = n
 	return h
 
 
+## The marked limb can close again as soon as its char cools, even if the cast is gone.
+static func cauterized(p: VoxelPart) -> bool:
+	return p.has_meta(&"char_until") and VoxelPart.clock() < float(p.get_meta(&"char_until"))
+
+
 ## A cut's edge line (world): the line of the blade that made it, which with the way it flies holds the cut's plane. Kept
 ## on the event object (its meta "edge", as "severed_part" and "touched" are), never a field of the HitEvent contract: the
 ## host works the hit out, so it need not go over the wire. ZERO (or none): across the way it flies (edge_line).
@@ -190,6 +195,11 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 		# HitQueue.landed. Attribute it at contact, not after death.
 		if ev.school != "" and (J > 0.0 or (J < 0.0 and ev.momentum() > 0.0)):
 			f.get_meta(&"open_match").credit(f.slot, ev.caster_id)
+	# A Clot that takes a direct knock must do so before robe, bone or voxels.
+	if ev.kind == "blunt" and part.has_meta(&"clot_cuff") and not f is Creature:
+		var cuff: Variant = part.get_meta(&"clot_cuff")
+		if is_instance_valid(cuff) and cuff.absorb(ev, part, J):
+			return {"side": [], "clot": true}
 	# (One spell is one blow on each part it reaches: a Burst's several shares on one part, or its blow on a part it has already
 	# struck, do not make the first stage and the second of the two (DESIGN "כריתה דורשת שני שלבים"): what it struck once it
 	# may not take off.)
@@ -218,6 +228,9 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 		if not ev.has_meta(&"school_trial"):
 			Knockback.on_hit(ev, f, part, push_J, h.point, way)
 	HitChips.before(f, part, h)   # (the clothes' share of the blow first: HitChips)
+	# A hot edge seals only its own cut. Snapshot at the actual hit, after any older queued blow.
+	var cautery := ev.has_meta(&"char_s") and float(h.impulse) > 0.0
+	var previous := Vector2(part.bleed, part.artery) if cautery else Vector2.ZERO
 	var robed := ClothLayer.whole_at(part, h)   # (his cloth whole where it lands, asked before the blow: ClothLayer.took_whole)
 	if float(h.impulse) > 0.0:
 		# (how the voxels it takes fall: in pieces of at most piece_max, tinted by what did it, flung out: RuneTrap._vox_style)
@@ -244,6 +257,10 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 	if robed and h.has("chip") and ClothLayer.took_whole(part, h, res):
 		(h.chip as Dictionary)["through"] = 0.0   # (the robe took it whole: no voxels under whole cloth, CLAUDE.md voxel loss)
 	HitChips.after(f, part, h, res)   # (every hit takes voxels at the point of impact, the element's way: HitChips)
+	if cautery and not part.severed and not part.missing:
+		part.bleed = minf(part.bleed, previous.x)
+		part.artery = minf(part.artery, previous.y)
+		part.set_meta(&"char_until", VoxelPart.clock() + float(ev.get_meta(&"char_s")))
 	ClothLayer.after_chips(f, part, res)   # (and the cloth opens over what the chips took: never a chip under whole cloth)
 	return res
 

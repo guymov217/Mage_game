@@ -146,7 +146,7 @@ static func spawn(holder: Node3D, at: Vector3, face_to: Vector3, robe_: Color, s
 func jump() -> bool:
 	if f == null or not is_instance_valid(f) or not f.alive or f.state != "stand" or not f.on_ground or f.jump_t > 0.0:
 		return false
-	if dash_v.length_squared() > 0.0 or RuneTrap.takes(f).has("dodge"):
+	if dash_v.length_squared() > 0.0 or RuneTrap.takes(f).has("dodge") or f.has_meta(&"shackle_boot"):
 		return false
 	_jump_due = true
 	return true
@@ -448,7 +448,7 @@ func drive_input() -> Dictionary:
 	var local := Quaternion(Vector3.UP, f.yaw).inverse() * walk
 	inp.mx = local.x
 	inp.mz = local.z
-	if sprint:
+	if sprint and not f.has_meta(&"shackle_boot"):
 		inp["sprint"] = true
 	# What a rune's control takes from him (data/runes.json statuses: takes): ice's root takes his step and his dodge.
 	var taken := RuneTrap.takes(f)

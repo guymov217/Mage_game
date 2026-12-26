@@ -35,6 +35,9 @@ func _refused(ev: CastEvent) -> void:
 func _start(ev: CastEvent, effects: Array) -> void:
 	if study != null:
 		study.release(ev, effects)
+	# Unique pairs own their effects. An empty effects array is not a miss.
+	if ev.has_meta(&"field_cast") and not relay_only:
+		return
 	var s := ev.spec
 	if effects.is_empty() or s.backfire or s.quality in [RecognitionResult.Quality.CRUMBLE, RecognitionResult.Quality.BACKFIRE]:
 		_finish(ev, "")
@@ -92,7 +95,7 @@ func _finish(ev: CastEvent, surface: String, notify := true) -> void:
 		if notify:
 			resolved.emit(data)
 		return
-	var row := _save(data, 0)
+	var row := _save(data, 0, ev.has_meta(&"field_cast"))
 	if not notify or row.is_empty():
 		return
 	resolved.emit(data)
@@ -108,7 +111,7 @@ static func trial(ev: CastEvent, surface: String) -> Dictionary:
 		surface = ""
 	return _save({"slot":0,"subject":s.subject,"payload":s.payload,"form":s.form,
 		"inverse":s.polarity!=RecognitionResult.Polarity.NORMAL,"trace":Book.trace_of(ev.stroke),
-		"outcome":"known" if surface!="" else "tried","surface":surface,"mixed":false},0)
+		"outcome":"known" if surface!="" else "tried","surface":surface,"mixed":false},0,ev.has_meta(&"field_cast"))
 
 
 ## A guest gets only the authority's result, never a nickname, file data or a client claim.
@@ -141,11 +144,11 @@ static func receive(data: Variant, local_slot := 1, players := 2) -> Dictionary:
 	return _save(data, local_slot)
 
 
-static func _save(data: Dictionary, local_slot: int) -> Dictionary:
+static func _save(data: Dictionary, local_slot: int, own_effect := false) -> Dictionary:
 	var contributed: bool = data.slot == local_slot or data.get("shared_with", -1) == local_slot
 	var attempt := {"subject": data.subject, "payload": data.payload, "form": data.form, "inverse": data.inverse,
 		"trace": data.trace, "outcome": data.outcome if contributed else "seen", "surface": data.surface}
-	if attempt.outcome == "known":
+	if attempt.outcome == "known" and not own_effect:
 		var profile: Dictionary = Tuning.value("combo.duel_profiles").get(data.subject + "+" + data.payload, {})
 		if data.surface == "ward":
 			attempt.effect = "Ward"
