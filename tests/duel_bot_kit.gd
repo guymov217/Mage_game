@@ -36,6 +36,7 @@ static func play(parent: Node, a: int, b: int, sd: int, seconds: float, beginner
 		if ev.has_meta(&"pair") and f.slot in [0, 1] and ev.caster_id in [0, 1] and ev.caster_id != f.slot:
 			var row: Dictionary = pairs[ev.caster_id]
 			var id: String = ev.get_meta(&"pair")
+			row[id + " hits"] = int(row.get(id + " hits", 0)) + 1
 			row[id + " dmg"] = snappedf(float(row.get(id + " dmg", 0.0)) + float(res.get("dmg", 0.0)), 0.01))
 	var u := m.court.get_node_or_null("UniquePairs")
 	if u != null:

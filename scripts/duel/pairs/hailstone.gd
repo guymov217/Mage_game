@@ -78,13 +78,12 @@ func _knock(p: SolidPieces.Piece, hit: Dictionary, k: float, coat_: float, left:
 		_stone(at + out * 0.25 + UP * 0.15, way * 1.2 + UP * up, k * float(cfg.down_k), 0.0, 1, f)
 
 
-## The stone that went up off him: it left his body with his own speed on it, and that is where it comes down.
+## The stone that went up off him goes along with him as long as it rises. From its highest point on it only falls: who sees it there steps aside.
 func _steer() -> void:
 	for q: Dictionary in tossed:
 		var p: SolidPieces.Piece = q.p
 		var f: Fighter = q.f
-		if not q.has("set") and p.in_flight() and p.age > float(cfg.settle_s) and is_instance_valid(f) and f.alive:
-			q["set"] = true
+		if p.in_flight() and p.age > float(cfg.settle_s) and p.vel.y > 0.0 and is_instance_valid(f) and f.alive:
 			var head: Vector3 = f.head.global_position if is_instance_valid(f.head) and not f is Creature else f.torso.global_position + UP * f.torso.half_ext.y
 			var t := (p.vel.y + sqrt(maxf(0.5, p.vel.y * p.vel.y - 19.6 * (head.y + 0.1 - p.pos.y)))) / 9.8
 			var to := head + f.torso.linear_velocity.slide(UP) * float(cfg.drift_s)
