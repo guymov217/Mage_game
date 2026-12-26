@@ -129,6 +129,12 @@ var _read_size := 0
 var _paused := false
 var _flick := -1                   # the rest at the pen now: 1 after a flick (a release is a Bolt or a Beam), 0 not, -1 not read
 var _flick_t := 0.0                # when that flick ended (s into the stroke)
+var _flick_wire := PackedInt32Array() # canonical positions and sample times at the last reading
+var _flick_ms := 0                   # button-up clock of that reading, in wire milliseconds
+var _flick_held := 0.0               # exact hold awarded by Recognizer, including a recovered slip
+var _flick_extra := 0.0              # recovered rest before a slip at the end
+var _flick_motion := PackedVector2Array() # samples used to decide the flick, excluding the idle tail
+var _flick_stops: Array = []
 var _last_stroke: Stroke              ## the stroke of his last cast that was not an Echo (what an Echo shows before it goes out)
 var _last_trace_result: RecognitionResult
 var read_as := ""                         ## the form the last released stroke was read as ("" not read)
@@ -403,19 +409,19 @@ func _live() -> void:
 		_preview(s)
 
 
-## The hold ring (docs/tech/glyph_reading.md A1): a flick held at the end of the stroke shows how far it is to a Beam. The
-## recognizer itself says whether a release now would be a flick (one reading per rest, casting.hold_look_s into it), and
-## its own clock (StrokeFeatures.final_hold) fills the ring, so the ring is full exactly when the release is a Beam.
+## Read a stationary flick once. A drifting mouse can change which 64 samples
+## survive on the wire even when the end of the movement seems unchanged.
+## Confirm that reading at the threshold before announcing a Ray.
 func _hold() -> void:
 	var s := input.stroke
 	var t := input.stroke_time()
 	var size := s.size()
 	if size < 4 or not form_allowed("beam"):
+		_flick = -1
 		input.set_hold(-1.0)
 		return
-	# (nothing to look at while the pen travels: its last casting.hold_look_s of samples leave the hold's box)
 	var look_s := Tuning.f("casting.hold_look_s")
-	var near := Tuning.f("casting.hold_slip_frac") * s.screen_height()
+	var near := maxf(Tuning.f("casting.hold_slip_frac"), Recognizer.SETTLE_FRAC) * s.screen_height()
 	var k := size - 1
 	while k > 0 and s.times[k] > t - look_s and s.points[k].distance_to(s.points[size - 1]) <= near:
 		k -= 1
@@ -423,16 +429,51 @@ func _hold() -> void:
 		_flick = -1
 		input.set_hold(-1.0)
 		return
-	s.released_at = t
-	var f := StrokeFeatures.new(Stroke.from_net(s.to_net(), Recognizer.READ_H))
-	if f.empty or f.final_hold < look_s:
+	# No synthetic release on the live pen. Read exactly what a client would send.
+	var wire := s.to_net()
+	var ms := roundi(t * 1000.0)
+	wire.rel = ms
+	var need := Tuning.f("casting.beam_hold_s")
+	var changed: bool = wire.q != _flick_wire
+	if _flick >= 0 and not changed and ms >= _flick_ms:
+		# No new reports. The last idle gap is the only number that advanced.
+		# Keep the reader's own floating point comparison right on the boundary.
+		var elapsed := _flick_held + float(ms - _flick_ms) / 1000.0
+		if absf(elapsed - need) > 0.001:
+			input.set_hold(elapsed / need if _flick == 1 else -1.0)
+			return
+	var sample := Stroke.from_net(wire, Recognizer.READ_H)
+	var f := StrokeFeatures.new(sample)
+	if f.empty or f.last_k < 0:
 		_flick = -1
-	elif _flick < 0 or absf(f.t[f.last_k] - _flick_t) > look_s:
+		input.set_hold(-1.0)
+		return
+	var moved := _flick < 0 or absf(f.t[f.last_k] - _flick_t) > look_s
+	var slip := false
+	if not f.stops.is_empty():
+		var last: Dictionary = f.stops[-1]
+		slip = float(last.dur) >= Tuning.f("casting.comma_pause_s") and f.p[int(last.k1)].distance_to(f.p[f.last_k]) < Recognizer.SETTLE_FRAC * f.h
+	if f.final_hold < look_s and not slip:
+		_flick = -1
+		input.set_hold(-1.0)
+		return
+	var held_s := f.final_hold + (_flick_extra if slip and not moved else 0.0)
+	# A compressed sample can change even on the very last mouse report.
+	# Compare the moving path, ignoring extra stationary samples at the tip.
+	var motion := f.p.slice(0, f.last_k + 1)
+	var verify := changed and (held_s >= need or slip) and (motion != _flick_motion or f.stops != _flick_stops)
+	if moved or verify or absf(held_s - need) <= 0.001:
 		_flick_t = f.t[f.last_k]
-		var r := recognizer.recognize(s, read_opts())
+		_flick_wire = wire.q
+		_flick_ms = ms
+		var r := recognizer.recognize(sample, read_opts())
 		_flick = 1 if r.ending in ["bolt", "beam"] and not r.echo else 0
-	s.released_at = -1.0
-	input.set_hold(f.final_hold / Tuning.f("casting.beam_hold_s") if _flick == 1 else -1.0)
+		held_s = r.beam_hold_s if _flick == 1 else f.final_hold
+		_flick_held = held_s
+		_flick_extra = maxf(0.0, held_s - f.final_hold)
+		_flick_motion = motion
+		_flick_stops = f.stops
+	input.set_hold(held_s / need if _flick == 1 else -1.0)
 
 
 ## What releasing `s` now would cost (the HUD's quill preview): read and composed, nothing paid. Once the trace has taken

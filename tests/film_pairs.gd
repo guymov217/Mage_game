@@ -91,6 +91,7 @@ const WIDE_S := 1.7
 const REST := 300          ## steps between two takes, picture off
 var casts_std: Array = []
 var m: DuelMatch
+var film_endings := OS.get_environment("FILM_ENDINGS") == "1"
 var clock := 0
 var pace := 1.0
 var stills := OS.get_environment("STILLS")     # a folder: only these moments are drawn (seconds after the release), as PNG
@@ -134,6 +135,8 @@ func draw(c: Courtyard, st: Stroke, h := R) -> void:
 			ci.look(st.points[i] - st.points[i - 1])
 			i += 1
 		await get_tree().physics_frame
+	if film_endings:
+		print("FILM ending ", _frame, " ", RuneCrosshair.release_form(ci.hold_k), " ", ci.hold_k)
 	ci.unpress(h)
 	await get_tree().physics_frame
 
@@ -190,6 +193,8 @@ func _run() -> void:
 		var spot := "ahead" if form in ["wall", "nova"] else "near" if form in ["rune", "raise"] else "lead"
 		# (the lane from his own eyes, then the same blow with the lens beside the man, then the second form)
 		casts_std = [[syms, "bolt", "lead", WIDE_S], [syms, "bolt", "lead", TAKE_S, "close"], [syms, form, spot, TAKE_S, "shot"]]
+		if film_endings:
+			casts_std = [[syms, "bolt", "lead", WIDE_S], [syms, "beam", "lead", TAKE_S]]
 	var shot: Dictionary = {"arena": "bell_market", "casts": casts_std} if std else SHOTS[id]
 	var casts: Array = shot.casts
 	if OS.get_environment("CAST") != "":
@@ -216,7 +221,7 @@ func _run() -> void:
 	add_child(close)
 	await Kit.steps(self, 40)
 	print("FILM from frame ", _frame)
-	if std:
+	if std and not film_endings:
 		for hud: Node in m.court.find_children("*", "OrdanHud", true, false) + get_tree().root.find_children("*", "OrdanHud", true, false):
 			hud.cast_name.modulate.a = 0.0
 			hud.cast_note.modulate.a = 0.0
@@ -232,7 +237,7 @@ func _run() -> void:
 		m.casters[0].pool.mana = Tuning.f("mana.max")
 		var foe := m.wizard(1).f
 		if std and _shot > 0:
-			get_viewport().disable_3d = true          # (only the first drawing is shown)
+			get_viewport().disable_3d = not film_endings
 			await Kit.steps(self, REST)              # (a man held a moment ago cannot be held again: defense.cc_immunity_s)
 			for i in 2:
 				m.wizard(i).f.teleport(Vector3((i - 0.5) * GAP, 0.0, LANE_Z + 0.9 * i), true)
@@ -273,7 +278,11 @@ func _run() -> void:
 			await Kit.steps(self, roundi(0.7 * HZ))
 			close.current = false
 			m.court.caster.cam.current = true
-		await draw(m.court, pair_stroke(m, row[0], row[1]), m.court.caster.wand_hand())
+		var gesture := pair_stroke(m, row[0], "bolt" if film_endings else row[1])
+		if film_endings:
+			# Same flick on both takes. Only the release changes.
+			gesture.released_at = gesture.times[-1] + (Tuning.f("casting.beam_hold_s") + 0.35 if row[1] == "beam" else 0.33)
+		await draw(m.court, gesture, m.court.caster.wand_hand())
 		var out: bool = row[1] == "imbue" and pairs_of(m) != null and pairs_of(m).last != before and pairs_of(m).last.spec.form == "imbue"     # (a Mantle needs no aim)
 		if not check(out or m.court.caster.charged(), "%s %s drawn" % [row[0], row[1]]):
 			var r: RecognitionResult = m.casters[0].ctx.last_result
