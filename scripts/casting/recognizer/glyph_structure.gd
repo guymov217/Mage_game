@@ -385,7 +385,7 @@ static func _end_turn(a: Vector2, b: Vector2, c: Vector2) -> float:
 
 
 ## How strongly the line's structure contradicts each symbol (see the header): {label: 0..1}, only labels with one.
-static func contradictions(f: PackedFloat32Array, labels: Array) -> Dictionary:
+static func contradictions(f: PackedFloat32Array, labels: Array, measured := true) -> Dictionary:
 	var out := {}
 	if f.size() < F_COUNT:
 		return out
@@ -422,7 +422,9 @@ static func contradictions(f: PackedFloat32Array, labels: Array) -> Dictionary:
 			p = maxf(p, p_corner)
 		if closed.has(label):
 			p = maxf(p, p_closed)
-		p = maxf(maxf(p, p_line), out_of_profile(f, label))
+		p = maxf(p, p_line)
+		if measured:
+			p = maxf(p, out_of_profile(f, label))
 		if p > 0.0:
 			out[label] = p
 	return out

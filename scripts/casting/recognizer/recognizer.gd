@@ -576,7 +576,41 @@ func _search(pts: PackedVector2Array, syms: Array, opts: Dictionary, strict: flo
 	return r
 
 
+## A very untidy hand can fall outside every learned profile. If the
+## profile pass has erased the entire runner-up score, compare the two
+## best outlines with the explicit shape rules still active. A real tie
+## may recover as a mixture, never a new winner or a clean cast.
+func _check_mixture(sr: Dictionary, syms: Array, strict: float) -> Dictionary:
+	var score := float(sr.get("score", 0.0))
+	if score >= _mixture_floor or score < Tuning.f("quality.crumble_min") or syms.size() < 2 \
+			or float(sr.get("runner_up_score", 0.0)) > 0.0 or sr.get("base_cloud") == null:
+		return sr
+	var f: PackedFloat32Array = sr.feat
+	for sym: String in syms:
+		if GlyphStructure.out_of_profile(f, sym) < 0.5:
+			return sr
+	var rules := GlyphStructure.contradictions(f, syms, false)
+	for sym: String in rules:
+		rules[sym] = float(rules[sym]) * _structure_w
+	var alt := q.recognize_cloud(sr.base_cloud, {"labels": syms, "strictness": strict, "penalty": rules})
+	var second := float(alt.runner_up_score)
+	if alt.label != sr.label or second < _mixture_floor or float(alt.score) - second >= _ambiguity:
+		return sr
+	# Use the same ambiguity penalty as the ordinary final reading.
+	# Refuse a clean upgrade, even if the two outlines score very highly.
+	var gap := float(alt.score) - second
+	var adjusted := float(alt.score) - _ambiguity_slope * (_ambiguity - gap)
+	if adjusted >= Tuning.f("quality.clean_min") or alt.mirrored or sr.mirrored:
+		return sr
+	alt.base_cloud = sr.base_cloud
+	alt.feat = f
+	alt.penalty = rules
+	alt.cut_gap = sr.get("cut_gap", 1.0)
+	return alt
+
+
 func _glyph(pts: PackedVector2Array, sr: Dictionary, syms: Array, opts: Dictionary, strict: float, inner_stops: Array, skip_last_stop: int) -> RecognitionResult.Glyph:
+	sr = _check_mixture(sr, syms, strict)
 	var g := RecognitionResult.Glyph.new()
 	g.bbox = _bbox(pts)
 	var label: String = sr.get("label", "")
