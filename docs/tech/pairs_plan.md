@@ -42,6 +42,7 @@ Counted from the data on 25 December. The older 24 also need their other forms: 
 | H | 7 | about 5 minutes per pair from integration through filming, excluding parallel preparation | Includes investigating first-release errors, replaying three conditional outcomes and checking creature state. The combined gate remains open. |
 | K | 6 | roughly 5 minutes per pair during integration and verification | Six lightning orders, separate preproduction in parallel. Full combined gate pending. |
 | L | 7 | about two minutes per pair through initial checks and filming | Excludes parallel preparation and pending full roster sweeps. |
+| M | 6 | about two minutes per pair to the first complete scoped rerun | Excludes parallel preparation, the end of filming and full roster sweeps. |
 
 ### What to check in every batch (each of these was found late once)
 
@@ -274,6 +275,21 @@ Freefall (Gravity then Space) carries downward speed between mouths. A single es
 The eight forms deliver each order's mechanic in different ways. A hit, a launch and a tactical choice are separate observations. The registry now has 82 ordered mixed pairs covering eight forms. Fire + Nature still has partial coverage. Of 756 orders, 674 still need one or more forms.
 
 In the L tests, 56 wizard deliveries and 42 moving creature cases ran alongside specific checks on the other seat, Wards, bolts and coats. The greatest overlap among the 21 wall silhouette comparisons at twelve metres was 0.673. The input probe made 168 paid first releases of the intended form across three generated hands. The dry forearm and the offset path to the wet chest are separate regression cases. A successful input does not imply that the intended limb was struck.
+
+### M. Six ways to lift a body or change its cover (`game/pairs-wave3m-2026-12-26`)
+
+| First, then second | What to watch | How to answer |
+| --- | --- | --- |
+| Fire + Levitation | The flames on the robe power the rise. A hotter fire lifts faster. | Douse the robe or turn the fireball with a stream. |
+| Levitation + Fire | A separate drifting lantern drops hot coals. | Move out from under the light, blow it aside or quench the coals. |
+| Water + Levitation | A screen of floating beads works in both directions. A shot spends one bead. | Freeze beads or fire through a gap. |
+| Levitation + Water | One suspended globe stalls physical ammunition, snuffs fire and slows entrants. | Stand clear when it releases its contents. |
+| Earth + Levitation | A slab carries riders up and exposes them above cover. | Jump off or use the height and ride it down. |
+| Levitation + Earth | A hanging rock blocks shots. Contact makes the rock fall on whoever is beneath it. | Nudge it aside, or trigger it from safety. |
+
+There are 88 mixed orders with all eight entries in the catalogue. Another 668 orders still need work, including Fire + Nature. A catalogue entry is not proof of balance, netplay or reliable player input.
+
+The final scoped suites passed 53 checks including the bot tests. The harness logged 48 wizard form cases, 36 moving beast form cases, 18 first-release Bolts and 15 wall comparisons at 12 m with maximum overlap 0.499. The separate three-hand probe delivered 144 of 144 first casts to the intended pair. These are controlled strokes. The broader mouse replay on the parent found many mistakes and remains the more demanding input check.
 
 ### Planned roster
 

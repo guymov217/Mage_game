@@ -542,3 +542,10 @@ test_pairs_sling
 test_arc_gap
 test_fernmark
 test_pairs_wave3l
+test_sky_lantern
+test_lantern
+test_pairs_floating_screen
+test_pairs_water_globe
+test_pairs_raft
+test_pairs_deadweight
+test_pairs_wave3m

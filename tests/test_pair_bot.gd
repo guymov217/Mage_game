@@ -41,7 +41,8 @@ func test_each_pair_has_its_one_reason() -> void:
 			if option.pair == pair:
 				return option.form
 		return ""
-	var ground_plays := {"lightning+air": "wall", "telekinesis+lightning": "rune", "lightning+telekinesis": "wall"}
+	var ground_plays := {"lightning+air": "wall", "telekinesis+lightning": "rune", "lightning+telekinesis": "wall",
+		"earth+levitation": "rune", "levitation+earth": "rune"}
 	for key: String in ground_plays:
 		t.eq(options.call({"ward": true}, key), ground_plays[key], key + " protects a patch of ground against a guarded runner")
 		t.eq(options.call({"ward": true, "airborne": true}, key), "", key + " holds fire against a jumping guarded runner")

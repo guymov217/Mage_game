@@ -2025,5 +2025,280 @@
         "why": "fan out fern cuts across a runner's path"
       }
     ]
+  },
+  "fire+levitation": {
+    "script": "res://scripts/duel/pairs/sky_lantern.gd",
+    "tuning": "lab.sky_lantern",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "visible_fire",
+          "no_ward"
+        ],
+        "why": "let a burning robe lift its wearer"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "runs",
+          "dry_hem",
+          "near"
+        ],
+        "why": "raise a thermal across a dry runner's next step"
+      }
+    ]
+  },
+  "levitation+fire": {
+    "script": "res://scripts/duel/pairs/lantern.gd",
+    "tuning": "lab.lantern",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "still",
+          "dry_hem",
+          "no_ward"
+        ],
+        "why": "hang an ember over a stationary target"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "runs",
+          "dry_hem",
+          "near"
+        ],
+        "why": "let falling coals close the lane"
+      }
+    ]
+  },
+  "water+levitation": {
+    "script": "res://scripts/duel/pairs/floating_screen.gd",
+    "tuning": "lab.floating_screen",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "when": [
+          "shots",
+          "far"
+        ],
+        "form": "wall",
+        "why": "trade hanging droplets for the incoming volley"
+      },
+      {
+        "when": [
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "form": "bolt",
+        "why": "take the runner off his feet and hang a screen across the return shot"
+      },
+      {
+        "when": [
+          "still",
+          "no_ward",
+          "far"
+        ],
+        "form": "bolt",
+        "why": "put a neutral screen between the wands"
+      }
+    ]
+  },
+  "levitation+water": {
+    "script": "res://scripts/duel/pairs/water_globe.gd",
+    "tuning": "lab.water_globe",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "when": [
+          "shots"
+        ],
+        "form": "wall",
+        "why": "stall a volley in one body of water"
+      },
+      {
+        "when": [
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "form": "bolt",
+        "why": "drift a globe over the planted target and catch the reply"
+      },
+      {
+        "when": [
+          "runs",
+          "no_ward",
+          "on_floor"
+        ],
+        "form": "wall",
+        "why": "stand a deep curtain where the runner will cross"
+      }
+    ]
+  },
+  "earth+levitation": {
+    "script": "res://scripts/duel/pairs/raft.gd",
+    "tuning": "lab.raft",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "raise a rival over their cover"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "shots"
+        ],
+        "why": "block an approaching low shot"
+      },
+      {
+        "form": "burst",
+        "when": [
+          "near",
+          "on_floor"
+        ],
+        "why": "take the high ground"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "runs",
+          "on_floor"
+        ],
+        "why": "lift a stepper into sight"
+      },
+      {
+        "form": "raise",
+        "when": [
+          "cornered",
+          "on_floor"
+        ],
+        "why": "hold a lookout above a corner"
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close"
+        ],
+        "why": "break up a crowd with plates"
+      }
+    ]
+  },
+  "levitation+earth": {
+    "script": "res://scripts/duel/pairs/deadweight.gd",
+    "tuning": "lab.deadweight",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "still",
+          "no_ward"
+        ],
+        "why": "let the weight meet a stationary target"
+      },
+      {
+        "form": "raise",
+        "when": [
+          "still",
+          "on_floor"
+        ],
+        "why": "hang stone over a planted rival"
+      },
+      {
+        "form": "burst",
+        "when": [
+          "shots"
+        ],
+        "why": "place a staggered line of cover"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "runs",
+          "on_floor"
+        ],
+        "why": "hang a stone over the threshold"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "far",
+          "he_draws"
+        ],
+        "why": "intercept a spell with hanging stone"
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close"
+        ],
+        "why": "drive stones outward through a crowd"
+      }
+    ]
   }
 }

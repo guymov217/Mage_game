@@ -348,6 +348,13 @@ func step(dt: float) -> void:
 	var space := get_world_3d().direct_space_state
 	var swept := {}
 	for p: Piece in pieces.duplicate():   # (a contact can add pieces: a snapped rest, shards, a bolt's flakes)
+		# A weightless globe owns only its captured loose pieces. Keep
+		# drawing their real models but suspend gravity and contact until
+		# release. A removed owner can never strand debris in mid-air.
+		if p.state == LOOSE and p.has_meta(&"water_globe"):
+			if is_instance_valid(p.get_meta(&"water_globe")):
+				continue
+			p.remove_meta(&"water_globe")
 		match p.state:
 			FLY, LOOSE:
 				# (sweep.max_per_cast_step: a cast's pieces past the budget wait a step, still where they were)
