@@ -114,6 +114,13 @@ func check(ok: bool, what: String) -> bool:
 	return ok
 
 
+## The opponent's pen in rival_casts uses frames(). Keep both seats
+## on the same physics clock regardless of recording frame rate.
+func frames(n: int) -> void:
+	for i in n:
+		await get_tree().physics_frame
+
+
 ## The kit draws one sample row a rendered frame. A film renders 30 of them a second, so this one keeps the physics clock.
 func draw(c: Courtyard, st: Stroke, h := R) -> void:
 	var ci := c.caster
@@ -140,7 +147,7 @@ func _physics_process(_dt: float) -> void:
 		# He paces across the lane and looks at whoever casts at him.
 		if _drawing or _stands:
 			m.inputs[1].move_axis = Vector2.ZERO
-			if _stands and not (pairs_of(m) != null and pairs_of(m).blinded(foe.f)):
+			if _stands and not _drawing and not (pairs_of(m) != null and pairs_of(m).blinded(foe.f)):
 				aim_at(m, m.wizard(0).f.torso.global_position, 1)
 			return
 		var z := foe.f.torso.global_position.z
@@ -189,6 +196,7 @@ func _run() -> void:
 		casts = Array(OS.get_environment("CAST").split(",")).map(func(i): return shot.casts[int(i)])
 	m = await lab_match(casts[0][0], {"headless": false, "arena": String(shot.get("arena", "courtyard")) if OS.get_environment("ARENA") == "" else OS.get_environment("ARENA"), "pairs_both_seats": shot.get("both", false), "round_s": 300.0, "final_test_at_s": 290.0}.merged({"school_lab": false, "party": false, "foe": "still", "book": Wide.wide(), "clear_lane": true} if std else {}, true))
 	m.inputs[0].frame_clock = true
+	m.inputs[1].frame_clock = true
 	for at: Vector3 in shot.get("wood", []):
 		m.court.add_wood_screen(at, 0.5)
 	if shot.get("hurt", false):
@@ -230,6 +238,19 @@ func _run() -> void:
 				m.wizard(i).f.teleport(Vector3((i - 0.5) * GAP, 0.0, LANE_Z + 0.9 * i), true)
 			await Kit.steps(self, 40)
 		var began := _frame
+		# Film the prerequisite as input too. There is no pool on dry stone.
+		if id == "telekinesis+water":
+			var foot := m.wizard(0).f.torso.global_position.slide(UP)
+			var water := foot + Vector3(2.35,0.0,0.35)
+			aim_at(m,water)
+			await draw(m.court,pair_stroke(m,["wave"],"bolt"),m.court.caster.wand_hand())
+			if not check(m.court.caster.charged(),"draw Water before lifting it"):
+				continue
+			aim_at(m,water)
+			await tap(m.court,m.court.caster.wand_hand())
+			await Kit.steps(self,HZ/2)
+			if not check(pairs_of(m).soaked(water),"Water reaches the lane"):
+				continue
 		_stands = std and "close" in row
 		if row[1] == "rival":
 			# He stands still to draw, and the player only looks at him: the picture is the player's own.
@@ -264,6 +285,12 @@ func _run() -> void:
 			aim_at(m, _spot(String(row[2]), foe))
 			if std and stills == "":
 				get_viewport().disable_3d = false
+		if std and not out:
+			var spell: SpellSpec = m.casters[0].charge.ev.spec
+			if not check(spell.subject+"+"+spell.payload==id and spell.form==row[1] \
+					and spell.quality==RecognitionResult.Quality.CLEAN,"clean "+id+" "+String(row[1])):
+				m.court.caster.cancel("held")
+				continue
 		var fired := _frame
 		if "threat" in row:
 			_threat(foe)
@@ -284,7 +311,12 @@ func _run() -> void:
 			_close_up(star, true)
 		_due = Array(OS.get_environment("AT").split_floats(",")) if stills != "" else []
 		var n := roundi(float(row[3]) * HZ)
+		var answer := id == "telekinesis+ice" and "close" in row
+		var replied := false
 		for i in n:
+			if answer and not replied and not m.casters[1]._twist_direction().is_zero_approx():
+				replied = true
+				_cast_back()
 			if "shot" in row and i == 96:
 				_shoot(foe)
 			if "bolt_away" in row and i in range(130, 150):
@@ -302,6 +334,8 @@ func _run() -> void:
 			if close.current:
 				_close_up(star, false)
 			await get_tree().physics_frame
+		if answer:
+			check(replied and not _drawing, "the rival had time to answer the twist")
 		print("FILM take ", _shot, " ", began, " ", fired, " ", _frame)
 		var c: Variant = null
 		for x: Variant in pairs_of(m).casts if pairs_of(m) != null else []:
@@ -310,6 +344,20 @@ func _run() -> void:
 				var g: Variant = x.get("roots")
 				print("FILM told ", x.name, " ", x.spec.form, " ", x.told.keys(), " ", x.told.get("gripped", x.told.get("lodged", "")), " nodes ", g.pos.size() if g != null else 0, " char ", Array(g.state).filter(func(q): return q >= 2).size() if g != null else 0)
 	get_tree().quit()
+
+
+## Keep the camera running while the opponent draws his own Fire Bolt.
+func _cast_back() -> void:
+	_drawing = true
+	var before: CastEvent = m.casters[1].last_event
+	await rival_casts(m, ["M"])
+	_drawing = false
+	var ev: CastEvent = m.casters[1].last_event
+	var w := m.wizard(1)
+	var front := Vector3(sin(w.face_yaw), 0, cos(w.face_yaw))
+	check(ev != null and ev != before and ev.spec.subject == "fire" and ev.spec.form == "bolt"
+		and ev.mana_before > ev.mana_after and ev.aim_dir.dot(front) < -0.9
+		and (ev.tip - w.f.torso.global_position).dot(front) < 0.0, "rival fires over his own shoulder")
 
 
 ## The rival's plain stone at the player's chest: what does the wall between them do with it?

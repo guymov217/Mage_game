@@ -111,17 +111,21 @@ Blocks: a cone of real particles, blast ring.
 | air + earth | Grit | A low sand cone that blinds only those who face it and sands every coating off the bodies in it. |
 | earth + air | Shrapnel | The rock EXPLODES INTO ITS OWN GRAVEL: a spherical burst of blunt fragments that pockmarks every body and pane in range with many small voxel bites; it never blinds. |
 
-### D. The hand uses the room
+### D. The hand uses the room (local implementation on `game/pairs-wave1d-2026-12-26`)
+
+Each new entry advertises Bolt, Burst, Beam, Wall, Nova, Rune, Raise and Imbue. See `test_pairs_wave1d` for the shared sweeps and each pair's interaction checks. The caster can still swap hands, turn around or melt the grip of Cold Twist. Throughshot fragments can return from close stone. A dry cast of Lift Water only has a handful of water. Quarry reuses a fallen block before chipping more cover.
+
+For films use `-- --probe film_pairs` with `PAIR=telekinesis+ice` (or another D key) and `SECOND=wall`. Use a private save path. In the close shot of Cold Twist the other wizard draws and releases a normal Fire Bolt, and the runner checks both tip position and direction. Both pens run on physics frames. Check every take for a clean spell and a real response.
 
 Blocks: hand, prop drive.
 
 | Pair | Name | The one thing |
 | --- | --- | --- |
 | telekinesis + fire | Torch | A real burning missile chosen from the arena's fuel, which stays lit where it lands and can be thrown again by either side. |
-| telekinesis + water | (composed) | The hand MOVES A PUDDLE: the nearest puddle (anyone's, live or slick) is peeled off the floor and laid under the foe, drying the ground it left. |
-| telekinesis + earth | Hurled Stone | The hand QUARRIES the arena: the block is torn out of a wall, pillar or floor, so the hole it leaves in cover is part of the attack. |
-| telekinesis + air | (composed) | Through and beyond: the burst at contact throws the foe back and blows the thrown object apart, its pieces flying on down the throw line into whoever stands behind him. |
-| telekinesis + ice | (composed) | The hand POSES the limb before the frost locks it: the wand arm frozen behind the back, so he must turn round or change hands to aim. |
+| telekinesis + water | Lift Water | The hand MOVES A PUDDLE: the nearest puddle (anyone's, live or slick) is peeled off the floor and laid under the foe, drying the ground it left. |
+| telekinesis + earth | Quarry | The hand QUARRIES the arena: the block is torn out of a wall, pillar or floor, so the hole it leaves in cover is part of the attack. |
+| telekinesis + air | Throughshot | Through and beyond: the burst at contact throws the foe back and blows the thrown object apart, its pieces flying on down the throw line into whoever stands behind him. |
+| telekinesis + ice | Cold Twist | The hand POSES the limb before the frost locks it: the wand arm frozen behind the back, so he must turn round or change hands to aim. |
 | telekinesis + blades | Talons | Three parallel cuts while the hand holds him still: a pin and a rake, never a pull. |
 
 ### E. The hand after the hit

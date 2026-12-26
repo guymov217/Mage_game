@@ -8,6 +8,7 @@ const Rooms := preload("res://scripts/duel/pairs/rooms.gd")
 const Bolt := preload("res://scripts/duel/school_bolt.gd")
 const Mix := preload("res://scripts/spells/spell_mix.gd")
 const Release := preload("res://scripts/duel/pairs/release.gd")
+const RoomWater := preload("res://scripts/duel/pairs/room_water.gd")
 const Scar := preload("res://scripts/duel/pairs/scar.gd")
 const FILE := "res://data/pairs.json"
 static var _table := {}
@@ -18,6 +19,7 @@ var duel: DuelMatch                   # null in a story room
 var room: Rooms.Room
 var serial := 200000000
 var casts: Array = []
+var water_floor: RoomWater
 var scar: Node3D                     # the floor's memory: scorch, frost, smoke
 var last: Node
 var _spread_in := 0.0
@@ -82,6 +84,8 @@ static func _join(c: Courtyard, r: Rooms.Room) -> Node:
 	u.scar = Scar.new()
 	u.scar.life = float(Tuning.value("lab.pairs").scar_s)
 	u.add_child(u.scar)
+	u.water_floor = RoomWater.new()
+	u.add_child(u.water_floor)
 	c.solid.contacted.connect(u._contact)
 	var spells := c.get_node_or_null("DuelSpells") as DuelSpells
 	if spells != null:
@@ -219,11 +223,15 @@ func _contact(p: SolidPieces.Piece, hit: Dictionary) -> void:
 		if not is_instance_valid(p.get_meta(&"unique_pair")) or not p.get_meta(&"unique_pair").meets():
 			return
 		own = p.get_meta(&"unique_pair")
+	if own == null and p.school == "water" and p.form == "bolt" and not p.has_meta(&"mix") and not p.has_meta(&"school_trial") \
+			and hit.get("floor", false) and not hit.get("curtain", false) and live():
+		water_floor.splash_at(hit.at)
 	touch(p.school, p.kind, hit.at, 0.5 * p.mass_kg * p.vel.length_squared() if p.vel != Vector3.ZERO else float(hit.J) * 10.0, p.prev, own)
 
 
 func touch(school: String, kind: String, at: Vector3, energy := 0.0, from := Vector3.INF, own: Node = null) -> void:
 	var r := float(Tuning.value("lab.pairs").touch_m)
+	water_floor.contact(school, at, r)
 	for c in _alive():
 		if c == own:
 			continue
@@ -278,6 +286,11 @@ func blinded(f: Fighter) -> bool:
 
 
 func soaked(at: Vector3) -> bool:
+	if water_floor.wet_at(at):
+		return true
+	for c in _alive():
+		if c.has_method("wet_at") and c.wet_at(at):
+			return true
 	var spells := court.get_node_or_null("DuelSpells")
 	for node in spells.get_children() if spells != null else []:
 		if node is Mix:

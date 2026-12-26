@@ -7020,12 +7020,15 @@ func _drive_arm(side: String, inp: Dictionary, live: bool, power: bool, stam_f: 
 		return
 	var w: Weapon = weapons[side]
 	power_now = power
+	# The normal blade drives keep the weapon ahead of the shoulders.
+	# Only the caught wand takes the outside path, up to the swap or thaw.
+	var cold_arm: bool = w != null and state == "stand" and has_meta(&"cold_twist") and side == get_meta(&"cold_twist").side
 	# (A plain step's arm in the C++ core, to the bit what follows to this function's end, docs/PERF_RESEARCH.md section 20: a shield's or an empty
 	# hand's whole, in one call (VoxelCore.arm_free); a blade's as far as it has been moved there (_drive_blade_plain). Either answers false, having
 	# changed nothing, where the step is not a plain one after all (a punch, a throw, a hand caught behind the back...), and the script's own drive
 	# goes on from here. With `keep_dt` given (control: the time since the arm was last kept out of his body) the core keeps it out as well, after the
 	# drive, and says so in _arm_kept.)
-	if Greedy.arm_drive_ok and not crawling and held_item == null and throw_anim == null and shove_t <= 0.0 \
+	if Greedy.arm_drive_ok and not cold_arm and not crawling and held_item == null and throw_anim == null and shove_t <= 0.0 \
 			and reach[side] == null and off_goal == null and grip_wait <= 0.0:
 		if w != null and not w.is_shield:
 			if (not two_handed or (side == two_side and Greedy.two_ok)) and _drive_blade_plain(side, inp, w, upper, fore, e_was, af, af_now, power, stam_f, blood_f, t_pos, t_rot, yaw_q, dt, keep_dt):
@@ -7166,6 +7169,12 @@ func _drive_arm(side: String, inp: Dictionary, live: bool, power: bool, stam_f: 
 	var reach_on: bool = w != null and not w.is_shield and absf(thr_used) < 0.05 and (power_now or swing_hold[side] > 0.0)
 	swing_reach[side] = move_toward(float(swing_reach[side]), 1.0 if reach_on else 0.0, (12.0 if reach_on else 2.5) * dt)
 	var target := hand_target_local(side, hp_used, thr_used)
+	# The spell moves the motor's targets, never a limb's transform.
+	if cold_arm:
+		var lock: Dictionary = get_meta(&"cold_twist")
+		var offset: Vector3 = lock.offset
+		offset.x += (-1.0 if side == "R" else 1.0) * 0.32 * sin(PI * float(lock.turn))
+		target = target.lerp(shoulder[side] + offset * S, float(lock.turn))
 	if throw_mark != null:
 		target = shoulder[side] + (throw_mark as Vector3)
 	# Whether its owner is swinging this empty hand himself (the mouse, a bot's aim): how fast he
@@ -7340,7 +7349,7 @@ func _drive_arm(side: String, inp: Dictionary, live: bool, power: bool, stam_f: 
 	var dir = (target_w - shoulder_w).normalized()
 	if w and not w.is_shield and weapon_joints[side]:
 		var q_was = aim_q[side]
-		var w_aim := weapon_aim(side, w, target_w, t_pos, yaw_q, inp, dt)
+		var w_aim := weapon_aim(side, w, target_w, t_pos, yaw_q, inp, dt, cold_arm)
 		# The arm is damped toward the turn the mouse asks for, not toward standing still: damped
 		# to rest it trailed a fast stroke by a tenth of a second and ran out of drive near the end.
 		var w_ff: Vector3 = PD.clamp_len(PD.rot_error(w_aim, q_was) / dt, 30.0) if q_was != null else Vector3.ZERO
@@ -7430,7 +7439,7 @@ func _drive_arm(side: String, inp: Dictionary, live: bool, power: bool, stam_f: 
 		# (The elbow's way and the upper arm's two drives in one call of the C++ core where the arm is a plain blade's and the trunk's sculpt is
 		# there, to the bit what follows here: VoxelCore.arm_elbow.)
 		var nc_el := Greedy.core()
-		var sc_el = _trunk_sculpt(side) if nc_el != null and Greedy.arm_drive_ok and not two_handed and not throw_pose[side] and over <= 0.0 and not loose and not (weapon_joints[side] as Node).has_meta("grip_now") else null
+		var sc_el = _trunk_sculpt(side) if nc_el != null and Greedy.arm_drive_ok and not cold_arm and not two_handed and not throw_pose[side] and over <= 0.0 and not loose and not (weapon_joints[side] as Node).has_meta("grip_now") else null
 		var elbow_n: bool = sc_el != null
 		if elbow_n:
 			var rec_e: Array = _arm_rec(side)
@@ -7460,7 +7469,7 @@ func _drive_arm(side: String, inp: Dictionary, live: bool, power: bool, stam_f: 
 			e_local = e_local.normalized().lerp(Vector3(side_sign * 0.5, -0.7, -0.5).normalized(), 0.06 if two_handed else 0.18).normalized()
 			# The elbow never folds in through the chest: in the body's frame it stays on its own
 			# side of the shoulder (at most 0.22 S across the shoulder line) and at most 0.28 S above it.
-			elbow_dir = _route_front(PD.quat_of(upper) * Vector3(0, -1, 0), _elbow_dir(side, e_local, lu, t_rot, -(t_rot.inverse() * fore_dir).y * lf), t_rot, (-1.0 if side == "R" else 1.0) if throw_pose[side] else 0.0)
+			elbow_dir = _route_front(PD.quat_of(upper) * Vector3(0, -1, 0), _elbow_dir(side, e_local, lu, t_rot, -(t_rot.inverse() * fore_dir).y * lf), t_rot, side_sign if throw_pose[side] or cold_arm else 0.0)
 			elbow_dir = _elbow_clear(side, shoulder_w, elbow_dir, lu)
 		var elbow = shoulder_w + elbow_dir * lu
 		hand_goal = elbow + fore_dir * lf
@@ -7542,7 +7551,7 @@ func _drive_arm(side: String, inp: Dictionary, live: bool, power: bool, stam_f: 
 		# (From here on in one call of the C++ core where the arm is a plain blade's: one hand on it, no thrust line, the fist firm, no throw.
 		# To the bit what follows here and below, VoxelCore.arm_blade; _free_wedged, which gives no push, is still this script's.)
 		var nc_arm := Greedy.core()
-		if nc_arm != null and Greedy.arm_drive_ok and not two_handed and thrust_line[side] == null and not loose and not throwing[side] and not throw_pose[side] and throw_anim == null and has_wrist(w):
+		if nc_arm != null and Greedy.arm_drive_ok and not cold_arm and not two_handed and thrust_line[side] == null and not loose and not throwing[side] and not throw_pose[side] and throw_anim == null and has_wrist(w):
 			if side == two_side:
 				haft_i = Vector3.ZERO
 				haft_lp = Vector3.ZERO
@@ -7574,15 +7583,21 @@ func _drive_arm(side: String, inp: Dictionary, live: bool, power: bool, stam_f: 
 			return
 		_drive_forearm(side, w, fore_q, strength, dt)
 		_lock_elbow(side, w, fore_q, strength, dt)
+		if cold_arm:
+			# The spell supplies the grip even once frost weakens the arm.
+			# A capped torque follows the same sweep as the hand, with no
+			# change to the joint limits, translation or caster's strength.
+			pd_axis(fore, Vector3.DOWN, fore_dir, 27.0, 0.9, 44.0 * MS * S, dt, 3.0)
 		if side == two_side and two_handed and weapon_joints[two_off()] and thrust_line[side] == null:
 			_drive_haft(w, w_aim, strength, dt)
 		elif side == two_side:
 			haft_i = Vector3.ZERO
 			haft_lp = Vector3.ZERO
 			haft_raw = Vector3.ZERO
-		_unjam_blade(side, w, aim_fore_q, t_pos, t_rot, dt)
+		if not cold_arm:
+			_unjam_blade(side, w, aim_fore_q, t_pos, t_rot, dt)
 		_free_wedged(side, w, dt)
-		if not throwing[side]:
+		if not throwing[side] and not cold_arm:
 			_keep_blade_front(side, w, yaw_q, dt)
 		if thrust_line[side] != null:
 			_hold_thrust_line(side, w, t_pos, yaw_q, strength, dt)
@@ -8954,7 +8969,7 @@ static func aim_dir(hx: float, hy: float) -> Vector3:
 	var az := Vector2(hx, hy).normalized()
 	return Vector3(-az.x * sin(th), az.y * sin(th), cos(th))
 
-func weapon_aim(side: String, w: Weapon, target_w: Vector3, t_pos: Vector3, yaw_q: Quaternion, inp: Dictionary, dt: float) -> Quaternion:
+func weapon_aim(side: String, w: Weapon, target_w: Vector3, t_pos: Vector3, yaw_q: Quaternion, inp: Dictionary, dt: float, cold_arm := false) -> Quaternion:
 	if w.design.has("shoots") and not w.design.get("chain"):
 		return _shooter_aim(side, w, inp, yaw_q, dt)
 	var hy := float(hand_input[side].get("y", 0.15))
@@ -8962,6 +8977,17 @@ func weapon_aim(side: String, w: Weapon, target_w: Vector3, t_pos: Vector3, yaw_
 	# lift both come from the mouse itself, the wrists and forearms carrying the blade round, not
 	# from how far the hands can get: in one hand or two, light or heavy, every blade turns as far.
 	var axis_l := aim_dir(float(hand_input[side].get("x", 0.0)), hy)
+	var outside := 0.0
+	if cold_arm:
+		var lock: Dictionary = get_meta(&"cold_twist")
+		outside = -1.0 if side == "R" else 1.0
+		var turn := float(lock.turn)
+		# A little outside the shoulder at full bend so the arm does
+		# not get wedged against the chest as it returns.
+		var angle := turn * deg_to_rad(160.0) * outside
+		var bent := Vector3(sin(angle), -float(lock.lower) * turn, cos(angle)).normalized()
+		axis_l = axis_l.lerp(bent, minf(1.0, turn * 3.0)).normalized()
+		hy = lerpf(hy, -float(lock.lower) * 1.8, turn)
 	# (How far it is lifted: right up and right down at the pane's top and foot; the sand stops a
 	# long blade short below.)
 	var elev := asin(clampf(axis_l.y, -1.0, 1.0))
@@ -8984,7 +9010,7 @@ func weapon_aim(side: String, w: Weapon, target_w: Vector3, t_pos: Vector3, yaw_
 	var ta = thrust_aim[side]
 	if ta != null:
 		axis = axis.slerp(ta.dir, ta.k).normalized()
-	if not throwing[side]:
+	if not throwing[side] and not cold_arm:
 		# Nor the blade: it never points back past the shoulders.
 		var la_ := yaw_q.inverse() * axis
 		if la_.z < -0.15:
@@ -8995,7 +9021,7 @@ func weapon_aim(side: String, w: Weapon, target_w: Vector3, t_pos: Vector3, yaw_
 	# The line asked for is never far ahead of where the blade really is, nor on a way through
 	# the body (see _route_front); kept off the sand below like any other.
 	if not throwing[side] and not throw_pose[side]:
-		axis = _route_front(PD.quat_of(w) * Vector3.UP, axis, yaw_q)
+		axis = _route_front(PD.quat_of(w) * Vector3.UP, axis, yaw_q, outside)
 	if not throwing[side]:
 		# A low blow comes down to the sand and skims it instead of ploughing in (a sweep with the
 		# tip dug in stuck fast there): the point is let down to just above the ground (a heavy

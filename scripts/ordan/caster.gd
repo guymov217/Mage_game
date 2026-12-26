@@ -653,9 +653,28 @@ func _on_released(s: Stroke, lock: Vector3) -> void:
 	_go_out(ev)
 
 
+## A reversed wand still belongs to one arm. The other hand is free,
+## and changing facing changes the direction of the backward shot.
+func _twist_direction() -> Vector3:
+	if not is_instance_valid(wizard) or not is_instance_valid(wizard.f) or not wizard.f.has_meta(&"cold_twist"):
+		return Vector3.ZERO
+	var lock: Dictionary = wizard.f.get_meta(&"cold_twist")
+	if not lock.settled or wizard.wand_side() != lock.side or wizard.f.state != "stand":
+		return Vector3.ZERO
+	return Vector3(-sin(wizard.face_yaw), -float(lock.lower), -cos(wizard.face_yaw)).normalized()
+
+
 ## The spell leaves the wand: the placeholder (flash and name) and `cast`.
 func _go_out(ev: CastEvent) -> void:
 	var spec := ev.spec
+	if spec.form in ["bolt", "beam", "burst"] and not spec.backfire:
+		var turned := _twist_direction()
+		if not turned.is_zero_approx():
+			ev.aim_dir = turned
+			ev.lock_point = ev.tip + turned * maxf(1.0, ev.tip.distance_to(ev.lock_point))
+			ev.lock_normal = -turned
+			if spec.form == "beam" and not _beam.is_empty():
+				_beam.dir = turned
 	if spec.form == "wall":
 		_raised_wall(ev)
 	if show_placeholder and wizard.get_parent() != null:
@@ -885,6 +904,10 @@ func _beam_step(dt: float) -> void:
 		return
 	if pool.drain(float(_beam.drain) * dt) > 0.0:
 		_beam = {}
+		return
+	var turned := _twist_direction()
+	if not turned.is_zero_approx():
+		_beam.dir = turned
 		return
 	var hit := aim_at()
 	var tip := wizard.tip()

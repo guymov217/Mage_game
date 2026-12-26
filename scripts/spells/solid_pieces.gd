@@ -303,7 +303,7 @@ static func fighters() -> Array:
 	var out := []
 	if Combat.current != null and is_instance_valid(Combat.current):
 		for f in Combat.current.fighters:
-			if f is Fighter and is_instance_valid(f):
+			if is_instance_valid(f) and f is Fighter:
 				out.append(f)
 	return out
 
