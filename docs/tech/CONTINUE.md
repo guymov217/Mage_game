@@ -2,6 +2,14 @@
 
 Checkpoint BX, 24 December 2026. `main` is the current game. Each new piece of work has its own branch, which is merged back into `main` and deleted when it works (CLAUDE.md, BRANCHES). The milestone BX is commit `84caa039`. 267 older branches are fully contained in `main` and Guy approved deleting them; [their names and commits](merged_branches_2026-12-24.txt) are listed. The cloud session cannot delete branches or push tags (GitHub answers 403), so run this from a computer with full access, in Git Bash: `grep -v "^#" docs/tech/merged_branches_2026-12-24.txt | tr -d "\r" | cut -d" " -f2 | xargs -n 40 git push origin --delete`. Branches finished on 25 December are in [a second list](merged_branches_2026-12-25.txt); the same command with that file name deletes them. Eight older branches hold commits `main` does not have and wait for Guy's answer: `docs/handover`, `docs/handover-gpt`, `docs/handover-2026-12-20-c`, `docs/handover-2026-12-20-d`, `backup/maps-library-wip`, `backup/env-courtyard-wip`, `chore/workflow-scripts`, `sound/sfx-voxel`.
 
+## 26 December · keep the second glyph after a genuine pause
+
+`game/pairs-fidelity-i-2026-12-26` follows I. Requiring a held ring to clear the first glyph before consuming a comma fixes the missing Earth square. A doubtful closed leading glyph can compare more templates on the original ink, with all rival symbols present, only confirming the same symbol and polarity. A stronger cut of the same finishing flick uses its own margin. No score threshold, payment or power changed.
+
+On fixed-step mouse replay, I went from 165/168 to 168/168 paid launches as intended. A first attempt at a deeper search for every closed glyph actually introduced a new paid error on Ossuary Wall, so confirmed reads are now left alone. The three captured regression traces also pass through packet encoding. All 475 pure suites' test cases passed on Godot 4.7.2. The local probe draws three synthetic profiles per delivery, each once, with noise settings 0.16, 0.28, 0.40. These are generator settings, not percentages or a promise of success for arbitrary handwriting.
+
+The unrelated optional `test_cloth_budget` failed again when run alone on the Windows editor binary (median impact 2153 us against 300). Keep the threshold, profile before tuning. The full combined physics gate, broad handwriting sweep and human trials remain open.
+
 ## 26 December · a trail, an eye and a swinging bell
 
 `game/pairs-wave2i-2026-12-26` follows the field book branch. Redwater, Drizzle, Clot, Sunmote, Blind Spot, Ossuary and Open Grave bring the ordered mixed register to 63 with eight forms out of 756. The 693 still short include Fire then Nature with five. The solo Nature entry does not count. This runs in the Lab, qualifying offline duels and story creature rooms. Keep ranked and network scope separate.
