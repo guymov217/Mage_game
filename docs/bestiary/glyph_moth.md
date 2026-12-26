@@ -1,5 +1,7 @@
 # Glyph Moth (`glyph_moth`): detailed design
 
+**The story's fight (25 Dec, [living_fights.md](living_fights.md)):** after the first right answer the fight goes on: the flock writes figures round him.
+
 DESIGN: "הבסטיארי הקסום" (table row and "עש סמלים: העיצוב המפורט"). Data: `data/creatures/bestiary/glyph_moth.json` (every number). Trial chapter 6. Disrupts: **the drawing (a stroke's length in time)**. Status: design for the build; what exists today on beasts/chapter1 is listed in section 10 with the changes this design asks for.
 
 The grimoires' margins are full of half-drawn glyphs; moths hatched there and learned to eat light. They are drawn to the line a wand draws and they bite it: a symbol that takes longer than a second comes out cut. The eyespots on their wings are fragments of strokes they have eaten, printed in gilt.

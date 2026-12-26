@@ -11,7 +11,7 @@ extends Node3D
 ## `cover` (metres): it is a glare from that high over `at`, and whoever stands behind something solid is safe from it.
 ## `J` 0: no danger, a mark.
 const Look := preload("res://scripts/creatures/boss_ground_look.gd")
-const TABLE := "res://data/creatures/living_bosses.json"
+const TABLES := ["res://data/creatures/living_bosses.json","res://data/creatures/living_fights.json"]
 const PAINT_HZ := 30.0
 static var _data := {}
 var d
@@ -28,10 +28,11 @@ signal struck(hazard: Dictionary, landed: bool)
 
 static func cfg(id: String) -> Dictionary:
 	if _data.is_empty():
-		var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TABLE))
-		for key: String in raw:
-			if not key.begins_with("_"):
-				_data[key] = _plain(raw[key])
+		for table: String in TABLES:
+			var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(table))
+			for key: String in raw:
+				if not key.begins_with("_"):
+					_data[key] = _plain(raw[key])
 	return _data[id]
 
 
@@ -250,6 +251,9 @@ func _physics_process(_dt: float) -> void:
 	var now: float = d.clock
 	var dt := now-_clock
 	_clock = now
+	# Reading a clue can stop the combat clock while the wizard still walks.
+	# The boundary follows the same physics ticks as the moving body.
+	_off_the_wall(_dt)
 	if dt <= 0.0:
 		if a.alive and not d.finished:
 			return   # (the room waits for a reader, or this step belongs to no fight time)
@@ -268,7 +272,6 @@ func _physics_process(_dt: float) -> void:
 			if is_instance_valid(leg) and leg.fractured and not leg.severed:
 				d.wizard.f._unbreak(leg)
 				leg.fracture = 1
-	_off_the_wall(dt)
 	if is_instance_valid(lumps):
 		lumps.step(dt)
 	for h: Dictionary in list.duplicate():
@@ -302,9 +305,19 @@ func _off_the_wall(dt: float) -> void:
 					part.remove_collision_exception_with(bound)
 	if not _wedged:
 		return
+	var push := way.sign().normalized()*float(rules.wall_mps2)*dt
 	for part: VoxelPart in d.wizard.f.parts:
 		if is_instance_valid(part) and not part.severed and not part.missing:
-			part.apply_central_impulse(way.sign().normalized()*float(rules.wall_mps2)*dt*part.mass)
+			# While collision is disabled, replace only the wall's normal
+			# reaction. Keep jumps, sliding and motion back into the room.
+			var v := part.linear_velocity
+			if v.x*way.x < 0.0:
+				v.x = 0.0
+			if v.z*way.z < 0.0:
+				v.z = 0.0
+			if v != part.linear_velocity:
+				part.linear_velocity = v
+			part.apply_central_impulse(push*part.mass)
 
 
 func _step(h: Dictionary, dt: float) -> void:

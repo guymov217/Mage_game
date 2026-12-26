@@ -8,6 +8,7 @@ const Boss = preload("res://scripts/creatures/boss_ai.gd")
 const Spells = preload("res://scripts/creatures/creature_spells.gd")
 const Presentation = preload("res://scripts/creatures/trial_view.gd")
 const Guide = preload("res://scripts/creatures/trial_guide.gd")
+const Clue = preload("res://scripts/creatures/boss_clue.gd")
 const TABLE := "res://data/creatures/encounters.json"
 
 ## Bestiary groups whose `wire(a, difficulty)` gives a creature its framework brain (docs/bestiary/FRAMEWORK.md). Append only.
@@ -22,6 +23,8 @@ var challenge: Variant
 var _vault_hunt: Variant
 var visitors: Variant
 var mystery: Variant
+var course: Variant              # what an ordinary fight of the story becomes after the first good answer (courses/course.gd)
+var _course_asked := false
 var activity := ""
 var active: Array[Creature] = []
 var fallen: Array[Creature] = []
@@ -44,6 +47,7 @@ var held: Creature
 var squeezing := false
 var _toss := false
 var _view
+var clue                         # BossClue: the one true next step, and everything that shows it (docs/tech/boss_fights.md)
 var guide                        # TrialGuide: who explains, when, and for how long the room waits (docs/tech/campaign_readability.md)
 var _audio
 var _score: OrdanScore
@@ -155,6 +159,8 @@ func _begin(start: Vector3) -> void:
 		add_child(_view)
 	guide = Guide.new(self)
 	add_child(guide)
+	clue = Clue.create(self)
+	add_child(clue)
 	var row: Dictionary = _encounters[room]
 	var key: String = row.id
 	var cfg: Dictionary = _profiles[key]
@@ -307,6 +313,8 @@ func spawn(cid: String, center: Vector3, model_key: String = "") -> Creature:
 func defeat(a: Creature, reward: bool = true) -> void:
 	if not is_instance_valid(a) or not active.has(a):
 		return
+	if reward and course != null and course.falls(a):
+		return   # (not the end of this fight: courses/course.gd)
 	active.erase(a)
 	if a == held:
 		release_grip()
@@ -379,12 +387,19 @@ func _physics_process(dt: float) -> void:
 		_dispatch(ev)
 	_pending.clear()
 	projectiles.advance(dt)
+	if not _course_asked:
+		_course_asked = true
+		course = preload("res://scripts/creatures/courses/course.gd").open(self)
+	if course != null:
+		course.step(dt)
 	for a: Creature in active.duplicate():
 		if not a.alive:
 			continue
 		a.age += dt
 		a.stagger = maxf(0.0, a.stagger - dt)
-		if a.brain != null:
+		if course != null and course.drives(a, dt):
+			pass   # (its course moves this body now)
+		elif a.brain != null:
 			if a.stagger <= 0.0:
 				a.brain.tick(dt)   # (a framework creature: its own state machine and moves, docs/bestiary/FRAMEWORK.md)
 		elif a.stagger <= 0.0:
@@ -401,6 +416,7 @@ func _physics_process(dt: float) -> void:
 			release_grip()
 		if a.alive and is_instance_valid(a.visual):
 			a.visual.animate(a, dt)
+	clue.advance(dt)
 	if challenge and not active.is_empty():
 		if _vault_hunt:
 			_vault_hunt.reserve_floor()
@@ -466,6 +482,8 @@ func _dispatch(ev: CastEvent) -> void:
 	if not s.backfire and s.quality != RecognitionResult.Quality.CRUMBLE:
 		last_unavailable = null
 		last_cast = ev
+		if course != null:
+			course.sent(ev)
 		history.append(s.subject)
 		if history.size() > 3:
 			history.pop_front()
@@ -525,7 +543,7 @@ func impact(a: Creature, school: String, form: String, power: float, at: Vector3
 		# A great stone rebounds off the box: it pushes, it takes nothing (the box's own rule).
 		Knockback.on_hit(ev, a, body, j, at)
 		a.last_cells.clear()
-	elif a.alive and a.boss and Boss.protects(a, school, at, payload):
+	elif a.alive and (Boss.protects(a, school, at, payload) if a.boss else course != null and course.guards(a)):
 		# A puzzle part the wrong answer strikes still loses surface voxels where it was hit (every hit takes voxels), at a share
 		# of the blow, never below its guarded floor and never detached: only the puzzle's own solution breaks it open
 		# (Creature.quest_floor). The push and the reaction are whole: a boss resists by phase, never by ignoring a spell.
@@ -544,7 +562,10 @@ func impact(a: Creature, school: String, form: String, power: float, at: Vector3
 	a.pending_hit = {}
 	if not a.alive:
 		return
-	_ai(a).hit(a, school, form, power, at, direction, payload)
+	var had: Array = clue.before()
+	if course == null or not course.took(a, school, payload, form, at):
+		_ai(a).hit(a, school, form, power, at, direction, payload)
+	clue.judge(had, at, spell_id)
 	if a.alive and a.cid not in ["ink_drops","foldling_crane"] and a.boss and previous != int(a.memory.get("stage", 0)):
 		cue(a, "weakness")   # (its hurt cry is CreatureReact's, once a window: cry)
 	if a.alive and not a.boss and a.visual.cell_count() == 0:

@@ -1192,7 +1192,7 @@ func _links_of() -> Dictionary:
 
 ## A limb whose joint has been shot away on either side falls off whole.
 func _let_unheld(axis: Vector3, school: String) -> void:
-	if bodies.size() < 2 or not _touching.has(model_id) or model_id.begins_with("foldling_") or cid == "ink_drops":
+	if bodies.size() < 2 or not _touching.has(model_id) or model_id.begins_with("foldling_") or cid == "ink_drops" or memory.get("one_piece", false):
 		return
 	var links := _links_of()
 	var held := [torso]

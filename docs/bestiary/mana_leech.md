@@ -1,5 +1,7 @@
 # Mana Leech (`mana_leech`): detailed design
 
+**The story's fight (25 Dec, [living_fights.md](living_fights.md)):** after the first right answer the fight goes on: the ink rises three times.
+
 DESIGN: "הבסטיארי הקסום" (table row and "עלוקת מאנה: העיצוב המפורט"). Data: `data/creatures/bestiary/mana_leech.json` (every number). Trial chapter 5. Disrupts: **mana (the resource) and the wand arm (accuracy)**. Status: design for the build; what exists today on beasts/chapter1 is listed in section 10 with the changes this design asks for.
 
 Mana spilled in the laboratory cellars soaked into the old conduits under the floor and, over the years, learned to move. The Mana Leech is what crawls out: a soft ringed creature that smells mana in the air, leaps onto the arm that holds the wand, and drinks. It does not wound much; it takes the thing a wizard fights with. It teaches the hand: swap the wand to the other hand, raise the Ward with the free hand, or burn it before it lands.

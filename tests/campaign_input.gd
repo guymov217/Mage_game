@@ -10,6 +10,7 @@ const Late := preload("res://tests/campaign_input_late.gd")
 const Legs := preload("res://tests/living_legs.gd")
 const Eyes := preload("res://tests/living_eyes.gd")
 ## The seven bosses of the story beat a man who stands still: there he fights on the body and with the eyes of living_bosses.gd.
+## So do the eight ordinary fights that go on (living_fights.md).
 const BOSSES := [6,10,15,20,24,29,33]
 const FIRST_LATE := 16
 const FINAL := 34
@@ -200,7 +201,7 @@ func _start() -> void:
 		var before := casts
 		var n := 0
 		attach(d)
-		var boss := expected in BOSSES
+		var boss := expected in BOSSES or (d.activity == "" and expected in legs.Course.values().map(func(n) -> int: return int(n)))
 		if boss:
 			legs.dice.seed = hash([expected,tries])
 			legs.begin(self,d,true)

@@ -17,6 +17,14 @@ func next(beat:int, d:CreatureDirector, _n:int, _elapsed:float) -> Dictionary:
 			var frozen := a.age<float(m.get("frozen_until",-1.0))
 			return {"school":"earth" if frozen else "ice","aim":a.pos,"delay":0.4,"size":0.27}
 		31:
+			if d.course and not d.course.roll.is_empty():
+				# (off its beam: it lies open when it hums)
+				if d.course.roll.phase == "rock" and int(d.course.roll.left) > 1 and d.caster.pool.mana > 60.0:
+					return {"school":"earth","aim":func() -> Vector3: return a.part_target("shell") if is_instance_valid(a) and a.alive else Vector3.INF,"delay":0.2,"size":0.27}
+				if d.course.roll.phase != "hum" and not (d.course.roll.phase == "clang" and int(d.course.roll.left) <= 1):
+					return {"wait":0.08}
+				return {"school":"earth","aim":func() -> Vector3: return a.part_target("shell") if is_instance_valid(a) and a.alive else Vector3.INF,"delay":0.3,"size":0.27,
+					"release_when":func() -> bool: return d.course.roll.get("phase","") == "hum"}
 			var ball := func() -> Vector3: return a.brain.call("striker")
 			if a.age<float(m.get("clapper_frozen_until",-1.0)):
 				return {"school":"earth","aim":ball,"delay":0.4,"size":0.27}
@@ -28,6 +36,11 @@ func next(beat:int, d:CreatureDirector, _n:int, _elapsed:float) -> Dictionary:
 				return {"school":"blades","aim":ball,"delay":0.45,"size":0.27}
 			return {"school":"telekinesis","aim":func(): return a.part_target("shell"),"delay":0.45,"size":0.25}
 		28:
+			if d.course and not d.course.bout.is_empty() and d.course.bout.phase != "winded" and not (d.course.bout.phase in ["leap","sit"] and int(d.course.bout.left) <= 1):
+				return {"wait":0.08}
+			if d.course and not d.course.bout.is_empty():
+				return {"school":"earth","aim":func() -> Vector3: return a.pos() if is_instance_valid(a) and a.alive else Vector3.INF,"delay":0.3,"size":0.27,
+					"release_when":func() -> bool: return not d.course.bout.is_empty() and d.course.bout.phase == "winded"}
 			return {"school":"earth","aim":func(): return a.part_target("head") if a.active_part("head") else a.pos(),"delay":0.34}
 		29:
 			return _double(d,a)

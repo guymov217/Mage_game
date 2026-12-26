@@ -5,8 +5,11 @@ extends "res://tests/campaign_hand.gd"
 ##             moves: the same hand on a body that walks and dashes, with a man's reaction time
 ##             learns: he knows the fight, but sees each kind of danger LATE s after it opens (first, second, later meetings), forgets one dash in four, takes a breath
 ##             between two spells and sends a MISS share of them wide (SEED rolls his dice)
+##             naive: he does not know the trick. He aims at the brightest thing (the ring of light) or the body, with whatever
+##             spell comes to his mind, follows a thread of light, and steps out of what he sees coming
 ##             idle: he neither draws nor steps (what the boss does by itself)
 ##   SECONDS   when to give up, default 100
+##   PLAIN     1: an ordinary fight without its course (docs/bestiary/living_fights.md), to compare
 ##   FROM, TO  movie frames: the world is drawn only between them (a film in short pieces; the fight itself is the same one)
 ##   EVERY     n: only every nth of those (stills of a whole fight, to look it through)
 ##   PIECES    "100-200,350-400": only these movie frames, instead of FROM and TO (one short film out of a whole fight)
@@ -17,7 +20,8 @@ const Early := preload("res://tests/campaign_input_early.gd")
 const Late := preload("res://tests/campaign_input_late.gd")
 const Legs := preload("res://tests/living_legs.gd")
 const Eyes := preload("res://tests/living_eyes.gd")
-const BEAT := {"pot_heart":6,"devouring_cloud":10,"open_tome":15,"ink_whale":20,"moth_mother":24,"mirror_double":29,"forgotten_lecturer":33}
+const BEAT := {"pot_heart":6,"devouring_cloud":10,"open_tome":15,"ink_whale":20,"moth_mother":24,"mirror_double":29,"forgotten_lecturer":33,
+	"foldling_crane":2,"root_lurker":5,"mirror_shard":8,"mana_leech":17,"glyph_moth":22,"wandering_echo":26,"alchemy_toad":28,"living_bell":31}
 const MISS := 0.35
 const LATE := [0.5,0.4,0.3]
 const REST_MPS := 0.2   # (slower than this, with no attack under way, a boss does nothing)
@@ -68,16 +72,19 @@ func play(id: String, how: String, limit: float) -> Dictionary:
 	course.start(DisplayServer.get_name()=="headless",false,-1,Course.PATHS[chapter])
 	var d := course.trial
 	current_beat = beat
+	if env("PLAIN","") != "":
+		d.set_meta("plain",true)   # (an ordinary fight as it was before it had a course)
 	casts = 0
 	attach(d)
 	d.yard.caster.capture_mouse = false
 	stopped = false
 	_seen = {"t":0.0,"idle":0.0,"worst":0.0,"gap":0.0,"moves":0,"was":"","walked":0.0,"stood":0.0,"stood_worst":0.0,
 		"stood_now":0.0,"news":0.0,"quiet":0.0,"stage":0,"stages":[],"whole":1.0,"cuts":[],"open":0,"at":d.player(),"boss_at":Vector3.ZERO,"kinds":{},"why":{},"limit":limit}
-	var walks: bool = how in ["moves","learns"]
+	var walks: bool = how in ["moves","learns","naive"]
 	legs.dice.seed = hash([id,luck])
-	legs.late = LATE if how=="learns" else []
-	legs.sure = 0.75 if how=="learns" else 1.0
+	legs.naive = how=="naive"
+	legs.late = LATE if how in ["learns","naive"] else []
+	legs.sure = 0.75 if how in ["learns","naive"] else 1.0
 	legs.begin(self,d,walks)
 	eyes.begin(self,d)
 	await read_opening(d)
@@ -85,11 +92,6 @@ func play(id: String, how: String, limit: float) -> Dictionary:
 	if luck > 0:
 		await _rest(d,legs.dice.randf_range(0.0,1.6))
 	_watch(d)
-	Legs.Ground.of(d.active[0]).struck.connect(func(h: Dictionary, landed: bool) -> void:
-		await get_tree().physics_frame
-		await get_tree().physics_frame
-		if is_instance_valid(d):
-			print("LIVING_BLOW ",h.name," landed ",landed," frame ",Engine.get_process_frames()," at ",snappedf(d.clock,0.1)," vigour ",snappedf(vigour(d.wizard.f),0.01)," blood ",roundi(d.wizard.f.blood)," torso ",roundi(d.wizard.f.torso.hp)," state ",d.wizard.f.state))
 	var early := Early.new()
 	var late := Late.new()
 	var n := 0
@@ -113,7 +115,7 @@ func play(id: String, how: String, limit: float) -> Dictionary:
 			plan = {"wait":0.08}
 		if plan.has("error"):
 			break
-		if how=="learns" and plan.has("aim") and plan.has("school"):
+		if how in ["learns","naive"] and plan.has("aim") and plan.has("school"):
 			plan.delay = float(plan.get("delay",0.42))+legs.dice.randf_range(0.2,0.9)
 			if legs.dice.randf() < MISS:
 				s_wide += 1
@@ -129,7 +131,7 @@ func play(id: String, how: String, limit: float) -> Dictionary:
 		"idle":"%d%%" % roundi(100.0*s.idle/maxf(s.t,0.1)),"idle_longest":snappedf(s.worst,0.1),
 		"moves_per_10s":snappedf(10.0*s.moves/maxf(s.t,0.1),0.1),"kinds":s.kinds,"why":s.why,
 		"walk_per_10s":snappedf(10.0*s.walked/maxf(s.t,0.1),0.1),"stood":"%d%%" % roundi(100.0*s.stood/maxf(s.t,0.1)),
-		"stood_longest":snappedf(s.stood_worst,0.1),"dashes":legs.dashes,"no_way":legs.no_way,"lumps":Legs.Ground.of(d.active[0]).lumps.fetched if not d.active.is_empty() and is_instance_valid(Legs.Ground.of(d.active[0]).lumps) else -1,"worst_need":snappedf(legs.worst_need,0.01)}
+		"stood_longest":snappedf(s.stood_worst,0.1),"dashes":legs.dashes,"no_way":legs.no_way,"lumps":Legs.Ground.of(d.active[0]).lumps.fetched if not d.active.is_empty() and is_instance_valid(Legs.Ground.of(d.active[0]).lumps) else -1,"worst_need":snappedf(legs.worst_need,0.01),"threads":d.clue.threads,"refused":d.clue.refusals,"guesses":legs.guesses}
 	print("LIVING ",JSON.stringify(out)," frame ",Engine.get_process_frames())
 	if env("FILM","") != "" and d.finished:
 		await get_tree().create_timer(float(env("AFTER","6")),true,false,true).timeout
@@ -141,6 +143,24 @@ func play(id: String, how: String, limit: float) -> Dictionary:
 	for i in 4:
 		await get_tree().process_frame
 	return out
+
+
+## Every danger on the floor, whoever opened it.
+func _floor() -> Array:
+	var out := []
+	for g in legs.grounds():
+		out.append_array(g.list)
+	return out
+
+
+## A blow of any ground of the fight reached him or passed him (living_legs.gd meets each ground as it appears).
+func _struck(h: Dictionary, landed: bool) -> void:
+	var d := legs.d
+	eyes.struck(h,landed)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if is_instance_valid(d):
+		print("LIVING_BLOW ",h.name," landed ",landed," frame ",Engine.get_process_frames()," at ",snappedf(d.clock,0.1)," vigour ",snappedf(vigour(d.wizard.f),0.01)," blood ",roundi(d.wizard.f.blood)," torso ",roundi(d.wizard.f.torso.hp)," state ",d.wizard.f.state)
 
 
 ## His legs belong to `legs` while they move: the plan's own steps (and the stop after each) are not theirs.
@@ -200,16 +220,24 @@ func _watch(d: CreatureDirector) -> void:
 		if s.t > s.limit:
 			stopped = true
 			break
+		if env("TRACE","") != "" and Engine.get_physics_frames()%120 == 0:
+			for c: Creature in d.active:
+				print("BODY ",snappedf(d.clock,0.1)," part ",d.course.part if d.course else -1," ",c.name," ",c.model_id," ",c.pos().snappedf(0.1)," left ",c.visual.cell_count()," mode ",c.memory.get("mode","")," ",c.memory.get("state","")," tele ",snappedf(c.telegraph,0.1)," does ",attack(c)," stagger ",snappedf(c.stagger,0.1))
+		var told := "%s %s refused %d" % [d.clue.step.get("id",""),d.clue.step.get("done",[]),d.clue.refusals]
+		if told != s.get("told",""):
+			s.told = told
+			if env("TRACE","") != "":
+				print("CLUE ",snappedf(d.clock,0.1)," ",told," ",d.active[0].last_part)
 		var a: Creature = d.active[0]
 		var what := attack(a)
 		var life = a.memory.get("life")
 		if life != null:
 			what = life.doing()
 		if what == "":
-			for h: Dictionary in Legs.Ground.of(a).list:
+			for h: Dictionary in _floor():
 				if h.phase == "live" and float(h.J) > 0.0:
 					what = h.name   # (what lasts, a wall of hail, a ruler that goes on striking)
-		var marks: int = Legs.Ground.of(a).list.filter(func(h: Dictionary) -> bool: return h.phase == "tell").size()
+		var marks: int = _floor().filter(func(h: Dictionary) -> bool: return h.phase == "tell").size()
 		var at_stage: int = maxi(int(a.memory.get("stage",0)),int(a.memory.get("hits",0)))+int(a.memory.get("act",0))*10
 		at_stage += int(a.memory.get("burnt",0))*1000+int(a.memory.get("wedges",0))*10000
 		at_stage += int((a.memory.get("orbit",{}) as Dictionary).get("turned",0))*100   # (the last glare turns back: he must too)

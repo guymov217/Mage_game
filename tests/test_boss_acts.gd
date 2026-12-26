@@ -220,8 +220,12 @@ func test_open_tome() -> void:
 			var h: Dictionary = g.open(Ground.cfg("open_tome").clap,{"at":Vector3(-3,0,0)})
 			Acts.clap(a,h)
 			await _steps(0.6)
-			t.check(not Acts.wedge(a,["fire"],a.pos()),"fire does not hold them")
+			var before: Array = d.clue.before()
+			t.check(Acts.wedge(a,["fire"],a.pos()) and m.half,"fire bends the open boards")
+			t.check(d.clue.before()!=before and m.wedges==i and m.stage==0 and h.phase=="tell",
+				"the hint recognises progress, but one flame neither holds them nor cancels the clap")
 			t.check(Acts.wedge(a,["earth"],a.pos()),"a stone does")
+			t.check(m.wedges==i+1 and not m.half,"exactly one wedge and no partial hit carried forward")
 			t.check(h.phase == "gone","and the clap is off")
 		t.eq(m.stage,1,"they are stuck")
 		if part == Acts.CLAP:
@@ -230,6 +234,41 @@ func test_open_tome() -> void:
 			t.check(Acts.ribbon(a) or m.leaves.size() > int(Acts.cfg().bare),"it reads on with its ribbon flying")
 	bind_.call()
 	t.check(not a.alive or d.finished,"and the last blow closes it")
+	await _close(d)
+
+
+func test_open_tome_one_stone_or_two_distinct_spells() -> void:
+	var d := await _open("open_tome")
+	var a := d.active[0]
+	var m := a.memory
+	var Acts := d.Boss.Atlas.Acts
+	m.goal = int(Acts.cfg().goal)
+	m.hits = Acts.CLAP
+	var g = Ground.of(a)
+	# Use the normal contact dispatcher: separate pulses of a Ray have one spell ID.
+	var weak := func(id: int) -> void:
+		d.impact(a,"fire","beam",0.1,a.pos(),Vector3.RIGHT,"","left_binding",id)
+	for i in 2:
+		_hold(a)
+		var h: Dictionary = g.open(Ground.cfg("open_tome").clap,{"at":Vector3(-3,0,0)})
+		Acts.clap(a,h)
+		t.eq(Acts.next(a).id,"boards_shut","the opening has not yet been signalled")
+		t.check(not Acts.wedge(a,["fire"],a.pos()) and not m.get("half",false),"no early partial hits")
+		await _steps(float(Acts.cfg().open_s)+0.1)
+		var tip := Acts.next(a)
+		t.check(tip.id=="boards" and tip.school=="earth" and tip.any,"the hint promises stone or another spell")
+		if i==0:
+			weak.call(701)
+			var bent: Array = d.clue.before()
+			weak.call(701)
+			t.check(d.clue.before()==bent and m.get("half",false) and m.wedges==0 and h.phase=="tell",
+				"a second pulse of the same Ray cannot finish the wedge")
+			weak.call(702)
+		else:
+			weak.call(702)
+			t.check(not m.half and m.wedges==1 and h.phase=="tell","a lingering pulse cannot bend fresh boards")
+			t.check(Acts.wedge(a,["earth"],a.pos()),"a stone alone holds fresh boards")
+		t.check(h.phase=="gone" and m.wedges==i+1 and not m.half,"one wedge cancels exactly one clap")
 	await _close(d)
 
 
@@ -402,12 +441,15 @@ func test_pot_heart() -> void:
 	t.eq(m.heart_goal,int(Acts.cfg().goal),"three times")
 	for part in 3:
 		var one: int = range((m.anchors as Array).size()).filter(func(i: int) -> bool: return not i in m.spent)[0]
-		root.call(one,"earth")
-		t.eq(m.stage,0,"a stone does not tear a root out of the floor")
-		root.call(one,"telekinesis")
+		if not one in m.get("loose",[]):
+			root.call(one,"earth")
+			t.check(m.stage == 0 and one in m.loose,"a stone does not tear a root out at once: it loosens it")
+			root.call(one,"earth")   # (and the second one does)
+		else:
+			root.call(one,"earth")
 		if int((Acts.cfg().roots as Array)[part]) > 1:
 			t.eq(m.stage,0,"it drinks on through another")
-			t.check(m.loose.size() in [1,int(Acts.cfg().loosened)],"which it has torn half out itself (%d)" % m.loose.size())
+			t.check(m.loose.size() in range(1,int(Acts.cfg().loosened)+2),"which it has torn half out itself (%d)" % m.loose.size())
 			for slot: int in m.loose:
 				t.check(not slot in m.spent,"and that is still alive")
 			await _steps(0.1)
@@ -419,25 +461,14 @@ func test_pot_heart() -> void:
 		if part == 2:
 			t.check(Acts.crowned(a),"the thorns close")
 			body.call("heart","earth")
-			t.eq(m.heart_hits,2,"a stone does not reach it")
+			t.check(Acts.crowned(a) and m.heart_hits == 2 and m.crown_worn == 1,"a stone does not reach it, but breaks half of them off")
 			body.call("heart","fire")
 			t.check(not Acts.crowned(a) and m.heart_hits == 2,"fire opens them, and is spent on it")
-			await _steps(float(Acts.cfg().burn_s)+0.1)
-			_hold(a)
 		body.call("heart","earth")
 		if part < 2:
 			t.eq(m.heart_hits,part+1,"the heart is hit")
 			await _steps(float(m.reel_until)-a.age+0.2)
 			_hold(a)
-		if part == 0:
-			t.eq(m.hedges.size(),int(Acts.cfg().hedges),"hedges grow")
-			for h: Dictionary in Ground.of(a).list:
-				if h.name == "thorn_hedge":
-					t.check(not Ground.inside(h,d.player(),0.5),"none where he stands")
-			(m.hedges[0].get_meta("spell_mark") as Callable).call(_spec("fire"),m.hedges[0].global_position)
-			t.eq(Ground.of(a).list.filter(func(h: Dictionary) -> bool: return h.name == "thorn_hedge" and h.phase in ["tell","live"]).size(),int(Acts.cfg().hedges)-1,"fire clears one")
-		if part == 1:
-			t.check(m.hedges.is_empty(),"and they go when it is hit again")
 	t.check(m.spent.size() < (m.anchors as Array).size(),"it never runs out of roots before he does")
 	t.check(not a.alive or d.finished,"the third time it breaks")
 	await _close(d)

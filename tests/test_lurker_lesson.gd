@@ -16,6 +16,7 @@ func _room(story := true) -> CreatureDirector:
 	d.yard.magister.frame_clock = true
 	if story:
 		d.set_meta("story_beat",Lesson.STORY)
+		d.set_meta("plain",true)     # (the lesson alone; what follows it: test_living_fights.gd)
 		d.set_meta("course_step",6)
 	await _steps(13)
 	return d

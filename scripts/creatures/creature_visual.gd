@@ -174,6 +174,8 @@ static var _glow: Dictionary
 var cells: Dictionary[Vector3i, Color] = {}
 var removed: Array[Vector3i] = []
 var voxel_m: float
+const Stem := preload("res://scripts/creatures/pot_stem.gd")
+var _stem: Stem
 var _model: String
 var _extent: Vector3
 var _dims: Vector3i
@@ -237,6 +239,12 @@ func load_art(key: String, extent: Vector3) -> void:
 	_rim.clear()
 	cells.clear()
 	removed.clear()
+	if _stem:
+		_stem.queue_free()
+		_stem = null
+	if key == "pot_heart":
+		_stem = Stem.new()
+		add_child(_stem)
 	_model = key
 	_extent = extent
 	if _catalog.is_empty():
@@ -898,18 +906,17 @@ func animate(a, dt: float) -> void:
 					axis.z = 0.13*sin(t*1.8)
 					if mem.has("anchors"):
 						axis.z = 0.12 * sin(t * TAU / 2.5) # pot_heart.mechanic.jar_swing
+						# (only what can be struck now glows: heart_acts.gd light)
 						if id == "glass_pot":
-							glint *= 1.7 if mem.stage == 1 else 0.85
+							glint *= 1.9 if mem.get("lit","") == id else 0.35
 							if age < mem.frost_until:
 								frozen = 1.0
-							elif age < mem.healing_until:
-								glint *= 1.8 + sin(age * 18.0)
-						elif id == "heart" and mem.stage == 2:
-							glint *= 1.45
-							size *= 1.08
+						elif id == "heart":
+							glint *= 1.6 if mem.get("lit","") == id else 0.3
+							size *= 1.08 if mem.get("lit","") == id else 1.0
 					if id=="heart":
 						size *= 1.0+0.11*pow(maxf(0.0,sin(t*6)),4)
-						glint *= 1.4+0.6*sin(t*6)+float(mem.get("stage",0))*0.42
+						glint *= 1.4+0.6*sin(t*6)
 				elif id=="canopy":
 					axis.z = sin(t*2)*0.022
 					if mem.get("heart_hits",0) > 0:
@@ -965,5 +972,9 @@ func animate(a, dt: float) -> void:
 				_parts[id].global_transform = frame.translated_local(p)
 	if motion and a is Creature:
 		motion.step(a,self,dt)
+	if _stem:
+		_stem.visible = int(mem.get("heart_hits",0)) < int(mem.get("heart_goal",99)) and _parts[_names.find("heart")].visible
+		if _stem.visible:
+			_stem.update_pose(self)
 	if _paper:
 		_paper.step(self,mem,age)

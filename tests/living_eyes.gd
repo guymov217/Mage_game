@@ -33,10 +33,12 @@ func begin(h, director: CreatureDirector) -> void:
 	_struck_at = -INF
 	_tick = _step
 	h.get_tree().physics_frame.connect(_tick)
-	Ground.of(d.active[0]).struck.connect(func(row: Dictionary, landed: bool) -> void:
-		if landed:
-			_struck_at = d.clock
-			_blow(String(row.name),"floor"))
+
+
+func struck(row: Dictionary, landed: bool) -> void:
+	if landed:
+		_struck_at = d.clock
+		_blow(String(row.name),"floor")
 
 
 func end() -> void:

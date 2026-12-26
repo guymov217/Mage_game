@@ -1,0 +1,6 @@
+{"_about":"How a boss shows what can be hit now (docs/tech/boss_fights.md, A hint is a promise; scripts/creatures/boss_clue.gd). m, s, #rrggbb.",
+"look":{"gold":"ffc24a","white":"fff0c0","steel":"9aa3b5","cube_m":0.085,"beads":16,"pulse_hz":1.6,"swing":0.1,"glow":2.4,"hurry_s":3.0,"hurry_hz":4.0,"fps":30},
+"thread":{"bead_m":0.075,"gap_m":0.2,"mps":9.0,"tail_m":4.2,"hold_s":1.1,"rise_m":0.55,"knee_m":0.95,"most":110},
+"wrong":{"grace_s":0.45,"every_s":0.55,"sparks":9,"spark_m":0.055,"fall_mps2":9.8,"last_s":0.8,"side_mps":2.6,"sound":"world.wood_hit","db":-3.0},
+"stuck":{"first_s":20.0,"again_s":7.0,"beaten_s":3.0,"grow":0.35,"grow_most":4},
+"lapse":{"sound":"world.column_groan"}}

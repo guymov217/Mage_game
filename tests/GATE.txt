@@ -491,3 +491,8 @@ test_beam_contest
 test_beam_stick
 test_ordered_titles
 test_beam_exam
+test_living_fights
+test_hints
+test_pot_mark
+test_pot_motion
+test_whale_clue

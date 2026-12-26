@@ -1,5 +1,13 @@
 # Ordan · Continue development here
 
+## Heart of the Pot • 26 December
+
+The live HUD now describes what changed. Hold Tab for a specific playable hint or wait for the automatic guiding thread after a stall. A marked root coming loose has its own clue. The Heart hangs from the living stalk even when the glass is gone. The free arm braces and sweeps independently. All twelve scripted input trials won again, counting Tab time, longest 70.008 s. The player reads HUD text and exact marker coordinates directly. See [input measurements](heart_input_he.md). The recorded extra run includes a misread Fire cast as a Space and Gravity mixture. Inspect the recognizer and downstream substitution on a separate branch. Retained audio resources on movie shutdown and three retained scripts on multi-boss shutdown remain to investigate.
+
+Next priorities from Guy are parallel, distinct pairs in all forms, imperfect drawings, and video and stills for each milestone. For pairs carry forward both 87730503 and the later Hailstone change e5c8de1d. Keep each task on its own branch. The Open Tome and Ink Whale regressions in test_boss_acts, other bosses, people-walk and full integration are still pending. Never merge to main before all tests on the integrated tree pass.
+
+## Previous checkpoint
+
 Checkpoint BX, 24 December 2026. `main` is the current game. Each new piece of work has its own branch, which is merged back into `main` and deleted when it works (CLAUDE.md, BRANCHES). The milestone BX is commit `84caa039`. 267 older branches are fully contained in `main` and Guy approved deleting them; [their names and commits](merged_branches_2026-12-24.txt) are listed. The cloud session cannot delete branches or push tags (GitHub answers 403), so run this from a computer with full access, in Git Bash: `grep -v "^#" docs/tech/merged_branches_2026-12-24.txt | tr -d "\r" | cut -d" " -f2 | xargs -n 40 git push origin --delete`. Branches finished on 25 December are in [a second list](merged_branches_2026-12-25.txt); the same command with that file name deletes them. Eight older branches hold commits `main` does not have and wait for Guy's answer: `docs/handover`, `docs/handover-gpt`, `docs/handover-2026-12-20-c`, `docs/handover-2026-12-20-d`, `backup/maps-library-wip`, `backup/env-courtyard-wip`, `chore/workflow-scripts`, `sound/sfx-voxel`.
 
 ## Recover the working state
