@@ -919,6 +919,14 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 		var dup := false
 		for c2: int in tried:
 			if absf(cum[c2] - cum[int(hy["cut"])]) < 0.03 * total:
+				# A large outer ring can dwarf the last turn of the inner
+				# glyph. If the leading cut was weak, compare other valid
+				# joins against the length of the glyph, without the ring.
+				if hy["ending"] == "nova" and hyps[0]["ending"] == "nova" \
+						and float(lead_sr.get("score", 0.0)) < _nova_deep_floor \
+						and absf(cum[c2] - cum[int(hy["cut"])]) >= 0.03 * cum[c2] \
+						and _rings(pts, int(hy["cut"])) and not _curls_on(pts, int(hy["cut"])):
+					continue
 				dup = true
 				break
 		if dup:
