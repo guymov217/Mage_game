@@ -2300,5 +2300,304 @@
         "why": "drive stones outward through a crowd"
       }
     ]
+  },
+  "air+levitation": {
+    "script": "res://scripts/duel/pairs/tumble.gd",
+    "tuning": "lab.tumble",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "runs",
+          "no_ward"
+        ],
+        "why": "roll a runner across the lane"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "far",
+          "still",
+          "no_ward"
+        ],
+        "why": "curl a planted rival out of cover"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs"
+        ],
+        "why": "turn a charge across the windbreak"
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "clear room in a crowd"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "on_floor",
+          "runs"
+        ],
+        "why": "sweep the next footprint around the corner"
+      },
+      {
+        "form": "raise",
+        "when": [
+          "on_floor",
+          "still"
+        ],
+        "why": "open a turning vent at a planted foot"
+      }
+    ]
+  },
+  "levitation+air": {
+    "script": "res://scripts/duel/pairs/clean_air.gd",
+    "tuning": "lab.clean_air",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "runs"
+        ],
+        "why": "clear a bubble around me"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs"
+        ],
+        "why": "keep a lane open and catch a runner"
+      },
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "fan three windows into the rush"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "still",
+          "no_ward",
+          "near"
+        ],
+        "why": "drift a window onto a planted rival"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "on_floor",
+          "runs"
+        ],
+        "why": "leave a quiet pocket on their line"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "far",
+          "still",
+          "no_ward"
+        ],
+        "why": "tow a moving window toward their perch"
+      },
+      {
+        "form": "raise",
+        "when": [
+          "on_floor",
+          "still"
+        ],
+        "why": "start at their feet and tow the opening home"
+      }
+    ]
+  },
+  "ice+levitation": {
+    "script": "res://scripts/duel/pairs/frost_weld.gd",
+    "tuning": "lab.frost_weld",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "when": [
+          "cornered",
+          "no_ward"
+        ],
+        "form": "bolt",
+        "why": "press the frozen sleeve against the nearby stone"
+      },
+      {
+        "when": [
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "form": "wall",
+        "why": "raise a hanging shelf across the runner's path"
+      },
+      {
+        "when": [
+          "still",
+          "no_ward",
+          "far"
+        ],
+        "form": "bolt",
+        "why": "lift a planted caster and leave the landing exposed"
+      }
+    ]
+  },
+  "levitation+ice": {
+    "script": "res://scripts/duel/pairs/ice_step.gd",
+    "tuning": "lab.ice_step",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "when": [
+          "shots",
+          "far",
+          "no_ward"
+        ],
+        "form": "wall",
+        "why": "park a slab between the two wands"
+      },
+      {
+        "when": [
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "form": "rune",
+        "why": "catch an ankle with a hidden low step"
+      },
+      {
+        "when": [
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "form": "bolt",
+        "why": "drive a freezing edge against a stationary target"
+      }
+    ]
+  },
+  "telekinesis+levitation": {
+    "script": "res://scripts/duel/pairs/ceiling_press.gd",
+    "tuning": "lab.ceiling_press",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "pin a planted rival overhead before the drop"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "runs",
+          "near",
+          "on_floor"
+        ],
+        "why": "lift a runner crossing the band"
+      }
+    ]
+  },
+  "levitation+telekinesis": {
+    "script": "res://scripts/duel/pairs/catcher.gd",
+    "tuning": "lab.catcher",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "shots",
+          "no_ward"
+        ],
+        "why": "catch their stone and send it back"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "shots",
+          "near"
+        ],
+        "why": "catch the next volley before it arrives"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "runs",
+          "on_floor",
+          "near"
+        ],
+        "why": "catch a passing ankle"
+      }
+    ]
   }
 }

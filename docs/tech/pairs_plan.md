@@ -42,6 +42,7 @@ Counted from the data on 25 December. The older 24 also need their other forms: 
 | H | 7 | about 5 minutes per pair from integration through filming, excluding parallel preparation | Includes investigating first-release errors, replaying three conditional outcomes and checking creature state. The combined gate remains open. |
 | K | 6 | roughly 5 minutes per pair during integration and verification | Six lightning orders, separate preproduction in parallel. Full combined gate pending. |
 | L | 7 | about two minutes per pair through initial checks and filming | Excludes parallel preparation and pending full roster sweeps. |
+| N | 6 | about two minutes per pair to focused checks | Includes geometry and motion debugging. Initial Nova error logged for a separate branch. |
 | M | 6 | about two minutes per pair to the first complete scoped rerun | Excludes parallel preparation, the end of filming and full roster sweeps. |
 
 ### What to check in every batch (each of these was found late once)
@@ -290,6 +291,19 @@ In the L tests, 56 wizard deliveries and 42 moving creature cases ran alongside 
 There are 88 mixed orders with all eight entries in the catalogue. Another 668 orders still need work, including Fire + Nature. A catalogue entry is not proof of balance, netplay or reliable player input.
 
 The final scoped suites passed 53 checks including the bot tests. The harness logged 48 wizard form cases, 36 moving beast form cases, 18 first-release Bolts and 15 wall comparisons at 12 m with maximum overlap 0.499. The separate three-hand probe delivered 144 of 144 first casts to the intended pair. These are controlled strokes. The broader mouse replay on the parent found many mistakes and remains the more demanding input check.
+
+### N. Lift with wind, ice or a spectral hand (`game/pairs-wave3n-2026-12-26`)
+
+| First, then second | What to watch | How to answer |
+| --- | --- | --- |
+| Air + Levitation | A curved gust rolls the victim by turning the torso and ankles. | Meet the front with earth or interrupt the ride with gravity. |
+| Levitation + Air | A moving air pocket cuts sight lines through steam and a patch of sand. Its first body contact bursts it. | Earth softens the burst. Gravity drops the pocket. |
+| Ice + Levitation | A shard lifts a robe to a real wall or overhead surface, fastening it by an intact stitch. | Tear cloth with a jump, melt it or pull it down. |
+| Levitation + Ice | A slick shelf supports either fighter. Its side can lock a joint. The beam tows a narrower shelf through gaps. | Land on top, jump away or destroy the ice. |
+| Telekinesis + Levitation | An upright hand carries a target to the lowest obstacle above either shoulder. The legs kick before the release. | Ward, interrupt the hold with Arcane or use gravity. |
+| Levitation + Telekinesis | A hanging hand grabs a physical missile and throws that same piece back at a foe. | Fire an energy spell through it or drop the missile with gravity. |
+
+94 orders have eight entries. 662 are incomplete. Scoped checks passed 64/64. The log includes 48 wizard form rows, 36 moving beast rows, separate Bolt and coat checks, 18 first Bolt attempts and 15 wall comparisons at 12 m (maximum mask overlap 0.309). The first controlled eight-form input pass logged 143/144 intended releases. One Telekinesis then Levitation Nova was read as two Telekinesis glyphs. Keep the failing stroke as a regression fixture. Network parity, player testing and the combined gate remain open.
 
 ### Planned roster
 

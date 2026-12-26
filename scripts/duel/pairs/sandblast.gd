@@ -104,6 +104,9 @@ func imbue() -> void:
 # ------------------------------------------------------------------------------------------------ the grinding
 
 func work(dt: float) -> void:
+	for id in _air_windows.keys():
+		if age >= _air_windows[id].until_at:
+			_air_windows.erase(id)
 	var jet := stream(dt)
 	if not jet.is_empty():
 		if _jet.is_empty():
@@ -288,7 +291,39 @@ func water(at: Vector3, r: float) -> void:
 		note("wetted", at)
 
 
+# The air window masks exactly the same patch for the falling grains and
+# the eyes on either side. The rest of the curtain and its weight remain.
+var _air_windows := {}
+
+
+func clear_air_window(id: String, at: Vector3, radius: float, seconds: float) -> bool:
+	if curtain.is_empty():
+		return false
+	var n: Vector3 = curtain.dir
+	var d: Vector3 = at - curtain.at
+	if absf(d.dot(n)) >= radius or absf(d.dot(n.cross(UP))) >= float(curtain.wide) + radius:
+		return false
+	if d.y < -radius or d.y > float(cfg.wall_tall_m) + radius:
+		return false
+	_air_windows[id] = {"at":at, "r2":radius * radius, "until_at":age + seconds}
+	return true
+
+
+func _open_air(at: Vector3) -> bool:
+	for id in _air_windows:
+		var q: Dictionary = _air_windows[id]
+		if at.distance_squared_to(q.at) < q.r2:
+			return true
+	return false
+
+
 func obscures(a: Vector3, b: Vector3) -> bool:
+	if not _air_windows.is_empty() and not curtain.is_empty():
+		var along := (b - a).dot(curtain.dir)
+		if absf(along) > 0.00001:
+			var u: float = (curtain.at - a).dot(curtain.dir) / along
+			if u >= 0.0 and u <= 1.0 and _open_air(a.lerp(b, u)):
+				return false
 	return not curtain.is_empty() and a.y < curtain.at.y + float(cfg.wall_tall_m) and (a - (curtain.at as Vector3)).dot(curtain.dir) * (b - (curtain.at as Vector3)).dot(curtain.dir) < 0.0 \
 		and absf((a.lerp(b, 0.5) - (curtain.at as Vector3)).dot((curtain.dir as Vector3).cross(UP))) < float(curtain.wide)
 
@@ -341,6 +376,8 @@ func _fly(dt: float) -> void:
 
 func paint(out: Array) -> void:
 	for p: Dictionary in grains:
+		if not _air_windows.is_empty() and _open_air(p.at):
+			continue
 		out.append(VoxelShape.cube(p.at, float(p.s) * minf(1.0, (1.0 - float(p.t) / float(p.life)) * 4.0), SAND[int(p.n) % 5], 0.0))
 	for k: Vector2i in floor_:
 		var c: Dictionary = floor_[k]

@@ -549,3 +549,10 @@ test_pairs_water_globe
 test_pairs_raft
 test_pairs_deadweight
 test_pairs_wave3m
+test_pairs_tumble
+test_pairs_clean_air
+test_pairs_frost_weld
+test_pairs_ice_step
+test_ceiling_press
+test_catcher
+test_pairs_wave3n

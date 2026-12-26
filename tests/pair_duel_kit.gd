@@ -1,6 +1,12 @@
 extends "res://tests/pair_kit.gd"
 ## A real offline duel, without the School Lab, whose books hold the unique pairs.
-const BOOK := {"deadweight": ["omega", "square"],
+const BOOK := {"catcher": ["omega", "C"],
+	"ceiling_press": ["C", "omega"],
+	"ice_step": ["omega", "triangle"],
+	"frost_weld": ["triangle", "omega"],
+	"clean_air": ["omega", "spiral"],
+	"tumble": ["spiral", "omega"],
+	"deadweight": ["omega", "square"],
 	"raft": ["square", "omega"],
 	"water_globe": ["omega", "wave"],
 	"floating_screen": ["wave", "omega"],
