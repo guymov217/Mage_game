@@ -925,5 +925,19 @@
  "Two Air Bolts • %.1f s": "Два Списи Повітря • %.1f с",
  "Or fire an Arcane Bolt at the letter from the white mark.": "Або з білої позначки влуч у літеру Списом Таємної магії.",
  "Draw a triangle, a straight line and a small loop. The short cord pushes back for 1 s. Fire melts it.": "Намалюй трикутник, пряму й петельку. Стягнутий трос відштовхує 1 с. Вогонь його розтопить.",
- "Fire a Bolt when the hands frame the bell.": "Метни Спис, коли обабіч дзвона з’являться руки."
+ "Fire a Bolt when the hands frame the bell.": "Метни Спис, коли обабіч дзвона з’являться руки.",
+ "Talk to %s": "Поговоріть з %s",
+ "Track story": "Стежити за сюжетом",
+ "Hide guide": "Сховати підказки",
+ "Ready": "Готово",
+ "Fired": "Застосовано",
+ "Backfire": "Зворотний удар",
+ "Weak cast": "Слабке закляття",
+ "Cancelled": "Скасовано",
+ "No cast": "Не спрацювало",
+ "release now": "відразу відпусти",
+ "hold still for %.2f s": "завмри на %.2f с",
+ "Draw a wave. Flick up and left.": "Намалюй хвилю. Швидко проведи лінію вгору й ліворуч.",
+ "Aim and hold the %s mouse button to fire.": "Прицілься й утримуй %s кнопку миші, щоб вистрілити.",
+ "You held too long. Release as soon as the flick ends.": "Кнопку затиснуто надовго. Відпусти її одразу після змаху."
 }

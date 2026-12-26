@@ -44,16 +44,62 @@ func _init(s: Stroke, pause_speed_frac: float = -1.0) -> void:
 	_analyze()
 
 
+## A diagonal flick may be followed by a continuous small tremor, or by
+## one late correction just before release. There need not be a still
+## sample between them. Anchor the hold to the last brisk arrival inside
+## a compact tip, before looking for commas. Never move the stroke itself.
+func _flick_tip() -> int:
+	var last := stroke.size()-1
+	if last < 3 or twitch_frac<=0.0:
+		return last
+	var points := stroke.points
+	var times := stroke.times
+	var low := points[last]
+	var high := low
+	var limit := h*twitch_frac*2.5
+	var first := last
+	while first>0:
+		var sample := points[first-1]
+		low = low.min(sample)
+		high = high.max(sample)
+		if (high-low).length()>limit:
+			break
+		first -= 1
+	if first==last or first==0 or stroke.duration()-times[first]<0.075:
+		return last
+	# Approach from outside the box, not a long slow drift or a new
+	# line. At high polling rates the final flick can span several samples.
+	var tip := first
+	while tip<last:
+		var travel := points[tip].distance_to(points[tip+1])
+		if travel < h*0.45*maxf(0.001,times[tip+1]-times[tip]):
+			break
+		tip += 1
+	if tip==last or stroke.duration()-times[tip]<0.075:
+		return last
+	var i := first-1
+	while i>0 and points[i].distance_to(points[tip])<h*0.032:
+		i -= 1
+	var approach := points[tip]-points[i]
+	if approach.length()<h*0.028 or minf(absf(approach.x),absf(approach.y))<approach.length()*0.20:
+		return last
+	if approach.length()<h*0.35*(times[tip]-times[i]):
+		return last
+	return tip
+
+
 func _analyze() -> void:
 	var n_raw := stroke.size()
 	if n_raw == 0:
 		return
 	h = stroke.screen_height()
+	n_raw = _flick_tip()+1
+	var end_gap := maxf(0.0,stroke.duration()-stroke.times[n_raw-1])
 	var pts := stroke.points
 	var ts := stroke.times
 	var o := pts[0]
-	for q in pts:
-		max_excursion = maxf(max_excursion, q.distance_to(o))
+	for k in n_raw:
+		max_excursion = maxf(max_excursion, pts[k].distance_to(o))
 	max_excursion /= h
 	var t0 := ts[0]
 	var t1 := ts[n_raw - 1]
@@ -126,7 +172,7 @@ func _analyze() -> void:
 	if not any_moving:
 		first_k = 0
 		last_k = -1
-		final_hold = (t[n - 1] - t[0]) + stroke.end_hold()
+		final_hold = (t[n - 1] - t[0]) + end_gap
 		return
 	for r: Array in runs:
 		var a3: int = r[0]
@@ -139,7 +185,7 @@ func _analyze() -> void:
 			final_hold = (t[n - 1] - t[a3]) + float(WIN) * dt
 		else:
 			stops.append({"k0": a3, "k1": b3, "dur": float(b3 - a3 + 2 * WIN) * dt})
-	final_hold += stroke.end_hold()
+	final_hold += end_gap
 
 
 ## Moving runs that stay inside a box of casting.twitch_max_frac x the height (together with the still sample next to

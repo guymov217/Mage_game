@@ -925,5 +925,19 @@
  "Two Air Bolts • %.1f s": "Dwie Włócznie Powietrza • %.1f s",
  "Or fire an Arcane Bolt at the letter from the white mark.": "Albo z białego znaku traf literę Włócznią Magii tajemnej.",
  "Draw a triangle, a straight line and a small loop. The short cord pushes back for 1 s. Fire melts it.": "Narysuj trójkąt, prostą i małą pętlę. Skrócona lina odpycha przez 1 s. Ogień ją topi.",
- "Fire a Bolt when the hands frame the bell.": "Rzuć Włócznią, gdy przy dzwonie pojawią się dłonie."
+ "Fire a Bolt when the hands frame the bell.": "Rzuć Włócznią, gdy przy dzwonie pojawią się dłonie.",
+ "Talk to %s": "Porozmawiaj z %s",
+ "Track story": "Śledź fabułę",
+ "Hide guide": "Ukryj wskazówki",
+ "Ready": "Gotowe",
+ "Fired": "Rzucono",
+ "Backfire": "Odrzut zaklęcia",
+ "Weak cast": "Słabe zaklęcie",
+ "Cancelled": "Anulowano",
+ "No cast": "Nie rzucono",
+ "release now": "puść od razu",
+ "hold still for %.2f s": "zatrzymaj ruch na %.2f s",
+ "Draw a wave. Flick up and left.": "Narysuj falę. Szybko pociągnij w lewo i w górę.",
+ "Aim and hold the %s mouse button to fire.": "Wyceluj i przytrzymaj %s przycisk myszy, aby wystrzelić.",
+ "You held too long. Release as soon as the flick ends.": "Przycisk był wciśnięty za długo. Puść go tuż po zakończeniu ruchu."
 }

@@ -224,5 +224,10 @@ func paint(game, player: Vector3, eye: Vector3, sight: Vector3) -> void:
 			var k := smoothstep(0.0,game.CROSS,game.since)
 			p = tile.lerp(p,k)+U*sin(k*PI)
 		_moth(p,0.29 if game.finale<=0.0 else 0.47,_face(p,eye),t+i,colour,calm)
-	_letters(position_hint,eye,sight,message,progress)
+	# The garden is optional. A player entering the main courtyard
+	# should only get the invitation on approaching the moth itself.
+	if game.running or (player-start).slide(U).length_squared()<=4.0*4.0:
+		_letters(position_hint,eye,sight,message,progress)
+	elif caption != null:
+		caption.visible = false
 	flights.visible_instance_count = mini(written,MOVING)

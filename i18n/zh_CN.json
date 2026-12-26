@@ -925,5 +925,19 @@
  "Two Air Bolts • %.1f s": "两支狂风魔箭 • %.1f 秒",
  "Or fire an Arcane Bolt at the letter from the white mark.": "也可站在白色标记上，用奥术魔箭击中字母。",
  "Draw a triangle, a straight line and a small loop. The short cord pushes back for 1 s. Fire melts it.": "画三角形，接一条直线，末端画个小圈。冰索收紧后会推开靠近的目标，持续1秒。火可将其融化。",
- "Fire a Bolt when the hands frame the bell.": "钟的两侧出现手掌时，发射魔箭。"
+ "Fire a Bolt when the hands frame the bell.": "钟的两侧出现手掌时，发射魔箭。",
+ "Talk to %s": "与%s交谈",
+ "Track story": "追踪主线",
+ "Hide guide": "隐藏引导",
+ "Ready": "就绪",
+ "Fired": "已施放",
+ "Backfire": "反噬",
+ "Weak cast": "法术减弱",
+ "Cancelled": "已取消",
+ "No cast": "施放失败",
+ "release now": "立即松开",
+ "hold still for %.2f s": "停住 %.2f 秒",
+ "Draw a wave. Flick up and left.": "画一道波浪，再快速向左上方划一笔。",
+ "Aim and hold the %s mouse button to fire.": "瞄准后按住鼠标%s键发射。",
+ "You held too long. Release as soon as the flick ends.": "按得太久了。划完最后一笔就立刻松开。"
 }

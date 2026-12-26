@@ -2,10 +2,11 @@ class_name OrdanHud
 extends CanvasLayer
 ## The player's HUD (docs/DESIGN.md "ממשק", "מאנה, ריכוז וסיכון"; docs/style/hud_hub.md part A). No health bar, ever ("אין
 ## פס חיים": the body shows the wounds); only what the player cannot read from the world. Not Wrecksmith's Hud.
-## v1 (the academy, the trials, the practice yard: phase 2): two slim bars in the bottom-left corner, NO TEXT:
+## v1 (the academy, the trials, the practice yard: phase 2): two slim bars in the bottom-left corner:
 ##   mana   the longer, thicker bar: a saturated arcane blue (hud.mana_hex) that glows; what a cast took stays pale for
 ##          hud.ghost_s, then drains away; while it refills its leading edge is lit
 ##   focus  the thinner bar under it, candle gold (hud.focus_hex); below focus.low_tremor_below it trembles
+## Both modes report the local wand's charge and actual release briefly above the self cluster (CastReadout).
 ## v2 (a duel: bind_duel; hud_hub.md B11 step 1): NO FOCUS BAR (the line's tremor and the breath say focus). One ink family
 ## (hud.ink over the dark rim hud.rim), no plates, no frames; every element fades in over hud.fade_in_s, holds while its
 ## value changes and fades out over hud.fade_out_s from hud.linger_s after its last change (A2); nothing in the centre box
@@ -30,6 +31,7 @@ extends CanvasLayer
 ## It reads only: the Caster (pool, preview), DuelWard.state(), DuelDodge.state(), DuelMatch (phase, clock, score), the
 ## player's Fighter.hit_taken and the round's verdict. It writes nothing.
 
+const Readout := preload("res://scripts/ordan/cast_readout.gd")
 const Vision := preload("res://scripts/ordan/vision.gd")
 const Teams := preload("res://scripts/duel/team_insignia.gd")
 
@@ -37,6 +39,7 @@ var _profile := "standard"
 var reduce_motion := false
 var pool: ManaPool
 var bars: Control
+var readout := Readout.new()
 var shown := {"mana": 0.0, "focus": 0.0}      # the value drawn (eased a little)
 var ghost := {"mana": 0.0, "focus": 0.0}      # the pale mark of what was just taken
 var ghost_t := {"mana": 0.0, "focus": 0.0}    # how long the ghost has waited
@@ -79,6 +82,9 @@ static func attach(parent: Node, p: ManaPool) -> OrdanHud:
 	h.bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.bars.draw.connect(h._draw_bars)
 	h.add_child(h.bars)
+	h.add_child(h.readout)
+	if parent is Courtyard:
+		h.readout.bind_caster((parent as Courtyard).casting, false)
 	parent.add_child(h)
 	if p != null:
 		for k: String in ["mana", "focus"]:
@@ -122,6 +128,8 @@ func bind_duel(m: DuelMatch, slot_ := 0) -> void:
 	duel = m
 	slot = slot_
 	caster = m.casters[slot_]
+	readout.bind_caster(caster, true)
+	readout.changed.connect(_retire_spell_caption)
 	if caster != null:
 		pool = caster.pool
 		caster.cast.connect(_on_cast)
@@ -160,6 +168,7 @@ func _on_respawned(seat: int) -> void:
 		ghost[key] = shown[key]
 		ghost_t[key] = 0.0
 	_prev.clear()
+	readout.clear()
 	_pending_caption.clear()
 	caption_until = t
 	crescent_t = -1e9
@@ -210,6 +219,7 @@ func _process(dt: float) -> void:
 ## One HUD step of `dt` seconds (the tests drive it by hand).
 func tick(dt: float) -> void:
 	t += dt
+	readout.tick(dt)
 	for k: String in ["mana", "focus"]:
 		var v := clampf(_value(k), 0.0, _max(k))
 		shown[k] = v
@@ -292,6 +302,9 @@ func _end_k() -> float:
 
 
 func _on_phase(p: String, round_i: int) -> void:
+	if p in ["bow", "over", "match_over"]:
+		readout.clear()
+		_retire_spell_caption()
 	match p:
 		"bow":
 			_start_t = t
@@ -444,7 +457,17 @@ func _end_guide(_ev: CastEvent, how: String) -> void:
 		dismiss_guide()
 
 
+## A previous name must not arrive over a new charge or a refused cast.
+## The guide, objectives, warnings and verdict have independent lifetimes.
+func _retire_spell_caption() -> void:
+	_pending_caption.clear()
+	if caption_kind == "spell":
+		caption_until = t
+		caption.visible = false
+
+
 func _on_cast(ev: CastEvent) -> void:
+	readout.released(ev)
 	var kind := SpellLabel.caption_kind(ev, _seen)
 	if t < caption_until and caption_kind in ["refused", "final_test", "verdict"] \
 			and is_instance_valid(duel) and duel.opts.get("school_lab", false):
@@ -475,16 +498,18 @@ static func duel_notice(ev: CastEvent, refused := false) -> Dictionary:
 		return {}
 	var s := ev.spec
 	var parts: Dictionary = Grammar.extras(s).get("name_parts", {})
-	var quality := ev.result.quality if ev.result != null else s.quality
+	# A head hit or Arcane stabilization can change the raw reading.
+	# Send the actual spell's quality so both seats describe the same result.
 	return {"school": s.subject, "payload": s.payload, "form": s.form, "size": s.size_class,
 		"inverse": s.polarity != RecognitionResult.Polarity.NORMAL, "third": parts.get("third", ""),
-		"quality": RecognitionResult.Quality.BACKFIRE if s.backfire else quality}
+		"quality": RecognitionResult.Quality.BACKFIRE if s.backfire else s.quality}
 
 
 func apply_notice(data: Variant) -> void:
 	if not v2 or not data is Dictionary or duel == null or duel.phase not in ["fight", "final_test"]:
 		return
 	if data.get("refused") is bool and data.refused:
+		readout.no_cast()
 		_refusal(data.get("ban", ""))
 		return
 	for key in ["school", "payload", "form", "third"]:
@@ -503,13 +528,15 @@ func apply_notice(data: Variant) -> void:
 		if not SpellNames.catalog().has(data.third):
 			return
 		parts.third = data.third
-	# Only SpellLabel.caption_kind and _on_cast see this label. No cast,
+	# Presentation only, including the local wand readout. No cast,
 	# mana charge or signal is executed on a replicated court.
 	var ev := CastEvent.new()
 	ev.spec = SpellSpec.new()
 	ev.spec.subject = data.school
 	ev.spec.payload = data.payload
 	ev.spec.form = data.form
+	ev.spec.quality = data.quality
+	ev.spec.polarity = RecognitionResult.Polarity.REVERSED if data.inverse else RecognitionResult.Polarity.NORMAL
 	ev.result = RecognitionResult.new()
 	ev.result.quality = data.quality
 	ev.name_local = SpellNames.render(parts, caster.language)
@@ -611,9 +638,11 @@ func _place_labels() -> void:
 # ------------------------------------------------------------------------------------------------ v2: what is seen
 
 ## The elements on the screen now (the calm budget, A2 rule 1): "crosshair" (package A's, always), "dial", "quill",
-## "ward", "dash", "crescent", "caption", "word", "foe", "prompt", "roster", "life".
+## "ward", "dash", "crescent", "caption", "word", "foe", "prompt", "roster", "life", "cast".
 func visible_elements() -> Array:
 	var out := ["crosshair"]
+	if readout.visible:
+		out.append("cast")
 	if not v2:
 		return out + ["mana", "focus"]
 	if is_instance_valid(duel) and duel.opts.get("coop", false):
@@ -639,7 +668,10 @@ func visible_elements() -> Array:
 ## The screen rectangles of the elements (tests, probes). v1: {"mana", "focus"}; v2: one per element in visible_elements.
 func rects() -> Dictionary:
 	if not v2:
-		return _rects_v1()
+		var world := _rects_v1()
+		if readout.visible:
+			world["cast"] = readout.get_rect()
+		return world
 	var k := _k()
 	var q := _quill_rect()
 	var r := Tuning.f("hud.ward_arc_r_px") * k
@@ -651,6 +683,8 @@ func rects() -> Dictionary:
 		"ward": Rect2(Vector2(q.position.x, q.position.y - Tuning.f("hud.cluster_gap_px") * k - 2.0 * r), Vector2(2.0 * r, 2.0 * r)),
 		"dash": Rect2(Vector2(q.end.x - 3.0 * dp, q.position.y - Tuning.f("hud.cluster_gap_px") * k - dp), Vector2(3.0 * dp, dp)),
 		"dial": Rect2(dc - Vector2(dw * 0.5, dr), Vector2(dw, 2.0 * dr))}
+	if readout.visible:
+		out["cast"] = readout.get_rect()
 	var cr := Tuning.f("hud.crescent_px") * k
 	if is_instance_valid(duel) and duel.opts.get("coop", false):
 		out.erase("dial")

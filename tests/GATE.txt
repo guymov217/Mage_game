@@ -448,3 +448,8 @@ test_tether_ice
 test_atlas_shot
 test_echo_answers
 test_coop_bell
+test_ending_hand
+test_tip_meter
+test_story_guide
+test_cast_readout
+test_ending_help

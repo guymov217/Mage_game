@@ -925,5 +925,19 @@
  "Two Air Bolts • %.1f s": "風の魔弾を2発 • %.1f秒",
  "Or fire an Arcane Bolt at the letter from the white mark.": "白い印から文字に秘術の魔弾を撃ってもよい。",
  "Draw a triangle, a straight line and a small loop. The short cord pushes back for 1 s. Fire melts it.": "三角形から直線を引き、先に小さな輪を描く。縮んだ氷の縄は1秒間押し返す。火で溶ける。",
- "Fire a Bolt when the hands frame the bell.": "鐘の両脇に手が現れたら魔弾を撃とう。"
+ "Fire a Bolt when the hands frame the bell.": "鐘の両脇に手が現れたら魔弾を撃とう。",
+ "Talk to %s": "%sに話しかける",
+ "Track story": "物語を追う",
+ "Hide guide": "ガイドを隠す",
+ "Ready": "発動準備完了",
+ "Fired": "発動",
+ "Backfire": "暴発",
+ "Weak cast": "威力低下",
+ "Cancelled": "キャンセル",
+ "No cast": "発動失敗",
+ "release now": "すぐ離す",
+ "hold still for %.2f s": "%.2f 秒静止",
+ "Draw a wave. Flick up and left.": "波線を描き、左上に素早く線を引こう。",
+ "Aim and hold the %s mouse button to fire.": "狙いを定め、マウスの%sボタンを長押しして発射しよう。",
+ "You held too long. Release as soon as the flick ends.": "押している時間が長すぎたよ。線を引き終えたらすぐに離そう。"
 }

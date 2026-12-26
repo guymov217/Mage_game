@@ -925,5 +925,19 @@
  "Two Air Bolts • %.1f s": "ศรเวทวายุ 2 ดอก • %.1f วิ",
  "Or fire an Arcane Bolt at the letter from the white mark.": "หรือยืนบนเครื่องหมายสีขาวแล้วยิงศรเวทลี้ลับใส่ตัวอักษร",
  "Draw a triangle, a straight line and a small loop. The short cord pushes back for 1 s. Fire melts it.": "วาดสามเหลี่ยม ลากเส้นตรง แล้ววาดห่วงเล็กที่ปลาย พอเชือกหดสั้นจะผลักกลับนาน 1 วินาที ไฟละลายเชือกได้",
- "Fire a Bolt when the hands frame the bell.": "ยิงศรเวทเมื่อมีมือปรากฏทั้งสองข้างของระฆัง"
+ "Fire a Bolt when the hands frame the bell.": "ยิงศรเวทเมื่อมีมือปรากฏทั้งสองข้างของระฆัง",
+ "Talk to %s": "คุยกับ %s",
+ "Track story": "ติดตามเนื้อเรื่อง",
+ "Hide guide": "ซ่อนตัวนำทาง",
+ "Ready": "พร้อม",
+ "Fired": "ร่ายแล้ว",
+ "Backfire": "เวทสะท้อนกลับ",
+ "Weak cast": "เวทอ่อนกำลัง",
+ "Cancelled": "ยกเลิกแล้ว",
+ "No cast": "ร่ายไม่สำเร็จ",
+ "release now": "ปล่อยทันที",
+ "hold still for %.2f s": "กดค้างนิ่ง ๆ %.2f วินาที",
+ "Draw a wave. Flick up and left.": "วาดคลื่น แล้วลากเส้นเฉียงขึ้นไปทางซ้ายอย่างรวดเร็ว",
+ "Aim and hold the %s mouse button to fire.": "เล็งแล้วกดปุ่มเมาส์%sค้างไว้เพื่อยิง",
+ "You held too long. Release as soon as the flick ends.": "กดค้างไว้นานเกินไป ปล่อยปุ่มทันทีที่ลากเส้นเสร็จ"
 }

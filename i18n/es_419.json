@@ -925,5 +925,19 @@
  "Two Air Bolts • %.1f s": "Dos Lanzas de Aire • %.1f s",
  "Or fire an Arcane Bolt at the letter from the white mark.": "O dispara una Lanza de Magia arcana a la letra desde la marca blanca.",
  "Draw a triangle, a straight line and a small loop. The short cord pushes back for 1 s. Fire melts it.": "Dibuja un triángulo, una recta y un lazo pequeño. Al acortarse, la cuerda repele 1 s. El fuego la derrite.",
- "Fire a Bolt when the hands frame the bell.": "Dispara una Lanza al ver las manos junto a la campana."
+ "Fire a Bolt when the hands frame the bell.": "Dispara una Lanza al ver las manos junto a la campana.",
+ "Talk to %s": "Habla con %s",
+ "Track story": "Seguir la historia",
+ "Hide guide": "Ocultar la guía",
+ "Ready": "Listo",
+ "Fired": "Lanzado",
+ "Backfire": "Efecto adverso",
+ "Weak cast": "Hechizo débil",
+ "Cancelled": "Cancelado",
+ "No cast": "Sin hechizo",
+ "release now": "suelta enseguida",
+ "hold still for %.2f s": "mantén el mouse quieto %.2f s",
+ "Draw a wave. Flick up and left.": "Dibuja una ola. Haz un trazo rápido hacia arriba y a la izquierda.",
+ "Aim and hold the %s mouse button to fire.": "Apunta y mantén presionado el botón %s del mouse para disparar.",
+ "You held too long. Release as soon as the flick ends.": "Mantuviste el botón presionado demasiado tiempo. Suelta al terminar el trazo."
 }

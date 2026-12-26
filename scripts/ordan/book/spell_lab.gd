@@ -8,6 +8,7 @@ signal duel_requested
 signal lesson_finished
 
 const Slate := preload("res://scripts/ordan/book/lab_slate.gd")
+const EndingHelp := preload("res://scripts/ordan/book/ending_help.gd")
 const START := Vector3(6.0, 0, -6.0)
 const TARGET := Vector3(6.0, 0, 6.0)
 const SCREEN := Vector3(8.25, 0, 0.0)
@@ -269,6 +270,8 @@ func _cast(ev: CastEvent, effects: Array) -> void:
 	var actual := [s.subject, s.payload] if lesson_step in [6, 7] else [s.subject, s.payload, s.form]
 	if LESSON[lesson_step] == actual and not ev.result.echo:
 		_advance()
+	elif lesson_step == 1 and actual == ["water", "", "beam"]:
+		_hint(Loc.t("You held too long. Release as soon as the flick ends."))
 	else:
 		_retry()
 
@@ -356,14 +359,14 @@ func instruction() -> String:
 	if ci.charged():
 		if lesson and lesson_step in [0, 3] and court.casting.charge.school == LESSON[lesson_step][0]:
 			return Loc.t("Click to fire. Try again and stop moving before you release.")
-		return Loc.t("Aim now. Click the %s mouse button to fire.") % hand
+		return EndingHelp.aim(court.casting.charge.form, hand)
 	if not lesson:
 		return Loc.t("Hold the %s mouse button to draw. Release, then aim a Bolt and click again.") % hand
 	match lesson_step:
 		0:
 			return Loc.t("Hold the %s mouse button. Draw an M from the lower left and release for a close Burst.") % hand
 		1:
-			return Loc.t("Draw a wave. Make a quick straight line up and left, then release.")
+			return Loc.t("Draw a wave. Flick up and left.") + "\n" + EndingHelp.comparison("\n")
 		2:
 			return Loc.t("Draw a square. Finish with a long horizontal line. Release, aim and click to place the Wall.")
 		3:

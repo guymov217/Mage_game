@@ -925,5 +925,19 @@
  "Two Air Bolts • %.1f s": "İki Hava Mızrağı • %.1f sn",
  "Or fire an Arcane Bolt at the letter from the white mark.": "Ya da beyaz işaretten harfe bir Gizem Mızrağı fırlat.",
  "Draw a triangle, a straight line and a small loop. The short cord pushes back for 1 s. Fire melts it.": "Bir üçgen, düz bir çizgi ve küçük bir ilmek çiz. Kısalan ip 1 sn boyunca geri iter. Ateş ipi eritir.",
- "Fire a Bolt when the hands frame the bell.": "Çanın iki yanında eller belirdiğinde Mızrak fırlat."
+ "Fire a Bolt when the hands frame the bell.": "Çanın iki yanında eller belirdiğinde Mızrak fırlat.",
+ "Talk to %s": "%s ile konuş",
+ "Track story": "Hikâyeyi takip et",
+ "Hide guide": "Rehberi gizle",
+ "Ready": "Hazır",
+ "Fired": "Büyü yapıldı",
+ "Backfire": "Geri tepti",
+ "Weak cast": "Zayıf büyü",
+ "Cancelled": "İptal edildi",
+ "No cast": "Büyü yapılamadı",
+ "release now": "hemen bırak",
+ "hold still for %.2f s": "%.2f sn hareketsiz tut",
+ "Draw a wave. Flick up and left.": "Bir dalga çiz. Sol üste doğru hızlıca bir çizgi çek.",
+ "Aim and hold the %s mouse button to fire.": "Nişan al ve ateş etmek için %s fare tuşunu basılı tut.",
+ "You held too long. Release as soon as the flick ends.": "Tuşu fazla uzun tuttun. Çizgiyi bitirir bitirmez bırak."
 }

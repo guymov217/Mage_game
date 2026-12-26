@@ -925,5 +925,19 @@
  "Two Air Bolts • %.1f s": "Deux Lances d’Air • %.1f s",
  "Or fire an Arcane Bolt at the letter from the white mark.": "Ou tire une Lance des Arcanes sur la lettre depuis la marque blanche.",
  "Draw a triangle, a straight line and a small loop. The short cord pushes back for 1 s. Fire melts it.": "Trace un triangle, une droite et une petite boucle. La corde raccourcie repousse pendant 1 s. Le feu la fait fondre.",
- "Fire a Bolt when the hands frame the bell.": "Tire une Lance quand les mains encadrent la cloche."
+ "Fire a Bolt when the hands frame the bell.": "Tire une Lance quand les mains encadrent la cloche.",
+ "Talk to %s": "Parler à %s",
+ "Track story": "Suivre l’histoire",
+ "Hide guide": "Masquer le guide",
+ "Ready": "Prêt",
+ "Fired": "Lancé",
+ "Backfire": "Retour de flamme",
+ "Weak cast": "Sort affaibli",
+ "Cancelled": "Annulé",
+ "No cast": "Aucun sort",
+ "release now": "relâche aussitôt",
+ "hold still for %.2f s": "reste immobile %.2f s",
+ "Draw a wave. Flick up and left.": "Trace une vague. Tire un trait rapide vers le haut à gauche.",
+ "Aim and hold the %s mouse button to fire.": "Vise et maintiens le bouton %s de la souris enfoncé pour tirer.",
+ "You held too long. Release as soon as the flick ends.": "Tu as maintenu le bouton trop longtemps. Relâche dès la fin du trait."
 }

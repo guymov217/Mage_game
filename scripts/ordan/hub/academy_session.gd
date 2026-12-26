@@ -35,6 +35,7 @@ const Exam = preload("res://scripts/ordan/hub/exam_board.gd")
 const ChapterDuel := preload("res://scripts/ordan/hub/chapter_duel.gd")
 const Vision = preload("res://scripts/ordan/vision.gd")
 var class_guide: Control
+var guide_hidden := false
 
 
 ## `boot_`: "hub" (straight into the academy: --hub), "boot" (the boot flow: no arguments), "title" (the title even on
@@ -131,6 +132,12 @@ func _wire_hub(hub: AcademyHub) -> void:
 	hub.maker_requested.connect(_on_mirror)
 	scene = hub
 	in_hub = true
+	if boot != "demo":
+		class_guide = preload("res://scripts/ordan/hub/class_guide.gd").new()
+		class_guide.set("session",self)
+		# World guidance belongs below HubUI's prompts, book and travel art.
+		class_guide.process_mode = Node.PROCESS_MODE_ALWAYS
+		hub.add_child(class_guide)
 	move_child(input, -1)
 	move_child(ui, -1)
 
@@ -462,7 +469,8 @@ func _process(_dt: float) -> void:
 		_card_forced = false
 		ui.show_card("", "")
 	# The prompt: one verb beside what you can use (none under an open card).
-	if focus == null and boot in ["boot", "first_run"] and not Save.get_value("first_lesson_done", false):
+	if focus == null and boot in ["boot", "first_run"] and not Save.get_value("first_lesson_done", false) \
+			and (not is_instance_valid(class_guide) or class_guide.get("intro")):
 		ui.show_prompt("First lesson", "L")
 	elif focus == null or (card_for == focus):
 		ui.show_prompt("")
@@ -928,6 +936,9 @@ func open_class(station := -1, tower: HubSpot = null) -> void:
 		ui.add_child(overlay)
 	else:
 		overlay = preload("res://scripts/ordan/hub/study_group.gd").new()
+		overlay.set("story_key","A" if ui.pad else "F5")
+		overlay.set("story_offer",is_instance_valid(class_guide) and class_guide.get("target") == -1 \
+			and class_guide.get("story_station") == station)
 		ui.add_child(overlay)
 		overlay.call("setup", station)
 		var life := scene.get_node_or_null("evening_classes")
@@ -947,8 +958,7 @@ func _on_seal(station: int) -> void:
 	if is_instance_valid(class_guide):
 		var target: int = class_guide.get("target")
 		if target >= 0 and target%4 == station%4:
-			class_guide.queue_free()
-			class_guide = null
+			class_guide.call("follow",-1)
 
 
 func _leave_class(action: String, target: int) -> void:
@@ -966,11 +976,11 @@ func _leave_class(action: String, target: int) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	match action:
 		"track":
-			if not is_instance_valid(class_guide):
-				class_guide = preload("res://scripts/ordan/hub/class_guide.gd").new()
-				class_guide.set("session",self)
-				ui.add_child(class_guide)
-			class_guide.call("follow",target)
+			if is_instance_valid(class_guide):
+				guide_hidden = false
+				class_guide.call("follow",target)
+		"hide_guide":
+			guide_hidden = true
 		"tower_lab", "tower_rival":
 			if not practice.is_empty():
 				_enter_academy_duel("training",practice)

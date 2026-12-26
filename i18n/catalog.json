@@ -2925,5 +2925,47 @@
  ],
  "Fire a Bolt when the hands frame the bell.": [
   "scripts/duel/coop_view.gd"
+ ],
+ "Talk to %s": [
+  "scripts/ordan/hub/class_guide.gd"
+ ],
+ "Track story": [
+  "scripts/ordan/hub/academy_journal.gd"
+ ],
+ "Hide guide": [
+  "scripts/ordan/hub/academy_journal.gd"
+ ],
+ "Ready": [
+  "scripts/ordan/cast_readout.gd"
+ ],
+ "Fired": [
+  "scripts/ordan/cast_readout.gd"
+ ],
+ "Backfire": [
+  "scripts/ordan/cast_readout.gd"
+ ],
+ "Weak cast": [
+  "scripts/ordan/cast_readout.gd"
+ ],
+ "Cancelled": [
+  "scripts/ordan/cast_readout.gd"
+ ],
+ "No cast": [
+  "scripts/ordan/cast_readout.gd"
+ ],
+ "release now": [
+  "scripts/ordan/book/ending_help.gd"
+ ],
+ "hold still for %.2f s": [
+  "scripts/ordan/book/ending_help.gd"
+ ],
+ "Draw a wave. Flick up and left.": [
+  "scripts/ordan/book/spell_lab.gd"
+ ],
+ "Aim and hold the %s mouse button to fire.": [
+  "scripts/ordan/book/ending_help.gd"
+ ],
+ "You held too long. Release as soon as the flick ends.": [
+  "scripts/ordan/book/spell_lab.gd"
  ]
 }

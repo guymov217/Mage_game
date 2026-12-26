@@ -24,6 +24,8 @@ var pen: Variant = null          # Vector2 while a stroke is drawn (the cursor),
 var pen_fit := 1.0               # uniform display scale, never fed back to the recognizer
 var _pen_origin := Vector2.ZERO
 var _path: Stroke                # local hand only. Guests have a predicted Line2D instead.
+const EndingHelp := preload("res://scripts/ordan/book/ending_help.gd")
+var tip_fraction := -1.0         # 0..1 only for a recognized Bolt ending
 var dim := false                 # a stroke is being drawn: the crosshair steps back, the pen leads
 var form := ""                   # the charged form's reticle ("" the crosshair): bolt | beam | wall | rune | summon
 var fuse := -1.0                 # the charged spell's fuse left, 1..0 (< 0: none)
@@ -55,6 +57,7 @@ static func fit_pen(offset: Vector2, half: Vector2) -> float:
 
 func begin_pen(viewport_size: Vector2, path: Stroke = null) -> void:
 	_pen_origin = viewport_size * 0.5
+	tip_fraction = -1.0
 	pen_fit = 1.0
 	_path = path
 	pen = _pen_origin
@@ -69,6 +72,7 @@ func move_pen(raw: Vector2) -> void:
 
 func end_pen() -> void:
 	pen = null
+	tip_fraction = -1.0
 	pen_fit = 1.0
 	_path = null
 	dim = false
@@ -128,6 +132,39 @@ func _draw() -> void:
 			draw_circle(p, maxf(2.5,3.4*k), Color.WHITE)
 		else:
 			draw_circle(p, 2.4 * k, PEN)
+		if tip_fraction >= 0.0:
+			_draw_tip(p,vs,clampf(k,0.78,1.7))
+
+
+## Keep the form meter beside the fitted pen even on very large drawings.
+## The bright underline changes sides so colour is not the only cue.
+func _draw_tip(p: Vector2, vs: Vector2, k: float) -> void:
+	var font := OrdanFonts.name_font(Loc.code())
+	var px := roundi(18*k)
+	var bolt := Loc.t("Bolt")
+	var ray := EndingHelp.form_name("beam")
+	var left := ceilf(font.get_string_size(bolt,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x)
+	var right := ceilf(font.get_string_size(ray,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x)
+	var w := minf(left+right+85*k,vs.x-12)
+	var pos := Vector2(clampf(p.x-w*0.5,6.0,vs.x-w-6),p.y+20*k)
+	if pos.y+40*k>vs.y:
+		pos.y = p.y-55*k
+	var active := tip_fraction>=1.0
+	var dimmed := Color("bdc3c9")
+	var mint := Color("90ffe0")
+	draw_rect(Rect2(pos,Vector2(w,34*k)),Color("101628ed"))
+	var y := 17*k
+	var x0 := 10*k
+	var x1 := w-right-10*k
+	draw_string(font,pos+Vector2(x0,22*k),bolt,HORIZONTAL_ALIGNMENT_LEFT,-1,px,dimmed if active else PEN)
+	draw_string(font,pos+Vector2(x1,22*k),ray,HORIZONTAL_ALIGNMENT_LEFT,-1,px,mint if active else dimmed)
+	var a := pos+Vector2(x0+left+9*k,y)
+	var b := pos+Vector2(x1-9*k,y)
+	draw_line(a,b,Color("525768"),3*k,true)
+	draw_line(a,a.lerp(b,tip_fraction),mint if active else PEN,3*k,true)
+	draw_circle(a.lerp(b,tip_fraction),3.4*k,mint if active else PEN)
+	var edge := pos+Vector2(x1 if active else x0,29*k)
+	draw_line(edge,edge+Vector2.RIGHT*(right if active else left),mint if active else PEN,2*k,true)
 
 
 func _draw_reticle(r: String, c: Vector2, k: float, a: float) -> void:

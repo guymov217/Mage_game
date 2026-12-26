@@ -925,5 +925,19 @@
  "Two Air Bolts • %.1f s": "바람 마력탄 두 발 • %.1f초",
  "Or fire an Arcane Bolt at the letter from the white mark.": "흰 표식에서 글자에 비전 마력탄을 쏴도 됩니다.",
  "Draw a triangle, a straight line and a small loop. The short cord pushes back for 1 s. Fire melts it.": "삼각형을 그리고 직선을 뻗어 끝에 작은 고리를 그리세요. 줄이 짧아지면 1초 동안 밀어냅니다. 불로 녹일 수 있습니다.",
- "Fire a Bolt when the hands frame the bell.": "종 양옆에 손이 나타나면 마력탄을 쏘세요."
+ "Fire a Bolt when the hands frame the bell.": "종 양옆에 손이 나타나면 마력탄을 쏘세요.",
+ "Talk to %s": "%s에게 말 걸기",
+ "Track story": "스토리 추적",
+ "Hide guide": "안내 숨기기",
+ "Ready": "준비 완료",
+ "Fired": "시전",
+ "Backfire": "주문 역류",
+ "Weak cast": "약한 주문",
+ "Cancelled": "취소됨",
+ "No cast": "시전 실패",
+ "release now": "즉시 놓기",
+ "hold still for %.2f s": "%.2f초간 멈추기",
+ "Draw a wave. Flick up and left.": "물결을 그리고 왼쪽 위로 빠르게 선을 그으세요.",
+ "Aim and hold the %s mouse button to fire.": "조준한 뒤 마우스 %s 버튼을 길게 눌러 발사하세요.",
+ "You held too long. Release as soon as the flick ends.": "버튼을 너무 오래 눌렀어요. 선을 긋자마자 놓으세요."
 }
