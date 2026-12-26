@@ -58,8 +58,11 @@ func attack(me: Dictionary, foe: Dictionary, symbols: Array, plain: Dictionary) 
 	var rules := bot.brain.rules
 	var rank := bot.brain.rank
 	bot._note("pair", {"pair": pick.pair, "why": pick.why})
-	return {"symbols": glyphs, "ending": pick.form, "size": rules.sizes[1], "noise": rank.noise, "charge_s": 0.0,
+	var plan := {"symbols": glyphs, "ending": pick.form, "size": rules.sizes[1], "noise": rank.noise, "charge_s": 0.0,
 		"speed": float(rules.speed) * float(rank.speed_k), "delay": 0.0, "feint": false, "echo": false, "high": false, "arm": bool(pick.get("arm", false))}
+	if pick.form == "bolt" and bool(pick.get("instant", false)):
+		plan["instant_subject"] = ids[0]
+	return plan
 
 
 ## Every pair whose moment this is: {pair, form, why, arm}. The rows of data/pairs.json say when; the first that holds counts.

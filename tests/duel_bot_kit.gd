@@ -17,6 +17,33 @@ static func own_space(parent: Node) -> SubViewport:
 	return home
 
 
+## Diagnostic only. A unique projectile may wash a sleeve without
+## dealing a blow. Count once per paid cast that reaches the rival,
+## even if the cast launches several pieces. Never add it to hits/dmg.
+static func watch_projectiles(m: DuelMatch) -> Array:
+	var contacts := [{}, {}]
+	var seen := {}
+	m.court.solid.contacted.connect(func(p: SolidPieces.Piece, info: Dictionary) -> void:
+		if p.ward_hit or not info.get("first", false) or not info.get("body", false) or info.get("curtain", false):
+			return
+		if seen.has(p.cast) or not p.has_meta(&"unique_pair"):
+			return
+		var cast: Variant = p.get_meta(&"unique_pair")
+		if not is_instance_valid(cast) or not cast is PairCast or cast.retired or cast.cast_id != p.cast:
+			return
+		if cast.ev.get_meta(&"unique_pair", -1) != p.cast or not is_instance_valid(p.caster) or cast.source != p.caster:
+			return
+		var f := info.get("fighter") as Fighter
+		var slot := p.caster.slot
+		if not is_instance_valid(f) or slot not in [0, 1] or f.slot != 1 - slot or cast.blocked.has(f.get_instance_id()):
+			return
+		var id: String = cast.spec.subject + "+" + cast.spec.payload
+		var row: Dictionary = contacts[slot]
+		row[id] = int(row.get(id, 0)) + 1
+		seen[p.cast] = true)
+	return contacts
+
+
 ## With reverse, A plays slot 1. Keep match and seat seeds unchanged and
 ## leave every result indexed by the actual slot (including winner_slot). `book`: symbols for both seats in place of the seven.
 static func play(parent: Node, a: int, b: int, sd: int, seconds: float, beginner := false, reverse := false, book := []) -> Dictionary:
@@ -33,6 +60,7 @@ static func play(parent: Node, a: int, b: int, sd: int, seconds: float, beginner
 		w.f.hit_taken.connect(func(_f: Fighter, _res: Dictionary) -> void: hits[slot] += 1)
 	# What the unique pairs did: how many each seat released, and the voxels their blows took off the other.
 	var pairs := [{}, {}]
+	var contacts := watch_projectiles(m)
 	m.court.hits.landed.connect(func(ev: HitEvent, f: Fighter, _p: VoxelPart, res: Dictionary) -> void:
 		if ev.has_meta(&"pair") and f.slot in [0, 1] and ev.caster_id in [0, 1] and ev.caster_id != f.slot:
 			var row: Dictionary = pairs[ev.caster_id]
@@ -55,6 +83,7 @@ static func play(parent: Node, a: int, b: int, sd: int, seconds: float, beginner
 	result["hits"] = hits
 	result["history"] = [left.history, right.history]
 	result["pairs"] = pairs
+	result["pair_contacts"] = contacts
 	result["mana"] = [left.caster.pool.mana, right.caster.pool.mana]
 	result["wards"] = [DuelWard.of(left.wizard).hp, DuelWard.of(right.wizard).hp]
 	print("duel %d / %d seed %d t %.2f winner %d (%s) hits %s mana %s Wards %s lost %s" %

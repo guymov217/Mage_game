@@ -533,3 +533,4 @@ test_pairs_ground_stake
 test_pairs_fulgurite
 test_pairs_charged
 test_pairs_tempest
+test_pair_bolt_aim

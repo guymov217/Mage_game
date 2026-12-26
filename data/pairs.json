@@ -1491,6 +1491,7 @@
           "no_ward",
           "still"
         ],
+        "instant": true,
         "why": "catch the hem while both feet are planted"
       },
       {
@@ -1558,6 +1559,7 @@
           "on_floor",
           "runs"
         ],
+        "instant": true,
         "why": "turn a runner's next step into a cut"
       },
       {
