@@ -36,6 +36,9 @@ extends RefCounted
 ##   F_DIP     the deepest dip between two heights (screen up), in units of the larger side: over every point, the
 ##             smaller of how far the line rose above it before and rises above it after (an M's valley between its
 ##             two peaks, even a shallow one; a horseshoe's dome has none)
+##   F_PARALLEL cosine between the first and last legs of a three-leg line (1 for two parallel bars)
+##   F_RETURN  how strongly the middle leg points back against BOTH outside legs (positive for two bars and an X,
+##             negative for a third claw running the same way as the other two)
 ##
 ## contradictions(f, labels) -> {label: 0..1}: how strongly the line's structure contradicts that symbol. The rules (all
 ## thresholds data/tuning.json "structure.*", impl; a ramp [a, b] is 0 at a and 1 at b):
@@ -43,6 +46,8 @@ extends RefCounted
 ##              (|F_TURN|, structure.spiral_turn_deg)
 ##   eye        no outer turn stands out: no pointed lens (F_PEAK_MID, structure.eye_peak)
 ##   hourglass  the line never crosses itself (its two diagonals must)
+##   X, two_bars the line closes (the other side of structure.closed_open) or does not double back in the middle
+##              (structure.bars_return). Gravity's diagonals must cross, Space's bars run parallel (structure.bars_parallel).
 ##   Z          the line crosses itself and ends near its start (F_CLOSE, structure.z_closed)
 ##   omega      no turn at both ends: no feet, neither sharp (F_FEET, structure.omega_feet_deg) nor rounded (F_SPLAY,
 ##              structure.omega_splay_deg); it takes both to contradict it
@@ -67,7 +72,7 @@ extends RefCounted
 ## opts.penalty), so it re-ranks only symbols whose clouds are already close, and lowers the confidence of a reading
 ## whose line is not that symbol's line (a plain circle read as a square has no corners).
 
-enum { F_CLOSE, F_CROSS, F_TURN, F_ABS, F_FEET, F_LOOPGAP, F_OUTER, F_PEAK, F_FOOT, F_PEAK_MID, F_SECOND, F_SPLAY, F_SPLAY_MAX, F_DIP, F_COUNT }
+enum { F_CLOSE, F_CROSS, F_TURN, F_ABS, F_FEET, F_LOOPGAP, F_OUTER, F_PEAK, F_FOOT, F_PEAK_MID, F_SECOND, F_SPLAY, F_SPLAY_MAX, F_DIP, F_PARALLEL, F_RETURN, F_COUNT }
 
 ## Shape-reading constants (how the features are measured, not gameplay numbers):
 const END_FRAC := 0.3      ## F_FEET: the end corners are looked for in this share of the line at each end
@@ -77,6 +82,8 @@ const CLOSED_FRAC := 0.2   ## a line whose F_CLOSE is below this is closed: its 
 const MID_SKIP := 4        ## F_PEAK_MID leaves out this many points at each end (where a flick joins a glyph)
 const SPLAY_END := 3       ## F_SPLAY: the end chord spans this many points (~10% of the line)
 const SPLAY_LEG := 5       ## F_SPLAY: the leg chord before it spans this many points
+const BAR_END := 0.225     ## inside each outer leg, before a rounded turn
+const BAR_MID := 0.39      ## inside the middle leg, after the turn
 
 static var _t: Dictionary = {}
 
@@ -118,6 +125,15 @@ static func features(p: PackedVector2Array) -> PackedFloat32Array:
 	ctr /= float(n)
 	var diag := maxf((mx - mn).length(), 1e-9)
 	f[F_CLOSE] = p[n - 1].distance_to(p[0]) / diag
+	# Chords over the interior of each leg skip pen landing, lift and rounded corners.
+	# Relative directions survive tilt, mirroring and either traversal order.
+	var edge := roundi((n - 1) * BAR_END)
+	var mid := roundi((n - 1) * BAR_MID)
+	var first := p[1].direction_to(p[edge])
+	var last := p[n - 1 - edge].direction_to(p[n - 2])
+	var bridge := p[mid].direction_to(p[n - 1 - mid])
+	f[F_PARALLEL] = first.dot(last)
+	f[F_RETURN] = -maxf(first.dot(bridge), last.dot(bridge))
 	# turning between consecutive segments
 	var turn := PackedFloat32Array()
 	turn.resize(n)
@@ -327,6 +343,12 @@ static func contradictions(f: PackedFloat32Array, labels: Array) -> Dictionary:
 				p = _ramp("eye_peak", f[F_PEAK_MID])
 			"hourglass":
 				p = 1.0 if f[F_CROSS] < 1.0 else 0.0
+			"X", "two_bars":
+				p = maxf(1.0 - p_closed, _ramp("bars_return", f[F_RETURN]))
+				if label == "X":
+					p = maxf(p, 1.0 - f[F_CROSS])
+				else:
+					p = maxf(p, _ramp("bars_parallel", f[F_PARALLEL]))
 			"Z":
 				p = _ramp("z_closed", f[F_CLOSE]) if f[F_CROSS] >= 1.0 else 0.0
 			"omega":

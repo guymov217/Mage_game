@@ -1827,5 +1827,7 @@
     },
     "doc": "docs/tech/pairs_plan.md 1F. Blades then Ice. The incision freezes for min_s to max_s by Ice share. One joint lock. A second active impact after show_s may shatter it at medium_J on a limb or large_J on the head. Fire or expiry gives back only the original flow. A low ring sweeps at knee_m.",
     "impl": true
-  }
+  },
+  "structure.bars_return": {"value": [0.12, -0.15], "impl": true, "doc": "איך מזהים סמל: החלטה טכנית (ramp: weaker cosine of the reversed middle chord against each outer chord. X and two_bars double back, claws run forward.)"},
+  "structure.bars_parallel": {"value": [0.80, 0.45], "impl": true, "doc": "איך מזהים סמל: החלטה טכנית (ramp: cosine between the two outer chords of two_bars. Tilted parallel bars agree, an M's outer legs diverge.)"}
 }
