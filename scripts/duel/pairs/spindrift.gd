@@ -133,8 +133,14 @@ func work(dt: float) -> void:
 
 func _drum(f: Fighter, way: Vector3, k: float, dt: float, _g: Dictionary) -> void:
 	var id := f.get_instance_id()
-	_wet[id] = float(_wet.get(id, 0.0)) + dt * k
-	_soak(f, dt * 1.6 * k)
+	# ClothLayer keeps the strongest splash at each point. Count spray time
+	# here, darkening the robe in stages instead of resending a drop per tick.
+	var before := float(_wet.get(id, 0.0))
+	var wet := before + dt * k
+	_wet[id] = wet
+	var half := float(cfg.sweep_at_s) * 0.5
+	if before == 0.0 or floori(wet / half) > floori(before / half):
+		_soak(f, 2.0 if wet >= half * 2.0 else (1.0 if wet >= half else 0.5))
 	if not _took.has(id):
 		_took[id] = true
 		_hit(f, way, float(cfg.hit_k))

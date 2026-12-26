@@ -110,7 +110,21 @@ func _meets(p: SolidPieces.Piece, hit: Dictionary, k: float) -> void:
 		note("ward")
 	elif f != null and home.can_hit(f):
 		note("struck", f)
-	_hang((hit.at as Vector3) + (hit.get("normal", UP) as Vector3) * 0.3, float(cfg.star_m), k, float(cfg.hang_s) * 0.35)
+	var at := (hit.at as Vector3) + (hit.get("normal", UP) as Vector3) * 0.3
+	# The swept rock can graze the side of cover before it reaches shoulder
+	# level. The fuse still whistles for its full time on OUR side of the wall.
+	if f == null and not p.ward_hit and not hit.get("floor", false):
+		for other: Fighter in others():
+			var skin := skin_at(other, at)
+			if skin.distance_to(at) < float(cfg.near_m) and not sees(at, skin):
+				_air_burst(at, k, other)
+				return
+	_hang(at, float(cfg.star_m), k, float(cfg.hang_s) * 0.35)
+
+
+func _air_burst(at: Vector3, k: float, f: Fighter) -> void:
+	_hang(at, float(cfg.star_m), k, float(cfg.hang_s))
+	note("air_burst", f)
 
 
 func _hang(at: Vector3, r: float, k: float, wait: float) -> void:
@@ -135,8 +149,7 @@ func work(dt: float) -> void:
 			var ahead := d.dot(p.vel.normalized())
 			if d.length() < float(cfg.near_m) and ahead < float(cfg.level_m):
 				p.state = SolidPieces.GONE
-				_hang(p.pos + UP * 0.25, float(cfg.star_m), float(p.get_meta(&"k", 1.0)), float(cfg.hang_s))
-				note("air_burst", f)
+				_air_burst(p.pos + UP * 0.25, float(p.get_meta(&"k", 1.0)), f)
 				break
 	_flying = _flying.filter(func(p): return p.in_flight())
 	var f := sprung()

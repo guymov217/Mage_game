@@ -8,6 +8,7 @@ const DUST := [Color("b9a78f"), Color("9d8b75"), Color("d2c3ad")]
 var charges: Array = []              # {at, t, wait, r, k, on: Fighter, off: Vector3, kind}
 var clouds: Array = []               # {at, r, t, n}
 var _tick := 0.0
+var _outward := {}                   # one brief outward gust per body, even in a chain
 
 
 func release_look() -> Dictionary:
@@ -30,7 +31,7 @@ func glows() -> Array:
 
 # ------------------------------------------------------------------------------------------------ forms
 
-func _set(at: Vector3, r: float, k: float, wait: float, on: Fighter = null) -> Dictionary:
+func _place_charge(at: Vector3, r: float, k: float, wait: float, on: Fighter = null) -> Dictionary:
 	var c := {"at": at, "t": 0.0, "wait": wait, "r": r, "k": k, "on": on, "off": Vector3.ZERO, "n": charges.size() + clouds.size()}
 	if on != null:
 		c.off = at - on.torso.global_position
@@ -45,7 +46,7 @@ func bolt() -> void:
 
 func burst() -> void:
 	var at := source.torso.global_position + flat_aim() * float(cfg.burst_m)
-	_set(at, spec.radius_m * float(cfg.burst_r_k), 1.0, float(cfg.draw_s) * 0.6)
+	_place_charge(at, spec.radius_m * float(cfg.burst_r_k), 1.0, float(cfg.draw_s) * 0.6)
 	cue("fire_in", at)
 
 
@@ -58,7 +59,7 @@ func beam() -> void:
 func wall() -> void:
 	lasting = true
 	for foot: Vector3 in row(int(cfg.wall_n), spec.radius_m * float(cfg.wall_k)):
-		_set(foot + UP * float(cfg.hang_m), float(cfg.wall_r_m), 0.75, INF)
+		_place_charge(foot + UP * float(cfg.hang_m), float(cfg.wall_r_m), 0.75, INF)
 	cue("coal_out", spot_ahead())
 
 
@@ -69,7 +70,7 @@ func nova() -> void:
 		var d := flat_aim().rotated(UP, TAU * i / n)
 		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(c, c + d * spec.radius_m * 0.6, MASK))
 		var at: Vector3 = hit.position - d * 0.2 if not hit.is_empty() else c + d * spec.radius_m * 0.6
-		_set(at - UP * 0.4, spec.radius_m * float(cfg.nova_r_k), 0.9, float(cfg.draw_s) * 0.8)
+		_place_charge(at - UP * 0.4, spec.radius_m * float(cfg.nova_r_k), 0.9, float(cfg.draw_s) * 0.8)
 	cue("fire_in", c)
 
 
@@ -85,7 +86,7 @@ func raise() -> void:
 	var spot := spot_ahead()
 	if spot.is_finite():
 		lasting = true
-		var c := _set(spot + UP * 1.0, float(cfg.great_r_m), 1.0, float(cfg.great_s))
+		var c := _place_charge(spot + UP * 1.0, float(cfg.great_r_m), 1.0, float(cfg.great_s))
 		c["great"] = true
 		cue("fire_in", spot)
 
@@ -94,7 +95,7 @@ func imbue() -> void:
 	set_coat(func(_h: HitEvent, part: VoxelPart) -> void:
 		coat = 0.0
 		note("burst_coat")
-		_set(part.global_position, float(cfg.wall_r_m) * 1.1, 0.9, 0.1))
+		_place_charge(part.global_position, float(cfg.wall_r_m) * 1.1, 0.9, 0.1))
 	cue("coal_out", source.torso.global_position)
 
 
@@ -111,7 +112,7 @@ func _sits(p: SolidPieces.Piece, hit: Dictionary) -> void:
 		if f != null:
 			blocked[f.get_instance_id()] = true
 		f = null
-	_set(at, by_size("blast_m"), 1.0, float(cfg.draw_s), f)
+	_place_charge(at, by_size("blast_m"), 1.0, float(cfg.draw_s), f)
 	note("sits", at)
 	cue("fire_in", at)
 
@@ -121,16 +122,17 @@ func _where(c: Dictionary) -> Vector3:
 
 
 func work(dt: float) -> void:
+	_ride_out(dt)
 	var jet := stream(dt)
 	_tick -= dt
 	if not jet.is_empty() and _tick <= 0.0:
 		_tick = float(cfg.beam_every_s)
-		_set((jet.to as Vector3) - (jet.dir as Vector3) * 0.15, float(cfg.beam_r_m), float(cfg.beam_k), 0.12)
+		_place_charge((jet.to as Vector3) - (jet.dir as Vector3) * 0.15, float(cfg.beam_r_m), float(cfg.beam_k), 0.12)
 	var f := sprung()
 	if f != null:
 		var at: Vector3 = trap.at
 		trap = {}
-		_set(at + UP * 0.15, by_size("blast_m"), 1.0, 0.12)
+		_place_charge(at + UP * 0.15, by_size("blast_m"), 1.0, 0.12)
 		cue("fire_in", at)
 	for c: Dictionary in charges.duplicate():
 		c.t = float(c.t) + dt
@@ -170,7 +172,11 @@ func _draw_in(c: Dictionary, at: Vector3, dt: float) -> void:
 		var skin := skin_at(f, at)
 		var d := (at - skin).slide(UP)
 		if d.length() < float(c.r) * (1.4 if great else 1.15) and d.length() > 0.55 and not f.in_air() and not DuelDodge.passing(f) and sees(at, skin):
-			carry(f, d.normalized() * float(cfg.in_mps), float(cfg.in_mps2) * (1.0 if not great else 0.55), dt)
+			# Ease out of the pull before detonation. Carrying the full inward
+			# speed into the blast cancels its outward kick, especially on a Bolt.
+			var remaining := maxf(0.0, float(c.wait) - float(c.t))
+			var speed := float(cfg.in_mps) * clampf(remaining / float(cfg.draw_s), 0.0, 1.0)
+			carry(f, d.normalized() * speed, float(cfg.in_mps2) * (1.0 if not great else 0.55), dt)
 			note("drawn", f)
 
 
@@ -218,13 +224,31 @@ func _throw(f: Fighter, part: VoxelPart, at: Vector3, k: float) -> void:
 	pay_off(f, out + UP * float(cfg.lift_k), float(cfg.recoil_mps) * sqrt(k), {"kind": "flame", "climb_s": 0.05, "burn_s": 0.6, "linger_s": 3.0, "top": 0.7}, "air")
 	if f is Creature:
 		f.stagger = maxf(f.stagger, float(cfg.daze_s) * home.room.dazes(f))
-	elif k > 0.5:
+	elif k > 0.5 and f.state == "stand" and not Knockback.guarded(f):
 		var up := float(cfg.hop_mps) * sqrt(k)
+		if not _outward.has(f):
+			_outward[f] = {"dir": out, "speed": minf(float(cfg.recoil_mps) * sqrt(k), float(home.room.limits().dv_mps)), "end": age + up / 9.8}
 		f.jump_t = maxf(f.jump_t, 2.0 * up / 9.8)
 		for p: VoxelPart in f.parts:
 			if is_instance_valid(p) and not p.severed and not p.missing and not p.freeze and p.linear_velocity.y < up:
 				p.apply_central_impulse(UP * p.mass * (up - maxf(0.0, p.linear_velocity.y)))
 		note("thrown", f)
+
+
+## The hot front carries him only on the way up. Make up the missing
+## outward speed after his planted feet and the draw have taken their share.
+func _ride_out(dt: float) -> void:
+	for f in _outward.keys():
+		var g: Dictionary = _outward[f]
+		if retired or age >= float(g.end) or not is_instance_valid(f) or not home.can_hit(f) \
+				or f.state != "stand" or DuelDodge.passing(f) or Knockback.guarded(f) \
+				or not thing_ahead(f, g.dir, 0.45).is_empty():
+			_outward.erase(f)
+			continue
+		var v: Vector3 = f.torso.linear_velocity.slide(UP)
+		var need := float(g.speed) - v.dot(g.dir)
+		if need > 0.0:
+			carry(f, (v + (g.dir as Vector3) * need).limit_length(float(home.room.limits().dv_mps)), float(cfg.in_mps2), dt)
 
 
 func _loose(at: Vector3, r: float) -> void:
