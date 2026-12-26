@@ -3,8 +3,8 @@ extends "res://tests/duel_a_kit.gd"
 ## form even if no more mouse messages arrive while the hand is holding.
 
 
-func _flick() -> void:
-	var st := stroke("M","bolt",0.23,0.0,12,{"speed":1.2})
+func _flick(ending := "bolt") -> void:
+	var st := stroke("M",ending,0.23,0.0,12,{"speed":1.2})
 	_button(MOUSE_BUTTON_LEFT,true)
 	var i := 1
 	var fr := 0
@@ -32,6 +32,25 @@ func test_tip_changes_without_moving_or_spending_and_release_agrees() -> void:
 	await button_ev(MOUSE_BUTTON_LEFT,false)
 	t.check(c.casting.charge!=null and c.casting.charge.form=="beam","the charged form is the displayed Ray")
 	t.eq(meter.tip_fraction,-1.0,"clear on release")
+	done(c)
+	await frames(2)
+
+
+func test_guide_matches_the_pause_between_real_glyphs() -> void:
+	var c := court(true,true)
+	await frames(30)
+	var ci := c.caster
+	await _flick("burst")
+	await frames(22)
+	var meter := ci.cam.overlay
+	t.check(meter.pause_fraction>0.0 and meter.pause_fraction<1.0,"the new glyph is not ready yet")
+	await frames(40)
+	t.eq(meter.pause_fraction,1.0,"the live ring matches the illustrated pause")
+	t.eq(meter.tip_fraction,-1.0,"no Ray promised for a simple glyph")
+	t.check(ci.drawing and c.casting.part==1,"the game actually started another part")
+	ci.cancel()
+	await button_ev(MOUSE_BUTTON_LEFT,false)
+	t.eq(meter.pause_fraction,-1.0,"cancel clears the check mark")
 	done(c)
 	await frames(2)
 

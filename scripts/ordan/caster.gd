@@ -422,7 +422,12 @@ func _tip_tick(s: Stroke, now: float, last_t: float) -> void:
 		snapshot.released_at = maxf(now,snapshot.times[-1])
 		_preview(snapshot)
 		_tip_sample = s.size()
+	reticle.pause_fraction = -1.0
 	if _tip_since<0.0:
+		# Mirror the lesson's ring at the actual pen. This is a comma
+		# between glyphs, not a request to let go and aim.
+		if part_schools[0]!="" and now-last_t>=Tuning.f("casting.live_read_s"):
+			reticle.pause_fraction = clampf((now-last_t)/Tuning.f("casting.comma_pause_s"),0.0,1.0)
 		reticle.tip_fraction = -1.0
 		return
 	reticle.tip_fraction = 1.0 if _tip_ready else clampf((now-_tip_since)/limit,0.0,0.999)

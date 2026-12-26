@@ -7,6 +7,7 @@ const Contact := preload("res://scripts/duel/school_contact.gd")
 const Ground := preload("res://scripts/duel/school_floor.gd")
 const GlassBoots := preload("res://scripts/duel/glass_boots.gd")
 const Kiln := preload("res://scripts/duel/alchemy_floor.gd")
+const Reverse := preload("res://scripts/duel/reverse_alchemy.gd")
 const Spring := preload("res://scripts/duel/spring_pair.gd")
 const Machine := preload("res://scripts/duel/wind_machine.gd")
 const Resonance := preload("res://scripts/duel/school_resonance.gd")
@@ -53,6 +54,7 @@ var resonance: Resonance
 var storm: Storm
 var machine: Machine
 var kiln: Kiln
+var reverse_alchemy: Reverse
 
 
 static func double_path(id:String) -> String:
@@ -125,6 +127,8 @@ func launch(ev: CastEvent) -> bool:
 	# Its floor sweep is ordinary. Its picture never enters BotEyes.
 	if ev.slot != 0 and (not is_instance_valid(mirage_lesson) or not mirage_lesson.accept(ev)):
 		return true
+	if ev.has_meta(&"reverse_alchemy"):
+		return true
 	if ev.has_meta(&"fold_cast") or ev.has_meta(&"pressure_cast") or ev.has_meta(&"spring_paving") or ev.has_meta(&"trawl_cast") or ev.has_meta(&"palm_cast") or ev.has_meta(&"storm_cast"):
 		return true
 	var plan := recipe(s, cfg)
@@ -180,6 +184,14 @@ func launch(ev: CastEvent) -> bool:
 		var reserve := float(plan.momentum) * (1.0 - float(cfg.share)) if s.subject == "lightning" else 0.0
 		shared["storm"] = {"cast":serial, "reserve":reserve, "budget":plan.momentum}
 		plan.momentum -= reserve
+	# Ice and Earth keep their own physical bodies. Glaze reserves the
+	# payload fraction BEFORE the sweep, even if it never finds cover.
+	var etch: bool = Reverse.matches(ev) and Wire.paid(duel, ev) and not duel.opts.get("coop", false)
+	if etch:
+		ev.set_meta(&"reverse_alchemy", serial)
+		var reserve := float(plan.momentum) * (1.0 - float(cfg.share)) if s.subject == "ice" else 0.0
+		shared["etch"] = {"cast":serial, "reserve":reserve, "power":clampf(s.power, 0.0, 1.0)}
+		plan.momentum -= reserve
 	var coating := Kiln.accepts(ev) and Wire.paid(duel, ev)
 	var spring := Spring.matches(ev) and Wire.paid(duel, ev)
 	if spring:
@@ -204,6 +216,10 @@ func launch(ev: CastEvent) -> bool:
 			p.wet = 0.0
 			p.charge = 0.0
 			p.set_meta(&"school_trial", true)
+			if etch:
+				shared.etch["id"] = p.get_instance_id()
+			elif reverse_alchemy != null and shared.rinse and Kiln.single(ev) and Wire.paid(duel, ev):
+				shared["clean_id"] = p.get_instance_id()
 			if shared.has("storm"):
 				shared.storm["id"] = p.get_instance_id()
 			if s.subject == "lightning" and s.copies == 1 and Marks._plain(s) and ev.result != null \
@@ -282,6 +298,19 @@ func _impact(p: SolidPieces.Piece, hit: Dictionary, shared: Dictionary) -> void:
 		var second: String = names[1] if names.size()>1 else (names[0] if shared.double else "")
 		Art.Impact.play(duel.court,at,names[0],second)
 		VisionContact.play(duel.court,hit.at,hit.normal,names[0],second)
+	# Neither reversed pair also gets the ordinary two-beat response.
+	if shared.has("etch"):
+		if shared.etch.get("id", 0) == p.get_instance_id() and p.cast == shared.etch.cast:
+			if reverse_alchemy == null:
+				reverse_alchemy = Reverse.new()
+				add_child(reverse_alchemy)
+			reverse_alchemy.land(p, hit, shared.etch)
+			for id: String in names:
+				reacted.emit(id, at, shared.effects[id])
+		return
+	if shared.get("clean_id", 0) == p.get_instance_id() and reverse_alchemy.rinse(p, hit):
+		reacted.emit("alchemy", at, shared.effects.alchemy)
+		return
 	# Trawl consumes its one response at the swept contact. A direct
 	# hit keeps the original blow and cannot also arm a floor effect.
 	if shared.has("trawl_id"):

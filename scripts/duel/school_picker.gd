@@ -389,6 +389,10 @@ static func bolt_hint(choices: Array) -> String:
 			return Loc.t("Shoot across a path. The first crossing trips the wire.")
 		"crescent+Z":
 			return Loc.t("Hit the floor in the same steam cloud as your foe to slow them.")
+		"triangle+S":
+			return Loc.t("Hit thin cover to knock back a foe hiding behind it.")
+		"square+S":
+			return Loc.t("Hit a foe on stone to pin a boot. Jump to break free.")
 		"S+triangle":
 			return Loc.t("Coat the floor with glass. You can slip on it too.")
 		"S+square":
@@ -416,10 +420,10 @@ func _aim_guide(ev: CastEvent) -> void:
 		and not ev.result.echo and not Grammar.extras(s).get("echo", false)
 	if tip.is_empty() or not (control or Trial.Tides.matches(ev) or Trial.GateBeast.matches(ev) \
 			or Trial.Resonance.matches(ev) or Trial.Wire.eligible(_match, ev) or Trial.Kiln.accepts(ev) \
-			or Trial.Machine.matches(ev) or Trial.Spring.matches(ev) or Trial.Trawl.matches(ev) \
+			or Trial.Reverse.matches(ev) or Trial.Machine.matches(ev) or Trial.Spring.matches(ev) or Trial.Trawl.matches(ev) \
 			or Trial.Palm.matches(ev) or Trial.Storm.matches(ev) or Trial.Pressure.matches(ev)):
 		return
-	var order := "1  %s    2  %s" % [Loc.t(s.subject.capitalize()), Loc.t(s.payload.capitalize())]
+	var order := "%s   ›   %s" % [Loc.t(s.subject.capitalize()), Loc.t(s.payload.capitalize())]
 	hud.guide_bolt(ev, order, tip)
 
 
@@ -456,13 +460,13 @@ func _draw_page() -> void:
 	var hint := Loc.t("Start at the red dot")
 	if _choices == ["wave"]:
 		# This is also the default card. Label the regular Bolt separately.
-		hint = Loc.t("For a Water Mark, draw a wave, pause 0.2 s, then go down-right and up-right.")
+		hint = Loc.t("For a Water Mark, draw a wave, pause briefly, then go down-right and up-right.")
 		how = Loc.t("Bolt") + "    " + how
 	elif _choices == ["M"]:
-		hint = Loc.t("For a Fire Mark, draw M, pause 0.2 s, then go down-right and up-right.")
+		hint = Loc.t("For a Fire Mark, draw M, pause briefly, then go down-right and up-right.")
 		how = Loc.t("Release the %s mouse button. Aim and click. Hit the mark with a Bolt.") % hand
 	if _choices.size() == 2:
-		hint = Loc.t("Keep holding. Pause for more than %.1f s, then draw the second glyph from the same point.") % Tuning.f("casting.comma_pause_s")
+		hint = Loc.t("Keep holding. When the ring fills, draw the next glyph from the same point.")
 	if _lesson:
 		hint = Loc.t("Bot") + "   ·   " + Loc.t("Illusion") + "   ?       /       " + Loc.t("Light") + "   +"
 	var ending := Loc.t("Bolt")
@@ -597,9 +601,11 @@ func _draw_slot(button: Button, index: int) -> void:
 		button.draw_circle(joint, 18, EDGE, false, 3, true)
 		if fill > 0.0:
 			button.draw_arc(joint, 18, -PI / 2, TAU * fill - PI / 2, 42, MINT, 3, true)
-		for x in [-4, 4]:
-			button.draw_line(joint + Vector2(x, -6), joint + Vector2(x, 6), GOLD, 3)
-		_text(button, "%.1f s" % pause, Vector2(108, 86), 76, 18, MINT)
+		if fill >= 1.0:
+			button.draw_polyline([joint + Vector2(-8,0), joint + Vector2(-3,5), joint + Vector2(8,-6)], MINT, 3, true)
+		else:
+			for x in [-4, 4]:
+				button.draw_line(joint + Vector2(x, -6), joint + Vector2(x, 6), GOLD, 3)
 	_text(button, Loc.t(GlyphBank.school_of(symbol).capitalize()), Vector2(182, 85), 260, 34, PAPER)
 
 

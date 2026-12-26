@@ -453,3 +453,9 @@ test_tip_meter
 test_story_guide
 test_cast_readout
 test_ending_help
+test_mixed_floor
+test_mixed_floor_live
+test_mixed_wake
+test_mixed_wake_ground
+test_reverse_alchemy
+test_mixed_reply

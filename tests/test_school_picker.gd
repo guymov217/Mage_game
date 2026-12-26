@@ -21,7 +21,7 @@ class GuidePen extends StrokeSynth:
 
 func test_order_changes_the_advice_and_uses_the_active_language() -> void:
 	var examples := [["Y","Y"],["three_arcs","three_arcs"],["horseshoe","spiral"],["spiral","horseshoe"],["two_bars","claws"],["claws","two_bars"],["wave","X"],["X","wave"],["three_arcs","hourglass"],["hourglass","three_arcs"],["Z","crescent"],["crescent","Z"],["S","triangle"],["S","square"]]
-	examples.append_array([["S","omega"],["omega","S"]])
+	examples.append_array([["S","omega"],["omega","S"],["triangle","S"],["square","S"]])
 	var old := Loc.code()
 	var total := 0
 	for lang: Array in Loc.LANGS:
@@ -43,9 +43,9 @@ func test_order_changes_the_advice_and_uses_the_active_language() -> void:
 			t.check(width <= 888, str(lang[0]) + " advice fits before clipping")
 			total += 1
 	Loc.apply(old)
-	for other in [[], ["wave"], ["triangle", "S"], ["square", "S"], ["M", "wave"], ["Z", "Z"]]:
+	for other in [[], ["wave"], ["triangle", "Z"], ["square", "hourglass"], ["M", "wave"], ["Z", "Z"]]:
 		t.eq(Picker.bolt_hint(other), "", "no advice for a different recipe")
-	t.eq(total, 256, "sixteen recipe hints in all languages")
+	t.eq(total, examples.size()*Loc.LANGS.size(), "all recipe hints in all languages")
 
 
 func test_spring_swap_and_light_lesson_restore_each_others_controls() -> void:

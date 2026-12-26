@@ -25,6 +25,7 @@ var pen_fit := 1.0               # uniform display scale, never fed back to the 
 var _pen_origin := Vector2.ZERO
 var _path: Stroke                # local hand only. Guests have a predicted Line2D instead.
 const EndingHelp := preload("res://scripts/ordan/book/ending_help.gd")
+var pause_fraction := -1.0        # ready to append another symbol
 var tip_fraction := -1.0         # 0..1 only for a recognized Bolt ending
 var dim := false                 # a stroke is being drawn: the crosshair steps back, the pen leads
 var form := ""                   # the charged form's reticle ("" the crosshair): bolt | beam | wall | rune | summon
@@ -57,6 +58,7 @@ static func fit_pen(offset: Vector2, half: Vector2) -> float:
 
 func begin_pen(viewport_size: Vector2, path: Stroke = null) -> void:
 	_pen_origin = viewport_size * 0.5
+	pause_fraction = -1.0
 	tip_fraction = -1.0
 	pen_fit = 1.0
 	_path = path
@@ -72,6 +74,7 @@ func move_pen(raw: Vector2) -> void:
 
 func end_pen() -> void:
 	pen = null
+	pause_fraction = -1.0
 	tip_fraction = -1.0
 	pen_fit = 1.0
 	_path = null
@@ -132,6 +135,16 @@ func _draw() -> void:
 			draw_circle(p, maxf(2.5,3.4*k), Color.WHITE)
 		else:
 			draw_circle(p, 2.4 * k, PEN)
+		var progress := tip_fraction if tip_fraction>=0.0 else pause_fraction
+		if progress>=0.0:
+			var radius := maxf(11,14*k)
+			var mint := Color("90ffe0")
+			draw_arc(p,radius,0,TAU,40,Color("101628db"),5*k,true)
+			if progress>0.0:
+				draw_arc(p,radius,-PI/2,TAU*progress-PI/2,40,mint if progress>=1.0 else PEN,3*k,true)
+			if progress>=1.0:
+				draw_circle(p,0.82*radius,Color("101628ec"))
+				draw_polyline([p+Vector2(-0.51,0.0)*radius,p+Vector2(-0.13,0.4)*radius,p+Vector2(0.54,-0.33)*radius],mint,2.6*k,true)
 		if tip_fraction >= 0.0:
 			_draw_tip(p,vs,clampf(k,0.78,1.7))
 

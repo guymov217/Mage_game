@@ -1184,7 +1184,7 @@
  "Hold the %s mouse button. Draw, flick up and right, then release. Aim and click.": [
   "scripts/duel/school_picker.gd"
  ],
- "Keep holding. Pause for more than %.1f s, then draw the second glyph from the same point.": [
+ "Keep holding. When the ring fills, draw the next glyph from the same point.": [
   "scripts/duel/school_picker.gd"
  ],
  "Hold the %s mouse button. Draw a square clockwise, flick up and release.": [
@@ -1583,7 +1583,7 @@
  "Aim at the lens and hold the %s mouse button.": [
   "scripts/creatures/trial_view.gd"
  ],
- "Draw, flick up and left, hold for 0.5 s, then release.": [
+ "Draw, then flick up and left. Hold still at the tip until the ring fills, then release.": [
   "scripts/creatures/trial_view.gd"
  ],
  "Draw Fire. Pause until the ring fills. Keep holding and draw Water, flick up and left, then release.": [
@@ -2068,7 +2068,7 @@
  "Dry the ink at your feet with a Fire Nova.": [
   "scripts/creatures/trial_view.gd"
  ],
- "For a Fire Mark, draw M, pause 0.2 s, then go down-right and up-right.": [
+ "For a Fire Mark, draw M, pause briefly, then go down-right and up-right.": [
   "scripts/ordan/book/lab_slate.gd"
  ],
  "Release the %s mouse button. Aim and click. Hit the mark with a Bolt.": [
@@ -2616,16 +2616,16 @@
  "2D map": [
   "scripts/duel/league/gallery_board.gd"
  ],
- "Draw Z. Pause at the bottom right for 0.1 s. Flick up-right and release.": [
+ "Draw Z. Pause briefly at the bottom right. Flick up and right and release immediately.": [
   "scripts/creatures/trial_view.gd"
  ],
- "Draw Z. Pause for 0.1 s. Flick up-right, hold for 0.5 s and release.": [
+ "Draw Z. Pause briefly, then flick up and right. Hold still until the ring fills, then release.": [
   "scripts/creatures/trial_view.gd"
  ],
  "Dodge the copies. Next time use Bolts from three different schools.": [
   "scripts/creatures/trial_view.gd"
  ],
- "Draw M and pause 0.2 s. Still holding, go halfway up, curl right and pull below M. Release.": [
+ "Draw M and pause briefly. Still holding, go halfway up, curl right and pull below M. Release.": [
   "scripts/creatures/trial_view.gd"
  ],
  "Click to fire. Try again with a smaller hook after M.": [
@@ -2658,7 +2658,7 @@
  "The crane turns wide. Aim a Fire Bolt at its wing.": [
   "scripts/creatures/trial_view.gd"
  ],
- "For a Water Mark, draw a wave, pause 0.2 s, then go down-right and up-right.": [
+ "For a Water Mark, draw a wave, pause briefly, then go down-right and up-right.": [
   "scripts/ordan/book/lab_slate.gd"
  ],
  "Hit the wet mark with one Bolt. Fire clears it.": [
@@ -2774,10 +2774,10 @@
  "Aim an Earth Bolt at a glowing arm or boot.": [
   "scripts/creatures/trial_view.gd"
  ],
- "Draw a clockwise spiral, pause 0.2 s, then go down-right and up-right.": [
+ "Draw a clockwise spiral, pause briefly, then go down-right and up-right.": [
   "scripts/ordan/book/lab_slate.gd"
  ],
- "Draw C, pause 0.2 s, then go down-right and up-right.": [
+ "Draw C, pause briefly, then go down-right and up-right.": [
   "scripts/ordan/book/lab_slate.gd"
  ],
  "Hit the mark with one basic Bolt.": [
@@ -2846,7 +2846,7 @@
  "A Time Bolt on the last pool slows one rise.": [
   "scripts/creatures/trial_view.gd"
  ],
- "Draw a triangle, pause 0.2 s, then go down-right and up-right.": [
+ "Draw a triangle, pause briefly, then go down-right and up-right.": [
   "scripts/ordan/book/lab_slate.gd"
  ],
  "With mana to spare, a Water Bolt stiffens one limb for 1 s. Earth shatters the ice. Fire clears the mark.": [
@@ -2956,7 +2956,7 @@
  "release now": [
   "scripts/ordan/book/ending_help.gd"
  ],
- "hold still for %.2f s": [
+ "hold until it lights up": [
   "scripts/ordan/book/ending_help.gd"
  ],
  "Draw a wave. Flick up and left.": [
@@ -2967,5 +2967,11 @@
  ],
  "You held too long. Release as soon as the flick ends.": [
   "scripts/ordan/book/spell_lab.gd"
+ ],
+ "Hit thin cover to knock back a foe hiding behind it.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Hit a foe on stone to pin a boot. Jump to break free.": [
+  "scripts/duel/school_picker.gd"
  ]
 }

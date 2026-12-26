@@ -221,16 +221,16 @@ static func controls(plan: Dictionary, swapped: bool, charge_mode: bool, charged
 		return ""
 	if charge_mode and single_shock(plan):
 		if plan.get("beam",false):
-			return Loc.t("Draw Z. Pause for 0.1 s. Flick up-right, hold for 0.5 s and release.")
-		return Loc.t("Draw Z. Pause at the bottom right for 0.1 s. Flick up-right and release.")
+			return Loc.t("Draw Z. Pause briefly, then flick up and right. Hold still until the ring fills, then release.")
+		return Loc.t("Draw Z. Pause briefly at the bottom right. Flick up and right and release immediately.")
 	if plan.get("beam",false):
-		return Loc.t("Draw, flick up and left, hold for 0.5 s, then release.")
+		return Loc.t("Draw, then flick up and left. Hold still at the tip until the ring fills, then release.")
 	if plan.get("combo",false):
 		if plan.has("payload") and (plan.school != "fire" or plan.payload != "water"):
 			return Loc.t("Draw %s. Hold until the ring fills. Draw %s, flick up and left, then release.") % [Loc.t(String(plan.school).capitalize()),Loc.t(String(plan.payload).capitalize())]
 		return Loc.t("Draw Fire. Pause until the ring fills. Keep holding and draw Water, flick up and left, then release.")
 	if plan.get("imbue",false):
-		return Loc.t("Draw M and pause 0.2 s. Still holding, go halfway up, curl right and pull below M. Release.")
+		return Loc.t("Draw M and pause briefly. Still holding, go halfway up, curl right and pull below M. Release.")
 	if plan.get("raise",false):
 		return Loc.t("Draw a square, flick straight up and release. Aim at the gold seal.")
 	if plan.get("rune",false):
@@ -391,9 +391,15 @@ func _mantle_card(right: float) -> void:
 	_label(Loc.t("Fire")+" · "+Loc.t("Imbue"),top+Vector2(106,25),18,GOLD,144)
 	var pause := top+Vector2(142,58)
 	var waiting := phase>=M_END and phase<M_LIFT
-	for dx: float in [-4.0,4.0]:
-		_ui.draw_line(pause+Vector2(dx,-8),pause+Vector2(dx,8),WHITE if waiting else MINT,4.0)
-	_label("%.1f s"%M_PAUSE,top+Vector2(110,89),18,WHITE if waiting else MINT,64)
+	_ui.draw_arc(pause,16,0,TAU,32,Color(WHITE,0.27),2.5,true)
+	if phase>M_END:
+		var fill := clampf((phase-M_END)/M_PAUSE,0.0,1.0)
+		_ui.draw_arc(pause,16,-PI/2,-PI/2+TAU*fill,32,GOLD if waiting else MINT,2.5,true)
+	if phase>=M_LIFT:
+		_ui.draw_polyline([pause+Vector2(-8,0),pause+Vector2(-3,5),pause+Vector2(8,-6)],MINT,3,true)
+	else:
+		for dx: float in [-4.0,4.0]:
+			_ui.draw_line(pause+Vector2(dx,-7),pause+Vector2(dx,7),WHITE if waiting else MINT,3.0)
 	var detail := top+Vector2(207,70)
 	_hook_guide(detail,109.0,phase-M_LIFT)
 	_ui.draw_circle(_hook_point(detail,109.0,phase-M_LIFT),3.8,WHITE)

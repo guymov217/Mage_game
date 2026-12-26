@@ -15,7 +15,7 @@ func test_book_and_practice_explain_the_same_timing_in_each_language() -> void:
 		var ray := "Ray" if Loc.code() == "en" else Loc.t("Beam")
 		var rule := Guide.comparison()
 		var threshold := "%.2f" % Tuning.f("casting.beam_hold_s")
-		t.check(Loc.t("Bolt") in rule and ray in rule and threshold in rule, "both finishes in " + Loc.code())
+		t.check(Loc.t("Bolt") in rule and ray in rule and threshold not in rule and Loc.t("hold until it lights up") in rule, "both finishes in " + Loc.code())
 		t.check(rule in view._primer_cue({"subject": "water"}) and rule in Practice.glyph_hint(), "same lesson in " + Loc.code())
 		t.check(rule not in view._primer_cue({"subject": "earth"}), "leave Wall instructions alone")
 		t.check(view._formula({"subject": "water", "payload": "", "form": "beam"}).ends_with(ray), "match the live Ray label")

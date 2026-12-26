@@ -115,18 +115,18 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 
 static func card_hint(slot: int) -> String:
 	match slot:
-		0: return Loc.t("For a Fire Mark, draw M, pause 0.2 s, then go down-right and up-right.")
+		0: return Loc.t("For a Fire Mark, draw M, pause briefly, then go down-right and up-right.")
 		1: return Loc.t("For an Earth Tether, draw a clockwise square, a straight line and a small loop at its tip.")
 		2: return Loc.t("Draw a triangle, then a wide flat loop below it. Release to orbit ice shards.")
 		STRUT: return Loc.t("For a Strut, draw a counterclockwise square, a straight line and a small loop. It pushes the ends apart.")
-		WATER_MARK: return Loc.t("For a Water Mark, draw a wave, pause 0.2 s, then go down-right and up-right.")
+		WATER_MARK: return Loc.t("For a Water Mark, draw a wave, pause briefly, then go down-right and up-right.")
 		5: return Loc.t("Draw M and keep holding. You can pause to charge. Circle the whole M once and release.")
 		6: return Loc.t("Draw M and keep holding. You can pause to charge. Go up a little, hook back toward your wizard and release.")
-		AIR_MARK: return Loc.t("Draw a clockwise spiral, pause 0.2 s, then go down-right and up-right.")
-		TK_MARK: return Loc.t("Draw C, pause 0.2 s, then go down-right and up-right.")
+		AIR_MARK: return Loc.t("Draw a clockwise spiral, pause briefly, then go down-right and up-right.")
+		TK_MARK: return Loc.t("Draw C, pause briefly, then go down-right and up-right.")
 		EARTH_ORBIT: return Loc.t("Draw a clockwise square, then a wide flat loop below it.")
 		AIR_ORBIT: return Loc.t("Draw a clockwise spiral, then a wide flat loop below it.")
-		ICE_MARK: return Loc.t("Draw a triangle, pause 0.2 s, then go down-right and up-right.")
+		ICE_MARK: return Loc.t("Draw a triangle, pause briefly, then go down-right and up-right.")
 		AIR_TETHER: return Loc.t("Draw a clockwise spiral, a straight line and a small loop at its tip. The wind clears steam.")
 		ICE_TETHER: return Loc.t("Draw a triangle, a straight line and a small loop. The short cord pushes back for 1 s. Fire melts it.")
 	return ""
@@ -408,8 +408,6 @@ func _sequence(pos: Vector2, width: float, symbols: Array) -> void:
 		here = points[-1]
 	if pair:
 		_pause_ring(joint, pause, 13.0)
-		_line(pos + Vector2(6, 161), "%.1f s" % pause_s, 17, MINT if pause >= 1.0 else GOLD, true, 66)
-		draw_line(pos + Vector2(57, 155), joint + Vector2(-8, 16), Color(GOLD, 0.65), 1.5, true)
 	# Equal horizontal and vertical components put the stroke between
 	# the Wall and Raise sectors. A vertical arrow would teach Raise.
 	var end := pos + Vector2(width - 20, 121)

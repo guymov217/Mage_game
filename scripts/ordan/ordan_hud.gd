@@ -269,7 +269,10 @@ func _tick_v2(dt: float) -> void:
 	if caption_kind == "guide" and is_instance_valid(caster) and is_instance_valid(caster.input) and caster.input.drawing:
 		caption_until = t
 	if not _pending_caption.is_empty() and t >= float(_pending_caption.at):
-		_show_caption(String(_pending_caption.text), "spell", float((Tuning.arr("hud.caption_s"))[1]))
+		# A local receipt already names this spell. Leave the short
+		# caption lane free for instructions and urgent messages.
+		if not readout.visible or readout.title != String(_pending_caption.text):
+			_show_caption(String(_pending_caption.text), "spell", float((Tuning.arr("hud.caption_s"))[1]))
 		_pending_caption = {}
 	caption.visible = t < caption_until
 	word.visible = t < word_until

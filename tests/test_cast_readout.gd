@@ -70,6 +70,8 @@ func test_guest_sees_every_confirmed_cast_and_only_its_own() -> void:
 		hud.apply_notice(wire)
 		t.check(line.visible and line.stage == "fired" and line.form == "bolt", "confirmed Bolt %d" % i)
 		t.eq(line.title, SpellNames.of(ev.spec, "de"), "guest's localized name")
+		hud.tick(float(Tuning.arr("hud.caption_s")[0])+0.02)
+		t.check(not hud.caption.visible or hud.caption_text()!=line.title,"only one copy of the spell name")
 		line.tick(5.0)
 	t.check(hud._pending_caption.is_empty(), "teaching cap still respected")
 	# Composition can stabilize an Arcane backfire into a weak spell.

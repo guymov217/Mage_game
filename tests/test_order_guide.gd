@@ -26,7 +26,7 @@ func test_paid_bolt_uses_the_drawn_order_through_aim_and_release() -> void:
 			var line := hud.caption_text()
 			var first := Loc.t("Gravity" if reverse else "Water")
 			var last := Loc.t("Water" if reverse else "Gravity")
-			t.check(line.begins_with("1  " + first + "    2  " + last) and line.contains(tip),
+			t.check(line.begins_with(first + "   ›   " + last) and line.contains(tip),
 				"ordered, translated advice appears before the click")
 			t.check(hud.caption_kind == "guide" and hud.caption.visible and hud.reduce_motion, "static existing caption")
 			var screen := hud.bars.get_viewport_rect().size
@@ -113,7 +113,7 @@ func test_spring_caption_follows_the_charged_order_and_draw_button() -> void:
 			var ev := c.casting.charge.ev as CastEvent
 			var tip := Picker.bolt_hint(pair)
 			var line := hud.caption_text()
-			var order := "1  %s    2  %s" % [Loc.t(ev.spec.subject.capitalize()),Loc.t(ev.spec.payload.capitalize())]
+			var order := "%s   ›   %s" % [Loc.t(ev.spec.subject.capitalize()),Loc.t(ev.spec.payload.capitalize())]
 			t.eq(m.opts.school_symbols, ["S","omega"], "the picker never changed order")
 			t.check(ev.mana_before>ev.mana_after and ev.result.glyphs.size()==2 and tip.contains(Loc.t("Ground"))
 				and tip.contains(Loc.t("Push") if reverse else Loc.t("Levitation")),"paid ground instruction")
@@ -138,7 +138,7 @@ func test_spring_caption_follows_the_charged_order_and_draw_button() -> void:
 func test_all_advice_lines_fit_the_existing_caption_in_every_language() -> void:
 	var examples := [["Y","Y"],["three_arcs","three_arcs"],["horseshoe","spiral"],["spiral","horseshoe"],["two_bars","claws"],["claws","two_bars"],["wave","X"],["X","wave"],
 		["three_arcs","hourglass"],["hourglass","three_arcs"],["Z","crescent"],["crescent","Z"],
-		["S","triangle"],["S","square"],["S","omega"],["omega","S"]]
+		["S","triangle"],["S","square"],["triangle","S"],["square","S"],["S","omega"],["omega","S"]]
 	var old := Loc.code()
 	var total := 0
 	var flags := TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
@@ -148,7 +148,7 @@ func test_all_advice_lines_fit_the_existing_caption_in_every_language() -> void:
 		for pair: Array in examples:
 			var a := GlyphBank.school_of(pair[0])
 			var b := GlyphBank.school_of(pair[1])
-			var order := "1  %s    2  %s" % [Loc.t(a.capitalize()),Loc.t(b.capitalize())]
+			var order := "%s   ›   %s" % [Loc.t(a.capitalize()),Loc.t(b.capitalize())]
 			var name_local := SpellNames.render(Grammar.name_parts(a,b,"bolt",false),lang[0])
 			var tip := Picker.bolt_hint(pair)
 			for canvas in [Vector2(1600,900),Vector2(1280,720),Vector2(1200,900)]:
@@ -161,4 +161,4 @@ func test_all_advice_lines_fit_the_existing_caption_in_every_language() -> void:
 					and lines <= Tuning.i("hud.caption_max_lines"), str([lang[0],pair,canvas,lines,extent]))
 				total += 1
 	Loc.apply(old)
-	t.eq(total,768,"sixteen orders in sixteen locales at three canvas sizes")
+	t.eq(total,examples.size()*Loc.LANGS.size()*3,"each order in every locale at three canvas sizes")

@@ -6,6 +6,7 @@ extends Node3D
 const SAMPLES := 24
 const SPACING := 0.09
 const TAIL_S := 0.13
+const Wake := preload("res://scripts/duel/mixed_wake.gd")
 static var _forms := {}
 
 var _piece: SolidPieces.Piece
@@ -20,6 +21,9 @@ var _out := 0.0
 var _unit := 0.05
 var _step := 0
 var _speed := 0.0
+var _lead: Wake
+var _reply: Wake
+var _still := false
 
 
 static func missile(court: Node3D, body: SolidPieces.Piece, second: String) -> void:
@@ -59,6 +63,10 @@ func _begin(start: Vector3, velocity: Vector3, radius: float, first: String, sec
 		_secondary = _form(second)
 		_satellite = _secondary.make()
 		add_child(_satellite)
+		if first in Wake.EDGES and second in Wake.EDGES:
+			_lead = Wake.new(first, false)
+			_reply = Wake.new(second, true)
+			_still = Wake.reduced(self)
 	var stream := MultiMeshInstance3D.new()
 	stream.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	stream.material_override = VoxelShape.shared_material()
@@ -121,20 +129,63 @@ func follow(dt: float, at: Vector3, velocity: Vector3, flying: bool, dim := 1.0)
 		_satellite.set_fade(1.0, dim)
 	var fade := clear * (1.0 - _out / TAIL_S) * dim
 	if fade > 0.02:
-		_trail(_primary, false, fade)
-		if _secondary != null:
-			_trail(_secondary, true, fade)
+		if _lead != null:
+			_wing(_primary, _lead, false, fade, clear)
+			_wing(_secondary, _reply, true, fade, clear)
+		else:
+			_trail(_primary, false, fade)
+			if _secondary != null:
+				_trail(_secondary, true, fade)
 	_wake.visible_instance_count = _step
 
 
 func _pose(clear: float) -> void:
 	var gain := lerpf(0.24, 1.0, clear)
+	var t := 0.0 if _still else _age
 	_head.scale = Vector3.ONE * _unit * gain
-	_head.rotation = Vector3(0.13 * cos(_age * 7.0), 0.16 * sin(_age * 8.0), _primary.roll(_age))
+	_head.rotation = Vector3(0.13 * cos(t * 7.0), 0.16 * sin(t * 8.0), _primary.roll(t))
 	if _satellite != null:
 		_satellite.scale = _head.scale * 0.61
-		_satellite.position = _orbit(_age) * gain
-		_satellite.rotation = Vector3(0.0, -0.18, _secondary.roll(_age))
+		_satellite.position = _edge(_reply, true, 0.0) * gain if _reply != null else _orbit(t) * gain
+		_satellite.rotation = Vector3(0.0, -0.18, _secondary.roll(t))
+
+
+func _edge(mark: Wake, second: bool, u: float) -> Vector3:
+	var p := mark.sample(1.0 - u if second else u)
+	if not _still:
+		var phase := (_age - _out - (mark.delay if second else 0.0)) * 7.0
+		p = p.rotated(Vector3.BACK, 0.14 * sin(phase - u * 2.0))
+	if second:
+		p.z += 7.0 * (1.0 - u)
+	return p * _unit
+
+
+# Each half follows the swept samples, including bends and teleport resets.
+# 23 links and 12 bright joints per half fit the existing 72 voxel batch.
+func _wing(form: Form, mark: Wake, second: bool, fade: float, clear: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	var eye := to_local(camera.global_position) if camera != null else Vector3.INF
+	var gain := lerpf(0.24, 1.0, clear)
+	var previous := Vector3.ZERO
+	var last_width := 0.0
+	for i in _path.size():
+		var u := float(i) / (SAMPLES - 1)
+		var p := to_local(_path[i]) + _edge(mark, second, u) * gain
+		var width := _unit * (1.12 if second else 1.42) * (1.0 - 0.63 * u) * fade
+		if camera != null:
+			width *= smoothstep(0.48, 1.72, eye.distance_to(p))
+		if width >= 0.002:
+			var v := p - previous
+			if last_width >= 0.002 and v.length_squared() > 0.000001:
+				var axis := v.normalized()
+				var side := axis.cross(Vector3.UP if absf(axis.y) < 0.97 else Vector3.RIGHT).normalized()
+				var w := minf(last_width, width)
+				var axes := Basis(side * w, axis.cross(side) * w, v + axis * (w * 0.24))
+				_put(Transform3D(axes, (p + previous) * 0.5), form.glow, (1.20 - u) * fade)
+			if i % 2 == 0:
+				_bead(p, width * 1.17, form.pale, (1.8 - u) * fade)
+		previous = p
+		last_width = width
 
 
 func _orbit(t: float) -> Vector3:
@@ -183,7 +234,11 @@ func _trail(form: Form, second: bool, fade: float) -> void:
 
 func _bead(p: Vector3, width: float, color: Color, power: float) -> void:
 	var span := Vector3(width, width, width * 1.42)
-	_wake.set_instance_transform(_step, Transform3D(Basis.from_scale(span), p))
+	_put(Transform3D(Basis.from_scale(span), p), color, power)
+
+
+func _put(pose: Transform3D, color: Color, power: float) -> void:
+	_wake.set_instance_transform(_step, pose)
 	_wake.set_instance_color(_step, color)
 	_wake.set_instance_custom_data(_step, Color(power, 0, 0, 0))
 	_step += 1
