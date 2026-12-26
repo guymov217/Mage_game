@@ -119,6 +119,26 @@ func _opponent(c: Courtyard, ci: CasterInput, state: Dictionary) -> Wizard:
 	return selected
 
 
+## A water spell would put these flames out. Only a visible flame
+## enters the delayed sighting, never an unseen target's fire state.
+func _sees_flame(cam: MagisterCam, f: Fighter) -> bool:
+	for p: VoxelPart in f.parts:
+		if not is_instance_valid(p) or p.severed or p.missing:
+			continue
+		for spot: Dictionary in p.spots:
+			if spot.kind == "fire" and spot.t > 0.0 and visible(cam, Fire.spot_world(p, spot)):
+				return true
+	if ClothLayer.on():
+		for s: ClothSurface in ClothLayer.surfaces_of(f):
+			if not s.live() or s.p.severed or s.p.missing:
+				continue
+			for front: Dictionary in s.fronts:
+				var node: Node3D = s.mi if s.hat != null else s.p
+				if front.t_left > 0.0 and is_instance_valid(node) and visible(cam, node.to_global(front.c)):
+					return true
+	return false
+
+
 func see(c: Courtyard, ci: CasterInput, now: float) -> Dictionary:
 	var w := ci.wizard
 	var state := {"t": now, "foe": {}, "incoming": []}
@@ -143,6 +163,8 @@ func see(c: Courtyard, ci: CasterInput, now: float) -> Dictionary:
 			human.arm = arm.global_position
 		if is_instance_valid(f.head) and not f.head.severed and visible(ci.cam, f.head.global_position):
 			human.head = f.head.global_position
+		if _sees_flame(ci.cam, f):
+			human["flames"] = true
 		# Snapshot only a visible drip or arterial flow, with the same
 		# reaction delay as a raised Ward. Never hand the brain a body.
 		for part: VoxelPart in f.parts:

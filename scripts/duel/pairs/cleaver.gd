@@ -146,7 +146,7 @@ func _thud(b: Dictionary, p: VoxelPart, at: Vector3) -> void:
 ## Test the living voxels, not just the limb's name. A padded thigh or shoulder
 ## takes the blunt hit and keeps the bone. Sturdy-arm grace remains Fighter's.
 func _knocked(h: HitEvent, f: Fighter, p: VoxelPart, res: Dictionary) -> void:
-	if int(h.get_meta(&"stone_back", -1)) != cast_id or res.is_empty() or f is Creature or not f.alive:
+	if int(h.get_meta(&"stone_back", -1)) != cast_id or res.is_empty() or res.get("clot", false) or f is Creature or not f.alive:
 		return
 	if p.severed or p.missing or p.fractured or p.fracture != int(_before.get(p, -1)):
 		return

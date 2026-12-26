@@ -50,6 +50,28 @@ func hazard(_at: Vector3) -> Vector3: return Vector3.INF   # where a bot standin
 func release_look() -> Dictionary: return {"chunks": [Color("8d8a86"), Color("5f5c5a")], "sparks": [spec.color], "light": spec.color}
 func burning_roots() -> Growth: return null   # wood that can pass fire to, or take it from, another cast's wood
 func ice_points() -> Array: return []          # shining ice of ours that light can split in or bounce off
+## Two Blood recipes let Life close their own casting cut. Only match
+## the correct arm, with a clear path to the contacting spell.
+func casting_arm() -> VoxelPart:
+	if not is_instance_valid(source) or not source.arm.has(CastBody.side_of(ev.hand)):
+		return null
+	var p: VoxelPart = source.arm[CastBody.side_of(ev.hand)].fore
+	return p if is_instance_valid(p) and not p.severed and not p.missing else null
+
+
+func close_price(at: Vector3, r: float, event: String) -> void:
+	var p := casting_arm()
+	ev.sync_cut(p)
+	if ev.open_cut <= 0.0 or p.global_position.distance_to(at) > r or not sees(at, p.global_position):
+		return
+	var saved := minf(ev.open_cut, p.bleed)
+	p.bleed -= saved
+	ev.sync_cut(p)
+	ev.open_cut = 0.0
+	note(event, saved)
+	cue("orb_seat", p.global_position)
+
+
 func retire() -> void: retired = true
 func over() -> bool: return true
 func step(_dt: float) -> void: pass

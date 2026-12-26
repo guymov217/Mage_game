@@ -204,6 +204,14 @@ Pulse (Lightning then Water), Grove (Nature then Water), Hoarfrost (Nature then 
 - Same twelve seeds at tiers 5 vs 4 gave seat zero 10 wins with the previous book, 11 with H alone and 4 with the combined book. Two prior runs went to time. Hoarfrost never got chosen in these samples. Treat that as a planner and balance question. The bots sample Bolt and Wall. These runs do not validate Nova.
 - Independent first-draw probe with three increasingly imperfect traces per delivery recorded 166/168 launches as intended. Both misreads were paid. See CONTINUE for the exact replays. No combined gate sign-off.
 
+### I. Tracks, a blind side and a passage through bone (`game/pairs-wave2i-2026-12-26`)
+
+Redwater (Blood then Water) prints a trail on real ground. Drizzle (Shadow then Water) follows under open sky, douses fire and invites lightning. Clot (Blood then Earth) splints one joint, sometimes saving the wearer from the next blow. Sunmote (Light then Levitation) steers by light. Blind Spot (Psychic then Shadow) hides only the caster, only from someone looking. Ossuary (Necromancy then Earth) raises bone guards and separate breakable bays. Open Grave (Necromancy then Space) fixes a visible exit on suitable remains, otherwise the fall is local.
+
+- Blood beams collect their held cost in blood. Life only closes what remains of that cast's own wound. Keep earlier injuries, later cuts and the price already paid intact. Test secondary contact across pairs, free movement on falling under a brace, cover, raised weapons, the shared story summon budget and a real roof over a grave.
+- Wall projection at twelve metres had its greatest overlap between Ossuary and Sunmote (0.604). Recheck in motion at the blind review. The film shows two Bolts and a Wall per pair. Open Grave has no remote remains in those takes.
+- Tier 5 vs 4 over the same twelve seeds yielded 8 wins for seat zero with the previous book, 6 with I alone, 10 with the full 64. None went to time. All seven were planned in the I-only games. The old event counter registered no releases for Drizzle, Clot or Blind Spot in that sample. Future batches count the paid instance entering play even if it makes no contact. Recheck actual choices and balance on the combined book.
+
 | First school | Second school |
 | --- | --- |
 | lightning | water |

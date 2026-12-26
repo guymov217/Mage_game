@@ -507,3 +507,15 @@ test_nightglass
 test_pairs_icicle
 test_leech
 test_pairs_wave2h
+test_pairs_wave2i
+test_clot_layers
+test_water_light_counters
+test_bone_slots
+test_clot_brace
+test_redwater
+test_pairs_drizzle
+test_pairs_clot
+test_pairs_sunmote
+test_blind_spot
+test_ossuary
+test_pairs_open_grave

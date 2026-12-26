@@ -352,8 +352,10 @@ func _session(id: String) -> void:
 			if std and stills == "":
 				get_viewport().disable_3d = false
 		if std:
-			var spell: SpellSpec = pairs_of(m).last.spec if out else m.casters[0].charge.ev.spec
+			var receipt: CastEvent = pairs_of(m).last.ev if out else m.casters[0].charge.ev
+			var spell: SpellSpec = receipt.spec
 			if not check(spell.subject+"+"+spell.payload==id and spell.form==row[1] \
+					and (receipt.blood_debt > 0.0 or receipt.mana_before > receipt.mana_after) \
 					and spell.quality==RecognitionResult.Quality.CLEAN,"clean "+id+" "+String(row[1])):
 				m.court.caster.cancel("held")
 				continue

@@ -14,6 +14,11 @@ var _last_chip := -INF
 var _dug := []
 
 
+func start() -> void:
+	court.hits.landed.connect(_landed)
+	super()
+
+
 func release_look() -> Dictionary:
 	return {"chunks": STONE, "sparks": [Hand.MAIN, Hand.RIM], "light": Hand.MAIN, "shape": "block", "n": 13}
 
@@ -175,13 +180,24 @@ func _knock(f: Fighter, part: VoxelPart, at: Vector3, way: Vector3) -> void:
 	if not f is Creature and not Knockback.guarded(f) and not part.severed and not part.missing and part.fracture == 0:
 		var limb := String(part.part_name)
 		if limb.begins_with("shin") or limb.begins_with("forearm") or limb.begins_with("thigh") or limb.begins_with("upperArm"):
-			f._fracture(part, part.to_local(at), j, {}, 1)
-			note("cracked", limb)
+			h.set_meta(&"quarry_crack", cast_id)
 	var push := way.slide(UP).normalized()
 	pay_off(f, flat_aim() if push.is_zero_approx() else push, float(cfg.recoil_mps),
 		{"kind": "plaster", "colors": STONE, "fill": 0.18, "size": 0.09, "climb_s": 0.08, "burn_s": 0.16, "linger_s": 0.55}, "earth")
 	note("struck", f)
 	cue("rock_knock", at)
+
+
+## A cuff may take the whole blow and fall off before HitQueue signals it.
+func _landed(h: HitEvent, f: Fighter, part: VoxelPart, res: Dictionary) -> void:
+	if int(h.get_meta(&"quarry_crack", -1)) != cast_id or res.is_empty() or res.get("clot", false):
+		return
+	if not f.alive or part.severed or part.missing:
+		return
+	if part.fracture == 0:
+		f._fracture(part, part.to_local(h.point), h.momentum(), res, 1)
+	if part.fracture > 0:
+		note("cracked", String(part.part_name))
 
 
 func beam() -> void:

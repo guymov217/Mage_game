@@ -63,6 +63,9 @@ func find_target() -> Fighter:
 	for f in pool:
 		if f == null or not is_instance_valid(f) or f == c or not (f as Fighter).alive or (f as Fighter).team == c.team:
 			continue
+		# Blind Spot only removes the one wizard from new target choices.
+		if c.get_meta(&"blind_spot_from", 0) == f.get_instance_id():
+			continue
 		var d := (f as Fighter).torso.global_position.distance_to(c.pos())
 		if d < bd:
 			bd = d
@@ -133,6 +136,13 @@ func tick(dt: float) -> void:
 		go("approach")
 		c.seek(target.torso.global_position, speed, dt)
 		_face(dt)
+
+
+## Horizontal bearing for gaze-sensitive spells. Read the visible pose,
+## not a target reference that may already have changed or disappeared.
+func gaze_axis() -> Vector3:
+	var yaw := c.torso.global_rotation.y
+	return Vector3(sin(yaw), 0.0, cos(yaw))
 
 
 func _face(dt: float) -> void:

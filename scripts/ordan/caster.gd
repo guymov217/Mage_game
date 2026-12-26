@@ -666,7 +666,7 @@ func _on_released(s: Stroke, lock: Vector3) -> void:
 		return
 	ev.blood_debt = spec.blood_debt
 	if spec.blood_debt > 0.0:
-		ev.wound_bleed = _debt_wound(s.hand, spec.blood_debt)
+		ev.wound_bleed = _debt_wound(ev, spec.blood_debt)
 	if bool(Grammar.extras(spec).get("wand_damage", false)):
 		ev.wand_voxels_lost = _chip_wand()
 	_final_colors(r, spec)
@@ -891,7 +891,8 @@ func _fire_now(auto: bool, at: Dictionary) -> void:
 		var d := ev.aim_dir
 		_beam = {"ev": ev, "dir": d, "dist": maxf(tip.distance_to(ev.lock_point), 1.0), "auto": auto,
 			"until": clock + (Tuning.f("aim.autofire_beam_s") if auto else ev.spec.duration_s), "hand": ch.hand,
-			"drain": float(Grammar.extras(ev.spec).get("beam_mana_per_s", 0.0))}
+			"drain": float(Grammar.extras(ev.spec).get("beam_mana_per_s", 0.0)),
+			"blood": float(Grammar.extras(ev.spec).get("beam_blood_per_s", 0.0))}
 	_end_charge(true)
 	_go_out(ev)
 	charge_ended.emit(ev, "auto" if auto else "fired")
@@ -943,7 +944,16 @@ func _beam_step(dt: float) -> void:
 	if not beam_held() or not CastBody.hand_there(wizard, CastBody.side_of(int(_beam.hand))):
 		_beam = {}
 		return
-	if pool.drain(float(_beam.drain) * dt) > 0.0:
+	if float(_beam.get("blood", 0.0)) > 0.0:
+		var fore: VoxelPart = wizard.f.arm[CastBody.side_of(int(_beam.hand))].fore
+		if not is_instance_valid(fore) or fore.severed or fore.missing:
+			_beam = {}
+			return
+		# Deepen the existing wound without rebuilding a wound mesh each tick.
+		var price := pool.drain_blood(float(_beam.blood) * dt)
+		var ev: CastEvent = _beam.ev
+		ev.price_cut(fore, price * Tuning.f("blood.debt_bleed_per_mana"))
+	elif pool.drain(float(_beam.drain) * dt) > 0.0:
 		_beam = {}
 		return
 	var turned := _twist_direction()
@@ -1026,15 +1036,15 @@ static func flash_look(spec: SpellSpec) -> Dictionary:
 
 ## Casting in debt ("הטלה בחוב"): the shortfall opens a bleeding wound on the casting forearm, through Wrecksmith's own
 ## bleeding (VoxelPart.bleed; it clots and drains his blood as any wound does). Returns the bleed opened.
-func _debt_wound(hand: int, debt: float) -> float:
-	var side := CastBody.side_of(hand)
+func _debt_wound(ev: CastEvent, debt: float) -> float:
+	var side := CastBody.side_of(ev.hand)
 	if wizard.f == null or not wizard.f.arm.has(side):
 		return 0.0
 	var fore: VoxelPart = wizard.f.arm[side].fore
 	if fore == null or not is_instance_valid(fore) or fore.severed:
 		return 0.0
 	var b := debt * Tuning.f("blood.debt_bleed_per_mana")
-	fore.bleed += b
+	ev.price_cut(fore, b)
 	# the wound on the outside of the forearm (the alive voxel farthest out along its local x)
 	var lps := fore.local_positions()
 	var best := Vector3.ZERO

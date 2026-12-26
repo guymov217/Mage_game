@@ -1,6 +1,7 @@
 extends RefCounted
 ## Trace on release. Clear panes consume distance, not power. A prism divides
 ## what remains and a real mirror leaf changes the path of the same needle.
+const Contacts := preload("res://scripts/duel/pairs/pair_contacts.gd")
 const UP := Vector3.UP
 
 
@@ -60,8 +61,9 @@ static func _fabric(c: Node, a: Vector3, b: Vector3) -> Dictionary:
 	return best
 
 
-static func _shadow(c: Node, a: Vector3, b: Vector3) -> Vector3:
+static func _shadow(c: Node, a: Vector3, b: Vector3) -> Dictionary:
 	var point := Vector3.INF
+	var piece: SolidPieces.Piece
 	for area: Dictionary in c.dark:
 		var at := Geometry3D.get_closest_point_to_segment(area.at, a, b)
 		if at.distance_to(area.at) <= float(area.r) and a.distance_to(at) < a.distance_to(point):
@@ -70,9 +72,10 @@ static func _shadow(c: Node, a: Vector3, b: Vector3) -> Vector3:
 		if p.school != "shadow" or not p.in_flight():
 			continue
 		var at := Geometry3D.get_closest_point_to_segment(p.pos, a, b)
-		if at.distance_to(p.pos) <= p.radius + 0.11 and a.distance_to(at) < a.distance_to(point):
+		if at.distance_to(p.pos) <= p.radius + Contacts.BEAM_M and a.distance_to(at) < a.distance_to(point) and c.sees(at, p.pos):
 			point = at
-	return point
+			piece = p
+	return {"at": point, "piece": piece}
 
 
 static func fire(c: Node, from: Vector3, d: Vector3, reach: float, k: float, depth := 0, skip := RID()) -> void:
@@ -92,8 +95,11 @@ static func fire(c: Node, from: Vector3, d: Vector3, reach: float, k: float, dep
 		var soft := _fabric(c, from, end)
 		if not soft.is_empty():
 			end = soft.at
-		var turn := _shadow(c, from, end)
+		var intercept := _shadow(c, from, end)
+		var turn: Vector3 = intercept.at
+		Contacts.light(c, from, turn if turn.is_finite() else end)
 		if turn.is_finite():
+			Contacts.intercept(c, intercept.piece, from, turn)
 			c.trace(from, turn, k)
 			c.trace(turn, turn + (UP - d * 0.35).normalized() * 0.93, k * 0.55)
 			c.note("deflected", turn)

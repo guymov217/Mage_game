@@ -105,6 +105,15 @@ func drain(amount: float) -> float:
 	return amount - paid
 
 
+## Blood replaces mana for this channel. Keep the release cost on the
+## original spec and count ongoing payments in the round ledger only.
+func drain_blood(amount: float) -> float:
+	var paid := _price(amount)
+	blood_debt_total += paid
+	last_cast_time = time
+	return paid
+
+
 ## A hit drains focus (severity 1 = a normal hit).
 func hit(severity: float = 1.0) -> void:
 	focus = maxf(0.0, focus - Tuning.f("focus.hit_drain") * _price(severity))
