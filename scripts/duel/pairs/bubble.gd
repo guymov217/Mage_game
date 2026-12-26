@@ -107,14 +107,14 @@ func _splashes(p: SolidPieces.Piece, hit: Dictionary) -> void:
 		return
 	var f: Fighter = hit.get("fighter")
 	if f != null and home.can_hit(f):
-		_close(f, p.vel, 1.0)
+		_close(f, p.vel, 1.0, hit.at)
 	else:       # (it met stone: a free bubble rises off it and waits)
 		_blow_one((hit.at as Vector3) + (hit.get("normal", UP) as Vector3) * 0.5 + UP * 0.4, UP * 0.3, float(cfg.free_m), float(cfg.free_s), 0.8)
 		cue("bubble_out", hit.at)
 
 
 ## Round him, if he is not held by something else already. Round a beast too great for it the skin bursts at once.
-func _close(f: Fighter, way: Vector3, k: float) -> void:
+func _close(f: Fighter, way: Vector3, k: float, contact := Vector3.INF) -> void:
 	var id := f.get_instance_id()
 	if _took.has(id):
 		return
@@ -123,7 +123,10 @@ func _close(f: Fighter, way: Vector3, k: float) -> void:
 	if warded(f, way.normalized(), part.global_position, "water"):
 		return
 	note("struck", f)
-	eats(blow(f, part, part.global_position - way.normalized() * 0.2, way, budget * float(cfg.close_k) * k, "water", "blunt"), float(cfg.sting_m))
+	var closing := blow(f, part, part.global_position - way.normalized() * 0.2, way, budget * float(cfg.close_k) * k, "water", "blunt")
+	if closing != null:
+		closing.set_meta(&"bubble_close", cast_id)
+	eats(closing, float(cfg.sting_m))
 	for q: VoxelPart in f.parts:
 		if is_instance_valid(q) and not q.severed and not q.missing:
 			ClothLayer.soak(f, q, q.global_position, 0.5)
@@ -139,15 +142,23 @@ func _close(f: Fighter, way: Vector3, k: float) -> void:
 	b.r = float(cfg.man_m) * 0.7
 	b.on = f
 	b["from"] = f.torso.global_position
+	if contact.is_finite():
+		b["contact"] = contact
 	note("afloat", f)
 	cue("bubble_in", f.torso.global_position)
 
 
 func _struck(h: HitEvent, f: Fighter, _part: VoxelPart, _res: Dictionary) -> void:
-	if h.get_meta(&"pair", "") == "water+air":
+	if h.get_meta(&"bubble_close", -1) == cast_id:
 		return
 	for b: Dictionary in bubbles:
 		if b.on == f and not b.has("dead"):
+			# SolidPieces queues the carrier's own impact after _splashes. Exempt only
+			# that contact. A second water spell can break the bubble immediately.
+			if b.has("contact") and h.has_meta(&"school_trial") and h.school == "water" \
+					and is_instance_valid(source) and h.caster_id == source.slot and h.point.is_equal_approx(b.contact):
+				b.erase("contact")
+				continue
 			b["dead"] = true
 			note("burst", f)
 

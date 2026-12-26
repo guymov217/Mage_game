@@ -110,7 +110,21 @@ func _meets(p: SolidPieces.Piece, hit: Dictionary, k: float) -> void:
 		note("ward")
 	elif f != null and home.can_hit(f):
 		note("struck", f)
-	_hang((hit.at as Vector3) + (hit.get("normal", UP) as Vector3) * 0.3, float(cfg.star_m), k, float(cfg.hang_s) * 0.35)
+	var at := (hit.at as Vector3) + (hit.get("normal", UP) as Vector3) * 0.3
+	# The swept rock can graze the side of cover before it reaches shoulder
+	# level. The fuse still whistles for its full time on OUR side of the wall.
+	if f == null and not p.ward_hit and not hit.get("floor", false):
+		for other: Fighter in others():
+			var skin := skin_at(other, at)
+			if skin.distance_to(at) < float(cfg.near_m) and not sees(at, skin):
+				_air_burst(at, k, other)
+				return
+	_hang(at, float(cfg.star_m), k, float(cfg.hang_s) * 0.35)
+
+
+func _air_burst(at: Vector3, k: float, f: Fighter) -> void:
+	_hang(at, float(cfg.star_m), k, float(cfg.hang_s))
+	note("air_burst", f)
 
 
 func _hang(at: Vector3, r: float, k: float, wait: float) -> void:
@@ -135,8 +149,7 @@ func work(dt: float) -> void:
 			var ahead := d.dot(p.vel.normalized())
 			if d.length() < float(cfg.near_m) and ahead < float(cfg.level_m):
 				p.state = SolidPieces.GONE
-				_hang(p.pos + UP * 0.25, float(cfg.star_m), float(p.get_meta(&"k", 1.0)), float(cfg.hang_s))
-				note("air_burst", f)
+				_air_burst(p.pos + UP * 0.25, float(p.get_meta(&"k", 1.0)), f)
 				break
 	_flying = _flying.filter(func(p): return p.in_flight())
 	var f := sprung()
@@ -157,12 +170,43 @@ func work(dt: float) -> void:
 	shots = shots.filter(func(s): return float(s.t) * float(cfg.stone_mps) < float(s.far) + 1.2)
 	if not tower.is_empty():
 		_spit()
+	if not pillars.is_empty() and age >= float(cfg.arm_s) and not retired and age <= spec.duration_s:
+		_press_wall()
 	if not pillars.is_empty() and (retired or age > spec.duration_s):
 		for w: Dictionary in pillars:
 			w.body.queue_free()
 			for i in 8:
 				fling((w.at as Vector3) + UP * float(w.tall) * i / 8.0, Vector3(rnd(i, 1) - 0.5, 0.5, rnd(i, 2) - 0.5) * 1.6, 0.2, ROCK[i % 4], 0.0, 1.5)
 		pillars.clear()
+
+
+## Pressing against a charged block cracks its face, just as a blow can
+## break it. Only the touched block bursts, on the side that was pressed.
+func _press_wall() -> void:
+	for f: Fighter in others():
+		if DuelDodge.passing(f) or struck.has(f.get_instance_id()):
+			continue
+		for w: Dictionary in pillars:
+			var body: StaticBody3D = w.body
+			var mid := body.global_position
+			var skin := skin_at(f, mid)
+			var d := body.to_local(skin).abs()
+			if d.x > float(w.wide) * 0.5 or d.y > float(w.tall) * 0.5 + 0.15 or d.z > 0.2 + float(cfg.level_m) + 0.15:
+				continue
+			var way: Vector3 = w.way
+			if (f.torso.global_position - mid).dot(way) < 0.0:
+				way = -way
+			var face := mid + way * 0.21
+			var ray := PhysicsRayQueryParameters3D.create(face, skin, MASK)
+			ray.exclude = [body.get_rid()]
+			if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+				continue
+			body.collision_layer = 0
+			body.queue_free()
+			pillars.erase(w)
+			note("pressed", face)
+			_hang(face, float(cfg.star_m), 0.7, float(cfg.hang_s) * 0.35)
+			break
 
 
 ## The star: gravel in every direction. What a stone meets first, it marks.
