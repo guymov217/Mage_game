@@ -2,7 +2,9 @@
 
 ## Heart of the Pot • 26 December
 
-On `game/longer-fights-2026-12-25` the first visible-HUD version passed all twelve seeds in the chapter two story room. See [input measurements](heart_input_he.md). The new direction after this checkpoint is subtler live cues, explicit help by request or after getting stuck, and repairing the visible connection between the jar and its supporting branch. Repeat the input series after those changes. Keep the earlier tree as a reference. The Open Tome and Ink Whale failures in `test_boss_acts` remain open here. During rendered shutdown we observed retained audio and some multi-boss tests reported retained scripts. Hold main until the full integration tests pass.
+The live HUD now describes what changed. Hold Tab for a specific playable hint or wait for the automatic guiding thread after a stall. A marked root coming loose has its own clue. The Heart hangs from the living stalk even when the glass is gone. The free arm braces and sweeps independently. All twelve scripted input trials won again, counting Tab time, longest 70.008 s. The player reads HUD text and exact marker coordinates directly. See [input measurements](heart_input_he.md). The recorded extra run includes a misread Fire cast as a Space and Gravity mixture. Inspect the recognizer and downstream substitution on a separate branch. Retained audio resources on movie shutdown and three retained scripts on multi-boss shutdown remain to investigate.
+
+Next priorities from Guy are parallel, distinct pairs in all forms, imperfect drawings, and video and stills for each milestone. For pairs carry forward both 87730503 and the later Hailstone change e5c8de1d. Keep each task on its own branch. The Open Tome and Ink Whale regressions in test_boss_acts, other bosses, people-walk and full integration are still pending. Never merge to main before all tests on the integrated tree pass.
 
 ## Previous checkpoint
 

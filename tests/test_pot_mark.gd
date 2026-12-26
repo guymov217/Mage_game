@@ -6,6 +6,29 @@ const Acts := Green.Acts
 var t
 
 
+func _attached(a: Creature) -> void:
+	var v := a.visual
+	var s = v._stem
+	if not t.check(s!=null and s.visible and s.sockets.size()==5,"the living stem is present"):
+		return
+	# The headless renderer cannot read GPU instance transforms back.
+	# Check the actual voxel buffer given to the renderer and its size.
+	var cubes: Array = s.shape()
+	t.eq(s.matter_count,cubes.size(),"all stalk cubes submitted as matter")
+	var i := 0
+	for cell in [s.WOOD,s.HOOK,s.NECK,s.LEFT,s.RIGHT]:
+		t.eq(v.part_name_at(cell),["bough","hanging_chain","glass_pot","heart","heart"][i],"solid art socket")
+		var local: Vector3 = s.sockets[i]
+		t.check((v.transform*local).distance_to(v.posed_point(cell))<0.001,"the stem follows the live pose")
+		var touching := false
+		for cube: Array in cubes:
+			if Vector3(cube[0]).distance_to(local)<0.001:
+				touching = true
+				break
+		t.check(touching,"a strand reaches its socket")
+		i += 1
+
+
 func test_stand_sees_the_marked_root_and_the_jar_aims_through_its_centre() -> void:
 	var hand := Hand.new()
 	hand.t = t
@@ -24,6 +47,7 @@ func test_stand_sees_the_marked_root_and_the_jar_aims_through_its_centre() -> vo
 	if t.check(m.stage==1,"a real Telekinesis Bolt opens the glass step"):
 		for i in 12:
 			await get_tree().physics_frame
+			_attached(a)
 			var jar := Green.next(a)
 			var at: Vector3 = jar.at
 			t.check(jar.id.trim_suffix("_behind")=="jar" and jar.school=="earth"
@@ -41,6 +65,9 @@ func test_stand_sees_the_marked_root_and_the_jar_aims_through_its_centre() -> vo
 		await hand._cast(d,"square",a.part_target("heart"),"heart")
 		t.check(m.stage==2 and m.heart_hits==0 and not Green._glass(a).visible,
 			"Earth through the marked centre opens only the shell")
+		for i in 8:
+			await get_tree().physics_frame
+			_attached(a)
 	await hand._close(d)
 	hand.queue_free()
 
@@ -68,5 +95,7 @@ func test_a_last_turn_cannot_leave_a_second_raised_root() -> void:
 	Green.tick(a,0.0)
 	t.check(m.stage==0 and m.lifted==-1 and is_zero_approx(m.anchors[0].get_meta("shaft").rotation.x),
 		"the old shaft has settled before the next one can open")
+	await get_tree().physics_frame
+	_attached(a)
 	await hand._close(d)
 	hand.queue_free()

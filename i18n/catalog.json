@@ -3297,5 +3297,26 @@
  ],
  "Press Space to jump over the obstacle or walk around it.": [
   "scripts/creatures/pot_guidance.gd"
+ ],
+ "The roots are drinking.": [
+  "scripts/creatures/pot_guidance.gd"
+ ],
+ "The glass trembles.": [
+  "scripts/creatures/pot_guidance.gd"
+ ],
+ "Thorns close around the heart.": [
+  "scripts/creatures/pot_guidance.gd"
+ ],
+ "The heart lies bare.": [
+  "scripts/creatures/pot_guidance.gd"
+ ],
+ "Vines block the way.": [
+  "scripts/creatures/pot_guidance.gd"
+ ],
+ "No clear shot from here.": [
+  "scripts/creatures/pot_guidance.gd"
+ ],
+ "A root comes loose.": [
+  "scripts/creatures/pot_guidance.gd"
  ]
 }

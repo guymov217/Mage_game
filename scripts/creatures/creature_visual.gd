@@ -174,6 +174,8 @@ static var _glow: Dictionary
 var cells: Dictionary[Vector3i, Color] = {}
 var removed: Array[Vector3i] = []
 var voxel_m: float
+const Stem := preload("res://scripts/creatures/pot_stem.gd")
+var _stem: Stem
 var _model: String
 var _extent: Vector3
 var _dims: Vector3i
@@ -237,6 +239,12 @@ func load_art(key: String, extent: Vector3) -> void:
 	_rim.clear()
 	cells.clear()
 	removed.clear()
+	if _stem:
+		_stem.queue_free()
+		_stem = null
+	if key == "pot_heart":
+		_stem = Stem.new()
+		add_child(_stem)
 	_model = key
 	_extent = extent
 	if _catalog.is_empty():
@@ -952,5 +960,9 @@ func animate(a, dt: float) -> void:
 		CreatureAnimator.post_visual(a as Creature, dt)   # (the flinch's drawn shove and squash, on top of the bodies: REACTIONS.md 2.5)
 	if motion and a is Creature:
 		motion.step(a,self,dt)
+	if _stem:
+		_stem.visible = int(mem.get("heart_hits",0)) < int(mem.get("heart_goal",99)) and _parts[_names.find("heart")].visible
+		if _stem.visible:
+			_stem.update_pose(self)
 	if _paper:
 		_paper.step(self,mem,age)

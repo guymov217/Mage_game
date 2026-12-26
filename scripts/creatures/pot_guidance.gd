@@ -57,6 +57,26 @@ static func plan(s: Dictionary, memory: Dictionary, stalled := false) -> Diction
 	return show
 
 
+## In combat let the player notice the change. Tab always opens the detailed
+## plan. If the guiding thread has already come on its own, offer that plan
+## until the next successful interaction.
+static func hint(step: Dictionary, full: Dictionary, helped: bool) -> Dictionary:
+	if helped or full.get("hop",false) or step.is_empty():
+		return full.duplicate()
+	if not step.via.is_empty():
+		return {"goal":Loc.t("No clear shot from here."),"release":true}
+	var sign := ""
+	match String(step.id).trim_suffix("_behind"):
+		"root": sign = Loc.t("A root comes loose.") if full.goal==Loc.t("Hit the raised root in the gold ring.") else Loc.t("The roots are drinking.")
+		"jar": sign = Loc.t("The glass trembles.")
+		"crown": sign = Loc.t("Thorns close around the heart.")
+		"heart": sign = Loc.t("The heart lies bare.")
+		"vines": sign = Loc.t("Vines block the way.")
+	if sign.is_empty() or not full.has("school"):
+		return full.duplicate()
+	return {"goal":sign,"ask":true}
+
+
 ## Forward is up on the screen. A high or low aim must never change a walking instruction.
 static func direction(via: Array, player: Vector3, right: Vector3) -> Vector2:
 	var side := right.slide(Vector3.UP).normalized()
@@ -85,17 +105,18 @@ static func paint(view, tip: Dictionary, step: Dictionary, size: Vector2) -> voi
 	var at := Vector2(28,62)
 	var glyph := tip.has("school")
 	var width := minf(338.0,size.x-56.0)
-	var text_x := 84.0 if glyph else 62.0
+	var arrow: bool = not glyph and not tip.move.is_zero_approx()
+	var text_x := 84.0 if glyph else (62.0 if arrow else 12.0)
 	var goal_width := width-14.0 if glyph else width-text_x-12.0
 	var top := 74.0 if glyph else 13.0
 	var tall: float = view._tall(tip.goal,goal_width,19)
-	var bottom := maxf(58.0,top+tall)
+	var bottom := maxf(58.0 if arrow or glyph else 38.0,top+tall)
 	ui.draw_rect(Rect2(at,Vector2(width,bottom+38)),Color(view.INK,0.88))
 	ui.draw_rect(Rect2(at,Vector2(3,bottom+38)),view.GOLD if glyph else view.MINT)
 	if glyph:
 		view._icon(tip.school,at+Vector2(45,43),0.92,false)
 		view._label(TrialGuide.label_of(tip),at+Vector2(text_x,45),21,view.GOLD,width-text_x-12.0)
-	else:
+	elif arrow:
 		arrows(ui,at+Vector2(32,bottom*0.5),tip.move,view.MINT,view.INK,view.d.clock)
 	view._block(tip.goal,at+Vector2(10.0 if glyph else text_x,top),goal_width,19,view.WHITE)
 	view._label("Tab   ·   "+Loc.t("Hold for a hint"),at+Vector2(10,bottom+24),16,view.MINT,width-20)

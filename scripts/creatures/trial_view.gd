@@ -1596,10 +1596,10 @@ func _fight_ui(size: Vector2, title: String) -> void:
 	else:
 		_plate_at = Vector2.INF
 	if _story_pot() and not _lesson.is_empty() and not d.drawing() and not d.clue.step.is_empty():
-		pot_tip = _lesson.duplicate()
+		pot_tip = Pot.hint(d.clue.step,_lesson,d.clue.pulls>0)
 		pot_tip.move = _pot_walk()
 		Pot.paint(self,pot_tip,d.clue.step,size)
-		if not pot_tip.has("school"):
+		if not pot_tip.move.is_zero_approx():
 			return
 	var point := _focus()
 	if point.is_finite() and not d.drawing() and not _seen(point,size):

@@ -33,8 +33,10 @@ def collect(folder, seed):
     if not (start["live_hud"] and start["page"] == 6 and start["seed"] == row["seed"] == seed
             and start["limit"] == row["limit_s"] == LIMIT and start["hz"] == row["hz"] == 120
             and len(casts) == row["casts"] and row["gestures"] > 0 and hints
-            and row["tabs"] == 0 and row["total_s"] == row["elapsed_s"]
-            and abs(row["ticks"] / row["hz"] - row["total_s"]) <= 0.001):
+            and start["limit_includes_tab"] and row["tabs"] == len(rows("POT_TAB ")) > 0
+            and row["ticks"] + row["tab_ticks"] == row["total_ticks"]
+            and all(abs(row[k] / row["hz"] - row[s]) <= 0.001 for k, s in (
+                ("total_ticks","total_s"), ("ticks","elapsed_s"), ("tab_ticks","tab_s")))):
         raise ValueError(f"invalid trial evidence in seed {seed}")
     row["hint_changes"] = sum(b["goal"] != a["goal"] for a, b in zip(hints, hints[1:]))
     return row
@@ -76,7 +78,7 @@ def main():
         results = list(pool.map(lambda seed: run(args, seed), SEEDS))
     wins = sum(r["outcome"] == "win" for r in results)
     passed = wins >= 8 and all(r["outcome"] in ("win", "loss") and 0 < r["total_s"] <= LIMIT
-                               and 0 < r["ticks"] <= r["hz"] * LIMIT for r in results)
+                               and 0 < r["ticks"] <= r["total_ticks"] <= r["hz"] * LIMIT for r in results)
     report = {"boss": "pot_heart", "input": "keyboard and mouse via Godot viewport",
               "policy": "visible HUD and marked target", "wins": wins, "limit_s": LIMIT,
               "longest_s": max(r["total_s"] for r in results), "passed": passed, "trials": results}

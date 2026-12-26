@@ -1,18 +1,17 @@
 extends "res://tests/campaign_hand.gd"
-## Run once per fresh process: SEED=1..12, SECONDS=120, --fixed-fps 120 -- --probe pot_input.
+## Run once per fresh process: SEED=1..12, SECONDS=180, --fixed-fps 120 -- --probe pot_input.
 ## For a single movie add FILM=1, AFTER=3 and --write-movie <outside-project>.avi.
-## SHOW_TAB=1 demonstrates the optional first hint on a live HUD build.
-## Use the visible clue (Tab on pre-HUD builds) and the gold mark used by
-## TrialView._focus. This is a scripted HUD reader, not OCR.
+## Follow the HUD and gold mark. Read the visible page by holding Tab when
+## the spell is not on screen. Time spent reading counts toward the limit.
 const Course := preload("res://scripts/ordan/hub/academy_course.gd")
 const View := preload("res://scripts/creatures/trial_view.gd")
 const Edge := preload("res://scripts/creatures/boss_edge.gd")
 const PAGE := 6
-const ROUND_TREE := "Go round the tree: its heart hangs behind it."
 var dice := RandomNumberGenerator.new()
 var start_tick := -1
 var stop_tick := -1
 var end_tick := -1
+var timed_out := false
 var trunk := Vector3.ZERO
 var previous := ""
 var marked := Vector3.INF
@@ -26,9 +25,9 @@ var view: View
 var tabs := 0
 var paused_ticks := 0
 var advice := {}
-var recheck := -1.0
-var last_ring := Vector3.INF
-var active_hud := false
+var advice_goal := ""
+var notebook := {}
+var retry_after := 0.0
 var next_side := -1.0
 var edge: CanvasLayer
 var warning_since := INF
@@ -45,7 +44,7 @@ func _number(key: String, fallback: float) -> float:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var trial_seed := int(_number("SEED",1))
-	var limit := clampf(_number("SECONDS",120.0),1.0,600.0)
+	var limit := clampf(_number("SECONDS",180.0),1.0,180.0)
 	seed(trial_seed)
 	dice.seed = trial_seed
 	side = 1.0 if dice.randf()<0.5 else -1.0
@@ -69,7 +68,6 @@ func _ready() -> void:
 		view.d = d
 		d._view = view
 		d.add_child(view)
-	active_hud = "pot_tip" in view
 	# Fixed greenhouse landmark, ten metres along the entrance lane.
 	trunk = _flat(d.player())+Vector3.RIGHT*10.0
 	var hz := Engine.physics_ticks_per_second
@@ -82,7 +80,7 @@ func _ready() -> void:
 		return
 	start_tick = Engine.get_physics_frames()
 	stop_tick = start_tick+roundi(limit*hz)
-	print("POT_START ",JSON.stringify({"seed":trial_seed,"limit":limit,"hz":hz,"page":PAGE,"live_hud":active_hud}))
+	print("POT_START ",JSON.stringify({"seed":trial_seed,"limit":limit,"hz":hz,"page":PAGE,"live_hud":true,"limit_includes_tab":true}))
 	await _rest(d,dice.randf_range(0.23,0.62))
 	while not stopped and not d.finished:
 		await _play(d)
@@ -90,13 +88,20 @@ func _ready() -> void:
 	if end_tick<0:
 		end_tick = Engine.get_physics_frames()
 	stopped = true
-	var result := "win" if d.finished and d.victory else ("loss" if d.finished else "timeout")
+	var result := "timeout" if timed_out or not d.finished else ("win" if d.victory else "loss")
 	print("POT_RESULT ",JSON.stringify({"seed":trial_seed,"outcome":result,"elapsed_s":_seconds(),
 		"ticks":end_tick-start_tick-paused_ticks,"hz":hz,"limit_s":limit,"gestures":gestures,"casts":casts,
+		"total_ticks":end_tick-start_tick,"tab_ticks":paused_ticks,
 		"tabs":tabs,"tab_s":snappedf(float(paused_ticks)/hz,0.001),"total_s":snappedf(float(end_tick-start_tick)/hz,0.001),
 		"steps":steps,"dashes":dashes,"evasions":evasions,"hops":hops,"last_hint":previous}))
 	if OS.get_environment("FILM")=="1":
 		await get_tree().create_timer(_number("AFTER",3.0),true,false,true).timeout
+	get_tree().physics_frame.disconnect(_watch.bind(d))
+	if OS.get_environment("FILM")=="1":
+		for kind in ["AudioStreamPlayer","AudioStreamPlayer3D","AudioStreamPlayer2D"]:
+			for player in get_tree().root.find_children("*",kind,true,false):
+				player.stop()
+		await frames(8)
 	get_tree().quit()
 
 
@@ -112,9 +117,9 @@ func _watch(d: CreatureDirector) -> void:
 		warning_since = minf(warning_since,_seconds()) if edge.visible else INF
 	if get_tree().paused and start_tick>=0 and not stopped:
 		paused_ticks += 1
-		stop_tick += 1
 	if not stopped and (d.finished or Engine.get_physics_frames()>=stop_tick):
 		end_tick = Engine.get_physics_frames()
+		timed_out = not d.finished
 		stopped = true
 
 
@@ -144,33 +149,36 @@ func _walk(d: CreatureDirector, way: Vector3, dash: bool, span: float) -> void:
 	_move(Vector2.ZERO)
 
 
-func _read_tab(d: CreatureDirector, ring: Vector3) -> void:
+func _read_tab(d: CreatureDirector, goal: String) -> void:
 	_key(KEY_TAB,true)
 	await frames(3)
-	advice = {}
-	if get_tree().paused and d.guide.asking:
+	if not stopped and get_tree().paused and d.guide.asking:
 		var paused_at := d.clock
 		var page := "\n".join(view.on_screen)
 		var shown: Dictionary = view._lesson
 		var phrase: String = shown.get("goal","")
 		var label := TrialGuide.label_of(shown)
-		if phrase!="" and label!="" and page.contains(phrase) and page.contains(label):
-			advice = {"goal":phrase,"school":shown.school,"bolt":shown.get("bolt",true)}
+		if shown.has("school") and phrase!="" and label!="" and page.contains(phrase) and page.contains(label):
+			# The short prompt and its expanded help can use different wording.
+			advice = {"goal":goal,"school":shown.school,"bolt":shown.get("bolt",true)}
+			notebook[goal] = advice
 			tabs += 1
-			print("POT_TAB ",JSON.stringify({"at":_seconds(),"read":phrase,"spell":label}))
+			print("POT_TAB ",JSON.stringify({"at":_seconds(),"goal":goal,"read":phrase,"spell":label}))
 		await _rest(d,1.45 if tabs==1 else 1.1)
 		if d.clock!=paused_at:
 			push_error("Trial clock changed while Tab was visible")
 	_key(KEY_TAB,false)
-	await frames(2)
-	last_ring = ring
-	recheck = _seconds()+3.0
+	if not stopped:
+		await frames(2)
+		if advice.is_empty():
+			retry_after = _seconds()+1.0
+			print("POT_TAB_MISS ",JSON.stringify({"at":_seconds(),"goal":goal}))
 
 
 func _hud() -> Dictionary:
-	var tip: Dictionary = view.get("pot_tip")
+	var tip: Dictionary = view.pot_tip
 	var page := "\n".join(view.on_screen)
-	if tip.is_empty() or not page.contains(tip.goal):
+	if tip.get("goal","")=="" or not page.contains(tip.goal):
 		return {}
 	if tip.has("school") and not page.contains(TrialGuide.label_of(tip)):
 		return {}
@@ -188,51 +196,58 @@ func _play(d: CreatureDirector) -> void:
 		evasions += 1
 		await _walk(d,sidestep,true,0.26)
 		return
-	var strip := advice
-	if active_hud:
-		strip = _hud()
-		if strip.is_empty():
-			await _rest(d,0.08)
+	var strip := _hud()
+	if strip.is_empty():
+		await _rest(d,0.08)
+		return
+	var goal: String = strip.goal
+	if goal!=advice_goal:
+		advice_goal = goal
+		# Remember only what the player has already read during this fight.
+		advice = notebook.get(goal,{})
+		retry_after = 0.0
+	var arrow: Vector2 = strip.get("move",Vector2.ZERO)
+	if not arrow.is_zero_approx():
+		# The route arrow replaces the targeting pointer while moving.
+		var cam := d.yard.magister
+		var dir := cam.flat_right()*arrow.x-cam.flat_forward()*arrow.y
+		if previous!=goal:
+			previous = goal
+			print("POT_MOVE ",JSON.stringify({"t":now,"goal":previous,"feet":_xyz(me)}))
+		if strip.get("hop",false) and now>=next_hop:
+			# Keep walking while jumping, favouring the side away from walls.
+			var across := Vector3.UP.cross(dir)
+			if across.dot(me)>0.0:
+				across = -across
+			hops += 1
+			next_hop = now+1.25
+			await _rest(d,0.17)
+			if not stopped and not d.finished:
+				hit_key(KEY_SPACE)
+				print("POT_HOP ",JSON.stringify({"t":_seconds(),"feet":_xyz(me)}))
+				await _walk(d,dir+across*0.42,false,0.50)
 			return
-		var arrow: Vector2 = strip.get("move",Vector2.ZERO)
-		if not arrow.is_zero_approx():
-			# The route arrow replaces the targeting pointer while moving.
-			var cam := d.yard.magister
-			var dir := cam.flat_right()*arrow.x-cam.flat_forward()*arrow.y
-			if previous!=strip.goal:
-				previous = strip.goal
-				print("POT_MOVE ",JSON.stringify({"t":now,"goal":previous,"feet":_xyz(me)}))
-			if strip.get("hop",false) and now>=next_hop:
-				# The prompt to jump is on screen. Keep the direction held
-				# while jumping, slightly favouring the side away from walls.
-				var across := Vector3.UP.cross(dir)
-				if across.dot(me)>0.0:
-					across = -across
-				hops += 1
-				next_hop = now+1.25
-				await _rest(d,0.17)
-				if not stopped and not d.finished:
-					hit_key(KEY_SPACE)
-					print("POT_HOP ",JSON.stringify({"t":_seconds(),"feet":_xyz(me)}))
-					await _walk(d,dir+across*0.42,false,0.50)
-				return
-			await _walk(d,dir,false,0.18)
+		await _walk(d,dir,false,0.18)
+		return
+	# The full hint can also appear in the arena if the player is stuck.
+	# _hud() verified its goal and actual spell label on this frame.
+	if strip.has("school"):
+		advice = {"goal":goal,"school":strip.school,"bolt":strip.get("bolt",true)}
+	elif strip.get("ask",false):
+		if advice.is_empty():
+			if now>=retry_after:
+				await _read_tab(d,goal)
+			else:
+				await _rest(d,0.10)
 			return
-		if not strip.has("school"):
-			await _rest(d,0.08)
-			return
+		strip = advice
+	else:
+		await _rest(d,0.08)
+		return
 	var ring: Vector3 = d.clue.focus()
 	if not ring.is_finite():
 		await _rest(d,0.06)
 		return
-	var show_first := active_hud and last_ring==Vector3.INF and OS.get_environment("SHOW_TAB")=="1"
-	if show_first or not active_hud and (last_ring.distance_to(ring)>1.6 or _seconds()>=recheck):
-		await _read_tab(d,ring)
-		return
-	if strip.is_empty():
-		await _rest(d,0.10)
-		return
-	var goal: String = strip.goal
 	var around := me-trunk
 	var toward := _flat(ring)-trunk
 	var gap := me.distance_to(_flat(ring))
@@ -246,19 +261,8 @@ func _play(d: CreatureDirector) -> void:
 		_last_log = now
 		print("POT_HINT ",JSON.stringify({"t":now,"goal":goal,"glyph":strip.get("school",""),
 			"mark":_xyz(ring),"feet":_xyz(me),"tries":tried}))
-	# Keep a lane around the trunk when the strip says to go round or
-	# the marked root lies on the opposite side. No path/AI queries.
 	var out := around.normalized()
 	var left := Vector3.UP.cross(out)
-	var go_round := goal==Loc.t(ROUND_TREE)
-	if not active_hud and (go_round or absf(angle)>1.12):
-		var direction := signf(angle) if absf(angle)>0.24 else side
-		var steer := left*direction+out*clampf((5.9-around.length())*0.68,-0.85,1.45)
-		var dash := absf(angle)>1.38 and now>next_step and around.length()<7.4
-		if dash:
-			next_step = now+2.5
-		await _walk(d,steer,dash,0.20)
-		return
 	# Wait for the visible mana bar on our feet. Keep moving sideways,
 	# close long shots and steer away from the greenhouse walls.
 	var reserve := 16.0 if strip.school!="fire" else 12.0
@@ -287,7 +291,7 @@ func _play(d: CreatureDirector) -> void:
 	# Aim only at the mark. If a different clue takes its place mid-stroke,
 	# keep aiming at the old location instead of anticipating the new one.
 	var aim := func() -> Vector3:
-		if active_hud and _hud().get("goal","")!=goal:
+		if _hud().get("goal","")!=goal:
 			return ring
 		var target: Vector3 = d.clue.focus()
 		return target if target.distance_to(ring)<1.7 else ring

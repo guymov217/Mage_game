@@ -56,6 +56,8 @@ func _check_pot(view: View) -> void:
 	if tip.has("school"):
 		t.check(tip.move == Vector2.ZERO and tip.bolt,"clear shot shows a Bolt, no walking arrows")
 		lines.append(TrialGuide.label_of(tip))
+	elif tip.get("ask",false):
+		t.check(tip.move.is_zero_approx() and not tip.has("school"),"the live observation has no solution glyph")
 	else:
 		t.check(is_equal_approx(tip.move.length(),1.0),"a blocked shot shows a direction instead of a spell")
 	lines.append(tip.goal)
@@ -199,7 +201,15 @@ func test_first_boss_shows_the_way_then_the_target() -> void:
 	t.eq(View.Pot.plan(s,{}).goal,Loc.t("Follow the arrows for a clear shot at the glass."),"the jar, not the heart")
 	s.id = "jar"
 	s.via = []
-	t.eq(View.Pot.plan(s,{}).goal,Loc.t("Break the glass around the heart."),"then break the jar")
+	var jar := View.Pot.plan(s,{})
+	t.eq(jar.goal,Loc.t("Break the glass around the heart."),"then break the jar")
+	for part in ["root","jar","crown","heart","vines"]:
+		s.id = part
+		var full := View.Pot.plan(s,{})
+		var sign := View.Pot.hint(s,full,false)
+		t.check(sign.get("ask",false) and not sign.has("school") and sign.goal!=full.goal,
+			"discover %s before showing a solution"%part)
+		t.eq(View.Pot.hint(s,full,true),full,"no progress gives the same help as Tab")
 
 
 func test_the_defeat_page_offers_help_after_two_defeats() -> void:
