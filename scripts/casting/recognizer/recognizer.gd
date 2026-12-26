@@ -824,6 +824,7 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			_why_tag = "%s@%d" % [c["kind"], ci3]
 			cl = _classify_tail(tpts, gpts, gbox, stroke.caster_screen, {"stop": c["kind"] == "stop",
 				"loop": int(_strip_loops(gpts, gbox.size.length())["loops"]) > 0,
+				"chain_axis": stroke.caster_screen - stroke.crosshair if k0 > f.first_k and c.kind in ["corner", "hook", "hook_on"] else Vector2.ZERO,
 				"vs": vs.slice(ci3), "glyph_speed": glyph_speed})
 		if c.kind == "retrace" and cl.get("ending", "") not in FLICKS:
 			continue
@@ -1770,6 +1771,20 @@ func _classify_tail(tail: PackedVector2Array, glyph: PackedVector2Array, gbox: R
 					var back := leg[-1] - leg[0]
 					if back.dot(b_vec) >= 0.75 * b_vec.length_squared() and _bow_of(leg) <= _bow and rad_to_deg(absf(a_vec.angle_to(back))) >= _imbue_turn:
 						aim = rad_to_deg(absf(back.angle_to(caster - leg[0])))
+				# A comma can leave the second sign far off centre. For a full
+				# fold that only just misses the body from its tip, also check
+				# the initial drawing axis. Its long, straight return must
+				# actually bring the pen closer to the projected caster.
+				if aim > _imbue_aim and cue.get("chain_axis", Vector2.ZERO) != Vector2.ZERO and _has_power("imbue") \
+						and apex >= 3 and tail.size() >= apex + 5 and turn >= 180.0 - _corner \
+						and a_vec.length() >= _tail_min * gdiag and b_vec.length() >= _core_hook * gdiag \
+						and tail[-1].distance_squared_to(caster) < to_caster.length_squared():
+					var margin := rad_to_deg(atan(2.0 * _bow))
+					var run := tail[-1] - tail[apex + 1]
+					var axis_aim := rad_to_deg(absf(run.angle_to(cue.chain_axis)))
+					if aim <= _imbue_aim + margin and axis_aim <= margin and run.dot(b_vec) >= 0.75 * b_vec.length_squared() \
+							and _bow_of(tail.slice(apex + 1)) <= _bow:
+						aim = axis_aim
 				# (where an imbue has no power, only a hook with a long way back is one)
 				if aim <= _imbue_aim and (_has_power("imbue") or b_vec.length() >= _core_hook * gdiag):
 					return {"ending": "imbue", "rounded": rounded, "apex": apex, "straight": 1.0, "len": clampf(b_vec.length() / (0.5 * gdiag), 0.0, 1.0), "dir": b_vec.normalized()}

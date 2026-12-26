@@ -12,14 +12,27 @@ func test_784_ordered_bolts_in_each_locale_keep_their_reference_names() -> void:
 		ids.append(GlyphBank.school_of(glyph))
 	var cases := []
 	var references := {}
+	var by_order := {}
 	for a: String in ids:
 		for b: String in ids:
 			var parts := Grammar.name_parts(a, b, "bolt", false)
 			var ref := Grammar.name_from_parts(parts)
 			references[ref] = int(references.get(ref, 0)) + 1
+			by_order[a + "|" + b] = ref
 			cases.append({"a":a, "b":b, "parts":parts, "ref":ref})
 	t.eq(cases.size(), 784, "all inputs including doubles")
-	t.eq(references.size(), 755, "original English names retained")
+	t.eq(by_order.size(), 784, "each order tested exactly once")
+	# Rain Veil split from Floating Water. Bonesetter replaced a generic
+	# name without merging with Lifeline. Neither pair needs a suffix.
+	t.eq(by_order["water|levitation"], "Rain Veil Lance", "rain screen")
+	t.eq(by_order["levitation|water"], "Floating Water Lance", "suspended globe")
+	t.eq(by_order["telekinesis|life"], "Bonesetter Lance", "the new name")
+	t.eq(by_order["life|telekinesis"], "Lifeline Lance", "the reverse keeps its name")
+	t.eq(references.size(), 756, "English reference names")
+	for row: Dictionary in cases:
+		if int(references[row.ref]) > 1:
+			t.eq(references[row.ref], 2, "only two orders may share " + String(row.ref))
+			t.eq(by_order[row.b + "|" + row.a], row.ref, "only mirrored orders may share a name")
 	var old := Loc.code()
 	for lang: Array in Loc.LANGS:
 		Loc.apply(lang[0])
@@ -38,7 +51,7 @@ func test_784_ordered_bolts_in_each_locale_keep_their_reference_names() -> void:
 			elif shown != original:
 				bad.append(row.ref)
 			selected[shown] = true
-		t.eq(changed, 58, "only 29 mirrored pairs in " + str(lang[0]))
+		t.eq(changed, 56, "only 28 mirrored pairs in " + str(lang[0]))
 		t.eq(selected.size(), 784, "unique local labels in " + str(lang[0]))
 		t.check(bad.is_empty(), "original title retained and order appears once " + str(bad.slice(0, 4)))
 	Loc.apply(old)

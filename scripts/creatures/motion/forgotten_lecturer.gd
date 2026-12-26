@@ -44,6 +44,11 @@ func pose(dt: float) -> void:
 	_bend("head",Vector3(-0.08*lift+0.26*after("ruler",0.16),0,0))
 	_bend("arm_l1",Vector3(0.10*lift,0,-0.25*lift+0.20*after("ruler",0.12)))
 	# The room's things answer him: the slate rocks on its easel, and jumps at a blow; his books slide and hop.
+	# CreatureVisual pins the furniture in world space while the books
+	# spring open. Keep its bones still too, so the visible cells and
+	# their swept contacts stay with the stack as the teacher recoils.
+	if a.memory.has("slate_frame"):
+		return
 	var jolt := maxf(fire,after("ruler",0.12))*sin(t*31.0)
 	_bend("easel",Vector3(0.02*sin(t*0.9),0,0.018*sin(t*1.1)+0.03*jolt))
 	_bend("slate",Vector3(0.045*sin(t*1.1)+0.05*jolt,0.035*sin(t*0.7),0.035*sin(t*1.1-0.6)+0.05*jolt))

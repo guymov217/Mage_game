@@ -38,6 +38,16 @@ func _shot(d: CreatureDirector, school: String, aim: Callable) -> CastEvent:
 	return ev
 
 
+## The books can be hit from the entrance. An answer on the slate or
+## the teacher is judged only from the marked seat, even during a pause.
+func _take_seat(d: CreatureDirector) -> void:
+	var a := d.active[0]
+	var seat: Vector3 = a.memory.seat
+	t.check(seat.is_finite() and not Lecturer.seated(a,d.player()),"first seat away from the entrance")
+	await act(d,{"toward":seat,"stop":0.55})
+	t.check(a.memory.move=="lesson" and Lecturer.seated(a,d.player()),"walked into the chalk ring before answering")
+
+
 func _desk(d: CreatureDirector) -> bool:
 	var a := d.active[0]
 	var m := a.memory
@@ -77,10 +87,11 @@ func test_paid_books_shove_only_the_teacher_then_resume_the_same_chalk() -> void
 		await _rest(d,0.60)
 		var along := (a.pos()-teacher).dot(m.desk_away)
 		var drift := stand.distance_to(Lecturer.board(a))
+		var book_drift := a.part_target("desk").distance_to(books)
 		var cells := Lecturer.Art.cells(a)
-		print("ORDAN_DESK_PUSH ",JSON.stringify({"away":along,"frame_drift":drift,"cells":cells.size(),
+		print("ORDAN_DESK_PUSH ",JSON.stringify({"away":along,"frame_drift":drift,"book_drift":book_drift,"cells":cells.size(),
 			"left":a.telegraph,"at_hit":paused,"age":a.age}))
-		t.check(along>0.60 and along<=1.21 and drift<0.02 and a.part_target("desk").distance_to(books)<0.04,
+		t.check(along>0.60 and along<=1.21 and drift<0.02 and book_drift<0.04,
 			"the real teacher recoils while the slate and stack stay put")
 		t.check(absf(paused-a.telegraph)<0.025 and cells.size()<1300 and not Lecturer.desk_offer(a),
 			"frozen writing and bounded page animation")
@@ -98,6 +109,8 @@ func test_an_answer_during_the_push_still_needs_the_right_glyph() -> void:
 	var d := await _open()
 	var a := d.active[0]
 	var m := a.memory
+	var first := int(m.lesson_id)
+	await _take_seat(d)
 	if await _desk(d):
 		var ev := await _shot(d,"fire",func(): return Lecturer.aim(a))
 		t.check(ev!=null and a.age<m.desk_until and m.stage==1 and m.correct==1 and m.claimed==["fire"]
@@ -106,13 +119,17 @@ func test_an_answer_during_the_push_still_needs_the_right_glyph() -> void:
 			if d.finished or m.move=="lesson":
 				break
 			await get_tree().physics_frame
-		t.check(m.move=="lesson" and m.phase=="seminar" and not Lecturer.desk_offer(a),"no repeated desk next lesson")
+		# The five-act exam opens with two single-glyph lessons. At the
+		# second one a fresh desk would still be eligible without the hit.
+		t.check(m.move=="lesson" and m.lesson_id==first+1 and m.stage==1 and m.phase=="lecture"
+			and m.payload=="" and m.desk_cast!=null and not Lecturer.desk_offer(a),"no repeated desk next lesson")
 	await _close(d)
 
 
 func test_animation_aimed_at_the_board_is_still_a_mistake() -> void:
 	var d := await _open()
 	var a := d.active[0]
+	await _take_seat(d)
 	await _shot(d,"animation",func(): return Lecturer.board(a))
 	var m := a.memory
 	t.check(m.move=="red_correction" and m.desk_cast==null and m.desk_at<0.0 and m.stage==0,
