@@ -38,6 +38,7 @@ Counted from the data on 25 December. The older 24 also need their other forms: 
 | --- | --- | --- | --- |
 | A | 6 | about 35 minutes (the lead's measure) | includes the shared forms, floor, steam and lodged blocks, the common matrix of forms and the film script |
 | B | 6 | about 40 minutes of work, and as much again of runs (tests, bots, film) | the ice floor, rime and snow blocks are new; the harness and the film script of batch A were used as they stood. The slowest part is one engine at a time |
+| G | 7 | about 4 minutes per pair for final integration and checks, excluding parallel preparation | roughly 29 minutes from joining the seven contributions through tests and the second recording. Includes the 42-pair visual review. The full gate remains open. |
 
 ### What to check in every batch (each of these was found late once)
 
@@ -167,7 +168,17 @@ Blocks: carrier, cut.
 | blades + air | Scythe | One wide flat crescent that mows a horizontal lane at one height: every rope, banner and limb in its plane is cut. |
 | blades + ice | Frostbite | A frozen cut: no bleeding while frozen, the nearest joint locks, and the part is stage 1 for a blunt shatter. |
 
-### G. Matter with an edge, and the two thaws
+### G. Matter with an edge, and the two thaws (`game/pairs-wave1g-2026-12-26`)
+
+Each row has eight forms. A paid sweep exercised 56 wizard cases, plus 42 moving toad cases for the six forms in the creature sweep. For all 50 mixed registry entries, including the five-form Fire then Nature, there were 100 Bolt casts from both seats, 50 single chest Bolt survival checks and 200 Bolt encounters across a toad, a living bell, the Pot Heart and the Moth Mother. These runs use the normal recognition path with redraws allowed. The separate first-attempt check got 21 of 21 paid Bolts for G with the three fixed noise and tilt samples in `test_edge_pairs`. This gives no guarantee for other drawings or endings.
+
+The first thaw Walls looked too close in projection. Splash now throws arcing spray above the hot jets. Runoff leaves gaps between the spillways. Colourless projected overlap at twelve metres fell from 0.748 to 0.445 between them. The largest of 21 comparisons in G was 0.676. The runoff suite also checks flight art and actual firing lanes.
+
+#### Review of the 42 ordinary pairs
+
+A separate agent received a numbered, shuffled set without captions, spell gestures or sound and the list of ideas. It reviewed sampled frames of each launch, close impact and Wall in the same courtyard. This used 15 frames per clip from the recorded takes. Durations differed. The key was held separately. It named 42/42, with 35 high and seven medium confidence. The two small blue shots Jetcut and Glass Cut were especially hard to separate at the wrist. The other uncertain reads were Quarry, Hailstone, Water then Fire, Ice then Telekinesis and Blades then Ice. A continuous groove in stone and a snap on an already frozen limb require separate setups. A human review at combat speed is still due.
+
+The same 12 seeds (1 through 12) ran with tier 5 in the first seat against tier 4. Use `--probe duel_bot_batch 5 1 --count=12` with `--skip-pairs=all`, `--skip-pairs=<G>`, `--only-pairs=<G>` and `--only-pairs=all`. Substitute `fire+blades,water+blades,earth+blades,air+blades,ice+blades,fire+ice,ice+fire` for <G>. All 48 fights finished. The higher tier won 12, 9, 11 and 7 respectively. The first two samples predate the surface-cut correction. All precede the restricted-book ending fix. All ordinary bot tactics already use allowed duel endings. The log counts first emitted pair events and tagged hits. A missed cast may emit no event. Shear had no event in those samples. A focused test checks that the planner picks Shear against a running caster with either a Bolt-only or a Burst-only book. Repeat with swapped seats and check natural close play before drawing balance conclusions.
 
 Blocks: carrier, cut, crystal.
 
@@ -177,9 +188,9 @@ Blocks: carrier, cut, crystal.
 | water + blades | Jetcut | Pressurised water with an edge: a thin wet cut with a shove, and as a beam the only pair that truly scores stone. |
 | earth + blades | Flint | A LOW RING OF FLINT CHIPS that cut shallow and STRIKE SPARKS on metal, lighting the cloth of whoever wears it. |
 | air + blades | Shear | A gust full of small blades: many shallow cuts on the facing side of everyone in the cone, cloth shredded, balance lost. |
-| ice + blades | (composed) | A glass-cutter: a thin cut that bleeds normally on warm flesh; a large shard scores any frozen part and it snaps off whole. |
-| fire + ice | Thaw | The ice load melts in the ball into scalding water: a wet, scalded, unburnt target, and every ice near it unlocks. |
-| ice + fire | Thaw | Thaw from inside the stab: the shard melts in the wound and its scalding runoff soaks and unfreezes only the body below the impact point. |
+| ice + blades | Glass Cut | A glass-cutter: a thin cut that bleeds normally on warm flesh; a large shard scores any frozen part and it snaps off whole. |
+| fire + ice | Thaw Splash | The ice load melts in the ball into scalding water: a wet, scalded, unburnt target, and every ice near it unlocks. |
+| ice + fire | Thaw Runoff | Thaw from inside the stab: the shard melts in the wound and its scalding runoff soaks and unfreezes only the body below the impact point. |
 
 ## Wave 2 (20)
 

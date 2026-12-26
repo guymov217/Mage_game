@@ -490,3 +490,11 @@ test_whiplash
 test_rivet
 test_hook
 test_hand_pairs
+test_pairs_cinder
+test_pairs_jetcut
+test_pairs_flint
+test_pairs_shear
+test_glass_cut
+test_thaw_splash
+test_thaw_runoff
+test_edge_pairs

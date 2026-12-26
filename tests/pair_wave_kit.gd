@@ -34,9 +34,9 @@ func _form(id: String, form: String) -> void:
 	var story: bool = form in ["raise", "imbue"]
 	var m: DuelMatch = await lab_match(BOOK[id]) if story else await plain()
 	# Feet settle outwards by about 0.6 m per fighter after the spawn warp.
-	# Keep short-range grabs near the intended 2.6 m at the actual release.
-	var short_grab := GlyphBank.school_of(BOOK[id][-1]) == "telekinesis" and id in ["fire_grasp","undertow","ricochet_volley","whiplash","rivet","hook"]
-	var close_gap := 1.5 if short_grab else 2.6
+	# Keep short-range spells near the intended 2.6 m at the actual release.
+	var close_gap := 1.5 if id in ["fire_grasp", "undertow", "ricochet_volley", "whiplash", "rivet", "hook",
+		"flint", "shear", "cinder", "jetcut", "glass_cut", "thaw_splash", "thaw_runoff"] else 2.6
 	await lane(m, close_gap if form in ["burst", "nova"] else 5.0)
 	var f := m.wizard(1).f
 	var me := m.wizard(0).f

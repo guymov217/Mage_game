@@ -418,5 +418,236 @@
         "why": "catch a runner on a curtain of barbs"
       }
     ]
+  },
+  "fire+blades": {
+    "script": "res://scripts/duel/pairs/cinder.gd",
+    "tuning": "lab.cinder",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "still",
+          "no_ward",
+          "wood"
+        ],
+        "why": "fan hot shards across the dry cover behind him"
+      },
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "a spray of cinders in every direction at close quarters"
+      }
+    ]
+  },
+  "water+blades": {
+    "script": "res://scripts/duel/pairs/jetcut.gd",
+    "tuning": "lab.jetcut",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "beam",
+        "when": [
+          "cornered",
+          "still",
+          "no_ward"
+        ],
+        "why": "score a seam in his cover if he ducks"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "on_floor",
+          "wet",
+          "no_ward"
+        ],
+        "why": "force him back on the wet stone"
+      }
+    ]
+  },
+  "earth+blades": {
+    "script": "res://scripts/duel/pairs/flint.gd",
+    "tuning": "lab.flint",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "skip stone blades under his guard at boot height"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "on_floor",
+          "still",
+          "no_ward"
+        ],
+        "why": "break a rock at his feet before he jumps"
+      }
+    ]
+  },
+  "air+blades": {
+    "script": "res://scripts/duel/pairs/shear.gd",
+    "tuning": "lab.shear",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "near",
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "catch his exposed sleeves and push him off balance"
+      },
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "runs",
+          "no_ward"
+        ],
+        "why": "a spinning screen of splinters around a close runner"
+      }
+    ]
+  },
+  "ice+blades": {
+    "script": "res://scripts/duel/pairs/glass_cut.gd",
+    "tuning": "lab.glass_cut",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "still",
+          "no_ward"
+        ],
+        "why": "score a narrow line through brittle ice"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "runs",
+          "near"
+        ],
+        "why": "close the lane with edged glass"
+      }
+    ]
+  },
+  "fire+ice": {
+    "script": "res://scripts/duel/pairs/thaw_splash.gd",
+    "tuning": "lab.thaw_splash",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "still",
+          "no_ward"
+        ],
+        "why": "wet a whole target for the next arc"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "runs",
+          "near"
+        ],
+        "why": "draw the runner into a scalding curtain"
+      }
+    ]
+  },
+  "ice+fire": {
+    "script": "res://scripts/duel/pairs/thaw_runoff.gd",
+    "tuning": "lab.thaw_runoff",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "still",
+          "no_ward"
+        ],
+        "why": "catch the chest and let the water run down"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "runs",
+          "on_floor"
+        ],
+        "why": "wet the legs as they cross the snare"
+      }
+    ]
   }
 }

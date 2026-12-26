@@ -41,7 +41,10 @@ func test_each_pair_has_its_one_reason() -> void:
 			if option.pair == pair:
 				return option.form
 		return ""
-	var early := func(foe: Dictionary) -> Array: return names.call(foe).filter(func(id): return id not in ["earth+fire", "water+earth", "ice+earth", "earth+air", "blades+ice"])
+	var early := func(foe: Dictionary) -> Array: return names.call(foe).filter(func(id): return id not in ["earth+fire", "water+earth", "ice+earth", "earth+air", "blades+ice", "ice+fire"])
+	t.eq(options.call({"ward": true}, "ice+fire"), "rune", "Runoff catches the guarded runner at the floor")
+	t.eq(options.call({"ward": true, "airborne": true}, "ice+fire"), "", "no floor snare at a jumping target")
+	t.eq(options.call({"ward": true, "vel": Vector3.ZERO}, "ice+fire"), "", "never fire the shard into a raised Ward")
 	t.eq(options.call({"ward": true}, "blades+ice"), "rune", "Frostbite can catch a guarded runner only at his feet")
 	t.eq(options.call({"vel": Vector3.ZERO}, "blades+ice"), "bolt", "a stationary open target gets the freezing cut")
 	t.eq(options.call({"vel": Vector3.ZERO, "ward": true}, "blades+ice"), "", "no frost bolt into a shield")
@@ -53,6 +56,16 @@ func test_each_pair_has_its_one_reason() -> void:
 	t.check("earth+water" in names.call({"drawing": true, "pos": m.wizard(1).f.torso.global_position + Vector3(-4, 0, 0)}), "his arm is out and near: clay on it")
 	t.check("fire+earth" in names.call({"down": true}) and "fire+earth" not in names.call({}), "he is down: the melt")
 	var close := {"pos": m.wizard(1).f.torso.global_position + Vector3(-3, 0, 0)}
+	t.eq(options.call(close, "fire+blades"), "burst", "a close open runner gets Cinder's fan")
+	t.eq(options.call(close, "earth+blades"), "burst", "Flint spreads over the near floor")
+	t.eq(options.call(close.merged({"airborne": true}), "earth+blades"), "", "no low flint ring under a jumping runner")
+	t.eq(options.call(close, "air+blades"), "burst", "Shear catches a nearby rush")
+	t.eq(options.call(close.merged({"drawing": true}), "air+blades"), "bolt", "Shear targets the casting hand first")
+	t.eq(options.call(close.merged({"drawing": true, "ward": true}), "air+blades"), "", "a Ward blocks both tactics")
+	for edge: String in ["ice+blades", "fire+ice"]:
+		t.eq(options.call(close, edge), "wall", edge + " cuts off a near runner")
+		t.eq(options.call({"vel": Vector3.ZERO}, edge), "bolt", edge + " targets a stationary wizard")
+	t.eq(options.call(close, "water+blades"), "", "no water jet across a dry open lane")
 	t.check("water+ice" in names.call({}) and "water+ice" not in names.call({"vel": Vector3.ZERO}), "he runs: ice under him")
 	t.check("ice+earth" in names.call(close.merged({"ward": true})) and "ice+earth" not in names.call(close), "his Ward is up: the stone that comes down behind it")
 	t.check("earth+ice" in names.call({"vel": Vector3.ZERO}) and "earth+ice" not in names.call({}), "he stands: the crack plants him")
@@ -80,6 +93,9 @@ func test_each_pair_has_its_one_reason() -> void:
 	timber.away()
 	var wet_at: Vector3 = close.pos.slide(UP)
 	pairs_of(m).water_floor.lay(wet_at, 0.86, 2.0)
+	t.eq(options.call(close, "water+blades"), "bolt", "a runner on wet ground is a Jetcut target")
+	t.eq(options.call(close.merged({"ward": true}), "water+blades"), "", "Jetcut waits out a Ward")
+	t.eq(options.call(close.merged({"airborne": true}), "water+blades"), "", "a jump clears the wet ground")
 	t.check("telekinesis+water" in names.call(close) and "telekinesis+water" not in names.call(close.merged({"ward": true})), "the bot sees a nearby puddle to move")
 	t.check("telekinesis+earth" in names.call({"drawing": true}) and "telekinesis+earth" not in names.call({"drawing": true, "ward": true}), "the exposed drawing hand gives the quarry time")
 	t.check("telekinesis+air" in names.call(close.merged({"vel": Vector3.ZERO})) and "telekinesis+air" not in names.call(close), "a still target for Throughshot")
@@ -103,6 +119,24 @@ func _gem_at(c: Node) -> Vector3:
 	for g: Dictionary in c.gems:
 		return (g.at as Vector3) + UP * 0.8
 	return Vector3.ZERO
+
+
+func test_a_restricted_book_never_asks_for_a_forbidden_shear() -> void:
+	var m := await _thinker()
+	var sc := _scene(m, {"drawing": true, "pos": m.wizard(1).f.torso.global_position + Vector3(-3, 0, 0)})
+	var brain: Sense = m.bot._pairs
+	var plain := {"symbols": ["spiral"], "ending": "bolt"}
+	for form: String in ["bolt", "burst"]:
+		m.casters[1].forms_allowed = [form]
+		plain.ending = form
+		var found := false
+		for i in 48:
+			var intent := brain.attack(sc[0], sc[1], BOOK.shear, plain)
+			t.eq(intent.ending, form, "only the allowed ending can be chosen")
+			if intent.symbols == BOOK.shear:
+				found = true
+		t.check(found, "the running caster still gives a reason for Shear " + form)
+	await Kit.close(self, m)
 
 
 func test_a_higher_rank_draws_them_more() -> void:
