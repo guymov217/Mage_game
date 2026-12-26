@@ -534,3 +534,11 @@ test_pairs_fulgurite
 test_pairs_charged
 test_pairs_tempest
 test_pair_bolt_aim
+test_pairs_scatter
+test_pairs_insulator
+test_pairs_shiver
+test_pairs_sting
+test_pairs_sling
+test_arc_gap
+test_fernmark
+test_pairs_wave3l

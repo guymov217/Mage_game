@@ -1671,5 +1671,359 @@
         "why": "place an electric crosswind ahead of the runner"
       }
     ]
+  },
+  "lightning+air": {
+    "script": "res://scripts/duel/pairs/scatter.gd",
+    "tuning": "lab.scatter",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "wet",
+          "no_ward"
+        ],
+        "instant": true,
+        "why": "blow a wet conductor out of the chain"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "drive them out of cover with successive snaps"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "runs",
+          "on_floor"
+        ],
+        "why": "deflect a charge"
+      },
+      {
+        "form": "raise",
+        "when": [
+          "still",
+          "on_floor"
+        ],
+        "why": "push a guard off their post"
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "break a crowd"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "dry_hem",
+          "runs"
+        ],
+        "why": "repel a pursuer away from nearby iron"
+      }
+    ]
+  },
+  "ice+lightning": {
+    "script": "res://scripts/duel/pairs/insulator.gd",
+    "tuning": "lab.insulator",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "when": [
+          "he_draws",
+          "no_ward"
+        ],
+        "arm": true,
+        "form": "bolt",
+        "why": "catch the exposed drawing arm before he can switch hands"
+      },
+      {
+        "when": [
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "form": "wall",
+        "why": "put charged glass in the stride of a runner"
+      },
+      {
+        "when": [
+          "still",
+          "no_ward",
+          "far"
+        ],
+        "arm": true,
+        "form": "bolt",
+        "why": "pick out a steady wand wrist with a straight shard"
+      }
+    ]
+  },
+  "lightning+ice": {
+    "script": "res://scripts/duel/pairs/shiver.gd",
+    "tuning": "lab.shiver",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "when": [
+          "wet",
+          "no_ward"
+        ],
+        "form": "bolt",
+        "instant": true,
+        "why": "follow a soaked sleeve before it dries"
+      },
+      {
+        "when": [
+          "runs",
+          "no_ward",
+          "on_floor"
+        ],
+        "form": "wall",
+        "why": "catch a runner across a strand of sleet"
+      },
+      {
+        "when": [
+          "still",
+          "no_ward",
+          "far"
+        ],
+        "form": "bolt",
+        "instant": true,
+        "why": "lock an exposed joint while the rival stands still"
+      }
+    ]
+  },
+  "telekinesis+lightning": {
+    "script": "res://scripts/duel/pairs/sting.gd",
+    "tuning": "lab.sting",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "still",
+          "no_ward"
+        ],
+        "instant": true,
+        "why": "trap the next drawing hand"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "hold a buzzing grip on the busy wand"
+      },
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "tag held blades and wands"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "runs",
+          "on_floor"
+        ],
+        "why": "put a charge in the next bootfall"
+      },
+      {
+        "form": "raise",
+        "when": [
+          "faces_me",
+          "on_floor"
+        ],
+        "why": "punish a wand aimed at the rod"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "runs",
+          "no_ward"
+        ],
+        "why": "make a wand pass through the lattice"
+      }
+    ]
+  },
+  "lightning+telekinesis": {
+    "script": "res://scripts/duel/pairs/sling.gd",
+    "tuning": "lab.sling",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "cornered",
+          "no_ward"
+        ],
+        "instant": true,
+        "why": "fling a rival at the near wall"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "turn a caster out of their line"
+      },
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "whip three ankles across the rush"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "cornered",
+          "on_floor"
+        ],
+        "why": "use the wall beside the trap"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "runs",
+          "on_floor"
+        ],
+        "why": "reverse a moving rival"
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor"
+        ],
+        "why": "open up room to escape"
+      }
+    ]
+  },
+  "blades+lightning": {
+    "script": "res://scripts/duel/pairs/arc_gap.gd",
+    "tuning": "lab.arc_gap",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "wet",
+          "no_ward"
+        ],
+        "why": "let the crescent jump the last gap to wet cloth"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "wet",
+          "runs",
+          "near"
+        ],
+        "why": "catch a soaked sleeve before it clears the curtain"
+      }
+    ]
+  },
+  "lightning+blades": {
+    "script": "res://scripts/duel/pairs/fernmark.gd",
+    "tuning": "lab.fernmark",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "wet",
+          "no_ward",
+          "far"
+        ],
+        "instant": true,
+        "why": "thread a branching cut through a distant conductor"
+      },
+      {
+        "form": "burst",
+        "when": [
+          "near",
+          "no_ward",
+          "runs"
+        ],
+        "why": "fan out fern cuts across a runner's path"
+      }
+    ]
   }
 }

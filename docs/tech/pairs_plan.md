@@ -41,6 +41,7 @@ Counted from the data on 25 December. The older 24 also need their other forms: 
 | G | 7 | about 4 minutes per pair for final integration and checks, excluding parallel preparation | roughly 29 minutes from joining the seven contributions through tests and the second recording. Includes the 42-pair visual review. The full gate remains open. |
 | H | 7 | about 5 minutes per pair from integration through filming, excluding parallel preparation | Includes investigating first-release errors, replaying three conditional outcomes and checking creature state. The combined gate remains open. |
 | K | 6 | roughly 5 minutes per pair during integration and verification | Six lightning orders, separate preproduction in parallel. Full combined gate pending. |
+| L | 7 | about two minutes per pair through initial checks and filming | Excludes parallel preparation and pending full roster sweeps. |
 
 ### What to check in every batch (each of these was found late once)
 
@@ -257,6 +258,22 @@ Freefall (Gravity then Space) carries downward speed between mouths. A single es
 - KCore26 passed 42 checks for Field Notes, bot decisions, existing pulses, school bolts and the shadow wire. KSeats26 and KBeasts26 cover both seats and four creature bodies. KSeats26 passed all four checks with 152 seat launches and 76 single-Bolt survival cases. KBeasts26 passed six checks with 304 Bolt rows. The Bell Market recording StormSchool shows eighteen clean releases in three views per order. A release does not guarantee a hit.
 - In twelve seeds per book, seat zero (tier 5 vs 4) won 5 with the prior book, 8 with just K and 9 with everything. Seeds 3 and 9 of the full book reached the clock. Fire + Lightning never came up in K-only. With only this order enabled and sides swapped on seeds 13 to 16, both bots launched it and one hit was credited. K-only saw no credited Fulgurite or Charged hits despite launches. Investigate leading a running target and count non-damaging water contacts separately. A small bot sample cannot settle balance.
 - KNoisy26 launched 142 of 144 first attempts correctly. Two paid solo Orbits replaced Earth + Lightning Wall and Air + Lightning Wall. Keep the original failures. Replay the same inputs after a separate reader change. The gate for main has not run on the combined work.
+
+### L. Seven more Lightning orders (`game/pairs-wave3l-2026-12-26`)
+
+| First, then second | What to watch | How to answer |
+| --- | --- | --- |
+| Lightning + Air | Each hop blows its target away from the last link. A puddle can send a gust too. | Spread out before the strike. Leave the water. |
+| Ice + Lightning | A charge stays in the struck limb. A hit on the wand arm interferes with drawing. | Move the wand to the free arm. |
+| Lightning + Ice | Current freezes its wet entry point. A frozen step can end the chain. | Stay dry. Fire can restore movement and conductivity. |
+| Telekinesis + Lightning | The wand is primed to shock its owner on the next drawing motion. | Touch its tip to the ground before drawing. |
+| Lightning + Telekinesis | A brief loss of muscle control lets the ankle swing round before a sideways throw. | Use a facing Ward or break the hold with Arcane. |
+| Blades + Lightning | A moving edge can jump a small gap to a conductor. A nearer dry arm can still catch the blade. | Stay dry and out of reach. Deflect the edge with earth. |
+| Lightning + Blades | Shallow cuts branch out in sequence from the point of contact. | Armour limits branching. Earth can stop the arc. |
+
+The eight forms deliver each order's mechanic in different ways. A hit, a launch and a tactical choice are separate observations. The registry now has 82 ordered mixed pairs covering eight forms. Fire + Nature still has partial coverage. Of 756 orders, 674 still need one or more forms.
+
+In the L tests, 56 wizard deliveries and 42 moving creature cases ran alongside specific checks on the other seat, Wards, bolts and coats. The greatest overlap among the 21 wall silhouette comparisons at twelve metres was 0.673. The input probe made 168 paid first releases of the intended form across three generated hands. The dry forearm and the offset path to the wet chest are separate regression cases. A successful input does not imply that the intended limb was struck.
 
 ### Planned roster
 

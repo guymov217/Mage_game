@@ -338,6 +338,11 @@ func in_grace() -> bool:
 
 ## Whether a rune's control on him takes `what` now (RuneTrap.takes: "draw", "turn", "step"...).
 func held_from(what: String) -> bool:
+	# The insulated dart only takes drawing from the hand it caught.
+	# Passing the wand to the free hand is a live counter.
+	if what == "draw" and is_instance_valid(wizard) and is_instance_valid(wizard.f):
+		if wizard.f.has_meta("insulated_" + wizard.wand_side()):
+			return true
 	return wizard != null and wizard.f != null and RuneTrap.takes(wizard.f).has(what)
 
 

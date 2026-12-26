@@ -1,6 +1,13 @@
 extends "res://tests/pair_kit.gd"
 ## A real offline duel, without the School Lab, whose books hold the unique pairs.
-const BOOK := {"tempest": ["spiral", "Z"],
+const BOOK := {"fernmark": ["Z", "barb"],
+	"arc_gap": ["barb", "Z"],
+	"sling": ["Z", "C"],
+	"sting": ["C", "Z"],
+	"shiver": ["Z", "triangle"],
+	"insulator": ["triangle", "Z"],
+	"scatter": ["Z", "spiral"],
+	"tempest": ["spiral", "Z"],
 	"charged": ["wave", "Z"],
 	"fulgurite": ["Z", "square"],
 	"ground_stake": ["square", "Z"],

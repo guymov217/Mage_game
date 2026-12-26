@@ -41,7 +41,12 @@ func test_each_pair_has_its_one_reason() -> void:
 			if option.pair == pair:
 				return option.form
 		return ""
-	var early := func(foe: Dictionary) -> Array: return names.call(foe).filter(func(id): return id not in ["earth+fire", "water+earth", "ice+earth", "earth+air", "blades+ice", "ice+fire", "nature+ice"])
+	var ground_plays := {"lightning+air": "wall", "telekinesis+lightning": "rune", "lightning+telekinesis": "wall"}
+	for key: String in ground_plays:
+		t.eq(options.call({"ward": true}, key), ground_plays[key], key + " protects a patch of ground against a guarded runner")
+		t.eq(options.call({"ward": true, "airborne": true}, key), "", key + " holds fire against a jumping guarded runner")
+	var early := func(foe: Dictionary) -> Array:
+		return names.call(foe).filter(func(id): return not ground_plays.has(id) and id not in ["earth+fire", "water+earth", "ice+earth", "earth+air", "blades+ice", "ice+fire", "nature+ice"])
 	t.eq(options.call({"ward": true}, "nature+ice"), "wall", "Hoarfrost places a barrier across a guarded runner's path")
 	t.eq(options.call({"ward": true, "airborne": true}, "nature+ice"), "", "no Hoarfrost over an airborne opponent")
 	t.eq(options.call({"ward": true}, "ice+fire"), "rune", "Runoff catches the guarded runner at the floor")

@@ -172,13 +172,20 @@ func set_trap(at: Vector3, r: float) -> void:
 
 
 ## Who has just stepped into the waiting trap. It is spent by it.
-func sprung() -> Fighter:
+## A ray out of the floor needs a settled collider after a landing or
+## teleport. Recheck proximity next step, before spending the trap.
+func sprung(settle := false) -> Fighter:
 	if trap.is_empty() or age < float(trap.arm):
 		return null
 	for f: Fighter in others():
 		if not f.in_air() and flat_gap(f, trap.at) <= float(trap.r):
+			if settle and trap.get("landing", 0) != f.get_instance_id():
+				trap["landing"] = f.get_instance_id()
+				return null
 			note("sprung", f)
 			return f
+	if settle:
+		trap.erase("landing")
 	return null
 
 

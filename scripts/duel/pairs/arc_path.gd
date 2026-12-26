@@ -7,6 +7,10 @@ const Pulse := preload("res://scripts/duel/pairs/pulse_arc.gd")
 
 
 static func wet(c: Object, f: Fighter) -> bool:
+	# Ice on the entry limb insulates even a soaked robe or wet floor.
+	# The Shiver cast removes its own token on thaw or retirement.
+	if f.has_meta(&"shiver_ice"):
+		return false
 	if is_instance_valid(Matter.current):
 		for p: VoxelPart in f.parts:
 			if is_instance_valid(p) and not p.severed and not p.missing and float(Matter.current.read(p).wet) > 0.05:
