@@ -305,7 +305,8 @@ static func push_only(f: Fighter, J: float, way: Vector3, at: Vector3, school :=
 	if f is Creature:
 		# A secondary impulse has no wound or struck part. The creature owns its grip and recovery.
 		CreatureKnock.receive(k, ev, f as Creature, null, absf(P), w, at, false, at)
-	elif school == "telekinesis":
+	elif school == "telekinesis" and not warded:
+		# A blocked hit passes only the reduced impulse to the defender.
 		_grip(k, f, absf(P), w, null, at)
 	else:
 		_push(k, f, absf(P), w, Vector3.ZERO, null, at, false, ev, warded, true)

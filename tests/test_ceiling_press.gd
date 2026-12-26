@@ -45,6 +45,35 @@ func test_ceiling_press_ward_blocks_both_schools() -> void:
 	await Kit.close(self, m)
 
 
+func test_a_blocked_telekinetic_burst_cannot_grab_through_the_pane() -> void:
+	var m := await duel()
+	await lane(m, 1.65)
+	var victim := m.wizard(1).f
+	var guard: CasterInput = m.inputs[1]
+	guard.press(1 - guard.wand_hand())
+	await Kit.steps(self, 22)
+	var c := await cast_pair(m, BOOK.ceiling_press, "burst", victim.torso.global_position)
+	if t.check(is_instance_valid(c) and c.ev.mana_before > c.ev.mana_after, "paid burst aimed at the guarded wizard"):
+		var marks: Dictionary = c.told
+		var held := Knockback.current.gripped(victim)
+		for i in HZ:
+			await Kit.steps(self, 1)
+			held = held or Knockback.current.gripped(victim)
+		t.check(marks.has("ward") and not marks.has("seized") and not marks.has("paid_off"), "Ward absorbs both halves")
+		t.check(not held, "no ordinary throw can start behind Ward")
+	guard.unpress(1 - guard.wand_hand())
+	await Kit.close(self, m)
+
+
+func test_an_unblocked_telekinetic_push_still_takes_hold() -> void:
+	var m := await duel()
+	await lane(m, 4.0)
+	var victim := m.wizard(1).f
+	var p := Knockback.push_only(victim, 30.0, Vector3.FORWARD, victim.torso.global_position, "telekinesis")
+	t.check(p > 0.0 and Knockback.current.gripped(victim), "an open target can still be grabbed")
+	await Kit.close(self, m)
+
+
 func test_ceiling_press_bot_reads_a_tactical_opening() -> void:
 	var m := await duel({"foe": "bot", "bot_tier": 5})
 	await lane(m, 9.0)
