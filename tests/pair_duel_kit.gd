@@ -7,7 +7,8 @@ const BOOK := {"wildfire": ["Y", "M"], "firewild": ["M", "Y"], "lifeline": ["hea
 	"black_ice": ["wave", "triangle"], "ice_star": ["triangle", "wave"], "hailstone": ["triangle", "square"], "permafrost": ["square", "triangle"],
 	"snow_drive": ["spiral", "triangle"], "snow_whirl": ["triangle", "spiral"],
 	"firestorm": ["spiral", "M"], "blastfire": ["M", "spiral"], "spindrift": ["spiral", "wave"], "bubble": ["wave", "spiral"],
-	"sandblast": ["spiral", "square"], "shrapnel": ["square", "spiral"]}
+	"sandblast": ["spiral", "square"], "shrapnel": ["square", "spiral"],
+	"talons": ["C", "barb"], "torch": ["C", "M"], "lift_water": ["C", "wave"], "quarry": ["C", "square"], "throughshot": ["C", "spiral"], "cold_twist": ["C", "triangle"]}
 const EXTRA := ["Y", "heart", "C", "plus", "horseshoe", "three_arcs"]
 
 

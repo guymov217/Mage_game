@@ -41,7 +41,8 @@ func _form(id: String, form: String) -> void:
 	var whole := _voxels(f)
 	var spot := foot if form in ["rune", "raise"] else (foot - Vector3(1.0, 0, 0) if form == "wall" else f.torso.global_position)
 	if form == "rune":
-		f.teleport(foot + Vector3(0, 0, -2.4), true)
+		# The water rune alone can reach beyond 2.4 m. Start in the opposite lane.
+		f.teleport(foot + Vector3(0, 0, -4.4), true)
 	if form == "raise":
 		spot = foot - Vector3(1.6, 0, 0.8)
 	var c := await cast_pair(m, BOOK[id], form, spot, 0.16 if form == "imbue" else 0.23)
@@ -49,7 +50,12 @@ func _form(id: String, form: String) -> void:
 		var told: Dictionary = c.told
 		var J: float = c.budget
 		if form == "rune":
+			if not c.trap.is_empty():
+				t.check(c.flat_gap(f,c.trap.at)>c.trap.r,"%s: the target starts outside the rune" % id)
 			await Kit.steps(self, HZ)
+			if not t.check(is_instance_valid(c), "%s: the rune must survive arming without a target. Events %s"%[id,told.keys()]):
+				await Kit.close(self,m)
+				return
 			t.check(c.struck.is_empty(), "%s: the trap waits" % id)
 			f.teleport(foot, true)
 		if form == "imbue":

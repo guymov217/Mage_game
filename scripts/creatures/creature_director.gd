@@ -503,6 +503,15 @@ func impact(a: Creature, school: String, form: String, power: float, at: Vector3
 	ev.velocity = -ev.normal * float(_balance.spell_impulse) * power
 	if spell:
 		ev.kind = spell.damage_kind
+		# A story contact rebuilds the HitEvent from the pair's spec.
+		# Preserve the shallow rake even on a limb already close to severing.
+		if spell.subject == "telekinesis" and spell.payload == "blades":
+			ev.can_sever = false
+			if ev.kind == "cut":
+				var claw: Dictionary = Tuning.value("lab.talons")
+				ev.set_meta("depth_k", float(claw.depth_k))
+				ev.set_meta("wsz", float(claw.tine_k))
+				ev.set_meta("bone_safe", true)
 		ev.heat = spell.heat * impact_share
 		ev.wet = spell.wet * impact_share
 		ev.charge_e = spell.charge_e * impact_share
