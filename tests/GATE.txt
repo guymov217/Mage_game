@@ -508,6 +508,7 @@ test_pairs_icicle
 test_leech
 test_pairs_wave2h
 test_pairs_wave2i
+test_pairs_wave2j
 test_clot_layers
 test_water_light_counters
 test_bone_slots
@@ -519,3 +520,9 @@ test_pairs_sunmote
 test_blind_spot
 test_ossuary
 test_pairs_open_grave
+test_freefall
+test_snatch
+test_pairs_shell_game
+test_firewood
+test_keystone
+test_pairs_reprise

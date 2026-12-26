@@ -1201,5 +1201,240 @@
         "why": "make a stationary foe jump clear of the opening"
       }
     ]
+  },
+  "gravity+space": {
+    "script": "res://scripts/duel/pairs/freefall.gd",
+    "tuning": "lab.freefall",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "on_floor",
+          "ward",
+          "still"
+        ],
+        "why": "open the floor beneath a stationary ward"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "on_floor",
+          "runs",
+          "near"
+        ],
+        "why": "lay a row of falling loops across the run"
+      }
+    ]
+  },
+  "space+telekinesis": {
+    "script": "res://scripts/duel/pairs/snatch.gd",
+    "tuning": "lab.snatch",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "on_floor",
+          "he_draws",
+          "still"
+        ],
+        "arm": true,
+        "why": "catch the wand hand from beside the drawing arm"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "on_floor",
+          "far",
+          "ward",
+          "faces_me"
+        ],
+        "why": "reach behind the edge of a frontal ward"
+      },
+      {
+        "form": "nova",
+        "when": [
+          "on_floor",
+          "runs",
+          "close"
+        ],
+        "why": "repel a rush with the outward hands"
+      }
+    ]
+  },
+  "illusion+space": {
+    "script": "res://scripts/duel/pairs/shell_game.gd",
+    "tuning": "combo.shell_game",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "no_ward",
+          "on_floor",
+          "still"
+        ],
+        "why": "drop a stationary opponent out of position with four possible exits"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs"
+        ],
+        "why": "make a runner choose between four gate mouths"
+      }
+    ]
+  },
+  "animation+fire": {
+    "script": "res://scripts/duel/pairs/firewood.gd",
+    "tuning": "combo.firewood",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "near",
+          "no_ward",
+          "on_floor",
+          "runs"
+        ],
+        "why": "spray kindling across a close runner",
+        "arm": true
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "no_ward",
+          "still",
+          "on_floor",
+          "he_draws"
+        ],
+        "why": "throw burning furniture while his empty hand is busy drawing"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "no_ward",
+          "cornered",
+          "on_floor"
+        ],
+        "why": "barricade a corner with kindling"
+      }
+    ]
+  },
+  "animation+earth": {
+    "script": "res://scripts/duel/pairs/keystone.gd",
+    "tuning": "combo.keystone",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward",
+          "runs"
+        ],
+        "why": "crack a support into gravel across the near lane"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "no_ward",
+          "still",
+          "on_floor"
+        ],
+        "why": "break cover and commit the block against a planted target",
+        "arm": true
+      },
+      {
+        "form": "wall",
+        "when": [
+          "no_ward",
+          "cornered",
+          "runs"
+        ],
+        "why": "move the masonry into the escape lane"
+      }
+    ]
+  },
+  "chaos+time": {
+    "script": "res://scripts/duel/pairs/reprise.gd",
+    "tuning": "combo.reprise",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "no_ward",
+          "on_floor",
+          "still"
+        ],
+        "why": "leave a second strike on a stationary target’s ground"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "cornered"
+        ],
+        "why": "repeat the barrier where retreat is difficult"
+      }
+    ]
   }
 }

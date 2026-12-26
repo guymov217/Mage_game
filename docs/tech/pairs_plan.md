@@ -212,6 +212,15 @@ Redwater (Blood then Water) prints a trail on real ground. Drizzle (Shadow then 
 - Wall projection at twelve metres had its greatest overlap between Ossuary and Sunmote (0.604). Recheck in motion at the blind review. The film shows two Bolts and a Wall per pair. Open Grave has no remote remains in those takes.
 - Tier 5 vs 4 over the same twelve seeds yielded 8 wins for seat zero with the previous book, 6 with I alone, 10 with the full 64. None went to time. All seven were planned in the I-only games. The old event counter registered no releases for Drizzle, Clot or Blind Spot in that sample. Future batches count the paid instance entering play even if it makes no contact. Recheck actual choices and balance on the combined book.
 
+### J. Openings, objects and a second roll (`game/pairs-wave2j-2026-12-26`)
+
+Freefall (Gravity then Space) carries downward speed between mouths. A single escape dash can break the loop. Snatch (Space then Telekinesis) leads with the arm, checks shoulders along the lane and checks the receiving space again before passage. Ward faces the aperture even if the arm swings. Shell Game (Illusion then Space) offers four pictures and one actual crossing. Firewood (Animation then Fire) leaves hot splinters. Keystone (Animation then Earth) can remove masonry and leave ammunition. Both need a real source. Reprise (Chaos then Time) rerolls at fixed coordinates. Its wall waits for the warning before striking.
+
+- All 60 focused tests passed, including 48 wizard and 36 moving toad form rows. The latter exclude Bolt and Imbue. Some form tests redraw. Rebuilding the yard for each filmed angle preserves a real source for each animation cast. The recording checks both material removal and wall construction.
+- Comparing the same twelve seeds per loadout at tiers 5 and 4, seat zero won 9 with the prior book, 8 with J alone and 6 with all entries. No timeouts. Every new pair launched with J alone. Snatch scored no bot contact in that sample, so revisit bot aim. These are small samples, not balance certification.
+- The greatest projected wall overlap at twelve metres was Firewood versus Keystone (0.735). Their timber and stonework were distinguishable in the independent review.
+- Wave 2 identification on 26 December used 20 shuffled silent clips without glyphs or titles. An independent agent given the roster and twelve chronological frames per clip matched 20 of 20 with distinct visual cues. Fifteen high, four medium, Nightglass low. Revisit ice material, Icicle growth, Sunmote ascent, the Leech transfer, Clot's heart motif and readability of the repeat hit. This does not measure human perception under pressure. Repeat the Wave 1 hard comparisons alongside the next review.
+
 | First school | Second school |
 | --- | --- |
 | lightning | water |

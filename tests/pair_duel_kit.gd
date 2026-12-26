@@ -1,6 +1,12 @@
 extends "res://tests/pair_kit.gd"
 ## A real offline duel, without the School Lab, whose books hold the unique pairs.
-const BOOK := {"open_grave": ["star", "two_bars"],
+const BOOK := {"reprise": ["three_loops", "hourglass"],
+	"keystone": ["T", "square"],
+	"firewood": ["T", "M"],
+	"shell_game": ["question", "two_bars"],
+	"snatch": ["two_bars", "C"],
+	"freefall": ["X", "two_bars"],
+	"open_grave": ["star", "two_bars"],
 	"ossuary": ["star", "square"],
 	"blind_spot": ["eye", "crescent"],
 	"sunmote": ["plus", "omega"],

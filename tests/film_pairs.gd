@@ -194,22 +194,26 @@ func _run() -> void:
 			continue
 		print("FILM session ", _pair_id)
 		_shot = 0
-		_stands = false
-		_drawing = false
-		pace = 1.0
-		clock = 0
-		_since = -1.0
-		_due.clear()
-		casts_std = []
-		get_viewport().disable_3d = true
-		await _session(_pair_id)
-		close.queue_free()
-		await Kit.close(self, m)
-		m = null
+		# Each angle uses the same intact yard. Once torn out, a real
+		# support or a wooden prop cannot be used in the next take.
+		var stock := _pair_id in ["animation+fire", "animation+earth"] and not film_endings and OS.get_environment("CAST") == ""
+		for index in (3 if stock else 1):
+			_stands = false
+			_drawing = false
+			pace = 1.0
+			clock = 0
+			_since = -1.0
+			_due.clear()
+			casts_std = []
+			get_viewport().disable_3d = true
+			await _session(_pair_id, index if stock else -1)
+			close.queue_free()
+			await Kit.close(self, m)
+			m = null
 	get_tree().quit(1 if _failed or _pair_id.is_empty() else 0)
 
 
-func _session(id: String) -> void:
+func _session(id: String, single := -1) -> void:
 	if OS.get_environment("HAND") != "":
 		first_hand = int(OS.get_environment("HAND"))
 	var std := "+" in id
@@ -228,7 +232,7 @@ func _session(id: String) -> void:
 			GAP = 8.7 if id == "size+ice" else (1.6 if id == "lightning+water" else 5.4)
 			casts_std = [[syms, "nova", "ahead", 3.1, "shot", "still"]] if id == "lightning+water" else [[syms, "bolt", "now", 3.0, "close", "still"]]
 	var shot: Dictionary = {"arena": "bell_market", "casts": casts_std} if std else SHOTS[id]
-	var casts: Array = shot.casts
+	var casts: Array = shot.casts if single < 0 else [shot.casts[single]]
 	if OS.get_environment("CAST") != "":
 		casts = Array(OS.get_environment("CAST").split(",")).map(func(i): return shot.casts[int(i)])
 	m = await lab_match(casts[0][0], {"headless": false, "arena": String(shot.get("arena", "courtyard")) if OS.get_environment("ARENA") == "" else OS.get_environment("ARENA"), "pairs_both_seats": shot.get("both", false), "round_s": 300.0, "final_test_at_s": 290.0}.merged({"school_lab": false, "party": false, "foe": "still", "book": Wide.wide(), "clear_lane": true} if std else {}, true))
@@ -241,6 +245,7 @@ func _session(id: String) -> void:
 	var observed := {}
 	if setup:
 		_stands = true
+	if setup or single >= 0:
 		pairs_of(m).said.connect(func(c: Node, what: String) -> void:
 			if c.spec.subject + "+" + c.spec.payload == id:
 				observed[what] = true)
@@ -424,6 +429,9 @@ func _session(id: String) -> void:
 			await frames(290)
 			book.queue_free()
 			await frames(3)
+		if single >= 0:
+			print("FILM material ", id, " ", observed.keys())
+			check(observed.has("lifted") and (row[1] != "wall" or observed.has("barricade")), "real material " + id + " " + row[1])
 		print("FILM take ", _shot, " ", began, " ", fired, " ", _frame)
 		var c: Variant = null
 		for x: Variant in pairs_of(m).casts if pairs_of(m) != null else []:
