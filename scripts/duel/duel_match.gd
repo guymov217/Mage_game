@@ -351,7 +351,9 @@ func _next_round() -> void:
 	c.play()
 	court = c
 	_duellists(rs)
-	if opts.has("rival_lesson"):
+	if rector or ray_lesson():
+		load("res://scripts/duel/beam_contest.gd").attach(self)
+	elif opts.has("rival_lesson"):
 		load("res://scripts/duel/rival_lesson.gd").teach(self)
 	if c.relics != null:
 		c.relics.bind(self)
@@ -373,7 +375,7 @@ func _next_round() -> void:
 		load("res://scripts/ordan/book/cast_record.gd").attach(c, casters, true)
 	elif int(opts.get("local_slot", 0)) == 0 and not opts.get("replica", false):
 		c.hits.landed.connect(_landed)
-		if not headless() and not opts.school_lab and not opts.get("probe", false):
+		if not headless() and not opts.school_lab and not ray_lesson() and not opts.get("probe", false):
 			load("res://scripts/ordan/book/cast_record.gd").attach(c, casters)
 	_feel_setup()
 	SpellLabel.policy = "duel"
@@ -381,7 +383,7 @@ func _next_round() -> void:
 	if opts.players > 2 or opts.coop:
 		c.rules.wizard_out.connect(_eliminated)
 	# No ordinary replay can represent a counter return or the exam summons.
-	if not rector and opts.players == 2 and not opts.coop and not opts.get("dedicated", false):
+	if not rector and not ray_lesson() and opts.players == 2 and not opts.coop and not opts.get("dedicated", false):
 		replay = DuelReplay.attach(c, self)
 		if opts.get("full_replay", false) and not opts.get("probe", false) and not opts.get("cup", false) \
 				and not opts.get("ranked", false) and not opts.school_lab:
@@ -605,6 +607,11 @@ func _stop_casting() -> void:
 	# A forfeit may arrive between freeing the court and building the next.
 	for s in mini(opts.players,mini(inputs.size(),casters.size())):
 		_stop_slot(s)
+
+
+func ray_lesson() -> bool:
+	# Only the validated offline tower challenge may enter this practice.
+	return opts.has("rival_lesson") and opts.get("beam_lesson",false) == true
 
 
 func fade_music(seconds: float) -> void:

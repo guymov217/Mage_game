@@ -941,5 +941,21 @@
  "Aim and hold the %s mouse button to fire.": "Прицілься й утримуй %s кнопку миші, щоб вистрілити.",
  "You held too long. Release as soon as the flick ends.": "Кнопку затиснуто надовго. Відпусти її одразу після змаху.",
  "Hit thin cover to knock back a foe hiding behind it.": "Вдар по тонкому укриттю, щоб відкинути ворога, який ховається за ним.",
- "Hit a foe on stone to pin a boot. Jump to break free.": "Влуч у ворога на кам’яній підлозі, щоб затиснути його чобіт. Стрибни, щоб звільнитися."
+ "Hit a foe on stone to pin a boot. Jump to break free.": "Влуч у ворога на кам’яній підлозі, щоб затиснути його чобіт. Стрибни, щоб звільнитися.",
+ "Hit the books with an Animation Bolt to pause the lesson.": "Влуч у книги Списом Оживлення, щоб призупинити урок.",
+ "Chalk paused. Answer now!": "Крейда завмерла. Відповідай!",
+ "Aim at the floor. Light lifts the fog, leaving slick ice.": "Цілься в підлогу. Світло розвіє туман, але слизький лід залишиться.",
+ "Hit a foe to lay black ice. Walk slowly or jump. Fire melts it.": "Влуч у ворога — під ним ожеледиця. Сповільнись або стрибай. Вогонь розтопить лід.",
+ "Ray duel": "Дуель променів",
+ "Draw M and flick up and right. Hold until the ring fills, then release.": "Намалюй M і різко проведи вгору праворуч. Тримай кнопку, доки кільце не заповниться, тоді відпусти.",
+ "Aim at their wand. Hold to fire when their Ray appears.": "Цілься в жезл суперника. Коли з’явиться його промінь, затисни кнопку, щоб вистрілити.",
+ "Keep holding and circle the mouse. Let go to break away.": "Тримай кнопку й води мишею по колу. Відпусти, щоб вирватися.",
+ "Your Ray wins!": "Твій промінь переміг!",
+ "Their Ray wins!": "Промінь суперника переміг!",
+ "Steam blocks sight.": "Пара закриває огляд.",
+ "Circle the right stick. Release to break away.": "Обертай правий стік. Відпусти, щоб вирватися.",
+ "Their Ray": "Промінь суперника",
+ "Draw a Ray instead. Finish up and right, then hold still.": "Спробуй намалювати промінь. Наостанок проведи вгору праворуч і завмри.",
+ "Fire meets Water. Let the steam hide you.": "Вогонь зустрічає воду. Сховайся в парі.",
+ "Try again or leave through the menu.": "Спробуй ще раз або вийди з дуелі через меню."
 }

@@ -941,5 +941,21 @@
  "Aim and hold the %s mouse button to fire.": "조준한 뒤 마우스 %s 버튼을 길게 눌러 발사하세요.",
  "You held too long. Release as soon as the flick ends.": "버튼을 너무 오래 눌렀어요. 선을 긋자마자 놓으세요.",
  "Hit thin cover to knock back a foe hiding behind it.": "얇은 엄폐물을 맞히면 뒤에 숨은 적을 밀쳐낼 수 있어요.",
- "Hit a foe on stone to pin a boot. Jump to break free.": "돌바닥 위의 적을 맞히면 한쪽 발이 묶여요. 발이 묶이면 점프해서 벗어나세요."
+ "Hit a foe on stone to pin a boot. Jump to break free.": "돌바닥 위의 적을 맞히면 한쪽 발이 묶여요. 발이 묶이면 점프해서 벗어나세요.",
+ "Hit the books with an Animation Bolt to pause the lesson.": "책 더미에 생명 부여 마력탄을 맞히면 수업이 잠시 멈춥니다.",
+ "Chalk paused. Answer now!": "분필이 멈췄어요. 지금 답하세요!",
+ "Aim at the floor. Light lifts the fog, leaving slick ice.": "바닥을 조준하세요. 빛으로 안개를 걷어도 미끄러운 얼음은 남아요.",
+ "Hit a foe to lay black ice. Walk slowly or jump. Fire melts it.": "적을 맞히면 블랙아이스가 생겨요. 천천히 걷거나 뛰어넘으세요. 화염으로 녹여요.",
+ "Ray duel": "광선 결투",
+ "Draw M and flick up and right. Hold until the ring fills, then release.": "M을 그리고 오른쪽 위로 빠르게 그으세요. 누른 채 기다리다가 원이 다 차면 놓으세요.",
+ "Aim at their wand. Hold to fire when their Ray appears.": "상대의 지팡이를 겨누세요. 상대의 광선이 보이면 길게 눌러 발사하세요.",
+ "Keep holding and circle the mouse. Let go to break away.": "계속 누른 채 마우스로 원을 그리세요. 놓으면 벗어납니다.",
+ "Your Ray wins!": "내 광선이 이겼어요!",
+ "Their Ray wins!": "상대의 광선이 이겼어요!",
+ "Steam blocks sight.": "증기가 시야를 가립니다.",
+ "Circle the right stick. Release to break away.": "오른쪽 스틱을 돌리세요. 놓으면 벗어날 수 있어요.",
+ "Their Ray": "상대의 광선",
+ "Draw a Ray instead. Finish up and right, then hold still.": "대신 광선을 그려 보세요. 마지막에 오른쪽 위로 긋고 누른 채 멈추세요.",
+ "Fire meets Water. Let the steam hide you.": "화염과 물결이 만났어요. 증기 속에 숨으세요.",
+ "Try again or leave through the menu.": "다시 시도하거나 메뉴에서 결투를 나가세요."
 }

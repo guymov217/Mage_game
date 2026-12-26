@@ -65,6 +65,10 @@ var aim_fn: Callable               # (effect time s) -> the crosshair point (wor
 var contact_fn: Callable           # (origin, dir, max_m) -> {hit, point, normal, surface, collider}
 
 # state
+# Optional meeting point supplied only by the two-beam contest. It
+# truncates the actual ray before the contact query or any damage tick.
+var meeting: Callable
+var width_k := 1.0
 var beam_dir := Vector3.FORWARD
 var contact: Dictionary = {}
 var reached := false
@@ -566,6 +570,15 @@ func _follow_aim(tk: float) -> void:
 
 
 func _query_contact() -> void:
+	if meeting.is_valid():
+		var knot: Vector3 = meeting.call(self)
+		if knot.is_finite():
+			beam_dir = tip().direction_to(knot)
+			aim = beam_dir
+			_origin = _root()
+			to = knot
+			contact = {"hit":false,"point":knot,"normal":-beam_dir,"surface":"none","collider":null}
+			return
 	var max_m := float(dat("vfx.beam.max_m"))
 	if contact_fn.is_valid():
 		var c: Variant = contact_fn.call(_origin, beam_dir, max_m)
@@ -1048,7 +1061,7 @@ func _beam_draw(eye: Vector3) -> void:
 	if mana_limited:
 		drain = clampf((t - (st - float(mt.last_s))) / float(mt.last_s), 0.0, 1.0)
 		thin = lerpf(1.0, float(mt.width), drain)
-	var wk := appear * thin
+	var wk := appear * thin * width_k
 	var flow_m := _flow_m()
 	var stp := floorf(t * VfxData.f("vfx.texture_step_hz"))
 	var on := front > 0.001 and t < st + ret_s

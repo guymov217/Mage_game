@@ -941,5 +941,21 @@
  "Aim and hold the %s mouse button to fire.": "Nişan al ve ateş etmek için %s fare tuşunu basılı tut.",
  "You held too long. Release as soon as the flick ends.": "Tuşu fazla uzun tuttun. Çizgiyi bitirir bitirmez bırak.",
  "Hit thin cover to knock back a foe hiding behind it.": "İnce bir sipere vurup arkasında saklanan düşmanı geri savur.",
- "Hit a foe on stone to pin a boot. Jump to break free.": "Taş zemindeki düşmana vurarak bir botunu yere sabitle. Kurtulmak için zıpla."
+ "Hit a foe on stone to pin a boot. Jump to break free.": "Taş zemindeki düşmana vurarak bir botunu yere sabitle. Kurtulmak için zıpla.",
+ "Hit the books with an Animation Bolt to pause the lesson.": "Dersi duraklatmak için kitaplara Canlandırma Mızrağı at.",
+ "Chalk paused. Answer now!": "Tebeşir durdu. Hemen yanıtla!",
+ "Aim at the floor. Light lifts the fog, leaving slick ice.": "Yeri hedefle. Işık sisi dağıtır ama kaygan buz kalır.",
+ "Hit a foe to lay black ice. Walk slowly or jump. Fire melts it.": "Kara buz için rakibi vur. Yavaş yürü veya zıpla. Ateş buzu eritir.",
+ "Ray duel": "Işın düellosu",
+ "Draw M and flick up and right. Hold until the ring fills, then release.": "M çiz ve hızla sağ üste çek. Halka dolana kadar basılı tut, sonra bırak.",
+ "Aim at their wand. Hold to fire when their Ray appears.": "Rakibin asasını hedefle. Işını görününce ateş etmek için basılı tut.",
+ "Keep holding and circle the mouse. Let go to break away.": "Basılı tutarak fareyle daire çiz. Kurtulmak için bırak.",
+ "Your Ray wins!": "Senin ışının kazandı!",
+ "Their Ray wins!": "Rakibin ışını kazandı!",
+ "Steam blocks sight.": "Buhar görüşü engeller.",
+ "Circle the right stick. Release to break away.": "Sağ çubuğu döndür. Kurtulmak için bırak.",
+ "Their Ray": "Rakibin ışını",
+ "Draw a Ray instead. Finish up and right, then hold still.": "Bunun yerine bir ışın çiz. Son çizgiyi sağ üste çekip sabit tut.",
+ "Fire meets Water. Let the steam hide you.": "Ateş suyla buluştu. Buharın içinde gizlen.",
+ "Try again or leave through the menu.": "Tekrar dene veya menüyü açıp düellodan çık."
 }

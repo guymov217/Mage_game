@@ -941,5 +941,21 @@
  "Aim and hold the %s mouse button to fire.": "Mire e segure o botão %s do mouse para disparar.",
  "You held too long. Release as soon as the flick ends.": "Você segurou por tempo demais. Solte assim que terminar o traço.",
  "Hit thin cover to knock back a foe hiding behind it.": "Acerte uma barreira fina para empurrar o inimigo escondido atrás dela.",
- "Hit a foe on stone to pin a boot. Jump to break free.": "Acerte um inimigo sobre a pedra para prender uma das botas dele. Pule para se soltar."
+ "Hit a foe on stone to pin a boot. Jump to break free.": "Acerte um inimigo sobre a pedra para prender uma das botas dele. Pule para se soltar.",
+ "Hit the books with an Animation Bolt to pause the lesson.": "Acerte os livros com uma Lança de Animação para pausar a aula.",
+ "Chalk paused. Answer now!": "O giz parou. Responda agora!",
+ "Aim at the floor. Light lifts the fog, leaving slick ice.": "Mire no chão. A Luz dissipa a névoa e deixa o gelo escorregadio.",
+ "Hit a foe to lay black ice. Walk slowly or jump. Fire melts it.": "Acerte um rival para criar gelo negro. Vá devagar ou pule. O Fogo o derrete.",
+ "Ray duel": "Duelo de raios",
+ "Draw M and flick up and right. Hold until the ring fills, then release.": "Desenhe um M e faça um traço rápido para cima e à direita. Segure até o anel encher e solte.",
+ "Aim at their wand. Hold to fire when their Ray appears.": "Mire na varinha do rival. Quando o raio aparecer, segure para disparar.",
+ "Keep holding and circle the mouse. Let go to break away.": "Continue segurando e mova o mouse em círculos. Solte para escapar.",
+ "Your Ray wins!": "Seu raio venceu!",
+ "Their Ray wins!": "O raio rival venceu!",
+ "Steam blocks sight.": "O vapor bloqueia a visão.",
+ "Circle the right stick. Release to break away.": "Gire o analógico direito. Solte para escapar.",
+ "Their Ray": "Raio rival",
+ "Draw a Ray instead. Finish up and right, then hold still.": "Tente desenhar um raio. Termine para cima e à direita e segure sem mover.",
+ "Fire meets Water. Let the steam hide you.": "Fogo e água se encontram. Esconda-se no vapor.",
+ "Try again or leave through the menu.": "Tente de novo ou saia do duelo pelo menu."
 }

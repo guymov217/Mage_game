@@ -941,5 +941,21 @@
  "Aim and hold the %s mouse button to fire.": "狙いを定め、マウスの%sボタンを長押しして発射しよう。",
  "You held too long. Release as soon as the flick ends.": "押している時間が長すぎたよ。線を引き終えたらすぐに離そう。",
  "Hit thin cover to knock back a foe hiding behind it.": "薄い壁に当てると、裏に隠れた敵を吹き飛ばせる。",
- "Hit a foe on stone to pin a boot. Jump to break free.": "石の上にいる敵に当てると、片足を固定できる。捕まったらジャンプで抜け出そう。"
+ "Hit a foe on stone to pin a boot. Jump to break free.": "石の上にいる敵に当てると、片足を固定できる。捕まったらジャンプで抜け出そう。",
+ "Hit the books with an Animation Bolt to pause the lesson.": "本の山に生命付与の魔弾を当てると授業が一時停止する。",
+ "Chalk paused. Answer now!": "チョークが止まった。今すぐ答えよう！",
+ "Aim at the floor. Light lifts the fog, leaving slick ice.": "地面を狙おう。光で霧を払っても滑る氷は残る。",
+ "Hit a foe to lay black ice. Walk slowly or jump. Fire melts it.": "敵に当てると黒氷が広がる。ゆっくり歩くか跳ぼう。炎で溶かせる。",
+ "Ray duel": "光線の決闘",
+ "Draw M and flick up and right. Hold until the ring fills, then release.": "Mを描いて右上に素早く払おう。押したまま待ち、リングが満ちたら離そう。",
+ "Aim at their wand. Hold to fire when their Ray appears.": "相手の杖を狙おう。相手の光線が見えたら長押しで発射。",
+ "Keep holding and circle the mouse. Let go to break away.": "押したままマウスで円を描こう。離すと抜け出せる。",
+ "Your Ray wins!": "君の光線の勝ち！",
+ "Their Ray wins!": "相手の光線の勝ち！",
+ "Steam blocks sight.": "蒸気で前が見えなくなる。",
+ "Circle the right stick. Release to break away.": "右スティックを回そう。離すと抜け出せる。",
+ "Their Ray": "相手の光線",
+ "Draw a Ray instead. Finish up and right, then hold still.": "光線を描いてみよう。最後に右上に払い、押したまま止めよう。",
+ "Fire meets Water. Let the steam hide you.": "炎と水がぶつかった！ 蒸気に隠れよう。",
+ "Try again or leave through the menu.": "もう一度試すか、メニューから決闘を抜けよう。"
 }

@@ -24,6 +24,7 @@ const RIVALS := {
 	"lifedeath":"life", "meta":"arcane"
 }
 var allow_lab := false
+var beam_lesson := false
 const RED := Color("ff8879")
 var door: HubSpot
 var schools: Array
@@ -38,6 +39,9 @@ var drawing := false
 var stroke := PackedVector2Array()
 var _time := 0.0
 var _stencils := {}
+var _pad_axis := JOY_AXIS_INVALID
+var _pad_tip := Vector2.ZERO
+var _latched := {}
 
 
 static func record() -> Dictionary:
@@ -101,12 +105,14 @@ func rival_options() -> Dictionary:
 	if school.is_empty():
 		return {}
 	return {"mode":"bot", "foe":"bot", "bot_tier":2, "party":false, "school_lab":false,
-		"rival_lesson":school, "rival_parry":Scrolls.copied(school), "arena":"courtyard", "rounds_to_win":1, "max_rounds":1,
+		"rival_lesson":school, "beam_lesson":beam_lesson, "rival_parry":Scrolls.copied(school), "arena":"courtyard", "rounds_to_win":1, "max_rounds":1,
 		"full_replay":false, "tower_return":"tower_" + String(door.get_meta("tower"))}
 
 
 func setup(spot: HubSpot, practice := false) -> void:
 	allow_lab = practice
+	if not Input.joy_connection_changed.is_connected(_connection):
+		Input.joy_connection_changed.connect(_connection)
 	door = spot
 	schools = WINGS[door.get_meta("tower")]
 	known = record()
@@ -168,6 +174,48 @@ func _judge() -> void:
 	queue_redraw()
 
 
+func _connection(device: int, connected: bool) -> void:
+	if device==0 and not connected:
+		_latched.clear()
+		_cancel_pad()
+
+
+func _cancel_pad() -> void:
+	if _pad_axis!=JOY_AXIS_INVALID:
+		_pad_axis = JOY_AXIS_INVALID
+		drawing = false
+		stroke.clear()
+		queue_redraw()
+
+
+func _trigger(ev: InputEventJoypadMotion) -> void:
+	if ev.axis_value>=0.60 and not _latched.has(ev.axis):
+		_latched[ev.axis] = true
+		if not drawing and not passed:
+			_pad_axis = ev.axis
+			drawing = true
+			stroke.clear()
+			_pad_tip = get_viewport_rect().size*0.5
+			_sample(_pad_tip)
+	elif ev.axis_value<=0.30 and _latched.erase(ev.axis) and _pad_axis==ev.axis:
+		_pad_axis = JOY_AXIS_INVALID
+		drawing = false
+		_judge()
+
+
+# Physical samples are independent of the optional stencil animation.
+func _physics_process(dt: float) -> void:
+	if _pad_axis!=JOY_AXIS_INVALID and not leaving:
+		_stick(Vector2(Input.get_joy_axis(0,JOY_AXIS_RIGHT_X),Input.get_joy_axis(0,JOY_AXIS_RIGHT_Y)),dt)
+
+
+func _stick(axis: Vector2,dt: float) -> void:
+	if _pad_axis==JOY_AXIS_INVALID or not axis.is_finite() or axis.length()<=Tuning.f("hub.pad_deadzone"):
+		return
+	_pad_tip += axis.limit_length()*get_viewport_rect().size.y*0.53*dt
+	_sample(_pad_tip)
+
+
 func handle_input(ev: InputEvent) -> bool:
 	if leaving:
 		return true
@@ -175,6 +223,15 @@ func handle_input(ev: InputEvent) -> bool:
 	# card no longer animates, so refresh its key caps explicitly.
 	if ev is InputEventJoypadButton or ev is InputEventKey or ev is InputEventMouseButton:
 		queue_redraw()
+	if ev is InputEventJoypadMotion and ev.device==0 and ev.axis in [JOY_AXIS_TRIGGER_LEFT,JOY_AXIS_TRIGGER_RIGHT]:
+		_trigger(ev)
+		return true
+	if _pad_axis!=JOY_AXIS_INVALID:
+		if ev is InputEventMouseButton or ev is InputEventMouseMotion:
+			return true
+		if ev is InputEventJoypadButton and ev.device==0 and ev.button_index==JOY_BUTTON_RIGHT_STICK and ev.pressed:
+			_cancel_pad()
+			return true
 	if ev is InputEventMouseButton and ev.button_index == pen and not passed:
 		if ev.pressed:
 			if pen == MOUSE_BUTTON_LEFT and hit(ev.position) >= 0:
@@ -189,6 +246,9 @@ func handle_input(ev: InputEvent) -> bool:
 		return true
 	if drawing and ev is InputEventMouseMotion:
 		_sample(ev.position)
+		return true
+	if ev is InputEventJoypadButton and ev.pressed and ev.button_index == JOY_BUTTON_RIGHT_SHOULDER:
+		choose(4)
 		return true
 	if ev is InputEventJoypadButton and ev.pressed and ev.button_index == JOY_BUTTON_X:
 		choose(3)
@@ -209,6 +269,8 @@ func key_press(key: Key) -> void:
 		choose(2)
 	elif key == KEY_T:
 		choose(3)
+	elif key == KEY_R:
+		choose(4)
 
 
 func choose(id: int) -> void:
@@ -218,7 +280,8 @@ func choose(id: int) -> void:
 		_next()
 	elif id == 2 and passed and allow_lab:
 		leave("tower_lab")
-	elif id == 3 and not rival_options().is_empty():
+	elif id in [3,4] and not rival_options().is_empty():
+		beam_lesson = id==4
 		leave("tower_rival")
 
 
@@ -284,24 +347,30 @@ func _draw() -> void:
 			hint = Loc.t("Try again")+"    ·    "+Loc.t(question.capitalize())+"    ·    "+hint
 		line(hint,Vector2(205,587),990,23,GOLD,true,true)
 		var hand := Loc.t("right") if pen==MOUSE_BUTTON_RIGHT else Loc.t("left")
-		line(Loc.t("Hold the %s mouse button and copy the glyph in one stroke.") % hand,Vector2(431,y+h*0.5+7),774,22,PAPER,false,true)
+		var draw_tip := ("LT / RT   +   RS     "+Loc.t("Draw")) if pad else Loc.t("Hold the %s mouse button and copy the glyph in one stroke.") % hand
+		line(draw_tip,Vector2(431,y+h*0.5+7),774,22,PAPER,false,true)
 	if not rival.is_empty():
 		var label := ("X   " if pad else "T   ")+Loc.t("Optional duel")+"   ·   "+Loc.t(rival.capitalize())
 		if Scrolls.copied(rival):
 			label = ("X   " if pad else "T   ")+Loc.t("Ward")+"   ·   "+Loc.t(rival.capitalize())
 		button(3,Rect2(197,695,354,46),label)
+		button(4,Rect2(975,695,228,46),("RB   " if pad else "R   ")+Loc.t("Ray duel"))
 		if Scrolls.copied(rival):
 			var hint := Loc.t("Hold your Ward and draw the counter glyph before the Bolt hits.")
 			if Scrolls.returned(rival):
 				hint = Loc.t("Bolt reflected!")+"   ·   "+Loc.t("Counter glyph")+"   "+Loc.t(String(Grammar.school(rival).counter).capitalize())
-			var tall := HubFonts.face().get_string_size(hint,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x>636
-			paragraph(hint,Vector2(567,712 if tall else 724),636,43,19,MINT)
+			var tall := HubFonts.face().get_string_size(hint,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x>398
+			paragraph(hint,Vector2(567,712 if tall else 724),398,45,17,MINT)
 		else:
 			var tip := Loc.t("Watch your rival cast. Draw and fire the same glyph this round to learn it.")
-			var tall := HubFonts.face().get_string_size(tip,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x>636
-			paragraph(tip,Vector2(567,712 if tall else 724),636,43,19,PAPER)
-	if drawing and stroke.size()>1:
+			var tall := HubFonts.face().get_string_size(tip,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x>398
+			paragraph(tip,Vector2(567,712 if tall else 724),398,45,17,PAPER)
+	if drawing and not stroke.is_empty():
 		draw_set_transform_matrix(get_global_transform_with_canvas().affine_inverse())
-		draw_polyline(stroke,INK,9.0,true)
-		draw_polyline(stroke,GOLD,4.0,true)
+		if stroke.size()>1:
+			draw_polyline(stroke,INK,9.0,true)
+			draw_polyline(stroke,GOLD,4.0,true)
 		draw_circle(stroke[0],5.0,RED)
+		if _pad_axis!=JOY_AXIS_INVALID:
+			draw_circle(_pad_tip,7.0,INK)
+			draw_circle(_pad_tip,4.5,MINT)

@@ -138,7 +138,8 @@ func test_spring_caption_follows_the_charged_order_and_draw_button() -> void:
 func test_all_advice_lines_fit_the_existing_caption_in_every_language() -> void:
 	var examples := [["Y","Y"],["three_arcs","three_arcs"],["horseshoe","spiral"],["spiral","horseshoe"],["two_bars","claws"],["claws","two_bars"],["wave","X"],["X","wave"],
 		["three_arcs","hourglass"],["hourglass","three_arcs"],["Z","crescent"],["crescent","Z"],
-		["S","triangle"],["S","square"],["triangle","S"],["square","S"],["S","omega"],["omega","S"]]
+		["S","triangle"],["S","square"],["triangle","S"],["square","S"],["S","omega"],["omega","S"],
+		["triangle","crescent"],["crescent","triangle"]]
 	var old := Loc.code()
 	var total := 0
 	var flags := TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE

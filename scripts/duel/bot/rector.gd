@@ -80,6 +80,10 @@ func _physics_process(dt: float) -> void:
 		_first = false
 		_allow_after = clock+(1.15 if exam==1 else 0.64)
 		_next_attack = _allow_after
+	# Keep pressing in a genuine contest. Free fire retains its normal
+	# duration and neither hand can outlast its charge or mana.
+	if input.fire_held and input.beam_circle.is_valid():
+		_beam_end += dt
 	super._physics_process(dt)
 	if input.drawing and is_instance_valid(input.trace):
 		_present(input.trace)

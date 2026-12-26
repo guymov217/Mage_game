@@ -941,5 +941,21 @@
  "Aim and hold the %s mouse button to fire.": "瞄準後按住滑鼠%s鍵發射。",
  "You held too long. Release as soon as the flick ends.": "按太久了。劃完最後一筆就立刻放開。",
  "Hit thin cover to knock back a foe hiding behind it.": "擊中薄掩體，就能擊退躲在後面的敵人。",
- "Hit a foe on stone to pin a boot. Jump to break free.": "擊中站在石面上的敵人，就能固定住對方的一隻腳。跳一下就能掙脫。"
+ "Hit a foe on stone to pin a boot. Jump to break free.": "擊中站在石面上的敵人，就能固定住對方的一隻腳。跳一下就能掙脫。",
+ "Hit the books with an Animation Bolt to pause the lesson.": "用賦靈魔箭擊中書堆，讓講課暫停。",
+ "Chalk paused. Answer now!": "粉筆停下了，快作答！",
+ "Aim at the floor. Light lifts the fog, leaving slick ice.": "瞄準地面。光明能驅散霧氣，但會留下濕滑的冰面。",
+ "Hit a foe to lay black ice. Walk slowly or jump. Fire melts it.": "擊中敵人後會鋪開黑冰。慢走或跳躍可防滑倒，火焰能融化黑冰。",
+ "Ray duel": "射線決鬥",
+ "Draw M and flick up and right. Hold until the ring fills, then release.": "畫出 M，向右上方快速一劃。按住不動，等圓環蓄滿再放開。",
+ "Aim at their wand. Hold to fire when their Ray appears.": "瞄準對方的魔杖。看到對方的射線時，按住發射。",
+ "Keep holding and circle the mouse. Let go to break away.": "繼續按住並用滑鼠畫圈。放開即可脫身。",
+ "Your Ray wins!": "你的射線贏了！",
+ "Their Ray wins!": "對方的射線贏了！",
+ "Steam blocks sight.": "蒸汽會擋住視線。",
+ "Circle the right stick. Release to break away.": "轉動右搖桿，放開即可脫身。",
+ "Their Ray": "對方的射線",
+ "Draw a Ray instead. Finish up and right, then hold still.": "試著畫射線。最後往右上方一劃，按住不動。",
+ "Fire meets Water. Let the steam hide you.": "火焰遇上激流。躲進蒸氣裡吧。",
+ "Try again or leave through the menu.": "再試一次，或從選單退出決鬥。"
 }

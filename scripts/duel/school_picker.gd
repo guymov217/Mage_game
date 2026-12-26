@@ -389,6 +389,10 @@ static func bolt_hint(choices: Array) -> String:
 			return Loc.t("Shoot across a path. The first crossing trips the wire.")
 		"crescent+Z":
 			return Loc.t("Hit the floor in the same steam cloud as your foe to slow them.")
+		"triangle+crescent":
+			return Loc.t("Aim at the floor. Light lifts the fog, leaving slick ice.")
+		"crescent+triangle":
+			return Loc.t("Hit a foe to lay black ice. Walk slowly or jump. Fire melts it.")
 		"triangle+S":
 			return Loc.t("Hit thin cover to knock back a foe hiding behind it.")
 		"square+S":
@@ -421,7 +425,8 @@ func _aim_guide(ev: CastEvent) -> void:
 	if tip.is_empty() or not (control or Trial.Tides.matches(ev) or Trial.GateBeast.matches(ev) \
 			or Trial.Resonance.matches(ev) or Trial.Wire.eligible(_match, ev) or Trial.Kiln.accepts(ev) \
 			or Trial.Reverse.matches(ev) or Trial.Machine.matches(ev) or Trial.Spring.matches(ev) or Trial.Trawl.matches(ev) \
-			or Trial.Palm.matches(ev) or Trial.Storm.matches(ev) or Trial.Pressure.matches(ev)):
+			or Trial.Palm.matches(ev) or Trial.Storm.matches(ev) or Trial.Pressure.matches(ev) \
+			or Trial.Fold.matches(ev) or Trial.Murk.matches(ev)):
 		return
 	var order := "%s   ›   %s" % [Loc.t(s.subject.capitalize()), Loc.t(s.payload.capitalize())]
 	hud.guide_bolt(ev, order, tip)

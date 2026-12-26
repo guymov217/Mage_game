@@ -1806,6 +1806,13 @@ func _chapter_ui(size: Vector2, shower: Dictionary) -> void:
 		if active:
 			var fill := clampf(a.telegraph/maxf(m.wind,0.001),0.0,1.0)
 			_ui.draw_rect(Rect2(31,154,324*fill,4),Color("ff7457") if fill<0.3 else GOLD)
+			if a.age<m.desk_until:
+				_optional_meter(size,Loc.t("Chalk paused. Answer now!"),0.0)
+				var remaining := clampf((m.desk_until-a.age)/d.Boss.Lecturer.DESK_PAUSE,0.0,1.0)
+				var edge := Vector2(31,208 if size.x>=1370 else 268)
+				_ui.draw_rect(Rect2(edge,Vector2(324*remaining,3)),MINT)
+			elif a.telegraph>1.0 and d.Boss.Lecturer.desk_offer(a) and not d.drawing() and not d.yard.caster.charged():
+				_optional_meter(size,Loc.t("Hit the books with an Animation Bolt to pause the lesson."),0.0)
 	elif not d.active.is_empty() and d.active[0].cid=="living_bell":
 		var bell: Creature = d.active[0]
 		if _story_bell():

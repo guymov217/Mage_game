@@ -7,6 +7,7 @@ const Contact := preload("res://scripts/duel/school_contact.gd")
 const Ground := preload("res://scripts/duel/school_floor.gd")
 const GlassBoots := preload("res://scripts/duel/glass_boots.gd")
 const Kiln := preload("res://scripts/duel/alchemy_floor.gd")
+const Murk := preload("res://scripts/duel/school_murk.gd")
 const Reverse := preload("res://scripts/duel/reverse_alchemy.gd")
 const Spring := preload("res://scripts/duel/spring_pair.gd")
 const Machine := preload("res://scripts/duel/wind_machine.gd")
@@ -127,9 +128,12 @@ func launch(ev: CastEvent) -> bool:
 	# Its floor sweep is ordinary. Its picture never enters BotEyes.
 	if ev.slot != 0 and (not is_instance_valid(mirage_lesson) or not mirage_lesson.accept(ev)):
 		return true
-	if ev.has_meta(&"reverse_alchemy"):
+	if ev.has_meta(&"reverse_alchemy") or ev.has_meta(&"murk_cast"):
 		return true
 	if ev.has_meta(&"fold_cast") or ev.has_meta(&"pressure_cast") or ev.has_meta(&"spring_paving") or ev.has_meta(&"trawl_cast") or ev.has_meta(&"palm_cast") or ev.has_meta(&"storm_cast"):
+		return true
+	var frost := Murk.matches(ev) and Wire.paid(duel, ev)
+	if frost and (ev.fired_at < 0.0 or duel.opts.get("coop", false) or duel.opts.get("cup", false)):
 		return true
 	var plan := recipe(s, cfg)
 	var shared := {"used": false, "double": s.subject == s.payload, "effects": plan.effects, "reverse": s.polarity == RecognitionResult.Polarity.REVERSED}
@@ -196,10 +200,12 @@ func launch(ev: CastEvent) -> bool:
 	var spring := Spring.matches(ev) and Wire.paid(duel, ev)
 	if spring:
 		ev.set_meta(&"spring_paving", serial)
-	if coating or spring:
+	if coating or spring or frost:
 		if ev.has_meta(&"ord_paving"):
 			return true
 		ev.set_meta(&"ord_paving", serial)
+		if frost:
+			ev.set_meta(&"murk_cast", serial)
 		if kiln == null:
 			kiln = Kiln.new()
 			add_child(kiln)
@@ -236,7 +242,10 @@ func launch(ev: CastEvent) -> bool:
 			elif ((trawl != null and trawl.active) or (palm != null and palm.active)) \
 					and Trawl.counter(ev) and Wire.paid(duel, ev):
 				shared["drop_id"] = p.get_instance_id()
-			if spring:
+			if frost:
+				shared["frost"] = {"id":p.get_instance_id(), "cast":serial, "school":s.subject,
+					"owner":p.caster.get_instance_id(), "power":clampf(s.power, 0.0, 1.0)}
+			elif spring:
 				shared["spring"] = {"id":p.get_instance_id(),"cast":serial,"axis":axis.slide(Vector3.UP).normalized(),
 					"hanging":s.subject=="levitation","budget":plan.momentum,"power":clampf(s.power,0.0,1.0)}
 				if s.subject=="alchemy":
@@ -336,6 +345,13 @@ func _impact(p: SolidPieces.Piece, hit: Dictionary, shared: Dictionary) -> void:
 			trawl.dispel(p, hit)
 		if palm != null:
 			palm.dispel(p, hit)
+	# The existing swept Bolt owns the only hit. A miss or high wall
+	# never falls through to a second, full-screen Shadow reaction.
+	if shared.has("frost"):
+		if kiln != null and Murk.land(kiln, p, hit, shared.frost):
+			for id: String in names:
+				reacted.emit(id, at, shared.effects[id])
+		return
 	# Preserve the normal single body hit. A floor transmutation owns
 	# the world contact, including a miss against a wall or low ceiling.
 	if kiln != null and not hit.body:

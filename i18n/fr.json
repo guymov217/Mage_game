@@ -941,5 +941,21 @@
  "Aim and hold the %s mouse button to fire.": "Vise et maintiens le bouton %s de la souris enfoncé pour tirer.",
  "You held too long. Release as soon as the flick ends.": "Tu as maintenu le bouton trop longtemps. Relâche dès la fin du trait.",
  "Hit thin cover to knock back a foe hiding behind it.": "Frappe un abri mince pour repousser l’adversaire caché derrière.",
- "Hit a foe on stone to pin a boot. Jump to break free.": "Touche un adversaire sur la pierre pour lui bloquer une botte. Saute pour te libérer."
+ "Hit a foe on stone to pin a boot. Jump to break free.": "Touche un adversaire sur la pierre pour lui bloquer une botte. Saute pour te libérer.",
+ "Hit the books with an Animation Bolt to pause the lesson.": "Tire une Lance d’Animation sur les livres pour suspendre le cours.",
+ "Chalk paused. Answer now!": "La craie s’arrête. Réponds vite !",
+ "Aim at the floor. Light lifts the fog, leaving slick ice.": "Vise le sol. La Lumière chasse la brume mais laisse le verglas.",
+ "Hit a foe to lay black ice. Walk slowly or jump. Fire melts it.": "Touche un rival pour créer du verglas. Ralentis ou saute. Le Feu le fait fondre.",
+ "Ray duel": "Duel de rayons",
+ "Draw M and flick up and right. Hold until the ring fills, then release.": "Dessine un M et trace vite vers le haut à droite. Garde le bouton enfoncé jusqu’à ce que l’anneau soit plein, puis relâche.",
+ "Aim at their wand. Hold to fire when their Ray appears.": "Vise sa baguette. Dès que son rayon apparaît, maintiens le bouton pour tirer.",
+ "Keep holding and circle the mouse. Let go to break away.": "Reste appuyé et fais des cercles avec la souris. Relâche pour te dégager.",
+ "Your Ray wins!": "Ton rayon gagne !",
+ "Their Ray wins!": "Son rayon gagne !",
+ "Steam blocks sight.": "La vapeur bloque la vue.",
+ "Circle the right stick. Release to break away.": "Fais tourner le stick droit. Relâche pour te dégager.",
+ "Their Ray": "Rayon adverse",
+ "Draw a Ray instead. Finish up and right, then hold still.": "Trace plutôt un rayon. Termine en haut à droite et maintiens sans bouger.",
+ "Fire meets Water. Let the steam hide you.": "Le feu rencontre l’eau. Cache-toi dans la vapeur.",
+ "Try again or leave through the menu.": "Réessaie ou quitte le duel via le menu."
 }

@@ -311,6 +311,7 @@
   "scripts/ordan/ordan_hud.gd"
  ],
  "Draw": [
+  "scripts/ordan/hub/tower_lesson.gd",
   "scripts/ordan/ordan_hud.gd"
  ],
  "Round %d": [
@@ -626,7 +627,8 @@
   "scripts/ordan/book/lab_slate.gd:190"
  ],
  "Leave": [
-  "scripts/ordan/book/lab_slate.gd:191"
+  "scripts/ordan/book/lab_slate.gd:191",
+  "scripts/ordan/hub/academy_session.gd"
  ],
  "Burst": [
   "scripts/ordan/book/book_view.gd",
@@ -2973,5 +2975,53 @@
  ],
  "Hit a foe on stone to pin a boot. Jump to break free.": [
   "scripts/duel/school_picker.gd"
+ ],
+ "Hit the books with an Animation Bolt to pause the lesson.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Chalk paused. Answer now!": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Aim at the floor. Light lifts the fog, leaving slick ice.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Hit a foe to lay black ice. Walk slowly or jump. Fire melts it.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Ray duel": [
+  "scripts/ordan/hub/tower_lesson.gd"
+ ],
+ "Draw M and flick up and right. Hold until the ring fills, then release.": [
+  "scripts/duel/beam_meeting.gd"
+ ],
+ "Aim at their wand. Hold to fire when their Ray appears.": [
+  "scripts/duel/beam_meeting.gd"
+ ],
+ "Keep holding and circle the mouse. Let go to break away.": [
+  "scripts/duel/beam_meeting.gd"
+ ],
+ "Your Ray wins!": [
+  "scripts/duel/beam_meeting.gd"
+ ],
+ "Their Ray wins!": [
+  "scripts/duel/beam_meeting.gd"
+ ],
+ "Steam blocks sight.": [
+  "scripts/duel/beam_meeting.gd"
+ ],
+ "Circle the right stick. Release to break away.": [
+  "scripts/duel/beam_meeting.gd"
+ ],
+ "Their Ray": [
+  "scripts/duel/beam_meeting.gd"
+ ],
+ "Draw a Ray instead. Finish up and right, then hold still.": [
+  "scripts/duel/beam_meeting.gd"
+ ],
+ "Fire meets Water. Let the steam hide you.": [
+  "scripts/duel/beam_meeting.gd"
+ ],
+ "Try again or leave through the menu.": [
+  "scripts/duel/beam_meeting.gd"
  ]
 }

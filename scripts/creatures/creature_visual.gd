@@ -821,5 +821,17 @@ func animate(a, dt: float) -> void:
 		a.drive_joints(dt)
 	if a is Creature:
 		CreatureAnimator.post_visual(a as Creature, dt)   # (the flinch's drawn shove and squash, on top of the bodies: REACTIONS.md 2.5)
+		if _model=="forgotten_lecturer" and mem.has("desk_shift") and a.alive:
+			# CreatureTrace uses these same transforms for voxel contacts.
+			# Leave the slate on its wheels while its teacher recoils.
+			var frame: Transform3D = mem.get("slate_frame",a.torso.global_transform)
+			for name_: String in ["desk","slate","proof","easel"]:
+				var id := _names.find(name_)
+				if id<0:
+					continue
+				var p: Vector3 = _rest[id]
+				if name_=="desk":
+					p += mem.desk_shift
+				_parts[id].global_transform = frame.translated_local(p)
 	if _paper:
 		_paper.step(self,mem,age)

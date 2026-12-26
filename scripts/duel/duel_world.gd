@@ -6,6 +6,7 @@ extends RefCounted
 
 const MAX_BATCH := 512
 const MAX_FX := 128
+const Curl := preload("res://scripts/duel/party_shaving.gd")
 const Spring := preload("res://scripts/duel/party_spring.gd")
 const MAX_SLAMS := 16 # One landing per player across two physics ticks.
 const SHAPES := ["front", "cone", "corridor", "cloud", "pool", "roll", "ring", "burst", "fan",
@@ -21,6 +22,9 @@ var _surfaces: SurfaceView
 var _pending: Array = []
 var _party := false
 var _spring_enabled := false
+var _shavings: Curl
+var _curls: Array = []
+var _prefer_curls := true
 var _slams: Array = []
 var _slam_due := false
 var _live := {}
@@ -115,6 +119,17 @@ func bind(m: DuelMatch, is_host: bool) -> void:
 	_court = m.court
 	_director = SpellPresenter.director(_court)
 	_pending = []
+	_curls = []
+	_prefer_curls = true
+	_shavings = null
+	if Curl.enabled(m.opts):
+		if is_host:
+			_shavings = _court.get_node_or_null("PartyShavings") as Curl
+			if _shavings != null:
+				_shavings.peeled.connect(_curl.bind(_generation))
+				_shavings.trimmed.connect(_trim.bind(_generation))
+		else:
+			_shavings = Curl.attach(m, false) as Curl
 	_slams = []
 	_slam_due = false
 	_live.clear()
@@ -163,6 +178,28 @@ func bind(m: DuelMatch, is_host: bool) -> void:
 		var room := _court.structure.get_parent()
 		if room != _court:
 			room.child_entered_tree.connect(_cosmetic_rubble)
+
+
+func _curl(serial: int, at: Vector3, line: Vector3, hand: int, born: float, gen: int) -> void:
+	if not _host or gen != _generation or not is_instance_valid(_court) or _court.is_queued_for_deletion():
+		return
+	var event := ["wood_curl", serial, at, line, hand, born]
+	if _curls.size() < Curl.LIMIT * 2 and _valid(event):
+		_curls.append(event)
+
+
+func _trim(serial: int, reach: float, gen: int) -> void:
+	if not _host or gen != _generation or not is_instance_valid(_court) or _court.is_queued_for_deletion():
+		return
+	var event := ["wood_trim", serial, reach]
+	if not _valid(event):
+		return
+	for row: Array in _curls:
+		if row[0] == "wood_trim" and row[1] == serial:
+			row[2] = minf(row[2], reach)
+			return
+	if _curls.size() < Curl.LIMIT * 2:
+		_curls.append(event)
 
 
 func _slide(kind: String, start: Vector3, end: Vector3, radius: float, life: float, gen: int) -> void:
@@ -273,14 +310,23 @@ func drain() -> Array:
 					state.sample = beam.f
 					_pending.append(["aim", id, beam.contact.point])
 	_fields_tick()
-	# Older peers ignore an entire batch for one unknown event. Isolate these
-	# cosmetics, yielding to simultaneous prop damage for at most one tick.
-	if not _slams.is_empty() and (_pending.is_empty() or _slam_due):
-		var cues := _slams
-		_slams = []
-		_slam_due = false
-		return cues
-	_slam_due = not _slams.is_empty()
+	# Unknown events can invalidate a whole batch on an older peer.
+	# Keep each cosmetic family separate and alternate under constant
+	# load, leaving at least every other tick for ordinary world events.
+	if _pending.is_empty() or _slam_due:
+		if not _curls.is_empty() and (_prefer_curls or _slams.is_empty()):
+			var shavings := _curls
+			_curls = []
+			_prefer_curls = false
+			_slam_due = false
+			return shavings
+		if not _slams.is_empty():
+			var cues := _slams
+			_slams = []
+			_prefer_curls = true
+			_slam_due = false
+			return cues
+	_slam_due = not _slams.is_empty() or not _curls.is_empty()
 	var out := _pending
 	_pending = []
 	return out
@@ -363,6 +409,14 @@ func _valid(a: Variant) -> bool:
 			return _vec(a[6]) and _vec(a[7]) and a[8] is int and a[8] in [0,1,2] and _scalar(a[9], 100.0) and _scalar(a[10], 1.0e6) and _scalar(a[11], 180.0) and a[12] is String and a[12] in ["", "backfire", "crumble", "perfect", "mix:" + a[5]]
 		"impact":
 			return a.size() == 5 and _vec(a[2]) and _vec(a[3]) and a[4] is String and a[4] in SURFACES
+		"wood_curl":
+			return _party and is_instance_valid(_shavings) and a.size() == 6 and a[1] > 0 \
+				and _vec(a[2]) and a[2].y >= 0.16 and a[2].y <= 1.9 and _vec(a[3]) and is_zero_approx(a[3].y) \
+				and a[3].length() >= Curl.LANE_MIN - 0.00001 and a[3].length() <= Curl.REACH + 0.00001 \
+				and a[4] is int and a[4] in [-1, 1] and a[5] is float and _scalar(a[5], 3600.0)
+		"wood_trim":
+			return _party and is_instance_valid(_shavings) and a.size() == 3 and a[1] > 0 \
+				and a[2] is float and _scalar(a[2], Curl.REACH + 0.00001) and (a[2] == 0.0 or a[2] >= Curl.LANE_MIN - 0.00001)
 		"slide":
 			return _party and a.size() == 7 and a[1] == 0 and a[2] is String and a[2] in ["water", "ice", "frost_star"] \
 				and _vec(a[3]) and _vec(a[4]) and a[3].distance_to(a[4]) <= 5.0 and absf(a[3].y) <= 0.2 \
@@ -389,9 +443,19 @@ func apply(events: Array) -> bool:
 	if _host or not is_instance_valid(_court) or not is_instance_valid(_director) or events.size() > MAX_BATCH:
 		return false
 	var slams := 0
+	var curls := 0
+	var trims := 0
 	for a in events:
 		if not _valid(a):
 			return false
+		if a[0] == "wood_curl":
+			curls += 1
+			if curls > Curl.LIMIT:
+				return false
+		if a[0] == "wood_trim":
+			trims += 1
+			if trims > Curl.LIMIT:
+				return false
 		if a[0] in ["slam", "slide"]:
 			slams += 1
 			if slams > MAX_SLAMS:
@@ -400,6 +464,8 @@ func apply(events: Array) -> bool:
 		match a[0]:
 			"hit", "gone":
 				_prop(a)
+			"wood_curl", "wood_trim":
+				_shavings.receive(a)
 			"slide":
 				preload("res://scripts/duel/school_fx.gd").patch(_court, a[2], a[3], a[4], a[5], a[6])
 			"slam":

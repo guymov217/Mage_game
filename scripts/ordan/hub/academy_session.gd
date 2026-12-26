@@ -613,7 +613,10 @@ func _leave_duel() -> void:
 	var duel := scene as DuelMatch
 	if duel != null:
 		if not duel.decided:
-			duel.forfeit(0)
+			if duel.ray_lesson():
+				duel._stop_casting()
+			else:
+				duel.forfeit(0)
 		duel.fade_music(Tuning.f("hub.fade_s"))
 	await ui.cover("academy", Tuning.f("hub.fade_s"))
 
@@ -641,6 +644,8 @@ func open_pause(which := "main", focus_id := "") -> void:
 				list.append(["lab", "Enter the lab"])
 				list.append(["book", "Open the book"])
 				list.append(["arrive", _arrive_label()])
+			elif scene is DuelMatch and scene.ray_lesson():
+				list.append(["leave_ray", "Leave"])
 			else:
 				list.append(["forfeit", "Forfeit"])
 			list.append(["quit", "Quit to the title"])
@@ -789,11 +794,14 @@ func _on_pause(id: String) -> void:
 			open_pause("main")
 		"forfeit":
 			open_pause("forfeit")
+		"leave_ray":
+			if scene is DuelMatch and scene.ray_lesson():
+				back_to_academy()
 		"forfeit_yes":
 			back_to_academy()
 		"quit":
 			# Back to the title (1.1): in the hub at once; a duel asks first and counts as a loss.
-			if in_hub:
+			if in_hub or (scene is DuelMatch and scene.ray_lesson()):
 				ui.close_pause()
 				quit_to_title()
 			else:

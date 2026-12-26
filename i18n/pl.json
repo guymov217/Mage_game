@@ -941,5 +941,21 @@
  "Aim and hold the %s mouse button to fire.": "Wyceluj i przytrzymaj %s przycisk myszy, aby wystrzelić.",
  "You held too long. Release as soon as the flick ends.": "Przycisk był wciśnięty za długo. Puść go tuż po zakończeniu ruchu.",
  "Hit thin cover to knock back a foe hiding behind it.": "Uderz w cienką osłonę, by odepchnąć ukrytego za nią wroga.",
- "Hit a foe on stone to pin a boot. Jump to break free.": "Traf wroga stojącego na kamieniu, aby unieruchomić mu but. Podskocz, aby się uwolnić."
+ "Hit a foe on stone to pin a boot. Jump to break free.": "Traf wroga stojącego na kamieniu, aby unieruchomić mu but. Podskocz, aby się uwolnić.",
+ "Hit the books with an Animation Bolt to pause the lesson.": "Traf książki Włócznią Ożywiania, by przerwać lekcję.",
+ "Chalk paused. Answer now!": "Kreda znieruchomiała. Odpowiedz!",
+ "Aim at the floor. Light lifts the fog, leaving slick ice.": "Celuj w ziemię. Światło rozwiewa mgłę, ale śliski lód zostaje.",
+ "Hit a foe to lay black ice. Walk slowly or jump. Fire melts it.": "Traf wroga, by wywołać gołoledź. Zwolnij lub skocz. Ogień topi lód.",
+ "Ray duel": "Pojedynek promieni",
+ "Draw M and flick up and right. Hold until the ring fills, then release.": "Narysuj M i szybko pociągnij w prawo i w górę. Przytrzymaj, aż pierścień się wypełni, i puść.",
+ "Aim at their wand. Hold to fire when their Ray appears.": "Celuj w różdżkę rywala. Gdy ujrzysz jego promień, przytrzymaj przycisk, by strzelić.",
+ "Keep holding and circle the mouse. Let go to break away.": "Trzymaj przycisk i zataczaj myszą koła. Puść, by się uwolnić.",
+ "Your Ray wins!": "Twój promień wygrywa!",
+ "Their Ray wins!": "Promień rywala wygrywa!",
+ "Steam blocks sight.": "Para zasłania widok.",
+ "Circle the right stick. Release to break away.": "Kręć prawym drążkiem. Puść, by się uwolnić.",
+ "Their Ray": "Promień rywala",
+ "Draw a Ray instead. Finish up and right, then hold still.": "Narysuj promień. Zakończ ruchem w prawo i w górę. Przytrzymaj bez ruchu.",
+ "Fire meets Water. Let the steam hide you.": "Ogień spotyka wodę. Ukryj się w parze.",
+ "Try again or leave through the menu.": "Spróbuj ponownie lub wyjdź z pojedynku przez menu."
 }

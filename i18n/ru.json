@@ -941,5 +941,21 @@
  "Aim and hold the %s mouse button to fire.": "Прицельтесь и удерживайте %s кнопку мыши для выстрела.",
  "You held too long. Release as soon as the flick ends.": "Вы слишком долго держали кнопку. Отпустите её сразу после взмаха.",
  "Hit thin cover to knock back a foe hiding behind it.": "Ударьте по тонкому укрытию, чтобы отбросить спрятавшегося за ним врага.",
- "Hit a foe on stone to pin a boot. Jump to break free.": "Попадите во врага на каменном полу, чтобы зажать его сапог. Прыгните, чтобы освободиться."
+ "Hit a foe on stone to pin a boot. Jump to break free.": "Попадите во врага на каменном полу, чтобы зажать его сапог. Прыгните, чтобы освободиться.",
+ "Hit the books with an Animation Bolt to pause the lesson.": "Ударь по книгам Копьём Оживления, чтобы прервать урок.",
+ "Chalk paused. Answer now!": "Мел замер. Отвечай!",
+ "Aim at the floor. Light lifts the fog, leaving slick ice.": "Целься в пол. Свет рассеет туман, но скользкий лёд останется.",
+ "Hit a foe to lay black ice. Walk slowly or jump. Fire melts it.": "Попади во врага — под ним гололёд. Замедлись или прыгай. Огонь растопит лёд.",
+ "Ray duel": "Дуэль лучей",
+ "Draw M and flick up and right. Hold until the ring fills, then release.": "Нарисуйте M и резко проведите вправо и вверх. Держите кнопку, пока кольцо не заполнится, затем отпустите.",
+ "Aim at their wand. Hold to fire when their Ray appears.": "Цельтесь в жезл соперника. Когда появится его луч, зажмите кнопку для выстрела.",
+ "Keep holding and circle the mouse. Let go to break away.": "Удерживая кнопку, водите мышью по кругу. Отпустите, чтобы вырваться.",
+ "Your Ray wins!": "Ваш луч победил!",
+ "Their Ray wins!": "Луч соперника победил!",
+ "Steam blocks sight.": "Пар закрывает обзор.",
+ "Circle the right stick. Release to break away.": "Вращайте правый стик. Отпустите, чтобы вырваться.",
+ "Their Ray": "Луч соперника",
+ "Draw a Ray instead. Finish up and right, then hold still.": "Попробуйте нарисовать луч. В конце проведите вверх и вправо и замрите.",
+ "Fire meets Water. Let the steam hide you.": "Огонь встречает воду. Скройтесь в облаке пара.",
+ "Try again or leave through the menu.": "Попробуйте снова или выйдите из дуэли через меню."
 }

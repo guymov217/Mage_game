@@ -18,6 +18,10 @@ const REPLY_WIND := 1.20
 const REPLY_POWER := 0.56
 # Bestiary, Forgotten Lecturer, school reactions: rewind written chalk only.
 const CHALK_REWIND_S := 1.5
+# The books belong to the lecturer's desk in the voxel model. Set the
+# desk beside the slate, clear of both the writing and his silhouette.
+const DESK_SHIFT := Vector3(2.30,-0.31,0.56)
+const DESK_PAUSE := 2.0
 const COPY_ANCHORS := Creature.QUEST_PARTS + ["head","mantle","beard","mortarboard","sleeve_left","sleeve_right"]
 const PHASE := ["lecture","seminar","examination"]
 static var _cfg := {}
@@ -47,6 +51,7 @@ static func enter(a: Creature) -> void:
 		"payload":"","alternate":"","phase":"lecture","start":0.0,"move":"","wind":0.0,
 		"mistake":null,"marked":[],"correct":0,"refund":0.0,"flourish":-5.0,"bad_at":-5.0,
 		"hourglass":null,"rewind_at":-5.0,"rewind_s":0.0,
+		"desk_cast":null,"desk_at":-5.0,"desk_until":-5.0,"lesson_id":0,
 		"memory_mode":false,"slate_hits":0,"board_wet":0.0,"slippery":0.0,"veil":0.0,
 		"break_at":-5.0,"wet_until":0.0,"plaster_until":0.0,"frozen_until":0.0,"wear":0.0,
 		"next_draw":0.0,"pause_until":0.0,"bare_until":0.0,"extra":false,"ready":{},
@@ -64,6 +69,7 @@ static func cleanup(a: Creature) -> void:
 	m.erase("reply")
 	m.marked.clear()
 	m.hourglass = null
+	m.desk_cast = null
 	m.mistake = null
 	if is_instance_valid(m.get("writing")):
 		m.writing.queue_free()
@@ -112,6 +118,7 @@ static func _school_pair(a: Creature, pool: Array) -> Array:
 
 static func _lesson(a: Creature) -> void:
 	var m := a.memory
+	m.lesson_id += 1
 	m.phase = _phase(a)
 	m.hourglass = null
 	m.rewind_at = -5.0
@@ -183,6 +190,62 @@ static func story(a: Creature) -> bool:
 	return a.director.activity=="" and a.director.get_meta(&"story_beat",-1)==STORY_BEAT
 
 
+## A single optional aid in the story, before the two-glyph final.
+## The ordinary answer remains live throughout the desk's interruption.
+static func desk_offer(a: Creature) -> bool:
+	var m := a.memory
+	return m.has("desk_shift") and m.desk_cast==null and m.move=="lesson" and a.telegraph>0.0 \
+		and m.stage<2 and not m.memory_mode and a.active_part("desk") and a.age>=m.pause_until
+
+
+static func _aimed_desk(a: Creature, ev: CastEvent) -> bool:
+	var s := ev.spec
+	var d = a.director
+	if s==null or s.subject!="animation" or s.payload!="" or s.form!="bolt" or s.copies!=1 \
+			or s.backfire or s.quality!=RecognitionResult.Quality.CLEAN or s.polarity!=RecognitionResult.Polarity.NORMAL \
+			or ev.caster!=d.wizard or ev.slot!=0 or ev.mana_before<=ev.mana_after or ev.fired_at<0.0 \
+			or ev.stroke==null or ev.result==null or ev.result.glyphs.size()!=1 or ev.result.echo \
+			or not d.caster.events.has(ev) or not desk_offer(a):
+		return false
+	var end := ev.tip + ev.aim_dir.normalized()*(ev.tip.distance_to(a.pos())+5.0)
+	var hit: Dictionary = d.projectiles.raycast(ev.tip,end)
+	return hit.get("actor")==a and hit.get("part")=="desk"
+
+
+## Aimed is not the same as landed. A fresh wall or a moving desk can
+## intercept the bolt. Unlock the hint again once that exact shot is gone.
+static func _desk_flight(a: Creature) -> void:
+	var m := a.memory
+	if m.desk_cast==null or m.desk_at>=0.0:
+		return
+	var flights = a.director.projectiles
+	for shot: Dictionary in flights._shots:
+		if not shot.enemy and flights.event_for(shot.id)==m.desk_cast:
+			return
+	m.desk_cast = null
+
+
+static func _desk_shove(a: Creature) -> void:
+	var m := a.memory
+	if m.desk_at>=0.0 or m.desk_lesson!=m.lesson_id or a.last_part!="desk" or m.move!="lesson" \
+			or a.telegraph<=0.0 or m.memory_mode or not story(a):
+		return
+	# Include the ordinary impact falter in the two-second budget.
+	var falter := 0.0
+	if a.rx!=null and a.rx.falter_t0==a.rx.now and a.rx.tell_seen==a.telegraph:
+		falter = minf(a.rx.tell_delay,CreatureReactData.f("rock_delay_s"))
+	m.desk_at = a.age
+	m.desk_until = a.age+DESK_PAUSE-falter
+	m.desk_anchor = a.torso.global_transform
+	m.slate_frame = m.desk_anchor
+	# Move the real jointed teacher. His wheels stay put while the open
+	# books shove him away. Neither a wall nor his rig can be bypassed.
+	var away := -a.torso.global_basis.x.slide(U).normalized()
+	m.desk_away = away
+	a.kick(away*a.total_mass()*2.8)
+	a.director.cue(a,"weakness")
+
+
 ## A local gust shakes chalk loose, a wash settles it. A distant or
 ## failed cast never grants a free clean slate.
 static func _clean(a: Creature, ev: CastEvent) -> void:
@@ -231,6 +294,15 @@ static func judged(d: CreatureDirector, ev: CastEvent) -> CastEvent:
 		return null
 	if m.hard and a.age<m.dust_until:
 		_clean(a,ev)
+	# The bookshelf is outside the answer cone at close range. Authorise
+	# flight only. The original projectile must reach the actual books.
+	if _aimed_desk(a,ev):
+		m.desk_cast = ev
+		m.desk_lesson = m.lesson_id
+		m.marked.append(ev)
+		if m.marked.size()>20:
+			m.marked.pop_front()
+		return ev
 	if m.move!="lesson" or a.telegraph<=0.0 or a.age<m.pause_until or not _allowed(a,ev):
 		return ev
 	var answer := _answer(a,ev)
@@ -372,6 +444,9 @@ static func hit(a: Creature, school: String, at: Vector3, payload: String) -> vo
 			a.director.defeat(a)
 		return
 	if m.move in ["stolen","last_chalk","last_flight"]:
+		return
+	if original!=null and original==m.desk_cast:
+		_desk_shove(a)
 		return
 	if original!=null and original==m.hourglass:
 		if m.move=="lesson" and a.telegraph>0.0 and not m.memory_mode and a.last_part=="slate" \
@@ -630,6 +705,20 @@ static func _drive(a: Creature, dt: float) -> void:
 	var target: Vector3 = m.home
 	var speed := 2.2
 	var face: Vector3 = d.player()
+	if m.has("slate_frame"):
+		var elapsed: float = a.age-m.desk_at
+		var pin: Transform3D = m.desk_anchor
+		var settle := smoothstep(1.42,DESK_PAUSE,elapsed)
+		m.slate_frame = pin.interpolate_with(a.torso.global_transform,settle)
+		if elapsed>=DESK_PAUSE:
+			m.erase("slate_frame")
+		elif m.move=="lesson":
+			var shove := 1.0-smoothstep(0.66,1.35,elapsed)
+			target = pin.origin+m.desk_away*shove+U*0.16*sin(shove*PI)
+			face = a.pos()+pin.basis.z
+			a.seek(target,2.8,dt)
+			a.face(face,dt)
+			return
 	if age<float(_cfg.attacks.easel_ram.active_s) and not m.memory_mode:
 		speed = float(_cfg.attacks.easel_ram.hit.speed_mps)
 		if m.hard:
@@ -703,7 +792,11 @@ static func tick(a: Creature, dt: float) -> void:
 		m.no_interrupt = false
 		m.move = ""
 		a.next_attack = a.age+0.55
-	if m.move=="lesson" and a.age<m.pause_until:
+	if not m.has("desk_shift") and story(a) and d.caster.symbols.has(d.glyph("animation")):
+		m.desk_shift = DESK_SHIFT
+	if m.has("desk_shift"):
+		_desk_flight(a)
+	if m.move=="lesson" and (a.age<m.pause_until or a.age<m.desk_until):
 		a.telegraph += dt
 		m.start += dt
 	if a.age-m.last_chip>1.0 and a.age>=m.wet_until:

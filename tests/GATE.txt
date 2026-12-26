@@ -459,3 +459,10 @@ test_mixed_wake
 test_mixed_wake_ground
 test_reverse_alchemy
 test_mixed_reply
+test_lecturer_desk
+test_school_murk
+test_party_shaving
+test_beam_contest
+test_beam_stick
+test_ordered_titles
+test_beam_exam

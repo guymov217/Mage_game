@@ -941,5 +941,21 @@
  "Aim and hold the %s mouse button to fire.": "เล็งแล้วกดปุ่มเมาส์%sค้างไว้เพื่อยิง",
  "You held too long. Release as soon as the flick ends.": "กดค้างไว้นานเกินไป ปล่อยปุ่มทันทีที่ลากเส้นเสร็จ",
  "Hit thin cover to knock back a foe hiding behind it.": "โจมตีที่กำบังบาง ๆ เพื่อผลักศัตรูที่ซ่อนอยู่ด้านหลังให้กระเด็นถอยไป",
- "Hit a foe on stone to pin a boot. Jump to break free.": "โจมตีศัตรูที่ยืนบนพื้นหินเพื่อตรึงรองเท้าไว้ข้างหนึ่ง กระโดดเพื่อหลุดจากกับดัก"
+ "Hit a foe on stone to pin a boot. Jump to break free.": "โจมตีศัตรูที่ยืนบนพื้นหินเพื่อตรึงรองเท้าไว้ข้างหนึ่ง กระโดดเพื่อหลุดจากกับดัก",
+ "Hit the books with an Animation Bolt to pause the lesson.": "ยิงศรเวทปลุกชีวิตใส่กองหนังสือเพื่อหยุดบทเรียนชั่วคราว",
+ "Chalk paused. Answer now!": "ชอล์กหยุดแล้ว ตอบเลย!",
+ "Aim at the floor. Light lifts the fog, leaving slick ice.": "เล็งที่พื้น แสงสลายหมอกแต่ยังเหลือน้ำแข็งลื่น",
+ "Hit a foe to lay black ice. Walk slowly or jump. Fire melts it.": "ยิงโดนศัตรูเพื่อสร้างน้ำแข็งดำ เดินช้า ๆ หรือกระโดด ใช้เพลิงละลายได้",
+ "Ray duel": "ดวลลำแสง",
+ "Draw M and flick up and right. Hold until the ring fills, then release.": "วาด M แล้วตวัดขึ้นทางขวา กดค้างไว้จนวงแหวนเต็มแล้วปล่อย",
+ "Aim at their wand. Hold to fire when their Ray appears.": "เล็งที่ไม้กายสิทธิ์ของคู่ต่อสู้ เมื่อลำแสงของอีกฝ่ายปรากฏ ให้กดค้างเพื่อยิง",
+ "Keep holding and circle the mouse. Let go to break away.": "กดค้างไว้แล้วลากเมาส์เป็นวงกลม ปล่อยเพื่อถอนตัว",
+ "Your Ray wins!": "ลำแสงของคุณชนะ!",
+ "Their Ray wins!": "ลำแสงของคู่ต่อสู้ชนะ!",
+ "Steam blocks sight.": "ไอน้ำบดบังสายตา",
+ "Circle the right stick. Release to break away.": "หมุนก้านขวา ปล่อยเพื่อถอนตัว",
+ "Their Ray": "ลำแสงของคู่ต่อสู้",
+ "Draw a Ray instead. Finish up and right, then hold still.": "ลองวาดลำแสงแทน ตวัดขึ้นทางขวาแล้วกดค้างนิ่ง ๆ",
+ "Fire meets Water. Let the steam hide you.": "เพลิงปะทะวารี ใช้ไอน้ำพรางตัว",
+ "Try again or leave through the menu.": "ลองอีกครั้งหรือออกจากการดวลผ่านเมนู"
 }

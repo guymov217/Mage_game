@@ -95,7 +95,45 @@ static func _rad(t: float) -> Vector3:
 
 
 static func board_basis(a: Creature) -> Transform3D:
-	return a.torso.global_transform.translated_local(Vector3(1.38,0.28,-0.04))
+	var frame: Transform3D = a.memory.get("slate_frame",a.torso.global_transform)
+	return frame.translated_local(Vector3(1.38,0.28,-0.04))
+
+
+## The book stack and candle are the actual "desk" voxels. The narrow
+## lectern, T and spring-loaded bookend use the existing chalk batch.
+static func _desk(a: Creature, out: Array) -> void:
+	var m := a.memory
+	if not m.has("desk_shift") or not a.active_part("desk"):
+		return
+	var tr: Transform3D = m.get("slate_frame",a.torso.global_transform)
+	tr = tr.translated_local(m.desk_shift+Vector3(1.24,-0.60,-0.08))
+	var b := tr.basis
+	var foot := tr.origin.slide(U)+U*0.08-b.z*0.16
+	var shelf := tr*Vector3(0.0,-0.30,-0.16)
+	_box(out,shelf,Vector3(0.94,0.10,0.60),OAK,0.53,b)
+	_box(out,shelf+b.z*0.31,Vector3(0.96,0.068,0.044),BRASS,0.92,b)
+	_box(out,foot,Vector3(0.77,0.16,0.56),COPPER,0.52,b)
+	_bar(out,foot,shelf,0.28,OAK,0.52)
+	if m.move=="lesson" and m.desk_cast==null and m.stage<2 and not m.memory_mode and a.age>=m.pause_until:
+		_box(out,tr*Vector3(0.0,0.0,0.042),Vector3(0.36,0.37,0.028),SLATE,0.28,b)
+		_bar(out,tr*Vector3(-0.14,0.12,0.072),tr*Vector3(0.14,0.12,0.072),0.051,BRASS,1.76)
+		_bar(out,tr*Vector3(0,0.12,0.072),tr*Vector3(0,-0.12,0.072),0.051,BRASS,1.76)
+	var elapsed: float = a.age-m.desk_at
+	if elapsed<0.0 or elapsed>=1.3:
+		return
+	# A concertina of pages unfolds from the desk towards the lecturer.
+	var length := (1.0-smoothstep(0.36,1.25,elapsed))*3.13
+	var hinge := tr*Vector3(-0.27,0.03,0.12)
+	for i in 10:
+		var tip := tr*Vector3(-0.27-length*(i+1)/10.0,0.03+(0.19 if i%2==0 else 0.0),0.12)
+		_bar(out,hinge,tip,0.088,CHALK if i%2==0 else BRASS,1.02)
+		hinge = tip
+	_box(out,hinge,Vector3(0.13,0.55,0.37),OAK,0.54,b)
+	_box(out,hinge-b.x*0.10,Vector3(0.12,0.47,0.39),MINT,1.1,b)
+	for i in 7:
+		var t := clampf(elapsed*1.25-i*0.032,0,1)
+		var p := tr*Vector3(-0.35-i*0.41,0.08+sin(t*PI)*(0.34+i*0.053),0.12+0.22*t)
+		_box(out,p,Vector3(0.12,0.044,0.12)*(1.0-t),CHALK,1.12,b.rotated(b.z,t*6.4+i))
 
 
 static func side_basis(a: Creature) -> Transform3D:
@@ -280,7 +318,7 @@ static func _lesson(a: Creature, tr: Transform3D, out: Array) -> void:
 			var r := 1.27+0.021*cos(n*2.642)
 			_bar(out,surface*Vector3(cos(p)*r,sin(p)*r,0.0),surface*Vector3(cos(q)*r,sin(q)*r,0.0),0.096,ROSE,1.85)
 		return
-	var color := MINT if a.age<m.pause_until else CHALK
+	var color := MINT if a.age<m.pause_until or a.age<m.desk_until else CHALK
 	var clock := f
 	if m.move=="lesson" and not m.memory_mode and m.rewind_at>=0.0:
 		var dt := t-float(m.rewind_at)
@@ -389,6 +427,7 @@ static func cells(a: Creature) -> Array:
 	var tr := board_basis(a)
 	var t := a.age
 	_slate(a,tr,out)
+	_desk(a,out)
 	if m.move in ["last_chalk","last_flight"]:
 		_lane(a,out)
 	if m.move in ["lesson","red_correction","last_chalk"]:

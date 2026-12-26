@@ -15,6 +15,8 @@ var stage := ""
 var form := ""
 var title := ""
 var _prefix := ""
+var _compact := ""
+var _display := ""
 var _accent := READY
 var _left := 0.0
 var _caster: Caster
@@ -67,6 +69,8 @@ func clear() -> void:
 	stage = ""
 	form = ""
 	title = ""
+	_compact = ""
+	_display = ""
 	_left = 0.0
 
 
@@ -127,6 +131,19 @@ func no_cast() -> void:
 	_set_line("failed", Loc.t("No cast"), FAILED)
 
 
+## Some named reactions share a noun in both directions. Keep the real
+## name and add the local glyph order only here. Do not infer a grimoire
+## result or replace a player's name before the cast has even landed.
+static func ordered_title(text: String, subject: String, payload: String) -> String:
+	if text.is_empty() or text == "?" or payload.is_empty() or payload == subject:
+		return text
+	var reaction := Grammar.reaction_name(subject, payload)
+	if reaction.is_empty() or reaction != Grammar.reaction_name(payload, subject):
+		return text
+	var order := Loc.t(subject.capitalize()) + " › " + Loc.t(payload.capitalize())
+	return text if text.contains(order) else text + "   ·   " + order
+
+
 func _set_line(kind: String, status: String, color: Color, ev: CastEvent = null) -> void:
 	stage = kind
 	_accent = color
@@ -134,6 +151,7 @@ func _set_line(kind: String, status: String, color: Color, ev: CastEvent = null)
 	_left = SHOW_S
 	form = ""
 	title = ""
+	_compact = ""
 	if ev != null and ev.spec != null:
 		var s := ev.spec
 		form = s.form
@@ -144,7 +162,9 @@ func _set_line(kind: String, status: String, color: Color, ev: CastEvent = null)
 			ending = Loc.t("Strut")
 		_prefix += "  ·  " + ending
 		if kind != "ready":
-			title = ev.name_local
+			title = ordered_title(ev.name_local, s.subject, s.payload)
+			if title != ev.name_local:
+				_compact = ev.name_local + "   ·   " + Loc.t(s.subject.capitalize())
 		if title.is_empty():
 			var schools := PackedStringArray()
 			for id: String in [s.subject, s.payload, Grammar.extras(s).get("payload2", "")]:
@@ -169,14 +189,21 @@ func _place() -> void:
 	var pad := 10.0 * k
 	_px = maxi(14, roundi(19.0 * k))
 	var width := 0.0
+	_display = title
 	while true:
 		_split = pad + _font.get_string_size(_prefix, HORIZONTAL_ALIGNMENT_LEFT, -1, _px).x
-		if not title.is_empty():
+		if not _display.is_empty():
 			_split += 13.0 * k
-		width = _split + _font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, _px).x + pad
-		if width <= vs.x * 0.55 or _px <= 13:
+		width = _split + _font.get_string_size(_display, HORIZONTAL_ALIGNMENT_LEFT, -1, _px).x + pad
+		if width <= vs.x * 0.55:
 			break
-		_px -= 1
+		if _px > 13:
+			_px -= 1
+		elif not _compact.is_empty() and _display != _compact:
+			# On narrow displays the first school alone resolves the pair.
+			_display = _compact
+		else:
+			break
 	size = Vector2(ceilf(width), maxf(32.0 * k, _font.get_height(_px) + 4.0 * k))
 	position = Vector2(roundf(x * k), roundf(vs.y - bottom - size.y))
 	queue_redraw()
@@ -190,4 +217,4 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), SHADOW)
 	draw_rect(Rect2(0, 0, maxf(2.0, 3.0 * k), size.y), _accent)
 	draw_string(_font, Vector2(10.0 * k, y), _prefix, HORIZONTAL_ALIGNMENT_LEFT, -1, _px, _accent)
-	draw_string(_font, Vector2(_split, y), title, HORIZONTAL_ALIGNMENT_LEFT, -1, _px, INK)
+	draw_string(_font, Vector2(_split, y), _display, HORIZONTAL_ALIGNMENT_LEFT, -1, _px, INK)

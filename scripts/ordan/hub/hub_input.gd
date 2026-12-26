@@ -12,10 +12,16 @@ extends Node
 var session: Node                # AcademySession
 var walk := false                # Shift: walking instead of striding
 var _sheath_t := 0.0
+# LT and RT are physical hands. Keep the original press owner through a
+# wand change, never through a new round, transition or pause.
+var _trigger_down := {}
+var _pad_hands := {}
+var _pad_owner: CasterInput
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	Input.joy_connection_changed.connect(_pad_link)
 	process_physics_priority = 10      # after CasterInput's walk (it writes move_world; the gamepad's stick overrides it)
 
 
@@ -39,18 +45,78 @@ func release_controls(caster: CasterInput = null) -> void:
 		caster = _caster()
 	if caster == null:
 		return
+	if caster==_pad_owner:
+		_pad_hands.clear()
+		_pad_owner = null
 	if caster.drawing:
 		caster.cancel("esc")
 	caster.unpress(Stroke.Hand.LEFT)
 	caster.unpress(Stroke.Hand.RIGHT)
+	caster._pressed_hands.clear()
 	for key in caster.keys:
 		caster.keys[key] = false
 	caster.wizard.move_world = Vector3.ZERO
 
 
+func _pad_link(device: int, connected: bool) -> void:
+	if device!=0 or connected:
+		return
+	_trigger_down.clear()
+	if is_instance_valid(_pad_owner):
+		if _pad_owner.drawing and _pad_hands.has(_pad_owner.stroke.hand):
+			_pad_owner.cancel("esc")
+		for hand: int in _pad_hands:
+			_pad_owner.unpress(hand)
+	_pad_hands.clear()
+	_pad_owner = null
+
+
+# Latch even while another screen owns the input. Holding a trigger through
+# a menu must never start a fresh stroke on return.
+func _trigger(ev: InputEvent) -> int:
+	if not ev is InputEventJoypadMotion or ev.device!=0 or ev.axis not in [JOY_AXIS_TRIGGER_LEFT,JOY_AXIS_TRIGGER_RIGHT]:
+		return -1
+	var hand := Stroke.Hand.LEFT if ev.axis==JOY_AXIS_TRIGGER_LEFT else Stroke.Hand.RIGHT
+	if ev.axis_value>=0.60 and not _trigger_down.has(hand):
+		_trigger_down[hand] = true
+		return hand
+	if ev.axis_value<=0.30 and _trigger_down.erase(hand):
+		return hand
+	return -1
+
+
+func _duel_pad(ev: InputEvent, hand: int) -> bool:
+	var ci := _caster()
+	if ci==null or not ci.human:
+		return false
+	if ci!=_pad_owner:
+		_pad_owner = ci
+		_pad_hands.clear()
+	if hand>=0:
+		if _trigger_down.has(hand):
+			if hand not in ci._pressed_hands.values():
+				_pad_hands[hand] = true
+				ci.press(hand)
+		elif _pad_hands.erase(hand):
+			ci.unpress(hand)
+		return true
+	if _pad_hands.is_empty():
+		return false
+	if ev is InputEventMouseButton and ev.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
+		return _pad_hands.has(ci.hand_of_button(ev.button_index))
+	if ev is InputEventMouseMotion:
+		return (ci.drawing and _pad_hands.has(ci.stroke.hand)) or (ci.fire_held and _pad_hands.has(ci.fire_hand))
+	if ev is InputEventJoypadButton and ev.device==0 and ev.button_index==JOY_BUTTON_RIGHT_STICK and ev.pressed:
+		if ci.drawing and _pad_hands.has(ci.stroke.hand):
+			ci.cancel("button")
+			return true
+	return false
+
+
 func _input(ev: InputEvent) -> void:
 	if session == null:
 		return
+	var edge := _trigger(ev)
 	var ui := _ui()
 	if ev is InputEventJoypadButton or (ev is InputEventJoypadMotion and absf((ev as InputEventJoypadMotion).axis_value) > 0.5):
 		if ui != null and not ui.pad:
@@ -170,6 +236,9 @@ func _input(ev: InputEvent) -> void:
 		session.call("open_pause")
 		get_viewport().set_input_as_handled()
 		return
+	if session.get("state")=="duel" and _duel_pad(ev,edge):
+		get_viewport().set_input_as_handled()
+		return
 	if not bool(session.get("in_hub")):
 		return
 	var hub: AcademyHub = session.get("scene")
@@ -245,7 +314,7 @@ func _physics_process(dt: float) -> void:
 		w.sprint = not walk
 		w.f.stamina = maxf(w.f.stamina, 100.0)
 	# The gamepad: the left stick walks (relative to the camera), the right stick looks.
-	if caster == null or caster.wizard == null:
+	if caster == null or caster.wizard == null or session.get("_busy") or get_tree().paused:
 		return
 	var dz := Tuning.f("hub.pad_deadzone")
 	var lx := Input.get_joy_axis(0, JOY_AXIS_LEFT_X)
@@ -258,5 +327,19 @@ func _physics_process(dt: float) -> void:
 		caster.wizard.move_world = v.limit_length(1.0) * speed
 	var rx := Input.get_joy_axis(0, JOY_AXIS_RIGHT_X)
 	var ry := Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)
-	if Vector2(rx, ry).length() > dz and not caster.drawing:
-		caster.cam.turn(Vector2(rx, ry) * Tuning.f("hub.pad_look_px_s") * dt)
+	_stick(caster,Vector2(rx,ry),dt)
+
+
+func _stick(ci: CasterInput,axis: Vector2,dt: float) -> void:
+	if not axis.is_finite() or axis.length()<=Tuning.f("hub.pad_deadzone"):
+		return
+	# Don't splice a drifting stick into a mouse stroke or a mouse duel.
+	if ci.drawing and (ci!=_pad_owner or not _pad_hands.has(ci.stroke.hand)):
+		return
+	if ci.fire_held and ci.beam_circle.is_valid() and (ci!=_pad_owner or not _pad_hands.has(ci.fire_hand)):
+		return
+	var speed := Tuning.f("hub.pad_look_px_s")
+	if ci.drawing or (ci.fire_held and ci.beam_circle.is_valid()):
+		speed = ci.cam.get_viewport().get_visible_rect().size.y*1.15
+	# One virtual controller path for drawing, turning and a locked Ray.
+	ci.look(axis.limit_length()*speed*dt)

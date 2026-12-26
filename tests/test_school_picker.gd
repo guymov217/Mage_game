@@ -22,6 +22,7 @@ class GuidePen extends StrokeSynth:
 func test_order_changes_the_advice_and_uses_the_active_language() -> void:
 	var examples := [["Y","Y"],["three_arcs","three_arcs"],["horseshoe","spiral"],["spiral","horseshoe"],["two_bars","claws"],["claws","two_bars"],["wave","X"],["X","wave"],["three_arcs","hourglass"],["hourglass","three_arcs"],["Z","crescent"],["crescent","Z"],["S","triangle"],["S","square"]]
 	examples.append_array([["S","omega"],["omega","S"],["triangle","S"],["square","S"]])
+	examples.append_array([["triangle","crescent"],["crescent","triangle"]])
 	var old := Loc.code()
 	var total := 0
 	for lang: Array in Loc.LANGS:

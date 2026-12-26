@@ -93,6 +93,7 @@ var _party_run := false
 ## The Caster reading this input (set by Caster.attach): the charged spell's state routes the presses.
 var caster: Caster
 ## The wand hand's button that fired the charged spell is still down (consumed until its release; a Beam lasts while it is).
+var beam_circle: Callable
 var fire_held := false
 var fire_hand := -1
 var _consumed := {}               # hand -> true: its press was consumed; its release does nothing else
@@ -564,6 +565,8 @@ func unpress(h: int) -> void:
 ## The mouse moved `rel` px: the pen's motion while a stroke is drawn, else the camera turns (free aim, a charge waiting
 ## included). The bot's only pen path (pen_to stays internal).
 func look(rel: Vector2) -> void:
+	if fire_held and not drawing and beam_circle.is_valid() and beam_circle.call(rel):
+		return
 	if drawing:
 		pen_to(pen + rel)
 	elif cam != null:
