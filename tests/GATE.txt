@@ -556,3 +556,11 @@ test_pairs_ice_step
 test_ceiling_press
 test_catcher
 test_pairs_wave3n
+test_pendulum
+test_spinning_top
+test_pairs_iron_slip
+test_pairs_drip_trail
+test_pairs_dent
+test_pairs_ore
+test_weld
+test_pairs_wave3o

@@ -7,6 +7,10 @@ const METALS := ["iron", "steel", "gold", "bronze", "metal"]
 
 
 static func conductive(c: Node, f: Fighter) -> bool:
+	if not f.has_meta(&"shiver_ice"):
+		for other in c.home._alive():
+			if not other.retired and other.has_method(&"iron_wet") and other.iron_wet(f):
+				return true
 	if is_instance_valid(Matter.current):
 		for p: VoxelPart in f.parts:
 			if not is_instance_valid(p) or p.missing or p.severed:
@@ -33,6 +37,11 @@ static func candidates(c: Node, from: Vector3) -> Array:
 	for p: SolidPieces.Piece in c.court.solid.live():
 		if p.school == "metal" or p.mat.begins_with("metal"):
 			out.append({"at": p.pos, "f": null})
+	for trail in c.home._alive():
+		if not trail.retired and trail.has_method(&"nearest_drop"):
+			var wet_tip: Vector3 = trail.nearest_drop(from)
+			if wet_tip.is_finite():
+				out.append({"at":wet_tip, "f":null})
 	for pool: Dictionary in c.home.water_floor.pools:
 		if float(pool.chill) <= 0.0:
 			out.append({"at": pool.at + UP * 0.07, "f": null})

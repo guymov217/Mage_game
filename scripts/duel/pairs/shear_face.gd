@@ -36,6 +36,8 @@ static func plate(f: Fighter, p: VoxelPart, at: Vector3, way: Vector3, reach: fl
 		var armor: Dictionary = row[0]
 		var offset: Vector3 = armor.pts[row[1]] - lp
 		if armor.mat in STEEL and offset.dot(ld) <= 0.035:
+			if armor.has("anvil") and (armor.anvil as Dictionary).has(row[1]):
+				return false
 			return true
 	return false
 

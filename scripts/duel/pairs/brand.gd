@@ -205,6 +205,13 @@ func step(dt: float) -> void:
 		_reach(dt)
 
 
+## A seated slug is real iron. Losing the slug breaks a weld made to it.
+func iron_sites(list: Array, ignore: Fighter) -> void:
+	for s: Dictionary in slugs:
+		if not s.fell and (ignore == null or s.f != ignore):
+			list.append({"at": s.at, "slug": s, "host": self})
+
+
 ## It bends toward his wand arm, never faster than turn_deg_s, so a man who runs across it still escapes.
 func _steer(p: SolidPieces.Piece, dt: float) -> void:
 	if not p.in_flight():

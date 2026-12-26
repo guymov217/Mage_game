@@ -36,6 +36,12 @@ static func part(code: int, slot: int) -> int:
 	return (code >> (slot * 2)) & 3
 
 
+## Only a plain core in the heavy lead shaft has an iron mounting pin.
+## A different core has its own mount. The gem never changes the pin.
+static func iron_pin(code: int) -> bool:
+	return clean(code) == code and part(code, 0) == 2 and part(code, 1) == 0
+
+
 static func cycle(code: int, slot: int, direction: int) -> int:
 	var shift := slot * 2
 	return (code & ~(3 << shift)) | (posmod(part(code, slot) + direction, 4) << shift)

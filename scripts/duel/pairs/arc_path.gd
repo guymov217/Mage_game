@@ -38,6 +38,11 @@ static func conductors(c: Node, origin: Vector3) -> Array:
 	for prop: Breakable in Breakable.all:
 		if is_instance_valid(prop) and not prop.broken and prop.kind in Pulse.METALS and prop.is_inside_tree() and prop.get_world_3d() == c.get_world_3d():
 			options.append({"at": Growth.box_of(prop).get_center(), "kind": "metal", "prop": prop})
+	for trail in c.home._alive():
+		if not trail.retired and trail.has_method(&"nearest_drop"):
+			var wet_tip: Vector3 = trail.nearest_drop(origin)
+			if wet_tip.is_finite():
+				options.append({"at":wet_tip, "kind":"pool"})
 	for pool: Dictionary in c.home.water_floor.pools:
 		if float(pool.chill) <= 0.0:
 			options.append({"at": pool.at + Vector3.UP * 0.07, "kind": "pool"})

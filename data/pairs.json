@@ -2609,5 +2609,369 @@
         "why": "catch a passing ankle"
       }
     ]
+  },
+  "levitation+blades": {
+    "script": "res://scripts/duel/pairs/pendulum.gd",
+    "tuning": "lab.pendulum",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "still",
+          "no_ward",
+          "on_floor"
+        ],
+        "why": "swing a low blade across a planted rival"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "runs",
+          "on_floor",
+          "near"
+        ],
+        "why": "time a row of sweeping blades across the lane"
+      }
+    ]
+  },
+  "blades+levitation": {
+    "script": "res://scripts/duel/pairs/spinning_top.gd",
+    "tuning": "lab.spinning_top",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "on_floor",
+          "no_ward",
+          "he_draws"
+        ],
+        "why": "catch the casting arm before the next throw"
+      },
+      {
+        "form": "burst",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "turn a rushing foe in place"
+      }
+    ]
+  },
+  "water+metal": {
+    "script": "res://scripts/duel/pairs/iron_slip.gd",
+    "tuning": "lab.iron_slip",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "runs"
+        ],
+        "why": "drag an incoming rush sideways"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs"
+        ],
+        "why": "lay a wet magnetic curtain across their path"
+      },
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "fan a jet across their feet"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "far",
+          "still",
+          "no_ward"
+        ],
+        "why": "draw a long wet path for a sliding wand"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "shake the drawing hand and wet the grip"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "still",
+          "no_ward"
+        ],
+        "why": "salt a planted stance with a magnetic pool"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "on_floor",
+          "runs"
+        ],
+        "why": "snare the next step"
+      },
+      {
+        "form": "raise",
+        "when": [
+          "on_floor",
+          "still"
+        ],
+        "why": "seed a wet winch just behind them"
+      }
+    ]
+  },
+  "metal+water": {
+    "script": "res://scripts/duel/pairs/drip_trail.gd",
+    "tuning": "lab.drip_trail",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "runs"
+        ],
+        "why": "tag nearby feet before they split"
+      },
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "spray the rush with iron fish"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs"
+        ],
+        "why": "leave a dripping rack across their path"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "far",
+          "still",
+          "no_ward"
+        ],
+        "why": "stitch a soaked stripe onto a still rival"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "no_ward",
+          "dry_hem"
+        ],
+        "why": "plant a conductor on dry clothes"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "runs",
+          "on_floor"
+        ],
+        "why": "bury the slug below a running foot"
+      },
+      {
+        "form": "raise",
+        "when": [
+          "still",
+          "on_floor"
+        ],
+        "why": "launch a swimming iron lure at their feet"
+      }
+    ]
+  },
+  "earth+metal": {
+    "script": "res://scripts/duel/pairs/dent.gd",
+    "tuning": "lab.dent",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward",
+          "runs"
+        ],
+        "why": "Clip a running greave with the low pebbles."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "no_ward",
+          "he_draws"
+        ],
+        "arm": true,
+        "why": "Hammer a gauntlet while the wand is out."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward",
+          "still"
+        ],
+        "why": "Send an iron face square into the breastplate."
+      }
+    ]
+  },
+  "metal+earth": {
+    "script": "res://scripts/duel/pairs/ore.gd",
+    "tuning": "lab.ore",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Fan three heavy cores across a runner's path."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "on_floor",
+          "no_ward",
+          "cornered"
+        ],
+        "why": "Put a hidden weight in the only free lane."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "no_ward"
+        ],
+        "why": "Take the chest before the wand can catch the shell."
+      }
+    ]
+  },
+  "fire+metal": {
+    "script": "res://scripts/duel/pairs/weld.gd",
+    "tuning": "lab.weld",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "he_draws",
+          "dry_hem",
+          "no_ward"
+        ],
+        "why": "Heat a dry casting sleeve while the wand is up."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "runs",
+          "near",
+          "dry_hem"
+        ],
+        "why": "Hang a row of hot iron clamps across the runner's line."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "cornered",
+          "dry_hem",
+          "still",
+          "no_ward"
+        ],
+        "why": "Keep the plate hot while they stand against cover."
+      },
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "dry_hem",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Wash a rush with melting steel."
+      }
+    ]
   }
 }

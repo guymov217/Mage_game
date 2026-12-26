@@ -43,7 +43,8 @@ func test_each_pair_has_its_one_reason() -> void:
 		return ""
 	var ground_plays := {"lightning+air": "wall", "telekinesis+lightning": "rune", "lightning+telekinesis": "wall",
 		"earth+levitation": "rune", "levitation+earth": "rune",
-		"air+levitation": "rune", "levitation+air": "rune"}
+		"air+levitation": "rune", "levitation+air": "rune",
+		"water+metal": "rune", "metal+water": "rune"}
 	for key: String in ground_plays:
 		t.eq(options.call({"ward": true}, key), ground_plays[key], key + " protects a patch of ground against a guarded runner")
 		t.eq(options.call({"ward": true, "airborne": true}, key), "", key + " holds fire against a jumping guarded runner")
@@ -65,6 +66,10 @@ func test_each_pair_has_its_one_reason() -> void:
 	t.check("earth+water" in names.call({"drawing": true, "pos": m.wizard(1).f.torso.global_position + Vector3(-4, 0, 0)}), "his arm is out and near: clay on it")
 	t.check("fire+earth" in names.call({"down": true}) and "fire+earth" not in names.call({}), "he is down: the melt")
 	var close := {"pos": m.wizard(1).f.torso.global_position + Vector3(-3, 0, 0)}
+	for key: String in ["earth+metal", "metal+earth"]:
+		t.eq(options.call(close, key), "burst", key + " catches an exposed rush")
+		t.eq(options.call(close.merged({"ward": true}), key), "", key + " holds fire against Ward")
+		t.eq(options.call({"vel": Vector3.ZERO}, key), "bolt", key + " picks a single shot on a long open lane")
 	t.eq(options.call(close, "shadow+ice"), "burst", "a close unguarded runner invites Nightglass")
 	t.eq(options.call(close.merged({"ward": true}), "shadow+ice"), "", "wait for the Ward to drop")
 	t.eq(options.call(close, "size+ice"), "rune", "the growing pin waits for a runner")

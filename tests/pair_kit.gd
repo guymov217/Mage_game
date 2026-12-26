@@ -35,9 +35,9 @@ class HookPen extends StrokeSynth:
 
 
 ## The clear lane beside the courtyard's fountain.
-func lane(m: DuelMatch, gap := 10.0) -> void:
+func lane(m: DuelMatch, gap := 10.0, z := 2.6) -> void:
 	for i in 2:
-		m.wizard(i).f.teleport(Vector3((i - 0.5) * gap, 0.0, 2.6), true)
+		m.wizard(i).f.teleport(Vector3((i - 0.5) * gap, 0.0, z), true)
 	await Kit.steps(self, 40)
 	aim_at(m, m.wizard(1).f.torso.global_position)
 	aim_at(m, m.wizard(0).f.torso.global_position, 1)

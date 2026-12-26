@@ -58,7 +58,8 @@ func _form(id: String, form: String) -> void:
 		"fire_shock", "shock_fire", "ground_stake", "fulgurite", "charged", "tempest",
 		"scatter", "insulator", "shiver", "sting", "sling", "arc_gap", "fernmark",
 		"sky_lantern", "lantern", "floating_screen", "water_globe", "raft", "deadweight",
-		"tumble", "clean_air", "frost_weld", "ice_step", "ceiling_press", "catcher"] else 2.6
+		"tumble", "clean_air", "frost_weld", "ice_step", "ceiling_press", "catcher",
+		"pendulum", "spinning_top", "iron_slip", "drip_trail", "dent", "ore", "weld"] else 2.6
 	await lane(m, close_gap if form in ["burst", "nova"] else 5.0)
 	var f := m.wizard(1).f
 	var me := m.wizard(0).f

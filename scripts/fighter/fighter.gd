@@ -3199,7 +3199,10 @@ func _draw_in(w: Weapon, fore: VoxelPart, palm: Vector3, g: Vector3, dt: float) 
 ## the hand has already brought it there itself, _reach_tick).
 func pick_up(side: String, w: Weapon, by_hand := false) -> bool:
 	var fore: VoxelPart = arm[side].fore
-	if weapons[side] or fore.severed or fore.hanging or fore.missing or fore.prosthetic != "" or arm[side].upper.severed or arm[side].upper.hanging or arm_broken(side):
+	# A slipped wand returns to its own wizard. A new break during the
+	# short slide must not lock him out of a hand that can still cast.
+	var recall: bool = grip_when_broken and is_instance_valid(w) and w.get_meta(&"slip_recall", 0) == get_instance_id()
+	if weapons[side] or fore.severed or fore.hanging or fore.missing or fore.prosthetic != "" or arm[side].upper.severed or arm[side].upper.hanging or (arm_broken(side) and not recall):
 		return false
 	if w.own_by and is_instance_valid(w.own_by) and w.own_by != self:
 		w.forget_owner()
@@ -9874,6 +9877,11 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 	if not near.is_empty():
 		var a0: Dictionary = near[0][0]
 		var h: float = Data.material(a0.mat).get("hardness", 0.6)
+		# A fold left by iron-faced stone opens only the exact cell it bent. The
+		# robe already took its share in SpellHits. A blunt blow still meets steel.
+		var folded := type == "edge" and a0.has("anvil") and (a0.anvil as Dictionary).has(near[0][1])
+		if folded:
+			res["bent_plate"] = true
 		# A weapon that meets the plate at a slant, or a blade that comes in flat, skids off it
 		# (a spark, a scrape) and does little to the plate or the man under it; one that meets it
 		# square bites.
@@ -9921,7 +9929,7 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 				out_most = maxf(out_most, along)
 		var layers := 1 + (int(round((out_most - in_most) / (V * S))) if out_most > in_most else 0)
 		var piercing := type == "point" and bool(hit.get("pierce_armor", false)) and layers <= PIERCE_LAYERS
-		armor_f = armour_pass(type, h, float(hit.get("mass", 0.0)), layers, piercing)
+		armor_f = 1.0 if folded else armour_pass(type, h, float(hit.get("mass", 0.0)), layers, piercing)
 		J *= armor_f
 		res.armor = true
 		res.armor_mat = String(a0.mat)   # (what it is made of: only metal rings, Match.hit_sounds)
@@ -9929,7 +9937,7 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		# when worn through): what goes on into the man is a blunt blow, the plate driven into him,
 		# and it opens nothing. Where it has gone, the gap it left lets the next blade in (the
 		# plates round the gap still take some of its weight, as before).
-		if type != "blunt" and float(near[0][2]) < V * S * PLATE_OVER:
+		if type != "blunt" and not folded and float(near[0][2]) < V * S * PLATE_OVER:
 			if piercing:
 				# An armour-piercing point is not taken: it goes through the plates over its spot, leaving each a hole
 				# (a plate gone, as a blow's, flying off), and into the man as the point it is.

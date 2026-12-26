@@ -42,6 +42,7 @@ Counted from the data on 25 December. The older 24 also need their other forms: 
 | H | 7 | about 5 minutes per pair from integration through filming, excluding parallel preparation | Includes investigating first-release errors, replaying three conditional outcomes and checking creature state. The combined gate remains open. |
 | K | 6 | roughly 5 minutes per pair during integration and verification | Six lightning orders, separate preproduction in parallel. Full combined gate pending. |
 | L | 7 | about two minutes per pair through initial checks and filming | Excludes parallel preparation and pending full roster sweeps. |
+| O | 7 | about two minutes per pair to focused checks | Two blade spins and five iron reactions. Five input misses need follow-up. |
 | N | 6 | about two minutes per pair to focused checks | Includes geometry and motion debugging. Initial Nova error logged for a separate branch. |
 | M | 6 | about two minutes per pair to the first complete scoped rerun | Excludes parallel preparation, the end of filming and full roster sweeps. |
 
@@ -304,6 +305,20 @@ The final scoped suites passed 53 checks including the bot tests. The harness lo
 | Levitation + Telekinesis | A hanging hand grabs a physical missile and throws that same piece back at a foe. | Fire an energy spell through it or drop the missile with gravity. |
 
 94 orders have eight entries. 662 are incomplete. Scoped checks passed 64/64. The log includes 48 wizard form rows, 36 moving beast rows, separate Bolt and coat checks, 18 first Bolt attempts and 15 wall comparisons at 12 m (maximum mask overlap 0.309). The first controlled eight-form input pass logged 143/144 intended releases. One Telekinesis then Levitation Nova was read as two Telekinesis glyphs. Keep the failing stroke as a regression fixture. Network parity, player testing and the combined gate remain open.
+
+### O. Swinging edges and metal bonds (`game/pairs-wave3o-2026-12-26`)
+
+| First, then second | What to watch | How to answer |
+| --- | --- | --- |
+| Levitation + Blades | A pivot sweeps the lane with a gold cutting edge. | Move through on the silver return or use Gravity to drop the pivot. |
+| Blades + Levitation | The cut turns the body in a suspended arc, with beads hanging where the cut landed. | Back into a rail or restore weight with Gravity. The camera stays free. |
+| Water + Metal | A skipping jet tugs sideways. A metal wand can slide out of a wet hand. | Oak stays in hand. Lightning interrupts the magnetic pull. |
+| Metal + Water | A lodged slug leaves a wet trail that can carry lightning back. | Break the wet path, freeze the trail or protect the feet. |
+| Earth + Metal | An iron-faced die buckles a plate into a joint. | Dash to tear free. Bare legs take the hit without binding. |
+| Metal + Earth | An ore shell bursts and the iron weighs down the struck part. A full chest hit can knock down once. | Strip the shell with wind or deflect the core with lightning. |
+| Fire + Metal | Heat links an intact plate to exposed metal or folds the gauntlet against the chest. | Quench the joint or dash to tear the tile away. |
+
+101 of the 756 orders now have all eight forms in the registry. 655 are incomplete, including Fire + Nature. Focused runs cover 72 distinct tests (nine repeated Pendulum tests counted once), 56 wizard form rows, 42 moving-creature rows plus separate Bolt and Imbue checks. All 21 first Bolts and 21 wall mask comparisons at 12 m passed. Maximum overlap 0.529 for the two water/metal orders. The first automated eight-form drawing sample was 163/168. Four hooks became Runes and one Fire + Metal Nova became Fire + Air Burst. Do not call this complete recognition coverage. Live balance, network parity, player evaluation and the full combined gate remain open.
 
 ### Planned roster
 

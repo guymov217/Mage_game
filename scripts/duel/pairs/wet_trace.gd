@@ -13,6 +13,10 @@ func draw_segment(a: Vector3, b: Vector3) -> void:
 	var flat := (b - a).slide(UP)
 	var n := maxi(1, ceili(flat.length() / (CELL * 0.75)))
 	var side := flat.normalized().cross(UP) if flat.length() > 0.01 else Vector3.RIGHT
+	var half := maxf(0.0, (width - CELL) * 0.5)
+	# Just the edges and centre can leave a dry line inside a wet trace
+	# when a step runs close to a grid boundary.
+	var across := maxi(1, ceili(half / (0.5 * CELL)))
 	var prev := Vector3.INF
 	for i in range(n + 1):
 		var foot: Vector3 = cast.ground(a.lerp(b, float(i) / n))
@@ -21,9 +25,10 @@ func draw_segment(a: Vector3, b: Vector3) -> void:
 			continue
 		if prev.is_finite() and absf(prev.y - foot.y) <= rise and not cast.sees(prev + UP * 0.09, foot + UP * 0.09):
 			break
-		_add(foot, foot)
-		for sign_ in [-1.0, 1.0]:
-			_add(foot + side * (width - CELL) * 0.5 * float(sign_), foot)
+		for j in range(-across, across + 1):
+			_add(foot + side * (half * j / across), foot)
+		if i == n and flat.length() > 0.01:
+			_add(foot + flat.normalized() * minf(half, 0.5 * CELL), foot)
 		prev = foot
 
 
