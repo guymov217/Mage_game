@@ -2,6 +2,12 @@
 
 Checkpoint BX, 24 December 2026. `main` is the current game. Each new piece of work has its own branch, which is merged back into `main` and deleted when it works (CLAUDE.md, BRANCHES). The milestone BX is commit `84caa039`. 267 older branches are fully contained in `main` and Guy approved deleting them; [their names and commits](merged_branches_2026-12-24.txt) are listed. The cloud session cannot delete branches or push tags (GitHub answers 403), so run this from a computer with full access, in Git Bash: `grep -v "^#" docs/tech/merged_branches_2026-12-24.txt | tr -d "\r" | cut -d" " -f2 | xargs -n 40 git push origin --delete`. Branches finished on 25 December are in [a second list](merged_branches_2026-12-25.txt); the same command with that file name deletes them. Eight older branches hold commits `main` does not have and wait for Guy's answer: `docs/handover`, `docs/handover-gpt`, `docs/handover-2026-12-20-c`, `docs/handover-2026-12-20-d`, `backup/maps-library-wip`, `backup/env-courtyard-wip`, `chore/workflow-scripts`, `sound/sfx-voxel`.
 
+## 26 December · six ways to end with a hand
+
+Wave E follows F. The ordinary seven have 35 of their 42 ordered pairs. Across all schools, the registry now has 42 eight-form pairs and Fire then Nature with five. The 714 remaining ordered pairs include that partial row. See [the pairs plan](pairs_plan.md). Next comes G, then a comparison of all 42 ordinary pairs and balance samples. The experimental recognition branch follows F independently. It has 175 gains and 39 losses across two samples of Bolt and cue Ray draws. Retest the geometric shortlist before integration.
+
+Run `test_pairs_wave1e,test_undertow,test_ricochet_volley,test_whiplash,test_rivet,test_hook,test_hand_pairs,test_pair_bot`. The 57 focused checks passed offline in three isolated runs. Four additional duel checks ran against the six new pairs, including all twelve directions from both seats and survival after a single chest Bolt. This was a scoped rerun. Full-book tests, bot match series, network play and human identification remain open.
+
 ## 26 December · five blade combinations
 
 The F branch follows D and cast feedback. The trial book now includes 36 ordered combinations with eight forms and Fire then Nature with five. The basic seven have 29 of 42. E and G are next. Keep prepared code out of the verified totals until installed and exercised. See [batch F](pairs_plan.md) for the effects, test entry points and new batched recording command.

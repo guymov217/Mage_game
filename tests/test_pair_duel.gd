@@ -7,7 +7,8 @@ func test_where_the_pairs_live() -> void:
 		"water+earth", "earth+water", "water+ice", "ice+water", "ice+earth", "earth+ice",
 		"air+ice", "ice+air", "air+fire", "fire+air", "air+water", "water+air",
 		"air+earth", "earth+air", "telekinesis+blades", "telekinesis+fire", "telekinesis+water", "telekinesis+earth",
-		"telekinesis+air", "telekinesis+ice", "blades+earth", "blades+air", "blades+ice"], "what the seven schools make")
+		"telekinesis+air", "telekinesis+ice", "blades+earth", "blades+air", "blades+ice", "fire+telekinesis",
+		"water+telekinesis", "earth+telekinesis", "air+telekinesis", "ice+telekinesis", "blades+telekinesis"], "what the seven schools make")
 	t.eq(Pairs.in_book(wide(), Tuning.arr("duel.forms")).size(), BOOK.size(), "the wide book holds all that a duel can draw")
 	var plain := await duel({"book": []})
 	t.check(pairs_of(plain) != null, "the ordinary duel has its own")

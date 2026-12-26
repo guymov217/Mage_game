@@ -218,5 +218,205 @@
         "why": "freeze a knee as the runner crosses"
       }
     ]
+  },
+  "fire+telekinesis": {
+    "script": "res://scripts/duel/pairs/fire_grasp.gd",
+    "tuning": "lab.fire_grasp",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "wet",
+          "no_ward",
+          "near"
+        ],
+        "why": "a wet hem holds the pull longer"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "runs",
+          "near"
+        ],
+        "why": "catch his sleeve as he passes"
+      }
+    ]
+  },
+  "water+telekinesis": {
+    "script": "res://scripts/duel/pairs/undertow.gd",
+    "tuning": "lab.undertow",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "on_floor",
+          "runs",
+          "no_ward"
+        ],
+        "why": "his ankles are down on the lane"
+      },
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "wet"
+        ],
+        "why": "the puddle links the gaps between the jets"
+      }
+    ]
+  },
+  "earth+telekinesis": {
+    "script": "res://scripts/duel/pairs/ricochet_volley.gd",
+    "tuning": "lab.ricochet_volley",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "still",
+          "no_ward"
+        ],
+        "why": "the hand throws back at the spot where he stood"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "shots"
+        ],
+        "why": "his own shot will send the parapet back at him"
+      }
+    ]
+  },
+  "air+telekinesis": {
+    "script": "res://scripts/duel/pairs/whiplash.gd",
+    "tuning": "lab.whiplash",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "runs",
+          "near",
+          "no_ward"
+        ],
+        "why": "catch his trailing arm before he can brace"
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "turn a rush into a fall on the spot"
+      }
+    ]
+  },
+  "ice+telekinesis": {
+    "script": "res://scripts/duel/pairs/rivet.gd",
+    "tuning": "lab.rivet",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "still",
+          "no_ward"
+        ],
+        "why": "set the shard before a blunt follow-up"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "runs",
+          "near"
+        ],
+        "why": "catch the leading hand against the ice"
+      }
+    ]
+  },
+  "blades+telekinesis": {
+    "script": "res://scripts/duel/pairs/hook.gd",
+    "tuning": "lab.hook",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "on_floor",
+          "still",
+          "no_ward"
+        ],
+        "why": "reel in a distant exposed opponent"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "catch a runner on a curtain of barbs"
+      }
+    ]
   }
 }

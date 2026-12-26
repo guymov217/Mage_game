@@ -128,13 +128,17 @@ Blocks: hand, prop drive.
 | telekinesis + ice | Cold Twist | The hand POSES the limb before the frost locks it: the wand arm frozen behind the back, so he must turn round or change hands to aim. |
 | telekinesis + blades | Talons | Three parallel cuts while the hand holds him still: a pin and a rake, never a pull. |
 
-### E. The hand after the hit
+### E. The hand after the hit (`game/pairs-wave1e-2026-12-26`)
 
 Blocks: hand, grip, haul.
 
+Each of the six forms of contact has eight endings. A hand on a robe pulls gently enough for a dry hem to tear before the grip breaks. A wet hem stays whole. Undertow runs thin inward streams over real cells of floor. Ricochet locks in the old position, Whiplash counters a gust with a grip, Rivet responds to a subsequent blow, and Hook checks the injury before cutting. Rescue cancels the grip without removing the barb.
+
+On 26 December, 48 wizard form cases and 36 moving toad cases passed. The creature sweep skips Bolt and Imbue. The six wizard Bolt pairs also passed three noisy paid first attempts apiece. General sweeps allow redrawing. All 15 wall comparisons used the same projection at twelve metres, with a maximum overlap of 0.7563 for Rivet and Ricochet. Include those two in the blind review. On this courtyard fixture, spawn settling moved fighters from 2.6 m to 3.78 m apart before release. The close sweep starts the six new pairs nearer so the test actually exercises a close spell. No spell range was increased.
+
 | Pair | Name | The one thing |
 | --- | --- | --- |
-| fire + telekinesis | (composed) | The hand grabs the burning CLOTH, not the body: the drag lasts until the fire eats through and the hem tears off. |
+| fire + telekinesis | Fire Grasp | The hand grabs the burning CLOTH, not the body: the drag lasts until the fire eats through and the hem tears off. |
 | water + telekinesis | Undertow | The only grab that works only on wet ground: the ankles are taken, the foe slides on his back along the jet's lane to the caster, and the grip dies where the floor is dry. |
 | earth + telekinesis | Hurled Stone | RICOCHET VOLLEY: the debris the rock knocks loose is caught by the hand and thrown again at the same foe from the impact point, a spray of chunks from a new angle. |
 | air + telekinesis | Whiplash | Opposite forces on one body: the gust shoves the whole body while a hand holds one limb back, so he spins and face-plants where he stood, with a cracked joint. |
