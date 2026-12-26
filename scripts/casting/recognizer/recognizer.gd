@@ -437,8 +437,20 @@ func recognize(stroke: Stroke, opts: Dictionary = {}) -> RecognitionResult:
 	for gi in ranges.size() - 1:
 		var rg: Array = ranges[gi]
 		var pth := f.path(int(rg[0]), int(rg[1]))
-		var sr := _search(pth["pts"], syms, opts, strict)
-		res.glyphs.append(_glyph(pth["pts"], sr, syms, opts, strict, f.stops_in(int(rg[0]), int(rg[1])), 0))
+		# A closed figure before a comma has no flick to cut off. Resampling
+		# can put a sharp tip between the shortlist's coarse samples.
+		# Compare extra templates on the intact line, keeping every rival.
+		var ink: PackedVector2Array = pth["pts"]
+		var tight := ink.size() >= 4 and ink[0].distance_to(ink[-1]) < 0.5 * CLOSED_END_FRAC * _bbox(ink).size.length()
+		var stops := f.stops_in(int(rg[0]), int(rg[1]))
+		var lead := _glyph(ink, _search(ink, syms, opts, strict), syms, opts, strict, stops, 0)
+		# Extra templates may confirm a doubtful read. Never replace a
+		# clean result or change the symbol to a different interpretation.
+		if tight and q.per_label in [1, 2, 3] and lead.confidence < Tuning.f("quality.clean_min"):
+			var deeper := _glyph(ink, _search(ink, syms, opts, strict, [], 4), syms, opts, strict, stops, 0)
+			if deeper.symbol == lead.symbol and deeper.confidence > lead.confidence and deeper.polarity == lead.polarity:
+				lead = deeper
+		res.glyphs.append(lead)
 		glyph_paths.append(pth["pts"])
 	# --- the last part: glyph [loops] [charge] [tail] [beam hold] ----------------------------------------------------
 	var lr: Array = ranges[ranges.size() - 1]
@@ -922,10 +934,12 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			_note_alt(alts, sr["near_label"], float(sr["near_score"]) + bonus)
 		if debug:
 			dbg.append("%s@%.2f %s cue=%.2f%s %s=%.3f" % [hy["kind"], cum[int(hy["cut"])] / total, hy["ending"], hy["cue"], " closes" if hy["closes"] else "", sr["label"], sr["score"]])
-		if sr["label"] != "" and best["kind"] == "burst" and flick_bar < INF and sr0["label"] != "":
+		# A better cut for the same flick can displace the first one.
+		# Measure its own margin against Burst, not the cut it replaced.
+		if sr["label"] != "" and flick_bar < INF and sr0["label"] != "" and (best["kind"] == "burst" or (best["ending"] == hy["ending"] and float(sr["score"]) >= need)):
 			# how far the closest flick is from the bar that parts it from the whole glyph
 			var past := float(sr["score"]) - minf(bar, flick_bar)
-			if edge == INF or past > edge:
+			if best["kind"] != "burst" or edge == INF or past > edge:
 				edge = past
 				edge_as = hy["ending"]
 		if sr["label"] != "" and float(sr["score"]) >= need:
@@ -1497,7 +1511,9 @@ func _is_tail_only(after: Dictionary, before: Dictionary, stroke: Stroke) -> boo
 		return true
 	if not _classify_tail(tpts, gpts, gbox, stroke.caster_screen).is_empty():
 		return true
-	return _held_nova(tpts, gpts)
+	# Match the clearance required by _final_with_charge. An inner outline
+	# that would fail there must keep its comma and be read as a glyph.
+	return _held_nova(tpts, gpts) and _clears(tpts, gbox)
 
 
 ## A closing loop around the glyph, joined across a long hold.
