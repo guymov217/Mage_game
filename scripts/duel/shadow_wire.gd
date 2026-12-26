@@ -2,6 +2,7 @@ extends Node
 ## Paid School Lab Bolts only. The sweep owns the blow. A thread spends
 ## its one control on direct contact OR on entry. Reversing the glyphs
 ## instead brakes a body at contact, including through a shared cloud.
+const GroundArc := preload("res://scripts/duel/pairs/ground_arc.gd")
 const Mix := preload("res://scripts/spells/spell_mix.gd")
 const Art := preload("res://scripts/duel/shadow_wire_art.gd")
 var cfg: Dictionary
@@ -161,6 +162,8 @@ func link(p: SolidPieces.Piece, at: Vector3, axis: Vector3, k: float) -> bool:
 	if hit.is_empty() or at.distance_to(hit.at) > float(lab.cfg.radius_m) or not lab._clear(at, hit.at) \
 			or not lab._clear(at, foe.torso.global_position):
 		return false
+	if GroundArc.stop(duel.court, at, hit.at).is_finite():
+		return true
 	if _jolt(foe, hit.part, hit.at, axis, minf(k, strength) * float(cfg.link_share), "link"):
 		Art.flash(duel.court, at, hit.at, false)
 	_clear()

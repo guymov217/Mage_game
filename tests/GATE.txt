@@ -509,6 +509,7 @@ test_leech
 test_pairs_wave2h
 test_pairs_wave2i
 test_pairs_wave2j
+test_pairs_wave3k
 test_clot_layers
 test_water_light_counters
 test_bone_slots
@@ -526,3 +527,9 @@ test_pairs_shell_game
 test_firewood
 test_keystone
 test_pairs_reprise
+test_fire_shock
+test_shock_fire
+test_pairs_ground_stake
+test_pairs_fulgurite
+test_pairs_charged
+test_pairs_tempest

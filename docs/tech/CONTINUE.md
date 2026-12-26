@@ -2,6 +2,12 @@
 
 Checkpoint BX, 24 December 2026. `main` is the current game. Each new piece of work has its own branch, which is merged back into `main` and deleted when it works (CLAUDE.md, BRANCHES). The milestone BX is commit `84caa039`. 267 older branches are fully contained in `main` and Guy approved deleting them; [their names and commits](merged_branches_2026-12-24.txt) are listed. The cloud session cannot delete branches or push tags (GitHub answers 403), so run this from a computer with full access, in Git Bash: `grep -v "^#" docs/tech/merged_branches_2026-12-24.txt | tr -d "\r" | cut -d" " -f2 | xargs -n 40 git push origin --delete`. Branches finished on 25 December are in [a second list](merged_branches_2026-12-25.txt); the same command with that file name deletes them. Eight older branches hold commits `main` does not have and wait for Guy's answer: `docs/handover`, `docs/handover-gpt`, `docs/handover-2026-12-20-c`, `docs/handover-2026-12-20-d`, `backup/maps-library-wip`, `backup/env-courtyard-wip`, `chore/workflow-scripts`, `sound/sfx-voxel`.
 
+## 26 December · lightning passing through matter
+
+- `game/pairs-wave3k-2026-12-26` follows the J reader correction. There are 75 eight-form ordered mixed entries of 756, 681 still short. Fire + Nature has five. The single Nature entry is separate. The experiments for carrying the book are independent and have not been merged.
+- KBatch26 60/60, KCore26 42/42, KSeats26 4/4, KBeasts26 6/6 in isolated profiles. See Wave 3 K in `pairs_plan.md` for the cases and the four bot cohorts. In the Bell Market film each order has a moving Bolt view, a separate close shot and a wall. Only the two original courtyard tracks were selected.
+- Preserve the paid wrong Orbits from KNoisy26 and the two wrong Runes on returning hooks in KCoatCapture26. Correct the reader separately. Check bot aim for instant attacks and separate contacts from damage. The combined gate, network play and human review are open. The next group joins Lightning to Air in reverse, Ice, Telekinesis and Blades.
+
 ## 26 December · preserve both the return and the turning point
 
 `game/pairs-fidelity-j-2026-12-26` sits directly on the six Wave 2J entries. Keep the two experimental book branches separate. Neither is a gameplay parent.

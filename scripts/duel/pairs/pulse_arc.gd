@@ -2,6 +2,7 @@ extends RefCounted
 ## Resolve conductors at the moment of the splash. All links, including
 ## those via loose metal or a puddle, spend the same hop allowance.
 const UP := Vector3.UP
+const GroundArc := preload("res://scripts/duel/pairs/ground_arc.gd")
 const METALS := ["iron", "steel", "gold", "bronze", "metal"]
 
 
@@ -74,6 +75,10 @@ static func chain(c: Node, start: Vector3, first: Fighter) -> void:
 		points.erase(next)
 		var f: Fighter = next.f
 		var d := at.direction_to(next.at)
+		var sink := GroundArc.stop(c.court, at, next.at)
+		if sink.is_finite():
+			c.trace(at, sink)
+			break
 		c.trace(at, next.at)
 		c.note("links", i + 1)
 		if f != null:

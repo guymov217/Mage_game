@@ -1436,5 +1436,238 @@
         "why": "repeat the barrier where retreat is difficult"
       }
     ]
+  },
+  "fire+lightning": {
+    "script": "res://scripts/duel/pairs/fire_shock.gd",
+    "tuning": "lab.fire_shock",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "visible_fire",
+          "no_ward"
+        ],
+        "why": "send the charge to the next flame"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "runs",
+          "on_floor",
+          "near"
+        ],
+        "why": "put a line of fire across the run"
+      }
+    ]
+  },
+  "lightning+fire": {
+    "script": "res://scripts/duel/pairs/shock_fire.gd",
+    "tuning": "lab.shock_fire",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "dry_hem",
+          "no_ward",
+          "still"
+        ],
+        "why": "catch the hem while both feet are planted"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "runs",
+          "near",
+          "dry_hem"
+        ],
+        "why": "stretch a live wire across the next step"
+      }
+    ]
+  },
+  "earth+lightning": {
+    "script": "res://scripts/duel/pairs/ground_stake.gd",
+    "tuning": "combo.ground_stake",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "no_ward",
+          "still",
+          "on_floor"
+        ],
+        "why": "hit a grounded target and deny the next lightning arc"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "wet"
+        ],
+        "why": "shield wet robes from incoming lightning"
+      }
+    ]
+  },
+  "lightning+earth": {
+    "script": "res://scripts/duel/pairs/fulgurite.gd",
+    "tuning": "combo.fulgurite",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "no_ward",
+          "on_floor",
+          "runs"
+        ],
+        "why": "turn a runner's next step into a cut"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "cornered",
+          "on_floor"
+        ],
+        "why": "fuse a glass fence across the escape route"
+      }
+    ]
+  },
+  "water+lightning": {
+    "script": "res://scripts/duel/pairs/charged.gd",
+    "tuning": "lab.charged",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "wet",
+          "no_ward",
+          "dry_self"
+        ],
+        "why": "wet sleeves carry the first snap even if the jet falls short"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "runs",
+          "on_floor",
+          "no_ward",
+          "far",
+          "dry_self"
+        ],
+        "why": "stretch a live sluice across the runner’s path"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "still",
+          "on_floor",
+          "no_ward",
+          "far",
+          "dry_self"
+        ],
+        "why": "wash the planted boots before the charge arrives"
+      }
+    ]
+  },
+  "air+lightning": {
+    "script": "res://scripts/duel/pairs/tempest.gd",
+    "tuning": "lab.tempest",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward",
+          "runs"
+        ],
+        "why": "turn a nearby rush into a spinning crosswind"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "near",
+          "no_ward",
+          "he_draws"
+        ],
+        "why": "catch the visible wand inside the broad front before it fires"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "near",
+          "no_ward",
+          "on_floor",
+          "still"
+        ],
+        "why": "push the closest body back with the full front"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "far",
+          "runs",
+          "no_ward"
+        ],
+        "why": "place an electric crosswind ahead of the runner"
+      }
+    ]
   }
 }

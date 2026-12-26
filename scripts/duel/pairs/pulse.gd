@@ -1,6 +1,7 @@
 extends "res://scripts/duel/pairs/pair_forms.gd"
 ## Lightning then Water. Flash at entry, then wet feet conduct in time.
 ## One clock across every splash. Standing on two puddles never doubles a tick.
+const GroundArc := preload("res://scripts/duel/pairs/ground_arc.gd")
 const Arc := preload("res://scripts/duel/pairs/pulse_arc.gd")
 const Art := preload("res://scripts/duel/pairs/pulse_art.gd")
 var pool: Zone
@@ -162,6 +163,10 @@ func _discharge() -> void:
 		if p == null or not sees(origin, p.global_position):
 			break
 		var d := origin.direction_to(p.global_position)
+		var sink := GroundArc.stop(court, origin, p.global_position)
+		if sink.is_finite():
+			trace(origin, sink)
+			return
 		trace(origin, p.global_position)
 		_land(p.global_position, -d, d, f, p, 1.0, float(cfg.side_m))
 		note("burst_coat")
@@ -291,6 +296,10 @@ func _tick() -> void:
 			continue
 		var point := p.global_position - UP * p.half_ext.y * 0.7
 		var d := flat_aim().cross(UP) * (1.0 if n % 2 == 0 else -1.0)
+		var sink := GroundArc.stop(court, from + UP * 0.06, point + UP * 0.32)
+		if sink.is_finite():
+			trace(from + UP * 0.06, sink)
+			continue
 		trace(from + UP * 0.06, point + UP * 0.32)
 		jolt(f, p, point, d + UP * 0.58, float(cfg.pulse_k), true, not feet.is_empty())
 		splash(from, UP, 8, 2.2, 0.06, [Art.GOLD, Art.CYAN], 0.9)
@@ -312,8 +321,9 @@ func work(dt: float) -> void:
 	var ray := stream(dt)
 	if not ray.is_empty() and age >= _next_beam:
 		_next_beam = age + float(cfg.beam_step_s)
-		trace(ray.from, ray.to)
-		if not ray.hit.is_empty():
+		var sink := GroundArc.stop(court, ray.from, ray.to)
+		trace(ray.from, sink if sink.is_finite() else ray.to)
+		if not sink.is_finite() and not ray.hit.is_empty():
 			var area := minf(by_size("size_m") * 1.4, 0.54 + held * float(cfg.beam_grow_mps))
 			_land(ray.to, ray.hit.n, ray.dir, ray.hit.fighter, ray.hit.part, 1.0, area)
 	var caught := sprung()

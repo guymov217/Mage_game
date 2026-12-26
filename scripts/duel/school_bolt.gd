@@ -1,6 +1,7 @@
 extends Node
 ## Local school trial. A bolt spends its regular cast cost before release.
 ## One swept body per dot, and a single shared contact budget for all dots.
+const GroundArc := preload("res://scripts/duel/pairs/ground_arc.gd")
 const Marks := preload("res://scripts/duel/school_marks.gd")
 const Support := preload("res://scripts/duel/double_support.gd")
 const Contact := preload("res://scripts/duel/school_contact.gd")
@@ -552,6 +553,8 @@ func _nearby(id: String, caster: Fighter, at: Vector3, axis: Vector3, k: float) 
 	match id:
 		"lightning":
 			if duel.court.matter.read(other.torso).wet > 0.1 and Knockback.rune_ward_k(other) >= 1.0:
+				if GroundArc.stop(duel.court, at, pos).is_finite():
+					return Vector3.ZERO
 				duel.court.matter.add_part(other.torso, "charge", k)
 				Art.mark(duel.court, pos, id, float(cfg.echo_s))
 			return Vector3.ZERO

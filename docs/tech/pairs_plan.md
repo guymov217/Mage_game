@@ -40,6 +40,7 @@ Counted from the data on 25 December. The older 24 also need their other forms: 
 | B | 6 | about 40 minutes of work, and as much again of runs (tests, bots, film) | the ice floor, rime and snow blocks are new; the harness and the film script of batch A were used as they stood. The slowest part is one engine at a time |
 | G | 7 | about 4 minutes per pair for final integration and checks, excluding parallel preparation | roughly 29 minutes from joining the seven contributions through tests and the second recording. Includes the 42-pair visual review. The full gate remains open. |
 | H | 7 | about 5 minutes per pair from integration through filming, excluding parallel preparation | Includes investigating first-release errors, replaying three conditional outcomes and checking creature state. The combined gate remains open. |
+| K | 6 | roughly 5 minutes per pair during integration and verification | Six lightning orders, separate preproduction in parallel. Full combined gate pending. |
 
 ### What to check in every batch (each of these was found late once)
 
@@ -239,6 +240,25 @@ Freefall (Gravity then Space) carries downward speed between mouths. A single es
 | chaos | time |
 
 ## Wave 3 (129)
+
+### K. Six orders around Lightning (`game/pairs-wave3k-2026-12-26`)
+
+| First, then second | What to watch | How to answer |
+| --- | --- | --- |
+| Fire + Lightning | The fireball dries the contact. One arc prefers a real flame over another conductor. | Douse the flame, block the approach or ground the jump. |
+| Lightning + Fire | Entry and exit share one dose. Boots complete the path. The rune reverses it. | Jump to disconnect the return, or get wet to vent heat. |
+| Earth + Lightning | The rock jolts on contact and a displaceable basalt post grounds arcs from either side. | Leave the wall as its sparks climb. Knock the post out of line. |
+| Lightning + Earth | A crown of glass fuses to the floor under the strike. Running and landing matter. | Walk, break it with stone or cross timber. |
+| Water + Lightning | An exposed wet caster can be caught in the same discharge. Charged water responds to new footfalls. | Stay dry or ground the pulse while it gathers. |
+| Air + Lightning | Pressure narrows the live paths to bodies in the moving front. Even dry bodies can relay the arc. | Move to the side or breach a column with Earth. |
+
+- The same physical ray, material and Ward checks apply to redirection. A ground stake intercepts existing Pulse, Lightning and Shadow Wire paths. The Fulgurite timber check puts the fixture in a clear lane and verifies the height of its top. The original ray hit LowWall2. The old second Fire Shock pool was behind cover. Both new pools are real and only the nearer one charges.
+- KBatch26 passed 60 tests, including 48 wizard form cases and 36 moving creature deliveries. Bolt and Imbue also have separate creature checks. Some Imbue entries in the general kit take another drawing. That kit is for delivery, not first-attempt reliability. The 15 pairwise monochrome wall comparisons at twelve metres peaked at 0.578. The blind review of the wave is still ahead.
+- KCore26 passed 42 checks for Field Notes, bot decisions, existing pulses, school bolts and the shadow wire. KSeats26 and KBeasts26 cover both seats and four creature bodies. KSeats26 passed all four checks with 152 seat launches and 76 single-Bolt survival cases. KBeasts26 passed six checks with 304 Bolt rows. The Bell Market recording StormSchool shows eighteen clean releases in three views per order. A release does not guarantee a hit.
+- In twelve seeds per book, seat zero (tier 5 vs 4) won 5 with the prior book, 8 with just K and 9 with everything. Seeds 3 and 9 of the full book reached the clock. Fire + Lightning never came up in K-only. With only this order enabled and sides swapped on seeds 13 to 16, both bots launched it and one hit was credited. K-only saw no credited Fulgurite or Charged hits despite launches. Investigate leading a running target and count non-damaging water contacts separately. A small bot sample cannot settle balance.
+- KNoisy26 launched 142 of 144 first attempts correctly. Two paid solo Orbits replaced Earth + Lightning Wall and Air + Lightning Wall. Keep the original failures. Replay the same inputs after a separate reader change. The gate for main has not run on the combined work.
+
+### Planned roster
 
 | First school | Second school |
 | --- | --- |

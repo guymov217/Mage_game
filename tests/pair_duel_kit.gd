@@ -1,6 +1,12 @@
 extends "res://tests/pair_kit.gd"
 ## A real offline duel, without the School Lab, whose books hold the unique pairs.
-const BOOK := {"reprise": ["three_loops", "hourglass"],
+const BOOK := {"tempest": ["spiral", "Z"],
+	"charged": ["wave", "Z"],
+	"fulgurite": ["Z", "square"],
+	"ground_stake": ["square", "Z"],
+	"shock_fire": ["Z", "M"],
+	"fire_shock": ["M", "Z"],
+	"reprise": ["three_loops", "hourglass"],
 	"keystone": ["T", "square"],
 	"firewood": ["T", "M"],
 	"shell_game": ["question", "two_bars"],
