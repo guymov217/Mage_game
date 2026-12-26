@@ -55,7 +55,19 @@ func test_offer_only_on_winning_story_endings() -> void:
 	var c := Course.new()
 	c.chapter_duel_requested.connect(func(): pass)
 	c.casual_hall_requested.connect(func(): pass)
+	# The story names one way on (Guy, 25 December). A chapter opened by name still offers its pupil's duel.
 	c.mode = "story"
+	for beat in [3, 6, 33]:
+		c.beat = beat
+		c.index = Course.ROOMS[beat]
+		c.trial = CreatureDirector.new()
+		c._record(true)
+		t.check(not c.trial.has_meta("chapter_duel") and not c.trial.has_meta("casual_hall"), "no side door in the story, page %d" % beat)
+		t.check(not c.press(KEY_T) and not c.press(KEY_P), "nor a key for one")
+		c.trial.free()
+	for i in Course.BOOK.size():
+		Save.set_value(Course.BOOK[i], 0)
+	c.mode = "garden"
 	var ends := []
 	for beat in Course.ROOMS.size():
 		c.beat = beat
@@ -107,29 +119,30 @@ func test_pupils_use_their_chapter_spells_through_normal_bot_recipes() -> void:
 
 
 func test_old_bookmark_offer_forfeit_and_resume() -> void:
-	Save.set_value(Course.BOOK[0],3)
+	Save.set_value(Course.BOOK[0],Course.pages(0))
+	Save.set_value(Course.BOOK[1],Course.pages(1)-1)
 	var s := AcademySession.start(self,true)
 	s._league_address = ""
 	await frames(3)
-	_tap(KEY_F5)
+	await s.enter_course(false,-1,"garden")
 	if await _wait(s,"course"):
 		var c := s.scene as Course
-		t.eq(c.beat,3,"old saves still open the mixed lesson")
+		t.eq(c.beat,6,"an old save opens the chapter's last page")
 		t.check(not c.press(KEY_T),"no early shortcut before victory")
 		c.trial._finish(true)
-		t.eq(Course.bookmark(0),4,"the chapter saves before the offer")
+		t.eq(Course.bookmark(1),3,"the chapter saves before the offer")
 		_tap(KEY_T)
 		_tap(KEY_ENTER)
 		if await _wait(s,"duel"):
 			var m := s.scene as DuelMatch
 			t.check(m.bot.brain is Pupil and not m.rector and not m.networked,"a local pupil, once")
-			t.check(m.max_rounds()==1 and m.rounds_to_win()==1 and m.opts.arena=="library","one library round")
+			t.check(m.max_rounds()==1 and m.rounds_to_win()==1 and m.opts.arena==Pupil.options(1).arena,"one round in its own place")
 			t.eq(m.casters[0].symbols,Caster.mvp_symbols(),"all seven player schools remain available")
 			await s.back_to_academy()
-			t.eq(Course.bookmark(0),4,"forfeit cannot erase the chapter")
+			t.eq(Course.bookmark(1),3,"forfeit cannot erase the chapter")
 			_tap(KEY_F5)
 			if await _wait(s,"course"):
-				t.eq(s.scene.beat,4,"return at the dry canal")
+				t.eq(s.scene.beat,7,"return at the observatory")
 	await _close(s)
 
 
@@ -164,7 +177,7 @@ func test_last_pupil_never_replaces_the_rector() -> void:
 		Save.set_value(Course.BOOK[ch],Course.pages(ch)-int(ch==7))
 	var s := AcademySession.start(self,true)
 	await frames(3)
-	await s.enter_course(false,-1,"story")
+	await s.enter_course(false,-1,"lecture")
 	s.scene.trial._finish(true)
 	_tap(KEY_T)
 	if await _wait(s,"duel"):

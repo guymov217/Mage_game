@@ -2,7 +2,7 @@ extends OrdanTest
 ## Paid first-draw captures from the practice room and the arena, reduced
 ## to Stroke's wire samples. No regenerating a drawing until it succeeds.
 
-const ARENA := ["M", "wave", "square", "spiral", "triangle", "C", "barb", "Y", "heart", "plus", "horseshoe", "three_arcs", "omega", "Z", "three_loops", "hourglass", "T", "question", "two_bars", "X", "star", "eye", "crescent", "drop", "less_than"]
+const ARENA := ["M", "wave", "square", "spiral", "triangle", "C", "barb", "Y", "heart", "plus", "horseshoe", "three_arcs", "omega", "Z", "three_loops", "hourglass", "T", "question", "stairs", "anchor", "star", "eye", "crescent", "drop", "swell"]
 const SIX := ["burst", "bolt", "beam", "wall", "nova", "rune"]
 const PRACTICE := SIX + ["raise", "imbue", "mark", "tether", "orbit"]
 
@@ -51,12 +51,12 @@ func test_real_downstrokes_stay_runes_even_with_imbue_available() -> void:
 
 func test_a_retraced_hook_does_not_draw_a_new_cross() -> void:
 	var pen := StrokeSynth.new(36)
-	var s := pen.draw({"symbols": ["three_arcs", "two_bars"], "ending": "imbue",
+	var s := pen.draw({"symbols": ["three_arcs", "stairs"], "ending": "imbue",
 		"size": 0.25, "noise": 0.4, "speed": 1.36, "comma_s": 0.55, "events": true,
 		"hz": 120, "screen": Vector2(1600, 1600)})
 	var book := GlyphBank.launch_symbols() + GlyphBank.academy_symbols()
 	var r := Recognizer.new().recognize(s, {"symbols": book})
-	eq(r.glyphs.map(func(g): return g.symbol), ["three_arcs", "two_bars"], "keep the original glyph")
+	eq(r.glyphs.map(func(g): return g.symbol), ["three_arcs", "stairs"], "keep the original glyph")
 	eq(r.ending, "imbue", "full hook")
 
 

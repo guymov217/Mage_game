@@ -21,7 +21,7 @@ func _aim(c: Courtyard, target: Vector3) -> void:
 
 func _room() -> DuelMatch:
 	var m := Kit.start(self,{"mode":"bot","party":true,"school_lab":true,"probe":true,
-		"school_symbols":["C","X"],"clear_lane":true,"arena":"courtyard","foe":"dummy","seed":7,
+		"school_symbols":["C","anchor"],"clear_lane":true,"arena":"courtyard","foe":"dummy","seed":7,
 		"headless":true,"round_s":120.0,"final_test_at_s":110.0})
 	var c := m.court
 	c.caster.human = false
@@ -37,7 +37,7 @@ func _room() -> DuelMatch:
 
 func _shoot(m: DuelMatch, mode: String) -> CastEvent:
 	var c := m.court
-	var ids := ["X","C"] if mode == "reverse" else ["C","X"]
+	var ids := ["anchor","C"] if mode == "reverse" else ["C","anchor"]
 	var pencil := Guide.GuidePen.new(12)
 	pencil.direction = Picker.flick(ids[-1])
 	var drawn := pencil.draw({"symbols":ids,"ending":"bolt","noise":0.0,"size":0.23,"hz":120,
@@ -193,8 +193,8 @@ func test_warning_hand_and_order_advice() -> void:
 	var old := Loc.code()
 	for lang: Array in Loc.LANGS:
 		Loc.apply(lang[0])
-		var text := Picker.bolt_hint(["C","X"])
-		var reverse := Picker.bolt_hint(["X","C"])
+		var text := Picker.bolt_hint(["C","anchor"])
+		var reverse := Picker.bolt_hint(["anchor","C"])
 		t.check(not text.is_empty() and not reverse.is_empty() and reverse != text,"directional hint " + str(lang[0]))
 		var width := HubFonts.face(true).get_string_size(Loc.t("Bolt") + "   ·   " + text,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
 		t.check(width <= 888,"fits aim guide " + str(lang[0]))

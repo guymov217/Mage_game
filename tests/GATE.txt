@@ -594,3 +594,4 @@ test_pairs_hammer_throw
 test_iron_edge
 test_disc_saw
 test_pairs_wave3p
+test_people_walk

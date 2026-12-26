@@ -28,7 +28,7 @@ func test_rear_wall_breaks_the_gate_before_release_or_during_warning() -> void:
 		var lab: Trial = m.court.get_node("PartyMagic").lab
 		var hits := scene._hits(m)
 		var cs: Caster = m.casters[0]
-		if await scene._draw(m, ["two_bars", "claws"]):
+		if await scene._draw(m, ["stairs", "horns"]):
 			var aim := m.wizard(1).f.torso.global_position
 			var wall := aim + Vector3.FORWARD * 1.22
 			if early:

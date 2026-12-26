@@ -2,8 +2,11 @@ extends OrdanTest
 ## Live wand events, in capture order. Triples are x and y in hundredths
 ## of a pixel and the absolute 120 Hz tick. Keep simultaneous reports and
 ## the full comma. Both readers use Stroke's production sampler unchanged.
-const BOOK := ["M", "wave", "square", "spiral", "triangle", "C", "barb", "Y", "heart", "plus",
+const Captured := preload("res://tests/casting/archived_glyphs.gd")
+const ORIGINAL := ["M", "wave", "square", "spiral", "triangle", "C", "barb", "Y", "heart", "plus",
 	"horseshoe", "three_arcs", "star", "two_bars", "eye", "crescent", "omega", "drop", "less_than", "Z"]
+const BOOK := ["M", "wave", "square", "spiral", "triangle", "C", "barb", "Y", "heart", "plus",
+	"horseshoe", "three_arcs", "star", "stairs", "eye", "crescent", "omega", "drop", "swell", "Z"]
 const OPTIONS := {"forms": ["burst", "bolt", "beam", "wall", "nova", "rune"]}
 
 
@@ -18,10 +21,10 @@ static func _stroke(data: Array) -> Stroke:
 	return st
 
 
-func _read(events: Array, expected: Array, form: String) -> void:
+func _read(events: Array, expected: Array, form: String, symbols: Array = BOOK) -> void:
 	var raw := _stroke(events)
-	var client := Recognizer.new(BOOK)
-	var server := Recognizer.new(BOOK)
+	var client := Recognizer.new(symbols)
+	var server := Recognizer.new(symbols)
 	var local := client.recognize(raw, OPTIONS)
 	var packet := raw.to_net()
 	var wire := Stroke.from_net(packet, Recognizer.READ_H)
@@ -43,7 +46,7 @@ func test_ossuary_rune_preserves_the_star_and_square() -> void:
 
 
 func test_open_grave_rune_preserves_the_star_and_two_bars() -> void:
-	_read(RUNE_OPENING + OPEN_GRAVE_RUNE, ["star", "two_bars"], "rune")
+	Captured.run(self, _read.bind(RUNE_OPENING + OPEN_GRAVE_RUNE, ["star", "two_bars"], "rune", ORIGINAL))
 
 
 const OSSUARY_BURST := [

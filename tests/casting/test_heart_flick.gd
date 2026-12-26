@@ -16,8 +16,8 @@ func test_notch_preserves_the_flick_and_an_intentional_tick() -> void:
 		eq(r.subject().symbol, "heart", "close the heart before reading " + ending)
 		eq(r.ending, ending, "read the actual tail of the heart")
 		eq(r.quality, RecognitionResult.Quality.CLEAN, "no spurious mixture")
-		var limited := reader.recognize(stroke, {"symbols": ["omega", "two_bars"]})
-		check(limited.subject().symbol in ["omega", "two_bars"], "closure cannot unlock forbidden symbols")
+		var limited := reader.recognize(stroke, {"symbols": ["omega", "stairs"]})
+		check(limited.subject().symbol in ["omega", "stairs"], "closure cannot unlock forbidden symbols")
 
 
 func test_ink_vault_heart_retries() -> void:

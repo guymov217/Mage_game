@@ -76,7 +76,7 @@ func _play_route(s: AcademySession) -> void:
 	t.check(c.trial.get_meta("course_step") == 30 and c.trial.get_meta("course_total") == 34,
 		"the story keeps the original page numbers")
 	t.check(_offers(c.trial,true),"Enter describes the actual next destination")
-	t.check(c.trial.has_meta("chapter_duel"),"the optional pupil duel remains available")
+	t.check(not c.trial.has_meta("chapter_duel"),"and nothing else is offered")
 	t.eq(Save.get_value(Course.KEY,""),"glyph_moth","no credit for skipped creature trials")
 	t.eq(Save.get_value(Course.MASTER,""),"root_lurker","no credit for Master")
 	await _press(s,KEY_KP_ENTER)

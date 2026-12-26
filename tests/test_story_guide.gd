@@ -143,6 +143,7 @@ func test_guide_yields_to_prompts_and_interactions() -> void:
 	var s := AcademySession.start(self,true)
 	var hub := s.scene as AcademyHub
 	var guide := s.class_guide as Guide
+	guide.follow_story()
 	await get_tree().process_frame
 	await get_tree().process_frame
 	t.check(guide.is_visible_in_tree() and guide.size.x>0,"guide visible in the world")

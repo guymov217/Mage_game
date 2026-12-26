@@ -12,6 +12,7 @@ extends CanvasLayer
 
 signal pause_action(id: String)
 
+const Signs := preload("res://scripts/ordan/hub/hub_signs.gd")
 const PARCHMENT := Color(0.89, 0.83, 0.70)
 const INK := Color(0.16, 0.12, 0.09)
 const SLATE := Color(0.10, 0.11, 0.16, 0.92)
@@ -109,8 +110,9 @@ func key_cap(key: String) -> Control:
 
 
 ## Show the prompt for `verb` (a catalog key) with `key`, or hide it (verb "").
-func show_prompt(verb: String, key := "E", who := "") -> void:
-	var id := who + "|" + verb + "|" + key + "|" + str(pad) + "|" + Loc.code()
+## `sort`: the kind of thing it is (hub_signs.gd), said under it.
+func show_prompt(verb: String, key := "E", who := "", sort := "") -> void:
+	var id := sort + "|" + who + "|" + verb + "|" + key + "|" + str(pad) + "|" + Loc.code()
 	if id == _prompt_key:
 		return
 	_prompt_key = id
@@ -129,6 +131,15 @@ func show_prompt(verb: String, key := "E", who := "") -> void:
 	var display: Control = row
 	if verb == "Open the book":
 		display = _lectern(row)
+	elif Signs.note(sort) != "":
+		var under := _label(Signs.note(sort), Tuning.f("hub.prompt_px") * 0.72, Color(1.0, 0.78, 0.4) if sort == "story" else Color(0.78, 0.83, 0.92), sort == "story")
+		under.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		under.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+		under.add_theme_constant_override("outline_size", int(5 * k()))
+		row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		display = VBoxContainer.new()
+		display.add_child(row)
+		display.add_child(under)
 	display.modulate.a = 0.0      # until it is in its place: never a frame in the corner
 	add_child(display)
 	prompt = display
@@ -487,10 +498,10 @@ func focused_id() -> String:
 	return String(f.get_meta("id", "")) if f != null else ""
 
 
-## Labels the UI holds now (tests: the calm hub has none).
+## Labels the UI holds now (tests: the calm hub has none). The signs belong to the world: they hang over the things in it.
 func shown_count() -> int:
 	var n := 0
 	for c in get_children():
-		if c != fade and (not c is CanvasItem or c.visible):
+		if c != fade and not c is Signs and (not c is CanvasItem or c.visible):
 			n += 1
 	return n

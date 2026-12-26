@@ -17,7 +17,7 @@ const SEVEN := ["fire", "water", "earth", "air", "ice", "telekinesis", "blades"]
 const FORMS := ["bolt", "burst", "beam", "wall", "nova", "rune"]
 const CLASS_OF := {"bolt": "SpellFx", "burst": "SpellFx", "beam": "BeamFx", "wall": "SpellFx", "nova": "NovaFx", "rune": "SpellFx"}
 ## (school, form) pairs the recognizer cannot read from StrokeSynth's strokes against the full launch + academy symbol set
-## (the barb with the Nova ending reads as eye / two_bars + burst at every size and noise): reported to the casting owners.
+## (the barb with the Nova ending reads as eye / stairs + burst at every size and noise): reported to the casting owners.
 const UNREADABLE := [["blades", "nova"]]
 const DRAWS := 4           # strokes a bot may draw before the recognizer reads the spell it meant
 const AIM_M := 7.0

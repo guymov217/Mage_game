@@ -120,7 +120,7 @@ func test_no_interference_after_portals_ward_deflection_or_contact() -> void:
 func _shoot(m: DuelMatch, reverse: bool) -> SolidPieces.Piece:
 	var lab = m.court.get_node("PartyMagic").lab
 	var cs: Caster = m.casters[0]
-	var symbols := ["X", "omega"] if reverse else ["omega", "X"]
+	var symbols := ["anchor", "omega"] if reverse else ["omega", "anchor"]
 	var pen := Pen.new(12)
 	pen.flick = Picker.flick(symbols[-1])
 	var stroke := pen.draw({"symbols":symbols, "ending":"bolt", "noise":0.0,
@@ -145,7 +145,7 @@ func _shoot(m: DuelMatch, reverse: bool) -> SolidPieces.Piece:
 
 func test_live_lab_release_twelve_metre_aim_and_intervening_cover() -> void:
 	var m := Kit.start(self, {"mode":"bot", "party":true, "school_lab":true, "probe":true,
-		"clear_lane":true, "round_s":120.0, "final_test_at_s":110.0, "school_symbols":["omega", "X"]})
+		"clear_lane":true, "round_s":120.0, "final_test_at_s":110.0, "school_symbols":["omega", "anchor"]})
 	t.check(await Kit.fight(self, m), "lab open")
 	m.wizard(0).f.teleport(Vector3(8.3, 0.0, 4.3), true)
 	m.wizard(1).f.teleport(Vector3(8.3, 0.0, -7.5), true)

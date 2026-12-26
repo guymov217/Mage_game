@@ -3,7 +3,7 @@ const BATCH := ["freefall"]
 
 
 func test_all_eight_freefall_endings() -> void:
-	t.eq(Pairs.forms_of(BOOK.freefall), ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"], "X then two bars")
+	t.eq(Pairs.forms_of(BOOK.freefall), ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"], "anchor then stairs")
 	await forms_on_a_man(BATCH)
 
 

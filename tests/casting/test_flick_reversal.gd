@@ -5,8 +5,8 @@ const WIDE_BOOK := {
 	"symbols": [
 		"M", "wave", "square", "spiral", "triangle", "C", "barb", "Y",
 		"heart", "plus", "horseshoe", "three_arcs", "Z", "three_loops", "hourglass", "T",
-		"question", "two_bars", "X", "star", "eye", "crescent", "omega", "drop",
-		"less_than",
+		"question", "stairs", "anchor", "star", "eye", "crescent", "omega", "drop",
+		"swell",
 	],
 	"forms": ["burst", "bolt", "beam", "wall", "nova", "rune"]
 }

@@ -29,7 +29,7 @@ func test_the_last_mouse_report_can_change_the_ending() -> void:
 	player.sample_ring = true
 	# Actual noisy releases, each of which used to disagree with the ring.
 	for trial: Array in [["triangle", "", 3134862416, false], ["star", "triangle", 2609542352, false],
-			["claws", "M", 2728746007, false], ["omega", "Z", 1170309779, false], ["omega", "Z", 1170309779, true]]:
+			["horns", "M", 2728746007, false], ["omega", "Z", 1170309779, false], ["omega", "Z", 1170309779, true]]:
 		var row := player.draw(trial[0], trial[1], "beam", trial[2], 1.0, {"beam_cue": trial[3]})
 		if t.check(row.has("read"), "the gesture was read by the live caster"):
 			t.eq(float(row.hold) >= 1.0, row.read[2] == "beam", "last report agrees with the Ray cue for %s" % [trial])
@@ -62,3 +62,44 @@ func test_the_name_strip_fits_near_all_four_edges() -> void:
 			var p := screen * side
 			var rect := Rect2(RuneCrosshair.cue_origin(p, screen, box, 38.0), box)
 			t.check(Rect2(Vector2.ZERO, screen).encloses(rect), "room for long translated names at the edge")
+
+
+func test_current_school_strokes_reach_both_readers_in_order() -> void:
+	# These are new mouse reports generated from today's symbols. Each
+	# hand has one attempt. The original captures have their own tests.
+	var player := Replay.new(self)
+	var server := Recognizer.new(player.cs.symbols)
+	var cases := [
+		["anchor", "stairs", "gravity", "space", "imbue"],
+		["anchor", "stairs", "gravity", "space", "rune"],
+		["question", "stairs", "illusion", "space", "imbue"],
+		["question", "stairs", "illusion", "space", "rune"],
+		["star", "stairs", "necromancy", "space", "rune"],
+		["three_arcs", "stairs", "sound", "space", "imbue"],
+		["stairs", "C", "space", "telekinesis", "burst"],
+		["swell", "triangle", "size", "ice", "burst"],
+		["horns", "M", "beasts", "fire", "beam"],
+	]
+	for trial: Array in cases:
+		var form := String(trial[4])
+		var label := "%s + %s %s" % [trial[0], trial[1], form]
+		var opts := {"gain": 1.0, "size": 0.23, "poll_hz": 125.0, "blend": false,
+			"end_curl": false, "release_in_motion": false, "slip_px": 0.0, "drift_px_s": 0.0}
+		if form == "imbue":
+			opts.merge({"imbue_out": 0.38, "imbue_back": 0.75})
+		elif form == "beam":
+			opts.merge({"flick_deg": 45.0, "dwell_s": Tuning.f("casting.beam_hold_s") + 0.24})
+		var row := player.draw(trial[0], trial[1], form, 36, 0.0, opts)
+		t.eq(row.sent, 1, label + " sent once")
+		t.check(row.read_ok and row.delivered, "%s reached the wand as drawn %s" % [label, row.get("read", row.status)])
+		t.eq(row.get("actual", []), [trial[2], trial[3], form], label + " intended schools and ending")
+		var ev: CastEvent = player._sent
+		if ev == null:
+			continue
+		var wire := Stroke.from_net(ev.stroke.to_net(), Recognizer.READ_H)
+		var remote := server.recognize(wire, player.cs.read_opts())
+		t.eq(remote.glyphs.map(func(g): return g.symbol), [trial[0], trial[1]], label + " symbols in order")
+		t.eq(remote.ending, form, label + " ending")
+		t.eq(remote.to_dict(), ev.result.to_dict(), label + " client and server agree")
+	player.close()
+	await get_tree().process_frame

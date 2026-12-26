@@ -54,7 +54,7 @@ func test_seeded_three_round_curriculum() -> void:
 					t.check(recipe.symbols.size()==1 and recipe.symbols[0] in Plan.FIRST,"first subjects only")
 				if recipe.kind=="summon":
 					calls += 1
-					t.check(recipe.symbols==["claws"] and recipe.ending=="bolt","a live Beasts Bolt")
+					t.check(recipe.symbols==["horns"] and recipe.ending=="bolt","a live Beasts Bolt")
 				longest = maxi(longest,recipe.symbols.size())
 				feats[recipe.kind] = true
 			t.eq(calls,2 if round_i==3 else 0,"capped summons")

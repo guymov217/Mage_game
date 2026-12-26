@@ -146,8 +146,8 @@ func test_fixed_trace_falling_hand_and_translated_advice() -> void:
 	var old := Loc.code()
 	for lang: Array in Loc.LANGS:
 		Loc.apply(lang[0])
-		var text := Picker.bolt_hint(["X","C"])
-		t.check(text.contains("J") and text != Picker.bolt_hint(["C","X"]),"hand swap clue " + str(lang[0]))
+		var text := Picker.bolt_hint(["anchor","C"])
+		t.check(text.contains("J") and text != Picker.bolt_hint(["C","anchor"]),"hand swap clue " + str(lang[0]))
 		var width := HubFonts.face(true).get_string_size(Loc.t("Bolt")+"   ·   "+text,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
 		t.check(width <= 888,"fits active advice " + str(lang[0]))
 	Loc.apply(old)

@@ -2,6 +2,7 @@ extends OrdanTest
 ## Captured wand reports before network sampling, including simultaneous
 ## events and the time from the last motion to release. Both ending types
 ## use the caster projection and loadout recorded for that particular cast.
+const Captured := preload("res://tests/casting/archived_glyphs.gd")
 const FREEFALL := ["X", "two_bars"]
 const SHELL_GAME := ["question", "two_bars"]
 const HOOK_FORMS := ["burst", "bolt", "beam", "wall", "nova", "rune", "raise", "imbue", "mark", "tether", "orbit"]
@@ -35,23 +36,23 @@ func _read(events: Array, caster: Vector2, release: float, opts: Dictionary, exp
 
 
 func test_freefall_imbue_keeps_both_glyphs() -> void:
-	_read(FREEFALL_IMBUE, Vector2(688.8641, 1308.6), 1.50833333333333,
-		{"symbols": FREEFALL, "forms": HOOK_FORMS}, FREEFALL, "imbue")
+	Captured.run(self, _read.bind(FREEFALL_IMBUE, Vector2(688.8641, 1308.6), 1.50833333333333,
+		{"symbols": FREEFALL, "forms": HOOK_FORMS}, FREEFALL, "imbue"))
 
 
 func test_freefall_rune_keeps_both_glyphs() -> void:
-	_read(FREEFALL_RUNE, Vector2(688.9039, 1308.311), 1.60833333333333,
-		RUNE_OPTIONS, FREEFALL, "rune")
+	Captured.run(self, _read.bind(FREEFALL_RUNE, Vector2(688.9039, 1308.311), 1.60833333333333,
+		RUNE_OPTIONS, FREEFALL, "rune"))
 
 
 func test_shell_game_imbue_keeps_both_glyphs() -> void:
-	_read(SHELL_GAME_IMBUE, Vector2(688.8741, 1308.571), 1.325,
-		{"symbols": SHELL_GAME, "forms": HOOK_FORMS}, SHELL_GAME, "imbue")
+	Captured.run(self, _read.bind(SHELL_GAME_IMBUE, Vector2(688.8741, 1308.571), 1.325,
+		{"symbols": SHELL_GAME, "forms": HOOK_FORMS}, SHELL_GAME, "imbue"))
 
 
 func test_shell_game_rune_keeps_both_glyphs() -> void:
-	_read(SHELL_GAME_RUNE, Vector2(688.9135, 1308.306), 1.39166666666666,
-		RUNE_OPTIONS, SHELL_GAME, "rune")
+	Captured.run(self, _read.bind(SHELL_GAME_RUNE, Vector2(688.9135, 1308.306), 1.39166666666666,
+		RUNE_OPTIONS, SHELL_GAME, "rune"))
 
 
 const FREEFALL_IMBUE := [
@@ -194,8 +195,8 @@ func test_raise_at_the_true_turn_in_the_creature_book() -> void:
 		"symbols": [
 			"M", "wave", "square", "spiral", "triangle", "Z", "C", "omega",
 			"horseshoe", "eye", "crescent", "star", "heart", "drop", "infinity", "hourglass",
-			"barb", "X", "two_bars", "S", "less_than", "question", "three_arcs", "Y",
-			"plus", "T", "claws", "three_loops",
+			"barb", "anchor", "stairs", "S", "swell", "question", "three_arcs", "Y",
+			"plus", "T", "horns", "three_loops",
 		], "forms": ["burst", "bolt", "beam", "wall", "nova", "rune", "raise", "imbue"]}
 	_read(RAISE_CREATURE, Vector2(698.486, 1244.323), 1.41666666666666,
 		opts, ["T", "M"], "raise")

@@ -120,8 +120,8 @@ func test_all_four_student_requests_draw_and_remember_real_seals() -> void:
 		t.check(g.step == Group.Step.DONE and Lesson.saved_seals()==(2<<i)-1,"gesture accepted: "+Lesson.SUBJECTS[i])
 		t.check(not s.scene.caster.drawing and s.scene.caster.holds.is_empty(),"lesson strokes never escape into world input")
 		await _key(KEY_ENTER)
-		if i<3:
-			t.check(s.overlay==null and int(s.class_guide.get("target"))%4==i+1,"next missing class")
+		t.check(s.overlay==null,"the class closes and leads nowhere else")
+	await _key(KEY_F4)
 	t.check(s.overlay is Journal and s.overlay.seals==15,"journal shows full set")
 	await _key(KEY_ESCAPE)
 	s.open_class(4)

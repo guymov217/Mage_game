@@ -21,7 +21,6 @@ var subject := 0
 var hint := false
 var slate: Slate
 var welcome := ""
-var on_way := false                # this class is the step the gold star is for: after it, the star moves on
 var story_offer := false
 var story_key := "F5"
 
@@ -80,6 +79,7 @@ func key_press(key: Key) -> void:
 		KEY_ENTER, KEY_KP_ENTER: choose(3)
 		KEY_F3: choose(4)
 		KEY_F5: choose(6)
+		KEY_N: choose(7)
 		KEY_R: choose(5)
 
 
@@ -95,13 +95,12 @@ func choose(id: int) -> void:
 		Sfx.ui("tick",0.25)
 	elif step == Step.DONE:
 		match id:
-			3:
-				if on_way:
-					leave()
-					return
-				var next := missing(seals)
-				leave("track" if next >= 0 else "journal", next)
+			3: leave()                    # Resume the story route unless another class was chosen.
 			4: leave("trial")
+			7:
+				var next := missing(seals)
+				if next >= 0:
+					leave("track", next)
 			5:
 				step = Step.DRAW
 				retry.emit()
@@ -120,7 +119,7 @@ func _draw() -> void:
 	plate(Rect2(18,16,460,304 if asking else 229), INK, GOLD if offer else tint)
 	seal(subject, Vector2(71,71),30)
 	line(String(PUPILS[station]).capitalize(),Vector2(119,66),332,32,PAPER,true)
-	var topic := school + "    /    " + Loc.t("Classes")
+	var topic := Loc.t(load("res://scripts/ordan/hub/academy_path.gd").CLASS_NAMES[subject])
 	if offer:
 		line(Loc.t("Story")+"    /    "+Loc.t("Chapter %d") % (current+1),Vector2(119,94),330,20,GOLD,true)
 		line(Loc.t(Course.TITLES[current]),Vector2(40,161),413,28,PAPER,true)
@@ -157,8 +156,9 @@ func _draw() -> void:
 		if missing(seals) == -1:
 			plate(Rect2(391,552,618,70),INK,GOLD)
 			line(Loc.t("The four seals are yours."),Vector2(413,596),574,26,GOLD,true,true)
-		var onward := "Next" if on_way else ("Next class" if missing(seals) >= 0 else "Class journal")
-		button(3,Rect2(190,650,344,56),'Enter    '+Loc.t(onward),true)
+		button(3,Rect2(190,650,344,56),'Enter    '+Loc.t("Back to the courtyard"),true)
+		if missing(seals) >= 0:
+			button(7,Rect2(933,733,310,41),'N    '+Loc.t("Next class"))
 		button(4,Rect2(546,650,344,56),'F3    '+Loc.t("Start trial"))
 		button(5,Rect2(902,650,310,56),'R    '+Loc.t("Try again"))
 	if not offer and step != Step.DRAW:

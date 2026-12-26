@@ -11,10 +11,10 @@ func _claws(cs: Caster) -> bool:
 	cs.symbols = GlyphShapes.all_symbols()
 	var trace: Stroke
 	for attempt in 24:
-		var candidate := StrokeSynth.new(5823+attempt).draw({"symbol":"claws","ending":"bolt",
+		var candidate := StrokeSynth.new(5823+attempt).draw({"symbol":"horns","ending":"bolt",
 			"noise":0.0,"size":0.25,"speed":1.2,"events":true,"hz":120,"screen":get_viewport().get_visible_rect().size})
 		var read := cs.recognizer.recognize(candidate,cs.read_opts())
-		if read.glyphs.size()==1 and read.glyphs[0].symbol=="claws" and read.ending=="bolt" and read.quality==RecognitionResult.Quality.CLEAN:
+		if read.glyphs.size()==1 and read.glyphs[0].symbol=="horns" and read.ending=="bolt" and read.quality==RecognitionResult.Quality.CLEAN:
 			trace = candidate
 			break
 	if trace==null:

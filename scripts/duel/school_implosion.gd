@@ -36,8 +36,8 @@ static func matches(ev: CastEvent) -> bool:
 		and s.subject != s.payload and s.quality == RecognitionResult.Quality.CLEAN and s.polarity == RecognitionResult.Polarity.NORMAL \
 		and s.copies == 1 and s.bounces == 0 and not s.homing and not s.backfire and is_finite(s.power) and s.power > 0.0 \
 		and ev.result != null and ev.result.glyphs.size() == 2 and not ev.result.echo \
-		and ev.result.glyphs[0].symbol == ("two_bars" if s.subject == "space" else "infinity") \
-		and ev.result.glyphs[1].symbol == ("two_bars" if s.payload == "space" else "infinity") \
+		and ev.result.glyphs[0].symbol == ("stairs" if s.subject == "space" else "infinity") \
+		and ev.result.glyphs[1].symbol == ("stairs" if s.payload == "space" else "infinity") \
 		and not Grammar.extras(s).get("echo",false) and not Grammar.extras(s).has("payload2")
 
 

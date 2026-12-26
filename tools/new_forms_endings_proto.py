@@ -60,7 +60,7 @@ def end_dir(s):
 # down-ending from the stroke itself (down_end below), so reversed and mirrored drawings count too
 DOWN = sorted(s for s in TEMPL if -155 <= end_dir(s) <= -25)
 OTHER = sorted(s for s in TEMPL if s not in DOWN)
-STRAIGHT_END = ["Z", "T", "plus", "two_bars", "Y", "horseshoe", "M"]
+STRAIGHT_END = ["Z", "T", "plus", "stairs", "Y", "horseshoe", "M"]
 FLAT = ["wave", "infinity", "eye", "three_loops"]   # the four flattest symbols (box width / height 1.7-2.7)
 
 # ---------------- geometry ----------------
