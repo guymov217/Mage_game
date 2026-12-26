@@ -14,7 +14,7 @@ var release: CastEvent
 var cuts := 0
 var fresh := 0
 var blade_view := false
-var part_name := "forearmL"
+var part_name := "shinL"
 var track_cut := false
 var cut_y := 0.0
 var followed := ""
@@ -92,7 +92,7 @@ func _view(close_up: bool, at: Vector3 = Vector3.ZERO) -> void:
 	duel.court.hud.visible = not close_up
 	if close_up:
 		focus = at
-		lens.global_position = at + (Vector3(-2.6, 2.2, 3.7) if not blade_view else Vector3(-1.6, 0.45, 2.45))
+		lens.global_position = at + (Vector3(-1.35, 3.1, -3.3) if not blade_view else Vector3(-1.6, 0.45, 2.45))
 		lens.look_at(at, UP)
 		lens.make_current()
 	else:
