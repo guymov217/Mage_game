@@ -16,7 +16,10 @@ static func watch(c: Node) -> void:
 	var ev: CastEvent = c.ev
 	if ev.stroke == null or ev.slot != 0 or ev.spec.payload == "" or ev.has_meta("shared_with") or ev.has_meta(&"field_cast"):
 		return
-	if not Book.FIELD_IDS.has(ev.spec.subject + "+" + ev.spec.payload):
+	# The three special observations are optional additions to a learned page.
+	# The story director already owns all other story hits and misses.
+	var has_note := Book.FIELD_IDS.has(ev.spec.subject + "+" + ev.spec.payload)
+	if not has_note and (c.duel == null or ev.spec.form not in Book.FIELD_FORMS):
 		return
 	var hand: CasterInput = c.court.caster
 	if not is_instance_valid(hand) or not hand.human or hand.wizard != ev.caster or hand.wizard.f != c.source:
@@ -35,7 +38,22 @@ static func watch(c: Node) -> void:
 	keeper.story = m == null
 	ev.set_meta(&"field_cast", true)
 	c.add_child(keeper)
-	c.home.said.connect(keeper._outcome)
+	if has_note:
+		c.home.said.connect(keeper._outcome)
+	else:
+		c.body_affected.connect(keeper._affected)
+
+
+## A local duel or School Lab can affect an opponent without cutting through
+## the robe. The pair's push and visible response count even if a later
+## damage tick never happens. Do not learn from a cue or a queued hit alone.
+func _affected(target: Fighter) -> void:
+	var c := get_parent()
+	if counted or story or c == null or c.retired or c.ev != drawing or target == c.source:
+		return
+	if not is_instance_valid(target) or not c.home.can_hit(target):
+		return
+	_learn(c)
 
 
 func _outcome(c: Node, event: String) -> void:

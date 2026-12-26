@@ -72,6 +72,96 @@ func test_profile_validation_old_and_malformed_notes() -> void:
 	t.eq(Book.observations(row), [], "forged form key")
 
 
+func _new_discovery(id: String, subject: String, payload: String, lab := false) -> void:
+	var m := await lab_match(BOOK[id]) if lab else await duel()
+	await lane(m, 6.0)
+	if not lab:
+		Records.attach(m.court, m.casters)
+	_player(m.court.caster)
+	var target := m.wizard(1).f
+	var c := await cast_pair(m, BOOK[id], "bolt", target.torso.global_position)
+	var key := Book.key_for(subject, payload, "bolt")
+	if t.check(is_instance_valid(c) and c.ev.stroke != null and c.ev.mana_after < c.ev.mana_before, id + " paid drawing"):
+		var events: Dictionary = c.told
+		t.check(_page(key).is_empty(), id + " no page while airborne")
+		t.check(await until(2 * HZ, func(): return events.has("paid_off")), id + " reaches a body")
+		t.check(events.get("paid_off") == target, id + " effect on the intended rival")
+		await Kit.steps(self, HZ)
+		_one_hit(key, [])
+	await Kit.close(self, m)
+	Save.reset()
+	Save.load_save()
+	_one_hit(key, [])
+	var row := _page(key)
+	if row.get("state") == "known":
+		t.eq(Book.title(row), SpellNames.render(Grammar.name_parts(subject, payload, "bolt", false)), id + " named after reload")
+		t.check(not Book.effect(row).is_empty(), id + " retained an effect")
+		t.check(_page(Book.key_for(payload, subject, "bolt")).is_empty(), id + " reverse stays hidden")
+
+
+func test_rain_veil_discovered_by_a_paid_duel_hit() -> void:
+	await _new_discovery("floating_screen", "water", "levitation")
+
+
+func test_globe_discovered_by_a_paid_lab_hit_without_a_recorder() -> void:
+	await _new_discovery("water_globe", "levitation", "water", true)
+
+
+func test_lodged_metal_counts_once_before_the_burn_ends() -> void:
+	await _new_discovery("brand", "metal", "fire")
+
+
+func test_rain_veil_miss_is_one_attempt_and_stays_secret() -> void:
+	var m := await duel()
+	await lane(m, 6.0)
+	Records.attach(m.court, m.casters)
+	_player(m.court.caster)
+	var target := m.wizard(1).f
+	var c := await cast_pair(m, BOOK.floating_screen, "bolt", target.torso.global_position + UP * 8.0)
+	if t.check(is_instance_valid(c), "paid jet sent overhead"):
+		var events: Dictionary = c.told
+		await Kit.steps(self, HZ)
+		t.check(not events.has("paid_off"), "no body contact")
+	await Kit.close(self, m)
+	var row := _page("water|levitation|bolt")
+	if t.check(row.get("state") == "tried", "closing the court records a miss"):
+		t.check(row.attempts == 1 and row.hits == 0, "one miss")
+		t.check(Book.title(row) == "?" and Book.effect(row) == "", "do not spoil a missed discovery")
+
+
+func test_ward_interception_does_not_reveal_the_water_globe() -> void:
+	var m := await duel()
+	await lane(m, 6.0)
+	Records.attach(m.court, m.casters)
+	_player(m.court.caster)
+	var guard: CasterInput = m.inputs[1]
+	guard.press(1 - guard.wand_hand())
+	await Kit.steps(self, 20)
+	var c := await cast_pair(m, BOOK.water_globe, "bolt", m.wizard(1).f.torso.global_position)
+	if t.check(is_instance_valid(c), "paid globe launched into Ward"):
+		var events: Dictionary = c.told
+		t.check(await until(2 * HZ, func(): return events.has("ward")), "the guard intercepted the globe")
+		await Kit.steps(self, HZ / 2)
+		t.check(not events.has("paid_off"), "guarded shot never reached a body")
+	guard.unpress(1 - guard.wand_hand())
+	await Kit.close(self, m)
+	var row := _page("levitation|water|bolt")
+	if t.check(row.get("state") == "tried", "block counts only as an attempt"):
+		t.check(row.attempts == 1 and row.hits == 0 and Book.title(row) == "?", "one hidden page")
+
+
+func test_a_nonhuman_lab_hit_does_not_add_a_discovery() -> void:
+	var m := await lab_match(BOOK.floating_screen)
+	await lane(m, 6.0)
+	var c := await cast_pair(m, BOOK.floating_screen, "bolt", m.wizard(1).f.torso.global_position)
+	if t.check(is_instance_valid(c), "automated test launches the pair"):
+		var events: Dictionary = c.told
+		t.check(not c.ev.has_meta(&"field_cast"), "nonhuman pen has no book observer")
+		t.check(await until(HZ, func(): return events.has("paid_off")), "a real training hit")
+	await Kit.close(self, m)
+	t.check(_page("water|levitation|bolt").is_empty(), "no personal page from the automated caster")
+
+
 func test_duel_leech_ordinary_hit_known_even_without_a_wound() -> void:
 	var m := await duel()
 	await lane(m, 6.0)

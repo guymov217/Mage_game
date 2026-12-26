@@ -2,6 +2,10 @@ extends Node3D
 ## One paid cast of a unique pair. The form chooses where the matter starts; the pair chooses what the matter does.
 ## Subclasses define a method per form (bolt, burst, beam, wall, nova, rune, raise, imbue) and answer the counters
 ## (water, flame, blade). Every blow goes through HitQueue, every hold through RuneTrap.claim_control.
+## Sent by this cast after the recoil and the visible body effect have been applied.
+## A drawing, queued blow, obstacle, or intercepted shot alone cannot emit it.
+signal body_affected(target: Fighter)
+
 const Growth := preload("res://scripts/duel/pairs/growth.gd")
 const Grip := preload("res://scripts/duel/pairs/grip.gd")
 const Carrier := preload("res://scripts/duel/pairs/carrier.gd")
@@ -263,6 +267,7 @@ func pay_off(f: Fighter, way: Vector3, dv: float, look: Dictionary, school: Stri
 	var p := Payoff.new()
 	p.setup(f, look)
 	home.add_child(p)     # (it outlives the cast: he carries it)
+	body_affected.emit(f)
 	return p
 
 
