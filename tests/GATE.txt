@@ -198,6 +198,7 @@ test_duel_world
 test_duel_latency
 # Stage 5. The journal, real impacts, lessons, academy flow and playtest evidence.
 test_grimoire
+test_combat_glance
 test_field_notes
 test_cast_record
 test_spell_lab
