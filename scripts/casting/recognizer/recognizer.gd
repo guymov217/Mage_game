@@ -796,6 +796,7 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 				cands.append({"kind": "retrace", "cut": tip})
 	# --- classify every tail
 	var glyph_speed := _median_speed(vs, cum, total * 0.6)
+	var returns: Array = []
 	var hyps: Array = []
 	var seen: Dictionary = {}
 	for c: Dictionary in cands:
@@ -859,12 +860,16 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 				if absi(si - apex_i) <= 3:
 					cue = 1.0
 		var p := clampf(0.5 * cue + 0.25 * float(cl.get("straight", 1.0)) + 0.25 * float(cl.get("len", 1.0)), 0.0, 1.0)
-		hyps.append({"kind": c["kind"], "cut": ci3, "ending": cl["ending"], "p": p, "cue": cue, "charge": float(c.get("stop", 0.0)),
+		var group: Array = returns if cl.get("rounded", false) else hyps
+		group.append({"kind": c["kind"], "cut": ci3, "ending": cl["ending"], "p": p, "cue": cue, "charge": float(c.get("stop", 0.0)),
 			"dir": cl.get("dir", Vector2.ZERO), "gpts": gpts, "closes": c["kind"] != "nova" and cl["ending"] != "orbit" and _tail_closes(tpts, gpts, gbox, cl["ending"] != "wall"),
 			"xloops": int(cl.get("loops", 0)), "apex": ci3 + int(cl.get("apex", 0)), "stop_cue": stop_cue,
 			"tail_need": _flick_need(cl["ending"], tpts, gbox, speed_cue)})
 	_ring_pass(hyps, pts, cum, total, syms, opts, strict)
 	_tick_pass(hyps, pts, cum, total, syms, opts, strict)
+	# Preserve the original cut whenever a clean hook already fits.
+	if not returns.is_empty() and not hyps.any(func(h: Dictionary) -> bool: return h.ending == "imbue"):
+		hyps.append_array(returns)
 	_hook_pass(hyps, pts, cum, total, syms, opts, strict)
 	if back > 0 and back + 4 < n and _has_power("imbue") and not hyps.is_empty() \
 			and hyps.all(func(h: Dictionary) -> bool: return h.ending == "rune" and not h.stop_cue):
@@ -1616,10 +1621,19 @@ func _classify_tail(tail: PackedVector2Array, glyph: PackedVector2Array, gbox: R
 			var turn := rad_to_deg(absf(a_vec.angle_to(b_vec)))
 			# both legs of the hook are flicks (straight): a coil of the glyph that comes round is not a hook
 			var legs_straight := _bow_of(tail.slice(0, apex + 1)) <= _bow * 2.0 and _bow_of(tail.slice(apex)) <= _bow * 2.0
+			# The wrist can round the tip of the U. Allow one turning sample
+			# only after a full outward flick and a clean return. A short
+			# curl on a glyph followed by a straight Rune is too short.
+			var rounded := false
+			if not legs_straight and not cue.is_empty() and apex >= 3 and turn >= _imbue_turn \
+					and _has_power("imbue") and a_vec.length() >= _tail_min * gdiag and _bow_of(tail.slice(apex)) <= _bow:
+				var out_run := tail[apex - 1] - tail[0]
+				rounded = out_run.dot(a_vec) >= 0.6 * a_vec.length_squared() and _bow_of(tail.slice(0, apex)) <= _bow \
+						and rad_to_deg(absf(out_run.angle_to(b_vec))) >= _imbue_turn
 			# and a hook is a mark after the glyph, never as big as the glyph: a second glyph after a comma (a horseshoe, a
 			# C) or a Z's diagonal and last bar are not hooks
 			var small := _bbox(tail).size.length() <= _imbue_size * gdiag
-			if small and legs_straight and turn >= _imbue_turn and b_vec.length() >= _tail_min * gdiag * 0.8 and a_vec.length() >= min_out:
+			if small and (legs_straight or rounded) and turn >= _imbue_turn and b_vec.length() >= _tail_min * gdiag * 0.8 and a_vec.length() >= min_out:
 				var to_caster := caster - tail[apex]
 				var aim := rad_to_deg(absf(b_vec.angle_to(to_caster)))
 				# The wrist sometimes trails straight down at the end of a
@@ -1645,7 +1659,7 @@ func _classify_tail(tail: PackedVector2Array, glyph: PackedVector2Array, gbox: R
 						aim = rad_to_deg(absf(back.angle_to(caster - leg[0])))
 				# (where an imbue has no power, only a hook with a long way back is one)
 				if aim <= _imbue_aim and (_has_power("imbue") or b_vec.length() >= _core_hook * gdiag):
-					return {"ending": "imbue", "apex": apex, "straight": 1.0, "len": clampf(b_vec.length() / (0.5 * gdiag), 0.0, 1.0), "dir": b_vec.normalized()}
+					return {"ending": "imbue", "rounded": rounded, "apex": apex, "straight": 1.0, "len": clampf(b_vec.length() / (0.5 * gdiag), 0.0, 1.0), "dir": b_vec.normalized()}
 	# the tick (mark): after the hook, before the straight flicks
 	var mk := _mark_of(tail, glyph, gdiag, cue, after_stop)
 	if not mk.is_empty():
