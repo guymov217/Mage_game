@@ -778,11 +778,29 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			cands.append(nc)
 	for nv: int in _nova_cut(pts, cum, total):
 		cands.append({"cut": nv, "kind": "nova"})
+	# A fast reversal can turn back along the last line. The angle
+	# window may centre on a sample just before the actual tip. Only
+	# when there is no recognised ending, try that nearby extremum.
+	# It still has to be a full straight flick with the ordinary cues.
+	if not corners.is_empty():
+		var last_turn: Dictionary = corners[-1]
+		var kink := int(last_turn.i)
+		if absf(float(last_turn.turn)) >= _imbue_turn and cum[kink] >= total * 0.35:
+			var axis := (pts[-1] - pts[kink]).normalized()
+			var tip := kink
+			for i in range(kink + 1, n - 2):
+				if cum[i] - cum[kink] > total * 0.06 or (pts[i] - pts[tip]).dot(axis) >= 0.0:
+					break
+				tip = i
+			if tip > kink:
+				cands.append({"kind": "retrace", "cut": tip})
 	# --- classify every tail
 	var glyph_speed := _median_speed(vs, cum, total * 0.6)
 	var hyps: Array = []
 	var seen: Dictionary = {}
 	for c: Dictionary in cands:
+		if c.kind == "retrace" and not hyps.is_empty():
+			continue
 		var ci3: int = c["cut"]
 		if seen.has(ci3):
 			continue
@@ -806,6 +824,8 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			cl = _classify_tail(tpts, gpts, gbox, stroke.caster_screen, {"stop": c["kind"] == "stop",
 				"loop": int(_strip_loops(gpts, gbox.size.length())["loops"]) > 0,
 				"vs": vs.slice(ci3), "glyph_speed": glyph_speed})
+		if c.kind == "retrace" and cl.get("ending", "") not in FLICKS:
+			continue
 		if cl.is_empty() or (c["kind"] == "hook_on" and cl["ending"] != "imbue"):   # (that cut is only ever a hook's)
 			continue
 		# the cue that a flick starts here: a stop (charge), a speed jump, a corner, a closing loop
@@ -1602,6 +1622,19 @@ func _classify_tail(tail: PackedVector2Array, glyph: PackedVector2Array, gbox: R
 			if small and legs_straight and turn >= _imbue_turn and b_vec.length() >= _tail_min * gdiag * 0.8 and a_vec.length() >= min_out:
 				var to_caster := caster - tail[apex]
 				var aim := rad_to_deg(absf(b_vec.angle_to(to_caster)))
+				# The wrist sometimes trails straight down at the end of a
+				# return that started towards the caster. Require a real hook
+				# and a sustained heading on its first third. A straight Rune
+				# or one stray sample cannot supply either piece of evidence.
+				if aim > _imbue_aim and aim <= _imbue_aim + rad_to_deg(atan(_bow * 0.5)) and _has_power("imbue"):
+					for j in range(apex + 1, tail.size() - 1):
+						var lead := tail[j] - tail[apex]
+						if lead.dot(b_vec) < b_vec.length_squared() / 3.0:
+							continue
+						if j >= apex + 2 and lead.dot(b_vec) <= b_vec.length_squared() * 0.6:
+							var blended := b_vec.normalized() * 2.0 + lead.normalized()
+							aim = rad_to_deg(absf(blended.angle_to(to_caster)))
+						break
 				# (where an imbue has no power, only a hook with a long way back is one)
 				if aim <= _imbue_aim and (_has_power("imbue") or b_vec.length() >= _core_hook * gdiag):
 					return {"ending": "imbue", "apex": apex, "straight": 1.0, "len": clampf(b_vec.length() / (0.5 * gdiag), 0.0, 1.0), "dir": b_vec.normalized()}
