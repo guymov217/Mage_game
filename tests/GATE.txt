@@ -476,3 +476,5 @@ test_pairs_wave1b
 test_pairs_wave1c
 test_break_off
 test_pairs_wave1d
+test_flick_confirmation
+test_glyph_fidelity

@@ -2,6 +2,14 @@
 
 Checkpoint BX, 24 December 2026. `main` is the current game. Each new piece of work has its own branch, which is merged back into `main` and deleted when it works (CLAUDE.md, BRANCHES). The milestone BX is commit `84caa039`. 267 older branches are fully contained in `main` and Guy approved deleting them; [their names and commits](merged_branches_2026-12-24.txt) are listed. The cloud session cannot delete branches or push tags (GitHub answers 403), so run this from a computer with full access, in Git Bash: `grep -v "^#" docs/tech/merged_branches_2026-12-24.txt | tr -d "\r" | cut -d" " -f2 | xargs -n 40 git push origin --delete`. Branches finished on 25 December are in [a second list](merged_branches_2026-12-25.txt); the same command with that file name deletes them. Eight older branches hold commits `main` does not have and wait for Guy's answer: `docs/handover`, `docs/handover-gpt`, `docs/handover-2026-12-20-c`, `docs/handover-2026-12-20-d`, `backup/maps-library-wip`, `backup/env-courtyard-wip`, `chore/workflow-scripts`, `sound/sfx-voxel`.
 
+## 26 December · showing the release at the pen
+
+Branch `game/pairs-cast-feedback-2026-12-26` follows the local wave D branch. The current ending is underlined next to the pen. Hold the last flick until Ray lights, then release and aim. This uses the configured hold threshold. A still mouse reuses the reading. New moving samples or pauses near commitment can change the path delivered to the recognizer, so the HUD rechecks it. The caster still decides what actually fires.
+
+The focused run passed 33 tests across `test_flick_confirmation,test_glyph_fidelity,test_hold_ring,test_duel_charge,test_duel_aim,test_ordan_casting`. In particular, five real mismatches from generated mouse trials now agree at release. The replay probe uses a synthetic mouse, one sample per condition. It does not establish human success or prove every ordered pair plays differently.
+
+Use `--fixed-fps 120 -- --probe glyph_fidelity` with GLYPH_LIVE_HOLD=1, GLYPH_PAIR_CUE=1, GLYPH_PAIRS=bolt,beam, a separate GLYPH_OUT path per run and isolated saves. Partition the first symbol with GLYPH_START and GLYPH_END (exclusive) in groups of three to keep memory low. Compare delivered spells and ring agreement separately. Revisit payload swaps such as Fire to Gravity before changing threshold or teaching advice. For the HUD film use PAIR=air+fire and FILM_ENDINGS=1 with the existing film_pairs probe.
+
 ## 26 December · wind and the six telekinetic combinations
 
 Work on `game/pairs-wave1d-2026-12-26` continues from `game/pairs-wave1c-repair-2026-12-26` with the later Hailstone tuning from 1B. Main stays separate until the full gate passes. Record the exact tree and test logs in the workspace journal. Preserve parallel work.

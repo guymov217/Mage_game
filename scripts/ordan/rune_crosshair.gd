@@ -4,6 +4,7 @@ extends Control
 ## screen): an open diamond, its four strokes not meeting at the corners, a short tick above it and a dot in the middle;
 ## pale candle-gold over a dark rim so it reads on night stone and on bright magic alike. No text.
 ## While a stroke is drawn it also draws the pen (`pen`): the cursor, a small glowing point where the mouse is.
+## A held flick shows the active ending beside the ring while a spell name is allowed.
 ## Sizes scale with the screen height (aim.crosshair_px is at 900 px high).
 ## Draw-then-aim (DESIGN "צייר, ואז כוון" 4; docs/style/hud_hub.md A4): while a spell waits charged (`form` set by
 ## ChargeView) the crosshair morphs over hud.reticle_morph_s (a crossfade, never a one-frame swap) into the form's
@@ -151,17 +152,59 @@ func _draw() -> void:
 			_draw_hold(p, k)
 
 
-## The hold ring round the pen: it fills clockwise from the top; full (the release is a Beam now) it is the Beam's own
-## reticle, an open ring.
+## The host and guest use the same hold fraction, with no timer on the HUD.
+static func release_form(progress: float) -> String:
+	return "" if progress < 0.0 else ("beam" if progress >= 1.0 else "bolt")
+
+
+## Keep the words on the same side of the ring even when the active ending flips.
+## Prefer the space above the pen, move below near the upper edge.
+static func cue_origin(p: Vector2, screen: Vector2, box: Vector2, gap: float) -> Vector2:
+	var x := clampf(p.x - box.x * 0.5, 4.0, maxf(4.0, screen.x - box.x - 4.0))
+	var y := p.y - gap - box.y
+	if y < 4.0:
+		y = p.y + gap
+	return Vector2(x, clampf(y, 4.0, maxf(4.0, screen.y - box.y - 4.0))).round()
+
+
+## Only the active ending is underlined. The chevron shows what keeping the
+## button down will do, including in languages without an arrow in the font.
+func _draw_ending(p: Vector2, k: float, radius: float) -> void:
+	if OrdanHud.name_mode() == "off":
+		return
+	var font := OrdanFonts.name_font(Loc.code())
+	var px := maxi(13, roundi(19.0 * k))
+	var names := [Loc.t("Bolt"), "Ray" if Loc.code() == "en" else Loc.t("Beam")]
+	var w0 := font.get_string_size(names[0], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var w1 := font.get_string_size(names[1], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var pad := maxf(4.0, k * 5.0)
+	var line := font.get_height(px)
+	var box := Vector2(w0 + w1 + pad * 7.0, line + pad * 1.5)
+	var origin := cue_origin(p, get_viewport_rect().size, box, radius + pad * 1.5)
+	var active := 1 if release_form(hold) == "beam" else 0
+	var ink := Color.WHITE if _profile != "standard" else (Color("95f5e7") if active == 1 else PEN)
+	draw_rect(Rect2(origin, box), Color(0.035, 0.043, 0.086, 0.89))
+	var arrow := origin + Vector2(w0 + pad * 3.5, box.y * 0.5)
+	draw_polyline(PackedVector2Array([arrow + Vector2(-pad * 0.55, -pad), arrow + Vector2(pad * 0.55, 0), arrow + Vector2(-pad * 0.55, pad)]), INK, maxf(1.7, k * 2.0), true)
+	for i in 2:
+		var a := origin + Vector2(pad if i == 0 else w0 + pad * 6.0, pad * 0.55)
+		var col := ink if i == active else Color("adb3c1")
+		draw_string(font, a + Vector2.DOWN * font.get_ascent(px), names[i], HORIZONTAL_ALIGNMENT_LEFT, -1, px, col)
+		if active == i:
+			var left := a + Vector2.DOWN * line
+			draw_line(left, left + Vector2.RIGHT * (w0 if i == 0 else w1), ink, maxf(2.0, k * 2.0), true)
+
+
+## The ring keeps its diameter at commitment. The Beam reticle lights inside it.
 func _draw_hold(p: Vector2, k: float) -> void:
 	var assist := _profile != "standard"
+	var r := Tuning.f("hud.hold_ring_r_px") * k
+	_draw_ending(p, k, r)
 	if hold >= 1.0:
 		_draw_reticle("beam", p, k, 1.0)
-		return
-	var r := Tuning.f("hud.hold_ring_r_px") * k
 	var w := Tuning.f("hud.hold_ring_w_px") * (1.3 if assist else 1.0) * k
 	var rim: Color = Vision.RIM if assist else RIM
-	var ink: Color = Color.WHITE if assist else INK
+	var ink: Color = Color.WHITE if assist else (Color("95f5e7") if hold >= 1.0 else INK)
 	draw_arc(p, r, 0.0, TAU, 40, rim, w + 2.4 * k, true)
 	draw_arc(p, r, 0.0, TAU, 40, Color(ink, 0.25), w, true)
 	draw_arc(p, r, -PI * 0.5, -PI * 0.5 + TAU * maxf(hold, 0.001), 40, ink, w, true)
