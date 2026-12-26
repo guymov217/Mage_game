@@ -69,8 +69,13 @@ func _mine() -> void:
 	var best := float(cfg.reach_m)
 	var prop: Breakable
 	var spot := ev.tip
-	for b: Breakable in court.low_walls + court.columns:
-		if not is_instance_valid(b) or b.broken or b.kind not in ["stone", "marble"] or b.pid in _dug:
+	# A broken section may have left the tree. Validate before assigning
+	# to a typed variable, as the assignment itself rejects freed nodes.
+	for candidate: Variant in court.low_walls + court.columns:
+		if not is_instance_valid(candidate):
+			continue
+		var b: Breakable = candidate
+		if b.broken or b.kind not in ["stone", "marble"] or b.pid in _dug:
 			continue
 		var box := Growth.box_of(b)
 		var mid := box.get_center()

@@ -293,6 +293,19 @@ func test_the_hand_cannot_take_a_puddle_through_a_screen() -> void:
 	await Kit.close(self, m)
 
 
+func test_quarry_skips_gone_cover_and_still_digs() -> void:
+	var m := await duel()
+	await lane(m, 6.0)
+	var broken := Breakable.new()
+	m.court.low_walls.push_front(broken)
+	broken.free()
+	var c := await cast_pair(m, BOOK.quarry, "bolt", m.wizard(1).f.torso.global_position)
+	if t.check(is_instance_valid(c) and c.ev.mana_before > c.ev.mana_after, "paid Quarry after cover was destroyed"):
+		t.check(c.told.has("chipped"), "keep searching past the rubble and chip the next real cover")
+	m.court.low_walls.pop_front()
+	await Kit.close(self, m)
+
+
 func test_quarry_chips_real_cover_and_reuses_the_dropped_stone() -> void:
 	var m := await plain()
 	await lane(m, 6.0)
