@@ -93,7 +93,9 @@ Blocks: slide, frozen limb, snow, grip.
 | air + ice | Blizzard | Snow driven sideways by the wind: one hard slow per body, thinned sight and a slick frozen floor left behind. |
 | ice + air | Blizzard | A blizzard that stands where the shard lands: a turning snow column with one hard slow, no view out, a circular shove and a slick floor inside. |
 
-### C. Wind that carries matter (in work, not run yet, `game/pairs-wave1c-2026-12-25`)
+### C. Wind that carries matter (`game/pairs-wave1c-repair-2026-12-26`)
+
+The repair branch includes the newer Hailstone tuning from B. `test_pairs_wave1c` checks contact with a wizard and a beast, as well as grip, cover and the directions of the two blasts. A charged Shrapnel block now also breaks when pressed. Firestorm's leading Ray crest places heat on the hit accepted by the queue. Balance samples and the full gate remain separate.
 
 Written otherwise than the rows below say: water + air is a bubble and not a ring of spray (a ring read as Steam cloud without its colour); air + fire is a
 breaker that rolls and not a cone (three cones in one batch look alike). Its flare on other fires stayed.
@@ -102,10 +104,10 @@ Blocks: a cone of real particles, blast ring.
 
 | Pair | Name | The one thing |
 | --- | --- | --- |
-| air + fire | Firestorm | Wind-fed fire from the caster: a widening flame cone that burns and shoves, and fans every fire already burning in it into a flare that leaps downwind. |
+| air + fire | Firestorm | A rolling flame front carries the target along and feeds on burning material. A headwind turns the front. |
 | fire + air | Blastfire | The fire ball itself explodes outward: a fire mushroom and a blast ring that throws everything from the burst centre. |
 | air + water | Spindrift | Spindrift from the wand: a cone of driven spray that soaks the whole fan, douses its fires and rains its clouds out of the air, leaving the lane clear. |
-| water + air | Spindrift | Spray bursting outward from the IMPACT POINT in a flat ring (air then water is a cone from the caster): soaks and douses a ring, shoves everyone out of it. |
+| water + air | Bubble | A floating bubble traps a shot or carries someone off the ground. A blow bursts it and drops the captive. |
 | air + earth | Grit | A low sand cone that blinds only those who face it and sands every coating off the bodies in it. |
 | earth + air | Shrapnel | The rock EXPLODES INTO ITS OWN GRAVEL: a spherical burst of blunt fragments that pockmarks every body and pane in range with many small voxel bites; it never blinds. |
 

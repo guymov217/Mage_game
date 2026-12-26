@@ -201,8 +201,15 @@ func _sear(f: Fighter, way: Vector3, k: float, at: Vector3) -> void:
 	if part == null:
 		return
 	var skin := part.global_position - way.normalized() * 0.2
-	blow(f, part, skin, way, budget * float(cfg.blow_k) * k, "air", "blunt")
-	blow(f, part, skin, way, budget * float(cfg.burn_k) * k, "fire", "burn", float(cfg.heat) * k)
+	if spec.form == "beam" and not f is Creature:
+		# A single heated pressure front. Separate events on this same part
+		# merge in HitQueue, losing the second event's heat. The leading crest
+		# takes a double share from the same budget to scuff an intact robe.
+		var share_k := k * (2.0 if not struck.has(f.get_instance_id()) else 1.0)
+		blow(f, part, skin, way, budget * (float(cfg.blow_k) + float(cfg.burn_k)) * share_k, "air", "blunt", float(cfg.heat) * k)
+	else:
+		blow(f, part, skin, way, budget * float(cfg.blow_k) * k, "air", "blunt")
+		blow(f, part, skin, way, budget * float(cfg.burn_k) * k, "fire", "burn", float(cfg.heat) * k)
 	note("struck", f)
 	pay_off(f, way, float(cfg.recoil_mps) * sqrt(k), {"kind": "flame", "climb_s": 0.2, "burn_s": 1.0, "linger_s": 3.0, "top": 0.9}, "fire")
 	splash(at + UP * 0.6, -way.slide(UP).normalized() * 0.3 + UP, 16, 3.8, 0.12, HOT, 1.5)
