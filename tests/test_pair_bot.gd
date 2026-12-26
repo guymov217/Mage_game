@@ -44,10 +44,19 @@ func test_each_pair_has_its_one_reason() -> void:
 	var ground_plays := {"lightning+air": "wall", "telekinesis+lightning": "rune", "lightning+telekinesis": "wall",
 		"earth+levitation": "rune", "levitation+earth": "rune",
 		"air+levitation": "rune", "levitation+air": "rune",
-		"water+metal": "rune", "metal+water": "rune"}
+		"water+metal": "rune", "metal+water": "rune",
+		"telekinesis+metal": "rune", "metal+telekinesis": "raise"}
+	var eye := m.wizard(1).f.torso.global_position
+	var lane_dir := eye.direction_to(m.wizard(0).f.torso.global_position)
 	for key: String in ground_plays:
-		t.eq(options.call({"ward": true}, key), ground_plays[key], key + " protects a patch of ground against a guarded runner")
-		t.eq(options.call({"ward": true, "airborne": true}, key), "", key + " holds fire against a jumping guarded runner")
+		var runner := {"ward": true}
+		if key in ["telekinesis+metal", "metal+telekinesis"]:
+			# The default lane lies on the near/far boundary. Test both sides.
+			runner["pos"] = eye + lane_dir * 5.0
+			t.eq(options.call(runner, key), "wall", key + " blocks a close guarded runner")
+			runner["pos"] = eye + lane_dir * 9.0
+		t.eq(options.call(runner, key), ground_plays[key], key + " protects a patch of ground against a guarded runner")
+		t.eq(options.call(runner.merged({"airborne": true}), key), "", key + " holds fire against a jumping guarded runner")
 	var early := func(foe: Dictionary) -> Array:
 		return names.call(foe).filter(func(id): return not ground_plays.has(id) and id not in ["earth+fire", "water+earth", "ice+earth", "earth+air", "blades+ice", "ice+fire", "nature+ice"])
 	t.eq(options.call({"ward": true}, "nature+ice"), "wall", "Hoarfrost places a barrier across a guarded runner's path")

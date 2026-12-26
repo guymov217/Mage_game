@@ -59,7 +59,8 @@ func _form(id: String, form: String) -> void:
 		"scatter", "insulator", "shiver", "sting", "sling", "arc_gap", "fernmark",
 		"sky_lantern", "lantern", "floating_screen", "water_globe", "raft", "deadweight",
 		"tumble", "clean_air", "frost_weld", "ice_step", "ceiling_press", "catcher",
-		"pendulum", "spinning_top", "iron_slip", "drip_trail", "dent", "ore", "weld"] else 2.6
+		"pendulum", "spinning_top", "iron_slip", "drip_trail", "dent", "ore", "weld",
+		"cold_short", "shackle", "iron_leash", "hammer_throw", "iron_edge", "disc_saw"] else 2.6
 	await lane(m, close_gap if form in ["burst", "nova"] else 5.0)
 	var f := m.wizard(1).f
 	var me := m.wizard(0).f
@@ -100,6 +101,8 @@ func _form(id: String, form: String) -> void:
 			f.teleport(spot + Vector3(1.0, 0, 0), true)       # (he comes near the heap)
 		if form == "wall":
 			await Kit.steps(self, HZ / 2)
+			if id == "cold_short":
+				t.check(not told.has("stab"), "no puncture while the rival is clear of the ice")
 			f.teleport(spot + Vector3(0.25, 0, 0), true)
 		var fast := 0.0
 		var most := 0

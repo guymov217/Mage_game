@@ -243,9 +243,13 @@ func _session(id: String, single := -1) -> void:
 	m.inputs[0].frame_clock = true
 	m.inputs[1].frame_clock = true
 	var observed := {}
+	# Opt in for the iron examples only. Standard comparison takes stay unarmoured.
+	var iron_demo := OS.get_environment("PAIR_SCENE") == "iron" and std
+	if iron_demo and id in ["ice+metal", "metal+blades"]:
+		m.wizard(1).f.set_armor_pieces(["lorica", "manica"])
 	if setup:
 		_stands = true
-	if setup or single >= 0:
+	if setup or single >= 0 or iron_demo:
 		pairs_of(m).said.connect(func(c: Node, what: String) -> void:
 			if c.spec.subject + "+" + c.spec.payload == id:
 				observed[what] = true)
@@ -283,6 +287,8 @@ func _session(id: String, single := -1) -> void:
 			m.court.caster.cam.current = true
 		m.casters[0].pool.mana = Tuning.f("mana.max")
 		var foe := m.wizard(1).f
+		if iron_demo:
+			observed.clear()
 		if std and _shot > 0:
 			get_viewport().disable_3d = not film_endings
 			await Kit.steps(self, REST)              # (a man held a moment ago cannot be held again: defense.cc_immunity_s)
@@ -412,6 +418,8 @@ func _session(id: String, single := -1) -> void:
 			if close.current:
 				_close_up(star, false)
 			await get_tree().physics_frame
+		if iron_demo:
+			print("FILM impact ", id, " ", row[1], " ", observed.keys())
 		if answer:
 			check(replied and not _drawing, "the rival had time to answer the twist")
 		if setup:

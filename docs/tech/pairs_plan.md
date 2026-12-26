@@ -42,6 +42,7 @@ Counted from the data on 25 December. The older 24 also need their other forms: 
 | H | 7 | about 5 minutes per pair from integration through filming, excluding parallel preparation | Includes investigating first-release errors, replaying three conditional outcomes and checking creature state. The combined gate remains open. |
 | K | 6 | roughly 5 minutes per pair during integration and verification | Six lightning orders, separate preproduction in parallel. Full combined gate pending. |
 | L | 7 | about two minutes per pair through initial checks and filming | Excludes parallel preparation and pending full roster sweeps. |
+| P | 6 | about two minutes per pair to focused checks | Ice, hands and cutting edges around iron. Three paid misses left to diagnose. |
 | O | 7 | about two minutes per pair to focused checks | Two blade spins and five iron reactions. Five input misses need follow-up. |
 | N | 6 | about two minutes per pair to focused checks | Includes geometry and motion debugging. Initial Nova error logged for a separate branch. |
 | M | 6 | about two minutes per pair to the first complete scoped rerun | Excludes parallel preparation, the end of filming and full roster sweeps. |
@@ -319,6 +320,21 @@ The final scoped suites passed 53 checks including the bot tests. The harness lo
 | Fire + Metal | Heat links an intact plate to exposed metal or folds the gauntlet against the chest. | Quench the joint or dash to tear the tile away. |
 
 101 of the 756 orders now have all eight forms in the registry. 655 are incomplete, including Fire + Nature. Focused runs cover 72 distinct tests (nine repeated Pendulum tests counted once), 56 wizard form rows, 42 moving-creature rows plus separate Bolt and Imbue checks. All 21 first Bolts and 21 wall mask comparisons at 12 m passed. Maximum overlap 0.529 for the two water/metal orders. The first automated eight-form drawing sample was 163/168. Four hooks became Runes and one Fire + Metal Nova became Fire + Air Burst. Do not call this complete recognition coverage. Live balance, network parity, player evaluation and the full combined gate remain open.
+
+### P. How the metal is attached (`game/pairs-wave3p-2026-12-26`)
+
+| First, then second | What to watch | How to answer |
+| --- | --- | --- |
+| Ice + Metal | A forked needle chills a specific tile or iron pin. A second blunt impact there sheds magnetic splinters. | Heat thaws. Lightning sends the splinters straight instead of following iron. |
+| Metal + Ice | A heavy horseshoe freezes onto a limb. A boot cannot sprint or jump. Arm hits weigh down the swing. | Heat releases the cuff. Dodge still works. Deflect the flying iron before it freezes. |
+| Telekinesis + Metal | A floating clasp leads the body by a plate, or the casting arm alone on a robe. Moving the aim steers it. | Break sight, shed the plate or interrupt the magnetic grip with lightning. |
+| Metal + Telekinesis | A lodged handle becomes the pivot for one hammer throw. Late aim sets the release direction. | Break the hand with Arcane, knock the handle free with lightning or put cover in the way. |
+| Blades + Metal | A conductive edge leaves iron in a cut. Nearby metal pulls on that point even through cloth. | A magnetic curtain can steal the blade in flight. Earth can deflect it. |
+| Metal + Blades | A toothed disc lodges on plate, weighs down the limb, saws a narrow opening and splits into flying halves. | Lightning throws off the disc. Earth dulls the teeth but leaves the weight. |
+
+107 full orders out of 756 are registered, with 649 incomplete including Fire + Nature. Its five forms are Bolt, Wall, Nova, Rune and Raise. The 28 same-school doubles do not count toward this total. PFrostB26, PHand26 and PTeeth26 passed 64 distinct tests. There were 48 wizard form cases, 36 moving-creature form cases plus separate Bolt and Imbue coverage, 18 first Bolts in the wide book and 15 distinct pairs of uncoloured wall masks at 12 m. Maximum overlap 0.688 for Iron Edge and Cold Short. The film probe accepts PAIR_SCENE=iron to give its target an actual breastplate and arm guards for Ice + Metal and Metal + Blades.
+
+The separate 144-attempt input probe launched 141 requested casts. Telekinesis + Metal Nova at seed 36 became Telekinesis + Levitation Burst. Both orders of Telekinesis and Metal Imbue at seed 24 became Rune. All three spent mana. No retries or forced recognition. The full combined gate and human balance review are still outstanding.
 
 ### Planned roster
 

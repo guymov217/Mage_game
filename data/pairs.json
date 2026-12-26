@@ -2973,5 +2973,327 @@
         "why": "Wash a rush with melting steel."
       }
     ]
+  },
+  "ice+metal": {
+    "script": "res://scripts/duel/pairs/cold_short.gd",
+    "tuning": "lab.cold_short",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "no_ward",
+          "close",
+          "runs"
+        ],
+        "why": "Frost a runner's greaves before the hammer blow."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "no_ward",
+          "near",
+          "he_draws"
+        ],
+        "arm": true,
+        "why": "Chill an exposed casting arm until the iron cracks."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "no_ward",
+          "still",
+          "far"
+        ],
+        "why": "Turn an exposed plate brittle for a blunt follow-up."
+      }
+    ]
+  },
+  "metal+ice": {
+    "script": "res://scripts/duel/pairs/shackle.gd",
+    "tuning": "lab.shackle",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "no_ward",
+          "runs",
+          "close"
+        ],
+        "why": "Catch a charging runner by the ankle."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "no_ward",
+          "still",
+          "far"
+        ],
+        "why": "Lock the exposed wrist behind a frozen weight.",
+        "arm": true
+      },
+      {
+        "form": "wall",
+        "when": [
+          "no_ward",
+          "runs",
+          "near"
+        ],
+        "why": "Let the runner step into the hanging cuffs."
+      }
+    ]
+  },
+  "telekinesis+metal": {
+    "script": "res://scripts/duel/pairs/iron_leash.gd",
+    "tuning": "lab.iron_leash",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "tug the writing arm off line"
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "runs",
+          "no_ward"
+        ],
+        "why": "catch a rushing group with three separate hands"
+      },
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "spread the flying clasps over the front rank"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "far",
+          "still",
+          "no_ward"
+        ],
+        "why": "sweep a planted breastplate away from cover"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs"
+        ],
+        "why": "drag a runner down the row"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "on_floor",
+          "runs"
+        ],
+        "why": "turn moving boots toward another mark"
+      },
+      {
+        "form": "raise",
+        "when": [
+          "on_floor",
+          "still"
+        ],
+        "why": "pull them towards one fixed anchor"
+      }
+    ]
+  },
+  "metal+telekinesis": {
+    "script": "res://scripts/duel/pairs/hammer_throw.gd",
+    "tuning": "lab.hammer_throw",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "runs",
+          "no_ward"
+        ],
+        "why": "fan the rush back outwards"
+      },
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "toss several close targets"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs"
+        ],
+        "why": "bounce a charging enemy back down the lane"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "still",
+          "no_ward"
+        ],
+        "why": "aim the throw while the slug sticks"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "far",
+          "runs",
+          "no_ward"
+        ],
+        "why": "sweep a moving target and continue pounding"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "on_floor",
+          "cornered"
+        ],
+        "why": "send a footstep against the nearest wall"
+      },
+      {
+        "form": "raise",
+        "when": [
+          "on_floor",
+          "runs"
+        ],
+        "why": "spring a fist under a runner"
+      }
+    ]
+  },
+  "blades+metal": {
+    "script": "res://scripts/duel/pairs/iron_edge.gd",
+    "tuning": "lab.iron_edge",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "he_draws",
+          "no_ward"
+        ],
+        "arm": true,
+        "why": "Leave iron in a lifted sleeve."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor"
+        ],
+        "why": "Pull a charging breastplate into the teeth."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "still",
+          "no_ward",
+          "cornered"
+        ],
+        "why": "Sweep grit across a foe penned against a gate."
+      }
+    ]
+  },
+  "metal+blades": {
+    "script": "res://scripts/duel/pairs/disc_saw.gd",
+    "tuning": "lab.disc_saw",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Saw a gap in the plate while the wearer is planted."
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Cut into a runner’s greaves."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "runs",
+          "on_floor",
+          "near"
+        ],
+        "why": "Leave a buried blade across the next step."
+      }
+    ]
   }
 }

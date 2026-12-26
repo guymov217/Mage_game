@@ -1,6 +1,12 @@
 extends "res://tests/pair_kit.gd"
 ## A real offline duel, without the School Lab, whose books hold the unique pairs.
-const BOOK := {"weld": ["M", "horseshoe"],
+const BOOK := {"disc_saw": ["horseshoe", "barb"],
+	"iron_edge": ["barb", "horseshoe"],
+	"hammer_throw": ["horseshoe", "C"],
+	"iron_leash": ["C", "horseshoe"],
+	"shackle": ["horseshoe", "triangle"],
+	"cold_short": ["triangle", "horseshoe"],
+	"weld": ["M", "horseshoe"],
 	"ore": ["horseshoe", "square"],
 	"dent": ["square", "horseshoe"],
 	"drip_trail": ["horseshoe", "wave"],

@@ -44,7 +44,7 @@ static func targets(c: Node, ignore: Fighter = null) -> Array:
 		if is_instance_valid(b) and not b.broken and b.kind in METAL and b.is_inside_tree() and b.get_world_3d() == c.get_world_3d():
 			list.append({"at":Growth.box_of(b).get_center(), "prop":b})
 	for p: SolidPieces.Piece in c.court.solid.live():
-		if p.caster != c.source and (p.school == "metal" or p.mat.begins_with("metal")):
+		if p.caster != c.source and (p.school == "metal" or p.has_meta(&"iron_edge") or p.mat.begins_with("metal")):
 			list.append({"at":p.pos, "piece":p})
 	for other in c.home._alive():
 		if not other.retired and other.has_method(&"iron_sites"):

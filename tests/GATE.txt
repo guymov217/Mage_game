@@ -564,3 +564,10 @@ test_pairs_dent
 test_pairs_ore
 test_weld
 test_pairs_wave3o
+test_pairs_cold_short
+test_pairs_shackle
+test_pairs_iron_leash
+test_pairs_hammer_throw
+test_iron_edge
+test_disc_saw
+test_pairs_wave3p

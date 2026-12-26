@@ -190,7 +190,7 @@ func _jet(f: Fighter, p: VoxelPart, at: Vector3, d: Vector3, k: float) -> void:
 func iron_sites(list: Array, ignore: Fighter) -> void:
 	for t: Dictionary in tugs:
 		if t.live and t.f != ignore:
-			list.append({"at":t.goal})
+			list.append({"at":t.goal, "magnet":true, "caster":source})
 
 
 func _pull(t: Dictionary, dt: float) -> void:
@@ -219,7 +219,7 @@ func _pull(t: Dictionary, dt: float) -> void:
 			if is_instance_valid(fore) and not fore.severed:
 				fore.apply_central_impulse(d.normalized() * sin((age - t.born) * 96.0) * fore.mass * dt * 11.4)
 	for shot: SolidPieces.Piece in court.solid.live():
-		if not shot.in_flight() or shot.school != "metal" or shot.caster == source or shot.pos.distance_to(t.goal) > 0.63:
+		if not shot.in_flight() or (shot.school != "metal" and not shot.has_meta(&"iron_edge")) or shot.caster == source or shot.pos.distance_to(t.goal) > 0.63:
 			continue
 		if not sees(shot.pos, t.goal):
 			continue
