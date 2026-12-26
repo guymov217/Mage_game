@@ -3,7 +3,7 @@ extends Node3D
 ## No weapon, grip joint or ray target. The wrist owns the book's position.
 const HALF := 0.395
 const RISE := 0.255
-const FOLD := 0.22
+const FOLD := 0.105
 const TURN_S := 0.38
 const LEATHER := Color("542635")
 const EDGE := Color("271824")
@@ -12,6 +12,18 @@ const PAPER := Color("ffdfa0")
 const PEN := Color("452535")
 const RED := Color("b53637")
 
+const FONT := preload("res://art/fonts/AlegreyaSans-Bold.ttf")
+const GUIDE := {"bolt":"Flick, let go", "beam":"Flick & hold", "wall":"Sweep across",
+	"burst":"Release", "nova":"Circle", "rune":"Flick down", "raise":"Flick up", "imbue":"Hook back"}
+
+var _handles: Array[MultiMeshInstance3D] = []
+var _reading := false
+var _lift := 0.0
+var _ink_time := 0.0
+var _routes := [PackedVector2Array(), PackedVector2Array()]
+var _nibs: Array[MultiMeshInstance3D] = []
+var _headings: Array[Label3D] = []
+var _captions: Array[Label3D] = []
 var _wizard: Wizard
 var _shown := false
 var _left: MultiMeshInstance3D
@@ -29,16 +41,40 @@ func _init() -> void:
 	_box.size = Vector3.ONE
 	_left = _board(-1.0)
 	_right = _board(1.0)
+	for ink in [_left, _right]:
+		var leaf := (ink as Node).get_parent() as Node3D
+		var cx := (-1.0 if ink == _left else 1.0) * HALF * 0.5
+		# The fingers clasp a bound corner tab outside the writing.
+		var tab := _mesh(leaf, "LeatherLoop")
+		var links := []
+		var end := signf(cx)
+		for h in [-0.148, -0.218]:
+			_block(links, end * 0.422, h, -0.029, 0.109, 0.022, 0.04, LEATHER)
+			_block(links, end * 0.394, h, -0.006, 0.023, 0.028, 0.008, GOLD, 0.55)
+		_block(links, end * 0.461, -0.183, -0.029, 0.032, 0.094, 0.052, EDGE)
+		_block(links, end * 0.461, -0.183, 0.0, 0.035, 0.057, 0.011, LEATHER)
+		_fill(tab, links)
+		_handles.append(tab)
+		_headings.append(_line(leaf, Vector3(cx, 0.155, 0.011)))
+		_captions.append(_line(leaf, Vector3(cx, -0.146, 0.011)))
+		var nib := _mesh(leaf, "Quill")
+		var tip := []
+		_block(tip, 0, 0, 0, 0.044, 0.044, 0.005, PEN, 0.2)
+		_block(tip, 0, 0, 0.005, 0.031, 0.031, 0.005, Color("fffde4"), 1.7)
+		_fill(nib, tip)
+		nib.rotation.z = PI * 0.25
+		nib.visible = false
+		_nibs.append(nib)
 	var spine := _mesh(self, "Spine")
 	var cells := []
 	_block(cells, 0, 0, -0.041, 0.065, 0.518, 0.067, EDGE)
 	for y: float in [-0.23, -0.15, 0.15, 0.23]:
 		_block(cells, 0, y, -0.041, 0.07, 0.022, 0.074, GOLD, 0.55)
 	# A woven bookmark and split tail just below the gutter.
-	_block(cells, -0.019, -0.203, 0.012, 0.032, 0.292, 0.006, RED, 0.58)
+	_block(cells, -0.019, -0.203, 0.012, 0.032, 0.213, 0.006, RED, 0.58)
 	for x: float in [-0.030, -0.008]:
-		_block(cells, x, -0.356, 0.012, 0.010, 0.017, 0.006, RED, 0.58)
-	_block(cells, -0.019, -0.32, 0.017, 0.033, 0.009, 0.005, GOLD, 0.85)
+		_block(cells, x, -0.316, 0.012, 0.010, 0.017, 0.006, RED, 0.58)
+	_block(cells, -0.019, -0.281, 0.017, 0.033, 0.009, 0.005, GOLD, 0.85)
 	_fill(spine, cells)
 	_turn = _mesh(self, "TurningLeaf")
 	cells = []
@@ -56,6 +92,9 @@ func bind(w: Wizard) -> void:
 
 
 func set_open(value: bool) -> void:
+	if not _shown and value:
+		_lift = 0.0
+		_ink_time = 0
 	_shown = value
 	set_process(value)
 	if not value:
@@ -71,13 +110,64 @@ func turn_page() -> void:
 		_turn.visible = true
 
 
-func set_recipe(a: PackedVector2Array, b: PackedVector2Array, ink_a: Color, ink_b: Color) -> void:
-	_inscribe(_left, -1.0, a, ink_a)
-	_inscribe(_right, 1.0, b, ink_b)
+func set_reading(value: bool) -> void:
+	_reading = value
+
+
+func _line(leaf: Node3D, at: Vector3) -> Label3D:
+	var label := Label3D.new()
+	label.position = at
+	label.font = FONT
+	label.font_size = 64
+	label.outline_size = 0
+	label.modulate = Color("301726")
+	label.shaded = false
+	label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	label.double_sided = false
+	leaf.add_child(label)
+	return label
+
+
+func _write(label: Label3D, phrase: String, height: float) -> void:
+	var clean := phrase.replace("\n", " ").strip_edges()
+	if clean.length() > 17:
+		clean = clean.left(16).strip_edges() + "…"
+	var span := FONT.get_string_size(clean, HORIZONTAL_ALIGNMENT_LEFT, -1, label.font_size).x
+	label.pixel_size = minf(height / label.font_size, 0.305 / maxf(1.0, span))
+	label.text = clean
+
+
+func set_recipe(a: PackedVector2Array, b: PackedVector2Array, ink_a: Color, ink_b: Color, form: String, title: String) -> void:
+	_ink_time = -TURN_S if _shown else 0.0
+	_routes[0] = _inscribe(_left, -1.0, a, ink_a)
+	_routes[1] = _inscribe(_right, 1.0, b, ink_b)
+	var finish := "Ray" if form == "beam" else form.capitalize()
+	var name_on_left := title.trim_suffix(" " + finish) if finish != "" else title
+	_write(_headings[0], "No spells" if a.is_empty() else name_on_left, 0.068)
+	_write(_headings[1], finish, 0.076)
+	_write(_captions[0], "Pause" if not b.is_empty() else "", 0.059)
+	_write(_captions[1], GUIDE.get(form, ""), 0.06)
+
+
+func _guide(dt: float) -> void:
+	_ink_time += dt
+	var gap := 1.0 if (_routes[1] as PackedVector2Array).is_empty() else 2.0
+	for side in 2:
+		var route: PackedVector2Array = _routes[side]
+		var progress := (fmod(_ink_time, gap + 0.33) - 0.98 * side) / 0.78
+		var nib := _nibs[side]
+		nib.visible = route.size() >= 2 and progress >= 0.0 and progress < 1.0
+		if nib.visible:
+			var k := progress * (route.size() - 1)
+			var i := mini(floori(k), route.size() - 2)
+			var p := route[i].lerp(route[i+1], k-i)
+			nib.position = Vector3(p.x, p.y, 0.023)
 
 
 func _process(dt: float) -> void:
+	_lift = move_toward(_lift, 1.0 if _reading else 0.0, dt * 5.6)
 	_follow()
+	_guide(dt)
 	if _time >= 0.0:
 		_time += dt
 		var u := smoothstep(0.0, TURN_S, _time)
@@ -103,11 +193,21 @@ func _follow() -> void:
 	var wrist := fore.get_global_transform_interpolated() * f.hand_point
 	var forward := Vector3(sin(_wizard.face_yaw), 0, cos(_wizard.face_yaw))
 	var out := forward.cross(Vector3.UP) * (-1.0 if side == "L" else 1.0)
-	var n := (Vector3.UP * 0.62 - forward * 0.79 - out * 0.23).normalized()
+	# Rest the inner bottom corner on the actual off-hand. The spread
+	# leans up to face the reader without a separate screen projection.
+	var cam := get_viewport().get_camera_3d()
+	var n := (Vector3.UP * 0.32 - forward * 0.95 - out * 0.15).normalized()
+	var rise := smoothstep(0.0, 1.0, _lift)
+	var zoom := lerpf(1.44, 1.91, rise)
+	if is_instance_valid(cam):
+		n = (cam.global_basis.z + Vector3.UP * lerpf(0.24, 0.10, rise) - out * 0.09).normalized()
 	var x := Vector3.UP.cross(n).normalized()
 	var frame := Basis(x, n.cross(x), n)
-	var middle := wrist + out * 0.347 + frame.y * 0.244 + n * 0.066
-	global_transform = Transform3D(frame, middle)
+	var edge := -1.0 if side == "L" else 1.0
+	_handles[0].visible = side == "R"
+	_handles[1].visible = side == "L"
+	var middle := wrist + (frame.x * edge * 0.448 + frame.y * 0.202 + n * 0.019) * zoom
+	global_transform = Transform3D(frame.scaled(Vector3.ONE * zoom), middle)
 	visible = true
 
 
@@ -134,32 +234,44 @@ func _board(side: float) -> MultiMeshInstance3D:
 		_block(cells, side * 0.366, end * 0.226, 0.009, 0.032, 0.032, 0.012, Color("fff2b0"), 1.15)
 		_block(cells, cx, end * 0.205, 0.005, 0.286, 0.005, 0.004, Color("a66442"), 0.59)
 		_block(cells, cx, end * 0.205, 0.009, 0.023, 0.023, 0.004, RED, 0.66)
-		for i in 3:
-			var w := 0.051 + 0.009 * (i % 2)
-			_block(cells, cx + (i - 1) * 0.078, end * 0.174, 0.005, w, 0.007, 0.004, PEN, 0.62)
+		for dx in [-1.0, 1.0]:
+			for j in 3:
+				var px: float = cx + dx * (0.146 - j * 0.011)
+				_block(cells, px, end * (0.202 - j * 0.008), 0.010, 0.013, 0.010, 0.006, LEATHER, 0.4)
+			_block(cells, cx + dx * 0.149, end * 0.183, 0.010, 0.007, 0.041, 0.004, Color("b07539"), 0.53)
+
 	_fill(board, cells)
 	return _mesh(board, "Ink")
 
 
-func _inscribe(dst: MultiMeshInstance3D, side: float, path: PackedVector2Array, ink: Color) -> void:
+func _inscribe(dst: MultiMeshInstance3D, side: float, path: PackedVector2Array, ink: Color) -> PackedVector2Array:
+	var route := PackedVector2Array()
 	var cells := []
 	var pixels := {}
 	var prev := Vector2.ZERO
+	var cx := side * HALF * 0.5
+	var bounds := Rect2()
+	if not path.is_empty():
+		bounds.position = path[0]
+	for point in path:
+		bounds = bounds.expand(point)
+	var scale_by := minf(0.257 / maxf(0.001, bounds.size.x), 0.18 / maxf(0.001, bounds.size.y))
 	for i in path.size():
-		var p := path[i].clamp(Vector2.ZERO, Vector2.ONE) * 24.0
+		var p := (path[i] - bounds.get_center()) * scale_by * 100.0
+		route.append(Vector2(cx + p.x * 0.01, -p.y * 0.01))
 		if i == 0:
 			prev = p
 		var steps := maxi(1, ceili(prev.distance_to(p) * 2.0))
 		for k in steps:
 			pixels[Vector2i(prev.lerp(p, (k + 1.0) / steps).round())] = true
 		prev = p
-	var cx := side * HALF * 0.5
 	for pixel: Vector2i in pixels:
-		var x := cx + (pixel.x - 12) * 0.0104
-		var y := (12 - pixel.y) * 0.0104
-		_block(cells, x, y, 0.008, 0.039, 0.039, 0.007, PEN, 0.48)
-		_block(cells, x, y, 0.014, 0.022, 0.022, 0.006, ink, 1.18)
+		var x := cx + pixel.x * 0.01
+		var y := -pixel.y * 0.01
+		_block(cells, x, y, 0.008, 0.032, 0.032, 0.007, PEN, 0.24)
+		_block(cells, x, y, 0.014, 0.018, 0.018, 0.006, ink.darkened(0.20), 0.86)
 	_fill(dst, cells)
+	return route
 
 
 func _mesh(parent: Node, label: String) -> MultiMeshInstance3D:
