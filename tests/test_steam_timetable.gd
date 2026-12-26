@@ -1,6 +1,7 @@
 extends Node
 ## The moving demonstration is scenery. Walk the path against the actual
 ## hub, and capture rendered poses at the shared MultiMesh write boundary.
+const CampusCheck := preload("res://tests/academy_lesson_kit.gd")
 const Life := preload("res://scripts/ordan/hub/academy_life.gd")
 const Timetable := preload("res://scripts/ordan/hub/steam_timetable.gd")
 const Lesson := preload("res://scripts/ordan/hub/lesson_panel.gd")
@@ -103,7 +104,10 @@ func test_art_progress_motion_and_budget() -> void:
 	t.check(peak<=Timetable.CAPACITY and intact,"no clipped instances across both full visits")
 	t.check(contained,"keys, puffs and timetable fit their culling box")
 	t.eq(life.get_child_count(),nodes,"no scene churn")
-	t.check(life.find_children("*","CollisionObject3D",true,false).is_empty(),"no sight blockers or targets")
+	# Story changes defer capsule visibility until the next physics step.
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	CampusCheck.pupils_only(t, life)
 	life.queue_free()
 	await get_tree().process_frame
 

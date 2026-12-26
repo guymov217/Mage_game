@@ -1,5 +1,6 @@
 extends Node
 ## Read each local box before the same MultiMesh write as the visual hub.
+const CampusCheck := preload("res://tests/academy_lesson_kit.gd")
 const Life := preload("res://scripts/ordan/hub/academy_life.gd")
 const Bell := preload("res://scripts/ordan/hub/clapper_class.gd")
 const Course := preload("res://scripts/ordan/hub/academy_course.gd")
@@ -75,7 +76,7 @@ func test_east_class_requires_lecture_completion_and_yields_to_conversation() ->
 	probe.transform.origin = at+Vector3(0,-0.42,3.0)
 	probe.motion = Vector3.FORWARD*3.0
 	t.check(space.cast_motion(probe)[0]>0.999,"open approach from the south")
-	t.check(life.find_children("*","CollisionObject3D",true,false).is_empty(),"no new physical targets")
+	CampusCheck.pupils_only(t, life)
 	hub.study_spots[i].action.call()
 	t.check(session.overlay!=null and life._assignment==i and not life._bell_pair(i),"the normal lesson takes priority")
 	if session.overlay!=null:

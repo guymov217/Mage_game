@@ -57,9 +57,9 @@ static func wire(a: Creature, difficulty := "trials") -> CreatureBrain:
 	a.moves.landed.connect(func(id: String, f: Fighter, part: VoxelPart, J: float): (a.brain as CreatureBrain).call("on_landed", id, f, part, J))
 	var d = Kit.director_of(a)
 	if d != null and d.yard != null and d.yard.hits != null:
-		d.yard.hits.landed.connect(func(ev: HitEvent, f: Fighter, _p: VoxelPart, _r: Dictionary):
-			if f == a and a.brain != null:
-				(a.brain as CreatureBrain).call("on_blow", ev))
+		# The yard outlives each brood. Bind to the brain so the signal
+		# disconnects with it, without capturing a freed Creature node.
+		d.yard.hits.landed.connect(Callable(b, &"_body_hit"))
 	return b
 
 
@@ -181,6 +181,11 @@ func hit(_a: Creature, school: String, _form: String, _power: float, _at: Vector
 
 
 ## A blow on it through the game's path (HitQueue.landed): latch_break_Ns or more tears it off the arm.
+func _body_hit(ev: HitEvent, f: Fighter, _p: VoxelPart, _r: Dictionary) -> void:
+	if is_instance_valid(c) and c == f and c.brain == self:
+		on_blow(ev)
+
+
 func on_blow(ev: HitEvent) -> void:
 	if bool(c.memory.attached) and ev.momentum() >= Kit.f(c, "knock.latch_break_Ns", 4.0) - 0.001:
 		_let_go("torn")

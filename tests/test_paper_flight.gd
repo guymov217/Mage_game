@@ -1,5 +1,6 @@
 extends Node
 ## Check the same schedule, gestures and Air seal that the player sees.
+const CampusCheck := preload("res://tests/academy_lesson_kit.gd")
 const Life := preload("res://scripts/ordan/hub/academy_life.gd")
 const Flight := preload("res://scripts/ordan/hub/paper_flight.gd")
 const Group := preload("res://scripts/ordan/hub/study_group.gd")
@@ -76,7 +77,7 @@ func test_air_burst_teaches_both_groups_and_the_route_stays_clear() -> void:
 		probe.transform.origin = at - probe.motion - Vector3.UP * 0.45
 		t.check(space.cast_motion(probe)[0] > 0.999, "walk to the students at %s" % at)
 		old_flights[station] = life.frame_at(station, 12.1)
-	t.check(life.find_children("*", "CollisionObject3D", true, false).is_empty(), "no actors or targets to hit")
+	CampusCheck.pupils_only(t, life)
 	hub.study_spots[Flight.GATE].action.call()
 	var g := session.overlay as Group
 	if t.check(g != null, "open the existing conversation"):

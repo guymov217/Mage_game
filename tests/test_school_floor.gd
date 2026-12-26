@@ -2,14 +2,18 @@ extends "res://tests/duel_a_kit.gd"
 const Kit := preload("res://tests/duel_c_kit.gd")
 const Picker := preload("res://scripts/duel/school_picker.gd")
 const Rising := preload("res://scripts/spells/duel_raise.gd")
-const MORE := ["burst","beam","wall","nova","imbue"]
-## The built pairs and what they open beyond Bolt, Rune and Raise (docs/tech/unique_pairs.md). A new pair adds its row here.
-const OWN_FORMS := {"nature+fire":MORE,"life+telekinesis":MORE,"telekinesis+life":MORE,"light+ice":MORE,
-	"ice+light":MORE,"metal+fire":MORE,"sound+ice":MORE,"fire+nature":["wall","nova"]}
-## The pairs of two ordinary schools: not a room of the School Lab's picker by themselves, but their forms open there too.
-const PLAIN_FORMS := ["fire+water","water+fire","fire+earth","earth+fire","water+earth","earth+water",
-	"water+ice","ice+water","ice+earth","earth+ice","air+ice","ice+air",
-	"air+fire","fire+air","air+water","water+air","air+earth","earth+air"]
+const PairBook := preload("res://tests/pair_duel_kit.gd")
+# This independent roster drives the paid pair suites. Do not ask the picker
+# or its forms_of() helper which rows or forms the test should expect.
+const ORDINARY := ["fire", "water", "earth", "air", "ice", "telekinesis", "blades"]
+const DUEL := ["burst", "bolt", "beam", "wall", "rune", "nova"]
+const LAB := ["bolt", "rune", "raise"]
+const FULL := ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"]
+const EXTRA := ["burst", "beam", "wall", "nova", "imbue"]
+# Keep the original advanced coverage even if a row disappears from both
+# the executable registry and the paid suites. Fire first has five forms.
+const ORIGINAL := ["nature+fire", "life+telekinesis", "telekinesis+life", "light+ice",
+	"ice+light", "metal+fire", "sound+ice", "fire+nature"]
 
 
 func _exercise(a: String, b: String, form: String) -> void:
@@ -61,30 +65,74 @@ func test_real_gestures_create_an_armed_trap_and_a_live_raise() -> void:
 
 
 func test_all_ordered_advanced_loadouts_have_a_real_rune_definition() -> void:
+	var symbols := GlyphShapes.all_symbols()
+	var rune_data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/runes.json"))
+	var school_rows: Dictionary = rune_data.runes
+	var schools := {}
+	t.eq(symbols.size(), 28, "every glyph in the design is exercised")
+	t.eq(Tuning.arr("duel.forms"), DUEL, "ordinary duel gate and order")
+	for symbol: String in symbols:
+		var school := GlyphBank.school_of(symbol)
+		t.check(not school.is_empty() and not schools.has(school), symbol + " identifies one school")
+		schools[school] = true
+		t.eq(GlyphBank.school_entry(symbol).get("mvp", false), school in ORDINARY, school + " school tier")
+		var row := RuneTrap.row_of(school)
+		if not t.check(school_rows.has(school) and not row.is_empty(), school + " has a physical rune"):
+			continue
+		t.eq(row, school_rows[school], school + " resolves its own rune")
+		t.check(row.get("impl", false) and row.get("can_sever", true) == false, school + " is an implemented non-severing trap")
+		var knock: Dictionary = row.get("knock", {})
+		t.check(rune_data.dirs.has(knock.get("dir", "")) and float(knock.get("k", 0.0)) > 0.0, school + " has a defined impulse")
+		for size in 3:
+			var radius := RuneTrap.radius_of(school, size)
+			t.check(is_finite(radius) and radius > 0.0, "%s trigger radius at size %d" % [school, size])
+	t.eq(schools.size(), school_rows.size(), "every rune has a drawable glyph")
+
+	var registry: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/pairs.json"))
+	var built := {}
+	for recipe: Array in PairBook.BOOK.values():
+		if not t.check(recipe.size() == 2, "one ordered glyph pair per paid recipe"):
+			continue
+		var key := GlyphBank.school_of(recipe[0]) + "+" + GlyphBank.school_of(recipe[1])
+		t.check(not built.has(key), key + " occurs once in the paid suites")
+		built[key] = true
+		var entry: Dictionary = registry.get(key, {})
+		var forms: Array = ["bolt", "wall", "nova", "rune", "raise"] if key == "fire+nature" else FULL
+		t.eq(entry.get("forms", []), forms, key + " implements the designed forms in order")
+	for key: String in registry:
+		# The single-symbol nature+ tether has its own lasso gate.
+		if key != "_about" and key != "nature+":
+			t.check(built.has(key), key + " is exercised by a paid pair suite")
+	for key: String in ORIGINAL:
+		t.check(built.has(key), key + " original advanced spell is retained")
+
 	var picker := Picker.new()
-	var total := 0
+	var advanced := 0
+	var ordinary := 0
 	var own := 0
-	var plain := 0
-	for a: String in GlyphShapes.all_symbols():
-		for b: String in GlyphShapes.all_symbols():
-			picker._choices=[a,b]
-			if not picker._forms().has("raise"):
-				continue
-			var id := "%s+%s" % [GlyphBank.school_entry(a).id, GlyphBank.school_entry(b).id]
-			if id in PLAIN_FORMS:
-				plain += 1
-				for form: String in Tuning.arr("duel.forms") + ["raise","imbue"]:
-					t.check(picker._forms().has(form),"%s opens %s" % [id,form])
-				continue
-			total += 1
-			t.check(not RuneTrap.row_of(GlyphBank.school_of(a)).is_empty() and not RuneTrap.row_of(GlyphBank.school_of(b)).is_empty(),"both drawing orders have physical triggers")
-			# The pairs with a mechanic of their own open the endings they were designed for; every other pair keeps three.
-			var want: Array = ["bolt","rune","raise"]
-			if OWN_FORMS.has(id):
+	for a: String in symbols:
+		for b: String in symbols:
+			var first := GlyphBank.school_of(a)
+			var second := GlyphBank.school_of(b)
+			var id := first + "+" + second
+			var want: Array
+			if first in ORDINARY and second in ORDINARY:
+				# Every distinct ordered ordinary pair owns all eight forms.
+				# Repeated glyphs retain only the six ordinary duel forms.
+				want = DUEL if first == second else DUEL + ["raise", "imbue"]
+				t.eq(built.has(id), first != second, id + " ordinary ownership")
+				if first != second:
+					ordinary += 1
+			else:
+				advanced += 1
+				want = LAB
+				if built.has(id):
+					want = LAB + (["wall", "nova"] if id == "fire+nature" else EXTRA)
+			if built.has(id):
 				own += 1
-				want.append_array(OWN_FORMS[id])
-			t.eq(picker._forms(),want,"%s: exactly its own forms" % id)
-	t.eq(total,735,"all ordered pairs containing an advanced glyph")
-	t.eq(plain,PLAIN_FORMS.size(),"every pair of ordinary schools with its own spell was seen")
-	t.eq(own,OWN_FORMS.size(),"every pair with its own mechanic was seen")
+			picker._choices = [a, b]
+			t.eq(picker._forms(), want, "%s: exactly its own forms" % id)
+	t.eq(advanced, 735, "all ordered pairs containing an advanced glyph")
+	t.eq(ordinary, ORDINARY.size() * (ORDINARY.size() - 1), "every distinct ordinary order")
+	t.eq(own, PairBook.BOOK.size(), "every paid pair was checked through the picker")
 	picker.free()

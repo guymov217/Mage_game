@@ -65,9 +65,10 @@ func _run_pair(d: CreatureDirector, ui: View, limb: String) -> void:
 	await _steps(42)
 	var prompt := ui._resonance_hint(a)
 	t.eq(prompt,Loc.t("Aim an Earth Bolt at a glowing arm or boot."),"Earth is still unknown")
-	# Its answer brings it close: step back, so that the stone has room to fly.
+	# The camera is above the wand. Back off until the robe no longer
+	# hides the boots behind its upper folds on that steep sightline.
 	for i in 150:
-		if d.player().distance_to(a.pos()) >= 2.1:
+		if d.player().distance_to(a.pos()) >= 3.4:
 			break
 		ci.move_axis = Vector2(-ci.cam.flat_right().x,-ci.cam.flat_forward().x)
 		await _steps(1)
@@ -93,13 +94,20 @@ func _run_pair(d: CreatureDirector, ui: View, limb: String) -> void:
 		if calm > 40:
 			break
 		await _steps(1)
-	# Aim a little above the line on the shoe so the sphere clears the floor.
+	# Follow the outer fork on the shoe or the arm surface between the
+	# fork and the middle of the limb. Only turn the live camera.
 	for i in 33:
 		target = preload("res://scripts/creatures/mirror_boss_art.gd").tuned_at(a,limb)
 		if limb.begins_with("boot"):
-			target.y += 0.044
+			var side := -1.0 if limb.ends_with("_l") else 1.0
+			target += mesh.global_basis.x*side*0.047+Vector3.UP*0.024
+		else:
+			target = target.lerp(a.part_target(limb),0.5)
 		BotAim.turn(ci,target,Vector2.ZERO,170.0,1.0/HZ)
 		await _steps(1)
+	var marks := {}
+	for id: String in m.tuned:
+		marks[id] = str(Prism.Art.tuned_at(a,id))
 	d.projectiles.bolt_observer = _observe.bind(d,a)
 	var hand := ci.wand_hand()
 	ci.press(hand)
@@ -110,7 +118,7 @@ func _run_pair(d: CreatureDirector, ui: View, limb: String) -> void:
 		await _steps(1)
 	print("RING_FINISH ",JSON.stringify({"limb":limb,"nova_mana":ring.mana_before-ring.mana_after,
 			"bolt_mana":paid,"form":rock.spec.form,"body":rock.spec.subject,"size":rock.result.size_ratio,
-			"target":str(target),"aim":str(rock.lock_point),"tip":str(rock.tip),"arc":rock.spec.arc,
+			"target":str(target),"at_release":marks,"aim":str(rock.lock_point),"tip":str(rock.tip),"arc":rock.spec.arc,
 			"first":ring.fired_at,"second":rock.fired_at,"auto":rock.auto_fired,"hit":end,
 			"active":a.active_part(limb),"marks":m.tuned.keys(),"cracks":m.cracks,"stage":m.stage,
 			"returns":m.returns.size(),"before":prompt,"after":ui._resonance_hint(a)}))

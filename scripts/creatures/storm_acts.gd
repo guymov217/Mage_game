@@ -245,6 +245,8 @@ static func next(a: Creature) -> Dictionary:
 			out = Clue.row("sunk","It is too full to fly. Burst it with Fire!","fire",mark.pos(),wide.merged({"any":true}))
 		else:
 			out = Clue.row("eye","Aim a Fire and Water Bolt at the open eye.","fire",mark.pos(),wide.merged({"payload":"water","combo":true,"any":on(a)}))
+	elif part == EYE and int(m.charges) > 0:
+		out = Clue.row("drain","Hold fire. Ice drains a charge.","ice",mark.pos())
 	elif part == HEAVY:
 		out = Clue.row("feed","Feed it Earth until it is too heavy to fly.","earth",mark.pos(),{"with":c.heavy,"wide":1.0,"out":1.2})
 	elif part == TWINS and cells.size() > 1:

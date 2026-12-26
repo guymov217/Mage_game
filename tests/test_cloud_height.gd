@@ -83,6 +83,14 @@ func _paid(school: String) -> void:
 		if m.hungry or d.finished:
 			break
 		await get_tree().physics_frame
+	# The altitude spell changed where the eye opened. The playable
+	# response now has two steps. Walking comes before casting.
+	var wall: Dictionary = Storm.Ground.of(a).find("hail_wall")
+	if t.check(m.hungry and not wall.is_empty(), "the moving core opened its real hail ring"):
+		var cue := Coach.storm_plan(a)
+		t.eq(cue.goal, Loc.t("Step into the calm under its eye."), "outside the ring, close the distance")
+		t.check(cue.get("release", false) and not cue.has("school"), "no wasted cast into the hail")
+		d.wizard.f.teleport(wall.at + Vector3.UP)
 	t.check(m.hungry and Coach.storm_plan(a).get("combo",false),"Fire and Water still required")
 	await _close(d)
 
