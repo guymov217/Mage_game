@@ -2582,6 +2582,16 @@
         "why": "catch their stone and send it back"
       },
       {
+        "form": "bolt",
+        "when": [
+          "far",
+          "he_draws",
+          "faces_me",
+          "no_ward"
+        ],
+        "why": "send a catching hand down the lane while the rival is still drawing"
+      },
+      {
         "form": "wall",
         "when": [
           "shots",

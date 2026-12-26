@@ -55,7 +55,18 @@ func test_catcher_bot_reads_a_tactical_opening() -> void:
 			"airborne": false, "down": false, "drawing": true, "vel": Vector3.ZERO}
 		var offered := func(): return m.bot._pairs.reasons(me, foe, ["bolt"]).any(func(r): return r.pair == "levitation+telekinesis")
 		m.bot._seen.incoming = []
-		t.check(not offered.call(), "no incoming shot")
+		t.check(not offered.call(), "no incoming shot or visible aim")
+		var towards: Vector3 = me.pos - foe.pos
+		foe.facing = atan2(towards.x, towards.z)
+		t.check(offered.call(), "begin the two glyphs while an exposed foe is drawing toward the bot")
+		foe.ward = true
+		t.check(not offered.call(), "do not fire into Ward even during a wind-up")
+		foe.ward = false
+		foe.drawing = false
+		t.check(not offered.call(), "looking at the bot alone is insufficient")
+		foe.drawing = true
+		foe.facing += PI
+		t.check(not offered.call(), "a spell aimed elsewhere is no threat")
 		m.bot._seen.incoming = [{"pos": me.pos + Vector3.RIGHT * 2.0, "vel": Vector3.LEFT * 9.0}]
 		t.check(offered.call(), "a projectile closes on the bot")
 		foe.ward = true
