@@ -141,14 +141,24 @@ Blocks: hand, grip, haul.
 | ice + telekinesis | Rivet | A RIVET OF ICE: the hand drives the lodged shard in and snaps it off flush, a cold plug that stops the bleeding until the next blunt blow bursts it inside the wound. |
 | blades + telekinesis | Hook | A barb and a yank: an intact limb is dragged to the caster; a large barb in a part already at stage 1 tears it off and it flies to him. |
 
-### F. Edges that carry an element
+### F. Edges that carry an element (`game/pairs-wave1f-2026-12-26`)
+
+Built on the corrected Bolt and Ray cue branch. The five combinations have independent artwork and contact rules. Searing leaves a hot split, Wet Line leaves a reversible conductor, Cleaver separates the second blow from the cut, Scythe checks a flat moving plane and Frostbite freezes the cut and one joint. Their walls use rising coals, a travelling crest, reciprocating stone blades, a broad horizontal sweep and branching ice respectively.
+
+Run the five focused suites `test_pairs_wave1f,test_pairs_wet_line,test_pairs_cleaver,test_pairs_scythe,test_frostbite`. The first includes three noisy first attempts per pair and projects the actual wall voxels from twelve metres without colour. This projection is a regression check. Still review the moving effects in game. Check the same five pairs in `test_pair_bot` and `test_pair_duel` and leave the full gate and bot balance samples open until run.
+
+For multiple clips in one session use `PAIR=blades+fire,blades+water,blades+earth,blades+air,blades+ice`, an isolated save path, `--fixed-fps 30 --write-movie fight.avi -- --probe film_pairs` and save stdout plus stderr to run.log. Each new pair opens a fresh duel. The tool checks the two clean Bolt takes and one Wall for each pair before cutting the video.
+```
+python tools/pair_reel.py --recording fight.avi --session-log run.log --out edges.mp4 blades+fire blades+water blades+earth blades+air blades+ice
+```
+
 
 Blocks: carrier, cut.
 
 | Pair | Name | The one thing |
 | --- | --- | --- |
 | blades + fire | Searing | A cauterised cut: it never bleeds, its char delays heals, and the fire runs outward along the slit cloth line. |
-| blades + water | (composed) | A wet blade that paints a wet streak on the floor along its whole flight: a fuse line from caster to foe that conducts and freezes, both ways. |
+| blades + water | Wet Line | A wet blade that paints a wet streak on the floor along its whole flight: a fuse line from caster to foe that conducts and freezes, both ways. |
 | blades + earth | Cleaver | The cleaver: cut plus a blunt crack in the same place, and its stone back drops at his feet as a throwable chunk. |
 | blades + air | Scythe | One wide flat crescent that mows a horizontal lane at one height: every rope, banner and limb in its plane is cut. |
 | blades + ice | Frostbite | A frozen cut: no bleeding while frozen, the nearest joint locks, and the part is stage 1 for a blunt shatter. |

@@ -2,6 +2,14 @@
 
 Checkpoint BX, 24 December 2026. `main` is the current game. Each new piece of work has its own branch, which is merged back into `main` and deleted when it works (CLAUDE.md, BRANCHES). The milestone BX is commit `84caa039`. 267 older branches are fully contained in `main` and Guy approved deleting them; [their names and commits](merged_branches_2026-12-24.txt) are listed. The cloud session cannot delete branches or push tags (GitHub answers 403), so run this from a computer with full access, in Git Bash: `grep -v "^#" docs/tech/merged_branches_2026-12-24.txt | tr -d "\r" | cut -d" " -f2 | xargs -n 40 git push origin --delete`. Branches finished on 25 December are in [a second list](merged_branches_2026-12-25.txt); the same command with that file name deletes them. Eight older branches hold commits `main` does not have and wait for Guy's answer: `docs/handover`, `docs/handover-gpt`, `docs/handover-2026-12-20-c`, `docs/handover-2026-12-20-d`, `backup/maps-library-wip`, `backup/env-courtyard-wip`, `chore/workflow-scripts`, `sound/sfx-voxel`.
 
+## 26 December · five blade combinations
+
+The F branch follows D and cast feedback. The trial book now includes 36 ordered combinations with eight forms and Fire then Nature with five. The basic seven have 29 of 42. E and G are next. Keep prepared code out of the verified totals until installed and exercised. See [batch F](pairs_plan.md) for the effects, test entry points and new batched recording command.
+
+The ordinary duel sweep on 26 December checked 37 combinations from both seats, with 74 paid casts. One chest Bolt left the target alive with more than half its blood on all 37. Five bot checks and 33 existing support, blade and bleeding checks also passed. Actual bot-vs-bot balance, multiplayer and the full gate still need separate runs. The generic form sweeps redraw misreads. The blade first-pass test checks the actual charged pair, form, mana and cast object without redrawing.
+
+The earlier pen test across 756 different ordered pairs found 544 intended Bolts delivered and 568 intended Rays with the long hold. A correct ring does not guarantee correct glyphs. Continue the recognition experiment in a separate branch, using the same input and an independent sample.
+
 ## 26 December · showing the release at the pen
 
 Branch `game/pairs-cast-feedback-2026-12-26` follows the local wave D branch. The current ending is underlined next to the pen. Hold the last flick until Ray lights, then release and aim. This uses the configured hold threshold. A still mouse reuses the reading. New moving samples or pauses near commitment can change the path delivered to the recognizer, so the HUD rechecks it. The caster still decides what actually fires.

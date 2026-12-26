@@ -29,7 +29,7 @@ func _reuse() -> bool:
 	for c: Variant in home.casts:
 		if not is_instance_valid(c) or c == self or c.retired or c.is_queued_for_deletion():
 			continue
-		if c.get_script() != get_script() and not c is Hail:
+		if c.get_script() != get_script() and not c is Hail and not c.has_method(&"take_cleaver_back"):
 			continue
 		for s: Dictionary in c.laid:
 			var d := ev.tip.distance_to(s.at)
@@ -39,7 +39,11 @@ func _reuse() -> bool:
 				previous = c
 	if found.is_empty():
 		return false
-	previous.laid.erase(found)
+	if previous.has_method(&"take_cleaver_back"):
+		if not previous.take_cleaver_back(found):
+			return false
+	else:
+		previous.laid.erase(found)
 	note("reused", found.at)
 	_lift(found.at)
 	return true

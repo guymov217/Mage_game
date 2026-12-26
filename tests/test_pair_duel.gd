@@ -3,9 +3,11 @@ extends "res://tests/pair_duel_kit.gd"
 ## The seven schools of the ordinary duel have their own pairs. A ranked, cup or network duel keeps its mixes.
 
 func test_where_the_pairs_live() -> void:
-	t.eq(Pairs.in_book(GlyphBank.mvp_symbols(), Tuning.arr("duel.forms")), ["fire+water", "water+fire", "fire+earth", "earth+fire", "water+earth", "earth+water",
-		"water+ice", "ice+water", "ice+earth", "earth+ice", "air+ice", "ice+air",
-		"air+fire", "fire+air", "air+water", "water+air", "air+earth", "earth+air", "telekinesis+blades", "telekinesis+fire", "telekinesis+water", "telekinesis+earth", "telekinesis+air", "telekinesis+ice"], "what the seven schools make")
+	t.eq(Pairs.in_book(GlyphBank.mvp_symbols(), Tuning.arr("duel.forms")), ["blades+fire", "blades+water", "fire+water", "water+fire", "fire+earth", "earth+fire",
+		"water+earth", "earth+water", "water+ice", "ice+water", "ice+earth", "earth+ice",
+		"air+ice", "ice+air", "air+fire", "fire+air", "air+water", "water+air",
+		"air+earth", "earth+air", "telekinesis+blades", "telekinesis+fire", "telekinesis+water", "telekinesis+earth",
+		"telekinesis+air", "telekinesis+ice", "blades+earth", "blades+air", "blades+ice"], "what the seven schools make")
 	t.eq(Pairs.in_book(wide(), Tuning.arr("duel.forms")).size(), BOOK.size(), "the wide book holds all that a duel can draw")
 	var plain := await duel({"book": []})
 	t.check(pairs_of(plain) != null, "the ordinary duel has its own")

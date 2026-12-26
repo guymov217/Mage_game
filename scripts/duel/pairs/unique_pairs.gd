@@ -226,10 +226,10 @@ func _contact(p: SolidPieces.Piece, hit: Dictionary) -> void:
 	if own == null and p.school == "water" and p.form == "bolt" and not p.has_meta(&"mix") and not p.has_meta(&"school_trial") \
 			and hit.get("floor", false) and not hit.get("curtain", false) and live():
 		water_floor.splash_at(hit.at)
-	touch(p.school, p.kind, hit.at, 0.5 * p.mass_kg * p.vel.length_squared() if p.vel != Vector3.ZERO else float(hit.J) * 10.0, p.prev, own)
+	touch(p.school, p.kind, hit.at, 0.5 * p.mass_kg * p.vel.length_squared() if p.vel != Vector3.ZERO else float(hit.J) * 10.0, p.prev, own, p.caster.slot if is_instance_valid(p.caster) else -1)
 
 
-func touch(school: String, kind: String, at: Vector3, energy := 0.0, from := Vector3.INF, own: Node = null) -> void:
+func touch(school: String, kind: String, at: Vector3, energy := 0.0, from := Vector3.INF, own: Node = null, seat := -1) -> void:
 	var r := float(Tuning.value("lab.pairs").touch_m)
 	water_floor.contact(school, at, r)
 	for c in _alive():
@@ -242,7 +242,11 @@ func touch(school: String, kind: String, at: Vector3, energy := 0.0, from := Vec
 			"fire": c.flame(at, r)
 			"arcane": c.arcane(at, r)
 			"shadow": c.shade(at, r)
-			"lightning": c.spark(at, r)
+			"lightning":
+				if c.has_method(&"conduct"):
+					c.conduct(at, r, seat)
+				else:
+					c.spark(at, r)
 			"air": c.gust(at, r)
 		if kind == "cut" or school == "blades" or (school in ["earth", "metal"] and energy >= Tuning.f("tether.cut_J")):
 			c.blade(from if from.is_finite() and from.distance_to(at) < r * 2.0 else at, at, r * 0.5)
@@ -264,7 +268,7 @@ func _other_spell(ev: CastEvent, _effects: Array) -> void:
 			off = ev.aim_dir.cross(Vector3.UP).normalized() * s.radius_m * (i - 1)
 		var foot := at + off
 		foot.y = 0.0
-		touch(s.subject, "cut" if s.subject == "blades" else "", foot)
+		touch(s.subject, "cut" if s.subject == "blades" else "", foot, 0.0, Vector3.INF, null, ev.slot)
 
 
 func throw_mps() -> float:

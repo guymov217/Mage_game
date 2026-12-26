@@ -35,7 +35,16 @@ func test_each_pair_has_its_one_reason() -> void:
 	var names := func(foe: Dictionary) -> Array:
 		var sc := _scene(m, foe)
 		return s.reasons(sc[0], sc[1]).map(func(r): return r.pair)
-	var early := func(foe: Dictionary) -> Array: return names.call(foe).filter(func(id): return id not in ["earth+fire", "water+earth", "ice+earth", "earth+air"])
+	var options := func(foe: Dictionary, pair: String) -> String:
+		var scene := _scene(m, foe)
+		for option: Dictionary in s.reasons(scene[0], scene[1]):
+			if option.pair == pair:
+				return option.form
+		return ""
+	var early := func(foe: Dictionary) -> Array: return names.call(foe).filter(func(id): return id not in ["earth+fire", "water+earth", "ice+earth", "earth+air", "blades+ice"])
+	t.eq(options.call({"ward": true}, "blades+ice"), "rune", "Frostbite can catch a guarded runner only at his feet")
+	t.eq(options.call({"vel": Vector3.ZERO}, "blades+ice"), "bolt", "a stationary open target gets the freezing cut")
+	t.eq(options.call({"vel": Vector3.ZERO, "ward": true}, "blades+ice"), "", "no frost bolt into a shield")
 	t.eq(early.call({"ward": true}), [], "a running man behind his Ward gives reason only for what lies on the floor")
 	t.check("water+earth" in names.call({}) and "water+earth" not in names.call({"vel": Vector3.ZERO}), "he runs: mud")
 	t.check("earth+fire" in names.call({}) and "earth+fire" not in names.call({"airborne": true}), "room to roll: the boulder")
@@ -54,6 +63,11 @@ func test_each_pair_has_its_one_reason() -> void:
 	t.check("air+water" in names.call(close) and "air+water" not in names.call({}), "he comes on: the spray washes him back")
 	t.check("water+air" in names.call(close) and "water+air" not in names.call(close.merged({"vel": Vector3.ZERO})), "he runs: off his feet")
 	t.check("air+earth" in names.call(close.merged({"drawing": true})) and "air+earth" not in names.call(close), "he looks at me and draws: sand")
+	t.check("blades+fire" in names.call(close.merged({"drawing": true})) and "blades+fire" not in names.call(close), "Searing targets an exposed sleeve")
+	t.check("blades+water" in names.call({}) and "blades+water" not in names.call({"airborne": true}), "Wet Line crosses a runner's path")
+	t.check("blades+earth" in names.call({"drawing": true, "vel": Vector3.ZERO}) and "blades+earth" not in names.call({"drawing": true}), "Cleaver follows a still casting hand")
+	t.eq(options.call({"vel": Vector3.ZERO, "drawing": true, "pos": close.pos}, "blades+air"), "burst", "a close stationary caster gets three Scythe cuts")
+	t.check("blades+air" in names.call({}) and "blades+air" not in names.call({"ward": true}), "a broad edge against an unguarded runner")
 	t.check("telekinesis+blades" in names.call(close) and "telekinesis+blades" not in names.call(close.merged({"ward": true})), "Talons stop a nearby runner without a Ward")
 	t.check("earth+air" in names.call({"ward": true}) and "earth+air" not in names.call({}), "his Ward looks at me: the burst beside him")
 	t.check("light+ice" in names.call({}), "far and in the clear: Prism")

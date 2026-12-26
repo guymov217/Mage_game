@@ -83,7 +83,7 @@ static func _mend(court: Node3D, caster: Fighter, heal: float) -> void:
 	var repaired := false
 	var cues := 0
 	for p: VoxelPart in caster.parts:
-		if not _attached(p):
+		if not _attached(p) or SpellHits.cauterized(p):
 			continue
 		var crack := not repaired and p.fracture == 1 and not p.fractured and p.hp > 0.0
 		if not crack and _flow(p) <= 0.0:

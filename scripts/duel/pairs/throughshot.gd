@@ -30,11 +30,15 @@ func busy() -> bool:
 ## take a pebble from the slab underfoot, never through another wall.
 func _load_object() -> Array:
 	for c: Variant in home.casts:
-		if not is_instance_valid(c) or not (c is Hail or c is Quarry) or c.retired or c.is_queued_for_deletion():
+		if not is_instance_valid(c) or not (c is Hail or c is Quarry or c.has_method(&"take_cleaver_back")) or c.retired or c.is_queued_for_deletion():
 			continue
 		for s: Dictionary in c.laid:
 			if ev.tip.distance_to(s.at) < float(cfg.ammo_m) and sees(ev.tip, s.at + UP * 0.12):
-				c.laid.erase(s)
+				if c.has_method(&"take_cleaver_back"):
+					if not c.take_cleaver_back(s):
+						continue
+				else:
+					c.laid.erase(s)
 				note("reused", s.at)
 				return STONE
 	var best := float(cfg.ammo_m)

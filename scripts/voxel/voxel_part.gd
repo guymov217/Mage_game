@@ -2386,7 +2386,13 @@ func bleed_step(sum: float, dt: float, beat: float, clot: float, clot_k: float) 
 	var pa := artery
 	sum += pb + pa
 	if pb != 0.0:
-		bleed = maxf(0.0, pb - clot - pb * clot_k)
+		# A wet crescent keeps its cut open until the water dries or freezes.
+		# A single timestamp per part prevents overlapping streaks multiplying.
+		var wet := has_meta(&"razor_wet_until") and VoxelPart.clock() < float(get_meta(&"razor_wet_until"))
+		if wet:
+			sum += pb * (Tuning.f("blades.wet_bleed_mult") - 1.0)
+		else:
+			bleed = maxf(0.0, pb - clot - pb * clot_k)
 	if not drips.is_empty():
 		update_drips()
 	if pa != 0.0 or not spurts.is_empty() or not runs.is_empty():
