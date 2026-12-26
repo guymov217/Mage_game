@@ -649,5 +649,274 @@
         "why": "wet the legs as they cross the snare"
       }
     ]
+  },
+  "lightning+water": {
+    "script": "res://scripts/duel/pairs/pulse.gd",
+    "tuning": "lab.pulse",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "wet",
+          "no_ward"
+        ],
+        "why": "bend the arc into a wet sleeve and keep the floor live"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "make him leave the puddle before its next beat"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "runs",
+          "cornered"
+        ],
+        "why": "cut off his exit with a live water curtain"
+      }
+    ]
+  },
+  "nature+water": {
+    "script": "res://scripts/duel/pairs/grove.gd",
+    "tuning": "lab.grove",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "wall",
+        "when": [
+          "shots",
+          "far"
+        ],
+        "why": "grow wet trunks between the incoming shot and my wand"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "on_floor",
+          "he_draws",
+          "still",
+          "no_ward"
+        ],
+        "why": "break his sightline while he stands to draw"
+      }
+    ]
+  },
+  "nature+ice": {
+    "script": "res://scripts/duel/pairs/hoarfrost.gd",
+    "tuning": "lab.hoarfrost",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "wet",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "freeze the root while his boots are wet"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "runs",
+          "on_floor"
+        ],
+        "why": "snare a runner crossing the frost fence"
+      }
+    ]
+  },
+  "light+fire": {
+    "script": "res://scripts/duel/pairs/burning_glass.gd",
+    "tuning": "lab.burning_glass",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "focus a hot point on the robe before he can dodge"
+      },
+      {
+        "form": "burst",
+        "when": [
+          "near",
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "spread three hot points across the sleeve while his hands are busy"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "runs",
+          "wood"
+        ],
+        "why": "set his coat and the wooden crossing smouldering"
+      }
+    ]
+  },
+  "shadow+ice": {
+    "script": "res://scripts/duel/pairs/nightglass.gd",
+    "tuning": "lab.nightglass",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "runs",
+          "close",
+          "no_ward"
+        ],
+        "why": "lay a dark skid under a charging runner"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "runs",
+          "near",
+          "no_ward"
+        ],
+        "why": "freeze a strip across the runner's line"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "on_floor",
+          "he_draws",
+          "still",
+          "no_ward"
+        ],
+        "why": "stiffen his drawing arm and catch his first sprint away"
+      }
+    ]
+  },
+  "size+ice": {
+    "script": "res://scripts/duel/pairs/icicle.gd",
+    "tuning": "lab.icicle",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward",
+          "cornered"
+        ],
+        "why": "let a long spike pin the robe to the stone behind him"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward",
+          "still"
+        ],
+        "why": "give the sliver enough distance to grow"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs"
+        ],
+        "why": "catch a running hem against the floor"
+      }
+    ]
+  },
+  "life+blood": {
+    "script": "res://scripts/duel/pairs/leech.gd",
+    "tuning": "lab.leech",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "open_cut",
+          "close",
+          "no_ward"
+        ],
+        "why": "catch an exposed wound in the fan of seedpods"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "open_cut",
+          "still",
+          "no_ward"
+        ],
+        "why": "attach a drinking vine while a visible wound is still open"
+      }
+    ]
   }
 }

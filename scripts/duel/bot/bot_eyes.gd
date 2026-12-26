@@ -143,6 +143,15 @@ func see(c: Courtyard, ci: CasterInput, now: float) -> Dictionary:
 			human.arm = arm.global_position
 		if is_instance_valid(f.head) and not f.head.severed and visible(ci.cam, f.head.global_position):
 			human.head = f.head.global_position
+		# Snapshot only a visible drip or arterial flow, with the same
+		# reaction delay as a raised Ward. Never hand the brain a body.
+		for part: VoxelPart in f.parts:
+			if not is_instance_valid(part) or part.severed or part.missing or SpellHits.cauterized(part):
+				continue
+			# Same minimum as VoxelPart.update_drips, independent of FX quality.
+			if (part.bleed / 1.2 > 0.03 or part.artery > 0.0) and visible(ci.cam, part.global_position):
+				human["open_cut"] = true
+				break
 		if enemy_input != null:
 			var trace := enemy_input.trace
 			if is_instance_valid(trace) and trace.is_visible_in_tree() and c.can_read_trace(w, other) and visible(ci.cam, trace.global_position):

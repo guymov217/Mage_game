@@ -12,6 +12,13 @@ func plain(o := {}) -> DuelMatch:
 	return await duel(opts)
 
 
+func _pair_match(id: String) -> DuelMatch:
+	var base := GlyphBank.mvp_symbols()
+	if BOOK[id].all(func(sym): return sym in base):
+		return await plain()
+	return await duel()
+
+
 ## The rival's plain stone at `at`, through the same flight and contact as a drawn Bolt.
 func stone_at(m: DuelMatch, at: Vector3, school := "earth") -> SolidPieces.Piece:
 	var from := m.wizard(1).f.torso.global_position + (at - m.wizard(1).f.torso.global_position).slide(UP).normalized() * 0.7
@@ -23,6 +30,15 @@ func foot_of(f: Fighter) -> Vector3:
 	return Vector3(f.torso.global_position.x, 0.0, f.torso.global_position.z)
 
 
+# Direct cloth events (e.g. a growing scorch) can open a real hole
+# between impacts. Count changed cells independently of the event log.
+func _open_cells(f: Fighter) -> int:
+	var total := 0
+	for surf: ClothSurface in ClothLayer.surfaces_of(f):
+		total += surf.gone_count()
+	return total
+
+
 ## Every form of `ids` on a man: it moves him, takes matter, and leaves him alive.
 func forms_on_a_man(ids: Array) -> void:
 	for id: String in ids if ONLY == "" else [ONLY]:
@@ -32,17 +48,19 @@ func forms_on_a_man(ids: Array) -> void:
 
 func _form(id: String, form: String) -> void:
 	var story: bool = form in ["raise", "imbue"]
-	var m: DuelMatch = await lab_match(BOOK[id]) if story else await plain()
+	var m: DuelMatch = await lab_match(BOOK[id]) if story else await _pair_match(id)
 	# Feet settle outwards by about 0.6 m per fighter after the spawn warp.
 	# Keep short-range spells near the intended 2.6 m at the actual release.
 	var close_gap := 1.5 if id in ["fire_grasp", "undertow", "ricochet_volley", "whiplash", "rivet", "hook",
-		"flint", "shear", "cinder", "jetcut", "glass_cut", "thaw_splash", "thaw_runoff"] else 2.6
+		"flint", "shear", "cinder", "jetcut", "glass_cut", "thaw_splash", "thaw_runoff",
+		"pulse", "grove", "hoarfrost", "burning_glass", "nightglass", "icicle", "leech"] else 2.6
 	await lane(m, close_gap if form in ["burst", "nova"] else 5.0)
 	var f := m.wizard(1).f
 	var me := m.wizard(0).f
 	var foot := f.torso.global_position
 	foot.y = 0.0
 	var whole := _voxels(f)
+	var open_before := _open_cells(f)
 	var spot := foot if form in ["rune", "raise"] else (foot - Vector3(1.0, 0, 0) if form == "wall" else f.torso.global_position)
 	if form == "rune":
 		# The water rune alone can reach beyond 2.4 m. Start in the opposite lane.
@@ -96,6 +114,9 @@ func _form(id: String, form: String) -> void:
 		if form == "beam":
 			m.court.caster.unpress(m.court.caster.wand_hand())
 		var spent: float = c._given.get(f.get_instance_id(), 0.0) if is_instance_valid(c) else -1.0
+		var opened := _open_cells(f) - open_before
+		if opened > 0:
+			torn["opened cells %d" % opened] = true
 		print("WAVE %-12s %-6s  %.1f of %.0f N s, %.1f m/s, voxels %d, robe %s, blood %.0f, %.2f ms/step, %s" % [id, form, spent, J, fast, most, torn.keys(), f.blood, (Time.get_ticks_usec() - t0) / 1000.0 / n, told.keys()])
 		t.check(f.alive, "%s %s: he lives" % [id, form])
 		if form != "imbue":
@@ -116,7 +137,8 @@ func forms_on_a_beast(ids: Array) -> void:
 			var d := await room("alchemy_toad")
 			var a: Creature = d.active[0]
 			var way := (d.player() - a.pos()).slide(UP).normalized()
-			d.wizard.f.teleport(Vector3(a.pos().x, d.player().y - d.wizard.f.torso.global_position.y, a.pos().z) + way * (2.4 if form in ["nova", "burst"] else 5.0), true)
+			var gap := 2.4 if form in ["nova", "burst"] else 5.0
+			d.wizard.f.teleport(Vector3(a.pos().x, d.player().y - d.wizard.f.torso.global_position.y, a.pos().z) + way * gap, true)
 			await Kit.steps(self, 20)
 			var cells: int = a.visual.cell_count()
 			var c := await cast_at(d, a, BOOK[id], form)
@@ -150,7 +172,7 @@ func noisy_bolts(batch: Array) -> void:
 		var symbols: Array = BOOK[id]
 		var payload := GlyphBank.school_of(symbols[-1])
 		for i in 3:
-			var m := await plain()
+			var m := await _pair_match(id)
 			await lane(m, 6.0)
 			var seed_id := 12 + i * 12
 			var pen := Guide.GuidePen.new(seed_id)
@@ -184,7 +206,7 @@ func noisy_bolts(batch: Array) -> void:
 func distinct_walls(batch: Array) -> void:
 	var masks := {}
 	for id: String in batch:
-		var m := await plain()
+		var m := await _pair_match(id)
 		await lane(m, 7.0)
 		var centre := m.wizard(1).f.torso.global_position.slide(UP) - Vector3.RIGHT * 2.0
 		var c := await cast_pair(m, BOOK[id], "wall", centre)

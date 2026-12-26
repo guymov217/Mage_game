@@ -41,7 +41,10 @@ def title(pair):
     import json
     pair = pair.partition(":")[0]
     row = json.load(open(os.path.join(ROOT, "data/pairs.json")))[pair]
-    name = os.path.basename(row["script"])[:-3].replace("_", " ").capitalize()
+    stem = os.path.basename(row["script"])[:-3]
+    # These two internal keys predate the second wave. Black Ice is
+    # Shadow then Ice in the spell book, never Water then Ice.
+    name = {"water+ice": "Freezing", "shadow+ice": "Black Ice"}.get(pair, stem.replace("_", " ").title())
     a, b = (s.capitalize() for s in pair.split("+"))
     return "%s + %s   %s" % (a, b, name)
 

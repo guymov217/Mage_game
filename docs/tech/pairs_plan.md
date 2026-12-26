@@ -39,6 +39,7 @@ Counted from the data on 25 December. The older 24 also need their other forms: 
 | A | 6 | about 35 minutes (the lead's measure) | includes the shared forms, floor, steam and lodged blocks, the common matrix of forms and the film script |
 | B | 6 | about 40 minutes of work, and as much again of runs (tests, bots, film) | the ice floor, rime and snow blocks are new; the harness and the film script of batch A were used as they stood. The slowest part is one engine at a time |
 | G | 7 | about 4 minutes per pair for final integration and checks, excluding parallel preparation | roughly 29 minutes from joining the seven contributions through tests and the second recording. Includes the 42-pair visual review. The full gate remains open. |
+| H | 7 | about 5 minutes per pair from integration through filming, excluding parallel preparation | Includes investigating first-release errors, replaying three conditional outcomes and checking creature state. The combined gate remains open. |
 
 ### What to check in every batch (each of these was found late once)
 
@@ -193,6 +194,15 @@ Blocks: carrier, cut, crystal.
 | ice + fire | Thaw Runoff | Thaw from inside the stab: the shard melts in the wound and its scalding runoff soaks and unfreezes only the body below the impact point. |
 
 ## Wave 2 (20)
+
+### H. Seven in play (`game/pairs-wave2h-2026-12-26`)
+
+Pulse (Lightning then Water), Grove (Nature then Water), Hoarfrost (Nature then Ice), Burning Glass (Light then Fire), Nightglass (Shadow then Ice), Icicle (Size then Ice) and Leech (Life then Blood). Each has its eight deliveries, a pair handler, art, defences, bot logic and tests. The active book now uses 57 entries including the five-form partial pair.
+
+- Check for a wall and intact cloth before Icicle recoil can floor the wearer. Test release, fire and tear-off. Pulse should leave the wearer able to step out. Its wet spokes reach inward with the same tile budget, preserving a dry eye. A moving toad uncovered the gap. Story impacts now transfer late wet and charge values to the part that was hit. Test actual matter on living parts. Look for fibre lost on a burn even when there is no immediate HP change.
+- H focused suites passed 11 + 46 + 22 tests in Godot. The shared four-species sweep passed 6 tests. After addressing the Pulse entry contact, rechecked 114 casts from both seats and the seven-pair seat group. The largest projected wall overlap at twelve metres was Grove / Hoarfrost (0.603). Compare in motion too. The three clean conditional takes in `tests/film_pairs.gd` use PAIR_SCENE=examples in the order Lightning + Water, Size + Ice, Life + Blood. Verify wet_step, pinned and drank in the log.
+- Same twelve seeds at tiers 5 vs 4 gave seat zero 10 wins with the previous book, 11 with H alone and 4 with the combined book. Two prior runs went to time. Hoarfrost never got chosen in these samples. Treat that as a planner and balance question. The bots sample Bolt and Wall. These runs do not validate Nova.
+- Independent first-draw probe with three increasingly imperfect traces per delivery recorded 166/168 launches as intended. Both misreads were paid. See CONTINUE for the exact replays. No combined gate sign-off.
 
 | First school | Second school |
 | --- | --- |
