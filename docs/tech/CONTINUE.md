@@ -2,6 +2,12 @@
 
 Checkpoint BX, 24 December 2026. `main` is the current game. Each new piece of work has its own branch, which is merged back into `main` and deleted when it works (CLAUDE.md, BRANCHES). The milestone BX is commit `84caa039`. 267 older branches are fully contained in `main` and Guy approved deleting them; [their names and commits](merged_branches_2026-12-24.txt) are listed. The cloud session cannot delete branches or push tags (GitHub answers 403), so run this from a computer with full access, in Git Bash: `grep -v "^#" docs/tech/merged_branches_2026-12-24.txt | tr -d "\r" | cut -d" " -f2 | xargs -n 40 git push origin --delete`. Branches finished on 25 December are in [a second list](merged_branches_2026-12-25.txt); the same command with that file name deletes them. Eight older branches hold commits `main` does not have and wait for Guy's answer: `docs/handover`, `docs/handover-gpt`, `docs/handover-2026-12-20-c`, `docs/handover-2026-12-20-d`, `backup/maps-library-wip`, `backup/env-courtyard-wip`, `chore/workflow-scripts`, `sound/sfx-voxel`.
 
+## 26 December · closed outlines with a ring or a hook
+
+`game/pairs-fidelity-h-2026-12-26` follows H. Repeating the H first-release probe with precisely the same 168 noisy input traces (seven pairs, eight deliveries, three samples each) changed the two paid wrong spells to correct launches, with all other 166 still correct. In particular, Leech Nova seed 12 and Leech Imbue seed 36 now work on these samples. This is synthetic game input, not a tolerance estimate for human drawing. Check the full roster and additional traces separately.
+
+The reader revisits a vetoed Nova only for a closed outline with no other surviving tail, proof of an actual closure and an enclosing outer ring. For a possible Imbue it tests the adjacent sample only when the only remaining candidates are uncharged Runes, and keeps the Rune candidates. No lower confidence thresholds. The pure logic suite passed 472 tests including both new casting suites and client/server parity cases. The full combined game gate remains open.
+
 ## 26 December · first seven of Wave 2
 
 `game/pairs-wave2h-2026-12-26` builds on G. The registry now has 56 of 756 ordered mixed pairs with eight forms. 700 remain short of eight, including Fire then Nature. This count describes implemented forms. The full combined gate, human balance, online and ranked play are open. See [H in the pairs plan](pairs_plan.md).
