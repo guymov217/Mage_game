@@ -120,7 +120,7 @@ func _landed(h: HitEvent, f: Fighter, part: VoxelPart, res: Dictionary) -> void:
 		_pending.erase(part.get_instance_id())
 		super(h,f,part,res)
 		return
-	if res.is_empty() or f is Creature or not is_instance_valid(part) or part.severed or part.missing or not home.can_hit(f):
+	if res.is_empty() or res.get("clot",false) or f is Creature or not is_instance_valid(part) or part.severed or part.missing or not home.can_hit(f):
 		return
 	for s: Seam in seams:
 		if s.part != part or not s.valid() or s.t < float(cfg.show_s):

@@ -53,7 +53,8 @@ func _form(id: String, form: String) -> void:
 	# Keep short-range spells near the intended 2.6 m at the actual release.
 	var close_gap := 1.5 if id in ["fire_grasp", "undertow", "ricochet_volley", "whiplash", "rivet", "hook",
 		"flint", "shear", "cinder", "jetcut", "glass_cut", "thaw_splash", "thaw_runoff",
-		"pulse", "grove", "hoarfrost", "burning_glass", "nightglass", "icicle", "leech"] else 2.6
+		"pulse", "grove", "hoarfrost", "burning_glass", "nightglass", "icicle", "leech",
+		"redwater", "drizzle", "clot", "sunmote", "blind_spot", "ossuary", "open_grave"] else 2.6
 	await lane(m, close_gap if form in ["burst", "nova"] else 5.0)
 	var f := m.wizard(1).f
 	var me := m.wizard(0).f
@@ -193,7 +194,7 @@ func noisy_bolts(batch: Array) -> void:
 			if ev != null and ev.spec != null:
 				got = "%s+%s/%s" % [ev.spec.subject, ev.spec.payload, ev.spec.form]
 			var ok: bool = ev != null and ev.stroke != null and ev.spec != null and ev.spec.subject == GlyphBank.school_of(symbols[0]) \
-				and ev.spec.payload == payload and ev.spec.form == "bolt" and ev.mana_before > ev.mana_after \
+				and ev.spec.payload == payload and ev.spec.form == "bolt" and (ev.mana_before > ev.mana_after or ev.blood_debt > 0.0) \
 				and is_instance_valid(cast) and cast.ev == ev
 			var trial := "%s seed=%d noise=%.2f tilt=%.0f got=%s" % [id, seed_id, noise, tilt, got]
 			print("PAIR_FIRST_TRY %s launched=%s" % [trial, ok])

@@ -42,6 +42,27 @@ var held_fn: Callable = Callable() ## () -> bool: the fire button is still held 
 var fire_stance := ""              ## his stance at the fire (a charged form: the running carry and the airborne launch); "" until fired
 
 
+# Life may close only the outstanding part of this cast's cut. Track
+# reductions, never inherit bleeding added by another spell or attack.
+var open_cut := 0.0
+var _arm_bleed := 0.0
+
+
+func price_cut(arm: VoxelPart, amount: float) -> void:
+	sync_cut(arm)
+	arm.bleed += amount
+	open_cut += amount
+	_arm_bleed = arm.bleed
+
+
+func sync_cut(arm: VoxelPart) -> void:
+	if not is_instance_valid(arm) or arm.severed or arm.missing:
+		open_cut = 0.0
+		return
+	open_cut = maxf(0.0, open_cut - maxf(0.0, _arm_bleed - arm.bleed))
+	_arm_bleed = arm.bleed
+
+
 func school() -> String:
 	return spec.subject if spec != null else ""
 

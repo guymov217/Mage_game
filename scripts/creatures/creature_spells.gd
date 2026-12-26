@@ -20,6 +20,7 @@ var _cfg: Dictionary = {}
 var _casts: Array[CastEvent] = []
 var _shots: Array[Dictionary] = []
 var _fields: Array[Dictionary] = []
+var _summons: Array[Node] = []    # live personal Raise bodies, guards and mouths, in arrival order
 var _debris: Array[Dictionary] = []
 var _probe := SphereShape3D.new()
 var _epoch := 0
@@ -81,6 +82,8 @@ func clear() -> void:
 	_epoch += 1
 	_casts.clear()
 	_events.clear()
+	while not _summons.is_empty():
+		_retire_summon(_summons.pop_front())
 	for s in _shots:
 		SpellPresenter.drop(s.get("fx"))
 	for f in _fields:
@@ -735,12 +738,48 @@ func _burst_look(tip: Vector3, aim: Vector3, reach: float, spec: SpellSpec, sour
 		"threat": source != null, "view": "victim" if source != null else "caster"}))
 
 
+## A story Raise lives under its field anchor. Bone guards and mouths
+## live directly in the yard. Register the actual bodies, not the cast
+## that might later create one. A failed placement costs no live slot.
+func summon_space() -> bool:
+	for i in range(_summons.size() - 1, -1, -1):
+		var body: Variant = _summons[i]
+		if is_instance_valid(body) and not body.is_queued_for_deletion() and body.has_meta(&"raised_by") \
+				and body.is_inside_tree() and not body.get_parent().is_queued_for_deletion():
+			continue
+		_summons.remove_at(i)
+		_retire_summon(body)
+	return _summons.size() < Tuning.i("duel.max_summons")
+
+
+func register_summon(body: Node) -> void:
+	if body.get_meta(&"raised_by", -1) != director.wizard.f.get_instance_id() or body in _summons:
+		return
+	if not summon_space():
+		_retire_summon(_summons.pop_front())
+	_summons.append(body)
+
+
+func _retire_summon(body: Variant) -> void:
+	if not is_instance_valid(body):
+		return
+	var anchor: Node = body.get_parent()
+	if not body.is_queued_for_deletion():
+		body.retire()    # also frees any live grip, collision and Raise effect
+	# A retired Rising may still be under its anchor until the frame ends.
+	for field in _fields:
+		if field.visual == anchor:
+			_dispose(anchor)
+			_fields.erase(field)
+			return
+
+
 func _field(spec: SpellSpec, at: Vector3, axis: Vector3, source: Creature = null, origin := Vector3.INF) -> void:
 	var root := _anchor(at)
 	var kind := spec.form
 	var field := {"id": _spell_id, "enemy": source != null, "source": source, "visual": root, "spec": spec, "axis": axis, "next": 0.0,
 			"origin": origin, "life": spec.duration_s, "center": at, "panels": [], "reach": spec.radius_m}
-	if kind in ["wall", "raise", "rune"]:
+	if kind in ["wall", "rune"] or (kind == "raise" and field.enemy):
 		var cap := int(_cfg.rune_cap) if kind == "rune" else Tuning.i("duel.max_walls")
 		if kind == "raise":
 			cap = Tuning.i("duel.max_summons")
@@ -758,6 +797,13 @@ func _field(spec: SpellSpec, at: Vector3, axis: Vector3, source: Creature = null
 			if director.mystery:
 				director.mystery.wall(field)
 	field["fx"] = _field_look(field, at, axis, source)
+	if kind == "raise" and source == null:
+		if not is_instance_valid(field.fx):
+			_dispose(root)
+			return
+		for body: Node in root.get_children():
+			if body.has_meta(&"raised_by"):
+				register_summon(body)
 	_fields.append(field)
 	if kind in ["wall","raise","rune","imbue"]:
 		_resolve_note(field.id,{"wall":"wall","raise":"ground","rune":"rune","imbue":"weapon"}[kind])

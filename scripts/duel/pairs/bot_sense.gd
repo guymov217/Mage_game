@@ -89,15 +89,45 @@ func now(me: Dictionary, foe: Dictionary) -> Dictionary:
 	var other: Wizard = bot.court.wizards[foe.slot] if foe.has("slot") else null
 	var ice := Ice.mirrors(here, at, float(cfg.ice_m), 9).size() >= int(cfg.ice_n)
 	var floor_ := not bool(foe.airborne)
+	# Only use a facing captured in the delayed visible snapshot.
+	var looks := false
+	if foe.has("facing"):
+		var yaw := float(foe.facing)
+		var toward := ((me.pos as Vector3) - at).slide(UP).normalized()
+		looks = Vector3(sin(yaw), 0, cos(yaw)).dot(toward) >= cos(deg_to_rad(float(Tuning.value("lab.blind_spot").face_deg)))
 	return {"own_break": Bones.worst_bone(bot.wizard.f) != null, "he_draws": foe.drawing, "no_ward": not foe.ward, "ward": foe.ward,
 		"near": far <= float(cfg.near_m), "far": far >= float(cfg.far_m), "close": far <= float(cfg.close_m),
-		"on_floor": floor_, "still": pace <= float(cfg.still_mps), "runs": floor_ and pace >= float(cfg.runs_mps), "down": foe.down,
+		"on_floor": floor_, "faces_me": looks, "still": pace <= float(cfg.still_mps), "runs": floor_ and pace >= float(cfg.runs_mps), "down": foe.down,
 		"wood": _wood(at), "ice": ice, "cornered": floor_ and _cornered(at, me.pos),
 		"wet": here.soaked(at.slide(UP)) or (other != null and ClothLayer.soak_k(other.f) >= float(cfg.wet_k)),
 		"zone_between": (here.hazard(at.lerp(me.pos, 0.35)) as Vector3).is_finite(),
 		"shots": _shot_at(me), "held_fast": other != null and other.f.slow_timer > 0.0 and other.f.slow_factor <= 0.05,
+		"visible_fire": bool(foe.get("flames", false)),
 		"open_cut": bool(foe.get("open_cut", false)),
+		"no_flames": not bool(foe.get("flames", false)),
+		"healthy_arm": _healthy_arm(),
 		"own_low": float(me.mana) <= float(cfg.low_mana)}
+
+
+## Blood subject spells cut the current casting arm. No observation of
+## other players is needed to know whether our own hand can afford it.
+func _healthy_arm() -> bool:
+	var hand := bot.input.wand_hand()
+	if hand < 0:
+		return false
+	var side := CastBody.side_of(hand)
+	var w := bot.wizard
+	var row: Dictionary = Tuning.value("pairs.blood_bot")
+	if not w.f.alive or w.f.blood < float(row.reserve) or not CastBody.hand_there(w, side) or CastBody.arm_fracture(w, side) >= 2:
+		return false
+	var fore: VoxelPart = w.f.arm[side].fore
+	if fore.artery > 0.0 or fore.bleed >= float(row.forearm_flow):
+		return false
+	var flow := 0.0
+	for p: VoxelPart in w.f.parts:
+		if is_instance_valid(p) and not p.severed and not p.missing:
+			flow += p.bleed + p.artery
+	return flow < float(row.total_flow)
 
 
 ## Something flies at him that a row of vents would carry over his head.

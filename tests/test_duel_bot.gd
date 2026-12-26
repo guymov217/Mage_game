@@ -129,16 +129,31 @@ func test_sees_a_bolt_then_defends() -> void:
 ## 5.2 s of a 12 s round), in spaces of their own nothing parts in 3709 steps, 30 s with pairs. So a difference here is state that one match
 ## leaves to the next, or chance that is not the seed's.
 func test_history_is_seeded() -> void:
+	# Apprentices can both attempt pairs and fumble. Check that exact
+	# history, then replay a pair release with more practiced hands.
+	await _same_history(2, 2, 105, false)
+	await _same_history(5, 4, 1, true)
+
+
+func _same_history(left: int, right: int, sd: int, require_launch: bool) -> void:
 	var runs := []
 	for i in 2:
 		await get_tree().process_frame     # (begun between two steps, both of them: begun inside one, the first step is another)
 		var home := Duel.own_space(self)
-		runs.append(await Duel.play(home, 2, 2, 105, 12.0))
+		runs.append(await Duel.play(home, left, right, sd, 12.0))
 		home.queue_free()
 	var a: Dictionary = runs[0]
 	var b: Dictionary = runs[1]
 	t.check(a.ended and b.ended and a.history[0].size() > 4 and a.history[1].size() > 4, "both rounds ran with decisions")
-	t.check(not (a.pairs[0] as Dictionary).is_empty() or not (a.pairs[1] as Dictionary).is_empty(), "with a unique pair among them")
+	var attempted := false
+	for side: Array in a.history:
+		attempted = attempted or side.any(func(e): return e.what == "pair")
+	t.check(attempted, "both replays exercise planning a unique pair, seed %d" % sd)
+	if require_launch:
+		var launched := false
+		for side: Dictionary in a.pairs:
+			launched = launched or side.keys().any(func(k): return "+" in k and " " not in k and int(side[k]) > 0)
+		t.check(launched, "paid unique pair actually launched, seed %d" % sd)
 	for k: String in ["history", "hits", "mana", "wards", "pairs", "voxels_lost"]:
 		t.eq(a.get(k), b.get(k), "same seed, same %s" % k)
 

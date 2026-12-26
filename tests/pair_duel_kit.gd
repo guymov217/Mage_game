@@ -1,6 +1,13 @@
 extends "res://tests/pair_kit.gd"
 ## A real offline duel, without the School Lab, whose books hold the unique pairs.
-const BOOK := {"leech": ["heart", "drop"],
+const BOOK := {"open_grave": ["star", "two_bars"],
+	"ossuary": ["star", "square"],
+	"blind_spot": ["eye", "crescent"],
+	"sunmote": ["plus", "omega"],
+	"clot": ["drop", "square"],
+	"drizzle": ["crescent", "wave"],
+	"redwater": ["drop", "wave"],
+	"leech": ["heart", "drop"],
 	"icicle": ["less_than", "triangle"],
 	"nightglass": ["crescent", "triangle"],
 	"burning_glass": ["plus", "M"],

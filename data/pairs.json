@@ -918,5 +918,288 @@
         "why": "attach a drinking vine while a visible wound is still open"
       }
     ]
+  },
+  "blood+water": {
+    "script": "res://scripts/duel/pairs/redwater.gd",
+    "tuning": "lab.redwater",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "wall",
+        "when": [
+          "healthy_arm",
+          "runs",
+          "near",
+          "no_ward"
+        ],
+        "why": "stretch a red curtain across his escape route"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "healthy_arm",
+          "runs",
+          "no_ward"
+        ],
+        "why": "leave a trail of real footprints before the runner disappears"
+      }
+    ]
+  },
+  "shadow+water": {
+    "script": "res://scripts/duel/pairs/drizzle.gd",
+    "tuning": "lab.drizzle",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "no_ward",
+          "close",
+          "runs",
+          "no_flames"
+        ],
+        "why": "rain on the approaching runner so lightning can find him"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "no_ward",
+          "he_draws",
+          "no_flames"
+        ],
+        "why": "mark his casting position with a moving raincloud"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "no_ward",
+          "cornered",
+          "runs",
+          "no_flames"
+        ],
+        "why": "leave a rain curtain over his escape route"
+      }
+    ]
+  },
+  "blood+earth": {
+    "script": "res://scripts/duel/pairs/clot.gd",
+    "tuning": "lab.clot",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "healthy_arm",
+          "no_ward",
+          "he_draws",
+          "still"
+        ],
+        "arm": true,
+        "why": "lock the exposed elbow while the pen is out"
+      },
+      {
+        "form": "burst",
+        "when": [
+          "healthy_arm",
+          "no_ward",
+          "close",
+          "runs"
+        ],
+        "why": "catch the nearest joint in a fan of setting blood"
+      }
+    ]
+  },
+  "light+levitation": {
+    "script": "res://scripts/duel/pairs/sunmote.gd",
+    "tuning": "lab.sunmote",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "no_ward",
+          "visible_fire"
+        ],
+        "why": "lift a burning foe so the fire on his robe pushes him too"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "no_ward",
+          "cornered",
+          "on_floor"
+        ],
+        "why": "drive him into the nearby wall with light"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "no_ward",
+          "still",
+          "he_draws"
+        ],
+        "why": "keep the ray on a stationary caster and steer his drift"
+      },
+      {
+        "form": "burst",
+        "when": [
+          "no_ward",
+          "close",
+          "runs"
+        ],
+        "why": "scatter the rush with three lights"
+      }
+    ]
+  },
+  "psychic+shadow": {
+    "script": "res://scripts/duel/pairs/blind_spot.gd",
+    "tuning": "lab.blind_spot",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "wall",
+        "when": [
+          "no_ward",
+          "faces_me",
+          "near",
+          "runs"
+        ],
+        "why": "slip out of sight when the runner looks through the lens"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "no_ward",
+          "faces_me",
+          "he_draws"
+        ],
+        "why": "hide the caster while the foe watches the wand"
+      }
+    ]
+  },
+  "necromancy+earth": {
+    "script": "res://scripts/duel/pairs/ossuary.gd",
+    "tuning": "lab.ossuary",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "no_ward",
+          "he_draws",
+          "still"
+        ],
+        "arm": true,
+        "why": "crack a raised forearm with a stone-headed spear"
+      },
+      {
+        "form": "nova",
+        "when": [
+          "no_ward",
+          "runs",
+          "close"
+        ],
+        "why": "catch a runner by the ankle in a ring of hands"
+      }
+    ]
+  },
+  "necromancy+space": {
+    "script": "res://scripts/duel/pairs/open_grave.gd",
+    "tuning": "lab.open_grave",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "still",
+          "on_floor",
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "open the grave beneath a caster holding still to draw"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "on_floor",
+          "cornered",
+          "runs",
+          "no_ward"
+        ],
+        "why": "put a line of grabbing hands across the escape route"
+      },
+      {
+        "form": "raise",
+        "when": [
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "make a stationary foe jump clear of the opening"
+      }
+    ]
   }
 }

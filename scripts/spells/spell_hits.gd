@@ -195,6 +195,11 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 		# HitQueue.landed. Attribute it at contact, not after death.
 		if ev.school != "" and (J > 0.0 or (J < 0.0 and ev.momentum() > 0.0)):
 			f.get_meta(&"open_match").credit(f.slot, ev.caster_id)
+	# A Clot that takes a direct knock must do so before robe, bone or voxels.
+	if ev.kind == "blunt" and part.has_meta(&"clot_cuff") and not f is Creature:
+		var cuff: Variant = part.get_meta(&"clot_cuff")
+		if is_instance_valid(cuff) and cuff.absorb(ev, part, J):
+			return {"side": [], "clot": true}
 	# (One spell is one blow on each part it reaches: a Burst's several shares on one part, or its blow on a part it has already
 	# struck, do not make the first stage and the second of the two (DESIGN "כריתה דורשת שני שלבים"): what it struck once it
 	# may not take off.)

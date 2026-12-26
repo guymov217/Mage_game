@@ -318,7 +318,7 @@ func _trigger(s: Seal, J: float) -> void:
 	note("burst",String(s.part.part_name))
 
 
-func _landed(h: HitEvent, f: Fighter, part: VoxelPart, _res: Dictionary) -> void:
+func _landed(h: HitEvent, f: Fighter, part: VoxelPart, res: Dictionary) -> void:
 	if retired or h.get_meta(&"rivet",-1) == cast_id:
 		return
 	for s: Seal in seals.duplicate():
@@ -328,7 +328,7 @@ func _landed(h: HitEvent, f: Fighter, part: VoxelPart, _res: Dictionary) -> void
 			_unseal(s,"melted")
 		elif h.school == "life" and SpellHits.teammate(h.caster_id,f):
 			_unseal(s,"healed")
-		elif h.kind == "blunt":
+		elif h.kind == "blunt" and not res.get("clot",false):
 			_trigger(s,h.momentum())
 
 

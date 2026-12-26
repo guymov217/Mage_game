@@ -3,6 +3,7 @@ extends RefCounted
 ## ungated 20-seed balance probes. Returns values with no scene references.
 
 const Kit := preload("res://tests/duel_c_kit.gd")
+const PairCast := preload("res://scripts/duel/pairs/pair_cast.gd")
 
 
 ## A place with a physics space of its own. Matches that share a space do not start alike: the engine hands the second one the body numbers the
@@ -40,9 +41,10 @@ static func play(parent: Node, a: int, b: int, sd: int, seconds: float, beginner
 			row[id + " dmg"] = snappedf(float(row.get(id + " dmg", 0.0)) + float(res.get("dmg", 0.0)), 0.01))
 	var u := m.court.get_node_or_null("UniquePairs")
 	if u != null:
-		u.said.connect(func(c: Node, _e: String) -> void:
-			if not c.has_meta(&"counted") and is_instance_valid(c.source):
-				c.set_meta(&"counted", true)
+		# A paid shot may miss without ever emitting a contact or an art cue.
+		# UniquePairs attaches the event and slot before parenting each shot.
+		u.child_entered_tree.connect(func(c: Node) -> void:
+			if c is PairCast and c.ev.has_meta(&"unique_pair") and is_instance_valid(c.source):
 				var row: Dictionary = pairs[c.source.slot]
 				var id: String = c.spec.subject + "+" + c.spec.payload
 				row[id] = int(row.get(id, 0)) + 1)

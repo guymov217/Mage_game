@@ -245,6 +245,12 @@ func _die(why: String) -> void:
 
 # ------------------------------------------------------------------------------------------------ the brain
 
+## The yoke turns across the target (see tick). The forward stroke
+## of its swing points along local X, a quarter turn from the yoke.
+func gaze_axis() -> Vector3:
+	return Vector3.UP.cross(super.gaze_axis())
+
+
 func tick(dt: float) -> void:
 	clock += dt
 	since += dt
