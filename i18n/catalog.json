@@ -3288,5 +3288,8 @@
  ],
  "Your water coat slows the first shot. It can still hit you.": [
   "scripts/ordan/book/grimoire.gd:252"
+ ],
+ "Iron pin. Magnets can pull it from a wet hand.": [
+  "scripts/ordan/hub/wand_workshop.gd:87"
  ]
 }
