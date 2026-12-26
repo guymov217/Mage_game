@@ -1635,6 +1635,14 @@ func _classify_tail(tail: PackedVector2Array, glyph: PackedVector2Array, gbox: R
 							var blended := b_vec.normalized() * 2.0 + lead.normalized()
 							aim = rad_to_deg(absf(blended.angle_to(to_caster)))
 						break
+				# The sampled tip can straddle the turn. Accept the direction
+				# after that corner only for a long, straight return already
+				# close to the caster. Do not turn a straight Rune into a hook.
+				if aim > _imbue_aim and aim <= _imbue_aim + rad_to_deg(atan(_bow)) and _has_power("imbue") and tail.size() >= apex + 5:
+					var leg := tail.slice(apex + 1)
+					var back := leg[-1] - leg[0]
+					if back.dot(b_vec) >= 0.75 * b_vec.length_squared() and _bow_of(leg) <= _bow and rad_to_deg(absf(a_vec.angle_to(back))) >= _imbue_turn:
+						aim = rad_to_deg(absf(back.angle_to(caster - leg[0])))
 				# (where an imbue has no power, only a hook with a long way back is one)
 				if aim <= _imbue_aim and (_has_power("imbue") or b_vec.length() >= _core_hook * gdiag):
 					return {"ending": "imbue", "apex": apex, "straight": 1.0, "len": clampf(b_vec.length() / (0.5 * gdiag), 0.0, 1.0), "dir": b_vec.normalized()}
@@ -1899,6 +1907,15 @@ func _orbit_of(tail: PackedVector2Array, glyph: PackedVector2Array, gbox: Rect2)
 	var w := rb.size.x
 	if w < (_orb_width_gp if _gamepad else _orb_width) * gdiag or rb.size.y > _orb_aspect * w:
 		return _why_not("orbit", "width %.2f aspect %.2f" % [w / gdiag, rb.size.y / maxf(w, 1e-6)])
+	# A retraced straight line can add up to a full turn from two reversals.
+	# A real orbit sweeps out area even when drawn very flat. Test only the
+	# candidate ring, relative to its own box, independent of scale or sense.
+	if rb.size.y < w * 0.16:
+		var twice_area := 0.0
+		for i in range(1, ring.size()):
+			twice_area += (ring[i - 1] - ring[0]).cross(ring[i] - ring[0])
+		if absf(twice_area) <= rb.get_area() * 0.50:
+			return _why_not("orbit", "retraced line")
 	if rb.get_center().y < gbox.get_center().y + _orb_below * gdiag:
 		return _why_not("orbit", "below %.2f" % ((rb.get_center().y - gbox.get_center().y) / gdiag))
 	if ring[0].y > gbox.end.y + _orb_lead * gdiag:
