@@ -3279,5 +3279,14 @@
  ],
  "A surge of water crackles with lightning.": [
   "scripts/ordan/book/grimoire.gd:250"
+ ],
+ "Each drop stops one shot from either side.": [
+  "data/interactions.json matrix water>levitation"
+ ],
+ "The water globe traps solid shots, then lets them fall.": [
+  "data/interactions.json matrix levitation>water"
+ ],
+ "Your water coat slows the first shot. It can still hit you.": [
+  "scripts/ordan/book/grimoire.gd:252"
  ]
 }

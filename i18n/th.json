@@ -1044,5 +1044,8 @@
  "The shock traveled through the water underfoot.": "กระแสไฟแล่นผ่านน้ำที่อยู่ใต้เท้า",
  "A spike of ice pierces the target.": "หนามน้ำแข็งแทงทะลุเป้าหมาย",
  "A seed strikes the target.": "เมล็ดพุ่งชนเป้าหมาย",
- "A surge of water crackles with lightning.": "สายฟ้าแลบแปลบปลาบในคลื่นน้ำ"
+ "A surge of water crackles with lightning.": "สายฟ้าแลบแปลบปลาบในคลื่นน้ำ",
+ "Each drop stops one shot from either side.": "หยดน้ำแต่ละหยดกันได้หนึ่งนัด ไม่ว่าจะยิงมาจากฝั่งไหน",
+ "The water globe traps solid shots, then lets them fall.": "ลูกบอลน้ำดักกระสุนที่มีมวลไว้ แล้วปล่อยให้ร่วงลงมา",
+ "Your water coat slows the first shot. It can still hit you.": "เกราะน้ำทำให้กระสุนนัดแรกช้าลง แต่ยังโดนตัวคุณได้"
 }

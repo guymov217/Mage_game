@@ -1044,5 +1044,8 @@
  "The shock traveled through the water underfoot.": "La décharge s’est propagée dans l’eau au sol.",
  "A spike of ice pierces the target.": "Une pointe de glace transperce la cible.",
  "A seed strikes the target.": "Une graine frappe la cible.",
- "A surge of water crackles with lightning.": "Une vague d’eau crépite d’éclairs."
+ "A surge of water crackles with lightning.": "Une vague d’eau crépite d’éclairs.",
+ "Each drop stops one shot from either side.": "Chaque goutte bloque un tir, quel que soit le côté d’où il vient.",
+ "The water globe traps solid shots, then lets them fall.": "La sphère d’eau retient les projectiles solides puis les lâche.",
+ "Your water coat slows the first shot. It can still hit you.": "Le manteau d’eau ralentit le premier tir. Il peut encore te toucher."
 }

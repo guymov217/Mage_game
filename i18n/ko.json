@@ -1044,5 +1044,8 @@
  "The shock traveled through the water underfoot.": "발밑의 물을 타고 전류가 흘렀다.",
  "A spike of ice pierces the target.": "얼음 가시가 대상을 꿰뚫는다.",
  "A seed strikes the target.": "씨앗이 대상을 강타한다.",
- "A surge of water crackles with lightning.": "몰려오는 물결에 번개가 튄다."
+ "A surge of water crackles with lightning.": "몰려오는 물결에 번개가 튄다.",
+ "Each drop stops one shot from either side.": "물방울 하나가 어느 쪽에서 날아오든 한 발을 막습니다.",
+ "The water globe traps solid shots, then lets them fall.": "물의 구체가 물리 투사체를 가뒀다가 아래로 떨어뜨립니다.",
+ "Your water coat slows the first shot. It can still hit you.": "물의 망토가 첫 투사체를 늦추지만 여전히 맞을 수 있어요."
 }

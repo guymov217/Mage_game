@@ -33,6 +33,8 @@ const SAMPLES := [
 	["water", "earth", "rune", false, "", S.SMALL, "Mud Snare"],
 	["earth", "telekinesis", "beam", false, "", S.MEDIUM, "Hurled Stone Ray"],
 	["blades", "water", "bolt", false, "", S.MEDIUM, "Razor-Water Lance"],
+	["water", "levitation", "bolt", false, "", S.MEDIUM, "Rain Veil Lance"],
+	["levitation", "water", "bolt", false, "", S.MEDIUM, "Floating Water Lance"],
 	["water", "", "wall", false, "", S.MEDIUM, "Water Wall"],
 	["ice", "", "rune", false, "", S.SMALL, "Frost Snare"],
 	["air", "", "beam", false, "", S.MEDIUM, "Wind Ray"],
@@ -228,6 +230,16 @@ func test_every_name_renders_in_every_language() -> void:
 						if nm.contains(SpellNames.MISSING_L) or nm.strip_edges() == "" or _hebrew(nm):
 							gaps.append(nm)
 		check(gaps.is_empty(), "%s: all %d names render whole (%d do not: %s)" % [c, n, gaps.size(), ", ".join(gaps.slice(0, 3))])
+
+
+func test_rain_veil_and_floating_water_are_distinct_for_each_delivery() -> void:
+	for c: String in LANGS:
+		for form: String in Grammar.FORMS:
+			var screen := SpellNames.render(Grammar.name_parts("water", "levitation", form, false), c)
+			var globe := SpellNames.render(Grammar.name_parts("levitation", "water", form, false), c)
+			for nm: String in [screen, globe]:
+				check(not nm.strip_edges().is_empty() and not nm.contains(SpellNames.MISSING_L), "%s %s complete name" % [c, form])
+			check(screen != globe, "%s %s distinguishes the rain screen and globe" % [c, form])
 
 
 func test_every_ordered_pair_reads_differently_in_every_language() -> void:

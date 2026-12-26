@@ -248,6 +248,8 @@ static func effect(row: Dictionary) -> String:
 			"icicle_pin": return Loc.t("A spike of ice pierces the target.")
 			"leech_flow": return Loc.t("A seed strikes the target.")
 			"pulse_step": return Loc.t("A surge of water crackles with lightning.")
+	if row.subject == "levitation" and row.get("payload") == "water" and row.form == "imbue":
+		return Loc.t("Your water coat slows the first shot. It can still hit you.")
 	var pair := Grammar.matrix_entry(row.subject, row.get("payload", ""))
 	if not pair.is_empty():
 		var summary := String(pair.get("result", ""))

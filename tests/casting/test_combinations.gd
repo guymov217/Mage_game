@@ -181,7 +181,7 @@ func test_existing_names_unchanged() -> void:
 	# the doc's 15 pairs and 2 order rules (אינטראקציות בין אלמנטים, הסדר קובע, the blades chapter)
 	var inter := _json("res://data/interactions.json")
 	eq((inter["pairs"] as Array).size(), 15, "15 pairs")
-	eq((inter["order_rules"] as Array).size(), 2, "2 order rules")
+	eq((inter["order_rules"] as Array).size(), 3, "three order rules including the two floating water deliveries")
 	for p: Dictionary in inter["pairs"]:
 		var a := String(p["a"])
 		var b := String(p["b"])
@@ -192,13 +192,14 @@ func test_existing_names_unchanged() -> void:
 			eq(Grammar.reaction_name(b, a), String(p["name"]), "%s then %s" % [b, a])
 	for o: Dictionary in inter["order_rules"]:
 		eq(Grammar.reaction_name(String(o["subject"]), String(o["payload"])), String(o["name"]), "order rule")
+		eq(Grammar.matrix_entry(o["subject"], o["payload"]).get("name"), o["name"], "order rule and book agree")
 	var names := [
 		["fire", "water", "Steam Lance"], ["water", "fire", "Steam Lance"], ["water", "ice", "Freezing Lance"],
 		["water", "lightning", "Charged Lance"], ["air", "fire", "Firestorm Lance"], ["fire", "air", "Blastfire Lance"],
 		["earth", "fire", "Magma Lance"], ["water", "earth", "Mud Lance"], ["ice", "air", "Blizzard Lance"],
 		["earth", "telekinesis", "Hurled Stone Lance"], ["necromancy", "earth", "Bone and Stone Lance"],
 		["fire", "necromancy", "Pyre Lance"], ["psychic", "necromancy", "Puppet Lance"],
-		["levitation", "water", "Floating Water Lance"], ["lightning", "metal", "Conduction Lance"],
+		["water", "levitation", "Rain Veil Lance"], ["levitation", "water", "Floating Water Lance"], ["lightning", "metal", "Conduction Lance"],
 		["blades", "fire", "Searing Lance"], ["blades", "ice", "Frostbite Lance"], ["ice", "blades", "Frost-Razor Lance"],
 	]
 	for c: Array in names:
@@ -318,7 +319,7 @@ func test_named_pairs_and_counts() -> void:
 	eq(int(kinds["double"]), 28, "28 doubles")
 	eq(int(kinds["named"]), 237, "237 named mixed pairs (DESIGN: target 150-250)")
 	eq(int(kinds["plain"]), 519, "519 plain pairs")
-	eq(names.size(), 208, "208 names on mixed pairs (29 kept by both orders)")
+	eq(names.size(), 209, "209 names on mixed pairs (28 kept by both orders)")
 	eq(control, 448, "448 pairs in the control tier")
 	# the two retired school parts (DESIGN "שני תארים שהוחלפו")
 	eq(Grammar.adjective("lightning"), "Shock", "lightning's part")

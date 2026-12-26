@@ -317,6 +317,12 @@
    "data/interactions.json pairs psychic+necromancy"
   ]
  },
+ "Rain Veil": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json order_rules water>levitation"
+  ]
+ },
  "Floating Water": {
   "kind": "modifier",
   "from": [

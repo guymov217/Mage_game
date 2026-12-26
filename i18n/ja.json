@@ -1044,5 +1044,8 @@
  "The shock traveled through the water underfoot.": "足元の水を伝って電撃が走った。",
  "A spike of ice pierces the target.": "氷のとげが標的を貫く。",
  "A seed strikes the target.": "種が標的に命中する。",
- "A surge of water crackles with lightning.": "押し寄せる水の中で稲妻が弾ける。"
+ "A surge of water crackles with lightning.": "押し寄せる水の中で稲妻が弾ける。",
+ "Each drop stops one shot from either side.": "水滴一つにつき、どちら側からの弾でも一発だけ防ぐ。",
+ "The water globe traps solid shots, then lets them fall.": "水の球が実体のある弾を閉じ込め、やがて地面に落とす。",
+ "Your water coat slows the first shot. It can still hit you.": "水の衣は最初の一発を遅くする。当たることはあるので注意。"
 }

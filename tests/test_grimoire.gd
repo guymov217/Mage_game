@@ -50,6 +50,46 @@ func test_contact_unlocks_a_translated_name_and_keeps_the_working_drawing() -> v
 	t.check(not Book.rename_spell(known.key, "?"), "reserved discovery marker")
 
 
+func test_water_screen_and_globe_keep_distinct_titles_on_reload() -> void:
+	var screen := Book.record(_attempt("known", "water", "levitation"))
+	var globe := Book.record(_attempt("known", "levitation", "water"))
+	var screen_title := Book.title(screen)
+	var globe_title := Book.title(globe)
+	t.check(screen_title != globe_title and screen_title != "?" and globe_title != "?", "two discoveries")
+	t.check(Book.rename_spell(globe.key, "Bubble"), "personal name only on the globe")
+	Save.reset()
+	Save.load_save()
+	var pages := Book.entries()
+	if not t.check(pages.size() == 2, "both water orders restored"):
+		return
+	t.eq(Book.title(pages[0]), "Bubble", "custom name survives a reload")
+	t.eq(Book.title(pages[1]), screen_title, "the screen keeps its own name")
+	t.check(Book.rename_spell(globe.key, ""), "restore localized globe title")
+	t.eq(Book.title(Book.entries()[0]), globe_title, "globe returns to its own title")
+
+
+func test_floating_water_effects_include_the_coat_exception_in_each_language() -> void:
+	var previous := Loc.code()
+	var english := ["Each drop stops one shot from either side.", "The water globe traps solid shots, then lets them fall.",
+		"Your water coat slows the first shot. It can still hit you."]
+	var pages := []
+	for args: Array in [["water", "levitation", "bolt"], ["levitation", "water", "bolt"], ["levitation", "water", "imbue"]]:
+		var event := _attempt("known", args[0], args[1], args[2])
+		event.effect = ""
+		pages.append(Book.record(event))
+	for locale: Array in Loc.LANGS:
+		var code := String(locale[0])
+		Loc.apply(code)
+		var seen := {}
+		for i in pages.size():
+			var actual := Book.effect(pages[i])
+			t.eq(actual, Loc.t(english[i]), code + " expected water effect")
+			t.check(not actual.is_empty() and (actual == english[i]) == (code == "en"), code + " translated")
+			seen[actual] = true
+		t.eq(seen.size(), 3, code + " screen, globe and coat are distinct")
+	Loc.apply(previous)
+
+
 func test_direction_and_form_are_distinct_but_count_each_payload_once() -> void:
 	var a := _attempt("known")
 	a.effect = ""

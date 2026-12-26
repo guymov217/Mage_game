@@ -51,6 +51,7 @@
  "Bone and Stone": {"stem": "Knochen-und-Stein", "hyphen": true},
  "Pyre": {"stem": "Totenfeuer", "hyphen": true},
  "Puppet": "Marionetten",
+ "Rain Veil": {"stem": "Regenschleier", "hyphen": true},
  "Floating Water": {"stem": "Schwebewasser", "hyphen": true},
  "Conduction": {"stem": "Leitstrom", "hyphen": true},
  "Blastfire": {"stem": "Sprengfeuer", "hyphen": true},
