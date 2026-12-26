@@ -483,3 +483,10 @@ test_pairs_wet_line
 test_pairs_cleaver
 test_pairs_scythe
 test_frostbite
+test_pairs_wave1e
+test_undertow
+test_ricochet_volley
+test_whiplash
+test_rivet
+test_hook
+test_hand_pairs

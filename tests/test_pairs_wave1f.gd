@@ -123,40 +123,5 @@ func test_imperfect_blade_pairs_launch_on_the_first_try() -> void:
 	await noisy_bolts(["searing", "wet_line", "cleaver", "scythe", "frostbite"])
 
 
-## Drop all colours and project the actual voxels against the same image
-## plane. Equal silhouettes cannot pass merely by using different palettes.
 func test_the_blade_walls_have_different_shapes_at_twelve_metres() -> void:
-	var masks := {}
-	for id: String in ["searing", "wet_line", "cleaver", "scythe", "frostbite"]:
-		var m := await plain()
-		await lane(m, 7.0)
-		var centre := m.wizard(1).f.torso.global_position.slide(UP) - Vector3.RIGHT * 2.0
-		var c := await cast_pair(m, BOOK[id], "wall", centre)
-		await Kit.steps(self, 42)
-		if not t.check(is_instance_valid(c) and c.spec.form == "wall", id + " wall is standing"):
-			await Kit.close(self, m)
-			continue
-		var cubes := []
-		c.paint(cubes)
-		var mask := {}
-		var forward: Vector3 = c.flat_aim()
-		var right := forward.cross(UP)
-		for block: Array in cubes:
-			var d: Vector3 = block[0] - centre
-			var scale_px := 180.0 / maxf(1.0, 12.0 + d.dot(forward))
-			var at := Vector2(d.dot(right), d.y - 1.0) * scale_px
-			var r := maxf(0.5, float(block[1]) * 0.5 * scale_px)
-			for x in range(floori(at.x - r), ceili(at.x + r)):
-				for y in range(floori(at.y - r), ceili(at.y + r)):
-					mask[Vector2i(x, y)] = true
-		t.check(mask.size() > 10, id + " has a visible silhouette")
-		for other: String in masks:
-			var prior: Dictionary = masks[other]
-			var common := 0
-			for cell: Vector2i in mask:
-				common += int(prior.has(cell))
-			var ratio := float(common) / maxi(1, mask.size() + prior.size() - common)
-			print("WALL MASK ", id, " ", other, " ", ratio)
-			t.check(ratio < 0.80, "%s and %s should differ without colour" % [id, other])
-		masks[id] = mask
-		await Kit.close(self, m)
+	await distinct_walls(["searing", "wet_line", "cleaver", "scythe", "frostbite"])

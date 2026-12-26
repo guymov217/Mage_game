@@ -1,6 +1,12 @@
 extends "res://tests/pair_kit.gd"
 ## A real offline duel, without the School Lab, whose books hold the unique pairs.
-const BOOK := {"frostbite": ["barb", "triangle"],
+const BOOK := {"hook": ["barb", "C"],
+	"rivet": ["triangle", "C"],
+	"whiplash": ["spiral", "C"],
+	"ricochet_volley": ["square", "C"],
+	"undertow": ["wave", "C"],
+	"fire_grasp": ["M", "C"],
+	"frostbite": ["barb", "triangle"],
 	"scythe": ["barb", "spiral"],
 	"cleaver": ["barb", "square"],
 	"searing": ["barb", "M"], "wildfire": ["Y", "M"], "firewild": ["M", "Y"], "lifeline": ["heart", "C"], "bonesetter": ["C", "heart"],
