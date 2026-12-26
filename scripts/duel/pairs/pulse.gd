@@ -210,7 +210,7 @@ func trace(a: Vector3, b: Vector3) -> void:
 
 
 ## Burn the actual entry point. Every jolt shares the same per-body allowance.
-func jolt(f: Fighter, p: VoxelPart, at: Vector3, d: Vector3, k: float, beat: bool) -> void:
+func jolt(f: Fighter, p: VoxelPart, at: Vector3, d: Vector3, k: float, beat: bool, wet_feet := false) -> void:
 	if not home.can_hit(f) or not is_instance_valid(p) or p.severed or p.missing or DuelDodge.passing(f):
 		return
 	d = flat_aim() if d.is_zero_approx() else d.normalized()
@@ -243,6 +243,13 @@ func jolt(f: Fighter, p: VoxelPart, at: Vector3, d: Vector3, k: float, beat: boo
 		Knockback.push_only(f, Knockback.body_mass(f) * float(cfg.jolt_mps) * float(home.room.yields(f)),
 			(away + UP * 0.51).normalized(), at, "lightning")
 	note("jolts", int(told.get("jolts", 0)) + 1)
+	# The wet_step cue can also play for exhausted arcs or a raised font.
+	if beat and wet_feet and f != source and not told.has("charged_step"):
+		if f is Creature and duel == null:
+			# A queued creature hit may still be discarded on leaving a room.
+			h.set_meta(&"charged_step", true)
+		else:
+			note("charged_step", f)
 
 
 ## If only one boot is wet, hit that shin. A creature conducts through
@@ -285,7 +292,7 @@ func _tick() -> void:
 		var point := p.global_position - UP * p.half_ext.y * 0.7
 		var d := flat_aim().cross(UP) * (1.0 if n % 2 == 0 else -1.0)
 		trace(from + UP * 0.06, point + UP * 0.32)
-		jolt(f, p, point, d + UP * 0.58, float(cfg.pulse_k), true)
+		jolt(f, p, point, d + UP * 0.58, float(cfg.pulse_k), true, not feet.is_empty())
 		splash(from, UP, 8, 2.2, 0.06, [Art.GOLD, Art.CYAN], 0.9)
 		note("backwash" if f == source else "wet_step", f)
 

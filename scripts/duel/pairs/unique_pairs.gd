@@ -10,6 +10,7 @@ const Mix := preload("res://scripts/spells/spell_mix.gd")
 const Release := preload("res://scripts/duel/pairs/release.gd")
 const RoomWater := preload("res://scripts/duel/pairs/room_water.gd")
 const Scar := preload("res://scripts/duel/pairs/scar.gd")
+const FieldNotes := preload("res://scripts/ordan/book/field_notes.gd")
 const FILE := "res://data/pairs.json"
 static var _table := {}
 
@@ -156,6 +157,7 @@ func launch(ev: CastEvent) -> bool:
 	casts.append(c)
 	last = c
 	Release.spawn(self, ev.tip, ev.aim_dir, s.size_class, c.release_look(), serial)
+	FieldNotes.watch(c)
 	c.start()
 	if c.lasting:
 		var mine := casts.filter(func(x): return x.lasting and not x.retired and x.source == c.source)

@@ -7,6 +7,8 @@ const SAVE_KEY := "grimoire"
 const MAX_TRACE := 96
 const MAX_ALIAS := 32
 const STATES := ["seen", "tried", "known"]
+const FIELD_IDS := {"size+ice": "icicle_pin", "life+blood": "leech_flow", "lightning+water": "pulse_step"}
+const FIELD_FORMS := ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"]
 
 
 static func key_for(subject: String, payload: String, form: String) -> String:
@@ -102,6 +104,22 @@ static func _saved() -> Array:
 	return data if data is Array else []
 
 
+## A saved note is an ID tied to one ordered pair on one learned page.
+## Never display arbitrary save strings or inherit a note from its reverse.
+static func observations(row: Dictionary) -> Array:
+	if row.get("state") != "known" or not row.get("observations") is Array or row.get("form") not in FIELD_FORMS:
+		return []
+	var key := _key(row)
+	if key.is_empty() or not row.get("key") is String or row.key != key:
+		return []
+	var id := String(FIELD_IDS.get(row.subject + "+" + row.get("payload", ""), ""))
+	if not id.is_empty():
+		for value: Variant in row.observations:
+			if value is String and value == id:
+				return [id]
+	return []
+
+
 static func _row(source: Dictionary, key: String) -> Dictionary:
 	var state: String = source.state
 	var known := state == "known"
@@ -109,7 +127,7 @@ static func _row(source: Dictionary, key: String) -> Dictionary:
 	var attempts := maxi(maxi(1, hits), _count(source.get("attempts"))) if state != "seen" else 0
 	return {"key": key, "subject": source.subject, "payload": source.get("payload", ""), "form": source.form,
 		"state": state, "trace": _pairs(source.get("trace")), "attempts": attempts, "hits": hits,
-		"alias": _text(source.get("alias"), MAX_ALIAS) if known else "",
+		"observations": observations(source), "alias": _text(source.get("alias"), MAX_ALIAS) if known else "",
 		"surface": _text(source.get("surface"), 48) if known else "",
 		"effect": _text(source.get("effect"), 240) if known else "",
 		"inverse": source.get("inverse") is bool and source.inverse}
@@ -154,7 +172,7 @@ static func record(attempt: Dictionary) -> Dictionary:
 		rows.remove_at(i)
 	else:
 		row = {"key": key, "subject": attempt.subject, "payload": attempt.get("payload", ""), "form": attempt.form,
-			"state": "seen", "attempts": 0, "hits": 0, "trace": [], "alias": "", "surface": "", "effect": "", "inverse": false}
+			"state": "seen", "attempts": 0, "hits": 0, "trace": [], "observations": [], "alias": "", "surface": "", "effect": "", "inverse": false}
 	if outcome != "seen":
 		row.attempts += 1
 	if outcome == "known":
@@ -170,6 +188,25 @@ static func record(attempt: Dictionary) -> Dictionary:
 	rows.push_front(row)
 	Save.set_value(SAVE_KEY, rows, true)
 	return row.duplicate(true)
+
+
+## A delayed reaction belongs to a cast already counted. It cannot count
+## again, replace the working example, or turn a sighting into a discovery.
+static func observe(subject: String, payload: String, form: String, id: String) -> bool:
+	if id.is_empty() or FIELD_IDS.get(subject + "+" + payload) != id or form not in FIELD_FORMS:
+		return false
+	var key := key_for(subject, payload, form)
+	var rows := _saved().duplicate()
+	var i := _find(rows, key)
+	if i < 0 or rows[i].state != "known":
+		return false
+	var row := _row(rows[i], key)
+	if not row.observations.is_empty():
+		return false
+	row.observations = [id]
+	rows[i] = row
+	Save.set_value(SAVE_KEY, rows, true)
+	return true
 
 
 ## Only a discovery has a name. Clearing an alias restores the translated name.
@@ -205,6 +242,12 @@ static func effect(row: Dictionary) -> String:
 	var observed := _text(row.get("effect"), 240)
 	if not observed.is_empty():
 		return Loc.t(observed)
+	# The ordinary hit must not explain a technique before it happens.
+	if row.get("surface") == "body":
+		match FIELD_IDS.get(row.subject + "+" + row.get("payload", ""), ""):
+			"icicle_pin": return Loc.t("A spike of ice pierces the target.")
+			"leech_flow": return Loc.t("A seed strikes the target.")
+			"pulse_step": return Loc.t("A surge of water crackles with lightning.")
 	var pair := Grammar.matrix_entry(row.subject, row.get("payload", ""))
 	if not pair.is_empty():
 		var summary := String(pair.get("result", ""))

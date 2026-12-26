@@ -232,6 +232,10 @@ func _session(id: String) -> void:
 	if OS.get_environment("CAST") != "":
 		casts = Array(OS.get_environment("CAST").split(",")).map(func(i): return shot.casts[int(i)])
 	m = await lab_match(casts[0][0], {"headless": false, "arena": String(shot.get("arena", "courtyard")) if OS.get_environment("ARENA") == "" else OS.get_environment("ARENA"), "pairs_both_seats": shot.get("both", false), "round_s": 300.0, "final_test_at_s": 290.0}.merged({"school_lab": false, "party": false, "foe": "still", "book": Wide.wide(), "clear_lane": true} if std else {}, true))
+	if setup and OS.get_environment("PAIR_NOTES") == "1":
+		m.inputs[0].capture_mouse = false
+		m.inputs[0].set_process_input(false)
+		m.inputs[0].human = true
 	m.inputs[0].frame_clock = true
 	m.inputs[1].frame_clock = true
 	var observed := {}
@@ -407,6 +411,17 @@ func _session(id: String) -> void:
 			var wanted: String = {"life+blood": "drank", "size+ice": "pinned", "lightning+water": "wet_step"}[id]
 			print("FILM observed ", id, " ", observed.keys())
 			check(observed.has(wanted), "example shows " + wanted)
+		if setup and OS.get_environment("PAIR_NOTES") == "1":
+			var book := preload("res://scripts/ordan/book/book_view.gd").new()
+			add_child(book)
+			await frames(3)
+			var notes := preload("res://scripts/ordan/book/grimoire.gd").observations(book.rows[book.active])
+			print("FILM notes ", id, " ", notes, " page ", book.rows[book.active].get("key"))
+			check(notes == [{"life+blood": "leech_flow", "size+ice": "icicle_pin", "lightning+water": "pulse_step"}[id]], "page earned " + id)
+			print("FILM spread ", _frame)
+			await frames(290)
+			book.queue_free()
+			await frames(3)
 		print("FILM take ", _shot, " ", began, " ", fired, " ", _frame)
 		var c: Variant = null
 		for x: Variant in pairs_of(m).casts if pairs_of(m) != null else []:
