@@ -13,7 +13,7 @@ const NOT_LINES := ["A", "B", "E", "F", "Esc", "Moon", "Bedrock", "Lectern", "Ha
 	"RobingProbe", "Aldric", "Venn", "Aldric Venn", "Net", "MenuShade", "PauseHints", "CurrentLanguage",
 	# node names, and the keys and pad buttons shown before a line
 	"InkHint", "Glyphs", "DoorScript", "TowerReaders", "B  ›  ", "A   ", "B   ", "X   ", "Y   ", "T   ", "F2   ", "Esc   ",
-	"Enter   "]
+	"Enter   ", "Solid", "F5", "RB   ", "R   "]
 ## Scripts that hold no player lines (font family names).
 const NOT_LINE_FILES := ["hub_fonts.gd"]
 ## Steam's 16 most played languages (scripts/autoload/loc.gd LANGS), English first.

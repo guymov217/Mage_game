@@ -6,6 +6,8 @@ const Exam = preload("res://scripts/ordan/hub/exam_board.gd")
 const Guide = preload("res://scripts/ordan/hub/class_guide.gd")
 const Group = preload("res://scripts/ordan/hub/study_group.gd")
 const Journal = preload("res://scripts/ordan/hub/academy_journal.gd")
+const Path = Journal.Path
+const Offer = preload("res://scripts/ordan/hub/quest_offer.gd")
 const Trail = preload("res://scripts/ordan/hub/campus_path.gd")
 var t
 
@@ -40,11 +42,38 @@ func test_every_chapter_has_a_named_reachable_contact() -> void:
 	hub.add_child(trail)
 	t.eq(Guide.HOSTS.size(),Course.BOOK.size(),"contact for each chapter")
 	for i in Course.BOOK.size():
-		guide.follow(-1)
+		s.open_class()
+		var journal := s.overlay as Journal
+		journal.key_press(KEY_RIGHT)
+		t.eq(journal.page,Journal.Page.STORY,"track from Chapters")
+		t.eq(journal.chapter,i,"first unfinished chapter in the journal")
+		journal.choose(42)
 		t.eq(guide.chapter,i,"first unfinished chapter")
-		t.eq(guide.destination,hub.study_spots[Guide.HOSTS[i]],"real interaction point")
-		var name_ := String(Guide.PUPILS[guide.story_station]).capitalize()
+		var station := int(Path.GIVERS[i])
+		t.eq(guide.story_station,station,"track the giver listed in Chapters")
+		var expected: HubSpot = hub.astronomy_spot if station == Path.LIO else hub.study_spots[station]
+		t.eq(guide.destination,expected,"real interaction point")
+		var name_ := "Lio" if station == Path.LIO else String(Guide.PUPILS[station]).capitalize()
 		t.check(Guide.contact(guide.story_station).contains(name_),"correct pupil named")
+		t.check(expected.enabled and guide.words()[1].contains(name_),"the named guide is available")
+		t.eq(s.guide.step.get("station",-1),station,"the compass goes to that same person")
+		t.eq(s.guide.goal_of(s.guide.step),expected.global_position,"the world route reaches their spot")
+		s.focus = expected
+		s.use()
+		if station == Path.LIO:
+			var offer := s.overlay as Offer
+			if t.check(offer != null,"Lio offers the chapter, not an unrelated lesson"):
+				t.eq(offer.step.chapter,i,"storm chapter")
+				offer.leave()
+		else:
+			var student := s.overlay as Group
+			if t.check(student != null,"the marked pupil answers"):
+				t.check(student.story_offer,"the marked pupil offers the story")
+				t.eq(student.station,station,"matching pupil")
+				student.leave()
+		s.focus = null
+		if s.overlay != null:
+			break  # An unexpected panel already failed the assertion. Do not open another over it.
 		var p := guide.destination.global_position
 		var goal := Vector2(p.x,-p.z)
 		for room: String in ["court","hall","robing","library"]:

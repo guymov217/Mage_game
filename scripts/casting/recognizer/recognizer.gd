@@ -860,9 +860,17 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 				if absi(si - apex_i) <= 3:
 					cue = 1.0
 		var p := clampf(0.5 * cue + 0.25 * float(cl.get("straight", 1.0)) + 0.25 * float(cl.get("len", 1.0)), 0.0, 1.0)
+		var closes: bool = c["kind"] != "nova" and cl["ending"] != "orbit" and _tail_closes(tpts, gpts, gbox, cl["ending"] != "wall")
+		# A corner on the final edge may look like a lasso lead. If it
+		# returns to the first dot just as the small loop starts, count
+		# it as closing the glyph. A separate flick or stop keeps its cue.
+		if c["kind"] == "corner" and cl["ending"] == "tether" and cue < _lead_cue:
+			var join := CLOSED_END_FRAC * gbox.size.length()
+			if tpts[0].distance_to(gpts[0]) > join and tpts[int(cl["lead_end"])].distance_to(gpts[0]) <= join:
+				closes = true
 		var group: Array = returns if cl.get("rounded", false) else hyps
 		group.append({"kind": c["kind"], "cut": ci3, "ending": cl["ending"], "p": p, "cue": cue, "charge": float(c.get("stop", 0.0)),
-			"dir": cl.get("dir", Vector2.ZERO), "gpts": gpts, "closes": c["kind"] != "nova" and cl["ending"] != "orbit" and _tail_closes(tpts, gpts, gbox, cl["ending"] != "wall"),
+			"dir": cl.get("dir", Vector2.ZERO), "gpts": gpts, "closes": closes,
 			"xloops": int(cl.get("loops", 0)), "apex": ci3 + int(cl.get("apex", 0)), "stop_cue": stop_cue,
 			"tail_need": _flick_need(cl["ending"], tpts, gbox, speed_cue)})
 	_ring_pass(hyps, pts, cum, total, syms, opts, strict, corners)

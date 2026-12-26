@@ -20,7 +20,7 @@ const Course = Lesson.Course
 const Exam = Path.Exam
 const KEY := Lesson.KEY
 const PUPILS := Lesson.PUPILS
-const HOSTS := [0,2,3,1,4,5,6,7]
+const HOSTS := Path.GIVERS
 const Trail = preload("res://scripts/ordan/hub/campus_path.gd")
 # The strip is anchored to the center of the screen, with room for its
 # arrow on either end. Use its real bounds for other HUD elements.
@@ -115,7 +115,9 @@ func follow(subject: int) -> void:
 				target = i
 				best = dist
 	var station := target if target >= 0 else story_station
-	if station >= 0 and station < hub.study_spots.size():
+	if station == Path.LIO:
+		destination = hub.astronomy_spot
+	elif station >= 0 and station < hub.study_spots.size():
 		destination = hub.study_spots[station]
 	elif Exam.complete() and not Exam.graduated():
 		for spot: HubSpot in hub.spots:
@@ -133,7 +135,9 @@ func follow_story() -> void:
 	var world := _world()
 	if world == null:
 		return
-	if story_station < 0 or not is_instance_valid(destination):
+	# Lio is the stargazer, not a table. Use his chapter offer on the
+	# ordinary route, clearing any previous person picked on the map.
+	if story_station == Path.LIO or story_station == -1 or not is_instance_valid(destination):
 		world.lead()
 		return
 	var p := destination.global_position

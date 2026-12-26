@@ -1105,3 +1105,39 @@ func test_the_status_clock_runs_once_a_frame() -> void:
 	t.check(RuneTrap._status.is_empty() and RuneTrap._cc_until.is_empty(), "a new stage clears the statuses and the control immunity")
 	s.queue_free()
 	await _steps(2)
+
+
+## In duels without UniquePairs, the Ice + Blades mixture can turn a great
+## hit on a frozen shin into a severing cut. A rune must keep only the cut.
+func test_a_mixed_rune_cannot_sever_a_frozen_shin() -> void:
+	if _skip("test_a_mixed_rune_cannot_sever_a_frozen_shin"):
+		return
+	_stage = _make_stage()
+	var foe := Wizard.spawn(_stage, Vector3.ZERO, Vector3.BACK, Color.BLUE, 1, "ice", "Foe", "adept")
+	await _steps(4)
+	var tr := RuneTrap.carve(_stage, "ice", Vector3.ZERO, 2)
+	tr.foes_fn = func() -> Array: return []
+	var mix := preload("res://scripts/spells/spell_mix.gd").new()
+	mix.spec = SpellSpec.new()
+	mix.spec.subject = "ice"
+	mix.spec.payload = "blades"
+	mix.spec.form = "rune"
+	mix.spec.size_class = tr.size
+	mix.kind = "glass_cut"
+	tr.set_meta("mixed_cast", mix)
+	for shin: VoxelPart in RuneTrap.shins_of(foe.f):
+		shin.frozen_until = VoxelPart.clock() + 5.0
+	var landed := []
+	HitQueue.current.landed.connect(func(ev: HitEvent, f: Fighter, _part: VoxelPart, res: Dictionary):
+		if f == foe.f and ev.spell_name == "rune":
+			landed.append(ev)
+			t.check((res.get("severed", []) as Array).is_empty(), "the shin stayed on"))
+	var blows := tr._blows(foe.f, 1.0)
+	await _steps(4)
+	t.check(blows > 0, "the rune struck at least one frozen shin")
+	t.eq(landed.size(), blows, "each mixed blow reached the hit queue and landed")
+	for ev: HitEvent in landed:
+		t.eq(ev.kind, "cut", "the blade payload still cuts")
+		t.check(not ev.can_sever, "the glass cut cannot override a rune's sever guard")
+	mix.free()
+	await _done()

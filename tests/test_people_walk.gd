@@ -158,7 +158,7 @@ func test_the_player_cannot_walk_through_them() -> void:
 	hub.caster.keys.w = false
 	t.check(near > 0.32, "he is stopped in front of them: %.2f m" % near)
 	t.check(near < 1.2, "and it was not something else that stopped him: %.2f m" % near)
-	t.check(hub.wizard.torso.global_position.y > 0.8, "still on his feet: %.2f" % hub.wizard.torso.global_position.y)
+	t.check(hub.wizard.f.torso.global_position.y > 0.8, "still on his feet: %.2f" % hub.wizard.f.torso.global_position.y)
 	t.check(far_side < 0.0, "he never crossed the reader's line during contact")
 	# Keep the exact lane and the same forward movement. Only this
 	# person's presence changes, so a wall or rail cannot pass the test.

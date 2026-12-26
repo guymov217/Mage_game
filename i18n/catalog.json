@@ -3474,5 +3474,8 @@
  ],
  "Iron pin. Magnets can pull it from a wet hand.": [
   "scripts/ordan/hub/wand_workshop.gd:87"
+ ],
+ "Next class": [
+  "scripts/ordan/hub/study_group.gd:161"
  ]
 }

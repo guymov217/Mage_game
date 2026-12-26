@@ -15,9 +15,13 @@ var cuts := 0
 var fresh := 0
 var blade_view := false
 var part_name := "forearmL"
+var track_cut := false
+var cut_y := 0.0
+var followed := ""
 
 
 func _ready() -> void:
+	track_cut = OS.get_environment("INK_TRACK") != "0"
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	process_priority = 1000
 	_run.call_deferred()
@@ -133,7 +137,9 @@ func _cast(form: String, floor_at := Vector3.ZERO) -> bool:
 		"charge_s": 0.84 if bolt else 0.0, "size": 0.43 if bolt else 0.24, "events": true, "hz": HZ,
 		"screen": get_viewport().get_visible_rect().size})
 	var f := duel.wizard(1).f
-	var target: VoxelPart = f.by_name[part_name]
+	# A crossing arm can take the first blow. Optionally follow the nick
+	# on the struck limb when the fighter turns or lowers that arm.
+	var target: VoxelPart = f.by_name[part_name if followed == "" else followed]
 	release = null
 	_log("draw", {"seed": seed_id, "symbol": symbol, "ending": form})
 	await draw(duel.court, drawn, h)
@@ -141,8 +147,13 @@ func _cast(form: String, floor_at := Vector3.ZERO) -> bool:
 		for i in 16:
 			if duel.phase != "fight" or not is_instance_valid(target):
 				return false
-			_aim(target.global_position if bolt else floor_at)
+			_aim(target.to_global(UP * cut_y) if bolt else floor_at)
 			await frames(1)
+		if bolt:
+			var sight := ci.cam.aim_hit()
+			var front := sight.get("collider") as VoxelPart
+			_log("aim", {"requested": part_name, "tracking": track_cut, "target": target.part_name,
+				"local_y": cut_y, "centre": str(target.global_position), "front": front.part_name if front != null else ""})
 		await tap(duel.court, h)
 	var ev := release
 	var ok: bool = ev != null and ev.spec.subject == school and ev.spec.payload == "" and ev.spec.form == form \
@@ -214,11 +225,20 @@ func _landed(ev: HitEvent, f: Fighter, p: VoxelPart, result: Dictionary) -> void
 	if f != duel.wizard(1).f or ev.caster_id != 0:
 		return
 	var lost := []
+	var cells := 0
+	for group: Dictionary in result.get("removed", []):
+		cells += group.get("indices", []).size()
+	var local_hit := p.to_local(ev.point)
 	if fresh > 0 and ev.school == "blades" and ev.kind == "cut" and ev.spell_name == "bolt":
 		cuts += 1
+		if track_cut and followed == "" and cells > 0 and p.part_name.left(-1) == part_name.left(-1):
+			followed = p.part_name
+			cut_y = clampf(local_hit.y, -0.72 * p.half_ext.y, 0.72 * p.half_ext.y)
 		for off: VoxelPart in result.get("severed", []):
 			if is_instance_valid(off) and off.severed:
 				lost.append(off.part_name)
 				through.append(off.part_name)
 	_log("impact", {"draw": fresh, "school": ev.school, "kind": ev.kind, "part": p.part_name,
-		"impulse_Ns": ev.momentum(), "removed": result.get("removed", []).size(), "fractured": p.fractured, "off": lost})
+		"impulse_Ns": ev.momentum(), "removed_groups": result.get("removed", []).size(), "removed_cells": cells,
+		"local_hit": str(local_hit), "allows_sever": ev.can_sever, "fracture": p.fracture,
+		"fractured": p.fractured, "hanging": p.hanging, "off": lost})

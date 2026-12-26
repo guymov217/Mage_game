@@ -3,7 +3,8 @@ extends RefCounted
 ## contact. Coordinates are lateral, up, along cast. The incoming velocity
 ## is measured again on the second beat, after the first has acted.
 const U := Vector3.UP
-const NATIVE := ["fire","water","earth","air","ice","telekinesis","blades"]
+const Style := preload("res://scripts/duel/school_style.gd")
+const NATIVE := Style.NATIVE
 
 
 static func mixed(a: String, b: String) -> bool:
@@ -11,7 +12,7 @@ static func mixed(a: String, b: String) -> bool:
 
 
 static func definition(id: String) -> Array:
-	return (Tuning.value("lab.contact").schools as Dictionary)[id]
+	return Style.definition(id)
 
 
 static func response(id: String, axis: Vector3, v: Vector3, wet: float, debt: float, lever: float) -> Vector3:

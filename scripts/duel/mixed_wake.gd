@@ -2,7 +2,7 @@ extends RefCounted
 ## The subject fans out from the flying body. The payload folds inward
 ## from its own smaller sculpture. At contact the same two edges open
 ## in casting order. None of these marks is an aim line or a hit test.
-const Profile := preload("res://scripts/duel/contact_profile.gd")
+const Profile := preload("res://scripts/duel/school_style.gd")
 
 # In local voxel widths, starting at the centre of the cast. The dominant
 # direction evokes the school's contact, e.g. lifted pinions vs a sinking well.
@@ -67,8 +67,8 @@ func sample(u: float) -> Vector3:
 static func reduced(owner_node: Node) -> bool:
 	var node := owner_node
 	while node != null:
-		if node is Courtyard:
-			return is_instance_valid(node.hud) and node.hud.reduce_motion
+		if node.has_method("reduce_spell_motion"):
+			return bool(node.call("reduce_spell_motion"))
 		node = node.get_parent()
 	return false
 

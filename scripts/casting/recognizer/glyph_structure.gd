@@ -89,7 +89,10 @@ const SPLAY_LEG := 5       ## F_SPLAY: the leg chord before it spans this many p
 const LEG_FRAC := 0.35     ## F_RUNS_*: a run back shorter than this share of the line's height (width) is no stroke
 const PROFILES := "res://data/glyph_profiles.json"
 ## The features a symbol's profile holds, and how far outside its range one is a full contradiction.
-const PROFILE := {F_CROSS: 1.5, F_RUNS_Y: 1.5, F_RUNS_X: 1.5, F_CLOSE: 0.18, F_TURN: 160.0, F_ABS: 200.0, F_ASPECT: 0.7}
+## A small pen reversal can add a crossing or a run in one sample.
+## One such count outside the measured range costs half the penalty,
+## two the full penalty. Explicit structural rules still take precedence.
+const PROFILE := {F_CROSS: 2.0, F_RUNS_Y: 2.0, F_RUNS_X: 2.0, F_CLOSE: 0.18, F_TURN: 160.0, F_ABS: 200.0, F_ASPECT: 0.7}
 
 static var _t: Dictionary = {}
 static var _profiles: Dictionary = {}   # symbol -> [[feature, low, high, step], ...]
@@ -265,6 +268,10 @@ static func features(p: PackedVector2Array) -> PackedFloat32Array:
 				break
 			if j == i + 1 or j == i - 1 or shy[j] < loy or sly[j] > hiy:
 				continue
+			# On a closed outline the first and last edges are also
+			# neighbours. A tiny overshoot at the seam is not a crossing.
+			if cyclic and absi(j - i) == n - 2:
+				continue
 			var a0 := p[i]
 			var da := p[i + 1] - a0
 			var b0 := p[j]
@@ -344,9 +351,13 @@ static func _profile(label: String) -> Array:
 			for sym: String in d.symbols:
 				var rows := []
 				var r: Dictionary = d.symbols[sym]
+				# Measured ranges trim hand outliers and round to hundredths.
+				# Also cover the exact taught shape, e.g. a wave with zero net turn.
+				var reference := features(QPointRecognizer.make_cloud(GlyphShapes.build(sym)).pts)
 				for k: int in PROFILE:
 					var span: Array = r[feature_name(k)]
-					rows.append([k, float(span[0]), float(span[1]), float(PROFILE[k])])
+					var x := absf(reference[k]) if k == F_TURN else reference[k]
+					rows.append([k, minf(float(span[0]), x), maxf(float(span[1]), x), float(PROFILE[k])])
 				_profiles[sym] = rows
 	return _profiles.get(label, [])
 
