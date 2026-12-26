@@ -10081,9 +10081,14 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 				var along := d.dot(la)
 				if a > back and a < deep and absf(d.dot(n)) < width and along > -reach_lo and along < reach_hi:
 					remove.append(i)
-			remove = _stop_at_bone(part, remove, lp, ld, bite, res, touch)
+			# A non-severing surface edge stops at the first bone voxel.
+			# The ordinary notch test also cracks on pressure alone, so
+			# it must honour the same bone protection as the cut itself.
+			var surface_only := bool(hit.get("bone_safe", false)) and bool(hit.get("nosever", false))
+			remove = _stop_at_bone(part, remove, lp, ld, 0.0 if surface_only else bite, res, touch)
 			if not detached:
-				_edge_on_bone(part, remove, lp, ld, J, res, n if blade.x > 0.0 else Vector3.ZERO)
+				if not surface_only:
+					_edge_on_bone(part, remove, lp, ld, J, res, n if blade.x > 0.0 else Vector3.ZERO)
 				# (And how much of a limb the blade's own cut leaves across it: break_loose.)
 				if blade.x > 0.0 and part != torso and not remove.is_empty():
 					_cut_left = part.left_across(lp, n, width, remove)

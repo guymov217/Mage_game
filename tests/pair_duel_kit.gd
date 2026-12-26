@@ -1,6 +1,13 @@
 extends "res://tests/pair_kit.gd"
 ## A real offline duel, without the School Lab, whose books hold the unique pairs.
-const BOOK := {"hook": ["barb", "C"],
+const BOOK := {"thaw_runoff": ["triangle", "M"],
+	"thaw_splash": ["M", "triangle"],
+	"glass_cut": ["triangle", "barb"],
+	"shear": ["spiral", "barb"],
+	"flint": ["square", "barb"],
+	"jetcut": ["wave", "barb"],
+	"cinder": ["M", "barb"],
+	"hook": ["barb", "C"],
 	"rivet": ["triangle", "C"],
 	"whiplash": ["spiral", "C"],
 	"ricochet_volley": ["square", "C"],

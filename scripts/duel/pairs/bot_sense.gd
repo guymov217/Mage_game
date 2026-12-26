@@ -43,7 +43,7 @@ func attack(me: Dictionary, foe: Dictionary, symbols: Array, plain: Dictionary) 
 	if not draws or float(me.mana) < float(cfg.mana) or me.down or not foe.has("drawing") or rng.randf() >= float((cfg.draw_p as Array)[bot.tier - 1]):
 		return plain
 	var held: Array = home.in_book(symbols, bot.caster.forms_allowed)
-	var open := reasons(me, foe).filter(func(r): return r.pair in held)
+	var open := reasons(me, foe, bot.caster.forms_allowed).filter(func(r): return r.pair in held)
 	if open.is_empty():
 		return plain
 	var fresh := open.filter(func(r): return r.pair not in _drawn)      # (he does not show the same trick twice running)
@@ -63,12 +63,15 @@ func attack(me: Dictionary, foe: Dictionary, symbols: Array, plain: Dictionary) 
 
 
 ## Every pair whose moment this is: {pair, form, why, arm}. The rows of data/pairs.json say when; the first that holds counts.
-func reasons(me: Dictionary, foe: Dictionary) -> Array:
+func reasons(me: Dictionary, foe: Dictionary, forms := []) -> Array:
 	var true_now := now(me, foe)
 	var out := []
 	var rows: Dictionary = home.table()
 	for id: String in rows:
 		for r: Dictionary in rows[id].bot:
+			# A book can hold the pair but only some of its endings.
+			if not forms.is_empty() and r.form not in forms:
+				continue
 			if (r["when"] as Array).all(func(c): return true_now[c]):
 				var pick := r.duplicate()
 				pick["pair"] = id
