@@ -1,5 +1,8 @@
 {
   "_about": "docs/tech/unique_pairs.md. One row per ordered pair (first school + second) that owns its whole spell: its script, its numbers in data/tuning.json, the forms it has, and when a bot draws it (the first line whose every condition holds; the conditions are BotSense.now).",
+  "blades+fire": {"script": "res://scripts/duel/pairs/searing.gd", "tuning": "lab.searing",
+    "forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"],
+    "bot": [{"form": "bolt", "when": ["he_draws", "near", "no_ward"], "why": "an exposed sleeve while he draws", "arm": true}]},
   "telekinesis+life": {"script": "res://scripts/duel/pairs/bonesetter.gd", "tuning": "lab.bonesetter",
     "forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"],
     "bot": [{"form": "nova", "when": ["own_break"], "why": "own broken limb"},
@@ -11,6 +14,9 @@
     "forms": ["bolt", "wall", "nova", "rune", "raise"],
     "bot": [{"form": "bolt", "when": ["down"], "why": "he is down"},
       {"form": "bolt", "when": ["wood"], "why": "wood beside him"}]},
+  "blades+water": {"script": "res://scripts/duel/pairs/wet_line.gd", "tuning": "lab.wet_line",
+    "forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"],
+    "bot": [{"form": "bolt", "when": ["on_floor", "runs", "no_ward"], "why": "leave a conductive streak in his path"}]},
   "life+telekinesis": {"script": "res://scripts/duel/pairs/lifeline.gd", "tuning": "lab.lifeline",
     "forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"],
     "bot": [{"form": "bolt", "when": ["zone_between", "no_ward"], "why": "a zone between them"}]},
@@ -121,5 +127,96 @@
     "bot": [{"form": "bolt", "when": ["near", "on_floor", "still", "no_ward"], "why": "his back is still and exposed to the returning splinters"}]},
   "telekinesis+ice": {"script": "res://scripts/duel/pairs/cold_twist.gd", "tuning": "lab.cold_twist",
     "forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"],
-    "bot": [{"form": "bolt", "when": ["near", "he_draws", "no_ward"], "why": "turn his drawing hand back before the shot"}]}
+    "bot": [{"form": "bolt", "when": ["near", "he_draws", "no_ward"], "why": "turn his drawing hand back before the shot"}]},
+  "blades+earth": {
+    "script": "res://scripts/duel/pairs/cleaver.gd",
+    "tuning": "lab.cleaver",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "he_draws",
+          "no_ward",
+          "still"
+        ],
+        "why": "a still exposed forearm under the wand",
+        "arm": true
+      }
+    ]
+  },
+  "blades+air": {
+    "script": "res://scripts/duel/pairs/scythe.gd",
+    "tuning": "lab.scythe",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "runs",
+          "no_ward"
+        ],
+        "why": "a single broad edge across his stride"
+      },
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "mow across his shins, belt and wand at once"
+      }
+    ]
+  },
+  "blades+ice": {
+    "script": "res://scripts/duel/pairs/frostbite.gd",
+    "tuning": "lab.frostbite",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "still",
+          "no_ward"
+        ],
+        "why": "stiffen the cut ahead of a heavy strike"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "runs",
+          "on_floor"
+        ],
+        "why": "freeze a knee as the runner crosses"
+      }
+    ]
+  }
 }

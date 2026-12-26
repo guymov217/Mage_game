@@ -44,6 +44,7 @@
   "lab.magma_rock": {"value": {"life_s": 10.0, "strike_mps": 9.0, "recoil_mps": 3.0, "rock_m": [0.27, 0.34, 0.42], "grain_m": 0.2, "roll_mps": 10.5, "drop_mps": 2.6, "lob_from_m": 1.6, "lob_mps": 9.0, "blow_k": 0.62, "heat": 0.4, "keep_k": 0.4, "bounce_k": 0.5, "prop_J": 60.0, "slow_mps2": 2.1, "rest_mps": 0.9, "soft_mps": 1.2, "roll_s": 3.4, "drip_m": 0.3, "lane_s": 3.2, "slump_k": 2.6, "bite_s": 0.7, "bite_k": 0.07, "fan_deg": 17.0, "nova_n": 9, "wall_n": 5, "wall_k": 1.0, "wall_rock_m": 0.64, "wall_near_m": 0.55, "kick_k": 0.35, "up_mps": 5.5, "pillar_s": 1.4, "pillar_n": 3, "pillar_m": 1.45, "arm_s": 0.5, "shy_m": 0.35, "shy_s": 0.7, "beam_m": 16.0, "beam_every_s": 0.24, "grip_slack_m": 0.12, "grip_mps2": 0.0, "grip_burn_s": 0.3, "tear_m": 1.2}, "doc": "docs/tech/unique_pairs.md: earth+fire Magma. A boulder of rock_m radius rolls at roll_mps, loses slow_mps2, bounces with bounce_k, keeps keep_k past a body; blow_k of its share is the blunt knock, the rest the burn. It drips every drip_m, burning lane_s, and slumps into slump_k radii.", "impl": true},
   "lab.mud_pool": {"value": {"life_s": 10.0, "strike_mps": 12.0, "recoil_mps": 2.0, "ball_m": [0.22, 0.27, 0.33], "ball_k": 0.5, "lump_k": 0.25, "jerk_k": 0.45, "pool_m": [1.15, 1.45, 1.8], "run_mps": 4.2, "hold_s": 1.0, "baked_hold_s": 0.8, "drag_k": 0.5, "shin_m": 0.42, "lane_m": 0.4, "nova_pool_m": 0.5, "pool_s": 4.5, "wall_n": 6, "wall_k": 1.1, "wall_tall_m": 1.35, "wall_thick_m": 0.55, "wall_near_m": 0.75, "slump_m": 0.75, "heap_m": 1.45, "heap_near_m": 1.35, "arm_s": 0.5, "bake_m": 0.7, "shy_m": 0.4, "beam_m": 16.0, "beam_every_s": 0.1, "grip_slack_m": 0.12, "grip_mps2": 14.0, "grip_burn_s": 0.4, "tear_m": 1.1}, "doc": "docs/tech/unique_pairs.md: water+earth Mud. The first foot in it is held hold_s (RuneTrap.claim_control), after that a man in it keeps drag_k of his pace. Fire bakes bake_m of it.", "impl": true},
   "lab.mud_cast": {"value": {"life_s": 10.0, "strike_mps": 12.0, "recoil_mps": 2.3, "clod_m": [0.24, 0.29, 0.35], "clod_k": 0.55, "cake_m": 0.19, "boot_m": 0.12, "cake_kg": 3.5, "cake_s": 5.5, "baked_s": 4.0, "cakes_max": 5, "arm_load": 0.42, "arm_load_max": 0.55, "tremor": 0.006, "leg_slow": 0.6, "body_slow": 0.8, "face_s": 0.9, "daze_s": 0.6, "break_k": 0.35, "wall_break_mps": 2.5, "puddle_m": 0.6, "puddle_s": 4.0, "hold_s": 0.6, "burst_deg": 13.0, "nova_n": 14, "wall_n": 5, "wall_k": 1.05, "wall_tall_m": 1.7, "wall_near_m": 0.6, "back_mps": 16.0, "mortar_n": 3, "mortar_s": 1.3, "lob_mps": 8.0, "arm_s": 0.5, "shy_m": 0.3, "beam_m": 16.0, "beam_every_s": 0.2, "beam_mps": 17.0, "grip_slack_m": 0.12, "grip_mps2": 10.0, "grip_burn_s": 0.4, "tear_m": 1.0}, "doc": "docs/tech/unique_pairs.md: earth+water Mud. A clod weighs cake_kg on the limb for cake_s: arm_load of the pen's and the eye's travel is lost on the wand arm, a leg keeps leg_slow of its pace and cannot dash. Baked, a blunt blow breaks it off for break_k of the budget.", "impl": true},
+  "lab.wet_line": {"value": {"strike_mps": 18, "recoil_mps": 1.7, "depth": [0.24, 0.46, 0.78], "half_m": [0.125, 0.18, 0.235], "arm_s": 0.55, "beam_m": 16, "beat_s": 0.19, "saw_k": 0.26, "burst_deg": 3.6, "burst_m": 5.4, "wall_n": 7, "wall_half_m": 0.57, "wall_k": 1.05, "wall_high_m": 1.85, "rise_m": 1.08, "hunt_s": 0.58, "hunt_m": 6.5, "hunt_mps": 11, "reach_m": 1.5, "ring_s": 0.27, "rock_k": 0.25, "stick_s": 2, "life_s": 8, "deflect_rad": 0.68, "blunt_k": 0.37, "width_m": 0.46, "wet_s": 4.8, "ice_s": 3.9, "grip": 0.16, "slip_s": 0.28, "drip_s": 0.12, "chain_m": 9, "arc_k": 0.25, "arc_mps": 29, "arc_s": 0.35, "charge": 0.38, "pulse_s": 0.8, "wet_cut": 1.15, "freeze_s": 1.25, "max_cells": 380, "floor_step": 0.27}, "doc": "docs/tech/unique_pairs.md. Blades then Water. One swept wet lane of width_m. An arc follows connected cells for chain_m in either direction and spends only the reserved arc_k, once per target per cast. Fire and gaps cut the circuit. Ice freezes a connected lane for ice_s.", "impl": true},
   "lab.black_ice": {"value": {"life_s": 12.0, "strike_mps": 12.0, "recoil_mps": 1.6, "ball_m": [0.2, 0.25, 0.31], "ball_k": 0.45, "beam_k": 0.6, "bite_k": 0.3, "wet_s": 0.34, "case_s": 1.0, "ice_s": 5.5, "run_mps": 7.0, "grip": 0.09, "slip_s": 0.35, "puddle_m": 0.62, "lane_m": 3.4, "glide_mps": 3.6, "glide_mps2": 1.1, "rough_mps2": 9.0, "carry_mps2": 26.0, "crack_k": 0.35, "crack_m": 0.05, "fan_deg": 15.0, "rink_k": 0.72, "wall_n": 6, "wall_k": 1.05, "wall_tall_m": 1.7, "wall_near_m": 0.6, "slab_J": 60.0, "stand_s": 0.95, "pillar_m": 3.0, "coat_m": 7.0, "beam_every_s": 0.08, "glaze_s": 0.5, "shy_m": 0.3, "rime_m": 0.8, "grip_slack_m": 0.12, "grip_mps2": 14.0, "grip_burn_s": 0.3, "tear_m": 1.1, "arm_s": 0.5, "beam_m": 16.0}, "doc": "docs/tech/unique_pairs.md: water+ice Freezing. The water that hit him sets after wet_s (RuneTrap.claim_control for case_s); on ice (grip x his acceleration, for ice_s) he glides at glide_mps and loses glide_mps2, on bare floor rough_mps2. Stopped by something solid, or struck, the ice breaks for crack_k of the budget and a hole of crack_m.", "impl": true},
   "lab.ice_star": {"value": {"life_s": 12.0, "strike_mps": 18.0, "recoil_mps": 2.0, "shard_m": [0.75, 0.9, 1.1], "shard_k": 0.5, "spike_m": 0.62, "spikes_n": 11, "stand_n": 9, "stars_max": 26, "nail_k": 1.35, "lock_s": 1.1, "star_s": 3.2, "stand_s": 4.5, "thrown_mps": 1.5, "pin_k": 0.35, "prick_k": 0.45, "prick_m": 0.16, "hedge_k": 1.25, "wall_n": 6, "wall_k": 1.05, "crown_s": 2.2, "fan_deg": 15.0, "daze_s": 0.7, "crack_k": 0.3, "crack_m": 0.05, "beam_every_s": 0.08, "beam_k": 0.8, "star_max_k": 1.7, "mine_up_m": 1.25, "mine_s": 1.6, "mine_n": 13, "spike_mps": 16.0, "rime_m": 0.45, "shy_m": 0.3, "grip_slack_m": 0.12, "grip_mps2": 14.0, "grip_burn_s": 0.3, "tear_m": 1.1, "arm_s": 0.5, "beam_m": 16.0}, "doc": "docs/tech/unique_pairs.md: ice+water Freezing. spikes_n spikes of spike_m; one that finds stone within nail_k of its length nails him there for lock_s (RuneTrap.claim_control). Thrown at something faster than thrown_mps, the points cost him pin_k of the budget. A standing star pricks for prick_k.", "impl": true},
   "lab.hailstone": {"value": {"life_s": 12.0, "strike_mps": 14.0, "recoil_mps": 1.3, "stone_m": [0.21, 0.26, 0.32], "mps": 17.0, "up_mps": 1.1, "bounces": 4, "bounce_k": 0.66, "shed_k": 0.3, "off_m": 0.24, "rest_mps": 3.2, "bite_k": 0.22, "bite_m": 0.05, "second_k": 0.3, "down_k": 0.55, "toss_mps": 5.4, "drift_s": 0.3, "settle_s": 0.2, "follow_mps": 5.0, "first_k": 0.5, "daze_s": 0.35, "flying_max": 16, "fly_s": 3.0, "fan_deg": 9.0, "wall_k": 1.1, "hail_s": 0.12, "hail_k": 0.22, "sky_m": 3.2, "fall_mps": 3.0, "beat_mps": 13.0, "heap_near_m": 1.7, "heap_s": 2.6, "laid_max": 14, "laid_s": 6.0, "trip_mps": 2.2, "trip_m": 0.34, "trip_s": 0.5, "beam_every_s": 0.16, "grip_slack_m": 0.12, "grip_mps2": 14.0, "grip_burn_s": 0.3, "tear_m": 1.1, "arm_s": 0.5, "beam_m": 16.0}, "doc": "docs/tech/unique_pairs.md: ice+earth Hailstone. A stone at mps bounces `bounces` times, keeps bounce_k and loses shed_k of its ice each time. From a body it goes up at toss_mps and comes down on the head for down_k of its share. hail_s: one stone of the curtain each so many seconds; beat_mps: how fast it sends a shot down. laid_s: how long stones lie and trip whoever runs over them.", "impl": true},
@@ -55,6 +56,7 @@
   "lab.spindrift": {"value": {"strike_mps": 11.0, "recoil_mps": 2.2, "wind_mps": 16.0, "far_m": 9.0, "cone_deg": 12.0, "burst_deg": 34.0, "burst_far_k": 1.5, "beam_deg": 7.0, "beam_k": 0.8, "blow_s": 0.7, "shot_mps2": 70.0, "shot_kg": 1.1, "hit_k": 0.75, "sting_m": 0.045, "push_mps": 2.6, "push_mps2": 18.0, "slide_mps": 4.6, "sweep_at_s": 0.26, "sweep_s": 0.9, "sweep_slow": 0.35, "prop_mps": 2.4, "bow_at": 0.52, "bow_m": 2.1, "bow_tall_m": 2.7, "bow_s": 3.2, "gate_k": 0.75, "gate_fire_k": 0.35, "wall_k": 1.05, "cloud_up_m": 2.9, "cloud_m": 0.85, "cloud_mps": 1.9, "rain_every_s": 0.5, "rain_k": 0.16, "rain_slow": 0.7, "drops": 7, "grip_slack_m": 0.12, "grip_mps2": 14.0, "grip_burn_s": 0.3, "tear_m": 1.1, "arm_s": 0.5, "beam_m": 16.0, "life_s": 12.0, "shy_m": 0.3, "crack_k": 0.2, "crack_m": 0.04}, "doc": "docs/tech/unique_pairs.md: air+water Spindrift. Spray at wind_mps for blow_s pushes at push_mps; after sweep_at_s in it his feet go (RuneTrap.claim_control for sweep_s) and he slides at slide_mps. The rainbow stands bow_s; a shot under it keeps gate_k of its speed and no heat, a fire gate_fire_k. The Raise's cloud follows at cloud_mps.", "impl": true},
   "lab.bubble": {"value": {"strike_mps": 10.0, "recoil_mps": 2.0, "ball_m": [0.34, 0.42, 0.5], "ball_k": 0.3, "close_k": 0.3, "drop_k": 0.35, "ring_k": 0.5, "sting_m": 0.045, "hold_s": 1.5, "hang_m": 0.95, "up_mps": 2.6, "man_m": 1.12, "free_m": 0.62, "free_s": 3.2, "float_mps": 4.2, "lean_m": 2.6, "fan_deg": 18.0, "nova_n": 9, "nova_mps": 3.4, "wall_n": 5, "wall_k": 1.05, "wall_r_m": 0.48, "great_m": 1.15, "roll_mps": 1.7, "small_m": 0.2, "small_k": 0.05, "small_mps": 2.4, "stream_mps": 9.0, "beam_every_s": 0.09, "rise_mps": 0.7, "catch_s": 1.6, "ring_m": 2.0, "grip_slack_m": 0.12, "grip_mps2": 14.0, "grip_burn_s": 0.3, "tear_m": 1.1, "arm_s": 0.5, "beam_m": 16.0, "life_s": 12.0, "shy_m": 0.3, "crack_k": 0.2, "crack_m": 0.04}, "doc": "docs/tech/unique_pairs.md: water+air Spindrift. The skin closes for hold_s (RuneTrap.claim_control) and lifts him hang_m; it bursts at any blow, he drops for drop_k of the budget, and its ring throws whoever stands within ring_m for ring_k. A free bubble keeps a shot catch_s and carries it up at rise_mps.", "impl": true},
   "lab.sandblast": {"value": {"strike_mps": 10.0, "recoil_mps": 1.5, "wind_mps": 11.0, "far_m": 8.5, "cone_deg": 15.0, "burst_deg": 36.0, "burst_far_k": 1.5, "beam_deg": 9.0, "beam_k": 0.8, "blow_s": 0.95, "low_m": 0.55, "shot_mps2": 45.0, "shot_kg": 1.0, "push_mps": 1.7, "push_mps2": 12.0, "bite_s": 0.11, "bites": 3, "bite_k": 0.045, "bite_m": 0.05, "blind_at_s": 0.3, "blind_s": 1.3, "face_dot": 0.35, "shadow_m": 1.7, "sand_s": 7.0, "cells_max": 520, "wall_k": 1.05, "wall_tall_m": 1.9, "dune_m": 0.8, "dune_every_s": 1.35, "grains": 9, "grip_slack_m": 0.12, "grip_mps2": 14.0, "grip_burn_s": 0.3, "tear_m": 1.1, "arm_s": 0.5, "beam_m": 16.0, "life_s": 12.0, "shy_m": 0.3, "crack_k": 0.2, "crack_m": 0.04}, "doc": "docs/tech/unique_pairs.md: air+earth Grit. Sand at wind_mps for blow_s, low over the floor, takes `bites` bites of bite_m every bite_s, bite_k of the budget each. After blind_at_s in it whoever faces it (face_dot) is blind for blind_s, once (RuneTrap.claim_control). It takes his coats off. The sand lies sand_s, but not for shadow_m behind a body.", "impl": true},
+  "lab.searing": {"value": {"strike_mps": 18, "recoil_mps": 1.7, "depth": [0.24, 0.46, 0.78], "half_m": [0.125, 0.18, 0.235], "rim_m": 0.033, "heat": 0.72, "run_s": 0.36, "fire_s": 1.4, "char_s": 2.6, "tear_s": 0.44, "still_mps": 0.62, "arm_s": 0.55, "beam_m": 16, "beat_s": 0.19, "saw_k": 0.26, "burst_deg": 3.6, "burst_m": 5.4, "wall_n": 7, "wall_half_m": 0.57, "wall_k": 1.05, "wall_high_m": 1.85, "rise_m": 1.08, "hunt_s": 0.58, "hunt_m": 6.5, "hunt_mps": 11, "reach_m": 1.5, "ring_s": 0.27, "rock_k": 0.25, "stick_s": 2, "life_s": 8, "deflect_rad": 0.68, "blunt_k": 0.37}, "doc": "docs/tech/unique_pairs.md. Blades then Fire. One cut budget across all teeth. Run along the two cloth lips for run_s. Waiting still under Ward for tear_s tears them off. Water puts them out, the wound stays cauterized until char_s.", "impl": true},
   "lab.shrapnel": {"value": {"strike_mps": 12.0, "recoil_mps": 2.4, "rock_m": [0.3, 0.36, 0.44], "rock_k": 0.3, "near_m": 1.7, "level_m": 0.25, "hang_s": 0.42, "star_m": 2.5, "stones": 42, "stone_mps": 13.0, "bites": 12, "pelt_k": 0.7, "bite_m": 0.05, "shot_mps": 8.0, "prop_J": 14.0, "burst_m": 1.35, "nova_n": 5, "wall_n": 5, "wall_k": 1.05, "wall_tall_m": 1.6, "wall_J": 60.0, "tower_m": 1.7, "tower_n": 5, "tower_every_s": 1.1, "tower_far_m": 3.2, "beam_every_s": 0.5, "beam_k": 0.22, "drift_m": 1.6, "daze_s": 0.6, "grip_slack_m": 0.12, "grip_mps2": 14.0, "grip_burn_s": 0.3, "tear_m": 1.1, "arm_s": 0.5, "beam_m": 16.0, "life_s": 12.0, "shy_m": 0.3, "crack_k": 0.2, "crack_m": 0.04}, "doc": "docs/tech/unique_pairs.md: earth+air Shrapnel. Level with him (level_m) and within near_m the rock stops, hangs hang_s and goes off: `stones` rays to star_m, `bites` bites of bite_m on whoever they can see, pelt_k of the budget together. A block of the Wall bursts back at wall_J.", "impl": true},
   "lab.talons": {"value": {"strike_mps": 12.0, "recoil_mps": 1.55, "hand_m": [0.52, 0.68, 0.82], "hold_s": [0.55, 0.74, 0.9], "throw_k": 0.16, "first_s": 0.10, "between_s": 0.055, "depth_k": 0.31, "tine_k": 0.50, "offset_m": 0.075, "release_deg": 72.0, "beam_m": 16.0, "beam_every_s": 0.42, "beam_k": 0.29, "fan_deg": 42.0, "fan_m": [3.2, 4.1, 5.0], "nova_m": 3.5, "wall_n": 5, "wall_half_m": 2.1, "touch_m": 0.82, "reach_m": 2.65, "coat_m": 3.0, "arm_s": 0.5, "tear_m": 1.0, "grip_slack_m": 0.18, "grip_mps2": 13.0, "grip_burn_s": 0.25, "mark_s": 0.48}, "doc": "Telekinesis + Blades, Talons. One grip per victim. Turning toward the free side by release_deg slips the grip. Three shallow parallel strokes share the cast budget. The moving palm spends throw_k before the cuts. Repeated Ray beats cost beam_k each.", "impl": true},
   "lab.torch": {"value": {"strike_mps": 12.0, "recoil_mps": 1.85, "life_s": 7.0, "paper_s": 1.25, "straw_s": 3.0, "pluck_m": 6.5, "chip_J": 10.0, "throw_k": 0.23, "ember_k": 0.55, "paper_k": 0.72, "straw_k": 0.85, "heat": 0.46, "prop_heat": 0.68, "char_m": 0.04, "burn_s": 1.15, "beam_m": 16.0, "arm_s": 0.52, "fan_deg": 13.0, "nova_m": 5.0, "wall_n": 5, "wall_half_m": 2.1, "wall_m": 0.84, "post_m": 2.25, "floor_m": 0.62, "coat_m": 6.0, "check_s": 0.1}, "doc": "Telekinesis + Fire, Torch. Pluck one dry chip per prop per cast. Duration depends on its fuel and never resets on a return throw. Bare stone gives an ember with no floor fire. Separate shares for the thrown blow and the burn, one burn per victim.", "impl": true},
@@ -1686,5 +1688,144 @@
   "bot.beginner_winrate": {"value": 0.5, "doc": "סדר בנייה שלב 8: הבוט מנצח שחקן מתחיל בערך בחצי מהקרבות (the acceptance target for bot.default_tier against the beginner profile)"},
   "bot.read_floor_s": {"value": 0.2, "impl": true, "doc": "הבוט מצייר כמו שחקן: it may answer a foe's glyph no sooner than this after the trace took its colour (casting.color_confidence), whatever its tier: never faster than a human eye"},
   "bot.tiers": {"value": {"reaction_s": [0.9, 0.7, 0.5, 0.38, 0.3], "aim_error_deg": [9.0, 6.0, 4.0, 2.5, 1.5], "lead_k": [0.0, 0.3, 0.6, 0.85, 1.0], "noise": [1.6, 1.2, 0.9, 0.6, 0.4], "speed_k": [0.7, 0.85, 1.0, 1.1, 1.2], "think_s": [2.5, 1.8, 1.2, 0.8, 0.5], "read_p": [0.3, 0.5, 0.7, 0.85, 0.95], "ward_p": [0.1, 0.3, 0.55, 0.75, 0.85], "dodge_p": [0.0, 0.15, 0.35, 0.55, 0.7], "feint_p": [0.0, 0.0, 0.05, 0.1, 0.15], "schools": [2, 3, 5, 7, 7], "forms": [["bolt", "burst"], ["bolt", "burst", "wall"], ["bolt", "burst", "wall", "rune"], ["bolt", "burst", "wall", "rune", "beam"], ["bolt", "burst", "wall", "rune", "beam"]], "chains": [false, false, true, true, true], "hold_charge": [false, false, true, true, true], "turn_deg_s": [220.0, 300.0, 400.0, 520.0, 640.0], "bow_s": [1.2, 0.9, 0.7, 0.55, 0.45], "echo": [false, true, true, true, true], "aim_arms": [false, false, false, true, true]}, "impl": true, "doc": "מצבי משחק: אימון מול בוט בחמש רמות; סוכני ביקורת ובדיקה: מתחיל, ממוצע, מנוסה: per tier 1..5 (index 0..4): reaction_s to what it saw, aim_error_deg (s.d.), lead_k (how much of the foe's velocity it leads), noise and speed_k (StrokeSynth), think_s between casts, read_p (it reads the foe's school right), ward_p / dodge_p (answers an incoming spell with the Ward / a dash), feint_p (cancels on purpose), schools (how many MVP schools it draws), forms, chains (two-glyph chains), hold_charge (it holds a charged spell to time the fire instead of firing at once), echo, turn_deg_s (its camera never turns faster: a hand, not a snap; the server flags inhuman turns), bow_s (how long after the bow phase starts it bows), aim_arms (aims at the wand arm to sever)"},
-  "bot.beginner": {"value": {"reaction_s": 0.75, "aim_error_deg": 6.5, "lead_k": 0.2, "noise": 1.3, "speed_k": 0.8, "think_s": 2.0, "read_p": 0.4, "ward_p": 0.25, "dodge_p": 0.1, "feint_p": 0.0, "schools": 3, "forms": ["bolt", "burst", "wall"], "chains": false, "hold_charge": false, "echo": true, "aim_arms": false, "turn_deg_s": 280.0, "bow_s": 1.0}, "impl": true, "doc": "סדר בנייה שלב 8: הבוט מנצח שחקן מתחיל בערך בחצי מהקרבות; סוכני ביקורת ובדיקה: מתחיל: the scripted beginner the tier bot.default_tier is measured against (a QA profile, never offered as a tier): a human beginner's hands, roughly tier 2's mechanics with weaker reading and defence, so tier 2 wins about bot.beginner_winrate of their duels"}
+  "bot.beginner": {"value": {"reaction_s": 0.75, "aim_error_deg": 6.5, "lead_k": 0.2, "noise": 1.3, "speed_k": 0.8, "think_s": 2.0, "read_p": 0.4, "ward_p": 0.25, "dodge_p": 0.1, "feint_p": 0.0, "schools": 3, "forms": ["bolt", "burst", "wall"], "chains": false, "hold_charge": false, "echo": true, "aim_arms": false, "turn_deg_s": 280.0, "bow_s": 1.0}, "impl": true, "doc": "סדר בנייה שלב 8: הבוט מנצח שחקן מתחיל בערך בחצי מהקרבות; סוכני ביקורת ובדיקה: מתחיל: the scripted beginner the tier bot.default_tier is measured against (a QA profile, never offered as a tier): a human beginner's hands, roughly tier 2's mechanics with weaker reading and defence, so tier 2 wins about bot.beginner_winrate of their duels"},
+  "lab.cleaver": {
+    "value": {
+      "strike_mps": 15,
+      "recoil_mps": 2.08,
+      "depth": [
+        0.13,
+        0.24,
+        0.46
+      ],
+      "half_m": [
+        0.15,
+        0.19,
+        0.23
+      ],
+      "arm_s": 0.55,
+      "beam_m": 16,
+      "beat_s": 0.29,
+      "saw_k": 0.34,
+      "burst_deg": 2.8,
+      "burst_m": 5.4,
+      "wall_n": 7,
+      "wall_half_m": 0.57,
+      "wall_k": 1.05,
+      "wall_high_m": 1.85,
+      "rise_m": 2.6,
+      "hunt_s": 0.7,
+      "hunt_m": 6.5,
+      "hunt_mps": 10.5,
+      "reach_m": 1.5,
+      "ring_s": 0.27,
+      "rock_k": 0.25,
+      "stick_s": 2,
+      "life_s": 8,
+      "deflect_rad": 0.68,
+      "blunt_k": 0.37,
+      "thud_s": 0.21,
+      "back_mass": 2.4,
+      "back_size": 0.17,
+      "rock_s": 10.5,
+      "skin_m": 0.115,
+      "back_count": 3,
+      "ready_s": 0.43,
+      "spin": 7,
+      "back_depth": 0.2
+    },
+    "doc": "docs/tech/unique_pairs.md. Blades then Earth. Shallower cut and the Earth share as a delayed stone knock in the same slit. Only a shallow bone can crack. Air scatters the back during thud_s. A real back_mass kg chunk stays available to either hand for rock_s.",
+    "impl": true
+  },
+  "lab.scythe": {
+    "value": {
+      "strike_mps": 18,
+      "recoil_mps": 1.49,
+      "depth": [
+        0.13,
+        0.24,
+        0.46
+      ],
+      "half_m": [
+        0.16,
+        0.19,
+        0.22
+      ],
+      "arm_s": 0.55,
+      "beam_m": 16,
+      "beat_s": 0.055,
+      "span_m": 1.5,
+      "band_m": 0.034,
+      "speed_k": 1.25,
+      "flight_m": 31,
+      "burst_m": 6.4,
+      "tiers": [
+        0.33,
+        0.97,
+        1.51
+      ],
+      "wall_m": 0.38,
+      "wall_k": 1.05,
+      "waist_m": 0.95,
+      "ring_s": 0.26,
+      "hunt_m": 3.05,
+      "hunt_hz": 0.87,
+      "hat_m": 0.43,
+      "disc_m": 1.14,
+      "rock_k": 0.25,
+      "stick_s": 2,
+      "life_s": 8,
+      "deflect_rad": 0.68,
+      "blunt_k": 0.37,
+      "trail_s": 0.43
+    },
+    "doc": "docs/tech/unique_pairs.md. Blades then Air. A level edge of half-width span_m and half-thickness band_m. Burst stacks three tiers. A held plane follows the wand, a low trap catches both shins, Raise turns around its mark and Imbue catches falling shots. Air carries the edge past soft matter. Earth strips the wings.",
+    "impl": true
+  },
+  "lab.frostbite": {
+    "value": {
+      "strike_mps": 18,
+      "recoil_mps": 1.7,
+      "depth": [
+        0.24,
+        0.46,
+        0.78
+      ],
+      "half_m": [
+        0.125,
+        0.18,
+        0.235
+      ],
+      "arm_s": 0.55,
+      "beam_m": 16,
+      "beat_s": 0.19,
+      "saw_k": 0.26,
+      "burst_deg": 3.6,
+      "burst_m": 5.4,
+      "wall_n": 7,
+      "wall_half_m": 0.57,
+      "wall_k": 1.05,
+      "wall_high_m": 1.85,
+      "rise_m": 1.08,
+      "hunt_s": 0.58,
+      "hunt_m": 6.5,
+      "hunt_mps": 11,
+      "reach_m": 1.5,
+      "ring_s": 0.27,
+      "rock_k": 0.25,
+      "stick_s": 2,
+      "life_s": 8,
+      "deflect_rad": 0.68,
+      "blunt_k": 0.37,
+      "knee_m": 0.52,
+      "min_s": 1.25,
+      "max_s": 2.15,
+      "show_s": 0.14,
+      "beast_k": 0.28,
+      "medium_J": 24,
+      "large_J": 50
+    },
+    "doc": "docs/tech/pairs_plan.md 1F. Blades then Ice. The incision freezes for min_s to max_s by Ice share. One joint lock. A second active impact after show_s may shatter it at medium_J on a limb or large_J on the head. Fire or expiry gives back only the original flow. A low ring sweeps at knee_m.",
+    "impl": true
+  }
 }

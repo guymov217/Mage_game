@@ -226,7 +226,7 @@ func _free(f: Fighter) -> void:
 func _close_cut(f: Fighter) -> void:
 	var worst: VoxelPart
 	for p: VoxelPart in f.parts:
-		if is_instance_valid(p) and not p.severed and not p.missing and p.bleed + p.artery > 0.0 and (worst == null or p.bleed + p.artery > worst.bleed + worst.artery):
+		if is_instance_valid(p) and not p.severed and not p.missing and not SpellHits.cauterized(p) and p.bleed + p.artery > 0.0 and (worst == null or p.bleed + p.artery > worst.bleed + worst.artery):
 			worst = p
 	if worst != null:
 		worst.bleed = 0.0

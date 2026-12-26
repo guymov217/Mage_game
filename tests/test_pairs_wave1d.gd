@@ -24,39 +24,7 @@ func test_the_rival_has_them_too() -> void:
 
 
 func test_jittered_bolts_reach_the_pair_without_preselecting_strokes() -> void:
-	# The form sweeps use practised hands. These are independent first
-	# attempts in fresh duels, without reading ahead or replacing a stroke.
-	for id: String in BATCH:
-		var symbols: Array = BOOK[id]
-		var payload := GlyphBank.school_of(symbols[-1])
-		for i in 3:
-			var m := await plain()
-			await lane(m, 6.0)
-			var seed_id := 12 + i * 12
-			var pen := Guide.GuidePen.new(seed_id)
-			var tilt: float = [0.0, -4.0, 7.0][i]
-			pen.direction = Picker.flick(symbols[-1]).rotated(deg_to_rad(tilt))
-			var noise := 0.16 + 0.12 * i
-			var path := pen.draw({"symbols": symbols, "ending": "bolt", "size": 0.21 + 0.02 * i,
-				"speed": 1.12 + 0.12 * i, "noise": noise, "comma_s": 0.55, "events": true, "hz": HZ,
-				"screen": get_viewport().get_visible_rect().size})
-			var ci := m.court.caster
-			await draw(m.court, path, ci.wand_hand())
-			if ci.charged():
-				await tap(m.court, ci.wand_hand())
-			var ev: CastEvent = m.casters[0].last_event
-			var u := pairs_of(m)
-			var cast: Variant = u.last if is_instance_valid(u) else null
-			var got := "none"
-			if ev != null and ev.spec != null:
-				got = "%s+%s/%s" % [ev.spec.subject, ev.spec.payload, ev.spec.form]
-			var ok: bool = ev != null and ev.stroke != null and ev.spec != null and ev.spec.subject == "telekinesis" \
-				and ev.spec.payload == payload and ev.spec.form == "bolt" and ev.mana_before > ev.mana_after \
-				and is_instance_valid(cast) and cast.ev == ev
-			var trial := "%s seed=%d noise=%.2f tilt=%.0f got=%s" % [id, seed_id, noise, tilt, got]
-			print("WAVE_D_FIRST_TRY %s launched=%s" % [trial, ok])
-			t.check(ok, "first pass must release the paid pair, " + trial)
-			await Kit.close(self, m)
+	await noisy_bolts(BATCH)
 
 
 func test_the_pin_makes_three_parallel_shallow_cuts() -> void:

@@ -99,6 +99,8 @@ var _due: Array = []
 var _since := -1.0
 var _frame := 0
 var _shot := 0
+var _pair_id := ""
+var _failed := false
 
 
 func _ready() -> void:
@@ -111,6 +113,7 @@ func _ready() -> void:
 
 
 func check(ok: bool, what: String) -> bool:
+	_failed = _failed or not ok
 	print("FILM ", "ok " if ok else "BAD ", what)
 	return ok
 
@@ -178,12 +181,35 @@ func _process(dt: float) -> void:
 		var at := float(_due.pop_front())
 		get_viewport().disable_3d = false
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("%s/%s_%02d_%03d.png" % [stills, OS.get_environment("PAIR") + OS.get_environment("CAST"), _shot, roundi(at * 100.0)])
+		get_viewport().get_texture().get_image().save_png("%s/%s_%02d_%03d.png" % [stills, _pair_id + OS.get_environment("CAST"), _shot, roundi(at * 100.0)])
 		get_viewport().disable_3d = true
 
 
+## PAIR may be a comma-separated reel. Keep one renderer and start a
+## fresh match for each pair, so debris and damage stay in their own take.
 func _run() -> void:
-	var id := OS.get_environment("PAIR")
+	for item in OS.get_environment("PAIR").split(",", false):
+		_pair_id = item.strip_edges()
+		if not check(_pair_id in SHOTS or ("+" in _pair_id and _pair_id in Pairs.table()), "film pair " + _pair_id):
+			continue
+		print("FILM session ", _pair_id)
+		_shot = 0
+		_stands = false
+		_drawing = false
+		pace = 1.0
+		clock = 0
+		_since = -1.0
+		_due.clear()
+		casts_std = []
+		get_viewport().disable_3d = true
+		await _session(_pair_id)
+		close.queue_free()
+		await Kit.close(self, m)
+		m = null
+	get_tree().quit(1 if _failed or _pair_id.is_empty() else 0)
+
+
+func _session(id: String) -> void:
 	if OS.get_environment("HAND") != "":
 		first_hand = int(OS.get_environment("HAND"))
 	var std := "+" in id
@@ -352,7 +378,6 @@ func _run() -> void:
 				c = x
 				var g: Variant = x.get("roots")
 				print("FILM told ", x.name, " ", x.spec.form, " ", x.told.keys(), " ", x.told.get("gripped", x.told.get("lodged", "")), " nodes ", g.pos.size() if g != null else 0, " char ", Array(g.state).filter(func(q): return q >= 2).size() if g != null else 0)
-	get_tree().quit()
 
 
 ## Keep the camera running while the opponent draws his own Fire Bolt.

@@ -478,3 +478,8 @@ test_break_off
 test_pairs_wave1d
 test_flick_confirmation
 test_glyph_fidelity
+test_pairs_wave1f
+test_pairs_wet_line
+test_pairs_cleaver
+test_pairs_scythe
+test_frostbite

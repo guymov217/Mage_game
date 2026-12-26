@@ -238,7 +238,7 @@ func step(dt: float) -> void:
 			var p: VoxelPart = j.part
 			if ClothLayer.on_fire(j.f):   # (living matter will not knit in a fire)
 				_spoil(j, "burnt")
-			elif float(j.t) >= float(j.need):
+			elif float(j.t) >= float(j.need) and not SpellHits.cauterized(p):
 				_mend(j)
 				if beam_t >= 0.0 and _worst(j.f) != null and j.f.parts.has(p) and p.fracture == 1:
 					# Held on, it goes on to the end: the same limb, cracked to whole.
