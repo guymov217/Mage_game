@@ -875,12 +875,16 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 	if back > 0 and back + 4 < n and _has_power("imbue") and not hyps.is_empty() \
 			and hyps.all(func(h: Dictionary) -> bool: return h.ending == "rune" and not h.stop_cue):
 		_closed_hook(hyps, pts, back, stroke.caster_screen, syms, opts, strict)
-	if k0 > f.first_k and inner_stops.is_empty() and _has_power("imbue") and not hyps.is_empty() \
+	if k0 > f.first_k and _has_power("imbue") and not hyps.is_empty() \
 			and hyps.all(func(h: Dictionary) -> bool: return h.ending == "rune" and not h.stop_cue):
-		_fast_fold(hyps, pts, P.ts, glyph_speed * f.h, stroke.caster_screen, syms, opts, strict)
-		if not hyps.any(func(h: Dictionary) -> bool: return h.ending == "imbue"):
+		if inner_stops.is_empty():
+			_fast_fold(hyps, pts, P.ts, glyph_speed * f.h, stroke.caster_screen, syms, opts, strict)
+		if inner_stops.is_empty() and not hyps.any(func(h: Dictionary) -> bool: return h.ending == "imbue"):
 			_square_fold(hyps, corners, pts, stroke.caster_screen, syms, opts, strict)
-		if not hyps.any(func(h: Dictionary) -> bool: return h.ending == "imbue"):
+		# A pause inside the sign is harmless. A pause inside either
+		# leg would invalidate the speed test, so keep the stab there.
+		if not hyps.any(func(h: Dictionary) -> bool: return h.ending == "imbue") \
+				and (inner_stops.is_empty() or (corners.size() >= 2 and int(inner_stops[-1].k1) < k0 + int(corners[-2].i))):
 			_quick_return(hyps, corners, pts, P.ts, glyph_speed * f.h, stroke.caster_screen, syms, opts, strict)
 	if hyps.is_empty():
 		return _finish_final(_burst(pts, burst_loops, syms, opts, strict, 0.0), f, k0, k1, inner_stops, syms, opts, strict)
@@ -969,6 +973,16 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			if int(lp["loops"]) > 0:
 				mpts = lp["pts"]
 			sr = _search(mpts, syms, opts, strict, [], -1, need)
+		# Tracing back along a bar can register a brief stop at its
+		# upper end. At ordinary writing speed, keep the stronger
+		# complete sign instead of carving a Rune out of its last line.
+		if best.kind == "burst" and hy.ending == "rune" and not inner_stops.is_empty() and not corners.is_empty() \
+				and sr.label != "" and sr.label == sr0.label and conf0 >= 0.85 and conf0 >= float(sr.score) + _hook_clear:
+			var reversal := int(corners[-1].i)
+			var elapsed: float = P.ts[-1] - P.ts[reversal]
+			if absf(float(corners[-1].turn)) >= 180.0 - _corner and int(hy.cut) + 1 >= reversal \
+					and elapsed > 0.0 and total - cum[reversal] < _jump * glyph_speed * f.h * elapsed:
+				continue
 		# A broad corner window can split the last arc of a coil. Keep the
 		# whole reading only when both searches identify the same glyph.
 		if hy["kind"] == "corner" and hy["ending"] == "bolt" and float(hy["cue"]) < _lead_cue \
@@ -1537,13 +1551,22 @@ func _square_fold(hyps: Array, corners: Array, pts: PackedVector2Array, caster: 
 func _quick_return(hyps: Array, corners: Array, pts: PackedVector2Array, times: PackedFloat32Array, pace: float, caster: Vector2, syms: Array, opts: Dictionary, strict: float) -> void:
 	if corners.size() < 2 or pace <= 0.0:
 		return
-	var cut := int(corners[-2].i)
+	var start := int(corners[-2].i)
 	var tip := int(corners[-1].i)
-	if cut < 5 or cut + 3 > tip or tip + 3 >= pts.size() or absf(float(corners[-2].turn)) < _imbue_turn - _corner \
-			or absf(float(corners[-1].turn)) < _imbue_turn:
+	if start < 5 or start + 2 > tip or tip + 3 >= pts.size() or absf(float(corners[-2].turn)) < _imbue_turn - _corner \
+			or absf(float(corners[-1].turn)) < _imbue_turn - _corner * 0.5:
 		return
 	if not hyps.any(func(stab: Dictionary) -> bool: return absi(int(stab.cut) - tip) <= 1):
 		return
+	# A rounded reversal can put one slow sample in the outward leg
+	# or put the sampled apex just after the detected corner.
+	for cut in [start, start + 1]:
+		if cut + 2 > tip or not hyps.all(func(h: Dictionary) -> bool: return h.ending == "rune"):
+			return
+		_try_return(hyps, cut, tip, pts, times, pace, caster, syms, opts, strict)
+
+
+func _try_return(hyps: Array, cut: int, tip: int, pts: PackedVector2Array, times: PackedFloat32Array, pace: float, caster: Vector2, syms: Array, opts: Dictionary, strict: float) -> void:
 	var out := pts[tip] - pts[cut]
 	var back := pts[-1] - pts[tip]
 	var speed := _jump * pace
@@ -1557,20 +1580,22 @@ func _quick_return(hyps: Array, corners: Array, pts: PackedVector2Array, times: 
 	if out.length() < _tail_min * size or back.length() < _core_hook * size or _tail_closes(tail, glyph, bounds):
 		return
 	var cl := _classify_tail(tail, glyph, bounds, caster, {"stop": false, "quick_return": true})
-	if cl.get("ending", "") != "imbue" or cut + int(cl.apex) != tip:
+	if cl.get("ending", "") != "imbue" or absi(cut + int(cl.apex) - tip) > 1:
 		return
 	var before := _search(glyph, syms, opts, strict)
 	var after := _search(pts.slice(0, tip + 1), syms, opts, strict)
 	# A long outward leg can turn the sign into another glyph. Only
 	# overturn that reading with a clean prefix and twice the margin.
 	var changed: bool = before.label != after.label
+	if tip - cut == 2 and (changed or float(before.score) < 0.85 or out.length() < _core_hook * size):
+		return
 	if before.label == "" or float(before.score) < maxf(_mixture_floor, float(after.score) + _hook_clear):
 		return
 	if changed and (float(before.score) < 0.85 or float(before.score) < float(after.score) + 2.0 * _hook_clear):
 		return
 	hyps.append({"kind": "speed", "cut": cut, "ending": "imbue", "cue": 1.0, "charge": 0.0,
 		"p": 0.75 + 0.25 * float(cl.len), "dir": cl.dir, "gpts": glyph, "closes": false,
-		"xloops": 0, "apex": tip, "stop_cue": false, "tail_need": INF})
+		"xloops": 0, "apex": cut + int(cl.apex), "stop_cue": false, "tail_need": INF})
 
 
 ## On the second sign the regular hook cuts can land either side of

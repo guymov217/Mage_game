@@ -619,3 +619,11 @@ test_pairs_bone_carrier
 test_pairs_dead_cut
 test_pairs_wave3v
 test_pairs_v_returns
+test_pairs_flare
+test_pairs_rainbow
+test_pairs_heat_mirage
+test_pairs_scrapwind
+test_pairs_sunstone
+test_pairs_spall
+test_pairs_wave3w
+test_pairs_w_returns

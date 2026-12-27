@@ -70,15 +70,16 @@ static func self_state(w: Wizard, cs: Caster) -> Dictionary:
 func visible(cam: MagisterCam, p: Vector3) -> bool:
 	if not cam.is_position_in_frustum(p):
 		return false
-	if is_instance_valid(Matter.current) and Matter.current.obscures(cam.global_position, p):
-		return false
-	if is_instance_valid(DuelSpells.current):
-		for effect in DuelSpells.current.get_children():
-			if effect.has_method("obscures") and effect.obscures(cam.global_position, p):
-				return false
-		var pairs := DuelSpells.current.court.get_node_or_null("UniquePairs") if is_instance_valid(DuelSpells.current.court) else null
-		if pairs != null and pairs.obscures(cam.global_position, p):
+	if not preload("res://scripts/duel/pairs/flare_reveal.gd").at_point(cam, p):
+		if is_instance_valid(Matter.current) and Matter.current.obscures(cam.global_position, p):
 			return false
+		if is_instance_valid(DuelSpells.current):
+			for effect in DuelSpells.current.get_children():
+				if effect.has_method("obscures") and effect.obscures(cam.global_position, p):
+					return false
+			var pairs := DuelSpells.current.court.get_node_or_null("UniquePairs") if is_instance_valid(DuelSpells.current.court) else null
+			if pairs != null and pairs.obscures(cam.global_position, p):
+				return false
 	var ray := PhysicsRayQueryParameters3D.create(cam.global_position, p, VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE)
 	return cam.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 

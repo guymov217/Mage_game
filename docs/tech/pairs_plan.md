@@ -52,6 +52,7 @@ Counted from the data on 25 December. The older 24 also need their other forms: 
 | T | 6 | About twenty minutes per order in the follow-up session | Includes input reconstruction, two rounds of filming and three repeated duel samples after correcting the light path. |
 | U | 6 | About 13 minutes per order | Summoned bodies, paid-contact probes, close ring and hook corrections |
 | V | 6 | About 11 minutes per order | Physical throws, retrieval and 64 bot matches |
+| W | 6 | About 10 minutes per order | Optical paths, iron, moving quartz and four wrong releases |
 
 ### What to check in every batch (each of these was found late once)
 
@@ -474,6 +475,29 @@ All 36 primary duels ended. Tier five won 9 without V, 8 with only V for mixed o
 The Bell Market film has two Bolts and a Wall per order. Six additional takes in the courtyard require contact by the intended spell. The ice effigy starts with a detached forearm, the hunter with an existing shin injury, and the wall throw with a visible wooden screen. The flying pin uses a wider lens to keep the full arc in frame. The recordings use only the courtyard score.
 
 The cumulative count is 145 of 756 mixed orders. Full integration, human play and network parity remain open.
+
+### W. A flame that gives you away and a stone that fights back (`game/pairs-wave3w-2026-12-27`)
+
+| First, then second | What to watch | How to answer |
+| --- | --- | --- |
+| Fire + Light | Flare follows a real burning sleeve or limb. The flame lights up a spell trace in hiding. | Turn away from the opening flash. Water puts out the beacon. |
+| Water + Light | A prismatic curtain reveals whoever passes through it, even the caster. It leaves the ground clear. | Turn your back on the light or freeze the incoming carrier. |
+| Light + Water | A warm puddle bends low light rays upwards. A thrown stone can still cross the shimmer. | Shoot over it, freeze the water or dry the floor. |
+| Air + Metal | Scrapwind pulls real loose iron onto a surviving plate. The extra load slows its owner. | Unbuckle the plate or shake the iron off with Lightning. |
+| Earth + Light | A quartz lamp exposes drawings. Its light travels with the stone. | Kick it out of position or smash it with a heavy object. |
+| Light + Earth | A flash splits a plate off the stone it hits. The plate flies perpendicular to that face. | Leave the line of the stone face. A gust steers the plate away. |
+
+The first focused run found two bad ranges. The quartz test was trying to Raise a lamp in a duel without Raise enabled. It now pays for Raise on the open desk. The returning flake struck a marble column instead of the test's chosen wall. A clear diagonal at the centre of the real wall collider now verifies damage to that same structure, release along its normal and deflection by wind.
+
+The other two failures were paid Runes where the pen drew Imbue. A separate noisy sweep found a bare sign and another hook turning into Runes. If a brief pause occurs inside the second sign, compare the speed of the two final legs against writing speed. A fast turn can land between samples. A slow retrace along a bar can still complete a stronger whole glyph. The reader checks the prefix, the shape of the hook and its return towards the caster. A true downward flick still competes.
+
+Six saved strokes including two real Runes ran in the small and broad books on both sides of the stroke codec. All 566 saved comparisons read the intended order and form. In a wider comparison including those replays, 30 of 14,790 readings changed from V, all to the requested result. This measures improvement over the previous reader on a sample.
+
+The editor import and scan, 509 logic tests, 60 focused checks, 48 wizard forms, 36 moving creature forms plus direct Bolt and coat checks, and 144 paid first releases across three noise levels all passed. The closest two uncoloured Wall masks in the six orders overlapped by 0.503 at twelve metres.
+
+In 36 completed bot matches, tier five won 8 without W, 10 with W as the only mixed orders and 10 with the complete book. Median lengths were 45.2, 44.7 and 48.6 seconds respectively. The restricted book produced 48 decisions, 31 launches, two projectile contacts and 13 landed hit events across the six orders. The quartz lamp did launch five times without a direct injury. In the full book only Scrapwind and Spall launched, once each. Neither this sample nor surface overlap establishes balance.
+
+The Bell Market film shows two Bolts and a Wall for each order. The Spall target stands in the open, so look for the pinpoint impact. The separate courtyard test checks a flake coming off the wall. The cumulative count is 151 of 756 mixed orders. Network parity, wider balance and the combined gate remain open.
 
 ### Planned roster
 

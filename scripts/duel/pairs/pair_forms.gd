@@ -205,6 +205,11 @@ func stream(dt: float) -> Dictionary:
 	var mark: Vector3 = ev.aim_fn.call() if ev.aim_fn.is_valid() else ev.lock_point
 	var dir := hand.direction_to(mark)
 	var far := float(cfg.beam_m)
+	if spec.subject == "light" and is_inside_tree() and get_tree().has_group(&"pair_mirage"):
+		var arch := preload("res://scripts/duel/pairs/light_path.gd").trace(self, hand, hand + dir * far)
+		if arch.turn.is_finite():
+			note("mirage", arch.turn)
+			return {"from":hand, "dir":arch.dir, "to":arch.to, "hit":arch.hit, "turn":arch.turn}
 	var hit := SpellPhysics.beam_contact(hand, hand + dir * far, source)
 	var to: Vector3 = hit.at if not hit.is_empty() and hand.distance_to(hit.at) <= far else hand + dir * far
 	return {"from": hand, "dir": dir, "to": to, "hit": hit if to == hit.get("at", Vector3.INF) else {}}

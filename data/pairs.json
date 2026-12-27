@@ -5170,5 +5170,269 @@
         "why": "Clipping a shin buys room to turn."
       }
     ]
+  },
+  "fire+light": {
+    "script": "res://scripts/duel/pairs/flare.gd",
+    "tuning": "lab.flare",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "visible_fire",
+          "no_ward"
+        ],
+        "why": "Fan a bright trail from an already burning coat."
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "faces_me",
+          "no_ward"
+        ],
+        "why": "Flash a pursuer still watching the wand."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "he_draws",
+          "dry_hem",
+          "no_ward"
+        ],
+        "why": "Try to light a dry robe while the other hand draws."
+      }
+    ]
+  },
+  "water+light": {
+    "script": "res://scripts/duel/pairs/rainbow.gd",
+    "tuning": "lab.rainbow",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "faces_me",
+          "no_ward"
+        ],
+        "why": "Dazzle a watcher inside the spray."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Hang revealing mist across the crossing."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "Splash the caster and mark the mist around the impact."
+      }
+    ]
+  },
+  "light+water": {
+    "script": "res://scripts/duel/pairs/heat_mirage.gd",
+    "tuning": "lab.heat_mirage",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Wet the ground in a ring and bend low light across it."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "he_draws",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Place a pool under the busy caster to lift low rays.",
+        "instant": true
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Lay shallow pools across the running lane."
+      }
+    ]
+  },
+  "air+metal": {
+    "script": "res://scripts/duel/pairs/scrapwind.gd",
+    "tuning": "lab.scrapwind",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Scatter loose metal around a pursuer."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Strip loose scrap at the crossing."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Drive a gust into a steady target in reach of the cone."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "far",
+          "still",
+          "no_ward"
+        ],
+        "why": "Reach a distant plate with a narrow gust."
+      }
+    ]
+  },
+  "earth+light": {
+    "script": "res://scripts/duel/pairs/sunstone.gd",
+    "tuning": "lab.sunstone",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "faces_me",
+          "no_ward"
+        ],
+        "why": "Light the ground around a watcher and flash the centre."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Illuminate the lane before the runner reaches cover."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "no_ward"
+        ],
+        "why": "Plant the moving lamp at the impact point."
+      }
+    ]
+  },
+  "light+earth": {
+    "script": "res://scripts/duel/pairs/spall.gd",
+    "tuning": "lab.spall",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Pepper the floor around an attacker with chips."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Strike across the lane and chip any hard face in the way.",
+        "instant": true
+      },
+      {
+        "form": "wall",
+        "when": [
+          "runs",
+          "no_ward"
+        ],
+        "why": "Prime a strip of paving ahead of the runner."
+      }
+    ]
   }
 }
