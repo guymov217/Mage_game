@@ -104,7 +104,7 @@ func imbue() -> void:
 func _shed(h: HitEvent, p: VoxelPart) -> void:
 	coat = 0.0
 	if not retired and is_instance_valid(p) and h.school != "air":
-		_answer = {"slot":h.caster_id, "at":p.global_position}
+		_answer = coat_hit(h, p.global_position)
 	note("shed")
 
 
@@ -269,7 +269,7 @@ func work(dt: float) -> void:
 		var hit := _answer
 		_answer = {}
 		for item: Array in near(hit.at, float(cfg.grab_m)):
-			if item[0].slot == hit.slot:
+			if coat_from(item[0], hit):
 				_prepare(item[0], hit.at, 0.6)
 				break
 	_falling()

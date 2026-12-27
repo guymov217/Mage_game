@@ -231,17 +231,17 @@ func _shed(h: HitEvent, p: VoxelPart) -> void:
 	coat = 0.0
 	note("shed", p)
 	if h.school != "ice":
-		_reply = {"at":p.global_position,"id":h.caster_id}
+		_reply = coat_hit(h, p.global_position)
 
 
 func _clutched() -> void:
 	for w: Wizard in court.wizards:
-		if is_instance_valid(w) and source.grabbed_by == w:
-			_reply = {"at":source.torso.global_position,"id":w.f.slot}
+		if is_instance_valid(w) and (source.grabbed_by == w or source.grabbed_by == w.f):
+			_reply = {"at":source.torso.global_position,"slot":w.f.slot}
 			break
 	for g: Node in get_tree().get_nodes_in_group(&"pair_grips"):
 		if g is Grip and not g.done and g.f == source and is_instance_valid(g.pair) and is_instance_valid(g.pair.source):
-			_reply = {"at":source.torso.global_position,"id":g.pair.source.slot}
+			_reply = {"at":source.torso.global_position,"slot":g.pair.source.slot}
 			break
 	if not _reply.is_empty():
 		coat = 0.0
@@ -252,7 +252,7 @@ func _coat_flash() -> void:
 	var from: Vector3 = _reply.at
 	for who: Array in near(from, float(cfg.coat_m)):
 		var f: Fighter = who[0]
-		if not f is Creature and f.slot != int(_reply.id):
+		if not coat_from(f, _reply):
 			continue
 		var p: VoxelPart = who[2]
 		_stroke(from, p.global_position)

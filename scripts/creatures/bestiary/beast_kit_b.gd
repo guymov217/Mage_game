@@ -241,6 +241,7 @@ static func blow(a: Creature, part: VoxelPart, J: float, kind: String, at: Vecto
 	if part == null or not is_instance_valid(part) or part.fighter == null:
 		return
 	var ev := HitEvent.new()
+	ev.set_meta(&"attacking_creature", a.get_instance_id())
 	ev.school = school
 	ev.kind = kind if kind in ["cut", "stab", "blunt", "burn", "push"] else "blunt"
 	ev.point = at
@@ -262,6 +263,7 @@ static func blast(a: Creature, f: Fighter, at: Vector3, J: float, r: float, kind
 	if f == null or not is_instance_valid(f) or not f.alive:
 		return
 	var ev := HitEvent.new()
+	ev.set_meta(&"attacking_creature", a.get_instance_id())
 	ev.school = school
 	ev.kind = kind if kind in ["cut", "stab", "blunt", "burn", "push"] else "blunt"
 	ev.point = at

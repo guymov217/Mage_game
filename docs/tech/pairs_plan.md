@@ -46,6 +46,7 @@ Counted from the data on 25 December. The older 24 also need their other forms: 
 | O | 7 | about two minutes per pair to focused checks | Two blade spins and five iron reactions. Five input misses need follow-up. |
 | N | 6 | about two minutes per pair to focused checks | Includes geometry and motion debugging. Initial Nova error logged for a separate branch. |
 | M | 6 | about two minutes per pair to the first complete scoped rerun | Excludes parallel preparation, the end of filming and full roster sweeps. |
+| Q | 6 | About eleven minutes per order for the follow-up session alone | Includes P and Q recognition work, three bot samples and testing actual creature replies. Earlier preparation, filming and initial validation are separate. |
 
 ### What to check in every batch (each of these was found late once)
 
@@ -350,6 +351,14 @@ Six orders use the eight ordinary forms. Fire into Psychic interrupts a stride w
 - The second sign can already be closed before a Wall crosses its start again. Check where the exit leaves the outline. For Imbue, compare the same sign on both sides of the acceleration into the hook and keep the Rune as a competing read. A fast departure onto the Nova ring can move the detected corner by one sample. Revisit the bend only if the stroke actually curls around the open sign. These decisions use the path, speed and existing recognition thresholds.
 - Regression replays covered the raw and packed strokes, including all six original failures. In a comparison of 11,148 readings the change recovered 15 requested results and lost no previously correct school and ending. This includes two simulated hands on six endings across the 28 by 28 ordered grid. It does not test every possible gesture.
 - Repeating the paid first draws in the game gave 288 of 288 intended releases across P and Q together, up from 282. Each of the twelve orders used eight endings and the same three pens (noise 0.16, 0.28 and 0.40 with tilt 0, -4 and +7 degrees). The editor import and all 503 logic cases passed. These figures describe generated input. Human testing is still needed.
+
+#### Returning a blow in a creature room
+
+The original Imbue check stopped once the coat was armed. A creature has no wizard seat. Some coats spent themselves on the incoming hit and found nobody, while others could answer the first creature in reach. Attacks with a known creature now keep the local instance ID through the hit queue. A return checks that same living attacker at resolution. It still needs the appropriate reach, line of sight and gaze. An unowned hazard can spend the coat without picking a bystander. This does not change the network hit contract. Some scripted boss hazards still carry no owner.
+
+The six Q coats and Blind Spot now have direct hit tests in a moving toad room after a paid draw. Separate tests cover a moving shot retaining its owner and an anonymous falling rock. The four coat cases, 65 Q cases and 36 related regression cases all passed on the follow-up, along with 503 logic checks.
+
+Before this creature follow-up, three bot runs used the same twelve seeds. All 36 duels ended. Median game time was 42.8 seconds excluding Q, 39.9 with Q as the only mixed options and 54.4 with all pairs. The first seat won 9, 11 and 7 respectively. With Q filtered in, both bots together made 44 plans, launched all six orders across 28 casts, and logged seven pair contacts. Hat Wick, Looking Glass and Starfall recorded no contact in that sample. Looking Glass made contact in the full book. The seat skew and sparse contacts warrant further playtesting. These samples cannot establish equal strength.
 
 ### Planned roster
 
