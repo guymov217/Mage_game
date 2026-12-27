@@ -198,6 +198,12 @@ func _physics_process(dt: float) -> void:
 		return
 	_spread_in = float(Tuning.value("lab.pairs").spread_s)
 	var reach := float(Tuning.value("lab.pairs").spread_m)
+	# Real floor spills exist only in rooms with this pair in the book.
+	if not has_node("PairedBlood"):
+		for pen: Caster in room.hands():
+			if is_instance_valid(pen) and "drop" in pen.symbols and "C" in pen.symbols:
+				preload("res://scripts/duel/pairs/blood_ledger.gd").ensure(self)
+				break
 	var woods := _alive().filter(func(c): return c.burning_roots() != null)
 	for a in woods:
 		var hot: Node3D = a.burning_roots()

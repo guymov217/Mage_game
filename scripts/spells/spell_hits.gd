@@ -97,6 +97,8 @@ static func hit_dict(ev: HitEvent, part: VoxelPart, J := -1.0, face: Variant = n
 	for k in ["heavy", "crush"]:
 		if ev.has_meta(k):
 			h[k] = float(ev.get_meta(k))   # (a rune's own way of taking voxels: RuneTrap._vox_style, data/runes.json "vox")
+	if ev.has_meta(&"closed_contact") and type == "blunt":
+		h["closed_contact"] = true
 	if ev.has_meta(&"necrotic_cut") and ev.kind == "cut":
 		h["necrotic_cut"] = true
 	if ev.has_meta("bone_safe"):
@@ -259,8 +261,15 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 	else:
 		HitChips.before(f, part, h)   # (the clothes' share of the blow first: HitChips)
 	# A hot edge seals only its own cut. Snapshot at the actual hit, after any older queued blow.
+	if ev.get_meta(&"pair", "") == "blood+blades" and ev.has_meta(&"edge_stamp") and ev.kind == "cut" and not ev.can_sever and h.has("bone_safe"):
+		h.chip.shape = "slice"
+		h.chip.crimson = true
 	var cautery := ev.has_meta(&"char_s") and float(h.impulse) > 0.0
 	var previous := Vector2(part.bleed, part.artery) if cautery else Vector2.ZERO
+	# A queued hit must measure only its own fresh blood, even within a burst.
+	if ev.kind == "cut" and (ev.has_meta(&"edge_stamp") or part.has_meta(&"edge_flow")):
+		ev.set_meta(&"edge_before", part.bleed)
+		ev.set_meta(&"edge_order", int(part.get_meta(&"life_cut_order", 0)))
 	var robed: bool = not lining and ClothLayer.whole_at(part, h)   # (his cloth whole where it lands, asked before the blow: ClothLayer.took_whole)
 	if float(h.impulse) > 0.0:
 		# (how the voxels it takes fall: in pieces of at most piece_max, tinted by what did it, flung out: RuneTrap._vox_style)
@@ -284,6 +293,12 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 			f.blast_shock(part, float(h.impulse))   # (the shock goes through the trunk and the skull: Throwables.blast)
 	var at: Vector3 = h.point
 	res["side"] = element_side(ev, f, part, at)
+	# The capped Crimson edge relies on surface chips. A real slit in the struck cloth
+	# permits a skin chip, never a mark on cloth that stayed shut or a stopped plate.
+	if robed and h.has("chip") and h.chip.get("crimson", false) and not res.get("stopped", false):
+		var cloth_report: Dictionary = res.get("cloth", {})
+		if int(cloth_report.get("opened", 0)) > 0 and "slit" in cloth_report.get("ops", []):
+			robed = false
 	if robed and h.has("chip") and ClothLayer.took_whole(part, h, res):
 		(h.chip as Dictionary)["through"] = 0.0   # (the robe took it whole: no voxels under whole cloth, CLAUDE.md voxel loss)
 	HitChips.after(f, part, h, res)   # (every hit takes voxels at the point of impact, the element's way: HitChips)
@@ -291,6 +306,9 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 		part.bleed = minf(part.bleed, previous.x)
 		part.artery = minf(part.artery, previous.y)
 		part.set_meta(&"char_until", VoxelPart.clock() + float(ev.get_meta(&"char_s")))
+	# Freeze this delta before a crossing seam can add its own share in a landed callback.
+	if ev.kind == "cut" and ev.has_meta(&"edge_before"):
+		ev.set_meta(&"edge_delta", maxf(0.0, part.bleed - float(ev.get_meta(&"edge_before"))))
 	if not lining:
 		ClothLayer.after_chips(f, part, res)   # (and the cloth opens over what the chips took: never a chip under whole cloth)
 	return res

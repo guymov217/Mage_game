@@ -57,6 +57,7 @@ Counted from the data on 25 December. The older 24 also need their other forms: 
 | Y | 6 | About 17 elapsed minutes per order | Includes a separate skeleton and shard pass, duel batches and the live dash comparison |
 | Z | 6 | About 12 minutes per order | Includes a second branch for boss guidance, live hook replay, movement comparisons and twelve extra duels |
 | AA | 6 | About 8 minutes per order | Includes mistaken Rune replay, two-player wound tests and bot batches |
+| AB | 6 | About 10 minutes per order | Includes the replay corrections, 20 extra duels and fresh wound comparisons |
 
 ### What to check in every batch (each of these was found late once)
 
@@ -597,6 +598,33 @@ The recognizer could confuse a downward Rune with a return to the caster at the 
 The editor import, 515 logic tests and 89 focused cases passed. The focused set includes 48 wizard forms, 36 moving-creature checks, Ward, two players, bot tactics and all 15 Wall outline comparisons at twelve metres. The largest overlap was 0.673. All 144 imperfect releases through the live pen cast the intended spell on the first attempt. Three generated hands per form sampled 0.16 to 0.40 noise. The moving arena review included 18 takes, with a distant Bolt, its impact and a Wall for each order.
 
 Across twelve seeds each, the earlier book, the six new orders alone and the full book produced median duel lengths of 46.6, 41.3 and 49.3 seconds. In the restricted sample the bots spent mana on all six orders. Red Mist showed no direct hit in that sample. Its pigment on real bodies and the clean illusion were checked separately. In the full book only Scald and Red Mist were paid for once each, with no recorded direct hit from either. This leaves open how often these tools will be used in mixed play and how strong they are in competition.
+
+### AB. Borrowing, pressure, blades and tracking (`game/pairs-wave3ab-2026-12-27`)
+
+| First, then second | When to choose it | Trade and escape |
+| --- | --- | --- |
+| Telekinesis + Blood | Blood Bank diverts real losses from open wounds or collects a spill to pay for the next Blood cast. A charged sleeve splashes the actual attacker. | A clean body over dry ground offers no reserve. A shot through the vessel spills it and keeps going. |
+| Blood + Telekinesis | Wring squeezes a bleeding limb to slow its owner. On a friend it instead clamps the worst leak while another wound can still bleed. | Costs the casting arm blood. Strike the gripping fingers or dispel them. A bandage buys time to heal, then lets go. |
+| Blades + Blood | Ripsaw holds a jagged cut open. It can catch a leg or reopen the same lip once if another blade crosses it. | A parallel slash misses the old cut. Earth blunts the blade and Life closes the wound. |
+| Blood + Blades | Crimson trades blood for a large, slow-clotting surface cut. It can keep the same wound open with a channel. | It cannot cut through intact protection or take bone. Ice or Earth can break the edge. |
+| Water + Blood | Blood Scent washes a real wound, slowing clotting and drawing nearby hunters towards the injured target. | A clean target gets wet without drawing hunters. Cautery or healing closes the trail. |
+| Earth + Blood | Bruise Bleed causes an internal loss with no pool that an opposing Blood Bank could use. A cut at the bruise can open it. | A cut elsewhere cannot open the bruise. Life can remove it before it develops. |
+
+**Order checks.** A pool and a new withdrawal are separate. Only an accepted transfer from an existing wound identifies the donor. A partially funded cast draws only the remainder from the caster. A full payment still launches the same dart. The opposite order buys no credit. An unhealed artery resumes when its clamp expires.
+
+The wave front now uses the same limb box for both edges of a Nova on a moving creature. With the old outer sphere the nearest skin could be behind the wave before it was ever in range. Wring has pairs of hands twisting upright ribbons. Blood Bank keeps its low bank of threads. The two Wall masks overlapped by 0.951 before the change and 0.333 afterwards at twelve metres.
+
+The first draw sweep caught two enclosing rings read as spirals and a returning hook read as a teardrop with a downward stab. The recognizer now checks the last part of the inner arc against the independently detected ring. When a hook brushes its starting point, both legs have to accelerate before it can displace a different closed sign. The replay set passed 628/628 including ten corrected readings across books and packet copies. The separate 14,224 generated reads were unchanged.
+
+**What was tested.** The editor import, 516 logic tests and 107 focused cases passed. These include 48 wizard forms, 36 moving creature checks, Ward, opposing seats, paid comparisons and all 15 Wall comparisons at twelve metres. The largest overlap was 0.581. Three simulated hands per form at 0.16, 0.28 and 0.40 noise gave 144 correct first releases through the live pen. These samples measure the tested shapes. A different human stroke may still be ambiguous.
+
+Bruise Bleed reached a living Root Lurker in two matched cases. Healing before the pulse prevented the delayed loss. The original jar carrier could die on the initial Earth impact, which obscured that comparison. The close camera now prepares a real wound by drawing a blade before Blood Bank and Blood Scent. Both blade orders use a fresh duel for each angle. Reusing the body made the second slash pass through an existing cut, which failed the check for a new cut from that cast. All six close impacts were checked against the paid cast and the opposing body within a set of 18 arena takes.
+
+The first visual review also found two similar-looking blade impacts. After the gameplay suites, a render-only pass added a short rack of moving gold teeth to Ripsaw and a descending red crescent with a pale rim to Crimson. Both traces read the age and position of the actual wound. The script scan and 18-take capture were repeated after the visual change.
+
+**Bot sample.** All 56 rounds ended. On seeds 1 through 12, tier five won six with these pairs excluded, eight with the full book and twelve with only these six pairs enabled. Median durations were 49.3, 40.2 and 39.3 seconds. The full book produced just one paid Wring from the new group. With the six alone, bots paid for 19 casts and recorded five credited hits. Eight of those twelve fights had no credited hit from the group.
+
+On fresh seeds 13 through 20 with the tiers swapped between seats and the six available, tier five won four of eight. Both bots together paid for 27 casts, with 15 credited hits. Blood Bank by itself on seeds 1 through 12 had three paid casts and two credited hits. A credited hit need not be a new cast, and support can work without an impact. The additional games establish use but change both seat and seed. The initial sweep remains a reason to test equal tiers and matched sides before making a balance claim.
 
 ### Planned roster
 

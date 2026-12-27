@@ -237,7 +237,7 @@ func _choose(at: Vector3) -> Fighter:
 		if not _eligible(f):
 			continue
 		var d := flat_gap(f, at)
-		if d < gap and sees(at + UP, skin_at(f, at + UP)):
+		if d < float(cfg.notice_m) and preload("res://scripts/duel/pairs/scent_hunt.gd").prefer(f, source, target, d, gap) and sees(at + UP, skin_at(f, at + UP)):
 			gap = d
 			target = f
 	return target

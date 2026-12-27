@@ -257,7 +257,7 @@ func felt(school: String, at: Vector3, r: float, _energy: float, _from: Vector3)
 func work(dt: float) -> void:
 	if not starved and not retired:
 		ev.sync_cut(casting_arm())
-		if ev.open_cut <= 0.0:
+		if ev.open_cut <= 0.0 and not (ev.wound_bleed <= 0.0 and ev.has_meta(&"paid_from_bowl")):
 			_starve()
 	super(dt)
 	if coat > 0.0 and age >= thaw_at:

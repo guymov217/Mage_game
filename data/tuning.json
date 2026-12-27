@@ -7994,5 +7994,267 @@
     },
     "doc": "The Blood body's own paid cut and a separate red slick. The floor can punish one landing even after control is spent.",
     "impl": true
+  },
+  "lab.blood_bank": {
+    "value": {
+      "strike_mps": 22,
+      "arm_s": 0.52,
+      "beam_m": 16,
+      "life_s": 14,
+      "push_mps": 1.72,
+      "hit_k": 0.57,
+      "gate_m": 0.97,
+      "wall_n": 7,
+      "wall_half_m": 2.55,
+      "nova_m": 3.95,
+      "burst_m": 4.13,
+      "rune_m": 1.44,
+      "raise_m": 2.4,
+      "beat_s": 0.108,
+      "scan_s": 0.05,
+      "reply_m": 2.86,
+      "post_s": 3.9,
+      "pit_m": 0.054,
+      "bank_shot_mps": 25.0,
+      "catch_m": 1.54,
+      "bowl_m": 2.2,
+      "dab_s": 10.5,
+      "dabs": 22,
+      "mark_s": 2.32,
+      "ball_m": 0.315
+    },
+    "impl": true,
+    "doc": "A real spill or open wound funds one future Blood price through the wand or a shared bowl."
+  },
+  "combo.tk_blood.draw_s": {
+    "value": 1.48,
+    "impl": true,
+    "doc": "Maximum time a cut can feed a wand."
+  },
+  "combo.tk_blood.store_max": {
+    "value": 18.0,
+    "impl": true,
+    "doc": "One vessel per caster, funded by actual loss only."
+  },
+  "combo.tk_blood.store_s": {
+    "value": 10.4,
+    "impl": true,
+    "doc": "Duration from first deposit, never refreshed by new drops."
+  },
+  "lab.wring": {
+    "value": {
+      "strike_mps": 22,
+      "arm_s": 0.52,
+      "beam_m": 16,
+      "life_s": 14,
+      "push_mps": 1.72,
+      "hit_k": 0.57,
+      "gate_m": 0.97,
+      "wall_n": 7,
+      "wall_half_m": 2.55,
+      "nova_m": 3.95,
+      "burst_m": 4.13,
+      "rune_m": 1.44,
+      "raise_m": 2.4,
+      "beat_s": 0.108,
+      "scan_s": 0.05,
+      "reply_m": 2.86,
+      "post_s": 3.9,
+      "pit_m": 0.052,
+      "depth": [
+        0.2,
+        0.28,
+        0.35
+      ],
+      "grip_m": 0.41,
+      "slow_k": 0.63,
+      "pressure_k": 0.49,
+      "spread_deg": 43.0
+    },
+    "impl": true,
+    "doc": "A wet dart wrings a true cut. An allied tourniquet pauses the drain without overwriting any wounds."
+  },
+  "combo.blood_tk.wring": {
+    "value": 1.18,
+    "impl": true,
+    "doc": "One short extra spurt, expressed as flow integrated over the pulse."
+  },
+  "combo.blood_tk.hold_s": {
+    "value": 1.22,
+    "impl": true,
+    "doc": "Longest squeeze before ordinary control immunity."
+  },
+  "lab.ripsaw": {
+    "value": {
+      "strike_mps": 18,
+      "recoil_mps": 1.35,
+      "depth": [
+        0.23,
+        0.45,
+        0.71
+      ],
+      "half_m": [
+        0.135,
+        0.2,
+        0.245
+      ],
+      "arm_s": 0.47,
+      "beam_m": 16.3,
+      "beat_s": 0.16,
+      "saw_k": 0.24,
+      "burst_deg": 4.6,
+      "burst_m": 5.2,
+      "wall_n": 7,
+      "wall_half_m": 0.73,
+      "wall_k": 1.05,
+      "wall_high_m": 1.91,
+      "rise_m": 1.1,
+      "hunt_s": 0.48,
+      "hunt_m": 5.73,
+      "hunt_mps": 14.1,
+      "reach_m": 1.92,
+      "ring_s": 0.31,
+      "rock_k": 0.25,
+      "stick_s": 2,
+      "life_s": 7.4,
+      "deflect_rad": 0.84,
+      "blunt_k": 0.38,
+      "rim_m": 0.028,
+      "bolt_mps": 25,
+      "smear_s": 1.46,
+      "cross_m": 0.035,
+      "cross_cos": 0.82,
+      "limp_k": 0.77,
+      "limp_claim_s": 0.42,
+      "rake_s": 0.34,
+      "rake_move_m": 1.42,
+      "rake_k": 0.43
+    },
+    "doc": "Only the current serrated cut supplies the extra bleed. Its caught edge can reopen once on a later crossing. A second pass is paid from the original hit.",
+    "impl": true
+  },
+  "combo.sawtooth.clot_mult": {
+    "value": 2,
+    "doc": "Small serrated cuts close at half the ordinary rate. Larger and curtain cuts need care or cautery.",
+    "impl": true
+  },
+  "lab.crimson": {
+    "value": {
+      "strike_mps": 19,
+      "recoil_mps": 1.13,
+      "depth": [
+        0.4,
+        0.56,
+        0.75
+      ],
+      "half_m": [
+        0.16,
+        0.225,
+        0.27
+      ],
+      "arm_s": 0.47,
+      "beam_m": 16.3,
+      "beat_s": 0.172,
+      "saw_k": 0.23,
+      "burst_deg": 7.2,
+      "burst_m": 5.2,
+      "wall_n": 7,
+      "wall_half_m": 0.73,
+      "wall_k": 1.05,
+      "wall_high_m": 1.91,
+      "rise_m": 1.1,
+      "hunt_s": 0.68,
+      "hunt_m": 5.73,
+      "hunt_mps": 16.6,
+      "reach_m": 1.92,
+      "ring_s": 0.28,
+      "rock_k": 0.25,
+      "stick_s": 2,
+      "life_s": 7.4,
+      "deflect_rad": 0.84,
+      "blunt_k": 0.38,
+      "rim_m": 0.028,
+      "bolt_mps": 23.3,
+      "smear_s": 1.46,
+      "surface": 2.54,
+      "clot_mult": 2.7,
+      "capacity": 0.2,
+      "wet_k": 0.83
+    },
+    "doc": "A light, wet crescent. Surface pressure stays below the direct bone-cut threshold. A continuous beam deepens only its own wound.",
+    "impl": true
+  },
+  "combo.crimson.depth": {
+    "value": 0.83,
+    "doc": "Top cutting depth coefficient for Crimson. Its edge remains surface and bone safe even on a prepared limb.",
+    "impl": true
+  },
+  "combo.blood_scent.s": {
+    "value": 3.4,
+    "doc": "Maximum scent on one wet, open cut. Drying, sealing or replacing that wound ends it immediately.",
+    "impl": true
+  },
+  "lab.blood_scent": {
+    "value": {
+      "strike_mps": 19,
+      "life_s": 9,
+      "arm_s": 0.55,
+      "rise_s": 0.41,
+      "reach_m": 2.74,
+      "coat_m": 1.93,
+      "beam_m": 15.1,
+      "burst_deg": 7.3,
+      "nova_m": 4.21,
+      "wave_mps": 14.8,
+      "scan_s": 0.042,
+      "soak": 0.88,
+      "patch_m": 1.41,
+      "pool_s": 3.7,
+      "post_n": 7,
+      "post_h": 1.91,
+      "half_m": 2.53,
+      "bolt_mps": 21.7,
+      "hit_k": 0.71,
+      "gouge_m": 0.047,
+      "push_mps": 2.46,
+      "deflect": 0.9
+    },
+    "doc": "Blue jets and a red vortex single out exactly one already open wound. The scent only changes a hunter's next target choice.",
+    "impl": true
+  },
+  "combo.bruise_bleed.dps": {
+    "value": 1.4,
+    "doc": "Internal drain per second at ordinary size and sensitivity. Three smaller stones share one total.",
+    "impl": true
+  },
+  "lab.bruise_bleed": {
+    "value": {
+      "strike_mps": 19,
+      "life_s": 9,
+      "arm_s": 0.55,
+      "rise_s": 0.41,
+      "reach_m": 2.74,
+      "coat_m": 1.93,
+      "beam_m": 15.1,
+      "burst_deg": 7.3,
+      "nova_m": 4.21,
+      "wave_mps": 14.8,
+      "scan_s": 0.042,
+      "bruise_s": 4.7,
+      "breach_s": 1.17,
+      "bruise_m": 0.178,
+      "beast_k": 0.13,
+      "bone_J": 22,
+      "post_n": 6,
+      "post_h": 1.58,
+      "half_m": 2.08,
+      "bolt_mps": 18.9,
+      "hit_k": 0.81,
+      "gouge_m": 0.055,
+      "push_mps": 2.95,
+      "deflect": 0.94
+    },
+    "doc": "A bruise under intact skin drains slowly, then one real cut at that spot can replace it with a short, capped surge.",
+    "impl": true
   }
 }

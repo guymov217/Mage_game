@@ -800,6 +800,51 @@ func test_the_open_wound_and_the_cost_of_a_blood_subject() -> void:
 	await Kit.close(self, m)
 
 
+func test_blood_orders_use_their_own_cut_and_the_rivals_sighting() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "the rival and the lane can be seen"):
+		await Kit.close(self, m)
+		return
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).normalized()
+	var cut := runner.merged({"open_cut": true}, true)
+	var rush := cut.merged({"pos": me.pos + axis * 2.8}, true)
+	var far := cut.merged({"pos": me.pos + axis * 9.0, "vel": Vector3.ZERO, "drawing": true}, true)
+	var writing := cut.merged({"drawing": true, "vel": Vector3.ZERO}, true)
+	var none := {"telekinesis+blood": "", "blood+telekinesis": "", "blades+blood": "",
+		"blood+blades": "", "water+blood": "", "earth+blood": ""}
+	_shadow_plays(sense, me, cut, "an injured runner crosses the central lane", {
+		"telekinesis+blood": "wall", "blood+telekinesis": "wall", "blades+blood": "wall"})
+	_shadow_plays(sense, me, rush, "answer a wounded runner up close", {
+		"telekinesis+blood": "nova", "blood+telekinesis": "nova", "blades+blood": "nova",
+		"blood+blades": "nova", "water+blood": "burst", "earth+blood": "burst"})
+	_shadow_plays(sense, me, far, "stationary caster beyond the wall", {
+		"telekinesis+blood": "bolt", "blood+telekinesis": "bolt", "blades+blood": "bolt",
+		"blood+blades": "bolt", "water+blood": "bolt", "earth+blood": ""})
+	_shadow_plays(sense, me, writing, "writing inside the lane", {
+		"telekinesis+blood": "beam", "blood+telekinesis": "beam", "blades+blood": "",
+		"blood+blades": "beam", "water+blood": "beam", "earth+blood": "wall"})
+	_shadow_plays(sense, me, runner, "a closed wound offers no blood to take", {
+		"telekinesis+blood": "", "water+blood": "", "earth+blood": "bolt"})
+	for target: Dictionary in [rush, far, writing, cut]:
+		_shadow_plays(sense, me, target.merged({"ward": true}, true), "never spend into a Ward", none)
+	var self_f := m.wizard(1).f
+	var chest := self_f.torso
+	var old := chest.bleed
+	chest.bleed = 0.1
+	_shadow_plays(sense, me, far, "tie off our own small cut", {"blood+telekinesis": "imbue"})
+	chest.bleed = old
+	var reserve := self_f.blood
+	self_f.blood = float(Tuning.value("pairs.blood_bot").reserve) - 1.0
+	for target: Dictionary in [rush, far, writing, cut]:
+		_shadow_plays(sense, me, target, "save a depleted arm", {
+			"blood+telekinesis": "", "blood+blades": ""})
+	self_f.blood = reserve
+	await Kit.close(self, m)
+
+
 func _gem_at(c: Node) -> Vector3:
 	for g: Dictionary in c.gems:
 		return (g.at as Vector3) + UP * 0.8

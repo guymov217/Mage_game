@@ -116,7 +116,7 @@ func step(dt: float) -> void:
 		if not pair.available(f):
 			continue
 		var at: Vector3 = pair.skin_at(f, from)
-		if from.distance_to(at) < gap and _clear(from, at):
+		if preload("res://scripts/duel/pairs/scent_hunt.gd").prefer(f, pair.source, target, from.distance_to(at), gap) and _clear(from, at):
 			gap = from.distance_to(at)
 			var walk := (at - from).slide(UP).normalized()
 			if not walk.is_zero_approx():

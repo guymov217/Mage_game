@@ -6556,5 +6556,297 @@
         "why": "Raise a glass screen while they draw."
       }
     ]
+  },
+  "telekinesis+blood": {
+    "script": "res://scripts/duel/pairs/blood_bank.gd",
+    "tuning": "lab.blood_bank",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "open_cut",
+          "no_ward"
+        ],
+        "why": "Gather the drops at our feet."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "open_cut",
+          "no_ward"
+        ],
+        "why": "Lift a running foe’s trail."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "open_cut",
+          "no_ward"
+        ],
+        "why": "Fill the hand from a visible wound."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "open_cut",
+          "no_ward"
+        ],
+        "why": "Siphon from the steady target."
+      }
+    ]
+  },
+  "blood+telekinesis": {
+    "script": "res://scripts/duel/pairs/wring.gd",
+    "tuning": "lab.wring",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "imbue",
+        "when": [
+          "own_cut",
+          "healthy_arm",
+          "far",
+          "no_ward"
+        ],
+        "why": "Hold the worst wound shut while there is room."
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "healthy_arm",
+          "no_ward"
+        ],
+        "why": "Clamp the nearest exposed wounds."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "healthy_arm",
+          "no_ward"
+        ],
+        "why": "Catch a runner at the curtain."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "healthy_arm",
+          "no_ward"
+        ],
+        "why": "Follow the wet cut with a grip."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "healthy_arm",
+          "no_ward"
+        ],
+        "why": "Keep a steady hand on the wound."
+      }
+    ]
+  },
+  "blades+blood": {
+    "script": "res://scripts/duel/pairs/ripsaw.gd",
+    "tuning": "lab.ripsaw",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "Catch a casting arm with the serrated edge."
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Rake the legs of a crowding rival."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Block a runner with teeth."
+      }
+    ]
+  },
+  "blood+blades": {
+    "script": "res://scripts/duel/pairs/crimson.gd",
+    "tuning": "lab.crimson",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "healthy_arm",
+          "no_ward"
+        ],
+        "why": "Hold the line on one exposed joint."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "healthy_arm",
+          "no_ward"
+        ],
+        "why": "Throw a blood crescent at a still target."
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "runs",
+          "healthy_arm",
+          "no_ward"
+        ],
+        "why": "Push back a charging rival with the red ring."
+      }
+    ]
+  },
+  "water+blood": {
+    "script": "res://scripts/duel/pairs/blood_scent.gd",
+    "tuning": "lab.blood_scent",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "open_cut",
+          "no_ward"
+        ],
+        "why": "Dye the close pursuer’s wound."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "he_draws",
+          "near",
+          "open_cut",
+          "no_ward"
+        ],
+        "why": "Keep a visible cut wet while they draw."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "open_cut",
+          "no_ward"
+        ],
+        "why": "Show the hunters a bleeding target."
+      }
+    ]
+  },
+  "earth+blood": {
+    "script": "res://scripts/duel/pairs/bruise_bleed.gd",
+    "tuning": "lab.bruise_bleed",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Scatter light stones against a close threat."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "he_draws",
+          "near",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Intercept their hand with a stone barricade."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "runs",
+          "no_ward"
+        ],
+        "why": "Lead a moving chest with a heavy stone."
+      }
+    ]
   }
 }

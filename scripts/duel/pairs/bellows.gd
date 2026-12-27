@@ -193,7 +193,7 @@ func act(dt: float) -> void:
 		if not _ready_for(f):
 			continue
 		var p := skin_at(f, origin)
-		if p.distance_to(origin) < best and w.clear_to(p):
+		if preload("res://scripts/duel/pairs/scent_hunt.gd").prefer(f, source, target if aim.is_finite() else null, p.distance_to(origin), best) and w.clear_to(p):
 			best = p.distance_to(origin)
 			aim = p
 			target = f
