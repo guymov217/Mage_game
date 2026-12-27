@@ -5710,5 +5710,281 @@
         "why": "Score shins as a runner crosses the line."
       }
     ]
+  },
+  "fire+life": {
+    "script": "res://scripts/duel/pairs/cautery.gd",
+    "tuning": "lab.cautery",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "imbue",
+        "when": [
+          "own_cut",
+          "dry_self"
+        ],
+        "why": "Seal my cuts before I bleed out."
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "closed_skin",
+          "dry_hem",
+          "no_ward",
+          "no_flames"
+        ],
+        "why": "Bind fresh legs with burning vines."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "closed_skin",
+          "dry_hem",
+          "no_ward",
+          "no_flames"
+        ],
+        "why": "Catch a dry robe without closing enemy cuts."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "closed_skin",
+          "dry_hem",
+          "no_ward",
+          "no_flames"
+        ],
+        "why": "A burning hedge catches the runner."
+      }
+    ]
+  },
+  "life+fire": {
+    "script": "res://scripts/duel/pairs/regrowth.gd",
+    "tuning": "lab.regrowth",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "dry_hem",
+          "no_ward"
+        ],
+        "why": "Burn the ring and snare a lingering foe."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "dry_hem",
+          "no_ward"
+        ],
+        "why": "Set a hedge that grows back across the route."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "dry_hem",
+          "no_ward",
+          "no_flames"
+        ],
+        "why": "Seed the ground under a patient foe."
+      }
+    ]
+  },
+  "water+life": {
+    "script": "res://scripts/duel/pairs/cleansing.gd",
+    "tuning": "lab.cleansing",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Leave twisting roots beyond the falling water where the runner will land."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "no_ward"
+        ],
+        "why": "Wet the ground before the foe moves."
+      },
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Sweep both boots with the wash."
+      }
+    ]
+  },
+  "life+water": {
+    "script": "res://scripts/duel/pairs/healing_spring.gd",
+    "tuning": "lab.healing_spring",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "own_cut",
+          "on_floor"
+        ],
+        "why": "Stand among the lilies to close the wound."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "no_ward"
+        ],
+        "why": "Pin a shallow spring under a waiting foe."
+      },
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Draw weed across a close approach."
+      }
+    ]
+  },
+  "earth+life": {
+    "script": "res://scripts/duel/pairs/ball_chain.gd",
+    "tuning": "lab.ball_chain",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Pin their boots to the loose stones around me."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Buckle a heavy stone to the runner."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "he_draws",
+          "near",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Wind a cable onto a distracted ankle."
+      }
+    ]
+  },
+  "life+earth": {
+    "script": "res://scripts/duel/pairs/root_wedge.gd",
+    "tuning": "lab.root_wedge",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Scatter seeds at their feet before they draw."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "runs",
+          "near",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Grow the hedge across their path."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Plant a seed where they are standing."
+      }
+    ]
   }
 }

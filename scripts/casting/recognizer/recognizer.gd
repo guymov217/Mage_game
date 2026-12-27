@@ -870,6 +870,8 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 	# Preserve the original cut whenever a clean hook already fits.
 	if not returns.is_empty() and not hyps.any(func(h: Dictionary) -> bool: return h.ending == "imbue"):
 		hyps.append_array(returns)
+	if k0 > f.first_k and back > 0:
+		_closed_return(hyps, corners, back, syms, opts, strict)
 	if not _return_over_line(hyps, corners, syms, opts, strict):
 		_hook_pass(hyps, pts, cum, total, syms, opts, strict)
 	if back > 0 and back + 4 < n and _has_power("imbue") and not hyps.is_empty() \
@@ -1456,6 +1458,45 @@ func _hook_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, t
 			gone.append(hy)   # (no corner parts it from the glyph's last line, and the glyph does not miss that line)
 	for hy: Dictionary in gone:
 		hyps.erase(hy)
+
+
+## A hook leaving a completed loop may cross its own seam. The first
+## sample *after* the tip then looks like a second, independent stab.
+## Keep the return only when both corners are sharp, both readings
+## of the stab spoil that same outline and neither came from a stop.
+func _closed_return(hyps: Array, corners: Array, back: int, syms: Array, opts: Dictionary, strict: float) -> void:
+	if corners.size() < 2 or int(corners[-2].i) != back or absf(float(corners[-2].turn)) < _imbue_turn \
+			or absf(float(corners[-1].turn)) < _imbue_turn:
+		return
+	var tip := int(corners[-1].i)
+	var hook := {}
+	var at_tip := false
+	var past_tip := false
+	for h: Dictionary in hyps:
+		if h.stop_cue:
+			return
+		if h.ending == "imbue" and h.apex == tip:
+			if h.cut == back and h.kind == "corner":
+				hook = h
+		elif h.ending == "rune" and h.cut == tip:
+			at_tip = true
+		elif h.ending == "rune" and h.cut == tip + 1 and h.kind == "straight":
+			past_tip = true
+		else:
+			return
+	if hook.is_empty() or not at_tip or not past_tip:
+		return
+	var closed := _search(hook.gpts, syms, opts, strict)
+	if closed.label == "" or not GlyphBank.is_closed(closed.label) or float(closed.score) < _mixture_floor:
+		return
+	for h: Dictionary in hyps:
+		if h.ending == "rune":
+			var after := _search(h.gpts, syms, opts, strict)
+			if float(closed.score) < float(after.score) + _hook_clear:
+				return
+	hook.closes = false
+	hyps.clear()
+	hyps.append(hook)
 
 
 ## The nearest return to the start may still be on the closing stroke.

@@ -125,7 +125,7 @@ func _churn(foot: Vector3, r: float, loud := true) -> void:
 
 
 func _plaster(fill: float, top: float) -> Dictionary:
-	return {"kind": "plaster", "colors": WET, "fill": fill, "size": 0.12, "sheen": 0.8, "run_m": 0.1, "climb_s": 0.08, "burn_s": 0.4, "linger_s": 5.0, "top": top}
+	return {"wash": "plaster", "frame": Engine.get_physics_frames(), "kind": "plaster", "colors": WET, "fill": fill, "size": 0.12, "sheen": 0.8, "run_m": 0.1, "climb_s": 0.08, "burn_s": 0.4, "linger_s": 5.0, "top": top}
 
 
 ## A wave of mud thrown at whoever is within `r` (`way` ZERO: all round).

@@ -170,8 +170,15 @@ func _face(f: Fighter) -> void:
 	var mark := {"f": f, "born": age, "end": age + span, "token": f.get_meta(&"pair_blind"), "wipe": 0.0, "view": null}
 	if home.room.mine(f) and DisplayServer.get_name() != "headless":
 		mark.view = Visor.attach(self, span)
+	mark.wash_frame = Engine.get_physics_frames()
 	faces.append(mark)
 	note("ink_face", f)
+
+
+func offer_rinse(f: Fighter, options: Array) -> void:
+	for mark: Dictionary in faces:
+		if is_instance_valid(mark.f) and mark.f == f:
+			options.append({"tick": mark.wash_frame, "kind": "ink", "remove": _clear.bind(mark, "washed")})
 
 
 func _clear(mark: Dictionary, why: String) -> void:
@@ -197,7 +204,7 @@ func _follow(mark: Dictionary, dt: float) -> void:
 			_clear(mark, "washed")
 			return
 		for other in home._alive():
-			if other != self and other.has_method("wet_at") and not other.has_method("hides_trace") and other.wet_at(foot):
+			if other != self and other.has_method("wet_at") and not other.has_method("hides_trace") and not other.has_method(&"cleanse_one") and other.wet_at(foot):
 				_clear(mark, "washed")
 				return
 	var hand: Caster = home.room.hand(f.slot)

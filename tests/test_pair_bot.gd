@@ -632,6 +632,69 @@ func test_cold_bones_and_blades_follow_the_sighting() -> void:
 	await Kit.close(self, m)
 
 
+func test_life_pairs_treat_the_wound_on_the_correct_side() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "an open view of the lane"):
+		await Kit.close(self, m)
+		return
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).normalized()
+	var rush := runner.merged({"pos": me.pos + axis * 2.8}, true)
+	var still := runner.merged({"pos": me.pos + axis * 9.0, "vel": Vector3.ZERO}, true)
+	var writing := runner.merged({"drawing": true, "vel": Vector3.ZERO}, true)
+	var cut := runner.merged({"open_cut": true}, true)
+	var none := {"fire+life": "", "life+fire": "", "water+life": "",
+		"life+water": "", "earth+life": "", "life+earth": ""}
+	_shadow_plays(sense, me, runner, "plant obstacles across a running lane", {
+		"fire+life": "wall", "life+fire": "wall", "water+life": "wall",
+		"life+water": "", "earth+life": "bolt", "life+earth": "wall"})
+	_shadow_plays(sense, me, rush, "a close charge", {
+		"fire+life": "nova", "life+fire": "nova", "water+life": "wall",
+		"life+water": "burst", "earth+life": "nova", "life+earth": "burst"})
+	var close_boot := rush.merged({"vel": Vector3.ZERO}, true)
+	_shadow_plays(sense, me, close_boot, "wash a nearby standing target", {"water+life": "burst"})
+	_shadow_plays(sense, me, close_boot.merged({"airborne": true}, true), "no wet roots in the air", {"water+life": ""})
+	_shadow_plays(sense, me, close_boot.merged({"ward": true}, true), "no splash into a Ward", {"water+life": ""})
+	_shadow_plays(sense, me, still, "a stationary mark beyond the hedge", {
+		"fire+life": "bolt", "life+fire": "bolt", "water+life": "bolt",
+		"life+water": "bolt", "earth+life": "", "life+earth": "bolt"})
+	_shadow_plays(sense, me, cut, "never seal a visible enemy wound", {
+		"fire+life": "", "life+fire": "wall", "life+water": ""})
+	_shadow_plays(sense, me, writing, "a grounded caster leaves ankles exposed", {
+		"earth+life": "beam", "life+earth": "bolt"})
+	_shadow_plays(sense, me, runner.merged({"airborne": true}, true), "a leap leaves the lane empty", none)
+	for rival: Dictionary in [runner, rush, still, writing]:
+		_shadow_plays(sense, me, rival.merged({"ward": true}, true), "hold direct attacks for a Ward", none)
+	var chest := m.wizard(1).f.torso
+	var old := chest.bleed
+	chest.bleed = 1.2
+	_shadow_plays(sense, me, cut, "own bleeding takes priority over a counterattack", {
+		"fire+life": "imbue", "life+water": "nova"})
+	_shadow_plays(sense, me, cut, "a disabled coat cannot be selected", {"fire+life": ""}, ["wall", "bolt"])
+	chest.bleed = old
+	_shadow_plays(sense, me, cut, "a closed wound needs neither remedy", {"fire+life": "", "life+water": ""})
+
+	# The same two symbols and permitted forms must allow either order.
+	var plain := {"symbols": ["square"], "ending": "burst"}
+	m.casters[1].forms_allowed = ["bolt", "wall", "beam"]
+	var decide := func(foe: Dictionary, hand: Array) -> Dictionary:
+		for _attempt in 48:
+			var pick := sense.attack(me, foe, hand, plain)
+			if pick != plain:
+				return pick
+		return plain
+	var snare: Dictionary = decide.call(runner.merged({"pos": me.pos + axis * 9.0}, true), BOOK.ball_chain)
+	t.eq(snare.symbols, BOOK.ball_chain, "throw a weight after the distant runner")
+	t.eq(snare.ending, "bolt", "lead with stone")
+	var split: Dictionary = decide.call(still, BOOK.ball_chain)
+	t.eq(split.symbols, BOOK.root_wedge, "give roots time to split a stationary support")
+	t.eq(split.ending, "bolt", "lead with life")
+	m.casters[1].forms_allowed = []
+	await Kit.close(self, m)
+
+
 func _gem_at(c: Node) -> Vector3:
 	for g: Dictionary in c.gems:
 		return (g.at as Vector3) + UP * 0.8

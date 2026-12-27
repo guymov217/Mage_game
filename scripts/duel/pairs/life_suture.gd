@@ -1,0 +1,44 @@
+extends RefCounted
+## A cut belongs to a living attached part. A detached piece cannot
+## drain its owner and cannot consume a stitch meant for a live limb.
+
+
+static func _open(p: VoxelPart) -> bool:
+	return is_instance_valid(p) and not p.missing and not p.severed and (p.bleed > 0.0 or p.artery > 0.0)
+
+
+## BotSense asks on every decision. No sorting or array allocation.
+static func has_wound(f: Fighter) -> bool:
+	if is_instance_valid(f) and f.alive:
+		for p: VoxelPart in f.parts:
+			if _open(p):
+				return true
+	return false
+
+
+static func wounds(f: Fighter, at := Vector3.INF) -> Array:
+	var cuts := []
+	if not is_instance_valid(f) or not f.alive:
+		return cuts
+	for p: VoxelPart in f.parts:
+		if _open(p):
+			cuts.append(p)
+	if at.is_finite():
+		cuts.sort_custom(func(a: VoxelPart, b: VoxelPart) -> bool:
+			return a.global_position.distance_squared_to(at) < b.global_position.distance_squared_to(at))
+	else:
+		cuts.sort_custom(func(a: VoxelPart, b: VoxelPart) -> bool:
+			return a.artery + a.bleed > b.artery + b.bleed)
+	return cuts
+
+
+static func close(p: VoxelPart) -> bool:
+	if not _open(p):
+		return false
+	p.bleed = 0.0
+	p.artery = 0.0
+	return true
+
+
+static func friendly(c: Node, f: Fighter) -> bool:
+	return is_instance_valid(f) and f.alive and not f is Creature and is_instance_valid(c.source) and (f == c.source or SpellHits.teammate(c.source.slot, f))

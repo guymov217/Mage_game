@@ -174,6 +174,7 @@ func _stick(p: SolidPieces.Piece, hit: Dictionary, k: float) -> void:
 func _cake(f: Fighter, part: VoxelPart, at: Vector3, out: Vector3, k: float) -> void:
 	for c: Dictionary in casts_:
 		if c.on.f == f and c.on.part == part and not c.baked:
+			c.wash_frame = Engine.get_physics_frames()
 			c.k = minf(1.3, float(c.k) + k)      # (a second clod on the same limb makes it a bigger one)
 			c.life = maxf(float(c.life), float(c.t) + float(cfg.cake_s))
 			return
@@ -189,10 +190,12 @@ func _cake(f: Fighter, part: VoxelPart, at: Vector3, out: Vector3, k: float) -> 
 	elif limb == f.head:
 		c.kind = "face"
 		home.blind(f, float(cfg.face_s) * k)
+		c.wash_token = f.get_meta(&"pair_blind")
 	elif limb in RuneTrap.shins_of(f) or String(limb.name).begins_with("thigh"):
 		c.kind = "leg"
 	elif _is_wand_arm(f, limb):
 		c.kind = "wand"
+	c.wash_frame = Engine.get_physics_frames()
 	casts_.append(c)
 	note("caked", c.kind)
 
@@ -297,6 +300,19 @@ func _weigh(c: Dictionary, dt: float) -> void:
 		var at := on.at()
 		if not sees(at, at + f.torso.linear_velocity.normalized() * 0.3):
 			_break_off(c, -on.out())
+
+
+func offer_rinse(f: Fighter, options: Array) -> void:
+	for c: Dictionary in casts_:
+		if not c.baked and is_instance_valid(c.on.f) and c.on.f == f and c.on.holds():
+			options.append({"tick": c.wash_frame, "kind": "mud", "remove": _rinse.bind(c)})
+
+
+func _rinse(c: Dictionary) -> void:
+	if c.has("wash_token") and c.on.f.get_meta(&"pair_blind", -1.0) == c.wash_token:
+		c.on.f.remove_meta(&"pair_blind")
+	note("washed", c.on.f)
+	_off(c, "washed")
 
 
 func _off(c: Dictionary, why: String) -> void:

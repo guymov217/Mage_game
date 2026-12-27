@@ -635,3 +635,11 @@ test_pairs_glint
 test_pairs_surgical
 test_pairs_wave3x
 test_pairs_x_returns
+test_pairs_cautery
+test_pairs_regrowth
+test_pairs_cleansing
+test_pairs_healing_spring
+test_pairs_ball_chain
+test_pairs_root_wedge
+test_pairs_wave3y
+test_pairs_y_returns

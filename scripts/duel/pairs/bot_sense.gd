@@ -110,6 +110,8 @@ func now(me: Dictionary, foe: Dictionary) -> Dictionary:
 		"shots": _shot_at(me), "held_fast": other != null and other.f.slow_timer > 0.0 and other.f.slow_factor <= 0.05,
 		"visible_fire": bool(foe.get("flames", false)),
 		"open_cut": bool(foe.get("open_cut", false)),
+		"closed_skin": not bool(foe.get("open_cut", false)),
+		"own_cut": preload("res://scripts/duel/pairs/life_suture.gd").has_wound(bot.wizard.f),
 		"no_flames": not bool(foe.get("flames", false)),
 		"healthy_arm": _healthy_arm(),
 		"dry_self": not preload("res://scripts/duel/pairs/arc_path.gd").wet(self, bot.wizard.f),
