@@ -4,6 +4,25 @@ extends "res://tests/pair_kit.gd"
 ## THE STANDARD TAKE: PAIR=water+fire (any row of data/pairs.json) needs no entry here. Every pair is filmed alike, in an ordinary duel:
 ## same yard, same distance, a Bolt at a walking man, then its Wall, at which he fires a stone. The game's own caption is hidden, and
 ## the frames of each take are printed for tools/pair_reel.py, which cuts and joins them, with names or without.
+## PAIR_SCENE=remains: one clean shot per order, as in the summon tests.
+## Only the loose bone is staged. The live cast must spend it and reach the rival.
+const REMAINS := {
+	"fire+necromancy": {"gap": 5.3, "form": "raise", "time": 3.65, "payoff": "scattered"},
+	"necromancy+fire": {"gap": 6.1, "form": "raise", "time": 3.85, "payoff": "hug"},
+	"water+necromancy": {"gap": 4.7, "form": "bolt", "time": 2.9, "payoff": "gasp"},
+	"necromancy+water": {"gap": 7.2, "form": "raise", "time": 3.85, "payoff": "dunk"},
+	"air+necromancy": {"gap": 6.0, "form": "bolt", "time": 2.65, "payoff": "caught"},
+	"necromancy+air": {"gap": 8.0, "form": "raise", "time": 3.25, "payoff": "kickback"},
+}
+## Additional explicit remains selections. An empty PAIR still runs the original six.
+const REMAINS_V := {
+	"ice+necromancy": {"gap": 5.4, "form": "bolt", "time": 2.85, "payoff": "pin", "loose": false},
+	"necromancy+ice": {"gap": 5.8, "form": "raise", "time": 3.35, "payoff": "swing"},
+	"telekinesis+necromancy": {"gap": 6.5, "form": "bolt", "time": 3.0, "payoff": "pin"},
+	"necromancy+telekinesis": {"gap": 5.2, "form": "bolt", "time": 2.65, "payoff": "crash", "loose": false},
+	"necromancy+blades": {"gap": 7.0, "form": "raise", "time": 5.1, "payoff": "crawler"},
+	"blades+necromancy": {"gap": 4.0, "form": "rune", "time": 3.45, "payoff": "numb", "loose": false},
+}
 const LANE_Z := 0.0                 # open floor beside whatever stands in the middle of an arena
 var GAP := (5.4 if "+" in OS.get_environment("PAIR") else 7.6) if OS.get_environment("GAP") == "" else float(OS.get_environment("GAP"))     # near enough to see a face
 var _side := 1.0
@@ -86,6 +105,13 @@ const SHOTS := {
 		[["M", "Y"], "nova", "ahead", 2.2], [["M", "Y"], "wall", "ahead", 2.8], [["M", "Y"], "raise", "near", 3.0], [["Y", "M"], "raise", "near", 3.6]]},
 }
 const Wide := preload("res://tests/pair_duel_kit.gd")
+# Optional close examples for the wound-dependent spells. Unlabelled
+# comparisons continue to use an untouched yard with no preceding cut.
+const WOUND_SHOTS := {
+	"telekinesis+blood": "drawn_from", "blood+telekinesis": "wrung",
+	"blades+blood": "ragged", "blood+blades": "crimson",
+	"water+blood": "scent", "earth+blood": "swelling", "fire+blood": "boiled",
+}
 const TAKE_S := 2.6
 const WIDE_S := 1.7
 const REST := 300          ## steps between two takes, picture off
@@ -188,7 +214,19 @@ func _process(dt: float) -> void:
 ## PAIR may be a comma-separated reel. Keep one renderer and start a
 ## fresh match for each pair, so debris and damage stay in their own take.
 func _run() -> void:
-	for item in OS.get_environment("PAIR").split(",", false):
+	var reel := OS.get_environment("PAIR").split(",", false)
+	if OS.get_environment("PAIR_SCENE") == "remains":
+		if reel.is_empty():
+			reel = PackedStringArray(REMAINS.keys())
+		var selected := {}
+		for item in reel:
+			var key := item.strip_edges()
+			if not check((key in REMAINS or key in REMAINS_V) and not selected.has(key) and not film_endings
+					and OS.get_environment("CAST") in ["", "0"], "single remains take " + key):
+				get_tree().quit(2)
+				return
+			selected[key] = true
+	for item in reel:
 		_pair_id = item.strip_edges()
 		if not check(_pair_id in SHOTS or ("+" in _pair_id and _pair_id in Pairs.table()), "film pair " + _pair_id):
 			continue
@@ -197,7 +235,10 @@ func _run() -> void:
 		# Each angle uses the same intact yard. Once torn out, a real
 		# support or a wooden prop cannot be used in the next take.
 		var stock := _pair_id in ["animation+fire", "animation+earth"] and not film_endings and OS.get_environment("CAST") == ""
-		for index in (3 if stock else 1):
+		# A second blade through the very same cut is a follow-up.
+		# Give each angle fresh skin so each hit earns its own wound.
+		var blade := OS.get_environment("PAIR_SCENE") == "wounds" and _pair_id in ["blades+blood", "blood+blades"] and not film_endings and OS.get_environment("CAST") == ""
+		for index in (3 if stock or blade else 1):
 			_stands = false
 			_drawing = false
 			pace = 1.0
@@ -206,7 +247,7 @@ func _run() -> void:
 			_due.clear()
 			casts_std = []
 			get_viewport().disable_3d = true
-			await _session(_pair_id, index if stock else -1)
+			await _session(_pair_id, index if stock or blade else -1)
 			close.queue_free()
 			await Kit.close(self, m)
 			m = null
@@ -217,6 +258,8 @@ func _session(id: String, single := -1) -> void:
 	if OS.get_environment("HAND") != "":
 		first_hand = int(OS.get_environment("HAND"))
 	var std := "+" in id
+	var remains := OS.get_environment("PAIR_SCENE") == "remains"
+	var plan: Dictionary = REMAINS.get(id, REMAINS_V.get(id, {}))
 	var setup := OS.get_environment("PAIR_SCENE") == "examples" and id in ["size+ice", "life+blood", "lightning+water"]
 	if std:
 		var syms := Array(id.split("+")).map(func(s): return Grammar.school(s).symbol)
@@ -231,11 +274,15 @@ func _session(id: String, single := -1) -> void:
 			# unlabelled takes used in a recognition comparison.
 			GAP = 8.7 if id == "size+ice" else (1.6 if id == "lightning+water" else 5.4)
 			casts_std = [[syms, "nova", "ahead", 3.1, "shot", "still"]] if id == "lightning+water" else [[syms, "bolt", "now", 3.0, "close", "still"]]
-	var shot: Dictionary = {"arena": "bell_market", "casts": casts_std} if std else SHOTS[id]
+		if remains:
+			casts_std = [[syms, plan.form, "now", plan.time, "close", "still"]]
+	var shot: Dictionary = {"arena": "courtyard" if remains else "bell_market", "casts": casts_std} if std else SHOTS[id]
 	var casts: Array = shot.casts if single < 0 else [shot.casts[single]]
 	if OS.get_environment("CAST") != "":
 		casts = Array(OS.get_environment("CAST").split(",")).map(func(i): return shot.casts[int(i)])
-	m = await lab_match(casts[0][0], {"headless": false, "arena": String(shot.get("arena", "courtyard")) if OS.get_environment("ARENA") == "" else OS.get_environment("ARENA"), "pairs_both_seats": shot.get("both", false), "round_s": 300.0, "final_test_at_s": 290.0}.merged({"school_lab": false, "party": false, "foe": "still", "book": Wide.wide(), "clear_lane": true} if std else {}, true))
+	# Raise needs the School Lab. Both Bolts use the normal wide duel book.
+	var use_duel: bool = std and not (remains and plan.form == "raise")
+	m = await lab_match(casts[0][0], {"headless": false, "arena": String(shot.get("arena", "courtyard")) if OS.get_environment("ARENA") == "" else OS.get_environment("ARENA"), "pairs_both_seats": shot.get("both", false), "round_s": 300.0, "final_test_at_s": 290.0}.merged({"school_lab": false, "party": false, "foe": "still", "book": Wide.wide(), "clear_lane": true} if use_duel else ({"foe": "still"} if remains else {}), true))
 	if setup and OS.get_environment("PAIR_NOTES") == "1":
 		m.inputs[0].capture_mouse = false
 		m.inputs[0].set_process_input(false)
@@ -244,15 +291,44 @@ func _session(id: String, single := -1) -> void:
 	m.inputs[1].frame_clock = true
 	var observed := {}
 	# Opt in for the iron examples only. Standard comparison takes stay unarmoured.
+	var wound_demo := OS.get_environment("PAIR_SCENE") == "wounds" and WOUND_SHOTS.has(id)
 	var iron_demo := OS.get_environment("PAIR_SCENE") == "iron" and std
 	if iron_demo and id in ["ice+metal", "metal+blades"]:
 		m.wizard(1).f.set_armor_pieces(["lorica", "manica"])
-	if setup:
+	var live := {}
+	if remains and id == "telekinesis+necromancy":
+		live.airborne = true
+	if remains and id == "necromancy+telekinesis":
+		m.court.hits.landed.connect(func(h: HitEvent, who: Fighter, _p: VoxelPart, _res: Dictionary) -> void:
+			if who == m.wizard(1).f and h.get_meta(&"pair", "") == id and h.caster_id == m.wizard(0).f.slot:
+				live.blows.append(h.school))
+	if setup or remains:
 		_stands = true
-	if setup or single >= 0 or iron_demo:
+	if setup or single >= 0 or iron_demo or remains or wound_demo:
 		pairs_of(m).said.connect(func(c: Node, what: String) -> void:
 			if c.spec.subject + "+" + c.spec.payload == id:
-				observed[what] = true)
+				observed[what] = c.told[what] if remains else true
+				if wound_demo and c.ev == live.get("wound_receipt") and what == WOUND_SHOTS[id]:
+					var foe_body := m.wizard(1).f
+					if what == "drawn_from":
+						live.wound_seen = c.told[what] == foe_body and c.stored > 0.0
+					else:
+						var wound_part: Variant = c.told[what]
+						live.wound_seen = wound_part is VoxelPart and wound_part.fighter == foe_body
+				if remains and id in REMAINS_V and c.ev == live.get("paid"):
+					_film_v_event(c, what, live)
+				if remains and what in ["raised", "rose", "gathered", "frozen"]:
+					var actor: Node3D
+					if id == "ice+necromancy":
+						actor = c.statues[0].body
+					elif id == "telekinesis+necromancy":
+						actor = c.frames[0].w
+					else:
+						actor = c.get("body" if "water" in id else "walker") as Node3D
+					if is_instance_valid(actor) and actor.get_parent() == m.court and actor.get_meta(&"raised_by", -1) == m.wizard(0).f.get_instance_id():
+						live.actor = actor
+						live.receipt = c.ev
+						print("FILM actor ", id, " ", _frame, " ", actor.global_position))
 	for at: Vector3 in shot.get("wood", []):
 		m.court.add_wood_screen(at, 0.5)
 	if shot.get("hurt", false):
@@ -265,7 +341,12 @@ func _session(id: String, single := -1) -> void:
 		m.wizard(1).f.set_meta(&"duel_side", 0)
 		m.wizard(1).f.set_meta(&"duel_players", 4)
 	for i in 2:
-		m.wizard(i).f.teleport(Vector3((i - 0.5) * GAP, 0.0, LANE_Z + (0.0 if i == 0 else 0.9)), true)
+		if remains:
+			# Keep the staged screen nearer than either pillar, in sight of the camera.
+			var offset := -2.1 if id == "necromancy+telekinesis" else 0.0
+			m.wizard(i).f.teleport(Vector3((i - 0.5) * float(plan.gap) + offset, 0.0, 4.8), true)
+		else:
+			m.wizard(i).f.teleport(Vector3((i - 0.5) * GAP, 0.0, LANE_Z + (0.0 if i == 0 else 0.9)), true)
 	close = Camera3D.new()
 	close.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	close.fov = 42.0
@@ -289,14 +370,45 @@ func _session(id: String, single := -1) -> void:
 		var foe := m.wizard(1).f
 		if iron_demo:
 			observed.clear()
-		if std and _shot > 0:
+		if std and _shot > 0 and not (single >= 0 and wound_demo):
 			get_viewport().disable_3d = not film_endings
 			await Kit.steps(self, REST)              # (a man held a moment ago cannot be held again: defense.cc_immunity_s)
 			for i in 2:
 				m.wizard(i).f.teleport(Vector3((i - 0.5) * GAP, 0.0, LANE_Z + 0.9 * i), true)
 			await Kit.steps(self, 40)
+		if remains and id in REMAINS_V:
+			await _film_v_stage(id, foe, live)
 		var began := _frame
-		if setup and id == "life+blood":
+		var mark := Vector3.ZERO
+		var bone: SolidPieces.Piece
+		if remains:
+			var foot := foe.torso.global_position.slide(UP)
+			mark = m.wizard(0).f.torso.global_position.slide(UP) + Vector3.RIGHT * 2.72
+			match id:
+				"necromancy+water": mark = foot - Vector3.RIGHT * 4.12
+				"air+necromancy": mark = foot - Vector3.RIGHT * 1.1
+				"necromancy+air": mark = foot - Vector3.RIGHT * 2.45
+				"necromancy+ice": mark = m.wizard(0).f.torso.global_position.slide(UP) + Vector3.RIGHT * 2.64
+				"telekinesis+necromancy": mark = m.wizard(0).f.torso.global_position.slide(UP) + Vector3.BACK * 1.63
+				"necromancy+blades": mark = foot - Vector3.RIGHT * 2.65
+				"blades+necromancy": mark = foot
+			if id != "water+necromancy" and plan.get("loose", true):
+				var stock := mark + (Vector3.BACK * 0.67 if id == "necromancy+air" else Vector3.ZERO)
+				if id == "necromancy+blades":
+					stock += Vector3.BACK * 0.53
+				bone = m.court.solid.spawn({"mat": "bone_chunk", "school": "necromancy", "cls": "bone",
+					"form": "bolt", "heat": 0.0, "size_m": 0.19, "mass_kg": 0.45, "pos": stock + UP * 0.11,
+					"vel": Vector3.ZERO, "clash": false})
+				if not check(bone != null, "stock " + id):
+					continue
+				bone.state = SolidPieces.REST
+				bone.ground = true
+		var wound_close: bool = wound_demo and "close" in row and row[1] == "bolt"
+		var open_first: bool = wound_close and id in ["telekinesis+blood", "water+blood", "fire+blood"]
+		if open_first:
+			_stands = true
+			await Kit.steps(self, 28)
+		if open_first or (setup and id == "life+blood"):
 			# Open a wound with a real blade. A fresh cut from Leech itself
 			# must never be the source of its own healing.
 			var ci := m.court.caster
@@ -308,7 +420,7 @@ func _session(id: String, single := -1) -> void:
 			await tap(m.court, ci.wand_hand())
 			await Kit.steps(self, HZ)
 			var vein := preload("res://scripts/duel/pairs/leech_vine.gd").nearest(foe, foe.torso.global_position)
-			if not check(vein != null and foe.alive, "real blade wound before Life"):
+			if not check(vein != null and foe.alive, "real blade wound before " + id):
 				continue
 		# Film the prerequisite as input too. There is no pool on dry stone.
 		if id == "telekinesis+water":
@@ -359,12 +471,19 @@ func _session(id: String, single := -1) -> void:
 		if not out:
 			await Kit.steps(self, 24)
 			await _clear_shot(String(row[2]), foe)
-			aim_at(m, _spot(String(row[2]), foe))
+			aim_at(m, mark if remains and row[1] in ["raise", "rune"] else _spot(String(row[2]), foe))
 			if std and stills == "":
 				get_viewport().disable_3d = false
 		if std:
 			var receipt: CastEvent = pairs_of(m).last.ev if out else m.casters[0].charge.ev
 			var spell: SpellSpec = receipt.spec
+			if wound_close:
+				live.wound_receipt = receipt
+				live.wound_seen = false
+			if remains:
+				live.paid = receipt
+				if not check(receipt.stroke != null and (bone == null or bone.state == SolidPieces.REST), "drawn before any stock is spent " + id):
+					continue
 			if not check(spell.subject+"+"+spell.payload==id and spell.form==row[1] \
 					and (receipt.blood_debt > 0.0 or receipt.mana_before > receipt.mana_after) \
 					and spell.quality==RecognitionResult.Quality.CLEAN,"clean "+id+" "+String(row[1])):
@@ -391,7 +510,9 @@ func _session(id: String, single := -1) -> void:
 		_shot += 1
 		var star: Fighter = m.wizard(0).f if "self" in row else foe
 		_wide = "wide" in row
-		if "close" in row or "self" in row:
+		if remains:
+			_remains_view(star, live, true)
+		elif "close" in row or "self" in row:
 			_close_up(star, true)
 		_due = Array(OS.get_environment("AT").split_floats(",")) if stills != "" else []
 		var n := roundi(float(row[3]) * HZ)
@@ -415,9 +536,32 @@ func _session(id: String, single := -1) -> void:
 			elif row[1] != "beam" and i >= 8 and i < 44 and not ("still" in row):
 				# He looks a little past his man, so that his own hat does not hide what he has done.
 				m.court.caster.cam.yaw += deg_to_rad(10.0 if std else 7.0) / 36.0
-			if close.current:
+			if remains:
+				_remains_view(star, live, false)
+			elif close.current:
 				_close_up(star, false)
 			await get_tree().physics_frame
+		if wound_close:
+			print("FILM wound ", id, " ", observed.keys())
+			check(live.get("wound_seen", false), "rival wound " + id + " " + WOUND_SHOTS[id])
+			live.erase("wound_receipt")
+		if remains:
+			print("FILM remains ", id, " ", observed.keys())
+			# A direct bone spear and a ground seam operate on the rival himself.
+			var direct := id in ["necromancy+telekinesis", "blades+necromancy"]
+			check(live.has("receipt") and live.receipt == live.paid and (bone == null or bone.state == SolidPieces.GONE),
+				("direct contact from this drawing " if direct else "registered summon from this drawing ") + id)
+			var hit: String = plan.payoff
+			var contact := false
+			if id in REMAINS_V:
+				contact = _film_v_seen(id, observed, live, foe)
+			elif hit == "scattered":
+				contact = int(observed.get(hit, 0)) > 0 and observed.get("splinter") == foe
+			elif hit == "kickback":
+				contact = observed.has(hit) and observed.get("punch") == foe and (observed[hit].axis as Vector3).dot(observed[hit].v) < 0.0
+			else:
+				contact = observed.get(hit) == foe
+			check(contact, "rival sees " + hit)
 		if iron_demo:
 			print("FILM impact ", id, " ", row[1], " ", observed.keys())
 		if answer:
@@ -437,7 +581,7 @@ func _session(id: String, single := -1) -> void:
 			await frames(290)
 			book.queue_free()
 			await frames(3)
-		if single >= 0:
+		if single >= 0 and not wound_demo:
 			print("FILM material ", id, " ", observed.keys())
 			check(observed.has("lifted") and (row[1] != "wall" or observed.has("barricade")), "real material " + id + " " + row[1])
 		print("FILM take ", _shot, " ", began, " ", fired, " ", _frame)
@@ -447,6 +591,120 @@ func _session(id: String, single := -1) -> void:
 				c = x
 				var g: Variant = x.get("roots")
 				print("FILM told ", x.name, " ", x.spec.form, " ", x.told.keys(), " ", x.told.get("gripped", x.told.get("lodged", "")), " nodes ", g.pos.size() if g != null else 0, " char ", Array(g.state).filter(func(q): return q >= 2).size() if g != null else 0)
+
+
+## Stage the room before the pen moves. Nothing here calls a spell or creates the outcome.
+func _film_v_stage(id: String, foe: Fighter, live: Dictionary) -> void:
+	var foot := foe.torso.global_position.slide(UP)
+	match id:
+		"ice+necromancy":
+			# The same bloodless, detached stock as test_pairs_frozen_dead. Loose bone does not qualify.
+			var part: VoxelPart = foe.by_name.forearmL
+			var keep := PackedInt32Array()
+			for i in part.fx.size():
+				if part.alive[i] and part.fy[i] <= 3:
+					keep.append(i)
+			foe.sever(part, {"removed": [], "severed": []}, keep, true)
+			part.freeze = true
+			part.global_position = foot + Vector3.LEFT * 2.27 + UP * 0.24
+			live.stock = part
+			check(part.severed and not part.has_meta(&"ossuary_spent"), "frozen relic has real unspent material")
+		"necromancy+telekinesis":
+			# Visible physical cover instead of the test's invisible wall.
+			live.screen = m.court.add_wood_screen(foot + Vector3.RIGHT * 1.84, PI * 0.5)
+			live.blows = []
+			await Kit.steps(self, 4)
+		"necromancy+blades":
+			# Prior fracture as in test_pairs_bone_carrier. The actor must land its own aimed blow.
+			live.leg = foe.by_name.shinR
+			foe._fracture(live.leg, Vector3.ZERO, 13.0, {}, 1)
+			await Kit.steps(self, HZ / 3)
+			check(live.leg.fracture == 1 and not live.leg.severed, "carrier starts with a cracked attached shin")
+		"blades+necromancy":
+			live.legs = RuneTrap.shins_of(foe)
+			live.numb = {}
+
+
+## Read transient effects when they are applied. The seams will be gone by the end.
+func _film_v_event(c: Node, what: String, live: Dictionary) -> void:
+	var foe := m.wizard(1).f
+	match what:
+		"frozen":
+			live.printed = live.stock.has_meta(&"ossuary_spent") and not c.statues[0].print.is_empty()
+		"slick":
+			live.slick = c.ice != null
+		"pin":
+			live.pins = int(live.get("pins", 0)) + 1
+			live.pinned = c.told.pin == foe and foe.state == "down"
+		"crash":
+			live.receipt = c.ev
+			live.wall = c.catch_.wall_body == live.screen
+		"crawler":
+			live.crawling = c.told.crawler == live.leg and live.leg.has_meta(&"ossuary_spent")
+			live.actor = live.leg
+		"numb":
+			var p: VoxelPart = c.told.numb
+			if p in live.legs and p.fighter == foe and p.get_meta(&"dead_cut_owner", -1) == c.cast_id:
+				live.receipt = c.ev
+				live.numb[p] = p.function() <= Tuning.f("combo.necrotic.strength_mult") + 0.001 and p.bleed <= 0.001
+	if what in ["pin", "slick", "stood", "crash", "taken", "crawler", "numb"]:
+		print("FILM contact ", _pair_id, " ", _frame, " ", what)
+
+
+func _film_v_seen(id: String, seen: Dictionary, live: Dictionary, foe: Fighter) -> bool:
+	match id:
+		"ice+necromancy":
+			return live.get("printed", false) and seen.has("glide") and seen.has("tipping") and seen.get("weight") == foe \
+				and live.get("pinned", false) and live.pins == 1 and seen.has("freed")
+		"necromancy+ice":
+			return seen.get("swing") == foe and seen.has("slick") and live.get("slick", false)
+		"telekinesis+necromancy":
+			return live.get("pinned", false) and live.pins == 1 and seen.has("released") and seen.has("stood") and foe.state != "down"
+		"necromancy+telekinesis":
+			return seen.get("hug") == foe and seen.has("thrown") and live.get("wall", false) and seen.has("bone") \
+				and seen.bone.cls == "bone" and live.blows == ["necromancy", "telekinesis"]
+		"necromancy+blades":
+			return seen.get("aimed") == live.leg and seen.get("qualified") == live.leg and seen.get("edge") == live.leg \
+				and seen.get("taken") == live.leg and live.leg.severed and live.get("crawling", false)
+		"blades+necromancy":
+			if live.legs.size() != 2 or live.numb.size() != 2:
+				return false
+			for p: VoxelPart in live.legs:
+				if not live.numb.get(p, false) or p.has_meta(&"dead_cut_k"):
+					return false
+			return true
+	return false
+
+
+## Follow the actual walker and the victim, leaving the heading fixed during a fall.
+## The south wall is at z=8. The columns at z=3.5 stay behind both subjects.
+func _remains_view(foe: Fighter, live: Dictionary, cut: bool) -> void:
+	var at := foe.torso.global_position
+	# Slingbone can lift a full wizard above the walker. Keep room for the
+	# arc and recovery even when the walker changes to a standing pose.
+	at.y = clampf(at.y, 1.37, 2.55) if live.has("airborne") else clampf(at.y, 0.76, 1.03)
+	var other := at
+	if is_instance_valid(live.get("actor")):
+		other = live.actor.global_position + UP * 0.94
+	if live.has("screen"):
+		other = live.screen.global_position + UP
+	elif live.has("legs"):
+		at.y = 0.54
+		other = at
+	elif live.has("crawling"):
+		other.y -= 0.68
+	var centre := at.lerp(other, 0.5)
+	var from := centre + Vector3(-0.46, 1.04, 2.63)
+	from.z = minf(7.54, from.z)
+	var view := Transform3D(Basis.IDENTITY, from).looking_at(centre, UP)
+	var lens := clampf(51.0 + (at.distance_to(other) - 1.8) * 7.1, 51.0, 78.0)
+	if live.has("legs"):
+		lens = 34.0
+	elif live.has("airborne"):
+		lens = 78.0
+	close.global_transform = view if cut else close.global_transform.interpolate_with(view, 0.06)
+	close.fov = lens if cut else lerpf(close.fov, lens, 0.06)
+	close.current = true
 
 
 ## Keep the camera running while the opponent draws his own Fire Bolt.

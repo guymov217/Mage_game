@@ -913,11 +913,26 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 	# Preserve the original cut whenever a clean hook already fits.
 	if not returns.is_empty() and not hyps.any(func(h: Dictionary) -> bool: return h.ending == "imbue"):
 		hyps.append_array(returns)
+	if k0 > f.first_k and back > 0 and not _seam_stab(hyps, corners, back, syms, opts, strict):
+		_closed_return(hyps, corners, back, syms, opts, strict)
+	if k0 > f.first_k and back >= 3 and inner_stops.is_empty():
+		_arch_hook(hyps, pts, P.ts, glyph_speed * f.h, back, syms, opts, strict)
 	if not _return_over_line(hyps, corners, syms, opts, strict):
 		_hook_pass(hyps, pts, cum, total, syms, opts, strict)
 	if back > 0 and back + 4 < n and _has_power("imbue") and not hyps.is_empty() \
 			and hyps.all(func(h: Dictionary) -> bool: return h.ending == "rune" and not h.stop_cue):
 		_closed_hook(hyps, pts, back, stroke.caster_screen, syms, opts, strict)
+	if k0 > f.first_k and _has_power("imbue") and not hyps.is_empty() \
+			and hyps.all(func(h: Dictionary) -> bool: return h.ending == "rune" and not h.stop_cue):
+		if inner_stops.is_empty():
+			_fast_fold(hyps, pts, P.ts, glyph_speed * f.h, stroke.caster_screen, syms, opts, strict)
+		if inner_stops.is_empty() and not hyps.any(func(h: Dictionary) -> bool: return h.ending == "imbue"):
+			_square_fold(hyps, corners, pts, stroke.caster_screen, syms, opts, strict)
+		# A pause inside the sign is harmless. A pause inside either
+		# leg would invalidate the speed test, so keep the stab there.
+		if not hyps.any(func(h: Dictionary) -> bool: return h.ending == "imbue") \
+				and (inner_stops.is_empty() or (corners.size() >= 2 and int(inner_stops[-1].k1) < k0 + int(corners[-2].i))):
+			_quick_return(hyps, corners, pts, P.ts, glyph_speed * f.h, stroke.caster_screen, syms, opts, strict)
 	if hyps.is_empty():
 		return _finish_final(_burst(pts, burst_loops, syms, opts, strict, 0.0), f, k0, k1, inner_stops, syms, opts, strict)
 	# --- shapes: hypotheses by cue; a hypothesis only matters if it can beat the best so far, which sets $Q's threshold
@@ -940,6 +955,8 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			lead_loops = lp0["loops"]
 		lead_sr = _search(lead_pts, syms, opts, strict)
 		if lead_sr["label"] != "":
+			if hy0["ending"] == "wall" and hy0["closes"] and inner_stops.is_empty() and _wall_exits_outline(hyps, pts, back):
+				hy0["closes"] = false
 			floor0 = maxf(0.0, float(lead_sr["score"]) + _hyp_bonus(hy0) - _min_gain - _hyp_extra(hy0, closed_whole) - 1e-4)
 	var best := _burst(pts, burst_loops, syms, opts, strict, floor0)
 	var sr0: Dictionary = best["sr"]
@@ -966,10 +983,13 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 				# A large outer ring can dwarf the last turn of the inner
 				# glyph. If the leading cut was weak, compare other valid
 				# joins against the length of the glyph, without the ring.
+				# A returning outline can turn in the same direction as
+				# the ring. Keep that cut only with an independent closure.
 				if hy["ending"] == "nova" and hyps[0]["ending"] == "nova" \
 						and float(lead_sr.get("score", 0.0)) < _nova_deep_floor \
 						and absf(cum[c2] - cum[int(hy["cut"])]) >= 0.03 * cum[c2] \
-						and _rings(pts, int(hy["cut"])) and not _curls_on(pts, int(hy["cut"])):
+						and _rings(pts, int(hy["cut"])) and (not _curls_on(pts, int(hy["cut"])) \
+							or _closed_ring_join(pts, cum, total, int(hy["cut"])) >= 0):
 					continue
 				dup = true
 				break
@@ -1000,6 +1020,23 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			if int(lp["loops"]) > 0:
 				mpts = lp["pts"]
 			sr = _search(mpts, syms, opts, strict, [], -1, need)
+		# Tracing back along a bar can register a brief stop at its
+		# upper end. At ordinary writing speed, keep the stronger
+		# complete sign instead of carving a Rune out of its last line.
+		if best.kind == "burst" and hy.ending == "rune" and not inner_stops.is_empty() and not corners.is_empty() \
+				and sr.label != "" and sr.label == sr0.label and conf0 >= 0.85 and conf0 >= float(sr.score) + _hook_clear:
+			var reversal := int(corners[-1].i)
+			var elapsed: float = P.ts[-1] - P.ts[reversal]
+			if absf(float(corners[-1].turn)) >= 180.0 - _corner and int(hy.cut) + 1 >= reversal \
+					and elapsed > 0.0 and total - cum[reversal] < _jump * glyph_speed * f.h * elapsed:
+				continue
+		# A broad corner window can split the last arc of a coil. Keep the
+		# whole reading only when both searches identify the same glyph.
+		if hy["kind"] == "corner" and hy["ending"] == "bolt" and float(hy["cue"]) < _lead_cue \
+				and best["kind"] == "burst" and inner_stops.is_empty() and int(best["loops"]) == 0 and int(lp["loops"]) == 0 \
+				and sr["label"] != "" and sr["label"] == sr0["label"] and conf0 >= 0.8 \
+				and cum[int(hy["cut"])] >= 0.90 * total and _coil_continues(pts, int(hy["cut"]), sr0["feat"]):
+			continue
 		var sc := float(sr["score"]) + bonus
 		# every reading this cut came near (its symbol, runner-up, or the closest below the bar): a different symbol
 		# from another cut close to the winner makes the reading ambiguous (_glyph)
@@ -1114,21 +1151,51 @@ func _ring_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, t
 	if best.is_empty() or top < _nova_deep_floor:
 		return
 	if int(best["cut"]) != open_cut and best["ending"] != "orbit" and _curls_on(pts, int(best["cut"])):
-		# A completed outline can turn into its surrounding ring without
-		# changing direction. Only revisit the veto if no other tail read.
-		if not hyps.is_empty() or best["ending"] != "nova" or not GlyphBank.is_closed(read):
+		# A second estimate of the same ring is no competing ending.
+		# Keep the veto for any other tail or a continuing spiral.
+		if best["ending"] != "nova" or hyps.any(func(h: Dictionary) -> bool: return h.kind != "nova"):
 			return
-		var join := _closed_ring_join(pts, cum, total, int(best["cut"]))
-		if join < 0:
+		if GlyphBank.is_closed(read):
+			var join := _closed_ring_join(pts, cum, total, int(best["cut"]))
+			if join < 0:
+				return
+			var prefix := pts.slice(0, join + 1)
+			var exact := _search(prefix, syms, opts, strict)
+			if exact["label"] != read or float(exact["score"]) < _nova_deep_floor:
+				return
+			best["cut"] = join
+			best["apex"] = join
+			best["gpts"] = prefix
+			top = float(exact["score"])
+		elif not hyps.is_empty() or top < 0.88:
 			return
-		var prefix := pts.slice(0, join + 1)
-		var exact := _search(prefix, syms, opts, strict)
-		if exact["label"] != read or float(exact["score"]) < _nova_deep_floor:
-			return
-		best["cut"] = join
-		best["apex"] = join
-		best["gpts"] = prefix
-		top = float(exact["score"])
+		elif not _arch_in_ring(pts, cum, total, int(best.cut)):
+			# A fast exit can put the grid point on the outer circle.
+			# Look back within one grid step. Both independent loop
+			# checks and the identity of the inner sign must still agree.
+			var refined := false
+			for k in range(int(best.cut) - 1, 5, -1):
+				if cum[int(best.cut)] - cum[k] > total * float(_nova_deep[2]):
+					break
+				if not _arch_in_ring(pts, cum, total, k):
+					continue
+				var prefix := pts.slice(0, k + 1)
+				var form := _loop_form(pts, k, prefix)
+				if form.get("ending", "") != "nova":
+					continue
+				var arc := _search(prefix, syms, opts, strict)
+				if arc.label != read or float(arc.score) < maxf(0.88, top - _nova_deep_gain):
+					continue
+				best.cut = k
+				best.apex = k
+				best.gpts = prefix
+				best.dir = form.dir
+				best.xloops = int(form.get("loops", 0))
+				top = float(arc.score)
+				refined = true
+				break
+			if not refined:
+				return
 	var whole := _search(pts, syms, opts, strict)
 	# (small loops at the end of a whole glyph are its modifier, not a lasso's)
 	var bare := _strip_loops(pts, _bbox(pts).size.length())
@@ -1147,6 +1214,28 @@ func _ring_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, t
 		return
 	hyps.assign(hyps.filter(func(o: Dictionary) -> bool: return not o["ending"] in ["nova", "tether", "orbit"]))
 	hyps.append(best)
+
+
+## A broad arc can flow straight into an enclosing circle. Require
+## an independent ring estimate near the join, with both ends far from
+## the centre, a hollow interior and less than one turn in the sign.
+func _arch_in_ring(pts: PackedVector2Array, cum: PackedFloat32Array, total: float, k: int) -> bool:
+	var box := _bbox(pts.slice(0, k + 1))
+	var c := box.get_center()
+	var half := box.size.length() * 0.5
+	if minf(pts[0].distance_to(c), pts[k].distance_to(c)) < _nova_deep_near * half or pts[0].distance_to(pts[k]) < _nova_deep_near * half:
+		return false
+	var turn := 0.0
+	for i in range(1, k + 1):
+		if pts[i].distance_to(c) < 0.5 * half:
+			return false
+		turn += (pts[i - 1] - c).angle_to(pts[i] - c)
+	if absf(turn) < PI or absf(turn) >= TAU or not _clears(pts.slice(k), box):
+		return false
+	for join: int in _nova_cut(pts, cum, total):
+		if absf(cum[join] - cum[k]) <= total * float(_nova_deep[2]):
+			return true
+	return false
 
 
 ## An open arch can meet its surrounding ring while turning the same
@@ -1168,7 +1257,23 @@ func _open_ring_join(hyps: Array, corners: Array, pts: PackedVector2Array) -> in
 		var centre := box.get_center()
 		var radius := box.size.length() * 0.5
 		if minf(pts[0].distance_to(centre), pts[k].distance_to(centre)) < NOVA_CLEARANCE * radius:
-			continue
+			# A fast departure can place the windowed corner one sample
+			# out on the ring. Revisit only an actual bend at the preceding
+			# sample, with a speed jump that took the pen clear of the arch.
+			if k <= 6:
+				continue
+			var leg := pts[k - 1] - pts[k - 2]
+			var exit_step := pts[k] - pts[k - 1]
+			if leg.length_squared() <= 1e-6 or exit_step.length() < _jump * leg.length() or absf(rad_to_deg(leg.angle_to(exit_step))) < _corner:
+				continue
+			k -= 1
+			box = _bbox(pts.slice(0, k + 1))
+			centre = box.get_center()
+			radius = box.size.length() * 0.5
+			if pts[k + 1].distance_to(centre) <= radius or not _curls_on(pts, k):
+				continue
+			if minf(pts[0].distance_to(centre), pts[k].distance_to(centre)) < NOVA_CLEARANCE * radius:
+				continue
 		if pts[0].distance_to(pts[k]) < radius:
 			continue
 		var turn := 0.0
@@ -1427,6 +1532,107 @@ func _hook_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, t
 		hyps.erase(hy)
 
 
+## A fast hook from an open arch may pass its starting point before
+## turning towards the player. A stab just past the turn then reads
+## as a different, closed symbol. Check both legs independently.
+func _arch_hook(hyps: Array, pts: PackedVector2Array, times: PackedFloat32Array, pace: float, back: int, syms: Array, opts: Dictionary, strict: float) -> void:
+	if hyps.size() != 2 or pace <= 0.0 or back + 3 >= pts.size():
+		return
+	var hook: Dictionary = hyps[0] if hyps[0].ending == "imbue" else hyps[1]
+	var stab: Dictionary = hyps[0] if hyps[0].ending == "rune" else hyps[1]
+	if hook.ending != "imbue" or not hook.closes or hook.apex != back or hook.cut > back - 3 \
+			or stab.ending != "rune" or stab.cut != back + 1 or hook.stop_cue or stab.stop_cue:
+		return
+	var run := times[back] - times[back - 2]
+	var home := times[-1] - times[back + 1]
+	if run <= 0.0 or home <= 0.0 or pts[back].distance_to(pts[back - 2]) < pace * _jump * run \
+			or pts[-1].distance_to(pts[back + 1]) < pace * _jump * home:
+		return
+	var arc := _search(hook.gpts, syms, opts, strict)
+	var closed := _search(stab.gpts, syms, opts, strict)
+	if arc.label == "" or GlyphBank.is_closed(arc.label) or closed.label == "" or not GlyphBank.is_closed(closed.label) \
+			or float(arc.score) < maxf(0.88, float(closed.score) + 2.0 * _hook_clear):
+		return
+	hook.closes = false
+	hyps.erase(stab)
+
+
+## A pointed loop can finish with a downward stab at its seam.
+## The final side belongs to the glyph if there is no separate hook
+## corner, the stab carries the only strong cue and both outlines agree.
+func _seam_stab(hyps: Array, corners: Array, back: int, syms: Array, opts: Dictionary, strict: float) -> bool:
+	if corners.size() < 2 or hyps.size() < 2:
+		return false
+	var tip := int(corners[-1].i)
+	if back < tip - 1 or back > tip or absf(float(corners[-1].turn)) < _imbue_turn \
+			or absf(float(corners[-2].turn)) >= _imbue_turn:
+		return false
+	var stab := {}
+	var early := {}
+	for h: Dictionary in hyps:
+		if h.stop_cue:
+			return false
+		if h.ending == "rune" and h.kind == "corner" and h.cut == tip and float(h.cue) >= _lead_cue:
+			stab = h
+		elif h.ending == "imbue" and h.apex == tip and h.cut < back and float(h.cue) < _lead_cue:
+			if early.is_empty() or h.cut > early.cut:
+				early = h
+		else:
+			return false
+	if stab.is_empty() or early.is_empty():
+		return false
+	var closed := _search(stab.gpts, syms, opts, strict)
+	if closed.label == "" or not GlyphBank.is_closed(closed.label) or float(closed.score) < _mixture_floor:
+		return false
+	var before := _search(early.gpts, syms, opts, strict)
+	if before.label != closed.label or float(before.score) > float(closed.score) + 2.0 * _hook_clear:
+		return false
+	hyps.clear()
+	hyps.append(stab)
+	return true
+
+
+## A hook leaving a completed loop may cross its own seam. The first
+## sample *after* the tip then looks like a second, independent stab.
+## Keep the return only when both corners are sharp, both readings
+## of the stab spoil that same outline and neither came from a stop.
+func _closed_return(hyps: Array, corners: Array, back: int, syms: Array, opts: Dictionary, strict: float) -> void:
+	if corners.size() < 2 or int(corners[-2].i) != back or absf(float(corners[-2].turn)) < _imbue_turn \
+			or absf(float(corners[-1].turn)) < _imbue_turn:
+		return
+	var tip := int(corners[-1].i)
+	var hook := {}
+	var at_tip := false
+	var past_tip := false
+	for h: Dictionary in hyps:
+		if h.stop_cue:
+			return
+		if h.ending == "imbue" and h.apex == tip:
+			if h.cut == back and h.kind == "corner":
+				hook = h
+		elif h.ending == "rune" and h.cut == tip:
+			at_tip = true
+		# A cut one sample late may come from the straight run or
+		# the fixed-length estimator. Both must spoil the loop.
+		elif h.ending == "rune" and h.cut == tip + 1 and h.kind in ["straight", "fixed"]:
+			past_tip = true
+		else:
+			return
+	if hook.is_empty() or not at_tip or not past_tip:
+		return
+	var closed := _search(hook.gpts, syms, opts, strict)
+	if closed.label == "" or not GlyphBank.is_closed(closed.label) or float(closed.score) < _mixture_floor:
+		return
+	for h: Dictionary in hyps:
+		if h.ending == "rune":
+			var after := _search(h.gpts, syms, opts, strict)
+			if float(closed.score) < float(after.score) + _hook_clear:
+				return
+	hook.closes = false
+	hyps.clear()
+	hyps.append(hook)
+
+
 ## The nearest return to the start may still be on the closing stroke.
 ## The next moving sample can be the actual start of a hook. It must
 ## still close that same glyph and beat the reading at the Rune's tip.
@@ -1437,7 +1643,7 @@ func _closed_hook(hyps: Array, pts: PackedVector2Array, back: int, caster: Vecto
 	if pts[cut].distance_to(pts[0]) >= CLOSED_END_FRAC * _bbox(outline).size.length():
 		return
 	var glyph := pts.slice(0, cut + 1)
-	var cl := _classify_tail(pts.slice(cut), glyph, _bbox(glyph), caster, {"stop": false})
+	var cl := _classify_tail(pts.slice(cut), glyph, _bbox(glyph), caster, {"stop": false, "after_closure": true})
 	if cl.get("ending", "") != "imbue":
 		return
 	var apex := cut + int(cl.apex)
@@ -1455,6 +1661,195 @@ func _closed_hook(hyps: Array, pts: PackedVector2Array, back: int, caster: Vecto
 	hyps.append({"kind": "closing", "cut": cut, "ending": "imbue", "cue": _closing_cue, "charge": 0.0,
 		"p": 0.5 * _closing_cue + 0.25 * (1.0 + float(cl.len)), "dir": cl.dir, "gpts": glyph, "closes": false,
 		"xloops": 0, "apex": apex, "stop_cue": false, "tail_need": INF})
+
+
+## With a flattened U the wire can put two short transverse steps
+## between the legs. Counting either as part of a leg spoils its bow.
+## Require both full, straight legs and the crosspiece at the actual
+## corner, plus a better reading of the same open sign before the U.
+func _square_fold(hyps: Array, corners: Array, pts: PackedVector2Array, caster: Vector2, syms: Array, opts: Dictionary, strict: float) -> void:
+	if corners.size() < 2:
+		return
+	var cut := int(corners[-2].i)
+	var tip := int(corners[-1].i)
+	if tip < cut + 4 or tip + 4 >= pts.size() or absf(float(corners[-1].turn)) < _imbue_turn:
+		return
+	if not hyps.any(func(h: Dictionary) -> bool: return h.kind == "corner" and h.cut == tip):
+		return
+	var glyph := pts.slice(0, cut + 1)
+	var bounds := _bbox(glyph)
+	var size := bounds.size.length()
+	var out := pts[tip - 1] - pts[cut]
+	var bar := pts[tip + 1] - pts[tip - 1]
+	var back := pts[-1] - pts[tip + 1]
+	if out.length() < _tail_min * size or back.length() < _core_hook * size \
+			or bar.length() < 0.5 * _imbue_out * size or bar.length() > _imbue_out * size:
+		return
+	if rad_to_deg(absf(out.angle_to(back))) < 180.0 - _core \
+			or absf(rad_to_deg(absf(out.angle_to(bar))) - 90.0) > _core \
+			or absf(rad_to_deg(absf(bar.angle_to(back))) - 90.0) > _core \
+			or rad_to_deg(absf(back.angle_to(caster - pts[tip + 1]))) > _imbue_aim:
+		return
+	if _bow_of(pts.slice(cut, tip)) > _bow or _bow_of(pts.slice(tip + 1)) > _bow \
+			or pts[tip].distance_to(pts[tip - 1].lerp(pts[tip + 1], 0.5)) > _bow * bar.length():
+		return
+	var tail := pts.slice(cut)
+	if _bbox(tail).size.length() > _imbue_size * size:
+		return
+	if _tail_closes(tail, glyph, bounds):
+		# A flat tip may graze the edge of the closure circle. Reject
+		# a crossing, a return to the first point or a whole leg in it.
+		if _crosses(pts.slice(cut, tip + 2), glyph):
+			return
+		for j in range(cut, pts.size()):
+			var gap := pts[j].distance_to(pts[0])
+			if gap <= bar.length() or (absi(j - tip) > 1 and gap < CLOSED_END_FRAC * size):
+				return
+	var before := _search(glyph, syms, opts, strict)
+	if before.label == "" or GlyphBank.is_closed(before.label) or float(before.score) < _mixture_floor:
+		return
+	var ink := pts.slice(0, tip + 1)
+	var bare := _strip_loops(ink, _bbox(ink).size.length())
+	var after := _search(bare.pts, syms, opts, strict)
+	if before.label != after.label or float(before.score) < float(after.score) + _hook_clear:
+		return
+	hyps.append({"kind": "corner", "cut": cut, "ending": "imbue", "cue": 1.0, "charge": 0.0,
+		"p": 0.75 + 0.25 * minf(1.0, back.length() / (0.5 * size)), "dir": back.normalized(), "gpts": glyph,
+		"closes": false, "xloops": 0, "apex": tip, "stop_cue": false, "tail_need": INF})
+	_return_over_line(hyps, corners, syms, opts, strict)
+
+
+## A fast hook can tilt far enough for the diagonal of its box to
+## outgrow the sign. The two distinct corners must bound a quick
+## outward stroke and a quick return. An ordinary Rune accelerates
+## only on the descent. Keep that alternative for the final score.
+func _quick_return(hyps: Array, corners: Array, pts: PackedVector2Array, times: PackedFloat32Array, pace: float, caster: Vector2, syms: Array, opts: Dictionary, strict: float) -> void:
+	if corners.size() < 2 or pace <= 0.0:
+		return
+	var start := int(corners[-2].i)
+	var tip := int(corners[-1].i)
+	if start < 5 or start + 2 > tip or tip + 3 >= pts.size() or absf(float(corners[-2].turn)) < _imbue_turn - _corner \
+			or absf(float(corners[-1].turn)) < _imbue_turn - _corner * 0.5:
+		return
+	if not hyps.any(func(stab: Dictionary) -> bool: return absi(int(stab.cut) - tip) <= 1):
+		return
+	# A rounded reversal can put a slow sample on either side of
+	# the detected start. Let the measured flick decide the cut.
+	for cut: int in [start, start + 1, start - 1]:
+		if cut < 5 or cut + 2 > tip:
+			continue
+		if cut < start:
+			var dt := times[start] - times[cut]
+			if dt <= 0.0 or pts[start].distance_to(pts[cut]) > pace * dt or absf(float(corners[-2].turn)) < _imbue_turn:
+				continue
+		_try_return(hyps, cut, tip, pts, times, pace, caster, syms, opts, strict)
+		if hyps[-1].ending == "imbue":
+			return
+
+
+func _try_return(hyps: Array, cut: int, tip: int, pts: PackedVector2Array, times: PackedFloat32Array, pace: float, caster: Vector2, syms: Array, opts: Dictionary, strict: float) -> void:
+	var out := pts[tip] - pts[cut]
+	var back := pts[-1] - pts[tip]
+	var speed := _jump * pace
+	if times[tip] <= times[cut] or times[-1] <= times[tip] or out.length() < speed * (times[tip] - times[cut]) \
+			or back.length() < speed * (times[-1] - times[tip]):
+		return
+	var glyph := pts.slice(0, cut + 1)
+	var bounds := _bbox(glyph)
+	var size := bounds.size.length()
+	var tail := pts.slice(cut)
+	if out.length() < _tail_min * size or back.length() < _core_hook * size or _tail_closes(tail, glyph, bounds):
+		return
+	var cl := _classify_tail(tail, glyph, bounds, caster, {"stop": false, "quick_return": true})
+	if cl.get("ending", "") != "imbue" or absi(cut + int(cl.apex) - tip) > 1:
+		return
+	var before := _search(glyph, syms, opts, strict)
+	# The corner and the projection can straddle one turning sample.
+	# Keep the corner reading. If a Rune starts at the later tip,
+	# also compare that cut, but only for the same complete sign.
+	var apex := cut + int(cl.apex)
+	var after := _search(pts.slice(0, tip + 1), syms, opts, strict)
+	if apex == tip + 1 and before.label != "" and before.label == after.label \
+			and float(before.score) < float(after.score) + _hook_clear \
+			and hyps.any(func(stab: Dictionary) -> bool: return int(stab.cut) == apex):
+		var later := _search(pts.slice(0, apex + 1), syms, opts, strict)
+		if later.label == before.label:
+			after = later
+	# A long outward leg can turn the sign into another glyph. Only
+	# overturn that reading with a clean prefix and twice the margin.
+	var changed: bool = before.label != after.label
+	if tip - cut == 2 and (changed or float(before.score) < 0.85 or out.length() < _core_hook * size):
+		return
+	if before.label == "" or float(before.score) < maxf(_mixture_floor, float(after.score) + _hook_clear):
+		return
+	if changed and (float(before.score) < 0.85 or float(before.score) < float(after.score) + 2.0 * _hook_clear):
+		return
+	hyps.append({"kind": "speed", "cut": cut, "ending": "imbue", "cue": 1.0, "charge": 0.0,
+		"p": 0.75 + 0.25 * float(cl.len), "dir": cl.dir, "gpts": glyph, "closes": false,
+		"xloops": 0, "apex": apex, "stop_cue": false, "tail_need": INF})
+
+
+## On the second sign the regular hook cuts can land either side of
+## the wrist's speed change. The speed window straddles the U-turn,
+## so measure the steps before it. A Rune accelerates AFTER its tip.
+## Keep the Rune and let the same glyph compete at both cuts.
+func _fast_fold(hyps: Array, pts: PackedVector2Array, times: PackedFloat32Array, pace: float, caster: Vector2, syms: Array, opts: Dictionary, strict: float) -> void:
+	if pace <= 0.0:
+		return
+	for stab: Dictionary in hyps:
+		var tip := int(stab.cut)
+		var limit := _imbue_size * _bbox(stab.gpts).size.length()
+		var steps := 0
+		var cut := -1
+		var span := 0.0
+		for i in range(tip, 4, -1):
+			var step := pts[i].distance_to(pts[i - 1])
+			span += step
+			if span > limit:
+				break
+			var dt := times[i] - times[i - 1]
+			if dt > 0.0 and step >= _jump * pace * dt:
+				steps += 1
+				if steps >= 3:
+					cut = i - 1
+			elif cut >= 0:
+				break
+			elif steps == 2 and dt > 0.0 and step > pace * dt:
+				# The first interval can contain the end of the sign
+				# and the start of the flick. Require the same speed
+				# gain over a straight three-sample run to the bend.
+				var leg := pts[i + 2] - pts[i - 1]
+				var elapsed := times[i + 2] - times[i - 1]
+				if elapsed > 0.0 and leg.length() >= _jump * pace * elapsed \
+						and (pts[i] - pts[i - 1]).normalized().dot(leg.normalized()) > 0.96:
+					cut = i - 1
+					break
+				steps = 0
+			else:
+				steps = 0
+		if cut < 0:
+			continue
+		var glyph := pts.slice(0, cut + 1)
+		var bounds := _bbox(glyph)
+		var tail := pts.slice(cut)
+		var cl := _classify_tail(tail, glyph, bounds, caster, {"stop": false})
+		if cl.get("ending", "") != "imbue" or _tail_closes(tail, glyph, bounds):
+			continue
+		var apex := cut + int(cl.apex)
+		var size := bounds.size.length()
+		if absi(apex - tip) > 1 or apex < cut + 3 or pts[apex].distance_to(pts[cut]) < _tail_min * size \
+				or pts[apex].distance_to(pts[-1]) < _core_hook * size:
+			continue
+		var before := _search(glyph, syms, opts, strict)
+		if before.label == "" or float(before.score) < _mixture_floor:
+			continue
+		var after := _search(stab.gpts, syms, opts, strict)
+		if before.label != after.label or float(before.score) <= float(after.score):
+			continue
+		hyps.append({"kind": "speed", "cut": cut, "ending": "imbue", "cue": 1.0, "charge": 0.0,
+			"p": 0.75 + 0.25 * float(cl.len), "dir": cl.dir, "gpts": glyph, "closes": false,
+			"xloops": 0, "apex": apex, "stop_cue": false, "tail_need": INF})
+		return
 
 
 ## The hook whose way out runs on from the glyph's last line, or {}. Cut a hook's own length before its tip, a glyph that
@@ -1577,6 +1972,32 @@ func _finish_final(best: Dictionary, f: StrokeFeatures, k0: int, k1: int, inner_
 		"dir": best["dir"], "charge": best["charge"], "other": best.get("other", ""), "margin": best.get("margin", 1.0)}
 
 
+## A Wall can cross the starting point a second time. If an earlier, weaker
+## Orbit cut borrows the bottom of an already closed outline, the pen draws
+## inside that outline, then sweeps clear of it. The sweep did not close it.
+## Leave both readings in the ordinary comparison, including the Burst bar.
+func _wall_exits_outline(hyps: Array, pts: PackedVector2Array, back: int) -> bool:
+	var wall: Dictionary = hyps[0]
+	var cut := int(wall["cut"])
+	if back < 3 or cut <= back + 2 or wall["stop_cue"]:
+		return false
+	var rival := false
+	for h: Dictionary in hyps:
+		if h["ending"] != "orbit":
+			continue
+		if h["stop_cue"] or int(h["cut"]) >= back or float(h["cue"]) >= float(wall["cue"]):
+			return false
+		rival = true
+	if not rival:
+		return false
+	var outline := pts.slice(0, back + 1)
+	var box := _bbox(outline)
+	var margin := CLOSED_END_FRAC * box.size.length()
+	if pts[-1].x >= box.position.x - margin and pts[-1].x <= box.end.x + margin:
+		return false
+	return _enclosed_frac(outline, pts.slice(back + 1, cut + 1), 0.0) == 1.0
+
+
 ## Does the tail close the glyph? The glyph ends away from its start and the tail, past its first fifth, comes back
 ## to that start, either straight across the glyph or turning there into a flick: then the "tail" holds the glyph's own
 ## closing line (an hourglass's last diagonal after the Z it begins with), and the cut scores
@@ -1673,6 +2094,22 @@ func _return_to_start(pts: PackedVector2Array, cum: PackedFloat32Array, total: f
 	return found
 
 
+func _wall_after_loop(pts: PackedVector2Array) -> bool:
+	var cut := _straight_run_before(pts, pts.size() - 1)
+	if cut < 6:
+		return false
+	var run := pts[-1] - pts[cut]
+	var loop := _bbox(pts.slice(0, cut + 1)).size
+	if loop.x < 1.0 or loop.y < 1.0 or absf(run.x) < _wall_frac * loop.x:
+		return false
+	if absf(run.y) > absf(run.x) * tan(deg_to_rad(_wall_angle)):
+		return false
+	# A flat ring can end with a straight chord too. A Wall runs on
+	# past the turn and leaves the putative ring wide open.
+	var start := _loop_start(pts, _orb_sweep)
+	return start >= 0 and absf(pts[-1].x - pts[start].x) > _wall_frac * loop.x
+
+
 ## Is everything after a long stop just an ending (so the stop was a charge, not a comma)?
 func _is_tail_only(after: Dictionary, before: Dictionary, stroke: Stroke) -> bool:
 	var tpts: PackedVector2Array = after["pts"]
@@ -1682,7 +2119,13 @@ func _is_tail_only(after: Dictionary, before: Dictionary, stroke: Stroke) -> boo
 	var gbox := _bbox(gpts)
 	if float(after["len"]) < SETTLE_FRAC * stroke.screen_height():
 		return true
-	if not _classify_tail(tpts, gpts, gbox, stroke.caster_screen).is_empty():
+	var ending := _classify_tail(tpts, gpts, gbox, stroke.caster_screen)
+	if not ending.is_empty():
+		# A closed second glyph can itself look like a low ring. If the hand
+		# then sweeps a full wall across it, keep the comma and let the normal
+		# glyph and ending scorers decide. A curved return is still an Orbit.
+		if ending.ending == "orbit" and _wall_after_loop(tpts):
+			return false
 		return true
 	# Match the clearance required by _final_with_charge. An inner outline
 	# that would fail there must keep its comma and be read as a glyph.
@@ -1780,7 +2223,17 @@ func _classify_tail(tail: PackedVector2Array, glyph: PackedVector2Array, gbox: R
 						and rad_to_deg(absf(out_run.angle_to(b_vec))) >= _imbue_turn
 			# and a hook is a mark after the glyph, never as big as the glyph: a second glyph after a comma (a horseshoe, a
 			# C) or a Z's diagonal and last bar are not hooks
-			var small := _bbox(tail).size.length() <= _imbue_size * gdiag
+			var limit := _imbue_size * gdiag
+			var small := _bbox(tail).size.length() <= limit
+			# The diagonal of the box can exceed both actual legs of a
+			# slanted hook. Only after closing the same sign at two cuts,
+			# allow a corner's width of overhang with two straight legs.
+			# _closed_hook still requires agreement and a weaker Rune.
+			if not small and cue.get("after_closure", false) and apex >= 2 and apex + 3 < tail.size() \
+					and maxf(a_vec.length(), b_vec.length()) <= limit and _bbox(tail).size.length() <= (1.0 + _bow) * limit:
+				small = _bow_of(tail.slice(0, apex + 1)) <= _bow and _bow_of(tail.slice(apex)) <= _bow
+			if not small and cue.get("quick_return", false) and legs_straight and _bbox(tail).size.length() <= (1.0 + _bow) * limit:
+				small = a_vec.length() <= limit and b_vec.length() <= (1.0 + _bow * 0.5) * limit and _bow_of(tail.slice(apex)) <= _bow
 			if small and (legs_straight or rounded) and turn >= _imbue_turn and b_vec.length() >= _tail_min * gdiag * 0.8 and a_vec.length() >= min_out:
 				var to_caster := caster - tail[apex]
 				var aim := rad_to_deg(absf(b_vec.angle_to(to_caster)))
@@ -1861,6 +2314,23 @@ func _classify_tail(tail: PackedVector2Array, glyph: PackedVector2Array, gbox: R
 
 
 # --- the designed endings (mark, tether, orbit) ------------------------------------------------------------------
+
+## A short tail still bends in the same direction as the last two turns.
+## A straight extension or a real kink at the join keeps its ordinary vote.
+func _coil_continues(pts: PackedVector2Array, cut: int, feat: PackedFloat32Array) -> bool:
+	var turn := float(feat[GlyphStructure.F_TURN])
+	if absf(turn) < 2.0 * NOVA_FINAL_LOOP_DEG or float(feat[GlyphStructure.F_ABS]) - absf(turn) > RUN_TURN_DEG:
+		return false
+	var half := floori((pts.size() - 1 - cut) * 0.5)
+	if half < 2 or cut < half:
+		return false
+	var a := pts[cut] - pts[cut - half]
+	var b := pts[cut + half] - pts[cut]
+	var c := pts[-1] - pts[cut + half]
+	var join := signf(turn) * rad_to_deg(a.angle_to(b))
+	var bend := signf(turn) * rad_to_deg(b.angle_to(c))
+	return join > 0.0 and join < _corner and bend > LOOP_CURVE_DEG * 0.5 and bend < _corner
+
 
 ## The gain in score a straight flick needs over the whole part read as one glyph (_final_part: conf0), before the
 ## whole's own score is weighed in. A flick is told from a glyph's own last line by how far it leaves the glyph

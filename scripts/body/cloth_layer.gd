@@ -173,7 +173,7 @@ static func state_hash(f: Fighter) -> int:
 # ------------------------------------------------------------------------------------------------ the blow (Fighter.apply_hit)
 
 static func _hook(f: Fighter, part: VoxelPart, hit: Dictionary, res: Dictionary, ctx: Dictionary) -> void:
-	if not on() or ctx.is_empty():
+	if not on() or ctx.is_empty() or hit.has("lining"):
 		return
 	current.on_hit(f, part, hit, res, ctx)
 
@@ -779,7 +779,7 @@ static func _snap(surf: ClothSurface, lp: Vector3) -> Vector3:
 ## A spell's heat on `part` at `at` (world): where the cloth there is whole and dry, the cloth catches (a front from the
 ## contact) and NOT the flesh; on wet cloth it steams and dries; where the cloth is gone (linen, skin) the flesh burns as
 ## before (Fire.add_spot: the caller's). True when the cloth took it.
-static func ignite(f: Fighter, part: VoxelPart, at: Vector3, heat: float) -> bool:
+static func ignite(f: Fighter, part: VoxelPart, at: Vector3, heat: float, lightless := false) -> bool:
 	if not on() or f == null:
 		return false
 	var surf: ClothSurface = null
@@ -801,7 +801,10 @@ static func ignite(f: Fighter, part: VoxelPart, at: Vector3, heat: float) -> boo
 		# (Wet: it steams and dries a little; it does not catch.)
 		current._op(f, surf, "soak", {"c": _q3(surf.lay.pos[s]), "r": snappedf(surf.lay.fsz * Tuning.f("cloth.touch_r_cells"), 0.0001), "k": -snappedf(Tuning.f("cloth.dry_by_fire"), 0.0001)})
 		return true
-	current._op(f, surf, "ignite", {"c": _q3(surf.lay.pos[s]), "heat": snappedf(heat, 0.001)})
+	var fire_args := {"c": _q3(surf.lay.pos[s]), "heat": snappedf(heat, 0.001)}
+	if lightless:
+		fire_args["lightless"] = true
+	current._op(f, surf, "ignite", fire_args)
 	return true
 
 
@@ -809,6 +812,8 @@ func _ignite(surf: ClothSurface, o: Dictionary) -> void:
 	var c: Vector3 = o.c
 	for fr in surf.fronts:
 		if (fr.c as Vector3).distance_to(c) < surf.lay.fsz * 3.0 and float(fr.t_left) > 0.0:
+			if not o.get("lightless",false):
+				fr.erase("lightless")
 			fr.t_left = maxf(float(fr.t_left), Tuning.f("cloth.burn_s") * float(o.heat))
 			return
 	var anchor := surf.lay.nearest(c, surf.lay.fsz * 2.0)
@@ -818,7 +823,9 @@ func _ignite(surf: ClothSurface, o: Dictionary) -> void:
 	if anchor >= 0 and ClothLayout.cls(surf.lay.cl[anchor]) == ClothLayout.BOOT:
 		k = Tuning.f("cloth.leather_burn_k")
 	surf.fronts.append({"c": c, "r": surf.lay.fsz, "t_left": Tuning.f("cloth.burn_s") * float(o.heat), "age": 0.0, "k": k, "skin": false, "seq": int(o.q)})
-	if anchor >= 0:
+	if o.get("lightless",false):
+		surf.fronts.back()["lightless"] = true
+	elif anchor >= 0:
 		surf.set_flag(anchor, ClothSurface.BURN)
 
 
@@ -1041,14 +1048,14 @@ func _tick(s: ClothSurface, dt: float) -> void:
 						if not burnt_loose.has(r):
 							burnt_loose[r] = []
 						(burnt_loose[r] as Array).append(c)
-			else:
+			elif not fr.get("lightless",false):
 				s.set_flag(c, ClothSurface.BURN, true)
 		# The flesh under it burns where the cloth is gone and the fire still there (Fire.tick).
 		if not bool(fr.skin) and float(fr.age) >= Tuning.f("cloth.skin_delay_s") and s.hat == null:
 			var at := L.nearest(fr.c, L.fsz * 2.0)
 			if at >= 0 and s.opened(at) and s.over_live(at):
 				fr.skin = true
-				Fire.add_spot(s.p, "fire", float(fr.t_left), s.p.global_transform * (fr.c as Vector3))
+				Fire.add_spot(s.p, "fire", float(fr.t_left), s.p.global_transform * (fr.c as Vector3), bool(fr.get("lightless",false)))
 		if not any_dry and float(fr.age) > dt * 1.5:
 			fr.t_left = 0.0
 		if float(fr.t_left) > 0.0:

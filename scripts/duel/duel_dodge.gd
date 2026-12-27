@@ -87,6 +87,8 @@ func can_dash() -> bool:
 	var f := wizard.f
 	if f == null or not is_instance_valid(f) or not f.alive or f.state != "stand" or (wizard.airborne() and not f.has_meta(&"freefall_first")) or f.has_meta(&"caked_leg"):
 		return false
+	if f.has_meta(&"ball_chain_owner"):
+		return false
 	return not RuneTrap.takes(f).has("dodge")
 
 
@@ -98,6 +100,11 @@ func dashing() -> bool:
 func dodge(dir: Vector3) -> bool:
 	if not can_dash():
 		return false
+	if wizard.f.has_meta(&"psychic_step") and wizard.f.get_meta(&"psychic_step").panic_jump():
+		if not wizard.jump():
+			return false
+		jumps += 1
+		return true
 	var flat := Vector3(dir.x, 0.0, dir.z)
 	if flat.length() < 1e-3:
 		var y := wizard.face_yaw

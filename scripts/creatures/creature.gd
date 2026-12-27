@@ -769,6 +769,15 @@ func seek(goal: Vector3, speed: float, dt: float) -> void:
 	if not alive or dt <= 0.0 or (rx != null and rx.busy()):
 		return   # (staggered, down, rising or gripped: its drive is off, CreatureReact)
 	var offset := goal - pos()
+	if has_meta(&"psychic_step"):
+		offset = get_meta(&"psychic_step").drive(offset)
+	if has_meta(&"winded_gasp"):
+		# Limit a voluntary rush to the ordinary walking pace.
+		# Preserve knockback, gravity, grabs and scripted attacks.
+		speed = minf(speed, float(get_meta(&"winded_gasp").pace))
+	# Wring limits only an active creature's intended walking pace.
+	if has_meta(&"wrung_wound"):
+		speed *= clampf(float(get_meta(&"wrung_wound")), 0.56, 1.0)
 	var desired := (offset * BRAKE_DISTANCE_RATE).limit_length(maxf(speed, 0.0))
 	var dv := desired - torso.linear_velocity
 	if goal.y <= 0.0:
@@ -793,7 +802,10 @@ func face(at: Vector3, dt: float) -> void:
 		return
 	yaw = torso.global_rotation.y
 	var turn := angle_difference(yaw, atan2(offset.x, offset.z))
-	torso.angular_velocity = Vector3.UP * clampf(turn / dt, -TURN_RATE, TURN_RATE)
+	var turn_rate := TURN_RATE
+	if has_meta(&"frost_turn_rps"):
+		turn_rate = minf(turn_rate,float(get_meta(&"frost_turn_rps")))
+	torso.angular_velocity = Vector3.UP * clampf(turn / dt, -turn_rate, turn_rate)
 
 
 func kick(impulse: Vector3) -> void:

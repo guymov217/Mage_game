@@ -39,6 +39,67 @@ func _open_cells(f: Fighter) -> int:
 	return total
 
 
+# These casts all deliver a body contact. Older sweeps also exercise
+# indirect world effects, so keep their dedicated evidence unchanged.
+const DIRECT_SWEEP := ["pyre", "emberhold", "undertide", "keelbone", "backstop", "bellows", "frozen_dead", "caltrops", "slingbone", "wall_wrestler", "bone_carrier", "dead_cut", "flare", "rainbow", "heat_mirage", "scrapwind", "sunstone", "spall", "glitter_wake", "thermal", "shutter", "wand_pinch", "glint", "surgical", "cautery", "regrowth", "cleansing", "healing_spring", "ball_chain", "root_wedge", "spring_breeze", "fan_leaf", "frost_cocoon", "rime_hoop", "wound_root", "razorleaf", "blood_plume", "scald", "scab_wind", "red_mist", "chilblain", "red_crust", "blood_bank", "wring", "ripsaw", "crimson", "blood_scent", "bruise_bleed"]
+const SweepCast := preload("res://scripts/duel/pairs/pair_cast.gd")
+
+
+# UniquePairs adds the paid cast before start(), including instant Novas.
+# Keep the cast's own evidence even when it retires before the sample ends.
+func _watch_sweep(home: Node, pen: Caster, target: Fighter, id: String, form: String) -> Dictionary:
+	if id not in DIRECT_SWEEP:
+		return {}
+	var subject := GlyphBank.school_of(BOOK[id][0])
+	var payload := GlyphBank.school_of(BOOK[id][1])
+	var witness := {"first": pen.events.size(), "release": 0, "target": target.get_instance_id(),
+		"before": 0, "opened": 0, "trial": 0, "struck": {}, "affected": false, "landed": false, "lost": 0}
+	home.child_entered_tree.connect(func(child: Node) -> void:
+		var cast := child as SweepCast
+		if cast == null or cast.source != pen.wizard.f or not is_instance_valid(target) or not target.alive:
+			return
+		if cast.spec.subject != subject or cast.spec.payload != payload or cast.spec.form != form:
+			return
+		if cast.ev.stroke == null or not home.room.spent(cast.ev):
+			return
+		witness.release = cast.get_instance_id()
+		witness.struck = cast.struck
+		if target is Creature:
+			witness.trial = cast.trial_id
+			witness.before = (target as Creature).visual.cell_count()
+		else:
+			witness.before = _voxels(target)
+			witness.opened = _open_cells(target)
+		cast.body_affected.connect(func(body: Fighter) -> void:
+			if body == target:
+				witness.affected = true))
+	if target is Creature:
+		target.died.connect(func(body: Fighter, _cause: String) -> void:
+			_sweep_loss(witness, body as Creature))
+	else:
+		home.court.hits.landed.connect(func(hit: HitEvent, body: Fighter, _p: VoxelPart, _res: Dictionary) -> void:
+			if body == target and hit.caster_id == pen.wizard.f.slot and hit.get_meta(&"pair", "") == subject + "+" + payload:
+				witness.landed = true)
+	return witness
+
+
+func _paid_sweep(witness: Dictionary, pen: Caster, cast: Node, label: String) -> bool:
+	if witness.is_empty():
+		return true
+	var paid := []
+	for ev: CastEvent in pen.events.slice(int(witness.first)):
+		if ev.mana_before - ev.mana_after + ev.blood_debt > 0.0:
+			paid.append(ev.spec.subject + "+" + ev.spec.payload + "/" + ev.spec.form)
+	return t.check(is_instance_valid(cast) and witness.release == cast.get_instance_id()
+		and paid.size() == 1 and int(witness.before) > 0, "%s needs one exact paid release on a live target, saw %s" % [label, paid])
+
+
+func _sweep_loss(witness: Dictionary, a) -> bool:
+	if is_instance_valid(a) and int(witness.trial) > 0 and a.last_spell_id == witness.trial:
+		witness.lost = maxi(int(witness.lost), int(witness.before) - a.visual.cell_count())
+	return witness.affected and witness.struck.has(witness.target) and int(witness.lost) > 0
+
+
 ## Every form of `ids` on a man: it moves him, takes matter, and leaves him alive.
 func forms_on_a_man(ids: Array) -> void:
 	for id: String in ids if ONLY == "" else [ONLY]:
@@ -60,7 +121,19 @@ func _form(id: String, form: String) -> void:
 		"sky_lantern", "lantern", "floating_screen", "water_globe", "raft", "deadweight",
 		"tumble", "clean_air", "frost_weld", "ice_step", "ceiling_press", "catcher",
 		"pendulum", "spinning_top", "iron_slip", "drip_trail", "dent", "ore", "weld",
-		"cold_short", "shackle", "iron_leash", "hammer_throw", "iron_edge", "disc_saw"] else 2.6
+		"cold_short", "shackle", "iron_leash", "hammer_throw", "iron_edge", "disc_saw",
+		"panic", "hat_wick", "looking_glass", "tear_blur", "starfall", "concussion",
+		"vertigo", "winded", "mirror_rink", "stiff_neck", "coin_turn", "gaze_lock", "phantom_pain", "sight_edge",
+		"smolder", "lightless", "ink", "soot_wand", "dusk_stone", "murk",
+		"rolling_smoke", "snuffer", "hood_down", "shadow_stake", "blind_hem", "dark_slit",
+		"pyre", "emberhold", "undertide", "keelbone", "backstop", "bellows",
+		"frozen_dead", "caltrops", "slingbone", "wall_wrestler", "bone_carrier", "dead_cut",
+		"flare", "rainbow", "heat_mirage", "scrapwind", "sunstone", "spall",
+		"glitter_wake", "thermal", "shutter", "wand_pinch", "glint", "surgical",
+		"cautery", "regrowth", "cleansing", "healing_spring", "ball_chain", "root_wedge",
+		"spring_breeze", "fan_leaf", "frost_cocoon", "rime_hoop", "wound_root", "razorleaf",
+		"blood_plume", "scald", "scab_wind", "red_mist", "chilblain", "red_crust",
+		"blood_bank", "wring", "ripsaw", "crimson", "blood_scent", "bruise_bleed"] else 2.6
 	await lane(m, close_gap if form in ["burst", "nova"] else 5.0)
 	var f := m.wizard(1).f
 	var me := m.wizard(0).f
@@ -74,8 +147,15 @@ func _form(id: String, form: String) -> void:
 		f.teleport(foot + Vector3(0, 0, -4.4), true)
 	if form == "raise":
 		spot = foot - Vector3(1.6, 0, 0.8)
+	var witness := _watch_sweep(pairs_of(m), m.casters[0], f, id, form)
 	var c := await cast_pair(m, BOOK[id], form, spot, 0.16 if form == "imbue" else 0.23)
+	if not _paid_sweep(witness, m.casters[0], c, id + " " + form):
+		await Kit.close(self, m)
+		return
 	if t.check(c != null and c.spec.form == form, "%s %s is a live cast" % [id, form]):
+		if not witness.is_empty():
+			whole = int(witness.before)
+			open_before = int(witness.opened)
 		var told: Dictionary = c.told
 		var J: float = c.budget
 		if form == "rune":
@@ -100,6 +180,8 @@ func _form(id: String, form: String) -> void:
 			await Kit.steps(self, HZ)
 			f.teleport(spot + Vector3(1.0, 0, 0), true)       # (he comes near the heap)
 		if form == "wall":
+			if id in ["blind_hem", "snuffer"]:
+				t.check(c.struck.is_empty() and not told.has("paid_off"), "%s: the warning precedes the hit" % id)
 			await Kit.steps(self, HZ / 2)
 			if id == "cold_short":
 				t.check(not told.has("stab"), "no puncture while the rival is clear of the ice")
@@ -129,6 +211,9 @@ func _form(id: String, form: String) -> void:
 		print("WAVE %-12s %-6s  %.1f of %.0f N s, %.1f m/s, voxels %d, robe %s, blood %.0f, %.2f ms/step, %s" % [id, form, spent, J, fast, most, torn.keys(), f.blood, (Time.get_ticks_usec() - t0) / 1000.0 / n, told.keys()])
 		t.check(f.alive, "%s %s: he lives" % [id, form])
 		if form != "imbue":
+			if not witness.is_empty():
+				t.check(witness.affected and witness.struck.has(witness.target) and witness.landed,
+					"%s %s affected this opponent and landed its own blow" % [id, form])
 			t.check(fast > 0.7, "%s %s moves him: %.1f m/s" % [id, form, fast])
 			# (a light blow on a whole robe is the robe's to take: then it is the robe that must show it)
 			t.check(most > 0 or not torn.is_empty(), "%s %s takes matter: %d voxels, robe %s" % [id, form, most, torn.keys()])
@@ -155,10 +240,18 @@ func forms_on_a_beast(ids: Array) -> void:
 				d.caster.draw_then_aim = true
 			var cells: int = a.visual.cell_count()
 			var target := a.get_instance_id()
+			var witness := _watch_sweep(pairs_in(d), d.caster, a, id, form)
 			var c := await cast_at(d, a, BOOK[id], form)
-			if t.check(is_instance_valid(c) and c.spec.form == form and c.ev.stroke != null
+			var correct := t.check(is_instance_valid(c) and c.spec.form == form and c.ev.stroke != null
 					and c.spec.subject == GlyphBank.school_of(BOOK[id][0]) and c.spec.payload == GlyphBank.school_of(BOOK[id][1]),
-					"%s %s in a creature's room" % [id, form]):
+					"%s %s in a creature's room" % [id, form])
+			if correct and not witness.is_empty():
+				if _paid_sweep(witness, d.caster, c, id + " " + form):
+					var marks: Dictionary = c.told
+					var landed := await until(5 * HZ, func(): return _sweep_loss(witness, instance_from_id(target)))
+					t.check(landed, "%s %s takes matter off the toad with its own contact: %s" % [id, form, marks.keys()])
+					print("BEAST-FORM %-12s %-6s cells %d, %s" % [id, form, witness.lost, marks.keys()])
+			elif correct:
 				var told: Dictionary = c.told
 				# A killing blow can free the toad before the first poll.
 				# Never close over a freed Node or credit an unrelated death.

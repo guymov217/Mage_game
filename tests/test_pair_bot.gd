@@ -45,12 +45,29 @@ func test_each_pair_has_its_one_reason() -> void:
 		"earth+levitation": "rune", "levitation+earth": "rune",
 		"air+levitation": "rune", "levitation+air": "rune",
 		"water+metal": "rune", "metal+water": "rune",
-		"telekinesis+metal": "rune", "metal+telekinesis": "raise"}
+		"telekinesis+metal": "rune", "metal+telekinesis": "raise",
+		"earth+psychic": "rune", "psychic+earth": "rune",
+		"telekinesis+psychic": "rune", "psychic+telekinesis": "rune", "blades+psychic": "rune",
+		"water+shadow": "wall", "ice+shadow": "wall"}
 	var eye := m.wizard(1).f.torso.global_position
 	var lane_dir := eye.direction_to(m.wizard(0).f.torso.global_position)
 	for key: String in ground_plays:
 		var runner := {"ward": true}
-		if key in ["telekinesis+metal", "metal+telekinesis"]:
+		if key in ["water+shadow", "ice+shadow"]:
+			# Both rings seed the floor before the direct Ward check.
+			runner["pos"] = eye + lane_dir * 3.0
+			t.eq(options.call(runner, key), "nova", key + " coats the ground inside the ring")
+			t.eq(options.call(runner.merged({"airborne": true}), key), "", key + " avoids a jumping guard up close")
+			runner["pos"] = eye + lane_dir * 9.0
+			t.eq(options.call(runner, key), "wall" if key == "water+shadow" else "", key + " distinguishes a distant crossing")
+			t.eq(options.call(runner.merged({"airborne": true}), key), "", key + " avoids a jumping guard far away")
+			runner["pos"] = eye + lane_dir * 5.0
+		if key == "psychic+earth":
+			# The gaze wall only works on a runner who can see it.
+			runner["pos"] = eye + lane_dir * 5.0
+			t.eq(options.call(runner, key), "rune", "without a visible face, trap the path instead")
+			runner["facing"] = atan2(-lane_dir.x, -lane_dir.z)
+		if key in ["telekinesis+metal", "metal+telekinesis", "earth+psychic", "psychic+earth", "blades+psychic"]:
 			# The default lane lies on the near/far boundary. Test both sides.
 			runner["pos"] = eye + lane_dir * 5.0
 			t.eq(options.call(runner, key), "wall", key + " blocks a close guarded runner")
@@ -148,6 +165,686 @@ func test_each_pair_has_its_one_reason() -> void:
 	await Kit.close(self, m)
 
 
+## A delayed view from a real duel. Replay that view at deliberate distances on
+## either side of the overlapping near/far ranges and vary only observed fields.
+func test_psychic_tactics_follow_the_last_sighting() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	if not t.check(sense != null, "the rival has a wide book"):
+		await Kit.close(self, m)
+		return
+	var eyes: BotEyes = m.bot.eyes
+	eyes.buffer.clear()
+	eyes.reaction_s = 0.2
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var other := m.wizard(0)
+	var axis := (other.f.torso.global_position - (me.pos as Vector3)).slide(UP).normalized()
+	var yaw := atan2(-axis.x, -axis.z)
+	aim_at(m, other.f.torso.global_position, 1)
+	other.face_yaw = yaw
+	t.check(eyes.see(m.court, m.inputs[1], 100.0).is_empty(), "the first sighting is still in flight")
+	other.face_yaw = yaw + PI
+	var seen: Dictionary = eyes.see(m.court, m.inputs[1], 100.25).get("foe", {})
+	var away: Dictionary = eyes.see(m.court, m.inputs[1], 100.5).get("foe", {})
+	if not t.check(seen.has("facing") and away.has("facing"), "both sightings include the visible face"):
+		await Kit.close(self, m)
+		return
+	t.check(sense.now(me, seen).faces_me and not sense.now(me, away).faces_me, "the turn is known only after the reaction delay")
+	var check_plays := func(label: String, foe: Dictionary, expected: Dictionary) -> void:
+		var picks := {}
+		for row: Dictionary in sense.reasons(me, foe):
+			picks[row.pair] = row.form
+		for key: String in expected:
+			t.eq(picks.get(key, ""), expected[key], label + " / " + key)
+
+	var runner := seen.merged({"pos": me.pos + axis * 5.0, "vel": -axis * 4.0, "airborne": false,
+		"down": false, "drawing": false, "ward": false}, true)
+	var close := runner.merged({"pos": me.pos + axis * 3.0}, true)
+	var far := runner.merged({"pos": me.pos + axis * 9.0}, true)
+	var still := far.merged({"vel": Vector3.ZERO}, true)
+	check_plays.call("a watcher running in", runner, {
+		"air+psychic": "bolt", "psychic+air": "bolt", "ice+psychic": "wall", "psychic+ice": "",
+		"telekinesis+psychic": "bolt", "psychic+telekinesis": "bolt", "blades+psychic": "bolt", "psychic+blades": "wall"})
+	check_plays.call("a rush inside the ring", close, {
+		"ice+psychic": "nova", "psychic+ice": "nova", "psychic+telekinesis": "nova", "psychic+blades": "nova"})
+	check_plays.call("a long open lane", far, {
+		"air+psychic": "beam", "psychic+air": "bolt", "ice+psychic": "", "psychic+ice": "bolt"})
+	check_plays.call("planted feet", still, {
+		"psychic+air": "beam", "ice+psychic": "bolt", "psychic+ice": "beam", "telekinesis+psychic": "beam",
+		"psychic+telekinesis": "bolt", "blades+psychic": "bolt", "psychic+blades": "beam"})
+	check_plays.call("a visible stroke", still.merged({"drawing": true}, true), {
+		"psychic+telekinesis": "beam", "blades+psychic": "beam", "psychic+blades": "bolt"})
+	check_plays.call("a jump defeats the rink", still.merged({"airborne": true}, true), {"ice+psychic": ""})
+	check_plays.call("no running feet in flight", runner.merged({"airborne": true}, true), {
+		"air+psychic": "", "psychic+air": "", "ice+psychic": "", "psychic+blades": ""})
+
+	var shield := runner.merged({"ward": true}, true)
+	check_plays.call("near Ward", shield, {
+		"air+psychic": "wall", "psychic+air": "wall", "ice+psychic": "", "psychic+ice": "",
+		"telekinesis+psychic": "rune", "psychic+telekinesis": "rune", "blades+psychic": "wall", "psychic+blades": "wall"})
+	check_plays.call("far Ward", far.merged({"ward": true}, true), {
+		"air+psychic": "", "psychic+air": "", "ice+psychic": "", "psychic+ice": "",
+		"telekinesis+psychic": "rune", "psychic+telekinesis": "rune", "blades+psychic": "rune", "psychic+blades": "wall"})
+	var hold := shield.merged({"vel": Vector3.ZERO}, true)
+	check_plays.call("a stationary Ward", hold, {
+		"air+psychic": "", "psychic+air": "", "ice+psychic": "", "psychic+ice": "",
+		"telekinesis+psychic": "wall", "psychic+telekinesis": "wall", "blades+psychic": "raise", "psychic+blades": "rune"})
+	var none := {"air+psychic": "", "psychic+air": "", "ice+psychic": "", "psychic+ice": "",
+		"telekinesis+psychic": "", "psychic+telekinesis": "", "blades+psychic": "", "psychic+blades": ""}
+	for target: Dictionary in [shield, hold, far.merged({"ward": true}, true)]:
+		check_plays.call("airborne Ward", target.merged({"airborne": true}, true), none)
+
+	var unseen := shield.duplicate()
+	unseen.erase("facing")
+	for target: Dictionary in [unseen, shield.merged({"facing": away.facing}, true)]:
+		check_plays.call("no gaze through the wall", target, {
+			"air+psychic": "", "psychic+air": "", "psychic+blades": "", "blades+psychic": "wall"})
+		check_plays.call("no gaze at a standstill", target.merged({"vel": Vector3.ZERO}, true), {
+			"psychic+telekinesis": "", "telekinesis+psychic": "wall"})
+		check_plays.call("physical ice still catches an averted runner", target.merged({"ward": false}, true), {
+			"air+psychic": "", "psychic+air": "", "ice+psychic": "wall", "psychic+ice": "", "psychic+blades": ""})
+
+	# Both orders share a book. Check the final draw and the allowed endings,
+	# including fallback to a wall when the close Nova is unavailable.
+	var plain := {"symbols": ["triangle"], "ending": "bolt"}
+	var draw := func(foe: Dictionary) -> Dictionary:
+		for _attempt in 48:
+			var choice := sense.attack(me, foe, BOOK.mirror_rink, plain)
+			if choice != plain:
+				return choice
+		return plain
+	var skater := close.merged({"facing": away.facing}, true)
+	m.casters[1].forms_allowed = ["bolt", "wall", "nova"]
+	var rink: Dictionary = draw.call(skater)
+	t.eq(rink.symbols, BOOK.mirror_rink, "an averted charge calls for the physical ice first")
+	t.eq(rink.ending, "nova", "the ring beats the wall at arm's length")
+	var collar: Dictionary = draw.call(far)
+	t.eq(collar.symbols, BOOK.stiff_neck, "a distant watching runner calls for the eye first")
+	t.eq(collar.ending, "bolt", "send the collar down the open lane")
+	m.casters[1].forms_allowed = ["wall"]
+	t.eq(draw.call(skater).ending, "wall", "a smaller book can still stop the rush")
+	t.eq(draw.call(skater.merged({"airborne": true}, true)), plain, "the ground trick cannot catch a jumper")
+	t.eq(draw.call(skater.merged({"ward": true}, true)), plain, "neither ice order fires at a guarded skater")
+	await Kit.close(self, m)
+
+
+## Replay one visible lane through the same first-match resolver used by a
+## wide-book duel. Unrelated spells may have their own reasons in this lane.
+func _shadow_lane(m: DuelMatch, me: Dictionary) -> Dictionary:
+	var axis := (m.wizard(0).f.torso.global_position - (me.pos as Vector3)).slide(UP).normalized()
+	aim_at(m, m.wizard(0).f.torso.global_position, 1)
+	var eyes := BotEyes.new(0.0)
+	t.check(eyes.see(m.court, m.inputs[1], 10.0).is_empty(), "even the quickest glance waits for the reader")
+	var seen: Dictionary = eyes.see(m.court, m.inputs[1], 10.0 + eyes.reaction_s).get("foe", {})
+	if not t.check(seen.has("drawing") and seen.has("ward"), "the lane is visible to the bot"):
+		return {}
+	seen.merge({"pos": me.pos + axis * 5.0, "vel": -axis * 4.0, "airborne": false,
+		"down": false, "drawing": false, "ward": false}, true)
+	return seen
+
+
+func _shadow_plays(sense: Sense, me: Dictionary, foe: Dictionary, label: String, expected: Dictionary, forms := []) -> Dictionary:
+	var picks := {}
+	for row: Dictionary in sense.reasons(me, foe, forms):
+		if expected.has(row.pair):
+			picks[row.pair] = row
+	for key: String in expected:
+		t.eq(picks.get(key, {}).get("form", ""), expected[key], label + " / " + key)
+	return picks
+
+
+## Use the actual world ray behind the reported body. No corner flag is
+## supplied by the target, and a jump loses the ground opportunity.
+func _shadow_corner(m: DuelMatch, me: Dictionary, runner: Dictionary) -> void:
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).normalized()
+	var block := StaticBody3D.new()
+	block.collision_layer = VoxelPart.LAYER_WORLD
+	block.collision_mask = 0
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.36, 1.9, 0.92)
+	shape.shape = box
+	block.add_child(shape)
+	m.court.add_child(block)
+	block.global_position = runner.pos + axis * 0.86
+	await Kit.steps(self, 3)
+	t.check(m.bot._pairs.now(me, runner).cornered, "real stone behind the runner")
+	t.check(not m.bot._pairs.now(me, runner.merged({"airborne": true}, true)).cornered, "no corner tactic in the air")
+
+
+func test_shadow_banks_and_stones_read_the_lane() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "the rival knows the shadow pairs"):
+		await Kit.close(self, m)
+		return
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).normalized()
+	var rush := runner.merged({"pos": me.pos + axis * 3.0}, true)
+	var far := runner.merged({"pos": me.pos + axis * 9.0}, true)
+	var still := far.merged({"vel": Vector3.ZERO}, true)
+	var leap := runner.merged({"airborne": true}, true)
+	m.bot._seen["incoming"] = []
+	_shadow_plays(sense, me, runner, "crossing the lane", {
+		"fire+shadow": "wall", "shadow+fire": "wall", "water+shadow": "wall",
+		"earth+shadow": "rune", "shadow+earth": "rune", "ice+shadow": "bolt"})
+	_shadow_plays(sense, me, rush, "inside the short ring", {
+		"fire+shadow": "nova", "shadow+fire": "wall", "water+shadow": "nova",
+		"earth+shadow": "nova", "shadow+earth": "nova", "ice+shadow": "nova"})
+	_shadow_plays(sense, me, rush.merged({"vel": Vector3.ZERO}, true), "a planted target in reach", {
+		"fire+shadow": "nova", "shadow+fire": "burst", "earth+shadow": "", "shadow+earth": "burst"})
+	_shadow_plays(sense, me, still, "distant planted target", {
+		"fire+shadow": "bolt", "shadow+fire": "bolt", "water+shadow": "",
+		"earth+shadow": "wall", "shadow+earth": "bolt", "ice+shadow": ""})
+	_shadow_plays(sense, me, leap, "feet in the air", {
+		"fire+shadow": "", "shadow+fire": "", "water+shadow": "",
+		"earth+shadow": "", "shadow+earth": "", "ice+shadow": ""})
+	var drawing := far.merged({"drawing": true}, true)
+	var picks := _shadow_plays(sense, me, drawing, "a distant moving pen", {
+		"fire+shadow": "bolt", "shadow+fire": "", "water+shadow": "bolt",
+		"earth+shadow": "bolt", "shadow+earth": "rune", "ice+shadow": "bolt"})
+	t.check(picks.get("water+shadow", {}).get("high", false), "ink aims high at the face")
+	_shadow_plays(sense, me, drawing.merged({"airborne": true}, true), "a rising pen", {
+		"water+shadow": "", "earth+shadow": "bolt", "shadow+earth": "", "ice+shadow": ""})
+	_shadow_plays(sense, me, runner, "a restricted book still has ground cover", {
+		"water+shadow": "nova", "ice+shadow": "nova"}, ["nova"])
+	_shadow_plays(sense, me, rush, "bolt-only book", {"ice+shadow": "bolt"}, ["bolt"])
+
+	# Only an incoming shot justifies a shell or spending a hidden stone.
+	m.bot._seen["incoming"] = [{"pos": me.pos + axis, "vel": axis * 9.0}]
+	_shadow_plays(sense, me, rush, "receding shot", {"earth+shadow": "nova", "shadow+earth": "nova"})
+	m.bot._seen["incoming"] = [{"pos": me.pos + axis, "vel": -axis * 9.0}]
+	_shadow_plays(sense, me, rush, "incoming shot", {"earth+shadow": "burst", "shadow+earth": "wall"})
+	for target: Dictionary in [runner, rush, still, drawing, leap]:
+		_shadow_plays(sense, me, target.merged({"ward": true}, true), "Ward even under fire", {
+			"fire+shadow": "", "shadow+fire": "", "earth+shadow": "", "shadow+earth": ""})
+	m.bot._seen["incoming"] = []
+
+	var busy := runner.merged({"drawing": true}, true)
+	_shadow_plays(sense, me, busy, "dry floor", {"water+shadow": "bolt"})
+	pairs_of(m).water_floor.lay((runner.pos as Vector3).slide(UP), 0.86, 2.0)
+	t.check(sense.now(me, busy).wet, "a real pool reaches the hem")
+	_shadow_plays(sense, me, busy, "wet floor", {"water+shadow": "wall"})
+	_shadow_plays(sense, me, busy, "wet floor, bolts only", {"water+shadow": ""}, ["bolt"])
+	for target: Dictionary in [drawing, runner, rush]:
+		_shadow_plays(sense, me, target.merged({"flames": true}, true), "avoid soaking a burning foe", {"water+shadow": ""})
+	var backed := runner.merged({"vel": Vector3.ZERO}, true)
+	t.check(not sense.now(me, backed).cornered, "open behind the wizard")
+	await _shadow_corner(m, me, runner)
+	_shadow_plays(sense, me, backed, "stone at the exit", {
+		"earth+shadow": "raise", "shadow+earth": "raise", "ice+shadow": "wall"})
+	_shadow_plays(sense, me, backed.merged({"ward": true}, true), "guarded exit", {
+		"earth+shadow": "", "shadow+earth": "", "ice+shadow": "wall"})
+	_shadow_plays(sense, me, leap, "jumping past stone", {
+		"earth+shadow": "", "shadow+earth": "", "ice+shadow": ""})
+	await Kit.close(self, m)
+
+
+func test_shadow_gusts_pins_and_blades_read_the_lane() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "the rival knows the shadow pairs"):
+		await Kit.close(self, m)
+		return
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).normalized()
+	var rush := runner.merged({"pos": me.pos + axis * 2.75}, true)
+	var far := runner.merged({"pos": me.pos + axis * 9.0}, true)
+	var still := far.merged({"vel": Vector3.ZERO}, true)
+	var leap := runner.merged({"airborne": true}, true)
+	var drawing := runner.merged({"drawing": true}, true)
+	var none := {"air+shadow": "", "shadow+air": "", "shadow+telekinesis": "",
+		"telekinesis+shadow": "", "shadow+blades": "", "blades+shadow": ""}
+	_shadow_plays(sense, me, runner, "a crossing lane", {
+		"air+shadow": "wall", "shadow+air": "wall", "shadow+telekinesis": "wall",
+		"telekinesis+shadow": "wall", "shadow+blades": "wall", "blades+shadow": "wall"})
+	_shadow_plays(sense, me, rush, "a close pursuit", {
+		"air+shadow": "burst", "shadow+air": "nova", "shadow+telekinesis": "nova",
+		"telekinesis+shadow": "nova", "shadow+blades": "nova", "blades+shadow": "wall"})
+	_shadow_plays(sense, me, rush.merged({"vel": Vector3.ZERO}, true), "a halt inside the ring", {
+		"blades+shadow": "nova", "shadow+blades": "nova"})
+	_shadow_plays(sense, me, far, "open running lane", {
+		"air+shadow": "", "shadow+air": "", "shadow+telekinesis": "wall",
+		"telekinesis+shadow": "bolt", "shadow+blades": "", "blades+shadow": "bolt"})
+	_shadow_plays(sense, me, still, "a distant stationary sleeve", {
+		"air+shadow": "", "shadow+air": "", "shadow+telekinesis": "",
+		"telekinesis+shadow": "", "shadow+blades": "bolt", "blades+shadow": "bolt"})
+	_shadow_plays(sense, me, leap, "an airborne crossing", none)
+	_shadow_plays(sense, me, drawing, "a moving pen", {
+		"air+shadow": "bolt", "shadow+air": "wall", "shadow+telekinesis": "bolt",
+		"telekinesis+shadow": "wall", "shadow+blades": "wall", "blades+shadow": "wall"})
+	_shadow_plays(sense, me, leap.merged({"drawing": true}, true), "a pen in flight", {
+		"air+shadow": "bolt", "shadow+air": "", "shadow+telekinesis": "bolt", "telekinesis+shadow": ""})
+	_shadow_plays(sense, me, rush, "a short lane with bolts only", {
+		"telekinesis+shadow": "bolt", "shadow+telekinesis": ""}, ["bolt"])
+	_shadow_plays(sense, me, rush, "the same lane with walls only", {
+		"air+shadow": "wall", "shadow+air": "wall", "shadow+telekinesis": "wall",
+		"telekinesis+shadow": "wall", "shadow+blades": "wall", "blades+shadow": "wall"}, ["wall"])
+	for target: Dictionary in [runner, rush, far, still, drawing, leap]:
+		_shadow_plays(sense, me, target.merged({"ward": true}, true), "a raised Ward", none)
+
+	# Both orders use the same two symbols. A running target with a free
+	# hand invites the pin. A stationary drawing target invites the hood.
+	m.casters[1].forms_allowed = ["bolt"]
+	var plain := {"symbols": ["C"], "ending": "bolt"}
+	var choose := func(foe: Dictionary) -> Array:
+		for _attempt in 48:
+			var choice := sense.attack(me, foe, BOOK.shadow_stake, plain)
+			if choice != plain:
+				return choice.symbols
+		return plain.symbols
+	t.eq(choose.call(runner), BOOK.shadow_stake, "pin the runner's shadow")
+	t.eq(choose.call(still.merged({"drawing": true}, true)), BOOK.hood_down, "take the busy wizard's hood")
+	t.eq(choose.call(drawing.merged({"ward": true}, true)), plain.symbols, "no pin or hood through a Ward")
+	m.casters[1].forms_allowed = []
+
+	# A real visible fire reaches the reader one reaction late. The gust
+	# extinguishes a foe even at the wall, so the wall must respect it too.
+	var f := m.wizard(0).f
+	var eyes := BotEyes.new(0.2)
+	aim_at(m, f.torso.global_position, 1)
+	t.check(eyes.see(m.court, m.inputs[1], 20.0).is_empty(), "the initial glance is buffered")
+	var clean := eyes.see(m.court, m.inputs[1], 20.24)
+	var spot := Fire.add_spot(f.torso, "fire", 4.0, f.torso.global_position + Vector3.RIGHT * 0.14)
+	if t.check(not spot.is_empty() and not clean.foe.is_empty(), "a visible enemy and a real flame"):
+		t.check(eyes.see(m.court, m.inputs[1], 20.28).is_empty(), "the fire has not reached the reader yet")
+		var lit := eyes.see(m.court, m.inputs[1], 20.5)
+		t.check(not clean.foe.has("flames") and lit.foe.get("flames", false), "only the new sighting shows the fire")
+		var old: Dictionary = clean.foe.merged(runner, true)
+		var fresh: Dictionary = lit.foe.merged(runner, true)
+		_shadow_plays(sense, me, old, "no knowledge of a new fire", {"shadow+air": "wall"})
+		_shadow_plays(sense, me, fresh, "no cold wall on visible fire", {"shadow+air": "", "air+shadow": "wall"})
+		_shadow_plays(sense, me, fresh.merged({"pos": rush.pos}, true), "no cold ring on visible fire", {"shadow+air": ""})
+	var backed := runner.merged({"vel": Vector3.ZERO}, true)
+	_shadow_plays(sense, me, backed, "room to escape", {"shadow+air": ""})
+	await _shadow_corner(m, me, runner)
+	_shadow_plays(sense, me, backed, "stone behind the rival", {"shadow+air": "bolt"})
+	_shadow_plays(sense, me, backed.merged({"flames": true}, true), "no cold dart on visible fire", {"shadow+air": ""})
+	_shadow_plays(sense, me, backed.merged({"ward": true}, true), "guarded corner", none)
+	_shadow_plays(sense, me, leap, "a leap clears the exit", none)
+	await Kit.close(self, m)
+
+
+func test_summoners_read_the_lane_and_respect_a_visible_fire() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "the rival knows the summoning orders"):
+		await Kit.close(self, m)
+		return
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).normalized()
+	var rush := runner.merged({"pos": me.pos + axis * 2.75}, true)
+	var planted := rush.merged({"vel": Vector3.ZERO}, true)
+	var far := runner.merged({"pos": me.pos + axis * 9.0}, true)
+	var still := far.merged({"vel": Vector3.ZERO}, true)
+	var writing := runner.merged({"drawing": true}, true)
+	var leap := runner.merged({"airborne": true}, true)
+	var none := {"fire+necromancy": "", "necromancy+fire": "", "water+necromancy": "",
+		"necromancy+water": "", "air+necromancy": "", "necromancy+air": ""}
+	_shadow_plays(sense, me, runner, "a crossing", {
+		"fire+necromancy": "wall", "necromancy+fire": "wall", "water+necromancy": "wall",
+		"necromancy+water": "rune", "air+necromancy": "bolt", "necromancy+air": "wall"})
+	_shadow_plays(sense, me, rush, "a close charge", {
+		"fire+necromancy": "wall", "necromancy+fire": "nova", "water+necromancy": "nova",
+		"necromancy+water": "rune", "air+necromancy": "nova", "necromancy+air": "burst"})
+	_shadow_plays(sense, me, planted, "a halt within reach", {
+		"fire+necromancy": "nova", "necromancy+fire": "nova", "water+necromancy": "nova",
+		"necromancy+water": "nova", "air+necromancy": "nova", "necromancy+air": "burst"})
+	_shadow_plays(sense, me, far, "a long sprint", {
+		"fire+necromancy": "", "necromancy+fire": "bolt", "water+necromancy": "",
+		"necromancy+water": "rune", "air+necromancy": "bolt", "necromancy+air": "bolt"})
+	_shadow_plays(sense, me, still, "a distant pause", {
+		"fire+necromancy": "", "necromancy+fire": "", "water+necromancy": "bolt",
+		"necromancy+water": "bolt", "air+necromancy": "", "necromancy+air": "bolt"})
+	_shadow_plays(sense, me, writing, "a visible moving pen", {
+		"fire+necromancy": "bolt", "necromancy+fire": "wall", "air+necromancy": "wall", "necromancy+air": "wall"})
+	_shadow_plays(sense, me, leap, "a leap over the crossing", none)
+	_shadow_plays(sense, me, leap.merged({"drawing": true}, true), "a pen in flight", {
+		"fire+necromancy": "bolt", "necromancy+fire": "", "air+necromancy": "", "necromancy+air": ""})
+	_shadow_plays(sense, me, rush.merged({"airborne": true}, true), "a jump escapes the ankle traps", {
+		"necromancy+fire": "", "water+necromancy": "", "necromancy+water": "", "necromancy+air": ""})
+	_shadow_plays(sense, me, rush, "a restricted bolt book", {
+		"fire+necromancy": "", "necromancy+fire": "bolt", "air+necromancy": "bolt"}, ["bolt"])
+	_shadow_plays(sense, me, rush, "a restricted wall book", {
+		"fire+necromancy": "wall", "necromancy+fire": "wall", "water+necromancy": "wall",
+		"necromancy+water": "", "air+necromancy": "", "necromancy+air": "wall"}, ["wall"])
+	for target: Dictionary in [runner, far, still, writing, leap]:
+		_shadow_plays(sense, me, target.merged({"ward": true}, true), "a raised Ward", none)
+	# Undertide opens a pool and raises its water body even if the initial
+	# splash is caught. Keelbone needs its contact to begin the dunk.
+	var sheltered := rush.merged({"ward": true}, true)
+	_shadow_plays(sense, me, sheltered, "a guarded rush", none.merged({"water+necromancy": "nova"}, true))
+	_shadow_plays(sense, me, sheltered.merged({"airborne": true}, true), "an airborne Ward", none)
+	_shadow_plays(sense, me, sheltered.merged({"flames": true}, true), "a burning guarded pursuer", none)
+	for target: Dictionary in [runner, rush, planted, still]:
+		_shadow_plays(sense, me, target.merged({"flames": true}, true), "avoid dousing the rival", {
+			"water+necromancy": "", "necromancy+water": ""})
+
+	# Both orders share a book. Check the actual plan after the form filter.
+	var plain := {"symbols": ["wave"], "ending": "bolt"}
+	var plan := func(foe: Dictionary) -> Dictionary:
+		for _attempt in 48:
+			var pick := sense.attack(me, foe, BOOK.undertide, plain)
+			if pick != plain:
+				return pick
+		return plain
+	m.casters[1].forms_allowed = ["rune", "nova"]
+	var grave: Dictionary = plan.call(runner)
+	t.eq(grave.symbols, BOOK.keelbone, "a running lane selects the flooded grave")
+	t.eq(grave.ending, "rune", "the grave is laid at the crossing")
+	var pool: Dictionary = plan.call(sheltered)
+	t.eq(pool.symbols, BOOK.undertide, "a nearby Ward leaves the water body")
+	t.eq(pool.ending, "nova", "the summon starts at the caster's feet")
+	t.eq(plan.call(sheltered.merged({"airborne": true}, true)), plain, "a jumping Ward leaves no water order")
+	await Kit.close(self, m)
+
+
+func test_cold_bones_and_blades_follow_the_sighting() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "the rival knows the cold bones"):
+		await Kit.close(self, m)
+		return
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).normalized()
+	var rush := runner.merged({"pos": me.pos + axis * 2.75}, true)
+	var planted := rush.merged({"vel": Vector3.ZERO}, true)
+	var far := runner.merged({"pos": me.pos + axis * 9.0}, true)
+	var still := far.merged({"vel": Vector3.ZERO}, true)
+	var writing := runner.merged({"drawing": true}, true)
+	var leap := runner.merged({"airborne": true}, true)
+	var none := {"ice+necromancy": "", "necromancy+ice": "", "telekinesis+necromancy": "",
+		"necromancy+telekinesis": "", "necromancy+blades": "", "blades+necromancy": ""}
+	_shadow_plays(sense, me, runner, "an open crossing", {
+		"ice+necromancy": "wall", "necromancy+ice": "wall", "telekinesis+necromancy": "wall",
+		"necromancy+telekinesis": "rune", "necromancy+blades": "wall", "blades+necromancy": "wall"})
+	_shadow_plays(sense, me, rush, "a close charge", {
+		"ice+necromancy": "wall", "necromancy+ice": "nova", "telekinesis+necromancy": "nova",
+		"necromancy+telekinesis": "rune", "necromancy+blades": "nova", "blades+necromancy": "wall"})
+	_shadow_plays(sense, me, planted, "a planted rival inside the ring", {
+		"ice+necromancy": "nova", "necromancy+ice": "nova", "telekinesis+necromancy": "nova",
+		"necromancy+telekinesis": "nova", "necromancy+blades": "nova", "blades+necromancy": "nova"})
+	_shadow_plays(sense, me, far, "a distant runner", {
+		"ice+necromancy": "", "necromancy+ice": "bolt", "telekinesis+necromancy": "",
+		"necromancy+telekinesis": "rune", "necromancy+blades": "bolt", "blades+necromancy": "bolt"})
+	var long_shot := _shadow_plays(sense, me, still, "a still distant rival", {
+		"ice+necromancy": "", "necromancy+ice": "", "telekinesis+necromancy": "bolt",
+		"necromancy+telekinesis": "", "necromancy+blades": "bolt", "blades+necromancy": "bolt"})
+	t.check(not long_shot.get("blades+necromancy", {}).get("arm", false), "no arm preference without a visible pen")
+	var pen := _shadow_plays(sense, me, writing, "a moving pen", {
+		"ice+necromancy": "bolt", "necromancy+ice": "wall", "telekinesis+necromancy": "wall",
+		"necromancy+telekinesis": "rune", "necromancy+blades": "wall", "blades+necromancy": "bolt"})
+	t.check(pen.get("blades+necromancy", {}).get("arm", false), "numb the drawing arm while it is exposed")
+	_shadow_plays(sense, me, leap, "a leap clears the lane", none)
+	_shadow_plays(sense, me, rush.merged({"airborne": true}, true), "no grounded pin on a rising foe", {
+		"telekinesis+necromancy": "", "necromancy+ice": ""})
+	_shadow_plays(sense, me, rush, "a restricted bolt book", {
+		"ice+necromancy": "", "necromancy+ice": "bolt", "telekinesis+necromancy": ""}, ["bolt"])
+	_shadow_plays(sense, me, rush, "a restricted wall book", {
+		"ice+necromancy": "wall", "necromancy+ice": "wall", "telekinesis+necromancy": "wall",
+		"necromancy+telekinesis": "", "necromancy+blades": "wall", "blades+necromancy": "wall"}, ["wall"])
+	for target: Dictionary in [runner, rush, planted, far, still, writing, leap]:
+		_shadow_plays(sense, me, target.merged({"ward": true}, true), "no direct hit into a Ward", none)
+
+	# A wound in the old view is an opportunity, never proof of a sever.
+	# Restore the live torso before the sighting reaches the bot.
+	var torso := m.wizard(0).f.torso
+	var old_flow := torso.bleed
+	var eyes := BotEyes.new(0.2)
+	torso.bleed = 1.2
+	t.check(eyes.see(m.court, m.inputs[1], 30.0).is_empty(), "the wound has not reached the reader yet")
+	torso.bleed = old_flow
+	var seen: Dictionary = eyes.see(m.court, m.inputs[1], 30.25).get("foe", {})
+	var clean: Dictionary = eyes.see(m.court, m.inputs[1], 30.5).get("foe", {})
+	if t.check(seen.get("open_cut", false) and not clean.is_empty() and not clean.get("open_cut", false), "only the earlier view contains a drip"):
+		var pause := {"pos": runner.pos, "vel": Vector3.ZERO, "airborne": false, "ward": false, "drawing": false}
+		var marked := seen.merged(pause, true)
+		_shadow_plays(sense, me, marked, "a visible wound at rest", {"necromancy+blades": "raise", "blades+necromancy": ""})
+		_shadow_plays(sense, me, clean.merged(pause, true), "the drip is gone", {"necromancy+blades": ""})
+		_shadow_plays(sense, me, marked.merged({"airborne": true}, true), "no ground blade in the air", {"necromancy+blades": ""})
+		_shadow_plays(sense, me, marked.merged({"ward": true}, true), "guarded wound", none)
+		m.casters[1].forms_allowed = ["raise", "bolt"]
+		var plain := {"symbols": ["barb"], "ending": "bolt"}
+		var plan := func(foe: Dictionary) -> Dictionary:
+			for _attempt in 48:
+				var pick := sense.attack(me, foe, BOOK.bone_carrier, plain)
+				if pick != plain:
+					return pick
+			return plain
+		var hunter: Dictionary = plan.call(marked)
+		t.eq(hunter.symbols, BOOK.bone_carrier, "the hunter starts with bone")
+		t.eq(hunter.ending, "raise", "give the hunter room to rise")
+		var hook: Dictionary = plan.call(writing)
+		t.eq(hook.symbols, BOOK.dead_cut, "the grey hook starts with the blade")
+		t.check(hook.ending == "bolt" and hook.get("arm", false), "the observed arm survives the final plan")
+		m.casters[1].forms_allowed = []
+	var backed := runner.merged({"vel": Vector3.ZERO}, true)
+	_shadow_plays(sense, me, backed, "no cover for the throw", {"necromancy+telekinesis": ""})
+	await _shadow_corner(m, me, runner)
+	_shadow_plays(sense, me, backed, "a wall to wrestle against", {
+		"necromancy+telekinesis": "bolt", "telekinesis+necromancy": ""})
+	_shadow_plays(sense, me, backed.merged({"ward": true}, true), "a guarded corner", none)
+	_shadow_plays(sense, me, leap, "no wrestling a jumping target into the wall", none)
+	await Kit.close(self, m)
+
+
+func test_life_pairs_treat_the_wound_on_the_correct_side() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "an open view of the lane"):
+		await Kit.close(self, m)
+		return
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).normalized()
+	var rush := runner.merged({"pos": me.pos + axis * 2.8}, true)
+	var still := runner.merged({"pos": me.pos + axis * 9.0, "vel": Vector3.ZERO}, true)
+	var writing := runner.merged({"drawing": true, "vel": Vector3.ZERO}, true)
+	var cut := runner.merged({"open_cut": true}, true)
+	var none := {"fire+life": "", "life+fire": "", "water+life": "",
+		"life+water": "", "earth+life": "", "life+earth": ""}
+	_shadow_plays(sense, me, runner, "plant obstacles across a running lane", {
+		"fire+life": "wall", "life+fire": "wall", "water+life": "wall",
+		"life+water": "", "earth+life": "bolt", "life+earth": "wall"})
+	_shadow_plays(sense, me, rush, "a close charge", {
+		"fire+life": "nova", "life+fire": "nova", "water+life": "wall",
+		"life+water": "burst", "earth+life": "nova", "life+earth": "burst"})
+	var close_boot := rush.merged({"vel": Vector3.ZERO}, true)
+	_shadow_plays(sense, me, close_boot, "wash a nearby standing target", {"water+life": "burst"})
+	_shadow_plays(sense, me, close_boot.merged({"airborne": true}, true), "no wet roots in the air", {"water+life": ""})
+	_shadow_plays(sense, me, close_boot.merged({"ward": true}, true), "no splash into a Ward", {"water+life": ""})
+	_shadow_plays(sense, me, still, "a stationary mark beyond the hedge", {
+		"fire+life": "bolt", "life+fire": "bolt", "water+life": "bolt",
+		"life+water": "bolt", "earth+life": "", "life+earth": "bolt"})
+	_shadow_plays(sense, me, cut, "never seal a visible enemy wound", {
+		"fire+life": "", "life+fire": "wall", "life+water": ""})
+	_shadow_plays(sense, me, writing, "a grounded caster leaves ankles exposed", {
+		"earth+life": "beam", "life+earth": "bolt"})
+	_shadow_plays(sense, me, runner.merged({"airborne": true}, true), "a leap leaves the lane empty", none)
+	for rival: Dictionary in [runner, rush, still, writing]:
+		_shadow_plays(sense, me, rival.merged({"ward": true}, true), "hold direct attacks for a Ward", none)
+	var chest := m.wizard(1).f.torso
+	var old := chest.bleed
+	chest.bleed = 1.2
+	_shadow_plays(sense, me, cut, "own bleeding takes priority over a counterattack", {
+		"fire+life": "imbue", "life+water": "nova"})
+	_shadow_plays(sense, me, cut, "a disabled coat cannot be selected", {"fire+life": ""}, ["wall", "bolt"])
+	chest.bleed = old
+	_shadow_plays(sense, me, cut, "a closed wound needs neither remedy", {"fire+life": "", "life+water": ""})
+
+	# The same two symbols and permitted forms must allow either order.
+	var plain := {"symbols": ["square"], "ending": "burst"}
+	m.casters[1].forms_allowed = ["bolt", "wall", "beam"]
+	var decide := func(foe: Dictionary, hand: Array) -> Dictionary:
+		for _attempt in 48:
+			var pick := sense.attack(me, foe, hand, plain)
+			if pick != plain:
+				return pick
+		return plain
+	var snare: Dictionary = decide.call(runner.merged({"pos": me.pos + axis * 9.0}, true), BOOK.ball_chain)
+	t.eq(snare.symbols, BOOK.ball_chain, "throw a weight after the distant runner")
+	t.eq(snare.ending, "bolt", "lead with stone")
+	var split: Dictionary = decide.call(still, BOOK.ball_chain)
+	t.eq(split.symbols, BOOK.root_wedge, "give roots time to split a stationary support")
+	t.eq(split.ending, "bolt", "lead with life")
+	m.casters[1].forms_allowed = []
+	await Kit.close(self, m)
+
+
+func test_living_air_frost_and_blades_read_the_approach() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "the life order can see the lane"):
+		await Kit.close(self, m)
+		return
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).normalized()
+	var rush := runner.merged({"pos": me.pos + axis * 2.75}, true)
+	var walking := runner.merged({"pos": me.pos + axis * 9.0}, true)
+	var stopped := walking.merged({"vel": Vector3.ZERO, "drawing": true}, true)
+	var writing := runner.merged({"vel": Vector3.ZERO, "drawing": true}, true)
+	var none := {"air+life": "", "life+air": "", "ice+life": "", "life+ice": "",
+		"blades+life": "", "life+blades": ""}
+	_shadow_plays(sense, me, runner, "a runner outside the short arc", {
+		"air+life": "wall", "life+air": "wall", "ice+life": "wall", "life+ice": "",
+		"blades+life": "bolt", "life+blades": "bolt"})
+	_shadow_plays(sense, me, rush, "a close rush", {
+		"air+life": "nova", "life+air": "nova", "ice+life": "wall", "life+ice": "burst",
+		"blades+life": "nova", "life+blades": "burst"})
+	_shadow_plays(sense, me, writing, "the nearer wand is occupied", {
+		"air+life": "bolt", "life+air": "", "ice+life": "", "life+ice": "wall",
+		"blades+life": "beam", "life+blades": "wall"})
+	_shadow_plays(sense, me, stopped, "a distant drawing hand", {
+		"air+life": "", "life+air": "bolt", "ice+life": "bolt", "life+ice": "",
+		"blades+life": "", "life+blades": ""})
+	_shadow_plays(sense, me, walking, "a distant moving ankle", {
+		"ice+life": "", "life+ice": "bolt", "blades+life": "bolt", "life+blades": "bolt"})
+	for target: Dictionary in [runner, rush, walking, writing, stopped]:
+		_shadow_plays(sense, me, target.merged({"ward": true}, true), "no exposed target", none)
+		_shadow_plays(sense, me, target.merged({"flames": true}, true), "keep a fan off a burning rival", {"life+air": ""})
+		_shadow_plays(sense, me, target.merged({"airborne": true}, true), "nothing to tether to the floor", {
+			"blades+life": "", "life+blades": ""})
+	var chest := m.wizard(1).f.torso
+	var old := chest.bleed
+	chest.bleed = 1.1
+	m.bot._seen["incoming"] = [{"pos": me.pos + axis, "vel": axis * 9.0}]
+	_shadow_plays(sense, me, runner, "heal a cut while the shot recedes", {
+		"air+life": "imbue", "ice+life": ""}, ["imbue"])
+	m.bot._seen["incoming"] = [{"pos": me.pos + axis, "vel": -axis * 9.0}]
+	_shadow_plays(sense, me, runner, "a real cut and approaching shot justify shelter", {
+		"air+life": "imbue", "ice+life": "imbue"})
+	chest.bleed = old
+	_shadow_plays(sense, me, runner, "a projectile alone does not justify either coat", {
+		"air+life": "", "ice+life": ""}, ["imbue"])
+	m.bot._seen["incoming"] = []
+	var plain := {"symbols": ["triangle"], "ending": "bolt"}
+	m.casters[1].forms_allowed = ["bolt"]
+	var decide := func(foe: Dictionary) -> Dictionary:
+		for _attempt in 48:
+			var pick := sense.attack(me, foe, BOOK.rime_hoop, plain)
+			if pick != plain:
+				return pick
+		return plain
+	t.eq(decide.call(stopped).symbols, BOOK.frost_cocoon, "the farther hand is drawing")
+	t.eq(decide.call(walking).symbols, BOOK.rime_hoop, "the farther ankle is running")
+	t.eq(decide.call(rush), plain, "do not invent a close Bolt when the book lacks Burst")
+	m.casters[1].forms_allowed = []
+	await Kit.close(self, m)
+
+
+func test_the_open_wound_and_the_cost_of_a_blood_subject() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "the duel has a clear lane"):
+		await Kit.close(self, m)
+		return
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).normalized()
+	var cut := runner.merged({"open_cut": true}, true)
+	var rush := cut.merged({"pos": me.pos + axis * 2.8}, true)
+	var far := cut.merged({"pos": me.pos + axis * 9.0, "vel": Vector3.ZERO}, true)
+	var writing := cut.merged({"drawing": true, "vel": Vector3.ZERO}, true)
+	var none := {"fire+blood": "", "blood+fire": "", "air+blood": "", "blood+air": "",
+		"ice+blood": "", "blood+ice": ""}
+	_shadow_plays(sense, me, cut, "a wounded runner is crossing the mid lane", {
+		"fire+blood": "wall", "blood+fire": "wall", "blood+ice": "bolt"})
+	_shadow_plays(sense, me, rush.merged({"open_cut": false}, true), "wind can lift the near scab", {
+		"air+blood": "nova", "fire+blood": "", "ice+blood": ""})
+	_shadow_plays(sense, me, rush, "the bleeding runner is close", {
+		"fire+blood": "nova", "blood+fire": "nova", "air+blood": "wall",
+		"blood+air": "burst", "ice+blood": "burst", "blood+ice": "burst"})
+	_shadow_plays(sense, me, far, "a distant wound", {
+		"fire+blood": "bolt", "blood+fire": "bolt", "air+blood": "",
+		"blood+air": "bolt", "ice+blood": "bolt", "blood+ice": ""})
+	_shadow_plays(sense, me, writing, "a nearby caster stops to draw", {
+		"fire+blood": "beam", "blood+fire": "beam", "air+blood": "",
+		"blood+air": "wall", "ice+blood": "beam", "blood+ice": "wall"})
+	_shadow_plays(sense, me, far.merged({"open_cut": false, "drawing": true}, true),
+		"no open wound to steam or freeze", {"fire+blood": "", "air+blood": "bolt", "ice+blood": ""})
+	for target: Dictionary in [rush, far, writing, cut]:
+		_shadow_plays(sense, me, target.merged({"ward": true}, true), "respect a raised Ward", none)
+	var owner := m.wizard(1).f
+	var old := owner.blood
+	owner.blood = float(Tuning.value("pairs.blood_bot").reserve) - 1.0
+	for target: Dictionary in [rush, far, writing, cut]:
+		_shadow_plays(sense, me, target, "too little blood to lead with it",
+			{"blood+fire": "", "blood+air": "", "blood+ice": ""})
+	_shadow_plays(sense, me, far, "a payload still costs mana", {"fire+blood": "bolt", "ice+blood": "bolt"})
+	owner.blood = old
+	await Kit.close(self, m)
+
+
+func test_blood_orders_use_their_own_cut_and_the_rivals_sighting() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "the rival and the lane can be seen"):
+		await Kit.close(self, m)
+		return
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).normalized()
+	var cut := runner.merged({"open_cut": true}, true)
+	var rush := cut.merged({"pos": me.pos + axis * 2.8}, true)
+	var far := cut.merged({"pos": me.pos + axis * 9.0, "vel": Vector3.ZERO, "drawing": true}, true)
+	var writing := cut.merged({"drawing": true, "vel": Vector3.ZERO}, true)
+	var none := {"telekinesis+blood": "", "blood+telekinesis": "", "blades+blood": "",
+		"blood+blades": "", "water+blood": "", "earth+blood": ""}
+	_shadow_plays(sense, me, cut, "an injured runner crosses the central lane", {
+		"telekinesis+blood": "wall", "blood+telekinesis": "wall", "blades+blood": "wall"})
+	_shadow_plays(sense, me, rush, "answer a wounded runner up close", {
+		"telekinesis+blood": "nova", "blood+telekinesis": "nova", "blades+blood": "nova",
+		"blood+blades": "nova", "water+blood": "burst", "earth+blood": "burst"})
+	_shadow_plays(sense, me, far, "stationary caster beyond the wall", {
+		"telekinesis+blood": "bolt", "blood+telekinesis": "bolt", "blades+blood": "bolt",
+		"blood+blades": "bolt", "water+blood": "bolt", "earth+blood": ""})
+	_shadow_plays(sense, me, writing, "writing inside the lane", {
+		"telekinesis+blood": "beam", "blood+telekinesis": "beam", "blades+blood": "",
+		"blood+blades": "beam", "water+blood": "beam", "earth+blood": "wall"})
+	_shadow_plays(sense, me, runner, "a closed wound offers no blood to take", {
+		"telekinesis+blood": "", "water+blood": "", "earth+blood": "bolt"})
+	for target: Dictionary in [rush, far, writing, cut]:
+		_shadow_plays(sense, me, target.merged({"ward": true}, true), "never spend into a Ward", none)
+	var self_f := m.wizard(1).f
+	var chest := self_f.torso
+	var old := chest.bleed
+	chest.bleed = 0.1
+	_shadow_plays(sense, me, far, "tie off our own small cut", {"blood+telekinesis": "imbue"})
+	chest.bleed = old
+	var reserve := self_f.blood
+	self_f.blood = float(Tuning.value("pairs.blood_bot").reserve) - 1.0
+	for target: Dictionary in [rush, far, writing, cut]:
+		_shadow_plays(sense, me, target, "save a depleted arm", {
+			"blood+telekinesis": "", "blood+blades": ""})
+	self_f.blood = reserve
+	await Kit.close(self, m)
+
+
 func _gem_at(c: Node) -> Vector3:
 	for g: Dictionary in c.gems:
 		return (g.at as Vector3) + UP * 0.8
@@ -194,6 +891,80 @@ func test_a_higher_rank_draws_them_more() -> void:
 	t.check(drawn[0] > 0 and drawn[0] * 2 < drawn[1] and drawn[1] < drawn[2], "rarely at the lowest rank, often at the highest: %s" % [drawn])
 
 
+## See where the real planner puts reaction delay versus flight lead.
+## The two orders use the same schools but only one has travel time.
+func _light_aim(m: DuelMatch, sense: Sense, me: Dictionary, foe: Dictionary, ray: Array, shot: Array) -> void:
+	m.casters[1].forms_allowed = ["bolt"]
+	var orders := {}
+	var plain := {"symbols": [ray[0]], "ending": "bolt"}
+	for i in 64:
+		var plan := sense.attack(me, foe, ray, plain)
+		if plan.symbols != ray and plan.symbols != shot:
+			continue
+		var instant: bool = plan.symbols == ray
+		if orders.has(instant):
+			continue
+		orders[instant] = true
+		var school := String(GlyphBank.school_entry(plan.symbols[0]).id)
+		var speed := BotAim.bolt_speed(school, plan, null)
+		t.eq(is_inf(speed), instant, "flight estimate follows the first glyph of " + str(plan.symbols))
+		if instant:
+			t.eq(plan.get("instant_subject", ""), "light", "only a matching light ray skips flight")
+		else:
+			t.check(speed > 0.0 and not plan.has("instant_subject"), "a travelling bolt keeps its lead")
+		if orders.size() == 2:
+			break
+	t.eq(orders.size(), 2, "the planner draws both orders with the same two symbols")
+
+
+func test_light_flashes_pools_and_scrap_follow_the_sighting() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "light is in the wide book"):
+		await Kit.close(self, m)
+		return
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).normalized()
+	runner.erase("facing")
+	var look := atan2(-axis.x, -axis.z)
+	var rush := runner.merged({"pos": me.pos + axis * 3.0, "facing": look}, true)
+	var distant := runner.merged({"pos": me.pos + axis * 9.0}, true)
+	var drafter := distant.merged({"vel": Vector3.ZERO, "drawing": true}, true)
+	var no_play := {"fire+light": "", "water+light": "", "light+water": "",
+		"air+metal": "", "earth+light": "", "light+earth": ""}
+	_shadow_plays(sense, me, rush, "watching inside the ring", {
+		"fire+light": "nova", "water+light": "nova", "light+water": "nova",
+		"air+metal": "nova", "earth+light": "nova", "light+earth": "nova"})
+	_shadow_plays(sense, me, rush.merged({"facing": look + PI}, true), "a turned back at close range", {
+		"fire+light": "", "water+light": "wall", "earth+light": "wall"})
+	_shadow_plays(sense, me, rush.merged({"flames": true}, true), "a burning hem in reach", {"fire+light": "burst"})
+	_shadow_plays(sense, me, runner.merged({"flames": true}, true), "outside the short fan", {
+		"fire+light": "", "water+light": "wall", "light+water": "wall",
+		"air+metal": "wall", "earth+light": "wall", "light+earth": "wall"})
+	_shadow_plays(sense, me, runner.merged({"airborne": true}, true), "no ground crossing", no_play)
+	var picks := _shadow_plays(sense, me, drafter, "a dry distant caster", {
+		"fire+light": "bolt", "water+light": "bolt", "light+water": "bolt",
+		"air+metal": "beam", "earth+light": "bolt", "light+earth": "bolt"})
+	for key: String in ["light+water", "light+earth"]:
+		t.check(picks.get(key, {}).get("instant", false), key + " reaches its aim directly")
+	for key: String in ["fire+light", "water+light", "earth+light"]:
+		t.check(not picks.get(key, {}).get("instant", false), key + " still travels")
+	_shadow_plays(sense, me, drafter, "a short cone cannot replace the jet", {"air+metal": ""}, ["bolt"])
+	_shadow_plays(sense, me, runner.merged({"vel": Vector3.ZERO}, true), "a still target within the gust", {
+		"air+metal": "bolt", "light+earth": "", "earth+light": ""})
+	_shadow_plays(sense, me, distant, "a wall-only book still screens the approach", {"light+earth": "wall"}, ["wall"])
+	for scene: Dictionary in [rush, drafter, runner]:
+		_shadow_plays(sense, me, scene.merged({"ward": true}, true), "wait for the guard", no_play)
+	var near_pen := runner.merged({"drawing": true, "vel": Vector3.ZERO}, true)
+	_shadow_plays(sense, me, near_pen, "a dry pen", {"fire+light": "bolt"})
+	pairs_of(m).water_floor.lay((near_pen.pos as Vector3).slide(UP), 0.86, 2.0)
+	_shadow_plays(sense, me, near_pen, "the real puddle changes the fire choice", {
+		"fire+light": "", "water+light": "bolt", "light+water": "bolt"})
+	_light_aim(m, sense, me, drafter, BOOK.heat_mirage, BOOK.rainbow)
+	await Kit.close(self, m)
+
+
 func test_a_flash_takes_its_sight() -> void:
 	var m := await _thinker()
 	var eyes: BotEyes = m.bot.eyes
@@ -205,6 +976,61 @@ func test_a_flash_takes_its_sight() -> void:
 	await Kit.steps(self, HZ)
 	aim_at(m, m.wizard(0).f.torso.global_position, 1)
 	t.check(not eyes.see(m.court, m.inputs[1], 102.0).foe.is_empty(), "and then again")
+	await Kit.close(self, m)
+
+
+func test_light_wakes_hands_and_blades_follow_the_sighting() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "light is in the wide book"):
+		await Kit.close(self, m)
+		return
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).normalized()
+	runner.erase("facing")
+	var look := atan2(-axis.x, -axis.z)
+	var rush := runner.merged({"pos": me.pos + axis * 3.0, "facing": look}, true)
+	var distant := runner.merged({"pos": me.pos + axis * 9.0}, true)
+	var drafter := distant.merged({"vel": Vector3.ZERO, "drawing": true, "facing": look}, true)
+	var no_play := {"air+light": "", "light+air": "", "telekinesis+light": "",
+		"light+telekinesis": "", "blades+light": "", "light+blades": ""}
+	_shadow_plays(sense, me, rush, "a watcher rushing into the ring", {
+		"air+light": "nova", "light+air": "nova", "telekinesis+light": "nova",
+		"light+telekinesis": "nova", "blades+light": "nova", "light+blades": "nova"})
+	_shadow_plays(sense, me, rush.merged({"facing": look + PI}, true), "looking away", {
+		"telekinesis+light": "", "light+telekinesis": "nova", "blades+light": "nova"})
+	_shadow_plays(sense, me, runner, "outside the short sweep with no reported gaze", {
+		"air+light": "bolt", "light+air": "wall", "telekinesis+light": "",
+		"light+telekinesis": "", "blades+light": "wall", "light+blades": "wall"})
+	_shadow_plays(sense, me, runner.merged({"facing": look}, true), "watching the approach", {
+		"telekinesis+light": "burst", "light+telekinesis": ""})
+	_shadow_plays(sense, me, runner.merged({"airborne": true}, true), "no ground crossing", no_play)
+	var picks := _shadow_plays(sense, me, distant, "speed beyond the short lane", {
+		"air+light": "beam", "light+air": "bolt", "telekinesis+light": "",
+		"light+telekinesis": "bolt", "blades+light": "bolt", "light+blades": "bolt"})
+	for key: String in ["light+air", "light+telekinesis", "light+blades"]:
+		t.check(picks.get(key, {}).get("instant", false), key + " skips flight prediction")
+	t.check(picks.get("light+telekinesis", {}).get("arm", false), "the needle aims at the reported casting arm")
+	t.check(picks.get("blades+light", {}).get("high", false) and not picks.get("blades+light", {}).get("instant", false),
+		"the flying blade aims high and keeps its lead")
+	_shadow_plays(sense, me, distant, "the cloud still travels in a bolt-only book", {"air+light": "bolt"}, ["bolt"])
+	_shadow_plays(sense, me, distant, "screen the approach in a wall-only book", {
+		"light+air": "wall", "blades+light": "wall", "light+blades": "wall"}, ["wall"])
+	_shadow_plays(sense, me, distant.merged({"airborne": true}, true), "no updraft under a distant leap", {
+		"light+air": "", "air+light": "", "light+telekinesis": "bolt"})
+	_shadow_plays(sense, me, drafter, "steady distant watcher", {
+		"air+light": "", "telekinesis+light": "bolt", "light+blades": "beam"})
+	_shadow_plays(sense, me, drafter, "a brief cut without a beam", {"light+blades": "bolt"}, ["bolt"])
+	var near_pen := drafter.merged({"pos": runner.pos}, true)
+	picks = _shadow_plays(sense, me, near_pen, "hold light on a steady casting hand", {
+		"telekinesis+light": "beam", "light+telekinesis": "beam", "light+blades": "beam"})
+	t.check(picks.get("light+telekinesis", {}).get("arm", false), "a held pinch also follows the sleeve")
+	_shadow_plays(sense, me, near_pen.merged({"vel": runner.vel}, true), "a moving hand breaks the surgical opening", {
+		"telekinesis+light": "burst", "light+telekinesis": "beam", "light+blades": "wall"})
+	for scene: Dictionary in [rush, drafter, runner, near_pen]:
+		_shadow_plays(sense, me, scene.merged({"ward": true}, true), "wait for the guard", no_play)
+	_light_aim(m, sense, me, drafter, BOOK.wand_pinch, BOOK.shutter)
 	await Kit.close(self, m)
 
 

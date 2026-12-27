@@ -144,10 +144,15 @@ static func spawn(holder: Node3D, at: Vector3, face_to: Vector3, robe_: Color, s
 ## (duel core, package B) Space ("קפיצה"): one jump on his next step (Fighter's own jump: input "jump"). Refused in the air,
 ## down, dashing, or while a rune's control takes his dodge (ice's root: data/runes.json "takes"). Returns whether it was taken.
 func jump() -> bool:
+	if is_instance_valid(f) and f.has_meta(&"winded_gasp"):
+		return false
 	if f == null or not is_instance_valid(f) or not f.alive or f.state != "stand" or not f.on_ground or f.jump_t > 0.0:
 		return false
 	if dash_v.length_squared() > 0.0 or RuneTrap.takes(f).has("dodge") or f.has_meta(&"shackle_boot"):
 		return false
+	if f.has_meta(&"rime_hoop"):
+		# The ordinary jump starts with a planted-foot push off the stone.
+		f.get_meta(&"rime_hoop").stamp(f)
 	_jump_due = true
 	return true
 
@@ -384,8 +389,9 @@ func _update_glow() -> void:
 	if _tip_light == null:
 		return
 	var has_wand: bool = held_wand() != null and f.alive
-	_tip_light.visible = has_wand and not tip_light_off
-	_tip_orb.visible = has_wand
+	var bright := has_wand and not has_meta(&"soot_ink")
+	_tip_light.visible = bright and not tip_light_off
+	_tip_orb.visible = bright
 	if has_wand:
 		var p := tip()
 		# A spell originates at the physical tip. The crystal belongs on
@@ -425,7 +431,12 @@ func _physics_process(dt: float) -> void:
 ## while drawing, the wand arm pointed at the locked point (wand_mark).
 func drive_input() -> Dictionary:
 	var react := RuneTrap.reaction(f)
-	if move_world.length_squared() < 1e-6 and aim_point == null and react.is_empty() and hauled.is_empty() and not _jump_due and dash_v.length_squared() == 0.0:
+	# Only the voluntary walk is affected. Reactions, jumps, a dash,
+	# wand strokes, aim and the caller's move_world stay independent.
+	var step_wish := move_world
+	if is_instance_valid(f) and f.has_meta(&"psychic_step"):
+		step_wish = f.get_meta(&"psychic_step").drive(move_world)
+	if step_wish.length_squared() < 1e-6 and aim_point == null and react.is_empty() and not f.has_meta(&"wipe_ink") and hauled.is_empty() and not f.has_meta(&"lift_brim") and not _jump_due and dash_v.length_squared() == 0.0:
 		return _stance
 	var inp := _stance.duplicate(true)
 	if _jump_due:
@@ -437,9 +448,21 @@ func drive_input() -> Dictionary:
 		var cm: Array = RX.cover_mark
 		var free := "off" if wand_side() == f.two_side else "main"
 		inp[free] = {"x": float(cm[0]) * (-1.0 if wand_side() == "L" else 1.0), "y": float(cm[1]), "tuck": 0.0}
+	# A raised free hand sweeps a face stain away. The wand arm and aim stay free.
+	if f.has_meta(&"wipe_ink"):
+		var side_mark := -1.0 if wand_side() == "L" else 1.0
+		var sweep := float(f.get_meta(&"wipe_ink"))
+		var glove := "off" if wand_side() == f.two_side else "main"
+		inp[glove] = {"x": side_mark * lerpf(-0.47, 0.29, sweep), "y": 0.85, "tuck": 0.0}
 	if react.has("kneel"):
 		inp["kneel"] = true
-	var walk := move_world
+	# A spare hand sweeps up under the brim. Leave the wand arm alone.
+	if f.has_meta(&"lift_brim"):
+		var lift := float(f.get_meta(&"lift_brim"))
+		var lifting_side := -1.0 if wand_side() == "L" else 1.0
+		var brim_hand := "off" if wand_side() == f.two_side else "main"
+		inp[brim_hand] = {"x": lifting_side * lerpf(-0.18, 0.30, lift), "y": lerpf(0.63, 1.03, lift), "tuck": 0.0}
+	var walk := step_wish
 	if dash_v.length_squared() > 0.0:
 		walk = dash_v.normalized()   # (a dash: his feet go its way; DuelDodge drives the body at its speed)
 	if react.has("recoil"):
@@ -450,6 +473,9 @@ func drive_input() -> Dictionary:
 	inp.mz = local.z
 	if sprint and not f.has_meta(&"shackle_boot"):
 		inp["sprint"] = true
+	if f.has_meta(&"winded_gasp"):
+		inp.erase("sprint")
+		inp.erase("jump")
 	# What a rune's control takes from him (data/runes.json statuses: takes): ice's root takes his step and his dodge.
 	var taken := RuneTrap.takes(f)
 	if taken.has("step"):

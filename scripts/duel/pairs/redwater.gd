@@ -200,7 +200,7 @@ func _touch(f: Fighter, p: VoxelPart, at: Vector3, way: Vector3, dart := false) 
 	note("soaked", f)
 	var flat := dir.slide(UP).normalized()
 	var speed := float(cfg.recoil_mps) / maxf(0.1, Tuning.f("knockback.gain_hit"))
-	pay_off(f, flat if not flat.is_zero_approx() else flat_aim(), speed, {"kind": "plaster", "colors": Art.MIX,
+	pay_off(f, flat if not flat.is_zero_approx() else flat_aim(), speed, {"wash": "blood", "frame": Engine.get_physics_frames(), "kind": "plaster", "colors": Art.MIX,
 		"fill": 0.19, "size": 0.055, "climb_s": 0.09, "burn_s": 0.16, "linger_s": 0.62, "top": 0.86}, "water")
 	return true
 

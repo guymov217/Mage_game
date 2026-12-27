@@ -205,16 +205,44 @@ func stream(dt: float) -> Dictionary:
 	var mark: Vector3 = ev.aim_fn.call() if ev.aim_fn.is_valid() else ev.lock_point
 	var dir := hand.direction_to(mark)
 	var far := float(cfg.beam_m)
+	if spec.subject == "light" and is_inside_tree() and get_tree().has_group(&"pair_mirage"):
+		var arch := preload("res://scripts/duel/pairs/light_path.gd").trace(self, hand, hand + dir * far)
+		if arch.turn.is_finite():
+			note("mirage", arch.turn)
+			return {"from":hand, "dir":arch.dir, "to":arch.to, "hit":arch.hit, "turn":arch.turn}
 	var hit := SpellPhysics.beam_contact(hand, hand + dir * far, source)
 	var to: Vector3 = hit.at if not hit.is_empty() and hand.distance_to(hit.at) <= far else hand + dir * far
 	return {"from": hand, "dir": dir, "to": to, "hit": hit if to == hit.get("at", Vector3.INF) else {}}
+
+
+## Wizard seats and creature instance IDs are independent. Keep only
+## the ID across the deferred reply, never a reference to a dead body.
+static func coat_hit(h: HitEvent, at: Vector3) -> Dictionary:
+	return {"slot": h.caster_id, "beast": int(h.get_meta(&"attacking_creature", 0)), "at": at}
+
+
+## A physical grip carries the holder itself instead of a HitEvent.
+static func coat_grab(holder: Node, at: Vector3) -> Dictionary:
+	if not is_instance_valid(holder) or not holder is Fighter:
+		return {"slot": -1, "beast": 0, "at": at}
+	return {"slot": (holder as Fighter).slot,
+		"beast": holder.get_instance_id() if holder is Creature else 0, "at": at}
+
+
+static func coat_from(f: Fighter, reply: Dictionary) -> bool:
+	if not is_instance_valid(f) or not f.alive or f.is_queued_for_deletion():
+		return false
+	var id := int(reply.get("beast", 0))
+	if id != 0:
+		return f is Creature and f.get_instance_id() == id
+	return not f is Creature and int(reply.slot) >= 0 and f.slot == int(reply.slot)
 
 
 ## A coat over the caster; `hit` is told of every blow he takes from another while it lasts: (HitEvent, VoxelPart).
 func set_coat(hit: Callable) -> void:
 	coat = spec.duration_s
 	court.hits.landed.connect(func(h: HitEvent, f: Fighter, part: VoxelPart, _res: Dictionary) -> void:
-		if coat > 0.0 and f == source and h.caster_id != source.slot:
+		if coat > 0.0 and f == source and (h.caster_id != source.slot or h.has_meta(&"attacking_creature")):
 			hit.call(h, part))
 
 

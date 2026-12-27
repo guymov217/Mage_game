@@ -86,6 +86,7 @@ static func fire(c: Node, from: Vector3, d: Vector3, reach: float, k: float, dep
 	exclude.assign(c.home.room.own_rids(c.source.slot))
 	if skip.is_valid():
 		exclude.append(skip)
+	var lifted := false
 	for pane in 8:
 		var end := from + d * reach
 		var q := PhysicsRayQueryParameters3D.create(from, end, SolidPieces.mask(), exclude)
@@ -95,6 +96,19 @@ static func fire(c: Node, from: Vector3, d: Vector3, reach: float, k: float, dep
 		var soft := _fabric(c, from, end)
 		if not soft.is_empty():
 			end = soft.at
+		if not lifted:
+			var arch := preload("res://scripts/duel/pairs/light_path.gd").crossing(c, from, end, d)
+			if arch.turn.is_finite():
+				var early := _shadow(c, from, arch.turn)
+				if not early.at.is_finite():
+					Contacts.light(c, from, arch.turn)
+					c.trace(from, arch.turn, k)
+					reach -= from.distance_to(arch.turn)
+					from = arch.turn
+					d = arch.dir
+					lifted = true
+					c.note("mirage", from)
+					continue
 		var intercept := _shadow(c, from, end)
 		var turn: Vector3 = intercept.at
 		Contacts.light(c, from, turn if turn.is_finite() else end)

@@ -178,6 +178,8 @@ static func has_status(f: Fighter, id: String) -> bool:
 ## What the runes' controls on `f` take from him now (data/runes.json vocab.takes: step, dodge, turn, draw...).
 static func takes(f: Fighter) -> Array:
 	var out := []
+	if is_instance_valid(f) and f.has_meta(&"frost_cocoon"):
+		out.append_array(["step", "dodge", "draw", "turn"])
 	if _status.is_empty() or f == null or not _status.has(f.get_instance_id()):
 		return out
 	var st: Dictionary = data().statuses

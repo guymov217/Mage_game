@@ -198,6 +198,12 @@ func _physics_process(dt: float) -> void:
 		return
 	_spread_in = float(Tuning.value("lab.pairs").spread_s)
 	var reach := float(Tuning.value("lab.pairs").spread_m)
+	# Real floor spills exist only in rooms with this pair in the book.
+	if not has_node("PairedBlood"):
+		for pen: Caster in room.hands():
+			if is_instance_valid(pen) and "drop" in pen.symbols and "C" in pen.symbols:
+				preload("res://scripts/duel/pairs/blood_ledger.gd").ensure(self)
+				break
 	var woods := _alive().filter(func(c): return c.burning_roots() != null)
 	for a in woods:
 		var hot: Node3D = a.burning_roots()
@@ -239,7 +245,10 @@ func touch(school: String, kind: String, at: Vector3, energy := 0.0, from := Vec
 			continue
 		c.felt(school, at, r, energy, from)
 		match school:
-			"water": c.water(at, r)
+			"water":
+				# A selective rinse already chose one layer, not every nearby coat.
+				if own == null or not own.has_method(&"cleanse_one") or not c.has_method(&"offer_rinse"):
+					c.water(at, r)
 			"ice": c.cold(at, r)
 			"fire": c.flame(at, r)
 			"arcane": c.arcane(at, r)
@@ -311,5 +320,8 @@ func hazard(at: Vector3, own: Fighter = null) -> Vector3:
 			continue      # (his own fire burns him like anybody's)
 		var spot: Vector3 = c.hazard(at)
 		if spot.is_finite():
+			# A low bank hides floor traps even from a rival's tactical reader.
+			if is_instance_valid(own) and _alive().any(func(bank): return bank != c and bank.has_method(&"hides_floor") and bank.hides_floor(spot, own)):
+				continue
 			return spot
 	return Vector3.INF

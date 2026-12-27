@@ -312,6 +312,13 @@ static func _action(sp: SolidPieces, p: SolidPieces.Piece, law: SpellContact.Res
 				if is_instance_valid(q) and not q.severed and q.global_position.distance_to(at) < bd:
 					bd = q.global_position.distance_to(at)
 					near = q
+			if tf.has_meta(&"tear_brow"):
+				var tears: Variant = tf.get_meta(&"tear_brow")
+				if is_instance_valid(tears) and tears.court.solid == sp:
+					var brow: VoxelPart = tears.arc_part(tf, at, SpellContact.cf(p.cls, "arc_m"))
+					if brow != null and _sight(sp, at, brow.global_position, [struck, tf]):
+						near = brow
+						way = at.direction_to(brow.global_position)
 			sp._blow(p, tf, near, near.global_position - way * 0.05, way, Jq, law.w.length())
 			rec.name = "arc"
 			rec.to = near.global_position

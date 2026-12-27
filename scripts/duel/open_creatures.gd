@@ -244,7 +244,21 @@ func advance(dt: float) -> void:
 
 
 func _target_slot(a: Creature, _dt: float) -> int:
-	return nearest(a.pos())
+	# Prefer a live, visible scent when planning. Keep the original
+	# target, point and wind-up once the warning begins.
+	var prey := -1
+	var best := INF
+	for i in m.score.size():
+		if not _live(i):
+			continue
+		var f: Fighter = m.wizard(i).f
+		if not preload("res://scripts/duel/pairs/scent_hunt.gd").marked(f) or not _visible(a.pos(), f.torso.global_position):
+			continue
+		var gap := a.pos().distance_squared_to(f.torso.global_position)
+		if gap < best:
+			best = gap
+			prey = i
+	return prey if prey >= 0 else nearest(a.pos())
 
 
 ## Choose the closest living rival, then commit to a position, never to a

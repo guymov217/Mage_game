@@ -114,14 +114,20 @@ func _light(room: int) -> Environment:
 		env.fog_height_density = 0.17
 	world.environment = env
 	add_child(world)
+	add_child(make_moon(room))
+	return env
+
+
+## A gameplay light too. The headless arena uses exactly the same sky
+## as its rendered counterpart without building skies, houses or props.
+static func make_moon(room: int) -> DirectionalLight3D:
 	var moon := DirectionalLight3D.new()
 	moon.name = "Moon"
 	moon.rotation.x = [-0.87, -0.81, -0.56][room]
 	moon.light_color = [Color("c6d4ff"), Color("fcdfbf"), Color("aac7ff")][room]
 	moon.light_energy = [0.76, 0.88, 0.86][room]
 	moon.shadow_enabled = true
-	add_child(moon)
-	return env
+	return moon
 
 
 func _block(p: Vector3, size: Vector3, tint: Color, kind := Surface.MASONRY, axes := Basis.IDENTITY) -> void:

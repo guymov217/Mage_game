@@ -75,7 +75,7 @@ func _process(dt: float) -> void:
 				out.append(VoxelShape.cube(p, s, b.c, glow))
 	vox.set_cubes(out)
 	var d := VfxDirector.current
-	if is_instance_valid(d):
+	if is_instance_valid(d) and tint != Color.BLACK:
 		if light < 0:
 			light = d.lights.request("travel", tint, 1.6, 2.6, global_position)
 		d.lights.set_energy(light, 1.6 * maxf(0.0, 1.0 - age / 0.3))

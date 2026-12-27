@@ -61,7 +61,7 @@ func attack(me: Dictionary, foe: Dictionary, symbols: Array, plain: Dictionary) 
 	var rank := bot.brain.rank
 	bot._note("pair", {"pair": pick.pair, "why": pick.why})
 	var plan := {"symbols": glyphs, "ending": pick.form, "size": rules.sizes[1], "noise": rank.noise, "charge_s": 0.0,
-		"speed": float(rules.speed) * float(rank.speed_k), "delay": 0.0, "feint": false, "echo": false, "high": false, "arm": bool(pick.get("arm", false))}
+		"speed": float(rules.speed) * float(rank.speed_k), "delay": 0.0, "feint": false, "echo": false, "high": bool(pick.get("high", false)), "arm": bool(pick.get("arm", false))}
 	if pick.form == "bolt" and bool(pick.get("instant", false)):
 		plan["instant_subject"] = ids[0]
 	return plan
@@ -109,9 +109,12 @@ func now(me: Dictionary, foe: Dictionary) -> Dictionary:
 		"wood": _wood(at), "ice": ice, "cornered": floor_ and _cornered(at, me.pos),
 		"wet": wet, "dry_hem": floor_ and not wet,
 		"zone_between": (here.hazard(at.lerp(me.pos, 0.35)) as Vector3).is_finite(),
+		"haze_between": preload("res://scripts/duel/pairs/fan_air.gd").haze(here, me.pos, at),
 		"shots": _shot_at(me), "held_fast": other != null and other.f.slow_timer > 0.0 and other.f.slow_factor <= 0.05,
 		"visible_fire": bool(foe.get("flames", false)),
 		"open_cut": bool(foe.get("open_cut", false)),
+		"closed_skin": not bool(foe.get("open_cut", false)),
+		"own_cut": preload("res://scripts/duel/pairs/life_suture.gd").has_wound(bot.wizard.f),
 		"no_flames": not bool(foe.get("flames", false)),
 		"healthy_arm": _healthy_arm(),
 		"dry_self": not preload("res://scripts/duel/pairs/arc_path.gd").wet(self, bot.wizard.f),

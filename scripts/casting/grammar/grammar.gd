@@ -610,7 +610,13 @@ static func compose(r: RecognitionResult, ctx: CastContext = null) -> SpellSpec:
 	var spark := not blood and size == RecognitionResult.Size.SMALL and intended == "burst" and not drawn_payload \
 		and mana_now < Tuning.f("mana.spark_below") and mana_now < cost
 	ex["spark"] = spark
-	ex["paid_in_blood"] = blood
+	# Only these two true two-symbol mantles exchange the quoted price
+	# for a casting-arm debt. Blood's strength belongs to its subject.
+	var mantle_price: bool = not echo and quality == RecognitionResult.Quality.CLEAN and form == "imbue" and subject in ["water", "earth"] and payload == "blood" \
+			and src.glyphs.size() == 2 and drawn_payload and school_of(pay_g) == "blood" and not ex.get("discovery", false)
+	ex["paid_in_blood"] = blood or mantle_price
+	if mantle_price:
+		ex["blood_mantle"] = true
 	if spark:
 		var ratio := 1.0
 		for k: String in parts:
@@ -621,8 +627,8 @@ static func compose(r: RecognitionResult, ctx: CastContext = null) -> SpellSpec:
 		focus_cost += spark_focus * focus_k
 		spec.mana_cost = 0.0
 		spec.blood_debt = 0.0
-	elif blood:
-		# the blood school casts in debt on purpose and pays less for it: the whole price is blood, none of it mana
+	elif blood or mantle_price:
+		# The entire ticket converts to blood here. ManaPool and Caster own payment.
 		var price := cost * Tuning.f("blood.debt_rate")
 		ex["blood_price"] = price
 		spec.mana_cost = 0.0

@@ -65,7 +65,7 @@ static func _fires(c: Node, m: Dictionary) -> void:
 	var strength := float(c.cfg.flame_lux)
 	if is_instance_valid(Matter.current):
 		for fire: Dictionary in Matter.current.surface.fires.values():
-			if is_instance_valid(fire.body) and not fire.body.broken:
+			if is_instance_valid(fire.body) and not fire.body.broken and not fire.get("lightless",false):
 				_source(c, m, fire.at, strength * 2.0, r, "flame")
 	for body: Fighter in Growth.bodies():
 		if not is_instance_valid(body) or not is_instance_valid(body.torso) or body.torso.global_position.distance_to(m.at) > r + 2.0:
@@ -74,7 +74,7 @@ static func _fires(c: Node, m: Dictionary) -> void:
 			if not is_instance_valid(p) or p.severed or p.missing:
 				continue
 			for spot: Dictionary in p.spots:
-				if spot.kind == "fire" and spot.t > 0.0:
+				if spot.kind == "fire" and spot.t > 0.0 and not spot.get("lightless",false):
 					_source(c, m, Fire.spot_world(p, spot), strength, r, "flame")
 		if body is Creature or not ClothLayer.on():
 			continue
@@ -82,7 +82,7 @@ static func _fires(c: Node, m: Dictionary) -> void:
 			if not s.live() or s.p.missing or s.p.severed:
 				continue
 			for front: Dictionary in s.fronts:
-				if float(front.t_left) > 0.0:
+				if float(front.t_left) > 0.0 and not front.get("lightless",false):
 					var node: Node3D = s.mi if s.hat != null else s.p
 					if is_instance_valid(node):
 						_source(c, m, node.to_global(front.c), strength, r, "flame")

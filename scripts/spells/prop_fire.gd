@@ -11,7 +11,7 @@ var fires := {}
 var visuals := {}
 
 
-func contact(m: Node, b: Breakable, at: Vector3, heat: float, wet: float) -> void:
+func contact(m: Node, b: Breakable, at: Vector3, heat: float, wet: float, lightless := false) -> void:
 	if b == null or b.broken or b.kind not in FUEL or (heat == 0.0 and wet <= 0.0):
 		return
 	var ps: Dictionary = m.prop_state(b)
@@ -33,6 +33,10 @@ func contact(m: Node, b: Breakable, at: Vector3, heat: float, wet: float) -> voi
 			if float(ps.heat) >= douse:
 				ps.burning = true
 				var state: Dictionary = fires.get(b.pid, {"body": b, "time": 0.0})
+				if lightless and not fires.has(b.pid):
+					state["lightless"] = true
+				elif not lightless:
+					state.erase("lightless")
 				state.at = at
 				state.life = Tuning.f("matter.burn_spot_s")
 				fires[b.pid] = state
@@ -169,6 +173,8 @@ static func _draw_flames(node: VoxelShape, f: Dictionary) -> void:
 			var u := fposmod(t * 1.45 + angle + float(j) / 5.0, 1.0)
 			var p := foot * (1.0-u*0.55) + Vector3(0.07*sin(t*11.0+angle),u*(0.44+0.14*sin(angle+t)),0.0)
 			var tint := pal.color("fire","core" if u < 0.3 else "body")
-			out.append(VoxelShape.cube(p, 0.092*(1.0 - u*0.78), tint, 1.45))
+			if f.get("lightless",false):
+				tint = Color("211928").lerp(Color("9a8a9b"),u)
+			out.append(VoxelShape.cube(p, 0.092*(1.0 - u*0.78), tint, 0.0 if f.get("lightless",false) else 1.45))
 	node.set_cubes(out)
 	node.set_fade(minf(1.0, float(f.life) * 4.0))

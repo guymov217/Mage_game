@@ -138,7 +138,7 @@ func step(dt: float) -> void:
 			continue
 		var at: Vector3 = pair.skin_at(f, from)
 		var d := from.distance_to(at)
-		if d < nearest and _clear(from, at):
+		if preload("res://scripts/duel/pairs/scent_hunt.gd").prefer(f, pair.source, target if is_finite(nearest) else null, d, nearest) and _clear(from, at):
 			nearest = d
 			head = (at - from).slide(UP).normalized()
 			target = f

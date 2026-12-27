@@ -168,6 +168,8 @@ static func _take(f: Fighter, part: VoxelPart, h: Dictionary, res: Dictionary, d
 	# Chips never take a part below chip.keep_share of its voxels.
 	var room := part.alive_count - ceili(Tuning.f("chip.keep_share") * float(part.fx.size()))
 	want = mini(want, room)
+	if info.get("crimson", false):
+		want = mini(want, Tuning.i("chip.vox_min"))
 	var took := []
 	if entry != null and want > 0:
 		took = _chips(f, part, h, at, exit, ld, want, dmg, shape, sp, rng, own, dir_w, res, room)
@@ -192,10 +194,12 @@ static func _chips(f: Fighter, part: VoxelPart, h: Dictionary, at: Vector3, exit
 	var thick := 2.0 * (absf(ldn.x) * part.half_ext.x + absf(ldn.y) * part.half_ext.y + absf(ldn.z) * part.half_ext.z)
 	var max_a := maxf(vfs * 1.01, Tuning.f("chip.depth_max_share") * thick * float(sp.get("deep", 1.0)))
 	layers = maxi(1, mini(roundi(float(layers) * float(sp.get("deep", 1.0))), int(ceil(max_a / vfs))))
-	var bone_ok := dmg >= Tuning.f("chip.bone_dmg")
+	# A paid Crimson lip also stops at skin. Never use the exposed-bone fallback on this strike.
+	var lining := h.has("lining") or bool(h.chip.get("crimson", false))
+	var bone_ok := not lining and dmg >= Tuning.f("chip.bone_dmg")
 	var la := la_of(h, part, ld)
-	var main := _pick(part, at, ld, la, want, layers, max_a, bone_ok, sp, rng, skip)
-	if main.is_empty() and not bone_ok:
+	var main := _pick(part, at, ld, la, want, 1 if lining else layers, max_a, bone_ok, sp, rng, skip)
+	if main.is_empty() and not bone_ok and not lining:
 		# (Where the bone lies bare under the skin - a hand, a shin's edge - a light hit chips the bone's surface: one layer.)
 		main = _pick(part, at, ld, la, want, 1, max_a, true, sp, rng, skip)
 	for i in main:
