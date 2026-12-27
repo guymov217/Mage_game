@@ -162,6 +162,16 @@ func _weight(place: Vector3, radius: float, mass: float, salvage: bool) -> Solid
 	return p
 
 
+func free_life_bond(f: Fighter) -> bool:
+	if not is_instance_valid(f) or f.get_meta(&"ball_chain_owner", 0) != get_instance_id():
+		return false
+	for chain: Dictionary in chains.duplicate():
+		if is_instance_valid(chain.f) and chain.f == f:
+			_release(chain, "rescued")
+			return true
+	return false
+
+
 func _release(chain: Dictionary, why: String) -> void:
 	chains.erase(chain)
 	if is_instance_valid(chain.f) and chain.f.get_meta(&"ball_chain_owner", 0) == get_instance_id():

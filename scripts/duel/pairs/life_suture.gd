@@ -4,7 +4,7 @@ extends RefCounted
 
 
 static func _open(p: VoxelPart) -> bool:
-	return is_instance_valid(p) and not p.missing and not p.severed and (p.bleed > 0.0 or p.artery > 0.0)
+	return is_instance_valid(p) and not p.missing and not p.severed and (p.bleed > 0.0 or p.artery > 0.0 or (p.has_meta(&"rime_stump") and p.stump and p.stump_t < 12.0))
 
 
 ## BotSense asks on every decision. No sorting or array allocation.
@@ -35,6 +35,11 @@ static func wounds(f: Fighter, at := Vector3.INF) -> Array:
 static func close(p: VoxelPart) -> bool:
 	if not _open(p):
 		return false
+	# A real stitch while the frozen cap is on also closes the stump's
+	# passive wound. Do not change severed geometry or put the limb back.
+	if p.has_meta(&"rime_stump") and p.stump:
+		p.stump_t = maxf(p.stump_t, 12.0)
+		p.remove_meta(&"rime_stump")
 	p.bleed = 0.0
 	p.artery = 0.0
 	return true

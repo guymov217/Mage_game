@@ -52,6 +52,8 @@ func push(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Variant = 
 		return
 	if f.untouchable and f.has_meta(&"open_match"):
 		return
+	if not part.severed and SpellHits.frost_stopped(ev, f):
+		return
 	var j := ev.momentum() if J < 0.0 else J
 	if ev.radius_m > 0.0 and not (face is Vector3):
 		push_warning("HitQueue.push: an area event (radius_m > 0) goes through push_area, or it pushes no one (Knockback.on_blast)")
@@ -115,6 +117,11 @@ func push(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Variant = 
 ## Every part an area HitEvent reaches on `f` (SpellHits.area), queued. An area event (radius_m > 0) must come this way, not
 ## through push: its push on the whole body is Knockback.on_blast's, here (on_hit pushes nothing for it).
 func push_area(ev: HitEvent, f: Fighter) -> int:
+	# Only an area that actually reaches him costs a shell. One event,
+	# not one charge per limb, and stop before the whole-body blast.
+	if is_instance_valid(f) and (f.has_meta(&"frost_cocoon") or ev.has_meta(&"frost_caught")):
+		if not SpellHits.area(ev, f).is_empty() and SpellHits.frost_stopped(ev, f):
+			return 0
 	Knockback.on_blast(ev, f)   # (the blast throws him away from its centre, all of him this step: docs/tech/knockback.md)
 	var n := 0
 	for a: Dictionary in SpellHits.area(ev, f):

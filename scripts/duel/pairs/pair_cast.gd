@@ -204,6 +204,10 @@ func feet_point() -> Vector3:
 func warded(f: Fighter, way: Vector3, at: Vector3, school: String) -> bool:
 	if blocked.has(f.get_instance_id()):
 		return true
+	if f.has_meta(&"frost_cocoon") and f.get_meta(&"frost_cocoon").absorb(at):
+		blocked[f.get_instance_id()] = true
+		note("caught_by_frost")
+		return true
 	if not DuelWard.covers(f, way):
 		return false
 	blocked[f.get_instance_id()] = true
@@ -217,6 +221,10 @@ func strike(f: Fighter, part: VoxelPart, at: Vector3, way: Vector3, J: float, sc
 	if J <= 0.0 or not is_instance_valid(HitQueue.current) or not is_instance_valid(part):
 		return null
 	if not f is Creature:
+		if f.has_meta(&"frost_cocoon") and f.get_meta(&"frost_cocoon").absorb(at):
+			blocked[f.get_instance_id()] = true
+			note("caught_by_frost")
+			return null
 		at = _comes_in(part, at, way)
 	var h := HitEvent.new()
 	h.caster_id = source.slot if is_instance_valid(source) else -1

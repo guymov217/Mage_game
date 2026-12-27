@@ -55,6 +55,7 @@ Counted from the data on 25 December. The older 24 also need their other forms: 
 | W | 6 | About 10 minutes per order | Optical paths, iron, moving quartz and four wrong releases |
 | X | 6 | About 16 minutes per order | Light, two counters, hook replays and creature contacts |
 | Y | 6 | About 17 elapsed minutes per order | Includes a separate skeleton and shard pass, duel batches and the live dash comparison |
+| Z | 6 | About 12 minutes per order | Includes a second branch for boss guidance, live hook replay, movement comparisons and twelve extra duels |
 
 ### What to check in every batch (each of these was found late once)
 
@@ -549,6 +550,33 @@ Three batches of twelve bot fights all ended. Tier five won seven with these ord
 With Y as their only pair choices, bots planned 41 combinations, launched 24 and recorded 10 hits. They launched each order at least once. Both Earth orders missed in this batch. With the full book they planned four Y casts, launched Cleansing and Root Wedge and landed one Root Wedge hit. Ball Chain had no recorded bot hits in either sample. In the dedicated paid duel the weight resisted a shove, blocked dashing and released the dash after the connection was cut. A paired test then fired the same paid Bolt down the same clear lane twice. Standing still led to a real bind. A lateral dash during flight moved the target clear with no bind or damage. Human sidestep accuracy remains unmeasured.
 
 All eighteen recorded releases used clean, paid drawings. The comparison covers a Bolt from two camera angles and a Wall per order. In the last Wall take the roots formed without a contact event. The dedicated crossing test records its grip.
+
+### Z. Life with Air, Ice and Blades in both orders (`game/pairs-wave3z-2026-12-27`)
+
+| First, then second | When to choose it | Trade and escape |
+| --- | --- | --- |
+| Air + Life | Spring Breeze pushes enemies away and closes the newest cut on a friend in the path of the gust. | Earth breaks up the front. The gust leaves no cover for the next shot. |
+| Life + Air | Fan Leaf shoves the attacker once, then keeps deflecting light projectiles. | It leaves a friend's wound open. Block the wind with stone, burn the seed or cut the plant. |
+| Ice + Life | Frost Cocoon binds both shins. A friend can take shelter from an incoming shot. | The opponent can still cast. Shelter costs the friend movement and casting. Blunt impact or heat opens the shell. |
+| Life + Ice | Rime Hoop catches one ankle, pulls the runner off line and can seal a friendly stump. | A jump breaks the hoop. It also yields to a lighter knock than the cocoon. |
+| Blades + Life | Wound Root fastens the first cut to the ground. Pulling away can tear the same wound deeper. A grab on a coated sleeve instead binds the holding arm to the cloth. | Stop, move across the line, heal the wound or burn the thread. A tear spends the entire bundle. |
+| Life + Blades | Razorleaf cuts again along the same limb even if the opponent stays put. On a friend it instead cuts a grip. | Step towards the seed to slacken the coil. Fire, ice and stone can stop the saw. |
+
+**Order checks.** On the same bleeding friend only the passing front closed the wound. Only the planted fan deflected the later shot. The same tap freed the single ankle but left the double bind in place. On the same stationary target only Razorleaf cut twice. The Rune's spring now keeps its planted direction even between the shins.
+
+The first Wound Root build tore a stationary target's wound from its own recoil. With a smaller kick and more resistance to fast outward movement the rival can stay put or step sideways. Holding back while facing the caster tears the original wound. These comparisons use the opponent's movement controls and check the limb and the second hit. A strong external impulse can also tear it. No additional sever or push is awarded.
+
+A live Blades then Life hook spent a Rune first. The recognizer now checks the fixed-length cut just past the tip of a sharp return as well as a straight-run cut. Both still have to spoil a clearly closed outline, with no stop cue. All 586 recorded-stroke comparisons passed, including narrow and wide books and serialized strokes. Eight readings changed from wrong to right. A separate set of 14,224 generated pair readings had no changes. That comparison measures regressions, not perfect recognition.
+
+The editor import, 514 logic tests and 97 focused cases passed. The focused set includes 48 forms on wizards, six moving-creature forms per order, direct and defensive creature checks, a second seat, Ward, bot tactics and all 15 Wall outline comparisons at twelve metres. The largest overlap was 0.431. The three imperfect drawing samples for every form ranged from 0.16 to 0.40 synthetic noise. All 144 released the intended paid spell on the first attempt. The inputs were generated and replayed through the live pen.
+
+All 36 bot duels ended. Tier five won eight of twelve with these combinations excluded, seven of twelve with just these combinations available for pairs and nine of twelve with the full book. Median times were 41.5, 33.0 and 46.6 seconds. The same three sets of seeds are a small playability sample, not a balance estimate.
+
+With this group alone the bots planned 37 combinations, paid for 21 and landed eight credited hits. Four came from Fan Leaf, three from Spring Breeze and one from Wound Root. The full book yielded four plans, three releases and one credited Spring Breeze hit. The two cold bindings were cast without scoring a hit and Razorleaf was never selected in these sets.
+
+The bot samples a matching tactic for each affordable pair from a delayed sighting, with a preference for options outside its recent history. Fan Leaf can match a distant target even when that target is standing still. Both blade orders need a close target, a runner or a nearby drawing hand. To separate availability from effects, twelve more duels restricted combination choices to the three missing from the hit ledger. All ended. Frost Cocoon, Rime Hoop and Razorleaf had four, five and six paid releases and two, one and three credited hits respectively. Only two registered as direct projectile contacts. Full-book frequency and competitive balance still need review.
+
+All eighteen filmed drawings were clean. Two Bolt angles and a Wall per order produced 3,314 frames. Both blade Walls formed without a contact in these takes. Their separate crossing tests cover contact, and the Bolt shots show the root and coil on the body.
 
 ### Planned roster
 

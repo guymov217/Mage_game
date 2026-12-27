@@ -784,6 +784,11 @@ func _contact(p: Piece, hit: Dictionary, dt: float, rechecked := false) -> void:
 		ln = SpellPhysics.part_normal(part, p.pos).n
 		if ln.dot(-p.vel) < 0.0:
 			ln = SpellPhysics.part_normal(part, at).n
+		if not part.severed and not p.ward_hit and is_instance_valid(part.fighter) and part.fighter.has_meta(&"frost_cocoon"):
+			if part.fighter.get_meta(&"frost_cocoon").absorb(at):
+				p.state = GONE
+				p.outcome = "cocoon"
+				return
 		if body and not part.severed and not p.ward_hit and SpellPhysics.warded(part.fighter as Fighter, p):
 			SpellPhysics.ward_contact(self, p, part.fighter as Fighter, at, hit)
 			return

@@ -1480,7 +1480,9 @@ func _closed_return(hyps: Array, corners: Array, back: int, syms: Array, opts: D
 				hook = h
 		elif h.ending == "rune" and h.cut == tip:
 			at_tip = true
-		elif h.ending == "rune" and h.cut == tip + 1 and h.kind == "straight":
+		# A cut one sample late may come from the straight run or
+		# the fixed-length estimator. Both must spoil the loop.
+		elif h.ending == "rune" and h.cut == tip + 1 and h.kind in ["straight", "fixed"]:
 			past_tip = true
 		else:
 			return

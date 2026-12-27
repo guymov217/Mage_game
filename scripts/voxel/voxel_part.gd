@@ -2382,6 +2382,9 @@ func add_stream(lp: Vector3) -> void:
 ## A step of the part's bleeding (Fighter.control's loop over his parts): what it bleeds added to `sum` as that loop added it, the wound closing by `clot` and
 ## `clot_k`, its drips and the blood on it seen to where there are any, a stump's flow run down.
 func bleed_step(sum: float, dt: float, beat: float, clot: float, clot_k: float) -> float:
+	# Pause the wound itself. Thawing never rewinds care received inside.
+	if (bleed > 0.0 or artery > 0.0 or stump) and (has_meta(&"cocoon_dry") or has_meta(&"rime_stump")):
+		return sum
 	var pb := bleed
 	var pa := artery
 	sum += pb + pa
@@ -2457,6 +2460,11 @@ var _run_k := 0
 func open_wound(lp: Vector3, out: Vector3, cut_artery: bool, rate := 6.0) -> void:
 	if severed:
 		return
+	# Order cuts even when two parts open on the same physics frame.
+	if is_instance_valid(fighter):
+		var stamp := int(fighter.get_meta(&"life_cut_serial", 0)) + 1
+		fighter.set_meta(&"life_cut_serial", stamp)
+		set_meta(&"life_cut_order", stamp)
 	var near := false
 	for r in runs:
 		if (r.lp as Vector3).distance_to(lp) < vf * part_scale * 3.0:

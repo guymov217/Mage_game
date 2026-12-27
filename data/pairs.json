@@ -5986,5 +5986,279 @@
         "why": "Plant a seed where they are standing."
       }
     ]
+  },
+  "air+life": {
+    "script": "res://scripts/duel/pairs/spring_breeze.gd",
+    "tuning": "lab.spring_breeze",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "imbue",
+        "when": [
+          "own_cut"
+        ],
+        "why": "Breathe life into the newest cut."
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Push the crowd back and close nearby cuts."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "A curtain catches a runner and helps friends through."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "near",
+          "no_ward"
+        ],
+        "why": "Shove with a short gust and feed the hedge."
+      }
+    ]
+  },
+  "life+air": {
+    "script": "res://scripts/duel/pairs/fan_leaf.gd",
+    "tuning": "lab.fan_leaf",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward",
+          "no_flames"
+        ],
+        "why": "Plant a ring of outward fans."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward",
+          "no_flames"
+        ],
+        "why": "Set a windbreak across the run."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "haze_between",
+          "no_ward",
+          "no_flames"
+        ],
+        "why": "Plant a fan to clear the cloud."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward",
+          "no_flames"
+        ],
+        "why": "Send a pod to hold the far lane."
+      }
+    ]
+  },
+  "ice+life": {
+    "script": "res://scripts/duel/pairs/frost_cocoon.gd",
+    "tuning": "lab.frost_cocoon",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "imbue",
+        "when": [
+          "own_cut",
+          "shots"
+        ],
+        "why": "Shelter a bleeding caster from an incoming shot."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "Bind both shins while the enemy is drawing."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Bar a runner with frozen seed husks."
+      }
+    ]
+  },
+  "life+ice": {
+    "script": "res://scripts/duel/pairs/rime_hoop.gd",
+    "tuning": "lab.rime_hoop",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Fasten a cold hoop to a runner."
+      },
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Catch the planted foot in an opening fan."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "Grow a fern hedge on the route out."
+      }
+    ]
+  },
+  "blades+life": {
+    "script": "res://scripts/duel/pairs/wound_root.gd",
+    "tuning": "lab.wound_root",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Catch their shins in the sweep."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Let the runner pull their own root loose."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "he_draws",
+          "near",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Sow threads while that hand draws."
+      }
+    ]
+  },
+  "life+blades": {
+    "script": "res://scripts/duel/pairs/razorleaf.gd",
+    "tuning": "lab.razorleaf",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Fan the seed pods into their path."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Make retreat tighten the teeth."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "he_draws",
+          "near",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Put the hedge round their feet while they draw."
+      }
+    ]
   }
 }

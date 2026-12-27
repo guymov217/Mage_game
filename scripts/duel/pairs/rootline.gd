@@ -339,6 +339,15 @@ func retire() -> void:
 	_die("replace")
 
 
+func free_life_bond(f: Fighter) -> bool:
+	if state != "tied" or not is_instance_valid(f) or held == null or base == null:
+		return false
+	if held.fighter != f and base.fighter != f:
+		return false
+	_die("cut")
+	return true
+
+
 func _let_control() -> void:
 	if _cc != 0:
 		RuneTrap._cc_until[_cc] = RuneTrap.clock() + Tuning.f("defense.cc_immunity_s")
