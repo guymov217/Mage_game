@@ -544,7 +544,10 @@ func _physics_process(dt: float) -> void:
 		if Vector2(d.x, d.z).length() > 0.3:
 			want = atan2(d.x, d.z)
 	if not held_from("turn"):   # (a rune's control that takes his turning: Wizard holds his facing)
-		wizard.face_yaw = rotate_toward(wizard.face_yaw, want, deg_to_rad(Tuning.f("aim.turn_rate_deg_s")) * dt)
+		var turn_rate := deg_to_rad(Tuning.f("aim.turn_rate_deg_s"))
+		if wizard.f.has_meta(&"frost_turn_rps"):
+			turn_rate = minf(turn_rate,float(wizard.f.get_meta(&"frost_turn_rps")))
+		wizard.face_yaw = rotate_toward(wizard.face_yaw, want, turn_rate * dt)
 
 
 # ------------------------------------------------------------------------------------------------ the virtual controller

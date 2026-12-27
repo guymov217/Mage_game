@@ -3615,5 +3615,442 @@
         "why": "open an eye beside a stationary rival"
       }
     ]
+  },
+  "air+psychic": {
+    "script": "res://scripts/duel/pairs/vertigo.gd",
+    "tuning": "lab.vertigo",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "beam",
+        "when": [
+          "faces_me",
+          "no_ward",
+          "far"
+        ],
+        "why": "Keep the long lane under pressure."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "faces_me",
+          "no_ward",
+          "on_floor"
+        ],
+        "why": "Catch a sidestep in the gust."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "faces_me",
+          "runs",
+          "near"
+        ],
+        "why": "Turn a runner’s next sidestep at the gate."
+      }
+    ]
+  },
+  "psychic+air": {
+    "script": "res://scripts/duel/pairs/winded.gd",
+    "tuning": "lab.winded",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "runs",
+          "faces_me",
+          "no_ward"
+        ],
+        "why": "Catch the runner’s breath before a leap."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "faces_me",
+          "no_ward",
+          "still"
+        ],
+        "why": "Lean into the open lane while the rival catches their breath."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "faces_me",
+          "runs",
+          "on_floor",
+          "near"
+        ],
+        "why": "Hang an eye across a watching runner’s route."
+      }
+    ]
+  },
+  "ice+psychic": {
+    "script": "res://scripts/duel/pairs/mirror_rink.gd",
+    "tuning": "lab.mirror_rink",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "no_ward",
+          "runs",
+          "close"
+        ],
+        "why": "Break a charge with a floor of skates."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "no_ward",
+          "runs",
+          "near"
+        ],
+        "why": "Make a runner skid while rounding the ice wall."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "no_ward",
+          "still",
+          "far",
+          "on_floor"
+        ],
+        "why": "Catch a planted foot on a slick patch."
+      }
+    ]
+  },
+  "psychic+ice": {
+    "script": "res://scripts/duel/pairs/stiff_neck.gd",
+    "tuning": "lab.stiff_neck",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "beam",
+        "when": [
+          "faces_me",
+          "no_ward",
+          "still"
+        ],
+        "why": "Chill an exposed collar while it faces you."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "faces_me",
+          "no_ward",
+          "far"
+        ],
+        "why": "Catch the neck and run to the slow side."
+      },
+      {
+        "form": "nova",
+        "when": [
+          "faces_me",
+          "close",
+          "no_ward"
+        ],
+        "why": "Freeze turning before crossing behind the guard."
+      }
+    ]
+  },
+  "telekinesis+psychic": {
+    "script": "res://scripts/duel/pairs/coin_turn.gd",
+    "tuning": "lab.coin_turn",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "beam",
+        "when": [
+          "faces_me",
+          "still",
+          "no_ward"
+        ],
+        "why": "hang two bright distractions over a steady casting hand"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "faces_me",
+          "no_ward"
+        ],
+        "why": "make a watcher choose between a swat and turning away"
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "runs",
+          "no_ward"
+        ],
+        "why": "give a ring of pursuers a coin each"
+      },
+      {
+        "form": "burst",
+        "when": [
+          "near",
+          "no_ward"
+        ],
+        "why": "pitch three coins across approaching rivals"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "on_floor",
+          "runs"
+        ],
+        "why": "spring a coin up under a running face"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "on_floor",
+          "still"
+        ],
+        "why": "a curtain over a sight line"
+      }
+    ]
+  },
+  "psychic+telekinesis": {
+    "script": "res://scripts/duel/pairs/gaze_lock.gd",
+    "tuning": "lab.gaze_lock",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "beam",
+        "when": [
+          "faces_me",
+          "he_draws",
+          "still",
+          "no_ward"
+        ],
+        "why": "hold the line while the foe studies a glyph"
+      },
+      {
+        "form": "nova",
+        "when": [
+          "faces_me",
+          "close",
+          "runs",
+          "no_ward"
+        ],
+        "why": "mark the charging faces"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "faces_me",
+          "no_ward"
+        ],
+        "why": "catch a watcher before a second gaze"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "runs",
+          "on_floor"
+        ],
+        "why": "make a returning glance costly"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "faces_me",
+          "on_floor",
+          "still"
+        ],
+        "why": "hang a face over the crossing"
+      }
+    ]
+  },
+  "blades+psychic": {
+    "script": "res://scripts/duel/pairs/phantom_pain.gd",
+    "tuning": "lab.phantom_pain",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "beam",
+        "when": [
+          "faces_me",
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "catch the writing arm in a saw",
+        "arm": true
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "faces_me",
+          "no_ward"
+        ],
+        "why": "show the cutting edge to the raised arm",
+        "arm": true
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "runs",
+          "no_ward"
+        ],
+        "why": "make both shins feel a single cut"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs"
+        ],
+        "why": "set the teeth across a running lane"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "on_floor",
+          "runs"
+        ],
+        "why": "strike a planted shin"
+      },
+      {
+        "form": "burst",
+        "when": [
+          "near",
+          "no_ward"
+        ],
+        "why": "spread the visible edge across an approach"
+      },
+      {
+        "form": "raise",
+        "when": [
+          "on_floor",
+          "still"
+        ],
+        "why": "circle a steady viewer before striking the other arm"
+      }
+    ]
+  },
+  "psychic+blades": {
+    "script": "res://scripts/duel/pairs/sight_edge.gd",
+    "tuning": "lab.sight_edge",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "faces_me",
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "strike a raised wand between two eyes"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "faces_me",
+          "still",
+          "no_ward"
+        ],
+        "why": "align the saw with the viewer's arm"
+      },
+      {
+        "form": "nova",
+        "when": [
+          "faces_me",
+          "close",
+          "no_ward"
+        ],
+        "why": "catch a group on their own sight lines"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "faces_me",
+          "on_floor",
+          "runs"
+        ],
+        "why": "present a sharp lens at a crossing"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "on_floor",
+          "still"
+        ],
+        "why": "set an eye beneath a planted guard"
+      }
+    ]
   }
 }

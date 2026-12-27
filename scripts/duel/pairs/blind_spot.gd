@@ -166,6 +166,8 @@ static func brow(f: Fighter) -> Vector3:
 
 
 func facing(f: Fighter) -> bool:
+	if is_instance_valid(f) and f.has_meta(&"held_gaze") and f.get_meta(&"held_gaze").allows(f, source):
+		return true
 	if not is_instance_valid(source) or not is_instance_valid(source.torso) or not is_instance_valid(f.torso):
 		return false
 	var toward := (source.torso.global_position - f.torso.global_position).slide(UP).normalized()

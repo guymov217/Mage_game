@@ -164,6 +164,8 @@ func _grabber() -> Fighter:
 
 
 func facing(f: Fighter) -> bool:
+	if is_instance_valid(f) and f.has_meta(&"held_gaze") and f.get_meta(&"held_gaze").allows(f, source):
+		return true
 	return Sight.sees(self, f, Sight.point(source))
 
 

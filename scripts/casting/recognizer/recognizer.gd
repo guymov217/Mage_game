@@ -1518,6 +1518,17 @@ func _fast_fold(hyps: Array, pts: PackedVector2Array, times: PackedFloat32Array,
 					cut = i - 1
 			elif cut >= 0:
 				break
+			elif steps == 2 and dt > 0.0 and step > pace * dt:
+				# The first interval can contain the end of the sign
+				# and the start of the flick. Require the same speed
+				# gain over a straight three-sample run to the bend.
+				var leg := pts[i + 2] - pts[i - 1]
+				var elapsed := times[i + 2] - times[i - 1]
+				if elapsed > 0.0 and leg.length() >= _jump * pace * elapsed \
+						and (pts[i] - pts[i - 1]).normalized().dot(leg.normalized()) > 0.96:
+					cut = i - 1
+					break
+				steps = 0
 			else:
 				steps = 0
 		if cut < 0:

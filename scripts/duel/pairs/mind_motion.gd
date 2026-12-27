@@ -16,6 +16,7 @@ class Turn:
 	var delay := 0.0
 	var invert := false
 	var panic := false
+	var sideways := false
 	var trail := []
 	var active := true
 	var last_frame := -1
@@ -32,6 +33,19 @@ class Turn:
 	func drive(intent: Vector3) -> Vector3:
 		if not valid():
 			return intent
+		if sideways:
+			# Reflect voluntary strafe across this viewer's facing.
+			# Their aim, forward travel, vertical velocity and glyph stay intact.
+			var yaw := f.torso.global_rotation.y
+			var front := Vector3(sin(yaw), 0.0, cos(yaw))
+			if f is Creature and f.brain != null:
+				front = f.brain.gaze_axis().slide(Vector3.UP).normalized()
+			else:
+				var w := ClothLayer.wizard_of(f) as Wizard
+				if is_instance_valid(w):
+					front = Vector3(sin(w.face_yaw), 0.0, cos(w.face_yaw))
+			var side := front.cross(Vector3.UP)
+			return intent - side * (2.0 * side.dot(intent))
 		if invert:
 			return Vector3(-intent.x, intent.y, -intent.z)
 		# Only horizontal requests are sampled. One sample per physics

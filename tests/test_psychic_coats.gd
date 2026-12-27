@@ -9,6 +9,11 @@ func test_psychic_coats_return_only_to_the_actual_attacker() -> void:
 		await _return_in_story(id)
 
 
+func test_r_coats_answer_their_own_creature() -> void:
+	for id: String in ["vertigo", "winded", "mirror_rink", "stiff_neck", "gaze_lock", "phantom_pain", "sight_edge"]:
+		await _return_in_story(id)
+
+
 func _return_in_story(id: String) -> void:
 	var d := await room("alchemy_toad")
 	var a: Creature = d.active[0]
