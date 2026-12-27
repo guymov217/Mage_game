@@ -155,6 +155,20 @@ static func set_cast(ev: HitEvent, state: Dictionary) -> void:
 	ev.set_meta(&"cast", state)
 
 
+## A single area event can touch several limbs or several people.
+static func frost_stopped(ev: HitEvent, f: Fighter) -> bool:
+	if not is_instance_valid(f) or (not f.has_meta(&"frost_cocoon") and not ev.has_meta(&"frost_caught")):
+		return false
+	var victims: Array = ev.get_meta(&"frost_caught", [])
+	if f.get_instance_id() in victims:
+		return true
+	if f.has_meta(&"frost_cocoon") and f.get_meta(&"frost_cocoon").absorb(ev.point):
+		victims.append(f.get_instance_id())
+		ev.set_meta(&"frost_caught", victims)
+		return true
+	return false
+
+
 ## Each part of `f` an area hit reaches, with its share of the blow: [{part, face, J, d}], strongest first. The share falls
 ## off as (1 - d/r)^1.5 from the centre to the face of the part turned to it, as Throwables.blast's (throwables.gd:166);
 ## a share under spell.blast_min_J is no blow.
@@ -198,6 +212,8 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 		if ev.school != "" and (J > 0.0 or (J < 0.0 and ev.momentum() > 0.0)):
 			f.get_meta(&"open_match").credit(f.slot, ev.caster_id)
 	# A Clot that takes a direct knock must do so before robe, bone or voxels.
+	if frost_stopped(ev, f):
+		return {"side": [], "cocoon": true}
 	if ev.kind == "blunt" and part.has_meta(&"clot_cuff") and not f is Creature:
 		var cuff: Variant = part.get_meta(&"clot_cuff")
 		if is_instance_valid(cuff) and cuff.absorb(ev, part, J):

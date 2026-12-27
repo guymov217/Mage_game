@@ -643,3 +643,12 @@ test_pairs_ball_chain
 test_pairs_root_wedge
 test_pairs_wave3y
 test_pairs_y_returns
+test_pairs_spring_breeze
+test_pairs_fan_leaf
+test_pairs_frost_cocoon
+test_pairs_rime_hoop
+test_pairs_wound_root
+test_pairs_razorleaf
+test_pairs_wave3z
+test_pairs_z_returns
+test_pairs_z_provenance

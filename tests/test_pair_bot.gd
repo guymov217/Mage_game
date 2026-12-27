@@ -695,6 +695,68 @@ func test_life_pairs_treat_the_wound_on_the_correct_side() -> void:
 	await Kit.close(self, m)
 
 
+func test_living_air_frost_and_blades_read_the_approach() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "the life order can see the lane"):
+		await Kit.close(self, m)
+		return
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).normalized()
+	var rush := runner.merged({"pos": me.pos + axis * 2.75}, true)
+	var walking := runner.merged({"pos": me.pos + axis * 9.0}, true)
+	var stopped := walking.merged({"vel": Vector3.ZERO, "drawing": true}, true)
+	var writing := runner.merged({"vel": Vector3.ZERO, "drawing": true}, true)
+	var none := {"air+life": "", "life+air": "", "ice+life": "", "life+ice": "",
+		"blades+life": "", "life+blades": ""}
+	_shadow_plays(sense, me, runner, "a runner outside the short arc", {
+		"air+life": "wall", "life+air": "wall", "ice+life": "wall", "life+ice": "",
+		"blades+life": "bolt", "life+blades": "bolt"})
+	_shadow_plays(sense, me, rush, "a close rush", {
+		"air+life": "nova", "life+air": "nova", "ice+life": "wall", "life+ice": "burst",
+		"blades+life": "nova", "life+blades": "burst"})
+	_shadow_plays(sense, me, writing, "the nearer wand is occupied", {
+		"air+life": "bolt", "life+air": "", "ice+life": "", "life+ice": "wall",
+		"blades+life": "beam", "life+blades": "wall"})
+	_shadow_plays(sense, me, stopped, "a distant drawing hand", {
+		"air+life": "", "life+air": "bolt", "ice+life": "bolt", "life+ice": "",
+		"blades+life": "", "life+blades": ""})
+	_shadow_plays(sense, me, walking, "a distant moving ankle", {
+		"ice+life": "", "life+ice": "bolt", "blades+life": "bolt", "life+blades": "bolt"})
+	for target: Dictionary in [runner, rush, walking, writing, stopped]:
+		_shadow_plays(sense, me, target.merged({"ward": true}, true), "no exposed target", none)
+		_shadow_plays(sense, me, target.merged({"flames": true}, true), "keep a fan off a burning rival", {"life+air": ""})
+		_shadow_plays(sense, me, target.merged({"airborne": true}, true), "nothing to tether to the floor", {
+			"blades+life": "", "life+blades": ""})
+	var chest := m.wizard(1).f.torso
+	var old := chest.bleed
+	chest.bleed = 1.1
+	m.bot._seen["incoming"] = [{"pos": me.pos + axis, "vel": axis * 9.0}]
+	_shadow_plays(sense, me, runner, "heal a cut while the shot recedes", {
+		"air+life": "imbue", "ice+life": ""}, ["imbue"])
+	m.bot._seen["incoming"] = [{"pos": me.pos + axis, "vel": -axis * 9.0}]
+	_shadow_plays(sense, me, runner, "a real cut and approaching shot justify shelter", {
+		"air+life": "imbue", "ice+life": "imbue"})
+	chest.bleed = old
+	_shadow_plays(sense, me, runner, "a projectile alone does not justify either coat", {
+		"air+life": "", "ice+life": ""}, ["imbue"])
+	m.bot._seen["incoming"] = []
+	var plain := {"symbols": ["triangle"], "ending": "bolt"}
+	m.casters[1].forms_allowed = ["bolt"]
+	var decide := func(foe: Dictionary) -> Dictionary:
+		for _attempt in 48:
+			var pick := sense.attack(me, foe, BOOK.rime_hoop, plain)
+			if pick != plain:
+				return pick
+		return plain
+	t.eq(decide.call(stopped).symbols, BOOK.frost_cocoon, "the farther hand is drawing")
+	t.eq(decide.call(walking).symbols, BOOK.rime_hoop, "the farther ankle is running")
+	t.eq(decide.call(rush), plain, "do not invent a close Bolt when the book lacks Burst")
+	m.casters[1].forms_allowed = []
+	await Kit.close(self, m)
+
+
 func _gem_at(c: Node) -> Vector3:
 	for g: Dictionary in c.gems:
 		return (g.at as Vector3) + UP * 0.8

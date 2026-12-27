@@ -41,7 +41,7 @@ func _open_cells(f: Fighter) -> int:
 
 # These casts all deliver a body contact. Older sweeps also exercise
 # indirect world effects, so keep their dedicated evidence unchanged.
-const DIRECT_SWEEP := ["pyre", "emberhold", "undertide", "keelbone", "backstop", "bellows", "frozen_dead", "caltrops", "slingbone", "wall_wrestler", "bone_carrier", "dead_cut", "flare", "rainbow", "heat_mirage", "scrapwind", "sunstone", "spall", "glitter_wake", "thermal", "shutter", "wand_pinch", "glint", "surgical", "cautery", "regrowth", "cleansing", "healing_spring", "ball_chain", "root_wedge"]
+const DIRECT_SWEEP := ["pyre", "emberhold", "undertide", "keelbone", "backstop", "bellows", "frozen_dead", "caltrops", "slingbone", "wall_wrestler", "bone_carrier", "dead_cut", "flare", "rainbow", "heat_mirage", "scrapwind", "sunstone", "spall", "glitter_wake", "thermal", "shutter", "wand_pinch", "glint", "surgical", "cautery", "regrowth", "cleansing", "healing_spring", "ball_chain", "root_wedge", "spring_breeze", "fan_leaf", "frost_cocoon", "rime_hoop", "wound_root", "razorleaf"]
 const SweepCast := preload("res://scripts/duel/pairs/pair_cast.gd")
 
 
@@ -130,7 +130,8 @@ func _form(id: String, form: String) -> void:
 		"frozen_dead", "caltrops", "slingbone", "wall_wrestler", "bone_carrier", "dead_cut",
 		"flare", "rainbow", "heat_mirage", "scrapwind", "sunstone", "spall",
 		"glitter_wake", "thermal", "shutter", "wand_pinch", "glint", "surgical",
-		"cautery", "regrowth", "cleansing", "healing_spring", "ball_chain", "root_wedge"] else 2.6
+		"cautery", "regrowth", "cleansing", "healing_spring", "ball_chain", "root_wedge",
+		"spring_breeze", "fan_leaf", "frost_cocoon", "rime_hoop", "wound_root", "razorleaf"] else 2.6
 	await lane(m, close_gap if form in ["burst", "nova"] else 5.0)
 	var f := m.wizard(1).f
 	var me := m.wizard(0).f

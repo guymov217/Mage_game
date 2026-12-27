@@ -107,6 +107,7 @@ func now(me: Dictionary, foe: Dictionary) -> Dictionary:
 		"wood": _wood(at), "ice": ice, "cornered": floor_ and _cornered(at, me.pos),
 		"wet": wet, "dry_hem": floor_ and not wet,
 		"zone_between": (here.hazard(at.lerp(me.pos, 0.35)) as Vector3).is_finite(),
+		"haze_between": preload("res://scripts/duel/pairs/fan_air.gd").haze(here, me.pos, at),
 		"shots": _shot_at(me), "held_fast": other != null and other.f.slow_timer > 0.0 and other.f.slow_factor <= 0.05,
 		"visible_fire": bool(foe.get("flames", false)),
 		"open_cut": bool(foe.get("open_cut", false)),

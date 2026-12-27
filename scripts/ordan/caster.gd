@@ -841,6 +841,10 @@ func _charge_step(_dt: float) -> void:
 	if not CastBody.hand_there(wizard, side) or input == null or not input.holds_wand(charge.hand):
 		drop_charge("fizzled")   # ("אם זרוע השרביט נכרתת, הקסם הטעון מתפוגג")
 		return
+	if input.holds.has(&"frost_cocoon"):
+		# Rescue holds a prepared spell at its original remaining charge.
+		charge.t0 += _dt
+		return
 	if charge.left_s(clock) <= 1e-6:
 		_fire_now(true, {})
 		return
@@ -929,6 +933,8 @@ func beam_aim(_t: float = 0.0) -> Vector3:
 ## Whether the Beam still streams (CastEvent.held_fn): its button held since the fire, or an auto-fired Beam within
 ## aim.autofire_beam_s. False once it ended.
 func beam_held() -> bool:
+	if is_instance_valid(input) and input.holds.has(&"frost_cocoon"):
+		return false
 	if _beam.is_empty():
 		return false
 	if clock >= float(_beam.until):

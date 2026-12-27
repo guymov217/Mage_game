@@ -6,6 +6,7 @@ const Art := preload("res://scripts/duel/pairs/grove_art.gd")
 var cast: Node3D
 var cfg: Dictionary
 var trees: Array[Dictionary] = []
+var stumps: Array[Dictionary] = []       # Only the live stand can resprout them.
 var planted := 0
 var cover: SpellFx
 var expires := INF
@@ -79,6 +80,8 @@ func _grow(s: Dictionary) -> void:
 	solid.radius = float(s.width) * 0.5
 	var b := Breakable.make(cast, "", "wood", at, 0.0, solid, UP * solid.height * 0.5, [], {}, false, float(cfg.wood_hp_k))
 	b.has_chunk_model = false
+	if s.has("spring_k"):
+		b.hp = minf(b.hp, b.hp_max * float(s.spring_k))
 	# A growing prop outlives other broken props. Never recycle a map
 	# pid (Matter keys its moisture and its burning wood by that id).
 	b.pid = 1000000 + posmod(int(cast.cast_id), 1000000) * 64 + int(s.n)
@@ -228,6 +231,8 @@ func _fell(s: Dictionary, reason: String) -> void:
 		s.body.away()
 	trees.erase(s)
 	if reason != "withered":
+		if not s.has("spring_k"):
+			stumps.append({"at":at, "width":s.width, "burnt":charred})
 		cast.cue("ice_crack" if frost else "root_snap", at)
 		cast.splash(at + UP * 0.92, UP, 24, 2.25, 0.14, Art.FIRE if charred else (Art.ICE if frost else Art.LEAVES))
 		cast.home.scar.mark(at, 0.46, "char" if charred else ("frost" if frost else "soil"))
@@ -237,6 +242,7 @@ func _fell(s: Dictionary, reason: String) -> void:
 func clear() -> void:
 	for s: Dictionary in trees.duplicate():
 		_fell(s, "withered")
+	stumps.clear()
 	if cover != null:
 		cover.finish_now()
 

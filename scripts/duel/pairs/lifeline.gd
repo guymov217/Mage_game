@@ -477,6 +477,20 @@ func _crossed(p: SolidPieces.Piece, at: Vector3, i: int, c: Cord) -> void:
 		cue("wildfire_catch" if p.school == "fire" else "vine_snap", at)
 
 
+func free_life_bond(f: Fighter) -> bool:
+	if not is_instance_valid(f):
+		return false
+	var rescued := false
+	for h: Dictionary in hauls:
+		if h.end == null or h.end.fighter != f or h.get("friend", false) or not h.cord.alive():
+			continue
+		h.cord.part(Cord.N - 3, false)
+		_unclaim(h)
+		note("rescued", f)
+		rescued = true
+	return rescued
+
+
 func _part_near(at: Vector3, r: float, why: String) -> void:
 	for h: Dictionary in hauls:
 		var c: Cord = h.cord

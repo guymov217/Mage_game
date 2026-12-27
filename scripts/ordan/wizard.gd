@@ -150,6 +150,9 @@ func jump() -> bool:
 		return false
 	if dash_v.length_squared() > 0.0 or RuneTrap.takes(f).has("dodge") or f.has_meta(&"shackle_boot"):
 		return false
+	if f.has_meta(&"rime_hoop"):
+		# The ordinary jump starts with a planted-foot push off the stone.
+		f.get_meta(&"rime_hoop").stamp(f)
 	_jump_due = true
 	return true
 
