@@ -766,6 +766,61 @@ func test_a_flash_takes_its_sight() -> void:
 	await Kit.close(self, m)
 
 
+func test_light_wakes_hands_and_blades_follow_the_sighting() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "light is in the wide book"):
+		await Kit.close(self, m)
+		return
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).normalized()
+	runner.erase("facing")
+	var look := atan2(-axis.x, -axis.z)
+	var rush := runner.merged({"pos": me.pos + axis * 3.0, "facing": look}, true)
+	var distant := runner.merged({"pos": me.pos + axis * 9.0}, true)
+	var drafter := distant.merged({"vel": Vector3.ZERO, "drawing": true, "facing": look}, true)
+	var no_play := {"air+light": "", "light+air": "", "telekinesis+light": "",
+		"light+telekinesis": "", "blades+light": "", "light+blades": ""}
+	_shadow_plays(sense, me, rush, "a watcher rushing into the ring", {
+		"air+light": "nova", "light+air": "nova", "telekinesis+light": "nova",
+		"light+telekinesis": "nova", "blades+light": "nova", "light+blades": "nova"})
+	_shadow_plays(sense, me, rush.merged({"facing": look + PI}, true), "looking away", {
+		"telekinesis+light": "", "light+telekinesis": "nova", "blades+light": "nova"})
+	_shadow_plays(sense, me, runner, "outside the short sweep with no reported gaze", {
+		"air+light": "bolt", "light+air": "wall", "telekinesis+light": "",
+		"light+telekinesis": "", "blades+light": "wall", "light+blades": "wall"})
+	_shadow_plays(sense, me, runner.merged({"facing": look}, true), "watching the approach", {
+		"telekinesis+light": "burst", "light+telekinesis": ""})
+	_shadow_plays(sense, me, runner.merged({"airborne": true}, true), "no ground crossing", no_play)
+	var picks := _shadow_plays(sense, me, distant, "speed beyond the short lane", {
+		"air+light": "beam", "light+air": "bolt", "telekinesis+light": "",
+		"light+telekinesis": "bolt", "blades+light": "bolt", "light+blades": "bolt"})
+	for key: String in ["light+air", "light+telekinesis", "light+blades"]:
+		t.check(picks.get(key, {}).get("instant", false), key + " skips flight prediction")
+	t.check(picks.get("light+telekinesis", {}).get("arm", false), "the needle aims at the reported casting arm")
+	t.check(picks.get("blades+light", {}).get("high", false) and not picks.get("blades+light", {}).get("instant", false),
+		"the flying blade aims high and keeps its lead")
+	_shadow_plays(sense, me, distant, "the cloud still travels in a bolt-only book", {"air+light": "bolt"}, ["bolt"])
+	_shadow_plays(sense, me, distant, "screen the approach in a wall-only book", {
+		"light+air": "wall", "blades+light": "wall", "light+blades": "wall"}, ["wall"])
+	_shadow_plays(sense, me, distant.merged({"airborne": true}, true), "no updraft under a distant leap", {
+		"light+air": "", "air+light": "", "light+telekinesis": "bolt"})
+	_shadow_plays(sense, me, drafter, "steady distant watcher", {
+		"air+light": "", "telekinesis+light": "bolt", "light+blades": "beam"})
+	_shadow_plays(sense, me, drafter, "a brief cut without a beam", {"light+blades": "bolt"}, ["bolt"])
+	var near_pen := drafter.merged({"pos": runner.pos}, true)
+	picks = _shadow_plays(sense, me, near_pen, "hold light on a steady casting hand", {
+		"telekinesis+light": "beam", "light+telekinesis": "beam", "light+blades": "beam"})
+	t.check(picks.get("light+telekinesis", {}).get("arm", false), "a held pinch also follows the sleeve")
+	_shadow_plays(sense, me, near_pen.merged({"vel": runner.vel}, true), "a moving hand breaks the surgical opening", {
+		"telekinesis+light": "burst", "light+telekinesis": "beam", "light+blades": "wall"})
+	for scene: Dictionary in [rush, drafter, runner, near_pen]:
+		_shadow_plays(sense, me, scene.merged({"ward": true}, true), "wait for the guard", no_play)
+	_light_aim(m, sense, me, drafter, BOOK.wand_pinch, BOOK.shutter)
+	await Kit.close(self, m)
+
+
 func test_it_walks_out_of_a_zone() -> void:
 	for id: String in ["wildfire", "lifeline", "snowblind"]:
 		var m := await duel({"foe": "bot", "bot_tier": 5})

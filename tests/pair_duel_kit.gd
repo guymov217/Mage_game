@@ -1,6 +1,12 @@
 extends "res://tests/pair_kit.gd"
 ## A real offline duel, without the School Lab, whose books hold the unique pairs.
-const BOOK := {"spall": ["plus", "square"],
+const BOOK := {"surgical": ["plus", "barb"],
+	"glint": ["barb", "plus"],
+	"wand_pinch": ["plus", "C"],
+	"shutter": ["C", "plus"],
+	"thermal": ["plus", "spiral"],
+	"glitter_wake": ["spiral", "plus"],
+	"spall": ["plus", "square"],
 	"sunstone": ["square", "plus"],
 	"scrapwind": ["spiral", "horseshoe"],
 	"heat_mirage": ["plus", "wave"],

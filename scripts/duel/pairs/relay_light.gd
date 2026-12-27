@@ -56,13 +56,21 @@ func target_part(f: Fighter, from: Vector3, low: bool) -> VoxelPart:
 
 
 func relay(f: Fighter, from: Vector3, low: bool, k := 1.0) -> void:
+	if not _light_target(f):
+		return
 	var p := target_part(f,from,low)
 	if not is_instance_valid(p) or p.severed or p.missing or not sees(from,p.global_position):
 		return
 	var d := from.direction_to(p.global_position)
 	if d.is_zero_approx():
 		d = flat_aim()
-	if not strand(from,p.global_position,f) or warded(f,d,p.global_position,"light"):
+	# This synthetic leg does not go through beam_contact. Clip it at
+	# the Ward, and let a shadow in front of the pane intercept first.
+	var end := p.global_position
+	var covered := DuelWard.covers(f, d)
+	if covered and not from.is_equal_approx(end):
+		end = Geometry3D.get_closest_point_to_segment(SpellPhysics.pane(f, from).at, from, end)
+	if not strand(from, end, null if covered else f) or warded(f, d, end, "light"):
 		return
 	focus({"at":p.global_position,"n":-d,"fighter":f,"part":p,"collider":p},p.global_position,d,k)
 

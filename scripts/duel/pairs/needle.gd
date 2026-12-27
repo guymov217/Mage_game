@@ -47,6 +47,11 @@ func work(dt: float) -> void:
 		shine(tip, tip.direction_to(point), float(cfg.saw_k))
 
 
+func _light_target(f: Fighter) -> bool:
+	return is_instance_valid(f) and f != source and home.can_hit(f) and (f is Creature or not friend(f)) \
+		and not blocked.has(f.get_instance_id()) and not DuelDodge.passing(f)
+
+
 func strand(a: Vector3, b: Vector3, skin: Fighter = null) -> bool:
 	if a.is_equal_approx(b):
 		return true
@@ -79,9 +84,12 @@ func shine(origin: Vector3, dir: Vector3, k := 1.0, reach := -1.0, panes := 0) -
 	var end: Vector3 = route.to
 	var hit: Dictionary = route.hit
 	var f: Fighter = hit.get("fighter")
-	if not strand(origin, end, null if hit.get("ward", false) else f):
+	# The ray can touch the pane without exposing its owner. Previously
+	# blocked bodies cannot be cleansed by a later pulse of the same cast.
+	var target := _light_target(f)
+	if not strand(origin, end, f if target and not hit.get("ward", false) else null):
 		return {}
-	if f != null and (not home.can_hit(f) or warded(f, route.dir, end, "light")):
+	if f != null and (not target or warded(f, route.dir, end, "light")):
 		return {}
 	if not hit.is_empty() and f == null and panes < 6:
 		var glass := hit.get("collider") as CollisionObject3D
