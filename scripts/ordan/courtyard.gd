@@ -25,6 +25,8 @@ var relics: Variant # Only interactive college arenas own a prop controller.
 
 
 func can_read_trace(viewer: Wizard, source: Wizard) -> bool:
+	if is_instance_valid(source) and preload("res://scripts/duel/pairs/flare_reveal.gd").marked(source.f):
+		return true
 	if viewer!=source:
 		if is_inside_tree() and is_instance_valid(source):
 			for cover in get_tree().get_nodes_in_group(&"pair_conceals_trace"):

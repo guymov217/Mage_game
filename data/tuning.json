@@ -6714,5 +6714,272 @@
     },
     "doc": "A bloodless, painless wound. Weaken only its joint. A jolt may slip the original wand once. Life or a switch of grip defeats the risk.",
     "impl": true
+  },
+  "light.glare": {
+    "value": {
+      "half_deg": 53.0,
+      "limit_s": 0.77,
+      "veil_top": 0.36,
+      "veil_calm_top": 0.19,
+      "veil_hold_k": 0.38,
+      "veil_clear_from": 0.28,
+      "veil_rise_s": 0.12
+    },
+    "impl": true,
+    "doc": "A single warm exposure under the drawing layer. Daze is capped once per cast and per body."
+  },
+  "lab.flare": {
+    "value": {
+      "strike_mps": 22,
+      "life_s": 5.9,
+      "bolt_mps": 22,
+      "beam_m": 16,
+      "beam_tick": 0.159,
+      "arm_s": 0.54,
+      "burst_m": 4.16,
+      "burst_deg": 54,
+      "nova_m": 4.19,
+      "gate_m": 0.87,
+      "wall_n": 7,
+      "wall_half": 2.64,
+      "pillar_m": 2.27,
+      "rune_m": 1.43,
+      "coat_m": 2.76,
+      "hit_k": 0.51,
+      "pit_m": 0.046,
+      "push_mps": 1.76,
+      "flash_m": 3.19,
+      "flash_s": 0.57,
+      "dull_s": 0.83,
+      "scan_s": 0.076,
+      "span_s": 2.41,
+      "skin_s": 0.88,
+      "cloth_heat": 0.73
+    },
+    "impl": true,
+    "doc": "Flare. White fire reveals a real body for its natural burn. A separate brief flash affects faces turned towards it."
+  },
+  "combo.glare.arc_mult": {
+    "value": 1.51,
+    "impl": true,
+    "doc": "Rainbow catches faces across a wider angle. Turning away still works."
+  },
+  "combo.glare.mist_s": {
+    "value": 2.64,
+    "impl": true,
+    "doc": "Duration of a passable hanging spray. Wind clears the reveal."
+  },
+  "lab.rainbow": {
+    "value": {
+      "strike_mps": 22,
+      "life_s": 5.9,
+      "bolt_mps": 22,
+      "beam_m": 16,
+      "beam_tick": 0.159,
+      "arm_s": 0.54,
+      "burst_m": 4.16,
+      "burst_deg": 54,
+      "nova_m": 4.19,
+      "gate_m": 0.87,
+      "wall_n": 7,
+      "wall_half": 2.64,
+      "pillar_m": 2.27,
+      "rune_m": 1.43,
+      "coat_m": 2.76,
+      "hit_k": 0.51,
+      "pit_m": 0.046,
+      "push_mps": 1.83,
+      "flash_m": 3.19,
+      "flash_s": 0.57,
+      "dull_s": 0.83,
+      "scan_s": 0.076,
+      "span_s": 2.41,
+      "wet_cloth": 0.065,
+      "mist_h": 1.92,
+      "beam_gap_m": 0.61
+    },
+    "impl": true,
+    "doc": "Rainbow. The mist reveals without creating a pool or a conductive layer."
+  },
+  "combo.mirage_puddle": {
+    "value": true,
+    "impl": true,
+    "doc": "Heat the pool under each light contact."
+  },
+  "combo.mirage_puddle.s": {
+    "value": 2.75,
+    "impl": true,
+    "doc": "A hot pool shimmers until it cools, freezes or dries."
+  },
+  "combo.mirage_puddle.lift_height_m": {
+    "value": 1.86,
+    "impl": true,
+    "doc": "Air above this height passes a ray normally."
+  },
+  "combo.mirage_puddle.bend_deg": {
+    "value": 33,
+    "impl": true,
+    "doc": "Upward angle at the first crossing of hot air."
+  },
+  "lab.heat_mirage": {
+    "value": {
+      "strike_mps": 22,
+      "life_s": 5.9,
+      "beam_m": 16,
+      "arm_s": 0.54,
+      "burst_deg": 5.3,
+      "nova_m": 4.19,
+      "gate_m": 0.87,
+      "wall_n": 7,
+      "wall_half": 2.64,
+      "pillar_m": 2.27,
+      "rune_m": 1.43,
+      "coat_m": 2.76,
+      "hit_k": 0.51,
+      "pit_m": 0.046,
+      "scan_s": 0.076,
+      "beat_s": 0.18,
+      "saw_k": 0.22,
+      "streak_s": 0.13,
+      "shadow_s": 0.78,
+      "step_m": 0.61,
+      "pool_cap": 7,
+      "wet": 0.47,
+      "recoil_mps": 1.76
+    },
+    "impl": true,
+    "doc": "Heat Mirage. Low optical paths bend upward on entering the shimmer. Normal projectiles stay on their physical path."
+  },
+  "combo.air_metal.max_pieces": {
+    "value": 4,
+    "doc": "Maximum number of real loose iron bodies claimed by one Scrapwind.",
+    "impl": true
+  },
+  "combo.min_move_mult": {
+    "value": 0.65,
+    "doc": "Lowest walking share a stack of magnetised scrap can request. An unrelated stronger slow is still owned by its original spell.",
+    "impl": true
+  },
+  "lab.scrapwind": {
+    "value": {
+      "strike_mps": 20.7,
+      "beam_m": 16.3,
+      "arm_s": 0.57,
+      "rune_m": 1.45,
+      "wall_n": 7,
+      "wall_half_m": 2.73,
+      "wall_m": 1.1,
+      "raise_m": 2.83,
+      "coat_m": 2.21,
+      "life_s": 2.81,
+      "scan_s": 0.084,
+      "bolt_m": 9.4,
+      "burst_m": 4.1,
+      "nova_m": 3.81,
+      "bolt_deg": 22,
+      "fan_deg": 65,
+      "wind_s": 0.22,
+      "hit_k": 0.39,
+      "push_mps": 2.56,
+      "opening_m": 0.054,
+      "metal_m": 2.04,
+      "magnet_s": 1.82,
+      "grab_m": 6.17,
+      "piece_mps": 12.5,
+      "catch_m": 0.23,
+      "piece_k": 0.082,
+      "drag_per_kg": 0.103,
+      "weight_kg": 3.5
+    },
+    "doc": "Air rolls real scrap toward a magnetised plate. Missing armour, destroyed plate cells and an empty floor all matter. One weight-based movement penalty can take hold. Lightning or a wind coat sheds the actual pieces.",
+    "impl": true
+  },
+  "combo.lamp_stone.radius_m": {
+    "value": 3.34,
+    "impl": true,
+    "doc": "Reveal radius of one lit Earth then Light stone. A solid surface stops illumination."
+  },
+  "lab.sunstone": {
+    "value": {
+      "strike_mps": 21,
+      "beam_m": 16.5,
+      "wall_n": 7,
+      "wall_half_m": 2.74,
+      "wall_m": 0.98,
+      "life_s": 3.7,
+      "nova_m": 3.87,
+      "burst_m": 3.95,
+      "fan_deg": 64,
+      "rune_m": 1.42,
+      "arm_s": 0.54,
+      "raise_m": 2.72,
+      "coat_m": 2.16,
+      "scan_s": 0.081,
+      "hit_k": 0.42,
+      "opening_m": 0.052,
+      "push_mps": 2.5,
+      "flash_m": 3.23,
+      "blind_s": 0.53,
+      "mass_kg": 2.26,
+      "size_m": 0.207,
+      "deflect_rad": 0.63,
+      "break_j": 10.7,
+      "kick_mps": 3.46,
+      "kick_m": 0.57,
+      "cap": 7,
+      "rise_m": 1.69,
+      "ring_m": 1.04,
+      "glow_s": 5.26
+    },
+    "doc": "A single physical stone carries a visible star. A heel or gust sends the lamp rolling and telekinetic ammunition keeps its light while airborne. Shadow smothers it and a blunt hit can break it. Reveal follows visible occupants, including the caster.",
+    "impl": true
+  },
+  "combo.spall.flake_mass": {
+    "value": 0.82,
+    "doc": "Maximum mass of a plate of real masonry.",
+    "impl": true
+  },
+  "combo.spall.speed": {
+    "value": 14,
+    "doc": "Surface-normal release speed of a full plate.",
+    "impl": true
+  },
+  "lab.spall": {
+    "value": {
+      "strike_mps": 18,
+      "recoil_mps": 1.42,
+      "beam_m": 19,
+      "beat_s": 0.5,
+      "saw_k": 0.26,
+      "burst_deg": 3.1,
+      "spread_deg": 8.5,
+      "shadow_s": 0.91,
+      "streak_s": 0.18,
+      "arm_s": 0.55,
+      "wall_n": 7,
+      "wall_k": 1,
+      "wall_half_m": 0.71,
+      "wall_high_m": 1.94,
+      "rise_m": 1.13,
+      "hunt_s": 0.31,
+      "hunt_m": 5.9,
+      "hunt_mps": 2.8,
+      "reach_m": 1.4,
+      "ring_s": 0.28,
+      "life_s": 7,
+      "pit_m": 0.05,
+      "chip_k": 0.55,
+      "pebble_k": 0.57,
+      "quarry_J": 11.2,
+      "flake_m": 0.12,
+      "grit_m": 0.17,
+      "wash_mps": 6.6,
+      "palm_m": 0.91,
+      "scar_s": 1.87,
+      "ring_n": 12,
+      "seek_m": 2.15
+    },
+    "doc": "Hot chalk faults throw stone along the actual face normal. A bare body gets only a pebble strike. Gusts redirect the loose flake.",
+    "impl": true
   }
 }

@@ -145,10 +145,22 @@ func _bar(a: Vector3, b: Vector3, wide: float, edge: Color, life := -1.0) -> voi
 ## One ray. `k` is its share of the cast. `seed_ice`: it carries the ice, so it grows a crystal where it lands.
 func _shoot(from: Vector3, dir: Vector3, reach: float, k: float, depth: int, seed_ice: bool, edge := WHITE_RAY, show := true) -> Dictionary:
 	var d := dir.normalized()
-	var hit := SpellPhysics.beam_contact(from, from + d * reach, source if depth == 0 else null)
-	if not hit.is_empty() and from.distance_to(hit.at) > reach:
-		hit = {}
-	var end: Vector3 = hit.at if not hit.is_empty() else from + d * reach
+	var route := preload("res://scripts/duel/pairs/light_path.gd").trace(self, from, from + d * reach, depth == 0)
+	var hit: Dictionary = route.hit
+	var end: Vector3 = route.to
+	if route.turn.is_finite():
+		for patch: Dictionary in dark:
+			var first := Geometry3D.get_closest_point_to_segment(patch.at, from, route.turn)
+			if first.distance_to(patch.at) < float(patch.r):
+				_bar(from, first, float(cfg.wide_m) * sqrt(k), edge)
+				note("swallowed", first)
+				return {}
+		if show:
+			_bar(from, route.turn, float(cfg.wide_m) * sqrt(k), edge)
+		reach -= from.distance_to(route.turn)
+		from = route.turn
+		d = route.dir
+		note("mirage", from)
 	for s: Dictionary in dark:
 		var near := Geometry3D.get_closest_point_to_segment(s.at, from, end)
 		if near.distance_to(s.at) < float(s.r):
@@ -351,8 +363,14 @@ func _sweep(dt: float) -> void:
 		for i in 3:
 			var d := out_way.rotated(UP, deg_to_rad(float(cfg.spread_deg)) * (i - 1))
 			var from: Vector3 = end + d * (float(cfg.through_m) if part != null else 0.35)
-			var h := SpellPhysics.beam_contact(from, from + d * by_size("child_m"), null)
-			var to: Vector3 = h.at if not h.is_empty() and from.distance_to(h.at) < by_size("child_m") else from + d * by_size("child_m")
+			var branch := preload("res://scripts/duel/pairs/light_path.gd").trace(self, from, from + d * by_size("child_m"), false)
+			var h: Dictionary = branch.hit
+			var to: Vector3 = branch.to
+			if branch.turn.is_finite():
+				_bar(from, branch.turn, float(cfg.wide_m) * 0.75, Ice.EDGE[i], float(cfg.beam_tick_s) * 1.35)
+				from = branch.turn
+				d = branch.dir
+				note("mirage", from)
 			_bar(from, to, float(cfg.wide_m) * 0.75, Ice.EDGE[i], float(cfg.beam_tick_s) * 1.35)
 			var p2 := h.get("collider") as VoxelPart
 			if p2 != null and p2.fighter != source and home.can_hit(p2.fighter) and not warded(p2.fighter, d, to, "light"):

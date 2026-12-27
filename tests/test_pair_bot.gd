@@ -678,6 +678,80 @@ func test_a_higher_rank_draws_them_more() -> void:
 	t.check(drawn[0] > 0 and drawn[0] * 2 < drawn[1] and drawn[1] < drawn[2], "rarely at the lowest rank, often at the highest: %s" % [drawn])
 
 
+## See where the real planner puts reaction delay versus flight lead.
+## The two orders use the same schools but only one has travel time.
+func _light_aim(m: DuelMatch, sense: Sense, me: Dictionary, foe: Dictionary, ray: Array, shot: Array) -> void:
+	m.casters[1].forms_allowed = ["bolt"]
+	var orders := {}
+	var plain := {"symbols": [ray[0]], "ending": "bolt"}
+	for i in 64:
+		var plan := sense.attack(me, foe, ray, plain)
+		if plan.symbols != ray and plan.symbols != shot:
+			continue
+		var instant: bool = plan.symbols == ray
+		if orders.has(instant):
+			continue
+		orders[instant] = true
+		var school := String(GlyphBank.school_entry(plan.symbols[0]).id)
+		var speed := BotAim.bolt_speed(school, plan, null)
+		t.eq(is_inf(speed), instant, "flight estimate follows the first glyph of " + str(plan.symbols))
+		if instant:
+			t.eq(plan.get("instant_subject", ""), "light", "only a matching light ray skips flight")
+		else:
+			t.check(speed > 0.0 and not plan.has("instant_subject"), "a travelling bolt keeps its lead")
+		if orders.size() == 2:
+			break
+	t.eq(orders.size(), 2, "the planner draws both orders with the same two symbols")
+
+
+func test_light_flashes_pools_and_scrap_follow_the_sighting() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "light is in the wide book"):
+		await Kit.close(self, m)
+		return
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).normalized()
+	runner.erase("facing")
+	var look := atan2(-axis.x, -axis.z)
+	var rush := runner.merged({"pos": me.pos + axis * 3.0, "facing": look}, true)
+	var distant := runner.merged({"pos": me.pos + axis * 9.0}, true)
+	var drafter := distant.merged({"vel": Vector3.ZERO, "drawing": true}, true)
+	var no_play := {"fire+light": "", "water+light": "", "light+water": "",
+		"air+metal": "", "earth+light": "", "light+earth": ""}
+	_shadow_plays(sense, me, rush, "watching inside the ring", {
+		"fire+light": "nova", "water+light": "nova", "light+water": "nova",
+		"air+metal": "nova", "earth+light": "nova", "light+earth": "nova"})
+	_shadow_plays(sense, me, rush.merged({"facing": look + PI}, true), "a turned back at close range", {
+		"fire+light": "", "water+light": "wall", "earth+light": "wall"})
+	_shadow_plays(sense, me, rush.merged({"flames": true}, true), "a burning hem in reach", {"fire+light": "burst"})
+	_shadow_plays(sense, me, runner.merged({"flames": true}, true), "outside the short fan", {
+		"fire+light": "", "water+light": "wall", "light+water": "wall",
+		"air+metal": "wall", "earth+light": "wall", "light+earth": "wall"})
+	_shadow_plays(sense, me, runner.merged({"airborne": true}, true), "no ground crossing", no_play)
+	var picks := _shadow_plays(sense, me, drafter, "a dry distant caster", {
+		"fire+light": "bolt", "water+light": "bolt", "light+water": "bolt",
+		"air+metal": "beam", "earth+light": "bolt", "light+earth": "bolt"})
+	for key: String in ["light+water", "light+earth"]:
+		t.check(picks.get(key, {}).get("instant", false), key + " reaches its aim directly")
+	for key: String in ["fire+light", "water+light", "earth+light"]:
+		t.check(not picks.get(key, {}).get("instant", false), key + " still travels")
+	_shadow_plays(sense, me, drafter, "a short cone cannot replace the jet", {"air+metal": ""}, ["bolt"])
+	_shadow_plays(sense, me, runner.merged({"vel": Vector3.ZERO}, true), "a still target within the gust", {
+		"air+metal": "bolt", "light+earth": "", "earth+light": ""})
+	_shadow_plays(sense, me, distant, "a wall-only book still screens the approach", {"light+earth": "wall"}, ["wall"])
+	for scene: Dictionary in [rush, drafter, runner]:
+		_shadow_plays(sense, me, scene.merged({"ward": true}, true), "wait for the guard", no_play)
+	var near_pen := runner.merged({"drawing": true, "vel": Vector3.ZERO}, true)
+	_shadow_plays(sense, me, near_pen, "a dry pen", {"fire+light": "bolt"})
+	pairs_of(m).water_floor.lay((near_pen.pos as Vector3).slide(UP), 0.86, 2.0)
+	_shadow_plays(sense, me, near_pen, "the real puddle changes the fire choice", {
+		"fire+light": "", "water+light": "bolt", "light+water": "bolt"})
+	_light_aim(m, sense, me, drafter, BOOK.heat_mirage, BOOK.rainbow)
+	await Kit.close(self, m)
+
+
 func test_a_flash_takes_its_sight() -> void:
 	var m := await _thinker()
 	var eyes: BotEyes = m.bot.eyes
