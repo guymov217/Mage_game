@@ -46,7 +46,8 @@ func test_each_pair_has_its_one_reason() -> void:
 		"air+levitation": "rune", "levitation+air": "rune",
 		"water+metal": "rune", "metal+water": "rune",
 		"telekinesis+metal": "rune", "metal+telekinesis": "raise",
-		"earth+psychic": "rune", "psychic+earth": "rune"}
+		"earth+psychic": "rune", "psychic+earth": "rune",
+		"telekinesis+psychic": "rune", "psychic+telekinesis": "rune", "blades+psychic": "rune"}
 	var eye := m.wizard(1).f.torso.global_position
 	var lane_dir := eye.direction_to(m.wizard(0).f.torso.global_position)
 	for key: String in ground_plays:
@@ -56,7 +57,7 @@ func test_each_pair_has_its_one_reason() -> void:
 			runner["pos"] = eye + lane_dir * 5.0
 			t.eq(options.call(runner, key), "rune", "without a visible face, trap the path instead")
 			runner["facing"] = atan2(-lane_dir.x, -lane_dir.z)
-		if key in ["telekinesis+metal", "metal+telekinesis", "earth+psychic", "psychic+earth"]:
+		if key in ["telekinesis+metal", "metal+telekinesis", "earth+psychic", "psychic+earth", "blades+psychic"]:
 			# The default lane lies on the near/far boundary. Test both sides.
 			runner["pos"] = eye + lane_dir * 5.0
 			t.eq(options.call(runner, key), "wall", key + " blocks a close guarded runner")
@@ -151,6 +152,109 @@ func test_each_pair_has_its_one_reason() -> void:
 	if t.check(c != null, "crystals beside him"):
 		await Kit.steps(self, HZ / 2)
 		t.check("ice+light" in names.call({"pos": _gem_at(c)}), "ice round him: Snowblind")
+	await Kit.close(self, m)
+
+
+## A delayed view from a real duel. Replay that view at deliberate distances on
+## either side of the overlapping near/far ranges and vary only observed fields.
+func test_psychic_tactics_follow_the_last_sighting() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	if not t.check(sense != null, "the rival has a wide book"):
+		await Kit.close(self, m)
+		return
+	var eyes: BotEyes = m.bot.eyes
+	eyes.buffer.clear()
+	eyes.reaction_s = 0.2
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var other := m.wizard(0)
+	var axis := (other.f.torso.global_position - (me.pos as Vector3)).slide(UP).normalized()
+	var yaw := atan2(-axis.x, -axis.z)
+	aim_at(m, other.f.torso.global_position, 1)
+	other.face_yaw = yaw
+	t.check(eyes.see(m.court, m.inputs[1], 100.0).is_empty(), "the first sighting is still in flight")
+	other.face_yaw = yaw + PI
+	var seen: Dictionary = eyes.see(m.court, m.inputs[1], 100.25).get("foe", {})
+	var away: Dictionary = eyes.see(m.court, m.inputs[1], 100.5).get("foe", {})
+	if not t.check(seen.has("facing") and away.has("facing"), "both sightings include the visible face"):
+		await Kit.close(self, m)
+		return
+	t.check(sense.now(me, seen).faces_me and not sense.now(me, away).faces_me, "the turn is known only after the reaction delay")
+	var check_plays := func(label: String, foe: Dictionary, expected: Dictionary) -> void:
+		var picks := {}
+		for row: Dictionary in sense.reasons(me, foe):
+			picks[row.pair] = row.form
+		for key: String in expected:
+			t.eq(picks.get(key, ""), expected[key], label + " / " + key)
+
+	var runner := seen.merged({"pos": me.pos + axis * 5.0, "vel": -axis * 4.0, "airborne": false,
+		"down": false, "drawing": false, "ward": false}, true)
+	var close := runner.merged({"pos": me.pos + axis * 3.0}, true)
+	var far := runner.merged({"pos": me.pos + axis * 9.0}, true)
+	var still := far.merged({"vel": Vector3.ZERO}, true)
+	check_plays.call("a watcher running in", runner, {
+		"air+psychic": "bolt", "psychic+air": "bolt", "ice+psychic": "wall", "psychic+ice": "",
+		"telekinesis+psychic": "bolt", "psychic+telekinesis": "bolt", "blades+psychic": "bolt", "psychic+blades": "wall"})
+	check_plays.call("a rush inside the ring", close, {
+		"ice+psychic": "nova", "psychic+ice": "nova", "psychic+telekinesis": "nova", "psychic+blades": "nova"})
+	check_plays.call("a long open lane", far, {
+		"air+psychic": "beam", "psychic+air": "bolt", "ice+psychic": "", "psychic+ice": "bolt"})
+	check_plays.call("planted feet", still, {
+		"psychic+air": "beam", "ice+psychic": "bolt", "psychic+ice": "beam", "telekinesis+psychic": "beam",
+		"psychic+telekinesis": "bolt", "blades+psychic": "bolt", "psychic+blades": "beam"})
+	check_plays.call("a visible stroke", still.merged({"drawing": true}, true), {
+		"psychic+telekinesis": "beam", "blades+psychic": "beam", "psychic+blades": "bolt"})
+	check_plays.call("a jump defeats the rink", still.merged({"airborne": true}, true), {"ice+psychic": ""})
+	check_plays.call("no running feet in flight", runner.merged({"airborne": true}, true), {
+		"air+psychic": "", "psychic+air": "", "ice+psychic": "", "psychic+blades": ""})
+
+	var shield := runner.merged({"ward": true}, true)
+	check_plays.call("near Ward", shield, {
+		"air+psychic": "wall", "psychic+air": "wall", "ice+psychic": "", "psychic+ice": "",
+		"telekinesis+psychic": "rune", "psychic+telekinesis": "rune", "blades+psychic": "wall", "psychic+blades": "wall"})
+	check_plays.call("far Ward", far.merged({"ward": true}, true), {
+		"air+psychic": "", "psychic+air": "", "ice+psychic": "", "psychic+ice": "",
+		"telekinesis+psychic": "rune", "psychic+telekinesis": "rune", "blades+psychic": "rune", "psychic+blades": "wall"})
+	var hold := shield.merged({"vel": Vector3.ZERO}, true)
+	check_plays.call("a stationary Ward", hold, {
+		"air+psychic": "", "psychic+air": "", "ice+psychic": "", "psychic+ice": "",
+		"telekinesis+psychic": "wall", "psychic+telekinesis": "wall", "blades+psychic": "raise", "psychic+blades": "rune"})
+	var none := {"air+psychic": "", "psychic+air": "", "ice+psychic": "", "psychic+ice": "",
+		"telekinesis+psychic": "", "psychic+telekinesis": "", "blades+psychic": "", "psychic+blades": ""}
+	for target: Dictionary in [shield, hold, far.merged({"ward": true}, true)]:
+		check_plays.call("airborne Ward", target.merged({"airborne": true}, true), none)
+
+	var unseen := shield.duplicate()
+	unseen.erase("facing")
+	for target: Dictionary in [unseen, shield.merged({"facing": away.facing}, true)]:
+		check_plays.call("no gaze through the wall", target, {
+			"air+psychic": "", "psychic+air": "", "psychic+blades": "", "blades+psychic": "wall"})
+		check_plays.call("no gaze at a standstill", target.merged({"vel": Vector3.ZERO}, true), {
+			"psychic+telekinesis": "", "telekinesis+psychic": "wall"})
+		check_plays.call("physical ice still catches an averted runner", target.merged({"ward": false}, true), {
+			"air+psychic": "", "psychic+air": "", "ice+psychic": "wall", "psychic+ice": "", "psychic+blades": ""})
+
+	# Both orders share a book. Check the final draw and the allowed endings,
+	# including fallback to a wall when the close Nova is unavailable.
+	var plain := {"symbols": ["triangle"], "ending": "bolt"}
+	var draw := func(foe: Dictionary) -> Dictionary:
+		for _attempt in 48:
+			var choice := sense.attack(me, foe, BOOK.mirror_rink, plain)
+			if choice != plain:
+				return choice
+		return plain
+	var skater := close.merged({"facing": away.facing}, true)
+	m.casters[1].forms_allowed = ["bolt", "wall", "nova"]
+	var rink: Dictionary = draw.call(skater)
+	t.eq(rink.symbols, BOOK.mirror_rink, "an averted charge calls for the physical ice first")
+	t.eq(rink.ending, "nova", "the ring beats the wall at arm's length")
+	var collar: Dictionary = draw.call(far)
+	t.eq(collar.symbols, BOOK.stiff_neck, "a distant watching runner calls for the eye first")
+	t.eq(collar.ending, "bolt", "send the collar down the open lane")
+	m.casters[1].forms_allowed = ["wall"]
+	t.eq(draw.call(skater).ending, "wall", "a smaller book can still stop the rush")
+	t.eq(draw.call(skater.merged({"airborne": true}, true)), plain, "the ground trick cannot catch a jumper")
+	t.eq(draw.call(skater.merged({"ward": true}, true)), plain, "neither ice order fires at a guarded skater")
 	await Kit.close(self, m)
 
 

@@ -1,6 +1,14 @@
 extends "res://tests/pair_kit.gd"
 ## A real offline duel, without the School Lab, whose books hold the unique pairs.
-const BOOK := {"concussion": ["eye", "square"],
+const BOOK := {"sight_edge": ["eye", "barb"],
+	"phantom_pain": ["barb", "eye"],
+	"gaze_lock": ["eye", "C"],
+	"coin_turn": ["C", "eye"],
+	"stiff_neck": ["eye", "triangle"],
+	"mirror_rink": ["triangle", "eye"],
+	"winded": ["eye", "spiral"],
+	"vertigo": ["spiral", "eye"],
+	"concussion": ["eye", "square"],
 	"starfall": ["square", "eye"],
 	"tear_blur": ["eye", "wave"],
 	"looking_glass": ["wave", "eye"],

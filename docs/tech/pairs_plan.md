@@ -47,6 +47,7 @@ Counted from the data on 25 December. The older 24 also need their other forms: 
 | N | 6 | about two minutes per pair to focused checks | Includes geometry and motion debugging. Initial Nova error logged for a separate branch. |
 | M | 6 | about two minutes per pair to the first complete scoped rerun | Excludes parallel preparation, the end of filming and full roster sweeps. |
 | Q | 6 | About eleven minutes per order for the follow-up session alone | Includes P and Q recognition work, three bot samples and testing actual creature replies. Earlier preparation, filming and initial validation are separate. |
+| R | 8 | About eight minutes per order from joining through the last bot run | Includes retests, drawing regression, two camera angles, eight extra duels and packaging. Parallel preparation excluded. |
 
 ### What to check in every batch (each of these was found late once)
 
@@ -359,6 +360,29 @@ The original Imbue check stopped once the coat was armed. A creature has no wiza
 The six Q coats and Blind Spot now have direct hit tests in a moving toad room after a paid draw. Separate tests cover a moving shot retaining its owner and an anonymous falling rock. The four coat cases, 65 Q cases and 36 related regression cases all passed on the follow-up, along with 503 logic checks.
 
 Before this creature follow-up, three bot runs used the same twelve seeds. All 36 duels ended. Median game time was 42.8 seconds excluding Q, 39.9 with Q as the only mixed options and 54.4 with all pairs. The first seat won 9, 11 and 7 respectively. With Q filtered in, both bots together made 44 plans, launched all six orders across 28 casts, and logged seven pair contacts. Hat Wick, Looking Glass and Starfall recorded no contact in that sample. Looking Glass made contact in the full book. The seat skew and sparse contacts warrant further playtesting. These samples cannot establish equal strength.
+
+### R. A watched spell and a physical hit (`game/pairs-wave3r-2026-12-27`)
+
+| First, then second | What to watch | How to answer |
+| --- | --- | --- |
+| Air + Psychic | A travelling gust pushes the body. Watching it reverses the next sidestep while keeping forward movement. | Turn away to avoid confusion. Stand still or use Light to regain your bearings. |
+| Psychic + Air | The lens takes your breath. Walking and drawing stay available while sprinting and jumping recover. | Break eye contact before the hit. Earth braces the shove. |
+| Ice + Psychic | The rink changes the direction of skating as long as a foot is on the ice. | Jump to leave the surface. Light clears the trick, Fire melts the ice. |
+| Psychic + Ice | A frozen collar limits body rotation and leaves the neck exposed to a second aimed hit. | Look away or use Light. Aim and Ward still turn freely. |
+| Telekinesis + Psychic | A floating hand waves an actual coin in front of the viewer. It can follow a small turn. | Turn sharply or knock the coin out of the air with a Bolt. |
+| Psychic + Telekinesis | A second gaze from the same wand can catch the viewer even after turning away. | Walk behind cover to break the line. |
+| Blades + Psychic | A witnessed cut makes the opposite limb feel the wound. A mirrored limp costs no extra blood or tissue. | Avert your gaze or use Light to clear the phantom sensation. |
+| Psychic + Blades | A visible lens warns of an edge running back towards the caster. The first limb crossing it takes the cut. | Break sight or blunt the edge during the warning. |
+
+The rink originally spent its single reversal on a brush with the growing edge. A jump at that instant barely left the ground. Ice still reduces grip on first contact. The reversal now requires continuous contact while the front travels one cell. The original jump and steering test passed unchanged.
+
+The first automated input pass spent mana on a Rune in place of Vertigo Imbue (seed 24). The first interval of the outgoing flick straddled the end of the sign. A straight three-sample leg must now pass the same speed threshold as a whole if that first interval is mixed. The fold still has to fit the hook geometry and improve the score for the same sign. A comparison of 14,308 reads recovered three correct results with no loss of a previously correct label. The run included 84 live stroke replays and packet round trips, six simulated single-sign hands per ending, and two simulated strokes per ending across all 28 by 28 orders for the eight ordinary forms. This measures the change from the previous reader. It does not imply perfect recognition over that grid.
+
+The paid repeat in the game matched 192 of 192 requested identities and endings for this wave. The editor import, 504 logic checks and 87 focused cases passed on the revised build. These included 64 wizard form rows, 48 moving-creature rows plus dedicated Bolt and Imbue checks, real returns from seven reactive coats after a creature strike, 24 noisy first Bolts and 28 uncoloured wall comparisons at twelve metres (highest overlap 0.681). Coin Turn's coat deploys its own coins. The bot tests cover delayed sightings and restricted spellbooks.
+
+With the same twelve seeds per run, all 36 bot fights ended. Excluding R, the median was 54.4 seconds. With only R as mixed options it was 35.3, and with the full registry 41.6. The higher tier won 7, 9 and 9 respectively. In the R-only group the bots launched 19 mixed spells, but none of the first three orders. An additional eight fights reversed the seats and offered those three orders. They all ended, with 8 Vertigo, 6 Winded and 10 Mirror Rink launches. All eight orders were thus cast in bot combat. The contact counters were sparse, especially for the two Air orders. Check the difference between indirect control and recorded hits before drawing balance conclusions.
+
+The two Bolt views and one Wall view per order were checked in 24 takes. The delayed reactions are easiest to see in motion. The 121 complete registrations exclude self-pairs and partial entries. Human review, network parity and the full combined gate remain open.
 
 ### Planned roster
 
