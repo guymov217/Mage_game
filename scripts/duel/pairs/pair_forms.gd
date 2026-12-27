@@ -216,6 +216,14 @@ static func coat_hit(h: HitEvent, at: Vector3) -> Dictionary:
 	return {"slot": h.caster_id, "beast": int(h.get_meta(&"attacking_creature", 0)), "at": at}
 
 
+## A physical grip carries the holder itself instead of a HitEvent.
+static func coat_grab(holder: Node, at: Vector3) -> Dictionary:
+	if not is_instance_valid(holder) or not holder is Fighter:
+		return {"slot": -1, "beast": 0, "at": at}
+	return {"slot": (holder as Fighter).slot,
+		"beast": holder.get_instance_id() if holder is Creature else 0, "at": at}
+
+
 static func coat_from(f: Fighter, reply: Dictionary) -> bool:
 	if not is_instance_valid(f) or not f.alive or f.is_queued_for_deletion():
 		return false

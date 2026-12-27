@@ -227,11 +227,23 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 		# The local academy trial already combined and capped both movement stages.
 		if not ev.has_meta(&"school_trial"):
 			Knockback.on_hit(ev, f, part, push_J, h.point, way)
-	HitChips.before(f, part, h)   # (the clothes' share of the blow first: HitChips)
+	# This edge forms inside the cloth. Keep the normal hit, team scale, bleed,
+	# attribution and skin chips. It must stay below even the fighter's nick
+	# threshold so only the single surface layer in HitChips can open.
+	var lining: bool = ev.get_meta(&"pair", "") == "shadow+blades" and ev.has_meta(&"lining") \
+			and ev.kind == "cut" and not ev.can_sever and h.has("bone_safe") and not f is Creature
+	if lining:
+		var edge := maxf(0.001, Fighter.HIT_SCALE * float(h.hardness) * float(h.sharpness))
+		h.impulse = minf(float(h.impulse), 0.98 / edge)
+		h["lining"] = true
+		h.chip.made0 = Chunk.made
+		h.chip.shape = "slice"
+	else:
+		HitChips.before(f, part, h)   # (the clothes' share of the blow first: HitChips)
 	# A hot edge seals only its own cut. Snapshot at the actual hit, after any older queued blow.
 	var cautery := ev.has_meta(&"char_s") and float(h.impulse) > 0.0
 	var previous := Vector2(part.bleed, part.artery) if cautery else Vector2.ZERO
-	var robed := ClothLayer.whole_at(part, h)   # (his cloth whole where it lands, asked before the blow: ClothLayer.took_whole)
+	var robed: bool = not lining and ClothLayer.whole_at(part, h)   # (his cloth whole where it lands, asked before the blow: ClothLayer.took_whole)
 	if float(h.impulse) > 0.0:
 		# (how the voxels it takes fall: in pieces of at most piece_max, tinted by what did it, flung out: RuneTrap._vox_style)
 		var style: Dictionary = {"piece_max": int(ev.get_meta("piece_max", 0)), "tint": ev.get_meta("tint", Color(0, 0, 0, 0)), "fling_mps": float(ev.get_meta("fling_mps", 0.0))} \
@@ -261,7 +273,8 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 		part.bleed = minf(part.bleed, previous.x)
 		part.artery = minf(part.artery, previous.y)
 		part.set_meta(&"char_until", VoxelPart.clock() + float(ev.get_meta(&"char_s")))
-	ClothLayer.after_chips(f, part, res)   # (and the cloth opens over what the chips took: never a chip under whole cloth)
+	if not lining:
+		ClothLayer.after_chips(f, part, res)   # (and the cloth opens over what the chips took: never a chip under whole cloth)
 	return res
 
 

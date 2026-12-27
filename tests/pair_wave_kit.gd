@@ -63,7 +63,8 @@ func _form(id: String, form: String) -> void:
 		"cold_short", "shackle", "iron_leash", "hammer_throw", "iron_edge", "disc_saw",
 		"panic", "hat_wick", "looking_glass", "tear_blur", "starfall", "concussion",
 		"vertigo", "winded", "mirror_rink", "stiff_neck", "coin_turn", "gaze_lock", "phantom_pain", "sight_edge",
-		"smolder", "lightless", "ink", "soot_wand", "dusk_stone", "murk"] else 2.6
+		"smolder", "lightless", "ink", "soot_wand", "dusk_stone", "murk",
+		"rolling_smoke", "snuffer", "hood_down", "shadow_stake", "blind_hem", "dark_slit"] else 2.6
 	await lane(m, close_gap if form in ["burst", "nova"] else 5.0)
 	var f := m.wizard(1).f
 	var me := m.wizard(0).f
@@ -103,6 +104,8 @@ func _form(id: String, form: String) -> void:
 			await Kit.steps(self, HZ)
 			f.teleport(spot + Vector3(1.0, 0, 0), true)       # (he comes near the heap)
 		if form == "wall":
+			if id in ["blind_hem", "snuffer"]:
+				t.check(c.struck.is_empty() and not told.has("paid_off"), "%s: the warning precedes the hit" % id)
 			await Kit.steps(self, HZ / 2)
 			if id == "cold_short":
 				t.check(not told.has("stab"), "no puncture while the rival is clear of the ice")

@@ -595,3 +595,11 @@ test_pairs_soot_wand
 test_pairs_dusk_stone
 test_pairs_murk
 test_pairs_wave3s
+test_pairs_rolling_smoke
+test_pairs_snuffer
+test_pairs_hood_down
+test_pairs_shadow_stake
+test_pairs_blind_hem
+test_pairs_dark_slit
+test_pairs_wave3t
+test_t_coats

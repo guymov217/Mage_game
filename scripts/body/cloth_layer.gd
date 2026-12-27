@@ -173,7 +173,7 @@ static func state_hash(f: Fighter) -> int:
 # ------------------------------------------------------------------------------------------------ the blow (Fighter.apply_hit)
 
 static func _hook(f: Fighter, part: VoxelPart, hit: Dictionary, res: Dictionary, ctx: Dictionary) -> void:
-	if not on() or ctx.is_empty():
+	if not on() or ctx.is_empty() or hit.has("lining"):
 		return
 	current.on_hit(f, part, hit, res, ctx)
 

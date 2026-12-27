@@ -381,6 +381,92 @@ func test_shadow_banks_and_stones_read_the_lane() -> void:
 	await Kit.close(self, m)
 
 
+func test_shadow_gusts_pins_and_blades_read_the_lane() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "the rival knows the shadow pairs"):
+		await Kit.close(self, m)
+		return
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).normalized()
+	var rush := runner.merged({"pos": me.pos + axis * 2.75}, true)
+	var far := runner.merged({"pos": me.pos + axis * 9.0}, true)
+	var still := far.merged({"vel": Vector3.ZERO}, true)
+	var leap := runner.merged({"airborne": true}, true)
+	var drawing := runner.merged({"drawing": true}, true)
+	var none := {"air+shadow": "", "shadow+air": "", "shadow+telekinesis": "",
+		"telekinesis+shadow": "", "shadow+blades": "", "blades+shadow": ""}
+	_shadow_plays(sense, me, runner, "a crossing lane", {
+		"air+shadow": "wall", "shadow+air": "wall", "shadow+telekinesis": "wall",
+		"telekinesis+shadow": "wall", "shadow+blades": "wall", "blades+shadow": "wall"})
+	_shadow_plays(sense, me, rush, "a close pursuit", {
+		"air+shadow": "burst", "shadow+air": "nova", "shadow+telekinesis": "nova",
+		"telekinesis+shadow": "nova", "shadow+blades": "nova", "blades+shadow": "wall"})
+	_shadow_plays(sense, me, rush.merged({"vel": Vector3.ZERO}, true), "a halt inside the ring", {
+		"blades+shadow": "nova", "shadow+blades": "nova"})
+	_shadow_plays(sense, me, far, "open running lane", {
+		"air+shadow": "", "shadow+air": "", "shadow+telekinesis": "wall",
+		"telekinesis+shadow": "bolt", "shadow+blades": "", "blades+shadow": "bolt"})
+	_shadow_plays(sense, me, still, "a distant stationary sleeve", {
+		"air+shadow": "", "shadow+air": "", "shadow+telekinesis": "",
+		"telekinesis+shadow": "", "shadow+blades": "bolt", "blades+shadow": "bolt"})
+	_shadow_plays(sense, me, leap, "an airborne crossing", none)
+	_shadow_plays(sense, me, drawing, "a moving pen", {
+		"air+shadow": "bolt", "shadow+air": "wall", "shadow+telekinesis": "bolt",
+		"telekinesis+shadow": "wall", "shadow+blades": "wall", "blades+shadow": "wall"})
+	_shadow_plays(sense, me, leap.merged({"drawing": true}, true), "a pen in flight", {
+		"air+shadow": "bolt", "shadow+air": "", "shadow+telekinesis": "bolt", "telekinesis+shadow": ""})
+	_shadow_plays(sense, me, rush, "a short lane with bolts only", {
+		"telekinesis+shadow": "bolt", "shadow+telekinesis": ""}, ["bolt"])
+	_shadow_plays(sense, me, rush, "the same lane with walls only", {
+		"air+shadow": "wall", "shadow+air": "wall", "shadow+telekinesis": "wall",
+		"telekinesis+shadow": "wall", "shadow+blades": "wall", "blades+shadow": "wall"}, ["wall"])
+	for target: Dictionary in [runner, rush, far, still, drawing, leap]:
+		_shadow_plays(sense, me, target.merged({"ward": true}, true), "a raised Ward", none)
+
+	# Both orders use the same two symbols. A running target with a free
+	# hand invites the pin. A stationary drawing target invites the hood.
+	m.casters[1].forms_allowed = ["bolt"]
+	var plain := {"symbols": ["C"], "ending": "bolt"}
+	var choose := func(foe: Dictionary) -> Array:
+		for _attempt in 48:
+			var choice := sense.attack(me, foe, BOOK.shadow_stake, plain)
+			if choice != plain:
+				return choice.symbols
+		return plain.symbols
+	t.eq(choose.call(runner), BOOK.shadow_stake, "pin the runner's shadow")
+	t.eq(choose.call(still.merged({"drawing": true}, true)), BOOK.hood_down, "take the busy wizard's hood")
+	t.eq(choose.call(drawing.merged({"ward": true}, true)), plain.symbols, "no pin or hood through a Ward")
+	m.casters[1].forms_allowed = []
+
+	# A real visible fire reaches the reader one reaction late. The gust
+	# extinguishes a foe even at the wall, so the wall must respect it too.
+	var f := m.wizard(0).f
+	var eyes := BotEyes.new(0.2)
+	aim_at(m, f.torso.global_position, 1)
+	t.check(eyes.see(m.court, m.inputs[1], 20.0).is_empty(), "the initial glance is buffered")
+	var clean := eyes.see(m.court, m.inputs[1], 20.24)
+	var spot := Fire.add_spot(f.torso, "fire", 4.0, f.torso.global_position + Vector3.RIGHT * 0.14)
+	if t.check(not spot.is_empty() and not clean.foe.is_empty(), "a visible enemy and a real flame"):
+		t.check(eyes.see(m.court, m.inputs[1], 20.28).is_empty(), "the fire has not reached the reader yet")
+		var lit := eyes.see(m.court, m.inputs[1], 20.5)
+		t.check(not clean.foe.has("flames") and lit.foe.get("flames", false), "only the new sighting shows the fire")
+		var old: Dictionary = clean.foe.merged(runner, true)
+		var fresh: Dictionary = lit.foe.merged(runner, true)
+		_shadow_plays(sense, me, old, "no knowledge of a new fire", {"shadow+air": "wall"})
+		_shadow_plays(sense, me, fresh, "no cold wall on visible fire", {"shadow+air": "", "air+shadow": "wall"})
+		_shadow_plays(sense, me, fresh.merged({"pos": rush.pos}, true), "no cold ring on visible fire", {"shadow+air": ""})
+	var backed := runner.merged({"vel": Vector3.ZERO}, true)
+	_shadow_plays(sense, me, backed, "room to escape", {"shadow+air": ""})
+	await _shadow_corner(m, me, runner)
+	_shadow_plays(sense, me, backed, "stone behind the rival", {"shadow+air": "bolt"})
+	_shadow_plays(sense, me, backed.merged({"flames": true}, true), "no cold dart on visible fire", {"shadow+air": ""})
+	_shadow_plays(sense, me, backed.merged({"ward": true}, true), "guarded corner", none)
+	_shadow_plays(sense, me, leap, "a leap clears the exit", none)
+	await Kit.close(self, m)
+
+
 func _gem_at(c: Node) -> Vector3:
 	for g: Dictionary in c.gems:
 		return (g.at as Vector3) + UP * 0.8
