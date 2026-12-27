@@ -467,6 +467,81 @@ func test_shadow_gusts_pins_and_blades_read_the_lane() -> void:
 	await Kit.close(self, m)
 
 
+func test_summoners_read_the_lane_and_respect_a_visible_fire() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "the rival knows the summoning orders"):
+		await Kit.close(self, m)
+		return
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).normalized()
+	var rush := runner.merged({"pos": me.pos + axis * 2.75}, true)
+	var planted := rush.merged({"vel": Vector3.ZERO}, true)
+	var far := runner.merged({"pos": me.pos + axis * 9.0}, true)
+	var still := far.merged({"vel": Vector3.ZERO}, true)
+	var writing := runner.merged({"drawing": true}, true)
+	var leap := runner.merged({"airborne": true}, true)
+	var none := {"fire+necromancy": "", "necromancy+fire": "", "water+necromancy": "",
+		"necromancy+water": "", "air+necromancy": "", "necromancy+air": ""}
+	_shadow_plays(sense, me, runner, "a crossing", {
+		"fire+necromancy": "wall", "necromancy+fire": "wall", "water+necromancy": "wall",
+		"necromancy+water": "rune", "air+necromancy": "bolt", "necromancy+air": "wall"})
+	_shadow_plays(sense, me, rush, "a close charge", {
+		"fire+necromancy": "wall", "necromancy+fire": "nova", "water+necromancy": "nova",
+		"necromancy+water": "rune", "air+necromancy": "nova", "necromancy+air": "burst"})
+	_shadow_plays(sense, me, planted, "a halt within reach", {
+		"fire+necromancy": "nova", "necromancy+fire": "nova", "water+necromancy": "nova",
+		"necromancy+water": "nova", "air+necromancy": "nova", "necromancy+air": "burst"})
+	_shadow_plays(sense, me, far, "a long sprint", {
+		"fire+necromancy": "", "necromancy+fire": "bolt", "water+necromancy": "",
+		"necromancy+water": "rune", "air+necromancy": "bolt", "necromancy+air": "bolt"})
+	_shadow_plays(sense, me, still, "a distant pause", {
+		"fire+necromancy": "", "necromancy+fire": "", "water+necromancy": "bolt",
+		"necromancy+water": "bolt", "air+necromancy": "", "necromancy+air": "bolt"})
+	_shadow_plays(sense, me, writing, "a visible moving pen", {
+		"fire+necromancy": "bolt", "necromancy+fire": "wall", "air+necromancy": "wall", "necromancy+air": "wall"})
+	_shadow_plays(sense, me, leap, "a leap over the crossing", none)
+	_shadow_plays(sense, me, leap.merged({"drawing": true}, true), "a pen in flight", {
+		"fire+necromancy": "bolt", "necromancy+fire": "", "air+necromancy": "", "necromancy+air": ""})
+	_shadow_plays(sense, me, rush.merged({"airborne": true}, true), "a jump escapes the ankle traps", {
+		"necromancy+fire": "", "water+necromancy": "", "necromancy+water": "", "necromancy+air": ""})
+	_shadow_plays(sense, me, rush, "a restricted bolt book", {
+		"fire+necromancy": "", "necromancy+fire": "bolt", "air+necromancy": "bolt"}, ["bolt"])
+	_shadow_plays(sense, me, rush, "a restricted wall book", {
+		"fire+necromancy": "wall", "necromancy+fire": "wall", "water+necromancy": "wall",
+		"necromancy+water": "", "air+necromancy": "", "necromancy+air": "wall"}, ["wall"])
+	for target: Dictionary in [runner, far, still, writing, leap]:
+		_shadow_plays(sense, me, target.merged({"ward": true}, true), "a raised Ward", none)
+	# Undertide opens a pool and raises its water body even if the initial
+	# splash is caught. Keelbone needs its contact to begin the dunk.
+	var sheltered := rush.merged({"ward": true}, true)
+	_shadow_plays(sense, me, sheltered, "a guarded rush", none.merged({"water+necromancy": "nova"}, true))
+	_shadow_plays(sense, me, sheltered.merged({"airborne": true}, true), "an airborne Ward", none)
+	_shadow_plays(sense, me, sheltered.merged({"flames": true}, true), "a burning guarded pursuer", none)
+	for target: Dictionary in [runner, rush, planted, still]:
+		_shadow_plays(sense, me, target.merged({"flames": true}, true), "avoid dousing the rival", {
+			"water+necromancy": "", "necromancy+water": ""})
+
+	# Both orders share a book. Check the actual plan after the form filter.
+	var plain := {"symbols": ["wave"], "ending": "bolt"}
+	var plan := func(foe: Dictionary) -> Dictionary:
+		for _attempt in 48:
+			var pick := sense.attack(me, foe, BOOK.undertide, plain)
+			if pick != plain:
+				return pick
+		return plain
+	m.casters[1].forms_allowed = ["rune", "nova"]
+	var grave: Dictionary = plan.call(runner)
+	t.eq(grave.symbols, BOOK.keelbone, "a running lane selects the flooded grave")
+	t.eq(grave.ending, "rune", "the grave is laid at the crossing")
+	var pool: Dictionary = plan.call(sheltered)
+	t.eq(pool.symbols, BOOK.undertide, "a nearby Ward leaves the water body")
+	t.eq(pool.ending, "nova", "the summon starts at the caster's feet")
+	t.eq(plan.call(sheltered.merged({"airborne": true}, true)), plain, "a jumping Ward leaves no water order")
+	await Kit.close(self, m)
+
+
 func _gem_at(c: Node) -> Vector3:
 	for g: Dictionary in c.gems:
 		return (g.at as Vector3) + UP * 0.8

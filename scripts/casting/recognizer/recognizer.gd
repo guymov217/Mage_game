@@ -930,10 +930,13 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 				# A large outer ring can dwarf the last turn of the inner
 				# glyph. If the leading cut was weak, compare other valid
 				# joins against the length of the glyph, without the ring.
+				# A returning outline can turn in the same direction as
+				# the ring. Keep that cut only with an independent closure.
 				if hy["ending"] == "nova" and hyps[0]["ending"] == "nova" \
 						and float(lead_sr.get("score", 0.0)) < _nova_deep_floor \
 						and absf(cum[c2] - cum[int(hy["cut"])]) >= 0.03 * cum[c2] \
-						and _rings(pts, int(hy["cut"])) and not _curls_on(pts, int(hy["cut"])):
+						and _rings(pts, int(hy["cut"])) and (not _curls_on(pts, int(hy["cut"])) \
+							or _closed_ring_join(pts, cum, total, int(hy["cut"])) >= 0):
 					continue
 				dup = true
 				break
@@ -1449,7 +1452,7 @@ func _closed_hook(hyps: Array, pts: PackedVector2Array, back: int, caster: Vecto
 	if pts[cut].distance_to(pts[0]) >= CLOSED_END_FRAC * _bbox(outline).size.length():
 		return
 	var glyph := pts.slice(0, cut + 1)
-	var cl := _classify_tail(pts.slice(cut), glyph, _bbox(glyph), caster, {"stop": false})
+	var cl := _classify_tail(pts.slice(cut), glyph, _bbox(glyph), caster, {"stop": false, "after_closure": true})
 	if cl.get("ending", "") != "imbue":
 		return
 	var apex := cut + int(cl.apex)
@@ -1959,7 +1962,15 @@ func _classify_tail(tail: PackedVector2Array, glyph: PackedVector2Array, gbox: R
 						and rad_to_deg(absf(out_run.angle_to(b_vec))) >= _imbue_turn
 			# and a hook is a mark after the glyph, never as big as the glyph: a second glyph after a comma (a horseshoe, a
 			# C) or a Z's diagonal and last bar are not hooks
-			var small := _bbox(tail).size.length() <= _imbue_size * gdiag
+			var limit := _imbue_size * gdiag
+			var small := _bbox(tail).size.length() <= limit
+			# The diagonal of the box can exceed both actual legs of a
+			# slanted hook. Only after closing the same sign at two cuts,
+			# allow a corner's width of overhang with two straight legs.
+			# _closed_hook still requires agreement and a weaker Rune.
+			if not small and cue.get("after_closure", false) and apex >= 2 and apex + 3 < tail.size() \
+					and maxf(a_vec.length(), b_vec.length()) <= limit and _bbox(tail).size.length() <= (1.0 + _bow) * limit:
+				small = _bow_of(tail.slice(0, apex + 1)) <= _bow and _bow_of(tail.slice(apex)) <= _bow
 			if small and (legs_straight or rounded) and turn >= _imbue_turn and b_vec.length() >= _tail_min * gdiag * 0.8 and a_vec.length() >= min_out:
 				var to_caster := caster - tail[apex]
 				var aim := rad_to_deg(absf(b_vec.angle_to(to_caster)))

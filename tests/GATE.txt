@@ -603,3 +603,11 @@ test_pairs_blind_hem
 test_pairs_dark_slit
 test_pairs_wave3t
 test_t_coats
+test_pairs_pyre
+test_pairs_emberhold
+test_pairs_undertide
+test_pairs_keelbone
+test_pairs_backstop
+test_pairs_bellows
+test_pairs_wave3u
+test_u_coats
