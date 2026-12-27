@@ -542,6 +542,96 @@ func test_summoners_read_the_lane_and_respect_a_visible_fire() -> void:
 	await Kit.close(self, m)
 
 
+func test_cold_bones_and_blades_follow_the_sighting() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "the rival knows the cold bones"):
+		await Kit.close(self, m)
+		return
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).normalized()
+	var rush := runner.merged({"pos": me.pos + axis * 2.75}, true)
+	var planted := rush.merged({"vel": Vector3.ZERO}, true)
+	var far := runner.merged({"pos": me.pos + axis * 9.0}, true)
+	var still := far.merged({"vel": Vector3.ZERO}, true)
+	var writing := runner.merged({"drawing": true}, true)
+	var leap := runner.merged({"airborne": true}, true)
+	var none := {"ice+necromancy": "", "necromancy+ice": "", "telekinesis+necromancy": "",
+		"necromancy+telekinesis": "", "necromancy+blades": "", "blades+necromancy": ""}
+	_shadow_plays(sense, me, runner, "an open crossing", {
+		"ice+necromancy": "wall", "necromancy+ice": "wall", "telekinesis+necromancy": "wall",
+		"necromancy+telekinesis": "rune", "necromancy+blades": "wall", "blades+necromancy": "wall"})
+	_shadow_plays(sense, me, rush, "a close charge", {
+		"ice+necromancy": "wall", "necromancy+ice": "nova", "telekinesis+necromancy": "nova",
+		"necromancy+telekinesis": "rune", "necromancy+blades": "nova", "blades+necromancy": "wall"})
+	_shadow_plays(sense, me, planted, "a planted rival inside the ring", {
+		"ice+necromancy": "nova", "necromancy+ice": "nova", "telekinesis+necromancy": "nova",
+		"necromancy+telekinesis": "nova", "necromancy+blades": "nova", "blades+necromancy": "nova"})
+	_shadow_plays(sense, me, far, "a distant runner", {
+		"ice+necromancy": "", "necromancy+ice": "bolt", "telekinesis+necromancy": "",
+		"necromancy+telekinesis": "rune", "necromancy+blades": "bolt", "blades+necromancy": "bolt"})
+	var long_shot := _shadow_plays(sense, me, still, "a still distant rival", {
+		"ice+necromancy": "", "necromancy+ice": "", "telekinesis+necromancy": "bolt",
+		"necromancy+telekinesis": "", "necromancy+blades": "bolt", "blades+necromancy": "bolt"})
+	t.check(not long_shot.get("blades+necromancy", {}).get("arm", false), "no arm preference without a visible pen")
+	var pen := _shadow_plays(sense, me, writing, "a moving pen", {
+		"ice+necromancy": "bolt", "necromancy+ice": "wall", "telekinesis+necromancy": "wall",
+		"necromancy+telekinesis": "rune", "necromancy+blades": "wall", "blades+necromancy": "bolt"})
+	t.check(pen.get("blades+necromancy", {}).get("arm", false), "numb the drawing arm while it is exposed")
+	_shadow_plays(sense, me, leap, "a leap clears the lane", none)
+	_shadow_plays(sense, me, rush.merged({"airborne": true}, true), "no grounded pin on a rising foe", {
+		"telekinesis+necromancy": "", "necromancy+ice": ""})
+	_shadow_plays(sense, me, rush, "a restricted bolt book", {
+		"ice+necromancy": "", "necromancy+ice": "bolt", "telekinesis+necromancy": ""}, ["bolt"])
+	_shadow_plays(sense, me, rush, "a restricted wall book", {
+		"ice+necromancy": "wall", "necromancy+ice": "wall", "telekinesis+necromancy": "wall",
+		"necromancy+telekinesis": "", "necromancy+blades": "wall", "blades+necromancy": "wall"}, ["wall"])
+	for target: Dictionary in [runner, rush, planted, far, still, writing, leap]:
+		_shadow_plays(sense, me, target.merged({"ward": true}, true), "no direct hit into a Ward", none)
+
+	# A wound in the old view is an opportunity, never proof of a sever.
+	# Restore the live torso before the sighting reaches the bot.
+	var torso := m.wizard(0).f.torso
+	var old_flow := torso.bleed
+	var eyes := BotEyes.new(0.2)
+	torso.bleed = 1.2
+	t.check(eyes.see(m.court, m.inputs[1], 30.0).is_empty(), "the wound has not reached the reader yet")
+	torso.bleed = old_flow
+	var seen: Dictionary = eyes.see(m.court, m.inputs[1], 30.25).get("foe", {})
+	var clean: Dictionary = eyes.see(m.court, m.inputs[1], 30.5).get("foe", {})
+	if t.check(seen.get("open_cut", false) and not clean.is_empty() and not clean.get("open_cut", false), "only the earlier view contains a drip"):
+		var pause := {"pos": runner.pos, "vel": Vector3.ZERO, "airborne": false, "ward": false, "drawing": false}
+		var marked := seen.merged(pause, true)
+		_shadow_plays(sense, me, marked, "a visible wound at rest", {"necromancy+blades": "raise", "blades+necromancy": ""})
+		_shadow_plays(sense, me, clean.merged(pause, true), "the drip is gone", {"necromancy+blades": ""})
+		_shadow_plays(sense, me, marked.merged({"airborne": true}, true), "no ground blade in the air", {"necromancy+blades": ""})
+		_shadow_plays(sense, me, marked.merged({"ward": true}, true), "guarded wound", none)
+		m.casters[1].forms_allowed = ["raise", "bolt"]
+		var plain := {"symbols": ["barb"], "ending": "bolt"}
+		var plan := func(foe: Dictionary) -> Dictionary:
+			for _attempt in 48:
+				var pick := sense.attack(me, foe, BOOK.bone_carrier, plain)
+				if pick != plain:
+					return pick
+			return plain
+		var hunter: Dictionary = plan.call(marked)
+		t.eq(hunter.symbols, BOOK.bone_carrier, "the hunter starts with bone")
+		t.eq(hunter.ending, "raise", "give the hunter room to rise")
+		var hook: Dictionary = plan.call(writing)
+		t.eq(hook.symbols, BOOK.dead_cut, "the grey hook starts with the blade")
+		t.check(hook.ending == "bolt" and hook.get("arm", false), "the observed arm survives the final plan")
+		m.casters[1].forms_allowed = []
+	var backed := runner.merged({"vel": Vector3.ZERO}, true)
+	_shadow_plays(sense, me, backed, "no cover for the throw", {"necromancy+telekinesis": ""})
+	await _shadow_corner(m, me, runner)
+	_shadow_plays(sense, me, backed, "a wall to wrestle against", {
+		"necromancy+telekinesis": "bolt", "telekinesis+necromancy": ""})
+	_shadow_plays(sense, me, backed.merged({"ward": true}, true), "a guarded corner", none)
+	_shadow_plays(sense, me, leap, "no wrestling a jumping target into the wall", none)
+	await Kit.close(self, m)
+
+
 func _gem_at(c: Node) -> Vector3:
 	for g: Dictionary in c.gems:
 		return (g.at as Vector3) + UP * 0.8

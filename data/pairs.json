@@ -4902,5 +4902,273 @@
         "why": "Save the single breath for a runner."
       }
     ]
+  },
+  "ice+necromancy": {
+    "script": "res://scripts/duel/pairs/frozen_dead.gd",
+    "tuning": "lab.frozen_dead",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "Catch the rival mid-stroke with a shard of ice."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Stand a frozen guard in the path."
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Deny nearby remains to the next raise."
+      }
+    ]
+  },
+  "necromancy+ice": {
+    "script": "res://scripts/duel/pairs/caltrops.gd",
+    "tuning": "lab.caltrops",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Punish a grounded pursuit."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Break the rib line into a lane of needles."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "runs",
+          "no_ward"
+        ],
+        "why": "Scatter the needles where the runner will land."
+      }
+    ]
+  },
+  "telekinesis+necromancy": {
+    "script": "res://scripts/duel/pairs/slingbone.gd",
+    "tuning": "lab.slingbone",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "no_ward"
+        ],
+        "why": "Send the skeleton down the open lane."
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Catch the nearest ankles."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Catch a runner between the hanging hands."
+      }
+    ]
+  },
+  "necromancy+telekinesis": {
+    "script": "res://scripts/duel/pairs/wall_wrestler.gd",
+    "tuning": "lab.wall_wrestler",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "cornered",
+          "no_ward"
+        ],
+        "why": "Throw the hooked rival and the skeleton into cover."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Snag a runner beside a pillar."
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Turn a rush into a short shove."
+      }
+    ]
+  },
+  "necromancy+blades": {
+    "script": "res://scripts/duel/pairs/bone_carrier.gd",
+    "tuning": "lab.bone_carrier",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "raise",
+        "when": [
+          "open_cut",
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Raise a hunter or a ground tooth under a wounded rival who has stopped."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "An aimed spear glances toward an old wound."
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Low bone knives at the pursuing legs."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "runs",
+          "no_ward",
+          "on_floor"
+        ],
+        "why": "Leave a rack of ribs across the chase."
+      }
+    ]
+  },
+  "blades+necromancy": {
+    "script": "res://scripts/duel/pairs/dead_cut.gd",
+    "tuning": "lab.dead_cut",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "he_draws",
+          "no_ward"
+        ],
+        "arm": true,
+        "why": "Numb the drawing arm before the next stroke."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Send the grey edge down a clear lane."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Catch the reaching limb of a runner."
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Clipping a shin buys room to turn."
+      }
+    ]
   }
 }

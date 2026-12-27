@@ -611,3 +611,11 @@ test_pairs_backstop
 test_pairs_bellows
 test_pairs_wave3u
 test_u_coats
+test_pairs_frozen_dead
+test_pairs_caltrops
+test_pairs_slingbone
+test_pairs_wall_wrestler
+test_pairs_bone_carrier
+test_pairs_dead_cut
+test_pairs_wave3v
+test_pairs_v_returns
