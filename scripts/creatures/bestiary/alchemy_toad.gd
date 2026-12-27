@@ -347,11 +347,13 @@ func _hop(dt: float, tpos: Vector3) -> void:
 		want = tpos+offset*(2.7 if c.memory.jar.is_empty() else 4.9)
 	var to := want - c.pos()
 	to.y = 0.0
+	if c.has_meta(&"psychic_step"):
+		to = c.get_meta(&"psychic_step").drive(to)
 	if hop_t >= cyc:
 		hop_t = 0.0
 		var up := Kit.f(c, "locomotion.hop.launch_up_mps", 2.25)
 		var fwd := Kit.f(c, "locomotion.hop.launch_fwd_mps", 2.4) * clampf(to.length() / 1.1, 0.0, 1.0)
-		if to.length() > 0.2 and _grounded():
+		if to.length() > 0.2 and _grounded() and not c.has_meta(&"winded_gasp"):
 			c.kick((to.normalized() * fwd + Vector3.UP * up) * c.total_mass())
 			Kit.cue(c, "hop")
 	elif hop_t >= cyc - 0.35 and c.anim != null and c.anim.playing != "belly_slam@ant1":

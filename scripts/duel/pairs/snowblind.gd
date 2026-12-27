@@ -170,6 +170,10 @@ func _eyes(f: Fighter) -> Vector3:
 
 
 func _blind(f: Fighter, secs: float, count: int) -> void:
+	for hood in home._alive():
+		if hood.has_method(&"shelter_flash") and hood.shelter_flash(f):
+			note("hood_guard", f)
+			return
 	if masks.any(func(m): return m.f == f) or not RuneTrap.claim_control(f, secs):
 		note("immune")
 		return

@@ -46,6 +46,18 @@ Counted from the data on 25 December. The older 24 also need their other forms: 
 | O | 7 | about two minutes per pair to focused checks | Two blade spins and five iron reactions. Five input misses need follow-up. |
 | N | 6 | about two minutes per pair to focused checks | Includes geometry and motion debugging. Initial Nova error logged for a separate branch. |
 | M | 6 | about two minutes per pair to the first complete scoped rerun | Excludes parallel preparation, the end of filming and full roster sweeps. |
+| Q | 6 | About eleven minutes per order for the follow-up session alone | Includes P and Q recognition work, three bot samples and testing actual creature replies. Earlier preparation, filming and initial validation are separate. |
+| R | 8 | About eight minutes per order from joining through the last bot run | Includes retests, drawing regression, two camera angles, eight extra duels and packaging. Parallel preparation excluded. |
+| S | 6 | Roughly eight minutes per order | Includes the first smoke recording, visual revision, extra Smolder duels and repeat input on eight older orders. |
+| T | 6 | About twenty minutes per order in the follow-up session | Includes input reconstruction, two rounds of filming and three repeated duel samples after correcting the light path. |
+| U | 6 | About 13 minutes per order | Summoned bodies, paid-contact probes, close ring and hook corrections |
+| V | 6 | About 11 minutes per order | Physical throws, retrieval and 64 bot matches |
+| W | 6 | About 10 minutes per order | Optical paths, iron, moving quartz and four wrong releases |
+| X | 6 | About 16 minutes per order | Light, two counters, hook replays and creature contacts |
+| Y | 6 | About 17 elapsed minutes per order | Includes a separate skeleton and shard pass, duel batches and the live dash comparison |
+| Z | 6 | About 12 minutes per order | Includes a second branch for boss guidance, live hook replay, movement comparisons and twelve extra duels |
+| AA | 6 | About 8 minutes per order | Includes mistaken Rune replay, two-player wound tests and bot batches |
+| AB | 6 | About 10 minutes per order | Includes the replay corrections, 20 extra duels and fresh wound comparisons |
 
 ### What to check in every batch (each of these was found late once)
 
@@ -335,6 +347,284 @@ The final scoped suites passed 53 checks including the bot tests. The harness lo
 107 full orders out of 756 are registered, with 649 incomplete including Fire + Nature. Its five forms are Bolt, Wall, Nova, Rune and Raise. The 28 same-school doubles do not count toward this total. PFrostB26, PHand26 and PTeeth26 passed 64 distinct tests. There were 48 wizard form cases, 36 moving-creature form cases plus separate Bolt and Imbue coverage, 18 first Bolts in the wide book and 15 distinct pairs of uncoloured wall masks at 12 m. Maximum overlap 0.688 for Iron Edge and Cold Short. The film probe accepts PAIR_SCENE=iron to give its target an actual breastplate and arm guards for Ice + Metal and Metal + Blades.
 
 The separate 144-attempt input probe launched 141 requested casts. Telekinesis + Metal Nova at seed 36 became Telekinesis + Levitation Burst. Both orders of Telekinesis and Metal Imbue at seed 24 became Rune. All three spent mana. No retries or forced recognition. The full combined gate and human balance review are still outstanding.
+
+### Q. Mind and matter (`game/pairs-wave3q-2026-12-26`)
+
+Six orders use the eight ordinary forms. Fire into Psychic interrupts a stride while the enemy can see the flame. Psychic into Fire lights the hat and a dodge can throw it. Water into Psychic leaves a reflecting pool. Psychic into Water tracks the brow and blurs the victim's view. Earth into Psychic uses falling stones. Psychic into Earth leaves a late, swinging weight and echoing footsteps.
+
+- All six have dedicated rival and creature checks. The first run found a held Orbit swallowing the second glyph of Fire then Psychic Wall. Keep the comma when a closed second shape continues sideways across its width and leaves the candidate ring open. A real charged ring still selects Orbit. The input control compares local reads and network packets.
+- Godot ran 65 distinct focused cases including the corrected suites. The trial recorded all 48 casts against a wizard, 36 area and channel forms on a creature, 18 first Bolt attempts with noise and 15 distinct wall silhouettes at twelve metres. Highest overlap was 0.671 to three decimal places. The school and form matched on 18 recorded Bolt and Wall takes.
+- The editor import and 499 logic tests passed. The separate noisy first-draw run launched 141 of 144 requested casts. The three paid errors all involved Earth then Psychic. Wall with seed 36 became Earth then Water Orbit. Imbue with seeds 12 and 24 became Rune. The errors recurred in the twelve-draw follow-up. Preserve those controls for the next reader pass.
+- Q accounts for 113 complete registrations including the prior batches. The partial Fire then Nature and repeated schools are outside the count. These are development checks. Full-school balance, human reading and campaign-wide regression remain separate.
+
+#### P and Q drawing follow-up
+
+- The second sign can already be closed before a Wall crosses its start again. Check where the exit leaves the outline. For Imbue, compare the same sign on both sides of the acceleration into the hook and keep the Rune as a competing read. A fast departure onto the Nova ring can move the detected corner by one sample. Revisit the bend only if the stroke actually curls around the open sign. These decisions use the path, speed and existing recognition thresholds.
+- Regression replays covered the raw and packed strokes, including all six original failures. In a comparison of 11,148 readings the change recovered 15 requested results and lost no previously correct school and ending. This includes two simulated hands on six endings across the 28 by 28 ordered grid. It does not test every possible gesture.
+- Repeating the paid first draws in the game gave 288 of 288 intended releases across P and Q together, up from 282. Each of the twelve orders used eight endings and the same three pens (noise 0.16, 0.28 and 0.40 with tilt 0, -4 and +7 degrees). The editor import and all 503 logic cases passed. These figures describe generated input. Human testing is still needed.
+
+#### Returning a blow in a creature room
+
+The original Imbue check stopped once the coat was armed. A creature has no wizard seat. Some coats spent themselves on the incoming hit and found nobody, while others could answer the first creature in reach. Attacks with a known creature now keep the local instance ID through the hit queue. A return checks that same living attacker at resolution. It still needs the appropriate reach, line of sight and gaze. An unowned hazard can spend the coat without picking a bystander. This does not change the network hit contract. Some scripted boss hazards still carry no owner.
+
+The six Q coats and Blind Spot now have direct hit tests in a moving toad room after a paid draw. Separate tests cover a moving shot retaining its owner and an anonymous falling rock. The four coat cases, 65 Q cases and 36 related regression cases all passed on the follow-up, along with 503 logic checks.
+
+Before this creature follow-up, three bot runs used the same twelve seeds. All 36 duels ended. Median game time was 42.8 seconds excluding Q, 39.9 with Q as the only mixed options and 54.4 with all pairs. The first seat won 9, 11 and 7 respectively. With Q filtered in, both bots together made 44 plans, launched all six orders across 28 casts, and logged seven pair contacts. Hat Wick, Looking Glass and Starfall recorded no contact in that sample. Looking Glass made contact in the full book. The seat skew and sparse contacts warrant further playtesting. These samples cannot establish equal strength.
+
+### R. A watched spell and a physical hit (`game/pairs-wave3r-2026-12-27`)
+
+| First, then second | What to watch | How to answer |
+| --- | --- | --- |
+| Air + Psychic | A travelling gust pushes the body. Watching it reverses the next sidestep while keeping forward movement. | Turn away to avoid confusion. Stand still or use Light to regain your bearings. |
+| Psychic + Air | The lens takes your breath. Walking and drawing stay available while sprinting and jumping recover. | Break eye contact before the hit. Earth braces the shove. |
+| Ice + Psychic | The rink changes the direction of skating as long as a foot is on the ice. | Jump to leave the surface. Light clears the trick, Fire melts the ice. |
+| Psychic + Ice | A frozen collar limits body rotation and leaves the neck exposed to a second aimed hit. | Look away or use Light. Aim and Ward still turn freely. |
+| Telekinesis + Psychic | A floating hand waves an actual coin in front of the viewer. It can follow a small turn. | Turn sharply or knock the coin out of the air with a Bolt. |
+| Psychic + Telekinesis | A second gaze from the same wand can catch the viewer even after turning away. | Walk behind cover to break the line. |
+| Blades + Psychic | A witnessed cut makes the opposite limb feel the wound. A mirrored limp costs no extra blood or tissue. | Avert your gaze or use Light to clear the phantom sensation. |
+| Psychic + Blades | A visible lens warns of an edge running back towards the caster. The first limb crossing it takes the cut. | Break sight or blunt the edge during the warning. |
+
+The rink originally spent its single reversal on a brush with the growing edge. A jump at that instant barely left the ground. Ice still reduces grip on first contact. The reversal now requires continuous contact while the front travels one cell. The original jump and steering test passed unchanged.
+
+The first automated input pass spent mana on a Rune in place of Vertigo Imbue (seed 24). The first interval of the outgoing flick straddled the end of the sign. A straight three-sample leg must now pass the same speed threshold as a whole if that first interval is mixed. The fold still has to fit the hook geometry and improve the score for the same sign. A comparison of 14,308 reads recovered three correct results with no loss of a previously correct label. The run included 84 live stroke replays and packet round trips, six simulated single-sign hands per ending, and two simulated strokes per ending across all 28 by 28 orders for the eight ordinary forms. This measures the change from the previous reader. It does not imply perfect recognition over that grid.
+
+The paid repeat in the game matched 192 of 192 requested identities and endings for this wave. The editor import, 504 logic checks and 87 focused cases passed on the revised build. These included 64 wizard form rows, 48 moving-creature rows plus dedicated Bolt and Imbue checks, real returns from seven reactive coats after a creature strike, 24 noisy first Bolts and 28 uncoloured wall comparisons at twelve metres (highest overlap 0.681). Coin Turn's coat deploys its own coins. The bot tests cover delayed sightings and restricted spellbooks.
+
+With the same twelve seeds per run, all 36 bot fights ended. Excluding R, the median was 54.4 seconds. With only R as mixed options it was 35.3, and with the full registry 41.6. The higher tier won 7, 9 and 9 respectively. In the R-only group the bots launched 19 mixed spells, but none of the first three orders. An additional eight fights reversed the seats and offered those three orders. They all ended, with 8 Vertigo, 6 Winded and 10 Mirror Rink launches. All eight orders were thus cast in bot combat. The contact counters were sparse, especially for the two Air orders. Check the difference between indirect control and recorded hits before drawing balance conclusions.
+
+The two Bolt views and one Wall view per order were checked in 24 takes. The delayed reactions are easiest to see in motion. The 121 complete registrations exclude self-pairs and partial entries. Human review, network parity and the full combined gate remain open.
+
+### S. Shadow on cloth, stone and ice (`game/pairs-wave3s-2026-12-27`)
+
+| First, then second | What to watch | How to answer |
+| --- | --- | --- |
+| Fire + Shadow | Coals smoulder where they landed. The smoke hides sight and can relight a robe without repeating the opening hit. | Blow the bank away or flood it with Water. |
+| Shadow + Fire | A dark wick burns cloth, skin or timber without lighting the room. An ordinary flame nearby still shines. | Bend the moving wisp with Light or douse the burn with Water. |
+| Water + Shadow | A face stain travels on the victim. The ink pool stays where it fell and hides its maker's trace. | Wipe the face with a free hand or wash it. Light reveals the trace. |
+| Earth + Shadow | Charcoal hits the wand and obscures the exact mana reserve. The low warning remains. | Flick the wand between drawings or clear the soot with Light. |
+| Shadow + Earth | A ripple solidifies at contact. The gate spends a single stone on an incoming projectile. | Dodge, raise a Ward or cut the gate open with Light. |
+| Ice + Shadow | A low bank conceals slippery ice and traps. Clearing either layer leaves the other active. | Light uncovers the floor. Fire restores grip. |
+
+At twelve metres the first Dusk Stone wall overlapped Smolder by 0.829 without colour. A pair of basalt teeth now frame a glowing keystone. Two arched seams meet across the wisps. The first recording also showed near-solid blocks swallowing the hot edge of Smolder. After separating the coals, lifting sparks outside the bank and curling the rising smoke, the same comparison fell to 0.506. The highest overlap among all fifteen comparisons was 0.716. The bot test now waits for the real observation delay before asking what the rival saw.
+
+The editor import, 504 logic tests and 69 distinct focused tests passed including retests. There were 48 wizard form rows, 36 moving creature rows plus separate Bolt and Imbue checks, six returns to the actual attacker after paid creature-room draws, and 18 first Bolts. All 144 simulated first strokes in a separate paid run selected the intended order and ending. The eight older orders with failures in J, K, N and O also matched all 192 requested casts when replayed with the same three pens. Harder and human strokes remain open.
+
+All 36 duels ended across the same twelve seeds per group. The higher tier won 9 excluding S, 8 with only S as mixed options and 10 with all pairs. The median times were 41.6, 38.8 and 43.3 seconds. With S selected, the bots launched 25 pairs and recorded six contacts. Smolder was planned but never launched. Eight extra duels in reversed seats with Smolder as the sole mixed option ended with 26 launches and five contacts. Dusk Stone and Murk did not score a recorded pair contact in these bot samples. Floor control needs a separate human assessment.
+
+The film has two Bolt views and one Wall per order. The final smoke drawing changed only the appearance after the logic and duel samples. The Smolder and wave suites and the recording were repeated after that change. The total is now 127 full registrations of the 756 mixed orders, excluding partial entries and self-pairs. The full combined gate, network parity and human testing remain open.
+
+### T. Smoke, sleeves and the shape of a shadow (`game/pairs-wave3t-2026-12-27`)
+
+| First, then second | What to watch | How to answer |
+| --- | --- | --- |
+| Air + Shadow | A pressure wave rolls into a smoke bank. Reversing the wind can roll it back over its maker's eyes. | Step clear, blow across the bank or open a narrow sight line with Light. |
+| Shadow + Air | Falling snuffers put out fires and darken nearby lamps. Either player can conceal a drawing inside the pocket. | Use cover, turn a Ward towards the wisp or move clear before the hoods drop. |
+| Shadow + Telekinesis | A hand pulls a real hat over the eyes. Losing the hat breaks the grip. The enchanted lining can instead shield the wearer from a flash. | Leave a hand free to lift the brim or break the grip with Arcane. |
+| Telekinesis + Shadow | A spike pins the projected shadow. You can circle it or approach. Moving away draws the tether tight. | Swing a light across the body, remove the light source or dispel the spike. |
+| Shadow + Blades | A needle nicks the skin beneath intact cloth. The stain appears later without another wound. | Turn a Ward towards the needle or meet it with a rigid plate. |
+| Blades + Shadow | A moving blade leaves a slit along its path. It hides one follow-up drawing across the cut. Shots still fly through. | Move to see around the slit, reveal it with Light or bend the blade with Earth. |
+
+The first Stake threw standing test targets down before it could pin them. Its shove now takes the common impact gain into account. A moving light lengthens the shadow without renewing the hold. The original test aimed the long shadow across a parapet. The revised test checks the actual projected length and lamp along a clear lane. The hat survives its own opening jolt. Snuffer and Blind Hem show the moving wall before it can hit. Deflected slit segments now meet where the blade turned. The follow-up test waits for the pen to become idle after release.
+
+The shared Razor coat now counts towards the zone limit and answers on the next step. It uses the attacking creature's identity and nearest skin, including when the centre of the part is beyond reach. The added checks cover six earlier blade orders, unowned impacts and distant attackers without adding anything to the new order count.
+
+The first simulated drawing run cast 141 of 144 correctly. One continuous spiral fired a Bolt. Two surrounding rings swallowed the inner sign and cast Air as the second school. The reader now checks whether a short, weakly cued corner is still winding around the same centre. It can also recover a closed outline or hollow arch with an independently measured enclosing ring. No symbol, spell or seed is hard-coded. Of 14,380 comparisons against the old reader, only the three captures and their packet versions changed. All six were corrected. This measures changes, not the accuracy of the full synthetic set. An alternative that retried duplicate cuts also turned a previously correct Hourglass into a Z and was discarded.
+
+The repeat matched all 144 paid first draws across the six orders, eight forms and three prescribed noise settings. Six raw examples are kept as regressions including a deliberate Bolt and held Beam. The editor import, 506 logic tests and 74 focused tests passed. Another 27 map and gallery tests passed. The sweeps include 48 wizard forms, 36 creature forms, separate Bolt and Imbue checks, 18 first Bolts and 15 uncoloured wall comparisons at twelve metres. The largest overlap was 0.609 between Hood Down and Rolling Smoke.
+
+All 36 bot matches ended. Tier five won 10 without T, 11 with only T available for mixed spells and 8 with the complete book. The respective median durations were 43.3, 42.5 and 46 seconds. In the T group 41 decisions became 25 launches and nine landed hit events. The separate projectile counter recorded one contact. In the full book the only T decision never launched. Before the lighting correction, two additional sets of eight matches with reversed seats ended. With only Stake as the mixed option there were six launches and one landed hit. With only Blind Hem there were 29 and nine respectively. The full book sample is too sparse to establish balance.
+
+The first Bell Market footage showed a puff where a floor pin was expected. A ray to the moon hit the transparent academy boundary. The market without scenery also lacked its moon. Only rays towards the sky now ignore this boundary. Actual cover still blocks the light. The four college maps use the same moon settings with or without scenery. A new simulation checks both kinds of market, the physical boundary, a paid pin and its release under a solid roof. Both Bolt views and the Wall in the second recording show the pin. Import, focused suites, logic, input and the three primary duel sets were repeated after the correction.
+
+The total is 133 full registrations out of 756 mixed orders. The complete integration gate, human testing and network parity remain open, including the influence of decorative lamps near map edges.
+
+### U. What the bones do when they get up
+
+Six orders mix Necromancy with fire, water and air. Give Pyre a bone and its walking fuse throws hot fragments with separate trajectories and a shared impulse budget. Emberhold pins a running hem or reaches out for one burning embrace. The pile it leaves behind is passable. Water first makes its own wader and a short moving veil over the victim's face. A nearby ice impact turns the jet once without adding speed. Necromancy first needs a real bone for its dripping pursuer, downward grab and wet tracks. Backstop requires the victim to travel downwind into real arms. Bellows winds up and punches so hard it kicks itself backwards. A braced opponent still costs it a punch.
+
+The first wizard and beast sweeps hid a wrong release. An outer ring around a star became an eye, so a different Nova could remove material before the intended one. U now starts counting material on the requested paid cast before it acts. It checks a single paid event and ties body contact to that cast. A beast needs both missing cells and the matching spell ID. The original beast case now records 1,594 cells and the gust rather than an empty contact log.
+
+The recognizer keeps a second close ring cut when a weak first reading hides an independently closed outline. A slanted two-leg hook after a closed sign may fit even when its bounding diagonal overshoots the usual cap. Both legs must fit, turn back and pass the straightness check. Both cuts must agree on the sign and beat the competing Rune. Four new recorded strokes cover the bad ring, two hooks and the downstroke. Against T, 14 of 14,410 comparisons changed, all for the intended spell. All 93 recorded samples passed both locally and over the wire. The larger sample measures changes and does not imply perfect recognition.
+
+Editor import and scan passed, along with 507 logic tests and 68 focused physics tests. All 144 first strokes launched the intended paid order and form at synthetic noise 0.16, 0.28 and 0.40. The wizard sweeps covered 48 combinations, the moving beast sweeps covered 36 with separate Bolt and coat tests. Bellows and Keelbone gave the highest of 15 uncoloured wall overlaps at twelve metres, 0.537.
+
+All 36 primary bot duels ended. Tier five won 8 without U, 6 with only U as the mixed choices, and 9 with the full book. Median durations were 46, 39.4 and 51.1 seconds. The limited book gave 43 decisions, 25 launches, six projectile contacts and nine landed hit events. With the full book the one U decision never launched. Emberhold was absent from the primary series. With Emberhold as the only mixed choice, eight additional reversed duels produced one launch without a hit and twelve standard duels added five launches with two landed hits. These samples do not establish competitive balance.
+
+The standard Bell Market film contains two Bolts and a Wall per order. An additional six takes with PAIR_SCENE=remains use a staged bone wherever the recipe needs one, or no bone at all for the water body. Each shot checks the paid drawing, summon ownership and its own contact with the rival, including a real fragment hit and recoil opposite the punch. Both recordings use only the courtyard score.
+
+The running total is 139 of 756 mixed orders across eight forms. Full integration, human play and network parity remain open.
+
+### V. Cold remains, thrown skeletons and wounded limbs (`game/pairs-wave3v-2026-12-27`)
+
+| First, then second | What to watch | How to answer |
+| --- | --- | --- |
+| Ice + Necromancy | A frozen copy skates in a straight line, then tips forward. | Step off its line or thaw the copy with fire. |
+| Necromancy + Ice | A ribbed guard swings across a patch of fresh ice. | Dispel the guard with Life before the ribs break. Fire clears the spikes. |
+| Telekinesis + Necromancy | Two hands lead a skeleton through the air. | Drop the flying skeleton with Arcane. Move away before it stands up. |
+| Necromancy + Telekinesis | A skeleton wraps its arms around its prey and looks for cover. | Fight on open ground. Break the hold with Life or Arcane before the throw. |
+| Necromancy + Blades | A hunter lines up a wounded limb and raises its blade. | Protect the existing injury or use Life during the wind-up. |
+| Blades + Necromancy | A grey cut follows a joint. A floor trap can reach both legs. | Intercept the incoming edge with Earth. Life restores the joint. |
+
+Ice first copies a fallen body or detached part into a gliding effigy. Necromancy first raises a guard whose swing lays down ice and whose shattered ribs leave caltrops. Both walls originally drew exactly the same row of posts while arming. The effigy now marks each danger point with a single ice lance and skids. The guard still shows the bars that will stand up there. The largest overlap among the 15 uncoloured wall comparisons at twelve metres fell from 1.000 to 0.502.
+
+Telekinesis first hurls a real skeleton arms-first. It pins, releases and stands. Its empty Raise now projects toward the actual floor mark even when the wand is offset. Necromancy first catches and throws its victim into nearby cover. The extra collision needs a real surface and sufficient speed. We verified both the crash against a pillar and an unobstructed throw. At first the latter found a real market screen after spawn movement. Starting the two fighters one step back places the rival on clear paving. The thrown body now matches its projectile by identity, breaking a callback cycle that retained three projectile objects at shutdown.
+
+Necromancy then Blades sends a hunter to a vulnerable limb. It must carry the same detached part away before it can become a crawler. The hunter backs away facing its prize, measuring actual travel while in reach. Blades first leaves a grey streak on the struck joint. A shove tests a numbed grip and two weakened shins recover without added bleeding.
+
+The first noisy sweep launched 140 of 144 intended orders. Four hooks became Runes or Burst. A fifth wrong release appeared with the practised hand. The reader now considers a slanted return when the hand accelerates on both legs between two real turns. A different reading at the tip requires a strong prefix and twice the score margin. The downward stroke still competes. We checked seven additional real inputs, including a Rune and Burst, in the wider book. All 272 local and wire fixture readings passed. In 14,496 comparisons with U, all 36 changes recovered the intended spell. This measures relative change, not universal accuracy.
+
+The editor import and scan, 508 logic tests, 63 focused tests, 48 wizard forms, 36 moving creature forms with separate Bolt and coat coverage, and all 144 paid attempts at noise 0.16, 0.28 and 0.40 passed.
+
+All 36 primary duels ended. Tier five won 9 without V, 8 with only V for mixed orders and 8 with the whole book. Median durations were 51.1, 43.7 and 45.2 seconds. With only V enabled, 44 decisions produced 28 launches, three projectile contacts and five landed hit events. Each order launched at least once. The full book produced no V decisions in this sample. Eight extra reversed duels with Dead Cut gave 26 launches and six hits. With Caltrops, eight reversed duels gave one decision without a launch, and twelve standard duels produced three launches and three hits. These are observations of availability and occasional use. They give little evidence of balance in the full book.
+
+The Bell Market film has two Bolts and a Wall per order. Six additional takes in the courtyard require contact by the intended spell. The ice effigy starts with a detached forearm, the hunter with an existing shin injury, and the wall throw with a visible wooden screen. The flying pin uses a wider lens to keep the full arc in frame. The recordings use only the courtyard score.
+
+The cumulative count is 145 of 756 mixed orders. Full integration, human play and network parity remain open.
+
+### W. A flame that gives you away and a stone that fights back (`game/pairs-wave3w-2026-12-27`)
+
+| First, then second | What to watch | How to answer |
+| --- | --- | --- |
+| Fire + Light | Flare follows a real burning sleeve or limb. The flame lights up a spell trace in hiding. | Turn away from the opening flash. Water puts out the beacon. |
+| Water + Light | A prismatic curtain reveals whoever passes through it, even the caster. It leaves the ground clear. | Turn your back on the light or freeze the incoming carrier. |
+| Light + Water | A warm puddle bends low light rays upwards. A thrown stone can still cross the shimmer. | Shoot over it, freeze the water or dry the floor. |
+| Air + Metal | Scrapwind pulls real loose iron onto a surviving plate. The extra load slows its owner. | Unbuckle the plate or shake the iron off with Lightning. |
+| Earth + Light | A quartz lamp exposes drawings. Its light travels with the stone. | Kick it out of position or smash it with a heavy object. |
+| Light + Earth | A flash splits a plate off the stone it hits. The plate flies perpendicular to that face. | Leave the line of the stone face. A gust steers the plate away. |
+
+The first focused run found two bad ranges. The quartz test was trying to Raise a lamp in a duel without Raise enabled. It now pays for Raise on the open desk. The returning flake struck a marble column instead of the test's chosen wall. A clear diagonal at the centre of the real wall collider now verifies damage to that same structure, release along its normal and deflection by wind.
+
+The other two failures were paid Runes where the pen drew Imbue. A separate noisy sweep found a bare sign and another hook turning into Runes. If a brief pause occurs inside the second sign, compare the speed of the two final legs against writing speed. A fast turn can land between samples. A slow retrace along a bar can still complete a stronger whole glyph. The reader checks the prefix, the shape of the hook and its return towards the caster. A true downward flick still competes.
+
+Six saved strokes including two real Runes ran in the small and broad books on both sides of the stroke codec. All 566 saved comparisons read the intended order and form. In a wider comparison including those replays, 30 of 14,790 readings changed from V, all to the requested result. This measures improvement over the previous reader on a sample.
+
+The editor import and scan, 509 logic tests, 60 focused checks, 48 wizard forms, 36 moving creature forms plus direct Bolt and coat checks, and 144 paid first releases across three noise levels all passed. The closest two uncoloured Wall masks in the six orders overlapped by 0.503 at twelve metres.
+
+In 36 completed bot matches, tier five won 8 without W, 10 with W as the only mixed orders and 10 with the complete book. Median lengths were 45.2, 44.7 and 48.6 seconds respectively. The restricted book produced 48 decisions, 31 launches, two projectile contacts and 13 landed hit events across the six orders. The quartz lamp did launch five times without a direct injury. In the full book only Scrapwind and Spall launched, once each. Neither this sample nor surface overlap establishes balance.
+
+The Bell Market film shows two Bolts and a Wall for each order. The Spall target stands in the open, so look for the pinpoint impact. The separate courtyard test checks a flake coming off the wall. The cumulative count is 151 of 756 mixed orders. Network parity, wider balance and the combined gate remain open.
+
+### X. Wind trails, a delayed flash and a needle of light (`game/pairs-wave3x-2026-12-27`)
+
+| First, then second | What to watch | How to answer |
+| --- | --- | --- |
+| Air + Light | A golden wake follows real movement, including thrown objects. | Break the sight line or stop moving to let your trail fade. |
+| Light + Air | The hot column lifts smoke, steam and a body that enters it. | Leave the column. A second overlapping core cannot keep you aloft. |
+| Telekinesis + Light | A closed hand holds a flash in the air. A quick look with the controls free opens it. | Turn away or step behind stone. Shadow snuffs the light but leaves the physical strike. |
+| Light + Telekinesis | A fixed pinch catches the lit wand. The hand can still draw. A narrow seam opens into the Wall. | Break the grip with Shadow or Arcane, switch hands or drop the wand. |
+| Blades + Light | A low edge rakes shadows off the floor. A high cut can dazzle several viewers. | Turn your back on a high flash or intercept the blade. |
+| Light + Blades | A thin cut deepens only on a continuous reading of the same patch. | Step sideways or put Earth in the way. |
+
+An independent review found two missing counters before the first run. A darkened hand no longer lights up its victim, and Arcane breaks only a nearby wand tether. The first live sweep then exposed an early Wall hit. The projecting wand crossed the sensor while the wall was still unfolding. We now use the existing arm time with a visible opening seam. A stationary target and a moving creature both exercise this change. The wand protection check needs a room where Imbue is available. The ordinary duel deliberately leaves that ending out.
+
+One Shutter Imbue was paid as Rune. Projection can place the hook tip one sample beyond the detected corner. Replacing the corner outright fixed that case but lost a different hook on a star. The final recognizer retains the original corner and admits the later Rune cut only when both readings name the same glyph. A stricter test in a creature room exposed another paid Rune. A small change to the projected caster direction shifted the start of the fold by one sample. A slow step before a genuine reversal now gets the same speed, aim and prefix tests as the ordinary cut. The 572 saved comparisons had no order or ending errors. The broader 14,796 comparison run changed eight readings including wire and wide book variants of the two failed strokes and lost no previously correct reading. The broad comparison is a differential test, not a perfect-hand claim.
+
+The editor import and scan, 512 logic tests and 76 focused tests passed. The 48 wizard forms, 36 moving creature forms with separate Bolt and coat checks, and all 144 paid first releases at noise 0.16, 0.28 and 0.40 passed. Some hand-preparation routines rehearse a hook before submitting it. The separate first-release sweep scores the actual first attempt for every seed. The largest uncoloured Wall overlap across 15 comparisons at twelve metres was 0.305.
+
+In a creature room, Glint, Shutter and Glitter Wake each produced a matched paid trial with a hit on the intended creature and a reduction in live material. We also tested Thermal lifting its wearer, Wand Pinch keeping the same wand through a blow and releasing it on retirement, and Surgical cutting a second living target in a short sweep. The latter fixture waits for the new body to enter physics space and the tip to be ready before the crossing. These use controlled positions and induced strikes through the normal hit queue.
+
+All 36 primary fights ended. Tier five won 10 without X, 8 with X alone and 7 with the full registry. Median durations were 48.6, 46.0 and 44.4 seconds. X alone saw 39 plans, 23 launches, two projectile contacts and 16 hit events. Glitter Wake was never picked in these 12, and Shutter did not land. The full book showed just one launch each of Wand Pinch and Surgical. Before the last hook adjustment, 20 additional Glitter Wake fights produced five launches and five hits. Eight Shutter fights with swapped seats produced 27 launches and six hits. After the adjustment all 36 primary results matched the earlier records exactly. More varied full-book fights are needed to judge balance.
+
+Two Bolts and a Wall per order were captured in the Bell Market. X brings the distinct mixed count to 157 of 756. The 50 since P are counted by ordered school pair. The forms, retests and alternative camera angles add no orders. No full integration, network parity or human acceptance is claimed.
+
+### Y. Life in both orders with Fire, Water and Earth (`game/pairs-wave3y-2026-12-27`)
+
+| First, then second | When to choose it | Trade and escape |
+| --- | --- | --- |
+| Fire + Life | Cautery stops a dry runner on contact and can close fresh wounds on an ally. | It seals an enemy's bleeding too. A fresh flame frees the feet. |
+| Life + Fire | Regrowth reserves a longer grip for whoever is on the ash when it sprouts. The first hit leaves the enemy's artery open. | Move off before the roots break through, soak the ash or cut the stalk. |
+| Water + Life | Cleansing rinses one fresh layer, including the actual weight of wet mud. Its wet lane snags hostile boots. | It cannot shed baked mud. An ice contact bends the travelling jet. |
+| Life + Water | Healing Spring sustains allies standing in one patch and slows invaders who stay in it. | Its care is shared and spaced out. Walk out, freeze the floor or burn the seed in flight. |
+| Earth + Life | Ball Chain burdens a moving target and limits the dash. | Mass also resists an incoming shove. Cut the connection to restore the dash. |
+| Life + Earth | Root Wedge lets a moving husk plant a seed at actual impact. A warned stone support can break. | Blow the husk aside, burn the seed before it grows or move off the patch. |
+
+**Order check.** With the same arterial wound and the same lane, Fire first closes the enemy's wound and grips on contact. Life first leaves an interval to leave. A target returning to the ash gets a longer restraint. The test repositions the target to compare occupancy at sprout time. The hand, payment, hit, wound and restraint are live.
+
+A sharp return starting at the seam of a closed second glyph could be read as a Rune at either the tip or the next sample. The recognizer now checks the two corners and the closed outline before accepting the return. A stopped stroke keeps the original decision path. The retained live stroke is replayed with two books and after network serialization.
+
+
+The editor import, 513 logic tests and 73 distinct focused tests passed. The casts include 48 wizard forms, 36 forms on moving creatures plus separate Bolt and coat checks. All 144 noisy first releases were paid as drawn. The recognition comparison covered 574 fixture and network replays plus 14,224 synthesized hand movements. Four previously incorrect results recovered and no previously correct result was lost. At twelve metres the fifteen comparisons between Wall silhouettes had at most 54.5% overlap.
+
+Five additional checks exercised a real attacking creature against the caster's coat. Regrowth left ash, Cleansing washed the attacker, Healing Spring hit the attacker, Ball Chain sent a husk back and Root Wedge left a seed.
+
+Three batches of twelve bot fights all ended. Tier five won seven with these orders excluded, nine with only these orders available for pairs and eight with all orders enabled. Median times were 44.4, 44.1 and 41.5 seconds. This small sample checks playability and use. It cannot establish competitive balance.
+
+With Y as their only pair choices, bots planned 41 combinations, launched 24 and recorded 10 hits. They launched each order at least once. Both Earth orders missed in this batch. With the full book they planned four Y casts, launched Cleansing and Root Wedge and landed one Root Wedge hit. Ball Chain had no recorded bot hits in either sample. In the dedicated paid duel the weight resisted a shove, blocked dashing and released the dash after the connection was cut. A paired test then fired the same paid Bolt down the same clear lane twice. Standing still led to a real bind. A lateral dash during flight moved the target clear with no bind or damage. Human sidestep accuracy remains unmeasured.
+
+All eighteen recorded releases used clean, paid drawings. The comparison covers a Bolt from two camera angles and a Wall per order. In the last Wall take the roots formed without a contact event. The dedicated crossing test records its grip.
+
+### Z. Life with Air, Ice and Blades in both orders (`game/pairs-wave3z-2026-12-27`)
+
+| First, then second | When to choose it | Trade and escape |
+| --- | --- | --- |
+| Air + Life | Spring Breeze pushes enemies away and closes the newest cut on a friend in the path of the gust. | Earth breaks up the front. The gust leaves no cover for the next shot. |
+| Life + Air | Fan Leaf shoves the attacker once, then keeps deflecting light projectiles. | It leaves a friend's wound open. Block the wind with stone, burn the seed or cut the plant. |
+| Ice + Life | Frost Cocoon binds both shins. A friend can take shelter from an incoming shot. | The opponent can still cast. Shelter costs the friend movement and casting. Blunt impact or heat opens the shell. |
+| Life + Ice | Rime Hoop catches one ankle, pulls the runner off line and can seal a friendly stump. | A jump breaks the hoop. It also yields to a lighter knock than the cocoon. |
+| Blades + Life | Wound Root fastens the first cut to the ground. Pulling away can tear the same wound deeper. A grab on a coated sleeve instead binds the holding arm to the cloth. | Stop, move across the line, heal the wound or burn the thread. A tear spends the entire bundle. |
+| Life + Blades | Razorleaf cuts again along the same limb even if the opponent stays put. On a friend it instead cuts a grip. | Step towards the seed to slacken the coil. Fire, ice and stone can stop the saw. |
+
+**Order checks.** On the same bleeding friend only the passing front closed the wound. Only the planted fan deflected the later shot. The same tap freed the single ankle but left the double bind in place. On the same stationary target only Razorleaf cut twice. The Rune's spring now keeps its planted direction even between the shins.
+
+The first Wound Root build tore a stationary target's wound from its own recoil. With a smaller kick and more resistance to fast outward movement the rival can stay put or step sideways. Holding back while facing the caster tears the original wound. These comparisons use the opponent's movement controls and check the limb and the second hit. A strong external impulse can also tear it. No additional sever or push is awarded.
+
+A live Blades then Life hook spent a Rune first. The recognizer now checks the fixed-length cut just past the tip of a sharp return as well as a straight-run cut. Both still have to spoil a clearly closed outline, with no stop cue. All 586 recorded-stroke comparisons passed, including narrow and wide books and serialized strokes. Eight readings changed from wrong to right. A separate set of 14,224 generated pair readings had no changes. That comparison measures regressions, not perfect recognition.
+
+The editor import, 514 logic tests and 97 focused cases passed. The focused set includes 48 forms on wizards, six moving-creature forms per order, direct and defensive creature checks, a second seat, Ward, bot tactics and all 15 Wall outline comparisons at twelve metres. The largest overlap was 0.431. The three imperfect drawing samples for every form ranged from 0.16 to 0.40 synthetic noise. All 144 released the intended paid spell on the first attempt. The inputs were generated and replayed through the live pen.
+
+All 36 bot duels ended. Tier five won eight of twelve with these combinations excluded, seven of twelve with just these combinations available for pairs and nine of twelve with the full book. Median times were 41.5, 33.0 and 46.6 seconds. The same three sets of seeds are a small playability sample, not a balance estimate.
+
+With this group alone the bots planned 37 combinations, paid for 21 and landed eight credited hits. Four came from Fan Leaf, three from Spring Breeze and one from Wound Root. The full book yielded four plans, three releases and one credited Spring Breeze hit. The two cold bindings were cast without scoring a hit and Razorleaf was never selected in these sets.
+
+The bot samples a matching tactic for each affordable pair from a delayed sighting, with a preference for options outside its recent history. Fan Leaf can match a distant target even when that target is standing still. Both blade orders need a close target, a runner or a nearby drawing hand. To separate availability from effects, twelve more duels restricted combination choices to the three missing from the hit ledger. All ended. Frost Cocoon, Rime Hoop and Razorleaf had four, five and six paid releases and two, one and three credited hits respectively. Only two registered as direct projectile contacts. Full-book frequency and competitive balance still need review.
+
+All eighteen filmed drawings were clean. Two Bolt angles and a Wall per order produced 3,314 frames. Both blade Walls formed without a contact in these takes. Their separate crossing tests cover contact, and the Bolt shots show the root and coil on the body.
+
+### AA. Blood with Fire, Air and Ice in both orders (`game/pairs-wave3aa-2026-12-27`)
+
+| First, then second | When to choose it | Trade and escape |
+| --- | --- | --- |
+| Fire + Blood | Blood Plume reveals a wound with a red vapour trail. The nearest existing bleed supplies the trail. | An intact robe may catch but offers no bleed beacon. Water can turn the seed aside. |
+| Blood + Fire | Scald thaws a patch and keeps burning the skin through a roll. | It costs the casting arm blood and cannot spread to fuel. A wash clears it. |
+| Air + Blood | Scab Wind strips one facing seal and reopens that cut without starting a second arterial bleed. | Turn the healed side away. An already open wound is left alone. |
+| Blood + Air | Red Mist stains real bodies behind the first target and leaves the illusion clean. | The pigment washes off and cannot set up a wet target for another school. |
+| Ice + Blood | Chilblain pauses old bleeding before a stronger thaw. It can buy a moment to stitch a wound. | A stitch during the freeze stays closed. New cuts never get the surge. |
+| Blood + Ice | Red Crust leaves a slick that can cut a falling fighter. | Boots alone do not trigger the cut. Heat clears the ice and even the caster risks a fall. |
+
+**Order checks.** A paid Rime Hoop on the first player covered a fresh stump while the opponent's paid Bolt was in flight. Scab Wind opened only the newer facing cut. A Chilblain hit on the same kind of stump kept both seals in place. A stitch held through both thaws without regrowing the detached limb. Both players use the practice room's two-seat payment path.
+
+The recognizer could confuse a downward Rune with a return to the caster at the sharp point of a closed second glyph. It now retains the stab when only that corner gives a strong cue, both outlines agree and the preceding corner cannot be the start of a sharp hook. The live Ice then Blood sample is kept in the test suite. The private replay scored 598/598 including two corrected readings. None of the 14,224 additional generated comparisons changed.
+
+The editor import, 515 logic tests and 89 focused cases passed. The focused set includes 48 wizard forms, 36 moving-creature checks, Ward, two players, bot tactics and all 15 Wall outline comparisons at twelve metres. The largest overlap was 0.673. All 144 imperfect releases through the live pen cast the intended spell on the first attempt. Three generated hands per form sampled 0.16 to 0.40 noise. The moving arena review included 18 takes, with a distant Bolt, its impact and a Wall for each order.
+
+Across twelve seeds each, the earlier book, the six new orders alone and the full book produced median duel lengths of 46.6, 41.3 and 49.3 seconds. In the restricted sample the bots spent mana on all six orders. Red Mist showed no direct hit in that sample. Its pigment on real bodies and the clean illusion were checked separately. In the full book only Scald and Red Mist were paid for once each, with no recorded direct hit from either. This leaves open how often these tools will be used in mixed play and how strong they are in competition.
+
+### AB. Borrowing, pressure, blades and tracking (`game/pairs-wave3ab-2026-12-27`)
+
+| First, then second | When to choose it | Trade and escape |
+| --- | --- | --- |
+| Telekinesis + Blood | Blood Bank diverts real losses from open wounds or collects a spill to pay for the next Blood cast. A charged sleeve splashes the actual attacker. | A clean body over dry ground offers no reserve. A shot through the vessel spills it and keeps going. |
+| Blood + Telekinesis | Wring squeezes a bleeding limb to slow its owner. On a friend it instead clamps the worst leak while another wound can still bleed. | Costs the casting arm blood. Strike the gripping fingers or dispel them. A bandage buys time to heal, then lets go. |
+| Blades + Blood | Ripsaw holds a jagged cut open. It can catch a leg or reopen the same lip once if another blade crosses it. | A parallel slash misses the old cut. Earth blunts the blade and Life closes the wound. |
+| Blood + Blades | Crimson trades blood for a large, slow-clotting surface cut. It can keep the same wound open with a channel. | It cannot cut through intact protection or take bone. Ice or Earth can break the edge. |
+| Water + Blood | Blood Scent washes a real wound, slowing clotting and drawing nearby hunters towards the injured target. | A clean target gets wet without drawing hunters. Cautery or healing closes the trail. |
+| Earth + Blood | Bruise Bleed causes an internal loss with no pool that an opposing Blood Bank could use. A cut at the bruise can open it. | A cut elsewhere cannot open the bruise. Life can remove it before it develops. |
+
+**Order checks.** A pool and a new withdrawal are separate. Only an accepted transfer from an existing wound identifies the donor. A partially funded cast draws only the remainder from the caster. A full payment still launches the same dart. The opposite order buys no credit. An unhealed artery resumes when its clamp expires.
+
+The wave front now uses the same limb box for both edges of a Nova on a moving creature. With the old outer sphere the nearest skin could be behind the wave before it was ever in range. Wring has pairs of hands twisting upright ribbons. Blood Bank keeps its low bank of threads. The two Wall masks overlapped by 0.951 before the change and 0.333 afterwards at twelve metres.
+
+The first draw sweep caught two enclosing rings read as spirals and a returning hook read as a teardrop with a downward stab. The recognizer now checks the last part of the inner arc against the independently detected ring. When a hook brushes its starting point, both legs have to accelerate before it can displace a different closed sign. The replay set passed 628/628 including ten corrected readings across books and packet copies. The separate 14,224 generated reads were unchanged.
+
+**What was tested.** The editor import, 516 logic tests and 107 focused cases passed. These include 48 wizard forms, 36 moving creature checks, Ward, opposing seats, paid comparisons and all 15 Wall comparisons at twelve metres. The largest overlap was 0.581. Three simulated hands per form at 0.16, 0.28 and 0.40 noise gave 144 correct first releases through the live pen. These samples measure the tested shapes. A different human stroke may still be ambiguous.
+
+Bruise Bleed reached a living Root Lurker in two matched cases. Healing before the pulse prevented the delayed loss. The original jar carrier could die on the initial Earth impact, which obscured that comparison. The close camera now prepares a real wound by drawing a blade before Blood Bank and Blood Scent. Both blade orders use a fresh duel for each angle. Reusing the body made the second slash pass through an existing cut, which failed the check for a new cut from that cast. All six close impacts were checked against the paid cast and the opposing body within a set of 18 arena takes.
+
+The first visual review also found two similar-looking blade impacts. After the gameplay suites, a render-only pass added a short rack of moving gold teeth to Ripsaw and a descending red crescent with a pale rim to Crimson. Both traces read the age and position of the actual wound. The script scan and 18-take capture were repeated after the visual change.
+
+**Bot sample.** All 56 rounds ended. On seeds 1 through 12, tier five won six with these pairs excluded, eight with the full book and twelve with only these six pairs enabled. Median durations were 49.3, 40.2 and 39.3 seconds. The full book produced just one paid Wring from the new group. With the six alone, bots paid for 19 casts and recorded five credited hits. Eight of those twelve fights had no credited hit from the group.
+
+On fresh seeds 13 through 20 with the tiers swapped between seats and the six available, tier five won four of eight. Both bots together paid for 27 casts, with 15 credited hits. Blood Bank by itself on seeds 1 through 12 had three paid casts and two credited hits. A credited hit need not be a new cast, and support can work without an impact. The additional games establish use but change both seat and seed. The initial sweep remains a reason to test equal tiers and matched sides before making a balance claim.
 
 ### Planned roster
 

@@ -59,7 +59,7 @@ static func self_state(w: Wizard, cs: Caster) -> Dictionary:
 	var ward := DuelWard.of(w)
 	var dash := DuelDodge.of(w)
 	return {"pos": w.f.torso.global_position, "floor_y": w.f.torso.global_position.y - w.f.torso_y * w.f.S,
-		"down": w.f.state != "stand", "airborne": w.airborne(), "mana": cs.pool.mana,
+		"down": w.f.state != "stand", "airborne": w.airborne(), "mana": (0.0 if cs.pool.mana < Tuning.f("hud.low_mana") else Tuning.f("mana.max") * 0.5) if cs.pool.has_meta(&"soot_ink") else cs.pool.mana,
 		"focus": cs.pool.focus, "can_echo": cs.last_event != null and not cs.echo_pending(),
 		"ward": ward.state() if ward != null else {}, "can_ward": ward != null and ward.can_raise(),
 		"dash": dash.state() if dash != null else {}, "can_dash": dash != null and dash.can_dash()}
@@ -70,15 +70,16 @@ static func self_state(w: Wizard, cs: Caster) -> Dictionary:
 func visible(cam: MagisterCam, p: Vector3) -> bool:
 	if not cam.is_position_in_frustum(p):
 		return false
-	if is_instance_valid(Matter.current) and Matter.current.obscures(cam.global_position, p):
-		return false
-	if is_instance_valid(DuelSpells.current):
-		for effect in DuelSpells.current.get_children():
-			if effect.has_method("obscures") and effect.obscures(cam.global_position, p):
-				return false
-		var pairs := DuelSpells.current.court.get_node_or_null("UniquePairs") if is_instance_valid(DuelSpells.current.court) else null
-		if pairs != null and pairs.obscures(cam.global_position, p):
+	if not preload("res://scripts/duel/pairs/flare_reveal.gd").at_point(cam, p):
+		if is_instance_valid(Matter.current) and Matter.current.obscures(cam.global_position, p):
 			return false
+		if is_instance_valid(DuelSpells.current):
+			for effect in DuelSpells.current.get_children():
+				if effect.has_method("obscures") and effect.obscures(cam.global_position, p):
+					return false
+			var pairs := DuelSpells.current.court.get_node_or_null("UniquePairs") if is_instance_valid(DuelSpells.current.court) else null
+			if pairs != null and pairs.obscures(cam.global_position, p):
+				return false
 	var ray := PhysicsRayQueryParameters3D.create(cam.global_position, p, VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE)
 	return cam.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 

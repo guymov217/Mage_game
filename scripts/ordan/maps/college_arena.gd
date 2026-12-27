@@ -40,6 +40,11 @@ func build(headless_: bool) -> void:
 		var scene: Variant = load("res://scripts/ordan/maps/%s.gd" % art).new()
 		add_child(scene)
 		scene.dress(self, bounds, theme)
+	else:
+		# Bell Market shares the alchemy sky, even though its paving differs.
+		var room := 0 if theme == "bell_market" else ["alchemy_lab", "greenhouse", "graveyard"].find(theme)
+		if room >= 0:
+			add_child(preload("res://scripts/ordan/maps/garden_views.gd").make_moon(room))
 	sound = SoundDirector.attach(self)
 
 

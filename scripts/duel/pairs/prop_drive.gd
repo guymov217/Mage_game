@@ -227,8 +227,10 @@ func _repeat() -> void:
 	var at := base + UP * 0.82
 	var closest := float(cfg.raise_m)
 	var to := Vector3.INF
+	var prey: Fighter
 	for item: Array in near(at, closest):
-		if float(item[1]) < closest:
+		if preload("res://scripts/duel/pairs/scent_hunt.gd").prefer(item[0], source, prey, float(item[1]), closest):
+			prey = item[0]
 			closest = float(item[1])
 			to = item[2].global_position
 	if to.is_finite():

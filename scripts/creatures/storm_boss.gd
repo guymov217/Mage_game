@@ -618,6 +618,7 @@ static func _rain(a: Creature) -> void:
 	else:
 		d.disrupt("storm_wet", float(gust.wet_s))
 	var hit := HitEvent.new()
+	hit.set_meta(&"attacking_creature", a.get_instance_id())
 	hit.kind = "push"
 	hit.school = "water"
 	hit.point = center

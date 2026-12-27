@@ -89,7 +89,7 @@ static func _nearest(p: VoxelPart, lp: Vector3, ring: float, n: int, vfs: float)
 	return near.slice(0, n)
 
 ## Sets `part` alight ("fire") or lets acid eat into it ("acid") at `point` for `seconds`.
-static func add_spot(part: VoxelPart, kind: String, seconds: float, point = null) -> Dictionary:
+static func add_spot(part: VoxelPart, kind: String, seconds: float, point = null, lightless := false) -> Dictionary:
 	if part == null or part.missing or part.alive_count == 0 or part.stone:
 		return {}   # (stone does not burn, rot or freeze)
 	var lp = _spot_on(part, point)
@@ -98,6 +98,8 @@ static func add_spot(part: VoxelPart, kind: String, seconds: float, point = null
 	var vfs := part.vf * part.part_scale
 	for s in part.spots:
 		if s.kind == kind and (s.lp as Vector3).distance_to(lp) < vfs * 3.0:
+			if not lightless:
+				s.erase("lightless")
 			s.t = maxf(s.t, seconds)
 			return s
 	var n := 0
@@ -107,6 +109,8 @@ static func add_spot(part: VoxelPart, kind: String, seconds: float, point = null
 	if n >= (5 if kind == "fire" else 3):
 		return {}
 	var s := {"kind": kind, "lp": lp, "t": seconds, "age": 0.0, "removed": 0, "crawl": 0.0}
+	if lightless and kind == "fire":
+		s["lightless"] = true
 	part.spots.append(s)
 	return s
 
@@ -193,7 +197,7 @@ static func tick(c, dt: float, host := true) -> Dictionary:
 			p.bleed *= maxf(0.0, 1.0 - dt * 0.8)
 			if host:
 				p.hp = maxf(0.0, p.hp - dt * 3.0 / soak)
-		p.set_flames(fire)
+		p.set_flames(fire and active.any(func(spot): return spot.kind == "fire" and not spot.get("lightless",false)))
 		p.set_poison(acid_on)
 		if host and not p.severed:
 			p.hp = maxf(0.0, p.hp - dt * ((8.0 if fire else 0.0) + (6.0 if acid_on else 0.0)) / soak)
@@ -243,7 +247,7 @@ static func tick(c, dt: float, host := true) -> Dictionary:
 						p.colors[i] = p.colors[i].lerp(ACID, 0.3)
 					elif not p.bone[i]:
 						p.heat[i] = minf(0.9, h + 0.3)
-						p.colors[i] = p.colors[i].lerp(EMBER if p.heat[i] < 0.4 else CHAR, 0.4)
+						p.colors[i] = p.colors[i].lerp(EMBER if p.heat[i] < 0.4 and not s.get("lightless",false) else CHAR, 0.4)
 					continue
 				if acid:
 					p.heat[i] = h + (0.12 if p.bone[i] else 0.45)
@@ -256,7 +260,7 @@ static func tick(c, dt: float, host := true) -> Dictionary:
 					p.colors[i] = p.colors[i].lerp(SCORCH, 0.15)
 				else:
 					p.heat[i] = minf(1.4, h + 0.4)
-					p.colors[i] = p.colors[i].lerp(EMBER if p.heat[i] < 0.5 else CHAR, 0.5)
+					p.colors[i] = p.colors[i].lerp(EMBER if p.heat[i] < 0.5 and not s.get("lightless",false) else CHAR, 0.5)
 					if host and p.heat[i] >= 1.2 and s.removed < cap and crumble.size() < 3:
 						crumble.append(i)
 						s.removed += 1
@@ -276,7 +280,7 @@ static func tick(c, dt: float, host := true) -> Dictionary:
 						# (Each spot it spreads to burns shorter than what is left of this one: given
 						# at least 1.2 s, a beast's broad body kept passing the fire round itself
 						# and it never went out, user.)
-						var ns := add_spot(p, "fire", s.t * 0.6, p.world_of(v))
+						var ns := add_spot(p, "fire", s.t * 0.6, p.world_of(v), bool(s.get("lightless",false)))
 						if not ns.is_empty() and ns.age == 0.0:
 							s.t -= 0.3
 							out.caught.append({"part": p, "spot": ns})
@@ -288,7 +292,7 @@ static func tick(c, dt: float, host := true) -> Dictionary:
 					var q: VoxelPart = nbs[randi() % nbs.size()]
 					var at := spot_world(p, s)
 					at.y = q.global_position.y + 0.05
-					var ns := add_spot(q, "fire", minf(1.2 + randf() * 0.8, s.t * 0.6), at)
+					var ns := add_spot(q, "fire", minf(1.2 + randf() * 0.8, s.t * 0.6), at, bool(s.get("lightless",false)))
 					if not ns.is_empty():
 						s.t -= 0.4
 						out.caught.append({"part": q, "spot": ns})

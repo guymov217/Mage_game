@@ -30,15 +30,34 @@ func coat_in_room(d: CreatureDirector, a: Creature, symbols: Array) -> Node:
 	return null
 
 
+# Blood replaces rather than supplements mana on a blood-first cast
+# and on the two dedicated blood mantles. Verify the full arm charge
+# from the actual receipt, independent of any visual activation.
+func _story_receipt(c: Node, id: String, form: String) -> bool:
+	if not is_instance_valid(c) or c.ev.stroke == null or c.spec.form != form or not c.home.room.spent(c.ev):
+		return false
+	if c.spec.subject != GlyphBank.school_of(BOOK[id][0]) or c.spec.payload != GlyphBank.school_of(BOOK[id][1]):
+		return false
+	var coating: bool = form == "imbue" and c.spec.subject in ["water", "earth"] and c.spec.payload == "blood"
+	if c.spec.subject != "blood" and not coating:
+		return c.ev.mana_after < c.ev.mana_before
+	var ex := Grammar.extras(c.spec)
+	var price := Tuning.f("blood.debt_rate")
+	for factor: Variant in ex.cost_parts.values():
+		price *= float(factor)
+	return ex.paid_in_blood and price > 0.0 and is_equal_approx(float(c.ev.blood_debt), price) \
+		and is_equal_approx(float(c.spec.blood_debt), price) and is_zero_approx(float(c.spec.mana_cost)) \
+		and is_equal_approx(float(c.ev.mana_before), float(c.ev.mana_after)) \
+		and is_equal_approx(float(c.ev.wound_bleed), price * Tuning.f("blood.debt_bleed_per_mana"))
+
+
 func beast_bolt_and_coat(id: String) -> void:
 	for form: String in ["bolt", "imbue"]:
 		var d := await room("alchemy_toad")
 		var a: Creature = d.active[0]
 		var cells: int = a.visual.cell_count()
 		var c := await coat_in_room(d, a, BOOK[id]) if form == "imbue" else await cast_at(d, a, BOOK[id])
-		if t.check(is_instance_valid(c) and c.ev.stroke != null and c.ev.mana_after < c.ev.mana_before
-				and c.spec.form == form and c.spec.subject == GlyphBank.school_of(BOOK[id][0])
-				and c.spec.payload == GlyphBank.school_of(BOOK[id][1]), id + " paid " + form + " in a real creature room"):
+		if t.check(_story_receipt(c, id, form), id + " paid " + form + " in a real creature room"):
 			if form == "bolt":
 				var marks: Dictionary = c.told
 				t.check(await until(2 * HZ, func(): return not is_instance_valid(a) or not a.alive or a.visual.cell_count() < cells), id + " takes matter from the moving toad")

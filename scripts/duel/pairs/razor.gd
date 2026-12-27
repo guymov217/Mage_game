@@ -13,6 +13,7 @@ var _cast := {}                       # all teeth share one sever and one chance
 var _next := 0.0
 var _props := {}
 var _sheet := 0.0
+var _razor_reply := {}
 
 
 func start() -> void:
@@ -25,7 +26,7 @@ func release_look() -> Dictionary:
 
 
 func busy() -> bool:
-	return not seams.is_empty() or not posts.is_empty() or hunt.is_finite() or fan.is_finite() or not stuck.is_empty()
+	return (not retired and not _razor_reply.is_empty()) or not seams.is_empty() or not posts.is_empty() or hunt.is_finite() or fan.is_finite() or not stuck.is_empty()
 
 
 func bolt() -> void:
@@ -96,24 +97,43 @@ func raise() -> void:
 
 
 func imbue() -> void:
+	lasting = true
 	set_coat(_snag)
 	cue("release_blades", source.torso.global_position)
 
 
 func _snag(h: HitEvent, sleeve: VoxelPart) -> void:
-	if coat <= 0.0 or not is_instance_valid(sleeve):
+	if retired or coat <= 0.0 or not is_instance_valid(sleeve):
 		return
 	coat = 0.0
 	var at := sleeve.global_position
 	note("burst_coat", at)
 	splash(at, -h.velocity.normalized(), 14, 3.0, 0.045, _impact_colors(), 1.3)
+	# Never submit a fresh cut inside the incoming hit's landed callback.
+	_razor_reply = coat_hit(h, at)
+
+
+func _answer_razor() -> void:
+	var reply := _razor_reply
+	_razor_reply = {}
+	if retired or not is_instance_valid(source) or not source.alive:
+		return
+	var at: Vector3 = reply.at
 	for f: Fighter in others():
-		if f.slot != h.caster_id:
+		if not coat_from(f, reply) or (not f is Creature and friend(f)) or DuelDodge.passing(f):
 			continue
 		var p := Lips.hand(f, at) if not f is Creature else brushes(f, at, float(cfg.reach_m))
-		if p != null and at.distance_to(p.global_position) <= float(cfg.reach_m) and sees(at, p.global_position):
-			_slice(f, p, p.global_position, at.direction_to(p.global_position), 1.0)
-			note("caught", p.part_name)
+		if not is_instance_valid(p):
+			break
+		# brushes tests the near skin. A toad's centre may be past the
+		# reach of the sleeve even while its flank touches the cloth.
+		var aim := p.global_position
+		if f is Creature:
+			aim = p.to_global(p.to_local(at).clamp(-p.half_ext, p.half_ext))
+		if at.distance_to(aim) <= float(cfg.reach_m) and sees(at, aim):
+			_slice(f, p, aim, at.direction_to(aim), 1.0)
+			if struck.has(f.get_instance_id()):
+				note("caught", p.part_name)
 		break
 
 
@@ -208,6 +228,8 @@ func _prop(b: Breakable, at: Vector3, way: Vector3, k: float, swept := false) ->
 
 
 func work(dt: float) -> void:
+	if not _razor_reply.is_empty():
+		_answer_razor()
 	for lodged: Dictionary in stuck.duplicate():
 		if age >= float(lodged.end) or not is_instance_valid(lodged.b) or lodged.b.broken:
 			stuck.erase(lodged)

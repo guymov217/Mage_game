@@ -1022,7 +1022,10 @@ func _draw_bars() -> void:
 		return
 	var rs := _rects_v1()
 	var k := bars.get_viewport_rect().size.y / 900.0
-	_bar(rs["mana"], "mana", _hex("hud.mana_hex"), k)
+	if pool.has_meta(&"soot_ink"):
+		_draw_soot(rs["mana"], k)
+	else:
+		_bar(rs["mana"], "mana", _hex("hud.mana_hex"), k)
 	_bar(rs["focus"], "focus", _hex("hud.focus_hex"), k)
 	_draw_warning(rs["focus"], "focus", 1.0)
 
@@ -1130,7 +1133,37 @@ func _quill_tip_alpha(a: float) -> float:
 	return a * lerpf(0.45, 1.0, 0.5 + 0.5 * sin(TAU * Tuning.f("hud.low_pulse_hz") * t))
 
 
+## The charcoal brush masks the precise fill, never the low-reserve cue.
+func _draw_soot(rect: Rect2, k: float) -> void:
+	var low := pool.mana < Tuning.f("hud.low_mana")
+	var mid := rect.get_center()
+	var inked := Color("1e152a")
+	var edge := Color("f2c7ff") if not low else Color("ffbe62")
+	var height := maxf(rect.size.y, 10.0 * k)
+	var a := Vector2(rect.position.x, mid.y)
+	var b := Vector2(rect.end.x, mid.y)
+	bars.draw_line(a, b, Color("856a95"), height + 2.0 * k, true)
+	bars.draw_line(a, b, inked, height, true)
+	for i in 13:
+		var tip := a.lerp(b, (i + 0.5) / 13.0)
+		bars.draw_line(tip + Vector2(-3, 4) * k, tip + Vector2(3, -4) * k, Color("735387"), 2.2 * k, true)
+	for side: float in [-1.0, 1.0]:
+		var head := mid + Vector2(27.0 * side, 0.0) * k
+		bars.draw_line(mid, head, edge, 2.4 * k, true)
+		for end: float in [-1.0,1.0]:
+			bars.draw_line(head, head + Vector2(-side * 6.0, end * 4.5) * k, edge, 2.1 * k, true)
+	if low:
+		# Constant warning at one end, no flashing and no numerical hint.
+		var at := a + Vector2.RIGHT * 9.0 * k
+		bars.draw_line(at - Vector2.UP * 0.4 * k, at + Vector2.UP * 5.0 * k, edge, 3.0 * k, true)
+		bars.draw_circle(at + Vector2.DOWN * 3.8 * k, 1.65 * k, edge)
+		_draw_warning(rect, "mana", 1.0)
+
+
 func _draw_quill(k: float, a: float) -> void:
+	if pool != null and pool.has_meta(&"soot_ink"):
+		_draw_soot(_quill_rect(), k)
+		return
 	if a <= 0.0 or pool == null:
 		return
 	var q := _quill_rect()

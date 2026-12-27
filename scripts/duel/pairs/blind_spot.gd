@@ -9,7 +9,7 @@ var jet := {}
 var pane := {}
 var tower := Vector3.INF
 var gleams: Array = []
-var _answer := -1
+var _answer := {}
 var _turned := {}
 var _broken := false
 
@@ -25,7 +25,7 @@ func _exit_tree() -> void:
 
 
 func busy() -> bool:
-	return not vision.viewers.is_empty() or not pane.is_empty() or tower.is_finite() or not gleams.is_empty() or _answer >= 0
+	return not vision.viewers.is_empty() or not pane.is_empty() or tower.is_finite() or not gleams.is_empty() or not _answer.is_empty()
 
 
 func obscures(a: Vector3, b: Vector3) -> bool:
@@ -144,12 +144,12 @@ func _shed(h: HitEvent, p: VoxelPart) -> void:
 	splash(p.global_position, -h.velocity.normalized(), 11, 2.0, 0.044, Art.MIX)
 	note("shed")
 	if h.school != "light":
-		_answer = h.caster_id  # resolve after HitQueue.drain has finished
+		_answer = coat_hit(h, p.global_position)  # resolve after HitQueue.drain has finished
 
 
 func _grabber() -> Fighter:
 	for w: Wizard in court.wizards:
-		if is_instance_valid(w) and source.grabbed_by == w:
+		if is_instance_valid(w) and (source.grabbed_by == w or source.grabbed_by == w.f):
 			return w.f
 	for g: Node in get_tree().get_nodes_in_group(&"pair_grips"):
 		if g is Grip and not g.done and g.f == source and is_instance_valid(g.pair):
@@ -166,6 +166,8 @@ static func brow(f: Fighter) -> Vector3:
 
 
 func facing(f: Fighter) -> bool:
+	if is_instance_valid(f) and f.has_meta(&"held_gaze") and f.get_meta(&"held_gaze").allows(f, source):
+		return true
 	if not is_instance_valid(source) or not is_instance_valid(source.torso) or not is_instance_valid(f.torso):
 		return false
 	var toward := (source.torso.global_position - f.torso.global_position).slide(UP).normalized()
@@ -238,12 +240,12 @@ func work(dt: float) -> void:
 		if is_instance_valid(holding) and _strike_eye(holding):
 			coat = 0.0
 			note("shed", holding)
-	if _answer >= 0:
+	if not _answer.is_empty():
 		for f: Fighter in others():
-			if f.slot == _answer and flat_gap(f, feet_point()) <= float(cfg.coat_m):
+			if coat_from(f, _answer) and flat_gap(f, feet_point()) <= float(cfg.coat_m):
 				_strike_eye(f)
 				break
-		_answer = -1
+		_answer.clear()
 	if spec.form == "beam":
 		jet = stream(dt)
 		var f: Fighter = jet.get("hit", {}).get("fighter")
@@ -362,7 +364,7 @@ func retire() -> void:
 	jet.clear()
 	coat = 0.0
 	held = -1.0
-	_answer = -1
+	_answer.clear()
 	for p: SolidPieces.Piece in thrown:
 		if p.in_flight():
 			p.state = SolidPieces.GONE

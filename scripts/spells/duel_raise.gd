@@ -340,7 +340,7 @@ func _seek(dt: float) -> void:
 		if is_instance_valid(caster) and (f.team == caster.team or SpellHits.teammate(caster.slot, f)):
 			continue
 		var d := f.torso.global_position.distance_to(blade_at)
-		if d < near and _clear(blade_at, f.torso.global_position):
+		if preload("res://scripts/duel/pairs/scent_hunt.gd").prefer(f, caster, victim, d, near) and _clear(blade_at, f.torso.global_position):
 			near = d
 			victim = f
 	if victim == null:

@@ -257,6 +257,10 @@ func can_raise() -> bool:
 		return false
 	if input != null and input.drawing:
 		return false   # (no Ward mid-stroke: the empty hand's press while drawing is consumed)
+	var loose: Dictionary = wizard.f.arm.get("L" if wizard.wand_side() == "R" else "R", {})
+	for joint: String in ["fore", "upper"]:
+		if is_instance_valid(loose.get(joint)) and loose[joint].has_meta(&"dead_cut_k"):
+			return false
 	return not wizard.airborne()
 
 

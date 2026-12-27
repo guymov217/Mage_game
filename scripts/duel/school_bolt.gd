@@ -704,6 +704,10 @@ func perceived(human: Dictionary) -> Dictionary:
 	var pairs: Node = duel.court.get_node_or_null("UniquePairs")
 	if pairs != null and pairs.blinded(duel.wizard(1).f):
 		return {}   # (Snowblind)
+	if human.has("slot") and human.slot >= 0 and human.slot < duel.court.wizards.size():
+		var bright: Wizard = duel.wizard(human.slot)
+		if is_instance_valid(bright) and preload("res://scripts/duel/pairs/flare_reveal.gd").marked(bright.f):
+			return human
 	if perception:
 		var echo:Variant=perception.perceived(human)
 		if echo is Dictionary:

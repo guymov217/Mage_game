@@ -195,6 +195,7 @@ func _land(id: String, f: Fighter, part: VoxelPart, centre: Vector3) -> void:
 	dir = dir.normalized() if dir.length() > 0.001 else Vector3.FORWARD
 	var at := part.global_position + (centre - part.global_position).limit_length(part.half_ext.length())
 	var ev := HitEvent.new()
+	ev.set_meta(&"attacking_creature", c.get_instance_id())
 	var school := String((m.src as Dictionary).get("school", mv.contact_school)) if (m.src as Dictionary).get("school") is String else String(mv.contact_school)
 	ev.school = school
 	var kind := String(m.hit.kind)

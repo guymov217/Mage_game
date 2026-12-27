@@ -502,6 +502,8 @@ func _preview(s: Stroke) -> void:
 		preview = {}
 		return
 	preview = {"school": est.subject, "cost": est.mana_cost, "debt": maxf(0.0, est.mana_cost - pool.mana), "perfect": est.perfect}
+	if Grammar.extras(est).get("blood_mantle", false):
+		preview.debt = est.blood_debt
 
 
 ## A mouse may report nothing while held. Re-read once after settling
@@ -716,7 +718,19 @@ func _on_released(s: Stroke, lock: Vector3) -> void:
 		return
 	ev.blood_debt = spec.blood_debt
 	if spec.blood_debt > 0.0:
-		ev.wound_bleed = _debt_wound(ev, spec.blood_debt)
+		# Keep the gross quote on the event for paid-cast validation.
+		# Only a real Blood release can spend a previously collected drop.
+		var due := spec.blood_debt
+		if not refuse and not spec.backfire and spec.subject == "blood" and has_meta(&"paired_ledger"):
+			var ledger := get_meta(&"paired_ledger") as Node
+			if is_instance_valid(ledger):
+				var tender := clampf(float(ledger.pay(self, ev, due)), 0.0, due)
+				if tender > 0.0:
+					ev.set_meta(&"paid_from_bowl", tender)
+					pool.blood_debt_total = maxf(0.0, pool.blood_debt_total - tender)
+					due -= tender
+		if due > 0.0:
+			ev.wound_bleed = _debt_wound(ev, due)
 	if bool(Grammar.extras(spec).get("wand_damage", false)):
 		ev.wand_voxels_lost = _chip_wand()
 	_final_colors(r, spec)
@@ -891,6 +905,10 @@ func _charge_step(_dt: float) -> void:
 	if not CastBody.hand_there(wizard, side) or input == null or not input.holds_wand(charge.hand):
 		drop_charge("fizzled")   # ("אם זרוע השרביט נכרתת, הקסם הטעון מתפוגג")
 		return
+	if input.holds.has(&"frost_cocoon"):
+		# Rescue holds a prepared spell at its original remaining charge.
+		charge.t0 += _dt
+		return
 	if charge.left_s(clock) <= 1e-6:
 		_fire_now(true, {})
 		return
@@ -979,6 +997,8 @@ func beam_aim(_t: float = 0.0) -> Vector3:
 ## Whether the Beam still streams (CastEvent.held_fn): its button held since the fire, or an auto-fired Beam within
 ## aim.autofire_beam_s. False once it ended.
 func beam_held() -> bool:
+	if is_instance_valid(input) and input.holds.has(&"frost_cocoon"):
+		return false
 	if _beam.is_empty():
 		return false
 	if clock >= float(_beam.until):
@@ -1074,6 +1094,8 @@ func _final_colors(r: RecognitionResult, spec: SpellSpec = null) -> void:
 			tr.set_part_color(i, school_color(sch))
 	if spec != null and spec.quality == RecognitionResult.Quality.MIXTURE and spec.payload != "" and spec.payload != spec.subject:
 		tr.set_part_gradient(0, school_color(spec.subject), school_color(spec.payload))
+	if spec != null and spec.subject == "shadow" and spec.payload != "" and spec.payload != spec.subject:
+		tr.dim = minf(tr.dim,0.60)
 
 
 ## How the placeholder flash shows the cast: the second school (a mixture's or a chain's payload), the quality, perfect.
