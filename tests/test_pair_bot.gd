@@ -45,12 +45,18 @@ func test_each_pair_has_its_one_reason() -> void:
 		"earth+levitation": "rune", "levitation+earth": "rune",
 		"air+levitation": "rune", "levitation+air": "rune",
 		"water+metal": "rune", "metal+water": "rune",
-		"telekinesis+metal": "rune", "metal+telekinesis": "raise"}
+		"telekinesis+metal": "rune", "metal+telekinesis": "raise",
+		"earth+psychic": "rune", "psychic+earth": "rune"}
 	var eye := m.wizard(1).f.torso.global_position
 	var lane_dir := eye.direction_to(m.wizard(0).f.torso.global_position)
 	for key: String in ground_plays:
 		var runner := {"ward": true}
-		if key in ["telekinesis+metal", "metal+telekinesis"]:
+		if key == "psychic+earth":
+			# The gaze wall only works on a runner who can see it.
+			runner["pos"] = eye + lane_dir * 5.0
+			t.eq(options.call(runner, key), "rune", "without a visible face, trap the path instead")
+			runner["facing"] = atan2(-lane_dir.x, -lane_dir.z)
+		if key in ["telekinesis+metal", "metal+telekinesis", "earth+psychic", "psychic+earth"]:
 			# The default lane lies on the near/far boundary. Test both sides.
 			runner["pos"] = eye + lane_dir * 5.0
 			t.eq(options.call(runner, key), "wall", key + " blocks a close guarded runner")

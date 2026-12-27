@@ -5069,5 +5069,241 @@
       "throw_s": 0.51,
       "travel_m": 0.47
     }
+  },
+  "lab.panic": {
+    "value": {
+      "strike_mps": 17,
+      "life_s": 8,
+      "arm_s": 0.54,
+      "beam_m": 17,
+      "beam_step_s": 0.206,
+      "beam_beats": 5,
+      "recoil_mps": 1.49,
+      "heat": 0.64,
+      "pit_m": 0.035,
+      "bolt_mps": 20.6,
+      "burst_m": 4.54,
+      "fan_deg": 46,
+      "nova_m": 4.37,
+      "gate_m": 0.84,
+      "wall_n": 9,
+      "wall_half_m": 2.96,
+      "rune_m": 1.27,
+      "column_m": 2.71,
+      "gate_step_s": 0.087,
+      "flash_s": 0.29,
+      "deflect_rad": 0.91,
+      "burn_s": 1.48,
+      "fan_s": 0.28,
+      "coat_m": 1.94,
+      "wind_s": 0.33
+    },
+    "impl": true,
+    "doc": "Fire starts the panic only in view. The inversion ends with the same burn, on light or on a new incoming hit."
+  },
+  "lab.hat_wick": {
+    "value": {
+      "strike_mps": 22,
+      "arm_s": 0.55,
+      "beam_m": 16,
+      "life_s": 8,
+      "scalp_s": 1.46,
+      "scalp_k": 0.237,
+      "throw_mps": 3.69,
+      "toss_up_mps": 2.7,
+      "ash_n": 22,
+      "sizzle_s": 0.32,
+      "wick_max_s": 5.8
+    },
+    "impl": true,
+    "doc": "A lit hat loses felt from its tip to its brim. A dash throws it clear before the wick reaches the brow."
+  },
+  "psychic.sight_cone": {
+    "value": 66,
+    "impl": true,
+    "doc": "Half angle in degrees of the viewer’s sight at contact, matching the Blind Spot and delayed bot estimate."
+  },
+  "combo.hat_wick.mps": {
+    "value": 0.225,
+    "impl": true,
+    "doc": "Felt consumed per second along the actual hat. Sustained eye contact through a beam doubles the speed."
+  },
+  "psychic.gaze": {
+    "value": {
+      "speed_mps": [
+        19,
+        22,
+        25
+      ],
+      "hit_k": 0.43,
+      "wall_push_mps": 1.88,
+      "recoil_mps": 1.58,
+      "brow_m": 0.036,
+      "burst_m": 3.91,
+      "burst_half_deg": 69,
+      "wall_k": 1.19,
+      "wall_h": 1.38,
+      "wall_m": 0.94,
+      "pipe_m": 3.24,
+      "pipe_s": 0.44,
+      "pipe_h": 1.54,
+      "pipe_life_s": 2.1,
+      "coat_m": 2.05,
+      "bend_rad": 1.27,
+      "ease_s": 0.28,
+      "pay_k": 0.105,
+      "down_deg": 17
+    },
+    "impl": true,
+    "doc": "Facing, range and deflection of the common psychic lens. The brow takes one light body impact, including during a sustained beam."
+  },
+  "lab.looking_glass": {
+    "value": {
+      "strike_mps": 22.9,
+      "life_s": 8,
+      "arm_s": 0.53,
+      "beam_m": 15.9,
+      "beat_s": 0.135,
+      "hit_k": 0.62,
+      "beam_k": 0.18,
+      "pit_m": 0.046,
+      "push_mps": 1.92,
+      "jet_wet": 0.78,
+      "flow_mps": 5.95,
+      "pool_m": 1.42,
+      "pool_s": 4.35,
+      "settle_s": 0.22,
+      "stamp_s": 0.5,
+      "deflect_rad": 0.76,
+      "lane_m": 0.65,
+      "lane_sites": 14,
+      "max_cells": 430,
+      "fan_m": 4.21,
+      "fan_deg": 44,
+      "nova_m": 3.98,
+      "mirror_m": 2.02,
+      "wall_touch_m": 0.92,
+      "wall_s": 4.29,
+      "tower_s": 3.6,
+      "spring_m": 2.73,
+      "coat_m": 3.7,
+      "rune_m": 1.45,
+      "wink_s": 0.34,
+      "shimmer_s": 0.27,
+      "search_s": 0.039
+    },
+    "doc": "docs/tech/unique_pairs.md. Water + Psychic. Water soaks on contact. The still reflection alone can turn movement, once per body, only while being looked into. Lift your eyes, stamp, dazzle it with light or freeze the pool. The mirror has no authority over aiming, the mouse or casting.",
+    "impl": true
+  },
+  "combo.tear_blur.s": {
+    "value": 2.14,
+    "doc": "Psychic + Water. Single capped window of peripheral smear. Wipe with Ward to halve remaining time.",
+    "impl": true
+  },
+  "lab.tear_blur": {
+    "value": {
+      "strike_mps": 22,
+      "arm_s": 0.55,
+      "beam_m": 16,
+      "life_s": 8,
+      "wet": 0.85,
+      "neck_k": 0.53,
+      "chill": 0.58,
+      "frost_s": 0.52,
+      "arc_s": 4.52,
+      "wipe_s": 0.16,
+      "beam_wet_s": 0.27,
+      "beam_extra_s": 0.61,
+      "fade_s": 0.23,
+      "throat_m": 0.48,
+      "top": 0.32,
+      "calm_top": 0.145,
+      "far_m": 12.2
+    },
+    "doc": "docs/tech/unique_pairs.md. Psychic + Water. An exposed brow catches tears. Local peripheral refraction never covers the reticle or drawing. Raise Ward to clear it faster. Ice stops refraction and chills the wet brow. A dry or obstructed brow will not attract an arc.",
+    "impl": true
+  },
+  "psychic.confusion_s": {
+    "value": 1.45,
+    "impl": true,
+    "doc": "Base confusion duration before the payload share and room susceptibility. Confusion reverses the victim's own horizontal drive only."
+  },
+  "psychic.motion_cap_s": {
+    "value": 1.16,
+    "impl": true,
+    "doc": "Upper continuous duration, in seconds, of any single psychic movement impairment. The shared rune immunity applies once."
+  },
+  "lab.starfall": {
+    "value": {
+      "strike_mps": 19,
+      "life_s": 7.5,
+      "beam_m": 15.2,
+      "beam_deg": 6.5,
+      "arm_s": 0.56,
+      "wall_half_m": 2.73,
+      "wall_n": 7,
+      "nova_m": 4.27,
+      "rune_m": 1.21,
+      "rod_m": 3.11,
+      "gate_m": 1.02,
+      "grab_m": 2.84,
+      "burst_m": 4.9,
+      "fan_deg": 16.9,
+      "flash_s": 0.225,
+      "pit_m": 0.048,
+      "beam_n": 4,
+      "beam_step_s": 0.159,
+      "gate_s": 0.082,
+      "raise_s": 0.29,
+      "hail_s": 0.195,
+      "step_m": 0.032,
+      "fan_elev_deg": 11.3,
+      "speed_mps": 17.8,
+      "drop_mps": 11.1,
+      "drop_m": 1.53,
+      "stone_m": 0.37,
+      "high_m": 1.83,
+      "hit_k": 0.77,
+      "knock_mps": 2.11,
+      "head_absorb_k": 0.74,
+      "hat_lift_mps": 2.68,
+      "hat_kick_mps": 1.71,
+      "star_m": 0.33,
+      "deflect_rad": 0.99
+    },
+    "impl": true,
+    "doc": "A real stone, a ringing blow only on head contact. A glancing shoulder or an arm in the way gives an ordinary shove. A hat or hood softens the knock. Wind sweeps stones aside and light clears the stars."
+  },
+  "combo.concussion.s": {
+    "value": 1.05,
+    "impl": true,
+    "doc": "Maximum duration of a brow strike’s movement delay before armour and creature resistance."
+  },
+  "combo.concussion.lag_s": {
+    "value": 0.092,
+    "impl": true,
+    "doc": "Horizontal movement lag at a clean impact, capped by psychic.motion_cap_s and the brief per-command limit. No other inputs are queued."
+  },
+  "lab.concussion": {
+    "value": {
+      "strike_mps": 22,
+      "life_s": 8,
+      "beam_m": 16,
+      "arm_s": 0.55,
+      "pit_m": 0.026,
+      "hit_k": 0.41,
+      "windup_s": 0.149,
+      "start_m": 0.8,
+      "slip_m": 0.82,
+      "wind_m": 0.42,
+      "burst_k": 0.68,
+      "helmet_k": 0.5,
+      "beam_lag_gain": 0.096,
+      "step_s": 0.046,
+      "trail_s": 0.23,
+      "snap_mps": 0.81
+    },
+    "impl": true,
+    "doc": "A pink lens hits only on eye contact. Its stone follows with a short, visible wind-up. A gust can still separate the two. The struck wizard's next steps echo a beat late. A metal helmet halves both the lag and the window."
   }
 }

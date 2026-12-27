@@ -769,6 +769,8 @@ func seek(goal: Vector3, speed: float, dt: float) -> void:
 	if not alive or dt <= 0.0 or (rx != null and rx.busy()):
 		return   # (staggered, down, rising or gripped: its drive is off, CreatureReact)
 	var offset := goal - pos()
+	if has_meta(&"psychic_step"):
+		offset = get_meta(&"psychic_step").drive(offset)
 	var desired := (offset * BRAKE_DISTANCE_RATE).limit_length(maxf(speed, 0.0))
 	var dv := desired - torso.linear_velocity
 	if goal.y <= 0.0:

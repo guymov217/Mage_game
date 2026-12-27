@@ -31,7 +31,12 @@ static func conductors(c: Node, origin: Vector3) -> Array:
 			continue
 		var soaked := wet(c, f)
 		if soaked or Pulse.conductive(c, f):
-			options.append({"at": c.skin_at(f, origin), "f": f, "kind": "wet" if soaked else "metal"})
+			var entry: Vector3 = c.skin_at(f, origin)
+			if soaked and f.has_meta(&"tear_brow"):
+				var tears: Variant = f.get_meta(&"tear_brow")
+				if is_instance_valid(tears) and tears.home == c.home:
+					entry = tears.arc_entry(f, origin, entry)
+			options.append({"at": entry, "f": f, "kind": "wet" if soaked else "metal"})
 	for p: SolidPieces.Piece in c.court.solid.live():
 		if p.school == "metal" or p.mat.begins_with("metal"):
 			options.append({"at": p.pos, "kind": "metal", "piece": p})

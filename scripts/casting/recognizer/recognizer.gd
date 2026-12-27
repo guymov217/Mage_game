@@ -1630,6 +1630,22 @@ func _return_to_start(pts: PackedVector2Array, cum: PackedFloat32Array, total: f
 	return found
 
 
+func _wall_after_loop(pts: PackedVector2Array) -> bool:
+	var cut := _straight_run_before(pts, pts.size() - 1)
+	if cut < 6:
+		return false
+	var run := pts[-1] - pts[cut]
+	var loop := _bbox(pts.slice(0, cut + 1)).size
+	if loop.x < 1.0 or loop.y < 1.0 or absf(run.x) < _wall_frac * loop.x:
+		return false
+	if absf(run.y) > absf(run.x) * tan(deg_to_rad(_wall_angle)):
+		return false
+	# A flat ring can end with a straight chord too. A Wall runs on
+	# past the turn and leaves the putative ring wide open.
+	var start := _loop_start(pts, _orb_sweep)
+	return start >= 0 and absf(pts[-1].x - pts[start].x) > _wall_frac * loop.x
+
+
 ## Is everything after a long stop just an ending (so the stop was a charge, not a comma)?
 func _is_tail_only(after: Dictionary, before: Dictionary, stroke: Stroke) -> bool:
 	var tpts: PackedVector2Array = after["pts"]
@@ -1639,7 +1655,13 @@ func _is_tail_only(after: Dictionary, before: Dictionary, stroke: Stroke) -> boo
 	var gbox := _bbox(gpts)
 	if float(after["len"]) < SETTLE_FRAC * stroke.screen_height():
 		return true
-	if not _classify_tail(tpts, gpts, gbox, stroke.caster_screen).is_empty():
+	var ending := _classify_tail(tpts, gpts, gbox, stroke.caster_screen)
+	if not ending.is_empty():
+		# A closed second glyph can itself look like a low ring. If the hand
+		# then sweeps a full wall across it, keep the comma and let the normal
+		# glyph and ending scorers decide. A curved return is still an Orbit.
+		if ending.ending == "orbit" and _wall_after_loop(tpts):
+			return false
 		return true
 	# Match the clearance required by _final_with_charge. An inner outline
 	# that would fail there must keep its comma and be read as a glyph.
