@@ -14,6 +14,10 @@ const REMAINS := {
 	"air+necromancy": {"gap": 6.0, "form": "bolt", "time": 2.65, "payoff": "caught"},
 	"necromancy+air": {"gap": 8.0, "form": "raise", "time": 3.25, "payoff": "kickback"},
 }
+## PAIR_SCENE=remains PAIR_DETAIL=shards follows the material after contact.
+const SHARD_TAKES := {
+	"sound+ice": {"gap":3.0, "form":"burst", "time":2.85, "payoff":"splintered", "loose":false},
+}
 ## Additional explicit remains selections. An empty PAIR still runs the original six.
 const REMAINS_V := {
 	"ice+necromancy": {"gap": 5.4, "form": "bolt", "time": 2.85, "payoff": "pin", "loose": false},
@@ -214,7 +218,7 @@ func _run() -> void:
 		var selected := {}
 		for item in reel:
 			var key := item.strip_edges()
-			if not check((key in REMAINS or key in REMAINS_V) and not selected.has(key) and not film_endings
+			if not check((key in REMAINS or key in REMAINS_V or key in SHARD_TAKES) and not selected.has(key) and not film_endings
 					and OS.get_environment("CAST") in ["", "0"], "single remains take " + key):
 				get_tree().quit(2)
 				return
@@ -249,7 +253,7 @@ func _session(id: String, single := -1) -> void:
 		first_hand = int(OS.get_environment("HAND"))
 	var std := "+" in id
 	var remains := OS.get_environment("PAIR_SCENE") == "remains"
-	var plan: Dictionary = REMAINS.get(id, REMAINS_V.get(id, {}))
+	var plan: Dictionary = REMAINS.get(id, REMAINS_V.get(id, SHARD_TAKES.get(id, {})))
 	var setup := OS.get_environment("PAIR_SCENE") == "examples" and id in ["size+ice", "life+blood", "lightning+water"]
 	if std:
 		var syms := Array(id.split("+")).map(func(s): return Grammar.school(s).symbol)
@@ -270,8 +274,8 @@ func _session(id: String, single := -1) -> void:
 	var casts: Array = shot.casts if single < 0 else [shot.casts[single]]
 	if OS.get_environment("CAST") != "":
 		casts = Array(OS.get_environment("CAST").split(",")).map(func(i): return shot.casts[int(i)])
-	# Raise needs the School Lab. Both Bolts use the normal wide duel book.
-	var use_duel: bool = std and not (remains and plan.form == "raise")
+	# The Raise and Splinter fixtures use the School Lab. Bolts use the wide duel book.
+	var use_duel: bool = std and not (remains and (plan.form == "raise" or id in SHARD_TAKES))
 	m = await lab_match(casts[0][0], {"headless": false, "arena": String(shot.get("arena", "courtyard")) if OS.get_environment("ARENA") == "" else OS.get_environment("ARENA"), "pairs_both_seats": shot.get("both", false), "round_s": 300.0, "final_test_at_s": 290.0}.merged({"school_lab": false, "party": false, "foe": "still", "book": Wide.wide(), "clear_lane": true} if use_duel else ({"foe": "still"} if remains else {}), true))
 	if setup and OS.get_environment("PAIR_NOTES") == "1":
 		m.inputs[0].capture_mouse = false
@@ -299,6 +303,9 @@ func _session(id: String, single := -1) -> void:
 				observed[what] = c.told[what] if remains else true
 				if remains and id in REMAINS_V and c.ev == live.get("paid"):
 					_film_v_event(c, what, live)
+				if remains and id in SHARD_TAKES and what == "splintered" and c.ev == live.get("paid"):
+					live.receipt = c.ev
+					live.summon_cast = c.cast_id
 				if remains and what in ["raised", "rose", "gathered", "frozen"]:
 					var actor: Node3D
 					if id == "ice+necromancy":
@@ -308,6 +315,7 @@ func _session(id: String, single := -1) -> void:
 					else:
 						actor = c.get("body" if "water" in id else "walker") as Node3D
 					if is_instance_valid(actor) and actor.get_parent() == m.court and actor.get_meta(&"raised_by", -1) == m.wizard(0).f.get_instance_id():
+						live.summon_cast = c.cast_id
 						live.actor = actor
 						live.receipt = c.ev
 						print("FILM actor ", id, " ", _frame, " ", actor.global_position))
@@ -439,8 +447,8 @@ func _session(id: String, single := -1) -> void:
 			# Same flick on both takes. Only the release changes.
 			gesture.released_at = gesture.times[-1] + (Tuning.f("casting.beam_hold_s") + 0.35 if row[1] == "beam" else 0.33)
 		await draw(m.court, gesture, m.court.caster.wand_hand())
-		# Mantles and self-centred Novas can leave on release.
-		var out: bool = row[1] in ["imbue", "nova"] and pairs_of(m) != null and is_instance_valid(pairs_of(m).last) and pairs_of(m).last != before and pairs_of(m).last.spec.form == row[1]
+		# Mantles, Bursts and self-centred Novas can leave on release.
+		var out: bool = row[1] in ["imbue", "nova", "burst"] and pairs_of(m) != null and is_instance_valid(pairs_of(m).last) and pairs_of(m).last != before and pairs_of(m).last.spec.form == row[1]
 		if not check(out or m.court.caster.charged(), "%s %s drawn" % [row[0], row[1]]):
 			var r: RecognitionResult = m.casters[0].ctx.last_result
 			print("FILM read ", r.ending if r != null else "", " ", r.quality if r != null else -1)
@@ -511,6 +519,16 @@ func _session(id: String, single := -1) -> void:
 				# He looks a little past his man, so that his own hat does not hide what he has done.
 				m.court.caster.cam.yaw += deg_to_rad(10.0 if std else 7.0) / 36.0
 			if remains:
+				if (id == "fire+necromancy" or id in SHARD_TAKES) and not live.has("embedded"):
+					var material := "bone_splinter" if id == "fire+necromancy" else "ice_shard"
+					for piece: SolidPieces.Piece in m.court.solid.lodged_on(foe):
+						if piece.mat == material and piece.cast == live.get("summon_cast", -1):
+							if not live.has("embedded") or piece.size_m > live.embedded.size_m:
+								live.embedded = piece
+					if live.has("embedded"):
+						var pin: SolidPieces.Piece = live.embedded
+						live.detail = OS.get_environment("PAIR_DETAIL") == "shards"
+						print("FILM embedded ", _frame, " ", pin.part.part_name, " ", pin.pos, " ", close.unproject_position(pin.pos))
 				_remains_view(star, live, false)
 			elif close.current:
 				_close_up(star, false)
@@ -518,7 +536,7 @@ func _session(id: String, single := -1) -> void:
 		if remains:
 			print("FILM remains ", id, " ", observed.keys())
 			# A direct bone spear and a ground seam operate on the rival himself.
-			var direct := id in ["necromancy+telekinesis", "blades+necromancy"]
+			var direct := id in SHARD_TAKES or id in ["necromancy+telekinesis", "blades+necromancy"]
 			check(live.has("receipt") and live.receipt == live.paid and (bone == null or bone.state == SolidPieces.GONE),
 				("direct contact from this drawing " if direct else "registered summon from this drawing ") + id)
 			var hit: String = plan.payoff
@@ -526,7 +544,9 @@ func _session(id: String, single := -1) -> void:
 			if id in REMAINS_V:
 				contact = _film_v_seen(id, observed, live, foe)
 			elif hit == "scattered":
-				contact = int(observed.get(hit, 0)) > 0 and observed.get("splinter") == foe
+				contact = int(observed.get(hit, 0)) > 0 and observed.get("splinter") == foe and live.has("embedded")
+			elif id in SHARD_TAKES:
+				contact = observed.get(hit) == foe and live.has("embedded")
 			elif hit == "kickback":
 				contact = observed.has(hit) and observed.get("punch") == foe and (observed[hit].axis as Vector3).dot(observed[hit].v) < 0.0
 			else:
@@ -672,6 +692,34 @@ func _remains_view(foe: Fighter, live: Dictionary, cut: bool) -> void:
 		lens = 34.0
 	elif live.has("airborne"):
 		lens = 78.0
+	if live.get("detail", false):
+		var p: SolidPieces.Piece = live.embedded
+		if p.state == SolidPieces.LODGED:
+			var place := m.court.solid.world_xform(p)
+			if not live.has("angle"):
+				var out := place.basis.z
+				var side := out.cross(UP)
+				if side.dot(Vector3.BACK) < 0.0:
+					side = -side
+				live.angle = (out * 0.71 + side * 0.84 + UP * 0.15).normalized()
+			if p.mat == "ice_shard":
+				var axis := place.basis.z
+				var rot := axis.cross(UP)
+				if rot.dot(live.angle) < 0.0:
+					rot = -rot
+				var target := (axis * 0.81 + rot * 0.85 + UP * 0.34).normalized()
+				live.angle = (live.angle as Vector3).lerp(target, 0.1).normalized()
+			var eye: Vector3 = place.origin + live.angle * 1.37
+			eye.y = maxf(eye.y, 0.21)
+			view = Transform3D(Basis.IDENTITY, eye).looking_at(place.origin, UP)
+			lens = 28.0
+			if p.mat == "ice_shard":
+				close.global_transform = close.global_transform.interpolate_with(view, 0.12)
+				close.fov = lerpf(close.fov, 44.0 if p.lodge_age < 0.7 else 31.0, 0.1)
+				return
+		elif not live.has("free"):
+			live.free = true
+			print("FILM detached ", _frame, " ", p.state_name())
 	close.global_transform = view if cut else close.global_transform.interpolate_with(view, 0.06)
 	close.fov = lens if cut else lerpf(close.fov, lens, 0.06)
 	close.current = true
