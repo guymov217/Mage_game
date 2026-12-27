@@ -606,7 +606,7 @@ func shoot(a: Creature, school: String, at: Vector3, power: float = 1.0) -> void
 
 
 func strike(a: Creature, school: String, power: float = 1.0) -> void:
-	strike_at(a.pos(), school, power)
+	strike_at(a.pos(), school, power, "", null, {}, Vector3.ZERO, null, a.get_instance_id())
 
 
 func paper_cut(a: Creature, power: float) -> void:
@@ -616,7 +616,7 @@ func paper_cut(a: Creature, power: float) -> void:
 	var target: VoxelPart = wizard.f.arm[side].fore
 	if not is_instance_valid(target) or target.severed:
 		return
-	strike_at(a.pos(), "air", power, "", target)
+	strike_at(a.pos(), "air", power, "", target, {}, Vector3.ZERO, null, a.get_instance_id())
 
 
 ## A creature's attack reaches the wizard. `hit` is the swept contact (collider, position, shape)
@@ -624,7 +624,7 @@ func paper_cut(a: Creature, power: float) -> void:
 ## (only `target`, when one is given) is found here, so the blow lands, takes voxels and pushes
 ## where it touched him. `velocity` and `spec` give the momentum of a real spell (mass x speed).
 func strike_at(origin: Vector3, school: String, power: float, payload := "", target: VoxelPart = null,
-		hit := {}, velocity := Vector3.ZERO, spec: SpellSpec = null) -> bool:
+		hit := {}, velocity := Vector3.ZERO, spec: SpellSpec = null, beast_id := 0) -> bool:
 	if finished or not wizard.f.alive:
 		return false
 	var contact := _contact_on_wizard(origin, target, hit)
@@ -642,6 +642,8 @@ func strike_at(origin: Vector3, school: String, power: float, payload := "", tar
 		return false
 	var ev := HitEvent.new()
 	ev.point = at
+	if beast_id != 0:
+		ev.set_meta(&"attacking_creature", beast_id)
 	ev.part = String(part.part_name)
 	ev.velocity = incoming * force
 	ev.normal = -incoming

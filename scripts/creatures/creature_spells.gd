@@ -142,7 +142,7 @@ func hostile_from(a: Creature, origin: Vector3, school: String, at: Vector3, pow
 	if direction.is_zero_approx():
 		direction = Vector3.FORWARD
 	_shot(origin, direction * float(_cfg.hostile_speed), float(_cfg.hostile_radius),
-			school, power, null, _parts(a), 0.0, true, payload)
+			school, power, null, _parts(a), 0.0, true, payload, {}, a.get_instance_id())
 	return _shots.back()
 
 
@@ -244,7 +244,7 @@ func _execute(ev: CastEvent, source: Creature = null, target := Vector3.ZERO, or
 					g = float(_cfg.arc_gravity)
 					velocity.y += 0.5 * g * distance / maxf(spec.speed_mps, 0.1)
 				var r := spec.radius_m * float(_cfg.bolt_core)
-				_shot(_clear(tip, velocity, r), velocity, r, spec.subject, spec.power, spec, _parts(shooter), g, enemy, spec.payload, hop)
+				_shot(_clear(tip, velocity, r), velocity, r, spec.subject, spec.power, spec, _parts(shooter), g, enemy, spec.payload, hop, source.get_instance_id() if enemy else 0)
 			"burst":
 				_burst(tip, aim, spec, source)
 			"beam", "nova", "imbue":
@@ -386,7 +386,7 @@ func _world_hit(start: Vector3, delta: Vector3, radius: float, skip: Array[RID],
 
 
 func _shot(origin: Vector3, velocity: Vector3, radius: float, school: String, power: float,
-		spec: SpellSpec, ignored: Array[RID], gravity := 0.0, enemy := false, payload := "", hop := {}) -> void:
+		spec: SpellSpec, ignored: Array[RID], gravity := 0.0, enemy := false, payload := "", hop := {}, beast_id := 0) -> void:
 	var color := Caster.school_color(school)
 	var target = null
 	if spec != null and spec.homing and not enemy:
@@ -397,7 +397,7 @@ func _shot(origin: Vector3, velocity: Vector3, radius: float, school: String, po
 				best = alignment
 				target = a
 	var s := {"pos": origin, "v": velocity, "radius": radius, "school": school, "power": power,
-			"spec": spec, "id": _spell_id, "enemy":enemy, "payload": payload, "exclude": ignored, "target": target, "gravity": gravity, "visual": null,
+			"spec": spec, "id": _spell_id, "enemy":enemy, "beast_id":beast_id, "payload": payload, "exclude": ignored, "target": target, "gravity": gravity, "visual": null,
 			"color": color, "left": Tuning.f("aim.max_range_m"), "bounces": spec.bounces if spec != null else 0}
 	if not hop.is_empty():
 		s.hop = hop
@@ -476,7 +476,7 @@ func _travel(s: Dictionary, dt: float) -> bool:
 		if enemy and body.fighter == director.wizard.f:
 			if fx:
 				fx.strike(p, face, "body", body)
-			s.landed = _strike_wizard(start, s.school, s.power, s.payload, hit, v, spec)
+			s.landed = _strike_wizard(start, s.school, s.power, s.payload, hit, v, spec, int(s.get("beast_id", 0)))
 			if s.landed and s.has("master_leaf"):
 				var hand: String = director.wizard.wand_side()
 				var arm: Dictionary = director.wizard.f.arm.get(hand,{})
@@ -586,8 +586,8 @@ func _cover(body, at: Vector3, direction: Vector3, school: String, power: float)
 ## matter never passes through or vanishes: a shard or small stone lodges in the struck part,
 ## a great chunk (or anything the Ward stops) bounces off in pieces, and fluids splash.
 func _strike_wizard(origin: Vector3, school: String, power: float, payload: String, hit: Dictionary,
-		velocity: Vector3, spec: SpellSpec) -> bool:
-	var landed: bool = director.strike_at(origin, school, power, payload, null, hit, velocity, spec)
+		velocity: Vector3, spec: SpellSpec, beast_id := 0) -> bool:
+	var landed: bool = director.strike_at(origin, school, power, payload, null, hit, velocity, spec, beast_id)
 	if landed and school == "water" and not director.active.is_empty() and director.active[0].memory.has("vault"):
 		director.disrupt("ink",2.0,0.14)
 	if not hit.has("position"):
@@ -691,7 +691,7 @@ func _burst(tip: Vector3, aim: Vector3, spec: SpellSpec, source: Creature = null
 			var hit := _sweep(tip, diff, 0.0, _parts(source), true)
 			if hit.get("collider") is VoxelPart and hit.collider.fighter == director.wizard.f:
 				contacts.append({"at": hit.position, "surface": "body"})
-				_strike_wizard(tip, spec.subject, spec.power, spec.payload, hit, Vector3.ZERO, spec)
+				_strike_wizard(tip, spec.subject, spec.power, spec.payload, hit, Vector3.ZERO, spec, source.get_instance_id())
 		targets.clear()
 	for a: Creature in targets:
 		if not is_instance_valid(a) or a.is_queued_for_deletion():
@@ -777,7 +777,7 @@ func _retire_summon(body: Variant) -> void:
 func _field(spec: SpellSpec, at: Vector3, axis: Vector3, source: Creature = null, origin := Vector3.INF) -> void:
 	var root := _anchor(at)
 	var kind := spec.form
-	var field := {"id": _spell_id, "enemy": source != null, "source": source, "visual": root, "spec": spec, "axis": axis, "next": 0.0,
+	var field := {"id": _spell_id, "enemy": source != null, "source": source, "beast_id": source.get_instance_id() if source != null else 0, "visual": root, "spec": spec, "axis": axis, "next": 0.0,
 			"origin": origin, "life": spec.duration_s, "center": at, "panels": [], "reach": spec.radius_m}
 	if kind in ["wall", "rune"] or (kind == "raise" and field.enemy):
 		var cap := int(_cfg.rune_cap) if kind == "rune" else Tuning.i("duel.max_walls")
@@ -1010,7 +1010,7 @@ func _field_step(field: Dictionary, dt: float) -> bool:
 					continue
 				power *= float(_cfg.beam_power)
 		if field.enemy:
-			director.strike_at(center, spec.subject, power, spec.payload)
+			director.strike_at(center, spec.subject, power, spec.payload, null, {}, Vector3.ZERO, null, int(field.get("beast_id", 0)))
 		else:
 			var origin := center
 			if spec.form == "wall":
@@ -1086,7 +1086,7 @@ func _beam(field: Dictionary, dt: float) -> bool:
 			director.visitors.impact(hit.visitor, spec, power, hit.position)
 		elif body is VoxelPart:
 			if enemy and body.fighter == director.wizard.f:
-				_strike_wizard(start, spec.subject, power, spec.payload, hit, Vector3.ZERO, spec)
+				_strike_wizard(start, spec.subject, power, spec.payload, hit, Vector3.ZERO, spec, int(field.get("beast_id", 0)))
 			elif enemy and body.fighter is Creature:
 				_stray(hit, spec.subject, power, spec.payload, axis, 0.0)
 			elif not enemy and body.fighter is Creature:

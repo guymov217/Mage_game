@@ -1142,6 +1142,8 @@ func _flush() -> void:
 			continue
 		var ev := HitEvent.new()
 		ev.caster_id = p.caster.slot if is_instance_valid(p.caster) else -1
+		if is_instance_valid(p.caster) and p.caster is Creature:
+			ev.set_meta(&"attacking_creature", p.caster.get_instance_id())
 		ev.kind = p.kind
 		ev.school = p.school
 		ev.spell_name = p.form

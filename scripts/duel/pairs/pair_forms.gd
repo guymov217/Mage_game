@@ -210,11 +210,26 @@ func stream(dt: float) -> Dictionary:
 	return {"from": hand, "dir": dir, "to": to, "hit": hit if to == hit.get("at", Vector3.INF) else {}}
 
 
+## Wizard seats and creature instance IDs are independent. Keep only
+## the ID across the deferred reply, never a reference to a dead body.
+static func coat_hit(h: HitEvent, at: Vector3) -> Dictionary:
+	return {"slot": h.caster_id, "beast": int(h.get_meta(&"attacking_creature", 0)), "at": at}
+
+
+static func coat_from(f: Fighter, reply: Dictionary) -> bool:
+	if not is_instance_valid(f) or not f.alive or f.is_queued_for_deletion():
+		return false
+	var id := int(reply.get("beast", 0))
+	if id != 0:
+		return f is Creature and f.get_instance_id() == id
+	return not f is Creature and int(reply.slot) >= 0 and f.slot == int(reply.slot)
+
+
 ## A coat over the caster; `hit` is told of every blow he takes from another while it lasts: (HitEvent, VoxelPart).
 func set_coat(hit: Callable) -> void:
 	coat = spec.duration_s
 	court.hits.landed.connect(func(h: HitEvent, f: Fighter, part: VoxelPart, _res: Dictionary) -> void:
-		if coat > 0.0 and f == source and h.caster_id != source.slot:
+		if coat > 0.0 and f == source and (h.caster_id != source.slot or h.has_meta(&"attacking_creature")):
 			hit.call(h, part))
 
 

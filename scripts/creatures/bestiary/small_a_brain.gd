@@ -422,6 +422,7 @@ func blow(f: Fighter, part: VoxelPart, J: float, kind := "blunt", school := "bea
 	dir = dir.normalized() if dir.length() > 0.001 else Vector3.FORWARD
 	var speed_ := maxf(1.0, num("blow_speed_mps", 5.0))
 	var ev := HitEvent.new()
+	ev.set_meta(&"attacking_creature", c.get_instance_id())
 	ev.school = school
 	ev.kind = kind if kind in ["cut", "stab", "blunt", "burn", "push"] else "blunt"
 	ev.point = part.global_position - dir * part.half_ext.length() * 0.5
@@ -441,6 +442,7 @@ func blow(f: Fighter, part: VoxelPart, J: float, kind := "blunt", school := "bea
 ## A blast of `J` N s and radius `r` from `centre` on every fighter but itself (Knockback.on_blast + the parts it reaches).
 func blast(centre: Vector3, J: float, r: float, school := "beasts", kind := "blunt") -> int:
 	var ev := HitEvent.new()
+	ev.set_meta(&"attacking_creature", c.get_instance_id())
 	ev.school = school
 	ev.kind = kind
 	ev.point = centre

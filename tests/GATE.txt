@@ -578,3 +578,4 @@ test_pairs_tear_blur
 test_pairs_starfall
 test_pairs_concussion
 test_pairs_wave3q
+test_psychic_coats

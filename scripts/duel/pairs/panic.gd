@@ -101,7 +101,7 @@ func _shed(h: HitEvent, p: VoxelPart) -> void:
 	if retired or coat <= 0.0 or not is_instance_valid(p):
 		return
 	coat = 0.0
-	_reply = {"at": p.global_position, "slot": h.caster_id}
+	_reply = coat_hit(h, p.global_position)
 	note("shed", p)
 
 
@@ -110,7 +110,7 @@ func _grab() -> void:
 		return
 	if coat > 0.0:
 		for w: Wizard in court.wizards:
-			if is_instance_valid(w) and source.grabbed_by == w:
+			if is_instance_valid(w) and (source.grabbed_by == w or source.grabbed_by == w.f):
 				coat = 0.0
 				_reply = {"at": source.torso.global_position, "slot": w.f.slot}
 				note("shed", w.f)
@@ -119,7 +119,7 @@ func _grab() -> void:
 		return
 	var a: Vector3 = _reply.at
 	for f: Fighter in others():
-		if not f is Creature and f.slot != _reply.slot:
+		if not coat_from(f, _reply):
 			continue
 		var p := brushes(f, a, float(cfg.coat_m))
 		if p != null and sees(a, p.global_position):
