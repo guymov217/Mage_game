@@ -484,6 +484,8 @@ func _preview(s: Stroke) -> void:
 		preview = {}
 		return
 	preview = {"school": est.subject, "cost": est.mana_cost, "debt": maxf(0.0, est.mana_cost - pool.mana), "perfect": est.perfect}
+	if Grammar.extras(est).get("blood_mantle", false):
+		preview.debt = est.blood_debt
 
 
 ## A school's colour (data/schools.json; colour-blind safe: tools/palette_check.py).
@@ -666,7 +668,19 @@ func _on_released(s: Stroke, lock: Vector3) -> void:
 		return
 	ev.blood_debt = spec.blood_debt
 	if spec.blood_debt > 0.0:
-		ev.wound_bleed = _debt_wound(ev, spec.blood_debt)
+		# Keep the gross quote on the event for paid-cast validation.
+		# Only a real Blood release can spend a previously collected drop.
+		var due := spec.blood_debt
+		if not refuse and not spec.backfire and spec.subject == "blood" and has_meta(&"paired_ledger"):
+			var ledger := get_meta(&"paired_ledger") as Node
+			if is_instance_valid(ledger):
+				var tender := clampf(float(ledger.pay(self, ev, due)), 0.0, due)
+				if tender > 0.0:
+					ev.set_meta(&"paid_from_bowl", tender)
+					pool.blood_debt_total = maxf(0.0, pool.blood_debt_total - tender)
+					due -= tender
+		if due > 0.0:
+			ev.wound_bleed = _debt_wound(ev, due)
 	if bool(Grammar.extras(spec).get("wand_damage", false)):
 		ev.wand_voxels_lost = _chip_wand()
 	_final_colors(r, spec)

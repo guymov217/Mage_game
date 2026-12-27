@@ -95,7 +95,7 @@ func step(dt: float) -> void:
 		if not is_instance_valid(p) or p.severed or p.missing:
 			continue
 		var d := origin.distance_to(p.global_position)
-		if d < gap and c.sees(origin, p.global_position):
+		if preload("res://scripts/duel/pairs/scent_hunt.gd").prefer(f, c.source, victim, d, gap) and c.sees(origin, p.global_position):
 			gap = d
 			victim = f
 			toe = p

@@ -306,7 +306,7 @@ func act(dt: float) -> void:
 		if not eligible(f) or struck.has(f.get_instance_id()):
 			continue
 		var p := _weak(f, origin, true)
-		if is_instance_valid(p) and p.global_position.distance_to(origin) < nearest:
+		if is_instance_valid(p) and preload("res://scripts/duel/pairs/scent_hunt.gd").prefer(f, source, target if is_finite(nearest) else null, p.global_position.distance_to(origin), nearest):
 			nearest = p.global_position.distance_to(origin)
 			target = f
 			marked = p

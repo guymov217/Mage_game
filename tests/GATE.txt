@@ -662,3 +662,12 @@ test_pairs_wave3aa
 test_pairs_aa_returns
 test_pairs_aa_provenance
 test_pairs_aa_wound_order
+test_pairs_blood_bank
+test_pairs_wring
+test_pairs_ripsaw
+test_pairs_crimson
+test_pairs_blood_scent
+test_pairs_bruise_bleed
+test_pairs_wave3ab
+test_pairs_ab_provenance
+test_pairs_ab_comparison

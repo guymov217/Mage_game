@@ -105,6 +105,13 @@ const SHOTS := {
 		[["M", "Y"], "nova", "ahead", 2.2], [["M", "Y"], "wall", "ahead", 2.8], [["M", "Y"], "raise", "near", 3.0], [["Y", "M"], "raise", "near", 3.6]]},
 }
 const Wide := preload("res://tests/pair_duel_kit.gd")
+# Optional close examples for the wound-dependent spells. Unlabelled
+# comparisons continue to use an untouched yard with no preceding cut.
+const WOUND_SHOTS := {
+	"telekinesis+blood": "drawn_from", "blood+telekinesis": "wrung",
+	"blades+blood": "ragged", "blood+blades": "crimson",
+	"water+blood": "scent", "earth+blood": "swelling", "fire+blood": "boiled",
+}
 const TAKE_S := 2.6
 const WIDE_S := 1.7
 const REST := 300          ## steps between two takes, picture off
@@ -228,7 +235,10 @@ func _run() -> void:
 		# Each angle uses the same intact yard. Once torn out, a real
 		# support or a wooden prop cannot be used in the next take.
 		var stock := _pair_id in ["animation+fire", "animation+earth"] and not film_endings and OS.get_environment("CAST") == ""
-		for index in (3 if stock else 1):
+		# A second blade through the very same cut is a follow-up.
+		# Give each angle fresh skin so each hit earns its own wound.
+		var blade := OS.get_environment("PAIR_SCENE") == "wounds" and _pair_id in ["blades+blood", "blood+blades"] and not film_endings and OS.get_environment("CAST") == ""
+		for index in (3 if stock or blade else 1):
 			_stands = false
 			_drawing = false
 			pace = 1.0
@@ -237,7 +247,7 @@ func _run() -> void:
 			_due.clear()
 			casts_std = []
 			get_viewport().disable_3d = true
-			await _session(_pair_id, index if stock else -1)
+			await _session(_pair_id, index if stock or blade else -1)
 			close.queue_free()
 			await Kit.close(self, m)
 			m = null
@@ -281,6 +291,7 @@ func _session(id: String, single := -1) -> void:
 	m.inputs[1].frame_clock = true
 	var observed := {}
 	# Opt in for the iron examples only. Standard comparison takes stay unarmoured.
+	var wound_demo := OS.get_environment("PAIR_SCENE") == "wounds" and WOUND_SHOTS.has(id)
 	var iron_demo := OS.get_environment("PAIR_SCENE") == "iron" and std
 	if iron_demo and id in ["ice+metal", "metal+blades"]:
 		m.wizard(1).f.set_armor_pieces(["lorica", "manica"])
@@ -293,10 +304,17 @@ func _session(id: String, single := -1) -> void:
 				live.blows.append(h.school))
 	if setup or remains:
 		_stands = true
-	if setup or single >= 0 or iron_demo or remains:
+	if setup or single >= 0 or iron_demo or remains or wound_demo:
 		pairs_of(m).said.connect(func(c: Node, what: String) -> void:
 			if c.spec.subject + "+" + c.spec.payload == id:
 				observed[what] = c.told[what] if remains else true
+				if wound_demo and c.ev == live.get("wound_receipt") and what == WOUND_SHOTS[id]:
+					var foe_body := m.wizard(1).f
+					if what == "drawn_from":
+						live.wound_seen = c.told[what] == foe_body and c.stored > 0.0
+					else:
+						var wound_part: Variant = c.told[what]
+						live.wound_seen = wound_part is VoxelPart and wound_part.fighter == foe_body
 				if remains and id in REMAINS_V and c.ev == live.get("paid"):
 					_film_v_event(c, what, live)
 				if remains and what in ["raised", "rose", "gathered", "frozen"]:
@@ -352,7 +370,7 @@ func _session(id: String, single := -1) -> void:
 		var foe := m.wizard(1).f
 		if iron_demo:
 			observed.clear()
-		if std and _shot > 0:
+		if std and _shot > 0 and not (single >= 0 and wound_demo):
 			get_viewport().disable_3d = not film_endings
 			await Kit.steps(self, REST)              # (a man held a moment ago cannot be held again: defense.cc_immunity_s)
 			for i in 2:
@@ -385,7 +403,12 @@ func _session(id: String, single := -1) -> void:
 					continue
 				bone.state = SolidPieces.REST
 				bone.ground = true
-		if setup and id == "life+blood":
+		var wound_close: bool = wound_demo and "close" in row and row[1] == "bolt"
+		var open_first: bool = wound_close and id in ["telekinesis+blood", "water+blood", "fire+blood"]
+		if open_first:
+			_stands = true
+			await Kit.steps(self, 28)
+		if open_first or (setup and id == "life+blood"):
 			# Open a wound with a real blade. A fresh cut from Leech itself
 			# must never be the source of its own healing.
 			var ci := m.court.caster
@@ -397,7 +420,7 @@ func _session(id: String, single := -1) -> void:
 			await tap(m.court, ci.wand_hand())
 			await Kit.steps(self, HZ)
 			var vein := preload("res://scripts/duel/pairs/leech_vine.gd").nearest(foe, foe.torso.global_position)
-			if not check(vein != null and foe.alive, "real blade wound before Life"):
+			if not check(vein != null and foe.alive, "real blade wound before " + id):
 				continue
 		# Film the prerequisite as input too. There is no pool on dry stone.
 		if id == "telekinesis+water":
@@ -454,6 +477,9 @@ func _session(id: String, single := -1) -> void:
 		if std:
 			var receipt: CastEvent = pairs_of(m).last.ev if out else m.casters[0].charge.ev
 			var spell: SpellSpec = receipt.spec
+			if wound_close:
+				live.wound_receipt = receipt
+				live.wound_seen = false
 			if remains:
 				live.paid = receipt
 				if not check(receipt.stroke != null and (bone == null or bone.state == SolidPieces.REST), "drawn before any stock is spent " + id):
@@ -515,6 +541,10 @@ func _session(id: String, single := -1) -> void:
 			elif close.current:
 				_close_up(star, false)
 			await get_tree().physics_frame
+		if wound_close:
+			print("FILM wound ", id, " ", observed.keys())
+			check(live.get("wound_seen", false), "rival wound " + id + " " + WOUND_SHOTS[id])
+			live.erase("wound_receipt")
 		if remains:
 			print("FILM remains ", id, " ", observed.keys())
 			# A direct bone spear and a ground seam operate on the rival himself.
@@ -551,7 +581,7 @@ func _session(id: String, single := -1) -> void:
 			await frames(290)
 			book.queue_free()
 			await frames(3)
-		if single >= 0:
+		if single >= 0 and not wound_demo:
 			print("FILM material ", id, " ", observed.keys())
 			check(observed.has("lifted") and (row[1] != "wall" or observed.has("barricade")), "real material " + id + " " + row[1])
 		print("FILM take ", _shot, " ", began, " ", fired, " ", _frame)

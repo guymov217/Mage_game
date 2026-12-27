@@ -775,6 +775,9 @@ func seek(goal: Vector3, speed: float, dt: float) -> void:
 		# Limit a voluntary rush to the ordinary walking pace.
 		# Preserve knockback, gravity, grabs and scripted attacks.
 		speed = minf(speed, float(get_meta(&"winded_gasp").pace))
+	# Wring limits only an active creature's intended walking pace.
+	if has_meta(&"wrung_wound"):
+		speed *= clampf(float(get_meta(&"wrung_wound")), 0.56, 1.0)
 	var desired := (offset * BRAKE_DISTANCE_RATE).limit_length(maxf(speed, 0.0))
 	var dv := desired - torso.linear_velocity
 	if goal.y <= 0.0:

@@ -69,7 +69,7 @@ func find_target() -> Fighter:
 		var d := (f as Fighter).torso.global_position.distance_to(c.pos())
 		if c.has_meta(&"tear_range_m") and d > float(c.get_meta(&"tear_range_m")):
 			continue
-		if d < bd:
+		if preload("res://scripts/duel/pairs/scent_hunt.gd").prefer(f, null, best, d, bd, int(c.memory.get("summoner", -1))):
 			bd = d
 			best = f
 	return best

@@ -4751,7 +4751,18 @@ func control(dt: float, inp_in: Dictionary) -> void:
 	for i in parts.size():
 		var p: VoxelPart = parts[i]
 		bleed = p.bleed_step(bleed, dt, beat, clot, clot_k)
+	# Internal loss stays inside the body. Resolve it before the ledger
+	# measures external spills or allocates a drop to any active bowl.
+	if has_meta(&"bruise_cast"):
+		var bruise_cast := get_meta(&"bruise_cast") as Node
+		if is_instance_valid(bruise_cast):
+			blood = maxf(0.0, blood - float(bruise_cast.closed_loss(self, dt)))
+	var blood_start := blood
 	blood = maxf(0.0, blood - blood_lost(bleed, dt))
+	if blood_start > blood and has_meta(&"paired_ledger"):
+		var ledger := get_meta(&"paired_ledger") as Node
+		if is_instance_valid(ledger):
+			ledger.lost(self, blood_start - blood)
 	if dying > 0.0:
 		# At death's door: no blood comes back, and the door shuts when the time is up.
 		blood = minf(blood, 12.0)
@@ -10389,7 +10400,9 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 	part.hp = maxf(0.0, part.hp - dmg)
 	res.dmg = dmg
 	# Blood runs from every cut and stab that opened the skin (a bruise does not bleed).
-	if hit.get("necrotic_cut", false):
+	if hit.get("necrotic_cut", false) or hit.get("closed_contact", false):
+		# A pulse under the skin or a water jet can still take matter.
+		# Neither adds external flow to an undamaged or an older cut.
 		part.bleed = bleed_before
 	if not detached and type != "blunt" and part.bleed > 0.05 and not hit.get("necrotic_cut", false):
 		part.add_drip(lp.clamp(-part.half_ext, part.half_ext))

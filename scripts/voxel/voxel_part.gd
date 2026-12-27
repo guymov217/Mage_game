@@ -2385,6 +2385,11 @@ func bleed_step(sum: float, dt: float, beat: float, clot: float, clot_k: float) 
 	# Pause the wound itself. Thawing never rewinds care received inside.
 	if (bleed > 0.0 or artery > 0.0 or stump) and (has_meta(&"cocoon_dry") or has_meta(&"rime_stump")):
 		return sum
+	# Only a cut through the swelling changes this external flow.
+	if has_meta(&"deep_bruise"):
+		var swelling: Variant = get_meta(&"deep_bruise")
+		if is_instance_valid(swelling):
+			sum += float(swelling.cut_bonus(self))
 	var pb := bleed
 	var pa := artery
 	# A brief pause or surge belongs to one live seal. Keep the underlying
@@ -2396,19 +2401,42 @@ func bleed_step(sum: float, dt: float, beat: float, clot: float, clot_k: float) 
 			if flow < 0.0:
 				return sum
 			sum += flow - pb - pa
+	# A paused frost wound returned above. A telekinetic finger can
+	# affect the actual drain only when that seal no longer owns it.
+	if not has_meta(&"chilblain_hold") and has_meta(&"blood_finger"):
+		var finger := get_meta(&"blood_finger") as Node
+		if is_instance_valid(finger):
+			var change := float(finger.vein_flow(self, pb, pa, dt))
+			if change < 0.0:
+				return sum
+			sum += change
 	sum += pb + pa
-	if pb != 0.0:
+	# One washed cut owns the wet multiplier and pauses clotting only
+	# while still wet. Do not apply a second wet crescent on top.
+	var washed := false
+	if has_meta(&"scented_cut"):
+		var dye: Variant = get_meta(&"scented_cut")
+		if is_instance_valid(dye):
+			var extra := float(dye.scent_bonus(self, pb, pa))
+			if extra >= 0.0:
+				sum += extra
+				washed = true
+	if pb != 0.0 and not washed:
 		# A wet crescent keeps its cut open until the water dries or freezes.
 		# A single timestamp per part prevents overlapping streaks multiplying.
 		var wet := has_meta(&"razor_wet_until") and VoxelPart.clock() < float(get_meta(&"razor_wet_until"))
 		if wet:
 			sum += pb * (Tuning.f("blades.wet_bleed_mult") - 1.0)
 		else:
-			bleed = maxf(0.0, pb - clot - pb * clot_k)
+			if has_meta(&"edge_flow"):
+				var cuts: Variant = get_meta(&"edge_flow")
+				bleed = cuts.clot_step(pb, clot, clot_k)
+			else:
+				bleed = maxf(0.0, pb - clot - pb * clot_k)
 	if not drips.is_empty():
 		update_drips()
 	if pa != 0.0 or not spurts.is_empty() or not runs.is_empty():
-		update_blood(dt, beat)
+		update_blood(dt, beat, washed)
 	if stump:
 		stump_t += dt
 		sum += 2.5 * maxf(0.0, 1.0 - stump_t / 12.0)
@@ -2501,8 +2529,9 @@ func open_wound(lp: Vector3, out: Vector3, cut_artery: bool, rate := 6.0, fresh_
 
 ## Each tick: the blood runs further down while the part bleeds; the jets pulse with the heart
 ## (`beat` 0..1, 0 when it has stopped). Painting is a few voxels a tick at most.
-func update_blood(dt: float, beat: float) -> void:
-	artery = maxf(0.0, artery - dt * ARTERY_CLOSE)
+func update_blood(dt: float, beat: float, washed := false) -> void:
+	if not washed:
+		artery = maxf(0.0, artery - dt * ARTERY_CLOSE)
 	var flow := bleed + artery
 	for s in spurts:
 		if is_instance_valid(s.node):

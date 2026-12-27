@@ -200,7 +200,7 @@ func act(dt: float) -> void:
 		if not eligible(f):
 			continue
 		var point := skin_at(f, a)
-		if a.distance_to(point) < best and walker.clear_to(point):
+		if preload("res://scripts/duel/pairs/scent_hunt.gd").prefer(f, source, _aim, a.distance_to(point), best) and walker.clear_to(point):
 			best = a.distance_to(point)
 			_aim = f
 			var d := (point - a).slide(UP).normalized()

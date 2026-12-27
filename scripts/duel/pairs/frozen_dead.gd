@@ -175,7 +175,9 @@ func _victim(body: Walker, e: Dictionary, near_only: bool) -> Fighter:
 			continue
 		var point := skin_at(f, at)
 		var d := (point - at).slide(UP)
-		if d.length() > range_m or absf(point.y - at.y) > 1.23 or not body.clear_to(point):
+		if d.length() > (float(cfg.reach_m) if near_only else 1.94) or absf(point.y - at.y) > 1.23 or not body.clear_to(point):
+			continue
+		if is_instance_valid(best) and preload("res://scripts/duel/pairs/scent_hunt.gd").prefer(best, source, f, range_m, d.length()):
 			continue
 		if e.mode not in ["raise", "wall", "rune"] or not near_only:
 			var forward: Vector3 = e.way

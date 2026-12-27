@@ -872,6 +872,8 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 		hyps.append_array(returns)
 	if k0 > f.first_k and back > 0 and not _seam_stab(hyps, corners, back, syms, opts, strict):
 		_closed_return(hyps, corners, back, syms, opts, strict)
+	if k0 > f.first_k and back >= 3 and inner_stops.is_empty():
+		_arch_hook(hyps, pts, P.ts, glyph_speed * f.h, back, syms, opts, strict)
 	if not _return_over_line(hyps, corners, syms, opts, strict):
 		_hook_pass(hyps, pts, cum, total, syms, opts, strict)
 	if back > 0 and back + 4 < n and _has_power("imbue") and not hyps.is_empty() \
@@ -1122,8 +1124,35 @@ func _ring_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, t
 			best["apex"] = join
 			best["gpts"] = prefix
 			top = float(exact["score"])
-		elif not hyps.is_empty() or top < 0.88 or not _arch_in_ring(pts, cum, total, int(best["cut"])):
+		elif not hyps.is_empty() or top < 0.88:
 			return
+		elif not _arch_in_ring(pts, cum, total, int(best.cut)):
+			# A fast exit can put the grid point on the outer circle.
+			# Look back within one grid step. Both independent loop
+			# checks and the identity of the inner sign must still agree.
+			var refined := false
+			for k in range(int(best.cut) - 1, 5, -1):
+				if cum[int(best.cut)] - cum[k] > total * float(_nova_deep[2]):
+					break
+				if not _arch_in_ring(pts, cum, total, k):
+					continue
+				var prefix := pts.slice(0, k + 1)
+				var form := _loop_form(pts, k, prefix)
+				if form.get("ending", "") != "nova":
+					continue
+				var arc := _search(prefix, syms, opts, strict)
+				if arc.label != read or float(arc.score) < maxf(0.88, top - _nova_deep_gain):
+					continue
+				best.cut = k
+				best.apex = k
+				best.gpts = prefix
+				best.dir = form.dir
+				best.xloops = int(form.get("loops", 0))
+				top = float(arc.score)
+				refined = true
+				break
+			if not refined:
+				return
 	var whole := _search(pts, syms, opts, strict)
 	# (small loops at the end of a whole glyph are its modifier, not a lasso's)
 	var bare := _strip_loops(pts, _bbox(pts).size.length())
@@ -1458,6 +1487,31 @@ func _hook_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, t
 			gone.append(hy)   # (no corner parts it from the glyph's last line, and the glyph does not miss that line)
 	for hy: Dictionary in gone:
 		hyps.erase(hy)
+
+
+## A fast hook from an open arch may pass its starting point before
+## turning towards the player. A stab just past the turn then reads
+## as a different, closed symbol. Check both legs independently.
+func _arch_hook(hyps: Array, pts: PackedVector2Array, times: PackedFloat32Array, pace: float, back: int, syms: Array, opts: Dictionary, strict: float) -> void:
+	if hyps.size() != 2 or pace <= 0.0 or back + 3 >= pts.size():
+		return
+	var hook: Dictionary = hyps[0] if hyps[0].ending == "imbue" else hyps[1]
+	var stab: Dictionary = hyps[0] if hyps[0].ending == "rune" else hyps[1]
+	if hook.ending != "imbue" or not hook.closes or hook.apex != back or hook.cut > back - 3 \
+			or stab.ending != "rune" or stab.cut != back + 1 or hook.stop_cue or stab.stop_cue:
+		return
+	var run := times[back] - times[back - 2]
+	var home := times[-1] - times[back + 1]
+	if run <= 0.0 or home <= 0.0 or pts[back].distance_to(pts[back - 2]) < pace * _jump * run \
+			or pts[-1].distance_to(pts[back + 1]) < pace * _jump * home:
+		return
+	var arc := _search(hook.gpts, syms, opts, strict)
+	var closed := _search(stab.gpts, syms, opts, strict)
+	if arc.label == "" or GlyphBank.is_closed(arc.label) or closed.label == "" or not GlyphBank.is_closed(closed.label) \
+			or float(arc.score) < maxf(0.88, float(closed.score) + 2.0 * _hook_clear):
+		return
+	hook.closes = false
+	hyps.erase(stab)
 
 
 ## A pointed loop can finish with a downward stab at its seam.

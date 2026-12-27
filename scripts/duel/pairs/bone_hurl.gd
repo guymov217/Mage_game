@@ -245,7 +245,7 @@ func _walk(e: Dictionary, dt: float) -> Fighter:
 		if not eligible(f):
 			continue
 		var gap := flat_gap(f, w.global_position)
-		if gap < best and w.clear_to(skin_at(f, w.global_position + UP)):
+		if gap < float(cfg.notice_m) and preload("res://scripts/duel/pairs/scent_hunt.gd").prefer(f, source, target, gap, best) and w.clear_to(skin_at(f, w.global_position + UP)):
 			best = gap
 			target = f
 	if not is_instance_valid(target):
