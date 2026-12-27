@@ -2033,7 +2033,7 @@ func _write_glow(list: Array) -> void:
 				if d < bd:
 					bd = d
 					best = s
-			if best != null and bd < reach:
+			if best != null and bd < reach and not best.get("lightless",false):
 				# (In sixteenths, and written again only when it moves one: the heat changes a
 				# little every tick of the fire, and every burning voxel's fine cells were written
 				# again each time, a frame's hitch for a few limbs alight. The flame's flicker is
@@ -4227,7 +4227,7 @@ func set_flames(on: bool) -> void:
 	if flames:
 		BurnFx.set_on(flames, on)
 		for s in spots:
-			if s.kind == "fire" and s.t > 0.0:
+			if s.kind == "fire" and s.t > 0.0 and not s.get("lightless",false):
 				flames.position = s.lp
 				break
 

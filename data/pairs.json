@@ -4052,5 +4052,347 @@
         "why": "set an eye beneath a planted guard"
       }
     ]
+  },
+  "fire+shadow": {
+    "script": "res://scripts/duel/pairs/smolder.gd",
+    "tuning": "lab.smolder",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "no_ward",
+          "still",
+          "far"
+        ],
+        "why": "Hide the far wand in a hood of live coals."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "he_draws",
+          "far",
+          "no_ward"
+        ],
+        "why": "Smother a distant moving pen in the first bank of coals."
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Screen my next drawing and rekindle a pursuer's sleeve."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "runs",
+          "near",
+          "no_ward"
+        ],
+        "why": "Make a runner cross the smoking curtain to see me."
+      }
+    ]
+  },
+  "shadow+fire": {
+    "script": "res://scripts/duel/pairs/lightless.gd",
+    "tuning": "lab.lightless",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "no_ward",
+          "still",
+          "far"
+        ],
+        "why": "Thread a dark wick into an exposed sleeve without lighting the lane."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "runs",
+          "near",
+          "no_ward"
+        ],
+        "why": "Burn a runner in a curtain of black flame."
+      },
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Catch the robe and timber in a single dark puff."
+      }
+    ]
+  },
+  "water+shadow": {
+    "script": "res://scripts/duel/pairs/ink.gd",
+    "tuning": "lab.ink",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "he_draws",
+          "no_ward",
+          "dry_hem",
+          "no_flames"
+        ],
+        "high": true,
+        "why": "Stain the face while the free hand is down."
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor",
+          "no_flames"
+        ],
+        "why": "Splash the rush inside the ink ring."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "runs",
+          "on_floor",
+          "no_flames"
+        ],
+        "why": "Hang a curtain across a runner's path."
+      },
+      {
+        "form": "nova",
+        "when": [
+          "near",
+          "on_floor",
+          "no_flames"
+        ],
+        "why": "Hide my next stroke in a pool at my feet."
+      }
+    ]
+  },
+  "earth+shadow": {
+    "script": "res://scripts/duel/pairs/soot_wand.gd",
+    "tuning": "lab.soot_wand",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "blacken the crystal before their next spell"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "far",
+          "still",
+          "no_ward"
+        ],
+        "why": "send the next shot through the powder gate"
+      },
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "shots",
+          "no_ward"
+        ],
+        "why": "let a fresh dust shell answer their volley"
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "runs",
+          "no_ward"
+        ],
+        "why": "throw gritty handfuls across the rush"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "on_floor",
+          "runs",
+          "no_ward"
+        ],
+        "why": "blacken a wand at the next footstep"
+      },
+      {
+        "form": "raise",
+        "when": [
+          "on_floor",
+          "cornered",
+          "no_ward"
+        ],
+        "why": "keep the edge of cover shedding coal"
+      }
+    ]
+  },
+  "shadow+earth": {
+    "script": "res://scripts/duel/pairs/dusk_stone.gd",
+    "tuning": "lab.dusk_stone",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "wall",
+        "when": [
+          "shots",
+          "no_ward"
+        ],
+        "why": "spend a hidden core on the incoming shot"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "no_ward"
+        ],
+        "why": "catch a stationary enemy with an unseen stone"
+      },
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "still",
+          "no_ward"
+        ],
+        "why": "drop grit where a close caster will stand"
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "runs",
+          "no_ward"
+        ],
+        "why": "knock the rush back in every direction"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "leave a falling tooth in the lane"
+      },
+      {
+        "form": "raise",
+        "when": [
+          "cornered",
+          "no_ward"
+        ],
+        "why": "raise a column behind the rush"
+      }
+    ]
+  },
+  "ice+shadow": {
+    "script": "res://scripts/duel/pairs/murk.gd",
+    "tuning": "lab.murk",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "wall",
+        "when": [
+          "cornered",
+          "on_floor"
+        ],
+        "why": "Make the floor unreadable at the exit."
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor"
+        ],
+        "why": "Lay a hidden sheet under a close pursuer."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "on_floor",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Slide a runner past the turn on a hidden sheet."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "ward"
+        ],
+        "why": "Set a low ice wall across the guarded approach."
+      },
+      {
+        "form": "nova",
+        "when": [
+          "near",
+          "on_floor"
+        ],
+        "why": "Conceal a floor trap beneath a still bank of low frost."
+      }
+    ]
   }
 }

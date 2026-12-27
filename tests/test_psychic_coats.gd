@@ -4,6 +4,11 @@ extends "res://tests/pair_robe_kit.gd"
 const Forms := preload("res://scripts/duel/pairs/pair_forms.gd")
 
 
+func test_s_coats_answer_their_own_creature() -> void:
+	for id: String in ["smolder", "lightless", "ink", "soot_wand", "dusk_stone", "murk"]:
+		await _return_in_story(id)
+
+
 func test_psychic_coats_return_only_to_the_actual_attacker() -> void:
 	for id: String in ["concussion", "hat_wick", "tear_blur", "panic", "looking_glass", "starfall"]:
 		await _return_in_story(id)

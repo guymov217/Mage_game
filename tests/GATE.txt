@@ -588,3 +588,10 @@ test_pairs_gaze_lock
 test_pairs_phantom_pain
 test_pairs_sight_edge
 test_pairs_wave3r
+test_pairs_smolder
+test_pairs_lightless
+test_pairs_ink
+test_pairs_soot_wand
+test_pairs_dusk_stone
+test_pairs_murk
+test_pairs_wave3s

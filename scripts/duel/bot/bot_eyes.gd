@@ -59,7 +59,7 @@ static func self_state(w: Wizard, cs: Caster) -> Dictionary:
 	var ward := DuelWard.of(w)
 	var dash := DuelDodge.of(w)
 	return {"pos": w.f.torso.global_position, "floor_y": w.f.torso.global_position.y - w.f.torso_y * w.f.S,
-		"down": w.f.state != "stand", "airborne": w.airborne(), "mana": cs.pool.mana,
+		"down": w.f.state != "stand", "airborne": w.airborne(), "mana": (0.0 if cs.pool.mana < Tuning.f("hud.low_mana") else Tuning.f("mana.max") * 0.5) if cs.pool.has_meta(&"soot_ink") else cs.pool.mana,
 		"focus": cs.pool.focus, "can_echo": cs.last_event != null and not cs.echo_pending(),
 		"ward": ward.state() if ward != null else {}, "can_ward": ward != null and ward.can_raise(),
 		"dash": dash.state() if dash != null else {}, "can_dash": dash != null and dash.can_dash()}
