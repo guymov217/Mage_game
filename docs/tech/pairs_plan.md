@@ -56,6 +56,7 @@ Counted from the data on 25 December. The older 24 also need their other forms: 
 | X | 6 | About 16 minutes per order | Light, two counters, hook replays and creature contacts |
 | Y | 6 | About 17 elapsed minutes per order | Includes a separate skeleton and shard pass, duel batches and the live dash comparison |
 | Z | 6 | About 12 minutes per order | Includes a second branch for boss guidance, live hook replay, movement comparisons and twelve extra duels |
+| AA | 6 | About 8 minutes per order | Includes mistaken Rune replay, two-player wound tests and bot batches |
 
 ### What to check in every batch (each of these was found late once)
 
@@ -577,6 +578,25 @@ With this group alone the bots planned 37 combinations, paid for 21 and landed e
 The bot samples a matching tactic for each affordable pair from a delayed sighting, with a preference for options outside its recent history. Fan Leaf can match a distant target even when that target is standing still. Both blade orders need a close target, a runner or a nearby drawing hand. To separate availability from effects, twelve more duels restricted combination choices to the three missing from the hit ledger. All ended. Frost Cocoon, Rime Hoop and Razorleaf had four, five and six paid releases and two, one and three credited hits respectively. Only two registered as direct projectile contacts. Full-book frequency and competitive balance still need review.
 
 All eighteen filmed drawings were clean. Two Bolt angles and a Wall per order produced 3,314 frames. Both blade Walls formed without a contact in these takes. Their separate crossing tests cover contact, and the Bolt shots show the root and coil on the body.
+
+### AA. Blood with Fire, Air and Ice in both orders (`game/pairs-wave3aa-2026-12-27`)
+
+| First, then second | When to choose it | Trade and escape |
+| --- | --- | --- |
+| Fire + Blood | Blood Plume reveals a wound with a red vapour trail. The nearest existing bleed supplies the trail. | An intact robe may catch but offers no bleed beacon. Water can turn the seed aside. |
+| Blood + Fire | Scald thaws a patch and keeps burning the skin through a roll. | It costs the casting arm blood and cannot spread to fuel. A wash clears it. |
+| Air + Blood | Scab Wind strips one facing seal and reopens that cut without starting a second arterial bleed. | Turn the healed side away. An already open wound is left alone. |
+| Blood + Air | Red Mist stains real bodies behind the first target and leaves the illusion clean. | The pigment washes off and cannot set up a wet target for another school. |
+| Ice + Blood | Chilblain pauses old bleeding before a stronger thaw. It can buy a moment to stitch a wound. | A stitch during the freeze stays closed. New cuts never get the surge. |
+| Blood + Ice | Red Crust leaves a slick that can cut a falling fighter. | Boots alone do not trigger the cut. Heat clears the ice and even the caster risks a fall. |
+
+**Order checks.** A paid Rime Hoop on the first player covered a fresh stump while the opponent's paid Bolt was in flight. Scab Wind opened only the newer facing cut. A Chilblain hit on the same kind of stump kept both seals in place. A stitch held through both thaws without regrowing the detached limb. Both players use the practice room's two-seat payment path.
+
+The recognizer could confuse a downward Rune with a return to the caster at the sharp point of a closed second glyph. It now retains the stab when only that corner gives a strong cue, both outlines agree and the preceding corner cannot be the start of a sharp hook. The live Ice then Blood sample is kept in the test suite. The private replay scored 598/598 including two corrected readings. None of the 14,224 additional generated comparisons changed.
+
+The editor import, 515 logic tests and 89 focused cases passed. The focused set includes 48 wizard forms, 36 moving-creature checks, Ward, two players, bot tactics and all 15 Wall outline comparisons at twelve metres. The largest overlap was 0.673. All 144 imperfect releases through the live pen cast the intended spell on the first attempt. Three generated hands per form sampled 0.16 to 0.40 noise. The moving arena review included 18 takes, with a distant Bolt, its impact and a Wall for each order.
+
+Across twelve seeds each, the earlier book, the six new orders alone and the full book produced median duel lengths of 46.6, 41.3 and 49.3 seconds. In the restricted sample the bots spent mana on all six orders. Red Mist showed no direct hit in that sample. Its pigment on real bodies and the clean illusion were checked separately. In the full book only Scald and Red Mist were paid for once each, with no recorded direct hit from either. This leaves open how often these tools will be used in mixed play and how strong they are in competition.
 
 ### Planned roster
 

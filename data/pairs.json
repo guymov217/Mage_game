@@ -6260,5 +6260,301 @@
         "why": "Put the hedge round their feet while they draw."
       }
     ]
+  },
+  "fire+blood": {
+    "script": "res://scripts/duel/pairs/blood_plume.gd",
+    "tuning": "lab.blood_plume",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "open_cut",
+          "no_ward",
+          "dry_hem"
+        ],
+        "why": "Turn an open wound into a beacon."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "open_cut",
+          "no_ward",
+          "dry_hem"
+        ],
+        "why": "Mark a wounded runner through cover smoke."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "open_cut",
+          "no_ward",
+          "dry_hem"
+        ],
+        "why": "Follow the red plume through the smoke."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "open_cut",
+          "no_ward",
+          "dry_hem"
+        ],
+        "why": "Keep the heat on a bleeding target."
+      }
+    ]
+  },
+  "blood+fire": {
+    "script": "res://scripts/duel/pairs/scald.gd",
+    "tuning": "lab.scald",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "healthy_arm",
+          "no_ward",
+          "dry_hem"
+        ],
+        "why": "Throw the hot spray into close company."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "healthy_arm",
+          "no_ward",
+          "dry_hem"
+        ],
+        "why": "Drench the runner in a hot curtain."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "healthy_arm",
+          "no_ward",
+          "dry_hem"
+        ],
+        "why": "Make a dry foe carry the splash."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "healthy_arm",
+          "no_ward",
+          "dry_hem"
+        ],
+        "why": "Sweep hot blood along the sleeves."
+      }
+    ]
+  },
+  "air+blood": {
+    "script": "res://scripts/duel/pairs/scab_wind.gd",
+    "tuning": "lab.scab_wind",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "closed_skin",
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "Peel a closed cut as the distant caster draws."
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "closed_skin",
+          "no_ward"
+        ],
+        "why": "Tear a seal while clearing space."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Force the runner through a cutting wind."
+      }
+    ]
+  },
+  "blood+air": {
+    "script": "res://scripts/duel/pairs/red_mist.gd",
+    "tuning": "lab.red_mist",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "healthy_arm",
+          "no_ward"
+        ],
+        "why": "Stain a still target with a piercing dart."
+      },
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "runs",
+          "healthy_arm",
+          "no_ward"
+        ],
+        "why": "Paint a rushing body before it slips by."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "he_draws",
+          "healthy_arm",
+          "no_ward"
+        ],
+        "why": "Mark the crossing while the enemy draws."
+      }
+    ]
+  },
+  "ice+blood": {
+    "script": "res://scripts/duel/pairs/chilblain.gd",
+    "tuning": "lab.chilblain",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "open_cut",
+          "no_ward"
+        ],
+        "why": "Spray the bleeding rival before they escape."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "he_draws",
+          "near",
+          "open_cut",
+          "no_ward"
+        ],
+        "why": "Keep those wounds on ice until their drawing ends."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "open_cut",
+          "no_ward"
+        ],
+        "why": "Seal a visible cut and let the thaw do the rest."
+      }
+    ]
+  },
+  "blood+ice": {
+    "script": "res://scripts/duel/pairs/red_crust.gd",
+    "tuning": "lab.red_crust",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward",
+          "healthy_arm"
+        ],
+        "why": "Spray their approach with sharp ice."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "runs",
+          "on_floor",
+          "no_ward",
+          "healthy_arm"
+        ],
+        "why": "Leave a slick in the runner’s path."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "he_draws",
+          "near",
+          "on_floor",
+          "no_ward",
+          "healthy_arm"
+        ],
+        "why": "Raise a glass screen while they draw."
+      }
+    ]
   }
 }
