@@ -100,7 +100,7 @@ func _cast(m: DuelMatch, ids: Array, point: Vector3) -> SolidPieces.Piece:
 		if not t.check(p!=null and p.cast==ev.get_meta(&"murk_cast",-1) and p.caster==m.wizard(0).f,"one physical body"):
 			return null
 		lab.launch(ev)
-		t.check(lab.serial==before+1 and p==lab.last_body and pairs.serial==serial,"same payment cannot be replayed")
+		t.check(not pairs.launch(ev) and lab.serial==before+1 and p==lab.last_body and pairs.serial==serial,"same payment cannot be replayed")
 	for i in 100:
 		if p.contacts>0 or p.ward_hit:
 			break

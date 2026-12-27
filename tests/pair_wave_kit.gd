@@ -242,7 +242,7 @@ func forms_on_a_beast(ids: Array) -> void:
 			var target := a.get_instance_id()
 			var witness := _watch_sweep(pairs_in(d), d.caster, a, id, form)
 			var c := await cast_at(d, a, BOOK[id], form)
-			var correct := t.check(is_instance_valid(c) and c.spec.form == form and c.ev.stroke != null
+			var correct: bool = t.check(is_instance_valid(c) and c.spec.form == form and c.ev.stroke != null
 					and c.spec.subject == GlyphBank.school_of(BOOK[id][0]) and c.spec.payload == GlyphBank.school_of(BOOK[id][1]),
 					"%s %s in a creature's room" % [id, form])
 			if correct and not witness.is_empty():
