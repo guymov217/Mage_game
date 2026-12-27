@@ -50,6 +50,7 @@ Counted from the data on 25 December. The older 24 also need their other forms: 
 | R | 8 | About eight minutes per order from joining through the last bot run | Includes retests, drawing regression, two camera angles, eight extra duels and packaging. Parallel preparation excluded. |
 | S | 6 | Roughly eight minutes per order | Includes the first smoke recording, visual revision, extra Smolder duels and repeat input on eight older orders. |
 | T | 6 | About twenty minutes per order in the follow-up session | Includes input reconstruction, two rounds of filming and three repeated duel samples after correcting the light path. |
+| U | 6 | About 13 minutes per order | Summoned bodies, paid-contact probes, close ring and hook corrections |
 
 ### What to check in every batch (each of these was found late once)
 
@@ -429,6 +430,22 @@ All 36 bot matches ended. Tier five won 10 without T, 11 with only T available f
 The first Bell Market footage showed a puff where a floor pin was expected. A ray to the moon hit the transparent academy boundary. The market without scenery also lacked its moon. Only rays towards the sky now ignore this boundary. Actual cover still blocks the light. The four college maps use the same moon settings with or without scenery. A new simulation checks both kinds of market, the physical boundary, a paid pin and its release under a solid roof. Both Bolt views and the Wall in the second recording show the pin. Import, focused suites, logic, input and the three primary duel sets were repeated after the correction.
 
 The total is 133 full registrations out of 756 mixed orders. The complete integration gate, human testing and network parity remain open, including the influence of decorative lamps near map edges.
+
+### U. What the bones do when they get up
+
+Six orders mix Necromancy with fire, water and air. Give Pyre a bone and its walking fuse throws hot fragments with separate trajectories and a shared impulse budget. Emberhold pins a running hem or reaches out for one burning embrace. The pile it leaves behind is passable. Water first makes its own wader and a short moving veil over the victim's face. A nearby ice impact turns the jet once without adding speed. Necromancy first needs a real bone for its dripping pursuer, downward grab and wet tracks. Backstop requires the victim to travel downwind into real arms. Bellows winds up and punches so hard it kicks itself backwards. A braced opponent still costs it a punch.
+
+The first wizard and beast sweeps hid a wrong release. An outer ring around a star became an eye, so a different Nova could remove material before the intended one. U now starts counting material on the requested paid cast before it acts. It checks a single paid event and ties body contact to that cast. A beast needs both missing cells and the matching spell ID. The original beast case now records 1,594 cells and the gust rather than an empty contact log.
+
+The recognizer keeps a second close ring cut when a weak first reading hides an independently closed outline. A slanted two-leg hook after a closed sign may fit even when its bounding diagonal overshoots the usual cap. Both legs must fit, turn back and pass the straightness check. Both cuts must agree on the sign and beat the competing Rune. Four new recorded strokes cover the bad ring, two hooks and the downstroke. Against T, 14 of 14,410 comparisons changed, all for the intended spell. All 93 recorded samples passed both locally and over the wire. The larger sample measures changes and does not imply perfect recognition.
+
+Editor import and scan passed, along with 507 logic tests and 68 focused physics tests. All 144 first strokes launched the intended paid order and form at synthetic noise 0.16, 0.28 and 0.40. The wizard sweeps covered 48 combinations, the moving beast sweeps covered 36 with separate Bolt and coat tests. Bellows and Keelbone gave the highest of 15 uncoloured wall overlaps at twelve metres, 0.537.
+
+All 36 primary bot duels ended. Tier five won 8 without U, 6 with only U as the mixed choices, and 9 with the full book. Median durations were 46, 39.4 and 51.1 seconds. The limited book gave 43 decisions, 25 launches, six projectile contacts and nine landed hit events. With the full book the one U decision never launched. Emberhold was absent from the primary series. With Emberhold as the only mixed choice, eight additional reversed duels produced one launch without a hit and twelve standard duels added five launches with two landed hits. These samples do not establish competitive balance.
+
+The standard Bell Market film contains two Bolts and a Wall per order. An additional six takes with PAIR_SCENE=remains use a staged bone wherever the recipe needs one, or no bone at all for the water body. Each shot checks the paid drawing, summon ownership and its own contact with the rival, including a real fragment hit and recoil opposite the punch. Both recordings use only the courtyard score.
+
+The running total is 139 of 756 mixed orders across eight forms. Full integration, human play and network parity remain open.
 
 ### Planned roster
 

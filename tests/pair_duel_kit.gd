@@ -1,6 +1,12 @@
 extends "res://tests/pair_kit.gd"
 ## A real offline duel, without the School Lab, whose books hold the unique pairs.
-const BOOK := {"dark_slit": ["barb", "crescent"],
+const BOOK := {"bellows": ["star", "spiral"],
+	"backstop": ["spiral", "star"],
+	"keelbone": ["star", "wave"],
+	"undertide": ["wave", "star"],
+	"emberhold": ["star", "M"],
+	"pyre": ["M", "star"],
+	"dark_slit": ["barb", "crescent"],
 	"blind_hem": ["crescent", "barb"],
 	"shadow_stake": ["C", "crescent"],
 	"hood_down": ["crescent", "C"],

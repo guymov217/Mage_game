@@ -4644,5 +4644,263 @@
         "why": "Cut close pursuers and slip behind a dark rim."
       }
     ]
+  },
+  "fire+necromancy": {
+    "script": "res://scripts/duel/pairs/pyre.gd",
+    "tuning": "lab.pyre",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "Splash the busy wand and wake nearby bones."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Light a trail across the path to nearby bones."
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Wake the nearest bones as the attackers close."
+      }
+    ]
+  },
+  "necromancy+fire": {
+    "script": "res://scripts/duel/pairs/emberhold.gd",
+    "tuning": "lab.emberhold",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Close a burning hand around a pursuer."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Fence in a runner with burning ribs."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "runs",
+          "no_ward"
+        ],
+        "why": "Catch the running robe by its hem."
+      }
+    ]
+  },
+  "water+necromancy": {
+    "script": "res://scripts/duel/pairs/undertide.gd",
+    "tuning": "lab.undertide",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "no_ward",
+          "no_flames"
+        ],
+        "why": "Raise a water body where the target stands."
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor",
+          "no_flames"
+        ],
+        "why": "Raise a water body at my feet as the pursuer closes."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward",
+          "no_flames"
+        ],
+        "why": "Make the pursuing runner cross the curtain."
+      }
+    ]
+  },
+  "necromancy+water": {
+    "script": "res://scripts/duel/pairs/keelbone.gd",
+    "tuning": "lab.keelbone",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "no_ward",
+          "no_flames"
+        ],
+        "why": "Soak a distant target with a splintered harpoon."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "runs",
+          "on_floor",
+          "no_ward",
+          "no_flames"
+        ],
+        "why": "Set the flooded grave under a runner."
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward",
+          "no_flames"
+        ],
+        "why": "Sweep a rival's feet while the wet arms rise."
+      }
+    ]
+  },
+  "air+necromancy": {
+    "script": "res://scripts/duel/pairs/backstop.gd",
+    "tuning": "lab.backstop",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Drive back the closest pursuit."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "he_draws",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "A gust on the crossing can sweep up loose bones."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "runs",
+          "no_ward",
+          "on_floor"
+        ],
+        "why": "Send the runner into a pair of waiting arms."
+      }
+    ]
+  },
+  "necromancy+air": {
+    "script": "res://scripts/duel/pairs/bellows.gd",
+    "tuning": "lab.bellows",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Burst a bone lance close to the rival."
+      },
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Use a fan of ribs to open space."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Save the single breath for a runner."
+      }
+    ]
   }
 }

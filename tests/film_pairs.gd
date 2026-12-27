@@ -4,6 +4,16 @@ extends "res://tests/pair_kit.gd"
 ## THE STANDARD TAKE: PAIR=water+fire (any row of data/pairs.json) needs no entry here. Every pair is filmed alike, in an ordinary duel:
 ## same yard, same distance, a Bolt at a walking man, then its Wall, at which he fires a stone. The game's own caption is hidden, and
 ## the frames of each take are printed for tools/pair_reel.py, which cuts and joins them, with names or without.
+## PAIR_SCENE=remains: one clean shot per order, as in the summon tests.
+## Only the loose bone is staged. The live cast must spend it and reach the rival.
+const REMAINS := {
+	"fire+necromancy": {"gap": 5.3, "form": "raise", "time": 3.65, "payoff": "scattered"},
+	"necromancy+fire": {"gap": 6.1, "form": "raise", "time": 3.85, "payoff": "hug"},
+	"water+necromancy": {"gap": 4.7, "form": "bolt", "time": 2.9, "payoff": "gasp"},
+	"necromancy+water": {"gap": 7.2, "form": "raise", "time": 3.85, "payoff": "dunk"},
+	"air+necromancy": {"gap": 6.0, "form": "bolt", "time": 2.65, "payoff": "caught"},
+	"necromancy+air": {"gap": 8.0, "form": "raise", "time": 3.25, "payoff": "kickback"},
+}
 const LANE_Z := 0.0                 # open floor beside whatever stands in the middle of an arena
 var GAP := (5.4 if "+" in OS.get_environment("PAIR") else 7.6) if OS.get_environment("GAP") == "" else float(OS.get_environment("GAP"))     # near enough to see a face
 var _side := 1.0
@@ -188,7 +198,19 @@ func _process(dt: float) -> void:
 ## PAIR may be a comma-separated reel. Keep one renderer and start a
 ## fresh match for each pair, so debris and damage stay in their own take.
 func _run() -> void:
-	for item in OS.get_environment("PAIR").split(",", false):
+	var reel := OS.get_environment("PAIR").split(",", false)
+	if OS.get_environment("PAIR_SCENE") == "remains":
+		if reel.is_empty():
+			reel = PackedStringArray(REMAINS.keys())
+		var selected := {}
+		for item in reel:
+			var key := item.strip_edges()
+			if not check(key in REMAINS and not selected.has(key) and not film_endings
+					and OS.get_environment("CAST") in ["", "0"], "single remains take " + key):
+				get_tree().quit(2)
+				return
+			selected[key] = true
+	for item in reel:
 		_pair_id = item.strip_edges()
 		if not check(_pair_id in SHOTS or ("+" in _pair_id and _pair_id in Pairs.table()), "film pair " + _pair_id):
 			continue
@@ -217,6 +239,8 @@ func _session(id: String, single := -1) -> void:
 	if OS.get_environment("HAND") != "":
 		first_hand = int(OS.get_environment("HAND"))
 	var std := "+" in id
+	var remains := OS.get_environment("PAIR_SCENE") == "remains"
+	var plan: Dictionary = REMAINS.get(id, {})
 	var setup := OS.get_environment("PAIR_SCENE") == "examples" and id in ["size+ice", "life+blood", "lightning+water"]
 	if std:
 		var syms := Array(id.split("+")).map(func(s): return Grammar.school(s).symbol)
@@ -231,11 +255,15 @@ func _session(id: String, single := -1) -> void:
 			# unlabelled takes used in a recognition comparison.
 			GAP = 8.7 if id == "size+ice" else (1.6 if id == "lightning+water" else 5.4)
 			casts_std = [[syms, "nova", "ahead", 3.1, "shot", "still"]] if id == "lightning+water" else [[syms, "bolt", "now", 3.0, "close", "still"]]
-	var shot: Dictionary = {"arena": "bell_market", "casts": casts_std} if std else SHOTS[id]
+		if remains:
+			casts_std = [[syms, plan.form, "now", plan.time, "close", "still"]]
+	var shot: Dictionary = {"arena": "courtyard" if remains else "bell_market", "casts": casts_std} if std else SHOTS[id]
 	var casts: Array = shot.casts if single < 0 else [shot.casts[single]]
 	if OS.get_environment("CAST") != "":
 		casts = Array(OS.get_environment("CAST").split(",")).map(func(i): return shot.casts[int(i)])
-	m = await lab_match(casts[0][0], {"headless": false, "arena": String(shot.get("arena", "courtyard")) if OS.get_environment("ARENA") == "" else OS.get_environment("ARENA"), "pairs_both_seats": shot.get("both", false), "round_s": 300.0, "final_test_at_s": 290.0}.merged({"school_lab": false, "party": false, "foe": "still", "book": Wide.wide(), "clear_lane": true} if std else {}, true))
+	# Raise needs the School Lab. Both Bolts use the normal wide duel book.
+	var use_duel: bool = std and not (remains and plan.form == "raise")
+	m = await lab_match(casts[0][0], {"headless": false, "arena": String(shot.get("arena", "courtyard")) if OS.get_environment("ARENA") == "" else OS.get_environment("ARENA"), "pairs_both_seats": shot.get("both", false), "round_s": 300.0, "final_test_at_s": 290.0}.merged({"school_lab": false, "party": false, "foe": "still", "book": Wide.wide(), "clear_lane": true} if use_duel else ({"foe": "still"} if remains else {}), true))
 	if setup and OS.get_environment("PAIR_NOTES") == "1":
 		m.inputs[0].capture_mouse = false
 		m.inputs[0].set_process_input(false)
@@ -247,12 +275,19 @@ func _session(id: String, single := -1) -> void:
 	var iron_demo := OS.get_environment("PAIR_SCENE") == "iron" and std
 	if iron_demo and id in ["ice+metal", "metal+blades"]:
 		m.wizard(1).f.set_armor_pieces(["lorica", "manica"])
-	if setup:
+	var live := {}
+	if setup or remains:
 		_stands = true
-	if setup or single >= 0 or iron_demo:
+	if setup or single >= 0 or iron_demo or remains:
 		pairs_of(m).said.connect(func(c: Node, what: String) -> void:
 			if c.spec.subject + "+" + c.spec.payload == id:
-				observed[what] = true)
+				observed[what] = c.told[what] if remains else true
+				if remains and what in ["raised", "rose", "gathered"]:
+					var actor := c.get("body" if "water" in id else "walker") as Node3D
+					if is_instance_valid(actor) and actor.get_parent() == m.court and actor.get_meta(&"raised_by", -1) == m.wizard(0).f.get_instance_id():
+						live.actor = actor
+						live.receipt = c.ev
+						print("FILM actor ", id, " ", _frame, " ", actor.global_position))
 	for at: Vector3 in shot.get("wood", []):
 		m.court.add_wood_screen(at, 0.5)
 	if shot.get("hurt", false):
@@ -265,7 +300,10 @@ func _session(id: String, single := -1) -> void:
 		m.wizard(1).f.set_meta(&"duel_side", 0)
 		m.wizard(1).f.set_meta(&"duel_players", 4)
 	for i in 2:
-		m.wizard(i).f.teleport(Vector3((i - 0.5) * GAP, 0.0, LANE_Z + (0.0 if i == 0 else 0.9)), true)
+		if remains:
+			m.wizard(i).f.teleport(Vector3((i - 0.5) * float(plan.gap), 0.0, 4.8), true)
+		else:
+			m.wizard(i).f.teleport(Vector3((i - 0.5) * GAP, 0.0, LANE_Z + (0.0 if i == 0 else 0.9)), true)
 	close = Camera3D.new()
 	close.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	close.fov = 42.0
@@ -296,6 +334,24 @@ func _session(id: String, single := -1) -> void:
 				m.wizard(i).f.teleport(Vector3((i - 0.5) * GAP, 0.0, LANE_Z + 0.9 * i), true)
 			await Kit.steps(self, 40)
 		var began := _frame
+		var mark := Vector3.ZERO
+		var bone: SolidPieces.Piece
+		if remains:
+			var foot := foe.torso.global_position.slide(UP)
+			mark = m.wizard(0).f.torso.global_position.slide(UP) + Vector3.RIGHT * 2.72
+			match id:
+				"necromancy+water": mark = foot - Vector3.RIGHT * 4.12
+				"air+necromancy": mark = foot - Vector3.RIGHT * 1.1
+				"necromancy+air": mark = foot - Vector3.RIGHT * 2.45
+			if id != "water+necromancy":
+				var stock := mark + (Vector3.BACK * 0.67 if id == "necromancy+air" else Vector3.ZERO)
+				bone = m.court.solid.spawn({"mat": "bone_chunk", "school": "necromancy", "cls": "bone",
+					"form": "bolt", "heat": 0.0, "size_m": 0.19, "mass_kg": 0.45, "pos": stock + UP * 0.11,
+					"vel": Vector3.ZERO, "clash": false})
+				if not check(bone != null, "stock " + id):
+					continue
+				bone.state = SolidPieces.REST
+				bone.ground = true
 		if setup and id == "life+blood":
 			# Open a wound with a real blade. A fresh cut from Leech itself
 			# must never be the source of its own healing.
@@ -359,12 +415,16 @@ func _session(id: String, single := -1) -> void:
 		if not out:
 			await Kit.steps(self, 24)
 			await _clear_shot(String(row[2]), foe)
-			aim_at(m, _spot(String(row[2]), foe))
+			aim_at(m, mark if remains and row[1] == "raise" else _spot(String(row[2]), foe))
 			if std and stills == "":
 				get_viewport().disable_3d = false
 		if std:
 			var receipt: CastEvent = pairs_of(m).last.ev if out else m.casters[0].charge.ev
 			var spell: SpellSpec = receipt.spec
+			if remains:
+				live.paid = receipt
+				if not check(receipt.stroke != null and (bone == null or bone.state == SolidPieces.REST), "drawn before any stock is spent " + id):
+					continue
 			if not check(spell.subject+"+"+spell.payload==id and spell.form==row[1] \
 					and (receipt.blood_debt > 0.0 or receipt.mana_before > receipt.mana_after) \
 					and spell.quality==RecognitionResult.Quality.CLEAN,"clean "+id+" "+String(row[1])):
@@ -391,7 +451,9 @@ func _session(id: String, single := -1) -> void:
 		_shot += 1
 		var star: Fighter = m.wizard(0).f if "self" in row else foe
 		_wide = "wide" in row
-		if "close" in row or "self" in row:
+		if remains:
+			_remains_view(star, live, true)
+		elif "close" in row or "self" in row:
 			_close_up(star, true)
 		_due = Array(OS.get_environment("AT").split_floats(",")) if stills != "" else []
 		var n := roundi(float(row[3]) * HZ)
@@ -415,9 +477,23 @@ func _session(id: String, single := -1) -> void:
 			elif row[1] != "beam" and i >= 8 and i < 44 and not ("still" in row):
 				# He looks a little past his man, so that his own hat does not hide what he has done.
 				m.court.caster.cam.yaw += deg_to_rad(10.0 if std else 7.0) / 36.0
-			if close.current:
+			if remains:
+				_remains_view(star, live, false)
+			elif close.current:
 				_close_up(star, false)
 			await get_tree().physics_frame
+		if remains:
+			print("FILM remains ", id, " ", observed.keys())
+			check(live.has("receipt") and live.receipt == live.paid and (bone == null or bone.state == SolidPieces.GONE), "registered summon from this drawing " + id)
+			var hit: String = plan.payoff
+			var contact := false
+			if hit == "scattered":
+				contact = int(observed.get(hit, 0)) > 0 and observed.get("splinter") == foe
+			elif hit == "kickback":
+				contact = observed.has(hit) and observed.get("punch") == foe and (observed[hit].axis as Vector3).dot(observed[hit].v) < 0.0
+			else:
+				contact = observed.get(hit) == foe
+			check(contact, "rival sees " + hit)
 		if iron_demo:
 			print("FILM impact ", id, " ", row[1], " ", observed.keys())
 		if answer:
@@ -447,6 +523,24 @@ func _session(id: String, single := -1) -> void:
 				c = x
 				var g: Variant = x.get("roots")
 				print("FILM told ", x.name, " ", x.spec.form, " ", x.told.keys(), " ", x.told.get("gripped", x.told.get("lodged", "")), " nodes ", g.pos.size() if g != null else 0, " char ", Array(g.state).filter(func(q): return q >= 2).size() if g != null else 0)
+
+
+## Follow the actual walker and the victim, leaving the heading fixed during a fall.
+## The south wall is at z=8. The columns at z=3.5 stay behind both subjects.
+func _remains_view(foe: Fighter, live: Dictionary, cut: bool) -> void:
+	var at := foe.torso.global_position
+	at.y = clampf(at.y, 0.76, 1.03)
+	var other := at
+	if is_instance_valid(live.get("actor")):
+		other = live.actor.global_position + UP * 0.94
+	var centre := at.lerp(other, 0.5)
+	var from := centre + Vector3(-0.46, 1.04, 2.63)
+	from.z = minf(7.54, from.z)
+	var view := Transform3D(Basis.IDENTITY, from).looking_at(centre, UP)
+	var lens := clampf(51.0 + (at.distance_to(other) - 1.8) * 7.1, 51.0, 78.0)
+	close.global_transform = view if cut else close.global_transform.interpolate_with(view, 0.06)
+	close.fov = lens if cut else lerpf(close.fov, lens, 0.06)
+	close.current = true
 
 
 ## Keep the camera running while the opponent draws his own Fire Bolt.
