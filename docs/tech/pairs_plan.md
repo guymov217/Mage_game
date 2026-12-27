@@ -345,6 +345,12 @@ Six orders use the eight ordinary forms. Fire into Psychic interrupts a stride w
 - The editor import and 499 logic tests passed. The separate noisy first-draw run launched 141 of 144 requested casts. The three paid errors all involved Earth then Psychic. Wall with seed 36 became Earth then Water Orbit. Imbue with seeds 12 and 24 became Rune. The errors recurred in the twelve-draw follow-up. Preserve those controls for the next reader pass.
 - Q accounts for 113 complete registrations including the prior batches. The partial Fire then Nature and repeated schools are outside the count. These are development checks. Full-school balance, human reading and campaign-wide regression remain separate.
 
+#### P and Q drawing follow-up
+
+- The second sign can already be closed before a Wall crosses its start again. Check where the exit leaves the outline. For Imbue, compare the same sign on both sides of the acceleration into the hook and keep the Rune as a competing read. A fast departure onto the Nova ring can move the detected corner by one sample. Revisit the bend only if the stroke actually curls around the open sign. These decisions use the path, speed and existing recognition thresholds.
+- Regression replays covered the raw and packed strokes, including all six original failures. In a comparison of 11,148 readings the change recovered 15 requested results and lost no previously correct school and ending. This includes two simulated hands on six endings across the 28 by 28 ordered grid. It does not test every possible gesture.
+- Repeating the paid first draws in the game gave 288 of 288 intended releases across P and Q together, up from 282. Each of the twelve orders used eight endings and the same three pens (noise 0.16, 0.28 and 0.40 with tilt 0, -4 and +7 degrees). The editor import and all 503 logic cases passed. These figures describe generated input. Human testing is still needed.
+
 ### Planned roster
 
 | First school | Second school |
