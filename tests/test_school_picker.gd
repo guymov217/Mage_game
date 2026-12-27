@@ -123,7 +123,12 @@ func test_picker_limits_real_input_and_remembers_order() -> void:
 	t.eq(player.symbols, ["wave"], "edits do not change the live caster until confirmed")
 	picker.close()
 	t.eq(player.symbols, ["Z", "triangle"], "both real templates, in the chosen order")
-	t.eq(player.forms_allowed, ["bolt", "rune", "raise"], "the school lab also supports floor casts")
+	# Shiver and Insulator both own eight endings. The school lab keeps
+	# its floor casts first and opens the pair's other five in book order.
+	var storm := ["bolt", "rune", "raise", "burst", "beam", "wall", "nova", "imbue"]
+	t.eq(player.forms_allowed, storm, "all and only the Lightning and Ice endings")
+	for form: String in storm:
+		t.check(player.form_allowed(form), "the caster admits " + form)
 	t.check(not player.earth_spring, "an experimental loadout cannot use Earth Raise")
 	t.eq(bot.symbols, bot_symbols, "bot was not edited")
 	t.eq(m.inputs[0].strokes_begun, starts, "no synthetic stroke")
@@ -140,6 +145,7 @@ func test_picker_limits_real_input_and_remembers_order() -> void:
 	picker = m.court.get_node("SchoolPicker")
 	t.eq(picker._choices, ["Z", "triangle"], "the next round restores the choice")
 	t.eq(player.symbols, ["Z", "triangle"], "the new caster receives the saved vocabulary")
+	t.eq(player.forms_allowed, storm, "the next round restores the pair's endings")
 	picker.open()
 	picker._tiles["triangle"].pressed.emit()
 	picker.close()

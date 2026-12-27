@@ -2,6 +2,7 @@ extends RefCounted
 ## Open ribs, elbow and knee joints. One figure is made of suspended water
 ## and the other of salt-stained bone, with water running between the ribs.
 const UP := Vector3.UP
+const Skull := preload("res://scripts/duel/pairs/risen_skull.gd")
 const SEA := [Color("104760"), Color("147d86"), Color("41babe"), Color("8ee2dd")]
 const GLASS := Color("dffdf3")
 const DEEP := Color("142f49")
@@ -44,7 +45,7 @@ static func _walker(c: Node, out: Array, solid: bool, t: float) -> void:
 	var em := 0.03 if solid else 0.23
 	var phase: float = c.stride * 6.68
 	var ribs := foot + UP * (1.16 + 0.039 * cos(phase * 2.0)) * k + dir * stretch * 0.24
-	var head := ribs + UP * 0.488 * k + dir * (0.095 + stretch * 0.14)
+	var head := ribs + UP * 0.488 * k + dir * (0.095 + stretch * 0.14) * k
 	var hip := foot + UP * 0.78 * k
 	var captive: bool = c.attached()
 	if captive:
@@ -63,34 +64,40 @@ static func _walker(c: Node, out: Array, solid: bool, t: float) -> void:
 			var spread := (0.287 - 0.021 * j) * k
 			for i in 9:
 				var angle := i * PI / 8.9
-				var p := arc + right * sin(angle) * spread - dir * cos(angle) * 0.185 * k - UP * 0.064 * sin(angle)
+				var p := arc + right * sin(angle) * spread - dir * cos(angle) * 0.185 * k - UP * 0.064 * sin(angle) * k
 				out.append(VoxelShape.cube(p, 0.088 * k, skin[3 if i < 5 else 2], em, 0.96, 0.82))
 		var shoulder := ribs + right * 0.32 * k + UP * 0.197 * k
 		var swing := sign_ * sin(phase)
-		var elbow := shoulder + right * 0.09 - UP * (0.31 - stretch * 0.18) * k + dir * (0.39 * stretch - 0.113 * swing)
-		var wrist := elbow + dir * (0.33 - 0.127 * swing) + UP * (0.21 * stretch - 0.106) * k
+		var elbow := shoulder + k * (right * 0.09 - UP * (0.31 - stretch * 0.18) + dir * (0.39 * stretch - 0.113 * swing))
+		var wrist := elbow + dir * (0.33 - 0.127 * swing) * k + UP * (0.21 * stretch - 0.106) * k
 		if captive:
 			wrist = head + dir * 0.32 + right * 0.1
 			elbow = head + right * 0.42 - UP * 0.074
 		rod(out, shoulder, elbow, 0.115 * k, skin[2], em)
 		rod(out, elbow, wrist, 0.094 * k, skin[3], em)
 		for j in 3:
-			var digit := wrist + right * (j - 1) * 0.068
+			var digit := wrist + right * (j - 1) * 0.068 * k
 			rod(out, digit, digit + (dir * 0.14 - UP * 0.096) * k, 0.058 * k, skin[2], em)
 		if not captive:
 			var upper := hip + right * 0.134 * k
-			var knee := upper + dir * (0.137 + swing * 0.132) - UP * 0.36 * k
-			var heel := foot + right * 0.19 * k + dir * swing * 0.268 + UP * (0.09 + 0.094 * maxf(0.0, cos(phase) * sign_)) * k
+			var knee := upper + dir * (0.137 + swing * 0.132) * k - UP * 0.36 * k
+			var heel := foot + right * 0.19 * k + dir * swing * 0.268 * k + UP * (0.09 + 0.094 * maxf(0.0, cos(phase) * sign_)) * k
 			rod(out, upper, knee, 0.14 * k, skin[2], em)
 			rod(out, knee, heel, 0.11 * k, skin[3], em)
-			rod(out, heel, heel + dir * 0.21, 0.123 * k, skin[2], em)
-		# Cheekbone, deep eye socket, three stepped incisors.
-		out.append(VoxelShape.cube(head + right * 0.091, 0.242 * k, skin[2], em))
-		out.append(VoxelShape.cube(head + right * 0.088 + dir * 0.136, 0.106 * k, DEEP, 0.0))
-		out.append(VoxelShape.cube(head + right * 0.087 + dir * 0.197, 0.047 * k, SEA[3] if solid else GLASS, 0.52))
-		for j in 3:
-			var pos := head - UP * (0.115 + 0.018 * j) * k + right * (0.024 + j * 0.049) + dir * 0.115
-			out.append(VoxelShape.cube(pos, 0.061 * k, skin[3], em))
+			rod(out, heel, heel + dir * 0.21 * k, 0.123 * k, skin[2], em)
+	if solid and not frozen:
+		Skull.draw(out, head, dir, k * 0.86, 0.83, stretch, SEA[3])
+	else:
+		# A translucent water double keeps the same tidal palette as its ribs.
+		for x: float in [-1.0, 1.0]:
+			var right := side * x
+			var temple := head + right * 0.091 * k
+			out.append(VoxelShape.cube(temple, 0.242 * k, skin[2], em))
+			out.append(VoxelShape.cube(temple + dir * 0.136 * k, 0.106 * k, DEEP, 0.0))
+			out.append(VoxelShape.cube(temple + dir * 0.197 * k, 0.047 * k, GLASS, 0.52))
+			for j in 3:
+				var pos := head + k * (-UP * (0.115 + 0.018 * j + 0.059 * stretch) + right * (0.024 + j * 0.049) + dir * 0.115)
+				out.append(VoxelShape.cube(pos, 0.061 * k, skin[3], em))
 	if not solid or frozen:
 		for j in 23:
 			var angle := j * 2.4 + t * 1.81

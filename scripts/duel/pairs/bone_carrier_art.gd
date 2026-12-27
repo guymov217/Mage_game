@@ -40,13 +40,11 @@ static func paint(c: Node, out: Array) -> void:
 	var side := way.cross(UP)
 	if is_instance_valid(c.walker):
 		var w: Node = c.walker
-		Rib.body(out, w, t, false)
+		var wrists := Rib.body(out, w, t, Rib.Role.REAPER)
 		var dir: Vector3 = w.face
 		var sway := dir.cross(UP)
 		for sign_: float in [-1.0, 1.0]:
-			var swing := float(w.fist) if sign_ > 0 else 0.0
-			var p: Vector3 = w.global_position + UP * (1.05 + 0.23 * float(w.breath)) * float(w.growth)
-			p += sway * sign_ * (0.62 - 0.25 * (w.curl + swing)) + dir * (0.56 + 0.69 * swing)
+			var p := wrists[1 if sign_ > 0 else 0] + dir * 0.071 * float(w.growth)
 			crescent(out, p, dir, 0.48 * float(w.growth), sign_ * (0.78 + 1.56 * w.breath))
 		if c.charge > 0.0 and is_instance_valid(c.marked):
 			var mark: Vector3 = c.marked.global_position

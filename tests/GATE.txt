@@ -635,3 +635,5 @@ test_pairs_glint
 test_pairs_surgical
 test_pairs_wave3x
 test_pairs_x_returns
+test_necromancy_pose
+test_pairs_u_returns
