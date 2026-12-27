@@ -19,7 +19,7 @@ func _process(dt: float) -> void:
 	global_transform = Transform3D(SolidPieces.basis_fwd(piece.vel), piece.pos)
 	set_cubes(paint.call(age, piece.vel.length()))
 	var d := VfxDirector.current
-	if is_instance_valid(d):
+	if is_instance_valid(d) and glow != Color.BLACK:
 		if handle < 0:
 			handle = d.lights.request("travel", glow, 3.0, 4.5, piece.pos)
 		d.lights.move(handle, piece.pos)

@@ -311,5 +311,8 @@ func hazard(at: Vector3, own: Fighter = null) -> Vector3:
 			continue      # (his own fire burns him like anybody's)
 		var spot: Vector3 = c.hazard(at)
 		if spot.is_finite():
+			# A low bank hides floor traps even from a rival's tactical reader.
+			if is_instance_valid(own) and _alive().any(func(bank): return bank != c and bank.has_method(&"hides_floor") and bank.hides_floor(spot, own)):
+				continue
 			return spot
 	return Vector3.INF

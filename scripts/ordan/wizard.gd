@@ -386,8 +386,9 @@ func _update_glow() -> void:
 	if _tip_light == null:
 		return
 	var has_wand: bool = held_wand() != null and f.alive
-	_tip_light.visible = has_wand and not tip_light_off
-	_tip_orb.visible = has_wand
+	var bright := has_wand and not has_meta(&"soot_ink")
+	_tip_light.visible = bright and not tip_light_off
+	_tip_orb.visible = bright
 	if has_wand:
 		var p := tip()
 		# A spell originates at the physical tip. The crystal belongs on
@@ -432,7 +433,7 @@ func drive_input() -> Dictionary:
 	var step_wish := move_world
 	if is_instance_valid(f) and f.has_meta(&"psychic_step"):
 		step_wish = f.get_meta(&"psychic_step").drive(move_world)
-	if step_wish.length_squared() < 1e-6 and aim_point == null and react.is_empty() and hauled.is_empty() and not _jump_due and dash_v.length_squared() == 0.0:
+	if step_wish.length_squared() < 1e-6 and aim_point == null and react.is_empty() and not f.has_meta(&"wipe_ink") and hauled.is_empty() and not _jump_due and dash_v.length_squared() == 0.0:
 		return _stance
 	var inp := _stance.duplicate(true)
 	if _jump_due:
@@ -444,6 +445,12 @@ func drive_input() -> Dictionary:
 		var cm: Array = RX.cover_mark
 		var free := "off" if wand_side() == f.two_side else "main"
 		inp[free] = {"x": float(cm[0]) * (-1.0 if wand_side() == "L" else 1.0), "y": float(cm[1]), "tuck": 0.0}
+	# A raised free hand sweeps a face stain away. The wand arm and aim stay free.
+	if f.has_meta(&"wipe_ink"):
+		var side_mark := -1.0 if wand_side() == "L" else 1.0
+		var sweep := float(f.get_meta(&"wipe_ink"))
+		var glove := "off" if wand_side() == f.two_side else "main"
+		inp[glove] = {"x": side_mark * lerpf(-0.47, 0.29, sweep), "y": 0.85, "tuck": 0.0}
 	if react.has("kneel"):
 		inp["kneel"] = true
 	var walk := step_wish

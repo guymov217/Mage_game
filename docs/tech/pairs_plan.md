@@ -48,6 +48,7 @@ Counted from the data on 25 December. The older 24 also need their other forms: 
 | M | 6 | about two minutes per pair to the first complete scoped rerun | Excludes parallel preparation, the end of filming and full roster sweeps. |
 | Q | 6 | About eleven minutes per order for the follow-up session alone | Includes P and Q recognition work, three bot samples and testing actual creature replies. Earlier preparation, filming and initial validation are separate. |
 | R | 8 | About eight minutes per order from joining through the last bot run | Includes retests, drawing regression, two camera angles, eight extra duels and packaging. Parallel preparation excluded. |
+| S | 6 | Roughly eight minutes per order | Includes the first smoke recording, visual revision, extra Smolder duels and repeat input on eight older orders. |
 
 ### What to check in every batch (each of these was found late once)
 
@@ -383,6 +384,25 @@ The paid repeat in the game matched 192 of 192 requested identities and endings 
 With the same twelve seeds per run, all 36 bot fights ended. Excluding R, the median was 54.4 seconds. With only R as mixed options it was 35.3, and with the full registry 41.6. The higher tier won 7, 9 and 9 respectively. In the R-only group the bots launched 19 mixed spells, but none of the first three orders. An additional eight fights reversed the seats and offered those three orders. They all ended, with 8 Vertigo, 6 Winded and 10 Mirror Rink launches. All eight orders were thus cast in bot combat. The contact counters were sparse, especially for the two Air orders. Check the difference between indirect control and recorded hits before drawing balance conclusions.
 
 The two Bolt views and one Wall view per order were checked in 24 takes. The delayed reactions are easiest to see in motion. The 121 complete registrations exclude self-pairs and partial entries. Human review, network parity and the full combined gate remain open.
+
+### S. Shadow on cloth, stone and ice (`game/pairs-wave3s-2026-12-27`)
+
+| First, then second | What to watch | How to answer |
+| --- | --- | --- |
+| Fire + Shadow | Coals smoulder where they landed. The smoke hides sight and can relight a robe without repeating the opening hit. | Blow the bank away or flood it with Water. |
+| Shadow + Fire | A dark wick burns cloth, skin or timber without lighting the room. An ordinary flame nearby still shines. | Bend the moving wisp with Light or douse the burn with Water. |
+| Water + Shadow | A face stain travels on the victim. The ink pool stays where it fell and hides its maker's trace. | Wipe the face with a free hand or wash it. Light reveals the trace. |
+| Earth + Shadow | Charcoal hits the wand and obscures the exact mana reserve. The low warning remains. | Flick the wand between drawings or clear the soot with Light. |
+| Shadow + Earth | A ripple solidifies at contact. The gate spends a single stone on an incoming projectile. | Dodge, raise a Ward or cut the gate open with Light. |
+| Ice + Shadow | A low bank conceals slippery ice and traps. Clearing either layer leaves the other active. | Light uncovers the floor. Fire restores grip. |
+
+At twelve metres the first Dusk Stone wall overlapped Smolder by 0.829 without colour. A pair of basalt teeth now frame a glowing keystone. Two arched seams meet across the wisps. The first recording also showed near-solid blocks swallowing the hot edge of Smolder. After separating the coals, lifting sparks outside the bank and curling the rising smoke, the same comparison fell to 0.506. The highest overlap among all fifteen comparisons was 0.716. The bot test now waits for the real observation delay before asking what the rival saw.
+
+The editor import, 504 logic tests and 69 distinct focused tests passed including retests. There were 48 wizard form rows, 36 moving creature rows plus separate Bolt and Imbue checks, six returns to the actual attacker after paid creature-room draws, and 18 first Bolts. All 144 simulated first strokes in a separate paid run selected the intended order and ending. The eight older orders with failures in J, K, N and O also matched all 192 requested casts when replayed with the same three pens. Harder and human strokes remain open.
+
+All 36 duels ended across the same twelve seeds per group. The higher tier won 9 excluding S, 8 with only S as mixed options and 10 with all pairs. The median times were 41.6, 38.8 and 43.3 seconds. With S selected, the bots launched 25 pairs and recorded six contacts. Smolder was planned but never launched. Eight extra duels in reversed seats with Smolder as the sole mixed option ended with 26 launches and five contacts. Dusk Stone and Murk did not score a recorded pair contact in these bot samples. Floor control needs a separate human assessment.
+
+The film has two Bolt views and one Wall per order. The final smoke drawing changed only the appearance after the logic and duel samples. The Smolder and wave suites and the recording were repeated after that change. The total is now 127 full registrations of the 756 mixed orders, excluding partial entries and self-pairs. The full combined gate, network parity and human testing remain open.
 
 ### Planned roster
 

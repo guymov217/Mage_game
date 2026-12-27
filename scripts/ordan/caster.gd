@@ -1024,6 +1024,8 @@ func _final_colors(r: RecognitionResult, spec: SpellSpec = null) -> void:
 			tr.set_part_color(i, school_color(sch))
 	if spec != null and spec.quality == RecognitionResult.Quality.MIXTURE and spec.payload != "" and spec.payload != spec.subject:
 		tr.set_part_gradient(0, school_color(spec.subject), school_color(spec.payload))
+	if spec != null and spec.subject == "shadow" and spec.payload != "" and spec.payload != spec.subject:
+		tr.dim = minf(tr.dim,0.60)
 
 
 ## How the placeholder flash shows the cast: the second school (a mixture's or a chain's payload), the quality, perfect.

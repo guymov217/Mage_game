@@ -97,7 +97,7 @@ func release(ev: CastEvent, effects: Array) -> void:
 			pages[ev.slot].erase(key)
 	for viewer in duel.score.size():
 		if viewer == ev.slot or duel.same_team(ev.slot, viewer) or not _alive(viewer) \
-				or not _visible(viewer, ev.tip):
+				or not duel.court.can_read_trace(duel.wizard(viewer), ev.caster) or not _visible(viewer, ev.tip):
 			continue
 		if not pages.has(viewer):
 			pages[viewer] = {}

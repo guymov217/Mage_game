@@ -47,11 +47,21 @@ func test_each_pair_has_its_one_reason() -> void:
 		"water+metal": "rune", "metal+water": "rune",
 		"telekinesis+metal": "rune", "metal+telekinesis": "raise",
 		"earth+psychic": "rune", "psychic+earth": "rune",
-		"telekinesis+psychic": "rune", "psychic+telekinesis": "rune", "blades+psychic": "rune"}
+		"telekinesis+psychic": "rune", "psychic+telekinesis": "rune", "blades+psychic": "rune",
+		"water+shadow": "wall", "ice+shadow": "wall"}
 	var eye := m.wizard(1).f.torso.global_position
 	var lane_dir := eye.direction_to(m.wizard(0).f.torso.global_position)
 	for key: String in ground_plays:
 		var runner := {"ward": true}
+		if key in ["water+shadow", "ice+shadow"]:
+			# Both rings seed the floor before the direct Ward check.
+			runner["pos"] = eye + lane_dir * 3.0
+			t.eq(options.call(runner, key), "nova", key + " coats the ground inside the ring")
+			t.eq(options.call(runner.merged({"airborne": true}), key), "", key + " avoids a jumping guard up close")
+			runner["pos"] = eye + lane_dir * 9.0
+			t.eq(options.call(runner, key), "wall" if key == "water+shadow" else "", key + " distinguishes a distant crossing")
+			t.eq(options.call(runner.merged({"airborne": true}), key), "", key + " avoids a jumping guard far away")
+			runner["pos"] = eye + lane_dir * 5.0
 		if key == "psychic+earth":
 			# The gaze wall only works on a runner who can see it.
 			runner["pos"] = eye + lane_dir * 5.0
@@ -255,6 +265,119 @@ func test_psychic_tactics_follow_the_last_sighting() -> void:
 	t.eq(draw.call(skater).ending, "wall", "a smaller book can still stop the rush")
 	t.eq(draw.call(skater.merged({"airborne": true}, true)), plain, "the ground trick cannot catch a jumper")
 	t.eq(draw.call(skater.merged({"ward": true}, true)), plain, "neither ice order fires at a guarded skater")
+	await Kit.close(self, m)
+
+
+## Replay one visible lane through the same first-match resolver used by a
+## wide-book duel. Unrelated spells may have their own reasons in this lane.
+func _shadow_lane(m: DuelMatch, me: Dictionary) -> Dictionary:
+	var axis := (m.wizard(0).f.torso.global_position - (me.pos as Vector3)).slide(UP).normalized()
+	aim_at(m, m.wizard(0).f.torso.global_position, 1)
+	var eyes := BotEyes.new(0.0)
+	t.check(eyes.see(m.court, m.inputs[1], 10.0).is_empty(), "even the quickest glance waits for the reader")
+	var seen: Dictionary = eyes.see(m.court, m.inputs[1], 10.0 + eyes.reaction_s).get("foe", {})
+	if not t.check(seen.has("drawing") and seen.has("ward"), "the lane is visible to the bot"):
+		return {}
+	seen.merge({"pos": me.pos + axis * 5.0, "vel": -axis * 4.0, "airborne": false,
+		"down": false, "drawing": false, "ward": false}, true)
+	return seen
+
+
+func _shadow_plays(sense: Sense, me: Dictionary, foe: Dictionary, label: String, expected: Dictionary, forms := []) -> Dictionary:
+	var picks := {}
+	for row: Dictionary in sense.reasons(me, foe, forms):
+		if expected.has(row.pair):
+			picks[row.pair] = row
+	for key: String in expected:
+		t.eq(picks.get(key, {}).get("form", ""), expected[key], label + " / " + key)
+	return picks
+
+
+## Use the actual world ray behind the reported body. No corner flag is
+## supplied by the target, and a jump loses the ground opportunity.
+func _shadow_corner(m: DuelMatch, me: Dictionary, runner: Dictionary) -> void:
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).normalized()
+	var block := StaticBody3D.new()
+	block.collision_layer = VoxelPart.LAYER_WORLD
+	block.collision_mask = 0
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.36, 1.9, 0.92)
+	shape.shape = box
+	block.add_child(shape)
+	m.court.add_child(block)
+	block.global_position = runner.pos + axis * 0.86
+	await Kit.steps(self, 3)
+	t.check(m.bot._pairs.now(me, runner).cornered, "real stone behind the runner")
+	t.check(not m.bot._pairs.now(me, runner.merged({"airborne": true}, true)).cornered, "no corner tactic in the air")
+
+
+func test_shadow_banks_and_stones_read_the_lane() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "the rival knows the shadow pairs"):
+		await Kit.close(self, m)
+		return
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).normalized()
+	var rush := runner.merged({"pos": me.pos + axis * 3.0}, true)
+	var far := runner.merged({"pos": me.pos + axis * 9.0}, true)
+	var still := far.merged({"vel": Vector3.ZERO}, true)
+	var leap := runner.merged({"airborne": true}, true)
+	m.bot._seen["incoming"] = []
+	_shadow_plays(sense, me, runner, "crossing the lane", {
+		"fire+shadow": "wall", "shadow+fire": "wall", "water+shadow": "wall",
+		"earth+shadow": "rune", "shadow+earth": "rune", "ice+shadow": "bolt"})
+	_shadow_plays(sense, me, rush, "inside the short ring", {
+		"fire+shadow": "nova", "shadow+fire": "wall", "water+shadow": "nova",
+		"earth+shadow": "nova", "shadow+earth": "nova", "ice+shadow": "nova"})
+	_shadow_plays(sense, me, rush.merged({"vel": Vector3.ZERO}, true), "a planted target in reach", {
+		"fire+shadow": "nova", "shadow+fire": "burst", "earth+shadow": "", "shadow+earth": "burst"})
+	_shadow_plays(sense, me, still, "distant planted target", {
+		"fire+shadow": "bolt", "shadow+fire": "bolt", "water+shadow": "",
+		"earth+shadow": "wall", "shadow+earth": "bolt", "ice+shadow": ""})
+	_shadow_plays(sense, me, leap, "feet in the air", {
+		"fire+shadow": "", "shadow+fire": "", "water+shadow": "",
+		"earth+shadow": "", "shadow+earth": "", "ice+shadow": ""})
+	var drawing := far.merged({"drawing": true}, true)
+	var picks := _shadow_plays(sense, me, drawing, "a distant moving pen", {
+		"fire+shadow": "bolt", "shadow+fire": "", "water+shadow": "bolt",
+		"earth+shadow": "bolt", "shadow+earth": "rune", "ice+shadow": "bolt"})
+	t.check(picks.get("water+shadow", {}).get("high", false), "ink aims high at the face")
+	_shadow_plays(sense, me, drawing.merged({"airborne": true}, true), "a rising pen", {
+		"water+shadow": "", "earth+shadow": "bolt", "shadow+earth": "", "ice+shadow": ""})
+	_shadow_plays(sense, me, runner, "a restricted book still has ground cover", {
+		"water+shadow": "nova", "ice+shadow": "nova"}, ["nova"])
+	_shadow_plays(sense, me, rush, "bolt-only book", {"ice+shadow": "bolt"}, ["bolt"])
+
+	# Only an incoming shot justifies a shell or spending a hidden stone.
+	m.bot._seen["incoming"] = [{"pos": me.pos + axis, "vel": axis * 9.0}]
+	_shadow_plays(sense, me, rush, "receding shot", {"earth+shadow": "nova", "shadow+earth": "nova"})
+	m.bot._seen["incoming"] = [{"pos": me.pos + axis, "vel": -axis * 9.0}]
+	_shadow_plays(sense, me, rush, "incoming shot", {"earth+shadow": "burst", "shadow+earth": "wall"})
+	for target: Dictionary in [runner, rush, still, drawing, leap]:
+		_shadow_plays(sense, me, target.merged({"ward": true}, true), "Ward even under fire", {
+			"fire+shadow": "", "shadow+fire": "", "earth+shadow": "", "shadow+earth": ""})
+	m.bot._seen["incoming"] = []
+
+	var busy := runner.merged({"drawing": true}, true)
+	_shadow_plays(sense, me, busy, "dry floor", {"water+shadow": "bolt"})
+	pairs_of(m).water_floor.lay((runner.pos as Vector3).slide(UP), 0.86, 2.0)
+	t.check(sense.now(me, busy).wet, "a real pool reaches the hem")
+	_shadow_plays(sense, me, busy, "wet floor", {"water+shadow": "wall"})
+	_shadow_plays(sense, me, busy, "wet floor, bolts only", {"water+shadow": ""}, ["bolt"])
+	for target: Dictionary in [drawing, runner, rush]:
+		_shadow_plays(sense, me, target.merged({"flames": true}, true), "avoid soaking a burning foe", {"water+shadow": ""})
+	var backed := runner.merged({"vel": Vector3.ZERO}, true)
+	t.check(not sense.now(me, backed).cornered, "open behind the wizard")
+	await _shadow_corner(m, me, runner)
+	_shadow_plays(sense, me, backed, "stone at the exit", {
+		"earth+shadow": "raise", "shadow+earth": "raise", "ice+shadow": "wall"})
+	_shadow_plays(sense, me, backed.merged({"ward": true}, true), "guarded exit", {
+		"earth+shadow": "", "shadow+earth": "", "ice+shadow": "wall"})
+	_shadow_plays(sense, me, leap, "jumping past stone", {
+		"earth+shadow": "", "shadow+earth": "", "ice+shadow": ""})
 	await Kit.close(self, m)
 
 
