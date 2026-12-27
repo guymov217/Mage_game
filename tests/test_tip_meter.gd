@@ -26,8 +26,12 @@ func test_tip_changes_without_moving_or_spending_and_release_agrees() -> void:
 	var meter := ci.cam.overlay
 	t.check(meter.tip_fraction>0.0 and meter.tip_fraction<1.0,"Bolt window %.3f"%meter.tip_fraction)
 	t.check(ci.drawing and ci.stroke.released_at<0.0,"preview leaves the pen down")
-	await frames(35)
+	# Observe the two ends of the same hold without sending another mouse event.
+	# Allow two physics ticks for motion sampling and the next overlay update.
+	var due := ceili(Tuning.f("casting.beam_hold_s") * Engine.physics_ticks_per_second)
+	await frames(due - 20 + 2)
 	t.eq(meter.tip_fraction,1.0,"Ray ready")
+	t.eq(ci.hold_k,1.0,"the pen ring also shows a Ray")
 	t.check(c.casting.pool.mana==mana and c.casting.charge==null,"preview spends nothing")
 	await button_ev(MOUSE_BUTTON_LEFT,false)
 	t.check(c.casting.charge!=null and c.casting.charge.form=="beam","the charged form is the displayed Ray")

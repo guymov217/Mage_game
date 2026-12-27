@@ -10,6 +10,11 @@ const Murk := preload("res://scripts/duel/school_murk.gd")
 const LOW := ["triangle","crescent"]
 const DARK := ["crescent","triangle"]
 const LAND := Vector3(6.95,0,-1.5)
+const Glaze := preload("res://scripts/duel/pairs/nightglass_floor.gd")
+# Keep the actual cells and event log, including when a miss has already
+# freed its cast by the time the test inspects the landing.
+var _glass: Glaze
+var _marks := {}
 
 
 func _room(order: Array) -> DuelMatch:
@@ -68,15 +73,34 @@ func _cast(m: DuelMatch, ids: Array, point: Vector3) -> SolidPieces.Piece:
 	t.check(not Trial.Wire.paid(m,ev),"no guest mode")
 	m.networked = false
 	var before := lab.serial
+	var pairs := m.court.get_node("UniquePairs")
+	var serial: int = pairs.serial
 	lab.launch(ev)
-	t.eq(lab.serial,before,"a preview cannot place a floor")
+	t.check(lab.serial==before and pairs.serial==serial,"a preview cannot place a floor")
 	if not t.check(cs.fire({"point":point}),"fire at the selected point"):
 		return null
 	var p := lab.last_body
-	if not t.check(p!=null and p.cast==ev.get_meta(&"murk_cast",-1) and p.caster==m.wizard(0).f,"one physical body"):
-		return null
-	lab.launch(ev)
-	t.check(lab.serial==before+1 and p==lab.last_body,"same payment cannot be replayed")
+	if ids==DARK:
+		# Nightglass owns Shadow then Ice in all eight forms. Check the
+		# real unique cast and reject a replay through either owner.
+		var c: Node = pairs.last
+		if not t.check(is_instance_valid(c) and c.ev==ev and c.thrown.size()==1 and c.glass is Glaze,
+				"one paid Nightglass wisp"):
+			return null
+		p = c.thrown[0]
+		if not t.check(p!=null and p.cast==ev.get_meta(&"unique_pair",-1) and p.caster==m.wizard(0).f and p.school=="shadow","one physical body"):
+			return null
+		_glass = c.glass
+		_marks = c.told
+		lab.launch(ev)
+		t.check(not pairs.launch(ev) and lab.serial==before and lab.last_body==null and lab.kiln==null
+				and pairs.serial==serial+1 and pairs.last==c and c.thrown.size()==1 and c.thrown[0]==p,
+				"same payment cannot be replayed through either owner")
+	else:
+		if not t.check(p!=null and p.cast==ev.get_meta(&"murk_cast",-1) and p.caster==m.wizard(0).f,"one physical body"):
+			return null
+		lab.launch(ev)
+		t.check(lab.serial==before+1 and p==lab.last_body and pairs.serial==serial,"same payment cannot be replayed")
 	for i in 100:
 		if p.contacts>0 or p.ward_hit:
 			break
@@ -129,13 +153,13 @@ func test_black_ice_trips_fast_feet_but_a_careful_step_is_safe() -> void:
 			if who==f:
 				hits.append(part))
 		var p := await _cast(m,DARK,f.torso.global_position)
-		var kiln := lab.kiln
-		if p!=null and t.check(kiln!=null and kiln.fields.size()==1 and kiln.fields[0].kind==Murk.BLACK,"direct wisp plants Black Ice"):
-			var field := kiln.fields[0]
+		if p!=null and t.check(_marks.has("glaze") and _glass.has(_marks.glaze) and _glass.pours.size()==1
+				and _glass.warn_until > _glass.cast.age,"direct wisp plants a single Black Ice sheet with a warning"):
+			t.check(_marks.has("rimmed") and _marks.has("paid_off") and _glass.cast.cuffs.size()==1,"the hit joint takes the Nightglass cuff")
 			t.check(hits.size()==1 and m.court.matter.read(hits[0]).cold>0.0 and hits[0].frozen_until<=VoxelPart.clock(),
 				"cold contact without freezing or shatter")
 			await Kit.steps(self,58)
-			t.check(field.spent.is_empty() and f.state=="stand" and lab.contact.pending.is_empty(),"standing still costs nothing")
+			t.check(not _glass.under(f).is_empty() and _glass.slipped.is_empty() and f.state=="stand" and lab.contact.pending.is_empty(),"standing still costs nothing")
 			var from := f.torso.global_position
 			runner.move_axis = Vector2(runner.cam.flat_right().z,runner.cam.flat_forward().z)*pace
 			var fastest := 0.0
@@ -145,15 +169,16 @@ func test_black_ice_trips_fast_feet_but_a_careful_step_is_safe() -> void:
 				if f.state=="down":
 					break
 			if pace<1.0:
-				t.check(f.torso.global_position.distance_to(from)>0.25 and f.state=="stand" and field.spent.is_empty(),
+				t.check(f.torso.global_position.distance_to(from)>0.25 and f.state=="stand" and _glass.slipped.is_empty(),
 					"real slow steps do not trip")
 			else:
-				t.check(fastest >= Murk.SLIP_MPS and field.spent.has(f.get_instance_id()) and f.state=="down" and kiln.last.result=="slip",
+				t.check(fastest >= Murk.SLIP_MPS and _glass.slipped.has(f.get_instance_id()) and f.state=="down"
+						and _marks.get("skid")==f and lab.ready_at.has(f.slot),
 					"normal forward movement trips once")
 				t.check(Knockback.guarded(f) and not RuneTrap.claim_control(f,0.1),"no juggling or second control")
 				runner.move_axis = Vector2.ZERO
 				await Kit.steps(self,276)
-				t.check(f.state=="stand" and field.spent.size()==1,"rises once with no repeated fall")
+				t.check(f.state=="stand" and _glass.slipped.size()==1,"rises once with no repeated fall")
 			t.check(hits.size()==1 and lab.mirrors.is_empty(),"one paid blow, no additional hit or blind")
 		await Kit.close(self,m)
 
@@ -167,7 +192,9 @@ func test_ward_and_floor_miss_leave_no_black_ice() -> void:
 			runner.press(1-runner.wand_hand())
 			await Kit.steps(self,4)
 		var p := await _cast(m,DARK,m.wizard(1).f.torso.global_position if ward else LAND)
-		t.check(p!=null and p.ward_hit==ward and lab.kiln.fields.is_empty() and lab.ready_at.is_empty(),
+		t.check(p!=null and p.ward_hit==ward and _marks.has("ward")==ward and not _marks.has("paid_off")
+				and not _marks.has("glaze") and _glass.cells.is_empty() and not _glass.running()
+				and lab.kiln==null and lab.ready_at.is_empty(),
 				"the wisp needs an unguarded body")
 		if ward:
 			runner.unpress(1-runner.wand_hand())

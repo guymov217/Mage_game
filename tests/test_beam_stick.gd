@@ -83,7 +83,7 @@ func test_first_tower_stamp_and_ray_invitation_without_a_mouse() -> void:
 
 
 func _ray(input: HubInput,ci: CasterInput) -> void:
-	var pattern := stroke("M","beam",0.23,0.0,12,{"speed":1.2,"beam_hold_s":0.53})
+	var pattern := stroke("M","beam",0.23,0.0,12,{"speed":1.2,"beam_hold_s":Tuning.f("casting.beam_hold_s")+0.12})
 	var end := maxf(pattern.released_at,pattern.times[-1])
 	var i := 1
 	_axis(1)
@@ -97,6 +97,7 @@ func _ray(input: HubInput,ci: CasterInput) -> void:
 			input._stick(ci,delta.normalized(),delta.length()/(1.15*pattern.screen_size.y))
 			i += 1
 		await frames(1)
+	t.eq(ci.hold_k,1.0,"the stick holds the flick until the ring closes")
 	_axis(0)
 	await frames(1)
 
@@ -142,11 +143,19 @@ func test_right_stick_writes_then_winds_a_live_ray_without_turning() -> void:
 	if not t.check(cs.charge!=null and cs.charge.form=="beam","right stick produced a charged Fire Ray"):
 		await _clear(s,kept)
 		return
+	# A held button alone does not prove a paid, eligible teacher Ray.
+	var ready := false
 	for i in 360:
-		BotAim.turn(ci,m.wizard(1).tip(),Vector2.ZERO,360.0,1.0/120.0)
-		if m.inputs[1].fire_held or cs.charge==null:
+		var aimed := BotAim.turn(ci,m.wizard(1).tip(),Vector2.ZERO,360.0,1.0/120.0)
+		ready = aimed and m.inputs[1].fire_held and is_instance_valid(contest.channel[1]) and m.casters[1].beam_held()
+		if ready or cs.charge==null:
 			break
 		await frames(1)
+	t.check(not m.bot.history.any(func(item: Dictionary): return item.what == "pair"), "the tutor only demonstrates Rays")
+	if not t.check(ready and cs.charge!=null,"teacher fires a real Ray while the player's charge is live"):
+		print("Ray teacher actions ",m.bot.history)
+		await _clear(s,kept)
+		return
 	_axis(1)
 	for i in 110:
 		if contest.center.is_finite():

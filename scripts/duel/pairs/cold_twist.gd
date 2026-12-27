@@ -2,6 +2,7 @@ extends "res://scripts/duel/pairs/pair_forms.gd"
 ## Telekinesis then Ice. The palm turns a live wand arm first. The
 ## frost sets second. He still walks, turns, casts over the shoulder
 ## and can swap the wand out of the caught hand.
+const Trace := preload("res://scripts/creatures/creature_trace.gd")
 const Hand := preload("res://scripts/duel/pairs/hand.gd")
 const KEY := &"cold_twist"
 const RIME := [Color("8ef6ff"), Color("eaffff"), Color("7eaef6")]
@@ -45,10 +46,42 @@ func beam() -> void:
 
 func burst() -> void:
 	_fan = true
-	for found: Array in near(ev.tip, float(cfg.burst_m)):
-		var way := ev.tip.direction_to(found[2].global_position)
-		if way.slide(UP).angle_to(flat_aim()) <= deg_to_rad(float(cfg.fan_deg)):
-			_catch(found[0], found[2], found[2].global_position, way)
+	var far := float(cfg.burst_m)
+	var half := deg_to_rad(float(cfg.fan_deg))
+	var axis := flat_aim()
+	for f: Fighter in others():
+		if f is Creature:
+			if brushes(f, ev.tip, far) != null:
+				_beast_fan(f, axis, half, far)
+			continue
+		var at := f.torso.global_position
+		var way := ev.tip.direction_to(at)
+		if ev.tip.distance_to(at) <= far + 0.25 and way.slide(UP).angle_to(axis) <= half and sees(ev.tip, at):
+			_catch(f, f.torso, at, way)
+
+
+## A toad can put its nearest foot outside the fan with its whole
+## chest still inside. Probe the aim, the closest bearing in the fan
+## and the three visible fingers. Only a live, exposed voxel can catch.
+func _beast_fan(f: Creature, axis: Vector3, half: float, far: float) -> void:
+	var center := ev.tip.direction_to(f.torso.global_position)
+	var flat := center.slide(UP)
+	var bearing := clampf(axis.signed_angle_to(flat.normalized(), UP), -half, half) if not flat.is_zero_approx() else 0.0
+	var rays := [ev.aim_dir.normalized()]
+	for angle: float in [bearing, 0.0, -half, half]:
+		var ray := axis.rotated(UP, angle) * flat.length() + UP * center.y
+		if not ray.is_zero_approx() and not rays.has(ray):
+			rays.append(ray)
+	for ray: Vector3 in rays:
+		if ray.is_zero_approx() or ray.slide(UP).angle_to(axis) > half + 0.00001:
+			continue
+		var hit := Trace.actor(f, ev.tip, ray * far, 0.0)
+		if hit.is_empty() or not sees(ev.tip, hit.position):
+			continue
+		var part := hit.collider as VoxelPart
+		if part != null and not part.missing and not part.severed:
+			_catch(f, part, hit.position, ray)
+			return
 
 
 func nova() -> void:
@@ -121,7 +154,8 @@ func _catch(f: Fighter, part: VoxelPart, at: Vector3, dir: Vector3) -> void:
 		pose_s += float(cfg.tuck_s)
 	var secs := float(cfg.lock_s if reverse else cfg.short_s)
 	var can_hold: bool = not f.has_meta(KEY) and not Knockback.guarded(f) and RuneTrap.claim_control(f, pose_s + secs)
-	eats(blow(f, part, part.global_position, way, budget * float(cfg.blow_k), "telekinesis", "blunt"), float(cfg.bruise_m))
+	var contact := at if f is Creature and spec.form == "burst" else part.global_position
+	eats(blow(f, part, contact, way, budget * float(cfg.blow_k), "telekinesis", "blunt"), float(cfg.bruise_m))
 	var shove := way.slide(UP).normalized()
 	pay_off(f, flat_aim() if shove.is_zero_approx() else shove, float(cfg.recoil_mps),
 		{"kind": "plaster", "colors": RIME, "fill": 0.17, "size": 0.068, "climb_s": 0.09, "burn_s": 0.21, "linger_s": 0.32}, "ice")

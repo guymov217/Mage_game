@@ -30,7 +30,9 @@ static func join(b: DuelBot) -> RefCounted:
 	s.bot = b
 	s.home = u
 	s.cfg = Tuning.value("pairs.bot")
-	s.draws = b.get("exam") == null
+	# In the Ray lesson, even waiting is intentional. A pair chosen
+	# while the pupil draws can leave no time for the responding Ray.
+	s.draws = b.get("exam") == null and (u.duel == null or not u.duel.ray_lesson())
 	s.rng.seed = hash([b.seed_value, b.wizard.slot, "pairs"])
 	return s
 

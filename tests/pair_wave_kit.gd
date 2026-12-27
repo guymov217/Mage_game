@@ -149,11 +149,26 @@ func forms_on_a_beast(ids: Array) -> void:
 			var gap := 2.4 if form in ["nova", "burst"] else 5.0
 			d.wizard.f.teleport(Vector3(a.pos().x, d.player().y - d.wizard.f.torso.global_position.y, a.pos().z) + way * gap, true)
 			await Kit.steps(self, 20)
+			# These two forms fire on release. Keep any misread Bolt at
+			# the tip for draw_until to discard, as in the Academy.
+			if form in ["nova", "burst"]:
+				d.caster.draw_then_aim = true
 			var cells: int = a.visual.cell_count()
+			var target := a.get_instance_id()
 			var c := await cast_at(d, a, BOOK[id], form)
-			if t.check(c != null, "%s %s in a creature's room" % [id, form]):
+			if t.check(is_instance_valid(c) and c.spec.form == form and c.ev.stroke != null
+					and c.spec.subject == GlyphBank.school_of(BOOK[id][0]) and c.spec.payload == GlyphBank.school_of(BOOK[id][1]),
+					"%s %s in a creature's room" % [id, form]):
 				var told: Dictionary = c.told
-				t.check(await until(5 * HZ, func(): return not is_instance_valid(a) or not a.alive or a.visual.cell_count() < cells), "%s %s takes matter off the toad: %s" % [id, form, told.keys()])
+				# A killing blow can free the toad before the first poll.
+				# Never close over a freed Node or credit an unrelated death.
+				var struck: Dictionary = c.struck
+				var lost := await until(5 * HZ, func() -> bool:
+					var body := instance_from_id(target) as Creature
+					if not is_instance_valid(body) or not body.alive:
+						return struck.has(target)
+					return body.visual.cell_count() < cells)
+				t.check(lost, "%s %s takes matter off the toad: %s" % [id, form, told.keys()])
 				print("BEAST-FORM %-12s %-6s cells %d, %s" % [id, form, cells - (a.visual.cell_count() if is_instance_valid(a) and a.alive else 0), told.keys()])
 			if form == "beam":
 				d.yard.caster.unpress(d.yard.caster.wand_hand())
