@@ -239,7 +239,10 @@ func touch(school: String, kind: String, at: Vector3, energy := 0.0, from := Vec
 			continue
 		c.felt(school, at, r, energy, from)
 		match school:
-			"water": c.water(at, r)
+			"water":
+				# A selective rinse already chose one layer, not every nearby coat.
+				if own == null or not own.has_method(&"cleanse_one") or not c.has_method(&"offer_rinse"):
+					c.water(at, r)
 			"ice": c.cold(at, r)
 			"fire": c.flame(at, r)
 			"arcane": c.arcane(at, r)

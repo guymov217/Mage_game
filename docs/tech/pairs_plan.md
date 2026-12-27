@@ -54,6 +54,7 @@ Counted from the data on 25 December. The older 24 also need their other forms: 
 | V | 6 | About 11 minutes per order | Physical throws, retrieval and 64 bot matches |
 | W | 6 | About 10 minutes per order | Optical paths, iron, moving quartz and four wrong releases |
 | X | 6 | About 16 minutes per order | Light, two counters, hook replays and creature contacts |
+| Y | 6 | About 17 elapsed minutes per order | Includes a separate skeleton and shard pass, duel batches and the live dash comparison |
 
 ### What to check in every batch (each of these was found late once)
 
@@ -522,6 +523,32 @@ In a creature room, Glint, Shutter and Glitter Wake each produced a matched paid
 All 36 primary fights ended. Tier five won 10 without X, 8 with X alone and 7 with the full registry. Median durations were 48.6, 46.0 and 44.4 seconds. X alone saw 39 plans, 23 launches, two projectile contacts and 16 hit events. Glitter Wake was never picked in these 12, and Shutter did not land. The full book showed just one launch each of Wand Pinch and Surgical. Before the last hook adjustment, 20 additional Glitter Wake fights produced five launches and five hits. Eight Shutter fights with swapped seats produced 27 launches and six hits. After the adjustment all 36 primary results matched the earlier records exactly. More varied full-book fights are needed to judge balance.
 
 Two Bolts and a Wall per order were captured in the Bell Market. X brings the distinct mixed count to 157 of 756. The 50 since P are counted by ordered school pair. The forms, retests and alternative camera angles add no orders. No full integration, network parity or human acceptance is claimed.
+
+### Y. Life in both orders with Fire, Water and Earth (`game/pairs-wave3y-2026-12-27`)
+
+| First, then second | When to choose it | Trade and escape |
+| --- | --- | --- |
+| Fire + Life | Cautery stops a dry runner on contact and can close fresh wounds on an ally. | It seals an enemy's bleeding too. A fresh flame frees the feet. |
+| Life + Fire | Regrowth reserves a longer grip for whoever is on the ash when it sprouts. The first hit leaves the enemy's artery open. | Move off before the roots break through, soak the ash or cut the stalk. |
+| Water + Life | Cleansing rinses one fresh layer, including the actual weight of wet mud. Its wet lane snags hostile boots. | It cannot shed baked mud. An ice contact bends the travelling jet. |
+| Life + Water | Healing Spring sustains allies standing in one patch and slows invaders who stay in it. | Its care is shared and spaced out. Walk out, freeze the floor or burn the seed in flight. |
+| Earth + Life | Ball Chain burdens a moving target and limits the dash. | Mass also resists an incoming shove. Cut the connection to restore the dash. |
+| Life + Earth | Root Wedge lets a moving husk plant a seed at actual impact. A warned stone support can break. | Blow the husk aside, burn the seed before it grows or move off the patch. |
+
+**Order check.** With the same arterial wound and the same lane, Fire first closes the enemy's wound and grips on contact. Life first leaves an interval to leave. A target returning to the ash gets a longer restraint. The test repositions the target to compare occupancy at sprout time. The hand, payment, hit, wound and restraint are live.
+
+A sharp return starting at the seam of a closed second glyph could be read as a Rune at either the tip or the next sample. The recognizer now checks the two corners and the closed outline before accepting the return. A stopped stroke keeps the original decision path. The retained live stroke is replayed with two books and after network serialization.
+
+
+The editor import, 513 logic tests and 73 distinct focused tests passed. The casts include 48 wizard forms, 36 forms on moving creatures plus separate Bolt and coat checks. All 144 noisy first releases were paid as drawn. The recognition comparison covered 574 fixture and network replays plus 14,224 synthesized hand movements. Four previously incorrect results recovered and no previously correct result was lost. At twelve metres the fifteen comparisons between Wall silhouettes had at most 54.5% overlap.
+
+Five additional checks exercised a real attacking creature against the caster's coat. Regrowth left ash, Cleansing washed the attacker, Healing Spring hit the attacker, Ball Chain sent a husk back and Root Wedge left a seed.
+
+Three batches of twelve bot fights all ended. Tier five won seven with these orders excluded, nine with only these orders available for pairs and eight with all orders enabled. Median times were 44.4, 44.1 and 41.5 seconds. This small sample checks playability and use. It cannot establish competitive balance.
+
+With Y as their only pair choices, bots planned 41 combinations, launched 24 and recorded 10 hits. They launched each order at least once. Both Earth orders missed in this batch. With the full book they planned four Y casts, launched Cleansing and Root Wedge and landed one Root Wedge hit. Ball Chain had no recorded bot hits in either sample. In the dedicated paid duel the weight resisted a shove, blocked dashing and released the dash after the connection was cut. A paired test then fired the same paid Bolt down the same clear lane twice. Standing still led to a real bind. A lateral dash during flight moved the target clear with no bind or damage. Human sidestep accuracy remains unmeasured.
+
+All eighteen recorded releases used clean, paid drawings. The comparison covers a Bolt from two camera angles and a Wall per order. In the last Wall take the roots formed without a contact event. The dedicated crossing test records its grip.
 
 ### Planned roster
 

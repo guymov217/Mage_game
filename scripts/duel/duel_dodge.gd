@@ -87,6 +87,8 @@ func can_dash() -> bool:
 	var f := wizard.f
 	if f == null or not is_instance_valid(f) or not f.alive or f.state != "stand" or (wizard.airborne() and not f.has_meta(&"freefall_first")) or f.has_meta(&"caked_leg"):
 		return false
+	if f.has_meta(&"ball_chain_owner"):
+		return false
 	return not RuneTrap.takes(f).has("dodge")
 
 
