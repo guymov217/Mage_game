@@ -248,6 +248,63 @@ func spawn(o: Dictionary) -> Piece:
 	return p
 
 
+## A pair has already paid for a swept hit. Keep the splinter with that
+## exact event until the queue confirms it. A merged-away blow leaves no
+## extra piece. Save the strike in limb space because the queue may wait.
+func after_strike(h: HitEvent, part: VoxelPart, o: Dictionary) -> void:
+	if not is_instance_valid(h) or not is_instance_valid(part) or part.fighter is Creature:
+		return
+	var queue := HitQueue.current
+	if not is_instance_valid(queue) or not part.is_inside_tree():
+		return
+	if not queue.landed.is_connected(_spent_landed):
+		queue.landed.connect(_spent_landed)
+	h.set_meta(&"spent_shard", {"part":part.get_instance_id(), "point":part.to_local(h.point),
+		"way":part.global_basis.inverse() * h.velocity.normalized(), "piece":o})
+
+
+func _spent_landed(h: HitEvent, f: Fighter, part: VoxelPart, res: Dictionary) -> void:
+	if not h.has_meta(&"spent_shard"):
+		return
+	var receipt: Dictionary = h.get_meta(&"spent_shard")
+	h.remove_meta(&"spent_shard")
+	if res.is_empty() or res.get("blocked", false) or res.get("clot", false):
+		return
+	if not is_instance_valid(f) or not is_instance_valid(part) or part.fighter != f or not part.is_inside_tree():
+		return
+	if receipt.part != part.get_instance_id() or not is_instance_valid(receipt.piece.caster):
+		return
+	if f == receipt.piece.caster or SpellHits.teammate(h.caster_id, f):
+		return
+	embed_spent(receipt.piece, part, part.to_global(receipt.point), part.global_basis * (receipt.way as Vector3))
+
+
+## Enter the ordinary lodge / ride / knock-out cycle without ever entering
+## FLY or emitting a second contact. A collider corner or an empty wound
+## cannot hold a tip. Decorative debris never reaches this path.
+func embed_spent(o: Dictionary, part: VoxelPart, at: Vector3, direction: Vector3) -> Piece:
+	if not is_instance_valid(part) or part.missing or part.severed or not part.is_inside_tree():
+		return null
+	if not at.is_finite() or not direction.is_finite() or direction.is_zero_approx():
+		return null
+	var dir := direction.normalized()
+	var probe := Piece.new()
+	probe.size_m = float(o.size_m)
+	var res := {"kind":"lodge"}
+	if not flesh_at(part, at, dir, sunk_depth(probe, part, dir, res)):
+		return null
+	var p := spawn(o.merged({"energy":false, "heat":0.0, "wet":0.0, "charge":0.0, "can_sever":false,
+		"pos":at, "basis":basis_fwd(dir)}, true))
+	p.contacts = 1
+	p.hits = 1
+	p.hit_age = 0.0
+	p.outcome = "lodge"
+	_lodge(p, part, at, dir, res)
+	p.vox0 = 1
+	stats.lodge += 1
+	return p
+
+
 ## May a blow of this form's matter sever (blow.sever: the form's; forms.<form>.sever in the data).
 static func form_severs(form: String) -> bool:
 	var fd: Dictionary = (SolidMatter.data().get("forms", {}) as Dictionary).get(form, {})

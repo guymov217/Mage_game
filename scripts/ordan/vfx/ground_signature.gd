@@ -15,6 +15,7 @@ var second := ""
 var _ink := Color.WHITE
 var _rim := Color.WHITE
 var _air := false
+var _jaw := false
 var _frame := Transform3D.IDENTITY
 var _write: Callable
 var _glow := 1.0
@@ -52,6 +53,7 @@ func draw(write: Callable, radius: float, size: int, t: float, arrive: float, wa
 		_ink = Color(COLORS[sc][0])
 		_rim = Color(COLORS[sc][1])
 		_air = sc == "air"
+		_jaw = answering and sc == "necromancy" and first == sc
 		var wind := t * 3.2 + float(i) * 2.4
 		var beat := 0.5 + 0.5 * sin(wind)
 		var dist := (1.025 if rising else (0.55 if answering else 0.705)) * radius
@@ -67,7 +69,7 @@ func draw(write: Callable, radius: float, size: int, t: float, arrive: float, wa
 		# when the same hue is already bright on the floor.
 		_box(Vector3(0, 0.018, 0), Vector3(0.29, 0.054, 0.15), _ink.darkened(0.42))
 		_box(Vector3(0, 0.05, 0.018), Vector3(0.20, 0.023, 0.13), _rim, 0.68)
-		if answering and _crest != null:
+		if answering and _crest != null and not _jaw:
 			_answer(beat)
 		else:
 			_figure(sc, wind, beat)
@@ -197,12 +199,31 @@ func _figure(sc: String, phase: float, beat: float) -> void:
 			_box(Vector3(-0.03, 0.29+f, 0.05), Vector3(0.049, 0.28, 0.043), _rim, 0.94, 0.38)
 			_box(Vector3(-0.08, 0.412+f, 0.05), Vector3(0.143, 0.043, 0.062), _rim, 1.22, 0.38)
 		"necromancy":
-			_box(Vector3(0, 0.14, 0), Vector3(0.208, 0.173, 0.093), _ink)
-			for i in 4:
-				var x := 0.066*(i-1.5)
-				var y := 0.33 + 0.053*sin(i+phase)
-				_link(Vector2(x, 0.214), Vector2(x*1.49, y), 0.049, _rim, 0.88)
-				_link(Vector2(x*1.49, y), Vector2(x, y+0.076), 0.038, _ink, 1.18)
+			# Alternate a claw and a chattering death mask on the double.
+			# Both fit the original twelve-stroke relief budget.
+			if _jaw:
+				_box(Vector3(0,0.292,0), Vector3(0.32,0.195,0.142), Color("d8c29c"))
+				_box(Vector3(0,0.401,0), Vector3(0.232,0.079,0.126), Color("fff1d3"))
+				_box(Vector3(0,0.129+0.028*beat,0.014), Vector3(0.22,0.063,0.128), _rim,0.44)
+				_box(Vector3(0,0.22,0.083), Vector3(0.047,0.062,0.04),Color("102127"),0.0,PI*0.25)
+				for s: float in SIDES:
+					_box(Vector3(0.083*s,0.299,0.081), Vector3(0.102,0.083,0.05),Color("132332"),0.0,s*0.23)
+					_box(Vector3(0.077*s,0.297,0.114), Vector3(0.043,0.039,0.022),Color("65ffb4"),1.13+0.33*beat)
+					_box(Vector3(0.124*s,0.218,0.046), Vector3(0.052,0.106,0.068),_ink,0.69,s*0.25)
+					_box(Vector3(0.054*s,0.185,0.065), Vector3(0.043,0.053,0.048),_rim,0.37)
+			else:
+				_link(Vector2(-0.015,0.043),Vector2(0.012,0.144),0.082,Color("647865"))
+				_box(Vector3(0.01,0.18,0),Vector3(0.198,0.099,0.115),Color("dbd9b8"),0.16)
+				for i in 4:
+					var x := (i-1.5)*0.057
+					var curl := 0.5+0.5*sin(phase+i*0.43)
+					var mid := Vector2(x*(1.55-0.37*curl),0.325+0.03*sin(i*1.46)-0.029*curl)
+					var tip := mid + Vector2(x*(0.52-1.26*curl),0.091-0.051*curl)
+					_link(Vector2(x,0.217),mid,0.048,_rim,0.51)
+					_link(mid,tip,0.037,Color("65ffb4"),0.72+curl*0.43,0.026)
+				var thumb := Vector2(-0.185+f,0.207)
+				_link(Vector2(-0.071,0.161),thumb,0.059,_rim,0.52)
+				_link(thumb,thumb+Vector2(0.019+0.023*beat,0.058),0.041,_ink,1.13,0.021)
 		"life":
 			for s: float in SIDES:
 				_link(Vector2(0, 0.057), Vector2(0.158*s, 0.194), 0.067, _ink)

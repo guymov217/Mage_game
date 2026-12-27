@@ -1,6 +1,7 @@
 extends RefCounted
 ## Slate slabs, split ivory ribs and two points of light deep in the skull.
 const Hands := preload("res://scripts/duel/pairs/bone_hands.gd")
+const Skull := preload("res://scripts/duel/pairs/risen_skull.gd")
 const Guard := preload("res://scripts/duel/pairs/ossuary_guard.gd")
 const STONE := [Color("343645"), Color("585e69"), Color("879098"), Color("b8c0b5")]
 const BONE := [Hands.BONE, Hands.IVORY, STONE[2]]
@@ -11,23 +12,6 @@ const UP := Vector3.UP
 
 static func _block(out: Array, at: Vector3, m: float, c: Color, emit := 0.0) -> void:
 	out.append(VoxelShape.cube(at, m, c, emit, 1.0, 0.14))
-
-
-static func _skull(out: Array, at: Vector3, face: Vector3, k: float, glow: float) -> void:
-	var side := face.cross(UP)
-	_block(out, at, k * 0.405, Hands.BONE)
-	for n in range(-2, 3):
-		var left := side * n * 0.093 * k
-		_block(out, at + left + UP * k * (0.19 - absf(n) * 0.029), 0.124 * k, Hands.IVORY)
-		_block(out, at + left + face * k * 0.209 + UP * k * 0.066, 0.104 * k, Hands.IVORY)
-		if absi(n) < 2:
-			_block(out, at + left + face * k * 0.19 - UP * k * 0.205, 0.077 * k, Hands.IVORY)
-	for x: float in [-1.0, 1.0]:
-		var eye := at + k * (side * x * 0.108 + face * 0.212 - UP * 0.036)
-		_block(out, eye, 0.13 * k, DARK)
-		_block(out, eye + face * k * 0.063, 0.076 * k, EYE, glow)
-		_block(out, eye + k * (side * x * 0.079 - UP * 0.097), 0.088 * k, Hands.BONE)
-	_block(out, at + k * (face * 0.221 - UP * 0.104), 0.066 * k, DARK)
 
 
 ## Stone diamond point. The split shaft carries a rotating cage of ribs.
@@ -99,7 +83,7 @@ static func _guard(c: Node, g: Guard, out: Array) -> void:
 	for i in 6:
 		_block(out, hub + k * (d * 0.408 + UP * (i * 0.16 - 0.37)), 0.174 * k, Hands.BONE)
 	_block(out, hub + d * 0.49 * k, 0.13 * k, EYE, 0.6 + lift * 0.41)
-	_skull(out, hub + k * (UP * 0.698 + d * 0.19), d, k * 1.31, 1.0 + lift * 0.2)
+	Skull.draw(out, hub + k * (UP * 0.698 + d * 0.19), d, k * 1.31, 1.0 + lift * 0.2, maxf(lift, punch))
 	if g.origin.is_finite() and g.standing < 1.0 and c.age < float(c.cfg.rise_s):
 		for i in 7:
 			var t := clampf(g.standing * 1.4 - i * 0.069, 0.0, 1.0)
@@ -124,7 +108,7 @@ static func _bay(g: Guard, out: Array) -> void:
 					_block(out, p + side * cell * i * 0.47, cell * (0.63 if absi(i) == 2 else 0.46), Hands.BONE)
 	for d: Vector3 in [g.way, -g.way]:
 		var at := base + UP * (top - w * 0.25) + d * 0.22
-		_skull(out, at, d, w * 1.37, 0.78)
+		Skull.draw(out, at, d, w * 1.37, 0.78)
 		if g.number % 2 == 0:
 			for x: float in [-1.0, 1.0]:
 				for i in 4:

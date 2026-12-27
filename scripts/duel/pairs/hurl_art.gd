@@ -3,7 +3,7 @@ extends RefCounted
 ## The reverse order is a hooked spear that closes into a rib cage.
 const Hand := preload("res://scripts/duel/pairs/hand.gd")
 const Rib := preload("res://scripts/duel/pairs/rib_walker_art.gd")
-const Skull := preload("res://scripts/duel/pairs/ossuary_art.gd")
+const Skull := preload("res://scripts/duel/pairs/risen_skull.gd")
 const Bone := preload("res://scripts/duel/pairs/bone_hands.gd")
 const UP := Vector3.UP
 const BONES := [Bone.BONE, Bone.IVORY, Bone.JOINT]
@@ -27,7 +27,7 @@ static func _diver(out: Array, at: Vector3, dir: Vector3, t: float, k: float, fo
 	var chest := at - dir * k * 0.067
 	var hip := at - dir * k * 0.502
 	var head := at + dir * k * 0.209 + UP * 0.083
-	Skull._skull(out, head, dir, 0.78 * k, 0.63)
+	Skull.draw(out, head, dir, 0.78 * k, 0.83, 0.12 if folded else 0.94, Hand.RIM)
 	Rib.bone(out, hip, head, 0.087 * k, Bone.JOINT)
 	for s: float in [-1.0, 1.0]:
 		var swing := 0.14 * sin(t * 8.4) * s if not folded else 0.0
@@ -73,7 +73,7 @@ static func harpoon(t: float, _speed: float) -> Array:
 static func hug(out: Array, at: Vector3, way: Vector3, t: float, tight: bool) -> void:
 	var side := way.cross(UP)
 	var high := at + UP * 0.14
-	Skull._skull(out, at - way * 0.35 + UP * 0.36, way, 0.69, 0.6)
+	Skull.draw(out, at - way * 0.35 + UP * 0.36, way, 0.69, 0.6)
 	for n: float in [-1.0, 1.0]:
 		var root := high - way * 0.32 + side * 0.257 * n
 		var elbow := high + way * 0.06 + side * 0.392 * n
@@ -104,7 +104,7 @@ static func _posts(c: Node, out: Array, first: bool, t: float) -> void:
 			Bone.hand(out, hook - UP * 0.79, Vector3.DOWN, dir, 0.97, 0.33)
 		else:
 			var root := foot + UP * 0.48
-			Skull._skull(out, root, dir, 0.97, 0.55)
+			Skull.draw(out, root, dir, 0.97, 0.55)
 			for n: float in [-1.0, 1.0]:
 				var bend := root + side * n * 0.37 + UP * 0.28 * rise
 				var tip := bend + UP * rise * (0.63 + 0.25 * cos(i)) - side * n * 0.18
@@ -127,7 +127,7 @@ static func paint(c: Node, out: Array) -> void:
 		elif e.mode == "held" and c.spec.form == "beam":
 			_diver(out, e.w.global_position + UP * 0.88, dir, t, 0.89, false)
 		else:
-			Rib.body(out, e.w, t, false)
+			Rib.body(out, e.w, t, Rib.Role.SLING if first else Rib.Role.WRESTLER)
 			if e.mode == "held":
 				var at: Vector3 = e.w.global_position + UP * 1.84
 				Hand.far_cubes(out, Hand.facing(at, Vector3.DOWN), 0.72, 0.51)
