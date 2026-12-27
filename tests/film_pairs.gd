@@ -14,6 +14,15 @@ const REMAINS := {
 	"air+necromancy": {"gap": 6.0, "form": "bolt", "time": 2.65, "payoff": "caught"},
 	"necromancy+air": {"gap": 8.0, "form": "raise", "time": 3.25, "payoff": "kickback"},
 }
+## Additional explicit remains selections. An empty PAIR still runs the original six.
+const REMAINS_V := {
+	"ice+necromancy": {"gap": 5.4, "form": "bolt", "time": 2.85, "payoff": "pin", "loose": false},
+	"necromancy+ice": {"gap": 5.8, "form": "raise", "time": 3.35, "payoff": "swing"},
+	"telekinesis+necromancy": {"gap": 6.5, "form": "bolt", "time": 3.0, "payoff": "pin"},
+	"necromancy+telekinesis": {"gap": 5.2, "form": "bolt", "time": 2.65, "payoff": "crash", "loose": false},
+	"necromancy+blades": {"gap": 7.0, "form": "raise", "time": 5.1, "payoff": "crawler"},
+	"blades+necromancy": {"gap": 4.0, "form": "rune", "time": 3.45, "payoff": "numb", "loose": false},
+}
 const LANE_Z := 0.0                 # open floor beside whatever stands in the middle of an arena
 var GAP := (5.4 if "+" in OS.get_environment("PAIR") else 7.6) if OS.get_environment("GAP") == "" else float(OS.get_environment("GAP"))     # near enough to see a face
 var _side := 1.0
@@ -205,7 +214,7 @@ func _run() -> void:
 		var selected := {}
 		for item in reel:
 			var key := item.strip_edges()
-			if not check(key in REMAINS and not selected.has(key) and not film_endings
+			if not check((key in REMAINS or key in REMAINS_V) and not selected.has(key) and not film_endings
 					and OS.get_environment("CAST") in ["", "0"], "single remains take " + key):
 				get_tree().quit(2)
 				return
@@ -240,7 +249,7 @@ func _session(id: String, single := -1) -> void:
 		first_hand = int(OS.get_environment("HAND"))
 	var std := "+" in id
 	var remains := OS.get_environment("PAIR_SCENE") == "remains"
-	var plan: Dictionary = REMAINS.get(id, {})
+	var plan: Dictionary = REMAINS.get(id, REMAINS_V.get(id, {}))
 	var setup := OS.get_environment("PAIR_SCENE") == "examples" and id in ["size+ice", "life+blood", "lightning+water"]
 	if std:
 		var syms := Array(id.split("+")).map(func(s): return Grammar.school(s).symbol)
@@ -276,14 +285,28 @@ func _session(id: String, single := -1) -> void:
 	if iron_demo and id in ["ice+metal", "metal+blades"]:
 		m.wizard(1).f.set_armor_pieces(["lorica", "manica"])
 	var live := {}
+	if remains and id == "telekinesis+necromancy":
+		live.airborne = true
+	if remains and id == "necromancy+telekinesis":
+		m.court.hits.landed.connect(func(h: HitEvent, who: Fighter, _p: VoxelPart, _res: Dictionary) -> void:
+			if who == m.wizard(1).f and h.get_meta(&"pair", "") == id and h.caster_id == m.wizard(0).f.slot:
+				live.blows.append(h.school))
 	if setup or remains:
 		_stands = true
 	if setup or single >= 0 or iron_demo or remains:
 		pairs_of(m).said.connect(func(c: Node, what: String) -> void:
 			if c.spec.subject + "+" + c.spec.payload == id:
 				observed[what] = c.told[what] if remains else true
-				if remains and what in ["raised", "rose", "gathered"]:
-					var actor := c.get("body" if "water" in id else "walker") as Node3D
+				if remains and id in REMAINS_V and c.ev == live.get("paid"):
+					_film_v_event(c, what, live)
+				if remains and what in ["raised", "rose", "gathered", "frozen"]:
+					var actor: Node3D
+					if id == "ice+necromancy":
+						actor = c.statues[0].body
+					elif id == "telekinesis+necromancy":
+						actor = c.frames[0].w
+					else:
+						actor = c.get("body" if "water" in id else "walker") as Node3D
 					if is_instance_valid(actor) and actor.get_parent() == m.court and actor.get_meta(&"raised_by", -1) == m.wizard(0).f.get_instance_id():
 						live.actor = actor
 						live.receipt = c.ev
@@ -301,7 +324,9 @@ func _session(id: String, single := -1) -> void:
 		m.wizard(1).f.set_meta(&"duel_players", 4)
 	for i in 2:
 		if remains:
-			m.wizard(i).f.teleport(Vector3((i - 0.5) * float(plan.gap), 0.0, 4.8), true)
+			# Keep the staged screen nearer than either pillar, in sight of the camera.
+			var offset := -2.1 if id == "necromancy+telekinesis" else 0.0
+			m.wizard(i).f.teleport(Vector3((i - 0.5) * float(plan.gap) + offset, 0.0, 4.8), true)
 		else:
 			m.wizard(i).f.teleport(Vector3((i - 0.5) * GAP, 0.0, LANE_Z + (0.0 if i == 0 else 0.9)), true)
 	close = Camera3D.new()
@@ -333,6 +358,8 @@ func _session(id: String, single := -1) -> void:
 			for i in 2:
 				m.wizard(i).f.teleport(Vector3((i - 0.5) * GAP, 0.0, LANE_Z + 0.9 * i), true)
 			await Kit.steps(self, 40)
+		if remains and id in REMAINS_V:
+			await _film_v_stage(id, foe, live)
 		var began := _frame
 		var mark := Vector3.ZERO
 		var bone: SolidPieces.Piece
@@ -343,8 +370,14 @@ func _session(id: String, single := -1) -> void:
 				"necromancy+water": mark = foot - Vector3.RIGHT * 4.12
 				"air+necromancy": mark = foot - Vector3.RIGHT * 1.1
 				"necromancy+air": mark = foot - Vector3.RIGHT * 2.45
-			if id != "water+necromancy":
+				"necromancy+ice": mark = m.wizard(0).f.torso.global_position.slide(UP) + Vector3.RIGHT * 2.64
+				"telekinesis+necromancy": mark = m.wizard(0).f.torso.global_position.slide(UP) + Vector3.BACK * 1.63
+				"necromancy+blades": mark = foot - Vector3.RIGHT * 2.65
+				"blades+necromancy": mark = foot
+			if id != "water+necromancy" and plan.get("loose", true):
 				var stock := mark + (Vector3.BACK * 0.67 if id == "necromancy+air" else Vector3.ZERO)
+				if id == "necromancy+blades":
+					stock += Vector3.BACK * 0.53
 				bone = m.court.solid.spawn({"mat": "bone_chunk", "school": "necromancy", "cls": "bone",
 					"form": "bolt", "heat": 0.0, "size_m": 0.19, "mass_kg": 0.45, "pos": stock + UP * 0.11,
 					"vel": Vector3.ZERO, "clash": false})
@@ -415,7 +448,7 @@ func _session(id: String, single := -1) -> void:
 		if not out:
 			await Kit.steps(self, 24)
 			await _clear_shot(String(row[2]), foe)
-			aim_at(m, mark if remains and row[1] == "raise" else _spot(String(row[2]), foe))
+			aim_at(m, mark if remains and row[1] in ["raise", "rune"] else _spot(String(row[2]), foe))
 			if std and stills == "":
 				get_viewport().disable_3d = false
 		if std:
@@ -484,10 +517,15 @@ func _session(id: String, single := -1) -> void:
 			await get_tree().physics_frame
 		if remains:
 			print("FILM remains ", id, " ", observed.keys())
-			check(live.has("receipt") and live.receipt == live.paid and (bone == null or bone.state == SolidPieces.GONE), "registered summon from this drawing " + id)
+			# A direct bone spear and a ground seam operate on the rival himself.
+			var direct := id in ["necromancy+telekinesis", "blades+necromancy"]
+			check(live.has("receipt") and live.receipt == live.paid and (bone == null or bone.state == SolidPieces.GONE),
+				("direct contact from this drawing " if direct else "registered summon from this drawing ") + id)
 			var hit: String = plan.payoff
 			var contact := false
-			if hit == "scattered":
+			if id in REMAINS_V:
+				contact = _film_v_seen(id, observed, live, foe)
+			elif hit == "scattered":
 				contact = int(observed.get(hit, 0)) > 0 and observed.get("splinter") == foe
 			elif hit == "kickback":
 				contact = observed.has(hit) and observed.get("punch") == foe and (observed[hit].axis as Vector3).dot(observed[hit].v) < 0.0
@@ -525,19 +563,115 @@ func _session(id: String, single := -1) -> void:
 				print("FILM told ", x.name, " ", x.spec.form, " ", x.told.keys(), " ", x.told.get("gripped", x.told.get("lodged", "")), " nodes ", g.pos.size() if g != null else 0, " char ", Array(g.state).filter(func(q): return q >= 2).size() if g != null else 0)
 
 
+## Stage the room before the pen moves. Nothing here calls a spell or creates the outcome.
+func _film_v_stage(id: String, foe: Fighter, live: Dictionary) -> void:
+	var foot := foe.torso.global_position.slide(UP)
+	match id:
+		"ice+necromancy":
+			# The same bloodless, detached stock as test_pairs_frozen_dead. Loose bone does not qualify.
+			var part: VoxelPart = foe.by_name.forearmL
+			var keep := PackedInt32Array()
+			for i in part.fx.size():
+				if part.alive[i] and part.fy[i] <= 3:
+					keep.append(i)
+			foe.sever(part, {"removed": [], "severed": []}, keep, true)
+			part.freeze = true
+			part.global_position = foot + Vector3.LEFT * 2.27 + UP * 0.24
+			live.stock = part
+			check(part.severed and not part.has_meta(&"ossuary_spent"), "frozen relic has real unspent material")
+		"necromancy+telekinesis":
+			# Visible physical cover instead of the test's invisible wall.
+			live.screen = m.court.add_wood_screen(foot + Vector3.RIGHT * 1.84, PI * 0.5)
+			live.blows = []
+			await Kit.steps(self, 4)
+		"necromancy+blades":
+			# Prior fracture as in test_pairs_bone_carrier. The actor must land its own aimed blow.
+			live.leg = foe.by_name.shinR
+			foe._fracture(live.leg, Vector3.ZERO, 13.0, {}, 1)
+			await Kit.steps(self, HZ / 3)
+			check(live.leg.fracture == 1 and not live.leg.severed, "carrier starts with a cracked attached shin")
+		"blades+necromancy":
+			live.legs = RuneTrap.shins_of(foe)
+			live.numb = {}
+
+
+## Read transient effects when they are applied. The seams will be gone by the end.
+func _film_v_event(c: Node, what: String, live: Dictionary) -> void:
+	var foe := m.wizard(1).f
+	match what:
+		"frozen":
+			live.printed = live.stock.has_meta(&"ossuary_spent") and not c.statues[0].print.is_empty()
+		"slick":
+			live.slick = c.ice != null
+		"pin":
+			live.pins = int(live.get("pins", 0)) + 1
+			live.pinned = c.told.pin == foe and foe.state == "down"
+		"crash":
+			live.receipt = c.ev
+			live.wall = c.catch_.wall_body == live.screen
+		"crawler":
+			live.crawling = c.told.crawler == live.leg and live.leg.has_meta(&"ossuary_spent")
+			live.actor = live.leg
+		"numb":
+			var p: VoxelPart = c.told.numb
+			if p in live.legs and p.fighter == foe and p.get_meta(&"dead_cut_owner", -1) == c.cast_id:
+				live.receipt = c.ev
+				live.numb[p] = p.function() <= Tuning.f("combo.necrotic.strength_mult") + 0.001 and p.bleed <= 0.001
+	if what in ["pin", "slick", "stood", "crash", "taken", "crawler", "numb"]:
+		print("FILM contact ", _pair_id, " ", _frame, " ", what)
+
+
+func _film_v_seen(id: String, seen: Dictionary, live: Dictionary, foe: Fighter) -> bool:
+	match id:
+		"ice+necromancy":
+			return live.get("printed", false) and seen.has("glide") and seen.has("tipping") and seen.get("weight") == foe \
+				and live.get("pinned", false) and live.pins == 1 and seen.has("freed")
+		"necromancy+ice":
+			return seen.get("swing") == foe and seen.has("slick") and live.get("slick", false)
+		"telekinesis+necromancy":
+			return live.get("pinned", false) and live.pins == 1 and seen.has("released") and seen.has("stood") and foe.state != "down"
+		"necromancy+telekinesis":
+			return seen.get("hug") == foe and seen.has("thrown") and live.get("wall", false) and seen.has("bone") \
+				and seen.bone.cls == "bone" and live.blows == ["necromancy", "telekinesis"]
+		"necromancy+blades":
+			return seen.get("aimed") == live.leg and seen.get("qualified") == live.leg and seen.get("edge") == live.leg \
+				and seen.get("taken") == live.leg and live.leg.severed and live.get("crawling", false)
+		"blades+necromancy":
+			if live.legs.size() != 2 or live.numb.size() != 2:
+				return false
+			for p: VoxelPart in live.legs:
+				if not live.numb.get(p, false) or p.has_meta(&"dead_cut_k"):
+					return false
+			return true
+	return false
+
+
 ## Follow the actual walker and the victim, leaving the heading fixed during a fall.
 ## The south wall is at z=8. The columns at z=3.5 stay behind both subjects.
 func _remains_view(foe: Fighter, live: Dictionary, cut: bool) -> void:
 	var at := foe.torso.global_position
-	at.y = clampf(at.y, 0.76, 1.03)
+	# Slingbone can lift a full wizard above the walker. Keep room for the
+	# arc and recovery even when the walker changes to a standing pose.
+	at.y = clampf(at.y, 1.37, 2.55) if live.has("airborne") else clampf(at.y, 0.76, 1.03)
 	var other := at
 	if is_instance_valid(live.get("actor")):
 		other = live.actor.global_position + UP * 0.94
+	if live.has("screen"):
+		other = live.screen.global_position + UP
+	elif live.has("legs"):
+		at.y = 0.54
+		other = at
+	elif live.has("crawling"):
+		other.y -= 0.68
 	var centre := at.lerp(other, 0.5)
 	var from := centre + Vector3(-0.46, 1.04, 2.63)
 	from.z = minf(7.54, from.z)
 	var view := Transform3D(Basis.IDENTITY, from).looking_at(centre, UP)
 	var lens := clampf(51.0 + (at.distance_to(other) - 1.8) * 7.1, 51.0, 78.0)
+	if live.has("legs"):
+		lens = 34.0
+	elif live.has("airborne"):
+		lens = 78.0
 	close.global_transform = view if cut else close.global_transform.interpolate_with(view, 0.06)
 	close.fov = lens if cut else lerpf(close.fov, lens, 0.06)
 	close.current = true

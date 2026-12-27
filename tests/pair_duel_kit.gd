@@ -1,6 +1,12 @@
 extends "res://tests/pair_kit.gd"
 ## A real offline duel, without the School Lab, whose books hold the unique pairs.
-const BOOK := {"bellows": ["star", "spiral"],
+const BOOK := {"dead_cut": ["barb", "star"],
+	"bone_carrier": ["star", "barb"],
+	"wall_wrestler": ["star", "C"],
+	"slingbone": ["C", "star"],
+	"caltrops": ["star", "triangle"],
+	"frozen_dead": ["triangle", "star"],
+	"bellows": ["star", "spiral"],
 	"backstop": ["spiral", "star"],
 	"keelbone": ["star", "wave"],
 	"undertide": ["wave", "star"],

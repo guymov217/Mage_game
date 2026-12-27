@@ -51,6 +51,7 @@ Counted from the data on 25 December. The older 24 also need their other forms: 
 | S | 6 | Roughly eight minutes per order | Includes the first smoke recording, visual revision, extra Smolder duels and repeat input on eight older orders. |
 | T | 6 | About twenty minutes per order in the follow-up session | Includes input reconstruction, two rounds of filming and three repeated duel samples after correcting the light path. |
 | U | 6 | About 13 minutes per order | Summoned bodies, paid-contact probes, close ring and hook corrections |
+| V | 6 | About 11 minutes per order | Physical throws, retrieval and 64 bot matches |
 
 ### What to check in every batch (each of these was found late once)
 
@@ -446,6 +447,33 @@ All 36 primary bot duels ended. Tier five won 8 without U, 6 with only U as the 
 The standard Bell Market film contains two Bolts and a Wall per order. An additional six takes with PAIR_SCENE=remains use a staged bone wherever the recipe needs one, or no bone at all for the water body. Each shot checks the paid drawing, summon ownership and its own contact with the rival, including a real fragment hit and recoil opposite the punch. Both recordings use only the courtyard score.
 
 The running total is 139 of 756 mixed orders across eight forms. Full integration, human play and network parity remain open.
+
+### V. Cold remains, thrown skeletons and wounded limbs (`game/pairs-wave3v-2026-12-27`)
+
+| First, then second | What to watch | How to answer |
+| --- | --- | --- |
+| Ice + Necromancy | A frozen copy skates in a straight line, then tips forward. | Step off its line or thaw the copy with fire. |
+| Necromancy + Ice | A ribbed guard swings across a patch of fresh ice. | Dispel the guard with Life before the ribs break. Fire clears the spikes. |
+| Telekinesis + Necromancy | Two hands lead a skeleton through the air. | Drop the flying skeleton with Arcane. Move away before it stands up. |
+| Necromancy + Telekinesis | A skeleton wraps its arms around its prey and looks for cover. | Fight on open ground. Break the hold with Life or Arcane before the throw. |
+| Necromancy + Blades | A hunter lines up a wounded limb and raises its blade. | Protect the existing injury or use Life during the wind-up. |
+| Blades + Necromancy | A grey cut follows a joint. A floor trap can reach both legs. | Intercept the incoming edge with Earth. Life restores the joint. |
+
+Ice first copies a fallen body or detached part into a gliding effigy. Necromancy first raises a guard whose swing lays down ice and whose shattered ribs leave caltrops. Both walls originally drew exactly the same row of posts while arming. The effigy now marks each danger point with a single ice lance and skids. The guard still shows the bars that will stand up there. The largest overlap among the 15 uncoloured wall comparisons at twelve metres fell from 1.000 to 0.502.
+
+Telekinesis first hurls a real skeleton arms-first. It pins, releases and stands. Its empty Raise now projects toward the actual floor mark even when the wand is offset. Necromancy first catches and throws its victim into nearby cover. The extra collision needs a real surface and sufficient speed. We verified both the crash against a pillar and an unobstructed throw. At first the latter found a real market screen after spawn movement. Starting the two fighters one step back places the rival on clear paving. The thrown body now matches its projectile by identity, breaking a callback cycle that retained three projectile objects at shutdown.
+
+Necromancy then Blades sends a hunter to a vulnerable limb. It must carry the same detached part away before it can become a crawler. The hunter backs away facing its prize, measuring actual travel while in reach. Blades first leaves a grey streak on the struck joint. A shove tests a numbed grip and two weakened shins recover without added bleeding.
+
+The first noisy sweep launched 140 of 144 intended orders. Four hooks became Runes or Burst. A fifth wrong release appeared with the practised hand. The reader now considers a slanted return when the hand accelerates on both legs between two real turns. A different reading at the tip requires a strong prefix and twice the score margin. The downward stroke still competes. We checked seven additional real inputs, including a Rune and Burst, in the wider book. All 272 local and wire fixture readings passed. In 14,496 comparisons with U, all 36 changes recovered the intended spell. This measures relative change, not universal accuracy.
+
+The editor import and scan, 508 logic tests, 63 focused tests, 48 wizard forms, 36 moving creature forms with separate Bolt and coat coverage, and all 144 paid attempts at noise 0.16, 0.28 and 0.40 passed.
+
+All 36 primary duels ended. Tier five won 9 without V, 8 with only V for mixed orders and 8 with the whole book. Median durations were 51.1, 43.7 and 45.2 seconds. With only V enabled, 44 decisions produced 28 launches, three projectile contacts and five landed hit events. Each order launched at least once. The full book produced no V decisions in this sample. Eight extra reversed duels with Dead Cut gave 26 launches and six hits. With Caltrops, eight reversed duels gave one decision without a launch, and twelve standard duels produced three launches and three hits. These are observations of availability and occasional use. They give little evidence of balance in the full book.
+
+The Bell Market film has two Bolts and a Wall per order. Six additional takes in the courtyard require contact by the intended spell. The ice effigy starts with a detached forearm, the hunter with an existing shin injury, and the wall throw with a visible wooden screen. The flying pin uses a wider lens to keep the full arc in frame. The recordings use only the courtyard score.
+
+The cumulative count is 145 of 756 mixed orders. Full integration, human play and network parity remain open.
 
 ### Planned roster
 

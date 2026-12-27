@@ -41,7 +41,7 @@ func _open_cells(f: Fighter) -> int:
 
 # These casts all deliver a body contact. Older sweeps also exercise
 # indirect world effects, so keep their dedicated evidence unchanged.
-const DIRECT_SWEEP := ["pyre", "emberhold", "undertide", "keelbone", "backstop", "bellows"]
+const DIRECT_SWEEP := ["pyre", "emberhold", "undertide", "keelbone", "backstop", "bellows", "frozen_dead", "caltrops", "slingbone", "wall_wrestler", "bone_carrier", "dead_cut"]
 const SweepCast := preload("res://scripts/duel/pairs/pair_cast.gd")
 
 
@@ -126,7 +126,8 @@ func _form(id: String, form: String) -> void:
 		"vertigo", "winded", "mirror_rink", "stiff_neck", "coin_turn", "gaze_lock", "phantom_pain", "sight_edge",
 		"smolder", "lightless", "ink", "soot_wand", "dusk_stone", "murk",
 		"rolling_smoke", "snuffer", "hood_down", "shadow_stake", "blind_hem", "dark_slit",
-		"pyre", "emberhold", "undertide", "keelbone", "backstop", "bellows"] else 2.6
+		"pyre", "emberhold", "undertide", "keelbone", "backstop", "bellows",
+		"frozen_dead", "caltrops", "slingbone", "wall_wrestler", "bone_carrier", "dead_cut"] else 2.6
 	await lane(m, close_gap if form in ["burst", "nova"] else 5.0)
 	var f := m.wizard(1).f
 	var me := m.wizard(0).f

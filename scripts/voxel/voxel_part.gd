@@ -2603,6 +2603,8 @@ var _fn_at := -1
 var _fn_n := -1
 var _fn_val := 0.0
 func function() -> float:
+	if has_meta(&"dead_cut_k"):
+		return _function_now() * float(get_meta(&"dead_cut_k"))
 	if _fn_at == _fn_ver and _fn_n == fx.size():
 		return _fn_val
 	var fn := _function_now()

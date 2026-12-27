@@ -880,6 +880,8 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 		_fast_fold(hyps, pts, P.ts, glyph_speed * f.h, stroke.caster_screen, syms, opts, strict)
 		if not hyps.any(func(h: Dictionary) -> bool: return h.ending == "imbue"):
 			_square_fold(hyps, corners, pts, stroke.caster_screen, syms, opts, strict)
+		if not hyps.any(func(h: Dictionary) -> bool: return h.ending == "imbue"):
+			_quick_return(hyps, corners, pts, P.ts, glyph_speed * f.h, stroke.caster_screen, syms, opts, strict)
 	if hyps.is_empty():
 		return _finish_final(_burst(pts, burst_loops, syms, opts, strict, 0.0), f, k0, k1, inner_stops, syms, opts, strict)
 	# --- shapes: hypotheses by cue; a hypothesis only matters if it can beat the best so far, which sets $Q's threshold
@@ -1528,6 +1530,49 @@ func _square_fold(hyps: Array, corners: Array, pts: PackedVector2Array, caster: 
 	_return_over_line(hyps, corners, syms, opts, strict)
 
 
+## A fast hook can tilt far enough for the diagonal of its box to
+## outgrow the sign. The two distinct corners must bound a quick
+## outward stroke and a quick return. An ordinary Rune accelerates
+## only on the descent. Keep that alternative for the final score.
+func _quick_return(hyps: Array, corners: Array, pts: PackedVector2Array, times: PackedFloat32Array, pace: float, caster: Vector2, syms: Array, opts: Dictionary, strict: float) -> void:
+	if corners.size() < 2 or pace <= 0.0:
+		return
+	var cut := int(corners[-2].i)
+	var tip := int(corners[-1].i)
+	if cut < 5 or cut + 3 > tip or tip + 3 >= pts.size() or absf(float(corners[-2].turn)) < _imbue_turn - _corner \
+			or absf(float(corners[-1].turn)) < _imbue_turn:
+		return
+	if not hyps.any(func(stab: Dictionary) -> bool: return absi(int(stab.cut) - tip) <= 1):
+		return
+	var out := pts[tip] - pts[cut]
+	var back := pts[-1] - pts[tip]
+	var speed := _jump * pace
+	if times[tip] <= times[cut] or times[-1] <= times[tip] or out.length() < speed * (times[tip] - times[cut]) \
+			or back.length() < speed * (times[-1] - times[tip]):
+		return
+	var glyph := pts.slice(0, cut + 1)
+	var bounds := _bbox(glyph)
+	var size := bounds.size.length()
+	var tail := pts.slice(cut)
+	if out.length() < _tail_min * size or back.length() < _core_hook * size or _tail_closes(tail, glyph, bounds):
+		return
+	var cl := _classify_tail(tail, glyph, bounds, caster, {"stop": false, "quick_return": true})
+	if cl.get("ending", "") != "imbue" or cut + int(cl.apex) != tip:
+		return
+	var before := _search(glyph, syms, opts, strict)
+	var after := _search(pts.slice(0, tip + 1), syms, opts, strict)
+	# A long outward leg can turn the sign into another glyph. Only
+	# overturn that reading with a clean prefix and twice the margin.
+	var changed: bool = before.label != after.label
+	if before.label == "" or float(before.score) < maxf(_mixture_floor, float(after.score) + _hook_clear):
+		return
+	if changed and (float(before.score) < 0.85 or float(before.score) < float(after.score) + 2.0 * _hook_clear):
+		return
+	hyps.append({"kind": "speed", "cut": cut, "ending": "imbue", "cue": 1.0, "charge": 0.0,
+		"p": 0.75 + 0.25 * float(cl.len), "dir": cl.dir, "gpts": glyph, "closes": false,
+		"xloops": 0, "apex": tip, "stop_cue": false, "tail_need": INF})
+
+
 ## On the second sign the regular hook cuts can land either side of
 ## the wrist's speed change. The speed window straddles the U-turn,
 ## so measure the steps before it. A Rune accelerates AFTER its tip.
@@ -1971,6 +2016,8 @@ func _classify_tail(tail: PackedVector2Array, glyph: PackedVector2Array, gbox: R
 			if not small and cue.get("after_closure", false) and apex >= 2 and apex + 3 < tail.size() \
 					and maxf(a_vec.length(), b_vec.length()) <= limit and _bbox(tail).size.length() <= (1.0 + _bow) * limit:
 				small = _bow_of(tail.slice(0, apex + 1)) <= _bow and _bow_of(tail.slice(apex)) <= _bow
+			if not small and cue.get("quick_return", false) and legs_straight and _bbox(tail).size.length() <= (1.0 + _bow) * limit:
+				small = a_vec.length() <= limit and b_vec.length() <= (1.0 + _bow * 0.5) * limit and _bow_of(tail.slice(apex)) <= _bow
 			if small and (legs_straight or rounded) and turn >= _imbue_turn and b_vec.length() >= _tail_min * gdiag * 0.8 and a_vec.length() >= min_out:
 				var to_caster := caster - tail[apex]
 				var aim := rad_to_deg(absf(b_vec.angle_to(to_caster)))

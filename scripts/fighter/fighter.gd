@@ -10389,9 +10389,12 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 	part.hp = maxf(0.0, part.hp - dmg)
 	res.dmg = dmg
 	# Blood runs from every cut and stab that opened the skin (a bruise does not bleed).
-	if not detached and type != "blunt" and part.bleed > 0.05:
+	if hit.get("necrotic_cut", false):
+		part.bleed = bleed_before
+	if not detached and type != "blunt" and part.bleed > 0.05 and not hit.get("necrotic_cut", false):
 		part.add_drip(lp.clamp(-part.half_ext, part.half_ext))
-	pain = minf(1.0, pain + dmg / 70.0)
+	if not hit.get("necrotic_cut", false):
+		pain = minf(1.0, pain + dmg / 70.0)
 	var steady: bool = bool(mods.get("unstoppable", false)) and blood > 40.0
 	if concussion > 0.85 and state == "stand" and not steady:
 		fall(3.0)
@@ -10400,7 +10403,7 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 	# (Ordan: a cut or a point that opened no skin under a wizard's robe leaves its mark on the cloth, ClothLayer, not a smear
 	# of blood on it: torn cloth must never read as a wound. The bleeding it starts is as it was.)
 	var clothed: bool = cloth_hook.is_valid() and type != "blunt" and part.fine.has("d") and not ((part.fine.d as Dictionary).get("cl", PackedInt32Array()) as PackedInt32Array).is_empty()
-	if remove.is_empty() and not detached and J > 3.0 and not clothed:
+	if remove.is_empty() and not detached and J > 3.0 and not clothed and not hit.get("necrotic_cut", false):
 		var bruise := type == "blunt"
 		part.wound(lp, (minf(0.13, 0.05 + J * 0.003) if bruise else V * 1.6) * S, "bruise" if bruise else "blood")
 	if not remove.is_empty():
@@ -10435,7 +10438,7 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 				nail = []
 		# Where the blade went in, the wound bleeds from then on: a cut artery (the throat, the
 		# groin, the armpit) or a torn heart pours, spurting with every beat.
-		if type != "blunt" and not detached:
+		if type != "blunt" and not detached and not hit.get("necrotic_cut", false):
 			# (Teeth tear, they do not open an artery: a bite's bleeding is its own, BITE_BLEED;
 			# a bite in the thigh once bled a man white in seconds.)
 			var cut_artery := false

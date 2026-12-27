@@ -97,6 +97,8 @@ static func hit_dict(ev: HitEvent, part: VoxelPart, J := -1.0, face: Variant = n
 	for k in ["heavy", "crush"]:
 		if ev.has_meta(k):
 			h[k] = float(ev.get_meta(k))   # (a rune's own way of taking voxels: RuneTrap._vox_style, data/runes.json "vox")
+	if ev.has_meta(&"necrotic_cut") and ev.kind == "cut":
+		h["necrotic_cut"] = true
 	if ev.has_meta("bone_safe"):
 		h["bone_safe"] = true   # (it bruises the bone and stops at it, never cracks it: a rune's blow, DESIGN rule 1)
 	if not ev.can_sever or not sever:
