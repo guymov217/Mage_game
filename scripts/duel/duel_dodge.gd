@@ -98,6 +98,11 @@ func dashing() -> bool:
 func dodge(dir: Vector3) -> bool:
 	if not can_dash():
 		return false
+	if wizard.f.has_meta(&"psychic_step") and wizard.f.get_meta(&"psychic_step").panic_jump():
+		if not wizard.jump():
+			return false
+		jumps += 1
+		return true
 	var flat := Vector3(dir.x, 0.0, dir.z)
 	if flat.length() < 1e-3:
 		var y := wizard.face_yaw

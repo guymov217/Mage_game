@@ -571,3 +571,10 @@ test_pairs_hammer_throw
 test_iron_edge
 test_disc_saw
 test_pairs_wave3p
+test_panic
+test_hat_wick
+test_pairs_looking_glass
+test_pairs_tear_blur
+test_pairs_starfall
+test_pairs_concussion
+test_pairs_wave3q

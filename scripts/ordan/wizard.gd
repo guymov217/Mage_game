@@ -425,7 +425,12 @@ func _physics_process(dt: float) -> void:
 ## while drawing, the wand arm pointed at the locked point (wand_mark).
 func drive_input() -> Dictionary:
 	var react := RuneTrap.reaction(f)
-	if move_world.length_squared() < 1e-6 and aim_point == null and react.is_empty() and hauled.is_empty() and not _jump_due and dash_v.length_squared() == 0.0:
+	# Only the voluntary walk is affected. Reactions, jumps, a dash,
+	# wand strokes, aim and the caller's move_world stay independent.
+	var step_wish := move_world
+	if is_instance_valid(f) and f.has_meta(&"psychic_step"):
+		step_wish = f.get_meta(&"psychic_step").drive(move_world)
+	if step_wish.length_squared() < 1e-6 and aim_point == null and react.is_empty() and hauled.is_empty() and not _jump_due and dash_v.length_squared() == 0.0:
 		return _stance
 	var inp := _stance.duplicate(true)
 	if _jump_due:
@@ -439,7 +444,7 @@ func drive_input() -> Dictionary:
 		inp[free] = {"x": float(cm[0]) * (-1.0 if wand_side() == "L" else 1.0), "y": float(cm[1]), "tuck": 0.0}
 	if react.has("kneel"):
 		inp["kneel"] = true
-	var walk := move_world
+	var walk := step_wish
 	if dash_v.length_squared() > 0.0:
 		walk = dash_v.normalized()   # (a dash: his feet go its way; DuelDodge drives the body at its speed)
 	if react.has("recoil"):

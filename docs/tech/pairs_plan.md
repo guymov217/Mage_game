@@ -336,6 +336,15 @@ The final scoped suites passed 53 checks including the bot tests. The harness lo
 
 The separate 144-attempt input probe launched 141 requested casts. Telekinesis + Metal Nova at seed 36 became Telekinesis + Levitation Burst. Both orders of Telekinesis and Metal Imbue at seed 24 became Rune. All three spent mana. No retries or forced recognition. The full combined gate and human balance review are still outstanding.
 
+### Q. Mind and matter (`game/pairs-wave3q-2026-12-26`)
+
+Six orders use the eight ordinary forms. Fire into Psychic interrupts a stride while the enemy can see the flame. Psychic into Fire lights the hat and a dodge can throw it. Water into Psychic leaves a reflecting pool. Psychic into Water tracks the brow and blurs the victim's view. Earth into Psychic uses falling stones. Psychic into Earth leaves a late, swinging weight and echoing footsteps.
+
+- All six have dedicated rival and creature checks. The first run found a held Orbit swallowing the second glyph of Fire then Psychic Wall. Keep the comma when a closed second shape continues sideways across its width and leaves the candidate ring open. A real charged ring still selects Orbit. The input control compares local reads and network packets.
+- Godot ran 65 distinct focused cases including the corrected suites. The trial recorded all 48 casts against a wizard, 36 area and channel forms on a creature, 18 first Bolt attempts with noise and 15 distinct wall silhouettes at twelve metres. Highest overlap was 0.671 to three decimal places. The school and form matched on 18 recorded Bolt and Wall takes.
+- The editor import and 499 logic tests passed. The separate noisy first-draw run launched 141 of 144 requested casts. The three paid errors all involved Earth then Psychic. Wall with seed 36 became Earth then Water Orbit. Imbue with seeds 12 and 24 became Rune. The errors recurred in the twelve-draw follow-up. Preserve those controls for the next reader pass.
+- Q accounts for 113 complete registrations including the prior batches. The partial Fire then Nature and repeated schools are outside the count. These are development checks. Full-school balance, human reading and campaign-wide regression remain separate.
+
 ### Planned roster
 
 | First school | Second school |

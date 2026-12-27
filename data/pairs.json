@@ -3295,5 +3295,325 @@
         "why": "Leave a buried blade across the next step."
       }
     ]
+  },
+  "fire+psychic": {
+    "script": "res://scripts/duel/pairs/panic.gd",
+    "tuning": "lab.panic",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "faces_me",
+          "no_ward",
+          "dry_hem"
+        ],
+        "why": "Break a watching rival’s stride before they dash."
+      },
+      {
+        "form": "raise",
+        "when": [
+          "near",
+          "faces_me",
+          "dry_hem"
+        ],
+        "why": "Leave a burning effigy in a dry lane."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "runs",
+          "dry_hem",
+          "no_ward"
+        ],
+        "why": "Catch a runner looking through the flames."
+      }
+    ]
+  },
+  "psychic+fire": {
+    "script": "res://scripts/duel/pairs/hat_wick.gd",
+    "tuning": "lab.hat_wick",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "faces_me",
+          "no_ward",
+          "dry_hem"
+        ],
+        "why": "Light the felt while the other wizard is watching."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "faces_me",
+          "on_floor",
+          "runs"
+        ],
+        "why": "Leave a burning lens in a runner’s path."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "faces_me",
+          "still",
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "Keep the wick alight during a long drawing."
+      }
+    ]
+  },
+  "water+psychic": {
+    "script": "res://scripts/duel/pairs/looking_glass.gd",
+    "tuning": "lab.looking_glass",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "wall",
+        "when": [
+          "no_ward",
+          "runs",
+          "near"
+        ],
+        "why": "Put a mirror across the runner's line of sight."
+      },
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Spread a fan of mirrors across the next few steps."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "still",
+          "far",
+          "no_ward"
+        ],
+        "why": "Soak a standing target and leave a reflection underneath."
+      }
+    ]
+  },
+  "psychic+water": {
+    "script": "res://scripts/duel/pairs/tear_blur.gd",
+    "tuning": "lab.tear_blur",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "faces_me",
+          "no_ward",
+          "still",
+          "far"
+        ],
+        "why": "Soak an exposed brow for the next arc."
+      },
+      {
+        "form": "nova",
+        "when": [
+          "faces_me",
+          "close",
+          "no_ward",
+          "runs"
+        ],
+        "why": "Make the eyes water as the runner looks this way."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "faces_me",
+          "near",
+          "no_ward"
+        ],
+        "why": "Place a water lens across the line of sight."
+      }
+    ]
+  },
+  "earth+psychic": {
+    "script": "res://scripts/duel/pairs/starfall.gd",
+    "tuning": "lab.starfall",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "he_draws",
+          "still",
+          "no_ward"
+        ],
+        "why": "catch a steady head while the casting arm is occupied",
+        "high": true
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "runs",
+          "no_ward"
+        ],
+        "why": "drop stones over a crowd"
+      },
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "spread smaller stones across the upper line"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs"
+        ],
+        "why": "a crumbling crown across the approach"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "far",
+          "still",
+          "no_ward"
+        ],
+        "why": "walk the knuckles up a planted target",
+        "high": true
+      },
+      {
+        "form": "rune",
+        "when": [
+          "on_floor",
+          "runs"
+        ],
+        "why": "a keystone over the next footstep"
+      },
+      {
+        "form": "raise",
+        "when": [
+          "on_floor",
+          "still"
+        ],
+        "why": "spring a pillar under a stationary rival"
+      }
+    ]
+  },
+  "psychic+earth": {
+    "script": "res://scripts/duel/pairs/concussion.gd",
+    "tuning": "lab.concussion",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "beam",
+        "when": [
+          "faces_me",
+          "still",
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "hold eye contact to deepen the stagger"
+      },
+      {
+        "form": "nova",
+        "when": [
+          "faces_me",
+          "close",
+          "runs",
+          "no_ward"
+        ],
+        "why": "spoil a close rush with one look"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "faces_me",
+          "near",
+          "runs"
+        ],
+        "why": "place the lens across a runner's route"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "faces_me",
+          "no_ward"
+        ],
+        "why": "catch an exposed brow before the foe turns away"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "on_floor",
+          "runs"
+        ],
+        "why": "prepare a stone eye over a crossing"
+      },
+      {
+        "form": "raise",
+        "when": [
+          "on_floor",
+          "still"
+        ],
+        "why": "open an eye beside a stationary rival"
+      }
+    ]
   }
 }

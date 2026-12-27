@@ -67,6 +67,8 @@ func find_target() -> Fighter:
 		if c.get_meta(&"blind_spot_from", 0) == f.get_instance_id():
 			continue
 		var d := (f as Fighter).torso.global_position.distance_to(c.pos())
+		if c.has_meta(&"tear_range_m") and d > float(c.get_meta(&"tear_range_m")):
+			continue
 		if d < bd:
 			bd = d
 			best = f
