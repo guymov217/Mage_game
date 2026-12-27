@@ -1558,12 +1558,18 @@ func _quick_return(hyps: Array, corners: Array, pts: PackedVector2Array, times: 
 		return
 	if not hyps.any(func(stab: Dictionary) -> bool: return absi(int(stab.cut) - tip) <= 1):
 		return
-	# A rounded reversal can put one slow sample in the outward leg
-	# or put the sampled apex just after the detected corner.
-	for cut in [start, start + 1]:
-		if cut + 2 > tip or not hyps.all(func(h: Dictionary) -> bool: return h.ending == "rune"):
-			return
+	# A rounded reversal can put a slow sample on either side of
+	# the detected start. Let the measured flick decide the cut.
+	for cut: int in [start, start + 1, start - 1]:
+		if cut < 5 or cut + 2 > tip:
+			continue
+		if cut < start:
+			var dt := times[start] - times[cut]
+			if dt <= 0.0 or pts[start].distance_to(pts[cut]) > pace * dt or absf(float(corners[-2].turn)) < _imbue_turn:
+				continue
 		_try_return(hyps, cut, tip, pts, times, pace, caster, syms, opts, strict)
+		if hyps[-1].ending == "imbue":
+			return
 
 
 func _try_return(hyps: Array, cut: int, tip: int, pts: PackedVector2Array, times: PackedFloat32Array, pace: float, caster: Vector2, syms: Array, opts: Dictionary, strict: float) -> void:
@@ -1583,7 +1589,17 @@ func _try_return(hyps: Array, cut: int, tip: int, pts: PackedVector2Array, times
 	if cl.get("ending", "") != "imbue" or absi(cut + int(cl.apex) - tip) > 1:
 		return
 	var before := _search(glyph, syms, opts, strict)
+	# The corner and the projection can straddle one turning sample.
+	# Keep the corner reading. If a Rune starts at the later tip,
+	# also compare that cut, but only for the same complete sign.
+	var apex := cut + int(cl.apex)
 	var after := _search(pts.slice(0, tip + 1), syms, opts, strict)
+	if apex == tip + 1 and before.label != "" and before.label == after.label \
+			and float(before.score) < float(after.score) + _hook_clear \
+			and hyps.any(func(stab: Dictionary) -> bool: return int(stab.cut) == apex):
+		var later := _search(pts.slice(0, apex + 1), syms, opts, strict)
+		if later.label == before.label:
+			after = later
 	# A long outward leg can turn the sign into another glyph. Only
 	# overturn that reading with a clean prefix and twice the margin.
 	var changed: bool = before.label != after.label
@@ -1595,7 +1611,7 @@ func _try_return(hyps: Array, cut: int, tip: int, pts: PackedVector2Array, times
 		return
 	hyps.append({"kind": "speed", "cut": cut, "ending": "imbue", "cue": 1.0, "charge": 0.0,
 		"p": 0.75 + 0.25 * float(cl.len), "dir": cl.dir, "gpts": glyph, "closes": false,
-		"xloops": 0, "apex": cut + int(cl.apex), "stop_cue": false, "tail_need": INF})
+		"xloops": 0, "apex": apex, "stop_cue": false, "tail_need": INF})
 
 
 ## On the second sign the regular hook cuts can land either side of

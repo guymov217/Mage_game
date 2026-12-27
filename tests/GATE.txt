@@ -627,3 +627,11 @@ test_pairs_sunstone
 test_pairs_spall
 test_pairs_wave3w
 test_pairs_w_returns
+test_pairs_glitter_wake
+test_pairs_thermal
+test_pairs_shutter
+test_pairs_wand_pinch
+test_pairs_glint
+test_pairs_surgical
+test_pairs_wave3x
+test_pairs_x_returns

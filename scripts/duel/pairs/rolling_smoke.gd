@@ -253,7 +253,9 @@ func _advance(e: Dictionary, dt: float) -> void:
 	var top := x + UP * 0.86
 	# Stop against the actual earth, including thin barricades. Short
 	# steps are followed, a cliff or a wall shreds the leading edge.
-	var foot := ground(ahead + UP * float(cfg.max_rise_m), float(cfg.max_rise_m) + float(cfg.max_drop_m))
+	# A thermal may have lifted the actual smoke off the floor.
+	# Keep its drift and expiry without snapping it back each step.
+	var foot := ahead if e.get("lofted", false) else ground(ahead + UP * float(cfg.max_rise_m), float(cfg.max_rise_m) + float(cfg.max_drop_m))
 	if not foot.is_finite() or foot.y - x.y > float(cfg.max_rise_m) or x.y - foot.y > float(cfg.max_drop_m) \
 			or not sees(top, foot + UP * 0.86 + d * radius(e) * 0.68):
 		_break(e, "broken")

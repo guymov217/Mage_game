@@ -53,6 +53,7 @@ Counted from the data on 25 December. The older 24 also need their other forms: 
 | U | 6 | About 13 minutes per order | Summoned bodies, paid-contact probes, close ring and hook corrections |
 | V | 6 | About 11 minutes per order | Physical throws, retrieval and 64 bot matches |
 | W | 6 | About 10 minutes per order | Optical paths, iron, moving quartz and four wrong releases |
+| X | 6 | About 16 minutes per order | Light, two counters, hook replays and creature contacts |
 
 ### What to check in every batch (each of these was found late once)
 
@@ -498,6 +499,29 @@ The editor import and scan, 509 logic tests, 60 focused checks, 48 wizard forms,
 In 36 completed bot matches, tier five won 8 without W, 10 with W as the only mixed orders and 10 with the complete book. Median lengths were 45.2, 44.7 and 48.6 seconds respectively. The restricted book produced 48 decisions, 31 launches, two projectile contacts and 13 landed hit events across the six orders. The quartz lamp did launch five times without a direct injury. In the full book only Scrapwind and Spall launched, once each. Neither this sample nor surface overlap establishes balance.
 
 The Bell Market film shows two Bolts and a Wall for each order. The Spall target stands in the open, so look for the pinpoint impact. The separate courtyard test checks a flake coming off the wall. The cumulative count is 151 of 756 mixed orders. Network parity, wider balance and the combined gate remain open.
+
+### X. Wind trails, a delayed flash and a needle of light (`game/pairs-wave3x-2026-12-27`)
+
+| First, then second | What to watch | How to answer |
+| --- | --- | --- |
+| Air + Light | A golden wake follows real movement, including thrown objects. | Break the sight line or stop moving to let your trail fade. |
+| Light + Air | The hot column lifts smoke, steam and a body that enters it. | Leave the column. A second overlapping core cannot keep you aloft. |
+| Telekinesis + Light | A closed hand holds a flash in the air. A quick look with the controls free opens it. | Turn away or step behind stone. Shadow snuffs the light but leaves the physical strike. |
+| Light + Telekinesis | A fixed pinch catches the lit wand. The hand can still draw. A narrow seam opens into the Wall. | Break the grip with Shadow or Arcane, switch hands or drop the wand. |
+| Blades + Light | A low edge rakes shadows off the floor. A high cut can dazzle several viewers. | Turn your back on a high flash or intercept the blade. |
+| Light + Blades | A thin cut deepens only on a continuous reading of the same patch. | Step sideways or put Earth in the way. |
+
+An independent review found two missing counters before the first run. A darkened hand no longer lights up its victim, and Arcane breaks only a nearby wand tether. The first live sweep then exposed an early Wall hit. The projecting wand crossed the sensor while the wall was still unfolding. We now use the existing arm time with a visible opening seam. A stationary target and a moving creature both exercise this change. The wand protection check needs a room where Imbue is available. The ordinary duel deliberately leaves that ending out.
+
+One Shutter Imbue was paid as Rune. Projection can place the hook tip one sample beyond the detected corner. Replacing the corner outright fixed that case but lost a different hook on a star. The final recognizer retains the original corner and admits the later Rune cut only when both readings name the same glyph. A stricter test in a creature room exposed another paid Rune. A small change to the projected caster direction shifted the start of the fold by one sample. A slow step before a genuine reversal now gets the same speed, aim and prefix tests as the ordinary cut. The 572 saved comparisons had no order or ending errors. The broader 14,796 comparison run changed eight readings including wire and wide book variants of the two failed strokes and lost no previously correct reading. The broad comparison is a differential test, not a perfect-hand claim.
+
+The editor import and scan, 512 logic tests and 76 focused tests passed. The 48 wizard forms, 36 moving creature forms with separate Bolt and coat checks, and all 144 paid first releases at noise 0.16, 0.28 and 0.40 passed. Some hand-preparation routines rehearse a hook before submitting it. The separate first-release sweep scores the actual first attempt for every seed. The largest uncoloured Wall overlap across 15 comparisons at twelve metres was 0.305.
+
+In a creature room, Glint, Shutter and Glitter Wake each produced a matched paid trial with a hit on the intended creature and a reduction in live material. We also tested Thermal lifting its wearer, Wand Pinch keeping the same wand through a blow and releasing it on retirement, and Surgical cutting a second living target in a short sweep. The latter fixture waits for the new body to enter physics space and the tip to be ready before the crossing. These use controlled positions and induced strikes through the normal hit queue.
+
+All 36 primary fights ended. Tier five won 10 without X, 8 with X alone and 7 with the full registry. Median durations were 48.6, 46.0 and 44.4 seconds. X alone saw 39 plans, 23 launches, two projectile contacts and 16 hit events. Glitter Wake was never picked in these 12, and Shutter did not land. The full book showed just one launch each of Wand Pinch and Surgical. Before the last hook adjustment, 20 additional Glitter Wake fights produced five launches and five hits. Eight Shutter fights with swapped seats produced 27 launches and six hits. After the adjustment all 36 primary results matched the earlier records exactly. More varied full-book fights are needed to judge balance.
+
+Two Bolts and a Wall per order were captured in the Bell Market. X brings the distinct mixed count to 157 of 756. The 50 since P are counted by ordered school pair. The forms, retests and alternative camera angles add no orders. No full integration, network parity or human acceptance is claimed.
 
 ### Planned roster
 

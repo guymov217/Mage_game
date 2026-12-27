@@ -5434,5 +5434,281 @@
         "why": "Prime a strip of paving ahead of the runner."
       }
     ]
+  },
+  "air+light": {
+    "script": "res://scripts/duel/pairs/glitter_wake.gd",
+    "tuning": "lab.glitter_wake",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Catch the rush in a ring of sparkling air."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "far",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Sweep the longer lane to trace the moving trail."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "runs",
+          "no_ward"
+        ],
+        "why": "Blow glitter through the path of a runner."
+      }
+    ]
+  },
+  "light+air": {
+    "script": "res://scripts/duel/pairs/thermal.gd",
+    "tuning": "lab.thermal",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Lift a pursuer from the floor and stir the nearby mist."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Start an updraft below a distant rival.",
+        "instant": true
+      },
+      {
+        "form": "wall",
+        "when": [
+          "runs",
+          "no_ward"
+        ],
+        "why": "Lift the dust across the crossing."
+      }
+    ]
+  },
+  "telekinesis+light": {
+    "script": "res://scripts/duel/pairs/shutter.gd",
+    "tuning": "lab.shutter",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "faces_me",
+          "no_ward"
+        ],
+        "why": "Leave a closed flash beside a watcher who gets too close."
+      },
+      {
+        "form": "burst",
+        "when": [
+          "near",
+          "runs",
+          "faces_me",
+          "no_ward"
+        ],
+        "why": "Set successive flashes across the approach."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "faces_me",
+          "no_ward"
+        ],
+        "why": "Set the flash on contact and open it as the beam ends."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "faces_me",
+          "no_ward"
+        ],
+        "why": "Leave a delayed flash in front of a steady gaze."
+      }
+    ]
+  },
+  "light+telekinesis": {
+    "script": "res://scripts/duel/pairs/wand_pinch.gd",
+    "tuning": "lab.wand_pinch",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Catch a wand as its owner rushes into reach."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "Sweep the casting sleeve for a grip on the wand.",
+        "arm": true
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Catch a distant wand arm with a white needle.",
+        "instant": true,
+        "arm": true
+      }
+    ]
+  },
+  "blades+light": {
+    "script": "res://scripts/duel/pairs/glint.gd",
+    "tuning": "lab.glint",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Cut near the eyes of a pursuer and flash any watcher."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Send a blade high enough to throw glare across the eyes.",
+        "high": true
+      },
+      {
+        "form": "wall",
+        "when": [
+          "runs",
+          "no_ward"
+        ],
+        "why": "Cut a runner’s path with a shining fence."
+      }
+    ]
+  },
+  "light+blades": {
+    "script": "res://scripts/duel/pairs/surgical.gd",
+    "tuning": "lab.surgical",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Sweep nearby feet with a shallow cut."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "still",
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "Hold the line on a steady caster to deepen the cut."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Make an immediate shallow cut at the aim point.",
+        "instant": true
+      },
+      {
+        "form": "wall",
+        "when": [
+          "runs",
+          "no_ward"
+        ],
+        "why": "Score shins as a runner crosses the line."
+      }
+    ]
   }
 }
