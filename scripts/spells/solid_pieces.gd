@@ -268,7 +268,7 @@ func _spent_landed(h: HitEvent, f: Fighter, part: VoxelPart, res: Dictionary) ->
 		return
 	var receipt: Dictionary = h.get_meta(&"spent_shard")
 	h.remove_meta(&"spent_shard")
-	if res.is_empty() or res.get("blocked", false) or res.get("clot", false):
+	if res.is_empty() or res.get("blocked", false) or res.get("clot", false) or res.get("cocoon", false):
 		return
 	if not is_instance_valid(f) or not is_instance_valid(part) or part.fighter != f or not part.is_inside_tree():
 		return

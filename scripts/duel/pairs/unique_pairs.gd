@@ -118,6 +118,13 @@ func row_of(ev: CastEvent) -> Dictionary:
 			or ev.result == null or ev.result.echo or ev.has_meta(&"unique_pair") or not live() \
 			or not is_instance_valid(ev.caster) or not is_instance_valid(ev.caster.f) or not ev.caster.f.alive or not room.can_cast(ev.caster.f) or not room.paid(ev):
 		return {}
+	# The Lab mixes this Bolt with shared paving and glaze. Let that floor
+	# own the payment once. Duel and story Murk use the moving mist.
+	if ev.has_meta(&"murk_cast"):
+		return {}
+	if room is Rooms.Lab and ev.slot == 0 and s.subject == "ice" and s.payload == "shadow" \
+			and Bolt.Murk.matches(ev) and Bolt.Wire.paid(duel, ev):
+		return {}
 	return row
 
 
