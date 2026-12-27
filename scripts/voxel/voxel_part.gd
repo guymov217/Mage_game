@@ -2387,6 +2387,15 @@ func bleed_step(sum: float, dt: float, beat: float, clot: float, clot_k: float) 
 		return sum
 	var pb := bleed
 	var pa := artery
+	# A brief pause or surge belongs to one live seal. Keep the underlying
+	# wounds available to healing. Existing frost-cocoon rules run first.
+	if has_meta(&"chilblain_hold"):
+		var seal: Variant = get_meta(&"chilblain_hold")
+		if is_instance_valid(seal):
+			var flow := float(seal.chilled_flow(self, pb, pa))
+			if flow < 0.0:
+				return sum
+			sum += flow - pb - pa
 	sum += pb + pa
 	if pb != 0.0:
 		# A wet crescent keeps its cut open until the water dries or freezes.
@@ -2457,7 +2466,7 @@ var _run_k := 0
 
 ## A wound opens at `lp` (local), the blood coming out along `out` (local): it runs from there,
 ## and an artery spurts.
-func open_wound(lp: Vector3, out: Vector3, cut_artery: bool, rate := 6.0) -> void:
+func open_wound(lp: Vector3, out: Vector3, cut_artery: bool, rate := 6.0, fresh_flow := -1.0) -> void:
 	if severed:
 		return
 	# Order cuts even when two parts open on the same physics frame.
@@ -2465,6 +2474,10 @@ func open_wound(lp: Vector3, out: Vector3, cut_artery: bool, rate := 6.0) -> voi
 		var stamp := int(fighter.get_meta(&"life_cut_serial", 0)) + 1
 		fighter.set_meta(&"life_cut_serial", stamp)
 		set_meta(&"life_cut_order", stamp)
+	# Keep the latest real cut in limb space, even after clotting or healing.
+	var cut_flow := maxf(rate if cut_artery else 0.0, bleed if fresh_flow < 0.0 else fresh_flow)
+	if cut_flow > 0.0:
+		set_meta(&"wind_cut", {"lp": lp, "normal": out.normalized(), "flow": cut_flow, "rank": int(get_meta(&"life_cut_order", 0))})
 	var near := false
 	for r in runs:
 		if (r.lp as Vector3).distance_to(lp) < vf * part_scale * 3.0:

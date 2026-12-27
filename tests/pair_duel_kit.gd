@@ -1,6 +1,12 @@
 extends "res://tests/pair_kit.gd"
 ## A real offline duel, without the School Lab, whose books hold the unique pairs.
-const BOOK := {"razorleaf": ["heart", "barb"],
+const BOOK := {"red_crust": ["drop", "triangle"],
+	"chilblain": ["triangle", "drop"],
+	"red_mist": ["drop", "spiral"],
+	"scab_wind": ["spiral", "drop"],
+	"scald": ["drop", "M"],
+	"blood_plume": ["M", "drop"],
+	"razorleaf": ["heart", "barb"],
 	"wound_root": ["barb", "heart"],
 	"rime_hoop": ["heart", "triangle"],
 	"frost_cocoon": ["triangle", "heart"],

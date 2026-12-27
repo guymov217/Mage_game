@@ -9,10 +9,7 @@ func story_contact(id: String, fall := false, trigger := "shed", remote := false
 	var a: Creature = d.active[0]
 	var f := d.wizard.f
 	var c := await coat_in_room(d, a, BOOK[id])
-	if not t.check(is_instance_valid(c) and c.coat > 0.0 and c.lasting and c.ev.stroke != null
-			and c.ev.mana_before > c.ev.mana_after and c.spec.form == "imbue"
-			and c.spec.subject == GlyphBank.school_of(BOOK[id][0])
-			and c.spec.payload == GlyphBank.school_of(BOOK[id][1]), id + " paid and counted at release"):
+	if not t.check(_story_receipt(c, id, "imbue") and c.coat > 0.0 and c.lasting, id + " paid and counted at release"):
 		await shut(d)
 		return
 	var marks: Dictionary = c.told

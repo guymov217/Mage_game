@@ -870,7 +870,7 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 	# Preserve the original cut whenever a clean hook already fits.
 	if not returns.is_empty() and not hyps.any(func(h: Dictionary) -> bool: return h.ending == "imbue"):
 		hyps.append_array(returns)
-	if k0 > f.first_k and back > 0:
+	if k0 > f.first_k and back > 0 and not _seam_stab(hyps, corners, back, syms, opts, strict):
 		_closed_return(hyps, corners, back, syms, opts, strict)
 	if not _return_over_line(hyps, corners, syms, opts, strict):
 		_hook_pass(hyps, pts, cum, total, syms, opts, strict)
@@ -1458,6 +1458,41 @@ func _hook_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, t
 			gone.append(hy)   # (no corner parts it from the glyph's last line, and the glyph does not miss that line)
 	for hy: Dictionary in gone:
 		hyps.erase(hy)
+
+
+## A pointed loop can finish with a downward stab at its seam.
+## The final side belongs to the glyph if there is no separate hook
+## corner, the stab carries the only strong cue and both outlines agree.
+func _seam_stab(hyps: Array, corners: Array, back: int, syms: Array, opts: Dictionary, strict: float) -> bool:
+	if corners.size() < 2 or hyps.size() < 2:
+		return false
+	var tip := int(corners[-1].i)
+	if back < tip - 1 or back > tip or absf(float(corners[-1].turn)) < _imbue_turn \
+			or absf(float(corners[-2].turn)) >= _imbue_turn:
+		return false
+	var stab := {}
+	var early := {}
+	for h: Dictionary in hyps:
+		if h.stop_cue:
+			return false
+		if h.ending == "rune" and h.kind == "corner" and h.cut == tip and float(h.cue) >= _lead_cue:
+			stab = h
+		elif h.ending == "imbue" and h.apex == tip and h.cut < back and float(h.cue) < _lead_cue:
+			if early.is_empty() or h.cut > early.cut:
+				early = h
+		else:
+			return false
+	if stab.is_empty() or early.is_empty():
+		return false
+	var closed := _search(stab.gpts, syms, opts, strict)
+	if closed.label == "" or not GlyphBank.is_closed(closed.label) or float(closed.score) < _mixture_floor:
+		return false
+	var before := _search(early.gpts, syms, opts, strict)
+	if before.label != closed.label or float(before.score) > float(closed.score) + 2.0 * _hook_clear:
+		return false
+	hyps.clear()
+	hyps.append(stab)
+	return true
 
 
 ## A hook leaving a completed loop may cross its own seam. The first

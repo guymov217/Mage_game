@@ -652,3 +652,13 @@ test_pairs_razorleaf
 test_pairs_wave3z
 test_pairs_z_returns
 test_pairs_z_provenance
+test_pairs_blood_plume
+test_pairs_scald
+test_pairs_scab_wind
+test_pairs_red_mist
+test_pairs_chilblain
+test_pairs_red_crust
+test_pairs_wave3aa
+test_pairs_aa_returns
+test_pairs_aa_provenance
+test_pairs_aa_wound_order

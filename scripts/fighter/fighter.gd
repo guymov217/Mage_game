@@ -10450,7 +10450,7 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 				cut_artery = true
 			if cut_artery:
 				res.artery = true
-			part.open_wound(lp.clamp(-part.half_ext, part.half_ext), -ld, cut_artery, ARTERY_CORE if part == head or part == torso or part.part_name == "neck" else ARTERY_LIMB)
+			part.open_wound(lp.clamp(-part.half_ext, part.half_ext), -ld, cut_artery, ARTERY_CORE if part == head or part == torso or part.part_name == "neck" else ARTERY_LIMB, maxf(0.0, part.bleed - bleed_before))
 		crushing = mangle
 		var voxels := part.remove_voxels(remove)
 		crushing = false
@@ -12631,6 +12631,8 @@ func bind_wounds() -> void:
 			continue
 		p.hp = 100.0
 		p.spots = []
+		if p.has_meta(&"wind_cut"):
+			p.remove_meta(&"wind_cut")
 		p.set_flames(false)
 		p.set_poison(false)
 		p.frozen_until = 0.0

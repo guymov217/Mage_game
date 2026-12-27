@@ -757,6 +757,49 @@ func test_living_air_frost_and_blades_read_the_approach() -> void:
 	await Kit.close(self, m)
 
 
+func test_the_open_wound_and_the_cost_of_a_blood_subject() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "the duel has a clear lane"):
+		await Kit.close(self, m)
+		return
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).normalized()
+	var cut := runner.merged({"open_cut": true}, true)
+	var rush := cut.merged({"pos": me.pos + axis * 2.8}, true)
+	var far := cut.merged({"pos": me.pos + axis * 9.0, "vel": Vector3.ZERO}, true)
+	var writing := cut.merged({"drawing": true, "vel": Vector3.ZERO}, true)
+	var none := {"fire+blood": "", "blood+fire": "", "air+blood": "", "blood+air": "",
+		"ice+blood": "", "blood+ice": ""}
+	_shadow_plays(sense, me, cut, "a wounded runner is crossing the mid lane", {
+		"fire+blood": "wall", "blood+fire": "wall", "blood+ice": "bolt"})
+	_shadow_plays(sense, me, rush.merged({"open_cut": false}, true), "wind can lift the near scab", {
+		"air+blood": "nova", "fire+blood": "", "ice+blood": ""})
+	_shadow_plays(sense, me, rush, "the bleeding runner is close", {
+		"fire+blood": "nova", "blood+fire": "nova", "air+blood": "wall",
+		"blood+air": "burst", "ice+blood": "burst", "blood+ice": "burst"})
+	_shadow_plays(sense, me, far, "a distant wound", {
+		"fire+blood": "bolt", "blood+fire": "bolt", "air+blood": "",
+		"blood+air": "bolt", "ice+blood": "bolt", "blood+ice": ""})
+	_shadow_plays(sense, me, writing, "a nearby caster stops to draw", {
+		"fire+blood": "beam", "blood+fire": "beam", "air+blood": "",
+		"blood+air": "wall", "ice+blood": "beam", "blood+ice": "wall"})
+	_shadow_plays(sense, me, far.merged({"open_cut": false, "drawing": true}, true),
+		"no open wound to steam or freeze", {"fire+blood": "", "air+blood": "bolt", "ice+blood": ""})
+	for target: Dictionary in [rush, far, writing, cut]:
+		_shadow_plays(sense, me, target.merged({"ward": true}, true), "respect a raised Ward", none)
+	var owner := m.wizard(1).f
+	var old := owner.blood
+	owner.blood = float(Tuning.value("pairs.blood_bot").reserve) - 1.0
+	for target: Dictionary in [rush, far, writing, cut]:
+		_shadow_plays(sense, me, target, "too little blood to lead with it",
+			{"blood+fire": "", "blood+air": "", "blood+ice": ""})
+	_shadow_plays(sense, me, far, "a payload still costs mana", {"fire+blood": "bolt", "ice+blood": "bolt"})
+	owner.blood = old
+	await Kit.close(self, m)
+
+
 func _gem_at(c: Node) -> Vector3:
 	for g: Dictionary in c.gems:
 		return (g.at as Vector3) + UP * 0.8
