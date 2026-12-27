@@ -187,6 +187,9 @@ static func orb(d: VfxDirector, spec: SpellSpec, tip_fn: Callable, opts := {}) -
 		# A bolt schedules impact independently of release. A preview must
 		# run neither event, even if held well past the nominal flight time.
 		fx.orb_only = true
+		# A held pure star or double star must not wear the fallback school's orb.
+		if spec.subject == "necromancy" and spec.payload in ["", "necromancy"]:
+			fx.held_bones = 1 if spec.payload.is_empty() else 2
 	return fx
 
 

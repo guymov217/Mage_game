@@ -17,6 +17,7 @@ var armour := 0.0
 var hold_t := -1.0
 var _tick := 0.0
 var _spent := {}
+var _pins := {}
 var vox: VoxelShape
 
 
@@ -180,7 +181,33 @@ func _blow(f: Fighter, part: VoxelPart, at: Vector3, way: Vector3, J: float, sch
 	J = minf(J, budget - float(_spent.get(id, 0.0)))
 	if J > 0.05 and is_instance_valid(part):
 		_spent[id] = float(_spent.get(id, 0.0)) + J
-		strike(f, part, at, way, J, school, kind)
+		var strike_ev := strike(f, part, at, way, J, school, kind)
+		if school == "ice" and is_instance_valid(strike_ev):
+			var teeth: Array = _pins.get(id, [])
+			if teeth.size() >= 3 or part.get_instance_id() in teeth:
+				return
+			teeth.append(part.get_instance_id())
+			_pins[id] = teeth
+			var proud: Dictionary = SolidPieces.r("lodge.proud_max_m")
+			var length := minf(0.17, 0.04 + float(proud.get(SolidPieces.part_group(String(part.part_name)), 0.13)))
+			court.solid.after_strike(strike_ev, part, {"mat":"ice_shard", "school":"ice", "form":spec.form,
+				"cast":cast_id, "caster":source, "size_m":length, "thick_m":length * 0.31,
+				"mass_kg":minf(strike_ev.mass_kg, 0.061), "cubes":_tooth(length)})
+
+
+## Recessed tip on -Z, pale split tails and an exposed mint seam on +Z.
+static func _tooth(length: float) -> Array:
+	var cells := []
+	for i in 5:
+		var edge := length * (0.135 + 0.043 * i)
+		var at := Vector3.BACK * length * (-0.43 + 0.173 * i)
+		cells.append(VoxelShape.cube(at, edge, Ice.ICE[i % 4], 0.22, 1.0, 0.91))
+		if i >= 2:
+			cells.append(VoxelShape.cube(at + Vector3.RIGHT * (edge * 0.41), edge * 0.43, Ice.CORE, 0.68, 1.0, 0.85))
+	for side in [-1.0, 1.0]:
+		var at := Vector3(0.088 * float(side), 0.0, 0.39) * length
+		cells.append(VoxelShape.cube(at, length * 0.17, MINT[2] if side > 0 else MINT[1], 0.48, 1.0, 0.86))
+	return cells
 
 
 ## The note comes back. The crust on him bursts off three parts at once and every splinter leaves a hole.
@@ -196,20 +223,22 @@ func _burst_coat(c: Dictionary) -> void:
 		out = out.normalized() if out.length() > 0.05 else Vector3(cos(i * 2.1), 0, sin(i * 2.1))
 		ClothLayer.frost(f, part, part.global_position + out * part.half_ext.x, 0.8)
 		_blow(f, part, part.global_position + out * part.half_ext.x, -out, budget * float(c.k) * (1.0 - float(cfg.front_k)) / n, "ice", "stab")
-		_spray(part.global_position, out, 9)
+		_spray(part.global_position, out, 9, 0.46)
 	note("splintered", f)
-	# Thrown back off the frosted lane, white from the boots up.
-	pay_off(f, (f.torso.global_position - source.torso.global_position).slide(UP).normalized() + UP * 0.1, float(cfg.recoil_mps) * sqrt(clampf(float(c.k), 0.2, 1.0)), {"kind": "frost", "climb_s": 0.08, "burn_s": 0.2, "linger_s": 3.5, "top": 1.0}, "ice")
+	# The crust has broken. A fine rime leaves the actual teeth visible.
+	var rime := {"kind":"plaster", "colors":[Ice.ICE[2], Ice.CORE, MINT[0]], "fill":0.26, "size":0.032, "sheen":0.83,
+		"climb_s":0.08, "burn_s":0.2, "linger_s":3.5, "top":1.0}
+	pay_off(f, (f.torso.global_position - source.torso.global_position).slide(UP).normalized() + UP * 0.1, float(cfg.recoil_mps) * sqrt(clampf(float(c.k), 0.2, 1.0)), rime, "ice")
 	cue("splinter_burst", f.torso.global_position)
 
 
-func _spray(at: Vector3, way: Vector3, n: int) -> void:
+func _spray(at: Vector3, way: Vector3, n: int, scale_k := 1.0) -> void:
 	for i in n:
 		if shards.size() >= int(cfg.shards_max):
 			return
 		var a := i * 2.4 + at.x * 5.0
 		var v := (way * 1.6 + Vector3(cos(a), 0.9 + 0.8 * Ice.rnd(i, 3), sin(a))).normalized() * lerpf(2.5, 6.5, Ice.rnd(i, cast_id % 9))
-		shards.append({"at": at, "vel": v, "t": 0.0, "size": 0.11 + 0.10 * Ice.rnd(i, 5), "c": i})
+		shards.append({"at": at, "vel": v, "t": 0.0, "size": (0.11 + 0.10 * Ice.rnd(i, 5)) * scale_k, "c": i})
 
 
 func step(dt: float) -> void:

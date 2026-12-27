@@ -88,12 +88,35 @@ func _fly(dt: float) -> void:
 		shards.erase(e)
 		var f: Fighter = hit.get("fighter")
 		if is_instance_valid(f):
+			if hit.get("ward", false):
+				warded(f, e.v.normalized(), hit.at, spec.subject)
+				continue
 			var id := f.get_instance_id()
 			var count := int(flakes.get(id, 0))
-			if count < int(cfg.shard_cap) and strike_bone(f, hit.part, hit.at, e.v, e.hot, float(cfg.shard_k), true):
+			if count < int(cfg.shard_cap) and strike_bone(f, hit.part, hit.at, e.v, e.hot, float(cfg.shard_k), true, _chip(e.hot)):
 				flakes[id] = count + 1
 				note("splinter", f)
 		splash(hit.at, UP, 3, 1.25, 0.046, [Hands.IVORY, Bones.HOT[1] if e.hot else Hands.JOINT])
+
+
+## Ivory point, split marrow and a coal still visible in the broken end.
+## Only the original strike carries heat. Loose bone can be raised again.
+func _chip(hot: bool) -> Dictionary:
+	var cells := []
+	for i in 7:
+		var off := Vector3(0.002 * sin(i * 1.4), 0, -0.075 + 0.021 * i)
+		var edge := 0.026 if i < 2 else 0.032
+		cells.append(VoxelShape.cube(off, edge, Hands.BONE if i in [1, 4] else Hands.IVORY, 0.36))
+	# Paired bone knobs around scorched marrow, legible even in profile.
+	for sign_y in [-1.0, 1.0]:
+		var joint := Vector3(0.006 * float(sign_y), 0.022 * float(sign_y), 0.059)
+		cells.append(VoxelShape.cube(joint, 0.036, Hands.BONE, 0.25))
+		cells.append(VoxelShape.cube(joint + Vector3.BACK * 0.011, 0.034, Hands.IVORY, 0.44))
+		cells.append(VoxelShape.cube(joint + Vector3(0, 0.004 * float(sign_y), 0.021), 0.017, Color("fff9de"), 0.49))
+	cells.append(VoxelShape.cube(Vector3.BACK * 0.065, 0.023, Bones.SOOT, 0.02))
+	cells.append(VoxelShape.cube(Vector3.BACK * 0.077, 0.017, Bones.HOT[2] if hot else Hands.JOINT, 1.5 if hot else 0.1))
+	return {"mat":"bone_splinter", "school":"necromancy", "cls":"bone", "form":spec.form, "cast":cast_id,
+		"caster":source, "size_m":0.176, "thick_m":0.052, "mass_kg":0.105, "cubes":cells}
 
 
 func felt(school: String, at: Vector3, r: float, energy: float, from: Vector3) -> void:

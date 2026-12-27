@@ -95,7 +95,7 @@ func ignite(f: Fighter, p: VoxelPart, at: Vector3, scale_ := 1.0) -> void:
 		cue("wildfire_catch", at)
 
 
-func strike_bone(f: Fighter, p: VoxelPart, at: Vector3, d: Vector3, lit: bool, k := -1.0, again := false) -> bool:
+func strike_bone(f: Fighter, p: VoxelPart, at: Vector3, d: Vector3, lit: bool, k := -1.0, again := false, shard: Dictionary = {}) -> bool:
 	if not available(f) or not is_instance_valid(p) or p.severed or p.missing:
 		return false
 	var first := not struck.has(f.get_instance_id())
@@ -108,6 +108,8 @@ func strike_bone(f: Fighter, p: VoxelPart, at: Vector3, d: Vector3, lit: bool, k
 	var h := blow(f, p, at, way, budget * amount, spec.subject)
 	if h == null:
 		return false
+	if not shard.is_empty():
+		court.solid.after_strike(h, p, shard)
 	h.set_meta(&"school_trial", true)
 	h.set_meta(&"bone_safe", true)
 	eats(h, float(cfg.pit_m) * (1.0 if first else 0.47))

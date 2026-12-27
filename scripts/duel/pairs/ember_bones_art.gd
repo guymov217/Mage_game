@@ -1,6 +1,7 @@
 extends RefCounted
 ## Distinct silhouettes built in a moving skeleton frame. A hunched,
 ## pot-bellied fuse or a tall, broad executioner with closing arms.
+const Skull := preload("res://scripts/duel/pairs/risen_skull.gd")
 const Hands := preload("res://scripts/duel/pairs/bone_hands.gd")
 const UP := Vector3.UP
 const HOT := [Color("fff7af"), Color("ffb32e"), Color("ff601b"), Color("ba2819")]
@@ -48,19 +49,6 @@ static func spear(t: float, _speed: float) -> Array:
 		_bar(out, fork * 0.17, Vector3.FORWARD * 0.12, 0.073, EYE, 0.79)
 		_lick(out, fork * 0.12 + Vector3.BACK * 0.17, fork, t + s, 0.75)
 	return out
-
-
-static func _skull(out: Array, p: Vector3, d: Vector3, side: Vector3, k: float, tense: float) -> void:
-	out.append(VoxelShape.cube(p, 0.285 * k, Hands.BONE, 0.04))
-	out.append(VoxelShape.cube(p + UP * 0.081 * k, 0.237 * k, Hands.IVORY, 0.11))
-	for s: float in [-1.0, 1.0]:
-		var socket := p + (d * 0.147 + side * s * 0.07) * k
-		out.append(VoxelShape.cube(socket, 0.108 * k, DARK, 0.07))
-		out.append(VoxelShape.cube(socket + d * 0.061 * k, (0.055 + 0.024 * tense) * k, EYE, 1.74))
-		var jaw := socket - UP * k * (0.133 + tense * 0.066)
-		out.append(VoxelShape.cube(jaw - d * 0.03 * k, 0.097 * k, Hands.BONE, 0.01))
-		for j in 2:
-			out.append(VoxelShape.cube(jaw - side * s * j * 0.047 * k + d * k * 0.043, 0.043 * k, Hands.IVORY, 0.12))
 
 
 static func _walk(out: Array, w: Node, t: float, calm: bool) -> void:
@@ -111,12 +99,13 @@ static func _walk(out: Array, w: Node, t: float, calm: bool) -> void:
 		if w.lit:
 			_lick(out, wrist if w.grasp else joint, side_, t + s * 0.75, k * (0.95 + 0.35 * tense))
 	var head := shoulder + (UP * 0.232 + d * (brace + 0.045 * tense)) * k
-	_skull(out, head, d, side, k * (1.0 if w.grasp else 1.19), tense)
+	var gape := 0.04 if w.closed else tense
+	Skull.draw(out, head, d, k * (0.79 if w.grasp else 0.88), 1.15 + 0.62 * tense, gape, HOT[1] if w.lit else EYE)
 	if not w.grasp:
 		var ember := chest + (d * 0.193 - UP * 0.061) * k
 		out.append(VoxelShape.cube(ember, (0.261 + tense * 0.065) * k, HOT[1] if w.lit else DARK, 1.22 if w.lit else 0.0))
 	if w.lit:
-		_lick(out, head + UP * 0.135 * k, side, t, k * 0.83)
+		_lick(out, head + UP * 0.209 * k, side, t, k * 0.83)
 		_lick(out, chest - d * 0.157 * k, side, t + 0.37, k * 1.32)
 		if not calm:
 			for j in 6:
@@ -148,7 +137,7 @@ static func heap(out: Array, at: Vector3, r: float, age: float, left: float) -> 
 		_bar(out, p - tip, p + tip, 0.097 * fade, Hands.BONE if i % 3 else SOOT)
 		if i % 2:
 			_lick(out, p + tip, arm, age + i, fade * (1.44 - k * 0.4))
-	_skull(out, at + UP * (0.35 + drop), Vector3.FORWARD, Vector3.RIGHT, 1.14 * fade, 0.89)
+	Skull.draw(out, at + UP * (0.35 + drop), Vector3.FORWARD, 0.86 * fade, fade, drop, HOT[2])
 
 
 static func paint(c: Node, out: Array) -> void:
