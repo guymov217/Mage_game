@@ -1,6 +1,12 @@
 extends "res://tests/pair_kit.gd"
 ## A real offline duel, without the School Lab, whose books hold the unique pairs.
-const BOOK := {"murk": ["triangle", "crescent"],
+const BOOK := {"dark_slit": ["barb", "crescent"],
+	"blind_hem": ["crescent", "barb"],
+	"shadow_stake": ["C", "crescent"],
+	"hood_down": ["crescent", "C"],
+	"snuffer": ["crescent", "spiral"],
+	"rolling_smoke": ["spiral", "crescent"],
+	"murk": ["triangle", "crescent"],
 	"dusk_stone": ["crescent", "square"],
 	"soot_wand": ["square", "crescent"],
 	"ink": ["wave", "crescent"],

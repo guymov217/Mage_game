@@ -192,10 +192,11 @@ static func _chips(f: Fighter, part: VoxelPart, h: Dictionary, at: Vector3, exit
 	var thick := 2.0 * (absf(ldn.x) * part.half_ext.x + absf(ldn.y) * part.half_ext.y + absf(ldn.z) * part.half_ext.z)
 	var max_a := maxf(vfs * 1.01, Tuning.f("chip.depth_max_share") * thick * float(sp.get("deep", 1.0)))
 	layers = maxi(1, mini(roundi(float(layers) * float(sp.get("deep", 1.0))), int(ceil(max_a / vfs))))
-	var bone_ok := dmg >= Tuning.f("chip.bone_dmg")
+	var lining := h.has("lining")
+	var bone_ok := not lining and dmg >= Tuning.f("chip.bone_dmg")
 	var la := la_of(h, part, ld)
-	var main := _pick(part, at, ld, la, want, layers, max_a, bone_ok, sp, rng, skip)
-	if main.is_empty() and not bone_ok:
+	var main := _pick(part, at, ld, la, want, 1 if lining else layers, max_a, bone_ok, sp, rng, skip)
+	if main.is_empty() and not bone_ok and not lining:
 		# (Where the bone lies bare under the skin - a hand, a shin's edge - a light hit chips the bone's surface: one layer.)
 		main = _pick(part, at, ld, la, want, 1, max_a, true, sp, rng, skip)
 	for i in main:

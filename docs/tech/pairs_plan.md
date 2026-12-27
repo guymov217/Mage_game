@@ -49,6 +49,7 @@ Counted from the data on 25 December. The older 24 also need their other forms: 
 | Q | 6 | About eleven minutes per order for the follow-up session alone | Includes P and Q recognition work, three bot samples and testing actual creature replies. Earlier preparation, filming and initial validation are separate. |
 | R | 8 | About eight minutes per order from joining through the last bot run | Includes retests, drawing regression, two camera angles, eight extra duels and packaging. Parallel preparation excluded. |
 | S | 6 | Roughly eight minutes per order | Includes the first smoke recording, visual revision, extra Smolder duels and repeat input on eight older orders. |
+| T | 6 | About twenty minutes per order in the follow-up session | Includes input reconstruction, two rounds of filming and three repeated duel samples after correcting the light path. |
 
 ### What to check in every batch (each of these was found late once)
 
@@ -403,6 +404,31 @@ The editor import, 504 logic tests and 69 distinct focused tests passed includin
 All 36 duels ended across the same twelve seeds per group. The higher tier won 9 excluding S, 8 with only S as mixed options and 10 with all pairs. The median times were 41.6, 38.8 and 43.3 seconds. With S selected, the bots launched 25 pairs and recorded six contacts. Smolder was planned but never launched. Eight extra duels in reversed seats with Smolder as the sole mixed option ended with 26 launches and five contacts. Dusk Stone and Murk did not score a recorded pair contact in these bot samples. Floor control needs a separate human assessment.
 
 The film has two Bolt views and one Wall per order. The final smoke drawing changed only the appearance after the logic and duel samples. The Smolder and wave suites and the recording were repeated after that change. The total is now 127 full registrations of the 756 mixed orders, excluding partial entries and self-pairs. The full combined gate, network parity and human testing remain open.
+
+### T. Smoke, sleeves and the shape of a shadow (`game/pairs-wave3t-2026-12-27`)
+
+| First, then second | What to watch | How to answer |
+| --- | --- | --- |
+| Air + Shadow | A pressure wave rolls into a smoke bank. Reversing the wind can roll it back over its maker's eyes. | Step clear, blow across the bank or open a narrow sight line with Light. |
+| Shadow + Air | Falling snuffers put out fires and darken nearby lamps. Either player can conceal a drawing inside the pocket. | Use cover, turn a Ward towards the wisp or move clear before the hoods drop. |
+| Shadow + Telekinesis | A hand pulls a real hat over the eyes. Losing the hat breaks the grip. The enchanted lining can instead shield the wearer from a flash. | Leave a hand free to lift the brim or break the grip with Arcane. |
+| Telekinesis + Shadow | A spike pins the projected shadow. You can circle it or approach. Moving away draws the tether tight. | Swing a light across the body, remove the light source or dispel the spike. |
+| Shadow + Blades | A needle nicks the skin beneath intact cloth. The stain appears later without another wound. | Turn a Ward towards the needle or meet it with a rigid plate. |
+| Blades + Shadow | A moving blade leaves a slit along its path. It hides one follow-up drawing across the cut. Shots still fly through. | Move to see around the slit, reveal it with Light or bend the blade with Earth. |
+
+The first Stake threw standing test targets down before it could pin them. Its shove now takes the common impact gain into account. A moving light lengthens the shadow without renewing the hold. The original test aimed the long shadow across a parapet. The revised test checks the actual projected length and lamp along a clear lane. The hat survives its own opening jolt. Snuffer and Blind Hem show the moving wall before it can hit. Deflected slit segments now meet where the blade turned. The follow-up test waits for the pen to become idle after release.
+
+The shared Razor coat now counts towards the zone limit and answers on the next step. It uses the attacking creature's identity and nearest skin, including when the centre of the part is beyond reach. The added checks cover six earlier blade orders, unowned impacts and distant attackers without adding anything to the new order count.
+
+The first simulated drawing run cast 141 of 144 correctly. One continuous spiral fired a Bolt. Two surrounding rings swallowed the inner sign and cast Air as the second school. The reader now checks whether a short, weakly cued corner is still winding around the same centre. It can also recover a closed outline or hollow arch with an independently measured enclosing ring. No symbol, spell or seed is hard-coded. Of 14,380 comparisons against the old reader, only the three captures and their packet versions changed. All six were corrected. This measures changes, not the accuracy of the full synthetic set. An alternative that retried duplicate cuts also turned a previously correct Hourglass into a Z and was discarded.
+
+The repeat matched all 144 paid first draws across the six orders, eight forms and three prescribed noise settings. Six raw examples are kept as regressions including a deliberate Bolt and held Beam. The editor import, 506 logic tests and 74 focused tests passed. Another 27 map and gallery tests passed. The sweeps include 48 wizard forms, 36 creature forms, separate Bolt and Imbue checks, 18 first Bolts and 15 uncoloured wall comparisons at twelve metres. The largest overlap was 0.609 between Hood Down and Rolling Smoke.
+
+All 36 bot matches ended. Tier five won 10 without T, 11 with only T available for mixed spells and 8 with the complete book. The respective median durations were 43.3, 42.5 and 46 seconds. In the T group 41 decisions became 25 launches and nine landed hit events. The separate projectile counter recorded one contact. In the full book the only T decision never launched. Before the lighting correction, two additional sets of eight matches with reversed seats ended. With only Stake as the mixed option there were six launches and one landed hit. With only Blind Hem there were 29 and nine respectively. The full book sample is too sparse to establish balance.
+
+The first Bell Market footage showed a puff where a floor pin was expected. A ray to the moon hit the transparent academy boundary. The market without scenery also lacked its moon. Only rays towards the sky now ignore this boundary. Actual cover still blocks the light. The four college maps use the same moon settings with or without scenery. A new simulation checks both kinds of market, the physical boundary, a paid pin and its release under a solid roof. Both Bolt views and the Wall in the second recording show the pin. Import, focused suites, logic, input and the three primary duel sets were repeated after the correction.
+
+The total is 133 full registrations out of 756 mixed orders. The complete integration gate, human testing and network parity remain open, including the influence of decorative lamps near map edges.
 
 ### Planned roster
 

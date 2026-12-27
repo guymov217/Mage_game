@@ -4394,5 +4394,255 @@
         "why": "Conceal a floor trap beneath a still bank of low frost."
       }
     ]
+  },
+  "air+shadow": {
+    "script": "res://scripts/duel/pairs/rolling_smoke.gd",
+    "tuning": "lab.rolling_smoke",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "no_ward",
+          "he_draws"
+        ],
+        "why": "Carry smoke over the wand before the next sign."
+      },
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Break pursuit inside a whirl and leave through its side."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Send the whole front moving across the runner's path."
+      }
+    ]
+  },
+  "shadow+air": {
+    "script": "res://scripts/duel/pairs/snuffer.gd",
+    "tuning": "lab.snuffer",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward",
+          "no_flames"
+        ],
+        "why": "Drive away a pursuer and hide my next stroke in the unlit corner."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "cornered",
+          "no_ward",
+          "no_flames"
+        ],
+        "why": "Catch a cornered rival in the gust without saving a burning robe."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward",
+          "no_flames"
+        ],
+        "why": "Cut a runner off with a row of cold gusts."
+      }
+    ]
+  },
+  "shadow+telekinesis": {
+    "script": "res://scripts/duel/pairs/hood_down.gd",
+    "tuning": "lab.hood_down",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "Catch the brim while the wand is moving."
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Slip out under a pursuer's nose."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Hang grasping hands across the runner's path."
+      }
+    ]
+  },
+  "telekinesis+shadow": {
+    "script": "res://scripts/duel/pairs/shadow_stake.gd",
+    "tuning": "lab.shadow_stake",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Catch the pursuers by their own shadows."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Let a crossing shadow trip the row of stakes."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "runs",
+          "no_ward"
+        ],
+        "why": "Pin the runner while their shadow trails behind."
+      }
+    ]
+  },
+  "shadow+blades": {
+    "script": "res://scripts/duel/pairs/blind_hem.gd",
+    "tuning": "lab.blind_hem",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "no_ward"
+        ],
+        "why": "Nick the skin beneath a still rival's hood."
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Turn the inside edges out against a pursuer."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Sew a curtain across the runner's path."
+      }
+    ]
+  },
+  "blades+shadow": {
+    "script": "res://scripts/duel/pairs/dark_slit.gd",
+    "tuning": "lab.dark_slit",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Leave a slit across the next line of sight."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Hide a follow-up behind a slatted blind."
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Cut close pursuers and slip behind a dark rim."
+      }
+    ]
   }
 }

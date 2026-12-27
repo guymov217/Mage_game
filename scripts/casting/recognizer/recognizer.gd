@@ -964,6 +964,13 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			if int(lp["loops"]) > 0:
 				mpts = lp["pts"]
 			sr = _search(mpts, syms, opts, strict, [], -1, need)
+		# A broad corner window can split the last arc of a coil. Keep the
+		# whole reading only when both searches identify the same glyph.
+		if hy["kind"] == "corner" and hy["ending"] == "bolt" and float(hy["cue"]) < _lead_cue \
+				and best["kind"] == "burst" and inner_stops.is_empty() and int(best["loops"]) == 0 and int(lp["loops"]) == 0 \
+				and sr["label"] != "" and sr["label"] == sr0["label"] and conf0 >= 0.8 \
+				and cum[int(hy["cut"])] >= 0.90 * total and _coil_continues(pts, int(hy["cut"]), sr0["feat"]):
+			continue
 		var sc := float(sr["score"]) + bonus
 		# every reading this cut came near (its symbol, runner-up, or the closest below the bar): a different symbol
 		# from another cut close to the winner makes the reading ambiguous (_glyph)
@@ -1078,21 +1085,24 @@ func _ring_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, t
 	if best.is_empty() or top < _nova_deep_floor:
 		return
 	if int(best["cut"]) != open_cut and best["ending"] != "orbit" and _curls_on(pts, int(best["cut"])):
-		# A completed outline can turn into its surrounding ring without
-		# changing direction. Only revisit the veto if no other tail read.
-		if not hyps.is_empty() or best["ending"] != "nova" or not GlyphBank.is_closed(read):
+		# A second estimate of the same ring is no competing ending.
+		# Keep the veto for any other tail or a continuing spiral.
+		if best["ending"] != "nova" or hyps.any(func(h: Dictionary) -> bool: return h.kind != "nova"):
 			return
-		var join := _closed_ring_join(pts, cum, total, int(best["cut"]))
-		if join < 0:
+		if GlyphBank.is_closed(read):
+			var join := _closed_ring_join(pts, cum, total, int(best["cut"]))
+			if join < 0:
+				return
+			var prefix := pts.slice(0, join + 1)
+			var exact := _search(prefix, syms, opts, strict)
+			if exact["label"] != read or float(exact["score"]) < _nova_deep_floor:
+				return
+			best["cut"] = join
+			best["apex"] = join
+			best["gpts"] = prefix
+			top = float(exact["score"])
+		elif not hyps.is_empty() or top < 0.88 or not _arch_in_ring(pts, cum, total, int(best["cut"])):
 			return
-		var prefix := pts.slice(0, join + 1)
-		var exact := _search(prefix, syms, opts, strict)
-		if exact["label"] != read or float(exact["score"]) < _nova_deep_floor:
-			return
-		best["cut"] = join
-		best["apex"] = join
-		best["gpts"] = prefix
-		top = float(exact["score"])
 	var whole := _search(pts, syms, opts, strict)
 	# (small loops at the end of a whole glyph are its modifier, not a lasso's)
 	var bare := _strip_loops(pts, _bbox(pts).size.length())
@@ -1111,6 +1121,28 @@ func _ring_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, t
 		return
 	hyps.assign(hyps.filter(func(o: Dictionary) -> bool: return not o["ending"] in ["nova", "tether", "orbit"]))
 	hyps.append(best)
+
+
+## A broad arc can flow straight into an enclosing circle. Require
+## an independent ring estimate near the join, with both ends far from
+## the centre, a hollow interior and less than one turn in the sign.
+func _arch_in_ring(pts: PackedVector2Array, cum: PackedFloat32Array, total: float, k: int) -> bool:
+	var box := _bbox(pts.slice(0, k + 1))
+	var c := box.get_center()
+	var half := box.size.length() * 0.5
+	if minf(pts[0].distance_to(c), pts[k].distance_to(c)) < _nova_deep_near * half or pts[0].distance_to(pts[k]) < _nova_deep_near * half:
+		return false
+	var turn := 0.0
+	for i in range(1, k + 1):
+		if pts[i].distance_to(c) < 0.5 * half:
+			return false
+		turn += (pts[i - 1] - c).angle_to(pts[i] - c)
+	if absf(turn) < PI or absf(turn) >= TAU or not _clears(pts.slice(k), box):
+		return false
+	for join: int in _nova_cut(pts, cum, total):
+		if absf(cum[join] - cum[k]) <= total * float(_nova_deep[2]):
+			return true
+	return false
 
 
 ## An open arch can meet its surrounding ring while turning the same
@@ -1994,6 +2026,23 @@ func _classify_tail(tail: PackedVector2Array, glyph: PackedVector2Array, gbox: R
 
 
 # --- the designed endings (mark, tether, orbit) ------------------------------------------------------------------
+
+## A short tail still bends in the same direction as the last two turns.
+## A straight extension or a real kink at the join keeps its ordinary vote.
+func _coil_continues(pts: PackedVector2Array, cut: int, feat: PackedFloat32Array) -> bool:
+	var turn := float(feat[GlyphStructure.F_TURN])
+	if absf(turn) < 2.0 * NOVA_FINAL_LOOP_DEG or float(feat[GlyphStructure.F_ABS]) - absf(turn) > RUN_TURN_DEG:
+		return false
+	var half := floori((pts.size() - 1 - cut) * 0.5)
+	if half < 2 or cut < half:
+		return false
+	var a := pts[cut] - pts[cut - half]
+	var b := pts[cut + half] - pts[cut]
+	var c := pts[-1] - pts[cut + half]
+	var join := signf(turn) * rad_to_deg(a.angle_to(b))
+	var bend := signf(turn) * rad_to_deg(b.angle_to(c))
+	return join > 0.0 and join < _corner and bend > LOOP_CURVE_DEG * 0.5 and bend < _corner
+
 
 ## The gain in score a straight flick needs over the whole part read as one glyph (_final_part: conf0), before the
 ## whole's own score is weighed in. A flick is told from a glyph's own last line by how far it leaves the glyph
