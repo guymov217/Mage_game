@@ -934,8 +934,17 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			_note_alt(alts, sr0["runner_up"], float(sr0["runner_up_score"]))
 	elif sr0.has("near_label"):
 		_note_alt(alts, sr0["near_label"], float(sr0["near_score"]))
+	# Animation's seven has a straight first leg. Cutting at the elbow
+	# can mistake that line for a wave and the second leg for a flick.
+	# A distinct ending, a pause or a real hold still competes normally.
+	var seven := -1
+	if sr0.label == "T" and conf0 >= 0.85 and inner_stops.is_empty() and f.final_hold < _beam_hold and int(best.loops) == 0:
+		seven = _seven_elbow(pts, cum)
 	for hi in hyps.size():
 		var hy: Dictionary = hyps[hi]
+		if seven >= 0 and hy.ending == "bolt" and hy.kind in ["straight", "corner"] \
+				and absf(cum[int(hy.cut)] - cum[seven]) <= 0.10 * total:
+			continue
 		var dup := false
 		for c2: int in tried:
 			if absf(cum[c2] - cum[int(hy["cut"])]) < 0.03 * total:
@@ -1051,6 +1060,27 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			best["gpts"] = best["raw"]
 			best["loops"] = 0
 	return _finish_final(best, f, k0, k1, inner_stops, syms, opts, strict)
+
+
+## The new Animation glyph is a bar followed by a descending stroke.
+## Both stretches must be straight through the elbow. The former T doubles
+## back along its bar, so its second stretch fails this check.
+func _seven_elbow(pts: PackedVector2Array, cum: PackedFloat32Array) -> int:
+	var peak := 0
+	for i in range(1, pts.size()):
+		if pts[i].x > pts[peak].x:
+			peak = i
+	if peak < 2 or peak + 2 >= pts.size() or cum[peak] < 0.34 * cum[-1] or cum[peak] > 0.58 * cum[-1]:
+		return -1
+	var bar := pts[peak] - pts[0]
+	var leg := pts[-1] - pts[peak]
+	if absf(bar.angle()) > PI / 6.0 or leg.y <= 0.0 or bar.angle_to(leg) < PI * 0.5:
+		return -1
+	if bar.length() < _straight * cum[peak] or leg.length() < _straight * (cum[-1] - cum[peak]):
+		return -1
+	if _bow_of(pts.slice(0, peak + 1)) > _bow or _bow_of(pts.slice(peak)) > _bow:
+		return -1
+	return peak
 
 
 ## A square started partway down one side ends with a short dip to the

@@ -254,3 +254,22 @@ func test_tracing_help_is_optional_and_cannot_complete_the_shape() -> void:
 	_ink(_points("psychic",150.0),MOUSE_BUTTON_RIGHT)
 	t.check(overlay.passed and _awards==["psychic"],"freehand and reduced motion still work")
 	_close()
+
+
+func test_earlier_strokes_still_earn_the_same_school() -> void:
+	if not _open():
+		return
+	for symbol: String in GlyphShapes.SINGLE_PASS:
+		var id := GlyphBank.school_of(symbol)
+		var old := GlyphBank.legacy_path(symbol)
+		t.check(old.size()==64 and old!=GlyphBank.canonical_path(symbol),id+" has a former stroke")
+		for chapter in Story.CHAPTERS.size():
+			if id in Story.CHAPTERS[chapter]:
+				_show(chapter,id)
+		for i in old.size():
+			old[i] = Vector2(42,22) + old[i]*280.0
+		_ink(old)
+		t.check(overlay.passed and _awards==[id],"legacy recognition "+id)
+		if Scrolls.CLUES.has(id):
+			t.check(Scrolls.matches(id,old) and Scrolls.matches(id,Scrolls.pattern(id)),id+" also works in the tower")
+	_close()

@@ -57,6 +57,7 @@ func _init() -> void:
 		# the pool member the templates chosen so far match worst ($Q distance), so the set covers the pool evenly
 		# instead of leaving the holes a plain random draw leaves
 		var pool: Array = []
+		var legacy_pool: Array = []
 		for t in maxi(per, pool_n):
 			var v := [0.0, 0.0, 0.0, 0.0]
 			var style := {"round": 0.0, "overshoot": 0.0}
@@ -73,6 +74,10 @@ func _init() -> void:
 			var pts := GlyphShapes.build(sym, v, style)
 			pts = _affine(pts, rot, aspect, shear)
 			pool.append(_unit(QPointRecognizer.resample(pts, PATH_POINTS)))
+			# Reuse the same variations without consuming RNG from any other glyph.
+			if sym in GlyphShapes.SINGLE_PASS:
+				var old := _affine(GlyphShapes.build(sym, v, style, true), rot, aspect, shear)
+				legacy_pool.append(_unit(QPointRecognizer.resample(old, PATH_POINTS)))
 		var tmpls: Array = []
 		for idx: int in _farthest_points(pool, per):
 			tmpls.append(_pack(pool[idx]))
@@ -87,6 +92,11 @@ func _init() -> void:
 			mirror = "alternate"
 		symbols[sym] = {"school": school_of.get(sym, ""), "launch": GlyphShapes.LAUNCH.has(sym), "closed": closed,
 			"mirror": mirror, "winding": wnd[0], "winding_by": wnd[1], "templates": tmpls}
+		if not legacy_pool.is_empty():
+			var old_templates: Array = []
+			for idx: int in _farthest_points(legacy_pool, per):
+				old_templates.append(_pack(legacy_pool[idx]))
+			symbols[sym]["legacy_templates"] = old_templates
 		lines.append("%-12s school=%-12s closed=%-5s mirror=%-9s winding=%+d by %s" % [sym, school_of.get(sym, "?"), str(closed),
 			mirror, wnd[0], wnd[1]])
 	var doc := {
@@ -210,6 +220,11 @@ func _format(doc: Dictionary) -> String:
 		var t: Array = e["templates"]
 		for j in t.size():
 			s += "      " + JSON.stringify(t[j]) + ("," if j < t.size() - 1 else "") + "\n"
+		if e.has("legacy_templates"):
+			s += "    ], \"legacy_templates\": [\n"
+			var previous: Array = e.legacy_templates
+			for j in previous.size():
+				s += "      " + JSON.stringify(previous[j]) + ("," if j+1 < previous.size() else "") + "\n"
 		s += "    ]}" + ("," if i < keys.size() - 1 else "") + "\n"
 	s += "  }\n}\n"
 	return s

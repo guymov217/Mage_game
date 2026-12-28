@@ -774,3 +774,5 @@ test_story_margin
 test_study_choices
 test_people_lio
 test_journal_pad
+test_one_stroke_glyphs
+test_animation_seven

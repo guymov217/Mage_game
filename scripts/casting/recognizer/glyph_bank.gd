@@ -104,6 +104,12 @@ static func canonical_path(symbol: String) -> PackedVector2Array:
 	return _unpack(t[0]) if t.size() > 0 else PackedVector2Array()
 
 
+## Accept the former strokes as well, but never show them to a new student.
+static func legacy_path(symbol: String) -> PackedVector2Array:
+	var paths: Array = info(symbol).get("legacy_templates", [])
+	return _unpack(paths[0]) if not paths.is_empty() else PackedVector2Array()
+
+
 static func _unpack(flat: Array) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	var k := 0
@@ -130,7 +136,7 @@ static func recognizer(symbols: Array = []) -> QPointRecognizer:
 		var e: Dictionary = _glyphs[sym]
 		var closed: bool = e.get("closed", false)
 		var mode: String = e.get("mirror", "symmetric")
-		for flat: Array in e.get("templates", []):
+		for flat: Array in e.get("templates", []) + e.get("legacy_templates", []):
 			var pts := _unpack(flat)
 			_q.add_template(sym, pts, closed)
 			if mode == "alternate":

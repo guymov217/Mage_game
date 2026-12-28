@@ -48,11 +48,14 @@ func setup(index: int, requested := "") -> void:
 	for point in _unit:
 		stencil.append(CENTRE + point * SPAN)
 	# Every other school's example competes. This compact, read-only bank
-	# has one page per school, never alters a player's combat calibration.
+	# also accepts earlier drawings and never alters a player's combat calibration.
 	if _reader == null:
 		_reader = QPointRecognizer.new(Tuning.f("casting.qscore_zero_rms"))
 		for glyph: String in GlyphShapes.all_symbols():
 			_reader.add_template(GlyphBank.school_of(glyph), GlyphBank.canonical_path(glyph), GlyphBank.is_closed(glyph))
+			var previous := GlyphBank.legacy_path(glyph)
+			if not previous.is_empty():
+				_reader.add_template(GlyphBank.school_of(glyph), previous, GlyphBank.is_closed(glyph))
 	queue_redraw()
 
 
@@ -101,8 +104,10 @@ func _next_segment(tint: Color) -> void:
 	if cursor==_guide_index:
 		return
 	var ahead := stencil.slice(_guide_index,cursor+1)
-	draw_polyline(ahead,Color(tint,0.18),14.0,true)
-	draw_polyline(ahead,tint,6.0,true)
+	# Retracing a line (Light, Nature, Animation) puts the cue on top
+	# of already drawn ink. A narrow dark edging keeps it legible.
+	draw_polyline(ahead,INK,12.0,true)
+	draw_polyline(ahead,tint,5.5,true)
 	var tip := ahead[-1]
 	if cursor==stencil.size()-1:
 		draw_circle(tip,7.0,PAPER)
@@ -110,7 +115,8 @@ func _next_segment(tint: Color) -> void:
 	var forward := (tip-ahead[-2]).normalized()
 	var wing := forward.orthogonal()*8.0
 	var base := tip-forward*10.0
-	draw_colored_polygon(PackedVector2Array([tip+forward*5.0,base+wing,base-wing]),PAPER)
+	draw_colored_polygon(PackedVector2Array([tip+forward*10.0,base-forward*3.0+wing*1.55,base-forward*3.0-wing*1.55]),INK)
+	draw_colored_polygon(PackedVector2Array([tip+forward*6.0,base+wing*1.2,base-wing*1.2]),PAPER)
 
 
 func _matches() -> bool:
@@ -121,13 +127,7 @@ func _matches() -> bool:
 		return false
 	# Use the scroll's directional limits as well as the game's shape
 	# comparison. Reversing the stroke would otherwise make the same cloud.
-	var error := 0.0
-	for i in copy.size():
-		var dist := copy[i].distance_to(_unit[i])
-		if dist > 0.4:
-			return false
-		error += dist
-	if error / copy.size() > 0.145:
+	if not Scrolls.follows(school, _unit, copy):
 		return false
 	var result := _reader.recognize(stroke, {"mirror":false, "min_score":0.44})
 	return result.label == school
@@ -203,7 +203,6 @@ func _guide() -> void:
 	var from := stencil[0]
 	if drawing and _guide_index>=0:
 		draw_polyline(stencil,Color(tint,0.32),6.0,true)
-		_next_segment(tint)
 		return
 	draw_polyline(stencil,Color(tint,0.30),8.0,true)
 	var progress := clampf((_clock - 0.32) / 2.4, 0.0, 1.0)
@@ -228,7 +227,8 @@ func _guide() -> void:
 	draw_circle(from, 9.0, START)
 	if progress > 0.0 and progress < 1.0 and nib.distance_squared_to(from) > 225.0:
 		draw_circle(nib, 17.0, Color(tint,0.2))
-		draw_circle(nib, 7.0, PAPER)
+		draw_circle(nib, 9.0, INK)
+		draw_circle(nib, 6.0, PAPER)
 
 
 # A folded page, with a school-coloured bookmark matching the ink.
@@ -283,5 +283,9 @@ func _draw() -> void:
 		if stroke.size() > 1:
 			draw_polyline(stroke,INK,10.0,true)
 			draw_polyline(stroke,GOLD,4.5,true)
+		if _guide_index>=0:
+			draw_set_transform(corner,0,Vector2.ONE*scale_ui)
+			_next_segment(tint)
+			draw_set_transform_matrix(get_global_transform_with_canvas().affine_inverse())
 		draw_circle(stroke[0],5.5,START)
 		draw_circle(stroke[-1],4.0,PAPER)

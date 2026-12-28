@@ -17,6 +17,8 @@ const ACADEMY := ["X", "two_bars", "S", "less_than", "question", "three_arcs", "
 ## templates are generated after all the others (generation_order), so adding one leaves every earlier symbol's templates
 ## exactly as they were (tools/gen_glyphs.gd draws them all from one seeded RNG, in this order).
 const ADDED := ["barb"]
+## These ids preserve spells, saves and network names. Only their pen paths changed.
+const SINGLE_PASS := ["plus", "T", "Y", "eye"]
 
 
 static func all_symbols() -> Array:
@@ -36,7 +38,7 @@ static func has(symbol: String) -> bool:
 	return LAUNCH.has(symbol) or ACADEMY.has(symbol)
 
 
-static func build(symbol: String, v: Array = [0.0, 0.0, 0.0, 0.0], style: Dictionary = {}) -> PackedVector2Array:
+static func build(symbol: String, v: Array = [0.0, 0.0, 0.0, 0.0], style: Dictionary = {}, legacy := false) -> PackedVector2Array:
 	var a: float = float(v[0]) if v.size() > 0 else 0.0
 	var b: float = float(v[1]) if v.size() > 1 else 0.0
 	var c: float = float(v[2]) if v.size() > 2 else 0.0
@@ -122,7 +124,7 @@ static func build(symbol: String, v: Array = [0.0, 0.0, 0.0, 0.0], style: Dictio
 			_bez2(Vector2(0.0, 0.5), Vector2(0.5, 0.5 - lid), Vector2(1.0, 0.5), out, 30)
 			_bez2(Vector2(1.0, 0.5), Vector2(0.5, 0.5 + lid), Vector2(0.0, 0.5), out, 30)
 			_line(Vector2(0.0, 0.5), Vector2(0.5 - pr, 0.5 + 0.02 * c), out, 8)
-			_arc(Vector2(0.5, 0.5), pr, pr, 180.0, 180.0 + 380.0 + 20.0 * d, out, 30)
+			_arc(Vector2(0.5, 0.5), pr, pr, 180.0, 180.0 + (380.0 + 20.0 * d if legacy else 360.0), out, 30)
 		"crescent":
 			# a moon opening right: outer arc from the top tip round the left, inner arc back up
 			var tip := 60.0 + 10.0 * a
@@ -231,12 +233,32 @@ static func build(symbol: String, v: Array = [0.0, 0.0, 0.0, 0.0], style: Dictio
 					_arc(Vector2(cx, 0.5), r, r * (1.0 + 0.05 * c), 180.0 - span, 180.0 + span, out, 20)
 		"Y":
 			var fork := 0.45 + 0.06 * a
+			if not legacy:
+				# Sprout. Sweep through the fork, trace one leaf and leave by the stem.
+				var stem := Vector2(0.47 + 0.03 * c, fork)
+				var tip := Vector2(1.0 + 0.04 * b, 0.0)
+				_bez2(Vector2.ZERO, Vector2(0.16, fork), stem, out, 20)
+				_bez2(stem, Vector2(0.55, 0.01), tip, out, 22)
+				_bez2(tip, Vector2(0.94, fork), stem, out, 22)
+				_line(stem, Vector2(0.47 + 0.03 * d, 1.0), out, 16)
+				return out
 			_poly([Vector2(0.0, 0.0), Vector2(0.5, fork), Vector2(1.0 + 0.04 * b, 0.0), Vector2(0.5 + 0.02 * c, fork), Vector2(0.5 + 0.03 * d, 1.0)],
 				out, rnd * 0.5, over)
 		"plus":
+			if not legacy:
+				# A crossed 4. The diagonal joins the arms, no segment is redrawn.
+				var bar := 0.54 + 0.05 * a
+				var axis := 0.61 + 0.05 * b
+				_poly([Vector2(1.0,bar), Vector2(0.0,bar+0.03*c), Vector2(axis,0.0),
+					Vector2(axis+0.03*d,1.0)], out, rnd, over)
+				return out
 			_poly([Vector2(0.0, 0.5), Vector2(1.0, 0.5 + 0.03 * a), Vector2(0.5 + 0.03 * b, 0.5), Vector2(0.5, 0.0), Vector2(0.5 + 0.03 * c, 1.0)],
 				out, rnd * 0.5, over)
 		"T":
+			if not legacy:
+				# A seven. One top bar, then straight down the slope.
+				_poly([Vector2.ZERO,Vector2(1.0,0.03*a),Vector2(0.38+0.07*b,1.0)],out,rnd,over)
+				return out
 			_poly([Vector2(0.0, 0.0), Vector2(1.0, 0.0 + 0.03 * a), Vector2(0.5 + 0.03 * b, 0.0), Vector2(0.5 + 0.03 * c, 1.0)],
 				out, rnd * 0.5, over)
 		"claws":

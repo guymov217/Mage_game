@@ -182,8 +182,22 @@ static func _unit(points: PackedVector2Array) -> PackedVector2Array:
 static func matches(id: String, points: PackedVector2Array) -> bool:
 	if points.size() < 3 or points.size() > 4096 or not CLUES.has(id):
 		return false
-	var source := _unit(pattern(id))
-	var copy := _unit(points)
+	return follows(id, _unit(pattern(id)), _unit(points))
+
+
+## Give returning pupils the same directional tolerance, even though only
+## the single-pass path is taught now. No awards for a mere point-cloud match.
+static func follows(id: String, guide: PackedVector2Array, copy: PackedVector2Array) -> bool:
+	if _same_path(guide,copy):
+		return true
+	var symbol := String(Grammar.school(id).symbol)
+	if symbol not in GlyphShapes.SINGLE_PASS:
+		return false
+	var previous := GlyphBank.legacy_path(symbol)
+	return not previous.is_empty() and _same_path(_unit(previous), copy)
+
+
+static func _same_path(source: PackedVector2Array, copy: PackedVector2Array) -> bool:
 	if source.size() != 48 or copy.size() != 48:
 		return false
 	var error := 0.0
