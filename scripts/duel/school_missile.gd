@@ -3,6 +3,7 @@ extends Node3D
 ## sculpture. A smaller, trailing copy of the second school never collides.
 ## All solids and wakes use the existing voxel shader, with no extra lights.
 
+const Ossuary := preload("res://scripts/duel/necro_relief.gd")
 const SAMPLES := 24
 const SPACING := 0.09
 const TAIL_S := 0.13
@@ -20,6 +21,8 @@ var _out := 0.0
 var _unit := 0.05
 var _step := 0
 var _speed := 0.0
+var _bone_pair := false
+var _still_bones := false
 
 
 static func missile(court: Node3D, body: SolidPieces.Piece, second: String) -> void:
@@ -50,13 +53,21 @@ static func _form(id: String) -> Form:
 	return _forms[id]
 
 
+static func _shroud() -> Form:
+	if not _forms.has(&"necro_ribs"):
+		_forms[&"necro_ribs"] = Form.new("necromancy", true)
+	return _forms[&"necro_ribs"]
+
+
 func _begin(start: Vector3, velocity: Vector3, radius: float, first: String, second: String) -> void:
 	_unit = clampf(0.042 + radius * 0.16, 0.048, 0.065)
+	_bone_pair = first == "necromancy" and second == "necromancy"
+	_still_bones = (first == "necromancy" or second == "necromancy") and Ossuary.reduced(self)
 	_primary = _form(first)
 	_head = _primary.make()
 	add_child(_head)
 	if not second.is_empty():
-		_secondary = _form(second)
+		_secondary = _shroud() if _bone_pair else _form(second)
 		_satellite = _secondary.make()
 		add_child(_satellite)
 	var stream := MultiMeshInstance3D.new()
@@ -135,10 +146,21 @@ func _pose(clear: float) -> void:
 		_satellite.scale = _head.scale * 0.61
 		_satellite.position = _orbit(_age) * gain
 		_satellite.rotation = Vector3(0.0, -0.18, _secondary.roll(_age))
+	if _still_bones:
+		_head.rotation = Vector3.ZERO
+		if _satellite != null:
+			_satellite.rotation = Vector3.ZERO
+	if _bone_pair:
+		var beat := 0.5 if _still_bones else 0.5 + 0.5 * sin(_age * 12.0)
+		_satellite.position = _orbit(_age) * gain
+		_satellite.scale = _head.scale * (0.81 + beat * 0.13)
+		_satellite.rotation = Vector3(0, 0, (beat - 0.5) * 0.32)
 
 
 func _orbit(t: float) -> Vector3:
-	var angle := t * 6.4 + 0.43
+	if _bone_pair:
+		return Vector3.BACK * _unit * (5.37 if _still_bones else 5.37 + 0.82 * sin(t * 12.0))
+	var angle := 0.43 if _still_bones else t * 6.4 + 0.43
 	return Vector3(9.4 * cos(angle), 7.8 * sin(angle), 8.0) * _unit
 
 
@@ -157,6 +179,16 @@ func _trail(form: Form, second: bool, fade: float) -> void:
 			p += _orbit(t)
 		var side := 1.0 if second else -1.0
 		match form.wake:
+			"vertebrae":
+				# A tapering spine with paired transverse processes. One
+				# accent per three samples keeps the wake below its old cap.
+				p += Vector3(0, -0.97 * u if _still_bones else sin(wave) * 1.58 * u, 0) * _unit
+				width *= 1.33 if i % 3 == 1 else 0.69
+				ray = Vector3.RIGHT if i % 2 == 0 else Vector3.LEFT
+			"ribs":
+				if i % 2:
+					continue
+				p += Vector3.RIGHT * _unit * (2.0 if i % 4 == 0 else -2.0) * (1.0 - u)
 			"fork":
 				p += ray * _unit * side * (2.1 if i % 4 < 2 else -1.4)
 			"pulse":
@@ -175,7 +207,7 @@ func _trail(form: Form, second: bool, fade: float) -> void:
 			width *= smoothstep(0.48,1.72,eye.distance_to(p))
 			if width<0.002:
 				continue
-		var flash := 0.5 + 0.5 * sin(0.81 * i - _age * 16.0)
+		var flash := 0.45 if _still_bones else 0.5 + 0.5 * sin(0.81 * i - _age * 16.0)
 		_bead(p, width, form.glow.lerp(form.pale, 0.38 * flash), (1.8 - u) * fade)
 		if not second and i % 3 == 0:
 			_bead(p + ray * _unit * (4.0 + 3.5 * u), width * 0.68, form.pale, (1.5 - u) * fade)
@@ -192,6 +224,7 @@ func _bead(p: Vector3, width: float, color: Color, power: float) -> void:
 ## Local units are voxels. +Z faces the caster, -Z is the nose. The nose
 ## and tail both carry highlights, so an incoming form reads in reverse.
 class Form:
+	const Skull := preload("res://scripts/duel/pairs/risen_skull.gd")
 	var vox := []
 	var glow: Color
 	var pale: Color
@@ -202,13 +235,16 @@ class Form:
 	var matter: MultiMesh
 	var energy: MultiMesh
 
-	func _init(id: String) -> void:
+	func _init(id: String, cage := false) -> void:
 		glow = Color.html(Grammar.school(id).get("color", "#ffffff"))
 		if glow.v < 0.8:
 			glow = glow.lightened(0.22)
 		pale = glow.lightened(0.65)
 		dark = glow.darkened(0.58)
-		_sculpt(id)
+		if cage:
+			_clasp()
+		else:
+			_sculpt(id)
 
 	func make() -> VoxelShape:
 		var shape := VoxelShape.new()
@@ -247,6 +283,23 @@ class Form:
 		for v in [Vector3.LEFT, Vector3.RIGHT, Vector3.UP, Vector3.DOWN, Vector3.FORWARD, Vector3.BACK]:
 			_dot(at + v * r * 0.76, r, c.lightened(0.21))
 		_dot(at + Vector3(-0.44, 0.44, 1.1) * r, r * 0.55, c.lightened(0.8), 2.0)
+
+	func _clasp() -> void:
+		# The second star draws the ribs into formation around the same
+		# projectile. They fold on contact, never become a second missile.
+		wake = "ribs"
+		glow = Color("42dbb1")
+		pale = Color("eaffc2")
+		for j in 3:
+			var spine := Vector3(0, -2.4 + j * 2.34, 1.7)
+			_dot(spine, 1.42, glow, 0.89)
+			for sign_: float in [-1.0, 1.0]:
+				for i in 10:
+					var a := (i + 1) / 10.0
+					var arc := sin(a * PI * 0.73)
+					var p := spine + Vector3(sign_ * arc * (5.3 + 0.57*j), sin(a * PI) * 1.04 + a * 0.72, -6.5 * a)
+					_dot(p, 1.12 - 0.36 * a, pale if i < 8 else glow, 0.36 + 0.97 * a)
+
 
 	func _sculpt(id: String) -> void:
 		var o := Vector3.ZERO
@@ -355,15 +408,21 @@ class Form:
 						_dot(tip + y * 0.67, 0.88, glow)
 					_dot(x * s + z * 1.7, 0.8, pale)
 			"necromancy":
-				wake = "chips"
-				_gem(y, 2.8, Color("d0e3c7"))
+				wake = "vertebrae"
+				glow = Color("53e7a1")
+				pale = Color("fff0c9")
+				# Two sides of one death mask. The eye on the nose points
+				# downrange. The second face reads at the wand and in the book.
+				Skull.draw(vox, y * 0.42 - z * 2.56, -z, 13.7, 1.88, 0.71, glow)
+				Skull.draw(vox, y * 0.54 + z * 2.52, z, 13.3, 1.65, 0.43, glow)
 				for s in sides:
-					for v in sides:
-						_dot(Vector3(1.35 * s, 0.7, 3.1 * v), 1.9, ink)
-						_dot(Vector3(1.35 * s, 0.7, 4.0 * v), 0.81, glow, 2.25)
-					_line(Vector3(s * 4, -3.5, 0), Vector3(s * 2, -2.1, 0), 0.9, glow)
-				for i in range(-1, 2):
-					_dot(Vector3(i * 1.5, -2.2, 0), 1.26, pale)
+					# Cheek spurs sweep back into a fork of cold fire.
+					for i in 7:
+						var u := i / 6.0
+						var p := Vector3(s * (2.43 + 1.65 * sin(u * 2.3)), -0.59 + u * 4.63, 0.44 + u * 3.89)
+						_dot(p, 1.18 - u * 0.68, pale if i <= 3 else glow, 0.21 + 1.11 * u)
+					_dot(Vector3(s * 1.3, 4.12, 0.0), 0.7, glow, 1.18)
+				_dot(Vector3(0, 4.65, 0.0), 0.99, glow, 1.48)
 			"life":
 				spin = 1.6
 				_gem(o, 1.96, gold)

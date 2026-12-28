@@ -17,6 +17,8 @@ func _process(dt: float) -> void:
 		queue_free()
 		return
 	global_transform = Transform3D(SolidPieces.basis_fwd(piece.vel), piece.pos)
+	if piece.has_meta(&"lens_factor") and not piece.has_meta(&"lens_native"):
+		scale = Vector3.ONE * float(piece.get_meta(&"lens_factor"))
 	set_cubes(paint.call(age, piece.vel.length()))
 	var d := VfxDirector.current
 	if is_instance_valid(d) and glow != Color.BLACK:

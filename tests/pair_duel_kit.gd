@@ -1,6 +1,12 @@
 extends "res://tests/pair_kit.gd"
 ## A real offline duel, without the School Lab, whose books hold the unique pairs.
-const BOOK := {"tailoring": ["barb", "less_than"],
+const BOOK := {"hanging_lens": ["omega", "less_than"],
+	"spark_fork": ["less_than", "Z"],
+	"felled_tree": ["Z", "less_than"],
+	"waxing": ["less_than", "barb"],
+	"behemoth": ["less_than", "star"],
+	"bone_porter": ["star", "less_than"],
+	"tailoring": ["barb", "less_than"],
 	"giant_palm": ["less_than", "C"],
 	"palm_press": ["C", "less_than"],
 	"rime_puck": ["triangle", "less_than"],

@@ -17,7 +17,8 @@ var _check_scales := false
 
 func start() -> void:
 	_check_scales = (spec.subject + "+" + spec.payload) in ["size+fire", "fire+size", "size+water", "water+size",
-		"air+size", "size+air", "ice+size", "telekinesis+size", "size+telekinesis"]
+		"air+size", "size+air", "ice+size", "telekinesis+size", "size+telekinesis",
+		"size+blades", "lightning+size", "size+lightning", "levitation+size"]
 	if _check_scales:
 		court.hits.landed.connect(_measure_reply)
 	distance_body = spec.subject == "size"
@@ -69,6 +70,9 @@ func load_k(k: float) -> float:
 
 func _size(p: SolidPieces.Piece) -> void:
 	var k := at_range(p.pos.distance_to(ev.tip))
+	p.set_meta(&"lens_native", k)
+	if p.has_meta(&"lens_factor"):
+		k = clampf(k * float(p.get_meta(&"lens_factor")), Tuning.f("size.min_scale"), Tuning.f("size.max_scale"))
 	if p.has_meta(&"measure_turn"):
 		k = maxf(Tuning.f("size.min_scale"), float(p.get_meta(&"measure_turn")) - p.age * 1.54)
 	var r := float(cfg.bolt_m) * k
@@ -326,6 +330,26 @@ func _impact(f: Fighter, p: VoxelPart, at: Vector3, way: Vector3, frac: float, _
 	else:
 		_resolve_measure(f, p, h.point, strength, d, level)
 	return true
+
+
+# A proxy limb can lead to another section on a creature. Keep the
+# current event and that exact receiver together for the follow-through.
+func _watch_section(h: HitEvent, f: Fighter, p: VoxelPart, cells: int, data: Dictionary) -> void:
+	h.set_meta(&"gauge_body",true)
+	data["upon_receipt"] = true
+	_measure_hits.watch(h,f,p,cells,self,data)
+
+
+func _accepted_section(q: Dictionary) -> VoxelPart:
+	if not eligible(q.f):
+		return null
+	var section: VoxelPart = q.p
+	if q.has("arrival"):
+		var stamp: Dictionary = q.h.get_meta(&"forge_arrival",{})
+		section = stamp.get("receiver")
+	if not is_instance_valid(section) or section.fighter != q.f or section.missing or section.severed or section.freeze or section.stone:
+		return null
+	return section
 
 
 func _measure_reply(h: HitEvent, f: Fighter, p: VoxelPart, result: Dictionary) -> void:

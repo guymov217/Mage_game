@@ -2,6 +2,7 @@ extends RefCounted
 ## Same-school Bolt accents from the double glyph entries in school_design_he.
 ## The contact point, lifetime and camera-facing frame belong to SchoolImpact.
 ## Each figure and its twelve fragments share that impact's one mesh surface.
+const Ossuary := preload("res://scripts/duel/necro_relief.gd")
 const X := Vector3.RIGHT
 const Y := Vector3.UP
 const Z := Vector3.BACK
@@ -182,21 +183,7 @@ static func _eclipse(fx, t: float, ink: Color, hot: Color) -> void:
 
 
 static func _ribs(fx, t: float, ink: Color, hot: Color) -> void:
-	var lock := smoothstep(0.08, 0.54, t)
-	var spine := -Z * 0.39
-	fx._line(spine, spine + Y, 0.09, ink)
-	for i in 4:
-		var base := spine + Y * (0.18 + 0.22 * i)
-		fx._facet(base, Vector3(0.1, 0.084, 0.11), hot)
-		for s: float in SIDES:
-			var p := base
-			for j in 6:
-				var a := (j + 1) * (0.2 + 0.29 * lock)
-				var q := base + Vector3(s * sin(a) * (0.54 + 0.13 * sin(i)), 0.12 * sin(a * 1.4), (1.0 - cos(a)) * 0.46)
-				fx._line(p, q, 0.085 - j * 0.006, ink)
-				fx._line(p + Y * 0.016, q + Y * 0.016, 0.032, hot)
-				p = q
-			fx._blade(p, Vector3(-s * 0.084, -0.11, 0.01), X * 0.041, hot)
+	Ossuary.cage(fx, t, ink, hot)
 
 
 static func _stitch(fx, t: float, ink: Color, hot: Color) -> void:

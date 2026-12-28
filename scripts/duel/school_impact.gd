@@ -2,6 +2,7 @@ extends MeshInstance3D
 ## A short, world-space accent at the actual sweep contact. One mesh for
 ## both schools. The opening expands, the payload answers from inside it.
 ## Neither this renderer nor the school gallery calls any combat function.
+const Ossuary := preload("res://scripts/duel/necro_relief.gd")
 const DoubleImpact := preload("res://scripts/duel/double_impact.gd")
 const PALETTE := {
 	"fire": ["ff531b", "ffd665"], "water": ["1777ea", "96ecff"], "earth": ["a76635", "ffc779"],
@@ -35,6 +36,7 @@ var size_k := 1.0
 var turn := 0.0
 var offset := O
 var stroke_count := 0
+var still_bones := false
 
 
 static func play(parent: Node3D, point: Vector3, a: String, b := "", duration := 0.86, gain := 1.0):
@@ -45,6 +47,8 @@ static func play(parent: Node3D, point: Vector3, a: String, b := "", duration :=
 	effect.primary = a
 	effect.secondary = b if b in PALETTE else ""
 	effect.life = duration
+	if a == "necromancy" or b == "necromancy":
+		effect.still_bones = Ossuary.reduced(parent)
 	parent.add_child(effect)
 	effect.global_position = point
 	var cam := effect.get_viewport().get_camera_3d()
@@ -87,7 +91,9 @@ func render(t: float) -> void:
 		size_k = lerpf(0.62, 1.0, smoothstep(0.0, 0.17, t))
 		offset = O
 		turn = 0.0
-		DoubleImpact.draw(self, primary, t, tint, glow)
+		if still_bones and primary == "necromancy":
+			size_k = 0.93
+		DoubleImpact.draw(self, primary, 0.44 if still_bones and primary == "necromancy" else t, tint, glow)
 		pen.surface_end()
 		return
 	var pair := not secondary.is_empty()
@@ -110,6 +116,9 @@ func render(t: float) -> void:
 			turn = 0.0 if stage == 0 else (0.75 if twice else -0.32)
 			offset = U * (0.02 if stage == 0 else 0.22) + X * (-0.11 if stage == 0 else 0.12)
 			alpha *= 0.86 if stage == 0 else 1.0
+		if still_bones and id == "necromancy":
+			u = 0.36
+			size_k = 0.84 if pair else 0.94
 		_signature(id, u)
 		# Bright tips with short parabolic tails. The second wave rotates
 		# in the opposite direction and carries its own highlight colour.
@@ -280,13 +289,7 @@ func _signature(id: String, t: float) -> void:
 					_tri(p, tip, p - U * 0.12 + X * s * 0.10, tint)
 					_line(p, tip, 0.016, glow)
 		"necromancy":
-			for i in 6:
-				var d := _rad(i * TAU / 6 + t * PI)
-				var p := d * (0.84 - 0.46 * pulse) + center
-				var v := (d.cross(U) + U * sin(i + t * TAU)) * 0.20
-				_line(p - v, p + v, 0.064, glow)
-				for s: float in [-1.0, 1.0]:
-					_facet(p + v * s, Vector3(0.073,0.077,0.048), tint)
+			Ossuary.hand(self, t, tint, glow)
 		"life":
 			for s: float in [-1.0, 1.0]:
 				for i in 17:

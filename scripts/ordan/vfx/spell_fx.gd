@@ -77,6 +77,7 @@ var light_k := 1.0
 var desat := 1.0
 var size_k := 1.0                  # variant size
 var _orb: VoxelShape = null
+var held_bones := 0
 var _fuse: VoxelShape = null
 var _body: VoxelShape = null
 var _pebbles: VoxelShape = null
@@ -524,7 +525,23 @@ func _update_orb(eye: Vector3) -> void:
 		return
 	var at := orb_pos()
 	var step := int(floorf(t * VfxData.f("vfx.texture_step_hz")))
-	if step != _last_step:
+	if held_bones > 0 and orb_only:
+		# A single cached pose in the existing wand mesh. The second face
+		# looks downrange. Keep charge feedback on the usual fuse and pulse.
+		if _orb.count == 0:
+			var bones := []
+			var k := orb_m * 1.65
+			var lift := Vector3.UP * 0.032 * k
+			var jaw := 0.83 if held_bones == 2 else 0.21
+			preload("res://scripts/duel/pairs/risen_skull.gd").draw(bones, lift + Vector3.BACK * 0.16 * k, Vector3.BACK, k, 1.44, jaw)
+			preload("res://scripts/duel/pairs/risen_skull.gd").draw(bones, lift + Vector3.FORWARD * 0.16 * k, Vector3.FORWARD, k, 1.44, jaw)
+			if held_bones == 2:
+				for sign_: float in [-1.0, 1.0]:
+					for i in 6:
+						var p := Vector3(sign_ * (0.19 + 0.10 * sin(i * 0.54)), 0.064 * i - 0.022, 0)
+						bones.append(VoxelShape.cube(p * k, (0.093 - 0.011*i) * k, Color("8cffbc"), 1.1, 0.0))
+			_orb.set_cubes(bones)
+	elif step != _last_step:
 		_last_step = step
 		var r := VfxSeed.rng(id, "orb_step", step)
 		var cells := VoxelShape.body(school, orb_m, "orb", r, pal)
@@ -545,7 +562,9 @@ func _update_orb(eye: Vector3) -> void:
 	var basis := _basis_fwd(aim)
 	if form == "beam":
 		basis = basis.scaled(Vector3(1, 1, 1.3))
-	if school == "earth":
+	if held_bones > 0 and orb_only:
+		basis = _basis_fwd(aim)
+	elif school == "earth":
 		basis = basis * Basis(Vector3.RIGHT, PI * 0.5 * floorf(t * FPS / 10.0))
 	elif school == "blades":
 		basis = basis * Basis(Vector3.BACK, TAU * float(VfxData.school("blades", "motion").spin_rps) * t)
@@ -1433,6 +1452,8 @@ func _continuous(_dt: float, eye: Vector3) -> void:
 			b = b * Basis(Vector3.BACK, TAU * float(VfxData.school("blades", "motion").spin_rps) * (ff - float(fire_f)) / FPS)
 		var squash := _body.scale
 		_body.transform = Transform3D(b.scaled(squash if ff >= float(impact_f - 1) else Vector3.ONE), p)
+		if piece != null and piece.has_meta(&"lens_factor") and bool(piece.in_flight()):
+			_body.scale *= float(piece.get_meta(&"lens_factor"))
 		_body.set_fade(1.0, dim * (1.15 if variant == "perfect" else 1.0))
 		_follow("body", p)
 		if _lens != null:

@@ -207,15 +207,15 @@ static func caltrops(c: Node, out: Array) -> void:
 		_wall(out, bar.foot, d, 1.0)
 	if is_instance_valid(c.walker):
 		var w: Node = c.walker
-		Rib.body(out, w, t, false)
+		Rib.body(out, w, t, Rib.Role.THORNS)
 		if c.barbed:
 			var side: Vector3 = w.face.cross(UP)
 			for s: float in [-1.0, 1.0]:
-				var shoulder: Vector3 = w.global_position + UP * float(w.growth) * 1.18 + side * s * 0.27
+				var shoulder: Vector3 = w.global_position + (UP * 1.18 + side * s * 0.27) * float(w.growth)
 				for i in 4:
-					point(out, shoulder - UP * 0.105 * i, side * s + UP * (1.22 - i * 0.29), 1.51 * float(w.growth))
+					point(out, shoulder - UP * 0.105 * i * float(w.growth), side * s + UP * (1.22 - i * 0.29), 1.51 * float(w.growth))
 				var crown: Vector3 = w.global_position + UP * 1.62 * float(w.growth)
-				point(out, crown + side * s * 0.071, UP + side * s * 0.37, 1.17)
+				point(out, crown + side * s * 0.071 * float(w.growth), UP + side * s * 0.37, 1.17 * float(w.growth))
 	for e: Dictionary in c.beds:
 		var u := smoothstep(0.0, 0.22, t - float(e.born))
 		var fade := smoothstep(0.0, 0.37, float(e.end) - t)

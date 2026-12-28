@@ -1667,6 +1667,64 @@ func test_size_in_the_wind_the_ice_the_grip_and_the_edge() -> void:
 	m.casters[1].forms_allowed = []
 	await Kit.close(self, m)
 
+func test_size_at_the_bone_the_blade_the_spark_and_the_lens() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "runner observed by the bot"):
+		await Kit.close(self, m)
+		return
+	m.bot._seen["incoming"] = []
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).slide(UP).normalized()
+	var rush := runner.merged({"pos": me.pos + axis * 2.7}, true)
+	var quiet := runner.merged({"vel": Vector3.ZERO}, true)
+	var idle := quiet.merged({"pos": me.pos + axis * 8.4}, true)
+	var escape := runner.merged({"pos": me.pos + axis * 8.4}, true)
+	var shield := idle.merged({"ward": true}, true)
+	var none := {"necromancy+size": "", "size+necromancy": "", "size+blades": "",
+		"lightning+size": "", "size+lightning": "", "levitation+size": ""}
+	_shadow_plays(sense, me, rush, "a close approach wants an immediate counter", {
+		"necromancy+size": "nova", "size+necromancy": "burst", "size+blades": "burst",
+		"lightning+size": "nova", "size+lightning": "burst", "levitation+size": "burst"})
+	_shadow_plays(sense, me, runner, "a wardless runner can meet a barrier or trigger", {
+		"necromancy+size": "rune", "size+necromancy": "wall", "size+blades": "wall",
+		"lightning+size": "wall", "size+lightning": "rune", "levitation+size": "wall"})
+	_shadow_plays(sense, me, quiet, "the near body is still", {
+		"necromancy+size": "beam", "size+necromancy": "beam", "size+blades": "beam",
+		"lightning+size": "beam", "size+lightning": "beam", "levitation+size": "beam"})
+	for long_lane: Dictionary in [idle, escape]:
+		_shadow_plays(sense, me, long_lane, "no short cones across the long lane", {
+			"necromancy+size": "bolt", "size+necromancy": "bolt", "size+blades": "bolt",
+			"lightning+size": "bolt", "size+lightning": "bolt", "levitation+size": "bolt"})
+	var jumper := runner.merged({"airborne": true}, true)
+	_shadow_plays(sense, me, jumper, "nothing to plant at a runner in flight", none)
+	for scene: Dictionary in [rush, runner, quiet, idle, escape, jumper]:
+		_shadow_plays(sense, me, scene.merged({"ward": true}, true), "respect the fresh Ward", none)
+		_shadow_plays(sense, me, scene, "save the coat for a defensive choice", none, ["imbue"])
+	var plain := {"symbols": ["square"], "ending": "rune"}
+	var decide := func(hand: Array, foe: Dictionary, ending: String) -> Dictionary:
+		m.casters[1].forms_allowed = [ending]
+		for _attempt in 48:
+			var plan := sense.attack(me, foe, hand, plain)
+			if plan != plain:
+				t.eq(plan.ending, ending, "commit to a permitted ending")
+				return plan
+		return plain
+	t.eq(decide.call(BOOK.behemoth, rush, "nova").symbols, BOOK.bone_porter, "sweep in front of the raised helper")
+	t.eq(decide.call(BOOK.bone_porter, runner, "wall").symbols, BOOK.behemoth, "the larger order holds the next crossing")
+	t.eq(decide.call(BOOK.tailoring, rush, "burst").symbols, BOOK.waxing, "swing the growing blades")
+	t.eq(decide.call(BOOK.waxing, runner, "rune").symbols, BOOK.tailoring, "the previous blade first order still catches feet")
+	t.eq(decide.call(BOOK.spark_fork, rush, "nova").symbols, BOOK.felled_tree, "a close lightning ring")
+	t.eq(decide.call(BOOK.felled_tree, runner, "rune").symbols, BOOK.spark_fork, "step into the charged mark")
+	t.eq(decide.call(BOOK.hanging_lens, quiet, "beam").symbols, BOOK.hanging_lens, "tow a clear lens")
+	t.eq(decide.call(BOOK.hanging_lens, shield, "bolt"), plain, "never plant the lens through a fresh ward")
+	t.eq(decide.call(BOOK.bone_porter, jumper, "rune"), plain, "a flying step cannot spring the grave")
+	t.eq(decide.call(BOOK.spark_fork, idle, "burst"), plain, "short cones cannot reach a distant rival")
+	t.eq(decide.call(["less_than"], runner, "wall"), plain, "one mark cannot complete a pair")
+	m.casters[1].forms_allowed = []
+	await Kit.close(self, m)
+
 func _gem_at(c: Node) -> Vector3:
 	for g: Dictionary in c.gems:
 		return (g.at as Vector3) + UP * 0.8

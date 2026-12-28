@@ -9,7 +9,7 @@ static func paint(c: Node, out: Array) -> void:
 	var way: Vector3 = c.flat_aim()
 	var side := way.cross(UP)
 	if is_instance_valid(c.walker):
-		Rib.body(out, c.walker, t, false)
+		Rib.body(out, c.walker, t, Rib.Role.CATCHER)
 	for e: Dictionary in c.pulses:
 		Rib.puff(out, e, t)
 	for g: Dictionary in c.wind.gusts:

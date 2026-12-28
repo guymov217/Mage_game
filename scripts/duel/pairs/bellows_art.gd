@@ -48,7 +48,7 @@ static func paint(c: Node, out: Array) -> void:
 	var side := way.cross(UP)
 	if is_instance_valid(c.walker):
 		var w: Node = c.walker
-		Rib.body(out, w, t, true)
+		Rib.body(out, w, t, Rib.Role.BELLOWS)
 		if w.air or w.breath > 0.12:
 			var head: Vector3 = w.global_position + UP * 1.14
 			var axis: Vector3 = w.face

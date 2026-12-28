@@ -43,6 +43,12 @@ func portion(size: float) -> float:
 
 
 func _size(p: SolidPieces.Piece, size: float, k: float) -> void:
+	p.set_meta(&"lens_native", size)
+	if p.has_meta(&"lens_factor"):
+		size = clampf(size * float(p.get_meta(&"lens_factor")), float(cfg.min_scale), float(cfg.max_scale))
+		if p.has_meta(&"lens_icicle"):
+			var eye: Dictionary = p.get_meta(&"lens_icicle")
+			eye["k"] = size
 	p.mass_kg = budget * k * portion(size) / float(cfg.speed_mps)
 	var width := size * float(cfg.radius_m)
 	p.size_m = width * 2.0
@@ -52,7 +58,8 @@ func _size(p: SolidPieces.Piece, size: float, k: float) -> void:
 
 
 func _launch(d: Vector3, share_k: float) -> void:
-	var p := throw_body("ice", budget * share_k, _contact.bind(share_k), _fly, ev.tip, d, float(cfg.speed_mps))
+	var eye := {}
+	var p := throw_body("ice", budget * share_k, _contact.bind(share_k), _fly.bind(eye), ev.tip, d, float(cfg.speed_mps))
 	if p == null:
 		return
 	p.kind = "stab"
@@ -62,6 +69,7 @@ func _launch(d: Vector3, share_k: float) -> void:
 	# spends its one body contact with the mass at that distance.
 	p.hits = 1
 	p.set_meta(&"icicle_share", share_k)
+	p.set_meta(&"lens_icicle", eye)
 	_size(p, scale_at(0.0), share_k)
 
 
@@ -76,9 +84,9 @@ func burst() -> void:
 	cue("shard_out", ev.tip)
 
 
-func _fly(t: float, speed: float) -> Array:
+func _fly(t: float, speed: float, eye := {}) -> Array:
 	var out := []
-	var size := scale_at(t * speed)
+	var size := float(eye.get("k", scale_at(t * speed)))
 	var half := Vector3.BACK * size * float(cfg.shaft_m) * 0.5
 	Art.spike(out, half, -half, size, t)
 	return out
