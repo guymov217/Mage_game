@@ -62,6 +62,9 @@ func attack(me: Dictionary, foe: Dictionary, symbols: Array, plain: Dictionary) 
 		"speed": float(rules.speed) * float(rank.speed_k), "delay": 0.0, "feint": false, "echo": false, "high": bool(pick.get("high", false)), "arm": bool(pick.get("arm", false))}
 	if pick.form == "bolt" and bool(pick.get("instant", false)):
 		plan["instant_subject"] = ids[0]
+	elif pick.form == "bolt" and pick.pair in ["blood+air", "ice+arcane"]:
+		# Our own intended recipe, before the recognizer reads the hand.
+		plan["ordered_bolt"] = pick.pair
 	return plan
 
 
