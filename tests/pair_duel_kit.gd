@@ -1,6 +1,12 @@
 extends "res://tests/pair_kit.gd"
 ## A real offline duel, without the School Lab, whose books hold the unique pairs.
-const BOOK := {"stone_hands": ["hourglass", "C"],
+const BOOK := {"slag": ["X", "M"],
+	"furnace": ["M", "X"],
+	"low_ram": ["horseshoe", "spiral"],
+	"cairn_heart": ["square", "star"],
+	"blade_clock": ["hourglass", "barb"],
+	"gilt_echo": ["barb", "hourglass"],
+	"stone_hands": ["hourglass", "C"],
 	"boomerang": ["C", "hourglass"],
 	"supercool": ["hourglass", "triangle"],
 	"frost_seed": ["triangle", "hourglass"],

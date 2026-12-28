@@ -62,6 +62,7 @@ Counted from the data on 25 December. The older 24 also need their other forms: 
 | AD | 6 | About 9 minutes per order | Includes the closed-sign replay, two wind origins, 36 bot duels and a stone cover control |
 | AE | 6 | About 8 minutes per order | Includes the dry robe replay, wet wood, separated armour, 36 bot duels and reshooting the close camera |
 | AF | 8 | About eight minutes per order including repairs and a second camera pass | 192 perturbed releases, 136 focused checks, 519 logic checks, 36 duels and 24 takes |
+| AG | 6 | Three releases per form and order, 144 first casts paid. The six orders share 78 primary, 31 supplement and 520 logic passes. All 36 bouts ended. Verified six paid close contacts in 18 takes. Full-book selection and player balance open. |
 
 ### What to check in every batch (each of these was found late once)
 
@@ -705,6 +706,29 @@ On the first pass 190 of 192 perturbed releases were exact. A spiral tip was rea
 On the final build all 192 first releases paid for the requested form. 92 primary methods, 44 additional methods and 519 logic checks passed. The largest overlap of the 28 projected Wall pairs at twelve metres was 0.502. All 36 tier-five versus tier-four duels ended. The focused set cast six of the eight orders and logged contacts for four. Neither Held Breath nor Supercool was selected there. The full-book bots chose none of the eight in those twelve seeds. The paid rival and creature checks are separate evidence. These samples leave natural choice frequency and player balance open.
 
 The movie probe recorded two Bolts and a Wall for each order. The second Bolt uses an arranged scene with an observed, paid contact. This includes the returning piece of borrowed cover, a stone that actually fell onto a limb, a returned missile, wet cloth and a real water surface. A camera-only second take looks across the southern walkway so the courtyard column no longer covers the close shot. All 24 releases and the eight contact checks passed on that recording.
+
+### AG. Second contact (`game/pairs-wave3ag-2026-12-28`)
+
+| First, then second | When to choose it | Trade and escape |
+| --- | --- | --- |
+| Blades + Time | Cut across a narrow path. The return stroke can deepen the wound or catch a different limb. | It sweeps the old line. Step off it or put up cover. |
+| Time + Blades | Catch a rushing foe in a slow pocket while the blade keeps moving. | Ice and stone stop the edge. Chaos ends the pocket. |
+| Earth + Necromancy | Block a passage with a stone guard. Nearby bones let it grab a grounded rival by the ankle. | Clear the bones and keep clear of its shorter shoulder shove. |
+| Metal + Air | Drive a rival along the floor. The pinned weight and the slide expose them to scrapes. | Earth stops the slide. Lightning can eject the metal. |
+| Fire + Gravity | Draw a target back towards a burning spot on the ground. | Water can put out the shot before a well opens. |
+| Gravity + Fire | Strike from above behind a frontal ward. The cooled lump becomes throwable. | The shadow warns the target where to step away. |
+
+A straight return struck the original forearm. Shifting the target across the same cut put the torso in its path instead. A further sidestep avoided the replay. Those are controlled poses in the test arena. Check the struck part, the depth tier, the shared budget and the ban on severing again. The Cairn approach checks floor support, clearance and the actual reach of the rival's weapon. Spawning a hand through the stone had pushed the test target out of reach before the warning ended. All six casts check the owner of a summoned fighter. A delayed Gilt Echo must check again if that owner changes.
+
+A quick hook after a rounded turn had changed Time + Blades Imbue into Rune. In the larger book the return stroke could also add a second bar and change the school. Test for a straight, accelerating launch and a sustained return. When the glyph changes, require the same clear prefix and doubled gain as the short return path. The original trace, its packet, and both larger-book reads were corrected. Bolt, Beam and Rune controls are in test_fast_fold.
+
+In a comparison against AF the 796 saved readings were exact. Among 14,224 additional synthetic readings, 31 improved and 355 were still wrong. None of the 35 changes across both groups replaced a correct result. This is agreement with the requested glyphs and ending. Only the separate paid casts establish a particular effect in the arena.
+
+In an isolated follow-up with the same 28 signs and six seeds each, all 38 intended Beams read as Bolts had been released before the ring closed. No sustained Beam became a Bolt and no Bolt became a Beam. A separate set following the cue had 159 of 168 exact sign and ending matches. Five missed the sign, three became Burst and one became Raise. All 504 reads agreed after a simulated packet round trip. These are simulated mouse releases, not measured player success.
+
+In the final combined run the six ordered spells paid and launched on all 144 first attempts across eight forms, each at three perturbation levels. The 78 primary checks, 31 additional checks and 520 logic tests passed. The greatest overlap among 15 pairs of projected Wall silhouettes at twelve metres was 0.297. Separate actor checks cover moving creatures and the opposing seat. In the filmed duel the returning blade hit a defender charging back from a stone wall. In an open lane the original impact had knocked the rival out of reach. Neither the blade nor the stone guard gets a guaranteed second hit.
+
+All 36 seeded bouts finished. Tier five won 10/12 with all options, 11/12 excluding these orders and 8/12 with the focused selection. In the focused run the six orders above were cast 4, 1, 5, 2, 8 and 7 times respectively. Their pair contact counters were 1, 0, 2, 1, 3 and 0. A generic hit marker is insufficient to infer a Blade Clock or Slag contact. The full book bots selected none of the six in these seeds. The paid opponent tests and recorded duel contacts are separate evidence. Natural selection frequency, counter readability in crowds and human balance remain open.
 
 ### Planned roster
 

@@ -707,3 +707,11 @@ test_pairs_stone_hands
 test_pairs_wave3af
 test_pairs_af_provenance
 test_pairs_af_returns
+test_pairs_gilt_echo
+test_pairs_blade_clock
+test_pairs_cairn_heart
+test_pairs_low_ram
+test_pairs_furnace
+test_pairs_slag
+test_pairs_wave3ag
+test_pairs_ag_provenance

@@ -1067,6 +1067,67 @@ func test_time_with_earth_air_ice_and_hands_reads_the_sighting() -> void:
 	await Kit.close(self, m)
 
 
+func test_repeating_edges_stone_rams_and_falling_fire_read_the_lane() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "a runner in the delayed view"):
+		await Kit.close(self, m)
+		return
+	m.bot._seen["incoming"] = []
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).slide(UP).normalized()
+	var rush := runner.merged({"pos": me.pos + axis * 2.7}, true)
+	var pen := runner.merged({"vel": Vector3.ZERO, "drawing": true}, true)
+	var idle := pen.merged({"pos": me.pos + axis * 8.4, "drawing": false}, true)
+	var escape := idle.merged({"vel": axis * 4.2}, true)
+	var none := {"blades+time": "", "time+blades": "", "earth+necromancy": "", "metal+air": "",
+		"fire+gravity": "", "gravity+fire": ""}
+	_shadow_plays(sense, me, rush, "a sudden rush", {
+		"blades+time": "nova", "time+blades": "nova", "earth+necromancy": "nova",
+		"metal+air": "nova", "fire+gravity": "nova", "gravity+fire": "burst"})
+	_shadow_plays(sense, me, runner, "close a crossing", {
+		"blades+time": "wall", "time+blades": "wall", "earth+necromancy": "wall",
+		"metal+air": "wall", "fire+gravity": "wall", "gravity+fire": ""})
+	_shadow_plays(sense, me, pen, "a nearby hand at work", {
+		"blades+time": "burst", "time+blades": "bolt", "earth+necromancy": "",
+		"metal+air": "beam", "fire+gravity": "", "gravity+fire": "raise"})
+	_shadow_plays(sense, me, idle, "a steady distant mark", {
+		"blades+time": "bolt", "time+blades": "beam", "earth+necromancy": "bolt",
+		"metal+air": "bolt", "fire+gravity": "bolt", "gravity+fire": "bolt"})
+	_shadow_plays(sense, me, escape, "leave the delayed drop for a still target", {
+		"blades+time": "", "time+blades": "", "earth+necromancy": "bolt",
+		"metal+air": "", "fire+gravity": "bolt", "gravity+fire": ""})
+	_shadow_plays(sense, me, runner.merged({"airborne": true}, true), "lost the lane", none)
+	_shadow_plays(sense, me, runner.merged({"ward": true}, true), "the runner is guarded", none)
+	var guarded := pen.merged({"ward": true}, true)
+	_shadow_plays(sense, me, guarded, "a warning from above can pass a front Ward",
+		none.merged({"gravity+fire": "raise"}, true))
+	_shadow_plays(sense, me, guarded, "use the permitted drop in a duel",
+		none.merged({"gravity+fire": "bolt"}, true), Tuning.arr("duel.forms"))
+	for scene: Dictionary in [rush, runner, pen, idle, escape, guarded]:
+		_shadow_plays(sense, me, scene, "no unsupported ending", none, ["rune"])
+	var plain := {"symbols": ["square"], "ending": "rune"}
+	var decide := func(hand: Array, foe: Dictionary, ending: String) -> Dictionary:
+		m.casters[1].forms_allowed = [ending]
+		for _attempt in 48:
+			var plan := sense.attack(me, foe, hand, plain)
+			if plan != plain:
+				t.eq(plan.ending, ending, "commit to an available ending")
+				return plan
+		return plain
+	t.eq(decide.call(BOOK.blade_clock, idle, "bolt").symbols, BOOK.gilt_echo, "echo the long cut")
+	t.eq(decide.call(BOOK.gilt_echo, pen, "bolt").symbols, BOOK.blade_clock, "turn the clock at short range")
+	t.eq(decide.call(BOOK.ossuary, runner, "wall").symbols, BOOK.cairn_heart, "raise the moving stones")
+	t.eq(decide.call(BOOK.scrapwind, idle, "bolt").symbols, BOOK.low_ram, "drive the distant skid")
+	t.eq(decide.call(BOOK.slag, escape, "bolt").symbols, BOOK.furnace, "draw a moving foe in")
+	t.eq(decide.call(BOOK.furnace, guarded, "bolt").symbols, BOOK.slag, "mark the guarded floor")
+	t.eq(decide.call(BOOK.low_ram, guarded, "beam"), plain, "neither wind order beats this Ward")
+	t.eq(decide.call(["barb"], pen, "bolt"), plain, "no invented second glyph")
+	m.casters[1].forms_allowed = []
+	await Kit.close(self, m)
+
+
 func _gem_at(c: Node) -> Vector3:
 	for g: Dictionary in c.gems:
 		return (g.at as Vector3) + UP * 0.8

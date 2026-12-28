@@ -374,6 +374,15 @@ func haul(end: RefCounted, way: Vector3, impulse: float, cap: float) -> void:
 			part.apply_central_impulse(d * dv * part.mass)
 
 
+## Ask again at each delayed contact. Unowned wild creatures may
+## have a default slot, so only a real summoner can confer allegiance.
+func _allied_summon(f: Fighter) -> bool:
+	if not is_instance_valid(f) or not f is Creature:
+		return false
+	var owner := int((f as Creature).memory.get("summoner", -1))
+	return owner >= 0 and (not is_instance_valid(source) or owner == source.slot or SpellHits.teammate(owner, source))
+
+
 func friend(f: Fighter) -> bool:
 	return f == source or SpellHits.teammate(source.slot, f)
 

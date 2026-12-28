@@ -8062,5 +8062,286 @@
         "why": "Fix a slow field round a caster."
       }
     ]
+  },
+  "blades+time": {
+    "script": "res://scripts/duel/pairs/gilt_echo.gd",
+    "tuning": "lab.gilt_echo",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Catch someone charging into the ring."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Leave a second cut on the crossing."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "no_ward"
+        ],
+        "why": "Repeat a clear cut on a stationary foe."
+      },
+      {
+        "form": "burst",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Leave a fan across the floor."
+      }
+    ]
+  },
+  "time+blades": {
+    "script": "res://scripts/duel/pairs/blade_clock.gd",
+    "tuning": "lab.blade_clock",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Cover the rushing approach."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Close a running lane with whirling edges."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "far",
+          "still",
+          "no_ward"
+        ],
+        "why": "Race one edge up a clear lane."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Wrap a waiting caster in a blade clock."
+      }
+    ]
+  },
+  "earth+necromancy": {
+    "script": "res://scripts/duel/pairs/cairn_heart.gd",
+    "tuning": "lab.cairn_heart",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Heave under a rush and raise the nearest bones."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Force a runner around the living rampart."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Throw a stone heart at the far feet."
+      }
+    ]
+  },
+  "metal+air": {
+    "script": "res://scripts/duel/pairs/low_ram.gd",
+    "tuning": "lab.low_ram",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Send rushers sliding out of reach."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Sweep an advancing foe back."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "no_ward"
+        ],
+        "why": "Start a skid from a distance."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Drive the straight lane along the floor."
+      }
+    ]
+  },
+  "fire+gravity": {
+    "script": "res://scripts/duel/pairs/furnace.gd",
+    "tuning": "lab.furnace",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Fold a rush into the furnace."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Put the glowing wells across the run."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Aim the fireball at the grounded foe."
+      }
+    ]
+  },
+  "gravity+fire": {
+    "script": "res://scripts/duel/pairs/slag.gd",
+    "tuning": "lab.slag",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "on_floor"
+        ],
+        "why": "A short fan of dropping weights."
+      },
+      {
+        "form": "raise",
+        "when": [
+          "near",
+          "he_draws",
+          "on_floor"
+        ],
+        "why": "Drop slag where the quill is planted."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "still",
+          "on_floor"
+        ],
+        "why": "Mark a stationary foe even behind a front Ward."
+      }
+    ]
   }
 }

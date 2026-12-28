@@ -1812,7 +1812,7 @@ func _fast_fold(hyps: Array, pts: PackedVector2Array, times: PackedFloat32Array,
 		var glyph := pts.slice(0, cut + 1)
 		var bounds := _bbox(glyph)
 		var tail := pts.slice(cut)
-		var cl := _classify_tail(tail, glyph, bounds, caster, {"stop": false})
+		var cl := _classify_tail(tail, glyph, bounds, caster, {"stop": false, "fast_fold": true})
 		# A blended edge can hide the hook's start. Include one earlier
 		# sample only when both legs still accelerate, and the prefix
 		# matches the same glyph more clearly than the apparent Rune.
@@ -1840,7 +1840,12 @@ func _fast_fold(hyps: Array, pts: PackedVector2Array, times: PackedFloat32Array,
 		if before.label == "" or float(before.score) < _mixture_floor:
 			continue
 		var after := _search(stab.gpts, syms, opts, strict)
-		if before.label != after.label or float(before.score) <= float(after.score):
+		if float(before.score) <= float(after.score):
+			continue
+		# A hook can add a whole extra bar to the sign. As in _try_return,
+		# require a clean prefix and twice the usual gain to change glyphs.
+		if before.label != after.label and (float(before.score) < 0.85 \
+				or float(before.score) < float(after.score) + 2.0 * _hook_clear):
 			continue
 		hyps.append({"kind": "speed", "cut": cut, "ending": "imbue", "cue": 1.0, "charge": 0.0,
 			"p": 0.75 + 0.25 * float(cl.len), "dir": cl.dir, "gpts": glyph, "closes": false,
@@ -2217,6 +2222,15 @@ func _classify_tail(tail: PackedVector2Array, glyph: PackedVector2Array, gbox: R
 				var out_run := tail[apex - 1] - tail[0]
 				rounded = out_run.dot(a_vec) >= 0.6 * a_vec.length_squared() and _bow_of(tail.slice(0, apex)) <= _bow \
 						and rad_to_deg(absf(out_run.angle_to(b_vec))) >= _imbue_turn
+				# A fast, round wrist can take two samples to turn back.
+				# Both must keep moving towards the tip. Keep the straight
+				# outward chord and the same return checks as a one-step bend.
+				if not rounded and cue.get("fast_fold", false) and apex >= 4:
+					var launch := tail[apex - 2] - tail[0]
+					var along := launch.dot(a_vec)
+					rounded = along >= 0.6 * a_vec.length_squared() and along < out_run.dot(a_vec) \
+							and _bow_of(tail.slice(0, apex - 1)) <= _bow \
+							and rad_to_deg(absf(launch.angle_to(b_vec))) >= _imbue_turn
 			# and a hook is a mark after the glyph, never as big as the glyph: a second glyph after a comma (a horseshoe, a
 			# C) or a Z's diagonal and last bar are not hooks
 			var limit := _imbue_size * gdiag
