@@ -134,6 +134,9 @@ func launch(ev: CastEvent) -> bool:
 		return true
 	if ev.has_meta(&"fold_cast") or ev.has_meta(&"pressure_cast") or ev.has_meta(&"spring_paving") or ev.has_meta(&"trawl_cast") or ev.has_meta(&"palm_cast") or ev.has_meta(&"storm_cast"):
 		return true
+	# A preview or replay cannot take a new serial or launch a machine.
+	if ev.has_meta(&"wind_machine") or (ev.fired_at < 0.0 and Machine.matches(ev)):
+		return true
 	var frost := Murk.matches(ev) and Wire.paid(duel, ev)
 	if frost and (ev.fired_at < 0.0 or duel.opts.get("coop", false) or duel.opts.get("cup", false)):
 		return true
