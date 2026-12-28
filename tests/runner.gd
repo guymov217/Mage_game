@@ -37,6 +37,32 @@ class ScriptWatch:
 		return value
 
 
+func _priority_files(files: Array, first: Array[String]) -> Array:
+	var priority := []
+	for item: String in first:
+		var filename := item.get_slice(".", 0) + ".gd"
+		if filename in files and filename not in priority:
+			priority.append(filename)
+	for filename: String in files:
+		if filename not in priority:
+			priority.append(filename)
+	return priority
+
+
+## Use a stable partition. Unselected cases still run with the same
+## name, seed, physics world reset and assertion path as a normal pass.
+func _priority_methods(methods: Array, suite_name: String, first: Array[String]) -> Array:
+	var priority := []
+	var rest := []
+	for entry in methods:
+		var key := suite_name + "." + str(entry.name)
+		if key in first:
+			priority.append(entry)
+		else:
+			rest.append(entry)
+	return priority + rest
+
+
 func run(only: String) -> void:
 	# Opt in to locating a native crash between two completed test lines.
 	var trace_tests := OS.get_environment("ORDAN_TEST_TRACE") == "1"
@@ -48,6 +74,12 @@ func run(only: String) -> void:
 		if f.begins_with("test_") and f.ends_with(".gd"):
 			files.append(f)
 	files.sort()
+	var first: Array[String] = []
+	for item: String in OS.get_environment("ORDAN_TEST_FIRST").split(",", false):
+		if item.begins_with("test_") and item.contains(".test_") and item not in first:
+			first.append(item)
+	if not first.is_empty():
+		files = _priority_files(files, first)
 	for f in files:
 		if only != "" and not (only.split(",") as Array).any(func(o): return f.contains(o)):
 			continue
@@ -76,11 +108,16 @@ func run(only: String) -> void:
 				suite.queue_free()
 				await get_tree().process_frame
 			continue
-		for m in suite.get_method_list():
+		var methods: Array = suite.get_method_list()
+		if not first.is_empty():
+			methods = _priority_methods(methods, f.get_basename(), first)
+		for m in methods:
 			var n: String = m.name
 			if not n.begins_with("test_"):
 				continue
 			current = "%s.%s" % [f.get_basename(), n]
+			if current in first:
+				first.erase(current)
 			if trace_tests:
 				print("[test] ", current, " reset save")
 			Save.reset()
@@ -131,6 +168,9 @@ func run(only: String) -> void:
 		if not error.is_empty():
 			failures += 1
 			print("FAIL %s cleanup  %s" % [f, error])
+	if not first.is_empty():
+		failures += 1
+		print("FAIL missing priority cases ", first)
 	OS.remove_logger(watch)
 	print("\n%d passed, %d failed" % [passed, failures])
 	get_tree().quit(1 if failures else 0)
