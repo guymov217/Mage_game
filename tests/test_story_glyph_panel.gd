@@ -196,3 +196,61 @@ func test_the_campaign_alone_can_teach_all_schools_one_at_a_time() -> void:
 	Save.data = before
 	Save.save()
 	_close()
+
+
+func _prepare_view() -> void:
+	overlay.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	overlay.size = Vector2(1120,714)
+	overlay._last_size = overlay.size
+	overlay.scale_ui = 0.8
+	overlay.corner = Vector2(0,41)
+
+
+func _screen_point(point: Vector2) -> Vector2:
+	return overlay.get_global_transform_with_canvas()*(overlay.corner+point*overlay.scale_ui)
+
+
+func test_follow_the_next_segment_without_skipping_crossings_or_changing_the_pen() -> void:
+	if not _open():
+		return
+	for chapter in Story.CHAPTERS.size():
+		for id: String in Story.CHAPTERS[chapter]:
+			_show(chapter,id)
+			_prepare_view()
+			var pts := overlay.stencil
+			var p := _screen_point(pts[0])
+			_button(MOUSE_BUTTON_LEFT,true,p)
+			t.eq(overlay._guide_index,0,id+" start")
+			var expected := PackedVector2Array([p])
+			for k in range(1,pts.size()):
+				var ev := InputEventMouseMotion.new()
+				ev.position = _screen_point(pts[k])
+				ev.relative = ev.position-p
+				p = ev.position
+				if expected[-1].distance_to(p)>=1.0:
+					expected.append(p)
+				get_viewport().push_input(ev,true)
+				t.check(abs(overlay._guide_index-k)<=1,"same segment "+id+" "+str(k))
+			t.check(not overlay.passed and _awards.is_empty() and overlay.stroke==expected, "no snapping or early award "+id)
+			_button(MOUSE_BUTTON_LEFT,false,p)
+			t.check(overlay.passed and overlay._guide_index==-1 and _awards==[id],"one release "+id)
+	_close()
+
+
+func test_tracing_help_is_optional_and_cannot_complete_the_shape() -> void:
+	if not _open(true):
+		return
+	_show(6,"psychic")
+	_prepare_view()
+	var first := _screen_point(overlay.stencil[0])
+	_button(MOUSE_BUTTON_RIGHT,true,first)
+	t.eq(overlay._guide_index,0,"swapped button can follow the example")
+	var motion := InputEventMouseMotion.new()
+	motion.position = Vector2(9,9)
+	get_viewport().push_input(motion,true)
+	t.eq(overlay._guide_index,-1,"leaving the example hides the arrow")
+	_button(MOUSE_BUTTON_RIGHT,false,first)
+	t.check(overlay.retry and not overlay.passed and _awards.is_empty(),"no credit for a stray line")
+	_ink(_points("psychic",150.0),MOUSE_BUTTON_RIGHT)
+	t.check(overlay.passed and _awards==["psychic"],"freehand and reduced motion still work")
+	_close()

@@ -18,6 +18,9 @@ var retry := false
 var stroke := PackedVector2Array()
 var stencil := PackedVector2Array()
 var _clock := 0.0
+# Only a visual cursor. Scoring always consumes the original screen points.
+var _guide_index := -1
+var _guide_view := Vector2.ZERO
 var _tone := GOLD
 var _hint := ""
 var _unit := PackedVector2Array()
@@ -59,7 +62,55 @@ func _sample(at: Vector2) -> void:
 	if stroke.size() >= 4096:
 		stroke = QPointRecognizer.resample(stroke,512)
 	stroke.append(at)
+	_follow_example(at)
 	queue_redraw()
+
+
+func _follow_example(at: Vector2) -> void:
+	if stroke.size()==1:
+		_guide_index = -1
+		_guide_view = size
+	if _last_size!=size or _guide_view!=size or scale_ui<=0.0 or stencil.is_empty():
+		_guide_index = -1
+		return
+	var local := (get_global_transform_with_canvas().affine_inverse() * at - corner) / scale_ui
+	if stroke.size()==1:
+		if local.distance_to(stencil[0])<=26.0:
+			_guide_index = 0
+		return
+	if _guide_index<0:
+		return
+	# Look just ahead. A crossing, the pupil of the eye or the return
+	# along the stem of a T must not advance to a later part of the stroke.
+	var best := _guide_index
+	var distance := local.distance_to(stencil[best])
+	for i in range(best+1,mini(best+5,stencil.size())):
+		var d := local.distance_to(stencil[i])
+		if d < distance:
+			best = i
+			distance = d
+	_guide_index = best if distance<=44.0 else -1
+
+
+func _next_segment(tint: Color) -> void:
+	var cursor := _guide_index
+	var travel := 0.0
+	while cursor+1<stencil.size() and travel<62.0:
+		travel += stencil[cursor].distance_to(stencil[cursor+1])
+		cursor += 1
+	if cursor==_guide_index:
+		return
+	var ahead := stencil.slice(_guide_index,cursor+1)
+	draw_polyline(ahead,Color(tint,0.18),14.0,true)
+	draw_polyline(ahead,tint,6.0,true)
+	var tip := ahead[-1]
+	if cursor==stencil.size()-1:
+		draw_circle(tip,7.0,PAPER)
+		return
+	var forward := (tip-ahead[-2]).normalized()
+	var wing := forward.orthogonal()*8.0
+	var base := tip-forward*10.0
+	draw_colored_polygon(PackedVector2Array([tip+forward*5.0,base+wing,base-wing]),PAPER)
 
 
 func _matches() -> bool:
@@ -84,6 +135,7 @@ func _matches() -> bool:
 
 func _release() -> void:
 	drawing = false
+	_guide_index = -1
 	passed = _matches()
 	retry = not passed
 	_clock = 0.0
@@ -122,6 +174,7 @@ func handle_input(ev: InputEvent) -> bool:
 
 func leave(action := "", target := -1) -> void:
 	drawing = false
+	_guide_index = -1
 	stroke.clear()
 	super.leave(action, target)
 
@@ -137,7 +190,7 @@ func choose(id: int) -> void:
 
 
 func _process(dt: float) -> void:
-	if passed or leaving or stencil.is_empty():
+	if passed or drawing or leaving or stencil.is_empty():
 		return
 	var previous := floori(_clock * 30.0)
 	_clock = fposmod(_clock + dt, 3.4)
@@ -148,9 +201,13 @@ func _process(dt: float) -> void:
 func _guide() -> void:
 	var tint := MINT if passed else _tone
 	var from := stencil[0]
+	if drawing and _guide_index>=0:
+		draw_polyline(stencil,Color(tint,0.32),6.0,true)
+		_next_segment(tint)
+		return
 	draw_polyline(stencil,Color(tint,0.30),8.0,true)
 	var progress := clampf((_clock - 0.32) / 2.4, 0.0, 1.0)
-	if passed or not is_processing():
+	if passed or drawing or not is_processing():
 		progress = 1.0
 	var travel := progress * (stencil.size() - 1)
 	var k := mini(floori(travel),stencil.size()-2)
@@ -210,7 +267,7 @@ func _draw() -> void:
 	if passed:
 		draw_circle(Vector2(942,171),19.0,MINT)
 		draw_polyline(PackedVector2Array([Vector2(933,171),Vector2(940,178),Vector2(952,164)]),INK,4.0,true)
-	else:
+	elif not drawing:
 		line(Loc.t("Start at the red dot"),Vector2(714,176),457,24,PAPER,true,true)
 	_guide()
 	draw_line(Vector2(205,600),Vector2(1206,600),Color("755d42"),1.5)

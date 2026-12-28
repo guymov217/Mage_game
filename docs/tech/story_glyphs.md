@@ -36,3 +36,12 @@ Pen exercises still use a mouse. After a victory, learning a glyph is optional a
 
 Run test_study_choices, test_people_lio and test_journal_pad. The people_shots probe checks
 the academy, both of Lio's roles, the journal and a complete Chaos drawing with a fresh profile.
+
+## Tracing a difficult glyph
+
+Press the red dot to trace in place. The example stops moving while the pen is down.
+Only a short section ahead of the pen stays bright. The cursor follows nearby samples
+in stroke order so crossing another part of the same line does not skip to the end.
+Starting elsewhere or straying away leaves a still reference for drawing freehand.
+Both paths score the original screen coordinates on release. No combat template,
+input tolerance, school unlock or spell is changed.
