@@ -20,6 +20,10 @@ var dead := false
 
 
 func can_stand(cast: Node3D, foot: Vector3) -> bool:
+	return clear_path(cast, foot, Vector3.ZERO)
+
+
+static func clear_path(cast: Node3D, foot: Vector3, motion: Vector3) -> bool:
 	if not foot.is_finite():
 		return false
 	var q := PhysicsShapeQueryParameters3D.new()
@@ -28,7 +32,14 @@ func can_stand(cast: Node3D, foot: Vector3) -> bool:
 	q.shape = box
 	q.transform = Transform3D(Basis.IDENTITY, foot + UP * 0.91)
 	q.collision_mask = MASK | VoxelPart.LAYER_BODY
-	return cast.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+	var space := cast.get_world_3d().direct_space_state
+	if not space.intersect_shape(q, 1).is_empty():
+		return false
+	if motion.is_zero_approx():
+		return true
+	q.motion = motion
+	var sweep := space.cast_motion(q)
+	return not sweep.is_empty() and sweep[0] >= 1.0
 
 
 func wake(cast: Node3D, foot: Vector3, way: Vector3, origin: Vector3, health: float) -> void:

@@ -62,6 +62,12 @@ func assemble(stock: Dictionary, at: Vector3, way: Vector3, hovering: bool, heal
 	return e
 
 
+# A CharacterBody3D receives no rigid-body impulse from SolidPieces.
+# Use the incoming momentum for both walker damage and stagger.
+func walker_impact(p: SolidPieces.Piece, hit: Dictionary) -> float:
+	return maxf(float(hit.get("J", 0.0)), p.mass_kg * float(hit.get("speed", 0.0)))
+
+
 func _contact(p: SolidPieces.Piece, hit: Dictionary) -> void:
 	if retired or not hit.get("first", false) or p.ward_hit or p in thrown:
 		return
@@ -71,7 +77,7 @@ func _contact(p: SolidPieces.Piece, hit: Dictionary) -> void:
 			continue
 		if hit.get("collider") != w and (e.mode != "pin" or w.gap(hit.at) > p.radius + 0.13):
 			continue
-		w.hp -= maxf(float(hit.get("J", 0.0)), p.mass_kg * float(hit.get("speed", 0.0)))
+		w.hp -= walker_impact(p, hit)
 		note("rattled")
 		if p.school == "life" or w.hp <= 0.0:
 			w.retire()

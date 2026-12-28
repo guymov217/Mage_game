@@ -1,5 +1,11 @@
 # Ordan · Continue development here
 
+## 28 December 2026 · AP Bone Porter
+
+`game/cloud-porter-fix-2026-12-28` follows AP handoff `d468eeee` on AO `9a084a7b`. Both passenger tests failed on the handoff. Recoil left the walker outside grapple range. It now checks both flanks around the passenger and checks initial travel clearance for a reversed carry. The bone still comes from near the hit. Stagger uses the same momentum as walker damage because the character collider reports zero rigid-body impulse.
+
+Godot 4.7.2 on Linux imported cleanly. The full `test_pairs_bone_porter.gd` suite passed all nine tests with the two reproductions first (`--headless --single-threaded-scene --fixed-fps 120`). Next run the remaining AP suites, including provenance and Behemoth, and the full gate. Progress remains 261/756 through AO. All six AP orders remain uncounted.
+
 Checkpoint BX, 24 December 2026. `main` is the current game. Each new piece of work has its own branch, which is merged back into `main` and deleted when it works (CLAUDE.md, BRANCHES). The milestone BX is commit `84caa039`. 267 older branches are fully contained in `main` and Guy approved deleting them; [their names and commits](merged_branches_2026-12-24.txt) are listed. The cloud session cannot delete branches or push tags (GitHub answers 403), so run this from a computer with full access, in Git Bash: `grep -v "^#" docs/tech/merged_branches_2026-12-24.txt | tr -d "\r" | cut -d" " -f2 | xargs -n 40 git push origin --delete`. Branches finished on 25 December are in [a second list](merged_branches_2026-12-25.txt); the same command with that file name deletes them. Eight older branches hold commits `main` does not have and wait for Guy's answer: `docs/handover`, `docs/handover-gpt`, `docs/handover-2026-12-20-c`, `docs/handover-2026-12-20-d`, `backup/maps-library-wip`, `backup/env-courtyard-wip`, `chore/workflow-scripts`, `sound/sfx-voxel`.
 
 ## 26 December · ice, hands and edges on iron

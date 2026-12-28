@@ -28,6 +28,16 @@ func reach(f: Fighter, p: VoxelPart, at: Vector3, way: Vector3, e: Dictionary) -
 		e.mode = "waiting"
 
 
+func room_for(at: Vector3) -> bool:
+	if not reverse or spec.form == "raise":
+		return true
+	# Check the first stride before spending the bone. The normal
+	# collision checks still stop a moving porter at any obstruction.
+	var toward := (source.torso.global_position - at).slide(UP).normalized()
+	var stride := float(cfg.marshal_mps) * float(cfg.rise_s)
+	return Walker.clear_path(self, at, toward * stride)
+
+
 func _accepted_bone(receipt: Dictionary) -> void:
 	var f: Fighter = receipt.f
 	var at: Vector3 = receipt.at
@@ -37,7 +47,9 @@ func _accepted_bone(receipt: Dictionary) -> void:
 		# Free only the joint actually attached to this wearer.
 		Social.new(court).let_go(f)
 	if e.is_empty() and spec.form not in ["raise","nova","imbue"]:
-		e = build(at)
+		# Keep the bone search at impact, but stand beside the torso so
+		# recoil from a hit on an extended limb cannot break the hold.
+		e = build(at, at if f is Creature else f.torso.global_position)
 	var small := reverse or spec.form in ["nova","imbue"]
 	var k := Tuning.f("size.payload_step_down" if small else "size.payload_step_up")
 	var heft := clampf(k * k,1.0,1.52)
@@ -150,7 +162,7 @@ func actor(e: Dictionary, dt: float) -> void:
 func _contact(p: SolidPieces.Piece, hit: Dictionary) -> void:
 	if not retired and hit.get("first",false) and not p.ward_hit and p not in thrown:
 		for e: Dictionary in frames.duplicate():
-			if is_instance_valid(e.w) and hit.get("collider") == e.w and e.mode == "bear" and float(hit.get("J",0.0)) >= float(cfg.stagger_J):
+			if is_instance_valid(e.w) and hit.get("collider") == e.w and e.mode == "bear" and walker_impact(p, hit) >= float(cfg.stagger_J):
 				note("staggered")
 				e.w.retire()
 	super(p,hit)

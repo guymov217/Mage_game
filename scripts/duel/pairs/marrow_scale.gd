@@ -144,7 +144,7 @@ func _land(p: SolidPieces.Piece, hit: Dictionary) -> void:
 		build(hit.at + hit.normal * 0.18)
 
 
-func build(at: Vector3) -> Dictionary:
+func build(at: Vector3, passenger := Vector3.INF) -> Dictionary:
 	if summoned or retired or not at.is_finite():
 		return {}
 	var spot := ground(at)
@@ -157,8 +157,11 @@ func build(at: Vector3) -> Dictionary:
 		note("bare")
 		return {}
 	var radius := 1.26 if giant else 0.91
-	for i in 9:
-		var here := spot if i == 8 else ground(spot + flat_aim().rotated(UP,PI * (0.5 + 0.25 * i)) * radius)
+	# For a passenger, try both flanks before moving into the line of recoil.
+	var centre := passenger if passenger.is_finite() else spot
+	var order := [0, 4, 1, 3, 5, 7, 2, 6, 8] if passenger.is_finite() else range(9)
+	for i: int in order:
+		var here := spot if i == 8 else ground(centre + flat_aim().rotated(UP,PI * (0.5 + 0.25 * i)) * radius)
 		if not here.is_finite() or not sees(spot + UP,here + UP) or not room_for(here):
 			continue
 		var row_ := assemble(stock,here,flat_aim(),false,health())
