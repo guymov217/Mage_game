@@ -8,6 +8,8 @@ extends Node
 ## -> MAKER (the robing room) -> COURT; later runs TITLE[Continue] -> the last place. Pause > Quit comes back to the
 ## title (a duel asks first and forfeits). The title and the maker are its `overlay`: HubInput hands them the keys.
 
+const StoryCourse := preload("res://scripts/ordan/hub/academy_course.gd")
+const StoryGlyphs := preload("res://scripts/ordan/hub/story_glyphs.gd")
 const Mix := preload("res://scripts/ordan/sound_mix.gd")
 const MouseSensitivity := preload("res://scripts/ordan/mouse_sensitivity.gd")
 
@@ -931,6 +933,7 @@ func enter_course(restart := false, review := -1, path := "") -> void:
 	course.returned.connect(_leave_course)
 	course.rector_requested.connect(_start_exam)
 	if path in Courses.PATHS and boot != "demo":
+		course.story_glyph_requested.connect(_open_story_glyph.bind("result"))
 		course.chapter_duel_requested.connect(_to_duel.bind("chapter"))
 		if not _league_address.is_empty():
 			# An invitation only. The portal still requires a separate Use.
@@ -1017,6 +1020,61 @@ func open_map() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
+
+## Read one margin. Enter still advances the campaign if the player never asks.
+func _open_story_glyph(chapter: int, from_page := "") -> void:
+	if _busy or overlay != null or ui.paused or ui.book != null or boot == "demo":
+		return
+	var school := ""
+	var from_result := from_page == "result"
+	if from_result:
+		if state != "course" or not scene is StoryCourse or scene._changing or get_tree().paused:
+			return
+		var trial: CreatureDirector = scene.trial
+		if not is_instance_valid(trial) or not trial.finished or not trial.victory or trial.get_meta("margin_chapter",-1) != chapter:
+			return
+		school = trial.get_meta("margin_school","")
+		if school.is_empty() or StoryGlyphs.known().has(school):
+			return
+		input.release_controls(trial.yard.caster)
+		get_tree().paused = true
+		_paused_world = true
+	else:
+		if not in_hub or state != "hub" or not scene is AcademyHub or chapter < 0 or chapter >= Path.GIVERS.size():
+			return
+		school = StoryGlyphs.next_school(chapter)
+		if school.is_empty():
+			return
+		input.release_controls()
+	overlay = preload("res://scripts/ordan/hub/story_glyph_panel.gd").new()
+	ui.add_child(overlay)
+	overlay.connect("finished",_return_from_glyph.bind(chapter,from_page),CONNECT_ONE_SHOT)
+	if not headless:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	overlay.call("setup",chapter,school)
+
+
+func _return_from_glyph(_action: String, _target: int, chapter: int, from_page: String) -> void:
+	var learned: bool = overlay.get("passed")
+	overlay.queue_free()
+	overlay = null
+	if not headless:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if from_page == "result":
+		if learned and is_instance_valid(scene) and is_instance_valid(scene.trial):
+			scene.trial.remove_meta("margin_school")
+		_resume_world()
+		return
+	if from_page == "journal":
+		open_class()
+		if is_instance_valid(overlay):
+			overlay.set("page", 1)
+			overlay.set("chapter", chapter)
+			overlay.queue_redraw()
+	elif _step_kind() == "chapter" and int(guide.errand.chapter) == chapter:
+		open_class(int(Path.GIVERS[chapter]))
+
+
 func _on_seal(station: int) -> void:
 	var life := scene.get_node_or_null("evening_classes")
 	if life != null:
@@ -1047,6 +1105,8 @@ func _leave_class(action: String, target: int) -> void:
 		"track":
 			show_guidance(true)
 			class_guide.call("follow",target)
+		"story_glyph": _open_story_glyph(target,"quest")
+		"journal_glyph": _open_story_glyph(target,"journal")
 		"talk": open_class(target, null, true)
 		"map": open_map()
 		"place":

@@ -118,6 +118,7 @@ func key_press(key: Key) -> void:
 		KEY_M: choose(33 if page == Page.CLASSES else 48)   # its own page names the masterclass; elsewhere M is the map
 		KEY_V: choose(34)
 		KEY_N: choose(35)
+		KEY_J: choose(49)
 		KEY_G: choose(44)
 		KEY_L: leave("lesson")
 
@@ -145,6 +146,8 @@ func choose(id: int) -> void:
 		Path.set_enabled(not Path.enabled())
 		Sfx.ui("tick",0.25)
 		queue_redraw()
+	elif id == 49 and page == Page.STORY and not _available_margin().is_empty():
+		leave("journal_glyph",chapter)
 	elif id == 48:
 		leave("map")
 	elif id == 45:
@@ -269,8 +272,17 @@ func _now() -> void:
 	button(44,Rect2(LEFT,FOOT-36,330,42),'G    '+Loc.t("Guidance on" if Path.enabled() else "Guidance off"))
 
 
+func _available_margin() -> String:
+	if chapter == Course.resume_chapter() or Course.bookmark(chapter) > 0:
+		return preload("res://scripts/ordan/hub/story_glyphs.gd").next_school(chapter)
+	return ""
+
+
 func _story() -> void:
-	line(Loc.t("Story"),Vector2(LEFT,164),600,30,PAPER,true)
+	line(Loc.t("Story"),Vector2(LEFT,164),345,30,PAPER,true)
+	var glyph := _available_margin()
+	if not glyph.is_empty():
+		button(49,Rect2(LEFT+368,131,350,45),'J    '+(Loc.t("Learn %s") % Loc.t(glyph.capitalize())))
 	_tally("%d / %d" % [Course.story_completed(),Course.ROOMS.size()],162)
 	var now := Course.resume_chapter()
 	for i in Course.TITLES.size():

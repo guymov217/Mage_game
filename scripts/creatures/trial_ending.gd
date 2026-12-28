@@ -76,7 +76,7 @@ func _ready() -> void:
 	_ui.draw.connect(_paint)
 	add_child(_ui)
 	# The hands are taken off the wand, and what the fight wrote on the screen goes.
-	for key: Key in [KEY_ENTER, KEY_KP_ENTER, KEY_HOME, KEY_SPACE, KEY_T, KEY_P]:
+	for key: Key in [KEY_ENTER, KEY_KP_ENTER, KEY_HOME, KEY_SPACE, KEY_T, KEY_P, KEY_G]:
 		if Input.is_key_pressed(key):
 			_held[key] = true
 	var hand: CasterInput = d.yard.caster
@@ -549,6 +549,9 @@ func _keys() -> void:
 	var small := Color("e9ddc4", a * 0.86)
 	var course: bool = d.has_meta("course_step")
 	var first: String = view.result_action(course, d.get_meta("course_step", 1), d.get_meta("course_total", 1)) if course else "PgDn   ·   " + view.word("Next")
+	if course and d.victory and d.has_meta("margin_school"):
+		var glyph := String(d.get_meta("margin_school"))
+		first += "       G  ·  " + (Loc.t("Learn %s") % Loc.t(glyph.capitalize()))
 	_line(first, Vector2(x, row.call(0.912)), 24 * k, Color("f2d79a", a), width)
 	var y := 0.947
 	if d.victory and d.has_meta("chapter_duel"):

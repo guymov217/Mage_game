@@ -3291,5 +3291,93 @@
  ],
  "Iron pin. Magnets can pull it from a wet hand.": [
   "scripts/ordan/hub/wand_workshop.gd:87"
+ ],
+ "Nera left me by a cold lamp. A dry wick remembers fire.": [
+  "scripts/ordan/hub/story_glyphs.gd:19"
+ ],
+ "See my scorched corner? A splash of water saved the rest of me.": [
+  "scripts/ordan/hub/story_glyphs.gd:20"
+ ],
+ "The flock pecked through my cover. A stone would hit much harder.": [
+  "scripts/ordan/hub/story_glyphs.gd:21"
+ ],
+ "One gust scattered my paper birds. One still flies backwards.": [
+  "scripts/ordan/hub/story_glyphs.gd:22"
+ ],
+ "A root caught Liri’s boot. I pushed it away without touching it.": [
+  "scripts/ordan/hub/story_glyphs.gd:23"
+ ],
+ "A vine stopped our fastest runner. He came back on tiptoe.": [
+  "scripts/ordan/hub/story_glyphs.gd:24"
+ ],
+ "Liri drew a heart. The colour came back to her cheeks.": [
+  "scripts/ordan/hub/story_glyphs.gd:25"
+ ],
+ "See that patch of frost? It used to be a drop of canal water.": [
+  "scripts/ordan/hub/story_glyphs.gd:26"
+ ],
+ "Lio keeps a piece of winter. Even a storm loses charge to ice.": [
+  "scripts/ordan/hub/story_glyphs.gd:27"
+ ],
+ "The rod crackled, but the dial slept. A spark needs a path.": [
+  "scripts/ordan/hub/story_glyphs.gd:28"
+ ],
+ "One tug from below and even my highest star fell to earth.": [
+  "scripts/ordan/hub/story_glyphs.gd:29"
+ ],
+ "Lio fired into one doorway. The other spat out his shot.": [
+  "scripts/ordan/hub/story_glyphs.gd:30"
+ ],
+ "A stone letter fell out of the atlas. I made it float like a feather.": [
+  "scripts/ordan/hub/story_glyphs.gd:31"
+ ],
+ "Those ribbons tie themselves. My blade likes a loose end.": [
+  "scripts/ordan/hub/story_glyphs.gd:32"
+ ],
+ "The same spell barely lifted Teo, but his little finger shot up.": [
+  "scripts/ordan/hub/story_glyphs.gd:33"
+ ],
+ "Every loose nail in the atlas flew towards the same iron clasp.": [
+  "scripts/ordan/hub/story_glyphs.gd:34"
+ ],
+ "The less ink in my veins, the harder I can pull. It costs a drop.": [
+  "scripts/ordan/hub/story_glyphs.gd:35"
+ ],
+ "I heard a bird rattling in the dark. Its bones remembered how to stand.": [
+  "scripts/ordan/hub/story_glyphs.gd:36"
+ ],
+ "A lamp went dark under my crescent. The moth found another.": [
+  "scripts/ordan/hub/story_glyphs.gd:37"
+ ],
+ "Something swallowed the last lantern. One bright cross broke the dark.": [
+  "scripts/ordan/hub/story_glyphs.gd:38"
+ ],
+ "Arden slipped away. His double was still standing by the lamp.": [
+  "scripts/ordan/hub/story_glyphs.gd:39"
+ ],
+ "A spark bounced off the silk. A beast carried its warmth through.": [
+  "scripts/ordan/hub/story_glyphs.gd:40"
+ ],
+ "My reflection raised a wand. I could see where it was aiming.": [
+  "scripts/ordan/hub/story_glyphs.gd:41"
+ ],
+ "The pendulum swung back. The bells sang their song in reverse.": [
+  "scripts/ordan/hub/story_glyphs.gd:42"
+ ],
+ "Even the broken bits of the mirror moved when I called them.": [
+  "scripts/ordan/hub/story_glyphs.gd:43"
+ ],
+ "Wynn swears the organ is asleep. A ripple of sound wakes the bellows.": [
+  "scripts/ordan/hub/story_glyphs.gd:44"
+ ],
+ "The teacher sent the chalk flying with a loop that never ends.": [
+  "scripts/ordan/hub/story_glyphs.gd:45"
+ ],
+ "The same three loops gave me frost, then wind. The teacher blamed me.": [
+  "scripts/ordan/hub/story_glyphs.gd:46"
+ ],
+ "Learn %s": [
+  "scripts/ordan/hub/quest_offer.gd:80",
+  "scripts/ordan/hub/academy_journal.gd:285"
  ]
 }

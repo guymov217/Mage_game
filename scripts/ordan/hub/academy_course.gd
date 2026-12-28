@@ -19,6 +19,7 @@ const Parts := preload("res://scripts/duel/wand_parts.gd")
 signal returned
 signal rector_requested
 signal chapter_duel_requested
+signal story_glyph_requested(chapter: int)
 signal casual_hall_requested
 var index := 0
 var trial: CreatureDirector
@@ -213,6 +214,12 @@ func _record(won: bool) -> void:
 		var next: int = beat+1-STARTS[chapter]
 		if next > bookmark(chapter):
 			Save.set_value(BOOK[chapter],next)
+		if mode in PATHS and is_instance_valid(trial) and not story_glyph_requested.get_connections().is_empty():
+			# Keep the invitation stable while this result page is visible.
+			var glyph: String = preload("res://scripts/ordan/hub/story_glyphs.gd").next_school(chapter)
+			if not glyph.is_empty():
+				trial.set_meta("margin_chapter", chapter)
+				trial.set_meta("margin_school", glyph)
 		# Only the victory screen offers these exits. The existing bookmark
 		# already points beyond the chapter even if the player ignores both.
 		if mode in PATHS and next == pages(chapter) and is_instance_valid(trial):
@@ -253,6 +260,8 @@ func press(key: Key) -> bool:
 		returned.emit.call_deferred()
 	elif key == KEY_H and trial.mystery and trial.mystery.has_method("ask"):
 		trial.mystery.ask()
+	elif key == KEY_G and trial.finished and trial.victory and trial.has_meta("margin_school"):
+		story_glyph_requested.emit(int(trial.get_meta("margin_chapter")))
 	elif key == KEY_T and trial.has_meta("chapter_duel"):
 		_changing=true
 		chapter_duel_requested.emit.call_deferred()

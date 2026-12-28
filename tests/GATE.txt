@@ -767,3 +767,7 @@ test_pairs_resin_crust
 test_pairs_wave3am
 test_pairs_am_provenance
 test_pairs_am_wizard_coat
+test_story_glyphs
+test_story_glyph_panel
+test_story_offer
+test_story_margin
