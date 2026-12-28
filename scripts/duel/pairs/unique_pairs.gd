@@ -239,6 +239,8 @@ func _alive() -> Array:
 func _contact(p: SolidPieces.Piece, hit: Dictionary) -> void:
 	if p.ward_hit or not hit.get("first", false):
 		return
+	if p.get_meta(&"peel_bead", false) and p.school == "alchemy" and not hit.get("curtain", false) and live() and can_hit(p.caster):
+		alchemy_contact(hit.at)
 	var own: Node = null
 	if p.has_meta(&"unique_pair"):
 		if not is_instance_valid(p.get_meta(&"unique_pair")) or not p.get_meta(&"unique_pair").meets():
@@ -277,7 +279,20 @@ func touch(school: String, kind: String, at: Vector3, energy := 0.0, from := Vec
 
 
 ## Area water, fire and blades do not leave a piece behind. Read them from the release.
+func alchemy_contact(at: Vector3) -> void:
+	if not live() or not at.is_finite():
+		return
+	var touch_m := float(Tuning.value("lab.pairs").touch_m)
+	for actor: Node in _alive():
+		if not actor.retired and actor.has_method("unmake"):
+			actor.unmake(at, touch_m)
+
+
 func _other_spell(ev: CastEvent, _effects: Array) -> void:
+	if ev.spec.subject == "alchemy" and ev.spec.form == "bolt" and live() and room.spent(ev) and preload("res://scripts/duel/pairs/alchemy_bead.gd").reverse(ev):
+		for fx in _effects:
+			if fx is SpellFx and fx.piece is SolidPieces.Piece and fx.piece.caster == ev.caster.f and fx.piece.school == "alchemy":
+				fx.piece.set_meta(&"peel_bead", true)
 	if ev.has_meta(&"unique_pair") or ev.spec.backfire or ev.spec.form not in ["burst", "nova", "wall"] or not live():
 		return
 	var s := ev.spec

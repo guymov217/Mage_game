@@ -60,8 +60,11 @@ func beast_bolt_and_coat(id: String) -> void:
 		if t.check(_story_receipt(c, id, form), id + " paid " + form + " in a real creature room"):
 			if form == "bolt":
 				var marks: Dictionary = c.told
-				t.check(await until(2 * HZ, func(): return not is_instance_valid(a) or not a.alive or a.visual.cell_count() < cells), id + " takes matter from the moving toad")
-				t.check(marks.has("paid_off"), id + " reached the director")
+				# The creature director lands the hit before a queued material can
+				# read its receipt. Require both observations within the same deadline.
+				var accepted := await until(2 * HZ, func():
+					return marks.has("paid_off") and (not is_instance_valid(a) or not a.alive or a.visual.cell_count() < cells))
+				t.check(accepted, id + " must wound the moving toad and receive the director's reply, saw " + str(marks.keys()))
 			else:
 				t.check(c.coat > 0.0 and c.struck.is_empty(), id + " stays on the wizard until a blow")
 		await shut(d)

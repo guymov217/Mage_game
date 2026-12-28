@@ -1071,6 +1071,38 @@ func _square_joins_flick(hyps: Array, pts: PackedVector2Array, cum: PackedFloat3
 	return false
 
 
+## A broad turn window can land on the ring, missing the tip where the
+## pen reversed out of an open sign. Require two strong opposing bends
+## inside it, a local reversal, and a separate enclosing round ending.
+## This only adds a sample to the loop search. It still has to outscore
+## the other readings with the usual gain and allowed templates.
+func _ring_reversal(pts: PackedVector2Array, corners: Array) -> int:
+	for i in range(2, corners.size()):
+		var bend := float(corners[i].turn)
+		var a := float(corners[i-2].turn)
+		var b := float(corners[i-1].turn)
+		if absf(bend)<180.0-_corner or a*b>=0.0 or b*bend>=0.0 or minf(absf(a),absf(b))<90.0:
+			continue
+		var pivot := int(corners[i].i)
+		if pivot<8 or pivot>pts.size()-12:
+			continue
+		var k := -1
+		var strongest := 0.0
+		# The wire samples are interpolated over a velocity window.
+		# The broad corner can be a full window later than its tip.
+		for j in range(pivot - 3, pivot + 4):
+			var turn := rad_to_deg((pts[j]-pts[j-2]).angle_to(pts[j+2]-pts[j]))
+			if turn*bend>0.0 and absf(turn)>strongest:
+				strongest = absf(turn)
+				k = j
+		if strongest<180.0-_corner or _curls_on(pts,k) or not _rings(pts,k):
+			continue
+		var tail := pts.slice(k)
+		if _clears(tail,_bbox(pts.slice(0,k+1))) and _final_loop(tail,NOVA_FINAL_LOOP_DEG)>=0:
+			return k
+	return -1
+
+
 ## The forms that end in a loop (Nova, Tether, Orbit), where no cut found the loop's start or one found it in the wrong
 ## place (docs/tech/glyph_reading.md A9). The way out from the glyph to the loop is part of neither, so the loop cannot say
 ## where it begins: the glyph decides. Each cut along the stroke whose tail has the form's shape is read, and the best glyph
@@ -1082,9 +1114,14 @@ func _ring_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, t
 	var read := ""
 	var last := -1
 	var u := float(_nova_deep[0])
-	while u <= float(_nova_deep[1]) + 1e-6:
-		var k := _index_at(cum, u * total)
-		u += float(_nova_deep[2])
+	var turn_cut := _ring_reversal(pts, corners) if _has_power("nova") else -1
+	while turn_cut >= 0 or u <= float(_nova_deep[1]) + 1e-6:
+		var k := turn_cut
+		if k >= 0:
+			turn_cut = -1
+		else:
+			k = _index_at(cum, u * total)
+			u += float(_nova_deep[2])
 		if k < 6 or k > n - 10 or k == last:
 			continue
 		last = k

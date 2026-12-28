@@ -1368,6 +1368,63 @@ func test_portal_direction_follows_the_open_lane_for_wind_ice_and_blades() -> vo
 	await Kit.close(self, m)
 
 
+func test_hot_bronze_clay_and_stone_pick_the_offered_angle_and_footing() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "runner observed by the bot"):
+		await Kit.close(self, m)
+		return
+	m.bot._seen["incoming"] = []
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).slide(UP).normalized()
+	var rush := runner.merged({"pos": me.pos + axis * 2.7}, true)
+	var quiet := runner.merged({"vel": Vector3.ZERO}, true)
+	var idle := quiet.merged({"pos": me.pos + axis * 8.4}, true)
+	var escape := runner.merged({"pos": me.pos + axis * 8.4}, true)
+	var shield := idle.merged({"ward": true}, true)
+	var none := {"fire+alchemy": "", "alchemy+fire": "", "water+alchemy": "",
+		"alchemy+water": "", "earth+alchemy": "", "alchemy+earth": ""}
+	_shadow_plays(sense, me, rush, "break the rush or anchor a stance at close range", {
+		"fire+alchemy": "nova", "alchemy+fire": "burst", "water+alchemy": "nova",
+		"alchemy+water": "burst", "earth+alchemy": "burst", "alchemy+earth": "nova"})
+	_shadow_plays(sense, me, runner, "lead an incoming runner with a wall", {
+		"fire+alchemy": "wall", "alchemy+fire": "", "water+alchemy": "wall",
+		"alchemy+water": "wall", "earth+alchemy": "wall", "alchemy+earth": "wall"})
+	_shadow_plays(sense, me, quiet, "work a stationary seam up close", {
+		"fire+alchemy": "", "alchemy+fire": "beam", "water+alchemy": "beam",
+		"alchemy+water": "beam", "earth+alchemy": "beam", "alchemy+earth": "beam"})
+	_shadow_plays(sense, me, idle, "a clear distant opening", {
+		"fire+alchemy": "bolt", "alchemy+fire": "bolt", "water+alchemy": "bolt",
+		"alchemy+water": "bolt", "earth+alchemy": "bolt", "alchemy+earth": "bolt"})
+	_shadow_plays(sense, me, escape, "only the fast bronze shots reach a distant runner", {
+		"fire+alchemy": "bolt", "alchemy+fire": "bolt", "water+alchemy": "",
+		"alchemy+water": "", "earth+alchemy": "", "alchemy+earth": ""})
+	_shadow_plays(sense, me, shield, "the Ward rules out every direct alchemical approach", none)
+	_shadow_plays(sense, me, runner.merged({"airborne": true}, true), "no floor patch on a jumper", none)
+	for scene: Dictionary in [rush, runner, quiet, idle, escape, shield]:
+		_shadow_plays(sense, me, scene, "no unsupported alchemical ending", none, ["rune"])
+	var plain := {"symbols": ["square"], "ending": "rune"}
+	var decide := func(hand: Array, foe: Dictionary, ending: String) -> Dictionary:
+		m.casters[1].forms_allowed = [ending]
+		for _attempt in 48:
+			var plan := sense.attack(me, foe, hand, plain)
+			if plan != plain:
+				t.eq(plan.ending, ending, "commit to a permitted ending")
+				return plan
+		return plain
+	t.eq(decide.call(BOOK.bronze_rill, runner, "wall").symbols, BOOK.bronze_face, "cut across a runner with a hot face")
+	t.eq(decide.call(BOOK.bronze_face, quiet, "beam").symbols, BOOK.bronze_rill, "melt a buckle along the exposed seam")
+	t.eq(decide.call(BOOK.daub, rush, "nova").symbols, BOOK.clay, "soften what surrounds a rush")
+	t.eq(decide.call(BOOK.clay, rush, "burst").symbols, BOOK.daub, "throw a fan of clay across his path")
+	t.eq(decide.call(BOOK.petrify, rush, "burst").symbols, BOOK.fossil, "plant the boots before he collides")
+	t.eq(decide.call(BOOK.fossil, rush, "nova").symbols, BOOK.petrify, "cut a circle of rough footing")
+	t.eq(decide.call(BOOK.bronze_face, shield, "bolt"), plain, "no bronze shot through a Ward")
+	t.eq(decide.call(BOOK.clay, escape, "bolt"), plain, "hold the bead against a distant runner")
+	t.eq(decide.call(["S"], runner, "wall"), plain, "one glyph cannot make a pair")
+	m.casters[1].forms_allowed = []
+	await Kit.close(self, m)
+
 func _gem_at(c: Node) -> Vector3:
 	for g: Dictionary in c.gems:
 		return (g.at as Vector3) + UP * 0.8

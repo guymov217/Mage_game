@@ -157,6 +157,13 @@ class Story extends Room:
 		one.charge_e = hit.charge_e
 		one.set_meta(&"pair_contact", hit)
 		var other: String = s.payload if e.school == s.subject else s.subject
+		var arrival: Dictionary = hit.get_meta(&"forge_arrival", {})
+		if not arrival.is_empty():
+			if arrival.status != 0 or arrival.target != e.a.get_instance_id() or arrival.trial != e.id \
+					or not is_instance_valid(e.cast) or e.cast.retired or not is_instance_valid(e.cast.source) \
+					or hit.caster_id != e.cast.source.slot or not e.cast.source.alive or not e.a.alive or not e.cast.eligible(e.a):
+				arrival.status = -1
+				return
 		d.projectiles.landed(e.id)
 		# Only this accepted contact can confirm a queued discovery.
 		if is_instance_valid(e.cast) and not e.cast.retired:
@@ -164,4 +171,12 @@ class Story extends Room:
 				e.cast.set_meta(&"field_landed", true)
 			if hit.has_meta(&"charged_step") and not e.cast.told.has("charged_step"):
 				e.cast.note("charged_step", e.a)
+		var cells := -1
+		if not arrival.is_empty():
+			# The Story path bypasses CreatureSpells._contact. Do not borrow
+			# a previous boulder's rebound for an Alchemy-first bead.
+			e.a.memory.chunk_hit = s.subject == "earth" and s.form == "bolt" and s.size_class == RecognitionResult.Size.LARGE
+			cells = int(e.a.visual.cell_count())
 		d.impact(e.a, e.school, s.form, s.power, e.at, e.way, other, "", e.id, one, e.mps)
+		if cells >= 0:
+			arrival.status = 1 if is_instance_valid(e.a) and e.a.last_spell_id == e.id and e.a.visual.cell_count() < cells else -1

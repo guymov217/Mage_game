@@ -22,6 +22,12 @@ func _reach(k: Vector2i) -> void:
 		cells.erase(k)
 
 
+func under(f: Fighter) -> Array:
+	if is_instance_valid(f) and f.has_meta(&"stone_soles"):
+		return []
+	return super(f)
+
+
 func ride(dt: float) -> void:
 	grow(dt)
 	for k: Vector2i in cells.keys():

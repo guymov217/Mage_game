@@ -604,6 +604,8 @@ func _unheld() -> Array:
 ## (Ordan) A piece burnt through falls off where it is, barely pushed (PropFire: chunks charred past the end). What it held
 ## up comes after it as usual.
 func burn_away(i: int) -> void:
+	if has_meta(&"stone_span") and kind == "stone":
+		return
 	if i < 0 or i >= _chunks.size() or not _chunks[i].alive:
 		return
 	var at: Vector3 = to_global(_chunks[i].c)

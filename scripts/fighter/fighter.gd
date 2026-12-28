@@ -9889,12 +9889,26 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		_blast_plates(part, inv * (hit.blast as Vector3), float(hit.get("blast_power", J)), float(hit.get("blast_radius", 3.0)), float(hit.get("blast_r", 0.2)), res)
 	# Armour takes it first, where there is armour (character.js armorNear): the blow knocks
 	# off the plates nearest it, the harder the more, and a bare spot is not covered any more.
+	# A leased patch affects only this part and material at the point of contact.
+	var fired_material := ""
+	if not detached and part.has_meta(&"kiln_skin"):
+		var clay_owner: Variant = part.get_meta(&"kiln_skin")
+		if is_instance_valid(clay_owner):
+			fired_material = clay_owner.take_blow(part, hit)
+			if fired_material == "stone" and type in ["edge", "point"]:
+				res.blocked = true
+				res.armor = true
+				res.armor_mat = "stone"
+				return res
 	var near := [] if detached else _armor_near(part, lp, V * S * 1.7)
 	var armor_f := 1.0   # what the armour left of the blow (the cap on a blow shrinks with it)
 	var stopped := false   # an edge or a point the plate took: only its weight goes on, as a blunt blow
 	if not near.is_empty():
 		var a0: Dictionary = near[0][0]
-		var h: float = Data.material(a0.mat).get("hardness", 0.6)
+		var facing := String(a0.mat)
+		if a0.has("kiln_cells") and a0.kiln_cells.has(near[0][1]) and fired_material == "clay":
+			facing = "clay"
+		var h: float = Data.material(facing).get("hardness", 0.6)
 		# A fold left by iron-faced stone opens only the exact cell it bent. The
 		# robe already took its share in SpellHits. A blunt blow still meets steel.
 		var folded := type == "edge" and a0.has("anvil") and (a0.anvil as Dictionary).has(near[0][1])
@@ -9955,12 +9969,12 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		armor_f = 1.0 if folded or pure else armour_pass(type, h, float(hit.get("mass", 0.0)), layers, piercing)
 		J *= armor_f
 		res.armor = true
-		res.armor_mat = String(a0.mat)   # (what it is made of: only metal rings, Match.hit_sounds)
+		res.armor_mat = facing   # (what it is made of: only metal rings, Match.hit_sounds)
 		# A plate over the spot takes the edge or the point (it is worn by it, above, and flies off
 		# when worn through): what goes on into the man is a blunt blow, the plate driven into him,
 		# and it opens nothing. Where it has gone, the gap it left lets the next blade in (the
 		# plates round the gap still take some of its weight, as before).
-		if type != "blunt" and not folded and not pure and float(near[0][2]) < V * S * PLATE_OVER:
+		if type != "blunt" and not folded and not pure and facing != "clay" and float(near[0][2]) < V * S * PLATE_OVER:
 			if piercing:
 				# An armour-piercing point is not taken: it goes through the plates over its spot, leaving each a hole
 				# (a plate gone, as a blow's, flying off), and into the man as the point it is.

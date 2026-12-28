@@ -207,6 +207,8 @@ func launch(ev: CastEvent) -> bool:
 			p.wet = 0.0
 			p.charge = 0.0
 			p.set_meta(&"school_trial", true)
+			if s.subject == "alchemy" and preload("res://scripts/duel/pairs/alchemy_bead.gd").reverse(ev) and Wire.paid(duel, ev):
+				p.set_meta(&"peel_bead", true)
 			if shared.has("storm"):
 				shared.storm["id"] = p.get_instance_id()
 			if s.subject == "lightning" and s.copies == 1 and Marks._plain(s) and ev.result != null \

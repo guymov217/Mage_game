@@ -114,6 +114,8 @@ func _touches(p: Dictionary, feet: Array) -> bool:
 
 
 func _standing(w: Wizard) -> bool:
+	if is_instance_valid(w.f) and w.f.has_meta(&"stone_soles"):
+		return false
 	var f := w.f
 	return _live(f) and f.state == "stand" and not f.torso.freeze and f.on_ground and not w.airborne() \
 		and f.reel_t <= 0.0 and f.slow_timer <= 0.0 and not is_instance_valid(f.grabbed_by) \

@@ -465,6 +465,12 @@ func _travel(s: Dictionary, dt: float) -> bool:
 	var arc := {}
 	if not enemy and s.has("hop") and s.hop.erase("armed"):
 		arc = Chain.choose(self, hit, spec, v.length())
+	# Story's ordinary missiles use this sweep, never DuelSpells.released.
+	# Only the paid, unreplayed inverted S reaching its own first surface peels a transmutation.
+	if not enemy and s.school == "alchemy" and is_instance_valid(pairs) and pairs.live() and not hit.has("visitor"):
+		var bead_event: CastEvent = event_for(s.id)
+		if bead_event != null and bead_event.spec == spec and pairs.room.paid(bead_event) and preload("res://scripts/duel/pairs/alchemy_bead.gd").reverse(bead_event):
+			pairs.alchemy_contact(p)
 	if hit.has("visitor"):
 		if not enemy:
 			_resolve_note(s.id,"body")

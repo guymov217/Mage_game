@@ -9570,5 +9570,307 @@
         "why": "Sweep a rear opening along the lane."
       }
     ]
+  },
+  "fire+alchemy": {
+    "script": "res://scripts/duel/pairs/bronze_face.gd",
+    "tuning": "lab.bronze_face",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Heat a single exposed plate at close range."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Cut a bronze curtain across the run."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Pour cover from the struck face."
+      }
+    ]
+  },
+  "alchemy+fire": {
+    "script": "res://scripts/duel/pairs/bronze_rill.gd",
+    "tuning": "lab.bronze_rill",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Spread three gold beads across a charge."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Trace a buckle as the rival plants a foot."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Lob a bead onto a distant plate."
+      }
+    ]
+  },
+  "water+alchemy": {
+    "script": "res://scripts/duel/pairs/clay.gd",
+    "tuning": "lab.clay",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Soften nearby cover."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Leave a clay strip across the run."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Soften a distant plate."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Let a lane of cover slump."
+      }
+    ]
+  },
+  "alchemy+water": {
+    "script": "res://scripts/duel/pairs/daub.gd",
+    "tuning": "lab.daub",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Throw a fan of low beads at a rush."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Build low cover across his path."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Weigh down a distant sleeve."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Pack a ridge along the lane."
+      }
+    ]
+  },
+  "earth+alchemy": {
+    "script": "res://scripts/duel/pairs/fossil.gd",
+    "tuning": "lab.fossil",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Anchor both boots against a rush."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Fuse a crossing to the stone wall."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Petrify a distant piece."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Join a moving piece to stone."
+      }
+    ]
+  },
+  "alchemy+earth": {
+    "script": "res://scripts/duel/pairs/petrify.gd",
+    "tuning": "lab.petrify",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Find dry footing in a rush."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Reinforce the barricade on his path."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Weight a whole distant piece."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Cut a path through ice."
+      }
+    ]
   }
 }

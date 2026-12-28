@@ -288,6 +288,8 @@ func _release(id: int) -> void:
 
 
 func _footing(w: Wizard) -> Dictionary:
+	if is_instance_valid(w.f) and w.f.has_meta(&"stone_soles"):
+		return {}
 	for foot: Vector3 in RuneTrap.feet_of(w.f):
 		var layer := surface(foot)
 		if not layer.is_empty() and layer.kind == "glass" and duel.clock >= float(layer.warm):

@@ -135,5 +135,15 @@ func windy_beast(id: String, stray: bool) -> void:
 			t.check(applied.is_empty() and not marks.has("returned"), "never choose a nearby bystander")
 		else:
 			t.check(await until(HZ, func(): return not is_instance_valid(beast) or not beast.alive or beast.visual.cell_count() < before), "the attacking beast loses cells")
-			t.check(applied == [target] and marks.get("returned") == target and marks.get("pressure") == target, "one reply to the real attacker")
+			# A room lands the wound first. A queued coat reads the receipt
+			# in its next physics step. Check the full list after that step,
+			# including any duplicate callbacks, independent of frame pacing.
+			await Kit.steps(self, 4)
+			var detail := "%s target=%d bodies=%s marks=%s" % [id, target, applied, marks.keys()]
+			if is_instance_valid(beast):
+				detail += " trial=%d cells=%d alive=%s part=%s cause=%s" % [beast.last_spell_id,
+					before - beast.visual.cell_count(), beast.alive, beast.last_part, beast.memory.get("died", "")]
+			print("COAT_REPLY ", detail)
+			t.check(applied == [target] and marks.get("returned") == target and marks.get("pressure") == target,
+				"one reply to the real attacker, " + detail)
 	await shut(d)

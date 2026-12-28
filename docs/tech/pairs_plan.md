@@ -67,6 +67,7 @@ Counted from the data on 25 December. The older 24 also need their other forms: 
 | AI | 6 | Six orders, eight forms and 144 paid first releases. 80 primary, 61 additional, 520 logic checks. 36 duels ended. 18 filmed takes with six attributed hits. Full-book use was sparse. |
 | AJ | 6 | Six orders, eight forms, 144 paid first releases. 83 primary, 47 additional, 520 logic checks. 36 duels ended. 18 filmed takes with six attributed contacts. Three orders still lack hits in natural bot matches. |
 | AK | 6 | 144 paid first releases across eight forms. 88 focused, 71 related and 520 logic checks. 36 seeded duels and 18 filmed takes including six paid contacts. |
+| AL | 6 | 144 first releases across eight forms. 149 distinct combat and related checks, 522 logic checks, 36 seeded duels and 18 filmed takes. |
 
 ### What to check in every batch (each of these was found late once)
 
@@ -805,6 +806,25 @@ The close camera recorded all six paid contacts. The overhead stone is small aga
 The rear shard starts just above a flagstone seam. A blocked low lane still fails. A real trapped kneel can receive a Winter Shell to prevent a follow-up break. A fallen body and ordinary recovery cannot. In the gate shot a loose hat intercepted the first stone, then the second shot reached the exposed shin. Both directions of Blades and Space were also tried against the same cover.
 
 The 36 seeded bot matches all ended. In the twelve with only these new pairs enabled alongside the base schools, they made 21 pair releases. Air then Space and Ice then Space earned hit credit. Blades then Space went unused. The full book produced one Space then Ice attempt with no credited hit. The direct controls and close takes demonstrate what can happen on contact. Open play usefulness and human balance still need separate checks.
+
+### AL. Turn one spot or an entire plate into another material (`game/pairs-wave3al-2026-12-28`)
+
+| First, then second | When to choose it | Trade and escape |
+| --- | --- | --- |
+| Fire + Alchemy | Heat a patch of armour to keep burning the struck limb. Quench a stream to make hard cover. | Water cools the hot patch. A block needs free space. |
+| Alchemy + Fire | Melt the whole plate and expose the limb to a second attack. Pour from a gutter across an approach. | Without a plate there is only loose bronze. Move out of the pour. |
+| Water + Alchemy | Soften a spot to make it yield to the next blow or soften timber in the same lane. | The rest of the plate still works. Turn the weak spot away. |
+| Alchemy + Water | Make a whole plate sag off under its own weight. In a wall, borrow loose stone to pack a low berm. | Move while the clay sets. The berm needs real rubble. |
+| Earth + Alchemy | Make contact with stone bind a weighted boot to the floor. Brace your own feet before a burst. | A blunt blow can break the seam. A timber floor gives it nothing to grip. |
+| Alchemy + Earth | Weigh down an entire piece of gear, roughen a slippery approach or harden timber into stone. | The plate is heavier but resists cuts. Move around the rough strip. |
+
+The gauntlet uses less impact than a thrown rock, leaving room for the contact to bind. Queued replies stay with the original attacker. A later wound in the room cannot spend another impact's credit. For Nova, a tight reversal leaving two opposing bends now gets a second look before cutting the enclosing ring. The regular book and scoring rules still apply.
+
+All 144 noisy first attempts launched the requested paid actor at three drawing speeds per ending. A separate 15,308-input comparison corrected 28 readings without losing an earlier correct one. It still had 349 mismatches outside the paid first-attempt check. The 149 distinct combat and related checks include a new case for a retired Petrify cast on ice. The two faulty lifetime checks surfaced during the restricted bot batch. The corrected Petrify and wave suites passed all 12 checks, then all 12 restricted duels were rerun cleanly. The saved full-book and previous-book runs preceded this last correction. Neither used any of these six reactions.
+
+All three groups of 12 matches ended. In table order the restricted group produced 6, 6, 2, 3, 4 and 6 releases with 3, 3, 0, 2, 2 and 0 credited hits. There were 2, 3, 0, 0, 1 and 0 corresponding direct contacts. The full-book bots chose none of these orders. The duels provide no general balance verdict or evidence that the bots can exploit every reaction. Keep Clay and Petrify in particular on the tactical review list. Separate targeted encounters and 18 recorded takes check the paid actor, the actual struck part and a visible material change. These are local checks. Multiplayer testing remains separate.
+
+In close views a clay spot stays on the armour while a clay plate falls away. The two bronze walls share a gutter silhouette, and the two stone floors read similarly at a distance. Their material response is easier to tell apart on the target than from the floor alone. Keep distant identification in visual playtesting.
 
 ### Planned roster
 

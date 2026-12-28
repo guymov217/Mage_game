@@ -749,3 +749,12 @@ test_pairs_wave3ak
 test_pairs_ak_provenance
 test_pairs_ak_control
 test_pairs_ak_wizard_coat
+test_pairs_bronze_face
+test_pairs_bronze_rill
+test_pairs_clay
+test_pairs_daub
+test_pairs_fossil
+test_pairs_petrify
+test_pairs_wave3al
+test_pairs_al_provenance
+test_pairs_al_wizard_coat

@@ -123,6 +123,7 @@ const PRESSURE := {
 # cover_gap is an optional standalone control. Never append it to the reel.
 const COVER := ["earth+arcane","arcane+earth","air+arcane","arcane+air","telekinesis+arcane","arcane+telekinesis"]
 var _cover_profile := false
+const KILN := ["fire+alchemy","alchemy+fire","water+alchemy","alchemy+water","earth+alchemy","alchemy+earth"]
 const ECHO := ["blades+arcane","arcane+blades","fire+time","time+fire","water+time","time+water"]
 const HOUR := ["earth+time","time+earth","air+time","time+air","ice+time","time+ice","telekinesis+time","time+telekinesis"]
 const PORTALS := ["air+space","space+air","ice+space","space+ice","blades+space","space+blades"]
@@ -260,6 +261,9 @@ func _run() -> void:
 			reel = PackedStringArray(COVER)
 	var hour_set := PORTALS if OS.get_environment("PAIR_SCENE")=="portals" else GATES if OS.get_environment("PAIR_SCENE")=="gates" else FALL if OS.get_environment("PAIR_SCENE")=="fall" else WEATHER if OS.get_environment("PAIR_SCENE")=="weather" else FORGE if OS.get_environment("PAIR_SCENE")=="forge" else HOUR
 	var hour_demo := OS.get_environment("PAIR_SCENE") in ["hour","forge","weather","fall","gates","portals"]
+	if OS.get_environment("PAIR_SCENE")=="kiln":
+		hour_set = KILN
+		hour_demo = true
 	if hour_demo:
 		if not check(not film_endings and OS.get_environment("SECOND") in ["","wall"] and OS.get_environment("CAST") in ["","0","1","2"],"hour standard takes"):
 			get_tree().quit(2)
@@ -315,6 +319,7 @@ func _session(id: String, single := -1) -> void:
 		first_hand = int(OS.get_environment("HAND"))
 	var std := "+" in id
 	var remains := OS.get_environment("PAIR_SCENE") == "remains"
+	var kiln_demo := OS.get_environment("PAIR_SCENE")=="kiln" and id in KILN
 	var plan: Dictionary = REMAINS.get(id, REMAINS_V.get(id, {}))
 	var setup := OS.get_environment("PAIR_SCENE") == "examples" and id in ["size+ice", "life+blood", "lightning+water"]
 	if std:
@@ -325,6 +330,8 @@ func _session(id: String, single := -1) -> void:
 		casts_std = [[syms, "bolt", "lead", WIDE_S], [syms, "bolt", "lead", TAKE_S, "close"], [syms, form, spot, TAKE_S, "shot"]]
 		if film_endings:
 			casts_std = [[syms, "bolt", "lead", WIDE_S], [syms, "beam", "lead", TAKE_S]]
+		if kiln_demo:
+			casts_std = [[syms,"bolt","now",2.65], [syms,"bolt","now",2.85,"close","still"], [syms,"wall","ahead",3.26,"still"]]
 		if setup:
 			# Separate examples. Never substitute these for the identical
 			# unlabelled takes used in a recognition comparison.
@@ -343,7 +350,8 @@ func _session(id: String, single := -1) -> void:
 	var portal_close: bool = portal_demo and "close" in casts[0]
 	var hour_demo := portal_demo or (OS.get_environment("PAIR_SCENE")=="hour" and id in HOUR) or (OS.get_environment("PAIR_SCENE")=="forge" and id in FORGE) or (OS.get_environment("PAIR_SCENE")=="weather" and id in WEATHER) or (OS.get_environment("PAIR_SCENE")=="fall" and id in FALL) or (OS.get_environment("PAIR_SCENE")=="gates" and id in GATES)
 	var hour_close: bool = hour_demo and "close" in casts[0]
-	if echo_close or hour_close:
+	hour_demo = hour_demo or kiln_demo
+	if echo_close or hour_close or kiln_demo:
 		shot.arena = "courtyard"
 		_stands = true
 	_cover_profile = cover_demo and id=="earth+arcane" and "close" in casts[0]
@@ -369,8 +377,10 @@ func _session(id: String, single := -1) -> void:
 	var live := {}
 	if cover_demo:
 		_cover_watch(id,live)
-	if echo_close or hour_close:
+	if echo_close or hour_close or kiln_demo:
 		_echo_watch(id,live)
+	if kiln_demo and "close" in casts[0]:
+		m.wizard(1).f.set_armor_pieces(["lorica","manica","greaves"])
 	if remains and id == "telekinesis+necromancy":
 		live.airborne = true
 	if remains and id == "necromancy+telekinesis":
@@ -423,7 +433,9 @@ func _session(id: String, single := -1) -> void:
 		m.wizard(1).f.set_meta(&"duel_side", 0)
 		m.wizard(1).f.set_meta(&"duel_players", 4)
 	for i in 2:
-		if _cover_profile:
+		if kiln_demo:
+			m.wizard(i).f.teleport(Vector3((i-0.5)*6.2,0.0,5.0),true)
+		elif _cover_profile:
 			m.wizard(i).f.teleport(Vector3((i-0.5)*7.5,0.0,5.0),true)
 		elif portal_close:
 			# Match the tested clear lane, offset the side jet away from the column.
@@ -539,7 +551,7 @@ func _session(id: String, single := -1) -> void:
 			await Kit.steps(self,HZ/2)
 			if not check(pairs_of(m).soaked(water),"Water reaches the lane"):
 				continue
-		_stands = std and "close" in row
+		_stands = std and ("close" in row or kiln_demo)
 		if row[1] == "rival":
 			# He stands still to draw, and the player only looks at him: the picture is the player's own.
 			aim_at(m, foe.torso.global_position)
@@ -605,6 +617,10 @@ func _session(id: String, single := -1) -> void:
 				continue
 			await Kit.steps(self,3)
 			aim_at(m,target_at)
+		elif kiln_demo:
+			_kiln_stage(id,row,foe,live)
+			await Kit.steps(self,5)
+			aim_at(m,live.mid if live.take=="wall" else foe.torso.global_position+UP*0.13)
 		elif echo_close and id == "blades+arcane":
 			# Sight the upper breastplate over the wand wrist before release.
 			aim_at(m,foe.torso.global_position + UP * 0.16)
@@ -666,6 +682,8 @@ func _session(id: String, single := -1) -> void:
 		_wide = "wide" in row
 		if _cover_profile:
 			_cover_view(foe,live,true)
+		elif kiln_demo and live.take!="wide":
+			_kiln_view(foe,live,true)
 		elif remains:
 			_remains_view(star, live, true)
 		elif portal_close:
@@ -686,6 +704,8 @@ func _session(id: String, single := -1) -> void:
 				var receipt: CastEvent = live.receipt
 				var valid: bool = is_instance_valid(release) and release != before and release.is_inside_tree() and release.ev == receipt and release.spec == receipt.spec and release.source == m.wizard(0).f and receipt.stroke != null and receipt.slot == 0 and release.home.room.paid(receipt) and release.cast_id == live.wanted and receipt.get_meta(&"unique_pair",-1) == live.wanted
 				check(valid, ("hour release " if hour_demo else ("echo release " if echo_demo else "cover release "))+id+" "+row[1])
+				if valid and kiln_demo:
+					_kiln_release(id,release,live)
 				if valid and hour_close and id=="earth+necromancy":
 					if check(release.thrown.size()==1 and release.heart==release.thrown[0],"forge one stone in flight"):
 						live.rock = release.thrown[0]
@@ -702,6 +722,8 @@ func _session(id: String, single := -1) -> void:
 				_weather_frame(id,live,foe)
 			if hour_close and id in FORGE and i>=6:
 				_forge_frame(id,live,foe)
+			if kiln_demo and live.take=="wall" and i==roundi(0.67*HZ) and not live.notes.has("pressure"):
+				_step_in_until = clock+roundi(0.88*HZ)
 			if pressure_demo and i == 6:
 				# A new field for each angle means no earlier cast can satisfy this.
 				var active: Variant = pairs_of(m).last
@@ -726,6 +748,8 @@ func _session(id: String, single := -1) -> void:
 				m.court.caster.cam.yaw += deg_to_rad(10.0 if std else 7.0) / 36.0
 			if _cover_profile:
 				_cover_view(foe,live,false)
+			elif kiln_demo and live.take!="wide":
+				_kiln_view(foe,live,false)
 			elif remains:
 				_remains_view(star, live, false)
 			elif portal_close:
@@ -737,6 +761,8 @@ func _session(id: String, single := -1) -> void:
 			await get_tree().physics_frame
 		if cover_demo and "close" in row:
 			_cover_validate(id,live,foe)
+		if kiln_demo:
+			_kiln_validate(id,live,foe)
 		if echo_close:
 			_echo_validate(id,live,foe)
 		if portal_close:
@@ -1194,6 +1220,8 @@ func _echo_watch(id: String,live: Dictionary) -> void:
 			_portal_note(id,c,what,value,rival,live)
 		elif id in HOUR or id in FORGE or id in WEATHER or id in FALL or id in GATES:
 			_hour_note(id,c,what,value,rival,live)
+		if id in KILN:
+			_kiln_note(id,c,what,value,rival,live)
 		if what=="dropped" and id=="arcane+blades":
 			for node: Node in get_tree().get_nodes_in_group(&"unlaced_plates"):
 				if node is RigidBody3D and node.wearer==rival and node.socket==rival.by_name.get(value):
@@ -1210,7 +1238,192 @@ func _echo_watch(id: String,live: Dictionary) -> void:
 			live.dry = not c.flats.cells.is_empty() and is_instance_valid(Matter.current) and float(Matter.current.read(rival.torso).wet)<=0.01)
 	m.court.hits.landed.connect(func(h: HitEvent,who: Fighter,p: VoxelPart,res: Dictionary) -> void:
 		if who==rival and h.get_meta(&"pair","")==id and h.caster_id==m.wizard(0).f.slot:
+			if id in KILN:
+				_kiln_receipt(h,rival,p,live)
 			live.hits.append({"event":h,"limb":p,"result":res,"queued":live.queue.get(h)==p}))
+
+
+# KILN uses three fresh rooms per order. The opening Bolt meets a bare
+# robe. The close Bolt meets real armour. The rival runs into the Wall
+# under ordinary input. No helper blow, direct damage or scripted wake.
+func _kiln_stage(id: String, row: Array, foe: Fighter, live: Dictionary) -> void:
+	live.take = "wall" if row[1]=="wall" else ("close" if "close" in row else "wide")
+	live.before = foe.torso.global_position
+	live.mid = live.before.slide(UP) + Vector3.LEFT*1.87
+	live.in_view = 0
+	live.stock = []
+	if live.take=="close":
+		check(foe.armor_cells(["torso"]).on>1 and foe.armor_cells(["forearmR"]).on>1,"kiln intact breastplate and arm "+id)
+	if live.take!="wall":
+		return
+	# The centre of the lane stays open. The off-side sector can bind
+	# real loose matter or reach the side of an actual wooden barrier.
+	if id=="alchemy+water":
+		_hour_rock(live.mid+Vector3(-0.22,0.0,-2.13),live)
+	elif id in ["water+alchemy","alchemy+earth"]:
+		live.wood = m.court.add_wood_screen(live.mid+Vector3(0.68,0.0,-2.19),PI*0.5)
+		live.wood_hp = live.wood.hp_max
+
+
+func _kiln_release(id: String, c: Node, live: Dictionary) -> void:
+	live.owner = c.get_instance_id()
+	live.cap = c.budget
+	if live.take=="wall":
+		var bronze := id in ["fire+alchemy","alchemy+fire"]
+		var row: Array = c.gates if bronze else c.marks
+		live.tell = row.size()>=3 and row.all(func(q): return q.due>c.age and q.born<=c.age)
+		return
+	if c.thrown.size()!=1:
+		return
+	var piece: SolidPieces.Piece = c.thrown[0]
+	var owner: bool = piece.caster==c.source and piece.get_meta(&"unique_pair",null)==c and piece.cast==c.cast_id
+	if id.begins_with("alchemy+"):
+		live.flight = owner and piece.get_meta(&"alchemy_bead",0)==live.owner and piece.g>0.0 and live.notes.get("bead")==piece.id
+	else:
+		live.flight = owner and piece.school==c.spec.subject and is_zero_approx(piece.g)
+
+
+func _kiln_receipt(h: HitEvent, foe: Fighter, p: VoxelPart, live: Dictionary) -> void:
+	# A material effect may be deferred until *after* ordinary armour
+	# wear. The exact event is still in the queue during its landed signal.
+	for ticket: Dictionary in m.court.hits._q:
+		if ticket.ev==h and ticket.f==foe and ticket.part==p and ticket.get("cast",-1)==live.get("wanted",-2):
+			live.queue[h] = p
+			live.impact_mass = p.mass
+			live.approach = float(live.before.x)-foe.torso.global_position.x
+			live.limb = p
+			return
+
+
+func _kiln_note(id: String, c: Node, what: String, v: Variant, foe: Fighter, live: Dictionary) -> void:
+	var who := foe.get_instance_id()
+	var owner := c.get_instance_id()
+	if what=="pressure" and v==who:
+		_step_in_until = -1
+	if what=="weighted" and c.hot.size()==1:
+		var q: Dictionary = c.hot[0]
+		if q.f==foe and q.p==v:
+			live.bearer = v
+			live.kg = q.kg
+			live.after_mass = v.mass
+			if not q.cell.is_empty():
+				live.plate = q.cell.ad
+				live.intact = int(q.cell.ad.alive)
+				live.lease = q.cell.f==foe and q.cell.p==v and q.cell.ad.get("forge_owner",0)==owner and q.cell.whole==c.strip
+	if what=="seam" and v is VoxelPart and v.fighter==foe:
+		live.burn = live.get("burn",false) or Fire.is_burning(foe) or ClothLayer.burning(foe)
+	if what=="slug" and v is Breakable.Piece:
+		live.slug = v.is_in_group(&"ammo") and v.collision_layer==Breakable.LAYER_RUBBLE and v.get_meta(&"bronze_cast",0)==owner and v.get_meta(&"kind","")=="bronze"
+	if what=="gutter" and v is Breakable and v.get_meta(&"bronze_cast",0)==owner:
+		live.post = is_instance_valid(v.whole_shape) and not v.whole_shape.disabled and v.kind=="bronze"
+	if what=="stained" and c.stains.has(who):
+		var mark: Dictionary = c.stains[who]
+		if mark.f==foe and mark.p==v and v.get_meta(&"kiln_skin",null)==c and not v.stone:
+			live.bearer = v
+			live.kg = mark.mass
+			live.after_mass = v.mass
+			if not mark.a.is_empty():
+				var plate: Dictionary = mark.a.ad
+				live.plate = plate
+				live.intact = int(plate.alive)
+				live.extent = plate.kiln_cells.size()
+				live.lease = mark.a.f==foe and mark.a.p==v and plate.get("forge_owner",0)==owner and plate.kiln_cells.has(mark.a.ci)
+	if what=="fused" and c.stains.has(who):
+		var mark: Dictionary = c.stains[who]
+		live.welded = mark.p in RuneTrap.shins_of(foe) and mark.bond.has("b") and mark.bond.at==v and is_instance_valid(mark.bond.b) and mark.end>c.age
+	if what=="grip" and v==who:
+		live.soles = foe.get_meta(&"stone_soles",0)==owner
+	if what=="softened" and live.has("wood"):
+		live.soft = live.wood.get_meta(&"soft_course",0)==owner
+	if what=="reinforced" and live.has("wood"):
+		live.strong = live.wood.get_meta(&"stone_span",0)==owner and live.wood.kind=="stone" and live.wood.hp_max>live.wood_hp
+	if what=="packed" and v is Breakable:
+		for slab: Dictionary in c.slabs:
+			if slab.b==v and slab.get("packed",false) and is_instance_valid(slab.piece.body):
+				var rock: Breakable.Piece = slab.piece.body
+				live.berm = rock.get_instance_id() in live.stock and rock.get_meta(&"hour_debris",0)==owner and not rock.is_in_group(&"ammo") and not rock.visible \
+					and v.kind=="clay" and is_instance_valid(v.whole_shape) and not v.whole_shape.disabled
+
+
+func _kiln_view(foe: Fighter, live: Dictionary, cut: bool) -> void:
+	var focus := foe.torso.global_position + UP*0.08
+	var point: VoxelPart = live.get("limb")
+	if is_instance_valid(point):
+		focus = focus.lerp(point.global_position,0.51)
+	var eye := focus + Vector3(-2.16,0.29,1.42)
+	var lens := 41.0
+	if live.take=="wall":
+		focus = live.mid + Vector3(0.59,0.90,-0.18)
+		# Across the row from the defender's side. His boots stay
+		# visible as he crosses, even after the posts become solid.
+		eye = focus + Vector3(3.18,1.39,2.38)
+		lens = 54.0
+	var pose := Transform3D(Basis.IDENTITY,eye).looking_at(focus,UP)
+	close.global_transform = pose if cut else close.global_transform.interpolate_with(pose,0.065)
+	close.fov = lens
+	close.current = true
+	if is_instance_valid(point) and close.is_position_in_frustum(point.global_position) and close.is_position_in_frustum(foe.torso.global_position):
+		live.in_view += 1
+
+
+func _kiln_validate(id: String, live: Dictionary, foe: Fighter) -> void:
+	var n: Dictionary = live.notes
+	var hits: Array = live.hits
+	var who := foe.get_instance_id()
+	var tag := id+" "+String(live.take)
+	var bronze := id in ["fire+alchemy","alchemy+fire"]
+	var wet := id in ["water+alchemy","alchemy+water"]
+	var whole := id.begins_with("alchemy+")
+	print("FILM kiln ",tag," serial ",live.wanted," hits ",hits.size()," mass ",live.get("kg")," plate ",[live.get("extent"), live.get("intact")]," step ",live.get("approach")," in_view ",live.in_view," notes ",live.at)
+	if not check(live.has("owner") and live.has("impact_mass") and hits.size()==1 and hits[0].queued and n.get("paid_off")==foe and n.get("pressure")==who,"kiln same paid target "+tag):
+		return
+	var p: VoxelPart = hits[0].limb
+	var h: HitEvent = hits[0].event
+	var result: Dictionary = hits[0].result
+	if not check(is_instance_valid(p) and p.fighter==foe and not result.is_empty() and not result.get("blocked",false) and not result.get("stopped",false) \
+			and not result.get("clot",false) and not result.get("cocoon",false) and h.momentum()>0.0 and h.momentum()<=live.cap+0.001,"kiln accepted and bounded "+tag):
+		return
+	if not check(live.get("bearer")==p and live.get("kg",0.0)>0.0 and live.after_mass>live.impact_mass and (live.take=="wide" or live.in_view>=6),"kiln real load on visible struck part "+tag):
+		return
+	if live.take=="wall":
+		check(live.get("tell",false) and live.approach>0.09,"kiln crosses an armed row "+tag)
+		if bronze:
+			check(live.get("post",false) and n.has("stream") and n.has("poured"),"kiln solid gutter and molten stream "+tag)
+		match id:
+			"water+alchemy":
+				check(live.get("soft",false),"kiln neighbouring wood softens")
+			"alchemy+water":
+				check(live.get("berm",false),"kiln wall borrows the same physical piece")
+			"earth+alchemy":
+				check(live.get("welded",false) and n.get("loose")==who and live.at.fused<live.at.loose,"kiln boot joins real stone then comes free")
+			"alchemy+earth":
+				check(live.get("strong",false),"kiln wood becomes a stronger stone screen")
+	else:
+		check(live.get("flight",false),"kiln real projectile "+tag)
+	if bronze:
+		check(n.get("contact")==p and n.get("weighted")==p and live.get("burn",false),"kiln heated seam "+tag)
+		if live.take=="wide" and whole:
+			check(live.get("slug",false) and not n.has("melted"),"kiln bare robe yields a loose bronze slug without inventing armour")
+	else:
+		check(n.get("stained")==p and not p.stone,"kiln material local to the struck part "+tag)
+		if wet:
+			check(n.get("soaked")==p,"kiln wet clay meets the real target "+tag)
+		if id=="alchemy+earth":
+			check(n.has("paving") and live.get("soles",false),"kiln rough floor grips the rival "+tag)
+	if live.take!="close":
+		return
+	if not check(live.get("lease",false) and live.get("intact",0)>1,"kiln leased original surviving armour "+id):
+		return
+	var plate: Dictionary = live.plate
+	if bronze:
+		if whole:
+			check(n.has("melted") and n.melted.p==p and n.melted.cells==live.intact and plate.alive==0,"kiln entire struck plate melts")
+		else:
+			check(not n.has("melted") and int(plate.alive)>0 and not plate.has("forge_owner"),"kiln local bronze cools with the piece still on")
+	else:
+		check(live.extent==(live.intact if whole else 1) and n.has("whole" if whole else "patch"),"kiln one cell or entire piece "+id)
+		if id=="alchemy+water":
+			check(n.get("sagged")==p and n.get("lost_plate")==who and int(plate.alive)==0,"kiln complete clay plate sags off")
 
 
 func _echo_validate(id: String,live: Dictionary,foe: Fighter) -> void:
