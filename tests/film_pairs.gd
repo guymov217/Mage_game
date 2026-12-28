@@ -125,6 +125,7 @@ const COVER := ["earth+arcane","arcane+earth","air+arcane","arcane+air","telekin
 var _cover_profile := false
 const ECHO := ["blades+arcane","arcane+blades","fire+time","time+fire","water+time","time+water"]
 const HOUR := ["earth+time","time+earth","air+time","time+air","ice+time","time+ice","telekinesis+time","time+telekinesis"]
+const GATES := ["fire+space","space+fire","water+space","space+water","earth+space","space+earth"]
 const FALL := ["ice+gravity","gravity+ice","telekinesis+gravity","gravity+telekinesis","blades+gravity","gravity+blades"]
 const WEATHER := ["water+gravity","gravity+water","earth+gravity","gravity+earth","air+gravity","gravity+air"]
 const FORGE := ["blades+time","time+blades","earth+necromancy","metal+air","fire+gravity","gravity+fire"]
@@ -256,8 +257,8 @@ func _run() -> void:
 			return
 		if reel.is_empty():
 			reel = PackedStringArray(COVER)
-	var hour_set := FALL if OS.get_environment("PAIR_SCENE")=="fall" else WEATHER if OS.get_environment("PAIR_SCENE")=="weather" else FORGE if OS.get_environment("PAIR_SCENE")=="forge" else HOUR
-	var hour_demo := OS.get_environment("PAIR_SCENE") in ["hour","forge","weather","fall"]
+	var hour_set := GATES if OS.get_environment("PAIR_SCENE")=="gates" else FALL if OS.get_environment("PAIR_SCENE")=="fall" else WEATHER if OS.get_environment("PAIR_SCENE")=="weather" else FORGE if OS.get_environment("PAIR_SCENE")=="forge" else HOUR
+	var hour_demo := OS.get_environment("PAIR_SCENE") in ["hour","forge","weather","fall","gates"]
 	if hour_demo:
 		if not check(not film_endings and OS.get_environment("SECOND") in ["","wall"] and OS.get_environment("CAST") in ["","0","1","2"],"hour standard takes"):
 			get_tree().quit(2)
@@ -337,7 +338,7 @@ func _session(id: String, single := -1) -> void:
 	var cover_demo := OS.get_environment("PAIR_SCENE") in ["cover","cover_gap"] and id in COVER
 	var echo_demo := OS.get_environment("PAIR_SCENE")=="echo" and id in ECHO
 	var echo_close: bool = echo_demo and "close" in casts[0]
-	var hour_demo := (OS.get_environment("PAIR_SCENE")=="hour" and id in HOUR) or (OS.get_environment("PAIR_SCENE")=="forge" and id in FORGE) or (OS.get_environment("PAIR_SCENE")=="weather" and id in WEATHER) or (OS.get_environment("PAIR_SCENE")=="fall" and id in FALL)
+	var hour_demo := (OS.get_environment("PAIR_SCENE")=="hour" and id in HOUR) or (OS.get_environment("PAIR_SCENE")=="forge" and id in FORGE) or (OS.get_environment("PAIR_SCENE")=="weather" and id in WEATHER) or (OS.get_environment("PAIR_SCENE")=="fall" and id in FALL) or (OS.get_environment("PAIR_SCENE")=="gates" and id in GATES)
 	var hour_close: bool = hour_demo and "close" in casts[0]
 	if echo_close or hour_close:
 		shot.arena = "courtyard"
@@ -601,8 +602,11 @@ func _session(id: String, single := -1) -> void:
 			aim_at(m,foe.torso.global_position + UP * 0.16)
 		elif hour_close:
 			_hour_stage(id,foe,live)
-			await Kit.steps(self,5 if id in WEATHER or id in FALL else 3)
-			aim_at(m,live.foot+UP*1.16 if id=="earth+time" else foe.torso.global_position)
+			await Kit.steps(self,5 if id in WEATHER or id in FALL or id in GATES else 3)
+			if id=="earth+space":
+				aim_at(m,foe.torso.global_position.slide(UP)+Vector3.LEFT*1.08)
+			else:
+				aim_at(m,live.foot+UP*1.16 if id=="earth+time" else foe.torso.global_position)
 		elif echo_close or (cover_demo and "close" in row):
 			aim_at(m,foe.torso.global_position)
 		if setup and id == "size+ice":
@@ -651,7 +655,7 @@ func _session(id: String, single := -1) -> void:
 			_cover_view(foe,live,true)
 		elif remains:
 			_remains_view(star, live, true)
-		elif hour_close and (id in FALL or id in WEATHER or id in FORGE or id in ["earth+time","time+earth","time+telekinesis","telekinesis+time"]):
+		elif hour_close and (id in GATES or id in FALL or id in WEATHER or id in FORGE or id in ["earth+time","time+earth","time+telekinesis","telekinesis+time"]):
 			_hour_view(id,foe,true)
 		elif "close" in row or "self" in row:
 			_close_up(star, true)
@@ -673,6 +677,8 @@ func _session(id: String, single := -1) -> void:
 				if valid and _cover_profile:
 					if check(release.thrown.size()==1,"one paid stone left the hand"):
 						live.rock = release.thrown[0]
+			if hour_close and id in GATES and i>=6:
+				_gates_frame(id,live,foe)
 			if hour_close and id in FALL and i>=6:
 				_fall_frame(id,live,foe)
 			if hour_close and id in WEATHER and i>=6:
@@ -705,7 +711,7 @@ func _session(id: String, single := -1) -> void:
 				_cover_view(foe,live,false)
 			elif remains:
 				_remains_view(star, live, false)
-			elif hour_close and (id in FALL or id in WEATHER or id in FORGE or id in ["earth+time","time+earth","time+telekinesis","telekinesis+time"]):
+			elif hour_close and (id in GATES or id in FALL or id in WEATHER or id in FORGE or id in ["earth+time","time+earth","time+telekinesis","telekinesis+time"]):
 				_hour_view(id,foe,false)
 			elif close.current:
 				_close_up(star, false)
@@ -926,7 +932,7 @@ func _close_up(foe: Fighter, cut: bool) -> void:
 	var own := foe == m.wizard(0).f
 	# In the east lane the north pillar can hide the torso even when
 	# the centre ray clears its edge. Stay on the open south walkway.
-	if OS.get_environment("PAIR_SCENE") in ["echo", "hour", "forge", "weather", "fall"] and not own:
+	if OS.get_environment("PAIR_SCENE") in ["echo", "hour", "forge", "weather", "fall", "gates"] and not own:
 		var eye := Vector3(at.x - 2.32, at.y + 0.94, minf(7.55, at.z + 2.48))
 		var view := Transform3D(Basis.IDENTITY, eye).looking_at(at + UP * 0.08, UP)
 		close.global_transform = view if cut else close.global_transform.interpolate_with(view, 0.055)
@@ -1163,7 +1169,7 @@ func _echo_watch(id: String,live: Dictionary) -> void:
 		for row: Dictionary in m.court.hits._q:
 			if row.f==rival and row.get("cast",-1)==c.cast_id and row.ev.get_meta(&"pair","")==id and row.ev.caster_id==c.source.slot:
 				live.queue[row.ev] = row.part
-		if id in HOUR or id in FORGE or id in WEATHER or id in FALL:
+		if id in HOUR or id in FORGE or id in WEATHER or id in FALL or id in GATES:
 			_hour_note(id,c,what,value,rival,live)
 		if what=="dropped" and id=="arcane+blades":
 			for node: Node in get_tree().get_nodes_in_group(&"unlaced_plates"):
@@ -1251,6 +1257,8 @@ func _hour_stage(id: String,foe: Fighter,live: Dictionary) -> void:
 	live.pitch = []
 	var mid := foe.torso.global_position
 	live.foot_start = mid
+	if id=="earth+space":
+		_hour_rock(mid+Vector3.LEFT*1.14+Vector3.BACK*0.77,live)
 	if id in ["blades+gravity","telekinesis+gravity"]:
 		live.stones = {}
 		var dx := 1.33 if id=="blades+gravity" else 0.46
@@ -1326,6 +1334,9 @@ func _hour_challenge(foe: Fighter,live: Dictionary) -> void:
 
 
 func _hour_note(id: String,c: Node,what: String,value: Variant,foe: Fighter,live: Dictionary) -> void:
+	if id in GATES:
+		_gates_note(id,c,what,value,foe,live)
+		return
 	if id in FALL:
 		_fall_note(id,c,what,value,foe,live)
 		return
@@ -1376,6 +1387,9 @@ func _hour_validate(id: String,live: Dictionary,foe: Fighter) -> void:
 	var n: Dictionary = live.notes
 	var at: Dictionary = live.at
 	var who := foe.get_instance_id()
+	if id in GATES:
+		_gates_validate(id,live,foe)
+		return
 	if id in FALL:
 		_fall_validate(id,live,foe)
 		return
@@ -1419,7 +1433,11 @@ func _hour_view(id: String,foe: Fighter,cut: bool) -> void:
 	# of the rival. Look across the open side to keep the stones and
 	# the struck limb in view. Stay inside the southern boundary.
 	var eye := Vector3(focus.x+1.38,2.28,minf(7.52,focus.z+2.94))
-	if id in FORGE or id in WEATHER or id in FALL:
+	if id in GATES:
+		var high := id in ["fire+space","water+space","space+water","earth+space"]
+		focus.y = 1.91 if high else 1.05
+		eye = Vector3(focus.x-3.18 if high else focus.x-1.88,2.43,minf(7.54,focus.z+2.88))
+	elif id in FORGE or id in WEATHER or id in FALL:
 		var sky := id.begins_with("gravity+")
 		focus.y = 1.45 if sky else 1.01
 		eye = Vector3(focus.x-2.1,2.19 if not sky else 2.68,minf(7.54,focus.z+2.88))
@@ -1437,7 +1455,7 @@ func _hour_view(id: String,foe: Fighter,cut: bool) -> void:
 		eye = Vector3(focus.x-2.25,2.57,minf(7.55,focus.z+2.65))
 	var pose := Transform3D(Basis.IDENTITY,eye).looking_at(focus,UP)
 	close.global_transform = pose if cut else close.global_transform.interpolate_with(pose,0.07)
-	close.fov = 65.0 if id=="telekinesis+time" else (62.0 if id.begins_with("gravity+") else 53.0)
+	close.fov = 64.0 if id in GATES else 65.0 if id=="telekinesis+time" else (62.0 if id.begins_with("gravity+") else 53.0)
 	close.current = true
 
 
@@ -1633,3 +1651,55 @@ func _fall_validate(id: String,live: Dictionary,foe: Fighter) -> void:
 			check(n.get("caught")==foe.get_instance_id() and n.has("cut") and n.has("ridge") and live.get("inward",0.0)>0.12,"fall cut an opponent and pulled real stone across the seam")
 		"gravity+blades":
 			check(n.get("edge")==hits[0].limb and hits[0].event.get_meta(&"drop_cast",-1)==live.drop_id and live.get("weight",false) and live.get("down",0.0)>0.1,"fall overhead edge took the rival down")
+
+
+func _gates_note(id: String,c: Node,what: String,v: Variant,foe: Fighter,live: Dictionary) -> void:
+	live.actor = c
+	if what=="passed" and v==foe and id in ["fire+space","water+space"]:
+		live.transit = foe.has_meta(&"freefall_first")
+	if what=="boot" and id=="fire+space" and v in RuneTrap.shins_of(foe):
+		live.singe = Fire.is_burning(foe) or ClothLayer.burning(foe)
+	if what=="seam" and id=="space+fire" and v.behind and v.part==foe.torso:
+		live.back = Fire.is_burning(foe) or ClothLayer.burning(foe)
+	if what=="puddle" and id=="space+water":
+		live.pool = c.home.water_floor.pools.has(v) and v.r<=Tuning.f("combo.cascade.puddle_radius")
+	if what=="hopper" and id=="earth+space":
+		_step_in_until = clock+int(HZ*0.71)
+	if what=="adopted" and id=="earth+space" and v.get_instance_id() in live.stock:
+		live.adopted = v.get_instance_id()
+	if what=="pressure" and id=="space+earth":
+		live.cap = c.budget
+	if what=="slab" and id=="space+earth":
+		live.slab = v.is_in_group(&"ammo") and v.collision_layer==Breakable.LAYER_RUBBLE
+
+
+func _gates_frame(id: String,live: Dictionary,foe: Fighter) -> void:
+	var pos := foe.torso.global_position
+	var start: Vector3 = live.foot_start
+	if id in ["fire+space","water+space"] and live.get("transit",false):
+		live.rise = maxf(live.get("rise",0.0),pos.y-start.y)
+	if id=="space+earth" and live.notes.has("tumbled") and foe.state!="stand":
+		live.side = maxf(live.get("side",0.0),start.y-pos.y)
+
+
+func _gates_validate(id: String,live: Dictionary,foe: Fighter) -> void:
+	var n: Dictionary = live.notes
+	var at: Dictionary = live.at
+	var hits: Array = live.hits
+	var key := foe.get_instance_id()
+	print("FILM gates ",id," serial ",live.wanted," hits ",hits.size()," proof ",[live.get("rise"),live.get("singe"),live.get("back"),live.get("pool"),live.get("adopted"),live.get("slab"),live.get("side")]," notes ",at)
+	if not check(n.get("paid_off")==foe and not hits.is_empty() and hits.all(func(q):return q.queued and is_instance_valid(q.limb) and q.limb.fighter==foe and not q.result.is_empty() and not q.result.get("blocked",false) and not q.result.get("stone",false) and not q.result.get("clot",false) and not q.result.get("cocoon",false)),"gates paid contact "+id):
+		return
+	match id:
+		"fire+space":
+			check(live.get("rise",0.0)>1.85 and live.get("singe",false) and at.boot>at.passed,"gates airborne rival lands on real fire")
+		"space+fire":
+			check(live.get("back",false) and at.has("outlet") and hits[0].limb==foe.torso,"gates a rear exit ignites the back")
+		"water+space":
+			check(n.get("soaked")==key and live.get("rise",0.0)>1.85 and at.has("landing") and at.landing>at.passed,"gates wet rival drops through the floor")
+		"space+water":
+			check(n.get("pinned")==key and n.get("soaked")==key and live.get("pool",false) and hits[0].event.velocity.y<-1.0,"gates falling water pins and leaves a real pool")
+		"earth+space":
+			check(live.has("adopted") and hits.any(func(q):return q.event.get_meta(&"falling_piece",0)==live.adopted and q.event.velocity.y<0.0),"gates same loose rock fell onto a rival")
+		"space+earth":
+			check(n.get("crush")==key and live.get("slab",false) and live.get("side",0.0)>0.08 and hits.size()==2 and hits[1].event.get_meta(&"crush_wall",false) and hits[1].event.get_meta(&"crush_origin",0)==hits[0].event.get_instance_id() and hits[1].event.velocity.dot(hits[0].event.velocity)<0.0 and hits[0].event.momentum()+hits[1].event.momentum()<=live.cap+0.001,"gates opposed side strike and a reusable slab")

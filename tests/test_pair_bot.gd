@@ -1250,6 +1250,65 @@ func test_gravity_reads_the_drawer_the_runner_and_the_fallen_body() -> void:
 	await Kit.close(self, m)
 
 
+func test_space_opens_a_rear_exit_or_a_front_door_from_the_delayed_view() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "runner observed by the bot"):
+		await Kit.close(self, m)
+		return
+	m.bot._seen["incoming"] = []
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).slide(UP).normalized()
+	var rush := runner.merged({"pos": me.pos + axis * 2.7}, true)
+	var quiet := runner.merged({"vel": Vector3.ZERO}, true)
+	var idle := quiet.merged({"pos": me.pos + axis * 8.4}, true)
+	var escape := runner.merged({"pos": me.pos + axis * 8.4}, true)
+	var shield := idle.merged({"ward": true}, true)
+	var none := {"fire+space": "", "space+fire": "", "water+space": "",
+		"space+water": "", "earth+space": "", "space+earth": ""}
+	_shadow_plays(sense, me, rush, "encircle a rush or flare up behind it", {
+		"fire+space": "nova", "space+fire": "burst", "water+space": "nova",
+		"space+water": "nova", "earth+space": "nova", "space+earth": "nova"})
+	_shadow_plays(sense, me, runner, "lead an incoming runner with a wall", {
+		"fire+space": "wall", "space+fire": "wall", "water+space": "wall",
+		"space+water": "wall", "earth+space": "wall", "space+earth": "wall"})
+	_shadow_plays(sense, me, quiet, "cover the still target with a lane or a rear flame", {
+		"fire+space": "", "space+fire": "bolt", "water+space": "beam",
+		"space+water": "beam", "earth+space": "beam", "space+earth": "beam"})
+	_shadow_plays(sense, me, idle, "a clear distant opening", {
+		"fire+space": "bolt", "space+fire": "bolt", "water+space": "bolt",
+		"space+water": "bolt", "earth+space": "bolt", "space+earth": "bolt"})
+	_shadow_plays(sense, me, escape, "the distant runner outruns a fixed exit", {
+		"fire+space": "bolt", "space+fire": "", "water+space": "",
+		"space+water": "", "earth+space": "", "space+earth": ""})
+	_shadow_plays(sense, me, shield, "a front Ward leaves the other angles open", {
+		"fire+space": "", "space+fire": "bolt", "water+space": "",
+		"space+water": "bolt", "earth+space": "", "space+earth": "bolt"})
+	_shadow_plays(sense, me, runner.merged({"airborne": true}, true), "no ground opening under a jumper", none)
+	for scene: Dictionary in [rush, runner, quiet, idle, escape, shield]:
+		_shadow_plays(sense, me, scene, "no unsupported portal ending", none, ["rune"])
+	var plain := {"symbols": ["square"], "ending": "rune"}
+	var decide := func(hand: Array, foe: Dictionary, ending: String) -> Dictionary:
+		m.casters[1].forms_allowed = [ending]
+		for _attempt in 48:
+			var plan := sense.attack(me, foe, hand, plain)
+			if plan != plain:
+				t.eq(plan.ending, ending, "commit to a permitted ending")
+				return plan
+		return plain
+	t.eq(decide.call(BOOK.backdraft, escape, "bolt").symbols, BOOK.ember_drop, "send fire at the runner")
+	t.eq(decide.call(BOOK.ember_drop, shield, "bolt").symbols, BOOK.backdraft, "place a flame beyond the shield")
+	t.eq(decide.call(BOOK.sinkdoor, shield, "bolt").symbols, BOOK.cascade, "falling water above a Ward")
+	t.eq(decide.call(BOOK.cascade, quiet, "beam").symbols, BOOK.sinkdoor, "reuse the water hand with the unused order")
+	t.eq(decide.call(BOOK.rubble_rain, shield, "bolt").symbols, BOOK.side_crush, "a slab from the side")
+	t.eq(decide.call(BOOK.side_crush, runner, "wall").symbols, BOOK.rubble_rain, "choose the unused opening on his path")
+	t.eq(decide.call(BOOK.ember_drop, quiet, "beam"), plain, "no fire gate as a bot beam")
+	t.eq(decide.call(["X"], runner, "wall"), plain, "a missing glyph cannot be guessed")
+	m.casters[1].forms_allowed = []
+	await Kit.close(self, m)
+
+
 func _gem_at(c: Node) -> Vector3:
 	for g: Dictionary in c.gems:
 		return (g.at as Vector3) + UP * 0.8

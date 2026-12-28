@@ -8948,5 +8948,300 @@
         "why": "Drop a line across the warning."
       }
     ]
+  },
+  "fire+space": {
+    "script": "res://scripts/duel/pairs/ember_drop.gd",
+    "tuning": "lab.ember_drop",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Open hot returns all round a charge."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Set fiery thresholds across approaching boots."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Drop a grounded rival onto the fireball’s mark."
+      }
+    ]
+  },
+  "space+fire": {
+    "script": "res://scripts/duel/pairs/backdraft.gd",
+    "tuning": "lab.backdraft",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "on_floor"
+        ],
+        "why": "Let the chime mark a wide flame fan at close quarters."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs"
+        ],
+        "why": "Angle a flame mirror across incoming shots."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "still",
+          "on_floor"
+        ],
+        "why": "Open the exit behind the stationary Ward."
+      }
+    ]
+  },
+  "water+space": {
+    "script": "res://scripts/duel/pairs/sinkdoor.gd",
+    "tuning": "lab.sinkdoor",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Open a ring of hidden depths."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Set running feet over a watery door."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Fold the landing back into the pool."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Lay a lane of mirrored water."
+      }
+    ]
+  },
+  "space+water": {
+    "script": "res://scripts/duel/pairs/cascade.gd",
+    "tuning": "lab.cascade",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor"
+        ],
+        "why": "Shield a rush with falling water."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor"
+        ],
+        "why": "Block a crossing with a waterfall."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "on_floor"
+        ],
+        "why": "Catch a still foe under the ceiling mouth."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "on_floor"
+        ],
+        "why": "Extend the cataract down the lane."
+      }
+    ]
+  },
+  "earth+space": {
+    "script": "res://scripts/duel/pairs/rubble_rain.gd",
+    "tuning": "lab.rubble_rain",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Rain fragments over a crowd."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Draw crossing feet under the breaking parapet."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Break cover into a shower from above."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Open a seam among the scattered rocks."
+      }
+    ]
+  },
+  "space+earth": {
+    "script": "res://scripts/duel/pairs/side_crush.gd",
+    "tuning": "lab.side_crush",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor"
+        ],
+        "why": "Push the ring of attackers out."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor"
+        ],
+        "why": "Close the lane with slabs."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "on_floor"
+        ],
+        "why": "Aim the flank at a nearby wall."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "on_floor"
+        ],
+        "why": "Run a series of exits along his side."
+      }
+    ]
   }
 }

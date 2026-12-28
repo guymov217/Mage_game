@@ -731,3 +731,11 @@ test_pairs_crease
 test_pairs_guillotine
 test_pairs_wave3ai
 test_pairs_ai_provenance
+test_pairs_ember_drop
+test_pairs_backdraft
+test_pairs_sinkdoor
+test_pairs_cascade
+test_pairs_rubble_rain
+test_pairs_side_crush
+test_pairs_wave3aj
+test_pairs_aj_provenance

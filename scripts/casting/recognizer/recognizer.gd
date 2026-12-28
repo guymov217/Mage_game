@@ -1474,12 +1474,48 @@ func _return_over_line(hyps: Array, corners: Array, syms: Array, opts: Dictionar
 	return removed
 
 
+## A return can begin at a corner before the last straight segment.
+## If that corner preserves a noticeably stronger open sign than both
+## the shorter hook and the downward readings, keep all candidates for
+## scoring. Counting sampled points at the tip would depend on mouse rate.
+func _stronger_corner(hyps: Array, deep: Dictionary, syms: Array, opts: Dictionary, strict: float) -> bool:
+	if not _has_power("imbue"):
+		return false
+	var corner := {}
+	var stabs := []
+	for h: Dictionary in hyps:
+		if h.stop_cue or h.closes:
+			return false
+		if h.ending == "rune" and h.kind == "straight":
+			stabs.append(h)
+		elif h.ending == "imbue" and h.apex == deep.apex:
+			if h.kind == "corner" and h.cut < deep.cut:
+				corner = h
+			elif h.kind != "hook_on":
+				return false
+		else:
+			return false
+	if corner.is_empty() or stabs.is_empty():
+		return false
+	var full := _search(corner.gpts, syms, opts, strict)
+	if full.label == "" or GlyphBank.is_closed(full.label) or float(full.score) < _mixture_floor:
+		return false
+	stabs.append(deep)
+	for other: Dictionary in stabs:
+		var raw := _search(other.gpts, syms, opts, strict)
+		if raw.label != full.label or float(raw.score) + _hook_clear > float(full.score):
+			return false
+	return true
+
+
 ## A hook (imbue) and the stab down from its tip are the same line read two ways: the way out is the hook's own, or it is
 ## the glyph's last line. Where the glyph reads clearly better without that way out (ending.hook_clear_margin), the stab
 ## goes; else both stay and the scores decide.
 func _hook_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, total: float, syms: Array, opts: Dictionary, strict: float) -> void:
 	var gone: Array = []
 	var deep := _deep_hook(hyps, pts, cum, syms, opts, strict)
+	if not deep.is_empty() and _stronger_corner(hyps, deep, syms, opts, strict):
+		return
 	if not deep.is_empty():
 		var tip := int(deep["apex"])
 		for hy: Dictionary in hyps:
@@ -1813,6 +1849,15 @@ func _fast_fold(hyps: Array, pts: PackedVector2Array, times: PackedFloat32Array,
 		var bounds := _bbox(glyph)
 		var tail := pts.slice(cut)
 		var cl := _classify_tail(tail, glyph, bounds, caster, {"stop": false, "fast_fold": true})
+		# Two fast steps out, one transition sample and a longer
+		# straight return. The descending run starts after the tip.
+		if cl.is_empty() and stab.kind == "straight" and tip == cut + 3 and tip + 3 < pts.size():
+			var pivot := tip - 1
+			var speed := _jump * pace
+			if (times[pivot] > times[cut] and times[-1] > times[tip]
+					and pts[cut].distance_to(pts[pivot]) >= speed * (times[pivot] - times[cut])
+					and pts[tip].distance_to(pts[-1]) >= speed * (times[-1] - times[tip])):
+				cl = _classify_tail(tail, glyph, bounds, caster, {"stop": false, "turn_origin": true})
 		# A blended edge can hide the hook's start. Include one earlier
 		# sample only when both legs still accelerate, and the prefix
 		# matches the same glyph more clearly than the apparent Rune.
@@ -1833,13 +1878,16 @@ func _fast_fold(hyps: Array, pts: PackedVector2Array, times: PackedFloat32Array,
 			continue
 		var apex := cut + int(cl.apex)
 		var size := bounds.size.length()
-		if absi(apex - tip) > 1 or apex < cut + 3 or pts[apex].distance_to(pts[cut]) < _tail_min * size \
+		if absi(apex - tip) > 1 or (apex < cut + 3 and not cl.get("pivot", false)) or pts[apex].distance_to(pts[cut]) < _tail_min * size \
 				or pts[apex].distance_to(pts[-1]) < _core_hook * size:
 			continue
 		var before := _search(glyph, syms, opts, strict)
 		if before.label == "" or float(before.score) < _mixture_floor:
 			continue
 		var after := _search(stab.gpts, syms, opts, strict)
+		if cl.get("pivot", false) and (before.label != after.label or GlyphBank.is_closed(before.label)
+				or float(before.score) < maxf(0.85, float(after.score) + 2.0 * _hook_clear)):
+			continue
 		if float(before.score) <= float(after.score):
 			continue
 		# A hook can add a whole extra bar to the sign. As in _try_return,
@@ -2268,6 +2316,14 @@ func _classify_tail(tail: PackedVector2Array, glyph: PackedVector2Array, gbox: R
 					var back := leg[-1] - leg[0]
 					if back.dot(b_vec) >= 0.75 * b_vec.length_squared() and _bow_of(leg) <= _bow and rad_to_deg(absf(a_vec.angle_to(back))) >= _imbue_turn:
 						aim = rad_to_deg(absf(back.angle_to(caster - leg[0])))
+						# Removing the turn sample cleans the heading, but the
+						# hand turned at the apex. Keep the original aim cone.
+						if (cue.get("turn_origin", false) and apex == 2 and aim > _imbue_aim
+								and aim <= _imbue_aim + rad_to_deg(atan(_bow * 0.5))
+								and _bow_of(tail.slice(0, apex + 1)) <= _bow
+								and rad_to_deg(absf(back.angle_to(to_caster))) <= _imbue_aim):
+							return {"ending": "imbue", "pivot": true, "apex": apex, "straight": 1.0,
+								"len": clampf(back.length() / (0.5 * gdiag), 0.0, 1.0), "dir": back.normalized()}
 				# (where an imbue has no power, only a hook with a long way back is one)
 				if aim <= _imbue_aim and (_has_power("imbue") or b_vec.length() >= _core_hook * gdiag):
 					return {"ending": "imbue", "rounded": rounded, "apex": apex, "straight": 1.0, "len": clampf(b_vec.length() / (0.5 * gdiag), 0.0, 1.0), "dir": b_vec.normalized()}

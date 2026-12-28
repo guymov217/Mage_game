@@ -41,7 +41,7 @@ func _open_cells(f: Fighter) -> int:
 
 # These casts all deliver a body contact. Older sweeps also exercise
 # indirect world effects, so keep their dedicated evidence unchanged.
-const DIRECT_SWEEP := ["pyre", "emberhold", "undertide", "keelbone", "backstop", "bellows", "frozen_dead", "caltrops", "slingbone", "wall_wrestler", "bone_carrier", "dead_cut", "flare", "rainbow", "heat_mirage", "scrapwind", "sunstone", "spall", "glitter_wake", "thermal", "shutter", "wand_pinch", "glint", "surgical", "cautery", "regrowth", "cleansing", "healing_spring", "ball_chain", "root_wedge", "spring_breeze", "fan_leaf", "frost_cocoon", "rime_hoop", "wound_root", "razorleaf", "blood_plume", "scald", "scab_wind", "red_mist", "chilblain", "red_crust", "blood_bank", "wring", "ripsaw", "crimson", "blood_scent", "bruise_bleed", "sealed_flame", "pressed_brand", "laminar", "washdown", "impale", "force_ice", "through_blow", "bound_boulder", "even_step", "jetstream", "force_cube", "pry", "pure_edge", "unlace", "rekindle", "kiln", "time_crown", "salt_crust", "keystone_return", "hanging_rubble", "weathering", "held_breath", "frost_seed", "supercool", "boomerang", "stone_hands", "gilt_echo", "blade_clock", "cairn_heart", "low_ram", "furnace", "slag", "maelstrom", "deluge", "cairn", "meteor", "topple", "downburst", "ice_bowl", "downspike", "trawl", "palm_pin", "crease", "guillotine"]
+const DIRECT_SWEEP := ["pyre", "emberhold", "undertide", "keelbone", "backstop", "bellows", "frozen_dead", "caltrops", "slingbone", "wall_wrestler", "bone_carrier", "dead_cut", "flare", "rainbow", "heat_mirage", "scrapwind", "sunstone", "spall", "glitter_wake", "thermal", "shutter", "wand_pinch", "glint", "surgical", "cautery", "regrowth", "cleansing", "healing_spring", "ball_chain", "root_wedge", "spring_breeze", "fan_leaf", "frost_cocoon", "rime_hoop", "wound_root", "razorleaf", "blood_plume", "scald", "scab_wind", "red_mist", "chilblain", "red_crust", "blood_bank", "wring", "ripsaw", "crimson", "blood_scent", "bruise_bleed", "sealed_flame", "pressed_brand", "laminar", "washdown", "impale", "force_ice", "through_blow", "bound_boulder", "even_step", "jetstream", "force_cube", "pry", "pure_edge", "unlace", "rekindle", "kiln", "time_crown", "salt_crust", "keystone_return", "hanging_rubble", "weathering", "held_breath", "frost_seed", "supercool", "boomerang", "stone_hands", "gilt_echo", "blade_clock", "cairn_heart", "low_ram", "furnace", "slag", "maelstrom", "deluge", "cairn", "meteor", "topple", "downburst", "ice_bowl", "downspike", "trawl", "palm_pin", "crease", "guillotine", "ember_drop", "backdraft", "sinkdoor", "cascade", "rubble_rain", "side_crush"]
 const SweepCast := preload("res://scripts/duel/pairs/pair_cast.gd")
 
 
@@ -143,11 +143,14 @@ func _form(id: String, form: String) -> void:
 		"keystone_return", "hanging_rubble", "weathering", "held_breath", "frost_seed", "supercool", "boomerang", "stone_hands",
 		"gilt_echo", "blade_clock", "cairn_heart", "low_ram", "furnace", "slag",
 		"maelstrom", "deluge", "cairn", "meteor", "topple", "downburst",
-		"ice_bowl", "downspike", "trawl", "palm_pin", "crease", "guillotine"] else 2.6
+		"ice_bowl", "downspike", "trawl", "palm_pin", "crease", "guillotine",
+		"ember_drop", "backdraft", "sinkdoor", "cascade", "rubble_rain", "side_crush"] else 2.6
 	# The body range is shorter than the well. Stage settled upright rigs
 	# before either stroke, without spawning their two wands on top of one another.
 	var short_well := (id == "cairn" and form == "burst") or (id == "maelstrom" and form == "nova")
-	await lane(m, 3.24 if short_well else (close_gap if form in ["burst", "nova"] else 5.0))
+	# On the column line a validly refused exit cannot demonstrate a live blow.
+	var open_gate := id in ["ember_drop", "backdraft", "sinkdoor", "cascade", "rubble_rain", "side_crush"]
+	await lane(m, 3.24 if short_well else (close_gap if form in ["burst", "nova"] else 5.0), 5.0 if open_gate else 2.6)
 	var f := m.wizard(1).f
 	var me := m.wizard(0).f
 	if short_well:
@@ -177,7 +180,9 @@ func _form(id: String, form: String) -> void:
 		# The water rune alone can reach beyond 2.4 m. Start in the opposite lane.
 		f.teleport(foot + Vector3(0, 0, -4.4), true)
 	if form == "raise":
-		spot = foot - Vector3(1.6, 0, 0.8)
+		# Keep the portal exit clear of the column and point the
+		# returning flame along the target lane rather than the diagonal.
+		spot = foot - (Vector3.RIGHT if id == "backdraft" else Vector3(1.6, 0, 0.8))
 	var witness := _watch_sweep(pairs_of(m), m.casters[0], f, id, form)
 	var c := await cast_pair(m, BOOK[id], form, spot, 0.16 if form == "imbue" else 0.23)
 	if not _paid_sweep(witness, m.casters[0], c, id + " " + form):
@@ -294,7 +299,7 @@ func forms_on_a_beast(ids: Array) -> void:
 func from_the_other_seat(ids: Array) -> void:
 	for id: String in ids if ONLY == "" else [ONLY]:
 		var m := await plain({"book": wide()})
-		await lane(m, 6.0)
+		await lane(m, 6.0, 5.0 if id in ["ember_drop", "backdraft", "sinkdoor", "cascade", "rubble_rain", "side_crush"] else 2.6)
 		var me := m.wizard(0).f
 		var c := await rival_casts(m, BOOK[id])
 		if t.check(c != null, "%s from the other seat" % id):

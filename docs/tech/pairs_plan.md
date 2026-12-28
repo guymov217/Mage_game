@@ -65,6 +65,7 @@ Counted from the data on 25 December. The older 24 also need their other forms: 
 | AG | 6 | Three releases per form and order, 144 first casts paid. The six orders share 78 primary, 31 supplement and 520 logic passes. All 36 bouts ended. Verified six paid close contacts in 18 takes. Full-book selection and player balance open. |
 | AH | 6 | Six orders, eight forms and 144 exact first releases. 80 primary, 41 additional, 520 logic. All 36 bouts ended. 18 recorded takes with 6 attributed contacts. Check selection and overhead warnings with players. |
 | AI | 6 | Six orders, eight forms and 144 paid first releases. 80 primary, 61 additional, 520 logic checks. 36 duels ended. 18 filmed takes with six attributed hits. Full-book use was sparse. |
+| AJ | 6 | Six orders, eight forms, 144 paid first releases. 83 primary, 47 additional, 520 logic checks. 36 duels ended. 18 filmed takes with six attributed contacts. Three orders still lack hits in natural bot matches. |
 
 ### What to check in every batch (each of these was found late once)
 
@@ -767,6 +768,27 @@ In 18 recorded takes the six close shots reproduced the marked body contacts. Th
 One near miss sent the upper arm into the courtyard column at (3, 0, 3.5). Keep both the column test and an open run. Only the open lane requires the torso to cross the centre twice. In a delayed attack a rolling leg can leave the reticle before the blade falls. The positive fixture sights the floor just outside the exposed shin and checks the fixed marker, real hit part and prior fracture. It never guides the falling blade. Crease consults the live summoner's team for the cut and subsequent pull. The separate Academy Palm and Trawl exercises still use their own original Bolt and payment serial.
 
 All 36 seeded bouts finished, including two full-book time decisions. In 12 restricted-book bouts the bots released these orders 2, 5, 2, 3, 1 and 4 times in table order. The landed-hit counter reported one Downspike and one Trawl hit. With the full book they chose only Downspike twice from this group. The first-projectile contact counter was zero. It excludes overhead and delayed field contacts. Use targeted trials for physical evidence. Natural selection, accuracy against moving players and relative strength still need play checks.
+
+### AJ. Which side of the gate matters (`game/pairs-wave3aj-2026-12-28`)
+
+| First, then second | When to choose it | Trade and escape |
+| --- | --- | --- |
+| Fire + Space | Pop an opponent up above hot ash. A boot burns when it lands on the patch. | Dodge sideways. A low ceiling or active control can refuse the trip. |
+| Space + Fire | Get behind a forward Ward. The far opening spits fire at the exposed back. | The opening stays put through the warning. Turn the Ward or keep your back against a wall. |
+| Water + Space | Wet a runner and drop them through the floor. The pool doubles as an entrance. | Freeze or dry the pool. A second puddle cannot repeat the trip. |
+| Space + Water | Hold the centre of a lane with falling water. The jet pins a target and leaves a pool. | Sidestep the core or freeze the stream. The edges do not pin. |
+| Earth + Space | Send a loose stone above an occupied spot. The original stone falls back into play. | Keep walking or deflect it with air. Closing the gate returns held material. |
+| Space + Earth | Hit someone sideways next to a solid wall. They take the return blow from that wall and the slab remains usable. | Move into open space to avoid the second impact, or turn the slab with air. |
+
+The return blow belongs to the original paid hit and waits for its acceptance. It checks the target, side and obstruction again before applying the opposing impulse. A blocked exit cannot invent a hit. The falling stone check holds the original aim while a stationary opponent stays under the stone or walks clear. Both feet start under the body in either trial. The moving demonstration instead has the opponent walk into the fall. The warning over a loose stone shows hanging fragments, distinct from the curling lip of falling water.
+
+The two clean water hooks read correctly in the preview but became a downward Rune in the actual controller. A third rounded hook lost its stronger open corner when a shorter segment was considered. Keep the original aim cone. On an accelerated return measure the heading beyond the turn from the actual tip. When a same-sign corner beats both the shorter hook and the downward readings, leave the candidates to compete. Five fresh first-release trials exercise the three failures and two genuine Runes. Replay the latter with both forms enabled and nearby camera projections.
+
+All 144 controlled first releases launched as paid spells. This is a narrower result than imperfect free drawing. In a separate level-one HumanHand replay (seed 20261226, one draw per form), the 231 complete orders here produced 1,373 correct reads and 1,232 matching outgoing events in 1,848 attempts. In 131 cases MIXTURE replaced an intended second glyph after a correct read. In 51 cases Beam was released as Bolt before a full hold. Across all 8,988 diagnostic strokes, no read or outgoing identity changed after the corner fix. This test stops at the event, before the hit. The resolution of ambiguous signs and broader control accuracy remain open.
+
+All 36 seeded bouts finished, with two time decisions in the comparison book and one in the restricted book. In 12 restricted bouts the bots used these six orders 7, 4, 4, 5, 2 and 5 times in table order. The landed-hit counters were 3, 1, 3, 0, 0 and 0. With the full book they used Sinkdoor once out of 25 ordered casts and recorded no hits for this group. The aimed contact checks are separate. Revisit aim on the three lower rows against moving opponents before drawing balance conclusions.
+
+The close camera recorded all six paid contacts. The overhead stone is small against the hat, and the water curtain briefly hides the target. Both need a readability check at play speed. The proof for Rubble Rain follows the original loose piece into a downward impact. A portal effect alone does not qualify.
 
 ### Planned roster
 
