@@ -345,15 +345,21 @@ func _init(symbol_set: Array = []) -> void:
 
 # =====================================================================================================================
 
+## The live brush needs the same bank as release, even on the very
+## first academy symbol. A player's private templates stay on its fork.
+func prepare_symbols(syms: Array) -> void:
+	if syms != symbols and not syms.is_empty():
+		GlyphBank.recognizer(syms)
+		if _own_bank:
+			q.sync()
+
+
 func recognize(stroke: Stroke, opts: Dictionary = {}) -> RecognitionResult:
 	var t_start := Time.get_ticks_usec()
 	var res := RecognitionResult.new()
 	last_debug = {}
 	var syms: Array = opts.get("symbols", symbols)
-	if syms != symbols:
-		GlyphBank.recognizer(syms)
-		if _own_bank:
-			q.sync()
+	prepare_symbols(syms)
 	var strict: float = Tuning.f("casting.head_hit_error_scale") if opts.get("head_hit", false) else 1.0
 	# a head hit only ever lowers the confidence: its stricter reading can widen the gap to an alternative reading of
 	# the ending (e.g. a nova cut read as another symbol scores lower still), so each glyph is capped at its reading
@@ -528,12 +534,70 @@ func live(stroke: Stroke, opts: Dictionary = {}) -> Dictionary:
 	if (pth["pts"] as PackedVector2Array).size() < 4:
 		return {"symbol": "", "confidence": 0.0, "school": ""}
 	# a quick read (the trail colour only): the best template of the best LIVE_SHORTLIST symbols
-	var sr := _search(pth["pts"], opts.get("symbols", symbols), opts, 1.0, [], 1, 0.0, LIVE_SHORTLIST)
+	var syms: Array = opts.get("symbols", symbols)
+	prepare_symbols(syms)
+	var sr := _search(pth["pts"], syms, opts, 1.0, [], 1, 0.0, LIVE_SHORTLIST)
 	return {"symbol": sr["label"], "confidence": sr["score"], "school": GlyphBank.school_of(sr["label"])}
 
 
 # =====================================================================================================================
 # glyph shape
+
+## A short leg, a shallow notch or a slight tilt can make an M's unordered
+## cloud look like Space. Test the *ordered* stroke first. Both feet must
+## drop below their own tip, with a substantial notch between the tips.
+## Reversing or mirroring two bars still leaves one high endpoint.
+static func _fire_variant(p: PackedVector2Array) -> PackedVector2Array:
+	var none := PackedVector2Array()
+	var n := p.size()
+	if n < 12:
+		return none
+	var box := _bbox(p)
+	var h := box.size.y
+	var dx := p[-1].x - p[0].x
+	if h <= 0.0 or absf(dx) < maxf(0.6 * box.size.x, 0.38 * h) or absf(dx) > 1.8 * h:
+		return none
+	var a := 0
+	var b := n - 1
+	for j in range(1, n >> 1):
+		if p[j].y < p[a].y:
+			a = j
+		if p[n - 1 - j].y < p[b].y:
+			b = n - 1 - j
+	if a < 3 or b > n - 4 or b - a < 6:
+		return none
+	var v := a
+	for j in range(a + 1, b):
+		if p[j].y > p[v].y:
+			v = j
+	var x1 := (p[a].x - p[0].x) / dx
+	var x2 := (p[v].x - p[0].x) / dx
+	var x3 := (p[b].x - p[0].x) / dx
+	if x1 < -0.16 or x3 > 1.16 or x2 < 0.28 or x2 > 0.72 or minf(x2 - x1, x3 - x2) < 0.12:
+		return none
+	if minf(p[0].y - p[a].y, p[-1].y - p[b].y) < 0.36 * h or p[v].y - maxf(p[a].y, p[b].y) < 0.22 * h:
+		return none
+	# Level the peaks and allow uneven legs. Keep the actual line's
+	# deviations and require the ordinary template matcher to confirm it.
+	var angle := (p[b] - p[a]).angle() if dx > 0.0 else (p[a] - p[b]).angle()
+	if absf(angle) > deg_to_rad(22.0):
+		return none
+	var out := PackedVector2Array()
+	for pt in p:
+		out.append((pt - p[a]).rotated(-angle))
+	var height := maxf(out[0].y, out[-1].y)
+	if height <= 0.0 or minf(out[0].y, out[-1].y) < 0.33 * height or out[v].y < 0.20 * height:
+		return none
+	# Very narrow legs otherwise still overlap Space's two uprights.
+	var spread := clampf(0.85 * height / maxf(_bbox(out).size.x, 1e-7), 1.0, 1.5)
+	var left := height / out[0].y
+	var right := height / out[-1].y
+	var middle := 0.70 * height / out[v].y
+	for j in n:
+		out[j].x *= spread
+		out[j].y *= left if j < a else (right if j > b else middle)
+	return out
+
 
 func _search(pts: PackedVector2Array, syms: Array, opts: Dictionary, strict: float, restrict: Array = [], per_label: int = -1, min_score: float = 0.0, shortlist: int = -1) -> Dictionary:
 	stats_searches += 1
@@ -571,11 +635,78 @@ func _search(pts: PackedVector2Array, syms: Array, opts: Dictionary, strict: flo
 		pen[lb] = float(pen[lb]) * _structure_w
 	o["penalty"] = pen
 	var r := q.recognize_cloud(cloud, o)
+	# A second read is limited to an uncertain Fire/Space candidate.
+	# Keep the same label pool, strictness, ranking and casting thresholds.
+	if r.label in ["M", "two_bars"] and "M" in o.labels and "two_bars" in o.labels and not q._own_labels.has(r.label) \
+			and (float(r.score) < 0.90 or float(r.score) - float(r.runner_up_score) < _ambiguity) \
+			and feat[GlyphStructure.F_CROSS] == 0.0:
+		var variant := _fire_variant(cloud.pts)
+		if not variant.is_empty():
+			var retry := o.duplicate()
+			retry.erase("chamfers")
+			var other := q.recognize_cloud(QPointRecognizer.make_cloud(variant), retry)
+			if other.label == "M" and float(other.score) > float(r.score):
+				r = other
 	r["base_cloud"] = cloud
 	r["feat"] = feat
 	r["penalty"] = pen
+	# Only try to rescue a failed cast. Never replace a plausible glyph
+	# with Space, and keep all original competitors for the second read.
+	if r.label in ["X", "T", "two_bars"] and float(r.score) < _mixture_floor and "two_bars" in o.labels \
+			and feat[GlyphStructure.F_CROSS] == 0.0 and not q._own_labels.has(r.label) and not q._own_labels.has("two_bars"):
+		var bars := _shallow_bars(cloud.pts)
+		if not bars.is_empty():
+			var options := o.duplicate()
+			options.erase("chamfers")
+			var check := q.recognize_cloud(QPointRecognizer.make_cloud(bars), options)
+			if check.label == "two_bars" and float(check.score) >= Tuning.f("quality.clean_min") \
+					and float(check.score) - float(check.runner_up_score) >= _ambiguity:
+				r.merge(check, true)
 	stats_search_us += Time.get_ticks_usec() - t_s
 	return r
+
+
+## A short rising join can leave Space's corner signature far from the
+## template. Require the two vertical bars and a straight reverse slope.
+## Work from start to end so both mirror and reverse traces still work.
+static func _shallow_bars(p: PackedVector2Array) -> PackedVector2Array:
+	var none := PackedVector2Array()
+	var n := p.size()
+	var delta := p[-1] - p[0]
+	var h := absf(delta.y)
+	if h <= 0.0 or absf(delta.x) < 0.30 * h or absf(delta.x) > 0.85 * h:
+		return none
+	var uv := PackedVector2Array()
+	for pt in p:
+		uv.append((pt - p[0]) / delta)
+	var a := 0
+	var b := n - 1
+	for j in range(1, n >> 1):
+		if uv[j].y > uv[a].y:
+			a = j
+		if uv[n - 1 - j].y < uv[b].y:
+			b = n - 1 - j
+	var rise := uv[a].y - uv[b].y
+	if a < 5 or b > n - 6 or b - a < 4 or rise < 0.11 or rise > 0.60 \
+			or uv[a].y < 0.45 or uv[b].y > 0.55 or uv[a].y > 0.95 or uv[b].y < 0.05 \
+			or absf(uv[a].x) > 0.18 or absf(uv[b].x - 1.0) > 0.18:
+		return none
+	# Restore just the missing height, preserving the original deviations.
+	var out := PackedVector2Array()
+	for j in n:
+		var v := uv[j]
+		if j <= a or j >= b:
+			if absf(v.x - (0.0 if j <= a else 1.0)) > 0.18 or v.y < -0.05 or v.y > 1.05 \
+					or (j > 0 and j != b and v.y + 0.04 < uv[j - 1].y):
+				return none
+			v.y = v.y / uv[a].y if j <= a else (v.y - uv[b].y) / (1.0 - uv[b].y)
+		else:
+			var t := inverse_lerp(uv[a].x, uv[b].x, v.x)
+			if t < -0.05 or t > 1.05 or v.x + 0.05 < uv[j - 1].x or absf(v.y - (uv[a].y - rise * t)) > 0.10:
+				return none
+			v.y += lerpf(1.0 - uv[a].y, -uv[b].y, t)
+		out.append(v * delta + p[0])
+	return out
 
 
 func _glyph(pts: PackedVector2Array, sr: Dictionary, syms: Array, opts: Dictionary, strict: float, inner_stops: Array, skip_last_stop: int) -> RecognitionResult.Glyph:

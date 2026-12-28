@@ -382,7 +382,7 @@ func hold_ring(k: float) -> void:
 	var m := ring.material_override as ShaderMaterial
 	var full := k >= 1.0
 	m.set_shader_parameter("k", clampf(k, 0.0, 1.0))
-	m.set_shader_parameter("ink", part_colors[part_colors.size() - 1].lerp(Color.WHITE, 0.5 if full else 0.15))
+	m.set_shader_parameter("ink", line_color(pts.size() - 1).lerp(Color.WHITE, 0.5 if full else 0.15))
 	m.set_shader_parameter("gap", deg_to_rad(float((Tuning.value("hud.reticle_px") as Dictionary)["beam_gap_deg"])) * 0.5 if full else 0.0)
 	_place_ring()
 	if full and was >= 0.0 and was < 1.0:

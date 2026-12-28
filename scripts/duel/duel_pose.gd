@@ -177,7 +177,7 @@ func _fighter(m: DuelMatch, s: int, recipient: int, batch: BodyBatch) -> Diction
 		for k in count:
 			samples.append(tr.pts[roundi(float(k * (tr.pts.size() - 1)) / maxi(1, count - 1))])
 		data.line = [ci.strokes_begun, ci.lock_point, ci.stroke.screen_size, samples, tr.part_color(0),
-			tr.part_color(tr.part_count() - 1), ci.stroke.hand, ci.stroke.duration(), ci.hold_k]
+			tr.line_color(tr.pts.size() - 1), ci.stroke.hand, ci.stroke.duration(), ci.hold_k]
 		if s == recipient:
 			data.normal = ci.lock_normal
 	return data

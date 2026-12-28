@@ -114,18 +114,18 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 
 static func card_hint(slot: int) -> String:
 	match slot:
-		0: return Loc.t("For a Fire Mark, draw M, pause 0.2 s, then go down-right and up-right.")
+		0: return Loc.t("For a Fire Mark, draw M, pause briefly, then go down-right and up-right.")
 		1: return Loc.t("For an Earth Tether, draw a clockwise square, a straight line and a small loop at its tip.")
 		2: return Loc.t("Draw a triangle, then a wide flat loop below it. Release to orbit ice shards.")
 		STRUT: return Loc.t("For a Strut, draw a counterclockwise square, a straight line and a small loop. It pushes the ends apart.")
-		WATER_MARK: return Loc.t("For a Water Mark, draw a wave, pause 0.2 s, then go down-right and up-right.")
+		WATER_MARK: return Loc.t("For a Water Mark, draw a wave, pause briefly, then go down-right and up-right.")
 		5: return Loc.t("Draw M and keep holding. You can pause to charge. Circle the whole M once and release.")
 		6: return Loc.t("Draw M and keep holding. You can pause to charge. Go up a little, hook back toward your wizard and release.")
-		AIR_MARK: return Loc.t("Draw a clockwise spiral, pause 0.2 s, then go down-right and up-right.")
-		TK_MARK: return Loc.t("Draw C, pause 0.2 s, then go down-right and up-right.")
+		AIR_MARK: return Loc.t("Draw a clockwise spiral, pause briefly, then go down-right and up-right.")
+		TK_MARK: return Loc.t("Draw C, pause briefly, then go down-right and up-right.")
 		EARTH_ORBIT: return Loc.t("Draw a clockwise square, then a wide flat loop below it.")
 		AIR_ORBIT: return Loc.t("Draw a clockwise spiral, then a wide flat loop below it.")
-		ICE_MARK: return Loc.t("Draw a triangle, pause 0.2 s, then go down-right and up-right.")
+		ICE_MARK: return Loc.t("Draw a triangle, pause briefly, then go down-right and up-right.")
 		AIR_TETHER: return Loc.t("Draw a clockwise spiral, a straight line and a small loop at its tip. The wind clears steam.")
 		ICE_TETHER: return Loc.t("Draw a triangle, a straight line and a small loop. The short cord pushes back for 1 s. Fire melts it.")
 	return ""
@@ -173,9 +173,32 @@ func _suggestion(court: Courtyard) -> Dictionary:
 	return {}
 
 
+## Only describe the schools already coloured on the player's line.
+## An optional example does not tell us which ending they intend.
+static func brush_label(court: Courtyard) -> String:
+	if not court.caster.drawing:
+		return ""
+	var names: PackedStringArray = []
+	for id: String in court.casting.part_schools:
+		if not id.is_empty():
+			names.append(Loc.t(id.capitalize()))
+			if names.size() >= 2:
+				break
+	return "  ›  ".join(names)
+
+
+static func example_matches(court: Courtyard, slot: int) -> bool:
+	if not court.caster.drawing:
+		return true
+	var parts := court.casting.part_schools
+	return parts.is_empty() or ((parts[0] == "" or parts[0] == SCHOOL[slot].to_lower()) and (parts.size() < 2 or parts[1].is_empty()))
+
+
 func _guide(at: Vector2, court: Courtyard) -> void:
 	var tip := _suggestion(court)
 	var slot: int = tip.get("slot", _example)
+	if tip.is_empty() and not example_matches(court, slot):
+		return
 	var hint: String = card_hint(slot) if tip.is_empty() else tip.hint
 	var active: String = tip.get("active", "")
 	var w := _width - 40.0
@@ -324,12 +347,9 @@ func _lesson(corner: Vector2) -> void:
 	var text: String = lab.instruction()
 	if not lab.lesson and not lab.court.caster.charged():
 		text = Loc.t("Draw with right click") if lab.court.caster.swap_buttons else Loc.t("Draw with left click")
-		if lab.court.caster.drawing and _example in [1, AIR_TETHER, ICE_TETHER]:
-			text = Loc.t("Release, aim and click. Click a second point or spend one dash to pull yourself.")
-		elif lab.court.caster.drawing and _example == STRUT:
-			text = Loc.t("Release, aim and click. Pin a second point or spend one dash to move yourself.")
-		elif lab.court.caster.drawing and FORMS[_example] == "mark":
-			text = Loc.t("Release the %s mouse button. Aim and click. Hit the mark with a Bolt.") % (Loc.t("right") if lab.court.caster.swap_buttons else Loc.t("left"))
+		var live := brush_label(lab.court)
+		if not live.is_empty():
+			text = live
 	var w := _width - 40.0
 	var sequence: bool = lab.lesson and lab.lesson_step in [1, 6, 7]
 	var glyph_h := 124.0 if sequence else (90.0 if not glyphs.is_empty() else 0.0)
@@ -471,7 +491,7 @@ func _targets(at: Vector2) -> void:
 
 
 func _outcome(at: Vector2) -> void:
-	if lab.last.is_empty():
+	if lab.last.is_empty() or (not lab.comparing and (lab.court.caster.drawing or lab.court.caster.charged())):
 		return
 	var rows: Array = lab.comparison if lab.comparing else [lab.last]
 	for row: Dictionary in rows:

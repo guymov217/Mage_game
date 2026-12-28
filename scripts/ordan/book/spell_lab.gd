@@ -68,6 +68,7 @@ func _build() -> void:
 	stone = court.low_walls[1]
 	court.play()
 	court.caster.frame_clock = _headless
+	_select_alphabet()
 	court.casting.draw_then_aim = true
 	SpellLabel.policy = "world"
 	spells = DuelSpells.attach(court)
@@ -397,9 +398,16 @@ func _show_guide(_hand: int, _point: Vector3) -> void:
 		Slate.chalk(trace, symbols)
 
 
+## Free practice has the entire book. The introductory lesson keeps
+## its original alphabet so a partial first glyph has fewer competitors.
+func _select_alphabet() -> void:
+	court.casting.symbols = Caster.mvp_symbols() if lesson else GlyphShapes.all_symbols()
+
+
 func toggle_lesson() -> void:
 	_stone_delay = 0.0
 	lesson = not lesson
+	_select_alphabet()
 	if lesson and lesson_step >= LESSON.size():
 		lesson_step = 0
 

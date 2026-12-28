@@ -86,7 +86,13 @@ var live_reads := 0
 var live_us_total := 0
 var live_us_max := 0
 var last_reading: Dictionary = {}
-var symbols: Array = []             ## the symbols his strokes are read against (the MVP's schools')
+var symbols: Array = []:
+	set(value):
+		symbols = value
+		# Build missing template LUTs when entering a room or changing
+		# the spellbook rather than during the first stroke.
+		if recognizer != null:
+			recognizer.prepare_symbols(value)
 var last_cancel: Dictionary = {}
 var head_hit_until := -1.0          ## the clock until which a blow to his head makes the reading stricter
 var lost_hands := false
@@ -354,7 +360,9 @@ func _live() -> void:
 	var t := input.stroke_time()
 	var last_t := s.times[s.times.size() - 1]
 	# a stop of a comma's length: the line blinks and what comes next is a new part
-	if t - last_t >= Tuning.f("casting.comma_pause_s"):
+	# Waiting before the first movement is not an empty glyph. A phantom
+	# part here shifts every colour by one when the real comma arrives.
+	if t - last_t >= Tuning.f("casting.comma_pause_s") and tr.pts.size() - tr.part_starts[-1] >= 2:
 		if not _paused:
 			_paused = true
 			tr.flash()
@@ -367,6 +375,14 @@ func _live() -> void:
 	else:
 		_paused = false
 	if t < _next_read or s.size() <= _read_size:
+		# There may be only one live read between a fast glyph and release.
+		# A still pen can keep that colour without another recognition. Do not
+		# copy the preceding glyph or override a colour already established.
+		if _lead_n == 1 and s.size() == _read_size and part_schools[part].is_empty() \
+				and t - last_t >= Tuning.f("casting.live_read_s") * 0.5 \
+				and last_reading.get("school","") == _lead and not _lead.is_empty():
+			tr.set_part_color(part,school_color(_lead))
+			part_schools[part] = _lead
 		return
 	# the part drawn so far (the trace's own samples, screen px): long enough to read, and is it still a straight flick?
 	var from: int = tr.part_starts[mini(part, tr.part_starts.size() - 1)]
@@ -407,6 +423,29 @@ func _live() -> void:
 		tr.set_part_color(part, school_color(_lead))
 	if part_schools[0] != "":
 		_preview(s)
+
+
+## A quick glyph can end after just one live read, or skip its last
+## reading if the comma arrived during a slow frame. The hold check
+## already reads the wire once. Use that answer for the visible ink
+## without polling the recognizer again or painting a future part.
+func _settled_ink(r: RecognitionResult) -> void:
+	if r.echo or r.quality != RecognitionResult.Quality.CLEAN:
+		return
+	var tr := input.trace
+	if not is_instance_valid(tr):
+		return
+	var n := mini(r.glyphs.size(),mini(part_schools.size(),tr.part_count()))
+	for i in n:
+		if tr.part_starts[i] >= tr.pts.size():
+			continue
+		var glyph: RecognitionResult.Glyph = r.glyphs[i]
+		if glyph == null or glyph.confidence < Tuning.f("casting.color_confidence"):
+			continue
+		var id := Grammar.school_of(glyph)
+		if id != "" and part_schools[i] != id:
+			part_schools[i] = id
+			tr.set_part_color(i,school_color(id))
 
 
 ## Read a stationary flick once. A drifting mouse can change which 64 samples
@@ -467,6 +506,7 @@ func _hold() -> void:
 		_flick_wire = wire.q
 		_flick_ms = ms
 		var r := recognizer.recognize(sample, read_opts())
+		_settled_ink(r)
 		_flick = 1 if r.ending in ["bolt", "beam"] and not r.echo else 0
 		held_s = r.beam_hold_s if _flick == 1 else f.final_hold
 		_flick_held = held_s

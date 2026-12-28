@@ -1957,7 +1957,7 @@
  "Dry the ink at your feet with a Fire Nova.": [
   "scripts/creatures/trial_view.gd"
  ],
- "For a Fire Mark, draw M, pause 0.2 s, then go down-right and up-right.": [
+ "For a Fire Mark, draw M, pause briefly, then go down-right and up-right.": [
   "scripts/ordan/book/lab_slate.gd"
  ],
  "Release the %s mouse button. Aim and click. Hit the mark with a Bolt.": [
@@ -2541,7 +2541,7 @@
  "The crane turns wide. Aim a Fire Bolt at its wing.": [
   "scripts/creatures/trial_view.gd"
  ],
- "For a Water Mark, draw a wave, pause 0.2 s, then go down-right and up-right.": [
+ "For a Water Mark, draw a wave, pause briefly, then go down-right and up-right.": [
   "scripts/ordan/book/lab_slate.gd"
  ],
  "Hit the wet mark with one Bolt. Fire clears it.": [
@@ -2657,10 +2657,10 @@
  "Aim an Earth Bolt at a glowing arm or boot.": [
   "scripts/creatures/trial_view.gd"
  ],
- "Draw a clockwise spiral, pause 0.2 s, then go down-right and up-right.": [
+ "Draw a clockwise spiral, pause briefly, then go down-right and up-right.": [
   "scripts/ordan/book/lab_slate.gd"
  ],
- "Draw C, pause 0.2 s, then go down-right and up-right.": [
+ "Draw C, pause briefly, then go down-right and up-right.": [
   "scripts/ordan/book/lab_slate.gd"
  ],
  "Hit the mark with one basic Bolt.": [
@@ -2729,7 +2729,7 @@
  "A Time Bolt on the last pool slows one rise.": [
   "scripts/creatures/trial_view.gd"
  ],
- "Draw a triangle, pause 0.2 s, then go down-right and up-right.": [
+ "Draw a triangle, pause briefly, then go down-right and up-right.": [
   "scripts/ordan/book/lab_slate.gd"
  ],
  "With mana to spare, a Water Bolt stiffens one limb for 1 s. Earth shatters the ice. Fire clears the mark.": [
@@ -3349,7 +3349,7 @@
  "A lamp went dark under my crescent. The moth found another.": [
   "scripts/ordan/hub/story_glyphs.gd:37"
  ],
- "Something swallowed the last lantern. One bright cross broke the dark.": [
+ "Something swallowed the last lantern. One bright stroke broke the dark.": [
   "scripts/ordan/hub/story_glyphs.gd:38"
  ],
  "Arden slipped away. His double was still standing by the lamp.": [

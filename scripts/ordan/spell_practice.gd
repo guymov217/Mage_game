@@ -24,6 +24,7 @@ static func attach(c: Courtyard) -> Node:
 func _ready() -> void:
 	# This practice lane allows extra time to find a target after drawing.
 	# It uses the same recognizer, charged reticle and firing click as a duel.
+	court.casting.symbols = GlyphShapes.all_symbols()
 	court.casting.draw_then_aim = true
 	court.casting.charge_max_s = Tuning.f("casting.practice_aim_s")
 	var w: Wizard = court.wizards[0]

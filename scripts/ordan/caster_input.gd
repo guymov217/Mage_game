@@ -377,7 +377,7 @@ func begin(h: int) -> void:
 	last_trace = trace
 	rune.global_position = lock_point + lock_normal * 0.03
 	rune.visible = true
-	cam.overlay.begin_pen(vs, stroke)
+	cam.overlay.begin_pen(vs, stroke, trace)
 	stroke_started.emit(h, lock_point)
 
 

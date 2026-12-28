@@ -35,7 +35,7 @@ const LINES := {
 	"blood": "The less ink in my veins, the harder I can pull. It costs a drop.",
 	"necromancy": "I heard a bird rattling in the dark. Its bones remembered how to stand.",
 	"shadow": "A lamp went dark under my crescent. The moth found another.",
-	"light": "Something swallowed the last lantern. One bright cross broke the dark.",
+	"light": "Something swallowed the last lantern. One bright stroke broke the dark.",
 	"illusion": "Arden slipped away. His double was still standing by the lamp.",
 	"beasts": "A spark bounced off the silk. A beast carried its warmth through.",
 	"psychic": "My reflection raised a wand. I could see where it was aiming.",

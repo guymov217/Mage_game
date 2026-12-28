@@ -7,6 +7,7 @@ func test_practice_selects_real_carriers_and_resets_without_changing_the_duel() 
 	var c := Courtyard.open(self, true, true)
 	var kit: Variant = preload("res://scripts/ordan/spell_practice.gd").attach(c)
 	DuelSpells.attach(c)
+	t.eq(c.casting.read_opts().symbols,GlyphShapes.all_symbols(),"no missing schools in direct practice")
 	for n in 16:
 		await get_tree().physics_frame
 	t.eq(c.screens.size(), 1, "one practice board")

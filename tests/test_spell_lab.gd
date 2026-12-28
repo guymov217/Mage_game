@@ -33,6 +33,11 @@ func _key(key: Key) -> void:
 func test_target_keys_aim_a_real_ray_and_reset_rebuilds_the_court() -> void:
 	var lab := await _open()
 	var c := lab.court
+	t.eq(c.casting.read_opts().symbols,GlyphShapes.all_symbols(),"all 28 in free practice")
+	lab.toggle_lesson()
+	t.eq(c.casting.read_opts().symbols,Caster.mvp_symbols(),"first lesson keeps its own alphabet")
+	lab.toggle_lesson()
+	t.eq(c.casting.read_opts().symbols,GlyphShapes.all_symbols(),"free practice restores the whole book")
 	var f: Fighter = c.wizards[1].f
 	var dist: float = f.torso.global_position.distance_to(c.wizards[0].f.torso.global_position)
 	t.check(absf(dist - 12.0) < 0.15, "12 metre wizard lane")
@@ -52,7 +57,22 @@ func test_target_keys_aim_a_real_ray_and_reset_rebuilds_the_court() -> void:
 	await _key(KEY_R)
 	await Kit.steps(self, 3)
 	t.check(not is_instance_valid(c) and rebuilt.size() == 1 and rebuilt[0] == lab.court, "one new recorder binding")
+	t.eq(lab.court.casting.read_opts().symbols,GlyphShapes.all_symbols(),"free practice survives reset")
 	t.check(lab.select_target(1) and not lab.screen.broken and lab.screen.hp == lab.screen.hp_max, "fresh cover")
+	var cs := lab.court.casting
+	var ci := lab.court.caster
+	ci.begin(ci.wand_hand())
+	cs.part_schools = ["space", ""]
+	t.eq(Slate.brush_label(lab.court),Loc.t("Space"),"a pause keeps the actual school in view")
+	t.check(not Slate.example_matches(lab.court,0),"no Fire card while drawing Space")
+	cs.part_schools = ["fire", ""]
+	t.check(Slate.example_matches(lab.court,0),"keep the relevant example")
+	cs.part_schools[1] = "space"
+	t.eq(Slate.brush_label(lab.court),Loc.t("Fire")+"  ›  "+Loc.t("Space"),"both parts in drawing order")
+	t.check(not Slate.example_matches(lab.court,0),"single example steps aside for a pair")
+	ci.cancel("round")
+	t.eq(Slate.brush_label(lab.court),"","clear the label on cancellation")
+	t.check(Slate.example_matches(lab.court,0),"return the idle card")
 	await _close(lab)
 
 

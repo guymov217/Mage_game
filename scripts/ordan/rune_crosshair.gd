@@ -28,6 +28,7 @@ var hold := -1.0                 # 0..1: a held flick on its way to a Beam (Cast
 var cut := -1.0                  # 0..1: a hold cut short at the pen breaks its ring (break_hold), this far through it; < 0: none
 var _cut_k := 0.0
 var _cut_at := Vector2.ZERO
+var _ink_trace: WandTrace
 var _path: Stroke                # local hand only. Guests have a predicted Line2D instead.
 var dim := false                 # a stroke is being drawn: the crosshair steps back, the pen leads
 var form := ""                   # the charged form's reticle ("" the crosshair): bolt | beam | wall | rune | summon
@@ -58,7 +59,8 @@ static func fit_pen(offset: Vector2, half: Vector2) -> float:
 	return (START + SPAN * (reach - START) / (SPAN + reach - START)) / reach
 
 
-func begin_pen(viewport_size: Vector2, path: Stroke = null) -> void:
+func begin_pen(viewport_size: Vector2, path: Stroke = null, ink_trace: WandTrace = null) -> void:
+	_ink_trace = ink_trace
 	_pen_origin = viewport_size * 0.5
 	pen_fit = 1.0
 	_path = path
@@ -85,6 +87,7 @@ func end_pen() -> void:
 	hold = -1.0
 	pen_fit = 1.0
 	_path = null
+	_ink_trace = null
 	dim = false
 
 
@@ -118,6 +121,24 @@ static func rune_lines(s: float) -> Array:
 	return ChargeRules.rune_lines(s)
 
 
+## The zoomed-out copy belongs to the same live stroke as the 3D ribbon.
+## Use the ribbon's own points for a chain: its part boundaries are in
+## filtered samples, not raw high-frequency mouse reports.
+func _scaled_ink(width: float) -> void:
+	var tr := _ink_trace
+	if not is_instance_valid(tr) or tr.pts.size() < 2:
+		draw_polyline(_path.points,Color(PEN,0.45),width,true)
+		return
+	if tr.part_count() == 1:
+		draw_polyline(_path.points,Color(tr.part_color(0),0.65),width,true)
+		return
+	for i in tr.part_count():
+		var first := maxi(0,tr.part_starts[i]-1)
+		var end_at := tr.part_starts[i+1] if i+1 < tr.part_count() else tr.pts.size()
+		if end_at-first >= 2:
+			draw_polyline(tr.pts.slice(first,end_at),Color(tr.part_color(i),0.65),width,true)
+
+
 func _draw() -> void:
 	_profile = Vision.mode()
 	var vs := get_viewport_rect().size
@@ -139,7 +160,7 @@ func _draw() -> void:
 			# A faint, unmirrored copy shows the new scale during a large
 			# stroke. Draw the original points in one transform per frame.
 			draw_set_transform(_pen_origin * (1.0 - pen_fit), 0.0, Vector2.ONE * pen_fit)
-			draw_polyline(_path.points, Color(PEN.r, PEN.g, PEN.b, 0.45), maxf(1.5, 2.0 * k) / pen_fit, true)
+			_scaled_ink(maxf(1.5, 2.0 * k) / pen_fit)
 			draw_set_transform(Vector2.ZERO)
 		draw_circle(p, 9.0 * k, Color(PEN.r, PEN.g, PEN.b, 0.18))
 		draw_circle(p, 5.0 * k, Color(PEN.r, PEN.g, PEN.b, 0.45))
