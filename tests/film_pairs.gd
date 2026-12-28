@@ -107,10 +107,17 @@ const SHOTS := {
 const Wide := preload("res://tests/pair_duel_kit.gd")
 # Optional close examples for the wound-dependent spells. Unlabelled
 # comparisons continue to use an untouched yard with no preceding cut.
+const MATERIAL_SHOTS := ["animation+fire", "animation+earth"]
 const WOUND_SHOTS := {
 	"telekinesis+blood": "drawn_from", "blood+telekinesis": "wrung",
 	"blades+blood": "ragged", "blood+blades": "crimson",
 	"water+blood": "scent", "earth+blood": "swelling", "fire+blood": "boiled",
+}
+# Pressure close-ups run on a fresh field. Only a hit credited to the
+# filmed cast and the correct body may certify the shot.
+const PRESSURE := {
+	"fire+arcane": "sealed", "arcane+fire": "branded", "water+arcane": "front",
+	"arcane+water": "swept", "ice+arcane": "pinned", "arcane+ice": "sealed",
 }
 const TAKE_S := 2.6
 const WIDE_S := 1.7
@@ -234,11 +241,13 @@ func _run() -> void:
 		_shot = 0
 		# Each angle uses the same intact yard. Once torn out, a real
 		# support or a wooden prop cannot be used in the next take.
-		var stock := _pair_id in ["animation+fire", "animation+earth"] and not film_endings and OS.get_environment("CAST") == ""
+		var stock := _pair_id in MATERIAL_SHOTS and not film_endings and OS.get_environment("CAST") == ""
 		# A second blade through the very same cut is a follow-up.
 		# Give each angle fresh skin so each hit earns its own wound.
 		var blade := OS.get_environment("PAIR_SCENE") == "wounds" and _pair_id in ["blades+blood", "blood+blades"] and not film_endings and OS.get_environment("CAST") == ""
-		for index in (3 if stock or blade else 1):
+		var pressure := OS.get_environment("PAIR_SCENE") == "pressure" and PRESSURE.has(_pair_id) and not film_endings and OS.get_environment("CAST") == ""
+		var fresh := stock or blade or pressure
+		for index in (3 if fresh else 1):
 			_stands = false
 			_drawing = false
 			pace = 1.0
@@ -247,7 +256,7 @@ func _run() -> void:
 			_due.clear()
 			casts_std = []
 			get_viewport().disable_3d = true
-			await _session(_pair_id, index if stock or blade else -1)
+			await _session(_pair_id, index if fresh else -1)
 			close.queue_free()
 			await Kit.close(self, m)
 			m = null
@@ -291,6 +300,7 @@ func _session(id: String, single := -1) -> void:
 	m.inputs[1].frame_clock = true
 	var observed := {}
 	# Opt in for the iron examples only. Standard comparison takes stay unarmoured.
+	var pressure_demo := OS.get_environment("PAIR_SCENE") == "pressure" and PRESSURE.has(id)
 	var wound_demo := OS.get_environment("PAIR_SCENE") == "wounds" and WOUND_SHOTS.has(id)
 	var iron_demo := OS.get_environment("PAIR_SCENE") == "iron" and std
 	if iron_demo and id in ["ice+metal", "metal+blades"]:
@@ -304,10 +314,17 @@ func _session(id: String, single := -1) -> void:
 				live.blows.append(h.school))
 	if setup or remains:
 		_stands = true
-	if setup or single >= 0 or iron_demo or remains or wound_demo:
+	if setup or single >= 0 or iron_demo or remains or wound_demo or pressure_demo:
 		pairs_of(m).said.connect(func(c: Node, what: String) -> void:
 			if c.spec.subject + "+" + c.spec.payload == id:
 				observed[what] = c.told[what] if remains else true
+				if pressure_demo and c.ev == live.get("pressure_cast"):
+					var body_value: Variant = c.told[what]
+					if what == PRESSURE[id]:
+						var target := m.wizard(1).f
+						live.contact = (body_value is int and body_value == target.get_instance_id()) or (body_value is VoxelPart and body_value.fighter == target)
+					if what == "second":
+						live.second = body_value == live.get("rear")
 				if wound_demo and c.ev == live.get("wound_receipt") and what == WOUND_SHOTS[id]:
 					var foe_body := m.wizard(1).f
 					if what == "drawn_from":
@@ -370,7 +387,7 @@ func _session(id: String, single := -1) -> void:
 		var foe := m.wizard(1).f
 		if iron_demo:
 			observed.clear()
-		if std and _shot > 0 and not (single >= 0 and wound_demo):
+		if std and _shot > 0 and not (single >= 0 and (wound_demo or pressure_demo)):
 			get_viewport().disable_3d = not film_endings
 			await Kit.steps(self, REST)              # (a man held a moment ago cannot be held again: defense.cc_immunity_s)
 			for i in 2:
@@ -403,6 +420,10 @@ func _session(id: String, single := -1) -> void:
 					continue
 				bone.state = SolidPieces.REST
 				bone.ground = true
+		var pressure_close: bool = pressure_demo and "close" in row and row[1] == "bolt"
+		if pressure_close:
+			_stands = true
+			await Kit.steps(self, 40)
 		var wound_close: bool = wound_demo and "close" in row and row[1] == "bolt"
 		var open_first: bool = wound_close and id in ["telekinesis+blood", "water+blood", "fire+blood"]
 		if open_first:
@@ -477,6 +498,8 @@ func _session(id: String, single := -1) -> void:
 		if std:
 			var receipt: CastEvent = pairs_of(m).last.ev if out else m.casters[0].charge.ev
 			var spell: SpellSpec = receipt.spec
+			if pressure_demo:
+				live.pressure_cast = receipt
 			if wound_close:
 				live.wound_receipt = receipt
 				live.wound_seen = false
@@ -494,6 +517,27 @@ func _session(id: String, single := -1) -> void:
 			m.court.add_wood_screen(back, PI * 0.5)
 			await Kit.steps(self, 5)
 			aim_at(m, foe.torso.global_position)
+		if pressure_close:
+			var lane := (foe.torso.global_position - m.wizard(0).f.torso.global_position).slide(UP).normalized()
+			var feet := foe.torso.global_position.slide(UP)
+			if id == "ice+arcane":
+				m.court.add_wood_screen(feet + lane * 0.72, PI * 0.5)
+				await Kit.steps(self, 5)
+			if id == "water+arcane":
+				# Stage a real second target in the path, without editing either hit.
+				CreatureDirector.encounters()
+				var director := CreatureDirector.new()
+				director.name = "OpenCreatures"
+				director.yard = m.court
+				director.wizard = m.wizard(0)
+				director.caster = m.court.casting
+				m.court.add_child(director)
+				var rear := director.spawn("alchemy_toad", feet + lane * 1.68 + UP * 0.71)
+				if not check(is_instance_valid(rear), "a second target in the lane"):
+					continue
+				live.rear = rear.get_instance_id()
+				await Kit.steps(self, 4)
+			aim_at(m, feet + UP * 0.84 if id == "water+arcane" else foe.torso.global_position)
 		var fired := _frame
 		if "threat" in row:
 			_threat(foe)
@@ -519,6 +563,11 @@ func _session(id: String, single := -1) -> void:
 		var answer := id == "telekinesis+ice" and "close" in row
 		var replied := false
 		for i in n:
+			if pressure_demo and i == 6:
+				# A new field for each angle means no earlier cast can satisfy this.
+				var active: Variant = pairs_of(m).last
+				check(is_instance_valid(active) and active != before and active.ev == live.pressure_cast and active.is_inside_tree(),
+					"live cast " + id + " " + row[1])
 			if answer and not replied and not m.casters[1]._twist_direction().is_zero_approx():
 				replied = true
 				_cast_back()
@@ -541,6 +590,12 @@ func _session(id: String, single := -1) -> void:
 			elif close.current:
 				_close_up(star, false)
 			await get_tree().physics_frame
+		if pressure_close:
+			print("FILM pressure ", id, " ", _frame, " ", observed.keys())
+			check(live.get("contact", false), "rival contact " + id + " " + PRESSURE[id])
+			if id == "water+arcane":
+				check(live.get("second", false), "the same jet hits the toad behind the rival")
+			live.erase("pressure_cast")
 		if wound_close:
 			print("FILM wound ", id, " ", observed.keys())
 			check(live.get("wound_seen", false), "rival wound " + id + " " + WOUND_SHOTS[id])
@@ -581,7 +636,7 @@ func _session(id: String, single := -1) -> void:
 			await frames(290)
 			book.queue_free()
 			await frames(3)
-		if single >= 0 and not wound_demo:
+		if single >= 0 and id in MATERIAL_SHOTS:
 			print("FILM material ", id, " ", observed.keys())
 			check(observed.has("lifted") and (row[1] != "wall" or observed.has("barricade")), "real material " + id + " " + row[1])
 		print("FILM take ", _shot, " ", began, " ", fired, " ", _frame)

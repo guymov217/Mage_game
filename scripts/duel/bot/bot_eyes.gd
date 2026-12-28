@@ -127,7 +127,7 @@ func _sees_flame(cam: MagisterCam, f: Fighter) -> bool:
 		if not is_instance_valid(p) or p.severed or p.missing:
 			continue
 		for spot: Dictionary in p.spots:
-			if spot.kind == "fire" and spot.t > 0.0 and visible(cam, Fire.spot_world(p, spot)):
+			if spot.kind in ["fire", "sealed_fire"] and spot.t > 0.0 and visible(cam, Fire.spot_world(p, spot)):
 				return true
 	if ClothLayer.on():
 		for s: ClothSurface in ClothLayer.surfaces_of(f):

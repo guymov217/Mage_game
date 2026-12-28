@@ -225,6 +225,9 @@ func strike(f: Fighter, part: VoxelPart, at: Vector3, way: Vector3, J: float, sc
 			blocked[f.get_instance_id()] = true
 			note("caught_by_frost")
 			return null
+		if SpellHits.turned_by_ice(part, kind, school):
+			note("deflected", part)
+			return null
 		at = _comes_in(part, at, way)
 	var h := HitEvent.new()
 	h.caster_id = source.slot if is_instance_valid(source) else -1

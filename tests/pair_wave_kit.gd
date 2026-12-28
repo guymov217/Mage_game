@@ -41,7 +41,7 @@ func _open_cells(f: Fighter) -> int:
 
 # These casts all deliver a body contact. Older sweeps also exercise
 # indirect world effects, so keep their dedicated evidence unchanged.
-const DIRECT_SWEEP := ["pyre", "emberhold", "undertide", "keelbone", "backstop", "bellows", "frozen_dead", "caltrops", "slingbone", "wall_wrestler", "bone_carrier", "dead_cut", "flare", "rainbow", "heat_mirage", "scrapwind", "sunstone", "spall", "glitter_wake", "thermal", "shutter", "wand_pinch", "glint", "surgical", "cautery", "regrowth", "cleansing", "healing_spring", "ball_chain", "root_wedge", "spring_breeze", "fan_leaf", "frost_cocoon", "rime_hoop", "wound_root", "razorleaf", "blood_plume", "scald", "scab_wind", "red_mist", "chilblain", "red_crust", "blood_bank", "wring", "ripsaw", "crimson", "blood_scent", "bruise_bleed"]
+const DIRECT_SWEEP := ["pyre", "emberhold", "undertide", "keelbone", "backstop", "bellows", "frozen_dead", "caltrops", "slingbone", "wall_wrestler", "bone_carrier", "dead_cut", "flare", "rainbow", "heat_mirage", "scrapwind", "sunstone", "spall", "glitter_wake", "thermal", "shutter", "wand_pinch", "glint", "surgical", "cautery", "regrowth", "cleansing", "healing_spring", "ball_chain", "root_wedge", "spring_breeze", "fan_leaf", "frost_cocoon", "rime_hoop", "wound_root", "razorleaf", "blood_plume", "scald", "scab_wind", "red_mist", "chilblain", "red_crust", "blood_bank", "wring", "ripsaw", "crimson", "blood_scent", "bruise_bleed", "sealed_flame", "pressed_brand", "laminar", "washdown", "impale", "force_ice"]
 const SweepCast := preload("res://scripts/duel/pairs/pair_cast.gd")
 
 
@@ -133,7 +133,8 @@ func _form(id: String, form: String) -> void:
 		"cautery", "regrowth", "cleansing", "healing_spring", "ball_chain", "root_wedge",
 		"spring_breeze", "fan_leaf", "frost_cocoon", "rime_hoop", "wound_root", "razorleaf",
 		"blood_plume", "scald", "scab_wind", "red_mist", "chilblain", "red_crust",
-		"blood_bank", "wring", "ripsaw", "crimson", "blood_scent", "bruise_bleed"] else 2.6
+		"blood_bank", "wring", "ripsaw", "crimson", "blood_scent", "bruise_bleed",
+		"sealed_flame", "pressed_brand", "laminar", "washdown", "impale", "force_ice"] else 2.6
 	await lane(m, close_gap if form in ["burst", "nova"] else 5.0)
 	var f := m.wizard(1).f
 	var me := m.wizard(0).f

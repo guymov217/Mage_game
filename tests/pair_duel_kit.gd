@@ -1,6 +1,12 @@
 extends "res://tests/pair_kit.gd"
 ## A real offline duel, without the School Lab, whose books hold the unique pairs.
-const BOOK := {"bruise_bleed": ["square", "drop"],
+const BOOK := {"force_ice": ["infinity", "triangle"],
+	"impale": ["triangle", "infinity"],
+	"washdown": ["infinity", "wave"],
+	"laminar": ["wave", "infinity"],
+	"pressed_brand": ["infinity", "M"],
+	"sealed_flame": ["M", "infinity"],
+	"bruise_bleed": ["square", "drop"],
 	"blood_scent": ["wave", "drop"],
 	"crimson": ["drop", "barb"],
 	"ripsaw": ["barb", "drop"],

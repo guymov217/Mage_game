@@ -845,6 +845,52 @@ func test_blood_orders_use_their_own_cut_and_the_rivals_sighting() -> void:
 	await Kit.close(self, m)
 
 
+func test_force_with_fire_water_and_ice_reads_the_ground_and_the_pen() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "wait for a sighting in an open lane"):
+		await Kit.close(self, m)
+		return
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).slide(UP).normalized()
+	var close := runner.merged({"pos": me.pos + axis * 2.71}, true)
+	var stop := runner.merged({"vel": Vector3.ZERO}, true)
+	var drawing := stop.merged({"drawing": true}, true)
+	var distant := drawing.merged({"pos": me.pos + axis * 8.17}, true)
+	var none := {"fire+arcane": "", "arcane+fire": "", "water+arcane": "",
+		"arcane+water": "", "ice+arcane": "", "arcane+ice": ""}
+	_shadow_plays(sense, me, close, "rush inside the lane", {
+		"fire+arcane": "nova", "arcane+fire": "nova", "water+arcane": "nova",
+		"arcane+water": "burst", "ice+arcane": "burst", "arcane+ice": "nova"})
+	_shadow_plays(sense, me, runner, "a moving target and an open floor", {
+		"fire+arcane": "wall", "arcane+fire": "wall", "water+arcane": "",
+		"arcane+water": "wall", "ice+arcane": "", "arcane+ice": "bolt"})
+	_shadow_plays(sense, me, drawing, "a steady visible pen in range", {
+		"fire+arcane": "beam", "arcane+fire": "beam", "water+arcane": "beam",
+		"arcane+water": "", "ice+arcane": "beam", "arcane+ice": "beam"})
+	_shadow_plays(sense, me, distant, "a distant drawing", {
+		"fire+arcane": "bolt", "arcane+fire": "bolt", "water+arcane": "bolt",
+		"arcane+water": "bolt", "arcane+ice": ""})
+	_shadow_plays(sense, me, distant.merged({"drawing": false}, true), "the pen was put away", {"water+arcane": ""})
+	_shadow_plays(sense, me, runner, "no wall in a beam-only book", none, ["beam"])
+	_shadow_plays(sense, me, close, "no close-only option in a wall book", {
+		"fire+arcane": "wall", "arcane+fire": "wall", "arcane+water": "wall",
+		"water+arcane": "", "ice+arcane": "", "arcane+ice": ""}, ["wall"])
+	for target: Dictionary in [close, runner, drawing, distant]:
+		_shadow_plays(sense, me, target.merged({"ward": true}, true), "do not waste either order on Ward", none)
+	_shadow_plays(sense, me, close.merged({"airborne": true}, true), "a leap clears the floor", {
+		"fire+arcane": "", "arcane+fire": "", "water+arcane": "",
+		"arcane+water": "", "ice+arcane": "burst", "arcane+ice": "nova"})
+	await _shadow_corner(m, me, runner)
+	_shadow_plays(sense, me, stop, "the stone closes an otherwise open exit", {"ice+arcane": "bolt", "arcane+ice": ""})
+	pairs_of(m).water_floor.lay((runner.pos as Vector3).slide(UP), 0.92, 2.0)
+	t.check(sense.now(me, runner).wet, "the exposed lane now contains a real pool")
+	_shadow_plays(sense, me, drawing, "a wet hem rules out the two fire openings", {
+		"fire+arcane": "", "arcane+fire": "", "water+arcane": "beam", "ice+arcane": "beam"})
+	await Kit.close(self, m)
+
+
 func _gem_at(c: Node) -> Vector3:
 	for g: Dictionary in c.gems:
 		return (g.at as Vector3) + UP * 0.8
