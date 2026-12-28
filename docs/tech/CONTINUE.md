@@ -284,3 +284,17 @@ Base `d468eeee3554792197d4e8cd773b0d607c53147d`, Linux Godot 4.7.2 ed1daf0bf. Co
 - In command order, 19/19 (238.337 s), 29/29 (389.625 s), 25/25 (206.737 s), then 120/120 (392.407 s). All exited zero. Matched all 73 distinct methods to source. The shared wave checked 15 wall comparisons at 12 m, maximum overlap 0.392524 rounded up.
 - Four scripted Imbue preparations needed a second candidate, two each for Felled Tree and Spark Fork. Independently, all five orders × eight forms × seeds 12/24/36 (noise 0.16/0.28/0.40) produced exact paid first launches through live input, without retries. This probe measures release only.
 - No scoped failure required a code change. Bone Porter remains with its separate job. Full integration gate and visual review remain open.
+
+
+## 29 December · AP follow-up test separation on game/cloud-ap-followup-2026-12-29
+
+This branch starts at AP handoff d3fac7a2 (d468eeee source, AO 9a084a7b). The separate game/cloud-porter-fix-2026-12-28 branch is not touched. Bone Porter remains uncounted until its two passenger reproductions and the full AP gate are rerun together.
+
+Added tests/test_pairs_ap_remaining.gd and registered test_pairs_ap_remaining in tests/GATE.txt. The suite names the five non-Porter AP orders explicitly (Behemoth, Waxing, Felled Tree, Spark Fork and Hanging Lens), requires all eight forms, checks their own pair scripts, excludes Bone Porter, and exercises independent wizard, creature, other-seat, Ward and bot/contact checks. This is preparation only: no Godot run was performed in this handoff, so no new verified pair is counted.
+
+Current evidence remains:
+- 261/756 ordered pairs verified through AO; 495 AP-related drafts are not verification.
+- AP five first-release evidence on game/cloud-ap-five-2026-12-28 was 120/120 release probes, with 73 distinct methods matched to source; full integration and visual review remain open.
+- game/cloud-porter-fix-2026-12-28 reports 9/9 Bone Porter tests passed after the carry/brace fix, but AP is still not certified.
+- Next cloud run: execute test_pairs_ap_remaining, then the five AP suites, test_pairs_ap_provenance, test_pairs_wave3ap, test_necromancy_pose, and the full gate on Godot 4.7.2. Inspect Ray/Bolt and eight-form results, wizard/creature/Ward/bot outcomes, sound events and the visual review before counting anything.
+- No video or stills are due: the 50-new-verification threshold has not been reached.
