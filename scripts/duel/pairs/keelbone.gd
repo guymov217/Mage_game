@@ -295,6 +295,14 @@ func conduct(at: Vector3, r: float, _seat: int) -> void:
 			note("jolt", f)
 
 
+func pry_grip(f: Fighter) -> bool:
+	if hook.is_empty() or hook.f != f:
+		return false
+	hook.clear()
+	note("rescued", f)
+	return true
+
+
 func released(why: String, at: Vector3) -> void:
 	if why not in ["retired", "evicted"]:
 		splash(at + UP, UP, 15, 1.97, 0.066, Bone.RIBS)

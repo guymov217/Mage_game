@@ -1210,8 +1210,22 @@ func _hold(f: Fighter, P: float, s: float) -> void:
 		h["at"] = Vector3(f.torso.global_position.x, 0.0, f.torso.global_position.z)
 		_roots[f.get_instance_id()] = [self, h]
 	_holds.append(h)
+	if kind == "hang" and not is_in_group(&"pry_hangs"):
+		add_to_group(&"pry_hangs")
 	if Knockback.current != null and is_instance_valid(Knockback.current):
 		Knockback.current.grip_guard[f.get_instance_id()] = clock() + s
+
+
+## A rescued hang has no final throw. Never release an ice root.
+func pry_hang(f: Fighter) -> bool:
+	for h: Dictionary in _holds:
+		if h.kind == "hang" and not h.ended and h.f == f:
+			_release(h, "rescued")
+			var fall := float(Tuning.arr("knockback.down_s")[0]) if h.tier >= Knockback.DOWN else 0.0
+			if f.state == "down" and f.down_timer <= float(h.s) - float(h.t) + fall + 0.07:
+				f.down_timer = minf(f.down_timer, 0.093)
+			return true
+	return false
 
 
 func _run_holds(dt: float) -> void:

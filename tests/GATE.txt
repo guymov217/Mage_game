@@ -679,3 +679,12 @@ test_pairs_impale
 test_pairs_force_ice
 test_pairs_wave3ac
 test_pairs_ac_provenance
+test_pairs_through_blow
+test_pairs_bound_boulder
+test_pairs_even_step
+test_pairs_jetstream
+test_pairs_force_cube
+test_pairs_pry
+test_pairs_wave3ad
+test_pairs_ad_provenance
+test_pairs_ad_returns

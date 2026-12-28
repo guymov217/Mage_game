@@ -16,7 +16,7 @@ func ride(dt: float) -> void:
 			cells.erase(k)
 	for f: Fighter in cast.Growth.bodies():
 		var id := f.get_instance_id()
-		var on: bool = f.alive and is_instance_valid(f.torso) and not f.in_air() and not under(f).is_empty()
+		var on: bool = f.alive and is_instance_valid(f.torso) and not f.has_meta(&"even_sole") and not f.in_air() and not under(f).is_empty()
 		if on and not riders.has(id) and not f.has_meta(ON):
 			riders[id] = f
 			f.set_meta(ON, cast.cast_id)

@@ -193,7 +193,7 @@ func _feet() -> void:
 				var limb := leg(f)
 				blow(f, limb, limb.global_position, -f.torso.linear_velocity.slide(UP).normalized() if f.torso.linear_velocity.slide(UP).length() > 0.4 else flat_aim(), budget * float(cfg.jerk_k), "earth", "blunt")
 				pay_off(f, flat_aim(), float(cfg.recoil_mps) * 0.5, _plaster(0.6, 0.4), "earth")
-		elif not is_instance_valid(_grips.get(id)) or _grips[id].done:
+		elif not f.has_meta(&"even_sole") and (not is_instance_valid(_grips.get(id)) or _grips[id].done):
 			f.slow(0.15, float(cfg.drag_k))
 			if fposmod(age + id % 7 * 0.05, 0.5) < 0.0084 and f.torso.linear_velocity.slide(UP).length() > 0.6:
 				waves.append({"at": bog.place(wet[0]), "t": 0.4})

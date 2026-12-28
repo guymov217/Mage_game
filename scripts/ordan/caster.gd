@@ -802,6 +802,20 @@ func fire(at: Dictionary = {}) -> bool:
 
 ## The charged spell is gone without leaving: the round ended ("dropped"), his wand arm cut off or the wand lost from that
 ## hand ("fizzled"). Its mana stays paid. Nothing when none waits.
+## A forcibly dropped wand interrupts its hand's unfinished stroke,
+## charge or held Beam. It cannot refund or replay a paid release.
+func lost_wand(hand: int) -> void:
+	if input != null:
+		if input.drawing and input.stroke != null and input.stroke.hand == hand:
+			input.cancel("wand_lost")
+		if input.fire_hand == hand:
+			input.unpress(hand)
+	if not _beam.is_empty() and int(_beam.get("hand", -1)) == hand:
+		_beam.clear()
+	if charge != null and charge.ev.hand == hand:
+		drop_charge("wand_lost")
+
+
 func drop_charge(how: String) -> void:
 	if charge == null:
 		return

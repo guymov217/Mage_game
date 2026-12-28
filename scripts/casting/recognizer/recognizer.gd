@@ -1086,9 +1086,26 @@ func _ring_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, t
 		last = k
 		var glyph := pts.slice(0, k + 1)
 		var form := _loop_form(pts, k, glyph)
+		# A closed figure can return to its starting dot just as the
+		# hand turns out into a larger ring. The sweep from the dot
+		# can include that turn. Check the next sample only while
+		# the figure is still closed and the ring contains it.
+		var leaving := false
+		if form.is_empty() and _has_power("nova") and k < n - 10:
+			var gap := pts[k].distance_to(pts[0])
+			if gap < 0.5 * CLOSED_END_FRAC * _bbox(glyph).size.length() \
+					and pts[k - 1].distance_to(pts[0]) >= gap and pts[k + 1].distance_to(pts[0]) > gap \
+					and pts[k + 1].distance_to(pts[0]) < CLOSED_END_FRAC * _bbox(glyph).size.length() \
+					and _rings(pts, k + 1) and not _curls_on(pts, k + 1):
+				leaving = true
+				k += 1
+				glyph = pts.slice(0, k + 1)
+				form = {"ending": "nova", "dir": Vector2.ZERO}
 		if form.is_empty():
 			continue
 		var sr := _search(glyph, syms, opts, strict)
+		if leaving and (sr.label == "" or not GlyphBank.is_closed(sr.label)):
+			continue
 		if sr["label"] != "" and float(sr["score"]) > top:
 			top = float(sr["score"])
 			read = sr["label"]

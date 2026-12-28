@@ -1,0 +1,139 @@
+extends "res://tests/pair_robe_kit.gd"
+
+
+func windy_paid(c: Node, id: String, form: String) -> bool:
+	return t.check(is_instance_valid(c) and c.ev.stroke != null and c.ev.mana_after < c.ev.mana_before
+		and c.spec.subject == GlyphBank.school_of(BOOK[id][0]) and c.spec.payload == GlyphBank.school_of(BOOK[id][1])
+		and c.spec.form == form, id + " paid exact hand and ending")
+
+
+func windy_ward(id: String) -> void:
+	var m := await duel()
+	await lane(m, 5.0, 5.0)
+	var ci := m.court.caster
+	ci.press(1 - ci.wand_hand())
+	await Kit.steps(self, 22)
+	var c := await rival_casts(m, BOOK[id])
+	if windy_paid(c, id, "bolt"):
+		var marks: Dictionary = c.told
+		var hits: Dictionary = c.struck
+		await Kit.steps(self, HZ)
+		t.check(marks.has("ward") and hits.is_empty() and not marks.has("paid_off") and not marks.has("pressure"), "Ward keeps wind out")
+	ci.unpress(1 - ci.wand_hand())
+	await Kit.close(self, m)
+
+
+func windy_bot(key: String) -> void:
+	var m := await duel({"foe": "bot", "bot_tier": 5})
+	await lane(m, 8.1, 5.0)
+	if t.check(await until(HZ, func(): return m.bot._pairs != null), "book ready"):
+		m.bot.set_physics_process(false)
+		var fan := key == "air+arcane"
+		var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+		var foe := {"pos": me.pos + Vector3.LEFT * 8.6, "vel": Vector3.ZERO, "slot": 0,
+			"airborne": false, "down": false, "drawing": true, "ward": false}
+		var offer := func() -> String:
+			for row: Dictionary in m.bot._pairs.reasons(me, foe, ["nova", "wall", "bolt", "beam", "burst"]):
+				if row.pair == key:
+					return row.form
+			return ""
+		t.eq(offer.call(), "bolt", "clear distant attack")
+		foe.ward = true
+		t.eq(offer.call(), "", "do not spend into a Ward")
+		foe.ward = false
+		foe.airborne = true
+		t.eq(offer.call(), "" if fan else "bolt", "select the ruled front on the ground")
+		foe.airborne = false
+		foe.drawing = false
+		foe.pos = me.pos + Vector3.LEFT * 4.96
+		foe.vel = Vector3.RIGHT * 4.91 if fan else Vector3.ZERO
+		t.eq(offer.call(), "burst" if fan else "beam", "broad fan for a runner, column for a still target")
+		foe.pos = me.pos + Vector3.LEFT * 2.55
+		foe.vel = Vector3.RIGHT * 4.91
+		foe.drawing = true
+		t.eq(offer.call(), "nova" if fan else "burst", "make space against a charge")
+	await Kit.close(self, m)
+
+
+func windy_sleeve(id: String) -> void:
+	if id in ["even_step", "jetstream"]:
+		await _wind_cloth(id, false, true)
+		await _wind_cloth(id, true, true)
+	else:
+		await _wind_cloth(id, true, false)
+
+
+func _wind_gap(c: Node, me: Fighter, f: Fighter, close: bool, label: String) -> void:
+	var target := f.torso
+	var start := me.torso.global_position
+	var face := target.to_global(target.to_local(start).clamp(-target.half_ext, target.half_ext))
+	var gap := start.distance_to(face)
+	var clear: bool = c.sees(start, face)
+	print("WIND %s close=%s at_contact=%.3f reach=%.3f clear=%s" % [label, close, gap, c.cfg.reach_m, clear])
+	t.check(c.coat > 0.0 and clear and (gap <= float(c.cfg.reach_m)) == close,
+		"only the close attacker is inside actual sleeve reach in an open lane")
+
+
+func _wind_cloth(id: String, close: bool, measure: bool) -> void:
+	var m := await lab_match(BOOK[id], {"foe": "still"} if measure else {})
+	await lane(m, 1.61 if close else 5.0, 5.0)
+	var f := m.wizard(1).f
+	var me := m.wizard(0).f
+	var c := await cast_pair(m, BOOK[id], "imbue", f.torso.global_position, 0.16)
+	if windy_paid(c, id, "imbue"):
+		var marks: Dictionary = c.told
+		var applied := []
+		c.body_affected.connect(func(who: Fighter): applied.append(who.get_instance_id()))
+		if measure:
+			if close:
+				# Close only after the draw. Both stances have time to settle.
+				f.teleport(foot_of(me) + Vector3.RIGHT * 1.43, true)
+				await Kit.steps(self, 9)
+			_wind_gap(c, me, f, close, id)
+		for i in 2:
+			var h := HitEvent.new()
+			h.caster_id = f.slot
+			h.school = "earth"
+			h.kind = "blunt"
+			h.velocity = Vector3.LEFT * 9.0
+			h.mass_kg = 1.0
+			HitQueue.current.push(h, me, me.torso, 9.0, me.torso.global_position + Vector3.RIGHT * 0.1, 77 + i, Vector3.LEFT)
+		m.court.hits.drain()
+		t.check(c.coat <= 0.0 and marks.has("shed") and applied.is_empty(), "one deferred reply")
+		if close:
+			t.check(await until(HZ, func(): return marks.has("returned")), "contact answered by a real air strike")
+			await Kit.steps(self, 10)
+			t.check(applied == [f.get_instance_id()] and marks.get("pressure") == f.get_instance_id(), "the right wizard once")
+		else:
+			await Kit.steps(self, HZ)
+			t.check(applied.is_empty() and not marks.has("returned") and not marks.has("pressure"), "a distant attacker spends the coat but escapes the wind")
+	await Kit.close(self, m)
+
+
+func windy_beast(id: String, stray: bool) -> void:
+	var d := await room("alchemy_toad")
+	var beast: Creature = d.active[0]
+	var target := beast.get_instance_id()
+	var me := d.wizard.f
+	var c := await coat_in_room(d, beast, BOOK[id])
+	if windy_paid(c, id, "imbue"):
+		var marks: Dictionary = c.told
+		var applied := []
+		c.body_affected.connect(func(who: Fighter): applied.append(who.get_instance_id()))
+		me.teleport(Vector3(beast.pos().x, 0.0, beast.pos().z) + beast.brain.gaze_axis().slide(UP).normalized() * 1.41, true)
+		await Kit.steps(self, 3)
+		var before: int = beast.visual.cell_count()
+		me.untouchable = false
+		if stray:
+			t.check(d.strike_at(d.player() + UP * 2.0, "earth", 0.4), "falling debris")
+		else:
+			d.strike(beast, "earth", 0.4)
+		d.yard.hits.drain()
+		t.check(marks.has("shed") and c.coat <= 0.0 and applied.is_empty(), "no re-entry from the hit queue")
+		if stray:
+			await Kit.steps(self, 22)
+			t.check(applied.is_empty() and not marks.has("returned"), "never choose a nearby bystander")
+		else:
+			t.check(await until(HZ, func(): return not is_instance_valid(beast) or not beast.alive or beast.visual.cell_count() < before), "the attacking beast loses cells")
+			t.check(applied == [target] and marks.get("returned") == target and marks.get("pressure") == target, "one reply to the real attacker")
+	await shut(d)

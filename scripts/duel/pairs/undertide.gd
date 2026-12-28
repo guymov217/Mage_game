@@ -118,6 +118,13 @@ func meet(f: Fighter, at: Vector3) -> void:
 	cue("bubble_in", f.torso.global_position)
 
 
+func pry_grip(f: Fighter) -> bool:
+	if captive != f or not is_instance_valid(body):
+		return false
+	_release("rescued")
+	return true
+
+
 func _let_go() -> void:
 	if is_instance_valid(_veil):
 		_veil.visible = false

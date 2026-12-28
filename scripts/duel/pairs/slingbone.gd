@@ -144,6 +144,15 @@ func reach(f: Fighter, p: VoxelPart, at: Vector3, way: Vector3, e: Dictionary) -
 	cue("hand_close", at)
 
 
+func pry_grip(f: Fighter) -> bool:
+	for e: Dictionary in frames.duplicate():
+		if e.mode == "pin" and e.victim == f and is_instance_valid(e.w):
+			_release_fall(e)
+			e.w.retire()
+			return true
+	return false
+
+
 func _release_fall(e: Dictionary) -> void:
 	if e.mode != "pin" or not is_instance_valid(e.victim):
 		return

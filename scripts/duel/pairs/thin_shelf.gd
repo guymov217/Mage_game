@@ -93,7 +93,7 @@ func _off(id: int) -> void:
 
 func _ride(f: Fighter, motion: Vector3, dt: float) -> void:
 	var id := f.get_instance_id()
-	if not f.alive or not is_instance_valid(f.torso) or not across(f.torso.global_position) or DuelDodge.passing(f):
+	if not f.alive or not is_instance_valid(f.torso) or not across(f.torso.global_position) or DuelDodge.passing(f) or (grip < 1.0 and f.has_meta(&"even_sole")):
 		_off_if(id)
 		return
 	var low: VoxelPart = cast.leg(f)

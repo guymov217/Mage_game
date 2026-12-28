@@ -119,6 +119,10 @@ const PRESSURE := {
 	"fire+arcane": "sealed", "arcane+fire": "branded", "water+arcane": "front",
 	"arcane+water": "swept", "ice+arcane": "pinned", "arcane+ice": "sealed",
 }
+# Each cover shot owns a fresh room, a stroke and one paid release.
+# cover_gap is an optional standalone control. Never append it to the reel.
+const COVER := ["earth+arcane","arcane+earth","air+arcane","arcane+air","telekinesis+arcane","arcane+telekinesis"]
+var _cover_profile := false
 const TAKE_S := 2.6
 const WIDE_S := 1.7
 const REST := 300          ## steps between two takes, picture off
@@ -186,7 +190,7 @@ func _physics_process(_dt: float) -> void:
 		# He paces across the lane and looks at whoever casts at him.
 		if _drawing or _stands:
 			m.inputs[1].move_axis = Vector2.ZERO
-			if _stands and not _drawing and not (pairs_of(m) != null and pairs_of(m).blinded(foe.f)):
+			if _stands and not _cover_profile and not _drawing and not (pairs_of(m) != null and pairs_of(m).blinded(foe.f)):
 				aim_at(m, m.wizard(0).f.torso.global_position, 1)
 			return
 		var z := foe.f.torso.global_position.z
@@ -233,8 +237,21 @@ func _run() -> void:
 				get_tree().quit(2)
 				return
 			selected[key] = true
+	var cover := OS.get_environment("PAIR_SCENE") in ["cover","cover_gap"]
+	if cover:
+		var selection := OS.get_environment("CAST")
+		if not check(not film_endings and OS.get_environment("SECOND") in ["","wall"] and selection in ["","0","1","2"],"cover standard takes"):
+			get_tree().quit(2)
+			return
+		if OS.get_environment("PAIR_SCENE")=="cover_gap" and not check(selection=="1" and reel.size()==1 and reel[0]=="earth+arcane","isolated gap control"):
+			get_tree().quit(2)
+			return
+		if reel.is_empty():
+			reel = PackedStringArray(COVER)
 	for item in reel:
 		_pair_id = item.strip_edges()
+		if cover and not check(_pair_id in COVER,"cover order "+_pair_id):
+			continue
 		if not check(_pair_id in SHOTS or ("+" in _pair_id and _pair_id in Pairs.table()), "film pair " + _pair_id):
 			continue
 		print("FILM session ", _pair_id)
@@ -246,7 +263,7 @@ func _run() -> void:
 		# Give each angle fresh skin so each hit earns its own wound.
 		var blade := OS.get_environment("PAIR_SCENE") == "wounds" and _pair_id in ["blades+blood", "blood+blades"] and not film_endings and OS.get_environment("CAST") == ""
 		var pressure := OS.get_environment("PAIR_SCENE") == "pressure" and PRESSURE.has(_pair_id) and not film_endings and OS.get_environment("CAST") == ""
-		var fresh := stock or blade or pressure
+		var fresh := stock or blade or pressure or (cover and OS.get_environment("CAST")=="")
 		for index in (3 if fresh else 1):
 			_stands = false
 			_drawing = false
@@ -289,6 +306,11 @@ func _session(id: String, single := -1) -> void:
 	var casts: Array = shot.casts if single < 0 else [shot.casts[single]]
 	if OS.get_environment("CAST") != "":
 		casts = Array(OS.get_environment("CAST").split(",")).map(func(i): return shot.casts[int(i)])
+	var cover_demo := OS.get_environment("PAIR_SCENE") in ["cover","cover_gap"] and id in COVER
+	_cover_profile = cover_demo and id=="earth+arcane" and "close" in casts[0]
+	if _cover_profile:
+		shot.arena = "courtyard"
+		_stands = true
 	# Raise needs the School Lab. Both Bolts use the normal wide duel book.
 	var use_duel: bool = std and not (remains and plan.form == "raise")
 	m = await lab_match(casts[0][0], {"headless": false, "arena": String(shot.get("arena", "courtyard")) if OS.get_environment("ARENA") == "" else OS.get_environment("ARENA"), "pairs_both_seats": shot.get("both", false), "round_s": 300.0, "final_test_at_s": 290.0}.merged({"school_lab": false, "party": false, "foe": "still", "book": Wide.wide(), "clear_lane": true} if use_duel else ({"foe": "still"} if remains else {}), true))
@@ -306,6 +328,8 @@ func _session(id: String, single := -1) -> void:
 	if iron_demo and id in ["ice+metal", "metal+blades"]:
 		m.wizard(1).f.set_armor_pieces(["lorica", "manica"])
 	var live := {}
+	if cover_demo:
+		_cover_watch(id,live)
 	if remains and id == "telekinesis+necromancy":
 		live.airborne = true
 	if remains and id == "necromancy+telekinesis":
@@ -358,7 +382,9 @@ func _session(id: String, single := -1) -> void:
 		m.wizard(1).f.set_meta(&"duel_side", 0)
 		m.wizard(1).f.set_meta(&"duel_players", 4)
 	for i in 2:
-		if remains:
+		if _cover_profile:
+			m.wizard(i).f.teleport(Vector3((i-0.5)*7.5,0.0,5.0),true)
+		elif remains:
 			# Keep the staged screen nearer than either pillar, in sight of the camera.
 			var offset := -2.1 if id == "necromancy+telekinesis" else 0.0
 			m.wizard(i).f.teleport(Vector3((i - 0.5) * float(plan.gap) + offset, 0.0, 4.8), true)
@@ -369,6 +395,13 @@ func _session(id: String, single := -1) -> void:
 	close.fov = 42.0
 	add_child(close)
 	await Kit.steps(self, 40)
+	if _cover_profile:
+		var target := m.wizard(1).f
+		aim_at(m,target.torso.global_position)
+		aim_at(m,m.wizard(0).f.torso.global_position,1)
+		await Kit.steps(self,4)
+		aim_at(m,target.torso.global_position+Vector3.FORWARD*6.0,1)
+		await Kit.steps(self,HZ)
 	print("FILM from frame ", _frame)
 	if std and not film_endings:
 		for hud: Node in m.court.find_children("*", "OrdanHud", true, false) + get_tree().root.find_children("*", "OrdanHud", true, false):
@@ -387,7 +420,7 @@ func _session(id: String, single := -1) -> void:
 		var foe := m.wizard(1).f
 		if iron_demo:
 			observed.clear()
-		if std and _shot > 0 and not (single >= 0 and (wound_demo or pressure_demo)):
+		if std and _shot > 0 and not (single >= 0 and (wound_demo or pressure_demo or cover_demo)):
 			get_viewport().disable_3d = not film_endings
 			await Kit.steps(self, REST)              # (a man held a moment ago cannot be held again: defense.cc_immunity_s)
 			for i in 2:
@@ -421,7 +454,7 @@ func _session(id: String, single := -1) -> void:
 				bone.state = SolidPieces.REST
 				bone.ground = true
 		var pressure_close: bool = pressure_demo and "close" in row and row[1] == "bolt"
-		if pressure_close:
+		if pressure_close or (cover_demo and "close" in row and not _cover_profile):
 			_stands = true
 			await Kit.steps(self, 40)
 		var wound_close: bool = wound_demo and "close" in row and row[1] == "bolt"
@@ -498,6 +531,9 @@ func _session(id: String, single := -1) -> void:
 		if std:
 			var receipt: CastEvent = pairs_of(m).last.ev if out else m.casters[0].charge.ev
 			var spell: SpellSpec = receipt.spec
+			if cover_demo:
+				live.receipt = receipt
+				live.wanted = int(pairs_of(m).serial)+1
 			if pressure_demo:
 				live.pressure_cast = receipt
 			if wound_close:
@@ -512,6 +548,15 @@ func _session(id: String, single := -1) -> void:
 					and spell.quality==RecognitionResult.Quality.CLEAN,"clean "+id+" "+String(row[1])):
 				m.court.caster.cancel("held")
 				continue
+		if _cover_profile:
+			var target_at := _cover_stage(foe,live,OS.get_environment("PAIR_SCENE")=="cover_gap")
+			if not check(target_at.is_finite(),"a physical stone screen and an attached limb"):
+				m.court.caster.cancel("held")
+				continue
+			await Kit.steps(self,3)
+			aim_at(m,target_at)
+		elif cover_demo and "close" in row:
+			aim_at(m,foe.torso.global_position)
 		if setup and id == "size+ice":
 			var back := foe.torso.global_position.slide(UP) + Vector3.RIGHT * 0.68
 			m.court.add_wood_screen(back, PI * 0.5)
@@ -554,7 +599,9 @@ func _session(id: String, single := -1) -> void:
 		_shot += 1
 		var star: Fighter = m.wizard(0).f if "self" in row else foe
 		_wide = "wide" in row
-		if remains:
+		if _cover_profile:
+			_cover_view(foe,live,true)
+		elif remains:
 			_remains_view(star, live, true)
 		elif "close" in row or "self" in row:
 			_close_up(star, true)
@@ -563,6 +610,14 @@ func _session(id: String, single := -1) -> void:
 		var answer := id == "telekinesis+ice" and "close" in row
 		var replied := false
 		for i in n:
+			if cover_demo and i == 6:
+				var release: Variant = pairs_of(m).last
+				var receipt: CastEvent = live.receipt
+				var valid: bool = is_instance_valid(release) and release != before and release.is_inside_tree() and release.ev == receipt and release.spec == receipt.spec and release.source == m.wizard(0).f and receipt.stroke != null and receipt.slot == 0 and release.home.room.paid(receipt) and release.cast_id == live.wanted and receipt.get_meta(&"unique_pair",-1) == live.wanted
+				check(valid, "cover release "+id+" "+row[1])
+				if valid and _cover_profile:
+					if check(release.thrown.size()==1,"one paid stone left the hand"):
+						live.rock = release.thrown[0]
 			if pressure_demo and i == 6:
 				# A new field for each angle means no earlier cast can satisfy this.
 				var active: Variant = pairs_of(m).last
@@ -585,11 +640,15 @@ func _session(id: String, single := -1) -> void:
 			elif row[1] != "beam" and i >= 8 and i < 44 and not ("still" in row):
 				# He looks a little past his man, so that his own hat does not hide what he has done.
 				m.court.caster.cam.yaw += deg_to_rad(10.0 if std else 7.0) / 36.0
-			if remains:
+			if _cover_profile:
+				_cover_view(foe,live,false)
+			elif remains:
 				_remains_view(star, live, false)
 			elif close.current:
 				_close_up(star, false)
 			await get_tree().physics_frame
+		if cover_demo and "close" in row:
+			_cover_validate(id,live,foe)
 		if pressure_close:
 			print("FILM pressure ", id, " ", _frame, " ", observed.keys())
 			check(live.get("contact", false), "rival contact " + id + " " + PRESSURE[id])
@@ -873,3 +932,133 @@ func _spot(where: String, foe: Fighter) -> Vector3:
 		"near": return Vector3(at.x - 1.0, 0.0, at.z)
 		"ahead": return Vector3(lerpf(a.x, at.x, 0.72), 0.0, at.z)
 	return at
+
+
+# Observe the actual cast and the queued event before physics drains it.
+# All close angles have a new court. A departure alone is insufficient.
+func _cover_watch(id: String,live: Dictionary) -> void:
+	live.hits = []
+	live.notes = {}
+	var rival := m.wizard(1).f
+	pairs_of(m).said.connect(func(c: Node,what: String) -> void:
+		if c.ev!=live.get("receipt") or c.cast_id!=live.get("wanted",-1) or c.source!=m.wizard(0).f or c.spec.subject+"+"+c.spec.payload!=id:
+			return
+		live.notes[what] = c.told[what]
+		if what!="paid_off" or c.told[what]!=rival or not c.struck.has(rival.get_instance_id()):
+			return
+		for row: Dictionary in m.court.hits._q:
+			if row.f==rival and row.get("cast",-1)==c.cast_id and row.ev.get_meta(&"pair","")==id and row.ev.caster_id==c.source.slot:
+				live.queued = row.ev
+				live.part = row.part)
+	m.court.hits.landed.connect(func(h: HitEvent,who: Fighter,limb: VoxelPart,_res: Dictionary) -> void:
+		if who==rival and h.get_meta(&"pair","")==id and h.caster_id==m.wizard(0).f.slot:
+			live.hits.append({"event":h,"limb":limb}))
+	m.court.solid.contacted.connect(func(p: SolidPieces.Piece,hit: Dictionary) -> void:
+		if live.has("screen") and p==live.get("rock") and p.caster==m.wizard(0).f and p.cast==live.wanted and hit.get("first",false) and SolidPieces.breakable_of(hit.get("collider"))==live.screen:
+			live.masonry = p.get_instance_id())
+
+
+func _cover_edge(f: Fighter) -> Vector3:
+	var near := Vector3.INF
+	for p: VoxelPart in f.parts:
+		if not is_instance_valid(p) or p.severed or p.missing or p.alive_count <= 0:
+			continue
+		if p.global_position.y <= 0.33:
+			continue
+		# The extreme X and the centre Y/Z of a rotated limb need not
+		# lie on the same face. Use a point that belongs to the limb.
+		var local_box := AABB(-p.half_ext, p.half_ext * 2.0)
+		for i in 8:
+			var corner := p.to_global(local_box.get_endpoint(i))
+			if corner.x < near.x:
+				near = corner
+	return near
+
+
+func _cover_stage(foe: Fighter,live: Dictionary,gap: bool) -> Vector3:
+	var edge := _cover_edge(foe)
+	if not edge.is_finite():
+		return Vector3.INF
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(0.42,2.46,2.68)
+	var foot := Vector3(edge.x-(0.93 if gap else 0.084)-0.21,0.0,edge.z)
+	var slab := Breakable.make(m.court,"ac_low_wall","stone",foot,0.0,shape,UP*1.23,[],{},false,2.0)
+	slab.has_chunk_model = false
+	# Cladding is local to the real body. It occupies the same footprint.
+	# No visual proxy for a blow, spell, flash, dust or target.
+	var skin := VoxelShape.new()
+	slab.add_child(skin)
+	var cells := []
+	var shale := [Color("595769"),Color("767083"),Color("847e8a"),Color("686475")]
+	for j in 12:
+		for i in 2:
+			for k in 13:
+				var band := j in [0,11] or k in [0,12]
+				var tone: Color = shale[(int((k+j%2)/2)+j*3+i)%4]
+				if band:
+					tone = Color("afa190") if j in [0,11] else Color("958579")
+				elif j in [2,9] and k in [2,10]:
+					tone = Color("b78b54")
+				var cell := Vector3((i-0.5)*0.21,(j+0.5)*0.205,(k-6)*2.68/13.0)
+				cells.append(VoxelShape.cube(cell,0.205,tone,0.0,0.81))
+	skin.set_cubes(cells)
+	live.skin = skin
+	live.screen = slab
+	live.foot = foot
+	live.gap = gap
+	print("FILM stone ",foot," edge ",edge," gap control ",gap)
+	return foot+UP*clampf(edge.y,0.58,1.69)
+
+
+func _cover_view(foe: Fighter,live: Dictionary,cut: bool) -> void:
+	var target := foe.torso.global_position
+	var base: Vector3 = live.foot
+	var centre := Vector3(lerpf(base.x,target.x,0.46),1.19,lerpf(base.z,target.z,0.48))
+	# Look down the edge from the rear so the torso and the thickness
+	# share the picture. Stay inside the courtyard's southern boundary.
+	var eye := Vector3(base.x+0.91,1.83,minf(7.53,centre.z+3.36))
+	var view := Transform3D(Basis.IDENTITY,eye).looking_at(centre,UP)
+	close.global_transform = view if cut else close.global_transform.interpolate_with(view,0.05)
+	close.fov = 48.0
+	close.current = true
+
+
+func _cover_validate(id: String,live: Dictionary,foe: Fighter) -> void:
+	var notes: Dictionary = live.notes
+	var hits: Array = live.hits
+	print("FILM cover ",id," serial ",live.wanted," hits ",hits.size()," events ",notes.keys())
+	if _cover_profile:
+		var slab: Breakable = live.screen
+		var skin: VoxelShape = live.skin
+		var real: bool = is_instance_valid(slab) and not slab.broken and slab.hp>0.0 and slab.hp<slab.hp_max and slab.collision_layer!=0 and is_instance_valid(skin) and skin.get_parent()==slab and skin.is_visible_in_tree() and skin.matter_count>0
+		check(real and notes.has("rang") and live.has("masonry"),"the paid stone rang the visible standing screen")
+		if live.gap:
+			check(hits.is_empty() and not live.has("queued") and not notes.has("through") and not notes.has("paid_off"),"a real step back stops the transfer")
+			return
+	if not check(hits.size()==1 and live.has("queued") and live.has("part") and notes.get("paid_off")==foe,"cover body "+id):
+		return
+	var event: HitEvent = hits[0].event
+	var p: VoxelPart = hits[0].limb
+	check(event==live.queued and event.momentum()>0.0 and is_instance_valid(p) and p==live.part and p.fighter==foe,"the paid hit landed on its original body part "+id)
+	match id:
+		"earth+arcane":
+			check(notes.get("through")==p and notes.get("hammer")==p and not event.can_sever,"the back face passed one blunt blow to the leaning limb")
+		"arcane+earth":
+			check(notes.get("thud")==p,"the bound stone hit the rival")
+		"air+arcane","arcane+air":
+			check(notes.get("pressure")==foe.get_instance_id(),"the travelling front reached the rival "+id)
+		"telekinesis+arcane","arcane+telekinesis":
+			check(notes.get("hit")==p,"the physical force hit the rival "+id)
+	# A receipt or a generic push alone cannot tell the two orders apart.
+	var target := foe.get_instance_id()
+	match id:
+		"arcane+earth":
+			check(notes.has("whole"), "a real boulder outlives the impact")
+		"air+arcane":
+			check(notes.get("arrived") == target, "the same rival completed the measured stride")
+		"arcane+air":
+			check(notes.get("fall") == target, "the stream knocked the same rival down")
+		"telekinesis+arcane":
+			check(notes.has("parked"), "a solid cube found space at contact")
+		"arcane+telekinesis":
+			check(notes.get("dropped") == m.wizard(1)._wand and notes.has("recovered"), "the rival lost and recovered the same wand")

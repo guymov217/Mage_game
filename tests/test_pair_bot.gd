@@ -891,6 +891,52 @@ func test_force_with_fire_water_and_ice_reads_the_ground_and_the_pen() -> void:
 	await Kit.close(self, m)
 
 
+func test_force_with_stone_air_and_hands_commits_only_to_an_open_route() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "delayed view from the opposite seat"):
+		await Kit.close(self, m)
+		return
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).slide(UP).normalized()
+	var rush := runner.merged({"pos": me.pos + axis * 2.72}, true)
+	var close := rush.merged({"drawing": true}, true)
+	var still := runner.merged({"vel": Vector3.ZERO}, true)
+	var pen := still.merged({"drawing": true}, true)
+	var crossing := runner.merged({"pos": me.pos + axis * 8.28}, true)
+	var long_pen := crossing.merged({"vel": Vector3.ZERO, "drawing": true}, true)
+	var none := {"earth+arcane": "", "arcane+earth": "", "air+arcane": "",
+		"arcane+air": "", "telekinesis+arcane": "", "arcane+telekinesis": ""}
+	_shadow_plays(sense, me, rush, "a close rush with no pen", {
+		"earth+arcane": "nova", "arcane+earth": "nova", "air+arcane": "nova",
+		"arcane+air": "", "telekinesis+arcane": "nova", "arcane+telekinesis": "burst"})
+	_shadow_plays(sense, me, close, "the close caster starts drawing", {
+		"earth+arcane": "burst", "arcane+earth": "nova", "arcane+air": "burst"})
+	_shadow_plays(sense, me, runner, "a runner halfway across the lane", {
+		"earth+arcane": "wall", "arcane+earth": "wall", "air+arcane": "burst",
+		"arcane+air": "", "telekinesis+arcane": "", "arcane+telekinesis": ""})
+	_shadow_plays(sense, me, pen, "a near pen holds still", {
+		"earth+arcane": "beam", "arcane+earth": "beam", "air+arcane": "",
+		"arcane+air": "beam", "telekinesis+arcane": "beam", "arcane+telekinesis": "beam"})
+	_shadow_plays(sense, me, crossing, "bracket a long crossing", {
+		"earth+arcane": "bolt", "arcane+earth": "burst", "air+arcane": "bolt",
+		"arcane+air": "", "telekinesis+arcane": "bolt", "arcane+telekinesis": ""})
+	_shadow_plays(sense, me, long_pen, "take the distant opening", {
+		"earth+arcane": "bolt", "arcane+earth": "bolt", "air+arcane": "bolt",
+		"arcane+air": "bolt", "telekinesis+arcane": "bolt", "arcane+telekinesis": "bolt"})
+	_shadow_plays(sense, me, crossing, "fan unavailable, take a single clean shot", {"arcane+earth": "bolt"}, ["bolt"])
+	_shadow_plays(sense, me, pen, "a hand can still interrupt with a bolt", {
+		"telekinesis+arcane": "", "arcane+telekinesis": "bolt"}, ["bolt"])
+	_shadow_plays(sense, me, still, "the pen drops and both hands lose the opening", {
+		"telekinesis+arcane": "", "arcane+telekinesis": ""})
+	_shadow_plays(sense, me, runner.merged({"airborne": true}, true), "nothing to roll or push against", none)
+	for target: Dictionary in [rush, close, runner, pen, crossing, long_pen]:
+		_shadow_plays(sense, me, target.merged({"ward": true}, true), "keep the opening in reserve against Ward", none)
+		_shadow_plays(sense, me, target, "a trap-only book has no active shot", none, ["rune"])
+	await Kit.close(self, m)
+
+
 func _gem_at(c: Node) -> Vector3:
 	for g: Dictionary in c.gems:
 		return (g.at as Vector3) + UP * 0.8

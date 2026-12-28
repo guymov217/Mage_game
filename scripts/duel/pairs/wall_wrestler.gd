@@ -203,6 +203,13 @@ func dropped(e: Dictionary) -> void:
 		_end("unmade", false)
 
 
+func pry_grip(f: Fighter) -> bool:
+	if catch_.is_empty() or catch_.f != f:
+		return false
+	_end("rescued")
+	return true
+
+
 func _end(why: String, break_frame := true) -> void:
 	if catch_.is_empty():
 		return

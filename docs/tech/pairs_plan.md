@@ -59,6 +59,7 @@ Counted from the data on 25 December. The older 24 also need their other forms: 
 | AA | 6 | About 8 minutes per order | Includes mistaken Rune replay, two-player wound tests and bot batches |
 | AB | 6 | About 10 minutes per order | Includes the replay corrections, 20 extra duels and fresh wound comparisons |
 | AC | 6 | About 10 minutes per order | Includes the crossed-loop replay, the extra duels and a second shoot with per-cast checks |
+| AD | 6 | About 9 minutes per order | Includes the closed-sign replay, two wind origins, 36 bot duels and a stone cover control |
 
 ### What to check in every batch (each of these was found late once)
 
@@ -643,6 +644,23 @@ The first stroke of a tight pair can use six templates per symbol when a clean r
 On this branch the 99 focused methods include rival and creature cases, counters, receipt checks and 15 silhouette comparisons at twelve metres (highest overlap 0.586). All 144 first releases in the three-noise panel drew, paid and launched the requested order and form. A separate set of 517 logic tests passed. The 36 primary bot duels finished, but Impale had no releases in the twelve restricted games. The first 32 follow-ups saw six Impale releases and no attributed hits. The directed tests and filmed cast do land the pin. This still calls for an aim review before drawing balance conclusions.
 
 Use `PAIR_SCENE=pressure` with the six orders and `--probe film_pairs` to record the additional examples. Each angle resets the field. The six close views verify an effect on the rival from the exact paid cast, including a second target behind the wizard for Laminar and a real wooden screen for Impale. These are staged examples. Keep the ordinary unlabelled takes for blind review.
+
+### AD. Cover, stride and grip (`game/pairs-wave3ad-2026-12-28`)
+
+| First, then second | When to choose it | Trade and escape |
+| --- | --- | --- |
+| Earth + Arcane | Through Blow carries an impact through a thin stone screen to strike a rival pressed against the far face. | Leave a gap behind cover or choose a thick obstruction. A ringing wall needs a second impact. |
+| Arcane + Earth | Bound Boulder leaves real stone behind a blow. Use it to break sight lines in an exposed lane. | The stone needs room. Either side can reclaim the rubble or throw it. |
+| Air + Arcane | Even Step sends someone a predictable distance, including at the edge of the gust. Use the warning marks to judge a ledge. | A brace or obstruction stops the step. Space breaks the binding. |
+| Arcane + Air | Jetstream cuts a narrow lane through steam or smoke and pushes a body along its line. A held Beam can briefly pin against a pillar. | Break the line, anchor with Earth or cut the stream with Space. |
+| Telekinesis + Arcane | Force Cube leaves a neutral block where there is clearance. A trap can lift a runner onto a real platform. | Either side can stand on the block or break it with a Bolt. Each orbiting guard catches one incoming Bolt that crosses it. |
+| Arcane + Telekinesis | Pry opens the weapon hand and drops the actual wand at the opponent's feet. On a friend it can release a hostile grip. | Switch the wand to your other hand or use a fixed grip to keep it. A wand returns when the effect ends. A rescue leaves ice roots intact. |
+
+The six orders have 102 focused checks and 518 logic checks on this branch. Each order was drawn with all eight forms at three distortion levels. All 144 first attempts spent resources and launched the intended form. The close join between a closed glyph and its Nova is checked on the recorded stroke and after packet conversion. The additional sample must preserve the closed glyph and independently satisfy the existing ring tests. The broader 14,900-reading comparison changed only the four readings of the affected stroke, with no lost correct label. It does not establish perfect recognition. In the separate synthetic all-ending matrix, seven of 35 Imbue attempts still read as Rune.
+
+For a visual reproduction use `PAIR_SCENE=cover` and `--probe film_pairs` with the six orders in table order. The close takes must credit the rival's actual hit to the filmed release. The stone screen remains intact for Through Blow. In a separate run use `PAIR_SCENE=cover_gap`, `PAIR=earth+arcane` and `CAST=1`. The same slab rings but the gap denies the hit. This and the 15 wall silhouettes at twelve metres (maximum overlap 0.427) are staged comparisons.
+
+The bot panel covers 12 starts each with these orders withheld, available as the only pairs, or with the full book. The restricted panel cast all six and recorded attributed blows for four. Through Blow and Pry have directed contacts, but neither registered a blow in the restricted panel. This leaves live aim and balance to review. No online multiplayer or human-play claim follows from the local tests.
 
 ### Planned roster
 

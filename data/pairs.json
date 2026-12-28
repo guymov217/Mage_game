@@ -7124,5 +7124,302 @@
         "why": "Lead a runner with a force-bound ice orb."
       }
     ]
+  },
+  "earth+arcane": {
+    "script": "res://scripts/duel/pairs/through_blow.gd",
+    "tuning": "lab.through_blow",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "he_draws",
+          "no_ward",
+          "on_floor"
+        ],
+        "why": "Ring the facing cover before a close caster can move."
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward",
+          "on_floor"
+        ],
+        "why": "Ring every nearby stone at the rush."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward",
+          "on_floor"
+        ],
+        "why": "Set a sounding wall across the run."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward",
+          "on_floor"
+        ],
+        "why": "Send a hard blow down the lane."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward",
+          "on_floor"
+        ],
+        "why": "Tap the cover or its owner."
+      }
+    ]
+  },
+  "arcane+earth": {
+    "script": "res://scripts/duel/pairs/bound_boulder.gd",
+    "tuning": "lab.bound_boulder",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward",
+          "on_floor"
+        ],
+        "why": "Cut off pursuit with a ring of stones."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward",
+          "on_floor"
+        ],
+        "why": "Stack cover across the moving lane."
+      },
+      {
+        "form": "burst",
+        "when": [
+          "far",
+          "runs",
+          "no_ward",
+          "on_floor"
+        ],
+        "why": "Bracket a runner with a fan of stones."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward",
+          "on_floor"
+        ],
+        "why": "Land a stone the rival must go around."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward",
+          "on_floor"
+        ],
+        "why": "Roll one stone along the clear floor."
+      }
+    ]
+  },
+  "air+arcane": {
+    "script": "res://scripts/duel/pairs/even_step.gd",
+    "tuning": "lab.even_step",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Make room around the caster without skating."
+      },
+      {
+        "form": "burst",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Catch a runner across the broad fan."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Put the whole front line one stride back."
+      }
+    ]
+  },
+  "arcane+air": {
+    "script": "res://scripts/duel/pairs/jetstream.gd",
+    "tuning": "lab.jetstream",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "no_ward"
+        ],
+        "why": "Drive a steady target straight back."
+      },
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "Interrupt the close caster with a tight jet."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Hold the column against a stationary foe."
+      }
+    ]
+  },
+  "telekinesis+arcane": {
+    "script": "res://scripts/duel/pairs/force_cube.gd",
+    "tuning": "lab.force_cube",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Box out a nearby rival with four blocks."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "Raise a stair across a nearby pen line."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Send a block along the open lane and leave cover."
+      }
+    ]
+  },
+  "arcane+telekinesis": {
+    "script": "res://scripts/duel/pairs/pry.gd",
+    "tuning": "lab.pry",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Open a pursuer’s grip with three spreading hands."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "Keep the drawing hand open."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "Knock the wand straight down before release.",
+        "arm": true
+      }
+    ]
   }
 }

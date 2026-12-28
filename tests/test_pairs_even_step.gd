@@ -1,0 +1,135 @@
+extends "res://tests/wind_lane_kit.gd"
+const ID := "even_step"
+const ORDER := "air+arcane"
+
+
+func test_all_eight_endings_in_duel() -> void:
+	t.eq(Pairs.forms_of(BOOK[ID]), ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"], ORDER + " endings")
+	await forms_on_a_man([ID])
+
+
+func test_all_endings_on_a_moving_toad() -> void:
+	await forms_on_a_beast([ID])
+	await beast_bolt_and_coat(ID)
+
+
+func test_other_seat_and_real_ward() -> void:
+	await from_the_other_seat([ID])
+	await windy_ward(ID)
+
+
+func test_coat_sender_identity_and_bystander() -> void:
+	await windy_sleeve(ID)
+	await windy_beast(ID, false)
+	await windy_beast(ID, true)
+
+
+func test_bot_opportunities() -> void:
+	await windy_bot(ORDER)
+
+
+func test_step_is_measured_at_the_body_on_both_floors() -> void:
+	var dist := []
+	var step_m := Tuning.f("combo.air_arcane.shove_m") * Tuning.f("combo.payload_share")
+	for slippery: bool in [false, true]:
+		var m := await duel()
+		await lane(m, 7.2 if slippery else 5.2, 5.0)
+		var f := m.wizard(1).f
+		var id := f.get_instance_id()
+		var c := await cast_pair(m, BOOK[ID], "bolt", f.torso.global_position)
+		if windy_paid(c, ID, "bolt") and t.check(not c.fronts.is_empty(), "moving front"):
+			var q: Dictionary = c.fronts[0].duplicate()
+			q.head = 5.0
+			q.tail = 0.0
+			var axis: Vector3 = q.dir
+			var p: Vector3 = q.from + axis * 4.0
+			var side := axis.cross(UP).normalized()
+			var rim := 4.0 * tan(float(q.half))
+			t.check(c.contains(q, p + side * (rim - 0.02)) and not c.contains(q, p + side * (rim + 0.02)), "sharp cone boundary")
+			var sheet := preload("res://scripts/duel/pairs/ice_floor.gd").new(c, 12.0)
+			if slippery:
+				sheet.pour(foot_of(f), 3.8)
+				sheet.ride(0.35)
+				t.check(sheet.riders.has(id), "ice grip actually applied")
+				for part: VoxelPart in f.parts:
+					if is_instance_valid(part) and not part.freeze:
+						part.mass *= 1.25
+			var record: Dictionary = c.record
+			if t.check(await until(2 * HZ, func(): return record.has(id)), "motion completed"):
+				var v: Dictionary = record[id]
+				var moved := (f.torso.global_position - (v.start as Vector3)).dot(v.axis)
+				dist.append(moved)
+				t.check(v.reason == "arrived" and absf(moved - step_m) <= 0.13, "body reaches the ruled line, got %s (%s)" % [moved, v.reason])
+				t.check(float(v.peak) <= Tuning.f("combo.max_push") and not f.has_meta(&"air_stride"), "speed ceiling and ownership release")
+			sheet.let_go()
+		await Kit.close(self, m)
+	t.check(dist.size() == 2 and absf(dist[0] - dist[1]) < 0.13, "same displacement despite mass and ice")
+
+
+func test_grip_receives_hit_without_movement() -> void:
+	var m := await duel()
+	await lane(m, 6.7, 5.0)
+	var f := m.wizard(1).f
+	var c := await cast_pair(m, BOOK[ID], "bolt", f.torso.global_position)
+	if windy_paid(c, ID, "bolt"):
+		var g: Node = c.hold(f, foot_of(f), 1.0)
+		if t.check(is_instance_valid(g), "real pair grip"):
+			var marks: Dictionary = c.told
+			t.check(await until(HZ, func(): return marks.has("pressure")), "anchored body still struck")
+			t.check(marks.has("anchored") and not marks.has("stride") and is_instance_valid(g) and not g.done, "gust cannot tear a grip")
+	await Kit.close(self, m)
+
+
+func test_earth_stops_and_space_unbinds() -> void:
+	for school: String in ["earth", "space"]:
+		var m := await duel()
+		await lane(m, 7.8, 5.0)
+		var c := await cast_pair(m, BOOK[ID], "bolt", m.wizard(1).f.torso.global_position)
+		if windy_paid(c, ID, "bolt") and t.check(not c.fronts.is_empty(), "launched gust"):
+			var q: Dictionary = c.fronts[0]
+			var marks: Dictionary = c.told
+			pairs_of(m).touch(school, "bolt", q.from + q.dir * q.head)
+			await Kit.steps(self, HZ)
+			if school == "earth":
+				t.check(marks.has("blocked") and not marks.has("pressure"), "earth stopped every part")
+			else:
+				t.check(marks.has("unbound") and marks.has("plain") and marks.has("pressure") and not marks.has("stride"), "space stripped just the rule")
+		await Kit.close(self, m)
+
+
+func test_sole_blocks_slip_until_the_coat_ends() -> void:
+	var m := await lab_match(BOOK[ID])
+	await lane(m, 4.8, 5.0)
+	var f := m.wizard(0).f
+	var c := await cast_pair(m, BOOK[ID], "imbue", m.wizard(1).f.torso.global_position, 0.16)
+	if windy_paid(c, ID, "imbue"):
+		var sheet := preload("res://scripts/duel/pairs/ice_floor.gd").new(c, 12.0)
+		var accel := float(f.mods.get("accel", 1.0))
+		sheet.pour(foot_of(f), 1.0)
+		sheet.ride(0.1)
+		t.check(not sheet.under(f).is_empty() and not sheet.riders.has(f.get_instance_id()) and f.has_meta(&"even_sole"), "real ice under gripped boots")
+		pairs_of(m).touch("space", "bolt", f.torso.global_position)
+		sheet.ride(0.01)
+		t.check(not f.has_meta(&"even_sole") and sheet.riders.has(f.get_instance_id()) and float(f.mods.accel) < accel, "ordinary slip resumes")
+		sheet.let_go()
+		t.check(is_equal_approx(float(f.mods.get("accel", 1.0)), accel), "no permanent slow")
+	await Kit.close(self, m)
+
+
+func test_wall_rises_before_it_spends_a_step() -> void:
+	var m := await duel()
+	await lane(m, 6.3, 5.0)
+	var f := m.wizard(1).f
+	var c := await cast_pair(m, BOOK[ID], "wall", foot_of(f) - Vector3.RIGHT * 1.3)
+	if windy_paid(c, ID, "wall") and t.check(_story_receipt(c, ID, "wall") and not c.posts.is_empty(), "paid posts"):
+		var mark: Dictionary = c.told
+		var at: Vector3 = c.posts[c.posts.size() >> 1]
+		f.teleport(at + c.flat_aim() * 0.17, true)
+		var wait := floori(float(HZ) * (float(c.cfg.arm_s) - float(c.age)) * 0.5)
+		if t.check(wait > 2, "a visible arming interval remains"):
+			await Kit.steps(self, wait)
+			var symbols := []
+			c.paint(symbols)
+			t.check(not symbols.is_empty() and float(c.age) < float(c.cfg.arm_s) and c.struck.is_empty() and not mark.has("pressure"), "standing in the warning does not spend the push")
+			t.check(await until(HZ, func(): return mark.has("crossed")) and mark.has("stride") and c.struck.has(f.get_instance_id()), "the same crosser takes the paid stride after the warning")
+	await Kit.close(self, m)

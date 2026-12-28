@@ -1,6 +1,12 @@
 extends "res://tests/pair_kit.gd"
 ## A real offline duel, without the School Lab, whose books hold the unique pairs.
-const BOOK := {"force_ice": ["infinity", "triangle"],
+const BOOK := {"pry": ["infinity", "C"],
+	"force_cube": ["C", "infinity"],
+	"jetstream": ["infinity", "spiral"],
+	"even_step": ["spiral", "infinity"],
+	"bound_boulder": ["infinity", "square"],
+	"through_blow": ["square", "infinity"],
+	"force_ice": ["infinity", "triangle"],
 	"impale": ["triangle", "infinity"],
 	"washdown": ["infinity", "wave"],
 	"laminar": ["wave", "infinity"],

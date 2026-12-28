@@ -1084,6 +1084,21 @@ func _grips(dt: float) -> void:
 	grips = keep
 
 
+## Release an unthrown living grip in place. The original recovery
+## guard remains in downs, which _guards retires when the victim stands.
+func pry_grip(f: Fighter) -> bool:
+	for g: Dictionary in grips.duplicate():
+		if g.f != f or not g.parts.is_empty() or g.has("thrown") or g.mode == "dead":
+			continue
+		grips.erase(g)
+		if g.mode == "lift" and f.state == "down":
+			var fall := float(Tuning.arr("knockback.down_s")[0 if int(g.tier) <= DOWN else 1])
+			if f.down_timer <= float(g.t) + fall + 0.08:
+				f.down_timer = minf(f.down_timer, 0.093)
+		return true
+	return false
+
+
 func gripped(f: Fighter) -> bool:
 	return grips.any(func(g): return is_same(g.f, f) and (g.parts as Array).is_empty() and not g.has("thrown"))
 
