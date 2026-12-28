@@ -20,6 +20,7 @@ const ANSWER := [2,1]
 var pupil_name := 'Lio'
 var question := 0
 var choice := 0
+var picked := 1
 var _time := 0.0
 var _frame := -1
 
@@ -32,11 +33,34 @@ func _process(dt: float) -> void:
 		queue_redraw()
 
 
+func handle_input(ev: InputEvent) -> bool:
+	if leaving:
+		return true
+	if ev is InputEventJoypadButton and ev.pressed:
+		match ev.button_index:
+			JOY_BUTTON_A:
+				key_press(KEY_ENTER)
+				return true
+			JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT:
+				key_press(KEY_LEFT if ev.button_index == JOY_BUTTON_DPAD_LEFT else KEY_RIGHT)
+				return true
+	if ev is InputEventMouseMotion:
+		var id := hit(ev.position)
+		if id in [1,2] and not correct() and picked != id:
+			picked = id
+			queue_redraw()
+	return super.handle_input(ev)
+
+
 func key_press(key: Key) -> void:
 	match key:
 		KEY_1, KEY_KP_1: choose(1)
 		KEY_2, KEY_KP_2: choose(2)
-		KEY_ENTER, KEY_KP_ENTER: choose(3)
+		KEY_ENTER, KEY_KP_ENTER, KEY_E: choose(3 if correct() else picked)
+		KEY_LEFT, KEY_RIGHT:
+			if not correct():
+				picked = 3 - picked
+				queue_redraw()
 		KEY_R: choose(4)
 
 
@@ -51,6 +75,7 @@ func choose(id: int) -> void:
 		leave()
 		return
 	if id in [1,2] and not correct():
+		picked = id
 		choice = id
 	elif id == 3 and correct():
 		if question == 1:
@@ -58,9 +83,11 @@ func choose(id: int) -> void:
 			return
 		question = 1
 		choice = 0
+		picked = 1
 	elif id == 4:
 		question = 0
 		choice = 0
+		picked = 1
 	else:
 		return
 	Sfx.ui("tick", 0.25)
@@ -89,10 +116,11 @@ func _draw() -> void:
 	_card(2, Vector2(377,335))
 	if choice:
 		paragraph(feedback(), Vector2(75,533), 590, 68, 23, MINT if correct() else WARN)
-	button(5, Rect2(74,597,142,52), 'Esc   ' + Loc.t("Back"))
-	button(4, Rect2(229,597,157,52), 'R   ' + Loc.t("Try again"))
+	button(5, Rect2(74,597,142,52), Loc.t("Back"))
+	if question > 0 or choice != 0:
+		button(4, Rect2(229,597,157,52), Loc.t("Try again"))
 	if correct():
-		button(3, Rect2(399,597,265,52), 'Enter   ' + Loc.t("Next" if question == 0 else "The observatory"), true)
+		button(3, Rect2(399,597,265,52), confirm_key() + "   " + Loc.t("Next" if question == 0 else "The observatory"), true)
 
 
 func _card(id: int, at: Vector2) -> void:
@@ -101,11 +129,13 @@ func _card(id: int, at: Vector2) -> void:
 		buttons[id] = rect
 	var color := MINT if correct() else WARN
 	var selected := choice == id
-	var rim := color if selected else GOLD if _hover == id and not correct() else Color("536382")
+	var active := picked == id and not correct()
+	var rim := GOLD if active else color if selected else Color("536382")
 	draw_rect(rect, SURFACE.lerp(color, 0.14) if selected else SURFACE)
-	draw_rect(rect, rim, false, 2.0)
-	draw_rect(Rect2(at + Vector2(12,12), Vector2(32,32)), INK)
-	line(str(id), at + Vector2(12,37), 32, 23, GOLD, true, true)
+	draw_rect(rect, rim, false, 3.0 if active else 2.0)
+	if active:
+		draw_rect(Rect2(at + Vector2(10,10), Vector2(63,29)), GOLD)
+		line(confirm_key(), at + Vector2(10,31), 63, 18, INK, true, true)
 	var center := at + Vector2(143,61)
 	var label: String
 	if question == 0:

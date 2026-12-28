@@ -16,6 +16,10 @@ const DOORS := ["story","garden","visitors","expert","sky","atlas","ink","moth",
 ## Each chapter's own button and key.
 const CHAPTER_IDS := [22,23,26,27,28,29,30,31]
 const CHAPTER_KEYS := ['F5','Shift+F5','F8','F9','F10','F11','F12','Shift+F12']
+# In reading order: Lio, the four tables, then the three special lessons.
+const CLASS_ACTIONS := [50,0,1,2,3,33,34,35]
+var class_index := 0
+var _pad := false
 var page := Page.NOW
 var spans: Array[Vector2i]
 var cleared := 0
@@ -29,6 +33,7 @@ var total := 0
 
 func _ready() -> void:
 	super._ready()
+	_pad = get_parent() is HubUI and (get_parent() as HubUI).pad
 	spans = Course.chapters()
 	cleared = Course.checkpoint()
 	chapter = Course.resume_chapter()
@@ -50,6 +55,14 @@ func _ready() -> void:
 
 
 func handle_input(ev: InputEvent) -> bool:
+	if leaving:
+		return true
+	if ev is InputEventJoypadButton or ev is InputEventKey or ev is InputEventMouseButton:
+		var pad_event := ev is InputEventJoypadButton
+		if _pad != pad_event:
+			_pad = pad_event
+			_hover = -1
+			queue_redraw()
 	if ev is InputEventKey and ev.pressed and not ev.echo and ev.shift_pressed:
 		if ev.physical_keycode==KEY_F12 or ev.keycode==KEY_F12:
 			choose(31)
@@ -82,6 +95,9 @@ func move(by: int) -> void:
 	elif page == Page.STORY:
 		chapter = clampi(chapter + by, 0, Course.TITLES.size() - 1)
 		queue_redraw()
+	elif page == Page.CLASSES:
+		class_index = posmod(class_index + by, CLASS_ACTIONS.size())
+		queue_redraw()
 
 
 ## Enter does the page's one main thing.
@@ -90,6 +106,7 @@ func accept() -> void:
 		Page.NOW: choose(45 if Path.enabled() else 46)
 		Page.STORY: choose(chapter_id(chapter))
 		Page.TRIALS: choose(20)
+		Page.CLASSES: choose(CLASS_ACTIONS[class_index])
 
 
 func key_press(key: Key) -> void:
@@ -119,6 +136,7 @@ func key_press(key: Key) -> void:
 		KEY_V: choose(34)
 		KEY_N: choose(35)
 		KEY_J: choose(49)
+		KEY_S: choose(50)
 		KEY_G: choose(44)
 		KEY_L: leave("lesson")
 
@@ -130,6 +148,8 @@ func choose(id: int) -> void:
 		leave("trial", selected if cleared >= spans[selected].y else -1)
 	elif id >= 22 and id < 22 + DOORS.size():
 		leave(DOORS[id-22])
+	elif id == 50 and page == Page.CLASSES:
+		leave("storm_tutor")
 	elif id == 33:
 		leave("seminar")
 	elif id == 34:
@@ -195,7 +215,10 @@ func _draw() -> void:
 			draw_rect(r,SURFACE)
 			draw_rect(Rect2(r.position+Vector2(0,47),Vector2(r.size.x,3)),GOLD)
 		line(Loc.t(PAGES[i]),r.position+Vector2(10,33),r.size.x-20,23,PAPER if i==page else (MINT if _hover==40+i else DIM),i==page,true)
-	button(21,Rect2(1083,58,160,50),'Esc   '+Loc.t("Back"))
+	if _pad:
+		line('<',Vector2(125,91),28,24,MINT,true,true)
+		line('>',Vector2(1050,91),28,24,MINT,true,true)
+	button(21,Rect2(1083,58,160,50),('B   ' if _pad else 'Esc   ')+Loc.t("Back"))
 	draw_line(Vector2(LEFT,122),Vector2(LEFT+WIDE,122),Color("6d5c42"),1.0)
 	match page:
 		Page.NOW: _now()
@@ -248,9 +271,12 @@ func _now() -> void:
 		var guided := Path.enabled()
 		var y := NOW.position.y+190
 		if guided:
-			button(45,Rect2(x,y,430,52),'Enter    '+Loc.t("Follow the star"),true)
+			button(45,Rect2(x,y,430,52),('A    ' if _pad else 'Enter    ')+Loc.t("Follow the star"),true)
 		if STEP_KEYS.has(s.kind):
-			button(46,Rect2(x+(446 if guided else 0),y,300,52),('%s    ' % STEP_KEYS[s.kind] if guided else 'Enter    ')+Loc.t("Start now"),not guided)
+			var cap := 'X' if _pad else str(STEP_KEYS[s.kind])
+			if not guided:
+				cap = 'A' if _pad else 'Enter'
+			button(46,Rect2(x+(446 if guided else 0),y,300,52),cap+'    '+Loc.t("Start now"),not guided)
 	var top := 442.0
 	line(Loc.t("Up next").to_upper(),Vector2(LEFT,top),500,18,GOLD,true)
 	for i in mini(3,maxi(0,ahead.size()-1)):
@@ -308,7 +334,7 @@ func _story() -> void:
 	if Exam.unlocked():
 		button(32,Rect2(LEFT,FOOT-72,700,54),'R    '+Loc.t("Academy Rector")+"    ·    "+Loc.t("Academy seal" if Exam.graduated() else "Duel"),not Exam.graduated())
 	if chapter_id(chapter) >= 0:
-		button(47,Rect2(LEFT+720,FOOT-72,366,54),'Enter    '+Loc.t("Start"),true)
+		button(47,Rect2(LEFT+720,FOOT-72,366,54),('A    ' if _pad else 'Enter    ')+Loc.t("Start"),true)
 
 
 func _trials() -> void:
@@ -331,21 +357,35 @@ func _trials() -> void:
 			var point := r.position+Vector2(860+(step-spans[i].x)*28,25)
 			draw_circle(point,7,MINT if step < cleared else (GOLD if step == cleared else Color("404d66")))
 	var w := (WIDE-32)/3
-	button(20,Rect2(LEFT,FOOT-72,w,54),'Enter    '+Loc.t("Replay chapter" if cleared >= spans[selected].y else "Start trial"),true)
+	button(20,Rect2(LEFT,FOOT-72,w,54),('A    ' if _pad else 'Enter    ')+Loc.t("Replay chapter" if cleared >= spans[selected].y else "Start trial"),true)
 	button(25,Rect2(LEFT+w+16,FOOT-72,w,54),'F7    '+Loc.t("Master trials")+"    %d/%d" % [Course.checkpoint(Course.MASTER),spans[-1].y])
 	button(24,Rect2(LEFT+(w+16)*2,FOOT-72,w,54),'F6    '+Loc.t("Garden visitors"))
+
+
+func _class_key(id: int, key: String) -> String:
+	if _pad:
+		return 'A    ' if CLASS_ACTIONS[class_index] == id else ""
+	return key + '    '
 
 
 func _classes() -> void:
 	line(Loc.t("Four seals"),Vector2(LEFT,164),600,30,PAPER,true)
 	line(Loc.t("Find a class"),Vector2(LEFT,196),600,20,GOLD)
+	if _pad:
+		# Vertical arrows change the row. Left and right always turn pages.
+		for sign_y in [-1,1]:
+			var tip := Vector2(LEFT+635,166+sign_y*15)
+			draw_polyline(PackedVector2Array([tip+Vector2(-7,-sign_y*7),tip,tip+Vector2(7,-sign_y*7)]),MINT,2.0,true)
+	button(50,Rect2(LEFT+668,142,418,48),_class_key(50,'S')+Path.who_at(Path.LIO)+"   ·   "+Loc.t("Ask about the storm"))
 	for i in SUBJECTS.size():
 		var r := Rect2(LEFT+(i%2)*551,216+int(i/2.0)*104,535,90)
 		button(i,r,"")
 		seal(i,r.position+Vector2(56,45),29)
-		line(str(i+1)+"    "+Loc.t(SUBJECTS[i].capitalize()),r.position+Vector2(108,41),240,26,TINT[i],true)
+		line(_class_key(i,str(i+1))+Loc.t(SUBJECTS[i].capitalize()),r.position+Vector2(108,41),240,26,TINT[i],true)
 		line(Path.who_at(i)+"   ·   "+Loc.t(FORMS[i].capitalize()),r.position+Vector2(108,69),400,19,DIM)
 	draw_line(Vector2(LEFT,446),Vector2(LEFT+WIDE,446),SURFACE,2)
 	var rows := [[33,'M',"Library masterclass"],[34,'V',"Storm masterclass"],[35,'N',"Golden koi"]]
 	for i in rows.size():
-		button(rows[i][0],Rect2(LEFT,472+i*66,WIDE,54),'%s    ' % rows[i][1]+Loc.t(rows[i][2]))
+		button(rows[i][0],Rect2(LEFT,472+i*66,WIDE,54),_class_key(rows[i][0],rows[i][1])+Loc.t(rows[i][2]))
+	var focus: Rect2 = buttons[CLASS_ACTIONS[class_index]]
+	draw_rect(focus,MINT,false,2.5,true)

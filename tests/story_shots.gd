@@ -92,13 +92,13 @@ func _start() -> void:
 	giver.setup(Route.find("chapter_0"))
 	if not await _shot("01_offer"):
 		return
-	var at := giver.get_global_transform_with_canvas() * (giver.corner + Offer.LEARN.get_center()*giver.scale_ui)
-	if giver.offered_school() != "fire" or giver.hit(at) != 4 or not _actions.is_empty():
-		_fail("expected optional Fire button")
+	var at := giver.get_global_transform_with_canvas() * (giver.corner + Offer.GO.get_center()*giver.scale_ui)
+	if giver.buttons.size() != 2 or giver.hit(at) != 1 or not _actions.is_empty():
+		_fail("expected a single story action plus Back")
 		return
 	_press(giver,at,true)
 	_press(giver,at,false)
-	if _actions != [["story_glyph",0]]:
+	if _actions != [["story",-1]]:
 		_fail("unexpected offer result "+str(_actions))
 		return
 	giver.free()

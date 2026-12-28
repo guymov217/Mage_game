@@ -4,6 +4,7 @@ extends Node
 ##   E / F / gamepad A   use what the prompt shows (open the book, read a plaque, enter the found duel)
 ##   Esc / Start         the pause overlay (and back out of it, B too); arrows, the d-pad or the stick move its focus
 ##   M / View            the academy map
+##   F4 / Y              the journal (Y stays free in the practice yard)
 ##   Shift               toggles walking; the hub stride (the Fighter's sprint pace, hub.stride_mps) is the default, no fatigue
 ##   left stick / right stick   walk and look on a gamepad
 ##   the wand's button outside the practice yard: sheathed, nothing is drawn; a faint shimmer at the wand tip says so
@@ -186,6 +187,12 @@ func _input(ev: InputEvent) -> void:
 		if not (ev is InputEventMouseMotion):
 			get_viewport().set_input_as_handled()
 		elif hub.book_open:
+			get_viewport().set_input_as_handled()
+		return
+	if ev is InputEventJoypadButton and ev.pressed and ev.button_index == JOY_BUTTON_Y:
+		# Overlays, the book and the pause already own their controls above.
+		if session.get("state") == "hub" and not hub.in_yard() and hub.queued.is_empty() and not hub.found:
+			session.call("open_class")
 			get_viewport().set_input_as_handled()
 		return
 	if use:

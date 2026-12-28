@@ -58,8 +58,27 @@ func choose(id: int) -> void:
 		leave("rector",id)
 
 
+func handle_input(ev: InputEvent) -> bool:
+	if leaving:
+		return true
+	if ev is InputEventJoypadButton and ev.pressed:
+		match ev.button_index:
+			JOY_BUTTON_A:
+				key_press(KEY_ENTER)
+				return true
+			JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT:
+				key_press(KEY_LEFT if ev.button_index == JOY_BUTTON_DPAD_LEFT else KEY_RIGHT)
+				return true
+	if ev is InputEventMouseMotion:
+		var id := hit(ev.position)
+		if id in [1,2,3] and picked != id:
+			picked = id
+			queue_redraw()
+	return super.handle_input(ev)
+
+
 func key_press(k: Key) -> void:
-	if k in [KEY_ENTER,KEY_KP_ENTER]:
+	if k in [KEY_ENTER,KEY_KP_ENTER,KEY_E]:
 		choose(picked)
 	elif k in [KEY_1,KEY_2,KEY_3]:
 		choose(k-KEY_1+1)
@@ -90,7 +109,7 @@ func _draw() -> void:
 	line(note,Vector2(230,y+134),935,23,DIM)
 	if graduated():
 		for i in range(1,4):
-			button(i,Rect2(230+(i-1)*206,y+168,194,56),str(i)+"    "+Loc.t(LEVELS[i]),picked==i)
+			button(i,Rect2(230+(i-1)*206,y+168,194,56),(confirm_key()+"   " if picked==i else '')+Loc.t(LEVELS[i]),picked==i)
 	else:
-		button(0,Rect2(230,y+168,602,56),'Enter     '+Loc.t("Try again" if result else "Duel"),true)
-	button(9,Rect2(852,y+168,318,56),'Esc    '+Loc.t("Back to the courtyard" if result else "Back"))
+		button(0,Rect2(230,y+168,602,56),confirm_key()+"   "+Loc.t("Try again" if result else "Duel"),true)
+	button(9,Rect2(852,y+168,318,56),Loc.t("Back to the courtyard" if result else "Back"))

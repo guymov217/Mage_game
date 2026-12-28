@@ -129,7 +129,10 @@ func _objective(led: bool) -> void:
 		draw_polyline(PackedVector2Array([c + Vector2(-8, 0), c + Vector2(-2, 6), c + Vector2(9, -7)]), Lesson.MINT, 3.2, true)
 		draw_string(bold, Vector2(x, TOP + 30), name_, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Lesson.MINT)
 		return
-	var cap := "" if session.ui.pad else 'F4'
+	var cap := 'F4'
+	if session.ui.pad:
+		var hub := session.scene as AcademyHub
+		cap = 'Y' if hub != null and not hub.in_yard() and not hub.found and not hub.book_open else ""
 	var w := maxf(bold.get_string_size(text[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x, face.get_string_size(text[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x)
 	var full := w + 46.0 + PAD + (44.0 if cap != "" else 0.0)
 	draw_rect(Rect2(LEFT, TOP, full, HIGH), Color(Lesson.INK, 0.8))

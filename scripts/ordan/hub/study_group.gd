@@ -4,6 +4,9 @@ extends "res://scripts/ordan/hub/lesson_panel.gd"
 signal passed(station: int)
 signal retry
 const Slate = preload("res://scripts/ordan/hub/lesson_slate.gd")
+const LEFT_ANSWER := Rect2(356,660,330,50)
+const RIGHT_ANSWER := Rect2(714,660,330,50)
+const DRAW_BACK := Rect2(321,37,139,44)
 const PROBLEMS := [
 	"Ink has spilled on my desk! How do I dry all these drops at once?",
 	"The drops merged! How do I split the big one across the room?",
@@ -19,6 +22,7 @@ var step := Step.QUESTION
 var station := 0
 var subject := 0
 var hint := false
+var selected := 1    # screen order, independent of the answer
 var slate: Slate
 var welcome := ""
 var on_way := false                # this class is the step the gold star is for: after it, the star moves on
@@ -35,8 +39,6 @@ func setup(i: int) -> void:
 		welcome = Loc.t("The ink runs all the way to the greenhouse.")
 	elif Course.checkpoint() >= Course.chapters()[0].y:
 		welcome = Loc.t("You cleared the library!")
-	elif station==0 and Course.bookmark(0)==0:
-		welcome = Loc.t("I lost a page. Will you help me find it?")
 	elif seals & (1 << subject):
 		welcome = Loc.t("You came back! Another round?")
 	slate = Slate.new()
@@ -51,6 +53,9 @@ func _learned(school: String, form: String) -> void:
 	if leaving or step != Step.DRAW or school != SUBJECTS[subject] or form != FORMS[subject]:
 		return
 	step = Step.DONE
+	selected = 3
+	buttons.clear()
+	_hover = -1
 	slate.visible = false
 	seals = saved_seals() | (1 << subject)
 	Save.set_value(KEY,seals)
@@ -60,32 +65,71 @@ func _learned(school: String, form: String) -> void:
 
 
 func handle_input(ev: InputEvent) -> bool:
-	if ev is InputEventKey and ev.pressed and not ev.echo and (ev.physical_keycode == KEY_F4 or ev.keycode == KEY_F4):
-		leave("journal")
+	if leaving:
 		return true
-	if not leaving and step == Step.DRAW and slate.handle_input(ev):
+	if ev is InputEventJoypadButton or ev is InputEventKey or ev is InputEventMouseButton:
+		queue_redraw()
+	# Back is a link, never the beginning of a stroke. A stroke already
+	# underway may cross or end on it without leaving the lesson.
+	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and hit(ev.position) == 0:
+		leave()
+		return true
+	if step == Step.DRAW and slate.handle_input(ev):
+		return true
+	if ev is InputEventMouseMotion and step != Step.DRAW:
+		var focus := hit(ev.position)
+		if focus > 0:
+			selected = focus
+	if ev is InputEventJoypadButton and ev.pressed:
+		match ev.button_index:
+			JOY_BUTTON_DPAD_LEFT: _select(false)
+			JOY_BUTTON_DPAD_RIGHT: _select(true)
+			JOY_BUTTON_A: _confirm()
+			_: return super.handle_input(ev)
 		return true
 	return super.handle_input(ev)
 
 
+func _select(right: bool) -> void:
+	if step == Step.DRAW:
+		return
+	_hover = -1
+	if step == Step.QUESTION:
+		selected = 2 if right else 1
+	else:
+		selected = 5 if right else 3
+	queue_redraw()
+
+
+func _confirm() -> void:
+	if step != Step.DRAW:
+		choose(selected)
+
+
 func key_press(key: Key) -> void:
 	match key:
+		KEY_LEFT: _select(false)
+		KEY_RIGHT: _select(true)
+		KEY_ENTER, KEY_KP_ENTER: _confirm()
+		# Previous recordings can still answer the same question.
 		KEY_1, KEY_KP_1: choose(1)
 		KEY_2, KEY_KP_2: choose(2)
-		KEY_ENTER, KEY_KP_ENTER: choose(3)
-		KEY_F3: choose(4)
-		KEY_F5: choose(6)
 		KEY_R: choose(5)
 
 
 func choose(id: int) -> void:
-	if id==6 and step!=Step.DRAW:
-		leave("story")
+	if leaving:
+		return
+	if id == 0:
+		leave()
 		return
 	if step == Step.QUESTION and id in [1,2]:
+		selected = id
 		hint = FORMS[subject] != ("bolt" if id == 1 else "burst")
 		if not hint:
 			step = Step.DRAW
+			buttons.clear()
+			_hover = -1
 			slate.visible = true
 		Sfx.ui("tick",0.25)
 	elif step == Step.DONE:
@@ -96,49 +140,65 @@ func choose(id: int) -> void:
 					return
 				var next := missing(seals)
 				leave("track" if next >= 0 else "journal", next)
-			4: leave("trial")
 			5:
 				step = Step.DRAW
+				buttons.clear()
+				_hover = -1
 				retry.emit()
 				slate.reset()
 				slate.visible = true
 	queue_redraw()
 
 
+func _back(r: Rect2, pad: bool) -> void:
+	buttons[0] = r
+	var label := ("B   " if pad else "Esc   ") + Loc.t("Back")
+	line(label,r.position+Vector2(8,28),r.size.x-16,21,MINT if _hover==0 else DIM,true,true)
+
+
 func _draw() -> void:
 	begin()
+	var pad := get_parent() is HubUI and (get_parent() as HubUI).pad
+	var confirm := confirm_key()+"   "
 	var tint: Color = TINT[subject]
+	var pupil := String(PUPILS[station]).capitalize()
 	var school := Loc.t(SUBJECTS[subject].capitalize())
-	var asking := step == Step.QUESTION
-	plate(Rect2(18,16,460,304 if asking else 229), INK, tint)
-	seal(subject, Vector2(71,71),30)
-	line(String(PUPILS[station]).capitalize(),Vector2(119,66),332,32,PAPER,true)
-	line(school + "    /    " + Loc.t("Classes"),Vector2(119,94),330,20,tint,true)
-	draw_line(Vector2(39,112),Vector2(455,112),SURFACE,2)
-	if asking:
-		paragraph(Loc.t(PROBLEMS[subject]),Vector2(40,144),412,80,23,PAPER)
-		if hint:
-			paragraph(Loc.t("A Bolt travels far. A Burst hits nearby targets."),Vector2(40,221),414,47,18,GOLD)
+	if step == Step.DRAW:
+		# The slate on the other side already shows the form and how to finish.
+		plate(Rect2(18,16,460,154), INK, tint)
+		seal(subject,Vector2(71,71),30)
+		line(pupil,Vector2(119,66),197,31,PAPER,true)
+		line(school,Vector2(119,95),318,21,tint,true)
+		_back(DRAW_BACK,pad)
+		paragraph(Loc.t("Try drawing it with me."),Vector2(40,133),414,45,22,PAPER)
+		return
+	plate(Rect2(330,417,740,313),INK,tint)
+	seal(subject,Vector2(391,474),30)
+	line(pupil,Vector2(441,470),245,32,PAPER,true)
+	line(school + "    /    " + Loc.t("Classes"),Vector2(441,498),412,20,tint,true)
+	_back(Rect2(893,449,151,44),pad)
+	draw_line(Vector2(356,523),Vector2(1044,523),SURFACE,2)
+	if step == Step.QUESTION:
+		paragraph(Loc.t(PROBLEMS[subject]),Vector2(358,559),686,63,26,PAPER)
+		if hint or seals == 0:
+			var clue := Loc.t("A Bolt travels far. A Burst hits nearby targets.")
+			if hint:
+				clue = Loc.t("Try again") + "    ·    " + clue
+			paragraph(clue,Vector2(358,624),686,45,21,GOLD if hint else DIM)
 		elif not welcome.is_empty():
-			line(welcome,Vector2(40,230),410,19,MINT)
-		button(1,Rect2(39,254,194,45),"1     "+Loc.t("Bolt"))
-		button(2,Rect2(249,254,205,45),"2     "+Loc.t("Burst"))
-	elif step == Step.DRAW:
-		paragraph(Loc.t("Try drawing it with me."),Vector2(40,150),403,52,23,PAPER)
-		line(school+"   /   "+Loc.t(FORMS[subject].capitalize()),Vector2(40,212),403,23,tint,true)
+			line(welcome,Vector2(358,628),685,21,MINT)
+		button(1,LEFT_ANSWER,(confirm if selected==1 else "")+Loc.t("Bolt"),selected==1)
+		button(2,RIGHT_ANSWER,(confirm if selected==2 else "")+Loc.t("Burst"),selected==2)
+		var h := Vector2(700,685)
+		for side in [-1.0,1.0]:
+			var tip := Vector2(side*9.0,0.0)
+			draw_polyline(PackedVector2Array([h+Vector2(side*3.0,-6),h+tip,h+Vector2(side*3.0,6)]),DIM,1.8,true)
 	else:
-		paragraph(Loc.t(THANKS[subject]),Vector2(40,149),415,47,24,PAPER)
+		paragraph(Loc.t(THANKS[subject]),Vector2(358,559),686,55,26,PAPER)
 		for i in SUBJECTS.size():
-			seal(i,Vector2(63+i*55,202),20)
-		line(Loc.t("Four seals"),Vector2(272,209),180,20,MINT,true)
-		if missing(seals) == -1:
-			plate(Rect2(391,552,618,70),INK,GOLD)
-			line(Loc.t("The four seals are yours."),Vector2(413,596),574,26,GOLD,true,true)
-		var onward := "Next" if on_way else ("Next class" if missing(seals) >= 0 else "Class journal")
-		button(3,Rect2(366,650,344,56),'Enter    '+Loc.t(onward),true)
-		button(5,Rect2(722,650,310,56),'R    '+Loc.t("Try again"))
-	var footer := 'Esc    '+Loc.t("Back")
-	draw_rect(Rect2(19,733,244,41),INK)
-	line(footer,Vector2(32,760),216,20,DIM,true)
-	draw_rect(Rect2(276,733,278,41),INK)
-	line('F4    '+Loc.t("Class journal"),Vector2(290,760),250,20,GOLD,true)
+			seal(i,Vector2(379+i*54,615),19)
+		var done := missing(seals)==-1
+		line(Loc.t("The four seals are yours.") if done else Loc.t("Four seals"),Vector2(586,623),456,21,MINT,true)
+		var onward := "Next" if on_way else ("Class journal" if done else "Next class")
+		button(3,Rect2(356,660,404,50),(confirm if selected==3 else "")+Loc.t(onward),selected==3)
+		button(5,Rect2(775,660,269,50),(confirm if selected==5 else "")+Loc.t("Try again"),selected==5)

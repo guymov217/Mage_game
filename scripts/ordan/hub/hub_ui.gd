@@ -23,6 +23,10 @@ var pad := false:                # the last input was a gamepad (the prompt show
 		if value == pad:
 			return
 		pad = value
+		# A player can change devices while a conversation is already open.
+		for panel in get_children():
+			if panel is Control and panel.has_method("confirm_key"):
+				panel.queue_redraw()
 		if paused and is_instance_valid(pause):
 			_device_hints(pause.get_node("PauseHints") as HBoxContainer)
 var prompt: Control

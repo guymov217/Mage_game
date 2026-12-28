@@ -771,3 +771,6 @@ test_story_glyphs
 test_story_glyph_panel
 test_story_offer
 test_story_margin
+test_study_choices
+test_people_lio
+test_journal_pad

@@ -1071,8 +1071,6 @@ func _return_from_glyph(_action: String, _target: int, chapter: int, from_page: 
 			overlay.set("page", 1)
 			overlay.set("chapter", chapter)
 			overlay.queue_redraw()
-	elif _step_kind() == "chapter" and int(guide.errand.chapter) == chapter:
-		open_class(int(Path.GIVERS[chapter]))
 
 
 func _on_seal(station: int) -> void:
@@ -1105,9 +1103,8 @@ func _leave_class(action: String, target: int) -> void:
 		"track":
 			show_guidance(true)
 			class_guide.call("follow",target)
-		"story_glyph": _open_story_glyph(target,"quest")
 		"journal_glyph": _open_story_glyph(target,"journal")
-		"talk": open_class(target, null, true)
+		"storm_tutor": open_class(Path.LIO, null, true)
 		"map": open_map()
 		"place":
 			show_guidance(true)

@@ -212,7 +212,7 @@ func test_only_who_matters_and_the_four_teachers_offer_a_prompt() -> void:
 	_restore(kept)
 
 
-func test_the_giver_asks_and_either_answer_works() -> void:
+func test_the_giver_offers_the_story_and_the_journal_keeps_the_classes() -> void:
 	var kept := _keep()
 	_save(true)
 	var s := AcademySession.start(self, true)
@@ -220,7 +220,14 @@ func test_the_giver_asks_and_either_answer_works() -> void:
 	s.open_class(0)
 	t.check(s.overlay is Offer, "Nera asks first")
 	await _key(KEY_1)
-	t.check(s.overlay is Group and s.overlay.station == 0, "1: the class instead")
+	t.check(s.overlay is Offer, "the quest has no secondary class shortcut")
+	await _key(KEY_ESCAPE)
+	s.open_class()
+	await _key(KEY_1)
+	t.check(s.overlay == null and s.guide.step.get("picked",false), "journal can still point to Fire")
+	s.open_class(s.class_guide.target)
+	t.check(s.overlay is Group and s.overlay.subject == 0,"the tracked class has priority")
+	s.class_guide.target = -1
 	await _key(KEY_ESCAPE)
 	s.open_class(1)
 	t.check(s.overlay is Group, "Tavi, who has no errand, opens the class at once")
@@ -243,7 +250,12 @@ func test_the_giver_asks_and_either_answer_works() -> void:
 	s.open_class(Path.LIO)
 	t.check(s.overlay is Offer, "Lio asks about the storm")
 	await _key(KEY_1)
-	t.check(s.overlay is Tutor, "and still has the two questions")
+	t.check(s.overlay is Offer, "Lio offers just the storm")
+	await _key(KEY_ESCAPE)
+	s.open_class()
+	await _key(KEY_LEFT)
+	await _key(KEY_S)
+	t.check(s.overlay is Tutor, "the journal still has Lio’s two questions")
 	await _close(s)
 	_restore(kept)
 

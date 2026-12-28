@@ -142,6 +142,10 @@ func hit(p: Vector2) -> int:
 	return -1
 
 
+func confirm_key() -> String:
+	return "A" if get_parent() is HubUI and (get_parent() as HubUI).pad else OS.get_keycode_string(KEY_ENTER)
+
+
 func handle_input(ev: InputEvent) -> bool:
 	if leaving:
 		return true

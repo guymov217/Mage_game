@@ -38,75 +38,75 @@ func _key(code: Key) -> InputEventKey:
 	return ev
 
 
-func test_g_and_a_left_click_request_only_the_current_chapter() -> void:
+func test_all_chapter_givers_have_one_action_and_one_exit() -> void:
 	var kept := _blank()
-	for chapter: int in [0, 2]:
+	for chapter in Route.GIVERS.size():
 		var calls := []
 		var panel := _offer(Route.find("chapter_%d" % chapter), calls)
 		await get_tree().process_frame
 		await get_tree().process_frame
-		t.check(calls.is_empty() and not panel.leaving, "no automatic lesson or story")
-		t.check(not panel.offered_school().is_empty() and panel.buttons.has(4), "a chapter with an unseen glyph")
-		t.eq(panel.buttons.size(), 4, "one optional choice")
-		for id: int in [1, 2, 3]:
-			t.check(panel.buttons.has(id) and not Offer.LEARN.intersects(panel.buttons[id]), "separate from choice %d" % id)
-		t.check(Offer.PLATE.encloses(Offer.LEARN), "lesson fits the panel")
-		var click := InputEventMouseButton.new()
-		click.position = panel.corner + Offer.LEARN.get_center() * panel.scale_ui
-		click.button_index = MOUSE_BUTTON_LEFT
-		click.pressed = true
-		var repeated := _key(KEY_G)
-		repeated.echo = true
-		panel.handle_input(repeated)
-		t.check(calls.is_empty(), "a held key cannot enter")
-		if chapter == 0:
-			panel.handle_input(_key(KEY_G))
-		else:
-			t.eq(panel.hit(click.position), 4, "actual drawn button")
+		t.check(calls.is_empty() and not panel.leaving, "conversation waits")
+		t.eq(panel.buttons.keys(),[1,3],"start and back at chapter "+str(chapter+1))
+		t.check(not Offer.BACK.intersects(Offer.GO) and Offer.PLATE.encloses(Offer.GO),"clear actions")
+		for code: Key in [KEY_1,KEY_G,KEY_E,KEY_F5,KEY_2]:
+			panel.handle_input(_key(code))
+		var held := _key(KEY_ENTER)
+		held.echo = true
+		panel.handle_input(held)
+		var pad := InputEventJoypadButton.new()
+		pad.button_index = JOY_BUTTON_X
+		pad.pressed = true
+		panel.handle_input(pad)
+		t.check(calls.is_empty(), "no hidden class, accidental second use, or competing shortcuts")
+		if chapter%3==0:
+			panel.handle_input(_key(KEY_ENTER))
+		elif chapter%3==1:
+			var click := InputEventMouseButton.new()
+			click.position = panel.corner + Offer.GO.get_center()*panel.scale_ui
+			click.button_index = MOUSE_BUTTON_LEFT
+			click.pressed = true
+			t.eq(panel.hit(click.position),1,"story button")
 			panel.handle_input(click)
-		t.eq(calls, [["story_glyph", chapter]], "a request with its own chapter index")
+		else:
+			pad.button_index = JOY_BUTTON_A
+			panel.handle_input(pad)
 		panel.handle_input(_key(KEY_ENTER))
-		panel.handle_input(click)
-		t.eq(calls.size(), 1, "no follow-up can advance the story")
+		t.eq(calls,[["story",-1]],"one chapter transition")
 		panel.free()
-	t.eq(Save.get_value(Glyphs.KEY), {}, "the offer grants no progress")
+	t.eq(Save.get_value(Glyphs.KEY),{},"no drawing credit")
 	_restore(kept)
 
 
-func test_known_or_invalid_lesson_cannot_start_from_a_key_or_old_button() -> void:
-	var kept := _blank()
+func test_invalid_step_cannot_start_from_a_key_or_old_button() -> void:
 	var calls := []
-	var panel := _offer(Route.find("chapter_0"), calls)
-	await get_tree().process_frame
-	await get_tree().process_frame
-	t.check(panel.buttons.has(4), "the first lesson was available")
-	Save.set_value(Glyphs.KEY, {"fire":true, "water":true, "earth":true, "air":true})
-	panel.choose(4)
-	panel.handle_input(_key(KEY_G))
-	t.check(calls.is_empty(), "the old button rechecks the current record")
-	panel.queue_redraw()
-	await get_tree().process_frame
-	await get_tree().process_frame
-	t.check(panel.offered_school().is_empty() and not panel.buttons.has(4) and panel.buttons.size()==3, "original choices only")
-	Save.set_value(Glyphs.KEY, {})
+	var panel := _offer(Route.find("chapter_0"),calls)
 	for bad: Dictionary in [{}, Route.class_step(0), {"kind":"chapter", "chapter":-1}, {"kind":"chapter", "chapter":8},
 			{"kind":"chapter", "chapter":"0"}, {"kind":"chapter", "chapter":0, "station":-2}]:
 		panel.setup(bad)
-		panel.handle_input(_key(KEY_G))
-		panel.choose(4)
-		t.check(panel.offered_school().is_empty() and calls.is_empty(), "invalid step ignored")
+		panel.handle_input(_key(KEY_ENTER))
+		panel.choose(1)
+		t.check(calls.is_empty(), "invalid step ignored")
 	panel.handle_input(_key(KEY_ESCAPE))
 	t.eq(calls, [["", -1]], "can always close the panel")
 	panel.free()
-	_restore(kept)
 
 
-func test_start_class_back_and_journal_keep_their_shortcuts() -> void:
-	var kept := _blank()
-	for row: Array in [[KEY_ENTER, "story", -1], [KEY_1, "talk", Route.LIO], [KEY_ESCAPE, "", -1], [KEY_F4, "journal", -1]]:
+func test_mouse_and_controller_can_walk_away_from_every_giver() -> void:
+	for ch in Route.GIVERS.size():
 		var calls := []
-		var panel := _offer(Route.find("chapter_2"), calls)
-		panel.handle_input(_key(row[0]))
-		t.eq(calls, [[row[1], row[2]]], "the original action is independent of the lesson")
+		var panel := _offer(Route.find("chapter_%d" % ch),calls)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if ch % 2 == 0:
+			var click := InputEventMouseButton.new()
+			click.position = panel.corner + Offer.BACK.get_center()*panel.scale_ui
+			click.button_index = MOUSE_BUTTON_LEFT
+			click.pressed = true
+			panel.handle_input(click)
+		else:
+			var b := InputEventJoypadButton.new()
+			b.button_index = JOY_BUTTON_B
+			b.pressed = true
+			panel.handle_input(b)
+		t.eq(calls,[["",-1]],"no story action")
 		panel.free()
-	_restore(kept)

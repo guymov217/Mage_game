@@ -259,7 +259,6 @@ func _draw() -> void:
 	begin()
 	draw_rect(Rect2(-corner/scale_ui,size/scale_ui),Color("070d18a8"))
 	var rival := _rival(known)
-	var pad: bool = get_parent() is HubUI and (get_parent() as HubUI).pad
 	plate(Rect2(145,69,1110,656 if rival.is_empty() else 687))
 	line(Loc.t(door.title),Vector2(198,129),750,31,GOLD,true)
 	line("%s   %d / 11" % [Loc.t("Completed"),known.size()],Vector2(948,129),256,21,MINT,true,true)
@@ -270,14 +269,14 @@ func _draw() -> void:
 		_card(schools[(i+1)%schools.size()],x)
 	var y := 643 if rival.is_empty() else 637
 	var h := 53 if rival.is_empty() else 46
-	button(0,Rect2(197,y,208,h),("B   " if pad else "Esc   ")+Loc.t("Back"))
+	button(0,Rect2(197,y,208,h),Loc.t("Back"))
 	if passed:
 		var counter := String(Grammar.school(question).counter)
 		line(Loc.t("Lesson complete")+"    ·    "+Loc.t(question.capitalize()),Vector2(205,585),990,26,MINT,true,true)
 		line(Loc.t("Counter glyph")+"    "+Loc.t(counter.capitalize()),Vector2(205,619),990,21,PAPER,false,true)
 		if allow_lab:
-			button(2,Rect2(423,y,490,h),("Y   " if pad else "F2   ")+Loc.t("Spell laboratory"))
-		button(1,Rect2(931,y,272,h),("A   " if pad else "Enter   ")+(Loc.t("Completed") if pending.is_empty() else Loc.t("Next")),true)
+			button(2,Rect2(423,y,490,h),Loc.t("Spell laboratory"))
+		button(1,Rect2(931,y,272,h),confirm_key()+"   "+(Loc.t("Completed") if pending.is_empty() else Loc.t("Next")),true)
 	else:
 		var hint := Loc.t("Start at the red dot")
 		if retry:
@@ -286,9 +285,9 @@ func _draw() -> void:
 		var hand := Loc.t("right") if pen==MOUSE_BUTTON_RIGHT else Loc.t("left")
 		line(Loc.t("Hold the %s mouse button and copy the glyph in one stroke.") % hand,Vector2(431,y+h*0.5+7),774,22,PAPER,false,true)
 	if not rival.is_empty():
-		var label := ("X   " if pad else "T   ")+Loc.t("Optional duel")+"   ·   "+Loc.t(rival.capitalize())
+		var label := Loc.t("Optional duel")+"   ·   "+Loc.t(rival.capitalize())
 		if Scrolls.copied(rival):
-			label = ("X   " if pad else "T   ")+Loc.t("Ward")+"   ·   "+Loc.t(rival.capitalize())
+			label = Loc.t("Ward")+"   ·   "+Loc.t(rival.capitalize())
 		button(3,Rect2(197,695,354,46),label)
 		if Scrolls.copied(rival):
 			var hint := Loc.t("Hold your Ward and draw the counter glyph before the Bolt hits.")

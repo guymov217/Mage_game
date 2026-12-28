@@ -45,15 +45,8 @@ func test_read_or_skip_a_note_and_resume_the_same_story() -> void:
 	s.open_class(Path.GIVERS[0])
 	t.check(s.overlay is Quest,"chapter giver")
 	await _key(KEY_G)
-	t.check(s.overlay is Lesson,"accepted the invitation")
-	await _key(KEY_ESCAPE)
-	t.check(s.overlay is Quest and Story.known().is_empty(),"skip returns to same quest with no credit")
-	await _key(KEY_G)
-	if s.overlay is Lesson:
-		await _draw(s.overlay)
-		t.check(s.overlay.passed and Story.known().has("fire"),"actual pen reaches the story notebook")
-		await _key(KEY_ENTER)
-	t.check(s.overlay is Quest and Path.Course.bookmark(0)==0,"drawing cannot clear the room")
+	await _key(KEY_1)
+	t.check(s.overlay is Quest and Story.known().is_empty(),"no lesson or duplicate path from a conversation")
 	await _key(KEY_ENTER)
 	for j in 600:
 		if s.state=="course" and not s._busy:
@@ -75,7 +68,12 @@ func test_read_or_skip_a_note_and_resume_the_same_story() -> void:
 		t.check(trial.has_meta("margin_school") and s.overlay == null,"a win only offers the margin")
 		await _key(KEY_G)
 		if t.check(s.overlay is Lesson and get_tree().paused, "read the victory page"):
+			var offered: String = s.overlay.school
+			await _key(KEY_ESCAPE)
+			t.check(s.overlay == null and not get_tree().paused and Story.known().is_empty(),"skip the margin freely")
+			await _key(KEY_G)
 			var id: String = s.overlay.school
+			t.eq(id,offered,"same optional page")
 			await _draw(s.overlay)
 			t.check(Story.known().has(id),"another glyph from the same story")
 			await _key(KEY_ENTER)
