@@ -54,6 +54,8 @@ func push(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Variant = 
 		return
 	if not part.severed and SpellHits.frost_stopped(ev, f):
 		return
+	if SpellHits.turned_by_ice(part, ev.kind, ev.school):
+		return
 	var j := ev.momentum() if J < 0.0 else J
 	if ev.radius_m > 0.0 and not (face is Vector3):
 		push_warning("HitQueue.push: an area event (radius_m > 0) goes through push_area, or it pushes no one (Knockback.on_blast)")

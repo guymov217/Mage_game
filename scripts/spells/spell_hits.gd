@@ -153,6 +153,14 @@ static func spell_state(ev: HitEvent) -> Dictionary:
 
 
 ## Ties `ev` to its spell's shared record (`state`: one Dictionary per cast, kept by the executor; spell_state).
+## A clear gauntlet belongs to one living limb, never the whole wizard.
+static func turned_by_ice(part: VoxelPart, kind: String, school: String) -> bool:
+	if kind not in ["cut", "stab"] or not part.has_meta(&"force_cuff"):
+		return false
+	var cuff: Variant = part.get_meta(&"force_cuff")
+	return is_instance_valid(cuff) and cuff.turns(part, hardness_of(school))
+
+
 static func set_cast(ev: HitEvent, state: Dictionary) -> void:
 	ev.set_meta(&"cast", state)
 
@@ -216,6 +224,8 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 	# A Clot that takes a direct knock must do so before robe, bone or voxels.
 	if frost_stopped(ev, f):
 		return {"side": [], "cocoon": true}
+	if turned_by_ice(part, ev.kind, ev.school):
+		return {"side": [], "blocked": true, "deflected": true}
 	if ev.kind == "blunt" and part.has_meta(&"clot_cuff") and not f is Creature:
 		var cuff: Variant = part.get_meta(&"clot_cuff")
 		if is_instance_valid(cuff) and cuff.absorb(ev, part, J):

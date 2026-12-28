@@ -58,6 +58,7 @@ Counted from the data on 25 December. The older 24 also need their other forms: 
 | Z | 6 | About 12 minutes per order | Includes a second branch for boss guidance, live hook replay, movement comparisons and twelve extra duels |
 | AA | 6 | About 8 minutes per order | Includes mistaken Rune replay, two-player wound tests and bot batches |
 | AB | 6 | About 10 minutes per order | Includes the replay corrections, 20 extra duels and fresh wound comparisons |
+| AC | 6 | About 10 minutes per order | Includes the crossed-loop replay, the extra duels and a second shoot with per-cast checks |
 
 ### What to check in every batch (each of these was found late once)
 
@@ -625,6 +626,23 @@ The first visual review also found two similar-looking blade impacts. After the 
 **Bot sample.** All 56 rounds ended. On seeds 1 through 12, tier five won six with these pairs excluded, eight with the full book and twelve with only these six pairs enabled. Median durations were 49.3, 40.2 and 39.3 seconds. The full book produced just one paid Wring from the new group. With the six alone, bots paid for 19 casts and recorded five credited hits. Eight of those twelve fights had no credited hit from the group.
 
 On fresh seeds 13 through 20 with the tiers swapped between seats and the six available, tier five won four of eight. Both bots together paid for 27 casts, with 15 credited hits. Blood Bank by itself on seeds 1 through 12 had three paid casts and two credited hits. A credited hit need not be a new cast, and support can work without an impact. The additional games establish use but change both seat and seed. The initial sweep remains a reason to test equal tiers and matched sides before making a balance claim.
+
+### AC. Seals, pressure and anchors (`game/pairs-wave3ac-2026-12-28`)
+
+| First, then second | When to choose it | Trade and escape |
+| --- | --- | --- |
+| Fire + Arcane | Sealed Flame keeps one patch of fire burning through a roll or gust. It can melt an ice cuff on the same joint. | The seal contains the fire. Water quenches it and Space leaves ordinary fire for its remaining life. |
+| Arcane + Fire | Pressed Brand lands one hot stamp. Catch a greave to heat the plate and make the wearer choose whether to shed it. | A wet target takes less heat. The stamp cannot start a spreading fire and holding a beam there buys no second stamp. |
+| Water + Arcane | Laminar drives a jet through the front opponent to reach one more in line. It carries its pressure over distance. | Step out of line, intercept the jet with Ice or take hard cover. Space collapses the tail. |
+| Arcane + Water | Washdown sweeps the feet of a runner and shifts loose hazards such as caltrops along the ground. | Jump over the crest or dispel it. Swept traps keep their remaining life. |
+| Ice + Arcane | Impale pins someone against nearby backing. Tearing free widens the wound once. | Leave the wall before impact. Wait out the pin, melt it or strip the binding to avoid tearing. |
+| Arcane + Ice | Force Ice locks one joint against a blunt shatter attempt. On a friendly arm it instead guards the joint. | Strike another part, melt the cuff or remove its force. The cuff cannot stop damage to the rest of the body. |
+
+The first stroke of a tight pair can use six templates per symbol when a clean reading is in doubt. This preserves the same symbol and polarity. The crossing-loop regression uses the same recorded hand path locally and after packet conversion.
+
+On this branch the 99 focused methods include rival and creature cases, counters, receipt checks and 15 silhouette comparisons at twelve metres (highest overlap 0.586). All 144 first releases in the three-noise panel drew, paid and launched the requested order and form. A separate set of 517 logic tests passed. The 36 primary bot duels finished, but Impale had no releases in the twelve restricted games. The first 32 follow-ups saw six Impale releases and no attributed hits. The directed tests and filmed cast do land the pin. This still calls for an aim review before drawing balance conclusions.
+
+Use `PAIR_SCENE=pressure` with the six orders and `--probe film_pairs` to record the additional examples. Each angle resets the field. The six close views verify an effect on the rival from the exact paid cast, including a second target behind the wizard for Laminar and a real wooden screen for Impale. These are staged examples. Keep the ordinary unlabelled takes for blind review.
 
 ### Planned roster
 

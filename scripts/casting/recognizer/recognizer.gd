@@ -446,8 +446,10 @@ func recognize(stroke: Stroke, opts: Dictionary = {}) -> RecognitionResult:
 		var lead := _glyph(ink, _search(ink, syms, opts, strict), syms, opts, strict, stops, 0)
 		# Extra templates may confirm a doubtful read. Never replace a
 		# clean result or change the symbol to a different interpretation.
+		# Give the runner-up a full six-template corner check as well.
+		# On crossed loops a coarse X can otherwise force a mixture.
 		if tight and q.per_label in [1, 2, 3] and lead.confidence < Tuning.f("quality.clean_min"):
-			var deeper := _glyph(ink, _search(ink, syms, opts, strict, [], 4), syms, opts, strict, stops, 0)
+			var deeper := _glyph(ink, _search(ink, syms, opts, strict, [], 6), syms, opts, strict, stops, 0)
 			if deeper.symbol == lead.symbol and deeper.confidence > lead.confidence and deeper.polarity == lead.polarity:
 				lead = deeper
 		res.glyphs.append(lead)

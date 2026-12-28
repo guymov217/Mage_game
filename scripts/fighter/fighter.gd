@@ -9817,6 +9817,11 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 	if untouchable:
 		res.blocked = true
 		return res
+	if part.has_meta(&"force_cuff") and hit.get("type", "") in ["point", "edge"]:
+		var gauntlet: Variant = part.get_meta(&"force_cuff")
+		if is_instance_valid(gauntlet) and gauntlet.turns(part, float(hit.get("hardness", 0.3))):
+			res.blocked = true
+			return res
 	if stone_n > 0 and part.stone and not part.severed:
 		# Stone takes no wound: it rings and chips, and it breaks (Stone.hit): a limb snaps off with no blood and crumbles on the sand, a statue
 		# breaks to pieces like one of marble, and the man in it is dead.

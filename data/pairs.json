@@ -6848,5 +6848,281 @@
         "why": "Lead a moving chest with a heavy stone."
       }
     ]
+  },
+  "fire+arcane": {
+    "script": "res://scripts/duel/pairs/sealed_flame.gd",
+    "tuning": "lab.sealed_flame",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward",
+          "dry_hem"
+        ],
+        "why": "Seal a flame before the foe can roll."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward",
+          "dry_hem"
+        ],
+        "why": "Hold the lane with a windproof pane."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward",
+          "dry_hem"
+        ],
+        "why": "Stick a little fire to a dry sleeve."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward",
+          "dry_hem"
+        ],
+        "why": "Trace the glass onto a limb."
+      }
+    ]
+  },
+  "arcane+fire": {
+    "script": "res://scripts/duel/pairs/pressed_brand.gd",
+    "tuning": "lab.pressed_brand",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward",
+          "dry_hem"
+        ],
+        "why": "Stamp the nearest point before a rush."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward",
+          "dry_hem"
+        ],
+        "why": "Brand the hand that reaches through."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward",
+          "dry_hem"
+        ],
+        "why": "Press the heat into a dry target."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward",
+          "dry_hem"
+        ],
+        "why": "Trace a narrow brand where the foe stands."
+      }
+    ]
+  },
+  "water+arcane": {
+    "script": "res://scripts/duel/pairs/laminar.gd",
+    "tuning": "lab.laminar",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "Drive the rod through a stationary casting line."
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Shove away a close rival without laying water."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Hold a narrow stream on the same line."
+      }
+    ]
+  },
+  "arcane+water": {
+    "script": "res://scripts/duel/pairs/washdown.gd",
+    "tuning": "lab.washdown",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Sweep a rushing opponent off their line."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Divert their footing into a side moat."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Scour the floor underneath a distant target."
+      }
+    ]
+  },
+  "ice+arcane": {
+    "script": "res://scripts/duel/pairs/impale.gd",
+    "tuning": "lab.impale",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Catch a hand and sleeve with the same volley."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "Drive a spike into a nearby casting arm."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "cornered",
+          "no_ward"
+        ],
+        "why": "Nail the exposed sleeve to the wall behind it."
+      }
+    ]
+  },
+  "arcane+ice": {
+    "script": "res://scripts/duel/pairs/force_ice.gd",
+    "tuning": "lab.force_ice",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Seal nearby joints and cover friendly limbs."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "Keep a pen arm in a clear ice cuff."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "runs",
+          "no_ward"
+        ],
+        "why": "Lead a runner with a force-bound ice orb."
+      }
+    ]
   }
 }

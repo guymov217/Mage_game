@@ -224,7 +224,7 @@ static func note_contact(sp: SolidPieces, p: SolidPieces.Piece, info: Dictionary
 	s.contacts.append(rec)
 	if s.contacts.size() > 256:
 		s.contacts.pop_front()
-	if SprayDraw.current != null and is_instance_valid(SprayDraw.current):
+	if SprayDraw.current != null and is_instance_valid(SprayDraw.current) and not p.has_meta(&"water_rod"):
 		SprayDraw.current.add_plan(plan, at + law.n * 0.02, p.cls, p.school)
 	return rec
 

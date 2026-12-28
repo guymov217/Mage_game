@@ -117,7 +117,7 @@ static func add_spot(part: VoxelPart, kind: String, seconds: float, point = null
 static func is_burning(c) -> bool:
 	for p in c.parts:
 		for s in p.spots:
-			if s.kind == "fire" and s.t > 0.0:
+			if s.kind in ["fire", "sealed_fire"] and s.t > 0.0:
 				return true
 	return false
 
@@ -176,12 +176,15 @@ static func tick(c, dt: float, host := true) -> Dictionary:
 		# (Every frame for every part that burns: a plain pass over its few spots.)
 		var active: Array = []
 		var fire := false
+		var contained := 0.0
 		var acid_on := false
 		var frost_on := false
 		for s in p.spots:
 			if s.t > 0.0:
 				active.append(s)
 				fire = fire or s.kind == "fire"
+				if s.kind == "sealed_fire":
+					contained = maxf(contained, float(s.get("film_k", 1.0)))
 				acid_on = acid_on or s.kind == "acid"
 				frost_on = frost_on or s.kind == "frost"
 		if active.is_empty():
@@ -200,8 +203,11 @@ static func tick(c, dt: float, host := true) -> Dictionary:
 		p.set_flames(fire and active.any(func(spot): return spot.kind == "fire" and not spot.get("lightless",false)))
 		p.set_poison(acid_on)
 		if host and not p.severed:
-			p.hp = maxf(0.0, p.hp - dt * ((8.0 if fire else 0.0) + (6.0 if acid_on else 0.0)) / soak)
-			if fire or acid_on:   # (frostbite does not bleed)
+			# One burn per part. A sealed spot uses the existing voxel tick
+			# below, but neither oil spread, ordinary flames nor rolling.
+			var fire_k := maxf(1.0 if fire else 0.0, contained)
+			p.hp = maxf(0.0, p.hp - dt * (8.0 * fire_k + (6.0 if acid_on else 0.0)) / soak)
+			if fire_k > 0.0 or acid_on:   # (frostbite does not bleed)
 				c.blood = maxf(0.0, c.blood - dt * (0.9 if acid_on else 0.6))
 		var limb = null   # (whether it has bone in it: looked up only when a spot works on it)
 		var vfs: float = p.vf * p.part_scale
@@ -228,6 +234,8 @@ static func tick(c, dt: float, host := true) -> Dictionary:
 				continue
 			var acid: bool = s.kind == "acid"
 			var r: float = vfs * minf(4.5 if acid else 6.0, 1.2 + s.age * (0.75 if acid else 0.7))
+			if s.kind == "sealed_fire":
+				r = minf(r, 1.68 * vfs)
 			if limb == null:
 				limb = p != c.torso and p != c.head and p.bone.has(1)
 			var cap: float = p.fx.size() * (0.4 if limb else 0.25)
@@ -265,7 +273,7 @@ static func tick(c, dt: float, host := true) -> Dictionary:
 						crumble.append(i)
 						s.removed += 1
 			# Burning oil creeps along the part, and drips onto the one below it.
-			if host and not acid and s.t > 1.0:
+			if host and not acid and s.kind != "sealed_fire" and s.t > 1.0:
 				s.crawl += 0.2
 				if s.crawl >= 0.6:
 					s.crawl = 0.0
@@ -284,7 +292,7 @@ static func tick(c, dt: float, host := true) -> Dictionary:
 						if not ns.is_empty() and ns.age == 0.0:
 							s.t -= 0.3
 							out.caught.append({"part": p, "spot": ns})
-			if host and not acid and s.t > 1.4 and randf() < 0.035:
+			if host and not acid and s.kind != "sealed_fire" and s.t > 1.4 and randf() < 0.035:
 				var sy := spot_world(p, s).y
 				var nbs: Array = ([p.parent_part] if p.parent_part else []) + p.child_parts
 				nbs = nbs.filter(func(q): return q and not q.severed and q.global_position.y < sy - 0.05 and not q.spots.any(func(x): return x.kind == "fire" and x.t > 0.0))
