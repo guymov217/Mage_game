@@ -64,6 +64,29 @@ func _priority_methods(methods: Array, suite_name: String, first: Array[String])
 
 
 func run(only: String) -> void:
+	# Mixed replays enter through --test so the private test save and
+	# creature rewards behave exactly as in the ordinary test process.
+	var cli := OS.get_cmdline_user_args()
+	if cli.has("--replay-draws"):
+		if only.is_empty() or cli.size() < 6 or cli[0] != "--test" or cli[1] != only or cli[2] != "--replay-draws":
+			printerr("Expected --test suite.gd --replay-draws ID FORM SEED ...")
+			get_tree().quit(2)
+			return
+		var probe_script: Script = load("res://tests/pair_first_once.gd")
+		if probe_script == null or not probe_script.can_instantiate():
+			get_tree().quit(2)
+			return
+		var probe: Node = probe_script.new()
+		add_child(probe)
+		await get_tree().process_frame
+		var stop := cli.size() - int(cli[-1] == "--diag-cases-only")
+		var status: int = await probe.call("replay", cli.slice(3, stop))
+		probe.queue_free()
+		await get_tree().process_frame
+		if status == 2:
+			get_tree().quit(2)
+			return
+		failures += status
 	# Opt in to locating a native crash between two completed test lines.
 	var trace_tests := OS.get_environment("ORDAN_TEST_TRACE") == "1"
 	var watch := ScriptWatch.new()
@@ -78,9 +101,26 @@ func run(only: String) -> void:
 	for item: String in OS.get_environment("ORDAN_TEST_FIRST").split(",", false):
 		if item.begins_with("test_") and item.contains(".test_") and item not in first:
 			first.append(item)
+	# A partial run requires an explicit CLI switch as well as the exact
+	# named suites. Inheriting ORDAN_TEST_FIRST alone never skips a test.
+	var partial := OS.get_cmdline_user_args().has("--diag-cases-only")
+	var selected: Array[String] = []
+	if partial:
+		for key in first:
+			var filename := key.get_slice(".", 0) + ".gd"
+			if filename not in selected:
+				selected.append(filename)
+		if first.is_empty() or ",".join(first) != OS.get_environment("ORDAN_TEST_FIRST") or ",".join(selected) != only:
+			print("FAIL invalid diagnostic method list")
+			OS.remove_logger(watch)
+			get_tree().quit(2)
+			return
+		print("DIAG_METHODS_ONLY")
 	if not first.is_empty():
 		files = _priority_files(files, first)
 	for f in files:
+		if partial and f not in selected:
+			continue
 		if only != "" and not (only.split(",") as Array).any(func(o): return f.contains(o)):
 			continue
 		# (The build cache, Fighter._listed, is static and outlives a suite: a man built from what an earlier suite's men left
@@ -116,6 +156,8 @@ func run(only: String) -> void:
 			if not n.begins_with("test_"):
 				continue
 			current = "%s.%s" % [f.get_basename(), n]
+			if partial and current not in first:
+				continue
 			if current in first:
 				first.erase(current)
 			if trace_tests:
@@ -161,7 +203,10 @@ func run(only: String) -> void:
 			var ok := failures == before
 			if ok:
 				passed += 1
-			print("%s %s (%d ms)" % ["ok  " if ok else "FAIL", current, elapsed])
+			if partial and ok:
+				print("DIAG_OK %s (%d ms)" % [current, elapsed])
+			else:
+				print("%s %s (%d ms)" % ["ok  " if ok else "FAIL", current, elapsed])
 		suite.queue_free()
 		await get_tree().process_frame
 		error = watch.take()
@@ -172,7 +217,10 @@ func run(only: String) -> void:
 		failures += 1
 		print("FAIL missing priority cases ", first)
 	OS.remove_logger(watch)
-	print("\n%d passed, %d failed" % [passed, failures])
+	if partial:
+		print("DIAG_TOTAL ok=%d failures=%d" % [passed, failures])
+	else:
+		print("\n%d passed, %d failed" % [passed, failures])
 	get_tree().quit(1 if failures else 0)
 
 func check(cond: bool, what: String) -> bool:
