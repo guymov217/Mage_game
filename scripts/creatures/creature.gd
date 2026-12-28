@@ -765,6 +765,18 @@ func pos() -> Vector3:
 	return torso.global_position if is_instance_valid(torso) else home
 
 
+# Some size effects change voluntary pace. A Creature steers through
+# seek(), not Fighter's walking timer. Keep impulses and gravity alone.
+func _measured_speed(speed: float) -> float:
+	if not has_meta(&"measure_owner"):
+		return speed
+	var owner_id := int(get_meta(&"measure_owner"))
+	var spell: Object = instance_from_id(owner_id) if is_instance_id_valid(owner_id) else null
+	if is_instance_valid(spell) and spell.has_method("measured_stride"):
+		return speed * clampf(float(spell.call("measured_stride", self)), 0.0, 1.0)
+	return speed
+
+
 func seek(goal: Vector3, speed: float, dt: float) -> void:
 	if not alive or dt <= 0.0 or (rx != null and rx.busy()):
 		return   # (staggered, down, rising or gripped: its drive is off, CreatureReact)
@@ -780,6 +792,7 @@ func seek(goal: Vector3, speed: float, dt: float) -> void:
 		speed *= clampf(float(get_meta(&"wrung_wound")), 0.56, 1.0)
 	if has_meta(&"hour_grip"):
 		speed *= float(get_meta(&"hour_grip").speed(self))
+	speed = _measured_speed(speed)
 	var desired := (offset * BRAKE_DISTANCE_RATE).limit_length(maxf(speed, 0.0))
 	var dv := desired - torso.linear_velocity
 	if goal.y <= 0.0:

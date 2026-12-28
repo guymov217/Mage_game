@@ -127,7 +127,7 @@ func row_of(ev: CastEvent) -> Dictionary:
 	if room is Rooms.Lab and ev.slot == 0 and (Bolt.Trawl.matches(ev) or Bolt.Palm.matches(ev)) and Bolt.Wire.paid(duel, ev):
 		return {}
 	if row.is_empty() or s.form not in row.forms or s.backfire or s.quality != RecognitionResult.Quality.CLEAN \
-			or (s.polarity != RecognitionResult.Polarity.NORMAL and not room.any_way() and not (s.subject == "size" and s.payload == "ice" and s.polarity == RecognitionResult.Polarity.REVERSED)) or s.power <= 0.0 or not is_finite(s.power) \
+			or (s.polarity != RecognitionResult.Polarity.NORMAL and not room.any_way() and not (s.subject == "size" and s.payload in ["ice", "fire", "water"] and s.polarity == RecognitionResult.Polarity.REVERSED)) or s.power <= 0.0 or not is_finite(s.power) \
 			or ev.result == null or ev.result.echo or ev.has_meta(&"unique_pair") or not live() \
 			or not is_instance_valid(ev.caster) or not is_instance_valid(ev.caster.f) or not ev.caster.f.alive or not room.can_cast(ev.caster.f) or not room.paid(ev):
 		return {}
@@ -249,10 +249,10 @@ func _contact(p: SolidPieces.Piece, hit: Dictionary) -> void:
 	if own == null and p.school == "water" and p.form == "bolt" and not p.has_meta(&"mix") and not p.has_meta(&"school_trial") \
 			and hit.get("floor", false) and not hit.get("curtain", false) and live():
 		water_floor.splash_at(hit.at)
-	touch(p.school, p.kind, hit.at, 0.5 * p.mass_kg * p.vel.length_squared() if p.vel != Vector3.ZERO else float(hit.J) * 10.0, p.prev, own, p.caster.slot if is_instance_valid(p.caster) else -1)
+	touch(p.school, p.kind, hit.at, 0.5 * p.mass_kg * p.vel.length_squared() if p.vel != Vector3.ZERO else float(hit.J) * 10.0, p.prev, own, p.caster.slot if is_instance_valid(p.caster) else -1, hit.get("fighter") as Fighter)
 
 
-func touch(school: String, kind: String, at: Vector3, energy := 0.0, from := Vector3.INF, own: Node = null, seat := -1) -> void:
+func touch(school: String, kind: String, at: Vector3, energy := 0.0, from := Vector3.INF, own: Node = null, seat := -1, direct: Fighter = null) -> void:
 	var r := float(Tuning.value("lab.pairs").touch_m)
 	water_floor.contact(school, at, r)
 	for c in _alive():
@@ -264,7 +264,13 @@ func touch(school: String, kind: String, at: Vector3, energy := 0.0, from := Vec
 				# A selective rinse already chose one layer, not every nearby coat.
 				if own == null or not own.has_method(&"cleanse_one") or not c.has_method(&"offer_rinse"):
 					c.water(at, r)
-			"ice": c.cold(at, r)
+			"ice":
+				# The ice carrier touching a body is not proof that the
+				# queued blow reached it. Other globes still feel the spray.
+				if is_instance_valid(direct) and c.has_method(&"cold_carrier"):
+					c.cold_carrier(at, r, direct)
+				else:
+					c.cold(at, r)
 			"fire": c.flame(at, r)
 			"arcane": c.arcane(at, r)
 			"shadow": c.shade(at, r)

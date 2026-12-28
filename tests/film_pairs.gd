@@ -125,6 +125,7 @@ const COVER := ["earth+arcane","arcane+earth","air+arcane","arcane+air","telekin
 var _cover_profile := false
 const KILN := ["fire+alchemy","alchemy+fire","water+alchemy","alchemy+water","earth+alchemy","alchemy+earth"]
 const QUILL := ["air+alchemy","alchemy+air","ice+alchemy","alchemy+ice","telekinesis+alchemy","alchemy+telekinesis"]
+const TEMPER := ["blades+alchemy","alchemy+blades","fire+size","size+fire","water+size","size+water"]
 const ECHO := ["blades+arcane","arcane+blades","fire+time","time+fire","water+time","time+water"]
 const HOUR := ["earth+time","time+earth","air+time","time+air","ice+time","time+ice","telekinesis+time","time+telekinesis"]
 const PORTALS := ["air+space","space+air","ice+space","space+ice","blades+space","space+blades"]
@@ -268,6 +269,9 @@ func _run() -> void:
 	if OS.get_environment("PAIR_SCENE") in ["quill","quill_standard","quill_ray"]:
 		hour_set = QUILL
 		hour_demo = true
+	if OS.get_environment("PAIR_SCENE") in ["temper","temper_standard"]:
+		hour_set = TEMPER
+		hour_demo = true
 	if hour_demo:
 		if not check(not film_endings and OS.get_environment("SECOND") in ["","wall"] and OS.get_environment("CAST") in ["","0","1","2"],"hour standard takes"):
 			get_tree().quit(2)
@@ -331,6 +335,9 @@ func _session(id: String, single := -1) -> void:
 	var ray := OS.get_environment("PAIR_SCENE")=="quill_ray" and id in QUILL
 	var quill_standard := ray or (OS.get_environment("PAIR_SCENE")=="quill_standard" and id in QUILL)
 	var quill_demo := quill_standard or (OS.get_environment("PAIR_SCENE")=="quill" and id in QUILL)
+	var temper_demo := OS.get_environment("PAIR_SCENE")=="temper" and id in TEMPER
+	var temper_standard := OS.get_environment("PAIR_SCENE")=="temper_standard" and id in TEMPER
+	temper_demo = temper_demo or temper_standard
 	var plan: Dictionary = REMAINS.get(id, REMAINS_V.get(id, {}))
 	var setup := OS.get_environment("PAIR_SCENE") == "examples" and id in ["size+ice", "life+blood", "lightning+water"]
 	if std:
@@ -352,6 +359,9 @@ func _session(id: String, single := -1) -> void:
 			var greave := id in ["air+alchemy","ice+alchemy","alchemy+ice"]
 			var crossing := "rune" if id.contains("telekinesis") else ("nova" if id=="alchemy+ice" else "wall")
 			casts_std = [[syms,"bolt","now",2.72], [syms,"nova" if greave else "bolt","now",3.05,"close","still"], [syms,crossing,"ahead",3.18,"cross","still"]]
+		if temper_demo:
+			var compare := [syms,"bolt","now",3.23,"reverse","still"] if id.contains("size") and not temper_standard else [syms,"wall","ahead",3.26,"cross","still"]
+			casts_std = [[syms,"bolt","now",2.94], [syms,"bolt","now",3.13,"close","still"], compare]
 		if setup:
 			# Separate examples. Never substitute these for the identical
 			# unlabelled takes used in a recognition comparison.
@@ -370,8 +380,8 @@ func _session(id: String, single := -1) -> void:
 	var portal_close: bool = portal_demo and "close" in casts[0]
 	var hour_demo := portal_demo or (OS.get_environment("PAIR_SCENE")=="hour" and id in HOUR) or (OS.get_environment("PAIR_SCENE")=="forge" and id in FORGE) or (OS.get_environment("PAIR_SCENE")=="weather" and id in WEATHER) or (OS.get_environment("PAIR_SCENE")=="fall" and id in FALL) or (OS.get_environment("PAIR_SCENE")=="gates" and id in GATES)
 	var hour_close: bool = hour_demo and "close" in casts[0]
-	hour_demo = hour_demo or kiln_demo or quill_demo
-	if echo_close or hour_close or kiln_demo or quill_demo:
+	hour_demo = hour_demo or kiln_demo or quill_demo or temper_demo
+	if echo_close or hour_close or kiln_demo or quill_demo or temper_demo:
 		shot.arena = "courtyard"
 		_stands = true
 	_cover_profile = cover_demo and id=="earth+arcane" and "close" in casts[0]
@@ -397,7 +407,7 @@ func _session(id: String, single := -1) -> void:
 	var live := {}
 	if cover_demo:
 		_cover_watch(id,live)
-	if echo_close or hour_close or kiln_demo or quill_demo:
+	if echo_close or hour_close or kiln_demo or quill_demo or temper_demo:
 		_echo_watch(id,live)
 	if kiln_demo and "close" in casts[0]:
 		m.wizard(1).f.set_armor_pieces(["lorica","manica","greaves"])
@@ -412,6 +422,8 @@ func _session(id: String, single := -1) -> void:
 			m.wizard(1).f.set_armor_pieces(["greaves"])
 		elif casts[0][1]=="wall" and id in ["air+alchemy","ice+alchemy"]:
 			m.wizard(1).f.set_armor_pieces(["lorica"])
+	if temper_demo and id=="alchemy+blades" and casts[0][1]=="bolt":
+		m.wizard(1).f.set_armor_pieces(["lorica","manica"])
 	if remains and id == "telekinesis+necromancy":
 		live.airborne = true
 	if remains and id == "necromancy+telekinesis":
@@ -464,7 +476,10 @@ func _session(id: String, single := -1) -> void:
 		m.wizard(1).f.set_meta(&"duel_side", 0)
 		m.wizard(1).f.set_meta(&"duel_players", 4)
 	for i in 2:
-		if quill_demo:
+		if temper_demo:
+			var gap := 8.87 if id.contains("size") else (4.77 if id=="alchemy+blades" and casts[0][1]=="bolt" else 6.37)
+			m.wizard(i).f.teleport(Vector3((i-0.5)*gap,0.0,5.0),true)
+		elif quill_demo:
 			var gap := 5.25 if id=="alchemy+air" else (6.92 if id=="telekinesis+alchemy" else (7.38 if id=="alchemy+telekinesis" else 6.2))
 			if casts[0][1]=="nova":
 				gap = 1.71 if "close" in casts[0] else 5.28
@@ -587,7 +602,7 @@ func _session(id: String, single := -1) -> void:
 			await Kit.steps(self,HZ/2)
 			if not check(pairs_of(m).soaked(water),"Water reaches the lane"):
 				continue
-		_stands = std and ("close" in row or kiln_demo or quill_demo)
+		_stands = std and ("close" in row or kiln_demo or quill_demo or temper_demo)
 		if row[1] == "rival":
 			# He stands still to draw, and the player only looks at him: the picture is the player's own.
 			aim_at(m, foe.torso.global_position)
@@ -603,6 +618,11 @@ func _session(id: String, single := -1) -> void:
 		await _choose(row[0])
 		if quill_demo:
 			_quill_stage(id,row,foe,live)
+		if temper_demo:
+			_temper_stage(row,foe,live)
+			# Fuelwood strikes during formation and then becomes physical cover.
+			if temper_standard and live.take=="cross" and id=="fire+size":
+				live.mid = live.before.slide(UP)+Vector3.LEFT*1.66
 		var before: Variant = pairs_of(m).last if pairs_of(m) != null else null
 		aim_at(m, _spot(String(row[2]), foe) if row[2] == "post" else foe.torso.global_position)
 		if "injury" in row:
@@ -611,7 +631,10 @@ func _session(id: String, single := -1) -> void:
 			await Kit.steps(self, roundi(0.7 * HZ))
 			close.current = false
 			m.court.caster.cam.current = true
-		var gesture := pair_stroke(m, row[0], "bolt" if film_endings else row[1])
+		var reversing: bool = temper_demo and live.take=="reverse"
+		var gesture: Stroke = _temper_reverse(row[0]) if reversing else pair_stroke(m, row[0], "bolt" if film_endings else row[1])
+		if reversing and not check(gesture!=null,"temper clean reverse stroke "+id):
+			continue
 		if film_endings:
 			# Same flick on both takes. Only the release changes.
 			gesture.released_at = gesture.times[-1] + (Tuning.f("casting.beam_hold_s") + 0.35 if row[1] == "beam" else 0.33)
@@ -633,7 +656,7 @@ func _session(id: String, single := -1) -> void:
 			var spell: SpellSpec = receipt.spec
 			if cover_demo or echo_demo or hour_demo:
 				live.receipt = receipt
-				if not quill_demo:
+				if not quill_demo and not temper_demo:
 					live.wanted = int(pairs_of(m).serial)+1
 			if pressure_demo:
 				live.pressure_cast = receipt
@@ -656,11 +679,14 @@ func _session(id: String, single := -1) -> void:
 				continue
 			await Kit.steps(self,3)
 			aim_at(m,target_at)
-		elif quill_demo:
+		elif quill_demo or temper_demo:
 			if stills=="":
 				get_viewport().disable_3d = false
 			if not out:
 				var lift := 0.13 if quill_standard and id in ["ice+alchemy","alchemy+ice"] and "close" in row else 0.0
+				if temper_demo and id=="alchemy+blades" and "close" in row:
+					# Aim over the wand at the cuirass. The actual first surface decides.
+					lift = 0.13
 				if ray and live.has("aim_arm") and is_instance_valid(live.aim_arm):
 					aim_at(m,live.aim_arm.global_position)
 				else:
@@ -734,6 +760,8 @@ func _session(id: String, single := -1) -> void:
 			_kiln_view(foe,live,true)
 		elif quill_demo and live.take!="wide":
 			_quill_view(id,foe,live,true)
+		elif temper_demo and live.take!="wide":
+			_temper_view(id,foe,live,true)
 		elif remains:
 			_remains_view(star, live, true)
 		elif portal_close:
@@ -758,6 +786,8 @@ func _session(id: String, single := -1) -> void:
 					_kiln_release(id,release,live)
 				if valid and quill_demo:
 					_quill_release(id,release,live)
+				if valid and temper_demo:
+					_temper_release(id,release,live)
 				if valid and hour_close and id=="earth+necromancy":
 					if check(release.thrown.size()==1 and release.heart==release.thrown[0],"forge one stone in flight"):
 						live.rock = release.thrown[0]
@@ -780,6 +810,8 @@ func _session(id: String, single := -1) -> void:
 				_quill_frame(id,foe,live,i)
 				if id=="alchemy+air" and live.take=="close" and i==roundi(HZ*0.82):
 					await _quill_wind(foe,live)
+			if temper_demo:
+				_temper_frame(id,foe,live,i)
 			if pressure_demo and i == 6:
 				# A new field for each angle means no earlier cast can satisfy this.
 				var active: Variant = pairs_of(m).last
@@ -808,6 +840,8 @@ func _session(id: String, single := -1) -> void:
 				_kiln_view(foe,live,false)
 			elif quill_demo and live.take!="wide":
 				_quill_view(id,foe,live,false)
+			elif temper_demo and live.take!="wide":
+				_temper_view(id,foe,live,false)
 			elif remains:
 				_remains_view(star, live, false)
 			elif portal_close:
@@ -823,6 +857,8 @@ func _session(id: String, single := -1) -> void:
 			_kiln_validate(id,live,foe)
 		if quill_demo:
 			_quill_validate(id,foe,live)
+		if temper_demo:
+			_temper_validate(id,foe,live)
 		if echo_close:
 			_echo_validate(id,live,foe)
 		if portal_close:
@@ -1284,6 +1320,8 @@ func _echo_watch(id: String,live: Dictionary) -> void:
 			_kiln_note(id,c,what,value,rival,live)
 		if id in QUILL and live.has("take"):
 			_quill_note(id,c,what,value,rival,live)
+		if id in TEMPER and live.has("take"):
+			_temper_note(id,c,what,value,rival,live)
 		if what=="dropped" and id=="arcane+blades":
 			for node: Node in get_tree().get_nodes_in_group(&"unlaced_plates"):
 				if node is RigidBody3D and node.wearer==rival and node.socket==rival.by_name.get(value):
@@ -1300,9 +1338,360 @@ func _echo_watch(id: String,live: Dictionary) -> void:
 			live.dry = not c.flats.cells.is_empty() and is_instance_valid(Matter.current) and float(Matter.current.read(rival.torso).wet)<=0.01)
 	m.court.hits.landed.connect(func(h: HitEvent,who: Fighter,p: VoxelPart,res: Dictionary) -> void:
 		if who==rival and h.get_meta(&"pair","")==id and h.caster_id==m.wizard(0).f.slot:
-			if id in KILN or (id in QUILL and live.has("take")):
+			if id in KILN or ((id in QUILL or id in TEMPER) and live.has("take")):
 				_kiln_receipt(h,rival,p,live)
+				if id in TEMPER and id.contains("size") and live.queue.get(h)==p:
+					live.torso_mass = rival.torso.mass
+					live.original = Knockback.body_mass(rival)
+					live.weighed = true
 			live.hits.append({"event":h,"limb":p,"result":res,"queued":live.queue.get(h)==p}))
+
+
+# TEMPER uses one ordinary input per duel. The reverse take changes
+# only the direction of the Size glyph, not the ruler or the shot.
+class TemperPen extends StrokeSynth:
+	var direction := Vector2.ZERO
+
+	func glyph_path(symbol: String, size_frac: float, noise: float, polarity: String, h: float) -> Dictionary:
+		return super(symbol, size_frac, noise, "reversed" if symbol=="less_than" else polarity, h)
+
+	func _tail(_end: String, _glyph: PackedVector2Array, pen: Vector2, box: Rect2, _st: Stroke,
+			_hand: int, _noise: float) -> PackedVector2Array:
+		var out := PackedVector2Array([pen])
+		_line_to(out,pen+direction.normalized()*box.size.length()*0.65,10)
+		return out
+
+
+func _temper_reverse(symbols: Array) -> Stroke:
+	var ci: Caster = m.casters[0]
+	for index in 12:
+		var pen := TemperPen.new(12+index)
+		pen.direction = Picker.flick(symbols[-1])
+		var st: Stroke = pen.draw({"symbols":symbols,"ending":"bolt","noise":0.0,"size":0.23,"speed":1.2,
+			"comma_s":0.55,"events":true,"hz":HZ,"screen":get_viewport().get_visible_rect().size})
+		var read: RecognitionResult = ci.recognizer.recognize(st,ci.read_opts())
+		if read.quality==RecognitionResult.Quality.CLEAN and read.ending=="bolt" and read.glyphs.map(func(g): return g.symbol)==symbols \
+				and read.glyphs[symbols.find("less_than")].polarity==RecognitionResult.Polarity.REVERSED:
+			return st
+	return null
+
+
+func _temper_stage(row: Array, foe: Fighter, live: Dictionary) -> void:
+	live.take = "reverse" if "reverse" in row else ("cross" if "cross" in row else ("close" if "close" in row else "wide"))
+	live.before = foe.torso.global_position
+	live.mid = live.before.slide(UP)+Vector3.LEFT*2.36
+	live.in_view = 0
+	live.body_view = 0
+	live.original = Knockback.body_mass(foe)
+	live.torso_mass = foe.torso.mass
+	live.wanted = int(pairs_of(m).serial)+1
+	_step_in_until = -1
+
+
+func _temper_release(id: String, c: Node, live: Dictionary) -> void:
+	live.owner = c.get_instance_id()
+	live.cap = c.budget
+	if live.take=="cross":
+		live.alarm = c.cfg.arm_s
+		if id.contains("size"):
+			var read_wall: RecognitionResult = c.ev.result
+			var sign_at := 0 if id.begins_with("size+") else 1
+			live.changing = sign_at==0
+			live.launched = c.spec.form=="wall" and c.thrown.is_empty() and c.fields.is_empty() and c.struck.is_empty() \
+				and c.marks.size()>=3 and c.marks.all(func(q): return q.due>c.age and q.born<=c.age) \
+				and read_wall!=null and read_wall.glyphs.size()==2 and read_wall.glyphs[sign_at].symbol=="less_than" \
+				and read_wall.glyphs[sign_at].polarity!=RecognitionResult.Polarity.REVERSED and not c.reverse and c.distance_body==(sign_at==0)
+		elif id=="blades+alchemy":
+			live.launched = c.posts.size()>=3 and c.age<c.cfg.arm_s and c.struck.is_empty()
+		else:
+			live.launched = c.marks.size()>=3 and c.marks.all(func(q): return q.due>c.age) and c.rails.is_empty()
+		return
+	if c.thrown.size()!=1:
+		return
+	var p: SolidPieces.Piece = c.thrown[0]
+	var own: bool = p.in_flight() and p.caster==c.source and p.cast==c.cast_id and p.get_meta(&"unique_pair",null)==c
+	if id=="blades+alchemy":
+		live.launched = own and p.kind=="cut" and p.has_meta(&"range_from")
+	elif id=="alchemy+blades":
+		live.launched = own and p.get_meta(&"alchemy_bead",0)==live.owner and p.g>0.0 and live.notes.get("bead")==p.id
+	else:
+		var reading: RecognitionResult = c.ev.result
+		var pos := 0 if id.begins_with("size+") else 1
+		var back: bool = live.take=="reverse"
+		live.launched = own and live.notes.get("launched")==p.id and reading!=null and reading.glyphs.size()==2 \
+			and reading.glyphs[pos].symbol=="less_than" and (reading.glyphs[pos].polarity==RecognitionResult.Polarity.REVERSED)==back \
+			and c.reverse==back and c.distance_body==(pos==0) and p.has_meta(&"measure_visual")
+		live.projectile = p
+		live.r0 = p.radius
+		live.m0 = p.mass_kg
+		live.narrow = back
+		live.changing = pos==0
+
+
+func _temper_note(id: String, c: Node, what: String, v: Variant, foe: Fighter, live: Dictionary) -> void:
+	var who := foe.get_instance_id()
+	var owner := c.get_instance_id()
+	if what=="pressure" and v==who:
+		_step_in_until = -1
+	if what=="sewn" and is_instance_valid(v) and v.fighter==foe:
+		var sites := []
+		c.iron_sites(sites,null)
+		for q: Dictionary in c.stitches:
+			if q.f==foe and q.p==v and not q.guard and live.has("impact_mass"):
+				live.steel = v.get_meta(&"ord_steel_stitch",null)==c and q.kg>0.0 \
+					and is_equal_approx(float(v.mass)-float(live.impact_mass),float(q.kg)) and c.iron_wet(foe) \
+					and sites.size()==1 and sites[0].f==foe and sites[0].at.is_equal_approx(v.to_global(q.a))
+				live.added = q.kg
+				live.fitting = q
+	if what=="spurred" and is_instance_valid(v) and v.fighter==foe:
+		for q: Dictionary in c.spurs:
+			if q.f==foe and q.p==v and v.get_meta(&"ord_barbed_gear",null)==c:
+				live.spur = c.iron_wet(foe) and not v.has_meta(&"ord_steel_stitch")
+				live.on_plate = not q.cell.is_empty() and q.cell.p==v and q.cell.f==foe and q.cell.ad.get("forge_owner")==owner
+				live.fitting = q
+	if what=="edged":
+		for q: Dictionary in c.rails:
+			if q.own and q.a==v and q.n.dot(Vector3.RIGHT)>0.88 and is_instance_valid(q.host) and not q.host.broken \
+					and is_instance_valid(q.host.whole_shape) and not q.host.whole_shape.disabled:
+				live.rail = true
+	if what=="contact" and id=="alchemy+blades":
+		for q: Dictionary in c.stamps:
+			if q.f==foe and q.p==v and q.ready and q.paid and not q.denied:
+				live.ticket = q.ticket
+				live.slam = q.has("tooth") and c.told.get("ridge_speed",0.0)>=c.cfg.slam_mps
+	if what=="palisade" and id=="fire+size" and live.take=="cross":
+		for wood: Dictionary in c.timbers:
+			if wood.b==v and wood.free and is_instance_valid(v) and not v.broken and v.has_meta(&"measured_palisade") \
+					and is_instance_valid(v.whole_shape) and not v.whole_shape.disabled and wood.end>c.age \
+					and is_equal_approx(float(wood.h),1.26*float(c.step_k())):
+				live.timber = true
+	if what=="scale_hit":
+		live.scale = float(v)
+		if c.distance_body:
+			live.plain = not foe.has_meta(&"measure_owner") and not foe.torso.has_meta(&"measure_bulk") and c.changes.is_empty()
+		elif c.changes.has(who):
+			var lease: Dictionary = c.changes[who]
+			var expected := Tuning.f("size.payload_step_down" if c.reverse else "size.payload_step_up")
+			for row: Array in lease.parts:
+				if row[0]==foe.torso:
+					live.heft = float(row[1])
+					live.bulk = lease.f==foe and lease.p==live.get("limb") and foe.get_meta(&"measure_owner",0)==owner \
+						and foe.torso.get_meta(&"measure_limb_owner",0)==owner and is_equal_approx(float(foe.torso.get_meta(&"measure_bulk",0)),expected) \
+						and is_equal_approx(expected,live.scale) and is_equal_approx(foe.torso.mass-float(live.torso_mass),float(row[1])) \
+						and (Knockback.body_mass(foe)<live.original if c.reverse else Knockback.body_mass(foe)>live.original)
+	if what=="fuel" and c.embers.has(who):
+		var flame: Dictionary = c.embers[who]
+		var heat: float = float(c.cfg.heat)*(Tuning.f("combo.payload_share")*float(c.load_k(live.scale)) if c.distance_body else float(live.scale)*float(live.scale))
+		live.burn = flame.f==foe and flame.p==live.get("limb") and is_equal_approx(float(v),minf(0.78,heat)) \
+			and is_equal_approx(float(flame.end)-float(c.age),Tuning.f("matter.burn_spot_s")*float(v))
+	if what=="soaked" and v==live.get("limb") and is_instance_valid(Matter.current):
+		live.drip = float(Matter.current.read(v).wet)>0.0
+	if what=="pool":
+		live.water = c.home.water_floor.wet_at(v)
+	if what=="wade" and v==foe and c.changes.has(who):
+		live.wade = c.changes[who].foam and foe.slow_timer>0.0 and foe.slow_factor<1.0
+	if what=="engulfed" and v==foe and c.shells.has(who):
+		var shell: Dictionary = c.shells[who]
+		live.sphere = shell.f==foe and shell.p==foe.torso and not shell.foot and shell.end>c.age and foe.get_meta(&"measure_globe",0)==owner
+	if what=="popped" and v==who:
+		live.popped = not foe.has_meta(&"measure_globe") and not c.shells.has(who)
+
+
+func _temper_frame(id: String, foe: Fighter, live: Dictionary, i: int) -> void:
+	# Begin moving only after a visible warning. Fuelwood has one short sweep
+	# before the growing timber blocks the lane. The other rows stay armed.
+	var onset := 0.21 if id=="fire+size" else 0.89
+	if live.take=="cross" and i==roundi(HZ*onset):
+		# No impulses, teleporting across the teeth or substituted hits.
+		live.clear = live.hits.is_empty() and not live.notes.has("pressure")
+		_step_in_until = clock+roundi(HZ*1.13)
+	if live.take=="cross" and id.contains("size") and live.has("owner"):
+		var c: Variant = pairs_of(m).last
+		if is_instance_valid(c) and c.get_instance_id()==live.owner and c.cast_id==live.wanted:
+			for site: Dictionary in c.fields:
+				if site.t>=live.alarm and site.end>c.age:
+					live.opened = true
+					if id=="size+fire" and site.get("lit",false) and float(site.measure)>=1.53:
+						live.lit = true
+					if id=="size+water" and float(site.measure)>Tuning.f("combo.engulf.min_scale"):
+						live.deep = true
+			if id=="water+size" and c.changes.has(foe.get_instance_id()):
+				var lease: Dictionary = c.changes[foe.get_instance_id()]
+				if lease.f==foe and lease.k>1.0 and lease.get("foam",false) and c.home.water_floor.wet_at(foe.torso.global_position.slide(UP)):
+					live.footing = true
+	if live.has("projectile"):
+		var p: SolidPieces.Piece = live.projectile
+		if p.in_flight() and p.cast==live.wanted and p.caster==m.wizard(0).f and p.age>0.16 and p.has_meta(&"measure_visual"):
+			var changed: bool = (p.radius<live.r0 and p.mass_kg<live.m0) if live.narrow else (p.radius>live.r0 and p.mass_kg>live.m0)
+			var steady := is_equal_approx(p.radius,live.r0) and is_equal_approx(p.mass_kg,live.m0)
+			live.physics = is_equal_approx(p.get_meta(&"measure_visual").r,p.radius) and (changed if live.changing else steady)
+			live.r1 = p.radius
+			live.m1 = p.mass_kg
+			if live.take!="wide" and close.is_position_in_frustum(p.pos):
+				live.body_view += 1
+	if live.get("burn",false) and (Fire.is_burning(foe) or ClothLayer.burning(foe)):
+		live.flame = true
+	if id=="fire+size" and live.get("bulk",false) and foe.slow_timer>0.0 and foe.slow_factor<1.0:
+		live.drag = true
+
+
+func _temper_view(id: String, foe: Fighter, live: Dictionary, cut: bool) -> void:
+	var torso := foe.torso.global_position
+	var p: VoxelPart = live.get("limb")
+	var focus := torso
+	var lens := 46.0
+	var eye := focus+Vector3(-2.35,0.39,1.44)
+	if live.take=="cross":
+		focus = live.mid+Vector3(0.73,0.97,0.0)
+		eye = focus+Vector3(2.84,1.17,3.08)
+		lens = 53.0
+	elif id.contains("size"):
+		var body: SolidPieces.Piece = live.get("projectile")
+		if is_instance_valid(body) and body.in_flight():
+			focus = focus.lerp(body.pos,0.42)
+		elif id=="water+size":
+			focus -= UP*0.29
+		eye = focus+Vector3(-1.38,0.41,2.92)
+		lens = 50.0
+	else:
+		# Keep a constant scale from launch through recoil. Read the flat
+		# stitches nearly head-on and the raised teeth from the side.
+		if is_instance_valid(p):
+			focus = focus.lerp(p.global_position,0.65)
+		eye = focus+(Vector3(-2.19,0.48,0.54) if id=="blades+alchemy" else Vector3(-1.73,0.57,1.39))
+		lens = 24.0
+	var pose := Transform3D(Basis.IDENTITY,eye).looking_at(focus,UP)
+	close.global_transform = pose if cut else close.global_transform.interpolate_with(pose,0.086)
+	close.fov = lens
+	close.current = true
+	if is_instance_valid(p) and close.is_position_in_frustum(torso) and close.is_position_in_frustum(p.global_position):
+		live.in_view += 1
+	if live.take=="close" and live.has("fitting"):
+		var clear := _temper_metal(id,foe,p,live)
+		live.run_ticks = int(live.get("run_ticks",0))+1 if clear else 0
+		live.best_ticks = maxi(int(live.get("best_ticks",0)),int(live.run_ticks))
+
+
+func _temper_metal(id: String, foe: Fighter, p: VoxelPart, live: Dictionary) -> bool:
+	# The torso can stay visible while the wand or another limb hides the
+	# actual fitting. Track the same attachment after the initial flash.
+	if not is_instance_valid(p) or p.fighter!=foe or p.severed or p.missing:
+		return false
+	var c: Variant = pairs_of(m).last
+	var q: Dictionary = live.fitting
+	var seam := id=="blades+alchemy"
+	var key := &"ord_steel_stitch" if seam else &"ord_barbed_gear"
+	if not is_instance_valid(c) or c.get_instance_id()!=live.owner or c.ev!=live.receipt or c.cast_id!=live.wanted \
+			or q.p!=p or q.f!=foe or p.get_meta(key,null)!=c or c.age>=q.end:
+		return false
+	if float(c.age)-float(live.at["sewn" if seam else "spurred"])<0.34:
+		return false
+	var outward: Vector3 = (p.global_basis * q.out).normalized()
+	var root: Vector3 = p.to_global(q.a if seam else q.lp)
+	if outward.dot(root.direction_to(close.global_position))<0.22:
+		return false
+	if seam:
+		return _temper_clear(p,root+outward*0.032)
+	if not live.get("on_plate",false) or not q.cell.ad.on[q.cell.ci] or q.cell.ad.get("forge_owner")!=live.owner:
+		return false
+	# Bristle has two teeth. Sample the upper tooth cubes, not the gap.
+	var x := outward.cross(UP).normalized() if absf(outward.y)<0.91 else Vector3.RIGHT
+	var t := 0.0 if c.quiet else float(c.age)*4.3
+	for i in 2:
+		var span := float(c.cfg.tooth_m)*0.75*(1.0+0.072*sin(i*0.66+t))
+		var tip := root+x*((i-0.5)*0.195+16.0*0.013*span)+outward*(4.0*0.242*span)
+		if _temper_clear(p,tip):
+			return true
+	return false
+
+
+func _temper_clear(p: VoxelPart, point: Vector3) -> bool:
+	if not close.is_position_in_frustum(point):
+		return false
+	var mask := VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY | VoxelPart.LAYER_WEAPON | Breakable.LAYER_RUBBLE
+	var ray := PhysicsRayQueryParameters3D.create(close.global_position,point,mask)
+	var hit: Dictionary = m.court.get_world_3d().direct_space_state.intersect_ray(ray)
+	return hit.is_empty() or hit.collider==p
+
+
+func _temper_validate(id: String, foe: Fighter, live: Dictionary) -> void:
+	var tag := id+" "+String(live.take)
+	var n: Dictionary = live.notes
+	var who := foe.get_instance_id()
+	var cross: bool = live.take=="cross"
+	var back: bool = live.take=="reverse"
+	var hits: Array = live.hits
+	print("FILM temper ",tag," ",live.receipt.spec.form," serial ",live.wanted," hits ",hits.size(),
+		" frames ",[live.in_view,live.body_view]," radius ",[live.get("r0"),live.get("r1")]," mass ",[live.get("m0"),live.get("m1")],
+		" evidence ",[live.get("added"),live.get("on_plate"),n.get("ridge_speed"),live.get("heft"),live.get("scale"),n.get("fuel"),live.get("wade"),live.get("sphere")]," notes ",live.at)
+	if not check(live.get("launched",false) and live.has("owner"),"temper original launch "+tag):
+		return
+	if not check(hits.size()==1 and n.get("paid_off")==foe and n.get("pressure")==who,"temper single target pressure "+tag):
+		return
+	var h: HitEvent = hits[0].event
+	var p: VoxelPart = hits[0].limb
+	var result: Dictionary = hits[0].result
+	if not check(hits[0].queued and p==live.get("limb") and p.fighter==foe and h.momentum()>0.0 and h.momentum()<=live.cap+0.001 \
+			and not result.is_empty() and not result.get("blocked",false) and not result.get("clot",false) and not result.get("stone",false) \
+			and not result.get("cocoon",false) and (not result.get("stopped",false) or (id=="alchemy+blades" and result.get("armor",false))),"temper exact paid contact "+tag):
+		return
+	check(live.take=="wide" or live.in_view>=6,"temper visible target "+tag)
+	if live.take=="close" and not id.contains("size"):
+		print("FILM metal ",tag," limb ",p.part_name," plate ",live.get("on_plate",false)," clear_ticks ",live.get("best_ticks",0))
+		check(int(live.get("best_ticks",0))>=36,"camera exposed metal "+tag)
+	if cross:
+		check(live.get("clear",false) and live.get("approach",0.0)>0.32 and live.at.pressure>live.alarm,"temper run after the warning "+tag)
+	if id=="blades+alchemy":
+		check(h.kind=="cut" and h.get_meta(&"sew_owner",-1)==live.owner and h.get_meta(&"razor",-1)==live.wanted \
+			and n.get("sewn")==p and live.get("steel",false) and not n.has("spurred"),"temper mass and conduction at the cut "+tag)
+		return
+	if id=="alchemy+blades":
+		check(live.get("ticket")==h and n.get("contact")==p,"temper same accepted bristle ticket "+tag)
+		if cross:
+			check(live.get("rail",false) and live.get("slam",false) and h.kind=="cut" and h.has_meta(&"bristled") and h.has_meta(&"bone_safe") and not h.can_sever \
+				and n.get("pricked")==who and n.has("edged") and live.at.edged<live.at.ridge_speed and not n.has("spurred"),"temper moved into an actual rail "+tag)
+		else:
+			check(h.get_meta(&"transmute_owner",-1)==live.owner and n.get("spurred")==p and live.get("spur",false) \
+				and not n.has("pricked") and not n.has("sewn"),"temper conductive ridge on the contacted surface "+tag)
+		return
+	if cross:
+		if not check(h.get_meta(&"measured_cast",-1)==live.owner and live.has("scale") and live.get("opened",false) \
+				and p in RuneTrap.shins_of(foe) and n.has("landed") and live.at.landed>=live.alarm,"temper armed wall reached this runner "+tag):
+			return
+	elif not check(h.get_meta(&"measured_cast",-1)==live.owner and live.get("physics",false) and live.has("scale") \
+			and (live.take=="wide" or live.body_view>=2),"temper moving shot and visual radius "+tag):
+		return
+	if live.changing:
+		check(live.get("plain",false) and not n.has("measured") and (live.scale<1.0 if back else live.scale>1.54),"temper projectile changes alone "+tag)
+	else:
+		check(live.get("weighed",false) and live.get("bulk",false) and n.has("measured") and n.get("restored")==who and not foe.has_meta(&"measure_owner") \
+			and not foe.torso.has_meta(&"measure_bulk"),"temper worn volume and expiry "+tag)
+	match id:
+		"fire+size":
+			if cross:
+				check(live.get("timber",false) and live.at.palisade>=live.alarm,"temper real grown timber "+tag)
+			check(live.get("burn",false) and live.get("flame",false) and (back or live.get("drag",false)),"temper fuel and heavy step "+tag)
+		"size+fire":
+			if cross:
+				check(live.get("lit",false) and live.get("flame",false) and live.get("burn",false) and n.has("field_flame") \
+					and live.at.field_flame>=live.alarm and not n.has("spark"),"temper advancing flame field "+tag)
+			elif back:
+				check(n.has("spark") and not n.has("fuel") and not n.has("bonfire"),"temper dwindling spark "+tag)
+			else:
+				check(live.get("burn",false) and live.get("flame",false) and n.has("bonfire") and n.has("field_flame"),"temper full travelling fire and splash "+tag)
+		"water+size":
+			if cross:
+				check(live.get("footing",false),"temper real pool under the enlarged runner "+tag)
+			check(n.get("soaked")==p and live.get("drip",false) and live.get("water",false) and live.get("wade",false)==back,"temper real pool and small wading penalty "+tag)
+		"size+water":
+			if cross:
+				check(live.get("deep",false) and not n.has("splash"),"temper deep water wall "+tag)
+			check(n.get("soaked")==p and live.get("drip",false),"temper actual moisture on the struck part "+tag)
+			if back:
+				check(n.has("splash") and not n.has("engulfed") and not foe.has_meta(&"measure_globe"),"temper a splash below enclosing scale "+tag)
+			else:
+				check(live.get("sphere",false) and live.get("popped",false) and live.get("water",false) and live.at.popped-live.at.engulfed>=Tuning.f("combo.engulf.hold_s")-0.001 \
+					and not foe.has_meta(&"measure_globe"),"temper one upper-body globe releases into real water "+tag)
 
 
 # Each shot has a new duel and a real drawing. The two spare stones are

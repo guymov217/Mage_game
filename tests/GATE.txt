@@ -777,3 +777,12 @@ test_journal_pad
 test_one_stroke_glyphs
 test_animation_seven
 test_live_ink
+test_pairs_steel_seam
+test_pairs_bristle
+test_pairs_fuelwood
+test_pairs_bonfire
+test_pairs_waterline
+test_pairs_engulf
+test_pairs_wave3an
+test_pairs_an_provenance
+test_pairs_an_wizard_coat

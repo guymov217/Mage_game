@@ -32,6 +32,9 @@ var clock := 0.0
 var room := 0
 var mixed := false
 signal resolved(won: bool)
+## Story hits resolve directly. Notify observers without submitting the
+## impact to HitQueue a second time or changing the director's reactions.
+signal impact_landed(h: HitEvent, target: Creature, part: VoxelPart, result: Dictionary, trial: int)
 var finished := false
 var victory := false
 var status := ""
@@ -544,6 +547,7 @@ func impact(a: Creature, school: String, form: String, power: float, at: Vector3
 	var j := ev.momentum()
 	var bounce: bool = school == "earth" and a.model_id == "foldling_box" and a.memory.get("chunk_hit", false)
 	var previous := int(a.memory.get("stage", 0)) if a.boss else 0
+	var result := {}
 	if a.alive and bounce:
 		# A great stone rebounds off the box: it pushes, it takes nothing (the box's own rule).
 		Knockback.on_hit(ev, a, body, j, at)
@@ -553,7 +557,7 @@ func impact(a: Creature, school: String, form: String, power: float, at: Vector3
 		# of the blow, never below its guarded floor and never detached: only the puzzle's own solution breaks it open
 		# (Creature.quest_floor). The push and the reaction are whole: a boss resists by phase, never by ignoring a spell.
 		a.pending_hit = {"section": a.last_part, "guarded": true, "chip_share": float(_balance.guarded_chip_share), "spell": spell_id}
-		SpellHits.apply(ev, a, body, j)
+		result = SpellHits.apply(ev, a, body, j)
 	else:
 		a.pending_hit = {"section": a.last_part, "spell": spell_id, "solution": a.boss}
 		if ev.kind == "cut":
@@ -563,10 +567,12 @@ func impact(a: Creature, school: String, form: String, power: float, at: Vector3
 			a.pending_hit.nosever = true
 			a.pending_hit.chip_share = float(_balance.guarded_chip_share)
 			a.pending_hit.impulse = j * float(_balance.guarded_chip_share)
-		SpellHits.apply(ev, a, body, j)
+		result = SpellHits.apply(ev, a, body, j)
 	a.pending_hit = {}
 	if not a.alive:
 		return
+	if not result.is_empty() and not a.untouchable and is_instance_valid(body):
+		impact_landed.emit(ev, a, body, result, spell_id)
 	_ai(a).hit(a, school, form, power, at, direction, payload)
 	if a.alive and a.cid not in ["ink_drops","foldling_crane"] and a.boss and previous != int(a.memory.get("stage", 0)):
 		cue(a, "weakness")   # (its hurt cry is CreatureReact's, once a window: cry)

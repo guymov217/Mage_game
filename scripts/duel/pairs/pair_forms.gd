@@ -238,12 +238,28 @@ static func coat_from(f: Fighter, reply: Dictionary) -> bool:
 	return not f is Creature and int(reply.slot) >= 0 and f.slot == int(reply.slot)
 
 
-## A coat over the caster; `hit` is told of every blow he takes from another while it lasts: (HitEvent, VoxelPart).
+## The queue reports refused hits too. A blow absorbed by a worn plate
+## reaches the robe, but a separate barrier or an immunity does not.
+static func robe_contact(res: Dictionary) -> bool:
+	if res.is_empty() or res.get("cocoon", false) or res.get("clot", false) or res.get("deflected", false) or res.get("stone", false):
+		return false
+	return not res.get("blocked", false) or res.get("armor", false)
+
+
 func set_coat(hit: Callable) -> void:
 	coat = spec.duration_s
-	court.hits.landed.connect(func(h: HitEvent, f: Fighter, part: VoxelPart, _res: Dictionary) -> void:
-		if coat > 0.0 and f == source and (h.caster_id != source.slot or h.has_meta(&"attacking_creature")):
-			hit.call(h, part))
+	court.hits.landed.connect(func(h: HitEvent, f: Fighter, part: VoxelPart, result: Dictionary) -> void:
+		if coat <= 0.0 or f != source or f.untouchable or not robe_contact(result):
+			return
+		# A creature can share the wearer's slot. Its owner, not that
+		# slot, determines allegiance. Anonymous falling debris still hits.
+		if h.has_meta(&"attacking_creature"):
+			var attacker := instance_from_id(int(h.get_meta(&"attacking_creature"))) as Creature
+			if not is_instance_valid(attacker) or _allied_summon(attacker):
+				return
+		elif h.caster_id == f.slot or SpellHits.teammate(h.caster_id, f):
+			return
+		hit.call(h, part))
 
 
 # ------------------------------------------------------------------------------------------------ frozen

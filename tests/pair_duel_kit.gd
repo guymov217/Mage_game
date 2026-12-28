@@ -1,6 +1,12 @@
 extends "res://tests/pair_kit.gd"
 ## A real offline duel, without the School Lab, whose books hold the unique pairs.
-const BOOK := {"resin_crust": ["S", "C"],
+const BOOK := {"engulf": ["less_than", "wave"],
+	"waterline": ["wave", "less_than"],
+	"bonfire": ["less_than", "M"],
+	"fuelwood": ["M", "less_than"],
+	"bristle": ["S", "barb"],
+	"steel_seam": ["barb", "S"],
+	"resin_crust": ["S", "C"],
 	"birdlime": ["C", "S"],
 	"glass_run": ["S", "triangle"],
 	"sight_glass": ["triangle", "S"],

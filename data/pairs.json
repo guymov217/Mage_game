@@ -10141,5 +10141,284 @@
         "why": "Feed one piece from nearby rubble."
       }
     ]
+  },
+  "blades+alchemy": {
+    "script": "res://scripts/duel/pairs/steel_seam.gd",
+    "tuning": "lab.steel_seam",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Catch a nearby hem and weigh the legs."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Sew steel into a moving sleeve."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Prepare a conductor for the next arc."
+      }
+    ]
+  },
+  "alchemy+blades": {
+    "script": "res://scripts/duel/pairs/bristle.gd",
+    "tuning": "lab.bristle",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Stake three surfaces in a crowded lane."
+      },
+      {
+        "form": "raise",
+        "when": [
+          "near",
+          "cornered",
+          "no_ward"
+        ],
+        "why": "Fence in a foe between cover and a serrated post."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Set edges just ahead of the rush."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Turn the first exposed plate into a hand trap."
+      }
+    ]
+  },
+  "fire+size": {
+    "script": "res://scripts/duel/pairs/fuelwood.gd",
+    "tuning": "lab.fuelwood",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Grow burning cover at arm’s reach."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Close a lane with flames."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Feed the fire under a planted rival."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Swallow the robe in fire."
+      }
+    ]
+  },
+  "size+fire": {
+    "script": "res://scripts/duel/pairs/bonfire.gd",
+    "tuning": "lab.bonfire",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Give a spark room to swell."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Close a lane with flames."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Feed the fire under a planted rival."
+      }
+    ]
+  },
+  "water+size": {
+    "script": "res://scripts/duel/pairs/waterline.gd",
+    "tuning": "lab.waterline",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Drench the front rank."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Wet the next step."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Soak a lane."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Overbalance a soaked rival."
+      }
+    ]
+  },
+  "size+water": {
+    "script": "res://scripts/duel/pairs/engulf.gd",
+    "tuning": "lab.engulf",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Let the globe grow in flight."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Raise a wave on the crossing."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Soak a lane."
+      }
+    ]
   }
 }

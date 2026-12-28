@@ -288,7 +288,7 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 	var cautery := ev.has_meta(&"char_s") and float(h.impulse) > 0.0
 	var previous := Vector2(part.bleed, part.artery) if cautery else Vector2.ZERO
 	# A queued hit must measure only its own fresh blood, even within a burst.
-	if ev.kind == "cut" and (ev.has_meta(&"edge_stamp") or part.has_meta(&"edge_flow")):
+	if ev.kind == "cut" and (ev.has_meta(&"edge_stamp") or ev.has_meta(&"sew_owner") or part.has_meta(&"edge_flow")):
 		ev.set_meta(&"edge_before", part.bleed)
 		ev.set_meta(&"edge_order", int(part.get_meta(&"life_cut_order", 0)))
 	var robed: bool = not lining and ClothLayer.whole_at(part, h)   # (his cloth whole where it lands, asked before the blow: ClothLayer.took_whole)

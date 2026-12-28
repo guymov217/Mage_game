@@ -69,6 +69,7 @@ Counted from the data on 25 December. The older 24 also need their other forms: 
 | AK | 6 | 144 paid first releases across eight forms. 88 focused, 71 related and 520 logic checks. 36 seeded duels and 18 filmed takes including six paid contacts. |
 | AL | 6 | 144 first releases across eight forms. 149 distinct combat and related checks, 522 logic checks, 36 seeded duels and 18 filmed takes. |
 | AM | 6 | 144 paid first drawings across eight forms, 166 focused and related checks, 522 logic checks and 36 seeded duels in 22 min 4 s of queued work. Six orders averaged 3 min 41 s each in that queue. Import, compilation and filming were separate. |
+| AN | 6 | 144 paid first drawings across eight forms, 211 focused and related checks, 525 logic checks and 36 seeded duels in 13 min 16 s of queued work, averaging 2 min 13 s per order. This excludes the first failed pass, fixes, import, sustained Ray probes and filming. |
 
 ### What to check in every batch (each of these was found late once)
 
@@ -849,6 +850,29 @@ All 36 bot matches ended. Across 12 matches restricted to these orders the bots 
 The capture covers 18 paid takes and 20 accepted events linked to the right owner, victim and limb. The additional contacts were the late stones. The alternate rehearsal covers 18 takes with 19 accepted events and one independent slide after stopping. In the recorded Glass Run shots the wizard coasted 0.91 and 0.87 metres. The close Plumage view includes a separately drawn Air spell. A fixed camera lets the viewer compare the target's position with the courtyard.
 
 A second reviewer matched six shuffled, silent sets of clips to the six effects. The wall silhouettes are distinct. The small glass patch is harder to see at range. The reviewer could see flying chips and the gap in the plate but could not track the individual piece in flight. The mass change on the hand is easier to measure in the combat test than to judge from the pose.
+
+### AN. Cut a limb or its armour, enlarge the victim or the projectile (`game/pairs-wave3an-2026-12-28`)
+
+| First, then second | When to choose it | Escape or limit |
+| --- | --- | --- |
+| Blades + Alchemy | Land a cut on a free limb. A short steel seam weighs it down and conducts electricity. On a fresh wound it delays passive clotting. | A clean heal closes the wound. Pull the seam off with a free hand or blunt the edge before contact. |
+| Alchemy + Blades | Give a piece of equipment a row of teeth before a wall slam. On cover the teeth cut a runner who collides with the face. | Move along the wall. Glancing contact is safe. Earth can blunt an existing rail. |
+| Fire + Size | Make a target heavier and slower while the fire burns. On light wood, turn a burning obstacle into taller cover. | Water douses the flame. Reversing Size leaves a smaller, shorter burn. |
+| Size + Fire | Hit a lane from far away. A travelling spark grows into a fire that can ignite a second object off the line of aim. | Close the gap before it grows. Stay outside the landing footprint or douse it. Nobody grows. |
+| Water + Size | Catch a runner about to turn. A heavier body can slip on a fast change of direction. A smaller body wades through the same pool. | Keep a straight course, walk, or step onto dry ground. A pool cannot repeatedly trip the same victim on one cast. |
+| Size + Water | Use the flight distance to wrap a rival's head and chest in water. Follow with ice while the globe is intact. | A short shot only splashes. A separate blow can pop the globe, and a blocked blow cannot freeze or break it. |
+
+A blow rejected by immunity used to spend a robe and could trigger a counterattack. The shared robe listener now checks the actual hit result and the attacker's allegiance. A worn plate can still take a real blow. Checked the six new robes against late immunity and compared four older pairs with and without immunity. A separate glass armour control still responded. This is a sample of the older orders. It does not certify every older robe.
+
+Catcher interception uses a school lab match with Raise enabled. In a restricted duel that ending is refused even with both symbols correctly recognized. The water slide test drives the target's movement controller. The distant fire test measures both sides of the actual impact radius. The ice follow-up uses a separate short, swept projectile after a paid globe.
+
+Tests feed strokes through CasterInput. Each of the six orders paid for its intended ending on the first drawing in all eight forms with each of the three test hands (144/144). The hands use the harness's 0.16, 0.28 and 0.40 jitter settings. They do not model every possible drawing. A separate sustained Ray pass tested the same six orders and three hands against an exposed wizard, then against a raised Ward. A hit delivered its order-specific change in 18/18 open trials. Ward stopped 18/18 without applying it. The movement tests use a running turn on a wet lane and a straight or slow control. The creature scenarios cover all eight endings on a moving toad.
+
+Each group of twelve bot fights used the same seeds. All 36 ended. With the new choices enabled on their own alongside ordinary spells, bots released the six orders 6, 6, 4, 5, 2 and 4 times in the table's order. The landed-event counts were 1, 2, 1, 1, 0 and 0. Those counts include possible refusals. With the full book the bots used Waterline once and with the earlier book they released none of these six. Direct cast tests supply the evidence for the two water effects. This bot sample is too small to establish comparative win rates. The full combined gate and live playtest remain open.
+
+An independent reviewer saw shuffled, unlabelled frame sequences from the wide, close and Wall takes, with the six possible names and effects. All six identifications matched the hidden key. The two metal effects were the closest. One leaves a strip on a cut, the other puts raised teeth on existing equipment. The water enclosure can read as hoops in a still. A near wall partially obscures the timber in one view. The fifteen uncoloured wall comparisons at twelve metres had a maximum overlap of 0.575. This review covers this group. The historical cross-group blind review and human feedback are separate.
+
+The separate Ray capture tracks the projected segment on every frame. In the first take the fire and water beams filled part of the control strips. A higher camera made that problem worse. For the two near shots a lower and wider view separated them from the controls. The long shots still needed their original angle. The game, input samples and detector stayed fixed. The gameplay tests, camera checks and release edit use separate measurements.
 
 ### Planned roster
 

@@ -1543,6 +1543,71 @@ func test_wind_frost_and_hand_orders_in_a_book_of_transmutations() -> void:
 	m.casters[1].forms_allowed = []
 	await Kit.close(self, m)
 
+func test_barbs_and_size_at_a_rush_a_wall_and_a_clear_lane() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "runner observed by the bot"):
+		await Kit.close(self, m)
+		return
+	m.bot._seen["incoming"] = []
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).slide(UP).normalized()
+	var rush := runner.merged({"pos": me.pos + axis * 2.7}, true)
+	var quiet := runner.merged({"vel": Vector3.ZERO}, true)
+	var idle := quiet.merged({"pos": me.pos + axis * 8.4}, true)
+	var escape := runner.merged({"pos": me.pos + axis * 8.4}, true)
+	var shield := idle.merged({"ward": true}, true)
+	var none := {"blades+alchemy": "", "alchemy+blades": "", "fire+size": "",
+		"size+fire": "", "water+size": "", "size+water": ""}
+	t.check(not sense.now(me, runner).cornered, "the runner starts clear of a back wall")
+	_shadow_plays(sense, me, rush, "a crossing at arm's reach", {
+		"blades+alchemy": "nova", "alchemy+blades": "burst", "fire+size": "nova",
+		"size+fire": "wall", "water+size": "burst", "size+water": "wall"})
+	_shadow_plays(sense, me, runner, "catch feet on the move", {
+		"blades+alchemy": "wall", "alchemy+blades": "wall", "fire+size": "wall",
+		"size+fire": "wall", "water+size": "rune", "size+water": "wall"})
+	_shadow_plays(sense, me, quiet, "hold a stream on a stationary body", {
+		"blades+alchemy": "", "alchemy+blades": "", "fire+size": "beam",
+		"size+fire": "beam", "water+size": "beam", "size+water": "beam"})
+	for long_lane: Dictionary in [idle, escape]:
+		_shadow_plays(sense, me, long_lane, "a long flight is available", {
+			"blades+alchemy": "bolt", "alchemy+blades": "bolt", "fire+size": "bolt",
+			"size+fire": "bolt", "water+size": "bolt", "size+water": "bolt"})
+	var jumper := runner.merged({"airborne": true}, true)
+	_shadow_plays(sense, me, jumper, "the runner has left the ground", none)
+	for scene: Dictionary in [rush, runner, quiet, idle, escape, jumper]:
+		_shadow_plays(sense, me, scene.merged({"ward": true}, true), "no opening through a fresh Ward", none)
+		_shadow_plays(sense, me, scene, "no committed coat attack", none, ["imbue"])
+	var plain := {"symbols": ["square"], "ending": "rune"}
+	var decide := func(hand: Array, foe: Dictionary, ending: String) -> Dictionary:
+		m.casters[1].forms_allowed = [ending]
+		for _attempt in 48:
+			var plan := sense.attack(me, foe, hand, plain)
+			if plan != plain:
+				t.eq(plan.ending, ending, "commit to a permitted ending")
+				return plan
+		return plain
+	t.eq(decide.call(BOOK.bristle, rush, "nova").symbols, BOOK.steel_seam, "sew the shins at close range")
+	t.eq(decide.call(BOOK.bonfire, rush, "nova").symbols, BOOK.fuelwood, "lead with flame in a crush")
+	# Both orders offer this ending. The live reader avoids the recent fire-first play.
+	t.eq(decide.call(BOOK.fuelwood, runner, "wall").symbols, BOOK.bonfire, "switch to a growing ridge")
+	t.eq(decide.call(BOOK.engulf, runner, "rune").symbols, BOOK.waterline, "wet the step")
+	t.eq(decide.call(BOOK.waterline, runner, "wall").symbols, BOOK.engulf, "grow a tide across the lane")
+	t.eq(decide.call(BOOK.bristle, quiet, "raise"), plain, "open ground lacks a backstop")
+	t.eq(decide.call(BOOK.fuelwood, shield, "bolt"), plain, "respect the Ward at range")
+	t.eq(decide.call(BOOK.engulf, jumper, "rune"), plain, "save the trap for a planted foot")
+	t.eq(decide.call(["less_than"], runner, "wall"), plain, "one glyph cannot make a pair")
+	await _shadow_corner(m, me, runner)
+	_shadow_plays(sense, me, runner, "a real backstop changes the second choice", {
+		"blades+alchemy": "wall", "alchemy+blades": "raise"})
+	_shadow_plays(sense, me, quiet, "no need to run into the barbed face", {"alchemy+blades": "raise"})
+	_shadow_plays(sense, me, jumper, "airborne behind the backstop", none)
+	_shadow_plays(sense, me, runner.merged({"ward": true}, true), "a guarded corner", none)
+	t.eq(decide.call(BOOK.steel_seam, runner, "raise").symbols, BOOK.bristle, "meet a backed-up runner with a post")
+	m.casters[1].forms_allowed = []
+	await Kit.close(self, m)
+
 func _gem_at(c: Node) -> Vector3:
 	for g: Dictionary in c.gems:
 		return (g.at as Vector3) + UP * 0.8

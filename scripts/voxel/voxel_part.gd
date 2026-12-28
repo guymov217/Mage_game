@@ -106,6 +106,9 @@ func _draw_at(t: Transform3D) -> void:
 	t.origin += draw_shift
 	if draw_scale != Vector3.ONE:
 		t.basis = t.basis * Basis.from_scale(draw_scale)
+	# Temporary Size volume on the live limb, including its clothing.
+	if has_meta(&"measure_bulk"):
+		t.basis = t.basis.scaled(Vector3.ONE * float(get_meta(&"measure_bulk")))
 	if mmi:
 		mmi.global_transform = t
 	if skin:
@@ -2431,6 +2434,9 @@ func bleed_step(sum: float, dt: float, beat: float, clot: float, clot_k: float) 
 			if has_meta(&"edge_flow"):
 				var cuts: Variant = get_meta(&"edge_flow")
 				bleed = cuts.clot_step(pb, clot, clot_k)
+			elif has_meta(&"ord_steel_stitch") and is_instance_valid(get_meta(&"ord_steel_stitch")):
+				var steel: Variant = get_meta(&"ord_steel_stitch")
+				bleed = steel.seam_clot(self, pb, clot, clot_k)
 			else:
 				bleed = maxf(0.0, pb - clot - pb * clot_k)
 	if not drips.is_empty():

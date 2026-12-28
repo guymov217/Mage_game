@@ -18,7 +18,7 @@ func start() -> void:
 	quiet = is_instance_valid(court.hud) and bool(court.hud.reduce_motion)
 	_ordered_material = (spec.subject + "+" + spec.payload) in [
 		"air+alchemy", "alchemy+air", "ice+alchemy", "alchemy+ice",
-		"telekinesis+alchemy", "alchemy+telekinesis"]
+		"telekinesis+alchemy", "alchemy+telekinesis", "alchemy+blades"]
 	if _ordered_material:
 		court.hits.landed.connect(_material_landed)
 	super()
@@ -93,7 +93,7 @@ func _receive_matter(q: Dictionary) -> void:
 		note("hot_step" if q.chip else "splinter", q.f.get_instance_id())
 		stamps.erase(q)
 		return
-	pay_off(q.f, q.d, float(q.give), q.look, spec.subject)
+	pay_off(q.f, q.d, float(q.give), q.look, q.get("contact_school", spec.subject))
 	note("pressure", q.f.get_instance_id())
 	note("contact", q.p)
 	if q.has("floor_at"):

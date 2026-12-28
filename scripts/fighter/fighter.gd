@@ -9909,6 +9909,13 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 			res.armor = true
 			res.armor_mat = "glass"
 			return res
+	if not detached and type == "edge" and part.has_meta(&"ord_steel_stitch"):
+		var stitched: Variant = part.get_meta(&"ord_steel_stitch")
+		if is_instance_valid(stitched) and stitched.turn_edge(part, lp, J):
+			res.blocked = true
+			res.armor = true
+			res.armor_mat = "steel"
+			return res
 	var near := [] if detached else _armor_near(part, lp, V * S * 1.7)
 	var armor_f := 1.0   # what the armour left of the blow (the cap on a blow shrinks with it)
 	var stopped := false   # an edge or a point the plate took: only its weight goes on, as a blunt blow
