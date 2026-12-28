@@ -86,8 +86,56 @@ func _hunt() -> void:
 	hunt = Vector3.INF
 
 
+# A sleeve can reach the moving teeth before the body steps through.
+# Choose a real entry face on a surviving arm within a live post. Nothing
+# seeks the wand, and a protected crossing cannot spend a second torso cut.
+func _curtain() -> void:
+	# A body already in the curtain takes precedence. Catch an arm only if
+	# it actually enters ahead of the torso, without shopping for a wrist.
+	super()
+	var limit := float(cfg.wall_half_m)
+	var height := float(cfg.wall_high_m)
+	var axis := flat_aim()
+	for f: Fighter in others():
+		var id := f.get_instance_id()
+		if f is Creature or not f.alive or friend(f) or struck.has(id) or blocked.has(id) or DuelDodge.passing(f):
+			continue
+		var best := limit * limit
+		var sleeve: VoxelPart
+		var at := Vector3.INF
+		var way := Vector3.ZERO
+		for side: String in ["L", "R"]:
+			var arm: Dictionary = f.arm.get(side, {})
+			for joint: String in ["fore", "upper"]:
+				var p := arm.get(joint) as VoxelPart
+				if not is_instance_valid(p) or p.fighter != f or p.severed or p.missing or p.freeze or p.hp <= 0.0:
+					continue
+				var reach := limit + p.half_ext.length()
+				for foot: Vector3 in posts:
+					if (p.global_position - foot).slide(UP).length_squared() > reach * reach:
+						continue
+					var d := axis if axis.dot(p.global_position - foot) >= 0.0 else -axis
+					var entry := _comes_in(p, p.global_position, d)
+					if entry.y < foot.y or entry.y > foot.y + height:
+						continue
+					var blade := Vector3(foot.x, entry.y, foot.z)
+					var gap := blade.distance_squared_to(entry)
+					if gap > best or not sees(blade, entry) or not sees(foot + UP * 0.06, blade):
+						continue
+					sleeve = p
+					at = entry
+					way = d
+					best = gap
+		if sleeve != null:
+			_slice(f, sleeve, at, way, 1.0)
+			if struck.has(id):
+				note("sleeve", at)
+
+
 func _slice(f: Fighter, p: VoxelPart, at: Vector3, way: Vector3, k: float, turn := 0.0) -> void:
 	if not is_instance_valid(f) or not f.alive:
+		return
+	if spec.form == "wall" and (DuelDodge.passing(f) or (_allied_summon(f) if f is Creature else friend(f))):
 		return
 	if not f is Creature and spec.form in ["rune", "nova"]:
 		var legs := RuneTrap.shins_of(f)

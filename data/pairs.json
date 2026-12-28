@@ -5136,6 +5136,18 @@
     ],
     "bot": [
       {
+        "form": "beam",
+        "when": [
+          "near",
+          "he_draws",
+          "on_floor",
+          "still",
+          "no_ward"
+        ],
+        "arm": true,
+        "why": "Follow a steady wand from the wrist to the shoulder."
+      },
+      {
         "form": "bolt",
         "when": [
           "he_draws",
@@ -5143,6 +5155,16 @@
         ],
         "arm": true,
         "why": "Numb the drawing arm before the next stroke."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Set the edge in a runner's path before the arm reaches you."
       },
       {
         "form": "bolt",
