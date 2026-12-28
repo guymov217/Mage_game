@@ -8637,5 +8637,316 @@
         "why": "Mark a quiet foot under an open sky, even behind a Ward."
       }
     ]
+  },
+  "ice+gravity": {
+    "script": "res://scripts/duel/pairs/ice_bowl.gd",
+    "tuning": "lab.ice_bowl",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Let the charge carry them past the centre."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Catch a runner between the ice buttresses."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "no_ward"
+        ],
+        "why": "Start the slide under a quiet foot."
+      }
+    ]
+  },
+  "gravity+ice": {
+    "script": "res://scripts/duel/pairs/downspike.gd",
+    "tuning": "lab.downspike",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "on_floor"
+        ],
+        "why": "Drop a short line across a close foot."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs"
+        ],
+        "why": "Set a fence across the runner’s route."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "still",
+          "on_floor"
+        ],
+        "why": "Spear a stationary shoulder from above the Ward."
+      }
+    ]
+  },
+  "telekinesis+gravity": {
+    "script": "res://scripts/duel/pairs/trawl.gd",
+    "tuning": "lab.trawl",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Sweep a circle of debris."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Cross the running lane with a held hand."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Catch the far caster, then steer."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Sweep a moving hand along a clear lane."
+      }
+    ]
+  },
+  "gravity+telekinesis": {
+    "script": "res://scripts/duel/pairs/palm_pin.gd",
+    "tuning": "lab.palm_pin",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "he_draws",
+          "still",
+          "on_floor"
+        ],
+        "why": "Press the exposed casting hand."
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor"
+        ],
+        "why": "Press the rushing ring."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor"
+        ],
+        "why": "Mark the crossing before the rush."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "on_floor"
+        ],
+        "why": "Catch a waiting wand from overhead."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "on_floor"
+        ],
+        "why": "Press a line across the next cast."
+      }
+    ]
+  },
+  "blades+gravity": {
+    "script": "res://scripts/duel/pairs/crease.gd",
+    "tuning": "lab.crease",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Cut a ring across the advance."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Raise a barricade from loose stone."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Leave a pulling seam after the edge."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Draw a low ridge along the sweep."
+      }
+    ]
+  },
+  "gravity+blades": {
+    "script": "res://scripts/duel/pairs/guillotine.gd",
+    "tuning": "lab.guillotine",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "down",
+          "on_floor"
+        ],
+        "why": "Mark a downed opponent before they rise."
+      },
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor"
+        ],
+        "why": "Mark a ring around the rush."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor"
+        ],
+        "why": "Close a lane with a standing edge."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "on_floor"
+        ],
+        "why": "Drop a heavy crescent on the marked spot."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "on_floor"
+        ],
+        "why": "Drop a line across the warning."
+      }
+    ]
   }
 }

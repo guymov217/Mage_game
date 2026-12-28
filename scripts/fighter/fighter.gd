@@ -10120,6 +10120,8 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 			# it must honour the same bone protection as the cut itself.
 			var surface_only := bool(hit.get("bone_safe", false)) and bool(hit.get("nosever", false))
 			remove = _stop_at_bone(part, remove, lp, ld, 0.0 if surface_only else bite, res, touch)
+			if surface_only and hit.has("drop_room") and remove.size() > int(hit.drop_room):
+				remove.resize(int(hit.drop_room))
 			if not detached:
 				if not surface_only:
 					_edge_on_bone(part, remove, lp, ld, J, res, n if blade.x > 0.0 else Vector3.ZERO)

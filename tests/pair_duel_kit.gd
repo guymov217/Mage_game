@@ -1,6 +1,12 @@
 extends "res://tests/pair_kit.gd"
 ## A real offline duel, without the School Lab, whose books hold the unique pairs.
-const BOOK := {"downburst": ["X", "spiral"],
+const BOOK := {"guillotine": ["X", "barb"],
+	"crease": ["barb", "X"],
+	"palm_pin": ["X", "C"],
+	"trawl": ["C", "X"],
+	"downspike": ["X", "triangle"],
+	"ice_bowl": ["triangle", "X"],
+	"downburst": ["X", "spiral"],
 	"topple": ["spiral", "X"],
 	"meteor": ["X", "square"],
 	"cairn": ["square", "X"],

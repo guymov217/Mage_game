@@ -41,7 +41,7 @@ func _open_cells(f: Fighter) -> int:
 
 # These casts all deliver a body contact. Older sweeps also exercise
 # indirect world effects, so keep their dedicated evidence unchanged.
-const DIRECT_SWEEP := ["pyre", "emberhold", "undertide", "keelbone", "backstop", "bellows", "frozen_dead", "caltrops", "slingbone", "wall_wrestler", "bone_carrier", "dead_cut", "flare", "rainbow", "heat_mirage", "scrapwind", "sunstone", "spall", "glitter_wake", "thermal", "shutter", "wand_pinch", "glint", "surgical", "cautery", "regrowth", "cleansing", "healing_spring", "ball_chain", "root_wedge", "spring_breeze", "fan_leaf", "frost_cocoon", "rime_hoop", "wound_root", "razorleaf", "blood_plume", "scald", "scab_wind", "red_mist", "chilblain", "red_crust", "blood_bank", "wring", "ripsaw", "crimson", "blood_scent", "bruise_bleed", "sealed_flame", "pressed_brand", "laminar", "washdown", "impale", "force_ice", "through_blow", "bound_boulder", "even_step", "jetstream", "force_cube", "pry", "pure_edge", "unlace", "rekindle", "kiln", "time_crown", "salt_crust", "keystone_return", "hanging_rubble", "weathering", "held_breath", "frost_seed", "supercool", "boomerang", "stone_hands", "gilt_echo", "blade_clock", "cairn_heart", "low_ram", "furnace", "slag", "maelstrom", "deluge", "cairn", "meteor", "topple", "downburst"]
+const DIRECT_SWEEP := ["pyre", "emberhold", "undertide", "keelbone", "backstop", "bellows", "frozen_dead", "caltrops", "slingbone", "wall_wrestler", "bone_carrier", "dead_cut", "flare", "rainbow", "heat_mirage", "scrapwind", "sunstone", "spall", "glitter_wake", "thermal", "shutter", "wand_pinch", "glint", "surgical", "cautery", "regrowth", "cleansing", "healing_spring", "ball_chain", "root_wedge", "spring_breeze", "fan_leaf", "frost_cocoon", "rime_hoop", "wound_root", "razorleaf", "blood_plume", "scald", "scab_wind", "red_mist", "chilblain", "red_crust", "blood_bank", "wring", "ripsaw", "crimson", "blood_scent", "bruise_bleed", "sealed_flame", "pressed_brand", "laminar", "washdown", "impale", "force_ice", "through_blow", "bound_boulder", "even_step", "jetstream", "force_cube", "pry", "pure_edge", "unlace", "rekindle", "kiln", "time_crown", "salt_crust", "keystone_return", "hanging_rubble", "weathering", "held_breath", "frost_seed", "supercool", "boomerang", "stone_hands", "gilt_echo", "blade_clock", "cairn_heart", "low_ram", "furnace", "slag", "maelstrom", "deluge", "cairn", "meteor", "topple", "downburst", "ice_bowl", "downspike", "trawl", "palm_pin", "crease", "guillotine"]
 const SweepCast := preload("res://scripts/duel/pairs/pair_cast.gd")
 
 
@@ -142,7 +142,8 @@ func _form(id: String, form: String) -> void:
 		"pure_edge", "unlace", "rekindle", "kiln", "time_crown", "salt_crust",
 		"keystone_return", "hanging_rubble", "weathering", "held_breath", "frost_seed", "supercool", "boomerang", "stone_hands",
 		"gilt_echo", "blade_clock", "cairn_heart", "low_ram", "furnace", "slag",
-		"maelstrom", "deluge", "cairn", "meteor", "topple", "downburst"] else 2.6
+		"maelstrom", "deluge", "cairn", "meteor", "topple", "downburst",
+		"ice_bowl", "downspike", "trawl", "palm_pin", "crease", "guillotine"] else 2.6
 	# The body range is shorter than the well. Stage settled upright rigs
 	# before either stroke, without spawning their two wands on top of one another.
 	var short_well := (id == "cairn" and form == "burst") or (id == "maelstrom" and form == "nova")

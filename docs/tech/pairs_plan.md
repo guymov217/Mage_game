@@ -64,6 +64,7 @@ Counted from the data on 25 December. The older 24 also need their other forms: 
 | AF | 8 | About eight minutes per order including repairs and a second camera pass | 192 perturbed releases, 136 focused checks, 519 logic checks, 36 duels and 24 takes |
 | AG | 6 | Three releases per form and order, 144 first casts paid. The six orders share 78 primary, 31 supplement and 520 logic passes. All 36 bouts ended. Verified six paid close contacts in 18 takes. Full-book selection and player balance open. |
 | AH | 6 | Six orders, eight forms and 144 exact first releases. 80 primary, 41 additional, 520 logic. All 36 bouts ended. 18 recorded takes with 6 attributed contacts. Check selection and overhead warnings with players. |
+| AI | 6 | Six orders, eight forms and 144 paid first releases. 80 primary, 61 additional, 520 logic checks. 36 duels ended. 18 filmed takes with six attributed hits. Full-book use was sparse. |
 
 ### What to check in every batch (each of these was found late once)
 
@@ -751,6 +752,21 @@ On the combined build, all 144 first releases were exact and paid, with three di
 All 36 bot duels ended. Tier five won 8 out of 12 in the full book, 10 excluding the six orders and 9 in the focused set. The focused bots cast the six orders 4, 5, 4, 1, 3 and 1 times in table order. In the full book they chose just one Meteor. The solid-projectile first-touch counter recorded zero for these six. That counter excludes fields, falling columns and later hits. The broader hit log included three Topple entries in the focused set and a Meteor in the full book. Use the controlled paid contacts for effect attribution. Bot timing and open-book selection still need work.
 
 In 18 recorded takes the six close shots reproduced the marked body contacts. The water front broke into a wet strip, while the meteor wall left standing stone. The similar silhouettes at warning time merit another player readability check. The shot of Topple registered the same wall and part on the second impact. Cairn drew the staged ammo by more than one metre while it was reserved. Meteor added new, movable rubble.
+
+### AI. A sliding floor or a falling blade (`game/pairs-wave3ai-2026-12-28`)
+
+| First, then second | When to choose it | Trade and escape |
+| --- | --- | --- |
+| Ice + Gravity | Land just beside a runner. The ice carries their weight through the centre and back. | A column can stop the slide. Fire removes the slippery return but leaves an ordinary pull. |
+| Gravity + Ice | Catch a stationary opponent from above and freeze one shoulder. | Leave the mark or take cover. Fire can release the frozen joint. |
+| Telekinesis + Gravity | Sweep a lane, lifting loose material and drawing a grounded opponent along with the moving hand. | Cross the sweep sideways. A solid obstruction interrupts the sweep. |
+| Gravity + Telekinesis | Catch the wand arm. The short pin interrupts drawing while the target can still move. | Move off the mark or switch hands before it lands. The drop does not follow a replacement wand hand. |
+| Blades + Gravity | Slice through a narrow passage. Even a missed blade can draw feet and loose stone sideways towards the seam. | Sprint across or lift off. There is no second cut for crossing it. |
+| Gravity + Blades | Drop a heavy edge on a standing opponent to put them on the ground. A large drop can finish an already injured limb on a low target. | A standing target cannot qualify from the same blow. Move, seek overhead cover or break the warning with earth or ice. |
+
+One near miss sent the upper arm into the courtyard column at (3, 0, 3.5). Keep both the column test and an open run. Only the open lane requires the torso to cross the centre twice. In a delayed attack a rolling leg can leave the reticle before the blade falls. The positive fixture sights the floor just outside the exposed shin and checks the fixed marker, real hit part and prior fracture. It never guides the falling blade. Crease consults the live summoner's team for the cut and subsequent pull. The separate Academy Palm and Trawl exercises still use their own original Bolt and payment serial.
+
+All 36 seeded bouts finished, including two full-book time decisions. In 12 restricted-book bouts the bots released these orders 2, 5, 2, 3, 1 and 4 times in table order. The landed-hit counter reported one Downspike and one Trawl hit. With the full book they chose only Downspike twice from this group. The first-projectile contact counter was zero. It excludes overhead and delayed field contacts. Use targeted trials for physical evidence. Natural selection, accuracy against moving players and relative strength still need play checks.
 
 ### Planned roster
 

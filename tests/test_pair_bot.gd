@@ -1189,6 +1189,67 @@ func test_gravity_uses_the_open_roof_or_the_unshielded_lane() -> void:
 	await Kit.close(self, m)
 
 
+func test_gravity_reads_the_drawer_the_runner_and_the_fallen_body() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "the runner appeared in the delayed view"):
+		await Kit.close(self, m)
+		return
+	m.bot._seen["incoming"] = []
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).slide(UP).normalized()
+	var rush := runner.merged({"pos": me.pos + axis * 2.7}, true)
+	var quiet := runner.merged({"vel": Vector3.ZERO}, true)
+	var pen := quiet.merged({"drawing": true}, true)
+	var fallen := quiet.merged({"down": true}, true)
+	var idle := quiet.merged({"pos": me.pos + axis * 8.4}, true)
+	var shield := idle.merged({"ward": true}, true)
+	var none := {"ice+gravity": "", "gravity+ice": "", "telekinesis+gravity": "",
+		"gravity+telekinesis": "", "blades+gravity": "", "gravity+blades": ""}
+	_shadow_plays(sense, me, rush, "a charge at the rim", {
+		"ice+gravity": "nova", "gravity+ice": "burst", "telekinesis+gravity": "nova",
+		"gravity+telekinesis": "nova", "blades+gravity": "nova", "gravity+blades": "nova"})
+	_shadow_plays(sense, me, runner, "a moving target in the open", {
+		"ice+gravity": "wall", "gravity+ice": "wall", "telekinesis+gravity": "wall",
+		"gravity+telekinesis": "wall", "blades+gravity": "wall", "gravity+blades": "wall"})
+	_shadow_plays(sense, me, quiet, "near enough to lay a line", {
+		"ice+gravity": "", "gravity+ice": "bolt", "telekinesis+gravity": "beam",
+		"gravity+telekinesis": "beam", "blades+gravity": "beam", "gravity+blades": "beam"})
+	_shadow_plays(sense, me, pen, "the caster began drawing", {
+		"gravity+telekinesis": "bolt", "gravity+blades": "beam"})
+	_shadow_plays(sense, me, fallen, "the exposed body went down", {
+		"gravity+telekinesis": "beam", "gravity+blades": "bolt"})
+	_shadow_plays(sense, me, idle, "a distant still target", {
+		"ice+gravity": "bolt", "gravity+ice": "bolt", "telekinesis+gravity": "bolt",
+		"gravity+telekinesis": "bolt", "blades+gravity": "bolt", "gravity+blades": "bolt"})
+	_shadow_plays(sense, me, shield, "a frontal Ward leaves the sky open", {
+		"ice+gravity": "", "gravity+ice": "bolt", "telekinesis+gravity": "",
+		"gravity+telekinesis": "bolt", "blades+gravity": "", "gravity+blades": "bolt"})
+	_shadow_plays(sense, me, runner.merged({"airborne": true}, true), "the runner jumped", none)
+	for scene: Dictionary in [rush, runner, quiet, pen, fallen, idle, shield]:
+		_shadow_plays(sense, me, scene, "no unlisted ending", none, ["rune"])
+	var plain := {"symbols": ["square"], "ending": "rune"}
+	var decide := func(hand: Array, foe: Dictionary, ending: String) -> Dictionary:
+		m.casters[1].forms_allowed = [ending]
+		for _attempt in 48:
+			var plan := sense.attack(me, foe, hand, plain)
+			if plan != plain:
+				t.eq(plan.ending, ending, "commit to a permitted ending")
+				return plan
+		return plain
+	t.eq(decide.call(BOOK.downspike, rush, "nova").symbols, BOOK.ice_bowl, "meet a rush with the sliding bowl")
+	t.eq(decide.call(BOOK.ice_bowl, shield, "bolt").symbols, BOOK.downspike, "drop the spike above a Ward")
+	t.eq(decide.call(BOOK.trawl, pen, "bolt").symbols, BOOK.palm_pin, "press a hand in motion")
+	t.eq(decide.call(BOOK.palm_pin, idle, "bolt").symbols, BOOK.trawl, "free hand and open lane favour the unused order")
+	t.eq(decide.call(BOOK.crease, fallen, "bolt").symbols, BOOK.guillotine, "falling edge on a downed opponent")
+	t.eq(decide.call(BOOK.guillotine, idle, "bolt").symbols, BOOK.crease, "the upright target opens the unused seam")
+	t.eq(decide.call(BOOK.ice_bowl, quiet, "beam"), plain, "no supported beam for this ice pair")
+	t.eq(decide.call(["X"], runner, "wall"), plain, "no missing glyph")
+	m.casters[1].forms_allowed = []
+	await Kit.close(self, m)
+
+
 func _gem_at(c: Node) -> Vector3:
 	for g: Dictionary in c.gems:
 		return (g.at as Vector3) + UP * 0.8

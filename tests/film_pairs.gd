@@ -125,6 +125,7 @@ const COVER := ["earth+arcane","arcane+earth","air+arcane","arcane+air","telekin
 var _cover_profile := false
 const ECHO := ["blades+arcane","arcane+blades","fire+time","time+fire","water+time","time+water"]
 const HOUR := ["earth+time","time+earth","air+time","time+air","ice+time","time+ice","telekinesis+time","time+telekinesis"]
+const FALL := ["ice+gravity","gravity+ice","telekinesis+gravity","gravity+telekinesis","blades+gravity","gravity+blades"]
 const WEATHER := ["water+gravity","gravity+water","earth+gravity","gravity+earth","air+gravity","gravity+air"]
 const FORGE := ["blades+time","time+blades","earth+necromancy","metal+air","fire+gravity","gravity+fire"]
 var _step_in_until := -1
@@ -255,8 +256,8 @@ func _run() -> void:
 			return
 		if reel.is_empty():
 			reel = PackedStringArray(COVER)
-	var hour_set := WEATHER if OS.get_environment("PAIR_SCENE")=="weather" else FORGE if OS.get_environment("PAIR_SCENE")=="forge" else HOUR
-	var hour_demo := OS.get_environment("PAIR_SCENE") in ["hour","forge","weather"]
+	var hour_set := FALL if OS.get_environment("PAIR_SCENE")=="fall" else WEATHER if OS.get_environment("PAIR_SCENE")=="weather" else FORGE if OS.get_environment("PAIR_SCENE")=="forge" else HOUR
+	var hour_demo := OS.get_environment("PAIR_SCENE") in ["hour","forge","weather","fall"]
 	if hour_demo:
 		if not check(not film_endings and OS.get_environment("SECOND") in ["","wall"] and OS.get_environment("CAST") in ["","0","1","2"],"hour standard takes"):
 			get_tree().quit(2)
@@ -336,7 +337,7 @@ func _session(id: String, single := -1) -> void:
 	var cover_demo := OS.get_environment("PAIR_SCENE") in ["cover","cover_gap"] and id in COVER
 	var echo_demo := OS.get_environment("PAIR_SCENE")=="echo" and id in ECHO
 	var echo_close: bool = echo_demo and "close" in casts[0]
-	var hour_demo := (OS.get_environment("PAIR_SCENE")=="hour" and id in HOUR) or (OS.get_environment("PAIR_SCENE")=="forge" and id in FORGE) or (OS.get_environment("PAIR_SCENE")=="weather" and id in WEATHER)
+	var hour_demo := (OS.get_environment("PAIR_SCENE")=="hour" and id in HOUR) or (OS.get_environment("PAIR_SCENE")=="forge" and id in FORGE) or (OS.get_environment("PAIR_SCENE")=="weather" and id in WEATHER) or (OS.get_environment("PAIR_SCENE")=="fall" and id in FALL)
 	var hour_close: bool = hour_demo and "close" in casts[0]
 	if echo_close or hour_close:
 		shot.arena = "courtyard"
@@ -600,7 +601,7 @@ func _session(id: String, single := -1) -> void:
 			aim_at(m,foe.torso.global_position + UP * 0.16)
 		elif hour_close:
 			_hour_stage(id,foe,live)
-			await Kit.steps(self,5 if id in WEATHER else 3)
+			await Kit.steps(self,5 if id in WEATHER or id in FALL else 3)
 			aim_at(m,live.foot+UP*1.16 if id=="earth+time" else foe.torso.global_position)
 		elif echo_close or (cover_demo and "close" in row):
 			aim_at(m,foe.torso.global_position)
@@ -650,7 +651,7 @@ func _session(id: String, single := -1) -> void:
 			_cover_view(foe,live,true)
 		elif remains:
 			_remains_view(star, live, true)
-		elif hour_close and (id in WEATHER or id in FORGE or id in ["earth+time","time+earth","time+telekinesis","telekinesis+time"]):
+		elif hour_close and (id in FALL or id in WEATHER or id in FORGE or id in ["earth+time","time+earth","time+telekinesis","telekinesis+time"]):
 			_hour_view(id,foe,true)
 		elif "close" in row or "self" in row:
 			_close_up(star, true)
@@ -672,6 +673,8 @@ func _session(id: String, single := -1) -> void:
 				if valid and _cover_profile:
 					if check(release.thrown.size()==1,"one paid stone left the hand"):
 						live.rock = release.thrown[0]
+			if hour_close and id in FALL and i>=6:
+				_fall_frame(id,live,foe)
 			if hour_close and id in WEATHER and i>=6:
 				_weather_frame(id,live,foe)
 			if hour_close and id in FORGE and i>=6:
@@ -702,7 +705,7 @@ func _session(id: String, single := -1) -> void:
 				_cover_view(foe,live,false)
 			elif remains:
 				_remains_view(star, live, false)
-			elif hour_close and (id in WEATHER or id in FORGE or id in ["earth+time","time+earth","time+telekinesis","telekinesis+time"]):
+			elif hour_close and (id in FALL or id in WEATHER or id in FORGE or id in ["earth+time","time+earth","time+telekinesis","telekinesis+time"]):
 				_hour_view(id,foe,false)
 			elif close.current:
 				_close_up(star, false)
@@ -923,7 +926,7 @@ func _close_up(foe: Fighter, cut: bool) -> void:
 	var own := foe == m.wizard(0).f
 	# In the east lane the north pillar can hide the torso even when
 	# the centre ray clears its edge. Stay on the open south walkway.
-	if OS.get_environment("PAIR_SCENE") in ["echo", "hour", "forge", "weather"] and not own:
+	if OS.get_environment("PAIR_SCENE") in ["echo", "hour", "forge", "weather", "fall"] and not own:
 		var eye := Vector3(at.x - 2.32, at.y + 0.94, minf(7.55, at.z + 2.48))
 		var view := Transform3D(Basis.IDENTITY, eye).looking_at(at + UP * 0.08, UP)
 		close.global_transform = view if cut else close.global_transform.interpolate_with(view, 0.055)
@@ -1160,7 +1163,7 @@ func _echo_watch(id: String,live: Dictionary) -> void:
 		for row: Dictionary in m.court.hits._q:
 			if row.f==rival and row.get("cast",-1)==c.cast_id and row.ev.get_meta(&"pair","")==id and row.ev.caster_id==c.source.slot:
 				live.queue[row.ev] = row.part
-		if id in HOUR or id in FORGE or id in WEATHER:
+		if id in HOUR or id in FORGE or id in WEATHER or id in FALL:
 			_hour_note(id,c,what,value,rival,live)
 		if what=="dropped" and id=="arcane+blades":
 			for node: Node in get_tree().get_nodes_in_group(&"unlaced_plates"):
@@ -1248,6 +1251,11 @@ func _hour_stage(id: String,foe: Fighter,live: Dictionary) -> void:
 	live.pitch = []
 	var mid := foe.torso.global_position
 	live.foot_start = mid
+	if id in ["blades+gravity","telekinesis+gravity"]:
+		live.stones = {}
+		var dx := 1.33 if id=="blades+gravity" else 0.46
+		for side in [-1.0,1.0]:
+			_hour_rock(mid+Vector3.LEFT*dx+Vector3.BACK*float(side)*0.66,live)
 	if id in WEATHER:
 		live.stones = {}
 		live.before = []
@@ -1318,6 +1326,9 @@ func _hour_challenge(foe: Fighter,live: Dictionary) -> void:
 
 
 func _hour_note(id: String,c: Node,what: String,value: Variant,foe: Fighter,live: Dictionary) -> void:
+	if id in FALL:
+		_fall_note(id,c,what,value,foe,live)
+		return
 	if id in WEATHER:
 		_weather_note(id,c,what,value,foe,live)
 		return
@@ -1365,6 +1376,9 @@ func _hour_validate(id: String,live: Dictionary,foe: Fighter) -> void:
 	var n: Dictionary = live.notes
 	var at: Dictionary = live.at
 	var who := foe.get_instance_id()
+	if id in FALL:
+		_fall_validate(id,live,foe)
+		return
 	if id in WEATHER:
 		_weather_validate(id,live,foe)
 		return
@@ -1405,7 +1419,7 @@ func _hour_view(id: String,foe: Fighter,cut: bool) -> void:
 	# of the rival. Look across the open side to keep the stones and
 	# the struck limb in view. Stay inside the southern boundary.
 	var eye := Vector3(focus.x+1.38,2.28,minf(7.52,focus.z+2.94))
-	if id in FORGE or id in WEATHER:
+	if id in FORGE or id in WEATHER or id in FALL:
 		var sky := id.begins_with("gravity+")
 		focus.y = 1.45 if sky else 1.01
 		eye = Vector3(focus.x-2.1,2.19 if not sky else 2.68,minf(7.54,focus.z+2.88))
@@ -1554,3 +1568,68 @@ func _weather_validate(id: String,live: Dictionary,foe: Fighter) -> void:
 			check(n.get("tipped")==foe and n.front.fighter==foe and live.get("tip",0.0)>0.2 and live.get("collision",false) and hits.size()==2 and hits[1].limb==n.crash.part,"weather second hit belongs to the wall")
 		"gravity+air":
 			check(n.get("clap")==foe and n.get("pressed")==foe and n.get("control")==foe and n.front.fighter==foe and live.get("warning",false) and live.get("fall",0.0)>0.03,"weather delayed front pressed its target down")
+
+
+func _fall_note(id: String,c: Node,what: String,v: Variant,foe: Fighter,live: Dictionary) -> void:
+	live.actor = c
+	var key := foe.get_instance_id()
+	if what=="caught" and id=="ice+gravity" and v==foe:
+		var a: Dictionary = c.swings[key]
+		live.axis = a.axis
+		live.mid = a.well.mid
+	if what=="shoulder" and id=="gravity+ice" and v.fighter==foe:
+		live.lock = c.locks[key].p==v and v.frozen_until>VoxelPart.clock()
+	if what=="pinned" and id=="gravity+telekinesis" and v.fighter==foe:
+		var pen: CasterInput = c.pins[key].pen
+		live.hand = is_instance_valid(pen) and pen.held_from("draw") and not pen.held_from("move") and not pen.drawing
+	if (what=="stone" and id=="blades+gravity") or (what=="gathered" and id=="telekinesis+gravity"):
+		if v.get_instance_id() in live.stock and not v.is_in_group(&"ammo"):
+			live.stones[v] = v.global_position
+	if what=="weighted" and id=="gravity+blades" and v==key:
+		live.drop_id = c.get_instance_id()
+		live.weight = foe.state!="stand" and live.at.has("marker") and c.age>live.at.marker
+
+
+func _fall_frame(id: String,live: Dictionary,foe: Fighter) -> void:
+	var c: Variant = live.get("actor")
+	if not is_instance_valid(c):
+		return
+	var pos := foe.torso.global_position
+	if id=="ice+gravity" and live.has("axis") and not c.ice.under(foe).is_empty():
+		live.across = maxf(live.get("across",0.0),-(pos-(live.mid as Vector3)).dot(live.axis))
+	if id=="gravity+blades" and live.get("weight",false):
+		live.down = maxf(live.get("down",0.0),(live.foot_start as Vector3).y-pos.y)
+	if id in ["telekinesis+gravity","blades+gravity"]:
+		for b: Variant in live.stones:
+			if not is_instance_valid(b) or b.is_in_group(&"ammo"):
+				continue
+			var start: Vector3 = live.stones[b]
+			if id=="telekinesis+gravity":
+				live.lift = maxf(live.get("lift",0.0),b.global_position.y-start.y)
+			elif not c.lines.is_empty():
+				var q: Dictionary = c.lines[0]
+				var axis: Vector3 = q.side
+				var delta := absf((start-(q.a as Vector3)).dot(axis))-absf((b.global_position-(q.a as Vector3)).dot(axis))
+				live.inward = maxf(live.get("inward",0.0),delta)
+
+
+func _fall_validate(id: String,live: Dictionary,foe: Fighter) -> void:
+	var n: Dictionary = live.notes
+	var at: Dictionary = live.at
+	var hits: Array = live.hits
+	print("FILM fall ",id," serial ",live.wanted," hits ",hits.size()," proof ",[live.get("across"),live.get("lock"),live.get("lift"),live.get("hand"),live.get("inward"),live.get("weight"),live.get("down")]," notes ",at)
+	if not check(n.get("paid_off")==foe and not hits.is_empty() and hits.all(func(q):return q.queued and is_instance_valid(q.limb) and q.limb.fighter==foe and not q.result.is_empty() and not q.result.get("blocked",false) and not q.result.get("stone",false) and not q.result.get("clot",false) and not q.result.get("cocoon",false)),"fall paid contact "+id):
+		return
+	match id:
+		"ice+gravity":
+			check(n.get("caught")==foe and n.get("crossed",0)>0 and live.get("across",0.0)>0.06,"fall target crossed the ice hollow")
+		"gravity+ice":
+			check(live.get("lock",false) and hits[0].limb==n.get("top") and at.top>at.marker,"fall shoulder froze after overhead strike")
+		"telekinesis+gravity":
+			check(n.get("caught")==foe and at.has("rolling") and live.get("lift",0.0)>0.16,"fall lift took the same floor debris and caught a rival")
+		"gravity+telekinesis":
+			check(live.get("hand",false) and n.pinned==hits[0].limb and at.pinned>at.marker,"fall drawing held while movement stayed available")
+		"blades+gravity":
+			check(n.get("caught")==foe.get_instance_id() and n.has("cut") and n.has("ridge") and live.get("inward",0.0)>0.12,"fall cut an opponent and pulled real stone across the seam")
+		"gravity+blades":
+			check(n.get("edge")==hits[0].limb and hits[0].event.get_meta(&"drop_cast",-1)==live.drop_id and live.get("weight",false) and live.get("down",0.0)>0.1,"fall overhead edge took the rival down")

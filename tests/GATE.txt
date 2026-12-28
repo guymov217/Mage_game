@@ -723,3 +723,11 @@ test_pairs_topple
 test_pairs_downburst
 test_pairs_wave3ah
 test_pairs_ah_provenance
+test_pairs_ice_bowl
+test_pairs_downspike
+test_pairs_trawl
+test_pairs_palm_pin
+test_pairs_crease
+test_pairs_guillotine
+test_pairs_wave3ai
+test_pairs_ai_provenance

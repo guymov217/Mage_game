@@ -120,6 +120,12 @@ func row_of(ev: CastEvent) -> Dictionary:
 	# seat, endings, duels and campaign keep the ordered pair.
 	if ev.has_meta(&"tide_cast") or (room is Rooms.Lab and ev.slot == 0 and Bolt.Tides.matches(ev) and Bolt.Wire.paid(duel, ev)):
 		return {}
+	# The native C/X school exercises consume the paid first-seat Bolt.
+	# Keep the school ticket exclusive even after another charge replaces it.
+	if ev.has_meta(&"trawl_cast") or ev.has_meta(&"palm_cast"):
+		return {}
+	if room is Rooms.Lab and ev.slot == 0 and (Bolt.Trawl.matches(ev) or Bolt.Palm.matches(ev)) and Bolt.Wire.paid(duel, ev):
+		return {}
 	if row.is_empty() or s.form not in row.forms or s.backfire or s.quality != RecognitionResult.Quality.CLEAN \
 			or (s.polarity != RecognitionResult.Polarity.NORMAL and not room.any_way() and not (s.subject == "size" and s.payload == "ice" and s.polarity == RecognitionResult.Polarity.REVERSED)) or s.power <= 0.0 or not is_finite(s.power) \
 			or ev.result == null or ev.result.echo or ev.has_meta(&"unique_pair") or not live() \

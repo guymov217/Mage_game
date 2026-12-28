@@ -173,6 +173,8 @@ static func _take(f: Fighter, part: VoxelPart, h: Dictionary, res: Dictionary, d
 	want = mini(want, room)
 	if info.get("crimson", false):
 		want = mini(want, Tuning.i("chip.vox_min"))
+	if h.has("drop_room"):
+		want = mini(want, maxi(0, int(h.drop_room) - own.size()))
 	var took := []
 	if entry != null and want > 0:
 		took = _chips(f, part, h, at, exit, ld, want, dmg, shape, sp, rng, own, dir_w, res, room)
@@ -202,6 +204,8 @@ static func _chips(f: Fighter, part: VoxelPart, h: Dictionary, at: Vector3, exit
 	if h.get("seam_safe", false):
 		lining = true
 		want = mini(want, Tuning.i("chip.vox_min"))
+	if h.has("drop_room"):
+		lining = true
 	var bone_ok := not lining and dmg >= Tuning.f("chip.bone_dmg")
 	var la := la_of(h, part, ld)
 	var main := _pick(part, at, ld, la, want, 1 if lining else layers, max_a, bone_ok, sp, rng, skip)
