@@ -119,7 +119,7 @@ func _front() -> void:
 		return
 	if stage == "flash":
 		stage = "front"
-		_cue("spell.placeholder.impact", origin, 0.67)
+		_cue("spell.sound.cast", origin, 0.68)
 	var previous := radius
 	var reach := float(lab.cfg.radius_m)
 	radius = minf(reach, (age - warning) * Tuning.f("combo.thunder.speed_mps"))
@@ -253,7 +253,7 @@ func _discharge(part: VoxelPart, via: String) -> void:
 	duel.court.matter.add_part(part, "charge", strength)
 	ClothLayer.scorch(foe, part, part.global_position, strength)
 	Art.Impact.play(duel.court, part.global_position, "lightning", "")
-	_cue("cast.spark", part.global_position, 0.82)
+	_cue("spell.lightning.impact", part.global_position, 0.89)
 	_end("discharged")
 
 

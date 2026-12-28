@@ -62,9 +62,21 @@ func test_every_event_resolves_to_files_that_exist() -> void:
 			eq(looped, bool(d.loop), "%s: %s imported as a loop" % [ev, p.get_file()])
 	for ev: String in USED:
 		check(evs.has(ev) and SoundBank.resolve(ev) != "", "the director's %s is in sounds.json and plays" % ev)
-	for s: String in ["fire", "water", "earth", "air", "ice", "telekinesis"]:
-		check(evs.has("spell.%s.cast" % s) and evs.has("spell.%s.impact" % s), "a slot for %s's cast and impact" % s)
-		eq(SoundBank.resolve("spell.%s.cast" % s), "cast.release", "%s's cast falls back to the neutral placeholder" % s)
+	var schools: Array = _json("res://data/schools.json").schools
+	eq(schools.size(), 28, "every school in the spell book")
+	var distinct := {}
+	for row: Dictionary in schools:
+		for stage in ["cast", "impact", "ray"]:
+			var key := "spell.%s.%s" % [row.id, stage]
+			eq(SoundBank.resolve(key), key, key + " has its own sound")
+			var paths := SoundBank.files_of(key)
+			eq(paths.size(), 1 if stage == "ray" else 3, key + " take count")
+			for path in paths:
+				check(not distinct.has(path), key + " owns " + path)
+				distinct[path] = true
+	for form in ["bolt", "beam", "burst", "wall", "nova", "rune", "raise", "imbue"]:
+		eq(SoundBank.resolve("form." + form), "form." + form, form + " movement")
+		eq(SoundBank.files_of("form." + form).size(), 3, form + " takes")
 	eq(SoundBank.resolve("music.duel"), "", "music not made yet: silence")
 	report("sounds.json: %d events, %d files" % [evs.size(), files])
 

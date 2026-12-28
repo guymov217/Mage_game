@@ -22,6 +22,8 @@ var _started := {}                 # player -> frame, also covers deferred 3D pl
 var _cache := {}
 var extra_dir := ""
 var _streams := {}
+var _launches: Array[Dictionary] = []
+var _effect_clock := 0.0
 const FIRED_KEEP := 512
 const PLAYERS := 12
 const MAX_COPIES := 2
@@ -55,7 +57,9 @@ func warm_cast() -> void:
 
 ## Fire everything due at or before `frame` (a cue never fires early; one scheduled for a frame already past fires now and
 ## is marked late).
-func tick(frame: int) -> void:
+func tick(frame: int, dt := 0.0) -> void:
+	# The launch beat advances in effect time, including hit stop.
+	_effect_clock += dt
 	var k := 0
 	while k < pending.size():
 		var p: Dictionary = pending[k]
@@ -66,18 +70,34 @@ func tick(frame: int) -> void:
 		k += 1
 
 
+## The spell layer owns the sound at the wand. A fan has multiple
+## pictures and a single release. Keep authored later cues and lab effects.
+func own_release(at: Vector3) -> void:
+	while not _launches.is_empty() and (float(_launches[0].until) < _effect_clock or _launches.size() >= 24):
+		_launches.pop_front()
+	_launches.append({"at": at, "until": _effect_clock + 0.05})
+
+
+func _has_launch(pos: Vector3) -> bool:
+	for mark in _launches:
+		if _effect_clock <= float(mark.until) and pos.distance_squared_to(mark.at) < 1.0:
+			return true
+	return false
+
+
 func _fire(p: Dictionary, frame: int) -> void:
 	var info: Dictionary = cues.get(String(p.cue), {})
 	var file := String(info.get("file", ""))
 	var take := 1 + int(p.seed) % maxi(takes, 1)
 	var played := false
+	var owned: bool = (p.cue == "release" or String(p.cue).begins_with("release_")) and _has_launch(p.pos)
 	var path := ""
 	if file != "":
 		path = _take_path(info, take)
 		if path == "":
 			if not gaps.has(file):
 				gaps[file] = p.cue
-		elif not muted and SoundBank.enabled and OS.get_environment("ORDAN_SOUND") != "0":
+		elif not owned and not muted and SoundBank.enabled and OS.get_environment("ORDAN_SOUND") != "0":
 			# (a take's natural variation: a little pitch and level either way, from the effect's seed; deterministic)
 			var vary := float(info.get("vary", 0.0))
 			var h := float(VfxSeed.fnv("cue|%d|%s" % [int(p.seed), p.cue]) % 2001) / 1000.0 - 1.0
@@ -173,4 +193,5 @@ func _play(path: String, pos: Vector3, db: float, pitch := 1.0, from_s := 0.0) -
 
 
 func clear() -> void:
+	_launches.clear()
 	pending.clear()

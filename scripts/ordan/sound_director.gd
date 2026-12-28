@@ -10,7 +10,7 @@ extends Node
 ##                and level follow the charge (casting.full_charge_s), its air layer the pen's speed, sparks tick at the pen,
 ##                and the murmur (phrases strung one after another, wordless) follows the intensity (charge and size);
 ##                stroke_released -> the phrase fades, a soft breath out, the hum fades, the cast (spell.<school>.cast once
-##                a Caster tells the school; the neutral placeholder until the school sounds exist);
+##                a Caster tells the school; a neutral release only when the input has no caster);
 ##                stroke_cancelled -> the phrase and the hum are cut, the fizzle.
 ##   Caster (build step 3+, duck-typed: a node with a `cast` signal and a `wizard`) cast -> the school's cast, the perfect
 ##                bell, a misfire.
@@ -83,6 +83,10 @@ func _ready() -> void:
 	_owners.append(self)
 	rng.seed = Tuning.i("sound.rng_seed")
 	SoundBank.build_buses()
+	if court is Courtyard and court.hits != null:
+		court.hits.landed.connect(_spell_hit)
+	if DisplayServer.get_name() != "headless":
+		SoundBank.warm_spells()
 	var sfx := get_node_or_null("/root/Sfx")   # (Wrecksmith's autoload, looked up: a --script tool has no autoloads)
 	if sfx != null:
 		if _owners.size() == 1:
@@ -250,6 +254,7 @@ func played(who := "") -> PackedStringArray:
 
 func _process(dt: float) -> void:
 	clock += dt
+	_spell_frame()
 	if not _started:
 		_started = true
 		_beds()
@@ -259,6 +264,9 @@ func _process(dt: float) -> void:
 			continue
 		if float(inf.rate) != 0.0:
 			inf.env = float(inf.env) + float(inf.rate) * dt
+			if float(inf.rate) > 0.0 and float(inf.env) >= 1.0:
+				inf.env = 1.0
+				inf.rate = 0.0
 			if float(inf.env) <= 0.0:
 				inf.rate = 0.0
 				inf.env = 1.0
@@ -305,7 +313,7 @@ func _scan() -> void:
 	for ch in court.get_children():
 		# In a duel the caster is a child of the input. Its cast signal
 		# marks the actual launch, which may follow the release by seconds.
-		if ch is CasterInput and is_instance_valid(ch.caster) and ch.caster.draw_then_aim:
+		if ch is CasterInput and is_instance_valid(ch.caster):
 			_watch_caster(ch.caster)
 		var id := ch.get_instance_id()
 		if _known.has(id):
@@ -365,6 +373,15 @@ func _add_wizard(w: Wizard) -> void:
 func _remove_wizard(w: Wizard) -> void:
 	var st: Dictionary = _wiz[w]
 	_wiz.erase(w)
+	for i in range(_answers.size() - 1, -1, -1):
+		if _answers[i].who == st.who:
+			_answers.remove_at(i)
+	for i in range(_streams.size() - 1, -1, -1):
+		var ch := _streams[i]
+		if ch.who == st.who:
+			if is_same(_info.get(ch.player), ch.info):
+				fade_out(ch.player, 0.065)
+			_streams.remove_at(i)
 	if is_instance_valid(w.f):
 		w.f.hit_taken.disconnect(_on_hit_taken.bind(w))
 		w.f.died.disconnect(_on_died.bind(w))
@@ -530,11 +547,145 @@ func _on_cast(ev: Object, source: Node) -> void:
 		if sp.backfire or sp.quality == RecognitionResult.Quality.CRUMBLE:
 			play("cast.misfire", _tip.bind(w), st.who)
 		else:
-			play("spell.%s.cast" % sp.subject, _tip.bind(w), st.who)
+			spell_release(sp.subject, sp.payload, sp.form, _tip(w), st.who, source, ev as CastEvent)
 		if sp.perfect:
 			play("cast.perfect", _tip.bind(w), st.who)
 	else:
 		play("cast.release", _tip.bind(w), st.who)
+
+
+## A release belongs to a paid cast. The form is the wand movement,
+## the subject is the foreground sound and the payload answers a beat later.
+## No timers are left behind when the room closes.
+var _answers: Array[Dictionary] = []
+var _streams: Array[Dictionary] = []
+
+
+func spell_release(subject: String, payload: String, form: String, at: Vector3, who: String, source: Node = null, ev: CastEvent = null) -> void:
+	var lead := "spell.%s.cast" % subject
+	if SoundBank.resolve(lead) == "":
+		play("cast.release", at, who)
+		return
+	var pair := payload != "" and SoundBank.resolve("spell.%s.cast" % payload) != ""
+	# A held Ray has a separate budget from the brief attack.
+	if form == "beam" and is_instance_valid(source):
+		_start_ray(subject, who, source, ev, at)
+	if play(lead, at, who, -1.5 if pair else 0.0) == null:
+		return
+	var visuals := court.get_node_or_null("VfxDirector/SoundCues") as SoundCues
+	if visuals != null:
+		visuals.own_release(at)
+	var gesture := "form." + form
+	if SoundBank.resolve(gesture) != "":
+		play(gesture, at, who)
+	if pair:
+		_answers.append({"due": clock + 0.072, "ev": "spell.%s.cast" % payload,
+			"at": at, "who": who, "db": -4.0 if payload == subject else -2.5})
+
+
+## Campaign fields have their own lifetime, even when the caster has
+## already released the button. Hand off the loop, never repeat the attack.
+func attach_beam(spec: SpellSpec, beam: BeamFx, who: String) -> void:
+	for ch in _streams:
+		if ch.who != who or not is_same(_info.get(ch.player), ch.info) or not busy(ch.player):
+			continue
+		if is_instance_valid(ch.source) and ch.source == beam:
+			return
+		if ch.ev != null and ch.ev.spec == spec:
+			ch.source = beam
+			ch.info.follow = _beam_tip.bind(beam)
+			return
+	_start_ray(spec.subject, who, beam, null, beam.tip())
+
+
+func _beam_tip(beam: BeamFx) -> Variant:
+	return beam.tip() if is_instance_valid(beam) and not beam.is_queued_for_deletion() else null
+
+
+func _start_ray(subject: String, who: String, source: Node, ev: CastEvent, at: Vector3) -> void:
+	var channel := {"source": source, "ev": ev, "who": who}
+	if not _stream_live(channel):
+		return
+	var anchor: Variant = at
+	if source is Caster and is_instance_valid(source.wizard):
+		anchor = _tip.bind(source.wizard)
+	elif source is BeamFx:
+		anchor = _beam_tip.bind(source)
+	var loop := play("spell.%s.ray" % subject, anchor, who)
+	if loop != null:
+		channel.player = loop
+		channel.info = _info[loop]
+		_info[loop].env = 0.001
+		_info[loop].rate = 1.0 / 0.065
+		_apply(loop)
+		_streams.append(channel)
+
+
+func _stream_live(channel: Dictionary) -> bool:
+	if not is_instance_valid(channel.source):
+		return false
+	var source: Node = channel.source
+	if not source.is_inside_tree() or source.is_queued_for_deletion():
+		return false
+	if source is Caster:
+		var caster := source as Caster
+		var w := caster.wizard
+		return is_instance_valid(w) and is_instance_valid(w.f) and w.f.alive and caster.beam_held() \
+			and caster.beam_state().get("ev") == channel.ev
+	if source is BeamFx:
+		var beam := source as BeamFx
+		return beam.stop_f < 0 or beam.f < beam.stop_f
+	return false
+
+
+func _spell_frame() -> void:
+	for i in range(_answers.size() - 1, -1, -1):
+		var a := _answers[i]
+		if clock >= float(a.due):
+			_answers.remove_at(i)
+			if clock - float(a.due) < 0.15:
+				play(a.ev, a.at, a.who, a.db)
+	for i in range(_streams.size() - 1, -1, -1):
+		var ch := _streams[i]
+		var p: Node = ch.player
+		if not busy(p) or not is_same(_info.get(p), ch.info):
+			_streams.remove_at(i)
+		elif not _stream_live(ch):
+			fade_out(p, 0.085)
+			_streams.remove_at(i)
+
+
+## The hit queue also reports deflections and rejected blows. They keep
+## their own Ward or armour responses. A throw that misses has no body cue.
+func _spell_hit(h: HitEvent, f: Fighter, part: VoxelPart, res: Dictionary, _trial := 0) -> void:
+	if res.is_empty() or not is_instance_valid(f) or not is_instance_valid(part):
+		return
+	for flag in ["blocked", "deflected", "cocoon", "stone", "clot"]:
+		if res.get(flag, false):
+			return
+	var id := String(h.get_meta(&"pair", ""))
+	var school := id.get_slice("+", 1) if id.contains("+") else h.school
+	_contact(school, f, part.global_position, h.caster_id)
+
+
+## Some pairs affect movement or equipment without doing damage. Their
+## actual body response and the corresponding blow share one cooldown.
+func pair_contact(f: Fighter, school: String, caster_id: int) -> void:
+	if is_instance_valid(f) and is_instance_valid(f.torso):
+		_contact(school, f, f.torso.global_position, caster_id)
+
+
+func _contact(school: String, f: Fighter, at: Vector3, caster_id: int) -> void:
+	var key := "spell.%s.impact" % school
+	if SoundBank.resolve(key) != "":
+		# Spawned creatures share a fighter slot. Retire their short cooldowns
+		# in batches, so a long survival match cannot grow the table forever.
+		if _last.size() >= 256:
+			for k: String in _last.keys():
+				if k.contains("|impact:") and clock - float(_last[k]) > 1.0:
+					_last.erase(k)
+		var target := f.get_instance_id() if f is Creature else f.slot
+		play(key, at, "impact:%d:%d" % [caster_id, target])
 
 
 ## A voice sound from his one mouth: what it was saying fades out fast (sound.voice_swap_fade_s), the new one plays on the

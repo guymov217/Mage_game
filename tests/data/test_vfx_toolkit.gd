@@ -710,7 +710,44 @@ func test_release_sound_lands_on_its_frame() -> void:
 		check(cues.has("release_" + sc), "%s has its own release" % sc)
 	var gaps := str(VfxData.arr("vfx.sound.gaps"))
 	for sc: String in ["fire", "water", "air", "telekinesis"]:
-		check(gaps.contains(sc), "%s's release is listed as a gap for the sound work" % sc)
+		eq(SoundBank.resolve("spell.%s.cast" % sc), "spell.%s.cast" % sc, sc + " has a real release")
+		check(not gaps.contains("per-school release"), "no unresolved school release")
+
+
+## Unknown names still get a fired record with an empty file. Check the actual
+## resolver, including literal calls that never made it into the cue table.
+func test_spell_cue_calls_have_bundled_sounds() -> void:
+	var sound := SoundCues.new()
+	sound.extra_dir = ""
+	sound.muted = true
+	var direct := RegEx.new()
+	eq(direct.compile('(?<![a-zA-Z_])(?:_?cue|[a-zA-Z_]*cues[.]schedule)[(]"([a-z_0-9]+)"(?:,| if )'), OK, "literal cue matcher compiles")
+	var seen := {}
+	for folder: String in ["res://scripts/duel", "res://scripts/duel/pairs", "res://scripts/ordan/vfx"]:
+		for file: String in DirAccess.get_files_at(folder):
+			if not file.ends_with(".gd"):
+				continue
+			var path := folder.path_join(file)
+			for hit: RegExMatch in direct.search_all(FileAccess.get_file_as_string(path)):
+				seen[hit.get_string(1)] = path
+	for cue: String in seen:
+		check(sound.cues.has(cue), "%s calls unregistered cue %s" % [seen[cue], cue])
+	for cue: String in ["blade_air", "rune_trigger", "mark_stamp", "mark_detonate", "mark_clear", "tether_strain", "tether_snap"]:
+		check(seen.has(cue), "source scan covers %s" % cue)
+		for take in maxi(sound.takes, 1):
+			sound.schedule(cue, 0, Vector3.ZERO, take)
+			sound.tick(0)
+			var path := String(sound.fired.back().file)
+			check(not path.is_empty(), "%s take %d must resolve" % [cue, take + 1])
+			if path.is_empty():
+				continue
+			var clip := sound._one_shot(path)
+			check(clip != null and clip.get_length() > 0.0, "%s loads a non-empty clip" % path)
+			if clip is AudioStreamWAV:
+				eq(clip.loop_mode, AudioStreamWAV.LOOP_DISABLED, "%s must be a one-shot" % path)
+			elif clip is AudioStreamOggVorbis:
+				check(not clip.loop, "%s must be a one-shot" % path)
+	sound.free()
 
 
 ## A cue shares its playback offset across all takes, including alternate files and the take 1 fallback.

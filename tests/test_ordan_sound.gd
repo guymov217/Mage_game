@@ -116,7 +116,10 @@ func test_a_cast_plays_lock_then_hum_and_murmur_then_the_release_breath() -> voi
 	var i_breath := _first(evs, "voice.breath_in")
 	var i_hum := _first(evs, "cast.draw.core")
 	var i_mum := _first(evs, "voice.mumble")
-	var i_rel := _first(evs, "cast.release")
+	var i_rel := _first(evs, "spell.fire.cast")
+	t.eq(_count(evs, "spell.fire.cast"), 1, "one school release for the actual drawing")
+	t.eq(_count(evs, "form.bolt"), 1, "the wand's movement follows the actual ending")
+	t.eq(_count(evs, "cast.release"), 0, "no neutral double")
 	var i_out := _first(evs, "voice.release_breath")
 	t.check(i_lock == 0, "the lock is first (%s)" % [evs])
 	t.check(i_breath > i_lock and i_hum > i_lock, "then a breath in and the hum")
@@ -154,7 +157,8 @@ func test_a_cancel_cuts_the_murmur_and_fizzles_without_a_breath() -> void:
 			evs.append(String(e.ev))
 	var i_can := _first(evs, "cast.cancel")
 	t.check(i_can > _first(evs, "voice.mumble") and _first(evs, "voice.mumble") > 0, "the fizzle after the murmur (%s)" % [evs])
-	t.check(_first(evs, "voice.release_breath") < 0 and _first(evs, "cast.release") < 0, "no cast and no breath out")
+	t.check(_first(evs, "voice.release_breath") < 0 and _first(evs, "cast.release") < 0
+		and _first(evs, "spell.") < 0 and _first(evs, "form.") < 0, "no cast and no breath out")
 	t.check(not sd.busy((sd._wiz[a].hum as Array)[0]), "the hum is cut")
 	_done(c)
 
@@ -335,3 +339,135 @@ func test_practice_warmup_is_silent_and_reuses_one_shots() -> void:
 	t.check(cues._streams.size() == prepared and rise == cues._one_shot(loop_path), "no second load or loop copy")
 	t.check(cues.fired.size() == 5 * cues.takes and cues.gaps.is_empty(), "every tested beat fired")
 	cues.queue_free()
+
+
+# Pure routing matrix, separated from the real players and the live input
+# tests. Exercise the whole book even when only part is in a duel's roster.
+class RoutingEar extends SoundDirector:
+	var calls := []
+
+	func play(ev: String, _at: Variant = null, _who := "", _db := 0.0, _identity := "", _on: Node = null) -> Node:
+		calls.append(ev)
+		return self
+
+
+func test_both_school_orders_and_forms_have_audible_routes() -> void:
+	var holder := Node3D.new()
+	var ear := RoutingEar.new()
+	ear.court = holder
+	var book: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/schools.json")).schools
+	var routes := {}
+	var correct := true
+	for entry: Dictionary in book:
+		var first := String(entry.id)
+		var next := [""]
+		for other: Dictionary in book:
+			next.append(other.id)
+		for second: String in next:
+			for form in ["bolt", "beam", "burst", "nova", "wall", "raise", "rune", "imbue"]:
+				ear.calls.clear()
+				ear.spell_release(first, second, form, Vector3.ZERO, "w")
+				var start := ["spell.%s.cast" % first, "form." + form]
+				correct = correct and ear.calls == start
+				ear.clock += 0.09
+				ear._spell_frame()
+				if second != "":
+					start.append("spell.%s.cast" % second)
+				correct = correct and ear.calls == start and ear._answers.is_empty()
+				routes["/".join(ear.calls)] = true
+	t.check(correct, "subject at release then the actual payload, once")
+	t.eq(routes.size(), 28 * 29 * 8, "distinct cue order per route, including doubles and singles")
+	ear.free()
+	holder.free()
+
+
+func test_school_layers_share_one_body_beat_and_do_not_count_a_ward() -> void:
+	var c := _court()
+	await _steps(2)
+	var sd := c.sound
+	var f := (c.wizards[0] as Wizard).f
+	var hit := HitEvent.new()
+	hit.school = "fire"
+	hit.caster_id = 1
+	hit.set_meta(&"pair", "fire+size")
+	var count := sd.events_log.size()
+	for result in [{}, {"blocked":true}, {"cocoon":true}, {"deflected":true}, {"stone":true}]:
+		sd._spell_hit(hit, f, f.torso, result)
+	t.eq(sd.events_log.size(), count, "no body answer for a barrier, refusal or miss")
+	sd._spell_hit(hit, f, f.torso, {"dmg":1.0})
+	sd.pair_contact(f, "size", 1)
+	t.eq(_count(sd.played(), "spell.size.impact"), 1, "one payload answer across contact and movement")
+	t.eq(_count(sd.played(), "spell.fire.impact"), 0, "the lead is not the payload")
+	sd.spell_release("size", "fire", "bolt", f.torso.global_position, "test")
+	await _frames(14)
+	var heard := sd.played("test")
+	t.check(heard == PackedStringArray(["spell.size.cast","form.bolt","spell.fire.cast"]), "actual players keep the reverse order")
+	_done(c)
+
+
+func test_ray_loop_releases_when_the_owner_is_freed() -> void:
+	var c := _court()
+	await _steps(2)
+	var sd := c.sound
+	var beam := BeamFx.new()
+	add_child(beam)
+	beam.stop_f = 500
+	sd.spell_release("water", "", "beam", Vector3.ZERO, "remote", beam)
+	if t.check(sd._streams.size() == 1, "a live guest Ray owns a single bed"):
+		var p: AudioStreamPlayer3D = sd._streams[0].player
+		t.check(sd.busy(p) and (p.stream as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD, "the held stream loops")
+		beam.queue_free()
+		await _frames(36)
+		t.check(sd._streams.is_empty() and not sd.busy(p), "no hum after the replica disappears")
+	else:
+		beam.queue_free()
+	_done(c)
+
+
+func test_trial_ray_follows_the_field_after_the_pen_lets_go() -> void:
+	var c := _court()
+	await _steps(2)
+	var sd := c.sound
+	var d := SpellPresenter.director(c)
+	d.manual = true
+	var ev := CastEvent.new()
+	ev.caster = c.casting.wizard
+	ev.tip = ev.caster.tip()
+	ev.spec = SpellSpec.new()
+	ev.spec.subject = "water"
+	ev.spec.form = "beam"
+	ev.spec.duration_s = 1.5
+	var who := String(ev.caster.name)
+	t.check(not c.casting.beam_held(), "the trial field has no held pen")
+	sd.spell_release("water", "", "beam", ev.tip, who, c.casting, ev)
+	var beam := SpellPresenter.play(d, "beam", {"school":"water", "from":ev.tip,
+		"to":ev.tip + Vector3.FORWARD * 8.0, "draw_only":true, "hold_s":1.5}) as BeamFx
+	sd.attach_beam(ev.spec, beam, who)
+	await _frames(8)
+	t.eq(_count(sd.played(who), "spell.water.cast"), 1, "attaching a field never repeats the release")
+	t.eq(_count(sd.played(who), "spell.water.ray"), 1, "one held field despite the idle pen")
+	if t.check(sd._streams.size() == 1, "the field stays audible"):
+		var p: AudioStreamPlayer3D = sd._streams[0].player
+		t.check(sd.busy(p) and sd._streams[0].source == beam, "the live field owns the loop")
+		beam.f = beam.stop_f
+		await _frames(36)
+		t.check(sd._streams.is_empty() and not sd.busy(p), "a stopped field releases its voice")
+	_done(c)
+
+
+func test_six_held_rays_survive_the_five_attack_voice_limit() -> void:
+	var c := _court()
+	await _steps(2)
+	var sd := c.sound
+	var d := SpellPresenter.director(c)
+	d.manual = true
+	for i in 6:
+		var tip := Vector3(i * 2.0, 1.0, 0.0)
+		var beam := SpellPresenter.play(d, "beam", {"school":"fire", "from":tip,
+			"to":tip + Vector3.FORWARD * 8.0, "draw_only":true, "hold_s":1.5}) as BeamFx
+		sd.spell_release("fire", "", "beam", tip, "seat%d" % i, beam)
+	t.eq(_count(sd.played(), "spell.fire.cast"), 5, "simultaneous attacks still respect the cap")
+	t.eq(_count(sd.played("seat5"), "spell.fire.ray"), 1, "the sixth held Ray still starts")
+	await _frames(4)
+	t.eq(sd._streams.size(), 6, "all six independent Ray sources stay alive")
+	_done(c)

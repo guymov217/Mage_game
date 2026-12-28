@@ -433,3 +433,9 @@ which bus, where). It adds no file of its own. Slots still empty (one cast and o
 are marked `pending` there with how they are to be made; whatever fills them is credited here first, ElevenLabs files
 with their prompt and date. The courtyard's stone (two early slaps and a short tail on the Voices and SFX buses) is
 Godot's own delay and reverb effects (`default_bus_layout.tres`), not a recording.
+
+## Spell palette
+
+`art/audio/spells/*.wav` was rendered by `tools/build_spell_sounds.py` from the Ordan recordings and original effect stems credited above. The `SOURCES` table records the path of every input. The `SCHOOL` and `FORM` tables give the source layers, timing, level and playback rate of each output. Fire uses the selected L1 campfire take from `art/audio/sfx_ladder`. Water uses the recorded fountain. Air, wood, stone, ice, cloth and bone reuse the corresponding Ordan material takes. Beasts uses the existing bear calls from `art/audio/voices`. The existing synthesized clash tails are magic accents over material hits.
+
+Processing includes resampling, short fades, low and high frequency cleanup, transient control, and equal-length overlaps for the sustained loops. No extra music or speech is used.

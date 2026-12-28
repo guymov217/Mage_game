@@ -25,6 +25,8 @@ var _slams: Array = []
 var _slam_due := false
 var _live := {}
 var _last_id := 0
+var _last_bolt := []
+var _fan_count := 0
 var _generation := 0
 var _lethal := {}
 var _mixes := {}
@@ -122,6 +124,8 @@ func bind(m: DuelMatch, is_host: bool) -> void:
 	_fuel.clear()
 	_surfaces = null
 	_last_id = 0
+	_last_bolt.clear()
+	_fan_count = 0
 	_lethal.clear()
 	_mixes.clear()
 	_fields.clear()
@@ -470,6 +474,38 @@ func _prop(a: Array) -> void:
 	b.hp = hp
 
 
+# One host drawing can fan out into adjacent Bolt events. Keep only the last
+# accepted Bolt across packet boundaries. The server can split a batch at 128.
+# Match its exact cast data and the angular step that DuelSpells uses for copies.
+func _fan_copy(a: Array) -> bool:
+	if _last_bolt.is_empty() or _fan_count >= Tuning.i("casting.max_copies"):
+		return false
+	var last_id: int = _last_bolt[1]
+	if a[1] != last_id + 1 or not _live.has(last_id):
+		return false
+	for index in [2, 4, 5, 6, 8, 9, 10, 11, 12]:
+		if a[index] != _last_bolt[index]:
+			return false
+	var old_ray: Vector3 = _last_bolt[7] - _last_bolt[6]
+	var new_ray: Vector3 = a[7] - a[6]
+	var expected := old_ray.rotated(Vector3.UP, deg_to_rad(Tuning.f("spell.copy_spread_deg")))
+	return old_ray.length_squared() > 0.99 and new_ray.distance_squared_to(expected) < 0.000001
+
+
+func _guest_release(a: Array, w: Wizard, fx: SpellFx) -> void:
+	if a[12] in ["backfire", "crumble"] or not is_instance_valid(_court.sound):
+		return
+	if a[3] == "bolt":
+		var copy := _fan_copy(a)
+		_last_bolt = a.duplicate()
+		_fan_count = _fan_count + 1 if copy else 1
+		if copy:
+			return
+	# Only the host knows the drawn spell. Preserve its transmitted pair order.
+	# A missing second school is never inferred from a pose or a colour.
+	_court.sound.spell_release(a[4], a[5], a[3], a[6], String(w.name), fx)
+
+
 func _play(a: Array) -> void:
 	var id: int = a[1]
 	if id <= _last_id or _live.size() >= MAX_FX:
@@ -505,6 +541,7 @@ func _play(a: Array) -> void:
 		beam.aim_fn = func(_time: float) -> Vector3: return target.point
 		beam.contact_fn = func(_from: Vector3, dir: Vector3, _range: float) -> Dictionary:
 			return {"point": target.point, "hit": true, "normal": -dir, "surface": "stone", "collider": null}
+	_guest_release(a, w, fx)
 
 
 func _update(a: Array) -> void:

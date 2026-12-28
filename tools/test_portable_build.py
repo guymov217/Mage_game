@@ -40,7 +40,15 @@ class PortableTests(unittest.TestCase):
                               "art/old/.gdignore", "art/old/test.json", "tools/check.gd", "tests/probe.gd",
                               ".godot/editor/path.cfg", "native/bin/~held.dll", "data/.scratch.json"]:
             self.file(rel)
-        self.assertEqual(cli.sources(self.root), set(allowed))
+        clip = "spells/fire_cast_1.wav"
+        cli.write_json(self.root / "data/sounds.json", {"events": {"spell.fire.cast": {"files": [clip]}}})
+        with self.assertRaisesRegex(ValueError, "Missing or unlisted spell"):
+            cli.sources(self.root)
+        self.file("art/audio/" + clip)
+        self.assertEqual(cli.sources(self.root), set(allowed) | {"data/sounds.json", "art/audio/" + clip})
+        self.file("art/audio/spells/unlisted.wav")
+        with self.assertRaisesRegex(ValueError, "Missing or unlisted spell"):
+            cli.sources(self.root)
         self.file("art/model.glb.import")
         with self.assertRaisesRegex(ValueError, "orphaned"):
             cli.sources(self.root)

@@ -173,7 +173,7 @@ func step(dt: float) -> void:
 		di += 1
 	lights.tick(dt, hold)
 	decals.tick(dt)
-	cues.tick(frame)
+	cues.tick(frame, 0.0 if hold else dt)
 	if frame % 6 == 0:
 		var dims := governor.dims(frame)
 		for fx: SpellFx in effects:

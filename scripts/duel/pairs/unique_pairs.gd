@@ -171,6 +171,8 @@ func launch(ev: CastEvent) -> bool:
 	last = c
 	Release.spawn(self, ev.tip, ev.aim_dir, s.size_class, c.release_look(), serial)
 	FieldNotes.watch(c)
+	if is_instance_valid(court.sound):
+		c.body_affected.connect(court.sound.pair_contact.bind(s.payload, ev.slot))
 	c.start()
 	if c.lasting:
 		var mine := casts.filter(func(x): return x.lasting and not x.retired and x.source == c.source)

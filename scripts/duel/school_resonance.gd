@@ -144,7 +144,7 @@ func _impact(p: SolidPieces.Piece, hit: Dictionary) -> void:
 		fast = false
 		touched = hit.body
 		_scan()
-		_cue("cast.release", origin, 0.61)
+		_cue("spell.time.cast", origin, 0.73)
 	elif hit.body and not axis.is_zero_approx():
 		origin = foe.torso.global_position
 		wall = _reflector()
@@ -189,7 +189,7 @@ func _return() -> void:
 	reach = start.distance_to(finish)
 	stage = "back"
 	last.reply = reserve
-	_cue("spell.placeholder.impact", start, 1.33)
+	_cue("spell.time.cast", start, 1.12)
 	_launch(start, -axis, float(cfg.back_mps), reserve)
 	reserve = 0.0
 
@@ -239,7 +239,7 @@ func _wave(dt: float) -> void:
 		fast = true
 		last.fast = true
 		_restore()
-		_cue("spell.placeholder.impact", origin, 1.20)
+		_cue("spell.sound.cast", origin, 1.08)
 	if fast:
 		radius = minf(float(cfg.outer_m), radius + float(cfg.fast_mps) * dt)
 	else:

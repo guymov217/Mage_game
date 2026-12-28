@@ -109,7 +109,7 @@ def asset_allowed(rel):
     if rel.startswith("art/music/"):
         return rel in TRACKS.values()
     if rel.startswith("art/audio/"):
-        return rel.split("/")[2] in {"clash", "pots", "sfx", "voices", "wizard_voices"}
+        return rel.split("/")[2] in {"clash", "pots", "sfx", "spells", "voices", "wizard_voices"}
     return Path(rel).suffix.lower() not in {".wav", ".ogg", ".mp3"}
 
 
@@ -137,6 +137,10 @@ def sources(root):
                     result.add(rel)
                     if (root / (rel + ".uid")).is_file():
                         result.add(rel + ".uid")
+    spells = {"art/audio/" + file for event in read_json(root / "data/sounds.json")["events"].values()
+              for file in event.get("files", []) if file.startswith("spells/")}
+    require(spells and spells == {p for p in result if p.startswith("art/audio/spells/")},
+            "Missing or unlisted spell sound in portable files")
     require(len(result) == len({p.casefold() for p in result}), "Case collision in portable files")
     for rel in result:
         file = regular(root / rel)

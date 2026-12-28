@@ -160,7 +160,7 @@ func _physics_process(dt: float) -> void:
 
 func _collapse() -> void:
 	stage = "pull"
-	_sound("spell.placeholder.impact",0.63)
+	_sound("spell.space.cast", 0.72)
 	var doors: Node = lab.portals
 	if is_instance_valid(doors):
 		for gate: Dictionary in doors.gates:
@@ -209,7 +209,7 @@ func _fire(direction: Vector3) -> void:
 	shot.charge = 0.0
 	duel.court.solid.set_cast_cap(fired.cast,fired.J)
 	lab.last_body = shot
-	_sound("spell.placeholder.impact",1.18 if not down else 0.77)
+	_sound("spell.space.cast" if down else "spell.arcane.cast", 0.96 if down else 1.09)
 
 
 func _impact(p: SolidPieces.Piece, hit: Dictionary) -> void:

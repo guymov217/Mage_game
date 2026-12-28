@@ -69,6 +69,20 @@ static func stream(path: String) -> AudioStream:
 	return _streams[path]
 
 
+## Load once at court entry rather than at the first contact in a fight.
+static var _palette_ready := false
+
+
+static func warm_spells() -> void:
+	if _palette_ready:
+		return
+	for key: String in config().events:
+		if key.begins_with("spell.") or key.begins_with("form."):
+			for path in files_of(key):
+				stream(path)
+	_palette_ready = true
+
+
 ## With inverse-distance attenuation a close listener can otherwise undo
 ## a quiet source trim, including the last part of a fade. Refresh the
 ## ceiling on every level change and every reuse of a pooled player.

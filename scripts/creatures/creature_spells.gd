@@ -803,6 +803,9 @@ func _field(spec: SpellSpec, at: Vector3, axis: Vector3, source: Creature = null
 			if director.mystery:
 				director.mystery.wall(field)
 	field["fx"] = _field_look(field, at, axis, source)
+	if kind == "beam" and field.fx is BeamFx and is_instance_valid(director.yard.sound):
+		var owner_name := String(source.name) if source != null else String(director.wizard.name)
+		director.yard.sound.attach_beam(spec, field.fx, owner_name)
 	if kind == "raise" and source == null:
 		if not is_instance_valid(field.fx):
 			_dispose(root)

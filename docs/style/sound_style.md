@@ -794,3 +794,19 @@ docs at `tools/sfx_grounded.py --chunks`, or a regenerate brings the forbidden s
 still plays the grain bank's `chunk_<mat>_<s|m|l>_<n>` settle knocks and `chunk_groan_*` (sound_chunks.json: root D,
 a pentatonic scale, "tuned chunk clicks"): tuned resonator grains, forbidden by section 0. They are the next L1 task
 (70 files, same names and take counts) before destruction ships with sound.
+
+## Listening for a spell
+
+The school at the start of the drawing tells the listener which spell is on its way. The second school answers just afterwards. Swapping the order changes both the opening and the contact. For example, Fire followed by Size starts with flame and ends on a weighted impact. Size followed by Fire starts with a growing low sound and ends in a flare.
+
+A separate wand movement says how the spell was cast. Bolt is a single whip. Burst fans out. Nova opens from a low surge. Wall sets down in two steps. Raise rises through stone. Rune presses a small stamp into the surface. Imbue folds around its wearer. Ray opens a channel and sustains the leading school's sound while the beam is live. An extra projectile in a fan does not start another casting gesture. Releasing a charged spell, rejecting a cast, cancelling a stroke and losing a hand have different timing.
+
+The body layer listens for an accepted hit or a pair's actual change to a body. Ward, shells, props, weapons and the floor retain their own responses. A miss does not imply an enemy hit. Overlapping messages for the same caster, target and school share a short cooldown. This limits clutter in close combat. A support spell without an enemy still has its own release.
+
+### Maintaining the palette
+
+The recipe for each school and form lives in `tools/build_spell_sounds.py`. It reads the project's recorded sources and magic accents, using NumPy and local FFmpeg. Run it from the project root with `python tools/build_spell_sounds.py --ffmpeg PATH`. Keep the checked-in WAV import sidecars, which identify the loop boundaries. Import in Godot before testing. The bank is loaded once on room entry. The effects slider, SFX bus and spatial attenuation apply to these sounds.
+
+Each school supplies three attacks, three body responses and a seamless sustained texture. Each of the eight forms supplies three movements. The 220 sources are combined at playback. A new order that uses existing schools inherits this palette automatically. Distinct route keys do not prove that people can identify all orders by ear, especially during a busy fight.
+
+Run the sound data and VFX toolkit tests plus `test_ordan_sound`, `test_sound_mix`, `test_mirror_sound`, `test_duel_world`, `test_trial_audio` and `test_verify_sound`. The route matrix exercises all 28 × 29 × 8 possible sound sequences, including singles and doubles. It does not unlock permutations the game forbids. Listen to real releases and impacts on both sides of a duel, including misses, a busy arena and an interrupted Ray.

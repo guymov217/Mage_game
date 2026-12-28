@@ -572,6 +572,11 @@ func impact(a: Creature, school: String, form: String, power: float, at: Vector3
 	if not a.alive:
 		return
 	if not result.is_empty() and not a.untouchable and is_instance_valid(body):
+		# PairCast may already have sounded this target. Use its original
+		# caster and payload for audio only. AI needs the rebuilt impact.
+		if is_instance_valid(yard) and is_instance_valid(yard.sound):
+			var contact: HitEvent = spell.get_meta(&"pair_contact", ev) if spell != null else ev
+			yard.sound._spell_hit(contact, a, body, result)
 		impact_landed.emit(ev, a, body, result, spell_id)
 	_ai(a).hit(a, school, form, power, at, direction, payload)
 	if a.alive and a.cid not in ["ink_drops","foldling_crane"] and a.boss and previous != int(a.memory.get("stage", 0)):
