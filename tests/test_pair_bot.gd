@@ -1608,6 +1608,65 @@ func test_barbs_and_size_at_a_rush_a_wall_and_a_clear_lane() -> void:
 	m.casters[1].forms_allowed = []
 	await Kit.close(self, m)
 
+func test_size_in_the_wind_the_ice_the_grip_and_the_edge() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "runner observed by the bot"):
+		await Kit.close(self, m)
+		return
+	m.bot._seen["incoming"] = []
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).slide(UP).normalized()
+	var rush := runner.merged({"pos": me.pos + axis * 2.7}, true)
+	var quiet := runner.merged({"vel": Vector3.ZERO}, true)
+	var idle := quiet.merged({"pos": me.pos + axis * 8.4}, true)
+	var escape := runner.merged({"pos": me.pos + axis * 8.4}, true)
+	var shield := idle.merged({"ward": true}, true)
+	var none := {"air+size": "", "size+air": "", "ice+size": "",
+		"telekinesis+size": "", "size+telekinesis": "", "blades+size": ""}
+	_shadow_plays(sense, me, rush, "change a short fan or the pressure at its centre", {
+		"air+size": "burst", "size+air": "bolt", "ice+size": "burst",
+		"telekinesis+size": "burst", "size+telekinesis": "bolt", "blades+size": "nova"})
+	_shadow_plays(sense, me, runner, "a planted foot can meet a wall or spring a trap", {
+		"air+size": "wall", "size+air": "wall", "ice+size": "rune",
+		"telekinesis+size": "wall", "size+telekinesis": "wall", "blades+size": "rune"})
+	_shadow_plays(sense, me, quiet, "the moving seam can hold a stationary target", {
+		"air+size": "bolt", "size+air": "beam", "ice+size": "beam",
+		"telekinesis+size": "beam", "size+telekinesis": "beam", "blades+size": "beam"})
+	for long_lane: Dictionary in [idle, escape]:
+		_shadow_plays(sense, me, long_lane, "enough space for the larger front to grow", {
+			"air+size": "beam", "size+air": "bolt", "ice+size": "bolt",
+			"telekinesis+size": "bolt", "size+telekinesis": "bolt", "blades+size": "bolt"})
+	var jumper := runner.merged({"airborne": true}, true)
+	_shadow_plays(sense, me, jumper, "nothing to plant at a runner in flight", none)
+	for scene: Dictionary in [rush, runner, quiet, idle, escape, jumper]:
+		_shadow_plays(sense, me, scene.merged({"ward": true}, true), "respect the fresh Ward", none)
+		_shadow_plays(sense, me, scene, "save the coat for a defensive choice", none, ["imbue"])
+	var plain := {"symbols": ["square"], "ending": "rune"}
+	var decide := func(hand: Array, foe: Dictionary, ending: String) -> Dictionary:
+		m.casters[1].forms_allowed = [ending]
+		for _attempt in 48:
+			var plan := sense.attack(me, foe, hand, plain)
+			if plan != plain:
+				t.eq(plan.ending, ending, "commit to a permitted ending")
+				return plan
+		return plain
+	t.eq(decide.call(BOOK.broad_front, rush, "burst").symbols, BOOK.crate_wake, "catch the close approach")
+	t.eq(decide.call(BOOK.crate_wake, escape, "bolt").symbols, BOOK.broad_front, "send the growing gust")
+	t.eq(decide.call(BOOK.icicle, quiet, "beam").symbols, BOOK.rime_puck, "ice before size makes the shell")
+	# Both orders offer a trap. The fresh choice should be the older growing icicle.
+	t.eq(decide.call(BOOK.rime_puck, runner, "rune").symbols, BOOK.icicle, "keep the older reverse available")
+	t.eq(decide.call(BOOK.giant_palm, rush, "burst").symbols, BOOK.palm_press, "shrink first on contact")
+	t.eq(decide.call(BOOK.palm_press, runner, "wall").symbols, BOOK.giant_palm, "the reverse can take the next wall")
+	t.eq(decide.call(BOOK.tailoring, rush, "nova").symbols, BOOK.tailoring, "cut the close circle")
+	t.eq(decide.call(BOOK.palm_press, shield, "bolt"), plain, "no opening at range")
+	t.eq(decide.call(BOOK.tailoring, jumper, "rune"), plain, "no trap without a planted foot")
+	t.eq(decide.call(BOOK.crate_wake, idle, "burst"), plain, "the short fan does not reach")
+	t.eq(decide.call(["less_than"], runner, "wall"), plain, "one mark cannot complete a pair")
+	m.casters[1].forms_allowed = []
+	await Kit.close(self, m)
+
 func _gem_at(c: Node) -> Vector3:
 	for g: Dictionary in c.gems:
 		return (g.at as Vector3) + UP * 0.8

@@ -998,6 +998,8 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			"dir": cl.get("dir", Vector2.ZERO), "gpts": gpts, "closes": c["kind"] != "nova" and cl["ending"] != "orbit" and _tail_closes(tpts, gpts, gbox, cl["ending"] != "wall"),
 			"xloops": int(cl.get("loops", 0)), "apex": ci3 + int(cl.get("apex", 0)), "stop_cue": stop_cue,
 			"tail_need": _flick_need(cl["ending"], tpts, gbox, speed_cue)})
+		if c.kind == "nova" and inner_stops.is_empty():
+			group[-1]["speed_cut"] = sj
 	_ring_pass(hyps, pts, cum, total, syms, opts, strict, corners)
 	_tick_pass(hyps, pts, cum, total, syms, opts, strict)
 	# Preserve the original cut whenever a clean hook already fits.
@@ -1328,7 +1330,8 @@ func _ring_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, t
 			open_cut = -1
 	if best.is_empty() or top < _nova_deep_floor:
 		return
-	if int(best["cut"]) != open_cut and best["ending"] != "orbit" and _curls_on(pts, int(best["cut"])):
+	if int(best["cut"]) != open_cut and best["ending"] != "orbit" and _curls_on(pts, int(best["cut"])) \
+			and not (best.ending == "nova" and top >= 0.88 and not GlyphBank.is_closed(read) and _fast_arch_exit(hyps, pts, cum, total, int(best.cut))):
 		# A second estimate of the same ring is no competing ending.
 		# Keep the veto for any other tail or a continuing spiral.
 		if best["ending"] != "nova" or hyps.any(func(h: Dictionary) -> bool: return h.kind != "nova"):
@@ -1394,10 +1397,34 @@ func _ring_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, t
 	hyps.append(best)
 
 
+## A short section at the rim can resemble a final flick. Only look
+## beyond it when the speed jump leads into a ring at the open arch,
+## and the independent outer loop starts at most two grid steps later.
+func _fast_arch_exit(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, total: float, k: int) -> bool:
+	var span := total * float(_nova_deep[2])
+	var rise := -1
+	for h: Dictionary in hyps:
+		var cut := int(h.cut)
+		if h.kind == "nova" and cut >= k and cum[cut] - cum[k] <= 2.0 * span:
+			rise = int(h.get("speed_cut", -1))
+		elif h.kind != "straight" or total - cum[cut] > 2.0 * span:
+			return false
+	return rise >= 6 and rise <= k and cum[k] - cum[rise] <= span and _rings(pts, rise) and _hollow_arch(pts, k)
+
+
 ## A broad arc can flow straight into an enclosing circle. Require
 ## an independent ring estimate near the join, with both ends far from
 ## the centre, a hollow interior and less than one turn in the sign.
 func _arch_in_ring(pts: PackedVector2Array, cum: PackedFloat32Array, total: float, k: int) -> bool:
+	if not _hollow_arch(pts, k):
+		return false
+	for join: int in _nova_cut(pts, cum, total):
+		if absf(cum[join] - cum[k]) <= total * float(_nova_deep[2]):
+			return true
+	return false
+
+
+func _hollow_arch(pts: PackedVector2Array, k: int) -> bool:
 	var box := _bbox(pts.slice(0, k + 1))
 	var c := box.get_center()
 	var half := box.size.length() * 0.5
@@ -1408,12 +1435,7 @@ func _arch_in_ring(pts: PackedVector2Array, cum: PackedFloat32Array, total: floa
 		if pts[i].distance_to(c) < 0.5 * half:
 			return false
 		turn += (pts[i - 1] - c).angle_to(pts[i] - c)
-	if absf(turn) < PI or absf(turn) >= TAU or not _clears(pts.slice(k), box):
-		return false
-	for join: int in _nova_cut(pts, cum, total):
-		if absf(cum[join] - cum[k]) <= total * float(_nova_deep[2]):
-			return true
-	return false
+	return absf(turn) >= PI and absf(turn) < TAU and _clears(pts.slice(k), box)
 
 
 ## An open arch can meet its surrounding ring while turning the same

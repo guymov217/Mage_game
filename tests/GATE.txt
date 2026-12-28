@@ -786,3 +786,12 @@ test_pairs_engulf
 test_pairs_wave3an
 test_pairs_an_provenance
 test_pairs_an_wizard_coat
+test_pairs_crate_wake
+test_pairs_broad_front
+test_pairs_rime_puck
+test_pairs_palm_press
+test_pairs_giant_palm
+test_pairs_tailoring
+test_pairs_wave3ao
+test_pairs_ao_provenance
+test_pairs_ao_wizard_coat

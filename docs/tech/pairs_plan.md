@@ -70,6 +70,7 @@ Counted from the data on 25 December. The older 24 also need their other forms: 
 | AL | 6 | 144 first releases across eight forms. 149 distinct combat and related checks, 522 logic checks, 36 seeded duels and 18 filmed takes. |
 | AM | 6 | 144 paid first drawings across eight forms, 166 focused and related checks, 522 logic checks and 36 seeded duels in 22 min 4 s of queued work. Six orders averaged 3 min 41 s each in that queue. Import, compilation and filming were separate. |
 | AN | 6 | 144 paid first drawings across eight forms, 211 focused and related checks, 525 logic checks and 36 seeded duels in 13 min 16 s of queued work, averaging 2 min 13 s per order. This excludes the first failed pass, fixes, import, sustained Ray probes and filming. |
+| AO | 6 | 144 paid first attempts, 214 focused and related checks, 528 logic checks and 36 seeded duels in 24 min 51 s of queued work. This averages 4 min 9 s per order. It excludes earlier failing runs, fixes, import, the extra bot replay, sound and sustained Ray checks, and recording. |
 
 ### What to check in every batch (each of these was found late once)
 
@@ -873,6 +874,29 @@ Each group of twelve bot fights used the same seeds. All 36 ended. With the new 
 An independent reviewer saw shuffled, unlabelled frame sequences from the wide, close and Wall takes, with the six possible names and effects. All six identifications matched the hidden key. The two metal effects were the closest. One leaves a strip on a cut, the other puts raised teeth on existing equipment. The water enclosure can read as hoops in a still. A near wall partially obscures the timber in one view. The fifteen uncoloured wall comparisons at twelve metres had a maximum overlap of 0.575. This review covers this group. The historical cross-group blind review and human feedback are separate.
 
 The separate Ray capture tracks the projected segment on every frame. In the first take the fire and water beams filled part of the control strips. A higher camera made that problem worse. For the two near shots a lower and wider view separated them from the controls. The long shots still needed their original angle. The game, input samples and detector stayed fixed. The gameplay tests, camera checks and release edit use separate measurements.
+
+### AO. Move the load, widen a gust or change the next cut (`game/pairs-wave3ao-2026-12-28`)
+
+| First, then second | When to choose it | Escape or limit |
+| --- | --- | --- |
+| Air + Size | Send a gust through loose cover. Flying pieces and the struck wizard grow heavier, obstructing the lane. | Find solid cover, face the gust with a Ward or cancel the change with Size. |
+| Size + Air | Knock one attacker back up close or catch a group at range. A wider front divides the same push. | Get behind cover or another body. The gust has no lasting effect on weight. |
+| Ice + Size | Catch a runner mid-turn. Heavy ice slows their turn. Reversed ice or a triggered Rune sends them skating. | Fire breaks the ice. A solid obstacle ends the slide. |
+| Telekinesis + Size | Put a concentrated hit through a thin board. Reversing Size spreads the same force over a flatter wound. | A second board or a deep beam stops the shot. The victim stays the same size. |
+| Size + Telekinesis | Up close, pluck a fastening or disturb a bare hand mid-stroke. At range, drop a loose prop over a fixed point. | Step out of the marker, clear the loose objects or break the grip with Arcane. A future stroke is safe. |
+| Blades + Size | Prepare a thinner limb for the next blade. Reversing Size makes the limb thicker and more resistant to an edge. | Size undoes the fit. Earth can intercept the edge. Existing armour and limb protection still apply. |
+
+The first release run misread an open Telekinesis arch and its larger ring as Air with Raise. Replaying the same 64 pen samples now preserves Size then Telekinesis Nova. The fix requires a hollow arch, an independent outer ring and a nearby speed rise. It still has to beat the competing readings. Real spirals with both endings are regression cases.
+
+Palm Press used to continue the wand-to-board angle above a target in the crosshair. It now keeps the original sight through the same thin panel only on a straight, undeflected Bolt. A real contact behind one board receives 61% of the original force. Two panels, one deep beam and a sidestep all protected the other player. Turning after release did not steer the shot. Narrow and wide blows change the crater on a creature without adding a second charge. Giant Palm leaves the load falling vertically. Recoil follows the struck side of the landing, with the casting direction as the centre fallback.
+
+All 144 first drawings paid and launched in the right order and form with three imperfect inputs per form. All 15 wall pairs cleared the twelve-metre silhouette check. The largest overlap was 0.455. The six orders had 20 releases and seven registered hits in the restricted pair pool. The wide book saw two releases of these new orders. These small samples are useful for exercising the bots and do not establish competitive balance.
+
+For all six orders, a separate sound probe checked the two school cues in sequence, the delivery cue, the Ray loop and release, and the actual impact samples on a wizard, a trial toad and a raised Ward. The first fixture opened the raw creature room without the campaign's draw-then-aim option. Repeating with the same control setting as AcademyCourse passed 36 of 36. This checks routing and live voices. Listener preference still needs a player.
+
+The held Ray probe exercised all six orders with 36 checks across 39 duels, including a close-range comparison and blocked shots. Replaying all twelve restricted duels reproduced the original results. One Rime Puck missed a dodging wizard, another caught the fountain rim, a Ward stopped its Ray and an automatically released Bolt missed before it reached an urn. None of these attempts earned an extra hit.
+
+The first camera rehearsal put the victim outside the landing circle without proving movement. The close view now requires a paid dodge through the normal controller, displacement before impact and the end of dodge immunity. The standard rehearsal moved the victim sideways by 3.10 metres. An outer column hid the first Air then Size close shot despite a positive camera projection. The new views track inside the posts. Only the camera probe changed after the gameplay checks.
 
 ### Planned roster
 

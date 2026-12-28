@@ -12,6 +12,10 @@ var result: RecognitionResult      ## what the recognizer read from the stroke (
 var results: Array[RecognitionResult] = []
 var stroke: Stroke                 ## the stroke as drawn (the net form goes to the host)
 var lock_point := Vector3.ZERO     ## where the crosshair locked at the press (the spell's target point)
+# The reticle can meet cover at a different angle than the wand tip.
+# Keep the original line after release, including tremor, with no target reference.
+var sight_dir := Vector3.ZERO
+var sight_surface := 0
 var lock_normal := Vector3.UP      ## the surface's normal there (a Rune is carved on it, a Wall stands on the floor)
 var tip := Vector3.ZERO            ## the wand's tip at the release (where a Bolt leaves, a Burst opens, a backfire explodes)
 var aim_dir := Vector3.FORWARD     ## from the tip toward the lock point (unit)

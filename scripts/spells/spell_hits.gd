@@ -92,6 +92,16 @@ static func hit_dict(ev: HitEvent, part: VoxelPart, J := -1.0, face: Variant = n
 	h["chip"] = {"school": ev.school, "kind": ev.kind, "area": ev.radius_m > 0.0}   # (only Ordan's blows: HitChips)
 	if ev.has_meta("depth_k"):
 		h["chunk"] = float(ev.get_meta("depth_k"))   # (a surface blow: how deep it bites, x Fighter.apply_hit's own depth; ice's frost)
+		if ev.school == "telekinesis" and ev.kind == "blunt" and ev.get_meta(&"pair", "") == "telekinesis+size" and ev.has_meta(&"crush") and part != null and part.fighter is Creature:
+			var palm: Dictionary = Tuning.value("lab.palm_press")
+			# Reciprocal axial weights for the two real press depths.
+			h["palm_axis_k"] = float(palm.deep_k) * float(palm.shallow_k) / maxf(0.000001, float(h.chunk) * float(h.chunk))
+	# Read the old measure only when this edge actually lands. All ordinary
+	# flags stay intact, including protected skin, Runes and the sever ledger.
+	if ev.school == "blades" and ev.kind == "cut" and is_instance_valid(part) and part.has_meta(&"tailor_fit"):
+		var fit: Dictionary = part.get_meta(&"tailor_fit")
+		if fit.owner != ev.get_meta(&"tailor_owner", 0) or fit.saw:
+			h["tailor_depth"] = clampf(1.0 / float(fit.k), 0.5, 2.0)
 	if ev.has_meta("wsz"):
 		h["wsz"] = float(ev.get_meta("wsz"))   # (how wide its point is, Fighter.apply_hit's weapon size: frost chips, not a spike)
 	for k in ["heavy", "crush"]:
@@ -332,6 +342,12 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 		ev.set_meta(&"edge_delta", maxf(0.0, part.bleed - float(ev.get_meta(&"edge_before"))))
 	if not lining:
 		ClothLayer.after_chips(f, part, res)   # (and the cloth opens over what the chips took: never a chip under whole cloth)
+	# A wearable takes effect AFTER the paid cut. The story director
+	# rebuilds HitEvents, and does not emit the duel's landed signal.
+	if ev.has_meta(&"tailor_owner") and ev.kind == "cut" and ev.school == "blades" and float(h.impulse) > 0.0:
+		var tailor: Object = instance_from_id(int(ev.get_meta(&"tailor_owner")))
+		if is_instance_valid(tailor) and tailor.has_method(&"fit_landed") and (float(res.get("dmg", 0.0)) > 0.0 or not res.get("removed", []).is_empty()):
+			tailor.fit_landed(f, part, ev.get_meta(&"tailor_contact", ev))
 	return res
 
 

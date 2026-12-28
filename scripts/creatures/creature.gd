@@ -1243,7 +1243,32 @@ func _let_unheld(axis: Vector3, school: String) -> void:
 		_part_off(_cells_of(part), axis, school)
 
 
-func chip(at: Vector3, direction: Vector3, impulse: float, school: String, section := "", cut_normal := Vector3.ZERO, pointed := false, guarded := false, push := true) -> int:
+# Palm Press redistributes which cells break INSIDE the existing wear
+# sphere. Keep exactly the old number of fresh and already worn cells
+# in its core. Never enlarge the strike or strike the creature twice.
+static func _press_core(rows: Array, axis: Vector3, limit: float, heart: float, weight: float, worn: Dictionary) -> Dictionary:
+	var groups := [[], []]
+	var quota := [0, 0]
+	for row: Array in rows:
+		var offset: Vector3 = row[1]
+		var r2 := offset.length_squared()
+		if r2 > limit:
+			continue
+		var group := int(worn.has(row[0]))
+		if r2 <= limit * heart * heart:
+			quota[group] += 1
+		var depth := offset.dot(axis)
+		groups[group].append([r2 + (weight - 1.0) * depth * depth, row[0]])
+	var core := {}
+	for i in 2:
+		var cells: Array = groups[i]
+		cells.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] if a[0] != b[0] else a[1] < b[1])
+		for j in int(quota[i]):
+			core[cells[j][1]] = true
+	return core
+
+
+func chip(at: Vector3, direction: Vector3, impulse: float, school: String, section := "", cut_normal := Vector3.ZERO, pointed := false, guarded := false, push := true, palm_axis_k := 1.0) -> int:
 	_last_removed = []
 	last_cells = []
 	last_wear = 0.0
@@ -1305,7 +1330,11 @@ func chip(at: Vector3, direction: Vector3, impulse: float, school: String, secti
 			for name_: String in _stock:
 				spare[name_] = 0
 	var reach := radius * (2.0 if slice else 1.0) + (radius * 2.0 if pointed else 0.0)
-	for row: Array in _about(center, near, reach):
+	var rows := _about(center, near, reach)
+	var core := {}
+	if not is_equal_approx(palm_axis_k, 1.0) and not boss and not guarded and not slice and not pointed and share < 1.0:
+		core = _press_core(rows, axis, limit, heart, palm_axis_k, _tired)
+	for row: Array in rows:
 		var key: Vector3i = row[0]
 		var delta: Vector3 = row[1]
 		var in_heart := true
@@ -1320,7 +1349,7 @@ func chip(at: Vector3, direction: Vector3, impulse: float, school: String, secti
 			var far := delta.length_squared()
 			if far > limit or (slice and absf(plane.dot(delta)) > thickness):
 				continue
-			in_heart = far <= limit * heart * heart
+			in_heart = far <= limit * heart * heart if core.is_empty() else core.has(key)
 		var name_ := _section(key)
 		var tired := _tired.has(key)
 		if tired and not in_heart:
@@ -1365,6 +1394,19 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		hit = hit.duplicate()
 		hit.school = str((hit.chip as Dictionary).get("school", ""))
 		hit.kind = str((hit.chip as Dictionary).get("kind", ""))
+	# Creature has its own crater path. Spend the same shell as a wizard
+	# after pending_hit is consumed and before chip() can cut the skin.
+	if has_meta(&"ord_puck_skin"):
+		var shell: Variant = get_meta(&"ord_puck_skin")
+		if is_instance_valid(shell) and shell.stop_puck(self, part, str(hit.get("type", "blunt")), float(hit.get("impulse", 0.0))):
+			_last_removed = []
+			last_cells = []
+			last_wear = 0.0
+			_severed.clear()
+			result.blocked = true
+			result.armor = true
+			result.armor_mat = "ice"
+			return result
 	var velocity: Vector3 = hit.get("dir", Vector3.UP)
 	var plane := Vector3.ZERO
 	if hit.get("type") == "edge" or hit.get("kind") == "cut":
@@ -1372,9 +1414,14 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		plane = edge.cross(velocity)
 		if plane.is_zero_approx():
 			plane = Vector3.UP.cross(velocity)
+	# Change only the material crater. Preserve guard, force and
+	# the creature's original puzzle and sever checks.
+	var tissue := 1.0
+	if hit.has("tailor_depth") and not bool(hit.get("guarded", false)) and not boss:
+		tissue = sqrt(float(hit.tailor_depth))
 	result.dmg = float(chip(hit.get("point", part.global_position), velocity,
-		float(hit.get("impulse", 0.0)), str(hit.get("school", "")), str(hit.get("section", "")), plane, hit.get("type") == "point",
-		bool(hit.get("guarded", false)), not spell))
+		float(hit.get("impulse", 0.0)) * tissue, str(hit.get("school", "")), str(hit.get("section", "")), plane, hit.get("type") == "point",
+		bool(hit.get("guarded", false)), not spell, float(hit.get("palm_axis_k", 1.0))))
 	if spell:
 		var row := react_row()
 		var school := str(hit.get("school", ""))

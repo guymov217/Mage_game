@@ -16,9 +16,10 @@ var _check_scales := false
 
 
 func start() -> void:
-	_check_scales = (spec.subject + "+" + spec.payload) in ["size+fire", "fire+size", "size+water", "water+size"]
+	_check_scales = (spec.subject + "+" + spec.payload) in ["size+fire", "fire+size", "size+water", "water+size",
+		"air+size", "size+air", "ice+size", "telekinesis+size", "size+telekinesis"]
 	if _check_scales:
-		court.hits.landed.connect(_measure_hits.read)
+		court.hits.landed.connect(_measure_reply)
 	distance_body = spec.subject == "size"
 	var index := 0 if distance_body else 1
 	if ev.result != null and ev.result.glyphs.size() > index:
@@ -33,6 +34,15 @@ func release_look() -> Dictionary:
 
 func eligible(f: Fighter, single := 0) -> bool:
 	return super(f, single) and (not _check_scales or BodyStep.hostile(self, f))
+
+
+# A hovering creature has no player jump timer. Only a foot can
+# spend these runes. A wind front may still catch a flier after launch.
+func others() -> Array:
+	var bodies := super()
+	if not trap.is_empty() and (spec.subject + "+" + spec.payload) in ["air+size", "size+air", "ice+size", "telekinesis+size", "size+telekinesis"]:
+		return bodies.filter(func(f: Fighter): return afloat(f).is_empty())
+	return bodies
 
 
 func _original_body(p: SolidPieces.Piece) -> bool:
@@ -245,6 +255,8 @@ func _sweep(q: Dictionary) -> void:
 	for f: Fighter in others():
 		if not eligible(f, q.single) or struck.has(f.get_instance_id()) or flat_gap(f, q.at) > float(q.r):
 			continue
+		if spec.form == "rune" and spec.subject in ["ice", "telekinesis"] and spec.payload == "size" and not afloat(f).is_empty():
+			continue
 		var eye: Vector3 = q.at + UP * (0.58 if spec.form != "raise" else 0.97)
 		var p := brushes(f, eye, float(q.r) + 1.1) if f is Creature else (leg(f) if spec.form in ["rune", "wall"] else f.torso)
 		if not is_instance_valid(p):
@@ -314,6 +326,16 @@ func _impact(f: Fighter, p: VoxelPart, at: Vector3, way: Vector3, frac: float, _
 	else:
 		_resolve_measure(f, p, h.point, strength, d, level)
 	return true
+
+
+func _measure_reply(h: HitEvent, f: Fighter, p: VoxelPart, result: Dictionary) -> void:
+	if retired or not _measure_hits.waiting.has(h):
+		return
+	var instant: bool = _measure_hits.waiting[h].get("upon_receipt", false)
+	# Hand grips and wind take effect on the actual queue result. The
+	# director can rebuild the event and is checked in after() as usual.
+	if _measure_hits.read(h, f, p, result) and instant and not f is Creature and is_instance_valid(source):
+		_finish_measures()
 
 
 func _finish_measures() -> void:
@@ -448,8 +470,8 @@ func busy() -> bool:
 func retire() -> void:
 	if retired:
 		return
-	if _check_scales and is_instance_valid(court) and is_instance_valid(court.hits) and court.hits.landed.is_connected(_measure_hits.read):
-		court.hits.landed.disconnect(_measure_hits.read)
+	if _check_scales and is_instance_valid(court) and is_instance_valid(court.hits) and court.hits.landed.is_connected(_measure_reply):
+		court.hits.landed.disconnect(_measure_reply)
 	_measure_hits.waiting.clear()
 	if _check_scales:
 		thrown = thrown.filter(_original_body)

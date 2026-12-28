@@ -509,6 +509,25 @@ func impact(a: Creature, school: String, form: String, power: float, at: Vector3
 		if spell.has_meta(&"pair_contact"):
 			var original: HitEvent = spell.get_meta(&"pair_contact")
 			ev.can_sever = original.can_sever
+			if original.has_meta(&"tailor_owner"):
+				ev.set_meta(&"tailor_owner", original.get_meta(&"tailor_owner"))
+				ev.set_meta(&"tailor_contact", original)
+			if original.has_meta(&"gauge_body") and original.has_meta(&"forge_arrival"):
+				# The surface proxy and the section that actually took the
+				# crater can differ. Bind the receiver to THIS trial only.
+				var stamp: Dictionary = original.get_meta(&"forge_arrival")
+				if stamp.get("target") == a.get_instance_id() and stamp.get("trial") == spell_id:
+					stamp["receiver"] = body
+			# In these orders the hand grips the ammunition, never
+			# the receiver. Preserve the school's true material response.
+			if original.get_meta(&"pair", "") in ["telekinesis+size", "size+telekinesis"] and original.has_meta(&"mark_motion"):
+				ev.set_meta(&"mark_motion", original.get_meta(&"mark_motion"))
+			# This is the material of this one contact, never the shared
+			# spell or another hand's hit at the same instant.
+			if original.get_meta(&"pair", "") == "telekinesis+size" and original.has_meta(&"depth_k") and original.has_meta(&"crush"):
+				ev.set_meta(&"pair", "telekinesis+size")
+				ev.set_meta(&"depth_k", original.get_meta(&"depth_k"))
+				ev.set_meta(&"crush", original.get_meta(&"crush"))
 			# Boomerang holds its stone. Preserve the impact school for
 			# creature reactions, but never start a grip on the victim.
 			if original.get_meta(&"pair", "") == "telekinesis+time" and original.has_meta(&"mark_motion"):

@@ -10420,5 +10420,307 @@
         "why": "Soak a lane."
       }
     ]
+  },
+  "air+size": {
+    "script": "res://scripts/duel/pairs/crate_wake.gd",
+    "tuning": "lab.crate_wake",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Catch nearby loose pieces in a short fan."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Bulk out the next crossing with rubble."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Change the first rival in reach."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Scale a long line of loose cover."
+      }
+    ]
+  },
+  "size+air": {
+    "script": "res://scripts/duel/pairs/broad_front.gd",
+    "tuning": "lab.broad_front",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Use the narrow high-pressure jet."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Deny the crossing with a rising front."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Sweep the widening line through cloud cover."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Trade peak push for a broad reach."
+      }
+    ]
+  },
+  "ice+size": {
+    "script": "res://scripts/duel/pairs/rime_puck.gd",
+    "tuning": "lab.rime_puck",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Send three cold shards across the group."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Catch a running pair of boots."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Hold a cold seam on a stationary target."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Slow a distant rival’s turn."
+      }
+    ]
+  },
+  "telekinesis+size": {
+    "script": "res://scripts/duel/pairs/palm_press.gd",
+    "tuning": "lab.palm_press",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Punch three narrow routes through thin screens."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Place expanding stones across a run."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Compress one strike on a held line."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Grip a loose projectile and drive it through thin cover."
+      }
+    ]
+  },
+  "size+telekinesis": {
+    "script": "res://scripts/duel/pairs/giant_palm.gd",
+    "tuning": "lab.giant_palm",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Pluck a fastening at arm’s length."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Lift a barricade of loose pieces."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Stretch a palm down the lane."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Give the hand room to grow."
+      }
+    ]
+  },
+  "blades+size": {
+    "script": "res://scripts/duel/pairs/tailoring.gd",
+    "tuning": "lab.tailoring",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Slim the attackers in the ring."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Take the measure of running feet."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Narrow the same target in steps."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Set up the next long cut."
+      }
+    ]
   }
 }

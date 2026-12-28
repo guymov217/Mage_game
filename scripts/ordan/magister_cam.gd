@@ -226,4 +226,4 @@ func aim_hit_px(off: Vector2) -> Dictionary:
 	var hit: Dictionary = creature_ray.call(from, to) if creature_ray.is_valid() else get_world_3d().direct_space_state.intersect_ray(q)
 	if hit.is_empty():
 		return {"point": to, "normal": -dir, "collider": null}
-	return {"point": hit.position, "normal": hit.normal, "collider": hit.collider}
+	return {"point": hit.position, "normal": hit.normal, "collider": hit.collider, "sight_dir": dir}

@@ -395,6 +395,14 @@ func pen_to(p: Vector2) -> void:
 	var at := pen
 	if tremor_frac + trial_tremor > 0.0:
 		at += tremor.offset(t, (tremor_frac + trial_tremor) * stroke.screen_height())
+	# A pinch belongs to this stroke only. Keep the pointer, aim and later samples untouched.
+	if stroke.has_meta(&"palm_kink") and stroke.size() > 0:
+		var previous: Vector2 = stroke.points[-1]
+		var step := at - previous
+		if step.length_squared() > 0.25:
+			var kink := step.rotated(float(stroke.get_meta(&"palm_kink"))) - step
+			at += kink.limit_length(stroke.screen_height() * 0.008)
+			stroke.remove_meta(&"palm_kink")
 	stroke.add(at, t)
 	if trace != null and is_instance_valid(trace):
 		trace.add_point(at)

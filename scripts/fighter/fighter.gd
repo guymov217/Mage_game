@@ -9916,6 +9916,13 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 			res.armor = true
 			res.armor_mat = "steel"
 			return res
+	if not detached and has_meta(&"ord_puck_skin"):
+		var shell: Variant = get_meta(&"ord_puck_skin")
+		if is_instance_valid(shell) and shell.stop_puck(self, part, type, J):
+			res.blocked = true
+			res.armor = true
+			res.armor_mat = "ice"
+			return res
 	var near := [] if detached else _armor_near(part, lp, V * S * 1.7)
 	var armor_f := 1.0   # what the armour left of the blow (the cap on a blow shrinks with it)
 	var stopped := false   # an edge or a point the plate took: only its weight goes on, as a blunt blow
@@ -10060,6 +10067,10 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 			_neck_plane = []
 		# (A blow past the 0.45 a hard one gets goes on a little deeper, the harder it came: past_cap.)
 		depth = minf(depth, thick * minf(1.0, wsz / maxf(1.0, _bone_s())) * past_cap(0.1 + 0.35 * maxf(0.0, bite) / 60.0, 0.45) * trunk)
+		# The rig stays stable. Convert the edge's depth in metres to the
+		# actual fraction of this fitted limb, before the ordinary bone test.
+		if hit.has("tailor_depth"):
+			depth *= float(hit.tailor_depth)
 		# A cut is the size of the blade that made it (user: a wound was a hand's breadth across
 		# whatever opened it, a third of an upper arm at one hard blow): as wide as the blade is thick
 		# where it landed, and as long as its own keen run reaches from there, towards its low end

@@ -948,6 +948,9 @@ func _fire_now(auto: bool, at: Dictionary) -> void:
 	var tip := wizard.tip()
 	ev.tip = tip
 	ev.lock_point = hit.point
+	if not at.has("point") and hit.has("sight_dir") and is_instance_valid(hit.get("collider")):
+		ev.sight_dir = hit.sight_dir
+		ev.sight_surface = hit.collider.get_instance_id()
 	ev.lock_normal = hit.get("normal", Vector3.UP)
 	var aim: Vector3 = ev.lock_point - tip
 	ev.aim_dir = aim.normalized() if aim.length() > 0.01 else Vector3(sin(wizard.face_yaw), 0.0, cos(wizard.face_yaw))

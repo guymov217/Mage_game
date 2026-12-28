@@ -662,14 +662,31 @@ func _contact(a: Creature, spec: SpellSpec, power: float, p: Vector3, direction:
 	var rebound := chunk and a.alive and a.model_id == "foldling_box"
 	var ink := spec.subject == "earth" and a.cid == "ink_drops"
 	a.memory.chunk_hit = chunk
+	# A shell can take this blow before it reaches the joint. Wait for
+	# this exact contact before charging the wearer for a lodged stone.
+	var defer_joint: bool = a.has_meta(&"ord_puck_skin") and not chunk and spec.subject in SOLID and spec.form in ["bolt", "burst", "beam"] and not a.memory.get("storm",false)
+	var verdict := {}
+	var watch := Callable()
+	if defer_joint:
+		watch = func(_event: HitEvent, target: Creature, _part: VoxelPart, result: Dictionary, trial: int) -> void:
+			if target == a and trial == cast_id:
+				verdict["ice"] = result.get("blocked", false) and result.get("armor_mat") == "ice"
+		director.impact_landed.connect(watch)
 	if spec.subject in SOLID and spec.form in ["bolt", "burst", "beam"] and not ink and not (a.alive and a.memory.get("storm",false)):
 		if chunk and not rebound:
 			_scatter(spec.subject, p, -direction)
-		elif not rebound:
+		elif not rebound and not defer_joint:
 			_lodge(a, a.body_for(part), p, spec, part)
 	elif spec.subject in FLUID:
 		_scatter(spec.subject, p, -direction)
 	director.impact(a, spec.subject, spec.form, power, p, direction, spec.payload, part, cast_id, spec, speed, share)
+	if defer_joint:
+		director.impact_landed.disconnect(watch)
+		if verdict.get("ice", false):
+			_scatter(spec.subject, p, -direction)
+			return false
+		if not ink and is_instance_valid(a) and a.alive:
+			_lodge(a, a.body_for(part), p, spec, part)
 	# A drop scatters synchronously. Its original actor keeps the largest
 	# portion, potentially with an entirely new cell grid and rigid bodies.
 	if ink:
