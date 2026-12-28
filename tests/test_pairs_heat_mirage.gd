@@ -7,7 +7,33 @@ func test_heat_mirage_full_book() -> void:
 	await forms_on_a_man(BATCH)
 
 
+func _check_flying_target() -> void:
+	# Trace the same paid spell in the actual airborne encounter.
+	var d := await room("moth_mother")
+	var moth: Creature = d.active[0]
+	var before: int = moth.visual.cell_count()
+	var c := await cast_at(d, moth, BOOK.heat_mirage, "bolt")
+	if light_paid(c, "heat_mirage", "bolt"):
+		var ev: CastEvent = c.ev
+		var seen: Dictionary = c.told
+		var trace: Array = c.streaks.duplicate()
+		var start := moth.pos()
+		var speed := 0.0
+		for k in roundi(2.5 * HZ):
+			await get_tree().physics_frame
+			if not is_instance_valid(moth) or not moth.alive:
+				break
+			speed = maxf(speed, float(moth.last_knock.get("dv", 0.0)))
+		var after: int = moth.visual.cell_count() if is_instance_valid(moth) and moth.alive else 0
+		print("   mirage path ", ev.tip, " aim ", ev.aim_dir, " lock ", ev.lock_point,
+			" moth ", start, " rays ", trace, " effects ", seen.keys(), " cells ", before - after)
+		t.check(not trace.is_empty() and seen.has("damp"), "the optical path contacts a real part of the moth")
+		t.check(after < before and (speed > 0.0 or after == 0), "a wound and a physical response on the flying target")
+	await shut(d)
+
+
 func test_heat_mirage_creatures() -> void:
+	await _check_flying_target()
 	await forms_on_a_beast(BATCH)
 	await beast_bolt_and_coat("heat_mirage")
 

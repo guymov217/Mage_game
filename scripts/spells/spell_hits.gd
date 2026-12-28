@@ -293,12 +293,18 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 			f.blast_shock(part, float(h.impulse))   # (the shock goes through the trunk and the skull: Throwables.blast)
 	var at: Vector3 = h.point
 	res["side"] = element_side(ev, f, part, at)
-	# The capped Crimson edge relies on surface chips. A real slit in the struck cloth
-	# permits a skin chip, never a mark on cloth that stayed shut or a stopped plate.
-	if robed and h.has("chip") and h.chip.get("crimson", false) and not res.get("stopped", false):
+	# A light edge can slit a robe without crossing Fighter's wound threshold.
+	# Let a paid Razorleaf tooth share Crimson's skin-only limit ONLY where
+	# its own slit opened cloth. A scuff, intact cloth and a stopped edge stay safe.
+	var tooth: bool = ev.kind == "cut" and ev.has_meta(&"leaf_tooth") and not ev.can_sever \
+			and ev.get_meta(&"pair", "") == "life+blades" and h.has("bone_safe") and not f is Creature
+	if robed and h.has("chip") and (tooth or h.chip.get("crimson", false)) and not res.get("stopped", false):
 		var cloth_report: Dictionary = res.get("cloth", {})
 		if int(cloth_report.get("opened", 0)) > 0 and "slit" in cloth_report.get("ops", []):
 			robed = false
+			if tooth:
+				h.chip.shape = "slice"
+				h.chip.crimson = true  # HitChips caps this to chip.vox_min, one layer, no bone.
 	if robed and h.has("chip") and ClothLayer.took_whole(part, h, res):
 		(h.chip as Dictionary)["through"] = 0.0   # (the robe took it whole: no voxels under whole cloth, CLAUDE.md voxel loss)
 	HitChips.after(f, part, h, res)   # (every hit takes voxels at the point of impact, the element's way: HitChips)

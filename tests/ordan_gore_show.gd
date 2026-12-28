@@ -211,7 +211,7 @@ func _close_cam(dt: float) -> void:
 		"side":
 			var look: Vector3 = shot.get("look", V + Vector3(1.2, 0.9, 0.0))
 			var fo: Variant = shot.get("follow")
-			if fo is Fighter and is_instance_valid(fo) and is_instance_valid((fo as Fighter).torso):
+			if is_instance_valid(fo) and fo is Fighter and is_instance_valid((fo as Fighter).torso):
 				# (Along the lane with him as he is thrown: he left the frame flying.)
 				var tx: float = (fo as Fighter).torso.global_position.x
 				shot["fx"] = lerpf(float(shot.get("fx", look.x)), maxf(look.x, tx), 1.0 - exp(-3.0 * dt))
