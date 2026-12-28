@@ -265,7 +265,7 @@ func _run() -> void:
 	if OS.get_environment("PAIR_SCENE")=="kiln":
 		hour_set = KILN
 		hour_demo = true
-	if OS.get_environment("PAIR_SCENE") in ["quill","quill_standard"]:
+	if OS.get_environment("PAIR_SCENE") in ["quill","quill_standard","quill_ray"]:
 		hour_set = QUILL
 		hour_demo = true
 	if hour_demo:
@@ -301,6 +301,10 @@ func _run() -> void:
 		var blade := OS.get_environment("PAIR_SCENE") == "wounds" and _pair_id in ["blades+blood", "blood+blades"] and not film_endings and OS.get_environment("CAST") == ""
 		var pressure := OS.get_environment("PAIR_SCENE") == "pressure" and PRESSURE.has(_pair_id) and not film_endings and OS.get_environment("CAST") == ""
 		var fresh := stock or blade or pressure or ((cover or echo_demo or hour_demo) and OS.get_environment("CAST")=="")
+		if OS.get_environment("PAIR_SCENE")=="quill_ray":
+			if not check(OS.get_environment("CAST") in ["","0"], "one held Ray per order"):
+				continue
+			fresh = false
 		for index in (3 if fresh else 1):
 			_stands = false
 			_drawing = false
@@ -324,7 +328,8 @@ func _session(id: String, single := -1) -> void:
 	var std := "+" in id
 	var remains := OS.get_environment("PAIR_SCENE") == "remains"
 	var kiln_demo := OS.get_environment("PAIR_SCENE")=="kiln" and id in KILN
-	var quill_standard := OS.get_environment("PAIR_SCENE")=="quill_standard" and id in QUILL
+	var ray := OS.get_environment("PAIR_SCENE")=="quill_ray" and id in QUILL
+	var quill_standard := ray or (OS.get_environment("PAIR_SCENE")=="quill_standard" and id in QUILL)
 	var quill_demo := quill_standard or (OS.get_environment("PAIR_SCENE")=="quill" and id in QUILL)
 	var plan: Dictionary = REMAINS.get(id, REMAINS_V.get(id, {}))
 	var setup := OS.get_environment("PAIR_SCENE") == "examples" and id in ["size+ice", "life+blood", "lightning+water"]
@@ -338,7 +343,9 @@ func _session(id: String, single := -1) -> void:
 			casts_std = [[syms, "bolt", "lead", WIDE_S], [syms, "beam", "lead", TAKE_S]]
 		if kiln_demo:
 			casts_std = [[syms,"bolt","now",2.65], [syms,"bolt","now",2.85,"close","still"], [syms,"wall","ahead",3.26,"still"]]
-		if quill_standard:
+		if ray:
+			casts_std = [[syms, "beam", "now", 3.36, "ray", "still"]]
+		elif quill_standard:
 			# One paid pair per cut. Keep the specialist Nova and Rune film separate.
 			casts_std = [[syms,"bolt","now",2.72], [syms,"bolt","now",3.05,"close","still"], [syms,"wall","ahead",3.18,"cross","still"]]
 		elif quill_demo:
@@ -397,7 +404,7 @@ func _session(id: String, single := -1) -> void:
 	if quill_demo:
 		live.standard = quill_standard
 		if quill_standard:
-			if id in ["air+alchemy","ice+alchemy"] or (id=="alchemy+ice" and "close" in casts[0]):
+			if id in ["air+alchemy","ice+alchemy"] or (id=="alchemy+ice" and (ray or "close" in casts[0])):
 				m.wizard(1).f.set_armor_pieces(["lorica","manica","greaves"])
 			elif "cross" in casts[0] and id!="alchemy+air":
 				m.wizard(1).f.set_armor_pieces(["lorica"])
@@ -654,7 +661,10 @@ func _session(id: String, single := -1) -> void:
 				get_viewport().disable_3d = false
 			if not out:
 				var lift := 0.13 if quill_standard and id in ["ice+alchemy","alchemy+ice"] and "close" in row else 0.0
-				aim_at(m,live.mid if row[1] in ["rune","wall"] else foe.torso.global_position + UP * lift)
+				if ray and live.has("aim_arm") and is_instance_valid(live.aim_arm):
+					aim_at(m,live.aim_arm.global_position)
+				else:
+					aim_at(m,live.mid if row[1] in ["rune","wall"] else foe.torso.global_position + UP * lift)
 		elif kiln_demo:
 			_kiln_stage(id,row,foe,live)
 			await Kit.steps(self,5)
@@ -786,7 +796,7 @@ func _session(id: String, single := -1) -> void:
 					if is_instance_valid(p) and not p.freeze:
 						p.linear_velocity.x = maxf(p.linear_velocity.x, 6.0)
 			if row[1] == "beam" and i < 200:
-				aim_at(m, foe.torso.global_position)
+				aim_at(m, live.aim_arm.global_position if ray and live.has("aim_arm") and is_instance_valid(live.aim_arm) else foe.torso.global_position)
 			elif row[1] == "beam" and i == 200:
 				m.court.caster.unpress(m.court.caster.wand_hand())
 			elif row[1] != "beam" and i >= 8 and i < 44 and not ("still" in row):
@@ -1299,13 +1309,20 @@ func _echo_watch(id: String,live: Dictionary) -> void:
 # stationary scenery. Only the actors may lift, launch or attach them.
 func _quill_stage(id: String, row: Array, foe: Fighter, live: Dictionary) -> void:
 	live.take = "cross" if "cross" in row else ("close" if "close" in row else "wide")
+	if row[1]=="beam":
+		live.take = "ray"
+		live.ray_frames = 0
+		live.ray_hits = 0
+		live.ray_taps = 0
+		live.ray_last = -1
+		live.ray_stop = false
 	live.before = foe.torso.global_position
 	live.mid = live.before.slide(UP) + Vector3.LEFT * (2.28 if row[1]=="rune" else 1.91)
 	live.in_view = 0
 	live.wanted = int(pairs_of(m).serial)+1
 	# A Nova fires on mouse-up, not on the second click.
 	m.casters[0].cast.connect(func(ev: CastEvent) -> void: live.receipt = ev, CONNECT_ONE_SHOT)
-	if row[1]!="bolt" or not id.contains("telekinesis"):
+	if row[1] not in ["bolt","beam"] or not id.contains("telekinesis"):
 		return
 	var far := m.wizard(0).f.torso.global_position.slide(UP) + Vector3.BACK * 0.71
 	var near: Vector3 = live.before.slide(UP) + Vector3(-1.08,0.0,0.35)
@@ -1316,6 +1333,13 @@ func _quill_stage(id: String, row: Array, foe: Fighter, live: Dictionary) -> voi
 		var base_: Vector3 = live.before.slide(UP)
 		var line := base_.direction_to(m.wizard(0).f.torso.global_position.slide(UP))
 		near = base_ + line * 1.08 + Vector3.FORWARD * 0.35 + UP * 0.04
+	if row[1]=="beam" and id=="alchemy+telekinesis":
+		# Aim at the exposed forearm. It can physically screen a feed to the torso.
+		near = live.before.slide(UP) + Vector3(-1.02,0.04,-0.72)
+		for arm: VoxelPart in foe.parts:
+			if arm.part_name=="forearmR":
+				live.aim_arm = arm
+				break
 	for at: Vector3 in [far,near]:
 		var bit: SolidPieces.Piece = m.court.solid.spawn({"mat":"stone_pebble","school":"earth","cls":"stone","form":"bolt",
 			"size_m":0.18,"mass_kg":2.19 if at==far else 1.37,"pos":at+UP*0.14,"clash":false})
@@ -1329,6 +1353,9 @@ func _quill_stage(id: String, row: Array, foe: Fighter, live: Dictionary) -> voi
 func _quill_release(id: String, c: Node, live: Dictionary) -> void:
 	live.owner = c.get_instance_id()
 	live.cap = c.budget
+	if c.spec.form=="beam":
+		live.ray_actor = c
+		return
 	if c.spec.form=="rune":
 		live.tell = not c.trap.is_empty() and c.trap.arm>c.age and c.trap.at.distance_to(live.mid)<0.48
 		return
@@ -1359,6 +1386,8 @@ func _quill_note(id: String, c: Node, what: String, v: Variant, foe: Fighter, li
 	var owner := c.get_instance_id()
 	if what=="pressure" and v==who:
 		_step_in_until = -1
+	if what=="tap" and live.take=="ray":
+		live.ray_taps += 1
 	if what=="marked_plate" and is_instance_valid(v) and v.fighter==foe:
 		for mark: Dictionary in c.patches:
 			var cell: Dictionary = mark.get("plate",{})
@@ -1446,7 +1475,15 @@ func _quill_view(id: String, foe: Fighter, live: Dictionary, cut: bool) -> void:
 		focus = focus.lerp(p.global_position,0.56)
 	var lens := 43.0
 	var eye := focus+Vector3(-2.42,0.37,1.46)
-	if live.take=="cross":
+	if live.take=="ray":
+		# Keep the camera inside the courtyard and leave space for recoil.
+		close.keep_aspect = Camera3D.KEEP_WIDTH
+		if cut:
+			live.ray_center = live.before.lerp(m.wizard(0).f.torso.global_position,0.43)
+		focus = live.ray_center
+		eye = focus + Vector3(-0.08, 0.72, 3.24)
+		lens = 120.0 if id.contains("telekinesis") else 114.0
+	elif live.take=="cross":
 		focus = live.mid + Vector3(0.67,0.81,0.0)
 		if id=="alchemy+ice":
 			focus = at.slide(UP)+Vector3(-0.66,0.62,0.0)
@@ -1479,8 +1516,40 @@ func _quill_view(id: String, foe: Fighter, live: Dictionary, cut: bool) -> void:
 	close.global_transform = pose if cut else close.global_transform.interpolate_with(pose,0.083)
 	close.fov = lens
 	close.current = true
+	if live.take=="ray" and live.has("ray_actor"):
+		_quill_ray_frame(id,foe,live)
 	if close.is_position_in_frustum(at) and ((is_instance_valid(p) and close.is_position_in_frustum(p.global_position)) or live.has("skid")):
 		live.in_view += 1
+
+
+func _quill_ray_frame(id: String, foe: Fighter, live: Dictionary) -> void:
+	if not is_instance_valid(live.ray_actor):
+		live.ray_stop = true
+		return
+	var c: Node = live.ray_actor
+	if c.retired:
+		live.ray_stop = true
+		return
+	if c.jet.is_empty() and c.held < 0.0:
+		live.ray_stop = true
+		return
+	if live.ray_last == _frame or c.jet.is_empty() or c.held < 0.0:
+		return
+	if c.ev != live.receipt or c.get_instance_id() != live.owner or c.cast_id != live.wanted or not c.ev.held_fn.is_valid() or not c.ev.held_fn.call():
+		return
+	var src: Vector3 = c.jet.from
+	var end: Vector3 = c.jet.to
+	if not close.is_position_in_frustum(src) or not close.is_position_in_frustum(end):
+		return
+	var a := close.unproject_position(src)
+	var b := close.unproject_position(end)
+	if a.distance_to(b) < 240.0:
+		return
+	live.ray_last = _frame
+	live.ray_frames += 1
+	if c.jet.hit.get("fighter")==foe and is_instance_valid(c.jet.hit.get("part")) and c.jet.hit.part.fighter==foe:
+		live.ray_hits += 1
+	print("FILM ray_px ",id," ",_frame," ",a.x," ",a.y," ",b.x," ",b.y)
 
 
 func _quill_validate(id: String, foe: Fighter, live: Dictionary) -> void:
@@ -1493,6 +1562,9 @@ func _quill_validate(id: String, foe: Fighter, live: Dictionary) -> void:
 	var hits: Array = live.hits
 	print("FILM quill ",tag," ",form," serial ",live.wanted," hits ",hits.size()," in_view ",live.in_view,
 		" proof ",[live.get("plucked"),live.get("sail"),live.get("boost"),live.get("glazed"),live.get("panel"),live.get("slide"),live.get("cargo"),live.get("drag")]," notes ",live.at)
+	if live.take=="ray":
+		print("FILM held ",id," ",live.ray_frames," ",live.ray_hits," ",live.ray_stop," taps ",live.ray_taps)
+		live.tell = form=="beam" and live.ray_frames>=30 and live.ray_hits>=24 and live.ray_stop
 	if not check(live.has("owner") and live.get("flight" if form=="bolt" else "tell",false),"quill owned launch or warning "+tag):
 		return
 	check(live.take=="wide" or live.in_view>=6,"quill visible victim "+tag)
@@ -1501,7 +1573,10 @@ func _quill_validate(id: String, foe: Fighter, live: Dictionary) -> void:
 		check(hits.is_empty() and not n.has("pressure") and n.has("slick") and n.get("skid")==who and live.get("slide",0.0)>0.09,"quill actual slide after releasing movement")
 		return
 	var fed: bool = id=="alchemy+telekinesis" and not cross
-	if not check(hits.size()==(2 if fed else 1) and n.get("paid_off")==foe and n.get("pressure")==who and n.get("contact")==hits[0].limb,"quill exact rival "+tag):
+	var expected := 2 if fed else 1
+	if live.take=="ray":
+		expected = 1 + int(live.ray_taps)
+	if not check(hits.size()==expected and n.get("paid_off")==foe and n.get("pressure")==who and n.get("contact")==hits[0].limb,"quill exact rival "+tag):
 		return
 	var impulse := 0.0
 	var p: VoxelPart = hits[0].limb
@@ -1530,7 +1605,7 @@ func _quill_validate(id: String, foe: Fighter, live: Dictionary) -> void:
 				# Both glass walls create solid panes. The slick belongs to the Bolt and the standalone Nova.
 				check(live.get("panel",false) and n.get("glazed")==p and live.get("glazed",false),"quill whole fitting and solid panel "+tag)
 			else:
-				check(n.has("slick") and (not close_shot or (n.get("glazed")==p and live.get("glazed",false))),"quill real floor or whole plate "+tag)
+				check(n.has("slick") and ((not close_shot and live.take!="ray") or (n.get("glazed")==p and live.get("glazed",false))),"quill real floor or whole plate "+tag)
 				if live.standard:
 					check(n.get("skid")==who and live.get("slide",0.0)>0.09,"quill actual slide with released controls "+tag)
 		"telekinesis+alchemy","alchemy+telekinesis":
