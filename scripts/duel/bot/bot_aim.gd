@@ -39,6 +39,14 @@ static func bolt_speed(school: String, drawing: Dictionary, own_pen: Stroke) -> 
 	# error. A different colour at the wand invalidates our expectation.
 	if school != "" and drawing.get("instant_subject", "") == school:
 		return INF
+	# Red Mist and Impale have known launch speeds. The leading colour
+	# is visible. A wrong second glyph can still fool the estimate.
+	if drawing.get("ending", "") == "bolt":
+		var pair := String(drawing.get("ordered_bolt", ""))
+		if school == "blood" and pair == "blood+air":
+			return float(Tuning.value("lab.red_mist").dart_mps)
+		if school == "ice" and pair == "ice+arcane":
+			return float(Tuning.value("lab.impale").bolt_mps)
 	var pace := float(drawing.speed)
 	var size := float(drawing.size)
 	var pause := float(drawing.charge_s)
