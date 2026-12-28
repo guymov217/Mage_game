@@ -1640,7 +1640,7 @@
   "hud.dial_alpha": {"value": 0.45, "impl": true, "doc": "docs/style/hud_hub.md A4: the dial's opacity in calm play"},
   "hud.dial_bright_s": {"value": 10.0, "impl": true, "doc": "docs/style/hud_hub.md A4: the dial brightens (and counts) this long before the final test and before the end"},
   "hud.dial_start": {"value": [1.4, 1.5], "impl": true, "doc": "docs/style/hud_hub.md A4: at a round's start the dial scales by [0] for [1] s under the bells"},
-  "hud.calm_max": {"value": 3, "impl": true, "doc": "docs/style/hud_hub.md A2: at most this many small screen elements in a calm moment (the target is 2)"},
+  "hud.calm_max": {"value": 3, "impl": true, "doc": "docs/style/hud_hub.md A2: at most this many small screen elements in a calm moment (crosshair, local health and dial)"},
   "hud.centre_box": {"value": [0.3, 0.7], "impl": true, "doc": "docs/style/hud_hub.md A2: no screen element inside this share of the screen (x and y) but the crosshair / reticle and its fuse"},
   "hud.name_teach_casts": {"value": 5, "impl": true, "doc": "docs/style/hud_hub.md A5: your own spell's caption shows for the first this-many clean casts of each combination"},
   "hud.caption_s": {"value": [0.3, 1.8], "impl": true, "doc": "docs/style/hud_hub.md A5: the caption comes [0] s after the release and stays [1] s"},

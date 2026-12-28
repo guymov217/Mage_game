@@ -40,6 +40,9 @@ func freeze(m: DuelMatch, local_slot: int = 1) -> void:
 	var spells := c.get_node_or_null("DuelSpells") as DuelSpells
 	for s in c.wizards.size():
 		var w := m.wizard(s)
+		# A new binding or body must wait for its own first accepted pose.
+		if w.f.has_meta(&"ord_remote_vitality"):
+			w.f.remove_meta(&"ord_remote_vitality")
 		var ci: CasterInput = m.inputs[s]
 		var cs: Caster = m.casters[s]
 		for n: Node in [w, w.f, w.hat, w.conduct, ci, cs, DuelDodge.of(w), DuelWard.of(w)]:
@@ -134,6 +137,10 @@ func _fighter(m: DuelMatch, s: int, recipient: int, batch: BodyBatch) -> Diction
 		"spent": cs.pool.last_cast_time,
 		"up": wd.up, "hp": wd.hp, "ward_strikes": wd.strikes.size(), "sealed": wd.sealed, "broken": maxf(0, wd.broken_until - wd.clock),
 		"dash": dash.charges, "refill": dash.refill.duplicate()}
+	# Private like the ink estimate. The body cache is shared between
+	# recipients, and wound pages cannot reconstruct a failing heart.
+	if s == recipient:
+		data.vitality = f.vitality()
 	if m.court.wizards.size() > 2 or m.opts.coop:
 		# Includes players who left the room with their body still intact.
 		data.out = m.court.rules.out.has(w.get_instance_id())
@@ -284,6 +291,14 @@ func _restore(m: DuelMatch, s: int, data: Dictionary) -> void:
 	f.yaw = data.face
 	f.state = data.state
 	f.blood = data.blood
+	# Presentation only. Never copy this value into blood, Ward or parts.
+	# Missing or invalid samples on accepted frames clear any prior value.
+	if s == _local_slot:
+		var sample: Variant = data.get("vitality")
+		if sample is float and is_finite(sample) and sample >= 0.0 and sample <= 1.0:
+			f.set_meta(&"ord_remote_vitality", sample)
+		elif f.has_meta(&"ord_remote_vitality"):
+			f.remove_meta(&"ord_remote_vitality")
 	f.on_ground = data.ground
 	var hurt := m.court.rules.voxels_lost(w) < int(data.lost)
 	_parts(f, data.body, data.scars)

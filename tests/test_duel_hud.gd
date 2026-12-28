@@ -1,7 +1,7 @@
 extends Node
 ## The duel's HUD v2 (docs/DESIGN.md "ממשק"; docs/style/hud_hub.md part A, B11 step 1; docs/tech/duel_core.md package C):
-## - a calm frame holds at most hud.calm_max elements (the crosshair and the dial); nothing in the centre box but the
-##   crosshair; no focus bar, no health bar;
+## - a calm frame holds at most hud.calm_max elements (the crosshair, the heart and the dial); nothing in the centre box but the
+##   crosshair; no focus bar;
 ## - the quill (not full, the cost preview and the hatched debt, low), the Ward arc (not full, broken, sealed), the dash
 ##   diamonds (after a dash) show only when they say something, and fade by hud.fade_in_s / linger_s / fade_out_s;
 ## - the dial: dimmed, full with numerals the last hud.dial_bright_s before the final test and before the end, its notch;
@@ -43,7 +43,8 @@ func test_calm_budget_clear_centre_and_no_focus_bar() -> void:
 	print("   calm: %s" % str(vis))
 	t.check(vis.size() <= Tuning.i("hud.calm_max"), "a calm frame: at most %d elements (%s)" % [Tuning.i("hud.calm_max"), str(vis)])
 	t.check(vis.has("crosshair") and vis.has("dial"), "the crosshair and the dimmed dial")
-	t.check(h.v2 and not h.rects().has("focus") and not vis.has("focus") and not vis.has("mana"), "no focus bar (and no health bar)")
+	t.check(vis.has("health") and h.rects().has("health"), "health stays visible even at full strength")
+	t.check(h.v2 and not h.rects().has("focus") and not vis.has("focus") and not vis.has("mana"), "no duel focus bar")
 	# Everything at once: still outside the centre box.
 	(m.casters[0] as Caster).pool.mana = 10.0
 	(m.casters[0] as Caster).preview = {"school": "fire", "cost": 30.0, "debt": 20.0, "perfect": false}
@@ -56,11 +57,54 @@ func test_calm_budget_clear_centre_and_no_focus_bar() -> void:
 	h.tick(0.2)
 	var cb := _centre()
 	var rs := h.rects()
-	for e: String in ["quill", "ward", "dash", "dial", "caption", "prompt", "word", "foe"]:
+	for gauge: String in ["quill", "ward", "dash"]:
+		t.check(not rs.health.intersects(rs[gauge]), "health above " + gauge)
+	for e: String in ["health", "quill", "ward", "dash", "dial", "caption", "prompt", "word", "foe"]:
 		var r: Rect2 = rs[e]
 		t.check(not r.intersects(cb), "%s stays out of the centre box (%s)" % [e, str(r)])
 	(m.casters[0] as Caster).preview = {}
 	await Kit.close(self, m)
+
+
+func test_health_follows_the_body_and_never_the_ward() -> void:
+	var m := Kit.start(self)
+	t.check(await Kit.fight(self, m), "fight starts")
+	var h := _hud(m)
+	var f := m.wizard(0).f
+	t.eq(h.health_fraction(), 1.0, "whole body")
+	m.wizard(1).f.blood = 12.0
+	DuelWard.of(m.wizard(0)).hp = 1.0
+	t.eq(h.health_fraction(), 1.0, "injured enemy and nearly broken Ward do not lower your health")
+	f.blood = 73.0
+	t.eq(OrdanHud.health_percent(h.health_fraction()), 73, "blood loss")
+	f.head.hp = 36.0
+	t.eq(OrdanHud.health_percent(h.health_fraction()), 36, "head is more urgent than blood")
+	f.torso.hp = 23.0
+	t.eq(OrdanHud.health_percent(h.health_fraction()), 23, "torso is more urgent than head")
+	f.heart_t = 1.5
+	t.eq(OrdanHud.health_percent(h.health_fraction()), 10, "heart can take priority too")
+	f.heart_t = 0.01
+	t.eq(OrdanHud.health_percent(h.health_fraction()), 1, "a sliver of life is still life")
+	t.eq(OrdanHud.health_percent(0.9999), 99, "only whole is full")
+	f.die("heart")
+	t.eq(h.health_fraction(), 0.0, "death, even with blood remaining")
+	await Kit.close(self, m)
+
+
+func test_health_in_practice_and_after_a_cut() -> void:
+	var c := Courtyard.open(self, true, true)
+	await Kit.steps(self, 8)
+	var f: Fighter = c.wizards[0].f
+	var h := c.hud
+	t.check(not h.v2 and h.visible_elements().has("health"), "health without a duel binding")
+	for key: String in ["mana", "focus"]:
+		t.check(not h.rects().health.intersects(h.rects()[key]), "health clear of " + key)
+	var before := h.health_fraction()
+	Kit.cut(f)
+	await Kit.steps(self, 60)
+	t.check(h.health_fraction() < before and h.health_fraction() == f.vitality(), "health tracks bleeding from a real wound")
+	c.queue_free()
+	await Kit.steps(self, 3)
 
 
 func test_quill_states_and_fade_timing() -> void:

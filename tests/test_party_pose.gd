@@ -133,6 +133,8 @@ func test_eight_seat_return_rebuilds_only_changed_fighters_and_rejects_stale_liv
 		ci.press(ci.wand_hand())
 		for k in 100:
 			ci.look(Vector2(1.0 + s * 0.3, sin((k + s) * 0.2) * 3.0))
+	m.wizard(7).f.blood = 41.0
+	var before_return := m.wizard(7).f.vitality()
 	var wounded := _wire(pose.capture(m, 7))
 	t.check(pose.capture(m, 8).is_empty(), "no ninth player")
 	m.credit(7, 0)
@@ -140,6 +142,7 @@ func test_eight_seat_return_rebuilds_only_changed_fighters_and_rejects_stale_liv
 	var out := _wire(pose.capture(m, 7))
 	m.respawn(7, m.court.spawns[7].position, 0.3)
 	pose.reset_wounds(7)
+	var after_return := m.wizard(7).f.vitality()
 	var back := _wire(pose.capture(m, 7))
 	await Kit.close(self, m)
 	if wounded.is_empty() or out.is_empty() or back.is_empty():
@@ -149,6 +152,7 @@ func test_eight_seat_return_rebuilds_only_changed_fighters_and_rejects_stale_liv
 	var first := m.wizard(0)
 	var old := m.wizard(7)
 	t.check(pose.apply(m, wounded) and old.f.torso.dead_voxels().size() == Pose.WOUNDS, "old wounds visible")
+	t.check(is_equal_approx(old.f.get_meta(&"ord_remote_vitality", -1.0), before_return), "same life has its own reading before all wounds arrive")
 	t.check(pose.apply(m, out) and m.is_out(7) and m.return_at[7] > m.clock, "replica sees countdown")
 	var bad := back.duplicate(true)
 	bad.fighters[7].protected_until = NAN
@@ -157,7 +161,9 @@ func test_eight_seat_return_rebuilds_only_changed_fighters_and_rejects_stale_liv
 	var fresh := m.wizard(7)
 	t.check(fresh != old and first == m.wizard(0) and m.score[0] == 1, "replace only H and keep score")
 	t.check(fresh.f.torso.dead_voxels().is_empty() and fresh.f.torso.freeze and m.cams[7].current, "whole frozen body and local camera")
+	t.check(after_return > before_return and is_equal_approx(fresh.f.get_meta(&"ord_remote_vitality", -1.0), after_return), "new life gets its own vitality")
 	t.check(not pose.apply(m, out) and pose.apply(m, back) and m.wizard(7) == fresh, "old and duplicate snapshots cannot reset life")
+	t.check(is_equal_approx(fresh.f.get_meta(&"ord_remote_vitality", -1.0), after_return), "the old body's reading cannot return")
 	await Kit.close(self, m)
 
 

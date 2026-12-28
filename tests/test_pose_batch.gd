@@ -26,6 +26,8 @@ func test_same_bodies_keep_fog_private_ink_and_independent_wound_pages() -> void
 		var frame := pose.capture(m, seat, batch)
 		var expected := baseline.capture(m, seat)
 		t.check(var_to_bytes(frame) == var_to_bytes(expected), "unchanged bytes for seat %d" % seat)
+		for index in 4:
+			t.eq(frame.fighters[index].has("vitality"), index == seat, "no other seat inherits a cached vitality sample")
 		var f: Dictionary = frame.fighters[0]
 		t.eq(f.scars.size(), 3 if seat == 1 else Pose.WOUNDS, "each seat advances its own wound cursor")
 		t.eq(f.has("ink"), seat == 0, "only the caster receives the quill estimate")

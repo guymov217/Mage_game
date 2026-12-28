@@ -5,7 +5,7 @@ The UI/UX and art direction for the duel HUD (part A) and for the academy hub (p
 Guy's order: the HUD and the hub get real investment, but they are never cluttered, and nothing is shown that is not needed.
 
 Sources in docs/DESIGN.md:
-- **"ממשק"**: no health bar. The body is read from the robe and the wounds. Mana is the glow at the wand tip. The menu is the academy itself.
+- **"ממשק"**: your own heart, percentage and quartered health track stay above the resource gauges throughout combat. Read an opponent's injuries from the robe and wounds. Mana is the glow at the wand tip. The menu is the academy itself.
 - **"האקדמיה כתפריט"**: the places and what you do in each.
 - **Build step 12 "ממשק"**: battle display (mana, Ward durability, dash charges), the book, the lab, the lobby, settings, the apprentice guide line, 16 languages, every screen on keyboard and gamepad.
 - **"צייר, ואז כוון"**: the charged orb, 1.5 s, and a reticle that shows the form.
@@ -39,9 +39,9 @@ Three outcomes for every candidate:
 
 ## A2. Hard rules
 
-1. **Calm budget.** In a calm moment (no stroke, no charge, everything full, no threat), at most 3 small screen elements are visible. The target is **2**: the crosshair and the dimmed duel dial.
+1. **Calm budget.** In a calm moment (no stroke, no charge, everything full, no threat), at most 3 small screen elements are visible. Keep the crosshair, local health and dimmed duel dial visible.
 2. **Clear centre.** No screen element in the centre box (x 30-70 %, y 30-70 % of the screen) except the crosshair/reticle and its fuse ring, and the caster's own spell name by his wizard, which stays clear of the aim point and the foe (A5). World elements (the foe, glyphs, the orb, the aim ghosts, the lock mark over your own head) live where the world puts them.
-3. **Fade when not changing.** Every screen element has the same life:
+3. **Fade when not changing.** The local health display stays visible. For transient elements:
    - it appears in `hud.fade_in_s` 0.12;
    - it holds while its value changes;
    - it fades out over `hud.fade_out_s` 0.6, starting `hud.linger_s` 1.5 after the last change.

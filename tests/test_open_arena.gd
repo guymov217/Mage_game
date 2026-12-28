@@ -20,6 +20,10 @@ func test_body_camera_shield_and_clock_survive_returns() -> void:
 		for other in 8:
 			t.eq(bool(m.cams[s].cull_mask & MagisterCam.caster_layer(other)), s == other, "private pen")
 	var old := m.wizard(7)
+	var seat := OrdanHud.attach(m.court, m.casters[7].pool)
+	seat.bind_duel(m, 7)
+	old.f.blood = 58.0
+	t.eq(OrdanHud.health_percent(seat.health_fraction()), 58, "seat seven owns this heart")
 	var trap := RuneTrap.carve(m.court, "ice", Vector3.ZERO, 1, 1.0, old.f)
 	var cam: MagisterCam = m.cams[7]
 	var pen: CasterInput = m.inputs[7]
@@ -38,6 +42,7 @@ func test_body_camera_shield_and_clock_survive_returns() -> void:
 	await Kit.steps(self, 7)
 	var w := m.wizard(7)
 	t.check(m.life[7] == 1 and not m.is_out(7) and not is_instance_valid(old), "new body")
+	t.eq(seat.health_fraction(), 1.0, "the same HUD reads the returning body")
 	t.check(is_instance_valid(trap) and trap.caster == w.f, "waiting rune belongs to the returning wizard")
 	t.check(pen.wizard == w and cs.wizard == w and cam.wizard == w and pen.can_begin(pen.wand_hand()), "same controller")
 	t.check(w.f.alive and m.court.rules.voxels_lost(w) == 0 and cs.pool.mana == Tuning.f("mana.max"), "full health and mana")

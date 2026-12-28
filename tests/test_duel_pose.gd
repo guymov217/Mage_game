@@ -18,6 +18,58 @@ func _wire(data: Dictionary) -> Dictionary:
 	return bytes_to_var(bytes)
 
 
+func test_private_vitality_uses_the_host_heart_and_clears_missing_samples() -> void:
+	var pose := Pose.new()
+	var m := _match()
+	await frames(34)
+	var host := m.wizard(1).f
+	host.blood = 77.5
+	host.heart_t = 1.5
+	var expected := host.vitality()
+	var wound := _wire(pose.capture(m, 1))
+	t.check(expected > 0.0 and expected < 0.2 and not wound.fighters[0].has("vitality")
+			and is_equal_approx(wound.fighters[1].get("vitality", -1.0), expected), "only the owner receives the failing heart")
+	t.check(not host.has_meta(&"ord_remote_vitality"), "capturing does not alter the host")
+	host.state = "dead"
+	var fatal := _wire(pose.capture(m, 1))
+	m.queue_free()
+	await frames(3)
+	m = _match(1)
+	m.opts.replica = true
+	pose.freeze(m, 1)
+	var guest := m.wizard(1).f
+	var hud := m.court.hud
+	t.check(hud.slot == 1 and not hud.visible_elements().has("health"), "no previous body on a joining client")
+	t.check(not guest.has_meta(&"ord_remote_vitality"), "no guess before the first frame")
+	t.check(pose.apply(m, wound) and is_equal_approx(guest.get_meta(&"ord_remote_vitality", -1.0), expected),
+			"the guest sees the host result even without a heart timer")
+	t.check(hud.visible_elements().has("health") and is_equal_approx(hud.health_fraction(), expected),
+			"guest HUD reads its own seat's complete injury")
+	t.check(guest.heart_t < 0.0 and guest.blood == 77.5 and guest.vitality() > expected
+			and not m.wizard(0).f.has_meta(&"ord_remote_vitality"), "no invented local injury or opponent reading")
+	var stale := fatal.duplicate(true)
+	stale.round += 1
+	t.check(not pose.apply(m, stale) and is_equal_approx(guest.get_meta(&"ord_remote_vitality", -1.0), expected),
+			"wrong round cannot overwrite the current sample")
+	for bad in [null, NAN, INF, -0.01, 1.01, "1.0"]:
+		var broken := wound.duplicate(true)
+		if bad == null:
+			broken.fighters[1].erase("vitality")
+		else:
+			broken.fighters[1].vitality = bad
+		t.check(pose.apply(m, broken) and not guest.has_meta(&"ord_remote_vitality"), "old protocol or invalid reading clears the mirror")
+		t.check(not hud.visible_elements().has("health"), "an absent or invalid sample cannot display a stale heart")
+		t.check(pose.apply(m, wound) and is_equal_approx(guest.get_meta(&"ord_remote_vitality", -1.0), expected),
+				"one complete update restores the mirror")
+	t.check(pose.apply(m, fatal) and not guest.alive and guest.get_meta(&"ord_remote_vitality", -1.0) == 0.0,
+			"a confirmed death has a real zero value")
+	t.check(hud.visible_elements().has("health") and hud.health_fraction() == 0.0, "the guest sees zero on death")
+	pose.freeze(m, 1)
+	t.check(not guest.has_meta(&"ord_remote_vitality"), "rebinding discards the old reading")
+	m.queue_free()
+	await frames(3)
+
+
 func test_pose_drives_both_bodies_score_ward_and_damage() -> void:
 	var pose := Pose.new()
 	var m := _match()

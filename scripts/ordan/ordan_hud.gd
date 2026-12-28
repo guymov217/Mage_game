@@ -1,13 +1,13 @@
 class_name OrdanHud
 extends CanvasLayer
-## The player's HUD (docs/DESIGN.md "ממשק", "מאנה, ריכוז וסיכון"; docs/style/hud_hub.md part A). No health bar, ever ("אין
-## פס חיים": the body shows the wounds); only what the player cannot read from the world. Not Wrecksmith's Hud.
-## v1 (the academy, the trials, the practice yard: phase 2): two slim bars in the bottom-left corner, NO TEXT:
+## The local heart and percentage persist above the resource cluster.
+## Opponents still read physical injuries on the robe and body (docs/style/hud_hub.md).
+## v1 (trials and practice) also shows two slim bars below the heart.
 ##   mana   the longer, thicker bar: a saturated arcane blue (hud.mana_hex) that glows; what a cast took stays pale for
 ##          hud.ghost_s, then drains away; while it refills its leading edge is lit
 ##   focus  the thinner bar under it, candle gold (hud.focus_hex); below focus.low_tremor_below it trembles
 ## v2 (a duel: bind_duel; hud_hub.md B11 step 1): NO FOCUS BAR (the line's tremor and the breath say focus). One ink family
-## (hud.ink over the dark rim hud.rim), no plates, no frames; every element fades in over hud.fade_in_s, holds while its
+## (hud.ink over the dark rim hud.rim), no plates, no frames; each transient element fades in over hud.fade_in_s, holds while its
 ## value changes and fades out over hud.fade_out_s from hud.linger_s after its last change (A2); nothing in the centre box
 ## (hud.centre_box) but the crosshair / reticle (package A's) and his own spell's name, which may reach into its lower part; a calm frame holds at most hud.calm_max elements:
 ##   the mana QUILL      bottom left, only while mana is not full, while drawing (the COST PREVIEW once the trace took its
@@ -805,10 +805,12 @@ func _not_over(cam: Camera3D, vs: Vector2) -> Array[Rect2]:
 
 # ------------------------------------------------------------------------------------------------ v2: what is seen
 
-## The elements on the screen now (the calm budget, A2 rule 1): "crosshair" (package A's, always), "dial", "quill",
+## The elements on the screen now (the calm budget, A2 rule 1): "health", "crosshair" (package A's, always), "dial", "quill",
 ## "ward", "dash", "crescent", "cast" (your spell's name), "caption", "word", "foe", "prompt", "roster", "life".
 func visible_elements() -> Array:
 	var out := ["crosshair"]
+	if health_fraction() >= 0.0:
+		out.append("health")
 	if not v2:
 		return out + ["mana", "focus"]
 	if is_instance_valid(duel) and duel.opts.get("coop", false):
@@ -833,10 +835,13 @@ func visible_elements() -> Array:
 	return out
 
 
-## The screen rectangles of the elements (tests, probes). v1: {"mana", "focus"}; v2: one per element in visible_elements.
+## The screen rectangles of the elements (tests, probes). v1: {"health", "mana", "focus"}; v2: one per element in visible_elements.
 func rects() -> Dictionary:
 	if not v2:
-		return _rects_v1()
+		var practice := _rects_v1()
+		if health_fraction() >= 0.0:
+			practice["health"] = _health_rect()
+		return practice
 	var k := _k()
 	var q := _quill_rect()
 	var r := Tuning.f("hud.ward_arc_r_px") * k
@@ -848,6 +853,8 @@ func rects() -> Dictionary:
 		"ward": Rect2(Vector2(q.position.x, q.position.y - Tuning.f("hud.cluster_gap_px") * k - 2.0 * r), Vector2(2.0 * r, 2.0 * r)),
 		"dash": Rect2(Vector2(q.end.x - 3.0 * dp, q.position.y - Tuning.f("hud.cluster_gap_px") * k - dp), Vector2(3.0 * dp, dp)),
 		"dial": Rect2(dc - Vector2(dw * 0.5, dr), Vector2(dw, 2.0 * dr))}
+	if health_fraction() >= 0.0:
+		out["health"] = _health_rect()
 	var cr := Tuning.f("hud.crescent_px") * k
 	if is_instance_valid(duel) and duel.opts.get("coop", false):
 		out.erase("dial")
@@ -961,8 +968,95 @@ static func _hex(key: String, a := 1.0) -> Color:
 	return Color(c.r, c.g, c.b, a)
 
 
+## The current body owns its health. Never follow the spectator camera, keep
+## the last fighter across a return, or infer health from the Ward or mana.
+func health_fraction() -> float:
+	var w: Wizard
+	if v2:
+		if not is_instance_valid(duel):
+			return -1.0
+		w = duel.wizard(slot)
+	else:
+		var yard := get_parent() as Courtyard
+		if not is_instance_valid(yard) or yard.wizards.is_empty():
+			return -1.0
+		w = yard.wizards[0]
+	if not is_instance_valid(w) or not is_instance_valid(w.f):
+		return -1.0
+	if v2 and duel.opts.get("replica", false):
+		return float(w.f.get_meta(&"ord_remote_vitality", -1.0))
+	return w.f.vitality()
+
+
+## Preserve both endpoints. A sliver of remaining life must never read as death.
+static func health_percent(value: float) -> int:
+	if value <= 0.0:
+		return 0
+	return 100 if value >= 1.0 else clampi(roundi(value * 100.0), 1, 99)
+
+
+func _health_rect() -> Rect2:
+	var k := _k()
+	var anchor: Rect2 = _quill_rect() if v2 else _rects_v1().mana
+	var above := Tuning.f("hud.cluster_gap_px") + 2.0 * Tuning.f("hud.ward_arc_r_px") if v2 else 0.0
+	return Rect2(anchor.position - Vector2(0, 45 + above) * k, Vector2(260, 34) * k)
+
+
+## A cut ruby, a quartered track and a number. The warning also reads in
+## greyscale and with motion disabled. No easing or delay on a killing blow.
+func _draw_health() -> void:
+	var value := health_fraction()
+	if value < 0.0:
+		return
+	var k := _k()
+	var box := _health_rect()
+	var low := value > 0.0 and value <= 0.25
+	var metal := Color("ffe19a") if low else Color("c39860")
+	var ruby := Vision.tone(_profile, true, Color("ff635b") if low else Color("e04358"))
+	var dark := Color("100f20")
+	var paper := Color("fff1ce")
+	var origin := box.position
+	var cut := 8.0 * k
+	var plate := PackedVector2Array([origin + Vector2(cut, 0), Vector2(box.end.x - cut, origin.y),
+		Vector2(box.end.x, origin.y + cut), box.end - Vector2(0, cut), box.end - Vector2(cut, 0),
+		Vector2(origin.x + cut, box.end.y), Vector2(origin.x, box.end.y - cut), origin + Vector2(0, cut)])
+	bars.draw_colored_polygon(plate, Color(dark, 0.93))
+	plate.append(plate[0])
+	bars.draw_polyline(plate, metal, maxf(1.0, k), true)
+	var centre := origin + Vector2(20, 17) * k
+	var heart := PackedVector2Array()
+	for offset: Vector2 in [Vector2(0, 10), Vector2(-11, -1), Vector2(-11, -6),
+			Vector2(-7, -10), Vector2(-3, -10), Vector2(0, -7), Vector2(3, -10),
+			Vector2(7, -10), Vector2(11, -6), Vector2(11, -1)]:
+		heart.append(centre + offset * k)
+	bars.draw_colored_polygon(heart, ruby if value > 0.0 else dark)
+	heart.append(heart[0])
+	bars.draw_polyline(heart, paper, maxf(1.0, k), true)
+	if low:
+		bars.draw_line(centre - Vector2(0, 5) * k, centre, dark, 2.8 * k, true)
+		bars.draw_circle(centre + Vector2(0, 3.5) * k, 1.5 * k, dark, true, -1.0, true)
+	elif value > 0.0:
+		bars.draw_line(centre - Vector2(8, 4) * k, centre - Vector2(5, 7) * k, paper, 2.0 * k, true)
+	var track := Rect2(origin + Vector2(39, 11) * k, Vector2(153, 12) * k)
+	bars.draw_rect(track, Color("493143"))
+	if value > 0.0:
+		var fill := Rect2(track.position, Vector2(maxf(1, track.size.x * value), track.size.y))
+		bars.draw_rect(fill, ruby)
+		bars.draw_rect(Rect2(fill.position, Vector2(fill.size.x, 3 * k)), ruby.lightened(0.43))
+	for i in range(1, 4):
+		var point := track.position + Vector2(track.size.x * i / 4.0, 0)
+		bars.draw_line(point, point + Vector2(0, track.size.y), dark, maxf(1.0, 2 * k))
+	bars.draw_rect(track.grow(k), metal, false, maxf(1.0, k))
+	var font := OrdanFonts.name_font("en")
+	var px := maxi(10, roundi(21 * k))
+	var baseline := box.get_center().y + (font.get_ascent(px) - font.get_descent(px)) * 0.5
+	bars.draw_string(font, Vector2(origin.x + 197 * k, roundf(baseline)), "%d%%" % health_percent(value),
+		HORIZONTAL_ALIGNMENT_CENTER, 56 * k, px, metal if low else paper)
+
+
 func _draw_bars() -> void:
 	_profile = Vision.mode()
+	_draw_health()
 	if v2:
 		_draw_v2()
 		return
