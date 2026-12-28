@@ -696,3 +696,14 @@ test_pairs_time_crown
 test_pairs_salt_crust
 test_pairs_wave3ae
 test_pairs_ae_provenance
+test_pairs_keystone_return
+test_pairs_hanging_rubble
+test_pairs_weathering
+test_pairs_held_breath
+test_pairs_frost_seed
+test_pairs_supercool
+test_pairs_boomerang
+test_pairs_stone_hands
+test_pairs_wave3af
+test_pairs_af_provenance
+test_pairs_af_returns

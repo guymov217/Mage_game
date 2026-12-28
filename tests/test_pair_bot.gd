@@ -996,6 +996,77 @@ func test_cut_and_time_orders_choose_the_open_lane() -> void:
 	await Kit.close(self, m)
 
 
+func test_time_with_earth_air_ice_and_hands_reads_the_sighting() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "an open lane in the delayed view"):
+		await Kit.close(self, m)
+		return
+	m.bot._seen["incoming"] = []
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).slide(UP).normalized()
+	var rush := runner.merged({"pos": me.pos + axis * 2.7}, true)
+	var pen := runner.merged({"vel": Vector3.ZERO, "drawing": true}, true)
+	var writing := pen.merged({"pos": me.pos + axis * 8.4}, true)
+	var escape := writing.merged({"vel": axis * 4.2}, true)
+	var idle := writing.merged({"drawing":false}, true)
+	var none := {"earth+time": "", "time+earth": "", "air+time": "", "time+air": "",
+		"ice+time": "", "time+ice": "", "telekinesis+time": "", "time+telekinesis": ""}
+	_shadow_plays(sense, me, rush, "meet the charge before it closes", {
+		"earth+time": "burst", "time+earth": "nova", "air+time": "nova", "time+air": "nova",
+		"ice+time": "burst", "time+ice": "nova", "telekinesis+time": "burst", "time+telekinesis": "nova"})
+	_shadow_plays(sense, me, runner, "lead a runner or put a barrier ahead", {
+		"earth+time": "", "time+earth": "wall", "air+time": "burst", "time+air": "",
+		"ice+time": "bolt", "time+ice": "", "telekinesis+time": "wall", "time+telekinesis": ""})
+	_shadow_plays(sense, me, pen, "steady hand nearby", {
+		"earth+time": "beam", "time+earth": "", "air+time": "", "time+air": "beam",
+		"ice+time": "beam", "time+ice": "beam", "telekinesis+time": "", "time+telekinesis": "beam"})
+	_shadow_plays(sense, me, writing, "a distant glyph", {
+		"earth+time": "bolt", "time+earth": "bolt", "air+time": "beam", "time+air": "bolt",
+		"ice+time": "", "time+ice": "", "telekinesis+time": "bolt", "time+telekinesis": "bolt"})
+	_shadow_plays(sense, me, escape, "a moving glyph", {
+		"earth+time": "bolt", "time+earth": "bolt", "air+time": "", "time+air": "bolt",
+		"ice+time": "bolt", "time+ice": "", "telekinesis+time": "", "time+telekinesis": "bolt"})
+	_shadow_plays(sense, me, idle, "idle and dry", {
+		"air+time": "beam", "time+air": "", "time+ice": "", "telekinesis+time": "bolt", "time+telekinesis": ""})
+	_shadow_plays(sense, me, runner.merged({"airborne": true}, true), "the runner left the ground", none)
+	for scene: Dictionary in [rush, runner, pen, writing, escape, idle]:
+		_shadow_plays(sense, me, scene.merged({"ward": true}, true), "respect the raised Ward", none)
+		_shadow_plays(sense, me, scene, "no unsupported ending", none, ["rune"])
+	var plain := {"symbols": ["square"], "ending": "rune"}
+	var decide := func(hand: Array, foe: Dictionary, ending: String) -> Dictionary:
+		m.casters[1].forms_allowed = [ending]
+		for _attempt in 48:
+			var plan := sense.attack(me, foe, hand, plain)
+			if plan != plain:
+				t.eq(plan.ending, ending, "commit to an available ending")
+				return plan
+		return plain
+	t.eq(decide.call(BOOK.hanging_rubble, rush, "burst").symbols, BOOK.keystone_return, "throw the returning stone first")
+	t.eq(decide.call(BOOK.keystone_return, runner, "wall").symbols, BOOK.hanging_rubble, "leave rubble in the lane")
+	t.eq(decide.call(BOOK.supercool, runner, "bolt").symbols, BOOK.frost_seed, "lead the dry runner")
+	t.eq(decide.call(BOOK.stone_hands, idle, "bolt").symbols, BOOK.boomerang, "an idle target offers the return path")
+	t.eq(decide.call(BOOK.boomerang, escape, "bolt").symbols, BOOK.stone_hands, "reverse the hand for a moving glyph")
+	m.bot._seen["incoming"] = [{"pos": me.pos + axis, "vel": axis * 9.0}]
+	_shadow_plays(sense, me, pen, "outgoing shot offers no catch", {"time+air": "beam", "time+telekinesis": "beam"})
+	m.bot._seen["incoming"] = [{"pos": me.pos + axis, "vel": -axis * 9.0}]
+	_shadow_plays(sense, me, pen, "intercept before aiming at the pen", {"time+air": "wall", "time+telekinesis": "wall"})
+	_shadow_plays(sense, me, pen.merged({"ward": true}, true), "no catch against a Ward", none)
+	t.eq(decide.call(BOOK.weathering, pen, "wall").symbols, BOOK.held_breath, "arrest a real approach in the sighting")
+	m.bot._seen["incoming"] = []
+	pairs_of(m).water_floor.lay((idle.pos as Vector3).slide(UP), 0.92, 2.0)
+	t.check(sense.now(me, idle).wet, "visible wet floor")
+	_shadow_plays(sense, me, idle, "water changes the leading glyph", {
+		"air+time": "bolt", "time+air": "", "ice+time": "", "time+ice": "bolt"})
+	t.eq(decide.call(BOOK.held_breath, idle, "bolt").symbols, BOOK.weathering, "age a wet target")
+	t.eq(decide.call(BOOK.frost_seed, idle, "bolt").symbols, BOOK.supercool, "freeze standing water")
+	t.eq(decide.call(BOOK.supercool, idle.merged({"ward": true}, true), "bolt"), plain, "keep mana when both orders lose")
+	t.eq(decide.call(["hourglass"], idle, "bolt"), plain, "never invent a missing glyph")
+	m.casters[1].forms_allowed = []
+	await Kit.close(self, m)
+
+
 func _gem_at(c: Node) -> Vector3:
 	for g: Dictionary in c.gems:
 		return (g.at as Vector3) + UP * 0.8

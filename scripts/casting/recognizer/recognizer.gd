@@ -991,7 +991,11 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 				continue
 		# A broad corner window can split the last arc of a coil. Keep the
 		# whole reading only when both searches identify the same glyph.
-		if hy["kind"] == "corner" and hy["ending"] == "bolt" and float(hy["cue"]) < _lead_cue \
+		# A curved tip travels further than its chord. Count only the
+		# straight displacement when testing for a departing speed jump.
+		if hy["kind"] == "corner" and hy["ending"] == "bolt" \
+				and (float(hy["cue"]) < _lead_cue or (P.ts[-1] > P.ts[hy.cut] \
+				and pts[-1].distance_to(pts[hy.cut]) < _jump * glyph_speed * f.h * (P.ts[-1] - P.ts[hy.cut]))) \
 				and best["kind"] == "burst" and inner_stops.is_empty() and int(best["loops"]) == 0 and int(lp["loops"]) == 0 \
 				and sr["label"] != "" and sr["label"] == sr0["label"] and conf0 >= 0.8 \
 				and cum[int(hy["cut"])] >= 0.90 * total and _coil_continues(pts, int(hy["cut"]), sr0["feat"]):
@@ -1809,6 +1813,22 @@ func _fast_fold(hyps: Array, pts: PackedVector2Array, times: PackedFloat32Array,
 		var bounds := _bbox(glyph)
 		var tail := pts.slice(cut)
 		var cl := _classify_tail(tail, glyph, bounds, caster, {"stop": false})
+		# A blended edge can hide the hook's start. Include one earlier
+		# sample only when both legs still accelerate, and the prefix
+		# matches the same glyph more clearly than the apparent Rune.
+		if cl.is_empty() and cut > 5 and times[tip] > times[cut - 1] \
+				and pts[tip].distance_to(pts[cut - 1]) >= _jump * pace * (times[tip] - times[cut - 1]):
+			cut -= 1
+			glyph = pts.slice(0, cut + 1)
+			bounds = _bbox(glyph)
+			tail = pts.slice(cut)
+			cl = _classify_tail(tail, glyph, bounds, caster, {"stop": false})
+			if cl.get("ending", "") != "imbue":
+				continue
+			var bend := cut + int(cl.apex)
+			if bend >= pts.size() - 1 or times[-1] <= times[bend] \
+					or pts[-1].distance_to(pts[bend]) < _jump * pace * (times[-1] - times[bend]):
+				continue
 		if cl.get("ending", "") != "imbue" or _tail_closes(tail, glyph, bounds):
 			continue
 		var apex := cut + int(cl.apex)

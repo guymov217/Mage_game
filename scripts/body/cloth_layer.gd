@@ -392,6 +392,16 @@ func apply_op(f: Fighter, o: Dictionary) -> int:
 		return 0
 	var L := surf.lay
 	match String(o.op):
+		"wind_dry":
+			if not surf.fronts.is_empty():
+				_out(surf)
+			for cell_: int in surf.damp_cells.keys():
+				surf.set_frost(cell_, 0.0)
+				surf.set_wet(cell_, 0.0)
+				surf.set_flag(cell_, ClothSurface.FROZEN, false)
+			surf.damp = false
+			_soak.erase(f.get_instance_id())
+			return 0
 		"slit":
 			return _slit(f, surf, o)
 		"cut":
@@ -903,6 +913,8 @@ static func frost(f: Fighter, part: VoxelPart, at: Vector3, k: float) -> void:
 
 func _frost_op(surf: ClothSurface, o: Dictionary) -> void:
 	var r := float(o.r)
+	if surf.damp and is_instance_valid(surf.p) and preload("res://scripts/duel/pairs/liquid_delay.gd").holds(surf.p, surf.p.to_global(o.c)):
+		return
 	for s in surf.lay.near(o.c, r):
 		if surf.opened(s) and not surf.has(s, ClothSurface.FLAP):   # (a flap hanging is cloth still: it freezes)
 			continue

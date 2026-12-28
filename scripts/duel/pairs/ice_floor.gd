@@ -10,13 +10,15 @@ var riders := {}                     # id -> body
 
 
 func pour(at: Vector3, r: float) -> void:
+	if preload("res://scripts/duel/pairs/liquid_delay.gd").holds(cast, at):
+		return
 	if not preload("res://scripts/duel/pairs/salt_ground.gd").here(cast, at):
 		super(at, r)
 
 
 func _reach(k: Vector2i) -> void:
 	super(k)
-	if cells.has(k) and preload("res://scripts/duel/pairs/salt_ground.gd").here(cast, place(k)):
+	if cells.has(k) and (preload("res://scripts/duel/pairs/salt_ground.gd").here(cast, place(k)) or preload("res://scripts/duel/pairs/liquid_delay.gd").holds(cast, place(k))):
 		cells.erase(k)
 
 

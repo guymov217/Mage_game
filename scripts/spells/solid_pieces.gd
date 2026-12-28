@@ -1226,6 +1226,8 @@ func add_breakable(p: Piece, b: Breakable, at: Vector3, J: Vector3) -> void:
 	if J.length() > float(e.best):
 		e.best = J.length()
 		e.at = at
+		if p.has_meta(&"keystone_return"):
+			e["rewind_stone"] = p.get_meta(&"keystone_return")
 		if mark_boost.is_valid():
 			e.mark_piece = p
 
@@ -1248,7 +1250,10 @@ func _flush_breakables() -> void:
 		var strength := jv.length()
 		if strength > 0.0 and e.has("mark_piece") and mark_boost.is_valid():
 			strength = mark_boost.call(e.mark_piece, b, null, e.at, strength, jv.normalized(), null)
-		b.struck(e.at, strength, jv.normalized() if jv.length() > 1e-6 else Vector3.DOWN)
+		var direction := jv.normalized() if jv.length() > 1e-6 else Vector3.DOWN
+		var rewind_stone: Callable = e.get("rewind_stone", Callable())
+		if not rewind_stone.is_valid() or not rewind_stone.call(b, e.at, strength, direction):
+			b.struck(e.at, strength, direction)
 		stats["breakable"] = int(stats.get("breakable", 0)) + 1
 	_brk.clear()
 

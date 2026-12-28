@@ -1,6 +1,14 @@
 extends "res://tests/pair_kit.gd"
 ## A real offline duel, without the School Lab, whose books hold the unique pairs.
-const BOOK := {"salt_crust": ["hourglass", "wave"],
+const BOOK := {"stone_hands": ["hourglass", "C"],
+	"boomerang": ["C", "hourglass"],
+	"supercool": ["hourglass", "triangle"],
+	"frost_seed": ["triangle", "hourglass"],
+	"held_breath": ["hourglass", "spiral"],
+	"weathering": ["spiral", "hourglass"],
+	"hanging_rubble": ["hourglass", "square"],
+	"keystone_return": ["square", "hourglass"],
+	"salt_crust": ["hourglass", "wave"],
 	"time_crown": ["wave", "hourglass"],
 	"kiln": ["hourglass", "M"],
 	"rekindle": ["M", "hourglass"],

@@ -83,7 +83,9 @@ func contact(school: String, at: Vector3, r: float) -> void:
 			continue
 		match school:
 			"fire": pools.erase(s)
-			"ice": s.chill = 0.55
+			"ice":
+				if not preload("res://scripts/duel/pairs/liquid_delay.gd").holds(self, at):
+					s.chill = 0.55
 			"lightning": s.charge = 0.7
 
 

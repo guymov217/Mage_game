@@ -7697,5 +7697,370 @@
         "why": "Leave salt under a grounded rival."
       }
     ]
+  },
+  "earth+time": {
+    "script": "res://scripts/duel/pairs/keystone_return.gd",
+    "tuning": "lab.keystone_return",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Crack a passage through the facing cover."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "Catch a raised wand while it holds still."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Breach the far stone and catch the runner in the gap."
+      }
+    ]
+  },
+  "time+earth": {
+    "script": "res://scripts/duel/pairs/hanging_rubble.gd",
+    "tuning": "lab.hanging_rubble",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Leave stones between us and the rush."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Hang a wall across the run."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Let loose stones hang above the grounded rival."
+      }
+    ]
+  },
+  "air+time": {
+    "script": "res://scripts/duel/pairs/weathering.gd",
+    "tuning": "lab.weathering",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Weather the ground at your feet."
+      },
+      {
+        "form": "burst",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Fray a runner across the whirl."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "wet",
+          "no_ward"
+        ],
+        "why": "Catch a soaked robe inside the gust."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "far",
+          "still",
+          "no_ward"
+        ],
+        "why": "Scour a groove into the line of cover."
+      }
+    ]
+  },
+  "time+air": {
+    "script": "res://scripts/duel/pairs/held_breath.gd",
+    "tuning": "lab.held_breath",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Wind up attackers at the rim."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "shots",
+          "no_ward"
+        ],
+        "why": "Catch an incoming missile."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Gather a straight lane of air."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "Bank pressure on a distant caster."
+      }
+    ]
+  },
+  "ice+time": {
+    "script": "res://scripts/duel/pairs/frost_seed.gd",
+    "tuning": "lab.frost_seed",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Grow three crystals through a nearby limb."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "Feed the seed under a steady pen."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "runs",
+          "no_ward"
+        ],
+        "why": "A frost seed follows the runner."
+      }
+    ]
+  },
+  "time+ice": {
+    "script": "res://scripts/duel/pairs/supercool.gd",
+    "tuning": "lab.supercool",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Fill the nearby ring with cold."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "Cool the wet lane while the rival draws."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "wet",
+          "no_ward"
+        ],
+        "why": "Crystallise a wet cloak or pool."
+      }
+    ]
+  },
+  "telekinesis+time": {
+    "script": "res://scripts/duel/pairs/boomerang.gd",
+    "tuning": "lab.boomerang",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Throw three short return lines."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Make a pursuer cross the return path."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "no_ward"
+        ],
+        "why": "Send one piece at a steady foe."
+      }
+    ]
+  },
+  "time+telekinesis": {
+    "script": "res://scripts/duel/pairs/stone_hands.gd",
+    "tuning": "lab.stone_hands",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Lift loose stones around a rush."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "shots",
+          "no_ward"
+        ],
+        "why": "Turn incoming stones back."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Lift debris along a shooting lane."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "Fix a slow field round a caster."
+      }
+    ]
   }
 }

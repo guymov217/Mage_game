@@ -61,6 +61,7 @@ Counted from the data on 25 December. The older 24 also need their other forms: 
 | AC | 6 | About 10 minutes per order | Includes the crossed-loop replay, the extra duels and a second shoot with per-cast checks |
 | AD | 6 | About 9 minutes per order | Includes the closed-sign replay, two wind origins, 36 bot duels and a stone cover control |
 | AE | 6 | About 8 minutes per order | Includes the dry robe replay, wet wood, separated armour, 36 bot duels and reshooting the close camera |
+| AF | 8 | About eight minutes per order including repairs and a second camera pass | 192 perturbed releases, 136 focused checks, 519 logic checks, 36 duels and 24 takes |
 
 ### What to check in every batch (each of these was found late once)
 
@@ -681,6 +682,29 @@ The yard, rival, creature, equipment, counter and bot suites passed 86 checks an
 All 36 local bot rounds ended. Over twelve starts with only these pairs enabled, the bots planned all six, released five distinct orders and recorded damaging hits for those five. Pure Edge had two plans and no release there. In twelve full-book rounds no bot used one of the six. The twelve withheld controls had no new orders either. These results leave autonomous use and human balance open.
 
 For a camera check use `PAIR_SCENE=echo` with the ordinary wide Bolt, close Bolt and Wall sequence. The close takes match the queued hit to its actual limb, release and cast. Aim above the wrist to see Pure Edge score a worn plate. All eighteen takes were recorded with the courtyard score and the closer camera on the southern walkway. During review we rejected an earlier angle where a column hid the target.
+
+### AF. Borrowed time (`game/pairs-wave3af-2026-12-28`)
+
+| First, then second | When to choose it | Trade and escape |
+| --- | --- | --- |
+| Earth + Time | Cross the gap left by a borrowed slab before it returns. | Watch the opening and stay clear of the return path. |
+| Time + Earth | Hang stones in a firing lane. They block incoming shots before falling. | Move sideways while they hang. |
+| Air + Time | Push away a closing rival and fray loose equipment. | The wind can also close small cuts. |
+| Time + Air | Store passing gusts and missiles for a later discharge. | Leave the pocket before the release. |
+| Ice + Time | Plant a crystal that grows out through the far side of the struck limb. | Thaw the seed before it breaks through. |
+| Time + Ice | Freeze wet ground and embrittle a soaked robe when the clock snaps shut. | Find dry footing and shed water before the snap. |
+| Telekinesis + Time | Throw a loose piece down a lane and borrow its return trip. | Sidestep the returning stone. A stationary victim need not be hit twice. |
+| Time + Telekinesis | Catch a rival in a slow field where the hands can lift real debris. | Leave before the next throw or avoid ground with loose pieces. |
+
+The same two effects can compete for a loose stone. Stone Hands must release each original piece back to physics, and a cast may never collect the same piece twice. The paired direction pays for an outward throw and a return, with both paths tested against cover. A plain Telekinesis cast can still grip a living rival. A hand from either of these pairs cannot.
+
+A first-contact check follows the slab that was aimed at, even when a crosswind sends the stone into a different real prop. A separate screen takes the diverted shot without opening a gap. Supercool tests cover a moving toad already touching the tip, wet cloth, an actual pool on a floor seam and the ability to leave the bubble before it snaps. The early Wall warning shows rising hands for stone collection and outward wind vanes for the gust.
+
+On the first pass 190 of 192 perturbed releases were exact. A spiral tip was read as a Bolt and a blended return as a Rune. Check the speed along the departing chord and allow one preceding sample on a fast fold when both legs accelerate. Two original misses, each in a narrow and wide book, both local and network, accounted for the eight corrected decisions in 14,972 comparison reads. No other decoded outcome changed in that sample. Four paid traces, including real Bolt and Rune controls, are in test_fast_fold.
+
+On the final build all 192 first releases paid for the requested form. 92 primary methods, 44 additional methods and 519 logic checks passed. The largest overlap of the 28 projected Wall pairs at twelve metres was 0.502. All 36 tier-five versus tier-four duels ended. The focused set cast six of the eight orders and logged contacts for four. Neither Held Breath nor Supercool was selected there. The full-book bots chose none of the eight in those twelve seeds. The paid rival and creature checks are separate evidence. These samples leave natural choice frequency and player balance open.
+
+The movie probe recorded two Bolts and a Wall for each order. The second Bolt uses an arranged scene with an observed, paid contact. This includes the returning piece of borrowed cover, a stone that actually fell onto a limb, a returned missile, wet cloth and a real water surface. A camera-only second take looks across the southern walkway so the courtyard column no longer covers the close shot. All 24 releases and the eight contact checks passed on that recording.
 
 ### Planned roster
 

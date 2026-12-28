@@ -1,0 +1,100 @@
+extends "res://tests/hour_lane_kit.gd"
+const ID := "weathering"
+const ORDER := "air+time"
+
+
+func test_all_eight_endings_in_duel() -> void:
+	t.eq(Pairs.forms_of(BOOK[ID]), ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"], ORDER + " endings")
+	await forms_on_a_man([ID])
+
+
+func test_all_endings_on_a_moving_toad() -> void:
+	await forms_on_a_beast([ID])
+	await beast_bolt_and_coat(ID)
+
+
+func test_other_seat_and_real_ward() -> void:
+	await from_the_other_seat([ID])
+	await windy_ward(ID)
+
+
+func test_coat_sender_identity_and_bystander() -> void:
+	await windy_sleeve(ID)
+	await windy_beast(ID, false)
+	await windy_beast(ID, true)
+
+
+func test_bot_opportunities() -> void:
+	await hour_bot(ORDER)
+
+
+func test_years_cure_the_enemy_without_hiding_the_blow() -> void:
+	var m := await duel()
+	await lane(m, 6.0, 5.0)
+	var f := m.wizard(1).f
+	var c := await cast_pair(m, BOOK[ID], "bolt", f.torso.global_position)
+	if windy_paid(c, ID, "bolt"):
+		var marks: Dictionary = c.told
+		var left: VoxelPart = f.arm["L"].fore
+		var right: VoxelPart = f.arm["R"].fore
+		left.bleed = 0.43
+		right.bleed = 1.45
+		m.court.matter.add_part(left, "wet", 0.87)
+		m.court.matter.add_part(left, "cold", 0.74)
+		left.frozen_until = VoxelPart.clock() + 1.0
+		t.check(await until(HZ, func(): return marks.has("pressure")), "front hits a real rival")
+		t.check(marks.has("aged") and marks.has("clotted") and left.bleed <= 0.0 and right.bleed > 0.0, "a scratch closes and the large wound remains")
+		var state: Dictionary = m.court.matter.read(left)
+		t.check(state.wet <= 0.0 and state.cold <= 0.0 and left.frozen_until <= VoxelPart.clock(), "time wears off cold, ice and wet")
+	await Kit.close(self, m)
+
+
+func test_imbue_clots_a_new_scratch_but_never_an_artery() -> void:
+	var m := await lab_match(BOOK[ID])
+	await lane(m, 4.5, 5.0)
+	var me := m.wizard(0).f
+	var c := await cast_pair(m, BOOK[ID], "imbue", m.wizard(1).f.torso.global_position, 0.16)
+	if windy_paid(c, ID, "imbue"):
+		var left: VoxelPart = me.arm["L"].fore
+		var right: VoxelPart = me.arm["R"].fore
+		left.bleed = 0.45
+		right.bleed = 0.37
+		right.artery = 0.41
+		await Kit.steps(self, 12)
+		t.check(left.bleed == 0.0 and right.bleed > 0.0 and right.artery > 0.0 and c.coat > 0.0, "wet sleeve closes the small scratch only")
+	await Kit.close(self, m)
+
+
+func test_a_single_exposed_face_ages_and_still_stops_the_front() -> void:
+	var m := await duel()
+	await lane(m, 7.0, 5.0)
+	var f := m.wizard(1).f
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(0.27, 2.7, 2.8)
+	var b := Breakable.make(m.court, "ac_low_wall", "stone", foot_of(f) - Vector3.RIGHT * 1.81, 0.0, shape, UP * 1.35, [], {}, false)
+	b.has_chunk_model = false
+	await Kit.steps(self, 3)
+	var hp := b.hp
+	var c := await cast_pair(m, BOOK[ID], "bolt", f.torso.global_position)
+	if windy_paid(c, ID, "bolt"):
+		var marks: Dictionary = c.told
+		var cuts: Dictionary = c.faces
+		await Kit.steps(self, HZ)
+		t.check(not b.broken and hp > b.hp and cuts.get(b.get_instance_id(), []).size() == 1, "a face loses material at most once")
+		t.check(marks.has("eroded") and not marks.has("pressure"), "the deeper stone remains cover")
+	await Kit.close(self, m)
+
+
+func test_earth_stops_air_chaos_only_scrambles_its_clock() -> void:
+	for school: String in ["earth", "chaos"]:
+		var m := await duel()
+		await lane(m, 6.0, 5.0)
+		var c := await cast_pair(m, BOOK[ID], "bolt", m.wizard(1).f.torso.global_position)
+		if windy_paid(c, ID, "bolt") and t.check(not c.fronts.is_empty(), "a travelling front"):
+			var marks: Dictionary = c.told
+			var q: Dictionary = c.fronts[0]
+			pairs_of(m).touch(school, "bolt", q.from + q.dir * q.head)
+			await Kit.steps(self, HZ)
+			t.check(marks.has("scrambled" if school == "chaos" else "blocked"), "contact registered")
+			t.check(not marks.has("aged") and marks.has("pressure") == (school == "chaos"), "chaos leaves physical pressure")
+		await Kit.close(self, m)

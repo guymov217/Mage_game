@@ -124,6 +124,7 @@ const PRESSURE := {
 const COVER := ["earth+arcane","arcane+earth","air+arcane","arcane+air","telekinesis+arcane","arcane+telekinesis"]
 var _cover_profile := false
 const ECHO := ["blades+arcane","arcane+blades","fire+time","time+fire","water+time","time+water"]
+const HOUR := ["earth+time","time+earth","air+time","time+air","ice+time","time+ice","telekinesis+time","time+telekinesis"]
 const TAKE_S := 2.6
 const WIDE_S := 1.7
 const REST := 300          ## steps between two takes, picture off
@@ -249,6 +250,13 @@ func _run() -> void:
 			return
 		if reel.is_empty():
 			reel = PackedStringArray(COVER)
+	var hour_demo := OS.get_environment("PAIR_SCENE")=="hour"
+	if hour_demo:
+		if not check(not film_endings and OS.get_environment("SECOND") in ["","wall"] and OS.get_environment("CAST") in ["","0","1","2"],"hour standard takes"):
+			get_tree().quit(2)
+			return
+		if reel.is_empty():
+			reel = PackedStringArray(HOUR)
 	var echo_demo := OS.get_environment("PAIR_SCENE")=="echo"
 	if echo_demo:
 		if not check(not film_endings and OS.get_environment("SECOND") in ["","wall"] and OS.get_environment("CAST") in ["","0","1","2"],"echo standard takes"):
@@ -258,6 +266,8 @@ func _run() -> void:
 			reel = PackedStringArray(ECHO)
 	for item in reel:
 		_pair_id = item.strip_edges()
+		if hour_demo and not check(_pair_id in HOUR,"hour order "+_pair_id):
+			continue
 		if echo_demo and not check(_pair_id in ECHO,"echo order "+_pair_id):
 			continue
 		if cover and not check(_pair_id in COVER,"cover order "+_pair_id):
@@ -273,7 +283,7 @@ func _run() -> void:
 		# Give each angle fresh skin so each hit earns its own wound.
 		var blade := OS.get_environment("PAIR_SCENE") == "wounds" and _pair_id in ["blades+blood", "blood+blades"] and not film_endings and OS.get_environment("CAST") == ""
 		var pressure := OS.get_environment("PAIR_SCENE") == "pressure" and PRESSURE.has(_pair_id) and not film_endings and OS.get_environment("CAST") == ""
-		var fresh := stock or blade or pressure or ((cover or echo_demo) and OS.get_environment("CAST")=="")
+		var fresh := stock or blade or pressure or ((cover or echo_demo or hour_demo) and OS.get_environment("CAST")=="")
 		for index in (3 if fresh else 1):
 			_stands = false
 			_drawing = false
@@ -319,7 +329,9 @@ func _session(id: String, single := -1) -> void:
 	var cover_demo := OS.get_environment("PAIR_SCENE") in ["cover","cover_gap"] and id in COVER
 	var echo_demo := OS.get_environment("PAIR_SCENE")=="echo" and id in ECHO
 	var echo_close: bool = echo_demo and "close" in casts[0]
-	if echo_close:
+	var hour_demo := OS.get_environment("PAIR_SCENE")=="hour" and id in HOUR
+	var hour_close: bool = hour_demo and "close" in casts[0]
+	if echo_close or hour_close:
 		shot.arena = "courtyard"
 		_stands = true
 	_cover_profile = cover_demo and id=="earth+arcane" and "close" in casts[0]
@@ -345,7 +357,7 @@ func _session(id: String, single := -1) -> void:
 	var live := {}
 	if cover_demo:
 		_cover_watch(id,live)
-	if echo_close:
+	if echo_close or hour_close:
 		_echo_watch(id,live)
 	if remains and id == "telekinesis+necromancy":
 		live.airborne = true
@@ -401,6 +413,8 @@ func _session(id: String, single := -1) -> void:
 	for i in 2:
 		if _cover_profile:
 			m.wizard(i).f.teleport(Vector3((i-0.5)*7.5,0.0,5.0),true)
+		elif hour_close:
+			m.wizard(i).f.teleport(Vector3((i-0.5)*5.5,0.0,5.0),true)
 		elif echo_close:
 			m.wizard(i).f.teleport(Vector3((i-0.5)*5.2,0.0,5.0),true)
 		elif remains:
@@ -439,7 +453,7 @@ func _session(id: String, single := -1) -> void:
 		var foe := m.wizard(1).f
 		if iron_demo:
 			observed.clear()
-		if std and _shot > 0 and not (single >= 0 and (wound_demo or pressure_demo or cover_demo or echo_demo)):
+		if std and _shot > 0 and not (single >= 0 and (wound_demo or pressure_demo or cover_demo or echo_demo or hour_demo)):
 			get_viewport().disable_3d = not film_endings
 			await Kit.steps(self, REST)              # (a man held a moment ago cannot be held again: defense.cc_immunity_s)
 			for i in 2:
@@ -550,7 +564,7 @@ func _session(id: String, single := -1) -> void:
 		if std:
 			var receipt: CastEvent = pairs_of(m).last.ev if out else m.casters[0].charge.ev
 			var spell: SpellSpec = receipt.spec
-			if cover_demo or echo_demo:
+			if cover_demo or echo_demo or hour_demo:
 				live.receipt = receipt
 				live.wanted = int(pairs_of(m).serial)+1
 			if pressure_demo:
@@ -577,6 +591,10 @@ func _session(id: String, single := -1) -> void:
 		elif echo_close and id == "blades+arcane":
 			# Sight the upper breastplate over the wand wrist before release.
 			aim_at(m,foe.torso.global_position + UP * 0.16)
+		elif hour_close:
+			_hour_stage(id,foe,live)
+			await Kit.steps(self,3)
+			aim_at(m,live.foot+UP*1.16 if id=="earth+time" else foe.torso.global_position)
 		elif echo_close or (cover_demo and "close" in row):
 			aim_at(m,foe.torso.global_position)
 		if setup and id == "size+ice":
@@ -625,6 +643,8 @@ func _session(id: String, single := -1) -> void:
 			_cover_view(foe,live,true)
 		elif remains:
 			_remains_view(star, live, true)
+		elif hour_close and id in ["earth+time","time+earth","time+telekinesis","telekinesis+time"]:
+			_hour_view(id,foe,true)
 		elif "close" in row or "self" in row:
 			_close_up(star, true)
 		_due = Array(OS.get_environment("AT").split_floats(",")) if stills != "" else []
@@ -632,11 +652,13 @@ func _session(id: String, single := -1) -> void:
 		var answer := id == "telekinesis+ice" and "close" in row
 		var replied := false
 		for i in n:
-			if (cover_demo or echo_demo) and i == 6:
+			if hour_close and id=="time+air" and live.notes.has("pressure") and not live.has("challenge"):
+				_hour_challenge(foe,live)
+			if (cover_demo or echo_demo or hour_demo) and i == 6:
 				var release: Variant = pairs_of(m).last
 				var receipt: CastEvent = live.receipt
 				var valid: bool = is_instance_valid(release) and release != before and release.is_inside_tree() and release.ev == receipt and release.spec == receipt.spec and release.source == m.wizard(0).f and receipt.stroke != null and receipt.slot == 0 and release.home.room.paid(receipt) and release.cast_id == live.wanted and receipt.get_meta(&"unique_pair",-1) == live.wanted
-				check(valid, ("echo release " if echo_demo else "cover release ")+id+" "+row[1])
+				check(valid, ("hour release " if hour_demo else ("echo release " if echo_demo else "cover release "))+id+" "+row[1])
 				if valid and _cover_profile:
 					if check(release.thrown.size()==1,"one paid stone left the hand"):
 						live.rock = release.thrown[0]
@@ -666,6 +688,8 @@ func _session(id: String, single := -1) -> void:
 				_cover_view(foe,live,false)
 			elif remains:
 				_remains_view(star, live, false)
+			elif hour_close and id in ["earth+time","time+earth","time+telekinesis","telekinesis+time"]:
+				_hour_view(id,foe,false)
 			elif close.current:
 				_close_up(star, false)
 			await get_tree().physics_frame
@@ -673,6 +697,8 @@ func _session(id: String, single := -1) -> void:
 			_cover_validate(id,live,foe)
 		if echo_close:
 			_echo_validate(id,live,foe)
+		if hour_close:
+			_hour_validate(id,live,foe)
 		if pressure_close:
 			print("FILM pressure ", id, " ", _frame, " ", observed.keys())
 			check(live.get("contact", false), "rival contact " + id + " " + PRESSURE[id])
@@ -883,7 +909,7 @@ func _close_up(foe: Fighter, cut: bool) -> void:
 	var own := foe == m.wizard(0).f
 	# In the east lane the north pillar can hide the torso even when
 	# the centre ray clears its edge. Stay on the open south walkway.
-	if OS.get_environment("PAIR_SCENE") == "echo" and not own:
+	if OS.get_environment("PAIR_SCENE") in ["echo", "hour"] and not own:
 		var eye := Vector3(at.x - 2.32, at.y + 0.94, minf(7.55, at.z + 2.48))
 		var view := Transform3D(Basis.IDENTITY, eye).looking_at(at + UP * 0.08, UP)
 		close.global_transform = view if cut else close.global_transform.interpolate_with(view, 0.055)
@@ -1008,13 +1034,13 @@ func _cover_edge(f: Fighter) -> Vector3:
 	return near
 
 
-func _cover_stage(foe: Fighter,live: Dictionary,gap: bool) -> Vector3:
-	var edge := _cover_edge(foe)
+func _cover_stage(foe: Fighter,live: Dictionary,gap: bool,base := Vector3.INF) -> Vector3:
+	var edge := base+UP*1.16 if base.is_finite() else _cover_edge(foe)
 	if not edge.is_finite():
 		return Vector3.INF
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(0.42,2.46,2.68)
-	var foot := Vector3(edge.x-(0.93 if gap else 0.084)-0.21,0.0,edge.z)
+	var foot := base if base.is_finite() else Vector3(edge.x-(0.93 if gap else 0.084)-0.21,0.0,edge.z)
 	var slab := Breakable.make(m.court,"ac_low_wall","stone",foot,0.0,shape,UP*1.23,[],{},false,2.0)
 	slab.has_chunk_model = false
 	# Cladding is local to the real body. It occupies the same footprint.
@@ -1120,6 +1146,8 @@ func _echo_watch(id: String,live: Dictionary) -> void:
 		for row: Dictionary in m.court.hits._q:
 			if row.f==rival and row.get("cast",-1)==c.cast_id and row.ev.get_meta(&"pair","")==id and row.ev.caster_id==c.source.slot:
 				live.queue[row.ev] = row.part
+		if id in HOUR:
+			_hour_note(id,c,what,value,rival,live)
 		if what=="dropped" and id=="arcane+blades":
 			for node: Node in get_tree().get_nodes_in_group(&"unlaced_plates"):
 				if node is RigidBody3D and node.wearer==rival and node.socket==rival.by_name.get(value):
@@ -1170,3 +1198,172 @@ func _echo_validate(id: String,live: Dictionary,foe: Fighter) -> void:
 		"time+water":
 			check(notes.get("hit")==p and live.get("slow",false) and notes.get("brine")==foe and hits.size()==1,"echo slowing brine without a second hit")
 			check(notes.has("salt") and at.salt>at.bubble and live.get("dry",false),"echo dry fighter and ground salt")
+
+
+# Ordinary physical debris with a matching visible mesh. Always on
+# the floor before release. The spell alone owns subsequent motion.
+func _hour_rock(at: Vector3,live: Dictionary) -> void:
+	var rock := Breakable.Piece.new()
+	rock.collision_layer = Breakable.LAYER_RUBBLE
+	rock.mass = 0.77
+	rock.freeze = true
+	rock.set_meta(&"kind","stone")
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3.ONE*0.16
+	shape.shape = box
+	rock.add_child(shape)
+	var skin := VoxelShape.new()
+	rock.add_child(skin)
+	var cells := []
+	for j in 2:
+		for i in 2:
+			for k in 2:
+				var colour := Color("a69c90") if (i+j+k)%3 else Color("665e62")
+				cells.append(VoxelShape.cube(Vector3(i-0.5,j-0.5,k-0.5)*0.08,0.08,colour,0.0,0.86))
+	skin.set_cubes(cells)
+	rock.position = m.court.to_local(at.slide(UP)+UP*0.081)
+	m.court.add_child(rock)
+	rock.add_to_group(&"ammo")
+	Debris.count(rock)
+	live.stock.append(rock.get_instance_id())
+
+
+func _hour_stage(id: String,foe: Fighter,live: Dictionary) -> void:
+	live.stock = []
+	live.pitch = []
+	var mid := foe.torso.global_position
+	match id:
+		"earth+time":
+			# The actual stone travels outward and back through the
+			# space just behind the screen. Nobody warps into its path.
+			var base := mid.slide(UP)-Vector3.RIGHT*0.79
+			_cover_stage(foe,live,false,base)
+			check(is_instance_valid(live.get("screen")) and not live.screen.whole_shape.disabled,"hour visible stone in front of rival")
+		"air+time":
+			# The same minor and major bleed preconditions as the paid
+			# Weathering test. No event, knockback or cast is fabricated.
+			var left: VoxelPart = foe.arm.L.fore
+			var right: VoxelPart = foe.arm.R.fore
+			left.bleed = 0.43
+			right.bleed = 1.45
+			live.scratch = left
+			live.deep = right
+		"time+air":
+			_hour_rock(mid+Vector3.BACK*0.68,live)
+			pairs_of(m).scar.smoke(mid+Vector3.FORWARD*0.66,0.43,3.9)
+		"time+ice":
+			live.floor_at = mid.slide(UP)
+			var pool: Dictionary = pairs_of(m).water_floor.lay(live.floor_at,1.48,3.84)
+			Matter.current.wet_part(foe.torso,0.98)
+			var cloth := ClothLayer.surface(foe.torso)
+			if cloth!=null:
+				for i in cloth.n:
+					if cloth.is_cloth(i) and not cloth.opened(i):
+						cloth.set_wet(i,1.0)
+			check(cloth!=null and cloth.damp and not pool.is_empty(),"hour actual wet robe and water")
+		"telekinesis+time":
+			_hour_rock(m.wizard(0).f.torso.global_position+Vector3(1.28,0.0,0.56),live)
+		"time+telekinesis":
+			_hour_rock(mid+Vector3.BACK*0.71,live)
+			_hour_rock(mid+Vector3.FORWARD*0.71,live)
+
+
+func _hour_challenge(foe: Fighter,live: Dictionary) -> void:
+	# Ordinary incoming projectile, as in the Held Breath cargo probe.
+	# It has a separate source and ID and cannot certify the paid blow.
+	var to := m.wizard(0).f.torso.global_position
+	var from := foe.torso.global_position+(to-foe.torso.global_position).slide(UP).normalized()*0.7
+	var p := SpellPhysics.bolt({"cast":991,"school":"earth","from":from,"to":to,"size":"medium","charge":1.0,"caster":foe,"speed":14.0,"J":24.0})
+	live.challenge = p
+	check(p!=null and p.caster==foe,"hour incoming physical missile")
+
+
+func _hour_note(id: String,c: Node,what: String,value: Variant,foe: Fighter,live: Dictionary) -> void:
+	if id=="earth+time" and what=="breach":
+		live.gap_open = value==live.screen and live.screen.whole_shape.disabled
+	if id=="time+earth" and what=="hung":
+		live.held = not c.blocks.is_empty() and is_instance_valid(c.blocks.back().body) and c.blocks.back().body.is_inside_tree()
+	if id=="time+earth" and what=="released":
+		live.falling = c.blocks.is_empty() and c.thrown.any(func(p):return p.cast==c.cast_id and p.caster==c.source and p.mat=="stone_chunk" and p.vel.y<0.0)
+	if id=="air+time" and what=="aged":
+		live.triage = live.scratch.bleed<=0.0 and live.deep.bleed>0.0
+	if id in ["time+earth","time+ice","time+air","time+telekinesis"] and what in ["hit","pressure"]:
+		live.slow = c.clockwork.speed(foe)<1.0
+	if id=="time+air" and what=="released":
+		live.push = float(c.turned.get(foe.get_instance_id(),0.0))
+	if id=="time+air" and what=="sent_back":
+		var p: SolidPieces.Piece = live.get("challenge")
+		live.sent = p!=null and value==p.id and p.caster==c.source and p.cast==c.cast_id and p.has_meta(&"catcher_return") and not p.has_meta(&"catcher_hold")
+	if id=="ice+time" and what=="seed":
+		var q: Dictionary = c.marks.get(foe.get_instance_id(),{})
+		live.stud = not q.is_empty() and q.stud.holds()
+	if id=="time+ice" and what=="snap":
+		live.ice = c.ice!=null and c.ice.has(live.floor_at)
+		var shirt := ClothLayer.surface(foe.torso)
+		# Freezing consumes the water. Only accept cells claimed by
+		# this spell on the staged robe, after their state changed.
+		if shirt != null:
+			for row: Dictionary in c.shirts:
+				if row.cloth != shirt:
+					continue
+				for i: int in row.cells:
+					if shirt.has(i, ClothSurface.FROZEN) and not shirt.opened(i) and shirt.wet_of(i) == 0.0:
+						live.frost = true
+						break
+		print("FILM supercool floor ",live.ice," robe ",live.get("frost",false)," slow ",live.get("slow",false))
+	if id=="time+telekinesis" and what=="pitched" and value in live.stock:
+		live.pitch.append(value)
+
+
+func _hour_validate(id: String,live: Dictionary,foe: Fighter) -> void:
+	var hits: Array = live.hits
+	var n: Dictionary = live.notes
+	var at: Dictionary = live.at
+	var who := foe.get_instance_id()
+	print("FILM hour ",id," serial ",live.wanted," contacts ",hits.size()," staged ",live.stock," notes ",at)
+	if not check(n.get("paid_off")==foe and not hits.is_empty() and hits.all(func(q):return q.queued and is_instance_valid(q.limb) and q.limb.fighter==foe),"hour paid contact "+id):
+		return
+	var p: VoxelPart = hits[0].limb
+	match id:
+		"earth+time":
+			check(live.get("gap_open",false) and n.get("ejected")==foe and at.ejected>at.breach and hits.size()==1,"hour the borrowed stone struck on its return")
+			check(n.has("set_back") and is_instance_valid(live.screen) and not live.screen.whole_shape.disabled,"hour real cover restored")
+		"time+earth":
+			check(n.get("hit")==p and live.get("slow",false) and live.get("held",false) and live.get("falling",false) and at.released>at.hung,"hour solid suspended stones released by gravity")
+			if n.has("landed"):
+				check(hits.size()>1 and hits.any(func(q):return q.limb==n.landed),"hour falling stone reached a real limb")
+		"air+time":
+			check(n.get("aged")==who and n.has("pressure") and n.has("clotted") and live.get("triage",false),"hour wind ages a scratch without curing a deep wound")
+		"time+air":
+			check(n.get("pressure")==who and live.get("slow",false) and n.get("released")==who and live.get("push",0.0)>0.0 and n.has("blast") and at.blast>at.pressure,"hour paid gust after the slow")
+			check(n.get("wound_debris") in live.stock and n.has("wound_mist") and n.has("carried") and live.get("sent",false) and n.get("wound_shot")==n.get("sent_back"),"hour captured projectile and mist genuinely return")
+		"ice+time":
+			check(n.get("seed")==p and live.get("stud",false) and n.get("grown")==p and at.grown>at.seed and hits.size()==2 and hits[1].limb==p and hits[1].event.has_meta(&"seed_exit") and not hits[1].event.can_sever,"hour one ice exit from the struck limb")
+		"time+ice":
+			check(n.get("hit")==p and live.get("slow",false) and n.has("snap") and at.snap>at.hit and live.get("ice",false) and live.get("frost",false),"hour delayed freezing on a real floor and robe")
+		"telekinesis+time":
+			check(n.get("gripped") in live.stock and n.get("pressure")==who and n.has("rest") and n.has("reversing") and at.reversing>at.rest and n.has("rewound") and n.get("rearmed")==n.gripped,"hour original debris struck and returned to hand")
+		"time+telekinesis":
+			check(n.get("pressure")==who and live.get("slow",false) and n.get("pelted") in live.pitch and n.get("payload_contact")==who and hits.size()>1,"hour a real pitched stone struck the slowed rival")
+
+
+func _hour_view(id: String,foe: Fighter,cut: bool) -> void:
+	var at := foe.torso.global_position
+	var focus := Vector3(at.x-0.36,1.26,at.z)
+	# The walkway north of this lane has a pillar directly in front
+	# of the rival. Look across the open side to keep the stones and
+	# the struck limb in view. Stay inside the southern boundary.
+	var eye := Vector3(focus.x+1.38,2.28,minf(7.52,focus.z+2.94))
+	if id=="telekinesis+time":
+		focus = focus.lerp(m.wizard(0).f.torso.global_position,0.43)
+		eye = Vector3(focus.x+0.52,3.09,minf(7.54,focus.z+3.30))
+	elif id=="time+earth":
+		focus.y = 1.51
+		eye = Vector3(focus.x-1.64,2.13,minf(7.51,focus.z+2.98))
+	elif id=="time+telekinesis":
+		eye = Vector3(focus.x-2.25,2.57,minf(7.55,focus.z+2.65))
+	var pose := Transform3D(Basis.IDENTITY,eye).looking_at(focus,UP)
+	close.global_transform = pose if cut else close.global_transform.interpolate_with(pose,0.07)
+	close.fov = 65.0 if id=="telekinesis+time" else 53.0
+	close.current = true

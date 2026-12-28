@@ -506,6 +506,10 @@ func impact(a: Creature, school: String, form: String, power: float, at: Vector3
 		if spell.has_meta(&"pair_contact"):
 			var original: HitEvent = spell.get_meta(&"pair_contact")
 			ev.can_sever = original.can_sever
+			# Boomerang holds its stone. Preserve the impact school for
+			# creature reactions, but never start a grip on the victim.
+			if original.get_meta(&"pair", "") == "telekinesis+time" and original.has_meta(&"mark_motion"):
+				ev.set_meta(&"mark_motion", original.get_meta(&"mark_motion"))
 			for key: StringName in [&"bone_safe", &"no_auto_ignite"]:
 				if original.has_meta(key):
 					ev.set_meta(key, original.get_meta(key))
