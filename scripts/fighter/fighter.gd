@@ -9900,6 +9900,15 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 				res.armor = true
 				res.armor_mat = "stone"
 				return res
+	# A glass sleeve intercepts one light edge. An enemy's glazed plate
+	# listens only to its own physical contact and breaks after the hit.
+	if not detached and part.has_meta(&"ord_glass_plate"):
+		var glaze: Variant = part.get_meta(&"ord_glass_plate")
+		if is_instance_valid(glaze) and glaze.glass_blow(part, lp, type, J):
+			res.blocked = true
+			res.armor = true
+			res.armor_mat = "glass"
+			return res
 	var near := [] if detached else _armor_near(part, lp, V * S * 1.7)
 	var armor_f := 1.0   # what the armour left of the blow (the cap on a blow shrinks with it)
 	var stopped := false   # an edge or a point the plate took: only its weight goes on, as a blunt blow

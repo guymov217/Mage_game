@@ -68,6 +68,7 @@ Counted from the data on 25 December. The older 24 also need their other forms: 
 | AJ | 6 | Six orders, eight forms, 144 paid first releases. 83 primary, 47 additional, 520 logic checks. 36 duels ended. 18 filmed takes with six attributed contacts. Three orders still lack hits in natural bot matches. |
 | AK | 6 | 144 paid first releases across eight forms. 88 focused, 71 related and 520 logic checks. 36 seeded duels and 18 filmed takes including six paid contacts. |
 | AL | 6 | 144 first releases across eight forms. 149 distinct combat and related checks, 522 logic checks, 36 seeded duels and 18 filmed takes. |
+| AM | 6 | 144 paid first drawings across eight forms, 166 focused and related checks, 522 logic checks and 36 seeded duels in 22 min 4 s of queued work. Six orders averaged 3 min 41 s each in that queue. Import, compilation and filming were separate. |
 
 ### What to check in every batch (each of these was found late once)
 
@@ -825,6 +826,29 @@ All 144 noisy first attempts launched the requested paid actor at three drawing 
 All three groups of 12 matches ended. In table order the restricted group produced 6, 6, 2, 3, 4 and 6 releases with 3, 3, 0, 2, 2 and 0 credited hits. There were 2, 3, 0, 0, 1 and 0 corresponding direct contacts. The full-book bots chose none of these orders. The duels provide no general balance verdict or evidence that the bots can exploit every reaction. Keep Clay and Petrify in particular on the tactical review list. Separate targeted encounters and 18 recorded takes check the paid actor, the actual struck part and a visible material change. These are local checks. Multiplayer testing remains separate.
 
 In close views a clay spot stays on the armour while a clay plate falls away. The two bronze walls share a gutter silhouette, and the two stone floors read similarly at a distance. Their material response is easier to tell apart on the target than from the floor alone. Keep distant identification in visual playtesting.
+
+### AM. Catch a gust, turn armour to glass or weigh down a limb (`game/pairs-wave3am-2026-12-28`)
+
+| First, then second | When to choose it | Trade and escape |
+| --- | --- | --- |
+| Air + Alchemy | A gust pulls one facing cell off a plate or tears an opening in light cover. A second shot can pass through the opening. | A thick wall holds. A reversal can rescue the cell before it comes loose. The initial gust spends the blocked lane. The detached shell keeps the shape of the removed cell and collides only with the scenery. |
+| Alchemy + Air | Turn the target's hem into a sail, then use a gust from the side to push the wearer out of cover. | The sail needs another impulse. Cut it away, burn it or reverse the mark. |
+| Ice + Alchemy | Turn the point of impact into a brittle glass spot. Use the glass to see through a damaged panel. | The rest of the armour stays intact. Another wall still blocks sight and the glass can stop a shot. |
+| Alchemy + Ice | Glaze a whole piece of armour and leave a slippery approach. Catch a runner who cannot stop at the edge. | Walk around the slick. Sound can shatter the glass and a reversal clears the slide. |
+| Telekinesis + Alchemy | Throw a loose stone and bind its weight to the limb it hits immediately. | A guarded or intercepted throw loses its load. No nearby stone means no borrowed mass. |
+| Alchemy + Telekinesis | Mark a limb near rubble so that a stone flies in for a second strike. | The hand needs a visible stone in reach. Arcane can interrupt the grab. Once airborne the stone can be intercepted or dodged. |
+
+Resin aims once using the struck part's contact velocity. A fragment crossing that aim can screen the target. The clear route must deliver the original stone's mass, while a screen introduced in flight must take the collision without transferring the load. A separate exposed route requires evidence of the first collider if the shot fails. The glass break sound now ignores retired panels during room cleanup.
+
+Sight Glass carries a diamond and a lens on each face. Glass Run has sloping ripples. Tests project the bright details onto each side after the wall arms. The two patterns overlap by 12.2% at three metres and 9.4% at twelve. Removing a pane also removes its details and leaves the next pane intact. For Birdlime the bot now checks whether a stationary or retreating rival can be reached by the disc. It can still try to catch a pursuer at the edge.
+
+On the candidate build the six orders covered all eight endings against a wizard and a moving toad. Each of the 144 slightly altered first drawings matched its intended order and ending, spent mana and launched. This covers three chosen drawing presets for each ending. The combat checks exercise both seats, a blocked shot, a switch of allegiance and an intervening hit.
+
+All 36 bot matches ended. Across 12 matches restricted to these orders the bots planned 43 casts, released 29 and registered seven tagged landing events. A single release can produce multiple events. Sight Glass, Birdlime and Resin Crust had zero tagged events in this sample. The counter misses terrain changes and it does not establish that a target changed. The filmed paid casts and focused body tests check those effects separately. With all pairs enabled, two of 31 pair releases used the new orders. Excluding these six, the bots released 24 pairs. This comparison does not establish competitive balance. An instrumented replay of an earlier build diverged after the first seed, so its events cannot explain individual outcomes in this run.
+
+The capture covers 18 paid takes and 20 accepted events linked to the right owner, victim and limb. The additional contacts were the late stones. The alternate rehearsal covers 18 takes with 19 accepted events and one independent slide after stopping. In the recorded Glass Run shots the wizard coasted 0.91 and 0.87 metres. The close Plumage view includes a separately drawn Air spell. A fixed camera lets the viewer compare the target's position with the courtyard.
+
+A second reviewer matched six shuffled, silent sets of clips to the six effects. The wall silhouettes are distinct. The small glass patch is harder to see at range. The reviewer could see flying chips and the gap in the plate but could not track the individual piece in flight. The mass change on the hand is easier to measure in the combat test than to judge from the pose.
 
 ### Planned roster
 

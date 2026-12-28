@@ -161,8 +161,18 @@ func test_two_zones_and_the_cue_cannot_pass_cover() -> void:
 func test_reverse_orders_keep_their_original_bodies() -> void:
 	var m := await _room()
 	var lab: Trial = m.court.get_node("PartyMagic").lab
+	var cs: Caster = m.casters[0]
 	for first in ["triangle", "square"]:
+		# The needle can reach the floor before the wand accepts a new
+		# press. Wait for the same input state a player would see.
+		var before := cs.events.size()
+		for tick in ceili(Tuning.f("casting.fire_grace_s") * Engine.physics_ticks_per_second) + 2:
+			if not cs.in_grace():
+				break
+			await Kit.steps(self, 1)
+		t.check(not cs.in_grace() and cs.events.size() == before, "wand ready without an extra cast")
 		var p := await _cast(m, [first, "S"], LAND)
+		t.eq(cs.events.size(), before + 1, "exactly one paid release from this gesture")
 		t.check(p != null and p.school == GlyphBank.school_of(first) and lab.kiln == null, "no alchemical floor from the reverse")
 	await Kit.close(self, m)
 
@@ -184,3 +194,26 @@ func test_two_animated_materials_share_the_physical_tile_list() -> void:
 		art.show_tiles(PackedVector3Array())
 		t.eq(art.pen.get_surface_count(), 0, "no exposed plates")
 		art.queue_free()
+
+
+func test_paid_glass_and_needle_cannot_be_replayed_after_the_other() -> void:
+	var m := await _room()
+	var lab: Trial = m.court.get_node("PartyMagic").lab
+	var first_serial := lab.serial
+	var p := await _cast(m, ["S", "triangle"], LAND)
+	var old: CastEvent = m.casters[0].last_event
+	if t.check(p != null and old.has_meta(&"unique_pair") and old.get_meta(&"ord_paving", -1) == p.cast, "paid Glass Run owns the actual kiln bead"):
+		t.eq(lab.serial, first_serial, "a retry of the current paid event consumes no native serial")
+		var needle := await _cast(m, ["triangle", "S"], LAND + Vector3.RIGHT)
+		var recent: CastEvent = m.casters[0].last_event
+		if t.check(needle != null and recent != old and recent.get_meta(&"unique_pair", -1) == needle.cast and needle.school == "ice", "a distinct paid Sight Glass owns the reverse body"):
+			var meter: float = m.casters[0].pool.mana
+			var serial := lab.serial
+			var tiles := lab.kiln.fields.size()
+			lab.launch(old)
+			lab.launch(recent)
+			t.eq(lab.serial, serial, "neither replay acquires a new throw")
+			t.check(lab.last_body == needle and is_equal_approx(m.casters[0].pool.mana, meter), "no substitute body and no second payment")
+			await Kit.steps(self, 12)
+			t.eq(lab.kiln.fields.size(), tiles, "replaying either event cannot add a tile")
+	await Kit.close(self, m)

@@ -510,6 +510,10 @@ func impact(a: Creature, school: String, form: String, power: float, at: Vector3
 			# creature reactions, but never start a grip on the victim.
 			if original.get_meta(&"pair", "") == "telekinesis+time" and original.has_meta(&"mark_motion"):
 				ev.set_meta(&"mark_motion", original.get_meta(&"mark_motion"))
+			elif original.get_meta(&"pair", "") == "telekinesis+alchemy" and original.has_meta(&"gluing_cast"):
+				# Birdlime's object strikes the beast. Rebuilding the event
+				# must not spend another grip on the creature itself.
+				ev.set_meta(&"mark_motion", "alchemy")
 			for key: StringName in [&"bone_safe", &"no_auto_ignite"]:
 				if original.has_meta(key):
 					ev.set_meta(key, original.get_meta(key))

@@ -79,6 +79,12 @@ func reasons(me: Dictionary, foe: Dictionary, forms := []) -> Array:
 				if id.begins_with("animation+") and preload("res://scripts/duel/pairs/prop_stock.gd").nearest(bot.court, me.pos, id == "animation+earth").is_empty():
 					continue
 				var pick := r.duplicate()
+				# Birdlime samples a single disc under the caster. A slow
+				# approach can still enter it during the drawing and fuse.
+				if id == "telekinesis+alchemy" and r.form == "nova" and true_now.still:
+					var gap := ((foe.pos as Vector3) - (me.pos as Vector3)).slide(UP)
+					if gap.dot(foe.vel) >= 0.0 and gap.length() > float(Tuning.value(rows[id].tuning).nova_m):
+						continue
 				pick["pair"] = id
 				out.append(pick)
 				break

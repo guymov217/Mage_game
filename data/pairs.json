@@ -9872,5 +9872,274 @@
         "why": "Cut a path through ice."
       }
     ]
+  },
+  "air+alchemy": {
+    "script": "res://scripts/duel/pairs/winnow.gd",
+    "tuning": "lab.winnow",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Strip nearby cover and a boot plate."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "near",
+          "no_ward"
+        ],
+        "why": "Blow one facing plate away."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "far",
+          "still",
+          "no_ward"
+        ],
+        "why": "Bore a firing lane through a thin panel."
+      }
+    ]
+  },
+  "alchemy+air": {
+    "script": "res://scripts/duel/pairs/plumage.gd",
+    "tuning": "lab.plumage",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Lob a fan at a close group."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Bring a running mantle up short."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Hang a sail on a distant opponent."
+      }
+    ]
+  },
+  "ice+alchemy": {
+    "script": "res://scripts/duel/pairs/sight_glass.gd",
+    "tuning": "lab.sight_glass",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Punch small windows with several shards."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Intercept a run with a one-hit pane."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Prime the front plate for a follow-up."
+      }
+    ]
+  },
+  "alchemy+ice": {
+    "script": "res://scripts/duel/pairs/glass_run.gd",
+    "tuning": "lab.glass_run",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Cover the circle of feet in slick glass."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Take the grip out of the next few strides."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Set a lasting slick at range."
+      }
+    ]
+  },
+  "telekinesis+alchemy": {
+    "script": "res://scripts/duel/pairs/birdlime.gd",
+    "tuning": "lab.birdlime",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Pin an object on each pursuer."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Place glue across his run."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Stick a block to him."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Add weight to the same limb."
+      }
+    ]
+  },
+  "alchemy+telekinesis": {
+    "script": "res://scripts/duel/pairs/resin_crust.gd",
+    "tuning": "lab.resin_crust",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Prime several faces in the rush."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Lay a sticky patch in his stride."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Give the next loose throw a target."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Feed one piece from nearby rubble."
+      }
+    ]
   }
 }

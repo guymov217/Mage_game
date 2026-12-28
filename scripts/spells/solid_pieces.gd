@@ -807,7 +807,7 @@ func _contact(p: Piece, hit: Dictionary, dt: float, rechecked := false) -> void:
 	var law := SpellContact.resolve(p.cls, SpellPhysics.surface_of(col), p.mass_kg, p.vel, pv, ln, M,
 		SpellPhysics.action_target(self, p, part.fighter if body else null, at) != null, p.count_mult)
 	var brk := breakable_of(col)
-	if brk != null and law.ok:
+	if brk != null and law.ok and not p.has_meta(&"ord_clear_needle"):
 		add_breakable(p, brk, at, law.J)
 		if is_instance_valid(Matter.current):
 			Matter.current.contact_prop(brk, at, p.school, p.get_meta("mix") if p.has_meta("mix") else null, p.heat)

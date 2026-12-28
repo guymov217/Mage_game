@@ -81,7 +81,7 @@ func visible(cam: MagisterCam, p: Vector3) -> bool:
 			if pairs != null and pairs.obscures(cam.global_position, p):
 				return false
 	var ray := PhysicsRayQueryParameters3D.create(cam.global_position, p, VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE)
-	return cam.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+	return preload("res://scripts/duel/pairs/pane_light.gd").visible(cam.get_world_3d().direct_space_state, ray)
 
 
 ## Exclude public eliminations, then keep only what this camera can see.

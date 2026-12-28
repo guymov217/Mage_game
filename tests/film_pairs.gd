@@ -124,6 +124,7 @@ const PRESSURE := {
 const COVER := ["earth+arcane","arcane+earth","air+arcane","arcane+air","telekinesis+arcane","arcane+telekinesis"]
 var _cover_profile := false
 const KILN := ["fire+alchemy","alchemy+fire","water+alchemy","alchemy+water","earth+alchemy","alchemy+earth"]
+const QUILL := ["air+alchemy","alchemy+air","ice+alchemy","alchemy+ice","telekinesis+alchemy","alchemy+telekinesis"]
 const ECHO := ["blades+arcane","arcane+blades","fire+time","time+fire","water+time","time+water"]
 const HOUR := ["earth+time","time+earth","air+time","time+air","ice+time","time+ice","telekinesis+time","time+telekinesis"]
 const PORTALS := ["air+space","space+air","ice+space","space+ice","blades+space","space+blades"]
@@ -264,6 +265,9 @@ func _run() -> void:
 	if OS.get_environment("PAIR_SCENE")=="kiln":
 		hour_set = KILN
 		hour_demo = true
+	if OS.get_environment("PAIR_SCENE") in ["quill","quill_standard"]:
+		hour_set = QUILL
+		hour_demo = true
 	if hour_demo:
 		if not check(not film_endings and OS.get_environment("SECOND") in ["","wall"] and OS.get_environment("CAST") in ["","0","1","2"],"hour standard takes"):
 			get_tree().quit(2)
@@ -320,6 +324,8 @@ func _session(id: String, single := -1) -> void:
 	var std := "+" in id
 	var remains := OS.get_environment("PAIR_SCENE") == "remains"
 	var kiln_demo := OS.get_environment("PAIR_SCENE")=="kiln" and id in KILN
+	var quill_standard := OS.get_environment("PAIR_SCENE")=="quill_standard" and id in QUILL
+	var quill_demo := quill_standard or (OS.get_environment("PAIR_SCENE")=="quill" and id in QUILL)
 	var plan: Dictionary = REMAINS.get(id, REMAINS_V.get(id, {}))
 	var setup := OS.get_environment("PAIR_SCENE") == "examples" and id in ["size+ice", "life+blood", "lightning+water"]
 	if std:
@@ -332,6 +338,13 @@ func _session(id: String, single := -1) -> void:
 			casts_std = [[syms, "bolt", "lead", WIDE_S], [syms, "beam", "lead", TAKE_S]]
 		if kiln_demo:
 			casts_std = [[syms,"bolt","now",2.65], [syms,"bolt","now",2.85,"close","still"], [syms,"wall","ahead",3.26,"still"]]
+		if quill_standard:
+			# One paid pair per cut. Keep the specialist Nova and Rune film separate.
+			casts_std = [[syms,"bolt","now",2.72], [syms,"bolt","now",3.05,"close","still"], [syms,"wall","ahead",3.18,"cross","still"]]
+		elif quill_demo:
+			var greave := id in ["air+alchemy","ice+alchemy","alchemy+ice"]
+			var crossing := "rune" if id.contains("telekinesis") else ("nova" if id=="alchemy+ice" else "wall")
+			casts_std = [[syms,"bolt","now",2.72], [syms,"nova" if greave else "bolt","now",3.05,"close","still"], [syms,crossing,"ahead",3.18,"cross","still"]]
 		if setup:
 			# Separate examples. Never substitute these for the identical
 			# unlabelled takes used in a recognition comparison.
@@ -350,8 +363,8 @@ func _session(id: String, single := -1) -> void:
 	var portal_close: bool = portal_demo and "close" in casts[0]
 	var hour_demo := portal_demo or (OS.get_environment("PAIR_SCENE")=="hour" and id in HOUR) or (OS.get_environment("PAIR_SCENE")=="forge" and id in FORGE) or (OS.get_environment("PAIR_SCENE")=="weather" and id in WEATHER) or (OS.get_environment("PAIR_SCENE")=="fall" and id in FALL) or (OS.get_environment("PAIR_SCENE")=="gates" and id in GATES)
 	var hour_close: bool = hour_demo and "close" in casts[0]
-	hour_demo = hour_demo or kiln_demo
-	if echo_close or hour_close or kiln_demo:
+	hour_demo = hour_demo or kiln_demo or quill_demo
+	if echo_close or hour_close or kiln_demo or quill_demo:
 		shot.arena = "courtyard"
 		_stands = true
 	_cover_profile = cover_demo and id=="earth+arcane" and "close" in casts[0]
@@ -377,10 +390,21 @@ func _session(id: String, single := -1) -> void:
 	var live := {}
 	if cover_demo:
 		_cover_watch(id,live)
-	if echo_close or hour_close or kiln_demo:
+	if echo_close or hour_close or kiln_demo or quill_demo:
 		_echo_watch(id,live)
 	if kiln_demo and "close" in casts[0]:
 		m.wizard(1).f.set_armor_pieces(["lorica","manica","greaves"])
+	if quill_demo:
+		live.standard = quill_standard
+		if quill_standard:
+			if id in ["air+alchemy","ice+alchemy"] or (id=="alchemy+ice" and "close" in casts[0]):
+				m.wizard(1).f.set_armor_pieces(["lorica","manica","greaves"])
+			elif "cross" in casts[0] and id!="alchemy+air":
+				m.wizard(1).f.set_armor_pieces(["lorica"])
+		elif ("close" in casts[0] and casts[0][1]=="nova") or casts[0][1]=="rune":
+			m.wizard(1).f.set_armor_pieces(["greaves"])
+		elif casts[0][1]=="wall" and id in ["air+alchemy","ice+alchemy"]:
+			m.wizard(1).f.set_armor_pieces(["lorica"])
 	if remains and id == "telekinesis+necromancy":
 		live.airborne = true
 	if remains and id == "necromancy+telekinesis":
@@ -433,7 +457,12 @@ func _session(id: String, single := -1) -> void:
 		m.wizard(1).f.set_meta(&"duel_side", 0)
 		m.wizard(1).f.set_meta(&"duel_players", 4)
 	for i in 2:
-		if kiln_demo:
+		if quill_demo:
+			var gap := 5.25 if id=="alchemy+air" else (6.92 if id=="telekinesis+alchemy" else (7.38 if id=="alchemy+telekinesis" else 6.2))
+			if casts[0][1]=="nova":
+				gap = 1.71 if "close" in casts[0] else 5.28
+			m.wizard(i).f.teleport(Vector3((i-0.5)*gap,0.0,5.0),true)
+		elif kiln_demo:
 			m.wizard(i).f.teleport(Vector3((i-0.5)*6.2,0.0,5.0),true)
 		elif _cover_profile:
 			m.wizard(i).f.teleport(Vector3((i-0.5)*7.5,0.0,5.0),true)
@@ -551,7 +580,7 @@ func _session(id: String, single := -1) -> void:
 			await Kit.steps(self,HZ/2)
 			if not check(pairs_of(m).soaked(water),"Water reaches the lane"):
 				continue
-		_stands = std and ("close" in row or kiln_demo)
+		_stands = std and ("close" in row or kiln_demo or quill_demo)
 		if row[1] == "rival":
 			# He stands still to draw, and the player only looks at him: the picture is the player's own.
 			aim_at(m, foe.torso.global_position)
@@ -565,6 +594,8 @@ func _session(id: String, single := -1) -> void:
 			await Kit.steps(self, roundi(float(row[3]) * HZ))
 			continue
 		await _choose(row[0])
+		if quill_demo:
+			_quill_stage(id,row,foe,live)
 		var before: Variant = pairs_of(m).last if pairs_of(m) != null else null
 		aim_at(m, _spot(String(row[2]), foe) if row[2] == "post" else foe.torso.global_position)
 		if "injury" in row:
@@ -595,7 +626,8 @@ func _session(id: String, single := -1) -> void:
 			var spell: SpellSpec = receipt.spec
 			if cover_demo or echo_demo or hour_demo:
 				live.receipt = receipt
-				live.wanted = int(pairs_of(m).serial)+1
+				if not quill_demo:
+					live.wanted = int(pairs_of(m).serial)+1
 			if pressure_demo:
 				live.pressure_cast = receipt
 			if wound_close:
@@ -617,6 +649,12 @@ func _session(id: String, single := -1) -> void:
 				continue
 			await Kit.steps(self,3)
 			aim_at(m,target_at)
+		elif quill_demo:
+			if stills=="":
+				get_viewport().disable_3d = false
+			if not out:
+				var lift := 0.13 if quill_standard and id in ["ice+alchemy","alchemy+ice"] and "close" in row else 0.0
+				aim_at(m,live.mid if row[1] in ["rune","wall"] else foe.torso.global_position + UP * lift)
 		elif kiln_demo:
 			_kiln_stage(id,row,foe,live)
 			await Kit.steps(self,5)
@@ -684,6 +722,8 @@ func _session(id: String, single := -1) -> void:
 			_cover_view(foe,live,true)
 		elif kiln_demo and live.take!="wide":
 			_kiln_view(foe,live,true)
+		elif quill_demo and live.take!="wide":
+			_quill_view(id,foe,live,true)
 		elif remains:
 			_remains_view(star, live, true)
 		elif portal_close:
@@ -706,6 +746,8 @@ func _session(id: String, single := -1) -> void:
 				check(valid, ("hour release " if hour_demo else ("echo release " if echo_demo else "cover release "))+id+" "+row[1])
 				if valid and kiln_demo:
 					_kiln_release(id,release,live)
+				if valid and quill_demo:
+					_quill_release(id,release,live)
 				if valid and hour_close and id=="earth+necromancy":
 					if check(release.thrown.size()==1 and release.heart==release.thrown[0],"forge one stone in flight"):
 						live.rock = release.thrown[0]
@@ -724,6 +766,10 @@ func _session(id: String, single := -1) -> void:
 				_forge_frame(id,live,foe)
 			if kiln_demo and live.take=="wall" and i==roundi(0.67*HZ) and not live.notes.has("pressure"):
 				_step_in_until = clock+roundi(0.88*HZ)
+			if quill_demo:
+				_quill_frame(id,foe,live,i)
+				if id=="alchemy+air" and live.take=="close" and i==roundi(HZ*0.82):
+					await _quill_wind(foe,live)
 			if pressure_demo and i == 6:
 				# A new field for each angle means no earlier cast can satisfy this.
 				var active: Variant = pairs_of(m).last
@@ -750,6 +796,8 @@ func _session(id: String, single := -1) -> void:
 				_cover_view(foe,live,false)
 			elif kiln_demo and live.take!="wide":
 				_kiln_view(foe,live,false)
+			elif quill_demo and live.take!="wide":
+				_quill_view(id,foe,live,false)
 			elif remains:
 				_remains_view(star, live, false)
 			elif portal_close:
@@ -763,6 +811,8 @@ func _session(id: String, single := -1) -> void:
 			_cover_validate(id,live,foe)
 		if kiln_demo:
 			_kiln_validate(id,live,foe)
+		if quill_demo:
+			_quill_validate(id,foe,live)
 		if echo_close:
 			_echo_validate(id,live,foe)
 		if portal_close:
@@ -1222,6 +1272,8 @@ func _echo_watch(id: String,live: Dictionary) -> void:
 			_hour_note(id,c,what,value,rival,live)
 		if id in KILN:
 			_kiln_note(id,c,what,value,rival,live)
+		if id in QUILL and live.has("take"):
+			_quill_note(id,c,what,value,rival,live)
 		if what=="dropped" and id=="arcane+blades":
 			for node: Node in get_tree().get_nodes_in_group(&"unlaced_plates"):
 				if node is RigidBody3D and node.wearer==rival and node.socket==rival.by_name.get(value):
@@ -1238,9 +1290,266 @@ func _echo_watch(id: String,live: Dictionary) -> void:
 			live.dry = not c.flats.cells.is_empty() and is_instance_valid(Matter.current) and float(Matter.current.read(rival.torso).wet)<=0.01)
 	m.court.hits.landed.connect(func(h: HitEvent,who: Fighter,p: VoxelPart,res: Dictionary) -> void:
 		if who==rival and h.get_meta(&"pair","")==id and h.caster_id==m.wizard(0).f.slot:
-			if id in KILN:
+			if id in KILN or (id in QUILL and live.has("take")):
 				_kiln_receipt(h,rival,p,live)
 			live.hits.append({"event":h,"limb":p,"result":res,"queued":live.queue.get(h)==p}))
+
+
+# Each shot has a new duel and a real drawing. The two spare stones are
+# stationary scenery. Only the actors may lift, launch or attach them.
+func _quill_stage(id: String, row: Array, foe: Fighter, live: Dictionary) -> void:
+	live.take = "cross" if "cross" in row else ("close" if "close" in row else "wide")
+	live.before = foe.torso.global_position
+	live.mid = live.before.slide(UP) + Vector3.LEFT * (2.28 if row[1]=="rune" else 1.91)
+	live.in_view = 0
+	live.wanted = int(pairs_of(m).serial)+1
+	# A Nova fires on mouse-up, not on the second click.
+	m.casters[0].cast.connect(func(ev: CastEvent) -> void: live.receipt = ev, CONNECT_ONE_SHOT)
+	if row[1]!="bolt" or not id.contains("telekinesis"):
+		return
+	var far := m.wizard(0).f.torso.global_position.slide(UP) + Vector3.BACK * 0.71
+	var near: Vector3 = live.before.slide(UP) + Vector3(-1.08,0.0,0.35)
+	# For Resin the stone's route from the front crosses the original
+	# bead's fragments. Show the separate clear approach validated in
+	# test_the_same_inbound_stone_can_be_screened_after_launch.
+	if id == "alchemy+telekinesis":
+		var base_: Vector3 = live.before.slide(UP)
+		var line := base_.direction_to(m.wizard(0).f.torso.global_position.slide(UP))
+		near = base_ + line * 1.08 + Vector3.FORWARD * 0.35 + UP * 0.04
+	for at: Vector3 in [far,near]:
+		var bit: SolidPieces.Piece = m.court.solid.spawn({"mat":"stone_pebble","school":"earth","cls":"stone","form":"bolt",
+			"size_m":0.18,"mass_kg":2.19 if at==far else 1.37,"pos":at+UP*0.14,"clash":false})
+		if not check(bit!=null,"quill loose visible stone"):
+			return
+		bit.state = SolidPieces.REST
+		bit.ground = true
+		live["hand" if at==far else "foot"] = bit
+
+
+func _quill_release(id: String, c: Node, live: Dictionary) -> void:
+	live.owner = c.get_instance_id()
+	live.cap = c.budget
+	if c.spec.form=="rune":
+		live.tell = not c.trap.is_empty() and c.trap.arm>c.age and c.trap.at.distance_to(live.mid)<0.48
+		return
+	if c.spec.form in ["wall","nova"]:
+		live.tell = c.marks.size()>=(3 if c.spec.form=="wall" else 1) and c.marks.all(func(q): return q.due>c.age and q.born<=c.age)
+		return
+	if id=="air+alchemy":
+		live.flight = c.thrown.is_empty() and not c.wind.gusts.is_empty() and c.wind.head(c.wind.gusts[0])>0.0
+		return
+	if c.thrown.size()!=1:
+		return
+	var p: SolidPieces.Piece = c.thrown[0]
+	var own: bool = p.caster==c.source and p.cast==c.cast_id and p.get_meta(&"unique_pair",null)==c
+	if id=="ice+alchemy":
+		live.flight = own and p.get_meta(&"ord_clear_needle",false) and is_zero_approx(p.g) and live.notes.get("needle")==p.id
+	elif id=="telekinesis+alchemy":
+		var item: Dictionary = p.get_meta(&"lime_block",{})
+		live.flight = own and is_zero_approx(p.g) and live.notes.get("hurled")==p.id and live.has("hand") \
+			and live.hand.state==SolidPieces.GONE and live.foot.state==SolidPieces.REST and item.get("at")==live.hand.pos
+	else:
+		live.flight = own and p.get_meta(&"alchemy_bead",0)==live.owner and p.g>0.0 and live.notes.get("bead")==p.id
+		if id=="alchemy+telekinesis":
+			live.flight = live.flight and live.has("hand") and live.hand.state==SolidPieces.REST and live.foot.state==SolidPieces.REST
+
+
+func _quill_note(id: String, c: Node, what: String, v: Variant, foe: Fighter, live: Dictionary) -> void:
+	var who := foe.get_instance_id()
+	var owner := c.get_instance_id()
+	if what=="pressure" and v==who:
+		_step_in_until = -1
+	if what=="marked_plate" and is_instance_valid(v) and v.fighter==foe:
+		for mark: Dictionary in c.patches:
+			var cell: Dictionary = mark.get("plate",{})
+			if not cell.is_empty() and cell.p==v and cell.f==foe and cell.ad.get("forge_owner")==owner and cell.ad.on[cell.ci]:
+				live.plate = cell
+				live.intact = int(cell.ad.alive)
+	if what=="plucked" and live.has("plate") and live.plate.p==v:
+		live.plucked = not live.plate.ad.on[live.plate.ci] and int(live.plate.ad.alive)==live.intact-1
+	if what=="glazed" and is_instance_valid(v) and v.fighter==foe:
+		for shell: Dictionary in c.shells:
+			if shell.p==v and shell.f==foe and not shell.guard and v.get_meta(&"ord_glass_plate",null)==c:
+				live.glazed = shell.cell.ad.get("forge_owner")==owner and shell.cell.ad.on[shell.cell.ci] and shell.cell.whole==id.begins_with("alchemy+")
+	if what=="clear":
+		for pane: Dictionary in c.panes:
+			if pane.at==v and pane.own and is_instance_valid(pane.b) and is_instance_valid(pane.b.whole_shape) and not pane.b.whole_shape.disabled:
+				live.panel = true
+	if what=="sailed" and v==who and c.mantles.has(who):
+		live.sail = c.mantles[who].f==foe and not c.mantles[who].glide and foe.get_meta(&"ord_feather_hem",null)==c
+	if what=="gust_mps" and live.has("breeze") and c.mantles.has(who):
+		live.boost = c.told.get("billowed")==who and c.mantles[who].fill>0.0 and float(v)>0.0 and float(v)<=Tuning.f("combo.max_push")
+	if what=="skid" and v==who and c._skates.has(who):
+		var skate: Dictionary = c._skates[who]
+		if skate.f==foe and skate.tile in c.fields and skate.tile.get("inlay",false) and skate.to.length()>0.1:
+			live.skid = foe.torso.global_position
+			live.dir = skate.to.normalized()
+			live.until = skate.end
+			_step_in_until = -1
+	if what in ["glued","primed","attached","fed","boot"] and c.bonds.has(who):
+		var bond: Dictionary = c.bonds[who]
+		if bond.f!=foe or bond.p!=live.get("limb") or not c.valid_bond(bond):
+			return
+		if what=="glued":
+			live.mass = bond.p.mass
+			live.bond = bond
+			if live.standard and live.take=="cross":
+				var plate: Dictionary = bond.cell
+				live.fitted = not bond.floor and bond.p==foe.torso and not plate.is_empty() and plate.p==bond.p and plate.f==foe and plate.ad.get("forge_owner")==owner and plate.ad.on[plate.ci] and plate.whole==id.begins_with("alchemy+")
+		elif what=="primed":
+			live.light = bond.stock.is_empty() and is_zero_approx(bond.load)
+		elif what=="boot":
+			live.boot = bond.floor and bond.p in RuneTrap.shins_of(foe) and not bond.cell.is_empty() and bond.cell.whole==id.begins_with("alchemy+")
+		elif bond.stock.size()==1 and live.has("mass"):
+			var item: Dictionary = bond.stock[0]
+			live.load = float(bond.load)>0.0 and is_equal_approx(float(bond.p.mass)-float(live.mass),float(bond.load))
+			if live.has("hand"):
+				var rock: SolidPieces.Piece = live.hand if id=="telekinesis+alchemy" else live.foot
+				var spare: SolidPieces.Piece = live.foot if id=="telekinesis+alchemy" else live.hand
+				live.cargo = rock.state==SolidPieces.GONE and spare.state==SolidPieces.REST and item.at==rock.pos and is_equal_approx(item.kg,rock.mass_kg)
+
+
+## Draw and pay for an ordinary second gust. Do not push the victim here.
+func _quill_wind(foe: Fighter, live: Dictionary) -> void:
+	var ci: CasterInput = m.court.caster
+	aim_at(m,foe.torso.global_position)
+	await draw(m.court,pair_stroke(m,[Grammar.school("air").symbol],"bolt"),ci.wand_hand())
+	if not check(ci.charged(),"quill second Air charged"):
+		return
+	var ev: CastEvent = m.casters[0].charge.ev
+	if not check(ev!=live.receipt and ev.slot==0 and ev.stroke!=null and ev.spec.subject=="air" and ev.spec.payload=="" and ev.spec.form=="bolt" and ev.spec.quality==RecognitionResult.Quality.CLEAN and ev.mana_before>ev.mana_after,"quill paid Air"):
+		return
+	await Kit.steps(self,14)
+	aim_at(m,foe.torso.global_position)
+	live.breeze = ev
+	await tap(m.court,ci.wand_hand())
+	check(m.casters[0].last_event==ev and pairs_of(m).room.paid(ev),"quill distinct Air release")
+
+
+func _quill_frame(id: String, foe: Fighter, live: Dictionary, i: int) -> void:
+	var glass_wall: bool = id=="ice+alchemy" or (live.standard and id=="alchemy+ice")
+	if live.take=="cross" and i==roundi(HZ*(0.32 if glass_wall else 0.73)):
+		_step_in_until = clock+roundi(HZ*0.91)
+	if live.has("skid") and is_instance_valid(pairs_of(m).last):
+		var c: Variant = pairs_of(m).last
+		if c.cast_id==live.wanted and c.age<=live.until and c._skates.has(foe.get_instance_id()):
+			live.slide = maxf(float(live.get("slide",0.0)),(foe.torso.global_position-live.skid).dot(live.dir))
+	if live.has("bond") and (live.bond.floor or (live.standard and live.take=="cross" and live.get("fitted",false))) and foe.slow_timer>0.0 and foe.slow_factor<0.95:
+		live.drag = true
+
+
+func _quill_view(id: String, foe: Fighter, live: Dictionary, cut: bool) -> void:
+	var p: VoxelPart = live.get("limb")
+	var at := foe.torso.global_position
+	var focus := at
+	if is_instance_valid(p):
+		focus = focus.lerp(p.global_position,0.56)
+	var lens := 43.0
+	var eye := focus+Vector3(-2.42,0.37,1.46)
+	if live.take=="cross":
+		focus = live.mid + Vector3(0.67,0.81,0.0)
+		if id=="alchemy+ice":
+			focus = at.slide(UP)+Vector3(-0.66,0.62,0.0)
+		eye = focus+Vector3(3.31,1.49,2.23)
+		lens = 55.0
+	elif live.receipt.spec.form=="nova":
+		focus = at.slide(UP)+UP*0.64
+		eye = focus+Vector3(-0.89,0.31,1.95)
+		lens = 49.0
+	elif id=="air+alchemy" and live.take=="close" and live.get("standard",false) and live.receipt.spec.form=="bolt":
+		# Face the cuirass past the wand. Keep the same lens before and after the gust.
+		eye = focus + Vector3(-2.46,0.53,0.57)
+		lens = 16.0
+	elif live.standard and id=="alchemy+ice":
+		# Use the paving as a fixed reference for the skid. Keeping the
+		# lens attached to the hit limb previously hid the slide.
+		focus = live.before.slide(UP)+Vector3(-0.32,0.98,0.0)
+		eye = focus+Vector3(-1.10,0.57,2.87)
+		lens = 47.0
+	elif live.standard and id=="alchemy+air":
+		# Leave room on the right for the paid follow-up gust.
+		focus = live.before.slide(UP)+Vector3(0.63,1.03,0.0)
+		eye = focus+Vector3(-1.21,0.54,3.13)
+		lens = 47.0
+	elif id=="alchemy+telekinesis":
+		focus = focus.lerp(live.before.slide(UP)+Vector3(-0.56,0.57,0.0),0.44)
+		eye = focus+Vector3(-1.46,0.71,2.31)
+		lens = 48.0
+	var pose := Transform3D(Basis.IDENTITY,eye).looking_at(focus,UP)
+	close.global_transform = pose if cut else close.global_transform.interpolate_with(pose,0.083)
+	close.fov = lens
+	close.current = true
+	if close.is_position_in_frustum(at) and ((is_instance_valid(p) and close.is_position_in_frustum(p.global_position)) or live.has("skid")):
+		live.in_view += 1
+
+
+func _quill_validate(id: String, foe: Fighter, live: Dictionary) -> void:
+	var tag := id+" "+String(live.take)
+	var n: Dictionary = live.notes
+	var who := foe.get_instance_id()
+	var cross: bool = live.take=="cross"
+	var close_shot: bool = live.take=="close"
+	var form: String = live.receipt.spec.form
+	var hits: Array = live.hits
+	print("FILM quill ",tag," ",form," serial ",live.wanted," hits ",hits.size()," in_view ",live.in_view,
+		" proof ",[live.get("plucked"),live.get("sail"),live.get("boost"),live.get("glazed"),live.get("panel"),live.get("slide"),live.get("cargo"),live.get("drag")]," notes ",live.at)
+	if not check(live.has("owner") and live.get("flight" if form=="bolt" else "tell",false),"quill owned launch or warning "+tag):
+		return
+	check(live.take=="wide" or live.in_view>=6,"quill visible victim "+tag)
+	# A late crossing of an already formed sheet has no first-wave hit.
+	if cross and id=="alchemy+ice" and not live.standard:
+		check(hits.is_empty() and not n.has("pressure") and n.has("slick") and n.get("skid")==who and live.get("slide",0.0)>0.09,"quill actual slide after releasing movement")
+		return
+	var fed: bool = id=="alchemy+telekinesis" and not cross
+	if not check(hits.size()==(2 if fed else 1) and n.get("paid_off")==foe and n.get("pressure")==who and n.get("contact")==hits[0].limb,"quill exact rival "+tag):
+		return
+	var impulse := 0.0
+	var p: VoxelPart = hits[0].limb
+	var mark := &"gluing_cast" if id.contains("telekinesis") else &"transmute_owner"
+	for hit: Dictionary in hits:
+		var h: HitEvent = hit.event
+		var result: Dictionary = hit.result
+		impulse += h.momentum()
+		check(hit.queued and hit.limb==p and p.fighter==foe and h.get_meta(mark,0)==live.owner and h.momentum()>0.0 \
+			and not result.is_empty() and not result.get("blocked",false) and not result.get("clot",false) and not result.get("stone",false) and not result.get("cocoon",false) \
+			and (not result.get("stopped",false) or result.get("armor",false)),"quill accepted same event, limb and owner "+tag)
+	check(impulse<=live.cap+0.001 and (not cross or live.get("approach",0.0)>0.09),"quill budget and crossing "+tag)
+	match id:
+		"air+alchemy":
+			if live.take=="wide" and not live.standard:
+				check(n.get("bare")==p,"quill pressure reaches a bare robe")
+			else:
+				check(n.get("plucked")==p and live.get("plucked",false),"quill one surviving cell blows free "+tag)
+		"alchemy+air":
+			check(live.get("sail",false) and (not close_shot or live.get("boost",false)),"quill owned sail or second paid gust "+tag)
+		"ice+alchemy":
+			if close_shot or cross or live.standard:
+				check(n.get("glazed")==p and live.get("glazed",false) and (not cross or live.get("panel",false)),"quill local glass and solid screen "+tag)
+		"alchemy+ice":
+			if cross:
+				# Both glass walls create solid panes. The slick belongs to the Bolt and the standalone Nova.
+				check(live.get("panel",false) and n.get("glazed")==p and live.get("glazed",false),"quill whole fitting and solid panel "+tag)
+			else:
+				check(n.has("slick") and (not close_shot or (n.get("glazed")==p and live.get("glazed",false))),"quill real floor or whole plate "+tag)
+				if live.standard:
+					check(n.get("skid")==who and live.get("slide",0.0)>0.09,"quill actual slide with released controls "+tag)
+		"telekinesis+alchemy","alchemy+telekinesis":
+			check(n.get("glued")==p,"quill adhesive on the struck limb "+tag)
+			if cross and live.standard:
+				# A Wall touches the upper body. A Rune alone makes the grounded boot claim.
+				check(live.get("fitted",false) and live.get("drag",false) and p==foe.torso,"quill slowed the actual fitted runner "+tag)
+				if id=="telekinesis+alchemy":
+					check(n.get("patch")==p and live.get("load",false) and (n.has("slab") or n.has("borrowed")),"quill local attachment and physical mass")
+				else:
+					check(n.get("whole")==p and live.get("light",false) and not n.has("tap"),"quill whole receiver first and no phantom collision")
+			elif cross:
+				check(n.get("sprung")==foe and live.get("boot",false) and live.get("drag",false),"quill one grounded foot slowed "+tag)
+			else:
+				check(live.get("load",false) and live.get("cargo",false) and n.has("borrowed"),"quill real load and spare untouched "+tag)
+			if fed:
+				check(live.get("light",false) and n.has("tap") and n.has("feeding") and n.get("fed")==n.feeding and live.at.primed<live.at.feeding,"quill late delivery on the original budget "+tag)
+			elif id=="telekinesis+alchemy":
+				check(not n.has("feeding") and live.get("load",false),"quill single physical burden "+tag)
 
 
 # KILN uses three fresh rooms per order. The opening Bolt meets a bare

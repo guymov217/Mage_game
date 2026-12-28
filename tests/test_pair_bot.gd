@@ -1425,6 +1425,124 @@ func test_hot_bronze_clay_and_stone_pick_the_offered_angle_and_footing() -> void
 	m.casters[1].forms_allowed = []
 	await Kit.close(self, m)
 
+func test_birdlime_keeps_a_pursuer_but_uses_the_ray_at_duel_spacing() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var foe := _shadow_lane(m, me)
+	if foe.is_empty() or not t.check(sense != null, "a delayed sighting"):
+		await Kit.close(self, m)
+		return
+	var axis := ((foe.pos as Vector3) - (me.pos as Vector3)).slide(UP).normalized()
+	var radius := float(Tuning.value("lab.birdlime").nova_m)
+	var spacing := float(Tuning.value("bot.tactics").duel_m)
+	foe.pos = me.pos + axis * spacing
+	foe.vel = Vector3.ZERO
+	var at_rest := sense.now(me, foe)
+	t.check(at_rest.close and at_rest.still and spacing > radius, "still, close and beyond the glue")
+	var nova := {"telekinesis+alchemy":"nova"}
+	var beam := {"telekinesis+alchemy":"beam"}
+	var none := {"telekinesis+alchemy":""}
+	_shadow_plays(sense, me, foe, "an idle wizard beyond the single disc", {
+		"telekinesis+alchemy":"beam", "alchemy+telekinesis":"burst", "air+alchemy":"nova",
+		"alchemy+ice":"nova", "ice+alchemy":"burst", "alchemy+air":"burst"})
+	_shadow_plays(sense, me, foe, "a restricted hand cannot substitute a ray", none, ["nova"])
+	_shadow_plays(sense, me, foe.merged({"ward":true}, true), "respect the shield", none)
+	_shadow_plays(sense, me, foe.merged({"pos":me.pos + axis * (radius - 0.02) + UP * 0.5}, true), "flat torso gap", nova)
+	_shadow_plays(sense, me, foe.merged({"pos":me.pos + axis * (radius + 0.02)}, true), "just beyond the edge", beam)
+	_shadow_plays(sense, me, foe.merged({"vel":-axis * 1.0}, true), "a slow pursuer is closing", nova)
+	_shadow_plays(sense, me, foe.merged({"vel":-axis * 3.4}, true), "the original rush", nova)
+	_shadow_plays(sense, me, foe.merged({"vel":axis * 0.8}, true), "a slow retreat does not close the gap", beam)
+	await Kit.close(self, m)
+
+
+func test_birdlime_beam_adds_real_weight_beyond_the_idle_nova() -> void:
+	var spacing := float(Tuning.value("bot.tactics").duel_m)
+	for form: String in ["nova", "beam"]:
+		var m := await duel()
+		await lane(m, spacing, 5.0)
+		var victim := m.wizard(1).f
+		var who := victim.get_instance_id()
+		var c := await cast_pair(m, BOOK.birdlime, form, victim.torso.global_position)
+		if t.check(is_instance_valid(c) and c.source == m.wizard(0).f and c.ev.stroke != null and c.ev.mana_after < c.ev.mana_before and c.spec.form == form and c.spec.subject == "telekinesis" and c.spec.payload == "alchemy", "a paid Birdlime " + form):
+			var notes: Dictionary = c.told
+			var radius := float(c.cfg.nova_m)
+			if form == "nova":
+				if t.check(await until(HZ, func(): return notes.has("landed")) and is_instance_valid(c), "the real disc opened"):
+					var at: Vector3 = notes.landed
+					t.check(at == notes.marker and c.flat_gap(victim, at) > radius, "the disc did not chase a distant wizard")
+					await Kit.steps(self, 12)
+					t.check(not notes.has("pressure") and not notes.has("glued"), "the wizard outside did not pay a delayed penalty")
+			elif t.check(await until(HZ, func(): return notes.has("attached")) and is_instance_valid(c), "the ray delivered a load"):
+				t.check(notes.get("pressure") == who and c.flat_gap(victim, c.feet_point()) > radius, "the intended rival is beyond Nova")
+				if t.check(c.bonds.has(who), "this cast owns the bond"):
+					var q: Dictionary = c.bonds[who]
+					t.check(q.p == notes.contact and q.p.fighter == victim and q.load > 0.0 and not q.stock.is_empty(), "the struck limb carries the weight")
+		if form == "beam" and m.court.caster.fire_held:
+			m.court.caster.unpress(m.court.caster.fire_hand)
+		await Kit.close(self, m)
+
+
+func test_wind_frost_and_hand_orders_in_a_book_of_transmutations() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "runner observed by the bot"):
+		await Kit.close(self, m)
+		return
+	m.bot._seen["incoming"] = []
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).slide(UP).normalized()
+	var rush := runner.merged({"pos": me.pos + axis * 2.7}, true)
+	var quiet := runner.merged({"vel": Vector3.ZERO}, true)
+	var idle := quiet.merged({"pos": me.pos + axis * 8.4}, true)
+	var escape := runner.merged({"pos": me.pos + axis * 8.4}, true)
+	var shield := idle.merged({"ward": true}, true)
+	var none := {"air+alchemy": "", "alchemy+air": "", "ice+alchemy": "",
+		"alchemy+ice": "", "telekinesis+alchemy": "", "alchemy+telekinesis": ""}
+	_shadow_plays(sense, me, rush, "react at arm's length before leading the run", {
+		"air+alchemy": "nova", "alchemy+air": "burst", "ice+alchemy": "burst",
+		"alchemy+ice": "nova", "telekinesis+alchemy": "nova", "alchemy+telekinesis": "burst"})
+	_shadow_plays(sense, me, runner, "strip a plate or catch a moving foot", {
+		"air+alchemy": "bolt", "alchemy+air": "wall", "ice+alchemy": "wall",
+		"alchemy+ice": "beam", "telekinesis+alchemy": "wall", "alchemy+telekinesis": "rune"})
+	_shadow_plays(sense, me, quiet, "an exposed hand can be coated while it stays put", {
+		"air+alchemy": "bolt", "alchemy+air": "", "ice+alchemy": "",
+		"alchemy+ice": "", "telekinesis+alchemy": "beam", "alchemy+telekinesis": "beam"})
+	_shadow_plays(sense, me, idle, "a stationary target beyond the gust", {
+		"air+alchemy": "beam", "alchemy+air": "bolt", "ice+alchemy": "bolt",
+		"alchemy+ice": "bolt", "telekinesis+alchemy": "bolt", "alchemy+telekinesis": "bolt"})
+	_shadow_plays(sense, me, escape, "keep only the ranged shots on a distant runner", {
+		"air+alchemy": "", "alchemy+air": "bolt", "ice+alchemy": "bolt",
+		"alchemy+ice": "bolt", "telekinesis+alchemy": "bolt", "alchemy+telekinesis": "bolt"})
+	_shadow_plays(sense, me, shield, "do not offer a transmutation through Ward", none)
+	var jumper := runner.merged({"airborne": true}, true)
+	_shadow_plays(sense, me, jumper, "no floor grip or curtain while airborne", {
+		"air+alchemy": "bolt", "alchemy+air": "", "ice+alchemy": "",
+		"alchemy+ice": "", "telekinesis+alchemy": "", "alchemy+telekinesis": ""})
+	for scene: Dictionary in [rush, runner, quiet, idle, escape, shield, jumper]:
+		_shadow_plays(sense, me, scene, "no unsupported raised ending", none, ["raise"])
+	var plain := {"symbols": ["square"], "ending": "rune"}
+	var decide := func(hand: Array, foe: Dictionary, ending: String) -> Dictionary:
+		m.casters[1].forms_allowed = [ending]
+		for _attempt in 48:
+			var plan := sense.attack(me, foe, hand, plain)
+			if plan != plain:
+				t.eq(plan.ending, ending, "commit to a permitted ending")
+				return plan
+		return plain
+	t.eq(decide.call(BOOK.plumage, idle, "beam").symbols, BOOK.winnow, "cut a thin panel along the beam")
+	t.eq(decide.call(BOOK.winnow, runner, "wall").symbols, BOOK.plumage, "hang a feather curtain ahead of the runner")
+	t.eq(decide.call(BOOK.glass_run, runner, "wall").symbols, BOOK.sight_glass, "put a pane in his line")
+	t.eq(decide.call(BOOK.sight_glass, runner, "beam").symbols, BOOK.glass_run, "slick the floor he is crossing")
+	t.eq(decide.call(BOOK.resin_crust, runner, "wall").symbols, BOOK.birdlime, "hold sticky rubble across his route")
+	t.eq(decide.call(BOOK.birdlime, runner, "rune").symbols, BOOK.resin_crust, "catch a planted boot")
+	t.eq(decide.call(BOOK.sight_glass, shield, "bolt"), plain, "let the Ward go")
+	t.eq(decide.call(BOOK.resin_crust, jumper, "rune"), plain, "do not spend a rune under an airborne foe")
+	t.eq(decide.call(["S"], runner, "wall"), plain, "one glyph cannot make a pair")
+	m.casters[1].forms_allowed = []
+	await Kit.close(self, m)
+
 func _gem_at(c: Node) -> Vector3:
 	for g: Dictionary in c.gems:
 		return (g.at as Vector3) + UP * 0.8

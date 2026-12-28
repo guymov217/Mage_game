@@ -758,3 +758,12 @@ test_pairs_petrify
 test_pairs_wave3al
 test_pairs_al_provenance
 test_pairs_al_wizard_coat
+test_pairs_winnow
+test_pairs_plumage
+test_pairs_sight_glass
+test_pairs_glass_run
+test_pairs_birdlime
+test_pairs_resin_crust
+test_pairs_wave3am
+test_pairs_am_provenance
+test_pairs_am_wizard_coat

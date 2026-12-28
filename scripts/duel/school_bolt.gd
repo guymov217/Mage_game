@@ -120,6 +120,12 @@ func launch(ev: CastEvent) -> bool:
 	var s := ev.spec
 	if not takes(s):
 		return false
+	# A paid ordered actor has spent this Bolt. Replaying an old event
+	# after another charge must not fall back to an ordinary Lab body.
+	if ev.has_meta(&"unique_pair") and (s.subject + "+" + s.payload) in [
+			"air+alchemy", "alchemy+air", "ice+alchemy", "alchemy+ice",
+			"telekinesis+alchemy", "alchemy+telekinesis"]:
+		return true
 	if not _active() or not is_instance_valid(ev.caster) or not _live(ev.caster.f):
 		return true
 	# The optional tutor can spend one verified, hand-drawn Illusion.

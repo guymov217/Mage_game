@@ -746,6 +746,10 @@ func _on_prop_hit(prop: Breakable, at: Vector3, J: float, _dir: Vector3) -> void
 
 
 func _on_prop_broke(prop: Breakable) -> void:
+	# A retiring spell can free its own child panels after those panels
+	# have already left the tree. There is no world position or crash.
+	if not is_inside_tree() or not prop.is_inside_tree():
+		return
 	var at := prop.global_position
 	play("world.column_groan", at + Vector3(0.0, 1.5, 0.0), "prop%d" % prop.pid)
 	_falling.append({"at": at, "t": clock, "crashed": false, "pid": prop.pid})
