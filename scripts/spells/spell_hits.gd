@@ -104,7 +104,7 @@ static func hit_dict(ev: HitEvent, part: VoxelPart, J := -1.0, face: Variant = n
 		h["pure_edge"] = true
 	# Only a marked overhead payload. Re-evaluate available tissue when
 	# the queued event is drained so simultaneous cuts share no allowance.
-	if ev.get_meta(&"pair", "") == "gravity+blades" and ev.kind == "cut" and not ev.can_sever and ev.has_meta(&"drop_limit") and ev.has_meta(&"bone_safe") and is_instance_valid(part):
+	if ev.get_meta(&"pair", "") in ["gravity+blades", "space+blades"] and ev.kind == "cut" and not ev.can_sever and ev.has_meta(&"drop_limit") and ev.has_meta(&"bone_safe") and is_instance_valid(part):
 		h["drop_room"] = maxi(0, int(ev.get_meta(&"drop_limit")) - (part.fx.size() - part.alive_count))
 		h.chip.shape = "slice"
 	if ev.has_meta(&"necrotic_cut") and ev.kind == "cut":

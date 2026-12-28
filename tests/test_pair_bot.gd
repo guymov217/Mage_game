@@ -1309,6 +1309,65 @@ func test_space_opens_a_rear_exit_or_a_front_door_from_the_delayed_view() -> voi
 	await Kit.close(self, m)
 
 
+func test_portal_direction_follows_the_open_lane_for_wind_ice_and_blades() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "runner observed by the bot"):
+		await Kit.close(self, m)
+		return
+	m.bot._seen["incoming"] = []
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).slide(UP).normalized()
+	var rush := runner.merged({"pos": me.pos + axis * 2.7}, true)
+	var quiet := runner.merged({"vel": Vector3.ZERO}, true)
+	var idle := quiet.merged({"pos": me.pos + axis * 8.4}, true)
+	var escape := runner.merged({"pos": me.pos + axis * 8.4}, true)
+	var shield := idle.merged({"ward": true}, true)
+	var none := {"air+space": "", "space+air": "", "ice+space": "",
+		"space+ice": "", "blades+space": "", "space+blades": ""}
+	_shadow_plays(sense, me, rush, "sweep across a rush", {
+		"air+space": "nova", "space+air": "burst", "ice+space": "nova",
+		"space+ice": "nova", "blades+space": "nova", "space+blades": "nova"})
+	_shadow_plays(sense, me, runner, "lead an incoming runner with a wall", {
+		"air+space": "wall", "space+air": "wall", "ice+space": "wall",
+		"space+ice": "wall", "blades+space": "wall", "space+blades": "wall"})
+	_shadow_plays(sense, me, quiet, "open a gate under a stationary rival", {
+		"air+space": "bolt", "space+air": "bolt", "ice+space": "beam",
+		"space+ice": "beam", "blades+space": "beam", "space+blades": "beam"})
+	_shadow_plays(sense, me, idle, "a clear distant opening", {
+		"air+space": "beam", "space+air": "bolt", "ice+space": "bolt",
+		"space+ice": "bolt", "blades+space": "bolt", "space+blades": "bolt"})
+	_shadow_plays(sense, me, escape, "the distant runner outruns a fixed exit", {
+		"air+space": "", "space+air": "", "ice+space": "",
+		"space+ice": "", "blades+space": "", "space+blades": ""})
+	_shadow_plays(sense, me, shield, "a front Ward leaves the other angles open", {
+		"air+space": "", "space+air": "bolt", "ice+space": "",
+		"space+ice": "bolt", "blades+space": "", "space+blades": "bolt"})
+	_shadow_plays(sense, me, runner.merged({"airborne": true}, true), "no ground opening under a jumper", none)
+	for scene: Dictionary in [rush, runner, quiet, idle, escape, shield]:
+		_shadow_plays(sense, me, scene, "no unsupported portal ending", none, ["rune"])
+	var plain := {"symbols": ["square"], "ending": "rune"}
+	var decide := func(hand: Array, foe: Dictionary, ending: String) -> Dictionary:
+		m.casters[1].forms_allowed = [ending]
+		for _attempt in 48:
+			var plan := sense.attack(me, foe, hand, plain)
+			if plan != plain:
+				t.eq(plan.ending, ending, "commit to a permitted ending")
+				return plan
+		return plain
+	t.eq(decide.call(BOOK.flank_draught, idle, "beam").symbols, BOOK.sail_gate, "shepherd a distant target with a sustained gust")
+	t.eq(decide.call(BOOK.sail_gate, shield, "bolt").symbols, BOOK.flank_draught, "push across the shield")
+	t.eq(decide.call(BOOK.frozen_gate, shield, "bolt").symbols, BOOK.kneecap, "strike at a knee from the far side")
+	t.eq(decide.call(BOOK.kneecap, quiet, "beam").symbols, BOOK.frozen_gate, "prepare the unused frozen gate")
+	t.eq(decide.call(BOOK.cover_pass, shield, "bolt").symbols, BOOK.rear_edge, "whistle beyond a Ward")
+	t.eq(decide.call(BOOK.rear_edge, runner, "wall").symbols, BOOK.cover_pass, "choose the unused opening on his path")
+	t.eq(decide.call(BOOK.sail_gate, quiet, "beam"), plain, "no near air beam")
+	t.eq(decide.call(["X"], runner, "wall"), plain, "a missing glyph cannot be guessed")
+	m.casters[1].forms_allowed = []
+	await Kit.close(self, m)
+
+
 func _gem_at(c: Node) -> Vector3:
 	for g: Dictionary in c.gems:
 		return (g.at as Vector3) + UP * 0.8

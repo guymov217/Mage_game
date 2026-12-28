@@ -66,6 +66,7 @@ Counted from the data on 25 December. The older 24 also need their other forms: 
 | AH | 6 | Six orders, eight forms and 144 exact first releases. 80 primary, 41 additional, 520 logic. All 36 bouts ended. 18 recorded takes with 6 attributed contacts. Check selection and overhead warnings with players. |
 | AI | 6 | Six orders, eight forms and 144 paid first releases. 80 primary, 61 additional, 520 logic checks. 36 duels ended. 18 filmed takes with six attributed hits. Full-book use was sparse. |
 | AJ | 6 | Six orders, eight forms, 144 paid first releases. 83 primary, 47 additional, 520 logic checks. 36 duels ended. 18 filmed takes with six attributed contacts. Three orders still lack hits in natural bot matches. |
+| AK | 6 | 144 paid first releases across eight forms. 88 focused, 71 related and 520 logic checks. 36 seeded duels and 18 filmed takes including six paid contacts. |
 
 ### What to check in every batch (each of these was found late once)
 
@@ -789,6 +790,21 @@ All 144 controlled first releases launched as paid spells. This is a narrower re
 All 36 seeded bouts finished, with two time decisions in the comparison book and one in the restricted book. In 12 restricted bouts the bots used these six orders 7, 4, 4, 5, 2 and 5 times in table order. The landed-hit counters were 3, 1, 3, 0, 0 and 0. With the full book they used Sinkdoor once out of 25 ordered casts and recorded no hits for this group. The aimed contact checks are separate. Revisit aim on the three lower rows against moving opponents before drawing balance conclusions.
 
 The close camera recorded all six paid contacts. The overhead stone is small against the hat, and the water curtain briefly hides the target. Both need a readability check at play speed. The proof for Rubble Rain follows the original loose piece into a downward impact. A portal effect alone does not qualify.
+
+### AK. Move a body or open a different line of attack (`game/pairs-wave3ak-2026-12-28`)
+
+| First, then second | When to choose it | Trade and escape |
+| --- | --- | --- |
+| Air + Space | A gust pushes an advancing rival through a gate and drops them on the far side of cover. | The torso must cross the opening. Stop the first pressure with cover, deny the landing space or seal the gate. |
+| Space + Air | Send a gust across a forward guard from an exposed flank. It can also carry existing smoke. | The warning commits the exit. Face it with the Ward, move away or close the side lane. A clear entrance supplies no smoke. |
+| Ice + Space | Catch the waist and expose both shins at a second opening before a fall. A second attack can strike the exposed legs. | Melt the crystal or cancel the gate. The first impact has to land before the transfer. |
+| Space + Ice | Keep the rival where they are but lock one bent knee with a low rear shard. A separate hit can break that exposed knee. | Block just the low approach or thaw the joint. The shard cannot trigger its own break. |
+| Blades + Space | Cut an enemy behind a thin screen. The smaller edge passes through the same stationary piece and leaves it intact. | A thick wall or a second obstruction stops the edge. Passing through weakens the cut. |
+| Space + Blades | Strike from behind a forward guard on the return path. | The whistle gives time to turn or put up cover. This cut cannot sever a limb, even on a wounded target. |
+
+The rear shard starts just above a flagstone seam. A blocked low lane still fails. A real trapped kneel can receive a Winter Shell to prevent a follow-up break. A fallen body and ordinary recovery cannot. In the gate shot a loose hat intercepted the first stone, then the second shot reached the exposed shin. Both directions of Blades and Space were also tried against the same cover.
+
+The 36 seeded bot matches all ended. In the twelve with only these new pairs enabled alongside the base schools, they made 21 pair releases. Air then Space and Ice then Space earned hit credit. Blades then Space went unused. The full book produced one Space then Ice attempt with no credited hit. The direct controls and close takes demonstrate what can happen on contact. Open play usefulness and human balance still need separate checks.
 
 ### Planned roster
 

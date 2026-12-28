@@ -9243,5 +9243,310 @@
         "why": "Run a series of exits along his side."
       }
     ]
+  },
+  "air+space": {
+    "script": "res://scripts/duel/pairs/sail_gate.gd",
+    "tuning": "lab.sail_gate",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Send a close rush through outward gates."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Set a line of wind gates across a runner."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "near",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Push the near target through the entry."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "far",
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Reach a planted rival with the long wind lane."
+      }
+    ]
+  },
+  "space+air": {
+    "script": "res://scripts/duel/pairs/flank_draught.gd",
+    "tuning": "lab.flank_draught",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "on_floor"
+        ],
+        "why": "Turn a rush with two flanking gusts."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs"
+        ],
+        "why": "Aim the side wind across a running lane."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "still",
+          "on_floor"
+        ],
+        "why": "Blow across a stationary rival’s Ward."
+      }
+    ]
+  },
+  "ice+space": {
+    "script": "res://scripts/duel/pairs/frozen_gate.gd",
+    "tuning": "lab.frozen_gate",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Catch rushing feet in ankle gates."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Place a frozen door across a run."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Press the floor onto the waist."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Hold an ice door along the lane."
+      }
+    ]
+  },
+  "space+ice": {
+    "script": "res://scripts/duel/pairs/kneecap.gd",
+    "tuning": "lab.kneecap",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor"
+        ],
+        "why": "Ice the knees of a rush."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor"
+        ],
+        "why": "Catch a runner with a low doorway."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "on_floor"
+        ],
+        "why": "Show the chime behind a waiting knee."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "on_floor"
+        ],
+        "why": "Freeze a low crossing along the lane."
+      }
+    ]
+  },
+  "blades+space": {
+    "script": "res://scripts/duel/pairs/cover_pass.gd",
+    "tuning": "lab.cover_pass",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Slice past a close post."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Hold a gate on both sides of cover."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Pierce a thin obstacle."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Saw through the first wall."
+      }
+    ]
+  },
+  "space+blades": {
+    "script": "res://scripts/duel/pairs/rear_edge.gd",
+    "tuning": "lab.rear_edge",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor"
+        ],
+        "why": "Put the whistle behind the rush."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor"
+        ],
+        "why": "Cross the lane from the far side."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "on_floor"
+        ],
+        "why": "Warn behind a stationary back."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "on_floor"
+        ],
+        "why": "Sweep a rear opening along the lane."
+      }
+    ]
   }
 }

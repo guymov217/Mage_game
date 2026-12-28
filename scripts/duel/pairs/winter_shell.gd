@@ -13,13 +13,19 @@ var stopped := 0
 var marked := []
 
 
+# A live kneel shares "rising" with recovery after a knockdown.
+# Only a kneeling wizard is still upright enough for an ally's shell.
+static func _can_wrap(target: Fighter) -> bool:
+	return target.state == "stand" or (target.state == "rising" and target.kneeling and "kneel" in RuneTrap.reaction(target))
+
+
 func put_on(owner: Node, target: Fighter, thick: bool) -> bool:
 	if not is_instance_valid(target) or not target.alive or not is_instance_valid(target.torso) or target.has_meta(KEY):
 		return false
 	var pen: Caster = owner.home.room.hand(target.slot)
 	if not is_instance_valid(pen) or not is_instance_valid(pen.input) or pen.wizard.f != target:
 		return false
-	if DuelDodge.passing(target) or target.state != "stand":
+	if DuelDodge.passing(target) or not _can_wrap(target):
 		return false
 	cast = owner
 	f = target
@@ -76,7 +82,7 @@ func absorb(at: Vector3) -> bool:
 
 
 func live() -> bool:
-	return not done and is_instance_valid(f) and f.alive and is_instance_valid(f.torso) and f.state == "stand" \
+	return not done and is_instance_valid(f) and f.alive and is_instance_valid(f.torso) and _can_wrap(f) \
 		and is_instance_valid(ci) and is_same(ci.holds.get(KEY), self) and float(cast.age) < ends
 
 

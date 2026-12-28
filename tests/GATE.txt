@@ -739,3 +739,13 @@ test_pairs_rubble_rain
 test_pairs_side_crush
 test_pairs_wave3aj
 test_pairs_aj_provenance
+test_pairs_sail_gate
+test_pairs_flank_draught
+test_pairs_frozen_gate
+test_pairs_kneecap
+test_pairs_cover_pass
+test_pairs_rear_edge
+test_pairs_wave3ak
+test_pairs_ak_provenance
+test_pairs_ak_control
+test_pairs_ak_wizard_coat

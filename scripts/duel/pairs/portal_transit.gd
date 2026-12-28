@@ -19,7 +19,7 @@ static func allowed(c: Node, f: Fighter) -> bool:
 	return not c.friend(f) and f.state == "stand" and f.jump_t <= 0.0 and "step" not in RuneTrap.takes(f) and not bool(f.mods.get("unstoppable", false))
 
 
-static func begin(c: Node, f: Fighter, spot: Vector3, span_m: float) -> Dictionary:
+static func begin(c: Node, f: Fighter, spot: Vector3, span_m: float, frost_seal := {}) -> Dictionary:
 	if not spot.is_finite() or not allowed(c, f) or c.flat_gap(f, spot) > span_m:
 		return {}
 	var h := Tuning.f("space.drop_height_m")
@@ -28,7 +28,13 @@ static func begin(c: Node, f: Fighter, spot: Vector3, span_m: float) -> Dictiona
 	if not base.is_finite() or absf(base.y - spot.y) > 0.3 or not c.sees(spot + UP * 0.17, base + UP * 0.17) or not Path.clear(c, f, base, base, h):
 		c.note("obstructed", f)
 		return {}
-	if int(rule.pass_limit) < 1 or Tuning.i("combo.zone_control_hits") < 1 or not RuneTrap.claim_control(f, float(rule.limit_s)):
+	# A frozen door leases the hold and ensuing fall as one contact.
+	var prepaid := false
+	if not frost_seal.is_empty():
+		if c.spec.subject != "ice" or c.spec.payload != "space" or not c.has_method(&"consume_frost_seal") or not c.consume_frost_seal(f, frost_seal):
+			return {}
+		prepaid = true
+	if int(rule.pass_limit) < 1 or Tuning.i("combo.zone_control_hits") < 1 or (not prepaid and not RuneTrap.claim_control(f, float(rule.limit_s))):
 		c.note("immune", f)
 		return {}
 	var q := {"f":f, "at":base, "exit":base + UP * h, "start":c.age, "speed":float(rule.drop_mps), "passes":1,

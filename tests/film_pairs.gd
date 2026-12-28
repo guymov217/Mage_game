@@ -125,6 +125,7 @@ const COVER := ["earth+arcane","arcane+earth","air+arcane","arcane+air","telekin
 var _cover_profile := false
 const ECHO := ["blades+arcane","arcane+blades","fire+time","time+fire","water+time","time+water"]
 const HOUR := ["earth+time","time+earth","air+time","time+air","ice+time","time+ice","telekinesis+time","time+telekinesis"]
+const PORTALS := ["air+space","space+air","ice+space","space+ice","blades+space","space+blades"]
 const GATES := ["fire+space","space+fire","water+space","space+water","earth+space","space+earth"]
 const FALL := ["ice+gravity","gravity+ice","telekinesis+gravity","gravity+telekinesis","blades+gravity","gravity+blades"]
 const WEATHER := ["water+gravity","gravity+water","earth+gravity","gravity+earth","air+gravity","gravity+air"]
@@ -257,8 +258,8 @@ func _run() -> void:
 			return
 		if reel.is_empty():
 			reel = PackedStringArray(COVER)
-	var hour_set := GATES if OS.get_environment("PAIR_SCENE")=="gates" else FALL if OS.get_environment("PAIR_SCENE")=="fall" else WEATHER if OS.get_environment("PAIR_SCENE")=="weather" else FORGE if OS.get_environment("PAIR_SCENE")=="forge" else HOUR
-	var hour_demo := OS.get_environment("PAIR_SCENE") in ["hour","forge","weather","fall","gates"]
+	var hour_set := PORTALS if OS.get_environment("PAIR_SCENE")=="portals" else GATES if OS.get_environment("PAIR_SCENE")=="gates" else FALL if OS.get_environment("PAIR_SCENE")=="fall" else WEATHER if OS.get_environment("PAIR_SCENE")=="weather" else FORGE if OS.get_environment("PAIR_SCENE")=="forge" else HOUR
+	var hour_demo := OS.get_environment("PAIR_SCENE") in ["hour","forge","weather","fall","gates","portals"]
 	if hour_demo:
 		if not check(not film_endings and OS.get_environment("SECOND") in ["","wall"] and OS.get_environment("CAST") in ["","0","1","2"],"hour standard takes"):
 			get_tree().quit(2)
@@ -338,7 +339,9 @@ func _session(id: String, single := -1) -> void:
 	var cover_demo := OS.get_environment("PAIR_SCENE") in ["cover","cover_gap"] and id in COVER
 	var echo_demo := OS.get_environment("PAIR_SCENE")=="echo" and id in ECHO
 	var echo_close: bool = echo_demo and "close" in casts[0]
-	var hour_demo := (OS.get_environment("PAIR_SCENE")=="hour" and id in HOUR) or (OS.get_environment("PAIR_SCENE")=="forge" and id in FORGE) or (OS.get_environment("PAIR_SCENE")=="weather" and id in WEATHER) or (OS.get_environment("PAIR_SCENE")=="fall" and id in FALL) or (OS.get_environment("PAIR_SCENE")=="gates" and id in GATES)
+	var portal_demo := OS.get_environment("PAIR_SCENE")=="portals" and id in PORTALS
+	var portal_close: bool = portal_demo and "close" in casts[0]
+	var hour_demo := portal_demo or (OS.get_environment("PAIR_SCENE")=="hour" and id in HOUR) or (OS.get_environment("PAIR_SCENE")=="forge" and id in FORGE) or (OS.get_environment("PAIR_SCENE")=="weather" and id in WEATHER) or (OS.get_environment("PAIR_SCENE")=="fall" and id in FALL) or (OS.get_environment("PAIR_SCENE")=="gates" and id in GATES)
 	var hour_close: bool = hour_demo and "close" in casts[0]
 	if echo_close or hour_close:
 		shot.arena = "courtyard"
@@ -422,6 +425,11 @@ func _session(id: String, single := -1) -> void:
 	for i in 2:
 		if _cover_profile:
 			m.wizard(i).f.teleport(Vector3((i-0.5)*7.5,0.0,5.0),true)
+		elif portal_close:
+			# Match the tested clear lane, offset the side jet away from the column.
+			var gap := 8.2 if id=="blades+space" else (5.72 if id=="air+space" else 6.0)
+			var x: float = (i-0.5)*gap - (1.6 if id=="space+air" else 0.0)
+			m.wizard(i).f.teleport(Vector3(x,0.0,5.0),true)
 		elif hour_close:
 			m.wizard(i).f.teleport(Vector3((i-0.5)*5.5,0.0,5.0),true)
 		elif echo_close:
@@ -602,8 +610,13 @@ func _session(id: String, single := -1) -> void:
 			aim_at(m,foe.torso.global_position + UP * 0.16)
 		elif hour_close:
 			_hour_stage(id,foe,live)
-			await Kit.steps(self,5 if id in WEATHER or id in FALL or id in GATES else 3)
-			if id=="earth+space":
+			if portal_close and not _portal_stage(id,foe,live):
+				m.court.caster.cancel("held")
+				continue
+			await Kit.steps(self,5 if portal_close or id in WEATHER or id in FALL or id in GATES else 3)
+			if portal_close and id=="blades+space":
+				aim_at(m,_portal_sight(foe,live))
+			elif id=="earth+space":
 				aim_at(m,foe.torso.global_position.slide(UP)+Vector3.LEFT*1.08)
 			else:
 				aim_at(m,live.foot+UP*1.16 if id=="earth+time" else foe.torso.global_position)
@@ -655,6 +668,8 @@ func _session(id: String, single := -1) -> void:
 			_cover_view(foe,live,true)
 		elif remains:
 			_remains_view(star, live, true)
+		elif portal_close:
+			_portal_view(id,foe,live,true)
 		elif hour_close and (id in GATES or id in FALL or id in WEATHER or id in FORGE or id in ["earth+time","time+earth","time+telekinesis","telekinesis+time"]):
 			_hour_view(id,foe,true)
 		elif "close" in row or "self" in row:
@@ -677,6 +692,8 @@ func _session(id: String, single := -1) -> void:
 				if valid and _cover_profile:
 					if check(release.thrown.size()==1,"one paid stone left the hand"):
 						live.rock = release.thrown[0]
+			if portal_close:
+				_portal_frame(id,live,foe)
 			if hour_close and id in GATES and i>=6:
 				_gates_frame(id,live,foe)
 			if hour_close and id in FALL and i>=6:
@@ -711,6 +728,8 @@ func _session(id: String, single := -1) -> void:
 				_cover_view(foe,live,false)
 			elif remains:
 				_remains_view(star, live, false)
+			elif portal_close:
+				_portal_view(id,foe,live,false)
 			elif hour_close and (id in GATES or id in FALL or id in WEATHER or id in FORGE or id in ["earth+time","time+earth","time+telekinesis","telekinesis+time"]):
 				_hour_view(id,foe,false)
 			elif close.current:
@@ -720,7 +739,9 @@ func _session(id: String, single := -1) -> void:
 			_cover_validate(id,live,foe)
 		if echo_close:
 			_echo_validate(id,live,foe)
-		if hour_close:
+		if portal_close:
+			_portal_validate(id,live,foe)
+		elif hour_close:
 			_hour_validate(id,live,foe)
 		if pressure_close:
 			print("FILM pressure ", id, " ", _frame, " ", observed.keys())
@@ -1169,7 +1190,9 @@ func _echo_watch(id: String,live: Dictionary) -> void:
 		for row: Dictionary in m.court.hits._q:
 			if row.f==rival and row.get("cast",-1)==c.cast_id and row.ev.get_meta(&"pair","")==id and row.ev.caster_id==c.source.slot:
 				live.queue[row.ev] = row.part
-		if id in HOUR or id in FORGE or id in WEATHER or id in FALL or id in GATES:
+		if id in PORTALS:
+			_portal_note(id,c,what,value,rival,live)
+		elif id in HOUR or id in FORGE or id in WEATHER or id in FALL or id in GATES:
 			_hour_note(id,c,what,value,rival,live)
 		if what=="dropped" and id=="arcane+blades":
 			for node: Node in get_tree().get_nodes_in_group(&"unlaced_plates"):
@@ -1703,3 +1726,208 @@ func _gates_validate(id: String,live: Dictionary,foe: Fighter) -> void:
 			check(live.has("adopted") and hits.any(func(q):return q.event.get_meta(&"falling_piece",0)==live.adopted and q.event.velocity.y<0.0),"gates same loose rock fell onto a rival")
 		"space+earth":
 			check(n.get("crush")==key and live.get("slab",false) and live.get("side",0.0)>0.08 and hits.size()==2 and hits[1].event.get_meta(&"crush_wall",false) and hits[1].event.get_meta(&"crush_origin",0)==hits[0].event.get_instance_id() and hits[1].event.velocity.dot(hits[0].event.velocity)<0.0 and hits[0].event.momentum()+hits[1].event.momentum()<=live.cap+0.001,"gates opposed side strike and a reusable slab")
+
+
+# PORTALS is an opt-in close reel. The only staged objects are two
+# collidable masonry screens. All travel, signs and wounds belong to
+# the very same Bolt drawn by the filmed player.
+func _portal_stage(id: String, foe: Fighter, live: Dictionary) -> bool:
+	var here := foe.torso.global_position.slide(UP)
+	live.in_view = 0
+	if id in ["air+space","blades+space"]:
+		var x := 1.67 if id == "air+space" else -2.73
+		var surface := _cover_stage(foe,live,false,here+Vector3.RIGHT*x)
+		return check(surface.is_finite() and _portal_solid(live),"portals real masonry "+id)
+	return true
+
+
+func _portal_solid(live: Dictionary) -> bool:
+	var screen := live.get("screen") as Breakable
+	return is_instance_valid(screen) and is_instance_valid(screen.whole_shape) and not screen.whole_shape.disabled and screen.whole_shape.shape is BoxShape3D
+
+
+func _portal_sight(foe: Fighter, live: Dictionary) -> Vector3:
+	# Aim at the near face of the intact screen. No substitution of the
+	# game's ray, projectile or target on the other side.
+	var tip := m.wizard(0).tip()
+	var centre := foe.torso.global_position
+	var box := live.screen.whole_shape.shape as BoxShape3D
+	var face_x := float(live.screen.whole_shape.global_position.x)-0.5*box.size.x
+	return tip.lerp(centre,clampf((face_x-tip.x)/(centre.x-tip.x),0.0,1.0))
+
+
+func _portal_view(id: String, foe: Fighter, live: Dictionary, cut: bool) -> void:
+	var start: Vector3 = live.foot_start
+	var focus := Vector3(start.x,1.12,start.z)
+	var eye := focus
+	var lens := 53.0
+	match id:
+		"air+space":
+			# Keep both sides in frame through the single jump. Following
+			# the body across the stone would hide the discontinuity.
+			focus += Vector3(1.70,1.21,0.0)
+			eye = Vector3(focus.x,2.36,7.55)
+			lens = 94.0
+		"space+air":
+			# See the crosswind broadside rather than down its axis.
+			if live.has("cue_at"):
+				focus.z += clampf((live.cue_at.z-start.z)*0.27,-0.72,0.72)
+			eye = focus + Vector3(-4.25,1.46,0.18)
+			lens = 61.0
+		"ice+space":
+			focus.y = 2.28
+			eye = Vector3(focus.x-3.45,2.42,7.53)
+			lens = 66.0
+		"space+ice":
+			focus += Vector3(1.10,-0.14,0.0)
+			eye = Vector3(focus.x+0.84,1.57,7.54)
+			lens = 68.0
+		"blades+space":
+			focus.x -= 1.39
+			eye = Vector3(live.foot.x+0.32,1.76,7.54)
+			lens = 56.0
+		"space+blades":
+			focus.x += 0.89
+			eye = Vector3(focus.x+1.54,1.97,7.54)
+			lens = 53.0
+	var pose := Transform3D(Basis.IDENTITY,eye).looking_at(focus,UP)
+	close.global_transform = pose if cut else close.global_transform.interpolate_with(pose,0.08)
+	close.fov = lens
+	close.current = true
+	# The live cue and recipient must actually share the close frame.
+	if not cut and live.has("cue_at") and not live.get("cue_over",false):
+		if close.is_position_in_frustum(live.cue_at) and close.is_position_in_frustum(foe.torso.global_position):
+			live.in_view += 1
+
+
+func _portal_note(id: String, c: Node, what: String, v: Variant, foe: Fighter, live: Dictionary) -> void:
+	# _echo_watch has already checked receipt, serial, source and order.
+	live.cap = c.budget
+	live.forward = c.flat_aim()
+	var who := foe.get_instance_id()
+	if what == "exit" and id.begins_with("space+"):
+		live.cue_at = v
+	if what == "passed" and v == foe:
+		live.transit = foe.get_meta(&"floor_door_cast",0)==c.get_instance_id() and foe.has_meta(&"freefall_first")
+		live.cue_over = true
+	match id:
+		"air+space":
+			if what == "goal" and c.gates.size() == 1:
+				var g: Dictionary = c.gates[0]
+				live.cue_at = g.exit
+				live.before_wall = g.f == foe and g.passes == 0 and g.at.x < live.foot.x and g.to.x > live.foot.x
+			if what == "passed" and v == foe:
+				live.crossed = foe.torso.global_position.x > live.foot.x
+		"space+air":
+			if what == "flank" and c.gates.size() == 1:
+				var g: Dictionary = c.gates[0]
+				live.side = g.dir
+				live.side_start = foe.torso.global_position
+				live.outlet = g.open and g.passes == 1 and g.exit == v and absf((g.dir as Vector3).dot(c.flat_aim())) < 0.24
+				live.cue_over = true
+			if what == "control" and v == foe:
+				live.staggered = foe.stagger > 0.0
+		"ice+space":
+			if what == "cuffed" and v == who and c.cuffs.has(who):
+				var lock: Dictionary = c.cuffs[who]
+				live.cue_at = lock.exit
+				live.held = lock.f == foe and foe.get_meta(&"hip_gate_owner",0) == c.get_instance_id() and not lock.spent \
+					and lock.legs.size() == 2 and lock.legs[0] != lock.legs[1] and lock.legs.all(func(p): return p in RuneTrap.shins_of(foe)) \
+					and lock.beads.size() == 6 and lock.beads.all(func(b): return b.p in lock.legs and b.at.y > lock.at.y + 1.0)
+		"space+ice":
+			if what == "shard" and c.fields.size() == 1:
+				var q: Dictionary = c.fields[0]
+				live.low = q.gate.passes == 1 and v == q.exit and q.exit.y-q.at.y < 0.54 and (q.exit-q.at).dot(c.flat_aim()) > 1.99
+			if what == "bent" and v in RuneTrap.shins_of(foe):
+				# The spell sets frozen_until immediately after this note.
+				live.actor = c
+				live.knee = v
+				live.cue_over = true
+		"blades+space":
+			if what == "slit" and c.seams_out.size() == 1:
+				var seam: Dictionary = c.seams_out[0]
+				live.cue_at = seam.exit
+				live.thin = seam.body == live.screen and not seam.spent and seam.at.x < live.foot.x and seam.exit.x > live.foot.x \
+					and seam.m > 0.034 and seam.m <= Tuning.f("combo.cover_pass.max_m")
+			if what == "smaller":
+				live.cue_over = true
+				live.smaller = c.thrown.any(func(p): return p.id == v and p.has_meta(&"passed_stone") and not p.can_sever and p.get_meta(&"unique_pair",null) == c)
+				live.depth = float(c.cfg.depth[maxi(0,int(c.spec.size_class)-1)])
+		"space+blades":
+			if what == "whistle" and c.fields.size() == 1:
+				var q: Dictionary = c.fields[0]
+				live.behind = q.gate.passes == 1 and q.exit == v and (q.exit-q.at).dot(c.flat_aim()) > 1.99 and live.hits.is_empty()
+			if what == "back_cut":
+				live.cue_over = true
+
+
+func _portal_frame(id: String, live: Dictionary, foe: Fighter) -> void:
+	var pos := foe.torso.global_position
+	if live.get("transit",false):
+		live.rise = maxf(live.get("rise",0.0),pos.y-live.foot_start.y)
+	if id == "space+air" and live.has("side"):
+		live.travel = maxf(live.get("travel",0.0),(pos-live.side_start).dot(live.side))
+		live.warped = live.get("warped",false) or foe.has_meta(&"floor_door_cast")
+	if id == "space+ice" and live.has("knee") and is_instance_valid(live.actor) and is_instance_valid(live.knee):
+		var p: VoxelPart = live.knee
+		if p.frozen_until > VoxelPart.clock() and "kneel" in RuneTrap.reaction(foe) and live.actor.ice != null and not live.actor.ice.cells.is_empty():
+			live.locked = true
+
+
+func _portal_validate(id: String, live: Dictionary, foe: Fighter) -> void:
+	var n: Dictionary = live.notes
+	var at: Dictionary = live.at
+	var hits: Array = live.hits
+	var key := foe.get_instance_id()
+	var falling := id in ["air+space","ice+space"]
+	print("FILM portals ",id," serial ",live.wanted," hits ",hits.size()," in_view ",live.in_view," proof ",[live.get("crossed"),live.get("rise"),live.get("travel"),live.get("held"),live.get("locked"),live.get("smaller"),live.get("behind")]," notes ",at)
+	if not check(live.in_view >= 3 and n.get("paid_off") == foe and n.get("pressure") == key and hits.size() == (2 if falling else 1),"portals visible and paid "+id):
+		return
+	var require: Array = {
+		"air+space":["goal","passed","carried","skid","landed"],
+		"space+air":["exit","flank","control"],
+		"ice+space":["cuffed","passed","opened","landing","punctured"],
+		"space+ice":["exit","shard","bent","released"],
+		"blades+space":["slit","smaller","through"],
+		"space+blades":["exit","whistle","back_cut"],
+	}[id]
+	if not check(at.has_all(require),"portals gameplay markers "+id):
+		return
+	var spent := 0.0
+	for q: Dictionary in hits:
+		if not check(q.queued and is_instance_valid(q.limb) and q.limb.fighter == foe and not q.result.is_empty() \
+				and not q.result.get("blocked",false) and not q.result.get("stopped",false) and not q.result.get("stone",false) \
+				and not q.result.get("clot",false) and not q.result.get("cocoon",false),"portals queued rival contact "+id):
+			return
+		spent += q.event.momentum()
+	if not check(spent > 0.0 and spent <= float(live.cap)+0.001,"portals original impulse budget "+id):
+		return
+	var h: HitEvent = hits[0].event
+	var axis: Vector3 = live.forward
+	if falling:
+		if not check(live.get("rise",0.0)>1.85 and n.get("passed")==foe and hits[1].limb in RuneTrap.shins_of(foe) and hits[1].event.velocity.y < -1.0 \
+				and not foe.has_meta(&"freefall_first") and not foe.has_meta(&"floor_door_cast"),"portals real fall and shin landing "+id):
+			return
+	match id:
+		"air+space":
+			check(live.get("before_wall",false) and live.get("crossed",false) and n.get("carried",0.0)>0.0 and n.carried<=Tuning.f("combo.max_push") \
+				and h.point.x<live.foot.x and n.has("skid") and n.skid.x>live.foot.x and n.get("landed")==hits[1].limb \
+				and at.goal<at.passed and at.passed<at.landed and _portal_solid(live),"portals gust clears intact masonry and lands past it")
+		"space+air":
+			check(live.get("outlet",false) and n.get("control")==foe and live.get("staggered",false) and live.get("travel",0.0)>0.016 \
+				and not live.get("warped",false) and h.velocity.normalized().dot(live.side)>0.98 and h.velocity.normalized().dot(axis)>-0.01 \
+				and at.exit<at.flank and at.flank<=at.pressure,"portals air knocks the rival sideways without moving them through a gate")
+		"ice+space":
+			check(live.get("held",false) and n.get("opened")==key and n.get("landing")==hits[1].limb and n.get("punctured")==hits[0].limb \
+				and at.cuffed<at.passed and at.passed<at.landing and not foe.has_meta(&"hip_gate_owner"),"portals two exposed shins before the cuff opens and drops the rival")
+		"space+ice":
+			check(live.get("low",false) and live.get("locked",false) and n.get("bent")==hits[0].limb and n.get("released")==key \
+				and at.exit<at.shard and at.shard<at.bent and at.bent<at.released and live.knee.frozen_until<=VoxelPart.clock() and not "kneel" in RuneTrap.reaction(foe),"portals low rear shard freezes then releases one bent knee")
+		"blades+space":
+			check(live.get("thin",false) and live.get("smaller",false) and n.get("through")==hits[0].limb and h.has_meta(&"cover_exit") and not h.can_sever \
+				and at.slit<at.smaller and at.smaller<at.through and h.point.x>live.foot.x and h.velocity.dot(axis)>0.0 and spent<live.cap \
+				and is_equal_approx(float(h.get_meta(&"depth_k",-1.0)),live.depth) and _portal_solid(live),"portals smaller edge cuts beyond intact cover")
+		"space+blades":
+			check(live.get("behind",false) and n.get("back_cut")==foe.torso and hits[0].limb==foe.torso and at.exit<at.whistle and at.whistle<at.back_cut \
+				and h.velocity.normalized().dot(axis)<-0.79 and spent<=live.cap*Tuning.f("combo.payload_share")+0.001 \
+				and h.kind=="cut" and h.has_meta(&"drop_limit") and h.has_meta(&"bone_safe") and not h.can_sever,"portals warning precedes a guarded cut back toward the caster")
