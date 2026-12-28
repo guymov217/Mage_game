@@ -396,6 +396,21 @@ func apply_op(f: Fighter, o: Dictionary) -> int:
 			return _slit(f, surf, o)
 		"cut":
 			return _cut(f, surf, o)
+		"seam_piece":
+			# Only real, still attached boot or sash cells on this operation's slot.
+			var kind_ := int(o.get("piece", -1))
+			if kind_ not in [ClothLayout.BOOT, ClothLayout.SASH]:
+				return 0
+			var gone_ := PackedInt32Array()
+			for s_: int in L.cl.size():
+				if ClothLayout.cls(L.cl[s_]) == kind_ and not surf.opened(s_):
+					gone_.append(s_)
+			if gone_.is_empty():
+				return 0
+			var scraps := _piece_cells(surf, gone_)
+			var gone_n := surf.open_all(gone_, false)
+			_spawn_piece(f, surf, scraps, "cloth")
+			return gone_n
 		"drop":
 			return _drop(f, o)
 		"pierce":

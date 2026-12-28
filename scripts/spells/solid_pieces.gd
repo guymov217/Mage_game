@@ -346,6 +346,7 @@ func step(dt: float) -> void:
 	if not is_inside_tree():
 		return
 	var space := get_world_3d().direct_space_state
+	var fields: Array = get_tree().get_nodes_in_group(&"pair_hour_fields") if get_tree().has_group(&"pair_hour_fields") else []
 	var swept := {}
 	for p: Piece in pieces.duplicate():   # (a contact can add pieces: a snapped rest, shards, a bolt's flakes)
 		# A weightless globe owns only its captured loose pieces. Keep
@@ -362,7 +363,11 @@ func step(dt: float) -> void:
 				if p.state == FLY and n >= int(r("sweep.max_per_cast_step")):
 					continue
 				swept[p.cast] = n + 1
-				_fly(p, dt, space)
+				var local_dt := dt
+				for hour: Node in fields:
+					if is_instance_valid(hour) and hour.solid == self:
+						local_dt = minf(local_dt, dt * float(hour.path_rate(p.pos, p.pos + p.vel * dt, p.state == FLY)))
+				_fly(p, local_dt, space)
 			WAIT_WARD:
 				_recheck(p, dt)
 			LODGED:

@@ -9,14 +9,25 @@ var life := 5.0
 var riders := {}                     # id -> body
 
 
+func pour(at: Vector3, r: float) -> void:
+	if not preload("res://scripts/duel/pairs/salt_ground.gd").here(cast, at):
+		super(at, r)
+
+
+func _reach(k: Vector2i) -> void:
+	super(k)
+	if cells.has(k) and preload("res://scripts/duel/pairs/salt_ground.gd").here(cast, place(k)):
+		cells.erase(k)
+
+
 func ride(dt: float) -> void:
 	grow(dt)
 	for k: Vector2i in cells.keys():
-		if float(cells[k].t) > life * (0.8 + 0.35 * float(int(cells[k].n) % 97) / 97.0):
+		if preload("res://scripts/duel/pairs/salt_ground.gd").here(cast, place(k)) or float(cells[k].t) > life * (0.8 + 0.35 * float(int(cells[k].n) % 97) / 97.0):
 			cells.erase(k)
 	for f: Fighter in cast.Growth.bodies():
 		var id := f.get_instance_id()
-		var on: bool = f.alive and is_instance_valid(f.torso) and not f.has_meta(&"even_sole") and not f.in_air() and not under(f).is_empty()
+		var on: bool = f.alive and is_instance_valid(f.torso) and not f.has_meta(&"even_sole") and not f.in_air() and not under(f).is_empty() and not preload("res://scripts/duel/pairs/salt_ground.gd").boots(cast, f)
 		if on and not riders.has(id) and not f.has_meta(ON):
 			riders[id] = f
 			f.set_meta(ON, cast.cast_id)

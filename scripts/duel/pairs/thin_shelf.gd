@@ -97,7 +97,7 @@ func _ride(f: Fighter, motion: Vector3, dt: float) -> void:
 		_off_if(id)
 		return
 	var low: VoxelPart = cast.leg(f)
-	if not is_instance_valid(low) or absf(low.low_y() - top.y) > 0.34 or f.torso.linear_velocity.y > 4.3:
+	if (grip < 1.0 and preload("res://scripts/duel/pairs/salt_ground.gd").boots(cast, f)) or not is_instance_valid(low) or absf(low.low_y() - top.y) > 0.34 or f.torso.linear_velocity.y > 4.3:
 		_off_if(id)
 		return
 	if not riders.has(id):

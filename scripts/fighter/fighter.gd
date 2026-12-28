@@ -5079,10 +5079,12 @@ func control(dt: float, inp_in: Dictionary) -> void:
 		if front > -INF and front < -0.45 * S:
 			var hold := clampf((-front - 0.45 * S) / (0.25 * S), 0.0, 1.0)
 			move_world -= mdir * move_world.dot(mdir) * hold
+	var hour_rate := float(get_meta(&"hour_grip").speed(self)) if has_meta(&"hour_grip") else 1.0
 	if reel_t > 0.0:
-		reel_t = maxf(0.0, reel_t - dt)
+		reel_t = maxf(0.0, reel_t - dt * hour_rate)
 		if standing and not rising:
 			move_world = reel_v * (reel_t / maxf(reel_s, 0.001))   # (a push's stagger: his feet go with it: reel)
+	move_world *= hour_rate
 	reel_tilt_t = maxf(0.0, reel_tilt_t - dt)
 	reel_turn_t = maxf(0.0, reel_turn_t - dt)
 	keep_feet_t = maxf(0.0, keep_feet_t - dt)
@@ -9945,7 +9947,12 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 				out_most = maxf(out_most, along)
 		var layers := 1 + (int(round((out_most - in_most) / (V * S))) if out_most > in_most else 0)
 		var piercing := type == "point" and bool(hit.get("pierce_armor", false)) and layers <= PIERCE_LAYERS
-		armor_f = 1.0 if folded else armour_pass(type, h, float(hit.get("mass", 0.0)), layers, piercing)
+		# Flat force lets a cut run through ordinary armour for this blow.
+		# Keep real wear, shield interception and both sever gates.
+		var pure := type == "edge" and bool(hit.get("pure_edge", false)) and String(a0.mat) not in ["stone", "ice"]
+		if pure:
+			res["pure_through"] = true
+		armor_f = 1.0 if folded or pure else armour_pass(type, h, float(hit.get("mass", 0.0)), layers, piercing)
 		J *= armor_f
 		res.armor = true
 		res.armor_mat = String(a0.mat)   # (what it is made of: only metal rings, Match.hit_sounds)
@@ -9953,7 +9960,7 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		# when worn through): what goes on into the man is a blunt blow, the plate driven into him,
 		# and it opens nothing. Where it has gone, the gap it left lets the next blade in (the
 		# plates round the gap still take some of its weight, as before).
-		if type != "blunt" and not folded and float(near[0][2]) < V * S * PLATE_OVER:
+		if type != "blunt" and not folded and not pure and float(near[0][2]) < V * S * PLATE_OVER:
 			if piercing:
 				# An armour-piercing point is not taken: it goes through the plates over its spot, leaving each a hole
 				# (a plate gone, as a blow's, flying off), and into the man as the point it is.
@@ -10080,6 +10087,9 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 			var al := part.alive
 			var back := -V * S
 			var deep := depth + open
+			if hit.get("seam_safe", false):
+				# A strap cutter never carries the depth of a previous wound forward.
+				deep = minf(depth, float(Tuning.arr("blades.cut_depth_cm")[0]) * 0.01)
 			# (A slot through the limb is widened, not deepened: that is not held to the depth it has.)
 			var sawing := false
 			# (A touch: a blow under 3 * SAW_FULL * big_c, or one that a hand slower than SAW_HAND draws, whatever the weapon's weight makes of it.)

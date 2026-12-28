@@ -301,6 +301,8 @@ func blinded(f: Fighter) -> bool:
 
 
 func soaked(at: Vector3) -> bool:
+	if preload("res://scripts/duel/pairs/salt_ground.gd").here(self, at):
+		return false
 	if water_floor.wet_at(at):
 		return true
 	for c in _alive():

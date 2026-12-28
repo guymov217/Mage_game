@@ -247,7 +247,13 @@ func _jet(jet: Dictionary) -> void:
 
 
 func _curtain(dt: float) -> void:
-	for s: Dictionary in sheet:
+	for s: Dictionary in sheet.duplicate():
+		if preload("res://scripts/duel/pairs/salt_ground.gd").here(self, s.at):
+			if is_instance_valid(s.body):
+				s.body.queue_free()
+			sheet.erase(s)
+			note("melted", s.at)
+			continue
 		if s.body == null and age >= float(s.set):
 			s.body = _slab(s)
 			if int(s.n) % 2 == 0:

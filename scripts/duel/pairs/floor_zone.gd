@@ -82,6 +82,10 @@ func has(p: Vector3) -> bool:
 ## The cells under his feet: a wizard's two, a beast's every part that stands on the floor or is about to.
 func under(f: Fighter) -> Array:
 	var out := []
+	if preload("res://scripts/duel/pairs/salt_ground.gd").boots(cast, f):
+		var recipe: Variant = cast.get("spec")
+		if recipe != null and "earth" not in [recipe.subject, recipe.payload] and "water" in [recipe.subject, recipe.payload]:
+			return out
 	var soles := []
 	if f is Creature:
 		for p: VoxelPart in f.parts:

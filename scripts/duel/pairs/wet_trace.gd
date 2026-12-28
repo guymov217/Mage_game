@@ -33,6 +33,8 @@ func draw_segment(a: Vector3, b: Vector3) -> void:
 
 
 func _add(spot: Vector3, origin: Vector3) -> void:
+	if preload("res://scripts/duel/pairs/salt_ground.gd").here(cast, spot):
+		return
 	var k := key_of(spot)
 	if cells.has(k):
 		cells[k].t = 0.0
@@ -87,6 +89,8 @@ func network(at: Vector3, radius: float, reach: float) -> Dictionary:
 
 
 func feet_in(f: Fighter, path: Dictionary) -> bool:
+	if preload("res://scripts/duel/pairs/salt_ground.gd").boots(cast, f):
+		return false
 	if f.in_air() or not is_instance_valid(f.torso):
 		return false
 	for key: Vector2i in under(f):

@@ -47,14 +47,19 @@ func _physics_process(dt: float) -> void:
 	_beat += 1
 	var space := get_world_3d().direct_space_state
 	var men: Array = cast.Growth.bodies()
+	var fields: Array = self.get_tree().get_nodes_in_group(&"pair_hour_fields") if self.is_inside_tree() and self.get_tree().has_group(&"pair_hour_fields") else []
 	for i in parcels.size():
 		var p: Dictionary = parcels[i]
-		p.t += dt
-		p.r = move_toward(float(p.r), float(p.r1), float(p.r1) * dt / float(t.open_s))
-		p.vel += (UP * float(t.rise_mps2) - (p.vel as Vector3) * float(t.drag)) * dt
-		p.vel += Vector3(sin(p.n * 1.7 + float(p.t) * 2.1), 0.0, cos(p.n * 2.3 + float(p.t) * 1.7)) * float(t.curl_mps2) * dt
+		var local_dt := dt
+		for hour: Node in fields:
+			if is_instance_valid(hour) and hour.solid == cast.court.solid:
+				local_dt = minf(local_dt, dt * float(hour.rate(p.at)))
+		p.t += local_dt
+		p.r = move_toward(float(p.r), float(p.r1), float(p.r1) * local_dt / float(t.open_s))
+		p.vel += (UP * float(t.rise_mps2) - (p.vel as Vector3) * float(t.drag)) * local_dt
+		p.vel += Vector3(sin(p.n * 1.7 + float(p.t) * 2.1), 0.0, cos(p.n * 2.3 + float(p.t) * 1.7)) * float(t.curl_mps2) * local_dt
 		if (i + _beat) % 4 == 0:
-			var way: Vector3 = p.vel * dt * 4.0
+			var way: Vector3 = p.vel * local_dt * 4.0
 			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p.at, p.at + way + way.normalized() * float(p.r) * 0.6, cast.MASK))
 			if not hit.is_empty() and way.dot(hit.normal) < 0.0:
 				p.vel = (p.vel as Vector3).slide(hit.normal) * 0.9
@@ -62,8 +67,8 @@ func _physics_process(dt: float) -> void:
 				if is_instance_valid(f.torso):
 					var d: Vector3 = (p.at - f.torso.global_position).slide(UP)
 					if d.length() < float(t.wake_m) and absf(p.at.y - f.torso.global_position.y) < 1.1:
-						p.vel += f.torso.linear_velocity.slide(UP) * float(t.wake_k) * dt * 4.0
-		p.at += (p.vel as Vector3) * dt
+						p.vel += f.torso.linear_velocity.slide(UP) * float(t.wake_k) * local_dt * 4.0
+		p.at += (p.vel as Vector3) * local_dt
 	parcels = parcels.filter(func(p): return float(p.t) < float(p.life))
 
 

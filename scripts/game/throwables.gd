@@ -2100,6 +2100,8 @@ func update(dt: float) -> void:
 						# Anyone who moves in it may go over, the faster the surer; standing still he
 						# keeps his feet (only a runner went down in it, and in a fight nobody runs:
 						# the oil did nothing, user). A beast's legs go from under it as a man's.
+						if preload("res://scripts/duel/pairs/salt_ground.gd").boots(c, c):
+							continue
 						var spd_o := Vector2(v.x, v.z).length()
 						if c.state != "stand" or spd_o < 0.35 * sqrt(float(c.S)) or randf() > 0.1 + 0.8 * clampf((spd_o - 0.35) / 1.1, 0.0, 1.0):
 							continue

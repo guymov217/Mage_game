@@ -256,6 +256,8 @@ func _relocate(dest: Vector3) -> bool:
 
 
 func _wet_floor(pos: Vector3) -> bool:
+	if preload("res://scripts/duel/pairs/salt_ground.gd").here(self, pos):
+		return false
 	for peer in get_parent().get_children():
 		if peer.get_script() != get_script() or peer.kind not in ["torrent", "move_pool", "mud_pool", "wet_line", "freeze_lane"]:
 			continue
@@ -530,6 +532,8 @@ func _add(at: Vector3, to: Vector3, form: String, radius_m: float, secs: float, 
 		add_child(node)
 		v["look"] = node
 		node.global_position = at
+	if kind in ["torrent", "move_pool"] and form == "pool":
+		preload("res://scripts/duel/pairs/salt_ground.gd").fresh(self, at, radius_m)
 	active.append(v)
 	deadline = maxf(deadline, age + secs)
 	return v
@@ -575,6 +579,8 @@ func _field(v: Dictionary) -> void:
 		var near := Geometry3D.get_closest_point_to_segment(pos, at, v.to) if form == "corridor" else at
 		var d := pos - near
 		if floor_only:
+			if kind in ["wet_line", "freeze_lane", "torrent", "move_pool"] and preload("res://scripts/duel/pairs/salt_ground.gd").boots(self, f):
+				continue
 			if f.in_air() or absf(d.y) > f.torso_y * f.S + float(cfg.splash_height_m):
 				continue
 			d.y = 0

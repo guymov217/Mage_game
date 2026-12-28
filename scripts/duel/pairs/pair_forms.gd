@@ -339,14 +339,19 @@ func _fall(dt: float) -> void:
 		return
 	_beat += 1
 	var space := get_world_3d().direct_space_state
+	var fields: Array = get_tree().get_nodes_in_group(&"pair_hour_fields") if get_tree().has_group(&"pair_hour_fields") else []
 	for i in bits.size():
 		var b: Dictionary = bits[i]
-		b.t = float(b.t) + dt
+		var local_dt := dt
+		for hour: Node in fields:
+			if is_instance_valid(hour) and hour.solid == court.solid:
+				local_dt = minf(local_dt, dt * float(hour.rate(b.at)))
+		b.t = float(b.t) + local_dt
 		if b.lies:
 			continue
-		b.vel += Vector3.DOWN * 9.8 * dt
+		b.vel += Vector3.DOWN * 9.8 * local_dt
 		if (i + _beat) % 3 == 0:         # (each looks ahead over the three steps it is about to take)
-			var way: Vector3 = b.vel * dt * 3.0
+			var way: Vector3 = b.vel * local_dt * 3.0
 			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(b.at, b.at + way + way.normalized() * float(b.size) * 0.5, SolidPieces.mask()))
 			if not hit.is_empty():
 				b.at = hit.position + (hit.normal as Vector3) * float(b.size) * 0.45
@@ -354,7 +359,7 @@ func _fall(dt: float) -> void:
 					b.lies = true
 					continue
 				b.vel = (b.vel as Vector3).slide(hit.normal) * 0.3 + (hit.normal as Vector3) * 0.4
-		b.at += (b.vel as Vector3) * dt
+		b.at += (b.vel as Vector3) * local_dt
 	bits = bits.filter(func(b): return float(b.t) < float(b.life))
 
 

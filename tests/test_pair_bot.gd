@@ -937,6 +937,65 @@ func test_force_with_stone_air_and_hands_commits_only_to_an_open_route() -> void
 	await Kit.close(self, m)
 
 
+func test_cut_and_time_orders_choose_the_open_lane() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "a visible opponent in a clear lane"):
+		await Kit.close(self, m)
+		return
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).slide(UP).normalized()
+	var rush := runner.merged({"pos": me.pos + axis * 2.7}, true)
+	var pen := runner.merged({"vel": Vector3.ZERO, "drawing": true}, true)
+	var far_pen := pen.merged({"pos": me.pos + axis * 8.4}, true)
+	var escape := far_pen.merged({"vel": axis * 4.2}, true)
+	var idle := far_pen.merged({"drawing": false}, true)
+	var none := {"blades+arcane": "", "arcane+blades": "", "fire+time": "",
+		"time+fire": "", "water+time": "", "time+water": ""}
+	_shadow_plays(sense, me, rush, "meet a charge before it passes", {
+		"blades+arcane": "nova", "arcane+blades": "burst", "fire+time": "nova",
+		"time+fire": "nova", "water+time": "nova", "time+water": "burst"})
+	_shadow_plays(sense, me, runner, "lead the run or block the lane", {
+		"blades+arcane": "wall", "arcane+blades": "", "fire+time": "wall",
+		"time+fire": "wall", "water+time": "bolt", "time+water": "bolt"})
+	_shadow_plays(sense, me, pen, "a still drawing hand nearby", {
+		"blades+arcane": "", "arcane+blades": "beam", "fire+time": "beam",
+		"time+fire": "beam", "water+time": "beam", "time+water": "beam"})
+	_shadow_plays(sense, me, far_pen, "a raised sleeve beyond the near lane", {
+		"blades+arcane": "bolt", "arcane+blades": "bolt", "fire+time": "bolt",
+		"time+fire": "bolt", "water+time": "", "time+water": "bolt"})
+	_shadow_plays(sense, me, idle, "an idle hand still wears fastenings", {
+		"blades+arcane": "", "arcane+blades": "bolt"})
+	_shadow_plays(sense, me, escape, "follow the moving pen or lead with a splash", {
+		"blades+arcane": "bolt", "arcane+blades": "", "water+time": "bolt"})
+	_shadow_plays(sense, me, runner.merged({"airborne": true}, true), "lost footing", none)
+	for rival: Dictionary in [rush, runner, pen, far_pen, escape, idle]:
+		_shadow_plays(sense, me, rival.merged({"ward": true}, true), "guarded rival", none)
+		_shadow_plays(sense, me, rival, "no invented ending", none, ["rune"])
+	var plain := {"symbols": ["square"], "ending": "rune"}
+	var decide := func(hand: Array, foe: Dictionary, ending: String) -> Dictionary:
+		m.casters[1].forms_allowed = [ending]
+		for _attempt in 48:
+			var plan := sense.attack(me, foe, hand, plain)
+			if plan != plain:
+				t.eq(plan.ending, ending, "use the available ending")
+				return plan
+		return plain
+	t.eq(decide.call(BOOK.unlace, escape, "bolt").symbols, BOOK.pure_edge, "a moving distant pen calls for edge first")
+	t.eq(decide.call(BOOK.pure_edge, idle, "bolt").symbols, BOOK.unlace, "a still idle hand reverses that order")
+	t.eq(decide.call(BOOK.salt_crust, rush, "nova").symbols, BOOK.time_crown, "returning water in a circle")
+	t.eq(decide.call(BOOK.time_crown, rush, "burst").symbols, BOOK.salt_crust, "a fan of salt instead")
+	pairs_of(m).water_floor.lay((runner.pos as Vector3).slide(UP), 0.92, 2.0)
+	t.check(sense.now(me, runner).wet, "a real wet patch lies in the observed lane")
+	_shadow_plays(sense, me, runner, "no dry ash to rekindle", {"fire+time": "", "time+fire": "wall"})
+	_shadow_plays(sense, me, pen, "heat can still dry the ground", {"fire+time": "", "time+fire": "beam"})
+	t.eq(decide.call(BOOK.rekindle, runner, "wall").symbols, BOOK.kiln, "open the oven on the wet run")
+	t.eq(decide.call(BOOK.kiln, runner.merged({"ward": true}, true), "wall"), plain, "save the pair when both orders lose")
+	m.casters[1].forms_allowed = []
+	await Kit.close(self, m)
+
+
 func _gem_at(c: Node) -> Vector3:
 	for g: Dictionary in c.gems:
 		return (g.at as Vector3) + UP * 0.8

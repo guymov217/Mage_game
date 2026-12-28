@@ -91,6 +91,8 @@ static func receive(k: Knockback, ev: HitEvent, c: Creature, part: VoxelPart, P:
 		lift = 0.0
 	var v := hdir * dv * hfrac + Vector3.UP * dv * lift
 	v.y = minf(v.y, Tuning.f("knockback.vy_max"))
+	if live and c.has_meta(&"hour_grip"):
+		v = c.get_meta(&"hour_grip").pace(c, v)
 	var tk := school == "telekinesis" and live
 	var info := {"f": c, "P": snappedf(P * take, 0.01), "dv": snappedf(dv, 0.001), "tier": tier, "dir": v.normalized() if v.length() > 0.0001 else way,
 		"at": at, "blast": blast, "tk": tk, "school": school, "v": v, "held": held, "creature": true, "mount": mount,

@@ -7421,5 +7421,281 @@
         "arm": true
       }
     ]
+  },
+  "blades+arcane": {
+    "script": "res://scripts/duel/pairs/pure_edge.gd",
+    "tuning": "lab.pure_edge",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Slice across belts before being surrounded."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Let a charging foe meet the edge."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "A flat edge through the raised sleeve."
+      }
+    ]
+  },
+  "arcane+blades": {
+    "script": "res://scripts/duel/pairs/unlace.gd",
+    "tuning": "lab.unlace",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Cut across a rushing front."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Follow a still robe with the seam ripper."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "no_ward"
+        ],
+        "why": "Find the fastenings of a stationary foe."
+      }
+    ]
+  },
+  "fire+time": {
+    "script": "res://scripts/duel/pairs/rekindle.gd",
+    "tuning": "lab.rekindle",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward",
+          "dry_hem"
+        ],
+        "why": "Leave a second fire under the rush."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward",
+          "dry_hem"
+        ],
+        "why": "Score a line across the moving lane."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward",
+          "dry_hem"
+        ],
+        "why": "Leave an ember in a dry sleeve."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward",
+          "dry_hem"
+        ],
+        "why": "Trace the dry line with a second burn."
+      }
+    ]
+  },
+  "time+fire": {
+    "script": "res://scripts/duel/pairs/kiln.gd",
+    "tuning": "lab.kiln",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward",
+          "on_floor"
+        ],
+        "why": "Surround a close attacker with the oven."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward",
+          "on_floor"
+        ],
+        "why": "Put a slow pane across a run."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward",
+          "on_floor"
+        ],
+        "why": "Land an oven on the far lane."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward",
+          "on_floor"
+        ],
+        "why": "Hold heat along the line of sight."
+      }
+    ]
+  },
+  "water+time": {
+    "script": "res://scripts/duel/pairs/time_crown.gd",
+    "tuning": "lab.time_crown",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Wrap a nearby attacker in a returning splash."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "Put a slow lane across the next incoming shot."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "runs",
+          "no_ward"
+        ],
+        "why": "Lead the runner with a held splash."
+      }
+    ]
+  },
+  "time+water": {
+    "script": "res://scripts/duel/pairs/salt_crust.gd",
+    "tuning": "lab.salt_crust",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Dry the approach and slow the rush."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "Crust the lane under a nearby pen."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Leave salt under a grounded rival."
+      }
+    ]
   }
 }

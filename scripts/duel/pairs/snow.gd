@@ -25,11 +25,16 @@ func flake(at: Vector3, vel: Vector3, s: float, life: float) -> void:
 
 
 func step(dt: float) -> void:
+	var fields: Array = cast.get_tree().get_nodes_in_group(&"pair_hour_fields") if cast.is_inside_tree() and cast.get_tree().has_group(&"pair_hour_fields") else []
 	for p: Dictionary in flakes:
-		p.t = float(p.t) + dt
+		var local_dt := dt
+		for hour: Node in fields:
+			if is_instance_valid(hour) and hour.solid == cast.court.solid:
+				local_dt = minf(local_dt, dt * float(hour.rate(p.at)))
+		p.t = float(p.t) + local_dt
 		var air: Vector3 = wind.call(p) if wind.is_valid() else Vector3.DOWN
-		p.vel = (p.vel as Vector3).lerp(air, minf(1.0, drag * dt))
-		p.at += (p.vel as Vector3) * dt
+		p.vel = (p.vel as Vector3).lerp(air, minf(1.0, drag * local_dt))
+		p.at += (p.vel as Vector3) * local_dt
 	flakes = flakes.filter(func(p): return float(p.t) < float(p.life))
 	for id: int in packs.keys():
 		var pack: Dictionary = packs[id]

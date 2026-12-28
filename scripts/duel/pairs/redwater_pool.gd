@@ -122,7 +122,7 @@ func advance(dt: float) -> void:
 		return
 	_next = cast.age + float(cast.cfg.drip_s)
 	for k: Vector2i in cells.keys():
-		if float(cells[k].t) >= float(cast.cfg.life_s):
+		if float(cells[k].t) >= float(cast.cfg.life_s) or preload("res://scripts/duel/pairs/salt_ground.gd").here(cast, place(k)):
 			cells.erase(k)
 			arc.erase(k)
 	for id: int in shoes.keys():
@@ -155,6 +155,8 @@ func _soles(f: Fighter) -> Array:
 
 
 func _step(f: Fighter) -> void:
+	if preload("res://scripts/duel/pairs/salt_ground.gd").boots(cast, f):
+		return
 	if f.in_air() or DuelDodge.passing(f) or f.state != "stand":
 		return
 	var id := f.get_instance_id()

@@ -688,3 +688,11 @@ test_pairs_pry
 test_pairs_wave3ad
 test_pairs_ad_provenance
 test_pairs_ad_returns
+test_pairs_pure_edge
+test_pairs_unlace
+test_pairs_rekindle
+test_pairs_kiln
+test_pairs_time_crown
+test_pairs_salt_crust
+test_pairs_wave3ae
+test_pairs_ae_provenance

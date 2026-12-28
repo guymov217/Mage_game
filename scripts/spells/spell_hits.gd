@@ -99,10 +99,16 @@ static func hit_dict(ev: HitEvent, part: VoxelPart, J := -1.0, face: Variant = n
 			h[k] = float(ev.get_meta(k))   # (a rune's own way of taking voxels: RuneTrap._vox_style, data/runes.json "vox")
 	if ev.has_meta(&"closed_contact") and type == "blunt":
 		h["closed_contact"] = true
+	# Pure Edge is permission on the one paid edge, never on a wearer or a plate.
+	if type == "edge" and ev.school == "blades" and ev.get_meta(&"pair", "") == "blades+arcane" and ev.has_meta(&"pure_edge"):
+		h["pure_edge"] = true
 	if ev.has_meta(&"necrotic_cut") and ev.kind == "cut":
 		h["necrotic_cut"] = true
 	if ev.has_meta("bone_safe"):
 		h["bone_safe"] = true   # (it bruises the bone and stops at it, never cracks it: a rune's blow, DESIGN rule 1)
+	if ev.get_meta(&"pair", "") == "arcane+blades" and ev.kind == "cut" and ev.has_meta(&"unlace") and h.has("bone_safe") and not ev.can_sever:
+		h["seam_safe"] = true
+		h.chip.shape = "slice"
 	if not ev.can_sever or not sever:
 		h["nosever"] = true   # (traps break but never sever; one spell severs at most one part: Fighter.apply_hit)
 	return h

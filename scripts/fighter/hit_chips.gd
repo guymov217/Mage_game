@@ -90,6 +90,9 @@ static func before(f: Fighter, part: VoxelPart, h: Dictionary) -> void:
 		return
 	var info: Dictionary = h.chip
 	info["made0"] = Chunk.made
+	if h.get("pure_edge", false) and h.type == "edge":
+		# Still opens the cloth via the ordinary hit hook and after_chips.
+		return
 	if not cloth.is_valid() or f == null or f.untouchable or float(h.impulse) <= 0.0:
 		return
 	var dir: Vector3 = (h.dir as Vector3).normalized() if (h.dir as Vector3).length() > 0.001 else Vector3.DOWN
@@ -196,6 +199,9 @@ static func _chips(f: Fighter, part: VoxelPart, h: Dictionary, at: Vector3, exit
 	layers = maxi(1, mini(roundi(float(layers) * float(sp.get("deep", 1.0))), int(ceil(max_a / vfs))))
 	# A paid Crimson lip also stops at skin. Never use the exposed-bone fallback on this strike.
 	var lining := h.has("lining") or bool(h.chip.get("crimson", false))
+	if h.get("seam_safe", false):
+		lining = true
+		want = mini(want, Tuning.i("chip.vox_min"))
 	var bone_ok := not lining and dmg >= Tuning.f("chip.bone_dmg")
 	var la := la_of(h, part, ld)
 	var main := _pick(part, at, ld, la, want, 1 if lining else layers, max_a, bone_ok, sp, rng, skip)

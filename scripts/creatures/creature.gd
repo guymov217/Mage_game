@@ -778,6 +778,8 @@ func seek(goal: Vector3, speed: float, dt: float) -> void:
 	# Wring limits only an active creature's intended walking pace.
 	if has_meta(&"wrung_wound"):
 		speed *= clampf(float(get_meta(&"wrung_wound")), 0.56, 1.0)
+	if has_meta(&"hour_grip"):
+		speed *= float(get_meta(&"hour_grip").speed(self))
 	var desired := (offset * BRAKE_DISTANCE_RATE).limit_length(maxf(speed, 0.0))
 	var dv := desired - torso.linear_velocity
 	if goal.y <= 0.0:

@@ -1581,6 +1581,7 @@ func _floor_effects(caught: Array) -> void:
 	var params: Dictionary = row.get("params", {})
 	if params.has("puddle_s"):
 		_puddle = {"t": 0.0, "T": float(params.puddle_s), "slick": {}}
+		preload("res://scripts/duel/pairs/salt_ground.gd").fresh(self, global_position, R)
 		_puddle_look()
 	if params.has("spikes"):
 		_raise_spikes(caught)
@@ -1602,7 +1603,7 @@ func _run_puddle(dt: float) -> void:
 			soak_s = float(st.s)
 	for f: Fighter in _candidates():
 		var fid := f.get_instance_id()
-		var inside := live and _foot_in(f)
+		var inside := live and _foot_in(f) and not preload("res://scripts/duel/pairs/salt_ground.gd").boots(self, f)
 		if inside:
 			if not slick.has(fid):
 				f.mods["accel"] = float(f.mods.get("accel", 1.0)) * fr

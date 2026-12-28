@@ -244,6 +244,12 @@ func _advance(e: Dictionary, dt: float) -> void:
 	if e.gone or age < e.release:
 		return
 	var active := minf(dt, age - float(e.release))
+	if get_tree().has_group(&"pair_hour_fields"):
+		var pace := 1.0
+		for hour: Node in get_tree().get_nodes_in_group(&"pair_hour_fields"):
+			if hour.solid == court.solid:
+				pace = minf(pace, float(hour.rate(e.at + UP * 0.88)))
+		active *= pace
 	var rush := minf(float(e.launch), active * float(cfg.front_mps))
 	e.launch = maxf(0.0, float(e.launch) - rush)
 	var travel := rush + _drift * maxf(0.0, active - rush / float(cfg.front_mps))

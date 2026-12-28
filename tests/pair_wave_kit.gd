@@ -41,7 +41,7 @@ func _open_cells(f: Fighter) -> int:
 
 # These casts all deliver a body contact. Older sweeps also exercise
 # indirect world effects, so keep their dedicated evidence unchanged.
-const DIRECT_SWEEP := ["pyre", "emberhold", "undertide", "keelbone", "backstop", "bellows", "frozen_dead", "caltrops", "slingbone", "wall_wrestler", "bone_carrier", "dead_cut", "flare", "rainbow", "heat_mirage", "scrapwind", "sunstone", "spall", "glitter_wake", "thermal", "shutter", "wand_pinch", "glint", "surgical", "cautery", "regrowth", "cleansing", "healing_spring", "ball_chain", "root_wedge", "spring_breeze", "fan_leaf", "frost_cocoon", "rime_hoop", "wound_root", "razorleaf", "blood_plume", "scald", "scab_wind", "red_mist", "chilblain", "red_crust", "blood_bank", "wring", "ripsaw", "crimson", "blood_scent", "bruise_bleed", "sealed_flame", "pressed_brand", "laminar", "washdown", "impale", "force_ice", "through_blow", "bound_boulder", "even_step", "jetstream", "force_cube", "pry"]
+const DIRECT_SWEEP := ["pyre", "emberhold", "undertide", "keelbone", "backstop", "bellows", "frozen_dead", "caltrops", "slingbone", "wall_wrestler", "bone_carrier", "dead_cut", "flare", "rainbow", "heat_mirage", "scrapwind", "sunstone", "spall", "glitter_wake", "thermal", "shutter", "wand_pinch", "glint", "surgical", "cautery", "regrowth", "cleansing", "healing_spring", "ball_chain", "root_wedge", "spring_breeze", "fan_leaf", "frost_cocoon", "rime_hoop", "wound_root", "razorleaf", "blood_plume", "scald", "scab_wind", "red_mist", "chilblain", "red_crust", "blood_bank", "wring", "ripsaw", "crimson", "blood_scent", "bruise_bleed", "sealed_flame", "pressed_brand", "laminar", "washdown", "impale", "force_ice", "through_blow", "bound_boulder", "even_step", "jetstream", "force_cube", "pry", "pure_edge", "unlace", "rekindle", "kiln", "time_crown", "salt_crust"]
 const SweepCast := preload("res://scripts/duel/pairs/pair_cast.gd")
 
 
@@ -135,7 +135,8 @@ func _form(id: String, form: String) -> void:
 		"blood_plume", "scald", "scab_wind", "red_mist", "chilblain", "red_crust",
 		"blood_bank", "wring", "ripsaw", "crimson", "blood_scent", "bruise_bleed",
 		"sealed_flame", "pressed_brand", "laminar", "washdown", "impale", "force_ice",
-		"through_blow", "bound_boulder", "even_step", "jetstream", "force_cube", "pry"] else 2.6
+		"through_blow", "bound_boulder", "even_step", "jetstream", "force_cube", "pry",
+		"pure_edge", "unlace", "rekindle", "kiln", "time_crown", "salt_crust"] else 2.6
 	await lane(m, close_gap if form in ["burst", "nova"] else 5.0)
 	var f := m.wizard(1).f
 	var me := m.wizard(0).f
@@ -160,6 +161,9 @@ func _form(id: String, form: String) -> void:
 			open_before = int(witness.opened)
 		var told: Dictionary = c.told
 		var J: float = c.budget
+		# Keep the live impulse ledger just as we keep told. Short blasts
+		# can retire before the motion and material checks finish.
+		var given: Dictionary = c._given
 		if form == "rune":
 			if not c.trap.is_empty():
 				t.check(c.flat_gap(f,c.trap.at)>c.trap.r,"%s: the target starts outside the rune" % id)
@@ -206,7 +210,11 @@ func _form(id: String, form: String) -> void:
 			most = maxi(most, whole - _voxels(f))
 		if form == "beam":
 			m.court.caster.unpress(m.court.caster.wand_hand())
-		var spent: float = c._given.get(f.get_instance_id(), 0.0) if is_instance_valid(c) else -1.0
+		var spent: float = given.get(f.get_instance_id(), 0.0)
+		for body_id: int in given:
+			var total: float = given[body_id]
+			t.check(is_finite(total) and total >= 0.0 and total <= J + 0.001,
+				"%s %s body %d impulse %.3f exceeds budget %.3f" % [id, form, body_id, total, J])
 		var opened := _open_cells(f) - open_before
 		if opened > 0:
 			torn["opened cells %d" % opened] = true

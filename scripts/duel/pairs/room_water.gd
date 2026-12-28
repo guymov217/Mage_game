@@ -51,6 +51,7 @@ func lay(at: Vector3, radius: float, seconds: float, carried := {}) -> Dictionar
 		return {}
 	var zone := Zone.new(self, 6.0)
 	var r := minf(radius, float(cfg.flat_m))
+	preload("res://scripts/duel/pairs/salt_ground.gd").fresh(self, floor_, r)
 	zone.pour(floor_, r)
 	var s := {"at": floor_, "zone": zone, "r": r, "left": seconds, "charge": float(carried.get("charge", 0.0)),
 		"chill": float(carried.get("chill", 0.0)), "grip": float(carried.get("grip", cfg.grip_k))}
@@ -66,6 +67,8 @@ func _covers(at: Vector3, spot: Vector3, r: float) -> bool:
 
 
 func wet_at(at: Vector3) -> bool:
+	if preload("res://scripts/duel/pairs/salt_ground.gd").here(self, at):
+		return false
 	for s: Dictionary in pools:
 		if _covers(at, s.at, s.r):
 			return true
@@ -149,6 +152,8 @@ func _process(_dt: float) -> void:
 		var zone: Zone = s.zone
 		for key: Vector2i in zone.cells:
 			var p := zone.place(key)
+			if preload("res://scripts/duel/pairs/salt_ground.gd").here(self, p):
+				continue
 			var n := int(zone.cells[key].n)
 			var ripple := sin(age * 4.0 - (p - s.at as Vector3).length() * 10.0)
 			var col: Color = SEA[3 if ripple > 0.93 else n % 3]

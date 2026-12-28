@@ -425,6 +425,9 @@ static func _push(k: Knockback, f: Fighter, P: float, way: Vector3, centre: Vect
 		hfrac = 1.0
 		lift = 0.0
 	var v := _cap(f, hdir * dv * hfrac + Vector3.UP * dv * lift)
+	var full_stride := v.slide(Vector3.UP)
+	if live and f.has_meta(&"hour_grip"):
+		v = f.get_meta(&"hour_grip").pace(f, v)
 	var down := live and (f.state == "down")
 	var standing := live and f.state == "stand"
 	if standing and tier >= DOWN:
@@ -500,6 +503,8 @@ static func _push(k: Knockback, f: Fighter, P: float, way: Vector3, centre: Vect
 	if wt.length() > wmax and tier <= STAGGER:
 		f.torso.angular_velocity = wt * (wmax / wt.length())
 	if standing and tier <= STAGGER:
+		# His stride uses local time. Keep its original speed for an exit at the rim.
+		vh = full_stride
 		f.jolt_t = f.time
 		var tilts: Array = Tuning.arr("knockback.tilt_deg")
 		var tilt := axis.normalized() * deg_to_rad(float(tilts[tier])) if axis.length() > 0.5 else Vector3.ZERO

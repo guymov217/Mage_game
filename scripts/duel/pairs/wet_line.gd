@@ -147,7 +147,7 @@ func work(dt: float) -> void:
 		_circle(centre, spec.radius_m * 0.8)
 	trail.grow(dt)
 	for k: Vector2i in trail.cells.keys():
-		if float(trail.cells[k].t) >= float(cfg.wet_s):
+		if float(trail.cells[k].t) >= float(cfg.wet_s) or preload("res://scripts/duel/pairs/salt_ground.gd").here(self, trail.place(k)):
 			trail.cells.erase(k)
 			path.erase(k)
 	for p in cuts.keys():

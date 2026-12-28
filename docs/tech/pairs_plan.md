@@ -60,6 +60,7 @@ Counted from the data on 25 December. The older 24 also need their other forms: 
 | AB | 6 | About 10 minutes per order | Includes the replay corrections, 20 extra duels and fresh wound comparisons |
 | AC | 6 | About 10 minutes per order | Includes the crossed-loop replay, the extra duels and a second shoot with per-cast checks |
 | AD | 6 | About 9 minutes per order | Includes the closed-sign replay, two wind origins, 36 bot duels and a stone cover control |
+| AE | 6 | About 8 minutes per order | Includes the dry robe replay, wet wood, separated armour, 36 bot duels and reshooting the close camera |
 
 ### What to check in every batch (each of these was found late once)
 
@@ -661,6 +662,25 @@ The six orders have 102 focused checks and 518 logic checks on this branch. Each
 For a visual reproduction use `PAIR_SCENE=cover` and `--probe film_pairs` with the six orders in table order. The close takes must credit the rival's actual hit to the filmed release. The stone screen remains intact for Through Blow. In a separate run use `PAIR_SCENE=cover_gap`, `PAIR=earth+arcane` and `CAST=1`. The same slab rings but the gap denies the hit. This and the 15 wall silhouettes at twelve metres (maximum overlap 0.427) are staged comparisons.
 
 The bot panel covers 12 starts each with these orders withheld, available as the only pairs, or with the full book. The restricted panel cast all six and recorded attributed blows for four. Through Blow and Pry have directed contacts, but neither registered a blow in the restricted panel. This leaves live aim and balance to review. No online multiplayer or human-play claim follows from the local tests.
+
+### AE. Fastenings and echoes (`game/pairs-wave3ae-2026-12-28`)
+
+| First, then second | When to choose it | Trade and escape |
+| --- | --- | --- |
+| Blades + Arcane | Pure Edge keeps the cut sharp when it crosses cloth or a plate. | Shield the hit or step behind cover. The edge gains no extra depth against bare skin. |
+| Arcane + Blades | Unlace follows a seam and knocks loose equipment off the section it actually crosses. | Turn the fastening away or return to recover the surviving armour. |
+| Fire + Time | Rekindle marks a scorched spot on the rival. A dry roll can put the fire out and still leave the ember to flare again. | Wet the mark or break the clock before the flare. |
+| Time + Fire | Kiln slows movement in a hot pocket and heats dry wood that flies through. | Leave the rim or collapse the field with Chaos. |
+| Water + Time | Time Crown hangs spray in the impact lane. It slows shots in both directions and can strike again at that spot. | Move away from the spray or shatter it with ice. |
+| Time + Water | Salt Crust briefly slows a body and dries out icy ground. | Fresh water washes away the salt. The dry patch also denies the caster a slippery floor. |
+
+The first flame used to leave a hole on the five-Hertz cloth clock. On a dry robe the first front now ends within one material tick, even at peak power. The test follows the same patch and two distinct hits on its owner within the shared impulse limit. Wetting, tearing away the marked cloth or using Chaos denies the return. The seven direct forms all reignited on the ordinary yard target. Imbue has its own response to an incoming attack. The kiln dries a slow wooden stake before it catches. A soaked stake can cross quickly without igniting. Only a directly struck fastening drops from the vertical seam, with the ankle rune spanning both boots. The released rigid plate stores surviving cells for its wearer to reclaim.
+
+The yard, rival, creature, equipment, counter and bot suites passed 86 checks and the independent contact suite passed 18. The input panel launched all 144 first strokes for six orders, eight endings and three synthetic noise levels. Logic passed 518 checks. The largest of 15 silhouette overlaps at twelve metres was 0.562. The two time and fire outlines shared 0.206 after giving Kiln its own arched furnaces.
+
+All 36 local bot rounds ended. Over twelve starts with only these pairs enabled, the bots planned all six, released five distinct orders and recorded damaging hits for those five. Pure Edge had two plans and no release there. In twelve full-book rounds no bot used one of the six. The twelve withheld controls had no new orders either. These results leave autonomous use and human balance open.
+
+For a camera check use `PAIR_SCENE=echo` with the ordinary wide Bolt, close Bolt and Wall sequence. The close takes match the queued hit to its actual limb, release and cast. Aim above the wrist to see Pure Edge score a worn plate. All eighteen takes were recorded with the courtyard score and the closer camera on the southern walkway. During review we rejected an earlier angle where a column hid the target.
 
 ### Planned roster
 

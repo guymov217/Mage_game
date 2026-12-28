@@ -123,6 +123,7 @@ const PRESSURE := {
 # cover_gap is an optional standalone control. Never append it to the reel.
 const COVER := ["earth+arcane","arcane+earth","air+arcane","arcane+air","telekinesis+arcane","arcane+telekinesis"]
 var _cover_profile := false
+const ECHO := ["blades+arcane","arcane+blades","fire+time","time+fire","water+time","time+water"]
 const TAKE_S := 2.6
 const WIDE_S := 1.7
 const REST := 300          ## steps between two takes, picture off
@@ -248,8 +249,17 @@ func _run() -> void:
 			return
 		if reel.is_empty():
 			reel = PackedStringArray(COVER)
+	var echo_demo := OS.get_environment("PAIR_SCENE")=="echo"
+	if echo_demo:
+		if not check(not film_endings and OS.get_environment("SECOND") in ["","wall"] and OS.get_environment("CAST") in ["","0","1","2"],"echo standard takes"):
+			get_tree().quit(2)
+			return
+		if reel.is_empty():
+			reel = PackedStringArray(ECHO)
 	for item in reel:
 		_pair_id = item.strip_edges()
+		if echo_demo and not check(_pair_id in ECHO,"echo order "+_pair_id):
+			continue
 		if cover and not check(_pair_id in COVER,"cover order "+_pair_id):
 			continue
 		if not check(_pair_id in SHOTS or ("+" in _pair_id and _pair_id in Pairs.table()), "film pair " + _pair_id):
@@ -263,7 +273,7 @@ func _run() -> void:
 		# Give each angle fresh skin so each hit earns its own wound.
 		var blade := OS.get_environment("PAIR_SCENE") == "wounds" and _pair_id in ["blades+blood", "blood+blades"] and not film_endings and OS.get_environment("CAST") == ""
 		var pressure := OS.get_environment("PAIR_SCENE") == "pressure" and PRESSURE.has(_pair_id) and not film_endings and OS.get_environment("CAST") == ""
-		var fresh := stock or blade or pressure or (cover and OS.get_environment("CAST")=="")
+		var fresh := stock or blade or pressure or ((cover or echo_demo) and OS.get_environment("CAST")=="")
 		for index in (3 if fresh else 1):
 			_stands = false
 			_drawing = false
@@ -307,6 +317,11 @@ func _session(id: String, single := -1) -> void:
 	if OS.get_environment("CAST") != "":
 		casts = Array(OS.get_environment("CAST").split(",")).map(func(i): return shot.casts[int(i)])
 	var cover_demo := OS.get_environment("PAIR_SCENE") in ["cover","cover_gap"] and id in COVER
+	var echo_demo := OS.get_environment("PAIR_SCENE")=="echo" and id in ECHO
+	var echo_close: bool = echo_demo and "close" in casts[0]
+	if echo_close:
+		shot.arena = "courtyard"
+		_stands = true
 	_cover_profile = cover_demo and id=="earth+arcane" and "close" in casts[0]
 	if _cover_profile:
 		shot.arena = "courtyard"
@@ -330,6 +345,8 @@ func _session(id: String, single := -1) -> void:
 	var live := {}
 	if cover_demo:
 		_cover_watch(id,live)
+	if echo_close:
+		_echo_watch(id,live)
 	if remains and id == "telekinesis+necromancy":
 		live.airborne = true
 	if remains and id == "necromancy+telekinesis":
@@ -384,6 +401,8 @@ func _session(id: String, single := -1) -> void:
 	for i in 2:
 		if _cover_profile:
 			m.wizard(i).f.teleport(Vector3((i-0.5)*7.5,0.0,5.0),true)
+		elif echo_close:
+			m.wizard(i).f.teleport(Vector3((i-0.5)*5.2,0.0,5.0),true)
 		elif remains:
 			# Keep the staged screen nearer than either pillar, in sight of the camera.
 			var offset := -2.1 if id == "necromancy+telekinesis" else 0.0
@@ -420,7 +439,7 @@ func _session(id: String, single := -1) -> void:
 		var foe := m.wizard(1).f
 		if iron_demo:
 			observed.clear()
-		if std and _shot > 0 and not (single >= 0 and (wound_demo or pressure_demo or cover_demo)):
+		if std and _shot > 0 and not (single >= 0 and (wound_demo or pressure_demo or cover_demo or echo_demo)):
 			get_viewport().disable_3d = not film_endings
 			await Kit.steps(self, REST)              # (a man held a moment ago cannot be held again: defense.cc_immunity_s)
 			for i in 2:
@@ -531,7 +550,7 @@ func _session(id: String, single := -1) -> void:
 		if std:
 			var receipt: CastEvent = pairs_of(m).last.ev if out else m.casters[0].charge.ev
 			var spell: SpellSpec = receipt.spec
-			if cover_demo:
+			if cover_demo or echo_demo:
 				live.receipt = receipt
 				live.wanted = int(pairs_of(m).serial)+1
 			if pressure_demo:
@@ -555,7 +574,10 @@ func _session(id: String, single := -1) -> void:
 				continue
 			await Kit.steps(self,3)
 			aim_at(m,target_at)
-		elif cover_demo and "close" in row:
+		elif echo_close and id == "blades+arcane":
+			# Sight the upper breastplate over the wand wrist before release.
+			aim_at(m,foe.torso.global_position + UP * 0.16)
+		elif echo_close or (cover_demo and "close" in row):
 			aim_at(m,foe.torso.global_position)
 		if setup and id == "size+ice":
 			var back := foe.torso.global_position.slide(UP) + Vector3.RIGHT * 0.68
@@ -610,11 +632,11 @@ func _session(id: String, single := -1) -> void:
 		var answer := id == "telekinesis+ice" and "close" in row
 		var replied := false
 		for i in n:
-			if cover_demo and i == 6:
+			if (cover_demo or echo_demo) and i == 6:
 				var release: Variant = pairs_of(m).last
 				var receipt: CastEvent = live.receipt
 				var valid: bool = is_instance_valid(release) and release != before and release.is_inside_tree() and release.ev == receipt and release.spec == receipt.spec and release.source == m.wizard(0).f and receipt.stroke != null and receipt.slot == 0 and release.home.room.paid(receipt) and release.cast_id == live.wanted and receipt.get_meta(&"unique_pair",-1) == live.wanted
-				check(valid, "cover release "+id+" "+row[1])
+				check(valid, ("echo release " if echo_demo else "cover release ")+id+" "+row[1])
 				if valid and _cover_profile:
 					if check(release.thrown.size()==1,"one paid stone left the hand"):
 						live.rock = release.thrown[0]
@@ -649,6 +671,8 @@ func _session(id: String, single := -1) -> void:
 			await get_tree().physics_frame
 		if cover_demo and "close" in row:
 			_cover_validate(id,live,foe)
+		if echo_close:
+			_echo_validate(id,live,foe)
 		if pressure_close:
 			print("FILM pressure ", id, " ", _frame, " ", observed.keys())
 			check(live.get("contact", false), "rival contact " + id + " " + PRESSURE[id])
@@ -857,6 +881,15 @@ func _close_up(foe: Fighter, cut: bool) -> void:
 	var other: Fighter = m.wizard(0).f if foe != m.wizard(0).f else m.wizard(1).f
 	var to := (other.torso.global_position - at).slide(UP).normalized()
 	var own := foe == m.wizard(0).f
+	# In the east lane the north pillar can hide the torso even when
+	# the centre ray clears its edge. Stay on the open south walkway.
+	if OS.get_environment("PAIR_SCENE") == "echo" and not own:
+		var eye := Vector3(at.x - 2.32, at.y + 0.94, minf(7.55, at.z + 2.48))
+		var view := Transform3D(Basis.IDENTITY, eye).looking_at(at + UP * 0.08, UP)
+		close.global_transform = view if cut else close.global_transform.interpolate_with(view, 0.055)
+		close.fov = 46.0
+		close.current = true
+		return
 	if cut and own:
 		_side = -1.0     # (his hurt arm is the left)
 	elif cut:
@@ -1062,3 +1095,78 @@ func _cover_validate(id: String,live: Dictionary,foe: Fighter) -> void:
 			check(notes.has("parked"), "a solid cube found space at contact")
 		"arcane+telekinesis":
 			check(notes.get("dropped") == m.wizard(1)._wand and notes.has("recovered"), "the rival lost and recovered the same wand")
+
+
+# Bind the paid cast to its queued hit objects before resolution. The same
+# receipt can legitimately produce a second blow on the next clock tick.
+func _echo_watch(id: String,live: Dictionary) -> void:
+	var rival := m.wizard(1).f
+	live.hits = []
+	live.notes = {}
+	live.at = {}
+	live.queue = {}
+	live.cells = {}
+	if id in ["blades+arcane","arcane+blades"]:
+		rival.set_armor_pieces(["lorica","manica","greaves"])
+		for part: VoxelPart in rival.parts:
+			live.cells[part.part_name] = int(rival.armor_cells([part.part_name]).on)
+		check(live.cells.get("torso",0)>0 and live.cells.get("shinR",0)>0 and live.cells.get("forearmR",0)>0,"echo equipped "+id)
+	pairs_of(m).said.connect(func(c: Node,what: String) -> void:
+		if c.ev!=live.get("receipt") or c.cast_id!=live.get("wanted",-1) or c.source!=m.wizard(0).f or c.spec.subject+"+"+c.spec.payload!=id:
+			return
+		var value: Variant = c.told[what]
+		live.notes[what] = value
+		live.at[what] = c.age
+		for row: Dictionary in m.court.hits._q:
+			if row.f==rival and row.get("cast",-1)==c.cast_id and row.ev.get_meta(&"pair","")==id and row.ev.caster_id==c.source.slot:
+				live.queue[row.ev] = row.part
+		if what=="dropped" and id=="arcane+blades":
+			for node: Node in get_tree().get_nodes_in_group(&"unlaced_plates"):
+				if node is RigidBody3D and node.wearer==rival and node.socket==rival.by_name.get(value):
+					live.drop = {"part":node.socket,"saved":node.indices.size(),"left":int(rival.armor_cells([value]).on),"shins":int(rival.armor_cells(["shinR","shinL"]).on)}
+		if what=="relit" and id=="fire+time":
+			live.relit = Fire.is_burning(rival) or ClothLayer.burning(rival)
+		if what=="roasted" and id=="time+fire" and value.fighter==rival:
+			live.hot = live.get("hot",false) or (c.clockwork.speed(rival)<1.0 and (Fire.is_burning(rival) or ClothLayer.burning(rival)))
+		if what=="hit" and id=="water+time":
+			live.water_clock = c.clockwork.speed(rival)==1.0 and c.clockwork.rate(live.notes.crown,true)<1.0
+		if what=="hit" and id=="time+water":
+			live.slow = c.clockwork.speed(rival)<1.0 and c.clockwork.rate(live.notes.bubble,true)<1.0
+		if what=="dry" and id=="time+water" and value==rival:
+			live.dry = not c.flats.cells.is_empty() and is_instance_valid(Matter.current) and float(Matter.current.read(rival.torso).wet)<=0.01)
+	m.court.hits.landed.connect(func(h: HitEvent,who: Fighter,p: VoxelPart,res: Dictionary) -> void:
+		if who==rival and h.get_meta(&"pair","")==id and h.caster_id==m.wizard(0).f.slot:
+			live.hits.append({"event":h,"limb":p,"result":res,"queued":live.queue.get(h)==p}))
+
+
+func _echo_validate(id: String,live: Dictionary,foe: Fighter) -> void:
+	var hits: Array = live.hits
+	var notes: Dictionary = live.notes
+	var at: Dictionary = live.at
+	print("FILM echo ",id," serial ",live.wanted," contacts ",hits.size()," notes ",at)
+	if not check(notes.get("paid_off")==foe and not hits.is_empty() and hits.all(func(q): return q.queued and is_instance_valid(q.limb) and q.limb.fighter==foe),"echo paid contact "+id):
+		return
+	var h: HitEvent = hits[0].event
+	var p: VoxelPart = hits[0].limb
+	var res: Dictionary = hits[0].result
+	var socket: String = p.part_name
+	var before_cells := int(live.cells.get(socket,0))
+	match id:
+		"blades+arcane":
+			check(h.kind=="cut" and h.school=="blades" and h.has_meta(&"pure_edge") and res.get("armor",false) and res.get("pure_through",false) and not res.get("stopped",false),"echo actual plate bypass")
+			check(notes.get("through_plate")==socket and before_cells>int(foe.armor_cells([socket]).on) and absf(SpellHits.edge_of(h).normalized().y)<0.01,"echo horizontal score on "+socket)
+		"arcane+blades":
+			var drop: Dictionary = live.get("drop",{})
+			check(h.has_meta(&"unlace") and h.has_meta(&"bone_safe") and not h.can_sever and notes.get("seam",{}).get("part")==socket,"echo shallow seam")
+			check(notes.get("dropped")==socket and drop.get("part")==p and drop.saved>0 and drop.saved<=before_cells and drop.left==0 and drop.shins==live.cells.shinR+live.cells.shinL,"echo detached rigid plate from "+socket)
+		"fire+time":
+			check(notes.get("struck_ash")==p and notes.get("charred")==p and live.get("relit",false) and at.relit>at.charred and hits.size()==2 and hits[1].limb==p and hits[1].event.school=="fire","echo delayed second burn on "+socket)
+			check(notes.has("rose") and at.rose>at.struck_ash,"echo ash returned on original floor")
+		"time+fire":
+			check(notes.get("baked")==p and notes.has("oven") and notes.has("time_slow") and notes.get("roasted")==p and live.get("hot",false),"echo hot contact inside slowing oven")
+		"water+time":
+			check(notes.get("hit")==p and live.get("water_clock",false) and h.wet>0.0 and notes.has("collapse") and notes.collapse==notes.crown and at.collapse>at.crown,"echo fixed splash slows shots only")
+			check(hits.size()==2 and notes.get("replay")==hits[1].limb and hits[1].event.has_meta(&"time_echo") and hits[1].event.wet>0.0 and not h.has_meta(&"time_echo"),"echo wet return on a second real hit")
+		"time+water":
+			check(notes.get("hit")==p and live.get("slow",false) and notes.get("brine")==foe and hits.size()==1,"echo slowing brine without a second hit")
+			check(notes.has("salt") and at.salt>at.bubble and live.get("dry",false),"echo dry fighter and ground salt")
