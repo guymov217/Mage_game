@@ -223,7 +223,8 @@ func _sheathed(hub: AcademyHub) -> void:
 	_sheath_t = 0.6
 	if hub.visuals and Fx.current != null:
 		Fx.current.burst("goldmote", hub.wizard.tip(), 10, Vector3.UP, 0.4, Color(0.7, 0.8, 1.0))
-		Sfx.play("hum", hub.wizard.tip(), 0.15)
+		if SoundBank.enabled and OS.get_environment("ORDAN_SOUND") != "0":
+			Sfx.play("ward_touch", hub.wizard.tip(), 0.12)
 
 
 func _physics_process(dt: float) -> void:

@@ -101,3 +101,31 @@ func test_shared_spell_sample_obeys_effects_bus_and_never_stacks_on_one_frame() 
 			count += 1
 			t.check(AudioServer.is_bus_effect_enabled(master,slot) and effect.ceiling_db <= -2.0, "master reserves headroom")
 	t.eq(count,1,"rebuild keeps just one final limiter")
+
+
+func test_ward_touch_settles_before_the_next_gesture() -> void:
+	for take in Sfx.TAKES:
+		var st: AudioStreamWAV = Sfx._one_shot("ward_touch",take)
+		t.eq(st.loop_mode,AudioStreamWAV.LOOP_DISABLED,"a sheathed click cannot latch")
+		t.check(st.get_length() > 0.1 and st.get_length()/0.88 < 0.4,"even the slow take ends before the cooldown")
+		var data := st.data
+		var peak := 0
+		var change := 0
+		var previous := 0
+		for i in range(0,data.size(),2):
+			var v := data.decode_s16(i)
+			peak = maxi(peak,absi(v))
+			change = maxi(change,absi(v - previous))
+			previous = v
+		t.check(peak > 1000 and peak < 11500 and change < 1850,"soft pulse with no static bursts")
+		t.check(data.decode_s16(0)==0 and previous==0,"no discontinuity at either edge")
+
+
+func test_one_shot_paths_do_not_take_ownership_of_loops() -> void:
+	var grip := Sfx.hum_stream() as AudioStreamWAV
+	t.eq(grip.loop_mode,AudioStreamWAV.LOOP_FORWARD,"only an explicitly managed grip may sustain")
+	for take in Sfx.TAKES:
+		t.check(Sfx._one_shot("hum",take) == Sfx._make("ward_touch",take),"a generic hum request is finite")
+	t.eq(Sfx._one_shot("murmur").loop_mode, AudioStreamWAV.LOOP_DISABLED,"a crowd loop cannot get into the one-shot pool")
+	t.eq(Sfx._make("murmur").loop_mode, AudioStreamWAV.LOOP_FORWARD,"the crowd's own cache is untouched")
+	t.eq(grip.loop_mode,AudioStreamWAV.LOOP_FORWARD,"the original grip still loops")

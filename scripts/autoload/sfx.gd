@@ -24,7 +24,7 @@ func hum_stream() -> AudioStream:
 	return _make("hum", 1)
 
 var _ui_player: AudioStreamPlayer = null
-const LENGTH := {"grunt": 0.3, "pain": 0.45, "scream": 0.9, "growl": 0.7, "hiss": 0.6, "trumpet": 1.0, "screech": 0.6, "roar": 1.1, "clang": 0.5, "whoosh": 0.35, "cheer": 1.4, "boo": 1.2, "honk": 0.45, "slap": 0.12, "pickup": 0.12, "bell": 1.2, "horn": 1.0, "draw": 0.5, "twang": 0.4, "shatter": 0.45, "thump": 0.28, "boing": 0.5, "squeak": 0.18, "freeze": 0.4, "giggle": 0.6, "tick": 0.07, "scrape": 0.32, "chop": 0.22, "crunch": 0.28, "flat": 0.14, "slash": 0.2, "stab": 0.22, "boom": 1.8, "buzz": 0.6, "crack": 0.5, "hum": 1.0, "zap": 0.3, "thunder": 1.5}
+const LENGTH := {"ward_touch": 0.22, "grunt": 0.3, "pain": 0.45, "scream": 0.9, "growl": 0.7, "hiss": 0.6, "trumpet": 1.0, "screech": 0.6, "roar": 1.1, "clang": 0.5, "whoosh": 0.35, "cheer": 1.4, "boo": 1.2, "honk": 0.45, "slap": 0.12, "pickup": 0.12, "bell": 1.2, "horn": 1.0, "draw": 0.5, "twang": 0.4, "shatter": 0.45, "thump": 0.28, "boing": 0.5, "squeak": 0.18, "freeze": 0.4, "giggle": 0.6, "tick": 0.07, "scrape": 0.32, "chop": 0.22, "crunch": 0.28, "flat": 0.14, "slash": 0.2, "stab": 0.22, "boom": 1.8, "buzz": 0.6, "crack": 0.5, "hum": 1.0, "zap": 0.3, "thunder": 1.5}
 
 func _ready() -> void:
 	_vary.randomize()
@@ -49,7 +49,7 @@ func _ready() -> void:
 ## thread of its own makes them all from the game's start, the blows first; one asked for before
 ## its turn is made then and there, as it was. (The same sounds: each is made of its kind and
 ## its take alone.)
-const BANK := ["tick", "murmur", "thud", "slash", "chop", "flat", "stab", "crunch", "scrape", "whoosh", "clang", "slap", "thump", "pickup", "horn", "cheer", "boo", "bell", "draw", "twang", "shatter", "boom", "buzz", "crack", "hum", "zap", "thunder", "boing", "honk", "squeak", "freeze", "giggle", "grunt", "pain", "scream", "growl", "hiss", "trumpet", "screech", "roar"]
+const BANK := ["tick", "ward_touch", "murmur", "thud", "slash", "chop", "flat", "stab", "crunch", "scrape", "whoosh", "clang", "slap", "thump", "pickup", "horn", "cheer", "boo", "bell", "draw", "twang", "shatter", "boom", "buzz", "crack", "hum", "zap", "thunder", "boing", "honk", "squeak", "freeze", "giggle", "grunt", "pain", "scream", "growl", "hiss", "trumpet", "screech", "roar"]
 var _bank_thread: Thread = null
 var _bank_stop := false
 var _cache_lock := Mutex.new()   # the sounds made (_cache), read and written from both threads
@@ -211,6 +211,15 @@ func _make(kind: String, take := 0) -> AudioStreamWAV:
 	_make_lock.unlock()
 	return got
 
+## A player from the shared pool has no owner that could stop a loop.
+## Keep the looped grip and crowd streams reserved for their dedicated players.
+func _one_shot(kind: String, take := 0) -> AudioStreamWAV:
+	var sample := _make("ward_touch" if kind == "hum" else kind, take)
+	if sample.loop_mode != AudioStreamWAV.LOOP_DISABLED:
+		return _make("ward_touch", take)
+	return sample
+
+
 func _render(kind: String, take: int) -> AudioStreamWAV:
 	var n := int(RATE * float(LENGTH.get(kind, 0.25)))
 	var data := PackedByteArray()
@@ -289,6 +298,12 @@ func _render(kind: String, take: int) -> AudioStreamWAV:
 				var env := sin(PI * t / L) * (0.75 + 0.25 * sin(TAU * (7.0 if kind == "cheer" else 3.0) * t))
 				ph += TAU * 120.0 * (1.0 - 0.3 * t / L) / RATE
 				s = (lp2 * 2.2 + (0.0 if kind == "cheer" else 0.25 * sin(ph))) * env * 0.9
+			"ward_touch":
+				# One brief, rounded wand response. No noise impulses and no sustained stream.
+				var u := t / float(LENGTH[kind])
+				var env := smoothstep(0.0, 0.09, u) * (1.0 - smoothstep(0.10, 1.0, u))
+				var phase := TAU * tone * (415.0 * t - 80.0 * t * t)
+				s = env * (0.28 * sin(phase) + 0.055 * sin(2.01 * phase))
 			"hum":
 				# The Hand of Jupiter's grip: a low chord that wavers, whole cycles to the second, so that it loops with no seam.
 				var wav := 1.0 + 0.2 * sin(TAU * 4.0 * t)
@@ -808,7 +823,7 @@ func voice(kind: String, at: Vector3, gain := 1.0, pitch := 1.0, file := "") -> 
 	for p in _players:
 		if not p.playing:
 			var st: AudioStream = _voice_stream(file) if file != "" else null
-			p.stream = st if st else _make(kind, _vary.randi() % TAKES)
+			p.stream = st if st else _one_shot(kind, _vary.randi() % TAKES)
 			p.global_position = at
 			p.volume_db = linear_to_db(clampf(gain * volume * backdrop_mul, 0.01, 1.0)) + _vary.randf_range(-1.5, 1.5)
 			p.pitch_scale = clampf(pitch * _vary.randf_range(0.92, 1.08), 0.3, 3.0)
@@ -819,7 +834,7 @@ func voice(kind: String, at: Vector3, gain := 1.0, pitch := 1.0, file := "") -> 
 func ui(kind: String, gain := 0.5) -> void:
 	if _ui_player == null:
 		return
-	_ui_player.stream = _make(kind)
+	_ui_player.stream = _one_shot(kind)
 	_ui_player.volume_db = linear_to_db(clampf(gain * volume, 0.01, 1.0))
 	_ui_player.pitch_scale = _vary.randf_range(0.94, 1.06)
 	_ui_player.play()
@@ -842,7 +857,7 @@ func play(kind: String, at: Vector3, gain := 1.0) -> void:
 	_last_play[kind] = [now, at]
 	for p in _players:
 		if not p.playing:
-			p.stream = _make(kind, _vary.randi() % TAKES)
+			p.stream = _one_shot(kind, _vary.randi() % TAKES)
 			p.global_position = at
 			p.volume_db = linear_to_db(clampf(gain * volume * backdrop_mul, 0.01, 1.0)) + _vary.randf_range(-1.5, 1.5)
 			p.pitch_scale = _vary.randf_range(0.88, 1.12)

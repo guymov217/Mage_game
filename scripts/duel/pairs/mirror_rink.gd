@@ -270,7 +270,7 @@ func _chime(at: Vector3) -> AudioStreamPlayer3D:
 	if DisplayServer.get_name() == "headless" or not is_instance_valid(VfxDirector.current):
 		return null
 	var bank_: SoundCues = VfxDirector.current.cues
-	if not is_instance_valid(bank_) or bank_.muted:
+	if not is_instance_valid(bank_) or bank_.muted or not SoundBank.enabled or OS.get_environment("ORDAN_SOUND") == "0":
 		return null
 	var record: Dictionary = bank_.cues.get("charge_hum_rise",{})
 	if record.is_empty():

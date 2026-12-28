@@ -58,7 +58,7 @@ func _strike(slot: int, spec: SpellSpec, _p: Vector3, v0: Vector3) -> void:
 			lift_t = d.clock
 		else:
 			lift_t = d.clock
-			sfx("hum", at)
+			sfx("ward_touch", at)
 			progress()
 	elif has(spec, ["size"]):
 		small_t = d.clock
