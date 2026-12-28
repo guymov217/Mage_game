@@ -298,3 +298,12 @@ Current evidence remains:
 - game/cloud-porter-fix-2026-12-28 reports 9/9 Bone Porter tests passed after the carry/brace fix, but AP is still not certified.
 - Next cloud run: execute test_pairs_ap_remaining, then the five AP suites, test_pairs_ap_provenance, test_pairs_wave3ap, test_necromancy_pose, and the full gate on Godot 4.7.2. Inspect Ray/Bolt and eight-form results, wizard/creature/Ward/bot outcomes, sound events and the visual review before counting anything.
 - No video or stills are due: the 50-new-verification threshold has not been reached.
+
+
+## 29 December · Stage 6–9 audio guard on game/cloud-stage6-9-audio-guard-2026-12-29
+
+This branch starts at the verified handoff of the AP test-preparation branch `dfca491561dc13e4f44adae8a2b23f2be4329c54`; it does not touch `main` or `game/cloud-porter-fix-2026-12-28`.
+
+Added `tests/test_ordan_music_catalog.gd` and registered `test_ordan_music_catalog` in `tests/GATE.txt`. The guard checks that the five declared room-state tracks remain on Ordan's Music bus, use 2D room-state playback, have bounded non-boosted trims, have no fallback outside the catalog, and reject forbidden Wrecksmith/FBI/paid-TTS markers if assets are later added. The current catalog intentionally keeps these tracks pending with no fallback; this is a static catalog check, not a listening test.
+
+No Godot run was available in this cloud turn. Therefore this change adds no verified pair, no new draft pair, and no video or stills. Stage 6–9 human/network/performance acceptance remains open, as does AP's full Godot gate and visual review.
