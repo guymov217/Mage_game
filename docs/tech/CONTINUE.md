@@ -269,3 +269,18 @@ Check exit codes, errors and individual assertion totals. For complete checks us
 | Unique pairs | 25 December, branch `game/unique-spells-2026-12-24` with main c9af83a8 joined. Eight ordered pairs and the Nature Tether have their own mechanic, in the School Lab only, each with a drawn suite (49 tests in 8 suites). 32 suites around them and all 465 drawing and data tests pass on the joined source; the full gate was not run. What is built, what stands between them and the other modes: [unique_pairs.md](unique_pairs.md). Bonesetter's name in 15 languages has not been checked by native speakers. |
 
 After each tested milestone, update the branch pointer, evidence, unresolved findings and next action here. Commit source and tests on a work branch and verify the corresponding integration tree. Keep generated videos, user data, private paths and machine-specific log files outside Git.
+
+## 28 December · AP five on game/cloud-ap-five-2026-12-28
+
+Base `d468eeee3554792197d4e8cd773b0d607c53147d`, Linux Godot 4.7.2 ed1daf0bf. Cold `godot --headless --path . --import` took 141.969 s. Then four concurrent processes took 392.561 s overall. Each used a private HOME, XDG data/config/cache, APPDATA, LOCALAPPDATA and log, ORDAN_TEST_TRACE=1, and a temporary override.cfg with worker_pool/max_threads=1 under [threading]. Append each line to `godot --headless --single-threaded-scene --fixed-fps 120 --path . --` in a separate process.
+
+```text
+--test test_pairs_behemoth.gd,test_pairs_felled_tree.gd
+--test test_pairs_hanging_lens.gd,test_pairs_spark_fork.gd,test_pairs_waxing.gd
+--test test_pairs_ap_provenance.gd,test_necromancy_pose.gd,test_pairs_wave3ap.gd
+--probe pair_first_draw behemoth,felled_tree,hanging_lens,spark_fork,waxing 3
+```
+
+- In command order, 19/19 (238.337 s), 29/29 (389.625 s), 25/25 (206.737 s), then 120/120 (392.407 s). All exited zero. Matched all 73 distinct methods to source. The shared wave checked 15 wall comparisons at 12 m, maximum overlap 0.392524 rounded up.
+- Four scripted Imbue preparations needed a second candidate, two each for Felled Tree and Spark Fork. Independently, all five orders × eight forms × seeds 12/24/36 (noise 0.16/0.28/0.40) produced exact paid first launches through live input, without retries. This probe measures release only.
+- No scoped failure required a code change. Bone Porter remains with its separate job. Full integration gate and visual review remain open.
