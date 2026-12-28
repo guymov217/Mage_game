@@ -9,6 +9,7 @@ signal reaction(pid: int, event: Array)
 
 var fires := {}
 var visuals := {}
+var _steam_cues: SoundCues
 
 
 func contact(m: Node, b: Breakable, at: Vector3, heat: float, wet: float, lightless := false) -> void:
@@ -77,11 +78,12 @@ func _cloud(m: Node, id: int, at: Vector3) -> void:
 	m.clouds.append({"centre": at, "origin": at, "radius": float(cfg.steam_m),
 			"density": 1.0, "kind": "steam", "t": 0.0, "id": id, "life": float(cfg.steam_s)})
 	if DisplayServer.get_name() != "headless":
-		var cues := SoundCues.new()
-		m.add_child(cues)
-		cues.schedule("steam_hiss", 0, at, id)
-		cues.tick(0)
-		m.get_tree().create_timer(float(cfg.steam_s)).timeout.connect(cues.queue_free)
+		# Share the room's pool so simultaneous puffs share its voice cap.
+		if not is_instance_valid(_steam_cues):
+			_steam_cues = SoundCues.new()
+			m.add_child(_steam_cues)
+		_steam_cues.schedule("steam_hiss", 0, at, id)
+		_steam_cues.tick(0)
 
 
 func tick(m: Node, dt: float) -> void:

@@ -284,7 +284,8 @@ func _chime(at: Vector3) -> AudioStreamPlayer3D:
 	var bell := AudioStreamPlayer3D.new()
 	bell.stream = stream_
 	bell.unit_size = 5.0
-	bell.volume_db = float(record.db) - 5.0
+	bell.bus = &"SFX"
+	SoundBank.spatial_level(bell, float(record.db) - 5.0)
 	bell.pitch_scale = 1.54
 	add_child(bell)
 	bell.global_position = at

@@ -18,11 +18,13 @@ var fired: Array = []              # {cue, frame, file, played} (tests; trimmed)
 var gaps := {}                     # file -> cue name
 var muted := false
 var _players: Array = []
+var _started := {}                 # player -> frame, also covers deferred 3D play requests
 var _cache := {}
 var extra_dir := ""
 var _streams := {}
 const FIRED_KEEP := 512
 const PLAYERS := 12
+const MAX_COPIES := 2
 
 
 func _init() -> void:
@@ -75,7 +77,7 @@ func _fire(p: Dictionary, frame: int) -> void:
 		if path == "":
 			if not gaps.has(file):
 				gaps[file] = p.cue
-		elif not muted:
+		elif not muted and SoundBank.enabled and OS.get_environment("ORDAN_SOUND") != "0":
 			# (a take's natural variation: a little pitch and level either way, from the effect's seed; deterministic)
 			var vary := float(info.get("vary", 0.0))
 			var h := float(VfxSeed.fnv("cue|%d|%s" % [int(p.seed), p.cue]) % 2001) / 1000.0 - 1.0
@@ -136,21 +138,34 @@ func _play(path: String, pos: Vector3, db: float, pitch := 1.0, from_s := 0.0) -
 	var st := _one_shot(path)
 	if st == null:
 		return false
+	# Several cue names can share a sample. Simultaneous copies of the
+	# same take stack coherently, even when a different prop emitted each.
+	var frame := Engine.get_process_frames()
 	var pl: AudioStreamPlayer3D = null
+	var copies := 0
 	for q: AudioStreamPlayer3D in _players:
-		if not q.playing:
-			pl = q
-			break
+		var starting: bool = _started.get(q, -1) == frame
+		if not starting and not q.playing:
+			if pl == null:
+				pl = q
+		elif q.stream == st:
+			copies += 1
+			if starting or copies >= MAX_COPIES:
+				return false
 	if pl == null:
+		# Replacing player zero while it is sounding cuts a waveform
+		# mid-sample. Keep the live tails and log the skipped beat.
 		if _players.size() >= PLAYERS:
-			pl = _players[0]
-		else:
-			pl = AudioStreamPlayer3D.new()
-			pl.unit_size = 6.0
-			add_child(pl)
-			_players.append(pl)
+			return false
+		pl = AudioStreamPlayer3D.new()
+		pl.bus = &"SFX"
+		pl.unit_size = 6.0
+		pl.area_mask = 0
+		add_child(pl)
+		_players.append(pl)
+	_started[pl] = frame
 	pl.stream = st
-	pl.volume_db = db
+	SoundBank.spatial_level(pl, db)
 	pl.pitch_scale = pitch
 	pl.global_position = pos
 	pl.play(from_s)

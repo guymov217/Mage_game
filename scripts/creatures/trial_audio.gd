@@ -56,6 +56,6 @@ func play(a: Creature, cue: String) -> void:
 	if cue in ["coil", "dive"] and a.telegraph > 0.0:
 		voice.pitch_scale = voice.stream.get_length() / a.telegraph
 	var trim := -11.0 if cue in QUIET else (-6.0 if cue in ["windup", "weakness", "death"] else -8.0)
-	voice.volume_db = trim + linear_to_db(gain)
+	SoundBank.spatial_level(voice, trim + linear_to_db(gain))
 	voice.global_position = a.pos()
 	voice.play()

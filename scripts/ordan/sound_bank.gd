@@ -8,6 +8,8 @@ const SOUNDS := "res://data/sounds.json"
 const AUDIO := "res://art/audio/"
 const BUSES := ["Voices", "SFX", "Ambience", "Music"]
 
+# VFX and standalone logic tests can use the mute switch without loading a courtyard.
+static var enabled := true
 static var _cfg: Dictionary = {}
 static var _streams: Dictionary = {}      # path -> AudioStream (loaded once per run)
 
@@ -65,6 +67,14 @@ static func stream(path: String) -> AudioStream:
 	if not _streams.has(path):
 		_streams[path] = load(path) as AudioStream
 	return _streams[path]
+
+
+## With inverse-distance attenuation a close listener can otherwise undo
+## a quiet source trim, including the last part of a fade. Refresh the
+## ceiling on every level change and every reuse of a pooled player.
+static func spatial_level(player: AudioStreamPlayer3D, db: float) -> void:
+	player.max_db = minf(db, Tuning.f("sound.max_db"))
+	player.volume_db = db
 
 
 ## Hold the practice player's drawing layers and breaths across repeated

@@ -29,7 +29,11 @@ extends Node
 static var current: SoundDirector = null
 ## Off: Courtyard.build attaches none (the determinism check builds a court without sound to compare). The environment
 ## variable ORDAN_SOUND=0 turns it off too.
-static var enabled := true
+static var enabled: bool:
+	get:
+		return SoundBank.enabled
+	set(on):
+		SoundBank.enabled = on
 
 var court: Node3D
 var rng := RandomNumberGenerator.new()
@@ -112,7 +116,6 @@ func _setup3(p: AudioStreamPlayer3D) -> void:
 	p.area_mask = 0                       # (no physics query for reverb areas: the room is on the buses)
 	p.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
 	p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
-	p.max_db = Tuning.f("sound.max_db")
 	p.attenuation_filter_db = Tuning.f("sound.air_filter_db")
 	p.attenuation_filter_cutoff_hz = Tuning.f("sound.air_filter_hz")
 
@@ -200,7 +203,11 @@ func _free2() -> AudioStreamPlayer:
 
 func _apply(p: Node) -> void:
 	var inf: Dictionary = _info[p]
-	p.set("volume_db", float(inf.base) + float(inf.live) + linear_to_db(maxf(float(inf.env), 0.0001)))
+	var db := float(inf.base) + float(inf.live) + linear_to_db(maxf(float(inf.env), 0.0001))
+	if p is AudioStreamPlayer3D:
+		SoundBank.spatial_level(p as AudioStreamPlayer3D, db)
+	else:
+		p.set("volume_db", db)
 
 
 ## Whether player `p` is sounding by the sound's own clock (its start plus its length; a loop until halted). The audio

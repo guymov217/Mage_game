@@ -48,3 +48,56 @@ func test_bus_changes_are_independent_and_survive_a_room_change() -> void:
 	Save.set_value("settings", settings)
 	Save.set_value("hub_place",place)
 	SoundBank.build_buses()
+
+
+func test_positional_levels_follow_the_fade_and_the_next_cast() -> void:
+	var p := AudioStreamPlayer3D.new()
+	var d := SoundDirector.new()
+	d._info[p] = {"base":-4.0,"live":-8.0,"env":0.1}
+	d._apply(p)
+	t.check(is_equal_approx(p.volume_db,-32.0) and is_equal_approx(p.max_db,-32.0), "close voices respect the fade")
+	d._info[p].env = 1.0
+	d._apply(p)
+	t.check(is_equal_approx(p.max_db,-12.0), "the next attack is free of the previous fade")
+	SoundBank.spatial_level(p, 3.0)
+	t.check(p.max_db <= 0.0, "no positive close-up boost")
+	p.free()
+	d.free()
+
+
+func test_shared_spell_sample_obeys_effects_bus_and_never_stacks_on_one_frame() -> void:
+	SoundBank.build_buses()
+	var idx := AudioServer.get_bus_index("SFX")
+	var previous := AudioServer.is_bus_mute(idx)
+	AudioServer.set_bus_mute(idx, true)
+	var q := SoundCues.new()
+	add_child(q)
+	# Both names resolve to the same take. Keep the beat log even for
+	# voices declined while the steam sample is already starting.
+	for i in 18:
+		q.schedule("steam_hiss" if i % 2 == 0 else "steam_burst", 7, Vector3.RIGHT * i, 0)
+	q.tick(7)
+	t.eq(q.fired.size(),18,"timing retained under a burst")
+	t.eq(q.fired.filter(func(row: Dictionary) -> bool: return row.played).size(),1,"one steam sample starts")
+	if t.check(q._players.size()==1, "duplicate cues cost no extra players"):
+		var p: AudioStreamPlayer3D = q._players[0]
+		t.check(p.bus == &"SFX" and AudioServer.is_bus_mute(AudioServer.get_bus_index(p.bus)), "effects mute reaches the rendered cue")
+		t.check(p.max_db <= 0.0 and is_equal_approx(p.max_db,p.volume_db), "close hisses keep their own trim")
+		t.check(p.stream != null and q.gaps.is_empty(), "resolved steam")
+	var previous_enabled := SoundDirector.enabled
+	SoundDirector.enabled = false
+	q.schedule("chunk_rise", 8, Vector3.ZERO, 1)
+	q.tick(8)
+	t.check(not SoundBank.enabled and q.fired.size()==19 and not q.fired.back().played and q._players.size()==1, "mute records the cue without a new player")
+	SoundDirector.enabled = previous_enabled
+	q.free()
+	AudioServer.set_bus_mute(idx, previous)
+	SoundBank.build_buses()
+	var master := AudioServer.get_bus_index("Master")
+	var count := 0
+	for slot in AudioServer.get_bus_effect_count(master):
+		var effect := AudioServer.get_bus_effect(master,slot)
+		if effect is AudioEffectHardLimiter:
+			count += 1
+			t.check(AudioServer.is_bus_effect_enabled(master,slot) and effect.ceiling_db <= -2.0, "master reserves headroom")
+	t.eq(count,1,"rebuild keeps just one final limiter")
