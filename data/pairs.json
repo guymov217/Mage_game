@@ -8343,5 +8343,299 @@
         "why": "Mark a stationary foe even behind a front Ward."
       }
     ]
+  },
+  "water+gravity": {
+    "script": "res://scripts/duel/pairs/maelstrom.gd",
+    "tuning": "lab.maelstrom",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Catch pursuers in a turning pool."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Turn a crossing into a row of eddies."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Wet the feet of a distant caster."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Cut off the retreat with a long eddy."
+      }
+    ]
+  },
+  "gravity+water": {
+    "script": "res://scripts/duel/pairs/deluge.gd",
+    "tuning": "lab.deluge",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor"
+        ],
+        "why": "Drop water all around the rush."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor"
+        ],
+        "why": "Bring down a sheet across the next step."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "on_floor"
+        ],
+        "why": "Drop a globe over a distant opponent."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "on_floor"
+        ],
+        "why": "Saturate a lane with falling water."
+      }
+    ]
+  },
+  "earth+gravity": {
+    "script": "res://scripts/duel/pairs/cairn.gd",
+    "tuning": "lab.cairn",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Raise cover on all sides."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Collect a rampart along the crossing."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Build a cairn at the far crater."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Drag rubble into a trench across the lane."
+      }
+    ]
+  },
+  "gravity+earth": {
+    "script": "res://scripts/duel/pairs/meteor.gd",
+    "tuning": "lab.meteor",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor"
+        ],
+        "why": "Drop a ring of stones where attackers converge."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor"
+        ],
+        "why": "Land low cover along the crossing."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "on_floor"
+        ],
+        "why": "Crush the spot under a distant Ward."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "on_floor"
+        ],
+        "why": "Cut a channel of craters."
+      }
+    ]
+  },
+  "air+gravity": {
+    "script": "res://scripts/duel/pairs/topple.gd",
+    "tuning": "lab.topple",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Tip everyone away before they close in."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Catch a runner in the broad end of the gust."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "far",
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "Lay a long lane as the distant wand slows down."
+      }
+    ]
+  },
+  "gravity+air": {
+    "script": "res://scripts/duel/pairs/downburst.gd",
+    "tuning": "lab.downburst",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "on_floor"
+        ],
+        "why": "Lay three drops across the close approach."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs"
+        ],
+        "why": "Stretch a curtain of falling air across a runner."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "still",
+          "on_floor"
+        ],
+        "why": "Mark a quiet foot under an open sky, even behind a Ward."
+      }
+    ]
   }
 }

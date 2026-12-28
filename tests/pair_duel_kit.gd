@@ -1,6 +1,12 @@
 extends "res://tests/pair_kit.gd"
 ## A real offline duel, without the School Lab, whose books hold the unique pairs.
-const BOOK := {"slag": ["X", "M"],
+const BOOK := {"downburst": ["X", "spiral"],
+	"topple": ["spiral", "X"],
+	"meteor": ["X", "square"],
+	"cairn": ["square", "X"],
+	"deluge": ["X", "wave"],
+	"maelstrom": ["wave", "X"],
+	"slag": ["X", "M"],
 	"furnace": ["M", "X"],
 	"low_ram": ["horseshoe", "spiral"],
 	"cairn_heart": ["square", "star"],

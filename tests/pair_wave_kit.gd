@@ -41,7 +41,7 @@ func _open_cells(f: Fighter) -> int:
 
 # These casts all deliver a body contact. Older sweeps also exercise
 # indirect world effects, so keep their dedicated evidence unchanged.
-const DIRECT_SWEEP := ["pyre", "emberhold", "undertide", "keelbone", "backstop", "bellows", "frozen_dead", "caltrops", "slingbone", "wall_wrestler", "bone_carrier", "dead_cut", "flare", "rainbow", "heat_mirage", "scrapwind", "sunstone", "spall", "glitter_wake", "thermal", "shutter", "wand_pinch", "glint", "surgical", "cautery", "regrowth", "cleansing", "healing_spring", "ball_chain", "root_wedge", "spring_breeze", "fan_leaf", "frost_cocoon", "rime_hoop", "wound_root", "razorleaf", "blood_plume", "scald", "scab_wind", "red_mist", "chilblain", "red_crust", "blood_bank", "wring", "ripsaw", "crimson", "blood_scent", "bruise_bleed", "sealed_flame", "pressed_brand", "laminar", "washdown", "impale", "force_ice", "through_blow", "bound_boulder", "even_step", "jetstream", "force_cube", "pry", "pure_edge", "unlace", "rekindle", "kiln", "time_crown", "salt_crust", "keystone_return", "hanging_rubble", "weathering", "held_breath", "frost_seed", "supercool", "boomerang", "stone_hands", "gilt_echo", "blade_clock", "cairn_heart", "low_ram", "furnace", "slag"]
+const DIRECT_SWEEP := ["pyre", "emberhold", "undertide", "keelbone", "backstop", "bellows", "frozen_dead", "caltrops", "slingbone", "wall_wrestler", "bone_carrier", "dead_cut", "flare", "rainbow", "heat_mirage", "scrapwind", "sunstone", "spall", "glitter_wake", "thermal", "shutter", "wand_pinch", "glint", "surgical", "cautery", "regrowth", "cleansing", "healing_spring", "ball_chain", "root_wedge", "spring_breeze", "fan_leaf", "frost_cocoon", "rime_hoop", "wound_root", "razorleaf", "blood_plume", "scald", "scab_wind", "red_mist", "chilblain", "red_crust", "blood_bank", "wring", "ripsaw", "crimson", "blood_scent", "bruise_bleed", "sealed_flame", "pressed_brand", "laminar", "washdown", "impale", "force_ice", "through_blow", "bound_boulder", "even_step", "jetstream", "force_cube", "pry", "pure_edge", "unlace", "rekindle", "kiln", "time_crown", "salt_crust", "keystone_return", "hanging_rubble", "weathering", "held_breath", "frost_seed", "supercool", "boomerang", "stone_hands", "gilt_echo", "blade_clock", "cairn_heart", "low_ram", "furnace", "slag", "maelstrom", "deluge", "cairn", "meteor", "topple", "downburst"]
 const SweepCast := preload("res://scripts/duel/pairs/pair_cast.gd")
 
 
@@ -63,6 +63,9 @@ func _watch_sweep(home: Node, pen: Caster, target: Fighter, id: String, form: St
 		if cast.ev.stroke == null or not home.room.spent(cast.ev):
 			return
 		witness.release = cast.get_instance_id()
+		if not target is Creature and ((id == "cairn" and form == "burst") or (id == "maelstrom" and form == "nova")):
+			var gap := cast.flat_gap(target, cast.feet_point())
+			t.check(gap > 1.50 and gap < 2.52, "settled pair inside the edge at paid release")
 		witness.struck = cast.struck
 		if target is Creature:
 			witness.trial = cast.trial_id
@@ -138,10 +141,32 @@ func _form(id: String, form: String) -> void:
 		"through_blow", "bound_boulder", "even_step", "jetstream", "force_cube", "pry",
 		"pure_edge", "unlace", "rekindle", "kiln", "time_crown", "salt_crust",
 		"keystone_return", "hanging_rubble", "weathering", "held_breath", "frost_seed", "supercool", "boomerang", "stone_hands",
-		"gilt_echo", "blade_clock", "cairn_heart", "low_ram", "furnace", "slag"] else 2.6
-	await lane(m, close_gap if form in ["burst", "nova"] else 5.0)
+		"gilt_echo", "blade_clock", "cairn_heart", "low_ram", "furnace", "slag",
+		"maelstrom", "deluge", "cairn", "meteor", "topple", "downburst"] else 2.6
+	# The body range is shorter than the well. Stage settled upright rigs
+	# before either stroke, without spawning their two wands on top of one another.
+	var short_well := (id == "cairn" and form == "burst") or (id == "maelstrom" and form == "nova")
+	await lane(m, 3.24 if short_well else (close_gap if form in ["burst", "nova"] else 5.0))
 	var f := m.wizard(1).f
 	var me := m.wizard(0).f
+	if short_well:
+		# Approach from behind. Two head-on wand tips can force the
+		# rigs outside the short impact radius while the caster draws.
+		aim_at(m, f.torso.global_position + Vector3.RIGHT * 3.0, 1)
+		await Kit.steps(self, HZ)
+		# Translate the pre-existing stance by the same horizontal offset.
+		# Fighter.teleport only handles bodies and weapons. Old foot
+		# anchors otherwise pull both actors back during the drawing.
+		for actor: Fighter in [me, f]:
+			var at := Vector3(-0.975 if actor==me else 0.975, 0.0, 5.0)
+			var shift := at-actor.torso.global_position.slide(UP)
+			actor.teleport(at)
+			for pose: Variant in actor.feet.values():
+				if pose!=null:
+					for point: String in ["anchor","from","land"]:
+						pose[point] += shift
+		await Kit.steps(self, 14)
+		t.check(m.wizard(0).tip().distance_to(m.wizard(1).tip()) > 0.20, "two distinct wands before the stroke")
 	var foot := f.torso.global_position
 	foot.y = 0.0
 	var whole := _voxels(f)

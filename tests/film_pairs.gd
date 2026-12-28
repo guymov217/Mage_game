@@ -125,6 +125,7 @@ const COVER := ["earth+arcane","arcane+earth","air+arcane","arcane+air","telekin
 var _cover_profile := false
 const ECHO := ["blades+arcane","arcane+blades","fire+time","time+fire","water+time","time+water"]
 const HOUR := ["earth+time","time+earth","air+time","time+air","ice+time","time+ice","telekinesis+time","time+telekinesis"]
+const WEATHER := ["water+gravity","gravity+water","earth+gravity","gravity+earth","air+gravity","gravity+air"]
 const FORGE := ["blades+time","time+blades","earth+necromancy","metal+air","fire+gravity","gravity+fire"]
 var _step_in_until := -1
 const TAKE_S := 2.6
@@ -254,8 +255,8 @@ func _run() -> void:
 			return
 		if reel.is_empty():
 			reel = PackedStringArray(COVER)
-	var hour_set := FORGE if OS.get_environment("PAIR_SCENE")=="forge" else HOUR
-	var hour_demo := OS.get_environment("PAIR_SCENE") in ["hour","forge"]
+	var hour_set := WEATHER if OS.get_environment("PAIR_SCENE")=="weather" else FORGE if OS.get_environment("PAIR_SCENE")=="forge" else HOUR
+	var hour_demo := OS.get_environment("PAIR_SCENE") in ["hour","forge","weather"]
 	if hour_demo:
 		if not check(not film_endings and OS.get_environment("SECOND") in ["","wall"] and OS.get_environment("CAST") in ["","0","1","2"],"hour standard takes"):
 			get_tree().quit(2)
@@ -335,7 +336,7 @@ func _session(id: String, single := -1) -> void:
 	var cover_demo := OS.get_environment("PAIR_SCENE") in ["cover","cover_gap"] and id in COVER
 	var echo_demo := OS.get_environment("PAIR_SCENE")=="echo" and id in ECHO
 	var echo_close: bool = echo_demo and "close" in casts[0]
-	var hour_demo := (OS.get_environment("PAIR_SCENE")=="hour" and id in HOUR) or (OS.get_environment("PAIR_SCENE")=="forge" and id in FORGE)
+	var hour_demo := (OS.get_environment("PAIR_SCENE")=="hour" and id in HOUR) or (OS.get_environment("PAIR_SCENE")=="forge" and id in FORGE) or (OS.get_environment("PAIR_SCENE")=="weather" and id in WEATHER)
 	var hour_close: bool = hour_demo and "close" in casts[0]
 	if echo_close or hour_close:
 		shot.arena = "courtyard"
@@ -599,7 +600,7 @@ func _session(id: String, single := -1) -> void:
 			aim_at(m,foe.torso.global_position + UP * 0.16)
 		elif hour_close:
 			_hour_stage(id,foe,live)
-			await Kit.steps(self,3)
+			await Kit.steps(self,5 if id in WEATHER else 3)
 			aim_at(m,live.foot+UP*1.16 if id=="earth+time" else foe.torso.global_position)
 		elif echo_close or (cover_demo and "close" in row):
 			aim_at(m,foe.torso.global_position)
@@ -649,7 +650,7 @@ func _session(id: String, single := -1) -> void:
 			_cover_view(foe,live,true)
 		elif remains:
 			_remains_view(star, live, true)
-		elif hour_close and (id in FORGE or id in ["earth+time","time+earth","time+telekinesis","telekinesis+time"]):
+		elif hour_close and (id in WEATHER or id in FORGE or id in ["earth+time","time+earth","time+telekinesis","telekinesis+time"]):
 			_hour_view(id,foe,true)
 		elif "close" in row or "self" in row:
 			_close_up(star, true)
@@ -671,6 +672,8 @@ func _session(id: String, single := -1) -> void:
 				if valid and _cover_profile:
 					if check(release.thrown.size()==1,"one paid stone left the hand"):
 						live.rock = release.thrown[0]
+			if hour_close and id in WEATHER and i>=6:
+				_weather_frame(id,live,foe)
 			if hour_close and id in FORGE and i>=6:
 				_forge_frame(id,live,foe)
 			if pressure_demo and i == 6:
@@ -699,7 +702,7 @@ func _session(id: String, single := -1) -> void:
 				_cover_view(foe,live,false)
 			elif remains:
 				_remains_view(star, live, false)
-			elif hour_close and (id in FORGE or id in ["earth+time","time+earth","time+telekinesis","telekinesis+time"]):
+			elif hour_close and (id in WEATHER or id in FORGE or id in ["earth+time","time+earth","time+telekinesis","telekinesis+time"]):
 				_hour_view(id,foe,false)
 			elif close.current:
 				_close_up(star, false)
@@ -920,7 +923,7 @@ func _close_up(foe: Fighter, cut: bool) -> void:
 	var own := foe == m.wizard(0).f
 	# In the east lane the north pillar can hide the torso even when
 	# the centre ray clears its edge. Stay on the open south walkway.
-	if OS.get_environment("PAIR_SCENE") in ["echo", "hour", "forge"] and not own:
+	if OS.get_environment("PAIR_SCENE") in ["echo", "hour", "forge", "weather"] and not own:
 		var eye := Vector3(at.x - 2.32, at.y + 0.94, minf(7.55, at.z + 2.48))
 		var view := Transform3D(Basis.IDENTITY, eye).looking_at(at + UP * 0.08, UP)
 		close.global_transform = view if cut else close.global_transform.interpolate_with(view, 0.055)
@@ -1157,7 +1160,7 @@ func _echo_watch(id: String,live: Dictionary) -> void:
 		for row: Dictionary in m.court.hits._q:
 			if row.f==rival and row.get("cast",-1)==c.cast_id and row.ev.get_meta(&"pair","")==id and row.ev.caster_id==c.source.slot:
 				live.queue[row.ev] = row.part
-		if id in HOUR or id in FORGE:
+		if id in HOUR or id in FORGE or id in WEATHER:
 			_hour_note(id,c,what,value,rival,live)
 		if what=="dropped" and id=="arcane+blades":
 			for node: Node in get_tree().get_nodes_in_group(&"unlaced_plates"):
@@ -1245,6 +1248,17 @@ func _hour_stage(id: String,foe: Fighter,live: Dictionary) -> void:
 	live.pitch = []
 	var mid := foe.torso.global_position
 	live.foot_start = mid
+	if id in WEATHER:
+		live.stones = {}
+		live.before = []
+		for piece: Variant in Breakable.pieces:
+			if is_instance_valid(piece):
+				live.before.append(piece.get_instance_id())
+		if id=="earth+gravity":
+			_hour_rock(mid+Vector3.BACK*0.94,live)
+			_hour_rock(mid+Vector3.FORWARD*1.33,live)
+		if id=="air+gravity":
+			_cover_stage(foe,live,false,mid.slide(UP)+Vector3.RIGHT*1.29)
 	if id=="blades+time":
 		# Fight beside real masonry. The defender can recover earlier
 		# and walk back onto the line, or avoid it with a sidestep.
@@ -1304,6 +1318,9 @@ func _hour_challenge(foe: Fighter,live: Dictionary) -> void:
 
 
 func _hour_note(id: String,c: Node,what: String,value: Variant,foe: Fighter,live: Dictionary) -> void:
+	if id in WEATHER:
+		_weather_note(id,c,what,value,foe,live)
+		return
 	if id in FORGE:
 		_forge_note(id,c,what,value,foe,live)
 		return
@@ -1348,6 +1365,9 @@ func _hour_validate(id: String,live: Dictionary,foe: Fighter) -> void:
 	var n: Dictionary = live.notes
 	var at: Dictionary = live.at
 	var who := foe.get_instance_id()
+	if id in WEATHER:
+		_weather_validate(id,live,foe)
+		return
 	if id in FORGE:
 		_forge_validate(id,live,foe)
 		return
@@ -1385,8 +1405,8 @@ func _hour_view(id: String,foe: Fighter,cut: bool) -> void:
 	# of the rival. Look across the open side to keep the stones and
 	# the struck limb in view. Stay inside the southern boundary.
 	var eye := Vector3(focus.x+1.38,2.28,minf(7.52,focus.z+2.94))
-	if id in FORGE:
-		var sky := id=="gravity+fire"
+	if id in FORGE or id in WEATHER:
+		var sky := id.begins_with("gravity+")
 		focus.y = 1.45 if sky else 1.01
 		eye = Vector3(focus.x-2.1,2.19 if not sky else 2.68,minf(7.54,focus.z+2.88))
 		if id=="earth+necromancy":
@@ -1403,7 +1423,7 @@ func _hour_view(id: String,foe: Fighter,cut: bool) -> void:
 		eye = Vector3(focus.x-2.25,2.57,minf(7.55,focus.z+2.65))
 	var pose := Transform3D(Basis.IDENTITY,eye).looking_at(focus,UP)
 	close.global_transform = pose if cut else close.global_transform.interpolate_with(pose,0.07)
-	close.fov = 65.0 if id=="telekinesis+time" else (62.0 if id=="gravity+fire" else 53.0)
+	close.fov = 65.0 if id=="telekinesis+time" else (62.0 if id.begins_with("gravity+") else 53.0)
 	close.current = true
 
 
@@ -1466,3 +1486,71 @@ func _forge_validate(id: String,live: Dictionary,foe: Fighter) -> void:
 			check(live.get("burn",false) and n.has("well") and n.well.distance_to(n.collapsed)<0.02 and float(live.get("inward",0.0))>0.03,"forge inward movement into the burning core")
 		"gravity+fire":
 			check(at.has("marker") and at.has("landed") and at.landed>at.marker and live.get("hot",false) and live.get("cooled",false),"forge warning before impact and the same cold ammunition")
+
+
+func _weather_note(id: String,c: Node,what: String,v: Variant,foe: Fighter,live: Dictionary) -> void:
+	live.actor = c
+	if what=="turned" and id=="water+gravity" and v==foe:
+		var a: Dictionary = c.pulls.get(foe.get_instance_id(),{})
+		live.spun = a.has("well") and a.well.pool==live.notes.pool and c.home.water_floor.pools.has(a.well.pool) and foe.reel_turn_t>0.0 and absf(foe.reel_turn)>0.0
+	if what=="wet" and id=="gravity+water" and v.fighter==foe:
+		live.soaked = is_instance_valid(Matter.current) and float(Matter.current.read(v).wet)>0.0
+	if what=="gathered" and id=="earth+gravity" and v.get_instance_id() in live.stock and not v.is_in_group(&"ammo"):
+		live.stones[v] = v.global_position
+	if what=="rubble" and id=="gravity+earth" and v.get_instance_id() not in live.before and v in c.rocks and v in Breakable.pieces and v.is_in_group(&"ammo") and v.collision_layer & Breakable.LAYER_RUBBLE:
+		if v.get_children().any(func(k):return k is CollisionShape3D and not k.disabled and k.shape!=null):
+			live.fresh = live.get("fresh",false) or v.linear_velocity.y>0.0
+	if what=="marker" and id=="gravity+air" and c.gates.size()==1:
+		var q: Dictionary = c.gates[0]
+		live.warning = is_equal_approx(q.due-q.born,Tuning.f("combo.gravity_drop_delay_s")) and live.hits.is_empty()
+	if what=="crash" and id=="air+gravity":
+		live.collision = v.wall==live.screen and v.speed>=c.cfg.safe_mps
+
+
+func _weather_frame(id: String,live: Dictionary,foe: Fighter) -> void:
+	var c: Variant = live.get("actor")
+	if not is_instance_valid(c):
+		return
+	var n: Dictionary = live.notes
+	var pos := foe.torso.global_position
+	var speed := foe.torso.linear_velocity
+	if id=="water+gravity" and c.pulls.has(foe.get_instance_id()):
+		var q: Dictionary = c.pulls[foe.get_instance_id()].well
+		var delta := (pos-(q.at as Vector3)).slide(UP)
+		var tangent := UP.cross(delta.normalized() if delta.length()>0.07 else c.flat_aim())
+		live.turn = maxf(live.get("turn",0.0),speed.dot(tangent))
+	if id=="gravity+water" and n.has("wave"):
+		for q: Dictionary in c.fields:
+			if q.has("rim") and q.pools.any(func(p):return c.home.water_floor.pools.has(p)):
+				live.rim = maxf(live.get("rim",0.0),q.rim)
+	if id=="earth+gravity" and n.has("heap"):
+		for b: Variant in live.stones:
+			if is_instance_valid(b) and not b.is_in_group(&"ammo"):
+				var moved: float = (live.stones[b] as Vector3).distance_to(n.heap)-b.global_position.distance_to(n.heap)
+				live.gather = maxf(live.get("gather",0.0),moved)
+	if id=="air+gravity" and n.has("tipped"):
+		live.tip = maxf(live.get("tip",0.0),speed.x)
+	if id=="gravity+air" and n.has("pressed") and foe.state!="stand":
+		live.fall = maxf(live.get("fall",0.0),-speed.y)
+
+
+func _weather_validate(id: String,live: Dictionary,foe: Fighter) -> void:
+	var n: Dictionary = live.notes
+	var at: Dictionary = live.at
+	var hits: Array = live.hits
+	print("FILM weather ",id," serial ",live.wanted," hits ",hits.size()," notes ",at," proof ",[live.get("spun"),live.get("turn"),live.get("soaked"),live.get("rim"),live.get("gather"),live.get("fresh"),live.get("collision"),live.get("tip"),live.get("warning"),live.get("fall")])
+	if not check(n.get("paid_off")==foe and not hits.is_empty() and hits.all(func(q):return q.queued and is_instance_valid(q.limb) and q.limb.fighter==foe and not q.result.is_empty() and not q.result.get("blocked",false) and not q.result.get("stone",false) and not q.result.get("clot",false) and not q.result.get("cocoon",false)),"weather paid contact "+id):
+		return
+	match id:
+		"water+gravity":
+			check(n.get("caught")==foe and live.get("spun",false) and live.get("turn",0.0)>0.1,"weather real swirl on wet feet")
+		"gravity+water":
+			check(at.has("marker") and n.get("slam")==foe and at.slam>at.marker and live.get("soaked",false) and live.get("rim",0.0)>0.25,"weather soaked by the slam and a growing wave")
+		"earth+gravity":
+			check(n.get("caught")==foe and live.get("gather",0.0)>0.18,"weather gathered the same stones")
+		"gravity+earth":
+			check(at.has("marker") and at.has("meteor") and at.meteor>at.marker and live.get("fresh",false),"weather impact threw fresh physical rubble")
+		"air+gravity":
+			check(n.get("tipped")==foe and n.front.fighter==foe and live.get("tip",0.0)>0.2 and live.get("collision",false) and hits.size()==2 and hits[1].limb==n.crash.part,"weather second hit belongs to the wall")
+		"gravity+air":
+			check(n.get("clap")==foe and n.get("pressed")==foe and n.get("control")==foe and n.front.fighter==foe and live.get("warning",false) and live.get("fall",0.0)>0.03,"weather delayed front pressed its target down")

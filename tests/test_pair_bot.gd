@@ -1128,6 +1128,67 @@ func test_repeating_edges_stone_rams_and_falling_fire_read_the_lane() -> void:
 	await Kit.close(self, m)
 
 
+func test_gravity_uses_the_open_roof_or_the_unshielded_lane() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "the runner appeared in the delayed view"):
+		await Kit.close(self, m)
+		return
+	m.bot._seen["incoming"] = []
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).slide(UP).normalized()
+	var rush := runner.merged({"pos": me.pos + axis * 2.7}, true)
+	var pen := runner.merged({"vel": Vector3.ZERO, "drawing": true}, true)
+	var writing := pen.merged({"pos": me.pos + axis * 8.4}, true)
+	var idle := writing.merged({"drawing": false}, true)
+	var shield := idle.merged({"ward": true}, true)
+	var none := {"water+gravity": "", "gravity+water": "", "earth+gravity": "",
+		"gravity+earth": "", "air+gravity": "", "gravity+air": ""}
+	_shadow_plays(sense, me, rush, "a charge within the ring", {
+		"water+gravity": "nova", "gravity+water": "nova", "earth+gravity": "nova",
+		"gravity+earth": "nova", "air+gravity": "nova", "gravity+air": "burst"})
+	_shadow_plays(sense, me, runner, "an open crossing", {
+		"water+gravity": "wall", "gravity+water": "wall", "earth+gravity": "wall",
+		"gravity+earth": "wall", "air+gravity": "bolt", "gravity+air": "wall"})
+	_shadow_plays(sense, me, pen, "a nearby stroke", {
+		"water+gravity": "beam", "gravity+water": "beam", "earth+gravity": "beam",
+		"gravity+earth": "beam", "air+gravity": "", "gravity+air": "bolt"})
+	_shadow_plays(sense, me, writing, "a distant stroke", {
+		"water+gravity": "bolt", "gravity+water": "bolt", "earth+gravity": "bolt",
+		"gravity+earth": "bolt", "air+gravity": "beam", "gravity+air": "bolt"})
+	_shadow_plays(sense, me, idle, "save the long sideways gust for a drawing", {
+		"air+gravity": "", "gravity+air": "bolt"})
+	_shadow_plays(sense, me, shield, "a front Ward still leaves a mark overhead", {
+		"water+gravity": "", "gravity+water": "bolt", "earth+gravity": "",
+		"gravity+earth": "bolt", "air+gravity": "", "gravity+air": "bolt"})
+	_shadow_plays(sense, me, idle.merged({"airborne": true}, true), "no stationary foot", none)
+	_shadow_plays(sense, me, runner.merged({"airborne": true}, true), "the runner jumped", none)
+	for scene: Dictionary in [rush, runner, pen, writing, idle, shield]:
+		_shadow_plays(sense, me, scene, "no unavailable ending", none, ["rune"])
+	var plain := {"symbols": ["square"], "ending": "rune"}
+	var decide := func(hand: Array, foe: Dictionary, ending: String) -> Dictionary:
+		m.casters[1].forms_allowed = [ending]
+		for _attempt in 48:
+			var plan := sense.attack(me, foe, hand, plain)
+			if plan != plain:
+				t.eq(plan.ending, ending, "use the open ending")
+				return plan
+		return plain
+	# The guarded target leaves one choice. When it lowers its shield, the
+	# bot's real repeat filter can take the previously blocked order.
+	t.eq(decide.call(BOOK.maelstrom, shield, "bolt").symbols, BOOK.deluge, "drop the water behind the Ward")
+	t.eq(decide.call(BOOK.deluge, idle, "bolt").symbols, BOOK.maelstrom, "open the spiral when the Ward drops")
+	t.eq(decide.call(BOOK.cairn, shield, "bolt").symbols, BOOK.meteor, "drop the stone behind the Ward")
+	t.eq(decide.call(BOOK.meteor, idle, "bolt").symbols, BOOK.cairn, "build the mound when the Ward drops")
+	t.eq(decide.call(BOOK.downburst, runner, "bolt").symbols, BOOK.topple, "tip a runner sideways")
+	t.eq(decide.call(BOOK.topple, shield, "bolt").symbols, BOOK.downburst, "catch the guarded boots from above")
+	t.eq(decide.call(BOOK.topple, shield, "beam"), plain, "no sideways gust through the Ward")
+	t.eq(decide.call(["X"], writing, "bolt"), plain, "never invent a partner")
+	m.casters[1].forms_allowed = []
+	await Kit.close(self, m)
+
+
 func _gem_at(c: Node) -> Vector3:
 	for g: Dictionary in c.gems:
 		return (g.at as Vector3) + UP * 0.8

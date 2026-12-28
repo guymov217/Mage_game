@@ -715,3 +715,11 @@ test_pairs_furnace
 test_pairs_slag
 test_pairs_wave3ag
 test_pairs_ag_provenance
+test_pairs_maelstrom
+test_pairs_deluge
+test_pairs_cairn
+test_pairs_meteor
+test_pairs_topple
+test_pairs_downburst
+test_pairs_wave3ah
+test_pairs_ah_provenance

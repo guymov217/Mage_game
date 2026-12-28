@@ -63,6 +63,7 @@ Counted from the data on 25 December. The older 24 also need their other forms: 
 | AE | 6 | About 8 minutes per order | Includes the dry robe replay, wet wood, separated armour, 36 bot duels and reshooting the close camera |
 | AF | 8 | About eight minutes per order including repairs and a second camera pass | 192 perturbed releases, 136 focused checks, 519 logic checks, 36 duels and 24 takes |
 | AG | 6 | Three releases per form and order, 144 first casts paid. The six orders share 78 primary, 31 supplement and 520 logic passes. All 36 bouts ended. Verified six paid close contacts in 18 takes. Full-book selection and player balance open. |
+| AH | 6 | Six orders, eight forms and 144 exact first releases. 80 primary, 41 additional, 520 logic. All 36 bouts ended. 18 recorded takes with 6 attributed contacts. Check selection and overhead warnings with players. |
 
 ### What to check in every batch (each of these was found late once)
 
@@ -729,6 +730,27 @@ In an isolated follow-up with the same 28 signs and six seeds each, all 38 inten
 In the final combined run the six ordered spells paid and launched on all 144 first attempts across eight forms, each at three perturbation levels. The 78 primary checks, 31 additional checks and 520 logic tests passed. The greatest overlap among 15 pairs of projected Wall silhouettes at twelve metres was 0.297. Separate actor checks cover moving creatures and the opposing seat. In the filmed duel the returning blade hit a defender charging back from a stone wall. In an open lane the original impact had knocked the rival out of reach. Neither the blade nor the stone guard gets a guaranteed second hit.
 
 All 36 seeded bouts finished. Tier five won 10/12 with all options, 11/12 excluding these orders and 8/12 with the focused selection. In the focused run the six orders above were cast 4, 1, 5, 2, 8 and 7 times respectively. Their pair contact counters were 1, 0, 2, 1, 3 and 0. A generic hit marker is insufficient to infer a Blade Clock or Slag contact. The full book bots selected none of the six in these seeds. The paid opponent tests and recorded duel contacts are separate evidence. Natural selection frequency, counter readability in crowds and human balance remain open.
+
+### AH. Changing the direction of a fall (`game/pairs-wave3ah-2026-12-28`)
+
+| First, then second | When to choose it | Trade and escape |
+| --- | --- | --- |
+| Water + Gravity | Catch the edge of a group. Even a near miss can turn a rival on wet ground. | Run with the moving rim, leave the water or freeze it. |
+| Gravity + Water | Drop water onto a stationary rival. The crest sweeps out towards other ankles and douses burning wood. | Leave the marked spot. Jump over the moving wave. |
+| Earth + Gravity | Gather a moving rival and loose cover into the same heap. | Get out of the short pull. Levitation releases the reserved pieces. |
+| Gravity + Earth | Strike behind a frontal Ward and leave recoverable stone where there was none. | Step off the shadow or get under a roof before impact. |
+| Air + Gravity | Tip a grounded opponent towards a wall. A fast collision can land a second blow. | Move towards empty space. A fall in the open spends no wall hit. |
+| Gravity + Air | Drive a rival down under an overhead pressure front. | Read the warning on the floor. A roof blocks the drop even if raised late. |
+
+On an open strip the crest moved a standing defender about 0.88 m after contact. A jump avoided the shove and the fire went out on both passes. A column obstructed the earlier test line. The near-miss target is outside the impact core but on the rim of the actual pool. Measure the drift there, since a physical water mass can reach the floor before its centre reaches the aim point.
+
+Cairn Burst and Maelstrom Nova draw farther than they directly hit. Separating the two wands and translating the existing stance with each body before drawing gave a settled release at about 1.94 m. Both forms then hit the intended fighter. No change to reach, power or post-release motion was needed. On the Academy exercise route the first seat still owns the native Bolt. Test both exercise tickets and ordinary duel casts. A reply must share the original receipt. An allied creature is protected even before a wave wets a leg.
+
+On the combined build, all 144 first releases were exact and paid, with three different perturbations for each form. There were 80 primary passes, 41 supplementary passes and 520 logic passes. Meteor and Deluge had the closest Wall profiles at twelve metres, with 0.753 intersection over union against a limit of 0.80. Check their falling shapes and destinations under pressure.
+
+All 36 bot duels ended. Tier five won 8 out of 12 in the full book, 10 excluding the six orders and 9 in the focused set. The focused bots cast the six orders 4, 5, 4, 1, 3 and 1 times in table order. In the full book they chose just one Meteor. The solid-projectile first-touch counter recorded zero for these six. That counter excludes fields, falling columns and later hits. The broader hit log included three Topple entries in the focused set and a Meteor in the full book. Use the controlled paid contacts for effect attribution. Bot timing and open-book selection still need work.
+
+In 18 recorded takes the six close shots reproduced the marked body contacts. The water front broke into a wet strip, while the meteor wall left standing stone. The similar silhouettes at warning time merit another player readability check. The shot of Topple registered the same wall and part on the second impact. Cairn drew the staged ammo by more than one metre while it was reserved. Meteor added new, movable rubble.
 
 ### Planned roster
 

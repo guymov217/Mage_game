@@ -112,7 +112,14 @@ func can_hit(f: Fighter) -> bool:
 ## The row of a cast these pairs own, or {}.
 func row_of(ev: CastEvent) -> Dictionary:
 	var s := ev.spec
+	# Keep the paid School Lab pressure lesson and its single-use serial.
+	if ev.has_meta(&"pressure_cast") or (room is Rooms.Lab and ev.slot == 0 and Bolt.Pressure.matches(ev)):
+		return {}
 	var row: Dictionary = table().get(s.subject + "+" + s.payload, {})
+	# The native paid Academy Bolt has its own school ticket. The other
+	# seat, endings, duels and campaign keep the ordered pair.
+	if ev.has_meta(&"tide_cast") or (room is Rooms.Lab and ev.slot == 0 and Bolt.Tides.matches(ev) and Bolt.Wire.paid(duel, ev)):
+		return {}
 	if row.is_empty() or s.form not in row.forms or s.backfire or s.quality != RecognitionResult.Quality.CLEAN \
 			or (s.polarity != RecognitionResult.Polarity.NORMAL and not room.any_way() and not (s.subject == "size" and s.payload == "ice" and s.polarity == RecognitionResult.Polarity.REVERSED)) or s.power <= 0.0 or not is_finite(s.power) \
 			or ev.result == null or ev.result.echo or ev.has_meta(&"unique_pair") or not live() \
