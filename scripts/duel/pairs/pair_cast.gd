@@ -113,8 +113,12 @@ func foe() -> Fighter:
 	return null
 
 
+func other_gust(f: Fighter) -> bool:
+	return ev!=null and ev.has_meta(&"single_gust") and (not is_instance_valid(f) or f.get_instance_id()!=int(ev.get_meta(&"single_gust")))
+
+
 func others() -> Array:
-	return Growth.bodies().filter(func(f): return f != source and home.can_hit(f))
+	return Growth.bodies().filter(func(f): return f != source and home.can_hit(f) and not other_gust(f))
 
 
 func flat_aim() -> Vector3:
@@ -203,7 +207,23 @@ func feet_point() -> Vector3:
 
 
 ## Whether his raised Ward takes something of this cast coming along `way`. The pane pays once per cast.
+func fuel_soaked(f: Fighter) -> bool:
+	if get_meta(&"rolled_receipt","")!="chaos+fire" or not is_instance_valid(f):
+		return false
+	var fire_die: Variant = load("res://scripts/duel/pairs/fire_lots.gd")
+	if not fire_die.soaked(f):
+		return false
+	if not told.has("smothered"):
+		note("smothered",f)
+		cue("steam_hiss",f.torso.global_position)
+	return true
+
+
 func warded(f: Fighter, way: Vector3, at: Vector3, school: String) -> bool:
+	if other_gust(f):
+		return true
+	if fuel_soaked(f):
+		return true
 	if blocked.has(f.get_instance_id()):
 		return true
 	if f.has_meta(&"frost_cocoon") and f.get_meta(&"frost_cocoon").absorb(at):
@@ -220,6 +240,10 @@ func warded(f: Fighter, way: Vector3, at: Vector3, school: String) -> bool:
 
 
 func strike(f: Fighter, part: VoxelPart, at: Vector3, way: Vector3, J: float, school: String, kind := "blunt", heat := 0.0) -> HitEvent:
+	if other_gust(f):
+		return null
+	if fuel_soaked(f):
+		return null
 	if J <= 0.0 or not is_instance_valid(HitQueue.current) or not is_instance_valid(part):
 		return null
 	if not f is Creature:
@@ -277,6 +301,10 @@ func _comes_in(part: VoxelPart, at: Vector3, way: Vector3) -> Vector3:
 ## THE PAYOFF. When the pair's second half reaches a body it must show: he is thrown back along `way` at `dv` m/s (a stagger,
 ## through Knockback and his Ward, never above the room's own dv_mps), and `look` climbs him and stays. Returns the Payoff.
 func pay_off(f: Fighter, way: Vector3, dv: float, look: Dictionary, school: String) -> Payoff:
+	if other_gust(f):
+		return null
+	if fuel_soaked(f):
+		return null
 	if not is_instance_valid(f) or not is_instance_valid(f.torso):
 		return null
 	var point := f.torso.global_position

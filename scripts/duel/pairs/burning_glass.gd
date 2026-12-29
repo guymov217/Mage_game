@@ -112,6 +112,8 @@ func _shed(h: HitEvent, sleeve: VoxelPart) -> void:
 
 
 func focus(f: Fighter, p: VoxelPart, at: Vector3, d: Vector3, k: float, hat_cell := -1) -> void:
+	if fuel_soaked(f):
+		return
 	if f == source or not home.can_hit(f) or not is_instance_valid(p) or p.missing or p.severed or DuelDodge.passing(f):
 		return
 	if d.is_zero_approx():

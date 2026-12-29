@@ -159,6 +159,8 @@ func _process(_dt: float) -> void:
 			var n := int(zone.cells[key].n)
 			var ripple := sin(age * 4.0 - (p - s.at as Vector3).length() * 10.0)
 			var col: Color = SEA[3 if ripple > 0.93 else n % 3]
+			if s.has("ord_tint"):
+				col = col.lerp(s.ord_tint,0.43+0.13*ripple)
 			if float(s.chill) > 0.0:
 				col = col.lightened(0.45)
 			out.append(VoxelShape.cube(p - UP * (0.082 - 0.012 * ripple), Zone.CELL * 1.04, col, 0.08, 1.0, 1.0))

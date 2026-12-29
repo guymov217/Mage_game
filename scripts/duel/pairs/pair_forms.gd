@@ -263,6 +263,8 @@ static func robe_contact(res: Dictionary) -> bool:
 
 
 func set_coat(hit: Callable) -> void:
+	if get_meta(&"rolled_receipt","")=="chaos+fire":
+		set_meta(&"fuel_coat",hit)
 	coat = spec.duration_s
 	# A Dusk Draw mantle chooses its body on the blow that spends it.
 	if get_meta(&"rolled_receipt","") == "chaos+shadow":

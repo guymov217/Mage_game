@@ -74,6 +74,12 @@ func _play(card: Dictionary,index: int,total: int) -> void:
 	var rolled := _actual(id)
 	var key := rolled.subject+"+"+rolled.payload
 	var row: Dictionary = home.table().get(key,{})
+	if key=="earth+earth" and row.is_empty() and spec.subject+"+"+spec.payload in ["earth+chaos","chaos+earth"]:
+		var rock_die: Variant = load("res://scripts/duel/pairs/earth_lots.gd")
+		row = rock_die.row(home.table(),key)
+	if key=="fire+fire" and row.is_empty() and spec.subject+"+"+spec.payload in ["fire+chaos","chaos+fire"]:
+		var fire_die: Variant = load("res://scripts/duel/pairs/fire_lots.gd")
+		row = fire_die.row(home.table(),key)
 	if row.is_empty() or key!=card.order or spec.form not in row.forms:
 		return
 	var child: Node = load(row.script).new()

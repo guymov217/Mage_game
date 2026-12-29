@@ -888,6 +888,11 @@ func _contact(p: Piece, hit: Dictionary, dt: float, rechecked := false) -> void:
 			if p.vel.dot(n) < 0.0:
 				p.vel -= n * p.vel.dot(n)
 			return
+		if p.has_meta(&"unique_pair"):
+			var fuel_actor: Variant = p.get_meta(&"unique_pair")
+			if is_instance_valid(fuel_actor) and fuel_actor.get_meta(&"rolled_receipt","")=="chaos+fire" and fuel_actor.fuel_soaked(part.fighter):
+				p.state = GONE
+				return
 	var law := SpellContact.resolve(p.cls, SpellPhysics.surface_of(col), p.mass_kg, p.vel, pv, ln, M,
 		SpellPhysics.action_target(self, p, part.fighter if body else null, at) != null, p.count_mult)
 	var brk := breakable_of(col)

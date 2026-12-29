@@ -536,11 +536,19 @@ func _preview(s: Stroke) -> void:
 	preview = {"school": est.subject, "cost": est.mana_cost, "debt": maxf(0.0, est.mana_cost - pool.mana), "perfect": est.perfect}
 	if Grammar.extras(est).get("hound_price", false) or Grammar.extras(est).get("blood_mantle", false):
 		preview.debt = est.blood_debt
-	if est.has_meta(&"ord_fate") and is_instance_valid(input):
+	if (est.has_meta(&"ord_fate") or est.has_meta(&"ord_tide") or est.has_meta(&"ord_gust")) and is_instance_valid(input):
 		_fate_trace(input.trace,est)
 
 
 static func _fate_trace(tr: WandTrace,picked: SpellSpec) -> void:
+	if is_instance_valid(tr) and picked!=null and picked.has_meta(&"ord_gust"):
+		var air_trace: Variant = load("res://scripts/duel/pairs/gust_lots.gd")
+		air_trace.colour(tr,picked)
+		return
+	if is_instance_valid(tr) and picked!=null and picked.has_meta(&"ord_tide"):
+		var wet_trace: Variant = load("res://scripts/duel/pairs/tide_lots.gd")
+		wet_trace.colour(tr,picked)
+		return
 	if not is_instance_valid(tr) or picked==null or not picked.has_meta(&"ord_fate"):
 		return
 	var fixed: Dictionary = picked.get_meta(&"ord_fate")
@@ -594,8 +602,9 @@ func estimate(s: Stroke) -> SpellSpec:
 
 
 func _price_bone_lottery(spell: SpellSpec,point: Vector3,drawn: Stroke=null) -> void:
-	if spell==null or spell.subject+"+"+spell.payload not in ["necromancy+chaos","chaos+necromancy","beasts+chaos","chaos+beasts","time+chaos"]:
-		return
+	if spell==null or spell.subject+"+"+spell.payload not in ["necromancy+chaos","chaos+necromancy","beasts+chaos","chaos+beasts","time+chaos","ice+chaos","chaos+ice","water+chaos","chaos+water","telekinesis+chaos","chaos+telekinesis","air+chaos","chaos+air"]:
+		if spell==null or spell.subject+"+"+spell.payload not in ["fire+chaos","chaos+fire","earth+chaos","chaos+earth"]:
+			return
 	if spell.backfire or spell.quality!=RecognitionResult.Quality.CLEAN or not is_instance_valid(wizard) or not is_instance_valid(wizard.f):
 		return
 	var yard: Node = wizard.f
@@ -608,9 +617,33 @@ func _price_bone_lottery(spell: SpellSpec,point: Vector3,drawn: Stroke=null) -> 
 		return
 	if spell.polarity!=RecognitionResult.Polarity.NORMAL and not manager.room.any_way():
 		return
+	if spell.subject=="air" or spell.payload=="air":
+		var gust_roll: Variant = load("res://scripts/duel/pairs/gust_lots.gd")
+		gust_roll.quote(manager,spell,wizard.f,point,drawn,pool.mana)
+		return
+	if spell.subject=="water" or spell.payload=="water":
+		var tide_roll: Variant = load("res://scripts/duel/pairs/tide_lots.gd")
+		tide_roll.quote(manager,spell,drawn,pool.mana)
+		return
+	if spell.subject=="telekinesis" or spell.payload=="telekinesis":
+		var hand_roll: Variant = load("res://scripts/duel/pairs/grip_lots.gd")
+		hand_roll.quote(manager,spell,drawn,pool.mana)
+		return
+	if spell.subject=="ice" or spell.payload=="ice":
+		var cold_roll: Variant = load("res://scripts/duel/pairs/frost_lots.gd")
+		cold_roll.quote(manager,spell,drawn,pool.mana)
+		return
 	if spell.subject=="time":
 		var fixed_roll: Variant = load("res://scripts/duel/pairs/fate_lots.gd")
 		fixed_roll.quote(manager,spell,drawn,pool.mana)
+		return
+	if spell.subject=="earth" or spell.payload=="earth":
+		var earth_roll: Variant = load("res://scripts/duel/pairs/earth_lots.gd")
+		earth_roll.quote(manager,spell,wizard.f,drawn,pool.mana)
+		return
+	if spell.subject=="fire" or spell.payload=="fire":
+		var fire_roll: Variant = load("res://scripts/duel/pairs/fire_lots.gd")
+		fire_roll.quote(manager,spell,wizard.f,drawn,pool.mana)
 		return
 	var price: Variant = load("res://scripts/duel/pairs/grave_lots.gd")
 	if spell.subject=="beasts" or spell.payload=="beasts":
@@ -720,8 +753,20 @@ func _on_released(s: Stroke, lock: Vector3) -> void:
 		return
 	if not r.echo:
 		_price_bone_lottery(spec,lock,s)
+	elif spec.subject+"+"+spec.payload in ["air+chaos","chaos+air"] and _last_stroke!=null and _last_stroke.has_meta(&"ord_gust"):
+		spec.set_meta(&"ord_gust",_last_stroke.get_meta(&"ord_gust"))
+	elif spec.subject+"+"+spec.payload in ["water+chaos","chaos+water"] and _last_stroke!=null and _last_stroke.has_meta(&"ord_tide"):
+		spec.set_meta(&"ord_tide",_last_stroke.get_meta(&"ord_tide"))
+	elif spec.subject+"+"+spec.payload in ["telekinesis+chaos","chaos+telekinesis"] and _last_stroke!=null and _last_stroke.has_meta(&"ord_grip_lots"):
+		spec.set_meta(&"ord_grip_lots",_last_stroke.get_meta(&"ord_grip_lots"))
+	elif spec.subject+"+"+spec.payload in ["ice+chaos","chaos+ice"] and _last_stroke!=null and _last_stroke.has_meta(&"ord_frozen_lots"):
+		spec.set_meta(&"ord_frozen_lots",_last_stroke.get_meta(&"ord_frozen_lots"))
 	elif spec.subject=="time" and spec.payload=="chaos" and _last_stroke!=null and _last_stroke.has_meta(&"ord_fate"):
 		spec.set_meta(&"ord_fate",_last_stroke.get_meta(&"ord_fate"))
+	elif spec.subject+"+"+spec.payload in ["fire+chaos","chaos+fire"] and _last_stroke!=null and _last_stroke.has_meta(&"ord_fire_roll"):
+		spec.set_meta(&"ord_fire_roll",_last_stroke.get_meta(&"ord_fire_roll"))
+	elif spec.subject+"+"+spec.payload in ["earth+chaos","chaos+earth"] and _last_stroke!=null and _last_stroke.has_meta(&"ord_earth_roll"):
+		spec.set_meta(&"ord_earth_roll",_last_stroke.get_meta(&"ord_earth_roll"))
 	var banned := _banned_school(spec, repeated if r.echo else r)
 	unsupported = unsupported and not spec.backfire
 	if banned.is_empty() and not unsupported:

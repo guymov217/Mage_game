@@ -23,9 +23,11 @@ var active: SolidPieces.Piece
 var marker := Vector3.INF
 var trap: Dictionary:
 	get:
-		return actor.trap if is_instance_valid(actor) and "trap" in actor else {}
+		return actor.trap if is_instance_valid(actor) and "trap" in actor else get_meta(&"banked_gust",get_meta(&"banked_fuel",{}))
 var coat: float:
 	get:
+		if is_instance_valid(actor) and "coat" in actor and actor.coat is Dictionary:
+			return maxf(0.0,float(actor.coat.get("until",0.0))-actor.age) if int(actor.coat.get("left",0))>0 else 0.0
 		return actor.coat if is_instance_valid(actor) and "coat" in actor else float(get_meta(&"unrolled_coat",0.0))
 var _given: Dictionary:
 	get:

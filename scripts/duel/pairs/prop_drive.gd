@@ -27,6 +27,11 @@ var _touched := {}
 
 func start() -> void:
 	prop = Stock.nearest(court, source.torso.global_position, spec.payload == "earth", spec.payload == "beasts", float(cfg.nova_m) if spec.payload=="beasts" and spec.form=="nova" else 0.0)
+	if get_meta(&"rolled_receipt","")=="chaos+fire":
+		if prop.get("kind","") not in ["wood","paper","straw"]:
+			prop = {}
+		elif prop.get("body") is Breakable and is_instance_valid(Matter.current) and float(Matter.current.prop_state(prop.body).wet)>=Tuning.f("matter.douse_wet"):
+			prop = {}
 	if not Stock.take(prop):
 		prop = {}
 		note("no_prop")

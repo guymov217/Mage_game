@@ -19580,5 +19580,632 @@
     "value": 0.165,
     "impl": true,
     "doc": "Maximum cross section of a real shaft or rope that can catch the vibrating edge."
+  },
+  "lab.prism_fire": {
+    "value": {
+      "life_s": 15.8,
+      "fade_s": 0.48,
+      "mark_s": 0.8,
+      "settle_s": 0.36,
+      "tell": 0.6,
+      "beam_m": 16.1,
+      "strike_mps": 15.3,
+      "split_m": 0.73,
+      "brand_s": 1.28,
+      "flare_s": 0.11,
+      "generated": [
+        "fire",
+        "water",
+        "earth",
+        "air",
+        "ice",
+        "lightning",
+        "telekinesis",
+        "levitation",
+        "metal",
+        "psychic",
+        "shadow",
+        "necromancy",
+        "life",
+        "blood",
+        "arcane",
+        "time",
+        "blades",
+        "gravity",
+        "space",
+        "alchemy",
+        "size",
+        "illusion",
+        "sound",
+        "nature",
+        "light",
+        "animation",
+        "beasts"
+      ],
+      "family": [
+        "water",
+        "earth",
+        "air",
+        "ice",
+        "lightning"
+      ]
+    },
+    "impl": true,
+    "doc": "The weighted elemental flame holds its colour on the moving victim and on the native field. A real Time touch settles it."
+  },
+  "combo.chaos.family_weight": {
+    "value": 7,
+    "impl": true,
+    "doc": "Tickets per elemental cousin of Fire. Every other live reaction keeps one."
+  },
+  "lab.rolled_inferno": {
+    "value": {
+      "strike_mps": 15.35,
+      "life_s": 12,
+      "beam_m": 15.5,
+      "arm_s": 0.43,
+      "spread": 0.123,
+      "heat": 1.25,
+      "vents": 7,
+      "pillar_m": 1.97,
+      "wall_m": 0.92,
+      "recoil_mps": 2.54,
+      "burn_s": 0.71,
+      "pit_k": 0.56,
+      "check_s": 0.14,
+      "coat_m": 3.1
+    },
+    "impl": true,
+    "doc": "An internal Fire double for the two paid dice. Surface, movement and timing share the original ticket."
+  },
+  "lab.fuel_roll": {
+    "value": {
+      "life_s": 15.8,
+      "fade_s": 0.48,
+      "mark_s": 0.8,
+      "settle_s": 0.36,
+      "tell": 0.6,
+      "beam_m": 16.1,
+      "strike_mps": 15.3,
+      "split_m": 0.73,
+      "brand_s": 1.28,
+      "flare_s": 0.11,
+      "char_s": 0.25,
+      "warning_s": 0.28,
+      "arm_s": 0.46,
+      "grabs": 2,
+      "cool_s": 0.31
+    },
+    "impl": true,
+    "doc": "The trace burns toward the tip. A ward turns the shot, a soaked target snuffs it out. Rune commits the price now and the body at the step."
+  },
+  "combo.chaos.fire_pool": {
+    "value": [
+      "fire",
+      "telekinesis",
+      "nature",
+      "animation",
+      "beasts",
+      "necromancy",
+      "light"
+    ],
+    "impl": true,
+    "doc": "Fuel and flame only, generated from the canonical Chaos and Fire interaction. Availability checks precede the draw."
+  },
+  "lab.prism_core": {
+    "value": {
+      "life_s": 16.4,
+      "fade_s": 0.54,
+      "tell": 0.6,
+      "settle_s": 0.33,
+      "mark_s": 0.94,
+      "beam_m": 16.72,
+      "generated": [
+        "fire",
+        "water",
+        "earth",
+        "air",
+        "ice",
+        "telekinesis",
+        "shadow",
+        "blood",
+        "arcane",
+        "alchemy",
+        "sound",
+        "light"
+      ]
+    },
+    "impl": true,
+    "doc": "Only named ice reactions. The core locks to its true payload near the target or on contact with Time."
+  },
+  "combo.chaos.core_clear_m": {
+    "value": 3.14,
+    "impl": true,
+    "doc": "Ice first. The last metres before the aimed point expose the actual payload."
+  },
+  "lab.frost_draw": {
+    "value": {
+      "life_s": 16.4,
+      "fade_s": 0.54,
+      "tell": 0.6,
+      "settle_s": 0.44,
+      "mark_s": 0.98,
+      "lag_s": 0.199,
+      "beam_m": 16.72
+    },
+    "impl": true,
+    "doc": "Slow bodies deliver their own Ice reactions. Bolt winds up along its locked line. Frost reveals the colour from tip down."
+  },
+  "combo.chaos.ice_pool": {
+    "value": [
+      "alchemy",
+      "gravity",
+      "necromancy",
+      "animation",
+      "beasts",
+      "size",
+      "levitation",
+      "time",
+      "nature",
+      "life"
+    ],
+    "impl": true,
+    "doc": "Slow or delayed Chaos bodies generated from the Chaos and Ice interaction."
+  },
+  "combo.chaos.ice_reveal_s": {
+    "value": 0.41,
+    "impl": true,
+    "doc": "Seconds for the new frost to overtake a Chaos trace."
+  },
+  "lab.tide_dice": {
+    "value": {
+      "life_s": 17.41,
+      "beam_m": 16.4,
+      "settle_s": 0.29,
+      "fade_s": 0.41,
+      "mark_s": 0.78,
+      "strike_mps": 18.3,
+      "read_s": 0.078,
+      "trail_m": 13.48,
+      "tell": 0.6,
+      "patch_s": 3.2,
+      "pool_m": 1.32,
+      "generated": [
+        "fire",
+        "water",
+        "earth",
+        "air",
+        "ice",
+        "lightning",
+        "telekinesis",
+        "levitation",
+        "metal",
+        "psychic",
+        "shadow",
+        "necromancy",
+        "life",
+        "blood",
+        "arcane",
+        "time",
+        "blades",
+        "gravity",
+        "space",
+        "alchemy",
+        "size",
+        "illusion",
+        "sound",
+        "nature",
+        "light",
+        "animation",
+        "beasts"
+      ],
+      "wet": [
+        "fire",
+        "ice",
+        "lightning",
+        "earth",
+        "nature",
+        "sound"
+      ]
+    },
+    "impl": true,
+    "doc": "One paid water reaction, favouring schools changed by water. Its settled colour stays in the wet patch."
+  },
+  "combo.chaos.water_bias": {
+    "value": 3.6,
+    "impl": true,
+    "doc": "Relative weight for a water reaction on the jet."
+  },
+  "lab.rolled_flood": {
+    "value": {
+      "strike_mps": 16.52,
+      "life_s": 7.29,
+      "arm_s": 0.51,
+      "beam_m": 16.23,
+      "coat_m": 2.66,
+      "reach_m": 1.9,
+      "read_s": 0.044,
+      "rune_m": 1.66,
+      "wall_n": 5,
+      "half_m": 2.22,
+      "wall_m": 1.31,
+      "raise_m": 2.6,
+      "nova_m": 4.09,
+      "zone_s": 2.72,
+      "damage_n": 8,
+      "speed_mps": 19.86,
+      "burst_deg": 9.38,
+      "beam_width": 0.44,
+      "pit_m": 0.039,
+      "impact": 0.58,
+      "push_mps": 2.12,
+      "radius_m": 0.169,
+      "fall_s": 0.41,
+      "pool_m": 2.72,
+      "pool_s": 4.11
+    },
+    "impl": true,
+    "doc": "A local water double rolled by either water lottery. A single wet pressure impact and one window of imbalance per opponent."
+  },
+  "lab.pool_reading": {
+    "value": {
+      "life_s": 17.41,
+      "beam_m": 16.4,
+      "settle_s": 0.29,
+      "fade_s": 0.41,
+      "mark_s": 0.78,
+      "strike_mps": 18.3,
+      "read_s": 0.078,
+      "trail_m": 13.48,
+      "tell": 0,
+      "patch_s": 3.2,
+      "pool_m": 1.32
+    },
+    "impl": true,
+    "doc": "The airborne trace keeps its own colour. Reflections on wet floors, ice, glass and polished metal expose the one rolled water carrier."
+  },
+  "combo.chaos.water_pool": {
+    "value": [
+      "water",
+      "earth",
+      "ice",
+      "telekinesis",
+      "levitation",
+      "metal",
+      "necromancy",
+      "life",
+      "blood",
+      "arcane",
+      "blades",
+      "gravity",
+      "space",
+      "alchemy",
+      "size",
+      "nature",
+      "animation",
+      "beasts"
+    ],
+    "impl": true,
+    "doc": "Candidate schools extracted from the water-carrying rule. Only installed complete actors may be drawn."
+  },
+  "lab.die_rubble": {
+    "value": {
+      "life_s": 17.2,
+      "fade_s": 0.39,
+      "mark_s": 0.68,
+      "settle_s": 0.27,
+      "tell": 0.6,
+      "beam_m": 16.3,
+      "strike_mps": 15.4,
+      "split_m": 0.68,
+      "sites": 2,
+      "spacing_m": 1.14,
+      "pieces": 3,
+      "grain_kg": 0.65,
+      "grain_m": 0.139,
+      "pop_mps": 1.32,
+      "scatter_mps": 3.1
+    },
+    "impl": true,
+    "doc": "A rolled stone remembers its payload in spent, reusable matter. Every fragment obeys the loose piece ceiling."
+  },
+  "combo.chaos.earth_solid_pool": {
+    "value": [
+      "earth",
+      "ice",
+      "metal",
+      "necromancy",
+      "nature",
+      "alchemy",
+      "light",
+      "shadow"
+    ],
+    "impl": true,
+    "doc": "Ordered payloads that leave a solid, generated from the canonical Earth and Chaos row."
+  },
+  "lab.rolled_landslide": {
+    "value": {
+      "strike_mps": 15.42,
+      "life_s": 14,
+      "beam_m": 16,
+      "arm_s": 0.47,
+      "hit_k": 0.63,
+      "interval_m": 0.65,
+      "width_m": 0.84,
+      "recoil_mps": 2.72,
+      "stumble_s": 0.39,
+      "run_m": 5.2,
+      "slide_m": 3.1,
+      "crest_mps": 8.15,
+      "rock_kg": 6.9,
+      "check_s": 0.23
+    },
+    "impl": true,
+    "doc": "Internal Earth double. The low crest stops at cover. A standing fighter topples, a downed one only feels brief drag."
+  },
+  "lab.solid_cast": {
+    "value": {
+      "life_s": 17.2,
+      "fade_s": 0.39,
+      "mark_s": 0.68,
+      "settle_s": 0.27,
+      "tell": 0.6,
+      "beam_m": 16.3,
+      "strike_mps": 15.4,
+      "split_m": 0.68,
+      "sites": 2,
+      "spacing_m": 1.14,
+      "pieces": 3,
+      "grain_kg": 0.65,
+      "grain_m": 0.139,
+      "pop_mps": 1.32,
+      "scatter_mps": 3.1,
+      "lip_m": 0.27,
+      "column_kg": 17.8,
+      "brace_s": 0.23
+    },
+    "impl": true,
+    "doc": "Straight body, cooling tracer, hard cover and scattered rubble. Ward and Time act before contact."
+  },
+  "combo.chaos.earth_pool": {
+    "value": [
+      "earth",
+      "ice",
+      "metal",
+      "telekinesis",
+      "arcane",
+      "size",
+      "animation",
+      "necromancy",
+      "water",
+      "blades"
+    ],
+    "impl": true,
+    "doc": "Solid body schools generated from the canonical Chaos and Earth rule. Stone props gate Animation."
+  },
+  "lab.painted_hand": {
+    "value": {
+      "life_s": 15.7,
+      "fade_s": 0.51,
+      "settle_s": 0.4,
+      "mark_s": 0.88,
+      "beam_m": 16.72,
+      "tell": 1,
+      "lift_s": 0.119
+    },
+    "impl": true,
+    "doc": "Lift, paint and launch one single-target reaction per hand. The payload is always shown in full before its physical cast."
+  },
+  "combo.chaos.tk_pool": {
+    "value": {
+      "payloads": [
+        "fire",
+        "ice",
+        "lightning",
+        "telekinesis",
+        "metal",
+        "blades",
+        "blood",
+        "necromancy",
+        "alchemy",
+        "size",
+        "life",
+        "psychic"
+      ],
+      "bodies": [
+        "telekinesis",
+        "necromancy",
+        "life",
+        "nature",
+        "beasts",
+        "animation",
+        "metal",
+        "blood",
+        "gravity",
+        "space",
+        "water"
+      ]
+    },
+    "impl": true,
+    "doc": "Generated in each direction from the corresponding Telekinesis and Chaos matrix entry."
+  },
+  "lab.hem_draw": {
+    "value": {
+      "strike_mps": 19.54,
+      "arm_s": 0.46,
+      "life_s": 8.71,
+      "reach_m": 2.89,
+      "beam_m": 16.75,
+      "fan_m": 4.53,
+      "fan_deg": 39,
+      "ring_m": 3.78,
+      "post_m": 1.08,
+      "wall_m": 2.17,
+      "tower_m": 3.13,
+      "rune_m": 1.42,
+      "pulse_s": 0.31,
+      "read_s": 0.097,
+      "bruise_m": 0.055,
+      "tell": 0.6,
+      "settle_s": 0.32,
+      "fade_s": 0.52,
+      "mark_s": 0.89,
+      "drag_s": 0.31,
+      "drag_mps": 2.43,
+      "hang_s": 0.136,
+      "hold_m": 0.72,
+      "pull_k": 0.25,
+      "flight_mps": 24.6,
+      "burst_n": 3
+    },
+    "impl": true,
+    "doc": "One seeded material body and a short tug by surviving loose robe cells. A bare target takes the impact alone. The coat redraws per attacker."
+  },
+  "lab.wind_draw": {
+    "value": {
+      "life_s": 17.15,
+      "fade_s": 0.48,
+      "beam_m": 16.13,
+      "settle_s": 0.31,
+      "mark_s": 0.68,
+      "strike_mps": 18.51,
+      "show_s": 0.103,
+      "tell": 0.6
+    },
+    "impl": true,
+    "doc": "Show real cargo at the lip of an air front and settle one native reaction."
+  },
+  "combo.chaos.air_pool": {
+    "value": [
+      "fire",
+      "water",
+      "earth",
+      "ice",
+      "lightning",
+      "shadow",
+      "blood",
+      "illusion",
+      "sound",
+      "nature",
+      "light",
+      "beasts"
+    ],
+    "impl": true,
+    "doc": "Only cone carriers from the design matrix."
+  },
+  "combo.chaos.air_carry_fx": {
+    "value": {
+      "fire": "embers",
+      "water": "droplets",
+      "earth": "grit",
+      "ice": "frost",
+      "lightning": "sparks",
+      "shadow": "soot",
+      "blood": "blood",
+      "illusion": "paper",
+      "sound": "notes",
+      "nature": "petals",
+      "light": "glints",
+      "beasts": "feathers"
+    },
+    "impl": true,
+    "doc": "Matter carried at the leading lip of a gust."
+  },
+  "lab.rolled_cyclone": {
+    "value": {
+      "strike_mps": 16.71,
+      "life_s": 7.19,
+      "arm_s": 0.49,
+      "beam_m": 16.11,
+      "coat_m": 2.75,
+      "reach_m": 1.85,
+      "read_s": 0.042,
+      "rune_m": 1.61,
+      "wall_n": 5,
+      "half_m": 2.26,
+      "wall_m": 1.35,
+      "raise_m": 2.58,
+      "nova_m": 4.12,
+      "zone_s": 2.71,
+      "damage_n": 8,
+      "speed_mps": 20.1,
+      "burst_deg": 9.1,
+      "beam_width": 0.47,
+      "pit_m": 0.036,
+      "impact": 0.51,
+      "push_mps": 1.37,
+      "radius_m": 0.164,
+      "spin_s": 0.37,
+      "out_mps": 1.19,
+      "lift_mps2": 8.15
+    },
+    "impl": true,
+    "doc": "A single bounded lift and a readable outward release from a rolled Air double."
+  },
+  "lab.backdraft_lots": {
+    "value": {
+      "life_s": 17.15,
+      "fade_s": 0.48,
+      "beam_m": 16.13,
+      "settle_s": 0.31,
+      "mark_s": 0.68,
+      "strike_mps": 18.51,
+      "arm_s": 0.45,
+      "rune_m": 1.39,
+      "margin_m": 1.52,
+      "nova_m": 4.39,
+      "generated": [
+        "fire",
+        "water",
+        "earth",
+        "air",
+        "ice",
+        "lightning",
+        "telekinesis",
+        "levitation",
+        "metal",
+        "psychic",
+        "shadow",
+        "necromancy",
+        "life",
+        "blood",
+        "arcane",
+        "time",
+        "blades",
+        "gravity",
+        "space",
+        "alchemy",
+        "size",
+        "illusion",
+        "sound",
+        "nature",
+        "light",
+        "animation",
+        "beasts"
+      ],
+      "wall": [
+        "earth",
+        "metal",
+        "arcane",
+        "telekinesis",
+        "water"
+      ],
+      "far": [
+        "air",
+        "levitation",
+        "sound",
+        "size",
+        "gravity",
+        "space"
+      ],
+      "bias": 4.36
+    },
+    "impl": true,
+    "doc": "A heavy shove near solid cover or a far throw across open ground."
+  },
+  "combo.chaos.air_behind_m": {
+    "value": 2.81,
+    "impl": true,
+    "doc": "Ray travel past a victim before a space counts as open."
   }
 }
