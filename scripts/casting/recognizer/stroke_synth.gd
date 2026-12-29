@@ -397,6 +397,7 @@ func _tail(ending: String, glyph: PackedVector2Array, pen: Vector2, gbox: Rect2,
 			for k in range(1, 7):
 				var u := float(k) / 6.0
 				out.append(p1 + d * r * sin(PI * u) + side * r * (1.0 - cos(PI * u)))
+			last_info["hook_tip"] = out[out.size() - 4] # midpoint of the six-step turn, stroke-local
 			var p2 := out[out.size() - 1]
 			_line_to(out, p2 + back.rotated(rng.randf_range(-0.2, 0.2)) * gdiag * rng.randf_range(0.45, 0.7), 8)
 	return out
