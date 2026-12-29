@@ -73,12 +73,17 @@ func test_real_body_contact_in_a_creature_room() -> void:
 func test_outer_edge_gets_only_a_transverse_shove() -> void:
 	var m := await lab_match(BOOK[ID])
 	await lane(m,7.8,5.0)
+	# A wake needs loose material. Offer a single real bench beside the source.
+	var bench := _approach_stock(m.court,foot_of(m.wizard(0).f),Vector3.RIGHT)
+	var stock_id := bench.get_instance_id()
+	await Kit.steps(self,2)
 	var f := m.wizard(1).f
 	var hits := gravity_hits(m,f,ORDER)
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position+Vector3.BACK*1.14)
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
-		if t.check(await until(HZ*2,func():return notes.has("swept")),"the slipstream reached the near edge of the lane"):
+		t.check(c.prop.get("id",-1)==stock_id and notes.has("lifted"),"the edge runner faces the actual lifted bench")
+		if t.check(await until(HZ*2,func():return notes.has("swept")),"the slipstream reached the near edge of the lane with %s" % [notes]):
 			var side: Vector3 = notes.sideways
 			t.check(side.z<0.0 and is_zero_approx(side.y) and absf(side.z)>absf(side.x),"horizontal motion away from the real line")
 			t.check(await until(HZ/4,func():return f.torso.linear_velocity.z < -0.08),"the target physically moved sideways")

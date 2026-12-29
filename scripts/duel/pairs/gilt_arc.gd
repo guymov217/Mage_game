@@ -63,3 +63,17 @@ func paint(out: Array) -> void:
 			var axis := Vector3.RIGHT.rotated(UP,t+i*TAU/5.0)
 			var tip := center+axis*(p.half_ext.length()+0.073)
 			Ink.line(out,tip,tip+UP*0.21+axis*0.126,0.046,GOLD,0.82)
+	if spec.form=="wall":
+		# The bright plate on each live conductor ends in a pair of gilt points.
+		var across := flat_aim().cross(UP)
+		for post: Vector3 in posts:
+			var rim := post+UP*1.42
+			var high := rim+UP*0.43
+			var low := rim-UP*0.55
+			for sign_: float in [-1.0,1.0]:
+				var corner := rim+across*(sign_*0.35)
+				Ink.line(out,low,corner,0.096,GOLD,0.91)
+				Ink.line(out,corner,high,0.086,WHITE,1.06)
+				Ink.line(out,corner,corner+UP*0.31,0.067,GOLD,1.17)
+			Ink.line(out,rim-across*0.29,rim+across*0.29,0.11,SKY,0.79)
+			out.append(VoxelShape.cube(rim,0.174,GOLD,1.16))

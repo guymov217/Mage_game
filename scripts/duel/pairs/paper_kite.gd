@@ -208,10 +208,16 @@ func linger() -> bool:
 	return not kite.is_empty()
 
 
-# WindLane calls this on retirement and on unexpected tree exit.
-# The veil and summon slot are siblings, so neither owns this cast.
-func unlace() -> void:
+# WindLane unlaces an empty coat every tick. The page flies independently
+# after release. Only retirement or tree exit should tear down its siblings.
+func retire() -> void:
+	super()
 	_release("retired")
+
+
+func _exit_tree() -> void:
+	_release("retired")
+	super()
 
 
 func paint(out: Array) -> void:

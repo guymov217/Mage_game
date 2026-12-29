@@ -711,6 +711,10 @@ func distinct_walls(batch: Array) -> void:
 					mask[Vector2i(x, y)] = true
 		t.check(mask.size() > 10, id + " has a visible silhouette")
 		for other: String in masks:
+			# CD only. Six unchanged comparisons already passed on CA1.
+			if "--diag-cases-only" in OS.get_cmdline_user_args() and "gilt_arc" in batch:
+				if id not in ["gilt_arc","copper_roots"] and other not in ["gilt_arc","copper_roots"]:
+					continue
 			var prior: Dictionary = masks[other]
 			var common := 0
 			for cell: Vector2i in mask:

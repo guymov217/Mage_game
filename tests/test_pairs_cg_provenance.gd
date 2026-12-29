@@ -164,6 +164,10 @@ func _crowded(id: String) -> void:
 	f.teleport(near_.pos().slide(UP) + axis * 1.09, true)
 	await Kit.steps(self, 3)
 	var enemy := d.spawn("alchemy_toad", d.player().slide(UP) + UP * near_.pos().y + axis * 1.43)
+	# Ray-based returns require a real collision body in the physics space.
+	var wire := id in ["gilt_arc","copper_roots","rolling_boom"]
+	if wire:
+		await Kit.steps(self,2)
 	if not t.check(is_instance_valid(enemy) and enemy != near_ and enemy.alive and near_.alive and d.active.has(near_)
 			and d.player().distance_to(near_.pos()) < d.player().distance_to(enemy.pos()), id + " bystander is closer"):
 		await shut(d)
@@ -173,6 +177,14 @@ func _crowded(id: String) -> void:
 			id + " both within reach"):
 		await shut(d)
 		return
+	if wire:
+		var start := f.torso.global_position
+		var q := PhysicsRayQueryParameters3D.create(start,enemy.torso.global_position,SolidPieces.mask(),d.yard.magister.own_rids())
+		var hit := d.get_world_3d().direct_space_state.intersect_ray(q)
+		var part := hit.get("collider") as VoxelPart
+		if not t.check(is_instance_valid(part) and part.fighter==enemy,id+" the real sender is the first body on the return path, saw %s" % [hit.get("collider")]):
+			await shut(d)
+			return
 	var far_w := {"trial": w.trial, "before": enemy.visual.cell_count(), "target": enemy.get_instance_id(),
 		"struck": w.struck, "affected": false, "lost": 0}
 	var victims := []

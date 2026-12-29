@@ -156,7 +156,6 @@ func cast_pair(m: DuelMatch, symbols: Array, ending: String, at: Vector3, size :
 	var ci := m.court.caster
 	m.casters[0].pool.mana = Tuning.f("mana.max")
 	var before: Variant = pairs_of(m).last if pairs_of(m) != null and is_instance_valid(pairs_of(m).last) else null
-	var trace_first: int = m.casters[0].events.size()
 	aim_at(m, m.wizard(1).f.torso.global_position)
 	await draw_until(m.court, m.casters[0], symbols, ending, func(first: int) -> Stroke: return pair_stroke(m, symbols, ending, size, first))
 	if ci.charged():
@@ -169,27 +168,6 @@ func cast_pair(m: DuelMatch, symbols: Array, ending: String, at: Vector3, size :
 			await tap(m.court, ci.wand_hand())
 	await Kit.steps(self, 1)
 	var u := pairs_of(m)
-	if ending == "imbue" and symbols == ["question","T"] and OS.get_environment("ORDAN_CD_FORMS")=="still_life/duel/imbue":
-		var sent := {"events":m.casters[0].events.size()-trace_first,"physics_hz":Engine.physics_ticks_per_second,"input_frame_clock":ci.frame_clock,"camera_frame_clock":ci.cam.frame_clock}
-		if m.casters[0].events.size()>trace_first:
-			var paid: CastEvent = m.casters[0].events[trace_first]
-			var ink := paid.stroke
-			var packet: Dictionary = ink.to_net()
-			packet.q = Array(packet.q)
-			var points := []
-			for i in ink.points.size():
-				points.append([ink.points[i].x,ink.points[i].y,ink.times[i]])
-			var raw := ink.to_dict()
-			raw.points = points
-			sent["raw"] = raw
-			sent["packet"] = packet
-			sent["paid"] = [paid.mana_before,paid.mana_after]
-			sent["resolved"] = [paid.spec.subject,paid.spec.payload,paid.spec.form,paid.spec.quality]
-			if paid.result != null:
-				var seen := paid.result
-				sent["recognition"] = [seen.ending,seen.ending_confidence,seen.ending_runner_up,seen.ending_margin,seen.unclear,seen.quality]
-		print("STILL_FIRST ",JSON.stringify(sent,"",true,true))
-		return u.last if u != null and is_instance_valid(u.last) and u.last != before else null
 	if ending == "imbue" and first_hand < 20 and (u == null or not is_instance_valid(u.last) or u.last == before or u.last.spec.form != "imbue"):
 		# The live pen samples the hook a little differently from the sheet it was practised on: he draws it again.
 		print("imbue drawn again after hand ", first_hand)

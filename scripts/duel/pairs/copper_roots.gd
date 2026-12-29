@@ -147,3 +147,16 @@ func paint(out: Array) -> void:
 				Bloom.burst(out,tip,flat_aim().rotated(UP,i*TAU/3.0),0.43,false)
 		else:
 			out.append(VoxelShape.cube(tip,0.156,GOLD,0.81))
+	if not retired and spec.form=="wall":
+		# Only the active electrodes have these low branching roots.
+		var across := flat_aim().cross(UP)
+		for post: Vector3 in posts:
+			var collar := post+UP*0.61
+			for sign_: float in [-1.0,1.0]:
+				var fork := post+across*(sign_*0.23)+UP*0.31
+				var tip := post+across*(sign_*0.47)+UP*0.064
+				Ink.line(out,collar,fork,0.127,Leaf.BARK[1],0.59)
+				Ink.line(out,fork,tip,0.102,GOLD,0.81)
+				Ink.line(out,fork,fork+across*(sign_*0.18)+UP*0.21,0.081,Leaf.LEAVES[2],0.62)
+				Ink.line(out,fork,post+across*(sign_*0.154)+UP*0.059,0.083,Leaf.BARK[2],0.49)
+				out.append(VoxelShape.cube(tip,0.111,GOLD,1.06))

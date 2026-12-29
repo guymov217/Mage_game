@@ -91,7 +91,6 @@ func test_a_bound_volume_is_spent_on_one_brow_and_one_lease() -> void:
 			t.check(_slots(m,0)==1 and hits.size()==1 and pairs_of(m).blinded(f) and not pairs_of(m).blinded(m.wizard(0).f),"one real body and only its eyes")
 			pairs_of(m).touch("blades","cut",c.kite.at)
 			t.check(notes.get("freed")=="cut" and _slots(m,0)==0 and not pairs_of(m).blinded(f),"cutting the knot frees the eyes and slot immediately")
-		print("KITE diagnostic ", notes, " guard ", Knockback.guarded(f))
 	await Kit.close(self,m)
 
 
