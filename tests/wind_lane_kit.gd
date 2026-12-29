@@ -9,7 +9,9 @@ func windy_paid(c: Node, id: String, form: String) -> bool:
 
 func windy_ward(id: String) -> void:
 	var m := await duel()
-	await lane(m, 5.0, 5.0)
+	# The side lane contains a nearer metal conductor. Keep the
+	# walking Bolt on dry floor between the two wizards.
+	await lane(m, 5.0, 2.6 if id=="feral_shock" else 5.0)
 	var ci := m.court.caster
 	ci.press(1 - ci.wand_hand())
 	await Kit.steps(self, 22)
@@ -157,7 +159,7 @@ func windy_beast(id: String, stray: bool) -> void:
 		var applied := []
 		c.body_affected.connect(func(who: Fighter): applied.append(who.get_instance_id()))
 		var approach := Vector3(beast.pos().x, 0.0, beast.pos().z) + beast.brain.gaze_axis().slide(UP).normalized() * 1.41
-		if id in ["wyrm","size_thief","mantis","retriever"]:
+		if id in ["wyrm","size_thief","mantis","retriever","iron_beetle"]:
 			# Move the wizard in short steps so the live shoulder hull can sweep
 			# the path. A single long teleport breaks the coat before the blow.
 			var start := foot_of(me)

@@ -204,6 +204,10 @@ func _return_to_sender(pet: Pet,dt: float) -> void:
 	pet.move_and_collide(delta.limit_length(dt*float(cfg.step_mps)))
 
 
+func _bite_speed(_pet: Pet, _part: VoxelPart, momentum: float) -> float:
+	return clampf(momentum*0.013,0.33,float(cfg.shove_mps))
+
+
 func strike_pet(pet: Pet,q: Dictionary,squeeze := false) -> bool:
 	var f: Fighter = q.f
 	var p: VoxelPart = q.p
@@ -230,7 +234,7 @@ func strike_pet(pet: Pet,q: Dictionary,squeeze := false) -> bool:
 	var push := d.slide(UP).normalized()
 	if push.is_zero_approx():
 		push = pet.face
-	var v := minf(Tuning.f("combo.max_push"),clampf(momentum*0.013,0.33,float(cfg.shove_mps)))
+	var v := minf(Tuning.f("combo.max_push"),_bite_speed(pet,p,momentum))
 	var look := {"kind":"plaster","colors":[PAPER,GOLD,OCHRE],"emit":0.42,"fill":0.16,"climb_s":0.1,"burn_s":0.19,"linger_s":0.31}
 	pay_off(f,push,v/maxf(0.1,Tuning.f("knockback.gain_hit")),look,"beasts")
 	pet.strikes += 1

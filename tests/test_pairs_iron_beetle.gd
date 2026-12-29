@@ -79,7 +79,9 @@ func test_wand_is_still_held_while_the_real_arm_sags() -> void:
 			t.check(CastBody.injury_tremor(wiz,hand)>a and is_equal_approx(CastBody.injury_tremor(wiz,other),b),"the other arm remains steady")
 			var ci: CasterInput = m.inputs[1]
 			t.check(ci.swap_hand(),"the loaded arm can give up the wand")
-			t.check(CastBody.beetle_load(wiz,hand).is_empty(),"the old input loses the penalty immediately")
+			# Starting the swap and receiving the wand are different physics frames.
+			t.check(await until(ceili(Tuning.f("casting.hand_swap_s")*HZ)+3,func():return wiz.wand_side()==other and wiz.held_wand()==w),"the same wand arrives in the opposite hand")
+			t.check(CastBody.beetle_load(wiz,hand).is_empty(),"the old hand loses the penalty on transfer")
 			await Kit.steps(self,2)
 			t.check(notes.has("released") and not f.has_meta(&"ord_iron_clamp") and q.piece.state!=SolidPieces.LODGED and is_equal_approx(p.mass,kg),"the pincer and its exact mass detach together")
 	await Kit.close(self,m)

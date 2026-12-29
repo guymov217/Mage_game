@@ -145,7 +145,7 @@ func _crowded(id: String) -> void:
 		return
 	var axis := near_.brain.gaze_axis().slide(UP).normalized()
 	var approach := near_.pos().slide(UP) + axis * 1.09
-	if id=="mantis":
+	if id in ["mantis","iron_beetle"]:
 		# Keep the occupied shoulder clear on the approach, before
 		# the farther attacker spawns and deals the actual blow.
 		var start := foot_of(f)
@@ -197,7 +197,7 @@ func _crowded(id: String) -> void:
 
 func _guarded_credit(id: String) -> void:
 	var m := await duel()
-	await lane(m, 5.86, 5.0)
+	await lane(m, 5.86, 2.6 if id=="feral_shock" else 5.0)
 	var ci := m.court.caster
 	var cs: Caster = m.casters[1]
 	var own := m.wizard(0).f

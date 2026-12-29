@@ -127,10 +127,19 @@ func test_stepping_into_real_water_dumps_static() -> void:
 		if t.check(await until(HZ,func():return notes.has("summon")),"live animal"):
 			var body = c.pets[0]
 			_open_run(f,body,4.41)
-			if t.check(await until(HZ*2,func():return is_instance_valid(body) and body.path>0.73),"several dry steps"):
-				var wet: Dictionary = pairs_of(m).water_floor.lay(body.global_position,3.91,3.0)
-				t.check(not wet.is_empty(),"water actually laid on the floor")
+			# A single puddle is capped at flat_m. Cover the final strides
+			# so the animal cannot recharge on dry floor before its bite.
+			var radius := float(pairs_of(m).water_floor.cfg.flat_m)
+			var closing := func() -> bool:
+				return is_instance_valid(body) and body.path>0.73 and not body.target(float(c.cfg.bite_m)+radius,false).is_empty()
+			if t.check(await until(HZ*2,closing),"several dry steps before the final approach"):
+				var charge := float(body.route.store)
+				var start: Vector3 = body.global_position
+				var wet: Dictionary = pairs_of(m).water_floor.lay(start.move_toward(foot_of(f),radius*0.5),radius,3.0)
+				t.check(charge>0.09 and not wet.is_empty() and pairs_of(m).soaked(start),"charged runner inside an actual pool")
 				if t.check(await until(HZ*2,func():return notes.has("released")),"nip still happens"):
+					print("STATIC_POOL radius=",wet.get("r",0.0)," before=",charge," drained=",notes.get("drained",0.0)," bite=",notes.released)
+					t.check(is_equal_approx(float(notes.get("drained",0.0)),charge) and notes.bite.fighter==f,"the stored charge was lost before biting this runner")
 					t.check(notes.get("drained",0.0)>0.09 and notes.released<0.052 and not notes.has("limp"),"a real pool dumps the charge but leaves the bite")
 	await Kit.close(self,m)
 

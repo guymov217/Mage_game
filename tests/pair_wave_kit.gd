@@ -173,8 +173,8 @@ func _form(id: String, form: String) -> void:
 	var short_well := (id == "cairn" and form == "burst") or (id == "maelstrom" and form == "nova")
 	# On the column line a validly refused exit cannot demonstrate a live blow.
 	# These hunters start off-axis and require clear floor for a real hull.
-	var side_spawn := (form=="wall" and id in ["wyrm","size_thief","mantis","retriever"]) or (id=="wyrm" and form=="raise")
-	var guarding := id=="retriever" and form=="raise"
+	var side_spawn := (form=="wall" and id in ["wyrm","size_thief","mantis","retriever","iron_beetle"]) or (id=="wyrm" and form=="raise")
+	var guarding := id in ["retriever","iron_beetle"] and form=="raise"
 	var perch := id=="falcon" and form in ["wall","raise"]
 	var open_gate := id in OPEN_GATE_LANE or side_spawn or (id=="skater" and form=="wall") or guarding or perch
 	await lane(m, 3.24 if short_well else (close_gap if form in ["burst", "nova"] else (3.55 if guarding else 5.0)), 5.0 if open_gate else 2.6)
@@ -415,7 +415,7 @@ func distinct_walls(batch: Array) -> void:
 	for id: String in batch:
 		var m := await _pair_match(id)
 		# Off-axis introductions need a clear landing outside the column row.
-		await lane(m, 7.0, 5.0 if id in ["wyrm","size_thief"] else 2.6)
+		await lane(m, 7.0, 5.0 if id in ["wyrm","size_thief","skater","retriever","mantis","iron_beetle"] else 2.6)
 		var centre := m.wizard(1).f.torso.global_position.slide(UP) - Vector3.RIGHT * 2.0
 		var c := await cast_pair(m, BOOK[id], "wall", centre)
 		await Kit.steps(self, 42)

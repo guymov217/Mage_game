@@ -31,6 +31,14 @@ func _spark_hit(p: SolidPieces.Piece,hit: Dictionary) -> void:
 		_check()
 
 
+# The two short-range pincers snap onto a limb. Transfer the momentum
+# of the one that actually struck, capped by the existing shove limit.
+func _bite_speed(pet: Pet, part: VoxelPart, momentum: float) -> float:
+	if spec.form!="burst":
+		return super(pet,part,momentum)
+	return minf(float(cfg.shove_mps),momentum/maxf(0.01,pet.mass_kg+part.mass))
+
+
 func burst() -> void:
 	for s: float in [-1.0,1.0]:
 		var d := flat_aim().rotated(UP,s*0.43)
