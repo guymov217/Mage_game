@@ -266,5 +266,8 @@ func paint(out: Array) -> void:
 			Ink.line(out,trap.at+UP*0.095,trap.at+d*0.49+UP*0.26,0.086,RIM)
 	if coat>0.0 and is_instance_valid(casting_arm()):
 		out.append(VoxelShape.cube(casting_arm().global_position+UP*0.14,0.29,CLEAR,0.74))
-	if not jet.is_empty():
-		Ink.line(out,jet.from,jet.to,0.13,RIM,1.18)
+	if held>=0.0 and not jet.is_empty():
+		var beam_a: Vector3 = jet.from
+		var beam_b: Vector3 = jet.to
+		for strip in 9:
+			Ink.line(out,beam_a.lerp(beam_b,strip/9.0),beam_a.lerp(beam_b,(strip+1)/9.0),0.13,RIM,1.18)

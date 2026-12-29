@@ -1194,6 +1194,20 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			lead_pts = lp0["pts"]
 			lead_loops = lp0["loops"]
 		lead_sr = _search(lead_pts, syms, opts, strict)
+		# A corner exit can leave two sharp turns on a tightly closed sign.
+		# The fast shortlist can miss a closer outline after the corner
+		# penalties. Recheck the same points with every eligible template.
+		if k0 > f.first_k and hy0.kind == "corner" and hy0.ending == "bolt" and lead_loops == 0 \
+				and inner_stops.is_empty() and f.final_hold < _beam_hold and lead_sr.label == "crescent" \
+				and float(lead_sr.score) >= _mixture_floor and float(lead_sr.score) < Tuning.f("quality.clean_min") \
+				and lead_sr.feat[GlyphStructure.F_CLOSE] < 0.5 * CLOSED_END_FRAC and lead_sr.feat[GlyphStructure.F_CROSS] == 0.0 \
+				and lead_sr.feat[GlyphStructure.F_OUTER] > 110.0 and lead_sr.feat[GlyphStructure.F_SECOND] > 80.0 \
+				and "triangle" in syms and not q._own_labels.has("crescent") and not q._own_labels.has("triangle"):
+			var detailed := q.recognize_cloud(lead_sr.base_cloud, {"labels": syms, "strictness": strict,
+				"penalty": lead_sr.penalty, "exhaustive": true})
+			if detailed.label == "triangle" and float(detailed.score) >= Tuning.f("quality.clean_min") \
+					and float(detailed.score) > float(lead_sr.score):
+				lead_sr.merge(detailed, true)
 		if lead_sr["label"] != "":
 			if hy0["ending"] == "wall" and hy0["closes"] and inner_stops.is_empty() and _wall_exits_outline(hyps, pts, back):
 				hy0["closes"] = false

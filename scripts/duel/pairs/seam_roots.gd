@@ -434,6 +434,12 @@ func retire() -> void:
 
 
 func paint(out: Array) -> void:
+	if not retired and held>=0.0 and not jet.is_empty():
+		var start_: Vector3 = jet.from
+		var end_: Vector3 = jet.to
+		var links := maxi(1,ceili(start_.distance_to(end_)/0.074))
+		for j: int in links:
+			out.append(VoxelShape.cube(start_.lerp(end_,(j+0.5)/links),0.087,LEAF if j%5==0 else PALE,1.14))
 	for q: Dictionary in tracks:
 		if q.lost:
 			continue

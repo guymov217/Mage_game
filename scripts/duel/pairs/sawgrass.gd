@@ -235,6 +235,11 @@ func felt(school: String,at: Vector3,r: float,_energy: float,_from: Vector3) -> 
 func paint(out: Array) -> void:
 	if retired:
 		return
+	if held>=0.0 and not jet.is_empty():
+		var beam_a: Vector3 = jet.from
+		var beam_b: Vector3 = jet.to
+		for strip in 9:
+			Ink.line(out,beam_a.lerp(beam_b,strip/9.0),beam_a.lerp(beam_b,(strip+1)/9.0),0.096,Color("ddef8a") if strip%3 else Color("c6ffcb"),1.18)
 	for q: Dictionary in races:
 		_trail(out,q.road,0.058)
 	if not whip.is_empty():
