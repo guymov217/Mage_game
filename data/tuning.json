@@ -11802,5 +11802,44 @@
     },
     "impl": true,
     "doc": "One two-way aperture per parked disc. Three sequential steps on a threaded Burst stop at the ordinary size limit."
+  },
+  "combo.unshrunk_slug.wriggle_s": {
+    "value": 1.05,
+    "impl": true,
+    "doc": "Metal then Size. Shared control ceiling for one full-size slug on a half-size body."
+  },
+  "lab.pinweight": {
+    "value": {
+      "life_s": 8.0,
+      "strike_mps": 18.5,
+      "slug_kg": 0.8,
+      "length_m": 0.146,
+      "impact": 0.62,
+      "pit_m": 0.044,
+      "push_mps": 1.68,
+      "burst_rad": 0.19,
+      "burst_hold": 1.28,
+      "beam_m": 15.0,
+      "feed_s": 0.15,
+      "beam_hold": 1.4,
+      "rack_half": 2.55,
+      "rack_height": 2.38,
+      "rack_n": 7,
+      "zone_s": 3.4,
+      "rack_reach": 1.46,
+      "nova_m": 4.8,
+      "rune_m": 1.55,
+      "arm_s": 0.29,
+      "roll_mps": 7.5,
+      "seek_m": 6.3,
+      "coat_m": 9.0,
+      "brake": 0.09,
+      "wriggle_hz": 3.2,
+      "effort": 0.55,
+      "break_m": 1.75,
+      "turn_deg": 42.0
+    },
+    "impl": true,
+    "doc": "interactions.json metal + size. Shared impulse ledger, fixed steel spool, bounded relative load and one escape window."
   }
 }

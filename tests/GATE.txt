@@ -804,3 +804,4 @@ test_pairs_hanging_lens
 test_pairs_wave3ap
 test_necromancy_pose
 test_pairs_ap_provenance
+test_pairs_pinweight

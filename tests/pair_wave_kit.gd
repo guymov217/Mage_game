@@ -44,7 +44,7 @@ func _open_cells(f: Fighter) -> int:
 # Use a clear side exit for the positive gate trials. The marble column
 # and low wall can seal both sides of the original lane at z=2.6.
 const OPEN_GATE_LANE := ["ember_drop", "backdraft", "sinkdoor", "cascade", "rubble_rain", "side_crush", "flank_draught", "kneecap", "rear_edge"]
-const DIRECT_SWEEP := ["pyre", "emberhold", "undertide", "keelbone", "backstop", "bellows", "frozen_dead", "caltrops", "slingbone", "wall_wrestler", "bone_carrier", "dead_cut", "flare", "rainbow", "heat_mirage", "scrapwind", "sunstone", "spall", "glitter_wake", "thermal", "shutter", "wand_pinch", "glint", "surgical", "cautery", "regrowth", "cleansing", "healing_spring", "ball_chain", "root_wedge", "spring_breeze", "fan_leaf", "frost_cocoon", "rime_hoop", "wound_root", "razorleaf", "blood_plume", "scald", "scab_wind", "red_mist", "chilblain", "red_crust", "blood_bank", "wring", "ripsaw", "crimson", "blood_scent", "bruise_bleed", "sealed_flame", "pressed_brand", "laminar", "washdown", "impale", "force_ice", "through_blow", "bound_boulder", "even_step", "jetstream", "force_cube", "pry", "pure_edge", "unlace", "rekindle", "kiln", "time_crown", "salt_crust", "keystone_return", "hanging_rubble", "weathering", "held_breath", "frost_seed", "supercool", "boomerang", "stone_hands", "gilt_echo", "blade_clock", "cairn_heart", "low_ram", "furnace", "slag", "maelstrom", "deluge", "cairn", "meteor", "topple", "downburst", "ice_bowl", "downspike", "trawl", "palm_pin", "crease", "guillotine", "ember_drop", "backdraft", "sinkdoor", "cascade", "rubble_rain", "side_crush", "sail_gate", "flank_draught", "frozen_gate", "kneecap", "cover_pass", "rear_edge", "bronze_face", "bronze_rill", "clay", "daub", "fossil", "petrify", "winnow", "plumage", "sight_glass", "glass_run", "birdlime", "resin_crust", "steel_seam", "bristle", "fuelwood", "bonfire", "waterline", "engulf", "crate_wake", "broad_front", "rime_puck", "palm_press", "giant_palm", "tailoring", "bone_porter", "behemoth", "waxing", "felled_tree", "spark_fork", "hanging_lens"]
+const DIRECT_SWEEP := ["pyre", "emberhold", "undertide", "keelbone", "backstop", "bellows", "frozen_dead", "caltrops", "slingbone", "wall_wrestler", "bone_carrier", "dead_cut", "flare", "rainbow", "heat_mirage", "scrapwind", "sunstone", "spall", "glitter_wake", "thermal", "shutter", "wand_pinch", "glint", "surgical", "cautery", "regrowth", "cleansing", "healing_spring", "ball_chain", "root_wedge", "spring_breeze", "fan_leaf", "frost_cocoon", "rime_hoop", "wound_root", "razorleaf", "blood_plume", "scald", "scab_wind", "red_mist", "chilblain", "red_crust", "blood_bank", "wring", "ripsaw", "crimson", "blood_scent", "bruise_bleed", "sealed_flame", "pressed_brand", "laminar", "washdown", "impale", "force_ice", "through_blow", "bound_boulder", "even_step", "jetstream", "force_cube", "pry", "pure_edge", "unlace", "rekindle", "kiln", "time_crown", "salt_crust", "keystone_return", "hanging_rubble", "weathering", "held_breath", "frost_seed", "supercool", "boomerang", "stone_hands", "gilt_echo", "blade_clock", "cairn_heart", "low_ram", "furnace", "slag", "maelstrom", "deluge", "cairn", "meteor", "topple", "downburst", "ice_bowl", "downspike", "trawl", "palm_pin", "crease", "guillotine", "ember_drop", "backdraft", "sinkdoor", "cascade", "rubble_rain", "side_crush", "sail_gate", "flank_draught", "frozen_gate", "kneecap", "cover_pass", "rear_edge", "bronze_face", "bronze_rill", "clay", "daub", "fossil", "petrify", "winnow", "plumage", "sight_glass", "glass_run", "birdlime", "resin_crust", "steel_seam", "bristle", "fuelwood", "bonfire", "waterline", "engulf", "crate_wake", "broad_front", "rime_puck", "palm_press", "giant_palm", "tailoring", "bone_porter", "behemoth", "waxing", "felled_tree", "spark_fork", "hanging_lens", "pinweight"]
 const SweepCast := preload("res://scripts/duel/pairs/pair_cast.gd")
 
 
@@ -153,7 +153,7 @@ func _form(id: String, form: String) -> void:
 		"winnow", "plumage", "sight_glass", "glass_run", "birdlime", "resin_crust",
 		"steel_seam", "bristle", "fuelwood", "bonfire", "waterline", "engulf",
 		"crate_wake", "broad_front", "rime_puck", "palm_press", "giant_palm", "tailoring",
-		"bone_porter", "behemoth", "waxing", "felled_tree", "spark_fork", "hanging_lens"] else 2.6
+		"bone_porter", "behemoth", "waxing", "felled_tree", "spark_fork", "hanging_lens", "pinweight"] else 2.6
 	# The body range is shorter than the well. Stage settled upright rigs
 	# before either stroke, without spawning their two wands on top of one another.
 	var short_well := (id == "cairn" and form == "burst") or (id == "maelstrom" and form == "nova")
@@ -252,6 +252,8 @@ func _form(id: String, form: String) -> void:
 			most = maxi(most, whole - _voxels(f))
 		if form == "beam":
 			m.court.caster.unpress(m.court.caster.wand_hand())
+		if id == "pinweight":
+			t.check(told.has("pinned") and told.has("released"), form+" pins and releases the wizard")
 		var spent: float = given.get(f.get_instance_id(), 0.0)
 		for body_id: int in given:
 			var total: float = given[body_id]
@@ -294,6 +296,8 @@ func forms_on_a_beast(ids: Array) -> void:
 					var marks: Dictionary = c.told
 					var landed := await until(5 * HZ, func(): return _sweep_loss(witness, a))
 					t.check(landed, "%s %s takes matter off the toad with its own contact: %s" % [id, form, marks.keys()])
+					if id == "pinweight":
+						t.check(marks.has("pinned"),form+" pins the wounded creature")
 					print("BEAST-FORM %-12s %-6s cells %d, %s" % [id, form, witness.lost, marks.keys()])
 			elif t.check(c != null, "%s %s in a creature's room" % [id, form]):
 				var told: Dictionary = c.told

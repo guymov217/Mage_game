@@ -11027,5 +11027,57 @@
         "why": "Park a lens in the long lane."
       }
     ]
+  },
+  "metal+size": {
+    "script": "res://scripts/duel/pairs/pinweight.gd",
+    "tuning": "lab.pinweight",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Spread three steel spools across a rush."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Hang a rack over the crossing."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "instant": true,
+        "why": "Feed the press while the target stands still."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "instant": true,
+        "why": "Send a single steering weight down the lane."
+      }
+    ]
   }
 }
