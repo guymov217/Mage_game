@@ -93,6 +93,8 @@ func _play(card: Dictionary,index: int,total: int) -> void:
 	child.blocked = blocked
 	child.set_meta(&"rolled_receipt",spec.subject+"+"+spec.payload)
 	child.set_meta(&"grave_index",index)
+	if spec.subject=="chaos" and spec.payload=="beasts" and ticket.stock==0:
+		child.set_meta(&"direct_fang",{})
 	child.body_affected.connect(_landed)
 	if plays.is_empty():
 		actor = child

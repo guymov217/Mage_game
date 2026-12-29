@@ -536,6 +536,20 @@ func _preview(s: Stroke) -> void:
 	preview = {"school": est.subject, "cost": est.mana_cost, "debt": maxf(0.0, est.mana_cost - pool.mana), "perfect": est.perfect}
 	if Grammar.extras(est).get("hound_price", false) or Grammar.extras(est).get("blood_mantle", false):
 		preview.debt = est.blood_debt
+	if est.has_meta(&"ord_fate") and is_instance_valid(input):
+		_fate_trace(input.trace,est)
+
+
+static func _fate_trace(tr: WandTrace,picked: SpellSpec) -> void:
+	if not is_instance_valid(tr) or picked==null or not picked.has_meta(&"ord_fate"):
+		return
+	var fixed: Dictionary = picked.get_meta(&"ord_fate")
+	var tint := school_color(fixed.tickets[0].hint)
+	if tr.part_count()==1:
+		tr.set_part_gradient(0,school_color("time"),tint)
+	else:
+		for i in range(1,tr.part_count()):
+			tr.set_part_color(i,tint)
 
 
 ## A school's colour (data/schools.json; colour-blind safe: tools/palette_check.py).
@@ -575,12 +589,12 @@ func estimate(s: Stroke) -> SpellSpec:
 	_fill_ctx(s, r)
 	pool.sync(ctx)
 	var estimate_ := Grammar.compose(r, ctx)
-	_price_bone_lottery(estimate_,Vector3.INF)
+	_price_bone_lottery(estimate_,Vector3.INF,s)
 	return estimate_
 
 
-func _price_bone_lottery(spell: SpellSpec,point: Vector3) -> void:
-	if spell==null or spell.subject+"+"+spell.payload not in ["necromancy+chaos","chaos+necromancy"]:
+func _price_bone_lottery(spell: SpellSpec,point: Vector3,drawn: Stroke=null) -> void:
+	if spell==null or spell.subject+"+"+spell.payload not in ["necromancy+chaos","chaos+necromancy","beasts+chaos","chaos+beasts","time+chaos"]:
 		return
 	if spell.backfire or spell.quality!=RecognitionResult.Quality.CLEAN or not is_instance_valid(wizard) or not is_instance_valid(wizard.f):
 		return
@@ -594,7 +608,13 @@ func _price_bone_lottery(spell: SpellSpec,point: Vector3) -> void:
 		return
 	if spell.polarity!=RecognitionResult.Polarity.NORMAL and not manager.room.any_way():
 		return
+	if spell.subject=="time":
+		var fixed_roll: Variant = load("res://scripts/duel/pairs/fate_lots.gd")
+		fixed_roll.quote(manager,spell,drawn,pool.mana)
+		return
 	var price: Variant = load("res://scripts/duel/pairs/grave_lots.gd")
+	if spell.subject=="beasts" or spell.payload=="beasts":
+		price = load("res://scripts/duel/pairs/menagerie_lots.gd")
 	price.quote(manager,spell,wizard.f,point if point.is_finite() else aim_at().point,pool.mana)
 
 
@@ -699,7 +719,9 @@ func _on_released(s: Stroke, lock: Vector3) -> void:
 		fizzled.emit(s, lock, "no_echo" if r.echo else "unreadable")
 		return
 	if not r.echo:
-		_price_bone_lottery(spec,lock)
+		_price_bone_lottery(spec,lock,s)
+	elif spec.subject=="time" and spec.payload=="chaos" and _last_stroke!=null and _last_stroke.has_meta(&"ord_fate"):
+		spec.set_meta(&"ord_fate",_last_stroke.get_meta(&"ord_fate"))
 	var banned := _banned_school(spec, repeated if r.echo else r)
 	unsupported = unsupported and not spec.backfire
 	if banned.is_empty() and not unsupported:
@@ -769,7 +791,9 @@ func _on_released(s: Stroke, lock: Vector3) -> void:
 		# an Echo shows its glyph above the wand for casting.echo_preview_s before it goes out ("גם Echo מראה את הסמל שלו
 		# לפני שהוא יוצא", "מהירות בלי לאבד את הקסם"): the foe always reads what is coming. Paid and committed now.
 		ev.out_time = clock + Tuning.f("casting.echo_preview_s")
-		_pending.append({"ev": ev, "trace": _echo_preview(lock)})
+		var repeated_trace := _echo_preview(lock)
+		_fate_trace(repeated_trace,spec)
+		_pending.append({"ev":ev,"trace":repeated_trace})
 		return
 	_last_stroke = s
 	_last_trace_result = r
@@ -1186,6 +1210,7 @@ func _final_colors(r: RecognitionResult, spec: SpellSpec = null) -> void:
 		var sch := Grammar.school_of(g)
 		if sch != "":
 			tr.set_part_color(i, school_color(sch))
+	_fate_trace(tr,spec)
 	if spec != null and spec.quality == RecognitionResult.Quality.MIXTURE and spec.payload != "" and spec.payload != spec.subject:
 		tr.set_part_gradient(0, school_color(spec.subject), school_color(spec.payload))
 	if spec != null and spec.subject == "shadow" and spec.payload != "" and spec.payload != spec.subject:

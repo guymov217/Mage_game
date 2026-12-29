@@ -45,6 +45,12 @@ static func nearest(c: Node, at: Vector3, limit: float) -> VoxelPart:
 
 
 static func enough(c: Node) -> bool:
+	if c.has_meta(&"direct_fang"):
+		return false
+	if c.get_meta(&"rolled_receipt","")=="chaos+beasts" and c.spec.form=="burst":
+		for live: Node in c.court.get_children():
+			if not live.is_queued_for_deletion() and "pair" in live and live.get("pair")==c:
+				return false
 	if c.duel == null:
 		return c.home.room.d.projectiles.summon_space()
 	var free_slots := Tuning.i("duel.max_summons")

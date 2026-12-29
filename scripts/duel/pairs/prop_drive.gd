@@ -26,7 +26,7 @@ var _touched := {}
 
 
 func start() -> void:
-	prop = Stock.nearest(court, source.torso.global_position, spec.payload == "earth")
+	prop = Stock.nearest(court, source.torso.global_position, spec.payload == "earth", spec.payload == "beasts", float(cfg.nova_m) if spec.payload=="beasts" and spec.form=="nova" else 0.0)
 	if not Stock.take(prop):
 		prop = {}
 		note("no_prop")
