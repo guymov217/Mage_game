@@ -124,13 +124,15 @@ func draw_until(court: Node, c: Caster, symbols: Array, ending: String, sheet: C
 	var ci: CasterInput = court.caster
 	# Both the duel and creature sweeps must send the same initial sheet on its
 	# intended physics ticks. Keep the actual live payment, never redraw a miss.
-	if ending == "wall" and symbols in [["less_than", "three_loops"], ["three_loops", "less_than"]]:
+	var timed_wall := ending == "wall" and symbols in [["less_than", "three_loops"], ["three_loops", "less_than"]]
+	var timed_nova := ending == "nova" and symbols == ["question", "triangle"]
+	if timed_wall or timed_nova:
 		var path: Stroke = sheet.call(0)
 		var first_event := c.events.size()
 		await draw_wall_grid([ci], [path])
-		var valid := wall_grid_receipt(ci, path, symbols, 0, first_event)
+		var valid := _grid_receipt(ci, path, symbols, 0, first_event, ending)
 		if t != null:
-			t.check(valid, "%s Wall on the initial live stroke" % [symbols])
+			t.check(valid, "%s %s on the initial live stroke" % [symbols, ending.capitalize()])
 		if not valid and ci.charged():
 			c.drop_charge("dropped")
 		return
@@ -269,9 +271,14 @@ func draw_wall_grid(pens: Array, paths: Array) -> void:
 ## The former timing is read offline only. Never send a second stroke or
 ## replace the result on the charged spell. A failed real cast stays failed.
 static func wall_grid_receipt(ci: CasterInput, path: Stroke, symbols: Array, seed_id: int, first_event := -1) -> bool:
+	return _grid_receipt(ci, path, symbols, seed_id, first_event, "wall")
+
+
+static func _grid_receipt(ci: CasterInput, path: Stroke, symbols: Array, seed_id: int, first_event: int, ending: String) -> bool:
+	var label := "BQ_NOVA " if ending == "nova" else "AU_WALL "
 	var actual := ci.last_stroke
 	if actual==null or not ci.frame_clock or actual.size()!=path.size() or path.size()<3:
-		print("AU_WALL invalid input ",symbols)
+		print(label, "invalid input ",symbols)
 		return false
 	var stale := Stroke.new()
 	stale.screen_size = actual.screen_size
@@ -317,10 +324,10 @@ static func wall_grid_receipt(ci: CasterInput, path: Stroke, symbols: Array, see
 				and ev.charged_at<0.0 and not ev.auto_fired and ev.fired_at==ev.time and ev.out_time==ev.time:
 			instant = name_on_cast
 		paid = (ev.mana_after<ev.mana_before or ev.blood_debt>0.0) and not ev.result.echo \
-			and ev.spec.quality==RecognitionResult.Quality.CLEAN and ev.result.ending=="wall" and not ev.spec.backfire
+			and ev.spec.quality==RecognitionResult.Quality.CLEAN and ev.result.ending==ending and not ev.spec.backfire
 	var release_error := absf(actual.released_at*HZ-_wall_release_tick(path))
-	print("AU_WALL ",JSON.stringify({"order":order,"seed":seed_id,"n":path.size(),"tied_old":old_ties,
+	print(label,JSON.stringify({"order":order,"seed":seed_id,"n":path.size(),"tied_old":old_ties,
 		"tied_live":ties,"sheet":sheet.ending,"old_clock":former.ending,"live":input_result,
 		"charged":charged,"instant":instant,"paid_clean":paid,"max_px":drift,"max_s":clock_error,"release_ticks":release_error}))
-	return input_result=="wall" and (charged==order+"/wall" or instant==order+"/wall") and paid and ties==0 \
+	return input_result==ending and (charged==order+"/"+ending or instant==order+"/"+ending) and paid and ties==0 \
 		and clock_error<0.00001 and drift<0.02 and release_error<0.001
