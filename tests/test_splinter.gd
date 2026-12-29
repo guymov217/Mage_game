@@ -44,8 +44,10 @@ func test_fire_between_the_beats_saves_him() -> void:
 	var c := await _crusted(m)
 	if c != null and c.told.has("crusted"):
 		var told: Dictionary = c.told
+		var actor_id := int(c.cast_id)
 		pairs_of(m).touch("fire", "", f.torso.global_position)
 		await Kit.steps(self, HZ)
+		t.check(not m.court.solid.lodged_on(f).any(func(p): return p.cast == actor_id), "no buried ice after the melt")
 		t.check(told.has("melted") and not told.has("splintered"), "a melted crust does not burst: %s" % [told.keys()])
 	await Kit.close(self, m)
 
@@ -57,6 +59,8 @@ func test_a_ward_stops_the_front_and_air_scatters_it() -> void:
 	await Kit.steps(self, 20)
 	var c := await _crusted(m)
 	t.check(c != null and c.told.has("ward") and not c.told.has("crusted"), "a facing Ward keeps the crust off him")
+	await Kit.steps(self, HZ)
+	t.check(m.court.solid.lodged_on(m.wizard(1).f).is_empty(), "the blocked front cannot leave any pins")
 	await Kit.close(self, m)
 	m = await lab_match(SI)
 	await lane(m, 9.0)
@@ -100,3 +104,52 @@ func test_a_shard_never_fills_the_players_eye() -> void:
 	var out := ice.clear_eye([VoxelShape.cube(Vector3(0, 0, 0.4), 0.2, Color.WHITE, 0.0), VoxelShape.cube(Vector3(0, 0, 1.0), 0.2, Color.WHITE, 0.0), VoxelShape.cube(Vector3(0, 0, 3.0), 0.2, Color.WHITE, 0.0)], eye)
 	t.check(out[0][1] <= 0.0 and out[1][1] > 0.0 and out[1][1] < 0.2 and is_equal_approx(out[2][1], 0.2), "gone at arm's length, smaller near, whole beyond: %s" % [out.map(func(c): return c[1])])
 	eye.queue_free()
+
+
+func _pins_from(m: DuelMatch, c: Node, f: Fighter) -> Array:
+	return m.court.solid.lodged_on(f).filter(func(p: SolidPieces.Piece):
+		return p.cast == c.cast_id and p.caster == c.source and p.mat == "ice_shard")
+
+
+func test_paid_burst_leaves_spent_teeth_on_the_actual_rival() -> void:
+	var m := await lab_match(SI)
+	await lane(m, 3.0)
+	var f := m.wizard(1).f
+	var source := m.wizard(0).f
+	var accepted := {}
+	var logged := []
+	var watch := func(h: HitEvent, target: Fighter, p: VoxelPart, res: Dictionary):
+		if h.get_meta(&"pair", "") != "sound+ice" or h.school != "ice" or h.caster_id != source.slot:
+			return
+		logged.append(target)
+		if res.get("injured_part", 0) == p.get_instance_id() and not res.get("blocked", false) and not res.get("clot", false) and not res.get("cloth_only", false) and target == f:
+			accepted[p.get_instance_id()] = p
+	m.court.hits.landed.connect(watch)
+	var c := await cast_pair(m, SI, "burst", f.torso.global_position)
+	if t.check(c != null and c.spec.subject == "sound" and c.spec.payload == "ice" and c.spec.form == "burst" and c.ev.mana_before > c.ev.mana_after, "drawn and paid Sound then Ice Burst"):
+		var notes: Dictionary = c.told
+		t.check(await until(HZ, func(): return notes.has("crusted")), "the sound front arrived")
+		t.check(_pins_from(m, c, f).is_empty() and logged.is_empty(), "the warning beat carries no ice stab")
+		if t.check(await until(HZ, func(): return not _pins_from(m, c, f).is_empty()), "a real ice stab left matter on the opponent"):
+			await Kit.steps(self, 6)
+			var lodged := _pins_from(m, c, f)
+			t.check(lodged.size() > 0 and lodged.size() <= accepted.size() and accepted.size() <= 3, "one payment per actual limb")
+			t.check(_pins_from(m, c, source).is_empty() and logged.all(func(who): return who == f), "no echo onto the caster")
+			var count := logged.size()
+			var unique := {}
+			for piece: SolidPieces.Piece in lodged:
+				var id := piece.part.get_instance_id()
+				t.check(accepted.get(id) == piece.part and not unique.has(id), "the receipt and attached part agree")
+				unique[id] = true
+				t.check(piece.hits > 0 and piece.depth > 0.0 and not piece.cubes.is_empty(), "spent matter with a visible sunk tip")
+			if not lodged.is_empty():
+				var spike: SolidPieces.Piece = lodged[0]
+				var before := m.court.solid.world_xform(spike)
+				f.teleport(f.torso.global_position.slide(UP) + Vector3.BACK * 0.53, true)
+				await Kit.steps(self, 3)
+				var after := m.court.solid.world_xform(spike)
+				t.check(spike.state == SolidPieces.LODGED and after.origin.distance_to(before.origin) > 0.2, "ice follows the moving recipient")
+				t.check(after.is_equal_approx(spike.part.global_transform * spike.local), "the same attachment in limb space")
+			t.check(count == logged.size() and count <= 3 and float(c._spent.get(f.get_instance_id(), 0.0)) <= c.budget + 0.01, "no new blow and no extra budget")
+	m.court.hits.landed.disconnect(watch)
+	await Kit.close(self, m)
