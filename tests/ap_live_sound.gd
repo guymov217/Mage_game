@@ -61,7 +61,15 @@ func _case(id: String, form: String, scene: String) -> Dictionary:
 			await Kit.steps(self,22)
 			ward = DuelWard.of_fighter(target)
 			check(ward != null and ward.up,"raised Ward")
+	# At exactly 75 durability Ward does not crack. Verify that boundary
+	# first, then fire a second real, paid shot at the same raised pane.
+	var first := {}
+	if ward and form == "bolt" and id in ["pinweight","ar_seam","ar_bigfoot"]:
+		first = await _observe(id,form,m,d,target,ward,true)
+		check(not first.is_empty() and ward.up and ward.strikes.size() == 1,"first bolt paid and stopped")
 	var result: Dictionary = await _observe(id,form,m,d,target,ward)
+	if not first.is_empty() and not result.is_empty():
+		result["first_shot"] = first
 	if d != null:
 		await shut(d)
 	else:
@@ -79,7 +87,7 @@ func _sheet(pen: Caster, symbols: Array, form: String, first: int, size: float) 
 		"speed":1.2,"comma_s":0.55,"events":true,"hz":HZ,"screen":get_viewport().get_visible_rect().size},hand,first)
 
 
-func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fighter, ward: DuelWard) -> Dictionary:
+func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fighter, ward: DuelWard, boundary := false) -> Dictionary:
 	var court: Courtyard = d.yard if d else m.court
 	var pen: Caster = d.caster if d else m.casters[0]
 	var ci := court.caster
@@ -93,6 +101,7 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 	var w := _watch_sweep(home,pen,f,id,form)
 	var origin := f.torso.global_position
 	var hp := ward.hp if ward else 0.0
+	var strike_start := ward.strikes.size() if ward else 0
 	var hits := []
 	# CreatureDirector rebuilds the hit for AI with caster_id -1.
 	# The trial maps to the paid event, while audio retains the original slot.
@@ -108,7 +117,8 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 				check(body == f and p.fighter == f and h.caster_id == pen.wizard.f.slot,"duel receiver")
 				hits.append(_accepted(res)))
 		aim_at(m,f.torso.global_position)
-	pen.pool.mana = Tuning.f("mana.max")
+	if strike_start == 0:
+		pen.pool.mana = Tuning.f("mana.max")
 	var start := sd.events_log.size()
 	var size := 0.36 if ward and form == "bolt" and lead == "size" else 0.23
 	await draw_until(court,pen,symbols,form,func(first: int): return _sheet(pen,symbols,form,first,size))
@@ -120,6 +130,21 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 	else:
 		aim_at(m,f.torso.global_position)
 	var moved := (origin - f.torso.global_position).slide(UP).length()
+	var fx := VfxDirector.current if ward else null
+	var pane := {}
+	var seen := {}
+	var who := String(pen.wizard.name)
+	var dest := "impact:%d:%d" % [pen.wizard.f.slot,f.get_instance_id() if d else f.slot]
+	var cues := ["spell."+lead+".cast","form."+form,"spell."+answer+".cast"]
+	var impact := "spell."+answer+".impact"
+	var bed := "spell."+lead+".ray"
+	var wanted := cues + [impact,bed]
+	var live := {}
+	# AudioStreamPlayer plays in wall time even in a fixed-fps run. A
+	# heavy first impact can outlast a short cue before the next frame.
+	# Inspect the live SFX voices after SoundDirector receives the cast.
+	pen.cast.connect(func(_ev: CastEvent) -> void:
+		_sample(sd,wanted,seen,live,fx,pane), CONNECT_ONE_SHOT)
 	ci.press(ci.wand_hand())
 	await frames(1)
 	var c: Node = home.last
@@ -132,28 +157,30 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 		check(w.trial > 0 and d.projectiles.event_for(w.trial) == ev and moved > 0.01,"moving trial")
 	var notes: Dictionary = c.told
 	var blocked: Dictionary = c.blocked
-	var fx := VfxDirector.current if ward else null
-	var pane := {}
-	var seen := {}
-	var who := String(pen.wizard.name)
-	var dest := "impact:%d:%d" % [pen.wizard.f.slot,f.get_instance_id() if d else f.slot]
-	var cues := ["spell."+lead+".cast","form."+form,"spell."+answer+".cast"]
-	var impact := "spell."+answer+".impact"
-	var bed := "spell."+lead+".ray"
-	var wanted := cues + [impact,bed]
-	var live := {}
 	var channel := {}
 	var fade_tick := -1
 	var stop_tick := -1
 	var contact_tick := -1
 	var loss := 0
 	var mana := pen.pool.mana
+	var blood := pen.pool.blood_debt_total
+	var by_blood := lead == "blood"
+	var train := ray and id == "pinweight" and ward != null
+	var slugs := {}
+	var cast_id: int = c.cast_id
 	var drain := 0.0
 	for tick in HZ:
-		if contact_tick < 0 and (not hits.is_empty() or (ward and not ward.strikes.is_empty())):
+		if train and is_instance_valid(c):
+			for piece: SolidPieces.Piece in c.thrown:
+				slugs[piece.get_instance_id()] = piece
+		if contact_tick < 0 and (not hits.is_empty() or (ward and ward.strikes.size() > strike_start)):
 			contact_tick = tick
 		if tick == (HOLD if ray else 1):
-			drain = mana - pen.pool.mana
+			drain = pen.pool.blood_debt_total - blood if by_blood else mana - pen.pool.mana
+			if ray and by_blood:
+				var rate := float(Grammar.extras(ev.spec).get("beam_blood_per_s",0.0))
+				check(rate > 0 and is_equal_approx(mana,pen.pool.mana)
+					and is_equal_approx(drain,rate*float(HOLD)/float(HZ)),"held blood price")
 			ci.unpress(ci.wand_hand())
 		_sample(sd,wanted,seen,live,fx,pane)
 		if ray and tick < HOLD:
@@ -195,8 +222,28 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 		check(fade_tick > HOLD and stop_tick > fade_tick and not pen.beam_held()
 			and sd._streams.is_empty(),"fade and stop")
 	if ward:
-		check(pane.has("ward_crack_1"),"live crack")
-		check(ward.hp < hp and ward.strikes.size() == 1 and notes.has("ward") and (not ray or blocked.has(w.target)),"Ward cost")
+		var threshold := Tuning.f("defense.ward_durability") * float(Tuning.arr("defense.ward_crack_frac")[0])
+		if boundary:
+			check(is_equal_approx(ward.hp,threshold) and ward.stage == 0 and pane.is_empty(),"no early crack")
+		else:
+			check(ward.hp < threshold and ward.stage >= 1 and pane.has("ward_crack_1"),"live crack")
+		var strikes := ward.strikes.slice(strike_start)
+		var cost := 0.0
+		for strike: Dictionary in strikes:
+			check(float(strike.cost) > 0 and not strike.broke,"positive pane debit")
+			cost += float(strike.cost)
+		check(ward.hp < hp and is_equal_approx(hp - ward.hp,cost) and notes.has("ward"),"Ward cost")
+		if train:
+			# A Pinweight stream ejects discrete physical projectiles. Each
+			# intercepted slug gets one debit, including the second at tick 45.
+			var caught := {}
+			for slug: SolidPieces.Piece in slugs.values():
+				if slug.ward_hit:
+					check(slug.cast == cast_id and slug.ward_f == w.target,"slug receiver")
+					caught[slug.get_instance_id()] = true
+			check(caught.size() == 2 and strikes.size() == caught.size(),"one Ward debit per caught slug")
+		else:
+			check(strikes.size() == 1 and (not ray or blocked.has(w.target)),"one Ward strike")
 		check(hits.is_empty() and impacts.is_empty() and not live.has(impact)
 			and _open_cells(f) == w.opened and loss == 0 and w.struck.is_empty() and not w.affected
 			and not notes.has("pressure") and not notes.has("paid_off"),"no phantom body")
@@ -205,7 +252,8 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 		check(w.affected and w.struck.has(w.target) and loss > 0 and not hits.is_empty(),"accepted damage")
 		check(not impacts.is_empty() and impacts.all(func(x): return x == dest + "|" + impact)
 			and live.get(impact,[]).size() == impacts.size(),"impact")
-	return {"who":who,"dest":dest,"paid":ev.mana_before-ev.mana_after,"drain":drain,"pane":pane,"trial":w.trial,"times":times,
+	return {"who":who,"dest":dest,"paid":ev.mana_before-ev.mana_after+ev.blood_debt,
+		"payment":"blood" if by_blood else "mana","ward_strikes":ward.strikes.size()-strike_start if ward else 0,"drain":drain,"pane":pane,"trial":w.trial,"times":times,
 		"moved":moved,"events":events,"live":live,"hits":hits,"impacts":impacts,"loss":loss,
 		"ward":hp-ward.hp if ward else 0,"contact":contact_tick,"fade":fade_tick,"stop":stop_tick,"notes":notes.keys()}
 

@@ -936,7 +936,11 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 		if c.kind == "retrace" and not hyps.is_empty():
 			continue
 		var ci3: int = c["cut"]
-		if seen.has(ci3):
+		# The speed jump can coincide with the start of a complete ring.
+		# Rejecting a flick at that sample does not test the enclosing
+		# loop. Keep any accepted tail and all ordinary Nova checks.
+		var untried_ring: bool = c.kind == "nova" and ci3 == sj and hyps.is_empty() and returns.is_empty()
+		if seen.has(ci3) and not untried_ring:
 			continue
 		var near_dup := false
 		for s2: int in seen.keys():

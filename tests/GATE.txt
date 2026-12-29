@@ -834,3 +834,7 @@ test_wand_scale_grip
 test_pairs_wrench
 test_wrench_contact
 test_wrench_fixtures
+test_pairs_wave3aq
+test_pairs_aq_provenance
+test_pairs_wave3ar
+test_pairs_ar_provenance

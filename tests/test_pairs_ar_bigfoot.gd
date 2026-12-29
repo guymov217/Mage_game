@@ -104,6 +104,23 @@ func test_rival_bolt_and_real_ward() -> void:
 		await Kit.close(self, m)
 
 
+## The recoil folds the knee. Its thigh can hide the middle of the
+## struck shin from both the camera and wand. Follow an exposed part of
+## that same limb with normal aiming. Never write the beam, the contact,
+## the victim's pose or the grace timer. If no skin is visible, miss.
+func _follow_visible_part(m: DuelMatch, p: VoxelPart) -> void:
+	var guide: Caster = m.casters[0]
+	var shooter := m.wizard(0)
+	for sample: Vector3 in [Vector3.ZERO, Vector3.DOWN * 0.72, Vector3.UP * 0.65,
+			Vector3(0.55, -0.66, 0.0), Vector3(-0.55, -0.66, 0.0),
+			Vector3(0.0, -0.66, 0.55), Vector3(0.0, -0.66, -0.55)]:
+		aim_at(m, p.to_global(p.half_ext * sample))
+		var sight := guide.aim_at()
+		if sight.get("collider") == p and SpellPhysics.beam_contact(shooter.tip(), sight.point, shooter.f).get("part") == p:
+			return
+	aim_at(m, p.global_position)
+
+
 func test_ray_sustains_one_load_then_releases() -> void:
 	var m := await duel()
 	await lane(m, 5.2, 5.0)
@@ -121,14 +138,58 @@ func test_ray_sustains_one_load_then_releases() -> void:
 		if t.check(await until(HZ / 4, func(): return notes.has("scaled")), "the ray actually touched a limb"):
 			var q: Dictionary = c.loads.front()
 			var p: VoxelPart = q.part
+			var same := 0
+			var max_gap := 0.0
 			for i in HZ / 2:
-				aim_at(m, p.global_position)
+				_follow_visible_part(m, p)
 				await Kit.steps(self, 1)
+				if c.ray.get("hit", {}).get("part") == p:
+					same += 1
+				max_gap = maxf(max_gap, c.age - float(q.last))
+			print("BIGFOOT FOLLOW ", p.part_name, " same ", same, " longest interruption ", max_gap)
+			t.check(same > 0 and max_gap <= float(c.cfg.beam_grace_s) + 0.0001
+				and not notes.has("restored"), "physical contact and continuous ownership")
 			t.check(ci.fire_held and notes.has("sustained") and c.loads.size() == 1 and c.loads.front().part == p, "continued contact on the same part")
 			t.check(applied == [c.get_instance_id()] and hits.size() == 1 and hits.front().part == p and hits.front().h.momentum() <= cap + 0.001, "one real bounded blow and one claim")
 		ci.unpress(ci.wand_hand())
 		await Kit.steps(self, HZ / 4)
 		t.check(not is_instance_valid(c) or c.loads.is_empty(), "release restores the joint")
+	await Kit.close(self, m)
+
+
+func test_held_ray_misses_and_detaches_without_a_second_load() -> void:
+	var m := await duel()
+	await lane(m, 5.2, 5.0)
+	var f := m.wizard(1).f
+	var ci := m.court.caster
+	var hits := gravity_hits(m, f, ORDER)
+	var applied := []
+	pairs_of(m).said.connect(func(actor: Node, event: String):
+		if actor.spec.form == "beam" and event == "scaled":
+			applied.append(actor.get_instance_id()))
+	var c := await cast_pair(m, BOOK[ID], "beam", f.by_name.shinL.global_position)
+	if t.check(_story_receipt(c, ID, "beam"), "paid held Ray for loss of contact"):
+		var notes: Dictionary = c.told
+		if t.check(await until(HZ / 4, func(): return notes.has("scaled")), "the ray first binds a real part"):
+			var q: Dictionary = c.loads.front()
+			var part: VoxelPart = q.part
+			var grace := float(c.cfg.beam_grace_s)
+			var gone := 0
+			for i in HZ / 2:
+				aim_at(m, f.torso.global_position + Vector3.UP * 4.0)
+				await Kit.steps(self, 1)
+				if c.ray.get("hit", {}).get("part") == part:
+					gone = 0
+				else:
+					gone += 1
+			print("BIGFOOT LOST ", part.part_name, " away ", gone, " last contact ", c.age - float(q.last))
+			t.check(ci.fire_held and m.casters[0].beam_held() and float(gone) / HZ > grace,
+				"the player is still streaming but the beam no longer touches that limb")
+			t.check(c.loads.is_empty() and notes.has("restored") and not part.has_meta(&"measure_bulk")
+				and not f.has_meta(&"measure_owner"), "the load clears even before the button is released")
+			t.check(applied == [c.get_instance_id()] and hits.size() == 1 and hits.front().part == part,
+				"the held beam cannot transfer or duplicate a lost claim")
+		ci.unpress(ci.wand_hand())
 	await Kit.close(self, m)
 
 
