@@ -19,7 +19,8 @@ func test_other_seat_and_real_ward() -> void:
 
 
 func test_coat_sender_identity_and_bystander() -> void:
-	await windy_sleeve(ID)
+	await _wind_cloth(ID,false,true)
+	await _wind_cloth(ID,true,true)
 	await windy_beast(ID,false)
 	await windy_beast(ID,true)
 
@@ -140,13 +141,26 @@ func test_mark_waits_for_a_free_slot_and_only_raises_its_own_limb() -> void:
 	await Kit.close(self,m)
 
 
+func _close_sender(m: DuelMatch,c: Node,me: Fighter,f: Fighter) -> void:
+	# The two stances drift apart during a paid draw. Settle the attacker
+	# before the hit, then let the actual runner find and bite the arm.
+	f.teleport(foot_of(me)+Vector3.RIGHT*1.43,true)
+	await Kit.steps(self,9)
+	_wind_gap(c,me,f,true,ID)
+	var gap: float = c.flat_gap(f,me.torso.global_position)
+	t.check(gap<=float(c.cfg.reach_m) and c.quarry(null,f) and not c.told.has("returned"),
+		"the live sender is inside the measured sleeve before the blow")
+	print("DEATHMARK_ARM gap=",gap," reach=",c.cfg.reach_m," sender=",f.get_instance_id()," runner=",c.pets.size())
+
+
 func test_real_imbue_cut_on_the_grabbing_arm_returns_to_the_ankle() -> void:
-	var m := await lab_match(BOOK[ID])
+	var m := await lab_match(BOOK[ID],{"foe":"still"})
 	await lane(m,1.62,5.0)
 	var me := m.wizard(0).f
 	var f := m.wizard(1).f
 	var c := await cast_pair(m,BOOK[ID],"imbue",f.torso.global_position,0.16)
 	if windy_paid(c,ID,"imbue"):
+		await _close_sender(m,c,me,f)
 		var notes: Dictionary = c.told
 		var h := HitEvent.new()
 		h.caster_id = f.slot
@@ -169,12 +183,13 @@ func test_real_imbue_cut_on_the_grabbing_arm_returns_to_the_ankle() -> void:
 
 
 func test_kicking_the_actual_gripping_arm_away_breaks_its_slow() -> void:
-	var m := await lab_match(BOOK[ID])
+	var m := await lab_match(BOOK[ID],{"foe":"still"})
 	await lane(m,1.62,5.0)
 	var me := m.wizard(0).f
 	var f := m.wizard(1).f
 	var c := await cast_pair(m,BOOK[ID],"imbue",f.torso.global_position,0.16)
 	if windy_paid(c,ID,"imbue"):
+		await _close_sender(m,c,me,f)
 		var notes: Dictionary = c.told
 		var h := HitEvent.new()
 		h.caster_id = f.slot
