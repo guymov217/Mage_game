@@ -59,6 +59,20 @@ func cast_at(d: CreatureDirector, a: Creature, symbols: Array, form := "bolt") -
 		t.check(ci.charged(), "a real wall charge before the moving target is sighted")
 	if ci.charged():
 		await Kit.steps(self, 4)
+		if aimed_wall:
+			# The first hop can start during the release animation. Watch
+			# for it while aiming, then take the ground mark on landing.
+			var moving := false
+			for frame in HZ:
+				if not ci.charged() or not is_instance_valid(a):
+					break
+				var speed := a.torso.linear_velocity.slide(UP).length()
+				if speed > 4.0 or a.in_air():
+					moving = true
+				if (moving or frame >= HZ / 2) and speed < 1.5 and not a.in_air():
+					break
+				await Kit.steps(self,1)
+			t.check(ci.charged(),"the wall is still in hand when the lane opens")
 		if is_instance_valid(a):
 			if ground_row:
 				# Sight exposed floor on the approach. A ray into the toad can
