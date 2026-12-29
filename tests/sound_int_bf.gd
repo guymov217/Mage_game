@@ -174,7 +174,9 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 	if d:
 		look(d,f.pos())
 	else:
-		aim_at(m,f.torso.global_position)
+		# Calcify can legitimately bind a wand near a chest hit. Aim above it.
+		var high := id=="calcify" and not ray and ward==null
+		aim_at(m,f.head.global_position if high else f.torso.global_position)
 	var moved := (origin - f.torso.global_position).slide(UP).length()
 	var fx := VfxDirector.current if ward else null
 	var pane := {}

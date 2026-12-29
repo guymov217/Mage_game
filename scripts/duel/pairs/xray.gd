@@ -141,6 +141,9 @@ func focus(hit: Dictionary,at: Vector3,dir: Vector3,k: float) -> void:
 	h.set_meta(&"school_trial",true)
 	h.heat = 0.2
 	eats(h,float(cfg.get("pit_m",0.038)))
+	# Bind the section that actually took the crater in this creature trial.
+	if f is Creature and trial_id>0:
+		h.set_meta(&"gauge_body",true)
 	var q := Plate.ticket(self,h,f,p)
 	q.merge({"parts":parts,"at":at,"way":way})
 	q.until = minf(float(q.until),age+float(cfg.receipt_s))

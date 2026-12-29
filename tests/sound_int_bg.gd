@@ -66,7 +66,7 @@ func _case(id: String, form: String, scene: String) -> Dictionary:
 			check(ward != null and ward.up,"raised Ward")
 	# A 25-point hit stops at the uncracked 75 line. Only
 	# then draw again on the same unrefilled Ward, never on a new one.
-	var opening := ward != null and form == "bolt"
+	var opening := ward != null and (form == "bolt" or id=="usurp")
 	var result: Dictionary = await _observe(id,form,m,d,target,ward,opening)
 	if opening and not result.is_empty() and result.ward_after == 75.0:
 		var first := result.duplicate(true)
@@ -284,6 +284,9 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 		else:
 			loss = maxi(loss,w.before - _voxels(f))
 		await frames(1)
+	# A follow-up rake may land on the final physics step. Include its
+	# still-playing 3D voice in exactly the same window as the event log.
+	_sample(sd,wanted,seen,live,fx,pane)
 	var events := []
 	var impacts := []
 	var times := []
