@@ -244,6 +244,7 @@ func _attach(q: Dictionary, limb: VoxelPart) -> void:
 		note("resisted")
 		_recoil(f,way)
 		return
+	SizeBody.track_pose(lease)
 	p.outcome = "lodge"
 	p.ground = false
 	court.solid._lodge(p,limb,at,way,res)

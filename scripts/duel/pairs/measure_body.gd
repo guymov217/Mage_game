@@ -100,6 +100,12 @@ static func begin(c: Node, f: Fighter, p: VoxelPart, k: float, span: float, whol
 	return lease
 
 
+## Opt in when the animated root needs the step reapplied after each pose rebuild.
+static func track_pose(q: Dictionary) -> void:
+	if q.has("skin"):
+		q.skin.set_meta(&"measure_pose_scale", q.factor)
+
+
 static func finish(c: Node, q: Dictionary) -> void:
 	if q.is_empty() or q.get("finished", false):
 		return
@@ -113,5 +119,7 @@ static func finish(c: Node, q: Dictionary) -> void:
 			p.mass = maxf(0.001, p.mass - float(row[1]))
 			p.remove_meta(BULK)
 	if is_instance_valid(q.get("skin")):
+		if q.skin.has_meta(&"measure_pose_scale"):
+			q.skin.remove_meta(&"measure_pose_scale")
 		q.skin.scale /= float(q.factor)
 	c.note("restored", q.id)

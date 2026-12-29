@@ -269,7 +269,7 @@ func test_director_receipt_and_change_of_side() -> void:
 				t.check(w.affected and notes.get("inflated") == w.target and a.visual.scale.x > skin.x,"the same creature grows")
 				a.memory.summoner = d.caster.wizard.f.slot
 				await Kit.steps(self,3)
-			t.check(not a.has_meta(&"measure_owner") and not a.visual.has_meta(&"balloon_scale") and a.visual.scale.is_equal_approx(skin),"skin and ownership restored")
+			t.check(not a.has_meta(&"measure_owner") and not a.visual.has_meta(&"measure_pose_scale") and a.visual.scale.is_equal_approx(skin),"skin and ownership restored")
 			a.memory.erase("summoner")
 		await shut(d)
 

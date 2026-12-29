@@ -151,3 +151,21 @@ func test_same_flick_held_as_ray_then_interrupted() -> void:
 func test_creature_coat_and_stray() -> void:
 	await windy_beast(ID,false)
 	await windy_beast(ID,true)
+
+
+func test_pin_tracks_the_animated_creature_and_restores_its_pose() -> void:
+	var d := await room("alchemy_toad")
+	d.caster.draw_then_aim = true
+	var a: Creature = d.active[0]
+	var skin := a.visual.scale
+	var c := await cast_at(d,a,BOOK[ID])
+	if t.check(_story_receipt(c,ID,"bolt"),"paid Pinweight Bolt"):
+		var notes: Dictionary = c.told
+		if t.check(await until(HZ,func(): return notes.has("pinned")),"pin attached"):
+			await Kit.steps(self,5)
+			t.check(a.has_meta(&"measure_owner") and a.visual.scale.x < skin.x,"pin survives animated poses, scale "+str(a.visual.scale))
+			a.memory.summoner = d.caster.wizard.f.slot
+			await Kit.steps(self,3)
+			t.check(notes.has("released") and not a.has_meta(&"measure_owner") and not a.visual.has_meta(&"measure_pose_scale") and a.visual.scale.is_equal_approx(skin),"ally recovers its pose and load")
+			a.memory.erase("summoner")
+	await shut(d)

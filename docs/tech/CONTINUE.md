@@ -1,5 +1,9 @@
 # Ordan · Continue development here
 
+## 29 December 2026 · AQ integration
+
+`game/cloud-aq-integration-2026-12-29` combines AP Checked `fe73910`, Balloon `812aed4`, Shards `5fc742c` and Pinweight `a358c23`. The [integration notes](aq_integration.md) cover the animated creature fix, 23/23 AQ cases and 48/48 paid first draws on the combined tree. The final shard and pure runs are pending. GATE.min is 5062. Keep **261/756 through AO**. Next run the full physics gate and review the two AQ orders in play.
+
 ## 29 December 2026 · AP checked integration
 
 `game/cloud-ap-checked-2026-12-29` merges [review](ap_review.md) `5be26e2d` and [batch](ap_cloud_results.md) `bb862dfd` at `4becbe9a`. Runner `58838215` watches compilation from startup, keeps Save in memory and runs after autoload initialization. Official logic passed 528/528 and the toolkit passed 24/24. Four manual cycles held steady. The wall, motion, catalog, book, profile and remaining-order checks passed 31/31.

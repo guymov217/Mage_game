@@ -956,5 +956,5 @@ func animate(a, dt: float) -> void:
 	if _paper:
 		_paper.step(self,mem,age)
 	# The animator and joint rig rebuild the root pose on every tick.
-	if has_meta(&"balloon_scale"):
-		scale *= float(get_meta(&"balloon_scale"))
+	if has_meta(&"measure_pose_scale"):
+		scale *= float(get_meta(&"measure_pose_scale"))

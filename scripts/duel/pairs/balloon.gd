@@ -62,8 +62,7 @@ func _inflate(f: Fighter, p: VoxelPart) -> void:
 	var q := BodyStep.begin(self,f,p,step_k(),span,true)
 	if q.is_empty():
 		return
-	if q.has("skin"):
-		q.skin.set_meta(&"balloon_scale",q.factor)
+	BodyStep.track_pose(q)
 	q["start"] = f.torso.global_position
 	q["born"] = age
 	q["spent"] = 0.0
@@ -176,8 +175,6 @@ func _cut(h: HitEvent, f: Fighter, p: VoxelPart, result: Dictionary, _trial := 0
 
 
 func shrink_back(q: Dictionary) -> void:
-	if is_instance_valid(q.get("skin")):
-		q.skin.remove_meta(&"balloon_scale")
 	super(q)
 	if not retired and is_instance_valid(q.f) and is_instance_valid(q.f.torso):
 		flare(q.f.torso.global_position,q.k)
