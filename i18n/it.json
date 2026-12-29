@@ -1077,5 +1077,20 @@
  "Wynn swears the organ is asleep. A ripple of sound wakes the bellows.": "Wynn giura che l’organo dorme. Un’onda sonora risveglia il mantice.",
  "The teacher sent the chalk flying with a loop that never ends.": "Il docente ha fatto volare il gesso tracciando un otto infinito.",
  "The same three loops gave me frost, then wind. The teacher blamed me.": "Gli stessi tre giri mi hanno dato brina e poi vento. Il docente ha dato la colpa a me.",
- "Learn %s": "Impara %s"
+ "Learn %s": "Impara %s",
+ "Shrinks nearby foes without raising bones.": "Rimpicciolisce i nemici vicini senza animare ossa.",
+ "Shrinks your attacker and can break their grip.": "Rimpicciolisce chi ti attacca e può liberarti dalla presa.",
+ "Bones can hold a grown foe or carry a shrunken one.": "Le ossa possono bloccare un nemico ingrandito o portarne uno rimpicciolito.",
+ "Knocks your attacker back without raising a walker.": "Respinge chi ti attacca senza evocare un camminatore.",
+ "Aim at distant bones with room for a stomping giant.": "Da lontano, serve spazio attorno alle ossa per un gigante che calpesta.",
+ "A bone walker needs nearby bones and room to rise.": "Per animare un camminatore servono ossa vicine e spazio.",
+ "A blade cuts and pushes back your attacker.": "Una lama taglia e respinge chi ti attacca.",
+ "At full range the blade can cut through an old wound.": "A portata massima la lama può recidere dove c’è già una ferita.",
+ "Larger blades make wider cuts.": "Lame più grandi aprono tagli più ampi.",
+ "Shocks your attacker and changes their size.": "Folgorando chi ti attacca ne cambia la taglia.",
+ "If a shocked foe grows, they can topple onto another.": "Un nemico ingrandito dalla scossa può cadere su un altro.",
+ "Shocks your attacker without jumping to others.": "La scossa colpisce solo chi ti attacca e non si propaga.",
+ "Larger sparks jump farther to metal and wet foes.": "Scintille grandi arrivano più lontano su metallo e nemici bagnati.",
+ "Tow the lens with your Ray. Release to leave it in place.": "Trascina la lente col raggio. Rilascia per lasciarla lì.",
+ "The lens resizes targets and shots from either side.": "La lente ridimensiona bersagli e colpi di entrambi i lati."
 }

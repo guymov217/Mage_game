@@ -1077,5 +1077,20 @@
  "Wynn swears the organ is asleep. A ripple of sound wakes the bellows.": "วินน์ยืนยันว่าออร์แกนหลับอยู่ คลื่นเสียงระลอกเดียวก็ปลุกเครื่องสูบลมได้",
  "The teacher sent the chalk flying with a loop that never ends.": "ครูวาดห่วงที่ไม่มีวันสิ้นสุด ชอล์กก็พุ่งออกไป",
  "The same three loops gave me frost, then wind. The teacher blamed me.": "วาดสามห่วงเหมือนเดิม ครั้งแรกได้น้ำค้างแข็ง ครั้งต่อมาได้ลม ครูกลับโทษฉัน!",
- "Learn %s": "เรียนรู้%s"
+ "Learn %s": "เรียนรู้%s",
+ "Shrinks nearby foes without raising bones.": "ย่อศัตรูใกล้ตัวโดยไม่ปลุกกระดูก",
+ "Shrinks your attacker and can break their grip.": "ย่อผู้โจมตีและอาจช่วยให้หลุดจากการจับ",
+ "Bones can hold a grown foe or carry a shrunken one.": "กระดูกอาจยึดศัตรูที่ขยายร่างหรือแบกศัตรูที่ย่อร่าง",
+ "Knocks your attacker back without raising a walker.": "ผลักผู้โจมตีกลับโดยไม่ปลุกโครงกระดูกเดินได้",
+ "Aim at distant bones with room for a stomping giant.": "เมื่อยิงไกล ต้องมีที่ว่างใกล้กระดูกเพื่อปลุกยักษ์เหยียบศัตรู",
+ "A bone walker needs nearby bones and room to rise.": "ต้องมีกระดูกและที่ว่างใกล้ ๆ เพื่อปลุกโครงกระดูกเดินได้",
+ "A blade cuts and pushes back your attacker.": "คมดาบบาดและผลักผู้โจมตีกลับ",
+ "At full range the blade can cut through an old wound.": "ที่ระยะไกลสุด คมดาบอาจตัดขาดตามแผลเดิม",
+ "Larger blades make wider cuts.": "ใบดาบยิ่งใหญ่ รอยตัดยิ่งกว้าง",
+ "Shocks your attacker and changes their size.": "ช็อตผู้โจมตีและเปลี่ยนขนาดร่าง",
+ "If a shocked foe grows, they can topple onto another.": "ศัตรูที่ขยายร่างจากไฟช็อตอาจล้มทับอีกคน",
+ "Shocks your attacker without jumping to others.": "ช็อตผู้โจมตีโดยไม่กระโดดไปหาคนอื่น",
+ "Larger sparks jump farther to metal and wet foes.": "ประกายไฟใหญ่กระโดดไปหาโลหะและศัตรูเปียกได้ไกลขึ้น",
+ "Tow the lens with your Ray. Release to leave it in place.": "ใช้ลำแสงลากเลนส์ ปล่อยเพื่อให้เลนส์อยู่ตรงนั้น",
+ "The lens resizes targets and shots from either side.": "เลนส์เปลี่ยนขนาดเป้าหมายและกระสุนของทั้งสองฝ่าย"
 }

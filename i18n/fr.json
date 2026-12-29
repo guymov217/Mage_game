@@ -1077,5 +1077,20 @@
  "Wynn swears the organ is asleep. A ripple of sound wakes the bellows.": "Wynn jure que l’orgue dort. Une onde sonore réveille le soufflet.",
  "The teacher sent the chalk flying with a loop that never ends.": "Le professeur a fait voler la craie d’une boucle sans fin.",
  "The same three loops gave me frost, then wind. The teacher blamed me.": "Les trois mêmes boucles ont donné du givre, puis du vent. Le professeur m’a accusée.",
- "Learn %s": "Apprendre « %s »"
+ "Learn %s": "Apprendre « %s »",
+ "Shrinks nearby foes without raising bones.": "Réduit les ennemis proches sans relever d’ossements.",
+ "Shrinks your attacker and can break their grip.": "Réduit l’assaillant et peut lui faire lâcher prise.",
+ "Bones can hold a grown foe or carry a shrunken one.": "Les os peuvent retenir un ennemi agrandi ou porter un ennemi réduit.",
+ "Knocks your attacker back without raising a walker.": "Repousse l’assaillant sans relever de marcheur.",
+ "Aim at distant bones with room for a stomping giant.": "De loin, les os ont besoin de place pour lever un géant qui piétine.",
+ "A bone walker needs nearby bones and room to rise.": "Il faut des os proches et de la place pour lever un marcheur.",
+ "A blade cuts and pushes back your attacker.": "Une lame entaille et repousse l’assaillant.",
+ "At full range the blade can cut through an old wound.": "À portée maximale, la lame peut trancher une ancienne plaie.",
+ "Larger blades make wider cuts.": "Les grandes lames font des entailles plus larges.",
+ "Shocks your attacker and changes their size.": "Électrise l’assaillant et change sa taille.",
+ "If a shocked foe grows, they can topple onto another.": "Un ennemi agrandi par la décharge peut tomber sur un autre.",
+ "Shocks your attacker without jumping to others.": "La décharge frappe l’assaillant sans se propager.",
+ "Larger sparks jump farther to metal and wet foes.": "Les grandes étincelles vont plus loin vers le métal et les ennemis mouillés.",
+ "Tow the lens with your Ray. Release to leave it in place.": "Tire la lentille avec le rayon. Relâche pour la laisser là.",
+ "The lens resizes targets and shots from either side.": "La lentille redimensionne cibles et tirs des deux camps."
 }

@@ -1077,5 +1077,20 @@
  "Wynn swears the organ is asleep. A ripple of sound wakes the bellows.": "윈은 오르간이 잠들었다고 우겨. 소리의 물결이 풀무를 깨우지.",
  "The teacher sent the chalk flying with a loop that never ends.": "선생님이 끝없는 고리를 그리자 분필이 날아갔어.",
  "The same three loops gave me frost, then wind. The teacher blamed me.": "똑같은 고리 세 개로 처음엔 서리, 다음엔 바람이 나왔어. 선생님은 내 탓이래!",
- "Learn %s": "%s 배우기"
+ "Learn %s": "%s 배우기",
+ "Shrinks nearby foes without raising bones.": "뼈를 일으키지 않고 주변 적을 축소한다.",
+ "Shrinks your attacker and can break their grip.": "공격자를 축소해 붙잡힌 상태에서 벗어날 수 있다.",
+ "Bones can hold a grown foe or carry a shrunken one.": "뼈로 커진 적을 붙잡거나 작아진 적을 나를 수 있다.",
+ "Knocks your attacker back without raising a walker.": "해골 병사를 일으키지 않고 공격자를 밀쳐낸다.",
+ "Aim at distant bones with room for a stomping giant.": "멀리서 적을 짓밟는 거인을 일으키려면 뼈 주변에 공간이 필요하다.",
+ "A bone walker needs nearby bones and room to rise.": "해골 병사를 일으키려면 근처에 뼈와 빈 공간이 필요하다.",
+ "A blade cuts and pushes back your attacker.": "칼날이 공격자를 베고 밀쳐낸다.",
+ "At full range the blade can cut through an old wound.": "최대 사거리에서는 기존 상처를 따라 잘라낼 수 있다.",
+ "Larger blades make wider cuts.": "칼날이 클수록 더 넓게 벤다.",
+ "Shocks your attacker and changes their size.": "공격자를 감전시키고 크기를 바꾼다.",
+ "If a shocked foe grows, they can topple onto another.": "감전으로 커진 적이 다른 적 위로 쓰러질 수 있다.",
+ "Shocks your attacker without jumping to others.": "공격자만 감전시키며 다른 적에게 전이되지 않는다.",
+ "Larger sparks jump farther to metal and wet foes.": "불꽃이 클수록 더 멀리 있는 금속과 젖은 적에게 튄다.",
+ "Tow the lens with your Ray. Release to leave it in place.": "광선으로 렌즈를 끌다가 놓으면 그 자리에 남는다.",
+ "The lens resizes targets and shots from either side.": "렌즈가 양쪽의 대상과 투사체 크기를 바꾼다."
 }

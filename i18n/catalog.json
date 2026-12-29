@@ -3379,5 +3379,50 @@
  "Learn %s": [
   "scripts/ordan/hub/quest_offer.gd:80",
   "scripts/ordan/hub/academy_journal.gd:285"
+ ],
+ "Shrinks nearby foes without raising bones.": [
+  "scripts/ordan/book/grimoire.gd:248"
+ ],
+ "Shrinks your attacker and can break their grip.": [
+  "scripts/ordan/book/grimoire.gd:250"
+ ],
+ "Bones can hold a grown foe or carry a shrunken one.": [
+  "scripts/ordan/book/grimoire.gd:251"
+ ],
+ "Knocks your attacker back without raising a walker.": [
+  "scripts/ordan/book/grimoire.gd:254"
+ ],
+ "Aim at distant bones with room for a stomping giant.": [
+  "scripts/ordan/book/grimoire.gd:256"
+ ],
+ "A bone walker needs nearby bones and room to rise.": [
+  "scripts/ordan/book/grimoire.gd:257"
+ ],
+ "A blade cuts and pushes back your attacker.": [
+  "scripts/ordan/book/grimoire.gd:260"
+ ],
+ "At full range the blade can cut through an old wound.": [
+  "scripts/ordan/book/grimoire.gd:262"
+ ],
+ "Larger blades make wider cuts.": [
+  "scripts/ordan/book/grimoire.gd:263"
+ ],
+ "Shocks your attacker and changes their size.": [
+  "scripts/ordan/book/grimoire.gd:266"
+ ],
+ "If a shocked foe grows, they can topple onto another.": [
+  "scripts/ordan/book/grimoire.gd:267"
+ ],
+ "Shocks your attacker without jumping to others.": [
+  "scripts/ordan/book/grimoire.gd:270"
+ ],
+ "Larger sparks jump farther to metal and wet foes.": [
+  "scripts/ordan/book/grimoire.gd:271"
+ ],
+ "Tow the lens with your Ray. Release to leave it in place.": [
+  "scripts/ordan/book/grimoire.gd:274"
+ ],
+ "The lens resizes targets and shots from either side.": [
+  "scripts/ordan/book/grimoire.gd:275"
  ]
 }

@@ -1077,5 +1077,20 @@
  "Wynn swears the organ is asleep. A ripple of sound wakes the bellows.": "温恩一口咬定管风琴睡着了。一阵声波却唤醒了风箱。",
  "The teacher sent the chalk flying with a loop that never ends.": "老师画了个没有尽头的环，粉笔就飞了出去。",
  "The same three loops gave me frost, then wind. The teacher blamed me.": "同样三个圈，先给我霜，又给我风。老师却怪我！",
- "Learn %s": "学习%s"
+ "Learn %s": "学习%s",
+ "Shrinks nearby foes without raising bones.": "缩小附近的敌人，不会唤起骸骨。",
+ "Shrinks your attacker and can break their grip.": "缩小攻击者，有机会挣脱其抓握。",
+ "Bones can hold a grown foe or carry a shrunken one.": "骸骨能制住变大的敌人，也能搬走缩小的敌人。",
+ "Knocks your attacker back without raising a walker.": "击退攻击者，不会唤起骸骨行者。",
+ "Aim at distant bones with room for a stomping giant.": "远射时，骸骨周围需有空地才能唤起践踏敌人的巨人。",
+ "A bone walker needs nearby bones and room to rise.": "唤起骸骨行者需要附近有骸骨和空地。",
+ "A blade cuts and pushes back your attacker.": "利刃割伤并击退攻击者。",
+ "At full range the blade can cut through an old wound.": "在最远射程，利刃有机会沿旧伤切断肢体。",
+ "Larger blades make wider cuts.": "刀刃越大，切口越宽。",
+ "Shocks your attacker and changes their size.": "电击攻击者并改变其大小。",
+ "If a shocked foe grows, they can topple onto another.": "被电击后变大的敌人可能倒下压到其他人。",
+ "Shocks your attacker without jumping to others.": "电击攻击者，电流不会跳到其他人身上。",
+ "Larger sparks jump farther to metal and wet foes.": "电火花越大，越能跳到远处的金属和湿身敌人身上。",
+ "Tow the lens with your Ray. Release to leave it in place.": "用射线拖动透镜，松开后透镜会停在原地。",
+ "The lens resizes targets and shots from either side.": "透镜能改变双方目标和弹体的大小。"
 }
