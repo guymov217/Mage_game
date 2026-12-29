@@ -61,10 +61,18 @@ def verify(stage, log):
         actual = re.findall(r"^ok +([\w.]+) ", log, re.M)
         return len(actual), sorted(actual) == sorted(expected) and f"{len(actual)} passed, 0 failed" in log
     games = rows("RESULT ")
-    header, = rows("START ")
+    headers = rows("START ")
+    if len(headers) != 1:
+        return len(games), False
+    header = headers[0]
     active = set(header["active_pairs"])
     ap = set(ORDERS.split(","))
-    pool_ok = active == ap if stage == "only" else (ap <= active if stage == "all" else active.isdisjoint(ap))
+    registry = json.loads((ROOT / "data/pairs.json").read_text())
+    wide = {key for key in registry if "+" in key and not key.endswith("+")}
+    expected = {"only": ap, "all": wide, "skip": wide - ap}[stage]
+    pool_ok = active == expected and len(header["active_pairs"]) == len(expected)
+    settings = dict(tier=5, foe_tier=4, hz=120, start=1, count=12, pairs=True)
+    pool_ok = pool_ok and settings.items() <= header.items()
     return len(games), pool_ok and [g["seed"] for g in games if g["ended"]] == list(range(1, 13)) and len(games) == 12
 
 
@@ -84,8 +92,12 @@ def run(stage):
     with path.open("w") as stream:
         rc = subprocess.call(cmd, env=env, stdout=stream, stderr=subprocess.STDOUT)
     log = path.read_text(errors="replace")
-    count, ok = verify(stage, log)
     errors = [line for line in log.splitlines() if "ERROR:" in line or line.startswith("FAIL")]
+    try:
+        count, ok = verify(stage, log)
+    except (KeyError, ValueError, TypeError) as exc:
+        count, ok = 0, False
+        errors.append(f"Invalid probe output: {exc}")
     result = dict(stage=stage, command=cmd, seconds=round(time.monotonic()-start, 3),
                   count=count, rc=rc, errors=errors, passed=ok and not rc and not errors)
     (home / "result.json").write_text(json.dumps(result, indent=2))
