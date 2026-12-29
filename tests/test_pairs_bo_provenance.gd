@@ -94,7 +94,8 @@ func _rider(notes: Dictionary, id: String, uid: int, coat: bool, _owner_id: int)
 			var part := notes.get("first_wound") as VoxelPart
 			return is_instance_valid(part) and is_instance_valid(part.fighter) and part.fighter.get_instance_id()==uid
 		"thorn_ball":
-			var part := notes.get("bite") as VoxelPart
+			# The coat opens curled and retires on its first retaliatory thorn.
+			var part := notes.get("thorn" if coat else "bite") as VoxelPart
 			return is_instance_valid(part) and is_instance_valid(part.fighter) and part.fighter.get_instance_id()==uid
 		"root_lurker":
 			var part := notes.get("bite") as VoxelPart

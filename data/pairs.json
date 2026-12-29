@@ -18021,6 +18021,7 @@
         "form": "burst",
         "when": [
           "close",
+          "healthy_arm",
           "no_ward"
         ],
         "why": "Catch a close rush with a spray of darts."
@@ -18031,6 +18032,7 @@
           "near",
           "runs",
           "on_floor",
+          "healthy_arm",
           "no_ward"
         ],
         "why": "Set a curtain across wet footsteps."
@@ -18040,6 +18042,7 @@
         "when": [
           "near",
           "still",
+          "healthy_arm",
           "no_ward"
         ],
         "why": "Send a tracker along a steady blood jet."
@@ -18048,6 +18051,7 @@
         "form": "bolt",
         "when": [
           "far",
+          "healthy_arm",
           "no_ward"
         ],
         "why": "Open the hunt at range with a paid dart."
