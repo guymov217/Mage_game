@@ -80,6 +80,7 @@ func push(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Variant = 
 			if teams and (e.ev as HitEvent).caster_id != ev.caster_id:
 				continue
 			if e.part == part and e.f == f and not own and not Knockback.own_push.has((e.ev as HitEvent).get_instance_id()) and int(e.get("cast", -1)) == cast:
+				e["merged"] = true
 				e.jv = (e.jv as Vector3) + jv
 				e.J = (e.jv as Vector3).length()
 				e.pJ = e.J
@@ -115,6 +116,18 @@ func push(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Variant = 
 		_order[fid] = _order.size()
 	_q.append({"ev": ev, "f": f, "part": part, "J": j, "face": face, "d": d, "seq": _seq, "fo": int(_order[fid]), "sever": ev.can_sever, "pJ": pj})
 	_seq += 1
+
+
+## Only an unmerged point hit still waiting in this court can carry a fragment.
+## The callback dies with its entry, even if the limb vanishes before drain.
+func on_strike(ev: HitEvent, f: Fighter, part: VoxelPart, cast: int, callback: Callable) -> void:
+	if cast < 0 or ev.radius_m > 0.0 or ev.has_meta(&"shard_claimed"):
+		return
+	for e: Dictionary in _q:
+		if e.ev == ev and e.f == f and e.part == part and e.get("cast", -1) == cast and not e.has("merged"):
+			ev.set_meta(&"shard_claimed", true)
+			e["on_strike"] = callback
+			return
 
 
 ## Every part an area HitEvent reaches on `f` (SpellHits.area), queued. An area event (radius_m > 0) must come this way, not
@@ -205,6 +218,10 @@ func drain() -> void:
 		var res := SpellHits.apply(e.ev, e.f, e.part, float(e.J), e.face, bool(e.sever), e.get("way", Vector3.ZERO), float(e.pJ))
 		if not res.is_empty():
 			res["contact_point"] = e.face if e.face is Vector3 else e.ev.point
+		if e.has("on_strike") and not e.has("merged"):
+			var callback: Callable = e.on_strike
+			if callback.is_valid():
+				callback.call(e.ev, e.f, e.part, res)
 		landed_n += 1
 		landed.emit(e.ev, e.f, e.part, res)
 	_q = wait

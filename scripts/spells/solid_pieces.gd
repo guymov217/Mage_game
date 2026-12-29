@@ -249,6 +249,79 @@ func spawn(o: Dictionary) -> Piece:
 	return p
 
 
+## Save the point in limb space while this exact paid contact waits in the queue.
+func after_strike(h: HitEvent, part: VoxelPart, o: Dictionary) -> void:
+	if not is_instance_valid(h) or not is_instance_valid(part) or not part.is_inside_tree():
+		return
+	var f: Fighter = part.fighter
+	var caster: Fighter = o.get("caster")
+	if not _shard_target(caster, h.caster_id, f, part):
+		return
+	var court := get_parent() as Courtyard
+	var receipt := {"part":part.get_instance_id(), "target":f.get_instance_id(), "slot":f.slot,
+		"caster":h.caster_id, "point":part.to_local(h.point), "piece":o.duplicate(),
+		"way":part.global_basis.inverse() * h.velocity.normalized()}
+	court.hits.on_strike(h, f, part, o.cast, _spent_landed.bind(receipt))
+
+
+func _shard_target(caster: Fighter, slot: int, f: Fighter, part: VoxelPart) -> bool:
+	var court := get_parent() as Courtyard
+	if court == null or not is_instance_valid(caster) or not is_instance_valid(f) or f is Creature:
+		return false
+	if caster == f or caster.slot != slot or f.untouchable or SpellHits.teammate(slot, f):
+		return false
+	for actor: Fighter in [caster, f]:
+		if actor.slot < 0 or actor.slot >= court.wizards.size() or not actor.is_inside_tree():
+			return false
+		var wizard: Wizard = court.wizards[actor.slot]
+		if not is_instance_valid(wizard) or wizard.f != actor:
+			return false
+	return part.fighter == f and not part.stone and not part.missing and not part.severed
+
+
+func _spent_landed(h: HitEvent, f: Fighter, part: VoxelPart, res: Dictionary, receipt: Dictionary) -> void:
+	if res.get("injured_part", 0) != receipt.part or res.get("blocked", false) or res.get("stopped", false):
+		return
+	if not is_instance_valid(f) or not is_instance_valid(part) or not part.is_inside_tree():
+		return
+	if res.get("cloth_only", false) or not is_instance_valid(receipt.piece.caster):
+		return
+	if receipt.target != f.get_instance_id() or receipt.slot != f.slot or receipt.part != part.get_instance_id():
+		return
+	if h.caster_id != receipt.caster or not _shard_target(receipt.piece.caster, h.caster_id, f, part):
+		return
+	embed_spent(receipt.piece, part, part.to_global(receipt.point), part.global_basis * (receipt.way as Vector3))
+
+
+## Enter the ordinary lodge / ride / knock-out cycle without ever entering
+## FLY or emitting a second contact. A collider corner or an empty wound
+## cannot hold a tip. Decorative debris never reaches this path.
+func embed_spent(o: Dictionary, part: VoxelPart, at: Vector3, direction: Vector3) -> Piece:
+	if not is_instance_valid(part) or part.missing or part.severed or not part.is_inside_tree():
+		return null
+	var caster: Fighter = o.get("caster")
+	if not is_instance_valid(caster) or not _shard_target(caster, caster.slot, part.fighter, part):
+		return null
+	if not at.is_finite() or not direction.is_finite() or direction.is_zero_approx():
+		return null
+	var dir := direction.normalized()
+	var probe := Piece.new()
+	probe.size_m = float(o.size_m)
+	var res := {"kind":"lodge"}
+	if not flesh_at(part, at, dir, sunk_depth(probe, part, dir, res)):
+		return null
+	var p := spawn(o.merged({"energy":false, "heat":0.0, "wet":0.0, "charge":0.0, "can_sever":false,
+		"bounces":0, "clash":false, "on_contact":Callable(), "vel":Vector3.ZERO, "pos":at, "basis":basis_fwd(dir)}, true))
+	p.contacts = 1
+	p.hits = 1
+	p.hit_age = 0.0
+	p.outcome = "lodge"
+	_lodge(p, part, at, dir, res)
+	p.vox0 = 1
+	stats.lodge += 1
+	return p
+
+
 ## May a blow of this form's matter sever (blow.sever: the form's; forms.<form>.sever in the data).
 static func form_severs(form: String) -> bool:
 	var fd: Dictionary = (SolidMatter.data().get("forms", {}) as Dictionary).get(form, {})

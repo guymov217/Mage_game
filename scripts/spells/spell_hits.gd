@@ -260,6 +260,8 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 	var touched: Dictionary = cast.get("touched", {}) if shared else ev.get_meta(&"touched", {})
 	var key := part.get_instance_id()
 	var h := hit_dict(ev, part, J, face, sever and not severed_once(ev) and not touched.has(key))
+	if f.has_meta(&"ar_bigfoot_guard") and ev.radius_m <= 0.0 and float(h.impulse) > 0.0:
+		f.get_meta(&"ar_bigfoot_guard").call(ev, h)
 	touched[key] = true
 	ev.set_meta(&"touched", touched)
 	if shared:

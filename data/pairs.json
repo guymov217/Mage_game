@@ -3,6 +3,12 @@
   "blades+fire": {"script": "res://scripts/duel/pairs/searing.gd", "tuning": "lab.searing",
     "forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"],
     "bot": [{"form": "bolt", "when": ["he_draws", "near", "no_ward"], "why": "an exposed sleeve while he draws", "arm": true}]},
+  "shadow+size": {"script": "res://scripts/duel/pairs/sundial.gd", "tuning": "lab.sundial",
+    "forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"],
+    "bot": [{"form": "burst", "when": ["close", "no_ward"], "why": "Catch nearby silhouettes in one puff."},
+      {"form": "wall", "when": ["near", "runs", "on_floor", "no_ward"], "why": "Lay smoke across his path."},
+      {"form": "beam", "when": ["near", "still", "no_ward"], "why": "Trace the stationary silhouette."},
+      {"form": "bolt", "when": ["far", "no_ward"], "why": "Send the wisp down the open lane."}]},
   "telekinesis+life": {"script": "res://scripts/duel/pairs/bonesetter.gd", "tuning": "lab.bonesetter",
     "forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"],
     "bot": [{"form": "nova", "when": ["own_break"], "why": "own broken limb"},
@@ -10825,6 +10831,56 @@
       }
     ]
   },
+  "size+psychic": {
+    "script": "res://scripts/duel/pairs/scale_vertigo.gd",
+    "tuning": "lab.scale_vertigo",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Fan the lenses across a close approach."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Set a refracting screen across the runner’s path."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Hold the broad lens on a stationary opponent."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Give the lens room to swell before contact."
+      }
+    ]
+  },
   "size+blades": {
     "script": "res://scripts/duel/pairs/waxing.gd",
     "tuning": "lab.waxing",
@@ -10927,6 +10983,16 @@
       }
     ]
   },
+  "size+metal": {
+    "script": "res://scripts/duel/pairs/wrench.gd", "tuning": "lab.wrench",
+    "forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"],
+    "bot": [
+      {"form":"burst", "when":["close","no_ward"], "why":"Fan iron shot across the rush."},
+      {"form":"wall", "when":["near","runs","no_ward"], "why":"Raise magnetic jaws across the crossing."},
+      {"form":"beam", "when":["near","still","no_ward"], "why":"Keep the stream on one exposed plate."},
+      {"form":"bolt", "when":["far","no_ward"], "why":"Give the pellet room to grow and tear loose iron."}
+    ]
+  },
   "size+lightning": {
     "script": "res://scripts/duel/pairs/spark_fork.gd",
     "tuning": "lab.spark_fork",
@@ -11027,5 +11093,376 @@
         "why": "Park a lens in the long lane."
       }
     ]
-  }
+  },
+  "size+levitation": {
+    "script": "res://scripts/duel/pairs/balloon.gd",
+    "tuning": "lab.balloon",
+    "forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"],
+    "bot": [
+      {"form": "burst", "when": ["close", "no_ward"], "why": "Float a crowd away from the wand."},
+      {"form": "wall", "when": ["near", "runs", "on_floor", "no_ward"], "why": "Hang a buoyant curtain across the runner."},
+      {"form": "beam", "when": ["near", "still", "he_draws", "no_ward"], "why": "Lift a stationary rival while the pen is busy."},
+      {"form": "bolt", "when": ["far", "no_ward"], "why": "Give the balloon room to swell."}
+    ]
+  },
+  "metal+size": {
+    "script": "res://scripts/duel/pairs/pinweight.gd",
+    "tuning": "lab.pinweight",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Spread three steel spools across a rush."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Hang a rack over the crossing."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "instant": true,
+        "why": "Feed the press while the target stands still."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "instant": true,
+        "why": "Send a single steering weight down the lane."
+      }
+    ]
+  },
+  "psychic+size": {
+    "script": "res://scripts/duel/pairs/wand_scale.gd",
+    "tuning": "lab.wand_scale",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "faces_me",
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "Load the raised wand."
+      },
+      {
+        "form": "nova",
+        "when": [
+          "faces_me",
+          "close",
+          "no_ward"
+        ],
+        "why": "Catch nearby eyes."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "faces_me",
+          "still",
+          "no_ward"
+        ],
+        "why": "Keep the staff growing along a steady sight line."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "faces_me",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Hang the measuring eye across the approach."
+      }
+    ]
+  },
+  "blood+size": {
+    "script": "res://scripts/duel/pairs/ar_seam.gd",
+    "tuning": "lab.ar_seam",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "healthy_arm",
+          "no_ward"
+        ],
+        "why": "Open a cut at close quarters."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "open_cut",
+          "healthy_arm",
+          "no_ward"
+        ],
+        "why": "Catch the bleeding runner between the teeth."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "open_cut",
+          "healthy_arm",
+          "no_ward"
+        ],
+        "why": "Hold the jet on exposed skin."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "open_cut",
+          "healthy_arm",
+          "no_ward"
+        ],
+        "why": "Reach a second wound with the dart."
+      }
+    ]
+  },
+  "arcane+size": {
+    "script": "res://scripts/duel/pairs/ar_bigfoot.gd",
+    "tuning": "lab.ar_bigfoot",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Catch a closing rival in a fan of heavy hands."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "Keep weight on the drawing arm."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "Load the wand arm before release.",
+        "arm": true
+      }
+    ]
+  },
+  "size+life": {
+    "script": "res://scripts/duel/pairs/hopvine.gd",
+    "tuning": "lab.hopvine",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Trip the leading boot."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Grow a hedge across the run."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Thicken a whip on the planted feet."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Give the seed room to bind both legs."
+      }
+    ]
+  },
+  "life+size": {
+    "script": "res://scripts/duel/pairs/ar_cushion.gd",
+    "tuning": "lab.ar_cushion",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Fan seeds across the approach."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Grow padding across the running lane."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Inflate a pod under the steady ray."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Plant cover with a long seed shot."
+      }
+    ]
+  },
+  "size+blood": {
+    "script": "res://scripts/duel/pairs/red_lens.gd",
+    "tuning": "lab.red_lens",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Focus a short spray on the exposed cut."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Screen the path of a running foe."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Hold the lens on the stationary foe."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Spread the threads across the exposed side."
+      }
+    ]
+  },
+  "size+shadow": {"script": "res://scripts/duel/pairs/dusk_spire.gd", "tuning": "lab.dusk_spire",
+    "forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"],
+    "bot": [
+      {"form":"burst","when":["close","no_ward"],"why":"Break the line at his feet."},
+      {"form":"wall","when":["near","runs","on_floor","no_ward"],"why":"Screen his crossing."},
+      {"form":"beam","when":["near","still","no_ward"],"why":"Raise a seam of smoke along the ray."},
+      {"form":"bolt","when":["far","no_ward"],"why":"Grow a tall screen in flight."}]}
 }

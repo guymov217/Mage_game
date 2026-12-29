@@ -955,3 +955,11 @@ func animate(a, dt: float) -> void:
 		motion.step(a,self,dt)
 	if _paper:
 		_paper.step(self,mem,age)
+	# The animator and joint rig rebuild the root pose on every tick.
+	if has_meta(&"measure_pose_scale"):
+		scale *= float(get_meta(&"measure_pose_scale"))
+	# This section has a fresh animated transform every step.
+	if has_meta(&"ar_bigfoot_section"):
+		var section: Dictionary = get_meta(&"ar_bigfoot_section")
+		if is_instance_valid(section.skin):
+			section.skin.scale *= float(section.factor)

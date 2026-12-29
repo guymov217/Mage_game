@@ -5368,12 +5368,13 @@ func control(dt: float, inp_in: Dictionary) -> void:
 			if feet[side]:
 				feet[side].swing = true
 		elif standing and grounded:
+			var stride := step_len * float(shin.get_meta(&"ar_bigfoot_stride", thigh.get_meta(&"ar_bigfoot_stride", 1.0)))
 			# (The whole of it, and the leg's end after it, in one call of the C++ core where that is there: VoxelCore.leg_plant, held to these lines by tests/test_native.gd.
 			# Not a man getting up, nor a foot with no record yet: those are the script's.)
 			if Greedy.plant_ok and not rising and feet[side] != null and Greedy.nc != null:
-				_leg_plant_native(side, thigh, shin, f, leg_f, leg_now, t_pos, t_rot, yaw_q, ground_y, plant_speed, step_len, move_dir, hop_k, sprint, wants_move, move_amt, leg_avg, dt)
+				_leg_plant_native(side, thigh, shin, f, leg_f, leg_now, t_pos, t_rot, yaw_q, ground_y, plant_speed, stride, move_dir, hop_k, sprint, wants_move, move_amt, leg_avg, dt)
 				continue
-			var pose := _leg_plant(side, thigh, shin, leg_f, leg_now, hip, t_pos, yaw_q, t_inv, ground_y, plant_speed, step_len, move_dir, hop_k, sprint, wants_move, move_amt, leg_avg, l1, l2, dt)
+			var pose := _leg_plant(side, thigh, shin, leg_f, leg_now, hip, t_pos, yaw_q, t_inv, ground_y, plant_speed, stride, move_dir, hop_k, sprint, wants_move, move_amt, leg_avg, l1, l2, dt)
 			thigh_q = pose[0]
 			bend = pose[1]
 		else:
@@ -7044,7 +7045,8 @@ func _drive_arm(side: String, inp: Dictionary, live: bool, power: bool, stam_f: 
 	# changed nothing, where the step is not a plain one after all (a punch, a throw, a hand caught behind the back...), and the script's own drive
 	# goes on from here. With `keep_dt` given (control: the time since the arm was last kept out of his body) the core keeps it out as well, after the
 	# drive, and says so in _arm_kept.)
-	if Greedy.arm_drive_ok and not cold_arm and not crawling and held_item == null and throw_anim == null and shove_t <= 0.0 \
+	var weighted: bool = has_meta(&"ar_bigfoot_arm") and side == get_meta(&"ar_bigfoot_arm").side
+	if Greedy.arm_drive_ok and not weighted and not cold_arm and not crawling and held_item == null and throw_anim == null and shove_t <= 0.0 \
 			and reach[side] == null and off_goal == null and grip_wait <= 0.0:
 		if w != null and not w.is_shield:
 			if (not two_handed or (side == two_side and Greedy.two_ok)) and _drive_blade_plain(side, inp, w, upper, fore, e_was, af, af_now, power, stam_f, blood_f, t_pos, t_rot, yaw_q, dt, keep_dt):
@@ -7185,6 +7187,8 @@ func _drive_arm(side: String, inp: Dictionary, live: bool, power: bool, stam_f: 
 	var reach_on: bool = w != null and not w.is_shield and absf(thr_used) < 0.05 and (power_now or swing_hold[side] > 0.0)
 	swing_reach[side] = move_toward(float(swing_reach[side]), 1.0 if reach_on else 0.0, (12.0 if reach_on else 2.5) * dt)
 	var target := hand_target_local(side, hp_used, thr_used)
+	if weighted:
+		target = get_meta(&"ar_bigfoot_arm").motor.call(target, shoulder[side], dt)
 	# The spell moves the motor's targets, never a limb's transform.
 	if cold_arm:
 		var lock: Dictionary = get_meta(&"cold_twist")
@@ -10455,6 +10459,9 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 	# coming off, not by a knock-out first.)
 	if neck_cut:
 		dmg *= float(sever_rules.get("neck_hp_share", 1.0))
+	# Record the actual wound after shields, stone and neck redirection.
+	if dmg > 0.0 and part.hp > 0.0:
+		res["injured_part"] = part.get_instance_id()
 	part.hp = maxf(0.0, part.hp - dmg)
 	res.dmg = dmg
 	# Blood runs from every cut and stab that opened the skin (a bruise does not bleed).

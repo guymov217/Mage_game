@@ -80,10 +80,10 @@ static func _spells(c: Node, best: Dictionary, point: Vector3) -> void:
 			_offer(c, best, point, flash.light, float(flash.k), -2)
 
 
-static func sample(c: Node, foot: Vector3, height: float) -> Dictionary:
+static func sample(c: Node, foot: Vector3, height: float, receiver := Vector3.INF) -> Dictionary:
 	if not foot.is_finite():
 		return {}
-	var point := foot + UP * minf(1.06, height * 0.62)
+	var point := receiver if receiver.is_finite() else foot + UP * minf(1.06, height * 0.62)
 	if Drift._smoke(c, point, point + UP * 0.06):
 		return {}
 	for area: Dictionary in c.dark:

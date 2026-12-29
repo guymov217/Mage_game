@@ -770,6 +770,10 @@ func _go_out(ev: CastEvent) -> void:
 			ev.lock_normal = -turned
 			if spec.form == "beam" and not _beam.is_empty():
 				_beam.dir = turned
+	if is_instance_valid(wizard) and is_instance_valid(wizard.f) and wizard.f.has_meta(&"scale_vertigo"):
+		var lens: Node = wizard.f.get_meta(&"scale_vertigo")
+		if is_instance_valid(lens):
+			lens.adjust_placement(ev)
 	if spec.form == "wall":
 		_raised_wall(ev)
 	if show_placeholder and wizard.get_parent() != null:

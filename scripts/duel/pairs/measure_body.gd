@@ -68,14 +68,14 @@ class Contacts extends RefCounted:
 		return ready
 
 
-static func begin(c: Node, f: Fighter, p: VoxelPart, k: float, span: float) -> Dictionary:
+static func begin(c: Node, f: Fighter, p: VoxelPart, k: float, span: float, whole := false) -> Dictionary:
 	if f.has_meta(BUSY) or f.torso.freeze or not c.mobile(f) or k == 1.0:
 		return {}
 	var duration: float = span if f == c.source else c.control(f, span)
 	if duration <= 0.0:
 		return {}
 	var lease := {"p":p, "f":f, "k":k, "end":c.age + duration, "id":f.get_instance_id(),
-		"parts":[], "feet":c.spec.form == "rune", "vel":Vector3.ZERO, "at":p.global_position}
+		"parts":[], "feet":c.spec.form == "rune" and not whole, "vel":Vector3.ZERO, "at":p.global_position}
 	var beast := f is Creature
 	var boots := RuneTrap.shins_of(f) if lease.feet and not beast else []
 	for limb: VoxelPart in f.parts:
@@ -102,6 +102,12 @@ static func begin(c: Node, f: Fighter, p: VoxelPart, k: float, span: float) -> D
 	return lease
 
 
+## Opt in when the animated root needs the step reapplied after each pose rebuild.
+static func track_pose(q: Dictionary) -> void:
+	if q.has("skin"):
+		q.skin.set_meta(&"measure_pose_scale", q.factor)
+
+
 static func finish(c: Node, q: Dictionary) -> void:
 	if q.is_empty() or q.get("finished", false):
 		return
@@ -115,5 +121,7 @@ static func finish(c: Node, q: Dictionary) -> void:
 			p.mass = maxf(0.001, p.mass - float(row[1]))
 			p.remove_meta(BULK)
 	if is_instance_valid(q.get("skin")):
+		if q.skin.has_meta(&"measure_pose_scale"):
+			q.skin.remove_meta(&"measure_pose_scale")
 		q.skin.scale /= float(q.factor)
 	c.note("restored", q.id)

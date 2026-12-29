@@ -5998,6 +5998,14 @@
     "impl": true,
     "doc": "Stake. Maximum duration of one shadow catch. Never refreshed by a moving stake or successive light samples."
   },
+  "combo.shadow_size.long_ratio": {"value": 1.15, "impl": true, "doc": "Shadow then Size, projected ground length in body heights."},
+  "lab.sundial": {"value": {
+    "strike_mps": 21, "bolt_mps": 25, "beam_m": 16, "hit_k": 0.62, "pit_m": 0.053, "push_mps": 1.95,
+    "tell_s": 0.19, "step_s": 3.2, "arm_s": 0.32, "probe_s": 0.05, "burst_m": 2.45, "nova_m": 3.4,
+    "wall_n": 9, "wall_half": 2.65, "wall_m": 0.73, "rune_m": 1.48, "block_m": 1.85, "root_m": 1.62,
+    "min_m": 0.28, "max_m": 4.6, "range_m": 9.5, "flame_lux": 5, "push_per_lux": 1, "spell_lux": 6.5,
+    "moon_k": 0.32, "drop_m": 7, "boss_k": 0.38, "stride_k": 0.86, "flash_s": 0.4
+  }, "impl": true, "doc": "docs/tech/aq_sundial.md. Shadow contact, projection, response and field dimensions."},
   "lab.shadow_stake": {
     "value": {
       "strike_mps": 21,
@@ -11651,6 +11659,43 @@
     "impl": true,
     "doc": "A single heavy skeleton uses the scale of the travelling femur. It climbs low steps and stamps at its own feet."
   },
+  "lab.scale_vertigo": {
+    "value": {
+      "strike_mps": 17.76,
+      "life_s": 11.35,
+      "arm_s": 0.61,
+      "beam_m": 15.8,
+      "coat_m": 2.67,
+      "reach_m": 1.92,
+      "read_s": 0.034,
+      "rune_m": 1.58,
+      "wall_n": 5,
+      "half_m": 2.21,
+      "wall_m": 1.38,
+      "raise_m": 2.39,
+      "nova_m": 4.13,
+      "ring_m": 2.37,
+      "burst_m": 4.39,
+      "zone_s": 1.67,
+      "damage_n": 9,
+      "speed_mps": 20.9,
+      "burst_deg": 13.1,
+      "beam_width": 0.37,
+      "bolt_m": 0.09,
+      "pit_m": 0.053,
+      "impact": 0.48,
+      "push_mps": 1.56,
+      "radius_m": 0.124,
+      "span_s": 5.0
+    },
+    "impl": true,
+    "doc": "Size then Psychic. Sight at accepted contact distorts only ground range for the payload share of span_s."
+  },
+  "combo.vertigo.range_mult": {
+    "value": 0.64,
+    "impl": true,
+    "doc": "Fraction of intended horizontal ground range. Reversed Size uses the reciprocal."
+  },
   "lab.waxing": {
     "value": {
       "strike_mps": 17.76,
@@ -11731,6 +11776,21 @@
     "impl": true,
     "doc": "Minimum measured body mass for one topple to pressure a thin wooden or ice panel."
   },
+  "lab.wrench": {
+    "value": {
+      "strike_mps": 17.8, "life_s": 11.35, "arm_s": 0.61, "beam_m": 15.8,
+      "coat_m": 2.67, "reach_m": 1.92, "read_s": 0.034, "rune_m": 1.58,
+      "wall_n": 5, "half_m": 2.21, "wall_m": 1.38, "raise_m": 2.39,
+      "ring_m": 2.37, "zone_s": 1.67, "damage_n": 9, "speed_mps": 21.8,
+      "burst_deg": 13.1, "beam_width": 0.31, "beam_tick": 0.22,
+      "pit_m": 0.054, "impact": 0.66, "push_mps": 1.9, "radius_m": 0.12,
+      "pull_s": 0.48, "pull_mps": 3.2, "plate_m": 0.24, "anchor_m": 0.92, "break_m": 3.0,
+      "fixture_scale": 1.35, "fixture_radius_m": 3.6, "fixture_speed": 10.5,
+      "fixture_n": 2, "fixture_J": 7.0, "fixture_strength": 32.0
+    },
+    "impl": true,
+    "doc": "Wrench. Reached size sets iron impulse, plate attraction and the threshold for pulling weak fixtures loose."
+  },
   "lab.spark_fork": {
     "value": {
       "strike_mps": 17.76,
@@ -11802,5 +11862,306 @@
     },
     "impl": true,
     "doc": "One two-way aperture per parked disc. Three sequential steps on a threaded Burst stop at the ordinary size limit."
+  },
+  "combo.balloon.push_mult": {
+    "value": 1.65, "impl": true,
+    "doc": "Balloon amplifies subsequent unbraced horizontal pushes within the room and combo limits."
+  },
+  "lab.balloon": {
+    "value": {
+      "strike_mps": 17.76, "life_s": 11.35, "arm_s": 0.61, "read_s": 0.034,
+      "beam_m": 15.8, "beam_width": 0.37, "coat_m": 2.67, "reach_m": 1.92,
+      "rune_m": 1.58, "wall_n": 5, "half_m": 2.21, "wall_m": 1.38,
+      "raise_m": 2.39, "ring_m": 2.37, "zone_s": 1.95, "damage_n": 9,
+      "speed_mps": 14.8, "burst_deg": 13.1, "radius_m": 0.127,
+      "pit_m": 0.062, "impact": 0.65, "push_mps": 2.35,
+      "rise_mps": 1.32, "bob_mps": 0.58, "gust_mps": 0.94, "brace_m": 0.49,
+      "roof_m": 0.53, "deck_m": 2.25, "thick_m": 0.14, "loft_m": 0.92,
+      "sway_m": 0.15, "headroom_m": 2.12, "stock_n": 5, "stock_m": 1.34
+    },
+    "impl": true,
+    "doc": "Balloon: growing shells, a short buoyant body step, loose cargo and the swaying Raise deck."
+  },
+  "combo.unshrunk_slug.wriggle_s": {
+    "value": 1.05,
+    "impl": true,
+    "doc": "Metal then Size. Shared control ceiling for one full-size slug on a half-size body."
+  },
+  "lab.pinweight": {
+    "value": {
+      "life_s": 8.0,
+      "strike_mps": 18.5,
+      "slug_kg": 0.8,
+      "length_m": 0.146,
+      "impact": 0.62,
+      "pit_m": 0.044,
+      "push_mps": 1.68,
+      "burst_rad": 0.19,
+      "burst_hold": 1.28,
+      "beam_m": 15.0,
+      "feed_s": 0.15,
+      "beam_hold": 1.4,
+      "rack_half": 2.55,
+      "rack_height": 2.38,
+      "rack_n": 7,
+      "zone_s": 3.4,
+      "rack_reach": 1.46,
+      "nova_m": 4.8,
+      "rune_m": 1.55,
+      "arm_s": 0.29,
+      "roll_mps": 7.5,
+      "seek_m": 6.3,
+      "coat_m": 9.0,
+      "brake": 0.09,
+      "wriggle_hz": 3.2,
+      "effort": 0.55,
+      "break_m": 1.75,
+      "turn_deg": 42.0
+    },
+    "impl": true,
+    "doc": "interactions.json metal + size. Shared impulse ledger, fixed steel spool, bounded relative load and one escape window."
+  },
+  "lab.wand_scale": {
+    "value": {
+      "beam_m": 16.0,
+      "arm_s": 0.55,
+      "strike_mps": 18.4,
+      "span_s": 1.48,
+      "staff": 2.05,
+      "twig": 0.48,
+      "heavy": 1.56,
+      "light": 0.68,
+      "ray_s": 0.24,
+      "second": 1.26,
+      "rise_s": 0.16,
+      "fall_s": 0.18,
+      "beast_k": 0.17,
+      "boss_k": 0.06
+    },
+    "impl": true,
+    "doc": "Psychic + Size. Grip-centred wand length, load and one bounded reach change. Ray deepens the same lease."
+  },
+  "combo.blood_size.wound_step": {
+    "value": 0.48,
+    "impl": true,
+    "doc": "One proportional step at payload power, shared across both cut edges."
+  },
+  "lab.ar_seam": {
+    "value": {
+      "strike_mps": 22,
+      "arm_s": 0.52,
+      "beam_m": 16,
+      "life_s": 14,
+      "push_mps": 1.8,
+      "hit_k": 0.72,
+      "gate_m": 0.97,
+      "wall_n": 7,
+      "wall_half_m": 2.55,
+      "nova_m": 3.95,
+      "burst_m": 4.13,
+      "rune_m": 1.44,
+      "raise_m": 2.4,
+      "beat_s": 0.108,
+      "scan_s": 0.05,
+      "reply_m": 2.9,
+      "post_s": 3.9,
+      "pit_m": 0.052,
+      "depth": [
+        0.28,
+        0.35,
+        0.42
+      ],
+      "half_deg": 46,
+      "edge_m": 0.154,
+      "near_m": 1.12,
+      "flow_s": 2.4,
+      "bleed_max": 1.6,
+      "lip_cells": 9,
+      "pull_s": 0.38,
+      "pace": 0.78,
+      "close_max": 0.75
+    },
+    "impl": true,
+    "doc": "Blood then Size. One paid wet edge and at most one neighbouring wound. See docs/tech/ar_seam.md."
+  },
+  "lab.ar_bigfoot": {
+    "value": {
+      "life_s": 8.4,
+      "strike_mps": 19.8,
+      "arm_s": 0.48,
+      "rise_s": 0.36,
+      "scan_s": 0.042,
+      "beam_m": 15.7,
+      "bolt_mps": 23.2,
+      "burst_deg": 9.2,
+      "nova_m": 4.27,
+      "post_n": 6,
+      "half_m": 2.14,
+      "rise_m": 2.72,
+      "hit_k": 0.66,
+      "push_mps": 2.16,
+      "gouge_m": 0.047,
+      "hold_s": 3.0,
+      "coat_m": 3.0,
+      "beam_grace_s": 0.1,
+      "boss_share": 0.25,
+      "creature_stride": 0.74,
+      "heavy_stride": 0.62,
+      "tiny_stride": 0.46,
+      "heavy_reach": 1.24,
+      "tiny_reach": 0.66,
+      "drag_s": 0.13,
+      "sag_m": 0.14,
+      "wall_m": 0.91,
+      "answer_share": 0.56,
+      "guard_k": 0.55,
+      "bolt_kg": 0.3
+    },
+    "impl": true,
+    "doc": "Arcane + Size. One limb carries the load. A short step or a trailing wrist, with a reduced change to a boss."
+  },
+  "size.mass_exponent": {
+    "value": 3.0,
+    "impl": true,
+    "doc": "Arcane binding preserves limb density as volume changes."
+  },
+  "combo.bound_legs.hop_m": {
+    "value": 0.71,
+    "impl": true,
+    "doc": "Size + Life per planted hop"
+  },
+  "lab.hopvine": {
+    "value": {
+      "strike_mps": 17.5,
+      "life_s": 11,
+      "arm_s": 0.38,
+      "beam_m": 15.8,
+      "coat_m": 2.67,
+      "reach_m": 1.94,
+      "read_s": 0.034,
+      "rune_m": 1.6,
+      "wall_n": 5,
+      "half_m": 2.25,
+      "wall_m": 1.36,
+      "raise_m": 2.4,
+      "ring_m": 2.35,
+      "burst_m": 3.55,
+      "zone_s": 1.65,
+      "damage_n": 9,
+      "speed_mps": 20,
+      "burst_delay_s": 0.07,
+      "burst_grow_s": 0.24,
+      "beam_width": 0.32,
+      "pit_m": 0.057,
+      "impact": 0.72,
+      "push_mps": 1.32,
+      "radius_m": 0.112,
+      "bind_scale": 1.41,
+      "hold_s": 1.48,
+      "trip_s": 0.34,
+      "trip_mps": 1.8,
+      "hop_s": 0.39,
+      "hop_accel": 39.0,
+      "hop_cap_mps": 2.6,
+      "clear_m": 0.35,
+      "stitch_bleed": 4.0,
+      "mend_height_m": 1.0,
+      "up_mps": 2.64,
+      "fall_s": 0.41,
+      "push_threshold": 0.37,
+      "beast_stride": 0.45,
+      "cut_pad_m": 0.21
+    },
+    "impl": true,
+    "doc": "Size + Life, one sprout or shared knee binding. docs/tech/ar_hopvine.md"
+  },
+  "combo.life_size.pod_m": {
+    "value": 1.94,
+    "impl": true,
+    "doc": "Life + Size inflated height on level ground."
+  },
+  "lab.ar_cushion": {
+    "value": {
+      "strike_mps": 17,
+      "life_s": 12,
+      "arm_s": 0.29,
+      "beam_m": 16,
+      "coat_m": 9,
+      "reach_m": 1.24,
+      "read_s": 0.025,
+      "rune_m": 1.55,
+      "wall_n": 4,
+      "half_m": 2.28,
+      "wall_m": 0.86,
+      "raise_m": 1.92,
+      "nova_m": 1.04,
+      "ring_m": 2.08,
+      "ring_n": 7,
+      "zone_s": 4.25,
+      "damage_n": 8,
+      "speed_mps": 22,
+      "burst_deg": 16,
+      "fan_m": 3.6,
+      "bolt_m": 0.12,
+      "pit_m": 0.055,
+      "impact": 0.68,
+      "push_mps": 2.24,
+      "inflate_s": 0.19,
+      "ray_s": 0.78,
+      "catch_mps": 4.2,
+      "return_k": 0.105,
+      "catches": 3,
+      "shrink_k": 0.48,
+      "tall_k": 1.65,
+      "behind_m": 0.92
+    },
+    "impl": true,
+    "doc": "Life + Size. Seed, inflation, one shove, shared catch capacity and rebound."
+  },
+  "combo.dark_column.height_m": {"value": 6.4, "impl": true, "doc": "Size + Shadow. Maximum rise above the floor in an open lane."},
+  "lab.dusk_spire": {
+    "value": {
+      "strike_mps": 17.6, "life_s": 11.5, "arm_s": 0.48, "read_s": 0.04, "beam_m": 15.8,
+      "coat_m": 2.67, "reach_m": 1.92, "rune_m": 1.58, "wall_n": 5, "half_m": 2.16,
+      "wall_m": 1.38, "raise_m": 2.39, "ring_m": 2.37, "zone_s": 3.2, "raise_s": 5.2,
+      "damage_n": 9, "speed_mps": 21.8, "burst_deg": 13.1, "radius_m": 0.099,
+      "pit_m": 0.057, "impact": 0.78, "push_mps": 2.8, "check_s": 0.18, "beast_s": 0.12,
+      "width_m": 0.59, "puff_m": 0.87, "rise_s": 0.29, "fade_s": 0.32,
+      "wall_rise_s": 0.93, "burst_n": 6, "burst_ring_m": 0.91, "burst_peak_m": 1.55,
+      "jet_step_m": 1.08, "cap": 15, "back_m": 1.04, "counter_s": 0.38
+    }, "impl": true, "doc": "Size + Shadow. One paid pressure front and a finite, permeable smoke screen. Light opens a sight line and wind scatters the touched smoke."
+  },
+  "lab.red_lens": {
+    "value": {
+      "strike_mps": 17.76,
+      "life_s": 11.35,
+      "arm_s": 0.61,
+      "beam_m": 15.8,
+      "coat_m": 2.67,
+      "reach_m": 1.92,
+      "read_s": 0.034,
+      "rune_m": 1.58,
+      "wall_n": 5,
+      "half_m": 2.21,
+      "wall_m": 1.38,
+      "raise_m": 2.39,
+      "ring_m": 2.37,
+      "zone_s": 1.67,
+      "damage_n": 9,
+      "speed_mps": 21.8,
+      "burst_deg": 13.1,
+      "beam_width": 0.37,
+      "impact": 0.74,
+      "push_mps": 2.55,
+      "radius_m": 0.101,
+      "beam_tick": 0.24,
+      "focus_scale": 1.05,
+      "spread_m": 2.75,
+      "flow_s": 2.1,
+      "beam_share": 0.08,
+      "control_s": 0.18
+    },
+    "impl": true,
+    "doc": "Size then Blood. One shallow flow split across visible cuts. Only the initial contact can stagger. Ray spends the remaining impulse in pulses."
   }
 }
