@@ -49,7 +49,7 @@ MJPEG AVIs. ffmpeg astats overall peak/RMS dBFS standard −9.23/−27.83,
 Ray −14.03/−28.37. ORDAN_SCORE logged courtyard_a_own in both and B at 7.5
 on Ray. Compared the first 3 s of A from the project to each decoded mono 8 kHz
 mix at maximum cross-correlation, Pearson r 0.895/0.828 respectively.
-No listening test or independent B identification.
+No listening test. B checked separately in the continuous Ray below.
 
 SHA-256, PNG rows computed with `sha256sum "$n"/*.png | sha256sum` from output root.
 
@@ -84,7 +84,7 @@ Wide passed (render, verified=true). Take 18/59/171 (start/fire/end),
 112 lens samples, carrier 10, victim 100, one hit, effect 72–86, peak 0.270.
 AVI frames 59/62/66/69/70/71/73/85 show the crescent clearing the pillar
 on its right, spanning the red figure then disappearing between 70 and 71.
-Recoil is subtler than the bright flight. Full files still recording at this checkpoint.
+Recoil is subtler than the bright flight.
 
 ### ap_ray complete
 
@@ -114,3 +114,24 @@ victim 120, effect 235–248, one hit, peak 0.1722. AVI frames
 231/233/234/236/237/244/258/285 show the edge reaching the wand-side
 sleeve, brief local illumination, a backward lean, scattered debris by the
 feet and recovery. Large trail blocks stay mostly left of the body.
+
+### ap_standard cross and completed file
+
+Exit 0 in 1514 s. Cross AP_LENS render verified=true, take 373/414/577,
+162 lens samples, victim 125, entry=true after 0.982 m approach, one hit,
+effect 453–467, peak 0.23656. AVI 416/434/446/454/459/463/479/522 show
+orange placement changing to white/red before entry, recoil, a tumbling hat,
+then the row clearing. The body and pillar partly hide the nearest contact.
+No rendered Earth or Ward interception in these takes.
+
+579 MJPEG frames (1600×900, 30 fps, 19.30 s), stereo PCM16 48 kHz,
+926400 frames. Peak/RMS −9.23/−27.83 dBFS. Three A starts in the trace,
+matched in the mix at 0.003/5.742/11.843 s (r=0.848/0.772/0.895).
+Both continuous files decoded fully with `ffmpeg -v error -xerror -i "$avi" -f null -`.
+All four continuous rows passed the original render checks. Driver warnings
+for unavailable V-Sync control and screen-space AA. No gameplay changes.
+
+```
+af78b0b0e2f45c0e4d0430628abba90c9f3b57a8cdb013614eb2b4fa7f1da4c5  movieStd.avi
+b91a6cd81775dbfd57635334b9866291fd578fc21ca6eed9d9bd99c798e72eb1  movieStd.log
+```
