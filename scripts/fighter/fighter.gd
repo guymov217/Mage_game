@@ -10455,6 +10455,9 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 	# coming off, not by a knock-out first.)
 	if neck_cut:
 		dmg *= float(sever_rules.get("neck_hp_share", 1.0))
+	# Record the actual wound after shields, stone and neck redirection.
+	if dmg > 0.0 and part.hp > 0.0:
+		res["injured_part"] = part.get_instance_id()
 	part.hp = maxf(0.0, part.hp - dmg)
 	res.dmg = dmg
 	# Blood runs from every cut and stab that opened the skin (a bruise does not bleed).
