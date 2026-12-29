@@ -44,7 +44,10 @@ func _form(id: String, form: String) -> void:
 	var me := m.wizard(0).f
 	var w := _watch_sweep(pairs_of(m), m.casters[0], f, id, form)
 	var c := await cast_pair(m, BOOK[id], form, f.torso.global_position, 0.16)
-	if _paid_sweep(w, m.casters[0], c, id + " mantle"):
+	if t.check(not w.is_empty(), "mantle release witness") and _paid_sweep(w, m.casters[0], c, id + " mantle") \
+			and t.check(_story_receipt(c, id, form) and c.source == me, "the wearer paid for this mantle"):
+		var budget: float = c.budget
+		var given: Dictionary = c._given
 		var events := []
 		var notes: Dictionary = c.told
 		m.court.hits.landed.connect(func(h: HitEvent, body: Fighter, _p: VoxelPart, res: Dictionary):
@@ -54,13 +57,21 @@ func _form(id: String, form: String) -> void:
 				events.append("stone")
 			elif body == f and h.get_meta(&"pair", "") == ORDER:
 				events.append("lens"))
-		t.check(c.coat > 0.0 and c.struck.is_empty(), "waiting for the other pen")
+		var ok: bool = t.check(c.coat > 0.0 and c.struck.is_empty(), "waiting for the other pen")
+		var previous: CastEvent = m.casters[1].last_event
 		await rival_casts(m, ["square"])
 		var ev: CastEvent = m.casters[1].last_event
-		t.check(ev != null and ev.stroke != null and ev.spec.subject == "earth" and ev.mana_before > ev.mana_after, "rival paid for a real stone")
+		ok = t.check(ev != null and ev != previous and ev.stroke != null and ev.spec.subject == "earth"
+			and ev.spec.form == "bolt" and ev.mana_before > ev.mana_after, "rival paid for a real stone") and ok
 		await Kit.steps(self, HZ)
-		t.eq(events, ["stone", "lens"], "one paid response after the actual impact")
-		t.check(w.affected and w.landed and notes.get("returned") == w.target, "reply reached its attacker")
+		ok = t.eq(events, ["stone", "lens"], "one paid response after the actual impact") and ok
+		ok = t.check(w.affected and w.landed and w.struck.has(w.target) and notes.get("returned") == w.target
+			and notes.get("paid_off") == f, "reply reached its attacker") and ok
+		var spent := float(given.get(w.target, 0.0))
+		ok = t.check(f.alive and me.alive and given.size() == 1 and is_finite(spent) and spent > 0.0
+			and spent <= budget + 0.001, "a bounded response only on the stone thrower") and ok
+		if ok:
+			print("WAVE ", id, " ", form, " reply ", events, " impulse ", spent, " of ", budget, " N s ", notes.keys())
 	await Kit.close(self, m)
 
 

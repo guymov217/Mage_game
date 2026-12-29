@@ -28,6 +28,78 @@ func test_eight_drawn_endings_against_a_wizard() -> void:
 			t.check(notes.get("braced") == p, "the enlarged hand took the first blow")
 			t.check(me.alive and (not is_instance_valid(c) or c.coat <= 0.0), "one-use guard")
 	await Kit.close(self, m)
+	await _close_guard()
+
+
+func _close_guard() -> void:
+	var m := await lab_match(BOOK[ID], {"foe": "still", "pairs_both_seats": true})
+	# The existing distant shield case proves interception. Here the
+	# shooter's body must also be close enough for the short counter.
+	await lane(m, 1.5, 5.0)
+	var me := m.wizard(0).f
+	var rival := m.wizard(1).f
+	var side := "L" if m.wizard(0).wand_side() == "R" else "R"
+	var free_arm: VoxelPart = me.arm[side].fore
+	var original := free_arm.mass
+	var home := pairs_of(m)
+	var answer := _watch_sweep(home, m.casters[0], rival, ID, "imbue")
+	var counters := gravity_hits(m, rival, ORDER)
+	var c := await cast_pair(m, BOOK[ID], "imbue", me.torso.global_position, 0.16)
+	if not t.check(not answer.is_empty(), "shield witness") or not _paid_sweep(answer, m.casters[0], c, "close shield") \
+			or not t.check(_story_receipt(c, ID, "imbue") and c.source == me and c.loads.size() == 1,
+				"one exact paid off-hand shield"):
+		await Kit.close(self, m)
+		return
+	var notes: Dictionary = c.told
+	var given: Dictionary = c._given
+	var budget: float = c.budget
+	var q: Dictionary = c.loads.front()
+	var raised := free_arm.mass
+	var ok: bool = t.check(q.f == me and q.part == free_arm and q.factor > 1.0 and raised > original
+			and free_arm.get_meta(&"measure_limb_owner", 0) == answer.release and me.has_meta(&"ar_bigfoot_guard"),
+			"the shield physically loads only its owner's free arm")
+	ok = t.check(not answer.affected and answer.struck.is_empty() and counters.is_empty(),
+		"no response before the opponent attacks") and ok
+	var attack := _watch_sweep(home, m.casters[1], me, ID, "bolt")
+	var incoming := gravity_hits(m, me, ORDER)
+	var shot := await rival_casts(m, BOOK[ID])
+	if not t.check(not attack.is_empty(), "rival witness") or not _paid_sweep(attack, m.casters[1], shot, "rival Bolt") \
+			or not t.check(_story_receipt(shot, ID, "bolt") and shot.source == rival, "the attacker drew and paid"):
+		await Kit.close(self, m)
+		return
+	var speed := 0.0
+	var lost := 0
+	var scaled_rival := false
+	for _frame in 2 * HZ:
+		await get_tree().physics_frame
+		if not rival.alive or not me.alive:
+			break
+		if rival.get_meta(&"measure_owner", 0) == answer.release and notes.get("scaled") == notes.get("hit"):
+			scaled_rival = true
+		speed = maxf(speed, rival.torso.linear_velocity.length())
+		lost = maxi(lost, int(answer.before) - _voxels(rival))
+	var opened := _open_cells(rival) - int(answer.opened)
+	var spent := float(given.get(answer.target, 0.0))
+	ok = t.check(incoming.size() == 1 and attack.landed and attack.struck.has(attack.target)
+			and notes.get("braced") == free_arm and notes.has("shed"), "the real frontal Bolt spent the guard") and ok
+	ok = t.check(me.alive and rival.alive and scaled_rival and counters.size() == 1 and answer.affected and answer.landed
+			and answer.struck.has(answer.target) and notes.get("paid_off") == rival, "one reply to the actual attacker") and ok
+	ok = t.check(given.size() == 1 and is_finite(spent) and spent > 0.0 and spent <= budget + 0.001
+			and speed > 0.7 and (lost > 0 or opened > 0), "bounded physical response on the rival") and ok
+	ok = t.check(not me.has_meta(&"ar_bigfoot_guard") and free_arm.get_meta(&"measure_limb_owner", 0) != answer.release
+			and free_arm.mass < raised and (not is_instance_valid(c) or c.coat <= 0.0), "shield mass and guard are released") and ok
+	for _step in 4 * HZ:
+		if not is_instance_valid(c) or c.loads.is_empty():
+			break
+		await get_tree().physics_frame
+	ok = t.check(not is_instance_valid(c) or c.loads.is_empty(),
+		"the paid guard releases its final load") and ok
+	ok = t.check(rival.get_meta(&"measure_owner", 0) != answer.release and counters.size() == 1,
+		"no stale rival load or second retaliation") and ok
+	if ok:
+		print("WAVE %-12s %-6s  %.1f of %.0f N s, %.1f m/s, voxels %d, opened %d, blood %.0f, %s" % [
+			ID, "imbue", spent, budget, speed, lost, opened, rival.blood, notes.keys()])
+	await Kit.close(self, m)
 
 
 func test_eight_drawn_endings_on_a_moving_toad() -> void:
@@ -50,8 +122,9 @@ func test_eight_drawn_endings_on_a_moving_toad() -> void:
 				d.yard.hits.drain()
 				t.check(notes.has("shed") and w.struck.is_empty(), "one director strike, no nested hit")
 			var landed := await until(2 * HZ, func(): return _sweep_loss(w, a))
-			print("BEAST-FORM ", ID, " ", form, " cells ", w.lost, " ", notes.keys())
-			t.check(landed and notes.get("paid_off") == a, form + " removed its own cells from the actual attacker")
+			# Bolt and Imbue supplement the six forms already reported by forms_on_a_beast.
+			if t.check(landed and notes.get("paid_off") == a, form + " removed its own cells from the actual attacker"):
+				print("BEAST-EXTRA ", ID, " ", form, " cells ", w.lost, " ", notes.keys())
 		await shut(d)
 	await _changed_sides()
 

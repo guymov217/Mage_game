@@ -34,6 +34,7 @@ func test_duel_endings_and_sustained_ray() -> void:
 		await lane(m, 1.5 if form in ["burst", "nova"] else 5.0, 5.0)
 		var f := m.wizard(1).f
 		var wearer := m.wizard(0).f if form == "imbue" else f
+		var base_mass := Knockback.body_mass(wearer)
 		_lamp(m.court, wearer.torso.global_position + HIGH)
 		var foot := foot_of(f)
 		var spot := f.torso.global_position
@@ -46,34 +47,59 @@ func test_duel_endings_and_sustained_ray() -> void:
 		var w := _watch_sweep(pairs_of(m), m.casters[0], f, ID, form)
 		var hits := gravity_hits(m, f, ORDER)
 		var c := await cast_pair(m, BOOK[ID], form, spot, 0.16 if form == "imbue" else 0.23)
-		if not windy_paid(c, ID, form) or not _paid_sweep(w, m.casters[0], c, ID + " " + form):
+		if not windy_paid(c, ID, form) or not t.check(not w.is_empty(), form + " direct witness") \
+				or not _paid_sweep(w, m.casters[0], c, ID + " " + form):
 			await Kit.close(self, m)
 			continue
 		var notes: Dictionary = c.told
 		var budget: float = c.budget
 		var given: Dictionary = c._given
+		var ok: bool = t.check(c.source == m.wizard(0).f and c.ev == m.casters[0].last_event, form + " paid by this wizard")
 		if form in ["wall", "rune"]:
 			await Kit.steps(self, HZ / 2)
-			t.check(hits.is_empty(), form + " waits for entry")
+			ok = t.check(hits.is_empty() and w.struck.is_empty(), form + " waits for entry") and ok
 			f.teleport(spot, true)
 		var speed := 0.0
+		var lost := 0
 		for i in HZ * 2:
 			await get_tree().physics_frame
+			if not f.alive:
+				break
 			speed = maxf(speed, f.torso.linear_velocity.length())
+			lost = maxi(lost, int(w.before) - _voxels(f))
 			if notes.has("measured") and i > HZ / 2:
 				break
 		if form == "beam":
-			t.check(is_instance_valid(c) and c.held > 0.45, "still streaming after the body follows")
+			ok = t.check(is_instance_valid(c) and c.held > 0.45, "still streaming after the body follows") and ok
 			m.court.caster.unpress(m.court.caster.wand_hand())
 		print("SUNDIAL duel ", form, " ", events, " speed ", speed)
-		t.check(wearer.has_meta(&"measure_owner") and events.count("measured") == 1, form + " one active body change")
+		ok = t.check(wearer.get_meta(&"measure_owner", 0) == w.release and events.count("measured") == 1,
+			form + " one active body change from this cast") and ok
+		for body_id: int in given:
+			var amount: float = given[body_id]
+			ok = t.check(is_finite(amount) and amount >= 0.0 and amount <= budget + 0.001, form + " per-body budget") and ok
 		if form == "imbue":
-			t.check(hits.is_empty() and not f.has_meta(&"measure_owner"), "the caster alone")
+			var altered := Knockback.body_mass(wearer)
+			var factor := float(notes.get("measured", 1.0))
+			ok = t.check(factor > 0.0 and (factor - 1.0) * (altered - base_mass) > 0.0,
+				"the real caster changed mass in the measured direction") and ok
+			ok = t.check(await until(5 * HZ, func(): return notes.has("restored")), "the caster lease expires") and ok
+			ok = t.check(not wearer.has_meta(&"measure_owner") and is_equal_approx(Knockback.body_mass(wearer), base_mass),
+				"the caster returned to the original mass") and ok
+			ok = t.check(f.alive and wearer.alive and hits.is_empty() and not w.affected and not w.landed and w.struck.is_empty()
+					and given.is_empty() and not f.has_meta(&"measure_owner"), "the caster alone") and ok
+			if ok:
+				print("WAVE ", ID, " ", form, " self mass ", base_mass, " -> ", altered, " -> ", Knockback.body_mass(wearer))
 		else:
-			t.check(hits.size() == 1 and w.landed and w.affected and w.struck.has(w.target) and events.count("pressure") == 1, form + " one paid hit")
 			var spent := float(given.get(w.target, 0.0))
-			t.check(spent > 0.0 and spent <= budget + 0.001 and f.alive and speed > 0.7, form + " bounded shove")
-			t.check(_voxels(f) < w.before or _open_cells(f) > w.opened, form + " removes real matter")
+			var opened := _open_cells(f) - int(w.opened)
+			ok = t.check(hits.size() == 1 and w.landed and w.affected and w.struck.has(w.target)
+					and events.count("pressure") == 1 and notes.get("paid_off") == f, form + " one paid hit") and ok
+			ok = t.check(spent > 0.0 and spent <= budget + 0.001 and f.alive and speed > 0.7, form + " bounded shove") and ok
+			ok = t.check(_voxels(f) < w.before or opened > 0, form + " removes real matter") and ok
+			if ok:
+				print("WAVE %-12s %-6s  %.1f of %.0f N s, %.1f m/s, voxels %d, opened %d, blood %.0f, %s" % [
+					ID, form, spent, budget, speed, lost, opened, f.blood, events])
 		await Kit.close(self, m)
 
 
@@ -91,16 +117,24 @@ func test_moving_trial_endings() -> void:
 		var events := _log_steps(pairs_in(d))
 		var w := _watch_sweep(pairs_in(d), d.caster, a, ID, form)
 		var c := await coat_in_room(d, a, BOOK[ID]) if form == "imbue" else await cast_at(d, a, BOOK[ID], form)
-		if _paid_sweep(w, d.caster, c, ID + " " + form) and t.check(_story_receipt(c, ID, form), "trial paid " + form):
-			t.check(w.trial > 0 and d.projectiles.event_for(w.trial) == c.ev, form + " exact trial")
+		if t.check(not w.is_empty(), form + " live trial witness") and _paid_sweep(w, d.caster, c, ID + " " + form) \
+				and t.check(_story_receipt(c, ID, form), "trial paid " + form):
+			var ok: bool = t.check(w.trial > 0 and c.trial_id == w.trial and d.projectiles.event_for(w.trial) == c.ev,
+				form + " exact trial")
 			var measured := await until(5 * HZ, func(): return events.has("measured"))
-			print("SUNDIAL toad ", form, " ", events, " travel ", initial.distance_to(a.pos()))
-			t.check(measured and wearer.has_meta(&"measure_owner") and events.count("measured") == 1, form + " measured in trial")
-			t.check(initial.distance_to(a.pos()) > 0.01, form + " a moving creature")
+			var travel := initial.distance_to(a.pos()) if is_instance_valid(a) else 0.0
+			print("SUNDIAL toad ", form, " ", events, " travel ", travel)
+			ok = t.check(measured and is_instance_valid(wearer) and wearer.get_meta(&"measure_owner", 0) == w.release
+					and events.count("measured") == 1, form + " measured in trial") and ok
+			ok = t.check(travel > 0.01, form + " a moving creature") and ok
 			if form == "imbue":
-				t.check(not w.affected and not a.has_meta(&"measure_owner"), "caster alone took the step")
+				t.check(not w.affected and w.struck.is_empty() and is_instance_valid(a)
+					and not a.has_meta(&"measure_owner"), "caster alone took the step")
 			else:
-				t.check(_sweep_loss(w, a) and events.count("pressure") == 1, form + " the toad lost cells to this paid cast")
+				ok = t.check(_sweep_loss(w, a) and events.count("pressure") == 1,
+					form + " the toad lost cells to this paid cast") and ok
+				if ok and form != "bolt":
+					print("BEAST-FORM %-12s %-6s cells %d, %s" % [ID, form, w.lost, events])
 		if form == "beam":
 			d.yard.caster.unpress(d.yard.caster.wand_hand())
 		await shut(d)
