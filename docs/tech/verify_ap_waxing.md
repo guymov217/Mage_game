@@ -85,3 +85,24 @@ Wide passed (render, verified=true). Take 18/59/171 (start/fire/end),
 AVI frames 59/62/66/69/70/71/73/85 show the crescent clearing the pillar
 on its right, spanning the red figure then disappearing between 70 and 71.
 Recoil is subtler than the bright flight. Full files still recording at this checkpoint.
+
+### ap_ray complete
+
+Exit 0 in 879 s. AP_LENS render verified=true, take 18/88/250, one paid hit,
+peak 0.165, 195/195 contacts, 1.675 s, released and stopped. 162 lens samples,
+49 spans with contact and both endpoints, projected length 964–1024 px from
+AP_RAY_PX frames 90–138. AVI 86/90/98/112/130/136/138/145 show the change
+to overhead, clear gaps between successive crescents and the far edge overlapping
+the figure. The pillars do not break the path. Clear at 138, slight movement
+and particles at the feet, no knockdown.
+
+252 MJPEG frames (1600×900, 30 fps, 8.40 s), stereo PCM16 48 kHz, 403200 frames.
+Peak/RMS −14.03/−28.37 dBFS. Trace A at 0 and B at 7.5. A r=0.828.
+Only 0.9 s remained for courtyard_b_own, so compared three 350 ms windows
+starting at 0/200/400 ms in B. All aligned at the same mix offset 7.512625 s,
+r=0.984–0.985. File SHA-256 below.
+
+```
+9ff31c62f58ee7110f2fe7618e90fd54677343ca103932f230839bb6d12aea8f  movieRay.avi
+57ebd46d4957ec17480da6bbe441b012565045bf873d499bf237478a0c89a585  movieRay.log
+```
