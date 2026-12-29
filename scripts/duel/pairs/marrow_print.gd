@@ -56,12 +56,15 @@ static func _walker(c: Node, e: Dictionary, out: Array, t: float) -> void:
 	var side := front.cross(UP)
 	var cells := []
 	var role := Rib.Role.WRESTLER if c.giant else Rib.Role.CATCHER
-	var arms := Rib.body(cells,w,t,role)
 	var stamp: bool = c.giant and e.heavy and float(e.wind) > 0.0
+	var palm: Vector3 = base + (w.palm - base) / k if w.palm.is_finite() else Vector3.INF
+	var plant := Vector3.INF
+	if stamp:
+		var lift := smoothstep(0.0,0.55,float(w.fist)) * (1.0 - smoothstep(0.67,1.0,float(w.fist)))
+		plant = base + (c.landing(e) - base) / k + UP * (0.065 + 0.29 * lift)
+	var arms := Rib.body(cells,w,t,role,palm,plant)
 	for cell: Array in cells:
 		var p: Vector3 = cell[0] - base
-		if stamp and p.y < 0.56 and p.dot(side) > 0.02:
-			p += (front * 0.21 + UP * 0.25) * (1.0 - p.y / 0.56) * float(w.fist)
 		cell[0] = base + p * k
 		cell[1] *= k
 		out.append(cell)
@@ -74,16 +77,11 @@ static func _walker(c: Node, e: Dictionary, out: Array, t: float) -> void:
 				var shoulder := base + k * (side * s * (0.25 + 0.23 * u) + UP * (1.09 + u * u * 0.43))
 				_put(out,shoulder,(0.174 - u * 0.093) * k,GOLD if i % 3 == 0 else Bone.IVORY)
 		if stamp:
-			_foot(out,base,c._stomp(e),w.fist)
-		elif e.wind > 0.0:
-			var start := base + (arms[0] - base) * k
-			var tip := base + UP * (0.98 * k) + front * float(c._reach(e)) * float(w.fist)
-			Rib.bone(out,start,tip,0.082 * k)
-			Bone.hand(out,tip,front,Vector3.DOWN,k * 0.62,0.94)
+			_foot(out,c.landing(e),c._stomp(e),w.fist)
 	elif is_instance_valid(e.victim):
 		var mid: Vector3 = e.victim.torso.global_position
 		for i in 2:
-			var grip := mid + front * 0.19 + UP * (0.14 - i * 0.24)
+			var grip: Vector3 = w.palm if i == 1 and w.palm.is_finite() else mid + front * 0.19 + UP * (0.14 - i * 0.24)
 			Rib.bone(out,arms[i],grip,0.066,JADE)
 			Bone.hand(out,grip,side * (-1.0 if i == 0 else 1.0),-front,0.55,0.91)
 		_put(out,mid + front * 0.24,0.085,JADE,1.4)

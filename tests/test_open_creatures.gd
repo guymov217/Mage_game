@@ -91,6 +91,29 @@ func test_real_toad_winds_up_leaps_and_takes_spell_damage() -> void:
 	await Kit.close(self, m)
 
 
+func test_toad_slam_sends_one_surface_point_to_the_hit_queue() -> void:
+	var m := _room("lake")
+	await Kit.steps(self, 30)
+	var visitors: Variant = m.open_rules.beasts
+	var f := m.wizard(0).f
+	m.protected_until[0] = 0.0
+	var a: Creature = visitors._spawn(1, "alchemy_toad", f.torso.global_position + Vector3.RIGHT * 0.92, 0.0, false)
+	var contacts := []
+	m.court.hits.landed.connect(func(ev: HitEvent, body: Fighter, part: VoxelPart, _result: Dictionary):
+		if body == f and ev.school == "earth" and ev.caster_id == a.slot:
+			contacts.append({"point":ev.point, "name":ev.part, "part":part, "J":ev.momentum()}))
+	var origin := a.pos()
+	origin.y = 0.05
+	var chest := f.torso.global_position
+	visitors._impact(a)
+	m.court.hits.drain()
+	if t.check(contacts.size() == 1, "one wave and one damage share"):
+		var hit: Dictionary = contacts[0]
+		t.check(hit.J > 0.0 and hit.name == hit.part.part_name, "the tagged limb receives momentum")
+		t.check(hit.point.distance_to(origin) < chest.distance_to(origin) and not hit.point.is_equal_approx(chest), "the wave meets exposed skin before the torso centre")
+	await Kit.close(self, m)
+
+
 func test_flying_wizard_hits_a_visitor_once_with_its_own_rig() -> void:
 	var m := _room("lake")
 	var visitors: Variant = m.open_rules.beasts

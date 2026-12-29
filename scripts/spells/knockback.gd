@@ -285,7 +285,7 @@ static func clamp_way(way: Vector3) -> Vector3:
 ## A push-only blow (docs/tech/spell_physics.md 2.3, H1, H5): the sound ripple, the psychic echo, the time school's delayed
 ## beat, the Ward's push on its holder. `J` N s along `way` at `at`, by the school's push (gain_hit x school_k), through the same
 ## _push (or telekinesis's grip): no Fighter.apply_hit, no chips, no wound. Returns the push P (0: none).
-static func push_only(f: Fighter, J: float, way: Vector3, at: Vector3, school := "", warded := false) -> float:
+static func push_only(f: Fighter, J: float, way: Vector3, at: Vector3, school := "", warded := false, limb: VoxelPart = null) -> float:
 	if f == null or not is_instance_valid(f) or J <= 0.0 or f.torso == null or not is_instance_valid(f.torso):
 		return 0.0
 	var k := current if current != null and is_instance_valid(current) else null
@@ -309,7 +309,7 @@ static func push_only(f: Fighter, J: float, way: Vector3, at: Vector3, school :=
 		# A blocked hit passes only the reduced impulse to the defender.
 		_grip(k, f, absf(P), w, null, at)
 	else:
-		_push(k, f, absf(P), w, Vector3.ZERO, null, at, false, ev, warded, true)
+		_push(k, f, absf(P), w, Vector3.ZERO, limb, at, false, ev, warded, true)
 	return absf(P)
 
 
@@ -480,9 +480,9 @@ static func _push(k: Knockback, f: Fighter, P: float, way: Vector3, centre: Vect
 	if share > 0.0:
 		# The share at the hit point turns him (a hit high on the shoulder): the struck part takes it at the point, held to
 		# what a part may take.
-		# (On a limb it goes into the trunk at the point, the lever from the trunk's middle: the shoulder hit turns the man,
-		# not only the arm on its joint. The head takes its own: it snaps.)
-		var on := part if part == f.head or part == f.torso else f.torso
+		# Keep the lever on the actual struck limb. Its joints carry the
+		# reaction through the rest of the body. Never reassign it to the chest.
+		var on := part
 		var Jp := v * M * share
 		var cap := pmax * on.mass
 		if Jp.length() > cap:
@@ -1211,6 +1211,7 @@ func _flights(dt: float) -> void:
 					fl.slammed = true
 					fl.landed = true
 					PartyThrow.rebound(f, hit.normal, hit.speed)
+					hits.append({"f":f,"what":hit.wall,"part":hit.part,"at":hit.body_at,"wall_at":hit.at,"speed":hit.speed,"J":body_mass(f)*float(hit.speed),"slam":true})
 					PartyThrow.show_slam(hit.at, hit.normal, hit.speed)
 					wall_slam.emit(hit.at, hit.normal, hit.speed)
 		if speed > 3.5 and not fl.has("slammed"):
@@ -1306,22 +1307,64 @@ func _tame_loose(f: Fighter, fl: Dictionary) -> void:
 		b.linear_velocity = Vector3(h.x, minf(v.y, float(lc[1])), h.y)
 
 
-func _strike_props(f: Fighter, fl: Dictionary, vel: Vector3, before: Vector3) -> void:
-	# (About his trunk and his head, ahead along his flight: pitched back, his head and shoulders lead into what he meets.)
+# Query the other surface with the flying body's actual torso and head
+# volumes. An overlap alone does not identify a limb or a damage point.
+# get_rest_info supplies both the contact on the other shape and its index.
+func _flight_contacts(f: Fighter, vel: Vector3, mask: int) -> Array:
 	var space := f.torso.get_world_3d().direct_space_state
-	var ahead := vel * (1.0 / float(Engine.physics_ticks_per_second)) * 2.0
+	var ignore: Array[RID] = []
+	if mask & VoxelPart.LAYER_BODY:
+		for own: VoxelPart in f.parts:
+			if is_instance_valid(own):
+				ignore.append(own.get_rid())
 	var found := []
-	for pr in [[f.torso, 0.45], [f.head, 0.3]]:
-		var pt: VoxelPart = pr[0]
-		if pt == null or not is_instance_valid(pt) or pt.severed:
+	# Prefer the paired surfaces reported by the solver. A wrist or shin
+	# can lead a tumbling wizard into the target before his head or torso.
+	for own: VoxelPart in f.parts:
+		if not is_instance_valid(own) or own.severed or own.missing or not own.is_inside_tree():
 			continue
-		var sph := SphereShape3D.new()
-		sph.radius = float(pr[1]) * f.S
-		var q := PhysicsShapeQueryParameters3D.new()
-		q.shape = sph
-		q.collision_mask = VoxelPart.LAYER_WORLD
-		q.transform = Transform3D(Basis.IDENTITY, pt.global_position + ahead)
-		found.append_array(space.intersect_shape(q, 8))
+		var state := PhysicsServer3D.body_get_direct_state(own.get_rid())
+		if state == null:
+			continue
+		for i in state.get_contact_count():
+			var other := state.get_contact_collider_object(i) as CollisionObject3D
+			if not is_instance_valid(other) or not (other.collision_layer & mask) or other.get_rid() in ignore:
+				continue
+			var on := own.host_part(state.get_contact_local_shape(i))
+			if not is_instance_valid(on) or on.severed or on.missing:
+				continue
+			ignore.append(other.get_rid())
+			found.append({"collider":other,"shape":state.get_contact_collider_shape(i),
+				"at":state.get_contact_collider_position(i),"source":on})
+	# At high speed the solver may not have supplied a contact yet. Check
+	# the leading volumes through the next tick with the same exclusions.
+	var ahead := vel / float(Engine.physics_ticks_per_second)
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.collision_mask = mask
+	q.margin = 0.003
+	for p: VoxelPart in [f.torso,f.head]:
+		if not is_instance_valid(p) or p.severed or p.missing:
+			continue
+		var box := BoxShape3D.new()
+		box.size = p.half_ext * 2.0
+		q.shape = box
+		for offset: Vector3 in [Vector3.ZERO,ahead]:
+			q.transform = p.global_transform.translated(offset)
+			for _overlap in 8:
+				q.exclude = ignore
+				var r := space.get_rest_info(q)
+				if r.is_empty():
+					break
+				ignore.append(r.rid)
+				var b := instance_from_id(r.collider_id)
+				if not is_instance_valid(b) or not (r.point as Vector3).is_finite():
+					continue
+				found.append({"collider":b,"shape":r.shape,"at":r.point,"source":p})
+	return found
+
+
+func _strike_props(f: Fighter, fl: Dictionary, vel: Vector3, before: Vector3) -> void:
+	var found := _flight_contacts(f,vel,VoxelPart.LAYER_WORLD)
 	var M := body_mass(f)
 	var sp := maxf(vel.length(), before.length())
 	for r: Dictionary in found:
@@ -1330,7 +1373,7 @@ func _strike_props(f: Fighter, fl: Dictionary, vel: Vector3, before: Vector3) ->
 			continue
 		(fl.struck as Dictionary)[(b as Breakable).get_instance_id()] = true
 		var J := Tuning.f("knockback.impact_J_k") * M * sp
-		var at := f.torso.global_position + vel.normalized() * 0.3 * f.S
+		var at: Vector3 = r.at
 		(b as Breakable).struck(at, J, vel.normalized())
 		# (A body into a prop: the loudest thing of its moment, the prop's own break or blow on top of its own sound.)
 		var info_b: Dictionary = Breakable.KINDS.get((b as Breakable).kind, {})
@@ -1338,22 +1381,15 @@ func _strike_props(f: Fighter, fl: Dictionary, vel: Vector3, before: Vector3) ->
 		if snd.size() > 1:
 			Sfx.play(String(snd[1] if (b as Breakable).broken else snd[0]), at, clampf(J / Tuning.f("knockback.prop_sound_J"), 0.5, 1.0))
 		Sfx.play("thud", at, clampf(J / Tuning.f("knockback.prop_sound_J"), 0.5, 1.0))
-		hits.append({"f": f, "what": b, "J": J, "id": (b as Breakable).get_instance_id(), "prop": true})
+		hits.append({"f": f, "what": b, "J": J, "id": (b as Breakable).get_instance_id(), "prop": true, "at":at, "source_part":r.source})
 		impact.emit(f, b, J)
 
 
 func _strike_wizards(f: Fighter, fl: Dictionary, vel: Vector3) -> void:
-	# (What of another man his trunk meets this step or the next: a sphere about it, ahead along his flight.)
-	var space := f.torso.get_world_3d().direct_space_state
-	var sph := SphereShape3D.new()
-	sph.radius = 0.4 * f.S
-	var q := PhysicsShapeQueryParameters3D.new()
-	q.shape = sph
-	q.collision_mask = VoxelPart.LAYER_BODY
-	q.transform = Transform3D(Basis.IDENTITY, f.torso.global_position + vel * (2.0 / float(Engine.physics_ticks_per_second)))
 	var met := []
-	for r: Dictionary in space.intersect_shape(q, 16):
-		var p = r.get("collider")
+	var contacts := {}
+	for r: Dictionary in _flight_contacts(f,vel,VoxelPart.LAYER_BODY):
+		var p: Object = r.collider
 		if not (p is VoxelPart) or not is_instance_valid((p as VoxelPart).fighter) or (p as VoxelPart).fighter == f:
 			continue
 		var of = (p as VoxelPart).fighter
@@ -1361,10 +1397,16 @@ func _strike_wizards(f: Fighter, fl: Dictionary, vel: Vector3) -> void:
 			continue
 		if fl.has("thrower") and ((of as Fighter).untouchable or guarded(of)):
 			continue
+		var receiver := (p as VoxelPart).host_part(int(r.shape))
+		if not is_instance_valid(receiver) or receiver.fighter != of or receiver.missing or receiver.severed:
+			continue
+		contacts[of] = {"part":receiver,"at":r.at,"source":r.source}
 		met.append(of)
 	met.sort_custom(func(a, b): return (a as Fighter).slot < (b as Fighter).slot)
 	var sp := vel.length()
 	for of: Fighter in met:
+		var receiver: VoxelPart = contacts[of].part
+		var at: Vector3 = contacts[of].at
 		(fl.struck as Dictionary)[of.get_instance_id()] = true
 		var bh: Array = Tuning.arr("knockback.body_hit")
 		var J := minf(float(bh[1]), float(bh[0]) * sp)
@@ -1374,20 +1416,19 @@ func _strike_wizards(f: Fighter, fl: Dictionary, vel: Vector3) -> void:
 		if of is Creature:
 			# Visitors share LAYER_BODY but have their own rig and recovery. Chip without a second kick.
 			var c := of as Creature
-			var at := c.torso.global_position
 			if not c.untouchable:
 				c.chip(at, dir, hurt, "", "", Vector3.ZERO, false, false, false)
-			CreatureKnock.receive(self, null, c, null, momentum, dir, at, false, at)
+			CreatureKnock.receive(self, null, c, receiver, momentum, dir, at, false, at)
 		else:
-			of.apply_hit(of.torso, {"impulse": hurt, "type": "blunt", "hardness": 0.5, "sharpness": 0.0, "point": of.torso.global_position, "dir": dir, "nosever": true})
+			of.apply_hit(receiver, {"impulse": hurt, "type": "blunt", "hardness": 0.5, "sharpness": 0.0, "point": at, "dir": dir, "nosever": true})
 			# A man flying into another takes him off his feet (Wrecksmith's flying_hits).
 			if (of.state == "stand" or of.state == "rising") and not guarded(of):
 				of.fall(float(Tuning.arr("knockback.down_s")[0]), true)
 			if of.state == "down" or of.state == "rising":
 				downs[of.get_instance_id()] = of
-			_push(self, of, momentum, dir, Vector3.ZERO, null, of.torso.global_position, false, null)
-		hits.append({"f": f, "what": of, "J": J})
-		Sfx.play("thud", of.torso.global_position, clampf(J / 40.0, 0.3, 1.0))   # (two bodies meet)
+			_push(self, of, momentum, dir, Vector3.ZERO, receiver, at, false, null)
+		hits.append({"f": f, "what": of, "J": J, "part":receiver, "at":at, "source_part":contacts[of].source})
+		Sfx.play("thud", at, clampf(J / 40.0, 0.3, 1.0))   # (two bodies meet)
 		impact.emit(f, of, J)
 
 

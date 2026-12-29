@@ -22,7 +22,36 @@ var _tall := 1.7
 var _met := {}
 
 
-func setup(victim: Fighter, look_: Dictionary) -> void:
+# Position the first visible residue in the struck limb's moving frame.
+# A general aura still starts at ground level when there was no contact.
+var origin_part: VoxelPart
+var origin_local := Vector3.ZERO
+
+
+func impact_at() -> Vector3:
+	if not is_instance_valid(origin_part) or origin_part.severed or origin_part.missing:
+		return Vector3.INF
+	return origin_part.to_global(origin_local)
+
+
+func _distance(at: Vector3) -> float:
+	var start := impact_at()
+	return start.distance_to(at) / _tall if start.is_finite() else (at.y - _low) / _tall
+
+
+func _first_mark(out: Array, tint: Color) -> void:
+	if age >= 0.24:
+		return
+	var point := impact_at()
+	if point.is_finite():
+		var remaining := 1.0 - age / 0.24
+		out.append(VoxelShape.cube(point,0.092 * remaining,tint,remaining * 0.8))
+
+
+func setup(victim: Fighter, look_: Dictionary, limb: VoxelPart = null, point := Vector3.INF) -> void:
+	if is_instance_valid(limb) and limb.fighter == victim and point.is_finite():
+		origin_part = limb
+		origin_local = limb.to_local(point)
 	f = victim
 	look = look_
 	kind = look.get("kind", "flame")
@@ -69,9 +98,12 @@ func _physics_process(dt: float) -> void:
 	_measure()
 	if not alight():
 		return
+	if impact_at().is_finite() and not _met.has(origin_part):
+		_met[origin_part] = true
+		climbed.emit(origin_part,impact_at())
 	var reach := age / climb_s * top
 	for p: VoxelPart in f.parts:
-		if is_instance_valid(p) and not p.severed and not p.missing and not _met.has(p) and (p.global_position.y - _low) / _tall <= reach:
+		if is_instance_valid(p) and not p.severed and not p.missing and not _met.has(p) and _distance(p.global_position) <= reach:
 			_met[p] = true
 			climbed.emit(p, p.global_position)
 
@@ -107,7 +139,7 @@ func _process(_dt: float) -> void:
 			var y := lerpf(-1.0, 1.0, (i + 0.5) / 15.0)
 			var d := Vector3(cos(a), 0, sin(a))
 			var at := t * (Vector3(d.x * p.half_ext.x, y * p.half_ext.y, d.z * p.half_ext.z) + d * 0.045)
-			var u := (at.y - _low) / _tall
+			var u := _distance(at)
 			if u > reach:
 				continue
 			var out_way := t.basis * d
@@ -140,6 +172,7 @@ func _process(_dt: float) -> void:
 			var a := i * 2.4
 			var s := (0.10 + 0.13 * u) * smoke * (1.0 - pow(u, 4.0))
 			out.append(VoxelShape.cube(Vector3(f.torso.global_position.x, _low + _tall * (0.75 + 0.1 * h(i, 12)), f.torso.global_position.z) + Vector3(cos(a) * 0.2, u * 1.2, sin(a) * 0.2), s, Color("0f0d0e").lerp(Color("231e20"), u), 0.0))
+	_first_mark(out,FLAME[0])
 	vox.set_cubes(out)
 	var dir := VfxDirector.current
 	if is_instance_valid(dir) and alight():
@@ -162,6 +195,7 @@ func _plaster() -> void:
 	var hot := float(look.get("emit", 0.0)) * clampf(1.0 - (age - climb_s) / maxf(0.1, burn_s), 0.0, 1.0)
 	var cols: Array = look.colors
 	var cold: Array = look.get("cold", cols)
+	_first_mark(out,cols[0])
 	for p: VoxelPart in f.parts:
 		n += 1
 		if not is_instance_valid(p) or p.severed or p.missing:
@@ -177,7 +211,7 @@ func _plaster() -> void:
 			var s := float(look.get("size", 0.09)) * (0.6 + 0.8 * h(id, 5)) * left
 			var run := float(look.get("run_m", 0.0)) * minf(1.0, age * (0.3 + 0.5 * h(id, 6)))
 			var at := t * (Vector3(d.x * p.half_ext.x, y * p.half_ext.y, d.z * p.half_ext.z) + d * s * 0.3) - UP * run
-			if (at.y - _low) / _tall > reach:
+			if _distance(at) > reach:
 				continue
 			out.append(VoxelShape.cube(at, s, (cold[id % cold.size()] as Color).lerp(cols[id % cols.size()], clampf(hot * 2.0, 0.0, 1.0) if look.has("cold") else 1.0), hot * h(id, 7), 1.0, float(look.get("sheen", 0.0)) * left))
 	for i in int(look.get("steam", 0)):
@@ -191,6 +225,7 @@ func _plaster() -> void:
 ## Ice: needles burst off him, and what is left is a rime that whitens his clothes and drops away flake by flake.
 func _frost() -> void:
 	var out := []
+	_first_mark(out,FROST[0])
 	var n := 0
 	var reach := minf(1.0, age / climb_s) * top
 	var left := clampf((climb_s + burn_s + linger_s - age) / linger_s, 0.0, 1.0)
@@ -207,7 +242,7 @@ func _frost() -> void:
 			var d := Vector3(cos(a), 0, sin(a))
 			var y := lerpf(-1.0, 1.0, (i + 0.5) / 26.0)
 			var at := t * (Vector3(d.x * p.half_ext.x, y * p.half_ext.y, d.z * p.half_ext.z) + d * 0.028)
-			if (at.y - _low) / _tall > reach:
+			if _distance(at) > reach:
 				continue
 			out.append(VoxelShape.cube(at, 0.06 + 0.03 * h(id, 5), FROST[id % 4], 0.18, 1.0, 0.9))
 			if h(id, 2) < 0.3:

@@ -174,14 +174,20 @@ func _drawing() -> Callable: return Art.flying
 ## As in PairCast.strike, with the edge, depth and shared sever state set BEFORE the queue
 ## snapshots can_sever. Each payload prepares only the effects it needs.
 func strike(f: Fighter, part: VoxelPart, at: Vector3, way: Vector3, J: float, school: String, kind := "cut", _heat := 0.0) -> HitEvent:
-	if J <= 0.0 or not is_instance_valid(HitQueue.current):
+	if J <= 0.0 or not is_instance_valid(HitQueue.current) or not is_instance_valid(part):
 		return null
 	var h := HitEvent.new()
 	h.caster_id = source.slot if is_instance_valid(source) else -1
 	h.school = school
 	h.kind = kind
 	h.spell_name = spec.name
-	h.point = at if f is Creature else _comes_in(part, at, way)
+	# Match PairCast: synthesize an entry face only for an aimed centre.
+	# A real contact can be inside the box on a recessed voxel or a cuff.
+	if not f is Creature and at.is_equal_approx(part.global_position):
+		at = _comes_in(part, at, way)
+	h.point = at
+	h.part = String(part.part_name)
+	_last_surface[f.get_instance_id()] = [part, at, Engine.get_physics_frames()]
 	h.normal = -way
 	h.velocity = way * float(cfg.strike_mps)
 	h.mass_kg = J / float(cfg.strike_mps)

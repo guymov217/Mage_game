@@ -90,6 +90,10 @@ func _accepted_bone(receipt: Dictionary) -> void:
 		e.victim = f
 		e["k"] = 1.0
 		q.w = w
+		var limb: VoxelPart = receipt.p
+		q["grasp_part"] = limb
+		q["grasp_local"] = limb.to_local(at)
+		w.palm = at
 		q["side"] = (f.torso.global_position - w.global_position).slide(UP).limit_length(1.06)
 		if q.side.length() < 0.61:
 			q.side = flat_aim().cross(UP) * 0.65
@@ -109,10 +113,11 @@ func actor(e: Dictionary, dt: float) -> void:
 		w.retire()
 		return
 	if e.mode == "walk":
-		var target := _walk(e,dt)
+		var target := _walk(e, dt)
 		if is_instance_valid(target):
-			var p := brushes(target,w.global_position + UP,2.18) if target is Creature else target.torso
-			reach(target,p,skin_at(target,w.global_position + UP),w.face,e)
+			var grip: Dictionary = e.grip
+			e.erase("grip")
+			reach(target,grip.part,grip.at,grip.way,e)
 			if e.mode == "walk" and not w.dead:
 				w.retire()
 		return
@@ -124,6 +129,13 @@ func actor(e: Dictionary, dt: float) -> void:
 	if not eligible(f) or not mobile(f) or age >= float(q.end) or not w.clear_to(f.torso.global_position) or flat_gap(f,w.global_position) > float(cfg.grapple_m):
 		w.retire()
 		return
+	# The passenger travels as a whole, but the wrist stays on the
+	# moving limb that made the original contact.
+	var limb := q.grasp_part as VoxelPart
+	if not is_instance_valid(limb) or limb.fighter != f or limb.severed or limb.missing:
+		w.retire()
+		return
+	w.palm = limb.to_global(q.grasp_local)
 	if not q.small:
 		f.slow(dt * 2.5,0.43)
 		if not carry(f,Vector3.ZERO,14.0,dt):

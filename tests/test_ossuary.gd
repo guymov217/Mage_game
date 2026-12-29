@@ -234,3 +234,38 @@ func test_a_real_shin_hit_cracks_exactly_one_bone() -> void:
 			t.check(cracked.fracture == 1 and not cracked.fractured and not cracked.severed, "a single fissure")
 			t.check(f.parts.filter(func(p): return is_instance_valid(p) and p.fracture > 0).size() == 1, "no free second fracture")
 	await Kit.close(self, m)
+
+
+func _ossuary_sweep(mode: String) -> void:
+	var m := await lab_match(BOOK.ossuary)
+	var c := await _raise(m, true)
+	if is_instance_valid(c):
+		await preload("res://tests/stone_contact_kit.gd").check_hand(self, m, c, c.guard, "fist", mode, HZ)
+	await Kit.close(self, m)
+
+
+func test_walking_guard_hits_with_its_rendered_fist() -> void:
+	await _ossuary_sweep("strike")
+
+
+func test_walking_guard_can_miss_inside_its_original_cone() -> void:
+	await _ossuary_sweep("dodge")
+
+
+func test_walking_guard_cannot_drive_a_fist_through_new_cover() -> void:
+	await _ossuary_sweep("cover")
+
+
+func test_wall_bay_spends_its_blow_on_an_actual_hand_contact() -> void:
+	var m := await duel()
+	await lane(m, 7.0)
+	var f := m.wizard(1).f
+	var mark := foot_of(f) - Vector3.RIGHT * 3.2
+	var c := await cast_pair(m, BOOK.ossuary, "wall", mark)
+	if _paid(c, "wall") and t.check(not c.cover.is_empty(), "real wall"):
+		await Kit.steps(self, HZ/2)
+		var g: Guard = c.cover[c.cover.size() >> 1]
+		# Back to the wall so the wand is clear of the rising bay.
+		preload("res://tests/stone_contact_kit.gd").place(f, g.global_position - g.way * 0.68)
+		await preload("res://tests/stone_contact_kit.gd").check_hand(self, m, c, g, "ribs", "strike", HZ)
+	await Kit.close(self, m)

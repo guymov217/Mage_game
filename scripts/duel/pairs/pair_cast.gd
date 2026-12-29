@@ -24,6 +24,7 @@ var cfg: Dictionary
 var budget := 0.0                    # N s of the whole cast, the room's own cap
 var share := {}                      # school -> power
 var cast_id := 0
+var _last_surface := {}
 var trial_id := 0                    # its number among a story room's spells
 var rng: RandomNumberGenerator
 var age := 0.0
@@ -228,7 +229,11 @@ func strike(f: Fighter, part: VoxelPart, at: Vector3, way: Vector3, J: float, sc
 		if SpellHits.turned_by_ice(part, kind, school):
 			note("deflected", part)
 			return null
-		at = _comes_in(part, at, way)
+		# Only a synthetic centre target needs an entry face. A ShapeCast may
+		# hit a recessed voxel, cuff or shoulder inside the limb's box.
+		if at.is_equal_approx(part.global_position):
+			at = _comes_in(part, at, way)
+	_last_surface[f.get_instance_id()] = [part, at, Engine.get_physics_frames()]
 	var h := HitEvent.new()
 	h.caster_id = source.slot if is_instance_valid(source) else -1
 	h.spell_name = spec.name
@@ -236,6 +241,7 @@ func strike(f: Fighter, part: VoxelPart, at: Vector3, way: Vector3, J: float, sc
 	h.kind = kind
 	h.heat = heat
 	h.point = at
+	h.part = String(part.part_name)
 	h.normal = -way
 	h.velocity = way.normalized() * float(cfg.strike_mps)
 	h.mass_kg = J / float(cfg.strike_mps)
@@ -268,15 +274,25 @@ func _comes_in(part: VoxelPart, at: Vector3, way: Vector3) -> Vector3:
 func pay_off(f: Fighter, way: Vector3, dv: float, look: Dictionary, school: String) -> Payoff:
 	if not is_instance_valid(f) or not is_instance_valid(f.torso):
 		return null
+	var point := f.torso.global_position
+	var limb: VoxelPart
+	var surface: Array = _last_surface.get(f.get_instance_id(),[])
+	if not surface.is_empty() and surface[2] == Engine.get_physics_frames() and is_instance_valid(surface[0]) and surface[0].fighter == f and not surface[0].severed:
+		limb = surface[0]
+		point = surface[1]
+	return pay_off_at(f,way,dv,look,school,limb,point)
+
+
+func pay_off_at(f: Fighter, way: Vector3, dv: float, look: Dictionary, school: String, limb: VoxelPart, point: Vector3) -> Payoff:
 	var speed := minf(dv, float(home.room.limits().dv_mps))
 	# (a beast heavier than a man takes what a man would, and a boss its own share of that: its rule for a push stands)
 	var mass := Knockback.body_mass(f)
 	if f is Creature and is_instance_valid(source):
 		mass = minf(mass, Knockback.body_mass(source)) * maxf(0.2, home.room.yields(f))
-	Knockback.push_only(f, speed * mass / maxf(0.2, Knockback.school_k(school)), way, f.torso.global_position, school)
+	Knockback.push_only(f, speed * mass / maxf(0.2, Knockback.school_k(school)), way,point,school,false,limb)
 	note("paid_off", f)
 	var p := Payoff.new()
-	p.setup(f, look)
+	p.setup(f,look,limb,point)
 	home.add_child(p)     # (it outlives the cast: he carries it)
 	body_affected.emit(f)
 	return p

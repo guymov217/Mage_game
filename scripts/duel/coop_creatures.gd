@@ -628,18 +628,20 @@ func _impact(a: Creature) -> void:
 		ev.school = school
 		ev.caster_id = a.slot
 		ev.spell_name = a.cid
-		ev.point = pos
 		ev.mass_kg = 1.0
 		var lift := 1.1 if lecturer else 0.3
 		var impulse := 22.0 if not a.boss else 31.0
 		ev.velocity = (axis + Vector3.UP * lift).normalized() * impulse * float(TEMPO[_tier]) * sqrt(share) * strength
+		var contact := CreatureMoves.wave_contact(f, s.impact_at, ev.velocity)
+		ev.point = contact.point
+		ev.part = String(contact.part.part_name)
 		ev.normal = -ev.velocity.normalized()
 		ev.time = m.clock
 		if book:
 			Tome.imprint(ev, f, s, share)
 		elif school == "ice":
 			ev.heat = -share
-		m.court.hits.push(ev, f, f.torso)
+		m.court.hits.push(ev, f, contact.part)
 		victims.append(slot)
 	m._log("creature_attack", {"serial": a.serial, "cid": a.cid, "at": s.aim, "victims": victims})
 

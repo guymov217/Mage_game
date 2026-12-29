@@ -98,6 +98,7 @@ func test_backstop_into_real_arms_then_life() -> void:
 			t.check(is_equal_approx(c.walker.hp, Tuning.f("necromancy.skeleton_J") * Tuning.f("combo.payload_share")), "payload health only")
 			if t.check(await until(HZ, func(): return marks.has("caught")), "caught after the push"):
 				t.check(float(marks.travel_m) >= float(c.cfg.carry_m) and is_instance_valid(c.grasp) and not c.grasp.done, "actual measured travel into the grip")
+				t.check(marks.get("reaching") == f and marks.has("grip_at") and c.walker.palm.distance_to(marks.grip_at) < 0.19, "the closing palm met the moving rival")
 				var hold_ = c.grasp
 				c.home.touch("life", "", c.walker.global_position + UP)
 				t.check(hold_.done and marks.has("released") and marks.has("dust") and not is_instance_valid(c.walker), "life releases immediately")
@@ -134,4 +135,24 @@ func test_backstop_rear_guard_takes_a_real_projectile() -> void:
 				if not marks.has("crumbled"):
 					stone_at(m, at)
 				t.check(await until(HZ, func(): return marks.has("crumbled")), "the light skeleton can be broken")
+	await Kit.close(self, m)
+
+
+func test_backstop_sidestep_inside_the_catch_radius() -> void:
+	var m := await lab_match(BOOK.backstop, {"foe":"still"})
+	await lane(m, 8.0, 5.0)
+	var mark := foot_of(m.wizard(0).f) + Vector3.RIGHT * 2.7
+	_stock(m, mark + Vector3.BACK * 0.42)
+	var c := await cast_pair(m, BOOK.backstop, "raise", mark)
+	if _paid(c, "raise") and t.check(await until(HZ, func(): return is_instance_valid(c.walker) and c.walker.growth >= 1.0), "the raised guard is ready"):
+		var w: Node3D = c.walker
+		var f := m.wizard(1).f
+		var marks: Dictionary = c.told
+		f.teleport(w.global_position + Vector3.BACK * 0.96, true)
+		if t.check(await until(HZ, func(): return marks.get("reaching") == f), "the hands commit to the approaching wizard"):
+			var forward: Vector3 = w.face
+			f.teleport(w.global_position - forward.cross(UP) * 0.96, true)
+			t.check(await until(HZ / 3, func(): return marks.has("miss")), "the hand finishes empty after a sidestep")
+			t.check(c.flat_gap(f, w.global_position) < float(c.cfg.catch_m) and w.clear_to(f.torso.global_position), "still inside the old clear catch radius")
+			t.check(not marks.has("grip_at") and not marks.has("caught") and not is_instance_valid(c.grasp), "no remote grab")
 	await Kit.close(self, m)

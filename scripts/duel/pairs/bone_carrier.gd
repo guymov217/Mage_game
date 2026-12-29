@@ -5,10 +5,13 @@ const Hook := preload("res://scripts/duel/pairs/hook_line.gd")
 const Crawl := preload("res://scripts/duel/pairs/bone_crawler.gd")
 const Art := preload("res://scripts/duel/pairs/bone_carrier_art.gd")
 const Edge := preload("res://scripts/duel/pairs/searing_art.gd")
+const Body := preload("res://scripts/duel/pairs/measure_body.gd")
 var target: Fighter
 var marked: VoxelPart
 var ground_tooth := Vector3.INF
 var carried: VoxelPart
+var _grasp_local := Vector3.ZERO
+var _catch_pending := false
 var crawler: Crawl
 var charge := 0.0
 var rest := 0.0
@@ -20,6 +23,7 @@ var _reply := {}
 var _return_path := Vector3.FORWARD
 var _retreat_m := 0.0
 var _spear: SolidPieces.Piece
+var aim_at := Vector3.INF
 
 
 func start() -> void:
@@ -69,7 +73,7 @@ func _weak(f: Fighter, from: Vector3, moving: bool, legs := false) -> VoxelPart:
 	return found
 
 
-func _edge(f: Fighter, p: VoxelPart, way: Vector3, k: float, aimed := false) -> void:
+func _edge(f: Fighter, p: VoxelPart, way: Vector3, k: float, impact := Vector3.INF) -> void:
 	if not eligible(f) or not is_instance_valid(p) or p.severed or p.missing or struck.has(f.get_instance_id()):
 		return
 	if p.stone or p.frozen_until > VoxelPart.clock():
@@ -78,7 +82,10 @@ func _edge(f: Fighter, p: VoxelPart, way: Vector3, k: float, aimed := false) -> 
 	if way.is_zero_approx():
 		way = flat_aim()
 	way = way.normalized()
-	var at := p.global_position
+	# Spears and beams also carry measured contacts. Only a raised hunter
+	# can finish the prequalified wound, never a projectile or ray.
+	var aimed := impact.is_finite()
+	var at := impact if aimed else p.global_position
 	if warded(f, way, at, "necromancy"):
 		return
 	var may_finish := aimed and spec.form == "raise" and not _once and _ready_cut and marked == p and prepared(f, p)
@@ -99,6 +106,8 @@ func _edge(f: Fighter, p: VoxelPart, way: Vector3, k: float, aimed := false) -> 
 		dir = flat_aim()
 	pay_off(f, dir, float(cfg.push_mps) / maxf(0.1, Tuning.f("knockback.gain_hit")), Rib.print_of(), "blades")
 	splash(h.point, -way, 9, 2.2, 0.056, Rib.BONE)
+	if aimed:
+		note("edge_at", at)
 	note("edge", p)
 	cue("impact_blades_body", at)
 
@@ -125,9 +134,11 @@ func _landed(h: HitEvent, f: Fighter, p: VoxelPart, res: Dictionary) -> void:
 	p.set_meta(&"carried_bone", cast_id)
 	carried = p
 	taken = age
+	_grasp_local = p.to_local(res.get("contact_point", h.point))
+	_catch_pending = true
 	_return_path = -walker.face
 	note("taken", p)
-	cue("bone_click", p.global_position)
+	cue("bone_click", p.to_global(_grasp_local))
 
 
 func bolt() -> void:
@@ -154,7 +165,7 @@ func _land(p: SolidPieces.Piece, hit: Dictionary, k: float) -> void:
 	if p.ward_hit or hit.get("ward", false):
 		note("ward")
 	elif hit.get("fighter") != null:
-		_edge(hit.fighter, hit.part, hit.dir, k)
+		_edge(hit.fighter, hit.part, hit.dir, k, hit.at)
 	else:
 		splash(hit.at, hit.normal, 14, 2.4, 0.081, Rib.BONE)
 		note("blocked", hit.at)
@@ -229,6 +240,7 @@ func _walk(way: Vector3, speed: float, dt: float) -> void:
 func _drop() -> void:
 	if is_instance_valid(carried) and carried.get_meta(&"carried_bone", -1) == cast_id:
 		carried.remove_meta(&"carried_bone")
+	_catch_pending = false
 	carried = null
 
 
@@ -240,6 +252,7 @@ func _carry_away(dt: float) -> void:
 		w.retire()
 		return
 	w.curl = minf(1.0, (age - taken) * 3.2)
+	w.palm = carried.to_global(_grasp_local)
 	# Back away facing the cut. Turning first would pull the loose body
 	# through the hunter's solid chest instead of into its closing hands.
 	w.fist = move_toward(w.fist, 0.0, dt * 4.2)
@@ -250,9 +263,18 @@ func _carry_away(dt: float) -> void:
 		w.retire()
 		note("escaped")
 		return
+	# A point strike now imparts its recoil to this very limb. On the
+	# first step after detachment the closing hand absorbs only momentum
+	# travelling away from it. Later blows can still knock the part loose.
+	var catch_dv := Vector3.ZERO
+	if _catch_pending and age > taken:
+		_catch_pending = false
+		var inward := delta.normalized()
+		var outward := maxf(0.0, -carried.linear_velocity.dot(inward))
+		catch_dv = inward * minf(outward, Tuning.f("knockback.part_dv_max"))
 	var velocity_ := (delta * 8.6).limit_length(float(cfg.transfer_mps))
-	var change := (velocity_ - carried.linear_velocity).limit_length(float(cfg.transfer_mps2) * dt)
-	carried.apply_central_impulse(change * carried.mass)
+	var change := (velocity_ - carried.linear_velocity - catch_dv).limit_length(float(cfg.transfer_mps2) * dt)
+	carried.apply_central_impulse((catch_dv + change) * carried.mass)
 	# Only real, unobstructed steps while the part is within grasp
 	# count toward the carry. A pinned walker cannot animate in place.
 	var pace := float(cfg.return_mps)
@@ -280,6 +302,8 @@ func act(dt: float) -> void:
 	if is_instance_valid(carried):
 		_carry_away(dt)
 		return
+	if charge <= 0.0:
+		walker.recover_hand(dt)
 	walker.fist = move_toward(walker.fist, 0.0, dt * 3.4)
 	if rest > 0.0:
 		rest -= dt
@@ -288,22 +312,23 @@ func act(dt: float) -> void:
 	if charge > 0.0:
 		charge = maxf(0.0, charge - dt)
 		walker.breath = 1.0 - charge / float(cfg.wind_s)
-		if charge > 0.0:
+		walker.fist = smoothstep(0.35, 1.0, walker.breath)
+		var touch := walker.swing_hand(walker.breath)
+		if touch.is_empty() and charge > 0.0:
 			return
+		charge = 0.0
 		walker.breath = 0.0
-		walker.fist = 1.0
 		rest = float(cfg.pause_s)
 		cue("stone_whistle", origin)
-		if is_instance_valid(target) and eligible(target) and is_instance_valid(marked) and not marked.severed and walker.clear_to(marked.global_position):
-			var line := marked.global_position - origin
-			if line.length() <= float(cfg.reach_m) + 0.12 and line.slide(UP).normalized().dot(walker.face) > 0.63 and (not _ready_cut or _weak(target, origin, true) == marked):
-				_edge(target, marked, line.normalized(), 1.0, true)
-				return
+		var limb: VoxelPart = touch.get("part")
+		if is_instance_valid(limb) and eligible(target) and Body.hostile(self, target) and limb.fighter == target and not limb.severed and not limb.missing:
+			_edge(target, limb, touch.way, 1.0, touch.at)
+			return
 		note("miss")
 		return
 	var nearest := INF
 	for f: Fighter in others():
-		if not eligible(f) or struck.has(f.get_instance_id()):
+		if not eligible(f) or not Body.hostile(self, f) or struck.has(f.get_instance_id()):
 			continue
 		var p := _weak(f, origin, true)
 		if is_instance_valid(p) and preload("res://scripts/duel/pairs/scent_hunt.gd").prefer(f, source, target if is_finite(nearest) else null, p.global_position.distance_to(origin), nearest):
@@ -320,6 +345,8 @@ func act(dt: float) -> void:
 		return
 	walker.face = way
 	_ready_cut = prepared(target, marked)
+	aim_at = marked.global_position
+	walker.wind_hand(aim_at, float(cfg.reach_m), 1.0)
 	charge = float(cfg.wind_s)
 	note("aimed", marked)
 	if _ready_cut:
@@ -405,7 +432,7 @@ func work(dt: float) -> void:
 	if not jet.is_empty() and age > next_breath:
 		next_breath = age + float(cfg.beat_s)
 		if jet.hit.get("fighter") != null:
-			_edge(jet.hit.fighter, jet.hit.part, jet.dir, float(cfg.beam_k))
+			_edge(jet.hit.fighter, jet.hit.part, jet.dir, float(cfg.beam_k), jet.to)
 	if is_instance_valid(crawler):
 		crawler.step(dt)
 

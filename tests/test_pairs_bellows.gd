@@ -181,3 +181,100 @@ func test_bellows_scatters_live_steam() -> void:
 			t.check(await until(2 * HZ, func(): return marks.has("spear")), "a real bone spear reached the paving")
 			t.check(earlier.has("scattered"), "the blast removed actual steam parcels")
 	await Kit.close(self, m)
+
+
+func _bellows_contacts(m: DuelMatch, f: Fighter) -> Array:
+	var hits := []
+	m.court.hits.landed.connect(func(h: HitEvent, body: Fighter, p: VoxelPart, result: Dictionary) -> void:
+		if body == f and h.get_meta(&"pair","") == "necromancy+air":
+			hits.append({"point":h.point,"J":h.momentum(),"way":h.velocity,
+				"accepted":is_instance_valid(p) and p.fighter == f and not result.is_empty() and not result.get("blocked",false)}))
+	return hits
+
+
+func test_bellows_knuckles_deliver_one_contact_then_retract() -> void:
+	var m := await lab_match(BOOK.bellows,{"foe":"still"})
+	var c := await _born(m)
+	if is_instance_valid(c):
+		var f := m.wizard(1).f
+		var hits := _bellows_contacts(m,f)
+		var w: Node3D = c.walker
+		if t.check(await until(3*HZ,func(): return c.told.has("inhale")),"one real inhalation"):
+			var first: Vector3 = w.palm
+			var axis: Vector3 = w.face
+			var seen := PackedVector3Array()
+			var speed := 0.0
+			var start := f.torso.global_position
+			for tick in HZ * 2 / 3:
+				if not is_instance_valid(w):
+					break
+				var pos: Vector3 = w.palm
+				if pos.is_finite():
+					seen.append(pos)
+				if not hits.is_empty():
+					speed = maxf(speed,axis.dot(f.torso.linear_velocity))
+				await Kit.steps(self,1)
+			if t.check(hits.size() == 1 and c.told.has("kickback"),"one accepted fist contact during recoil"):
+				var hit: Dictionary = hits[0]
+				var near := INF
+				for pos: Vector3 in seen:
+					near = minf(near,pos.distance_to(hit.point))
+				t.check(first.is_finite() and first.distance_to(hit.point) > 0.3 and near < 0.24,"palm reaches the actual struck limb")
+				t.check(hit.accepted and hit.J > 0.0 and hit.way.dot(axis) > 0.0,"forward impact sent to the body")
+				t.check(speed > 0.25 and (f.torso.global_position-start).dot(axis) > 0.04,"the body travels forward")
+				t.check(c.told.kickback.v.dot(axis) < 0.0 and c.punches.get(f.get_instance_id(),0) == 1,"opposite recoil without a duplicate punch")
+				t.check(absf(float(c._given[f.get_instance_id()]) - float(hit.J)) < 0.01,"one impulse in the body ledger")
+	await Kit.close(self,m)
+
+
+func test_bellows_sidestep_or_last_second_cover_beats_the_same_line() -> void:
+	for dodge in [true,false]:
+		var m := await lab_match(BOOK.bellows,{"foe":"still"})
+		var c := await _born(m)
+		if is_instance_valid(c):
+			var f := m.wizard(1).f
+			var w: Node3D = c.walker
+			var hits := _bellows_contacts(m,f)
+			if t.check(await until(3*HZ,func(): return c.told.has("inhale")),"committed to the original target"):
+				var axis: Vector3 = w.face
+				var side := axis.cross(UP)
+				await Kit.steps(self,HZ / 9)
+				if dodge:
+					# Move away from the leading shoulder but stay within the old cone.
+					var dir := (axis * 0.76 - side * 0.65).normalized()
+					f.teleport(w.global_position + dir * 1.61,true)
+				else:
+					var wall := StaticBody3D.new()
+					wall.collision_layer = VoxelPart.LAYER_WORLD
+					var shape := CollisionShape3D.new()
+					var box := BoxShape3D.new()
+					box.size = Vector3(2.6,2.8,0.09)
+					shape.shape = box
+					wall.add_child(shape)
+					m.court.add_child(wall)
+					wall.global_position = w.global_position + axis * 0.93 + UP * 1.4
+					wall.look_at(wall.global_position + axis,UP)
+				await Kit.steps(self,HZ / 2)
+				var offset := (f.torso.global_position - w.global_position).slide(UP)
+				t.check(offset.normalized().dot(axis) > 0.62 and offset.length() < float(c.cfg.reach_m) + float(c.cfg.reach_skin_m),"still inside the original broad attack")
+				t.check(w.clear_to(f.torso.global_position) == dodge,"only the covered trial blocks visibility")
+				t.check(c.told.has("miss") and not c.told.has("kickback") and hits.is_empty(),"a miss causes no recoil or injury")
+				t.check(c.punches.is_empty() and c._given.is_empty(),"no budget spent on empty air")
+		await Kit.close(self,m)
+
+
+func test_bellows_earth_interrupts_an_already_moving_hand() -> void:
+	var m := await lab_match(BOOK.bellows,{"foe":"still"})
+	var c := await _born(m)
+	if is_instance_valid(c):
+		var w: Node3D = c.walker
+		var f := m.wizard(1).f
+		var hits := _bellows_contacts(m,f)
+		if t.check(await until(3*HZ,func(): return c.told.has("inhale")),"inhale before intervention"):
+			var first: Vector3 = w.palm
+			if t.check(await until(HZ,func(): return w.palm.is_finite() and w.palm.distance_to(first) > 0.13),"real extension before impact"):
+				c.home.touch("earth","bolt",w.global_position + UP)
+				await Kit.steps(self,HZ / 2)
+				t.check(c.told.has("stopped") and not w.palm.is_finite(),"the earth counter retracts the hand")
+				t.check(hits.is_empty() and c._given.is_empty() and not c.told.has("punch"),"no delayed contact after interruption")
+	await Kit.close(self,m)

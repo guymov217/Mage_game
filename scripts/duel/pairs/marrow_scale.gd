@@ -222,7 +222,7 @@ func _finish_bones() -> void:
 		if not frame.is_empty() and (frame not in frames or not is_instance_valid(frame.w) or frame.w.dead):
 			continue
 		var side: Vector3 = q.way.slide(UP).normalized()
-		pay_off(f,flat_aim() if side.is_zero_approx() else side,float(q.speed) / maxf(0.1,Tuning.f("knockback.gain_hit")),Art.print_of(),"necromancy")
+		pay_off_at(f,flat_aim() if side.is_zero_approx() else side,float(q.speed) / maxf(0.1,Tuning.f("knockback.gain_hit")),Art.print_of(),"necromancy",q.p,q.at)
 		prints.append({"at":q.at, "dir":q.way, "t":age})
 		cue("hand_close",q.at)
 		note("pressure",f.get_instance_id())

@@ -2,6 +2,7 @@ extends "res://scripts/duel/pairs/wind_bones.gd"
 ## Necromancy + Air. The skeleton commits to a direction as it
 ## inhales. Its answer to a hit is recoil, never a hold or a pull.
 const Art := preload("res://scripts/duel/pairs/bellows_art.gd")
+const Impact := preload("res://scripts/duel/pairs/measure_body.gd")
 var bare := Vector3.INF
 var waking := 0.0
 var rest := 0.0
@@ -9,6 +10,12 @@ var punches := {}
 var target: Fighter
 var launched := -1.0
 var _lob := {}
+var _receipts := Impact.Contacts.new()
+
+
+func start() -> void:
+	court.hits.landed.connect(_receive_punch)
+	super()
 
 
 func release_look() -> Dictionary:
@@ -167,11 +174,13 @@ func _trip() -> void:
 
 
 func _ready_for(f: Fighter) -> bool:
-	return eligible(f) and int(punches.get(f.get_instance_id(), 0)) < 2 and left_for(f) > 0.1
+	return eligible(f) and Impact.hostile(self,f) and int(punches.get(f.get_instance_id(), 0)) < 2 and left_for(f) > 0.1
 
 
 func act(dt: float) -> void:
 	var w := walker
+	if waking <= 0.0:
+		w.recover_hand(dt)
 	w.fist = move_toward(w.fist, 0.0, dt * 3.4)
 	if w.air:
 		_fly(w, dt)
@@ -184,8 +193,16 @@ func act(dt: float) -> void:
 	if waking > 0.0:
 		waking = maxf(0.0, waking - dt)
 		w.breath = 1.0 - waking / float(cfg.wind_s)
-		if waking <= 0.0:
-			_punch(w, origin)
+		w.fist = smoothstep(0.35,1.0,w.breath)
+		var touch := w.swing_hand(w.breath)
+		if not touch.is_empty() or waking <= 0.0:
+			waking = 0.0
+			w.breath = 0.0
+			rest = float(cfg.retry_s)
+			if touch.is_empty():
+				note("miss")
+			else:
+				_punch(w,touch)
 		return
 	var best := INF
 	var aim := Vector3.INF
@@ -203,6 +220,8 @@ func act(dt: float) -> void:
 	if not d.is_zero_approx():
 		w.face = d
 	if best <= float(cfg.reach_m):
+		# Fix height and heading here. A moving foe can duck or sidestep.
+		w.wind_hand(aim,float(cfg.reach_m) + float(cfg.reach_skin_m),1.0)
 		waking = float(cfg.wind_s)
 		cue("hand_open", origin)
 		note("inhale", origin)
@@ -215,42 +234,81 @@ func act(dt: float) -> void:
 	w.stride += 6.1 * w.global_position.distance_to(start)
 
 
-func _punch(w: Walker, from: Vector3) -> void:
-	rest = float(cfg.retry_s)
-	w.breath = 0.0
-	w.fist = 1.0
-	if not is_instance_valid(target) or not _ready_for(target):
+func _punch(w: Walker, touch: Dictionary) -> void:
+	var part: VoxelPart = touch.part
+	var at: Vector3 = touch.at
+	var axis: Vector3 = touch.way.slide(UP).normalized()
+	if axis.is_zero_approx():
+		axis = w.face
+	if not _ready_for(target) or not is_instance_valid(part) or part.fighter != target or part.missing or part.severed or part.stone:
 		note("miss")
 		return
-	var at := skin_at(target, from)
-	var delta := (at - from).slide(UP)
-	var reach := float(cfg.reach_m) + float(cfg.reach_skin_m)
-	if from.distance_to(at) > reach or delta.dot(w.face) < delta.length() * 0.62 or not w.clear_to(at):
-		note("miss")
+	if warded(target,axis,at,spec.subject):
 		return
-	var part := brushes(target, from, reach + 0.08)
-	if not is_instance_valid(part):
+	var braced := Pivot.braced(target,w.face,float(cfg.brace_m))
+	var low := Pivot.low(target)
+	var amount := float(cfg.breath_k) * (0.38 if braced or low else 1.0)
+	var cells: int = (target as Creature).visual.cell_count() if target is Creature and trial_id <= 0 else 0
+	var h := blow(target,part,at,axis,budget * float(cfg.hit_k) * amount,spec.subject)
+	if h == null:
 		return
-	var k := float(cfg.breath_k)
+	h.set_meta(&"bone_safe",true)
+	# Normal duel contacts must reach Knockback.on_hit through SpellHits.
+	if trial_id > 0:
+		h.set_meta(&"school_trial",true)
+	eats(h,float(cfg.bite_m) * sqrt(amount))
+	# HitQueue applies this one point impulse. No second blast or extra body push.
 	var share_ := Tuning.f("spell.payload_push_blast") * Tuning.f("combo.payload_share")
-	var remaining := left_for(target)
-	var j := pressure(target, part, part.global_position, w.face, k, float(cfg.push_mps) * (1.0 + share_), true)
-	# A braced target still took a contact even though the gust died.
-	# Count the hit against the same limit as an unobstructed punch.
-	if left_for(target) < remaining:
-		var id := target.get_instance_id()
-		punches[id] = int(punches.get(id, 0)) + 1
-	if j <= 0.0:
-		return
-	_air(at, w.face, float(cfg.cloud_m), false)
+	var v := float(cfg.push_mps) * (1.0 + share_) * clampf(sqrt(spec.power * float(cfg.breath_k)),0.68,1.0)
+	var mass := Knockback.body_mass(target)
+	if target is Creature:
+		mass = minf(mass,Knockback.body_mass(source)) * maxf(0.2,float(home.room.yields(target)))
+	var cap := minf(float(home.room.limits().dv_mps),v) * mass
+	var impulse := maxf(0.001,KnockbackModel.hit_P(h.momentum(),1.0,target.in_air()))
+	# The air payload sets the speed of the shove, as in pressure().
+	# Scale the single contact to that speed instead of paying a second push.
+	var gain := minf(0.09,cap / impulse) if braced or low else cap / impulse
+	KnockbackModel.set_push(h,gain)
+	_receipts.watch(h,target,part,cells,self,{"at":at,"w":w,"axis":axis,"braced":braced,"low":low,"J":impulse * gain})
+
+
+func _receive_punch(h: HitEvent, f: Fighter, part: VoxelPart, result: Dictionary) -> void:
+	if not retired and _receipts.read(h,f,part,result) and not f is Creature and is_instance_valid(source):
+		_finish_punches()
+
+
+func _finish_punches() -> void:
+	for row: Dictionary in _receipts.take(self):
+		if not is_instance_valid(walker) or row.w != walker or walker.dead or not _ready_for_receiver(row.f):
+			continue
+		var id: int = row.f.get_instance_id()
+		punches[id] = int(punches.get(id,0)) + 1
+		splash(row.at,UP - row.axis,9,2.64,0.068,Rib.WIND)
+		note("pressure",row.f)
+		if row.braced or row.low:
+			note("braced" if row.braced else "low",row.f)
+			continue
+		_rebound(walker,row.f,row.p,row.at,row.axis,row.J)
+
+
+func _ready_for_receiver(f: Fighter) -> bool:
+	# The last legal punch may have spent the entire remaining budget.
+	return eligible(f) and Impact.hostile(self,f) and int(punches.get(f.get_instance_id(),0)) < 2
+
+
+func _rebound(w: Walker, f: Fighter, p: VoxelPart, at: Vector3, axis: Vector3, j: float) -> void:
+	# The receipt may arrive on a later frame. Carry its actual surface
+	# through instead of reading this frame's latest hit on the fighter.
+	pay_off_at(f,axis,0.0,Rib.print_of(),"air",p,at)
+	_air(at, axis, float(cfg.cloud_m), false)
 	# Equal opposite impulse before the safety ceiling. No steering or
 	# second punch until the feet touch the floor and recovery is over.
 	var speed := minf(j / float(cfg.mass_kg), float(cfg.rebound_mps))
-	w.velocity = -w.face * speed + UP * float(cfg.hop_mps)
+	w.velocity = -axis * speed + UP * float(cfg.hop_mps)
 	w.air = true
 	launched = age
-	note("punch", target)
-	note("kickback", {"at": w.global_position, "axis": w.face, "v": w.velocity, "J": j})
+	note("punch", f)
+	note("kickback", {"at": w.global_position, "axis": axis, "v": w.velocity, "J": j, "point":at})
 	cue("hand_close", at)
 
 
@@ -288,6 +346,7 @@ func felt(school: String, at: Vector3, r: float, energy: float, from: Vector3) -
 			note("dust")
 	elif school == "earth" and is_instance_valid(walker) and walker.gap(at) < r and not walker.air:
 		waking = 0.0
+		_receipts.waiting.clear()
 		rest = float(cfg.retry_s)
 		note("stopped")
 
@@ -296,6 +355,8 @@ func work(dt: float) -> void:
 	super(dt)
 	if retired:
 		return
+	if not _receipts.waiting.is_empty():
+		_finish_punches()
 	if bare.is_finite() and age > float(cfg.rise_s):
 		_blast(bare + UP * 0.72, flat_aim(), float(cfg.bare_m), 0.59, true)
 		note("puff_only")
@@ -310,6 +371,7 @@ func work(dt: float) -> void:
 
 
 func retire() -> void:
+	_receipts.waiting.clear()
 	super()
 	bare = Vector3.INF
 	_lob.clear()

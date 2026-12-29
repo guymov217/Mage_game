@@ -427,3 +427,22 @@ func test_the_box_that_holds_a_parts_skin_follows_its_shapes() -> void:
 	t.eq(p.skin_box(), AABB(), "and none for none")
 	f.state = "dead"
 	f.alive = false
+
+
+func test_direct_missiles_do_not_find_a_neighbour_after_a_miss() -> void:
+	var m := _match()
+	var f := _man(m)
+	await _steps(30)
+	var at := f.torso.global_position + Vector3.BACK * 0.82
+	var blows := []
+	f.hit_taken.connect(func(_f: Fighter, res: Dictionary): blows.append(res))
+	t.check(m.items.hit_char(at, [f], 0.16, null, true) == null, "the passing tip is clear of the wizard")
+	for kind: String in ["pot_arrow", "pot_bolt", "pot_dart", "pot_harpoon"]:
+		m.throwables.explode(kind, at, m.me.f, Vector3.DOWN, null, null)
+	t.check(blows.is_empty(), "missing all four tips cannot cause a puncture")
+	var arm: VoxelPart = f.by_name.upperArmL
+	var before := arm.bleed
+	m.throwables.explode("pot_arrow", arm.global_position, m.me.f, Vector3.FORWARD, f, arm)
+	t.check(blows.size() == 1 and arm.bleed > before, "a real arm contact delivers its single wound")
+	f.state = "dead"
+	f.alive = false

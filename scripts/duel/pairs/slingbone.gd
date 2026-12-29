@@ -91,6 +91,8 @@ func opening() -> void:
 				var w: Walker = _held.w
 				w.collision_layer = VoxelPart.LAYER_WORLD
 				w.collision_mask = MASK | VoxelPart.LAYER_BODY
+				_held["front"] = facing
+				w.face = facing
 				note("shield")
 			else:
 				# No skeleton. The reaching palm lands only on the first body.
@@ -114,6 +116,13 @@ func reach(f: Fighter, p: VoxelPart, at: Vector3, way: Vector3, e: Dictionary) -
 		return
 	if e.is_empty() and spec.form not in ["bolt", "burst"]:
 		e = _choose(at)
+	if spec.form == "wall" and not e.is_empty():
+		_guard_wind(e, f)
+		return
+	_deliver(f, p, at, way, e)
+
+
+func _deliver(f: Fighter, p: VoxelPart, at: Vector3, way: Vector3, e: Dictionary) -> void:
 	var k := 1.0 if not e.is_empty() else Tuning.f("combo.min_body_impact")
 	if not _pulse(f, p, at, way, float(cfg.hit_k) * k, "telekinesis", float(cfg.recoil_mps) * sqrt(k)):
 		return
@@ -137,6 +146,8 @@ func reach(f: Fighter, p: VoxelPart, at: Vector3, way: Vector3, e: Dictionary) -
 			_stand(e)
 			return
 	e.mode = "pin"
+	e["pinned_part"] = p
+	e["pin_at"] = p.to_local(at)
 	e.victim = f
 	e.start = f.torso.global_position
 	e.until = age + secs
@@ -175,6 +186,11 @@ func _stand(e: Dictionary) -> void:
 	_release_fall(e)
 	var w: Walker = e.w
 	e.mode = "walk"
+	e.wind = 0.0
+	e.target = null
+	w.palm = Vector3.INF
+	w.fist = 0.0
+	w.curl = 0.0
 	var from := w.global_position + UP * 0.91
 	for i in 8:
 		var at := ground(from + w.face.rotated(UP, TAU * i / 8.0) * float(cfg.turn_m))
@@ -189,16 +205,75 @@ func _stand(e: Dictionary) -> void:
 	w.retire()
 
 
+# A raised guard stays on its post. A wall post can only start a swing
+# when its trigger has picked a nearby body. Neither can track a dodge.
+func _guard_wind(e: Dictionary, f: Fighter) -> void:
+	var w: Walker = e.w
+	if w.growth < 1.0 or age < float(e.cool) or float(e.wind) > 0.0 or not eligible(f) or struck.has(f.get_instance_id()):
+		return
+	var aim := skin_at(f, w.global_position + UP)
+	var axis := (aim - w.global_position).slide(UP)
+	if axis.is_zero_approx() or flat_gap(f, w.global_position) > float(cfg.swing_m) or not w.clear_to(aim):
+		return
+	if spec.form == "raise" and axis.dot(e.front) <= 0.0:
+		return
+	w.face = axis.normalized()
+	w.wind_hand(aim, float(cfg.swing_m), 1.0)
+	e.target = f
+	e.wind = age + float(cfg.telegraph_s)
+	cue("bone_click", w.global_position + UP)
+
+
+func _guard_step(e: Dictionary, dt: float) -> void:
+	var w: Walker = e.w
+	if float(e.wind) <= 0.0:
+		w.recover_hand(dt)
+		w.fist = move_toward(w.fist, 0.0, dt * 5.2)
+		if spec.form != "raise" or age < float(e.cool) or _arc_broken:
+			return
+		var target: Fighter
+		var closest := float(cfg.swing_m)
+		for f: Fighter in others():
+			if not eligible(f) or struck.has(f.get_instance_id()):
+				continue
+			var dist := flat_gap(f, w.global_position)
+			var aim := skin_at(f, w.global_position + UP)
+			if dist <= closest and (aim - w.global_position).dot(e.front) > 0.0 and w.clear_to(aim):
+				target = f
+				closest = dist
+		if is_instance_valid(target):
+			_guard_wind(e, target)
+		else:
+			e.cool = age + float(cfg.scan_s)
+		return
+	w.fist = 1.0 - clampf((float(e.wind) - age) / float(cfg.telegraph_s), 0.0, 1.0)
+	var hit := w.swing_hand(w.fist)
+	if hit.is_empty() and age < float(e.wind):
+		return
+	var receiver: Fighter = e.target if is_instance_valid(e.target) else null
+	e.target = null
+	e.wind = 0.0
+	e.cool = age + float(cfg.telegraph_s)
+	if hit.is_empty() or not eligible(receiver) or hit.part.fighter != receiver or struck.has(receiver.get_instance_id()):
+		note("miss")
+		return
+	_deliver(receiver, hit.part, hit.at, hit.way, e)
+
+
 func actor(e: Dictionary, dt: float) -> void:
+	if e.mode == "held" and spec.form in ["raise", "wall"]:
+		_guard_step(e, dt)
+		return
 	if e.mode != "walk":
 		return
 	var f := _walk(e, dt)
 	if not is_instance_valid(f):
 		return
 	var w: Walker = e.w
-	var p := brushes(f, w.global_position + UP, float(cfg.swing_m) + 0.57) if f is Creature else f.torso
+	var grip: Dictionary = e.grip
+	e.erase("grip")
 	e.cool = age + float(cfg.claw_s)
-	if _pulse(f, p, skin_at(f, w.global_position + UP), w.face, float(cfg.claw_k), "necromancy", 1.19, true):
+	if _pulse(f, grip.part, grip.at, grip.way, float(cfg.claw_k), "necromancy", 1.19, true):
 		e.swings += 1
 		note("claw", f)
 		if int(e.swings) >= 2:
@@ -220,6 +295,11 @@ func tick(_dt: float) -> void:
 						or (not f is Creature and f.state != "down"):
 					_stand(e)
 				else:
+					var limb: VoxelPart = e.pinned_part if is_instance_valid(e.pinned_part) else null
+					if limb == null or limb.missing or limb.severed:
+						_stand(e)
+						continue
+					w.palm = limb.to_global(e.pin_at)
 					w.global_position = f.torso.global_position - UP * 0.84
 					w.curl = 1.0
 			"held":
@@ -230,20 +310,6 @@ func tick(_dt: float) -> void:
 						else:
 							w.global_position = jet.to - UP * 0.86
 							w.fist = 0.5 + 0.5 * sin(age * 7.0)
-					"raise":
-						if not _arc_broken and age >= float(e.cool):
-							e.cool = age + float(cfg.scan_s)
-							var point := w.global_position + UP * 0.92
-							var f: Fighter
-							var closest := float(cfg.raise_m) + float(cfg.shield_m) * 0.68
-							for target: Fighter in others():
-								var dist := flat_gap(target, point)
-								if eligible(target) and dist < closest and w.clear_to(skin_at(target, point)):
-									f = target
-									closest = dist
-							if is_instance_valid(f):
-								var p := brushes(f, point, closest + 1.62) if f is Creature else f.torso
-								reach(f, p, skin_at(f, point), point.direction_to(skin_at(f, point)), e)
 					"wall":
 						if posts.is_empty():
 							_stand(e)

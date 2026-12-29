@@ -156,10 +156,16 @@ func test_blade_pursues_and_leaves_after_three_cuts() -> void:
 	var c := await _yard()
 	var target: Fighter = c.wizards[1].f
 	var blows := [0]
+	var contacts := []
+	c.hits.landed.connect(func(ev: HitEvent, body: Fighter, part: VoxelPart, _res: Dictionary):
+		if body == target and ev.school == "blades" and ev.spell_name == "raise":
+			contacts.append([ev.part == String(part.part_name), ev.point.distance_to(part.global_position)]))
 	target.hit_taken.connect(func(_f: Fighter, _res: Dictionary): blows[0] += 1)
 	var live := await _cast(c, "blades", MID)
 	await _steps(425)
 	t.eq(blows[0], Tuning.i("blades.raise_cuts"), "a summoned blade follows the enemy for three cuts")
+	t.check(contacts.size() == blows[0] and contacts.all(func(hit: Array): return hit[0] and hit[1] > 0.005),
+		"each blade cut reports the point of contact on the skin")
 	t.check(not is_instance_valid(live), "spent blade retires")
 	await _end(c)
 
@@ -176,4 +182,40 @@ func test_reverse_blade_catches_one_soft_missile() -> void:
 			await _steps(4)
 			t.eq(incoming.outcome, "intercept", "a fire projectile at the moving guard was caught")
 			t.check(not is_instance_valid(live), "the blade is spent on one soft missile")
+	await _end(c)
+
+
+func test_ice_rises_into_the_lower_body_at_its_actual_point() -> void:
+	var c := await _yard()
+	var f: Fighter = c.wizards[1].f
+	var hits := []
+	c.hits.landed.connect(func(ev: HitEvent, body: Fighter, part: VoxelPart, _res: Dictionary):
+		if body == f and ev.school == "ice" and ev.spell_name == "raise":
+			hits.append([ev.point, part, ev.part, f.torso.global_position]))
+	var live := await _cast(c, "ice", f.torso.global_position)
+	if live:
+		await _steps(140)
+		if t.check(hits.size() == 1, "one ice impact for one entrant"):
+			var hit: Array = hits[0]
+			t.check(hit[1] != f.torso and hit[2] == String(hit[1].part_name) and hit[0].y < hit[3].y - 0.27,
+				"ice cuts the leg it reaches from below, ahead of the chest")
+	await _end(c)
+
+
+func test_orbiting_blades_can_hit_the_arm_or_swing_clear() -> void:
+	var c := await _yard()
+	var f: Fighter = c.wizards[1].f
+	var arm: VoxelPart = f.by_name.upperArmL
+	var mix := preload("res://scripts/spells/spell_mix.gd").new()
+	c.add_child(mix)
+	mix.set_physics_process(false)
+	# At age zero the outermost tip is radius + 0.15 along +X.
+	var start := arm.global_position - Vector3.RIGHT * 0.44
+	var field := {"at":start, "to":start + Vector3.BACK, "radius":0.29, "born":0.0}
+	var hit := mix._orbit_hit(field, f)
+	t.check(not hit.is_empty() and hit.part == arm and hit.at.distance_to(arm.global_position) < 0.09,
+		"a visible tooth of the rotating arc is inside the actual upper arm")
+	field.at += Vector3.UP * 3.0
+	field.to += Vector3.UP * 3.0
+	t.check(mix._orbit_hit(field, f).is_empty(), "no rotating tooth touches the wizard overhead")
 	await _end(c)

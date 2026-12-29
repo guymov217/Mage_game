@@ -674,7 +674,11 @@ func test_one_push_per_spell_ground_blasts_and_the_same_every_run() -> void:
 		if a.state == "rising" or b_w.f.state == "rising" or (i > 300 and a.state == "stand" and b_w.f.state == "stand"):
 			gap = minf(gap, Vector2(a.torso.global_position.x - b_w.f.torso.global_position.x, a.torso.global_position.z - b_w.f.torso.global_position.z).length())
 	print("   knockback thrown into another: struck %s, knocked over %s, nearest trunks while rising %.2f m, rises put off %d" % [c.knock.hits.any(func(h): return is_same(h.what, b_w.f)), b_down, gap, c.knock.rise_waits])
-	t.check(c.knock.hits.any(func(h): return is_same(h.what, b_w.f)) and b_down, "a wizard thrown into another strikes him and knocks him over")
+	var collisions: Array = c.knock.hits.filter(func(h): return is_same(h.what,b_w.f))
+	t.check(collisions.size() == 1 and b_down, "a wizard thrown into another strikes once and knocks him over")
+	if collisions.size() == 1:
+		var touch: Dictionary = collisions[0]
+		t.check(is_instance_valid(touch.get("part")) and touch.part.fighter == b_w.f and touch.source_part.fighter == a and touch.at.is_finite(),"the two bodies retain their contact and the receiving limb")
 	t.check(gap >= 0.3, "and they do not get up through each other (trunks %.2f m apart at the nearest)" % gap)
 	_done(c)
 

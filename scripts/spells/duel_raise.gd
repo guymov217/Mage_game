@@ -2,6 +2,7 @@ extends Node3D
 ## A live Raise is anchored to the struck floor. The visual and the cover share the
 ## same height on every step. A crater removes flagstone, never bedrock.
 ## DESIGN "Raise", destruction.md section 8, spell_vfx_bible.md section 4.6.
+const Surface := preload("res://scripts/spells/spell_surface.gd")
 const Spring := preload("res://scripts/duel/party_spring.gd")
 var spring_axis := Vector3.ZERO
 var spring_end_f := 0
@@ -226,6 +227,15 @@ func _break_floor() -> void:
 
 func _riders(dt: float) -> void:
 	var height := fx.at.y + fx.top_y
+	var ice: bool = fx.school == "ice" and mode.get("mode") == "solid"
+	var contacts := {}
+	if ice:
+		if not is_instance_valid(column) or column.broken or not is_instance_valid(column.whole_shape):
+			return
+		# Use the same rising cylinder as cover. A jumping wizard clears
+		# the tip until a real foot or other body part meets the ice.
+		contacts = Surface.overlaps(get_world_3d().direct_space_state,
+			column.whole_shape.shape, column.whole_shape.global_transform)
 	for f: Fighter in SolidPieces.fighters():
 		if not is_instance_valid(f) or not f.alive or not is_instance_valid(f.torso):
 			continue
@@ -237,6 +247,8 @@ func _riders(dt: float) -> void:
 		if feet > height + fx.row_m or pos.y < fx.at.y:
 			continue
 		var id := f.get_instance_id()
+		if ice and not contacts.has(id):
+			continue
 		if mode.get("mode") == "solid":
 			# Carry only those in the footprint at emergence, never someone
 			# who jumped onto the already stationary column.
@@ -256,7 +268,7 @@ func _riders(dt: float) -> void:
 				coupling.rider(f)
 			var hit: Dictionary = RaiseData.dict("raise.lab").hit_J
 			if hit.has(fx.school):
-				_hit(f, float(hit[fx.school]) * spec.power, Vector3.UP)
+				_hit(f, float(hit[fx.school]) * spec.power, Vector3.UP, contacts.get(id, {}))
 
 
 func _lift(f: Fighter, speed: float, step := INF) -> void:
@@ -268,7 +280,7 @@ func _lift(f: Fighter, speed: float, step := INF) -> void:
 			p.apply_central_impulse(Vector3.UP * p.mass * dv)
 
 
-func _hit(f: Fighter, impulse: float, direction: Vector3) -> void:
+func _hit(f: Fighter, impulse: float, direction: Vector3, contact: Dictionary) -> void:
 	if not is_instance_valid(HitQueue.current):
 		return
 	var h := HitEvent.new()
@@ -278,13 +290,16 @@ func _hit(f: Fighter, impulse: float, direction: Vector3) -> void:
 	h.kind = "cut" if fx.school == "blades" else spec.damage_kind
 	h.heat = spec.heat
 	h.wet = spec.wet
-	h.point = f.torso.global_position
-	h.part = String(f.torso.part_name)
+	# Fire and water are area effects. Ice and the hunting blade carry
+	# an actual body contact from the physical query.
+	var part: VoxelPart = contact.get("part", f.torso)
+	h.point = contact.get("at", part.global_position)
+	h.part = String(part.part_name)
 	h.normal = -direction
 	h.can_sever = false
 	h.velocity = direction * Tuning.f("spell.raise_speed_mps")
 	h.mass_kg = impulse / h.velocity.length()
-	HitQueue.current.push(h, f, f.torso, impulse, h.point, fx.id, direction)
+	HitQueue.current.push(h, f, part, impulse, h.point, fx.id, direction)
 
 
 ## Blades spend one summon slot. The reverse patrol follows its owner and
@@ -347,14 +362,22 @@ func _seek(dt: float) -> void:
 		return
 	var target := victim.torso.global_position
 	var dir := blade_at.direction_to(target)
+	var step := dt * Tuning.f("spell.raise_speed_mps")
 	if near > Tuning.f("orbit.strike_reach_m"):
-		blade_at = blade_at.move_toward(target, dt * Tuning.f("spell.raise_speed_mps"))
+		blade_at = blade_at.move_toward(target, step)
+		return
+	var surface := Surface.first(get_world_3d().direct_space_state, blade_at, target, victim)
+	if surface.is_empty():
+		return
+	var reach := minf(Tuning.f("orbit.strike_reach_m"), fx.body_m * 0.5)
+	if blade_at.distance_to(surface.at) > reach:
+		blade_at = blade_at.move_toward(surface.at, step)
 		return
 	if fx.t < next_cut:
 		return
 	next_cut = fx.t + Tuning.f("orbit.strike_interval_s")
 	if not DuelWard.area_take(victim, blade_at, 1.0 / Tuning.i("blades.raise_cuts"), spec.charge, "blades"):
-		_hit(victim, fx.J / Tuning.i("blades.raise_cuts"), dir if not dir.is_zero_approx() else Vector3.UP)
+		_hit(victim, fx.J / Tuning.i("blades.raise_cuts"), dir if not dir.is_zero_approx() else Vector3.UP, surface)
 		if coupling != null:
 			coupling.rider(victim)
 	blade_cuts += 1

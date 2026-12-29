@@ -41,7 +41,11 @@ func test_a_move_lands_through_the_hit_path() -> void:
 	var id := "tongue_lash" if mv.list.has("tongue_lash") else String(mv.list.keys()[0])
 	var w: Fighter = d.wizard.f
 	var landed := []
-	d.yard.hits.landed.connect(func(ev, f, part, res): if f == w: landed.append(res))
+	var contacts := []
+	d.yard.hits.landed.connect(func(ev: HitEvent, f: Fighter, part: VoxelPart, res: Dictionary):
+		if f == w:
+			landed.append(res)
+			contacts.append({"part":part, "name":ev.part, "point":ev.point}))
 	var rec0: int = Knockback.current.record.size() if Knockback.current != null else 0
 	t.check(mv.start(id, w), "the move starts")
 	t.check(a.telegraph >= 0.3 - 0.0001, "its tell is read (%.2f s >= 0.3 s)" % a.telegraph)
@@ -51,6 +55,9 @@ func test_a_move_lands_through_the_hit_path() -> void:
 	t.check(phases.has("tell") and phases.has("active"), "tell then active frames (%s)" % [phases])
 	t.eq(mv.hits.size(), 1, "one blow a move on the wizard")
 	t.check(not landed.is_empty(), "it landed through HitQueue -> SpellHits.apply")
+	if t.check(contacts.size() == 1 and mv.hits.size() == 1, "a single receiver for the volume"):
+		t.check(contacts[0].part == mv.hits[0].part and contacts[0].name == contacts[0].part.part_name, "the physical shape and queued event agree on the limb")
+		t.eq(contacts[0].point, mv.hits[0].point, "the surface point survives the hit queue")
 	var pushed := false
 	if Knockback.current != null:
 		for i in range(rec0, Knockback.current.record.size()):
@@ -65,6 +72,28 @@ func test_a_move_lands_through_the_hit_path() -> void:
 	t.check(took > 0 or cloth, "the blow took the wizard's voxels where it landed, or his robe took it whole (clothes rule) (%d groups, robe %s)" % [took, cloth])
 	await _steps(int((float(mv.list[id].recover_s) + 0.2) * Engine.physics_ticks_per_second))
 	t.check(not mv.busy() and not mv.ready(id), "recovered, then cooling down")
+	d.yard.queue_free()
+
+
+func test_creature_contact_uses_the_oriented_surface() -> void:
+	var xf := Transform3D(Basis(Vector3.UP, 0.83), Vector3(3.1, 2.4, -6.0))
+	var half := Vector3(0.05, 0.24, 0.11)
+	var way := xf.basis.x
+	var inside := CreatureMoves._face(xf, half, xf * Vector3(0.0, 0.19, 0.04), way)
+	t.check(inside.is_equal_approx(xf * Vector3(-0.05, 0.19, 0.04)), "a deep sample traces back to the incoming face")
+	var grazing := CreatureMoves._face(xf, half, xf * Vector3(-0.13, 0.27, 0.03), way)
+	t.check(grazing.is_equal_approx(xf * Vector3(-0.05, 0.24, 0.03)), "a grazing sphere meets the corner of the rotated limb")
+
+
+func test_overhead_wave_meets_the_head_before_the_torso() -> void:
+	var d := _room()
+	await _steps(30)
+	var w: Fighter = d.wizard.f
+	var from := w.head.global_position + Vector3.UP * 0.52
+	var contact := CreatureMoves.wave_contact(w, from, Vector3.DOWN)
+	t.check(contact.part == w.head and contact.point.y > w.head.global_position.y, "the wave hits the crown before the chest")
+	var inside := CreatureMoves.wave_contact(w, w.torso.global_position, Vector3.UP)
+	t.check(inside.part == w.torso and inside.point.y < w.torso.global_position.y, "a burst under the ribs uses the incoming face")
 	d.yard.queue_free()
 
 

@@ -238,14 +238,15 @@ static func drop_orb(a: Creature) -> Dictionary:
 
 ## A point blow of `J` N s on `part` of the wizard, through HitQueue (pushed by Knockback, voxels where it landed, clothes first).
 static func blow(a: Creature, part: VoxelPart, J: float, kind: String, at: Vector3, dir: Vector3, school := "beasts", can_sever := false) -> void:
-	if part == null or not is_instance_valid(part) or part.fighter == null:
+	if not is_instance_valid(part) or not is_instance_valid(part.fighter) or part.severed or part.missing:
 		return
 	var ev := HitEvent.new()
 	ev.set_meta(&"attacking_creature", a.get_instance_id())
 	ev.school = school
 	ev.kind = kind if kind in ["cut", "stab", "blunt", "burn", "push"] else "blunt"
-	ev.point = at
 	var way := dir.normalized() if dir.length() > 0.001 else Vector3.FORWARD
+	ev.point = CreatureMoves.surface_point(part, at, way)
+	ev.part = String(part.part_name)
 	ev.normal = -way
 	ev.velocity = way * 6.0
 	ev.mass_kg = J / 6.0

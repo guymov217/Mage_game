@@ -294,6 +294,31 @@ static func energy_contact(sp: SolidPieces, p: SolidPieces.Piece, col: Object, p
 	sp.contacted.emit(p, info)
 
 
+## The chosen conductor sets the direction of a jump. A raised arm can
+## intercept it before the brow. The ray, the wound and the drawn fork
+## all end on the same face, and cover still stops the jump.
+static func _arc_contact(sp: SolidPieces, at: Vector3, aim: VoxelPart, struck: Fighter) -> Dictionary:
+	var dir := at.direction_to(aim.global_position)
+	if dir.is_zero_approx():
+		return {}
+	var ray := PhysicsRayQueryParameters3D.create(at, aim.global_position,
+		VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY | Breakable.LAYER_RUBBLE)
+	if is_instance_valid(struck):
+		var ex: Array[RID] = []
+		for p: VoxelPart in struck.parts:
+			if is_instance_valid(p):
+				ex.append(p.get_rid())
+		ray.exclude = ex
+	ray.hit_from_inside = true
+	var h := sp.get_world_3d().direct_space_state.intersect_ray(ray)
+	if h.is_empty():
+		return {}
+	var part := SolidPieces.contact_host(h.collider, int(h.shape)) as VoxelPart
+	if part == null or part.fighter != aim.fighter or part.missing or part.severed:
+		return {}
+	return {"part":part, "at":h.position, "way":dir}
+
+
 ## The class actions (3.3): lightning's arc, sound's ripple, psychic's echo, air's streams. Push-only except the arc, whose
 ## jump is a second contact (a blow on the conductor, folded into that wizard's one blow of the step).
 static func _action(sp: SolidPieces, p: SolidPieces.Piece, law: SpellContact.Result, at: Vector3, n: Vector3, target: Object, struck: Fighter) -> void:
@@ -304,12 +329,10 @@ static func _action(sp: SolidPieces, p: SolidPieces.Piece, law: SpellContact.Res
 			var tf := target as Fighter
 			if tf == null:
 				return
-			var tp := tf.torso.global_position
-			var way := (tp - at).normalized()
 			var near: VoxelPart = tf.torso
 			var bd := INF
 			for q: VoxelPart in tf.parts:
-				if is_instance_valid(q) and not q.severed and q.global_position.distance_to(at) < bd:
+				if is_instance_valid(q) and not q.severed and not q.missing and q.global_position.distance_to(at) < bd:
 					bd = q.global_position.distance_to(at)
 					near = q
 			if tf.has_meta(&"tear_brow"):
@@ -318,10 +341,14 @@ static func _action(sp: SolidPieces, p: SolidPieces.Piece, law: SpellContact.Res
 					var brow: VoxelPart = tears.arc_part(tf, at, SpellContact.cf(p.cls, "arc_m"))
 					if brow != null and _sight(sp, at, brow.global_position, [struck, tf]):
 						near = brow
-						way = at.direction_to(brow.global_position)
-			sp._blow(p, tf, near, near.global_position - way * 0.05, way, Jq, law.w.length())
+			var touch := _arc_contact(sp, at, near, struck)
+			if touch.is_empty() and near != tf.torso:
+				touch = _arc_contact(sp, at, tf.torso, struck)
+			if touch.is_empty():
+				return
+			sp._blow(p, tf, touch.part, touch.at, touch.way, Jq, law.w.length())
 			rec.name = "arc"
-			rec.to = near.global_position
+			rec.to = touch.at
 			current.stats.arc += 1
 		"mind":
 			var tf2 := target as Fighter
@@ -907,7 +934,7 @@ static func beam_contact(from: Vector3, to: Vector3, caster: Fighter = null) -> 
 	var h := sp.get_world_3d().direct_space_state.intersect_ray(q)
 	if h.is_empty():
 		return {}
-	var col: Object = h.collider
+	var col: Object = SolidPieces.contact_host(h.collider, int(h.shape))
 	var part := col as VoxelPart
 	var f: Fighter = part.fighter as Fighter if part != null and part.fighter is Fighter else null
 	var n: Vector3 = h.normal
@@ -956,6 +983,7 @@ static func beam_window(cast: int, school: String, F: float, window_s: float, sp
 		ev.kind = String({"plasma": "burn", "electric": "burn", "gust": "push", "field": "push"}.get(cls, "blunt"))
 		ev.school = school
 		ev.spell_name = "beam"
+		ev.part = String(c.part.part_name)
 		ev.point = c.at
 		ev.normal = c.n
 		ev.velocity = J.normalized() * speed

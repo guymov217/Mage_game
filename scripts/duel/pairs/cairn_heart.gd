@@ -182,31 +182,53 @@ func strength() -> float:
 	return Tuning.f("combo.bone_stone.grip_per_bone") * bones.size()
 
 
+func _wind_guard(g: Guard, from: Vector3) -> void:
+	var aim := skin_at(g.target, from)
+	var axis := (aim - from).slide(UP).normalized()
+	if not g.walks:
+		# A long rampart strikes from the nearest face, never its centre.
+		var local := g.frame.to_local(aim)
+		var half := g.box.size * 0.5
+		var excess := local.abs() - half
+		var normal := Vector3.RIGHT * signf(local.x) if excess.x > excess.z else Vector3.BACK * signf(local.z)
+		axis = g.global_basis * normal
+	if axis.is_zero_approx():
+		axis = g.way
+	var side := axis.cross(UP)
+	var centre := g.frame.to_global(g.frame.to_local(aim).clamp(-g.box.size * 0.5, g.box.size * 0.5))
+	if g.walks:
+		centre = from + axis * g.full.z * 0.5
+	centre.y = clampf(aim.y, g.global_position.y + 0.22, g.global_position.y + g.full.y - 0.12)
+	g.stone_side = 1 if bones.size() > 1 and (aim - from).dot(g.way.cross(UP)) > 0.0 else -1
+	var socket := centre - axis * 0.06
+	if bones.is_empty():
+		# The unarmed stone uses a short, solid shoulder instead of a claw.
+		g.stone_wind(g.target, socket, socket - axis * 0.06 + UP * 0.10, aim, axis, 0.148)
+	else:
+		var wrist := socket + side * float(g.stone_side) * 0.24 + UP * 0.31 - axis * 0.06
+		g.stone_wind(g.target, socket, wrist, aim, axis, 0.116)
+
+
 func _swing(at: Vector3) -> void:
-	var f := keeper.target
+	var f: Fighter = keeper.target if is_instance_valid(keeper.target) else null
 	keeper.target = null
 	keeper.pause = float(cfg.retry_s)
-	if not _can_swing(f):
-		return
-	var p := brushes(f, at, 3.2)
-	if p == null:
-		return
-	var point := skin_at(f, at)
-	var axis := (point - at).slide(UP).normalized()
-	if axis.is_zero_approx():
-		axis = flat_aim()
-	if keeper.gap(point) > _reach() + 0.08 or (keeper.walks and axis.dot(keeper.way) < 0.44) or not keeper._clear(at, point):
+	var hit := keeper.stone_hit
+	if not _can_swing(f) or hit.is_empty() or not keeper._clear(at, hit.at):
 		note("miss")
 		return
+	var p: VoxelPart = hit.part
+	var point: Vector3 = hit.at
+	var axis: Vector3 = hit.way
 	_swung[f.get_instance_id()] = true
 	last_target = p
 	if bones.is_empty():
-		if punch(f, p, p.global_position, axis, 0.66):
+		if punch(f, p, point, axis, 0.66):
 			note("bumped", f)
 		return
 	if warded(f, axis, point, "earth"):
 		return
-	var h := blow(f, p, p.global_position, axis, budget * float(cfg.fist_k), "earth")
+	var h := blow(f, p, point, axis, budget * float(cfg.fist_k), "earth")
 	if h == null:
 		return
 	h.set_meta(&"school_trial", true)
@@ -247,13 +269,13 @@ func _walk(dt: float) -> void:
 	g._height(clampf((age - began) / float(cfg.rise_s), 0.06, 1.0))
 	if g.standing < 1.0:
 		return
+	g.stone_retract(dt)
 	g.pause = maxf(0.0, g.pause - dt)
 	if g.pause > 0.0:
 		return
 	var from := g.frame.global_position
 	if g.wind > 0.0:
-		g.wind = maxf(0.0, g.wind - dt)
-		if g.wind <= 0.0:
+		if g.stone_step(dt):
 			_swing(from)
 		return
 	var best := INF
@@ -273,7 +295,7 @@ func _walk(dt: float) -> void:
 		g.way = head
 	if best <= _reach():
 		last_target = null
-		g.wind = float(cfg.wind_s)
+		_wind_guard(g, from)
 		note("windup")
 		cue("rock_roll", from)
 	elif g.walks:
@@ -311,7 +333,7 @@ func _disarm() -> void:
 		bones.clear()
 		_release()
 		if is_instance_valid(keeper):
-			keeper.wind = 0.0
+			keeper.stone_cancel()
 			keeper.pause = float(cfg.retry_s)
 			splash(keeper.frame.global_position, UP, 19, 2.33, 0.082, [Hands.BONE, Hands.IVORY])
 			cue("bone_crack", keeper.global_position)

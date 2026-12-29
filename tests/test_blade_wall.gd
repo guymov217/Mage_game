@@ -4,13 +4,15 @@ const Objects := preload("res://scripts/spells/mix_objects.gd")
 const FOOT := Vector3(5.8, 0, 3.6)
 
 
-func _wall(c: Courtyard, symbol := "barb", at := FOOT) -> SpellFx:
+func _wall(c: Courtyard, symbol := "barb", at := FOOT, second := "") -> SpellFx:
 	var ci := c.caster
 	var cs := c.casting
-	var d := stroke(symbol, "wall", 0.25, 0.12)
+	var d := stroke(symbol, "wall", 0.25, 0.12) if second.is_empty() else stroke(symbol,
+		"wall", 0.25, 0.0, 54, {"symbols":[symbol, second], "comma_s":0.60})
 	cs.pool.mana = Tuning.f("mana.max")
 	cs.pool.focus = Tuning.f("focus.max")
 	var n := cs.events.size()
+	var before := cs.pool.mana
 	ci.begin(ci.wand_hand())
 	if not t.check(ci.drawing, "the hand can start a stroke"):
 		return null
@@ -24,6 +26,8 @@ func _wall(c: Courtyard, symbol := "barb", at := FOOT) -> SpellFx:
 		await frames(1)
 	ci.release()
 	if not t.check(cs.events.size() > n and cs.events.back().spec.form == "wall", "a drawn wall"):
+		return null
+	if not second.is_empty() and not t.check(cs.pool.mana < before, "the mixed wall spends mana"):
 		return null
 	var fx: SpellFx = SpellPresenter.played.back().fx
 	await frames(85)
@@ -155,4 +159,73 @@ func test_gripped_wood_stops_but_the_stone_keeps_flying() -> void:
 		ammo.queue_free()
 		await frames(3)
 	t.eq(wall.wall.hits.size(), 1, "only the soft object cost the curtain a hit")
+	done(c)
+
+
+func test_curtain_intercepts_an_extended_limb_outside_the_torso_line() -> void:
+	var c := await _lane()
+	var fx := await _wall(c)
+	if fx == null:
+		done(c)
+		return
+	var f: Fighter = c.wizards[1].f
+	var w := fx.wall
+	var hits := []
+	c.hits.landed.connect(func(h: HitEvent, who: Fighter, p: VoxelPart, result: Dictionary):
+		if who == f and h.school == "blades" and h.spell_name == "wall":
+			hits.append([p, h.point, h.part, result.get("contact_point", Vector3.INF)]))
+	_at_edge(f, w)
+	await frames(3)
+	if t.check(hits.size() == 1, "one entry, one physical cut"):
+		var hit: Array = hits[0]
+		t.check(hit[0] != f.torso and hit[2] == String(hit[0].part_name) and hit[1].distance_to(hit[3]) < 0.02,
+			"only a real limb crossing the flank is hurt at the recorded point")
+	done(c)
+
+
+func _at_edge(f: Fighter, w: WallFx) -> void:
+	# Bring an arm into the edge of the curtain. The trunk remains to
+	# one side. Keep the planted feet with the rest of the wizard.
+	var side := w.basis.x
+	var span := 0.0
+	for part: VoxelPart in f.parts:
+		if is_instance_valid(part) and not part.missing and not part.severed:
+			span = maxf(span, (part.global_position - f.torso.global_position).dot(side))
+	var half := float(w.P.L) * 0.5
+	var foot := w.origin - side * (half + span - 0.025)
+	var shift := foot - f.torso.global_position.slide(Vector3.UP)
+	f.teleport(foot, true)
+	for pose: Variant in f.feet.values():
+		if pose != null:
+			for key: String in ["anchor", "from", "land"]:
+				pose[key] += shift
+	t.check(absf((f.torso.global_position - w.origin).dot(side)) > half + f.torso.half_ext.x,
+		"the trunk is outside the actual blade span")
+
+
+
+func test_paid_earth_water_wall_touches_the_limb_at_the_edge() -> void:
+	var c := await _lane()
+	var fx := await _wall(c, "square", FOOT, "wave")
+	if fx == null or not t.check(fx.school == "earth" and fx.has_meta("mixed_cast"),
+			"the glyphs create the real physical wall and its payload"):
+		done(c)
+		return
+	var mix: Variant = fx.get_meta("mixed_cast")
+	if not t.check(is_instance_valid(mix) and mix.kind == "mud_cast", "the order is earth then water"):
+		done(c)
+		return
+	var f: Fighter = c.wizards[1].f
+	var hits := []
+	c.hits.landed.connect(func(h: HitEvent, who: Fighter, part: VoxelPart, result: Dictionary):
+		if who == f and h.school == "earth":
+			hits.append([part, h.point, h.part, result.get("contact_point", Vector3.INF)]))
+	t.check(not mix.touched.has(f.get_instance_id()), "outside the wall before the step")
+	_at_edge(f, fx.wall)
+	await frames(4)
+	if t.check(hits.size() == 1 and mix.touched.has(f.get_instance_id()) and not mix.blocked.has(f.get_instance_id()),
+			"the mixed wall has one physical, unblocked contact"):
+		var hit: Array = hits[0]
+		t.check(hit[0] != f.torso and hit[2] == String(hit[0].part_name) and hit[1].distance_to(hit[3]) < 0.02,
+			"the touched limb receives the payload at its own skin")
 	done(c)

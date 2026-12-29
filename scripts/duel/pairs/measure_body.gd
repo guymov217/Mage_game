@@ -40,6 +40,8 @@ class Contacts extends RefCounted:
 				or result.get("cocoon", false) or result.get("clot", false) or result.get("stopped", false):
 			waiting.erase(h)
 			return false
+		if result.has("contact_point") and q.has("at"):
+			q.at = result.contact_point
 		q.landed = true
 		return true
 

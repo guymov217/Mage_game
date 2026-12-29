@@ -139,7 +139,11 @@ func test_a_wizard_it_falls_on_takes_one_capped_blow() -> void:
 	var w := Wizard.spawn(c, at, at + Vector3(0, 0, 5), Color(0.3, 0.3, 0.4), 2, "earth", "Wizard C", "adept")
 	await _steps(90)
 	var landed := []
-	c.hits.landed.connect(func(ev: HitEvent, f: Fighter, part: VoxelPart, res: Dictionary) -> void: if f == w.f: landed.append([part.part_name, ev.momentum(), res.get("dmg", 0.0)]))
+	c.hits.landed.connect(func(ev: HitEvent, f: Fighter, part: VoxelPart, res: Dictionary) -> void:
+		if f == w.f:
+			landed.append([part.part_name, ev.momentum(), res.get("dmg", 0.0)])
+			t.eq(ev.part, String(part.part_name), "the shaft keeps the host limb")
+			t.check(ev.point.is_finite() and ev.point.distance_to(part.global_position) < part.half_ext.length() + 0.35, "shaft contact remains beside the struck limb"))
 	var r := await _fell(c, 120)
 	print("     crushed %s, blows landed %s" % [r.crushed, landed])
 	t.check(r.crushed.has(w.f.get_instance_id()), "the falling shaft struck the wizard under it")

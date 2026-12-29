@@ -127,7 +127,7 @@ static func paint(c: Node, out: Array) -> void:
 		elif e.mode == "held" and c.spec.form == "beam":
 			_diver(out, e.w.global_position + UP * 0.88, dir, t, 0.89, false)
 		else:
-			Rib.body(out, e.w, t, Rib.Role.SLING if first else Rib.Role.WRESTLER)
+			Rib.body(out, e.w, t, Rib.Role.SLING if first else Rib.Role.WRESTLER, e.w.palm)
 			if e.mode == "held":
 				var at: Vector3 = e.w.global_position + UP * 1.84
 				Hand.far_cubes(out, Hand.facing(at, Vector3.DOWN), 0.72, 0.51)

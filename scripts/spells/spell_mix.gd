@@ -2,6 +2,7 @@ extends Node3D
 ## One ordered reaction per deliberate cast (not a recognizer's runner-up).
 ## A cast shares a control ledger across copies, shrapnel and beam windows. Damage
 ## stays in HitQueue. The director can drop the picture without deleting a field.
+const Surface := preload("res://scripts/spells/spell_surface.gd")
 const Look = preload("res://scripts/ordan/vfx/mixed_fx.gd")
 const MASK := VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE
 const UP := Vector3.UP
@@ -28,6 +29,7 @@ var flights: Array[Dictionary] = []
 var record: Array[Dictionary] = []
 var grips: Array[Dictionary] = []
 var wall_ref: SpellFx
+var _solid_face: BoxShape3D
 var cast_id := 0
 var spent := false
 var inverse := false
@@ -405,7 +407,7 @@ func _eligible(f: Fighter, origin: Vector3, _dir: Vector3) -> bool:
 	return true
 
 
-func _secondary(f: Fighter, at: Vector3, way: Vector3, J: float, ward_origin := Vector3.INF) -> void:
+func _secondary(f: Fighter, at: Vector3, way: Vector3, J: float, ward_origin := Vector3.INF, contact: Dictionary = {}) -> void:
 	if J <= 0.0 or not _eligible(f, at, way):
 		return
 	var id := f.get_instance_id()
@@ -416,8 +418,8 @@ func _secondary(f: Fighter, at: Vector3, way: Vector3, J: float, ward_origin := 
 		blocked[id] = true
 		Knockback.push_only(f, J * Tuning.f("defense.ward_push"), way, at, spec.subject, true)
 		return
-	var p := f.torso
-	if kind in ["flint","landslide","grit","freeze_lane"]:
+	var p: VoxelPart = contact.get("part", f.torso)
+	if contact.is_empty() and kind in ["flint","landslide","grit","freeze_lane"]:
 		var sh := RuneTrap.shins_of(f)
 		if not sh.is_empty():
 			p = sh[0]
@@ -430,7 +432,8 @@ func _secondary(f: Fighter, at: Vector3, way: Vector3, J: float, ward_origin := 
 	h.wet = wet
 	h.can_sever = false
 	h.set_meta("no_auto_ignite", true)
-	h.point = p.global_position
+	h.point = contact.get("at", p.global_position)
+	h.part = String(p.part_name)
 	h.normal = -way
 	h.velocity = way.normalized() * float(cfg.shard_speed_mps)
 	h.mass_kg = J / float(cfg.shard_speed_mps)
@@ -664,6 +667,22 @@ func _wall() -> void:
 	var w := wall_ref.wall
 	if w.break_f >= 0 or w.rows <= 0 or wall_ref.f < w.rise0:
 		return
+	if spec.subject in ["earth", "ice"]:
+		if _solid_face == null:
+			_solid_face = BoxShape3D.new()
+		var contacts := Surface.wall(get_world_3d().direct_space_state, w, _solid_face)
+		for hit: Dictionary in contacts.values():
+			var body: Fighter = hit.f
+			var id := body.get_instance_id()
+			if not _living(body) or touched.has(id):
+				continue
+			var face := w.fwd if (body.torso.global_position - w.origin).dot(w.fwd) >= 0.0 else -w.fwd
+			var origin: Vector3 = hit.at - face * float(cfg.collider_bias_m)
+			_secondary(body, hit.at, face, power * share, origin, hit)
+			if not spent and touched.has(id) and not blocked.has(id):
+				_contact(body, hit.part, hit.at, face, power)
+		return
+	# Non-solid wall effects keep their area, including the splash margin.
 	var sz := VfxData.arr("vfx.form.wall.size_m")
 	var half := float(sz[0]) * 0.5 * float(Tuning.arr("spell.size_radius")[spec.size_class]) / float(Tuning.arr("spell.size_radius")[1])
 	for f: Fighter in SolidPieces.fighters():
@@ -677,6 +696,26 @@ func _wall() -> void:
 		_secondary(f, f.torso.global_position - way * float(cfg.collider_bias_m), way, power * share)
 		if not spent and touched.has(f.get_instance_id()) and not blocked.has(f.get_instance_id()):
 			_contact(f, f.torso, f.torso.global_position, way, power)
+
+
+## The three rotating arcs remain in the field's world frame. A rival
+## can leave them or stand in a gap. Never cut the first part in a list.
+func _orbit_hit(v: Dictionary, f: Fighter) -> Dictionary:
+	var r := maxf(0.08, float(v.radius))
+	var width := clampf(r * 0.067, 0.032, 0.11)
+	var cells := []
+	Look.orbit_cells(cells, r, age - float(v.born), width, Color.WHITE)
+	var orient := Look.field_basis(v.at, v.to)
+	var space := get_world_3d().direct_space_state
+	var box := BoxShape3D.new()
+	box.size = Vector3.ONE * width
+	var id := f.get_instance_id()
+	for cell: Array in cells:
+		var center: Vector3 = v.at + orient * (cell[0] as Vector3)
+		var hits := Surface.overlaps(space, box, Transform3D(orient, center))
+		if hits.has(id) and _visible(v.at, hits[id].at):
+			return hits[id]
+	return {}
 
 
 func _physics_process(dt: float) -> void:
@@ -705,18 +744,18 @@ func _physics_process(dt: float) -> void:
 			v.next = age + float(rule.life_s) / float(cfg.pass_count)
 			var f: Fighter = v.victim
 			if _living(f) and is_instance_valid(HitQueue.current):
-				for q: VoxelPart in f.parts:
-					if not is_instance_valid(q) or q.severed or q.global_position.distance_to(v.at) > radius:
-						continue
+				var face := _orbit_hit(v, f)
+				if not face.is_empty():
 					var cut := HitEvent.new()
 					cut.caster_id = source.slot if is_instance_valid(source) else -1
 					cut.school = "blades"
 					cut.kind = "cut"
-					cut.point = v.at
+					cut.point = face.at
+					cut.part = String(face.part.part_name)
 					cut.velocity = aim * float(cfg.shard_speed_mps)
+					cut.normal = -aim
 					cut.can_sever = false
-					HitQueue.current.push(cut, f, q, float(v.J) * float(cfg.zone_hit_share), v.at, cast_id, aim)
-					break
+					HitQueue.current.push(cut, f, face.part, float(v.J) * float(cfg.zone_hit_share), face.at, cast_id, aim)
 	if _zone and active.is_empty():
 		_zone = false
 	if age > deadline and active.is_empty():

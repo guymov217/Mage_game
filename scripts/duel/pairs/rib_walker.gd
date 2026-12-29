@@ -18,6 +18,65 @@ var curl := 0.0
 var air := false
 var dead := false
 
+# The rendered wrist and the physics query follow the same world-space arc.
+# An empty result means the motion hasn't reached a body (or met cover first).
+var palm := Vector3.INF
+var _cocked := Vector3.INF
+var _end := Vector3.INF
+var _sweep: ShapeCast3D
+var _spent := false
+
+
+func wind_hand(aim: Vector3, reach: float, scale_k: float) -> void:
+	if _sweep == null:
+		_sweep = ShapeCast3D.new()
+		_sweep.enabled = false
+		_sweep.collision_mask = MASK | VoxelPart.LAYER_BODY
+		_sweep.shape = SphereShape3D.new()
+		_sweep.max_results = 1
+		add_child(_sweep)
+		_sweep.add_exception(self)
+	(_sweep.shape as SphereShape3D).radius = 0.105 * scale_k
+	_cocked = global_position + (face.cross(UP) * 0.42 + UP * 1.16 + face * 0.24) * scale_k
+	var delta := aim - global_position
+	_end = global_position + delta.slide(UP).limit_length(reach) + UP * clampf(delta.y,0.20,1.57 * scale_k)
+	_spent = false
+	palm = _cocked
+
+
+func swing_hand(progress: float) -> Dictionary:
+	if _spent or not palm.is_finite():
+		return {}
+	# Lock the aim at wind-up. A sidestep after the warning can clear the hand.
+	var q := smoothstep(0.35,1.0,progress)
+	var next := _cocked.lerp(_end,q)
+	var motion := next - palm
+	if motion.is_zero_approx():
+		return {}
+	_sweep.global_position = palm
+	_sweep.target_position = motion
+	_sweep.force_shapecast_update()
+	if not _sweep.is_colliding():
+		palm = next
+		return {}
+	_spent = true
+	palm += motion * _sweep.get_closest_collision_safe_fraction()
+	var body := _sweep.get_collider(0) as VoxelPart
+	if not is_instance_valid(body):
+		return {}
+	var part := body.host_part(_sweep.get_collider_shape(0))
+	var point := _sweep.get_collision_point(0)
+	if not is_instance_valid(part) or not clear_to(point):
+		return {}
+	return {"part":part,"at":point,"way":motion.normalized()}
+
+
+func recover_hand(dt: float) -> void:
+	if palm.is_finite():
+		palm = palm.move_toward(_cocked,dt * 8.0)
+		if palm.is_equal_approx(_cocked):
+			palm = Vector3.INF
+
 
 func can_stand(cast: Node3D, foot: Vector3) -> bool:
 	return clear_path(cast, foot, Vector3.ZERO)

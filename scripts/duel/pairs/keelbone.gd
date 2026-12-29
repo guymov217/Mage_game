@@ -151,7 +151,16 @@ func _warn(f: Fighter) -> void:
 	if not at.is_finite():
 		return
 	_print(at)
-	hook = {"f": f, "at": at, "end": age + float(cfg.warn_s)}
+	# Rune and Nova grow hands from the floor without a walking body.
+	# Fix both tracks at the warning point so a moving foot can slip out.
+	var side := facing.cross(UP)
+	var hooks := []
+	for sign_: float in [-1.0,1.0]:
+		var finger := PalmSweep.new()
+		add_child(finger)
+		finger.draw_back(at + UP*0.14 + side*sign_*0.39,at + UP*0.49 + side*sign_*0.10,0.105)
+		hooks.append(finger)
+	hook = {"f": f, "at": at, "end": age + float(cfg.warn_s), "hooks":hooks}
 	note("hands", f)
 	cue("hand_out", at)
 
@@ -164,17 +173,15 @@ func can_swing() -> bool:
 	return age >= _recover and _claws < int(cfg.claw_n)
 
 
-func meet(f: Fighter, at: Vector3) -> void:
-	var target := skin_at(f, at + UP)
-	var dir := (target - at).slide(UP).normalized()
-	if dir.is_zero_approx():
-		dir = facing
-	var part := brushes(f, at + UP, float(cfg.reach_m) + 0.53) if f is Creature else f.torso
+func meet(f: Fighter, at: Vector3, touch: Dictionary) -> void:
+	var part: VoxelPart = touch.part
+	var target: Vector3 = touch.at
+	var dir: Vector3 = touch.way
 	_recover = age + float(cfg.claw_s)
 	if attempts <= Tuning.i("combo.summon_control_hits") and wet_body:
 		if not struck.has(f.get_instance_id()) and not _slap(f, part, target, dir, float(cfg.slap_k), "water"):
 			return
-		_dunk(f, at)
+		_dunk(f, at, touch)
 	else:
 		_claws += 1
 		if _slap(f, part, target, dir, float(cfg.claw_k), "water" if wet_body else "necromancy"):
@@ -182,9 +189,12 @@ func meet(f: Fighter, at: Vector3) -> void:
 			cue("bone_click", target)
 
 
-func _dunk(f: Fighter, at: Vector3) -> void:
-	if not wet_body or not _eligible(f) or f.in_air() or not sees(at + UP * 0.56, skin_at(f, at + UP)) \
-			or flat_gap(f, at) > float(cfg.reach_m) or warded(f, facing, f.torso.global_position, "necromancy"):
+func _dunk(f: Fighter, at: Vector3, touch: Dictionary) -> void:
+	var part: VoxelPart = touch.part
+	var point: Vector3 = touch.at
+	if not wet_body or not _eligible(f) or f.in_air() or not is_instance_valid(part) or part.fighter != f \
+			or part.severed or part.missing or not sees(at + UP * 0.56, point) \
+			or flat_gap(f, at) > float(cfg.reach_m) or warded(f, facing, point, "necromancy"):
 		note("escaped")
 		return
 	var seconds := float(cfg.dunk_s) * float(home.room.dazes(f))
@@ -203,12 +213,13 @@ func _dunk(f: Fighter, at: Vector3) -> void:
 		if f.state != "down":
 			note("braced")
 			return
-		# Pull from the shoulders toward his own front and down into the
-		# splash. Never teleport the head, pin the neck or extend a fall.
+		# Pull the limb the fingers actually hooked. A light ankle must not
+		# receive a torso-sized kick. The same short control limit still applies.
 		var front := Vector3(sin(f.yaw), 0, cos(f.yaw))
-		var force := (front - UP * 0.52).normalized() * f.torso.mass * float(cfg.tip_mps)
-		f.torso.apply_impulse(force, UP * minf(0.3, f.torso.half_ext.y))
-	cue("bubble_pop", f.torso.global_position)
+		var force := (front - UP * 0.52).normalized() * minf(part.mass, f.torso.mass) * float(cfg.tip_mps)
+		part.apply_impulse(force, point - part.global_position)
+	cue("bubble_pop", point)
+	note("dunk_at", point)
 	note("dunk", f)
 
 
@@ -218,9 +229,30 @@ func cast_step(_dt: float) -> void:
 	if coat > 0.0 and age >= _scan_coat:
 		_scan_coat = age + float(cfg.renew_s) * 0.25
 		Rain.soak(self, source)
-	if not hook.is_empty() and age >= float(hook.end):
-		_dunk(hook.f, hook.at)
-		hook.clear()
+	if not hook.is_empty():
+		if not is_instance_valid(hook.f) or not _eligible(hook.f):
+			_clear_hook()
+			return
+		var progress := clampf(1.0 - float(hook.end - age) / float(cfg.warn_s),0.0,1.0)
+		for finger: PalmSweep in hook.hooks:
+			var touch := finger.swing(progress,hook.f)
+			if not touch.is_empty():
+				var victim: Fighter = hook.f
+				var at: Vector3 = hook.at
+				_clear_hook()
+				note("hook_contact",touch.part)
+				_dunk(victim,at,touch)
+				return
+		if age >= float(hook.end):
+			_clear_hook()
+			note("escaped")
+
+
+func _clear_hook() -> void:
+	for finger: PalmSweep in hook.get("hooks",[]):
+		if is_instance_valid(finger):
+			finger.queue_free()
+	hook.clear()
 
 
 func hit_by(school: String, _kind: String, impulse: float, at: Vector3) -> void:
@@ -238,6 +270,7 @@ func hit_by(school: String, _kind: String, impulse: float, at: Vector3) -> void:
 		"ice":
 			if wet_body and frozen_to <= age:
 				frozen_to = age + float(cfg.freeze_s)
+				hand.cancel()
 				_wind = 0.0
 				reach = 0.0
 				note("frozen", at)
@@ -272,6 +305,7 @@ func conduct(at: Vector3, r: float, _seat: int) -> void:
 		return
 	_jolted[body.get_instance_id()] = true
 	paused_to = age + float(cfg.stun_s)
+	hand.cancel()
 	_wind = 0.0
 	reach = 0.0
 	note("grounded", at)
@@ -298,7 +332,7 @@ func conduct(at: Vector3, r: float, _seat: int) -> void:
 func pry_grip(f: Fighter) -> bool:
 	if hook.is_empty() or hook.f != f:
 		return false
-	hook.clear()
+	_clear_hook()
 	note("rescued", f)
 	return true
 
@@ -311,7 +345,7 @@ func released(why: String, at: Vector3) -> void:
 
 func retire() -> void:
 	super()
-	hook.clear()
+	_clear_hook()
 	prints.clear()
 
 

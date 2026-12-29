@@ -74,8 +74,9 @@ func actor(e: Dictionary, dt: float) -> void:
 	if not is_instance_valid(f):
 		return
 	var w: Walker = e.w
-	var p := brushes(f, w.global_position + UP, float(cfg.swing_m) + 0.62) if f is Creature else f.torso
-	reach(f, p, skin_at(f, w.global_position + UP), w.face, e)
+	var grip: Dictionary = e.grip
+	e.erase("grip")
+	reach(f, grip.part, grip.at, grip.way, e)
 	if e.mode == "walk":
 		w.retire()
 
@@ -94,9 +95,9 @@ func reach(f: Fighter, p: VoxelPart, at: Vector3, way: Vector3, e: Dictionary) -
 		e.w.collision_mask = 0
 		e.w.curl = 1.0
 	var mid := f.torso.global_position
-	catch_ = {"f": f, "e": e, "at": mid, "start": mid, "way": flat_aim(), "phase": "brace",
+	catch_ = {"f": f, "e": e, "limb":p, "point":p.to_local(at), "at": mid, "start": mid, "way": flat_aim(), "phase": "brace",
 		"end": age + float(cfg.catch_s), "speed": 0.0, "wall": Vector3.INF, "fall": false}
-	cue("hand_close", mid)
+	cue("hand_close", at)
 	note("hug", f)
 
 
@@ -159,29 +160,25 @@ func _flight(f: Fighter) -> void:
 	if f.state != "down" or not is_instance_valid(catch_.wall_body) or age >= float(catch_.end):
 		_end("miss")
 		return
-	var pos := f.torso.global_position
 	var dir: Vector3 = catch_.way
 	var toward := Knockback.com_velocity(f).dot(dir)
 	catch_.speed = maxf(toward, float(catch_.speed) - 0.31)
-	var q := PhysicsRayQueryParameters3D.create(pos, pos + dir * float(cfg.impact_m), MASK)
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	if hit.is_empty() or hit.collider != catch_.wall_body or absf(hit.normal.y) > 0.33:
+	# The throw direction only selects the wall. Damage waits for the solver
+	# to identify the body surface and its paired point on that same wall.
+	var hit := preload("res://scripts/duel/party_throw.gd").contact(f,dir * float(catch_.speed),catch_.wall_body,0.27 * float(cfg.throw_mps))
+	if hit.is_empty():
 		return
-	var speed := clampf(float(catch_.speed) / float(cfg.throw_mps), 0.0, 1.0)
-	if speed < 0.27:
-		_end("glanced")
-		return
-	# One contact, from the front of the wall into the torso. No blind
-	# delayed damage if the cover crumbles or he slides past its edge.
-	var point := _comes_in(f.torso, pos, hit.normal)
-	var h := blow(f, f.torso, point, hit.normal, budget * float(cfg.crash_k) * speed, "telekinesis")
+	var speed := clampf(float(hit.speed) / float(cfg.throw_mps), 0.0, 1.0)
+	var h := blow(f,hit.part,hit.body_at,hit.normal,budget * float(cfg.crash_k) * speed,"telekinesis")
 	if h != null:
 		h.set_meta(&"school_trial", true)
 		h.set_meta(&"bone_safe", true)
 		eats(h, float(cfg.bite_m) * sqrt(speed))
-		note("crash", hit.position)
-		cue("bone_crack", hit.position)
-		_scatter(hit.position + hit.normal * 0.18, hit.normal)
+		note("crash_part",hit.part)
+		note("crash_point",hit.body_at)
+		note("crash", hit.at)
+		cue("bone_crack", hit.at)
+		_scatter(hit.at + hit.normal * 0.18, hit.normal)
 	_end("landed")
 
 
@@ -248,6 +245,10 @@ func tick(_dt: float) -> void:
 		return
 	catch_.at = f.torso.global_position
 	if not catch_.e.is_empty():
+		if not is_instance_valid(catch_.limb) or catch_.limb.severed or catch_.limb.missing:
+			_end("released")
+			return
+		catch_.e.w.palm = catch_.limb.to_global(catch_.point)
 		catch_.e.w.global_position = catch_.at - UP * 0.94
 	if catch_.phase == "flight":
 		_flight(f)

@@ -133,3 +133,113 @@ func test_ordinary_spear_braces_a_large_foe_instead_of_carrying() -> void:
 				pairs_of(m).touch("life","bolt",w.global_position + UP)
 				t.check(notes.has("free") and not f.has_meta(&"measure_owner"), "Life dusts the porter")
 	await Kit.close(self,m)
+
+
+func _walking_porter(m: DuelMatch) -> Node:
+	await lane(m,7.51,5.0)
+	var f := m.wizard(1).f
+	var foot := foot_of(f)
+	var stock := _cold_stock(m,foot + Vector3.BACK * 0.79)
+	var c := await cast_pair(m,BOOK[ID],"raise",foot)
+	if not windy_paid(c,ID,"raise"):
+		return null
+	if not t.check(await until(HZ,func(): return is_instance_valid(c) and c.frames.size() == 1),"Raise made one real walker"):
+		return null
+	var e: Dictionary = c.frames[0]
+	if not t.check(stock.state == SolidPieces.GONE and e.mode == "walk" and e.wind == 0.0 and c._given.is_empty(),"stock spent without an opening pulse"):
+		return null
+	var w: Node3D = e.w
+	# Choose an unobstructed lane relative to the actual accepted spawn.
+	f.teleport(w.global_position + Vector3.RIGHT * 1.29,true)
+	if not t.check(await until(HZ,func(): return float(e.wind) > 0.0),"the raised porter commits to a swing"):
+		return null
+	if not t.check(e.target == f and w.palm.is_finite() and c._given.is_empty() and not c.told.has("bound"),"intent alone cannot deliver a hit or a grab"):
+		return null
+	return c
+
+
+func _porter_hits(m: DuelMatch, f: Fighter) -> Array:
+	var hits := []
+	m.court.hits.landed.connect(func(h: HitEvent, body: Fighter, part: VoxelPart, result: Dictionary) -> void:
+		if body == f and h.caster_id == m.wizard(0).f.slot and h.get_meta(&"pair","") == ORDER:
+			hits.append({"at":h.point,"J":h.momentum(),"velocity":h.velocity,
+				"accepted":is_instance_valid(part) and part.fighter == f and not result.is_empty() and not result.get("blocked",false)}))
+	return hits
+
+
+func test_walking_porter_transfers_one_impulse_before_bracing() -> void:
+	var m := await lab_match(BOOK[ID],{"foe":"still"})
+	var f := m.wizard(1).f
+	var mass := Knockback.body_mass(f)
+	var hits := _porter_hits(m,f)
+	var c := await _walking_porter(m)
+	if is_instance_valid(c):
+		var w: Node3D = c.frames[0].w
+		var notes: Dictionary = c.told
+		var paid: Dictionary = c._given
+		var axis: Vector3 = w.face
+		var first: Vector3 = w.palm
+		var palms := PackedVector3Array()
+		var peak := 0.0
+		var baseline := f.torso.linear_velocity.dot(axis)
+		var cap: float = c.budget
+		for tick in HZ / 2:
+			if is_instance_valid(w) and w.palm.is_finite():
+				palms.append(w.palm)
+			if not hits.is_empty():
+				peak = maxf(peak,f.torso.linear_velocity.dot(axis) - baseline)
+			await Kit.steps(self,1)
+		var id := f.get_instance_id()
+		if t.check(hits.size() == 1 and notes.get("pressure") == id and notes.get("bound") == id,"one accepted body hit and one hold"):
+			var hit: Dictionary = hits[0]
+			var nearest := INF
+			for point: Vector3 in palms:
+				nearest = minf(nearest,point.distance_to(hit.at))
+			t.check(first.distance_to(hit.at) > 0.28 and nearest < 0.28,"the moving hand reached the struck part")
+			t.check(hit.accepted and hit.J > 0.0 and hit.velocity.dot(axis) > 0.0 and peak > 0.18,"the actual limb and torso received forward momentum")
+			t.check(absf(float(paid.get(id,0.0)) - float(hit.J)) < 0.01 and hit.J <= cap + 0.01,"the one hit accounts for the whole debit")
+			t.check(float(notes.get("measured",0.0)) > 1.0 and Knockback.body_mass(f) > mass and f.has_meta(&"measure_owner"),"the same victim gained physical mass")
+			pairs_of(m).touch("life","bolt",f.torso.global_position)
+			await Kit.steps(self,4)
+			t.check(hits.size() == 1 and notes.has("free") and not f.has_meta(&"measure_owner") and is_equal_approx(Knockback.body_mass(f),mass),"release restores mass without a second blow")
+			print("PORTER PALM J ",hit.J," speed gain ",peak," gap ",nearest)
+	await Kit.close(self,m)
+
+
+func test_walking_porter_cannot_grab_across_a_sidestep_or_late_cover() -> void:
+	for evade in [true,false]:
+		var m := await lab_match(BOOK[ID],{"foe":"still"})
+		var f := m.wizard(1).f
+		var mass := Knockback.body_mass(f)
+		var hits := _porter_hits(m,f)
+		var c := await _walking_porter(m)
+		if is_instance_valid(c):
+			var e: Dictionary = c.frames[0]
+			var w: Node3D = e.w
+			var axis: Vector3 = w.face
+			var notes: Dictionary = c.told
+			# Both responses start after commitment and before the moving hitbox.
+			await Kit.steps(self,roundi(float(c.cfg.telegraph_s) * HZ * 0.2))
+			if evade:
+				var side := axis.cross(UP)
+				var dodge := (axis * 0.32 - side * 0.95).normalized()
+				f.teleport(w.global_position + dodge * 1.23,true)
+			else:
+				var wall := StaticBody3D.new()
+				wall.collision_layer = VoxelPart.LAYER_WORLD
+				var shape := CollisionShape3D.new()
+				var box := BoxShape3D.new()
+				box.size = Vector3(2.4,2.6,0.07)
+				shape.shape = box
+				wall.add_child(shape)
+				m.court.add_child(wall)
+				wall.global_position = w.global_position + axis * 0.59 + UP * 1.3
+				wall.look_at(wall.global_position + axis,UP)
+			if t.check(await until(HZ / 2,func(): return notes.has("miss")),"the first committed strike missed"):
+				await Kit.steps(self,5)
+				t.check(c.flat_gap(f,w.global_position) < float(c.cfg.swing_m) + 0.19,"the old distance test alone would still permit a grab")
+				t.check(w.clear_to(f.torso.global_position) == evade,"the sidestep has clear sight and the cover blocks it")
+				t.check(e.mode == "walk" and hits.is_empty() and c._given.is_empty() and c._receipts.waiting.is_empty(),"no physical contact, queued injury or debit")
+				t.check(not notes.has("pressure") and not notes.has("measured") and not notes.has("bound") and c.controls == 0,"no delayed grab or control")
+				t.check(not f.has_meta(&"measure_owner") and is_equal_approx(Knockback.body_mass(f),mass),"a missed hand cannot resize the foe")
+		await Kit.close(self,m)

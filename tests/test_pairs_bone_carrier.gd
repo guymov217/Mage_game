@@ -90,13 +90,19 @@ func test_bone_carrier_guard_and_pickup() -> void:
 			var marks: Dictionary = c.told
 			var f := m.wizard(1).f
 			var p: VoxelPart = f.by_name.shinR
+			var impacts := []
+			m.court.hits.landed.connect(func(h: HitEvent, body: Fighter, limb: VoxelPart, _result: Dictionary):
+				if body == f and h.get_meta(&"pair", "") == "necromancy+blades":
+					impacts.append({"part":limb, "J":h.momentum()}))
 			if t.check(await until(3 * HZ, func(): return marks.has("aimed")), "the hunter committed to a marked target"):
 				t.eq(marks.has("qualified"), prior, "a pre-existing wound is required before the swing")
 				t.check(not p.severed and not marks.has("taken"), "there was time to respond")
 				if prior:
 					t.check(marks.aimed == p, "the cracked shin is the intended target")
 				t.check(await until(2 * HZ, func(): return marks.has("edge")), "one aimed swing lands")
+				t.check(marks.has("edge_at") and is_instance_valid(c.walker) and c.walker.palm.distance_to(marks.edge_at) < 0.19, "the crescent met the struck part")
 				await Kit.steps(self, 7)
+				t.check(impacts.size() == 1 and impacts[0].part == marks.get("edge") and impacts[0].J > 0.0, "one accepted cut on the body part that intercepted the hand")
 				if prior:
 					t.check(p.severed and marks.get("taken") == p and not f.by_name.shinL.severed, "only the wounded shin leaves")
 					var woke := await until(3 * HZ, func(): return marks.has("crawler"))
@@ -154,4 +160,34 @@ func test_bone_carrier_counter_to_the_spear() -> void:
 			c.home.touch(school, "", c.thrown.front().pos)
 			await Kit.steps(self, HZ)
 			t.check(marks.has("stopped") and not marks.has("edge"), school + " stopped the shot")
+		await Kit.close(self, m)
+
+
+func test_bone_carrier_locked_swing_cannot_follow_a_sidestep_or_cross_cover() -> void:
+	for cover: bool in [false, true]:
+		var m := await lab_match(BOOK.bone_carrier, {"foe":"still"})
+		var c := await _hunter(m, false)
+		if is_instance_valid(c) and t.check(await until(3 * HZ, func(): return c.told.has("aimed")), "the swing has a fixed destination"):
+			var f := m.wizard(1).f
+			var w: Node3D = c.walker
+			var forward: Vector3 = w.face
+			var part: VoxelPart = c.marked
+			if cover:
+				var wall := StaticBody3D.new()
+				wall.collision_layer = VoxelPart.LAYER_WORLD
+				var shape := CollisionShape3D.new()
+				var box := BoxShape3D.new()
+				box.size = Vector3(2.4, 2.6, 0.09)
+				shape.shape = box
+				wall.add_child(shape)
+				m.court.add_child(wall)
+				wall.global_position = w.global_position + forward * 0.75 + UP * 1.3
+				wall.look_at(wall.global_position + forward, UP)
+			else:
+				var offset := (forward * 0.74 - forward.cross(UP) * 0.67).normalized() * 1.64
+				f.teleport(f.torso.global_position + w.global_position + offset - part.global_position)
+				var line := part.global_position - (w.global_position + UP * 1.04)
+				t.check(line.length() <= float(c.cfg.reach_m) + 0.12 and line.slide(UP).normalized().dot(forward) > 0.63, "still inside the old swing cone")
+			t.check(await until(HZ, func(): return c.told.has("miss")), "the committed swing ends without contact")
+			t.check(not c.struck.has(f.get_instance_id()) and not c.told.has("edge") and not c.told.has("taken"), "no hidden or redirected cut")
 		await Kit.close(self, m)

@@ -372,12 +372,14 @@ func _impact(a: Creature) -> void:
 				ev.caster_id = a.slot
 				ev.school = school
 				ev.kind = "blunt"
-				ev.point = pos
 				ev.velocity = (axis + Vector3.UP).normalized() * Tuning.f("open.toad_impulse_ns") * share
+				var contact := CreatureMoves.wave_contact(f, s.impact_at, ev.velocity)
+				ev.point = contact.point
+				ev.part = String(contact.part.part_name)
 				ev.mass_kg = 1.0
 				ev.normal = -ev.velocity.normalized()
 				ev.time = m.clock
-				m.court.hits.push(ev, f, f.torso)
+				m.court.hits.push(ev, f, contact.part)
 			"living_bell":
 				var wave := axis * Tuning.f("open.bell_mps") + Vector3.UP * Tuning.f("open.bell_lift_mps")
 				Pulse._push(f, wave * sqrt(share))

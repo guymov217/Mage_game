@@ -38,7 +38,7 @@ static func _arm(out: Array, shoulder: Vector3, d: Vector3, s: int, pull: float,
 	var elbow := shoulder + right * (0.28 + 0.11 * pull) - UP * 0.32 - d * pull * 0.19
 	var hand := elbow + d * 0.29 + UP * (0.48 * pull - 0.12)
 	if aim.is_finite():
-		hand = hand.lerp(aim, swing)
+		hand = aim
 	else:
 		hand += d * swing * 0.61
 	elbow = elbow.lerp(shoulder.lerp(hand, 0.55), swing)
@@ -97,10 +97,16 @@ static func _guardian(c: Node, out: Array, quiet: bool) -> void:
 		var elbow := chest + side * s * right * 0.78 + UP * 0.12
 		Draw.line(out, chest + side * 0.14 * s, elbow, 0.078, JADE, 0.45)
 		if c.bones.size() > (0 if s < 0 else 1):
-			var aim := Vector3.INF
-			if is_instance_valid(c.last_target):
-				aim = c.last_target.global_position
-			_arm(out, elbow, d, s, wind, swing, aim)
+			var active := g.stone_palm.is_finite() and s == g.stone_side
+			var aim := g.stone_palm if active else Vector3.INF
+			var shoulder := elbow
+			if active and not g.walks:
+				shoulder = g.stone_socket
+				Draw.line(out, elbow, shoulder, 0.086, JADE, 0.35)
+			_arm(out, shoulder, g.stone_axis if active else d, s, wind if active else 0.0, swing if active else 0.0, aim)
+	if c.bones.is_empty() and g.stone_palm.is_finite():
+		Draw.line(out, g.stone_socket, g.stone_palm, 0.21, Stone.SLATE, 0.04)
+		out.append(VoxelShape.cube(g.stone_palm, 0.296, Stone.LIGHT, 0.08))
 
 
 static func paint(c: Node, out: Array) -> void:

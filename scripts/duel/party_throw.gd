@@ -33,26 +33,60 @@ static func aimed(m: DuelMatch, slot: int, strength: float) -> Vector3:
 
 ## Contact normals from the solver distinguish a masonry hit from a skid,
 ## a brush along a wall, or the loss of velocity when a prop splinters.
-static func contact(f: Fighter, incoming: Vector3) -> Dictionary:
-	if not f.alive or f.untouchable:
+static func contact(f: Fighter, incoming: Vector3, wall_only: CollisionObject3D = null, min_speed := 2.4) -> Dictionary:
+	if not is_instance_valid(f) or not f.alive or f.untouchable or not incoming.is_finite() or not is_finite(min_speed):
 		return {}
-	for part: VoxelPart in [f.torso, f.head]:
-		if not is_instance_valid(part) or part.severed or not part.is_inside_tree():
+	min_speed = maxf(min_speed, 0.0001)
+	if incoming.length_squared() < min_speed * min_speed:
+		return {}
+	# A hand or shin can stop a throw before the torso ever touches the
+	# stone. If several parts touch this tick, keep one real contact pair
+	# from the strongest normal impulse, including the shell's host.
+	var best := {}
+	var strongest := -1.0
+	for part: VoxelPart in f.parts:
+		if not is_instance_valid(part) or part.severed or part.missing or not part.is_inside_tree():
 			continue
 		var state := PhysicsServer3D.body_get_direct_state(part.get_rid())
 		if state == null:
 			continue
 		for i in state.get_contact_count():
 			var wall := state.get_contact_collider_object(i)
-			if not wall is StaticBody3D or wall.is_queued_for_deletion() or not (wall.collision_layer & VoxelPart.LAYER_WORLD):
+			if not is_instance_valid(wall) or wall.is_queued_for_deletion():
 				continue
+			if wall_only != null:
+				if wall != wall_only or not (wall_only.collision_layer & (VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE)):
+					continue
+			elif not wall is StaticBody3D or not (wall.collision_layer & VoxelPart.LAYER_WORLD):
+				continue
+			# A hand or shin scraping a floor tile can meet the tile's thin
+			# vertical edge. Keep the physical collision but do not count a
+			# floor seam at sole height as a second wall impact.
+			var surface := state.get_contact_collider_position(i)
 			var normal := state.get_contact_local_normal(i).normalized()
 			var speed := -incoming.dot(normal)
+			if absf(normal.y) > 0.5 or speed < min_speed:
+				continue
+			# Ground height changes during a throw. Verify that this collider
+			# actually rises above the contact instead of relying on foot height.
+			var test := surface + Vector3.UP * 0.032
+			var across := normal.slide(Vector3.UP).normalized() * 0.09
+			var ray := PhysicsRayQueryParameters3D.create(test + across,test - across,wall.collision_layer)
+			var face := part.get_world_3d().direct_space_state.intersect_ray(ray)
+			if face.get("collider") != wall:
+				continue
 			# A neighbouring limb may have taken the solver impulse first.
 			var stopped := state.linear_velocity.dot(normal) > -0.45 * speed
-			if absf(normal.y) <= 0.5 and speed >= 2.4 and (stopped or state.get_contact_impulse(i).length() > 0.01):
-				return {"at": state.get_contact_collider_position(i), "normal": normal, "speed": minf(speed, 12.0)}
-	return {}
+			var impulse := absf(state.get_contact_impulse(i).dot(normal))
+			if (not stopped and impulse <= 0.01) or impulse <= strongest:
+				continue
+			var host := part.host_part(state.get_contact_local_shape(i))
+			if not is_instance_valid(host) or host.fighter != f or host.severed or host.missing:
+				continue
+			strongest = impulse
+			best = {"part":host, "wall":wall, "body_at":state.get_contact_local_position(i),
+				"at":surface, "normal":normal, "speed":minf(speed, 12.0)}
+	return best
 
 
 ## Apply the existing get-up assistance once, after landing. The motor
@@ -88,13 +122,12 @@ static func show_slam(at: Vector3, normal: Vector3, speed: float) -> void:
 	var fx := Fx.current
 	if not is_instance_valid(fx) or fx.headless:
 		return
-	var pos := at + normal * 0.08
-	Sfx.play("thud", pos, clampf(speed / 6.0, 0.5, 1.0))
-	fx.burst("dust", pos, 9, normal, 0.5, Color("c5a2db"))
-	fx.burst("debris", pos, 8, normal, 0.6, Color("d2b086"))
+	Sfx.play("thud", at, clampf(speed / 6.0, 0.5, 1.0))
+	fx.burst("dust", at, 9, normal, 0.5, Color("c5a2db"))
+	fx.burst("debris", at, 8, normal, 0.6, Color("d2b086"))
 	var sparks := Stars.new()
 	fx.add_child(sparks)
-	sparks.global_position = pos
+	sparks.global_position = at
 	sparks.build(normal)
 
 

@@ -94,10 +94,8 @@ func attached() -> bool:
 	return until > 0.0
 
 
-func meet(f: Fighter, at: Vector3) -> void:
-	var part := brushes(f, at + UP * 1.22, float(cfg.reach_m) + 0.45) if f is Creature else f.torso
-	var dir := at.direction_to(skin_at(f, at + UP))
-	if not struck.has(f.get_instance_id()) and not _slap(f, part, skin_at(f, at + UP), dir, float(cfg.slap_k), "water"):
+func meet(f: Fighter, _at: Vector3, touch: Dictionary) -> void:
+	if not struck.has(f.get_instance_id()) and not _slap(f, touch.part, touch.at, touch.way, float(cfg.slap_k), "water"):
 		return
 	var seconds := Tuning.f("combo.drowned.hold_s") * float(home.room.dazes(f))
 	if not _claim(f, seconds):
@@ -173,6 +171,11 @@ func hit_by(school: String, kind: String, impulse: float, at: Vector3) -> void:
 			_let_go()
 			# A frozen face peels away. It cannot make a new hold.
 			attempts = maxi(attempts, 1)
+		# A frozen hand cannot complete a swing after thawing.
+		if _wind>0.0:
+			hand.cancel()
+			_wind = 0.0
+			reach = 0.0
 		frozen_to = age + float(cfg.freeze_s)
 		note("frozen")
 		cue("snow_glint", at)

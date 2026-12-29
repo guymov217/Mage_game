@@ -1,4 +1,4 @@
-extends "res://tests/pair_robe_kit.gd"
+extends "res://tests/hurl_hand_kit.gd"
 const BATCH := ["slingbone"]
 
 
@@ -98,3 +98,82 @@ func test_a_three_lane_cast_obeys_the_room_cap() -> void:
 	if t.check(is_instance_valid(c), "three paid lanes"):
 		t.check(c.frames.size() == Tuning.i("duel.max_summons") and c.thrown.size() == 3, "no third slot, last lane is bare")
 	await Kit.close(self, m)
+
+
+func _sling_pass(form: String, mode: String) -> void:
+	var m := await lab_match(BOOK.slingbone, {"foe":"still"})
+	await lane(m, 6.5, 5.0)
+	var f := m.wizard(1).f
+	var bone := _anchor(m.court, foot_of(m.wizard(0).f) + Vector3.BACK * 1.63)
+	var aim := f.torso.global_position if form == "bolt" else foot_of(f) - Vector3.RIGHT * 2.6
+	var c := await cast_pair(m, BOOK.slingbone, form, aim)
+	if not t.check(_story_receipt(c, "slingbone", form), "paid skeleton "+form) \
+			or not t.check(await until(HZ, func(): return is_instance_valid(c) and c.frames.size() == 1), "one frame"):
+		await Kit.close(self, m)
+		return
+	t.check(bone.state == SolidPieces.GONE, "one spent bone")
+	var e: Dictionary = c.frames[0]
+	var w: Node3D = e.w
+	if form == "bolt":
+		var notes: Dictionary = c.told
+		if not t.check(await until(2 * HZ, func(): return notes.has("pin") and notes.has("stood")),
+				"the first physical projectile pinned and released"):
+			await Kit.close(self, m)
+			return
+		# Give the opponent room to stand up before the released walker approaches.
+		f.help_up()
+		f.teleport(w.global_position.slide(UP) + Vector3.LEFT * 3.4)
+		var ready := await until(3 * HZ,func(): return f.state == "stand" or not is_instance_valid(w))
+		if not t.check(ready,"the pinned body stands up"):
+			await Kit.close(self,m)
+			return
+		if not t.check(is_instance_valid(w), "skeleton survives the first release"):
+			await Kit.close(self,m)
+			return
+		if e.wind == 0.0:
+			_hand_stance(f,w.global_position.slide(UP) + Vector3.LEFT * 1.22)
+		await _watch_hand(m, c, e, mode, "claw")
+	else:
+		if not t.check(await until(HZ, func(): return is_instance_valid(w) and w.growth >= 0.95), "the frame is assembled"):
+			await Kit.close(self, m)
+			return
+		var facing: Vector3 = w.face
+		_hand_stance(f,w.global_position.slide(UP) + facing * (1.0 if form == "wall" else 1.22))
+		await _watch_hand(m, c, e, mode, "pin")
+	await Kit.close(self, m)
+
+
+func test_released_claw_makes_one_physical_contact() -> void:
+	await _sling_pass("bolt", "strike")
+
+
+func test_released_claw_cannot_turn_after_a_sidestep() -> void:
+	await _sling_pass("bolt", "dodge")
+
+
+func test_released_claw_stops_at_late_cover() -> void:
+	await _sling_pass("bolt", "cover")
+
+
+func test_raised_guard_pins_only_after_contact() -> void:
+	await _sling_pass("raise", "strike")
+
+
+func test_raised_guard_loses_a_sidestepping_enemy() -> void:
+	await _sling_pass("raise", "dodge")
+
+
+func test_raised_guard_cannot_pin_through_cover() -> void:
+	await _sling_pass("raise", "cover")
+
+
+func test_stationed_wall_body_has_a_physical_hand() -> void:
+	await _sling_pass("wall", "strike")
+
+
+func test_stationed_wall_body_can_miss() -> void:
+	await _sling_pass("wall", "dodge")
+
+
+func test_stationed_wall_body_stops_at_cover() -> void:
+	await _sling_pass("wall", "cover")

@@ -5,6 +5,19 @@ const Toss := preload("res://scripts/duel/party_throw.gd")
 const OPTS := {"mode": "net", "party": true, "dedicated": true, "probe": true, "clear_lane": true}
 
 
+func _solver_pair(f: Fighter, hit: Dictionary) -> bool:
+	for body: VoxelPart in f.parts:
+		if not is_instance_valid(body) or not body.is_inside_tree():
+			continue
+		var state := PhysicsServer3D.body_get_direct_state(body.get_rid())
+		if state == null:
+			continue
+		for i in state.get_contact_count():
+			if state.get_contact_collider_object(i) == hit.wall and state.get_contact_collider_position(i) == hit.at and state.get_contact_local_position(i) == hit.body_at:
+				return body.host_part(state.get_contact_local_shape(i)) == hit.part
+	return false
+
+
 func _shot(m: DuelMatch, solid: bool) -> void:
 	var knock: Knockback = m.court.knock
 	var f := m.wizard(1).f
@@ -13,7 +26,10 @@ func _shot(m: DuelMatch, solid: bool) -> void:
 	await Kit.steps(self, 32)
 	var at := f.torso.global_position
 	var hits := []
-	knock.wall_slam.connect(func(point: Vector3, normal: Vector3, speed: float): hits.append([point, normal, speed]))
+	knock.wall_slam.connect(func(point: Vector3, normal: Vector3, speed: float):
+		var contact := Toss.contact(f, -normal * speed)
+		t.check(not contact.is_empty() and contact.at == point and _solver_pair(f, contact), "wall cue is the solver's wall point paired with the actual limb")
+		hits.append([point, normal, speed]))
 	var piece := SpellPhysics.bolt({"school":"telekinesis", "caster":m.wizard(0).f,
 		"from":at + Vector3.BACK * 1.8, "to":at, "size":2, "charge":2.5, "J":110.4, "speed":18.0, "cast":800007})
 	t.check(piece != null, "launched the real solid bolt")
@@ -65,6 +81,59 @@ func test_no_wall_on_a_floor_landing() -> void:
 	t.check(await Kit.fight(self, m), "party fight")
 	await Kit.steps(self, 54)
 	await _shot(m, false)
+	await Kit.close(self, m)
+
+
+func _low_wall(m: DuelMatch, at: Vector3) -> StaticBody3D:
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.12, 0.28, 1.52)
+	shape.shape = box
+	wall.collision_layer = VoxelPart.LAYER_WORLD
+	wall.add_child(shape)
+	m.court.add_child(wall)
+	wall.global_position = at
+	return wall
+
+
+func test_shin_contact_keeps_both_solver_points_and_only_the_chosen_wall() -> void:
+	var m := Kit.start(self, OPTS)
+	t.check(await Kit.fight(self, m), "party fight")
+	var f := m.wizard(1).f
+	f.teleport(Vector3(1.4, 0.0, -4.75), true)
+	await Kit.steps(self, 42)
+	var at := f.torso.global_position
+	at.y = f.ground_level + 0.18
+	var wall := _low_wall(m, at + Vector3.RIGHT * 0.52)
+	var other := _low_wall(m, at + Vector3.RIGHT * 2.4)
+	await Kit.steps(self, 2)
+	# Standing legs use the support spring and intentionally ignore the
+	# ground layer. A throw puts the wizard in free fall before launch.
+	# Use the same transition here so the shins can actually hit the wall.
+	f.fall(0.8, true)
+	var shin: VoxelPart = f.by_name.shinR
+	t.check(f.state == "down" and (shin.collision_mask & VoxelPart.LAYER_WORLD) != 0 and shin.max_contacts_reported > 0, "the launched shin reports world contacts")
+	var incoming := Vector3.RIGHT * 5.9
+	for p: VoxelPart in f.parts:
+		if is_instance_valid(p) and not p.freeze and not p.severed and not p.missing:
+			p.apply_central_impulse(incoming * p.mass)
+	var hit := {}
+	for i in 36:
+		await Kit.steps(self, 1)
+		hit = Toss.contact(f, incoming, wall)
+		if not hit.is_empty():
+			break
+	if hit.is_empty():
+		print("SHIN TRACE wall ", wall.global_position, " shin ", shin.global_position, " chest ", f.torso.global_position, " mask ", shin.collision_mask, " state ", f.state)
+	if t.check(not hit.is_empty(), "a low obstacle intercepts the leg before the chest"):
+		t.check(hit.part.fighter == f and String(hit.part.part_name).begins_with("shin") and hit.wall == wall, "the shin is the true receiving limb")
+		t.check(_solver_pair(f, hit), "wall location and body point belong to the same actual contact")
+		t.check(absf(hit.at.x - (wall.global_position.x - 0.06)) < 0.025, "contact on the exposed face of the wall")
+		t.check(Toss.contact(f, incoming, other).is_empty(), "the next wall cannot borrow this contact")
+		t.check(Toss.contact(f, -incoming, wall).is_empty(), "separating motion is not another slam")
+		t.check(Toss.contact(f, Vector3.RIGHT * 1.9, wall).is_empty(), "party throws still require the default speed")
+		t.check(not Toss.contact(f, Vector3.RIGHT * 1.9, wall, 1.0).is_empty(), "the dedicated throw may explicitly request a smaller threshold")
 	await Kit.close(self, m)
 
 

@@ -621,3 +621,98 @@ func test_a_stone_bolt_that_meets_a_wall_never_strikes_him() -> void:
 	t.eq(c.hits.landed_n - landed0, 0, "nothing landed on him")
 	d.clear()
 	_done(c)
+
+
+## Fit a small shoulder cap to a real wizard for this test. The torso
+## owns the shape, but the cap protects the left upper arm. Use a direct
+## engine ray as an independent witness for the part and the world point.
+func _shoulder_cap(c: Courtyard, f: Fighter) -> Dictionary:
+	var trunk := f.torso
+	var arm: VoxelPart = f.by_name["upperArmL"]
+	var x := signf(trunk.to_local(arm.global_position).x)
+	var out := trunk.global_basis.x.normalized() * x
+	var center := arm.global_position + out * (arm.half_ext.x + 0.067)
+	var size := Vector3(0.036, 0.09, 0.09)
+	var caps := []
+	for cs: CollisionShape3D in trunk.skin_shapes:
+		var span := (cs.shape as BoxShape3D).size
+		caps.append([AABB(cs.position - span * 0.5, span), String(cs.get_meta("host", ""))])
+	caps.append([AABB(trunk.to_local(center) - size * 0.5, size), String(arm.part_name)])
+	trunk.skin_set(caps)
+	await _steps(1)
+	var begin := center + out * 0.65
+	var end := arm.global_position
+	var ray := PhysicsRayQueryParameters3D.create(begin, end, SolidPieces.mask())
+	var h := c.get_world_3d().direct_space_state.intersect_ray(ray)
+	if not t.check(not h.is_empty() and h.collider == trunk and trunk.host_part(int(h.shape)) == arm,
+			"physical ray stops on the torso-owned cap above the left upper arm"):
+		return {}
+	return {"begin":begin, "end":end, "at":h.position, "arm":arm, "out":out}
+
+
+func test_shard_and_resting_overlap_share_the_visible_arm_surface() -> void:
+	var c := _court()
+	var f := await _wiz(c, OPEN)
+	var face := await _shoulder_cap(c, f)
+	if face.is_empty():
+		_done(c)
+		return
+	var space := c.get_world_3d().direct_space_state
+	var probe := SolidPieces.Piece.new()
+	probe.pos = face.begin
+	probe.radius = 0.009
+	var h := c.solid.sweep(space, probe, face.end - probe.pos)
+	t.check(not h.is_empty() and h.collider == face.arm and h.point.distance_to(face.at) < 0.015,
+		"shard sweep hits the actual skin of the arm")
+	probe.pos = face.at + face.out * 0.004
+	var ov := c.solid.overlap(space, probe)
+	t.check(not ov.is_empty() and ov.collider == face.arm and ov.point.distance_to(face.at) < 0.015,
+		"overlap and flight agree on the arm and face")
+	var got := []
+	c.hits.landed.connect(func(ev: HitEvent, target: Fighter, part: VoxelPart, _r: Dictionary):
+		if target == f:
+			got.append([part, ev.point, ev.part]))
+	var dir := (face.begin as Vector3).direction_to(face.end)
+	var p := _fire(c.solid, face.arm, "stone_shard", 21.0, dir, CAST0)
+	await _steps(15)
+	t.check(p.hits == 1 and got.size() == 1 and got[0][0] == face.arm and got[0][2] == String(face.arm.part_name)
+		and got[0][1].distance_to(face.at) < 0.09, "a flying shard reports one hit on the struck arm")
+	_done(c)
+
+
+func test_beam_and_secondary_arc_end_at_the_first_physical_face() -> void:
+	var c := _court()
+	var f := await _wiz(c, OPEN)
+	var face := await _shoulder_cap(c, f)
+	if face.is_empty():
+		_done(c)
+		return
+	var h := SpellPhysics.beam_contact(face.begin, face.end)
+	if not t.check(not h.is_empty() and h.part == face.arm and h.at.distance_to(face.at) < 0.001,
+			"the beam stops on the shoulder and names its arm"):
+		_done(c)
+		return
+	var arc := SpellPhysics._arc_contact(c.solid, face.begin, face.arm, null)
+	t.check(not arc.is_empty() and arc.part == face.arm and arc.at.distance_to(face.at) < 0.001,
+		"lightning stops at the outer face, not inside the target")
+	var got := []
+	c.hits.landed.connect(func(ev: HitEvent, target: Fighter, part: VoxelPart, _r: Dictionary):
+		if target == f:
+			got.append([part, ev.point, ev.part]))
+	var rec := SpellPhysics.beam_window(CAST0, "earth", 80.0, 0.1, 21.0, h, {})
+	await _steps(3)
+	t.check(rec.get("body", false) and got.size() == 1 and got[0][0] == face.arm and got[0][2] == String(face.arm.part_name)
+		and got[0][1].distance_to(face.at) < 0.001, "the beam damages the part and point returned by the physics ray")
+	var cover := StaticBody3D.new()
+	cover.collision_layer = VoxelPart.LAYER_WORLD
+	var shell := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3.ONE * 0.32
+	shell.shape = box
+	cover.add_child(shell)
+	c.add_child(cover)
+	cover.global_position = (face.begin as Vector3).lerp(face.at, 0.5)
+	await _steps(1)
+	t.check(SpellPhysics._arc_contact(c.solid, face.begin, face.arm, null).is_empty(),
+		"a second jump cannot injure the arm through cover")
+	_done(c)

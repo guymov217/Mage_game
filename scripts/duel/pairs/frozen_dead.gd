@@ -1,6 +1,7 @@
 extends "res://scripts/duel/pairs/cold_relic.gd"
 ## A cold likeness of an actual fallen body or detached limb, never
 ## loose magic bone. The glide direction is fixed when it rises.
+const Touch := preload("res://scripts/duel/pairs/bone_touch.gd")
 var statues := []
 var stores := []
 var pinned := {}
@@ -166,20 +167,21 @@ func dismiss(body: Walker) -> void:
 				_unpin()
 
 
-func _victim(body: Walker, e: Dictionary, near_only: bool) -> Fighter:
+# Reach invites the wind-up only. The falling edge chooses the actual hit.
+func _victim(body: Walker, e: Dictionary) -> Fighter:
 	var at := body.global_position + UP * 0.73
 	var best: Fighter = null
-	var range_m := float(cfg.reach_m) if near_only else 1.94
+	var range_m := float(cfg.reach_m)
 	for f: Fighter in others():
 		if not eligible(f):
 			continue
 		var point := skin_at(f, at)
 		var d := (point - at).slide(UP)
-		if d.length() > (float(cfg.reach_m) if near_only else 1.94) or absf(point.y - at.y) > 1.23 or not body.clear_to(point):
+		if d.length() > float(cfg.reach_m) or absf(point.y - at.y) > 1.23 or not body.clear_to(point):
 			continue
 		if is_instance_valid(best) and preload("res://scripts/duel/pairs/scent_hunt.gd").prefer(best, source, f, range_m, d.length()):
 			continue
-		if e.mode not in ["raise", "wall", "rune"] or not near_only:
+		if e.mode not in ["raise", "wall", "rune"]:
 			var forward: Vector3 = e.way
 			if d.dot(forward) < -0.13 or absf(d.dot(forward.cross(UP))) > 0.58:
 				continue
@@ -201,15 +203,34 @@ func _unpin() -> void:
 	note("freed")
 
 
-func _fall_on(e: Dictionary) -> void:
+func _sweep_fall(e: Dictionary, u: float) -> Dictionary:
+	var sweep: Touch = e.probe
+	var last := float(e.fall_u)
+	if e.hand:
+		var knuckles: Vector3 = e.way * 0.18
+		var a := Frost.fall_root(e, last) + knuckles
+		var b := Frost.fall_root(e, u) + knuckles
+		e.fall_u = u
+		return sweep.first(a, b)
+	# The ice spine turns faster near the ground. Bound its tip travel
+	# between successive casts even when a physics step takes a long time.
+	var steps := maxi(1, ceili((u - last) * 34.0))
+	for i in steps:
+		var t := lerpf(last, u, float(i + 1) / steps)
+		var root := Frost.fall_root(e, t)
+		var axis := Frost.fall_axis(e.way, t)
+		e.fall_u = t
+		var hit := sweep.first(root + axis * 0.18, root + axis * 1.51)
+		if not hit.is_empty():
+			return hit
+	return {}
+
+
+func _fall_on(e: Dictionary, hit: Dictionary) -> void:
 	var body: Walker = e.body
-	var f := _victim(body, e, false)
-	if f == null:
-		note("dodged")
-		return
-	var a := body.global_position + UP * 0.49
-	var p := leg(f) if e.hand and not f is Creature else brushes(f, a, 2.18)
-	if p == null or not prick(f, p, p.global_position, e.way, true, true):
+	var p: VoxelPart = hit.part
+	var f: Fighter = p.fighter
+	if not prick(f, p, hit.at, e.way, true, true):
 		return
 	var span := _pin_s * float(home.room.dazes(f))
 	if not pinned.is_empty() or Knockback.guarded(f) or span <= 0.0 or f.state != "stand":
@@ -235,22 +256,39 @@ func _statue(e: Dictionary, dt: float) -> void:
 		body.shell.position.y = 0.22
 	if float(e.top) >= 0.0:
 		var stage := (age - float(e.top)) / float(cfg.tilt_s)
-		if not e.struck and stage >= 0.82:
+		var u := minf(stage, 1.0)
+		if not e.struck:
+			var hit := _sweep_fall(e, u)
+			if hit.is_empty() and u < 1.0:
+				return
 			e.struck = true
-			_fall_on(e)
+			if hit.get("blocked", false):
+				_break(e, "blocked")
+				return
+			if hit.is_empty():
+				note("dodged")
+			else:
+				_fall_on(e, hit)
 			# It cannot become an invisible obstacle during recovery.
 			body.collision_layer = 0
 			body.collision_mask = 0
 			cue("ice_crack", body.global_position)
+		if not e.hand:
+			e.fall_u = u
 		if stage >= 1.0 + _pin_s / float(cfg.tilt_s):
 			_break(e, "thawed")
 		return
-	var f := _victim(body, e, true)
+	var f := _victim(body, e)
 	if f != null:
 		if e.mode in ["raise", "wall", "rune"]:
 			var dir := (f.torso.global_position - body.global_position).slide(UP).normalized()
 			if not dir.is_zero_approx():
 				e.way = dir
+		var probe := Touch.new()
+		probe.mount(body, body, 0.15 if e.hand else 0.195)
+		e.probe = probe
+		e.fall_u = 0.0
+		e.claw_m = maxf(0.0, float(cfg.reach_m) - 0.18)
 		e.top = age
 		note("tipping")
 		return

@@ -70,6 +70,9 @@ static func _walker(c: Node, out: Array, solid: bool, t: float) -> void:
 		var swing := sign_ * sin(phase)
 		var elbow := shoulder + k * (right * 0.09 - UP * (0.31 - stretch * 0.18) + dir * (0.39 * stretch - 0.113 * swing))
 		var wrist := elbow + dir * (0.33 - 0.127 * swing) * k + UP * (0.21 * stretch - 0.106) * k
+		if sign_>0.0 and stretch>0.0 and not captive and is_instance_valid(c.hand) and c.hand.palm.is_finite():
+			wrist = c.hand.palm
+			elbow = shoulder.lerp(wrist,0.52) + right*0.10 - UP*0.07
 		if captive:
 			wrist = head + dir * 0.32 + right * 0.1
 			elbow = head + right * 0.42 - UP * 0.074

@@ -3,6 +3,8 @@ extends "res://scripts/duel/pairs/pair_forms.gd"
 ## The ghost and the heavy walker choose their own bodies, attacks and counters.
 const Rain := preload("res://scripts/duel/pairs/drizzle_rain.gd")
 const Art := preload("res://scripts/duel/pairs/drowned_art.gd")
+const PalmSweep := preload("res://scripts/duel/pairs/elemental_hand.gd")
+var hand: PalmSweep
 
 class Walker extends Node3D:
 	var pair: Node
@@ -73,7 +75,7 @@ func opening() -> void: pass
 func crossing(_f: Fighter, _at: Vector3) -> void: pass
 func cast_step(_dt: float) -> void: pass
 func answers(_f: Fighter, _at: Vector3) -> void: pass
-func meet(_f: Fighter, _at: Vector3) -> void: pass
+func meet(_f: Fighter, _at: Vector3, _touch: Dictionary) -> void: pass
 func hit_by(_school: String, _kind: String, _impulse: float, _at: Vector3) -> void: pass
 func planted(_at: Vector3) -> void: pass
 func released(_why: String, _at: Vector3) -> void: pass
@@ -149,9 +151,23 @@ func _wash(at: Vector3, radius: float, fan := false, reply := {}) -> Fighter:
 			continue
 		var lip := skin_at(f, at)
 		var dir := at.direction_to(lip)
-		if fan and dir.slide(UP).angle_to(flat_aim()) > deg_to_rad(float(cfg.fan_deg)):
+		var limb: VoxelPart = q[2]
+		# When the muzzle is already inside the target, normalizing a
+		# sub-micron separation can make the fan point backwards. Confirm
+		# the overlap against an actual shape and keep its surface point.
+		if at.distance_squared_to(lip) < 0.000001:
+			var tip := SphereShape3D.new()
+			tip.radius = 0.025
+			var nearby := preload("res://scripts/spells/spell_surface.gd").overlaps(get_world_3d().direct_space_state,tip,Transform3D(Basis.IDENTITY,at))
+			var touch: Dictionary = nearby.get(f.get_instance_id(),{})
+			if touch.is_empty():
+				continue
+			limb = touch.part
+			lip = touch.at
+			dir = flat_aim()
+		elif fan and dir.slide(UP).angle_to(flat_aim()) > deg_to_rad(float(cfg.fan_deg)):
 			continue
-		if _splash(f, q[2], lip, dir) and float(q[1]) < gap:
+		if _splash(f, limb, lip, dir) and float(q[1]) < gap:
 			closest = f
 			gap = float(q[1])
 	return closest
@@ -191,6 +207,8 @@ func _rise(at: Vector3, durability: float) -> void:
 	body.set_meta(&"raised_by", source.get_instance_id())
 	court.add_child(body)
 	body.global_position = at
+	hand = PalmSweep.new()
+	body.add_child(hand)
 	if duel == null:
 		home.room.d.projectiles.register_summon(body)
 	born = age
@@ -247,12 +265,31 @@ func _walk(dt: float) -> void:
 	if age - born < float(cfg.rise_s) or attached() or age < maxf(paused_to, frozen_to) or not can_swing():
 		return
 	var base := body.global_position
-	if _wind == 0.0 and (not _eligible(_pursue) or age >= _next):
+	if _wind > 0.0:
+		# Facing and the endpoint were committed at the warning. Do not
+		# swivel after the rival steps sideways, even within the same radius.
+		reach = clampf(1.0 - (_wind - age) / float(cfg.warn_s), 0.0, 1.0)
+		if not _eligible(_pursue):
+			_spent()
+			note("miss")
+			return
+		var touch := hand.swing(reach,_pursue)
+		if not touch.is_empty():
+			var victim := _pursue
+			_spent()
+			if sees(base + UP,touch.at) and not warded(victim,touch.way,touch.at,spec.subject):
+				note("hand_contact",touch.part)
+				meet(victim,base,touch)
+			else:
+				note("miss")
+		elif age >= _wind or hand.done:
+			_spent()
+			note("miss")
+		return
+	if not _eligible(_pursue) or age >= _next:
 		_next = age + 0.19
 		_pursue = _choose(base)
 	if not _eligible(_pursue) or not sees(base + UP, skin_at(_pursue, base + UP)):
-		if _wind > 0.0:
-			_spent()
 		_pursue = null
 		return
 	var aim := skin_at(_pursue, base + UP)
@@ -260,17 +297,20 @@ func _walk(dt: float) -> void:
 	if not way.is_zero_approx():
 		facing = way
 	var gap := flat_gap(_pursue, base)
-	if _wind > 0.0:
-		reach = clampf(1.0 - (_wind - age) / float(cfg.warn_s), 0.0, 1.0)
-		if age >= _wind:
-			var victim := _pursue
-			_spent()
-			if gap <= float(cfg.reach_m) and absf(aim.y - base.y - 1.0) <= 1.46 and not warded(victim, facing, aim, spec.subject):
-				meet(victim, base)
-			else:
-				note("miss")
-		return
 	if gap <= float(cfg.grasp_m):
+		var arm := base + UP * 1.13 + facing.cross(UP) * 0.39 + facing * 0.19
+		var delta := aim - base
+		# The opening jet can leave a wizard reeling. Integrate the same
+		# easing as Fighter.reel once, at the tell, so the palm travels
+		# through the retreating chest rather than stopping at its old spot.
+		# No sideways correction or extra reach after the warning.
+		if spec.subject == "water" and not _pursue is Creature and struck.has(_pursue.get_instance_id()):
+			var left := maxf(0.0, _pursue.reel_t)
+			var span := minf(left, float(cfg.warn_s))
+			var retreat := maxf(0.0, _pursue.reel_v.dot(facing))
+			delta += facing * retreat * span * (left - 0.5 * span) / maxf(0.001, _pursue.reel_s)
+		var end := base + delta.slide(UP).limit_length(float(cfg.reach_m)) + UP * clampf(delta.y,0.16,1.82)
+		hand.draw_back(arm,end)
 		_wind = age + float(cfg.warn_s)
 		note("reaching", _pursue)
 		cue("hand_out", base + UP)
@@ -284,6 +324,7 @@ func _walk(dt: float) -> void:
 
 
 func _spent() -> void:
+	hand.cancel()
 	_wind = 0.0
 	attempts += 1
 	_pursue = null

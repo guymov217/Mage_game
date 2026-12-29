@@ -61,6 +61,7 @@ class Piece:
 	var state := FLY
 	var ground := false
 	var hits := 0                    # blows it made (only ever 0 or 1)
+	var spent_axis := Vector3.ZERO    # horizontal travel spent by a deflection on a body
 	var hit_age := -1.0              # its age at its first contact (< 0: none yet; SolidDraw cools its glow from then, draw.cool_s)
 	var contacts := 0
 	var outcome := ""
@@ -491,6 +492,16 @@ func cut_at_curtain(p: Piece, at: Vector3, n: Vector3) -> void:
 	contacted.emit(p, info)
 
 
+## A single rigid body can draw a shell over its neighbour's flesh.
+## Resolve at query time, before a ward delay can rebuild the shell.
+## Keep the original point, normal, travel and obstruction unchanged.
+static func contact_host(body: Object, shape_index: int) -> Object:
+	var part := body as VoxelPart
+	if part == null or part.severed or part.missing:
+		return body
+	return part.host_part(shape_index)
+
+
 ## The first thing `p` meets moving `motion` from where it is: {} or {safe (0..1 of the motion), collider, normal, point}.
 ## A sphere of the piece's own radius (sweep.radius_*) cast along the motion; the caster's own body is not met while
 ## sweep.caster_grace_s (the wand is in his hand).
@@ -518,8 +529,8 @@ func sweep(space: PhysicsDirectSpaceState3D, p: Piece, motion: Vector3) -> Dicti
 		var rh := space.intersect_ray(_ray)
 		if rh.is_empty():
 			return {}
-		return {"safe": safe, "collider": rh.collider, "normal": rh.normal, "point": rh.position}
-	return {"safe": safe, "collider": instance_from_id(int(info.collider_id)), "normal": info.normal, "point": info.point}
+		return {"safe": safe, "collider": contact_host(rh.collider, int(rh.shape)), "normal": rh.normal, "point": rh.position}
+	return {"safe": safe, "collider": contact_host(instance_from_id(int(info.collider_id)), int(info.shape)), "normal": info.normal, "point": info.point}
 
 
 ## A wizard's part that moves into the piece during this step's physics (it falls, staggers or is knocked down onto it):
@@ -567,7 +578,7 @@ func _ahead(space: PhysicsDirectSpaceState3D, p: Piece, dt: float) -> Dictionary
 		if info.is_empty() or instance_from_id(int(info.collider_id)) != rb:
 			continue
 		best_t = float(cm[1])
-		best = {"safe": 1.0, "collider": rb, "normal": info.normal, "point": info.point, "lead": lead}
+		best = {"safe": 1.0, "collider": contact_host(rb, int(info.shape)), "normal": info.normal, "point": info.point, "lead": lead}
 	return best
 
 
@@ -622,7 +633,7 @@ func overlap(space: PhysicsDirectSpaceState3D, p: Piece, layers := -1) -> Dictio
 	var n: Vector3 = info.normal
 	if n.length() < 0.001:
 		n = Vector3.UP
-	return {"safe": 0.0, "collider": col, "normal": n.normalized(), "point": info.point, "overlap": true}
+	return {"safe": 0.0, "collider": contact_host(col, int(info.shape)), "normal": n.normalized(), "point": info.point, "overlap": true}
 
 
 ## The place along `n` where the piece no longer overlaps anything (its shape moved in from outside along -n until it
@@ -856,6 +867,12 @@ func _contact(p: Piece, hit: Dictionary, dt: float, rechecked := false) -> void:
 	var info := {"kind": kind, "at": at, "normal": n, "body": body, "part": part if body else null, "fighter": part.fighter if body else null,
 		"J": J, "first": p.contacts == 1, "floor": floor_hit, "speed": speed, "dir": dir, "collider": col}
 	SpellPhysics.note_contact(self, p, info, law)
+	if body and first and kind == "deflect":
+		# Keep the incoming direction from the first impact. A second
+		# tap against a moving sleeve must not re-launch the same chunk.
+		var horizontal := dir.slide(Vector3.UP)
+		if horizontal.length() > 0.3:
+			p.spent_axis = horizontal.normalized()
 	match kind:
 		"lodge", "snap":
 			_lodge(p, part, at, dir, res)
@@ -873,6 +890,15 @@ func _contact(p: Piece, hit: Dictionary, dt: float, rechecked := false) -> void:
 			p.pos = _outside(p, at, n)
 		_:
 			_deflect(p, at, n, vrel, pv, speed, res, floor_hit, law)
+	if p.state == LOOSE and body and not p.spent_axis.is_zero_approx():
+		# The response law above is in the moving part's frame. Apply
+		# the stop in world space too, after adding its carry speed.
+		# Sideways scatter, backspin, gravity and grounded kicks remain.
+		var carried := p.vel.dot(p.spent_axis)
+		if carried > 0.0:
+			p.vel -= p.spent_axis * carried
+		if first:
+			p.vel = p.vel.limit_length(minf(rf("deflect.stop_share") * speed, rf("deflect.stop_max_mps")))
 	_crush_if_pinned(p)
 	if p.on_contact.is_valid():
 		p.on_contact.call(p, info)
@@ -1018,6 +1044,7 @@ func _skid(p: Piece, dt: float, space: PhysicsDirectSpaceState3D) -> void:
 	var hs := maxf(0.0, h.length() - a * dt)
 	p.vel = h.normalized() * hs if h.length() > 1e-5 else Vector3.ZERO
 	if hs < rf("loose.rest_mps"):
+		p.spent_axis = Vector3.ZERO
 		p.vel = Vector3.ZERO
 		p.state = REST
 		p.rest_t = 0.0

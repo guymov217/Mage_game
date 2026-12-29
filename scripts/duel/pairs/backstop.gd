@@ -2,6 +2,8 @@ extends "res://scripts/duel/pairs/wind_bones.gd"
 ## Air + Necromancy. First the moving gust, then the closing arms.
 ## A catch requires actual downwind travel to a real summoned body.
 const Art := preload("res://scripts/duel/pairs/backstop_art.gd")
+const Body := preload("res://scripts/duel/pairs/measure_body.gd")
+const CLOSE_S := 0.12
 var wind: Gale
 var grasp: Grip
 var marked: Fighter
@@ -13,6 +15,10 @@ var _free_arm := false
 var _offered := false
 var _missed := false
 var _centre := Vector3.INF
+var _closing: Fighter
+var _reached := -1.0
+var _grip_local := Vector3.ZERO
+var _reset_at := 0.0
 
 
 func start() -> void:
@@ -171,26 +177,50 @@ func _gates() -> void:
 				_drive(f, from, flat_aim(), 0.91, deg_to_rad(44.0))
 
 
-func _catch(f: Fighter) -> void:
-	if not eligible(f) or Pivot.low(f) or not walker.clear_to(f.torso.global_position):
-		return
+func _within_arms(f: Fighter) -> bool:
+	if not eligible(f) or not Body.hostile(self, f) or Pivot.low(f) or not walker.clear_to(f.torso.global_position):
+		return false
 	var gap := flat_gap(f, walker.global_position)
 	if gap > float(cfg.catch_m) or absf(f.torso.global_position.y - walker.global_position.y - 1.04) > 0.75:
+		return false
+	return _free_arm or (f.torso.global_position - departure).dot(axis) >= float(cfg.carry_m)
+
+
+func _reach(f: Fighter) -> void:
+	if not _within_arms(f):
+		return
+	var at := skin_at(f, walker.global_position + UP)
+	var facing := (at - walker.global_position).slide(UP).normalized()
+	if not facing.is_zero_approx():
+		walker.face = facing
+	_closing = f
+	_reached = age
+	walker.wind_hand(at, float(cfg.catch_m), 1.0)
+	note("reaching", f)
+
+
+func _catch(f: Fighter, touch: Dictionary) -> void:
+	var part: VoxelPart = touch.get("part")
+	if not is_instance_valid(part) or not _within_arms(f) or part.fighter != f or part.severed or part.missing:
+		return
+	if warded(f, touch.way, touch.at, spec.subject):
 		return
 	if not _free_arm:
-		var travelled := (f.torso.global_position - departure).dot(axis)
-		if travelled < float(cfg.carry_m):
-			return
-		note("travel_m", travelled)
+		note("travel_m", (f.torso.global_position - departure).dot(axis))
 	var span := Tuning.f("combo.air_necro.hold_s") * float(home.room.dazes(f))
-	var anchor := f.torso.global_position
-	grasp = hold(f, anchor, span, {"limbs":[f.torso], "colors":[Rib.EMERALD, Hands.IVORY, Hands.JOINT],
+	var anchor: Vector3 = touch.at
+	grasp = hold(f, anchor, span, {"limbs":[part], "colors":[Rib.EMERALD, Hands.IVORY, Hands.JOINT],
 		"strands":1, "turns":1.2, "width_m":0.037, "bulk":1.06, "emit":0.18})
 	if is_instance_valid(grasp):
 		_offered = true
 		marked = f
-		walker.face = (anchor - walker.global_position).slide(UP).normalized()
-		cue("hand_close", anchor)
+		_grip_local = part.to_local(anchor)
+		walker.palm = anchor
+		var look := (anchor - walker.global_position).slide(UP)
+		if not look.is_zero_approx():
+			walker.face = look.normalized()
+		cue("hand_close", touch.at)
+		note("grip_at", touch.at)
 		note("caught", f)
 
 
@@ -200,26 +230,50 @@ func act(dt: float) -> void:
 			note("released")
 			walker.retire()
 		else:
+			var limb := grasp.limbs[0] as VoxelPart
+			if not eligible(marked) or not is_instance_valid(limb) or limb.severed or limb.missing or limb.fighter != marked:
+				walker.retire()
+				return
+			walker.palm = limb.to_global(_grip_local)
 			walker.curl = move_toward(walker.curl, 1.0, dt * 7.6)
-			if not is_instance_valid(marked) or flat_gap(marked, walker.global_position) > float(cfg.drift_m):
+			if flat_gap(marked, walker.global_position) > float(cfg.drift_m) or not walker.clear_to(walker.palm):
 				walker.retire()
 		return
+	if _reached < 0.0:
+		walker.recover_hand(dt)
 	if _missed:
 		walker.curl = move_toward(walker.curl, 0.0, dt * 4.1)
 		return
 	if not _free_arm and age - walker.born > float(cfg.reach_s):
 		_missed = true
+		_reached = -1.0
+		_closing = null
 		walker.curl = 1.0
 		note("empty_arms")
 		cue("hand_close", walker.global_position + UP)
 		return
+	if _reached >= 0.0:
+		var progress := clampf((age - _reached) / CLOSE_S, 0.0, 1.0)
+		var touch := walker.swing_hand(progress)
+		if touch.is_empty() and progress < 1.0:
+			return
+		_reached = -1.0
+		if is_instance_valid(_closing):
+			_catch(_closing, touch)
+		_closing = null
+		if not _offered:
+			_reset_at = age + CLOSE_S
+			note("miss")
+		return
+	if age < _reset_at:
+		return
 	if _free_arm:
 		for f: Fighter in others():
-			_catch(f)
-			if _offered:
+			_reach(f)
+			if _reached >= 0.0:
 				return
 	else:
-		_catch(marked)
+		_reach(marked)
 
 
 func dismiss(body: Walker) -> void:

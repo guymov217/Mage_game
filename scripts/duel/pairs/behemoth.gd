@@ -105,16 +105,19 @@ func actor(e: Dictionary, dt: float) -> void:
 		w.curl = 0.61
 		return
 	if age < float(e.cool):
+		w.recover_hand(dt)
 		w.fist = move_toward(w.fist,0.0,dt * 2.86)
 		return
 	if float(e.wind) > 0.0:
 		w.fist = 1.0 - clampf((float(e.wind) - age) / float(cfg.telegraph_s),0.0,1.0)
+		if not e.heavy:
+			var touched := w.swing_hand(w.fist)
+			if not touched.is_empty() and is_instance_valid(e.target):
+				_smack(e,e.target,touched)
 		if age >= float(e.wind):
 			e.wind = 0.0
 			if e.heavy:
 				_stamp(e)
-			elif is_instance_valid(e.target):
-				_smack(e,e.target)
 			e.target = null
 			e.cool = age + float(cfg.recover_s)
 			e.swings += 1
@@ -139,21 +142,18 @@ func actor(e: Dictionary, dt: float) -> void:
 	e.target = target
 	e.wind = age + float(cfg.telegraph_s)
 	e.heavy = best <= _stomp(e) and float(e.k) > 1.18
+	if not e.heavy:
+		w.wind_hand(skin_at(target,w.global_position + UP),_reach(e),float(e.k))
 	note("stamping" if e.heavy else "reaching",w.global_position)
 	cue("bone_click",w.global_position + UP)
 
 
-func _smack(e: Dictionary, f: Fighter) -> void:
-	var w: Walker = e.w
-	if not eligible(f) or flat_gap(f,w.global_position) > _reach(e):
+func _smack(e: Dictionary, f: Fighter, touch: Dictionary) -> void:
+	var p: VoxelPart = touch.part
+	if not eligible(f) or p.fighter != f or flat_gap(f,e.w.global_position) > _reach(e):
 		return
-	var origin := w.global_position + UP * float(e.k)
-	var at := skin_at(f,origin)
-	if not w.clear_to(at) or w.face.dot((at - origin).slide(UP).normalized()) < 0.31:
-		return
-	var p := brushes(f,origin,_reach(e) + 0.7) if f is Creature else f.torso
 	var weight := sqrt(float(e.mass) / Tuning.f("size.max_mass_mult"))
-	contact(f,p,at,w.face,float(cfg.swing_k) * weight,1.88 * weight,true,{"swat":true,"frame":e})
+	contact(f,p,touch.at,touch.way,float(cfg.swing_k) * weight,1.88 * weight,true,{"swat":true,"frame":e})
 
 
 ## A rising shin can straddle the floor. The centre is then hidden by
@@ -182,19 +182,33 @@ func _shin_point(w: Walker, p: VoxelPart) -> Vector3:
 	return Vector3.INF
 
 
+## The foot comes down beside the planted heel. Reject a missing floor,
+## even if the root is still standing on the edge of the platform.
+func landing(e: Dictionary) -> Vector3:
+	var w: Walker = e.w
+	return w.global_position + (w.face.cross(UP) * 0.20 + w.face * 0.14) * float(e.k)
+
+
 func _stamp(e: Dictionary) -> void:
 	var w: Walker = e.w
-	var a := w.global_position
+	var a := w.floor_at(landing(e))
+	if not a.is_finite() or w.air:
+		return
 	var r := _stomp(e)
 	waves.append({"at":a,"t":age,"r":r})
 	cue("bone_crack",a)
 	for f: Fighter in others():
 		if not eligible(f) or flat_gap(f,a) > r:
 			continue
-		var p := leg(f)
+		# A wide beast may plant one leg by the wave and another much
+		# farther away. Resolve the limb and its contact from one box.
+		var origin := a + UP * 0.26
+		var p := brushes(f, origin, r + 0.95) if f is Creature else leg(f)
 		if not is_instance_valid(p):
 			continue
-		var at := skin_at(f,a + UP * 0.26) if f is Creature else _shin_point(w,p)
+		var at := p.to_global(p.to_local(origin).clamp(-p.half_ext, p.half_ext)) if f is Creature else _shin_point(w,p)
+		if f is Creature and (at - a).slide(UP).length() > r:
+			continue
 		if not at.is_finite() or absf(at.y - a.y) > 0.95:
 			continue
 		if (f is Creature and not w.clear_to(at)) or (not f is Creature and f.in_air()):

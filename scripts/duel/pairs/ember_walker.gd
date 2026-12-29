@@ -1,6 +1,8 @@
 extends "res://scripts/duel/pairs/ossuary_guard.gd"
 ## Keep the real raised body's collision, floor sweeps and shared slots.
 ## A compact rib core is a burnable VoxelPart carried by that collider.
+const PalmSweep := preload("res://scripts/duel/pairs/elemental_hand.gd")
+var hand: PalmSweep
 var born := 0.0
 var grasp := false
 var lit := true
@@ -19,6 +21,9 @@ var by_name := {}
 
 
 func wake(heavy: bool) -> void:
+	hand = PalmSweep.new()
+	add_child(hand)
+	hand.add_exception(self)
 	grasp = heavy
 	born = pair.age
 	slot = pair.source.slot
@@ -65,7 +70,11 @@ func arm_hit(at: Vector3) -> bool:
 	return v.y >= full.y * 0.42 and v.y <= full.y * 0.745 and absf(v.dot(way.cross(UP))) >= full.x * 0.16
 
 
-func _contact() -> void:
+# Only a lit Pyre may use proximity. Damage then requires one of its
+# moving splinters to meet a body, while a cold Pyre must land a hand.
+func _fuse() -> void:
+	if grasp or not lit:
+		return
 	if is_instance_valid(target) and pair.available(target):
 		var from := global_position + UP * (full.y * 0.55)
 		var at: Vector3 = pair.skin_at(target, from)
@@ -106,8 +115,27 @@ func step(dt: float) -> void:
 		return
 	if wind > 0.0:
 		wind = maxf(0.0, wind - dt)
+		if lit and not grasp:
+			if wind <= 0.0:
+				_fuse()
+			return
+		if not is_instance_valid(target) or not pair.available(target):
+			wind = 0.0
+			hand.cancel()
+			pause = 0.32
+			pair.note("evaded")
+			return
+		var progress := 1.0 - wind / float(pair.cfg.wind_s)
+		var touch := hand.swing(progress,target)
+		if not touch.is_empty() and pair.available(target) and _clear(global_position + UP * full.y * 0.55,touch.at):
+			wind = 0.0
+			pair.note("hand_contact",touch.part)
+			pair.encounter(self,target,touch.part,touch.at)
+			return
 		if wind <= 0.0:
-			_contact()
+			hand.cancel()
+			pause = 0.32
+			pair.note("evaded")
 		return
 	var from := global_position + UP * full.y * 0.55
 	var gap := INF
@@ -125,6 +153,9 @@ func step(dt: float) -> void:
 	if target == null:
 		return
 	if gap <= float(pair.cfg.reach_m):
+		var mark: Vector3 = pair.skin_at(target,from)
+		var cocked := global_position + UP * (full.y * 0.60) + way.cross(UP) * (full.x * 0.49) + way * 0.18
+		hand.draw_back(cocked,from.move_toward(mark,float(pair.cfg.reach_m)))
 		wind = float(pair.cfg.wind_s)
 		pair.note("winding")
 		pair.cue("rock_roll", from)

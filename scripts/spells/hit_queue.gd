@@ -104,6 +104,7 @@ func push(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Variant = 
 			if d < float(e.d) or (d == float(e.d) and ev.radius_m <= 0.0 and (e.ev as HitEvent).radius_m > 0.0):
 				e.d = d
 				e.face = face
+				e.erase("local_hit")
 				e.ev = ev
 			# (May it sever: only if every blow merged here may. Kept on the entry, never written into a HitEvent: one
 			# Burst's event is queued for many parts and wizards.)
@@ -191,10 +192,19 @@ func drain() -> void:
 			continue
 		var fid: int = (e.f as Fighter).get_instance_id()
 		if int(count.get(fid, 0)) >= per:
+			# A queued wound follows the struck limb if the body moves between
+			# physics ticks. Do not drag an area spell's origin along with it.
+			if not e.has("local_hit"):
+				var point: Vector3 = e.face if e.face is Vector3 else e.ev.point
+				e["local_hit"] = e.part.to_local(point)
 			wait.append(e)
 			continue
 		count[fid] = int(count.get(fid, 0)) + 1
+		if e.has("local_hit"):
+			e.face = e.part.to_global(e.local_hit)
 		var res := SpellHits.apply(e.ev, e.f, e.part, float(e.J), e.face, bool(e.sever), e.get("way", Vector3.ZERO), float(e.pJ))
+		if not res.is_empty():
+			res["contact_point"] = e.face if e.face is Vector3 else e.ev.point
 		landed_n += 1
 		landed.emit(e.ev, e.f, e.part, res)
 	_q = wait

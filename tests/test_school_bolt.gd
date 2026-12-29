@@ -211,7 +211,11 @@ func test_drawing_pays_for_a_mixed_launch_and_moves_a_real_target() -> void:
 	var lab: Trial = m.court.get_node("PartyMagic").lab
 	var cs: Caster = m.casters[0]
 	var seen := []
-	lab.reacted.connect(func(id, _point, k): seen.append([id, k]))
+	var touches := []
+	m.court.solid.contacted.connect(func(p: SolidPieces.Piece, info: Dictionary):
+		if info.get("fighter") == f and info.first and p.caster == m.wizard(0).f:
+			touches.append(info.at))
+	lab.reacted.connect(func(id, point, k): seen.append([id, k, point]))
 	m.inputs[0].frame_clock = true
 	m.inputs[0].human = false
 	m.cams[0].frame_clock = true
@@ -230,6 +234,8 @@ func test_drawing_pays_for_a_mixed_launch_and_moves_a_real_target() -> void:
 		print("   lab target rise ",peak - y," reactions ",seen)
 		t.check(seen.size() == 2 and seen[0][0] == "levitation" and seen[1][0] == "lightning", "first body, then contact")
 		t.check(peak > y + 0.04 and peak < y + 1.6, "finite lift")
+		t.check(not touches.is_empty() and seen.size() == 2 and seen[0][2].distance_to(touches[0]) < 0.001
+			and seen[1][2].distance_to(touches[0]) < 0.001, "both reactions share the real skin contact")
 	await Kit.close(self, m)
 
 

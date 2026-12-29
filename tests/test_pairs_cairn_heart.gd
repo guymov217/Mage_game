@@ -105,15 +105,15 @@ func test_catch_the_real_crosser_not_the_empty_lane() -> void:
 			if t.check(await until(2 * HZ, func(): return marks.has("risen")), "rampart summoned"):
 				await Kit.steps(self, HZ / 2)
 				t.check(c.bones.size() == 2 and not c.keeper.walks and not marks.has("windup"), "two raised fists wait")
-				f.teleport(c.keeper.global_position + Vector3.RIGHT * 0.92, true)
+				preload("res://tests/stone_contact_kit.gd").place(f, c.keeper.global_position + Vector3.RIGHT * 0.92)
 				if t.check(await until(HZ, func(): return marks.has("windup")), "the swing is announced"):
 					if dodge:
-						f.teleport(at + Vector3.RIGHT * 3.4, true)
+						preload("res://tests/stone_contact_kit.gd").place(f, at + Vector3.RIGHT * 3.4)
 					await Kit.steps(self, HZ / 2)
 					if dodge:
 						t.check(marks.has("miss") and not marks.has("punched") and c.claws.is_empty(), "leave during the windup")
 					else:
-						t.check(marks.get("punched") == f and marks.get("gripped") == f and c.claws.size() == 1, "physical contact earns one grip")
+						t.check(marks.get("punched") == f and marks.get("gripped") == f and c.claws.size() == 1, "physical contact earns one grip, events %s, airborne %s" % [marks.keys(), f.in_air()])
 						pairs_of(m).touch("life", "bolt", c.keeper.frame.global_position)
 						t.check(c.claws.is_empty() and c.bones.is_empty(), "Life frees the ankle before the clock")
 		await Kit.close(self, m)
@@ -232,3 +232,40 @@ func test_air_turns_the_original_heart() -> void:
 		await Kit.steps(self, HZ / 2)
 		t.check(not marks.has("hammer"), "original target escaped")
 	await Kit.close(self, m)
+
+
+func _cairn_sweep(mode: String) -> void:
+	var m := await duel()
+	await lane(m, 8.1, 5.0)
+	var f := m.wizard(1).f
+	var at := foot_of(m.wizard(0).f).lerp(foot_of(f), 0.5)
+	var stock := _stock(m, at + Vector3.FORWARD * 0.33)
+	var c := await cast_pair(m, BOOK[ID], "wall", at)
+	var full_height := func(): return is_instance_valid(c) and is_instance_valid(c.keeper) and c.keeper.standing == 1.0
+	if winter_paid(c, ID, "wall") and t.check(await until(2 * HZ, full_height), "full height"):
+		var g: Variant = c.keeper
+		t.check(stock.state == SolidPieces.GONE and c.bones.size() == 1 and not c.told.has("windup"),
+			"one spent bone gives one arm and no initial hit")
+		# Approach only after the stone heave. Work on the back face too.
+		var sign_dir := -1.0 if mode == "strike" else 1.0
+		f.teleport(g.global_position + Vector3.RIGHT * 1.22 * sign_dir, true)
+		await preload("res://tests/stone_contact_kit.gd").check_hand(self, m, c, g, "punched", mode, HZ)
+		if mode != "strike":
+			t.check(c.claws.is_empty() and not c.told.has("gripped"), "the missed hand cannot bind an ankle")
+	await Kit.close(self, m)
+
+
+func test_one_bone_hits_a_real_limb_on_the_reverse_face() -> void:
+	await _cairn_sweep("strike")
+
+
+func test_a_parallel_step_along_the_wall_can_dodge_the_hand() -> void:
+	await _cairn_sweep("dodge")
+
+
+func test_new_cover_blocks_the_claw_and_grip() -> void:
+	await _cairn_sweep("cover")
+
+
+func test_life_strips_the_bone_during_the_windup() -> void:
+	await _cairn_sweep("life")

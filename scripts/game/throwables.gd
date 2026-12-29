@@ -928,17 +928,14 @@ func explode(type: String, p: Vector3, owner_ = null, dir = null, hit_char = nul
 			if owner_:
 				m.crowd_add(owner_, 10, "chickens")
 		"pot_harpoon":
-			var hv = hit_char if hit_char and hit_char != owner_ else null
-			if hv == null:
-				for x in _near(p, 1.2):
-					if x.c != owner_:
-						hv = x.c
-						break
-			if hv == null:
+			var hv = hit_char
+			var edge := hit_part as VoxelPart
+			if not is_instance_valid(hv) or hv == owner_ or not hv.alive or not is_instance_valid(edge) \
+					or not hv.parts.has(edge) or edge.severed or edge.missing:
 				return
-			var hdir: Vector3 = (p - owner_.torso.global_position).normalized() if owner_ else Vector3(0, 0, 1)
-			_hit(hv, hv.torso, 14.0 * arm_blow(owner_), "point", hv.torso.global_position, hdir, owner_)
-			hv.torso.bleed += 1.5
+			var hdir: Vector3 = dir if dir != null else ((p - owner_.torso.global_position).normalized() if owner_ else Vector3.BACK)
+			_hit(hv, edge, 14.0 * arm_blow(owner_), "point", p, hdir, owner_)
+			edge.bleed += 1.5
 			if owner_:
 				var pull: Vector3 = owner_.torso.global_position - hv.torso.global_position
 				pull.y = 0.4
@@ -1064,7 +1061,8 @@ func _nails_tick(dt: float) -> void:
 			var q := PhysicsRayQueryParameters3D.create(n.prev, now + v.normalized() * 0.045, VoxelPart.LAYER_BODY | VoxelPart.LAYER_CORPSE)
 			var h: Dictionary = space.intersect_ray(q)
 			if h and h.collider is VoxelPart:
-				var part: VoxelPart = h.collider
+				var shell := h.collider as VoxelPart
+				var part := shell if shell.severed else shell.host_part(int(h.shape))
 				var c = part.fighter
 				if not n.visual and not part.severed and c is Fighter and c.alive:
 					_dart("nail", h.position, n.owner, v.normalized(), c, part)
@@ -1133,26 +1131,12 @@ func _dart(type: String, p: Vector3, owner_, dir, hit_char, hit_part, power := 1
 			m.fx.burst("sparks", p, 30, Vector3.UP, 1.2)
 			m.fx.burst("smoke", p + Vector3(0, 0.3, 0), 12, Vector3.UP, 0.9)
 		blast(p, float(BLAST_ARROW.radius), float(BLAST_ARROW.power), owner_)
-	# (A nail goes into whoever it met, the thrower too; the rest find the one they struck.)
-	var c = hit_char if hit_char and hit_char.alive and (hit_char != owner_ or type == "nail") else null
-	if c == null:
-		for x in _near(p, 0.9 if type == "pot_dart" else 1.0):
-			if x.c != owner_:
-				c = x.c
-				break
-	if c == null:
-		return
-	var part: VoxelPart = hit_part if hit_part and c.parts.has(hit_part) and not hit_part.severed else null
-	if part == null:
-		var bd := INF
-		for q in c.parts:
-			if q.severed:
-				continue
-			var d: float = q.global_position.distance_to(p)
-			if d < bd:
-				bd = d
-				part = q
-	if part == null:
+	# Fire and blast payloads above still work on the ground. A direct
+	# puncture needs a body and the particular part actually struck.
+	var c = hit_char
+	var part := hit_part as VoxelPart
+	if not is_instance_valid(c) or not c.alive or (c == owner_ and type != "nail") \
+			or not is_instance_valid(part) or not c.parts.has(part) or part.severed or part.missing:
 		return
 	var hdir: Vector3 = dir if dir != null else ((p - owner_.torso.global_position).normalized() if owner_ else Vector3(0, 0, 1))
 	var was_alive: bool = c.alive

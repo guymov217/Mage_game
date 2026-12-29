@@ -210,6 +210,20 @@ static func steam_lift(age: float, cfg: Dictionary) -> float:
 	return maxf(0.0, age - float(cfg.steam_rise_delay_s)) * float(cfg.steam_bottom_mps)
 
 
+# Shared by the field drawing and the physical query on a cutting pass.
+static func orbit_cells(out: Array, radius: float, age: float, width: float, color: Color) -> void:
+	for i in 3:
+		var a := i * TAU / 3.0 + age * TAU * 2.0
+		var q := Vector3(cos(a), sin(a), sin(2.0 * a) * 0.34) * radius
+		_arc(out, q, X * 0.15, UP * 0.15, a, 2.5, width, color, 1.0)
+
+
+static func field_basis(at: Vector3, to: Vector3) -> Basis:
+	var flat := Vector3(to.x - at.x, 0.0, to.z - at.z)
+	var axis := flat.normalized() if flat.length_squared() > 0.00001 else Z
+	return Basis(UP.cross(axis), UP, axis)
+
+
 # Field space uses +Z down the attack lane, +Y against gravity. The live simulation supplies
 # the origin and reach each tick. A lane can slope, a ground patch always lies flat.
 static func draw(node: VoxelShape, field: Dictionary, age: float, kind: String, first: String, second: String) -> void:
@@ -217,9 +231,7 @@ static func draw(node: VoxelShape, field: Dictionary, age: float, kind: String, 
 	var cfg: Dictionary = Tuning.value("combo.duel")
 	var at: Vector3 = field.at
 	var to: Vector3 = field.to
-	var dir := Vector3(to.x - at.x, 0.0, to.z - at.z)
-	dir = dir.normalized() if dir.length_squared() > 0.00001 else Z
-	var basis := Basis(UP.cross(dir), UP, dir)
+	var basis := field_basis(at, to)
 	var life := maxf(0.01, float(field.life))
 	if kind == "steam_lane" and field.shape == "corridor" and field.has("until"):
 		life = maxf(0.01, float(field["until"]) - float(field.born))
@@ -411,10 +423,7 @@ static func draw(node: VoxelShape, field: Dictionary, age: float, kind: String, 
 			else:
 				_line(out, -dir2 * span - UP * v, dir2 * span - UP * v, v, base if kind != "scythe" else sky, 0.8)
 		"orbit":
-			for i in 3:
-				var a := i * TAU / 3.0 + ph * 2.0
-				var q := Vector3(cos(a), sin(a), sin(2.0 * a) * 0.34) * r
-				_arc(out, q, X * 0.15, UP * 0.15, a, 2.5, v, gold, 1.0)
+			orbit_cells(out, r, age, v, gold)
 		"grip":
 			_contact(out, kind, u, r, ph, pal)
 	node.set_cubes(out)

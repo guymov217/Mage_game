@@ -1,6 +1,10 @@
 extends "res://scripts/duel/pairs/cold_relic.gd"
 ## A real skeleton with a prickly reach. Its strike makes slippery
 ## glass. Only its broken bones leave standing ice points.
+const Body := preload("res://scripts/duel/pairs/measure_body.gd")
+const THRUST_S := 0.21
+
+
 class Bay extends StaticBody3D:
 	var strength := 0.0
 	var foot := Vector3.ZERO
@@ -139,7 +143,7 @@ func _barbs() -> void:
 	if not barbed:
 		return
 	for f: Fighter in others():
-		if not eligible(f) or _counter.has(f.get_instance_id()):
+		if not eligible(f) or not Body.hostile(self, f) or _counter.has(f.get_instance_id()):
 			continue
 		if f is Creature:
 			var p := brushes(f, walker.global_position + UP * 0.84, float(cfg.body_m))
@@ -156,25 +160,45 @@ func _barbs() -> void:
 			var into := (walker.global_position - fore.global_position).slide(UP).normalized()
 			if (reaching or fore.linear_velocity.dot(into) > 1.7) and walker.gap(fore.global_position) <= float(cfg.grip_m):
 				_reflect(f, fore)
-				break
+				if _counter.has(f.get_instance_id()):
+					break
 
 
 func _reflect(f: Fighter, p: VoxelPart) -> void:
-	if prick(f, p, p.global_position, (p.global_position - walker.global_position).slide(UP), true):
-		_counter[f.get_instance_id()] = true
-		note("barbs", p)
+	# Reaching only selects a candidate. Trace the actual shoulder and crown
+	# spines drawn in cold_relic_art, stopping on the first obstruction.
+	var side := walker.face.cross(UP)
+	var space := get_world_3d().direct_space_state
+	var mask := Walker.MASK | VoxelPart.LAYER_BODY
+	for s: float in [-1.0, 1.0]:
+		var shoulder := walker.global_position + UP * 1.18 + side * s * 0.27
+		for i in 5:
+			var root := shoulder - UP * 0.105 * i
+			var tip := root + (side * s + UP * (1.22 - i * 0.29)) * (0.219 * 1.51)
+			if i == 4:
+				root = walker.global_position + UP * 1.62 + side * s * 0.071
+				tip = root + (UP + side * s * 0.37) * (0.219 * 1.17)
+			var ray := PhysicsRayQueryParameters3D.create(root, tip, mask, [walker.get_rid()])
+			ray.hit_from_inside = true
+			var hit := space.intersect_ray(ray)
+			var body := hit.get("collider") as VoxelPart
+			if not is_instance_valid(body) or body.host_part(hit.shape) != p or not walker.clear_to(hit.position):
+				continue
+			if prick(f, p, hit.position, tip - root, true):
+				_counter[f.get_instance_id()] = true
+				note("barbs", p)
+			return
 
 
-func _punch() -> void:
+func _punch(touch: Dictionary) -> void:
 	_spent = true
-	if not is_instance_valid(_aim) or not eligible(_aim):
+	var p: VoxelPart = touch.get("part")
+	if not is_instance_valid(p) or not eligible(_aim) or not Body.hostile(self, _aim) or p.fighter != _aim or p.severed or p.missing:
+		note("miss")
 		return
-	var from := walker.global_position + UP
-	var at := skin_at(_aim, from)
-	var p := brushes(_aim, from, float(cfg.reach_m) + 0.19)
-	if p == null or not walker.clear_to(at) or from.distance_to(at) > float(cfg.reach_m) + 0.19:
-		return
-	if prick(_aim, p, at, walker.face, true, not barbed):
+	var at: Vector3 = touch.at
+	if prick(_aim, p, at, touch.way, true, not barbed):
+		note("swing_at", at)
 		note("swing", _aim)
 		if barbed:
 			var ground_at := walker.floor_at(Vector3(at.x, walker.global_position.y, at.z))
@@ -184,20 +208,25 @@ func _punch() -> void:
 
 
 func act(dt: float) -> void:
-	_barbs()
+	# One swing cannot also bill its contact as a retaliatory thorn.
+	if _swing < 0.0 or (_spent and walker.fist <= 0.0):
+		_barbs()
 	if _spent:
+		walker.recover_hand(dt)
 		walker.fist = maxf(0.0, walker.fist - 3.7 * dt)
 		return
 	if _swing >= 0.0:
-		walker.fist = smoothstep(0.0, 0.2, age - _swing)
-		if age - _swing >= 0.21:
-			_punch()
+		var progress := clampf((age - _swing) / THRUST_S, 0.0, 1.0)
+		walker.fist = smoothstep(0.35, 1.0, progress)
+		var touch := walker.swing_hand(progress)
+		if not touch.is_empty() or progress >= 1.0:
+			_punch(touch)
 		return
 	var a := walker.global_position + UP
 	var best := INF
 	_aim = null
 	for f: Fighter in others():
-		if not eligible(f):
+		if not eligible(f) or not Body.hostile(self, f):
 			continue
 		var point := skin_at(f, a)
 		if preload("res://scripts/duel/pairs/scent_hunt.gd").prefer(f, source, _aim, a.distance_to(point), best) and walker.clear_to(point):
@@ -210,6 +239,8 @@ func act(dt: float) -> void:
 		return
 	if best <= float(cfg.reach_m):
 		_swing = age
+		walker.wind_hand(skin_at(_aim, a), float(cfg.reach_m), 1.0)
+		note("thrust", _aim)
 		cue("bone_click", a)
 		return
 	var start := walker.global_position

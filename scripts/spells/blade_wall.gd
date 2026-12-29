@@ -3,6 +3,8 @@ extends Node
 var fx: SpellFx
 var ev: CastEvent
 var caster: Fighter
+const Surface := preload("res://scripts/spells/spell_surface.gd")
+var _volume := BoxShape3D.new()
 var previous := {}
 var inside := {}
 var ledger := {}
@@ -82,25 +84,44 @@ func _physics_process(_dt: float) -> void:
 		return
 	if fx.wall == null or fx.wall.break_f >= 0 or not is_instance_valid(HitQueue.current):
 		return
+	var wall := fx.wall
+	var space := fx.get_world_3d().direct_space_state
+	var contact := Surface.wall(space, wall, _volume)
+	var next := {}
 	for f: Fighter in SolidPieces.fighters():
-		if not is_instance_valid(f) or not f.alive or not is_instance_valid(f.torso):
+		if not is_instance_valid(f) or not f.alive or not is_instance_valid(f.torso) or f == caster:
 			continue
 		var id := f.get_instance_id()
-		var at := f.torso.global_position
-		var last: Vector3 = previous.get(id, at)
-		previous[id] = at
-		var cut := fx.wall.blade_contact(at, "body", VfxData.f("vfx.play.body_radius_m"))
-		var entered := not inside.has(id)
-		if cut.is_empty():
-			inside.erase(id)
-			cut = fx.wall.blade_crossing(last, at, "body")
-		else:
-			inside[id] = true
-		if not entered or cut.is_empty() or f == caster:
+		var hit: Dictionary = contact.get(id, {})
+		var dir := wall.basis.z
+		if not hit.is_empty() and ((hit.part as VoxelPart).global_position - wall.origin).dot(dir) < 0.0:
+			dir = -dir
+		# A fast crossing can start and end clear of the entire wall.
+		# Track the struck limb, not the centre of the whole wizard.
+		for limb: VoxelPart in f.parts:
+			if not is_instance_valid(limb) or limb.missing or limb.severed:
+				continue
+			var key := limb.get_instance_id()
+			var now := limb.global_position
+			next[key] = now
+			if not hit.is_empty() or inside.has(id) or not previous.has(key):
+				continue
+			var last: Vector3 = previous[key]
+			if (last - wall.origin).dot(dir) * (now - wall.origin).dot(dir) > 0.0:
+				continue
+			var cut := wall.blade_crossing(last, now, "body")
+			if cut.is_empty():
+				continue
+			# Resolve where the sweep met this body's skin in its current pose.
+			hit = Surface.first(space, last, now, f)
+			if not hit.is_empty():
+				dir = cut.n
+		if inside.has(id) or hit.is_empty():
 			continue
+		var part: VoxelPart = hit.part
+		var at: Vector3 = hit.at
 		if Knockback.dodge_check.is_valid() and bool(Knockback.dodge_check.call(f)):
 			continue
-		var dir: Vector3 = cut.n
 		var origin := at - dir
 		if DuelWard.area_take(f, origin, 1.0, ev.spec.charge, "blades"):
 			continue
@@ -111,16 +132,18 @@ func _physics_process(_dt: float) -> void:
 		h.kind = "cut"
 		h.can_sever = false
 		h.point = at
-		h.part = String(f.torso.part_name)
+		h.part = String(part.part_name)
 		var J := fx.J
 		if not f.has_meta(&"duel_side") and is_instance_valid(caster) and f.team == caster.team:
 			J *= Tuning.f("rune.ally_k")
 		var mc: Variant = fx.get_meta("mixed_cast") if fx.has_meta("mixed_cast") else null
 		if is_instance_valid(mc):
-			dir = mc.prepare(h, f, f.torso, at, dir, J)
+			dir = mc.prepare(h, f, part, at, dir, J)
 		var speed := float(Tuning.arr("spell.bolt_speed_mps")[1])
 		h.velocity = dir * speed
 		h.normal = -dir
 		h.mass_kg = J / speed
 		SpellHits.set_cast(h, ledger)
-		HitQueue.current.push(h, f, f.torso, J, at, fx.id, dir)
+		HitQueue.current.push(h, f, part, J, at, fx.id, dir)
+	previous = next
+	inside = contact

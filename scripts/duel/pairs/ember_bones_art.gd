@@ -88,8 +88,11 @@ static func _walk(out: Array, w: Node, t: float, calm: bool) -> void:
 			wrist = elbow + (d * 0.275 + UP * 0.046 - side_ * 0.083) * k
 			if w.closed and is_instance_valid(w.target) and is_instance_valid(w.target.torso):
 				var grip: Vector3 = w.pair.skin_at(w.target, chest)
-				wrist = grip + side_ * 0.17 + d * 0.092
+				wrist = w.hand.palm if s > 0.0 and is_instance_valid(w.hand) and w.hand.palm.is_finite() else grip + side_ * 0.17 + d * 0.092
 				elbow = joint.lerp(wrist, 0.59) + side_ * 0.19
+		if s>0.0 and not w.closed and (w.grasp or not w.lit) and w.wind>0.0 and is_instance_valid(w.hand) and w.hand.palm.is_finite():
+			wrist = w.hand.palm
+			elbow = joint.lerp(wrist,0.53) + (side_ * 0.115 - UP * 0.073) * k
 		_bar(out, shoulder, joint, 0.106 * k, Hands.BONE)
 		_bar(out, joint, elbow, 0.087 * k, Hands.IVORY)
 		_bar(out, elbow, wrist, 0.074 * k, Hands.BONE)

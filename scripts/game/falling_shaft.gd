@@ -35,6 +35,7 @@ var bands: Array = []              # the pieces it broke into
 var crushed := {}                  # fighter instance id -> the blow it took (N s)
 var crush_raw := {}                # fighter instance id -> the blow before the cap (N s: speed at the contact x hit_kg)
 var land_J := 0.0                  # the knock that broke it
+var land_at := Vector3.INF
 var land_t := -1.0                 # when (s after it started to fall)
 var _chunks: Array = []            # {mi, cs, com (the piece's middle, prop frame), kg, y (its height on the prop)}
 var _com := Vector3.ZERO           # its middle, in the prop's frame
@@ -332,14 +333,18 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		var col := state.get_contact_collider_object(i)
 		var cp := state.get_contact_collider_position(i)
 		if col is VoxelPart:
-			_crush(state, col as VoxelPart, cp, lv0, av0)
+			var part := (col as VoxelPart).host_part(state.get_contact_collider_shape(i))
+			if not part.missing and not part.severed:
+				_crush(state, part, cp, lv0, av0)
 			continue
 		if col == stump:
 			continue
 		var imp := state.get_contact_impulse(i).length()
 		if not hinged and tilt_deg >= Tuning.f("cover.topple_land_deg") and imp >= Tuning.f("cover.topple_break_J"):
 			land = true
-			land_J = maxf(land_J, imp)
+			if imp > land_J:
+				land_J = imp
+				land_at = cp
 	# (Caught leaning on something, or lying with no knock hard enough: it breaks where it is.)
 	if not hinged and state.linear_velocity.length() < 0.3 and state.angular_velocity.length() < 0.3:
 		_slow_t += dt
@@ -373,6 +378,7 @@ func _crush(state: PhysicsDirectBodyState3D, part: VoxelPart, at: Vector3, lv0: 
 	crush_raw[f.get_instance_id()] = raw
 	var ev := HitEvent.new()
 	ev.kind = "blunt"
+	ev.part = String(part.part_name)
 	ev.can_sever = false   # (the map's own falling stone is no player's spell: it breaks, it never severs, DESIGN "מלכודות במפות לא כורתות")
 	ev.point = at
 	ev.velocity = v
@@ -478,8 +484,9 @@ func _split() -> void:
 					Fx.current.burst("dust", at, 9, (side * sgn + Vector3.UP * 0.35).normalized(), 1.4, info.dust)
 				Fx.current.burst("debris", at + Vector3.UP * 0.2, 7, Vector3.UP, 1.1, info.chip)
 		if Sfx != null:
-			Sfx.play("thud", global_position, 1.0)
-			Sfx.play(String((Breakable.KINDS.get(prop_kind, Breakable.KINDS.stone).snd as Array)[1]), global_position, 0.9)
+			var contact := land_at if land_at.is_finite() else global_position
+			Sfx.play("thud", contact, 1.0)
+			Sfx.play(String((Breakable.KINDS.get(prop_kind, Breakable.KINDS.stone).snd as Array)[1]), contact, 0.9)
 	landed.emit(self, bands)
 	queue_free()
 
@@ -521,8 +528,9 @@ func _split_stack() -> void:
 		bands.append(p)
 		_count(p)
 		DustFx.ring(at, info.dust, float(c.litres))
-	ChunkSound.burst(String(info.get("chunk", "stone")), 400, global_position, 1.0)
+	var contact := land_at if land_at.is_finite() else global_position
+	ChunkSound.burst(String(info.get("chunk", "stone")), 400, contact, 1.0)
 	if not Breakable.quiet and Sfx != null:
-		Sfx.play("thud", global_position, 1.0)
+		Sfx.play("thud", contact, 1.0)
 	landed.emit(self, bands)
 	queue_free()

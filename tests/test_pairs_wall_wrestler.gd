@@ -1,4 +1,4 @@
-extends "res://tests/pair_robe_kit.gd"
+extends "res://tests/hurl_hand_kit.gd"
 const BATCH := ["wall_wrestler"]
 
 
@@ -53,7 +53,9 @@ func _pillar(m: DuelMatch, at: Vector3) -> StaticBody3D:
 
 func test_one_real_pillar_crash_breaks_the_pair_and_leaves_a_bone() -> void:
 	var m := await duel()
-	await lane(m, 5.2)
+	# Clear lane away from the built-in pillar at the fountain. The spell
+	# picks the closest actual cover, including architecture.
+	await lane(m, 5.2, 6.4)
 	var f := m.wizard(1).f
 	var wall_ := _pillar(m, foot_of(f) + Vector3.RIGHT * 1.98)
 	await Kit.steps(self, 4)
@@ -66,10 +68,13 @@ func test_one_real_pillar_crash_breaks_the_pair_and_leaves_a_bone() -> void:
 		var events: Dictionary = c.told
 		if t.check(await until(2 * HZ, func(): return events.has("crash")), "the hand takes both bodies into real stone"):
 			t.check(events.has("thrown") and events.has("bone") and events.bone.cls == "bone", "crash creates recoverable bone")
+			print("WALL TRACE ",events.crash," at ",events.crash_point," limb ",events.crash_part.part_name," goal ",events.thrown," pillar ",wall_.global_position)
 			t.check(absf(events.crash.x - wall_.global_position.x) < 0.31, "contact is on the pillar")
 			t.check(c.controls == 1 and c.catch_.is_empty() and c.left_for(f) >= 0.0, "one control, one budget")
 			await Kit.steps(self, 12)
 			t.check(blows.size() == 2 and blows[0].school == "necromancy" and blows[1].school == "telekinesis", "one real hook plus one wall impact")
+			if blows.size() == 2:
+				t.check(blows[1].point.is_equal_approx(events.crash_point) and blows[1].part == events.crash_part.part_name,"crash wound uses the solver's body point and limb")
 			t.check(blows.all(func(h): return not h.can_sever and h.caster_id == m.wizard(0).f.slot), "both parts retain ownership")
 	await Kit.close(self, m)
 
@@ -119,3 +124,35 @@ func test_a_real_walker_and_open_ground_do_not_invent_a_wall() -> void:
 				await Kit.steps(self, HZ)
 				t.check(events.has("open_ground") and not events.has("crash") and not events.has("bone"), "a short shove without a wall")
 	await Kit.close(self, m)
+
+
+func _wrestler_pass(mode: String) -> void:
+	var m := await lab_match(BOOK.wall_wrestler, {"arena":"bell_market", "foe":"still"})
+	var f := m.wizard(1).f
+	var spot := Vector3.LEFT * 0.69
+	m.wizard(0).f.teleport(spot + Vector3.LEFT * 6.9, true)
+	f.teleport(spot, true)
+	await Kit.steps(self, 40)
+	aim_at(m, f.torso.global_position)
+	aim_at(m, m.wizard(0).f.torso.global_position, 1)
+	await Kit.steps(self, 4)
+	var at := foot_of(f) - Vector3.RIGHT * 3.03
+	var bone := _anchor(m.court, at)
+	var c := await cast_pair(m, BOOK.wall_wrestler, "raise", at)
+	if t.check(_story_receipt(c, "wall_wrestler", "raise"), "paid walker") \
+			and t.check(await until(HZ, func(): return is_instance_valid(c) and c.frames.size() == 1), "one walking wrestler"):
+		t.check(bone.state == SolidPieces.GONE and c.frames[0].mode == "walk", "spent real stock")
+		await _watch_hand(m, c, c.frames[0], mode, "hug")
+	await Kit.close(self, m)
+
+
+func test_walked_grip_follows_a_physical_hand() -> void:
+	await _wrestler_pass("strike")
+
+
+func test_walked_grip_can_be_sidestepped_inside_reach() -> void:
+	await _wrestler_pass("dodge")
+
+
+func test_walked_grip_stops_at_late_cover() -> void:
+	await _wrestler_pass("cover")

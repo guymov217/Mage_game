@@ -69,9 +69,10 @@ static func paint(c: Node, out: Array) -> void:
 			out.append(VoxelShape.cube(toe, 0.109 - j * 0.011, Sea.SEA[j % 3], 0.15))
 	if not c.hook.is_empty():
 		var u := clampf(1.0 - float(c.hook.end - c.age) / float(c.cfg.warn_s), 0.0, 1.0)
-		for sign_: float in [-1.0, 1.0]:
-			var at: Vector3 = c.hook.at + side * (0.39 - 0.21 * u) * sign_
-			Palm.hand(out, at + UP * (0.12 + 0.38 * u), UP, -side * sign_, 1.0, u, sign_)
+		for i in c.hook.hooks.size():
+			var sign_ := -1.0 if i==0 else 1.0
+			var at: Vector3 = c.hook.hooks[i].palm
+			Palm.hand(out, at, UP, -side * sign_, 1.0, u, sign_)
 	for w: Dictionary in c.waves:
 		for i in 5:
 			var d := Vector3.FORWARD.rotated(UP, i * TAU / 5.0)

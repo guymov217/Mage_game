@@ -414,7 +414,7 @@ func wand_fore(f: Fighter) -> VoxelPart:
 
 ## One blow of `J` N s on `part` of `f` through the game's hit path (as CreatureMoves._land; the tier's damage_k applied).
 func blow(f: Fighter, part: VoxelPart, J: float, kind := "blunt", school := "beasts", from := Vector3.INF, can_sever := false) -> HitEvent:
-	if f == null or part == null or not is_instance_valid(part) or not f.alive:
+	if not is_instance_valid(f) or not f.alive or not is_instance_valid(part) or part.fighter != f or part.severed or part.missing:
 		return null
 	J *= float(tier.get("damage_k", 1.0))
 	var origin := c.pos() if from == Vector3.INF else from
@@ -425,7 +425,8 @@ func blow(f: Fighter, part: VoxelPart, J: float, kind := "blunt", school := "bea
 	ev.set_meta(&"attacking_creature", c.get_instance_id())
 	ev.school = school
 	ev.kind = kind if kind in ["cut", "stab", "blunt", "burn", "push"] else "blunt"
-	ev.point = part.global_position - dir * part.half_ext.length() * 0.5
+	ev.point = CreatureMoves.surface_point(part, part.global_position, dir)
+	ev.part = String(part.part_name)
 	ev.normal = -dir
 	ev.mass_kg = J / speed_
 	ev.velocity = dir * speed_

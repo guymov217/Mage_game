@@ -806,3 +806,7 @@ test_necromancy_pose
 test_pairs_ap_provenance
 test_pairs_ap_remaining
 test_ordan_music_catalog
+test_skeleton_contact
+test_elemental_hand_contact
+test_frozen_bone_contact
+test_physical_points

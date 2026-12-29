@@ -83,6 +83,7 @@ func _discharge(other: Fighter, part: VoxelPart, point: Vector3, way: Vector3, i
 	ev.school = spec.subject
 	ev.spell_name = "imbue"
 	ev.point = point
+	ev.part = String(part.part_name)
 	ev.normal = -dir
 	ev.kind = spec.damage_kind
 	ev.heat = spec.heat

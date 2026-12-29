@@ -61,8 +61,8 @@ static func _guard(c: Node, g: Guard, out: Array) -> void:
 			_block(out, hub + k * (UP * (y - 1) * 0.37 + right * x * 0.233), 0.51 * k, STONE[y])
 		var shoulder := hub + k * (right * x * 0.581 + UP * 0.339)
 		var wrist := shoulder + k * (-UP * 0.73 - d * swing * x * 0.25)
-		if x > 0.0:
-			wrist += k * (UP * (lift * 1.24 + punch * 0.25) + d * (punch * 1.25 - lift * 0.27) - right * punch * 0.42)
+		if x > 0.0 and g.stone_palm.is_finite():
+			wrist = g.stone_palm
 		var elbow := shoulder.lerp(wrist, 0.45) + (right * x * 0.15 - d * 0.11) * k
 		_block(out, shoulder, 0.49 * k, STONE[2])
 		_block(out, shoulder + UP * 0.196 * k, 0.34 * k, STONE[3])
@@ -92,6 +92,12 @@ static func _guard(c: Node, g: Guard, out: Array) -> void:
 
 ## Alternating low niches and tall, double-faced skull columns.
 static func _bay(g: Guard, out: Array) -> void:
+	if g.stone_palm.is_finite():
+		# The small rib hand emerges from the actual side of the struck bay.
+		for i in 5:
+			var joint := g.stone_socket.lerp(g.stone_palm, float(i) / 4.0)
+			_block(out, joint, 0.14, Hands.IVORY if i % 2 else Hands.BONE)
+		Hands.hand(out, g.stone_palm, UP + g.stone_axis, g.stone_axis, 0.84, 0.89)
 	var side := g.way.cross(UP)
 	var top := g.box.size.y
 	var base := g.global_position

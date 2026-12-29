@@ -739,7 +739,7 @@ func _contact_on_wizard(origin: Vector3, target: VoxelPart, hit: Dictionary) -> 
 			skip.append(found.rid)
 	# The attack began inside him (a backfire at the wand, a bite from within reach): the near face of the goal.
 	var into := start.direction_to(finish) if start.distance_to(finish) > 0.001 else -aim()
-	var point := wizard.f.hand_world(wizard.wand_side()) if target != null else finish - into * float(_balance.strike_inset_m)
+	var point := CreatureMoves.surface_point(goal, finish, into)
 	return {"part": goal, "point": point}
 
 

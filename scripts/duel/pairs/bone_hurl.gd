@@ -232,23 +232,31 @@ func _walk(e: Dictionary, dt: float) -> Fighter:
 	var w: Walker = e.w
 	var target: Fighter = e.target if is_instance_valid(e.target) else null
 	if age < float(e.cool):
+		w.recover_hand(dt)
 		w.fist = move_toward(w.fist, 0.0, dt * 5.2)
 		return null
 	if float(e.wind) > 0.0:
 		w.fist = 1.0 - clampf((float(e.wind) - age) / float(cfg.telegraph_s), 0.0, 1.0)
+		var touch := w.swing_hand(w.fist)
+		if not touch.is_empty() and eligible(target) and touch.part.fighter == target:
+			e["grip"] = touch
+			e.wind = 0.0
+			e.target = null
+			return target
 		if age < float(e.wind):
 			return null
 		e.wind = 0.0
 		e.target = null
-		if eligible(target) and flat_gap(target, w.global_position) <= float(cfg.swing_m) + 0.19 \
-				and w.clear_to(skin_at(target, w.global_position + UP)):
-			return target
 		e.cool = age + float(cfg.telegraph_s)
 		note("miss")
 		return null
 	var best := float(cfg.notice_m)
 	for f: Fighter in others():
 		if not eligible(f):
+			continue
+		# Do not waste the follow-up on an opponent still protected by
+		# the get-up animation after a pin.
+		if not f is Creature and f.state == "rising":
 			continue
 		var gap := flat_gap(f, w.global_position)
 		if gap < float(cfg.notice_m) and preload("res://scripts/duel/pairs/scent_hunt.gd").prefer(f, source, target, gap, best) and w.clear_to(skin_at(f, w.global_position + UP)):
@@ -260,6 +268,7 @@ func _walk(e: Dictionary, dt: float) -> Fighter:
 	if to.slide(UP).length() > 0.02:
 		w.face = to.slide(UP).normalized()
 	if best < float(cfg.swing_m):
+		w.wind_hand(to + w.global_position,float(cfg.swing_m),1.0)
 		e.target = target
 		e.wind = age + float(cfg.telegraph_s)
 		cue("bone_click", w.global_position + UP)

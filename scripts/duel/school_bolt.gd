@@ -271,7 +271,9 @@ func _impact(p: SolidPieces.Piece, hit: Dictionary, shared: Dictionary) -> void:
 	var f: Fighter = hit.fighter
 	if hit.body and (not _live(f) or hit.part.severed or f == p.caster):
 		return
-	var at: Vector3 = hit.at + hit.normal * 0.06
+	# Offset debris on a hard surface. On a wizard, both glyphs must
+	# ignite, soak or charge the actual skin point of the paid shot.
+	var at: Vector3 = hit.at if hit.body else hit.at + hit.normal * 0.06
 	var axis := Vector3(hit.dir.x, 0.0, hit.dir.z).normalized()
 	if axis.is_zero_approx():
 		axis = Vector3.FORWARD

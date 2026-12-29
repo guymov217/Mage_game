@@ -85,8 +85,10 @@ func test_embers_and_a_single_masonry_impact_share_the_bolt() -> void:
 	wall.global_position = f.torso.global_position + Vector3.RIGHT * 1.84
 	_lamp(m, f.torso.global_position + Vector3.LEFT * 1.3, 22.0)
 	var hits := []
+	var receivers := []
 	m.court.hits.landed.connect(func(h: HitEvent, who: Fighter, _p: VoxelPart, _res: Dictionary) -> void:
 		if who == f and h.get_meta(&"pair", "") == "light+levitation":
+			receivers.append(_p)
 			hits.append(h))
 	var c := await cast_pair(m, BOOK.sunmote, "bolt", f.torso.global_position)
 	if t.check(c != null and not c.motes.is_empty(), "he has room to lift and reach solid masonry"):
@@ -99,6 +101,11 @@ func test_embers_and_a_single_masonry_impact_share_the_bolt() -> void:
 		t.check(told.has("slam") and float(told.get("slam", 0.0)) >= 2.4,
 			"only a moving body hitting the stone receives the second blow")
 		if t.check(hits.size() == 2, "one pinpoint and one wall contact, no other paid blows"):
+			var contact: Dictionary = told.get("slam_contact", {})
+			if t.check(not contact.is_empty() and contact.wall == wall, "the actual masonry contact is retained"):
+				t.check(contact.part == receivers[1] and hits[1].part == String(contact.part.part_name), "no second search for a nearby limb")
+				t.eq(hits[1].point, contact.body_at, "the wall wound is at the solver's body point")
+				t.check(absf(contact.at.x - (wall.global_position.x - box.size.x * 0.5)) < 0.03, "impact sound and particles originate on the near wall face")
 			t.check(hits[0].kind == "burn" and hits[0].heat > 0.0 and hits[1].kind == "blunt"
 					and hits[1].school == "levitation" and hits[0].momentum() + hits[1].momentum() <= budget,
 				"the speed-scaled impact spends only the reserve")

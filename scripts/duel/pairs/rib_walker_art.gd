@@ -37,7 +37,7 @@ static func gather(out: Array, a: Vector3, b: Vector3, k: float, t: float) -> vo
 		out.append(VoxelShape.cube(tip - dir * 1.6, 0.054, EMERALD, 0.89))
 
 
-static func body(out: Array, w: Node, t: float, role: Role) -> PackedVector3Array:
+static func body(out: Array, w: Node, t: float, role: Role, palm := Vector3.INF, plant := Vector3.INF) -> PackedVector3Array:
 	var wrists := PackedVector3Array()
 	var bellows := role == Role.BELLOWS
 	var brace := role == Role.CATCHER
@@ -74,6 +74,8 @@ static func body(out: Array, w: Node, t: float, role: Role) -> PackedVector3Arra
 		var phase := sin(step) * sign_
 		var lift := maxf(0.0, cos(step) * sign_) * minf(1.0, step) * (1.0 - maxf(pump, curl))
 		var heel := base + k * (across * (0.263 if brace or heavy else 0.155) + UP * (0.065 + lift * 0.136 + recoil * 0.13 + tuck * 0.19) + way * (phase * 0.21 - 0.09 + recoil * sign_ * 0.19))
+		if sign_ > 0.0 and plant.is_finite():
+			heel = plant
 		var socket := pelvis + across * k * 0.095
 		var knee := heel.lerp(socket, 0.47) + (way * (0.106 + 0.065 * lift + recoil * 0.21 + tuck * 0.13) + across * 0.043) * k
 		bone(out, heel, heel + way * k * 0.147, 0.097 * k)
@@ -117,6 +119,8 @@ static func body(out: Array, w: Node, t: float, role: Role) -> PackedVector3Arra
 				reach -= 0.128 * (1.0 - hit)
 				rise += 0.206
 		var wrist := chest + k * (across * spread + way * (reach - 1.7 * counter) + UP * rise)
+		if sign_ > 0.0 and palm.is_finite():
+			wrist = palm
 		wrists.append(wrist)
 		var elbow := shoulder.lerp(wrist, 0.49) + k * (across * (0.24 - 0.21 * swing) - UP * (0.18 - 0.1 * curl))
 		bone(out, shoulder, elbow, 0.091 * k)

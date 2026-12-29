@@ -143,14 +143,13 @@ static func _slam(c: Node, m: Dictionary, f: Fighter) -> bool:
 	var hit := Wall.contact(f, m.last)
 	if hit.is_empty():
 		return false
-	var part: VoxelPart = c.brushes(f, hit.at, 0.43)
-	if part == null:
-		return false
+	var part: VoxelPart = hit.part
 	var scale := minf(1.0, pow(float(hit.speed) / float(c.cfg.slam_mps), 2.0))
-	var h: HitEvent = c.blow(f, part, hit.at, hit.normal, float(c.budget) * float(c.cfg.slam_k) * scale, "levitation", "blunt")
+	var h: HitEvent = c.blow(f, part, hit.body_at, hit.normal, float(c.budget) * float(c.cfg.slam_k) * scale, "levitation", "blunt")
 	if h == null:
 		return false
 	h.set_meta(&"bone_safe", true)
+	c.note("slam_contact", hit)
 	c.note("slam", float(hit.speed))
 	c.cue("impact_stone", hit.at)
 	c.splash(hit.at, hit.normal, 14, 2.77, 0.058, [Color("fffbe0"), Color("bd8eff")], 0.73)

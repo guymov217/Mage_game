@@ -2,6 +2,7 @@ extends "res://scripts/duel/pairs/ember_bones.gd"
 ## A burning skeleton that closes its arms once. The heap is a
 ## passable fire, with no collider and no second grip or explosion.
 var grip: Grip
+var _grip_local := Vector3.ZERO
 var body_hold := false
 var grasped := 0
 var heap := {}
@@ -93,12 +94,12 @@ func _ankle(f: Fighter, from: Vector3, hot: bool) -> bool:
 	return true
 
 
-func _claim(f: Fighter, p: VoxelPart, hug: bool) -> bool:
+func _claim(f: Fighter, p: VoxelPart, hug: bool, point := Vector3.INF) -> bool:
 	if grasped >= _controls or is_instance_valid(grip) or Knockback.guarded(f) or DuelDodge.passing(f):
 		return false
 	if f is Creature and (float(home.room.yields(f)) <= 0.0 or (f as Creature).reactor().guarded()):
 		return false
-	var foot := ground(p.global_position, 4.5)
+	var foot := point if hug else ground(p.global_position, 4.5)
 	if not foot.is_finite() or (not hug and p.global_position.y - foot.y > 1.18):
 		return false
 	var time := float(cfg.grip_s) * (1.0 if hug else 0.65) * float(home.room.dazes(f))
@@ -112,12 +113,14 @@ func _claim(f: Fighter, p: VoxelPart, hug: bool) -> bool:
 	body_hold = hug
 	_burn_due = age + float(cfg.heap_tick_s)
 	note("hug" if hug else "hem", f)
-	cue("bone_crack", p.global_position)
+	if hug:
+		_grip_local = p.to_local(point)
+	cue("bone_crack", point if hug else p.global_position)
 	return true
 
 
 func encounter(body: Walker, f: Fighter, p: VoxelPart, at: Vector3) -> void:
-	if strike_bone(f, p, at, body.way, body.lit, 0.32, true) and _claim(f, p if f is Creature else f.torso, true):
+	if strike_bone(f, p, at, body.way, body.lit, 0.32, true) and _claim(f, p, true, at):
 		body.closed = true
 		body.target = f
 	else:
@@ -145,15 +148,20 @@ func _grasp_step() -> void:
 	if not is_instance_valid(walker):
 		_free("released")
 		return
+	var p := grip.limbs[0] as VoxelPart
+	if not is_instance_valid(p) or p.fighter != f or p.severed or p.missing:
+		walker.fall("spent")
+		return
+	# Keep the flame and the clasp on the moving surface that was touched.
 	var from := walker.global_position + UP * 0.87
-	var at := skin_at(f, from)
+	var at := p.to_global(_grip_local)
+	grip.anchor = at
+	walker.hand.palm = at
 	if from.distance_to(at) > float(cfg.reach_m) + 0.53 or not walker._clear(from, at):
 		walker.fall("spent")
 	elif walker.lit and age >= _burn_due:
 		_burn_due = age + float(cfg.heap_tick_s)
-		var p := brushes(f, from, 1.67)
-		if p != null:
-			ignite(f, p, at, 0.64)
+		ignite(f, p, at, 0.64)
 
 
 func break_arm(body: Walker, p: SolidPieces.Piece, at: Vector3, force: float) -> bool:

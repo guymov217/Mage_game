@@ -95,19 +95,32 @@ static func seal(out: Array, at: Vector3, t: float) -> void:
 		point(out, at + d * 0.11, d + UP * 0.56, 0.85 + 0.09 * sin(t * 4.3 + i))
 
 
-static func statue(c: Node, e: Dictionary, out: Array) -> void:
+## The physical ice spine and the voxel print rotate about this same foot.
+static func fall_root(e: Dictionary, u: float) -> Vector3:
+	var a: Vector3 = e.body.global_position
+	if e.hand:
+		var reach := float(e.get("claw_m", 0.0))
+		return a + UP * 0.205 + (e.way as Vector3) * reach * smoothstep(0.24, 1.0, u)
+	return a + UP * (0.091 + 0.19 * u)
+
+
+static func fall_axis(d: Vector3, u: float) -> Vector3:
+	var tilt := pow(u, 1.85) * PI * 0.5
+	return UP * cos(tilt) + d * sin(tilt)
+
+
+static func statue(_c: Node, e: Dictionary, out: Array) -> void:
 	var w: Node = e.body
 	var a: Vector3 = w.global_position
 	var d: Vector3 = e.way
 	var side := d.cross(UP)
-	var u := clampf((float(c.age) - float(e.top)) / float(c.cfg.tilt_s), 0.0, 1.0) if e.top >= 0.0 else 0.0
-	var tilt := pow(u, 1.85) * PI * 0.5
-	var up := UP * cos(tilt) + d * sin(tilt)
-	var front := d * cos(tilt) - UP * sin(tilt)
-	var root := a + UP * (0.091 + 0.19 * u)
+	var u := float(e.get("fall_u", 0.0))
+	var up := fall_axis(d, u)
+	var front := up.cross(side)
+	var root := fall_root(e, u)
 	var g := float(w.growth)
 	if e.hand:
-		Hands.hand(out, root, d, UP, 1.02, u)
+		Hands.hand(out, root, d, UP, 1.02, 1.0 if e.struck else u)
 		for j in 3:
 			point(out, root + side * (j - 1) * 0.15, UP, 0.83)
 	else:
@@ -207,7 +220,7 @@ static func caltrops(c: Node, out: Array) -> void:
 		_wall(out, bar.foot, d, 1.0)
 	if is_instance_valid(c.walker):
 		var w: Node = c.walker
-		Rib.body(out, w, t, Rib.Role.THORNS)
+		Rib.body(out, w, t, Rib.Role.THORNS, w.palm)
 		if c.barbed:
 			var side: Vector3 = w.face.cross(UP)
 			for s: float in [-1.0, 1.0]:

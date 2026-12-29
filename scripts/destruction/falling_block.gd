@@ -21,6 +21,7 @@ var still := 0.0
 var done := false             # it has landed (burst, or lying whole)
 var burst := false
 var land_J := 0.0
+var land_at := Vector3.INF
 var crushed := {}             # fighter instance id -> the blow it took
 var alive_idx: Array = []     # the template's pieces still on it
 var _holder: Node = null
@@ -104,10 +105,14 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	for i in state.get_contact_count():
 		var col := state.get_contact_collider_object(i)
 		if col is VoxelPart:
-			_crush(state, col as VoxelPart, state.get_contact_collider_position(i))
+			var part := (col as VoxelPart).host_part(state.get_contact_collider_shape(i))
+			if not part.missing and not part.severed:
+				_crush(state, part, state.get_contact_collider_position(i))
 			continue
 		var imp := state.get_contact_impulse(i).length()
-		land_J = maxf(land_J, imp)
+		if imp > land_J or not land_at.is_finite():
+			land_J = imp
+			land_at = state.get_contact_collider_position(i)
 		if drop >= Tuning.f("masonry.land_min_drop_m") and imp >= float((Tuning.value("masonry.land_break_J") as Dictionary).get(kind, 90.0)):
 			land = true
 	# (A short drop, or no knock hard enough: it lies whole once still.)
@@ -152,6 +157,7 @@ func _crush(state: PhysicsDirectBodyState3D, part: VoxelPart, at: Vector3) -> vo
 	crushed[f.get_instance_id()] = J
 	var ev := HitEvent.new()
 	ev.kind = "blunt"
+	ev.part = String(part.part_name)
 	ev.point = at
 	ev.velocity = v
 	ev.mass_kg = J / maxf(v.length(), 0.001)
@@ -244,8 +250,8 @@ func _land_fx(broke: bool) -> void:
 	if Breakable.quiet:
 		return
 	var info: Dictionary = Breakable.KINDS.get(kind, Breakable.KINDS.stone)
-	var at := global_position
-	DustFx.ring(Vector3(at.x, at.y - 0.2, at.z), info.dust, litres)
+	var at := land_at if land_at.is_finite() else global_position
+	DustFx.ring(at, info.dust, litres)
 	if broke:
 		DustFx.burst_cloud(at, info.dust, litres, kind)
 	ChunkSound.burst(String(info.get("chunk", "stone")), clampi(int(litres * (2.0 if broke else 0.5)), 3, 400), at, 1.0 if broke else 0.7)

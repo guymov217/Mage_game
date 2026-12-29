@@ -51,7 +51,7 @@ var loose_weapons: Array = [] # weapons nobody holds (thrown, dropped)
 var world_hits: Array = []       # the step's hard touches of a thing that shatters on the world, each [the weapon, its shape, where, the impulse] (report)
 var prop_hits: Array = []        # the step's blows of a weapon on a prop of a map (Breakable), each [the weapon, its shape, where, the impulse, the prop's material] (report)
 const SHATTER_WORLD_J := 6.0     # N s: the least of them that breaks it (an amphora thrown, or let fall from a hand's height; not one set down, or lying)
-var pending: Array = []          # the step's contacts that may be a blow, each [a, b, a's shape, b's shape, where, the impulse] (report; a list each, not a table of six names: 140 a step in a melee)
+var pending: Array = []          # [a, b, shape a, shape b, point, impulse, optional point on b] (report)
 var touch_q: Array = []          # [part, part, impulse] reported this step, noted at the next (see _settle)
 ## Contacts handled in an order of their own (see _in_order), not the physics' (off in play: the
 ## game is tuned to it; the trailer's recorder turns it on, its two passes then go the same way).
@@ -356,7 +356,9 @@ func report(body: RigidBody3D, state: PhysicsDirectBodyState3D) -> void:
 						_note_on(other, body, of, bf, cj)
 			if not kept:
 				continue
-			pending.append([body, other, state.get_contact_local_shape(i), state.get_contact_collider_shape(i), state.get_contact_local_position(i), cj])
+			# The solver reports two surface points. The faster body can be
+			# either participant; retain both until the victim is selected.
+			pending.append([body, other, state.get_contact_local_shape(i), state.get_contact_collider_shape(i), state.get_contact_local_position(i), cj, state.get_contact_collider_position(i)])
 		else:
 			if op and holder != null and of == holder:
 				continue   # a weapon on the man holding it
@@ -365,7 +367,8 @@ func report(body: RigidBody3D, state: PhysicsDirectBodyState3D) -> void:
 				var oobj: Object = other
 				if bid > oobj.get_instance_id() and not other.is_hazard:
 					continue
-			pending.append([body, other, state.get_contact_local_shape(i), state.get_contact_collider_shape(i), state.get_contact_local_position(i), state.get_contact_impulse(i).length()])
+			var where := state.get_contact_collider_position(i) if op else state.get_contact_local_position(i)
+			pending.append([body, other, state.get_contact_local_shape(i), state.get_contact_collider_shape(i), where, state.get_contact_impulse(i).length()])
 
 ## A weapon lying loose (dropped, thrown, left by the dead) that has lain still a spell is put to sleep, and again each step it is
 ## still, as a corpse at rest is (Match._at_rest): one never let sleep kept every body it touched awake, the heap of the dead it lay
@@ -623,6 +626,7 @@ func process_contacts(_dt: float) -> Array:
 					continue
 		else:
 			continue
+		var victim_point: Vector3 = c[6] if vic == b and c.size() > 6 else c[4]
 		# A shell laid over skin that no collider of his reaches (FineBody shells) is a blow on the part whose
 		# flesh that skin lies on, which is where it is cut.
 		if not vic.skin_shapes.is_empty():
@@ -644,11 +648,11 @@ func process_contacts(_dt: float) -> Array:
 			rank = TYPE_RANK.get(typ, 0)
 		var g2 = groups.get(key)
 		if g2 == null:
-			groups[key] = {"att": att, "vic": vic, "J": cj, "rank": rank, "type": typ, "mat": mat, "box": box, "p": c[4]}
+			groups[key] = {"att": att, "vic": vic, "J": cj, "rank": rank, "type": typ, "mat": mat, "box": box, "p": victim_point}
 		else:
 			g2.J += cj
 			if rank > g2.rank:
-				g2.rank = rank; g2.type = typ; g2.mat = mat; g2.box = box; g2.p = c[4]
+				g2.rank = rank; g2.type = typ; g2.mat = mat; g2.box = box; g2.p = victim_point
 	pending.clear()
 	var out := []
 	for g in groups.values():
