@@ -7402,6 +7402,48 @@
       }
     ]
   },
+  "arcane+size": {
+    "script": "res://scripts/duel/pairs/ar_bigfoot.gd",
+    "tuning": "lab.ar_bigfoot",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Catch a closing rival in a fan of heavy hands."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "Keep weight on the drawing arm."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "Load the wand arm before release.",
+        "arm": true
+      }
+    ]
+  },
   "arcane+telekinesis": {
     "script": "res://scripts/duel/pairs/pry.gd",
     "tuning": "lab.pry",

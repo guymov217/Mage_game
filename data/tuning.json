@@ -8694,6 +8694,42 @@
     "doc": "Ordinary time from opening the fingers to catching the same wand. A sustained Beam can delay the pickup within its one lease.",
     "impl": true
   },
+  "lab.ar_bigfoot": {
+    "value": {
+      "life_s": 8.4,
+      "strike_mps": 19.8,
+      "arm_s": 0.48,
+      "rise_s": 0.36,
+      "scan_s": 0.042,
+      "beam_m": 15.7,
+      "bolt_mps": 23.2,
+      "burst_deg": 9.2,
+      "nova_m": 4.27,
+      "post_n": 6,
+      "half_m": 2.14,
+      "rise_m": 2.72,
+      "hit_k": 0.66,
+      "push_mps": 2.16,
+      "gouge_m": 0.047,
+      "hold_s": 3.0,
+      "coat_m": 3.0,
+      "beam_grace_s": 0.1,
+      "boss_share": 0.25,
+      "creature_stride": 0.74,
+      "heavy_stride": 0.62,
+      "tiny_stride": 0.46,
+      "heavy_reach": 1.24,
+      "tiny_reach": 0.66,
+      "drag_s": 0.13,
+      "sag_m": 0.14,
+      "wall_m": 0.91,
+      "answer_share": 0.56,
+      "guard_k": 0.55,
+      "bolt_kg": 0.3
+    },
+    "impl": true,
+    "doc": "Arcane + Size. One limb carries the load. A short step or a trailing wrist, with a reduced change to a boss."
+  },
   "lab.pry": {
     "value": {
       "life_s": 8.4,
@@ -11173,6 +11209,11 @@
     },
     "impl": true,
     "doc": "A burning receiver changes the area and lifetime of the fuel."
+  },
+  "size.mass_exponent": {
+    "value": 3.0,
+    "impl": true,
+    "doc": "Arcane binding preserves limb density as volume changes."
   },
   "size.payload_step_up": {
     "value": 1.4,

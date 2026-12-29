@@ -806,3 +806,6 @@ test_necromancy_pose
 test_pairs_ap_provenance
 test_pairs_ap_remaining
 test_ordan_music_catalog
+test_ar_bigfoot_limb
+test_pairs_ar_bigfoot
+test_pairs_ar_bigfoot_boss
