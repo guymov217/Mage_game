@@ -177,7 +177,7 @@ func details(out: Array) -> void:
 			var u := phase if back else 1.0-phase
 			var p := a+d*lerpf(0.37,3.33,u*u)
 			p.y = low
-			for k in [-1,1]:
+			for k: int in [-1,1]:
 				var b := p+side*k*(0.34+0.48*u)
 				Stitch.line(out,b,p+d*(0.18 if back else -0.18),0.064,ink,0.73)
 				out.append(VoxelShape.cube(b+UP*0.041,0.076,Lip.JADE,0.81))

@@ -52,7 +52,7 @@ static func show(c: Node,out: Array) -> void:
 	if not c.drift.is_empty():
 		place = c.drift.at+c.ev.aim_dir*float(c.cfg.speed_mps)*(t-float(c.drift.born) if not c.quiet else 0.03)
 	if place.is_finite() and not c.exposed:
-		for j in c.masks.size():
+		for j: int in c.masks.size():
 			var k := float(c.scales[c.masks[j]])
 			var anchor: Vector3 = c.ev.tip
 			var a := anchor.lerp(place,clampf(1.24-k*0.23,0.68,1.11))
@@ -62,7 +62,7 @@ static func show(c: Node,out: Array) -> void:
 		var r := float(q.r)
 		var a: Vector3 = q.at+UP*0.085
 		_shadow(c,out,a,1.14)
-		for i in active:
+		for i: int in active:
 			var k := float(c.scales[i])
 			var shift := Vector3.ZERO if i==real else x*(i-real)*0.54+d*((i%2)-0.5)*1.26
 			var p := a+shift
@@ -77,7 +77,7 @@ static func show(c: Node,out: Array) -> void:
 		if out.size()>830:
 			break
 	if not c.jet.is_empty():
-		for i in active:
+		for i: int in active:
 			var k := float(c.scales[i])
 			var tip: Vector3 = c.jet.to
 			var shift := Vector3.ZERO if i==real else x*0.41*(i-real)+UP*0.21*(i%2)
