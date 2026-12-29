@@ -806,3 +806,6 @@ test_necromancy_pose
 test_pairs_ap_provenance
 test_pairs_ap_remaining
 test_ordan_music_catalog
+test_pairs_hopvine
+test_pairs_hopvine_step
+test_pairs_hopvine_contact
