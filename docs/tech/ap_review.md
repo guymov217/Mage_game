@@ -6,6 +6,47 @@ Render `76787fc9` (camera `585a7ab9`, Behemoth `70c981e9`) with merges of
 and saved observations authoritative and adds two gated methods. Wall fix
 `ce3400dd` adds one more. These three take GATE.min from 5026 to 5029.
 
+## Checked integration, 29 December
+
+Merge `4becbe9a` preserves review `5be26e2d` and [batch](ap_cloud_results.md)
+`bb862dfd`. The batch reverted its palette change and moved reduced-motion
+lookup to the enclosing court. GATE.min is 5036 (5026 + three review methods
++ five remaining-order checks + one catalog guard + one motion check).
+
+Runner `58838215` registers CompileWatch in `_init`, switches Save to memory
+before its ready callback, and defers discovery until the autoloads are ready.
+Use the official runner directly in the imported project, with fresh HOME and
+XDG data/config/cache directories per process.
+
+```bash
+godot --headless --path . --script res://tests/run_suites.gd
+godot --headless --path . --script res://tests/run_suites.gd -- vfx_toolkit
+g=(godot --headless --single-threaded-scene --fixed-fps 120 --path .)
+"${g[@]}" -- --test test_spell_wall.gd,test_necromancy_pose.gd,test_ordan_music_catalog.gd,test_grimoire.gd
+"${g[@]}" -- --test test_playtest_profile.gd,test_local_demo.gd
+"${g[@]}" -- --test test_pairs_ap_remaining.gd
+```
+
+Godot 4.7.2 on cloud Linux, wall times including startup, concurrent runs.
+
+- Official logic 528/528 in 316 s (including the toolkit, 4306 → 4306).
+  One NaN-to-null warning came from the malformed-input test in test_look_data.
+  This direct command exceeded the 300 s timeout used in run_tests.sh.
+  The wrapper was neither changed nor run.
+- Official toolkit 24/24 in 87 s, 2738 → 2738. Walls, motion, catalog and
+  book 21/21 in 20 s, including the detached collision ID regression.
+  Profile and demo 5/5 in 34 s. Remaining orders 5/5 in 198 s, including
+  a controlled bot offer check. No bot games or full gate in this pass.
+- Private copy with the same runner, four consecutive 200-play passes in
+  137 s. Every pass ended at 2611 objects, four children, zero registered
+  bodies, caches 110/7/28. Compare within each process, since fixtures differ.
+- Private negative checks each exited 1. A malformed suite failed loading.
+  A bad dependency, an error during autoload ready, and a malformed autoload
+  all failed despite otherwise passing methods. An unmatched filter ran zero
+  methods and exited 1. Two fresh runs of two methods each started every
+  method at 435017838 after seed(1234), despite extra draws. Save used defaults
+  with an empty path. Synthetic profile checksums stayed unchanged.
+
 ## Why ObjectDB grew
 
 On the renderer baseline the deferred toolkit failed 1 of 24 methods in 68 s.
@@ -25,7 +66,7 @@ The new test captures actual body, collider and shape IDs and checks the registr
 and director before the next frame. It failed on the old code for both materials
 on expiry and interruption. The existing exact ObjectDB assertion is unchanged.
 
-## Reproduction
+## Original review reproduction (5be26e2d)
 
 Godot 4.7.2 ed1daf0bf, Linux, imported checkout. Use separate temporary XDG
 data, cache and config directories for concurrent commands. For the diagnostic,
@@ -49,10 +90,10 @@ sed '/^func _init() -> void:/a\	call_deferred("_run")\n\nfunc _run() -> void:' t
 For headless rehearsals use [the two film commands](ap_film_cloud.md).
 Times below are elapsed seconds including startup under concurrent load.
 
-## Integrated results
+## Original review results (5be26e2d)
 
 - Deferred toolkit 24/24 in 81 s, 2738 → 2738. The official startup path
-  lacks Sfx while loading suites and cannot by itself exercise detached cover.
+  lacked Sfx while loading suites and cannot by itself exercise detached cover.
 - Physical wall 4/4 and grimoire 12/12 in 21 s together.
 - Hooks 30/30 paid launches and 30/30 reversed projections rejected in 65 s.
   Preview 29/30, with the same Behemoth seed 36 discrepancy.
@@ -71,4 +112,4 @@ in 344 s and the toolkit printed 24 in 77 s (2170 → 2170). Each counted one
 additional compilation failure. The first error in both was unresolved
 `Save` at `courtyard.gd:243` before autoload initialization, with seven
 diagnostics in the full run and eleven in the toolkit. No batch branch was
-published at review time. Its Save and bot work and the full gate remain open.
+published at review time. The checked integration below supersedes that startup result.

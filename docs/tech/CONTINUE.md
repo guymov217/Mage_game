@@ -1,10 +1,10 @@
 # Ordan · Continue development here
 
-## 29 December 2026 · AP review
+## 29 December 2026 · AP checked integration
 
-`game/cloud-ap-review-2026-12-29` integrates [render](ap_render.md) `76787fc9` (camera `585a7ab9` and [Behemoth](ap_behemoth.md) `70c981e9`), [hook](ap_hooks.md) `2fd87573`, [live sound](ap_live_sound.md) `17cc8370` and [field guide](ap_book.md) `952e553b`. [Review evidence](ap_review.md) covers detached wall cleanup `ce3400dd` and [headless rehearsals](ap_film_cloud.md).
+`game/cloud-ap-checked-2026-12-29` merges [review](ap_review.md) `5be26e2d` and [batch](ap_cloud_results.md) `bb862dfd` at `4becbe9a`. Runner `58838215` watches compilation from startup, keeps Save in memory and runs after autoload initialization. Official logic passed 528/528 and the toolkit passed 24/24. Four manual cycles held steady. The wall, motion, catalog, book, profile and remaining-order checks passed 31/31.
 
-Progress stays **261/756 through AO**. All six AP orders remain uncredited. GATE.min 5029. The deferred toolkit passed, but both official logic runs still fail loading Save. Next integrate and verify the separate batch (palette isolation and bots), reconcile the gate floor, rerun both official commands and run the full gate. Headless rehearsals do not certify a finished film.
+**261/756 through AO.** All six AP orders remain uncredited. GATE.min is 5036. Next run the full gate on the combined tree. The direct logic run took 316 s under concurrent load, beyond the 300 s limit in run_tests.sh. See [review evidence](ap_review.md) for the scope of earlier [render](ap_render.md), [hook](ap_hooks.md), [sound](ap_live_sound.md) and [book](ap_book.md) checks. No new bot games or media review in this pass.
 
 ## 28 December 2026 · AP Bone Porter
 
