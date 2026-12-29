@@ -12671,5 +12671,311 @@
         "why": "Park darkness on the far sightline."
       }
     ]
+  },
+  "shadow+levitation": {
+    "script": "res://scripts/duel/pairs/smoke_lid.gd",
+    "tuning": "lab.smoke_lid",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Veil head-high aim in a broken circle."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Turn a footfall into a rising veil."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Leave a lid where that stroke begins."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Hide the next high mark."
+      }
+    ]
+  },
+  "shadow+psychic": {
+    "script": "res://scripts/duel/pairs/whisper_back.gd",
+    "tuning": "lab.whisper_back",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Scatter the chase with a whisper."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Catch a turn at the smoke wall."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "turns_away",
+          "no_ward"
+        ],
+        "why": "Whisper when their face is turned."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "turns_away",
+          "no_ward"
+        ],
+        "why": "Tag the turned back."
+      }
+    ]
+  },
+  "shadow+lightning": {
+    "script": "res://scripts/duel/pairs/cloud_spark.gd",
+    "tuning": "lab.cloud_spark",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Charge the smoke around us."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Electrify a burst of floor smoke."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Strike a body inside the bank."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Light the cloud from within."
+      }
+    ]
+  },
+  "lightning+shadow": {
+    "script": "res://scripts/duel/pairs/ion_thread.gd",
+    "tuning": "lab.ion_thread",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Lay three live threads across a rush."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Turn the runner’s lane into a charged fence."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Redraw a line beside a still rival."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Bridge a far conductor with a charged thread.",
+        "instant": true
+      }
+    ]
+  },
+  "metal+shadow": {
+    "script": "res://scripts/duel/pairs/iron_soot.gd",
+    "tuning": "lab.iron_soot",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Fan iron soot over the front rank."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Catch moving armour in a rack of slugs."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Keep the filings on a heavy plate."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Leave an iron cloud where the slug lands."
+      }
+    ]
+  },
+  "shadow+metal": {
+    "script": "res://scripts/duel/pairs/iron_mark.gd",
+    "tuning": "lab.iron_mark",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Mark nearby armour without a bright warning."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Magnetise the next passing boot."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Pick out a distant iron plate."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Draw iron towards an exposed target."
+      }
+    ]
   }
 }

@@ -84,9 +84,23 @@ func _physics_process(_dt: float) -> void:
 
 
 func resolve(p: SolidPieces.Piece, hit: Dictionary, axis: Vector3, k: float) -> void:
+	resolve_reserved(p, hit, axis, k, reserve(p))
+
+
+# Retain the swept route while HitQueue resolves this particular body.
+# The spent piece can disappear from live flight before its reply.
+func reserve(p: SolidPieces.Piece) -> Dictionary:
 	var track: Dictionary = flights.get(p.get_instance_id(), {})
 	flights.erase(p.get_instance_id())
-	if track.is_empty() or not _intact(track) or p.contacts != 1 or hit.get("ward", false) \
+	return track
+
+
+func resolve_reserved(p: SolidPieces.Piece, hit: Dictionary, axis: Vector3, k: float, track: Dictionary) -> void:
+	if track.is_empty() or track.get("p") != p or track.get("spent_on_contact", false):
+		return
+	track["spent_on_contact"] = true
+	set_physics_process(true)
+	if not _intact(track) or p.contacts != 1 or hit.get("ward", false) \
 			or (hit.body and hit.fighter != track.foe):
 		return
 	var at: Vector3 = hit.at + hit.normal * 0.045

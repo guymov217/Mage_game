@@ -875,3 +875,12 @@ test_pairs_blind_moon
 test_pairs_av_provenance
 test_pairs_av_contacts
 test_pairs_wave3av
+test_pairs_smoke_lid
+test_pairs_whisper_back
+test_pairs_cloud_spark
+test_pairs_ion_thread
+test_pairs_iron_soot
+test_pairs_iron_mark
+test_pairs_aw_provenance
+test_pairs_aw_contacts
+test_pairs_wave3aw

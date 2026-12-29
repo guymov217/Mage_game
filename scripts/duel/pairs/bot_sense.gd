@@ -144,13 +144,15 @@ func now(me: Dictionary, foe: Dictionary) -> Dictionary:
 	var wet: bool = here.soaked(at.slide(UP)) or (other != null and ClothLayer.soak_k(other.f) >= float(cfg.wet_k))
 	# Only use a facing captured in the delayed visible snapshot.
 	var looks := false
+	var turns_away := false
 	if foe.has("facing"):
 		var yaw := float(foe.facing)
 		var toward := ((me.pos as Vector3) - at).slide(UP).normalized()
 		looks = Vector3(sin(yaw), 0, cos(yaw)).dot(toward) >= cos(deg_to_rad(float(Tuning.value("lab.blind_spot").face_deg)))
+		turns_away = not toward.is_zero_approx() and Vector3(sin(yaw), 0, cos(yaw)).dot(toward) < cos(deg_to_rad(Tuning.f("psychic.sight_cone")))
 	return {"own_break": Bones.worst_bone(bot.wizard.f) != null, "he_draws": foe.drawing, "no_ward": not foe.ward, "ward": foe.ward,
 		"near": far <= float(cfg.near_m), "far": far >= float(cfg.far_m), "close": far <= float(cfg.close_m),
-		"on_floor": floor_, "faces_me": looks, "still": pace <= float(cfg.still_mps), "runs": floor_ and pace >= float(cfg.runs_mps), "down": foe.down,
+		"on_floor": floor_, "faces_me": looks, "turns_away": turns_away, "still": pace <= float(cfg.still_mps), "runs": floor_ and pace >= float(cfg.runs_mps), "down": foe.down,
 		"wood": _wood(at), "ice": ice, "cornered": floor_ and _cornered(at, me.pos),
 		"wet": wet, "dry_hem": floor_ and not wet,
 		"zone_between": (here.hazard(at.lerp(me.pos, 0.35)) as Vector3).is_finite(),

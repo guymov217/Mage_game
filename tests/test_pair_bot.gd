@@ -1959,11 +1959,79 @@ func test_stock_for_a_prop_trees_and_a_floating_shadow() -> void:
 	t.eq(decide.call(BOOK.blind_moon, runner, "wall").symbols, BOOK.blind_moon, "raise the shadow across the runner")
 	t.eq(decide.call(BOOK.hare_snare, shield, "bolt"), plain, "a Ward defends both tree orders")
 	t.eq(decide.call(BOOK.marching_prop, jumper, "rune"), plain, "nothing at the feet while in the air")
+	t.eq(decide.call(BOOK.blind_moon, escape, "bolt").symbols, BOOK.smoke_lid, "the runner escapes the moon, choose the opposite order")
+	sense.home.set_meta(&"bot_pair_menu", ["levitation+shadow"])
 	t.eq(decide.call(BOOK.blind_moon, escape, "bolt"), plain, "a fast runner escapes the moon")
+	sense.home.remove_meta(&"bot_pair_menu")
 	t.check(is_instance_valid(bench) and not bench.broken and Shelf.take(item), "planning left the same prop available")
 	t.check(Shelf.nearest(m.court, me.pos, false).is_empty(), "the last available bench was consumed")
 	t.eq(decide.call(BOOK.giant_prop, runner, "wall"), plain, "the absent bench cannot be spent twice")
 	t.eq(decide.call(BOOK.marching_prop, runner, "rune"), plain, "both orders require a real prop")
+	t.eq(decide.call(["less_than"], runner, "wall"), plain, "one mark cannot complete a pair")
+	m.casters[1].forms_allowed = []
+	await Kit.close(self, m)
+
+func test_smoke_tooth_and_iron_against_a_moving_rival() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "runner observed by the bot"):
+		await Kit.close(self, m)
+		return
+	m.bot._seen["incoming"] = []
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).slide(UP).normalized()
+	runner.facing = atan2(-axis.x, -axis.z)
+	var rush := runner.merged({"pos": me.pos + axis * 2.7}, true)
+	var quiet := runner.merged({"vel": Vector3.ZERO}, true)
+	var idle := quiet.merged({"pos": me.pos + axis * 8.4}, true)
+	var escape := runner.merged({"pos": me.pos + axis * 8.4}, true)
+	var shield := idle.merged({"ward": true}, true)
+	var turned := quiet.merged({"facing": atan2(axis.x, axis.z)}, true)
+	var back := idle.merged({"facing": atan2(axis.x, axis.z)}, true)
+	var forgotten := back.duplicate()
+	forgotten.erase("facing")
+	var none := {"shadow+levitation": "", "shadow+psychic": "", "shadow+lightning": "",
+		"lightning+shadow": "", "metal+shadow": "", "shadow+metal": ""}
+	_shadow_plays(sense, me, rush, "close contact turns to a ring or a fan", {
+		"shadow+levitation": "nova", "shadow+psychic": "burst", "shadow+lightning": "nova",
+		"lightning+shadow": "burst", "metal+shadow": "burst", "shadow+metal": "burst"})
+	_shadow_plays(sense, me, runner, "make the lane itself hazardous", {
+		"shadow+levitation": "rune", "shadow+psychic": "wall", "shadow+lightning": "rune",
+		"lightning+shadow": "wall", "metal+shadow": "wall", "shadow+metal": "rune"})
+	_shadow_plays(sense, me, quiet, "no whispers from the front", {
+		"shadow+levitation": "beam", "shadow+psychic": "", "shadow+lightning": "beam",
+		"lightning+shadow": "beam", "metal+shadow": "beam", "shadow+metal": "beam"})
+	_shadow_plays(sense, me, turned, "track the turned head by the observed bearing", {"shadow+psychic": "beam"})
+	_shadow_plays(sense, me, back, "a turned head at range", {"shadow+psychic": "bolt"})
+	_shadow_plays(sense, me, forgotten, "unknown bearing does not mean back turned", {"shadow+psychic": ""})
+	_shadow_plays(sense, me, idle, "a distant viewer has time to turn", {
+		"shadow+levitation": "bolt", "shadow+psychic": "", "shadow+lightning": "bolt",
+		"lightning+shadow": "bolt", "metal+shadow": "bolt", "shadow+metal": "bolt"})
+	_shadow_plays(sense, me, shield, "the Ward cuts the line", none)
+	var jumper := runner.merged({"airborne": true}, true)
+	_shadow_plays(sense, me, jumper, "even the fast target needs a footprint", none)
+	for scene: Dictionary in [rush, runner, quiet, idle, escape, jumper, turned, back]:
+		_shadow_plays(sense, me, scene, "the sleeve needs a defensive choice", none, ["imbue"])
+	var plain := {"symbols": ["square"], "ending": "rune"}
+	var decide := func(hand: Array, foe: Dictionary, ending: String) -> Dictionary:
+		m.casters[1].forms_allowed = [ending]
+		for _attempt in 48:
+			var plan := sense.attack(me, foe, hand, plain)
+			if plan != plain:
+				t.eq(plan.ending, ending, "commit to a permitted ending")
+				return plan
+		return plain
+	t.eq(decide.call(BOOK.blind_moon, runner, "rune").symbols, BOOK.smoke_lid, "veil the next step")
+	t.eq(decide.call(BOOK.blind_spot, turned, "beam").symbols, BOOK.whisper_back, "the back is turned")
+	t.eq(decide.call(BOOK.ion_thread, runner, "rune").symbols, BOOK.cloud_spark, "hide the charged footfall")
+	t.eq(decide.call(BOOK.cloud_spark, runner, "wall").symbols, BOOK.ion_thread, "draw the charged fence")
+	t.eq(decide.call(BOOK.iron_mark, runner, "wall").symbols, BOOK.iron_soot, "cover a crossing in filings")
+	t.eq(decide.call(BOOK.iron_soot, runner, "rune").symbols, BOOK.iron_mark, "tag the boot for later")
+	t.eq(decide.call(BOOK.whisper_back, quiet, "beam"), plain, "a facing target hears the warning")
+	t.eq(decide.call(BOOK.whisper_back, forgotten, "bolt"), plain, "no offscreen mind reading")
+	t.eq(decide.call(BOOK.iron_soot, shield, "bolt"), plain, "a Ward defends both iron orders")
+	t.eq(decide.call(BOOK.cloud_spark, jumper, "rune"), plain, "an airborne leg cannot spring this trap")
 	t.eq(decide.call(["less_than"], runner, "wall"), plain, "one mark cannot complete a pair")
 	m.casters[1].forms_allowed = []
 	await Kit.close(self, m)

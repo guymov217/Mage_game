@@ -98,7 +98,7 @@ func _shock(f: Fighter, p: VoxelPart, at: Vector3, d: Vector3, power: float, lin
 	if flat.is_zero_approx():
 		flat = flat_aim()
 	var kick := minf(Tuning.f("combo.max_push"),float(cfg.push_mps)*sqrt(weight))
-	_watch_section(h,f,p,cells,{"flat":flat,"charge":charge,"linked":linked,"kick":kick,"level":k,"visited":visited})
+	_watch_section(h,f,p,cells,{"at":h.point,"flat":flat,"charge":charge,"linked":linked,"kick":kick,"level":k,"visited":visited})
 	return true
 
 
@@ -115,11 +115,12 @@ func _finish_measures() -> void:
 		# The director already applied the physical burn, without charge.
 		# Deliver the charge exactly once, to its surviving receiver.
 		q.h.charge_e = q.charge
-		SpellHits.element_side(q.h,f,p,q.h.point)
+		var spot: Vector3 = q.get("at", q.h.point)
+		SpellHits.element_side(q.h,f,p,spot)
 		if q.get("pulse",false):
 			note("sustain",f.get_instance_id())
 			continue
-		_accepted_arc(f,p,q.h.point,q.flat,q.linked,q.level,q.kick,q.visited)
+		_accepted_arc(f,p,spot,q.flat,q.linked,q.level,q.kick,q.visited)
 
 
 func _accepted_arc(f: Fighter, p: VoxelPart, at: Vector3, flat: Vector3, linked: bool, k: float, kick: float, visited: Array) -> void:
@@ -130,7 +131,7 @@ func _accepted_arc(f: Fighter, p: VoxelPart, at: Vector3, flat: Vector3, linked:
 		tick_due[f.get_instance_id()] = age + float(cfg.beam_tick)
 	if distance_body or not linked:
 		react_to_arc(f,p,flat,linked,k)
-	pay_off(f,flat,kick/maxf(0.1,Tuning.f("knockback.gain_hit")),DrawGauge.pay("ice"),"lightning")
+	pay_off_at(f,flat,kick/maxf(0.1,Tuning.f("knockback.gain_hit")),DrawGauge.pay("ice"),"lightning",p,at)
 	if not linked:
 		note("pressure",f.get_instance_id())
 		note("scale_hit",k if distance_body else float(told.get("measured",1.0)))

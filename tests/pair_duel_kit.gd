@@ -1,6 +1,12 @@
 extends "res://tests/pair_kit.gd"
 ## A real offline duel, without the School Lab, whose books hold the unique pairs.
-const BOOK := {"blind_moon": ["omega", "crescent"],
+const BOOK := {"iron_mark": ["crescent", "horseshoe"],
+	"iron_soot": ["horseshoe", "crescent"],
+	"ion_thread": ["Z", "crescent"],
+	"cloud_spark": ["crescent", "Z"],
+	"whisper_back": ["crescent", "eye"],
+	"smoke_lid": ["crescent", "omega"],
+	"blind_moon": ["omega", "crescent"],
 	"marching_prop": ["less_than", "T"],
 	"giant_prop": ["T", "less_than"],
 	"heartwood": ["less_than", "Y"],
