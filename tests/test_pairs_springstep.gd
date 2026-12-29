@@ -206,6 +206,12 @@ func test_melted_pad_reaches_the_boot_only_after_cover_moves() -> void:
 		if t.check(await until(HZ,func():return notes.has("pad")), "the paid lens leaves rubber in front of the foot"):
 			var q: Dictionary = c.pads.front()
 			var at: Vector3 = q.at
+			# The original cast intentionally lands clear of the target.
+			# Place the same fighter on the far side of the slab but within
+			# this particular pad's radius. Keep the boot here for all three checks.
+			var before: float = c.flat_gap(f,at)
+			f.teleport(at + Vector3.RIGHT * float(q.r) * 0.68,true)
+			print("SPRING_REACH before=",before," radius=",q.r," after=",c.flat_gap(f,at))
 			var block := StaticBody3D.new()
 			block.collision_layer = VoxelPart.LAYER_WORLD
 			block.collision_mask = 0

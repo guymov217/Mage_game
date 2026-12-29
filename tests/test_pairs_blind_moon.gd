@@ -185,8 +185,15 @@ func test_before_mirage_is_a_look_and_the_final_ray_pays() -> void:
 	await lane(m,8.0,5.0)
 	var carrier := await cast_pair(m,BOOK.wand_pinch,"imbue",m.wizard(1).f.torso.global_position)
 	if windy_paid(carrier,"wand_pinch","imbue"):
+		# rival_casts rehearses with seat zero's reader before it draws
+		# with seat one. Give that reader the moon glyphs for this stroke.
+		var previous: Array = m.casters[0].symbols.duplicate()
+		m.casters[0].symbols = BOOK[ID].duplicate()
 		var c := await rival_casts(m,BOOK[ID],"bolt")
+		m.casters[0].symbols = previous
 		if windy_paid(c,ID,"bolt") and t.check(is_instance_valid(carrier) and not carrier.retired and not c.gates.is_empty(), "both paid actors overlap in time"):
+			t.check(carrier.source==m.wizard(0).f and c.source==m.wizard(1).f and not c.ev.auto_fired,
+					"the second hand manually launched the moon at the first")
 			var q: Dictionary = c.gates.front()
 			var a: Vector3 = q.at-q.n*1.6
 			var b: Vector3 = q.at+q.n*1.6
