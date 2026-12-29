@@ -806,6 +806,9 @@ test_pairs_ar_cushion
 test_pairs_ar_pod
 test_pairs_ar_credit
 test_pairs_dusk_spire
+test_pairs_hopvine
+test_pairs_hopvine_step
+test_pairs_hopvine_contact
 test_pairs_spark_fork
 test_pairs_hanging_lens
 test_pairs_wave3ap

@@ -10867,6 +10867,56 @@
       }
     ]
   },
+  "size+life": {
+    "script": "res://scripts/duel/pairs/hopvine.gd",
+    "tuning": "lab.hopvine",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Trip the leading boot."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Grow a hedge across the run."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Thicken a whip on the planted feet."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Give the seed room to bind both legs."
+      }
+    ]
+  },
   "size+blades": {
     "script": "res://scripts/duel/pairs/waxing.gd",
     "tuning": "lab.waxing",
