@@ -1,6 +1,6 @@
 # Ordan · Continue here, Claude Code
 
-**29 December 2026, 23:22 Israel · 465 of 756 ordered pairs verified.** The count includes 285 earlier approvals and 180 focused local approvals. 291 remain, including one paused. The 408–457 films were verified and delivered. Eight approvals count toward the next 50. Next threshold 507, 42 more. No full merge test yet.
+**29 December 2026, 23:23 Israel · 465 of 756 ordered pairs verified.** The count includes 285 earlier approvals and 180 focused local approvals. 291 remain, including one paused. The 408–457 films were verified and delivered. Eight approvals count toward the next 50. Next threshold 507, 42 more. No full merge test yet.
 
 ## Open the right checkout
 
@@ -31,7 +31,7 @@ All 12 ordered pairs of Chaos with Fire, Ice, Water, Earth, Telekinesis and Air 
 
 ## Resume here · BX and BY in progress
 
-BG1 registered all 35 new scripts after correcting the inherited Grove Wood seed call and the random range in Cold Shackle. All 288 paid first attempts passed on BG1, including the imperfect strokes. The local `nextBX29/proof_all_pen.py` confirmed 24 inputs per order, with no pen patch or retakes. All BG1 jobs finished. Keep the 151 passing combat methods out of 178. BJ2 applies the first fixes to Root Jack, Seam Roots, Graft, Root Gate, Whistling Draw and Sawgrass. Check the BJ2by, BJ2jack and BJ2wood results individually before starting any missing groups. They cover 21 of the 27 outstanding methods. Next address two Springpost cases and four crowded Imbue cases on BJ. Keep the real attacker farther away than the innocent bystander.
+BG1 registered all 35 new scripts after correcting the inherited Grove Wood seed call and the random range in Cold Shackle. All 288 paid first attempts passed on BG1, including the imperfect strokes. The local `nextBX29/proof_all_pen.py` confirmed 24 inputs per order, with no pen patch or retakes. All BG1 jobs finished. Keep the 151 passing combat methods out of 178. BJ2 applies the first fixes to Root Jack, Seam Roots, Graft, Root Gate, Whistling Draw and Sawgrass. BJ2by passed all three Whistling Draw methods. Sawgrass Nova landed but Raise missed, so its combined method remains open. Check the BJ2jack run. Move the five unstarted wood checks to BJ3 after correcting the static object contact observer. Next address Sawgrass Raise, two Springpost cases and four crowded Imbue cases on BJ. Keep the real attacker farther away than the innocent bystander.
 
 BH1 had 65 of 72 successful audio cases before accounting for subsequent code changes. Recheck six Root Jack cases, the Glacier Heist Ray against Ward and directly affected controls. The duel queues are separate. BI1 records the six BX camera orders including sustained Rays. Correct the observer that stops sampling after the first response. Check active workers before launching any more jobs. No new BX or BY approvals yet. Keep the full regression for the merge.
 
