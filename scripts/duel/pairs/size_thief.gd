@@ -90,6 +90,11 @@ func landed(q: Dictionary) -> void:
 			receivers[ally.get_instance_id()] = ally.amount/prior
 	if receivers.is_empty():
 		return
+	if receivers.size()!=pets.size():
+		# An obstruction can refuse one half. Both hunters must be
+		# able to take their share before the target gives up a step.
+		_rebuild()
+		return
 	if prev.is_empty():
 		var span := float(cfg.step_s)*Tuning.f("combo.payload_share")
 		prev = Measure.begin(self,f,q.p,target,span)
@@ -152,7 +157,13 @@ func advance(pet: Pet,dt: float) -> void:
 	if target_point.is_finite():
 		pet.walk(target_point,dt,pace)
 	elif not q.is_empty():
-		pet.walk(q.at,dt,pace)
+		var goal: Vector3 = q.at
+		if pet.small and pets.size()==2 and not reverse:
+			# Keep each flank as the two hunters close in. Chasing one
+			# ankle on the same line can box in a growing sibling.
+			var wing := signf((pet.origin-start_at).dot(across))
+			goal += across*wing*minf(float(cfg.bite_m)*0.45,pet.hull.shape.size.x*0.75)
+		pet.walk(goal,dt,pace)
 	elif spec.form=="raise" and pet.global_position.distance_to(home_point)>float(cfg.guard_home_m):
 		pet.walk(home_point,dt,pace)
 	elif spec.form=="wall":
