@@ -10977,6 +10977,16 @@
       }
     ]
   },
+  "size+metal": {
+    "script": "res://scripts/duel/pairs/wrench.gd", "tuning": "lab.wrench",
+    "forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"],
+    "bot": [
+      {"form":"burst", "when":["close","no_ward"], "why":"Fan iron shot across the rush."},
+      {"form":"wall", "when":["near","runs","no_ward"], "why":"Raise magnetic jaws across the crossing."},
+      {"form":"beam", "when":["near","still","no_ward"], "why":"Keep the stream on one exposed plate."},
+      {"form":"bolt", "when":["far","no_ward"], "why":"Give the pellet room to grow and tear loose iron."}
+    ]
+  },
   "size+lightning": {
     "script": "res://scripts/duel/pairs/spark_fork.gd",
     "tuning": "lab.spark_fork",

@@ -11768,6 +11768,21 @@
     "impl": true,
     "doc": "Minimum measured body mass for one topple to pressure a thin wooden or ice panel."
   },
+  "lab.wrench": {
+    "value": {
+      "strike_mps": 17.8, "life_s": 11.35, "arm_s": 0.61, "beam_m": 15.8,
+      "coat_m": 2.67, "reach_m": 1.92, "read_s": 0.034, "rune_m": 1.58,
+      "wall_n": 5, "half_m": 2.21, "wall_m": 1.38, "raise_m": 2.39,
+      "ring_m": 2.37, "zone_s": 1.67, "damage_n": 9, "speed_mps": 21.8,
+      "burst_deg": 13.1, "beam_width": 0.31, "beam_tick": 0.22,
+      "pit_m": 0.054, "impact": 0.66, "push_mps": 1.9, "radius_m": 0.12,
+      "pull_s": 0.48, "pull_mps": 3.2, "plate_m": 0.24, "anchor_m": 0.92, "break_m": 3.0,
+      "fixture_scale": 1.35, "fixture_radius_m": 3.6, "fixture_speed": 10.5,
+      "fixture_n": 2, "fixture_J": 7.0, "fixture_strength": 32.0
+    },
+    "impl": true,
+    "doc": "Wrench. Reached size sets iron impulse, plate attraction and the threshold for pulling weak fixtures loose."
+  },
   "lab.spark_fork": {
     "value": {
       "strike_mps": 17.76,

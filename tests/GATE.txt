@@ -811,3 +811,6 @@ test_pairs_balloon
 test_pairs_pinweight
 test_pairs_wand_scale
 test_wand_scale_grip
+test_pairs_wrench
+test_wrench_contact
+test_wrench_fixtures
