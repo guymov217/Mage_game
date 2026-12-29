@@ -15,7 +15,7 @@ func test_all_endings_on_a_moving_toad() -> void:
 
 func test_other_seat_and_real_ward() -> void:
 	await from_the_other_seat([ID])
-	await windy_ward(ID)
+	await _front_ward(ID)
 
 
 func test_coat_sender_identity_and_bystander() -> void:
@@ -202,3 +202,23 @@ func test_hot_and_spent_chips_do_not_unlock_the_full_table() -> void:
 	m.court.solid.pieces.erase(a)
 	t.check(Lots.available(pairs_of(m),f.torso.global_position,2.34).is_empty(),"no stale reference")
 	await Kit.close(self,m)
+
+
+func _front_ward(id: String) -> void:
+	# The cold deck also contains overhead and side attacks. Test a
+	# frontal Ward against an actual incoming ground projectile.
+	var seed_value := _choose("earth",true)
+	var m := await duel({"seed":seed_value})
+	await lane(m, 5.0, 5.0)
+	var ci := m.court.caster
+	ci.press(1 - ci.wand_hand())
+	await Kit.steps(self, 22)
+	var c := await rival_casts(m, BOOK[id])
+	if windy_paid(c, id, "bolt"):
+		t.check(seed_value>0 and c.roll_ids==["earth+necromancy"],"the live deck chose the frontal shot")
+		var marks: Dictionary = c.told
+		var hits: Dictionary = c.struck
+		await Kit.steps(self, HZ)
+		t.check(marks.has("ward") and hits.is_empty() and not marks.has("paid_off") and not marks.has("pressure"), "Ward keeps wind out")
+	ci.unpress(1 - ci.wand_hand())
+	await Kit.close(self, m)

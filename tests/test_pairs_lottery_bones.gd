@@ -174,11 +174,13 @@ func _two_guards() -> int:
 func test_two_paid_guards_get_independent_payloads_under_one_budget() -> void:
 	var seed_ := _two_guards()
 	var m := await lab_match(BOOK[ID],{"seed":seed_})
-	await lane(m,7.02,5.0)
+	await lane(m,7.02,2.6)
 	var at := foot_of(m.wizard(1).f)+Vector3.LEFT*1.28
 	var first := _stock(m,at+Vector3.BACK*1.06)
 	var second := _stock(m,at+Vector3.FORWARD*1.05)
 	var c := await cast_pair(m,BOOK[ID],"raise",at)
+	if is_instance_valid(c):
+		print("DECK_STOCK ", [seed_,c.ticket.get("sample"),c.ticket.get("stock"),c.roll_ids,at,first.pos,second.pos])
 	if windy_paid(c,ID,"raise") and t.check(seed_>0 and c.plays.size()==2,"two independent real remnants"):
 		_price(c)
 		var notes: Dictionary = c.told
