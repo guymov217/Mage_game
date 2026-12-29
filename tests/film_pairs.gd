@@ -4812,10 +4812,37 @@ func _au_front(cam: Camera3D,foe: Fighter,live: Dictionary) -> void:
 	if live.aq=="chaos+size":
 		if live.hits.is_empty() and not inner.wave.is_empty() and inner.wave.a.distance_to(inner.wave.b)>0.0 and cam.is_position_in_frustum(inner.wave.b):
 			live.render.front += 1
-	elif not inner.streaks.is_empty():
+	elif live.aq=="light+size" and c.spec.form=="bolt" and not inner.streaks.is_empty() and live.hits.size()==1:
+		# Needle leaves the flash at its world-space impact. The victim can
+		# recoil between that physics tick and frame_post_draw. Match the
+		# paid, landed event instead of querying a later pose at the old tip.
+		var row: Dictionary = live.hits[0]
+		var h: HitEvent = row.event
+		var p: VoxelPart = row.limb
+		if not row.queued or live.queue.get(h)!=p or not is_instance_valid(p) or p.fighter!=foe or p.missing or p.severed or c.told.get("pit")!=p:
+			return
 		var ray: Dictionary = inner.streaks.back()
-		if cam.is_position_in_frustum(ray.b) and is_instance_valid(inner.brushes(foe,ray.b,0.015)):
-			live.render.front += 1
+		var a: Vector3 = ray.a
+		var tip: Vector3 = ray.b
+		if not tip.is_equal_approx(h.point) or a.is_equal_approx(tip) or not cam.is_position_in_frustum(tip) or not cam.is_position_in_frustum(p.global_position):
+			return
+		# paint_light stops one sample before b. Check that exact final
+		# cube after clear_eye. Needle uses the default bevel, so even
+		# these emissive cubes are in the main mesh (VoxelShape.is_energy).
+		var vox: VoxelShape = inner.vox
+		if not is_instance_valid(vox) or not vox.is_visible_in_tree():
+			return
+		var n := clampi(ceili(a.distance_to(tip)/0.061),1,240)
+		var last := a.lerp(tip,float(n-1)/n)
+		var mm: MultiMesh = vox.multimesh
+		if mm==null or not cam.is_position_in_frustum(last):
+			return
+		var count := mm.instance_count if mm.visible_instance_count<0 else mm.visible_instance_count
+		for i: int in range(count):
+			var cube := mm.get_instance_transform(i)
+			if cube.origin.is_equal_approx(last) and cube.basis.x.length_squared()>0.0 and cam.is_position_in_frustum(vox.to_global(cube.origin)):
+				live.render.front += 1
+				break
 
 
 func _au_response(id: String,c: Node,foe: Fighter,live: Dictionary,hit: Dictionary,limb: VoxelPart) -> void:
