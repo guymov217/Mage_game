@@ -11897,5 +11897,25 @@
     },
     "impl": true,
     "doc": "interactions.json metal + size. Shared impulse ledger, fixed steel spool, bounded relative load and one escape window."
+  },
+  "lab.wand_scale": {
+    "value": {
+      "beam_m": 16.0,
+      "arm_s": 0.55,
+      "strike_mps": 18.4,
+      "span_s": 1.48,
+      "staff": 2.05,
+      "twig": 0.48,
+      "heavy": 1.56,
+      "light": 0.68,
+      "ray_s": 0.24,
+      "second": 1.26,
+      "rise_s": 0.16,
+      "fall_s": 0.18,
+      "beast_k": 0.17,
+      "boss_k": 0.06
+    },
+    "impl": true,
+    "doc": "Psychic + Size. Grip-centred wand length, load and one bounded reach change. Ray deepens the same lease."
   }
 }

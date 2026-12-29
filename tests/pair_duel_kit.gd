@@ -2,6 +2,7 @@ extends "res://tests/pair_kit.gd"
 ## A real offline duel, without the School Lab, whose books hold the unique pairs.
 const BOOK := {"balloon": ["less_than", "omega"],
 	"pinweight": ["horseshoe", "less_than"],
+	"wand_scale": ["eye", "less_than"],
 	"hanging_lens": ["omega", "less_than"],
 	"spark_fork": ["less_than", "Z"],
 	"felled_tree": ["Z", "less_than"],

@@ -11140,5 +11140,57 @@
         "why": "Send a single steering weight down the lane."
       }
     ]
+  },
+  "psychic+size": {
+    "script": "res://scripts/duel/pairs/wand_scale.gd",
+    "tuning": "lab.wand_scale",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "bolt",
+        "when": [
+          "faces_me",
+          "he_draws",
+          "no_ward"
+        ],
+        "why": "Load the raised wand."
+      },
+      {
+        "form": "nova",
+        "when": [
+          "faces_me",
+          "close",
+          "no_ward"
+        ],
+        "why": "Catch nearby eyes."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "faces_me",
+          "still",
+          "no_ward"
+        ],
+        "why": "Keep the staff growing along a steady sight line."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "faces_me",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Hang the measuring eye across the approach."
+      }
+    ]
   }
 }

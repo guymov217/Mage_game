@@ -351,6 +351,8 @@ func _update_wand() -> void:
 			_wand_draw.add_child(mi)
 	_wand_draw.visible = true
 	_wand_draw.global_transform = _wand.vis.global_transform if _wand.vis != null else _wand.global_transform
+	if _wand.has_meta(&"aq_grip"):
+		_wand_draw.global_transform *= _wand.get_meta(&"aq_grip")
 
 
 ## Where the wand's tip is, in the world (the crystal voxel), in whichever hand holds it (a left-hander's: his left);
@@ -361,6 +363,8 @@ func tip() -> Vector3:
 	var side := wand_side()
 	var wpn: Weapon = f.weapons.get(side)
 	if wpn != null and is_instance_valid(wpn):
+		if wpn.has_meta(&"aq_grip"):
+			return wpn.to_global(wpn.get_meta(&"aq_grip") * wpn.to_local(wpn.tip_world()))
 		return wpn.tip_world()
 	return f.hand_world(side)
 
@@ -397,7 +401,7 @@ func _update_glow() -> void:
 		# A spell originates at the physical tip. The crystal belongs on
 		# the seated wand, including the shoulder roll during a light hit.
 		if _wand_draw != null and _wand_draw.visible and held_wand() == _wand:
-			p = _wand_draw.global_transform * _wand.to_local(p)
+			p = _wand_draw.global_transform * _wand.to_local(_wand.tip_world())
 		_tip_light.global_position = p
 		_tip_orb.global_position = p
 
