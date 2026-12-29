@@ -186,9 +186,9 @@ func _topple(f: Fighter) -> void:
 	if not f is Creature and (f.state != "stand" or is_instance_valid(f.grabbed_by) or f.holding != null):
 		return
 	var span := float(cfg.stomp_s) * clampf(float(home.room.dazes(f)),0.0,1.0)
-	flattened[id] = true
 	if not RuneTrap.claim_control(f,span):
 		return
+	flattened[id] = true
 	if f is Creature:
 		f.slow(span,0.31)
 	else:
