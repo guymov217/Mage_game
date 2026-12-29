@@ -1,4 +1,8 @@
 # Ordan · Continue development here
+## 29 December 2026 · Combined bot verification
+
+[Restricted probes](verify_combined_bots.md) finished 24/24 on `e27de191`. Shared book and skip evidence pending publication.
+
 
 ## 29 December 2026 · AQ integration
 
