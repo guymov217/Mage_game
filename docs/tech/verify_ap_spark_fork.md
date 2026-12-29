@@ -52,3 +52,11 @@ A second market diagnostic in a private copy added only defender input and measu
 The torso separation at launch was 12.0214 m and camera to rival torso was 15.5097 m. The real 28.8512-mana Bolt stopped on the raised pane. One strike took 100 HP to 74.9296. The amber core meets the right edge at 0.47 s, then a bright diagonal crack is visible from 0.50 s. The unbroken panel is faint against the stall. Eight stills, exit 0, 67 s. The private AVI SHA-256 is `c75e0dc9bb2edb781cfe1d342b881fcf9e3a54afd7014c20811f153744217f2d`.
 
 Both continuous captures started with `unset STILLS AT CAST SECOND FILM_ENDINGS GAP SCALE3D` then `film ap_standard` and `film ap_ray` in parallel with separate outputs. No frame limit. Frames 20–40 cost 39.49 s and 40.72 s respectively, about 0.5 output frames per wall second per process. The encoded rate remains 30 fps.
+
+## Continuous Ray
+
+Exit 0 in 546 s. Decoded all 258 frames of the 8.60 s MJPEG AVI. One FILM take, AP_LENS `profile=render verified=true`. 162 lens samples, 162 victim samples, eight response frames, relay at harness frame 96. Held for 195 ticks with 194 contacts, 6 pulses, 7 hits and confirmed release/stop. 49 projected spans (911–970 px), 49 contacts and 49 with both players in view.
+
+Direct inspection of decoded frames 94, 96, 113, 133, 140, 144, 159 and 186 (zero-based) shows a continuous blue zigzag widening toward the rival, clear of the pillars. Early impact briefly hides the chest and forks white toward the post. The arc stays legible as the rival buckles and vanishes by 144. As an independent pixel check, every frame 94–143 had at least ten blue pixels in each of 20 adjacent 40 px strips (x 390–1189, y 260–659, B ≥ 180, G ≥ 75, B−R > 80). No other frame did. Pixel counts include the release image and are separate from the 49 harness samples.
+
+Stereo PCM 48 kHz, peak −10.63 dBFS, RMS −28.41, no rail samples. Both courtyard layers logged. Opening correlations over 0.50 s were 0.952 at 0.003 s and 0.988 at 7.513 s. AVI SHA-256 `db717d8bf17d5b697dc6c95b668c29d91a047e2e676dfd6cf852317c2669663d`, log `485b40904fb2a85b1ddc1a334b0e2236594b46423e0751e8b33cd35f3210a87e`.
