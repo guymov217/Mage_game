@@ -124,10 +124,15 @@ func _attempt(f: Fighter,p: VoxelPart,from: Vector3,way: Vector3,number := 0) ->
 			return
 		h.set_meta(&"school_trial",true)
 		h.set_meta(&"bone_safe",true)
+		# Grip the wand only. A full-body grip would give its owner
+		# recovery immunity before this wrist ring can finish.
+		var motion := "telekinesis" if item.is_empty() else "space"
+		if not item.is_empty():
+			h.set_meta(&"mark_motion",motion)
 		eats(h,float(cfg.pit_m)*clampf(sqrt(spec.power),0.55,1.09))
 		var style := {"kind":"plaster","colors":[VIOLET,PALM,Lip.JADE],"emit":0.62,"fill":0.13,"climb_s":0.12,"burn_s":0.17,"linger_s":0.35}
 		var flat := d.slide(UP).normalized()
-		pay_off(f,flat if not flat.is_zero_approx() else flat_aim(),float(cfg.push_mps)*clampf(sqrt(spec.power),0.63,1.0)/maxf(0.1,Tuning.f("knockback.gain_hit")),style,"telekinesis")
+		pay_off(f,flat if not flat.is_zero_approx() else flat_aim(),float(cfg.push_mps)*clampf(sqrt(spec.power),0.63,1.0)/maxf(0.1,Tuning.f("knockback.gain_hit")),style,motion)
 		note("pressure",id)
 		if spec.form=="imbue":
 			note("returned",id)
