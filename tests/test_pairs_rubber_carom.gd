@@ -97,6 +97,9 @@ class BankStep extends Node:
 	var reflected := Vector3.ZERO
 	var covers_blow := false
 	var covers_bounce := false
+	var gap := INF
+	var radius := 0.0
+	var clear_path := false
 
 	func _physics_process(dt: float) -> void:
 		if not is_instance_valid(cast) or cast.marks.is_empty() or not incoming.is_zero_approx():
@@ -107,6 +110,10 @@ class BankStep extends Node:
 		var shin: VoxelPart = cast.leg(target)
 		if not is_instance_valid(shin):
 			return
+		# Sample the Nova's real range and both sight lines on the opening tick.
+		gap = cast.flat_gap(target,mark.at)
+		radius = float(mark.r)
+		clear_path = cast.sees(mark.at+Vector3.UP*0.7,shin.global_position) and cast.sees(mark.at+Vector3.UP*0.15,shin.global_position)
 		incoming = (shin.global_position - (mark.at as Vector3)).slide(Vector3.UP).normalized()
 		var step := incoming.cross(Vector3.UP)*3.2 - incoming*0.17
 		target.torso.linear_velocity = step
@@ -135,7 +142,9 @@ class BankBlock extends Node:
 
 func _bank_guard(mode: String) -> void:
 	var m := await lab_match(BOOK[ID], {"foe":"still"})
-	await lane(m,3.28,5.0)
+	# Same settled close lane as the paid Rubber Carom Nova in pair_wave_kit.
+	# The wands and planted feet separate the bodies further during drawing.
+	await lane(m,1.5,2.6)
 	var f := m.wizard(1).f
 	var ci: CasterInput = m.inputs[1]
 	var front := mode == "front"
@@ -178,6 +187,9 @@ func _bank_guard(mode: String) -> void:
 			if body == f and info.get("school","") == "size":
 				shoves.append(info.v))
 		await Kit.steps(self,HZ/2)
+		print("RUBBER_RANGE ",mode," actual=",w.gap," radius=",w.radius," clear=",w.clear_path," blows=",blows.size())
+		t.check(w.gap>0.0 and w.gap<=w.radius and w.clear_path,
+				mode+" moving shin in the open Nova lane (gap %.3f, radius %.3f, clear %s)" % [w.gap,w.radius,w.clear_path])
 		t.check(not w.incoming.is_zero_approx() and notes.has("landed"),mode+" actual Nova crosses the moving shin")
 		if mode in ["front","side"]:
 			t.check(w.covers_blow == front and w.covers_bounce != front,mode+" the Ward covers just one of the two directions")
