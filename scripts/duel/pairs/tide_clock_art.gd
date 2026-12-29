@@ -144,6 +144,22 @@ static func paint(c: Node, out: Array, t: float) -> void:
 		var a: Vector3 = q.a
 		var b: Vector3 = q.b
 		var fade := clampf((float(q.end) - float(c.age)) * 6.4, 0.09, 1.0)
+		if c.spec.subject=="time" and c.spec.payload=="illusion" and c.spec.form=="beam":
+			# One long slow field. The end dials and two lines of ticks
+			# describe its extent without stacking bubbles over the echo.
+			var reach := float(q.r)*fade
+			for pivot: Vector3 in ([a,b] if a!=b else [a]):
+				for i in 12:
+					var radial := side.rotated(d,TAU*i/12.0)
+					var point := pivot+radial*reach
+					out.append(VoxelShape.cube(point,0.092 if i%3==0 else 0.064,HONEY if i%3==0 else BRASS,0.81))
+			if a!=b:
+				var steps := clampi(ceili(a.distance_to(b)/0.35),2,48)
+				for sign_: int in [-1,1]:
+					for i in range(1,steps):
+						var point := a.lerp(b,float(i)/steps)+side*sign_*reach
+						out.append(VoxelShape.cube(point,0.066,HONEY if i%4==0 else BRASS,0.71))
+			continue
 		var n := clampi(ceili(a.distance_to(b) / 1.38), 1, 11) if a != b else 0
 		var few: bool = n > 0 or c.pockets.size() > 3
 		for i in n + 1:

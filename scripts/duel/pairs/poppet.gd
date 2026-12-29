@@ -159,6 +159,12 @@ func retire() -> void:
 
 
 func paint(out: Array) -> void:
+	const Filament := preload("res://scripts/duel/pairs/wing_etch.gd")
+	if held>=0.0 and not jet.is_empty():
+		var tip_: Vector3 = jet.from+UP*0.093
+		var end_: Vector3 = jet.to+UP*0.093
+		for link: int in 9:
+			Filament.line(out,tip_.lerp(end_,link/9.0),tip_.lerp(end_,(link+1)/9.0),0.061,Color("ff9eab"),1.18)
 	super(out)
 	var t := 0.0 if calm else age
 	for q: Dictionary in echoes.values():

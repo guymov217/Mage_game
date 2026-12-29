@@ -82,7 +82,8 @@ func attack(me: Dictionary, foe: Dictionary, symbols: Array, plain: Dictionary) 
 	bot._note("pair", {"pair": pick.pair, "why": pick.why})
 	var plan := {"symbols": glyphs, "ending": pick.form, "size": rules.sizes[1], "noise": rank.noise, "charge_s": 0.0,
 		"speed": float(rules.speed) * float(rank.speed_k), "delay": 0.0, "feint": false, "echo": false, "high": bool(pick.get("high", false)), "arm": bool(pick.get("arm", false))}
-	if pick.pair == "space+size" and pick.form in ["bolt", "wall"]:
+	# These Space-first Bolts place a gate on the ground at the chime.
+	if (pick.pair == "space+size" and pick.form in ["bolt", "wall"]) or (pick.pair == "space+illusion" and pick.form == "bolt"):
 		plan["gate_floor"] = true
 	if pick.form == "bolt" and bool(pick.get("instant", false)):
 		plan["instant_subject"] = ids[0]

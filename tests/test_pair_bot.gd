@@ -3744,6 +3744,40 @@ func test_a_gate_an_illusion_and_the_high_drop_can_reach_a_runner() -> void:
 	m.casters[1].forms_allowed = []
 	await Kit.close(self, m)
 
+
+func test_false_gate_bolt_aims_for_visible_crossing_at_chime() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "visible crossing"):
+		await Kit.close(self, m)
+		return
+	m.bot._seen["incoming"] = []
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).slide(UP).normalized()
+	var far := runner.merged({"pos": me.pos + axis * 8.4}, true)
+	var plain := {"symbols": ["star"], "ending": "bolt"}
+	m.casters[1].forms_allowed = ["bolt"]
+	# A running foe makes the reverse order's stationary Bolt unavailable.
+	var stride := axis.cross(Vector3.UP) * 2.9
+	var crossing := far.merged({"vel":stride + Vector3.UP * 0.7}, true)
+	var gate: Dictionary = plain
+	for _attempt in 48:
+		gate = sense.attack(me, crossing, BOOK.shell_game, plain)
+		if gate != plain:
+			break
+	t.eq(gate.symbols, BOOK.false_gate, "False Gate at the crossing")
+	var age := 0.26
+	var normal := Vector3(1.0, 1.2, 3.0)
+	var foot: Vector3 = far.pos + stride * (age + Tuning.f("combo.space_exit_telegraph_s")) * float(m.bot.brain.rank.lead_k)
+	foot.y = float(me.floor_y)
+	t.check(sense.gate_target(normal, gate, "space", "bolt", me, crossing, age).is_equal_approx(foot), "lead the visible footfall until the gate opens")
+	t.eq(sense.gate_target(normal, gate, "illusion", "bolt", me, crossing, age), normal, "bad colour keeps the usual aim")
+	t.eq(sense.gate_target(normal, gate, "space", "bolt", me, {}, age), normal, "no sight through cover")
+	t.eq(sense.gate_target(normal, gate, "space", "beam", me, crossing, age), normal, "a beam keeps its own aim")
+	m.casters[1].forms_allowed = []
+	await Kit.close(self, m)
+
 func test_lift_a_double_delay_a_step_or_steal_a_tell() -> void:
 	var m := await _thinker()
 	var sense: Sense = m.bot._pairs

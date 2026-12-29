@@ -195,6 +195,12 @@ func _facet(out: Array,at: Vector3,r: float,t: float) -> void:
 
 
 func paint(out: Array) -> void:
+	const Filament := preload("res://scripts/duel/pairs/wing_etch.gd")
+	if held>=0.0 and not jet.is_empty():
+		var tip_: Vector3 = jet.from+UP*0.0
+		var end_: Vector3 = jet.to+UP*0.0
+		for link: int in 9:
+			Filament.line(out,tip_.lerp(end_,link/9.0),tip_.lerp(end_,(link+1)/9.0),0.083,Color("ffd782"),1.18)
 	# Unopened marks and held beams retain their flight cues.
 	if fields.is_empty() or not jet.is_empty() or not trap.is_empty() or coat>0.0:
 		Etch.paint(self,out)

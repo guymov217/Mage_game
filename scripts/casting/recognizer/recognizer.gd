@@ -1155,9 +1155,16 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 	# An enclosing sweep can finish on a tangent that looks like a
 	# Bolt. A nearly exact square closure followed by acceleration
 	# and a separate full turn is still a ring, even on the same curl.
+	# A small tangent at the far rim may be classified as a straight
+	# flick. Only reconsider a drop that closes at a local minimum
+	# then accelerates into a separate enclosing revolution.
+	var rim_flick: bool = hyps.size() == 1 and hyps[0].kind == "straight" and hyps[0].ending == "bolt" \
+			and total - cum[int(hyps[0].cut)] <= 2.0 * total * float(_nova_deep[2])
 	if k0 > f.first_k and sj >= 8 and inner_stops.is_empty() and _has_power("nova") and corners.size() >= 3 \
-			and hyps.all(func(h: Dictionary) -> bool: return h.kind == "closing" and h.ending == "bolt"):
-		for join in range(sj - 2, mini(sj + 3, n - 9)):
+			and (rim_flick or hyps.all(func(h: Dictionary) -> bool: return h.kind == "closing" and h.ending == "bolt")):
+		for join in range(sj - 2, mini(sj + (4 if rim_flick else 3), n - 9)):
+			if rim_flick and cum[join + 1] - cum[join] < _jump * (cum[join] - cum[join - 1]):
+				continue
 			var inside := pts.slice(0, join + 1)
 			var outer := pts.slice(join)
 			var inner_box := _bbox(inside)
@@ -1171,7 +1178,7 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			var drop_rim: bool = shape.label == "drop" and hyps.size() == 1 \
 					and total - cum[int(hyps[0].cut)] <= 2.0 * total * float(_nova_deep[2]) \
 					and gap < pts[join - 1].distance_to(pts[0]) and gap < pts[join + 1].distance_to(pts[0])
-			if (shape.label == "square" or drop_rim) and float(shape.score) >= 0.90:
+			if ((not rim_flick and shape.label == "square") or drop_rim) and float(shape.score) >= 0.90:
 				hyps.push_front({"kind":"nova","cut":join,"ending":"nova","p":1.0,"cue":1.0,"charge":0.0,"dir":Vector2.ZERO,
 					"gpts":inside,"closes":false,"xloops":0,"apex":join,"stop_cue":false,"tail_need":INF})
 				break
@@ -1269,8 +1276,17 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 						and c2 == int(hyps[0].cut) and int(hy.cut) == c2 + 1 and lead_sr.get("label", "") == "C" \
 						and float(lead_sr.score) < 0.75:
 					var arch := _search(hy.gpts, syms, opts, strict)
-					if arch.label == "omega" and arch.score >= 0.90 and arch.score >= lead_sr.score + 0.2:
-						continue
+					if arch.label == "omega" and arch.score >= lead_sr.score + 0.2:
+						if arch.score >= 0.90:
+							continue
+						# A rounded arch may score lower even on a clean read.
+						# A single extra point must complete the missing foot
+						# at both sampling scales. The cuts still compete below.
+						if arch.score >= Tuning.f("quality.clean_min") and lead_loops == 0 \
+								and lead_sr.feat[GlyphStructure.F_FOOT] >= 90.0 and lead_sr.feat[GlyphStructure.F_FEET] < 45.0 \
+								and arch.feat[GlyphStructure.F_FEET] >= 90.0 and arch.feat[GlyphStructure.F_SPLAY] >= 45.0 \
+								and arch.feat[GlyphStructure.F_CROSS] == 0.0 and not q._own_labels.has("omega") and not q._own_labels.has("C"):
+							continue
 				dup = true
 				break
 		if dup:
