@@ -156,6 +156,7 @@ func begin(w: Wizard, lock: Vector3, stroke: Stroke) -> void:
 	lock_point = lock
 	crosshair = stroke.crosshair
 	m_per_px = Tuning.f("trace.size_m_per_screen_h") / stroke.screen_height()
+	var borrowed: Weapon = w.held_wand()
 	if is_instance_valid(borrowed) and borrowed.has_meta(&"heartwood_twigs"):
 		set_meta(&"ord_nib_speed",minf(Tuning.f("combo.regrow.wand_drag"),float(get_meta(&"ord_nib_speed",1.0))))
 	_unscaled_m_per_px = m_per_px

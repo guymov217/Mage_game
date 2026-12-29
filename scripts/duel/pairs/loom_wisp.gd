@@ -33,6 +33,12 @@ func targetable(f: Fighter) -> bool:
 	return super(f) and WispBody.hostile(self, f) and not f.untouchable
 
 
+# Story receipts recheck allegiance after the sweep reserved this body.
+# targetable() would reject its own reservation in struck.
+func eligible(f: Fighter, _self_ok := false) -> bool:
+	return not retired and WispBody.hostile(self, f) and home.can_hit(f) and not f.untouchable and not DuelDodge.passing(f) and not blocked.has(f.get_instance_id())
+
+
 func bolt() -> void:
 	var p := throw_body("shadow", budget, _arrived.bind(1.0), Night.wisp.bind(look, spec.payload, _quiet),
 		ev.tip, ev.aim_dir, by_size("wisp_mps"))
