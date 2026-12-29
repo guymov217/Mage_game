@@ -258,6 +258,14 @@ func retire() -> void:
 
 func paint(out: Array) -> void:
 	var t := 0.0 if quiet else age
+	if held>=0.0 and not jet.is_empty():
+		# Pinfeathers travel along the live listening line.
+		Line.line(out,jet.from,jet.to,0.091,Song.GOLD,1.18)
+		var span: Vector3 = jet.to-jet.from
+		var vane := span.cross(UP).normalized()
+		for i: int in 11:
+			var tip: Vector3 = jet.from+span*fposmod(float(i)+t*2.1,11.0)/11.0
+			Line.line(out,tip,tip+vane*0.12-span.normalized()*0.095,0.045,Color("ffe8ba"),1.12)
 	for body: Bird in birds:
 		Song.draw(out,body,t)
 		if body.mode=="perch" or spec.form=="wall":

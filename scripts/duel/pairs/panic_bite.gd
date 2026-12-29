@@ -199,6 +199,16 @@ func retire() -> void:
 
 func paint(out: Array) -> void:
 	var t := 0.0 if quiet else age
+	if held>=0.0 and not jet.is_empty():
+		# Opposing teeth close in waves along the live hunting line.
+		var span: Vector3 = jet.to-jet.from
+		for j: int in 8:
+			var gum: Vector3 = jet.from+span*(j/8.0)
+			Pack.Etch.line(out,gum,gum+span/8.0,0.098,Pack.HONEY,1.14)
+			var jaw := UP*(0.156+0.043*sin(t*8.0-j))
+			var fang: Vector3 = gum+span*(0.36/8.0)
+			Pack.Etch.line(out,gum+jaw,fang,0.052,Pack.CREAM,1.07)
+			Pack.Etch.line(out,gum-jaw,fang,0.052,Pack.MAGENTA,1.13)
 	for body: Runner in pets:
 		if not body.exposed:
 			continue

@@ -428,6 +428,14 @@ func _bell(out: Array,at: Vector3,k: float,t: float) -> void:
 
 func paint(out: Array) -> void:
 	var t := 0.0 if quiet else age
+	if held>=0.0 and not jet.is_empty():
+		# Short tendrils ripple beneath the feed to the live contact.
+		var span: Vector3 = jet.to-jet.from
+		for j: int in 8:
+			var knot: Vector3 = jet.from+span*(j/8.0)
+			Ink.line(out,knot,knot+span/8.0,0.093,LILAC,1.16)
+			var fringe: Vector3 = knot+span*(0.5/8.0)
+			Ink.line(out,fringe,fringe-UP*(0.146+0.044*sin(t*7.0-j)),0.05,CREAM,1.07)
 	for gate: Dictionary in gates:
 		var a: Vector3 = gate.at
 		for i in 3:

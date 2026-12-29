@@ -297,6 +297,12 @@ func _cub(out: Array,body: Cub,t: float) -> void:
 
 func paint(out: Array) -> void:
 	var t := 0.0 if quiet else age
+	if held>=0.0 and not jet.is_empty():
+		# Distinguish the moving hand of the clock from the residual glass.
+		Etch.line(out,jet.from,jet.to,0.094,HONEY,1.17)
+		for i: int in 12:
+			var point: Vector3 = jet.from.lerp(jet.to,(i+0.5)/12.0)
+			Etch.line(out,point-UP*0.069,point+UP*(0.138 if i%3==0 else 0.077),0.052,Color("fff6db"),1.01)
 	for body: Cub in pets:
 		_cub(out,body,t)
 	for q: Dictionary in bubbles:
