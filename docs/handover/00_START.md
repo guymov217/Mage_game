@@ -1,14 +1,14 @@
 # Ordan · Continue here, Claude Code
 
-**29 December 2026, 22:20 Israel · 453 of 756 ordered pairs verified.** The count includes 285 earlier approvals and 168 focused local approvals. 303 remain, including one paused. The last film covered 358–407. Next film at 457, in 4 new approvals. No full merge test yet.
+**29 December 2026, 22:32 Israel · 453 of 756 ordered pairs verified.** The count includes 285 earlier approvals and 168 focused local approvals. 303 remain, including one paused. The last film covered 358–407. Next film at 457, in 4 new approvals. No full merge test yet.
 
 ## Open the right checkout
 
 This documentation branch carries the handover only. The current code is in the existing local Git worktrees on the development machine. The remote source branch alone is behind. Do not start from this branch's game files or from the old handover.
 
 1. At the local Codex project root read the last entries of `work/ordan_continuity.md`. Run `git -C outputs/Mage_game worktree list`. Find `focusRelay29BB` on the dedicated development drive. Check `git status -sb` and `git log -3 --oneline` in the named worktrees. Preserve newer edits and active runs.
-2. From the project root run `python -B -X utf8 work/ordan_combo_status.py` to read the private evidence ledger. Inspect `work/qaLine27/nextBV29` for the latest projection. Do not relaunch the preceding tests.
-3. If a worktree is missing, recover the pinned refs from the local Git common directory. A verified incremental backup beside the local and evidence directories, `Ordan-resume-453.bundle`, contains AW, AX, AT, AY, BA, AZ and BB below. It requires `a6145c9b7599bf7a340a58fb196ec5a42562b53a` from `origin/game/aq-ar-proof-2026-12-29`. Run `git bundle verify <bundle>`, then `git bundle list-heads <bundle>`. Fetch selected refs into fresh recovery branches only. Backup SHA-256 `50fa1dd55b6b10a855bd2dc1f1983d0290450a9146d9ad25b3947ec14311a4c0`. Evidence and the orchestration scripts stay on the development machine.
+2. From the project root run `python -B -X utf8 work/ordan_combo_status.py` to read the private evidence ledger. Run `python -B -X utf8 work/qaLine27/nextBV29/retry_be.py --plan` to review just the failed methods in completed jobs. Inspect live logs while the other jobs finish. Do not relaunch the preceding tests.
+3. If a worktree is missing, recover the pinned refs from the local Git common directory. A verified incremental backup beside the local and evidence directories, `Ordan-resume-453-BB1.bundle`, contains AW, AX, AT, AY, BA, AZ, BB, BC and BD below. It requires `a6145c9b7599bf7a340a58fb196ec5a42562b53a` from `origin/game/aq-ar-proof-2026-12-29`. Run `git bundle verify <bundle>`, then `git bundle list-heads <bundle>`. Fetch selected refs into fresh recovery branches only. Backup SHA-256 `31630f31033286fd4a22fac18cb08d0c197c1172fa3bae986a5b01982cc815ad`. Evidence and the orchestration scripts stay on the development machine.
 
 ## Completed
 
@@ -22,7 +22,11 @@ BR and BS are closed. Final receipts `brlast`, `bsthree` and `bslast` added nine
 
 ## Resume here · BV and BW
 
-Use `game/bv-bw-focus-2026-12-29` at `91057cadcc41492a186d2754dc109aee64aa4442` as the clean base. Check for newer commits first. Next up are both orders of Chaos with Fire, Ice, Water, Earth, Telekinesis and Air. **No BV or BW order is approved yet.** The twelve source drafts, their two bot additions and the reviewed issues patches are local. Prepare a scoped projection from `work/pairs26bv1` through `pairs26bw6` and the matching `work/qaLine27/bv` and `bw` reviews. Verify the resolved roll, owner, paid cost and real impact for each affected form. The random outcome must agree with the visible spell and its actual consequence. Avoid double counting a child spell. The four next approvals trigger the 408–457 video.
+**All 48 new scripts compiled. No new Chaos orders have been approved yet.** Both orders of Chaos with Fire, Ice, Water, Earth, Telekinesis and Air were staged on BB0 `91057cadcc41492a186d2754dc109aee64aa4442`. BB1 includes the paid contact point for the Flood and Cyclone cards, a local name fix in Landslide, and explicit types for the wind ray and water floor. Use the local refs below.
+
+- BB1 has six scoped jobs, two for first drawings and four for targeted game checks. Inspect `focused29_BB1BVBW` and `nextBV29/proof_bb.py`. Keep the successful cases. In the first Earth → Chaos run, the doubled Earth gain and Ice remnant checks failed. Investigate the actual card, payment and loose fragments. BE starts at BB1 and is reserved for corrections.
+- BC1 has the live audio and duel jobs. BD1 has the BV camera queue. Inspect `nextBVSound29/proof_bc.py --status` and the BD1 results before adding work. These are submitted jobs, not approvals. Confirm the actual native actor and original opponent impact, budget and counterplay for each rolled card.
+- The 408–457 video is four approvals away. The private cut list already contains 46 orders and 184 shots. Use exactly the next four additions, then check all captions against the actual effects and verify held Rays and audio before delivery.
 
 | Worktree | Branch | Pinned local commit |
 |---|---|---|
@@ -32,7 +36,10 @@ Use `game/bv-bw-focus-2026-12-29` at `91057cadcc41492a186d2754dc109aee64aa4442` 
 | AY | game/bt-bu-contact-2026-12-29 | f1fe41aae3d6da65625a33eebdd33bb2e8a86280 |
 | AZ | game/bt-bu-repairs-2026-12-29 | 091c388a5ce324ddee8b64d483e94c9a88da9da4 |
 | BA | game/bt-bu-pen-2026-12-29 | 7d7dd464312ae4d998b39271a3b815ce4e19c651 |
-| BB | game/bv-bw-focus-2026-12-29 | 91057cadcc41492a186d2754dc109aee64aa4442 |
+| BB | game/bv-bw-focus-2026-12-29 | 7f56dc590a3f558a5516674c21b17648a0bdca44 |
+| BC | game/bv-bw-sound-2026-12-29 | de58e08c005c18bc1fee8f35e330f083fcc07a76 |
+| BD | game/bv-bw-contact-2026-12-29 | a92ca58e01e4d0ad3f628347778d3791af1dc238 |
+| BE | game/bv-bw-repairs-2026-12-29 | starts at BB1 |
 
 ## Rules for each completed task
 
