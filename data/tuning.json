@@ -11651,6 +11651,43 @@
     "impl": true,
     "doc": "A single heavy skeleton uses the scale of the travelling femur. It climbs low steps and stamps at its own feet."
   },
+  "lab.scale_vertigo": {
+    "value": {
+      "strike_mps": 17.76,
+      "life_s": 11.35,
+      "arm_s": 0.61,
+      "beam_m": 15.8,
+      "coat_m": 2.67,
+      "reach_m": 1.92,
+      "read_s": 0.034,
+      "rune_m": 1.58,
+      "wall_n": 5,
+      "half_m": 2.21,
+      "wall_m": 1.38,
+      "raise_m": 2.39,
+      "nova_m": 4.13,
+      "ring_m": 2.37,
+      "burst_m": 4.39,
+      "zone_s": 1.67,
+      "damage_n": 9,
+      "speed_mps": 20.9,
+      "burst_deg": 13.1,
+      "beam_width": 0.37,
+      "bolt_m": 0.09,
+      "pit_m": 0.053,
+      "impact": 0.48,
+      "push_mps": 1.56,
+      "radius_m": 0.124,
+      "span_s": 5.0
+    },
+    "impl": true,
+    "doc": "Size then Psychic. Sight at accepted contact distorts only ground range for the payload share of span_s."
+  },
+  "combo.vertigo.range_mult": {
+    "value": 0.64,
+    "impl": true,
+    "doc": "Fraction of intended horizontal ground range. Reversed Size uses the reciprocal."
+  },
   "lab.waxing": {
     "value": {
       "strike_mps": 17.76,

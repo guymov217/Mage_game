@@ -10825,6 +10825,56 @@
       }
     ]
   },
+  "size+psychic": {
+    "script": "res://scripts/duel/pairs/scale_vertigo.gd",
+    "tuning": "lab.scale_vertigo",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Fan the lenses across a close approach."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Set a refracting screen across the runner’s path."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Hold the broad lens on a stationary opponent."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Give the lens room to swell before contact."
+      }
+    ]
+  },
   "size+blades": {
     "script": "res://scripts/duel/pairs/waxing.gd",
     "tuning": "lab.waxing",
