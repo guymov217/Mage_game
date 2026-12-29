@@ -598,6 +598,8 @@ test_pairs_wave3s
 test_pairs_rolling_smoke
 test_pairs_snuffer
 test_pairs_hood_down
+test_pairs_sundial
+test_pairs_sundial_read
 test_pairs_shadow_stake
 test_pairs_blind_hem
 test_pairs_dark_slit
