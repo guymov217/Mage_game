@@ -121,21 +121,9 @@ func _sweep_loss(witness: Dictionary, a) -> bool:
 
 
 ## Every form of `ids` on a man: it moves him, takes matter, and leaves him alive.
-func _ap_diagnostic_form(id: String, kind: String, form: String) -> bool:
-	if not "--diag-cases-only" in OS.get_cmdline_user_args() or not OS.has_environment("ORDAN_AP_FORMS"):
-		return true
-	var key := id + "/" + kind + "/" + form
-	if not key in OS.get_environment("ORDAN_AP_FORMS").split(","):
-		return false
-	print("AP_FORM ", key)
-	return true
-
-
 func forms_on_a_man(ids: Array) -> void:
 	for id: String in ids if ONLY == "" else [ONLY]:
 		for form: String in Pairs.forms_of(BOOK[id]):
-			if not _ap_diagnostic_form(id, "duel", form):
-				continue
 			await _form(id, form)
 
 
@@ -367,8 +355,6 @@ func forms_on_a_beast(ids: Array) -> void:
 	for id: String in ids if ONLY == "" else [ONLY]:
 		for form: String in Pairs.forms_of(BOOK[id]):
 			if form in ["bolt", "imbue"]:      # (the Bolt has its own tests; a Mantle answers whoever strikes its owner)
-				continue
-			if not _ap_diagnostic_form(id, "toad", form):
 				continue
 			var d := await room("alchemy_toad")
 			var a: Creature = d.active[0]
