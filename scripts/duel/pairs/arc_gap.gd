@@ -155,7 +155,7 @@ func _snag(h: HitEvent, sleeve: VoxelPart) -> void:
 	if retired or coat <= 0.0 or not is_instance_valid(sleeve):
 		return
 	coat = 0.0
-	_reply = {"slot": h.caster_id, "at": sleeve.global_position}
+	_reply = coat_hit(h, sleeve.global_position)
 	note("burst_coat", sleeve.global_position)
 	splash(sleeve.global_position, -h.velocity.normalized(), 14, 3.0, 0.045, _impact_colors(), 1.3)
 
@@ -167,13 +167,19 @@ func _answer() -> void:
 		return
 	var at: Vector3 = sender.at
 	for f: Fighter in others():
-		if (not f is Creature and sender.slot != f.slot) or DuelDodge.passing(f):
+		if not coat_from(f, sender) or DuelDodge.passing(f):
 			continue
 		var p := brushes(f, at, float(cfg.reach_m)) if f is Creature else Lips.hand(f, at)
-		if p != null and at.distance_to(p.global_position) <= float(cfg.reach_m) and sees(at, p.global_position):
-			_slice(f, p, p.global_position, at.direction_to(p.global_position), 1.0)
-			note("caught", p.part_name)
+		if not is_instance_valid(p):
 			return
+		var touch := p.global_position
+		if f is Creature:
+			touch = p.to_global(p.to_local(at).clamp(-p.half_ext, p.half_ext))
+		if at.distance_to(touch) <= float(cfg.reach_m) and sees(at, touch):
+			_slice(f, p, touch, at.direction_to(touch), 1.0)
+			if struck.has(f.get_instance_id()):
+				note("caught", p.part_name)
+		return
 
 
 func _slice(f: Fighter, p: VoxelPart, at: Vector3, way: Vector3, k: float, turn := 0.0) -> void:

@@ -125,9 +125,19 @@ func _post(foot: Vector3,d: Vector3) -> void:
 	if stand.planted>=int(cfg.max_posts):
 		return
 	var seen := foot+UP*0.24
-	for offset: Vector3 in [Vector3.ZERO,-d*0.64,d.cross(UP)*0.57]:
+	var side := d.cross(UP)*0.57
+	var offsets := [Vector3.ZERO,-d*0.64,side]
+	if spec.form=="beam":
+		# The rooted stems remain physical. Grow them beside their own
+		# travelling channel so a long cast can reach the next foot.
+		if stand.planted%2==1:
+			side = -side
+		offsets = [side,-side,side-d*0.64,-side-d*0.64]
+	for offset: Vector3 in offsets:
 		if _soil(foot+offset).is_empty() or not stand.plant(foot+offset,1.0,seen):
 			continue
+		if spec.form=="beam":
+			foot += offset
 		leaves.append({"at":foot,"d":d,"born":age})
 		splash(foot+UP*0.37,d+UP*0.97,17,2.36,0.081,Leaf.LEAVES,0.69)
 		cue("root_snap",foot)

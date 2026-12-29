@@ -15,6 +15,7 @@ var tracks := []
 var old_marks := []
 var bindings := []
 var caught := {}
+var initiating_blow := {}
 var uprooted := {}
 var stamps := []
 var terrain := {}
@@ -229,6 +230,7 @@ func _answer(h: HitEvent,p: VoxelPart) -> void:
 	if retired or not is_instance_valid(p):
 		return
 	coat = 0.0
+	initiating_blow = coat_hit(h,p.global_position)
 	var d := -h.velocity.slide(UP).normalized()
 	if d.is_zero_approx():
 		d = flat_aim()
@@ -238,6 +240,10 @@ func _answer(h: HitEvent,p: VoxelPart) -> void:
 
 
 func _eligible(f: Fighter) -> bool:
+	# The return travels on real ground, but a bystander straddling
+	# that line did not cause the mantle to answer.
+	if spec.form=="imbue" and (initiating_blow.is_empty() or not coat_from(f,initiating_blow)):
+		return false
 	if f==source or not home.can_hit(f) or DuelDodge.passing(f) or blocked.has(f.get_instance_id()):
 		return false
 	if f is Creature:

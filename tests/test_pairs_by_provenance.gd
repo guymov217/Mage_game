@@ -216,12 +216,26 @@ func _crowded(id: String) -> void:
 	var near_: Creature = d.active[0]
 	var f := d.wizard.f
 	var w := _watch_sweep(pairs_in(d), d.caster, near_, id, "imbue")
-	var c := await coat_in_room(d, near_, BOOK[id])
+	# A living shoulder summon cannot follow a teleport across the room.
+	# Take and settle the original stance before drawing its coat.
+	if id=="whistling_draw":
+		var start := near_.pos().slide(UP)+near_.brain.gaze_axis().slide(UP).normalized()*1.09
+		var shift := start-f.torso.global_position.slide(UP)
+		f.teleport(start,true)
+		for pose: Variant in f.feet.values():
+			if pose!=null:
+				for point: String in ["anchor","from","land"]:
+					pose[point] += shift
+		await Kit.steps(self, 3)
+	var c := await coat_in_room(d, near_, BOOK[id], id=="whistling_draw")
 	if not _paid_in_room(d, c, w, id, "imbue") or not t.check(c.lasting and _armed(c,id) and not w.affected and w.struck.is_empty(), id + " ready for a blow"):
 		await shut(d)
 		return
 	var axis := near_.brain.gaze_axis().slide(UP).normalized()
-	f.teleport(near_.pos().slide(UP) + axis * 1.09, true)
+	if id!="whistling_draw":
+		f.teleport(near_.pos().slide(UP) + axis * 1.09, true)
+	if id in BLADE_ROLLS:
+		print("COAT ORDER ",credit.key," at gap ",d.player().distance_to(near_.pos()))
 	await Kit.steps(self, 3)
 	var enemy := d.spawn("alchemy_toad", d.player().slide(UP) + UP * near_.pos().y + axis * 1.43)
 	if not t.check(is_instance_valid(enemy) and enemy != near_ and enemy.alive and near_.alive and d.active.has(near_)

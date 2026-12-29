@@ -240,7 +240,7 @@ func _form(id: String, form: String) -> void:
 	var shield := id=="stargrains" and form=="raise"
 	# The light beside the column protects the target from a folded
 	# shadow. Use the unlit lane to demonstrate a real ambush.
-	var open_gate := (id=="paper_menagerie" and form=="burst") or id in OPEN_GATE_LANE or side_spawn or (id=="skater" and form=="wall") or guarding or perch or shield or (id=="graft" and form=="raise")
+	var open_gate := (id=="paper_menagerie" and form=="burst") or id in OPEN_GATE_LANE or side_spawn or (id=="skater" and form=="wall") or guarding or perch or shield or (id=="graft" and form=="raise") or (id=="root_jack" and form in ["bolt","beam"])
 	# Each fighter settles about 0.6 m outward during the draw. The
 	# short guards must have the rival inside the live radius on release.
 	var guard_gap := 2.44 if id in ["locked_fold","juggler","mender","firefly"] else 3.55
@@ -292,6 +292,8 @@ func _form(id: String, form: String) -> void:
 		# Keep the portal exit clear of the column and point the
 		# returning flame or blade down the open lane.
 		spot = foot - (Vector3.RIGHT if id in ["backdraft", "rear_edge"] else Vector3(1.6, 0, 0.8))
+		if id=="sawgrass":
+			spot = foot - Vector3.RIGHT * 0.73
 	if id=="clapstones" and form!="imbue":
 		var stock: Array = call("_two", m)
 		t.check(stock.size()==2 and stock[0]!=stock[1] and stock[0].is_in_group(&"ammo") and stock[1].is_in_group(&"ammo"),
@@ -508,12 +510,12 @@ func forms_on_a_beast(ids: Array) -> void:
 ## The hostile bolt must make its first real contact with that wood.
 func _graft_guard(c: Node, enemy: Fighter, witness: Dictionary, label: String) -> void:
 	if not t.check(c.ev.stroke!=null and c.ev.mana_before>c.ev.mana_after and c.stand.trees.size()==1
-			and witness.release==c.get_instance_id(), "one paid graft planted"):
+			and witness.release==c.get_instance_id(), "graft raise one paid graft planted"):
 		return
 	var cost: float = c.ev.mana_before-c.ev.mana_after
 	var tree: Dictionary = c.stand.trees[0]
 	if not t.check(await until(HZ,func():return is_instance_valid(tree.body) and tree.rise>=0.95),
-			"the physical trunk has risen"):
+			"graft raise the physical trunk has risen"):
 		return
 	var trunk: Breakable = tree.body
 	var trunk_id := trunk.get_instance_id()
@@ -525,19 +527,26 @@ func _graft_guard(c: Node, enemy: Fighter, witness: Dictionary, label: String) -
 		"vel":direction*16.0,"g":0.0,"form":"bolt","school":"earth","mass_kg":0.22,
 		"on_contact":func(p: SolidPieces.Piece,info: Dictionary) -> void:
 			if info.first:
-				contacts.append([p.id,info.get("collider")==trunk,info.at,info.J,info.body])})
+				# Static Breakable damage is queued on the struck prop.
+				# info.J belongs to fighters and loose rigid bodies only.
+				var key := "%d|%d" % [p.cast,trunk_id]
+				var queued: Dictionary = c.court.solid._brk.get(key,{})
+				var exact: bool = info.get("collider")==trunk and queued.get("b")==trunk and queued.get("at")==info.at
+				var delivered := float(queued.get("best",0.0))
+				contacts.append([p.id,exact,info.at,delivered,info.body])})
 	var launch := bolt.pos
-	if not t.check(await until(HZ,func():return not contacts.is_empty()),"a real projectile reached the barrier"):
+	if not t.check(await until(HZ,func():return not contacts.is_empty()),"graft raise a real projectile reached the barrier"):
 		return
 	var hit: Array = contacts[0]
 	var path := launch.distance_to(hit[2])
-	t.check(hit[0]==bolt.id and hit[1] and not hit[4] and hit[3]>0.0 and path>0.05
+	var cap := SpellContact.cast_cap(bolt.cls,bolt.p0)
+	t.check(hit[0]==bolt.id and hit[1] and not hit[4] and hit[3]>0.0 and hit[3]<=cap+0.0001 and path>0.05
 			and path<launch.distance_to(defended) and bolt.caster==enemy and not bolt.ward_hit,
-			"the incoming shot hit this trunk before the caster: "+str(hit))
+			"graft raise the incoming shot hit this trunk before the caster: "+str(hit))
 	t.check(not witness.affected and witness.struck.is_empty() and c.shoots.is_empty(),
-			"the trunk grants no free attack")
-	print("%s %-12s %-6s cover cost=%.3f bolt=%d owner=%d trunk=%d travel=%.5f J=%.5f" %
-			[label,"graft","raise",cost,bolt.id,enemy.get_instance_id(),trunk_id,path,hit[3]])
+			"graft raise the trunk grants no free attack")
+	print("%s %-12s %-6s cover cost=%.3f bolt=%d owner=%d trunk=%d travel=%.5f J=%.5f cap=%.5f" %
+			[label,"graft","raise",cost,bolt.id,enemy.get_instance_id(),trunk_id,path,hit[3],cap])
 
 
 ## A raised knot only turns incoming bolts. Measure the surviving

@@ -178,6 +178,17 @@ func windy_beast(id: String, stray: bool) -> void:
 		var marks: Dictionary = c.told
 		var applied := []
 		c.body_affected.connect(func(who: Fighter): applied.append(who.get_instance_id()))
+		if id=="springpost" and not stray:
+			# The root needs soil beneath its attacker. Wait for the
+			# first landing before stepping into striking range.
+			if not t.check(await until(HZ,func():
+					if not is_instance_valid(c) or not is_instance_valid(beast) or beast.in_air():
+						return false
+					var ground_at: Vector3 = c.ground(beast.pos())
+					return ground_at.is_finite() and not c._soil(ground_at).is_empty()),
+					"the living sender planted its feet on soil"):
+				await shut(d)
+				return
 		var approach := Vector3(beast.pos().x, 0.0, beast.pos().z) + beast.brain.gaze_axis().slide(UP).normalized() * 1.41
 		if id in ["wyrm","size_thief","mantis","retriever","iron_beetle","locked_fold","juggler","fish","white_leash","vine_tail","mender","shuffle_pack","flanker"]:
 			# Move the wizard in short steps so the live companion can sweep
@@ -191,6 +202,8 @@ func windy_beast(id: String, stray: bool) -> void:
 					and not marks.has("blocked") and not marks.has("snapped") and applied.is_empty(),"the companion stays live until the strike"):
 				await shut(d)
 				return
+		elif id=="springpost" and not stray:
+			_arc_stance(me,approach)
 		else:
 			me.teleport(approach,true)
 		await Kit.steps(self, 3)

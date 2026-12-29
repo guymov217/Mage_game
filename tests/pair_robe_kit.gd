@@ -80,6 +80,12 @@ func beast_bolt_and_coat(id: String) -> void:
 			continue
 		var d := await room("alchemy_toad")
 		var a: Creature = d.active[0]
+		if id=="springpost" and form=="bolt":
+			# Use the same open five-metre approach as the other travelling
+			# forms. The toad keeps its own movement throughout the draw.
+			var approach := (d.player()-a.pos()).slide(UP).normalized()
+			_arc_stance(d.wizard.f,a.pos().slide(UP)+approach*5.0)
+			await Kit.steps(self,20)
 		var cells: int = a.visual.cell_count()
 		var c := await coat_in_room(d, a, BOOK[id]) if form == "imbue" else await cast_at(d, a, BOOK[id])
 		if t.check(_story_receipt(c, id, form), id + " paid " + form + " in a real creature room"):
