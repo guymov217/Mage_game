@@ -134,6 +134,8 @@ func contact(q: Dictionary, f: Fighter, late: bool) -> void:
 
 
 func _confirm(h: HitEvent, f: Fighter, p: VoxelPart, res: Dictionary) -> void:
+	if get_meta(&"rolled_receipt","")=="chaos+blades":
+		return
 	if retired or _finished or h.get_meta(&"drop_cast", 0) != get_instance_id() or not h.has_meta(&"prior_stage"):
 		return
 	if not is_instance_valid(p) or p.get_instance_id() != int(h.get_meta(&"prior_stage")) or p.fighter != f or not eligible(f):

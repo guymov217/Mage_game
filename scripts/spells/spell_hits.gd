@@ -114,14 +114,20 @@ static func hit_dict(ev: HitEvent, part: VoxelPart, J := -1.0, face: Variant = n
 		h["pure_edge"] = true
 	# Only a marked overhead payload. Re-evaluate available tissue when
 	# the queued event is drained so simultaneous cuts share no allowance.
-	if ev.get_meta(&"pair", "") in ["gravity+blades", "space+blades", "size+blades"] and ev.kind == "cut" and not ev.can_sever and ev.has_meta(&"drop_limit") and ev.has_meta(&"bone_safe") and is_instance_valid(part):
+	if ev.get_meta(&"native_edge",ev.get_meta(&"pair", "")) in ["gravity+blades", "space+blades", "size+blades"] and ev.kind == "cut" and not ev.can_sever and ev.has_meta(&"drop_limit") and ev.has_meta(&"bone_safe") and is_instance_valid(part):
 		h["drop_room"] = maxi(0, int(ev.get_meta(&"drop_limit")) - (part.fx.size() - part.alive_count))
 		h.chip.shape = "slice"
 	if ev.has_meta(&"necrotic_cut") and ev.kind == "cut":
 		h["necrotic_cut"] = true
 	if ev.has_meta("bone_safe"):
-		h["bone_safe"] = true   # (it bruises the bone and stops at it, never cracks it: a rune's blow, DESIGN rule 1)
-	if ev.get_meta(&"pair", "") == "arcane+blades" and ev.kind == "cut" and ev.has_meta(&"unlace") and h.has("bone_safe") and not ev.can_sever:
+		h["bone_safe"] = true
+	if ev.get_meta(&"pair","")=="chaos+blades" and ev.has_meta(&"blade_draw") and type=="edge":
+		h["nosever"] = true
+		h["bone_safe"] = true
+		if ev.has_meta(&"blunt_lottery"):
+			h.impulse = float(h.impulse)*0.47
+			h["chunk"] = minf(0.16,float(h.get("chunk",1.0)))   # (it bruises the bone and stops at it, never cracks it: a rune's blow, DESIGN rule 1)
+	if ev.get_meta(&"native_edge",ev.get_meta(&"pair", "")) == "arcane+blades" and ev.kind == "cut" and ev.has_meta(&"unlace") and h.has("bone_safe") and not ev.can_sever:
 		h["seam_safe"] = true
 		h.chip.shape = "slice"
 	if not ev.can_sever or not sever:
@@ -305,7 +311,7 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 	else:
 		HitChips.before(f, part, h)   # (the clothes' share of the blow first: HitChips)
 	# A hot edge seals only its own cut. Snapshot at the actual hit, after any older queued blow.
-	if ev.get_meta(&"pair", "") == "blood+blades" and ev.has_meta(&"edge_stamp") and ev.kind == "cut" and not ev.can_sever and h.has("bone_safe"):
+	if ev.get_meta(&"native_edge",ev.get_meta(&"pair", "")) == "blood+blades" and ev.has_meta(&"edge_stamp") and ev.kind == "cut" and not ev.can_sever and h.has("bone_safe"):
 		h.chip.shape = "slice"
 		h.chip.crimson = true
 	var cautery := ev.has_meta(&"char_s") and float(h.impulse) > 0.0

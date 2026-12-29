@@ -26,7 +26,10 @@ var _touched := {}
 
 
 func start() -> void:
-	prop = Stock.nearest(court, source.torso.global_position, spec.payload == "earth", spec.payload == "beasts", float(cfg.nova_m) if spec.payload=="beasts" and spec.form=="nova" else 0.0)
+	if has_method(&"wake_stock"):
+		prop = call(&"wake_stock")
+	else:
+		prop = Stock.nearest(court, source.torso.global_position, spec.payload == "earth", spec.payload == "beasts", float(cfg.nova_m) if spec.payload=="beasts" and spec.form=="nova" else 0.0)
 	if get_meta(&"rolled_receipt","")=="chaos+fire":
 		if prop.get("kind","") not in ["wood","paper","straw"]:
 			prop = {}

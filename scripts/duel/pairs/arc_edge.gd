@@ -133,7 +133,7 @@ func landed_edge(_f: Fighter, _p: VoxelPart, _h: HitEvent, _res: Dictionary) -> 
 
 
 func _landed(h: HitEvent, f: Fighter, p: VoxelPart, res: Dictionary) -> void:
-	if retired or h.get_meta(&"arc_local", -1) != cast_id or h.kind != "cut" or h.get_meta(&"pair", "") != spec.subject + "+" + spec.payload:
+	if retired or h.get_meta(&"arc_local", -1) != cast_id or h.kind != "cut" or h.get_meta(&"native_edge",h.get_meta(&"pair", "")) != spec.subject + "+" + spec.payload:
 		return
 	if not is_instance_valid(f) or f is Creature or not is_instance_valid(p) or p.severed or p.missing or p.stone or res.is_empty() or res.get("blocked", false) or res.get("deflected", false):
 		return

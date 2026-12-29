@@ -76,7 +76,7 @@ static func qualifies(p: VoxelPart, size: int, form: String, sharp: bool) -> boo
 
 
 func strike(f: Fighter, part: VoxelPart, at: Vector3, way: Vector3, J: float, school: String, kind := "cut", heat := 0.0) -> HitEvent:
-	var eligible := qualifies(part,spec.size_class,spec.form,not _dull)
+	var eligible := qualifies(part,spec.size_class,spec.form,not _dull) and get_meta(&"rolled_receipt","")!="chaos+blades"
 	var h := super(f,part,at,way,J,school,kind,heat)
 	if h != null:
 		if not f is Creature:
@@ -122,7 +122,7 @@ func _snap(s: Dictionary) -> void:
 	var h: HitEvent = s.h
 	var f: Fighter = s.f
 	var p: VoxelPart = s.p
-	if _spent or not home.can_hit(f) or SpellHits.severed_once(h) or not qualifies(p,spec.size_class,spec.form,true):
+	if get_meta(&"rolled_receipt","")=="chaos+blades" or _spent or not home.can_hit(f) or SpellHits.severed_once(h) or not qualifies(p,spec.size_class,spec.form,true):
 		return
 	_spent = true
 	_cast["severed_part"] = String(p.part_name)

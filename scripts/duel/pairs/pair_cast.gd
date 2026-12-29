@@ -207,6 +207,20 @@ func feet_point() -> Vector3:
 
 
 ## Whether his raised Ward takes something of this cast coming along `way`. The pane pays once per cast.
+func mark_blade_roll(h: HitEvent) -> void:
+	var order := String(get_meta(&"rolled_receipt",""))
+	if order not in ["blades+chaos","chaos+blades"]:
+		return
+	h.set_meta(&"blade_draw",cast_id)
+	h.set_meta(&"native_edge",spec.subject+"+"+spec.payload)
+	h.set_meta(&"pair",order)
+	if order=="chaos+blades":
+		h.can_sever = false
+		h.set_meta(&"bone_safe",true)
+		if has_meta(&"dull_lottery"):
+			h.set_meta(&"blunt_lottery",true)
+
+
 func fuel_soaked(f: Fighter) -> bool:
 	if get_meta(&"rolled_receipt","")!="chaos+fire" or not is_instance_valid(f):
 		return false
@@ -273,6 +287,7 @@ func strike(f: Fighter, part: VoxelPart, at: Vector3, way: Vector3, J: float, sc
 	h.can_sever = false
 	h.set_meta("no_auto_ignite", true)
 	h.set_meta(&"pair", get_meta(&"rolled_receipt",spec.subject + "+" + spec.payload))
+	mark_blade_roll(h)
 	if spec.subject=="telekinesis" and spec.payload=="sound" and has_meta(&"clap_side"):
 		h.set_meta(&"clap_side",get_meta(&"clap_side"))
 	if get_meta(&"rolled_receipt","")=="chaos+beasts" and has_meta(&"direct_fang"):

@@ -603,7 +603,7 @@ func estimate(s: Stroke) -> SpellSpec:
 
 func _price_bone_lottery(spell: SpellSpec,point: Vector3,drawn: Stroke=null) -> void:
 	if spell==null or spell.subject+"+"+spell.payload not in ["necromancy+chaos","chaos+necromancy","beasts+chaos","chaos+beasts","time+chaos","ice+chaos","chaos+ice","water+chaos","chaos+water","telekinesis+chaos","chaos+telekinesis","air+chaos","chaos+air"]:
-		if spell==null or spell.subject+"+"+spell.payload not in ["fire+chaos","chaos+fire","earth+chaos","chaos+earth"]:
+		if spell==null or spell.subject+"+"+spell.payload not in ["fire+chaos","chaos+fire","earth+chaos","chaos+earth","blades+chaos","chaos+blades"]:
 			return
 	if spell.backfire or spell.quality!=RecognitionResult.Quality.CLEAN or not is_instance_valid(wizard) or not is_instance_valid(wizard.f):
 		return
@@ -636,6 +636,10 @@ func _price_bone_lottery(spell: SpellSpec,point: Vector3,drawn: Stroke=null) -> 
 	if spell.subject=="time":
 		var fixed_roll: Variant = load("res://scripts/duel/pairs/fate_lots.gd")
 		fixed_roll.quote(manager,spell,drawn,pool.mana)
+		return
+	if spell.subject=="blades" or spell.payload=="blades":
+		var blade_roll: Variant = load("res://scripts/duel/pairs/blades_lots.gd")
+		blade_roll.quote(manager,spell,wizard.f,drawn,pool.mana)
 		return
 	if spell.subject=="earth" or spell.payload=="earth":
 		var earth_roll: Variant = load("res://scripts/duel/pairs/earth_lots.gd")
@@ -767,6 +771,8 @@ func _on_released(s: Stroke, lock: Vector3) -> void:
 		spec.set_meta(&"ord_fire_roll",_last_stroke.get_meta(&"ord_fire_roll"))
 	elif spec.subject+"+"+spec.payload in ["earth+chaos","chaos+earth"] and _last_stroke!=null and _last_stroke.has_meta(&"ord_earth_roll"):
 		spec.set_meta(&"ord_earth_roll",_last_stroke.get_meta(&"ord_earth_roll"))
+	elif spec.subject+"+"+spec.payload in ["blades+chaos","chaos+blades"] and _last_stroke!=null and _last_stroke.has_meta(&"ord_blades_roll"):
+		spec.set_meta(&"ord_blades_roll",_last_stroke.get_meta(&"ord_blades_roll"))
 	var banned := _banned_school(spec, repeated if r.echo else r)
 	unsupported = unsupported and not spec.backfire
 	if banned.is_empty() and not unsupported:

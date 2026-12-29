@@ -203,6 +203,7 @@ func strike(f: Fighter, part: VoxelPart, at: Vector3, way: Vector3, J: float, sc
 	h.set_meta(&"depth_k", by_size("depth"))
 	h.set_meta(&"no_auto_ignite", true)
 	_prepare(h)
+	mark_blade_roll(h)
 	if spec.size_class == 0 or spec.form == "rune":
 		h.set_meta(&"bone_safe", true)
 	SpellHits.set_cast(h, _cast)

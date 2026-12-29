@@ -113,6 +113,8 @@ func _edge(f: Fighter, p: VoxelPart, way: Vector3, k: float, impact := Vector3.I
 
 
 func _landed(h: HitEvent, f: Fighter, p: VoxelPart, res: Dictionary) -> void:
+	if get_meta(&"rolled_receipt","")=="chaos+blades":
+		return
 	if (retired or not is_instance_valid(walker) or not h.has_meta(&"carrier_aim") or h.get_meta(&"hunter", -1) != cast_id
 			or p.get_instance_id() != int(h.get_meta(&"carrier_aim")) or marked != p or target != f or float(res.get("dmg", 0.0)) <= 0.0 or res.get("blocked", false)
 			or not prepared(f, p) or not eligible(f) or Knockback.guarded(f) or not walker.clear_to(p.global_position)
