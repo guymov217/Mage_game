@@ -943,8 +943,11 @@ func _session(id: String, single := -1) -> void:
 						var bench_hit: Dictionary = _film_stream(bench).get("hit", {})
 						if is_instance_valid(bench.gate) and bench_hit.get("collider")==bench.gate:
 							live["bench_screen"] = true
+							# Jump with the ordinary controller when our own new
+							# cover intercepts the beam. Keep aiming by hand.
+							m.inputs[0].jump()
 							print("VW_BENCH_SCREEN frame=", _frame, " hit=", bench_hit.at, " head=", foe.head.global_position)
-					aim_at(m,foe.head.global_position+UP*foe.head.half_ext.y*0.50)
+					aim_at(m,foe.head.global_position+UP*foe.head.half_ext.y*0.82)
 				else:
 					aim_at(m, live.aim_arm.global_position if (ray or aq_demo) and live.has("aim_arm") and is_instance_valid(live.aim_arm) else foe.torso.global_position)
 			elif row[1] == "beam" and i == 200:
@@ -5201,6 +5204,10 @@ func _vw_frame(id: String,c: Node,foe: Fighter,live: Dictionary) -> void:
 			live.hold.stopped = true
 	elif live.take=="cross":
 		_vw_cross(id,c,live)
+		if id=="shadow+levitation" and live.hits.is_empty() and not live.notes.has("hop"):
+			# A running torso bobs. Measure the lift from the last step
+			# before entering the armed row, not the pose at cast time.
+			live.entry_y = foe.torso.global_position.y
 	if live.take!="cross" and (id in VW_BENCH or live.has("projectile")):
 		_vw_piece(c,live)
 	if live.hits.is_empty():
@@ -5253,9 +5260,13 @@ func _vw_frame(id: String,c: Node,foe: Fighter,live: Dictionary) -> void:
 				effect = "moon_blindfold"
 				proof = {"veil_s":c.masks[uid].end-c.age}
 		"shadow+levitation":
-			if n.get("hop",0.0)>0.16 and foe.torso.linear_velocity.y>0.16 and foe.torso.global_position.y>float(live.before.y)+0.045:
+			var base_y := float(live.get("entry_y",live.before.y))
+			if live.take=="cross" and not live.has("entry_height"):
+				live.entry_height = base_y
+				print("VW_ENTRY baseline=",base_y," cast=",live.before.y)
+			if n.get("hop",0.0)>0.16 and foe.torso.linear_velocity.y>0.16 and foe.torso.global_position.y>base_y+0.045:
 				effect = "smoke_lift"
-				proof = {"kick":n.hop,"rise":foe.torso.global_position.y-live.before.y,"up":foe.torso.linear_velocity.y}
+				proof = {"kick":n.hop,"rise":foe.torso.global_position.y-base_y,"up":foe.torso.linear_velocity.y}
 		"shadow+psychic":
 			if n.get("whisper")==uid and foe in c.ears and foe.has_meta(&"psychic_step") and not n.has("watched"):
 				var controller: Variant = foe.get_meta(&"psychic_step")

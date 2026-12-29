@@ -50,6 +50,11 @@ static func draft(out: Array, c: Node, quiet: bool) -> void:
 			var u := float(j) / n
 			var p := a.lerp(b,u)
 			var off := sin(phase + u * 26.0)
+			# The lifted and whispering wisps orbit the true contact line.
+			# Keep the filament steady while the envelope curls around it.
+			if c.spec.payload in ["levitation", "psychic"]:
+				var core := mark.lerp(Color.WHITE, 0.22)
+				out.append(VoxelShape.cube(p, 0.115, core, 1.08))
 			if c.spec.payload == "levitation":
 				p.y += 0.28 * sin(PI * u)
 			elif c.spec.payload == "lightning":
