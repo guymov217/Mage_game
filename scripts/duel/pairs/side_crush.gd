@@ -1,5 +1,5 @@
 extends "res://scripts/duel/pairs/door_cast.gd"
-const Skin := preload("res://scripts/creatures/creature_trace.gd")
+const CreatureSurfaceTrace := preload("res://scripts/creatures/creature_trace.gd")
 const BLOCK_M := 0.253
 const Stone := preload("res://scripts/duel/pairs/crater_stone.gd")
 var rocks := []
@@ -165,8 +165,8 @@ func _slab_skin(q: Dictionary, a: Creature) -> Dictionary:
 			if i in [0, 6] and j in [0, 5]:
 				continue
 			var start := mouth + side * size * (i - 3) + UP * size * (j - 2.5)
-			var hit := Skin.actor(a, start, axis * span, size * 0.5, limit)
-			if hit.is_empty() or float(hit.fraction) <= Skin.EPS:
+			var hit := CreatureSurfaceTrace.actor(a, start, axis * span, size * 0.5, limit)
+			if hit.is_empty() or float(hit.fraction) <= CreatureSurfaceTrace.EPS:
 				continue
 			var at: Vector3 = hit.position
 			if (at - mouth).dot(axis) < 0.07:

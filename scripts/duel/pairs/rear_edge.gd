@@ -1,5 +1,5 @@
 extends "res://scripts/duel/pairs/door_cast.gd"
-const Skin := preload("res://scripts/creatures/creature_trace.gd")
+const CreatureSurfaceTrace := preload("res://scripts/creatures/creature_trace.gd")
 const Edge := preload("res://scripts/duel/pairs/weight_edge.gd")
 var _fan := 0.0
 var _history := {}
@@ -77,10 +77,10 @@ func _blade_skin(q: Dictionary, a: Creature) -> Dictionary:
 	for lip: Vector3 in [Vector3.ZERO, UP * edge, side * edge, -side * edge, -UP * edge]:
 		var start := mouth + lip
 		for target: Vector3 in targets:
-			var hit := Skin.actor(a, start, target - start, 0.0)
+			var hit := CreatureSurfaceTrace.actor(a, start, target - start, 0.0)
 			if hit.is_empty():
 				continue
-			if float(hit.fraction) <= Skin.EPS:
+			if float(hit.fraction) <= CreatureSurfaceTrace.EPS:
 				break
 			var at: Vector3 = hit.position
 			if mouth.direction_to(at).dot(axis) < 0.41 or absf(at.y - q.at.y) > 2.38:
