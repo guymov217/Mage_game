@@ -192,7 +192,12 @@ func strike(f: Fighter, part: VoxelPart, at: Vector3, way: Vector3, J: float, sc
 	h.velocity = way * float(cfg.strike_mps)
 	h.mass_kg = J / float(cfg.strike_mps)
 	h.can_sever = spec.size_class >= 2 and spec.form != "rune"
-	h.set_meta(&"pair", "blades+" + spec.payload)
+	# Keep the native cutting edge, but credit the paid draw that owns it.
+	# A reserved fang must use this edge's actual contact on the body.
+	var receipt: String = get_meta(&"rolled_receipt", "blades+" + spec.payload)
+	h.set_meta(&"pair", receipt)
+	if receipt == "chaos+beasts" and has_meta(&"direct_fang"):
+		set_meta(&"direct_fang", {"f": f, "p": part, "a": at, "d": way})
 	h.set_meta(&"school_trial", true)
 	h.set_meta(&"razor", cast_id)
 	h.set_meta(&"depth_k", by_size("depth"))

@@ -121,9 +121,21 @@ func _sweep_loss(witness: Dictionary, a) -> bool:
 
 
 ## Every form of `ids` on a man: it moves him, takes matter, and leaves him alive.
+func _ap_diagnostic_form(id: String, kind: String, form: String) -> bool:
+	if not "--diag-cases-only" in OS.get_cmdline_user_args() or not OS.has_environment("ORDAN_AP_FORMS"):
+		return true
+	var key := id + "/" + kind + "/" + form
+	if not key in OS.get_environment("ORDAN_AP_FORMS").split(","):
+		return false
+	print("AP_FORM ", key)
+	return true
+
+
 func forms_on_a_man(ids: Array) -> void:
 	for id: String in ids if ONLY == "" else [ONLY]:
 		for form: String in Pairs.forms_of(BOOK[id]):
+			if not _ap_diagnostic_form(id, "duel", form):
+				continue
 			await _form(id, form)
 
 
@@ -212,7 +224,10 @@ func _form(id: String, form: String) -> void:
 	var spot := foot if form in ["rune", "raise"] else (foot - Vector3(1.0, 0, 0) if form == "wall" else f.torso.global_position)
 	var prop_wall := form == "wall" and id in ["giant_prop", "marching_prop", "usurp"]
 	var perch_wall := perch and form=="wall"
-	if prop_wall or perch_wall:
+	# The wet posts arm at 0.47 s, before the half-second entry.
+	# Keep the fighter outside until entry so it cannot erase the first impulse.
+	var pool_wall := form == "wall" and id == "false_floor"
+	if prop_wall or perch_wall or pool_wall:
 		# Begin beyond the prop's reach. A teleport after the first paid
 		# hit would erase its impulse and consume the only contact.
 		f.teleport(foot + Vector3.RIGHT * 2.0, true)
@@ -293,7 +308,9 @@ func _form(id: String, form: String) -> void:
 				t.check(not c.birds.is_empty() and not told.has("launched"),"the falcon waits until the wizard enters the wall")
 			if prop_wall:
 				t.check(c.struck.is_empty() and not told.has("paid_off"), "%s: the prop waits for entry" % id)
-			f.teleport(spot + Vector3(0.85 if prop_wall else 0.25, 0, 0), true)
+			if pool_wall:
+				t.check(c.struck.is_empty() and not told.has("paid_off"), "%s wall waits for entry" % id)
+			f.teleport(spot + Vector3(0.85 if prop_wall or pool_wall else 0.25, 0, 0), true)
 		var fast := 0.0
 		var most := 0
 		var torn := {}
@@ -348,6 +365,8 @@ func forms_on_a_beast(ids: Array) -> void:
 	for id: String in ids if ONLY == "" else [ONLY]:
 		for form: String in Pairs.forms_of(BOOK[id]):
 			if form in ["bolt", "imbue"]:      # (the Bolt has its own tests; a Mantle answers whoever strikes its owner)
+				continue
+			if not _ap_diagnostic_form(id, "toad", form):
 				continue
 			var d := await room("alchemy_toad")
 			var a: Creature = d.active[0]

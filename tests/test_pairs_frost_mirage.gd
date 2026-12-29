@@ -72,7 +72,8 @@ func test_bot_opportunities() -> void:
 
 func test_a_real_ice_band_only_displaces_a_body_across_it() -> void:
 	var m := await lab_match(BOOK[ID])
-	await lane(m,6.71,5.0)
+	# The image shifts toward -Z. Keep both sight lines clear of the courtyard columns.
+	await lane(m,6.71,-5.0)
 	var me := m.wizard(0).f
 	var f := m.wizard(1).f
 	var a := foot_of(f).lerp(foot_of(me),0.5)
@@ -90,7 +91,8 @@ func test_a_real_ice_band_only_displaces_a_body_across_it() -> void:
 
 func test_light_clears_the_optics_but_does_not_steal_the_ice() -> void:
 	var m := await lab_match(BOOK[ID])
-	await lane(m,6.71,5.0)
+	# The image shifts toward -Z. Keep both sight lines clear of the courtyard columns.
+	await lane(m,6.71,-5.0)
 	var me := m.wizard(0).f
 	var f := m.wizard(1).f
 	var c := await cast_pair(m,BOOK[ID],"bolt",foot_of(f).lerp(foot_of(me),0.5))
@@ -121,7 +123,8 @@ func test_real_fire_erases_the_shard_before_it_can_leave_a_lens() -> void:
 
 func test_the_imbued_lens_leaves_no_target_hook_after_retirement() -> void:
 	var m := await lab_match(BOOK[ID])
-	await lane(m,5.8,5.0)
+	# The image shifts toward -Z. Keep both sight lines clear of the courtyard columns.
+	await lane(m,5.8,-5.0)
 	var me := m.wizard(0).f
 	var f := m.wizard(1).f
 	var c := await cast_pair(m,BOOK[ID],"imbue",f.torso.global_position)

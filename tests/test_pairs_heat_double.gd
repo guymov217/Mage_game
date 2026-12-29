@@ -91,6 +91,10 @@ func test_the_foe_keeps_their_shadow_and_an_actual_flame_drives_the_offset_image
 			t.check(q.image.find_children("*","CollisionObject3D",true,false).is_empty() and not is_instance_valid(q.image._light),"a harmless shadowless silhouette")
 			t.check(seek.offer(owner,f,eye,at,0)==q.at and seek.offer(owner,f,eye,at,1)==at,"one seeker follows the heat, the next sees through it")
 			await Kit.steps(self,5)
+			# physics_frame fires before the cast updates the image. Compare
+			# both transforms after this tick's physics callbacks have run.
+			await get_tree().process_frame
+			t.check(not at.is_equal_approx(f.torso.global_position),"the real torso recoiled")
 			t.check(q.image.global_position.is_equal_approx(f.torso.global_position+q.offset) and absf(q.offset.length()-Tuning.f("combo.fire_illusion.offset_m"))<0.01,"the offset follows real recoil")
 			pairs_of(m).touch("water","bolt",q.ember.p.to_global(q.ember.lp))
 			t.check(notes.has("doused") and c.echoes.is_empty() and not f.has_meta(&"ord_shadow_echo"),"cooling removed the false target immediately")
