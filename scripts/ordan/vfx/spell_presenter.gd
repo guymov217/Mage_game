@@ -59,7 +59,7 @@ static func fx_school(school: String) -> String:
 ## Only substitute an authored sculpture when either glyph would otherwise
 ## fall back to a different school. Creature-only attacks keep their own art.
 static func trial_signature(first: String, second: String, radius: float) -> Dictionary:
-	var colors := preload("res://scripts/duel/school_impact.gd").PALETTE
+	var colors := preload("res://scripts/ordan/vfx/school_palette.gd").PALETTE
 	if first not in colors or (second != "" and second not in colors):
 		return {}
 	if fx_school(first)==first and (second=="" or fx_school(second)==second):

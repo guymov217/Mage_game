@@ -14,8 +14,10 @@ const JADE := Color("65ffb4")
 static func reduced(owner_: Node) -> bool:
 	var root := owner_
 	while is_instance_valid(root):
-		if root is Courtyard:
-			return is_instance_valid(root.hud) and root.hud.reduce_motion
+		# Rune geometry also runs outside a game tree, without the Save autoload.
+		# Ask the scene for its preference without importing Courtyard here.
+		if root.has_method(&"prefers_reduced_motion"):
+			return bool(root.call(&"prefers_reduced_motion"))
 		root = root.get_parent()
 	return false
 

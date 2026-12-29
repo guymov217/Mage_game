@@ -1,7 +1,7 @@
 extends MultiMeshInstance3D
 ## One draw batch. Raised ribs and flying chips follow the exact clipped
 ## segments of an academy field. The answer flies from the actual contact.
-const Palette := preload("res://scripts/duel/school_impact.gd").PALETTE
+const Palette := preload("res://scripts/ordan/vfx/school_palette.gd").PALETTE
 const U := Vector3.UP
 const CAP := 104
 var primary := Color.WHITE

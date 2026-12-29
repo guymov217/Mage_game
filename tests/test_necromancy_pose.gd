@@ -4,6 +4,26 @@ const Rib := preload("res://scripts/duel/pairs/rib_walker_art.gd")
 const Actor := preload("res://scripts/duel/pairs/rib_walker.gd")
 var t
 
+class PrefHost extends Node3D:
+	var reduced := false
+
+	func prefers_reduced_motion() -> bool:
+		return reduced
+
+
+func test_necromancy_contact_follows_the_courtyard_motion_preference() -> void:
+	const Relief := preload("res://scripts/duel/necro_relief.gd")
+	const Impact := preload("res://scripts/duel/school_impact.gd")
+	const Ground := preload("res://scripts/ordan/vfx/ground_signature.gd")
+	t.check(is_same(Impact.PALETTE, Ground.COLORS), "impact and rune share a single palette")
+	var parent := PrefHost.new()
+	add_child(parent)
+	t.check(not Relief.reduced(parent), "a court without HUD has no motion override")
+	for setting: bool in [true, false]:
+		parent.reduced = setting
+		t.eq(Relief.reduced(parent), setting, "impact honours current HUD preference")
+	parent.free()
+
 
 func _bottom(voxels: Array) -> float:
 	var base := INF

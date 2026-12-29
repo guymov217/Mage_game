@@ -11,6 +11,20 @@ const DT := 1.0 / 60.0
 const WARD := "#f3ead2"
 
 
+func test_ground_palette_covers_every_school_without_a_courtyard() -> void:
+	const Ground := preload("res://scripts/ordan/vfx/ground_signature.gd")
+	var symbols := GlyphBank.launch_symbols() + GlyphBank.academy_symbols()
+	check(symbols.size() == 28 and Ground.COLORS.size() == symbols.size(), "one palette per school")
+	for symbol: String in symbols:
+		var school := GlyphBank.school_of(symbol)
+		check(Ground.valid(school, "") and Ground.valid("necromancy", school), school + " in both positions")
+		var swatches: Array = Ground.COLORS.get(school, [])
+		check(swatches.size() == 2 and swatches[0] != swatches[1], school + " has a base and a highlight")
+		for swatch: String in swatches:
+			check(swatch.length() == 6 and Color.html_is_valid(swatch), school + " RGB swatch")
+	check(not Ground.valid("unknown", "") and not Ground.valid("fire", "unknown"), "reject unknown ink")
+
+
 # ------------------------------------------------------------------------------------------------ helpers
 
 static func _lab(c: Color) -> Vector3:

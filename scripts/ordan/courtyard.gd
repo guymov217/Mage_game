@@ -79,6 +79,12 @@ signal round_lost(slot: int, why: String)
 const TRIAL_FILL_COLOR := Color("ffe1b0")
 const TRIAL_FILL_DEG := Vector3(-27, -124, 0)
 
+
+func prefers_reduced_motion() -> bool:
+	return is_instance_valid(hud) and hud.reduce_motion
+
+
+
 ## The default scene (main.gd): the courtyard built under `parent`, with its two duellists.
 static func open(parent: Node, headless_: bool, practice := false) -> Courtyard:
 	var c := Courtyard.new()
