@@ -223,7 +223,15 @@ func drain() -> void:
 		count[fid] = int(count.get(fid, 0)) + 1
 		if e.has("local_hit"):
 			e.face = e.part.to_global(e.local_hit)
+		# A Life payload in the caster's own blood closes only its fresh
+		# cut. Snapshot at drain so earlier queued wounds are preserved.
+		var gift: bool = e.ev.has_meta(&"gift_close")
+		var prior := Vector2(e.part.bleed, e.part.artery) if gift else Vector2.ZERO
 		var res := SpellHits.apply(e.ev, e.f, e.part, float(e.J), e.face, bool(e.sever), e.get("way", Vector3.ZERO), float(e.pJ))
+		if gift and is_instance_valid(e.part) and not e.part.severed:
+			e.part.bleed = minf(float(e.part.bleed), prior.x)
+			e.part.artery = minf(float(e.part.artery), prior.y)
+			e.ev.set_meta(&"gift_preserved", prior)
 		if not res.is_empty():
 			res["contact_point"] = e.face if e.face is Vector3 else e.ev.point
 		if e.has("on_strike") and not e.has("merged"):

@@ -22189,5 +22189,613 @@
         "why": "Float a beacon into their drawing space."
       }
     ]
+  },
+  "blood+life": {
+    "script": "res://scripts/duel/pairs/blood_gift.gd",
+    "tuning": "lab.blood_gift",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "drive a rush back and divide the gift among wounded allies"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "reserve the pool for a crossing runner"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "thread the lane before a stationary target moves"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "send the wet dart while the line is clear"
+      }
+    ]
+  },
+  "space+illusion": {
+    "script": "res://scripts/duel/pairs/false_gate.gd",
+    "tuning": "lab.false_gate",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "bring the false casters out around a rush"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "watch the planted gate where a runner will step"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "project along a settled lane"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "open the silent exit from a distance"
+      }
+    ]
+  },
+  "arcane+illusion": {
+    "script": "res://scripts/duel/pairs/glass_double.gd",
+    "tuning": "lab.glass_double",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Split a close rush with a fan of glass."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Push a runner clear of a decoy as they cross."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Keep a planted foe moving away from the shell."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Leave a glass barrier between the rival and their next shot."
+      }
+    ]
+  },
+  "illusion+arcane": {
+    "script": "res://scripts/duel/pairs/perfect_quartet.gd",
+    "tuning": "lab.perfect_quartet",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Hide a close shove among four expanding crowns."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Make a runner choose which seal is real."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Send three silent beams beside the live ray."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Disguise a long-range force bolt with three identical orbs."
+      }
+    ]
+  },
+  "gravity+illusion": {
+    "script": "res://scripts/duel/pairs/dust_drop.gd",
+    "tuning": "lab.dust_drop",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close"
+        ],
+        "why": "Mark both sides of a close rush from overhead."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor"
+        ],
+        "why": "Disguise the dangerous stretch along the crossing."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still"
+        ],
+        "why": "Paint the floor under the still rival."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far"
+        ],
+        "why": "Fall past the front shield after a visible warning."
+      }
+    ]
+  },
+  "illusion+gravity": {
+    "script": "res://scripts/duel/pairs/false_wells.gd",
+    "tuning": "lab.false_wells",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Gather a close rush into the caster's well."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Mask the well on the runner's path."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Bend the false lanes into the planted rival."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Send three silent copies alongside the heavy orb."
+      }
+    ]
+  },
+  "levitation+illusion": {
+    "script": "res://scripts/duel/pairs/rising_double.gd",
+    "tuning": "lab.rising_double",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "send your double above the rush"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "catch a runner in a row of hanging orbs"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "raise a false target along the clear beam"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "float a decoy above the touched opponent"
+      }
+    ]
+  },
+  "illusion+levitation": {
+    "script": "res://scripts/duel/pairs/hollow_steps.gd",
+    "tuning": "lab.hollow_steps",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "lift the close rush off its footing"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "let the first footstep spring the lift"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "float the settled target across a false step"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "split the apparent approach into four"
+      }
+    ]
+  },
+  "time+illusion": {
+    "script": "res://scripts/duel/pairs/late_double.gd",
+    "tuning": "lab.late_double",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "show your recent steps beside the rush"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "leave a trailing image on each crossing"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "hold a narrow pocket over the settled lane"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "send a slowing bubble and leave a late copy"
+      }
+    ]
+  },
+  "illusion+time": {
+    "script": "res://scripts/duel/pairs/shuffled_return.gd",
+    "tuning": "lab.shuffled_return",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "shift a second pulse beside the rush"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "punish a step into the wrong follow-up lane"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "place a delayed pulse beside a settled target"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "make the first apparent safe lane move"
+      }
+    ]
+  },
+  "life+illusion": {
+    "script": "res://scripts/duel/pairs/borrowed_scars.gd",
+    "tuning": "lab.borrowed_scars",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Leave a stumbling false body in a close pursuit."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Turn a crossing fighter into a moving false target."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Hold the skin over a planted target."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Mask another fighter's wounds behind a staggering image."
+      }
+    ]
+  },
+  "illusion+life": {
+    "script": "res://scripts/duel/pairs/living_tell.gd",
+    "tuning": "lab.living_tell",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Plant growing snares in a close rush."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Force a runner to read the sprout and sidestep."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Grow a root beneath a planted rival."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Hide one living sprout behind three silent seeds."
+      }
+    ]
   }
 }

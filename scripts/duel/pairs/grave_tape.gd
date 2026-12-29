@@ -15,7 +15,7 @@ var drops := {}
 static func record(home: Node,dt: float) -> void:
 	if not home.has_meta(KEY):
 		for pen: Caster in home.room.hands():
-			if is_instance_valid(pen) and "star" in pen.symbols and "hourglass" in pen.symbols:
+			if is_instance_valid(pen) and ("star" in pen.symbols or "question" in pen.symbols) and "hourglass" in pen.symbols:
 				home.set_meta(KEY,new())
 				break
 	if home.has_meta(KEY) and home.live():
