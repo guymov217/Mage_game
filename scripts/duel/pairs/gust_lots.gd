@@ -61,7 +61,7 @@ static func behind(manager: Node,from: Vector3,at: Vector3) -> Dictionary:
 	var d := (at-from).slide(UP).normalized()
 	var end := at+d*Tuning.f("combo.chaos.air_behind_m")
 	var ray := PhysicsRayQueryParameters3D.create(at,end,MASK)
-	var hit := manager.court.get_world_3d().direct_space_state.intersect_ray(ray) if not d.is_zero_approx() else {}
+	var hit: Dictionary = manager.court.get_world_3d().direct_space_state.intersect_ray(ray) if not d.is_zero_approx() else {}
 	var wall: bool = not hit.is_empty() and hit.normal.dot(d)<-0.22
 	return {"at":at,"tip":hit.position if wall else end,"wall":wall}
 
