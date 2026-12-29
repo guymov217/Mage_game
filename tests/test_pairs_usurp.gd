@@ -138,6 +138,9 @@ func test_enemy_prop_changes_hands_once_and_the_carrying_prop_is_exempt() -> voi
 	await lane(m,3.24,5.0)
 	_bench(m,foot_of(m.wizard(1).f)+Vector3.BACK*1.05)
 	_bench(m,foot_of(m.wizard(0).f)+Vector3.BACK*1.05)
+	# The second seat otherwise keeps its duel-only endings. It is the
+	# rival who needs to draw the Giant Prop mantle in this lab.
+	m.casters[1].forms_allowed = Pairs.forms_of(BOOK.giant_prop).duplicate()
 	var hostile := await rival_casts(m,BOOK.giant_prop,"imbue")
 	if windy_paid(hostile,"giant_prop","imbue") and t.check(hostile.prop.has("id") and hostile.coat>0.0,"one hostile held piece"):
 		var enemy_id: int = hostile.prop.id
@@ -190,6 +193,9 @@ func test_a_full_roster_cannot_spend_a_remnant_or_steal_the_enemies_coat() -> vo
 		node.set_meta(&"raised_by",m.wizard(0).f.get_instance_id())
 	_bench(m,foot_of(m.wizard(1).f)+Vector3.BACK*1.02)
 	_bench(m,foot_of(m.wizard(0).f)+Vector3.BACK*1.09)
+	# The second seat otherwise keeps its duel-only endings. It is the
+	# rival who needs to draw the Giant Prop mantle in this lab.
+	m.casters[1].forms_allowed = Pairs.forms_of(BOOK.giant_prop).duplicate()
 	var hostile := await rival_casts(m,BOOK.giant_prop,"imbue")
 	if windy_paid(hostile,"giant_prop","imbue"):
 		var old: Dictionary = hostile.told

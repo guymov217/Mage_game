@@ -67,8 +67,12 @@ func _decals(at: Vector3) -> void:
 			silhouettes.append(foot)
 
 
+var burst_origin := Vector3.ZERO
+
+
 func burst() -> void:
 	var spot := feet_point()
+	burst_origin = spot
 	_point(spot,float(cfg.burst_m),0.86,0.09)
 	_decals(spot+flat_aim()*1.43)
 
@@ -106,7 +110,9 @@ func _impact(f: Fighter,p: VoxelPart,at: Vector3,way: Vector3,frac: float,_froze
 	if not _live_foe(f) or struck.has(f.get_instance_id()) or not is_instance_valid(p) or p.fighter!=f or p.missing or p.severed:
 		return false
 	if spec.form=="burst":
-		var ahead := (at-ev.tip).slide(UP)
+		# The fan expands from the same foot point as the field.
+		# A reaching wand may already be past the nearer face.
+		var ahead := (at-burst_origin).slide(UP)
 		if not ahead.is_zero_approx() and ahead.angle_to(flat_aim())>deg_to_rad(float(cfg.fan_deg)):
 			return false
 	var d := flat_aim() if way.is_zero_approx() else way.normalized()
