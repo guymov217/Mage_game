@@ -5,6 +5,7 @@ const Club := preload("res://scripts/duel/pairs/woken_club.gd")
 const Hand := preload("res://scripts/duel/pairs/bone_hands.gd")
 const Guard := preload("res://scripts/duel/pairs/marrow_guard.gd")
 const Rig := preload("res://scripts/duel/pairs/rib_walker_art.gd")
+# Child nodes can expire between ticks. Check validity before any typed conversion.
 var tools := []
 var guards := []
 var transfers := {}
@@ -262,12 +263,12 @@ func tick_extra(dt: float) -> void:
 		var across := flat_aim().cross(UP)
 		for i in range(-2,3):
 			_turn(gate.global_position+UP*0.97+across*i*float(cfg.wall_half_m)*0.42,0.72)
-	for g: Guard in guards.duplicate():
+	for g: Variant in guards.duplicate():
 		if not is_instance_valid(g) or g.is_queued_for_deletion():
 			guards.erase(g)
 		else:
 			_claw(g,dt)
-	for tool: Club in tools.duplicate():
+	for tool: Variant in tools.duplicate():
 		if not is_instance_valid(tool) or tool.dead:
 			tools.erase(tool)
 		else:
@@ -280,7 +281,7 @@ func felt(school: String,at: Vector3,r: float,_energy: float,_from: Vector3) -> 
 	if retired:
 		return
 	if school=="life":
-		for g: Guard in guards.duplicate():
+		for g: Variant in guards.duplicate():
 			if is_instance_valid(g) and g.gap(at)<=r:
 				g.retire()
 				note("dust")
@@ -289,7 +290,7 @@ func felt(school: String,at: Vector3,r: float,_energy: float,_from: Vector3) -> 
 			if is_instance_valid(q.p) and q.at.distance_to(at)<=r:
 				_bench_contacts.waiting.erase(h)
 	elif school=="necromancy":
-		for tool: Club in tools.duplicate():
+		for tool: Variant in tools.duplicate():
 			if is_instance_valid(tool) and tool.global_position.distance_to(at)<r+0.19:
 				tool.retire()
 		for point: Vector3 in _points():
@@ -304,10 +305,10 @@ func ongoing() -> bool:
 
 
 func finish_extra() -> void:
-	for tool: Club in tools.duplicate():
+	for tool: Variant in tools.duplicate():
 		if is_instance_valid(tool):
 			tool.retire()
-	for g: Guard in guards.duplicate():
+	for g: Variant in guards.duplicate():
 		if is_instance_valid(g):
 			g.pair = null
 			g.retire()
@@ -318,12 +319,12 @@ func finish_extra() -> void:
 
 func detail(out: Array) -> void:
 	var t := 0.0 if rest else age
-	for g: Guard in guards:
+	for g: Variant in guards:
 		if is_instance_valid(g) and not g.dead:
-			var palms := g.pose(out,t,Rig.Role.REAPER)
+			var palms: Variant = g.pose(out,t,Rig.Role.REAPER)
 			for pt: Vector3 in palms:
 				out.append(VoxelShape.cube(pt,0.106,Club.MOSS,1.23))
-	for tool: Club in tools:
+	for tool: Variant in tools:
 		if is_instance_valid(tool):
 			tool.paint(out,t)
 	for q: Dictionary in turns:
