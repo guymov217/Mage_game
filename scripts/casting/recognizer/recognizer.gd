@@ -1335,7 +1335,8 @@ func _ring_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, t
 	if best.is_empty() or top < _nova_deep_floor:
 		return
 	if int(best["cut"]) != open_cut and best["ending"] != "orbit" and _curls_on(pts, int(best["cut"])) \
-			and not (best.ending == "nova" and top >= 0.88 and not GlyphBank.is_closed(read) and _fast_arch_exit(hyps, pts, cum, total, int(best.cut))):
+			and not (best.ending == "nova" and top >= 0.88 and not GlyphBank.is_closed(read) and (\
+				_fast_arch_exit(hyps, pts, cum, total, int(best.cut)) or _crossed_ring_exit(hyps, corners, pts, cum, total, int(best.cut)))):
 		# A second estimate of the same ring is no competing ending.
 		# Keep the veto for any other tail or a continuing spiral.
 		if best["ending"] != "nova" or hyps.any(func(h: Dictionary) -> bool: return h.kind != "nova"):
@@ -1399,6 +1400,37 @@ func _ring_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, t
 		return
 	hyps.assign(hyps.filter(func(o: Dictionary) -> bool: return not o["ending"] in ["nova", "tether", "orbit"]))
 	hyps.append(best)
+
+
+## A crossed, three-stroke sign can turn in the same direction as its
+## surrounding ring. Require two sharp elbows and three straight runs
+## whose first and last actually intersect. A spiral has no such bars.
+## Only refine an existing enclosing Nova, never discard a competing
+## flick or bypass the normal score and margin comparisons.
+func _crossed_ring_exit(hyps: Array, corners: Array, pts: PackedVector2Array, cum: PackedFloat32Array, total: float, k: int) -> bool:
+	var span := total * float(_nova_deep[2])
+	var outer := false
+	for h: Dictionary in hyps:
+		if h.kind == "nova" and h.has("speed_cut") and absf(cum[int(h.cut)] - cum[k]) <= 2.0 * span:
+			outer = true
+		elif h.kind != "straight" or h.ending != "bolt" or total - cum[int(h.cut)] > 2.0 * span:
+			return false
+	if not outer or not _clears(pts.slice(k), _bbox(pts.slice(0, k + 1))):
+		return false
+	var bends: Array[int] = []
+	for c: Dictionary in corners:
+		if int(c.i) >= k:
+			break
+		if absf(float(c.turn)) >= 90.0:
+			bends.append(int(c.i))
+	if bends.size() != 2:
+		return false
+	var a := bends[0]
+	var b := bends[1]
+	if a < 3 or b < a + 3 or k < b + 3:
+		return false
+	return _bow_of(pts.slice(0, a + 1)) <= _bow and _bow_of(pts.slice(a, b + 1)) <= _bow \
+		and _bow_of(pts.slice(b, k + 1)) <= _bow and Geometry2D.segment_intersects_segment(pts[0], pts[a], pts[b], pts[k]) != null
 
 
 ## A short section at the rim can resemble a final flick. Only look
@@ -1668,7 +1700,10 @@ func _return_over_line(hyps: Array, corners: Array, syms: Array, opts: Dictionar
 			continue
 		if h.ending not in ["imbue", "rune"]:
 			return false
-		if h.ending == "imbue" and not h.closes and h.cut == start.i and h.apex == tip.i:
+		# A rounded wrist can put the farthest point a single sample
+		# after the turn. This still has to be an actual classified hook.
+		var blended: bool = h.kind == "corner" and h.apex == int(tip.i) + 1 and absf(float(start.turn)) >= 180.0 - _corner
+		if h.ending == "imbue" and not h.closes and h.cut == start.i and (h.apex == tip.i or blended):
 			hook = h
 		elif h.ending == "rune" and h.cut >= tip.i:
 			stabs.append(h)
@@ -1683,6 +1718,8 @@ func _return_over_line(hyps: Array, corners: Array, syms: Array, opts: Dictionar
 		# retraced bit of ink can be stripped as a modifier loop there.
 		var ink: PackedVector2Array = stab.gpts
 		var bare := _strip_loops(ink, _bbox(ink).size.length())
+		if hook.apex != tip.i and (int(stab.cut) <= int(hook.apex) or int(bare.loops) != 1 or float(before.score) < 0.85):
+			continue
 		var after := _search(bare.pts, syms, opts, strict)
 		if after.label == before.label:
 			hyps.erase(stab)

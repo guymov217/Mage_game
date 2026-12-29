@@ -122,6 +122,17 @@ static func practised(c: Caster, symbols: Array, ending: String, how: Dictionary
 ## from the sheet. What it misread goes out unfired.
 func draw_until(court: Node, c: Caster, symbols: Array, ending: String, sheet: Callable) -> void:
 	var ci: CasterInput = court.caster
+	# Both the duel and creature sweeps must send the same initial sheet on its
+	# intended physics ticks. Keep the actual live payment, never redraw a miss.
+	if ending == "wall" and symbols in [["less_than", "three_loops"], ["three_loops", "less_than"]]:
+		var path: Stroke = sheet.call(0)
+		await draw_wall_grid([ci], [path])
+		var valid := wall_grid_receipt(ci, path, symbols, 0)
+		if t != null:
+			t.check(valid, "%s Wall on the initial live stroke" % [symbols])
+		if not valid and ci.charged():
+			c.drop_charge("dropped")
+		return
 	for first in 4 if ending != "imbue" else 1:
 		var old := c.last_event
 		await draw(court, sheet.call(first * 12), ci.wand_hand())

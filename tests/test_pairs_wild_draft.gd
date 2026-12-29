@@ -19,9 +19,27 @@ func test_other_seat_and_real_ward() -> void:
 
 
 func test_coat_sender_identity_and_bystander() -> void:
-	await windy_sleeve(ID)
+	await _wind_cloth(ID, true, true)
+	await _wind_cloth(ID, false, true)
 	await windy_beast(ID, false)
 	await windy_beast(ID, true)
+
+
+func _wind_gap(c: Node, me: Fighter, f: Fighter, close: bool, label: String) -> void:
+	super(c,me,f,close,label)
+	var child: Node = c.actor
+	var ticket := Lottery.opening(c.cfg.pool,c.cast_id,c.home.room.seed_of(),float(c.cfg.tell))
+	if not t.check(is_instance_valid(child) and c.settled == ticket.id+"+size" and child.ev == c.ev
+			and child.cast_id == c.cast_id and child.source == me and c.ev.spec.subject == "chaos"
+			and c.ev.spec.payload == "size" and child.spec.subject == ticket.id and child.spec.payload == "size",
+			"one real Wild Draft coat, actual child and original payer"):
+		return
+	var at := me.torso.global_position
+	var part: VoxelPart = child.brushes(f,at,float(child.cfg.coat_m))
+	var inside: bool = is_instance_valid(part) and child.sees(at,part.global_position)
+	print("DRAFT_COAT ",c.settled," cast=",c.cast_id," close=",close," actual_reach=",child.cfg.coat_m,
+		" distance=",at.distance_to(f.torso.global_position)," inside=",inside," target=",f.get_instance_id())
+	t.check(inside == close, "the actual rolled coat can reach only the close sender")
 
 
 func test_bot_opportunities() -> void:
@@ -188,7 +206,9 @@ func _ward_roll(school: String, face: String, ordinary := false) -> void:
 # Keep the Ray paid and held through the real warning. A native sky
 # attack still falls from above, even with a raised front Ward.
 func _ray_roll(school: String, face: String, ordinary := false) -> void:
-	var match_seed := 0
+	# Reproduce the actual first sound-probe duel. An explicit zero would
+	# override Kit.start's default and buy an entirely different actor.
+	var match_seed := int(Kit.DEFAULTS.seed)
 	if school == "space":
 		var fresh := Pairs.new()
 		var serial: int = fresh.serial + 1
@@ -202,6 +222,7 @@ func _ray_roll(school: String, face: String, ordinary := false) -> void:
 		if not t.check(match_seed > 0, "a side gate can be rolled"):
 			return
 	var id := "plummet_bulk" if ordinary else ID
+	var book: Dictionary = Tuning.value("lab.wild_draft")
 	var m := await duel({"seed":match_seed})
 	await lane(m, 5.9 if school == "space" else 5.0, 5.0)
 	var target := m.wizard(1).f
@@ -216,6 +237,12 @@ func _ray_roll(school: String, face: String, ordinary := false) -> void:
 	var cells := _voxels(target)
 	var c := await cast_pair(m, BOOK[id], "beam", target.torso.global_position, 0.23, 5)
 	var paid := pen.events.slice(before).filter(func(e: CastEvent): return e.mana_before > e.mana_after or e.blood_debt > 0.0)
+	if is_instance_valid(c) and not ordinary:
+		var ticket := Lottery.opening(book.pool,c.cast_id,c.home.room.seed_of(),float(book.tell))
+		print("DRAFT_RAY ",face," school=",school," seed=",c.home.room.seed_of()," cast=",c.cast_id,
+			" actual=",c.settled," owner=",c.source.slot," held=",pen.beam_held()," paid=",paid.size())
+		t.check(c.home.room.seed_of() == match_seed and ticket.id == school and ticket.tier == c.tier
+			and c.settled == ticket.id+"+size", "the real Wild Draft ticket selected this school")
 	if t.check(_story_receipt(c,id,"beam") and c.source == owner and not c.ev.auto_fired and paid.size() == 1 and paid[0] == c.ev
 			and (ordinary or c.settled == school+"+size") and pen.beam_held(), "one paid, held "+school+" Ray"):
 		var roll: Node = c if ordinary else c.actor
