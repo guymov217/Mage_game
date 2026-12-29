@@ -88,14 +88,20 @@ func test_a_still_pose_blocks_one_real_shot_then_the_lane_opens() -> void:
 			t.check(f.torso.global_position.distance_to(at)>0.14 and copy.image.global_position==at,"only the real body moved")
 			t.check(hits.size()==1 and hits[0].h.kind=="blunt" and hits[0].h.momentum()<=cap+0.001,"one bounded blunt blow")
 			var d: Vector3 = c.flat_aim().cross(UP)
-			var a := at+d*1.25
-			var b := at-d*1.51
+			# Shoot through the same upper pane twice. The moving victim or
+			# wand can still cross the old chest line. Stay well inside the
+			# 0.376 x 0.774 m half extents of the actual glass collision.
+			var pane: Vector3 = at-c.flat_aim()*0.24+Vector3.UP*0.56
+			var a := pane+d*1.25
+			var b := pane-d*1.51
 			var first := SpellPhysics.bolt({"cast":367221,"school":"earth","from":a,"to":b,"caster":owner,"size":1,"charge":0.41,"draw":false,"speed":29.0,"J":1.1})
 			if t.check(first!=null and await until(HZ/3,func():return notes.has("blocked_shot")),"the cheap spell paid for the opening"):
 				t.check(notes.blocked_shot==first.cast and first.outcome=="blocked" and not first.in_flight(),"the first projectile is physically gone")
 				t.check(c.echoes.is_empty() and c.shell_hp==0.0 and c not in m.court.solid.blade_walls,"the shield unregisters immediately")
 				var second := SpellPhysics.bolt({"cast":367222,"school":"earth","from":a,"to":b,"caster":owner,"size":1,"charge":0.74,"draw":false,"speed":29.0,"J":7.5})
 				t.check(second!=null and await until(HZ/4,func():return (second.pos-at).dot(d)<-0.27) and second.outcome!="blocked","the same path opens to a second shot")
+				if second!=null:
+					print("GLASS_CROSS ",second.cast," ",second.outcome," ",(second.pos-pane).dot(d))
 	await Kit.close(self,m)
 
 

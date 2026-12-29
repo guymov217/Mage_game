@@ -44,7 +44,9 @@ func cast_at(d: CreatureDirector, a: Creature, symbols: Array, form := "bolt") -
 	var before: Variant = pairs_in(d).last if is_instance_valid(pairs_in(d).last) else null
 	var ground_row: bool = form == "wall" and symbols in [BOOK["stone_box"], BOOK["mantis"], BOOK["retriever"], BOOK["iron_beetle"], BOOK["bat"]]
 	var aimed_wall: bool = ground_row or (form == "wall" and symbols == BOOK["skater"])
-	if aimed_wall:
+	# The time fan travels straight. Track the hopping creature after charging.
+	var late_fan: bool = form == "burst" and symbols == BOOK["late_double"]
+	if aimed_wall or late_fan:
 		# Use the academy's draw-then-aim control. The toad moves during the stroke.
 		d.caster.draw_then_aim = true
 	look(d, a.pos())
@@ -55,11 +57,11 @@ func cast_at(d: CreatureDirector, a: Creature, symbols: Array, form := "bolt") -
 		return practised(d.caster, symbols, form, {"symbols": symbols, "ending": form, "noise": 0.0, "size": 0.23, "speed": 1.2, "comma_s": 0.55,
 		"events": true, "hz": HZ, "screen": get_viewport().get_visible_rect().size}, pen, first)
 	await draw_until(d.yard, d.caster, symbols, form, sheet)
-	if aimed_wall:
-		t.check(ci.charged(), "a real wall charge before the moving target is sighted")
+	if aimed_wall or late_fan:
+		t.check(ci.charged(), "a real charge before the moving target is sighted")
 	if ci.charged():
 		await Kit.steps(self, 4)
-		if aimed_wall:
+		if aimed_wall or late_fan:
 			# The first hop can start during the release animation. Watch
 			# for it while aiming, then take the ground mark on landing.
 			var moving := false
@@ -72,7 +74,7 @@ func cast_at(d: CreatureDirector, a: Creature, symbols: Array, form := "bolt") -
 				if (moving or frame >= HZ / 2) and speed < 1.5 and not a.in_air():
 					break
 				await Kit.steps(self,1)
-			t.check(ci.charged(),"the wall is still in hand when the lane opens")
+			t.check(ci.charged(),"the spell is still in hand when the lane opens")
 		if is_instance_valid(a):
 			if ground_row:
 				# Sight exposed floor on the approach. A ray into the toad can

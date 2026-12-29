@@ -170,9 +170,21 @@ func _sweep_loss(witness: Dictionary, a) -> bool:
 
 
 ## Every form of `ids` on a man: it moves him, takes matter, and leaves him alive.
+func _bt_diagnostic_form(id: String, kind: String, form: String) -> bool:
+	if not "--diag-cases-only" in OS.get_cmdline_user_args() or not OS.has_environment("ORDAN_BT_FORMS"):
+		return true
+	var key := id + "/" + kind + "/" + form
+	if not key in OS.get_environment("ORDAN_BT_FORMS").split(","):
+		return false
+	print("BT_FORM ", key)
+	return true
+
+
 func forms_on_a_man(ids: Array) -> void:
 	for id: String in ids if ONLY == "" else [ONLY]:
 		for form: String in Pairs.forms_of(BOOK[id]):
+			if not _bt_diagnostic_form(id, "duel", form):
+				continue
 			await _form(id, form)
 
 
@@ -228,7 +240,9 @@ func _form(id: String, form: String) -> void:
 	var shield := id=="stargrains" and form=="raise"
 	# The light beside the column protects the target from a folded
 	# shadow. Use the unlit lane to demonstrate a real ambush.
-	var open_gate := (id=="paper_menagerie" and form=="burst") or id in OPEN_GATE_LANE or side_spawn or (id=="skater" and form=="wall") or guarding or perch or shield or (id=="graft" and form=="raise") or (id=="root_jack" and form in ["bolt","beam"])
+	# False Gate places the forward ring exit 2.33 m beyond the mark.
+	# Keep the real aperture clear of the gallery pillar.
+	var open_gate := (id=="false_gate" and form=="nova") or (id=="paper_menagerie" and form=="burst") or id in OPEN_GATE_LANE or side_spawn or (id=="skater" and form=="wall") or guarding or perch or shield or (id=="graft" and form=="raise") or (id=="root_jack" and form in ["bolt","beam"])
 	# Each fighter settles about 0.6 m outward during the draw. The
 	# short guards must have the rival inside the live radius on release.
 	var guard_gap := 2.44 if id in ["locked_fold","juggler","mender","firefly"] else 3.55
@@ -455,6 +469,8 @@ func forms_on_a_beast(ids: Array) -> void:
 		for form: String in Pairs.forms_of(BOOK[id]):
 			if form in ["bolt", "imbue"]:      # (the Bolt has its own tests; a Mantle answers whoever strikes its owner)
 				continue
+			if not _bt_diagnostic_form(id, "toad", form):
+				continue
 			var d := await room("alchemy_toad")
 			var a: Creature = d.active[0]
 			var way := (d.player() - a.pos()).slide(UP).normalized()
@@ -597,7 +613,7 @@ func _approach_stock(yard: Courtyard, at: Vector3, axis: Vector3) -> Breakable:
 func from_the_other_seat(ids: Array) -> void:
 	for id: String in ids if ONLY == "" else [ONLY]:
 		var m := await plain({"book": wide()})
-		await lane(m, 5.0 if id == "cross_gust" else 6.0, 5.93 if id=="steered_prop" else (5.0 if id in OPEN_GATE_LANE else 2.6))
+		await lane(m, 5.0 if id == "cross_gust" else 6.0, 5.93 if id=="steered_prop" else (5.0 if id in OPEN_GATE_LANE or id=="false_gate" else 2.6))
 		if id=="steered_prop":
 			_approach_stock(m.court,foot_of(m.wizard(1).f),Vector3.LEFT)
 			await Kit.steps(self,2)
