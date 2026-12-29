@@ -44,3 +44,11 @@ d1d926cdc62fa924ae2d0ac02fc44a4c4ee4e7e8e4685dc342d6b935b17d2b51  sound.log
 206a977c8398ed6ae01d8cdd3d65bc0eb4460787e340be6c4606a96543e0033e  standard-stills.avi
 aacdf4b0ba3026ba8679453bc82c314da34678774a8a265239412f9046a74546  ray-stills.avi
 ```
+
+## Distance and counter
+
+A second market diagnostic in a private copy added only defender input and measurements to the ordinary `GAP=12 CAST=0` shot. Before release, press the rival off hand, wait 22 physics steps and aim at the torso. Record Ward HP before firing and 90 steps later. This is separate from all AP_LENS runs.
+
+The torso separation at launch was 12.0214 m and camera to rival torso was 15.5097 m. The real 28.8512-mana Bolt stopped on the raised pane. One strike took 100 HP to 74.9296. The amber core meets the right edge at 0.47 s, then a bright diagonal crack is visible from 0.50 s. The unbroken panel is faint against the stall. Eight stills, exit 0, 67 s. The private AVI SHA-256 is `c75e0dc9bb2edb781cfe1d342b881fcf9e3a54afd7014c20811f153744217f2d`.
+
+Both continuous captures started with `unset STILLS AT CAST SECOND FILM_ENDINGS GAP SCALE3D` then `film ap_standard` and `film ap_ray` in parallel with separate outputs. No frame limit. Frames 20–40 cost 39.49 s and 40.72 s respectively, about 0.5 output frames per wall second per process. The encoded rate remains 30 fps.
