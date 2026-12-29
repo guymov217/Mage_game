@@ -152,11 +152,12 @@ func test_stargrains_orbit_a_wounded_creature() -> void:
 
 func test_two_raised_orbits_share_one_defensive_turn_limit() -> void:
 	var m := await lab_match(BOOK[ID])
-	await lane(m,6.18,5.0)
+	# Keep the whole orbit clear of the column row and the outer wall.
+	await lane(m,6.18,5.95)
 	var me := m.wizard(0).f
-	var target := foot_of(me)
+	var target := m.wizard(1).f.torso.global_position
 	var first := await cast_pair(m,BOOK[ID],"raise",target)
-	if not windy_paid(first,ID,"raise"):
+	if not windy_paid(first,ID,"raise") or not t.check(first.birds.size()==1,"one deployed guard before the second drawing"):
 		await Kit.close(self,m)
 		return
 	# Pressing during fire grace would turn the camera instead of drawing.
@@ -164,7 +165,23 @@ func test_two_raised_orbits_share_one_defensive_turn_limit() -> void:
 	if not t.check(await until(HZ,func():return ci.can_begin(ci.wand_hand())),"the second stroke can begin"):
 		await Kit.close(self,m)
 		return
-	var second := await cast_pair(m,BOOK[ID],"raise",target)
+	# Both shields start on the same side. Fire through an open arc
+	# while the first hull is on the opposite side of the caster.
+	var orbit: WeakRef = weakref(first.birds[0])
+	var prior: Dictionary = first.told
+	m.casters[0].pool.mana = Tuning.f("mana.max")
+	await draw_until(m.court,m.casters[0],BOOK[ID],"raise",func(start: int) -> Stroke: return pair_stroke(m,BOOK[ID],"raise",0.23,start))
+	var clear_arc := await until(2*HZ, func():
+		var knot := orbit.get_ref() as CharacterBody3D
+		return not is_instance_valid(knot) or not ci.charged() or knot.global_position.x < me.torso.global_position.x-0.41)
+	if not t.check(clear_arc and ci.charged() and orbit.get_ref()!=null, "the first guard clears the new launch: "+str(prior.keys())):
+		await Kit.close(self,m)
+		return
+	aim_at(m,target)
+	await tap(m.court,ci.wand_hand())
+	await Kit.steps(self,1)
+	var second: Node = pairs_of(m).last
+	print("GUARD_SLOTS first=",prior.keys()," second=",second.told.keys() if is_instance_valid(second) else [])
 	if windy_paid(second,ID,"raise") and t.check(is_instance_valid(first) and first!=second and first.ev!=second.ev
 			and first.birds.size()==1 and second.birds.size()==1,"two real orbit slots"):
 		var p := _outgoing(m,m.wizard(1).f,"earth")
