@@ -114,8 +114,12 @@ func lost(f: Fighter, actual: float) -> void:
 			rest -= accepted
 			# A scoop can fill the vessel first. Credit the first actual
 			# transfer from a body separately, after its loss is settled.
-			if accepted > 0.0 and not c.told.has("drawn_from"):
-				c.note("drawn_from", f)
+			# A bank owns its own receipt. A feeding wing stores the blood
+			# but its parent spell owns the same one-time transfer notice.
+			if accepted > 0.0:
+				var spell: Variant = c if c.has_method("note") else c.pair
+				if is_instance_valid(spell) and not spell.told.has("drawn_from"):
+					spell.note("drawn_from", f)
 	if rest <= 0.0:
 		return
 	var drop: Dictionary = pending.get(id, {"at": f.torso.global_position, "v": 0.0})

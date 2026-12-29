@@ -192,7 +192,7 @@ func _travel(dt: float) -> void:
 		b = ray.position-d*0.023
 	front.at = b
 	front.left -= move
-	var stop := not ray.is_empty() or front.left<=0.0
+	var stop: bool = not ray.is_empty() or front.left<=0.0
 	var width := float(cfg.front_m)
 	var planted := false
 	for f: Fighter in others():

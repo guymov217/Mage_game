@@ -73,7 +73,8 @@ func _gather(at: Vector3) -> void:
 func _scatter(reason: String) -> void:
 	if not _out():
 		return
-	var at := cloud.global_position
+	# During scene teardown the swarm may have left the tree first.
+	var at := cloud.global_position if cloud.is_inside_tree() else lead
 	cloud.remove_meta(&"raised_by")
 	cloud.queue_free()
 	cloud = null
