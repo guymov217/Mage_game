@@ -132,3 +132,23 @@ a98f30dbb6e8e7ce625d769cf16cfe1874bb9caf9c7ed2b7c2372ad4bc293f72
 ```
 
 Continuous verification pending at this checkpoint.
+
+## Continuous capture timing
+
+```bash
+unset STILLS AT CAST SECOND FILM_ENDINGS SCALE3D GAP
+# Parallel runs on separate displays and fresh HOME/XDG roots.
+# Each reuses its corresponding stills Mesa shader cache.
+MESA_SHADER_CACHE_DIR="$standard_cache" film ap_standard fullstandard
+MESA_SHADER_CACHE_DIR="$ray_cache" film ap_ray fullray
+```
+
+No time or frame limit. First speed check from the probe's FILM clock in seconds
+
+| Run | f20 | f40 | f60 | Throughput f20–60 |
+|---|---:|---:|---:|---:|
+| Standard | 84.390 | 167.602 | 259.059 | 0.229 fps |
+| Ray | 81.200 | 167.640 | 251.846 | 0.234 fps |
+
+Both logs showed 59 frames drawn at f60. These timings measure software rendering
+on this host. Encoded cadence remains fixed at 30 fps.
