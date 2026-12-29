@@ -797,6 +797,7 @@ test_pairs_ao_provenance
 test_pairs_ao_wizard_coat
 test_pairs_bone_porter
 test_pairs_behemoth
+test_pairs_scale_vertigo
 test_pairs_waxing
 test_pairs_felled_tree
 test_pairs_spark_fork
