@@ -8041,6 +8041,49 @@
     "impl": true,
     "doc": "Duration from first deposit, never refreshed by new drops."
   },
+  "combo.blood_size.wound_step": {
+    "value": 0.48,
+    "impl": true,
+    "doc": "One proportional step at payload power, shared across both cut edges."
+  },
+  "lab.ar_seam": {
+    "value": {
+      "strike_mps": 22,
+      "arm_s": 0.52,
+      "beam_m": 16,
+      "life_s": 14,
+      "push_mps": 1.8,
+      "hit_k": 0.72,
+      "gate_m": 0.97,
+      "wall_n": 7,
+      "wall_half_m": 2.55,
+      "nova_m": 3.95,
+      "burst_m": 4.13,
+      "rune_m": 1.44,
+      "raise_m": 2.4,
+      "beat_s": 0.108,
+      "scan_s": 0.05,
+      "reply_m": 2.9,
+      "post_s": 3.9,
+      "pit_m": 0.052,
+      "depth": [
+        0.28,
+        0.35,
+        0.42
+      ],
+      "half_deg": 46,
+      "edge_m": 0.154,
+      "near_m": 1.12,
+      "flow_s": 2.4,
+      "bleed_max": 1.6,
+      "lip_cells": 9,
+      "pull_s": 0.38,
+      "pace": 0.78,
+      "close_max": 0.75
+    },
+    "impl": true,
+    "doc": "Blood then Size. One paid wet edge and at most one neighbouring wound. See docs/tech/ar_seam.md."
+  },
   "lab.wring": {
     "value": {
       "strike_mps": 22,

@@ -811,6 +811,8 @@ test_pairs_hopvine_step
 test_pairs_hopvine_contact
 test_pairs_red_lens
 test_pairs_red_lens_flow
+test_pairs_ar_seam
+test_ar_seam_edges
 test_pairs_spark_fork
 test_pairs_hanging_lens
 test_pairs_wave3ap

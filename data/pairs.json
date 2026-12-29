@@ -6633,6 +6633,63 @@
       }
     ]
   },
+  "blood+size": {
+    "script": "res://scripts/duel/pairs/ar_seam.gd",
+    "tuning": "lab.ar_seam",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "healthy_arm",
+          "no_ward"
+        ],
+        "why": "Open a cut at close quarters."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "open_cut",
+          "healthy_arm",
+          "no_ward"
+        ],
+        "why": "Catch the bleeding runner between the teeth."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "open_cut",
+          "healthy_arm",
+          "no_ward"
+        ],
+        "why": "Hold the jet on exposed skin."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "open_cut",
+          "healthy_arm",
+          "no_ward"
+        ],
+        "why": "Reach a second wound with the dart."
+      }
+    ]
+  },
   "blood+telekinesis": {
     "script": "res://scripts/duel/pairs/wring.gd",
     "tuning": "lab.wring",
