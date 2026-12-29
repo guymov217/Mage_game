@@ -28,7 +28,7 @@ func start() -> void:
 
 func release_look() -> Dictionary:
 	# No extra travel lamp betraying the live member.
-	return {"chunks":[Snowglass,Violetglass],"sparks":[Window,Snowglass],"light":Color.BLACK,"n":9}
+	return {"chunks":[Snowglass,Violetglass],"sparks":[PrismWindow,Snowglass],"light":Color.BLACK,"n":9}
 
 
 func glows() -> Array:

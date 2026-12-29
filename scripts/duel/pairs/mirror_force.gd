@@ -4,7 +4,7 @@ extends "res://scripts/duel/pairs/force_order.gd"
 const Etch := preload("res://scripts/duel/pairs/wing_etch.gd")
 const Snowglass := Color("fffef9")
 const Violetglass := Color("c49aff")
-const Window := Color("7552ce")
+const PrismWindow := Color("7552ce")
 var reply := {}
 var quiet := false
 var circle_at := Vector3.INF
@@ -16,7 +16,7 @@ func start() -> void:
 
 
 func release_look() -> Dictionary:
-	return {"chunks":[Violetglass,Window],"light":Snowglass,"sparks":[Snowglass,Violetglass],"n":11}
+	return {"chunks":[Violetglass,PrismWindow],"light":Snowglass,"sparks":[Snowglass,Violetglass],"n":11}
 
 
 func _allowed(f: Fighter) -> bool:
@@ -136,7 +136,7 @@ func _orb(out: Array,a: Vector3,d: Vector3,scale_: float) -> void:
 		out.append(VoxelShape.cube(a+axis*0.149*scale_,0.096*scale_,Violetglass if j%2 else Snowglass,1.18))
 		if j%2:
 			var tip := a-axis*0.063*scale_-d*0.51*scale_
-			Etch.line(out,a+axis*0.19*scale_,tip,0.032*scale_,Window,0.74)
+			Etch.line(out,a+axis*0.19*scale_,tip,0.032*scale_,PrismWindow,0.74)
 	for n: float in [-1.0,1.0]:
 		var v: Vector3 = (side+top).normalized()*n
 		Etch.line(out,a+v*0.19*scale_,a+v*0.291*scale_,0.044*scale_,Snowglass,1.52)
@@ -153,7 +153,7 @@ func _glyph(out: Array,a: Vector3,r: float,t: float) -> void:
 			var b := a+(d*0.29+s*sign_*0.31)*r+UP*0.078
 			Etch.line(out,tip,b,0.073,Violetglass,1.08)
 			Etch.line(out,b,a+d*r*0.13+UP*0.123,0.051,Snowglass,1.19)
-			Etch.line(out,a+(d*0.58+s*sign_*0.31)*r+UP*0.048,tip+UP*0.125,0.047,Window,0.63)
+			Etch.line(out,a+(d*0.58+s*sign_*0.31)*r+UP*0.048,tip+UP*0.125,0.047,PrismWindow,0.63)
 	_orb(out,a+UP*0.278,UP,0.42)
 
 
@@ -165,7 +165,7 @@ func _panel(out: Array,a: Vector3,high: bool,t: float) -> void:
 	for sign_: float in [-1.0,1.0]:
 		var x := side*w*sign_
 		var tip := a+x+UP*h
-		Etch.line(out,a+x,tip,0.065,Window,0.71)
+		Etch.line(out,a+x,tip,0.065,PrismWindow,0.71)
 		Etch.line(out,tip,a+UP*(h+0.19),0.071,Violetglass,1.07)
 		Etch.line(out,center+x,a+UP*0.34,0.048,Violetglass,0.85)
 		Etch.line(out,center+x,a+UP*h,0.048,Snowglass,1.04)

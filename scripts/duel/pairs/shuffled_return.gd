@@ -159,7 +159,7 @@ func picture(out: Array,t: float) -> void:
 			if opened and i!=q.pick:
 				continue
 			var at: Vector3 = q.places[i]
-			var real := i==q.pick and (warning or opened)
+			var real: bool = i==q.pick and (warning or opened)
 			var color := AMBER if real else SILVER
 			var side := flat_aim().cross(UP)
 			for j in 9:

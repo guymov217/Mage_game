@@ -137,7 +137,7 @@ func _plank(out: Array,at: Vector3,side: Vector3,t: float) -> void:
 	var forward := side.cross(UP)
 	for i in 5:
 		var centre := at+forward*(i-2)*0.125
-		Etch.line(out,centre-side*0.56,centre+side*0.56,0.134,LILAC if i%2 else Window,0.31)
+		Etch.line(out,centre-side*0.56,centre+side*0.56,0.134,LILAC if i%2 else PrismWindow,0.31)
 	for sign_: float in [-1.0,1.0]:
 		var p := at+side*sign_*0.58
 		Etch.line(out,p-forward*0.31,p+forward*0.31,0.092,Snowglass,1.05)

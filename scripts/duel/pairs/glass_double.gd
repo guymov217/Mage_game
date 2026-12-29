@@ -120,7 +120,7 @@ func intercept(p: SolidPieces.Piece,cut: Dictionary) -> bool:
 	note("swallowed" if p.school=="space" else "blocked_shot",p.cast)
 	cue("prism_ray",cut.at)
 	cue("prism_split",cut.at)
-	splash(cut.at,UP,21,3.92,0.069,[Snowglass,Violetglass,Window],1.18)
+	splash(cut.at,UP,21,3.92,0.069,[Snowglass,Violetglass,PrismWindow],1.18)
 	_release_all()
 	return true
 
@@ -188,6 +188,6 @@ func picture(out: Array,t: float) -> void:
 			var peak := a+d*0.13+UP*0.78
 			Etch.line(out,low,shoulder,0.038,Violetglass,0.79)
 			Etch.line(out,shoulder,peak,0.033,Snowglass,1.08)
-			Etch.line(out,shoulder,a+d.rotated(UP,PI/3.0)*0.32-UP*0.31,0.031,Window,0.59)
+			Etch.line(out,shoulder,a+d.rotated(UP,PI/3.0)*0.32-UP*0.31,0.031,PrismWindow,0.59)
 			var bead := low.lerp(shoulder,fposmod(0.67*t+i/6.0,1.0))
 			out.append(VoxelShape.cube(bead,0.056,Snowglass,1.36))
