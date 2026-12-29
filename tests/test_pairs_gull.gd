@@ -113,11 +113,21 @@ func test_only_one_light_object_is_carried_to_the_downwind_end() -> void:
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
 		if t.check(await until(HZ,func():return notes.has("bird")),"one real lane"):
-			var origin := foot_of(f)+Vector3.RIGHT*0.64
+			# Resting rubble sets solid after one second. Leave both items
+			# loose for the first dive, within the original two-second window.
+			var deadline := Engine.get_physics_frames()+2*HZ
+			if not t.check(await until(HZ,func():return notes.has("dives")),"the gull starts its dive"):
+				await Kit.close(self,m)
+				return
+			var bird: Node3D = c.birds[0]
+			var route: Dictionary = bird.route
+			var origin: Vector3 = (route.end-route.along*2.21).slide(UP)
 			var heavy := _trinket(m,origin+Vector3.BACK*0.41+UP*0.118,Tuning.f("combo.air_beasts.carry_kg")+0.3)
 			var light := _trinket(m,origin+UP*0.118,0.317)
 			var id := light.get_instance_id()
-			if t.check(await until(2*HZ,func():return notes.get("snatched",-1)==id),"snatched the original light item"):
+			t.check(c._eligible_item(light) and not c._eligible_item(heavy),"only the loose light piece qualifies")
+			var left := deadline-Engine.get_physics_frames()
+			if t.check(await until(left,func():return notes.get("snatched",-1)==id),"snatched the original light item"):
 				t.check(light.freeze and not light.is_in_group(&"ammo") and not heavy.freeze and heavy.is_in_group(&"ammo"),"held object excluded from further loans")
 				if t.check(await until(HZ,func():return notes.get("freed",-1)==id),"released original object"):
 					t.check(not light.freeze and light.is_in_group(&"ammo") and light.collision_layer==Breakable.LAYER_RUBBLE,"collision and ownership restored")

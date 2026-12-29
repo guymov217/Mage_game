@@ -104,7 +104,10 @@ func test_dry_eel_cannot_cross_the_lane_and_loses_its_slot() -> void:
 			var a := pet.global_position
 			var id := pet.get_instance_id()
 			t.check(pet.has_meta(&"raised_by") and pairs_of(m).soaked(a),"live water owner")
-			pairs_of(m).touch("fire","burn",a+UP*0.1)
+			# RoomWater tests visibility 14 cm above the supplied point.
+			# Strike the water at the eel's feet, below its collision hull.
+			pairs_of(m).touch("fire","burn",a)
+			t.check(not pairs_of(m).soaked(a),"the exposed surface dried before the target arrived")
 			f.teleport(a+Vector3.RIGHT*0.93,true)
 			await Kit.steps(self,HZ/3)
 			t.check(not pairs_of(m).soaked(a) and pet.global_position.distance_to(a)<0.01 and pet.dry>0.0,"dry flop without chasing")
