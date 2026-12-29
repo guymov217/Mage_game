@@ -1,14 +1,14 @@
 # Ordan · Continue here, Claude Code
 
-**29 December 2026, 23:45 Israel · 471 of 756 ordered pairs verified.** The count includes 285 earlier approvals and 186 focused local approvals. 285 remain, including one paused. The 408–457 films were verified and delivered. Fourteen approvals count toward the next 50. Next threshold 507, 36 more. No full merge test yet.
+**29 December 2026, 23:48 Israel · 477 of 756 ordered pairs verified.** The count includes 285 earlier approvals and 192 focused local approvals. 279 remain, including one paused. The 408–457 films were verified and delivered. Twenty approvals count toward the next 50. Next threshold 507, 30 more. No full merge test yet.
 
 ## Open the right checkout
 
 This documentation branch carries the handover only. The current code is in the existing local Git worktrees on the development machine. The remote source branch alone is behind. Do not start from this branch's game files or from the old handover.
 
-1. At the local Codex project root read the last entries of `work/ordan_continuity.md`. Run `git -C outputs/Mage_game worktree list`. Find `focusRelay29BL` for BZ and CA and `focusRelay29BK` for the open BY case on the dedicated development drive. Check `git status -sb` and `git log -3 --oneline` in the named worktrees. Preserve newer edits and active runs.
+1. At the local Codex project root read the last entries of `work/ordan_continuity.md`. Run `git -C outputs/Mage_game worktree list`. Find `focusRelay29BL` for BZ and CA on the dedicated development drive. Check `git status -sb` and `git log -3 --oneline` in the named worktrees. Preserve newer edits and active runs.
 2. From the project root run `python -B -X utf8 work/ordan_combo_status.py` to read the private evidence ledger. The BV, BW and BX proofs are already in the private ledger. Use `nextBV29/proof_batch.py bv bw` from the BE worktree only if auditing them.
-3. If a worktree is missing, recover the pinned refs from the local Git common directory. A verified incremental backup beside the local and evidence directories, `Ordan-resume-471-BK5.bundle`, contains AW, AX, AT, AY, BA, AZ, BB, BC, BD, BE, BF, BG, BH, BI, BJ, BK and BL below. It requires `a6145c9b7599bf7a340a58fb196ec5a42562b53a` from `origin/game/aq-ar-proof-2026-12-29`. Run `git bundle verify <bundle>`, then `git bundle list-heads <bundle>`. Fetch selected refs into fresh recovery branches only. Backup SHA-256 `6a5428d663fcd10e3c8c620c0a55575feb315c22a8d0844141315520f7479fe8`. Evidence and the orchestration scripts stay on the development machine.
+3. If a worktree is missing, recover the pinned refs from the local Git common directory. A verified incremental backup beside the local and evidence directories, `Ordan-resume-477-BL1.bundle`, contains AW, AX, AT, AY, BA, AZ, BB, BC, BD, BE, BF, BG, BH, BI, BJ, BK and BL below. It requires `a6145c9b7599bf7a340a58fb196ec5a42562b53a` from `origin/game/aq-ar-proof-2026-12-29`. Run `git bundle verify <bundle>`, then `git bundle list-heads <bundle>`. Fetch selected refs into fresh recovery branches only. Backup SHA-256 `a56bc6867ee791e69eb54feae83a661946fb22190ad4a5616a563d6d74e610c7`. Evidence and the orchestration scripts stay on the development machine.
 
 ## Completed
 
@@ -29,7 +29,7 @@ All 12 ordered pairs of Chaos with Fire, Ice, Water, Earth, Telekinesis and Air 
 - The 408–457 release contains one sustained Ray per order in the short cut and 200 shots in the full cut. Both passed chapter, picture, stereo audio and complete decoding checks. Delivery is recorded in the ledger. The remaining two BV and all six BW orders begin the next film.
 - BG0 is a fresh worktree on BE6. It carries the BF4 recognizer, BD3 camera and visible chain changes, and BC3 audio probes. Nine additional paths were transferred. All 31 BE changes were preserved. Current groups BX and BY cover Nature with Earth, Telekinesis, Air and Blades, Chaos with Blades, and Ice with Animation, both directions. Leave full regression for final integration.
 
-## Resume here · BX closed, BY in progress
+## Resume here · BX and BY closed
 
 BG1 registered all 35 new scripts after correcting the inherited Grove Wood seed call and the random range in Cold Shackle. All 288 paid first attempts passed on BG1, including the imperfect strokes. The local `nextBX29/proof_all_pen.py` confirmed 24 inputs per order, with no pen patch or retakes. BG1 passed 151 of 178 combat methods on the first run. BJ2 and BJ3 closed 24 more, including all four crowded Imbue checks. Only the farther attacker took the response. The closer bystander was untouched.
 
@@ -37,9 +37,11 @@ BJ4 at `2ff8456cfb83007f1c6f6fbc8834fbf68d21b2e4` passed the last three. Root Ja
 
 BK2 passed the affected Graft Ray against a wizard and retained 71 other live audio checks. The joined total is 72 of 72. The BX duel reader confirmed 16 duels. BI3 passed the three remaining sustained Ray views. All 48 views across both waves passed, and both contact sheets and audio samples were reviewed. The local ledger now counts all six BX orders, Nature with Earth, Telekinesis and Air in both directions.
 
-BY is still open. In the supplemental Animation → Ice duel the recognizer read a closed triangle as a crescent. BK3 reproduced the misread with the original stroke and passed six neighboring controls. BK4 now recognizes that original triangle and all six controls. Its replay of seed 14 made no paid pair casts. Preserve that result. BK5 is a test-only diagnostic. Check the original stroke through the live caster and the bot decisions before using the separate BY reader. Retain valid seeds 13, 15 and 16.
+BY has six verified orders in the ledger. BK3 reproduced an Animation → Ice stroke read as Shadow. BK4 rechecked the original outline and six controls, preserving the ambiguity penalty. The repeated duel had no paid pairs. BK5 showed five cancellations and one crumbled cast. In a separate live caster replay the original stroke launched Glacier Heist and spent mana. No bot credit went to that replay. The BY reader confirmed 20 duel outcomes with 32 paid releases and 19 hits. Both waves are local focused results. Do not repeat them. The remaining two BV, all six BW, BX and BY orders begin the next film.
 
-BL0 carries the BK4 recognition change, all 16 BJ5 repair paths, four beam drawing routines from BI3 and five film and sound test files. No diagnostic recordings or temporary selectors were imported. The BL worktree has since staged 49 paths for 12 BZ and CA drafts. Preflight passed. Godot could not infer the boolean type of stone in woken_figure.gd. Preserve the first import log, repair that declaration and finish registration of the 39 new scripts before running only the 178 new methods and 288 new drawings. None of the 12 drafts is yet verified. Reserve full regression for the merge.
+## Resume here · BZ and CA
+
+BL0 carries the tested recognition change, all 16 BJ5 repair paths, four beam drawing routines from BI3 and five camera and sound test files. The first import failed in woken_figure.gd. Source `e29a44135bcc0ffc82f7256d221c024cb5a93d20` fixed the inferred boolean. BL1 registered 39 new scripts in its isolated cache. The focused run started with two drawing groups and four combat groups. Inspect the jobs and `nextBZ29/proof_bl.py` before any retries. Do not reinstall or restart successful groups. Rain Hedge Wall has a low recoil reading in the first wizard run. Inspect physical contact rather than reducing the criterion. Next check only affected forms, real prop sources, bot duels, sound and sustained Ray views. None of these 12 drafts is counted yet. Reserve full regression for the merge.
 
 | Worktree | Branch | Pinned local commit |
 |---|---|---|
@@ -59,7 +61,7 @@ BL0 carries the BK4 recognition change, all 16 BJ5 repair paths, four beam drawi
 | BI | game/bx-by-contact-2026-12-29 | ebd0aa2b419b337fcfb3a02204a1ebc54f3cd7f3 |
 | BJ | game/bx-by-repairs-2026-12-29 | 359496a893aa734373ebff39d24d0877b6964407 |
 | BK | game/bx-by-audio-fix-2026-12-29 | c75bb78d3237eefc88edd05f168c3022f399e2eb |
-| BL | game/bz-ca-focus-2026-12-29 | b38725dd2e8c2fac4cfe1fc4acfe535db9c39528 |
+| BL | game/bz-ca-focus-2026-12-29 | ca57eb23591437925901ff361118e01b78b4d980 |
 
 ## Rules for each completed task
 
