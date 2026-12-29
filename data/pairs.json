@@ -11069,6 +11069,56 @@
       }
     ]
   },
+  "size+blood": {
+    "script": "res://scripts/duel/pairs/red_lens.gd",
+    "tuning": "lab.red_lens",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Focus a short spray on the exposed cut."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Screen the path of a running foe."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Hold the lens on the stationary foe."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Spread the threads across the exposed side."
+      }
+    ]
+  },
   "size+shadow": {"script": "res://scripts/duel/pairs/dusk_spire.gd", "tuning": "lab.dusk_spire",
     "forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"],
     "bot": [
