@@ -162,6 +162,11 @@ func clear_objects() -> void:
 
 
 func picture(out: Array,t: float) -> void:
+	if held>=0.0 and not ray.is_empty():
+		var stem_a: Vector3 = ray.from
+		var stem_b: Vector3 = ray.to
+		for link: int in 9:
+			Ink.line(out,stem_a.lerp(stem_b,link/9.0),stem_a.lerp(stem_b,(link+1)/9.0),0.083,Color("b1e1ff"),1.13)
 	# Only the clock shows a trail. The copied wand never casts.
 	for clock: Dictionary in pockets:
 		var d := flat_aim().cross(UP)

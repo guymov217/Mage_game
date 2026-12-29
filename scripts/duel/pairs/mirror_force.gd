@@ -178,7 +178,9 @@ func _panel(out: Array,a: Vector3,high: bool,t: float) -> void:
 func stage(out: Array,delta: Vector3,t: float) -> void:
 	if not ray.is_empty():
 		var b: Vector3 = ray.to+delta
-		Etch.line(out,ray.from,b,0.069,Violetglass,1.13)
+		var seam: Vector3 = ray.from
+		for link: int in 9:
+			Etch.line(out,seam.lerp(b,link/9.0),seam.lerp(b,(link+1)/9.0),0.079,Violetglass,1.17)
 		Etch.line(out,ray.from+UP*0.023,b+UP*0.023,0.046,Snowglass,1.35)
 		_orb(out,b,ray.dir,0.68)
 	if not trap.is_empty():

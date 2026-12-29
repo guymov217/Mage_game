@@ -1175,6 +1175,12 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 				hyps.push_front({"kind":"nova","cut":join,"ending":"nova","p":1.0,"cue":1.0,"charge":0.0,"dir":Vector2.ZERO,
 					"gpts":inside,"closes":false,"xloops":0,"apex":join,"stop_cue":false,"tail_need":INF})
 				break
+	# A fast hook can start on the closing corner of a glyph. The speed
+	# detector sometimes places its start one sample into the return.
+	if k0 > f.first_k and back >= 5 and inner_stops.is_empty() and corners.size() >= 2 \
+			and int(corners[-2].i) == back and absf(float(corners[-2].turn)) >= _imbue_turn \
+			and absf(float(corners[-1].turn)) >= _imbue_turn and f.final_hold < _beam_hold:
+		_corner_return(hyps, pts, P.ts, glyph_speed * f.h, back, int(corners[-1].i), stroke.caster_screen, syms, opts, strict)
 	# --- shapes: hypotheses by cue; a hypothesis only matters if it can beat the best so far, which sets $Q's threshold
 	# (early abandoning makes a hopeless hypothesis cheap). Cuts within 3% of the length of a stronger cue are the same cut.
 	hyps.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return float(x["cue"]) > float(y["cue"]))
@@ -2260,6 +2266,39 @@ func _hook_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, t
 			gone.append(hy)   # (no corner parts it from the glyph's last line, and the glyph does not miss that line)
 	for hy: Dictionary in gone:
 		hyps.erase(hy)
+
+
+## Reconsider a late cut only when the original hook and the competing
+## downward stroke share a turn. Both fast legs must fit an ordinary hook.
+func _corner_return(hyps: Array, pts: PackedVector2Array, times: PackedFloat32Array, pace: float, seam: int, tip: int, caster: Vector2, syms: Array, opts: Dictionary, strict: float) -> void:
+	if pace <= 0.0 or tip < seam + 3 or tip + 3 >= pts.size() or hyps.size() < 2:
+		return
+	var late := false
+	var flick := false
+	for h: Dictionary in hyps:
+		if h.stop_cue:
+			return
+		if h.ending == "imbue" and h.kind == "hook_on" and h.cut == seam + 1 and h.apex == tip:
+			late = true
+		elif h.ending == "rune" and h.cut > tip and h.cut <= tip + 2:
+			flick = true
+		else:
+			return
+	if not late or not flick:
+		return
+	var candidate := []
+	_try_return(candidate, seam, tip, pts, times, pace, caster, syms, opts, strict)
+	if candidate.is_empty():
+		return
+	var sign_read := _search(candidate[0].gpts, syms, opts, strict)
+	if sign_read.label == "" or not GlyphBank.is_closed(sign_read.label) or float(sign_read.score) < 0.85:
+		return
+	for h: Dictionary in hyps:
+		if h.ending == "rune":
+			var longer := _search(h.gpts, syms, opts, strict)
+			if longer.label != sign_read.label or float(longer.score) + 2.0 * _hook_clear >= float(sign_read.score):
+				return
+	hyps.push_front(candidate[0])
 
 
 ## A fast hook from an open arch may pass its starting point before

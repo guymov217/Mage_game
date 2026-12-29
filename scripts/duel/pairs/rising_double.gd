@@ -121,6 +121,11 @@ func felt(school: String,at: Vector3,r: float,energy: float,origin: Vector3) -> 
 
 
 func paint(out: Array) -> void:
+	if held>=0.0 and not jet.is_empty():
+		var stem_a: Vector3 = jet.from
+		var stem_b: Vector3 = jet.to
+		for link: int in 9:
+			Stitch.line(out,stem_a.lerp(stem_b,link/9.0),stem_a.lerp(stem_b,(link+1)/9.0),0.083,SKY,1.13)
 	super(out)
 	for gate: Dictionary in gates:
 		var pivot: Vector3 = gate.at

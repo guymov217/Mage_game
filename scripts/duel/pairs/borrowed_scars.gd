@@ -2,6 +2,7 @@ extends "res://scripts/duel/pairs/living_scale.gd"
 ## The wound itself never leaves the VoxelPart. A moving layer covers
 ## the missing surface while an exact copy retains the wound and limp.
 const Echo := preload("res://scripts/duel/pairs/cast_echo.gd")
+const Vein := preload("res://scripts/duel/pairs/wing_etch.gd")
 const Herb := [Color("225e50"),Color("96ed98"),Color("e1bbff"),Color("fee7b3")]
 var echoes := {}
 
@@ -214,6 +215,11 @@ func stop_all() -> void:
 
 
 func details(out: Array) -> void:
+	if held>=0.0 and not jet.is_empty():
+		var stem_a: Vector3 = jet.from
+		var stem_b: Vector3 = jet.to
+		for link: int in 9:
+			Vein.line(out,stem_a.lerp(stem_b,link/9.0),stem_a.lerp(stem_b,(link+1)/9.0),0.083,Herb[1],1.13)
 	var t := 0.0 if quiet else age
 	for q: Dictionary in echoes.values():
 		if not Echo.live(self,q):

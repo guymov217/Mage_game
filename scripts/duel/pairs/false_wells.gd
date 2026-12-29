@@ -263,6 +263,11 @@ func _spiral(out: Array,p: Vector3,r: float,live: bool) -> void:
 
 
 func paint(out: Array) -> void:
+	if held>=0.0 and not jet.is_empty():
+		var stem_a: Vector3 = jet.from
+		var stem_b: Vector3 = jet.to
+		for link: int in 9:
+			Ink.line(out,stem_a.lerp(stem_b,link/9.0),stem_a.lerp(stem_b,(link+1)/9.0),0.083,Color("c7abff"),1.13)
 	if retired:
 		return
 	for p: SolidPieces.Piece in thrown:

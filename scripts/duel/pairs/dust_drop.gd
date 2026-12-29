@@ -163,6 +163,11 @@ func _rim(out: Array,at: Vector3,r: float,real: bool,u: float,drop: bool) -> voi
 
 
 func paint(out: Array) -> void:
+	if held>=0.0 and not jet.is_empty():
+		var stem_a: Vector3 = jet.from
+		var stem_b: Vector3 = jet.to
+		for link: int in 9:
+			Ink.line(out,stem_a.lerp(stem_b,link/9.0),stem_a.lerp(stem_b,(link+1)/9.0),0.083,LILAC,1.13)
 	if retired:
 		return
 	for q: Dictionary in marks+([trap] if not trap.is_empty() else []):
@@ -177,8 +182,6 @@ func paint(out: Array) -> void:
 			var d := flat_aim().rotated(UP,TAU*i/16.0)
 			var foot: Vector3 = q.at+d*float(q.r)*u
 			Ink.line(out,foot,foot+d*0.19+UP*0.57*(1.0-u),0.086,DUST)
-	if not jet.is_empty():
-		Ink.line(out,jet.from,jet.to,0.082,LILAC,0.97)
 	if coat>0.0 and is_instance_valid(casting_arm()):
 		var a := casting_arm().global_position
 		for j in 3:
