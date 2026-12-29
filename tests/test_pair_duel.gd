@@ -42,6 +42,13 @@ func test_every_pair_from_both_seats() -> void:
 				await Kit.close(self, m)
 				continue
 			var J: float = c.budget
+			var launch_id := c.get_instance_id()
+			var recipient: CasterInput = m.inputs[1-slot]
+			var side := CastBody.side_of(recipient.wand_hand())
+			var fore: VoxelPart = victim.arm[side].fore
+			var rise := 0.0
+			var down := 0.0
+			var held := false
 			var fastest := 0.0
 			var told := {}
 			for k in 2 * HZ:
@@ -51,9 +58,29 @@ func test_every_pair_from_both_seats() -> void:
 				if not victim.alive or not is_instance_valid(victim.torso):
 					break
 				fastest = maxf(fastest, victim.torso.linear_velocity.slide(UP).length())
+				if id == "sinkdoor" and victim.get_meta(&"floor_door_cast", 0) == launch_id:
+					rise = maxf(rise, victim.torso.global_position.y - from.y)
+					down = maxf(down, -victim.torso.linear_velocity.y)
+				if id == "palm_pin" and is_instance_valid(c) and is_instance_valid(fore) \
+						and victim.has_meta("palm_pin_" + side) and victim.get_meta("palm_pin_" + side) == c:
+					down = maxf(down, -fore.linear_velocity.y)
+					held = held or (recipient.held_from("draw") and not recipient.held_from("move"))
 			var play: Dictionary = Tuning.value("pairs.play")
 			t.check(J > 0.0 and J <= float(play.max_J), "%s: within the duel's own limit: %.0f N s" % [id, J])
-			t.check(fastest > 0.7, "%s from seat %d moves the other: %.1f m/s" % [id, slot, fastest])
+			# A falling body and a pressed forearm must move along the attack,
+			# even if the torso never slides sideways.
+			if id == "sinkdoor":
+				t.check(down > 0.7 and rise > Tuning.f("space.drop_height_m") * 0.75
+					and told.get("landing", 0) == victim.get_instance_id() and not victim.has_meta(&"floor_door_cast"),
+					"seat %d: sent up %.3f m, fell %.3f m/s and landed" % [slot, rise, down])
+			elif id == "palm_pin":
+				t.check(down > 0.7 and held and told.get("pinned") == fore and told.has("released")
+					and not recipient.held_from("draw") and not victim.has_meta("palm_pin_" + side),
+					"seat %d: wand forearm pressed %.3f m/s, draw locked %s and released" % [slot, down, held])
+			else:
+				t.check(fastest > 0.7, "%s from seat %d moves the other: %.1f m/s" % [id, slot, fastest])
+			if id in ["sinkdoor","palm_pin"]:
+				print("VERTICAL ", id, " seat=", slot, " peak_down=", down, " lift=", rise, " held=", held)
 			t.check(whole - _voxels(victim) > 0, "%s from seat %d costs voxels: %d" % [id, slot, whole - _voxels(victim)])
 			print("DUEL %-10s seat %d  %.0f N s, %.1f m/s, voxels %d, %s" % [id, slot, J, fastest, whole - _voxels(victim), told.keys()])
 			await Kit.close(self, m)

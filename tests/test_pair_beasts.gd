@@ -5,15 +5,33 @@ extends "res://tests/pair_beast_kit.gd"
 func answers(key: String, forms := ["bolt"], ids := BOOK.keys()) -> void:
 	for id: String in ids:
 		for form: String in forms:
-			var d := await room(key)
+			var d: CreatureDirector
+			if id=="washdown" and form=="bolt" and key=="moth_mother":
+				d=await preload("res://tests/test_pairs_washdown_height.gd").mother_hall(self)
+			else:
+				d=await room(key)
 			# Match AcademyCourse.open_prepared. Without the charged phase,
 			# cast_at cannot refresh the crosshair after drawing a long pair.
 			d.caster.draw_then_aim = true
 			var a: Creature = d.active[0]
+			# Water stays on the floor. Earn a low opening through the actual
+			# support breaking or the target's own movement. Count only the
+			# subsequent paid crest, starting with a fresh cell baseline.
+			var tide := id=="washdown" and form=="bolt" and key in ["living_bell","moth_mother"]
+			var landed := []
+			if tide:
+				var prepared: bool = await preload("res://tests/test_pairs_washdown_height.gd").prepare(self,d,a,key,true)
+				if not t.check(prepared and is_instance_valid(a) and a.alive,"the live target comes into reach before the paid crest"):
+					await shut(d)
+					continue
+				d.impact_landed.connect(func(h: HitEvent, victim: Creature, part: VoxelPart, answer: Dictionary, trial: int):
+					if victim==a and trial>0 and is_instance_valid(part):
+						landed.append({"trial":trial,"loss":answer.get("dmg",0.0),"dv":victim.last_knock.get("dv",0.0),"at":h.point}))
 			var cells: int = a.visual.cell_count()
 			var start := a.pos()
 			var c := await cast_at(d, a, BOOK[id], form)
 			if t.check(c != null, "%s %s in the room of %s" % [id, form, key]):
+				var tide_trial: int = c.trial_id
 				var ev: CastEvent = c.ev
 				var release := a.pos() if is_instance_valid(a) else start
 				t.check(ev.stroke != null and c.source == d.wizard.f and ev == d.caster.last_event
@@ -31,6 +49,10 @@ func answers(key: String, forms := ["bolt"], ids := BOOK.keys()) -> void:
 						break
 					fast = maxf(fast, float(a.last_knock.get("dv", 0.0)))
 				var left: int = a.visual.cell_count() if is_instance_valid(a) and a.alive else 0
+				if tide:
+					var accepted := landed.filter(func(r):return r.trial==tide_trial)
+					t.check(accepted.size()==1 and float(accepted[0].loss)>0.0 and (float(accepted[0].dv)>0.0 or left==0),
+						"only this paid crest supplies the creature wound and push")
 				print("BEAST %-14s %-10s %-5s cells %d of %d, push %.8f m/s, cry %s, %s" % [key, id, form, cells - left, cells, fast,
 					a.reactor().last_cry if is_instance_valid(a) else "-", told.keys()])
 				t.check(left < cells, "%s %s takes matter off %s: %d of %d" % [id, form, key, cells - left, cells])
