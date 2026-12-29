@@ -58,7 +58,7 @@ func _voice_done(id: int) -> void:
 
 func _reach_fighter(q: Dictionary,f: Fighter,where: Vector3) -> void:
 	var id := f.get_instance_id()
-	var dir := (where-q.at).slide(UP).normalized()
+	var dir: Vector3 = (where-q.at).slide(UP).normalized()
 	if q.f==f and spec.form!="nova" or dir.is_zero_approx():
 		dir = (q.axis as Vector3).slide(UP).normalized()
 	if dir.is_zero_approx():
@@ -70,7 +70,7 @@ func _reach_fighter(q: Dictionary,f: Fighter,where: Vector3) -> void:
 	answered[id] = true
 	var k := float(q.k)*clampf(float(home.room.yields(f)),0.0,1.0)
 	if not Knockback.guarded(f) and not (f is Creature and f.boss):
-		var push := dir*float(cfg.thump_mps)*k
+		var push: Vector3 = dir*float(cfg.thump_mps)*k
 		for p: VoxelPart in f.parts:
 			if is_instance_valid(p) and not p.severed and not p.missing and not p.freeze:
 				p.apply_central_impulse(push*p.mass)

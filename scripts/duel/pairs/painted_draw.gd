@@ -51,7 +51,7 @@ func _marks(out: Array) -> void:
 	var at := _center()
 	if not at.is_finite():
 		return
-	_crest(out,at,Die.color(card_id),1.03)
+	_tell_crest(out,at,Die.color(card_id),1.03)
 	if masks_off or ("opened" in actor and actor.opened):
 		return
 	var targets := []
@@ -67,7 +67,7 @@ func _marks(out: Array) -> void:
 	for i in 3:
 		var pos: Vector3 = targets[i] if i<targets.size() else at+side*float(cfg.ink_m)*[-1.0,1.0,2.0][i]
 		if sees(at,pos):
-			_crest(out,pos,Die.color(inks[i+1]),1.03)
+			_tell_crest(out,pos,Die.color(inks[i+1]),1.03)
 	if not fixed and not revealed and not quiet and age<float(cfg.mark_s):
 		var tint := Die.color(inks[posmod(inks.find(hint)+floori(age*6.0),4)])
-		_crest(out,ev.tip+ev.aim_dir*0.54,tint,0.54)
+		_tell_crest(out,ev.tip+ev.aim_dir*0.54,tint,0.54)

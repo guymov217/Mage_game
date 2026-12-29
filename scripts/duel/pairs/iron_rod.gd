@@ -39,7 +39,7 @@ func _impact(f: Fighter,p: VoxelPart,at: Vector3,d: Vector3,k: float,_frozen: bo
 	note("pressure",f.get_instance_id())
 	if spec.form=="imbue":
 		note("returned",f.get_instance_id())
-	rider(f,p,h,flat,k)
+	rider(f,p,at,flat,k)
 	flare(h.point,1.0)
 	return true
 

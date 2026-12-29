@@ -1,7 +1,7 @@
 extends "res://scripts/duel/pairs/prop_drive.gd"
 ## A real borrowed prop moves in a straight line. Only the outer
 ## figure is a lie. It cannot deal a second hit or become a homing target.
-const Skin := preload("res://scripts/duel/pairs/silent_twin.gd")
+const CoatSkin := preload("res://scripts/duel/pairs/silent_twin.gd")
 const Marks := preload("res://scripts/duel/pairs/flare_reveal.gd")
 const Art := preload("res://scripts/duel/pairs/wing_etch.gd")
 const Honey := Color("ffc372")
@@ -34,7 +34,7 @@ func release_look() -> Dictionary:
 func _dress(at: Vector3,p: SolidPieces.Piece,mode: String) -> void:
 	if exposed or retired or figures.size()>=int(cfg.skin_n) or not at.is_finite() or not is_instance_valid(source) or Marks.marked(source):
 		return
-	var image := Skin.new()
+	var image := CoatSkin.new()
 	add_child(image)
 	image.place(source,at,float(cfg.life_s))
 	figures.append({"at":at,"p":p,"image":image,"mode":mode})

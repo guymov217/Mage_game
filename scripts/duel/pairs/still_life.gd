@@ -21,7 +21,7 @@ func _visible(from: Vector3,at: Vector3,b: Node) -> bool:
 	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 
-func _set(at: Vector3) -> void:
+func _reserve_prop(at: Vector3) -> void:
 	if tried or retired or not at.is_finite() or not is_instance_valid(source):
 		return
 	tried = true
@@ -83,12 +83,12 @@ func _real() -> bool:
 
 func deliver(f: Fighter,p: VoxelPart) -> void:
 	if _allowed(f) and _live(p):
-		_set(p.global_position)
+		_reserve_prop(p.global_position)
 
 
 func stopped(hit: Dictionary) -> void:
 	if not is_instance_valid(hit.get("fighter")) and hit.has("at"):
-		_set(hit.at+hit.normal*0.073)
+		_reserve_prop(hit.at+hit.normal*0.073)
 
 
 func _watch_prop() -> void:
