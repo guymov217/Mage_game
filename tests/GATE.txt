@@ -664,6 +664,8 @@ test_pairs_aa_provenance
 test_pairs_aa_wound_order
 test_pairs_blood_bank
 test_pairs_wring
+test_pairs_ar_seam
+test_ar_seam_edges
 test_pairs_ripsaw
 test_pairs_crimson
 test_pairs_blood_scent
