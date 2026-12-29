@@ -2,12 +2,14 @@ extends Node
 ## Static acceptance guard for the Stage 6–9 audio requirement.
 ## It does not claim that a human listened to the mix; it prevents a
 ## non-Ordan or paid fallback from entering the catalog unnoticed.
+var t
+
 const EXPECTED := [
 	"music.courtyard",
+	"music.defeat",
 	"music.duel",
 	"music.final_exam",
 	"music.victory",
-	"music.defeat",
 ]
 const FORBIDDEN := ["wrecksmith", "fbi_game", "fbi", "elevenlabs", "tts"]
 
@@ -17,14 +19,14 @@ func _catalog() -> Dictionary:
 	if not t.check(file != null, "Ordan sound catalog opens"):
 		return {}
 	var parsed = JSON.parse_string(file.get_as_text())
-	if not t.check(parsed is Dictionary and parsed.has("events"), "Ordan sound catalog has events"):
+	if not t.check(parsed is Dictionary and parsed.get("events") is Dictionary, "Ordan sound catalog has events"):
 		return {}
 	return parsed.events
 
 
 func test_stage6_to_9_music_catalog_is_ordan_only_and_balanced() -> void:
 	var events := _catalog()
-	if events.is_empty():
+	if not t.check(not events.is_empty(), "catalog contains events"):
 		return
 	var music := events.keys().filter(func(key): return String(key).begins_with("music."))
 	music.sort()

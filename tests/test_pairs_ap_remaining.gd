@@ -22,8 +22,11 @@ func test_remaining_ap_roster_is_exactly_five_and_excludes_porter() -> void:
 		if not BOOK.has(id):
 			continue
 		t.eq(Pairs.forms_of(BOOK[id]), FORMS, order + " keeps all eight forms")
-		t.check(String(BOOK[id].get("script", "")).begins_with("res://scripts/duel/pairs/"),
-			order + " has its own pair script")
+		var schools := (BOOK[id] as Array).map(func(sym): return GlyphBank.school_entry(sym).get("id", ""))
+		t.eq("+".join(schools), order, id + " has the expected school order")
+		var path := String(Pairs.table().get(order, {}).get("script", ""))
+		t.eq(path, "res://scripts/duel/pairs/" + id + ".gd", order + " has its own pair script")
+		t.check(ResourceLoader.exists(path), order + " pair script exists")
 	t.check(not REMAINING.any(func(row: Array): return String(row[0]) == "bone_porter"),
 		"Bone Porter remains in its separate cloud job")
 
@@ -50,3 +53,21 @@ func test_remaining_ap_orders_offer_a_bot_reason_and_pay_a_physical_contact() ->
 		var id := String(row[0])
 		var order := String(row[1])
 		await friendly_flue(id, order)
+	var m := await duel({"foe":"bot", "bot_tier":5})
+	await lane(m, 8.1, 5.0)
+	if t.check(await until(HZ, func(): return m.bot._pairs != null), "bot book ready"):
+		m.bot.set_physics_process(false)
+		var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+		var foe := {"pos":me.pos + Vector3.LEFT * 8.6, "vel":Vector3.ZERO, "slot":0,
+			"airborne":false, "down":false, "drawing":false, "ward":false}
+		for ward in [false, true]:
+			foe.ward = ward
+			var offers := {}
+			for reason: Dictionary in m.bot._pairs.reasons(me, foe):
+				offers[reason.pair] = reason.form
+			for row: Array in REMAINING:
+				if ward:
+					t.check(not offers.has(row[1]), row[1] + " respects Ward")
+				else:
+					t.eq(offers.get(row[1]), "bolt", row[1] + " offers a distant Bolt")
+	await Kit.close(self, m)
