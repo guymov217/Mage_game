@@ -110,11 +110,21 @@ const WALKERS := ["junk_heap","steered_prop"]
 const STOCK := ["lost_blade","barrel_skid","puddle_drinker","junk_heap","steered_prop"]
 
 
-func _supply(yard: Node3D, from: Vector3, goal: Vector3) -> int:
+func _supply(yard: Node3D, from: Vector3, goal: Vector3, ward := false) -> int:
 	# One real, reachable piece beside the line of fire. Keep its identity
 	# through Stock.take, which retires the original collision body.
 	var axis := (goal-from).slide(UP).normalized()
 	var site := from.slide(UP)+axis*0.64+axis.cross(UP)*1.12
+	if ward:
+		# Leave just one reachable, real piece next to the attacking hand.
+		const Stock := preload("res://scripts/duel/pairs/prop_stock.gd")
+		for i in 120:
+			var item := Stock.nearest(yard as Courtyard,from,false)
+			if item.is_empty() or float(item.d)>2.6:
+				break
+			if not Stock.take(item):
+				break
+		site = from.slide(UP)+axis*0.85-axis.cross(UP)*0.64
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(0.43,0.62,0.46)
 	var piece := Breakable.make(yard,"ac_low_wall","wood",site,0.0,shape,UP*0.36,[],{},false,0.31)
@@ -186,7 +196,14 @@ func _crowded(id: String) -> void:
 		await Kit.steps(self,2)
 	var w := _watch_sweep(pairs_in(d), d.caster, near_, id, "imbue")
 	var c := await coat_in_room(d, near_, BOOK[id])
-	if not _paid_in_room(d, c, w, id, "imbue") or not _held_stock(c,id,credit.stock) or not t.check(c.lasting and c.coat > 0.0 and not w.affected and w.struck.is_empty(), id + " ready for a blow"):
+	if not _paid_in_room(d, c, w, id, "imbue") or not _held_stock(c,id,credit.stock):
+		await shut(d)
+		return
+	# Lost Blade reserves its actual weapon. It is not a persistent world zone.
+	var ready: bool = c.lasting
+	if id=="lost_blade":
+		ready = not c.lasting and c.is_inside_tree() and not c.retired and c.prop.id==credit.stock and c.prop.kg>0.0
+	if not t.check(ready and c.coat > 0.0 and not w.affected and w.struck.is_empty(), id + " ready for a blow"):
 		await shut(d)
 		return
 	var axis := near_.brain.gaze_axis().slide(UP).normalized()
@@ -233,7 +250,7 @@ func _crowded(id: String) -> void:
 
 func _guarded_credit(id: String) -> void:
 	var m := await duel()
-	await lane(m, 5.86, 5.0)
+	await lane(m, 5.86, 5.93 if id in STOCK else 5.0)
 	var ci := m.court.caster
 	var cs: Caster = m.casters[1]
 	var own := m.wizard(0).f
@@ -244,7 +261,7 @@ func _guarded_credit(id: String) -> void:
 			events.append(h))
 	var stock := 0
 	if id in STOCK:
-		stock = _supply(m.court,m.wizard(1).f.torso.global_position,own.torso.global_position)
+		stock = _supply(m.court,m.wizard(1).f.torso.global_position,own.torso.global_position,true)
 		await Kit.steps(self,2)
 	var pane := DuelWard.of(m.wizard(0))
 	var first := pane.strikes.size()

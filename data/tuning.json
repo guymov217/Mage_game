@@ -21105,6 +21105,10 @@
   "lab.seed_ice": {
     "value": {
       "life_s": 6.75,
+      "tear_m": 1.1,
+      "grip_slack_m": 0.12,
+      "grip_mps2": 14,
+      "grip_burn_s": 0.3,
       "strike_mps": 20.35,
       "arm_s": 0.53,
       "rise_s": 0.39,

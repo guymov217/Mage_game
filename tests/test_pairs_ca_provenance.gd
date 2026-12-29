@@ -156,7 +156,7 @@ func _crowded(id: String) -> void:
 	var near_: Creature = d.active[0]
 	var f := d.wizard.f
 	var w := _watch_sweep(pairs_in(d), d.caster, near_, id, "imbue")
-	var c := await coat_in_room(d, near_, BOOK[id])
+	var c := await coat_in_room(d, near_, BOOK[id], id in ["gargoyle","beacon"])
 	if not _paid_in_room(d, c, w, id, "imbue") or not t.check(c.lasting and c.coat > 0.0 and not w.affected and w.struck.is_empty(), id + " ready for a blow"):
 		await shut(d)
 		return

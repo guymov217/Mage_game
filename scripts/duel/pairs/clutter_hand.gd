@@ -169,7 +169,13 @@ func smash(body: Walker,f: Fighter,p: VoxelPart) -> bool:
 		HitQueue.current.push(h,f,p,j,h.point,cast_id,body.axis)
 	struck[id] = true
 	if first:
-		pay_off(f,body.axis,0.0,Hand.print_of(),"animation")
+		# Match WokenClub's charge on the first real ram. Further pulses
+		# spend the same impact budget without another whole-body shove.
+		var recoil := 0.0
+		if not f is Creature:
+			_last_surface[id] = [p,h.point,Engine.get_physics_frames()]
+			recoil = (0.91+body.weight*1.37)*0.72/maxf(0.1,Tuning.f("knockback.gain_hit"))
+		pay_off(f,body.axis,recoil,Hand.print_of(),"animation")
 	note("pressure",id)
 	note("ram",body.origin_id)
 	if spec.form=="imbue":

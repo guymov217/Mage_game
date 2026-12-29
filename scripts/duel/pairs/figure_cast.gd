@@ -67,7 +67,10 @@ func _strike_body(f: Fighter,p: VoxelPart,at: Vector3,d: Vector3,k: float) -> vo
 	h.set_meta(&"bone_safe",true)
 	eats(h,float(cfg.bruise_m)*sqrt(k))
 	if first:
-		pay_off(f,d,0.0,Hand.print_of(),spec.subject)
+		# The jet and the rising post hit in small pulses. Give the first
+		# contact a short shove along that hit, never one per beam tick.
+		var pulse := fiery and spec.form in ["beam","raise"] and not f is Creature
+		pay_off(f,d,1.12 if pulse else 0.0,Hand.print_of(),spec.subject)
 	if fiery:
 		_ignite(f,p,at)
 	note("pressure",who)
