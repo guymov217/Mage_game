@@ -59,7 +59,11 @@ func moving_aperture(id: String, order: String) -> void:
 		var c: Node = pairs_of(m).last
 		if windy_paid(c,id,"bolt"):
 			var notes: Dictionary = c.told
-			t.check(await until(HZ,func():return not hits.is_empty()),"intercept the advancing rival")
+			var travel := ceili(HZ*Tuning.f("combo.beasts.bite_time")) if id=="feral_shock" else HZ
+			t.check(await until(travel,func():return not hits.is_empty()),"intercept the advancing rival")
+			if id=="feral_shock":
+				print("FERAL_INTERCEPT ",notes.keys())
+				t.check(notes.has("crawl") and notes.has("bite") and notes.get("pressure")==f.get_instance_id(),"the runner closed on this rival")
 			await Kit.steps(self,HZ/2)
 			t.check(notes.has("pressure") and hits.size()==1,"one hit on this moving body")
 	await Kit.close(self,m)

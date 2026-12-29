@@ -79,6 +79,9 @@ func test_actual_weapon_is_carried_then_psychic_drops_it() -> void:
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
 		if t.check(await until(HZ*2,func():return notes.has("stripped")),"the bite wins a delayed grip contest"):
+			if not t.check(is_instance_valid(c) and not c.pets.is_empty() and c.cargo.has("start") and c.cargo.b==w,"the stripped wand remains in the real mouth "+str(notes.keys())):
+				await Kit.close(self,m)
+				return
 			var body: CharacterBody3D = c.pets[0]
 			var origin: Vector3 = c.cargo.start
 			t.check(w==notes.stripped and w.freeze and w.holder==null and w.has_meta(&"ord_scavenged"),"one physical item in the mouth")
@@ -152,6 +155,9 @@ func test_a_displaced_retriever_must_not_change_another_owners_weapon() -> void:
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
 		if t.check(await until(2*HZ,func():return notes.has("stripped")),"a real physical wand was acquired"):
+			if not t.check(is_instance_valid(c) and c.cargo.has("items") and c.cargo.items.size()==1 and c.cargo.items[0].b==w,"the captured wand still has a single physical carrier "+str(notes.keys())):
+				await Kit.close(self,m)
+				return
 			var carry: Dictionary = c.cargo
 			var item: Dictionary = carry.items[0]
 			var token := f.get_instance_id()

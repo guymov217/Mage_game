@@ -119,7 +119,8 @@ func test_bait_then_spend_the_real_bolt() -> void:
 		if t.check(is_instance_valid(pet),"survives the bait"):
 			t.check(notes.get("duck",Vector3.ZERO).length()>0.52,"hull actually moved")
 			shot.call()
-			t.check(await until(HZ/2,func():return not is_instance_valid(pet)),"the second shot catches the committed insect")
+			var prey: WeakRef = weakref(pet)
+			t.check(await until(HZ/2,func():return prey.get_ref()==null),"the second shot catches the committed insect")
 	await Kit.close(self,m)
 
 

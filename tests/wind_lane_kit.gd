@@ -17,7 +17,13 @@ func windy_ward(id: String) -> void:
 	if windy_paid(c, id, "bolt"):
 		var marks: Dictionary = c.told
 		var hits: Dictionary = c.struck
-		await Kit.steps(self, HZ)
+		# A dry spark-beast walks the lane. Hold the real ward through
+		# its full Bolt lifetime and require the runner itself to stop.
+		var travel := ceili(HZ*Tuning.f("combo.beasts.bite_time")) if id=="feral_shock" else HZ
+		await Kit.steps(self, travel)
+		if id=="feral_shock":
+			print("FERAL_WARD ",marks.keys())
+			t.check(marks.has("crawl") and marks.has("repelled"),"the crawling animal retires at the ward")
 		t.check(marks.has("ward") and hits.is_empty() and not marks.has("paid_off") and not marks.has("pressure"), "Ward keeps wind out")
 	ci.unpress(1 - ci.wand_hand())
 	await Kit.close(self, m)
@@ -151,7 +157,7 @@ func windy_beast(id: String, stray: bool) -> void:
 		var applied := []
 		c.body_affected.connect(func(who: Fighter): applied.append(who.get_instance_id()))
 		var approach := Vector3(beast.pos().x, 0.0, beast.pos().z) + beast.brain.gaze_axis().slide(UP).normalized() * 1.41
-		if id in ["wyrm","size_thief"]:
+		if id in ["wyrm","size_thief","mantis","retriever"]:
 			# Move the wizard in short steps so the live shoulder hull can sweep
 			# the path. A single long teleport breaks the coat before the blow.
 			var start := foot_of(me)

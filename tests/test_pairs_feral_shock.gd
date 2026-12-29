@@ -66,15 +66,29 @@ func test_puddle_then_wet_feet_make_two_distinct_links() -> void:
 	var m := await lab_match(BOOK[ID])
 	await lane(m,6.44,5.0)
 	var f := m.wizard(1).f
+	# Wait for both stances to settle. Keep the second landing in
+	# front of the feet so the segment to the pool cannot hit a shin.
+	await Kit.steps(self,HZ)
 	var here := foot_of(m.wizard(0).f)
 	var there := foot_of(f)
-	var first: Dictionary = pairs_of(m).water_floor.lay(here.lerp(there,0.48),0.8,8.0)
-	var last: Dictionary = pairs_of(m).water_floor.lay(there,1.15,8.0)
+	var first: Dictionary = pairs_of(m).water_floor.lay(here.lerp(there,0.53),0.8,8.0)
+	var last: Dictionary = pairs_of(m).water_floor.lay(there.move_toward(here,0.68),1.15,8.0)
 	t.check(not first.is_empty() and not last.is_empty() and pairs_of(m).soaked(there),"real wet landing and feet")
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
-		if t.check(await until(HZ,func():return notes.has("bite")),"wet circuit bites before a dry walk"):
+		if t.check(c.pets.size()==1 and first.has("at") and last.has("at"),"runner and two physical landings"):
+			var runner: CharacterBody3D = c.pets[0]
+			var to_pool := runner.global_position.distance_to(first.at)
+			var between := (first.at as Vector3).distance_to(last.at)
+			var reach := Tuning.f("combo.sparkbeast.jump_m")
+			print("FERAL_PATH from=",runner.global_position," pools=",first.at," ",last.at," feet=",foot_of(f)," gaps=",to_pool," ",between)
+			t.check(to_pool<reach and between<reach and between>float(first.r)+float(last.r),"two separate pools inside actual hop reach")
+			t.check(pairs_of(m).soaked(foot_of(f)),"the feet are still wet at release")
+		var bit := await until(HZ,func():return notes.has("bite"))
+		print("FERAL_LINKS ",notes.keys()," count=",notes.get("links",0)," via=",notes.get("flash",""))
+		if t.check(bit,"wet circuit bites before a dry walk"):
+			t.check(notes.bite.fighter==f and notes.get("pressure")==f.get_instance_id(),"wet bite on the intended wizard")
 			t.check(notes.get("links",0)>=2 and notes.flash in ["pool","wet"] and not notes.has("crawl"),"separate, visible conductor hops")
 	await Kit.close(self,m)
 

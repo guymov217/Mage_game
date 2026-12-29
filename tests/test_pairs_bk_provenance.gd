@@ -144,7 +144,20 @@ func _crowded(id: String) -> void:
 		await shut(d)
 		return
 	var axis := near_.brain.gaze_axis().slide(UP).normalized()
-	f.teleport(near_.pos().slide(UP) + axis * 1.09, true)
+	var approach := near_.pos().slide(UP) + axis * 1.09
+	if id=="mantis":
+		# Keep the occupied shoulder clear on the approach, before
+		# the farther attacker spawns and deals the actual blow.
+		var start := foot_of(f)
+		var steps := maxi(1,ceili(start.distance_to(approach)/0.72))
+		for i: int in steps:
+			f.teleport(start.lerp(approach,float(i+1)/steps),true)
+			await Kit.steps(self,2)
+		if not t.check(is_instance_valid(c) and c.coat>0.0 and c.pets.size()==1 and c.pets[0].waiting and not c.told.has("blocked"), "the shoulder rider is ready"):
+			await shut(d)
+			return
+	else:
+		f.teleport(approach,true)
 	await Kit.steps(self, 3)
 	var enemy := d.spawn("alchemy_toad", d.player().slide(UP) + UP * near_.pos().y + axis * 1.43)
 	if not t.check(is_instance_valid(enemy) and enemy != near_ and enemy.alive and near_.alive and d.active.has(near_)

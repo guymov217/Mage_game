@@ -173,9 +173,11 @@ func _form(id: String, form: String) -> void:
 	var short_well := (id == "cairn" and form == "burst") or (id == "maelstrom" and form == "nova")
 	# On the column line a validly refused exit cannot demonstrate a live blow.
 	# These hunters start off-axis and require clear floor for a real hull.
-	var side_spawn := (form=="wall" and id in ["wyrm","size_thief"]) or (id=="wyrm" and form=="raise")
-	var open_gate := id in OPEN_GATE_LANE or side_spawn
-	await lane(m, 3.24 if short_well else (close_gap if form in ["burst", "nova"] else 5.0), 5.0 if open_gate else 2.6)
+	var side_spawn := (form=="wall" and id in ["wyrm","size_thief","mantis","retriever"]) or (id=="wyrm" and form=="raise")
+	var guarding := id=="retriever" and form=="raise"
+	var perch := id=="falcon" and form in ["wall","raise"]
+	var open_gate := id in OPEN_GATE_LANE or side_spawn or (id=="skater" and form=="wall") or guarding or perch
+	await lane(m, 3.24 if short_well else (close_gap if form in ["burst", "nova"] else (3.55 if guarding else 5.0)), 5.0 if open_gate else 2.6)
 	var f := m.wizard(1).f
 	var me := m.wizard(0).f
 	if short_well:
@@ -202,7 +204,8 @@ func _form(id: String, form: String) -> void:
 	var open_before := _open_cells(f)
 	var spot := foot if form in ["rune", "raise"] else (foot - Vector3(1.0, 0, 0) if form == "wall" else f.torso.global_position)
 	var prop_wall := form == "wall" and id in ["giant_prop", "marching_prop", "usurp"]
-	if prop_wall:
+	var perch_wall := perch and form=="wall"
+	if prop_wall or perch_wall:
 		# Begin beyond the prop's reach. A teleport after the first paid
 		# hit would erase its impulse and consume the only contact.
 		f.teleport(foot + Vector3.RIGHT * 2.0, true)
@@ -223,6 +226,15 @@ func _form(id: String, form: String) -> void:
 			whole = int(witness.before)
 			open_before = int(witness.opened)
 		var told: Dictionary = c.told
+		if id=="skater" and form=="wall":
+			t.check(c.stops.size()==2 and c.pets.size()==1,"both ends of the ice lane are visible and the runner is present")
+			print("SKATER_ROW duel ",c.stops," crossing=",spot+Vector3.RIGHT*0.25)
+		if guarding:
+			t.check(c.pets.size()==1 and c.flat_gap(f,c.center)<=float(c.cfg.guard_m),"a real retriever guards the caster within reach of the entrant")
+		if perch and form=="raise":
+			# The perch is set at the feet. Direct its dive with the actual camera.
+			aim_at(m,f.head.global_position)
+			t.check(c.birds.size()==1 and c.ev.aim_fn.is_valid(),"a raised falcon waits for the hand")
 		if side_spawn:
 			t.check(told.has("appeared") and c.pets.size()==1 and c.pets[0].get_instance_id()==told.appeared,
 				id+" "+form+" summons the hunter before contact")
@@ -257,6 +269,8 @@ func _form(id: String, form: String) -> void:
 			await Kit.steps(self, HZ / 2)
 			if id == "cold_short":
 				t.check(not told.has("stab"), "no puncture while the rival is clear of the ice")
+			if perch_wall:
+				t.check(not c.birds.is_empty() and not told.has("launched"),"the falcon waits until the wizard enters the wall")
 			if prop_wall:
 				t.check(c.struck.is_empty() and not told.has("paid_off"), "%s: the prop waits for entry" % id)
 			f.teleport(spot + Vector3(0.85 if prop_wall else 0.25, 0, 0), true)
@@ -319,6 +333,9 @@ func forms_on_a_beast(ids: Array) -> void:
 			var a: Creature = d.active[0]
 			var way := (d.player() - a.pos()).slide(UP).normalized()
 			var gap := 2.4 if form in ["nova", "burst"] else 5.0
+			if id=="retriever" and form=="nova":
+				# Leave an empty launch square between the two live bodies.
+				gap = 3.55
 			d.wizard.f.teleport(Vector3(a.pos().x, d.player().y - d.wizard.f.torso.global_position.y, a.pos().z) + way * gap, true)
 			await Kit.steps(self, 20)
 			var cells: int = a.visual.cell_count()

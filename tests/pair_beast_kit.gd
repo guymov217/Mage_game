@@ -53,7 +53,12 @@ func cast_at(d: CreatureDirector, a: Creature, symbols: Array, form := "bolt") -
 	if ci.charged():
 		await Kit.steps(self, 4)
 		if is_instance_valid(a):
-			look(d, a.pos())
+			if form=="wall" and symbols in [BOOK["stone_box"],BOOK["mantis"],BOOK["retriever"]]:
+				# Aim the actual charged wall at the floor under the landing lane.
+				var lead: Vector3 = a.torso.linear_velocity.slide(UP).limit_length(1.0)
+				look(d, a.pos().slide(UP)+lead*0.5)
+			else:
+				look(d, a.pos())
 		await tap(d.yard, ci.wand_hand())
 	for i in 4:
 		await Kit.steps(self, 1)

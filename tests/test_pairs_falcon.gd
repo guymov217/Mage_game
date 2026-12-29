@@ -152,14 +152,21 @@ func test_a_new_paid_cast_cannot_steer_the_previous_falcon() -> void:
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
 		if t.check(await until(HZ,func():return notes.has("mounted")),"a real living rider"):
-			var next := await cast_pair(m,BOOK[ID],"bolt",f.head.global_position+Vector3.BACK*2.24)
-			if windy_paid(next,ID,"bolt") and t.check(is_instance_valid(c) and not c.birds.is_empty(),"the old rider and new cast overlap"):
+			# A redraw outlasts the first bird's ride. Use the held-shot
+			# control's full stroke and press the second release once.
+			aim_at(m,f.head.global_position)
+			m.casters[0].pool.mana = Tuning.f("mana.max")
+			await draw(m.court,pair_stroke(m,BOOK[ID],"bolt",0.24),ci.wand_hand())
+			if t.check(ci.charged(),"the next real stroke charged during the ride"):
 				var hand := ci.wand_hand()
-				ci.fire_hand = hand
-				ci.fire_held = true
-				t.check(not c._held() and next._held(),"the newest paid event owns the held aim")
-				var body: CharacterBody3D = c.birds[0]
-				c._aim(body,1.0/HZ)
-				t.check(not (body.route.last as Vector3).is_finite() and not notes.has("pecks"),"the stale aim has no queued peck")
+				aim_at(m,f.head.global_position+Vector3.BACK*2.24)
+				ci.press(hand)
+				await Kit.steps(self,2)
+				var next: Node = pairs_of(m).last
+				if windy_paid(next,ID,"bolt") and t.check(is_instance_valid(c) and next!=c and not c.birds.is_empty(),"the old rider and new cast overlap"):
+					t.check(not c._held() and next._held(),"the newest paid event owns the held aim")
+					var body: CharacterBody3D = c.birds[0]
+					c._aim(body,1.0/HZ)
+					t.check(not (body.route.last as Vector3).is_finite() and not notes.has("pecks"),"the stale aim has no queued peck")
 				ci.unpress(hand)
 	await Kit.close(self,m)

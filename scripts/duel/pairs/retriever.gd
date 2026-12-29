@@ -347,17 +347,23 @@ func _carry(dt: float) -> void:
 	if enemy and (pet.path-float(q.path)>=max_dist-0.18 or item.global_position.distance_to(q.start)>=max_dist-0.16):
 		_drop()
 		return
+	# Keep facing the hand while the released wand travels to the mouth.
+	# Turning away on the disarm tick shifts the socket by two jaw lengths
+	# before the weapon moves. The original range and cover checks still apply.
+	var loading: bool = enemy and not q.items.is_empty() and not q.items[0].ready
 	var gap := (home_at-pet.global_position).slide(UP).length()
-	if gap>0.86 or enemy:
+	if not loading and (gap>0.86 or enemy):
 		pet.walk(target,dt,float(cfg.walk_mps))
 	var jaw := pet.global_position+UP*0.38+pet.face*0.32
 	if enemy and (jaw.distance_to(q.start)>max_dist-0.07 or jaw.distance_to(home_at)<1.03):
+		note("carry_limit",jaw.distance_to(q.start))
 		_drop()
 		return
 	q.at = jaw
 	q.dir = pet.face
 	Stock.follow(self,q,dt)
 	if q.items.is_empty():
+		note("carry_clearance",jaw)
 		_drop()
 	elif not enemy and gap<=0.86 and q.items[0].ready:
 		_drop(true)

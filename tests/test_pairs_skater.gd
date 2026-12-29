@@ -1,6 +1,29 @@
 extends "res://tests/dark_floor_kit.gd"
 const ID := "skater"
 const ORDER := "beasts+ice"
+var _ground_wall := false
+
+
+func cast_at(d: CreatureDirector, a: Creature, symbols: Array, form := "bolt") -> Node:
+	_ground_wall = form=="wall" and symbols==BOOK[ID]
+	if _ground_wall:
+		# Let the toad finish the hop before the ground stroke.
+		await Kit.steps(self,44)
+	var c := await super(d,a,symbols,form)
+	_ground_wall = false
+	if is_instance_valid(c) and form=="wall" and symbols==BOOK[ID]:
+		t.check(c.stops.size()==2 and c.pets.size()==1,"a real runner starts on a clear row")
+		print("SKATER_ROW toad ",c.stops," body=",a.pos()," airborne=",a.in_air())
+	return c
+
+
+func look(d: CreatureDirector,at: Vector3) -> void:
+	if _ground_wall:
+		# Put the wand mark on exposed floor beside the toad. The
+		# runner must skate over the intervening ground to reach it.
+		var side := (at-d.player()).slide(UP).normalized().cross(UP)
+		at = at.slide(UP)+side*1.24
+	super(d,at)
 
 
 func test_all_eight_endings_in_duel() -> void:
