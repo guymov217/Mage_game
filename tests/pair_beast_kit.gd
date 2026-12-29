@@ -42,6 +42,11 @@ func cast_at(d: CreatureDirector, a: Creature, symbols: Array, form := "bolt") -
 	var ci := d.yard.caster
 	d.caster.pool.mana = Tuning.f("mana.max")
 	var before: Variant = pairs_in(d).last if is_instance_valid(pairs_in(d).last) else null
+	var ground_row: bool = form == "wall" and symbols in [BOOK["stone_box"], BOOK["mantis"], BOOK["retriever"], BOOK["iron_beetle"]]
+	var aimed_wall: bool = ground_row or (form == "wall" and symbols == BOOK["skater"])
+	if aimed_wall:
+		# Use the academy's draw-then-aim control. The toad moves during the stroke.
+		d.caster.draw_then_aim = true
 	look(d, a.pos())
 	var sheet := func(first: int) -> Stroke:
 		var pen: StrokeSynth = Guide.GuidePen.new(12 + first) if form == "bolt" else StrokeSynth.new(12 + first)
@@ -50,18 +55,25 @@ func cast_at(d: CreatureDirector, a: Creature, symbols: Array, form := "bolt") -
 		return practised(d.caster, symbols, form, {"symbols": symbols, "ending": form, "noise": 0.0, "size": 0.23, "speed": 1.2, "comma_s": 0.55,
 		"events": true, "hz": HZ, "screen": get_viewport().get_visible_rect().size}, pen, first)
 	await draw_until(d.yard, d.caster, symbols, form, sheet)
+	if aimed_wall:
+		t.check(ci.charged(), "a real wall charge before the moving target is sighted")
 	if ci.charged():
 		await Kit.steps(self, 4)
 		if is_instance_valid(a):
-			if form=="wall" and symbols in [BOOK["stone_box"],BOOK["mantis"],BOOK["retriever"]]:
-				# Aim the actual charged wall at the floor under the landing lane.
-				var lead: Vector3 = a.torso.linear_velocity.slide(UP).limit_length(1.0)
-				look(d, a.pos().slide(UP)+lead*0.5)
+			if ground_row:
+				# Sight exposed floor on the approach. A ray into the toad can
+				# meet its skin before it reaches the ground the row needs.
+				var toward := (d.player() - a.pos()).slide(UP).normalized()
+				var v := a.torso.linear_velocity.slide(UP)
+				var mark := a.pos().slide(UP) + toward * clampf(v.dot(toward) * 0.5, 0.92, 1.28)
+				look(d, mark)
 			else:
 				look(d, a.pos())
 		await tap(d.yard, ci.wand_hand())
 	for i in 4:
 		await Kit.steps(self, 1)
 		if is_instance_valid(pairs_in(d).last) and pairs_in(d).last != before:
+			if aimed_wall and is_instance_valid(a):
+				print("WALL_ENTRY lock=", pairs_in(d).last.ev.lock_point, " toad=", a.pos(), " v=", a.torso.linear_velocity)
 			return pairs_in(d).last
 	return null

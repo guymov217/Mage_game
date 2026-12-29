@@ -19,10 +19,15 @@ func cast_at(d: CreatureDirector, a: Creature, symbols: Array, form := "bolt") -
 
 func look(d: CreatureDirector,at: Vector3) -> void:
 	if _ground_wall:
-		# Put the wand mark on exposed floor beside the toad. The
-		# runner must skate over the intervening ground to reach it.
-		var side := (at-d.player()).slide(UP).normalized().cross(UP)
-		at = at.slide(UP)+side*1.24
+		# The toad crosses toward the wizard during the arm delay.
+		# Aim at exposed ground on that approach, ahead of its skin.
+		var to_me := (d.player()-at).slide(UP).normalized()
+		var a: Creature = d.active[0]
+		var v := a.torso.linear_velocity.slide(UP)
+		var arm := float((Tuning.value("lab.skater") as Dictionary).arm_s)
+		var lead := clampf(v.dot(to_me)*arm,1.05,1.95)
+		at = at.slide(UP)+to_me*lead
+		print("SKATER_AIM toad=",a.pos()," v=",v," mark=",at)
 	super(d,at)
 
 

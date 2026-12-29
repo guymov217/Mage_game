@@ -152,8 +152,10 @@ func test_a_new_paid_cast_cannot_steer_the_previous_falcon() -> void:
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
 		if t.check(await until(HZ,func():return notes.has("mounted")),"a real living rider"):
-			# A redraw outlasts the first bird's ride. Use the held-shot
-			# control's full stroke and press the second release once.
+			# A fast bird mounts inside the previous shot's fire grace.
+			# A press that early is consumed instead of starting a stroke.
+			var ready := await until(HZ / 2, func(): return ci.can_begin(ci.wand_hand()))
+			t.check(ready, "the wand accepts the next stroke while the first bird rides")
 			aim_at(m,f.head.global_position)
 			m.casters[0].pool.mana = Tuning.f("mana.max")
 			await draw(m.court,pair_stroke(m,BOOK[ID],"bolt",0.24),ci.wand_hand())
