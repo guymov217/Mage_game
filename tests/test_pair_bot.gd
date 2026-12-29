@@ -1907,7 +1907,7 @@ func test_stock_for_a_prop_trees_and_a_floating_shadow() -> void:
 		_shadow_plays(sense,me,view,"nothing to animate",barren)
 	var slab := BoxShape3D.new()
 	slab.size = Vector3(0.89, 0.73, 0.43)
-	var base := foot_of(m.wizard(1).f) + axis.cross(UP) * 1.87
+	var base: Vector3 = m.wizard(1).f.torso.global_position.slide(UP) + axis.cross(UP) * 1.87
 	var bench := Breakable.make(m.court, "env_bench", "wood", base, 0.0, slab, UP * 0.37, [], {}, false)
 	await Kit.steps(self,3)
 	var item := Shelf.nearest(m.court, me.pos, false)

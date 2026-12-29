@@ -116,7 +116,13 @@ func test_own_imbue_blocks_the_other_seats_pupil_once() -> void:
 		return
 	var notes: Dictionary = coat.told
 	var hits := gravity_hits(m, me, ORDER)
+	var rival: CasterInput = m.inputs[1]
+	var strokes := rival.strokes_begun
 	for protected_: bool in [true, false]:
+		# A wand press during the previous Bolt's fire grace is consumed.
+		var ready := func() -> bool: return rival.state()=="idle" and rival.can_begin(rival.wand_hand())
+		if not t.check(await until(ceili(Tuning.f("casting.fire_grace_s")*HZ)+4,ready),"rival ready to draw a fresh needle"):
+			break
 		var w := _watch_sweep(pairs_of(m), m.casters[1], me, ID, "bolt")
 		var other := await rival_casts(m, BOOK[ID])
 		if not t.check(not w.is_empty(), "tracked needle") or not _paid_sweep(w, m.casters[1], other, ID) or not windy_paid(other, ID, "bolt"):
@@ -127,5 +133,6 @@ func test_own_imbue_blocks_the_other_seats_pupil_once() -> void:
 		t.check(notes.has("shed") and not notes.has("returned") and not me.has_meta(&"ord_iris_shield"), "a long hit spends the coat without hitting back")
 		t.check((trace.get("adapted") == me.get_instance_id()) != protected_ and me.has_meta(&"ord_adapted") != protected_, "only the second Bolt can prime the eye")
 		t.check(not pairs_of(m).blinded(me), "the needle itself leaves a clear view")
+	t.eq(rival.strokes_begun-strokes, 2, "two new rival gestures without a retry")
 	t.eq(hits.size(), 2, "one real strike per rival gesture")
 	await Kit.close(self, m)
