@@ -721,7 +721,10 @@ func _session(id: String, single := -1) -> void:
 			close.current = false
 			m.court.caster.cam.current = true
 		var reversing: bool = (temper_demo or caliper_demo) and live.take=="reverse"
-		var gesture: Stroke = _temper_reverse(row[0]) if reversing else pair_stroke(m, row[0], "bolt" if film_endings else row[1])
+		# A torso crossing has to cut through the robe before a nick can
+		# darken. Draw a larger Wall with the same hand and clean release.
+		var pen_size := 0.39 if aq_demo and id=="shadow+blood" and row[1]=="wall" else 0.23
+		var gesture: Stroke = _temper_reverse(row[0]) if reversing else pair_stroke(m, row[0], "bolt" if film_endings else row[1], pen_size)
 		if reversing and not check(gesture!=null,"temper clean reverse stroke "+id):
 			continue
 		if film_endings:
@@ -780,7 +783,15 @@ func _session(id: String, single := -1) -> void:
 				if temper_demo and id=="alchemy+blades" and "close" in row:
 					# Aim over the wand at the cuirass. The actual first surface decides.
 					lift = 0.13
-				if (ray or aq_demo) and live.has("aim_arm") and is_instance_valid(live.aim_arm):
+				if aq_demo and id=="shadow+necromancy" and live.take=="cross":
+					# The first post finds the one cold limb. Aim the near end
+					# of the row across the runner's path and keep the camera
+					# on that crossing. Only the hunter can claim the ankle.
+					var half := maxf(1.91,float(live.receipt.spec.radius_m))
+					var lane: Vector3 = (live.mid-m.wizard(0).tip()).slide(UP)
+					var along := lane.normalized().rotated(UP,-asin(clampf(half/lane.length(),0.0,1.0)))
+					aim_at(m,live.mid+along.cross(UP)*half)
+				elif (ray or aq_demo) and live.has("aim_arm") and is_instance_valid(live.aim_arm):
 					aim_at(m,live.aim_arm.global_position)
 				else:
 					aim_at(m,live.mid if row[1] in ["rune","wall"] else foe.torso.global_position + UP * lift)

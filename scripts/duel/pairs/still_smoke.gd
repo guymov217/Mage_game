@@ -241,6 +241,16 @@ func hides_trace(viewer: Wizard,owner: Wizard) -> bool:
 
 
 func picture(out: Array,t: float) -> void:
+	# While the ray feeds this bank, show the hour marks around the
+	# envelope and keep its bright thread visible between the wisps.
+	if not ray.is_empty():
+		var a: Vector3 = ray.from
+		var b: Vector3 = ray.to
+		var cuts := clampi(ceili(a.distance_to(b) / 0.11), 1, 152)
+		for i: int in cuts:
+			var u := (i + 0.5) / cuts
+			var tick: bool = posmod(i - int(t * 5.0), 12) == 0
+			out.append(VoxelShape.cube(a.lerp(b, u), 0.159 if tick else 0.123, Art.PEARL if tick else Art.HONEY, 1.16))
 	for q: Dictionary in pockets+remnants:
 		var puff := clampf((age-float(q.born))*9.5,0.28,1.0)
 		var r := float(q.r)*puff
@@ -248,6 +258,17 @@ func picture(out: Array,t: float) -> void:
 		for j: int in n:
 			var mid: Vector3 = q.a.lerp(q.b,(j+0.5)/float(n))
 			var fog := age>=float(q.pale)
+			if not ray.is_empty() and not q.loose:
+				var side := flat_aim().cross(UP).normalized()
+				for h: int in 12:
+					var arc := TAU * h / 12.0 + 0.36 * j + 0.52 * t
+					var radial := side * cos(arc) + UP * sin(arc)
+					var w := 0.13 + 0.052 * cos(arc * 3.0 + j)
+					if fog:
+						out.append(VoxelShape.cube(mid + radial * r * 0.8, r * w, NIGHT[(j + h) % 4], 0.0))
+					if h % 3 == 0:
+						out.append(VoxelShape.cube(mid + radial * r * 0.93, 0.073, Art.HONEY, 0.48))
+				continue
 			for i in 23:
 				var d := Vector3.RIGHT.rotated(UP,i*2.39996)
 				var h := 1.0-2.0*(i+0.5)/23.0

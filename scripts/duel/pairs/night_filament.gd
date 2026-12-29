@@ -46,10 +46,51 @@ static func draft(out: Array, c: Node, quiet: bool) -> void:
 		var b: Vector3 = c.ray.to
 		var side := (b-a).cross(UP).normalized()
 		var n := clampi(ceili(a.distance_to(b) / 0.104), 4, 148)
+		# Preserve the true wand-to-contact line beneath each orbiting shadow.
+		# Only the small accent travels. Quiet mode leaves that accent at rest.
+		var filament := Color.TRANSPARENT
+		var spark := Color.TRANSPARENT
+		var rib := 0
+		match String(c.spec.subject) + "+" + String(c.spec.payload):
+			"shadow+necromancy":
+				filament = Color("70e5db")
+				spark = Color("cbfff1")
+				rib = 7
+			"necromancy+shadow":
+				filament = Color("f1dac0")
+				spark = Color("fff5da")
+				rib = 4
+			"shadow+life":
+				filament = Color("a1e669")
+				spark = Color("e1ffb9")
+				rib = 6
+			"shadow+blood":
+				filament = Color("ff607e")
+				spark = Color("ffd1bb")
+				rib = 9
+			"shadow+arcane":
+				filament = Color("6fcaff")
+				spark = Color("c5eeff")
+				rib = 5
+			"arcane+shadow":
+				filament = Color("db90ff")
+				spark = Color("fae7ff")
+				rib = 8
+			"shadow+time":
+				filament = Color("ffb457")
+				spark = Color("fff2bf")
+				rib = 12
+			"shadow+gravity":
+				filament = Color("adaaff")
+				spark = Color("e0e9ff")
+				rib = 10
 		for j: int in n:
 			var u := float(j) / n
 			var p := a.lerp(b,u)
 			var off := sin(phase + u * 26.0)
+			if rib > 0:
+				var pulse: bool = posmod(j - int(phase * 1.5), rib) == 0
+				out.append(VoxelShape.cube(p, 0.141 if pulse else 0.116, spark if pulse else filament, 1.13))
 			# The lifted and whispering wisps orbit the true contact line.
 			# Keep the filament steady while the envelope curls around it.
 			if c.spec.payload in ["levitation", "psychic"]:
