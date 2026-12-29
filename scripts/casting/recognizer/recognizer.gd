@@ -1009,15 +1009,6 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 	# Preserve the original cut whenever a clean hook already fits.
 	if not returns.is_empty() and not hyps.any(func(h: Dictionary) -> bool: return h.ending == "imbue"):
 		hyps.append_array(returns)
-	if debug and k0 > f.first_k and back > 0:
-		var readings := []
-		for h: Dictionary in hyps:
-			var outline := _search(h.gpts, syms, opts, strict)
-			readings.append([h.kind, h.ending, h.cut, h.apex, h.cue, h.closes, h.stop_cue, outline.label, outline.score])
-		var trace_steps := []
-		for idx in range(maxi(1, back - 9), n):
-			trace_steps.append([idx, pts[idx].x, pts[idx].y, P.ts[idx] - P.ts[idx - 1], vs[idx]])
-		last_debug["seam"] = [back, corners, readings, _lead_cue, _hook_clear, _imbue_turn, pts[0], glyph_speed * f.h, _jump, trace_steps]
 	if k0 > f.first_k and back > 0 and not _seam_stab(hyps, corners, back, syms, opts, strict):
 		_closed_return(hyps, corners, back, syms, opts, strict)
 	if k0 > f.first_k and back >= 3 and inner_stops.is_empty():
@@ -1341,15 +1332,6 @@ func _ring_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, t
 				"dir": Vector2.ZERO, "gpts": outline, "closes": false, "xloops": 0, "apex": open_cut, "stop_cue": false, "tail_need": INF}
 		else:
 			open_cut = -1
-	if debug:
-		var probe := {"n": n, "corners": corners, "top": top, "label": read, "best": best.get("cut", -1), "joins": _nova_cut(pts, cum, total), "hyps": [], "ink": pts}
-		for h: Dictionary in hyps:
-			probe.hyps.append([h.kind, h.ending, h.cut, h.get("speed_cut", -1)])
-		if not best.is_empty():
-			probe.curls = _curls_on(pts, int(best.cut))
-			probe.clear = _clears(pts.slice(int(best.cut)), _bbox(best.gpts))
-			probe.crossed = _crossed_ring_exit(hyps, corners, pts, cum, total, int(best.cut))
-		last_debug.get_or_add("ring_probes", []).append(probe)
 	if best.is_empty() or top < _nova_deep_floor:
 		return
 	if int(best["cut"]) != open_cut and best["ending"] != "orbit" and _curls_on(pts, int(best["cut"])) \

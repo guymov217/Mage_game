@@ -55,18 +55,40 @@ func test_actual_moving_target() -> void:
 	await moving_aperture(ID,ORDER)
 
 
+func _check_stock(c: Node, f: Fighter, limb: VoxelPart, dark: bool) -> void:
+	# Sample the same floor and sight rays used by the hunter before the bolt arrives.
+	var floor_at: Vector3 = c.ground(limb.global_position)
+	var origin: Vector3 = c.ground(f.torso.global_position + UP * 0.12)
+	if not t.check(floor_at.is_finite() and origin.is_finite(), "stock and receiver have solid ground"):
+		return
+	var clear: bool = c.sees(origin + UP * 0.19, floor_at + UP * 0.18)
+	var exposure := ShadeProbe.lux(c, floor_at)
+	print("WRAITH_STOCK origin=", origin, " floor=", floor_at, " lux=", exposure,
+		" clear=", clear, " room=", c.room_left(), " marks=", c.told.keys())
+	t.check(clear and limb.global_position.distance_to(origin) <= float(c.cfg.stock_m), "open stock in range")
+	t.check(c.room_left() and not c.told.has("pressure"), "free summon slot before impact")
+	t.check(limb.severed and ShadeProbe.stock(c.court, floor_at), "detached stock is available")
+	t.eq(ShadeProbe.unlit(c, floor_at), dark, "the actual floor has the intended lighting")
+
+
 func test_actual_cold_limb_wakes_once_and_life_releases_its_slot() -> void:
-	var m := await lab_match(BOOK[ID])
+	var m := await lab_match(BOOK[ID], {"foe":"still"})
 	await lane(m,6.2,5.0)
 	dim_hall(m.court)
 	var f := m.wizard(1).f
+	# Stay in the clear lane at z=5, away from the column at (3, 3.5).
+	var spot := f.torso.global_position.slide(UP) + Vector3.LEFT * 1.75
+	var limb := cold_arm(m,spot)
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
 		var marks: Dictionary = c.told
-		var spot := f.torso.global_position.slide(UP)+Vector3.FORWARD*1.75
-		var limb := cold_arm(m,spot)
+		_check_stock(c, f, limb, true)
 		t.check(ShadeProbe.stock(m.court,spot),"real detached stock")
-		if t.check(await until(HZ,func():return marks.has("wraith")),"corpse shadow installed"):
+		var reached := await until(HZ,func():return marks.has("wraith"))
+		print("WRAITH_WAKE target=", f.get_instance_id(), " events=", marks.keys(),
+			" foot=", marks.get("wraith"), " faded=", marks.get("faded"), " spent=", limb.has_meta(&"ossuary_spent"))
+		t.eq(marks.get("pressure"), f.get_instance_id(), "paid bolt reached the intended receiver")
+		if t.check(reached,"corpse shadow installed"):
 			t.check(limb.has_meta(&"ossuary_spent") and not ShadeProbe.stock(m.court,spot),"no repeat harvest")
 			t.eq(c.leases.size(),1,"one summon slot")
 			if t.check(not c.hunters.is_empty(),"moving shadow exists"):
@@ -80,33 +102,42 @@ func test_actual_cold_limb_wakes_once_and_life_releases_its_slot() -> void:
 
 
 func test_lit_remains_and_no_free_summon() -> void:
-	var m := await lab_match(BOOK[ID])
+	var m := await lab_match(BOOK[ID], {"foe":"still"})
 	await lane(m,6.2,5.0)
 	var f := m.wizard(1).f
+	# Stay in the clear lane at z=5, away from the column at (3, 3.5).
+	var at := f.torso.global_position.slide(UP) + Vector3.LEFT * 1.21
+	var p := cold_arm(m,at)
+	var lamp := hand_lamp(m.court,at+UP*1.7)
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
 		var marks: Dictionary = c.told
-		var at := f.torso.global_position.slide(UP)+Vector3.FORWARD*1.21
-		var p := cold_arm(m,at)
-		var lamp := hand_lamp(m.court,at+UP*1.7)
+		_check_stock(c, f, p, false)
 		t.check(not ShadeProbe.unlit(c,at),"the placed lamp lights the corpse")
 		t.check(await until(HZ,func():return marks.has("pressure")),"dark wisp still touches")
 		t.check(marks.has("bare") and not marks.has("wraith") and not p.has_meta(&"ossuary_spent"),"preserve lit stock")
-		lamp.queue_free()
+	lamp.queue_free()
 	await Kit.close(self,m)
 
 
 func test_a_surface_hunter_reaches_a_boot_without_a_second_blow() -> void:
-	var m := await lab_match(BOOK[ID])
+	var m := await lab_match(BOOK[ID], {"foe":"still"})
 	await lane(m,6.2,5.0)
 	dim_hall(m.court)
 	var f := m.wizard(1).f
 	var hits := gravity_hits(m,f,ORDER)
+	# Stay in the clear lane at z=5, away from the column at (3, 3.5).
+	var spot := f.torso.global_position.slide(UP) + Vector3.LEFT * 1.12
+	var limb := cold_arm(m,spot)
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
 		var marks: Dictionary = c.told
-		cold_arm(m,f.torso.global_position.slide(UP)+Vector3.FORWARD*1.12)
-		if t.check(await until(2*HZ,func():return marks.has("ankle")),"the hunter reaches the real target"):
+		_check_stock(c, f, limb, true)
+		var reached := await until(2*HZ,func():return marks.has("ankle"))
+		print("WRAITH_WAKE target=", f.get_instance_id(), " events=", marks.keys(),
+			" foot=", marks.get("wraith"), " faded=", marks.get("faded"), " spent=", limb.has_meta(&"ossuary_spent"))
+		t.eq(marks.get("pressure"), f.get_instance_id(), "paid bolt reached the intended receiver")
+		if t.check(reached,"the hunter reaches the real target"):
 			t.eq(marks.ankle,f.get_instance_id(),"same target")
 			t.eq(hits.size(),1,"the grip cannot repeat the paid wisp")
 			t.check(c.hunters.is_empty() and c.bound.size()==1 and c.leases.size()==1,"one summon becomes one grip")

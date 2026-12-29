@@ -61,8 +61,13 @@ func beast_bolt_and_coat(id: String) -> void:
 
 
 func windy_sleeve(id: String) -> void:
-	var m := await lab_match(BOOK[id])
-	await lane(m, 1.61, 5.0)
+	await _held_cloth(id, false)
+	await _held_cloth(id, true)
+
+
+func _held_cloth(id: String, close: bool) -> void:
+	var m := await lab_match(BOOK[id], {"foe":"still"})
+	await lane(m, 1.61 if close else 5.0, 5.0)
 	var f := m.wizard(1).f
 	var me := m.wizard(0).f
 	var c := await cast_pair(m, BOOK[id], "imbue", f.torso.global_position, 0.16)
@@ -70,6 +75,22 @@ func windy_sleeve(id: String) -> void:
 		var marks: Dictionary = c.told
 		var applied := []
 		c.body_affected.connect(func(who: Fighter): applied.append(who.get_instance_id()))
+		# Recheck the distance after both hands finish the draw.
+		if close:
+			f.teleport(foot_of(me) + Vector3.RIGHT * 1.43, true)
+			await Kit.steps(self, 9)
+		_wind_gap(c, me, f, close, id)
+		var origin := me.torso.global_position
+		var limb: VoxelPart = c.brushes(f, origin, float(c.cfg.reach_m))
+		var visible: bool = is_instance_valid(limb) and c.sees(origin, limb.global_position)
+		t.check(c.targetable(f) and visible == close, "only the near sender is exposed within reach")
+		var sender := f.get_instance_id()
+		var receipts := []
+		var key: String = c.spec.subject + "+" + c.spec.payload
+		m.court.hits.landed.connect(func(hit: HitEvent, who: Fighter, part: VoxelPart, _result: Dictionary) -> void:
+			if hit.caster_id == me.slot and hit.get_meta(&"pair","") == key:
+				t.check(part.fighter == who and hit.point.is_finite() and hit.momentum() > 0.0, "physical return")
+				receipts.append(who.get_instance_id()))
 		for i in 2:
 			var h := HitEvent.new()
 			h.caster_id = f.slot
@@ -80,9 +101,19 @@ func windy_sleeve(id: String) -> void:
 			HitQueue.current.push(h, me, me.torso, 9.0, me.torso.global_position + Vector3.RIGHT * 0.1, 77 + i, Vector3.LEFT)
 		m.court.hits.drain()
 		t.check(c.coat <= 0.0 and marks.has("shed") and applied.is_empty(), "one deferred reply")
-		t.check(await until(4*HZ, func(): return marks.has("returned")), "the delayed response reaches its sender")
-		await Kit.steps(self, 10)
-		t.check(applied == [f.get_instance_id()] and marks.get("pressure") == f.get_instance_id(), "the right wizard once")
+		if close:
+			t.check(await until(4*HZ, func(): return marks.has("returned")), "the delayed response reaches its sender")
+			await Kit.steps(self, 10)
+			t.check(applied == [f.get_instance_id()] and marks.get("pressure") == f.get_instance_id(), "the right wizard once")
+			t.eq(marks.get("waiting"), sender, "the sleeve reserved its attacker")
+			t.eq(marks.get("returned"), sender, "the return names the original attacker")
+			t.eq(receipts, [sender], "exactly one landed return to the attacker")
+		else:
+			await Kit.steps(self, 4*HZ)
+			t.check(applied.is_empty() and receipts.is_empty() and not marks.has("waiting")
+				and not marks.has("returned") and not marks.has("pressure"), "the distant sender spends the coat without a reply")
+		print("HELD_SLEEVE close=", close, " sender=", sender, " receipts=", receipts,
+			" affected=", applied, " events=", marks.keys())
 	await Kit.close(self, m)
 
 
