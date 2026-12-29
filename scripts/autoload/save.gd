@@ -8,6 +8,10 @@ var data := DEFAULTS.duplicate(true)
 var path := PATH
 
 func _ready() -> void:
+	# The logic runner has no --test switch. Never open a profile there.
+	if get_tree().has_meta(&"ordan_logic_tests"):
+		path = ""
+		return
 	_open_profile(OS.get_cmdline_user_args())
 
 func _open_profile(args: PackedStringArray) -> void:
