@@ -7,7 +7,7 @@ extends SceneTree
 const ROOTS := ["res://tests/casting", "res://tests/data", "res://tests/destruction"]
 
 
-## Counts script compile / parse errors while the suites load (integration fix round 1: a suite whose dependencies failed to
+## Counts script compile / parse errors during autoload startup and suite execution (integration fix round 1: a suite whose dependencies failed to
 ## compile still ran its methods and the run said "0 failed"). Any such error fails the run.
 class CompileWatch:
 	extends Logger
@@ -29,6 +29,13 @@ class CompileWatch:
 func _init() -> void:
 	var watch := CompileWatch.new()
 	OS.add_logger(watch)
+	# Save._ready runs before the first idle turn. Keep the profile in
+	# memory and start loading suites only after the autoloads are ready.
+	set_meta(&"ordan_logic_tests", true)
+	_run.call_deferred(watch)
+
+
+func _run(watch: CompileWatch) -> void:
 	var filt := ""
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0:
@@ -39,12 +46,17 @@ func _init() -> void:
 	files.sort()
 	var total := 0
 	var failed := 0
+	for singleton in ["Data", "Save", "Net", "Sfx"]:
+		var node := root.get_node_or_null(singleton)
+		if node == null or not node.is_node_ready() or node.get_script() == null:
+			print("AUTOLOAD FAIL ", singleton)
+			failed += 1
 	var t0 := Time.get_ticks_msec()
 	for path in files:
 		if filt != "" and not Array(filt.split(",", false)).any(func(part: String) -> bool: return path.get_file().contains(part)):
 			continue
 		var scr: Script = load(path)
-		if scr == null:
+		if scr == null or not scr.can_instantiate():
 			print("LOAD FAIL ", path)
 			failed += 1
 			continue

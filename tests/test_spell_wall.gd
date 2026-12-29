@@ -102,3 +102,36 @@ func test_the_wall_spell_is_physical() -> void:
 		await _steps(1)
 	t.check(not fx2._wall_med.is_empty(), "the air wall is a medium")
 	c.queue_free()
+
+
+# A manually stepped director has no end-of-frame deletion pass. Exercise
+# real collision bodies with Sfx loaded, including interrupted walls.
+func test_manual_wall_releases_its_segments_before_the_next_frame() -> void:
+	var d := VfxDirector.new()
+	d.manual = true
+	d.feel.drive_time_scale = false
+	var children := d.get_child_count()
+	var registered := Breakable.all.size()
+	for school in ["earth", "ice"]:
+		for interrupt in [true, false]:
+			var fx := d.play({"school": school, "form": "wall", "size": 1, "from": Vector3(0, 1, 0),
+				"to": Vector3(0, 0, -8), "surface": "floor", "hold_frames": 2})
+			for i in 120:
+				d.step(1.0 / 60.0)
+			var ids := []
+			for segment in fx.wall.segs:
+				ids.append(segment.get_instance_id())
+				ids.append(segment.whole_shape.get_instance_id())
+				ids.append(segment.whole_shape.shape.get_instance_id())
+			var label := "%s interrupted=%s" % [school, interrupt]
+			t.check(not ids.is_empty(), label + " raised physical cover")
+			if interrupt:
+				d.clear()
+			else:
+				for i in 720:
+					d.step(1.0 / 60.0)
+			t.eq(d.live(), 0, label + " ended")
+			t.eq(d.get_child_count(), children, label + " no retained child")
+			t.eq(Breakable.all.size(), registered, label + " no stale registration")
+			t.check(ids.all(func(id): return not is_instance_id_valid(id)), label + " released bodies, colliders and shapes")
+	d.free()

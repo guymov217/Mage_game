@@ -1077,5 +1077,20 @@
  "Wynn swears the organ is asleep. A ripple of sound wakes the bellows.": "ウィンはオルガンが眠ってるって言い張るの。音の波がふいごを起こすよ。",
  "The teacher sent the chalk flying with a loop that never ends.": "先生が終わりのない輪を描いたら、チョークが飛んでいったよ。",
  "The same three loops gave me frost, then wind. The teacher blamed me.": "同じ輪を三つ描いて、最初は霜、次は風。それなのに先生は私のせいだって！",
- "Learn %s": "%sを学ぶ"
+ "Learn %s": "%sを学ぶ",
+ "Shrinks nearby foes without raising bones.": "骨を呼び起こさず、周囲の敵を縮める。",
+ "Shrinks your attacker and can break their grip.": "攻撃者を縮め、つかみから逃れられることがある。",
+ "Bones can hold a grown foe or carry a shrunken one.": "骨は巨大化した敵を押さえ、小さくなった敵を運べる。",
+ "Knocks your attacker back without raising a walker.": "骨の歩兵を呼ばずに攻撃者を押し返す。",
+ "Aim at distant bones with room for a stomping giant.": "遠くの骨から踏みつける巨人を起こすには、周りに空きが必要。",
+ "A bone walker needs nearby bones and room to rise.": "骨の歩兵を起こすには近くに骨と空きが必要。",
+ "A blade cuts and pushes back your attacker.": "刃が攻撃者を切り、押し返す。",
+ "At full range the blade can cut through an old wound.": "最大射程なら、古傷から切断できることがある。",
+ "Larger blades make wider cuts.": "刃が大きいほど切り幅が広がる。",
+ "Shocks your attacker and changes their size.": "攻撃者を感電させ、大きさを変える。",
+ "If a shocked foe grows, they can topple onto another.": "感電で巨大化した敵が別の敵の上に倒れることがある。",
+ "Shocks your attacker without jumping to others.": "攻撃者を感電させる。他の敵には連鎖しない。",
+ "Larger sparks jump farther to metal and wet foes.": "火花が大きいほど遠くの金属や濡れた敵に飛び移る。",
+ "Tow the lens with your Ray. Release to leave it in place.": "光線でレンズを引き、放すとその場に残る。",
+ "The lens resizes targets and shots from either side.": "レンズは敵味方の標的や弾の大きさを変える。"
 }

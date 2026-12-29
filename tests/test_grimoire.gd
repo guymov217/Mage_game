@@ -224,3 +224,101 @@ func test_many_hits_keep_the_latest_page_across_an_immediate_reload() -> void:
 	t.eq(page.attempts, 19, "no newer entry was overwritten by an old snapshot")
 	t.eq(page.hits, 12, "all successes persist")
 	t.eq(Save.get_value("untouched"), "new value", "normal profile updates serialize behind the writer")
+
+
+func test_ap_guide_by_order_form_and_first_glyph() -> void:
+	# Default, normal flight, Nova, Imbue. Ray also has its own lens action.
+	var samples := {}
+	var cues := {
+		"necromancy+size": ["carry", "carry", "without raising bones", "Shrinks your attacker"],
+		"size+necromancy": ["room to rise", "stomping giant", "room to rise", "without raising a walker"],
+		"size+blades": ["wider cuts", "old wound", "wider cuts", "cuts and pushes"],
+		"lightning+size": ["topple", "topple", "topple", "changes their size"],
+		"size+lightning": ["wet foes", "wet foes", "wet foes", "without jumping"],
+		"levitation+size": ["either side", "either side", "either side", "either side"],
+	}
+	for pair: String in cues:
+		var ids := pair.split("+")
+		for form: String in ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"]:
+			for inverse: bool in [false, true]:
+				var row := {"subject": ids[0], "payload": ids[1], "form": form, "inverse": inverse,
+					"state": "known", "surface": "body", "effect": ""}
+				var index := 1 if not inverse and form in ["bolt", "burst", "beam"] else 0
+				if form == "nova":
+					index = 2
+				if form == "imbue":
+					index = 3
+				var cue: String = "Tow the lens" if pair == "levitation+size" and form == "beam" else cues[pair][index]
+				var label := "%s %s inverse=%s" % [pair, form, inverse]
+				var line := Book.effect(row)
+				t.check(line.contains(cue) and line.length() <= 60, label + " " + line)
+				samples[line] = row.duplicate()
+				row.surface = "ward"
+				t.eq(Book.effect(row), Loc.t("Ward"), label + " blocked")
+				row.effect = "Impact"
+				t.eq(Book.effect(row), Loc.t("Impact"), label + " saved")
+				for state: String in ["seen", "tried", "unknown"]:
+					row.state = state
+					t.eq(Book.effect(row), "", label + " " + state)
+					row.effect = ""
+	var previous := Loc.code()
+	for locale: Array in Loc.LANGS:
+		Loc.apply(locale[0])
+		for english: String in samples:
+			var actual := Book.effect(samples[english])
+			t.eq(actual, Loc.t(english), "guide follows active language")
+			t.check(not actual.is_empty() and (actual == english) == (locale[0] == "en"), locale[0] + " " + english)
+	Loc.apply(previous)
+	var other := Grammar.matrix_entry("fire", "water")
+	t.eq(Book.effect({"subject":"fire", "payload":"water", "form":"bolt", "state":"known"}),
+		Loc.t(String(other.result).split(". ")[0] + "."), "unrelated matrix fallback")
+
+
+# Capture the actual wrapped Practice copy without a second simulated court.
+class PracticeSlate extends "res://scripts/ordan/book/lab_slate.gd":
+	var lines := []
+
+	func _draw() -> void:
+		_width = 365.0
+		_outcome(Vector2.ZERO)
+
+	func _wrap(at: Vector2, words: String, px: int, width: float, colour: Color, strong := false) -> void:
+		lines.append(words)
+		super(at, words, px, width, colour, strong)
+
+
+func test_ap_discovery_in_book_and_practice() -> void:
+	var lab := preload("res://scripts/ordan/book/spell_lab.gd").new()
+	var attempt := {"subject":"size", "payload":"blades", "form":"bolt", "surface":"body", "outcome":"known"}
+	var row := Book.record(attempt)
+	var line := Book.effect(row)
+	lab.on_entry(row)
+	t.eq(Book.effect(lab.last), line, "practice uses discovered effect")
+	var slate := PracticeSlate.new()
+	slate.lab = lab
+	lab.comparing = true
+	add_child(slate)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	t.check(line in slate.lines, "Practice comparison draws the learned tactic")
+	slate.free()
+	Book.rename_spell(row.key, "Edge")
+	attempt.outcome = "tried"
+	row = Book.record(attempt)
+	row.outcome = "tried"
+	lab.on_entry(row)
+	t.eq(Book.effect(lab.last), "", "practice miss after discovery")
+	t.eq(Book.effect(row), "", "no guide on raw miss receipt")
+	lab.free()
+	var view := preload("res://scripts/ordan/book/book_view.gd").new()
+	add_child(view)
+	await get_tree().process_frame
+	t.eq(Book.title(view.rows[0]), "Edge", "alias survives")
+	t.eq(view.rows[0].effect, "", "guide never stored")
+	var shown := false
+	for label: Label in view.find_children("*", "Label", true, false):
+		if label.text == Loc.t("Body") + "   ·   " + line:
+			shown = true
+	t.check(shown, "open page shows surface and learned tactic after a miss")
+	view.queue_free()
+	await get_tree().process_frame

@@ -1,5 +1,11 @@
 # Ordan · Continue development here
 
+## 29 December 2026 · AP checked integration
+
+`game/cloud-ap-checked-2026-12-29` merges [review](ap_review.md) `5be26e2d` and [batch](ap_cloud_results.md) `bb862dfd` at `4becbe9a`. Runner `58838215` watches compilation from startup, keeps Save in memory and runs after autoload initialization. Official logic passed 528/528 and the toolkit passed 24/24. Four manual cycles held steady. The wall, motion, catalog, book, profile and remaining-order checks passed 31/31.
+
+**261/756 through AO.** All six AP orders remain uncredited. GATE.min is 5036. Next run the full gate on the combined tree. The direct logic run took 316 s under concurrent load, beyond the 300 s limit in run_tests.sh. See [review evidence](ap_review.md) for the scope of earlier [render](ap_render.md), [hook](ap_hooks.md), [sound](ap_live_sound.md) and [book](ap_book.md) checks. No new bot games or media review in this pass.
+
 ## 28 December 2026 · AP Bone Porter
 
 `game/cloud-porter-fix-2026-12-28` follows AP handoff `d468eeee` on AO `9a084a7b`. Both passenger tests failed on the handoff. Recoil left the walker outside grapple range. It now checks both flanks around the passenger and checks initial travel clearance for a reversed carry. The bone still comes from near the hit. Stagger uses the same momentum as walker damage because the character collider reports zero rigid-body impulse.

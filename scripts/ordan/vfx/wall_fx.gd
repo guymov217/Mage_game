@@ -422,7 +422,7 @@ func _shatter() -> void:
 		if is_instance_valid(sg) and not sg.broken:
 			sg.broken = true
 			sg._gone()
-	segs = []
+	_release_segments()
 	# (the chips the blows knocked off shatter with it: the burst of shards covers the frame they go)
 	var B: Variant = load(BREAKABLE) if not _rubble.is_empty() else null
 	for pc: Variant in _rubble:
@@ -825,7 +825,7 @@ func _collapse_segments(J: float, dir: Vector3) -> Array:
 			if school == "earth":
 				_fill_lift(pc, float(dict("wall.earth").rubble_emission))
 			out.append(pc)
-	segs = []
+	_release_segments()
 	return out
 
 
@@ -910,12 +910,26 @@ static func _voxel_dust_only(blow: Callable) -> void:
 		G.current = keep
 
 
+# A detached director can play another wall without ever pumping the
+# SceneTree deletion queue. Finish only its own retired cover here, after
+# collapse callbacks. Detached bodies also never receive _exit_tree.
+func _release_segments() -> void:
+	for s: Variant in segs:
+		if not is_instance_valid(s):
+			continue
+		if s.is_inside_tree():
+			if not s.is_queued_for_deletion():
+				s.queue_free()
+		else:
+			var B: Variant = load(BREAKABLE)
+			B.all.erase(s)
+			SpellFx._free(s)
+	segs = []
+
+
 ## Stop everything this wall owns now (the lab between moments; a match that ends).
 func dispose() -> void:
-	for s: Variant in segs:
-		if is_instance_valid(s):
-			(s as Node).queue_free()
-	segs = []
+	_release_segments()
 	if light > 0 and is_instance_valid(fx.director):
 		fx.director.lights.release(light)
 		light = -1
