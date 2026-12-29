@@ -181,7 +181,9 @@ func test_light_pulse_pays_for_one_intercept() -> void:
 
 func test_before_mirage_is_a_look_and_the_final_ray_pays() -> void:
 	const RayTest := preload("res://scripts/duel/pairs/burning_ray.gd")
-	var m := await lab_match(BOOK.wand_pinch)
+	# Lab.paid normally accepts the student's seat alone. This drill needs
+	# two real hand inputs, both still checked against the mana ledger.
+	var m := await lab_match(BOOK.wand_pinch,{"pairs_both_seats":true})
 	await lane(m,8.0,5.0)
 	var carrier := await cast_pair(m,BOOK.wand_pinch,"imbue",m.wizard(1).f.torso.global_position)
 	if windy_paid(carrier,"wand_pinch","imbue"):
@@ -191,8 +193,12 @@ func test_before_mirage_is_a_look_and_the_final_ray_pays() -> void:
 		m.casters[0].symbols = BOOK[ID].duplicate()
 		var c := await rival_casts(m,BOOK[ID],"bolt")
 		m.casters[0].symbols = previous
+		var shot: CastEvent = m.casters[1].last_event
+		if OS.get_cmdline_user_args().has("--diag-cases-only"):
+			print("MOON_RELEASE ",shot.to_dict() if shot!=null else {}," owned=",shot!=null and shot.has_meta(&"unique_pair"),
+					" same_event=",is_instance_valid(c) and shot!=null and c.ev==shot," stale_carrier=",is_instance_valid(c) and c==carrier)
 		if windy_paid(c,ID,"bolt") and t.check(is_instance_valid(carrier) and not carrier.retired and not c.gates.is_empty(), "both paid actors overlap in time"):
-			t.check(carrier.source==m.wizard(0).f and c.source==m.wizard(1).f and not c.ev.auto_fired,
+			t.check(shot==c.ev and carrier.source==m.wizard(0).f and c.source==m.wizard(1).f and not c.ev.auto_fired,
 					"the second hand manually launched the moon at the first")
 			var q: Dictionary = c.gates.front()
 			var a: Vector3 = q.at-q.n*1.6
