@@ -75,7 +75,7 @@ const WISP_REPLIES := ["hand_puppet", "overgrowth",
 func windy_sleeve(id: String) -> void:
 	# Feet spread during the draw. A short sleeve must be in actual contact
 	# range when struck, and the same paid cast must fail from outside it.
-	if id in ["even_step", "jetstream"] or id in WISP_REPLIES:
+	if id in ["even_step", "jetstream", "delusion"] or id in WISP_REPLIES:
 		await _wind_cloth(id, false, true)
 		await _wind_cloth(id, true, true)
 	else:
@@ -117,9 +117,21 @@ func _wind_cloth(id: String, close: bool, measure: bool) -> void:
 		if measure:
 			if close:
 				# Close only after the draw. Both stances have time to settle.
-				f.teleport(foot_of(me) + Vector3.RIGHT * 1.43, true)
+				if id == "delusion":
+					_arc_stance(f, foot_of(me) + Vector3.RIGHT * 1.43)
+				else:
+					f.teleport(foot_of(me) + Vector3.RIGHT * 1.43, true)
 				await Kit.steps(self, 9)
-			_wind_gap(c, me, f, close, id)
+			if id == "delusion":
+				# The sleeve checks the viewer's eyes and ground distance.
+				aim_at(m, me.torso.global_position, 1)
+				await Kit.steps(self, 4)
+				var gap: float = c.flat_gap(f, c.feet_point())
+				var reach: float = c.gaze.coat_m
+				print("GAZE_SLEEVE close=", close, " distance=", gap, " reach=", reach, " facing=", c.facing(f))
+				t.check(c.coat > 0.0 and c.facing(f) and (gap <= reach) == close, "only the close viewer is in reach")
+			else:
+				_wind_gap(c, me, f, close, id)
 		var receipts := []
 		if id in WISP_REPLIES:
 			var origin := me.torso.global_position
@@ -151,6 +163,9 @@ func _wind_cloth(id: String, close: bool, measure: bool) -> void:
 			t.check(await until(HZ, func(): return marks.has("returned")), "contact answered by a real air strike")
 			await Kit.steps(self, 10)
 			t.check(applied == [f.get_instance_id()] and marks.get("pressure") == f.get_instance_id(), "the right wizard once")
+			if id == "delusion":
+				var brow: VoxelPart = marks.get("brow")
+				t.check(is_instance_valid(brow) and brow.fighter == f and marks.get("private_view") == f.get_instance_id(), "the sender owns both the brow hit and the private view")
 		else:
 			await Kit.steps(self, HZ)
 			t.check(applied.is_empty() and not marks.has("returned") and not marks.has("pressure"), "a distant attacker spends the coat but escapes the wind")

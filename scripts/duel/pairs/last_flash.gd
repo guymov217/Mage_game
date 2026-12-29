@@ -86,6 +86,24 @@ func clear_objects() -> void:
 	super()
 
 
+func _panel(out: Array,a: Vector3,high: bool,t: float) -> void:
+	if spec.form!="wall":
+		super(out,a,high,t)
+		return
+	# Each real or reflected station carries the same suspended sun.
+	var d := flat_aim()
+	var side := d.cross(UP)
+	var hub := a+UP*(1.27+0.036*sin(t*2.91))
+	Etch.line(out,a,hub-UP*0.58,0.048,spare,0.65)
+	for i in 8:
+		var spoke := side.rotated(d,TAU*i/8.0)
+		var reach := 0.67 if i==2 or i==6 else (0.39 if i%2==0 else 0.31)
+		var tip := hub+spoke*reach
+		Etch.line(out,hub+spoke*0.14,tip,0.066,Snowglass if i%2==0 else ink,1.12)
+		out.append(VoxelShape.cube(tip,0.091,ink,1.21))
+	_orb(out,hub,d,1.0)
+
+
 func _orb(out: Array,a: Vector3,d: Vector3,scale_: float) -> void:
 	var side := d.cross(UP).normalized()
 	if side.is_zero_approx():

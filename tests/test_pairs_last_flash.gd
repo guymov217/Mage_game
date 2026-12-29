@@ -71,7 +71,7 @@ func test_real_body_contact_in_a_creature_room() -> void:
 
 
 func test_a_flash_breaks_its_own_lenses_and_a_rivals_live_double() -> void:
-	var m := await lab_match(BOOK[ID])
+	var m := await lab_match(BOOK[ID],{"pairs_both_seats":true})
 	await lane(m,6.34,5.0)
 	var f := m.wizard(1).f
 	var foe := await rival_casts(m,BOOK.perfect_quartet,"imbue")

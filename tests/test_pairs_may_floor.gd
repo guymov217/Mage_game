@@ -76,6 +76,18 @@ func test_burning_a_petal_removes_the_coil() -> void:
 	await Kit.close(self,m)
 
 
+# A paid Bolt can shove the viewer off the bed. Move both feet and
+# their stance targets clear of the root until the real coil arms.
+func _enter_coil(c: Node, f: Fighter, point: Vector3) -> void:
+	var ready: float = c.garden.ready
+	_arc_stance(f, point + Vector3.BACK * 1.52)
+	var poised := await until(2 * HZ, func(): return is_instance_valid(c) and c.age >= ready and f.state == "stand" and not f.in_air() and not Knockback.guarded(f))
+	if not t.check(poised and is_instance_valid(c) and not c.garden.is_empty() and c.garden.root == point and c.flat_gap(f, point) > float(c.cfg.coil_m), "the same paid coil is live before entry"):
+		return
+	print("COIL_ENTRY age=", c.age, " ready=", ready, " remaining=", c.left_for(f), " gap=", c.flat_gap(f, point))
+	_arc_stance(f, point)
+
+
 func test_a_step_into_the_seeded_spot_can_catch_only_once() -> void:
 	var m := await lab_match(BOOK[ID])
 	await lane(m,6.02,5.0)
@@ -85,7 +97,7 @@ func test_a_step_into_the_seeded_spot_can_catch_only_once() -> void:
 		var point: Vector3 = c.garden.root
 		var marks: Dictionary = c.told
 		var hits := gravity_hits(m,f,ORDER)
-		f.teleport(point,true)
+		await _enter_coil(c, f, point)
 		if t.check(await until(HZ,func():return marks.has("ankle")),"step on the real coil after arming"):
 			t.check(c.garden.is_empty() and is_instance_valid(c.chain) and c.chain.f==f,"bed spent on one ankle")
 			t.check(c.chain.span<=float(c.cfg.hold_s) and hits.is_empty(),"no damage tick or long lock")
@@ -130,7 +142,7 @@ func test_a_live_root_is_protected_from_fire_and_blades_behind_cover() -> void:
 	if is_instance_valid(c):
 		var point: Vector3 = c.garden.root
 		var marks: Dictionary = c.told
-		f.teleport(point,true)
+		await _enter_coil(c, f, point)
 		if t.check(await until(HZ,func():return marks.has("ankle")),"the paid root grips a real ankle"):
 			var coil: Vector3 = c.chain.anchor+UP*0.11
 			var screen := StaticBody3D.new()

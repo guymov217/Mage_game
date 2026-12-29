@@ -144,6 +144,27 @@ func _orb(out: Array,a: Vector3,d: Vector3,scale_: float) -> void:
 			out.append(VoxelShape.cube(pt,0.094*scale_,Leaf.BARK[1] if i%3 else Bloom.Petals[2],0.48))
 
 
+func _panel(out: Array,a: Vector3,high: bool,t: float) -> void:
+	if spec.form!="wall":
+		super(out,a,high,t)
+		return
+	# Give real and false panels the same hooked bramble silhouette.
+	var side := flat_aim().cross(UP)
+	var stem := a
+	for i in 5:
+		var arm := side if i%2==0 else -side
+		var fork := a+UP*(0.35+i*0.364)+arm*0.074
+		var reach := 0.27 if i==0 or i==4 else 0.39
+		var bend := fork+arm*reach+UP*0.14
+		var tip := bend-arm*0.092+UP*(0.161+0.029*sin(t*2.44+i))
+		Etch.line(out,stem,fork,0.095,Leaf.BARK[1],0.48)
+		Etch.line(out,fork,bend,0.081,Leaf.LEAVES[2],0.68)
+		Etch.line(out,bend,tip,0.063,Leaf.LEAVES[1],0.76)
+		Etch.line(out,bend,bend+arm*0.102-UP*0.082,0.052,Snowglass,0.93)
+		out.append(VoxelShape.cube(tip,0.106,Bloom.Petals[2],0.85))
+		stem = fork
+
+
 func picture(out: Array,t: float) -> void:
 	super(out,t)
 	for q: Dictionary in shoots:
