@@ -142,6 +142,29 @@ func trail_tick(_dt: float) -> void:
 func detail(out: Array) -> void:
 	super(out)
 	var t := 0.0 if rest else age
+	if spec.form=="wall" and is_instance_valid(gate) and not gate.broken:
+		# Three open funnels follow the same three intakes sampled by trail_tick.
+		# The travelling beads show suction and the liquid level follows the load.
+		var span := flat_aim().cross(UP)*float(cfg.wall_half_m)*0.83
+		var flow := ICE if iced else FOAM
+		for slot in range(-1,2):
+			var foot := gate.global_position+span*slot
+			var lip := foot+UP*float(cfg.wall_height_m)
+			var scale_k := 1.0 if slot else 1.19
+			for sign_: float in [-1.0,1.0]:
+				var side_way := flat_aim().cross(UP)*sign_
+				var bend := lip+(side_way*0.18+UP*0.39)*scale_k
+				var rim := lip+(side_way*0.49+UP*0.86)*scale_k
+				Ink.line(out,lip,bend,0.135,SEA,0.59)
+				Ink.line(out,bend,rim,0.114,flow,1.03)
+				Ink.line(out,rim,rim+side_way*0.071-UP*0.14,0.091,BRASS,0.72)
+				var y := fposmod(t*1.62+0.21*slot+sign_*0.11,1.0) if not iced else 0.51
+				out.append(VoxelShape.cube(rim.lerp(lip,y),0.115,flow,1.36))
+			if amount>0.0:
+				var wave := 0.0 if iced else sin(t*4.21+slot)*0.035
+				var level := lip+UP*scale_k*(0.29+amount*0.44+wave)
+				var half := span.normalized()*scale_k*(0.13+amount*0.27)
+				Ink.line(out,level-half,level+half,0.108,flow,1.32)
 	for p: SolidPieces.Piece in thrown:
 		if not p.in_flight():
 			continue

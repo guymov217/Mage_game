@@ -226,6 +226,52 @@ func release_all() -> void:
 	super()
 
 
+# These silhouettes belong to the active trigger points. A walking
+# prop still supplies its own shape and collisions in Clutter Hand.
+func _paint_posts(out: Array) -> void:
+	if spec.form!="wall":
+		super(out)
+		return
+	var forward := flat_aim()
+	var side := forward.cross(UP)
+	for foot: Vector3 in posts:
+		var clock := 0.0 if quiet else age
+		var phase := foot.dot(side)*3.5
+		if fiery:
+			# Chair backs turn into tongues of fire over glowing coals.
+			var seat := foot+UP*0.48
+			Ink.line(out,seat-side*0.32,seat+side*0.38,0.12,Figure.COPPER,0.28)
+			for sign_: float in [-1.0,1.0]:
+				var leg := seat+side*sign_*0.23
+				Ink.line(out,leg,leg-UP*0.42+side*sign_*0.076,0.088,Figure.ASH,0.15)
+				Ink.line(out,leg,leg+UP*0.67-forward*0.13,0.082,Figure.EMBER,0.97)
+			for strand: int in 3:
+				var x := float(strand-1)
+				var u := phase+x*2.8+clock*7.1
+				var root := seat+side*x*0.16
+				var curl := root+UP*(0.53-absf(x)*0.18)+side*0.092*sin(u)
+				var tip := curl+UP*(0.64+0.14*cos(u))+side*0.17*sin(u+1.4)
+				Ink.line(out,root,curl,0.121,Figure.GOLD,1.24)
+				Ink.line(out,curl,tip,0.083,Figure.EMBER,1.07)
+				out.append(VoxelShape.cube(tip+UP*0.14,0.059,Figure.GOLD,1.33))
+		else:
+			# Crouching stone mask and two swept, scalloped wings.
+			var face := foot+UP*(1.02+0.037*sin(3.1*clock+phase))
+			Ink.line(out,foot+UP*0.11,face,0.205,Figure.STONE,0.23)
+			out.append(VoxelShape.cube(face,0.38,Figure.MARBLE,0.23))
+			for sign_: float in [-1.0,1.0]:
+				var x := side*sign_
+				var shoulder := face+x*0.13-UP*0.16
+				var ridge := face+x*0.49+UP*0.47
+				Ink.line(out,shoulder,ridge,0.128,Figure.STONE,0.41)
+				Ink.line(out,ridge,ridge+x*0.123+UP*0.22,0.078,Figure.MARBLE,0.56)
+				for j: int in 3:
+					var knuckle := shoulder.lerp(ridge,0.5+0.25*j)
+					Ink.line(out,knuckle,knuckle+x*0.081-UP*(0.52-0.093*j),0.088,Figure.STONE,0.35)
+				for z: float in [-1.0,1.0]:
+					out.append(VoxelShape.cube(face+x*0.095+forward*z*0.201,0.082,Figure.GOLD,1.27))
+
+
 func _orb(t: float,_speed: float) -> Array:
 	var out := []
 	for i in 16:

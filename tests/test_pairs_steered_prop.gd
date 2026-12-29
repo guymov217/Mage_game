@@ -3,6 +3,14 @@ const ID := "steered_prop"
 const ORDER := "animation+telekinesis"
 
 
+func cast_at(d: CreatureDirector, a: Creature, symbols: Array, form := "bolt") -> Node:
+	if form in ["bolt","burst","nova","rune","raise"]:
+		var axis := (a.pos()-d.player()).slide(UP).normalized()
+		_approach_stock(d.yard,d.player(),axis)
+		await Kit.steps(self,2)
+	return await super(d,a,symbols,form)
+
+
 func test_all_eight_endings_in_duel() -> void:
 	t.eq(Pairs.forms_of(BOOK[ID]), ["bolt","burst","beam","wall","nova","rune","raise","imbue"], ORDER+" endings")
 	await forms_on_a_man([ID])
@@ -100,10 +108,10 @@ func test_empty_arena_has_no_invented_carrier() -> void:
 
 func test_rate_limited_turns_and_a_real_mass_at_the_contact() -> void:
 	var m := await lab_match(BOOK[ID])
-	await lane(m,7.47,5.0)
+	await lane(m,7.47,5.93)
 	var f := m.wizard(1).f
 	var hits := gravity_hits(m,f,ORDER)
-	var item := _bench(m,foot_of(m.wizard(0).f)+Vector3.FORWARD*0.99)
+	var item := _approach_stock(m.court,foot_of(m.wizard(0).f),Vector3.RIGHT)
 	var uid := item.get_instance_id()
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt") and t.check(c.walkers.size()==1,"one charged chair"):

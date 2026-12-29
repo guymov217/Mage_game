@@ -249,6 +249,21 @@ func _exit_tree() -> void:
 func paint(out: Array) -> void:
 	if retired:
 		return
+	# Signal each pending light at its surveyed foot until the gate opens.
+	# The mark expires with the actual cast, even if it is interrupted.
+	if spec.form=="wall":
+		var side := flat_aim().cross(UP)
+		for mark: Dictionary in marks:
+			var base_: Vector3 = mark.at+UP*0.062
+			var u := smoothstep(float(mark.born),float(mark.due),age)
+			var star := base_+UP*lerpf(0.34,float(cfg.high_m)-0.06,u)
+			Ink.line(out,base_,star,0.067,LILAC,0.78)
+			out.append(VoxelShape.cube(star,0.158,SUN,1.31))
+			for sign_: float in [-1.0,1.0]:
+				var prong := star+side*sign_*0.36
+				Ink.line(out,star,prong,0.064,GOLD,1.01)
+				Ink.line(out,star,star+UP*sign_*0.45,0.077,SUN,1.19)
+				Ink.line(out,prong,star+UP*0.25,0.048,LILAC,0.92)
 	var t := 0.0 if quiet else age
 	for q: Dictionary in gates:
 		var a: Vector3 = q.at

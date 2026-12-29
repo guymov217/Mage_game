@@ -213,6 +213,10 @@ func paint(out: Array) -> void:
 		for strip in 9:
 			BeamInk.line(out,beam_a.lerp(beam_b,strip/9.0),beam_a.lerp(beam_b,(strip+1)/9.0),0.086,Color("e6d9ff"),1.02)
 	Hand.seals(self,out)
+	_paint_posts(out)
+
+
+func _paint_posts(out: Array) -> void:
 	for foot: Vector3 in posts:
 		var x := flat_aim().cross(UP)
 		if spec.form=="wall" and spec.subject=="sound" and spec.payload=="telekinesis":

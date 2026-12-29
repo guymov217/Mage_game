@@ -247,7 +247,7 @@ func _form(id: String, form: String) -> void:
 	if id=="howler" and guarding:
 		# The sentry stays at its post. Use the same approach as the two-breath control.
 		guard_gap = 1.57
-	await lane(m, 3.24 if short_well else (close_gap if form in ["burst", "nova"] else (guard_gap if guarding else 5.0)), 5.93 if id=="clapstones" and form!="imbue" else (5.0 if open_gate else 2.6))
+	await lane(m, 3.24 if short_well else (close_gap if form in ["burst", "nova"] else (guard_gap if guarding else 5.0)), 5.93 if (id in ["clapstones","junk_heap"] and form!="imbue") or (id=="steered_prop" and form not in ["imbue","wall"]) else (5.0 if open_gate else 2.6))
 	var f := m.wizard(1).f
 	var me := m.wizard(0).f
 	if short_well:
@@ -273,7 +273,7 @@ func _form(id: String, form: String) -> void:
 	var whole := _voxels(f)
 	var open_before := _open_cells(f)
 	var spot := foot if form in ["rune", "raise"] else (foot - Vector3(1.0, 0, 0) if form == "wall" else f.torso.global_position)
-	var prop_wall := form == "wall" and id in ["giant_prop", "marching_prop", "usurp"]
+	var prop_wall := form == "wall" and id in ["giant_prop", "marching_prop", "usurp", "lost_blade"]
 	var perch_wall := perch and form=="wall"
 	# The wet posts arm at 0.47 s, before the half-second entry.
 	# Keep the fighter outside until entry so it cannot erase the first impulse.
@@ -284,7 +284,7 @@ func _form(id: String, form: String) -> void:
 		f.teleport(foot + Vector3.RIGHT * 2.0, true)
 	if form == "rune":
 		# The water rune alone can reach beyond 2.4 m. Start in the opposite lane.
-		if id == "late_arc":
+		if id in ["late_arc","barrel_skid","steered_prop","junk_heap"]:
 			_arc_stance(f, foot + Vector3(0, 0, -4.4))
 		else:
 			f.teleport(foot + Vector3(0, 0, -4.4), true)
@@ -294,10 +294,17 @@ func _form(id: String, form: String) -> void:
 		spot = foot - (Vector3.RIGHT if id in ["backdraft", "rear_edge"] else Vector3(1.6, 0, 0.8))
 		if id=="sawgrass":
 			spot = foot - Vector3.RIGHT * 0.73
+		if id=="steered_prop":
+			# This Raise follows the held reticle.
+			spot = foot
 	if id=="clapstones" and form!="imbue":
 		var stock: Array = call("_two", m)
 		t.check(stock.size()==2 and stock[0]!=stock[1] and stock[0].is_in_group(&"ammo") and stock[1].is_in_group(&"ammo"),
 			id+" "+form+" two real pieces before the cast")
+	if (id=="junk_heap" and form in ["bolt","beam","wall","raise","rune"]) or (id=="steered_prop" and form in ["rune","raise"]):
+		var collect := foot-Vector3.RIGHT*1.53 if form=="rune" else foot_of(me)
+		_approach_stock(m.court,collect,Vector3.RIGHT)
+		await Kit.steps(self,2)
 	var witness := _watch_sweep(pairs_of(m), m.casters[0], f, id, form)
 	var c := await cast_pair(m, BOOK[id], form, spot, 0.16 if form == "imbue" else 0.23)
 	if not _paid_sweep(witness, m.casters[0], c, id + " " + form):
@@ -349,7 +356,11 @@ func _form(id: String, form: String) -> void:
 				await Kit.close(self,m)
 				return
 			t.check(c.struck.is_empty(), "%s: the trap waits" % id)
-			if id == "late_arc":
+			if id=="barrel_skid":
+				# Cross beyond the centre so the rolling barrel has a
+				# horizontal heading before its jet starts.
+				_arc_stance(f,foot+Vector3.RIGHT*0.76)
+			elif id in ["late_arc","steered_prop","junk_heap"]:
 				_arc_stance(f, foot)
 			else:
 				f.teleport(foot, true)
@@ -578,11 +589,32 @@ func _grain_guard(c: Node, enemy: Fighter, witness: Dictionary, label: String) -
 			[label, "stargrains", "raise", cost, bolt.id, enemy.get_instance_id(), angle, spent, cap])
 
 
+## A single real carrier in the approach lane. Nearby loose pieces would
+## otherwise take the same slot or obstruct the charged furniture.
+func _approach_stock(yard: Courtyard, at: Vector3, axis: Vector3) -> Breakable:
+	const Stock := preload("res://scripts/duel/pairs/prop_stock.gd")
+	for i in 120:
+		var item := Stock.nearest(yard,at+UP,false)
+		if item.is_empty() or float(item.d)>6.0:
+			break
+		if not Stock.take(item):
+			break
+	var pos := at.slide(UP)+axis*0.85+axis.cross(UP)*0.64
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(0.43,0.62,0.46)
+	var bench := Breakable.make(yard,"ac_low_wall","wood",pos,0.0,shape,UP*0.36,[],{},false,0.31)
+	bench.has_chunk_model = false
+	return bench
+
+
 ## And from the other seat, at a player.
 func from_the_other_seat(ids: Array) -> void:
 	for id: String in ids if ONLY == "" else [ONLY]:
 		var m := await plain({"book": wide()})
-		await lane(m, 5.0 if id == "cross_gust" else 6.0, 5.0 if id in OPEN_GATE_LANE else 2.6)
+		await lane(m, 5.0 if id == "cross_gust" else 6.0, 5.93 if id=="steered_prop" else (5.0 if id in OPEN_GATE_LANE else 2.6))
+		if id=="steered_prop":
+			_approach_stock(m.court,foot_of(m.wizard(1).f),Vector3.LEFT)
+			await Kit.steps(self,2)
 		var me := m.wizard(0).f
 		var c := await rival_casts(m, BOOK[id])
 		if t.check(c != null, "%s from the other seat" % id):
@@ -636,9 +668,14 @@ func distinct_walls(batch: Array) -> void:
 		var m := await _pair_match(id)
 		# Off-axis introductions need a clear landing outside the column row.
 		await lane(m, 7.0, 5.0 if id in ["wyrm","size_thief","skater","retriever","mantis","iron_beetle","locked_fold","juggler","fish","mender","shuffle_pack","flanker"] else 2.6)
+		if id=="junk_heap":
+			_approach_stock(m.court,foot_of(m.wizard(0).f),Vector3.RIGHT)
+			await Kit.steps(self,2)
 		var centre := m.wizard(1).f.torso.global_position.slide(UP) - Vector3.RIGHT * 2.0
 		var c := await cast_pair(m, BOOK[id], "wall", centre)
 		await Kit.steps(self, 42)
+		if id=="junk_heap" and is_instance_valid(c):
+			t.check(c.told.has("woke") and c.told.get("weight",0.0)>0.0, id+" wall has a real carrier")
 		if not t.check(is_instance_valid(c) and c.spec.form == "wall", id + " wall is standing"):
 			await Kit.close(self, m)
 			continue
@@ -668,6 +705,11 @@ func distinct_walls(batch: Array) -> void:
 					mask[Vector2i(x, y)] = true
 		t.check(mask.size() > 10, id + " has a visible silhouette")
 		for other: String in masks:
+			# Temporary diagnostic selection. Unchanged comparisons keep their BL1 receipts.
+			if "--diag-cases-only" in OS.get_cmdline_user_args():
+				var changed := ["junk_heap","puddle_drinker","cinder_chair","gargoyle","beacon"]
+				if id not in changed and other not in changed:
+					continue
 			var prior: Dictionary = masks[other]
 			var common := 0
 			for cell: Vector2i in mask:
