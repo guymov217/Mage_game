@@ -17,6 +17,15 @@ func start() -> void:
 	super()
 
 
+# The wall has already slowed its entrant when the shin takes the blow.
+# Split the local rate between the initial shove and the clock. Keep
+# the hit budget, the field's time scale and the normal push cap.
+func _mass_contact(f: Fighter,p: VoxelPart,face: Vector3,flat: Vector3,k: float,dv: float) -> void:
+	if spec.form=="wall":
+		dv = minf(Tuning.f("combo.max_push"),dv/sqrt(slow.speed(f)))
+	super(f,p,face,flat,k,dv)
+
+
 func _send(dir: Vector3,part: float) -> void:
 	var p := throw_body("time",budget*part,_arrive,_glass,ev.tip,dir,float(cfg.speed_mps))
 	if p==null:

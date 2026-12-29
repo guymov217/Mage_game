@@ -4,6 +4,24 @@ extends "res://scripts/duel/pairs/marrow_claws.gd"
 const Wounds := preload("res://scripts/duel/pairs/edge_flow.gd")
 const TOKEN := &"ord_bone_splinter"
 var chips := []
+var bolt_stock := {}
+
+
+# Remember real stock at impact, before the wound sheds any loose bone.
+# A splinter from this same cut cannot pay for a second hit on its host.
+func _impact(f: Fighter,p: VoxelPart,at: Vector3,way: Vector3,frac: float,frozen: bool) -> bool:
+	if spec.form=="bolt":
+		bolt_stock = Fingers.nearest(self,at,float(cfg.bone_m),true)
+	return super(f,p,at,way,frac,frozen)
+
+
+func rouse(at: Vector3,foe: Fighter=null) -> Guard:
+	if spec.form=="bolt" and foe!=null:
+		var stock := Fingers.nearest(self,at,float(cfg.bone_m),true)
+		if bolt_stock.is_empty() or stock.is_empty() or stock.part!=bolt_stock.part or stock.piece!=bolt_stock.piece:
+			note("bare")
+			return null
+	return super(at,foe)
 
 
 func start() -> void:
