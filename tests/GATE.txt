@@ -838,3 +838,11 @@ test_pairs_wave3aq
 test_pairs_aq_provenance
 test_pairs_wave3ar
 test_pairs_ar_provenance
+test_pairs_battlement
+test_pairs_moraine
+test_pairs_inflate
+test_pairs_amber_hem
+test_pairs_echo_scale
+test_pairs_plummet_bulk
+test_pairs_wave3as
+test_pairs_as_provenance

@@ -1936,3 +1936,68 @@ func test_it_walks_out_of_a_zone() -> void:
 			t.check(await until(4 * HZ, left), "%s: and walks out of it" % id)
 			t.check(m.bot.history.any(func(e): return e.what == "leave"), "%s: because it saw it" % id)
 		await Kit.close(self, m)
+
+
+func test_stones_pressure_time_and_overhead_bulk_in_both_directions() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "runner observed by the bot"):
+		await Kit.close(self, m)
+		return
+	m.bot._seen["incoming"] = []
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).slide(UP).normalized()
+	runner.facing = atan2(-axis.x, -axis.z)
+	var rush := runner.merged({"pos": me.pos + axis * 2.7}, true)
+	var quiet := runner.merged({"vel": Vector3.ZERO}, true)
+	var idle := quiet.merged({"pos": me.pos + axis * 8.4}, true)
+	var escape := runner.merged({"pos": me.pos + axis * 8.4}, true)
+	var shield := idle.merged({"ward": true}, true)
+	var jumper := runner.merged({"airborne": true}, true)
+	var none := {"earth+size": "", "size+earth": "", "size+arcane": "",
+		"time+size": "", "size+time": "", "gravity+size": ""}
+	_shadow_plays(sense, me, rush, "a close group is in reach", {
+		"earth+size": "nova", "size+earth": "burst", "size+arcane": "burst",
+		"time+size": "burst", "size+time": "burst", "gravity+size": "nova"})
+	_shadow_plays(sense, me, runner, "sprint across the mark", {
+		"earth+size": "rune", "size+earth": "wall", "size+arcane": "wall",
+		"time+size": "rune", "size+time": "wall", "gravity+size": "wall"})
+	_shadow_plays(sense, me, quiet, "steady hand and measured distance", {
+		"earth+size": "beam", "size+earth": "beam", "size+arcane": "beam",
+		"time+size": "beam", "size+time": "beam", "gravity+size": "beam"})
+	_shadow_plays(sense, me, idle, "only a long line reaches the foe", {
+		"earth+size": "bolt", "size+earth": "bolt", "size+arcane": "bolt",
+		"time+size": "bolt", "size+time": "bolt", "gravity+size": "bolt"})
+	_shadow_plays(sense, me, escape, "avoid overhead drops on a distant runner", {
+		"earth+size": "bolt", "size+earth": "bolt", "size+arcane": "bolt",
+		"time+size": "bolt", "size+time": "bolt", "gravity+size": ""})
+	_shadow_plays(sense, me, shield, "gravity can descend over a front Ward",
+		none.merged({"gravity+size": "bolt"}, true))
+	_shadow_plays(sense, me, jumper, "no standing foot to mark", none)
+	for scene: Dictionary in [rush, runner, quiet, idle, escape, jumper]:
+		_shadow_plays(sense, me, scene, "save the coat for a defensive choice", none, ["imbue"])
+		_shadow_plays(sense, me, scene.merged({"airborne":true},true), "no ground under the mark", {"gravity+size":""})
+		_shadow_plays(sense, me, scene.merged({"ward":true},true), "respect the front Ward",
+			{"earth+size":"", "size+earth":"", "size+arcane":"", "time+size":"", "size+time":""})
+	var plain := {"symbols": ["square"], "ending": "rune"}
+	var decide := func(hand: Array, foe: Dictionary, ending: String) -> Dictionary:
+		m.casters[1].forms_allowed = [ending]
+		for _attempt in 48:
+			var plan := sense.attack(me, foe, hand, plain)
+			if plan != plain:
+				t.eq(plan.ending, ending, "commit to a permitted ending")
+				return plan
+		return plain
+	t.eq(decide.call(BOOK.moraine, runner, "rune").symbols, BOOK.battlement, "put a section under the crossing")
+	t.eq(decide.call(BOOK.battlement, runner, "wall").symbols, BOOK.moraine, "roll into the crossing")
+	t.eq(decide.call(BOOK.ar_bigfoot, runner, "wall").symbols, BOOK.inflate, "expand through the crossing")
+	t.eq(decide.call(BOOK.echo_scale, runner, "rune").symbols, BOOK.amber_hem, "set a pocket of slow time")
+	t.eq(decide.call(BOOK.amber_hem, runner, "wall").symbols, BOOK.echo_scale, "leave a later echo")
+	t.eq(decide.call(BOOK.plummet_bulk, shield, "bolt").symbols, BOOK.plummet_bulk, "drop over a frontal guard")
+	t.eq(decide.call(BOOK.moraine, jumper, "rune"), plain, "no trap in open air")
+	t.eq(decide.call(BOOK.plummet_bulk, jumper, "wall"), plain, "no drop on a flying foe")
+	t.eq(decide.call(BOOK.amber_hem, escape, "burst"), plain, "short spray cannot reach a distant runner")
+	t.eq(decide.call(["less_than"], runner, "wall"), plain, "one mark cannot complete a pair")
+	m.casters[1].forms_allowed = []
+	await Kit.close(self, m)

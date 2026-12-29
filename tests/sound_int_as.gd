@@ -1,0 +1,305 @@
+extends "res://tests/pair_robe_kit.gd"
+## godot --headless --fixed-fps 120 --path . -- --probe sound_int_as
+const AS_BATCH := ["battlement", "moraine", "inflate", "amber_hem", "echo_scale", "plummet_bulk"]
+const Watch := preload("res://tests/runner.gd").ScriptWatch
+const HOLD := 48
+var errors := []
+
+
+func check(ok: bool, label: String) -> bool:
+	if not ok and label not in errors:
+		errors.append(label)
+	return ok
+
+
+func _ready() -> void:
+	t = self
+	var watch := Watch.new()
+	OS.add_logger(watch)
+	await get_tree().process_frame
+	var passed := 0
+	var total := 0
+	for id: String in AS_BATCH:
+		if ONLY != "" and ONLY != id:
+			continue
+		for form: String in ["bolt","beam"]:
+			for scene: String in ["duel","ward","toad"]:
+				seed(1234)
+				errors.clear()
+				total += 1
+				var result: Dictionary = await _case(id,form,scene)
+				var fault := watch.take()
+				check(fault.is_empty(),fault)
+				if not result.is_empty() and errors.is_empty():
+					passed += 1
+				print("LIVE ",id," ",form," ",scene," ",JSON.stringify(result)," errors=",errors)
+	OS.remove_logger(watch)
+	print("LIVE_TOTAL ",passed,"/",total)
+	get_tree().quit(0 if passed == total and total > 0 else 1)
+
+
+func _case(id: String, form: String, scene: String) -> Dictionary:
+	var m: DuelMatch
+	var d: CreatureDirector
+	var target: Fighter
+	var ward: DuelWard
+	if scene == "toad":
+		d = await room("alchemy_toad")
+		d.caster.draw_then_aim = true
+		target = d.active[0]
+	else:
+		m = await duel()
+		# Size-first projectiles need room to grow past the first crack threshold.
+		# Waxing at short range can cut only cloth.
+		var grow := (scene == "ward" and form == "bolt" and GlyphBank.school_of(BOOK[id][0]) == "size") \
+			or (scene == "duel" and id == "waxing" and form == "beam")
+		await lane(m,10.5 if grow else 5.0,5.0)
+		target = m.wizard(1).f
+		if scene == "ward":
+			var defender: CasterInput = m.inputs[1]
+			defender.press(1 - defender.wand_hand())
+			await Kit.steps(self,22)
+			ward = DuelWard.of_fighter(target)
+			check(ward != null and ward.up,"raised Ward")
+	# Measure both actual strikes against the same pane. These physical
+	# projectiles already cost more than a quarter on the first hit.
+	var first := {}
+	if ward and form == "bolt" and id in ["battlement","amber_hem"]:
+		first = await _observe(id,form,m,d,target,ward,true)
+		check(not first.is_empty() and ward.up and ward.strikes.size() == 1,"first bolt paid and stopped")
+	var result: Dictionary = await _observe(id,form,m,d,target,ward)
+	if not first.is_empty() and not result.is_empty():
+		result["first_shot"] = first
+	if d != null:
+		await shut(d)
+	else:
+		if ward != null:
+			m.inputs[1].unpress(1 - m.inputs[1].wand_hand())
+		await Kit.close(self,m)
+	return result
+
+
+func _sheet(pen: Caster, symbols: Array, form: String, first: int, size: float) -> Stroke:
+	var hand: StrokeSynth = Guide.GuidePen.new(12 + first) if form == "bolt" else StrokeSynth.new(12 + first)
+	if form == "bolt":
+		hand.direction = Picker.flick(symbols[-1])
+	return practised(pen,symbols,form,{"symbols":symbols,"ending":form,"noise":0.0,"size":size,
+		"speed":1.2,"comma_s":0.55,"events":true,"hz":HZ,"screen":get_viewport().get_visible_rect().size},hand,first)
+
+
+func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fighter, ward: DuelWard, opening := false) -> Dictionary:
+	var hold_ticks := 96 if id=="plummet_bulk" else HOLD
+	var court: Courtyard = d.yard if d else m.court
+	var pen: Caster = d.caster if d else m.casters[0]
+	var ci := court.caster
+	var home := pairs_in(d) if d else pairs_of(m)
+	var sd := court.sound
+	var symbols: Array = BOOK[id]
+	var lead := GlyphBank.school_of(symbols[0])
+	var answer := GlyphBank.school_of(symbols[1])
+	var ray := form == "beam"
+	check(Engine.physics_ticks_per_second == HZ and AudioServer.get_bus_index(&"SFX") >= 0,"120 Hz and SFX bus")
+	var w := _watch_sweep(home,pen,f,id,form)
+	var origin := f.torso.global_position
+	var hp := ward.hp if ward else 0.0
+	var strike_start := ward.strikes.size() if ward else 0
+	var stage_start := ward.stage if ward else 0
+	var cue_start := ward.cues.size() if ward else 0
+	var hits := []
+	# CreatureDirector rebuilds the hit for AI with caster_id -1.
+	# The trial maps to the paid event, while audio retains the original slot.
+	if d:
+		d.impact_landed.connect(func(_h: HitEvent, a: Creature, p: VoxelPart, res: Dictionary, trial: int):
+			if trial == w.trial and trial > 0:
+				check(a == f and p.fighter == f,"trial receiver")
+				hits.append(_accepted(res)))
+		look(d,f.pos())
+	else:
+		court.hits.landed.connect(func(h: HitEvent, body: Fighter, p: VoxelPart, res: Dictionary):
+			if h.get_meta(&"pair","") == lead + "+" + answer:
+				check(body == f and p.fighter == f and h.caster_id == pen.wizard.f.slot,"duel receiver")
+				hits.append(_accepted(res)))
+		aim_at(m,f.torso.global_position)
+	if strike_start == 0:
+		pen.pool.mana = Tuning.f("mana.max")
+	var start := sd.events_log.size()
+	var size := 0.36 if ward and form == "bolt" and lead == "size" else 0.23
+	await draw_until(court,pen,symbols,form,func(first: int): return _sheet(pen,symbols,form,first,size))
+	if not check(ci.charged(),"draw and charge"):
+		return {}
+	await Kit.steps(self,5)
+	if d:
+		look(d,f.pos())
+	else:
+		aim_at(m,f.torso.global_position)
+	var moved := (origin - f.torso.global_position).slide(UP).length()
+	var fx := VfxDirector.current if ward else null
+	var pane := {}
+	var seen := {}
+	if is_instance_valid(fx):
+		seen["cue_start"] = fx.cues.fired.size()
+	var who := String(pen.wizard.name)
+	var dest := "impact:%d:%d" % [pen.wizard.f.slot,f.get_instance_id() if d else f.slot]
+	var cues := ["spell."+lead+".cast","form."+form,"spell."+answer+".cast"]
+	var impact := "spell."+answer+".impact"
+	var bed := "spell."+lead+".ray"
+	var wanted := cues + [impact,bed]
+	var live := {}
+	# AudioStreamPlayer plays in wall time even in a fixed-fps run. A
+	# heavy first impact can outlast a short cue before the next frame.
+	# Inspect the live SFX voices after SoundDirector receives the cast.
+	pen.cast.connect(func(_ev: CastEvent) -> void:
+		_sample(sd,wanted,seen,live,fx,pane), CONNECT_ONE_SHOT)
+	ci.press(ci.wand_hand())
+	await frames(1)
+	var c: Node = home.last
+	if not _paid_sweep(w,pen,c,id):
+		ci.unpress(ci.wand_hand())
+		return {}
+	var ev: CastEvent = c.ev
+	check(_story_receipt(c,id,form) and ev == pen.last_event and not ev.auto_fired,"manual receipt")
+	if d:
+		check(w.trial > 0 and d.projectiles.event_for(w.trial) == ev and moved > 0.01,"moving trial")
+	var notes: Dictionary = c.told
+	var blocked: Dictionary = c.blocked
+	var channel := {}
+	var fade_tick := -1
+	var stop_tick := -1
+	var contact_tick := -1
+	var loss := 0
+	var mana := pen.pool.mana
+	var blood := pen.pool.blood_debt_total
+	var by_blood := lead == "blood"
+	var train := ray and id == "pinweight" and ward != null
+	var slugs := {}
+	var cast_id: int = c.cast_id
+	var drain := 0.0
+	for tick in HZ+hold_ticks-48:
+		if train and is_instance_valid(c):
+			for piece: SolidPieces.Piece in c.thrown:
+				slugs[piece.get_instance_id()] = piece
+		if contact_tick < 0 and (not hits.is_empty() or (ward and ward.strikes.size() > strike_start)):
+			contact_tick = tick
+		if tick == (hold_ticks if ray else 1):
+			drain = pen.pool.blood_debt_total - blood if by_blood else mana - pen.pool.mana
+			if ray and by_blood:
+				var rate := float(Grammar.extras(ev.spec).get("beam_blood_per_s",0.0))
+				check(rate > 0 and is_equal_approx(mana,pen.pool.mana)
+					and is_equal_approx(drain,rate*float(hold_ticks)/float(HZ)),"held blood price")
+			ci.unpress(ci.wand_hand())
+		_sample(sd,wanted,seen,live,fx,pane)
+		if ray and tick < hold_ticks:
+			if channel.is_empty() and sd._streams.size() == 1:
+				channel = sd._streams[0]
+			check(pen.beam_held() and pen.beam_state().get("ev") == ev and not channel.is_empty()
+				and sd._streams.size() == 1 and is_same(channel,sd._streams[0])
+				and channel.info.rate >= 0 and channel.ev == ev and channel.source == pen and channel.who == who and channel.info.ev == bed
+				and sd.busy(channel.player) and channel.player.playing and is_same(sd._info[channel.player],channel.info)
+				and channel.player.bus == &"SFX" and channel.player.stream.loop_mode == AudioStreamWAV.LOOP_FORWARD,"live held Ray")
+		elif ray and not channel.is_empty():
+			if fade_tick < 0 and channel.info.rate < 0 and channel.info.env < 1.0:
+				fade_tick = tick
+			# A reused player belongs to another sound after the old voice stops.
+			if stop_tick < 0 and (not is_same(sd._info[channel.player],channel.info)
+					or (not sd.busy(channel.player) and not channel.player.playing)):
+				stop_tick = tick
+		if d:
+			_sweep_loss(w,f)
+			loss = w.lost
+		else:
+			loss = maxi(loss,w.before - _voxels(f))
+		await frames(1)
+	var events := []
+	var impacts := []
+	var times := []
+	for e: Dictionary in sd.events_log.slice(start):
+		if e.who == who and (e.ev in cues or e.ev == bed):
+			events.append(e.ev)
+			times.append([e.ev,e.t])
+		if e.who.begins_with("impact:"):
+			impacts.append(e.who + "|" + e.ev)
+			times.append([e.ev,e.t])
+	check(events == ([bed] if ray else []) + cues,"release order")
+	for key: String in events:
+		check(live.get(key,[]).size() == 1,"sample "+key)
+	if ray:
+		check(drain > 0 and contact_tick >= 0 and contact_tick < hold_ticks,"paid contact during hold")
+		check(fade_tick > hold_ticks and stop_tick > fade_tick and not pen.beam_held()
+			and sd._streams.is_empty(),"fade and stop")
+	var overhead := id=="plummet_bulk"
+	if ward and overhead:
+		check(ward.up and ward.strikes.size()==strike_start and is_equal_approx(hp,ward.hp)
+			and pane.is_empty() and not notes.has("ward") and notes.has("marker") and notes.has("landed")
+			and notes.get("paid_off")==f and notes.has("ballast"),"front Ward leaves ceiling open")
+	if ward and not overhead:
+		var expected := 2 if not opening and form=="bolt" and id in ["battlement","amber_hem"] else 1
+		var cracks := Tuning.arr("defense.ward_crack_frac")
+		var capacity := Tuning.f("defense.ward_durability")
+		var threshold := capacity*float(cracks[expected-1])
+		var cue := "ward_crack_%d" % expected
+		var requested := ward.cues.slice(cue_start)
+		check(ward.up and stage_start==expected-1 and ward.stage==expected and hp>=threshold
+			and ward.hp<threshold and ward.hp>=capacity*float(cracks[expected]),"one threshold crossed")
+		check(requested.size()==1 and requested[0].cue==cue,"one new pane cue")
+		check(pane.size()==1 and pane.get(cue)=="cast_%s.wav" % cue,"live crack")
+		var strikes := ward.strikes.slice(strike_start)
+		var cost := 0.0
+		for strike: Dictionary in strikes:
+			check(float(strike.cost) > 0 and not strike.broke,"positive pane debit")
+			cost += float(strike.cost)
+		check(ward.hp < hp and is_equal_approx(hp - ward.hp,cost) and notes.has("ward"),"Ward cost")
+		if train:
+			# A Pinweight stream ejects discrete physical projectiles. Each
+			# intercepted slug gets one debit, including the second at tick 45.
+			var caught := {}
+			for slug: SolidPieces.Piece in slugs.values():
+				if slug.ward_hit:
+					check(slug.cast == cast_id and slug.ward_f == w.target,"slug receiver")
+					caught[slug.get_instance_id()] = true
+			check(caught.size() == 2 and strikes.size() == caught.size(),"one Ward debit per caught slug")
+		else:
+			check(strikes.size() == 1 and (not ray or blocked.has(w.target)),"one Ward strike")
+		check(hits.is_empty() and impacts.is_empty() and not live.has(impact)
+			and _open_cells(f) == w.opened and loss == 0 and w.struck.is_empty() and not w.affected
+			and not notes.has("pressure") and not notes.has("paid_off"),"no phantom body")
+	else:
+		check(hits.all(func(ok): return ok),"accepted hits")
+		check(w.affected and w.struck.has(w.target) and loss > 0 and not hits.is_empty(),"accepted damage")
+		check(not impacts.is_empty() and impacts.all(func(x): return x == dest + "|" + impact)
+			and live.get(impact,[]).size() == impacts.size(),"impact")
+	return {"hold_ticks":hold_ticks if ray else 0,"who":who,"dest":dest,"paid":ev.mana_before-ev.mana_after+ev.blood_debt,
+		"payment":"blood" if by_blood else "mana","ward_strikes":ward.strikes.size()-strike_start if ward else 0,"drain":drain,"pane":pane,"trial":w.trial,"times":times,
+		"moved":moved,"events":events,"live":live,"hits":hits,"impacts":impacts,"loss":loss,
+		"ward_before":hp,"ward_after":ward.hp if ward else 0.0,"stage_before":stage_start,"stage_after":ward.stage if ward else 0,
+		"ward":hp-ward.hp if ward else 0,"contact":contact_tick,"fade":fade_tick,"stop":stop_tick,"notes":notes.keys()}
+
+
+func _accepted(res: Dictionary) -> bool:
+	for key: String in ["blocked","deflected","cocoon","stone","clot"]:
+		if res.get(key,false):
+			return false
+	return res.has("removed")
+
+
+# A pooled player may be reused. Count each distinct playback once,
+# even when a sustained electric arc lands a second time.
+func _sample(sd: SoundDirector, wanted: Array, seen: Dictionary, live: Dictionary,
+		fx: VfxDirector, pane: Dictionary) -> void:
+	for p: Node in sd._info:
+		var key: String = sd._info[p].ev
+		if key not in wanted or is_same(seen.get(p),sd._info[p]):
+			continue
+		if sd.busy(p) and p.playing and p.bus == &"SFX" and p.stream.get_length() > 0:
+			for path: String in SoundBank.files_of(key):
+				if p.stream == SoundBank.stream(path):
+					seen[p] = sd._info[p]
+					if not live.has(key):
+						live[key] = []
+					live[key].append(path.get_file())
+					break
+	if is_instance_valid(fx):
+		for e: Dictionary in fx.cues.fired.slice(int(seen["cue_start"])):
+			if e.played and String(e.cue).begins_with("ward_crack_"):
+				for player: AudioStreamPlayer3D in fx.cues._players:
+					if player.playing and player.bus == &"SFX" and player.stream == fx.cues._streams.get(e.file):
+						pane[e.cue] = e.file.get_file()
