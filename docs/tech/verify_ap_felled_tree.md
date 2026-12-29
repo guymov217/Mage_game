@@ -143,3 +143,29 @@ SHA-256 of private outputs
 ray.avi 87e3f4786df467dfd8edd5da62d87f6157e84ae90734f7c4a2cc5baa794a8f2b
 ray.log c8e6e4a7c3830019417eaa52ee4ff5972dfd271ab2c10b2672564c7b5ad1a3b5
 ```
+
+### Close take and sound follow-up
+
+Close passed AP_LENS `profile=render`, `verified=true`, frames 195 / 243 /
+366, one hit, 123/123 victim samples and eight effect frames (246–253).
+Frames 244, 247, 251, 254, 258 and 264 confirm the torso contact, branching
+arc, disappearing warning and sideways fall. The pillar stays behind him.
+
+The original six-case command **passed 6/6 on a third fresh save**, exit 0
+in 116 s after the Ray movie finished. Duel Bolt captured `form_bolt_1.wav`
+on SFX. Bolt / Ray removed 20 / 27 duel voxels and 579 / 472 toad cells.
+Both Wards played the crack, lost 28.75 HP and took zero body hits. Ray
+fade and stop were frames 49 and 59 in all three cases.
+
+Between the second and third attempts a separate 116 s diagnostic also
+passed 6/6. An external SceneTree observer read the players on physics
+frames without changing the probe. The 152 ms Bolt sample was playing
+at 96 ms on first observation. Two ticks later it was no longer playing
+while SoundDirector still considered it busy. The probe requires both.
+This suggests wall-clock sensitivity. The cause of the two earlier misses
+is unproven. The diagnostic is excluded from the three ordinary attempts.
+
+```
+observer log SHA-256 6853785e3419e58eb7fb2c802f6f5945726030c8e7599f78b7dc9c5e142f8171
+third log SHA-256    acf96d07d0df79bc5ba334cddfeef182bdf1419f48fb78199bb02793cdf784a6
+```
