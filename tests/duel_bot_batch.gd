@@ -9,8 +9,21 @@ extends Node
 const Duel := preload("res://tests/duel_bot_kit.gd")
 const Wide := preload("res://tests/pair_duel_kit.gd")
 const Pairs := preload("res://scripts/duel/pairs/unique_pairs.gd")
+const Sense := preload("res://scripts/duel/pairs/bot_sense.gd")
 const BLOCK := 4
 const SAMPLES := 20
+
+
+## The second duel used to release Hook as a plain attack in a Size-only
+## trial. An allowed reverse order must not authorize the forward order.
+func _menu_regression() -> bool:
+	var original := {"symbols": ["barb", "C"], "ending": "bolt", "size": 2}
+	var single := {"symbols": ["barb"], "ending": "bolt", "size": 2}
+	var limited := Sense.menu_fallback(original, ["telekinesis+blades"])
+	return limited == single and Sense.menu_fallback(original, []) == single \
+		and original.symbols == ["barb", "C"] and Sense.menu_fallback(single, []) == single \
+		and Sense.menu_fallback({}, []) == {} \
+		and Sense.menu_fallback(original, ["blades+telekinesis"]) == original
 
 
 func _ready() -> void:
@@ -60,6 +73,10 @@ func _ready() -> void:
 		if not selected.all(func(id): return id in choices):
 			_usage()
 			return
+		if not _menu_regression():
+			printerr("Bot fallback ignored the ordered menu")
+			get_tree().quit(2)
+			return
 		# Only restrict decisions. A roll needs the other actors on impact.
 		var active := choices.filter(func(id): return (id in selected) == keep)
 		if active.size() != (selected.size() if keep else choices.size() - selected.size()):
@@ -80,6 +97,13 @@ func _ready() -> void:
 						printerr("Pair plan outside selection: ", entry.pair, " slot ", slot, " seed ", sd)
 						failed = true
 					planned[slot][entry.pair] = int(planned[slot].get(entry.pair, 0)) + 1
+			# Inspect actual paid spells as well as the bot's stated intent.
+			# Preserve every out-of-menu result for investigation.
+			if header.has("active_pairs"):
+				for key: String in r.pairs[slot]:
+					if key.get_slice(" ", 0) not in header.active_pairs:
+						printerr("Pair release outside selection: ", key, " slot ", slot, " seed ", sd)
+						failed = true
 		r["planned"] = planned
 		r.erase("history")
 		r["seed"] = sd

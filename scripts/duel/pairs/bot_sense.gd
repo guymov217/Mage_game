@@ -35,8 +35,25 @@ static func join(b: DuelBot) -> RefCounted:
 	return s
 
 
+## A rich bot may already have planned a two-glyph bolt before considering
+## a special tactic. Respect the same ordered menu on every fallback path.
+## Only change the hand's proposal. A misdraw must still be recognized as such.
+static func menu_fallback(plain: Dictionary, allowed: Array) -> Dictionary:
+	var glyphs: Array = plain.get("symbols", [])
+	if glyphs.size() != 2:
+		return plain
+	var pair := GlyphBank.school_of(glyphs[0]) + "+" + GlyphBank.school_of(glyphs[1])
+	if pair in allowed:
+		return plain
+	var single := plain.duplicate()
+	single["symbols"] = [glyphs[0]]
+	return single
+
+
 ## The pair he draws in place of `plain` (the brain's own choice), or `plain`.
 func attack(me: Dictionary, foe: Dictionary, symbols: Array, plain: Dictionary) -> Dictionary:
+	if home.has_meta(&"bot_pair_menu"):
+		plain = menu_fallback(plain, home.get_meta(&"bot_pair_menu"))
 	var last: Variant = home.last
 	if is_instance_valid(last) and last.source == bot.wizard.f and last.age < float(cfg.follow_s) and last.told.has("paid_off"):
 		return plain      # (the pair has opened him: now the plain blow that ends it)
