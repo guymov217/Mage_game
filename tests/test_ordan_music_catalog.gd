@@ -45,5 +45,5 @@ func test_stage6_to_9_music_catalog_is_ordan_only_and_balanced() -> void:
 			t.check(lower.begins_with("music/"), key + " asset is under the Ordan music namespace")
 			t.check(FORBIDDEN.all(func(word): return not lower.contains(word)),
 				key + " asset contains no forbidden source marker")
-		var fallback := String(entry.get("fallback", ""))
-		t.check(fallback.is_empty(), key + " has no fallback outside the Ordan catalog")
+		var fallback = entry.get("fallback")
+		t.check(fallback == null or (fallback is String and fallback.is_empty()), key + " has no fallback outside the Ordan catalog")
