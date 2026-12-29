@@ -23,12 +23,12 @@ time XDG_DATA_HOME=/tmp/aqi-regression GODOT=/usr/local/bin/godot GATE_LOG=/tmp/
 time XDG_DATA_HOME=/tmp/aqi-finalpure godot --headless --path . --script res://tests/run_suites.gd > /tmp/aqi-finalpure.log 2>&1
 ```
 
-## Results
+## Results on `5e493a7`
 
 - AQ 23/23 in 221.716 s (Balloon 15, Pinweight 8). Both orders covered eight forms in duel and moving creature fixtures, rival casting, Ward, control and reversal. Balloon rose 0.291 m normally and 0.528 m reversed over 48 ticks. Pinweight Bolt spent 26 of 42 N·s, Ray 16.9 of 27. Pinning, release and one wound per spool passed.
 - 48/48 first draws in 126.281 s. Both orders × eight endings × seeds 12, 24 and 36. Checked all 48 distinct tuples, school order, form, stroke, payment and launch. These are releases, separate from the contact tests.
-- 33 pair bot cases passed. The final Pyre and Splinter rerun is in progress.
-- Official pure logic is still running. No final result at this checkpoint.
+- 51/51 in 263.702 s (pair bot 33, Pyre 12, Splinter 6). Together with AQ this covers 74 distinct physics cases on the final code.
+- Official full pure runner 528/528, exit 0 in 385.384 s (368333 ms inside runner). No compilation failures. One JSON NaN warning in the deliberate garbage-input test in test_look_data, which passed.
 
 Before the fix the combined draw and bot checks also passed. A running physics process cached the old helper and loaded a newer Pinweight script, producing a missing `track_pose` error. Stopped that mixed run and the earlier logic attempt. Only fresh processes count above.
 
