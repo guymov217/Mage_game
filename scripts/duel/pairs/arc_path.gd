@@ -44,6 +44,9 @@ static func conductors(c: Node, origin: Vector3) -> Array:
 		if is_instance_valid(prop) and not prop.broken and prop.kind in Pulse.METALS and prop.is_inside_tree() and prop.get_world_3d() == c.get_world_3d():
 			options.append({"at": Growth.box_of(prop).get_center(), "kind": "metal", "prop": prop})
 	for trail in c.home._alive():
+		if not trail.retired and trail.has_method(&"charged_dead"):
+			for conductor: Dictionary in trail.charged_dead():
+				options.append(conductor)
 		if not trail.retired and trail.has_method(&"nearest_drop"):
 			var wet_tip: Vector3 = trail.nearest_drop(origin)
 			if wet_tip.is_finite():
@@ -64,7 +67,7 @@ static func _exclude(c: Node, previous: Dictionary) -> Array[RID]:
 				if is_instance_valid(p):
 					skip.append(p.get_rid())
 	var prior := previous.get("collider") as CollisionObject3D
-	if is_instance_valid(prior) and previous.get("prop") != null:
+	if is_instance_valid(prior) and (previous.get("prop") != null or previous.get("remnant") != null):
 		skip.append(prior.get_rid())
 	return skip
 
@@ -109,6 +112,11 @@ static func segment(c: Node, a: Vector3, b: Vector3, previous := {}, toward := {
 	if stop.is_finite():
 		c.note("grounded", stop)
 		return _end(a, stop, "grounded")
+	var dead := toward.get("remnant") as VoxelPart
+	if is_instance_valid(dead) and (h.is_empty() or h.collider == dead):
+		var relay := _end(a, at, "wet", dead)
+		relay["remnant"] = dead
+		return relay
 	if h.is_empty():
 		if toward.has("f") or toward.has("prop"):
 			return _end(a, b, "miss")

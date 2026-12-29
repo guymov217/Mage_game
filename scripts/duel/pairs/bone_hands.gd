@@ -18,7 +18,7 @@ static func position(found: Dictionary) -> Vector3:
 	if not is_instance_valid(found.get("part")):
 		return Vector3.INF
 	var p: VoxelPart = found.part
-	if p.missing or p.alive_count <= 0 or not p.is_inside_tree() or p.has_meta(&"ossuary_spent") or p.is_queued_for_deletion():
+	if p.missing or p.alive_count <= 0 or not p.is_inside_tree() or p.has_meta(&"ossuary_spent") or p.has_meta(&"carried_bone") or p.is_queued_for_deletion():
 		return Vector3.INF
 	if not p.severed and (not is_instance_valid(p.fighter) or p.fighter.alive or p != p.fighter.torso):
 		return Vector3.INF
@@ -28,7 +28,14 @@ static func position(found: Dictionary) -> Vector3:
 	return p.global_position
 
 
-static func nearest(cast: Node, at: Vector3, r: float) -> Dictionary:
+static func has_bone(p: VoxelPart) -> bool:
+	for i: int in mini(p.alive.size(), p.bone.size()):
+		if p.alive[i] and p.bone[i]:
+			return true
+	return false
+
+
+static func nearest(cast: Node, at: Vector3, r: float, require_bone := false) -> Dictionary:
 	var candidates := []
 	for loose: SolidPieces.Piece in cast.court.solid.pieces:
 		if loose.cls == "bone":
@@ -41,7 +48,9 @@ static func nearest(cast: Node, at: Vector3, r: float) -> Dictionary:
 				bodies.append(dead)
 	for f: Fighter in bodies:
 		for p: VoxelPart in f.parts:
-			if is_instance_valid(p) and (p.severed or (not f.alive and p == f.torso)):
+			if is_instance_valid(p) and cast.court.is_ancestor_of(p) and (p.severed or (not f.alive and p == f.torso)):
+				if require_bone and not has_bone(p):
+					continue
 				candidates.append({"piece": null, "part": p})
 	var best := {}
 	for pick: Dictionary in candidates:

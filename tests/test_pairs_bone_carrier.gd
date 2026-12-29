@@ -163,6 +163,22 @@ func test_bone_carrier_counter_to_the_spear() -> void:
 		await Kit.close(self, m)
 
 
+func test_the_carry_reserves_the_limb_until_the_handoff() -> void:
+	const Stock := preload("res://scripts/duel/pairs/bone_hands.gd")
+	const Limb := preload("res://scripts/duel/pairs/galvanic_limb.gd")
+	var m := await lab_match(BOOK.bone_carrier, {"foe":"still"})
+	var c := await _hunter(m, true)
+	if is_instance_valid(c):
+		var p: VoxelPart = m.wizard(1).f.by_name.shinR
+		var notes: Dictionary = c.told
+		if t.check(await until(4 * HZ, func(): return notes.get("taken") == p), "the paid carrier takes a wounded shin"):
+			var stock := {"part":p, "piece":null}
+			t.check(p.has_meta(&"carried_bone") and not p.has_meta(&"ossuary_spent"), "the carrier owns the intact remnant")
+			t.check(not Stock.position(stock).is_finite() and not Stock.spend(stock) and not Limb.cold(p), "neither a walker nor a spark can spend it")
+			t.check(await until(3 * HZ, func(): return notes.get("crawler") == p), "only the original carrier can complete its handoff")
+	await Kit.close(self, m)
+
+
 func test_bone_carrier_locked_swing_cannot_follow_a_sidestep_or_cross_cover() -> void:
 	for cover: bool in [false, true]:
 		var m := await lab_match(BOOK.bone_carrier, {"foe":"still"})

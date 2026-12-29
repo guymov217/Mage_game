@@ -2304,6 +2304,134 @@ func test_shadow_changes_order_for_a_chase_or_a_close_pass() -> void:
 	m.casters[1].forms_allowed = []
 	await Kit.close(self, m)
 
+func test_shadows_need_a_prop_for_the_rising_copy() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "the delayed observer has a lane"):
+		await Kit.close(self, m)
+		return
+	m.bot._seen["incoming"] = []
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(0.93, 0.78, 0.44)
+	var at: Vector3 = (me.pos as Vector3).slide(UP) + Vector3.BACK * 1.9
+	var seat := Breakable.make(m.court, "env_bench", "wood", at, 0.0, shape, UP * 0.39, [], {}, false)
+	await Kit.steps(self, 3)
+	t.check(is_instance_valid(seat), "a real prop within reach")
+	t.eq(Pairs.forms_of(["Y"]), ["tether"], "the plain Nature tether stays separate")
+	t.eq(Pairs.in_book(BOOK.nightshade, ["tether"]), ["nature+"], "neither order takes the tether")
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).slide(UP).normalized()
+	runner.facing = atan2(-axis.x, -axis.z)
+	var still := runner.merged({"vel": Vector3.ZERO}, true)
+	var rush := still.merged({"pos": me.pos + axis * 2.6}, true)
+	var far := runner.merged({"pos": me.pos + axis * 8.4}, true)
+	var jump := runner.merged({"airborne": true}, true)
+	var none := {"shadow+nature": "", "nature+shadow": "", "shadow+animation": "",
+		"animation+shadow": "", "shadow+beasts": "", "beasts+shadow": ""}
+	_shadow_plays(sense, me, rush, "a close fan or a ring", {
+		"shadow+nature": "burst", "nature+shadow": "nova", "shadow+animation": "burst",
+		"animation+shadow": "nova", "shadow+beasts": "burst", "beasts+shadow": "nova"})
+	_shadow_plays(sense, me, runner, "a runner calls for a trap or screen", {
+		"shadow+nature": "rune", "nature+shadow": "wall", "shadow+animation": "wall",
+		"animation+shadow": "wall", "shadow+beasts": "rune", "beasts+shadow": "rune"})
+	_shadow_plays(sense, me, still, "hold a line to the stationary body", {
+		"shadow+nature": "beam", "nature+shadow": "beam", "shadow+animation": "beam",
+		"animation+shadow": "beam", "shadow+beasts": "beam", "beasts+shadow": "beam"})
+	_shadow_plays(sense, me, far, "a distant moving target", {
+		"shadow+nature": "bolt", "nature+shadow": "bolt", "shadow+animation": "bolt",
+		"animation+shadow": "bolt", "shadow+beasts": "bolt", "beasts+shadow": "bolt"})
+	_shadow_plays(sense, me, jump, "do not set a foot trap or low burst for a jump", none)
+	for seen: Dictionary in [rush, runner, still, far]:
+		_shadow_plays(sense, me, seen.merged({"ward": true}, true), "keep the charge against a guard", none)
+		_shadow_plays(sense, me, seen, "no attack drawn as a protective coat", none, ["imbue"])
+	var plain := {"symbols": ["square"], "ending": "rune"}
+	var decide := func(hand: Array, foe: Dictionary, ending: String) -> Dictionary:
+		m.casters[1].forms_allowed = [ending]
+		for _attempt in 48:
+			var plan := sense.attack(me, foe, hand, plain)
+			if plan != plain:
+				t.eq(plan.ending, ending, "the book limits the ending")
+				return plan
+		return plain
+	t.eq(decide.call(BOOK.bramble_hide, runner, "rune").symbols, BOOK.nightshade, "force the poison trap")
+	t.eq(decide.call(BOOK.nightshade, runner, "wall").symbols, BOOK.bramble_hide, "force the hedge")
+	t.eq(decide.call(BOOK.prop_shadow, rush, "burst").symbols, BOOK.cloth_wake, "wake cloth")
+	t.eq(decide.call(BOOK.cloth_wake, rush, "nova").symbols, BOOK.prop_shadow, "raise furniture shadows")
+	t.eq(decide.call(BOOK.smoke_foldling, rush, "burst").symbols, BOOK.dusk_hound, "two hounds")
+	t.eq(decide.call(BOOK.dusk_hound, rush, "nova").symbols, BOOK.smoke_foldling, "a ring of cover")
+	t.eq(decide.call(BOOK.nightshade, jump, "rune"), plain, "the runner needs the ground")
+	t.eq(decide.call(BOOK.prop_shadow, far.merged({"ward": true}, true), "bolt"), plain, "wait for the pane to fall")
+	t.eq(decide.call(["Y"], runner, "rune"), plain, "a single Nature glyph has no pair attack")
+	var reserved := []
+	for item: Node in Breakable.all + Breakable.pieces:
+		if is_instance_valid(item) and m.court.is_ancestor_of(item) and not item.has_meta(&"ord_woken_prop"):
+			reserved.append(item)
+			item.set_meta(&"ord_woken_prop", self)
+	_shadow_plays(sense, me, rush, "no unclaimed prop", {"animation+shadow": "", "shadow+animation": "burst"})
+	t.eq(decide.call(BOOK.prop_shadow, rush, "nova"), plain, "no furniture to wake")
+	for item: Node in reserved:
+		item.remove_meta(&"ord_woken_prop")
+	t.eq(decide.call(BOOK.cloth_wake, rush, "nova").symbols, BOOK.prop_shadow, "the same stock becomes usable again")
+	m.casters[1].forms_allowed = []
+	await Kit.close(self, m)
+
+func test_necromancy_chooses_a_charge_or_a_carrier_for_the_same_book() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "the delayed observer has a lane"):
+		await Kit.close(self, m)
+		return
+	m.bot._seen["incoming"] = []
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).slide(UP).normalized()
+	runner.facing = atan2(-axis.x, -axis.z)
+	var still := runner.merged({"vel": Vector3.ZERO}, true)
+	var rush := still.merged({"pos": me.pos + axis * 2.6}, true)
+	var far := runner.merged({"pos": me.pos + axis * 8.4}, true)
+	var jump := runner.merged({"airborne": true}, true)
+	var none := {"lightning+necromancy": "", "necromancy+lightning": "", "levitation+necromancy": "",
+		"necromancy+levitation": "", "metal+necromancy": "", "necromancy+metal": ""}
+	_shadow_plays(sense, me, rush, "a close fan or a ring", {
+		"lightning+necromancy": "nova", "necromancy+lightning": "burst", "levitation+necromancy": "nova",
+		"necromancy+levitation": "nova", "metal+necromancy": "burst", "necromancy+metal": "nova"})
+	_shadow_plays(sense, me, runner, "put the threat across a grounded runner", {
+		"lightning+necromancy": "wall", "necromancy+lightning": "wall", "levitation+necromancy": "wall",
+		"necromancy+levitation": "rune", "metal+necromancy": "wall", "necromancy+metal": "wall"})
+	_shadow_plays(sense, me, still, "hold a line to the stationary body", {
+		"lightning+necromancy": "beam", "necromancy+lightning": "beam", "levitation+necromancy": "beam",
+		"necromancy+levitation": "beam", "metal+necromancy": "beam", "necromancy+metal": "beam"})
+	var shots := _shadow_plays(sense, me, far, "a distant moving target", {
+		"lightning+necromancy": "bolt", "necromancy+lightning": "bolt", "levitation+necromancy": "bolt",
+		"necromancy+levitation": "bolt", "metal+necromancy": "bolt", "necromancy+metal": "bolt"})
+	for key: String in shots:
+		t.eq(bool(shots[key].get("instant", false)), key == "lightning+necromancy", "only the chain needs no lead")
+	_shadow_plays(sense, me, jump, "save a low attack for a grounded runner", none)
+	for seen: Dictionary in [rush, runner, still, far]:
+		_shadow_plays(sense, me, seen.merged({"ward": true}, true), "keep the charge against a guard", none)
+		_shadow_plays(sense, me, seen, "no attack drawn as a protective coat", none, ["imbue"])
+	var plain := {"symbols": ["square"], "ending": "rune"}
+	var decide := func(hand: Array, foe: Dictionary, ending: String) -> Dictionary:
+		m.casters[1].forms_allowed = [ending]
+		for _attempt in 48:
+			var plan := sense.attack(me, foe, hand, plain)
+			if plan != plain:
+				t.eq(plan.ending, ending, "the book limits the ending")
+				return plan
+		return plain
+	t.eq(decide.call(BOOK.galvanism, rush, "nova").symbols, BOOK.grave_current, "charge a circle of bodies")
+	t.eq(decide.call(BOOK.grave_current, rush, "burst").symbols, BOOK.galvanism, "send a fan of charged bones")
+	t.eq(decide.call(BOOK.hoist, runner, "wall").symbols, BOOK.air_skeleton, "prepare an overhead watcher")
+	t.eq(decide.call(BOOK.air_skeleton, runner, "rune").symbols, BOOK.hoist, "lift by the collar")
+	t.eq(decide.call(BOOK.scavenger, rush, "burst").symbols, BOOK.iron_hunter, "seed the rush with iron")
+	t.eq(decide.call(BOOK.iron_hunter, rush, "nova").symbols, BOOK.scavenger, "gather iron for an armoured guard")
+	t.eq(decide.call(BOOK.galvanism, jump, "wall"), plain, "a runner needs the ground")
+	t.eq(decide.call(BOOK.hoist, far.merged({"ward": true}, true), "bolt"), plain, "the pane still stands")
+	t.eq(decide.call(["star"], runner, "wall"), plain, "one glyph cannot order a pair")
+	m.casters[1].forms_allowed = []
+	await Kit.close(self, m)
+
 func _gem_at(c: Node) -> Vector3:
 	for g: Dictionary in c.gems:
 		return (g.at as Vector3) + UP * 0.8

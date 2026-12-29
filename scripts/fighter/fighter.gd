@@ -3198,6 +3198,10 @@ func _draw_in(w: Weapon, fore: VoxelPart, palm: Vector3, g: Vector3, dt: float) 
 ## Takes `w` into the hand on `side`: the grip moved into the palm and welded there (`by_hand`:
 ## the hand has already brought it there itself, _reach_tick).
 func pick_up(side: String, w: Weapon, by_hand := false) -> bool:
+	# A delayed grab can still hold a reference to a weapon after
+	# a Scavenger has lifted it. The recall removes this tag first.
+	if is_instance_valid(w) and w.has_meta(&"ord_scavenged"):
+		return false
 	var fore: VoxelPart = arm[side].fore
 	# A slipped wand returns to its own wizard. A new break during the
 	# short slide must not lock him out of a hand that can still cast.

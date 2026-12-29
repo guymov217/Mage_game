@@ -40,6 +40,9 @@ static func candidates(c: Node, from: Vector3) -> Array:
 		if p.school == "metal" or p.mat.begins_with("metal"):
 			out.append({"at": p.pos, "f": null})
 	for trail in c.home._alive():
+		if not trail.retired and trail.has_method(&"charged_dead"):
+			for conductor: Dictionary in trail.charged_dead():
+				out.append({"at":conductor.at,"f":null})
 		if not trail.retired and trail.has_method(&"nearest_drop"):
 			var wet_tip: Vector3 = trail.nearest_drop(from)
 			if wet_tip.is_finite():

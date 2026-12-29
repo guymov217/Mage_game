@@ -11,7 +11,8 @@ const SCREENS := &"ord_dark_screens"
 const VOLUMES := ["fire+water", "water+fire", "levitation+water", "air+ice", "ice+air",
 	"air+earth", "fire+shadow", "air+shadow", "shadow+air", "blades+shadow", "size+shadow",
 	"levitation+shadow", "shadow+levitation", "shadow+lightning", "metal+shadow",
-	"time+shadow", "gravity+shadow", "sound+shadow", "space+shadow", "illusion+shadow", "alchemy+shadow"]
+	"time+shadow", "gravity+shadow", "sound+shadow", "space+shadow", "illusion+shadow", "alchemy+shadow",
+	"nature+shadow", "beasts+shadow"]
 
 
 static func remains(court: Courtyard, at: Vector3, r: float) -> Array:
@@ -112,7 +113,14 @@ static func _screened(c: Node, a: Vector3, b: Vector3) -> bool:
 		cache = {"frame":frame,"screens":screens}
 		c.court.set_meta(SCREENS,cache)
 	for obstacle: Node in cache.screens:
-		if is_instance_valid(obstacle) and not obstacle.is_queued_for_deletion() and not obstacle.retired and obstacle.obscures(a,b):
+		if not is_instance_valid(obstacle) or obstacle.is_queued_for_deletion() or obstacle.retired:
+			continue
+		# A viewer can look out of the crown. Light reaching the sampled
+		# ground travels the opposite way, from the fixture into the leaves.
+		if obstacle.spec.subject=="nature" and obstacle.spec.payload=="shadow":
+			if obstacle.obscures(b,a) or obstacle.obscures(a,b):
+				return true
+		elif obstacle.obscures(a,b):
 			return true
 	return false
 

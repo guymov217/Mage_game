@@ -70,6 +70,8 @@ static func self_state(w: Wizard, cs: Caster) -> Dictionary:
 func visible(cam: MagisterCam, p: Vector3) -> bool:
 	if not cam.is_position_in_frustum(p):
 		return false
+	if not preload("res://scripts/duel/pairs/nightshade_view.gd").in_frame(cam,p):
+		return false
 	if is_instance_valid(cam.wizard) and is_instance_valid(cam.wizard.f) and cam.wizard.f.has_meta(&"ord_red_eye"):
 		var shutter: Variant = cam.wizard.f.get_meta(&"ord_red_eye")
 		if is_instance_valid(shutter) and shutter.blocks_eye(cam.wizard.f,cam.global_position,cam.global_basis.x,p):

@@ -14,7 +14,7 @@ static func available(c: Node3D, node: Node) -> bool:
 		return false
 	if (node as Node3D).get_world_3d() != c.get_world_3d() or node.has_meta(TAG):
 		return false
-	for name_: StringName in [LOAN, &"catcher_hold", &"mixed_throw", &"cover", &"volley", &"water_globe", &"cold_sliver", &"scrapwind_owner", &"awake_wall", &"ord_clear_pane"]:
+	for name_: StringName in [LOAN, &"catcher_hold", &"mixed_throw", &"cover", &"volley", &"water_globe", &"cold_sliver", &"scrapwind_owner", &"awake_wall", &"ord_clear_pane", &"ord_woken_prop", &"ord_scavenged"]:
 		if node.has_meta(name_):
 			return false
 	if node is Breakable.Piece:
