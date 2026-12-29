@@ -124,3 +124,22 @@ before starting standard. Software rendering slowed further under load.
   coverage only. Frames 96, 108, 121 and 144 show unobscured caster and
   target silhouettes with brief overlap of a secondary branch at the
   target. A residual stroke was visible at 150 and gone at 151.
+
+### Ray complete
+
+Exit 0 in 1,759 s. Film take 18 / 94 / 256. AP_LENS `profile=render`,
+`verified=true`, 162/162 victim samples, eight effect frames, 49 spans,
+49 contacts and 49 with both heads and torsos in view. The live controller
+held 195 ticks, contacted on all 195, released and stopped. Five pulses
+plus the entry made six hits. Landing occurred at 0.325 s, restoration at
+0.525 s. Frames 160, 182 and 255 show the dark lane after release.
+
+258 MJPEG images, 8.600 s, PCM s16le stereo 48 kHz. Sample peak −13.41
+and RMS −28.25 dBFS, zero full-scale samples. Trace A / B at 0 / 7.5 s,
+mix correlations 0.890 / 0.985 at 0.003 / 7.513 s. No engine errors.
+SHA-256 of private outputs
+
+```
+ray.avi 87e3f4786df467dfd8edd5da62d87f6157e84ae90734f7c4a2cc5baa794a8f2b
+ray.log c8e6e4a7c3830019417eaa52ee4ff5972dfd271ab2c10b2672564c7b5ad1a3b5
+```
