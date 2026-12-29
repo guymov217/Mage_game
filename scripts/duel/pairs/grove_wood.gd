@@ -68,8 +68,8 @@ func _room_full() -> bool:
 			if is_instance_valid(briar) and not briar.done:
 				slots += 1
 			continue
-		if is_instance_valid(other) and other.cast_id > cast.cast_id and not other.retired and other.spec.subject == "nature" \
-				and other.spec.payload == "water" and other.stand.cover != null and not other.stand.cover.done:
+		if is_instance_valid(other) and other.cast_id > cast.cast_id and not other.retired and (other.spec.subject + "+" + other.spec.payload) in ["nature+water","water+nature","ice+nature"] \
+				and other.get("stand") != null and other.stand.cover != null and not other.stand.cover.done:
 			slots += 1
 	return slots > Tuning.i("duel.max_walls")
 

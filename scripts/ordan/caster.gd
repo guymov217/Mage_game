@@ -341,7 +341,7 @@ func _on_hit(_f: Fighter, res: Dictionary) -> void:
 
 func _process(_dt: float) -> void:
 	if input != null and input.drawing and input.stroke != null and input.trace != null and is_instance_valid(input.trace):
-		input.trace.set_blur(1.0 if head_hit() else 0.0)   # "מכה בראש: הקו מטושטש"
+		input.trace.set_blur(1.0 if head_hit() and not (is_instance_valid(wizard) and is_instance_valid(wizard.f) and wizard.f.has_meta(&"ord_beacons")) else 0.0)   # "מכה בראש: הקו מטושטש"
 		_live()
 		_hold()
 
@@ -416,6 +416,11 @@ func _live() -> void:
 	live_reads += 1
 	live_us_total += us
 	live_us_max = maxi(live_us_max, us)
+	if not String(r.get("school","")).is_empty() and is_instance_valid(wizard) and is_instance_valid(wizard.f) and wizard.f.has_meta(&"ord_beacons"):
+		# This is the live colour report only. Final gesture acceptance
+		# still uses the ordinary release recognizer and its own score.
+		r = r.duplicate(true)
+		r["confidence"] = 1.0
 	last_reading = r
 	live_read.emit(part, r)
 	var sch := String(r.get("school", ""))
