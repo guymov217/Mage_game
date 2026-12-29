@@ -193,3 +193,31 @@ func test_a_same_frame_reveal_cancels_only_the_pending_wand_image() -> void:
 		t.check(await until(HZ,func():return marks.has("clatter")) and not w.freeze,"the uncloaked weapon landed")
 		m.court.hits.landed.disconnect(reveal)
 	await Kit.close(self,m)
+
+
+func test_a_paid_bluff_uses_the_owner_workshop_finish_on_a_separate_node() -> void:
+	const Parts := preload("res://scripts/duel/wand_parts.gd")
+	var m := await duel({"wands":[0,2]})
+	await lane(m,6.51,5.0)
+	var wiz := m.wizard(1)
+	var f := wiz.f
+	var w := wiz.held_wand()
+	var owner_mesh := wiz._wand_draw
+	var build := wiz._workshop_code
+	var run := Wizard.wand_run(w)
+	var pieces := Wizard.wand_meshes(run,w.vox.size()-1,w.vs,wiz.wand_wood)
+	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
+	if windy_paid(c,ID,"bolt"):
+		var marks: Dictionary = c.told
+		if t.check(await until(HZ*2,func():return marks.has("bluff")),"an iron workshop wand was drawn"):
+			var image: MultiMeshInstance3D = c.hands[f.get_instance_id()].image
+			t.check(image.layers==0 and image.get_child_count()==pieces.size() and pieces.size()>0,"only the round shell is visible")
+			for i in 3:
+				var which := Parts.part(build,i)
+				var index := int([0,3,4][i])
+				if index<pieces.size():
+					var piece := image.get_child(index) as MeshInstance3D
+					var tint: Color = Color(Parts.PAINT[i][which]) if which!=0 else pieces[index][2]
+					t.check(piece.position==pieces[index][1] and (piece.material_override as StandardMaterial3D).albedo_color.is_equal_approx(tint),"same visible finish and position")
+			t.check(wiz._wand_draw==owner_mesh and wiz._workshop_code==build and Wizard.wand_run(w)==run and image.find_children("*","CollisionObject3D",true,false).is_empty(),"no second weapon or changes to the equipped original")
+	await Kit.close(self,m)

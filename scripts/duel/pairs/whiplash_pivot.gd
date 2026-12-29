@@ -17,6 +17,8 @@ var cfg: Dictionary
 
 
 static func low(body: Fighter) -> bool:
+	if body.has_meta(&"ord_brace_gap"):
+		return false
 	return not body is Creature and (body.kneeling or body.stoop > 0.7 or body.torso.global_position.y-body.ground_level < 0.8*body.torso_y)
 
 
@@ -135,6 +137,9 @@ func step(c: Node3D, dt: float) -> void:
 		if dt_alive >= float(cfg.yank_s):
 			f.stagger = maxf(f.stagger,float(cfg.down_s)*float(c.home.room.dazes(f)))
 			release("stagger")
+		return
+	if f.has_meta(&"ord_brace_gap"):
+		anchor = limb.global_position
 		return
 	_stay(dt)
 	_brake(dt)

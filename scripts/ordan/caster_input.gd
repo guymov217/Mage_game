@@ -408,6 +408,11 @@ func pen_to(p: Vector2) -> void:
 			var kink := step.rotated(float(stroke.get_meta(&"palm_kink"))) - step
 			at += kink.limit_length(stroke.screen_height() * 0.008)
 			stroke.remove_meta(&"palm_kink")
+	# The active oscillation moves the sampled wand line, never the pen.
+	if is_instance_valid(wizard) and is_instance_valid(wizard.f) and wizard.f.has_meta(&"ord_resounding_grip"):
+		var grip: Node = wizard.f.get_meta(&"ord_resounding_grip")
+		if is_instance_valid(grip):
+			at += grip.sample_offset(wizard.f,stroke.hand,t,stroke.screen_height())
 	stroke.add(at, t)
 	if trace != null and is_instance_valid(trace):
 		trace.add_point(at)

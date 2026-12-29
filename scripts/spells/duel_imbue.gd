@@ -70,6 +70,8 @@ func _on_hit(info: Dictionary) -> void:
 
 
 func _discharge(other: Fighter, part: VoxelPart, point: Vector3, way: Vector3, impulse: float) -> void:
+	if is_instance_valid(wizard) and is_instance_valid(wizard.f) and wizard.f.has_meta(&"ord_brace_gap") and spec.subject in ["earth","life"]:
+		return
 	if impulse <= 0.0 or part.severed or part.missing or not other.alive or way.is_zero_approx():
 		return
 	var key := other.get_instance_id()

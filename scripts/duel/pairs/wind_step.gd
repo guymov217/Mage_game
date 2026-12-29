@@ -6,6 +6,8 @@ const UP := Vector3.UP
 
 
 static func anchored(c: Node, f: Fighter) -> bool:
+	if f.has_meta(&"ord_brace_gap") and not f is Creature and f.stone_n<=0:
+		return float(c.home.room.yields(f))<=0.0
 	if float(c.home.room.yields(f)) <= 0.0 or RuneTrap._roots.has(f.get_instance_id()):
 		return true
 	if is_instance_valid(f.grabbed_by) or f.holding != null or (f.stone_n > 0 and f.torso.freeze):

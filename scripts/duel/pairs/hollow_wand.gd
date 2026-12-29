@@ -142,9 +142,10 @@ func _let_go(q: Dictionary) -> void:
 	w.collision_mask = 0
 	w.linear_velocity = Vector3.ZERO
 	w.angular_velocity = Vector3.ZERO
-	if not exposed and not q.get("shown",false) and not Reveal.marked(f) and w.mm!=null:
+	if not exposed and not q.get("shown",false) and not Reveal.marked(f):
 		var image := MultiMeshInstance3D.new()
 		image.multimesh = w.mm
+		_dress_wand(image,q.wiz,w)
 		image.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		image.set_instance_shader_parameter("held_item",1.0)
 		add_child(image)
@@ -153,6 +154,31 @@ func _let_go(q: Dictionary) -> void:
 		q.image = image
 		note("bluff",q.id)
 	note("lost",w)
+
+
+func _dress_wand(image: MultiMeshInstance3D,wiz: Wizard,w: Weapon) -> void:
+	# The owner masks this coarse voxel mesh under the workshop shell.
+	# Build the same length and finish on our own collisionless node.
+	const Parts := preload("res://scripts/duel/wand_parts.gd")
+	var pieces := Wizard.wand_meshes(Wizard.wand_run(w),w.vox.size()-1,w.vs,wiz.wand_wood)
+	if pieces.is_empty():
+		return
+	image.layers = 0
+	for i in 3:
+		var choice := Parts.part(wiz._workshop_code,i)
+		var where := int([0,3,4][i])
+		if choice!=0 and where<pieces.size():
+			pieces[where][2] = Color(Parts.PAINT[i][choice])
+	for row_: Array in pieces:
+		var skin := MeshInstance3D.new()
+		skin.mesh = row_[0]
+		skin.position = row_[1]
+		var paint_ := StandardMaterial3D.new()
+		paint_.albedo_color = row_[2]
+		paint_.roughness = row_[3]
+		skin.material_override = paint_
+		skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		image.add_child(skin)
 
 
 func _land(q: Dictionary) -> void:

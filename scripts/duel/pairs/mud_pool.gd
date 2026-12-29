@@ -171,6 +171,8 @@ func _feet() -> void:
 		var id := f.get_instance_id()
 		if DuelDodge.passing(f):
 			continue
+		if f.has_meta(&"ord_brace_gap"):
+			continue
 		var under := bog.under(f)
 		if under.is_empty():
 			continue

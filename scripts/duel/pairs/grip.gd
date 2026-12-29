@@ -76,6 +76,11 @@ func _physics_process(dt: float) -> void:
 	if not is_instance_valid(f) or not f.alive or not is_instance_valid(f.torso):
 		release("gone")
 		return
+	if f.has_meta(&"ord_brace_gap") and left>0.0:
+		# Clock keeps running, but the knot follows the displaced boots.
+		anchor += (f.torso.global_position-body0).slide(UP)
+		body0 = f.torso.global_position
+		return
 	var torn := (float(look.get("slow", 0.0)) <= 0.0 and f.torso.global_position.distance_to(body0) > float(pair.cfg.tear_m)) or DuelDodge.passing(f) or f.state != "stand"
 	if torn or left <= 0.0:
 		release("burnt" if burning else ("torn" if torn else "time"))

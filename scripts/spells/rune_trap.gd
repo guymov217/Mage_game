@@ -1246,6 +1246,13 @@ func _run_holds(dt: float) -> void:
 			_release(h, "time")
 			continue
 		var params: Dictionary = row.get("params", {})
+		if h.kind == "root" and f.has_meta(&"ord_brace_gap"):
+			# Root clocks expire normally. Move only the temporary pins.
+			h.at = f.torso.global_position
+			for shin: VoxelPart in shins_of(f):
+				h.pins[shin.get_instance_id()] = shin.global_position
+			keep_.append(h)
+			continue
 		if h.kind == "root":
 			# The boots frozen to the floor: each shin held where it stood, and his hips over them (his step and dodge are
 			# taken: RuneTrap.takes, read by Wizard.drive_input); he turns, draws and Wards.
@@ -1543,6 +1550,8 @@ func _on_pushed(f: Fighter, info: Dictionary) -> void:
 ## the top of that tier (the ice ate part of it); the crown's stored push is lost (_release "torn"). A lesser push leaves the
 ## root holding (he only turns on his frozen boots). Returns {tier, dv} to land instead, or {} (not rooted, or it holds).
 static func tear_root(f: Fighter, tier: int, dv: float, airborne := false) -> Dictionary:
+	if is_instance_valid(f) and f.has_meta(&"ord_brace_gap"):
+		return {}
 	if f == null or _roots.is_empty() or not _roots.has(f.get_instance_id()):
 		return {}
 	var e: Array = _roots[f.get_instance_id()]

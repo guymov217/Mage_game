@@ -5010,7 +5010,7 @@ func control(dt: float, inp_in: Dictionary) -> void:
 			move_local += yaw_q.inverse() * to_g.normalized() * clampf(far / (0.3 * S), 0.3, 0.6)
 	if move_local.length_squared() > 1.0:
 		move_local = move_local.normalized()
-	var sprint: bool = inp.get("sprint", false) and stamina > 5.0 and move_local.z > 0.3
+	var sprint: bool = inp.get("sprint", false) and stamina > 5.0 and move_local.z > 0.3 and not has_meta(&"ord_buckled_shin")
 	var load_pace := 1.0 - clampf((load_kg() - 6.0) / 100.0, 0.0, 0.3)   # (Armory.burden's pace, by its own line: the call made a dictionary of pace and breath for the one)
 	var speed := (3.8 if sprint else 2.1) * (1.0 - 0.55 * minf(1.0, daze_t / 0.3)) * (1.0 - CONC_SLOW * ringing_now) * (1.0 + LUNGE_BOOST * lunge_burst) * sqrt(S) * float(mods.speed) * load_pace * (0.3 if one_leg else 0.4 + 0.6 * leg_avg) * blood_f * heavy * (1.0 - crouch * 0.45) / (1.0 + carrying * 0.9 + 0.05 * stuck_load) * (slow_factor if slow_timer > 0.0 else 1.0) * (0.25 if net_timer > 0.0 else 1.0)
 	pace_now = speed / (3.8 if sprint else 2.1)
