@@ -1,7 +1,7 @@
 extends "res://scripts/duel/pairs/pair_forms.gd"
 ## A charged bite marks only the struck part. A later sever, from
 ## any source, can spend that exact limb if the summon cap allows.
-const Beast := preload("res://scripts/duel/pairs/night_runner.gd")
+const DeathmarkRunner := preload("res://scripts/duel/pairs/night_runner.gd")
 const Paws := preload("res://scripts/duel/pairs/night_paws.gd")
 const Limb := preload("res://scripts/duel/pairs/deathmark_limb.gd")
 const Line := preload("res://scripts/duel/pairs/wing_etch.gd")
@@ -63,7 +63,7 @@ func _run(at: Vector3,way: Vector3,prey := 0,heel := false) -> bool:
 	if spec.form=="raise":
 		life = INF
 	var d := way.slide(UP).normalized()
-	var pet := Beast.make(self,foot,flat_aim() if d.is_zero_approx() else d,false,prey,heel,false,life)
+	var pet := DeathmarkRunner.make(self,foot,flat_aim() if d.is_zero_approx() else d,false,prey,heel,false,life)
 	born = is_instance_valid(pet)
 	return born
 
@@ -110,7 +110,7 @@ func rune() -> void:
 func imbue() -> void:
 	if _run(feet_point()-flat_aim()*0.62,flat_aim(),0,true):
 		set_coat(_shed)
-		for pet: Beast in pets:
+		for pet: DeathmarkRunner in pets:
 			pet.until = coat+1.41
 
 
@@ -130,7 +130,7 @@ func _answer() -> void:
 		return
 	for f: Fighter in others():
 		if quarry(null,f) and coat_from(f,reply) and flat_gap(f,reply.at)<=float(cfg.reach_m):
-			for pet: Beast in pets:
+			for pet: DeathmarkRunner in pets:
 				pet.waiting = false
 				pet.prey = f.get_instance_id()
 				pet.ready_at = age
@@ -138,7 +138,7 @@ func _answer() -> void:
 	reply.clear()
 
 
-func _grabbing_hand(f: Fighter,pet: Beast) -> VoxelPart:
+func _grabbing_hand(f: Fighter,pet: DeathmarkRunner) -> VoxelPart:
 	var hand: VoxelPart
 	var limit := 1.89
 	for key: String in ["handR","handL","forearmL","forearmR"]:
@@ -279,7 +279,7 @@ func grasp(body: Limb,f: Fighter,foot: VoxelPart) -> Grip:
 	return chain
 
 
-func _nova(body: Beast) -> void:
+func _nova(body: DeathmarkRunner) -> void:
 	var origin := source.torso.global_position
 	for f: Fighter in others():
 		if not quarry(body,f):
@@ -328,7 +328,7 @@ func work(dt: float) -> void:
 		posts.clear()
 		wake = Vector3.INF
 	_open()
-	for body: Beast in pets.duplicate():
+	for body: DeathmarkRunner in pets.duplicate():
 		if not is_instance_valid(body):
 			pets.erase(body)
 		elif body.waiting and coat<=0.0:
@@ -398,7 +398,7 @@ func retire() -> void:
 	receipts.clear()
 	teeth.clear()
 	wake = Vector3.INF
-	for body: Beast in pets.duplicate():
+	for body: DeathmarkRunner in pets.duplicate():
 		if is_instance_valid(body):
 			body.retire()
 	for limb: Limb in crawling:
@@ -424,7 +424,7 @@ func _jaw(out: Array,point: Vector3,d: Vector3,x: Vector3,up: Vector3,k: float,o
 
 func paint(out: Array) -> void:
 	var t := 0.0 if quiet else age
-	for body: Beast in pets:
+	for body: DeathmarkRunner in pets:
 		if not is_instance_valid(body) or body.dead:
 			continue
 		var at := body.global_position
