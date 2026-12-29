@@ -124,9 +124,6 @@ func _sweep_loss(witness: Dictionary, a) -> bool:
 func forms_on_a_man(ids: Array) -> void:
 	for id: String in ids if ONLY == "" else [ONLY]:
 		for form: String in Pairs.forms_of(BOOK[id]):
-			if "--diag-cases-only" in OS.get_cmdline_user_args() and OS.get_environment("ORDAN_BL_LANE") == "1":
-				if form not in {"locked_fold":["raise"],"juggler":["raise"],"stargrains":["raise"]}.get(id, []):
-					continue
 			await _form(id, form)
 
 
@@ -338,9 +335,6 @@ func _form(id: String, form: String) -> void:
 func forms_on_a_beast(ids: Array) -> void:
 	for id: String in ids if ONLY == "" else [ONLY]:
 		for form: String in Pairs.forms_of(BOOK[id]):
-			if "--diag-cases-only" in OS.get_cmdline_user_args() and OS.get_environment("ORDAN_BL_LANE") == "1":
-				if id != "stargrains" or form != "raise":
-					continue
 			if form in ["bolt", "imbue"]:      # (the Bolt has its own tests; a Mantle answers whoever strikes its owner)
 				continue
 			var d := await room("alchemy_toad")
