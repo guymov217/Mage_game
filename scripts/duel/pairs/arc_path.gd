@@ -47,6 +47,9 @@ static func conductors(c: Node, origin: Vector3) -> Array:
 		if not trail.retired and trail.has_method(&"pyrite_sinks"):
 			for sink: Dictionary in trail.pyrite_sinks():
 				options.append({"at":sink.at,"kind":"pyrite"})
+		if not trail.retired and trail.has_method(&"iron_knots"):
+			for knot: Vector3 in trail.iron_knots():
+				options.append({"at":knot,"kind":"metal"})
 		if not trail.retired and trail.has_method(&"charged_dead"):
 			for conductor: Dictionary in trail.charged_dead():
 				options.append(conductor)

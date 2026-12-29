@@ -15,7 +15,7 @@ static func soil(c: Node,at: Vector3) -> bool:
 	if hit.is_empty() or hit.normal.y<0.71 or hit.collider is FloorLayer or hit.collider.has_meta(&"bedrock"):
 		return false
 	var body := SolidPieces.breakable_of(hit.collider)
-	return not is_instance_valid(body) or (not body.broken and (body.kind!="wood" or c.spec.subject=="nature" and c.spec.payload=="lightning"))
+	return not is_instance_valid(body) or (not body.broken and (body.kind!="wood" or c.spec.subject=="nature" and c.spec.payload in ["lightning","sound"]))
 
 
 static func bind(c: Node,f: Fighter,a: Vector3,scale_k := 1.0) -> Node:

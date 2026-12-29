@@ -98,10 +98,14 @@ func tick(m: Node, dt: float) -> void:
 			_out(id)
 			continue
 		var b: Breakable = f.body
-		f.time += dt
-		f.life -= dt
+		var local_flame := dt
+		if b.is_inside_tree() and b.get_tree().has_group(&"graded_ember_clocks"):
+			for lens: Node in b.get_tree().get_nodes_in_group(&"graded_ember_clocks"):
+				local_flame = minf(local_flame,dt*float(lens.ember_scale(b,f.at)))
+		f.time += local_flame
+		f.life -= local_flame
 		# Shelves and desks full of paper char at the map's tuned rate.
-		ps.burn_frac += dt * float(b.get_meta("burn_mul", 1.0)) / float(cfg.char_piece_s)
+		ps.burn_frac += local_flame * float(b.get_meta("burn_mul", 1.0)) / float(cfg.char_piece_s)
 		if float(ps.burn_frac) >= 1.0:
 			ps.burn_frac -= 1.0
 			ps["char"] += 1.0

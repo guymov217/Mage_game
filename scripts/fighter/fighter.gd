@@ -4768,6 +4768,12 @@ func control(dt: float, inp_in: Dictionary) -> void:
 		if is_instance_valid(bruise_cast):
 			blood = maxf(0.0, blood - float(bruise_cast.closed_loss(self, dt)))
 	var blood_start := blood
+	# Sanctuary slows external loss only. A debt, bruise or payment
+	# is not a bleeding wound and cannot be discounted here.
+	if bleed>0.0 and has_meta(&"hour_grip"):
+		var hour := get_meta(&"hour_grip") as Node
+		if is_instance_valid(hour) and is_instance_valid(hour.cast) and hour.cast.has_method(&"sheltered_bleed"):
+			bleed *= float(hour.cast.sheltered_bleed(self))
 	blood = maxf(0.0, blood - blood_lost(bleed, dt))
 	if blood_start > blood and has_meta(&"paired_ledger"):
 		var ledger := get_meta(&"paired_ledger") as Node

@@ -30,7 +30,11 @@ static func begin(c: Node, f: Fighter, spot: Vector3, span_m: float, frost_seal 
 		return {}
 	# A frozen door leases the hold and ensuing fall as one contact.
 	var prepaid := false
-	if not frost_seal.is_empty():
+	if not frost_seal.is_empty() and c.spec.subject == "time" and c.spec.payload == "space":
+		if not c.has_method(&"consume_clock_seal") or not c.consume_clock_seal(f, frost_seal):
+			return {}
+		prepaid = true
+	elif not frost_seal.is_empty():
 		if c.spec.subject != "ice" or c.spec.payload != "space" or not c.has_method(&"consume_frost_seal") or not c.consume_frost_seal(f, frost_seal):
 			return {}
 		prepaid = true

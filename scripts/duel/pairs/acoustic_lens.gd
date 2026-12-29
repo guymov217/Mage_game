@@ -20,10 +20,14 @@ static func live(c: Node, q: Dictionary) -> bool:
 	return true
 
 
-static func mix(court: Node, from: Vector3, ear: Vector3, camera: Vector3, ev := "", who := "") -> Dictionary:
+static func mix(court: Node, from: Vector3, ear: Vector3, camera: Vector3, ev := "", who := "", listener: Fighter = null) -> Dictionary:
 	var out := {"at":from, "muted":false, "mirrored":false}
 	for c: Node in court.get_tree().get_nodes_in_group(GROUP):
 		if c.court != court or c.retired:
+			continue
+		if c.has_method(&"deafens"):
+			if listener!=null and c.deafens(listener):
+				return {"at":from,"muted":true,"mirrored":false}
 			continue
 		for q: Dictionary in c.clouds:
 			if not live(c,q):
@@ -78,7 +82,8 @@ static func route(p: AudioStreamPlayer3D, from: Vector3, db: float, ev := "", wh
 		var ear := camera.global_position
 		if camera is MagisterCam and is_instance_valid(camera.wizard) and is_instance_valid(camera.wizard.f) and is_instance_valid(camera.wizard.f.head):
 			ear = camera.wizard.f.head.global_position
-		var routed := mix(c.court,from,ear,camera.global_position,ev,who)
+		var listener: Fighter = camera.wizard.f if camera is MagisterCam and is_instance_valid(camera.wizard) else null
+		var routed := mix(c.court,from,ear,camera.global_position,ev,who,listener)
 		if routed.mirrored:
 			p.global_position = routed.at
 		if routed.muted:

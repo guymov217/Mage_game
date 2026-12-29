@@ -42,6 +42,9 @@ static func candidates(c: Node, from: Vector3) -> Array:
 	for trail in c.home._alive():
 		if not trail.retired and trail.has_method(&"pyrite_sinks"):
 			out.append_array(trail.pyrite_sinks())
+		if not trail.retired and trail.has_method(&"iron_knots"):
+			for knot: Vector3 in trail.iron_knots():
+				out.append({"at":knot,"f":null})
 		if not trail.retired and trail.has_method(&"charged_dead"):
 			for conductor: Dictionary in trail.charged_dead():
 				out.append({"at":conductor.at,"f":null})

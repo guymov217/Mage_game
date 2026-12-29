@@ -15,7 +15,7 @@ var drops := {}
 static func record(home: Node,dt: float) -> void:
 	if not home.has_meta(KEY):
 		for pen: Caster in home.room.hands():
-			if is_instance_valid(pen) and ("star" in pen.symbols or "question" in pen.symbols) and "hourglass" in pen.symbols:
+			if is_instance_valid(pen) and ("star" in pen.symbols or "question" in pen.symbols or "two_bars" in pen.symbols) and "hourglass" in pen.symbols:
 				home.set_meta(KEY,new())
 				break
 	if home.has_meta(KEY) and home.live():
@@ -42,7 +42,7 @@ func sample(home: Node,dt: float) -> void:
 			var id := f.get_instance_id()
 			present[id] = true
 			var rows: Array = footprints.get(id,[])
-			rows.append({"t":clock,"at":f.torso.global_position})
+			rows.append({"t":clock,"at":f.torso.global_position,"feet":not f.in_air() and f.state=="stand","yaw":f.yaw})
 			while not rows.is_empty() and float(rows[0].t)<clock-keep_s:
 				rows.pop_front()
 			footprints[id] = rows

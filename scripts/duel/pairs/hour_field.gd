@@ -78,6 +78,8 @@ func step(_dt: float) -> void:
 		return
 	var active := {}
 	for f: Fighter in Growth.bodies():
+		if cast.has_method(&"clock_target") and not cast.clock_target(f):
+			continue
 		if not cast.home.can_hit(f) or DuelDodge.passing(f) or cast.blocked.has(f.get_instance_id()) or Knockback.guarded(f):
 			continue
 		if f is Creature and int((f as Creature).memory.get("summoner", -1)) == int(cast.source.slot):
@@ -94,7 +96,7 @@ func step(_dt: float) -> void:
 			var mid: Vector3 = z.a if z.ball else Geometry3D.get_closest_point_to_segment(place, z.a, z.b)
 			if not mid.is_equal_approx(place) and not cast.sees(mid, place):
 				continue
-			k = minf(k, float(z.k))
+			k = minf(k, float(cast.clock_grade(z,place)) if cast.has_method(&"clock_grade") else float(z.k))
 			left = maxf(left, float(z.left))
 		if k >= 1.0:
 			continue

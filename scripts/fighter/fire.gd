@@ -202,20 +202,24 @@ static func tick(c, dt: float, host := true) -> Dictionary:
 				p.hp = maxf(0.0, p.hp - dt * 3.0 / soak)
 		p.set_flames(fire and active.any(func(spot): return spot.kind == "fire" and not spot.get("lightless",false)))
 		p.set_poison(acid_on)
+		var flame_dt := dt
+		if (fire or contained > 0.0) and p is Node3D and p.is_inside_tree() and p.get_tree().has_group(&"graded_ember_clocks"):
+			for lens: Node in p.get_tree().get_nodes_in_group(&"graded_ember_clocks"):
+				flame_dt = minf(flame_dt,dt*float(lens.ember_scale(p,p.global_position)))
 		if host and not p.severed:
 			# One burn per part. A sealed spot uses the existing voxel tick
 			# below, but neither oil spread, ordinary flames nor rolling.
 			var fire_k := maxf(1.0 if fire else 0.0, contained)
-			p.hp = maxf(0.0, p.hp - dt * (8.0 * fire_k + (6.0 if acid_on else 0.0)) / soak)
+			p.hp = maxf(0.0, p.hp - (flame_dt * 8.0 * fire_k + (dt * 6.0 if acid_on else 0.0)) / soak)
 			if fire_k > 0.0 or acid_on:   # (frostbite does not bleed)
-				c.blood = maxf(0.0, c.blood - dt * (0.9 if acid_on else 0.6))
+				c.blood = maxf(0.0, c.blood - (dt * 0.9 if acid_on else flame_dt * 0.6))
 		var limb = null   # (whether it has bone in it: looked up only when a spot works on it)
 		var vfs: float = p.vf * p.part_scale
 		var crumble := []
 		var touched := []
 		if p.spot_clock < 0.0:
 			p.spot_clock = _phase(c, p)
-		p.spot_clock += dt
+		p.spot_clock += flame_dt if (fire or contained > 0.0) and not acid_on and not frost_on else dt
 		var frame := Engine.get_physics_frames()
 		if frame != _due_frame:
 			_due_frame = frame
@@ -225,8 +229,9 @@ static func tick(c, dt: float, host := true) -> Dictionary:
 			_due_left -= 1
 			p.spot_clock = fposmod(p.spot_clock, SPOT_EVERY)
 		for s in active:
-			s.t -= dt * (2.6 if s.kind == "fire" and rolling else 1.0)
-			s.age += dt
+			var spot_dt := flame_dt if s.kind in ["fire","sealed_fire"] else dt
+			s.t -= spot_dt * (2.6 if s.kind == "fire" and rolling else 1.0)
+			s.age += spot_dt
 			if not due:
 				continue
 			if s.kind == "frost":

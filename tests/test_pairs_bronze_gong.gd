@@ -1,0 +1,168 @@
+extends "res://tests/dark_floor_kit.gd"
+const ID := "bronze_gong"
+const ORDER := "metal+sound"
+
+
+func test_all_eight_endings_in_duel() -> void:
+	t.eq(Pairs.forms_of(BOOK[ID]),["bolt","burst","beam","wall","nova","rune","raise","imbue"],ORDER+" endings")
+	await forms_on_a_man([ID])
+
+
+func test_all_endings_on_a_moving_toad() -> void:
+	await forms_on_a_beast([ID])
+	await beast_bolt_and_coat(ID)
+
+
+func test_other_seat_and_real_ward() -> void:
+	await from_the_other_seat([ID])
+	await windy_ward(ID)
+
+
+func test_coat_sender_identity_and_bystander() -> void:
+	await windy_sleeve(ID)
+	await windy_beast(ID,false)
+	await windy_beast(ID,true)
+
+
+func test_actual_moving_target() -> void:
+	await moving_aperture(ID,ORDER)
+
+
+func test_bot_opportunities() -> void:
+	await friendly_flue(ID,ORDER)
+	var m := await duel({"foe":"bot","bot_tier":5})
+	await lane(m,8.1,5.0)
+	if t.check(await until(HZ,func():return m.bot._pairs!=null),"book ready"):
+		m.bot.set_physics_process(false)
+		var me := BotEyes.self_state(m.wizard(1),m.casters[1])
+		var foe := {"pos":me.pos+Vector3.LEFT*8.6,"vel":Vector3.ZERO,"slot":0,"airborne":false,"down":false,"drawing":false,"ward":false}
+		var offer := func() -> String:
+			for row: Dictionary in m.bot._pairs.reasons(me,foe):
+				if row.pair==ORDER:
+					return row.form
+			return ""
+		t.eq(offer.call(),"bolt","far approach")
+		foe.ward = true
+		t.eq(offer.call(),"","do not spend the Bolt on a ward")
+		foe.ward = false
+		foe.pos = me.pos+Vector3.LEFT*5.0
+		t.eq(offer.call(),"beam","near still opportunity")
+		foe.vel = Vector3.RIGHT*4.1
+		t.eq(offer.call(),"wall","ground crossing")
+		foe.airborne = true
+		t.eq(offer.call(),"","no low crossing under a jumper")
+		foe.airborne = false
+		foe.pos = me.pos+Vector3.LEFT*2.13
+		t.eq(offer.call(),"burst","close rush")
+		foe.ward = true
+		t.eq(offer.call(),"","skip close ward")
+	await Kit.close(self,m)
+
+
+func test_real_body_contact_in_a_creature_room() -> void:
+	var d := await room("alchemy_toad")
+	var a: Creature = d.active[0]
+	var who := a.get_instance_id()
+	var c := await cast_at(d,a,BOOK[ID],"bolt")
+	if windy_paid(c,ID,"bolt"):
+		var notes: Dictionary = c.told
+		t.check(await until(HZ*2,func():return notes.get("pressure",-1)==who),"physical contact on a live toad")
+	await shut(d)
+
+
+func test_the_same_listener_temporarily_loses_world_cues_only() -> void:
+	var m := await lab_match(BOOK[ID])
+	await lane(m,6.41,5.0)
+	var f := m.wizard(1).f
+	f.set_armor_pieces(["greaves"])
+	var c := await cast_pair(m,BOOK[ID],"rune",foot_of(f))
+	if windy_paid(c,ID,"rune"):
+		var notes: Dictionary = c.told
+		if t.check(await until(HZ*2,func():return notes.has("gong")),"the armoured boot rang"):
+			var plate := instance_from_id(notes.plate_drop) as RigidBody3D
+			if t.check(is_instance_valid(plate) and plate.is_in_group(&"unlaced_plates"),"one real physical plate is free"):
+				t.check(plate.get("wearer")==f and plate.get("gear").alive==0,"the same original cells left the wearer")
+			var lens := preload("res://scripts/duel/pairs/acoustic_lens.gd")
+			var ear := f.head.global_position
+			var from := m.wizard(0).f.torso.global_position
+			if t.check(await until(HZ/3,func():return c.deafens(f)),"a short hearing gap after the clang"):
+				t.check(lens.mix(m.court,from,ear,ear,"world.step","",f).muted,"the victim loses the cue")
+				t.check(not lens.mix(m.court,from,ear,ear,"world.step","",m.wizard(0).f).muted,"another listener at the same point still hears")
+				pairs_of(m).touch("air","blunt",f.head.global_position)
+				t.check(notes.has("heard") and not lens.mix(m.court,from,ear,ear,"world.step","",f).muted,"air gives the actual listener their cues back")
+	await Kit.close(self,m)
+
+
+func test_bare_cloth_has_no_false_plate_or_mute() -> void:
+	var m := await lab_match(BOOK[ID])
+	await lane(m,6.22,5.0)
+	var f := m.wizard(1).f
+	f.set_armor_pieces([])
+	var hits := gravity_hits(m,f,ORDER)
+	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
+	if windy_paid(c,ID,"bolt"):
+		var notes: Dictionary = c.told
+		t.check(await until(HZ,func():return hits.size()==1),"a bare opponent still gets the metal wound")
+		await Kit.steps(self,HZ/4)
+		t.check(not notes.has("gong") and not notes.has("plate_drop") and not notes.has("deafened"),"no phantom plate")
+	await Kit.close(self,m)
+
+
+func test_an_air_contact_can_swallow_the_moving_wave() -> void:
+	var m := await lab_match(BOOK[ID])
+	await lane(m,6.38,5.0)
+	var f := m.wizard(1).f
+	f.set_armor_pieces(["greaves"])
+	var c := await cast_pair(m,BOOK[ID],"rune",foot_of(f))
+	if windy_paid(c,ID,"rune"):
+		var notes: Dictionary = c.told
+		if t.check(await until(HZ*2,func():return notes.has("gong")),"one real gong wave"):
+			var q: Dictionary = c.waves[0]
+			pairs_of(m).touch("air","blunt",q.at)
+			t.check(notes.has("smothered") and c.waves.is_empty() and notes.has("plate_drop"),"Air stops the wave without duplicating the lost armour")
+	await Kit.close(self,m)
+
+
+func test_lightning_deflects_the_incoming_gong_slug() -> void:
+	var m := await lab_match(BOOK[ID])
+	await lane(m,9.39,5.0)
+	var f := m.wizard(1).f
+	f.set_armor_pieces(["lorica"])
+	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
+	if windy_paid(c,ID,"bolt") and t.check(c.thrown.size()==1,"a real metal carrier"):
+		var notes: Dictionary = c.told
+		var p: SolidPieces.Piece = c.thrown[0]
+		var d := p.vel
+		pairs_of(m).touch("lightning","bolt",p.pos)
+		t.check(d.angle_to(p.vel)>0.77 and notes.has("bent"),"Lightning changes its real direction")
+		await Kit.steps(self,HZ)
+		t.check(not notes.has("gong") and not notes.has("deafened"),"no phantom sound at the old destination")
+	await Kit.close(self,m)
+
+
+func test_world_cue_routing_follows_the_actual_camera_and_leaves_music_alone() -> void:
+	var m := await lab_match(BOOK[ID])
+	await lane(m,6.41,5.0)
+	var f := m.wizard(1).f
+	f.set_armor_pieces(["greaves"])
+	var c := await cast_pair(m,BOOK[ID],"rune",foot_of(f))
+	if windy_paid(c,ID,"rune"):
+		if t.check(await until(HZ*2,func():return is_instance_valid(c) and c.deafens(f)),"one paid gong deafened the armoured wearer"):
+			var lens := preload("res://scripts/duel/pairs/acoustic_lens.gd")
+			var voice := AudioStreamPlayer3D.new()
+			m.court.add_child(voice)
+			var at := f.head.global_position+Vector3.BACK*0.66
+			var before := voice.get_viewport().get_camera_3d()
+			m.inputs[1].cam.make_current()
+			lens.route(voice,at,-7.0,"world.step")
+			t.check(voice.volume_db<=-99.0,"the struck camera loses a world cue")
+			voice.bus = &"Music"
+			lens.route(voice,at,-7.0,"world.step")
+			t.check(is_equal_approx(voice.volume_db,-7.0),"Music bypasses the listener filter")
+			voice.bus = &"Master"
+			m.inputs[0].cam.make_current()
+			lens.route(voice,at,-7.0,"world.step")
+			t.check(is_equal_approx(voice.volume_db,-7.0) and voice.global_position.is_equal_approx(at),"the same world emitter is audible to the other camera")
+			if is_instance_valid(before):
+				before.make_current()
+	await Kit.close(self,m)
