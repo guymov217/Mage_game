@@ -11815,6 +11815,19 @@
     "impl": true,
     "doc": "Minimum measured body mass for one topple to pressure a thin wooden or ice panel."
   },
+  "combo.dark_column.height_m": {"value": 6.4, "impl": true, "doc": "Size + Shadow. Maximum rise above the floor in an open lane."},
+  "lab.dusk_spire": {
+    "value": {
+      "strike_mps": 17.6, "life_s": 11.5, "arm_s": 0.48, "read_s": 0.04, "beam_m": 15.8,
+      "coat_m": 2.67, "reach_m": 1.92, "rune_m": 1.58, "wall_n": 5, "half_m": 2.16,
+      "wall_m": 1.38, "raise_m": 2.39, "ring_m": 2.37, "zone_s": 3.2, "raise_s": 5.2,
+      "damage_n": 9, "speed_mps": 21.8, "burst_deg": 13.1, "radius_m": 0.099,
+      "pit_m": 0.057, "impact": 0.78, "push_mps": 2.8, "check_s": 0.18, "beast_s": 0.12,
+      "width_m": 0.59, "puff_m": 0.87, "rise_s": 0.29, "fade_s": 0.32,
+      "wall_rise_s": 0.93, "burst_n": 6, "burst_ring_m": 0.91, "burst_peak_m": 1.55,
+      "jet_step_m": 1.08, "cap": 15, "back_m": 1.04, "counter_s": 0.38
+    }, "impl": true, "doc": "Size + Shadow. One paid pressure front and a finite, permeable smoke screen. Light opens a sight line and wind scatters the touched smoke."
+  },
   "lab.spark_fork": {
     "value": {
       "strike_mps": 17.76,

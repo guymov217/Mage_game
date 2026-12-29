@@ -3,6 +3,7 @@ extends "res://tests/pair_kit.gd"
 const BOOK := {"hanging_lens": ["omega", "less_than"],
 	"ar_bigfoot": ["infinity", "less_than"],
 	"ar_cushion": ["heart", "less_than"],
+	"dusk_spire": ["less_than", "crescent"],
 	"spark_fork": ["less_than", "Z"],
 	"felled_tree": ["Z", "less_than"],
 	"waxing": ["less_than", "barb"],

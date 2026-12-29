@@ -11019,6 +11019,13 @@
       }
     ]
   },
+  "size+shadow": {"script": "res://scripts/duel/pairs/dusk_spire.gd", "tuning": "lab.dusk_spire",
+    "forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"],
+    "bot": [
+      {"form":"burst","when":["close","no_ward"],"why":"Break the line at his feet."},
+      {"form":"wall","when":["near","runs","on_floor","no_ward"],"why":"Screen his crossing."},
+      {"form":"beam","when":["near","still","no_ward"],"why":"Raise a seam of smoke along the ray."},
+      {"form":"bolt","when":["far","no_ward"],"why":"Grow a tall screen in flight."}]},
   "size+lightning": {
     "script": "res://scripts/duel/pairs/spark_fork.gd",
     "tuning": "lab.spark_fork",
