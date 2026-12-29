@@ -212,6 +212,12 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 	if not _paid_sweep(w,pen,c,id):
 		ci.unpress(ci.wand_hand())
 		return {}
+	# The bolt opens off-axis. Turn the defender toward the announced
+	# exit while it is visible, before its single scheduled pass.
+	if ward and id=="remote_raise" and form=="bolt":
+		var gate: Dictionary = c.told.get("exit",{})
+		if check(gate.has("exit") and gate.exit.is_finite() and gate.passes==0,"announced portal"):
+			aim_at(m,gate.exit,1)
 	var ev: CastEvent = c.ev
 	check(_story_receipt(c,id,form) and ev == pen.last_event and not ev.auto_fired,"manual receipt")
 	if d:

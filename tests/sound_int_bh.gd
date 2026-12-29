@@ -54,7 +54,13 @@ func _case(id: String, form: String, scene: String) -> Dictionary:
 		d.caster.draw_then_aim = true
 		target = d.active[0]
 	else:
-		m = await duel()
+		# Compare the same paid deck as in the live creature trial. A falling
+		# Bone Hail has no front for a horizontal Ward to intercept.
+		var setup := {}
+		if (id=="grave_draw" and (form=="beam" or scene=="ward")) or (id=="lottery_bones" and form=="beam" and scene=="duel"):
+			setup["seed"] = CreatureDirector.index_of("alchemy_toad")
+			check(setup.seed>=0,"matching creature trial")
+		m = await duel(setup)
 		await lane(m,5.0,5.0)
 		target = m.wizard(1).f
 		if scene == "ward":
