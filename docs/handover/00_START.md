@@ -6,7 +6,7 @@ The [previous public checkpoint](https://github.com/guymov217/Mage_game/blob/be7
 
 ## Next actions
 
-Read the latest private Git checkpoint first. Use the local delivery log to avoid resending a completed film. Continue with the unresolved combinations listed there. Preserve successful input and contact checks. Compare any remaining incorrect spell ending with the original gesture and confirm the correction through live input. When a travelling effect disappears early, check its lifetime separately from the caster equipment. Review sound and each required camera angle before counting the group.
+Read the latest private Git checkpoint first. Use the local delivery log to avoid resending a completed film. Continue with the unresolved combinations listed there. Preserve successful input and contact checks. For an incorrect spell ending, compare the live gesture and its network recording, then repeat only the affected live cast and its closest alternatives. For physical effects, check that the object reaches the correct target and that defenses release it. Keep ordinary spells separate from combination counts. Review sound, required camera angles and pending duel outcomes before counting the group. Prepare the next set in a separate worktree while these checks finish.
 
 ## Rules for each completed task
 
