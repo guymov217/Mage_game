@@ -1,6 +1,26 @@
 extends "res://tests/dark_floor_kit.gd"
 const ID := "stoop"
 const ORDER := "beasts+air"
+var _ground_wall := false
+
+
+func cast_at(d: CreatureDirector, a: Creature, symbols: Array, form := "bolt") -> Node:
+	_ground_wall = form=="wall" and symbols==BOOK[ID]
+	var c := await super(d,a,symbols,form)
+	_ground_wall = false
+	if is_instance_valid(c) and form=="wall" and symbols==BOOK[ID]:
+		t.check(c.row_at.is_finite() and not c.birds.is_empty(),"the wall climbs from an actual marked lane")
+		print("STOOP_ROW mark=",c.row_at," body=",a.pos()," axis=",c.row_dir)
+	return c
+
+
+func look(d: CreatureDirector,at: Vector3) -> void:
+	if _ground_wall:
+		# Mark the open floor beside the beast, clear of its front skin.
+		# This leaves its overhead path inside the row while it moves.
+		var side := (at-d.player()).slide(UP).normalized().cross(UP)
+		at = at.slide(UP)+side*1.24
+	super(d,at)
 
 
 func test_all_eight_endings_in_duel() -> void:
@@ -102,10 +122,20 @@ func test_sidestep_consumes_an_attempt_then_the_crane_climbs_again() -> void:
 		var notes: Dictionary = c.told
 		if t.check(await until(HZ,func():return notes.has("committed")),"first descent telegraphed"):
 			var old: Vector3 = notes.committed
-			f.teleport(foot_of(f)+Vector3.FORWARD*2.09,true)
+			# Sidestep into open sky. Keep the stance with the body so
+			# stale floor anchors cannot drag it back across the pillar.
+			var step := Vector3.BACK*2.09
+			f.teleport(foot_of(f)+step,true)
+			for pose: Variant in f.feet.values():
+				if pose!=null:
+					for key: String in ["anchor","from","land"]:
+						pose[key] += step
+			var head := f.head.global_position
+			t.check(c.birds[0].clear(head,head+UP*2.0),"the sidestep leaves the head exposed")
 			if t.check(await until(HZ,func():return notes.has("missed")),"step out of the fixed dive"):
 				t.check(notes.missed==old and blows.is_empty(),"no remote hit on the moved target")
 				t.check(await until(2*HZ,func():return not blows.is_empty()),"second dive reaches the exposed head")
+				print("STOOP_STEP initial=",old," last=",notes.committed," dives=",notes.dives," events=",notes.keys())
 				t.check(notes.dives==2 and notes.dives<=Tuning.i("combo.swoop.dives") and blows.size()==1,"one hit after a real miss")
 	await Kit.close(self,m)
 

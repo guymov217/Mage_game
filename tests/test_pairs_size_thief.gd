@@ -126,8 +126,16 @@ func test_two_small_thieves_share_one_receipt() -> void:
 		var a: Node3D = c.pets[0]
 		var b: Node3D = c.pets[1]
 		var baseline: float = a.amount*b.amount
-		if t.check(await until(HZ,func():return notes.has("take")),"one first bite"):
-			t.check(notes.has("receipt") and notes.get("pressure")==f.get_instance_id(),"the size came from the bitten fighter")
+		# Both hunters share a bite cooldown. A robe can absorb the first
+		# cut. Require contact in one second, then observe the first
+		# paid wound in the same window used by the Nova sweep.
+		var start := Engine.get_physics_frames()
+		t.check(await until(HZ,func():return notes.has("bite")),"one first bite")
+		var first := Engine.get_physics_frames()-start
+		var took := await until(roundi(2.5*HZ)-first,func():return notes.has("take"))
+		print("THIEF_SPLIT first=",first," elapsed=",Engine.get_physics_frames()-start," events=",notes.keys()," state=",f.state," guarded=",Knockback.guarded(f))
+		if t.check(took,"one first paid size transfer") and t.check(is_instance_valid(a) and is_instance_valid(b),"both thieves remained in play"):
+			t.check(notes.get("receipt")==f.get_instance_id() and notes.get("pressure")==f.get_instance_id(),"the size came from the bitten fighter")
 			t.check(is_equal_approx(a.amount,b.amount) and is_equal_approx(a.amount*b.amount/baseline,Tuning.f("size.payload_step_up")),"two equal shares without duplicating the prize")
 			t.eq(notes.steps,1,"one mark for this body")
 	await Kit.close(self,m)
