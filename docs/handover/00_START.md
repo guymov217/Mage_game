@@ -1,6 +1,6 @@
 # Ordan · Continue here, Claude Code
 
-**29 December 2026, 23:30 Israel · 465 of 756 ordered pairs verified.** The count includes 285 earlier approvals and 180 focused local approvals. 291 remain, including one paused. The 408–457 films were verified and delivered. Eight approvals count toward the next 50. Next threshold 507, 42 more. No full merge test yet.
+**29 December 2026, 23:33 Israel · 465 of 756 ordered pairs verified.** The count includes 285 earlier approvals and 180 focused local approvals. 291 remain, including one paused. The 408–457 films were verified and delivered. Eight approvals count toward the next 50. Next threshold 507, 42 more. No full merge test yet.
 
 ## Open the right checkout
 
@@ -8,7 +8,7 @@ This documentation branch carries the handover only. The current code is in the 
 
 1. At the local Codex project root read the last entries of `work/ordan_continuity.md`. Run `git -C outputs/Mage_game worktree list`. Find `focusRelay29BG` on the dedicated development drive. Check `git status -sb` and `git log -3 --oneline` in the named worktrees. Preserve newer edits and active runs.
 2. From the project root run `python -B -X utf8 work/ordan_combo_status.py` to read the private evidence ledger. The BV and BW proofs are already in the private ledger. Use `nextBV29/proof_batch.py bv bw` from the BE worktree only if auditing them.
-3. If a worktree is missing, recover the pinned refs from the local Git common directory. A verified incremental backup beside the local and evidence directories, `Ordan-resume-465-BJ3.bundle`, contains AW, AX, AT, AY, BA, AZ, BB, BC, BD, BE, BF, BG, BH, BI, BJ and BK below. It requires `a6145c9b7599bf7a340a58fb196ec5a42562b53a` from `origin/game/aq-ar-proof-2026-12-29`. Run `git bundle verify <bundle>`, then `git bundle list-heads <bundle>`. Fetch selected refs into fresh recovery branches only. Backup SHA-256 `b97e32f768019f0f14155fe5ca8642fbe8de8b46969a2a46a8dd040b55915f23`. Evidence and the orchestration scripts stay on the development machine.
+3. If a worktree is missing, recover the pinned refs from the local Git common directory. A verified incremental backup beside the local and evidence directories, `Ordan-resume-465-BJ5.bundle`, contains AW, AX, AT, AY, BA, AZ, BB, BC, BD, BE, BF, BG, BH, BI, BJ and BK below. It requires `a6145c9b7599bf7a340a58fb196ec5a42562b53a` from `origin/game/aq-ar-proof-2026-12-29`. Run `git bundle verify <bundle>`, then `git bundle list-heads <bundle>`. Fetch selected refs into fresh recovery branches only. Backup SHA-256 `917c39d73f3440492de484aac7fe416edb35291b51519900925a1e8a32ee53ba`. Evidence and the orchestration scripts stay on the development machine.
 
 ## Completed
 
@@ -31,9 +31,11 @@ All 12 ordered pairs of Chaos with Fire, Ice, Water, Earth, Telekinesis and Air 
 
 ## Resume here · BX and BY in progress
 
-BG1 registered all 35 new scripts after correcting the inherited Grove Wood seed call and the random range in Cold Shackle. All 288 paid first attempts passed on BG1, including the imperfect strokes. The local `nextBX29/proof_all_pen.py` confirmed 24 inputs per order, with no pen patch or retakes. All BG1 jobs finished. Keep the 151 passing combat methods out of 178. BJ2 applies the first fixes to Root Jack, Seam Roots, Graft, Root Gate, Whistling Draw and Sawgrass. BJ2by passed all three Whistling Draw methods. Sawgrass Nova landed but Raise missed, so its combined method remains open. BJ2jack passed 10 of 12 methods. That leaves 14 of the original 178. BJ3 passed 11 of those 14, including all four crowded Imbue checks. The farther attacker took the response and the closer bystander was untouched. The joined actor reader confirms 175 of 178 methods, 166 of 168 form rows and all 24 auxiliary rows. Recheck only Sawgrass Raise, Graft Ray against a wizard and the Root Jack fire counter after the next corrections. Never rerun the successful paid inputs.
+BG1 registered all 35 new scripts after correcting the inherited Grove Wood seed call and the random range in Cold Shackle. All 288 paid first attempts passed on BG1, including the imperfect strokes. The local `nextBX29/proof_all_pen.py` confirmed 24 inputs per order, with no pen patch or retakes. BG1 passed 151 of 178 combat methods on the first run. BJ2 and BJ3 closed 24 more, including all four crowded Imbue checks. Only the farther attacker took the response. The closer bystander was untouched.
 
-BK1 and BH1 supplied all 72 live audio checks. Two real bench throws against Ward were correctly identified after fixing the private reader for signed engine instance IDs. Retest the directly affected Graft Ray against a wizard once its recoil changes. The BH duel queues are separate. BI1 is superseded. BI2 samples the moving target throughout the response and places Springpost growth beside the sustained beam. Retain successful shots and repeat only failed views. No new BX or BY approvals yet. Keep the full regression for the merge.
+BJ4 at `2ff8456cfb83007f1c6f6fbc8834fbf68d21b2e4` passed the last three. Root Jack was stopped with a real fire contact on an exposed tip. Graft Ray now gives the wizard a bounded first shove. Sawgrass Raise only recoils on the first nick. The joined actor reader confirms 178 of 178 methods, 168 form rows and 24 auxiliary rows. BJ5 removed the temporary diagnostic selectors on the local repair branch. Retain the actor results using `nextBX29/bj_clean.py`.
+
+BK2 passed the affected Graft Ray against a wizard and retained 71 other live audio checks. The joined total is 72 of 72. The BX duel reader confirmed 16 duels. Check the BY supplemental Animation → Ice duel where the release was identified as Animation → Shadow. Keep the failure and determine why before counting it. BI2 is recording both waves. Resolve outstanding views, including the updated Graft Ray, and review the final pictures and sound. Use the local ledger only after the remaining checks close. No BX or BY pairs counted yet. Reserve full regression for the merge.
 
 | Worktree | Branch | Pinned local commit |
 |---|---|---|
@@ -51,8 +53,8 @@ BK1 and BH1 supplied all 72 live audio checks. Two real bench throws against War
 | BG | game/bx-by-focus-2026-12-29 | 45b6fc16d0fb73464f781b62237b4673662c32fd |
 | BH | game/bx-by-sound-2026-12-29 | 7565611714eb045590ca426bcc951dfcfd5ddb5e |
 | BI | game/bx-by-contact-2026-12-29 | 90095c9caf1dff2e521ed566b50e7a2418d7aed8 |
-| BJ | game/bx-by-repairs-2026-12-29 | 85c2f57d4ebd32f6e401de3646c062d66b08d20c |
-| BK | game/bx-by-audio-fix-2026-12-29 | f8ffc37192a24d3d90a9c8f3ffd38e1a18524c73 |
+| BJ | game/bx-by-repairs-2026-12-29 | 359496a893aa734373ebff39d24d0877b6964407 |
+| BK | game/bx-by-audio-fix-2026-12-29 | 8138fd826e40f6243fdbbd7764c35dbb8cbc1400 |
 
 ## Rules for each completed task
 
