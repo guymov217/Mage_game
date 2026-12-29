@@ -34,3 +34,13 @@ ffprobe and ffmpeg astats (overall, reset=0) found stereo 48 kHz PCM16 in both d
 Prior evidence only, see [AP batch](ap_cloud_results.md) for A/B hashes and allocation of 153 physics methods, 528 logic, 144 first draws and 36 games. These totals were not rerun here. No gate or certification claim.
 
 Additional generic sample with PAIR_SCENE="" CAST=0 GAP=12 STILLS="$out" AT=0.10,0.30,0.47,0.53,0.60,1.10 film (107.885 s, six PNG). Initial x gap 12 m and z offset 0.90 m give 12.034 m planar separation, not measured camera range. The market planter crowds the target. Flight catches the light at 0.30 s but no clear giant forms. Generic staging does not supply the AP stock fixture or verify a landing.
+
+## Extra distance sample and continuous speed
+
+The same generic setup in ARENA=courtyard (87.700 s, eight PNG) has a fountain and masonry in the lane. For a clear sample I copied the imported project outside git, changed only the fixture's AP far gap in tests/film_pairs.gd:1529 from 9.83 to 12.0 and printed planar torso separation on entry to _ap_release using slide(UP). No game logic or check changes.
+
+`PAIR_SCENE=ap_standard CAST=0 GAP=12 STILLS="$out" AT=0.10,0.27,0.40,0.47,0.53,0.60,1.10,1.53,1.90,2.65 film`
+
+116.705 s, 10 PNG, exit 0. Measured **12.0391 m** at release. Diagnostic wide verified, carrier 3, victim 7, effect 3, hits 3, scale 2, prone true. At native pixel size the orange shaft turns in flight but reads mostly as a bright block head-on. At 1.10 s the ivory figure stands clear just right of a pillar. The red defender tips sideways between 1.53 and 1.90 after the 1.517 s stomp. This extra sample is excluded from default reel counts.
+
+Original checkout, fresh displays per concurrent movie, STILLS/AT/CAST/SECOND/FILM_ENDINGS/GAP unset. Commands `PAIR_SCENE=ap_standard film` and `PAIR_SCENE=ap_ray film`. First timed interval f20–60 standard 57.066–171.405 s (2.86 s/frame), Ray 57.597–173.665 s (2.90 s/frame).
