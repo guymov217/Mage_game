@@ -127,6 +127,10 @@ func _landed(h: HitEvent,f: Fighter,p: VoxelPart,res: Dictionary) -> void:
 	if not is_instance_valid(p) or p.fighter!=f or not Flow.tissue(res,p) or SpellHits.cauterized(p):
 		return
 	var amount := minf(p.bleed,float(h.get_meta(&"edge_delta",0.0)))
+	# A shallow tooth can remove flesh and draw blood without reaching
+	# the deep wound path. Give that measured flow a local opening.
+	if spec.form=="beam" and amount>0.0 and int(p.get_meta(&"life_cut_order",0))==int(h.get_meta(&"edge_order",0)):
+		p.open_wound(p.to_local(h.point),p.global_basis.inverse()*h.normal,false,0.0,amount)
 	if amount>0.0 and int(p.get_meta(&"life_cut_order",0))>int(h.get_meta(&"edge_order",0)):
 		_latch(p,h,amount)
 

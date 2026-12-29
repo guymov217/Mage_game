@@ -154,3 +154,94 @@ func test_external_summon_eviction_frees_the_stitch_immediately() -> void:
 			t.check(Stitch.close(p) and p.bleed==0.0,"healing works on the same frame")
 			moth.free()
 	await Kit.close(self,m)
+
+
+func _ray_after(h: HitEvent,f: Fighter,p: VoxelPart,res: Dictionary,proof: Dictionary,c: Node) -> void:
+	if h.get_meta(&"pair","")!=ORDER:
+		return
+	var row: Dictionary = proof.rows.back()
+	var delta := float(h.get_meta(&"edge_delta",-1.0))
+	var before := float(h.get_meta(&"edge_before",-1.0))
+	var rank := int(p.get_meta(&"life_cut_order",0))
+	var stamp := int(h.get_meta(&"edge_order",-1))
+	var cells := 0
+	for group: Dictionary in res.get("removed",[]):
+		if group.get("part")==p:
+			cells += group.get("indices",[]).size()
+	var tissue := preload("res://scripts/duel/pairs/edge_flow.gd").tissue(res,p)
+	var stopped := bool(res.get("stopped",false))
+	var amount := minf(float(row.flow),delta)
+	print("CLOTH_EDGE plate=",proof.plate," part=",p.part_name," stopped=",stopped," cells=",cells," dmg=",res.get("dmg",0.0)," fresh=",delta," bleed=",row.flow," -> ",p.bleed," ranks=",stamp,"/",row.rank,"/",rank," latch=",c.told.get("latched")==p)
+	t.check(row.hit==h and f==proof.foe and p.fighter==f and h.caster_id==c.source.slot and h.school=="blades" and h.kind=="cut" and h.get_meta(&"edge_stamp",0)==c.get_instance_id() and h.get_meta(&"razor",-1)==c.cast_id,"the original paid tooth hit this limb")
+	t.check(before>=0.0 and delta>=0.0 and is_equal_approx(delta,maxf(0.0,float(row.flow)-before)),"fresh flow measured by the hit resolver")
+	t.check(p.bleed==row.flow and p.artery==row.artery and f.blood==row.blood and _voxels(f)==row.voxels and res.get("dmg",0.0)==row.dmg,"the latch adds no damage, cell loss or bleeding")
+	row.checked = true
+	if proof.plate or not tissue or amount<=0.0:
+		if proof.plate:
+			t.check(stopped and int(f.armor_cells([p.part_name]).all)>0 and not tissue,"the real plate stopped this tooth")
+		t.check(rank==row.rank and not p.has_meta(&"ord_cloth_beast") and c.brood.is_empty() and not c.told.has("latched"),"no attachment through armour or without fresh tissue")
+		return
+	proof.opened = true
+	t.check(cells>0 and row.rank==stamp and rank>stamp and rank==int(row.serial)+1,"exactly one new opening on a shallow bleeding cut")
+	var cut: Dictionary = p.get_meta(&"wind_cut",{})
+	t.check(cut.get("rank")==rank and is_equal_approx(float(cut.get("flow",-1.0)),amount) and p.to_local(h.point).is_equal_approx(cut.lp),"recorded wound is local to the measured impact")
+	if t.check(c.brood.size()==1 and c.told.get("latched")==p and c.told.get("pressure")==f.get_instance_id() and c.told.get("paid_off")==f,"one latch on the actual receiver"):
+		var moth: Node3D = c.brood[0]
+		var q: Dictionary = moth.seam
+		t.check(moth.cast==c and moth.get_meta(&"raised_by",-1)==c.source.get_instance_id() and q.p==p and q.f==f and q.rank==rank and c._live(q) and not q.free,"living brood owns this opening")
+		t.check(is_equal_approx(float(q.amount),amount) and is_equal_approx(float(q.pool.rows.cloth_beast.amount),amount),"only the measured share is claimed")
+		proof.rank = rank
+		proof.limb = p
+
+
+func _ray_trial(plate: bool) -> void:
+	var m := await lab_match(BOOK[ID])
+	await lane(m,5.46,5.0)
+	var f := m.wizard(1).f
+	f.set_armor_pieces(["lorica","manica","greaves"] if plate else [])
+	await Kit.steps(self,4)
+	var point: VoxelPart = f.torso if plate else f.by_name.forearmR
+	t.check((int(f.armor_cells([point.part_name]).on)>0)==plate,"physical armour fixture")
+	var ci := m.court.caster
+	var pen: Caster = m.casters[0]
+	var home := pairs_of(m)
+	var proof := {"plate":plate,"rows":[],"foe":f,"opened":false,"first":pen.events.size()}
+	# Register one observer before the actor. The paid reaction occurs
+	# after its listener is registered and before the queued hit lands.
+	m.court.hits.landed.connect(func(h: HitEvent,who: Fighter,p: VoxelPart,res: Dictionary) -> void:
+		if h.get_meta(&"pair","")==ORDER:
+			proof.rows.append({"hit":h,"rank":p.get_meta(&"life_cut_order",0),"serial":who.get_meta(&"life_cut_serial",0),
+				"flow":p.bleed,"artery":p.artery,"blood":who.blood,"voxels":_voxels(who),"dmg":res.get("dmg",0.0),"checked":false}))
+	home.said.connect(func(actor: Node,event: String) -> void:
+		if event=="paid_off" and actor.spec.form=="beam" and actor.source==m.wizard(0).f:
+			m.court.hits.landed.connect(_ray_after.bind(proof,actor)))
+	aim_at(m,point.global_position)
+	await draw_until(m.court,pen,BOOK[ID],"beam",func(first: int) -> Stroke: return pair_stroke(m,BOOK[ID],"beam",0.23,first))
+	if t.check(ci.charged(),"a real Ray was drawn"):
+		await Kit.steps(self,6)
+		aim_at(m,point.global_position)
+		ci.press(ci.wand_hand())
+		var ticks := 0
+		while ticks<144 and not proof.opened and not (plate and not proof.rows.is_empty()):
+			await Kit.steps(self,1)
+			ticks += 1
+			aim_at(m,point.global_position)
+		var c: Node = home.last
+		ci.unpress(ci.wand_hand())
+		if windy_paid(c,ID,"beam"):
+			t.check(pen.events.size()==int(proof.first)+1 and pen.events.back()==c.ev and c.source==m.wizard(0).f,"one original paid release")
+			var count: int = proof.rows.size()
+			var notes: Dictionary = c.told
+			print("CLOTH_RAY plate=",plate," price=",c.ev.mana_before-c.ev.mana_after," ticks=",ticks," teeth=",count," notes=",notes.keys())
+			t.check(count>0 and proof.rows.all(func(row):return row.checked),"each actual cut was observed on both sides of the latch")
+			if not plate and t.check(proof.has("limb"),"a shallow cut on real skin attached the moth"):
+				t.check(await until(HZ*2,func():return notes.has("nip")),"the attached animal nips after release")
+				t.check(notes.get("nip")==proof.limb and proof.limb.get_meta(&"life_cut_order",0)==proof.rank,"nip keeps the original wound")
+			await Kit.steps(self,HZ/2)
+			t.check(proof.rows.size()==count,"no new queued cut after release")
+	await Kit.close(self,m)
+
+
+func test_ray_claims_only_its_fresh_skin_cut() -> void:
+	await _ray_trial(false)
+	await _ray_trial(true)
