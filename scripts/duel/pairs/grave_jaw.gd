@@ -10,6 +10,11 @@ var fed := false
 var torn := false
 
 
+func start() -> void:
+	super()
+	jet_ivory_light = 0.54
+
+
 func _root(goal: Vector3,k: float) -> void:
 	var a := feet_point()
 	if not a.is_finite() or not goal.is_finite():

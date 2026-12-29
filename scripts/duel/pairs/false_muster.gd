@@ -51,9 +51,16 @@ func _dart(out: Array,a: Vector3,d: Vector3) -> void:
 	if side.is_zero_approx():
 		side = Vector3.RIGHT
 	Anatomy.bone(out,a-d*0.37,a+d*0.46,0.11)
+	var fletching := out.size()
 	for sign_: float in [-1.0,1.0]:
 		Anatomy.bone(out,a+d*0.24,a+side*0.16*sign_,0.084,HUSH)
 		out.append(VoxelShape.cube(a+side*0.16*sign_,0.103,HUSH,0.61))
+	# Violet barbs separate the four bright shafts. Apply the same
+	# material to every lane so the true bone stays indistinguishable.
+	if spec.form=="beam":
+		for index in range(fletching,out.size()):
+			out[index][2] = HUSH
+			out[index][3] = 0.14
 
 
 func _decals(at: Vector3) -> void:

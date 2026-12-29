@@ -223,6 +223,7 @@ func clear_all() -> void:
 
 
 func _tile(out: Array,q: Dictionary,primed: bool) -> void:
+	var first := out.size()
 	var at: Vector3 = q.at
 	var a := flat_aim()
 	var side := a.cross(UP)
@@ -248,6 +249,11 @@ func _tile(out: Array,q: Dictionary,primed: bool) -> void:
 		Rib.bone(out,root,elbow,0.124)
 		Rib.bone(out,elbow,wrist,0.103,Fingers.BONE)
 		Fingers.hand(out,wrist,UP,a,1.07*fill,bend,s)
+	# Keep the repeated floor bones in half-light beneath the live gold
+	# and green strands. The actual gripping hands retain full contrast.
+	if spec.form=="beam":
+		for index in range(first,out.size()):
+			out[index][3] = 0.15
 
 
 func paint(out: Array) -> void:

@@ -17,6 +17,7 @@ func start() -> void:
 	super()
 	rig_role = Anatomy.Role.WRESTLER
 	tint = Club.COPPER
+	jet_ivory_light = 0.54
 
 
 func release_look() -> Dictionary:

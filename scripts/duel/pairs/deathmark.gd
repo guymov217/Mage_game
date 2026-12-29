@@ -19,6 +19,7 @@ var crawling := []
 var teeth := []
 var spent := {}
 var born := false
+var jet := {}
 
 
 const Arrival := preload("res://scripts/duel/pairs/forge_contact.gd")
@@ -320,9 +321,9 @@ func work(dt: float) -> void:
 		retire()
 		return
 	if held>=0.0:
-		var ray := stream(dt)
-		if not ray.is_empty() and not born:
-			_run(ray.from+ray.dir*0.27,ray.dir)
+		jet = stream(dt)
+		if not jet.is_empty() and not born:
+			_run(jet.from+jet.dir*0.27,jet.dir)
 	_answer()
 	if age>=spec.duration_s:
 		posts.clear()
@@ -423,6 +424,9 @@ func _jaw(out: Array,point: Vector3,d: Vector3,x: Vector3,up: Vector3,k: float,o
 
 
 func paint(out: Array) -> void:
+	if not jet.is_empty() and held>=0.0:
+		Line.line(out,jet.from,jet.to,0.094,GREEN,0.96)
+		Line.line(out,jet.from+UP*0.059,jet.to+UP*0.059,0.048,IVORY,0.73)
 	var t := 0.0 if quiet else age
 	for body: DeathmarkRunner in pets:
 		if not is_instance_valid(body) or body.dead:

@@ -12,6 +12,7 @@ const SOUL := Color("67dca1")
 var guards := []
 var spent := 0
 var tint := STEEL
+var jet_ivory_light := 0.13
 var rig_role := 0
 
 
@@ -293,7 +294,7 @@ func paint(out: Array) -> void:
 		for i: int in n:
 			var offset := UP*(0.068*sin(0.8*i-clock*6.7))
 			var mid := a.lerp(b,float(i)/n)
-			out.append(VoxelShape.cube(mid+offset,0.102,Fingers.IVORY,0.13))
+			out.append(VoxelShape.cube(mid+offset,0.102,Fingers.IVORY,jet_ivory_light))
 			out.append(VoxelShape.cube(mid-offset,0.061,tint,0.67))
 	if coat>0.0 and is_instance_valid(source) and is_instance_valid(source.torso):
 		var ref := source.torso.global_position

@@ -10,6 +10,7 @@ const PALM := Color("6b3f9a")
 var pulls := {}
 var trails := []
 var posts := []
+var jet := {}
 var reply := {}
 var gate := Vector3.INF
 var guard := {}
@@ -392,7 +393,7 @@ func work(dt: float) -> void:
 		retire()
 		return
 	_answer()
-	var beam_leg: Dictionary = stream(dt) if held>=0.0 else {}
+	jet = stream(dt) if held>=0.0 else {}
 	if age>spec.duration_s:
 		gate = Vector3.INF
 		posts.clear()
@@ -400,8 +401,8 @@ func work(dt: float) -> void:
 		_catch(dt)
 	if age>=next_read:
 		next_read = age+float(cfg.scan_s)
-		if not beam_leg.is_empty():
-			_ray(beam_leg.from,beam_leg.dir)
+		if not jet.is_empty():
+			_ray(jet.from,jet.dir)
 		if not trap.is_empty() and not _loose():
 			var f := sprung(true)
 			if _eligible(f):
@@ -498,6 +499,9 @@ func _palm(out: Array,at: Vector3,axis: Vector3,u: float,k: float) -> void:
 
 
 func paint(out: Array) -> void:
+	if not jet.is_empty() and held>=0.0:
+		Line.line(out,jet.from,jet.to,0.093,VIOLET,0.98)
+		Line.line(out,jet.from+UP*0.069,jet.to+UP*0.069,0.047,Lip.JADE,0.81)
 	var t := 0.0 if quiet else age
 	var d := flat_aim()
 	for id: int in pulls:
