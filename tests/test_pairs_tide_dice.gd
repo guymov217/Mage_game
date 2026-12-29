@@ -126,7 +126,8 @@ func test_the_double_tints_its_native_pool_without_spending_a_second_floor_slot(
 	var m := await lab_match(BOOK[ID],{"seed":tide_seed(false,"water")})
 	await lane(m,6.42,5.0)
 	var f := m.wizard(1).f
-	var floor_ := pairs_of(m).water_floor
+	const TideFloor := preload("res://scripts/duel/pairs/room_water.gd")
+	var floor_: TideFloor = pairs_of(m).water_floor
 	var before: int = floor_.pools.size()
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
