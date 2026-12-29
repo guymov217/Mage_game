@@ -42,17 +42,19 @@ func root_answer(id: String,key: String,cut: bool) -> void:
 		if t.check(await until(HZ,func():return is_instance_valid(c) and not c.tracks.is_empty() and c.tracks[0].at>=3),"a real moving root"):
 			var at: Vector3 = c.tracks[0].pts[2]+UP*0.052
 			if id=="root_jack" and not cut:
-				# The first pitched stone can shield the second knot.
-				# Ignite the exposed front, past that slab and before the next.
-				if not t.check(await until(HZ/4,func():return is_instance_valid(c) and not c.tracks.is_empty() and c.tracks[0].at>=4),
-						"the advancing tip clears its first stone"):
+				# A pitched slab can cover a knot. Aim once, at the first
+				# exposed advancing tip, before the crack reaches the rival.
+				var exposed := func() -> bool:
+					if not is_instance_valid(c) or c.tracks.is_empty() or not hits.is_empty():
+						return false
+					var line: Dictionary = c.tracks[0]
+					var head: Vector3 = line.pts[line.at]
+					return not line.lost and c.sees(head+UP*0.56,head+UP*0.075)
+				if not t.check(await until(HZ/2,exposed) and not marks.has("paid_off"),
+						"a visible live tip ahead of the first contact"):
 					await Kit.close(self,m)
 					return
-				var tip: Vector3 = c.tracks[0].pts[c.tracks[0].at]
-				at = tip+UP*0.14
-				if not t.check(c.sees(tip+UP*0.46,tip+UP*0.075),"open air above the burning root"):
-					await Kit.close(self,m)
-					return
+				at = c.tracks[0].pts[c.tracks[0].at]+UP*0.14
 			if cut:
 				var side: Vector3 = c.flat_aim().cross(UP)*0.42
 				c.blade(at-side,at+side,0.16)

@@ -113,7 +113,10 @@ func deliver(f: Fighter,p: VoxelPart,from: Vector3,k: float) -> void:
 	h.set_meta(&"bone_safe",true)
 	var who := f.get_instance_id()
 	if not told.has("pressure") or spec.form not in ["beam","burst"]:
-		pay_off(f,d,0.0,Hand.print_of(),"nature")
+		# Only the first shoot drives the wizard. Creatures retain
+		# their own contact response and heavier body rules.
+		var recoil := 1.12 if spec.form=="beam" and not f is Creature else 0.0
+		pay_off(f,d,recoil,Hand.print_of(),"nature")
 	note("pressure",who)
 	note("shoulder",p)
 	if spec.form=="imbue":

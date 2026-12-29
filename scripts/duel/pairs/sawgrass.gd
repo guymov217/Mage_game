@@ -141,7 +141,7 @@ func _nick(f: Fighter,p: VoxelPart,d: Vector3,k: float) -> void:
 	if first:
 		# The first rising ring pushes away from the contacted edge.
 		# Repeated nicks never pay another shove.
-		_tell(f,d,1.12 if spec.form=="nova" else 0.0)
+		_tell(f,d,1.12 if spec.form in ["nova","raise"] else 0.0)
 	splash(p.global_position,UP,6,1.23,0.049,Leaf.LEAVES,0.45)
 
 
