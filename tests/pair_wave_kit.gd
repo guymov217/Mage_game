@@ -44,7 +44,7 @@ func _open_cells(f: Fighter) -> int:
 # Use a clear side exit for the positive gate trials. The marble column
 # and low wall can seal both sides of the original lane at z=2.6.
 const OPEN_GATE_LANE := ["ember_drop", "backdraft", "sinkdoor", "cascade", "rubble_rain", "side_crush", "flank_draught", "kneecap", "rear_edge"]
-const DIRECT_SWEEP := ["sundial", "wrench", "wand_scale", "scale_vertigo", "pyre", "emberhold", "undertide", "keelbone", "backstop", "bellows", "frozen_dead", "caltrops", "slingbone", "wall_wrestler", "bone_carrier", "dead_cut", "flare", "rainbow", "heat_mirage", "scrapwind", "sunstone", "spall", "glitter_wake", "thermal", "shutter", "wand_pinch", "glint", "surgical", "cautery", "regrowth", "cleansing", "healing_spring", "ball_chain", "root_wedge", "spring_breeze", "fan_leaf", "frost_cocoon", "rime_hoop", "wound_root", "razorleaf", "blood_plume", "scald", "scab_wind", "red_mist", "chilblain", "red_crust", "blood_bank", "wring", "ripsaw", "crimson", "blood_scent", "bruise_bleed", "sealed_flame", "pressed_brand", "laminar", "washdown", "impale", "force_ice", "through_blow", "bound_boulder", "even_step", "jetstream", "force_cube", "pry", "pure_edge", "unlace", "rekindle", "kiln", "time_crown", "salt_crust", "keystone_return", "hanging_rubble", "weathering", "held_breath", "frost_seed", "supercool", "boomerang", "stone_hands", "gilt_echo", "blade_clock", "cairn_heart", "low_ram", "furnace", "slag", "maelstrom", "deluge", "cairn", "meteor", "topple", "downburst", "ice_bowl", "downspike", "trawl", "palm_pin", "crease", "guillotine", "ember_drop", "backdraft", "sinkdoor", "cascade", "rubble_rain", "side_crush", "sail_gate", "flank_draught", "frozen_gate", "kneecap", "cover_pass", "rear_edge", "bronze_face", "bronze_rill", "clay", "daub", "fossil", "petrify", "winnow", "plumage", "sight_glass", "glass_run", "birdlime", "resin_crust", "steel_seam", "bristle", "fuelwood", "bonfire", "waterline", "engulf", "crate_wake", "broad_front", "rime_puck", "palm_press", "giant_palm", "tailoring", "bone_porter", "behemoth", "waxing", "felled_tree", "spark_fork", "hanging_lens", "balloon", "pinweight", "ar_bigfoot", "ar_cushion", "dusk_spire", "hopvine", "red_lens", "ar_seam", "battlement", "moraine", "inflate", "amber_hem", "echo_scale", "plummet_bulk"]
+const DIRECT_SWEEP := ["sundial", "wrench", "wand_scale", "scale_vertigo", "pyre", "emberhold", "undertide", "keelbone", "backstop", "bellows", "frozen_dead", "caltrops", "slingbone", "wall_wrestler", "bone_carrier", "dead_cut", "flare", "rainbow", "heat_mirage", "scrapwind", "sunstone", "spall", "glitter_wake", "thermal", "shutter", "wand_pinch", "glint", "surgical", "cautery", "regrowth", "cleansing", "healing_spring", "ball_chain", "root_wedge", "spring_breeze", "fan_leaf", "frost_cocoon", "rime_hoop", "wound_root", "razorleaf", "blood_plume", "scald", "scab_wind", "red_mist", "chilblain", "red_crust", "blood_bank", "wring", "ripsaw", "crimson", "blood_scent", "bruise_bleed", "sealed_flame", "pressed_brand", "laminar", "washdown", "impale", "force_ice", "through_blow", "bound_boulder", "even_step", "jetstream", "force_cube", "pry", "pure_edge", "unlace", "rekindle", "kiln", "time_crown", "salt_crust", "keystone_return", "hanging_rubble", "weathering", "held_breath", "frost_seed", "supercool", "boomerang", "stone_hands", "gilt_echo", "blade_clock", "cairn_heart", "low_ram", "furnace", "slag", "maelstrom", "deluge", "cairn", "meteor", "topple", "downburst", "ice_bowl", "downspike", "trawl", "palm_pin", "crease", "guillotine", "ember_drop", "backdraft", "sinkdoor", "cascade", "rubble_rain", "side_crush", "sail_gate", "flank_draught", "frozen_gate", "kneecap", "cover_pass", "rear_edge", "bronze_face", "bronze_rill", "clay", "daub", "fossil", "petrify", "winnow", "plumage", "sight_glass", "glass_run", "birdlime", "resin_crust", "steel_seam", "bristle", "fuelwood", "bonfire", "waterline", "engulf", "crate_wake", "broad_front", "rime_puck", "palm_press", "giant_palm", "tailoring", "bone_porter", "behemoth", "waxing", "felled_tree", "spark_fork", "hanging_lens", "balloon", "pinweight", "ar_bigfoot", "ar_cushion", "dusk_spire", "hopvine", "red_lens", "ar_seam", "battlement", "moraine", "inflate", "amber_hem", "echo_scale", "plummet_bulk", "drawing_well", "downbeat", "pitchglass", "warp_weft", "sleeve_gate", "lens_parade"]
 const SweepCast := preload("res://scripts/duel/pairs/pair_cast.gd")
 
 
@@ -57,36 +57,50 @@ func _watch_sweep(home: Node, pen: Caster, target: Fighter, id: String, form: St
 	var payload := GlyphBank.school_of(BOOK[id][1])
 	var witness := {"first": pen.events.size(), "release": 0, "target": target.get_instance_id(),
 		"before": 0, "opened": 0, "trial": 0, "struck": {}, "affected": false, "landed": false, "lost": 0}
+	var owner_id := pen.wizard.f.get_instance_id()
+	var owner_slot := pen.wizard.f.slot
 	home.child_entered_tree.connect(func(child: Node) -> void:
 		var cast := child as SweepCast
-		if cast == null or cast.source != pen.wizard.f or not is_instance_valid(target) or not target.alive:
+		var seen_target := instance_from_id(int(witness.target)) as Fighter
+		if cast == null or not is_instance_valid(cast.source) or cast.source.get_instance_id() != owner_id or not is_instance_valid(seen_target) or not seen_target.alive:
 			return
 		if cast.spec.subject != subject or cast.spec.payload != payload or cast.spec.form != form:
 			return
 		if cast.ev.stroke == null or not home.room.spent(cast.ev):
 			return
 		witness.release = cast.get_instance_id()
-		if not target is Creature and ((id == "cairn" and form == "burst") or (id == "maelstrom" and form == "nova")):
-			var gap := cast.flat_gap(target, cast.feet_point())
+		if not seen_target is Creature and ((id == "cairn" and form == "burst") or (id == "maelstrom" and form == "nova")):
+			var gap := cast.flat_gap(seen_target, cast.feet_point())
 			t.check(gap > 1.50 and gap < 2.52, "settled pair inside the edge at paid release")
 		witness.struck = cast.struck
-		if target is Creature:
+		if seen_target is Creature:
 			witness.trial = cast.trial_id
-			witness.before = (target as Creature).visual.cell_count()
+			witness.before = (seen_target as Creature).visual.cell_count()
 		else:
-			witness.before = _voxels(target)
-			witness.opened = _open_cells(target)
+			witness.before = _voxels(seen_target)
+			witness.opened = _open_cells(seen_target)
 		cast.body_affected.connect(func(body: Fighter) -> void:
-			if body == target:
+			if body.get_instance_id() == witness.target:
 				witness.affected = true))
 	if target is Creature:
 		target.died.connect(func(body: Fighter, _cause: String) -> void:
 			_sweep_loss(witness, body as Creature))
 	else:
 		home.court.hits.landed.connect(func(hit: HitEvent, body: Fighter, _p: VoxelPart, _res: Dictionary) -> void:
-			if body == target and hit.caster_id == pen.wizard.f.slot and hit.get_meta(&"pair", "") == subject + "+" + payload:
+			if body.get_instance_id() == witness.target and hit.caster_id == owner_slot and hit.get_meta(&"pair", "") == subject + "+" + payload:
 				witness.landed = true)
 	return witness
+
+
+## The victim may be retired by the very impact we are measuring. The
+## death witness owns the last cell count. Never capture the node in a poll.
+func _await_sweep_loss(w: Dictionary, steps: int) -> bool:
+	for frame in range(steps+1):
+		if _sweep_loss(w, instance_from_id(int(w.target)) as Creature):
+			return true
+		if frame < steps:
+			await Kit.steps(self,1)
+	return false
 
 
 func _paid_sweep(witness: Dictionary, pen: Caster, cast: Node, label: String) -> bool:
@@ -153,7 +167,7 @@ func _form(id: String, form: String) -> void:
 		"winnow", "plumage", "sight_glass", "glass_run", "birdlime", "resin_crust",
 		"steel_seam", "bristle", "fuelwood", "bonfire", "waterline", "engulf",
 		"crate_wake", "broad_front", "rime_puck", "palm_press", "giant_palm", "tailoring",
-		"bone_porter", "behemoth", "waxing", "felled_tree", "spark_fork", "hanging_lens", "scale_vertigo", "wrench", "balloon", "pinweight", "ar_bigfoot", "ar_cushion", "dusk_spire", "hopvine", "red_lens", "ar_seam", "battlement", "moraine", "inflate", "amber_hem", "echo_scale", "plummet_bulk"] else 2.6
+		"bone_porter", "behemoth", "waxing", "felled_tree", "spark_fork", "hanging_lens", "scale_vertigo", "wrench", "balloon", "pinweight", "ar_bigfoot", "ar_cushion", "dusk_spire", "hopvine", "red_lens", "ar_seam", "battlement", "moraine", "inflate", "amber_hem", "echo_scale", "plummet_bulk", "drawing_well", "downbeat", "pitchglass", "warp_weft", "sleeve_gate", "lens_parade"] else 2.6
 	# The body range is shorter than the well. Stage settled upright rigs
 	# before either stroke, without spawning their two wands on top of one another.
 	var short_well := (id == "cairn" and form == "burst") or (id == "maelstrom" and form == "nova")
@@ -237,8 +251,9 @@ func _form(id: String, form: String) -> void:
 		var fast := 0.0
 		var most := 0
 		var torn := {}
+		var recipient_id: int = f.get_instance_id()
 		m.court.hits.landed.connect(func(_h: HitEvent, who: Fighter, _p: VoxelPart, res: Dictionary) -> void:
-			if who == f:
+			if who.get_instance_id() == recipient_id:
 				for op: String in (res.get("cloth", {}) as Dictionary).get("ops", []):
 					torn[op] = true)
 		var t0 := Time.get_ticks_usec()
@@ -294,7 +309,7 @@ func forms_on_a_beast(ids: Array) -> void:
 			if not witness.is_empty():
 				if _paid_sweep(witness, d.caster, c, id + " " + form):
 					var marks: Dictionary = c.told
-					var landed := await until(5 * HZ, func(): return _sweep_loss(witness, a))
+					var landed := await _await_sweep_loss(witness, 5 * HZ)
 					t.check(landed, "%s %s takes matter off the toad with its own contact: %s" % [id, form, marks.keys()])
 					if id == "pinweight":
 						t.check(marks.has("pinned"),form+" pins the wounded creature")

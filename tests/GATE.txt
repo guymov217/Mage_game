@@ -846,3 +846,12 @@ test_pairs_echo_scale
 test_pairs_plummet_bulk
 test_pairs_wave3as
 test_pairs_as_provenance
+test_pairs_drawing_well
+test_pairs_downbeat
+test_pairs_pitchglass
+test_pairs_warp_weft
+test_pairs_sleeve_gate
+test_pairs_lens_parade
+test_pairs_at_provenance
+test_pairs_sleeve_live
+test_pairs_wave3at

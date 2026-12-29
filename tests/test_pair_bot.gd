@@ -1725,6 +1725,68 @@ func test_size_at_the_bone_the_blade_the_spark_and_the_lens() -> void:
 	m.casters[1].forms_allowed = []
 	await Kit.close(self, m)
 
+func test_size_drawing_well_pitch_gate_and_school_parade() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "runner observed by the bot"):
+		await Kit.close(self, m)
+		return
+	m.bot._seen["incoming"] = []
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).slide(UP).normalized()
+	runner.facing = atan2(-axis.x, -axis.z)
+	var rush := runner.merged({"pos": me.pos + axis * 2.7}, true)
+	var quiet := runner.merged({"vel": Vector3.ZERO}, true)
+	var idle := quiet.merged({"pos": me.pos + axis * 8.4}, true)
+	var escape := runner.merged({"pos": me.pos + axis * 8.4}, true)
+	var shield := idle.merged({"ward": true}, true)
+	var none := {"size+gravity": "", "sound+size": "", "size+sound": "",
+		"space+size": "", "size+space": "", "illusion+size": ""}
+	_shadow_plays(sense, me, rush, "an oncoming threat is close", {
+		"size+gravity": "nova", "sound+size": "burst", "size+sound": "nova",
+		"space+size": "burst", "size+space": "burst", "illusion+size": "burst"})
+	_shadow_plays(sense, me, runner, "choose a crossing on the ground", {
+		"size+gravity": "rune", "sound+size": "wall", "size+sound": "rune",
+		"space+size": "wall", "size+space": "wall", "illusion+size": "rune"})
+	_shadow_plays(sense, me, quiet, "hold a beam or mark the standing ground", {
+		"size+gravity": "beam", "sound+size": "beam", "size+sound": "beam",
+		"space+size": "bolt", "size+space": "beam", "illusion+size": "beam"})
+	_shadow_plays(sense, me, idle, "beyond close reach", {
+		"size+gravity": "bolt", "sound+size": "bolt", "size+sound": "bolt",
+		"space+size": "bolt", "size+space": "bolt", "illusion+size": "bolt"})
+	_shadow_plays(sense, me, escape, "a distant runner will have left the fixed spot", {
+		"size+gravity": "bolt", "sound+size": "bolt", "size+sound": "bolt",
+		"space+size": "", "size+space": "bolt", "illusion+size": "bolt"})
+	_shadow_plays(sense, me, shield, "only the alternate aperture can avoid that front guard", {
+		"size+gravity": "", "sound+size": "", "size+sound": "",
+		"space+size": "bolt", "size+space": "", "illusion+size": ""})
+	var jumper := runner.merged({"airborne": true}, true)
+	_shadow_plays(sense, me, jumper, "a crossing has no grounded footfall", none)
+	for scene: Dictionary in [rush, runner, quiet, idle, escape, jumper]:
+		_shadow_plays(sense, me, scene, "the sleeve needs a defensive choice", none, ["imbue"])
+	var plain := {"symbols": ["square"], "ending": "rune"}
+	var decide := func(hand: Array, foe: Dictionary, ending: String) -> Dictionary:
+		m.casters[1].forms_allowed = [ending]
+		for _attempt in 48:
+			var plan := sense.attack(me, foe, hand, plain)
+			if plan != plain:
+				t.eq(plan.ending, ending, "commit to a permitted ending")
+				return plan
+		return plain
+	t.eq(decide.call(BOOK.plummet_bulk, runner, "rune").symbols, BOOK.drawing_well, "bring the runner to the well")
+	t.eq(decide.call(BOOK.pitchglass, runner, "wall").symbols, BOOK.downbeat, "weight the sound lane")
+	t.eq(decide.call(BOOK.downbeat, runner, "rune").symbols, BOOK.pitchglass, "set off a pitch change underfoot")
+	t.eq(decide.call(BOOK.sleeve_gate, shield, "bolt").symbols, BOOK.warp_weft, "other side of the guard")
+	t.eq(decide.call(BOOK.warp_weft, quiet, "beam").symbols, BOOK.sleeve_gate, "draw a sustained opening at a still target")
+	t.eq(decide.call(BOOK.lens_parade, runner, "rune").symbols, BOOK.lens_parade, "place a figure on the running line")
+	t.eq(decide.call(BOOK.downbeat, shield, "bolt"), plain, "both tonal orders stop for this Ward")
+	t.eq(decide.call(BOOK.pitchglass, jumper, "rune"), plain, "a floating foot cannot spring the tone")
+	t.eq(decide.call(BOOK.lens_parade, escape, "burst"), plain, "too far for a fan")
+	t.eq(decide.call(["less_than"], runner, "wall"), plain, "one mark cannot complete a pair")
+	m.casters[1].forms_allowed = []
+	await Kit.close(self, m)
+
 func _gem_at(c: Node) -> Vector3:
 	for g: Dictionary in c.gems:
 		return (g.at as Vector3) + UP * 0.8

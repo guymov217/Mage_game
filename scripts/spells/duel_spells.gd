@@ -240,6 +240,36 @@ func _play_cast(ev: CastEvent, copies: Array) -> SpellFx:
 			o.merge({"hold_s": s.duration_s, "held_fn": ev.held_fn, "aim_fn": aim_fn, "contact_fn": contact_fn, "on_impact": tick})
 			if ev.caster != null:
 				o["tip"] = ev.caster.tip
+			# A native Ray also follows the opening that caught this release.
+			# A later cuff on the same body cannot inherit a beam already fired.
+			if ev.has_meta(&"ord_sleeve_fire") and is_instance_valid(me) and is_instance_valid(ev.caster):
+				# The cuff, either body and even the wand can be gone while the
+				# final beam frames are still rendering. Capture identities only.
+				var sleeve_id := int(ev.get_meta(&"ord_sleeve_fire"))
+				var fighter_id := me.get_instance_id()
+				var wand_id := ev.caster.get_instance_id()
+				var initial := ev.tip
+				var along := lock - initial
+				var mouth := func() -> Vector3:
+					var wand := instance_from_id(wand_id) as Wizard
+					var hand := instance_from_id(fighter_id) as Fighter
+					if not is_instance_valid(wand):
+						return initial
+					var tip := wand.tip()
+					if is_instance_valid(hand) and hand.has_meta(&"ord_sleeve"):
+						var link: Variant = hand.get_meta(&"ord_sleeve")
+						if is_instance_valid(link) and link.get_instance_id() == sleeve_id:
+							return link.launch_point(hand, tip)
+					return tip
+				var seek := ev.aim_fn
+				o["tip"] = mouth
+				o["aim_fn"] = func(t: float) -> Vector3:
+					var at: Vector3 = mouth.call()
+					var wand := instance_from_id(wand_id) as Wizard
+					if not is_instance_valid(wand) or not seek.is_valid():
+						return at + along
+					var point: Vector3 = seek.call(t)
+					return at + (point - wand.tip())
 			return SpellPresenter.play(d, "beam", o)
 		"wall":
 			var at := Vector3(ev.lock_point.x, 0.0, ev.lock_point.z)

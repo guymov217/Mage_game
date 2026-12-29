@@ -14,6 +14,8 @@ const DEEP := Color("513494")
 
 
 static func ink(first: String,last: String) -> Array:
+	if first=="sound" or last=="sound":
+		return [TEAL,PEARL,BONE,AMBER]
 	if first=="arcane":
 		return [TEAL,PEARL,BONE,AMBER]
 	return [BLOOD,RED,BONE,AMBER] if last=="blood" else [DEEP,ULTRA,PEARL,AMBER]

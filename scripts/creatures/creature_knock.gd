@@ -93,6 +93,10 @@ static func receive(k: Knockback, ev: HitEvent, c: Creature, part: VoxelPart, P:
 	v.y = minf(v.y, Tuning.f("knockback.vy_max"))
 	if live and c.has_meta(&"hour_grip"):
 		v = c.get_meta(&"hour_grip").pace(c, v)
+	if c.has_meta(&"ord_warp_weft"):
+		var weave: Variant = c.get_meta(&"ord_warp_weft")
+		if is_instance_valid(weave):
+			v = weave.stride(c,v)
 	var tk: bool = live and ev != null and school == "telekinesis" and ev.get_meta(&"mark_motion", school) == school
 	var info := {"f": c, "P": snappedf(P * take, 0.01), "dv": snappedf(dv, 0.001), "tier": tier, "dir": v.normalized() if v.length() > 0.0001 else way,
 		"at": at, "blast": blast, "tk": tk, "school": school, "v": v, "held": held, "creature": true, "mount": mount,

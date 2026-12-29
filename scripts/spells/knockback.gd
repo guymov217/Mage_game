@@ -425,6 +425,10 @@ static func _push(k: Knockback, f: Fighter, P: float, way: Vector3, centre: Vect
 		hfrac = 1.0
 		lift = 0.0
 	var v := _cap(f, hdir * dv * hfrac + Vector3.UP * dv * lift)
+	if f.has_meta(&"ord_warp_weft"):
+		var weave: Variant = f.get_meta(&"ord_warp_weft")
+		if is_instance_valid(weave):
+			v = _cap(f,weave.stride(f,v))
 	var full_stride := v.slide(Vector3.UP)
 	if live and f.has_meta(&"hour_grip"):
 		v = f.get_meta(&"hour_grip").pace(f, v)

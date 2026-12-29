@@ -1,6 +1,12 @@
 extends "res://tests/pair_kit.gd"
 ## A real offline duel, without the School Lab, whose books hold the unique pairs.
-const BOOK := {"plummet_bulk": ["X", "less_than"],
+const BOOK := {"lens_parade": ["question", "less_than"],
+	"sleeve_gate": ["less_than", "two_bars"],
+	"warp_weft": ["two_bars", "less_than"],
+	"pitchglass": ["less_than", "three_arcs"],
+	"downbeat": ["three_arcs", "less_than"],
+	"drawing_well": ["less_than", "X"],
+	"plummet_bulk": ["X", "less_than"],
 	"echo_scale": ["less_than", "hourglass"],
 	"amber_hem": ["hourglass", "less_than"],
 	"inflate": ["less_than", "infinity"],

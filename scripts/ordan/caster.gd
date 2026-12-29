@@ -775,6 +775,14 @@ func _go_out(ev: CastEvent) -> void:
 		var lens: Node = wizard.f.get_meta(&"scale_vertigo")
 		if is_instance_valid(lens):
 			lens.adjust_placement(ev)
+	if not spec.backfire and spec.form in ["bolt","burst","beam"] and is_instance_valid(wizard) and is_instance_valid(wizard.f) and wizard.f.has_meta(&"ord_sleeve"):
+		var link: Variant = wizard.f.get_meta(&"ord_sleeve")
+		if is_instance_valid(link):
+			var start: Vector3 = link.launch_point(wizard.f,ev.tip)
+			if not start.is_equal_approx(ev.tip):
+				ev.lock_point += start-ev.tip
+				ev.tip = start
+				ev.set_meta(&"ord_sleeve_fire",link.get_instance_id())
 	if spec.form == "wall":
 		_raised_wall(ev)
 	if show_placeholder and wizard.get_parent() != null:

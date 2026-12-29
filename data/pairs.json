@@ -11768,5 +11768,298 @@
         "why": "Keep a line of weights over a planted rival."
       }
     ]
+  },
+  "size+gravity": {
+    "script": "res://scripts/duel/pairs/drawing_well.gd",
+    "tuning": "lab.drawing_well",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Pull runners towards the sinking ring."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Catch a crossing boot before the well grows."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Draw a planted rival into the lane."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Let the well gather loose stones at distance."
+      }
+    ]
+  },
+  "sound+size": {
+    "script": "res://scripts/duel/pairs/downbeat.gd",
+    "tuning": "lab.downbeat",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Burst around the first contact."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Catch runners and their shots together."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Shrink incoming shots from a planted rival."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Shrink the opposing shot on approach."
+      }
+    ]
+  },
+  "size+sound": {
+    "script": "res://scripts/duel/pairs/pitchglass.gd",
+    "tuning": "lab.pitchglass",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Silence a nearby rival."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Ring under a passing boot."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Resonate with cover at the far end."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Use the low note against large brittle cover."
+      }
+    ]
+  },
+  "space+size": {
+    "script": "res://scripts/duel/pairs/warp_weft.gd",
+    "tuning": "lab.warp_weft",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "on_floor"
+        ],
+        "why": "Turn a rush into a choice of exits."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs"
+        ],
+        "why": "Stretch a strip across the moving lane."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "still",
+          "on_floor"
+        ],
+        "why": "Chime a side exit beside a planted shield."
+      }
+    ]
+  },
+  "size+space": {
+    "script": "res://scripts/duel/pairs/sleeve_gate.gd",
+    "tuning": "lab.sleeve_gate",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Thread the nearest attacking hand."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Set growing portals across a runner’s route."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Grow a doorway along a held lane."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Open a full drop above a distant target."
+      }
+    ]
+  },
+  "illusion+size": {
+    "script": "res://scripts/duel/pairs/lens_parade.gd",
+    "tuning": "lab.lens_parade",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Hide the true impact among four apparent speeds."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Make the next crossing harder to read."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Use three false widths to hide the active line."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Blur the timing of a distant Ward."
+      }
+    ]
   }
 }

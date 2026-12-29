@@ -131,7 +131,14 @@ func landed(id: int) -> void:
 
 func hostile(a: Creature, school: String, at: Vector3, power: float) -> void:
 	if is_instance_valid(a):
-		hostile_from(a, a.pos(), school, at, power)
+		var start := a.pos()
+		if a.has_meta(&"ord_sleeve"):
+			var link: Variant = a.get_meta(&"ord_sleeve")
+			if is_instance_valid(link):
+				var exit: Vector3 = link.launch_point(a, start)
+				at += exit - start
+				start = exit
+		hostile_from(a, start, school, at, power)
 
 
 func hostile_from(a: Creature, origin: Vector3, school: String, at: Vector3, power: float = 1.0,
@@ -225,6 +232,12 @@ func _execute(ev: CastEvent, source: Creature = null, target := Vector3.ZERO, or
 	var axis := tip.direction_to(target) if enemy else ev.aim_dir
 	if not enemy and spec.form=="bolt" and director.yard.name=="Observatory":
 		axis = preload("res://scripts/creatures/storm_boss.gd").bend(director.active,tip,axis)
+	if enemy and not origin.is_finite() and source.has_meta(&"ord_sleeve") and spec.form in ["bolt","beam","burst"]:
+		var link: Variant = source.get_meta(&"ord_sleeve")
+		if is_instance_valid(link):
+			var start: Vector3 = link.launch_point(source,tip)
+			focus += start-tip
+			tip = start
 	var shooter: Fighter = source if enemy else director.wizard.f
 	# All dots point at the same dictionary. Its first contact consumes
 	# the opportunity even when there is no second creature within range.
@@ -802,6 +815,11 @@ func _field(spec: SpellSpec, at: Vector3, axis: Vector3, source: Creature = null
 	var kind := spec.form
 	var field := {"id": _spell_id, "enemy": source != null, "source": source, "beast_id": source.get_instance_id() if source != null else 0, "visual": root, "spec": spec, "axis": axis, "next": 0.0,
 			"origin": origin, "life": spec.duration_s, "center": at, "panels": [], "reach": spec.radius_m}
+	# A replayed Ray which actually left through this opening follows
+	# its live exit until sealed. A field placed remotely keeps its anchor.
+	if kind == "beam" and source != null and not origin.is_finite() and source.has_meta(&"ord_sleeve") and not at.is_equal_approx(source.pos()):
+		field["sleeve"] = source.get_meta(&"ord_sleeve")
+		field["start"] = at
 	if kind in ["wall", "rune"] or (kind == "raise" and field.enemy):
 		var cap := int(_cfg.rune_cap) if kind == "rune" else Tuning.i("duel.max_walls")
 		if kind == "raise":
@@ -849,6 +867,7 @@ func _field_look(field: Dictionary, at: Vector3, axis: Vector3, source: Creature
 	var d := _fx()
 	match spec.form:
 		"beam":
+			tip = field.get("start", tip)
 			base.merge({"hold_s": spec.duration_s, "tip": func() -> Vector3: return field.get("start", tip),
 				"aim_fn": func(_t: float) -> Vector3: return (field.get("start", tip) as Vector3) + (field.axis as Vector3) * 10.0,
 				"contact_fn": func(_o: Vector3, _dir: Vector3, max_m: float) -> Dictionary: return field.get("contact", {"hit": false,
@@ -1090,6 +1109,14 @@ func _beam(field: Dictionary, dt: float) -> bool:
 	if field.origin.is_finite():
 		start = field.origin
 	var focus: Vector3 = director.player() if enemy else director.yard.magister.aim_hit().point
+	if enemy and field.has("sleeve"):
+		var link: Variant = field.sleeve
+		if is_instance_valid(link) and field.source.has_meta(&"ord_sleeve") and field.source.get_meta(&"ord_sleeve") == link:
+			var mouth: Vector3 = link.launch_point(field.source, start)
+			focus += mouth - start
+			start = mouth
+		else:
+			field.erase("sleeve")
 	var toward := start.direction_to(focus)
 	var axis := _turn(field.axis, toward, deg_to_rad(Tuning.f("beam.follow_deg_per_s")) * dt)
 	field.axis = axis

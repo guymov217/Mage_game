@@ -122,7 +122,10 @@ static func bolt(o: Dictionary) -> SolidPieces.Piece:
 	if mat == "":
 		q["kind"] = String({"plasma": "burn", "electric": "burn", "gust": "push", "field": "push"}.get(cls, "blunt"))
 	cap_bodies(sp)
-	return sp.spawn(q)
+	var live_bolt := sp.spawn(q)
+	if live_bolt != null:
+		live_bolt.set_meta(&"size_tier",clampi(size,0,2))
+	return live_bolt
 
 
 ## The live spell body budget (section 8, spell_physics.bodies_max): before a new body flies, while the duel already has

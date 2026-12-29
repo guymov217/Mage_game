@@ -793,20 +793,31 @@ func seek(goal: Vector3, speed: float, dt: float) -> void:
 	if has_meta(&"hour_grip"):
 		speed *= float(get_meta(&"hour_grip").speed(self))
 	speed = _measured_speed(speed)
-	var desired := (offset * BRAKE_DISTANCE_RATE).limit_length(maxf(speed, 0.0))
-	var dv := desired - torso.linear_velocity
 	if goal.y <= 0.0:
 		torso.gravity_scale = 1.0
-		# Horizontal steering leaves jump impulses and free fall untouched.
 		offset.y = 0.0
-		dv = (offset * BRAKE_DISTANCE_RATE).limit_length(maxf(speed, 0.0)) - torso.linear_velocity
-		dv.y = 0.0
 	else:
 		torso.gravity_scale = 0.0
+	var desired := (offset * BRAKE_DISTANCE_RATE).limit_length(maxf(speed, 0.0))
+	if has_meta(&"ord_warp_weft"):
+		desired = _warp_stride(desired)
+	var dv := desired - torso.linear_velocity
+	if goal.y <= 0.0:
+		# Horizontal steering leaves jump impulses and free fall untouched.
+		dv.y = 0.0
 	var accel := (dv * DRIVE_RESPONSE).limit_length(MAX_ACCELERATION)
 	for part: VoxelPart in parts:
 		part.gravity_scale = torso.gravity_scale
 		part.apply_central_impulse(accel * part.mass * dt)
+
+
+# A portal changes only the velocity along its radius, including
+# while braking. Flight altitude and tangential steering remain free.
+func _warp_stride(desired: Vector3) -> Vector3:
+	var weave: Variant = get_meta(&"ord_warp_weft", false)
+	if weave is Object and is_instance_valid(weave):
+		return weave.stride(self, desired)
+	return desired
 
 
 func face(at: Vector3, dt: float) -> void:

@@ -203,6 +203,17 @@ func stream(dt: float) -> Dictionary:
 		return {}
 	var hand := ev.caster.tip()
 	var mark: Vector3 = ev.aim_fn.call() if ev.aim_fn.is_valid() else ev.lock_point
+	if ev.has_meta(&"ord_sleeve_fire"):
+		# The lock was translated once at release. Preserve its relative aim
+		# after a seal and never let a later cuff steal this stream.
+		if not ev.aim_fn.is_valid():
+			mark = hand + (ev.lock_point - ev.tip)
+		if source.has_meta(&"ord_sleeve"):
+			var link: Variant = source.get_meta(&"ord_sleeve")
+			if is_instance_valid(link) and link.get_instance_id() == int(ev.get_meta(&"ord_sleeve_fire")):
+				var start: Vector3 = link.launch_point(source,hand)
+				mark += start-hand
+				hand = start
 	var dir := hand.direction_to(mark)
 	var far := float(cfg.beam_m)
 	if spec.subject == "light" and is_inside_tree() and get_tree().has_group(&"pair_mirage"):
@@ -303,6 +314,9 @@ func thawed(_m: Rime) -> void: pass
 
 func _on_ice(h: HitEvent, f: Fighter, _part: VoxelPart, _res: Dictionary) -> void:
 	var m := frozen(f)
+	# Only a matched Pitchglass strike resonates with the small frozen limb.
+	if h.get_meta(&"off_pitch", false):
+		return
 	if m != null and h.get_meta(&"pair", "") != spec.subject + "+" + spec.payload and h.kind != "burn":
 		_crack.call_deferred(m, h.velocity.normalized())
 
