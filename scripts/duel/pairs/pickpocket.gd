@@ -482,7 +482,7 @@ func _palm(out: Array,at: Vector3,axis: Vector3,u: float,k: float) -> void:
 	for i in range(-2,3):
 		Line.line(out,mid+side*i*0.044*k,mid+(side*i*0.047+up*0.11)*k,0.057*k,PALM,0.47)
 	for j in range(-2,2):
-		var h := 0.096+0.017*(2-abs(j))
+		var h := 0.096+0.017*(2-absi(j))
 		var root := mid+side*(j+0.5)*0.061*k+up*0.11*k
 		var tip := root+(up*h+axis*0.071*u)*k
 		Line.line(out,root,tip,0.048*k,VIOLET,0.78)

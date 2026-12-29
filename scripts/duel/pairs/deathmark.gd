@@ -428,9 +428,9 @@ func paint(out: Array) -> void:
 		if not is_instance_valid(body) or body.dead:
 			continue
 		var at := body.global_position
-		var d := body.face
+		var d: Vector3 = body.face
 		var side := d.cross(UP)
-		var stride := 0.0 if quiet else body.stride
+		var stride: float = 0.0 if quiet else body.stride
 		var gape := 0.39+0.36*sin(8.4*t)
 		Paws._fold(out,at,d,stride,gape)
 		var chin := at+UP*0.31+d*0.47

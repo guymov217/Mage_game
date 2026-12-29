@@ -150,7 +150,7 @@ func _maintain(dt: float) -> void:
 		if not is_instance_valid(bird):
 			birds.erase(bird)
 			continue
-		if bird.heel and coat<=0.0 and not proofs.is_empty():
+		if bird.heel and coat<=0.0 and not _measure_hits.waiting.is_empty():
 			continue
 		bird.advance(dt)
 

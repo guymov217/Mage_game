@@ -217,14 +217,14 @@ func _fold(out: Array,pet: Pet,t: float) -> void:
 		var eye := a+(d*0.223+x*sign_*0.141+UP*0.12)*k
 		Ink.line(out,eye,eye+(x*sign_*0.091+UP*0.18-d*0.179)*k,0.087*k,PAPER)
 		out.append(VoxelShape.cube(eye,k*0.094,TEAL,1.07))
-		out.append(VoxelShape.cube(eye+d*0.048*k,k*0.047,DASH))
+		out.append(VoxelShape.cube(eye+d*0.048*k,k*0.047,DASH,0.0))
 		for j: float in [-1.0,1.0]:
 			var hip := a+(x*sign_*0.131+d*j*0.135)*k
 			var knee := hip+(x*sign_*0.118+d*0.12*sign_*j*sin(stamp))*k
 			var pad := knee+(d*0.076-UP*(0.22+0.046*cos(stamp)*j*sign_))*k
 			Ink.line(out,hip,knee,0.081*k,PAPER)
 			Ink.line(out,knee,pad,0.079*k,OCHRE)
-			out.append(VoxelShape.cube(pad,0.092*k,DASH))
+			out.append(VoxelShape.cube(pad,0.092*k,DASH,0.0))
 		var jaw := a+(d*0.281+UP*sign_*(0.05+snap*0.089))*k
 		Ink.line(out,jaw,jaw+d*0.149*k,0.121*k,PAPER)
 	_ring(out,a+d*0.34*k,d,k*(0.162+snap*0.093),t*5.19)

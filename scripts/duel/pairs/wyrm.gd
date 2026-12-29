@@ -172,7 +172,7 @@ func _hood(out: Array,a: Vector3,d: Vector3,k: float,t: float,open: float) -> vo
 			out.append(VoxelShape.cube(corner,0.182*k,OCHRE if i%2 else GOLD,0.34))
 			if i==2:
 				out.append(VoxelShape.cube(corner+(UP*0.097+d*0.051)*k,0.085*k,TEAL,1.21))
-				out.append(VoxelShape.cube(corner+(UP*0.104+d*0.092)*k,0.044*k,DASH))
+				out.append(VoxelShape.cube(corner+(UP*0.104+d*0.092)*k,0.044*k,DASH,0.0))
 		var ear := a+right*sign_*0.16*k
 		Ink.line(out,ear,ear+(right*sign_*0.16-d*0.25+UP*0.24)*k,0.091*k,PAPER)
 		var fang := a+(right*0.095*sign_+d*0.181)*k

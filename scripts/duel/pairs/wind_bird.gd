@@ -172,7 +172,7 @@ func paint(out: Array,t: float) -> void:
 			var a := wrist.lerp(tip,i*0.19)
 			Line.line(out,a,a-heading*(0.22-0.025*i)*k,k*0.072,coat if i%2 else shade,0.37)
 		Line.line(out,shoulder,at+(-heading*0.38+side*sign_*0.125)*k,0.086*k,shade,0.17)
-		out.append(VoxelShape.cube(head+(side*0.078*sign_+heading*0.026)*k,k*0.049,INK))
+		out.append(VoxelShape.cube(head+(side*0.078*sign_+heading*0.026)*k,k*0.049,INK,0.0))
 		var foot := at+(side*sign_*0.086-UP*(0.319 if walk else 0.211)-face*(0.237 if crane else 0.08))*k
 		if walk:
 			foot += face*sign_*sin(t*14.0)*0.091

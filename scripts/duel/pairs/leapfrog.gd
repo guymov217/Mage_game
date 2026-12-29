@@ -296,7 +296,7 @@ func _paint_frog(out: Array,body: Fold,t: float) -> void:
 	for sign_: float in [-1.0,1.0]:
 		var eye := at+(d*0.157+x*sign_*0.142+UP*0.186)*k
 		out.append(VoxelShape.cube(eye,k*0.13,leaf,0.39))
-		out.append(VoxelShape.cube(eye+d*k*0.068,0.081*k,INK))
+		out.append(VoxelShape.cube(eye+d*k*0.068,0.081*k,INK,0.0))
 		out.append(VoxelShape.cube(eye+(d*0.097+UP*0.035)*k,0.031*k,FOAM,1.2))
 		var hip := at+(x*0.209*sign_-d*0.097-UP*0.08)*k
 		var knee := hip+(x*0.13*sign_+d*(0.17-0.29*stretch))*k

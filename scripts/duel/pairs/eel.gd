@@ -259,7 +259,7 @@ func paint(out: Array) -> void:
 				for sign_: float in [-1.0,1.0]:
 					var eye := a+side*0.095*sign_+UP*0.052
 					out.append(VoxelShape.cube(eye,0.076,COPPER,1.14))
-					out.append(VoxelShape.cube(eye+d*0.031+side*sign_*0.023,0.043,INK))
+					out.append(VoxelShape.cube(eye+d*0.031+side*sign_*0.023,0.043,INK,0.0))
 	if not dart.is_empty() and age<dart.until:
 		Ink.line(out,dart.a,dart.b,0.14,RUST)
 		Ink.line(out,dart.a+UP*0.062,dart.b+UP*0.05,0.055,FOAM,1.16)
