@@ -71,11 +71,13 @@ func test_bot_opportunities() -> void:
 
 
 func test_four_caps_hold_one_physical_slug_and_one_load() -> void:
-	var m := await lab_match(BOOK[ID])
+	var m := await lab_match(BOOK[ID],{"foe":"still","wands":[0,0]})
 	await lane(m,6.91,5.0)
 	var f := m.wizard(1).f
 	f.set_armor_pieces([])
-	await Kit.steps(self,4)
+	# Keep the wand out of the shot and let the exposed torso settle.
+	aim_at(m,f.torso.global_position+Vector3.RIGHT*5.0,1)
+	await Kit.steps(self,60)
 	var before := Knockback.body_mass(f)
 	var hits := gravity_hits(m,f,ORDER)
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
@@ -97,11 +99,13 @@ func test_four_caps_hold_one_physical_slug_and_one_load() -> void:
 
 
 func test_light_reveals_an_empty_socket_without_shedding_the_weight() -> void:
-	var m := await lab_match(BOOK[ID])
+	var m := await lab_match(BOOK[ID],{"foe":"still","wands":[0,0]})
 	await lane(m,6.91,5.0)
 	var f := m.wizard(1).f
 	f.set_armor_pieces([])
-	await Kit.steps(self,4)
+	# Keep the wand out of the shot and let the exposed torso settle.
+	aim_at(m,f.torso.global_position+Vector3.RIGHT*5.0,1)
+	await Kit.steps(self,60)
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told

@@ -5,7 +5,7 @@ extends "res://tests/pair_wave_kit.gd"
 ## does. No headless-only glyph choices, direct launch or fake payment.
 
 
-func coat_in_room(d: CreatureDirector, a: Creature, symbols: Array) -> Node:
+func coat_in_room(d: CreatureDirector, a: Creature, symbols: Array, first_tick := false) -> Node:
 	var ci := d.yard.caster
 	look(d, a.pos())
 	var recipe := {"symbols": symbols, "ending": "imbue", "noise": 0.0, "size": 0.16, "speed": 1.2,
@@ -20,6 +20,15 @@ func coat_in_room(d: CreatureDirector, a: Creature, symbols: Array) -> Node:
 		var preview := d.caster.recognizer.recognize(path, d.caster.read_opts())
 		if preview.quality != RecognitionResult.Quality.CLEAN or preview.ending != "imbue" or preview.glyphs.map(func(g): return g.symbol) != symbols:
 			continue
+		if first_tick:
+			# Use the same first qualified hand and the same mouse deltas.
+			# An incorrect live stroke remains a failure.
+			var cursor := d.caster.events.size()
+			await draw_wall_grid([ci], [path])
+			if not t.check(_grid_receipt(ci, path, symbols, first_hand+i, cursor, "imbue"), "first paid crowded Imbue"):
+				return null
+			await Kit.steps(self, 3)
+			return pairs_in(d).last
 		await draw(d.yard, path, ci.wand_hand())
 		if ci.charged():
 			d.caster.drop_charge("dropped")
@@ -61,6 +70,8 @@ func _story_receipt(c: Node, id: String, form: String) -> bool:
 
 func beast_bolt_and_coat(id: String) -> void:
 	for form: String in ["bolt", "imbue"]:
+		if not _au_diagnostic_form(id, "toad", form):
+			continue
 		var d := await room("alchemy_toad")
 		var a: Creature = d.active[0]
 		var cells: int = a.visual.cell_count()

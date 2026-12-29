@@ -85,7 +85,7 @@ func test_the_last_broad_part_of_the_glyph_beats_the_release_flick() -> void:
 
 func test_four_seen_paths_apply_one_paid_directional_push() -> void:
 	var m := await lab_match(BOOK[ID])
-	await lane(m,5.86,5.0)
+	await lane(m,5.0,2.6)
 	var f := m.wizard(1).f
 	var start := f.torso.global_position
 	var hits := gravity_hits(m,f,ORDER)

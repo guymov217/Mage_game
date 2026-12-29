@@ -70,9 +70,26 @@ func test_bot_opportunities() -> void:
 	await Kit.close(self,m)
 
 
+func _ready_iron(m: DuelMatch) -> void:
+	var f := m.wizard(1).f
+	var side := m.wizard(1).wand_side()
+	var w := m.wizard(1).held_wand()
+	t.check(is_instance_valid(w) and w.holder==f and not w.freeze and not f.fixed_hand[side]
+			and m.casters[1].ctx.wand_code==2,"a free hand holds the actual iron-pinned wand")
+	# Present a broad, uncovered back. Leave the live wand in the working hand.
+	f.set_armor_pieces([])
+	aim_at(m,f.torso.global_position+Vector3.RIGHT*5.0,1)
+	await Kit.steps(self,60)
+	m.court.hits.landed.connect(func(h: HitEvent, body: Fighter, p: VoxelPart, res: Dictionary):
+		if body==f and h.get_meta(&"pair","")==ORDER:
+			print("HOLLOW_CONTACT part=",p.part_name," damage=",res.get("dmg",0.0)," clot=",res.get("clot",false),
+				" blocked=",res.get("blocked",false)," guarded=",Knockback.guarded(body)," hand=",w.holder==body))
+
+
 func test_the_same_wand_lands_and_only_one_empty_stroke_is_spent() -> void:
 	var m := await duel({"wands":[0,2]})
 	await lane(m,6.61,5.0)
+	await _ready_iron(m)
 	var f := m.wizard(1).f
 	var w := m.wizard(1).held_wand()
 	var layer := w.collision_layer
@@ -80,7 +97,7 @@ func test_the_same_wand_lands_and_only_one_empty_stroke_is_spent() -> void:
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
 		var marks: Dictionary = c.told
-		if t.check(await until(HZ*2,func():return marks.has("bluff")),"an actual iron wand pulled loose"):
+		if t.check(await until(HZ*2,func():return marks.has("bluff")),"an actual iron wand pulled loose" + str(marks.keys())):
 			var q: Dictionary = c.hands[f.get_instance_id()]
 			var image: MultiMeshInstance3D = q.image
 			t.check(marks.lost==w and w.holder==null and image.multimesh==w.mm,"same iron lost, a drawing in its place")
@@ -118,12 +135,13 @@ func test_wood_has_pressure_without_a_fake_disarm() -> void:
 func test_a_reveal_spares_the_first_cast_but_does_not_rearm_the_rival() -> void:
 	var m := await duel({"wands":[0,2]})
 	await lane(m,6.53,5.0)
+	await _ready_iron(m)
 	var f := m.wizard(1).f
 	var ci: CasterInput = m.inputs[1]
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
 		var marks: Dictionary = c.told
-		if t.check(await until(HZ*2,func():return marks.has("bluff")),"a live decoy"):
+		if t.check(await until(HZ*2,func():return marks.has("bluff")),"a live decoy" + str(marks.keys())):
 			var q: Dictionary = c.hands[f.get_instance_id()]
 			var image: Node3D = q.image
 			pairs_of(m).touch("light","bolt",q.arm.global_position)
@@ -156,6 +174,7 @@ func test_lightning_overloads_one_real_lane_and_leaves_three_harmless_ones() -> 
 func test_a_same_frame_reveal_cancels_only_the_pending_wand_image() -> void:
 	var m := await duel({"wands":[0,2]})
 	await lane(m,6.51,5.0)
+	await _ready_iron(m)
 	var f := m.wizard(1).f
 	var w := m.wizard(1).held_wand()
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)

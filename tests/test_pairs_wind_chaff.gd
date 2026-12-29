@@ -92,7 +92,8 @@ func test_a_real_shove_and_a_whole_volley_use_one_impact() -> void:
 
 
 func test_chaff_uses_the_previous_real_cast_and_ignores_other_hands() -> void:
-	var m := await lab_match(BOOK[ID])
+	# Both the previous Water cast and the Air cast must be in the book.
+	var m := await duel()
 	await lane(m,6.66,5.0)
 	var f := m.wizard(1).f
 	var previous := await cast_pair(m,BOOK["false_floor"],"bolt",foot_of(f)+Vector3.BACK*2.11)

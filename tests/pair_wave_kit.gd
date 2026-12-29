@@ -32,6 +32,17 @@ func foot_of(f: Fighter) -> Vector3:
 
 # Direct cloth events (e.g. a growing scorch) can open a real hole
 # between impacts. Count changed cells independently of the event log.
+# Keep the stationary rival's foot targets at its actual feet while
+# moving the whole stance across a delayed arc's trigger boundary.
+func _arc_stance(f: Fighter, at: Vector3) -> void:
+	var shift := at - f.torso.global_position.slide(UP)
+	f.teleport(at, true)
+	for pose: Variant in f.feet.values():
+		if pose != null:
+			for point: String in ["anchor", "from", "land"]:
+				pose[point] += shift
+
+
 func _open_cells(f: Fighter) -> int:
 	var total := 0
 	for surf: ClothSurface in ClothLayer.surfaces_of(f):
@@ -121,9 +132,21 @@ func _sweep_loss(witness: Dictionary, a) -> bool:
 
 
 ## Every form of `ids` on a man: it moves him, takes matter, and leaves him alive.
+func _au_diagnostic_form(id: String, kind: String, form: String) -> bool:
+	if not "--diag-cases-only" in OS.get_cmdline_user_args() or not OS.has_environment("ORDAN_AU_FORMS"):
+		return true
+	var key := id + "/" + kind + "/" + form
+	if not key in OS.get_environment("ORDAN_AU_FORMS").split(","):
+		return false
+	print("AU_FORM ", key)
+	return true
+
+
 func forms_on_a_man(ids: Array) -> void:
 	for id: String in ids if ONLY == "" else [ONLY]:
 		for form: String in Pairs.forms_of(BOOK[id]):
+			if not _au_diagnostic_form(id, "duel", form):
+				continue
 			await _form(id, form)
 
 
@@ -223,7 +246,10 @@ func _form(id: String, form: String) -> void:
 		f.teleport(foot + Vector3.RIGHT * 2.0, true)
 	if form == "rune":
 		# The water rune alone can reach beyond 2.4 m. Start in the opposite lane.
-		f.teleport(foot + Vector3(0, 0, -4.4), true)
+		if id == "late_arc":
+			_arc_stance(f, foot + Vector3(0, 0, -4.4))
+		else:
+			f.teleport(foot + Vector3(0, 0, -4.4), true)
 	if form == "raise":
 		# Keep the portal exit clear of the column and point the
 		# returning flame or blade down the open lane.
@@ -275,7 +301,10 @@ func _form(id: String, form: String) -> void:
 				await Kit.close(self,m)
 				return
 			t.check(c.struck.is_empty(), "%s: the trap waits" % id)
-			f.teleport(foot, true)
+			if id == "late_arc":
+				_arc_stance(f, foot)
+			else:
+				f.teleport(foot, true)
 		if form == "imbue":
 			await Kit.steps(self, 30)
 			var h := HitEvent.new()
@@ -356,6 +385,8 @@ func forms_on_a_beast(ids: Array) -> void:
 		for form: String in Pairs.forms_of(BOOK[id]):
 			if form in ["bolt", "imbue"]:      # (the Bolt has its own tests; a Mantle answers whoever strikes its owner)
 				continue
+			if not _au_diagnostic_form(id, "toad", form):
+				continue
 			var d := await room("alchemy_toad")
 			var a: Creature = d.active[0]
 			var way := (d.player() - a.pos()).slide(UP).normalized()
@@ -422,7 +453,7 @@ func _grain_guard(c: Node, enemy: Fighter, witness: Dictionary, label: String) -
 func from_the_other_seat(ids: Array) -> void:
 	for id: String in ids if ONLY == "" else [ONLY]:
 		var m := await plain({"book": wide()})
-		await lane(m, 6.0, 5.0 if id in OPEN_GATE_LANE else 2.6)
+		await lane(m, 5.0 if id == "cross_gust" else 6.0, 5.0 if id in OPEN_GATE_LANE else 2.6)
 		var me := m.wizard(0).f
 		var c := await rival_casts(m, BOOK[id])
 		if t.check(c != null, "%s from the other seat" % id):
@@ -436,6 +467,8 @@ func noisy_bolts(batch: Array) -> void:
 	# The form sweeps use practised hands. These are independent first
 	# attempts in fresh duels, without reading ahead or replacing a stroke.
 	for id: String in batch:
+		if "--diag-cases-only" in OS.get_cmdline_user_args() and OS.get_environment("ORDAN_AU_COMPARE") == "left_behind" and "left_behind" in batch and id != "left_behind":
+			continue
 		var symbols: Array = BOOK[id]
 		var payload := GlyphBank.school_of(symbols[-1])
 		for i in 3:
@@ -497,6 +530,8 @@ func distinct_walls(batch: Array) -> void:
 					mask[Vector2i(x, y)] = true
 		t.check(mask.size() > 10, id + " has a visible silhouette")
 		for other: String in masks:
+			if "--diag-cases-only" in OS.get_cmdline_user_args() and OS.get_environment("ORDAN_AU_COMPARE") == "left_behind" and "left_behind" in batch and id != "left_behind" and other != "left_behind":
+				continue
 			var prior: Dictionary = masks[other]
 			var common := 0
 			for cell: Vector2i in mask:

@@ -64,10 +64,51 @@ func _pin_contact(f: Fighter, p: VoxelPart, h: HitEvent, _d: Vector3, _k: float)
 	var length := minf(0.24,0.035 + float(caps.get(SolidPieces.part_group(String(p.part_name)),0.12)))
 	var cubes := []
 	Emblem.stud(cubes,Vector3.ZERO,length / 0.308)
-	court.solid.after_strike(h, p, {"mat":"metal_needle", "school":"metal", "form":spec.form,
+	var stud := {"mat":"metal_needle", "school":"metal", "form":spec.form,
 		"cast":cast_id, "caster":source, "owner_id":get_instance_id(), "kind":"blunt",
-		"size_m":length, "thick_m":length*0.81, "mass_kg":minf(h.mass_kg,0.45), "cubes":cubes})
+		"size_m":length, "thick_m":length*0.81, "mass_kg":minf(h.mass_kg,0.45), "cubes":cubes}
+	if spec.form=="bolt":
+		if not court.solid._shard_target(source,h.caster_id,f,p):
+			return
+		var ticket := {"part":p.get_instance_id(),"target":f.get_instance_id(),"slot":f.slot,
+			"caster":h.caster_id,"point":p.to_local(h.point),"piece":stud,
+			"way":p.global_basis.inverse()*h.velocity.normalized()}
+		court.hits.on_strike(h,f,p,cast_id,_seat_bolt.bind(ticket))
+	else:
+		court.solid.after_strike(h,p,stud)
 	awaiting.append({"p":p,"f":f,"until":age+0.2,"released":false})
+
+
+# A broad Bolt can open a hole under its hub. Check only the four leading
+# teeth on this same stud, in the struck limb's frame after the hit.
+func _seat_bolt(h: HitEvent,f: Fighter,p: VoxelPart,res: Dictionary,ticket: Dictionary) -> void:
+	if retired or not is_instance_valid(p) or not is_instance_valid(f) or not p.is_inside_tree():
+		return
+	if res.get("injured_part",0)!=ticket.part or res.get("blocked",false) or res.get("stopped",false) or res.get("cloth_only",false):
+		return
+	if f.get_instance_id()!=ticket.target or f.slot!=ticket.slot or p.get_instance_id()!=ticket.part or p.fighter!=f:
+		return
+	if h.caster_id!=ticket.caster or not court.solid._shard_target(source,h.caster_id,f,p):
+		return
+	var at := p.to_global(ticket.point)
+	var way := (p.global_basis * (ticket.way as Vector3)).normalized()
+	var stud: Dictionary = ticket.piece
+	if court.solid.embed_spent(stud,p,at,way)!=null:
+		return
+	var frame := SolidPieces.basis_fwd(way)
+	for cell: Array in stud.cubes:
+		var offset: Vector3 = cell[0]
+		if offset.z>=-0.30*float(stud.size_m) or offset.slide(Vector3.BACK).is_zero_approx():
+			continue
+		var edge := at+frame*offset.slide(Vector3.BACK)
+		var covered := false
+		for row: Array in f._armor_near(p,p.to_local(edge),0.069):
+			if ClashSound.is_metal(row[0].mat) and not Fighter._cosmetic(row[0].id):
+				covered = true
+				break
+		if not covered and court.solid.embed_spent(stud,p,edge,way)!=null:
+			note("stud_tooth",p.get_instance_id())
+			return
 
 
 func _receipt(row: Dictionary) -> void:

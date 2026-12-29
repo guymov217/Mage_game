@@ -140,7 +140,7 @@ func _crowded(id: String) -> void:
 	var near_: Creature = d.active[0]
 	var f := d.wizard.f
 	var w := _watch_sweep(pairs_in(d), d.caster, near_, id, "imbue")
-	var c := await coat_in_room(d, near_, BOOK[id])
+	var c := await coat_in_room(d, near_, BOOK[id], id == "hollow_wand")
 	if not _paid_in_room(d, c, w, id, "imbue") or not t.check(c.lasting and c.coat > 0.0 and not w.affected and w.struck.is_empty(), id + " ready for a blow"):
 		await shut(d)
 		return
@@ -148,6 +148,10 @@ func _crowded(id: String) -> void:
 	f.teleport(near_.pos().slide(UP) + axis * 1.09, true)
 	await Kit.steps(self, 3)
 	var enemy := d.spawn("alchemy_toad", d.player().slide(UP) + UP * near_.pos().y + axis * 1.43)
+	# Let the new collider join the physics space before the instant
+	# lightning reply. Late Arc already has a natural delay before its ray.
+	if id == "false_current":
+		await Kit.steps(self, 2)
 	if not t.check(is_instance_valid(enemy) and enemy != near_ and enemy.alive and near_.alive and d.active.has(near_)
 			and d.player().distance_to(near_.pos()) < d.player().distance_to(enemy.pos()), id + " bystander is closer"):
 		await shut(d)
