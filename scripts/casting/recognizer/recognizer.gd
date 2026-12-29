@@ -1188,6 +1188,19 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			and int(corners[-2].i) == back and absf(float(corners[-2].turn)) >= _imbue_turn \
 			and absf(float(corners[-1].turn)) >= _imbue_turn and f.final_hold < _beam_hold:
 		_corner_return(hyps, pts, P.ts, glyph_speed * f.h, back, int(corners[-1].i), stroke.caster_screen, syms, opts, strict)
+	# A quick reverse sweep along the foot of a written Z can look like
+	# a loop starting at the elbow of a seven. A retraced straight edge
+	# encloses no area. Keep the normal Wall cut and all real loops.
+	if k0 > f.first_k and sj >= 0 and corners.size() == 3 and inner_stops.is_empty() \
+			and f.final_hold < _beam_hold and absf(float(corners[-1].turn)) >= 180.0 - _corner \
+			and absi(sj - int(corners[-1].i)) <= 1 and "Z" in syms:
+		var foot := int(corners[-1].i)
+		var zig := pts.slice(0, foot + 1)
+		if _angular_z(zig, _bbox(zig)) and _bow_of(pts.slice(foot)) <= _bow \
+				and hyps.any(func(h: Dictionary) -> bool: return h.ending == "wall" and int(h.cut) == foot and float(h.cue) >= _lead_cue):
+			for i in range(hyps.size() - 1, -1, -1):
+				if hyps[i].ending == "orbit" and int(hyps[i].cut) < foot:
+					hyps.remove_at(i)
 	# --- shapes: hypotheses by cue; a hypothesis only matters if it can beat the best so far, which sets $Q's threshold
 	# (early abandoning makes a hopeless hypothesis cheap). Cuts within 3% of the length of a stronger cue are the same cut.
 	hyps.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return float(x["cue"]) > float(y["cue"]))
@@ -1404,7 +1417,7 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			continue
 		# An angular Z has a lower bar at writing speed. A wall needs a
 		# separate launch when removing that bar weakens the glyph.
-		if k0 > f.first_k and best.kind == "burst" and hy.kind == "straight" and hy.ending == "wall" \
+		if k0 > f.first_k and best.kind == "burst" and (hy.kind == "straight" or (hy.kind == "corner" and corners.size() == 2 and int(hy.cut) == int(corners[-1].i))) and hy.ending == "wall" \
 				and sj < 0 and inner_stops.is_empty() and f.final_hold < _beam_hold and int(best.loops) == 0 and int(lp.loops) == 0 \
 				and sr0.label == "Z" and sr.label != "" and conf0 > float(sr.score) and _angular_z(pts, _bbox(pts)):
 			var bar_time: float = P.ts[-1] - P.ts[hy.cut]
@@ -3333,7 +3346,11 @@ func _classify_tail(tail: PackedVector2Array, glyph: PackedVector2Array, gbox: R
 							continue
 						if j >= apex + 2 and lead.dot(b_vec) <= b_vec.length_squared() * 0.6:
 							var blended := b_vec.normalized() * 2.0 + lead.normalized()
-							aim = rad_to_deg(absf(blended.angle_to(to_caster)))
+							# Blending can include the last sample of the outgoing leg.
+							# On a quick hook, keep the original heading available
+							# for the straight return test below.
+							var blended_aim := rad_to_deg(absf(blended.angle_to(to_caster)))
+							aim = minf(aim, blended_aim) if cue.get("quick_return", false) else blended_aim
 						break
 				# The sampled tip can straddle the turn. Accept the direction
 				# after that corner only for a long, straight return already
