@@ -115,9 +115,9 @@ func well_ammo(id: String) -> void:
 	var mid := foot_of(m.wizard(0).f).lerp(foot_of(m.wizard(1).f), 0.5)
 	var p := hour_stone(m, mid + Vector3.FORWARD * 0.87 + UP * 0.15)
 	var start := p.global_position
-	# The water body sweeps a volume. Aim beyond the tile but keep
+	# The water and illusion bodies sweep a volume. Aim beyond the tile but keep
 	# the original midpoint and all original travel requirements.
-	var aim := mid + Vector3.RIGHT * 0.51 if id == "maelstrom" else mid
+	var aim := mid + Vector3.RIGHT * 0.51 if id in ["maelstrom", "false_wells"] else mid
 	var c := await cast_pair(m, BOOK[id], "bolt", aim)
 	if windy_paid(c, id, "bolt"):
 		var marks: Dictionary = c.told
@@ -128,5 +128,8 @@ func well_ammo(id: String) -> void:
 				if id == "maelstrom":
 					var pool: Dictionary = marks.pool
 					t.check(p.global_position.distance_to(pool.at) < 0.23, "actual stock rests at the physical pool")
+				if id == "false_wells":
+					t.check(marks.has("well") and p.global_position.distance_to(marks.well) < 0.23, "the same stone rests at the only physical well")
+					print("WELL_STONE ",start," -> ",p.global_position," mid ",mid," real ",marks.get("well"))
 				t.check(p.global_position.distance_to(mid) < 0.44 and p.global_position.distance_to(start) > 0.39, "same stone moved to crater")
 	await Kit.close(self, m)

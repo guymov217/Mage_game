@@ -151,6 +151,29 @@ func _orb(out: Array,a: Vector3,d: Vector3,scale_: float) -> void:
 	out.append(VoxelShape.cube(a,0.101*scale_,Snowglass,1.37))
 
 
+func _panel(out: Array,a: Vector3,high: bool,t: float) -> void:
+	if spec.form!="wall":
+		super(out,a,high,t)
+		return
+	# Use the same clock on every lane. Only the final replay cue is gold.
+	var side := flat_aim().cross(UP)
+	var throat := a+UP*0.91
+	for sign_: float in [-1.0,1.0]:
+		var rim := throat+UP*(0.72*sign_)
+		Etch.line(out,rim-side*0.436,rim+side*0.436,0.085,SLATE,0.76)
+		Etch.line(out,rim-side*0.35,rim+side*0.35,0.048,SILVER,1.22)
+		for edge: float in [-1.0,1.0]:
+			var corner := rim+side*(0.36*edge)
+			Etch.line(out,corner,throat+side*(0.032*edge),0.068,SILVER,1.09)
+			out.append(VoxelShape.cube(corner,0.127,Violetglass,1.29))
+	for i in 4:
+		var width := side*(0.245-0.058*i)
+		var pile := throat-UP*(0.625-0.073*i)
+		Etch.line(out,pile-width,pile+width,0.073,Violetglass,0.93)
+		var falling := throat+UP*(0.18-fposmod(t*0.75+i*0.142,0.56))
+		out.append(VoxelShape.cube(falling,0.068,Snowglass,1.37))
+
+
 func picture(out: Array,t: float) -> void:
 	super(out,t)
 	for q: Dictionary in records:

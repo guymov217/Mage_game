@@ -240,16 +240,17 @@ func _form(id: String, form: String) -> void:
 	var shield := id=="stargrains" and form=="raise"
 	# The light beside the column protects the target from a folded
 	# shadow. Use the unlit lane to demonstrate a real ambush.
-	# False Gate places the forward ring exit 2.33 m beyond the mark.
-	# Keep the real aperture clear of the gallery pillar.
-	var open_gate := (id=="false_gate" and form=="nova") or (id=="paper_menagerie" and form=="burst") or id in OPEN_GATE_LANE or side_spawn or (id=="skater" and form=="wall") or guarding or perch or shield or (id=="graft" and form=="raise") or (id=="root_jack" and form in ["bolt","beam"])
+	var open_gate := (id=="paper_menagerie" and form=="burst") or id in OPEN_GATE_LANE or side_spawn or (id=="skater" and form=="wall") or guarding or perch or shield or (id=="graft" and form=="raise") or (id=="root_jack" and form in ["bolt","beam"])
 	# Each fighter settles about 0.6 m outward during the draw. The
 	# short guards must have the rival inside the live radius on release.
 	var guard_gap := 2.44 if id in ["locked_fold","juggler","mender","firefly"] else 3.55
 	if id=="howler" and guarding:
 		# The sentry stays at its post. Use the same approach as the two-breath control.
 		guard_gap = 1.57
-	await lane(m, 3.24 if short_well else (close_gap if form in ["burst", "nova"] else (guard_gap if guarding else 5.0)), 5.93 if (id in ["clapstones","junk_heap"] and form!="imbue") or (id=="steered_prop" and form not in ["imbue","wall"]) else (5.0 if open_gate else 2.6))
+	# The False Gate mouth bends 0.97 m towards the column. At z=5,
+	# its 0.53 m footing check falls on the z=3.5 column itself.
+	var wide_exit := id=="false_gate" and form=="nova"
+	await lane(m, 3.24 if short_well else (close_gap if form in ["burst", "nova"] else (guard_gap if guarding else 5.0)), 5.93 if wide_exit or (id in ["clapstones","junk_heap"] and form!="imbue") or (id=="steered_prop" and form not in ["imbue","wall"]) else (5.0 if open_gate else 2.6))
 	var f := m.wizard(1).f
 	var me := m.wizard(0).f
 	if short_well:
@@ -477,6 +478,9 @@ func forms_on_a_beast(ids: Array) -> void:
 			var gap := 2.4 if form in ["nova", "burst"] else 5.0
 			if (id=="retriever" and form=="nova") or (id=="whistling_draw" and form=="nova") or (id in ["locked_fold","mockingbird","mender","shuffle_pack","flanker","painted_hand"] and form=="burst"):
 				# Give the charging hull or the diving bird a clear approach.
+				gap = 3.55
+			if id=="late_double" and form=="burst":
+				# Give the straight pellets the same open approach as the other airborne fans.
 				gap = 3.55
 			if id=="graft" and form=="raise":
 				gap = 8.0
@@ -707,6 +711,9 @@ func distinct_walls(batch: Array) -> void:
 					mask[Vector2i(x, y)] = true
 		t.check(mask.size() > 10, id + " has a visible silhouette")
 		for other: String in masks:
+			# Diagnostic only. The other ten CC comparisons are sealed in BQ1.
+			if "--diag-cases-only" in OS.get_cmdline_user_args() and "shuffled_return" in batch and id!="shuffled_return" and other!="shuffled_return":
+				continue
 			var prior: Dictionary = masks[other]
 			var common := 0
 			for cell: Vector2i in mask:

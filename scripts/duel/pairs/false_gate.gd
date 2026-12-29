@@ -167,7 +167,7 @@ func details(out: Array) -> void:
 		var front: Vector3 = q.dir
 		var side := front.cross(UP)
 		var base: Vector3 = q.step+front*0.49+UP*0.11
-		var caster: Caster = home.room.hand(source.slot)
+		var caster: Wizard = ev.caster
 		if is_instance_valid(caster):
 			base = q.step+(caster.tip()-source.torso.global_position)
 		var progress := smoothstep(0.03,0.9,age-float(q.t))
