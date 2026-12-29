@@ -1,14 +1,14 @@
 # Ordan · Continue here, Claude Code
 
-**30 December 2026, 00:29 Israel · 489 of 756 ordered pairs verified.** This includes 285 earlier approvals and 204 focused approvals. 267 remain, one paused. Films delivered through 457. Next delivery at 507, 18 more. Full regression is reserved for final integration.
+**30 December 2026, 00:37 Israel · 489 of 756 ordered pairs verified.** This includes 285 earlier approvals and 204 focused approvals. 267 remain, one paused. Films delivered through 457. Next delivery at 507, 18 more. Full regression is reserved for final integration.
 
 ## Resume CB and CC
 
 The game changes are local. This remote branch contains documentation only. Start with the local development journal and approval counter. Keep any newer edits. The previous twelve BZ and CA orders are already counted.
 
 - The new 30 scripts compile. Of 288 paid drawing attempts, 287 matched. Investigate the single Living Tell Imbue that returned Rune, keeping the successful results.
-- Current local combat branch `game/cb-cc-repairs-2026-12-30` at `f5411ffd1b1cc9870af159d129164dc0668507f4`. Four focused checks cover False Gate, Glass Double and Late Double. Inspect the False Wells debris case next.
-- Review outstanding audio, duel and camera results, including held Rays. None of these twelve orders is counted yet.
+- Local branch `game/cb-cc-repairs-2026-12-30` at `5233ebe264a79433fce60873a70682ef2166e07b` removes the temporary selectors after all 178 scoped methods, 168 physical cases, 24 controls and 30 Wall comparisons passed. False Gate now draws the Ray from its wizard. Shuffled Return uses silver hourglasses with a gold warning reserved for the actual replay.
+- All 72 live audio cases passed. The separate duel and camera reviews are outstanding. Retain the five unaffected initial Ray shots. Check the repaired False Gate Ray before closing the camera work. None of these twelve orders is counted yet.
 
 ## Rules for each completed task
 
