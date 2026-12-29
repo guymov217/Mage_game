@@ -2746,8 +2746,12 @@ func test_a_bone_portal_a_size_change_and_a_dive_read_their_openings() -> void:
 				t.eq(pick.ending, ending, "use precisely the requested form")
 				return pick
 		return plain
-	t.eq(choose.call(BOOK.pickpocket, runner, "wall").symbols, BOOK.remote_raise, "open the long gate")
-	t.eq(choose.call(BOOK.remote_raise, runner, "rune").symbols, BOOK.pickpocket, "catch a hand crossing the line")
+	# The portal and wrist spell share Space, but their other signs
+	# differ. Require both real signs and reject each incomplete hand.
+	t.eq(choose.call(BOOK.pickpocket, runner, "wall"), plain, "no bones in a wrist-only hand")
+	t.eq(choose.call(BOOK.remote_raise, runner, "rune"), plain, "no pull in a bone-only hand")
+	t.eq(choose.call(BOOK.remote_raise, runner, "wall").symbols, BOOK.remote_raise, "open the long gate")
+	t.eq(choose.call(BOOK.pickpocket, runner, "rune").symbols, BOOK.pickpocket, "catch a hand crossing the line")
 	t.eq(choose.call(BOOK.size_thief, runner, "wall").symbols, BOOK.wyrm, "give the wyrm room")
 	t.eq(choose.call(BOOK.wyrm, runner, "rune").symbols, BOOK.size_thief, "wait for a footfall to steal height")
 	t.eq(choose.call(BOOK.stoop, runner, "rune").symbols, BOOK.gull, "cut across the wind")

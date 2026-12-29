@@ -183,8 +183,29 @@ func _crowded(id: String) -> void:
 	await shut(d)
 
 
+const Lots := preload("res://scripts/duel/pairs/grave_lots.gd")
+
+
+func _serial() -> int:
+	var fresh := Pairs.new()
+	var value: int = fresh.serial+1
+	fresh.free()
+	return value
+
+
+func _choose(id: String,first: bool,form := "bolt",rich := false) -> int:
+	var cfg: Dictionary = Tuning.value("lab.grave_draw")
+	var options := Lots.pool(cfg,Pairs.table(),form,first,rich,true)
+	var serial := _serial()
+	for seed_ in range(1,4001):
+		if Lots.draw(options,serial,seed_,first,0,cfg.tell).id==id:
+			return seed_
+	return -1
+
+
 func _guarded_credit(id: String) -> void:
-	var m := await duel()
+	# The frontal check needs a ground shot, not an overhead roll.
+	var m := await duel({"seed":_choose("earth",true)} if id=="grave_draw" else {})
 	await lane(m, 5.86, 5.0)
 	var ci := m.court.caster
 	var cs: Caster = m.casters[1]
@@ -204,6 +225,8 @@ func _guarded_credit(id: String) -> void:
 			and paid[0] == c.ev and c.ev.caster == m.wizard(1) and c.source == m.wizard(1).f,
 			id + " exact opposing hand and a single paid Bolt") and _paid_sweep(watch, cs, c, id):
 		var notes: Dictionary = c.told
+		if id=="grave_draw":
+			t.check(c.roll_ids==["earth+necromancy"],"the live deck rolled the frontal test case")
 		t.check(DuelWard.held(m.wizard(0)), id + " defender has a live frontal Ward")
 		t.check(await until(2 * HZ, func(): return notes.has("ward")), id + " actual frontal Ward contact")
 		ci.unpress(1 - ci.wand_hand())

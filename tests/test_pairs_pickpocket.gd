@@ -97,7 +97,9 @@ func test_arcane_breaks_a_real_pull_without_teleporting_the_wand() -> void:
 
 
 func test_imbue_recovers_only_the_wand_that_was_coated() -> void:
-	var m := await duel()
+	# This is a mantle. Use the same live school lesson as the other
+	# mantle cases, since the regular duel book excludes Imbue.
+	var m := await lab_match(BOOK[ID])
 	await lane(m,5.16,5.0)
 	var owner_ := m.wizard(0)
 	var w := owner_.held_wand()

@@ -397,7 +397,8 @@ func distinct_walls(batch: Array) -> void:
 	var masks := {}
 	for id: String in batch:
 		var m := await _pair_match(id)
-		await lane(m, 7.0)
+		# Off-axis introductions need a clear landing outside the column row.
+		await lane(m, 7.0, 5.0 if id in ["wyrm","size_thief"] else 2.6)
 		var centre := m.wizard(1).f.torso.global_position.slide(UP) - Vector3.RIGHT * 2.0
 		var c := await cast_pair(m, BOOK[id], "wall", centre)
 		await Kit.steps(self, 42)
