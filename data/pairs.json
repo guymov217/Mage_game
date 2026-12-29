@@ -12061,5 +12061,309 @@
         "why": "Blur the timing of a distant Ward."
       }
     ]
+  },
+  "size+illusion": {
+    "script": "res://scripts/duel/pairs/looming.gd",
+    "tuning": "lab.looming",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Throw tall silhouettes around the caster."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Expose a runner under a giant."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Raise a bluff over a planted rival."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Hide the next movement inside a giant."
+      }
+    ]
+  },
+  "chaos+size": {
+    "script": "res://scripts/duel/pairs/wild_draft.gd",
+    "tuning": "lab.wild_draft",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Roll a body at short range."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Let a runner cross a rolled wall."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Cast into a steady lane."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Challenge the far lane with a random size."
+      }
+    ]
+  },
+  "size+chaos": {
+    "script": "res://scripts/duel/pairs/prismatic_wager.gd",
+    "tuning": "lab.prismatic_wager",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Roll a close-range ring."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Set a range-tuned trap."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Disturb the end of the lane."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Weight the roll towards an area effect."
+      }
+    ]
+  },
+  "light+size": {
+    "script": "res://scripts/duel/pairs/lopsided.gd",
+    "tuning": "lab.lopsided",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Lean the front rank sideways."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Send a runner off the edge of a line."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Follow the bright side with the beam."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Reach an exposed shoulder before it can sidestep.",
+        "instant": true
+      }
+    ]
+  },
+  "size+light": {
+    "script": "res://scripts/duel/pairs/penlight.gd",
+    "tuning": "lab.penlight",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Dazzle nearby faces with a low fan."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Flash a pursuing footstep."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Expose a whole sightline."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Open a far patch of hiding places."
+      }
+    ]
+  },
+  "alchemy+size": {
+    "script": "res://scripts/duel/pairs/rubber_carom.gd",
+    "tuning": "lab.rubber_carom",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Throw a fan of springy beads."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Rebound across the next stride."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Bowl a piece straight down the lane."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Lob a bead over cover into the far lane."
+      }
+    ]
   }
 }

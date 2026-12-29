@@ -246,6 +246,34 @@ func _impact(f: Fighter, p: VoxelPart, at: Vector3, d: Vector3, k: float, frozen
 	return true
 
 
+# A Chaos Bolt can become a side gate or a fall. The visible
+# approach from the wand can still meet a Ward. Resolve this for
+# every candidate before opening any part of that single arrival.
+func _caught_roll(q: Dictionary) -> bool:
+	if spec.form != "bolt" or get_meta(&"rolled_receipt", "") != "chaos+size":
+		return false
+	var portal := spec.subject == "space"
+	if not portal and spec.subject != "gravity":
+		return false
+	var centre: Vector3 = q.exit if portal else q.at + UP * 2.1
+	for f: Fighter in others():
+		if f is Creature or not eligible(f,q.single) or struck.has(f.get_instance_id()) or not is_instance_valid(f.torso):
+			continue
+		var mid := f.torso.global_position
+		if flat_gap(f,q.at) > float(q.r) or not sees(centre,mid):
+			continue
+		if portal:
+			if absf(mid.y-centre.y) >= 1.83 or (mid-centre).slide(UP).length() >= Tuning.f("combo.stretch.radius_m"):
+				continue
+		elif absf(mid.y-float(q.at.y)) > float(cfg.drop_m) or not sees(q.at+UP*0.16,mid):
+			continue
+		var approach := ev.tip.direction_to(mid)
+		if warded(f,approach,mid,"chaos") or (portal and warded(f,centre.direction_to(mid),mid,"chaos")):
+			note("caught_roll",f.get_instance_id())
+			return true
+	return false
+
+
 func _open(q: Dictionary) -> void:
 	var a: Vector3 = q.at
 	if sky:
@@ -256,6 +284,8 @@ func _open(q: Dictionary) -> void:
 		if not support.is_finite() or absf(a.y - support.y) > 0.16 or not sees(a + UP * 0.08, a + UP * float(cfg.drop_m)):
 			note("roof", a)
 			return
+	if sky and _caught_roll(q):
+		return
 	q.t = age
 	q["end"] = age + float(cfg.span_s)
 	for f: Fighter in others():

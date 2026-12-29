@@ -90,6 +90,8 @@ func _open(q: Dictionary) -> void:
 	if not q.gate.is_empty() and not Mouth.pass_once(self, q.gate):
 		note("blocked_exit", q.exit)
 		return
+	if spec.subject == "space" and _caught_roll(q):
+		return
 	q.t = age
 	q["end"] = age + 0.25
 	fields.append(q)

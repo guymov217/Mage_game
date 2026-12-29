@@ -18,7 +18,7 @@ func start() -> void:
 	quiet = is_instance_valid(court.hud) and bool(court.hud.reduce_motion)
 	_ordered_material = (spec.subject + "+" + spec.payload) in [
 		"air+alchemy", "alchemy+air", "ice+alchemy", "alchemy+ice",
-		"telekinesis+alchemy", "alchemy+telekinesis", "alchemy+blades"]
+		"telekinesis+alchemy", "alchemy+telekinesis", "alchemy+blades", "alchemy+size"]
 	if _ordered_material:
 		court.hits.landed.connect(_material_landed)
 	super()

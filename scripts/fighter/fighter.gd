@@ -5010,6 +5010,10 @@ func control(dt: float, inp_in: Dictionary) -> void:
 	pace_now = speed / (3.8 if sprint else 2.1)
 	var dir_f = (1.0 + 0.35 * move_local.z if move_local.z < 0.0 else 1.0) * (1.0 - 0.15 * abs(move_local.x))
 	var move_world = yaw_q * move_local * speed * dir_f
+	if has_meta(&"ord_lit_half"):
+		var lamp_side: Variant = get_meta(&"ord_lit_half")
+		if is_instance_valid(lamp_side):
+			move_world = lamp_side.walk_curve(self,move_world)
 	if has_meta(&"ord_warp_weft"):
 		var weave: Variant = get_meta(&"ord_warp_weft")
 		if is_instance_valid(weave):

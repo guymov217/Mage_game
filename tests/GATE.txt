@@ -855,3 +855,12 @@ test_pairs_lens_parade
 test_pairs_at_provenance
 test_pairs_sleeve_live
 test_pairs_wave3at
+test_pairs_looming
+test_pairs_wild_draft
+test_pairs_prismatic_wager
+test_pairs_lopsided
+test_pairs_penlight
+test_pairs_rubber_carom
+test_pairs_au_provenance
+test_pairs_au_rolls
+test_pairs_wave3au

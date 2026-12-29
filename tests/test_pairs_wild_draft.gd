@@ -1,0 +1,180 @@
+extends "res://tests/aperture_kit.gd"
+const ID := "wild_draft"
+const ORDER := "chaos+size"
+
+
+func test_all_eight_endings_in_duel() -> void:
+	t.eq(Pairs.forms_of(BOOK[ID]), ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"], ORDER + " endings")
+	await forms_on_a_man([ID])
+
+
+func test_all_endings_on_a_moving_toad() -> void:
+	await forms_on_a_beast([ID])
+	await beast_bolt_and_coat(ID)
+
+
+func test_other_seat_and_real_ward() -> void:
+	await from_the_other_seat([ID])
+	await windy_ward(ID)
+
+
+func test_coat_sender_identity_and_bystander() -> void:
+	await windy_sleeve(ID)
+	await windy_beast(ID, false)
+	await windy_beast(ID, true)
+
+
+func test_bot_opportunities() -> void:
+	await friendly_flue(ID, ORDER)
+	var m := await duel({"foe":"bot", "bot_tier":5})
+	await lane(m, 8.1, 5.0)
+	if t.check(await until(HZ, func(): return m.bot._pairs != null), "book ready"):
+		m.bot.set_physics_process(false)
+		var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+		var foe := {"pos":me.pos + Vector3.LEFT * 8.6, "vel":Vector3.ZERO, "slot":0,
+			"airborne":false, "down":false, "drawing":false, "ward":false}
+		var offer := func() -> String:
+			for row: Dictionary in m.bot._pairs.reasons(me, foe):
+				if row.pair == ORDER:
+					return row.form
+			return ""
+		t.eq(offer.call(), "bolt", "distant attack")
+		foe.ward = true
+		t.eq(offer.call(), "", "respect a raised Ward")
+		foe.ward = false
+		foe.pos = me.pos + Vector3.LEFT * 4.96
+		t.eq(offer.call(), "beam", "follow a planted rival")
+		foe.vel = Vector3.RIGHT * 4.25
+		t.eq(offer.call(), "wall", "cover his path")
+		foe.pos = me.pos + Vector3.LEFT * 2.21
+		t.eq(offer.call(), "burst", "punish the rush")
+	await Kit.close(self, m)
+
+
+func test_actual_moving_target() -> void:
+	await moving_aperture(ID,ORDER)
+
+
+const Lottery := preload("res://scripts/duel/pairs/wild_draft.gd")
+
+
+func test_generated_pool_has_no_recursive_or_unpaid_actor() -> void:
+	var pool: Array=Tuning.value("lab.wild_draft").pool
+	var found := {}
+	for school: String in pool:
+		var order := school+"+size"
+		t.check(school not in ["size","chaos","necromancy","blood"] and not found.has(school),"a legal single roll")
+		found[school]=true
+		t.check(not Grammar.matrix_entry(school,"size").is_empty(),"real design row")
+		var registered: Dictionary=Pairs.table()[order]
+		t.check(registered.forms.size()==8 and ResourceLoader.exists(registered.script),"a playable order for every ending")
+	t.check(found.size()>=19,"broad pool from the registered matrix")
+
+
+func test_school_size_and_colour_are_independently_repeatable() -> void:
+	var config: Dictionary=Tuning.value("lab.wild_draft")
+	var classes := {}
+	var certain := 0
+	for serial in range(1,1201):
+		var a := Lottery.opening(config.pool,serial,1313,config.tell)
+		var b := Lottery.opening(config.pool,serial,1313,config.tell)
+		if a!=b:
+			t.check(false,"roll replay diverged")
+			return
+		classes[a.id+str(a.tier)]=true
+		if a.id==a.hint:
+			certain+=1
+	t.check(classes.size()==config.pool.size()*3,"every class can occur on every body")
+	t.check(certain>600 and certain<840,"reveal carries useful but incomplete information")
+
+
+func test_one_receipt_one_child_and_the_room_cap() -> void:
+	var m := await lab_match(BOOK[ID])
+	await lane(m,7.2,5.0)
+	var f := m.wizard(1).f
+	var hits := gravity_hits(m,f,ORDER)
+	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
+	if windy_paid(c,ID,"bolt") and t.check(is_instance_valid(c.actor),"a rolled cast is present"):
+		var notes: Dictionary=c.told
+		var order: String=c.settled
+		t.check(c.actor.ev==c.ev and c.actor.cast_id==c.cast_id and c.actor.source==m.wizard(0).f,"the one release owns its actor")
+		t.check(c.actor.spec.size_class==c.tier and order==c.actor.spec.subject+"+size","tier and actor are honest")
+		t.check(c.actor.budget<=float(c.home.room.limits().max_J) and c.budget==c.actor.budget,"one capped budget")
+		t.check(await until(2*HZ,func():return not hits.is_empty()),"the rolled order reaches this rival")
+		t.check(notes.has("paid_off") and hits[0].h.get_meta(&"pair")==ORDER if not hits.is_empty() else false,"original two glyphs on the hit")
+	await Kit.close(self,m)
+
+
+func test_the_rolled_approach_cannot_skip_a_front_ward() -> void:
+	await _ward_roll("space", "front")
+	await _ward_roll("space", "exit")
+	await _ward_roll("gravity", "front")
+
+
+func test_the_exposed_side_is_still_an_attack_and_native_orders_keep_their_angle() -> void:
+	await _ward_roll("space", "away")
+	await _ward_roll("gravity", "away")
+	await _ward_roll("space", "front", true)
+	await _ward_roll("gravity", "front", true)
+
+
+func _ward_roll(school: String, face: String, ordinary := false) -> void:
+	# Select only the initial room seed. The release, trajectory, Ward
+	# and actual delegate must all belong to the live match.
+	var fresh := Pairs.new()
+	var serial: int = fresh.serial + 1
+	fresh.free()
+	var config: Dictionary = Tuning.value("lab.wild_draft")
+	var match_seed := -1
+	for j in range(1, 2001):
+		var deal := Lottery.opening(config.pool, serial, j, config.tell)
+		if deal.id == school and deal.tier == 1:
+			match_seed = j
+			break
+	if not t.check(match_seed > 0, "an ordinary-size " + school + " ticket exists"):
+		return
+	var id := ("warp_weft" if school == "space" else "plummet_bulk") if ordinary else ID
+	var m := await duel({"seed":match_seed})
+	await lane(m, 5.9, 5.0)
+	var f := m.wizard(0).f
+	var me := m.wizard(1).f
+	var hits := gravity_hits(m, f, school + "+size" if ordinary else ORDER)
+	var ci := m.court.caster
+	ci.press(1 - ci.wand_hand())
+	await Kit.steps(self,22)
+	var shield := DuelWard.of_fighter(f)
+	var caster: Caster = m.casters[1]
+	var before := caster.events.size()
+	var c := await rival_casts(m, BOOK[id])
+	var paid := caster.events.slice(before).filter(func(x: CastEvent): return x.mana_before > x.mana_after or x.blood_debt > 0.0)
+	if t.check(_story_receipt(c,id,"bolt") and c.source==me and paid.size()==1 and paid[0]==c.ev and c.cast_id==serial and (ordinary or c.settled==school+"+size"), "the opposing hand paid for exactly the selected roll"):
+		var roll: Node = c if ordinary else c.actor
+		if t.check(is_instance_valid(roll) and roll.marks.size()==1 and is_instance_valid(shield) and shield.up, "one announced arrival in front of an active Ward"):
+			var notes: Dictionary = c.told
+			var strikes: Dictionary = c.struck
+			var q: Dictionary = roll.marks[0]
+			var gate: Dictionary = q.gate if school=="space" else {}
+			var away := (f.torso.global_position-me.torso.global_position).slide(UP).normalized()
+			if face=="exit":
+				aim_at(m,q.exit)
+			elif face=="away":
+				if school=="space":
+					away += (f.torso.global_position-(q.exit as Vector3)).slide(UP).normalized()
+				aim_at(m,f.torso.global_position+away*4.0)
+			var saved: Array = roll.fields
+			if face!="away" and not ordinary:
+				if t.check(await until(HZ,func():return notes.has("caught_roll")), "the original approach meets the shield"):
+					# Drop and turn away. A switched aim or another sample
+					# may not let the discarded portal target a second time.
+					ci.unpress(1 - ci.wand_hand())
+					aim_at(m,f.torso.global_position+away*4.0)
+					await Kit.steps(self, 2*HZ)
+					t.check(notes.get("caught_roll")==f.get_instance_id() and shield.strikes.size()==1 and notes.has("ward"), "one and only one Ward payment")
+					t.check(strikes.is_empty() and hits.is_empty() and not notes.has("paid_off") and not notes.has("pressure") and saved.is_empty() and not notes.has("opened") and not notes.has("landed"), "the intercepted arrival never reopens or hits")
+			else:
+				await Kit.steps(self, HZ)
+				t.check(not notes.has("ward") and not notes.has("caught_roll") and strikes.has(f.get_instance_id()) and notes.get("paid_off")==f and not hits.is_empty(), "the open flank and ordinary School attacks retain their real direction")
+			if school=="space":
+				t.eq(gate.get("passes",0),1,"one portal crossing")
+	ci.unpress(1 - ci.wand_hand())
+	await Kit.close(self,m)

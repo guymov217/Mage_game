@@ -799,6 +799,10 @@ func seek(goal: Vector3, speed: float, dt: float) -> void:
 	else:
 		torso.gravity_scale = 0.0
 	var desired := (offset * BRAKE_DISTANCE_RATE).limit_length(maxf(speed, 0.0))
+	if has_meta(&"ord_lit_half"):
+		var lamp_side: Variant = get_meta(&"ord_lit_half")
+		if is_instance_valid(lamp_side):
+			desired = lamp_side.walk_curve(self,desired)
 	if has_meta(&"ord_warp_weft"):
 		desired = _warp_stride(desired)
 	var dv := desired - torso.linear_velocity

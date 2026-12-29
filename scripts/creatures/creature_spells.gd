@@ -238,6 +238,11 @@ func _execute(ev: CastEvent, source: Creature = null, target := Vector3.ZERO, or
 			var start: Vector3 = link.launch_point(source,tip)
 			focus += start-tip
 			tip = start
+	if enemy and source.has_meta(&"ord_lit_half") and spec.form in ["bolt","beam","burst"]:
+		var lamp_side: Variant = source.get_meta(&"ord_lit_half")
+		if is_instance_valid(lamp_side):
+			axis = lamp_side.tilt(source,axis,"")
+			focus = tip + axis*tip.distance_to(focus)
 	var shooter: Fighter = source if enemy else director.wizard.f
 	# All dots point at the same dictionary. Its first contact consumes
 	# the opportunity even when there is no second creature within range.

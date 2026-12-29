@@ -127,7 +127,7 @@ func row_of(ev: CastEvent) -> Dictionary:
 	if room is Rooms.Lab and ev.slot == 0 and (Bolt.Trawl.matches(ev) or Bolt.Palm.matches(ev)) and Bolt.Wire.paid(duel, ev):
 		return {}
 	if row.is_empty() or s.form not in row.forms or s.backfire or s.quality != RecognitionResult.Quality.CLEAN \
-			or (s.polarity != RecognitionResult.Polarity.NORMAL and not room.any_way() and not (s.subject == "size" and s.payload in ["ice", "fire", "water", "air", "telekinesis", "necromancy", "blades", "lightning", "levitation", "psychic", "metal", "life", "shadow", "blood", "earth", "arcane", "time", "gravity", "sound", "space"] and s.polarity == RecognitionResult.Polarity.REVERSED)) or s.power <= 0.0 or not is_finite(s.power) \
+			or (s.polarity != RecognitionResult.Polarity.NORMAL and not room.any_way() and not (s.subject == "size" and s.payload in ["ice", "fire", "water", "air", "telekinesis", "necromancy", "blades", "lightning", "levitation", "psychic", "metal", "life", "shadow", "blood", "earth", "arcane", "time", "gravity", "sound", "space", "illusion", "chaos", "light"] and s.polarity == RecognitionResult.Polarity.REVERSED)) or s.power <= 0.0 or not is_finite(s.power) \
 			or ev.result == null or ev.result.echo or ev.has_meta(&"unique_pair") or not live() \
 			or not is_instance_valid(ev.caster) or not is_instance_valid(ev.caster.f) or not ev.caster.f.alive or not room.can_cast(ev.caster.f) or not room.paid(ev):
 		return {}
@@ -248,6 +248,8 @@ func _contact(p: SolidPieces.Piece, hit: Dictionary) -> void:
 		if not is_instance_valid(p.get_meta(&"unique_pair")) or not p.get_meta(&"unique_pair").meets():
 			return
 		own = p.get_meta(&"unique_pair")
+		if own.has_meta(&"rolled_receipt"):
+			own = own.get_parent()
 	if own == null and p.school == "water" and p.form == "bolt" and not p.has_meta(&"mix") and not p.has_meta(&"school_trial") \
 			and hit.get("floor", false) and not hit.get("curtain", false) and live():
 		water_floor.splash_at(hit.at)

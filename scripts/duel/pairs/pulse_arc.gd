@@ -15,6 +15,8 @@ static func conductive(c: Node, f: Fighter) -> bool:
 		for p: VoxelPart in f.parts:
 			if not is_instance_valid(p) or p.missing or p.severed:
 				continue
+			if p.has_meta(&"ord_rubber_carom"):
+				continue
 			if float(Matter.current.read(p).wet) > 0.05:
 				return true
 			for plate: Dictionary in p.get_meta(&"armor", []):
@@ -95,6 +97,9 @@ static func chain(c: Node, start: Vector3, first: Fighter) -> void:
 				break
 			var p: VoxelPart = c.brushes(f, next.at, 0.32)
 			if p == null:
+				break
+			if p.has_meta(&"ord_rubber_carom"):
+				c.note("insulated",next.at)
 				break
 			c.jolt(f, p, next.at, d, float(c.cfg.chain_link_share), false)
 		else:

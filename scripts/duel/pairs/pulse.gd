@@ -74,6 +74,9 @@ func _land(at: Vector3, n: Vector3, d: Vector3, f: Fighter, p: VoxelPart, k: flo
 		if not home.can_hit(f) or DuelDodge.passing(f) or not is_instance_valid(p) or p.severed or warded(f, d, at, "lightning"):
 			return
 		if not struck.has(f.get_instance_id()):
+			if p.has_meta(&"ord_rubber_carom"):
+				note("insulated",at)
+				return
 			jolt(f, p, at, d, float(cfg.entry_k) * k, false)
 			note("entry", at)
 	else:

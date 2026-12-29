@@ -126,6 +126,7 @@ var _cover_profile := false
 const KILN := ["fire+alchemy","alchemy+fire","water+alchemy","alchemy+water","earth+alchemy","alchemy+earth"]
 const QUILL := ["air+alchemy","alchemy+air","ice+alchemy","alchemy+ice","telekinesis+alchemy","alchemy+telekinesis"]
 const TEMPER := ["blades+alchemy","alchemy+blades","fire+size","size+fire","water+size","size+water"]
+const AU_FILM := ["size+illusion", "chaos+size", "size+chaos", "light+size", "size+light", "alchemy+size"]
 const AT_FILM := ["size+gravity", "sound+size", "size+sound", "space+size", "size+space", "illusion+size"]
 const AS_FILM := ["earth+size", "size+earth", "size+arcane", "time+size", "size+time", "gravity+size"]
 const AR_FILM := ["size+shadow","life+size","size+life","blood+size","size+blood","arcane+size"]
@@ -281,6 +282,9 @@ func _run() -> void:
 	if OS.get_environment("PAIR_SCENE") in ["caliper","caliper_standard"]:
 		hour_set = CALIPER
 		hour_demo = true
+	if OS.get_environment("PAIR_SCENE") in ["au_standard","au_ray"]:
+		hour_set = AU_FILM
+		hour_demo = true
 	if OS.get_environment("PAIR_SCENE") in ["at_standard","at_ray"]:
 		hour_set = AT_FILM
 		hour_demo = true
@@ -329,7 +333,7 @@ func _run() -> void:
 		var blade := OS.get_environment("PAIR_SCENE") == "wounds" and _pair_id in ["blades+blood", "blood+blades"] and not film_endings and OS.get_environment("CAST") == ""
 		var pressure := OS.get_environment("PAIR_SCENE") == "pressure" and PRESSURE.has(_pair_id) and not film_endings and OS.get_environment("CAST") == ""
 		var fresh := stock or blade or pressure or ((cover or echo_demo or hour_demo) and OS.get_environment("CAST")=="")
-		if OS.get_environment("PAIR_SCENE") in ["quill_ray","ap_ray","aq_ray","ar_ray","as_ray","at_ray"]:
+		if OS.get_environment("PAIR_SCENE") in ["quill_ray","ap_ray","aq_ray","ar_ray","as_ray","at_ray","au_ray"]:
 			if not check(OS.get_environment("CAST") in ["","0"], "one held Ray per order"):
 				continue
 			fresh = false
@@ -362,8 +366,8 @@ func _session(id: String, single := -1) -> void:
 	var temper_demo := OS.get_environment("PAIR_SCENE")=="temper" and id in TEMPER
 	var temper_standard := OS.get_environment("PAIR_SCENE")=="temper_standard" and id in TEMPER
 	temper_demo = temper_demo or temper_standard
-	var aq_demo := (OS.get_environment("PAIR_SCENE") in ["aq_standard","aq_ray"] and id in AQ_FILM) or (OS.get_environment("PAIR_SCENE") in ["ar_standard","ar_ray"] and id in AR_FILM) or (OS.get_environment("PAIR_SCENE") in ["as_standard","as_ray"] and id in AS_FILM) or (OS.get_environment("PAIR_SCENE") in ["at_standard","at_ray"] and id in AT_FILM)
-	var ap_ray := (OS.get_environment("PAIR_SCENE")=="ap_ray" and id in AP_FILM) or (aq_demo and OS.get_environment("PAIR_SCENE") in ["aq_ray","ar_ray","as_ray","at_ray"])
+	var aq_demo := (OS.get_environment("PAIR_SCENE") in ["aq_standard","aq_ray"] and id in AQ_FILM) or (OS.get_environment("PAIR_SCENE") in ["ar_standard","ar_ray"] and id in AR_FILM) or (OS.get_environment("PAIR_SCENE") in ["as_standard","as_ray"] and id in AS_FILM) or (OS.get_environment("PAIR_SCENE") in ["at_standard","at_ray"] and id in AT_FILM) or (OS.get_environment("PAIR_SCENE") in ["au_standard","au_ray"] and id in AU_FILM)
+	var ap_ray := (OS.get_environment("PAIR_SCENE")=="ap_ray" and id in AP_FILM) or (aq_demo and OS.get_environment("PAIR_SCENE") in ["aq_ray","ar_ray","as_ray","at_ray","au_ray"])
 	var ap_demo := aq_demo or ap_ray or (OS.get_environment("PAIR_SCENE")=="ap_standard" and id in AP_FILM)
 	var caliper_demo := OS.get_environment("PAIR_SCENE") in ["caliper","caliper_standard"] and id in CALIPER or ap_demo
 	var plan: Dictionary = REMAINS.get(id, REMAINS_V.get(id, {}))
@@ -427,7 +431,11 @@ func _session(id: String, single := -1) -> void:
 		_stands = true
 	# Raise needs the School Lab. Both Bolts use the normal wide duel book.
 	var use_duel: bool = std and not (remains and plan.form == "raise")
-	m = await lab_match(casts[0][0], {"headless": false, "arena": String(shot.get("arena", "courtyard")) if OS.get_environment("ARENA") == "" else OS.get_environment("ARENA"), "pairs_both_seats": shot.get("both", false), "round_s": 300.0, "final_test_at_s": 290.0}.merged({"school_lab": false, "party": false, "foe": "still", "book": Wide.wide(), "clear_lane": true} if use_duel else ({"foe": "still"} if remains else {}), true))
+	var au_options := {}
+	if aq_demo and id in ["chaos+size","size+chaos"]:
+		au_options["seed"] = _au_room_seed(id)
+		check(au_options.seed>0,"au initial room seed "+id)
+	m = await lab_match(casts[0][0], {"headless": false, "arena": String(shot.get("arena", "courtyard")) if OS.get_environment("ARENA") == "" else OS.get_environment("ARENA"), "pairs_both_seats": shot.get("both", false), "round_s": 300.0, "final_test_at_s": 290.0}.merged(au_options).merged({"school_lab": false, "party": false, "foe": "still", "book": Wide.wide(), "clear_lane": true} if use_duel else ({"foe": "still"} if remains else {}), true))
 	if setup and OS.get_environment("PAIR_NOTES") == "1":
 		m.inputs[0].capture_mouse = false
 		m.inputs[0].set_process_input(false)
@@ -1378,7 +1386,9 @@ func _echo_watch(id: String,live: Dictionary) -> void:
 			live.cells[part.part_name] = int(rival.armor_cells([part.part_name]).on)
 		check(live.cells.get("torso",0)>0 and live.cells.get("shinR",0)>0 and live.cells.get("forearmR",0)>0,"echo equipped "+id)
 	pairs_of(m).said.connect(func(c: Node,what: String) -> void:
-		if c.ev!=live.get("receipt") or c.cast_id!=live.get("wanted",-1) or c.source!=m.wizard(0).f or c.spec.subject+"+"+c.spec.payload!=id:
+		if c.ev!=live.get("receipt") or c.cast_id!=live.get("wanted",-1) or c.source!=m.wizard(0).f:
+			return
+		if c.spec.subject+"+"+c.spec.payload!=id and not _au_delegate_note(c,id):
 			return
 		var value: Variant = c.told[what]
 		live.notes[what] = value
@@ -1441,6 +1451,8 @@ func _echo_watch(id: String,live: Dictionary) -> void:
 # the active lens once per completed render, separately from hit checks.
 func _caliper_monitor(live: Dictionary, foe: Fighter) -> Callable:
 	live.render = {"lens":0, "victim":0, "carrier":0, "load":0, "last":-1, "first":-1}
+	if live.get("aq","") in AU_FILM:
+		live.render.merge({"front":0})
 	if live.get("aq","") in AT_FILM:
 		live.render.merge({"front":0,"mouth":0})
 	if live.take=="ray":
@@ -1471,6 +1483,8 @@ func _caliper_drawn(live: Dictionary, foe: Fighter) -> void:
 				if mark.due>fall.age and cam.is_position_in_frustum(mark.at+UP*0.10) and cam.is_position_in_frustum(mark.at+UP*float(fall.cfg.drop_m)):
 					live.drop_frames += 1
 					break
+	if live.get("aq","") in ["light+size","chaos+size"]:
+		_au_front(cam,foe,live)
 	if live.get("aq","") in ["space+size","sound+size"]:
 		_at_surface_drawn(cam,live)
 	if live.has("aq"):
@@ -1563,7 +1577,7 @@ func _caliper_wall_check(id: String, live: Dictionary, h: HitEvent, p: VoxelPart
 # Each Caliper shot starts a fresh duel with a real drawing. The prop is
 # physical scenery. Only the paid pair may resize, move or claim it.
 func _caliper_gap(id: String, near_shot: bool) -> float:
-	if id in AQ_FILM or id in AR_FILM or id in AS_FILM or id in AT_FILM:
+	if id in AQ_FILM or id in AR_FILM or id in AS_FILM or id in AT_FILM or id in AU_FILM:
 		return _aq_gap(id,near_shot)
 	if id in AP_FILM:
 		return (3.0 if id=="size+blades" else 4.18) if near_shot else 9.83
@@ -1577,7 +1591,7 @@ func _caliper_gap(id: String, near_shot: bool) -> float:
 
 
 func _caliper_stage(id: String, foe: Fighter, live: Dictionary) -> void:
-	if id in AQ_FILM or id in AR_FILM or id in AS_FILM or id in AT_FILM:
+	if id in AQ_FILM or id in AR_FILM or id in AS_FILM or id in AT_FILM or id in AU_FILM:
 		_aq_stage(id,foe,live)
 		return
 	if id in AP_FILM:
@@ -3613,6 +3627,8 @@ func _ap_enter(id: String, c: Node, live: Dictionary) -> void:
 # Sample the live controller at physics rate. Count projected spans only
 # from the active lens after drawing, independent of the physics counts.
 func _ap_jet(c: Node, live: Dictionary) -> bool:
+	if live.get("aq","") in AU_FILM:
+		return _au_held(c,live) and not _au_stream(c).is_empty()
 	return is_instance_valid(c) and c.get_instance_id()==live.owner and c.cast_id==live.wanted and c.ev==live.receipt \
 		and c.source==m.wizard(0).f and not c.retired and c.held>0.0 and not _film_stream(c).is_empty() \
 		and c.ev.held_fn.is_valid() and c.ev.held_fn.call()
@@ -3643,7 +3659,7 @@ func _ap_ray_drawn(cam: Camera3D, foe: Fighter, live: Dictionary) -> void:
 		if cam.is_position_in_frustum(c.source.head.global_position) and cam.is_position_in_frustum(c.source.torso.global_position) \
 				and cam.is_position_in_frustum(foe.head.global_position) and cam.is_position_in_frustum(foe.torso.global_position):
 			live.render.both += 1
-	print("AT_RAY_PX " if live.get("aq","") in AT_FILM else "AS_RAY_PX " if live.get("aq","") in AS_FILM else "AR_RAY_PX " if live.get("aq","") in AR_FILM else ("AQ_RAY_PX " if live.has("aq") else "AP_RAY_PX "),live.get("aq",live.get("ap"))," ",_frame," ",start," ",end," ",contact)
+	print("AU_RAY_PX " if live.get("aq","") in AU_FILM else "AT_RAY_PX " if live.get("aq","") in AT_FILM else "AS_RAY_PX " if live.get("aq","") in AS_FILM else "AR_RAY_PX " if live.get("aq","") in AR_FILM else ("AQ_RAY_PX " if live.has("aq") else "AP_RAY_PX "),live.get("aq",live.get("ap"))," ",_frame," ",start," ",end," ",contact)
 
 
 func _ap_frame(id: String, foe: Fighter, live: Dictionary) -> void:
@@ -3753,6 +3769,8 @@ func _ap_view(id: String, foe: Fighter, live: Dictionary, cut: bool) -> void:
 	var focus := foe.torso.global_position
 	if live.take=="cross":
 		focus = focus.lerp(live.mid+UP,0.49)
+	if id=="size+illusion":
+		focus += UP*0.42
 	if id=="size+necromancy":
 		focus += UP*0.55
 	if id=="size+shadow":
@@ -3876,6 +3894,10 @@ func _ap_report(id: String, foe: Fighter, live: Dictionary, cb: Callable) -> voi
 # AQ uses the same real pen, paid controller releases, HitQueue observer,
 # camera and beam projection as AP. Only light and worn equipment are staged.
 func _aq_gap(id: String, near_shot: bool) -> float:
+	if id in AU_FILM:
+		if id=="size+chaos":
+			return 3.87 if near_shot else 8.58
+		return 4.43 if near_shot else 7.61
 	if id in AT_FILM:
 		if id=="size+space":
 			if OS.get_environment("PAIR_SCENE")=="at_ray":
@@ -3957,6 +3979,9 @@ func _aq_release(id: String, c: Node, live: Dictionary) -> void:
 	var read: RecognitionResult = c.ev.result
 	var slot := 0 if id.begins_with("size+") else 1
 	if read==null or read.glyphs.size()!=2 or read.glyphs[slot].symbol!="less_than" or read.glyphs[slot].polarity==RecognitionResult.Polarity.REVERSED:
+		return
+	if id in AU_FILM:
+		_au_release(id,c,live)
 		return
 	if (id in ["psychic+size","arcane+size"] and c.small) or (id not in ["shadow+size","psychic+size","arcane+size"] and c.reverse):
 		return
@@ -4065,7 +4090,9 @@ func _aq_frame(id: String, foe: Fighter, live: Dictionary) -> void:
 	var c: Node = live.get("actor") if is_instance_valid(live.get("actor")) else null
 	if c==null or c.cast_id!=live.wanted or c.ev!=live.receipt or c.source!=m.wizard(0).f:
 		return
-	if live.take=="ray":
+	if live.take=="ray" and id in AU_FILM:
+		_au_tick(c,foe,live)
+	elif live.take=="ray":
 		if _ap_jet(c,live):
 			live.hold.ticks += 1
 			live.hold.seconds = c.held
@@ -4074,7 +4101,10 @@ func _aq_frame(id: String, foe: Fighter, live: Dictionary) -> void:
 		elif live.hold.released and c.held<0.0 and _film_stream(c).is_empty():
 			live.hold.stopped = true
 	elif live.take=="cross":
-		_aq_enter(id,c,live)
+		if id in AU_FILM:
+			_au_cross(id,c,live)
+		else:
+			_aq_enter(id,c,live)
 		if id=="size+arcane" and live.get("clear",false) and not live.has("step_end") and live.hits.is_empty():
 			var advance := float(live.before.x)-foe.torso.global_position.x
 			if advance>=0.38:
@@ -4093,6 +4123,9 @@ func _aq_frame(id: String, foe: Fighter, live: Dictionary) -> void:
 		return
 	var n: Dictionary = live.notes
 	var who := foe.get_instance_id()
+	if id in AU_FILM:
+		_au_response(id,c,foe,live,hit,limb)
+		return
 	if id in AT_FILM:
 		_at_response(id,c,foe,live,hit,limb)
 		return
@@ -4185,7 +4218,7 @@ func _aq_frame(id: String, foe: Fighter, live: Dictionary) -> void:
 func _aq_report(id: String, foe: Fighter, live: Dictionary, cb: Callable) -> void:
 	if cb.is_valid():
 		RenderingServer.frame_post_draw.disconnect(cb)
-	var family := "at " if id in AT_FILM else "as " if id in AS_FILM else "ar " if id in AR_FILM else "aq "
+	var family := "au " if id in AU_FILM else "at " if id in AT_FILM else "as " if id in AS_FILM else "ar " if id in AR_FILM else "aq "
 	var tag := id+" "+String(live.take)
 	var profile := "headless" if DisplayServer.get_name()=="headless" else ("stills" if stills!="" else "render")
 	var stats: Dictionary = live.render
@@ -4203,7 +4236,8 @@ func _aq_report(id: String, foe: Fighter, live: Dictionary, cb: Callable) -> voi
 			and not r.get("blocked",false) and not r.get("stopped",false) and not r.get("stone",false) and not r.get("clot",false) \
 			and not r.get("cocoon",false) and not r.get("deflected",false),family+"queued receiver "+tag) and ok
 		seen[h] = true
-		contacts.append({"part":String(item.limb.part_name),"point":[h.point.x,h.point.y,h.point.z],"momentum":h.momentum()})
+		var actual: Vector3 = r.get("contact_point",h.point) if id in AU_FILM else h.point
+		contacts.append({"part":String(item.limb.part_name),"point":[actual.x,actual.y,actual.z],"momentum":h.momentum()})
 	var expected := 2 if id=="size+time" else 1
 	if id=="size+space":
 		if live.effect_name=="announced_drop":
@@ -4244,7 +4278,9 @@ func _aq_report(id: String, foe: Fighter, live: Dictionary, cb: Callable) -> voi
 	ok = check(live.response and live.effect_name!="" and not live.proof.is_empty(),family+"physical response "+tag) and ok
 	if profile=="render":
 		ok = check(stats.lens>=6 and stats.victim>=6 and live.effect_frames>=2,family+"drawn response "+tag) and ok
-		if id=="sound+size" and live.take=="close":
+		if id in ["chaos+size","light+size"] and live.take=="close":
+			ok = check(stats.front>=1,family+"drawn optical or acoustic front "+tag) and ok
+		elif id=="sound+size" and live.take=="close":
 			ok = check(stats.front>=1,family+"drawn pressure front "+tag) and ok
 		elif id=="space+size" and live.take=="close":
 			ok = check(stats.mouth>=6,family+"drawn exit warning "+tag) and ok
@@ -4252,7 +4288,7 @@ func _aq_report(id: String, foe: Fighter, live: Dictionary, cb: Callable) -> voi
 			ok = check(live.drop_frames>=6,family+"drawn overhead warning "+tag) and ok
 		elif live.take=="close":
 			ok = check(stats.carrier>0,family+"drawn carrier "+tag) and ok
-	print("AT_LENS " if id in AT_FILM else "AS_LENS " if id in AS_FILM else "AR_LENS " if id in AR_FILM else "AQ_LENS ",JSON.stringify({"id":id,"warnings":live.get("drop_frames",0),"contacts":contacts,"angle":live.take,"form":receipt.spec.form,"serial":live.wanted,"scene":OS.get_environment("PAIR_SCENE"),
+	print("AU_LENS " if id in AU_FILM else "AT_LENS " if id in AT_FILM else "AS_LENS " if id in AS_FILM else "AR_LENS " if id in AR_FILM else "AQ_LENS ",JSON.stringify({"id":id,"warnings":live.get("drop_frames",0),"contacts":contacts,"angle":live.take,"form":receipt.spec.form,"serial":live.wanted,"scene":OS.get_environment("PAIR_SCENE"),
 		"profile":profile,"samples":stats,"physics_hz":Engine.physics_ticks_per_second,"verified":ok,"hits":live.hits.size(),"effect":live.effect_frames,
 		"first":live.get("effect_start",-1),"last":live.get("effect_end",-1),"range":live.range_aq,"entry":live.entry,"growth":live.growth,
 		"hold":live.get("hold",{}),"approach":live.get("first_approach",0.0),"response":live.effect_name,"proof":live.proof,
@@ -4262,6 +4298,8 @@ func _aq_report(id: String, foe: Fighter, live: Dictionary, cb: Callable) -> voi
 # Bigfoot inherits ForceOrder, whose stream is stored in ray. Observe the
 # actual live segment in both the physics and post-draw callbacks.
 func _film_stream(c: Node) -> Dictionary:
+	if c.spec.subject+"+"+c.spec.payload in AU_FILM:
+		return _au_stream(c)
 	return c.ray if c.spec.subject=="arcane" and c.spec.payload=="size" else c.jet
 
 
@@ -4618,3 +4656,301 @@ func _at_surface_drawn(cam: Camera3D,live: Dictionary) -> void:
 			if q.due>c.age and q.gate.passes==0 and cam.is_position_in_frustum(q.exit):
 				live.render.mouth += 1
 				break
+
+
+# AU records only a real paid cast, its own queued wound and its living receiver.
+# Choose the initial room seed, never the outcome after a stroke. Use the same
+# Wager ticket in both rooms so the paid carrier's actual distance selects a band.
+func _au_room_seed(id: String) -> int:
+	const Draft := preload("res://scripts/duel/pairs/wild_draft.gd")
+	const Wager := preload("res://scripts/duel/pairs/prismatic_wager.gd")
+	var probe := Pairs.new()
+	var serial: int = probe.serial + 1
+	probe.free()
+	var draft: Dictionary = Tuning.value("lab.wild_draft")
+	var wager: Dictionary = Tuning.value("lab.prismatic_wager")
+	var pools: Dictionary = Tuning.value("combo.chaos.range_pools")
+	for seed_id in range(1,1025):
+		if id=="chaos+size":
+			var deal := Draft.opening(draft.pool,serial,seed_id,float(draft.tell))
+			if deal.id=="sound" and deal.tier==1:
+				return seed_id
+		else:
+			var hand := Wager.issue(pools,serial,seed_id,float(wager.tell))
+			if hand.near.id=="metal" and hand.far.id=="water" and hand.threshold>0.36 and hand.threshold<0.58:
+				return seed_id
+	return -1
+
+
+func _au_delegate_note(c: Node,id: String) -> bool:
+	if id not in ["chaos+size","size+chaos"] or c.get_meta(&"rolled_receipt","")!=id:
+		return false
+	var paid := c.get_parent()
+	return is_instance_valid(paid) and paid.actor==c and paid.ev==c.ev and paid.cast_id==c.cast_id \
+		and paid.spec.subject+"+"+paid.spec.payload==id and paid.source==c.source and is_same(paid.told,c.told)
+
+
+func _au_body(c: Node) -> Node:
+	if not is_instance_valid(c):
+		return null
+	var id: String = c.spec.subject+"+"+c.spec.payload
+	if id not in ["chaos+size","size+chaos"]:
+		return c
+	return c.actor if is_instance_valid(c.actor) and _au_delegate_note(c.actor,id) else null
+
+
+func _au_held(c: Node,live: Dictionary) -> bool:
+	var inner := _au_body(c)
+	return is_instance_valid(inner) and not inner.retired and inner.held>0.0 and c.get_instance_id()==live.owner \
+		and c.cast_id==live.wanted and c.ev==live.receipt and c.source==m.wizard(0).f and not c.retired \
+		and c.ev.held_fn.is_valid() and c.ev.held_fn.call()
+
+
+func _au_stream(c: Node) -> Dictionary:
+	var inner := _au_body(c)
+	if not is_instance_valid(inner):
+		return {}
+	if inner.spec.subject!="light":
+		return inner.jet
+	# Needle stores live optical pulses, never a continuous jet. Require the
+	# drawn endpoint to touch a surviving part of the actual rival.
+	if inner.held<0.0 or inner.streaks.is_empty():
+		return {}
+	var line: Dictionary = inner.streaks.back()
+	if inner.age-float(line.born)>=float(inner.cfg.get("streak_s",0.16)):
+		return {}
+	var foe := m.wizard(1).f
+	var part: VoxelPart = inner.brushes(foe,line.b,0.015)
+	var hit := {}
+	if is_instance_valid(part) and part.fighter==foe and not part.missing and not part.severed:
+		hit = {"fighter":foe,"part":part}
+	return {"from":line.a,"to":line.b,"hit":hit}
+
+
+func _au_tick(c: Node,foe: Fighter,live: Dictionary) -> void:
+	var inner := _au_body(c)
+	if not is_instance_valid(inner):
+		return
+	if _au_held(c,live):
+		live.hold.ticks += 1
+		live.hold.seconds = inner.held
+		if not _au_stream(c).is_empty() and _ap_contact(c,foe):
+			live.hold.contacts += 1
+	elif live.hold.released and inner.held<0.0 and _au_stream(c).is_empty():
+		live.hold.stopped = true
+
+
+func _au_release(id: String,c: Node,live: Dictionary) -> void:
+	var inner := _au_body(c)
+	if id=="size+chaos":
+		live.ticket = c.ticket.duplicate(true)
+	if live.take=="ray":
+		live.launched = c.spec.form=="beam" and is_instance_valid(inner) and inner.thrown.is_empty() and _ap_jet(c,live)
+		if is_instance_valid(inner):
+			inner.tree_exiting.connect(func() -> void:
+				if live.hold.released and inner.held<0.0 and _au_stream(inner).is_empty():
+					live.hold.stopped = true)
+		return
+	if live.take=="cross":
+		if not is_instance_valid(inner) or not inner.thrown.is_empty() or c.spec.form!="wall" or not c.struck.is_empty():
+			return
+		if id=="light+size":
+			live.alarm = 0.0
+			live.launched = inner.posts.size()>=3 and inner.posts.all(func(v): return v.is_finite())
+		else:
+			live.alarm = float(inner.cfg.arm_s)
+			live.launched = inner.age<live.alarm and inner.marks.size()>=3 and inner.marks.all(func(q): return q.at.is_finite() and q.due>inner.age)
+		return
+	if c.spec.form!="bolt":
+		return
+	if id=="chaos+size":
+		live.launched = is_instance_valid(inner) and inner.thrown.is_empty() and not inner.wave.is_empty() and inner.wave.reach>0.0 and inner.wave.b.is_finite()
+		return
+	if id=="light+size":
+		live.launched = c.thrown.is_empty() and not c.streaks.is_empty() and c.streaks[0].b.is_finite()
+		return
+	var p: SolidPieces.Piece
+	if id=="size+chaos":
+		if c.awake or is_instance_valid(c.actor):
+			return
+		p = c.active
+	elif c.thrown.size()==1:
+		p = c.thrown[0]
+	if not is_instance_valid(p) or not p.in_flight() or p.cast!=c.cast_id or p.caster!=c.source or p.get_meta(&"unique_pair",null)!=c:
+		return
+	live.projectile = p
+	live.r0 = p.radius
+	live.m0 = p.mass_kg
+	live.launched = not id.begins_with("size+") or p.has_meta(&"waxing_lens")
+
+
+func _au_cross(id: String,c: Node,live: Dictionary) -> void:
+	var inner := _au_body(c)
+	if not is_instance_valid(inner):
+		return
+	if id!="light+size":
+		_aq_enter(id,inner,live)
+		return
+	if not live.has("alarm") or live.has("clear") or inner.age<0.79:
+		return
+	live.entry = inner.posts.size()>=3 and inner.posts.all(func(v): return v.is_finite())
+	live.clear = live.hits.is_empty() and not live.notes.has("pressure") and c.struck.is_empty()
+	_step_in_until = clock+roundi(HZ*1.05)
+
+
+func _au_front(cam: Camera3D,foe: Fighter,live: Dictionary) -> void:
+	if live.take!="close" or not is_instance_valid(live.get("actor")):
+		return
+	var c: Node = live.actor
+	var inner := _au_body(c)
+	if not is_instance_valid(inner) or c.cast_id!=live.wanted or c.ev!=live.receipt or c.retired:
+		return
+	if live.aq=="chaos+size":
+		if live.hits.is_empty() and not inner.wave.is_empty() and inner.wave.a.distance_to(inner.wave.b)>0.0 and cam.is_position_in_frustum(inner.wave.b):
+			live.render.front += 1
+	elif not inner.streaks.is_empty():
+		var ray: Dictionary = inner.streaks.back()
+		if cam.is_position_in_frustum(ray.b) and is_instance_valid(inner.brushes(foe,ray.b,0.015)):
+			live.render.front += 1
+
+
+func _au_response(id: String,c: Node,foe: Fighter,live: Dictionary,hit: Dictionary,limb: VoxelPart) -> void:
+	const Pad := preload("res://scripts/duel/pairs/rubber_plate.gd")
+	var who := foe.get_instance_id()
+	var n: Dictionary = live.notes
+	var inner := _au_body(c)
+	var spot: Vector3 = hit.result.get("contact_point",hit.event.point)
+	if not is_instance_valid(inner) or n.get("pressure")!=who or n.get("paid_off")!=foe or not spot.is_finite():
+		return
+	if not c.struck.has(who) or inner.ev!=live.receipt or inner.cast_id!=live.wanted or limb.fighter!=foe:
+		return
+	var proof: Dictionary = live.proof
+	proof["receiver"] = String(limb.part_name)
+	live.range_aq = float(n.get("scale_hit",0.0))
+	if id in ["chaos+size","size+chaos"]:
+		if n.get("rolled")!=c.settled or c.settled!=inner.spec.subject+"+"+inner.spec.payload or inner.spec.size_class!=c.tier:
+			return
+		if inner.budget>float(c.home.room.limits().max_J)+0.001 or not is_equal_approx(inner.budget,c.budget):
+			return
+		# The rolled child and the payer share one budget, never a sum.
+		live.cap = c.budget
+		proof["order"] = c.settled
+		proof["tier"] = c.tier
+		proof["seed"] = c.home.room.seed_of()
+		proof["tell"] = c.hint
+		proof["serial"] = inner.cast_id
+		proof["room_cap"] = c.home.room.limits().max_J
+	match id:
+		"size+illusion":
+			var giant: Dictionary = c.giants.get(who,{})
+			if n.get("giant")!=who or giant.is_empty() or giant.f!=foe or giant.owned or giant.end<=c.age:
+				return
+			var image: Node3D = giant.copy
+			if not is_instance_valid(image) or image._caster!=foe or not image.is_visible_in_tree():
+				return
+			if giant.k<=1.07 or not image.scale.is_equal_approx(Vector3.ONE*float(giant.k)):
+				return
+			proof["giant_k"] = giant.k
+			proof["height_m"] = image.global_position.y-float(giant.base.y)
+			live.focus_ap = image.global_position
+			live.effect_name = "giant_decoy"
+		"chaos+size":
+			var change: Dictionary = inner.changes.get(who,{})
+			if c.settled!="sound+size" or change.is_empty() or change.f!=foe or inner.age>=float(change.end):
+				return
+			if foe.get_meta(&"measure_owner",0)!=inner.get_instance_id() or limb.get_meta(&"measure_limb_owner",0)!=inner.get_instance_id():
+				return
+			if not n.has("pitch") or change.k>=1.0 or foe.torso.mass>=live.torso_mass or not is_equal_approx(float(foe.torso.get_meta(&"measure_bulk",1.0)),float(change.k)):
+				return
+			proof["pitch"] = float(n.pitch)
+			proof["bulk"] = change.k
+			proof["before_kg"] = live.torso_mass
+			proof["after_kg"] = foe.torso.mass
+			live.focus_ap = limb.global_position
+			live.effect_name = "rolled_shrink"
+		"size+chaos":
+			if not live.has("ticket") or c.ticket!=live.ticket or not c.awake:
+				return
+			var far: bool = c.tape.far
+			var chosen: Dictionary = c.ticket.far if far else c.ticket.near
+			if chosen.id!=c.tape.id or c.settled!="size+"+chosen.id:
+				return
+			var distance: float = float(n.get("settled_m",c.ev.tip.distance_to(c.ev.lock_point)))
+			var chance := smoothstep(1.85,Tuning.f("size.grow_range_m"),distance)
+			if far!=(float(c.ticket.threshold)<chance):
+				return
+			if c.spec.form=="bolt" and (not n.has("settled_m") or not inner.has_meta(&"rolled_arrival") or not is_same(c.active,live.get("projectile"))):
+				return
+			proof["distance_m"] = distance
+			proof["threshold"] = c.ticket.threshold
+			proof["chance"] = chance
+			proof["far"] = far
+			if far:
+				if n.get("soaked")!=limb or not is_instance_valid(Matter.current):
+					return
+				var wet := float(Matter.current.read(limb).wet)
+				if wet<=0.0:
+					return
+				proof["wet"] = wet
+				live.effect_name = "far_soak"
+			else:
+				if n.get("bare")!=who or not n.has("drive") or n.has("plate"):
+					return
+				var travel := foe.torso.linear_velocity.x
+				if travel<=0.18:
+					return
+				proof["drive"] = float(n.drive)
+				proof["speed_mps"] = maxf(float(proof.get("speed_mps",0.0)),travel)
+				live.effect_name = "near_shove"
+			live.focus_ap = limb.global_position
+		"light+size":
+			var half: Dictionary = c.halves.get(who,{})
+			if half.is_empty() or half.f!=foe or half.own or half.end<=c.age or half.k<=1.0 or n.get("pit")!=limb:
+				return
+			if foe.get_meta(&"ord_lit_half",null)!=c or foe.get_meta(&"measure_owner",0)!=live.owner:
+				return
+			var delta := 0.0
+			for row: Array in half.parts:
+				var part: VoxelPart = row[0]
+				if not is_instance_valid(part) or part.fighter!=foe or not is_equal_approx(float(part.get_meta(&"measure_bulk",1.0)),float(half.k)):
+					return
+				delta += float(row[1])
+			var input := Vector3.RIGHT.rotated(UP,foe.yaw)+UP
+			var curve: Vector3 = c.walk_curve(foe,input)
+			if delta<=0.0 or curve.distance_to(input)<=0.015 or not is_equal_approx(input.y,curve.y):
+				return
+			proof["side"] = half.side
+			proof["parts"] = half.parts.size()
+			proof["added_kg"] = delta
+			proof["curve"] = curve.distance_to(input)
+			proof["jump_error"] = absf(input.y-curve.y)
+			live.focus_ap = limb.global_position
+			live.effect_name = "weighted_half"
+		"size+light":
+			var eyes: Dictionary = foe.get_meta(&"paired_light_reveal",{})
+			if not eyes.has(live.owner) or eyes[live.owner].get_ref()!=c or c.shown.get(who)!=foe or n.get("exposed")!=who:
+				return
+			for q: Dictionary in c._sources():
+				var skin: Vector3 = c.skin_at(foe,q.at)
+				var lit: float = q.at.distance_to(skin)
+				if lit>float(q.r) or not c.sees(q.at,skin):
+					continue
+				proof["distance_m"] = lit
+				proof["radius_m"] = q.r
+				live.focus_ap = skin
+				live.effect_name = "revealed_skin"
+				break
+		"alchemy+size":
+			var pad: Dictionary = limb.get_meta(&"ord_rubber_carom",{})
+			if not Pad.live(c,pad) or pad.owner!=live.owner or pad.p!=limb or pad.f!=foe or pad not in c.pads or not pad.hook.is_valid():
+				return
+			if n.get("rubber_on")!=limb or n.get("contact")!=limb:
+				return
+			if live.take=="cross" and n.get("rebound")!=who:
+				return
+			proof["pad_s"] = float(pad.end)-float(pad.started)
+			proof["rebound"] = n.get("rebound")==who
+			live.focus_ap = limb.global_position
+			live.effect_name = "rubber_guard"
+	if live.focus_ap.is_finite():
+		live.response = true

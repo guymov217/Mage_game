@@ -268,6 +268,9 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 		cast["touched"] = touched
 	# Damage scales per side, momentum still moves the whole body.
 	var push_J := (ev.momentum() if J < 0.0 else J) if point_J < 0.0 else point_J
+	if part.has_meta(&"ord_rubber_carom"):
+		var rubber: Dictionary = part.get_meta(&"ord_rubber_carom")
+		rubber.hook.call(rubber,ev,h)
 	if ev.kind == "push" and ClothLayer.on():
 		var wet_k := ClothLayer.push_k(f)
 		h.impulse = float(h.impulse) * wet_k

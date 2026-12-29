@@ -123,6 +123,9 @@ static func segment(c: Node, a: Vector3, b: Vector3, previous := {}, toward := {
 		var row := _end(a, at, "wet" if wet(c, f) else "body", h.collider, h.normal)
 		row.part = p.host_part(int(h.get("shape", -1)))
 		row.f = f
+		if is_instance_valid(row.part) and row.part.has_meta(&"ord_rubber_carom"):
+			c.note("insulated",at)
+			return _end(a,at,"grounded",h.collider,h.normal)
 		return row
 	var hit := _end(a, at, "ground" if (h.normal as Vector3).y > 0.6 else "wall", h.collider, h.normal)
 	var prop := SolidPieces.breakable_of(h.collider)

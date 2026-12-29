@@ -783,6 +783,12 @@ func _go_out(ev: CastEvent) -> void:
 				ev.lock_point += start-ev.tip
 				ev.tip = start
 				ev.set_meta(&"ord_sleeve_fire",link.get_instance_id())
+	if not spec.backfire and spec.form in ["bolt","beam","burst"] and is_instance_valid(wizard) and is_instance_valid(wizard.f) and wizard.f.has_meta(&"ord_lit_half"):
+		var lamp_side: Variant = wizard.f.get_meta(&"ord_lit_half")
+		if is_instance_valid(lamp_side):
+			lamp_side.launch_half(wizard.f,wizard.wand_side(),ev)
+			if spec.form == "beam" and not _beam.is_empty():
+				_beam.dir = ev.aim_dir
 	if spec.form == "wall":
 		_raised_wall(ev)
 	if show_placeholder and wizard.get_parent() != null:

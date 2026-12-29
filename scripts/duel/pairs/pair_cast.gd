@@ -36,7 +36,8 @@ var struck := {}
 
 
 func start() -> void:
-	call(spec.form)
+	if not has_meta(&"rolled_arrival"):
+		call(spec.form)
 
 
 func water(_at: Vector3, _r: float) -> void: pass
@@ -247,7 +248,7 @@ func strike(f: Fighter, part: VoxelPart, at: Vector3, way: Vector3, J: float, sc
 	h.mass_kg = J / float(cfg.strike_mps)
 	h.can_sever = false
 	h.set_meta("no_auto_ignite", true)
-	h.set_meta(&"pair", spec.subject + "+" + spec.payload)
+	h.set_meta(&"pair", get_meta(&"rolled_receipt",spec.subject + "+" + spec.payload))
 	if not home.room.strike(self, f, h, J):
 		HitQueue.current.push(h, f, part, J, at, cast_id, way)
 	struck[f.get_instance_id()] = true

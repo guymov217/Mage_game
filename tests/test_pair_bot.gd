@@ -1780,7 +1780,10 @@ func test_size_drawing_well_pitch_gate_and_school_parade() -> void:
 	var gate_bolt: Dictionary = decide.call(BOOK.sleeve_gate, shield, "bolt")
 	t.eq(gate_bolt.symbols, BOOK.warp_weft, "other side of the guard")
 	t.eq(decide.call(BOOK.warp_weft, quiet, "beam").symbols, BOOK.sleeve_gate, "draw a sustained opening at a still target")
+	# Both orders offer a running Rune. Choose the unique Nova first so the live repeat rule selects the other order.
+	t.eq(decide.call(BOOK.lens_parade, rush, "nova").symbols, BOOK.looming, "the close Nova belongs to Size first")
 	t.eq(decide.call(BOOK.lens_parade, runner, "rune").symbols, BOOK.lens_parade, "place a figure on the running line")
+	t.eq(decide.call(BOOK.looming, rush, "burst").symbols, BOOK.lens_parade, "a close fan requires Illusion first")
 	t.eq(decide.call(BOOK.downbeat, shield, "bolt"), plain, "both tonal orders stop for this Ward")
 	t.eq(decide.call(BOOK.pitchglass, jumper, "rune"), plain, "a floating foot cannot spring the tone")
 	t.eq(decide.call(BOOK.lens_parade, escape, "burst"), plain, "too far for a fan")
@@ -1807,6 +1810,68 @@ func test_size_drawing_well_pitch_gate_and_school_parade() -> void:
 	foot = runner.pos + step * 2.6 * (age + wait) * lead
 	foot.y = float(me.floor_y)
 	t.check(wall_point.is_equal_approx(foot), "place the side opening across the visible run, beyond a defensive wall")
+	m.casters[1].forms_allowed = []
+	await Kit.close(self, m)
+
+func test_size_looming_a_wager_lamps_and_alchemy() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "runner observed by the bot"):
+		await Kit.close(self, m)
+		return
+	m.bot._seen["incoming"] = []
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).slide(UP).normalized()
+	runner.facing = atan2(-axis.x, -axis.z)
+	var rush := runner.merged({"pos": me.pos + axis * 2.7}, true)
+	var quiet := runner.merged({"vel": Vector3.ZERO}, true)
+	var idle := quiet.merged({"pos": me.pos + axis * 8.4}, true)
+	var escape := runner.merged({"pos": me.pos + axis * 8.4}, true)
+	var shield := idle.merged({"ward": true}, true)
+	var none := {"size+illusion": "", "chaos+size": "", "size+chaos": "",
+		"light+size": "", "size+light": "", "alchemy+size": ""}
+	_shadow_plays(sense, me, rush, "an oncoming threat is close", {
+		"size+illusion": "nova", "chaos+size": "burst", "size+chaos": "nova",
+		"light+size": "burst", "size+light": "burst", "alchemy+size": "burst"})
+	_shadow_plays(sense, me, runner, "choose a crossing on the ground", {
+		"size+illusion": "rune", "chaos+size": "wall", "size+chaos": "rune",
+		"light+size": "wall", "size+light": "rune", "alchemy+size": "wall"})
+	_shadow_plays(sense, me, quiet, "hold a beam on a still opponent", {
+		"size+illusion": "beam", "chaos+size": "beam", "size+chaos": "beam",
+		"light+size": "beam", "size+light": "beam", "alchemy+size": "beam"})
+	_shadow_plays(sense, me, idle, "beyond close reach", {
+		"size+illusion": "bolt", "chaos+size": "bolt", "size+chaos": "bolt",
+		"light+size": "bolt", "size+light": "bolt", "alchemy+size": "bolt"})
+	_shadow_plays(sense, me, escape, "only a travelling bolt or light ray can reach the far runner", {
+		"size+illusion": "bolt", "chaos+size": "bolt", "size+chaos": "bolt",
+		"light+size": "bolt", "size+light": "bolt", "alchemy+size": "bolt"})
+	_shadow_plays(sense, me, shield, "front guards deny all ordinary attack plans", {
+		"size+illusion": "", "chaos+size": "", "size+chaos": "",
+		"light+size": "", "size+light": "", "alchemy+size": ""})
+	var jumper := runner.merged({"airborne": true}, true)
+	_shadow_plays(sense, me, jumper, "a crossing has no grounded footfall", none)
+	for scene: Dictionary in [rush, runner, quiet, idle, escape, jumper]:
+		_shadow_plays(sense, me, scene, "no offensive choice disguised as a coat", none, ["imbue"])
+	var plain := {"symbols": ["square"], "ending": "rune"}
+	var decide := func(hand: Array, foe: Dictionary, ending: String) -> Dictionary:
+		m.casters[1].forms_allowed = [ending]
+		for _attempt in 48:
+			var plan := sense.attack(me, foe, hand, plain)
+			if plan != plain:
+				t.eq(plan.ending, ending, "commit to a permitted ending")
+				return plan
+		return plain
+	t.eq(decide.call(BOOK.lens_parade, rush, "nova").symbols, BOOK.looming, "watch the close approach behind tall images")
+	t.eq(decide.call(BOOK.prismatic_wager, runner, "wall").symbols, BOOK.wild_draft, "make the crossing the wager")
+	t.eq(decide.call(BOOK.wild_draft, runner, "rune").symbols, BOOK.prismatic_wager, "hold the roll for a footfall")
+	t.eq(decide.call(BOOK.penlight, runner, "wall").symbols, BOOK.lopsided, "spread the light across a running lane")
+	t.eq(decide.call(BOOK.lopsided, runner, "rune").symbols, BOOK.penlight, "change the light with the range of the trigger")
+	t.eq(decide.call(BOOK.rubber_carom, runner, "wall").symbols, BOOK.rubber_carom, "leave a yielding wall across the route")
+	t.eq(decide.call(BOOK.wild_draft, shield, "bolt"), plain, "neither wager beats a ready Ward")
+	t.eq(decide.call(BOOK.penlight, jumper, "rune"), plain, "no light trigger without a landing")
+	t.eq(decide.call(BOOK.rubber_carom, escape, "burst"), plain, "too far for the short fan")
+	t.eq(decide.call(["less_than"], runner, "wall"), plain, "one mark cannot complete a pair")
 	m.casters[1].forms_allowed = []
 	await Kit.close(self, m)
 
