@@ -596,6 +596,11 @@ func press(h: int) -> void:
 			caster.fire()        # (refused under the Ward: then it was only consumed)
 		"idle":
 			if can_begin(h):
+				if wizard!=null and is_instance_valid(wizard.f) and wizard.f.has_meta(&"ord_false_wand"):
+					var bluff: Variant = wizard.f.get_meta(&"ord_false_wand")
+					if is_instance_valid(bluff) and bluff.consume_image(wizard.f):
+						_consumed[h] = true
+						return
 				begin(h)
 			else:
 				_consumed[h] = true
