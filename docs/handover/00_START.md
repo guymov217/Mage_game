@@ -1,6 +1,6 @@
 # Ordan · Continue here, Claude Code
 
-**29 December 2026, 23:48 Israel · 477 of 756 ordered pairs verified.** The count includes 285 earlier approvals and 192 focused local approvals. 279 remain, including one paused. The 408–457 films were verified and delivered. Twenty approvals count toward the next 50. Next threshold 507, 30 more. No full merge test yet.
+**29 December 2026, 23:55 Israel · 477 of 756 ordered pairs verified.** The count includes 285 earlier approvals and 192 focused local approvals. 279 remain, including one paused. The 408–457 films were verified and delivered. Twenty approvals count toward the next 50. Next threshold 507, 30 more. No full merge test yet.
 
 ## Open the right checkout
 
@@ -8,7 +8,7 @@ This documentation branch carries the handover only. The current code is in the 
 
 1. At the local Codex project root read the last entries of `work/ordan_continuity.md`. Run `git -C outputs/Mage_game worktree list`. Find `focusRelay29BL` for BZ and CA on the dedicated development drive. Check `git status -sb` and `git log -3 --oneline` in the named worktrees. Preserve newer edits and active runs.
 2. From the project root run `python -B -X utf8 work/ordan_combo_status.py` to read the private evidence ledger. The BV, BW and BX proofs are already in the private ledger. Use `nextBV29/proof_batch.py bv bw` from the BE worktree only if auditing them.
-3. If a worktree is missing, recover the pinned refs from the local Git common directory. A verified incremental backup beside the local and evidence directories, `Ordan-resume-477-BL1.bundle`, contains AW, AX, AT, AY, BA, AZ, BB, BC, BD, BE, BF, BG, BH, BI, BJ, BK and BL below. It requires `a6145c9b7599bf7a340a58fb196ec5a42562b53a` from `origin/game/aq-ar-proof-2026-12-29`. Run `git bundle verify <bundle>`, then `git bundle list-heads <bundle>`. Fetch selected refs into fresh recovery branches only. Backup SHA-256 `a56bc6867ee791e69eb54feae83a661946fb22190ad4a5616a563d6d74e610c7`. Evidence and the orchestration scripts stay on the development machine.
+3. If a worktree is missing, recover the pinned refs from the local Git common directory. A verified incremental backup beside the local and evidence directories, `Ordan-resume-477-BN1.bundle`, contains AW, AX, AT, AY, BA, AZ, BB, BC, BD, BE, BF, BG, BH, BI, BJ, BK, BL, BM and BN below. It requires `a6145c9b7599bf7a340a58fb196ec5a42562b53a` from `origin/game/aq-ar-proof-2026-12-29`. Run `git bundle verify <bundle>`, then `git bundle list-heads <bundle>`. Fetch selected refs into fresh recovery branches only. Backup SHA-256 `e538ca11a86443d79e27207ba359cc34d06eb829d90f5829cc571d20cc4b9ed4`. Evidence and the orchestration scripts stay on the development machine.
 
 ## Completed
 
@@ -41,7 +41,9 @@ BY has six verified orders in the ledger. BK3 reproduced an Animation → Ice st
 
 ## Resume here · BZ and CA
 
-BL0 carries the tested recognition change, all 16 BJ5 repair paths, four beam drawing routines from BI3 and five camera and sound test files. The first import failed in woken_figure.gd. Source `e29a44135bcc0ffc82f7256d221c024cb5a93d20` fixed the inferred boolean. BL1 registered 39 new scripts in its isolated cache. The focused run started with two drawing groups and four combat groups. Inspect the jobs and `nextBZ29/proof_bl.py` before any retries. Do not reinstall or restart successful groups. Rain Hedge Wall has a low recoil reading in the first wizard run. Inspect physical contact rather than reducing the criterion. Next check only affected forms, real prop sources, bot duels, sound and sustained Ray views. None of these 12 drafts is counted yet. Reserve full regression for the merge.
+BL0 carries the tested recognition change, all 16 BJ5 repair paths, four beam drawing routines from BI3 and five camera and sound test files. The first import failed in woken_figure.gd. Source `e29a44135bcc0ffc82f7256d221c024cb5a93d20` fixed the inferred boolean. BL1 registered 39 new scripts in its isolated cache. The two BL1 drawing groups passed 288 of 288 first attempts, confirmed by `nextBZ29/proof_all_pen.py`. Retain those receipts. Check which of the four BL combat groups have closed with `nextBZ29/proof_bl.py`. Keep successful methods and individual forms. Only retry failures and directly affected cases in BO on game/bz-ca-repairs-2026-12-29, initially at BL1.
+
+BM1 and BN1 include the missing Seed Ice grip values, first prop contact recoil and the narrowed Cinder Chair impulse on held and raised hits. Their audio, duel and camera queues were launched. Inspect actual jobs before dispatching more. Check stock placement, Rain Hedge wall entry, Imbue timing and wall visibility at twelve metres. Verify the fixes in BO too. None of these 12 drafts is counted yet. Reserve full regression for the merge.
 
 | Worktree | Branch | Pinned local commit |
 |---|---|---|
@@ -62,6 +64,8 @@ BL0 carries the tested recognition change, all 16 BJ5 repair paths, four beam dr
 | BJ | game/bx-by-repairs-2026-12-29 | 359496a893aa734373ebff39d24d0877b6964407 |
 | BK | game/bx-by-audio-fix-2026-12-29 | c75bb78d3237eefc88edd05f168c3022f399e2eb |
 | BL | game/bz-ca-focus-2026-12-29 | ca57eb23591437925901ff361118e01b78b4d980 |
+| BM | game/bz-ca-sound-2026-12-29 | 3fda689d1b910c466d25260b3a3cb8a8a7505859 |
+| BN | game/bz-ca-contact-2026-12-29 | 441c2af0e0f47233000eb1ccd3d5db6be7dc3306 |
 
 ## Rules for each completed task
 
