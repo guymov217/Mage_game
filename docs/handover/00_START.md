@@ -1,6 +1,6 @@
 # Ordan · Continue here, Claude Code
 
-**30 December 2026, 00:45 Israel · 489 of 756 ordered pairs verified.** This includes 285 earlier approvals and 204 focused approvals. 267 remain, one paused. Films delivered through 457. Next delivery at 507, 18 more. Full regression is reserved for final integration.
+**30 December 2026, 00:49 Israel · 489 of 756 ordered pairs verified.** This includes 285 earlier approvals and 204 focused approvals. 267 remain, one paused. Films delivered through 457. Next delivery at 507, 18 more. Full regression is reserved for final integration.
 
 ## Resume CB and CC
 
@@ -8,11 +8,11 @@ The game changes are local. This remote branch contains documentation only. Star
 
 - All 30 scripts compiled. The Living Tell Imbue fix on local `game/cb-cc-pen-2026-12-30` at `341e9d8ee22294df8a12cc12c17cf308c5ea57f9` passed the original miss and six controls. The paid drawing set is 288 of 288, including 287 retained tests.
 - Local branch `game/cb-cc-repairs-2026-12-30` at `5233ebe264a79433fce60873a70682ef2166e07b` removes the temporary selectors after all 178 scoped methods, 168 physical cases, 24 controls and 30 Wall comparisons passed. False Gate now draws the Ray from its wizard. Shuffled Return uses silver hourglasses with a gold warning reserved for the actual replay.
-- All 72 live audio cases passed. All 24 CB views were reviewed, including the repaired False Gate Ray. Keep the Late Double Ray open until the revised visual is checked. The omega that was read as C in a bot duel now passes its exact original packet, nine controls and a repeat of the affected duel on local `game/cb-cc-pen-2026-12-30` at `7f79330043e287c1be1e8d73b2fa757561bce60c`. Finish outstanding duels and review the CC camera checks. None of these twelve orders is counted yet.
+- All 72 live audio cases passed. All 24 CB views were reviewed, including the repaired False Gate Ray. CC passed 23 of 24 camera checks. Recheck the revised Late Double Ray only on local `game/cb-cc-contact-2026-12-30` at `62417c3535141fe50235580b8ffc76397a8e4707`. The omega that was read as C in a bot duel now passes its exact original packet, nine controls and a repeat of the affected duel on local `game/cb-cc-pen-2026-12-30` at `7f79330043e287c1be1e8d73b2fa757561bce60c`. Finish outstanding duels. False Gate Bolt missed all 20 paid attempts. Inspect bot targeting of the floor gate, retain the misses and check the corrected aim separately. None of these twelve orders is counted yet.
 
 ## Preparing CD and CE
 
-The next local base is `game/cd-ce-focus-2026-12-30` at `dd185ede52f1c7031e4b0a78b68f3e52a8ea4938`. It carries the clean combat code, the Living Tell fix and the camera and sound tests. Preserve the Twin Halves camera adjustment. Carry the verified omega correction and later confirmed camera revisions forward before integration.
+All 33 new scripts compiled on local `game/cd-ce-focus-2026-12-30` at `9de0ec0ac1702fbebd78b38320d355774fe459b2`. Review the 179 scoped methods and 288 paid drawings as they finish. No approvals from this group yet. This branch carries the clean combat code, the Living Tell fix and the camera and sound tests. Preserve the Twin Halves camera adjustment. Carry the verified omega correction and later confirmed camera revisions forward before integration.
 
 ## Rules for each completed task
 
