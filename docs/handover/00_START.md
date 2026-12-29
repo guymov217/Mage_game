@@ -1,6 +1,6 @@
 # Ordan · Continue here, Claude Code
 
-**30 December 2026, 00:52 Israel · 489 of 756 ordered pairs verified.** This includes 285 earlier approvals and 204 focused approvals. 267 remain, one paused. Films delivered through 457. Next delivery at 507, 18 more. Full regression is reserved for final integration.
+**30 December 2026, 00:57 Israel · 489 of 756 ordered pairs verified.** This includes 285 earlier approvals and 204 focused approvals. 267 remain, one paused. Films delivered through 457. Next delivery at 507, 18 more. Full regression is reserved for final integration.
 
 ## Resume CB and CC
 
@@ -8,11 +8,13 @@ The game changes are local. This remote branch contains documentation only. Star
 
 - All 30 scripts compiled. The Living Tell Imbue fix on local `game/cb-cc-pen-2026-12-30` at `341e9d8ee22294df8a12cc12c17cf308c5ea57f9` passed the original miss and six controls. The paid drawing set is 288 of 288, including 287 retained tests.
 - Local branch `game/cb-cc-repairs-2026-12-30` at `5233ebe264a79433fce60873a70682ef2166e07b` removes the temporary selectors after all 178 scoped methods, 168 physical cases, 24 controls and 30 Wall comparisons passed. False Gate now draws the Ray from its wizard. Shuffled Return uses silver hourglasses with a gold warning reserved for the actual replay.
-- All 72 live audio cases passed. All 24 CB views were reviewed, including the repaired False Gate Ray. CC passed 23 of 24 camera checks. Recheck the revised Late Double Ray only on local `game/cb-cc-contact-2026-12-30` at `62417c3535141fe50235580b8ffc76397a8e4707`. The omega that was read as C in a bot duel now passes its exact original packet, nine controls and a repeat of the affected duel on local `game/cb-cc-pen-2026-12-30` at `7f79330043e287c1be1e8d73b2fa757561bce60c`. Finish outstanding duels. False Gate Bolt missed all 20 paid attempts. The bot now targets the floor for this Bolt on local `game/cb-cc-sound-2026-12-30` at `6a3867980c1935cb8efd1dc58f600e578802d38d`. Keep all misses. Check the aim control and four additional duels before accepting the change. Dust Drop hit in its first supplement and requires no change. None of these twelve orders is counted yet.
+- All 72 live audio cases passed. All 24 CB views were reviewed, including the repaired False Gate Ray. CC passed 23 of 24 camera checks. Recheck the revised Late Double Ray only on local `game/cb-cc-contact-2026-12-30` at `62417c3535141fe50235580b8ffc76397a8e4707`. The omega that was read as C in a bot duel now passes its exact original packet, nine controls and a repeat of the affected duel on local `game/cb-cc-pen-2026-12-30` at `7f79330043e287c1be1e8d73b2fa757561bce60c`. CC passed 24 duels with 46 releases and 16 damaging contacts, including a replacement for the single failed seed. False Gate Bolt missed all 20 paid attempts. The bot now targets the floor for this Bolt on local `game/cb-cc-sound-2026-12-30` at `6a3867980c1935cb8efd1dc58f600e578802d38d`. The direct aiming control passed. The simulator declined a seed outside its range before starting any duel. Replay only affected seeds 13 to 16 and preserve the original misses. Dust Drop hit in its first supplement and requires no change. None of these twelve orders is counted yet.
 
 ## Preparing CD and CE
 
-All 33 new scripts compiled on local `game/cd-ce-focus-2026-12-30` at `9de0ec0ac1702fbebd78b38320d355774fe459b2`. Review the 179 scoped methods and 288 paid drawings as they finish. Investigate False Wounds Nova misread as Illusion and Air, and the timing of the Own Replay Wall entry test. No approvals from this group yet. This branch carries the clean combat code, the Living Tell fix and the camera and sound tests. Preserve the Twin Halves camera adjustment. Carry the verified omega correction and later confirmed camera revisions forward before integration.
+All 33 new scripts compiled on local `game/cd-ce-focus-2026-12-30` at `9de0ec0ac1702fbebd78b38320d355774fe459b2`. 287 of 288 paid drawings were correct. Review exceptions from the 179 scoped methods as they finish. Investigate False Wounds Nova misread as Illusion and Air, and the timing of the Own Replay Wall entry test. No approvals from this group yet. This branch carries the clean combat code, the Living Tell fix and the camera and sound tests. Preserve the Twin Halves camera adjustment. Carry the verified omega correction and later confirmed camera revisions forward before integration.
+
+Local `game/cd-ce-sound-2026-12-30` at `529b71537f5bf1b6fa9b1b671f7594165812e47d` adds the CD and CE audio tests. Local `game/cd-ce-contact-2026-12-30` at `acb4d866c92bc08636a7c6d9becc2afb4d1ff695` prepares camera checks and beam visuals. Both still require runtime verification.
 
 ## Rules for each completed task
 
