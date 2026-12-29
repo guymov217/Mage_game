@@ -193,6 +193,9 @@ func wand_hand() -> int:
 			return Stroke.Hand.RIGHT
 		if wizard.f.weapons.get("L") != null:
 			return Stroke.Hand.LEFT
+		var spare: String = preload("res://scripts/duel/pairs/pick_claim.gd").bare(wizard)
+		if spare!="":
+			return Stroke.Hand.LEFT if spare=="L" else Stroke.Hand.RIGHT
 		return -1
 	return dominant_hand
 
@@ -202,6 +205,8 @@ func holds_wand(h: int) -> bool:
 	if wizard == null or wizard.f == null:
 		return false
 	var w = wizard.f.weapons.get("L" if h == Stroke.Hand.LEFT else "R")
+	if w==null and h in [Stroke.Hand.LEFT,Stroke.Hand.RIGHT]:
+		return preload("res://scripts/duel/pairs/pick_claim.gd").bare(wizard)==("L" if h==Stroke.Hand.LEFT else "R")
 	return w != null and is_instance_valid(w)
 
 

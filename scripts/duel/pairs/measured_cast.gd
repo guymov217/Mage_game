@@ -21,7 +21,7 @@ func start() -> void:
 		"size+psychic", "size+metal", "size+blades", "lightning+size", "size+lightning", "levitation+size", "size+levitation", "size+blood", "size+shadow", "earth+size", "size+earth", "size+arcane", "time+size", "size+time", "size+gravity", "sound+size", "size+sound", "size+space", "illusion+size", "size+illusion", "size+light", "size+alchemy", "nature+size", "size+nature", "levitation+shadow", "metal+shadow", "shadow+metal", "lightning+shadow", "life+shadow", "illusion+shadow",
 		"lightning+necromancy", "levitation+necromancy", "necromancy+levitation", "metal+necromancy", "necromancy+metal",
 		"life+necromancy", "necromancy+blood", "blood+necromancy", "necromancy+arcane", "arcane+necromancy", "necromancy+time", "time+necromancy",
-		"necromancy+alchemy", "necromancy+illusion", "illusion+necromancy", "necromancy+sound", "sound+necromancy", "necromancy+nature", "nature+necromancy", "necromancy+light", "necromancy+animation"]
+		"necromancy+alchemy", "necromancy+illusion", "illusion+necromancy", "necromancy+sound", "sound+necromancy", "necromancy+nature", "nature+necromancy", "necromancy+light", "necromancy+animation", "necromancy+beasts"]
 	if _check_scales:
 		court.hits.landed.connect(_measure_reply)
 	distance_body = spec.subject == "size"

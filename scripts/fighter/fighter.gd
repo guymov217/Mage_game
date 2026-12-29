@@ -3198,6 +3198,8 @@ func _draw_in(w: Weapon, fore: VoxelPart, palm: Vector3, g: Vector3, dt: float) 
 ## Takes `w` into the hand on `side`: the grip moved into the palm and welded there (`by_hand`:
 ## the hand has already brought it there itself, _reach_tick).
 func pick_up(side: String, w: Weapon, by_hand := false) -> bool:
+	if is_instance_valid(w) and w.get_meta(&"ord_pick_owner",get_instance_id())!=get_instance_id():
+		return false
 	# A delayed grab can still hold a reference to a weapon after
 	# a Scavenger has lifted it. The recall removes this tag first.
 	if is_instance_valid(w) and w.has_meta(&"ord_scavenged"):

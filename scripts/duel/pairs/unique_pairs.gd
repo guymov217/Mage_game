@@ -127,7 +127,7 @@ func row_of(ev: CastEvent) -> Dictionary:
 	if room is Rooms.Lab and ev.slot == 0 and (Bolt.Trawl.matches(ev) or Bolt.Palm.matches(ev)) and Bolt.Wire.paid(duel, ev):
 		return {}
 	if row.is_empty() or s.form not in row.forms or s.backfire or s.quality != RecognitionResult.Quality.CLEAN \
-			or (s.polarity != RecognitionResult.Polarity.NORMAL and not room.any_way() and not (s.subject == "size" and s.payload in ["ice", "fire", "water", "air", "telekinesis", "necromancy", "blades", "lightning", "levitation", "psychic", "metal", "life", "shadow", "blood", "earth", "arcane", "time", "gravity", "sound", "space", "illusion", "chaos", "light", "alchemy", "nature", "animation"] and s.polarity == RecognitionResult.Polarity.REVERSED)) or s.power <= 0.0 or not is_finite(s.power) \
+			or (s.polarity != RecognitionResult.Polarity.NORMAL and not room.any_way() and not (s.subject == "size" and s.payload in ["ice", "fire", "water", "air", "telekinesis", "necromancy", "blades", "lightning", "levitation", "psychic", "metal", "life", "shadow", "blood", "earth", "arcane", "time", "gravity", "sound", "space", "illusion", "chaos", "light", "alchemy", "nature", "animation", "beasts"] and s.polarity == RecognitionResult.Polarity.REVERSED)) or s.power <= 0.0 or not is_finite(s.power) \
 			or ev.result == null or ev.result.echo or ev.has_meta(&"unique_pair") or not live() \
 			or not is_instance_valid(ev.caster) or not is_instance_valid(ev.caster.f) or not ev.caster.f.alive or not room.can_cast(ev.caster.f) or not room.paid(ev):
 		return {}
@@ -264,6 +264,8 @@ func touch(school: String, kind: String, at: Vector3, energy := 0.0, from := Vec
 		if c == own:
 			continue
 		c.felt(school, at, r, energy, from)
+		if kind=="blunt" and c.has_method("break_eel") and not c.retired:
+			c.break_eel(at,r,energy)
 		if kind=="blunt" and c.has_method("bone_blow") and not c.retired:
 			c.bone_blow(at,r,energy)
 		match school:

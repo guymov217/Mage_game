@@ -502,6 +502,10 @@ func drive_input() -> Dictionary:
 
 ## The hand that holds the wand ("R", or "L" after a swap; "R" when he has none).
 func wand_side() -> String:
+	if f!=null and f.has_meta(&"ord_pick_claim"):
+		var spare: String = preload("res://scripts/duel/pairs/pick_claim.gd").bare(self)
+		if spare!="":
+			return spare
 	if f != null and f.weapons.get("R") == null and f.weapons.get("L") != null:
 		return "L"
 	return "R"

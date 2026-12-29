@@ -280,6 +280,15 @@ func _physics_process(dt: float) -> void:
 ## והקוסם תופס אותו ביד שנשארה תוך 0.5 שניות"). Both hands gone: he cannot cast and the round is lost.
 func _hands(dt: float) -> void:
 	var f := wizard.f
+	if f.has_meta(&"ord_pick_claim"):
+		var active_side := ""
+		if input!=null and input.drawing and input.stroke!=null:
+			active_side = CastBody.side_of(input.stroke.hand)
+		elif charge!=null:
+			active_side = CastBody.side_of(charge.hand)
+		elif beam_held():
+			active_side = CastBody.side_of(int(_beam.hand))
+		preload("res://scripts/duel/pairs/pick_claim.gd").step(wizard,dt,active_side)
 	if not lost_hands and CastBody.hands_left(wizard) == 0:
 		lost_hands = true
 		if input != null:
@@ -565,7 +574,28 @@ func estimate(s: Stroke) -> SpellSpec:
 		return null
 	_fill_ctx(s, r)
 	pool.sync(ctx)
-	return Grammar.compose(r, ctx)
+	var estimate_ := Grammar.compose(r, ctx)
+	_price_bone_lottery(estimate_,Vector3.INF)
+	return estimate_
+
+
+func _price_bone_lottery(spell: SpellSpec,point: Vector3) -> void:
+	if spell==null or spell.subject+"+"+spell.payload not in ["necromancy+chaos","chaos+necromancy"]:
+		return
+	if spell.backfire or spell.quality!=RecognitionResult.Quality.CLEAN or not is_instance_valid(wizard) or not is_instance_valid(wizard.f):
+		return
+	var yard: Node = wizard.f
+	while yard!=null and not yard is Courtyard:
+		yard = yard.get_parent()
+	if yard==null:
+		return
+	var manager := yard.get_node_or_null("UniquePairs")
+	if not is_instance_valid(manager) or not manager.live() or not manager.room.can_cast(wizard.f):
+		return
+	if spell.polarity!=RecognitionResult.Polarity.NORMAL and not manager.room.any_way():
+		return
+	var price: Variant = load("res://scripts/duel/pairs/grave_lots.gd")
+	price.quote(manager,spell,wizard.f,point if point.is_finite() else aim_at().point,pool.mana)
 
 
 func _fill_ctx(s: Stroke, r: RecognitionResult) -> void:
@@ -668,6 +698,8 @@ func _on_released(s: Stroke, lock: Vector3) -> void:
 			input.last_trace.ash(Color.hex((Tuning.i("trace.cancel_hex") << 8) | 0xff), Tuning.f("trace.cancel_energy"))
 		fizzled.emit(s, lock, "no_echo" if r.echo else "unreadable")
 		return
+	if not r.echo:
+		_price_bone_lottery(spec,lock)
 	var banned := _banned_school(spec, repeated if r.echo else r)
 	unsupported = unsupported and not spec.backfire
 	if banned.is_empty() and not unsupported:
