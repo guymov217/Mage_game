@@ -1482,6 +1482,10 @@ func _land(f: Fighter, drop: float, pv: Vector3) -> void:
 	if not f.alive:
 		return
 	var J := Social.landing_blow(drop)
+	if f.has_meta(&"ord_drop_mass"):
+		var ballast: Variant = f.get_meta(&"ord_drop_mass")
+		if is_instance_valid(ballast):
+			J *= float(ballast.landing_factor(f,drop))
 	var dir: Vector3 = -pv.normalized() if pv.length_squared() > 1e-4 else Vector3.DOWN
 	for pk in [[f.torso, 1.0], [f.head, 0.45]]:
 		var part: VoxelPart = pk[0]

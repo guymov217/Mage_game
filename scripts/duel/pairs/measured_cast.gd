@@ -18,7 +18,7 @@ var _check_scales := false
 func start() -> void:
 	_check_scales = (spec.subject + "+" + spec.payload) in ["size+fire", "fire+size", "size+water", "water+size",
 		"air+size", "size+air", "ice+size", "telekinesis+size", "size+telekinesis",
-		"size+psychic", "size+metal", "size+blades", "lightning+size", "size+lightning", "levitation+size", "size+levitation", "size+blood", "size+shadow"]
+		"size+psychic", "size+metal", "size+blades", "lightning+size", "size+lightning", "levitation+size", "size+levitation", "size+blood", "size+shadow", "earth+size", "size+earth", "size+arcane", "time+size", "size+time"]
 	if _check_scales:
 		court.hits.landed.connect(_measure_reply)
 	distance_body = spec.subject == "size"

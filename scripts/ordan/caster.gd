@@ -169,6 +169,7 @@ func reset_life(fresh: Wizard) -> void:
 	_last_stroke = null
 	_last_trace_result = null
 	last_event = null
+	remove_meta(&"ord_previous_place")
 	_was_down = false
 	_catch_t = -1.0
 	_grace_until = -INF
@@ -785,6 +786,14 @@ func _go_out(ev: CastEvent) -> void:
 			named.hold = false   # (named since it was charged)
 		else:
 			SpellLabel.spawn(wizard, line, spec.color, language, input)
+	# Only released, paid placements may be recalled. Store a point,
+	# never an old cast object, target or effect.
+	if not spec.backfire and spec.power > 0.0 and (ev.mana_before > ev.mana_after or ev.blood_debt > 0.0) and ev.lock_point.is_finite():
+		if spec.subject=="size" and spec.payload=="time" and spec.form=="imbue":
+			if has_meta(&"ord_previous_place"):
+				ev.set_meta(&"ord_previous_place",get_meta(&"ord_previous_place"))
+		else:
+			set_meta(&"ord_previous_place",{"point":ev.lock_point,"time":clock})
 	cast.emit(ev)
 
 

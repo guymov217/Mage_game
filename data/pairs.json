@@ -11464,5 +11464,309 @@
       {"form":"burst","when":["close","no_ward"],"why":"Break the line at his feet."},
       {"form":"wall","when":["near","runs","on_floor","no_ward"],"why":"Screen his crossing."},
       {"form":"beam","when":["near","still","no_ward"],"why":"Raise a seam of smoke along the ray."},
-      {"form":"bolt","when":["far","no_ward"],"why":"Grow a tall screen in flight."}]}
+      {"form":"bolt","when":["far","no_ward"],"why":"Grow a tall screen in flight."}]},
+  "earth+size": {
+    "script": "res://scripts/duel/pairs/battlement.gd",
+    "tuning": "lab.battlement",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Disturb attackers and the cover around them."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Throw a low wall across a runner."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Remodel a defended line."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Strike the distant body or the cover in front."
+      }
+    ]
+  },
+  "size+earth": {
+    "script": "res://scripts/duel/pairs/moraine.gd",
+    "tuning": "lab.moraine",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Roll a fan of stones across the rush."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Block the crossing with gathering rubble."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Lay down the core of a boulder."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Grow a stone before it sweeps the ground."
+      }
+    ]
+  },
+  "size+arcane": {
+    "script": "res://scripts/duel/pairs/inflate.gd",
+    "tuning": "lab.inflate",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Clear the immediate press."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Ease a runner out of lane."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Widen the lane against a planted rival."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Start an expanding field at the distant contact."
+      }
+    ]
+  },
+  "time+size": {
+    "script": "res://scripts/duel/pairs/amber_hem.gd",
+    "tuning": "lab.amber_hem",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Catch the advance in a fan of local clocks."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Bind a foot at the next crossing."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Keep the amber line on a stationary rival."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Land a growing target partly outside its slow."
+      }
+    ]
+  },
+  "size+time": {
+    "script": "res://scripts/duel/pairs/echo_scale.gd",
+    "tuning": "lab.echo_scale",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Send three growing echoes into a pinch."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Leave a second larger barrier across a crossing."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Give a widening beam a second footprint."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Anchor the replay where the first lens lands."
+      }
+    ]
+  },
+  "gravity+size": {
+    "script": "res://scripts/duel/pairs/plummet_bulk.gd",
+    "tuning": "lab.plummet_bulk",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor"
+        ],
+        "why": "Force a close crowd off the warning ring."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor"
+        ],
+        "why": "Drop stones across the next footfall."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "on_floor"
+        ],
+        "why": "Drop weight from above a distant shield."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "on_floor"
+        ],
+        "why": "Keep a line of weights over a planted rival."
+      }
+    ]
+  }
 }
