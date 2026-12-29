@@ -1,6 +1,6 @@
 # Ordan · Continue here, Claude Code
 
-**30 December 2026, 00:16 Israel · 489 of 756 ordered pairs verified.** The count includes 285 earlier approvals and 204 focused local approvals. 267 remain, including one paused. The 408–457 films were verified and delivered. Thirty-two approvals count toward the next 50. Next threshold 507, 18 more. No full merge test yet.
+**30 December 2026, 00:17 Israel · 489 of 756 ordered pairs verified.** The count includes 285 earlier approvals and 204 focused local approvals. 267 remain, including one paused. The 408–457 films were verified and delivered. Thirty-two approvals count toward the next 50. Next threshold 507, 18 more. No full merge test yet.
 
 ## Open the right checkout
 
@@ -8,7 +8,7 @@ This documentation branch carries the handover only. The current code is in the 
 
 1. At the local Codex project root read the last entries of `work/ordan_continuity.md`. Run `git -C outputs/Mage_game worktree list`. Find `focusRelay29BQ` for CB and CC on the dedicated development drive. Check `git status -sb` and `git log -3 --oneline` in the named worktrees. Preserve newer edits and active runs.
 2. From the project root run `python -B -X utf8 work/ordan_combo_status.py` to read the private evidence ledger. The BV, BW and BX proofs are already in the private ledger. Use `nextBV29/proof_batch.py bv bw` from the BE worktree only if auditing them.
-3. If a worktree is missing, recover the pinned refs from the local Git common directory. A verified incremental backup beside the local and evidence directories, `Ordan-resume-477-BN3.bundle`, contains AW, AX, AT, AY, BA, AZ, BB, BC, BD, BE, BF, BG, BH, BI, BJ, BK, BL, BM, BN, BO, BP and BQ below. It requires `a6145c9b7599bf7a340a58fb196ec5a42562b53a` from `origin/game/aq-ar-proof-2026-12-29`. Run `git bundle verify <bundle>`, then `git bundle list-heads <bundle>`. Fetch selected refs into fresh recovery branches only. Backup SHA-256 `b8c9af85295984d2f4ba0f6d260b9c435a7c51f3a97d638665ef116b88fc0a83`. Evidence and the orchestration scripts stay on the development machine.
+3. If a worktree is missing, recover the pinned refs from the local Git common directory. A verified incremental backup beside the local and evidence directories, `Ordan-resume-489-BQsource.bundle`, contains AW, AX, AT, AY, BA, AZ, BB, BC, BD, BE, BF, BG, BH, BI, BJ, BK, BL, BM, BN, BO, BP and BQ below. It requires `a6145c9b7599bf7a340a58fb196ec5a42562b53a` from `origin/game/aq-ar-proof-2026-12-29`. Run `git bundle verify <bundle>`, then `git bundle list-heads <bundle>`. Fetch selected refs into fresh recovery branches only. Backup SHA-256 `979940753b5408df734b54419ff1a7b6aa9c675e1b92c53a0dbb0cc1efc87c54`. Evidence and the orchestration scripts stay on the development machine.
 
 ## Completed
 
@@ -47,7 +47,7 @@ BM1 passed all 72 audio cases on the first run, including 48 actual target hits 
 
 ## Resume here · CB and CC
 
-Start from the clean local focusRelay29BQ at BQ0, with its independent engine cache already seeded. Prepare nextCB30/project.py for Blood Gift and eleven Illusion orders. The shared test fixture must check the exact split cost for Blood Gift and the intended overhead Ward bypass for Dust Drop. Validate only these two new groups. None of the next twelve drafts is counted. Reserve full regression for the merge.
+Local focusRelay29BQ is now on the staged CB and CC draft in the table below. Its parent BQ0 is `52cf89043f0e45580410d56cb5e42679717f8e46`. The scoped preview and patch checks passed. New fixtures cover the split cost for Blood Gift and Dust Drop's overhead Ward bypass. The first import of the 30 new scripts stopped before gameplay. Rename the Window colour constant and its uses in the mirror hierarchy to avoid shadowing Godot's class. Give real in shuffled_return.gd an explicit bool type. Preserve the failed import, use a fresh receipt and continue from this source without reinstalling. None of the next twelve drafts is counted. Reserve full regression for the merge.
 
 | Worktree | Branch | Pinned local commit |
 |---|---|---|
@@ -72,7 +72,7 @@ Start from the clean local focusRelay29BQ at BQ0, with its independent engine ca
 | BN | game/bz-ca-contact-2026-12-29 | 7850c3c6f668d2bca2d3da8b56ac8711d2e1a795 |
 | BO | game/bz-ca-repairs-2026-12-29 | 6fedb71cefa75edc0fb00d4b3df4bd0137cb3758 |
 | BP | game/bz-ca-sound-fix-2026-12-30 | e5702e30dc77496737a33f497343fc205ddd6a65 |
-| BQ | game/cb-cc-focus-2026-12-30 | 52cf89043f0e45580410d56cb5e42679717f8e46 |
+| BQ | game/cb-cc-focus-2026-12-30 | 548919a50f1e7754cc97de60a6efa9edffd12676 |
 
 ## Rules for each completed task
 
