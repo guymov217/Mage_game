@@ -374,6 +374,11 @@ func recognize(stroke: Stroke, opts: Dictionary = {}) -> RecognitionResult:
 	# read the stroke as the network carries it (Stroke.to_net), rebuilt at one canonical height (READ_H), so the
 	# caster's client and the server that reads it again ("זיהוי חוזר בשרת") work on the very same numbers whatever
 	# either screen is; full_resolution reads every raw sample (scaled to READ_H). Pixel outputs are scaled back.
+	if debug:
+		var raw_pen := []
+		for sample_i: int in stroke.size():
+			raw_pen.append([stroke.points[sample_i].x,stroke.points[sample_i].y,stroke.times[sample_i]])
+		last_debug["raw_ink"] = raw_pen
 	var px_back := 1.0
 	if stroke.size() > 0:
 		px_back = stroke.screen_height() / READ_H
@@ -528,6 +533,28 @@ func recognize(stroke: Stroke, opts: Dictionary = {}) -> RecognitionResult:
 		gl.confidence = minf(gl.confidence, float(caps[gi]))
 	var subj: RecognitionResult.Glyph = res.glyphs[0]
 	_quality(res, subj, stroke, opts, glyph_paths[0], syms, strict)
+	if debug:
+		var decided := []
+		for drawn: RecognitionResult.Glyph in res.glyphs:
+			decided.append({"symbol":drawn.symbol,"school":drawn.school,"confidence":drawn.confidence,
+				"alternative":drawn.runner_up,"other_confidence":drawn.runner_up_confidence,"polarity":drawn.polarity})
+		last_debug["reading"] = {"glyphs":decided,"quality":res.quality,"unclear":res.unclear,
+			"ending":res.ending,"confidence":res.ending_confidence,"alternative":res.ending_runner_up,"margin":res.ending_margin}
+		# Extra prefix searches are observational and happen only after the decision.
+		if last_debug.has("pen_trace"):
+			var report := last_debug
+			var trace_points: PackedVector2Array = report["trace_points"]
+			report.erase("trace_points")
+			last_debug = {}
+			var probes := []
+			for idx: int in range(6,trace_points.size()-2):
+				var prefix := trace_points.slice(0,idx+1)
+				var probe := _search(prefix,syms,opts,strict)
+				var ring := idx < trace_points.size()-10 and _rings(trace_points,idx)
+				var picked := _classify_tail(trace_points.slice(idx),prefix,_bbox(prefix),stroke.caster_screen,{"stop":false,"quick_return":true}) if idx >= trace_points.size()-16 else {}
+				probes.append([idx,probe.label,probe.score,ring,ring and _curls_on(trace_points,idx),picked.get("ending",""),picked.get("apex",-1),_bbox(prefix).size.length()])
+			report["pen_trace"][2] = probes
+			last_debug = report
 	if px_back != 1.0:
 		for g in res.glyphs:
 			g.bbox = Rect2(g.bbox.position * px_back, g.bbox.size * px_back)
@@ -828,6 +855,13 @@ func _glyph(pts: PackedVector2Array, sr: Dictionary, syms: Array, opts: Dictiona
 	conf = maxf(conf, 0.0)
 	if g.runner_up != "":
 		g.runner_up_confidence = clampf(g.runner_up_confidence, 0.0, conf)
+	if debug:
+		if not last_debug.has("glyph_scores"):
+			last_debug["glyph_scores"] = []
+		last_debug["glyph_scores"].append({"symbol":label,"raw":raw,"confidence":conf,"other":g.runner_up,
+			"other_raw":ru_raw,"other_confidence":g.runner_up_confidence,"gap":gap_r,"cut_gap":sr.get("cut_gap",1.0),
+			"ambiguity":_ambiguity,"shortfall":maxf(0.0,_ambiguity-gap),"template":tmpl,"count":pts.size(),
+			"structure":GlyphStructure.describe(sr.get("feat",PackedFloat32Array())) if sr.has("feat") else ""})
 	if debug and not last_debug.has("gaps"):
 		last_debug["gaps"] = "%.4f;%.4f;%.4f" % [float(sr.get("score", 0.0)), gap_r, float(sr.get("cut_gap", 1.0))]
 	g.confidence = conf
@@ -883,6 +917,14 @@ func _final_with_charge(f: StrokeFeatures, k0: int, k1: int, stop: Dictionary, s
 	var g := _glyph(use_pts, sr, syms, opts, strict, f.stops_in(k0, k1), 0)
 	g.loops = loops + int(cl.get("loops", 0))
 	last_debug["cut"] = "charge_stop"
+	if debug:
+		var path_record := []
+		for segment: Dictionary in [gp,tp]:
+			var samples := []
+			for ix: int in segment.pts.size():
+				samples.append([segment.pts[ix].x,segment.pts[ix].y,segment.ts[ix],segment.vs[ix],segment.cum[ix]])
+			path_record.append(samples)
+		last_debug["charge_trace"] = {"paths":path_record,"stop":stop,"classification":cl,"caster":stroke.caster_screen}
 	return {"glyph": g, "glyph_pts": use_pts, "tail_pts": tpts if not cl.is_empty() else PackedVector2Array(), "ending": ending,
 		"ending_conf": float(cl.get("p", 0.5)) if not cl.is_empty() else 1.0,
 		"dir": cl.get("dir", Vector2.ZERO), "charge": float(stop["dur"])}
@@ -1066,6 +1108,19 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			"tail_need": _flick_need(cl["ending"], tpts, gbox, speed_cue)})
 		if c.kind == "nova" and inner_stops.is_empty():
 			group[-1]["speed_cut"] = sj
+	if debug:
+		var coords := []
+		for idx: int in n:
+			coords.append([pts[idx].x,pts[idx].y,P.ts[idx],vs[idx],cum[idx]])
+		var choices := []
+		for hyp: Dictionary in hyps:
+			choices.append([hyp.kind,hyp.ending,hyp.cut,hyp.apex,hyp.cue,hyp.closes])
+		last_debug["trace_points"] = pts
+		last_debug["pen_trace"] = [coords,corners,[],choices,back,sj,glyph_speed*f.h,stroke.caster_screen,inner_stops]
+		last_debug["ranked_cuts"] = []
+		last_debug["rounded"] = []
+		for rounded: Dictionary in returns:
+			last_debug["rounded"].append([rounded.kind,rounded.ending,rounded.cut,rounded.apex,rounded.cue,rounded.closes])
 	_ring_pass(hyps, pts, cum, total, syms, opts, strict, corners, sj if k0 > f.first_k and inner_stops.is_empty() else -1)
 	_tick_pass(hyps, pts, cum, total, syms, opts, strict)
 	# Preserve the original cut whenever a clean hook already fits.
@@ -1198,6 +1253,11 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			if int(lp["loops"]) > 0:
 				mpts = lp["pts"]
 			sr = _search(mpts, syms, opts, strict, [], -1, need)
+		if debug:
+			last_debug["ranked_cuts"].append({"kind":hy.kind,"ending":hy.ending,"cut":hy.cut,
+				"apex":hy.get("apex",-1),"cue":hy.cue,"closes":hy.closes,"threshold":need,"bonus":bonus,
+				"label":sr.label,"score":sr.score,"other":sr.get("runner_up",""),"other_score":sr.get("runner_up_score",0.0),
+				"near":sr.get("near_label",""),"near_score":sr.get("near_score",0.0)})
 		# A last bar or tooth can be straight enough to look like a flick.
 		# Keep the stronger complete sign at handwriting speed. Preserve
 		# deliberate acceleration and the pause before a charged release.
@@ -1254,6 +1314,7 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 				"charge": hy["charge"], "dir": hy["dir"], "gpts": mpts, "loops": lp["loops"], "raw": hy["gpts"], "xloops": hy["xloops"]}
 	if debug:
 		last_debug["hyps"] = dbg
+		last_debug["whole"] = {"score":conf0,"label":sr0["label"],"closed":closed_whole,"home":back_home}
 		last_debug["burst"] = "%s=%.3f %s" % [sr0["label"], conf0, GlyphStructure.describe(sr0.get("feat", PackedFloat32Array()))]
 	# the closest reading of another symbol from any cut: its gap to the winner (the winner's own runner-up is _glyph's)
 	var win: String = (best["sr"] as Dictionary).get("label", "")
@@ -2456,6 +2517,8 @@ func _finish_final(best: Dictionary, f: StrokeFeatures, k0: int, k1: int, inner_
 	var g := _glyph(gpts, sr, syms, opts, strict, stops_g, 0)
 	g.loops = loops + int(best.get("xloops", 0))
 	last_debug["cut"] = best["kind"]
+	if debug:
+		last_debug["winning_cut"] = [best.get("cut",-1),cut_k,best.ending,best.get("score",0.0)]
 	var tail_pts := PackedVector2Array()
 	if best["kind"] != "burst":
 		var P2 := f.path(k0, k1)
