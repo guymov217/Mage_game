@@ -103,10 +103,12 @@ func test_hand_string_survives_looking_away_and_breaks_at_light() -> void:
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
-		var p := cold_arm(m,foot_of(f)+Vector3.FORWARD*1.97)
+		# Keep the paid impact, hand and detached limb in sight of one another.
+		var p := cold_arm(m,foot_of(f)+Vector3.BACK*1.97)
 		p.freeze = false
 		p.linear_velocity = Vector3.ZERO
-		if t.check(await until(HZ,func():return notes.has("driven")),"a live hand string"):
+		var driven := await until(HZ,func():return notes.has("driven"))
+		if t.check(driven and notes.driven==p.get_instance_id(),"a live hand string on the detached arm %s" % [notes.keys()]):
 			var actor: Node = c.dolls[0]
 			var at := p.global_position
 			aim_at(m,m.wizard(0).f.torso.global_position+Vector3.LEFT*6.0)

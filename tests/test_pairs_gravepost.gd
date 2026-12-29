@@ -107,11 +107,15 @@ func test_paid_guard_is_stationary_but_rocks_then_breaks() -> void:
 
 
 func test_retiring_one_paid_coat_forgets_only_its_own_lease() -> void:
-	var m := await duel()
+	# Imbue belongs to the school lesson. The ordinary duel admits only six endings.
+	var m := await lab_match(BOOK[ID],{"foe":"still"})
+	var pen: Caster = m.casters[0]
+	t.check(pen.form_allowed("imbue") and pen.symbols==BOOK[ID],"the selected pair admits this coat")
 	await lane(m,4.1,5.0)
 	var me := m.wizard(0).f
-	var c := await cast_pair(m,BOOK[ID],"imbue",m.wizard(1).f.torso.global_position,0.17)
+	var c := await cast_pair(m,BOOK[ID],"imbue",m.wizard(1).f.torso.global_position,0.16)
 	if windy_paid(c,ID,"imbue"):
+		t.check(c.ev==pen.last_event and c.ev.caster==pen.wizard and c.ev.get_meta(&"unique_pair",-1)==c.cast_id,"the paid caster owns this lease")
 		t.check(me.has_meta(&"ord_gravepost") and c.coat>0.0,"the braced caster is the beneficiary")
 		c.retire()
 		t.check(not me.has_meta(&"ord_gravepost"),"the lease cannot outlive this coat")

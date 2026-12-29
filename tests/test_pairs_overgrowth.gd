@@ -85,7 +85,7 @@ func test_living_counter_removes_the_walker_but_preserves_a_short_existing_knot(
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
 		var log_: Dictionary = c.told
-		var chip := _green_chip(m,foot_of(f)+Vector3.FORWARD*1.34)
+		var chip := _green_chip(m,foot_of(f)+Vector3.BACK*1.34)
 		if t.check(await until(HZ*2,func():return log_.has("rooted") and log_.has("swing")),"a physical vine walker reaches the shins"):
 			var q: Dictionary = c.knots[0]
 			var actor: Node3D = c.walker
@@ -119,7 +119,7 @@ func test_natural_collapse_obeys_the_short_lifetime() -> void:
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
-		_green_chip(m,foot_of(f)+Vector3.FORWARD*1.63)
+		_green_chip(m,foot_of(f)+Vector3.BACK*1.63)
 		if t.check(await until(HZ,func():return notes.has("overgrown")),"the walker has emerged"):
 			var body: Node = c.walker
 			var duration: float = c.end_at-body.born
