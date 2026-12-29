@@ -234,6 +234,15 @@ func paint(out: Array) -> void:
 	super(out)
 	if pets.is_empty():
 		return
+	if spec.form=="wall":
+		# Hook both ends inward to show the hunter's return around the rival.
+		for side: float in [-1.0,1.0]:
+			var post := center+across*float(cfg.half_m)*side
+			var bend := post+across*side*0.19+UP*0.64
+			var tip := post-across*side*0.17+UP*0.78
+			Ink.line(out,post+UP*0.12,bend,0.088,VIOLET)
+			Ink.line(out,bend,tip,0.078,LILAC)
+			Ink.line(out,tip,tip-across*side*0.12-UP*0.19,0.071,RIM,0.88)
 	if not trap.is_empty() and not shown:
 		fox(out,trap.at+UP*0.26,flat_aim(),0.98,0.0,0.0)
 	if decoy_origin.is_finite():

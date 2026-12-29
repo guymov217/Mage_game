@@ -99,7 +99,15 @@ func test_a_still_caster_draws_a_real_bat_by_the_tell_alone() -> void:
 		if t.check(await until(HZ,func():return marks.has("bat_bite")),"the bat flew to the last heard point"):
 			await Kit.steps(self,7)
 			t.check(marks.heard==f.get_instance_id() and marks.bat_bite==marks.heard and original.distance_to(f.torso.global_position)>1.1,"it bit its sound source")
-			t.check(hits.size()==1 and hits[0].h.kind=="cut" and hits[0].h.momentum()<=budget,"one paid cut")
+			# The pursuing guardian opens its sound front before beak range.
+			if t.check(hits.size()==2,"one sound front and one cut, saw %d hits %s" % [hits.size(),marks.keys()]):
+				var front: HitEvent = hits[0].h
+				var beak: HitEvent = hits[1].h
+				t.check(front.kind=="blunt" and front.school=="sound" and front.momentum()>0.0,
+						"the pulse landed first on the heard rival")
+				t.check(beak!=front and beak.kind=="cut" and beak.momentum()>0.0 and hits[1].part==marks.get("beak")
+						and marks.get("pressure")==f.get_instance_id(),"one paid cut from this bat")
+				t.check(front.momentum()+beak.momentum()<=budget+0.001,"the pressure and bite share a single budget")
 	await Kit.close(self,m)
 
 

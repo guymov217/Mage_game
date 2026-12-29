@@ -253,7 +253,16 @@ func _form(id: String, form: String) -> void:
 			t.check(c.stops.size()==2 and c.pets.size()==1,"both ends of the ice lane are visible and the runner is present")
 			print("SKATER_ROW duel ",c.stops," crossing=",spot+Vector3.RIGHT*0.25)
 		if guarding:
-			t.check(c.pets.size()==1 and c.flat_gap(f,c.center)<=float(c.cfg.guard_m),id+" guards the caster within reach of the entrant")
+			if id=="howler":
+				t.check(c.pets.size()==1 and is_instance_valid(c.pets[0])
+						and c.flat_gap(f,c.pets[0].global_position)<=float(c.radius)-0.17,
+						"the living sentry can sound from its post")
+			elif id=="firefly":
+				t.check(c.birds.size()==1 and is_instance_valid(c.birds[0])
+						and c.flat_gap(f,me.torso.global_position)<=float(c.cfg.guard_m),
+						"the real lamp can patrol this entrant from the caster")
+			else:
+				t.check(c.pets.size()==1 and c.flat_gap(f,c.center)<=float(c.cfg.guard_m),id+" guards the caster within reach of the entrant")
 		if perch and form=="raise":
 			# The perch is set at the feet. Direct its dive with the actual camera.
 			aim_at(m,f.head.global_position)

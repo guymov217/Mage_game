@@ -95,15 +95,19 @@ func test_a_price_wound_can_recover_only_the_real_carried_share() -> void:
 	var ci := m.court.caster
 	var pen: Caster = m.casters[0]
 	var aim := f.torso.global_position
+	# Charging settles the ticket. Begin the drawing on an empty pool
+	# and let its normal regeneration and the actual release set the debt.
+	pen.pool.mana = 0.0
+	pen.pool.last_cast_time = pen.pool.time
 	aim_at(m,aim)
 	await draw_until(m.court,pen,BOOK[ID],"bolt",func(i: int) -> Stroke:return pair_stroke(m,BOOK[ID],"bolt",0.23,i))
 	if t.check(ci.charged(),"drawn insect at the wand"):
-		pen.pool.mana = 0.0
+		var ticket: CastEvent = pen.charge.ev
 		aim_at(m,aim)
 		await tap(m.court,ci.wand_hand())
 		await Kit.steps(self,1)
 		var c: Node = pairs_of(m).last
-		if t.check(is_instance_valid(c) and c.ev.blood_debt>0.0 and c.ev.wound_bleed>0.0,"the release cut a real debt wound"):
+		if t.check(is_instance_valid(c) and c.ev==ticket and c.ev.blood_debt>0.0 and c.ev.wound_bleed>0.0,"the release cut a real debt wound"):
 			var price: float = c.ev.blood_debt
 			var notes: Dictionary = c.told
 			if t.check(await until(3*HZ,func():return notes.has("refunded")),"the blood returned physically"):
