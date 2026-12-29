@@ -171,7 +171,7 @@ func _ray_after(h: HitEvent,f: Fighter,p: VoxelPart,res: Dictionary,proof: Dicti
 	var tissue := preload("res://scripts/duel/pairs/edge_flow.gd").tissue(res,p)
 	var stopped := bool(res.get("stopped",false))
 	var amount := minf(float(row.flow),delta)
-	print("CLOTH_EDGE plate=",proof.plate," part=",p.part_name," stopped=",stopped," cells=",cells," dmg=",res.get("dmg",0.0)," fresh=",delta," bleed=",row.flow," -> ",p.bleed," ranks=",stamp,"/",row.rank,"/",rank," latch=",c.told.get("latched")==p)
+	print("CLOTH_EDGE plate=",proof.plate," part=",p.part_name," stopped=",stopped," cloth_only=",res.get("cloth_only",false)," chip=",res.get("chip",{})," cells=",cells," dmg=",res.get("dmg",0.0)," fresh=",delta," bleed=",row.flow," -> ",p.bleed," ranks=",stamp,"/",row.rank,"/",rank," latch=",c.told.get("latched")==p)
 	t.check(row.hit==h and f==proof.foe and p.fighter==f and h.caster_id==c.source.slot and h.school=="blades" and h.kind=="cut" and h.get_meta(&"edge_stamp",0)==c.get_instance_id() and h.get_meta(&"razor",-1)==c.cast_id,"the original paid tooth hit this limb")
 	t.check(before>=0.0 and delta>=0.0 and is_equal_approx(delta,maxf(0.0,float(row.flow)-before)),"fresh flow measured by the hit resolver")
 	t.check(p.bleed==row.flow and p.artery==row.artery and f.blood==row.blood and _voxels(f)==row.voxels and res.get("dmg",0.0)==row.dmg,"the latch adds no damage, cell loss or bleeding")
@@ -200,7 +200,9 @@ func _ray_trial(plate: bool) -> void:
 	var f := m.wizard(1).f
 	f.set_armor_pieces(["lorica","manica","greaves"] if plate else [])
 	await Kit.steps(self,4)
-	var point: VoxelPart = f.torso if plate else f.by_name.forearmR
+	# An unarmoured forearm can still have a full sleeve. Aim on
+	# exposed skin for the positive case, chest plate for the control.
+	var point: VoxelPart = f.torso if plate else f.head
 	t.check((int(f.armor_cells([point.part_name]).on)>0)==plate,"physical armour fixture")
 	var ci := m.court.caster
 	var pen: Caster = m.casters[0]
@@ -244,4 +246,7 @@ func _ray_trial(plate: bool) -> void:
 
 func test_ray_claims_only_its_fresh_skin_cut() -> void:
 	await _ray_trial(false)
+
+
+func test_ray_cannot_latch_through_a_real_plate() -> void:
 	await _ray_trial(true)
