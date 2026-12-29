@@ -41,6 +41,7 @@ func on_arrival(f: Fighter,p: VoxelPart,at: Vector3,d: Vector3,k: float) -> void
 	if little:
 		var q := Bulk.begin(self,f,p,Tuning.f("size.payload_step_down"),float(cfg.shrink_s))
 		if not q.is_empty():
+			Bulk.track_pose(q)
 			tiny.append(q)
 			note("pebble",q.id)
 		return
