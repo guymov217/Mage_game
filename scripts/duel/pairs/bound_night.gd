@@ -150,10 +150,21 @@ func paint(out: Array) -> void:
 		var radius := clampf(float(q.r)*0.5,0.27,1.04)
 		var phase := 0.0 if _quiet else age*4.15
 		var k := smoothstep(0.0,0.16,float(q.end)-age)
+		var ribbon: bool = q.kind=="wall" and spec.subject=="arcane" and spec.payload=="shadow"
 		for s: float in [-1.0,1.0]:
 			for i in 16:
-				var u := i/15.0
-				var d := right*cos(phase+u*4.0)+flat_aim()*sin(phase+u*4.0)
-				var p: Vector3 = at+UP*(2.0*u-1.0)*height + d*radius*s*(0.3+0.7*sin(PI*u))
+				var p: Vector3
+				if ribbon:
+					# A blindfold at eye level, tied in the middle with two trailing ends.
+					var span := maxf(0.0,1.0-i/4.0)
+					var tail := maxf(0.0,(i-4)/11.0)
+					var curl := sin(phase-4.0*tail)
+					var across := radius*s*span + tail*(s*0.22+0.12*curl)
+					p = at + right*across + UP*(0.62-1.54*tail+0.13*s*span*span)
+					p += flat_aim()*0.12*s*(span+tail)*curl
+				else:
+					var u := i/15.0
+					var d := right*cos(phase+u*4.0)+flat_aim()*sin(phase+u*4.0)
+					p = at+UP*(2.0*u-1.0)*height + d*radius*s*(0.3+0.7*sin(PI*u))
 				out.append(VoxelShape.cube(p,0.182*k,DARK[i%3],0.0))
 				out.append(VoxelShape.cube(p+UP*0.097,0.055*k,WHITE,0.64 if age>=float(q.armed) else 0.1))

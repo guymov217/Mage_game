@@ -940,6 +940,13 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 		# Rejecting a flick at that sample does not test the enclosing
 		# loop. Keep any accepted tail and all ordinary Nova checks.
 		var untried_ring: bool = c.kind == "nova" and ci3 == sj and hyps.is_empty() and returns.is_empty()
+		# A fast exit from crossed bars can put the speed break just
+		# before the corner. A rejected flick there has not tested the
+		# independently detected, enclosing ring at the same corner.
+		if c.kind == "nova" and seen.get(ci3) == "corner" and sj > 0 and sj < ci3 and ci3 - sj <= 2 \
+				and hyps.is_empty() and returns.is_empty() and inner_stops.is_empty() and _has_power("nova") \
+				and absf(_turn_at(corners, ci3)) >= 90.0 and _crossed_bars(corners, pts, ci3) and _rings(pts, ci3):
+			untried_ring = true
 		if seen.has(ci3) and not untried_ring:
 			continue
 		var near_dup := false
@@ -948,7 +955,7 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 				near_dup = true
 		if near_dup:
 			continue
-		seen[ci3] = true
+		seen[ci3] = c.kind
 		var gpts := pts.slice(0, ci3 + 1)
 		var tpts := pts.slice(ci3)
 		var gbox := _bbox(gpts)
@@ -1009,7 +1016,7 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 	# Preserve the original cut whenever a clean hook already fits.
 	if not returns.is_empty() and not hyps.any(func(h: Dictionary) -> bool: return h.ending == "imbue"):
 		hyps.append_array(returns)
-	if k0 > f.first_k and back > 0 and not _seam_stab(hyps, corners, back, syms, opts, strict):
+	if k0 > f.first_k and back > 0 and not _seam_stab(hyps, corners, back, P, glyph_speed * f.h, syms, opts, strict):
 		_closed_return(hyps, corners, back, syms, opts, strict)
 	if k0 > f.first_k and back >= 3 and inner_stops.is_empty():
 		_arch_hook(hyps, pts, P.ts, glyph_speed * f.h, back, syms, opts, strict)
@@ -1417,6 +1424,10 @@ func _crossed_ring_exit(hyps: Array, corners: Array, pts: PackedVector2Array, cu
 			return false
 	if not outer or not _clears(pts.slice(k), _bbox(pts.slice(0, k + 1))):
 		return false
+	return _crossed_bars(corners, pts, k)
+
+
+func _crossed_bars(corners: Array, pts: PackedVector2Array, k: int) -> bool:
 	var bends: Array[int] = []
 	for c: Dictionary in corners:
 		if int(c.i) >= k:
@@ -1837,13 +1848,17 @@ func _arch_hook(hyps: Array, pts: PackedVector2Array, times: PackedFloat32Array,
 ## A pointed loop can finish with a downward stab at its seam.
 ## The final side belongs to the glyph if there is no separate hook
 ## corner, the stab carries the only strong cue and both outlines agree.
-func _seam_stab(hyps: Array, corners: Array, back: int, syms: Array, opts: Dictionary, strict: float) -> bool:
+## A slow finish just past the seam can borrow a strong cue from the
+## fast descent. Require a speed cut beside the corner in that case.
+func _seam_stab(hyps: Array, corners: Array, back: int, path: Dictionary, pace: float, syms: Array, opts: Dictionary, strict: float) -> bool:
 	if corners.size() < 2 or hyps.size() < 2:
 		return false
 	var tip := int(corners[-1].i)
-	if back < tip - 1 or back > tip or absf(float(corners[-1].turn)) < _imbue_turn \
+	if back > tip or absf(float(corners[-1].turn)) < _imbue_turn \
 			or absf(float(corners[-2].turn)) >= _imbue_turn:
 		return false
+	var past_seam := back < tip - 1
+	var speed_cut := false
 	var stab := {}
 	var early := {}
 	for h: Dictionary in hyps:
@@ -1851,13 +1866,25 @@ func _seam_stab(hyps: Array, corners: Array, back: int, syms: Array, opts: Dicti
 			return false
 		if h.ending == "rune" and h.kind == "corner" and h.cut == tip and float(h.cue) >= _lead_cue:
 			stab = h
-		elif h.ending == "imbue" and h.apex == tip and h.cut < back and float(h.cue) < _lead_cue:
+		elif past_seam and h.ending == "rune" and h.kind == "speed" and h.cut == tip - 1 and float(h.cue) >= _lead_cue:
+			speed_cut = true
+		elif h.ending == "imbue" and h.apex == tip and h.cut < back and (past_seam or float(h.cue) < _lead_cue):
 			if early.is_empty() or h.cut > early.cut:
 				early = h
 		else:
 			return false
 	if stab.is_empty() or early.is_empty():
 		return false
+	if past_seam:
+		if not speed_cut or pace <= 0.0:
+			return false
+		var pts: PackedVector2Array = path.pts
+		var span: float = path.cum[tip] - path.cum[back]
+		var rise: float = path.ts[tip] - path.ts[back]
+		var fall: float = path.ts[-1] - path.ts[tip]
+		if span >= _imbue_out * _bbox(stab.gpts).size.length() or span >= pace * rise \
+				or fall <= 0.0 or pts[tip].distance_to(pts[-1]) < _jump * pace * fall:
+			return false
 	var closed := _search(stab.gpts, syms, opts, strict)
 	if closed.label == "" or not GlyphBank.is_closed(closed.label) or float(closed.score) < _mixture_floor:
 		return false
