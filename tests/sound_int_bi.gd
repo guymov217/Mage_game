@@ -214,10 +214,14 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 		return {}
 	# The bolt opens off-axis. Turn the defender toward the announced
 	# exit while it is visible, before its single scheduled pass.
-	if ward and id=="remote_raise" and form=="bolt":
-		var gate: Dictionary = c.told.get("exit",{})
-		if check(gate.has("exit") and gate.exit.is_finite() and gate.passes==0,"announced portal"):
-			aim_at(m,gate.exit,1)
+	var portal_gate := {}
+	if ward and id=="remote_raise" and form=="bolt" and check(c.marks.size()==1,"one announced portal"):
+		var marker: Dictionary = c.marks[0]
+		portal_gate = marker.gate
+		var mouth: Vector3 = c.told.get("exit",Vector3.INF)
+		if check(mouth.is_finite() and marker.exit==mouth and portal_gate.exit==mouth
+				and portal_gate.passes==0,"announced portal"):
+			aim_at(m,mouth,1)
 	var ev: CastEvent = c.ev
 	check(_story_receipt(c,id,form) and ev == pen.last_event and not ev.auto_fired,"manual receipt")
 	if d:
@@ -291,6 +295,8 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 	check(contact_tick>=0,"genuine contact after release")
 	var shield_link := ""
 	if ward:
+		if id=="remote_raise" and form=="bolt":
+			check(portal_gate.get("passes",0)==1,"one portal pass")
 		check(debit.get("serial",0)==serial and rewards.is_empty(),"one paid release owned this block")
 		shield_link="actor" if blocked.has(w.target) else ""
 	else:
