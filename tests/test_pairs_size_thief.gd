@@ -136,6 +136,18 @@ func test_two_small_thieves_share_one_receipt() -> void:
 		print("THIEF_SPLIT first=",first," elapsed=",Engine.get_physics_frames()-start," events=",notes.keys()," state=",f.state," guarded=",Knockback.guarded(f))
 		if t.check(took,"one first paid size transfer") and t.check(is_instance_valid(a) and is_instance_valid(b),"both thieves remained in play"):
 			t.check(notes.get("receipt")==f.get_instance_id() and notes.get("pressure")==f.get_instance_id(),"the size came from the bitten fighter")
+			print("THIEF_SHARE reverse=",c.reverse," pets=",c.pets.size()," baseline=",baseline," amounts=",[a.amount,b.amount]," positions=",[a.global_position,b.global_position]," parts=",c.gains," k=",notes.measured)
+			for pet: Node3D in [a,b]:
+				var size_: Vector3 = pet.hull.shape.size*sqrt(Tuning.f("size.payload_step_up")) if is_equal_approx(float(pet.amount),0.72) else pet.hull.shape.size
+				var box := BoxShape3D.new()
+				box.size = size_
+				var q := PhysicsShapeQueryParameters3D.new()
+				q.shape = box
+				q.transform = Transform3D(Basis.IDENTITY,pet.global_position+UP*(0.061+size_.y*0.5))
+				q.collision_mask = VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE
+				q.exclude = pet.ignored()
+				for hit: Dictionary in pet.get_world_3d().direct_space_state.intersect_shape(q,4):
+					print("THIEF_SPACE id=",pet.get_instance_id()," blocked_by=",hit.collider," sibling=",hit.collider==a or hit.collider==b)
 			t.check(is_equal_approx(a.amount,b.amount) and is_equal_approx(a.amount*b.amount/baseline,Tuning.f("size.payload_step_up")),"two equal shares without duplicating the prize")
 			t.eq(notes.steps,1,"one mark for this body")
 	await Kit.close(self,m)

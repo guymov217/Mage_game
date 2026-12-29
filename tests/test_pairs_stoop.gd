@@ -6,6 +6,9 @@ var _ground_wall := false
 
 func cast_at(d: CreatureDirector, a: Creature, symbols: Array, form := "bolt") -> Node:
 	_ground_wall = form=="wall" and symbols==BOOK[ID]
+	if _ground_wall:
+		# Start the stroke later so the row can meet the toad after its hop.
+		await Kit.steps(self,44)
 	var c := await super(d,a,symbols,form)
 	_ground_wall = false
 	if is_instance_valid(c) and form=="wall" and symbols==BOOK[ID]:
