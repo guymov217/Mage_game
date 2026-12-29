@@ -106,3 +106,11 @@ r=0.984–0.985. File SHA-256 below.
 9ff31c62f58ee7110f2fe7618e90fd54677343ca103932f230839bb6d12aea8f  movieRay.avi
 57ebd46d4957ec17480da6bbe441b012565045bf873d499bf237478a0c89a585  movieRay.log
 ```
+
+### ap_standard close
+
+AP_LENS render verified=true, take 189/231/354, 123 lens samples, carrier 3,
+victim 120, effect 235–248, one hit, peak 0.1722. AVI frames
+231/233/234/236/237/244/258/285 show the edge reaching the wand-side
+sleeve, brief local illumination, a backward lean, scattered debris by the
+feet and recovery. Large trail blocks stay mostly left of the body.
