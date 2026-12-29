@@ -18,8 +18,19 @@ func test_other_seat_and_real_ward() -> void:
 	await windy_ward(ID)
 
 
+func _wind_gap(c: Node,me: Fighter,f: Fighter,close: bool,label: String) -> void:
+	super(c,me,f,close,label)
+	var at := me.torso.global_position
+	var arm := preload("res://scripts/duel/pairs/searing_lips.gd").hand(f,at)
+	if t.check(is_instance_valid(arm),"attacker has a live forearm"):
+		var gap := at.distance_to(arm.global_position)
+		t.check(c.sees(at,arm.global_position) and (gap<=float(c.cfg.reach_m))==close,"the exposed forearm is in sleeve reach only at close range")
+
+
 func test_coat_sender_identity_and_bystander() -> void:
-	await windy_sleeve(ID)
+	# Measure after the two stances settle through the actual stroke.
+	await _wind_cloth(ID,false,true)
+	await _wind_cloth(ID,true,true)
 	await windy_beast(ID,false)
 	await windy_beast(ID,true)
 

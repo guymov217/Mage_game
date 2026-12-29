@@ -431,6 +431,10 @@ func received(_f: Fighter, _p: VoxelPart, _at: Vector3, _d: Vector3, _k: float) 
 func world_contact(_at: Vector3, _prop: Breakable, _k: float) -> void: pass
 func setup_site(_q: Dictionary) -> void: pass
 func update_site(_q: Dictionary, _dt: float) -> void: pass
+func _owns_change(q: Dictionary) -> bool:
+	return q.f.get_meta(BodyStep.BUSY, 0) == get_instance_id()
+
+
 func on_size(_q: Dictionary, _dt: float) -> void: pass
 func upkeep(_dt: float) -> void: pass
 func stop_all() -> void: pass
@@ -446,7 +450,7 @@ func after(dt: float) -> void:
 			_size(p)
 	for q: Dictionary in changes.values():
 		if age >= float(q.end) or not is_instance_valid(q.f) or not q.f.alive or (q.f == source and coat <= 0.0) \
-				or (_check_scales and (q.f.get_meta(BodyStep.BUSY, 0) != get_instance_id() or (q.f != source and not BodyStep.hostile(self, q.f)))):
+				or (_check_scales and (not _owns_change(q) or (q.f != source and not BodyStep.hostile(self, q.f)))):
 			shrink_back(q)
 		else:
 			on_size(q, dt)

@@ -853,7 +853,7 @@ func _final_with_charge(f: StrokeFeatures, k0: int, k1: int, stop: Dictionary, s
 	var gpts: PackedVector2Array = gp["pts"]
 	var tpts: PackedVector2Array = tp["pts"]
 	var gbox := _bbox(gpts)
-	var cl := _classify_tail(tpts, gpts, gbox, stroke.caster_screen)
+	var cl := _after_hold(tp, gp, stroke)
 	# Nova has its own loop test outside _classify_tail. Keep the confirmed long stop,
 	# and require the same clearance as an ordinary Nova around this final glyph.
 	if cl.is_empty() and float(tp["len"]) >= SETTLE_FRAC * stroke.screen_height() \
@@ -1098,6 +1098,25 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			and hyps[0].kind == "straight" and hyps[0].ending == "rune" and sj >= 8 \
 			and int(hyps[0].cut) == sj + 2 and absf(_turn_at(corners, sj)) >= 180.0 - _corner:
 		_bridged_return(hyps, pts, P.ts, glyph_speed * f.h, sj, stroke.caster_screen, syms, opts, strict)
+	if k0 > f.first_k and inner_stops.is_empty() and sj >= 0:
+		_refine_teeth(hyps, corners, pts, cum, sj, stroke.caster_screen, syms, opts, strict)
+	# An enclosing sweep can finish on a tangent that looks like a
+	# Bolt. A nearly exact square closure followed by acceleration
+	# and a separate full turn is still a ring, even on the same curl.
+	if k0 > f.first_k and sj >= 8 and inner_stops.is_empty() and _has_power("nova") and corners.size() >= 3 \
+			and hyps.all(func(h: Dictionary) -> bool: return h.kind == "closing" and h.ending == "bolt"):
+		for join in range(sj - 2, mini(sj + 3, n - 9)):
+			var inside := pts.slice(0, join + 1)
+			var outer := pts.slice(join)
+			var inner_box := _bbox(inside)
+			if pts[join].distance_to(pts[0]) > 0.05 * inner_box.size.length() or not _rings(pts, join) \
+					or not _clears(outer, inner_box) or _final_loop(outer, NOVA_FINAL_LOOP_DEG) < 0:
+				continue
+			var shape := _search(inside, syms, opts, strict)
+			if shape.label == "square" and float(shape.score) >= 0.90:
+				hyps.push_front({"kind":"nova","cut":join,"ending":"nova","p":1.0,"cue":1.0,"charge":0.0,"dir":Vector2.ZERO,
+					"gpts":inside,"closes":false,"xloops":0,"apex":join,"stop_cue":false,"tail_need":INF})
+				break
 	# --- shapes: hypotheses by cue; a hypothesis only matters if it can beat the best so far, which sets $Q's threshold
 	# (early abandoning makes a hopeless hypothesis cheap). Cuts within 3% of the length of a stronger cue are the same cut.
 	hyps.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return float(x["cue"]) > float(y["cue"]))
@@ -1219,9 +1238,20 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 				var match_at := _index_at(cum, target)
 				if target - cum[match_at - 1] < cum[match_at] - target:
 					match_at -= 1
-				if match_at < n - 1 and total - cum[match_at] <= _bow * (total - cum[tooth]):
-					var even := _search(pts.slice(0, match_at + 1), syms, opts, strict)
-					if even.label == sr0.label and float(even.score) >= maxf(0.90, float(sr.score) + 2.0 * _hook_clear):
+				if match_at < n - 1:
+					var score := 0.0
+					for j in range(maxi(tooth + 3, match_at - 1), mini(n, match_at + 2)):
+						# Measure the actual candidate, including the trailing sample
+						# when the mean falls between two widely spaced points.
+						if total - cum[j] > _bow * (total - cum[tooth]):
+							continue
+						var even := _search(pts.slice(0, j + 1), syms, opts, strict)
+						if even.label == sr0.label:
+							score = maxf(score, float(even.score))
+					# When both the full stroke and its even-length prefix beat
+					# the truncated M, only the latter needs a clear margin.
+					var margin := _hook_clear if conf0 > float(sr.score) else 2.0 * _hook_clear
+					if score >= maxf(0.90, float(sr.score) + margin):
 						continue
 		# A last bar or tooth can be straight enough to look like a flick.
 		# Keep the stronger complete sign at handwriting speed. Preserve
@@ -1259,6 +1289,14 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 				and sr["label"] != "" and sr["label"] == sr0["label"] and conf0 >= 0.8 \
 				and cum[int(hy["cut"])] >= 0.90 * total and _coil_continues(pts, int(hy["cut"]), sr0["feat"]):
 			continue
+		# An angular Z has a lower bar at writing speed. A wall needs a
+		# separate launch when removing that bar weakens the glyph.
+		if k0 > f.first_k and best.kind == "burst" and hy.kind == "straight" and hy.ending == "wall" \
+				and sj < 0 and inner_stops.is_empty() and f.final_hold < _beam_hold and int(best.loops) == 0 and int(lp.loops) == 0 \
+				and sr0.label == "Z" and sr.label != "" and conf0 > float(sr.score) and _angular_z(pts, _bbox(pts)):
+			var bar_time: float = P.ts[-1] - P.ts[hy.cut]
+			if bar_time > 0.0 and total - cum[hy.cut] < _jump * glyph_speed * f.h * bar_time:
+				continue
 		var sc := float(sr["score"]) + bonus
 		# every reading this cut came near (its symbol, runner-up, or the closest below the bar): a different symbol
 		# from another cut close to the winner makes the reading ambiguous (_glyph)
@@ -1353,6 +1391,55 @@ func _square_joins_flick(hyps: Array, pts: PackedVector2Array, cum: PackedFloat3
 
 ## Five straight strokes with four alternating reversals. The last
 ## stroke must have the same extent as its neighbours.
+## The last tooth and a fast ending can meet between samples. A cut at
+## the third tooth reads as two bars, a cut at the fourth as Fire.
+## Check only the neighbourhood of a complete fifth stroke. Both the
+## prefix and the actual ending must stand on their own.
+func _refine_teeth(hyps: Array, corners: Array, pts: PackedVector2Array, cum: PackedFloat32Array, rise: int, caster: Vector2, syms: Array, opts: Dictionary, strict: float) -> void:
+	if corners.size() < 4 or hyps.is_empty():
+		return
+	var edge := int(corners[3].i)
+	if edge >= rise:
+		return
+	var span := cum[edge] / 4.0
+	var middle := _index_at(cum, minf(cum[-1], cum[edge] + span))
+	if absi(middle - rise) > 6:
+		return
+	var top := 0.89
+	var refined := {}
+	for j in range(maxi(edge + 3, middle - 3), mini(pts.size() - 3, middle + 4)):
+		if not _even_teeth(pts, corners, j):
+			continue
+		var sign_pts := pts.slice(0, j + 1)
+		var match_g := _search(sign_pts, syms, opts, strict)
+		if match_g.label != "claws" or float(match_g.score) <= top:
+			continue
+		for h: Dictionary in hyps:
+			if h.ending not in ["nova", "wall", "imbue"] or h.stop_cue:
+				continue
+			var c := {}
+			if h.ending == "nova":
+				if absi(j - rise) > 3 or not _rings(pts, j) or _curls_on(pts, j):
+					continue
+			else:
+				if absi(j - int(h.cut)) > 3:
+					continue
+				c = _classify_tail(pts.slice(j), sign_pts, _bbox(sign_pts), caster, {"stop":false})
+				if c.get("ending", "") != h.ending:
+					continue
+				if h.ending == "imbue" and int(c.get("apex",-1)) + j != int(h.apex):
+					continue
+			top = float(match_g.score)
+			refined = h.duplicate()
+			refined.cut = j
+			refined.gpts = sign_pts
+			refined.apex = j + int(c.get("apex",0))
+			refined.dir = c.get("dir",h.dir)
+			break
+	if not refined.is_empty():
+		hyps.push_front(refined)
+
+
 func _even_teeth(pts: PackedVector2Array, corners: Array, end: int) -> bool:
 	if corners.size() < 4:
 		return false
@@ -2738,6 +2825,38 @@ func _wall_after_loop(pts: PackedVector2Array) -> bool:
 			and _sweeps_outside(pts, start, cut)
 
 
+## A genuine charge separates the launch from the sign. The first
+## moving sample can drift off the aim line as the hand accelerates.
+## Trim that departure only when a fast, monotone flick continues at
+## the same heading and still clears the ordinary length requirement.
+func _after_hold(after: Dictionary, before: Dictionary, stroke: Stroke) -> Dictionary:
+	var a: PackedVector2Array = after.pts
+	var b: PackedVector2Array = before.pts
+	var box := _bbox(b)
+	var base := _classify_tail(a, b, box, stroke.caster_screen)
+	if not base.is_empty() or a.size() < 6 or b.size() < 3:
+		return base
+	var dt: float = after.ts[-1] - after.ts[0]
+	var time_drawn: float = before.ts[-1] - before.ts[0]
+	var chord := a[-1] - a[0]
+	if dt <= 0.0 or time_drawn <= 0.0 or chord.length() * time_drawn < _jump * float(before.len) * dt \
+			or chord.length() < 0.95 * float(after.len) or _bow_of(a) > _bow or _bend_of(a, after.len) >= _tail_bend:
+		return base
+	for i in range(1, a.size() - 3):
+		var depart := a[i] - a[0]
+		if depart.length() > 0.15 * chord.length():
+			break
+		if depart.dot(chord) <= 0.0:
+			continue
+		var core := a.slice(i)
+		if absf(rad_to_deg(chord.angle_to(core[-1] - core[0]))) > _tail_curve * 0.5:
+			continue
+		var flick := _classify_tail(core, b, box, stroke.caster_screen)
+		if flick.get("ending", "") in FLICKS:
+			return flick
+	return base
+
+
 ## Is everything after a long stop just an ending (so the stop was a charge, not a comma)?
 func _is_tail_only(after: Dictionary, before: Dictionary, stroke: Stroke) -> bool:
 	var tpts: PackedVector2Array = after["pts"]
@@ -2747,13 +2866,23 @@ func _is_tail_only(after: Dictionary, before: Dictionary, stroke: Stroke) -> boo
 	var gbox := _bbox(gpts)
 	if float(after["len"]) < SETTLE_FRAC * stroke.screen_height():
 		return true
-	var ending := _classify_tail(tpts, gpts, gbox, stroke.caster_screen)
+	var ending := _after_hold(after, before, stroke)
 	if not ending.is_empty():
 		# A closed second glyph can itself look like a low ring. If the hand
 		# then sweeps a full wall across it, keep the comma and let the normal
 		# glyph and ending scorers decide. A curved return is still an Orbit.
 		if ending.ending == "orbit" and _wall_after_loop(tpts):
 			return false
+		# A fast return across the foot of a finished angular glyph can
+		# look like a loop around the preceding stroke. Let the regular
+		# split search score both glyphs and the independent wall flick.
+		if ending.ending == "orbit":
+			var launch := _speed_jump(after.vs, after.cum, float(after.len))
+			if launch > 0 and launch + 2 < tpts.size() and (tpts[-1].x - tpts[launch].x) * (tpts[launch].x - tpts[0].x) < 0.0:
+				var written := tpts.slice(0, launch + 1)
+				var box := _bbox(written)
+				if _angular_z(written, box) and _classify_tail(tpts.slice(launch), written, box, stroke.caster_screen).get("ending", "") == "wall":
+					return false
 		return true
 	# Match the clearance required by _final_with_charge. An inner outline
 	# that would fail there must keep its comma and be read as a glyph.

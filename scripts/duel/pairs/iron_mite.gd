@@ -372,6 +372,11 @@ func _drive_off(q: Dictionary) -> void:
 	note("shaken",q.p)
 
 
+# Mites ride their own lodged stud or creature socket. They never resize the host.
+func _owns_change(q: Dictionary) -> bool:
+	return _attached(q)
+
+
 func on_size(q: Dictionary,_dt: float) -> void:
 	if not _attached(q) or not eligible(q.f):
 		shrink_back(q)

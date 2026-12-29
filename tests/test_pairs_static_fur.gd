@@ -70,6 +70,19 @@ func test_bot_opportunities() -> void:
 	await Kit.close(self,m)
 
 
+func _open_run(f: Fighter,body: CharacterBody3D,metres: float) -> void:
+	# Run along the open lane. Crossing the column line hides the
+	# target and correctly makes the fresh animal lose the trail.
+	var shift := Vector3.RIGHT*metres
+	var foot := foot_of(f)+shift
+	t.check(body.clear_line(body.global_position+UP*0.34,foot+UP*0.34),"open floor between the hatch and the moved runner")
+	f.teleport(foot,true)
+	for pose: Variant in f.feet.values():
+		if pose!=null:
+			for key: String in ["anchor","from","land"]:
+				pose[key] += shift
+
+
 func test_the_actual_stride_pays_one_second_burn() -> void:
 	var m := await lab_match(BOOK[ID])
 	await lane(m,6.81,5.0)
@@ -82,7 +95,7 @@ func test_the_actual_stride_pays_one_second_burn() -> void:
 			t.check(hits.size()==1 and hits[0].h.kind=="burn" and notes.born==1,"direct burn before pursuit")
 			var pet: CharacterBody3D = c.pets[0]
 			t.eq(pet.get_meta(&"raised_by",-1),m.wizard(0).f.get_instance_id(),"the paid caster owns the animal")
-			f.teleport(foot_of(f)+Vector3.FORWARD*4.26,true)
+			_open_run(f,pet,4.26)
 			if t.check(await until(HZ*3,func():return notes.has("released")),"hunter catches the actual runner"):
 				var k := clampf(float(notes.distance)*Tuning.f("combo.lt_beasts.charge_per_m")/Tuning.f("combo.lt_beasts.max"),0.0,1.0)
 				t.check(k>0.31 and is_equal_approx(float(notes.released),k),"measured travel becomes charge")
@@ -113,7 +126,7 @@ func test_stepping_into_real_water_dumps_static() -> void:
 		var notes: Dictionary = c.told
 		if t.check(await until(HZ,func():return notes.has("summon")),"live animal"):
 			var body = c.pets[0]
-			f.teleport(foot_of(f)+Vector3.FORWARD*4.41,true)
+			_open_run(f,body,4.41)
 			if t.check(await until(HZ*2,func():return is_instance_valid(body) and body.path>0.73),"several dry steps"):
 				var wet: Dictionary = pairs_of(m).water_floor.lay(body.global_position,3.91,3.0)
 				t.check(not wet.is_empty(),"water actually laid on the floor")
