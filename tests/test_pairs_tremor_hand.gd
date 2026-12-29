@@ -83,8 +83,12 @@ func test_only_the_held_wand_line_changes_and_the_cursor_stays_put() -> void:
 	var cursor: int = m.casters[1].events.size()
 	await draw_wall_grid([rival],[page])
 	t.check(_grid_receipt(rival,page,BOOK[ID],12,cursor,"nova"),"one paid rival Nova on its own stroke")
+	# Immediate release records the event at pen-up. The pairs director
+	# installs the actual actor on the following simulation step.
+	var paid: CastEvent = m.casters[1].last_event
+	await Kit.steps(self,1)
 	var c: Node = pairs_of(m).last
-	t.check(is_instance_valid(c) and c.ev==m.casters[1].last_event,"the rival owns this Nova")
+	t.check(is_instance_valid(c) and c.ev==paid and c.source==m.wizard(1).f,"the rival owns this Nova")
 	if windy_paid(c,ID,"nova") and t.check(f.has_meta(&"ord_resounding_grip"),"the paid Nova leased the wand arm"):
 		var hand := ci.wand_hand()
 		t.check(c.sample_offset(f,1-hand,0.071,900.0)==Vector2.ZERO,"the other hand receives no recognizer offset")

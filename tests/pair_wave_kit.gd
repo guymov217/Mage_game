@@ -80,6 +80,14 @@ func _watch_sweep(home: Node, pen: Caster, target: Fighter, id: String, form: St
 		if cast.ev.stroke == null or not home.room.spent(cast.ev):
 			return
 		witness.release = cast.get_instance_id()
+		if id=="tremor" and form in ["burst","nova"] and seen_target is Creature:
+			const Support := preload("res://scripts/duel/pairs/fault_line.gd")
+			var start := cast.feet_point()
+			var base := Support.foot(cast,start)
+			var at := Support.standing(cast,seen_target)
+			print("TREMOR_FLOOR ",form," from=",cast.source.torso.global_position," feet=",start," support=",base,
+				" foe=",seen_target.torso.global_position," touch=",at," gap=",cast.flat_gap(seen_target,start))
+			t.check(base.is_finite(),id+" "+form+" released from solid floor")
 		if not seen_target is Creature and ((id == "cairn" and form == "burst") or (id == "maelstrom" and form == "nova")):
 			var gap := cast.flat_gap(seen_target, cast.feet_point())
 			t.check(gap > 1.50 and gap < 2.52, "settled pair inside the edge at paid release")
@@ -397,10 +405,16 @@ func forms_on_a_beast(ids: Array) -> void:
 			var a: Creature = d.active[0]
 			var way := (d.player() - a.pos()).slide(UP).normalized()
 			var gap := 2.4 if form in ["nova", "burst"] else 5.0
-			if (id=="tremor" and form in ["burst","nova"]) or (id=="retriever" and form=="nova") or (id in ["locked_fold","mockingbird","mender","shuffle_pack","flanker"] and form=="burst"):
+			if (id=="retriever" and form=="nova") or (id in ["locked_fold","mockingbird","mender","shuffle_pack","flanker"] and form=="burst"):
 				# Give the charging hull or the diving bird a clear approach.
 				gap = 3.55
-			d.wizard.f.teleport(Vector3(a.pos().x, d.player().y - d.wizard.f.torso.global_position.y, a.pos().z) + way * gap, true)
+			if id=="tremor" and form in ["burst","nova"]:
+				# Step off the straight approach. Move the planted foot targets
+				# with the wizard, leaving the actual toad free to approach.
+				var stand := a.pos().slide(UP) + way.rotated(UP,1.25) * 2.76
+				_arc_stance(d.wizard.f,stand)
+			else:
+				d.wizard.f.teleport(Vector3(a.pos().x, d.player().y - d.wizard.f.torso.global_position.y, a.pos().z) + way * gap, true)
 			await Kit.steps(self, 20)
 			var cells: int = a.visual.cell_count()
 			var witness := _watch_sweep(pairs_in(d), d.caster, a, id, form)
