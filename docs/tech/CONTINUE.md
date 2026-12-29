@@ -1,5 +1,9 @@
 # Ordan · Continue development here
 
+## 29 December 2026 · Combined AP, AQ and AR verification
+
+`game/verify-ap-aq-ar-2026-12-29` combines both integration histories at `e27de191` and includes the Sundial pose and input fixes at `46432228`. [Combined measurements and commands](combined18.md) cover 279 registered eight-form orders, 5,203 listed physics methods, and direct checks on 18 orders. First draws improved from 431/432 to 432/432 with only Sundial Nova seed 36 changing. The separate two-seat Bolt check passed 36/36. Official logic passed 531/531 and compilation, bot and wall checks passed 43/43. See the [per-pair evidence report](https://github.com/guymov217/Mage_game/blob/3c7ce26a3fea904227cc19d3706e9e92a2089377/docs/tech/pair_evidence_20261229_he.md) on `game/verify-pair-evidence-2026-12-29` for earlier branch results. The inherited [Sight Edge group failure](verify_aq_combined.md) remains open. The full game gate and release verification remain separate.
+
 ## 29 December 2026 · AQ combined verification
 
 `game/verify-aq-combined-2026-12-29` preserves the six AQ orders. Integrated checkpoint `47cefe8`, Sundial pose fix `79f8d7f`, GATE.min 5112. [Scoped checks](verify_aq_combined.md) cover 73/73 AQ methods, 33/33 pair bot and 528/528 logic. Keep the 143/144 first launches separate. Investigate Sundial Nova seed 36 and the combined-only Sight Edge toad misses on clean bases. No change to the through-AO count.
