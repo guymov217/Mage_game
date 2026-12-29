@@ -1,6 +1,6 @@
 # Ordan · Continue here, Claude Code
 
-**29 December 2026, 23:00 Israel · 465 of 756 ordered pairs verified.** The count includes 285 earlier approvals and 180 focused local approvals. 291 remain, including one paused. The last film covered 358–407. The film for 408–457 is now due. Eight approvals already count toward the next 50. No full merge test yet.
+**29 December 2026, 23:02 Israel · 465 of 756 ordered pairs verified.** The count includes 285 earlier approvals and 180 focused local approvals. 291 remain, including one paused. The 408–457 films passed verification. Eight approvals count toward the next 50. Next threshold 507, 42 more. No full merge test yet.
 
 ## Open the right checkout
 
@@ -26,8 +26,8 @@ All 12 ordered pairs of Chaos with Fire, Ice, Water, Earth, Telekinesis and Air 
 
 - BB1 and BF4 cover 288 paid drawing cases. The last fix separates the six alternating bends inside a Nova from a spiral, preserving Burst. BE5 passed the remaining frontal shield checks. Downburst comes from overhead, so the real frontal Cyclone was used for the Ward control. BE6 removed the temporary form selectors. The joined record contains 178 methods, 168 form rows and 24 additional controls. Blindness and shove are distinct from actual wounds.
 - BC3 verified 72 unique audio and hit cases across three runs. A soaked toad blocked fire. The dry target received the paid ray. The late Ice Star hit was confirmed on the same victim one physics tick after payoff. BC1 supplied 32 duels. BD3 closed 48 shots including held Rays. Both contact sheets and audio were reviewed. All results are local and span the pinned revisions.
-- Finish and verify the 408–457 film and images using the private `reel457` helpers. Record delivery only after sending. The first four BV orders are in this film. Continue the next one with the remaining two BV orders and all six BW orders.
-- Next bring only the production and test deltas into a fresh worktree from BE6. Compare BF4 recognizer, BD3 camera and visible chain changes, and BC3 audio probes against BB1, preserving BE repairs and shared changes once. Inspect the next pending draft groups before launch. Leave full regression for final integration.
+- The 408–457 release contains one sustained Ray per order in the short cut and 200 shots in the full cut. Both passed chapter, picture, stereo audio and complete decoding checks. Confirm the chat delivery before marking it in the ledger. The remaining two BV and all six BW orders begin the next film.
+- Next bring only the production and test deltas into a fresh worktree from BE6. Compare BF4 recognizer, BD3 camera and visible chain changes, and BC3 audio probes against BB1, preserving BE repairs and shared changes once. Next groups BX and BY cover Nature with Earth, Telekinesis, Air and Blades, Chaos with Blades, and Ice with Animation, both directions. Leave full regression for final integration.
 
 | Worktree | Branch | Pinned local commit |
 |---|---|---|
