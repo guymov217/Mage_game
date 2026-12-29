@@ -53,7 +53,8 @@ func _ready() -> void:
 	var tier := int(args[i])
 	var first := int(args[i + 1])
 	if (tier != 0 and (tier < 2 or tier > Tuning.i("bot.levels"))) \
-			or first < 1 or count < 1 or first + count - 1 > SAMPLES or (first - 1) % BLOCK != 0:
+			or first < 1 or count < 1 or first + count - 1 > SAMPLES or ((first - 1) % BLOCK != 0 \
+			and not (wide and keep and count == 1 and OS.get_environment("ORDAN_MENU_TRACE") == "1")):
 		_usage()
 		return
 	var beginner := tier == 0

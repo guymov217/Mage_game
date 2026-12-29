@@ -194,6 +194,8 @@ func retire() -> void:
 
 
 func paint(out: Array) -> void:
+	if held>=0.0 and not jet.is_empty():
+		Fur.Line.line(out,jet.from,jet.to,0.092,Fur.LEMON,1.08)
 	var t := 0.0 if quiet else age
 	for q: Dictionary in studs.blocks:
 		var at: Vector3 = q.at+UP*0.095

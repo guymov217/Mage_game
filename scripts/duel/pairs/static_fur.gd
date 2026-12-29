@@ -208,6 +208,8 @@ func _exit_tree() -> void:
 
 
 func paint(out: Array) -> void:
+	if held>=0.0 and not jet.is_empty():
+		Fur.Line.line(out,jet.from,jet.to,0.082,Fur.SPARK,1.06)
 	var t := 0.0 if quiet else age
 	for body: Runner in pets:
 		Fur.animal(out,body,t,float(body.route.store)/maxf(0.001,Tuning.f("combo.lt_beasts.max")),false)

@@ -493,6 +493,9 @@ func retire() -> void:
 
 
 func paint(out: Array) -> void:
+	if held>=0.0 and not jet.is_empty():
+		Line.line(out,jet.from,jet.to,0.096,VIOLET,1.12)
+		Line.line(out,jet.from+UP*0.053,jet.to+UP*0.053,0.046,TALON,0.87)
 	var t := 0.0 if quiet else age
 	for fall: Dictionary in falls:
 		Fold.draw(out,fall.at,fall.d,(fall.v as Vector3).normalized(),t,false,0.61)
