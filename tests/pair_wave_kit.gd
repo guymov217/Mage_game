@@ -173,8 +173,8 @@ func _form(id: String, form: String) -> void:
 	var short_well := (id == "cairn" and form == "burst") or (id == "maelstrom" and form == "nova")
 	# On the column line a validly refused exit cannot demonstrate a live blow.
 	# These hunters start off-axis and require clear floor for a real hull.
-	var side_spawn := (form=="wall" and id in ["wyrm","size_thief","mantis","retriever","iron_beetle"]) or (id=="wyrm" and form=="raise")
-	var guarding := id in ["retriever","iron_beetle"] and form=="raise"
+	var side_spawn := (form=="wall" and id in ["wyrm","size_thief","mantis","retriever","iron_beetle","locked_fold","juggler","fish"]) or (id=="wyrm" and form=="raise")
+	var guarding := id in ["retriever","iron_beetle","locked_fold","juggler"] and form=="raise"
 	var perch := id=="falcon" and form in ["wall","raise"]
 	var open_gate := id in OPEN_GATE_LANE or side_spawn or (id=="skater" and form=="wall") or guarding or perch
 	await lane(m, 3.24 if short_well else (close_gap if form in ["burst", "nova"] else (3.55 if guarding else 5.0)), 5.0 if open_gate else 2.6)
@@ -230,7 +230,7 @@ func _form(id: String, form: String) -> void:
 			t.check(c.stops.size()==2 and c.pets.size()==1,"both ends of the ice lane are visible and the runner is present")
 			print("SKATER_ROW duel ",c.stops," crossing=",spot+Vector3.RIGHT*0.25)
 		if guarding:
-			t.check(c.pets.size()==1 and c.flat_gap(f,c.center)<=float(c.cfg.guard_m),"a real retriever guards the caster within reach of the entrant")
+			t.check(c.pets.size()==1 and c.flat_gap(f,c.center)<=float(c.cfg.guard_m),id+" guards the caster within reach of the entrant")
 		if perch and form=="raise":
 			# The perch is set at the feet. Direct its dive with the actual camera.
 			aim_at(m,f.head.global_position)
@@ -333,8 +333,8 @@ func forms_on_a_beast(ids: Array) -> void:
 			var a: Creature = d.active[0]
 			var way := (d.player() - a.pos()).slide(UP).normalized()
 			var gap := 2.4 if form in ["nova", "burst"] else 5.0
-			if id=="retriever" and form=="nova":
-				# Leave an empty launch square between the two live bodies.
+			if (id=="retriever" and form=="nova") or (id in ["locked_fold","mockingbird"] and form=="burst"):
+				# Give the charging hull or the diving bird a clear approach.
 				gap = 3.55
 			d.wizard.f.teleport(Vector3(a.pos().x, d.player().y - d.wizard.f.torso.global_position.y, a.pos().z) + way * gap, true)
 			await Kit.steps(self, 20)
@@ -415,7 +415,7 @@ func distinct_walls(batch: Array) -> void:
 	for id: String in batch:
 		var m := await _pair_match(id)
 		# Off-axis introductions need a clear landing outside the column row.
-		await lane(m, 7.0, 5.0 if id in ["wyrm","size_thief","skater","retriever","mantis","iron_beetle"] else 2.6)
+		await lane(m, 7.0, 5.0 if id in ["wyrm","size_thief","skater","retriever","mantis","iron_beetle","locked_fold","juggler","fish"] else 2.6)
 		var centre := m.wizard(1).f.torso.global_position.slide(UP) - Vector3.RIGHT * 2.0
 		var c := await cast_pair(m, BOOK[id], "wall", centre)
 		await Kit.steps(self, 42)

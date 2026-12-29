@@ -59,13 +59,30 @@ func moving_aperture(id: String, order: String) -> void:
 		var c: Node = pairs_of(m).last
 		if windy_paid(c,id,"bolt"):
 			var notes: Dictionary = c.told
+			var actor := c.get_instance_id()
+			var given: Dictionary = c._given if id=="scaled_awake" else {}
+			var limit: float = c.budget if id=="scaled_awake" else 0.0
 			var travel := ceili(HZ*Tuning.f("combo.beasts.bite_time")) if id=="feral_shock" else HZ
 			t.check(await until(travel,func():return not hits.is_empty()),"intercept the advancing rival")
 			if id=="feral_shock":
 				print("FERAL_INTERCEPT ",notes.keys())
 				t.check(notes.has("crawl") and notes.has("bite") and notes.get("pressure")==f.get_instance_id(),"the runner closed on this rival")
 			await Kit.steps(self,HZ/2)
-			t.check(notes.has("pressure") and hits.size()==1,"one hit on this moving body")
+			if id=="scaled_awake":
+				# The bead strikes first. A separate awakened body must
+				# pay for its cut from this same cast's remaining impulse.
+				if t.check(hits.size()==2, "exactly one bead and one hunter cut on the moving rival"):
+					var bead: HitEvent = hits[0].h
+					var bite: HitEvent = hits[1].h
+					t.check(bead.get_meta(&"transmute_owner",0)==actor and bead.school=="alchemy"
+							and notes.get("contact")==hits[0].part, "the moving target took this bead")
+					t.check(bite!=bead and bite.kind=="cut" and bite.school=="beasts" and notes.get("awake",0)>0
+							and notes.get("bite")==hits[1].part and notes.get("pressure")==f.get_instance_id(),
+							"this awakened hunter bit the same rival")
+					var spent := float(given.get(f.get_instance_id(),0.0))
+					t.check(spent>0.0 and spent<=limit+0.001, "the two hits share one cast budget")
+			else:
+				t.check(notes.has("pressure") and hits.size()==1,"one hit on this moving body")
 	await Kit.close(self,m)
 
 
