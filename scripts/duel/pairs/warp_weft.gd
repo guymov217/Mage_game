@@ -38,22 +38,50 @@ func unfold(q: Dictionary) -> void:
 	note("opened",q.exit)
 
 
-func _inside(q: Dictionary,f: Fighter) -> bool:
+## A tall creature may stand in the field while its centre is above it.
+## Keep the contact on the struck body as it moves away from the fixed exit.
+func _inside(q: Dictionary, f: Fighter, contact: Dictionary = {}) -> bool:
 	if not is_instance_valid(f.torso) or age>=float(q.end):
 		return false
 	var mid := f.torso.global_position
+	if f is Creature and not contact.is_empty():
+		var limb: VoxelPart = contact.part
+		if not is_instance_valid(limb) or limb.fighter != f or limb.severed or limb.missing or limb.freeze:
+			return false
+		mid = limb.to_global(contact.local_point)
+	return _in_field(q, mid)
+
+
+func _in_field(q: Dictionary, mid: Vector3) -> bool:
 	var dist := (mid - (q.exit as Vector3)).slide(UP).length()
 	return dist<float(q.radius) and absf(mid.y-float(q.exit.y))<1.83 and sees(q.exit,mid)
 
 
 func _sample_exit(q: Dictionary) -> void:
 	for f: Fighter in others():
-		if not eligible(f,q.single) or struck.has(f.get_instance_id()) or not _inside(q,f) or flat_gap(f,q.at)>float(q.r):
+		if not eligible(f,q.single) or struck.has(f.get_instance_id()) or age>=float(q.end) or flat_gap(f,q.at)>float(q.r):
 			continue
-		var p := brushes(f,q.exit,float(q.radius)+0.53)
-		if not is_instance_valid(p) or p.severed or p.missing or p.freeze:
+		var p: VoxelPart
+		var point: Vector3
+		if f is Creature:
+			# A bounding box can cover empty air between roots or wings.
+			# Measure the same cylinder against a live, posed cell.
+			var beast := f as Creature
+			var cell := beast._nearest(q.exit)
+			if cell.x < 0:
+				continue
+			point = beast.cell_world(cell)
+			if not _in_field(q, point):
+				continue
+			p = beast.body_for(beast._section(cell))
+		else:
+			if not _inside(q,f):
+				continue
+			p = brushes(f,q.exit,float(q.radius)+0.53)
+			if is_instance_valid(p):
+				point = p.to_global(p.to_local(q.exit).clamp(-p.half_ext,p.half_ext))
+		if not is_instance_valid(p) or p.fighter != f or p.severed or p.missing or p.freeze:
 			continue
-		var point := p.to_global(p.to_local(q.exit).clamp(-p.half_ext,p.half_ext))
 		if not sees(q.exit,point) or Mouth.guarded(self,f,q.gate,point,"space"):
 			continue
 		var v := (point-(q.exit as Vector3)).normalized()
@@ -88,10 +116,11 @@ func _finish_exits() -> void:
 		if not is_instance_valid(part) or part.fighter != f or part.missing or part.severed or part.freeze or part.stone:
 			continue
 		var id := f.get_instance_id()
-		if not f.has_meta(KEY) and not f.torso.freeze and q in fields and _inside(q,f):
+		var anchor := {"part":part, "local_point":part.to_local(hit.at)} if f is Creature else {}
+		if not f.has_meta(KEY) and not f.torso.freeze and q in fields and _inside(q,f,anchor):
 			var span := control(f,float(q.end)-age)
 			if span>0.0:
-				claims[id] = {"id":id,"f":f,"q":q,"end":age+span}
+				claims[id] = {"id":id,"f":f,"q":q,"end":age+span,"anchor":anchor}
 				f.set_meta(KEY,self)
 				note("scaled_lane",id)
 		var flat := (hit.v as Vector3).slide(UP).normalized()
@@ -112,7 +141,7 @@ func stride(f: Fighter,v: Vector3) -> Vector3:
 		return v
 	var c: Dictionary = claims[f.get_instance_id()]
 	var q: Dictionary = c.q
-	if age>=float(c.end) or not _inside(q,f) or DuelDodge.passing(f) or Knockback.guarded(f):
+	if age>=float(c.end) or not _inside(q,f,c.anchor) or DuelDodge.passing(f) or Knockback.guarded(f):
 		return v
 	var axis := (f.torso.global_position-(q.exit as Vector3)).slide(UP).normalized()
 	var along := v.dot(axis)
@@ -131,7 +160,7 @@ func _leave(c: Dictionary) -> void:
 func after(_dt: float) -> void:
 	_finish_exits()
 	for c: Dictionary in claims.values():
-		if not is_instance_valid(c.f) or not eligible(c.f) or age>=float(c.end) or not _inside(c.q,c.f):
+		if not is_instance_valid(c.f) or not eligible(c.f) or age>=float(c.end) or not _inside(c.q,c.f,c.anchor):
 			_leave(c)
 
 

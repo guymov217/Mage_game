@@ -126,8 +126,9 @@ func draw_until(court: Node, c: Caster, symbols: Array, ending: String, sheet: C
 	# intended physics ticks. Keep the actual live payment, never redraw a miss.
 	if ending == "wall" and symbols in [["less_than", "three_loops"], ["three_loops", "less_than"]]:
 		var path: Stroke = sheet.call(0)
+		var first_event := c.events.size()
 		await draw_wall_grid([ci], [path])
-		var valid := wall_grid_receipt(ci, path, symbols, 0)
+		var valid := wall_grid_receipt(ci, path, symbols, 0, first_event)
 		if t != null:
 			t.check(valid, "%s Wall on the initial live stroke" % [symbols])
 		if not valid and ci.charged():
@@ -256,7 +257,7 @@ func draw_wall_grid(pens: Array, paths: Array) -> void:
 
 ## The former timing is read offline only. Never send a second stroke or
 ## replace the result on the charged spell. A failed real cast stays failed.
-static func wall_grid_receipt(ci: CasterInput, path: Stroke, symbols: Array, seed_id: int) -> bool:
+static func wall_grid_receipt(ci: CasterInput, path: Stroke, symbols: Array, seed_id: int, first_event := -1) -> bool:
 	var actual := ci.last_stroke
 	if actual==null or not ci.frame_clock or actual.size()!=path.size() or path.size()<3:
 		print("AU_WALL invalid input ",symbols)
@@ -290,15 +291,25 @@ static func wall_grid_receipt(ci: CasterInput, path: Stroke, symbols: Array, see
 	var paid := false
 	var order := GlyphBank.school_of(symbols[0])+"+"+GlyphBank.school_of(symbols[1])
 	var charged := ""
-	if ci.charged():
-		var ev: CastEvent = caster.charge.ev
-		if ev!=null and ev.stroke==actual and ev.result!=null and ev.spec!=null:
-			charged = ev.spec.subject+"+"+ev.spec.payload+"/"+ev.spec.form
-			paid = (ev.mana_after<ev.mana_before or ev.blood_debt>0.0) and not ev.result.echo \
-				and ev.spec.quality==RecognitionResult.Quality.CLEAN and ev.result.ending=="wall"
+	var instant := ""
+	# Only the live sweep supplies a pre-draw event cursor. Films and
+	# paired duel hands still require the paid spell at the wand tip.
+	var ev: CastEvent = caster.last_event
+	var fresh := first_event == -1 or caster.events.size() == first_event + 1
+	if fresh and ev!=null and not caster.events.is_empty() and caster.events[-1]==ev \
+			and ev.caster==caster.wizard and ev.stroke==actual and ev.result!=null and ev.spec!=null:
+		var name_on_cast := ev.spec.subject+"+"+ev.spec.payload+"/"+ev.spec.form
+		if caster.draw_then_aim and ci.charged() and caster.charge.ev==ev \
+				and ev.charged_at==ev.time and ev.fired_at<0.0 and ev.out_time<0.0:
+			charged = name_on_cast
+		elif first_event>=0 and not caster.draw_then_aim and not ci.charged() \
+				and ev.charged_at<0.0 and not ev.auto_fired and ev.fired_at==ev.time and ev.out_time==ev.time:
+			instant = name_on_cast
+		paid = (ev.mana_after<ev.mana_before or ev.blood_debt>0.0) and not ev.result.echo \
+			and ev.spec.quality==RecognitionResult.Quality.CLEAN and ev.result.ending=="wall" and not ev.spec.backfire
 	var release_error := absf(actual.released_at*HZ-_wall_release_tick(path))
 	print("AU_WALL ",JSON.stringify({"order":order,"seed":seed_id,"n":path.size(),"tied_old":old_ties,
 		"tied_live":ties,"sheet":sheet.ending,"old_clock":former.ending,"live":input_result,
-		"charged":charged,"paid_clean":paid,"max_px":drift,"max_s":clock_error,"release_ticks":release_error}))
-	return input_result=="wall" and charged==order+"/wall" and paid and ties==0 \
+		"charged":charged,"instant":instant,"paid_clean":paid,"max_px":drift,"max_s":clock_error,"release_ticks":release_error}))
+	return input_result=="wall" and (charged==order+"/wall" or instant==order+"/wall") and paid and ties==0 \
 		and clock_error<0.00001 and drift<0.02 and release_error<0.001
