@@ -1350,7 +1350,7 @@ func _ring_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, t
 			top = float(exact["score"])
 		elif not hyps.is_empty() or top < 0.88:
 			return
-		elif not _arch_in_ring(pts, cum, total, int(best.cut)):
+		elif not _arch_in_ring(pts, cum, total, int(best.cut)) and not _angle_in_ring(pts, cum, total, int(best.cut), corners):
 			# A fast exit can put the grid point on the outer circle.
 			# Look back within one grid step. Both independent loop
 			# checks and the identity of the inner sign must still agree.
@@ -1410,6 +1410,34 @@ func _fast_arch_exit(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Arr
 		elif h.kind != "straight" or total - cum[cut] > 2.0 * span:
 			return false
 	return rise >= 6 and rise <= k and cum[k] - cum[rise] <= span and _rings(pts, rise) and _hollow_arch(pts, k)
+
+
+## A sharp open angle can turn into the ring in the same direction.
+## Require one vertex between two straight legs, both tips on the rim,
+## and a separate outer turn starting within one search step of the cut.
+func _angle_in_ring(pts: PackedVector2Array, cum: PackedFloat32Array, total: float, k: int, corners: Array) -> bool:
+	if corners.is_empty() or absf(float(corners[0].turn)) < 90.0:
+		return false
+	var vertex := int(corners[0].i)
+	if vertex < 3 or k - vertex < 3 or (corners.size() > 1 and int(corners[1].i) < k):
+		return false
+	if pts[0].distance_to(pts[vertex]) < _straight * cum[vertex] \
+			or pts[vertex].distance_to(pts[k]) < _straight * (cum[k] - cum[vertex]) \
+			or _bow_of(pts.slice(0, vertex + 1)) > _bow or _bow_of(pts.slice(vertex, k + 1)) > _bow:
+		return false
+	var box := _bbox(pts.slice(0, k + 1))
+	var centre := box.get_center()
+	var radius := box.size.length() * 0.5
+	if minf(pts[0].distance_to(centre), pts[k].distance_to(centre)) < NOVA_CLEARANCE * radius \
+			or pts[0].distance_to(pts[k]) < radius:
+		return false
+	var tail := pts.slice(k)
+	if not _clears(tail, box) or _final_loop(tail, NOVA_FINAL_LOOP_DEG) < 0:
+		return false
+	for join: int in _nova_cut(pts, cum, total):
+		if join >= k and cum[join] - cum[k] <= total * float(_nova_deep[2]):
+			return true
+	return false
 
 
 ## A broad arc can flow straight into an enclosing circle. Require
