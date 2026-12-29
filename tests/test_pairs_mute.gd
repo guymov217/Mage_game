@@ -88,10 +88,14 @@ func test_silence_crosses_neither_edge_and_drawing_still_works() -> void:
 
 
 func test_personal_quiet_does_not_take_a_neighbours_footsteps() -> void:
-	var m := await duel()
+	# Use the actual Imbue-enabled hand and the same stroke as the paid form sweep.
+	var m := await lab_match(BOOK[ID], {"foe":"still"})
 	await lane(m,4.9,5.0)
-	var c := await cast_pair(m,BOOK[ID],"imbue",m.wizard(1).f.torso.global_position)
-	if windy_paid(c,ID,"imbue"):
+	var w := _watch_sweep(pairs_of(m),m.casters[0],m.wizard(1).f,ID,"imbue")
+	var c := await cast_pair(m,BOOK[ID],"imbue",m.wizard(1).f.torso.global_position,0.16)
+	if windy_paid(c,ID,"imbue") and _paid_sweep(w,m.casters[0],c,ID):
+		t.check(c.coat>0.0 and c.told.has("quiet") and c.clouds.size()==1 and c.clouds[0].host==m.wizard(0).f,
+			"the paid quiet chamber follows the wearer")
 		var lens := preload("res://scripts/duel/pairs/acoustic_lens.gd")
 		var me := m.wizard(0)
 		var at := me.f.torso.global_position

@@ -152,7 +152,16 @@ func test_a_real_lamp_reveals_a_false_hint_without_bending_or_rerolling() -> voi
 		t.check(await until(HZ/5,func():return mark.get("exposed")=="sound"),"real light reveals the true school")
 		t.check(p.in_flight() and p.vel.normalized().dot(arrived)>0.998 and not mark.has("turned"),"a fixture only reveals")
 		if t.check(await until(HZ,func():return not hits.is_empty()),"paid wisp made contact"):
-			t.check(hits.size()==1 and hits[0].h.get_meta(&"pair")==ORDER and mark.has("quiet"),"the real mute chamber lands on the original receipt")
+			# The landed callback precedes Loom Wisp's accepted-contact step.
+			var lens := preload("res://scripts/duel/pairs/acoustic_lens.gd")
+			if t.check(await until(4,func():return mark.has("quiet") and mark.get("paid_off")==f),"accepted contact opens the quiet chamber"):
+				var at: Vector3 = mark.quiet
+				var away := at+Vector3.LEFT*4.2
+				t.check(lens.mix(m.court,at,away,away).muted and not lens.mix(m.court,away,away+UP,away).muted,
+					"the actual sound field mutes only the covered emitter")
+			t.check(hits.size()==1 and hits[0].h.get_meta(&"pair")==ORDER and mark.has("quiet")
+					and mark.get("pressure")==f.get_instance_id() and mark.get("rolled")=="shadow+sound",
+					"the real mute chamber lands on the original receipt")
 	await Kit.close(self,m)
 
 

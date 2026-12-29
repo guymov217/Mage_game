@@ -65,6 +65,21 @@ func windy_sleeve(id: String) -> void:
 	await _held_cloth(id, true)
 
 
+# The paid lottery owns the event. The rolled spell owns the sleeves and their reach.
+func _native_sleeve(c: Node, id: String) -> Node:
+	if id != "twilight_lottery":
+		return c
+	var sleeve: Node = c.actor
+	if not t.check(is_instance_valid(sleeve) and sleeve.get_parent()==c and sleeve.source==c.source
+			and sleeve.ev==c.ev and sleeve.cast_id==c.cast_id and sleeve.trial_id==c.trial_id
+			and sleeve.spec.subject+"+"+sleeve.spec.payload==c.settled and sleeve.spec.form=="imbue"
+			and sleeve.get_meta(&"rolled_receipt","")=="shadow+chaos" and is_same(sleeve.struck,c.struck)
+			and is_same(sleeve.told,c.told) and sleeve.coat>0.0 and float(sleeve.cfg.get("reach_m",0.0))>0.0,
+			"one paid lottery and a living sleeve on its own ledger"):
+		return null
+	return sleeve
+
+
 func _held_cloth(id: String, close: bool) -> void:
 	var m := await lab_match(BOOK[id], {"foe":"still"})
 	await lane(m, 1.61 if close else 5.0, 5.0)
@@ -79,11 +94,16 @@ func _held_cloth(id: String, close: bool) -> void:
 		if close:
 			f.teleport(foot_of(me) + Vector3.RIGHT * 1.43, true)
 			await Kit.steps(self, 9)
-		_wind_gap(c, me, f, close, id)
+		var sleeve := _native_sleeve(c,id)
+		if sleeve==null:
+			await Kit.close(self,m)
+			return
+		var reserved: bool = id!="twilight_lottery" or c.settled=="shadow+time"
+		_wind_gap(sleeve, me, f, close, id)
 		var origin := me.torso.global_position
-		var limb: VoxelPart = c.brushes(f, origin, float(c.cfg.reach_m))
-		var visible: bool = is_instance_valid(limb) and c.sees(origin, limb.global_position)
-		t.check(c.targetable(f) and visible == close, "only the near sender is exposed within reach")
+		var limb: VoxelPart = sleeve.brushes(f, origin, float(sleeve.cfg.reach_m))
+		var visible: bool = is_instance_valid(limb) and sleeve.sees(origin, limb.global_position)
+		t.check(sleeve.targetable(f) and visible == close, "only the near sender is exposed within reach")
 		var sender := f.get_instance_id()
 		var receipts := []
 		var key: String = c.spec.subject + "+" + c.spec.payload
@@ -105,7 +125,10 @@ func _held_cloth(id: String, close: bool) -> void:
 			t.check(await until(4*HZ, func(): return marks.has("returned")), "the delayed response reaches its sender")
 			await Kit.steps(self, 10)
 			t.check(applied == [f.get_instance_id()] and marks.get("pressure") == f.get_instance_id(), "the right wizard once")
-			t.eq(marks.get("waiting"), sender, "the sleeve reserved its attacker")
+			if reserved:
+				t.eq(marks.get("waiting"), sender, "the sleeve reserved its attacker")
+			else:
+				t.check(not marks.has("waiting"), "only Held Strike may reserve a delayed hit")
 			t.eq(marks.get("returned"), sender, "the return names the original attacker")
 			t.eq(receipts, [sender], "exactly one landed return to the attacker")
 		else:
@@ -122,14 +145,28 @@ func windy_beast(id: String, stray: bool) -> void:
 	var beast: Creature = d.active[0]
 	var target := beast.get_instance_id()
 	var me := d.wizard.f
+	var lottery := id=="twilight_lottery"
+	var w := _watch_sweep(pairs_in(d),d.caster,beast,id,"imbue") if lottery else {}
 	var c := await coat_in_room(d, beast, BOOK[id])
 	if windy_paid(c, id, "imbue"):
 		var marks: Dictionary = c.told
 		var applied := []
 		c.body_affected.connect(func(who: Fighter): applied.append(who.get_instance_id()))
-		me.teleport(Vector3(beast.pos().x, 0.0, beast.pos().z) + beast.brain.gaze_axis().slide(UP).normalized() * 1.41, true)
+		var sleeve := _native_sleeve(c,id)
+		if sleeve==null or (lottery and not _paid_sweep(w,d.caster,c,id)):
+			await shut(d)
+			return
+		var gap := 1.09 if lottery else 1.41
+		me.teleport(Vector3(beast.pos().x, 0.0, beast.pos().z) + beast.brain.gaze_axis().slide(UP).normalized() * gap, true)
 		await Kit.steps(self, 3)
 		var before: int = beast.visual.cell_count()
+		if lottery:
+			var origin := me.torso.global_position
+			var limb: VoxelPart = sleeve.brushes(beast,origin,float(sleeve.cfg.reach_m))
+			t.check(is_instance_valid(limb) and sleeve.sees(origin,limb.global_position) and sleeve.targetable(beast),
+				"a visible nearby toad in the rolled sleeve's reach")
+			t.check(w.trial>0 and w.trial==c.trial_id and d.projectiles.event_for(w.trial)==c.ev,"the same paid creature trial")
+			w.before = before
 		me.untouchable = false
 		if stray:
 			t.check(d.strike_at(d.player() + UP * 2.0, "earth", 0.4), "falling debris")
@@ -142,5 +179,9 @@ func windy_beast(id: String, stray: bool) -> void:
 			t.check(applied.is_empty() and not marks.has("returned"), "never choose a nearby bystander")
 		else:
 			t.check(await until(4*HZ, func(): return not is_instance_valid(beast) or not beast.alive or beast.visual.cell_count() < before), "the attacking beast loses cells")
+			if lottery:
+				# The director authenticates a removed cell before the Wisp processes its receipt.
+				t.check(await until(4,func():return _sweep_loss(w,beast)),"same trial removes matter and pays the original victim")
+				print("LOTTERY_COAT trial=", w.trial, " lost=", w.lost, " roll=", marks.get("rolled"), " target=", target, " paid=", applied)
 			t.check(applied == [target] and marks.get("returned") == target and marks.get("pressure") == target, "one reply to the real attacker")
 	await shut(d)

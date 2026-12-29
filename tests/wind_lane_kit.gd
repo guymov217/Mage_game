@@ -56,7 +56,8 @@ func windy_bot(key: String) -> void:
 
 
 const WISP_REPLIES := ["cloud_spark", "smoke_lid", "whisper_back",
-	"wraith", "shadow_hands", "night_vine", "dark_wand", "blind_ribbon", "dark_bleed", "dark_well"]
+	"wraith", "shadow_hands", "night_vine", "dark_wand", "blind_ribbon", "dark_bleed", "dark_well",
+	"mute", "blackout", "shade_step", "doppelganger"]
 
 
 func windy_sleeve(id: String) -> void:
