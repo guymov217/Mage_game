@@ -1,6 +1,6 @@
 # Ordan · Continue here, Claude Code
 
-**29 December 2026, 22:00 Israel · 441 of 756 ordered pairs verified.** The count includes 285 earlier approvals and 156 focused local approvals. 315 remain, including one paused. The last film covered 358–407. Next film at 457, in 16 new approvals. No full merge test yet.
+**29 December 2026, 22:07 Israel · 441 of 756 ordered pairs verified.** The count includes 285 earlier approvals and 156 focused local approvals. 315 remain, including one paused. The last film covered 358–407. Next film at 457, in 16 new approvals. No full merge test yet.
 
 ## Open the right checkout
 
@@ -25,11 +25,12 @@ Sound in both orders with Fire, Water, Earth, Air, Telekinesis and Blades. **Non
 | AT | game/br-bs-contact-2026-12-29 | daf85d856b007d39dd02ad8839cfa8af1087dbce |
 | AY | game/bt-bu-contact-2026-12-29 | 9b7403feba3cc38340f46082c7d5d4370bf76284 |
 | AZ | game/bt-bu-repairs-2026-12-29 | starts at AW |
-| BA | game/bt-bu-pen-2026-12-29 | starts at AW |
+| BA | game/bt-bu-pen-2026-12-29 | 66128c6238dbdfff99dc9aef3d128bbf244d62e5 (experimental, still failing) |
 
-- AW1 drawing finished. 287/288 exact paid launches. One Fire → Sound Imbue, Thunderclap seed 12, became Rune. In BA inspect `relay29_BA1trace` before changing the recognizer. Keep proper Rune control cases.
-- AZ needs targeted fixes. Check the glass sight line in Thunderclap, the two real impacts of Water Hammer, Tremor, Tremor Hand and the remaining failed keys in the report. In Clapstones opposing impacts merge and cancel. Verify the proposed narrow split in `nextBT29/repair/clap_faces.patch` on real hits, retaining same-side merging. Draft fixes have no credit.
-- Inspect existing AX audio and bot receipts and AY held-beam captures before scheduling more. Local helper folders under `work/qaLine27` are `nextBT29`, `nextBTSound29` and `nextBTFilm29`. Fold only reviewed corrections into the next working branch. Keep temporary tracing out.
+- AW1 drawing finished. 287/288 exact paid launches. One Fire → Sound Imbue, Thunderclap seed 12, became Rune. BA1 reproduced it. BA3 kept Rune and Bolt correct but still misread Imbue. Check the temporary BA4 diagnostic for the actual hook width and wait for its cleanup before changing BA. Include both matching controls in the final retry.
+- AW1 is closed. `nextBT29/proof_aw.py` accepted 163/178 methods, 157/168 physical rows and 24/24 auxiliary checks. Preserve the 163 passes. `retry_az.py --plan` selected 15 methods and 11 specific field cases. AZ needs targeted fixes. Check the glass sight line in Thunderclap, the two real impacts of Water Hammer, Tremor, Tremor Hand and the remaining failed keys in the report. In Clapstones opposing impacts merge and cancel. Verify the proposed narrow split in `nextBT29/repair/clap_faces.patch` on real hits, retaining same-side merging. Draft fixes have no credit.
+- Ground Wave has independent air and stone paths. Ward stops the airborne front. Preserve the one paid stone jolt, verify the attacker and prevent a second payment. Skip the draft `ground_block.patch`. Check both 12 m Wall silhouette conflicts.
+- AX1 live audio closed at 69/72. BT 36/36, BU 33/36. Remaining duel cases are Clapstones Bolt and Ray, and Sawtooth Ray. Preserve real physical damage checks. Bot trials are separate. AY1 BT held beams 6/6. Check the existing standard captures and the AY2 queue before launching any new clips. Local helper folders under `work/qaLine27` are `nextBT29`, `nextBTSound29` and `nextBTFilm29`. Fold only reviewed corrections into the next working branch. Keep temporary tracing out.
 
 ## Rules for each completed task
 
