@@ -198,7 +198,7 @@ func advance(_dt: float) -> void:
 		q.body.global_transform = Transform3D(p.global_basis,here)
 		if age>=float(q.next) and not p.freeze:
 			q.next = age+float(Tuning.value("combo.animation").charge_interval)
-			var d := Vector3.RIGHT.rotated(UP,rng.randf()*TAU)+UP*rng.randf(-0.14,0.89)
+			var d := Vector3.RIGHT.rotated(UP,rng.randf()*TAU)+UP*rng.randf_range(-0.14,0.89)
 			var speed := minf(float(cfg.jerk_mps)*float(q.k),float(home.room.limits().dv_mps))
 			p.apply_central_impulse(d.normalized()*p.mass*speed*clampf(home.room.yields(q.f),0.0,1.0))
 			note("jerked",p)

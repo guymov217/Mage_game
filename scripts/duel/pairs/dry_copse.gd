@@ -31,7 +31,7 @@ func plant(foot: Vector3,k: float,from: Vector3) -> bool:
 		if (s.at as Vector3).distance_to(pt)<float(cfg.spacing_m):
 			return false
 	var old := planted
-	seed(pt,k)
+	super.seed(pt,k)
 	if planted==old:
 		return false
 	trees.back().wet = 0.0
