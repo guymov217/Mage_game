@@ -1201,11 +1201,17 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 		# A last bar or tooth can be straight enough to look like a flick.
 		# Keep the stronger complete sign at handwriting speed. Preserve
 		# deliberate acceleration and the pause before a charged release.
-		if k0 > f.first_k and best.kind == "burst" and hy.ending == "bolt" and hy.kind in ["along", "corner"] \
+		if k0 > f.first_k and best.kind == "burst" and hy.ending == "bolt" \
 				and inner_stops.is_empty() and sj < 0 and int(best.loops) == 0 and int(lp.loops) == 0 \
 				and sr0.label != "" and sr.label != "" and conf0 >= 0.90 and conf0 > float(sr.score) + (0.0 if sr.label == sr0.label else _hook_clear):
+			# A fixed cut can split the same long, straight final bar as
+			# an adjacent along cut. Keep a real hold or change of sign.
+			var same_bar: bool = hy.kind == "fixed" and sr.label == sr0.label and f.final_hold < _beam_hold \
+					and corners.size() == 1 and int(corners[0].i) < int(hy.cut) \
+					and _bow_of(pts.slice(int(corners[0].i))) <= _bow \
+					and hyps.any(func(h: Dictionary) -> bool: return h.kind == "along" and h.ending == "bolt" and absi(int(h.cut) - int(hy.cut)) == 1)
 			var written_s: float = P.ts[-1] - P.ts[hy.cut]
-			if written_s > 0.0 and total - cum[hy.cut] < _jump * glyph_speed * f.h * written_s:
+			if (hy.kind in ["along", "corner"] or same_bar) and written_s > 0.0 and total - cum[hy.cut] < _jump * glyph_speed * f.h * written_s:
 				continue
 		# Tracing back along a bar can register a brief stop at its
 		# upper end. At ordinary writing speed, keep the stronger
@@ -2049,12 +2055,19 @@ func _closed_hook(hyps: Array, pts: PackedVector2Array, back: int, caster: Vecto
 	# the quick return's straight home leg only when the same closed
 	# sign clearly wins on both sides of the seam.
 	var tilted: bool = cl.get("ending", "") != "imbue"
+	var split_tip := false
 	if tilted:
 		cl = _classify_tail(pts.slice(cut), glyph, _bbox(glyph), caster, {"stop": false, "quick_return": true})
-		if cl.get("ending", "") != "imbue" or int(cl.apex) < 3 or cl.get("rounded", false):
+		# A rounded tip can finish turning one step before the
+		# descending run. Test the same two legs at that joint.
+		if cl.get("ending", "") != "imbue":
+			cl = _classify_tail(pts.slice(cut), glyph, _bbox(glyph), caster, {"stop": false, "split_tip": true})
+			split_tip = true
+		if cl.get("ending", "") != "imbue" or int(cl.apex) + int(split_tip) < 3 or cl.get("rounded", false):
 			return
 	var apex := cut + int(cl.apex)
-	if not hyps.any(func(h: Dictionary) -> bool: return int(h.cut) == apex):
+	var descent := apex + int(split_tip)
+	if not hyps.any(func(h: Dictionary) -> bool: return int(h.cut) == descent):
 		return
 	var before := _search(glyph, syms, opts, strict)
 	if before.label == "" or not GlyphBank.is_closed(before.label) or float(before.score) < _mixture_floor:
@@ -2068,6 +2081,10 @@ func _closed_hook(hyps: Array, pts: PackedVector2Array, back: int, caster: Vecto
 	var gain := 2.0 * _hook_clear if tilted else _hook_clear
 	if minf(float(closed.score), float(before.score)) < float(tip.score) + gain:
 		return
+	if split_tip:
+		var later := _search(pts.slice(0, descent + 1), syms, opts, strict)
+		if before.label != later.label or minf(float(closed.score), float(before.score)) < float(later.score) + gain:
+			return
 	hyps.append({"kind": "closing", "cut": cut, "ending": "imbue", "cue": _closing_cue, "charge": 0.0,
 		"p": 0.5 * _closing_cue + 0.25 * (1.0 + float(cl.len)), "dir": cl.dir, "gpts": glyph, "closes": false,
 		"xloops": 0, "apex": apex, "stop_cue": false, "tail_need": INF})
@@ -2232,16 +2249,22 @@ func _try_return(hyps: Array, cut: int, tip: int, pts: PackedVector2Array, times
 	if changed and (float(before.score) < 0.85 or float(before.score) < float(after.score) + 2.0 * _hook_clear):
 		return
 	if _tail_closes(tail, glyph, bounds):
-		# Only a single sample just after a sharp tip may graze the
-		# outer half of the closure circle without crossing the sign.
-		if tip - cut != 2 or apex != tip or changed or GlyphBank.is_closed(before.label) \
+		# Only one sample may graze the outer half of the closure circle.
+		# A full-length hook can graze it at the tip itself if the two
+		# straight legs meet exactly at the observed corner and descent.
+		var on_tip := tip - cut >= 3 and float(before.score) >= 0.90 \
+				and _bow_of(pts.slice(cut, tip + 1)) <= _bow and _bow_of(pts.slice(tip)) <= _bow \
+				and hyps.any(func(h: Dictionary) -> bool: return h.kind == "corner" and int(h.cut) == tip) \
+				and hyps.any(func(h: Dictionary) -> bool: return h.kind == "straight" and int(h.cut) == tip + 1)
+		if (tip - cut != 2 and not on_tip) or apex != tip or changed or GlyphBank.is_closed(before.label) \
 				or float(before.score) < maxf(0.88, float(after.score) + 2.0 * _hook_clear) \
 				or _crosses(pts.slice(cut, tip + 2), glyph):
 			return
 		var limit := CLOSED_END_FRAC * size
+		var graze := tip if on_tip else tip + 1
 		for j in range(cut, pts.size()):
 			var gap := pts[j].distance_to(pts[0])
-			if gap <= 0.5 * limit or (j != tip + 1 and gap < limit):
+			if gap <= 0.5 * limit or (j != graze and gap < limit):
 				return
 	hyps.append({"kind": "speed", "cut": cut, "ending": "imbue", "cue": 1.0, "charge": 0.0,
 		"p": 0.75 + 0.25 * float(cl.len), "dir": cl.dir, "gpts": glyph, "closes": false,
@@ -2710,6 +2733,15 @@ func _classify_tail(tail: PackedVector2Array, glyph: PackedVector2Array, gbox: R
 			if pr > best:
 				best = pr
 				apex = k
+		if cue.get("split_tip", false):
+			# Closed signs only. Both samples must be at the bend and
+			# the measured return from the first must already be straight.
+			if apex < 3 or apex + 3 >= tail.size() or best <= 0.0 \
+					or best - (tail[apex - 1] - tail[0]).dot(dn) > _bow * best \
+					or tail[apex - 1].distance_to(tail[0]) < _tail_min * gdiag \
+					or _bow_of(tail.slice(apex - 1)) > _bow:
+				return {}
+			apex -= 1
 		if apex > 0 and apex < tail.size() - 2:
 			var a_vec := tail[apex] - tail[0]
 			var b_vec := tail[tail.size() - 1] - tail[apex]
