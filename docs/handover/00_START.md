@@ -1,6 +1,6 @@
 # Ordan · Continue here, Claude Code
 
-**29 December 2026, 23:59 Israel · 477 of 756 ordered pairs verified.** The count includes 285 earlier approvals and 192 focused local approvals. 279 remain, including one paused. The 408–457 films were verified and delivered. Twenty approvals count toward the next 50. Next threshold 507, 30 more. No full merge test yet.
+**30 December 2026, 00:04 Israel · 477 of 756 ordered pairs verified.** The count includes 285 earlier approvals and 192 focused local approvals. 279 remain, including one paused. The 408–457 films were verified and delivered. Twenty approvals count toward the next 50. Next threshold 507, 30 more. No full merge test yet.
 
 ## Open the right checkout
 
@@ -8,7 +8,7 @@ This documentation branch carries the handover only. The current code is in the 
 
 1. At the local Codex project root read the last entries of `work/ordan_continuity.md`. Run `git -C outputs/Mage_game worktree list`. Find `focusRelay29BL` for BZ and CA on the dedicated development drive. Check `git status -sb` and `git log -3 --oneline` in the named worktrees. Preserve newer edits and active runs.
 2. From the project root run `python -B -X utf8 work/ordan_combo_status.py` to read the private evidence ledger. The BV, BW and BX proofs are already in the private ledger. Use `nextBV29/proof_batch.py bv bw` from the BE worktree only if auditing them.
-3. If a worktree is missing, recover the pinned refs from the local Git common directory. A verified incremental backup beside the local and evidence directories, `Ordan-resume-477-BO2.bundle`, contains AW, AX, AT, AY, BA, AZ, BB, BC, BD, BE, BF, BG, BH, BI, BJ, BK, BL, BM, BN and BO below. It requires `a6145c9b7599bf7a340a58fb196ec5a42562b53a` from `origin/game/aq-ar-proof-2026-12-29`. Run `git bundle verify <bundle>`, then `git bundle list-heads <bundle>`. Fetch selected refs into fresh recovery branches only. Backup SHA-256 `80040866f5aa0a16276123e406e4bfc8815ec11f2cf506a24c7858ce0c48274f`. Evidence and the orchestration scripts stay on the development machine.
+3. If a worktree is missing, recover the pinned refs from the local Git common directory. A verified incremental backup beside the local and evidence directories, `Ordan-resume-477-BO3.bundle`, contains AW, AX, AT, AY, BA, AZ, BB, BC, BD, BE, BF, BG, BH, BI, BJ, BK, BL, BM, BN, BO and BP below. It requires `a6145c9b7599bf7a340a58fb196ec5a42562b53a` from `origin/game/aq-ar-proof-2026-12-29`. Run `git bundle verify <bundle>`, then `git bundle list-heads <bundle>`. Fetch selected refs into fresh recovery branches only. Backup SHA-256 `6308d5703dc916b1575fa7bd52fa170accaded78075ea5cad88707d676fd636c`. Evidence and the orchestration scripts stay on the development machine.
 
 ## Completed
 
@@ -41,9 +41,9 @@ BY has six verified orders in the ledger. BK3 reproduced an Animation → Ice st
 
 ## Resume here · BZ and CA
 
-BL0 carries the tested recognition change, all 16 BJ5 repair paths, four beam drawing routines from BI3 and five camera and sound test files. The first import failed in woken_figure.gd. Source `e29a44135bcc0ffc82f7256d221c024cb5a93d20` fixed the inferred boolean. BL1 registered 39 new scripts in its isolated cache. The two BL1 drawing groups passed 288 of 288 first attempts, confirmed by `nextBZ29/proof_all_pen.py`. Retain those receipts. The four combat groups closed. BL1 passed 152 of 178 methods. BO2ca passed nine more. The combined reader confirms 161 methods, 149 form rows and 23 auxiliary rows before the BO2stock results. Retain the original error history. Seed Ice now has real grip and escape settings. Rain Hedge tests an approaching wizard and the first Cinder Chair jet and raised hits have a bounded shove. Gargoyle and Beacon use the initial Imbue stroke at the intended ticks, including crowded sender checks.
+BL0 carries the tested recognition change, all 16 BJ5 repair paths, four beam drawing routines from BI3 and five camera and sound test files. The first import failed in woken_figure.gd. Source `e29a44135bcc0ffc82f7256d221c024cb5a93d20` fixed the inferred boolean. BL1 registered 39 new scripts in its isolated cache. The two BL1 drawing groups passed 288 of 288 first attempts, confirmed by `nextBZ29/proof_all_pen.py`. Retain those receipts. The four combat groups closed. BL1 passed 152 of 178 methods. BO2ca passed nine more. BO2stock added six and BO3walls added two. The combined reader confirms 169 of 178 methods, 149 of 168 form rows and 23 of 24 auxiliary rows. All 30 Wall comparisons at twelve metres passed, including 21 affected comparisons after distinguishing Gargoyle, Cinder Chair, Puddle Drinker and the arming Beacon. Retain the original error history. Seed Ice now has real grip and escape settings. Rain Hedge tests an approaching wizard and the first Cinder Chair jet and raised hits have a bounded shove. Gargoyle and Beacon use the initial Imbue stroke at the intended ticks, including crowded sender checks.
 
-BM1 passed all 72 audio cases on the first run, including 48 actual target hits and 24 shield controls. Bot duels and BN1 camera checks are separate. Check BO2stock, the remaining physical prop cases and the two wall comparisons at twelve metres. Reuse passing forms. Inspect active workers before launching more. None of these 12 drafts is counted yet. Reserve full regression for the merge.
+BM1 passed all 72 audio cases on the first run, including 48 actual target hits and 24 shield controls. Bot duels and BN1 camera checks are separate. BP2 replaced just the two affected Rain Hedge Beam audio cases. Both the wizard and the toad sustained six contacts apiece with visible wood. Keep the other 70. Finish the nine BO3bz methods and controls, review duel and camera results and check the two affected Rain Hedge Beam channels in BO4bank. Reuse passing forms. Inspect active workers before launching more. None of these 12 drafts is counted yet. Reserve full regression for the merge.
 
 | Worktree | Branch | Pinned local commit |
 |---|---|---|
@@ -66,7 +66,8 @@ BM1 passed all 72 audio cases on the first run, including 48 actual target hits 
 | BL | game/bz-ca-focus-2026-12-29 | ca57eb23591437925901ff361118e01b78b4d980 |
 | BM | game/bz-ca-sound-2026-12-29 | 3fda689d1b910c466d25260b3a3cb8a8a7505859 |
 | BN | game/bz-ca-contact-2026-12-29 | 441c2af0e0f47233000eb1ccd3d5db6be7dc3306 |
-| BO | game/bz-ca-repairs-2026-12-29 | a98175b1ebfdc9897f4454efa635062ad02434a7 |
+| BO | game/bz-ca-repairs-2026-12-29 | 18c822f6e76b1b7fcda1503a5644b5c7a4286ebf |
+| BP | game/bz-ca-sound-fix-2026-12-30 | e5702e30dc77496737a33f497343fc205ddd6a65 |
 
 ## Rules for each completed task
 
