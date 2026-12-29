@@ -292,6 +292,16 @@ func paint(out: Array) -> void:
 				var d := flat_aim().rotated(UP,j*TAU/3.0)
 				Ink.line(out,a+d*0.39,a+UP*1.26+d*0.154,0.113,ASH)
 				_flame(out,a+UP*1.75+d*0.16,0.63,t,j)
+		elif spec.form=="wall" and spec.subject=="sound" and spec.payload=="fire":
+			# A low bank of coals carries an advancing crest of pressure.
+			var phase := 0.09*sin(t*6.0+a.dot(axis)*2.6)
+			var crest := a+UP*(1.19+phase)+flat_aim()*0.17
+			for sign_: float in [-1.0,1.0]:
+				var coal := a+axis*sign_*0.19
+				_flame(out,coal,0.54-phase,t,1 if sign_>0.0 else 0)
+				var flank := a+axis*sign_*0.51+UP*(0.64+phase)
+				Ink.line(out,flank,crest,0.109,MINT,1.08)
+				Ink.line(out,flank+UP*0.26,crest+UP*0.26,0.063,HOT,1.16)
 		else:
 			for j in 4:
 				var foot := a+axis*(j-1.5)*0.218

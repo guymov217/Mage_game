@@ -132,9 +132,21 @@ func _sweep_loss(witness: Dictionary, a) -> bool:
 
 
 ## Every form of `ids` on a man: it moves him, takes matter, and leaves him alive.
+func _az_diagnostic_form(id: String, kind: String, form: String) -> bool:
+	if not "--diag-cases-only" in OS.get_cmdline_user_args() or not OS.has_environment("ORDAN_AZ_FORMS"):
+		return true
+	var key := id + "/" + kind + "/" + form
+	if not key in OS.get_environment("ORDAN_AZ_FORMS").split(","):
+		return false
+	print("AZ_FORM ", key)
+	return true
+
+
 func forms_on_a_man(ids: Array) -> void:
 	for id: String in ids if ONLY == "" else [ONLY]:
 		for form: String in Pairs.forms_of(BOOK[id]):
+			if not _az_diagnostic_form(id, "duel", form):
+				continue
 			await _form(id, form)
 
 
@@ -197,7 +209,7 @@ func _form(id: String, form: String) -> void:
 	if id=="howler" and guarding:
 		# The sentry stays at its post. Use the same approach as the two-breath control.
 		guard_gap = 1.57
-	await lane(m, 3.24 if short_well else (close_gap if form in ["burst", "nova"] else (guard_gap if guarding else 5.0)), 5.0 if open_gate else 2.6)
+	await lane(m, 3.24 if short_well else (close_gap if form in ["burst", "nova"] else (guard_gap if guarding else 5.0)), 5.93 if id=="clapstones" and form!="imbue" else (5.0 if open_gate else 2.6))
 	var f := m.wizard(1).f
 	var me := m.wizard(0).f
 	if short_well:
@@ -227,7 +239,7 @@ func _form(id: String, form: String) -> void:
 	var perch_wall := perch and form=="wall"
 	# The wet posts arm at 0.47 s, before the half-second entry.
 	# Keep the fighter outside until entry so it cannot erase the first impulse.
-	var pool_wall := form == "wall" and id == "false_floor"
+	var pool_wall := form == "wall" and id in ["false_floor","tremor","sawtooth"]
 	if prop_wall or perch_wall or pool_wall:
 		# Begin beyond the prop's reach. A teleport after the first paid
 		# hit would erase its impulse and consume the only contact.
@@ -242,6 +254,10 @@ func _form(id: String, form: String) -> void:
 		# Keep the portal exit clear of the column and point the
 		# returning flame or blade down the open lane.
 		spot = foot - (Vector3.RIGHT if id in ["backdraft", "rear_edge"] else Vector3(1.6, 0, 0.8))
+	if id=="clapstones" and form!="imbue":
+		var stock: Array = call("_two", m)
+		t.check(stock.size()==2 and stock[0]!=stock[1] and stock[0].is_in_group(&"ammo") and stock[1].is_in_group(&"ammo"),
+			id+" "+form+" two real pieces before the cast")
 	var witness := _watch_sweep(pairs_of(m), m.casters[0], f, id, form)
 	var c := await cast_pair(m, BOOK[id], form, spot, 0.16 if form == "imbue" else 0.23)
 	if not _paid_sweep(witness, m.casters[0], c, id + " " + form):
@@ -339,6 +355,8 @@ func _form(id: String, form: String) -> void:
 			m.court.caster.unpress(m.court.caster.wand_hand())
 		if id == "pinweight":
 			t.check(told.has("pinned") and told.has("released"), form+" pins and releases the wizard")
+		if id=="clapstones" and form!="imbue":
+			t.check(told.has("lifted") and told.has("clapped"),id+" "+form+" loaded clap reached the rival")
 		var spent: float = given.get(f.get_instance_id(), 0.0)
 		for body_id: int in given:
 			var total: float = given[body_id]
@@ -373,11 +391,13 @@ func forms_on_a_beast(ids: Array) -> void:
 		for form: String in Pairs.forms_of(BOOK[id]):
 			if form in ["bolt", "imbue"]:      # (the Bolt has its own tests; a Mantle answers whoever strikes its owner)
 				continue
+			if not _az_diagnostic_form(id, "toad", form):
+				continue
 			var d := await room("alchemy_toad")
 			var a: Creature = d.active[0]
 			var way := (d.player() - a.pos()).slide(UP).normalized()
 			var gap := 2.4 if form in ["nova", "burst"] else 5.0
-			if (id=="retriever" and form=="nova") or (id in ["locked_fold","mockingbird","mender","shuffle_pack","flanker"] and form=="burst"):
+			if (id=="tremor" and form in ["burst","nova"]) or (id=="retriever" and form=="nova") or (id in ["locked_fold","mockingbird","mender","shuffle_pack","flanker"] and form=="burst"):
 				# Give the charging hull or the diving bird a clear approach.
 				gap = 3.55
 			d.wizard.f.teleport(Vector3(a.pos().x, d.player().y - d.wizard.f.torso.global_position.y, a.pos().z) + way * gap, true)
@@ -525,6 +545,9 @@ func distinct_walls(batch: Array) -> void:
 					mask[Vector2i(x, y)] = true
 		t.check(mask.size() > 10, id + " has a visible silhouette")
 		for other: String in masks:
+			if "--diag-cases-only" in OS.get_cmdline_user_args() and OS.get_environment("ORDAN_AZ_COMPARE")=="changed":
+				if id not in ["fire_front","tremor_hand"] and other not in ["fire_front","tremor_hand"]:
+					continue
 			var prior: Dictionary = masks[other]
 			var common := 0
 			for cell: Vector2i in mask:

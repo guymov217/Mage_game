@@ -119,7 +119,10 @@ func _meet(q: Dictionary) -> void:
 		var side: Dictionary = q.sides[i]
 		var d: Vector3 = side.d
 		var local := p.to_local(p.global_position+d*0.45).clamp(-p.half_ext,p.half_ext)
+		# The queue needs the face before it groups this hit with a prior one.
+		set_meta(&"clap_side",i)
 		var h := blow(f,p,p.to_global(local),-d,j,"telekinesis","blunt")
+		remove_meta(&"clap_side")
 		if h==null:
 			return
 		if q.loaded:
@@ -127,7 +130,6 @@ func _meet(q: Dictionary) -> void:
 			h.velocity = -d*j/h.mass_kg
 		h.set_meta(&"school_trial",true)
 		h.set_meta(&"bone_safe",true)
-		h.set_meta(&"clap_side",i)
 		eats(h,float(cfg.bruise_m)*sqrt(k)*muscle*0.73)
 	var id := f.get_instance_id()
 	var speed := minf(float(home.room.limits().dv_mps),float(cfg.lift_mps)*k*muscle)*clampf(home.room.yields(f),0.0,1.0)

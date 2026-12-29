@@ -2,6 +2,7 @@ extends "res://tests/pair_robe_kit.gd"
 ## Supplementary exact credit checks. The ordinary Bolt and the
 ## reply originate from the room's actual paid hand. An attacking
 ## creature shares the lane with a closer, uninvolved one.
+const StoneFloor := preload("res://scripts/duel/pairs/fault_line.gd")
 const CoatOrigin := preload("res://scripts/duel/pairs/pair_forms.gd")
 
 
@@ -141,7 +142,20 @@ func _crowded(id: String) -> void:
 	var axis := near_.brain.gaze_axis().slide(UP).normalized()
 	f.teleport(near_.pos().slide(UP) + axis * 1.09, true)
 	await Kit.steps(self, 3)
-	var enemy := d.spawn("alchemy_toad", d.player().slide(UP) + UP * near_.pos().y + axis * 1.43)
+	var spawn_at := d.player().slide(UP) + UP * near_.pos().y + axis * 1.43
+	if id=="tremor":
+		# Keep the same distance and bystander, but strike from solid floor.
+		for turn: float in [1.25,-1.25,0.73,-0.73,0.0]:
+			var trial := d.player().slide(UP) + UP * near_.pos().y + axis.rotated(UP,turn) * 1.43
+			var base := StoneFloor.foot(c,trial)
+			if base.is_finite() and absf(base.y)<0.20:
+				spawn_at = trial
+				break
+	var enemy := d.spawn("alchemy_toad", spawn_at)
+	if id=="tremor":
+		await Kit.steps(self,3)
+		t.check(is_instance_valid(enemy) and StoneFloor.foot(c,enemy.torso.global_position).is_finite(),
+			"the farther sender stands on actual stone before striking")
 	if not t.check(is_instance_valid(enemy) and enemy != near_ and enemy.alive and near_.alive and d.active.has(near_)
 			and d.player().distance_to(near_.pos()) < d.player().distance_to(enemy.pos()), id + " bystander is closer"):
 		await shut(d)
@@ -200,12 +214,31 @@ func _guarded_credit(id: String) -> void:
 		var notes: Dictionary = c.told
 		t.check(DuelWard.held(m.wizard(0)), id + " defender has a live frontal Ward")
 		t.check(await until(2 * HZ, func(): return notes.has("ward")), id + " actual frontal Ward contact")
+		# A real Ground Wave has two paths. The Ward stops the air front.
+		# The slower earth pulse still travels through continuous stone.
+		var ground := id == "ground_wave"
+		var given: Dictionary = c._given if ground else {}
+		var blocked: Dictionary = c.blocked if ground else {}
+		var limit: float = c.budget if ground else 0.0
 		ci.unpress(1 - ci.wand_hand())
 		await Kit.steps(self, 3 * HZ)
-		t.check(not notes.has("paid_off") and not notes.has("pressure") and not notes.has("returned")
-				and not notes.has("puppet") and not notes.has("risen") and not notes.has("overgrown") and not notes.has("planted")
-				and not watch.struck.has(watch.target) and not watch.landed and not watch.affected and events.is_empty(),
-				id + " no strike after lowering the Ward, seen " + str(notes.keys()))
+		if ground:
+			var uid := own.get_instance_id()
+			t.check(blocked.has(uid) and notes.has("ward") and notes.has("stone") and notes.get("jolt")==uid
+					and notes.get("pressure")==uid and notes.get("paid_off")==own and not notes.has("returned"),
+					"only the floor route reaches the warded defender")
+			if t.check(events.size()==1 and watch.affected and watch.landed and watch.struck.size()==1 and watch.struck.has(uid),
+					"one actual jolt on the defender and no airborne second strike"):
+				var h: HitEvent = events[0]
+				var debit := float(given.get(uid,0.0))
+				t.check(h.school=="earth" and h.caster_id==1 and h.get_meta(&"school_trial",false)
+						and h.velocity.y>0.0 and debit>0.0 and debit<=limit+0.001 and absf(debit-h.momentum())<0.001,
+						"the opposing earth contact accounts for the entire debit")
+		else:
+			t.check(not notes.has("paid_off") and not notes.has("pressure") and not notes.has("returned")
+					and not notes.has("puppet") and not notes.has("risen") and not notes.has("overgrown") and not notes.has("planted")
+					and not watch.struck.has(watch.target) and not watch.landed and not watch.affected and events.is_empty(),
+					id + " no strike after lowering the Ward, seen " + str(notes.keys()))
 	else:
 		ci.unpress(1 - ci.wand_hand())
 	await Kit.close(self, m)

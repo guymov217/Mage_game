@@ -209,6 +209,17 @@ func paint(out: Array) -> void:
 	Hand.seals(self,out)
 	for foot: Vector3 in posts:
 		var x := flat_aim().cross(UP)
+		if spec.form=="wall" and spec.subject=="sound" and spec.payload=="telekinesis":
+			# A single raised palm on a vibrating fork. Clapstones keeps its opposed palms.
+			var wobble := 0.065*sin((0.0 if quiet else age)*16.0+foot.dot(x)*3.0)
+			var hub := foot+UP*0.73
+			Ink.line(out,foot+UP*0.085,hub,0.118,Hand.LILAC)
+			for side: float in [-1.0,1.0]:
+				var elbow := hub+x*side*0.34+UP*0.18
+				Ink.line(out,hub,elbow,0.082,BLUE)
+				Ink.line(out,elbow,elbow+UP*0.86+x*side*wobble,0.087,CYAN,1.08)
+			Hand.palm(out,hub+UP*0.64+x*wobble,flat_aim(),0.31,0.67)
+			continue
 		for sign_: float in [-1.0,1.0]:
 			var a := foot+x*sign_*0.29+UP*(1.26+0.067*sin((0.0 if quiet else age)*8.42+foot.x))
 			Hand.palm(out,a,-x*sign_,0.26,0.41)

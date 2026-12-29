@@ -80,6 +80,14 @@ func push(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Variant = 
 			if teams and (e.ev as HitEvent).caster_id != ev.caster_id:
 				continue
 			if e.part == part and e.f == f and not own and not Knockback.own_push.has((e.ev as HitEvent).get_instance_id()) and int(e.get("cast", -1)) == cast:
+				# Two paid stones close on opposite faces of the same limb.
+				# Their net momentum cancels, but both contacts reach the limb.
+				var prior: HitEvent = e.ev
+				if ev.get_meta(&"clap_side",-1)==1 and prior.get_meta(&"clap_side",-1)==0 \
+						and ev.get_meta(&"pair","")=="telekinesis+sound" and prior.get_meta(&"pair","")=="telekinesis+sound" \
+						and ev.caster_id==prior.caster_id and at.distance_to(e.face)>0.05 \
+						and jv.normalized().dot((e.jv as Vector3).normalized()) < -0.99:
+					continue
 				e["merged"] = true
 				e.jv = (e.jv as Vector3) + jv
 				e.J = (e.jv as Vector3).length()

@@ -96,19 +96,29 @@ func _two(m: DuelMatch) -> Array:
 
 func test_two_physical_pieces_pay_opposite_impulses_and_one_daze() -> void:
 	var m := await lab_match(BOOK[ID])
-	await lane(m,5.64,5.0)
+	await lane(m,5.64,5.93)
 	var f := m.wizard(1).f
 	var pieces := _two(m)
 	var hits := gravity_hits(m,f,ORDER)
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
+		var cast: int = c.cast_id
 		t.check(pieces[0].has_meta(&"hour_debris") and pieces[1].has_meta(&"hour_debris"),"two distinct exclusive leases")
 		if t.check(await until(HZ,func():return hits.size()>=2),"two live stones met"):
 			var a: HitEvent = hits[0].h
 			var b: HitEvent = hits[1].h
 			t.check(hits[0].part==hits[1].part and hits[0].part==notes.clapped and hits[0].part.fighter==f,"both sides meet the same live target")
 			t.check((a.velocity*a.mass_kg+b.velocity*b.mass_kg).length()<0.01 and a.point.distance_to(b.point)>0.05,"opposing impulses on two separate faces")
+			t.check(a.get_meta(&"clap_side",-1)==0 and b.get_meta(&"clap_side",-1)==1,"two native face markers")
+			# Group the same landed event twice in a detached queue. No
+			# drain or world registration, so the live fighter takes no extra hit.
+			var same := HitQueue.new()
+			for i in 2:
+				same.push(a,f,hits[0].part,a.momentum(),a.point,cast,a.velocity)
+			t.check(same.size()==1 and is_equal_approx(float(same._q[0].J),2.0*a.momentum()),
+				"same-face impulses from one cast still merge")
+			same.free()
 			t.check(notes.has("daze_s") and not RuneTrap.has_status(f,"silenced"),"a daze without a silence")
 			for piece: Breakable.Piece in pieces:
 				t.check(piece.is_in_group(&"ammo") and not piece.has_meta(&"hour_debris"),"each real piece is released")
@@ -117,7 +127,7 @@ func test_two_physical_pieces_pay_opposite_impulses_and_one_daze() -> void:
 
 func test_one_borrowable_piece_means_two_weak_palms() -> void:
 	var m := await lab_match(BOOK[ID])
-	await lane(m,5.52,5.0)
+	await lane(m,5.52,5.93)
 	var p := _debris(m,foot_of(m.wizard(0).f)+Vector3(1.19,0.51,0.62))
 	var f := m.wizard(1).f
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
@@ -146,7 +156,7 @@ func test_arcane_returns_both_borrowed_stones_before_contact() -> void:
 
 func test_air_keeps_the_blows_but_removes_the_concussion() -> void:
 	var m := await lab_match(BOOK[ID])
-	await lane(m,5.82,5.0)
+	await lane(m,5.82,5.93)
 	var f := m.wizard(1).f
 	var hits := gravity_hits(m,f,ORDER)
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)

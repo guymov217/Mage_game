@@ -249,6 +249,8 @@ func strike(f: Fighter, part: VoxelPart, at: Vector3, way: Vector3, J: float, sc
 	h.can_sever = false
 	h.set_meta("no_auto_ignite", true)
 	h.set_meta(&"pair", get_meta(&"rolled_receipt",spec.subject + "+" + spec.payload))
+	if spec.subject=="telekinesis" and spec.payload=="sound" and has_meta(&"clap_side"):
+		h.set_meta(&"clap_side",get_meta(&"clap_side"))
 	if get_meta(&"rolled_receipt","")=="chaos+beasts" and has_meta(&"direct_fang"):
 		set_meta(&"direct_fang",{"f":f,"p":part,"a":at,"d":way,"impact":h})
 	if not home.room.strike(self, f, h, J):

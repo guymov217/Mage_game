@@ -75,7 +75,16 @@ func test_only_the_held_wand_line_changes_and_the_cursor_stays_put() -> void:
 	await lane(m,2.89,5.0)
 	var f := m.wizard(0).f
 	var ci: CasterInput = m.inputs[0]
-	var c := await rival_casts(m,BOOK[ID],"nova")
+	# Nova is an instant release. Check the rival's actual paid event.
+	var rival: CasterInput = m.inputs[1]
+	m.casters[1].symbols = BOOK[ID].duplicate()
+	aim_at(m,f.torso.global_position,1)
+	var page := pair_stroke(m,BOOK[ID],"nova",0.23,0,1)
+	var cursor: int = m.casters[1].events.size()
+	await draw_wall_grid([rival],[page])
+	t.check(_grid_receipt(rival,page,BOOK[ID],12,cursor,"nova"),"one paid rival Nova on its own stroke")
+	var c: Node = pairs_of(m).last
+	t.check(is_instance_valid(c) and c.ev==m.casters[1].last_event,"the rival owns this Nova")
 	if windy_paid(c,ID,"nova") and t.check(f.has_meta(&"ord_resounding_grip"),"the paid Nova leased the wand arm"):
 		var hand := ci.wand_hand()
 		t.check(c.sample_offset(f,1-hand,0.071,900.0)==Vector2.ZERO,"the other hand receives no recognizer offset")

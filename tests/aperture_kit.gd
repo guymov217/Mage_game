@@ -41,7 +41,7 @@ func aperture_bot(pair: String) -> void:
 
 func moving_aperture(id: String, order: String) -> void:
 	var m := await lab_match(BOOK[id])
-	await lane(m,5.6,5.0)
+	await lane(m,5.0 if id=="clapstones" else 5.6,5.93 if id=="clapstones" else 5.0)
 	var f := m.wizard(1).f
 	var hits := gravity_hits(m,f,order)
 	var ci := m.court.caster
@@ -60,15 +60,35 @@ func moving_aperture(id: String, order: String) -> void:
 		if windy_paid(c,id,"bolt"):
 			var notes: Dictionary = c.told
 			var actor := c.get_instance_id()
-			var given: Dictionary = c._given if id in ["scaled_awake","thorn_ball"] else {}
-			var limit: float = c.budget if id in ["scaled_awake","thorn_ball"] else 0.0
+			var given: Dictionary = c._given if id in ["scaled_awake","thorn_ball","water_hammer","clapstones"] else {}
+			var limit: float = c.budget if id in ["scaled_awake","thorn_ball","water_hammer","clapstones"] else 0.0
 			var travel := ceili(HZ*Tuning.f("combo.beasts.bite_time")) if id=="feral_shock" else HZ
 			t.check(await until(travel,func():return not hits.is_empty()),"intercept the advancing rival")
 			if id=="feral_shock":
 				print("FERAL_INTERCEPT ",notes.keys())
 				t.check(notes.has("crawl") and notes.has("bite") and notes.get("pressure")==f.get_instance_id(),"the runner closed on this rival")
 			await Kit.steps(self,HZ/2)
-			if id=="thorn_ball":
+			if id in ["water_hammer","clapstones"]:
+				if t.check(hits.size()==2 and notes.get("pressure")==f.get_instance_id(),
+						"both paid contacts on the advancing rival: "+str([hits.size(),notes.keys()])):
+					var first_hit: HitEvent = hits[0].h
+					var second_hit: HitEvent = hits[1].h
+					var sum_j := first_hit.momentum()+second_hit.momentum()
+					var total_j := float(given.get(f.get_instance_id(),0.0))
+					t.check(first_hit!=second_hit and first_hit.caster_id==0 and second_hit.caster_id==0
+							and hits[0].part.fighter==f and hits[1].part.fighter==f,"same moving target and paid hand")
+					t.check(sum_j>0.0 and sum_j<=limit+0.001 and absf(sum_j-total_j)<0.001,"one measured budget")
+					if id=="water_hammer":
+						t.check(first_hit.school=="water" and second_hit.school=="sound" and second_hit.velocity.y>0.0
+								and hits[0].part==notes.get("washed") and hits[1].part==notes.get("soles"),
+								"the jet reaches this body before the jolt through its feet")
+					else:
+						t.check(first_hit.get_meta(&"clap_side",-1)==0 and second_hit.get_meta(&"clap_side",-1)==1
+								and hits[0].part==hits[1].part and hits[0].part==notes.get("clapped")
+								and first_hit.point.distance_to(second_hit.point)>0.05
+								and (first_hit.velocity*first_hit.mass_kg+second_hit.velocity*second_hit.mass_kg).length()<0.01,
+								"the opposing faces close together on one moving limb")
+			elif id=="thorn_ball":
 				# The root prong and the animal contact the moving target separately.
 				if t.check(hits.size()==2, "one root and one rolling bite, got %d hits %s" % [hits.size(),notes.keys()]):
 					var prong: HitEvent = hits[0].h

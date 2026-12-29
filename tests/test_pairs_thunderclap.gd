@@ -83,11 +83,17 @@ func _furniture(m: DuelMatch,point: Vector3,kind := "wood") -> Breakable:
 
 func test_clap_snuffs_near_fuel_shatters_glass_then_ignites_the_actual_victim() -> void:
 	var m := await lab_match(BOOK[ID])
-	await lane(m,6.31,5.0)
+	# The former z=5.0 put the pane near the z=3.5 column.
+	await lane(m,6.31,5.93)
 	var f := m.wizard(1).f
 	var wood := _furniture(m,foot_of(f)+Vector3.BACK*1.11)
 	var glass := _furniture(m,foot_of(f)+Vector3.FORWARD*1.17,"glass")
 	var far := _furniture(m,foot_of(m.wizard(0).f)+Vector3.BACK*1.25)
+	# Confirm the pane was not behind the courtyard column before firing.
+	var centre := glass.global_position+UP*0.51
+	var ray := PhysicsRayQueryParameters3D.create(f.torso.global_position,centre,VoxelPart.LAYER_WORLD|Breakable.LAYER_RUBBLE)
+	var seen := f.get_world_3d().direct_space_state.intersect_ray(ray)
+	t.check(not seen.is_empty() and SolidPieces.breakable_of(seen.collider)==glass,"the nearby pane faces the clap")
 	for b: Breakable in [wood,far]:
 		m.court.matter.contact_prop(b,b.global_position+UP*0.51,"fire",null,1.0)
 	t.check(m.court.matter.prop_state(wood).burning and m.court.matter.prop_state(far).burning,"two genuine burning props")
