@@ -1077,5 +1077,20 @@
  "Wynn swears the organ is asleep. A ripple of sound wakes the bellows.": "Wynn schwört, die Orgel schläft. Eine Schallwelle weckt den Blasebalg.",
  "The teacher sent the chalk flying with a loop that never ends.": "Der Lehrer ließ die Kreide mit einer endlosen Schleife fliegen.",
  "The same three loops gave me frost, then wind. The teacher blamed me.": "Drei gleiche Schleifen, erst Frost, dann Wind. Der Lehrer gab mir die Schuld.",
- "Learn %s": "%s lernen"
+ "Learn %s": "%s lernen",
+ "Shrinks nearby foes without raising bones.": "Schrumpft nahe Gegner, ohne Knochen zu erwecken.",
+ "Shrinks your attacker and can break their grip.": "Schrumpft den Angreifer und kann seinen Griff lösen.",
+ "Bones can hold a grown foe or carry a shrunken one.": "Knochen können große Gegner festhalten oder geschrumpfte tragen.",
+ "Knocks your attacker back without raising a walker.": "Stößt den Angreifer zurück, ohne einen Läufer zu erwecken.",
+ "Aim at distant bones with room for a stomping giant.": "Auf Distanz brauchen Knochen Platz für einen stampfenden Riesen.",
+ "A bone walker needs nearby bones and room to rise.": "Ein Knochenläufer braucht Knochen in der Nähe und Platz.",
+ "A blade cuts and pushes back your attacker.": "Eine Klinge schneidet den Angreifer und stößt ihn zurück.",
+ "At full range the blade can cut through an old wound.": "Bei voller Reichweite kann die Klinge eine alte Wunde durchtrennen.",
+ "Larger blades make wider cuts.": "Größere Klingen schneiden breiter.",
+ "Shocks your attacker and changes their size.": "Versetzt dem Angreifer einen Stromstoß und ändert seine Größe.",
+ "If a shocked foe grows, they can topple onto another.": "Wächst ein Gegner durch den Stromstoß, kann er auf andere fallen.",
+ "Shocks your attacker without jumping to others.": "Der Strom trifft den Angreifer und springt nicht über.",
+ "Larger sparks jump farther to metal and wet foes.": "Große Funken springen weiter zu Metall und nassen Gegnern.",
+ "Tow the lens with your Ray. Release to leave it in place.": "Zieh die Linse mit dem Strahl. Lass los, damit sie dort bleibt.",
+ "The lens resizes targets and shots from either side.": "Die Linse ändert die Größe von Zielen und Schüssen beider Seiten."
 }

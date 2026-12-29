@@ -236,12 +236,57 @@ static func title(row: Dictionary) -> String:
 	return SpellNames.render(Grammar.name_parts(row.subject, row.get("payload", ""), row.form, inverse))
 
 
+# Only the first glyph's polarity survives in the book. For Size last,
+# describe possibilities without guessing which way the target changed.
+static func _ap_effect(pair: String, form: String, inverse: bool) -> String:
+	if form not in FIELD_FORMS:
+		return ""
+	var flight := form in ["bolt", "burst", "beam"]
+	match pair:
+		"necromancy+size":
+			if form == "nova":
+				return Loc.t("Shrinks nearby foes without raising bones.")
+			if form == "imbue":
+				return Loc.t("Shrinks your attacker and can break their grip.")
+			return Loc.t("Bones can hold a grown foe or carry a shrunken one.")
+		"size+necromancy":
+			if form == "imbue":
+				return Loc.t("Knocks your attacker back without raising a walker.")
+			if flight and not inverse:
+				return Loc.t("Aim at distant bones with room for a stomping giant.")
+			return Loc.t("A bone walker needs nearby bones and room to rise.")
+		"size+blades":
+			if form == "imbue":
+				return Loc.t("A blade cuts and pushes back your attacker.")
+			if flight and not inverse:
+				return Loc.t("At full range the blade can cut through an old wound.")
+			return Loc.t("Larger blades make wider cuts.")
+		"lightning+size":
+			if form == "imbue":
+				return Loc.t("Shocks your attacker and changes their size.")
+			return Loc.t("If a shocked foe grows, they can topple onto another.")
+		"size+lightning":
+			if form == "imbue":
+				return Loc.t("Shocks your attacker without jumping to others.")
+			return Loc.t("Larger sparks jump farther to metal and wet foes.")
+		"levitation+size":
+			if form == "beam":
+				return Loc.t("Tow the lens with your Ray. Release to leave it in place.")
+			return Loc.t("The lens resizes targets and shots from either side.")
+	return ""
+
+
 static func effect(row: Dictionary) -> String:
 	if row.get("state") != "known" or _key(row).is_empty():
 		return ""
 	var observed := _text(row.get("effect"), 240)
 	if not observed.is_empty():
 		return Loc.t(observed)
+	var guide := _ap_effect(row.subject + "+" + row.get("payload", ""), row.form, row.get("inverse") is bool and row.inverse)
+	if not guide.is_empty():
+		if row.get("outcome", "known") != "known":
+			return ""
+		return Loc.t("Ward") if row.get("surface") == "ward" else guide
 	# The ordinary hit must not explain a technique before it happens.
 	if row.get("surface") == "body":
 		match FIELD_IDS.get(row.subject + "+" + row.get("payload", ""), ""):

@@ -1077,5 +1077,20 @@
  "Wynn swears the organ is asleep. A ripple of sound wakes the bellows.": "Wynn jura que o órgão está dormindo. Uma onda sonora acorda o fole.",
  "The teacher sent the chalk flying with a loop that never ends.": "O professor fez o giz voar com um laço sem fim.",
  "The same three loops gave me frost, then wind. The teacher blamed me.": "As mesmas três voltas me deram geada e depois vento. O professor me culpou.",
- "Learn %s": "Aprender %s"
+ "Learn %s": "Aprender %s",
+ "Shrinks nearby foes without raising bones.": "Encolhe inimigos próximos sem erguer ossos.",
+ "Shrinks your attacker and can break their grip.": "Encolhe o agressor e pode soltar você das garras dele.",
+ "Bones can hold a grown foe or carry a shrunken one.": "Ossos podem prender um inimigo ampliado ou carregar um encolhido.",
+ "Knocks your attacker back without raising a walker.": "Repele o agressor sem erguer um andarilho.",
+ "Aim at distant bones with room for a stomping giant.": "De longe, os ossos precisam de espaço para erguer um gigante que pisa forte.",
+ "A bone walker needs nearby bones and room to rise.": "O andarilho precisa de ossos por perto e espaço para se erguer.",
+ "A blade cuts and pushes back your attacker.": "Uma lâmina corta e empurra o agressor para trás.",
+ "At full range the blade can cut through an old wound.": "No alcance máximo, a lâmina pode atravessar uma ferida anterior.",
+ "Larger blades make wider cuts.": "Lâminas maiores fazem cortes mais largos.",
+ "Shocks your attacker and changes their size.": "Dá um choque no agressor e muda seu tamanho.",
+ "If a shocked foe grows, they can topple onto another.": "Um inimigo que cresce com o choque pode cair sobre outro.",
+ "Shocks your attacker without jumping to others.": "O choque atinge o agressor sem saltar para outros.",
+ "Larger sparks jump farther to metal and wet foes.": "Faíscas maiores saltam mais longe até metais e inimigos molhados.",
+ "Tow the lens with your Ray. Release to leave it in place.": "Arraste a lente com o raio. Solte para deixá-la no lugar.",
+ "The lens resizes targets and shots from either side.": "A lente muda o tamanho de alvos e tiros de ambos os lados."
 }

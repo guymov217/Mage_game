@@ -1077,5 +1077,20 @@
  "Wynn swears the organ is asleep. A ripple of sound wakes the bellows.": "Винн клянётся, что орган спит. Звуковая волна будит мехи.",
  "The teacher sent the chalk flying with a loop that never ends.": "Учитель отправил мел в полёт одной бесконечной петлёй.",
  "The same three loops gave me frost, then wind. The teacher blamed me.": "Те же три петли дали мне то мороз, то ветер. Учитель обвинил меня.",
- "Learn %s": "Изучить %s"
+ "Learn %s": "Изучить %s",
+ "Shrinks nearby foes without raising bones.": "Уменьшает врагов рядом, не оживляя кости.",
+ "Shrinks your attacker and can break their grip.": "Уменьшает нападающего и может разжать его хватку.",
+ "Bones can hold a grown foe or carry a shrunken one.": "Кости могут удержать выросшего врага или унести уменьшенного.",
+ "Knocks your attacker back without raising a walker.": "Отталкивает нападающего, не поднимая ходока.",
+ "Aim at distant bones with room for a stomping giant.": "Издалека для топчущего врагов гиганта нужен простор у костей.",
+ "A bone walker needs nearby bones and room to rise.": "Ходоку нужны кости поблизости и место, чтобы подняться.",
+ "A blade cuts and pushes back your attacker.": "Клинок режет и отталкивает нападающего.",
+ "At full range the blade can cut through an old wound.": "На предельной дальности клинок может рассечь по старой ране.",
+ "Larger blades make wider cuts.": "Чем крупнее клинок, тем шире порез.",
+ "Shocks your attacker and changes their size.": "Бьёт нападающего током и меняет его размер.",
+ "If a shocked foe grows, they can topple onto another.": "Выросший от разряда враг может упасть на другого.",
+ "Shocks your attacker without jumping to others.": "Разряд бьёт нападающего и не переходит на других.",
+ "Larger sparks jump farther to metal and wet foes.": "Крупные искры бьют дальше по металлу и мокрым врагам.",
+ "Tow the lens with your Ray. Release to leave it in place.": "Тяните линзу лучом. Отпустите, чтобы оставить её на месте.",
+ "The lens resizes targets and shots from either side.": "Линза меняет размер целей и снарядов обеих сторон."
 }

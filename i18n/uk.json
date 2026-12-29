@@ -1077,5 +1077,20 @@
  "Wynn swears the organ is asleep. A ripple of sound wakes the bellows.": "Вінн запевняє, що орган спить. Звукова хвиля будить міхи.",
  "The teacher sent the chalk flying with a loop that never ends.": "Учитель відправив крейду в політ однією нескінченною петлею.",
  "The same three loops gave me frost, then wind. The teacher blamed me.": "Ті самі три петлі дали мені то мороз, то вітер. Учитель звинуватив мене.",
- "Learn %s": "Вивчити %s"
+ "Learn %s": "Вивчити %s",
+ "Shrinks nearby foes without raising bones.": "Зменшує ворогів поруч, не оживляючи кісток.",
+ "Shrinks your attacker and can break their grip.": "Зменшує нападника й може звільнити вас із захвату.",
+ "Bones can hold a grown foe or carry a shrunken one.": "Кістки можуть стримати збільшеного ворога чи понести зменшеного.",
+ "Knocks your attacker back without raising a walker.": "Відштовхує нападника, не підіймаючи ходока.",
+ "Aim at distant bones with room for a stomping giant.": "На відстані велетню, що топче ворогів, потрібен простір біля кісток.",
+ "A bone walker needs nearby bones and room to rise.": "Ходоку потрібні кістки поблизу й місце, щоб підвестися.",
+ "A blade cuts and pushes back your attacker.": "Клинок ріже й відштовхує нападника.",
+ "At full range the blade can cut through an old wound.": "На граничній відстані клинок може розсікти по старій рані.",
+ "Larger blades make wider cuts.": "Що більший клинок, то ширший поріз.",
+ "Shocks your attacker and changes their size.": "Б’є нападника струмом і змінює його розмір.",
+ "If a shocked foe grows, they can topple onto another.": "Ворог, що виріс від розряду, може впасти на іншого.",
+ "Shocks your attacker without jumping to others.": "Розряд б’є нападника, не переходячи на інших.",
+ "Larger sparks jump farther to metal and wet foes.": "Більші іскри б’ють далі по металу й мокрих ворогах.",
+ "Tow the lens with your Ray. Release to leave it in place.": "Тягніть лінзу променем. Відпустіть, щоб лишити її на місці.",
+ "The lens resizes targets and shots from either side.": "Лінза змінює розмір цілей і снарядів обох сторін."
 }

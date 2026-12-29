@@ -1077,5 +1077,20 @@
  "Wynn swears the organ is asleep. A ripple of sound wakes the bellows.": "Wynn zarzeka się, że organy śpią. Fala dźwięku budzi miechy.",
  "The teacher sent the chalk flying with a loop that never ends.": "Nauczyciel posłał kredę w powietrze jedną pętlą bez końca.",
  "The same three loops gave me frost, then wind. The teacher blamed me.": "Te same trzy pętle dały mi mróz, potem wiatr. Nauczyciel obwinił mnie.",
- "Learn %s": "Poznaj %s"
+ "Learn %s": "Poznaj %s",
+ "Shrinks nearby foes without raising bones.": "Zmniejsza pobliskich wrogów bez ożywiania kości.",
+ "Shrinks your attacker and can break their grip.": "Zmniejsza napastnika i może uwolnić cię z uścisku.",
+ "Bones can hold a grown foe or carry a shrunken one.": "Kości mogą przytrzymać powiększonego wroga lub nieść pomniejszonego.",
+ "Knocks your attacker back without raising a walker.": "Odpycha napastnika bez przyzywania kościanego stwora.",
+ "Aim at distant bones with room for a stomping giant.": "Z daleka celuj w kości z miejscem na depczącego olbrzyma.",
+ "A bone walker needs nearby bones and room to rise.": "Kościany stwór potrzebuje pobliskich kości i miejsca, by wstać.",
+ "A blade cuts and pushes back your attacker.": "Ostrze tnie i odpycha napastnika.",
+ "At full range the blade can cut through an old wound.": "Na granicy zasięgu ostrze może przeciąć ciało w miejscu rany.",
+ "Larger blades make wider cuts.": "Większe ostrza zadają szersze cięcia.",
+ "Shocks your attacker and changes their size.": "Razi napastnika prądem i zmienia jego rozmiar.",
+ "If a shocked foe grows, they can topple onto another.": "Wróg powiększony przez wstrząs może upaść na innego.",
+ "Shocks your attacker without jumping to others.": "Prąd razi napastnika i nie przeskakuje na innych.",
+ "Larger sparks jump farther to metal and wet foes.": "Większe iskry skaczą dalej na metal i mokrych wrogów.",
+ "Tow the lens with your Ray. Release to leave it in place.": "Ciągnij soczewkę promieniem. Puść, by zostawić ją w miejscu.",
+ "The lens resizes targets and shots from either side.": "Soczewka zmienia rozmiar celów i pocisków obu stron."
 }

@@ -1077,5 +1077,20 @@
  "Wynn swears the organ is asleep. A ripple of sound wakes the bellows.": "Wynn orgun uyuduğuna yemin ediyor. Bir ses dalgası körükleri uyandırır.",
  "The teacher sent the chalk flying with a loop that never ends.": "Öğretmen hiç bitmeyen bir ilmekle tebeşiri havaya fırlattı.",
  "The same three loops gave me frost, then wind. The teacher blamed me.": "Aynı üç ilmek önce ayaz, sonra rüzgâr getirdi. Öğretmen beni suçladı.",
- "Learn %s": "%s öğren"
+ "Learn %s": "%s öğren",
+ "Shrinks nearby foes without raising bones.": "Kemikleri diriltmeden yakındaki düşmanları küçültür.",
+ "Shrinks your attacker and can break their grip.": "Saldıranı küçültür ve seni elinden kurtarabilir.",
+ "Bones can hold a grown foe or carry a shrunken one.": "Kemikler büyüyen düşmanı tutabilir, küçüleni taşıyabilir.",
+ "Knocks your attacker back without raising a walker.": "İskelet çağırmadan saldıranı geri iter.",
+ "Aim at distant bones with room for a stomping giant.": "Uzaktan, ezen bir dev kaldırmak için kemiklerin yanında yer gerekir.",
+ "A bone walker needs nearby bones and room to rise.": "İskeletin kalkması için yakında kemik ve boş alan gerekir.",
+ "A blade cuts and pushes back your attacker.": "Bir bıçak saldıranı kesip geri iter.",
+ "At full range the blade can cut through an old wound.": "Tam menzilde bıçak eski bir yarayı boydan boya kesebilir.",
+ "Larger blades make wider cuts.": "Daha büyük bıçaklar daha geniş kesikler açar.",
+ "Shocks your attacker and changes their size.": "Saldırana elektrik verir ve boyutunu değiştirir.",
+ "If a shocked foe grows, they can topple onto another.": "Elektrikle büyüyen düşman bir başkasının üstüne devrilebilir.",
+ "Shocks your attacker without jumping to others.": "Elektrik saldıranı çarpar, başkalarına sıçramaz.",
+ "Larger sparks jump farther to metal and wet foes.": "Büyük kıvılcımlar daha uzaktaki metale ve ıslak düşmanlara sıçrar.",
+ "Tow the lens with your Ray. Release to leave it in place.": "Merceği ışınla sürükle. Yerinde kalması için bırak.",
+ "The lens resizes targets and shots from either side.": "Mercek iki tarafın da hedef ve atış boyutlarını değiştirir."
 }
