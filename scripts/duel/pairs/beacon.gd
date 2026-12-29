@@ -265,6 +265,11 @@ func paint(out: Array) -> void:
 				Ink.line(out,star,star+UP*sign_*0.45,0.077,SUN,1.19)
 				Ink.line(out,prong,star+UP*0.25,0.048,LILAC,0.92)
 	var t := 0.0 if quiet else age
+	if held>=0.0 and not jet.is_empty():
+		var start: Vector3 = jet.from
+		var end: Vector3 = jet.to
+		for i in 9:
+			Ink.line(out,start.lerp(end,i/9.0),start.lerp(end,(i+1)/9.0),0.084,SUN,1.23)
 	for q: Dictionary in gates:
 		var a: Vector3 = q.at
 		var k := 0.57 if q.mode=="wand" else 1.0

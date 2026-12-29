@@ -16,6 +16,7 @@ var dull := false
 var ended := false
 var ledger := {}
 var arcs := []
+var jet := {}
 
 
 static func sword(w: Weapon) -> bool:
@@ -248,7 +249,17 @@ func _sickle(t: float,_speed: float) -> Array:
 	return out
 
 
+func stream(dt: float) -> Dictionary:
+	jet = super(dt)
+	return jet
+
+
 func paint(out: Array) -> void:
+	if not retired and held>=0.0 and not jet.is_empty():
+		var beam_a: Vector3 = jet.from
+		var beam_b: Vector3 = jet.to
+		for strip in 9:
+			Ink.line(out,beam_a.lerp(beam_b,strip/9.0),beam_a.lerp(beam_b,(strip+1)/9.0),0.088,IVORY if strip%4 else JADE,1.18)
 	var side := flat_aim().cross(UP)
 	var edge := BRASS if dull else JADE
 	if not wake.is_empty() and not prop.is_empty():

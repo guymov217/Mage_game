@@ -259,7 +259,10 @@ func paint(out: Array) -> void:
 			var base := foot+flat_aim().cross(UP)*0.192*j
 			Ink.line(out,base,base+UP*(1.78-abs(j)*0.52),0.164,AZURE if j else FROST,0.93)
 	if not jet.is_empty():
-		Ink.line(out,jet.from,jet.to,0.116,LIME,1.23)
+		var start: Vector3 = jet.from
+		var end: Vector3 = jet.to
+		for i in 9:
+			Ink.line(out,start.lerp(end,i/9.0),start.lerp(end,(i+1)/9.0),0.116,LIME,1.23)
 	if not trap.is_empty():
 		for i in 6:
 			var d := flat_aim().rotated(UP,TAU*i/6.0)
