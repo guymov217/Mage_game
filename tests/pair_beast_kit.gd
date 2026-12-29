@@ -83,7 +83,11 @@ func cast_at(d: CreatureDirector, a: Creature, symbols: Array, form := "bolt") -
 				look(d, mark)
 			else:
 				look(d, a.pos())
-		await tap(d.yard, ci.wand_hand())
+		if symbols==BOOK["rain_hedge"] and form=="beam" and OS.get_environment("ORDAN_BO_BANK")=="1":
+			ci.press(ci.wand_hand())
+			await Kit.steps(self,1)
+		else:
+			await tap(d.yard, ci.wand_hand())
 	for i in 4:
 		await Kit.steps(self, 1)
 		if is_instance_valid(pairs_in(d).last) and pairs_in(d).last != before:

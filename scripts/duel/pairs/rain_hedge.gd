@@ -50,6 +50,13 @@ func _furrow(a: Vector3,b: Vector3,k: float) -> void:
 	var prev := Vector3.INF
 	while along<=limit+0.02 and spent<int(cfg.sapling_n):
 		var tip := a.lerp(b,minf(1.0,along/across.length()))
+		if spec.form=="beam":
+			# A held stream waters the near edge of a single bank of trees.
+			# The wood stays solid, including against a later sweep into it.
+			var bank := tip+across.normalized().cross(UP)*(0.5*float(cfg.width_m)*k+0.20)
+			if not sees(tip,bank):
+				break
+			tip = bank
 		var at := ground(tip)
 		if not at.is_finite() or at.y>tip.y+0.15 or not sees(tip+UP*0.07,at+UP*0.082):
 			break
