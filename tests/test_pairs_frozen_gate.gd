@@ -66,6 +66,63 @@ func test_the_waist_hold_and_fall_share_one_control() -> void:
 		await Kit.close(self, m)
 
 
+## The hat is a small offset cylinder, not the origin of its rigid body. The
+## original horizontal shot could legally reach the moving shin before it.
+## Find one real crossing line while the hat is still flying. Do not move the
+## hat, change its velocity or layers, try other projectiles or replace it.
+func _hat_lane(c: Node, b: Dictionary, hat: WizardHat) -> Vector3:
+	for tick in range(37):
+		if not is_instance_valid(c) or not c.cuffs.has(b.id) or b not in c.beads:
+			break
+		if is_instance_valid(hat) and hat.flown and is_instance_valid(hat.body_):
+			var body := hat.body_
+			var shape := body.get_child(0) as CollisionShape3D
+			if shape==null or shape.disabled or not shape.shape is CylinderShape3D:
+				break
+			var centre := shape.global_position
+			var at: Vector3 = b.at
+			var gap := centre.distance_to(at)
+			var state := body.get_world_3d().direct_space_state
+			if tick%6==0:
+				var old_ray := PhysicsRayQueryParameters3D.create(at-c.flat_aim()*0.87,at,SolidPieces.mask())
+				var old_hit := state.intersect_ray(old_ray)
+				print("GATE_HAT tick ",tick," centre ",centre," gap ",gap," target ",at,
+					" velocity ",body.linear_velocity," old centre ray ",old_hit.get("collider"))
+			# Gate bead plus stone radius is 0.255 m. Leave a clear approach
+			# in front of the hat, and room behind it before the shin.
+			if gap>=0.43 and gap<=0.54 and body.linear_velocity.length()>0.05 and not body.sleeping:
+				var direction := (at-centre).normalized()
+				var ray := PhysicsRayQueryParameters3D.create(at-direction*0.87,at,SolidPieces.mask())
+				var hit := state.intersect_ray(ray)
+				if hit.get("collider")==body:
+					print("GATE_HAT cover tick ",tick," centre ",centre," target ",at,
+						" direction ",direction," velocity ",body.linear_velocity)
+					return direction
+		await Kit.steps(self,1)
+	print("GATE_HAT no active crossing, attached ",is_instance_valid(hat) and not hat.flown)
+	return Vector3.ZERO
+
+
+## Read the ordinary projectile and gate sweep at launch. Neither query
+## resolves an impact. The real flight and callbacks below are mandatory.
+func _crossing_order(m: DuelMatch, c: Node, b: Dictionary, p: SolidPieces.Piece, hat: WizardHat, covered: bool) -> bool:
+	var space: PhysicsDirectSpaceState3D = m.wizard(1).f.torso.get_world_3d().direct_space_state
+	var motion := p.vel.normalized()*0.87
+	var occupied: Dictionary = m.court.solid.overlap(space,p)
+	var solid: Dictionary = m.court.solid.sweep(space,p,motion)
+	var gate_cut: Dictionary = c._listener.cross_piece(p,motion)
+	var first := float(solid.get("safe",1.0))
+	var limb := float(gate_cut.get("fraction",INF))
+	var body: Object = solid.get("collider")
+	print("GATE_HAT launch ",p.cast," from ",p.pos," target ",b.at," solid ",body,
+		" fraction ",first," shin ",limb," overlap ",occupied.get("collider"))
+	if not occupied.is_empty() or not is_finite(limb) or gate_cut.bead.p!=b.p:
+		return false
+	if covered:
+		return is_instance_valid(hat.body_) and body==hat.body_ and first>0.0 and first<limb
+	return first>limb
+
+
 func test_a_real_crossing_shot_hits_the_raised_shin() -> void:
 	var m := await duel()
 	await lane(m, 6.0, 5.0)
@@ -76,7 +133,11 @@ func test_a_real_crossing_shot_hits_the_raised_shin() -> void:
 		var notes: Dictionary = c.told
 		if t.check(await until(HZ, func(): return notes.has("cuffed")), "two live boots"):
 			var b: Dictionary = c.beads[1]
-			var d: Vector3 = c.flat_aim()
+			var hat := m.wizard(1).hat
+			var d := await _hat_lane(c,b,hat)
+			if not t.check(not d.is_zero_approx(),"the live hat is flying across a valid shin shot"):
+				await Kit.close(self,m)
+				return
 			var at: Vector3 = b.at
 			var p := SpellPhysics.bolt({"cast":864, "school":"earth", "caster":me,
 				"from":at - d * 0.87, "to":at, "size":1, "draw":false, "speed":14.0, "J":16.0})
@@ -84,6 +145,7 @@ func test_a_real_crossing_shot_hits_the_raised_shin() -> void:
 			# upper mouth. It is still a real piece of cover.
 			var obstruction := []
 			var covered := p
+			t.check(_crossing_order(m,c,b,covered,hat,true),"swept solid hat before the raised shin, from clear air")
 			m.court.solid.contacted.connect(func(piece: SolidPieces.Piece, contact: Dictionary):
 				if piece == covered:
 					obstruction.append(contact))
@@ -91,8 +153,9 @@ func test_a_real_crossing_shot_hits_the_raised_shin() -> void:
 				await Kit.close(self, m)
 				return
 			var front: Dictionary = obstruction[0]
-			var hat := m.wizard(1).hat
+			print("GATE_HAT first ",front.collider," kind ",front.kind," point ",front.at," impulse ",front.J)
 			t.check(is_instance_valid(hat) and hat.flown and is_instance_valid(hat.body_) and front.collider == hat.body_ and front.first and not front.body and front.kind == "deflect", "this wizard's flying hat deflected the first stone")
+			t.check(float(front.J)>0.0 and front.at.is_finite(),"a physical impulse on the flying hat")
 			t.check(covered.cast == 864 and covered.caster == me and not notes.has("leg_contact"), "cover protected the actual shin")
 			# Take the same line again when the loose hat has flown on.
 			# Reacquire the moving surface of the same live ice gate.
@@ -103,8 +166,11 @@ func test_a_real_crossing_shot_hits_the_raised_shin() -> void:
 			at = b.at
 			p = SpellPhysics.bolt({"cast":865, "school":"earth", "caster":me,
 				"from":at - d * 0.87, "to":at, "size":1, "draw":false, "speed":14.0, "J":16.0})
+			t.check(_crossing_order(m,c,b,p,hat,false),"same line now reaches this shin before any solid")
 			var recipients := []
 			m.court.solid.contacted.connect(func(piece: SolidPieces.Piece, contact: Dictionary):
+				if piece == p and contact.first:
+					print("GATE_HAT second ",contact.collider," kind ",contact.kind," point ",contact.at," impulse ",contact.J)
 				if piece == p and contact.body:
 					t.check(piece != covered and piece.cast == 865 and piece.caster == me and contact.first and contact.fighter == f, "second stone, original shooter and first collision on this rival")
 					recipients.append(contact.part))

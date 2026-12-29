@@ -55,7 +55,7 @@ func _impact(f: Fighter, p: VoxelPart, at: Vector3, way: Vector3, frac: float, _
 	var tile := {} if pulse else Plate.pick(f, p, h.point, float(cfg.plate_m))
 	# Capture the actual tile before resolution. Never substitute newly fitted armour.
 	_watch_section(h, f, p, cells, {"tile":tile, "d":d, "k":level, "weight":weight,
-		"pulse":pulse, "anchor":_site, "point":h.point})
+		"pulse":pulse, "anchor":_site, "point":h.point, "at":h.point, "lp":p.to_local(h.point)})
 	_next_pulse.erase(id)  # Only a receipt can reopen the stream on this body.
 	return true
 
@@ -82,7 +82,8 @@ func _finish_measures() -> void:
 		if flat.is_zero_approx():
 			flat = flat_aim()
 		var push := minf(Tuning.f("combo.max_push"), float(cfg.push_mps) * sqrt(float(q.weight)))
-		pay_off(f, flat, push / maxf(0.1, Tuning.f("knockback.gain_hit")), WrenchArt.pay(), "metal")
+		q.point = q.at if q.has("arrival") else p.to_global(q.lp)
+		pay_off_at(f, flat, push / maxf(0.1, Tuning.f("knockback.gain_hit")), WrenchArt.pay(), "metal", p, q.point)
 		note("pressure", f.get_instance_id())
 		note("scale_hit", q.k)
 		note("drive", push)

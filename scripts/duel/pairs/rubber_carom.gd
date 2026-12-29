@@ -31,7 +31,7 @@ func release_look() -> Dictionary:
 	return {"chunks":[TANGERINE,HONEY,SEAM],"sparks":[CHALK,HONEY],"n":11,"light":HONEY}
 
 
-func _pad(p: VoxelPart) -> void:
+func _pad(p: VoxelPart, at := Vector3.INF) -> void:
 	if pinched:
 		if p.has_meta(Pad.KEY):
 			var old: Dictionary = p.get_meta(Pad.KEY)
@@ -40,7 +40,7 @@ func _pad(p: VoxelPart) -> void:
 				Pad.lift(owner,old)
 				note("unpadded")
 		return
-	var s := Pad.put(self,p,float(cfg.wear_s))
+	var s := Pad.put(self,p,float(cfg.wear_s),at)
 	if not s.is_empty():
 		pads.append(s)
 
@@ -53,6 +53,7 @@ func imbue() -> void:
 func _mark_material(q: Dictionary, h: HitEvent, before: int, speed: float, look: Dictionary) -> void:
 	if q.f is Creature and trial_id>0:
 		h.set_meta(&"gauge_body",true)
+	q["rubber_face"] = true
 	super(q,h,before,speed,look)
 
 
@@ -78,9 +79,10 @@ func dress(q: Dictionary) -> void:
 		return
 	if q.get("deflated",false):
 		return
-	_pad(q.p)
+	var at: Vector3 = q.p.to_global(q.lp)
+	_pad(q.p,at)
 	if q.has("rebound") and not Knockback.guarded(q.f):
-		Knockback.push_only(q.f,Knockback.body_mass(q.f)*0.92,q.rebound,q.ticket.point,"size")
+		Knockback.push_only(q.f,Knockback.body_mass(q.f)*0.92,q.rebound,at,"size",false,q.p)
 		note("rebound",q.f.get_instance_id())
 
 
@@ -214,7 +216,7 @@ func _body(at: Vector3,v: Vector3,r: float) -> bool:
 			# never manufacture friendly damage or a new damage credit.
 			blocked[id] = true
 			if not Knockback.guarded(f):
-				Knockback.push_only(f,Knockback.body_mass(f)*factor*1.34,dir,spot,"size")
+				Knockback.push_only(f,Knockback.body_mass(f)*factor*1.34,dir,spot,"size",false,part)
 				note("own_goal",id)
 		else:
 			if not _bank_hit(f,part,spot,dir,factor):

@@ -3,9 +3,9 @@ extends Node
 ## Run one of five four-seed blocks per pairing. Tier 0 measures the default
 ## against the scripted beginner. --pairs gives both seats a wide book.
 ## --count=N runs consecutive seeds in one process. --only-pairs=a+b,c+d
-## or --skip-pairs=a+b,c+d changes this probe's active pair registry,
-## never the glyphs, spell payment or combat code. --skip-pairs=all disables
-## the book's overrides. The same glyphs stay available to both seats.
+## or --skip-pairs=a+b,c+d limits which pairs both bots may plan.
+## --skip-pairs=all disables pair plans. Both seats keep the same glyphs.
+## The full registry resolves actual strokes and their delegated effects.
 const Duel := preload("res://tests/duel_bot_kit.gd")
 const Wide := preload("res://tests/pair_duel_kit.gd")
 const Pairs := preload("res://scripts/duel/pairs/unique_pairs.gd")
@@ -60,13 +60,8 @@ func _ready() -> void:
 		if not selected.all(func(id): return id in choices):
 			_usage()
 			return
-		# Leave the solo tether in place. No duel form selects it and
-		# table() would otherwise reload the registry if it were empty.
-		var rows := Pairs.table()
-		for id: String in choices:
-			if (id in selected) != keep:
-				rows.erase(id)
-		var active := Pairs.in_book(glyphs, Tuning.arr("duel.forms"))
+		# Only restrict decisions. A roll needs the other actors on impact.
+		var active := choices.filter(func(id): return (id in selected) == keep)
 		if active.size() != (selected.size() if keep else choices.size() - selected.size()):
 			_usage()
 			return
@@ -75,12 +70,15 @@ func _ready() -> void:
 	print("START ", JSON.stringify(header))
 	var failed := false
 	for sd in range(first, first + count):
-		var r := await Duel.play(self, a, b, sd, cap, beginner, reverse, Wide.wide() if wide else [])
+		var r := await Duel.play(self, a, b, sd, cap, beginner, reverse, Wide.wide() if wide else [], header.get("active_pairs"))
 		# Decisions, announced casts and landed hits are three different things.
 		var planned := [{}, {}]
 		for slot in 2:
 			for entry: Dictionary in r.history[slot]:
 				if entry.what == "pair":
+					if header.has("active_pairs") and entry.pair not in header.active_pairs:
+						printerr("Pair plan outside selection: ", entry.pair, " slot ", slot, " seed ", sd)
+						failed = true
 					planned[slot][entry.pair] = int(planned[slot].get(entry.pair, 0)) + 1
 		r["planned"] = planned
 		r.erase("history")

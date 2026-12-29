@@ -43,6 +43,11 @@ func attack(me: Dictionary, foe: Dictionary, symbols: Array, plain: Dictionary) 
 	if not draws or float(me.mana) < float(cfg.mana) or me.down or not foe.has("drawing") or rng.randf() >= float((cfg.draw_p as Array)[bot.tier - 1]):
 		return plain
 	var held: Array = home.in_book(symbols, bot.caster.forms_allowed)
+	# Restrict the bot's menu for this match only. The paid actor can
+	# still resolve another material, including a school outside the menu.
+	if home.has_meta(&"bot_pair_menu"):
+		var allowed: Array = home.get_meta(&"bot_pair_menu")
+		held = held.filter(func(id): return id in allowed)
 	var open := reasons(me, foe, bot.caster.forms_allowed).filter(func(r): return r.pair in held)
 	if open.is_empty():
 		return plain

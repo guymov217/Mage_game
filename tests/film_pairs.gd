@@ -695,7 +695,11 @@ func _session(id: String, single := -1) -> void:
 		if film_endings:
 			# Same flick on both takes. Only the release changes.
 			gesture.released_at = gesture.times[-1] + (Tuning.f("casting.beam_hold_s") + 0.35 if row[1] == "beam" else 0.33)
-		await draw(m.court, gesture, m.court.caster.wand_hand())
+		if OS.get_environment("PAIR_SCENE")=="au_standard" and row[1]=="wall" and id in ["size+chaos","chaos+size"]:
+			await draw_wall_grid([m.court.caster],[gesture])
+			check(wall_grid_receipt(m.court.caster,gesture,row[0],0),"au original wall input "+id)
+		else:
+			await draw(m.court, gesture, m.court.caster.wand_hand())
 		# Mantles and self-centred Novas can leave on release.
 		var out: bool = row[1] in ["imbue", "nova"] and pairs_of(m) != null and is_instance_valid(pairs_of(m).last) and pairs_of(m).last != before and pairs_of(m).last.spec.form == row[1]
 		if not check(out or m.court.caster.charged(), "%s %s drawn" % [row[0], row[1]]):

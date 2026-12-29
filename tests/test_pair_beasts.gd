@@ -6,10 +6,21 @@ func answers(key: String, forms := ["bolt"], ids := BOOK.keys()) -> void:
 	for id: String in ids:
 		for form: String in forms:
 			var d := await room(key)
+			# Match AcademyCourse.open_prepared. Without the charged phase,
+			# cast_at cannot refresh the crosshair after drawing a long pair.
+			d.caster.draw_then_aim = true
 			var a: Creature = d.active[0]
 			var cells: int = a.visual.cell_count()
+			var start := a.pos()
 			var c := await cast_at(d, a, BOOK[id], form)
 			if t.check(c != null, "%s %s in the room of %s" % [id, form, key]):
+				var ev: CastEvent = c.ev
+				var release := a.pos() if is_instance_valid(a) else start
+				t.check(ev.stroke != null and c.source == d.wizard.f and ev == d.caster.last_event
+					and c.trial_id > 0 and d.projectiles.event_for(c.trial_id) == ev and c.home.room.spent(ev)
+					and ev.spec.subject == GlyphBank.school_of(BOOK[id][0]) and ev.spec.payload == GlyphBank.school_of(BOOK[id][1])
+					and ev.spec.form == form and (form != "bolt" or (not ev.auto_fired and ev.charged_at >= 0.0 and ev.fired_at > ev.charged_at)),
+					"%s %s is the paid drawing and actual campaign release on %s" % [id, form, key])
 				var told := {}
 				var fast := 0.0
 				for i in roundi(2.5 * HZ):
@@ -24,6 +35,9 @@ func answers(key: String, forms := ["bolt"], ids := BOOK.keys()) -> void:
 					a.reactor().last_cry if is_instance_valid(a) else "-", told.keys()])
 				t.check(left < cells, "%s %s takes matter off %s: %d of %d" % [id, form, key, cells - left, cells])
 				t.check(fast > 0.0 or left == 0, "%s %s is felt by %s" % [id, form, key])
+				if left >= cells or (fast <= 0.0 and left > 0):
+					print("AIM_MISS ", key, " ", id, " ", form, " start=", start, " after_draw=", release,
+						" lock=", ev.lock_point, " tip=", ev.tip, " way=", ev.aim_dir, " paid_at=", ev.charged_at, " fired_at=", ev.fired_at)
 			await shut(d)
 
 

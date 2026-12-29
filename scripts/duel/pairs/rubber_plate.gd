@@ -6,13 +6,13 @@ const Plate := preload("res://scripts/duel/pairs/forge_contact.gd")
 const KEY := &"ord_rubber_carom"
 
 
-static func put(c: Node,p: VoxelPart,seconds: float) -> Dictionary:
+static func put(c: Node,p: VoxelPart,seconds: float,at := Vector3.INF) -> Dictionary:
 	if seconds<=0.0 or not is_instance_valid(p) or p.missing or p.severed or p.has_meta(KEY):
 		return {}
 	var f := p.fighter as Fighter
 	if not is_instance_valid(f) or not f.alive:
 		return {}
-	var cell := Plate.pick(f,p,p.global_position,p.half_ext.length()+0.052,false)
+	var cell := Plate.pick(f,p,at if at.is_finite() else p.global_position,p.half_ext.length()+0.052,false)
 	if not cell.is_empty() and not Plate.take(c,cell,true):
 		return {}
 	var q := {"p":p,"f":f,"end":c.age+seconds,"started":c.age,"owner":c.get_instance_id(),

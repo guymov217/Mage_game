@@ -2,6 +2,7 @@ extends RefCounted
 ## One round, the real controller and both inputs. Used by the gate and
 ## ungated 20-seed balance probes. Returns values with no scene references.
 
+const RolledSize := preload("res://scripts/duel/pairs/rolled_size.gd")
 const Kit := preload("res://tests/duel_c_kit.gd")
 const PairCast := preload("res://scripts/duel/pairs/pair_cast.gd")
 
@@ -38,6 +39,19 @@ static func watch_projectiles(m: DuelMatch) -> Array:
 		if not is_instance_valid(f) or slot not in [0, 1] or f.slot != 1 - slot or cast.blocked.has(f.get_instance_id()):
 			return
 		var id: String = cast.spec.subject + "+" + cast.spec.payload
+		if cast.has_meta(&"rolled_receipt"):
+			# The material owns the piece. Only the matching paid parent
+			# gets credit, once, and a sweep still does not imply a wound.
+			var paid := cast.get_parent() as RolledSize
+			if not is_instance_valid(paid) or paid.retired or paid.actor != cast or paid.settled != id:
+				return
+			if paid.cast_id != p.cast or paid.ev != cast.ev or paid.spec != cast.ev.spec or paid.source != p.caster:
+				return
+			if not is_same(paid.blocked, cast.blocked) or not is_same(paid.told, cast.told):
+				return
+			id = paid.spec.subject + "+" + paid.spec.payload
+			if id != cast.get_meta(&"rolled_receipt"):
+				return
 		var row: Dictionary = contacts[slot]
 		row[id] = int(row.get(id, 0)) + 1
 		seen[p.cast] = true)
@@ -46,7 +60,7 @@ static func watch_projectiles(m: DuelMatch) -> Array:
 
 ## With reverse, A plays slot 1. Keep match and seat seeds unchanged and
 ## leave every result indexed by the actual slot (including winner_slot). `book`: symbols for both seats in place of the seven.
-static func play(parent: Node, a: int, b: int, sd: int, seconds: float, beginner := false, reverse := false, book := []) -> Dictionary:
+static func play(parent: Node, a: int, b: int, sd: int, seconds: float, beginner := false, reverse := false, book := [], pair_menu: Variant = null) -> Dictionary:
 	var left_tier := b if reverse else a
 	var right_tier := a if reverse else b
 	var left_profile: Dictionary = Tuning.value("bot.beginner") if beginner and reverse else {}
@@ -69,6 +83,8 @@ static func play(parent: Node, a: int, b: int, sd: int, seconds: float, beginner
 			row[id + " dmg"] = snappedf(float(row.get(id + " dmg", 0.0)) + float(res.get("dmg", 0.0)), 0.01))
 	var u := m.court.get_node_or_null("UniquePairs")
 	if u != null:
+		if pair_menu != null:
+			u.set_meta(&"bot_pair_menu", pair_menu.duplicate())
 		# A paid shot may miss without ever emitting a contact or an art cue.
 		# UniquePairs attaches the event and slot before parenting each shot.
 		u.child_entered_tree.connect(func(c: Node) -> void:

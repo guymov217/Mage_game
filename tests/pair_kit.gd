@@ -205,3 +205,89 @@ func rival_casts(m: DuelMatch, symbols: Array, form := "bolt", limb := "") -> No
 	ci.unpress(ci.wand_hand())
 	await Kit.steps(self, 2)
 	return pairs_of(m).last if pairs_of(m) != null else null
+
+
+## Motion-only StrokeSynth samples are generated on integral physics ticks.
+## A packed float just above n/HZ is still the sample for n, not n + 1.
+## A release between ticks must wait for the first tick at or after it.
+static func _wall_release_tick(path: Stroke) -> int:
+	return maxi(roundi(path.times[-1]*HZ)+1,ceili(path.released_at*HZ))
+
+
+## Send the exact mouse deltas, including both glyphs, their comma and the final
+## sweep. Synchronise the releases when two hands draw in the same match.
+func draw_wall_grid(pens: Array, paths: Array) -> void:
+	var stop := 0
+	var cursor := []
+	for path: Stroke in paths:
+		stop = maxi(stop,_wall_release_tick(path))
+		cursor.append(1)
+	for frame in range(stop+1):
+		if frame>0:
+			await get_tree().physics_frame
+		for seat in pens.size():
+			var ci: CasterInput = pens[seat]
+			var path: Stroke = paths[seat]
+			var tick := frame-(stop-_wall_release_tick(path))
+			if tick<0:
+				continue
+			if tick==0:
+				ci.press(ci.wand_hand())
+			var k: int = cursor[seat]
+			while k<path.size() and roundi(path.times[k]*HZ)<=tick:
+				ci.look(path.points[k]-path.points[k-1])
+				k+=1
+			cursor[seat] = k
+	for ci: CasterInput in pens:
+		ci.unpress(ci.wand_hand())
+	await get_tree().physics_frame
+
+
+## The former timing is read offline only. Never send a second stroke or
+## replace the result on the charged spell. A failed real cast stays failed.
+static func wall_grid_receipt(ci: CasterInput, path: Stroke, symbols: Array, seed_id: int) -> bool:
+	var actual := ci.last_stroke
+	if actual==null or not ci.frame_clock or actual.size()!=path.size() or path.size()<3:
+		print("AU_WALL invalid input ",symbols)
+		return false
+	var stale := Stroke.new()
+	stale.screen_size = actual.screen_size
+	stale.crosshair = actual.crosshair
+	stale.caster_screen = actual.caster_screen
+	stale.hand = actual.hand
+	stale.dominant_hand = actual.dominant_hand
+	stale.add(actual.points[0],0.0)
+	var drift := 0.0
+	var clock_error := 0.0
+	var old_ties := 0
+	var ties := 0
+	for k in range(1,path.size()):
+		var old_tick := maxi(0,ceili(path.times[k]*HZ)-1)
+		if old_tick==roundi(stale.times[-1]*HZ):
+			old_ties+=1
+		stale.add(actual.points[k],float(old_tick)/HZ)
+		if actual.times[k]<=actual.times[k-1]:
+			ties+=1
+		drift = maxf(drift,(actual.points[k]-actual.points[0]).distance_to(path.points[k]-path.points[0]))
+		clock_error = maxf(clock_error,absf(actual.times[k]-path.times[k]))
+	stale.released_at = float(ceili(maxf(path.times[-1],path.released_at)*HZ))/HZ
+	var caster := ci.caster
+	var input_result: String = caster.read_as
+	var opts := caster.read_opts()
+	var sheet: RecognitionResult = caster.recognizer.recognize(path,opts)
+	var former: RecognitionResult = caster.recognizer.recognize(stale,opts)
+	var paid := false
+	var order := GlyphBank.school_of(symbols[0])+"+"+GlyphBank.school_of(symbols[1])
+	var charged := ""
+	if ci.charged():
+		var ev: CastEvent = caster.charge.ev
+		if ev!=null and ev.stroke==actual and ev.result!=null and ev.spec!=null:
+			charged = ev.spec.subject+"+"+ev.spec.payload+"/"+ev.spec.form
+			paid = (ev.mana_after<ev.mana_before or ev.blood_debt>0.0) and not ev.result.echo \
+				and ev.spec.quality==RecognitionResult.Quality.CLEAN and ev.result.ending=="wall"
+	var release_error := absf(actual.released_at*HZ-_wall_release_tick(path))
+	print("AU_WALL ",JSON.stringify({"order":order,"seed":seed_id,"n":path.size(),"tied_old":old_ties,
+		"tied_live":ties,"sheet":sheet.ending,"old_clock":former.ending,"live":input_result,
+		"charged":charged,"paid_clean":paid,"max_px":drift,"max_s":clock_error,"release_ticks":release_error}))
+	return input_result=="wall" and charged==order+"/wall" and paid and ties==0 \
+		and clock_error<0.00001 and drift<0.02 and release_error<0.001

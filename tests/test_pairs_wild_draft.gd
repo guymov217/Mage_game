@@ -109,6 +109,8 @@ func test_the_rolled_approach_cannot_skip_a_front_ward() -> void:
 	await _ward_roll("space", "front")
 	await _ward_roll("space", "exit")
 	await _ward_roll("gravity", "front")
+	await _ray_roll("gravity", "front")
+	await _ray_roll("space", "front")
 
 
 func test_the_exposed_side_is_still_an_attack_and_native_orders_keep_their_angle() -> void:
@@ -116,6 +118,8 @@ func test_the_exposed_side_is_still_an_attack_and_native_orders_keep_their_angle
 	await _ward_roll("gravity", "away")
 	await _ward_roll("space", "front", true)
 	await _ward_roll("gravity", "front", true)
+	await _ray_roll("gravity", "away")
+	await _ray_roll("gravity", "front", true)
 
 
 func _ward_roll(school: String, face: String, ordinary := false) -> void:
@@ -177,4 +181,73 @@ func _ward_roll(school: String, face: String, ordinary := false) -> void:
 			if school=="space":
 				t.eq(gate.get("passes",0),1,"one portal crossing")
 	ci.unpress(1 - ci.wand_hand())
+	await Kit.close(self,m)
+
+
+# Repeat the reported first Wild Draft draw from the player's seat.
+# Keep the Ray paid and held through the real warning. A native sky
+# attack still falls from above, even with a raised front Ward.
+func _ray_roll(school: String, face: String, ordinary := false) -> void:
+	var match_seed := 0
+	if school == "space":
+		var fresh := Pairs.new()
+		var serial: int = fresh.serial + 1
+		fresh.free()
+		var config: Dictionary = Tuning.value("lab.wild_draft")
+		for j in range(1, 2001):
+			var deal := Lottery.opening(config.pool, serial, j, config.tell)
+			if deal.id == school and deal.tier == 1:
+				match_seed = j
+				break
+		if not t.check(match_seed > 0, "a side gate can be rolled"):
+			return
+	var id := "plummet_bulk" if ordinary else ID
+	var m := await duel({"seed":match_seed})
+	await lane(m, 5.9 if school == "space" else 5.0, 5.0)
+	var target := m.wizard(1).f
+	var owner := m.wizard(0).f
+	var defender: CasterInput = m.inputs[1]
+	var pen: Caster = m.casters[0]
+	var hits := gravity_hits(m, target, school+"+size" if ordinary else ORDER)
+	defender.press(1 - defender.wand_hand())
+	await Kit.steps(self, 22)
+	var shield := DuelWard.of_fighter(target)
+	var before := pen.events.size()
+	var cells := _voxels(target)
+	var c := await cast_pair(m, BOOK[id], "beam", target.torso.global_position, 0.23, 5)
+	var paid := pen.events.slice(before).filter(func(e: CastEvent): return e.mana_before > e.mana_after or e.blood_debt > 0.0)
+	if t.check(_story_receipt(c,id,"beam") and c.source == owner and not c.ev.auto_fired and paid.size() == 1 and paid[0] == c.ev
+			and (ordinary or c.settled == school+"+size") and pen.beam_held(), "one paid, held "+school+" Ray"):
+		var roll: Node = c if ordinary else c.actor
+		var notes: Dictionary = c.told
+		var strikes: Dictionary = c.struck
+		var blocked: Dictionary = c.blocked
+		var who := target.get_instance_id()
+		if t.check(is_instance_valid(roll) and roll.ev == c.ev and roll.cast_id == c.cast_id
+				and is_instance_valid(shield) and shield.up and shield.strikes.is_empty()
+				and notes.has("marker") and hits.is_empty(), "a marked lane before any contact"):
+			var hp := shield.hp
+			var mana := pen.pool.mana
+			var way: Vector3 = c.ev.tip.direction_to(target.torso.global_position)
+			var price := float(Tuning.arr("defense.ward_bolt_damage")[0]) * clampf(roll.spec.power,0.0,1.5)
+			if face == "away":
+				aim_at(m,target.torso.global_position + way.slide(UP).normalized()*4.0,1)
+			t.check(shield.covers_dir(way) == (face=="front"),"actual approach angle")
+			await Kit.steps(self, 90)
+			t.check(pen.beam_held() and pen.pool.mana < mana, "the real channel drains through contact")
+			if not ordinary and face == "front":
+				t.check(shield.up and shield.strikes.size() == 1 and blocked.has(who) and notes.get("caught_roll") == who
+					and notes.has("ward") and price > 0.0 and is_equal_approx(hp - shield.hp,price), "one paid interception for every overlapping mark")
+				t.check(not strikes.has(who) and hits.is_empty() and _voxels(target) == cells
+					and not notes.has("pressure") and not notes.has("paid_off"), "no body hit behind the Ward")
+				defender.unpress(1 - defender.wand_hand())
+				await Kit.steps(self, HZ)
+				t.check(shield.strikes.size() == 1 and hits.is_empty() and not strikes.has(who)
+					and not notes.has("paid_off"),"a later lane sample cannot reopen the blocked receiver")
+			else:
+				t.check(not notes.has("caught_roll") and not notes.has("ward") and shield.strikes.is_empty()
+					and strikes.has(who) and not hits.is_empty() and notes.get("paid_off") == target,
+					"real overhead or exposed contact remains damaging")
+	m.court.caster.unpress(m.court.caster.wand_hand())
+	defender.unpress(1 - defender.wand_hand())
 	await Kit.close(self,m)

@@ -326,6 +326,8 @@ func _impact(f: Fighter, p: VoxelPart, at: Vector3, way: Vector3, frac: float, _
 	if wet and not _check_scales:
 		h.wet = 0.76
 	if _check_scales:
+		# Ask the story director for the section that actually lost cells.
+		h.set_meta(&"gauge_body",true)
 		_measure_hits.watch(h, f, p, cells, self, {"level":level, "strength":strength, "d":d, "lp":p.to_local(h.point)})
 	else:
 		_resolve_measure(f, p, h.point, strength, d, level)
@@ -355,7 +357,10 @@ func _accepted_section(q: Dictionary) -> VoxelPart:
 func _measure_reply(h: HitEvent, f: Fighter, p: VoxelPart, result: Dictionary) -> void:
 	if retired or not _measure_hits.waiting.has(h):
 		return
-	var instant: bool = _measure_hits.waiting[h].get("upon_receipt", false)
+	var receipt: Dictionary = _measure_hits.waiting[h]
+	var instant: bool = receipt.get("upon_receipt", false)
+	if receipt.has("lp") and receipt.p == p and receipt.f == f and result.has("contact_point"):
+		receipt.lp = p.to_local(result.contact_point)
 	# Hand grips and wind take effect on the actual queue result. The
 	# director can rebuild the event and is checked in after() as usual.
 	if _measure_hits.read(h, f, p, result) and instant and not f is Creature and is_instance_valid(source):
@@ -366,7 +371,11 @@ func _finish_measures() -> void:
 	for q: Dictionary in _measure_hits.take(self):
 		if not BodyStep.hostile(self, q.f):
 			continue
-		_resolve_measure(q.f, q.p, q.p.to_global(q.lp), q.strength, q.d, q.level)
+		var receiver: VoxelPart = _accepted_section(q) if q.has("arrival") else q.p
+		if receiver == null:
+			continue
+		var face: Vector3 = q.h.point if q.has("arrival") else receiver.to_global(q.lp)
+		_resolve_measure(q.f, receiver, face, q.strength, q.d, q.level)
 		if q.has("lane") and not retired and sees(q.lane.from, q.lane.at):
 			_sample_lane(q.lane.from, q.lane.at, null, q.level)
 		if not q.has("surface") or retired:
@@ -399,7 +408,7 @@ func _resolve_measure(f: Fighter, p: VoxelPart, at: Vector3, strength: float, d:
 	if spec.form == "imbue":
 		note("returned", f.get_instance_id())
 	received(f, p, at, flat, k)
-	pay_off(f, flat, push / maxf(0.1, Tuning.f("knockback.gain_hit")), Dial.pay(wet), "water" if wet else "fire")
+	pay_off_at(f, flat, push / maxf(0.1, Tuning.f("knockback.gain_hit")), Dial.pay(wet), "water" if wet else "fire", p, at)
 
 
 func soak(f: Fighter, p: VoxelPart, at: Vector3, whole: bool) -> void:

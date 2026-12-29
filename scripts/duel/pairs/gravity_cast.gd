@@ -246,11 +246,11 @@ func _impact(f: Fighter, p: VoxelPart, at: Vector3, d: Vector3, k: float, frozen
 	return true
 
 
-# A Chaos Bolt can become a side gate or a fall. The visible
+# A Chaos Bolt or Ray can become a side gate or a fall. The visible
 # approach from the wand can still meet a Ward. Resolve this for
-# every candidate before opening any part of that single arrival.
+# each actual arrival. Shared blocked IDs prevent repeat lane contacts.
 func _caught_roll(q: Dictionary) -> bool:
-	if spec.form != "bolt" or get_meta(&"rolled_receipt", "") != "chaos+size":
+	if spec.form not in ["bolt", "beam"] or get_meta(&"rolled_receipt", "") != "chaos+size":
 		return false
 	var portal := spec.subject == "space"
 	if not portal and spec.subject != "gravity":

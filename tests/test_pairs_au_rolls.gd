@@ -26,35 +26,31 @@ func test_same_ticket_keeps_the_intercept_distribution_and_the_original_tell() -
 				return
 
 
-func _wall_ticks(st: Stroke) -> int:
-	return ceili(maxf(st.released_at,st.times[-1])*HZ)
-
-
-func _pair_wall_hands(m: DuelMatch) -> void:
-	m.casters[1].symbols = BOOK["prismatic_wager"].duplicate()
+func _pair_wall_hands(m: DuelMatch, sample := -1) -> void:
+	# Give both hands the same wide book. Do not constrain the reader to
+	# the two intended glyphs even on the second seat.
+	m.casters[1].symbols = m.casters[0].symbols.duplicate()
 	for gate: StringName in [&"mark_gate",&"tether_gate"]:
 		if m.casters[0].has_meta(gate) and not m.casters[1].has_meta(gate):
 			m.casters[1].set_meta(gate,m.casters[0].get_meta(gate))
-	var paths := [pair_stroke(m,BOOK["wild_draft"],"wall"),pair_stroke(m,BOOK["prismatic_wager"],"wall")]
-	var stop := maxi(_wall_ticks(paths[0]),_wall_ticks(paths[1]))
-	var cursors := [1,1]
-	for frame in range(1,stop+1):
-		for seat in 2:
-			var path: Stroke = paths[seat]
-			var at := frame - (stop-_wall_ticks(path))
-			if at<=0:
-				continue
-			var ci: CasterInput = m.inputs[seat]
-			if at==1:
-				ci.press(ci.wand_hand())
-			while cursors[seat]<path.size() and path.times[cursors[seat]]<=float(at)/HZ:
-				ci.look(path.points[cursors[seat]]-path.points[cursors[seat]-1])
-				cursors[seat]+=1
-		await Kit.steps(self,1)
+	var ids := ["wild_draft","prismatic_wager"]
+	var paths := []
+	var seed_id := 0 if sample<0 else 12+sample*12
+	for id: String in ids:
+		if sample<0:
+			paths.append(pair_stroke(m,BOOK[id],"wall"))
+		else:
+			# One unselected gesture for each first-draw seed, with actual
+			# CasterInput and the full duel reader. No retry or mana refill.
+			var pen := StrokeSynth.new(seed_id)
+			paths.append(pen.draw({"symbols":BOOK[id],"ending":"wall","size":0.21+sample*0.02,
+				"noise":0.16+sample*0.12,"speed":1.12+sample*0.12,"comma_s":0.55,
+				"events":true,"hz":HZ,"screen":get_viewport().get_visible_rect().size}))
+	await draw_wall_grid([m.inputs[0],m.inputs[1]],paths)
 	for seat in 2:
-		var ci: CasterInput = m.inputs[seat]
-		ci.unpress(ci.wand_hand())
-	await Kit.steps(self,6)
+		t.check(wall_grid_receipt(m.inputs[seat],paths[seat],BOOK[ids[seat]],seed_id),
+			"%s one live clean Wall on its original clock, seed %d" % [ids[seat],seed_id])
+	await Kit.steps(self,5)
 
 
 func _fire_wall(m: DuelMatch, seat: int) -> Node:
@@ -133,6 +129,13 @@ func test_two_paid_walls_keep_their_own_colours_under_interleaved_sampling() -> 
 							paid+=1
 					t.eq(paid,1,"redraw does not charge another spell")
 	await Kit.close(self,m)
+	# Independently exercise both noisy directions. The ordinary 144
+	# first-draw launch checks still run in the separate draw-au probe.
+	for sample in 3:
+		var fresh_duel := await duel()
+		await lane(fresh_duel,6.0)
+		await _pair_wall_hands(fresh_duel,sample)
+		await Kit.close(self,fresh_duel)
 
 
 func test_live_wager_can_only_show_the_band_of_its_paid_carrier() -> void:

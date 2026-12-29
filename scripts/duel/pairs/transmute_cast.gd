@@ -51,6 +51,10 @@ func _material_landed(h: HitEvent, f: Fighter, p: VoxelPart, res: Dictionary) ->
 			and not res.get("blocked", false) and not res.get("clot", false) and not res.get("cocoon", false) \
 			and not res.get("stone", false) and (not res.get("stopped", false) or res.get("armor", false))
 		q.denied = not q.ready
+		# Rubber lands on the delivered face, which may have followed
+		# this limb through several deferred queue steps.
+		if q.ready and q.get("rubber_face", false) and res.has("contact_point"):
+			q.lp = p.to_local(res.contact_point)
 		return
 
 
@@ -93,7 +97,10 @@ func _receive_matter(q: Dictionary) -> void:
 		note("hot_step" if q.chip else "splinter", q.f.get_instance_id())
 		stamps.erase(q)
 		return
-	pay_off(q.f, q.d, float(q.give), q.look, q.get("contact_school", spec.subject))
+	if q.get("rubber_face", false):
+		pay_off_at(q.f, q.d, float(q.give), q.look, q.get("contact_school", spec.subject), q.p, q.p.to_global(q.lp))
+	else:
+		pay_off(q.f, q.d, float(q.give), q.look, q.get("contact_school", spec.subject))
 	note("pressure", q.f.get_instance_id())
 	note("contact", q.p)
 	if q.has("floor_at"):
