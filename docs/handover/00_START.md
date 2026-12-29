@@ -6,7 +6,7 @@ The [previous public checkpoint](https://github.com/guymov217/Mage_game/blob/be7
 
 ## Next actions
 
-Finish reviewing the pending held Rays and duel results. Retain successful checks and repeat only the affected cases. Use the next distinct approved orders to complete the pending video before preparing further demonstrations. Keep the following group isolated while that review continues.
+Use the private delivery log to check whether the milestone film has been sent. Review the remaining camera angles independently. Keep earlier valid angles when correcting a shot. Continue with the next isolated group and its focused checks. Read the current private handover before applying any new fixes.
 
 ## Rules for each completed task
 
