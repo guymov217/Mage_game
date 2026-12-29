@@ -149,3 +149,41 @@ func test_a_telegraphed_stamp_checks_the_landing_again() -> void:
 					await Kit.steps(self,HZ)
 					t.check(float(paid.get(f.get_instance_id(),INF)) <= cap + 0.01 and c.flattened.size() == 1, "later swings share the budget and cannot chain knockdowns")
 		await Kit.close(self,m)
+
+
+func test_protected_stomp_leaves_one_topple_for_the_same_walker() -> void:
+	var m := await lab_match(BOOK[ID])
+	await lane(m,7.51,5.0)
+	var f := m.wizard(1).f
+	var id := f.get_instance_id()
+	var at := foot_of(f)
+	var bone := _cold_stock(m,at + Vector3.BACK * 0.79)
+	var c := await cast_pair(m,BOOK[ID],"raise",at)
+	if windy_paid(c,ID,"raise") and t.check(RuneTrap.claim_control(f,0.05),"prior control starts immunity"):
+		var expiry := float(RuneTrap._cc_until[id])
+		var stomps := []
+		var topples := []
+		pairs_of(m).said.connect(func(cast: Node,event: String):
+			if cast == c and event in ["stomp","toppled"] and cast.told[event] == id:
+				if event == "stomp":
+					stomps.append(RuneTrap.clock())
+				else:
+					topples.append(stomps.size()))
+		if t.check(await until(HZ * 2,func(): return stomps.size() == 1),"first stomp landed"):
+			var w: Node3D = c.frames[0].w
+			t.check(bone.state == SolidPieces.GONE and c.frames.size() == 1,"one walker from real stock")
+			t.check(stomps[0] < expiry and topples.is_empty() and f.state == "stand","protected victim stays upright")
+			t.check(not c.flattened.has(id),"denied control leaves the topple available")
+			f.teleport(at,true)
+			if t.check(await until(HZ * 2,func(): return stomps.size() == 2),"second stomp landed"):
+				t.check(stomps[1] >= expiry and c.frames[0].w == w,"same walker after immunity")
+				t.check(topples == [2] and c.flattened.has(id),"second stomp earns the topple")
+				# Leave reach until the successful claim's immunity has also elapsed.
+				f.teleport(at + Vector3.RIGHT * 5.5,true)
+				await Kit.steps(self,HZ * 2)
+				f.teleport(w.global_position + Vector3.FORWARD * 0.85,true)
+				if t.check(await until(HZ,func(): return stomps.size() == 3),"third stomp landed"):
+					t.check(stomps[2] >= float(RuneTrap._cc_until[id]) and c.frames[0].w == w,"third contact outside immunity")
+					print("Behemoth immunity ends ",expiry,", stomps ",stomps,", toppled on ",topples)
+					t.eq(topples,[2],"only the second stomp topples")
+	await Kit.close(self,m)
