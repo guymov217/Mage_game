@@ -182,3 +182,49 @@ A .935 at 0.003 s, B .985 at 7.513 s. SHA-256
 89ad6221ce90f5a6113b73e51ebc783e4d8fc16d5d125c3f1fb0729a2d1f2c52  fullray.avi
 d4d08804c16ecabe38b17f900c6ed40aea68cc8b57e455f00ac3c072f12646ad  fullray.log
 ```
+
+The two spans with no contact flag were f100 and f101. A drawn line can persist
+between physics contacts.
+
+## Continuous Standard
+
+Exit 0, no logged errors, 2,442 s wall for 594 frames (19.800 s). ffprobe
+`-count_frames` decoded all 594 Standard and all 257 Ray frames. All three
+Standard takes returned `AP_LENS profile=render verified=true` at 120 Hz.
+Each had one queued, paid, attributed hit and a 10.9112 kg peak body mass increase.
+
+| Take | Start/fire/end | Lens/victim samples | Effect frames | Pressure / restored (s) |
+|---|---|---|---|---|
+| Wide | 18/64/176 | 112/82 | 48 (95–142) | 1.008 / 2.600 |
+| Close | 194/241/364 | 123/114 | 47 (252–298) | 0.325 / 1.917 |
+| Cross | 383/429/592 | 163/122 | 48 (471–518) | 1.367 / 2.958 |
+
+Effect counts require the tracked focus and torso inside the frustum. The separate
+carrier counter stayed zero. This pair flies its own iris. The probe applies the
+close carrier gate only for the projectile path. The reported range field is unused
+for this order. See the measured setup geometry above.
+
+- Wide n66/77/91/95/97/111. The segmented disk travels right of the pillar,
+  briefly covers most of the rival at n91 and opens by n95. The aperture is easier
+  to identify than the change in torso size at this distance.
+- Close n242/248/250/254/263/274/290/300. Separated pale blades and rim enter
+  from the left. The rim briefly hides the wand arm. Shoulder enlargement, recoil,
+  hat separation and recovery remain visible beyond it.
+- Cross n432/447/464/469/472/489/515/540. The row fills out before entry.
+  The pillar interrupts the far-right opening, leaving the defender and adjacent
+  apertures readable. Armed crossing passed with approach 1.197 m. The hat comes
+  loose after entry, the figure staggers and the row has cleared by n540.
+
+PCM 950,400 stereo frames, peak −9.75, RMS −28.14 dBFS, no rails.
+A .935/.919/.930 at 0.003/5.913/12.174 s. The final B trace has only about
+0.13 s left. A separate 100 ms comparison in the last 250 ms gave .753 at
+19.673 s, suggestive but too short for the 750 ms comparison. SHA-256
+
+```
+4a7a89c6d737e0c0a6b5ae389c88e995ad9fd858e5604c649a88fd765c40cd80  fullstandard.avi
+eff617b0c4c0eb0a8e455447b5b3db04ca671e60c0cadb27e2dcc9643cb9a53a  fullstandard.log
+```
+
+Both continuous runs completed naturally on Xorg dummy. Xvfb remains untested.
+Only the extra generic stills run covers the longer starting separation.
+Gravity, blocked casts and same-step cover were checked separately from the movies.
