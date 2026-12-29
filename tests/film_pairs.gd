@@ -277,7 +277,7 @@ func _run() -> void:
 	if OS.get_environment("PAIR_SCENE") in ["caliper","caliper_standard"]:
 		hour_set = CALIPER
 		hour_demo = true
-	if OS.get_environment("PAIR_SCENE")=="ap_standard":
+	if OS.get_environment("PAIR_SCENE") in ["ap_standard","ap_ray"]:
 		hour_set = AP_FILM
 		hour_demo = true
 	if hour_demo:
@@ -313,7 +313,7 @@ func _run() -> void:
 		var blade := OS.get_environment("PAIR_SCENE") == "wounds" and _pair_id in ["blades+blood", "blood+blades"] and not film_endings and OS.get_environment("CAST") == ""
 		var pressure := OS.get_environment("PAIR_SCENE") == "pressure" and PRESSURE.has(_pair_id) and not film_endings and OS.get_environment("CAST") == ""
 		var fresh := stock or blade or pressure or ((cover or echo_demo or hour_demo) and OS.get_environment("CAST")=="")
-		if OS.get_environment("PAIR_SCENE")=="quill_ray":
+		if OS.get_environment("PAIR_SCENE") in ["quill_ray","ap_ray"]:
 			if not check(OS.get_environment("CAST") in ["","0"], "one held Ray per order"):
 				continue
 			fresh = false
@@ -346,7 +346,8 @@ func _session(id: String, single := -1) -> void:
 	var temper_demo := OS.get_environment("PAIR_SCENE")=="temper" and id in TEMPER
 	var temper_standard := OS.get_environment("PAIR_SCENE")=="temper_standard" and id in TEMPER
 	temper_demo = temper_demo or temper_standard
-	var ap_demo := OS.get_environment("PAIR_SCENE")=="ap_standard" and id in AP_FILM
+	var ap_ray := OS.get_environment("PAIR_SCENE")=="ap_ray" and id in AP_FILM
+	var ap_demo := ap_ray or (OS.get_environment("PAIR_SCENE")=="ap_standard" and id in AP_FILM)
 	var caliper_demo := OS.get_environment("PAIR_SCENE") in ["caliper","caliper_standard"] and id in CALIPER or ap_demo
 	var plan: Dictionary = REMAINS.get(id, REMAINS_V.get(id, {}))
 	var setup := OS.get_environment("PAIR_SCENE") == "examples" and id in ["size+ice", "life+blood", "lightning+water"]
@@ -372,7 +373,9 @@ func _session(id: String, single := -1) -> void:
 		if temper_demo:
 			var compare := [syms,"bolt","now",3.23,"reverse","still"] if id.contains("size") and not temper_standard else [syms,"wall","ahead",3.26,"cross","still"]
 			casts_std = [[syms,"bolt","now",2.94], [syms,"bolt","now",3.13,"close","still"], compare]
-		if ap_demo:
+		if ap_ray:
+			casts_std = [[syms,"beam","now",5.42,"ray","still"]]
+		elif ap_demo:
 			casts_std = [[syms,"bolt","now",3.72], [syms,"bolt","now",4.10,"close","still"], [syms,"wall","ahead",5.42,"cross","still"]]
 		elif caliper_demo:
 			var third := [syms,"wall","ahead",4.89,"cross","still"] if OS.get_environment("PAIR_SCENE")=="caliper_standard" else [syms,"bolt","now",3.62,"reverse","still"]
@@ -645,6 +648,8 @@ func _session(id: String, single := -1) -> void:
 				live.mid = live.before.slide(UP)+Vector3.LEFT*1.66
 		if caliper_demo:
 			_temper_stage(row,foe,live)
+			if ap_ray:
+				live.take = "ray"
 			_caliper_stage(id,foe,live)
 		var before: Variant = pairs_of(m).last if pairs_of(m) != null else null
 		aim_at(m, _spot(String(row[2]), foe) if row[2] == "post" else foe.torso.global_position)
@@ -769,6 +774,9 @@ func _session(id: String, single := -1) -> void:
 		if out:
 			pass
 		elif row[1] == "beam":
+			# Porter can spend the bone on the very first physics step.
+			if ap_ray and id.contains("necromancy"):
+				live.stock_ready = live.has("bone") and live.bone.state==SolidPieces.REST
 			m.court.caster.press(m.court.caster.wand_hand())
 			await get_tree().physics_frame
 		else:
@@ -863,7 +871,10 @@ func _session(id: String, single := -1) -> void:
 			if row[1] == "beam" and i < 200:
 				aim_at(m, live.aim_arm.global_position if ray and live.has("aim_arm") and is_instance_valid(live.aim_arm) else foe.torso.global_position)
 			elif row[1] == "beam" and i == 200:
+				var holding: bool = ap_ray and is_instance_valid(live.get("actor")) and _ap_jet(live.actor,live)
 				m.court.caster.unpress(m.court.caster.wand_hand())
+				if ap_ray:
+					live.hold.released = holding and live.receipt.held_fn.is_valid() and not live.receipt.held_fn.call()
 			elif row[1] != "beam" and i >= 8 and i < 44 and not ("still" in row):
 				# He looks a little past his man, so that his own hat does not hide what he has done.
 				m.court.caster.cam.yaw += deg_to_rad(10.0 if std else 7.0) / 36.0
@@ -1362,6 +1373,8 @@ func _echo_watch(id: String,live: Dictionary) -> void:
 			_quill_note(id,c,what,value,rival,live)
 		if id in TEMPER and live.has("take"):
 			_temper_note(id,c,what,value,rival,live)
+		if live.has("hold") and what=="sustain" and value==rival.get_instance_id():
+			live.hold.pulses += 1
 		if live.has("ap") and what=="pressure" and value==rival.get_instance_id() and not live.has("first_pressure"):
 			live.first_pressure = c.age
 			_step_in_until = -1
@@ -1403,7 +1416,9 @@ func _echo_watch(id: String,live: Dictionary) -> void:
 # the active lens once per completed render, separately from hit checks.
 func _caliper_monitor(live: Dictionary, foe: Fighter) -> Callable:
 	live.render = {"lens":0, "victim":0, "carrier":0, "load":0, "last":-1, "first":-1}
-	if DisplayServer.get_name()=="headless" or stills!="":
+	if live.take=="ray":
+		live.render.merge({"spans":0,"contacts":0})
+	if DisplayServer.get_name()=="headless" or (stills!="" and live.take!="ray"):
 		return Callable()
 	var cb := _caliper_drawn.bind(live,foe)
 	RenderingServer.frame_post_draw.connect(cb)
@@ -3453,6 +3468,8 @@ func _portal_validate(id: String, live: Dictionary, foe: Fighter) -> void:
 # and an iron post are physical scenery. Neither counts as a paid attack.
 func _ap_stage(id: String, live: Dictionary) -> void:
 	live.ap = id
+	if live.take=="ray":
+		live.hold = {"ticks":0,"contacts":0,"seconds":0.0,"released":false,"stopped":false,"pulses":0}
 	live.focus_ap = Vector3.INF
 	live.effect_frames = 0
 	live.relay_at = -1
@@ -3490,6 +3507,13 @@ func _ap_stage(id: String, live: Dictionary) -> void:
 
 
 func _ap_release(id: String, c: Node, live: Dictionary) -> void:
+	if live.take=="ray":
+		live.launched = c.spec.form=="beam" and c.thrown.is_empty() and _ap_jet(c,live) and (not id.contains("necromancy") or live.get("stock_ready",false))
+		# Some actors leave the tree on the same tick that clears the jet.
+		c.tree_exiting.connect(func() -> void:
+			if live.hold.released and c.held<0.0 and c.jet.is_empty():
+				live.hold.stopped = true)
+		return
 	if id.contains("necromancy") and (not live.has("bone") or live.bone.state!=SolidPieces.REST):
 		return
 	if live.take=="cross":
@@ -3533,12 +3557,52 @@ func _ap_enter(id: String, c: Node, live: Dictionary) -> void:
 	_step_in_until = clock+roundi(HZ*1.05)
 
 
+# Sample the live controller at physics rate. Count projected spans only
+# from the active lens after drawing, independent of the physics counts.
+func _ap_jet(c: Node, live: Dictionary) -> bool:
+	return is_instance_valid(c) and c.get_instance_id()==live.owner and c.cast_id==live.wanted and c.ev==live.receipt \
+		and c.source==m.wizard(0).f and not c.retired and c.held>0.0 and not c.jet.is_empty() \
+		and c.ev.held_fn.is_valid() and c.ev.held_fn.call()
+
+
+func _ap_contact(c: Node, foe: Fighter) -> bool:
+	var hit: Dictionary = c.jet.hit
+	return hit.get("fighter")==foe and is_instance_valid(hit.get("part")) and hit.part.fighter==foe
+
+
+func _ap_ray_drawn(cam: Camera3D, foe: Fighter, live: Dictionary) -> void:
+	var c: Node = live.actor if is_instance_valid(live.get("actor")) else null
+	if not _ap_jet(c,live):
+		return
+	var a: Vector3 = c.jet.from
+	var b: Vector3 = c.jet.to
+	if not cam.is_position_in_frustum(a) or not cam.is_position_in_frustum(b):
+		return
+	var start := cam.unproject_position(a)
+	var end := cam.unproject_position(b)
+	if start.distance_to(end)<240.0:
+		return
+	live.render.spans += 1
+	var contact := _ap_contact(c,foe)
+	if contact:
+		live.render.contacts += 1
+	print("AP_RAY_PX ",live.ap," ",_frame," ",start," ",end," ",contact)
+
+
 func _ap_frame(id: String, foe: Fighter, live: Dictionary) -> void:
 	live.focus_ap = Vector3.INF
 	live.link_now = false
 	var c: Node = live.get("actor") if is_instance_valid(live.get("actor")) else null
 	if c==null or c.cast_id!=live.wanted or c.ev!=live.receipt or c.source!=m.wizard(0).f:
 		return
+	if live.take=="ray":
+		if _ap_jet(c,live):
+			live.hold.ticks += 1
+			live.hold.seconds = c.held
+			if _ap_contact(c,foe):
+				live.hold.contacts += 1
+		elif live.hold.released and c.held<0.0 and c.jet.is_empty():
+			live.hold.stopped = true
 	if live.take=="cross":
 		_ap_enter(id,c,live)
 	var p: SolidPieces.Piece = live.get("projectile")
@@ -3609,7 +3673,17 @@ func _ap_frame(id: String, foe: Fighter, live: Dictionary) -> void:
 						live.link_now = true
 						live.focus_ap = arc.b
 		"levitation+size":
-			if size_on_body and (live.take=="cross" or n.has("parked")):
+			if live.take=="ray":
+				# The towed lens stays between tip and target until release.
+				for gate: Dictionary in c.gates:
+					if gate.mode=="tow" and size_on_body and _ap_jet(c,live) and _ap_contact(c,foe):
+						var centre: Vector3 = c.jet.from.move_toward(c.jet.to,minf(c.cfg.tow_m,c.jet.from.distance_to(c.jet.to)*0.64))
+						if gate.at.is_equal_approx(centre):
+							live.towed = gate.id
+							live.focus_ap = gate.at
+					elif gate.mode=="park" and live.hold.released and gate.id==live.get("towed",-1) and n.get("parked")==gate.at:
+						live.bearing = true
+			elif size_on_body and (live.take=="cross" or n.has("parked")):
 				for gate: Dictionary in c.gates:
 					if gate.mode=="park" and gate.end>c.age and gate.at.distance_to(h.point)<float(gate.r)+0.11:
 						live.bearing = true
@@ -3638,6 +3712,11 @@ func _ap_view(id: String, foe: Fighter, live: Dictionary, cut: bool) -> void:
 	elif id=="lightning+size":
 		eye = focus+Vector3(side*4.4,2.41,1.49)
 		lens = 57.0
+	if live.take=="ray":
+		focus = focus.lerp(m.wizard(0).f.torso.global_position,0.47)
+		# Stay on the lane side of both pillars.
+		eye = focus+Vector3(-0.5,4.8,1.8)
+		lens = 71.0
 	eye.z = minf(eye.z,Tuning.f("court.size_z_m")*0.5-1.10)
 	var pose := Transform3D(Basis.IDENTITY,eye).looking_at(focus,UP)
 	close.global_transform = pose if cut else close.global_transform.interpolate_with(pose,0.061)
@@ -3646,6 +3725,8 @@ func _ap_view(id: String, foe: Fighter, live: Dictionary, cut: bool) -> void:
 
 
 func _ap_drawn(cam: Camera3D, foe: Fighter, live: Dictionary) -> void:
+	if live.take=="ray":
+		_ap_ray_drawn(cam,foe,live)
 	if not live.focus_ap.is_finite() or not cam.is_position_in_frustum(live.focus_ap) or not cam.is_position_in_frustum(foe.torso.global_position):
 		return
 	if not live.has("effect_start"):
@@ -3661,7 +3742,7 @@ func _ap_report(id: String, foe: Fighter, live: Dictionary, cb: Callable) -> voi
 	if cb.is_valid():
 		RenderingServer.frame_post_draw.disconnect(cb)
 	var stats: Dictionary = live.render
-	var profile := "render" if cb.is_valid() else ("headless" if DisplayServer.get_name()=="headless" else "stills")
+	var profile := "headless" if DisplayServer.get_name()=="headless" else ("stills" if stills!="" else "render")
 	var n: Dictionary = live.notes
 	var order_ok: bool = live.get("launched",false) and live.has("owner") and n.get("pressure")==foe.get_instance_id() and n.get("paid_off")==foe
 	var ok := check(order_ok and not live.hits.is_empty(),"ap paid and attributed "+tag)
@@ -3672,10 +3753,26 @@ func _ap_report(id: String, foe: Fighter, live: Dictionary, cb: Callable) -> voi
 		spent += h.momentum()
 		ok = check(hit.queued and hit.limb.fighter==foe and h.momentum()>0.0 and not r.is_empty() and not r.get("blocked",false) \
 			and not r.get("stopped",false) and not r.get("stone",false) and not r.get("clot",false) and not r.get("cocoon",false),"ap queued receiver "+tag) and ok
-	ok = check(spent>0.0 and spent<=float(live.get("cap",0.0))+0.001 and (id=="size+necromancy" or live.hits.size()==1),"ap paid budget "+tag) and ok
+	var expected := 1
+	if live.take=="ray":
+		var hold: Dictionary = live.hold
+		if id.contains("lightning"):
+			expected += int(hold.pulses)
+			ok = check(hold.pulses>0 and live.hits.all(func(q): return q.event.charge_e>0.0),"ap sustained charge "+tag) and ok
+		ok = check(hold.ticks==195 and hold.contacts>=96 and hold.seconds>=1.6 and hold.released and hold.stopped,"ap controller hold "+tag) and ok
+		# Size-first beams scale by contact distance, with no flying hull.
+		if id.begins_with("size+"):
+			ok = check(is_equal_approx(float(n.get("bone_size" if id=="size+necromancy" else "scale_hit",0.0)),Tuning.f("size.max_scale")),"ap full range Ray "+tag) and ok
+		if id=="size+necromancy":
+			ok = check(live.get("stomp",false) and n.has("stamping"),"ap Ray stomp "+tag) and ok
+		if id=="size+lightning":
+			ok = check(live.get("link_ap",false) and n.has("links"),"ap Ray relay "+tag) and ok
+		if profile=="render":
+			ok = check(stats.spans>=30 and stats.contacts>=24,"ap drawn Ray "+tag) and ok
+	ok = check(spent>0.0 and spent<=float(live.get("cap",0.0))+0.001 and (id=="size+necromancy" or live.hits.size()==expected),"ap paid budget "+tag) and ok
 	if live.take=="cross":
 		ok = check(live.entry and live.get("clear",false) and live.get("first_approach",0.0)>0.32 and live.get("first_pressure",0.0)>live.get("alarm",INF),"ap crossed armed row "+tag) and ok
-	elif id.begins_with("size+"):
+	elif live.take!="ray" and id.begins_with("size+"):
 		ok = check(live.growth_ap,"ap growing hull and mass "+tag) and ok
 	var effect: bool = live.effect_ap
 	match id:
@@ -3696,9 +3793,9 @@ func _ap_report(id: String, foe: Fighter, live: Dictionary, cb: Callable) -> voi
 		ok = check(stats.lens>=6 and stats.victim>=6 and live.effect_frames>=2,"ap drawn response "+tag) and ok
 		if live.take=="close" and live.has("projectile"):
 			ok = check(stats.carrier>0,"ap drawn carrier "+tag) and ok
-		if id=="size+lightning" and live.take=="wide":
+		if id=="size+lightning" and live.take in ["wide","ray"]:
 			ok = check(live.relay_at>=0,"ap drawn relay "+tag) and ok
 	print("AP_LENS ",JSON.stringify({"id":id,"angle":live.take,"form":live.receipt.spec.form,"serial":live.wanted,"scene":OS.get_environment("PAIR_SCENE"),
 		"profile":profile,"samples":stats,"physics_hz":Engine.physics_ticks_per_second,"verified":ok,"hits":live.hits.size(),"effect":live.effect_frames,
 		"first":live.get("effect_start",-1),"last":live.get("effect_end",-1),"range":live.range_ap,"peak":live.peak,"entry":live.entry,
-		"approach":live.get("first_approach",0.0),"prone":live.get("stomp",false),"relay":live.get("link_ap",false),"relay_at":live.relay_at,"notes":live.at}))
+		"hold":live.get("hold",{}),"approach":live.get("first_approach",0.0),"prone":live.get("stomp",false),"relay":live.get("link_ap",false),"relay_at":live.relay_at,"notes":live.at}))
