@@ -111,7 +111,16 @@ func _marks(out: Array) -> void:
 		if q.kind!="wall" or not q.alive:
 			continue
 		var i: int = actor.posts.find(q.foot)
-		var mid: Vector3 = q.foot + UP*(2.16+0.49*absf(sin(i*1.48)))
+		# The same school may be rolled underneath this trim. Hang
+		# high and low fortune charms above its native silhouette so
+		# even a rolled Blackout still reads as a lottery at a distance.
+		var high := i % 2 == 0
+		var mid: Vector3 = q.foot + UP * (2.91 if high else 2.26)
+		if high:
+			for k: int in range(-4, 5):
+				var crest := mid + side * (k * 0.082) + UP * (0.82 - 0.061 * absf(k))
+				out.append(VoxelShape.cube(crest, 0.098, tint if k else Color("ffe6a7"), 0.53))
+			out.append(VoxelShape.cube(mid + UP * 0.68, 0.126, Night.INK[2], 0.0))
 		for j in 11:
 			var p := mid - UP*j*0.091
 			out.append(VoxelShape.cube(p,0.087,Night.INK[1],0.0))
@@ -121,4 +130,4 @@ func _marks(out: Array) -> void:
 			var y := sin(angle)
 			var radial := (side*x*0.34+UP*y*0.57)/(absf(x)+absf(y))
 			out.append(VoxelShape.cube(mid+radial,0.124,Night.INK[1] if j%4 else tint,0.0))
-		out.append(VoxelShape.cube(mid,0.188,tint,0.0))
+		out.append(VoxelShape.cube(mid,0.188,tint.lightened(0.27),0.58))
