@@ -64,8 +64,10 @@ func unfold(c: Node3D,at: Vector3,way: Vector3,life: float,target: int,tiny: boo
 	collision_layer = VoxelPart.LAYER_WORLD
 	collision_mask = SOLID
 	set_meta(&"raised_by",c.source.get_instance_id())
+	# Enter physics at the tested foot. Moving a live kinematic hull
+	# from the court origin gives it a false first sweep through bodies.
+	position = c.court.to_local(foot)
 	c.court.add_child(self)
-	global_position = foot
 	origin = foot
 	if c.duel==null:
 		c.home.room.d.projectiles.register_summon(self)
