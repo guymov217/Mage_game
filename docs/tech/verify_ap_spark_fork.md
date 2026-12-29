@@ -60,3 +60,19 @@ Exit 0 in 546 s. Decoded all 258 frames of the 8.60 s MJPEG AVI. One FILM take, 
 Direct inspection of decoded frames 94, 96, 113, 133, 140, 144, 159 and 186 (zero-based) shows a continuous blue zigzag widening toward the rival, clear of the pillars. Early impact briefly hides the chest and forks white toward the post. The arc stays legible as the rival buckles and vanishes by 144. As an independent pixel check, every frame 94–143 had at least ten blue pixels in each of 20 adjacent 40 px strips (x 390–1189, y 260–659, B ≥ 180, G ≥ 75, B−R > 80). No other frame did. Pixel counts include the release image and are separate from the 49 harness samples.
 
 Stereo PCM 48 kHz, peak −10.63 dBFS, RMS −28.41, no rail samples. Both courtyard layers logged. Opening correlations over 0.50 s were 0.952 at 0.003 s and 0.988 at 7.513 s. AVI SHA-256 `db717d8bf17d5b697dc6c95b668c29d91a047e2e676dfd6cf852317c2669663d`, log `485b40904fb2a85b1ddc1a334b0e2236594b46423e0751e8b33cd35f3210a87e`.
+
+## Continuous standard
+
+Exit 0 in 965 s. Decoded all 597 frames of the 19.90 s MJPEG AVI. Three FILM takes, all AP_LENS `profile=render verified=true`, one paid queued hit each. Both continuous films preserved 1600×900, 30 fps and 120 Hz physics, with the same two GL warnings as the stills. No FILM BAD, script or shader errors.
+
+| Angle | Lens | Victim | Carrier | Response | Reach | Relay |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Wide | 112 | 101 | 9 | 8 | 3.000 m | frame 78 |
+| Close | 123 | 119 | 2 | 9 | 1.642 m | none |
+| Cross | 162 | 125 | 0 | 9 | 3.000 m | none |
+
+These are harness samples. Reach means electrical jump radius, not camera distance. In the decoded movie the wide spark crosses the dark lane at frame 71, a thin white fork is visible at 78 and the rival is down by 98. The close flight is brief. Around frames 244–248 the blue prongs and orange shell are distinct but the white core masks the hand at impact. The rival folds at 276 and starts to recover by 298. For the crossing, compare the blue fence at 436, armed orange/white nodes at 466, low discharge at 479 and falling rival at 498. The right edge is partly occluded but the crossing reads. The iron prop is a conductor, not a Ward.
+
+Stereo PCM 48 kHz, peak −9.31 dBFS, RMS −28.22, no rail samples. The three courtyard A openings correlated at 0.907/0.904/0.910 over 1.5 s. Only the final fraction of B is present (0.991 over 0.10 s at 19.737 s). AVI SHA-256 `2e5802aee5bf56a20dcdad971ab5c9de014d60c91bbfe90a8f3c0209065e02aa`, log `c56790eb2faef17e6d7874ba314faf3ab5f9ca618ad635e03732ee55ec9f7960`.
+
+Scope ends at this order and these fixtures. No human recognition panel, subjective audio mix review, full gate or certification.
