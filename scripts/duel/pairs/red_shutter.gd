@@ -104,7 +104,7 @@ func receive(f: Fighter,p: VoxelPart,at: Vector3,dir: Vector3) -> void:
 	if retired or not is_instance_valid(f) or f==source or not f.alive or not is_instance_valid(p) or p.fighter!=f or p.severed or p.missing:
 		return
 	var repeat := spec.form=="beam" and struck.has(f.get_instance_id())
-	var before := (f as Creature).visual.cell_count() if f is Creature else 0
+	var before: int = (f as Creature).visual.cell_count() if f is Creature else 0
 	var h: HitEvent
 	if repeat:
 		if not eligible(f) or Suture.friendly(self,f) or left_for(f)<=0.05 or warded(f,dir,at,"blood"):

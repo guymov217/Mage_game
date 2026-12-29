@@ -16,17 +16,22 @@ func _run() -> void:
 		printerr("pair_first_draw expects BOOK ids, then 1 to 3 samples")
 		get_tree().quit(2)
 		return
+	# Optional diagnostic selector for replaying a specific first attempt.
+	# Selection happens before drawing. The pen and recognition stay unmodified.
+	var focus := OS.get_environment("ORDAN_FIRST_CASES").split(",",false)
 	var good := 0
 	var total := 0
 	for id: String in ids:
 		for form: String in Pairs.forms_of(BOOK[id]):
 			for i in n:
+				if not focus.is_empty() and ("%s/%s/%d" % [id,form,12+i*12]) not in focus:
+					continue
 				var result := await _attempt(id, form, i)
 				print("TRIAL ", JSON.stringify(result))
 				good += int(result.launched)
 				total += 1
 	print("FIRST_DRAW ", good, " of ", total)
-	get_tree().quit(0 if good == total else 1)
+	get_tree().quit(0 if total > 0 and good == total and (focus.is_empty() or focus.size()==total) else 1)
 
 
 func _attempt(id: String, form: String, sample: int) -> Dictionary:
@@ -49,7 +54,13 @@ func _attempt(id: String, form: String, sample: int) -> Dictionary:
 		"screen": get_viewport().get_visible_rect().size})
 	var ci := m.court.caster
 	var old: CastEvent = m.casters[0].last_event
+	var trace := OS.get_environment("ORDAN_FIRST_TRACE") == "1"
+	if trace:
+		m.casters[0].recognizer.debug = true
 	await draw(m.court, path, ci.wand_hand())
+	if trace:
+		print("DRAW_DEBUG ",id," ",form," ",seed_id," ",JSON.stringify(m.casters[0].recognizer.last_debug))
+		m.casters[0].recognizer.debug = false
 	if ci.charged():
 		await Kit.steps(self, 6)
 		if form == "beam":
