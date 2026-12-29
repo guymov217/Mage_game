@@ -104,3 +104,23 @@ peaked at −10.56 dBFS. Three courtyard_a_own starts matched at 0.874–0.890.
 The final courtyard_b_own trace is too near the cut for the 0.65 s window.
 Ray peaked at −13.41 dBFS, A matched at 0.890 and B at 0.985 at 7.513 s.
 Only V-Sync and screen-space AA warnings appeared on GL. No certification.
+
+## Continuous render
+
+Ran `film ray ap_ray ""` and `film std ap_standard ""` with the XDG cache
+from stillStd reused. Fresh user data per run. No STILLS, AT, CAST, SECOND,
+FILM_ENDINGS, time limit or early exit. Ray frames 20–40 took 75.488 s
+before starting standard. Software rendering slowed further under load.
+
+- Standard wide, frames 18 / 65 / 177 (begin / fire / end), passed
+  AP_LENS with `profile=render`, `verified=true`. One hit, 112/112 victim
+  samples and eight effect frames (68–75). Decoded MJPEG frames 62, 66,
+  69, 73, 77 and 84 show the short wand glyph, immediate target connection,
+  offset floor warning, then the opponent going over to screen right.
+- In-progress Ray contact spans ran from frame 96 through 144 inclusive,
+  projected lengths 953–1011 px. I decoded the AVI images with frame
+  numbers starting at 1. All 49 had gold pixels (R>210, G>130, B<85)
+  in all 800 columns x=400…1199 within y=300…639. This measures central
+  coverage only. Frames 96, 108, 121 and 144 show unobscured caster and
+  target silhouettes with brief overlap of a secondary branch at the
+  target. A residual stroke was visible at 150 and gone at 151.
