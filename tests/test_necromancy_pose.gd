@@ -82,3 +82,19 @@ func test_single_double_and_mixed_hold_their_own_preview_without_firing() -> voi
 	if t.check(counts.size() == 3, "three held forms"):
 		t.check(counts[""] > 0 and counts.necromancy > counts[""] and counts.necromancy < 120, "only the double wears a crown")
 	world.free()
+
+
+func test_relief_reads_the_enclosing_courts_motion_preference() -> void:
+	const Relief := preload("res://scripts/duel/necro_relief.gd")
+	var court := Courtyard.new()
+	var effect := Node3D.new()
+	t.check(not Relief.reduced(effect), "standalone geometry has no motion override")
+	court.add_child(effect)
+	t.check(not Relief.reduced(effect), "a headless court has no HUD")
+	court.hud = OrdanHud.new()
+	court.add_child(court.hud)
+	court.hud.reduce_motion = true
+	t.check(Relief.reduced(effect), "attached relief respects reduced motion")
+	court.hud.reduce_motion = false
+	t.check(not Relief.reduced(effect), "normal motion can be restored")
+	court.free()
