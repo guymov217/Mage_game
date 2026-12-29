@@ -170,7 +170,7 @@ func _topple(q: Dictionary,old: float) -> void:
 		var box := Growth.box_of(prop)
 		var foot_ := box.get_center()
 		foot_.y = box.position.y
-		var gap := (foot_-q.a).slide(UP).length()
+		var gap: float = (foot_-q.a).slide(UP).length()
 		if gap<old-1.51 or gap>float(q.now)+0.21 or absf(foot_.y-q.a.y)>0.42:
 			continue
 		var kg := maxf(prop.litres_total*0.41,box.get_volume()*41.0)
