@@ -177,6 +177,7 @@ func _follow() -> void:
 			# Rune selects the stepper but measures their entire silhouette.
 			var lease := Body.begin(self, q.f, q.p, q.k, span, true)
 			if not lease.is_empty():
+				Body.track_pose(lease)
 				changes[lease.id] = lease
 				cue("hand_close" if q.k < 1.0 else "hand_open", q.p.global_position)
 	for q: Dictionary in changes.values():

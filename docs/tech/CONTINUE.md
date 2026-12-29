@@ -1,5 +1,9 @@
 # Ordan · Continue development here
 
+## 29 December 2026 · AQ combined verification
+
+`game/verify-aq-combined-2026-12-29` preserves the six AQ orders. Integrated checkpoint `47cefe8`, Sundial pose fix `79f8d7f`, GATE.min 5112. [Scoped checks](verify_aq_combined.md) cover 73/73 AQ methods, 33/33 pair bot and 528/528 logic. Keep the 143/144 first launches separate. Investigate Sundial Nova seed 36 and the combined-only Sight Edge toad misses on clean bases. No change to the through-AO count.
+
 ## 29 December 2026 · AQ integration
 
 `game/cloud-aq-integration-2026-12-29` combines AP Checked `fe73910`, Balloon `812aed4`, Shards `5fc742c` and Pinweight `a358c23`. The [integration notes](aq_integration.md) cover the animated creature fix, 23/23 AQ cases and 48/48 paid first draws on the combined tree. Final code `5e493a7` passed 74/74 focused physics cases including AQ, bots and shards, plus 528/528 official logic tests in 385.384 s wall time for logic. GATE.min is 5062. Keep **261/756 through AO**. Next run the full physics gate and review the two AQ orders in play.
