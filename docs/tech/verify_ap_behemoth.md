@@ -1,0 +1,36 @@
+# Behemoth · independent cloud check
+
+Tested size+necromancy at fe73910364d5eeb4f9692b27783c384c2349ba98. No game or probe edits.
+Godot 4.7.2 stable ed1daf0bf, Mesa 25.0.7 llvmpipe GL 4.5. Xvfb absent.
+Used private authenticated Xorg dummy screens (1600×900, TCP disabled).
+Discarded two shared-display attempts (NO GRAB on Ray and extra distance sample).
+Fresh HOME, XDG data/config/cache, APPDATA, LOCALAPPDATA and TMPDIR per run.
+Wall times overlap. Import 22.643 s. From project root, with out set to each private output directory and DISPLAY/XAUTHORITY for its screen:
+
+```bash
+export LP_NUM_THREADS=2 ORDAN_MUSIC_TRACE=1 PAIR=size+necromancy SCALE3D=0.6
+unset CAST SECOND FILM_ENDINGS GAP AT STILLS ONLY
+godot --headless --path . --import
+ORDAN_TEST_TRACE=1 godot --headless --single-threaded-scene --fixed-fps 120 --path . -- --test test_pairs_behemoth.gd
+ONLY=behemoth godot --headless --fixed-fps 120 --path . -- --probe ap_live_sound
+film() {
+  godot --display-driver x11 --rendering-method gl_compatibility --rendering-driver opengl3 \
+    --single-threaded-scene --path . --resolution 1600x900 --fixed-fps 30 \
+    --write-movie "$out/out.avi" -- --probe film_pairs
+}
+PAIR_SCENE=ap_standard STILLS="$out" AT=0.10,0.40,0.47,1.10,1.53 film
+PAIR_SCENE=ap_ray STILLS="$out" AT=0.10,0.20,0.77,1.40,1.53 film
+```
+
+Physics 10/10 (136.038 s), including eight forms in duel and moving toad, other seat, Ward, stock, Life, dodge and protected stomp. Paid sound 6/6 (44.515 s). Bolt contacts at ticks 21/47/20 and Ray 0/0/2 (duel/Ward/toad). Ward crack on both blocks. Ray fade 49, stop 59.
+
+## Diagnostic stills
+
+All four AP_LENS verified in stills profile at 120 Hz. Standard 202.277 s, 15 PNG, wide/close/cross hits 3/3/2, effect samples 1/0/0. Ray 132.876 s, five PNG, three hits, two effect samples. Sparse sampling misses events. VSync and screen AA unavailable.
+Wide and cross start at 9.83 m, close at 4.18 m, Ray at 9.83 m. Wide orange carrier is tiny against the dark caster and easy to lose near the pillar. Tall ivory skeleton stands out but overlaps the victim. Close shows gold-ended shaft, loose bones converging, violet wrists and red robe shifting away. Cross shows a rising toothed fence, the walker reaching across and the defender bending back. Entry true, approach 0.966 m. Overhead amber Ray segments remain distinct across the paving, with some overlap at the target during the stomp.
+
+ffprobe and ffmpeg astats (overall, reset=0) found stereo 48 kHz PCM16 in both diagnostic AVIs. Standard peak/RMS −7.18/−28.12 dBFS, Ray −10.50/−28.28. ORDAN_SCORE courtyard_a_own at 0 each take, courtyard_b_own at 7.5 on cross and Ray. Mixed peaks cannot isolate score gain or establish listening quality.
+
+Prior evidence only, see [AP batch](ap_cloud_results.md) for A/B hashes and allocation of 153 physics methods, 528 logic, 144 first draws and 36 games. These totals were not rerun here. No gate or certification claim.
+
+Additional generic sample with PAIR_SCENE="" CAST=0 GAP=12 STILLS="$out" AT=0.10,0.30,0.47,0.53,0.60,1.10 film (107.885 s, six PNG). Initial x gap 12 m and z offset 0.90 m give 12.034 m planar separation, not measured camera range. The market planter crowds the target. Flight catches the light at 0.30 s but no clear giant forms. Generic staging does not supply the AP stock fixture or verify a landing.
