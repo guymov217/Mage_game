@@ -866,3 +866,12 @@ test_pairs_au_rolls
 test_pairs_wave3au
 test_pairs_au_skin
 test_pairs_washdown_height
+test_pairs_springstep
+test_pairs_hare_snare
+test_pairs_heartwood
+test_pairs_giant_prop
+test_pairs_marching_prop
+test_pairs_blind_moon
+test_pairs_av_provenance
+test_pairs_av_contacts
+test_pairs_wave3av

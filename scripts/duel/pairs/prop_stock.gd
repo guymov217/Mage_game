@@ -8,8 +8,17 @@ const BLOCK := ["ashlar", "voussoir", "keystone", "drum", "column", "lintel", "s
 const MASK := VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE
 
 
+# LooseMeasure lends real hulls to other casts. The reader and the
+# eventual pickup both need a current, unclaimed piece in this yard.
+static func _busy_piece(b: Node) -> bool:
+	for tag: StringName in [&"ord_loose_measure", &"cover", &"volley", &"hour_debris", &"catcher_hold", &"mixed_throw", &"water_globe", &"cold_sliver", &"scrapwind_owner", &"awake_wall", &"ord_clear_pane"]:
+		if b.has_meta(tag):
+			return true
+	return false
+
+
 static func _accept(b: Breakable, stone: bool) -> bool:
-	if b.broken or b.has_meta(&"awake_wall") or b.collision_layer == 0 or b.is_queued_for_deletion():
+	if b.broken or b.collision_layer == 0 or b.is_queued_for_deletion() or _busy_piece(b):
 		return false
 	if stone:
 		if b.kind not in ROCK:
@@ -41,7 +50,7 @@ static func nearest(court: Courtyard, from: Vector3, stone: bool) -> Dictionary:
 		for p: Variant in Breakable.pieces:
 			if not is_instance_valid(p) or not p is Breakable.Piece or not p.is_inside_tree() or p.is_queued_for_deletion():
 				continue
-			if p.has_meta(&"cover") or p.has_meta(&"volley") or p.collision_layer == 0 or not court.is_ancestor_of(p):
+			if p.collision_layer == 0 or not court.is_ancestor_of(p) or _busy_piece(p):
 				continue
 			var kind := String(p.get_meta(&"kind", ""))
 			var d := from.distance_to(p.global_position)
@@ -60,6 +69,8 @@ static func nearest(court: Courtyard, from: Vector3, stone: bool) -> Dictionary:
 
 static func take(item: Dictionary) -> bool:
 	if item.is_empty() or not is_instance_valid(item.body) or item.body.is_queued_for_deletion():
+		return false
+	if _busy_piece(item.body) or item.body.collision_layer == 0:
 		return false
 	item["id"] = item.body.get_instance_id()
 	if item.body is Breakable:

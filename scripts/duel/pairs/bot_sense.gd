@@ -117,7 +117,7 @@ func reasons(me: Dictionary, foe: Dictionary, forms := []) -> Array:
 			if not forms.is_empty() and r.form not in forms:
 				continue
 			if (r["when"] as Array).all(func(c): return true_now[c]):
-				if id.begins_with("animation+") and preload("res://scripts/duel/pairs/prop_stock.gd").nearest(bot.court, me.pos, id == "animation+earth").is_empty():
+				if (id.begins_with("animation+") or id=="size+animation") and preload("res://scripts/duel/pairs/prop_stock.gd").nearest(bot.court, me.pos, id == "animation+earth").is_empty():
 					continue
 				var pick := r.duplicate()
 				# Birdlime samples a single disc under the caster. A slow

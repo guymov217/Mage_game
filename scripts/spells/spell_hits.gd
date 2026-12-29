@@ -271,6 +271,10 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 	if part.has_meta(&"ord_rubber_carom"):
 		var rubber: Dictionary = part.get_meta(&"ord_rubber_carom")
 		rubber.hook.call(rubber,ev,h)
+	if f.has_meta(&"heartwood_guard") and float(h.impulse)>0.0:
+		var growth: Variant=f.get_meta(&"heartwood_guard")
+		if is_instance_valid(growth) and growth.spend_leaf(f,ev,part):
+			h.impulse=maxf(0.0,float(h.impulse)-minf(float(h.impulse)*0.56,8.0))
 	if ev.kind == "push" and ClothLayer.on():
 		var wet_k := ClothLayer.push_k(f)
 		h.impulse = float(h.impulse) * wet_k

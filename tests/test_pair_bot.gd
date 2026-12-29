@@ -1875,6 +1875,99 @@ func test_size_looming_a_wager_lamps_and_alchemy() -> void:
 	m.casters[1].forms_allowed = []
 	await Kit.close(self, m)
 
+func test_stock_for_a_prop_trees_and_a_floating_shadow() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "runner observed by the bot"):
+		await Kit.close(self, m)
+		return
+	m.bot._seen["incoming"] = []
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).slide(UP).normalized()
+	runner.facing = atan2(-axis.x, -axis.z)
+	var rush := runner.merged({"pos": me.pos + axis * 2.7}, true)
+	var quiet := runner.merged({"vel": Vector3.ZERO}, true)
+	var idle := quiet.merged({"pos": me.pos + axis * 8.4}, true)
+	var escape := runner.merged({"pos": me.pos + axis * 8.4}, true)
+	var shield := idle.merged({"ward": true}, true)
+	const Shelf := preload("res://scripts/duel/pairs/prop_stock.gd")
+	# Spend actual nearby loose stock in this isolated yard before
+	# offering a single bench. Merely considering a cast may not take it.
+	var fuel := Shelf.nearest(m.court, me.pos, false)
+	for _piece in 64:
+		if fuel.is_empty() or not Shelf.take(fuel):
+			break
+		fuel = Shelf.nearest(m.court, me.pos, false)
+	if not t.check(fuel.is_empty(), "no available wood, iron or cloth left nearby"):
+		await Kit.close(self,m)
+		return
+	var barren := {"animation+size": "", "size+animation": ""}
+	for view: Dictionary in [rush, runner, quiet, idle]:
+		_shadow_plays(sense,me,view,"nothing to animate",barren)
+	var slab := BoxShape3D.new()
+	slab.size = Vector3(0.89, 0.73, 0.43)
+	var base := foot_of(m.wizard(1).f) + axis.cross(UP) * 1.87
+	var bench := Breakable.make(m.court, "env_bench", "wood", base, 0.0, slab, UP * 0.37, [], {}, false)
+	await Kit.steps(self,3)
+	var item := Shelf.nearest(m.court, me.pos, false)
+	if not t.check(not item.is_empty() and item.body == bench, "a reachable bench in this exact yard"):
+		await Kit.close(self,m)
+		return
+	bench.set_meta(&"cover", true)
+	t.check(Shelf.nearest(m.court, me.pos, false).is_empty(), "a leased cover piece cannot be taken for a spell")
+	_shadow_plays(sense, me, runner, "occupied furniture", barren)
+	bench.remove_meta(&"cover")
+	var none := {"size+alchemy": "", "nature+size": "", "size+nature": "",
+		"animation+size": "", "size+animation": "", "levitation+shadow": ""}
+	_shadow_plays(sense, me, rush, "an oncoming threat is close", {
+		"size+alchemy": "nova", "nature+size": "burst", "size+nature": "nova",
+		"animation+size": "burst", "size+animation": "burst", "levitation+shadow": "burst"})
+	_shadow_plays(sense, me, runner, "choose a crossing on the ground", {
+		"size+alchemy": "rune", "nature+size": "wall", "size+nature": "rune",
+		"animation+size": "wall", "size+animation": "rune", "levitation+shadow": "wall"})
+	_shadow_plays(sense, me, quiet, "hold a beam on a still opponent", {
+		"size+alchemy": "beam", "nature+size": "beam", "size+nature": "beam",
+		"animation+size": "beam", "size+animation": "beam", "levitation+shadow": "beam"})
+	_shadow_plays(sense, me, idle, "beyond close reach", {
+		"size+alchemy": "bolt", "nature+size": "bolt", "size+nature": "bolt",
+		"animation+size": "bolt", "size+animation": "bolt", "levitation+shadow": "bolt"})
+	_shadow_plays(sense, me, escape, "wait for a steady target before lofting the bench or the moon", {
+		"size+alchemy": "bolt", "nature+size": "bolt", "size+nature": "bolt",
+		"animation+size": "", "size+animation": "", "levitation+shadow": ""})
+	_shadow_plays(sense, me, shield, "front guards deny all ordinary attack plans", {
+		"size+alchemy": "", "nature+size": "", "size+nature": "",
+		"animation+size": "", "size+animation": "", "levitation+shadow": ""})
+	var jumper := runner.merged({"airborne": true}, true)
+	_shadow_plays(sense, me, jumper, "a crossing has no grounded footfall", none)
+	for scene: Dictionary in [rush, runner, quiet, idle, escape, jumper]:
+		_shadow_plays(sense, me, scene, "no offensive choice disguised as a coat", none, ["imbue"])
+	var plain := {"symbols": ["square"], "ending": "rune"}
+	var decide := func(hand: Array, foe: Dictionary, ending: String) -> Dictionary:
+		m.casters[1].forms_allowed = [ending]
+		for _attempt in 48:
+			var plan := sense.attack(me, foe, hand, plain)
+			if plan != plain:
+				t.eq(plan.ending, ending, "commit to a permitted ending")
+				return plan
+		return plain
+	t.eq(decide.call(BOOK.rubber_carom, rush, "nova").symbols, BOOK.springstep, "the personal spring opens at close range")
+	t.eq(decide.call(BOOK.heartwood, runner, "wall").symbols, BOOK.hare_snare, "aim the snare across the run")
+	t.eq(decide.call(BOOK.hare_snare, runner, "rune").symbols, BOOK.heartwood, "grow from a footfall")
+	t.eq(decide.call(BOOK.marching_prop, runner, "wall").symbols, BOOK.giant_prop, "let a runner meet a tall prop")
+	t.eq(decide.call(BOOK.giant_prop, runner, "rune").symbols, BOOK.marching_prop, "animate a prop on the trigger")
+	t.eq(decide.call(BOOK.blind_moon, runner, "wall").symbols, BOOK.blind_moon, "raise the shadow across the runner")
+	t.eq(decide.call(BOOK.hare_snare, shield, "bolt"), plain, "a Ward defends both tree orders")
+	t.eq(decide.call(BOOK.marching_prop, jumper, "rune"), plain, "nothing at the feet while in the air")
+	t.eq(decide.call(BOOK.blind_moon, escape, "bolt"), plain, "a fast runner escapes the moon")
+	t.check(is_instance_valid(bench) and not bench.broken and Shelf.take(item), "planning left the same prop available")
+	t.check(Shelf.nearest(m.court, me.pos, false).is_empty(), "the last available bench was consumed")
+	t.eq(decide.call(BOOK.giant_prop, runner, "wall"), plain, "the absent bench cannot be spent twice")
+	t.eq(decide.call(BOOK.marching_prop, runner, "rune"), plain, "both orders require a real prop")
+	t.eq(decide.call(["less_than"], runner, "wall"), plain, "one mark cannot complete a pair")
+	m.casters[1].forms_allowed = []
+	await Kit.close(self, m)
+
 func _gem_at(c: Node) -> Vector3:
 	for g: Dictionary in c.gems:
 		return (g.at as Vector3) + UP * 0.8

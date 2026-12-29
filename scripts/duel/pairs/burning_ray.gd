@@ -61,7 +61,7 @@ static func _fabric(c: Node, a: Vector3, b: Vector3) -> Dictionary:
 	return best
 
 
-static func _shadow(c: Node, a: Vector3, b: Vector3) -> Dictionary:
+static func _shadow(c: Node, a: Vector3, b: Vector3, spend := true) -> Dictionary:
 	var point := Vector3.INF
 	var piece: SolidPieces.Piece
 	for area: Dictionary in c.dark:
@@ -75,6 +75,21 @@ static func _shadow(c: Node, a: Vector3, b: Vector3) -> Dictionary:
 		if at.distance_to(p.pos) <= p.radius + Contacts.BEAM_M and a.distance_to(at) < a.distance_to(point) and c.sees(at, p.pos):
 			point = at
 			piece = p
+	# A live moon may stand between the ray and an already detected
+	# wisp. Only the nearest blockage takes the pulse. Solid spells
+	# never enter this optical path.
+	if is_instance_valid(c.home) and c.is_inside_tree() and not a.is_equal_approx(b):
+		var best := {}
+		for cover: Node in c.home._alive():
+			if cover==c or cover.retired or not cover.has_method(&"moon_entry"):
+				continue
+			var stop: Dictionary = cover.moon_entry(a,b)
+			if not stop.is_empty() and a.distance_squared_to(stop.at)<a.distance_squared_to(point):
+				point = stop.at
+				piece = null
+				best = stop
+		if spend and not best.is_empty():
+			best.cast.absorb_moon(best.gate,float(c.spec.power))
 	return {"at": point, "piece": piece}
 
 
@@ -99,7 +114,7 @@ static func fire(c: Node, from: Vector3, d: Vector3, reach: float, k: float, dep
 		if not lifted:
 			var arch := preload("res://scripts/duel/pairs/light_path.gd").crossing(c, from, end, d)
 			if arch.turn.is_finite():
-				var early := _shadow(c, from, arch.turn)
+				var early := _shadow(c, from, arch.turn, false)
 				if not early.at.is_finite():
 					Contacts.light(c, from, arch.turn)
 					c.trace(from, arch.turn, k)

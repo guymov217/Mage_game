@@ -1,6 +1,12 @@
 extends "res://tests/pair_kit.gd"
 ## A real offline duel, without the School Lab, whose books hold the unique pairs.
-const BOOK := {"rubber_carom": ["S", "less_than"],
+const BOOK := {"blind_moon": ["omega", "crescent"],
+	"marching_prop": ["less_than", "T"],
+	"giant_prop": ["T", "less_than"],
+	"heartwood": ["less_than", "Y"],
+	"hare_snare": ["Y", "less_than"],
+	"springstep": ["less_than", "S"],
+	"rubber_carom": ["S", "less_than"],
 	"penlight": ["less_than", "plus"],
 	"lopsided": ["plus", "less_than"],
 	"prismatic_wager": ["less_than", "three_loops"],

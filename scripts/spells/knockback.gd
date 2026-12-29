@@ -1227,8 +1227,16 @@ func _flights(dt: float) -> void:
 		var grounded := not fl.has("thrower") or tor.global_position.y - f.ground_level <= 0.8 * f.S
 		if grounded and float(fl.peak) >= Tuning.f("knockback.impact_min_mps") and speed < float(fl.peak) * 0.5 and not fl.has("landed"):
 			fl.landed = true
-			_land(f, float(fl.peak) - speed, before)
-			_skid(f, before)
+			var padded := false
+			for pad in f.get_tree().get_nodes_in_group(&"springstep_mat"):
+				if pad.spring_land(f,float(fl.peak)-speed,before):
+					padded = true
+					break
+			if padded:
+				fl.land_age = Tuning.f("knockback.land_hold_s")
+			else:
+				_land(f, float(fl.peak) - speed, before)
+				_skid(f, before)
 		if fl.has("landed"):
 			# A body lands, it does not bounce: for land_hold_s after it, no part of him goes up faster than land_bounce_mps
 			# (what came through the floor's contact in a step was thrown back up at 3-4 m/s).
