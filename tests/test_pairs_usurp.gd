@@ -134,7 +134,7 @@ func _slots(m: DuelMatch,seat: int) -> int:
 
 
 func test_enemy_prop_changes_hands_once_and_the_carrying_prop_is_exempt() -> void:
-	var m := await lab_match(BOOK[ID])
+	var m := await lab_match(BOOK[ID], {"pairs_both_seats": true})
 	await lane(m,3.24,5.0)
 	_bench(m,foot_of(m.wizard(1).f)+Vector3.BACK*1.05)
 	_bench(m,foot_of(m.wizard(0).f)+Vector3.BACK*1.05)
@@ -185,7 +185,7 @@ func test_empty_lane_and_spent_quota_never_create_an_object() -> void:
 
 
 func test_a_full_roster_cannot_spend_a_remnant_or_steal_the_enemies_coat() -> void:
-	var m := await lab_match(BOOK[ID])
+	var m := await lab_match(BOOK[ID], {"pairs_both_seats": true})
 	await lane(m,3.19,5.0)
 	for i: int in Tuning.i("duel.max_summons"):
 		var node := Node.new()

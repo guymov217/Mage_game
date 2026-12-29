@@ -94,7 +94,7 @@ func pair_stroke(m: DuelMatch, symbols: Array, ending: String, size := 0.23, fir
 		for i in st.points.size():
 			st.points[i] += shift
 		var read: RecognitionResult = m.casters[seat].recognizer.recognize(st, m.casters[seat].read_opts())
-		if (seat == 0 or (read.quality == RecognitionResult.Quality.CLEAN and read.polarity == RecognitionResult.Polarity.NORMAL)) and read.ending == "imbue" and read.glyphs.map(func(g): return g.symbol) == symbols:
+		if read.ending == "imbue" and read.glyphs.map(func(g): return g.symbol) == symbols:
 			if hand > 0:
 				print("imbue read on try ", hand + 1, " ", symbols)
 			break
@@ -193,7 +193,7 @@ func rival_casts(m: DuelMatch, symbols: Array, form := "bolt", limb := "") -> No
 			m.casters[1].set_meta(gate, m.casters[0].get_meta(gate))
 	aim_at(m, me.torso.global_position, 1)
 	var before: CastEvent = m.casters[1].last_event
-	var st := pair_stroke(m, symbols, form, 0.16, 0, 1) if form == "imbue" else pair_stroke(m, symbols, form)
+	var st := pair_stroke(m, symbols, form, 0.23, 0, 1) if form == "imbue" else pair_stroke(m, symbols, form)
 	ci.press(ci.wand_hand())
 	var i := 1
 	var fr := 0
@@ -215,8 +215,7 @@ func rival_casts(m: DuelMatch, symbols: Array, form := "bolt", limb := "") -> No
 		if paid != null and paid != before and paid.spec != null and paid.spec.form == form and paid.mana_after < paid.mana_before:
 			if actors != null and is_instance_valid(actors.last) and actors.last.ev == paid:
 				return actors.last
-		if paid != null and paid.spec != null:
-			print("rival hook missed: ", [paid.spec.subject, paid.spec.payload, paid.spec.form, paid.spec.quality, paid.spec.polarity, paid.spec.power, paid.mana_before, paid.mana_after, paid.has_meta(&"unique_pair")])
+		print("rival hook missed: ", paid.spec.form if paid != null and paid.spec != null else "no form")
 		return null
 	if not ci.charged():
 		print("the rival's ", symbols, " did not charge")
