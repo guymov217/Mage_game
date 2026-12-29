@@ -86,6 +86,7 @@ func test_moving_trial_endings() -> void:
 		d.wizard.f.teleport(a.pos().slide(UP) + way * gap, true)
 		await Kit.steps(self, 20)
 		var initial := a.pos()
+		var skin := a.visual.scale
 		var wearer: Fighter = d.wizard.f if form == "imbue" else a
 		_lamp(d.yard, wearer.torso.global_position + HIGH)
 		var events := _log_steps(pairs_in(d))
@@ -101,6 +102,11 @@ func test_moving_trial_endings() -> void:
 				t.check(not w.affected and not a.has_meta(&"measure_owner"), "caster alone took the step")
 			else:
 				t.check(_sweep_loss(w, a) and events.count("pressure") == 1, form + " the toad lost cells to this paid cast")
+				if form == "bolt" and measured:
+					await Kit.steps(self, 5)
+					t.check(a.has_meta(&"measure_owner") and a.visual.scale.x < skin.x, "high lamp keeps the animated toad smaller: " + str(a.visual.scale))
+					c.retire()
+					t.check(not a.has_meta(&"measure_owner") and a.visual.scale.is_equal_approx(skin), "retirement immediately restores the toad's pose")
 		if form == "beam":
 			d.yard.caster.unpress(d.yard.caster.wand_hand())
 		await shut(d)
