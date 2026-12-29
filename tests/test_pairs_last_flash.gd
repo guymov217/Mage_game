@@ -74,6 +74,8 @@ func test_a_flash_breaks_its_own_lenses_and_a_rivals_live_double() -> void:
 	var m := await lab_match(BOOK[ID],{"pairs_both_seats":true})
 	await lane(m,6.34,5.0)
 	var f := m.wizard(1).f
+	# The second desk keeps duel endings until its own pair is equipped.
+	m.casters[1].forms_allowed = Pairs.forms_of(BOOK.perfect_quartet).duplicate()
 	var foe := await rival_casts(m,BOOK.perfect_quartet,"imbue")
 	if not t.check(is_instance_valid(foe) and foe.echoes.size()==3,"the other mage wore three live images"):
 		await Kit.close(self,m)

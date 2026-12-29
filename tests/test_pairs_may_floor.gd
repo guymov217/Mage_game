@@ -27,8 +27,13 @@ func test_a_moving_rival() -> void:
 	await moving_aperture(ID,ORDER)
 
 
-func _plant_bed(m: DuelMatch) -> Node:
-	var c := await cast_pair(m,BOOK[ID],"bolt",m.wizard(1).f.torso.global_position)
+func _plant_bed(m: DuelMatch, approach := false) -> Node:
+	var target: Vector3 = m.wizard(1).f.torso.global_position
+	if approach:
+		# Hit bare ground for the approach, so the initial Bolt cannot
+		# knock the visitor down or grant immunity just before the grip.
+		target = foot_of(m.wizard(0).f).lerp(foot_of(m.wizard(1).f), 0.38)
+	var c := await cast_pair(m,BOOK[ID],"bolt",target)
 	if not windy_paid(c,ID,"bolt"):
 		return null
 	var notes: Dictionary = c.told
@@ -76,15 +81,14 @@ func test_burning_a_petal_removes_the_coil() -> void:
 	await Kit.close(self,m)
 
 
-# A paid Bolt can shove the viewer off the bed. Move both feet and
-# their stance targets clear of the root until the real coil arms.
 func _enter_coil(c: Node, f: Fighter, point: Vector3) -> void:
+	var marks: Dictionary = c.told
 	var ready: float = c.garden.ready
-	_arc_stance(f, point + Vector3.BACK * 1.52)
-	var poised := await until(2 * HZ, func(): return is_instance_valid(c) and c.age >= ready and f.state == "stand" and not f.in_air() and not Knockback.guarded(f))
+	var poised := await until(HZ, func(): return is_instance_valid(c) and c.age >= ready)
+	print("COIL_APPROACH root=", point, " ready=", ready, " poised=", poised, " visitor=", foot_of(f), " guard=", Knockback.guarded(f), " state=", f.state, " marks=", marks.keys())
 	if not t.check(poised and is_instance_valid(c) and not c.garden.is_empty() and c.garden.root == point and c.flat_gap(f, point) > float(c.cfg.coil_m), "the same paid coil is live before entry"):
 		return
-	print("COIL_ENTRY age=", c.age, " ready=", ready, " remaining=", c.left_for(f), " gap=", c.flat_gap(f, point))
+	t.check(not marks.has("thorn") and not marks.has("ankle") and not marks.has("resisted") and f.state == "stand" and not Knockback.guarded(f), "an unguarded entrant, untouched by the planting blow")
 	_arc_stance(f, point)
 
 
@@ -92,7 +96,7 @@ func test_a_step_into_the_seeded_spot_can_catch_only_once() -> void:
 	var m := await lab_match(BOOK[ID])
 	await lane(m,6.02,5.0)
 	var f := m.wizard(1).f
-	var c := await _plant_bed(m)
+	var c := await _plant_bed(m,true)
 	if is_instance_valid(c):
 		var point: Vector3 = c.garden.root
 		var marks: Dictionary = c.told
@@ -138,7 +142,7 @@ func test_a_live_root_is_protected_from_fire_and_blades_behind_cover() -> void:
 	var m := await lab_match(BOOK[ID])
 	await lane(m,6.02,5.0)
 	var f := m.wizard(1).f
-	var c := await _plant_bed(m)
+	var c := await _plant_bed(m,true)
 	if is_instance_valid(c):
 		var point: Vector3 = c.garden.root
 		var marks: Dictionary = c.told
