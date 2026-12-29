@@ -804,4 +804,6 @@ test_pairs_hanging_lens
 test_pairs_wave3ap
 test_necromancy_pose
 test_pairs_ap_provenance
+test_pairs_ap_remaining
+test_ordan_music_catalog
 test_pairs_balloon
