@@ -1,0 +1,46 @@
+# Independent check · Size + Lightning · Spark Fork
+
+Checked tree `fe73910364d5eeb4f9692b27783c384c2349ba98`, branch `game/verify-ap-spark_fork-2026-12-29`. Linux cloud, Godot 4.7.2 ed1daf0bf, Xvfb, OpenGL 4.5 Compatibility, Mesa 25.0.7 llvmpipe. No game edits. Private captures only. No roster credit.
+
+## First checkpoint
+
+* Focused physics 10/10 in 91 s, including all forms against wizard and moving toad, the other seat, Ward, moving interception, polarity, Earth contact, rejected hits, iron and wet relay.
+* Live sound 6/6 in 39 s. Bolt/Ray removed 15/16 duel voxels and 461/298 toad cells. Ward lost 29.6904/28.75 HP, zero body hits. All three Rays drained 4.616192 during the 48-frame hold, faded at 49 and stopped at 59. Trial cell counts differ from [earlier measurements](ap_live_sound.md).
+* Reused [batch evidence](ap_cloud_results.md) for 153 scoped physics methods, 144/144 paid first draws and 36 finished games. The AP-only sample had one Spark Fork release and zero hits. These are historical results, not independent repeats.
+* AP stills passed 3/3 standard takes in 149 s and 1/1 Ray in 95 s. All four AP_LENS records verified under `stills` at 120 Hz. 27 + 9 PNGs. Both runs warned about V-Sync and screen-space AA. No shader failures.
+* AP starting X gaps are 9.83 m wide/cross/Ray and 4.18 m close. The white-hot orange and blue voxel spark is distinct against the dark court. At 0.40 and 0.47 s a thin white fork reaches left toward the iron post. The tall stone pillar is nearby but the path remains visible. At close range the spark covers part of the wand arm, the rival folds forward and no relay appears. Wide/close reach was 3.000/1.642 m, one hit each.
+* Cross shows blue posts charging to white and orange, then a lower-body hit at 1.258 s and a fall. The near fighter and column obscure the far right of the fence. Only one still sampled the active response. The overhead Ray widens from a thin blue zigzag to a thick arc, with a white branch at 0.10 s. 194/195 contact ticks, six pulses, seven hits, release and shutdown. Stills alone do not measure continuous visibility.
+* Separate ordinary player view with `GAP=12 CAST=0` and PAIR_SCENE unset, 8 PNGs in 72 s. The market shot uses a 12 m X offset and 0.9 m lateral offset, not a 12 m camera. The travelling core reads against the stalls but fine blue tips are small and the lower target blends into the stand.
+* Stills AVIs contain stereo 48 kHz PCM. Standard/Ray sample peaks −9.31/−10.63 dBFS, no rail samples. ORDAN_SCORE logged courtyard_a_own and courtyard_b_own. Normalized correlation against the manifest OGG openings at 12 kHz mono matched A at 0.003/5.945/12.238 s and 0.003 s (≥0.90 over 1.5 s). B matched at 19.737 s (only 0.10 s checked, 0.991) and 7.513 s (0.50 s, 0.988). These are signal checks, not a listening verdict.
+
+## Commands
+
+Run each command in a fresh private HOME with its own XDG_DATA_HOME, XDG_CONFIG_HOME and XDG_CACHE_HOME. Use a different private output directory per film.
+
+```sh
+godot --headless --path . --import
+godot --headless --single-threaded-scene --fixed-fps 120 --path . -- --test test_pairs_spark_fork.gd
+ONLY=spark_fork godot --headless --fixed-fps 120 --path . -- --probe ap_live_sound
+unset CAST SECOND FILM_ENDINGS SCALE3D GAP STILLS AT
+export LP_NUM_THREADS=2 ORDAN_MUSIC_TRACE=1 PAIR=size+lightning
+film() {
+  PAIR_SCENE="$1" xvfb-run -a -s '-screen 0 1600x900x24 -nolisten tcp' \
+    godot --display-driver x11 --rendering-method gl_compatibility --rendering-driver opengl3 \
+    --single-threaded-scene --path . --resolution 1600x900 --fixed-fps 30 \
+    --write-movie "$out/take.avi" -- --probe film_pairs
+}
+# Create the private png directory first. Default SCALE3D is 0.6.
+STILLS="$out/png" AT=0.10,0.20,0.30,0.40,0.47,0.60,1.10,1.53,2.10 film ap_standard
+STILLS="$out/png" AT=0.10,0.20,0.40,0.47,0.77,1.10,1.40,1.53,1.80 film ap_ray
+ffprobe -v error -show_streams "$out/take.avi"
+ffmpeg -i "$out/take.avi" -vn -af astats -f null -
+```
+
+SHA-256 of private evidence
+
+```
+e5ea837d8fdafd6fea21d1fe08c3d78d5ed7625c8a53d87db84a7227db6f0099  physics.log
+d1d926cdc62fa924ae2d0ac02fc44a4c4ee4e7e8e4685dc342d6b935b17d2b51  sound.log
+206a977c8398ed6ae01d8cdd3d65bc0eb4460787e340be6c4606a96543e0033e  standard-stills.avi
+aacdf4b0ba3026ba8679453bc82c314da34678774a8a265239412f9046a74546  ray-stills.avi
+```
