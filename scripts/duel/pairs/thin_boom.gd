@@ -217,6 +217,12 @@ func felt(school: String,at: Vector3,r: float,_energy: float,_from: Vector3) -> 
 func paint(out: Array) -> void:
 	if retired:
 		return
+	const BeamInk := preload("res://scripts/duel/pairs/wing_etch.gd")
+	if held>=0.0 and not jet.is_empty():
+		var beam_a: Vector3 = jet.from
+		var beam_b: Vector3 = jet.to
+		for strip in 9:
+			BeamInk.line(out,beam_a.lerp(beam_b,strip/9.0),beam_a.lerp(beam_b,(strip+1)/9.0),0.086,Color("c8fbff"),1.02)
 	var d := flat_aim()
 	var side := d.cross(UP)
 	for q: Dictionary in strokes:

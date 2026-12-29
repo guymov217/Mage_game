@@ -2465,16 +2465,37 @@ func _short_crossbar(hyps: Array, pts: PackedVector2Array, times: PackedFloat32A
 	for cut: int in range(bend - 2, 4, -1):
 		var dt := times[bend] - times[cut]
 		var out := pts[bend] - pts[cut]
-		if dt <= 0.0 or out.length() < pace * _jump * dt or _bow_of(pts.slice(cut, tip)) > _bow:
+		if dt <= 0.0 or out.length() < pace * _jump * dt:
+			break
+		# A rounded wrist may spread the sideways motion over two
+		# samples. Check the straight climb and full crossbar before
+		# using the earlier of two close tip projections.
+		var round_tip := _bow_of(pts.slice(cut, tip)) > _bow
+		# A rounded first candidate still needs the preceding sample
+		# to judge the direction before the wrist starts to turn.
+		if round_tip and bend - cut < 3:
+			continue
+		if round_tip and (_bow_of(pts.slice(cut, bend)) > _bow
+				or _bow_of(pts.slice(cut, tip)) > 2.0 * _bow):
 			break
 		if absf(rad_to_deg(out.angle_to(back))) < 180.0 - _corner:
 			continue
 		var glyph := pts.slice(0, cut + 1)
 		var bounds := _bbox(glyph)
 		var scale := bounds.size.length()
-		if out.length() < _tail_min * scale or bar.length() < 0.5 * _imbue_out * scale or bar.length() > _imbue_out * scale:
+		var width := bar.length()
+		if round_tip:
+			var climb := pts[bend - 1] - pts[cut]
+			var side := pts[tip] - pts[bend - 1]
+			if climb.length() < _tail_min * scale or absf(rad_to_deg(climb.angle_to(back))) < 180.0 - _corner \
+					or climb.length() < pace * _jump * (times[bend - 1] - times[cut]) or bar.dot(side) <= 0.0:
+				continue
+			# The bar starts during the turning sample. Measure from
+			# its midpoint, excluding the rising half of that step.
+			width = absf((side + bar).cross(back.normalized())) * 0.5
+		if out.length() < _tail_min * scale or width < 0.5 * _imbue_out * scale or width > _imbue_out * scale:
 			continue
-		var fold := _classify_tail(pts.slice(cut), glyph, bounds, caster, {"stop":false})
+		var fold := _classify_tail(pts.slice(cut), glyph, bounds, caster, {"stop":false, "split_tip":round_tip})
 		if fold.get("ending", "") != "imbue" or absi(cut + int(fold.apex) - bend) > 1:
 			continue
 		var sign_read := _search(glyph, syms, opts, strict)
@@ -3160,7 +3181,7 @@ func _classify_tail(tail: PackedVector2Array, glyph: PackedVector2Array, gbox: R
 				best = pr
 				apex = k
 		if cue.get("split_tip", false):
-			# Closed signs only. Both samples must be at the bend and
+			# Both samples must be at the bend and
 			# the measured return from the first must already be straight.
 			if apex < 3 or apex + 3 >= tail.size() or best <= 0.0 \
 					or best - (tail[apex - 1] - tail[0]).dot(dn) > _bow * best \
