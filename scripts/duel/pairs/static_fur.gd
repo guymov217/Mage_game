@@ -132,7 +132,7 @@ func _advance(body: Runner,dt: float) -> void:
 	if age<body.ready_at:
 		return
 	var q := body.target(float(cfg.seek_m),false)
-	var pacing := (spec.form=="beam" and held>=0.0) or (spec.form in ["rune","wall","nova"] and age<body.route.exit)
+	var pacing: bool = (spec.form=="beam" and held>=0.0) or (spec.form in ["rune","wall","nova"] and age<body.route.exit)
 	if not q.is_empty() and not pacing and q.gap<=float(cfg.bite_m):
 		var ratio := float(body.route.store)/maxf(0.001,Tuning.f("combo.lt_beasts.max"))
 		if Fur.bite(self,body,q,ratio,not control_spent,false):

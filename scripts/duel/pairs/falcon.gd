@@ -16,6 +16,14 @@ var stop := 0.0
 const Arrival := preload("res://scripts/duel/pairs/forge_contact.gd")
 
 
+# Validate a reserved Story impact again when the room resolves it.
+# The impulse was budgeted at launch. Do not charge it a second time.
+func eligible(f: Fighter) -> bool:
+	if retired or not is_instance_valid(source) or not source.alive or not is_instance_valid(f) or not f.alive or f.untouchable:
+		return false
+	return Arrival.other_side(self,f) and home.can_hit(f) and not DuelDodge.passing(f) and not blocked.has(f.get_instance_id())
+
+
 func _trial_section(h: HitEvent,f: Fighter) -> VoxelPart:
 	var stamp: Dictionary = h.get_meta(&"forge_arrival",{})
 	if trial_id<=0 or stamp.get("trial")!=trial_id or stamp.get("target")!=f.get_instance_id() or int(stamp.get("status",0))<=0:
@@ -270,7 +278,7 @@ func _axis(f: Fighter) -> Vector3:
 	if w!=null:
 		return Vector3(sin(w.face_yaw),0.0,cos(w.face_yaw))
 	if f is Creature and f.brain!=null:
-		var front := f.brain.gaze_axis().slide(UP).normalized()
+		var front: Vector3 = f.brain.gaze_axis().slide(UP).normalized()
 		if not front.is_zero_approx():
 			return front
 	return -flat_aim()

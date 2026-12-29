@@ -337,7 +337,7 @@ func _carry(dt: float) -> void:
 		if not is_instance_valid(q.f) or not q.f.alive:
 			_drop()
 			return
-		var away := (pet.global_position-q.f.torso.global_position).slide(UP).normalized()
+		var away: Vector3 = (pet.global_position-q.f.torso.global_position).slide(UP).normalized()
 		if away.is_zero_approx():
 			away = -flat_aim()
 		target = pet.global_position+away*3.0

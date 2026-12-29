@@ -45,6 +45,14 @@ class Moth extends Node3D:
 const Arrival := preload("res://scripts/duel/pairs/forge_contact.gd")
 
 
+# Validate a reserved Story impact again when the room resolves it.
+# The impulse was budgeted at launch. Do not charge it a second time.
+func eligible(f: Fighter) -> bool:
+	if retired or not is_instance_valid(source) or not source.alive or not is_instance_valid(f) or not f.alive or f.untouchable:
+		return false
+	return Arrival.other_side(self,f) and home.can_hit(f) and not DuelDodge.passing(f) and not blocked.has(f.get_instance_id())
+
+
 func _trial_section(h: HitEvent,f: Fighter) -> VoxelPart:
 	var stamp: Dictionary = h.get_meta(&"forge_arrival",{})
 	if trial_id<=0 or stamp.get("trial")!=trial_id or stamp.get("target")!=f.get_instance_id() or int(stamp.get("status",0))<=0:
