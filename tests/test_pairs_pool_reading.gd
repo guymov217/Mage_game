@@ -15,7 +15,23 @@ func test_all_endings_on_a_moving_toad() -> void:
 
 func test_other_seat_and_real_ward() -> void:
 	await from_the_other_seat([ID])
-	await windy_ward(ID)
+	# A portal drops water behind the ward. Use a real frontal slug
+	# to measure interception and still require a paid native roll.
+	var m := await duel({"seed":tide_seed(true,"metal")})
+	await lane(m,5.0,5.0)
+	var ci := m.court.caster
+	ci.press(1-ci.wand_hand())
+	await Kit.steps(self,22)
+	var c := await rival_casts(m,BOOK[ID])
+	if windy_paid(c,ID,"bolt"):
+		tide_check(c,ORDER)
+		t.check(c.settled=="metal+water" and c.actor.get_script().resource_path==Pairs.table()[c.settled].script and c.actor.thrown.size()==1,"frontal metal carrier")
+		var marks: Dictionary = c.told
+		var hits: Dictionary = c.struck
+		await Kit.steps(self,HZ)
+		t.check(marks.has("ward") and hits.is_empty() and not marks.has("paid_off") and not marks.has("pressure"),"Ward keeps wind out")
+	ci.unpress(1-ci.wand_hand())
+	await Kit.close(self,m)
 
 
 func test_coat_sender_identity_and_bystander() -> void:
@@ -91,7 +107,8 @@ func test_a_real_puddle_discloses_the_hidden_earth_actor() -> void:
 		pairs_of(m).water_floor.contact("fire",here,1.44)
 		c.scan()
 		t.check(c.reflections.is_empty(),"a dried patch stopped reflecting")
-		t.check(await until(2*HZ,func():return marks.has("pressure")),"a real body contact after the reflection")
+		if t.check(await until(2*HZ,func():return marks.has("pressure")),"a real body contact after the reflection"):
+			t.check(marks.get("pressure")==f.get_instance_id() and marks.has("clod_hit") and marks.clod_hit.part.fighter==f and marks.clod_hit.hit.momentum()>0.0,"the actual clod hit this rival")
 	await Kit.close(self,m)
 
 

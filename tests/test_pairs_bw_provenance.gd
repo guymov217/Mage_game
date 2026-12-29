@@ -262,7 +262,7 @@ func _crowded(id: String) -> void:
 
 
 func _guarded_credit(id: String) -> void:
-	var m := await duel()
+	var m := await duel({"seed":frontal_gust_seed()} if id == "backdraft_lots" else {})
 	await lane(m, 5.86, 5.0)
 	var ci := m.court.caster
 	var cs: Caster = m.casters[1]
@@ -285,6 +285,9 @@ func _guarded_credit(id: String) -> void:
 	if t.check(not watch.is_empty() and _mana(c, id, "bolt") and paid.size() == 1
 			and paid[0] == c.ev and c.ev.caster == m.wizard(1) and c.source == m.wizard(1).f,
 			id + " exact opposing hand and a single paid Bolt") and _paid_sweep(watch, cs, c, id):
+		if id == "backdraft_lots":
+			t.check(c.ticket.tickets.size() == 1 and c.ticket.tickets[0].id in ["air", "metal", "ice", "earth"],
+				"one physical frontal card, not an overhead gust")
 		var notes: Dictionary = c.told
 		t.check(DuelWard.held(m.wizard(0)), id + " defender has a live frontal Ward")
 		t.check(await until(2 * HZ, func(): return notes.has("ward")), id + " actual frontal Ward contact")

@@ -249,9 +249,26 @@ func _crowded(id: String) -> void:
 	await shut(d)
 
 
+func _pool_front_seed() -> int:
+	# A portal has a rear exit. Exercise the actual frontal Ward with
+	# a dealt slug. No paid casts or partial rerolls during selection.
+	const TideRoll := preload("res://scripts/duel/pairs/tide_lots.gd")
+	var weights := TideRoll.choices(Pairs.table(),"bolt",true)
+	var fresh := Pairs.new()
+	var serial: int = fresh.serial+1
+	fresh.free()
+	for seed_ in range(1,5000):
+		var card: Dictionary = TideRoll.draw(weights,serial,seed_,true,"bolt").tickets[0]
+		if card.id=="metal":
+			return seed_
+	t.check(false,"no frontal metal carrier")
+	return -1
+
+
 func _guarded_credit(id: String) -> void:
-	var m := await duel()
-	await lane(m, 5.86, 5.0)
+	var pool_front := id=="pool_reading"
+	var m: DuelMatch = await duel({"seed":_pool_front_seed()}) if pool_front else await duel()
+	await lane(m,5.0 if pool_front else 5.86,5.0)
 	var ci := m.court.caster
 	var cs: Caster = m.casters[1]
 	var own := m.wizard(0).f
@@ -273,6 +290,8 @@ func _guarded_credit(id: String) -> void:
 			and paid[0] == c.ev and c.ev.caster == m.wizard(1) and c.source == m.wizard(1).f,
 			id + " exact opposing hand and a single paid Bolt") and _paid_sweep(watch, cs, c, id):
 		var notes: Dictionary = c.told
+		if pool_front:
+			t.check(c.settled=="metal+water" and roll.key==c.settled and c.actor.thrown.size()==1,"one frontal metal carrier")
 		t.check(DuelWard.held(m.wizard(0)), id + " defender has a live frontal Ward")
 		t.check(await until(2 * HZ, func(): return notes.has("ward")), id + " actual frontal Ward contact")
 		ci.unpress(1 - ci.wand_hand())

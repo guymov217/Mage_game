@@ -91,7 +91,9 @@ func _snuff(a: Vector3,r: float,fan := false) -> void:
 					SpellPresenter.drop(wall)
 				note("out_wall",wall.to)
 	for other: Node in home._alive():
-		if other==self or other.retired or other.spec.form!="wall" or other.spec.subject!="fire":
+		# A dealt Thunderclap is a child of the paid Wall. Its own
+		# parent is not another fire wall for the clap to extinguish.
+		if other==self or other==get_parent() or other.retired or other.spec.form!="wall" or other.spec.subject!="fire":
 			continue
 		var point: Vector3 = other.ev.lock_point
 		if _covered(a,point,r,fan) and sees(a,point+UP*0.34):

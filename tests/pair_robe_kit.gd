@@ -5,6 +5,24 @@ extends "res://tests/pair_wave_kit.gd"
 ## does. No headless-only glyph choices, direct launch or fake payment.
 
 
+## Downburst drops from overhead. For a frontal Ward exercise require
+## the same incoming physical carrier in both possible backstop pools.
+## Only set the room seed. The real opposing caster still buys the roll.
+func frontal_gust_seed() -> int:
+	const Roll := preload("res://scripts/duel/pairs/gust_lots.gd")
+	var fresh := Pairs.new()
+	var turn: int = fresh.serial + 1
+	fresh.free()
+	var lane_open := Roll.choices(Pairs.table(), "bolt", true, false)
+	var lane_wall := Roll.choices(Pairs.table(), "bolt", true, true)
+	for pick in range(1, 8001):
+		var card: String = Roll.draw(lane_open, turn, pick, true, "bolt").tickets[0].id
+		if card in ["air", "metal", "ice", "earth"] and Roll.draw(lane_wall, turn, pick, true, "bolt").tickets[0].id == card:
+			return pick
+	t.check(false, "no frontal gust in both pools")
+	return -1
+
+
 func coat_in_room(d: CreatureDirector, a: Creature, symbols: Array, first_tick := false) -> Node:
 	var ci := d.yard.caster
 	look(d, a.pos())

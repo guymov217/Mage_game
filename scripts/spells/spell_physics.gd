@@ -959,7 +959,7 @@ static func beam_contact(from: Vector3, to: Vector3, caster: Fighter = null) -> 
 ## One beam window: F x window of momentum through the law at the stream's contact; a wizard takes one blow (HitQueue, the
 ## cast's own entry), a Breakable accumulates until J_MIN then is struck once, a prop takes the impulse. Returns the law's
 ## record (or {}): its J, kind, mirror axis and the steady spray along it.
-static func beam_window(cast: int, school: String, F: float, window_s: float, speed: float, c: Dictionary, acc: Dictionary, can_sever := false, charge_k := 1.0, mix: Variant = null, cast_heat := NAN) -> Dictionary:
+static func beam_window(cast: int, school: String, F: float, window_s: float, speed: float, c: Dictionary, acc: Dictionary, can_sever := false, charge_k := 1.0, mix: Variant = null, cast_heat := NAN, route := Callable()) -> Dictionary:
 	if c.is_empty():
 		return {}
 	var cls := SpellContact.class_of(school)
@@ -1000,7 +1000,9 @@ static func beam_window(cast: int, school: String, F: float, window_s: float, sp
 		if is_instance_valid(mix):
 			direction = mix.prepare(ev, f, c.part, c.at, direction, J.length())
 			ev.velocity = direction * speed
-		if HitQueue.current != null and is_instance_valid(HitQueue.current):
+		# A room may already have accepted this same surface impulse.
+		var delivered: bool = route.is_valid() and bool(route.call(ev,f,c.part,J.length()))
+		if not delivered and HitQueue.current != null and is_instance_valid(HitQueue.current):
 			HitQueue.current.push(ev, f, c.part, J.length(), c.at, cast, direction)
 		rec["body"] = true
 	elif col is Breakable:

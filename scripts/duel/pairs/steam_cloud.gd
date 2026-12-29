@@ -6,6 +6,8 @@ const HOT := [Color("fff3d6"), Color("ffc46a"), Color("ff8a2a")]
 const DROPS := [Color("e9f6fb"), Color("bfe3f0"), Color("8cc7de")]
 var _far := Vector3.INF               # where the held jet lands
 var cloud: Steam
+var _steam_reply := {}
+var _reply_spent := false
 var posts: Array = []                # the Wall's cracks: {at, next}
 var kettle := {}
 var _balls: Array = []
@@ -84,6 +86,9 @@ func imbue() -> void:
 	set_coat(func(_h: HitEvent, part: VoxelPart) -> void:
 		coat = 0.0
 		note("burst_coat")
+		if get_meta(&"rolled_receipt","")=="fire+chaos":
+			_steam_reply = coat_hit(_h,part.global_position)
+			return
 		_go_off(part.global_position, 0.8, UP))
 	cue("steam_boil", source.torso.global_position)
 
@@ -110,6 +115,8 @@ func _go_off(at: Vector3, k: float, out: Vector3, met: Fighter = null) -> void:
 	_douse(at, r)
 	for q: Array in near(at + out * 0.2, r):
 		var f: Fighter = q[0]
+		if not _steam_reply.is_empty() and not coat_from(f,_steam_reply):
+			continue
 		var way: Vector3 = ev.aim_dir if f == met else (f.torso.global_position - at)
 		if warded(f, way.normalized(), q[2].global_position, "water"):
 			continue
@@ -139,6 +146,9 @@ func _douse(at: Vector3, r: float) -> void:
 
 
 func work(dt: float) -> void:
+	if not _steam_reply.is_empty() and not _reply_spent and not retired and is_instance_valid(source) and source.alive:
+		_reply_spent = true
+		_go_off(_steam_reply.at,0.8,UP)
 	_puff -= dt
 	var jet := stream(dt)
 	if not jet.is_empty():
@@ -165,6 +175,9 @@ func work(dt: float) -> void:
 	if _tick <= 0.0:
 		_tick = 0.1
 		for foe_: Fighter in others():
+			if get_meta(&"rolled_receipt","")=="fire+chaos" and spec.form=="imbue" and (_steam_reply.is_empty()
+					or not coat_from(foe_,_steam_reply) or blocked.has(foe_.get_instance_id())):
+				continue
 			if float(_burnt.get(foe_.get_instance_id(), 0.0)) < age:
 				var part: VoxelPart = foe_.torso if not foe_ is Creature else leg(foe_)
 				if cloud.at_point(part.global_position) > float(cfg.inside):

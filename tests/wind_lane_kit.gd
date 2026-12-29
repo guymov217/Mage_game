@@ -8,7 +8,7 @@ func windy_paid(c: Node, id: String, form: String) -> bool:
 
 
 func windy_ward(id: String) -> void:
-	var m := await duel()
+	var m := await duel({"seed":frontal_gust_seed()} if id == "backdraft_lots" else {})
 	# The side lane contains a nearer metal conductor. Keep the
 	# walking Bolt on dry floor between the two wizards.
 	await lane(m, 5.0, 2.6 if id=="feral_shock" else 5.0)
@@ -19,6 +19,9 @@ func windy_ward(id: String) -> void:
 	if windy_paid(c, id, "bolt"):
 		var marks: Dictionary = c.told
 		var hits: Dictionary = c.struck
+		if id == "backdraft_lots":
+			t.check(c.ticket.tickets.size() == 1 and c.ticket.tickets[0].id in ["air", "metal", "ice", "earth"],
+				"one physical frontal card, not an overhead gust")
 		# A dry spark-beast walks the lane. Hold the real ward through
 		# its full Bolt lifetime and require the runner itself to stop.
 		var travel := ceili(HZ*Tuning.f("combo.beasts.bite_time")) if id=="feral_shock" else HZ

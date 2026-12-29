@@ -19,6 +19,11 @@ var trunk_hit := false
 var whip := {}
 var trap := {}
 var coat := {}
+const Sleeve := preload("res://scripts/duel/pairs/pair_forms.gd")
+var _splinters := {}
+var _reply_until := 0.0
+var _stake_id := 0
+var _stake_part: VoxelPart
 var vines: Array = []               # {f, node, left, nodes, rest, ...}: up to a beast that hangs over the roots
 var _known := 0
 
@@ -538,6 +543,8 @@ func _erupt(top: Vector3, foot: Vector3, hub: int, way: Vector3) -> void:
 # ------------------------------------------------------------------------------------------------ each step
 
 func step(dt: float) -> void:
+	if not _splinters.is_empty():
+		_cast_splinters()
 	for k in range(fuse.size() - 1, -1, -1):
 		if age >= float(fuse[k].at):
 			if roots.ignite(int(fuse[k].node)) == false:
@@ -598,7 +605,11 @@ func _scorch_beast(f: Fighter) -> void:
 			continue
 		burnt[f.get_instance_id()] = int(burnt.get(f.get_instance_id(), 0)) + 1
 		note("licked", burnt.size())
-		strike(f, limb, roots.pos[i], UP, budget * float(cfg.fire_k) / float(cfg.licks_max), "fire", "burn", float(cfg.lick_heat) * float(share.get("fire", 0.0)))
+		var burn := strike(f, limb, roots.pos[i], UP, budget * float(cfg.fire_k) / float(cfg.licks_max), "fire", "burn", float(cfg.lick_heat) * float(share.get("fire", 0.0)))
+		if burn!=null and spec.form=="wall" and get_meta(&"rolled_receipt","")=="chaos+fire" and not told.has("paid_off"):
+			var away := (limb.global_position-source.torso.global_position).slide(UP)
+			pay_off(f,(away.normalized()+UP*0.15).normalized(),float(cfg.recoil_mps)/float(cfg.licks_max),
+				{"kind":"flame","climb_s":float(cfg.climb_s),"burn_s":float(cfg.robe_burn_s),"linger_s":float(cfg.robe_char_s)},"fire")
 		return
 
 
@@ -701,6 +712,20 @@ func _topple(_dt: float) -> void:
 
 # ------------------------------------------------------------------------------------------------ the whip, the trap, the coat
 
+# Route the physically resolved whip, with its original surface and
+# momentum. This combustible vine cannot soak its own target. External
+# water still stops both the whip and the fire travelling down it.
+func _fuel_window(h: HitEvent, body: Fighter, limb: VoxelPart, J: float) -> bool:
+	if J<=0.0 or not is_instance_valid(limb) or limb.fighter!=body or not home.can_hit(body) \
+			or _allied_summon(body) or (not body is Creature and friend(body)) or fuel_soaked(body):
+		return true
+	h.wet = 0.0
+	h.set_meta(&"pair","chaos+fire")
+	h.set_meta(&"no_auto_ignite",true)
+	struck[body.get_instance_id()] = true
+	return home.room.strike(self,body,h,J)
+
+
 func _swing(dt: float) -> void:
 	var held: bool = whip.hold < spec.duration_s and (not ev.held_fn.is_valid() or bool(ev.held_fn.call())) and source.alive
 	var hand := ev.caster.tip()
@@ -723,7 +748,11 @@ func _swing(dt: float) -> void:
 		whip.tick = 0.0
 		if not c.is_empty():
 			var flux := float(Grammar.extras(spec).get("flux", budget))
-			SpellPhysics.beam_window(cast_id, "nature", flux, SpellContact.t("beam_agg_s"), float(cfg.strike_mps), c, whip.acc, false, spec.charge)
+			var fuel: bool = get_meta(&"rolled_receipt","")=="chaos+fire"
+			var route: Callable = _fuel_window if fuel else Callable()
+			var result := SpellPhysics.beam_window(cast_id, "nature", flux, SpellContact.t("beam_agg_s"), float(cfg.strike_mps), c, whip.acc, false, spec.charge, null, NAN, route)
+			if fuel and (result.get("ward",false) or (is_instance_valid(c.fighter) and fuel_soaked(c.fighter))):
+				return
 			var part := c.collider as VoxelPart
 			var f: Fighter = part.fighter if part != null else null
 			if f != null and home.can_hit(f):
@@ -825,7 +854,83 @@ func _wear(dt: float) -> void:
 	(coat.vox as VoxelShape).set_cubes(out)
 
 
+# Only the original hostile source can spend this rolled reply. The
+# splinters still have to travel and collide with its actual body.
+func _fuel_sender(h: HitEvent, at: Vector3, result: Dictionary) -> void:
+	if _reply_until>0.0 or coat.left<=0 or h.wet>0.4 or source.untouchable:
+		return
+	var sender: Dictionary
+	var holder: Variant = h.get_meta(&"attacking_creature",0)
+	if holder is Creature:
+		if source.grabbed_by!=holder:
+			return
+		sender = {"slot":holder.slot,"beast":holder.get_instance_id(),"at":at}
+	else:
+		if not Sleeve.robe_contact(result) and (not is_instance_valid(source.grabbed_by) or source.grabbed_by.slot!=h.caster_id):
+			return
+		sender = Sleeve.coat_hit(h,at)
+	for foe_: Fighter in others():
+		if not Sleeve.coat_from(foe_,sender) or _allied_summon(foe_) or (not foe_ is Creature and friend(foe_)):
+			continue
+		coat.left = 0
+		_reply_until = age+1.0
+		_splinters = {"id":foe_.get_instance_id(),"at":at}
+		note("shed",0)
+		return
+
+
+func _cast_splinters() -> void:
+	var at: Vector3 = _splinters.at
+	var target := instance_from_id(int(_splinters.id)) as Fighter
+	_splinters.clear()
+	if not is_instance_valid(target) or not target.alive or not is_instance_valid(source) or not source.alive:
+		return
+	var limb := brushes(target,at,float(cfg.burst_reach_m))
+	if not is_instance_valid(limb) or not sees(at,limb.global_position) or fuel_soaked(target):
+		return
+	var aim := limb.global_position-at
+	var speed := float(cfg.splinter_mps)
+	_spray(at,(aim.normalized()+UP*4.9*aim.length()/(speed*speed)).normalized(),speed,target)
+
+
+func _stake_contact(p: SolidPieces.Piece, info: Dictionary) -> void:
+	if p.ward_hit or p.cast!=cast_id or p.caster!=source or not info.get("body",false) or info.J<=0.0 or _stake_id!=0:
+		return
+	var body: Fighter = info.fighter
+	if not is_instance_valid(body) or body.get_instance_id()!=p.get_meta(&"stake_for",0):
+		return
+	_stake_id = body.get_instance_id()
+	_stake_part = info.part
+	if body is Creature and trial_id>0:
+		var director: CreatureDirector = home.room.d
+		director.impact_landed.connect(_stake_accepted)
+	else:
+		court.hits.landed.connect(_stake_accepted)
+
+
+func _stake_accepted(h: HitEvent, body: Fighter, part: VoxelPart, result: Dictionary, trial := 0) -> void:
+	if _stake_id==0 or retired or not is_instance_valid(source) or not is_instance_valid(body) or not is_instance_valid(part) \
+			or part.fighter!=body or body.get_instance_id()!=_stake_id or trial!=trial_id or h.momentum()<=0.0 or result.is_empty() \
+			or blocked.has(_stake_id) or struck.has(_stake_id) or fuel_soaked(body):
+		return
+	if trial>0:
+		if home.room.d.projectiles.event_for(trial)!=ev or not result.has("removed"):
+			return
+	elif part!=_stake_part or h.caster_id!=source.slot or h.get_meta(&"rolled_native",-1)!=get_instance_id() \
+			or h.get_meta(&"rolled_cast_id",-1)!=cast_id or not Sleeve.robe_contact(result):
+		return
+	struck[_stake_id] = true
+	_stake_id = 0
+	var away := (part.global_position-source.torso.global_position).slide(UP)
+	pay_off(body,(away.normalized()+UP*0.15).normalized(),float(cfg.recoil_mps)*float(cfg.coat_k),
+		{"kind":"flame","climb_s":float(cfg.climb_s),"burn_s":float(cfg.robe_burn_s),"linger_s":float(cfg.robe_char_s)},"nature")
+
+
 func _coat_struck(h: HitEvent, f: Fighter, part: VoxelPart, _res: Dictionary) -> void:
+	if get_meta(&"rolled_receipt","")=="chaos+fire":
+		if not coat.is_empty() and f==source and age>=float(coat.next):
+			_fuel_sender(h,part.global_position,_res)
+		return
 	if coat.is_empty() or f != source or h.caster_id == source.slot or age < float(coat.next):
 		return
 	coat.next = age + 0.25
@@ -841,13 +946,22 @@ func _coat_struck(h: HitEvent, f: Fighter, part: VoxelPart, _res: Dictionary) ->
 		var to := target.torso.global_position - at
 		way = (to.normalized() + UP * 4.9 * to.length() / (mps * mps)).normalized()
 	note("shed", int(coat.left))
+	_spray(at,way,mps)
+
+
+func _spray(at: Vector3, way: Vector3, mps: float, sender: Fighter = null) -> void:
 	cue("root_snap", at)
 	for i in int(cfg.coat_shards):
 		var dir := way.rotated(UP, (i - 1) * 0.12)
 		var J := budget * float(cfg.coat_k) / int(cfg.coat_shards)
-		SolidPieces.current.spawn({"school": "nature", "form": "burst", "mat": "wood_stake", "cast": cast_id, "g": 9.8, "pos": at + dir * 0.45, "vel": dir * mps,
+		var stake := SolidPieces.current.spawn({"school": "nature", "form": "burst", "mat": "wood_stake", "cast": cast_id, "g": 9.8, "pos": at + dir * 0.45, "vel": dir * mps,
 			"caster": source, "can_sever": false, "mass_kg": J / mps, "size_m": 0.2, "thick_m": 0.1, "basis": SolidPieces.basis_fwd(dir), "heat": heat,
 			"cubes": [VoxelShape.cube(Vector3.ZERO, 0.10, Color("3a2a17"), 0.0), VoxelShape.cube(Vector3(0, 0.02, 0.08), 0.08, Color("ff7a1a"), 1.8), VoxelShape.cube(Vector3(0, 0, -0.08), 0.07, Color("5d4a26"), 0.0)]})
+		if sender!=null and stake!=null:
+			stake.set_meta(&"school_trial",true)
+			stake.set_meta(&"unique_pair",self)
+			stake.set_meta(&"stake_for",sender.get_instance_id())
+			stake.on_contact = _stake_contact
 
 
 # ------------------------------------------------------------------------------------------------ counters
@@ -906,5 +1020,5 @@ func retire() -> void:
 
 
 func over() -> bool:
-	return age > 0.5 and fuse.is_empty() and trap.is_empty() and coat.is_empty() and whip.is_empty() \
+	return age>=_reply_until and age > 0.5 and fuse.is_empty() and trap.is_empty() and coat.is_empty() and whip.is_empty() \
 		and not grips.any(func(g): return is_instance_valid(g)) and roots.spent()

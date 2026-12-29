@@ -890,6 +890,9 @@ func _contact(p: Piece, hit: Dictionary, dt: float, rechecked := false) -> void:
 			return
 		if p.has_meta(&"unique_pair"):
 			var fuel_actor: Variant = p.get_meta(&"unique_pair")
+			if p.has_meta(&"stake_for") and (not is_instance_valid(part.fighter) or p.get_meta(&"stake_for")!=part.fighter.get_instance_id()):
+				p.state = GONE
+				return
 			if is_instance_valid(fuel_actor) and fuel_actor.get_meta(&"rolled_receipt","")=="chaos+fire" and fuel_actor.fuel_soaked(part.fighter):
 				p.state = GONE
 				return
@@ -1250,7 +1253,7 @@ func _tag_paid_roll(p: Piece, h: HitEvent, f: Fighter, part: VoxelPart) -> void:
 	if not is_instance_valid(native):
 		return
 	var order: String = native.get_meta(&"rolled_receipt", "")
-	if order not in ["earth+chaos", "ice+chaos"] or native.cast_id != p.cast or native.source != p.caster:
+	if (order not in ["earth+chaos", "ice+chaos", "chaos+water"] and not (order=="chaos+fire" and p.has_meta(&"stake_for"))) or native.cast_id != p.cast or native.source != p.caster:
 		return
 	var paid: Variant = native.get_parent()
 	if not is_instance_valid(paid) or paid.actor != native or paid.source != p.caster or paid.cast_id != p.cast \

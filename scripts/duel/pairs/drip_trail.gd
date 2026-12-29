@@ -22,6 +22,7 @@ var _beam_n := 0
 var _pending := false
 var _targets := []
 var dry_until := -INF
+var _pool_reply := {}
 var _slid := {}
 
 
@@ -122,7 +123,9 @@ func imbue() -> void:
 	cue("bubble_out", ev.tip)
 
 
-func _shed(_h: HitEvent, p: VoxelPart) -> void:
+func _shed(h: HitEvent, p: VoxelPart) -> void:
+	if get_meta(&"rolled_receipt", "") == "chaos+water":
+		_pool_reply = coat_hit(h, source.torso.global_position)
 	# A slug landing on the coat must not cancel its own counter.
 	# Let the last pair of dry soles outlast that slug, then expire.
 	dry_until = age + minf(coat, Tuning.f("metal.lodge_s"))
@@ -362,7 +365,27 @@ func _beam() -> void:
 	_dent(ray.hit.fighter, p, at, ray.dir, 1.0 / int(cfg.beam_n))
 
 
+func _answer_pool() -> void:
+	var sender := _pool_reply
+	_pool_reply = {}
+	if retired or not is_instance_valid(source) or not source.alive:
+		return
+	var a := source.torso.global_position
+	for f: Fighter in others():
+		if not coat_from(f,sender) or _allied_summon(f) or (not f is Creature and friend(f)):
+			continue
+		var p := brushes(f,a,float(cfg.grab_m))
+		if not is_instance_valid(p) or p.fighter!=f or p.missing or p.severed:
+			return
+		var at := p.to_global(p.to_local(a).clamp(-p.half_ext,p.half_ext))
+		if a.distance_to(at)<=float(cfg.grab_m) and sees(a,at):
+			_dent(f,p,at,a.direction_to(at),1.0)
+		return
+
+
 func work(dt: float) -> void:
+	if not _pool_reply.is_empty():
+		_answer_pool()
 	if retired or not home.live():
 		path.clear()
 		trail.cells.clear()

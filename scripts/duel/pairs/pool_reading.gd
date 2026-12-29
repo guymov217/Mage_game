@@ -2,6 +2,58 @@ extends "res://scripts/duel/pairs/wet_deck.gd"
 ## The airborne trace and launch have no outcome colour. Only actual
 ## reflective support under the line receives this live second image.
 var reflections := []
+var _mud_contact := {}
+
+
+func start() -> void:
+	super()
+	if not retired and truth=="earth" and spec.form=="bolt" and is_instance_valid(actor):
+		court.solid.contacted.connect(_clod_contact)
+
+
+func _landed(f: Fighter) -> void:
+	# Mud Cast applies recoil on the clod callback. Its actual wound is
+	# delivered separately by SolidPieces, after that callback returns.
+	if truth=="earth" and spec.form=="bolt" and not struck.has(f.get_instance_id()):
+		return
+	super(f)
+
+
+func _clod_contact(p: SolidPieces.Piece, hit: Dictionary) -> void:
+	if retired or not is_instance_valid(actor) or not is_instance_valid(source) or not _mud_contact.is_empty() or told.has("clod_hit"):
+		return
+	if p.cast!=cast_id or p.caster!=source or p.ward_hit or not p.get_meta(&"school_trial",false) or not p.has_meta(&"unique_pair") or p.get_meta(&"unique_pair")!=actor:
+		return
+	if not hit.get("first",false) or not hit.get("body",false) or hit.get("curtain",false) or hit.get("J",0.0)<=0.0:
+		return
+	var f: Fighter = hit.get("fighter")
+	var part: VoxelPart = hit.get("part")
+	if not is_instance_valid(f) or not is_instance_valid(part) or part.fighter!=f or f==source or _allied_summon(f) or (not f is Creature and friend(f)):
+		return
+	if actor.get_meta(&"rolled_receipt","")!="chaos+water" or actor.cast_id!=cast_id or actor.source!=source or actor.ev!=ev or ev.get_meta(&"unique_pair",-1)!=cast_id:
+		return
+	if blocked.has(f.get_instance_id()) or struck.has(f.get_instance_id()) or told.get("paid_off")!=f or not home.room.spent(ev):
+		return
+	_mud_contact = {"f":f,"part":part,"at":hit.at,"school":p.school,"form":p.form}
+	court.hits.landed.connect(_clod_landed)
+
+
+func _clod_landed(h: HitEvent, f: Fighter, p: VoxelPart, result: Dictionary) -> void:
+	if _mud_contact.is_empty() or result.is_empty() or retired or not is_instance_valid(source) or not is_instance_valid(actor):
+		return
+	if h.caster_id!=source.slot or h.get_meta(&"pair","")!="chaos+water" or not h.get_meta(&"school_trial",false):
+		return
+	if h.get_meta(&"rolled_native",-1)!=actor.get_instance_id() or h.get_meta(&"rolled_cast_id",-1)!=cast_id or h.get_meta(&"rolled_trial",-1)!=trial_id:
+		return
+	if f!=_mud_contact.f or p!=_mud_contact.part or not h.point.is_equal_approx(_mud_contact.at) or h.school!=_mud_contact.school or h.spell_name!=_mud_contact.form:
+		return
+	if h.momentum()<=0.0 or h.momentum()>budget+0.001 or blocked.has(f.get_instance_id()) or struck.has(f.get_instance_id()):
+		return
+	court.hits.landed.disconnect(_clod_landed)
+	_mud_contact.clear()
+	struck[f.get_instance_id()] = true
+	note("clod_hit",{"part":p,"at":h.point,"hit":h})
+	super._landed(f)
 
 
 func _surface(pt: Vector3) -> Vector3:
