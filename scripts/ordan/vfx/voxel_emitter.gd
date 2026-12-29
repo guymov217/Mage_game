@@ -17,6 +17,7 @@ const NOT_MATERIAL := ["amount", "one_shot", "explosive", "sub", "local", "emit_
 const CACHE_MAX := 256
 
 static var _shaders := {}
+static var _gl_single: Shader
 static var _process_cache := {}   # signature -> ShaderMaterial
 static var _draw_cache := {}      # signature -> BoxMesh with its material
 static var live := 0              # emitters alive (the budget's own count; tests read it)
@@ -183,7 +184,16 @@ static func _process_material(sp: Dictionary) -> ShaderMaterial:
 	if _process_cache.size() >= CACHE_MAX:
 		_process_cache.clear()   # (live emitters keep their own reference; the cache never grows without bound)
 	var m := ShaderMaterial.new()
-	m.shader = _shader(SHADER_PROCESS)
+	# GLES3 has no emit_subparticle intrinsic, even behind a uniform
+	# branch. Specialize only the already inactive mode. Requests for
+	# sub-emission still use the full shader, as do all RD renderers.
+	var process := _shader(SHADER_PROCESS)
+	if int(sp.sub_mode) == 0 and RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		if _gl_single == null:
+			_gl_single = Shader.new()
+			_gl_single.code = "#define ORDAN_NO_SUB_EMISSION\n" + process.code
+		process = _gl_single
+	m.shader = process
 	var cols: Array = sp.colors
 	var c0: Color = cols[0]
 	var c1: Color = cols[1] if cols.size() > 1 else c0

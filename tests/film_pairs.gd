@@ -1417,8 +1417,8 @@ func _echo_watch(id: String,live: Dictionary) -> void:
 func _caliper_monitor(live: Dictionary, foe: Fighter) -> Callable:
 	live.render = {"lens":0, "victim":0, "carrier":0, "load":0, "last":-1, "first":-1}
 	if live.take=="ray":
-		live.render.merge({"spans":0,"contacts":0})
-	if DisplayServer.get_name()=="headless" or (stills!="" and live.take!="ray"):
+		live.render.merge({"spans":0,"contacts":0,"both":0})
+	if DisplayServer.get_name()=="headless" or (stills!="" and not live.has("ap")):
 		return Callable()
 	var cb := _caliper_drawn.bind(live,foe)
 	RenderingServer.frame_post_draw.connect(cb)
@@ -1439,6 +1439,10 @@ func _caliper_drawn(live: Dictionary, foe: Fighter) -> void:
 	stats.lens += 1
 	if live.has("ap"):
 		_ap_drawn(cam,foe,live)
+		if stills!="":
+			print("AP_STILL ",JSON.stringify({"id":live.ap,"frame":_frame,"angle":live.take,
+				"hits":live.hits.size(),"effect":live.get("effect_end",-1)==_frame,
+				"torso":cam.is_position_in_frustum(foe.torso.global_position)}))
 	var limb: VoxelPart = live.get("limb")
 	if is_instance_valid(limb) and limb.fighter==foe and cam.is_position_in_frustum(foe.torso.global_position) and cam.is_position_in_frustum(limb.global_position):
 		stats.victim += 1
@@ -3586,6 +3590,10 @@ func _ap_ray_drawn(cam: Camera3D, foe: Fighter, live: Dictionary) -> void:
 	var contact := _ap_contact(c,foe)
 	if contact:
 		live.render.contacts += 1
+		# A visible wand tip alone can leave the caster outside the shot.
+		if cam.is_position_in_frustum(c.source.head.global_position) and cam.is_position_in_frustum(c.source.torso.global_position) \
+				and cam.is_position_in_frustum(foe.head.global_position) and cam.is_position_in_frustum(foe.torso.global_position):
+			live.render.both += 1
 	print("AP_RAY_PX ",live.ap," ",_frame," ",start," ",end," ",contact)
 
 
@@ -3713,10 +3721,10 @@ func _ap_view(id: String, foe: Fighter, live: Dictionary, cut: bool) -> void:
 		eye = focus+Vector3(side*4.4,2.41,1.49)
 		lens = 57.0
 	if live.take=="ray":
-		focus = focus.lerp(m.wizard(0).f.torso.global_position,0.47)
-		# Stay on the lane side of both pillars.
-		eye = focus+Vector3(-0.5,4.8,1.8)
-		lens = 71.0
+		# Keep the caster's hat in frame and stay inside the pillars.
+		focus = focus.lerp(m.wizard(0).f.torso.global_position,0.50)
+		eye = focus+Vector3(-0.5,5.35,1.8)
+		lens = 73.0
 	eye.z = minf(eye.z,Tuning.f("court.size_z_m")*0.5-1.10)
 	var pose := Transform3D(Basis.IDENTITY,eye).looking_at(focus,UP)
 	close.global_transform = pose if cut else close.global_transform.interpolate_with(pose,0.061)
@@ -3768,7 +3776,7 @@ func _ap_report(id: String, foe: Fighter, live: Dictionary, cb: Callable) -> voi
 		if id=="size+lightning":
 			ok = check(live.get("link_ap",false) and n.has("links"),"ap Ray relay "+tag) and ok
 		if profile=="render":
-			ok = check(stats.spans>=30 and stats.contacts>=24,"ap drawn Ray "+tag) and ok
+			ok = check(stats.spans>=30 and stats.contacts>=24 and stats.both>=24,"ap drawn Ray "+tag) and ok
 	ok = check(spent>0.0 and spent<=float(live.get("cap",0.0))+0.001 and (id=="size+necromancy" or live.hits.size()==expected),"ap paid budget "+tag) and ok
 	if live.take=="cross":
 		ok = check(live.entry and live.get("clear",false) and live.get("first_approach",0.0)>0.32 and live.get("first_pressure",0.0)>live.get("alarm",INF),"ap crossed armed row "+tag) and ok

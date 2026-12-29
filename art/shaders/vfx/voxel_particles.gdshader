@@ -140,9 +140,11 @@ void process() {
 	float u = clamp(t / life, 0.0, 1.0);
 	CUSTOM.y = u;
 	if (t >= life) {
+#ifndef ORDAN_NO_SUB_EMISSION
 		if (sub_mode == 1) {
 			emit_subparticle(TRANSFORM, VELOCITY * 0.2, vec4(1.0), vec4(0.0), FLAG_EMIT_POSITION | FLAG_EMIT_VELOCITY);
 		}
+#endif
 		ACTIVE = false;
 	}
 	// Motion: gravity (after its delay), damping, the floor.
@@ -161,12 +163,14 @@ void process() {
 		}
 	}
 	USERDATA1.xyz = p;
+#ifndef ORDAN_NO_SUB_EMISSION
 	if (sub_mode == 2 && hang > 0.0) {
 		uint ss = hash(NUMBER * uint(2654435761) + uint(t * 997.0));
 		if (rnd(ss) < sub_rate * dt) {
 			emit_subparticle(TRANSFORM, VELOCITY * 0.1, vec4(1.0), vec4(0.0), FLAG_EMIT_POSITION | FLAG_EMIT_VELOCITY);
 		}
 	}
+#endif
 	vec3 shown = p;
 	if (pos_step_s > 0.0) {
 		float k = floor(t / pos_step_s);
