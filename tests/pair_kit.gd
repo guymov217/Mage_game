@@ -73,7 +73,7 @@ func aim_at(m: DuelMatch, at: Vector3, slot := 0) -> void:
 	m.wizard(slot).face_yaw = cam.yaw
 
 
-func pair_stroke(m: DuelMatch, symbols: Array, ending: String, size := 0.23, first := 0) -> Stroke:
+func pair_stroke(m: DuelMatch, symbols: Array, ending: String, size := 0.23, first := 0, seat := 0) -> Stroke:
 	var pen: StrokeSynth = StrokeSynth.new(12 + first)
 	if ending == "bolt":
 		pen = Guide.GuidePen.new(12 + first)
@@ -81,19 +81,19 @@ func pair_stroke(m: DuelMatch, symbols: Array, ending: String, size := 0.23, fir
 	var how := {"symbols": symbols, "ending": ending, "noise": 0.0, "size": minf(size, 0.2) if ending == "imbue" else size, "speed": 1.2, "comma_s": 0.55,
 		"events": true, "hz": HZ, "screen": get_viewport().get_visible_rect().size}
 	if ending != "imbue":
-		return practised(m.casters[0], symbols, ending, how, pen, first)
+		return practised(m.casters[seat], symbols, ending, how, pen, first)
 	# The hook toward one's own body is the hardest ending to draw: this hand, like a player's, has several tries at it.
-	var cam: Camera3D = m.inputs[0].cam
+	var cam: Camera3D = m.inputs[seat].cam
 	var st: Stroke
 	for hand in 16:
 		var hook := HookPen.new(first_hand + hand)
-		hook.body = cam.unproject_position(m.wizard(0).f.torso.global_position)
+		hook.body = cam.unproject_position(m.wizard(seat).f.torso.global_position)
 		st = hook.draw(how)
 		# (read where the live pen puts it: it begins on the crosshair, and the way to the body is measured from there)
 		var shift := st.crosshair - st.points[0]
 		for i in st.points.size():
 			st.points[i] += shift
-		var read: RecognitionResult = m.casters[0].recognizer.recognize(st, m.casters[0].read_opts())
+		var read: RecognitionResult = m.casters[seat].recognizer.recognize(st, m.casters[seat].read_opts())
 		if read.ending == "imbue" and read.glyphs.map(func(g): return g.symbol) == symbols:
 			if hand > 0:
 				print("imbue read on try ", hand + 1, " ", symbols)
@@ -192,7 +192,8 @@ func rival_casts(m: DuelMatch, symbols: Array, form := "bolt", limb := "") -> No
 		if m.casters[0].has_meta(gate) and not m.casters[1].has_meta(gate):
 			m.casters[1].set_meta(gate, m.casters[0].get_meta(gate))
 	aim_at(m, me.torso.global_position, 1)
-	var st := pair_stroke(m, symbols, form)
+	var before: CastEvent = m.casters[1].last_event
+	var st := pair_stroke(m, symbols, form, 0.23, 0, 1) if form == "imbue" else pair_stroke(m, symbols, form)
 	ci.press(ci.wand_hand())
 	var i := 1
 	var fr := 0
@@ -206,6 +207,16 @@ func rival_casts(m: DuelMatch, symbols: Array, form := "bolt", limb := "") -> No
 			break
 	ci.unpress(ci.wand_hand())
 	await frames(1)
+	# Imbue fires on pen release. A previous actor or the other
+	# wizard's cast can never stand in for this rival's hook.
+	if form == "imbue" and not ci.charged():
+		var paid: CastEvent = m.casters[1].last_event
+		var actors := pairs_of(m)
+		if paid != null and paid != before and paid.spec != null and paid.spec.form == form and paid.mana_after < paid.mana_before:
+			if actors != null and is_instance_valid(actors.last) and actors.last.ev == paid:
+				return actors.last
+		print("rival hook missed: ", paid.spec.form if paid != null and paid.spec != null else "no form")
+		return null
 	if not ci.charged():
 		print("the rival's ", symbols, " did not charge")
 		return null
