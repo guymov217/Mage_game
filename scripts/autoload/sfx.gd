@@ -757,6 +757,7 @@ func pot(type: String, at: Vector3, gain := 1.0) -> void:
 			p.global_position = at
 			p.volume_db = linear_to_db(clampf(gain * volume * backdrop_mul, 0.01, 1.0)) + _vary.randf_range(-1.0, 1.0)
 			p.pitch_scale = _vary.randf_range(0.96, 1.04)
+			preload("res://scripts/duel/pairs/acoustic_lens.gd").once(p)
 			p.play()
 			return
 
@@ -811,6 +812,7 @@ func _play_clash(key: String, at: Vector3, gain: float) -> void:
 			p.global_position = at
 			p.volume_db = linear_to_db(clampf(gain * volume * backdrop_mul, 0.01, 1.0)) + _vary.randf_range(-1.0, 1.0)
 			p.pitch_scale = _vary.randf_range(0.96, 1.04)
+			preload("res://scripts/duel/pairs/acoustic_lens.gd").once(p)
 			p.play()
 			return
 
@@ -827,6 +829,7 @@ func voice(kind: String, at: Vector3, gain := 1.0, pitch := 1.0, file := "") -> 
 			p.global_position = at
 			p.volume_db = linear_to_db(clampf(gain * volume * backdrop_mul, 0.01, 1.0)) + _vary.randf_range(-1.5, 1.5)
 			p.pitch_scale = clampf(pitch * _vary.randf_range(0.92, 1.08), 0.3, 3.0)
+			preload("res://scripts/duel/pairs/acoustic_lens.gd").once(p)
 			p.play()
 			return
 
@@ -863,5 +866,6 @@ func play(kind: String, at: Vector3, gain := 1.0) -> void:
 			p.pitch_scale = _vary.randf_range(0.88, 1.12)
 			if kind == "horn" or kind == "bell":
 				duck(1.4)
+			preload("res://scripts/duel/pairs/acoustic_lens.gd").once(p)
 			p.play()
 			return

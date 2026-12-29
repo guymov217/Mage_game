@@ -880,6 +880,7 @@ func _cue(at: Vector3, boss: bool) -> void:
 	voice.finished.connect(voice.queue_free)
 	d.add_child(voice)
 	voice.global_position = at
+	preload("res://scripts/duel/pairs/acoustic_lens.gd").once(voice)
 	voice.play()
 
 

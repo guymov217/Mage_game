@@ -37,6 +37,8 @@ func contact(q: Dictionary,f: Fighter,late: bool) -> void:
 
 
 func _open(q: Dictionary) -> void:
+	if get_meta(&"rolled_receipt","")=="chaos+shadow" and get_parent().caught(q,false):
+		return
 	super(q)
 	if not q.has("end"):
 		return

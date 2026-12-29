@@ -166,6 +166,8 @@ func height(e: Dictionary) -> float:
 
 
 func _tap(f: Fighter, p: VoxelPart, at: Vector3, dir: Vector3) -> bool:
+	if get_meta(&"rolled_receipt","")=="chaos+shadow" and ((f is Creature and int(f.memory.get("summoner",-1))==source.slot) or (not f is Creature and friend(f))):
+		return false
 	if not home.can_hit(f) or not is_instance_valid(p) or p.severed or p.missing or DuelDodge.passing(f):
 		return false
 	var id := f.get_instance_id()

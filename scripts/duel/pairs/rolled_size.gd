@@ -26,7 +26,7 @@ var trap: Dictionary:
 		return actor.trap if is_instance_valid(actor) and "trap" in actor else {}
 var coat: float:
 	get:
-		return actor.coat if is_instance_valid(actor) and "coat" in actor else 0.0
+		return actor.coat if is_instance_valid(actor) and "coat" in actor else float(get_meta(&"unrolled_coat",0.0))
 var _given: Dictionary:
 	get:
 		return actor._given if is_instance_valid(actor) and "_given" in actor else {}
@@ -75,8 +75,8 @@ func _actual(school: String) -> SpellSpec:
 		s.set(name_,spec.get(name_))
 	for tag: StringName in spec.get_meta_list():
 		s.set_meta(tag,spec.get_meta(tag))
-	s.subject=school if caster_first else "size"
-	s.payload="size" if caster_first else school
+	s.subject=school if caster_first else spec.subject
+	s.payload=spec.payload if caster_first else school
 	s.combo=Grammar.reaction_name(s.subject,s.payload)
 	s.color=Die.color(s.subject)
 	var radii := Tuning.arr("spell.size_radius")
@@ -128,7 +128,7 @@ func _delegate(school: String, arrival := false) -> void:
 	child.set_meta(&"rolled_receipt",spec.subject+"+"+spec.payload)
 	if arrival:
 		child.set_meta(&"rolled_arrival",true)
-	if caster_first:
+	if caster_first and spec.payload=="size":
 		var k := float(radii[tier])/float(radii[1])
 		for field: String in ["nova_m","ring_m","wall_m","half_m","raise_m","bolt_m","radius_m"]:
 			if child.cfg.get(field) is float or child.cfg.get(field) is int:

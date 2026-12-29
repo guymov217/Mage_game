@@ -173,6 +173,9 @@ func play(ev: String, at: Variant = null, who := "", db := 0.0, identity := "", 
 	var len_s := st.get_length() / maxf(pitch, 0.01)
 	_info[p] = {"ev": real, "base": base, "live": db, "env": 1.0, "rate": 0.0, "follow": follow,
 		"end": INF if bool(d.get("loop", false)) else clock + len_s}
+	if p is AudioStreamPlayer3D:
+		_info[p]["physical"] = (p as AudioStreamPlayer3D).global_position
+		_info[p]["owner_label"] = who
 	_apply(p)
 	p.call("play")
 	_note(real, who)
@@ -210,6 +213,8 @@ func _apply(p: Node) -> void:
 	var db := float(inf.base) + float(inf.live) + linear_to_db(maxf(float(inf.env), 0.0001))
 	if p is AudioStreamPlayer3D:
 		SoundBank.spatial_level(p as AudioStreamPlayer3D, db)
+		if inf.has("physical"):
+			preload("res://scripts/duel/pairs/acoustic_lens.gd").route(p, inf.physical, db, inf.ev, inf.owner_label)
 	else:
 		p.set("volume_db", db)
 
@@ -277,6 +282,7 @@ func _process(dt: float) -> void:
 			var at: Variant = fw.call()
 			if at is Vector3:
 				(p as Node3D).global_position = at
+				inf.physical = at
 		_apply(p)
 	for w in _wiz.keys():
 		if is_instance_valid(w):

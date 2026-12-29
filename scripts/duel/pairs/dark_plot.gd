@@ -11,7 +11,7 @@ const SCREENS := &"ord_dark_screens"
 const VOLUMES := ["fire+water", "water+fire", "levitation+water", "air+ice", "ice+air",
 	"air+earth", "fire+shadow", "air+shadow", "shadow+air", "blades+shadow", "size+shadow",
 	"levitation+shadow", "shadow+levitation", "shadow+lightning", "metal+shadow",
-	"time+shadow", "gravity+shadow"]
+	"time+shadow", "gravity+shadow", "sound+shadow", "space+shadow", "illusion+shadow", "alchemy+shadow"]
 
 
 static func remains(court: Courtyard, at: Vector3, r: float) -> Array:
@@ -101,12 +101,13 @@ static func _screened(c: Node, a: Vector3, b: Vector3) -> bool:
 				continue
 			var pair: String = other.spec.subject + "+" + other.spec.payload
 			var volume := other
-			if pair in ["chaos+size","size+chaos"]:
+			if pair in ["chaos+size","size+chaos","shadow+chaos"]:
 				if not is_instance_valid(other.actor):
 					continue
 				volume = other.actor
 				pair = volume.spec.subject + "+" + volume.spec.payload
-			if pair in VOLUMES:
+			# Dusk adds a real puff on top of any smoke from its child.
+			if pair in VOLUMES or pair == "chaos+shadow":
 				screens.append(volume)
 		cache = {"frame":frame,"screens":screens}
 		c.court.set_meta(SCREENS,cache)

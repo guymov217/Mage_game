@@ -185,6 +185,8 @@ func facing(f: Fighter) -> bool:
 
 
 func _strike_eye(f: Fighter) -> bool:
+	if get_meta(&"rolled_receipt","")=="chaos+shadow" and ((f is Creature and int(f.memory.get("summoner",-1))==source.slot) or (not f is Creature and friend(f))):
+		return false
 	if _broken or f == source or not home.can_hit(f) or struck.has(f.get_instance_id()) or DuelDodge.passing(f) or not facing(f):
 		return false
 	var point := brow(f)

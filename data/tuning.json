@@ -13916,5 +13916,484 @@
     "value": 1.28,
     "doc": "Radius where an incoming optical ray curves into an exposed well.",
     "impl": true
+  },
+  "lab.mirror_puff": {
+    "value": {
+      "strike_mps": 17.76,
+      "life_s": 11.35,
+      "arm_s": 0.56,
+      "beam_m": 15.8,
+      "coat_m": 2.67,
+      "reach_m": 1.92,
+      "read_s": 0.034,
+      "rune_m": 1.58,
+      "wall_n": 5,
+      "half_m": 2.21,
+      "wall_m": 1.38,
+      "raise_m": 2.39,
+      "nova_m": 4.13,
+      "ring_m": 2.37,
+      "burst_m": 4.39,
+      "zone_s": 1.37,
+      "damage_n": 9,
+      "speed_mps": 17.87,
+      "burst_deg": 13.1,
+      "beam_width": 0.37,
+      "bolt_m": 0.09,
+      "step_s": 1.94,
+      "pit_m": 0.048,
+      "impact": 0.52,
+      "push_mps": 1.87,
+      "limp_s": 0.23,
+      "shatter_n": 3,
+      "radius_m": 0.115,
+      "deep_k": 0.41,
+      "shallow_k": 0.19,
+      "front_m": 1.24,
+      "arc_m": 2.27,
+      "bend_m": 0.76,
+      "shade_s": 2.51,
+      "blind_s": 1.19,
+      "puff_m": 1.69
+    },
+    "impl": true,
+    "doc": "Three ripples leave a dark mirror. Step inside and sounds from outside swap sides. Listeners outside hear your steps on the far edge. Light clears the shade and wind breaks the wave."
+  },
+  "lab.mute": {
+    "value": {
+      "strike_mps": 19,
+      "wisp_mps": [
+        17,
+        20,
+        23
+      ],
+      "arm_s": 0.55,
+      "beam_m": 16,
+      "beat_s": 0.12,
+      "life_s": 6,
+      "rune_m": 1.42,
+      "reach_m": 1.9,
+      "wall_n": 7,
+      "wall_hit_m": 1.18,
+      "raise_reach_m": 1.63,
+      "raise_s": 2.35,
+      "fan_m": 4.4,
+      "fan_deg": 59,
+      "nova_m": 3.74,
+      "sweep_s": 0.22,
+      "shove_mps": 1.83,
+      "pit_m": 0.047,
+      "impact": 0.56,
+      "zone_s": 2.86,
+      "bank_m": 1.5,
+      "limp_s": 0.145,
+      "hush_s": 0.69
+    },
+    "impl": true,
+    "doc": "A dark bubble swallows sounds going in and out. Watch the wand or blow the bubble away. Only Nova briefly stops nearby foes starting a cast. Wear the spell for silent steps and casting."
+  },
+  "combo.mute.duration_s": {
+    "value": 5.0,
+    "impl": true,
+    "doc": "Quiet field duration before the payload split."
+  },
+  "lab.cloud_pipe": {
+    "value": {
+      "strike_mps": 18,
+      "life_s": 8.6,
+      "arm_s": 0.61,
+      "posts": 5,
+      "half_m": 2.42,
+      "wall_m": 1.53,
+      "raise_m": 2.65,
+      "beam_m": 15.8,
+      "beat_s": 0.205,
+      "hit_k": 0.51,
+      "push_mps": 3.11,
+      "pit_m": 0.046,
+      "coat_m": 2.24,
+      "read_s": 0.041,
+      "burst_m": 2.05,
+      "nova_m": 1.79,
+      "bolt_m": 1.62,
+      "ring_m": 2.54,
+      "ring_n": 6,
+      "exit_m": 2.39,
+      "rim_m": 0.38,
+      "low_y": 0.302,
+      "rim_y": 1.06,
+      "max_n": 6,
+      "stand_s": 2.2,
+      "jet_s": 1.04,
+      "seek_m": 2.48,
+      "beyond_m": 1.37,
+      "rock_mps": 0.92,
+      "reel_s": 0.16,
+      "reply_s": 0.32,
+      "smoke_s": 0.078,
+      "shade_s": 2.13,
+      "puff_m": 1.47,
+      "blind_s": 0.97
+    },
+    "impl": true,
+    "doc": "A side gate funnels nearby clouds. Steam still scalds and burning smoke still burns. Turn your Ward toward the ring or close it with Arcane. Wind scatters the puff."
+  },
+  "combo.cloud_pipe.radius_m": {
+    "value": 3.45,
+    "impl": true,
+    "doc": "Cloud intake distance from the original wand mouth."
+  },
+  "lab.shade_step": {
+    "value": {
+      "strike_mps": 19,
+      "wisp_mps": [
+        17,
+        20,
+        23
+      ],
+      "arm_s": 0.55,
+      "beam_m": 16,
+      "beat_s": 0.12,
+      "life_s": 6,
+      "rune_m": 1.42,
+      "reach_m": 1.9,
+      "wall_n": 7,
+      "wall_hit_m": 1.18,
+      "raise_reach_m": 3.3,
+      "raise_s": 2.35,
+      "fan_m": 4.4,
+      "fan_deg": 59,
+      "nova_m": 3.74,
+      "sweep_s": 0.22,
+      "shove_mps": 1.72,
+      "pit_m": 0.047,
+      "impact": 0.51,
+      "zone_s": 2.86,
+      "bank_m": 1.84,
+      "rise_m": 0.076,
+      "fall_s": 0.34,
+      "wait_s": 0.26,
+      "mouth_m": 1.08,
+      "shade_lux": 0.28,
+      "gate_n": 2
+    },
+    "doc": "At most two simultaneous safe passages. A lit arrival, occupied exit or moved entry closes its gate.",
+    "impl": true
+  },
+  "combo.shade_step.range_m": {
+    "value": 3.31,
+    "doc": "Longest single horizontal shadow passage along a clear grounded lane.",
+    "impl": true
+  },
+  "lab.fog_troupe": {
+    "value": {
+      "strike_mps": 17.76,
+      "life_s": 11.35,
+      "arm_s": 0.61,
+      "beam_m": 15.8,
+      "coat_m": 2.67,
+      "reach_m": 1.92,
+      "read_s": 0.034,
+      "rune_m": 1.58,
+      "wall_n": 5,
+      "half_m": 2.21,
+      "wall_m": 1.38,
+      "raise_m": 2.39,
+      "nova_m": 4.13,
+      "ring_m": 2.37,
+      "burst_m": 4.39,
+      "zone_s": 1.67,
+      "damage_n": 9,
+      "speed_mps": 22.22,
+      "impact": 0.52,
+      "push_mps": 1.97,
+      "pit_m": 0.047,
+      "radius_m": 0.104,
+      "beam_width": 0.39,
+      "burst_deg": 14,
+      "tail_s": 0.26,
+      "mask_m": 0.74,
+      "smoke_m": 2.11,
+      "show_s": 2.36,
+      "blind_s": 0.89
+    },
+    "doc": "Three moving life-size appearances and one real occluding bank. Light reveals, a gust disperses it.",
+    "impl": true
+  },
+  "lab.doppelganger": {
+    "value": {
+      "strike_mps": 19,
+      "wisp_mps": [
+        17,
+        20,
+        23
+      ],
+      "arm_s": 0.55,
+      "beam_m": 16,
+      "beat_s": 0.12,
+      "life_s": 6,
+      "rune_m": 1.42,
+      "reach_m": 1.9,
+      "wall_n": 7,
+      "wall_hit_m": 1.18,
+      "raise_reach_m": 3.3,
+      "raise_s": 2.35,
+      "fan_m": 4.4,
+      "fan_deg": 59,
+      "nova_m": 3.74,
+      "sweep_s": 0.22,
+      "shove_mps": 1.79,
+      "pit_m": 0.047,
+      "impact": 0.51,
+      "zone_s": 2.41,
+      "bank_m": 1.84,
+      "mirror_m": 1.71,
+      "copy_s": 4.85,
+      "walk_m": 2.83
+    },
+    "doc": "One mirrored projection per contact, at natural scale and in the subject’s own kit. No damage or collision from the image.",
+    "impl": true
+  },
+  "lab.twilight_lottery": {
+    "value": {
+      "life_s": 10.0,
+      "strike_mps": 19.0,
+      "tell": 0.6,
+      "fade_s": 0.49,
+      "mind": [
+        "psychic",
+        "illusion",
+        "sound",
+        "light"
+      ],
+      "other": [
+        "levitation",
+        "arcane",
+        "time",
+        "gravity",
+        "space"
+      ],
+      "expose_lux": 0.28
+    },
+    "impl": true,
+    "doc": "A seeded wisp with a mind-biased payload. Only light on its path tells the true colour. Time unravels the roll before it lands."
+  },
+  "combo.chaos.mind_bias": {
+    "value": 0.72,
+    "impl": true,
+    "doc": "Probability of choosing the registered perception family first. The remaining weight covers other single wisp actors."
+  },
+  "lab.dusk_draw": {
+    "value": {
+      "life_s": 10.0,
+      "strike_mps": 19.0,
+      "tell": 0.6,
+      "fade_s": 0.49,
+      "dark": [
+        "psychic",
+        "time",
+        "gravity",
+        "space",
+        "illusion"
+      ],
+      "lit": [
+        "fire",
+        "earth",
+        "lightning",
+        "arcane",
+        "sound",
+        "light"
+      ],
+      "bias": 0.84,
+      "puff_m": 1.18,
+      "puff_s": 0.84,
+      "blind_s": 0.72
+    },
+    "impl": true,
+    "doc": "The caster's light tips the roll toward a direct shot or a hidden approach. Every landed roll leaves a small pocket of smoke. Light or air clears it."
+  },
+  "combo.chaos.shadow_lux": {
+    "value": 0.28,
+    "impl": true,
+    "doc": "Threshold for light at the caster, at the newly laid Rune, or at the wearer when a coat is struck."
+  },
+  "lab.blackout": {
+    "value": {
+      "strike_mps": 19,
+      "wisp_mps": [
+        17,
+        20,
+        23
+      ],
+      "arm_s": 0.55,
+      "beam_m": 16,
+      "beat_s": 0.12,
+      "life_s": 6,
+      "rune_m": 1.42,
+      "reach_m": 1.9,
+      "wall_n": 5,
+      "wall_hit_m": 1.18,
+      "raise_reach_m": 2.52,
+      "raise_s": 2.35,
+      "fan_m": 4.4,
+      "fan_deg": 59,
+      "nova_m": 3.74,
+      "sweep_s": 0.22,
+      "shove_mps": 1.78,
+      "pit_m": 0.047,
+      "impact": 0.53,
+      "zone_s": 2.86,
+      "bank_m": 1.34,
+      "warn_s": 0.22,
+      "brow_m": 0.83,
+      "escape_m": 1.86,
+      "echo_s": 0.55,
+      "close_s": 0.29,
+      "flinch_s": 0.21
+    },
+    "impl": true,
+    "doc": "Turn away as the shutters open to escape both halves. A single blind outlasts the pale seam, leaving hidden things concealed."
+  },
+  "combo.blackout.dark_s": {
+    "value": 0.79,
+    "impl": true,
+    "doc": "Extra settling time after one facing exposure. Included in the original immunity claim."
+  },
+  "lab.dark_adapt": {
+    "value": {
+      "strike_mps": 18,
+      "recoil_mps": 1.58,
+      "pit_m": 0.041,
+      "hit_k": 0.46,
+      "arm_s": 0.48,
+      "beam_m": 17.9,
+      "beat_s": 0.15,
+      "saw_k": 0.47,
+      "burst_deg": 4.3,
+      "wall_n": 7,
+      "wall_half_m": 0.98,
+      "wall_k": 1.16,
+      "wall_high_m": 2.35,
+      "rise_m": 1.45,
+      "hunt_s": 0.43,
+      "hunt_m": 5.72,
+      "hunt_mps": 8.5,
+      "ring_s": 0.32,
+      "coat_m": 2.78,
+      "life_s": 8.4,
+      "blind_s": 0.49,
+      "lamp_m": 3.57,
+      "scan_s": 0.055
+    },
+    "impl": true,
+    "doc": "The first ray primes without obscuring any trace. Turn away from the next light or shield your eyes with Imbue."
+  },
+  "combo.dark_adapt.radius_m": {
+    "value": 1.09,
+    "doc": "Radius of a dim puff at eye level.",
+    "impl": true
+  },
+  "combo.dark_adapt.duration_s": {
+    "value": 2.16,
+    "doc": "How long the local puff survives contact.",
+    "impl": true
+  },
+  "combo.dark_adapt.linger_s": {
+    "value": 1.21,
+    "doc": "Adaptation after leaving the dim area.",
+    "impl": true
+  },
+  "combo.dark_adapt.blind_mult": {
+    "value": 2,
+    "doc": "One facing exposure per paid cast.",
+    "impl": true
+  },
+  "combo.dark_adapt.step_out_s": {
+    "value": 0.38,
+    "doc": "Crossing a live lamp boundary with wide pupils.",
+    "impl": true
+  },
+  "lab.charcoal_print": {
+    "value": {
+      "strike_mps": 19,
+      "wisp_mps": [
+        17,
+        20,
+        23
+      ],
+      "arm_s": 0.55,
+      "beam_m": 16,
+      "beat_s": 0.12,
+      "life_s": 10.3,
+      "rune_m": 1.49,
+      "reach_m": 2.57,
+      "wall_n": 7,
+      "wall_hit_m": 1.19,
+      "raise_reach_m": 2.68,
+      "raise_s": 2.48,
+      "fan_m": 4.4,
+      "fan_deg": 57,
+      "nova_m": 4,
+      "sweep_s": 0.22,
+      "shove_mps": 1.8,
+      "pit_m": 0.047,
+      "impact": 0.51,
+      "zone_s": 2.98,
+      "bank_m": 1.4,
+      "plate_m": 0.22,
+      "wear_s": 4.15,
+      "print_s": 1.92,
+      "ember_k": 0.17
+    },
+    "impl": true,
+    "doc": "The wisp changes one patch of the actual piece. Blunt contact crumbles it, fire consumes it, and the marked wearer leaves prints."
+  },
+  "combo.charcoal.crack_J": {
+    "value": 7.6,
+    "doc": "Blunt impulse that breaks an attached patch.",
+    "impl": true
+  },
+  "combo.charcoal.patch_m": {
+    "value": 0.157,
+    "doc": "Maximum radius of a bonded charcoal patch.",
+    "impl": true
+  },
+  "lab.charcoal_dust": {
+    "value": {
+      "strike_mps": 18,
+      "life_s": 10,
+      "arm_s": 0.55,
+      "beam_m": 15.8,
+      "coat_m": 2.64,
+      "reach_m": 2.33,
+      "read_s": 0.036,
+      "rune_m": 1.54,
+      "wall_n": 5,
+      "half_m": 2.38,
+      "wall_m": 1.37,
+      "raise_m": 2.6,
+      "nova_m": 4.08,
+      "burst_m": 6.6,
+      "bolt_m": 1.52,
+      "plate_m": 0.245,
+      "damage_n": 10,
+      "hit_k": 0.43,
+      "pit_m": 0.047,
+      "push_mps": 1.63,
+      "span_s": 2.12,
+      "wear_s": 2.82,
+      "fan_rad": 0.19,
+      "blind_s": 1.13,
+      "blast_k": 0.27,
+      "blast_mps": 1.17,
+      "smoke_s": 2.23
+    },
+    "impl": true,
+    "doc": "The first bead chars a whole worn piece or floor disc into dust. Leave before a spark, clear the blind with light, or blow the fuel away."
+  },
+  "combo.charcoal.dust_radius": {
+    "value": 1.65,
+    "doc": "Maximum radius in metres of a single dust puff.",
+    "impl": true
   }
 }

@@ -264,6 +264,10 @@ static func robe_contact(res: Dictionary) -> bool:
 
 func set_coat(hit: Callable) -> void:
 	coat = spec.duration_s
+	# A Dusk Draw mantle chooses its body on the blow that spends it.
+	if get_meta(&"rolled_receipt","") == "chaos+shadow":
+		set_meta(&"dusk_reply",hit)
+		return
 	court.hits.landed.connect(func(h: HitEvent, f: Fighter, part: VoxelPart, result: Dictionary) -> void:
 		if coat <= 0.0 or f != source or f.untouchable or not robe_contact(result):
 			return

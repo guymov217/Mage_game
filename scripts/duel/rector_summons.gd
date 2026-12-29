@@ -230,7 +230,8 @@ func _bite(slot: int) -> void:
 
 
 func _flutter(a: Creature, enemy: Wizard, dt: float) -> void:
-	var tip := enemy.tip()
+	# Only the pursuit is fooled. Bites still need the real wand within reach.
+	var tip := preload("res://scripts/duel/pairs/shadow_twin.gd").offer(m.wizard(a.memory.summoner).f,enemy.f,a.pos(),enemy.tip(),int(a.memory.number))
 	var theta := a.age*1.44+float(a.memory.number)*TAU/SWARM
 	var committed: bool = a==_biters[enemy.slot] and not a.memory.silenced
 	var target := tip
@@ -302,7 +303,8 @@ func _dive(a: Creature, enemy: Wizard, dt: float) -> void:
 		return
 	if a.pos().distance_to(arm)>DIVE_REACH or not _visible(a.pos(),arm):
 		return
-	state.aim = arm
+	# The crane commits to one position. The real arm remains the only hit target.
+	state.aim = preload("res://scripts/duel/pairs/shadow_twin.gd").offer(m.wizard(state.summoner).f,enemy.f,a.pos(),arm,int(state.number))
 	state.rise = a.pos()+Vector3.UP*0.5
 	state.warn_until = m.clock+DIVE_WARN
 	a.telegraph = DIVE_WARN

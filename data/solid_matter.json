@@ -2491,6 +2491,14 @@
     "small": "bone_splinter",
     "large": "bone_chunk"
    },
+   "charcoal": {
+    "small": "debris_light",
+    "large": "debris_light",
+    "override": {
+     "density": 310,
+     "hardness": 0.04
+    }
+   },
    "wood": {
     "small": "wood_stake",
     "large": "wood_club"

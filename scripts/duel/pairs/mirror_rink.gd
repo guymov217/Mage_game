@@ -289,6 +289,8 @@ func _chime(at: Vector3) -> AudioStreamPlayer3D:
 	bell.pitch_scale = 1.54
 	add_child(bell)
 	bell.global_position = at
+	bell.set_meta(&"ord_bell_db",bell.volume_db)
+	preload("res://scripts/duel/pairs/acoustic_lens.gd").once(bell)
 	bell.play()
 	return bell
 
@@ -325,6 +327,7 @@ func _skaters() -> void:
 		elif is_instance_valid(echoes[id].bell):
 			var bell: AudioStreamPlayer3D = echoes[id].bell
 			bell.global_position = f.torso.global_position
+			preload("res://scripts/duel/pairs/acoustic_lens.gd").route(bell, bell.global_position, float(bell.get_meta(&"ord_bell_db",bell.volume_db)))
 			bell.pitch_scale = 1.54 + 0.069 * sin((age - float(echoes[id].born)) * 21.0)
 	# A shard can glance off a moving boot for a single tick as the
 	# sheet grows. Let the ice take hold over one tile of travel before

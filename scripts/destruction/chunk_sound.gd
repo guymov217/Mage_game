@@ -172,5 +172,6 @@ func _play(s: AudioStream, at: Vector3, gain: float, pitch: float) -> void:
 	p.global_position = at
 	p.volume_db = linear_to_db(clampf(gain * vol, 0.01, 1.0))
 	p.pitch_scale = pitch
+	preload("res://scripts/duel/pairs/acoustic_lens.gd").once(p)
 	p.play()
 	played += 1

@@ -58,6 +58,10 @@ func warm_cast() -> void:
 ## Fire everything due at or before `frame` (a cue never fires early; one scheduled for a frame already past fires now and
 ## is marked late).
 func tick(frame: int, dt := 0.0) -> void:
+	for voice: AudioStreamPlayer3D in _players:
+		if voice.playing and voice.has_meta(&"ord_cue"):
+			var saved: Array = voice.get_meta(&"ord_cue")
+			preload("res://scripts/duel/pairs/acoustic_lens.gd").route(voice, saved[0], saved[1], saved[2])
 	# The launch beat advances in effect time, including hit stop.
 	_effect_clock += dt
 	var k := 0
@@ -101,7 +105,7 @@ func _fire(p: Dictionary, frame: int) -> void:
 			# (a take's natural variation: a little pitch and level either way, from the effect's seed; deterministic)
 			var vary := float(info.get("vary", 0.0))
 			var h := float(VfxSeed.fnv("cue|%d|%s" % [int(p.seed), p.cue]) % 2001) / 1000.0 - 1.0
-			played = _play(path, p.pos, float(info.get("db", 0.0)) + h * vary * 20.0, float(info.get("pitch", 1.0)) * (1.0 + h * vary), float(info.get("from_s", 0.0)))
+			played = _play(path, p.pos, float(info.get("db", 0.0)) + h * vary * 20.0, float(info.get("pitch", 1.0)) * (1.0 + h * vary), float(info.get("from_s", 0.0)), String(p.cue))
 	fired.append({"cue": p.cue, "frame": frame, "want": int(p.frame), "file": path, "played": played})
 	if fired.size() > FIRED_KEEP:
 		fired = fired.slice(fired.size() - FIRED_KEEP / 2)
@@ -152,7 +156,7 @@ func _one_shot(path: String) -> AudioStream:
 	return st
 
 
-func _play(path: String, pos: Vector3, db: float, pitch := 1.0, from_s := 0.0) -> bool:
+func _play(path: String, pos: Vector3, db: float, pitch := 1.0, from_s := 0.0, tag := "") -> bool:
 	if not is_inside_tree():
 		return false
 	var st := _one_shot(path)
@@ -188,6 +192,9 @@ func _play(path: String, pos: Vector3, db: float, pitch := 1.0, from_s := 0.0) -
 	SoundBank.spatial_level(pl, db)
 	pl.pitch_scale = pitch
 	pl.global_position = pos
+	var category := "cast.cue" if tag.begins_with("release") or tag in ["charge_hum_rise","perfect","orb_seat"] else "cue"
+	pl.set_meta(&"ord_cue", [pos,db,category])
+	preload("res://scripts/duel/pairs/acoustic_lens.gd").route(pl,pos,db,category)
 	pl.play(from_s)
 	return true
 

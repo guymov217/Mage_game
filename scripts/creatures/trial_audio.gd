@@ -58,4 +58,5 @@ func play(a: Creature, cue: String) -> void:
 	var trim := -11.0 if cue in QUIET else (-6.0 if cue in ["windup", "weakness", "death"] else -8.0)
 	SoundBank.spatial_level(voice, trim + linear_to_db(gain))
 	voice.global_position = a.pos()
+	preload("res://scripts/duel/pairs/acoustic_lens.gd").once(voice)
 	voice.play()

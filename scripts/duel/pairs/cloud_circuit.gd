@@ -38,7 +38,7 @@ static func _inside(c: Node, banks: Array, mixes: Array, p: Vector3) -> bool:
 			# Night Flue is actual smoke. The airborne moon and a room
 			# with its lamps snuffed out only block vision. The named
 			# Eclipse dome is checked independently below.
-			"shadow+lightning", "shadow+levitation", "size+shadow", "time+shadow", "gravity+shadow":
+			"shadow+lightning", "shadow+levitation", "size+shadow", "time+shadow", "gravity+shadow", "sound+shadow", "space+shadow", "illusion+shadow":
 				if n.obscures(p, p + UP * 0.001):
 					return true
 			"metal+shadow":
