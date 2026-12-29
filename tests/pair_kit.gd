@@ -317,10 +317,12 @@ static func _grid_receipt(ci: CasterInput, path: Stroke, symbols: Array, seed_id
 	if fresh and ev!=null and not caster.events.is_empty() and caster.events[-1]==ev \
 			and ev.caster==caster.wizard and ev.stroke==actual and ev.result!=null and ev.spec!=null:
 		var name_on_cast := ev.spec.subject+"+"+ev.spec.payload+"/"+ev.spec.form
-		if caster.draw_then_aim and ci.charged() and caster.charge.ev==ev \
+		# Only fired forms wait at the wand. Nova leaves on release in both control modes.
+		var waits_for_aim := caster.draw_then_aim and Caster.is_fired_form(ending)
+		if waits_for_aim and ci.charged() and caster.charge.ev==ev \
 				and ev.charged_at==ev.time and ev.fired_at<0.0 and ev.out_time<0.0:
 			charged = name_on_cast
-		elif first_event>=0 and not caster.draw_then_aim and not ci.charged() \
+		elif first_event>=0 and not waits_for_aim and not ci.charged() \
 				and ev.charged_at<0.0 and not ev.auto_fired and ev.fired_at==ev.time and ev.out_time==ev.time:
 			instant = name_on_cast
 		paid = (ev.mana_after<ev.mana_before or ev.blood_debt>0.0) and not ev.result.echo \
