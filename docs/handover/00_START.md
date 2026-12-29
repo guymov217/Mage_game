@@ -1,6 +1,6 @@
 # Ordan · Continue here, Claude Code
 
-**29 December 2026, 23:28 Israel · 465 of 756 ordered pairs verified.** The count includes 285 earlier approvals and 180 focused local approvals. 291 remain, including one paused. The 408–457 films were verified and delivered. Eight approvals count toward the next 50. Next threshold 507, 42 more. No full merge test yet.
+**29 December 2026, 23:30 Israel · 465 of 756 ordered pairs verified.** The count includes 285 earlier approvals and 180 focused local approvals. 291 remain, including one paused. The 408–457 films were verified and delivered. Eight approvals count toward the next 50. Next threshold 507, 42 more. No full merge test yet.
 
 ## Open the right checkout
 
@@ -31,9 +31,9 @@ All 12 ordered pairs of Chaos with Fire, Ice, Water, Earth, Telekinesis and Air 
 
 ## Resume here · BX and BY in progress
 
-BG1 registered all 35 new scripts after correcting the inherited Grove Wood seed call and the random range in Cold Shackle. All 288 paid first attempts passed on BG1, including the imperfect strokes. The local `nextBX29/proof_all_pen.py` confirmed 24 inputs per order, with no pen patch or retakes. All BG1 jobs finished. Keep the 151 passing combat methods out of 178. BJ2 applies the first fixes to Root Jack, Seam Roots, Graft, Root Gate, Whistling Draw and Sawgrass. BJ2by passed all three Whistling Draw methods. Sawgrass Nova landed but Raise missed, so its combined method remains open. BJ2jack passed 10 of 12 methods. That leaves 14 of the original 178. BJ3 tests those 14 in three groups. Check BJ3by, BJ3wood and BJ3jack before launching further checks. Resolve outstanding cases only. Use real attacker identity for crowded Imbue, and require the farther attacker to take the sole response. Check the actual wood contact when Graft hits cover.
+BG1 registered all 35 new scripts after correcting the inherited Grove Wood seed call and the random range in Cold Shackle. All 288 paid first attempts passed on BG1, including the imperfect strokes. The local `nextBX29/proof_all_pen.py` confirmed 24 inputs per order, with no pen patch or retakes. All BG1 jobs finished. Keep the 151 passing combat methods out of 178. BJ2 applies the first fixes to Root Jack, Seam Roots, Graft, Root Gate, Whistling Draw and Sawgrass. BJ2by passed all three Whistling Draw methods. Sawgrass Nova landed but Raise missed, so its combined method remains open. BJ2jack passed 10 of 12 methods. That leaves 14 of the original 178. BJ3 passed 11 of those 14, including all four crowded Imbue checks. The farther attacker took the response and the closer bystander was untouched. The joined actor reader confirms 175 of 178 methods, 166 of 168 form rows and all 24 auxiliary rows. Recheck only Sawgrass Raise, Graft Ray against a wizard and the Root Jack fire counter after the next corrections. Never rerun the successful paid inputs.
 
-BH1 supplied 63 unchanged audio cases. All eight affected BX sound cases passed on BK1. Glacier Heist Ray against Ward still needs review, including the private report reader. The BH duel queues are separate. BI1 is superseded. BI2 samples the moving target throughout the response and places Springpost growth beside the sustained beam. Retain successful shots and repeat only failed views. No new BX or BY approvals yet. Keep the full regression for the merge.
+BK1 and BH1 supplied all 72 live audio checks. Two real bench throws against Ward were correctly identified after fixing the private reader for signed engine instance IDs. Retest the directly affected Graft Ray against a wizard once its recoil changes. The BH duel queues are separate. BI1 is superseded. BI2 samples the moving target throughout the response and places Springpost growth beside the sustained beam. Retain successful shots and repeat only failed views. No new BX or BY approvals yet. Keep the full regression for the merge.
 
 | Worktree | Branch | Pinned local commit |
 |---|---|---|
