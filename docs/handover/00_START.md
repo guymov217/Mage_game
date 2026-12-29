@@ -1,6 +1,6 @@
 # Ordan · Continue here, Claude Code
 
-**29 December 2026, 22:32 Israel · 453 of 756 ordered pairs verified.** The count includes 285 earlier approvals and 168 focused local approvals. 303 remain, including one paused. The last film covered 358–407. Next film at 457, in 4 new approvals. No full merge test yet.
+**29 December 2026, 22:41 Israel · 453 of 756 ordered pairs verified.** The count includes 285 earlier approvals and 168 focused local approvals. 303 remain, including one paused. The last film covered 358–407. Next film at 457, in 4 new approvals. No full merge test yet.
 
 ## Open the right checkout
 
@@ -24,7 +24,8 @@ BR and BS are closed. Final receipts `brlast`, `bsthree` and `bslast` added nine
 
 **All 48 new scripts compiled. No new Chaos orders have been approved yet.** Both orders of Chaos with Fire, Ice, Water, Earth, Telekinesis and Air were staged on BB0 `91057cadcc41492a186d2754dc109aee64aa4442`. BB1 includes the paid contact point for the Flood and Cyclone cards, a local name fix in Landslide, and explicit types for the wind ray and water floor. Use the local refs below.
 
-- BB1 has six scoped jobs, two for first drawings and four for targeted game checks. Inspect `focused29_BB1BVBW` and `nextBV29/proof_bb.py`. Keep the successful cases. In the first Earth → Chaos run, the doubled Earth gain and Ice remnant checks failed. Investigate the actual card, payment and loose fragments. BE starts at BB1 and is reserved for corrections.
+- All six BB1 jobs closed. The two drawing batches produced 287 correct casts in 288 paid attempts. The remaining Ice → Chaos Nova (seed 36) became Burst. BF captured this one misread and removed its observer. Inspect the competing cuts, correct the cause and rerun the failed input and neighboring Burst control only.
+- The initial gameplay jobs selected 43 methods for follow-up, with 28 individual field cases. Use the filtered plan in `nextBV29/retry_be.py`. Keep clean results. Check who actually struck a coat, the true landed debit on physical pieces, allied targets, and the paid card at impact. The private BE patch drafts still require application and focused testing.
 - BC1 has the live audio and duel jobs. BD1 has the BV camera queue. Inspect `nextBVSound29/proof_bc.py --status` and the BD1 results before adding work. These are submitted jobs, not approvals. Confirm the actual native actor and original opponent impact, budget and counterplay for each rolled card.
 - The 408–457 video is four approvals away. The private cut list already contains 46 orders and 184 shots. Use exactly the next four additions, then check all captions against the actual effects and verify held Rays and audio before delivery.
 
@@ -40,6 +41,7 @@ BR and BS are closed. Final receipts `brlast`, `bsthree` and `bslast` added nine
 | BC | game/bv-bw-sound-2026-12-29 | de58e08c005c18bc1fee8f35e330f083fcc07a76 |
 | BD | game/bv-bw-contact-2026-12-29 | a92ca58e01e4d0ad3f628347778d3791af1dc238 |
 | BE | game/bv-bw-repairs-2026-12-29 | starts at BB1 |
+| BF | game/bv-bw-pen-2026-12-29 | 4f75e25efa43c3086242f2288a8d5ef4c8777e10 (restored BB1 tree) |
 
 ## Rules for each completed task
 
