@@ -172,7 +172,9 @@ func _form(id: String, form: String) -> void:
 	# before either stroke, without spawning their two wands on top of one another.
 	var short_well := (id == "cairn" and form == "burst") or (id == "maelstrom" and form == "nova")
 	# On the column line a validly refused exit cannot demonstrate a live blow.
-	var open_gate := id in OPEN_GATE_LANE
+	# These hunters start off-axis and require clear floor for a real hull.
+	var side_spawn := (form=="wall" and id in ["wyrm","size_thief"]) or (id=="wyrm" and form=="raise")
+	var open_gate := id in OPEN_GATE_LANE or side_spawn
 	await lane(m, 3.24 if short_well else (close_gap if form in ["burst", "nova"] else 5.0), 5.0 if open_gate else 2.6)
 	var f := m.wizard(1).f
 	var me := m.wizard(0).f
@@ -221,6 +223,9 @@ func _form(id: String, form: String) -> void:
 			whole = int(witness.before)
 			open_before = int(witness.opened)
 		var told: Dictionary = c.told
+		if side_spawn:
+			t.check(told.has("appeared") and c.pets.size()==1 and c.pets[0].get_instance_id()==told.appeared,
+				id+" "+form+" summons the hunter before contact")
 		var J: float = c.budget
 		# Keep the live impulse ledger just as we keep told. Short blasts
 		# can retire before the motion and material checks finish.

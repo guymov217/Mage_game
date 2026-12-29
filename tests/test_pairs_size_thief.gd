@@ -116,8 +116,9 @@ func test_the_same_thief_can_take_another_step_but_never_extend_the_clock() -> v
 
 
 func test_two_small_thieves_share_one_receipt() -> void:
-	var m := await lab_match(BOOK[ID])
-	await lane(m,2.68,5.0)
+	# Use the same settled lane as the paid Nova sweep with two open flanks.
+	var m := await duel()
+	await lane(m,1.5,2.6)
 	var f := m.wizard(1).f
 	var c := await cast_pair(m,BOOK[ID],"nova",f.torso.global_position)
 	if windy_paid(c,ID,"nova") and t.check(c.pets.size()==2,"two real slots"):
@@ -126,6 +127,7 @@ func test_two_small_thieves_share_one_receipt() -> void:
 		var b: Node3D = c.pets[1]
 		var baseline: float = a.amount*b.amount
 		if t.check(await until(HZ,func():return notes.has("take")),"one first bite"):
+			t.check(notes.has("receipt") and notes.get("pressure")==f.get_instance_id(),"the size came from the bitten fighter")
 			t.check(is_equal_approx(a.amount,b.amount) and is_equal_approx(a.amount*b.amount/baseline,Tuning.f("size.payload_step_up")),"two equal shares without duplicating the prize")
 			t.eq(notes.steps,1,"one mark for this body")
 	await Kit.close(self,m)

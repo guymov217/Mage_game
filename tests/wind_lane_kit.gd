@@ -150,7 +150,21 @@ func windy_beast(id: String, stray: bool) -> void:
 		var marks: Dictionary = c.told
 		var applied := []
 		c.body_affected.connect(func(who: Fighter): applied.append(who.get_instance_id()))
-		me.teleport(Vector3(beast.pos().x, 0.0, beast.pos().z) + beast.brain.gaze_axis().slide(UP).normalized() * 1.41, true)
+		var approach := Vector3(beast.pos().x, 0.0, beast.pos().z) + beast.brain.gaze_axis().slide(UP).normalized() * 1.41
+		if id in ["wyrm","size_thief"]:
+			# Move the wizard in short steps so the live shoulder hull can sweep
+			# the path. A single long teleport breaks the coat before the blow.
+			var start := foot_of(me)
+			var steps := maxi(1,ceili(start.distance_to(approach)/0.72))
+			for i: int in steps:
+				me.teleport(start.lerp(approach,float(i+1)/steps),true)
+				await Kit.steps(self,2)
+			if not t.check(is_instance_valid(c) and c.coat>0.0 and c.pets.size()==1 and c.pets[0].waiting
+					and not marks.has("blocked") and applied.is_empty(),"the shoulder animal stays live until the strike"):
+				await shut(d)
+				return
+		else:
+			me.teleport(approach,true)
 		await Kit.steps(self, 3)
 		var before: int = beast.visual.cell_count()
 		me.untouchable = false
