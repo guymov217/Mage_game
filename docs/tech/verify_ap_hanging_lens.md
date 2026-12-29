@@ -152,3 +152,33 @@ No time or frame limit. First speed check from the probe's FILM clock in seconds
 
 Both logs showed 59 frames drawn at f60. These timings measure software rendering
 on this host. Encoded cadence remains fixed at 30 fps.
+
+## Continuous Ray
+
+Exit 0, no logged errors, 1,408 s wall for 257 frames (8.567 s).
+`AP_LENS profile=render verified=true` at 120 Hz. Take 18/93/255 (start/fire/end).
+One attributed paid hit, peak body mass gain 10.9112 kg, 195 hold ticks, 187 contacts,
+1.675 s, released and stopped, parked at 1.683 s. Lens/victim samples 162/162,
+45 effect frames within f95–141. Of 49 spans, 47 registered contact and all 47
+included both heads and torsos in the camera frustum.
+
+Inspected decoded AVI frames (zero-based n). At n93, 95, 114, 120 and 142 the
+bright corrugated strand runs through the tilted gate and reaches the rival.
+The pillar behind the iris leaves the path clear. Both ends stay readable.
+At n143 and 150 the gate hangs alone, with particles by the rival's feet.
+
+Additional pixel check on the completed AVI using ffmpeg RGB24. For each AP_RAY_PX
+line f95–143, sample AVI n=f−1. Projected endpoint separations 973–1052 px.
+For each integer column from rounded start x up to but excluding rounded end x,
+look within ±40 rows of the rounded linear interpolation for R ≥ 200 and G ≥ 70.
+Across 49 frames the bright column fraction was 97.70% minimum and 99.90% median.
+On n143 the same final corridor gave 10.76%. This descriptive check also counts
+the bright rim and costume details. It does not change the probe's pass criteria.
+
+PCM 411,200 stereo frames, peak −13.56, RMS −28.21 dBFS, no rails.
+A .935 at 0.003 s, B .985 at 7.513 s. SHA-256
+
+```
+89ad6221ce90f5a6113b73e51ebc783e4d8fc16d5d125c3f1fb0729a2d1f2c52  fullray.avi
+d4d08804c16ecabe38b17f900c6ed40aea68cc8b57e455f00ac3c072f12646ad  fullray.log
+```
