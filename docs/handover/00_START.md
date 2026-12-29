@@ -1,6 +1,6 @@
 # Ordan · Continue here, Claude Code
 
-**29 December 2026, 23:42 Israel · 471 of 756 ordered pairs verified.** The count includes 285 earlier approvals and 186 focused local approvals. 285 remain, including one paused. The 408–457 films were verified and delivered. Fourteen approvals count toward the next 50. Next threshold 507, 36 more. No full merge test yet.
+**29 December 2026, 23:45 Israel · 471 of 756 ordered pairs verified.** The count includes 285 earlier approvals and 186 focused local approvals. 285 remain, including one paused. The 408–457 films were verified and delivered. Fourteen approvals count toward the next 50. Next threshold 507, 36 more. No full merge test yet.
 
 ## Open the right checkout
 
@@ -8,7 +8,7 @@ This documentation branch carries the handover only. The current code is in the 
 
 1. At the local Codex project root read the last entries of `work/ordan_continuity.md`. Run `git -C outputs/Mage_game worktree list`. Find `focusRelay29BL` for BZ and CA and `focusRelay29BK` for the open BY case on the dedicated development drive. Check `git status -sb` and `git log -3 --oneline` in the named worktrees. Preserve newer edits and active runs.
 2. From the project root run `python -B -X utf8 work/ordan_combo_status.py` to read the private evidence ledger. The BV, BW and BX proofs are already in the private ledger. Use `nextBV29/proof_batch.py bv bw` from the BE worktree only if auditing them.
-3. If a worktree is missing, recover the pinned refs from the local Git common directory. A verified incremental backup beside the local and evidence directories, `Ordan-resume-471-BL0.bundle`, contains AW, AX, AT, AY, BA, AZ, BB, BC, BD, BE, BF, BG, BH, BI, BJ, BK and BL below. It requires `a6145c9b7599bf7a340a58fb196ec5a42562b53a` from `origin/game/aq-ar-proof-2026-12-29`. Run `git bundle verify <bundle>`, then `git bundle list-heads <bundle>`. Fetch selected refs into fresh recovery branches only. Backup SHA-256 `05b647c89870c9062754a82309ceb5da9e7bd53b66075ea04844e3710fb79cd1`. Evidence and the orchestration scripts stay on the development machine.
+3. If a worktree is missing, recover the pinned refs from the local Git common directory. A verified incremental backup beside the local and evidence directories, `Ordan-resume-471-BK5.bundle`, contains AW, AX, AT, AY, BA, AZ, BB, BC, BD, BE, BF, BG, BH, BI, BJ, BK and BL below. It requires `a6145c9b7599bf7a340a58fb196ec5a42562b53a` from `origin/game/aq-ar-proof-2026-12-29`. Run `git bundle verify <bundle>`, then `git bundle list-heads <bundle>`. Fetch selected refs into fresh recovery branches only. Backup SHA-256 `6a5428d663fcd10e3c8c620c0a55575feb315c22a8d0844141315520f7479fe8`. Evidence and the orchestration scripts stay on the development machine.
 
 ## Completed
 
@@ -37,9 +37,9 @@ BJ4 at `2ff8456cfb83007f1c6f6fbc8834fbf68d21b2e4` passed the last three. Root Ja
 
 BK2 passed the affected Graft Ray against a wizard and retained 71 other live audio checks. The joined total is 72 of 72. The BX duel reader confirmed 16 duels. BI3 passed the three remaining sustained Ray views. All 48 views across both waves passed, and both contact sheets and audio samples were reviewed. The local ledger now counts all six BX orders, Nature with Earth, Telekinesis and Air in both directions.
 
-BY is still open. In the supplemental Animation → Ice duel the recognizer read a closed triangle as a crescent. BK3 reproduced the misread with the original stroke and passed six neighboring controls. BK4 now recognizes that original triangle and all six controls. Its replay of seed 14 made no paid pair casts. Preserve that result. Verify the actual original stroke through the live caster and check the bot decisions before using the separate BY reader. Retain valid seeds 13, 15 and 16.
+BY is still open. In the supplemental Animation → Ice duel the recognizer read a closed triangle as a crescent. BK3 reproduced the misread with the original stroke and passed six neighboring controls. BK4 now recognizes that original triangle and all six controls. Its replay of seed 14 made no paid pair casts. Preserve that result. BK5 is a test-only diagnostic. Check the original stroke through the live caster and the bot decisions before using the separate BY reader. Retain valid seeds 13, 15 and 16.
 
-BL0 carries the BK4 recognition change, all 16 BJ5 repair paths, four beam drawing routines from BI3 and five film and sound test files. No diagnostic recordings or temporary selectors were imported. Continue the BZ and CA draft preflight with `nextBZ29/project.py`. Those 12 drafts are not yet verified. Reserve full regression for the merge.
+BL0 carries the BK4 recognition change, all 16 BJ5 repair paths, four beam drawing routines from BI3 and five film and sound test files. No diagnostic recordings or temporary selectors were imported. The BL worktree has since staged 49 paths for 12 BZ and CA drafts. Preflight passed. Godot could not infer the boolean type of stone in woken_figure.gd. Preserve the first import log, repair that declaration and finish registration of the 39 new scripts before running only the 178 new methods and 288 new drawings. None of the 12 drafts is yet verified. Reserve full regression for the merge.
 
 | Worktree | Branch | Pinned local commit |
 |---|---|---|
@@ -58,8 +58,8 @@ BL0 carries the BK4 recognition change, all 16 BJ5 repair paths, four beam drawi
 | BH | game/bx-by-sound-2026-12-29 | 7565611714eb045590ca426bcc951dfcfd5ddb5e |
 | BI | game/bx-by-contact-2026-12-29 | ebd0aa2b419b337fcfb3a02204a1ebc54f3cd7f3 |
 | BJ | game/bx-by-repairs-2026-12-29 | 359496a893aa734373ebff39d24d0877b6964407 |
-| BK | game/bx-by-audio-fix-2026-12-29 | c82cbfed8f449948298cd7f49e6707925a4f5b1f |
-| BL | game/bz-ca-focus-2026-12-29 | f964fc6bb76b293cbaefa8b017abc3392bdf5cc2 |
+| BK | game/bx-by-audio-fix-2026-12-29 | c75bb78d3237eefc88edd05f168c3022f399e2eb |
+| BL | game/bz-ca-focus-2026-12-29 | b38725dd2e8c2fac4cfe1fc4acfe535db9c39528 |
 
 ## Rules for each completed task
 
