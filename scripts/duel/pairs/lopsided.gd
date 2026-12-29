@@ -286,8 +286,41 @@ func _pan(out: Array,at: Vector3,h: Vector3,r: float) -> void:
 		out.append(VoxelShape.cube(at+h*(0.5+i*0.04)*r-UP*(i*0.067+0.17*r),0.056+i*0.018,tint,1.23))
 
 
+## Keep the balance beam legible between optical pulses. Each segment is
+## already clipped by Needle, including redirects and stops at a Ward.
+## Only the picture persists. A pulse never fires from the drawing code.
+var _lit_path: Array = []
+
+
+func _paint_balance_beam(out: Array, tint: Color) -> void:
+	if not streaks.is_empty():
+		_lit_path = streaks
+	elif age >= _pulse:
+		_lit_path = []
+	for line: Dictionary in _lit_path:
+		var a: Vector3 = line.a
+		var b: Vector3 = line.b
+		var progress := clampf((age - float(line.born)) / float(cfg.beat_s), 0.0, 1.0)
+		var size_m := 0.067 if still else lerpf(0.082, 0.058, progress)
+		var color := IVORY.lerp(tint, 0.45 if still else progress * 0.76)
+		var count := clampi(ceili(a.distance_to(b) / 0.056), 1, 260)
+		for i in count:
+			var t := (i + 0.5) / count
+			var pt := a.lerp(b, t)
+			out.append(VoxelShape.cube(pt, size_m, color, 1.4))
+			if i % 12 == 6:
+				# Ticks grow towards the heavy end. Invert them for shrink.
+				var height := lerpf(0.035, 0.115, 1.0 - t if small else t)
+				out.append(VoxelShape.cube(pt + UP * height, 0.044, tint, 1.2))
+
+
 func paint(out: Array) -> void:
-	paint_light(out,COOL if small else HOT)
+	var tint := COOL if small else HOT
+	if held >= 0.0 and not retired and spec.form == "beam":
+		_paint_balance_beam(out, tint)
+	else:
+		_lit_path = []
+		paint_light(out, tint)
 	var side := flat_aim().cross(UP)
 	if lamp.is_finite():
 		_pan(out,lamp,side,0.48)
