@@ -165,7 +165,7 @@ func windy_beast(id: String, stray: bool) -> void:
 		var applied := []
 		c.body_affected.connect(func(who: Fighter): applied.append(who.get_instance_id()))
 		var approach := Vector3(beast.pos().x, 0.0, beast.pos().z) + beast.brain.gaze_axis().slide(UP).normalized() * 1.41
-		if id in ["wyrm","size_thief","mantis","retriever","iron_beetle","locked_fold","juggler","fish","white_leash"]:
+		if id in ["wyrm","size_thief","mantis","retriever","iron_beetle","locked_fold","juggler","fish","white_leash","vine_tail","mender","shuffle_pack","flanker"]:
 			# Move the wizard in short steps so the live companion can sweep
 			# the path. A single long teleport breaks the coat before the blow.
 			var start := foot_of(me)

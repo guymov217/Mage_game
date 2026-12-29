@@ -88,7 +88,16 @@ func burst() -> void:
 
 
 func open_beam() -> void:
-	_roost((jet.from as Vector3)+jet.dir*0.45,float(cfg.flight_s))
+	# A roost stays solid. Keep the resting bat clear of its own sound ray.
+	var axis: Vector3 = jet.dir
+	var side := axis.cross(UP).normalized()
+	if side.is_zero_approx():
+		side = Vector3.RIGHT
+	var rise := side.cross(axis).normalized()
+	var perch_point: Vector3 = jet.from+axis*0.59
+	for offset: Vector3 in [rise*0.69,side*0.68,-side*0.68]:
+		if _roost(perch_point+offset,float(cfg.flight_s))!=null:
+			break
 	_pulse(jet.to,jet.dir,float(cfg.front_m),false)
 
 

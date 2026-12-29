@@ -84,7 +84,9 @@ func _moving(id: String, order: String) -> void:
 
 func test_the_return_crosses_the_opposite_shoulder_before_biting() -> void:
 	var m := await lab_match(BOOK[ID])
-	await lane(m,5.7,5.0)
+	# Leave room around both shoulders for the entire swept return arc.
+	# The paired shelter control adds a real slab behind the target.
+	await lane(m,2.44,5.0)
 	var f := m.wizard(1).f
 	var hits := gravity_hits(m,f,ORDER)
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
@@ -94,7 +96,8 @@ func test_the_return_crosses_the_opposite_shoulder_before_biting() -> void:
 		if t.check(await until(2*HZ,func():return notes.has("first_wound")),"a paid contact started the flank"):
 			t.check(hits.size()==1 and notes.picture==hits[0].part,"the silent copy grips the actual bite")
 			t.check(not notes.has("second_wound") and c.pets.size()==1,"one animal must make the journey")
-			if t.check(await until(HZ,func():return notes.has("second_wound")),"rear attack caused a second real injury"):
+			var returned: bool = await until(HZ,func():return notes.has("second_wound"))
+			if t.check(returned,"rear attack caused a second real injury, observed "+str(notes.keys())):
 				t.check(notes.front.dot(notes.behind)<-0.78 and notes.has("pounced"),"across the body")
 				t.check(hits.size()==2 and hits[0].h!=hits[1].h and hits[0].h.momentum()+hits[1].h.momentum()<=limit+0.0001,"distinct bites, one budget")
 			await Kit.steps(self,HZ)

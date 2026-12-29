@@ -121,9 +121,21 @@ func _sweep_loss(witness: Dictionary, a) -> bool:
 
 
 ## Every form of `ids` on a man: it moves him, takes matter, and leaves him alive.
+func _ak_diagnostic_form(id: String, kind: String, form: String) -> bool:
+	if not "--diag-cases-only" in OS.get_cmdline_user_args() or not OS.has_environment("ORDAN_AK_FORMS"):
+		return true
+	var key := id + "/" + kind + "/" + form
+	if not key in OS.get_environment("ORDAN_AK_FORMS").split(","):
+		return false
+	print("AK_FORM ", key)
+	return true
+
+
 func forms_on_a_man(ids: Array) -> void:
 	for id: String in ids if ONLY == "" else [ONLY]:
 		for form: String in Pairs.forms_of(BOOK[id]):
+			if not _ak_diagnostic_form(id, "duel", form):
+				continue
 			await _form(id, form)
 
 
@@ -173,14 +185,17 @@ func _form(id: String, form: String) -> void:
 	var short_well := (id == "cairn" and form == "burst") or (id == "maelstrom" and form == "nova")
 	# On the column line a validly refused exit cannot demonstrate a live blow.
 	# These hunters start off-axis and require clear floor for a real hull.
-	var side_spawn := (form=="wall" and id in ["wyrm","size_thief","mantis","retriever","iron_beetle","locked_fold","juggler","fish"]) or (id=="wyrm" and form=="raise")
-	var guarding := id in ["retriever","iron_beetle","locked_fold","juggler"] and form=="raise"
+	var side_spawn := (form=="wall" and id in ["wyrm","size_thief","mantis","retriever","iron_beetle","locked_fold","juggler","fish","mender","shuffle_pack","flanker"]) or (id=="wyrm" and form=="raise")
+	var guarding := id in ["retriever","iron_beetle","locked_fold","juggler","mender","howler","firefly"] and form=="raise"
 	var perch := id=="falcon" and form in ["wall","raise"]
 	var shield := id=="stargrains" and form=="raise"
 	var open_gate := id in OPEN_GATE_LANE or side_spawn or (id=="skater" and form=="wall") or guarding or perch or shield
-	# Each fighter settles about 0.6 m outward during the draw. Both
+	# Each fighter settles about 0.6 m outward during the draw. The
 	# short guards must have the rival inside the live radius on release.
-	var guard_gap := 2.44 if id in ["locked_fold","juggler"] else 3.55
+	var guard_gap := 2.44 if id in ["locked_fold","juggler","mender","firefly"] else 3.55
+	if id=="howler" and guarding:
+		# The sentry stays at its post. Use the same approach as the two-breath control.
+		guard_gap = 1.57
 	await lane(m, 3.24 if short_well else (close_gap if form in ["burst", "nova"] else (guard_gap if guarding else 5.0)), 5.0 if open_gate else 2.6)
 	var f := m.wizard(1).f
 	var me := m.wizard(0).f
@@ -337,11 +352,13 @@ func forms_on_a_beast(ids: Array) -> void:
 		for form: String in Pairs.forms_of(BOOK[id]):
 			if form in ["bolt", "imbue"]:      # (the Bolt has its own tests; a Mantle answers whoever strikes its owner)
 				continue
+			if not _ak_diagnostic_form(id, "toad", form):
+				continue
 			var d := await room("alchemy_toad")
 			var a: Creature = d.active[0]
 			var way := (d.player() - a.pos()).slide(UP).normalized()
 			var gap := 2.4 if form in ["nova", "burst"] else 5.0
-			if (id=="retriever" and form=="nova") or (id in ["locked_fold","mockingbird"] and form=="burst"):
+			if (id=="retriever" and form=="nova") or (id in ["locked_fold","mockingbird","mender","shuffle_pack","flanker"] and form=="burst"):
 				# Give the charging hull or the diving bird a clear approach.
 				gap = 3.55
 			d.wizard.f.teleport(Vector3(a.pos().x, d.player().y - d.wizard.f.torso.global_position.y, a.pos().z) + way * gap, true)
@@ -456,7 +473,7 @@ func distinct_walls(batch: Array) -> void:
 	for id: String in batch:
 		var m := await _pair_match(id)
 		# Off-axis introductions need a clear landing outside the column row.
-		await lane(m, 7.0, 5.0 if id in ["wyrm","size_thief","skater","retriever","mantis","iron_beetle","locked_fold","juggler","fish"] else 2.6)
+		await lane(m, 7.0, 5.0 if id in ["wyrm","size_thief","skater","retriever","mantis","iron_beetle","locked_fold","juggler","fish","mender","shuffle_pack","flanker"] else 2.6)
 		var centre := m.wizard(1).f.torso.global_position.slide(UP) - Vector3.RIGHT * 2.0
 		var c := await cast_pair(m, BOOK[id], "wall", centre)
 		await Kit.steps(self, 42)

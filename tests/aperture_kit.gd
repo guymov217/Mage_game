@@ -60,15 +60,28 @@ func moving_aperture(id: String, order: String) -> void:
 		if windy_paid(c,id,"bolt"):
 			var notes: Dictionary = c.told
 			var actor := c.get_instance_id()
-			var given: Dictionary = c._given if id=="scaled_awake" else {}
-			var limit: float = c.budget if id=="scaled_awake" else 0.0
+			var given: Dictionary = c._given if id in ["scaled_awake","thorn_ball"] else {}
+			var limit: float = c.budget if id in ["scaled_awake","thorn_ball"] else 0.0
 			var travel := ceili(HZ*Tuning.f("combo.beasts.bite_time")) if id=="feral_shock" else HZ
 			t.check(await until(travel,func():return not hits.is_empty()),"intercept the advancing rival")
 			if id=="feral_shock":
 				print("FERAL_INTERCEPT ",notes.keys())
 				t.check(notes.has("crawl") and notes.has("bite") and notes.get("pressure")==f.get_instance_id(),"the runner closed on this rival")
 			await Kit.steps(self,HZ/2)
-			if id=="scaled_awake":
+			if id=="thorn_ball":
+				# The root prong and the animal contact the moving target separately.
+				if t.check(hits.size()==2, "one root and one rolling bite, got %d hits %s" % [hits.size(),notes.keys()]):
+					var prong: HitEvent = hits[0].h
+					var bite: HitEvent = hits[1].h
+					t.check(prong.kind=="blunt" and prong.school=="nature" and prong.velocity.y>0.0
+							and hits[0].part==notes.get("sprout"), "this sprout lifts the moving shin")
+					t.check(bite!=prong and bite.kind=="cut" and bite.school=="beasts"
+							and hits[1].part==notes.get("bite") and notes.get("pressure")==f.get_instance_id(),
+							"the rolling hunter cuts the same rival")
+					var spent := float(given.get(f.get_instance_id(),0.0))
+					t.check(spent>0.0 and spent<=limit+0.001 and prong.momentum()+bite.momentum()<=limit+0.001,
+							"prong and rolling hunter spend one cast budget")
+			elif id=="scaled_awake":
 				# The bead strikes first. A separate awakened body must
 				# pay for its cut from this same cast's remaining impulse.
 				if t.check(hits.size()==2, "exactly one bead and one hunter cut on the moving rival"):
