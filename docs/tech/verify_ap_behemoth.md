@@ -52,3 +52,22 @@ Exit 0 in 685.750 s. AP_LENS profile=render verified=true, physics 120 Hz. Lens/
 Pixel cross-check on decoded RGB24. Map AP_RAY_PX 103–150 to AVI 102–149 (FILM counter one ahead of drawn). Within ±24 px vertically of the central 60% of each projected segment, 177–208 columns per frame (median 194) contain R>170, G>85 and R−B>80. Zero columns in frames 160–169 against the first ten paths. Colour diagnostic only.
 
 MJPEG 1600×900/30, 264 frames, 8.8 s, PCM16 stereo 48 kHz 422400 samples/channel. Mixed peak/RMS −10.50/−28.28 dBFS. ORDAN_SCORE courtyard_a_own 0.0, courtyard_b_own 7.5. Private AVI SHA-256 `e3b62cf9d5d6adda86074b779e36fd4fdb0e39fba01d3c56955f80c129646fb6`.
+
+## Continuous standard
+
+Exit 0 in 1234.014 s. All three AP_LENS profile=render verified=true at 120 Hz, including paid attribution, budget, queued receivers and drawn response. No early exit on either movie.
+
+| Take | Lens | Victim | Carrier | Effect | Hits | Observed in decoded AVI (zero-based) |
+|---|---:|---:|---:|---:|---:|---|
+| Wide | 111 | 101 | 9 | 69 | 3 | 75/80/83/91/107/123. Gold flash, gathering bones, stamp, red body tips over. Pillar masks part of the skeleton's head and trunk. Prone true. |
+| Close | 123 | 120 | 2 | 48 | 3 | 258/261/266/289/310/335. Short clear view of long bone with gold ends. Smaller walker, swat and recoil. Prone false. |
+| Cross | 163 | 126 | 0 | 64 | 2 | 454/467/484/497/551/607. Armed row crossed, entry true, approach 0.966 m. Defender recoils by the post. Fence fades while walker remains. Prone false. |
+
+Cross demonstrates a triggered Wall. Ward and Life counters were exercised in tests, with no separate rendered counter or cover-block claim. Frustum counts include partial occlusion.
+
+MJPEG 1600×900/30, 616 frames, 20.533 s. PCM16 stereo 48 kHz 985600 samples/channel. Mixed peak/RMS −7.18/−28.12 dBFS. ORDAN_SCORE courtyard_a_own at 0.0 three times, courtyard_b_own 7.5 once. Private AVI SHA-256 `ed95102c61bd487d94e4e3f9b540a784c0fa4b7a65043b0b87978cec7257ec85`.
+
+```bash
+ffprobe -v error -show_streams "$out/out.avi"
+ffmpeg -nostdin -hide_banner -i "$out/out.avi" -map 0:a:0 -af astats=metadata=0:reset=0 -f null -
+```
