@@ -45,7 +45,8 @@ static func conductors(c: Node, origin: Vector3) -> Array:
 			options.append({"at": Growth.box_of(prop).get_center(), "kind": "metal", "prop": prop})
 	for trail in c.home._alive():
 		if not trail.retired and trail.has_method(&"pyrite_sinks"):
-			options.append_array(trail.pyrite_sinks())
+			for sink: Dictionary in trail.pyrite_sinks():
+				options.append({"at":sink.at,"kind":"pyrite"})
 		if not trail.retired and trail.has_method(&"charged_dead"):
 			for conductor: Dictionary in trail.charged_dead():
 				options.append(conductor)

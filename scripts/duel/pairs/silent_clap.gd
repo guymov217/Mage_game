@@ -16,6 +16,8 @@ func cue(_key: String,_at: Vector3) -> void:
 
 
 func _sing(at: Vector3,last: bool) -> void:
+	if get_meta(&"rolled_receipt","")=="illusion+chaos":
+		return
 	if retired or opened or scattered or not at.is_finite():
 		return
 	var count := int(told.get("peals",0))

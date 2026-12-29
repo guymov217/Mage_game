@@ -15,17 +15,17 @@ static func soil(c: Node,at: Vector3) -> bool:
 	if hit.is_empty() or hit.normal.y<0.71 or hit.collider is FloorLayer or hit.collider.has_meta(&"bedrock"):
 		return false
 	var body := SolidPieces.breakable_of(hit.collider)
-	return not is_instance_valid(body) or (not body.broken and body.kind!="wood")
+	return not is_instance_valid(body) or (not body.broken and (body.kind!="wood" or c.spec.subject=="nature" and c.spec.payload=="lightning"))
 
 
-static func bind(c: Node,f: Fighter,a: Vector3) -> Node:
+static func bind(c: Node,f: Fighter,a: Vector3,scale_k := 1.0) -> Node:
 	if not is_instance_valid(f) or not f.alive or f.state!="stand" or f.in_air() or is_instance_valid(f.grabbed_by) or DuelDodge.passing(f) or Knockback.guarded(f):
 		return null
 	if f is Creature and (f.boss or f.reactor().guarded() or c.home.room.yields(f)<=0.0):
 		return null
 	if not soil(c,a) or not c.sees(a+Up*0.16,f.torso.global_position):
 		return null
-	var span := float(c.cfg.hold_s)*Tuning.f("combo.payload_share")*clampf(c.home.room.dazes(f),0.0,1.0)*clampf(c.spec.power,0.68,1.0)
+	var span := float(c.cfg.hold_s)*Tuning.f("combo.payload_share")*clampf(scale_k,0.0,1.0)*clampf(c.home.room.dazes(f),0.0,1.0)*clampf(c.spec.power,0.68,1.0)
 	if span<0.06:
 		return null
 	var grip: Node = c.hold(f,a,span,{"colors":Leaf.BARK,"width_m":0.073,"turns":2.4,"emit":0.14})

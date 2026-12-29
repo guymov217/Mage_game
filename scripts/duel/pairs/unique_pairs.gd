@@ -131,6 +131,12 @@ func row_of(ev: CastEvent) -> Dictionary:
 			or ev.result == null or ev.result.echo or ev.has_meta(&"unique_pair") or not live() \
 			or not is_instance_valid(ev.caster) or not is_instance_valid(ev.caster.f) or not ev.caster.f.alive or not room.can_cast(ev.caster.f) or not room.paid(ev):
 		return {}
+	# The paid Academy exercise owns the ordinary Storm Bolt in
+	# either order. The other forms, duels and story keep their pair.
+	if ev.has_meta(&"storm_cast"):
+		return {}
+	if room is Rooms.Lab and ev.slot == 0 and Bolt.Storm.matches(ev) and Bolt.Wire.paid(duel,ev):
+		return {}
 	return row
 
 
@@ -260,6 +266,8 @@ func _contact(p: SolidPieces.Piece, hit: Dictionary) -> void:
 func touch(school: String, kind: String, at: Vector3, energy := 0.0, from := Vector3.INF, own: Node = null, seat := -1, direct: Fighter = null) -> void:
 	var r := float(Tuning.value("lab.pairs").touch_m)
 	water_floor.contact(school, at, r)
+	if school=="lightning":
+		preload("res://scripts/duel/pairs/live_rods.gd").nearest(self,at,own,seat)
 	for c in _alive():
 		if c == own:
 			continue

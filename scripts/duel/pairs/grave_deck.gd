@@ -74,6 +74,9 @@ func _play(card: Dictionary,index: int,total: int) -> void:
 	var rolled := _actual(id)
 	var key := rolled.subject+"+"+rolled.payload
 	var row: Dictionary = home.table().get(key,{})
+	if key=="illusion+illusion" and row.is_empty() and spec.subject+"+"+spec.payload in ["chaos+illusion","illusion+chaos"]:
+		var mirror_die: Variant = load("res://scripts/duel/pairs/mirror_lots.gd")
+		row = mirror_die.row(home.table(),key)
 	if key=="blades+blades" and row.is_empty() and spec.subject+"+"+spec.payload in ["blades+chaos","chaos+blades"]:
 		var blade_die: Variant = load("res://scripts/duel/pairs/blades_lots.gd")
 		row = blade_die.row(home.table(),key)

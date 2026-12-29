@@ -304,10 +304,16 @@ func work(dt: float) -> void:
 	_advance(dt)
 
 
+func _owns_prop(p: SolidPieces.Piece) -> bool:
+	# While the Catcher closes its fingers the original caster still
+	# appears on the Piece. The hold token transfers ownership first.
+	return p.caster==source and not p.has_meta(&"catcher_hold")
+
+
 func _points() -> Array:
 	var points := []
 	for p: SolidPieces.Piece in thrown:
-		if p.in_flight():
+		if p.in_flight() and _owns_prop(p):
 			points.append(p.pos)
 	if is_instance_valid(gate):
 		points.append(gate.global_position + UP * 0.4)
@@ -368,7 +374,7 @@ func retire() -> void:
 	held = -1.0
 	thread.clear()
 	for p: SolidPieces.Piece in thrown:
-		if p.in_flight():
+		if p.in_flight() and _owns_prop(p):
 			p.state = SolidPieces.GONE
 	_drop_payload()
 
