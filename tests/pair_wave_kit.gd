@@ -61,6 +61,24 @@ const SweepCast := preload("res://scripts/duel/pairs/pair_cast.gd")
 
 # UniquePairs adds the paid cast before start(), including instant Novas.
 # Keep the cast's own evidence even when it retires before the sample ends.
+func _observe_native(item: Node, cast: SweepCast, order: String, form: String, account: Dictionary) -> void:
+	var native := item as SweepCast
+	if native == null:
+		return
+	account.plays += 1
+	if native.source!=cast.source or native.ev!=cast.ev or native.cast_id!=cast.cast_id or native.trial_id!=cast.trial_id \
+			or native.spec.form!=form or native.get_meta(&"rolled_receipt","")!=order \
+			or native.budget<=0.0 or native.budget>cast.budget+0.001 or native.budget>float(cast.home.room.limits().max_J)+0.001:
+		return
+	account.budget = native.budget
+	account.cast = native.cast_id
+	account.trial = native.trial_id
+	account.native = native.get_instance_id()
+	if "_given" in native:
+		account.debited = native.get("_given")
+		account.metered = true
+
+
 func _watch_sweep(home: Node, pen: Caster, target: Fighter, id: String, form: String) -> Dictionary:
 	if id not in DIRECT_SWEEP:
 		return {}
@@ -85,22 +103,7 @@ func _watch_sweep(home: Node, pen: Caster, target: Fighter, id: String, form: St
 			# actual native account alive even if the node retires on impact.
 			var account := {"plays":0,"budget":0.0,"debited":{},"metered":false,"landed":0.0}
 			witness.account = account
-			cast.child_entered_tree.connect(func(node: Node) -> void:
-				var child := node as SweepCast
-				if child==null:
-					return
-				account.plays += 1
-				if child.source!=cast.source or child.ev!=cast.ev or child.cast_id!=cast.cast_id or child.trial_id!=cast.trial_id \
-						or child.spec.form!=form or child.get_meta(&"rolled_receipt","")!=subject+"+"+payload \
-						or child.budget<=0.0 or child.budget>cast.budget+0.001 or child.budget>float(home.room.limits().max_J)+0.001:
-					return
-				account.budget = child.budget
-				account.cast = child.cast_id
-				account.trial = child.trial_id
-				account.native = child.get_instance_id()
-				if "_given" in child:
-					account.debited = child.get("_given")
-					account.metered = true)
+			cast.child_entered_tree.connect(_observe_native.bind(cast,subject+"+"+payload,form,account))
 		if id=="tremor" and form in ["burst","nova"] and seen_target is Creature:
 			const Support := preload("res://scripts/duel/pairs/fault_line.gd")
 			var start := cast.feet_point()
