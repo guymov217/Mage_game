@@ -800,6 +800,7 @@ test_pairs_behemoth
 test_pairs_waxing
 test_pairs_felled_tree
 test_pairs_spark_fork
+test_pairs_dusk_spire
 test_pairs_hanging_lens
 test_pairs_wave3ap
 test_necromancy_pose
