@@ -1,7 +1,7 @@
 extends "res://scripts/duel/pairs/pair_forms.gd"
 ## The animal itself is the carrier. It can cross a lit lane in a sprint
 ## but cannot start a bite there. A new puff never renews the first blind.
-const Beast := preload("res://scripts/duel/pairs/night_runner.gd")
+const NightRunner := preload("res://scripts/duel/pairs/night_runner.gd")
 const Paws := preload("res://scripts/duel/pairs/night_paws.gd")
 const Plot := preload("res://scripts/duel/pairs/dark_plot.gd")
 const Mist := preload("res://scripts/duel/pairs/mist_glass.gd")
@@ -41,7 +41,7 @@ func _run(at: Vector3,way: Vector3,prey := 0,heel := false) -> bool:
 	var d := way.slide(UP).normalized()
 	if d.is_zero_approx():
 		d = flat_aim()
-	var pet := Beast.make(self,foot,d,true,prey,heel,false,life)
+	var pet := NightRunner.make(self,foot,d,true,prey,heel,false,life)
 	born = is_instance_valid(pet)
 	return born
 
@@ -98,7 +98,7 @@ func rune() -> void:
 func imbue() -> void:
 	if _run(feet_point()-flat_aim()*0.6,flat_aim(),0,true):
 		set_coat(_shed)
-		for pet: Beast in pets:
+		for pet: NightRunner in pets:
 			pet.until = coat+1.36
 
 
@@ -118,7 +118,7 @@ func _answer() -> void:
 		return
 	for f: Fighter in others():
 		if quarry(null,f) and coat_from(f,reply) and flat_gap(f,reply.at)<=float(cfg.reach_m):
-			for pet: Beast in pets:
+			for pet: NightRunner in pets:
 				pet.waiting = false
 				pet.prey = f.get_instance_id()
 				pet.ready_at = age
@@ -257,7 +257,7 @@ func work(dt: float) -> void:
 	if age>=next_scan:
 		next_scan = age+0.043
 		_open()
-	for pet: Beast in pets.duplicate():
+	for pet: NightRunner in pets.duplicate():
 		if not is_instance_valid(pet):
 			pets.erase(pet)
 		elif pet.waiting and coat<=0.0:
@@ -318,7 +318,7 @@ func retire() -> void:
 	clouds.clear()
 	wake = Vector3.INF
 	Mist.release(self,true)
-	for body: Beast in pets.duplicate():
+	for body: NightRunner in pets.duplicate():
 		if is_instance_valid(body):
 			body.retire()
 

@@ -623,6 +623,10 @@ func look(rel: Vector2) -> void:
 	if drawing:
 		pen_to(pen + rel)
 	elif cam != null:
+		if is_instance_valid(cam.wizard) and is_instance_valid(cam.wizard.f) and cam.wizard.f.has_meta(&"psychic_step"):
+			var turn: Variant = cam.wizard.f.get_meta(&"psychic_step")
+			if is_instance_valid(turn) and turn.valid() and turn.invert and turn.pair in ["necromancy+psychic","psychic+necromancy"]:
+				rel = -rel
 		cam.turn(rel)
 
 

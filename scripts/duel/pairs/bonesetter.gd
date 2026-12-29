@@ -201,8 +201,9 @@ func _mend(j: Dictionary) -> void:
 	f._unbreak(p)
 	if broken:
 		p.fracture = 1
-	p.bleed = 0.0
-	p.artery = 0.0
+	if not preload("res://scripts/duel/pairs/life_suture.gd").extract(p):
+		p.bleed = 0.0
+		p.artery = 0.0
 	j.state = "done"
 	j.t = 0.0
 	note("mended", {"part": String(p.part_name), "from": j.was, "to": p.fracture})

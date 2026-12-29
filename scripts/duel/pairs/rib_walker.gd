@@ -79,7 +79,7 @@ func recover_hand(dt: float) -> void:
 
 
 func can_stand(cast: Node3D, foot: Vector3) -> bool:
-	return clear_path(cast, foot, Vector3.ZERO)
+	return not preload("res://scripts/duel/pairs/bone_hands.gd").buried(cast, foot) and clear_path(cast, foot, Vector3.ZERO)
 
 
 static func clear_path(cast: Node3D, foot: Vector3, motion: Vector3) -> bool:

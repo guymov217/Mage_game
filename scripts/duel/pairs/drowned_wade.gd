@@ -189,7 +189,7 @@ func _wave(at: Vector3, radius: float) -> void:
 
 
 func _can_raise(at: Vector3) -> bool:
-	if _raised or not at.is_finite() or not sees(at + UP * 0.14, at + UP * 1.73):
+	if _raised or not at.is_finite() or preload("res://scripts/duel/pairs/bone_hands.gd").buried(self, at) or not sees(at + UP * 0.14, at + UP * 1.73):
 		return false
 	if duel == null:
 		return home.room.d.projectiles.summon_space()

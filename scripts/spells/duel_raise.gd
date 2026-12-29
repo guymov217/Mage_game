@@ -54,6 +54,10 @@ static func spawn(parent: Node3D, s: SpellSpec, tip: Vector3, at: Vector3, d: Vf
 	var ground := parent.get_world_3d().direct_space_state.intersect_ray(query)
 	if ground.is_empty() or not (ground.collider is FloorLayer or (ground.collider is Breakable and ground.collider.family == "tile")):
 		return null
+	if s.subject == "necromancy":
+		for bed: Node in parent.get_tree().get_nodes_in_group(&"ord_burial"):
+			if not bed.is_queued_for_deletion() and (bed.court == parent or bed.court.is_ancestor_of(parent)) and bed.is_buried(ground.position):
+				return null
 	var reverse := s.polarity != RecognitionResult.Polarity.NORMAL
 	var o := SpellPresenter.opts_of(s, tip, ground.position, base)
 	o["reversed"] = reverse and s.subject != "blades"

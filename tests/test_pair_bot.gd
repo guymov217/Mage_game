@@ -2432,6 +2432,121 @@ func test_necromancy_chooses_a_charge_or_a_carrier_for_the_same_book() -> void:
 	m.casters[1].forms_allowed = []
 	await Kit.close(self, m)
 
+func test_necromancy_offers_two_distinct_replies_per_book() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "the delayed observer has a lane"):
+		await Kit.close(self, m)
+		return
+	m.bot._seen["incoming"] = []
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).slide(UP).normalized()
+	runner.facing = atan2(-axis.x, -axis.z)
+	var still := runner.merged({"vel": Vector3.ZERO}, true)
+	var rush := still.merged({"pos": me.pos + axis * 2.6}, true)
+	var far := runner.merged({"pos": me.pos + axis * 8.4}, true)
+	var jump := runner.merged({"airborne": true}, true)
+	var none := {"necromancy+psychic": "", "psychic+necromancy": "", "necromancy+life": "",
+		"life+necromancy": "", "necromancy+blood": "", "blood+necromancy": ""}
+	_shadow_plays(sense, me, rush, "a close fan or a ring", {
+		"necromancy+psychic": "nova", "psychic+necromancy": "burst", "necromancy+life": "burst",
+		"life+necromancy": "nova", "necromancy+blood": "burst", "blood+necromancy": "burst"})
+	_shadow_plays(sense, me, runner, "put the threat across a grounded runner", {
+		"necromancy+psychic": "wall", "psychic+necromancy": "wall", "necromancy+life": "rune",
+		"life+necromancy": "wall", "necromancy+blood": "rune", "blood+necromancy": "wall"})
+	_shadow_plays(sense, me, still, "hold a line to the stationary body", {
+		"necromancy+psychic": "beam", "psychic+necromancy": "beam", "necromancy+life": "beam",
+		"life+necromancy": "beam", "necromancy+blood": "beam", "blood+necromancy": "beam"})
+	var shots := _shadow_plays(sense, me, far, "a distant moving target", {
+		"necromancy+psychic": "bolt", "psychic+necromancy": "bolt", "necromancy+life": "bolt",
+		"life+necromancy": "bolt", "necromancy+blood": "bolt", "blood+necromancy": "bolt"})
+	for key: String in shots:
+		t.eq(bool(shots[key].get("instant", false)), false, "these physical carriers need a lead")
+	_shadow_plays(sense, me, jump, "save a low attack for a grounded runner", none)
+	for seen: Dictionary in [rush, runner, still, far]:
+		_shadow_plays(sense, me, seen.merged({"ward": true}, true), "keep the charge against a guard", none)
+		_shadow_plays(sense, me, seen, "no attack drawn as a protective coat", none, ["imbue"])
+	var plain := {"symbols": ["square"], "ending": "rune"}
+	var decide := func(hand: Array, foe: Dictionary, ending: String) -> Dictionary:
+		m.casters[1].forms_allowed = [ending]
+		for _attempt in 48:
+			var plan := sense.attack(me, foe, hand, plain)
+			if plan != plain:
+				t.eq(plan.ending, ending, "the book limits the ending")
+				return plan
+		return plain
+	t.eq(decide.call(BOOK.gaze_puppet, rush, "nova").symbols, BOOK.hand_puppet, "reach all around with the hand")
+	t.eq(decide.call(BOOK.hand_puppet, rush, "burst").symbols, BOOK.gaze_puppet, "catch a facing rush")
+	t.eq(decide.call(BOOK.burial, runner, "rune").symbols, BOOK.overgrowth, "wait for a step")
+	t.eq(decide.call(BOOK.overgrowth, runner, "wall").symbols, BOOK.burial, "seal a crossing")
+	t.eq(decide.call(BOOK.ghoul, runner, "rune").symbols, BOOK.bone_splinter, "put a claw underfoot")
+	t.eq(decide.call(BOOK.bone_splinter, runner, "wall").symbols, BOOK.ghoul, "spend blood on a curtain")
+	t.eq(decide.call(BOOK.hand_puppet, rush.merged({"facing": runner.facing + PI}, true), "burst"), plain, "the eyes turned away")
+	t.eq(decide.call(["star"], runner, "wall"), plain, "one glyph cannot order a pair")
+	var owner := m.wizard(1).f
+	var reserve := owner.blood
+	owner.blood = float(Tuning.value("pairs.blood_bot").reserve) - 1.0
+	t.eq(decide.call(BOOK.bone_splinter, runner, "wall"), plain, "the hand cannot afford this order")
+	t.eq(decide.call(BOOK.ghoul, runner, "rune").symbols, BOOK.bone_splinter, "the reversed order needs no cut")
+	owner.blood = reserve
+	m.casters[1].forms_allowed = []
+	await Kit.close(self, m)
+
+func test_bones_steady_ground_and_time_read_the_same_live_lane() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "the bot sees the lane through its own eyes"):
+		await Kit.close(self, m)
+		return
+	m.bot._seen["incoming"] = []
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).slide(UP).normalized()
+	var rush := runner.merged({"pos": me.pos + axis * 2.6}, true)
+	var rest := runner.merged({"vel": Vector3.ZERO}, true)
+	var far := rest.merged({"pos": me.pos + axis * 8.4}, true)
+	var guard := far.merged({"ward": true}, true)
+	var none := {"necromancy+arcane": "", "arcane+necromancy": "", "necromancy+time": "",
+		"time+necromancy": "", "necromancy+gravity": "", "gravity+necromancy": ""}
+	_shadow_plays(sense, me, rush, "read a charge before a crossing", {
+		"necromancy+arcane": "nova", "arcane+necromancy": "nova", "necromancy+time": "nova",
+		"time+necromancy": "burst", "necromancy+gravity": "nova", "gravity+necromancy": "nova"})
+	_shadow_plays(sense, me, runner, "a runner gives away the next step", {
+		"necromancy+arcane": "wall", "arcane+necromancy": "burst", "necromancy+time": "rune",
+		"time+necromancy": "wall", "necromancy+gravity": "wall", "gravity+necromancy": "wall"})
+	_shadow_plays(sense, me, rest, "pin the lane after the target stops", {
+		"necromancy+arcane": "beam", "arcane+necromancy": "beam", "necromancy+time": "beam",
+		"time+necromancy": "beam", "necromancy+gravity": "beam", "gravity+necromancy": "beam"})
+	_shadow_plays(sense, me, far, "send a bolt at a distant target", {
+		"necromancy+arcane": "bolt", "arcane+necromancy": "bolt", "necromancy+time": "bolt",
+		"time+necromancy": "bolt", "necromancy+gravity": "bolt", "gravity+necromancy": "bolt"})
+	_shadow_plays(sense, me, guard, "only falling bones can bypass a frontal guard",
+		none.merged({"gravity+necromancy": "bolt"}, true))
+	_shadow_plays(sense, me, runner.merged({"airborne": true}, true), "save the ground trap", none)
+	_shadow_plays(sense, me, far.merged({"vel": runner.vel}, true), "wait for the distant runner to stop",
+		{"necromancy+gravity": "", "gravity+necromancy": ""})
+	for seen: Dictionary in [rush, runner, rest, far]:
+		_shadow_plays(sense, me, seen, "no reason to coat a melee hand", none, ["imbue"])
+	var plain := {"symbols": ["square"], "ending": "rune"}
+	var choose := func(hand: Array, foe: Dictionary, ending: String) -> Dictionary:
+		m.casters[1].forms_allowed = [ending]
+		for _attempt in 48:
+			var pick := sense.attack(me, foe, hand, plain)
+			if pick != plain:
+				t.eq(pick.ending, ending, "use precisely the requested form")
+				return pick
+		return plain
+	t.eq(choose.call(BOOK.ivory_frame, runner, "wall").symbols, BOOK.gravepost, "plant the heavy defender")
+	t.eq(choose.call(BOOK.gravepost, runner, "burst").symbols, BOOK.ivory_frame, "build a brittle frame")
+	t.eq(choose.call(BOOK.rewind, runner, "rune").symbols, BOOK.tracker, "haunt the feet")
+	t.eq(choose.call(BOOK.tracker, runner, "wall").symbols, BOOK.rewind, "lift the fallen bones")
+	t.eq(choose.call(BOOK.walking_well, guard, "bolt").symbols, BOOK.bone_hail, "come down behind the guard")
+	t.eq(choose.call(BOOK.walking_well, guard.merged({"airborne": true}, true), "bolt"), plain, "no grounded target")
+	t.eq(choose.call(["star"], runner, "wall"), plain, "no invented glyph")
+	m.casters[1].forms_allowed = []
+	await Kit.close(self, m)
+
 func _gem_at(c: Node) -> Vector3:
 	for g: Dictionary in c.gems:
 		return (g.at as Vector3) + UP * 0.8

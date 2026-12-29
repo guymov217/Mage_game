@@ -91,6 +91,8 @@ static func _mend(court: Node3D, caster: Fighter, heal: float) -> void:
 		if crack:
 			p.fracture = 0
 			repaired = true
+		if preload("res://scripts/duel/pairs/life_suture.gd").extract(p):
+			continue
 		p.bleed = 0.0
 		p.artery = 0.0
 		if p.stump:

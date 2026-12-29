@@ -299,7 +299,7 @@ func _wizard(w: Wizard, cut: Dictionary) -> bool:
 	var f := w.f
 	var key := f.get_instance_id()
 	var pane := DuelWard.of(w)
-	if not _lab._live(f) or f.state != "stand" or f.holding != null or not w.dash_v.is_zero_approx() \
+	if f.has_meta(&"ord_gravepost") or not _lab._live(f) or f.state != "stand" or f.holding != null or not w.dash_v.is_zero_approx() \
 			or Knockback.guarded(f) or Knockback.rune_ward_k(f) < 1.0 or (is_instance_valid(pane) and pane.up) \
 			or _duel.court.knock.gripped(f) or RuneTrap.takes(f).has("step") \
 			or _duel.clock < float(_ready_after.get(key, -1.0)) or _duel.clock < float(_lab.ready_at.get(f.slot, -1.0)):

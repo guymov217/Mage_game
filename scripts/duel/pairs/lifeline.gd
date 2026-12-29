@@ -228,7 +228,7 @@ func _close_cut(f: Fighter) -> void:
 	for p: VoxelPart in f.parts:
 		if is_instance_valid(p) and not p.severed and not p.missing and not SpellHits.cauterized(p) and p.bleed + p.artery > 0.0 and (worst == null or p.bleed + p.artery > worst.bleed + worst.artery):
 			worst = p
-	if worst != null:
+	if worst != null and not preload("res://scripts/duel/pairs/life_suture.gd").extract(worst):
 		worst.bleed = 0.0
 		worst.artery = 0.0
 		note("closed", String(worst.part_name))

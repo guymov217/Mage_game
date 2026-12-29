@@ -28,6 +28,17 @@ static func position(found: Dictionary) -> Vector3:
 	return p.global_position
 
 
+## Every live patch belongs to a particular yard. A raw stock
+## query by Burial itself must still see remains so it can sink them.
+static func buried(c: Node, at: Vector3) -> bool:
+	if not at.is_finite() or not is_instance_valid(c) or not c.is_inside_tree():
+		return false
+	for bed: Node in c.get_tree().get_nodes_in_group(&"ord_burial"):
+		if is_instance_valid(bed) and not bed.is_queued_for_deletion() and bed.court == c.court and bed.is_buried(at):
+			return true
+	return false
+
+
 static func has_bone(p: VoxelPart) -> bool:
 	for i: int in mini(p.alive.size(), p.bone.size()):
 		if p.alive[i] and p.bone[i]:
@@ -36,6 +47,8 @@ static func has_bone(p: VoxelPart) -> bool:
 
 
 static func nearest(cast: Node, at: Vector3, r: float, require_bone := false) -> Dictionary:
+	if buried(cast, at):
+		return {}
 	var candidates := []
 	for loose: SolidPieces.Piece in cast.court.solid.pieces:
 		if loose.cls == "bone":
@@ -55,7 +68,7 @@ static func nearest(cast: Node, at: Vector3, r: float, require_bone := false) ->
 	var best := {}
 	for pick: Dictionary in candidates:
 		var here := position(pick)
-		if here.is_finite() and here.distance_to(at) <= r and cast.sees(at + Vector3.UP * 0.18, here + Vector3.UP * 0.05):
+		if here.is_finite() and here.distance_to(at) <= r and not buried(cast, here) and cast.sees(at + Vector3.UP * 0.18, here + Vector3.UP * 0.05):
 			r = here.distance_to(at)
 			best = pick
 			best.at = here

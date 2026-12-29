@@ -14830,5 +14830,627 @@
         "why": "Magnetise the distant target with a bone spear"
       }
     ]
+  },
+  "necromancy+psychic": {
+    "script": "res://scripts/duel/pairs/hand_puppet.gd",
+    "tuning": "lab.hand_puppet",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Drive body parts away on strings."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Thread a line of limbs across a runner."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Hold the strings on a planted foe."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Drive a bone spear into a facing rival."
+      }
+    ]
+  },
+  "psychic+necromancy": {
+    "script": "res://scripts/duel/pairs/gaze_puppet.gd",
+    "tuning": "lab.gaze_puppet",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward",
+          "faces_me"
+        ],
+        "why": "Trade a glance for a walking puppet."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Set a watched crossing."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward",
+          "faces_me"
+        ],
+        "why": "Steer a corpse with the held gaze."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward",
+          "faces_me"
+        ],
+        "why": "Seek a facing pair of eyes."
+      }
+    ]
+  },
+  "necromancy+life": {
+    "script": "res://scripts/duel/pairs/overgrowth.gd",
+    "tuning": "lab.overgrowth",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Snare the rushing feet."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Spring a root knot under a crossing boot."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Lay growing bone along the line."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Hang a vine from a bone spear."
+      }
+    ]
+  },
+  "life+necromancy": {
+    "script": "res://scripts/duel/pairs/burial.gd",
+    "tuning": "lab.burial",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Bury nearby remains before a rush"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Close the runner’s lane to the dead"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Sweep exposed bones with a living lash"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Seed a distant grave before its keeper rises"
+      }
+    ]
+  },
+  "necromancy+blood": {
+    "script": "res://scripts/duel/pairs/bone_splinter.gd",
+    "tuning": "lab.bone_splinter",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Fan the bone claws across a rush"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Rake an ankle with a grave trap"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Draw the claws along a standing target"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Set a bone_splinter in a distant wound"
+      }
+    ]
+  },
+  "blood+necromancy": {
+    "script": "res://scripts/duel/pairs/ghoul.gd",
+    "tuning": "lab.ghoul",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "healthy_arm",
+          "no_ward"
+        ],
+        "why": "Fan wet darts through the rush"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "healthy_arm",
+          "no_ward"
+        ],
+        "why": "Set a blood curtain across a run"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "healthy_arm",
+          "no_ward"
+        ],
+        "why": "String the bones at the tip of a held jet"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "healthy_arm",
+          "no_ward"
+        ],
+        "why": "Pay for a blood dart to raise a fast hunter"
+      }
+    ]
+  },
+  "necromancy+arcane": {
+    "script": "res://scripts/duel/pairs/gravepost.gd",
+    "tuning": "lab.gravepost",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Stake the boots of a rushing enemy."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Brace a bone palisade across a moving lane."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Pin the feet of a stationary caster."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Catch a distant boot with a bone spear."
+      }
+    ]
+  },
+  "arcane+necromancy": {
+    "script": "res://scripts/duel/pairs/ivory_frame.gd",
+    "tuning": "lab.ivory_frame",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Build a guard at your feet or spring the attacker aside."
+      },
+      {
+        "form": "burst",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Spread loose joints across a runner’s path."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Weave a brittle skeleton behind a planted rival."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Send a white core to a distant corpse or rival."
+      }
+    ]
+  },
+  "necromancy+time": {
+    "script": "res://scripts/duel/pairs/tracker.gd",
+    "tuning": "lab.tracker",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Start a trail on nearby attackers"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Catch a runner on the way back through the grave"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Mark a stationary rival for the walker"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Send a bone spear down the open lane"
+      }
+    ]
+  },
+  "time+necromancy": {
+    "script": "res://scripts/duel/pairs/rewind.gd",
+    "tuning": "lab.rewind",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Catch the rush in a fan of slow pockets"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Set a pane across the run to lift fallen bones"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Read the line of fallen pieces under a planted foe"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Drop a slowing bubble on the far target"
+      }
+    ]
+  },
+  "necromancy+gravity": {
+    "script": "res://scripts/duel/pairs/walking_well.gd",
+    "tuning": "lab.walking_well",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Draw a nearby runner back into reach."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Bend incoming shots into the ribs."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Place a walking well at the end of the ray."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Send a bone spear after the stationary caster."
+      }
+    ]
+  },
+  "gravity+necromancy": {
+    "script": "res://scripts/duel/pairs/bone_hail.gd",
+    "tuning": "lab.bone_hail",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "on_floor"
+        ],
+        "why": "Drop bones around a rush and leave a guard."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor"
+        ],
+        "why": "Fence the crossing after the first drop."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "on_floor"
+        ],
+        "why": "Rain bones along the occupied lane."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "still",
+          "on_floor"
+        ],
+        "why": "Drop through a frontal Ward while the target stands still."
+      }
+    ]
   }
 }

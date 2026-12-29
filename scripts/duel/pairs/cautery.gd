@@ -25,6 +25,7 @@ func _seal(f: Fighter, at: Vector3, single := false) -> void:
 		return
 	var n := 0
 	for p: VoxelPart in cuts:
+		Suture.extract(p)
 		if not Suture.close(p):
 			continue
 		var lp: Vector3 = p.drips.back().lp if not p.drips.is_empty() else p.to_local(at)

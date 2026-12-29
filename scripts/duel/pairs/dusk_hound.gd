@@ -1,7 +1,7 @@
 extends "res://scripts/duel/pairs/loom_wisp.gd"
 ## Wisp pressure and the later physical bite share one damage budget.
 ## Light exposes the running hound. Psychic frees the ankle outright.
-const Beast := preload("res://scripts/duel/pairs/night_runner.gd")
+const NightRunner := preload("res://scripts/duel/pairs/night_runner.gd")
 const Paws := preload("res://scripts/duel/pairs/night_paws.gd")
 var pets := []
 var born := 0
@@ -15,7 +15,7 @@ func _make(at: Vector3,d: Vector3,prey := 0,heel := false) -> void:
 	if not foot.is_finite():
 		return
 	var life := maxf(float(cfg.pet_s),coat+1.09) if heel else float(cfg.pet_s)
-	var body := Beast.make(self,foot,d,false,prey,heel,spec.form=="burst",life)
+	var body := NightRunner.make(self,foot,d,false,prey,heel,spec.form=="burst",life)
 	if is_instance_valid(body):
 		born+=1
 		cue("mud_out",foot)
@@ -26,7 +26,7 @@ func _call(at: Vector3,d: Vector3,f: Fighter) -> void:
 	if dir.is_zero_approx():
 		dir = flat_aim()
 	if spec.form=="imbue":
-		for pet: Beast in pets:
+		for pet: NightRunner in pets:
 			pet.waiting = false
 			pet.prey = f.get_instance_id()
 			pet.ready_at = age+0.078
@@ -113,7 +113,7 @@ func work(dt: float) -> void:
 	if coat>0.0 and is_instance_valid(source.grabbed_by) and source.grabbed_by is Wizard:
 		snag_grab(source.grabbed_by.f,source.torso.global_position)
 	super(dt)
-	for body: Beast in pets.duplicate():
+	for body: NightRunner in pets.duplicate():
 		if not is_instance_valid(body):
 			pets.erase(body)
 		elif body.waiting and coat<=0.0:
@@ -140,7 +140,7 @@ func retire() -> void:
 	if retired:
 		return
 	super()
-	for body: Beast in pets.duplicate():
+	for body: NightRunner in pets.duplicate():
 		if is_instance_valid(body):
 			body.retire()
 

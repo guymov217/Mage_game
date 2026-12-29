@@ -119,7 +119,7 @@ func stone_step(dt: float) -> bool:
 ## No burying a fighter inside cover. Test the finished size even though
 ## only the first few stones will show at birth.
 func plant(cast: Node, foot: Vector3, size: Vector3, facing: Vector3, moving: bool) -> bool:
-	if not foot.is_finite():
+	if not foot.is_finite() or preload("res://scripts/duel/pairs/bone_hands.gd").buried(cast, foot):
 		return false
 	var view := Basis.looking_at(facing, UP)
 	var probe := PhysicsShapeQueryParameters3D.new()

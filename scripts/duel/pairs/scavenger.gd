@@ -236,7 +236,7 @@ func _shock(s: Dictionary,amount: float) -> void:
 	if s.jam:
 		return
 	s.jam = true
-	var plated := _plates(s)>0 or s.items.any(func(e):return e.ready and e.b is Weapon)
+	var plated: bool = _plates(s)>0 or s.items.any(func(e):return e.ready and e.b is Weapon)
 	for e: Dictionary in s.items.duplicate():
 		Stock.release(self,s,e)
 	if is_instance_valid(s.guard):

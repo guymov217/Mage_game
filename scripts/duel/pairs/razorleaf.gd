@@ -151,7 +151,7 @@ func _snip(f: Fighter, must_bind: bool) -> bool:
 			continue
 		if worst == null or p.bleed > worst.bleed:
 			worst = p
-	if worst != null:
+	if worst != null and not preload("res://scripts/duel/pairs/life_suture.gd").extract(worst):
 		worst.bleed = 0.0
 		note("closed", worst)
 	if broken > 0:

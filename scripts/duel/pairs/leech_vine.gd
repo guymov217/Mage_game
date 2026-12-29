@@ -37,6 +37,8 @@ static func nearest(f: Fighter, at: Vector3, legs := false) -> VoxelPart:
 static func close(p: VoxelPart, amount: float) -> float:
 	if not wet(p):
 		return 0.0
+	if amount > 0.0 and preload("res://scripts/duel/pairs/life_suture.gd").extract(p):
+		return 0.0
 	var ordinary := minf(p.bleed, amount)
 	var arterial := minf(p.artery, amount - ordinary)
 	p.bleed -= ordinary

@@ -31,7 +31,7 @@ func eligible(f: Fighter) -> bool:
 
 
 func assemble(stock: Dictionary, at: Vector3, way: Vector3, hovering: bool, health_k: float) -> Dictionary:
-	if stock.is_empty() or not at.is_finite() or not is_instance_valid(source):
+	if stock.is_empty() or not at.is_finite() or not is_instance_valid(source) or Hands.buried(self, at):
 		return {}
 	if duel == null:
 		if not home.room.d.projectiles.summon_space():

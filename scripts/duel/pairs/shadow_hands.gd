@@ -89,6 +89,8 @@ func _call(f: Fighter,owner: Fighter) -> void:
 	if shadow.is_empty():
 		note("short",f.get_instance_id())
 		return
+	if Fingers.buried(self, shadow.b):
+		return
 	var slot := take_slot()
 	if not is_instance_valid(slot):
 		return

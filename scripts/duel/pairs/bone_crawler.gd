@@ -35,7 +35,7 @@ static func nearest(c: Node, at: Vector3, limit: float) -> VoxelPart:
 	var selected: VoxelPart
 	for f: Fighter in bodies:
 		for p: VoxelPart in f.parts:
-			if not cold(p) or not c.court.is_ancestor_of(p):
+			if not cold(p) or not c.court.is_ancestor_of(p) or Hands.buried(c, p.global_position):
 				continue
 			var gap := at.distance_to(p.global_position)
 			if gap < limit and c.sees(at + UP * 0.04, p.global_position):
@@ -55,7 +55,7 @@ static func enough(c: Node) -> bool:
 
 
 func wake(c: Node3D, p: VoxelPart) -> bool:
-	if c.retired or not is_instance_valid(c.source) or not c.source.alive or not cold(p) or not c.court.is_ancestor_of(p) or not enough(c):
+	if c.retired or not is_instance_valid(c.source) or not c.source.alive or not cold(p) or not c.court.is_ancestor_of(p) or Hands.buried(c, p.global_position) or not enough(c):
 		return false
 	if not Hands.spend({"part":p, "piece":null}):
 		return false

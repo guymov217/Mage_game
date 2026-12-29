@@ -49,7 +49,7 @@ func set_up(c: Node3D,stock: Dictionary,centre: Vector3,only: int) -> bool:
 		if c.get_world_3d().direct_space_state.intersect_shape(query,1).is_empty() and c.sees(from_bone,at):
 			start = at
 			break
-	if not start.is_finite() or not Rib.Hands.spend(stock):
+	if not start.is_finite() or Rib.Hands.buried(c, start) or not Rib.Hands.spend(stock):
 		return false
 	var hitbox := CollisionShape3D.new()
 	hitbox.shape = shell

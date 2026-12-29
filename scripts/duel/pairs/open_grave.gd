@@ -221,6 +221,9 @@ func _mark(f: Fighter, p: VoxelPart, at: Vector3, dir: Vector3, k: float) -> voi
 
 
 func _warn(g: Dictionary) -> void:
+	if Hands.buried(self, g.base) or Hands.buried(self, g.to):
+		_close(g, "dust")
+		return
 	var slot := Mouth.new()
 	slot.cast = self
 	slot.set_meta(&"raised_by", source.get_instance_id())

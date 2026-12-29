@@ -55,7 +55,8 @@ func windy_bot(key: String) -> void:
 	await Kit.close(self, m)
 
 
-const WISP_REPLIES := ["cloud_spark", "smoke_lid", "whisper_back",
+const WISP_REPLIES := ["hand_puppet", "overgrowth",
+	"cloud_spark", "smoke_lid", "whisper_back",
 	"wraith", "shadow_hands", "night_vine", "dark_wand", "blind_ribbon", "dark_bleed", "dark_well",
 	"mute", "blackout", "shade_step", "doppelganger"]
 

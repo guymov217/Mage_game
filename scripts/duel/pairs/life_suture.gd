@@ -32,8 +32,19 @@ static func wounds(f: Fighter, at := Vector3.INF) -> Array:
 	return cuts
 
 
+static func extract(p: VoxelPart) -> bool:
+	if not is_instance_valid(p) or not p.has_meta(&"ord_bone_splinter"):
+		return false
+	var ref: WeakRef = p.get_meta(&"ord_bone_splinter")
+	var cast: Node = ref.get_ref()
+	if is_instance_valid(cast) and not cast.retired:
+		return cast.extract(p)
+	p.remove_meta(&"ord_bone_splinter")
+	return false
+
+
 static func close(p: VoxelPart) -> bool:
-	if not _open(p):
+	if not _open(p) or extract(p):
 		return false
 	# A real stitch while the frozen cap is on also closes the stump's
 	# passive wound. Do not change severed geometry or put the limb back.

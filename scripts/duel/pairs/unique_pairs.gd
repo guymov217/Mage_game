@@ -208,6 +208,7 @@ func _physics_process(dt: float) -> void:
 	for hand: Variant in room.hands():
 		if is_instance_valid(hand) and not (hand as Caster).own_release.is_valid():
 			hand.own_release = own_release     # (a Caster exists only once the round is played)
+	preload("res://scripts/duel/pairs/grave_tape.gd").record(self,dt)
 	_spread_in -= dt
 	if _spread_in > 0.0:
 		return

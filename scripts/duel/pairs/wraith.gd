@@ -51,7 +51,7 @@ func _wake(at: Vector3, mode: String) -> void:
 		return
 	for item: Dictionary in Plot.remains(court,at,float(cfg.stock_m)):
 		var foot := ground(item.at)
-		if not foot.is_finite() or not Plot.unlit(self, foot) or not sees(at+UP*0.19,foot+UP*0.18):
+		if not foot.is_finite() or Fingers.buried(self, foot) or Fingers.buried(self, item.at) or not Plot.unlit(self, foot) or not sees(at+UP*0.19,foot+UP*0.18):
 			continue
 		var slot := take_slot()
 		if not is_instance_valid(slot):

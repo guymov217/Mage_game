@@ -99,6 +99,12 @@ func _exit_tree() -> void:
 
 # ------------------------------------------------------------------------------------------------ the model (KnockbackModel)
 
+## A live Gravepost is a grip or a coat. The body can still be damaged.
+## Look up the provider by its short-lived lease, never by either seat.
+static func gravepost_speed(speed: float) -> float:
+	return minf(speed*Tuning.f("combo.anchored.knockback_mult"),Tuning.f("combo.anchored.max_shove_m")/Tuning.f("combo.anchored.brake_s"))
+
+
 static func school_k(school: String) -> float:
 	return KnockbackModel.school_k(school)
 
@@ -390,6 +396,9 @@ static func _push(k: Knockback, f: Fighter, P: float, way: Vector3, centre: Vect
 	var sk := absf(event_k(ev)) if ev != null else Tuning.f("knockback.tier_ref_k")
 	var tier := KnockbackModel.tier_for(P / M, sk, airborne, not blast)
 	dv = KnockbackModel.tier_cap(dv, tier, airborne)
+	if f.alive and f.has_meta(&"ord_gravepost"):
+		dv = gravepost_speed(dv)
+		tier = ROCK
 	var live := f.alive
 	var held := live and guarded(f)
 	if tier > STAGGER and held:
@@ -593,6 +602,9 @@ static func rune_push(f: Fighter, P: float, way: Vector3, lift: float, zone: Arr
 	# a school's extra push under a stagger for bolts, does not apply; a stagger is still held to knockback.stagger_dv_max)
 	var tier := tier_of(dv)
 	dv = KnockbackModel.tier_cap(dv, tier)
+	if f.alive and f.has_meta(&"ord_gravepost"):
+		dv = gravepost_speed(dv)
+		tier = ROCK
 	var fid := f.get_instance_id()
 	if tier > STAGGER and not fresh and guarded(f):
 		tier = STAGGER
@@ -906,6 +918,9 @@ static func _grip(k: Knockback, f: Fighter, P: float, way: Vector3, part: VoxelP
 	var dv := absf(soft_dv(P / M))
 	if not f.alive:
 		_grip_dead(k, f, [], way * dv, P, dv, at)
+		return
+	if f.has_meta(&"ord_gravepost"):
+		_push(k,f,P,way,Vector3.ZERO,part,at,false,null,false,true)
 		return
 	var airborne := f.in_air()
 	var tier := KnockbackModel.tier_for(P / M, school_k("telekinesis"), airborne, true)

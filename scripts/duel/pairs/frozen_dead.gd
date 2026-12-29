@@ -33,7 +33,7 @@ func _parts(own: bool) -> Array:
 				continue
 			var q := {"part":p,"piece":null}
 			var at := Hands.position(q)
-			if at.is_finite():
+			if at.is_finite() and court.is_ancestor_of(p) and not Hands.buried(self, at):
 				q.at = at
 				out.append(q)
 	return out

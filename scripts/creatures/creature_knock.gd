@@ -68,6 +68,9 @@ static func receive(k: Knockback, ev: HitEvent, c: Creature, part: VoxelPart, P:
 	var res := CreatureReactData.ladder(row, school, raw, sk, point, phase)
 	var dv := float(res[0])
 	var tier := int(res[1])
+	if c.alive and c.has_meta(&"ord_gravepost"):
+		dv = Knockback.gravepost_speed(dv)
+		tier = ROCK
 	var t := CreatureReactData.tiers(row, phase)
 	var live := c.alive
 	var held := live and rx.guarded()
@@ -97,7 +100,7 @@ static func receive(k: Knockback, ev: HitEvent, c: Creature, part: VoxelPart, P:
 		var weave: Variant = c.get_meta(&"ord_warp_weft")
 		if is_instance_valid(weave):
 			v = weave.stride(c,v)
-	var tk: bool = live and ev != null and school == "telekinesis" and ev.get_meta(&"mark_motion", school) == school
+	var tk: bool = live and ev != null and school == "telekinesis" and ev.get_meta(&"mark_motion", school) == school and not c.has_meta(&"ord_gravepost")
 	var info := {"f": c, "P": snappedf(P * take, 0.01), "dv": snappedf(dv, 0.001), "tier": tier, "dir": v.normalized() if v.length() > 0.0001 else way,
 		"at": at, "blast": blast, "tk": tk, "school": school, "v": v, "held": held, "creature": true, "mount": mount,
 		"take": snappedf(take, 0.001), "phase": phase, "raw": raw, "cut": ev != null and ev.kind == "cut", "part": String(part.part_name) if part != null else ""}

@@ -98,7 +98,7 @@ func imbue() -> void:
 			continue
 		if p.bleed <= float(cfg.heal_bleed) and (worst == null or p.bleed > worst.bleed):
 			worst = p
-	if worst != null:
+	if worst != null and not preload("res://scripts/duel/pairs/life_suture.gd").extract(worst):
 		worst.bleed = 0.0
 		note("mended", worst)
 		cue("root_creep", worst.global_position)
