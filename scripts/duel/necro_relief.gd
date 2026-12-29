@@ -14,8 +14,9 @@ const JADE := Color("65ffb4")
 static func reduced(owner_: Node) -> bool:
 	var root := owner_
 	while is_instance_valid(root):
-		if root is Courtyard:
-			return is_instance_valid(root.hud) and root.hud.reduce_motion
+		# Geometry also loads in the logic runner, without the live scene's autoloads.
+		if root.has_method(&"prefers_reduced_motion"):
+			return root.call(&"prefers_reduced_motion")
 		root = root.get_parent()
 	return false
 

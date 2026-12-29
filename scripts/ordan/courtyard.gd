@@ -24,6 +24,10 @@ var open_arena := false
 var relics: Variant # Only interactive college arenas own a prop controller.
 
 
+func prefers_reduced_motion() -> bool:
+	return is_instance_valid(hud) and hud.reduce_motion
+
+
 func can_read_trace(viewer: Wizard, source: Wizard) -> bool:
 	if is_instance_valid(source) and preload("res://scripts/duel/pairs/flare_reveal.gd").marked(source.f):
 		return true
