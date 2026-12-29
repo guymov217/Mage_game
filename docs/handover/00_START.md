@@ -1,6 +1,6 @@
 # Ordan · Continue here, Claude Code
 
-**29 December 2026, 23:05 Israel · 465 of 756 ordered pairs verified.** The count includes 285 earlier approvals and 180 focused local approvals. 291 remain, including one paused. The 408–457 films were verified and delivered. Eight approvals count toward the next 50. Next threshold 507, 42 more. No full merge test yet.
+**29 December 2026, 23:13 Israel · 465 of 756 ordered pairs verified.** The count includes 285 earlier approvals and 180 focused local approvals. 291 remain, including one paused. The 408–457 films were verified and delivered. Eight approvals count toward the next 50. Next threshold 507, 42 more. No full merge test yet.
 
 ## Open the right checkout
 
@@ -8,7 +8,7 @@ This documentation branch carries the handover only. The current code is in the 
 
 1. At the local Codex project root read the last entries of `work/ordan_continuity.md`. Run `git -C outputs/Mage_game worktree list`. Find `focusRelay29BG` on the dedicated development drive. Check `git status -sb` and `git log -3 --oneline` in the named worktrees. Preserve newer edits and active runs.
 2. From the project root run `python -B -X utf8 work/ordan_combo_status.py` to read the private evidence ledger. The BV and BW proofs are already in the private ledger. Use `nextBV29/proof_batch.py bv bw` from the BE worktree only if auditing them.
-3. If a worktree is missing, recover the pinned refs from the local Git common directory. A verified incremental backup beside the local and evidence directories, `Ordan-resume-465-BG0.bundle`, contains AW, AX, AT, AY, BA, AZ, BB, BC, BD, BE, BF and BG below. It requires `a6145c9b7599bf7a340a58fb196ec5a42562b53a` from `origin/game/aq-ar-proof-2026-12-29`. Run `git bundle verify <bundle>`, then `git bundle list-heads <bundle>`. Fetch selected refs into fresh recovery branches only. Backup SHA-256 `14ca866bc8c186ea0db161580c30df4daa7958c96c015dac60ce95391788427a`. Evidence and the orchestration scripts stay on the development machine.
+3. If a worktree is missing, recover the pinned refs from the local Git common directory. A verified incremental backup beside the local and evidence directories, `Ordan-resume-465-BI1.bundle`, contains AW, AX, AT, AY, BA, AZ, BB, BC, BD, BE, BF, BG, BH and BI below. It requires `a6145c9b7599bf7a340a58fb196ec5a42562b53a` from `origin/game/aq-ar-proof-2026-12-29`. Run `git bundle verify <bundle>`, then `git bundle list-heads <bundle>`. Fetch selected refs into fresh recovery branches only. Backup SHA-256 `830ef2c3a8df04d742a5f3e33b82ad99dde5d69d0856c9c40533ae52a20c95f7`. Evidence and the orchestration scripts stay on the development machine.
 
 ## Completed
 
@@ -20,14 +20,20 @@ BR and BS are closed. Final receipts `brlast`, `bsthree` and `bslast` added nine
 - BA5 corrected one rounded Fire → Sound Imbue. All 288 paid drawing cases and both opposing Bolt and Rune controls passed. AX2 closed 72 live audio cases and 32 bot duels. AY4 closed 48 camera cases including held beams. Siren's Wall now records the real cut, flinch and ringing post. Temporary selectors were removed in AZ5.
 - These are joined results from the pinned local revisions below. The source was carried into BB after checking all ten imported paths. Do not cherry-pick the camera, audio and repair branches again.
 
-## Resume here · BV and BW closed
+## BV and BW closed
 
 All 12 ordered pairs of Chaos with Fire, Ice, Water, Earth, Telekinesis and Air passed focused review. The private ledger includes `bv` and `bw`. Retain the existing actor, pen, camera and audio receipts.
 
 - BB1 and BF4 cover 288 paid drawing cases. The last fix separates the six alternating bends inside a Nova from a spiral, preserving Burst. BE5 passed the remaining frontal shield checks. Downburst comes from overhead, so the real frontal Cyclone was used for the Ward control. BE6 removed the temporary form selectors. The joined record contains 178 methods, 168 form rows and 24 additional controls. Blindness and shove are distinct from actual wounds.
 - BC3 verified 72 unique audio and hit cases across three runs. A soaked toad blocked fire. The dry target received the paid ray. The late Ice Star hit was confirmed on the same victim one physics tick after payoff. BC1 supplied 32 duels. BD3 closed 48 shots including held Rays. Both contact sheets and audio were reviewed. All results are local and span the pinned revisions.
 - The 408–457 release contains one sustained Ray per order in the short cut and 200 shots in the full cut. Both passed chapter, picture, stereo audio and complete decoding checks. Delivery is recorded in the ledger. The remaining two BV and all six BW orders begin the next film.
-- BG0 is a fresh worktree on BE6. It carries the BF4 recognizer, BD3 camera and visible chain changes, and BC3 audio probes. Nine additional paths were transferred. All 31 BE changes were preserved. Continue with the scoped preview from `nextBX29` and keep the prior proof files intact. Next groups BX and BY cover Nature with Earth, Telekinesis, Air and Blades, Chaos with Blades, and Ice with Animation, both directions. Leave full regression for final integration.
+- BG0 is a fresh worktree on BE6. It carries the BF4 recognizer, BD3 camera and visible chain changes, and BC3 audio probes. Nine additional paths were transferred. All 31 BE changes were preserved. Current groups BX and BY cover Nature with Earth, Telekinesis, Air and Blades, Chaos with Blades, and Ice with Animation, both directions. Leave full regression for final integration.
+
+## Resume here · BX and BY in progress
+
+BG1 registered all 35 new scripts after correcting the inherited Grove Wood seed call and the random range in Cold Shackle. The six focused jobs are in `focused29_BG1BXBY`. Two drawing jobs and two combat jobs started first. Run `nextBX29/retry_bj.py --plan` on closed jobs. The first failures include the timing of the Seam Roots wall impulse and Whistling Draw on a creature. Inspect the actual struck part and the debit before changing the tests. BJ is the repair worktree at BG1.
+
+BH1 has the isolated audio and duel queues. BI1 has the six BX camera orders including sustained Rays. Check active workers before launching any more jobs. No new BX or BY approvals yet. Keep the full regression for the merge.
 
 | Worktree | Branch | Pinned local commit |
 |---|---|---|
@@ -42,7 +48,9 @@ All 12 ordered pairs of Chaos with Fire, Ice, Water, Earth, Telekinesis and Air 
 | BD | game/bv-bw-contact-2026-12-29 | b88f026fa8f48c5a50db81fde1fa82eabf20d25d |
 | BE | game/bv-bw-repairs-2026-12-29 | 600be314751f60f607dde9a1d939fcf9b413a780 |
 | BF | game/bv-bw-pen-2026-12-29 | 68a15672c04aa0392ad5a1e84d83a32124ca738b |
-| BG | game/bx-by-focus-2026-12-29 | 8632808a6a1b25295a49c0a958182c7fe4f43b8c |
+| BG | game/bx-by-focus-2026-12-29 | 45b6fc16d0fb73464f781b62237b4673662c32fd |
+| BH | game/bx-by-sound-2026-12-29 | 7565611714eb045590ca426bcc951dfcfd5ddb5e |
+| BI | game/bx-by-contact-2026-12-29 | 7ca0916602a08420285d62beaf539c3e36df41e7 |
 
 ## Rules for each completed task
 
