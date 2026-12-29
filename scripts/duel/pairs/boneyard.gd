@@ -36,7 +36,10 @@ func _arrive(piece: SolidPieces.Piece,hit: Dictionary) -> void:
 	var at: Vector3 = hit.at
 	if is_instance_valid(hit.get("fighter")):
 		if _impact(hit.fighter,hit.part,at,hit.dir,k,false):
-			stamps.back()["floor_at"] = at
+			# TransmuteCast rechecks a floor point when this exact hit settles.
+			var below := ground(at)
+			if below.is_finite() and sees(at,below+UP*0.12):
+				stamps.back()["floor_at"] = below
 		return
 	elif hit.normal.y<0.53:
 		obstacle(SolidPieces.breakable_of(hit.get("collider")),at,hit.normal,hit.dir)

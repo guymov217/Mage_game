@@ -89,22 +89,25 @@ func test_bare_lane_grips_with_no_pollen_or_summons() -> void:
 
 func test_two_limbs_emit_but_share_one_damage_clock() -> void:
 	var m := await lab_match(BOOK[ID])
-	await lane(m,8.16,5.0)
+	await lane(m,6.87,5.0)
 	var f := m.wizard(1).f
 	var hits := gravity_hits(m,f,ORDER)
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
-		var left := cold_arm(m,foot_of(f)+Vector3.BACK*1.03)
-		var right: VoxelPart = f.by_name.forearmR
+		# Use two genuine remains while both wizards retain their wand arm.
+		var left := cold_arm(m,foot_of(f)+Vector3.BACK*0.89)
+		var donor := m.wizard(0).f
+		var right: VoxelPart = donor.by_name.forearmL
 		var keep := PackedInt32Array()
 		for i: int in right.fx.size():
 			if right.alive[i] and right.fy[i]<=3:
 				keep.append(i)
-		f.sever(right,{"removed":[],"severed":[]},keep,true)
+		donor.sever(right,{"removed":[],"severed":[]},keep,true)
 		right.freeze = true
-		right.global_position = foot_of(f)+Vector3.FORWARD*1.02+UP*0.21
-		if t.check(await until(HZ,func():return notes.get("count",0)>=2 and notes.has("poisoned")),"both real sources bloom"):
+		right.global_position = foot_of(f)+Vector3.FORWARD*0.89+UP*0.26
+		t.check(left!=right and left.severed and right.severed and left.alive_count>0 and right.alive_count>0,"two distinct severed sources")
+		if t.check(await until(HZ,func():return notes.get("count",0)>=2 and notes.has("poisoned")),"both real sources bloom, observed "+str(notes.keys())):
 			t.check(left.has_meta(&"ossuary_spent") and right.has_meta(&"ossuary_spent") and c.guards.is_empty(),"paid remains and no summon")
 			t.check(notes.ticks==1 and not notes.has("rooted"),"the overlap has no second first tick")
 			t.check(await until(HZ,func():return notes.ticks>=2 and hits.size()>=3),"later actual damage")

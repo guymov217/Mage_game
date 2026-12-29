@@ -52,7 +52,8 @@ func test_ossified_patch_is_brittle_and_stock_cannot_be_spent_twice() -> void:
 		var weights := {}
 		for p: VoxelPart in f.parts:
 			weights[p] = p.mass
-		var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
+		# A chest hit can bind the wand instead of marking a body patch.
+		var c := await cast_pair(m,BOOK[ID],"bolt",f.head.global_position)
 		if windy_paid(c,ID,"bolt"):
 			var notes: Dictionary = c.told
 			if t.check(await until(HZ,func():return notes.has("patch")),"the paid spear marked a real part"):

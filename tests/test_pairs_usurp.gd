@@ -207,7 +207,7 @@ func test_beast_reaction_requires_both_cell_loss_and_a_real_prop() -> void:
 	var d := await room("alchemy_toad")
 	var beast: Creature = d.active[0]
 	var id := beast.get_instance_id()
-	var before := beast.visual.cell_count()
+	var before: int = beast.visual.cell_count()
 	var c := await cast_at(d,beast,BOOK[ID],"bolt")
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told

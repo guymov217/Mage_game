@@ -111,10 +111,11 @@ func test_averting_only_beats_the_glare() -> void:
 	var w := m.wizard(1)
 	var f := w.f
 	var away := (f.torso.global_position-m.wizard(0).f.torso.global_position).slide(UP).normalized()
-	w.face_yaw = atan2(away.x,away.z)
+	# The live camera supplies the defender's facing while the opponent draws.
+	aim_at(m,f.torso.global_position+away*7.0,1)
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
 		if t.check(await until(2*HZ,func():return notes.has("flash")),"the paid point flashes"):
-			t.check(notes.has("averted") and notes.has("pressure") and not pairs_of(m).blinded(f),"a real impact with no blind behind the back")
+			t.check(notes.get("averted",-1)==f.get_instance_id() and notes.get("pressure",-1)==f.get_instance_id() and not pairs_of(m).blinded(f),"a real impact with no blind behind the back")
 	await Kit.close(self,m)

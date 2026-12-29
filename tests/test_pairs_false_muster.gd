@@ -159,7 +159,7 @@ func test_eviction_retires_only_the_image_of_that_grave() -> void:
 				if a.grave.get("piece")==other:
 					phantom = a
 			if t.check(is_instance_valid(phantom) and first.state==SolidPieces.GONE,"correct image and real body"):
-				var before := c.shades.size()
+				var before: int = c.shades.size()
 				m.court.solid.pieces.erase(other)
 				var replacement := _pile_chip(m,at+Vector3.FORWARD*1.13)
 				await Kit.steps(self,3)
