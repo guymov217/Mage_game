@@ -204,6 +204,13 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 	var serial: int = c.cast_id
 	check(ev.charged_at>=0.0 and ev.fired_at>ev.charged_at and ev.spec==c.spec,"separate manual charge and release")
 	var notes: Dictionary = c.told
+	# A live Cloud Pipe must remain held through its exit warning and
+	# the subsequent scan. The moving trial reports contact a tick later.
+	var gate_ray: bool = ray and id=="cloud_pipe"
+	var pipe: Node = c if gate_ray else null
+	var mouth := {}
+	if gate_ray:
+		hold_ticks = maxi(HOLD,roundi(HZ*Tuning.f("combo.space_exit_telegraph_s"))+roundi(HZ*0.20))
 	var blocked: Dictionary = c.blocked
 	var channel := {}
 	var fade_tick := -1
@@ -215,6 +222,10 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 	var by_blood := lead == "blood"
 	var drain := 0.0
 	for tick in HZ+hold_ticks-48:
+		if gate_ray and mouth.is_empty() and is_instance_valid(pipe) and pipe.gates.size()==1:
+			mouth = pipe.gates[0]
+			check(pipe.ev==ev and pipe.source==c.source and pipe.cast_id==serial and mouth.kind=="beam"
+				and mouth.exit.is_finite() and mouth.passes==0 and not mouth.open and mouth.due>pipe.age,"paid gate before the chime")
 		if ward and id=="cloud_pipe" and not flank and is_instance_valid(c) and c.gates.size()==1:
 			# Follow the visible mouth with the actual defending input before its pulse.
 			var gate: Dictionary = c.gates[0]
@@ -272,6 +283,9 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 		check(live.get(key,[]).size() == 1,"sample "+key)
 	if ray:
 		check(drain > 0 and contact_tick >= 0 and contact_tick < hold_ticks,"paid contact during hold")
+		if gate_ray:
+			check(not mouth.is_empty() and mouth.open and mouth.passes>=1 and notes.has("smoke")
+				and contact_tick>=roundi(HZ*Tuning.f("combo.space_exit_telegraph_s")),"actual held exit after the chime")
 		check(fade_tick > hold_ticks and stop_tick > fade_tick and not pen.beam_held()
 			and sd._streams.is_empty(),"fade and stop")
 	check(contact_tick>=0,"genuine contact after release")

@@ -43,7 +43,7 @@ func _open_cells(f: Fighter) -> int:
 # indirect world effects, so keep their dedicated evidence unchanged.
 # Use a clear side exit for the positive gate trials. The marble column
 # and low wall can seal both sides of the original lane at z=2.6.
-const OPEN_GATE_LANE := ["ember_drop", "backdraft", "sinkdoor", "cascade", "rubble_rain", "side_crush", "flank_draught", "kneecap", "rear_edge", "warp_weft"]
+const OPEN_GATE_LANE := ["ember_drop", "backdraft", "sinkdoor", "cascade", "rubble_rain", "side_crush", "flank_draught", "kneecap", "rear_edge", "warp_weft", "cloud_pipe"]
 const DIRECT_SWEEP := ["sundial", "wrench", "wand_scale", "scale_vertigo", "pyre", "emberhold", "undertide", "keelbone", "backstop", "bellows", "frozen_dead", "caltrops", "slingbone", "wall_wrestler", "bone_carrier", "dead_cut", "flare", "rainbow", "heat_mirage", "scrapwind", "sunstone", "spall", "glitter_wake", "thermal", "shutter", "wand_pinch", "glint", "surgical", "cautery", "regrowth", "cleansing", "healing_spring", "ball_chain", "root_wedge", "spring_breeze", "fan_leaf", "frost_cocoon", "rime_hoop", "wound_root", "razorleaf", "blood_plume", "scald", "scab_wind", "red_mist", "chilblain", "red_crust", "blood_bank", "wring", "ripsaw", "crimson", "blood_scent", "bruise_bleed", "sealed_flame", "pressed_brand", "laminar", "washdown", "impale", "force_ice", "through_blow", "bound_boulder", "even_step", "jetstream", "force_cube", "pry", "pure_edge", "unlace", "rekindle", "kiln", "time_crown", "salt_crust", "keystone_return", "hanging_rubble", "weathering", "held_breath", "frost_seed", "supercool", "boomerang", "stone_hands", "gilt_echo", "blade_clock", "cairn_heart", "low_ram", "furnace", "slag", "maelstrom", "deluge", "cairn", "meteor", "topple", "downburst", "ice_bowl", "downspike", "trawl", "palm_pin", "crease", "guillotine", "ember_drop", "backdraft", "sinkdoor", "cascade", "rubble_rain", "side_crush", "sail_gate", "flank_draught", "frozen_gate", "kneecap", "cover_pass", "rear_edge", "bronze_face", "bronze_rill", "clay", "daub", "fossil", "petrify", "winnow", "plumage", "sight_glass", "glass_run", "birdlime", "resin_crust", "steel_seam", "bristle", "fuelwood", "bonfire", "waterline", "engulf", "crate_wake", "broad_front", "rime_puck", "palm_press", "giant_palm", "tailoring", "bone_porter", "behemoth", "waxing", "felled_tree", "spark_fork", "hanging_lens", "balloon", "pinweight", "ar_bigfoot", "ar_cushion", "dusk_spire", "hopvine", "red_lens", "ar_seam", "battlement", "moraine", "inflate", "amber_hem", "echo_scale", "plummet_bulk", "drawing_well", "downbeat", "pitchglass", "warp_weft", "sleeve_gate", "lens_parade", "looming", "wild_draft", "prismatic_wager", "lopsided", "penlight", "rubber_carom", "springstep", "hare_snare", "heartwood", "giant_prop", "marching_prop", "blind_moon", "smoke_lid", "whisper_back", "cloud_spark", "ion_thread", "iron_soot", "iron_mark", "wraith", "shadow_hands", "night_vine", "dusk_moss", "dark_bleed", "red_shutter", "dark_wand", "blind_ribbon", "held_strike", "still_smoke", "heavy_smoke", "dark_well", "mirror_puff", "mute", "cloud_pipe", "shade_step", "fog_troupe", "doppelganger", "twilight_lottery", "dusk_draw", "blackout", "dark_adapt", "charcoal_print", "charcoal_dust"]
 const SweepCast := preload("res://scripts/duel/pairs/pair_cast.gd")
 
@@ -290,6 +290,12 @@ func _form(id: String, form: String) -> void:
 			if not witness.is_empty():
 				t.check(witness.affected and witness.struck.has(witness.target) and witness.landed,
 					"%s %s affected this opponent and landed its own blow" % [id, form])
+			if id == "fog_troupe":
+				t.check(told.get("pressure") == recipient_id and told.get("paid_off") == f and told.get("scale_hit") == 1.0,
+					"the paid illusion hit recoils on this receiver at unchanged scale")
+			if id == "cloud_pipe" and form in ["bolt", "beam", "rune"]:
+				t.check(told.has("exit") and told.has("smoke") and told.get("pressure") == recipient_id and told.get("paid_off") == f,
+					"one open mouth reaches the actual receiver")
 			t.check(fast > 0.7, "%s %s moves him: %.1f m/s" % [id, form, fast])
 			# (a light blow on a whole robe is the robe's to take: then it is the robe that must show it)
 			t.check(most > 0 or not torn.is_empty(), "%s %s takes matter: %d voxels, robe %s" % [id, form, most, torn.keys()])
