@@ -40,3 +40,13 @@ ray AVI bc12b972f6c9d46973e8e41a50be85fae104c0ecf0129cee77cb3c47ca966bd2
 ```
 
 Extra player-camera Bell Market sample, 59 s, exit 0. GAP=12 sets 12 m of horizontal X separation plus 0.9 m Z offset (12.034 m initially, before walking). Six PNGs SHA-256 `3edc394ff1b44a0aeb6566faab20d413e3253ba211bd3de404fcbbaf784a2608`. The green projectile stands out over the paving. At the far planter it merges with the foliage. Clean Bolt logged, no AP hit instrumentation in this supplemental view.
+
+## Continuous GL
+
+Same setup, fresh saves and X displays. `unset STILLS AT CAST SECOND FILM_ENDINGS GAP`, then `capture_bp movieStd ap_standard` and `capture_bp movieRay ap_ray` in separate shells. No quit timer. Initial standard frames 20–40 took 37.400 s (0.535 fps wall speed). Recording runs at fixed 30 fps with 120 Hz physics. Counts below are post-draw, with one accepted hit each.
+
+| Take | AP_LENS profile | Verified | Lens | Victim | Carrier | Effect | Bound → free (s) |
+| --- | --- | --- | ---: | ---: | ---: | ---: | --- |
+| Wide | render | true | 111 | 101 | 9 | 37 | 0.375 → 1.908 |
+
+Wide FILM take 1 ended on frame 183. Decoded AVI frames 74, 79, 82, 87, 96 and 110 (zero based) show the green launch, approach and a pale skeleton bracing the opponent beside the pillar. Fingers are hard to distinguish here.
