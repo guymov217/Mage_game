@@ -82,7 +82,9 @@ func test_seen_jaws_only_flip_strafe_and_light_clears_it() -> void:
 		var notes: Dictionary = c.told
 		if t.check(await until(HZ*2,func():return notes.has("confused")),"direct sight of the bite"):
 			var turn := Mind.current(f)
-			var front := Vector3(sin(f.torso.global_rotation.y),0.0,cos(f.torso.global_rotation.y))
+			# Movement is relative to the aiming direction even when the hit rotates the torso.
+			var yaw: float = m.wizard(1).face_yaw
+			var front := Vector3(sin(yaw),0.0,cos(yaw))
 			var side := front.cross(Vector3.UP)
 			var input := front+side+Vector3.UP*0.51
 			t.check(turn!=null and turn.drive(input).is_equal_approx(input-side*2.0) and not turn.panic_jump(),"forward movement and jumping remain mine")

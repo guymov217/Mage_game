@@ -139,13 +139,31 @@ func _crowded(id: String) -> void:
 	var owner_id := d.wizard.f.get_instance_id()
 	var near_: Creature = d.active[0]
 	var f := d.wizard.f
+	if id == "white_leash":
+		# Keep the moving tether in reach before the owner draws it.
+		var toward := (d.player()-near_.pos()).slide(UP).normalized()
+		f.teleport(near_.pos().slide(UP) + toward * 2.55, true)
+		await Kit.steps(self, 20)
 	var w := _watch_sweep(pairs_in(d), d.caster, near_, id, "imbue")
 	var c := await coat_in_room(d, near_, BOOK[id])
 	if not _paid_in_room(d, c, w, id, "imbue") or not t.check(c.lasting and c.coat > 0.0 and not w.affected and w.struck.is_empty(), id + " ready for a blow"):
 		await shut(d)
 		return
 	var axis := near_.brain.gaze_axis().slide(UP).normalized()
-	f.teleport(near_.pos().slide(UP) + axis * 1.09, true)
+	var approach := near_.pos().slide(UP) + axis * 1.09
+	if id in ["white_leash","locked_fold"]:
+		# Preserve the occupied shoulder or leash during the approach.
+		var start := foot_of(f)
+		var steps := maxi(1,ceili(start.distance_to(approach)/0.72))
+		for i: int in steps:
+			f.teleport(start.lerp(approach, float(i+1)/steps), true)
+			await Kit.steps(self, 12 if id == "white_leash" else 2)
+		if not t.check(is_instance_valid(c) and c.coat > 0.0 and c.pets.size() == 1 and c.pets[0].waiting
+				and not c.told.has("blocked") and not c.told.has("snapped"), "the companion is live before the farther attacker arrives"):
+			await shut(d)
+			return
+	else:
+		f.teleport(approach, true)
 	await Kit.steps(self, 3)
 	var enemy := d.spawn("alchemy_toad", d.player().slide(UP) + UP * near_.pos().y + axis * 1.43)
 	if not t.check(is_instance_valid(enemy) and enemy != near_ and enemy.alive and near_.alive and d.active.has(near_)
