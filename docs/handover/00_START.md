@@ -1,6 +1,6 @@
 # Ordan · Continue here, Claude Code
 
-**29 December 2026, 23:18 Israel · 465 of 756 ordered pairs verified.** The count includes 285 earlier approvals and 180 focused local approvals. 291 remain, including one paused. The 408–457 films were verified and delivered. Eight approvals count toward the next 50. Next threshold 507, 42 more. No full merge test yet.
+**29 December 2026, 23:22 Israel · 465 of 756 ordered pairs verified.** The count includes 285 earlier approvals and 180 focused local approvals. 291 remain, including one paused. The 408–457 films were verified and delivered. Eight approvals count toward the next 50. Next threshold 507, 42 more. No full merge test yet.
 
 ## Open the right checkout
 
@@ -8,7 +8,7 @@ This documentation branch carries the handover only. The current code is in the 
 
 1. At the local Codex project root read the last entries of `work/ordan_continuity.md`. Run `git -C outputs/Mage_game worktree list`. Find `focusRelay29BG` on the dedicated development drive. Check `git status -sb` and `git log -3 --oneline` in the named worktrees. Preserve newer edits and active runs.
 2. From the project root run `python -B -X utf8 work/ordan_combo_status.py` to read the private evidence ledger. The BV and BW proofs are already in the private ledger. Use `nextBV29/proof_batch.py bv bw` from the BE worktree only if auditing them.
-3. If a worktree is missing, recover the pinned refs from the local Git common directory. A verified incremental backup beside the local and evidence directories, `Ordan-resume-465-BI1.bundle`, contains AW, AX, AT, AY, BA, AZ, BB, BC, BD, BE, BF, BG, BH and BI below. It requires `a6145c9b7599bf7a340a58fb196ec5a42562b53a` from `origin/game/aq-ar-proof-2026-12-29`. Run `git bundle verify <bundle>`, then `git bundle list-heads <bundle>`. Fetch selected refs into fresh recovery branches only. Backup SHA-256 `830ef2c3a8df04d742a5f3e33b82ad99dde5d69d0856c9c40533ae52a20c95f7`. Evidence and the orchestration scripts stay on the development machine.
+3. If a worktree is missing, recover the pinned refs from the local Git common directory. A verified incremental backup beside the local and evidence directories, `Ordan-resume-465-BJ2.bundle`, contains AW, AX, AT, AY, BA, AZ, BB, BC, BD, BE, BF, BG, BH, BI and BJ below. It requires `a6145c9b7599bf7a340a58fb196ec5a42562b53a` from `origin/game/aq-ar-proof-2026-12-29`. Run `git bundle verify <bundle>`, then `git bundle list-heads <bundle>`. Fetch selected refs into fresh recovery branches only. Backup SHA-256 `71598fb94117cd24ee95628b53af68592e935ca85437283ffbaf8c3daace9915`. Evidence and the orchestration scripts stay on the development machine.
 
 ## Completed
 
@@ -31,9 +31,9 @@ All 12 ordered pairs of Chaos with Fire, Ice, Water, Earth, Telekinesis and Air 
 
 ## Resume here · BX and BY in progress
 
-BG1 registered all 35 new scripts after correcting the inherited Grove Wood seed call and the random range in Cold Shackle. All 288 paid first attempts passed on BG1, including the imperfect strokes. The local `nextBX29/proof_all_pen.py` confirmed 24 inputs per order, with no pen patch or retakes. Initial combat groups passed 93 of 112 methods. Wait for each remaining group to finish and use `nextBX29/retry_bj.py --plan` on the closed jobs. BJ starts at BG1. Check the floor clearance on Root Jack, shield contacts, Sawgrass recoil and the Whistling Draw splitting stone. Do not restart the drawing or combat groups.
+BG1 registered all 35 new scripts after correcting the inherited Grove Wood seed call and the random range in Cold Shackle. All 288 paid first attempts passed on BG1, including the imperfect strokes. The local `nextBX29/proof_all_pen.py` confirmed 24 inputs per order, with no pen patch or retakes. All BG1 jobs finished. Keep the 151 passing combat methods out of 178. BJ2 applies the first fixes to Root Jack, Seam Roots, Graft, Root Gate, Whistling Draw and Sawgrass. Check the BJ2by, BJ2jack and BJ2wood results individually before starting any missing groups. They cover 21 of the 27 outstanding methods. Next address two Springpost cases and four crowded Imbue cases on BJ. Keep the real attacker farther away than the innocent bystander.
 
-BH1 has the isolated audio and duel queues. BI1 has the six BX camera orders including sustained Rays. Check active workers before launching any more jobs. No new BX or BY approvals yet. Keep the full regression for the merge.
+BH1 had 65 of 72 successful audio cases before accounting for subsequent code changes. Recheck six Root Jack cases, the Glacier Heist Ray against Ward and directly affected controls. The duel queues are separate. BI1 records the six BX camera orders including sustained Rays. Correct the observer that stops sampling after the first response. Check active workers before launching any more jobs. No new BX or BY approvals yet. Keep the full regression for the merge.
 
 | Worktree | Branch | Pinned local commit |
 |---|---|---|
@@ -51,6 +51,7 @@ BH1 has the isolated audio and duel queues. BI1 has the six BX camera orders inc
 | BG | game/bx-by-focus-2026-12-29 | 45b6fc16d0fb73464f781b62237b4673662c32fd |
 | BH | game/bx-by-sound-2026-12-29 | 7565611714eb045590ca426bcc951dfcfd5ddb5e |
 | BI | game/bx-by-contact-2026-12-29 | 7ca0916602a08420285d62beaf539c3e36df41e7 |
+| BJ | game/bx-by-repairs-2026-12-29 | ccda62473ebfd3576c344aa9e9fc67dc40b8bceb |
 
 ## Rules for each completed task
 
