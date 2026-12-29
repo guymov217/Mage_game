@@ -39,8 +39,28 @@ func test_paid_beast_specific_contact() -> void:
 	await shut(d)
 
 
+func _friendly_lens() -> void:
+	var m := await duel()
+	await lane(m, 5.83, 5.0)
+	var f := m.wizard(1).f
+	for body: Fighter in [f, m.wizard(0).f]:
+		body.set_meta(&"duel_side", 0)
+		body.set_meta(&"duel_players", 4)
+	var hits := gravity_hits(m, f, ORDER)
+	var c := await cast_pair(m, BOOK[ID], "bolt", f.torso.global_position)
+	if windy_paid(c, ID, "bolt"):
+		var notes: Dictionary = c.told
+		await Kit.steps(self, HZ)
+		# PsychicGaze records the lens passing through a friend. No
+		# friendly brow is struck and no companion can change hands.
+		t.check(notes.has("passed") and hits.is_empty() and not notes.has("pressure")
+				and not notes.has("burned") and not notes.has("brow") and not notes.has("tame")
+				and not notes.has("turned") and not notes.has("bite"), "the lens passes a teammate harmlessly")
+	await Kit.close(self, m)
+
+
 func test_bot_opportunities() -> void:
-	await friendly_flue(ID,ORDER)
+	await _friendly_lens()
 	var m := await duel({"foe":"bot","bot_tier":5})
 	await lane(m,8.1,5.0)
 	if t.check(await until(HZ,func():return m.bot._pairs!=null),"book ready"):
@@ -75,6 +95,9 @@ func _steal(id: String,sky: bool) -> void:
 	await lane(m,6.74,5.0)
 	var owner := m.wizard(1).f
 	var caster := m.wizard(0).f
+	# The second seat keeps the six duel forms until its own paid
+	# pair's lab book is opened. Both hands still draw through input.
+	m.casters[1].forms_allowed = Pairs.forms_of(BOOK[id]).duplicate()
 	var first := await rival_casts(m,BOOK[id],"raise")
 	if windy_paid(first,id,"raise"):
 		var prior: Array = first.birds if sky else first.pets

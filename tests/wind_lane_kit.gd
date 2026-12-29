@@ -153,22 +153,28 @@ func windy_beast(id: String, stray: bool) -> void:
 	var beast: Creature = d.active[0]
 	var target := beast.get_instance_id()
 	var me := d.wizard.f
+	if id == "white_leash":
+		# The tether follows the wizard on foot. Set up in reach before
+		# drawing so that repositioning for the strike cannot snap it.
+		var toward := (d.player() - beast.pos()).slide(UP).normalized()
+		me.teleport(beast.pos().slide(UP) + toward * 2.55, true)
+		await Kit.steps(self, 20)
 	var c := await coat_in_room(d, beast, BOOK[id])
 	if windy_paid(c, id, "imbue"):
 		var marks: Dictionary = c.told
 		var applied := []
 		c.body_affected.connect(func(who: Fighter): applied.append(who.get_instance_id()))
 		var approach := Vector3(beast.pos().x, 0.0, beast.pos().z) + beast.brain.gaze_axis().slide(UP).normalized() * 1.41
-		if id in ["wyrm","size_thief","mantis","retriever","iron_beetle"]:
-			# Move the wizard in short steps so the live shoulder hull can sweep
+		if id in ["wyrm","size_thief","mantis","retriever","iron_beetle","locked_fold","juggler","fish","white_leash"]:
+			# Move the wizard in short steps so the live companion can sweep
 			# the path. A single long teleport breaks the coat before the blow.
 			var start := foot_of(me)
 			var steps := maxi(1,ceili(start.distance_to(approach)/0.72))
 			for i: int in steps:
 				me.teleport(start.lerp(approach,float(i+1)/steps),true)
-				await Kit.steps(self,2)
+				await Kit.steps(self,12 if id == "white_leash" else 2)
 			if not t.check(is_instance_valid(c) and c.coat>0.0 and c.pets.size()==1 and c.pets[0].waiting
-					and not marks.has("blocked") and applied.is_empty(),"the shoulder animal stays live until the strike"):
+					and not marks.has("blocked") and not marks.has("snapped") and applied.is_empty(),"the companion stays live until the strike"):
 				await shut(d)
 				return
 		else:
