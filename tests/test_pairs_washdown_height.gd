@@ -88,7 +88,10 @@ static func _land_bell(suite: Node, d: CreatureDirector, a: Creature) -> bool:
 			print("MOUNT_UNREADY ",attempt," mana=",d.caster.pool.mana)
 			await Kit.steps(suite,40)
 			continue
-		await Kit.steps(suite,4)
+		# A room may be entered on either side of its first physics tick.
+		# Line up the actual trigger with the same phase of the swinging yoke.
+		var aim_ticks := clampi(roundi(1.7 * HZ) + 4 - roundi(d.caster.charge.ev.charged_at * HZ), 1, 4)
+		await Kit.steps(suite,aim_ticks)
 		suite.look(d,_point_on_mount(suite,d,a))
 		ci.press(ci.wand_hand())
 		await suite.until(22,func():return hits.size()>prior or not a.alive)
@@ -112,6 +115,9 @@ static func _land_bell(suite: Node, d: CreatureDirector, a: Creature) -> bool:
 		return false
 	var down: bool = await suite.until(5*HZ,func():return is_instance_valid(a) and a.alive and bool(brain.get("fallen")))
 	if not down:
+		print("MOUNT_UNLANDED alive=",is_instance_valid(a) and a.alive," finished=",d.finished,
+			" state=",a.memory.get("state","") if is_instance_valid(a) else "gone",
+			" reason=",a.memory.get("died","") if is_instance_valid(a) else "freed")
 		return false
 	await Kit.steps(suite,20)
 	return is_instance_valid(a) and a.alive and float(brain.call("_mount_lost"))>=0.5 and bool(brain.get("fallen"))

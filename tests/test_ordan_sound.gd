@@ -416,8 +416,11 @@ func test_ray_loop_releases_when_the_owner_is_freed() -> void:
 	if t.check(sd._streams.size() == 1, "a live guest Ray owns a single bed"):
 		var p: AudioStreamPlayer3D = sd._streams[0].player
 		t.check(sd.busy(p) and (p.stream as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD, "the held stream loops")
+		var anchor: Callable = sd._streams[0].info.follow
+		t.check(anchor.is_valid() and anchor.call() == beam.tip(), "the sound follows the live tip")
 		beam.queue_free()
 		await _frames(36)
+		t.check(not is_instance_valid(beam) and anchor.call() == null, "a late fading frame leaves the last real position alone")
 		t.check(sd._streams.is_empty() and not sd.busy(p), "no hum after the replica disappears")
 	else:
 		beam.queue_free()

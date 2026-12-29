@@ -593,12 +593,15 @@ func attach_beam(spec: SpellSpec, beam: BeamFx, who: String) -> void:
 			return
 		if ch.ev != null and ch.ev.spec == spec:
 			ch.source = beam
-			ch.info.follow = _beam_tip.bind(beam)
+			ch.info.follow = _beam_tip.bind(weakref(beam))
 			return
 	_start_ray(spec.subject, who, beam, null, beam.tip())
 
 
-func _beam_tip(beam: BeamFx) -> Variant:
+## The fade can outlive the field. Binding a freed BeamFx directly would
+## fail argument validation before we could return null and hold position.
+func _beam_tip(source: WeakRef) -> Variant:
+	var beam := source.get_ref() as BeamFx
 	return beam.tip() if is_instance_valid(beam) and not beam.is_queued_for_deletion() else null
 
 
@@ -610,7 +613,7 @@ func _start_ray(subject: String, who: String, source: Node, ev: CastEvent, at: V
 	if source is Caster and is_instance_valid(source.wizard):
 		anchor = _tip.bind(source.wizard)
 	elif source is BeamFx:
-		anchor = _beam_tip.bind(source)
+		anchor = _beam_tip.bind(weakref(source))
 	var loop := play("spell.%s.ray" % subject, anchor, who)
 	if loop != null:
 		channel.player = loop

@@ -233,7 +233,7 @@ func _touch(f: Fighter, p: VoxelPart, at: Vector3, dir: Vector3, root: Vector3) 
 	coils[id] = {"id": id, "f": f, "p": p, "a": side, "out": p.global_basis.inverse() * -way,
 		"root": root, "axis": axis, "toward": toward, "start": f.torso.global_position,
 		"born": age, "end": age + span, "next": age + float(cfg.settle_s), "teeth": 0,
-		"tight": 0.0, "last": age, "ease": 0.0}
+		"tight": 0.0, "last": age, "ease": 0.0, "slack_until": 0.0}
 	note("coil", f)
 	cue("stone_whistle", at)
 
@@ -325,8 +325,17 @@ func _wind(q: Dictionary, dt: float) -> void:
 	if relaxing:
 		q.ease += maxf(inward, -away) * dt
 		q.tight = 0.0
+		# A few recoil ticks can interrupt a real step. Keep the first
+		# tooth off the sleeve briefly once the loop is halfway undone.
+		# Only measured inward speed adds distance or frees the victim.
+		if int(q.teeth) == 0 and float(q.ease) >= float(cfg.release_m) * 0.5 and not f is Creature:
+			q.slack_until = age + float(cfg.settle_s) / 6.0
 		if float(q.ease) >= float(cfg.release_m):
 			_part(q, "slack")
+		return
+	if away >= float(cfg.slack_mps):
+		q.slack_until = 0.0
+	if age < float(q.slack_until):
 		return
 	# Do not feed recoil into the first pass.
 	if age < float(q.born) + float(cfg.settle_s):
