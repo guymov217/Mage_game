@@ -709,6 +709,39 @@ static func _shallow_bars(p: PackedVector2Array) -> PackedVector2Array:
 	return out
 
 
+# A lightning zigzag and a mirrored S cover similar pixels. Only the
+# zigzag makes two tight reversals joining three straight strokes.
+# Check traversal and corner positions before discounting the S.
+static func _angular_z(pts: PackedVector2Array, box: Rect2) -> bool:
+	if pts.size() < 7 or minf(box.size.x,box.size.y) < 1.0:
+		return false
+	var span := pts[-1] - pts[0]
+	if absf(span.x) < box.size.x*0.68 or absf(span.y) < box.size.y*0.68:
+		return false
+	var top := Vector2(pts[-1].x,pts[0].y)
+	var bottom := Vector2(pts[0].x,pts[-1].y)
+	var a := 0
+	var b := 0
+	for i in range(1,pts.size()-1):
+		if pts[i].distance_squared_to(top) < pts[a].distance_squared_to(top):
+			a = i
+		if pts[i].distance_squared_to(bottom) < pts[b].distance_squared_to(bottom):
+			b = i
+	if a < 2 or b < a+2 or b > pts.size()-3:
+		return false
+	var h := box.size.length()
+	if pts[a].distance_to(top) > 0.17*h or pts[b].distance_to(bottom) > 0.17*h:
+		return false
+	var begin := 0
+	for end_at: int in [a,b,pts.size()-1]:
+		var dir := pts[begin].direction_to(pts[end_at])
+		for i in range(begin+1,end_at):
+			if absf(dir.cross(pts[i]-pts[begin])) > h*0.087:
+				return false
+		begin = end_at
+	return true
+
+
 func _glyph(pts: PackedVector2Array, sr: Dictionary, syms: Array, opts: Dictionary, strict: float, inner_stops: Array, skip_last_stop: int) -> RecognitionResult.Glyph:
 	var g := RecognitionResult.Glyph.new()
 	g.bbox = _bbox(pts)
@@ -758,6 +791,8 @@ func _glyph(pts: PackedVector2Array, sr: Dictionary, syms: Array, opts: Dictiona
 		gap_r = q.score_from_distance(float(sr.get("distance", INF))) - q.score_from_distance(float(sr.get("runner_up_distance", INF)))
 		if label != String(sr.get("label", "")):
 			gap_r = conf - g.runner_up_confidence
+	if label == "Z" and g.runner_up == "S" and conf >= 0.75 and _angular_z(pts,g.bbox):
+		gap_r = maxf(gap_r, _ambiguity)
 	var gap := minf(gap_r, float(sr.get("cut_gap", 1.0)))
 	# the penalty takes an ambiguous reading down INTO the mixture band and no further ("0.45 עד 0.65, ושני סמלים קרובים:
 	# תערובת"; "מתחת ל-0.45 הקסם מתפורר"): a near tie of two well-drawn symbols is their mixture, never a crumble or a
@@ -1132,6 +1167,15 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			if int(lp["loops"]) > 0:
 				mpts = lp["pts"]
 			sr = _search(mpts, syms, opts, strict, [], -1, need)
+		# A last bar or tooth can be straight enough to look like a flick.
+		# Keep the stronger complete sign at handwriting speed. Preserve
+		# deliberate acceleration and the pause before a charged release.
+		if k0 > f.first_k and best.kind == "burst" and hy.ending == "bolt" and hy.kind in ["along", "corner"] \
+				and inner_stops.is_empty() and sj < 0 and int(best.loops) == 0 and int(lp.loops) == 0 \
+				and sr0.label != "" and sr.label != "" and conf0 >= 0.90 and conf0 > float(sr.score) + (0.0 if sr.label == sr0.label else _hook_clear):
+			var written_s: float = P.ts[-1] - P.ts[hy.cut]
+			if written_s > 0.0 and total - cum[hy.cut] < _jump * glyph_speed * f.h * written_s:
+				continue
 		# Tracing back along a bar can register a brief stop at its
 		# upper end. At ordinary writing speed, keep the stronger
 		# complete sign instead of carving a Rune out of its last line.
