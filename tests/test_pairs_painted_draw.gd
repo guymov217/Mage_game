@@ -91,10 +91,23 @@ func test_rolling_a_second_illusion_has_no_stacked_multiplier() -> void:
 
 
 func test_ranked_room_uses_its_own_single_multiplier() -> void:
-	var m := await lab_match(BOOK[ID],{"seed":mirror_seed(ORDER,"arcane"),"ranked":true})
+	# Ranked rooms exclude unique pairs. Only an eligible room may pay for this roll.
+	var deal := mirror_seed(ORDER,"arcane")
+	var ranked := await lab_match(BOOK[ID],{"seed":deal,"ranked":true})
+	t.check(ranked.opts.get("ranked",false) and Pairs.Rooms.of_match(ranked.court)==null and not is_instance_valid(pairs_of(ranked)),"ranked matches never install unique pairs")
+	await Kit.close(self,ranked)
+	var cap := Tuning.f("chaos.power_ranked")
+	var gain := Tuning.f("chaos.power")
+	t.check(is_equal_approx(cap,1.25) and cap<gain,"ranked rolls where allowed have a distinct lower ceiling")
+	var m := await lab_match(BOOK[ID],{"seed":deal})
 	await lane(m,6.22,5.0)
-	var c := await cast_pair(m,BOOK[ID],"bolt",m.wizard(1).f.torso.global_position)
+	var f := m.wizard(1).f
+	var hits := gravity_hits(m,f,ORDER)
+	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
 		paid_mirror(c,ORDER)
-		t.check(is_equal_approx(c.boost,Tuning.f("chaos.power_ranked")),"ranked power never multiplies with doubled-school power")
+		t.check(not m.opts.get("ranked",false) and c.settled=="illusion+arcane" and is_equal_approx(c.boost,gain),"one ordinary room multiplier for the paid card")
+		var notes: Dictionary = c.told
+		await Kit.steps(self,HZ)
+		t.check(hits.size()==1 and notes.get("true_color")=="arcane","the native card struck the real opponent once")
 	await Kit.close(self,m)

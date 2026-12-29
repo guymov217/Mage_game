@@ -120,13 +120,16 @@ func test_interrupting_a_charge_cleans_the_skin() -> void:
 
 
 func test_a_catcher_keeps_the_real_prop_after_its_silhouette_and_caster_retire() -> void:
-	var m := await duel()
+	var m := await lab_match(BOOK.catcher,{"foe":"still","pairs_both_seats":true})
 	await lane(m,8.0,5.0)
 	var me := m.wizard(0).f
 	var rival := m.wizard(1).f
+	var bench := _approach_stock(m.court,foot_of(rival),Vector3.LEFT)
+	var stock_id := bench.get_instance_id()
+	await Kit.steps(self,2)
 	var spot := foot_of(me).lerp(foot_of(rival),0.23)
 	var sentry := await cast_pair(m,BOOK.catcher,"raise",spot)
-	if not t.check(is_instance_valid(sentry) and sentry.ev.mana_after<sentry.ev.mana_before and not sentry.mitts.is_empty(),"a paid shoulder sentry"):
+	if not t.check(is_instance_valid(sentry) and sentry.spec.form=="raise" and sentry.ev.mana_after<sentry.ev.mana_before and not sentry.mitts.is_empty(),"a paid shoulder sentry"):
 		await Kit.close(self,m)
 		return
 	var state: Dictionary = sentry.told
@@ -134,6 +137,7 @@ func test_a_catcher_keeps_the_real_prop_after_its_silhouette_and_caster_retire()
 	var prop := await rival_casts(m,BOOK[ID],"bolt")
 	if windy_paid(prop,ID,"bolt"):
 		var marks: Dictionary = prop.told
+		t.check(prop.prop.get("id",-1)==stock_id and marks.has("lifted"),"the rival lifted the real lane prop")
 		if t.check(await until(HZ,func():return marks.has("dressed") and not prop.thrown.is_empty()),"one dressed sweep"):
 			var p: SolidPieces.Piece = prop.thrown[0]
 			var original := p.id

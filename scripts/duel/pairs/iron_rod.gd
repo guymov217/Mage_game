@@ -39,7 +39,9 @@ func _impact(f: Fighter,p: VoxelPart,at: Vector3,d: Vector3,k: float,_frozen: bo
 	note("pressure",f.get_instance_id())
 	if spec.form=="imbue":
 		note("returned",f.get_instance_id())
-	rider(f,p,at,flat,k)
+	# Bind this exact blow to the inherited physical pin receipt. Only a
+	# surviving struck part that holds the spent slug bears its weight.
+	_reserve_front(f,p,h)
 	flare(h.point,1.0)
 	return true
 

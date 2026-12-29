@@ -76,6 +76,8 @@ func _story_receipt(c: Node, id: String, form: String) -> bool:
 
 func beast_bolt_and_coat(id: String) -> void:
 	for form: String in ["bolt", "imbue"]:
+		if not _cd_diagnostic_form(id, "toad", form):
+			continue
 		var d := await room("alchemy_toad")
 		var a: Creature = d.active[0]
 		if id=="springpost" and form=="bolt":
