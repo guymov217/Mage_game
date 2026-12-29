@@ -1118,7 +1118,7 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 		return _finish_final(_burst(pts, burst_loops, syms, opts, strict, 0.0), f, k0, k1, inner_stops, syms, opts, strict)
 	# When the flat top of a hook falls on either side of a sampled
 	# corner, the corner and its trailing edge can both read as Rune.
-	# A crossed hook_glyph ending hook_before a genuine hairpin scores better.
+	# A crossed glyph ending before a genuine hairpin scores better.
 	if k0 > f.first_k and inner_stops.is_empty() and _has_power("imbue") and corners.size() >= 2 \
 			and hyps.size() == 2 and hyps.all(func(h: Dictionary) -> bool: return h.ending == "rune"):
 		var hook_start := int(corners[-2].i)
@@ -1143,6 +1143,8 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 					hyps.push_front({"kind":"corner", "cut":hook_start, "ending":"imbue", "cue":1.0, "charge":0.0,
 						"p":0.75 + 0.25 * minf(1.0, hook_back.length() / (0.5 * hook_size)), "dir":hook_back.normalized(), "gpts":hook_glyph,
 						"closes":false, "xloops":0, "apex":hook_peak, "stop_cue":false, "tail_need":INF})
+	if k0 > f.first_k and sj >= 8 and inner_stops.is_empty() and f.final_hold < _beam_hold and _has_power("imbue"):
+		_short_crossbar(hyps, pts, P.ts, glyph_speed * f.h, sj, stroke.caster_screen, syms, opts, strict)
 	# A flat return can have a short bridge between the two legs.
 	if k0 > f.first_k and inner_stops.is_empty() and hyps.size() == 1 and _has_power("imbue") \
 			and hyps[0].kind == "straight" and hyps[0].ending == "rune" and sj >= 8 \
@@ -2443,6 +2445,45 @@ func _square_fold(hyps: Array, corners: Array, pts: PackedVector2Array, caster: 
 		"p": 0.75 + 0.25 * minf(1.0, back.length() / (0.5 * size)), "dir": back.normalized(), "gpts": glyph,
 		"closes": false, "xloops": 0, "apex": tip, "stop_cue": false, "tail_need": INF})
 	_return_over_line(hyps, corners, syms, opts, strict)
+
+
+## A fast hook can reverse across one short sideways stroke. Its
+## descent alone looks like a Rune. Require the two fast legs, a
+## separate crossbar and an intact sign before preferring the hook.
+func _short_crossbar(hyps: Array, pts: PackedVector2Array, times: PackedFloat32Array, pace: float, bend: int, caster: Vector2, syms: Array, opts: Dictionary, strict: float) -> void:
+	var tip := bend + 1
+	if pace <= 0.0 or bend < 8 or tip + 3 >= pts.size() or times[-1] <= times[tip]:
+		return
+	if not hyps.any(func(h: Dictionary) -> bool: return h.ending == "rune" and absi(int(h.cut) - tip) <= 1):
+		return
+	var bar := pts[tip] - pts[bend]
+	var back := pts[-1] - pts[tip]
+	if back.length() < pace * _jump * (times[-1] - times[tip]) or _bow_of(pts.slice(tip)) > _bow \
+			or absf(absf(rad_to_deg(bar.angle_to(back))) - 90.0) > _corner:
+		return
+	# Follow the rising leg up to the first change of pace or heading.
+	for cut: int in range(bend - 2, 4, -1):
+		var dt := times[bend] - times[cut]
+		var out := pts[bend] - pts[cut]
+		if dt <= 0.0 or out.length() < pace * _jump * dt or _bow_of(pts.slice(cut, tip)) > _bow:
+			break
+		if absf(rad_to_deg(out.angle_to(back))) < 180.0 - _corner:
+			continue
+		var glyph := pts.slice(0, cut + 1)
+		var bounds := _bbox(glyph)
+		var scale := bounds.size.length()
+		if out.length() < _tail_min * scale or bar.length() < 0.5 * _imbue_out * scale or bar.length() > _imbue_out * scale:
+			continue
+		var fold := _classify_tail(pts.slice(cut), glyph, bounds, caster, {"stop":false})
+		if fold.get("ending", "") != "imbue" or absi(cut + int(fold.apex) - bend) > 1:
+			continue
+		var sign_read := _search(glyph, syms, opts, strict)
+		if sign_read.label == "" or float(sign_read.score) < 0.90:
+			continue
+		hyps.push_front({"kind":"corner","cut":cut,"ending":"imbue","cue":1.0,"charge":0.0,
+			"p":0.75 + 0.25 * float(fold.len),"dir":fold.dir,"gpts":glyph,"closes":false,
+			"xloops":0,"apex":bend,"stop_cue":false,"tail_need":INF})
+		return
 
 
 ## The wrist rounds a short bridge above the returning stroke. Both

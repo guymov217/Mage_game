@@ -348,6 +348,13 @@ func flash(out: Array,a: Vector3,b: Vector3,tint: Color,k: float,key: int) -> vo
 func paint(out: Array) -> void:
 	if retired:
 		return
+	if held>=0.0 and not jet.is_empty():
+		# The pale leader stays on the held wand. Charged arcs still
+		# follow their own conductive routes and timing.
+		for i in 8:
+			var a: Vector3 = jet.from.lerp(jet.to,i/8.0)
+			var b: Vector3 = jet.from.lerp(jet.to,(i+1)/8.0)
+			Ink.line(out,a,b,0.079,SKY if spec.subject=="illusion" else WHITE,1.07)
 	for q: Dictionary in arcs:
 		flash(out,q.a,q.b,GOLD,1.21,5)
 	for p: Vector3 in posts:

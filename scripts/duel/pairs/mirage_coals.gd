@@ -318,6 +318,10 @@ func _bed(out: Array,q: Dictionary,hot: bool,t: float) -> void:
 		var h := (1.43 if q.tall else 0.66)*(1.0-0.059*j)
 		if hot:
 			h *= 1.07+0.14*sin(j*2.8+t*8.2)
+		# Under a held false channel the embers spread along the floor.
+		# Keep the real bed and its copies below the airborne strands.
+		if not pure and not q.tall and not jet.is_empty():
+			h *= 0.59
 		out.append(VoxelShape.cube(foot+UP*0.061,0.177,Auburn if hot else Iris,0.34))
 		_plume(out,foot,h*scale_,hot,j,t)
 
@@ -352,6 +356,10 @@ func paint(out: Array) -> void:
 			var dest: Vector3 = jet.to+(_split(i-1)*float(cfg.split_m) if i else Vector3.ZERO)
 			var count := clampi(ceili((jet.from as Vector3).distance_to(dest)/0.089),12,196) if i==0 else 42
 			for j in count:
+				# A flicker of the purple doubles exposes the live golden
+				# thread when the four rays overlap from a side view.
+				if i>0 and (j+int(t*12.0)+i)%4==0:
+					continue
 				var u := j/float(count)
 				var coal := (White if fposmod(u*5.0-t,1.0)<0.18 else Flame) if i==0 else Iris
 				out.append(VoxelShape.cube(jet.from.lerp(dest,u)+UP*0.039*sin(j+t*7.0),0.108,coal,1.17 if i==0 else 0.87))

@@ -136,8 +136,11 @@ func busy() -> bool:
 
 func _plane(out: Array,a: Vector3,b: Vector3,t: float) -> void:
 	var axis := a.direction_to(b)
-	for i in 7:
-		var u := fposmod(i/7.0+t*1.7,1.0)
+	# Leave a gap between successive groups of false cuts so each
+	# can be followed independently of the unbroken saw underneath.
+	var count := 4 if not saw.is_empty() else 7
+	for i in count:
+		var u := fposmod(i/float(count)+t*1.7,1.0)
 		Art._crescent(out,a.lerp(b,u),axis,0.52,0.21,t,4)
 
 

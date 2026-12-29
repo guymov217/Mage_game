@@ -109,3 +109,13 @@ func spark(at: Vector3,r: float) -> void:
 func _exit_tree() -> void:
 	retire()
 	super()
+
+
+func paint(out: Array) -> void:
+	super(out)
+	if held<0.0 or retired or jet.is_empty():
+		return
+	for j in 9:
+		var a: Vector3 = jet.from.lerp(jet.to,j/9.0)
+		var b: Vector3 = jet.from.lerp(jet.to,(j+1)/9.0)
+		Ink.line(out,a,b,0.084,IRIS if j%3==0 else Color("ddf2ff"),1.07)

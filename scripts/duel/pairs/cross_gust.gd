@@ -261,7 +261,8 @@ func paint(out: Array) -> void:
 			continue
 		var ink := MINT if revealed else LILAC.lerp(MINT,0.58)
 		if spec.form=="beam":
-			Ink.line(out,q.a,q.bend,0.093,ink)
+			for j in 7:
+				Ink.line(out,q.a.lerp(q.bend,j/7.0),q.a.lerp(q.bend,(j+1)/7.0),0.093,ink,1.02)
 			Ink.line(out,q.bend,q.b,0.121,ink)
 			coil(out,q.b,q.d,0.22,ink)
 		elif spec.form in ["wall","raise","rune","nova"]:

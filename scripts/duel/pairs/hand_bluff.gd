@@ -23,6 +23,8 @@ var done := false
 
 
 func start() -> void:
+	# Keep the visual tether until release. Seedstone still spends one contact.
+	sustain_lash = true
 	volley = spec.subject=="illusion"
 	quiet = is_instance_valid(court.hud) and court.hud.reduce_motion
 	var reach := Tuning.f("combo.illusion_tk.reach_m") if volley else Tuning.f("telekinesis.reach")
@@ -525,6 +527,11 @@ func paint(out: Array) -> void:
 		_chunk(out,a,flat_aim(),bool(q.heavy),true)
 		Hand.palm(out,a-UP*0.16,flat_aim(),0.35,0.81)
 	if held>=0.0 and not lash.is_empty():
+		const TetherInk := preload("res://scripts/duel/pairs/wing_etch.gd")
+		for j in 9:
+			var at: Vector3 = lash.from.lerp(lash.to,j/9.0)
+			var to: Vector3 = lash.from.lerp(lash.to,(j+1)/9.0)
+			TetherInk.line(out,at,to,0.086,Color("d4bcff") if volley else Color("9adfff"),1.07)
 		var u := fposmod(t/float(cfg.read_s),1.0)
 		var spot: Vector3 = lash.from.lerp(lash.to,u)
 		Hand.palm(out,spot,lash.dir,0.35,0.69)

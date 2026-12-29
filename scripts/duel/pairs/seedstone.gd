@@ -4,6 +4,7 @@ extends "res://scripts/duel/pairs/pair_forms.gd"
 const Bloom := preload("res://scripts/duel/pairs/earth_bloom.gd")
 var posts := []
 var lash := {}
+var sustain_lash := false
 var pulse := []
 var _contacted := false
 var _reply := {}
@@ -191,7 +192,7 @@ func work(dt: float) -> void:
 		if p.ward_hit and not told.has("ward"):
 			note("ward")
 	if held >= 0.0:
-		if held > float(cfg.stream_s):
+		if not sustain_lash and held > float(cfg.stream_s):
 			held = -1.0
 			lash = {}
 		else:

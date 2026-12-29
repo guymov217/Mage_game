@@ -27,6 +27,8 @@ var quiet := false
 
 
 func start() -> void:
+	# Keep the visual tether until release. Seedstone still spends one contact.
+	sustain_lash = true
 	heavy = spec.subject=="earth"
 	quiet = is_instance_valid(court.hud) and court.hud.reduce_motion
 	super()
@@ -472,9 +474,13 @@ func paint(out: Array) -> void:
 	if not lash.is_empty() and held>=0.0:
 		for i: int in (1 if heavy or exposed else 4):
 			var dest: Vector3 = lash.to+(_side(i-1)*float(cfg.split_m) if i else Vector3.ZERO)
-			for j in 29:
-				var tip: Vector3 = lash.from.lerp(dest,j/29.0)
-				out.append(VoxelShape.cube(tip,0.119,Chalk if i==0 else Glint,0.71))
+			# The duplicate stones share a pulse, separate from the
+			# solid continuous path. All three plates keep their own end.
+			var chips := clampi(ceili((lash.from as Vector3).distance_to(dest)/0.105),12,176) if i==0 else 6
+			for j in chips:
+				var shift := 0.0 if i==0 or quiet else fposmod(age*1.9,1.0)
+				var tip: Vector3 = lash.from.lerp(dest,(j+shift)/float(chips))
+				out.append(VoxelShape.cube(tip,0.119,Chalk if i==0 else Glint,1.07 if i==0 else 0.71))
 	if warning.is_finite() or not trap.is_empty():
 		var at: Vector3 = warning if warning.is_finite() else trap.at
 		_rune(out,at,true)

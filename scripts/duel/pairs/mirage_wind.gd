@@ -197,5 +197,9 @@ func paint(out: Array) -> void:
 			var a: Vector3 = q.from+q.dir*q.tail
 			var b: Vector3 = q.from+q.dir*q.head
 			if a.distance_to(b)>0.021:
-				Ink.line(out,a,b,0.089,WHITE)
+				if not steady.is_empty() and is_same(q,steady):
+					for j in 10:
+						Ink.line(out,a.lerp(b,j/10.0),a.lerp(b,(j+1)/10.0),0.089,WHITE,1.03)
+				else:
+					Ink.line(out,a,b,0.089,WHITE)
 				coil(out,b,q.dir,0.32,MINT)
