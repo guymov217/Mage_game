@@ -16677,5 +16677,617 @@
         "why": "Fly over low cover to the distant target"
       }
     ]
+  },
+  "earth+beasts": {
+    "script": "res://scripts/duel/pairs/mole.gd",
+    "tuning": "lab.mole",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Drive off the rush and turn up the paving"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Set a burrow under the runner"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Open a crater below the planted foe"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Throw a burrowing stone across the lane"
+      }
+    ]
+  },
+  "beasts+earth": {
+    "script": "res://scripts/duel/pairs/stone_box.gd",
+    "tuning": "lab.stone_box",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Ram the nearby rival before they turn"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Roll a low barricade across the runner"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Line up a tumbling ram"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Tumble toward a far foe and leave cover"
+      }
+    ]
+  },
+  "ice+beasts": {
+    "script": "res://scripts/duel/pairs/ice_egg.gd",
+    "tuning": "lab.ice_egg",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Fan three frozen eggs across the rush"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Hatch a trap at the next step"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Keep an egg chilled on the planted rival"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Lodge a delayed egg in a distant foe"
+      }
+    ]
+  },
+  "beasts+ice": {
+    "script": "res://scripts/duel/pairs/skater.gd",
+    "tuning": "lab.skater",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Carve two skating lanes through the rush"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Send a skater across the runner"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Set the runners toward the stationary foe"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Glide straight down the long lane"
+      }
+    ]
+  },
+  "telekinesis+beasts": {
+    "script": "res://scripts/duel/pairs/falcon.gd",
+    "tuning": "lab.falcon",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Throw the folded birds out against a rush."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Put two perches across the runner's path."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Keep the falcon ready to peck the exposed face."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Commit a swift paper falcon to the open line."
+      }
+    ]
+  },
+  "beasts+telekinesis": {
+    "script": "res://scripts/duel/pairs/retriever.gd",
+    "tuning": "lab.retriever",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Collect a loose item before the rival can."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Hide the hound below a passing wrist."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Guide the retriever up the open lane."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Challenge the wand hand with a running bite."
+      }
+    ]
+  },
+  "blades+beasts": {
+    "script": "res://scripts/duel/pairs/cloth_beast.gd",
+    "tuning": "lab.cloth_beast",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Slice the rushing hem and fold it around an ankle."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Fold the runner's boot over a sprung edge."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Saw a paper worm into a stationary robe."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Deny a stitch by pinning a moth to a clean wound."
+      }
+    ]
+  },
+  "beasts+blades": {
+    "script": "res://scripts/duel/pairs/mantis.gd",
+    "tuning": "lab.mantis",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Circle a close attacker with flashing forelegs."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Set the mantis pacing across a running lane."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Walk the scythes onto a stationary enemy."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Send a weaving runner to spend the rival's first bolt."
+      }
+    ]
+  },
+  "lightning+beasts": {
+    "script": "res://scripts/duel/pairs/static_fur.gd",
+    "tuning": "lab.static_fur",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Turn a rush into a chase back toward me."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Make a circuit under the runner's next step."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Keep the arc on a still foe while the beast builds static."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Open with an arc before they can close."
+      }
+    ]
+  },
+  "beasts+lightning": {
+    "script": "res://scripts/duel/pairs/feral_shock.gd",
+    "tuning": "lab.feral_shock",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "A spark bite before the rusher can step clear."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Stud the runner's route with stepping stones of iron."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Guide a single animal at the waiting foe."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Hunt along wet ground or metal."
+      }
+    ]
+  },
+  "metal+beasts": {
+    "script": "res://scripts/duel/pairs/iron_mite.gd",
+    "tuning": "lab.iron_mite",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Sow iron mites across surrounding armour."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Put a steel rack in the runner's way."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Walk the hatchlings down a steady line."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Send a homing slug to bite into a plate."
+      }
+    ]
+  },
+  "beasts+metal": {
+    "script": "res://scripts/duel/pairs/iron_beetle.gd",
+    "tuning": "lab.iron_beetle",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Catch loose iron and incoming arms."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Hide a beetle in a suit of armour."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Steer a beetle along the wand line."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Race a beetle under a distant arm."
+      }
+    ]
   }
 }

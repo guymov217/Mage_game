@@ -61,13 +61,25 @@ static func arm_fracture(w: Wizard, side: String) -> int:
 
 ## The tremor the arm's bones add to the line drawn with that hand, in screen heights (before the recognizer's filter); a
 ## medium cut on that arm shakes it like a cracked bone until it clots ("חתך בינוני בזרוע המטילה: כמו עצם סדוקה").
+static func beetle_load(w: Wizard, side: String) -> Dictionary:
+	if not is_instance_valid(w) or not is_instance_valid(w.f) or not w.f.alive or not w.f.has_meta(&"ord_iron_clamp"):
+		return {}
+	var q: Dictionary = w.f.get_meta(&"ord_iron_clamp")
+	if q.side!=side or not is_instance_valid(q.pet) or q.pet.dead or not is_instance_valid(q.p) or q.p.severed or q.p.missing or w.f.arm[side].fore!=q.p:
+		return {}
+	if not is_instance_valid(w._wand) or w._wand.holder!=w.f or w.f.weapons.get(side)!=w._wand:
+		return {}
+	return q
+
+
 static func injury_tremor(w: Wizard, side: String) -> float:
+	var extra := Tuning.f("combo.iron_beetle.accuracy_drop") if not beetle_load(w,side).is_empty() else 0.0
 	var fr := arm_fracture(w, side)
 	if fr >= 2:
 		return Tuning.f("injury.broken_tremor_frac")
 	if fr == 1 or arm_cut(w, side):
-		return Tuning.f("injury.cracked_tremor_frac")
-	return 0.0
+		return minf(Tuning.f("injury.broken_tremor_frac"),Tuning.f("injury.cracked_tremor_frac")+extra)
+	return extra
 
 
 ## How deep a wound that took `indices` of `part` reached: 0 at the skin .. 1 at the bone, as a share of the flesh between

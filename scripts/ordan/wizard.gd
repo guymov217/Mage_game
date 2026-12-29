@@ -519,6 +519,11 @@ func wand_side() -> String:
 ## the head). While he draws, WandConduct.mark moves it a little with the glyph.
 func wand_mark(at: Vector3, side := "R") -> Dictionary:
 	var m := WandConduct.mark_of(Quaternion(Vector3.UP, f.yaw).inverse() * (at - f.hand_world(side)))
+	var clamp_ := CastBody.beetle_load(self,side)
+	if not clamp_.is_empty():
+		m.x *= float(clamp_.reach)
+		m.y = maxf(-0.5,m.y*float(clamp_.reach)-float(clamp_.sag))
+		return {"x":m.x,"y":m.y,"tuck":1.0-float(clamp_.reach)}
 	return {"x": m.x, "y": m.y}
 
 

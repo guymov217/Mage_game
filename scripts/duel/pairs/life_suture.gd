@@ -33,6 +33,10 @@ static func wounds(f: Fighter, at := Vector3.INF) -> Array:
 
 
 static func extract(p: VoxelPart) -> bool:
+	if is_instance_valid(p) and p.has_meta(&"ord_cloth_beast"):
+		var moth: Node = p.get_meta(&"ord_cloth_beast").get_ref()
+		if is_instance_valid(moth) and moth.refuses(p):
+			return true
 	if not is_instance_valid(p) or not p.has_meta(&"ord_bone_splinter"):
 		return false
 	var ref: WeakRef = p.get_meta(&"ord_bone_splinter")

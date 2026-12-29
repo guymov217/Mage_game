@@ -264,6 +264,8 @@ func touch(school: String, kind: String, at: Vector3, energy := 0.0, from := Vec
 		if c == own:
 			continue
 		c.felt(school, at, r, energy, from)
+		if kind=="blunt" and c.has_method("crack_track") and not c.retired:
+			c.crack_track(at,r,energy)
 		if kind=="blunt" and c.has_method("break_eel") and not c.retired:
 			c.break_eel(at,r,energy)
 		if kind=="blunt" and c.has_method("bone_blow") and not c.retired:

@@ -2760,6 +2760,106 @@ func test_a_bone_portal_a_size_change_and_a_dive_read_their_openings() -> void:
 	m.casters[1].forms_allowed = []
 	await Kit.close(self, m)
 
+func test_summon_behind_cover_or_meet_a_runner_on_the_ice() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "the bot sees the lane through its own eyes"):
+		await Kit.close(self, m)
+		return
+	m.bot._seen["incoming"] = []
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).slide(UP).normalized()
+	var rush := runner.merged({"pos": me.pos + axis * 2.6}, true)
+	var rest := runner.merged({"vel": Vector3.ZERO}, true)
+	var far := rest.merged({"pos": me.pos + axis * 8.4}, true)
+	var none := {"earth+beasts": "", "beasts+earth": "", "ice+beasts": "",
+		"beasts+ice": "", "telekinesis+beasts": "", "beasts+telekinesis": ""}
+	_shadow_plays(sense, me, rush, "meet the rush", {
+		"earth+beasts": "nova", "beasts+earth": "burst", "ice+beasts": "burst",
+		"beasts+ice": "nova", "telekinesis+beasts": "nova", "beasts+telekinesis": "nova"})
+	_shadow_plays(sense, me, runner, "threaten the next step", {
+		"earth+beasts": "rune", "beasts+earth": "wall", "ice+beasts": "rune",
+		"beasts+ice": "wall", "telekinesis+beasts": "wall", "beasts+telekinesis": "rune"})
+	_shadow_plays(sense, me, rest, "aim through the stationary target", {
+		"earth+beasts": "beam", "beasts+earth": "beam", "ice+beasts": "beam",
+		"beasts+ice": "beam", "telekinesis+beasts": "beam", "beasts+telekinesis": "beam"})
+	_shadow_plays(sense, me, far, "watch the straight line at a distance", {
+		"earth+beasts": "bolt", "beasts+earth": "bolt", "ice+beasts": "bolt",
+		"beasts+ice": "bolt", "telekinesis+beasts": "bolt", "beasts+telekinesis": "bolt"})
+	_shadow_plays(sense, me, runner.merged({"airborne": true}, true), "wait for a grounded crossing", none)
+	for seen: Dictionary in [rush, runner, rest, far]:
+		_shadow_plays(sense, me, seen.merged({"ward": true}, true), "respect the guard before committing a summon", none)
+		_shadow_plays(sense, me, seen, "respect the book", none, ["imbue"])
+	var plain := {"symbols": ["square"], "ending": "rune"}
+	var choose := func(hand: Array, foe: Dictionary, ending: String) -> Dictionary:
+		m.casters[1].forms_allowed = [ending]
+		for _attempt in 48:
+			var pick := sense.attack(me, foe, hand, plain)
+			if pick != plain:
+				t.eq(pick.ending, ending, "use precisely the requested form")
+				return pick
+		return plain
+	t.eq(choose.call(BOOK.stone_box, runner, "rune").symbols, BOOK.mole, "let the mole follow a footfall")
+	t.eq(choose.call(BOOK.mole, runner, "wall").symbols, BOOK.stone_box, "roll the cover into place")
+	t.eq(choose.call(BOOK.skater, runner, "rune").symbols, BOOK.ice_egg, "prepare a real egg")
+	t.eq(choose.call(BOOK.ice_egg, runner, "wall").symbols, BOOK.skater, "catch the edge of the skid")
+	t.eq(choose.call(BOOK.retriever, runner, "wall").symbols, BOOK.falcon, "steer the bird on contact")
+	t.eq(choose.call(BOOK.falcon, runner, "rune").symbols, BOOK.retriever, "fetch the wand on a crossing")
+	t.eq(choose.call(["star"], runner, "wall"), plain, "no invented glyph")
+	m.casters[1].forms_allowed = []
+	await Kit.close(self, m)
+
+func test_biting_cloth_running_charge_and_iron_need_different_openings() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "the bot sees the lane through its own eyes"):
+		await Kit.close(self, m)
+		return
+	m.bot._seen["incoming"] = []
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).slide(UP).normalized()
+	var rush := runner.merged({"pos": me.pos + axis * 2.6}, true)
+	var rest := runner.merged({"vel": Vector3.ZERO}, true)
+	var far := rest.merged({"pos": me.pos + axis * 8.4}, true)
+	var none := {"blades+beasts": "", "beasts+blades": "", "lightning+beasts": "",
+		"beasts+lightning": "", "metal+beasts": "", "beasts+metal": ""}
+	_shadow_plays(sense, me, rush, "read the charge", {
+		"blades+beasts": "nova", "beasts+blades": "nova", "lightning+beasts": "nova",
+		"beasts+lightning": "burst", "metal+beasts": "nova", "beasts+metal": "burst"})
+	_shadow_plays(sense, me, runner, "catch the runner ahead", {
+		"blades+beasts": "rune", "beasts+blades": "wall", "lightning+beasts": "rune",
+		"beasts+lightning": "wall", "metal+beasts": "wall", "beasts+metal": "rune"})
+	_shadow_plays(sense, me, rest, "watch a stationary rival", {
+		"blades+beasts": "beam", "beasts+blades": "beam", "lightning+beasts": "beam",
+		"beasts+lightning": "beam", "metal+beasts": "beam", "beasts+metal": "beam"})
+	_shadow_plays(sense, me, far, "follow a distant target", {
+		"blades+beasts": "bolt", "beasts+blades": "bolt", "lightning+beasts": "bolt",
+		"beasts+lightning": "bolt", "metal+beasts": "bolt", "beasts+metal": "bolt"})
+	_shadow_plays(sense, me, runner.merged({"airborne": true}, true), "wait for a grounded crossing", none)
+	for seen: Dictionary in [rush, runner, rest, far]:
+		_shadow_plays(sense, me, seen.merged({"ward": true}, true), "no open angle into a ward", none)
+		_shadow_plays(sense, me, seen, "respect the book", none, ["imbue"])
+	var plain := {"symbols": ["square"], "ending": "rune"}
+	var choose := func(hand: Array, foe: Dictionary, ending: String) -> Dictionary:
+		m.casters[1].forms_allowed = [ending]
+		for _attempt in 48:
+			var pick := sense.attack(me, foe, hand, plain)
+			if pick != plain:
+				t.eq(pick.ending, ending, "use precisely the requested form")
+				return pick
+		return plain
+	t.eq(choose.call(BOOK.mantis, runner, "rune").symbols, BOOK.cloth_beast, "fold a real cut")
+	t.eq(choose.call(BOOK.cloth_beast, runner, "wall").symbols, BOOK.mantis, "send a blade hunter")
+	t.eq(choose.call(BOOK.feral_shock, runner, "rune").symbols, BOOK.static_fur, "make a sprint feed the charge")
+	t.eq(choose.call(BOOK.static_fur, runner, "wall").symbols, BOOK.feral_shock, "trace a conducting route")
+	t.eq(choose.call(BOOK.iron_beetle, runner, "wall").symbols, BOOK.iron_mite, "put a mite in the way")
+	t.eq(choose.call(BOOK.iron_mite, runner, "rune").symbols, BOOK.iron_beetle, "hang weight from a crossing arm")
+	t.eq(choose.call(["star"], runner, "wall"), plain, "no invented glyph")
+	m.casters[1].forms_allowed = []
+	await Kit.close(self, m)
+
 func _gem_at(c: Node) -> Vector3:
 	for g: Dictionary in c.gems:
 		return (g.at as Vector3) + UP * 0.8
