@@ -73,3 +73,15 @@ Earth intercept uses a scripted Earth touch on a real projectile. Only the longe
 Bolt finished the staged prior shin fracture (10.74 vs 4.75 m setup gaps).
 These counter and fracture results are physics evidence, not movie shots.
 Log SHA-256 `dad095abde4ce197b6e4f944cd6e59c3d5a89bee0215eeac66d8704c8b51429f`.
+
+## Continuous capture
+
+Same launch, STILLS and AT unset, no frame limit. Frames 40–80 took 121.3 s
+standard and 117.3 s Ray in parallel. Frame indices for decoded AVI samples
+below are zero-based. AP_LENS numbers use the engine log.
+
+Wide passed (render, verified=true). Take 18/59/171 (start/fire/end),
+112 lens samples, carrier 10, victim 100, one hit, effect 72–86, peak 0.270.
+AVI frames 59/62/66/69/70/71/73/85 show the crescent clearing the pillar
+on its right, spanning the red figure then disappearing between 70 and 71.
+Recoil is subtler than the bright flight. Full files still recording at this checkpoint.
