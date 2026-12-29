@@ -3893,6 +3893,10 @@ func _aq_stage(id: String, foe: Fighter, live: Dictionary) -> void:
 			live.aim_arm = foe.by_name.shinL
 	if id=="blood+size" and live.take!="cross":
 		live.aim_arm = foe.head
+	if id=="size+arcane" and live.take=="cross":
+		# A short step into the growing edge. A sustained rush can run
+		# through this slow field before the pressure reverses the runner.
+		live.mid = live.before.slide(UP)+Vector3.LEFT*1.68
 	if id=="life+size" and live.take=="cross":
 		# Inflation can touch a crossing wizard only during the opening window.
 		live.mid = live.before.slide(UP)+Vector3.LEFT*1.65
@@ -3987,7 +3991,10 @@ func _aq_enter(id: String, c: Node, live: Dictionary) -> void:
 			live.entry = c.marks.size()>=3 and c.marks.all(func(q): return q.due>c.age)
 			_step_in_until = clock+roundi(HZ*0.65)
 		return
-	if not live.has("alarm") or live.has("clear") or c.age<maxf(0.30 if id=="life+size" else 0.79,live.alarm):
+	var step_at := 0.30 if id=="life+size" else 0.79
+	if id=="size+arcane":
+		step_at = 0.61
+	if not live.has("alarm") or live.has("clear") or c.age<maxf(step_at,live.alarm):
 		return
 	match id:
 		"size+arcane": live.entry = c.skins.size()>=3 and c.skins.all(func(q): return q.born>=live.alarm and q.end>c.age and q.reach>0.0)
@@ -4039,6 +4046,13 @@ func _aq_frame(id: String, foe: Fighter, live: Dictionary) -> void:
 			live.hold.stopped = true
 	elif live.take=="cross":
 		_aq_enter(id,c,live)
+		if id=="size+arcane" and live.get("clear",false) and not live.has("step_end") and live.hits.is_empty():
+			var advance := float(live.before.x)-foe.torso.global_position.x
+			if advance>=0.38:
+				# Release only movement input. Never change velocity or pose.
+				_step_in_until = -1
+				live.step_end = c.age
+				live.proof["step_m"] = advance
 	var p: SolidPieces.Piece = live.get("projectile")
 	if is_instance_valid(p) and p.in_flight() and p.cast==live.wanted and p.caster==c.source and p.mass_kg>live.m0 and p.radius>live.r0:
 		live.growth = true
@@ -4348,18 +4362,20 @@ func _as_response(id: String, c: Node, foe: Fighter, live: Dictionary, hit: Dict
 					return
 				live.effect_name = "stone_resize"
 			elif id=="time+size":
-				if n.get("time_slow")!=foe or foe.get_meta(&"hour_grip",null)!=c.hour or c.shells.is_empty() or not n.has("snap"):
+				if n.get("time_slow")!=foe or not foe.has_meta(&"hour_grip") or foe.get_meta(&"hour_grip")!=c.hour or c.shells.is_empty() or not n.has("snap"):
 					return
 				var rate := 1.0
-				for key: int in c.hour.rates:
-					rate = minf(rate,float(c.hour.rates[key]))
+				# A different body inside a shared field is not proof for this receiver.
+				for section: VoxelPart in foe.parts:
+					if is_instance_valid(section) and not section.severed and not section.missing:
+						rate = minf(rate,float(c.hour.rates.get(section.get_instance_id(),1.0)))
 				if rate<=0.0 or rate>=1.0:
 					return
 				live.proof["limb_rate"] = rate
 				live.proof["zones"] = c.shells.size()
 				live.effect_name = "local_slow_and_size"
 			else:
-				if foe.get_meta(&"ord_drop_mass",null)!=c or not foe.get_meta(&"ord_heavy_drop",false) or not n.has("ballast"):
+				if not foe.has_meta(&"ord_drop_mass") or foe.get_meta(&"ord_drop_mass")!=c or not foe.get_meta(&"ord_heavy_drop",false) or not n.has("ballast"):
 					return
 				if not n.has("marker") or not n.has("landed") or live.at.landed<=live.at.marker or change.exponent<=1.0:
 					return
@@ -4389,6 +4405,10 @@ func _as_response(id: String, c: Node, foe: Fighter, live: Dictionary, hit: Dict
 				live.focus_ap = q.p.global_position
 				break
 		"size+arcane":
+			if live.take=="cross":
+				if not live.has("step_end") or live.step_end>=live.get("first_pressure",-1.0):
+					return
+				live.proof["step_end_s"] = live.step_end
 			var carried := float(c.displaced.get(who,0.0))
 			if not c.pressed.get(who,false) or carried<=0.0 or carried>float(c.cfg.shove_max_m)+0.001 or n.get("eased")!=who:
 				return

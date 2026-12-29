@@ -76,7 +76,10 @@ func test_recall_uses_the_paid_floor_contact_not_a_new_aim_or_a_repeated_payment
 		return
 	var saved: Dictionary = cs.get_meta(&"ord_previous_place")
 	var pos: Vector3 = first.ev.lock_point
-	t.check((saved.point as Vector3).is_equal_approx(pos) and is_equal_approx(float(saved.time), first.ev.time), "only the first release's location and clock")
+	t.check((saved.point as Vector3).is_equal_approx(pos), "remember only the point under the crosshair at fire")
+	t.check(first.ev.fired_at >= first.ev.time and is_equal_approx(first.ev.out_time, first.ev.fired_at), "bolt really left the wand after the draw")
+	t.check(is_equal_approx(float(saved.time), first.ev.fired_at), "use the actual fire clock, not the draw completion")
+	print("ECHO RECALL draw=",first.ev.time," fired=",first.ev.fired_at," saved=",saved.time)
 	await Kit.steps(self, 2 * HZ)
 	var paid_at := cs.events.size()
 	var c := await cast_pair(m, BOOK[ID], "imbue", m.wizard(1).f.torso.global_position, 0.16)

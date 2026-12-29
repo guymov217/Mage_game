@@ -66,6 +66,10 @@ func test_paid_bubble_push_is_spread_over_time_and_space_vents_it() -> void:
 		if t.check(await until(HZ,func(): return notes.has("sphere")),"a pressure surface at the hit"):
 			var q: Dictionary = c.skins[0]
 			var radius := float(q.reach)
+			if t.check(is_instance_valid(q.get("contact")),"the paid surface remembers its actual limb"):
+				var part := q.contact as VoxelPart
+				t.check(part.fighter==f and part.to_global(q.local_hit).distance_to(q.a)<=radius+0.025,"initial contact is on the struck body, not an offset torso")
+			t.check(await until(HZ/12,func(): return notes.get("eased",-1)==f.get_instance_id()),"the first pressure starts on the struck limb")
 			var before := f.torso.global_position
 			if t.check(await until(HZ/2,func():return notes.has("eased")),"a separate drive begins"):
 				var key := f.get_instance_id()
@@ -107,9 +111,21 @@ func test_burst_eases_reachable_rubble_and_pops() -> void:
 		var rock := hour_stone(m,foot_of(me)+Vector3.RIGHT*2.17+Vector3.UP*0.084)
 		rock.set_meta(&"hour_debris",self)
 		var a := piece.global_position
+		var locked_start := rock.global_position
+		var free_id := piece.get_instance_id()
+		var locked_id := rock.get_instance_id()
 		if t.check(await until(HZ,func():return notes.get("debris",-1)==piece.get_instance_id()),"a free stone feels the front"):
+			var initial_drive := float(c.drift.get(free_id,0.0))
+			t.check(not piece.freeze and initial_drive>0.0 and initial_drive<=float(c.cfg.rate_mps)*2.0/HZ+0.001,"small initial drive on the free stone")
 			await Kit.steps(self,HZ/5)
-			t.check(not piece.freeze and piece.global_position.x>a.x+0.024 and rock.freeze,"spent force moves only unclaimed matter")
+			var offset := piece.global_position-a
+			t.check(not piece.freeze,"the loose stone remains awake during the sweep")
+			t.check(piece.global_position.x>a.x+0.024,"spent force moves the loose stone outward, offset %s" % [offset])
+			t.check(offset.y<0.05 and absf(offset.z)<0.10,"the pressure rolls the stone without launching it, offset %s" % [offset])
+			t.check(float(c.drift.get(free_id,0.0))>initial_drive,"the surface drives over multiple physics steps")
+			t.check(rock.freeze and rock.global_position.is_equal_approx(locked_start) and not c.drift.has(locked_id),"claimed stone keeps its position and receives no drive")
 			t.check(await until(HZ,func():return notes.has("pop")),"bounded lifetime")
 			t.check(not notes.has("pressure"),"outside rival receives no chip")
+			t.check(rock.freeze and rock.global_position.is_equal_approx(locked_start) and rock.get_meta(&"hour_debris")==self,"the claim survives the whole burst")
+			t.check(not c.drift.has(locked_id) and float(c.drift.get(free_id,INF))<=float(c.cfg.shove_max_m),"one bounded drive applies only to free rubble")
 	await Kit.close(self,m)

@@ -61,8 +61,8 @@ func _case(id: String, form: String, scene: String) -> Dictionary:
 			await Kit.steps(self,22)
 			ward = DuelWard.of_fighter(target)
 			check(ward != null and ward.up,"raised Ward")
-	# At exactly 75 durability Ward does not crack. Verify that boundary
-	# first, then fire a second real, paid shot at the same raised pane.
+	# Measure both actual strikes against the same pane. These physical
+	# projectiles already cost more than a quarter on the first hit.
 	var first := {}
 	if ward and form == "bolt" and id in ["battlement","amber_hem"]:
 		first = await _observe(id,form,m,d,target,ward,true)
@@ -87,7 +87,7 @@ func _sheet(pen: Caster, symbols: Array, form: String, first: int, size: float) 
 		"speed":1.2,"comma_s":0.55,"events":true,"hz":HZ,"screen":get_viewport().get_visible_rect().size},hand,first)
 
 
-func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fighter, ward: DuelWard, boundary := false) -> Dictionary:
+func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fighter, ward: DuelWard, opening := false) -> Dictionary:
 	var hold_ticks := 96 if id=="plummet_bulk" else HOLD
 	var court: Courtyard = d.yard if d else m.court
 	var pen: Caster = d.caster if d else m.casters[0]
@@ -103,6 +103,8 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 	var origin := f.torso.global_position
 	var hp := ward.hp if ward else 0.0
 	var strike_start := ward.strikes.size() if ward else 0
+	var stage_start := ward.stage if ward else 0
+	var cue_start := ward.cues.size() if ward else 0
 	var hits := []
 	# CreatureDirector rebuilds the hit for AI with caster_id -1.
 	# The trial maps to the paid event, while audio retains the original slot.
@@ -134,6 +136,8 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 	var fx := VfxDirector.current if ward else null
 	var pane := {}
 	var seen := {}
+	if is_instance_valid(fx):
+		seen["cue_start"] = fx.cues.fired.size()
 	var who := String(pen.wizard.name)
 	var dest := "impact:%d:%d" % [pen.wizard.f.slot,f.get_instance_id() if d else f.slot]
 	var cues := ["spell."+lead+".cast","form."+form,"spell."+answer+".cast"]
@@ -228,11 +232,16 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 			and pane.is_empty() and not notes.has("ward") and notes.has("marker") and notes.has("landed")
 			and notes.get("paid_off")==f and notes.has("ballast"),"front Ward leaves ceiling open")
 	if ward and not overhead:
-		var threshold := Tuning.f("defense.ward_durability") * float(Tuning.arr("defense.ward_crack_frac")[0])
-		if boundary:
-			check(is_equal_approx(ward.hp,threshold) and ward.stage == 0 and pane.is_empty(),"no early crack")
-		else:
-			check(ward.hp < threshold and ward.stage >= 1 and pane.has("ward_crack_1"),"live crack")
+		var expected := 2 if not opening and form=="bolt" and id in ["battlement","amber_hem"] else 1
+		var cracks := Tuning.arr("defense.ward_crack_frac")
+		var capacity := Tuning.f("defense.ward_durability")
+		var threshold := capacity*float(cracks[expected-1])
+		var cue := "ward_crack_%d" % expected
+		var requested := ward.cues.slice(cue_start)
+		check(ward.up and stage_start==expected-1 and ward.stage==expected and hp>=threshold
+			and ward.hp<threshold and ward.hp>=capacity*float(cracks[expected]),"one threshold crossed")
+		check(requested.size()==1 and requested[0].cue==cue,"one new pane cue")
+		check(pane.size()==1 and pane.get(cue)=="cast_%s.wav" % cue,"live crack")
 		var strikes := ward.strikes.slice(strike_start)
 		var cost := 0.0
 		for strike: Dictionary in strikes:
@@ -261,6 +270,7 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 	return {"hold_ticks":hold_ticks if ray else 0,"who":who,"dest":dest,"paid":ev.mana_before-ev.mana_after+ev.blood_debt,
 		"payment":"blood" if by_blood else "mana","ward_strikes":ward.strikes.size()-strike_start if ward else 0,"drain":drain,"pane":pane,"trial":w.trial,"times":times,
 		"moved":moved,"events":events,"live":live,"hits":hits,"impacts":impacts,"loss":loss,
+		"ward_before":hp,"ward_after":ward.hp if ward else 0.0,"stage_before":stage_start,"stage_after":ward.stage if ward else 0,
 		"ward":hp-ward.hp if ward else 0,"contact":contact_tick,"fade":fade_tick,"stop":stop_tick,"notes":notes.keys()}
 
 
@@ -287,9 +297,9 @@ func _sample(sd: SoundDirector, wanted: Array, seen: Dictionary, live: Dictionar
 						live[key] = []
 					live[key].append(path.get_file())
 					break
-	if is_instance_valid(fx) and pane.is_empty():
-		for e: Dictionary in fx.cues.fired:
-			if e.played and e.cue == "ward_crack_1":
+	if is_instance_valid(fx):
+		for e: Dictionary in fx.cues.fired.slice(int(seen["cue_start"])):
+			if e.played and String(e.cue).begins_with("ward_crack_"):
 				for player: AudioStreamPlayer3D in fx.cues._players:
 					if player.playing and player.bus == &"SFX" and player.stream == fx.cues._streams.get(e.file):
 						pane[e.cue] = e.file.get_file()

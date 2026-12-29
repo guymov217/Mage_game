@@ -189,7 +189,15 @@ func test_an_allied_summons_pebble_cannot_spend_a_rubble_plate() -> void:
 	grain.global_position = foot_of(me) + UP*0.12 + Vector3.BACK*0.44
 	grain.add_to_group(&"ammo")
 	Debris.count(grain)
-	if t.check(await until(HZ/2,func():return not is_instance_valid(grain) and is_instance_valid(c) and c.plates == 1),"one real piece was consumed for one plate"):
+	# Consumption frees the piece. Do not capture that object in a polling lambda.
+	var consumed := false
+	for tick in range(HZ/2+1):
+		if not is_instance_valid(grain) and is_instance_valid(c) and c.plates == 1:
+			consumed = true
+			break
+		if tick < HZ/2:
+			await Kit.steps(self,1)
+	if t.check(consumed,"one real piece was consumed for one plate"):
 		# A single probe of the solid sweep. Only allegiance changes between checks.
 		var centre := me.torso.global_position
 		var pebble := d.yard.solid.spawn({"mat":"stone_pebble","school":"earth","form":"bolt","cls":"stone","kind":"blunt",

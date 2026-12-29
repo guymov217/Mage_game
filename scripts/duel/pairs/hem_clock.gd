@@ -7,8 +7,21 @@ var rates := {}
 func limb_speed(f: Fighter,a: Vector3) -> float:
 	if not is_instance_valid(f) or not cast.changes.has(f.get_instance_id()):
 		return 1.0
+	for shin: VoxelPart in RuneTrap.shins_of(f):
+		if not shin.missing and shin.global_position.is_equal_approx(a):
+			return _limb_rate(f,a,true)
+	return _limb_rate(f,a,false)
+
+
+func _limb_rate(f: Fighter,a: Vector3,shin: bool) -> float:
 	var q: Dictionary = cast.changes[f.get_instance_id()]
-	var at := f.torso.global_position.lerp(a,float(q.k))
+	var factor := float(q.k)
+	var at := f.torso.global_position.lerp(a,factor)
+	# Growing around the torso can push the shin sample through the
+	# floor. Grow its height from the fighter's measured support instead.
+	# Horizontal reach and the test against actual cover stay unchanged.
+	if shin and factor>1.0 and not f is Creature and not f.in_air() and a.y>=f.ground_level:
+		at.y = f.ground_level + (a.y-f.ground_level)*factor
 	if not cast.sees(a,at):
 		return 1.0
 	return rate(at)
@@ -33,7 +46,7 @@ func step(dt: float) -> void:
 		for part: VoxelPart in f.parts:
 			if not is_instance_valid(part) or part.severed or part.missing or part.freeze:
 				continue
-			var k := limb_speed(f,part.global_position)
+			var k := _limb_rate(f,part.global_position,part in legs)
 			rates[part.get_instance_id()] = k
 			if k>=1.0:
 				continue

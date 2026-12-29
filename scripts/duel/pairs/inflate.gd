@@ -10,12 +10,15 @@ var started_lane := false
 var pressed := {}
 
 
-func _sphere(a: Vector3, b: Vector3, r: float, k: float, single := 0, sleeve := false) -> void:
+func _sphere(a: Vector3, b: Vector3, r: float, k: float, single := 0, sleeve := false, contact: VoxelPart = null, local_hit := Vector3.ZERO) -> void:
 	if not a.is_finite() or not b.is_finite() or skins.size()>=int(cfg.damage_n):
 		return
 	var span := Tuning.f("combo.inflate.grow_s")
 	var q := {"a":a,"b":b,"born":age,"end":age+span,"r":r,"k":k,"single":single,"coat":sleeve,
 		"reach":r*(1.0 if reverse else 0.16),"due":age,"stones":[]}
+	if contact!=null:
+		q.contact = contact
+		q.local_hit = local_hit
 	skins.append(q)
 	cue("charge_hum_rise",a)
 	note("sphere",a)
@@ -44,15 +47,20 @@ func _lane(dt: float) -> void:
 		_sphere(jet.from,jet.to,float(cfg.rim_m)*1.32,0.67)
 
 
-func rider(f: Fighter, _p: VoxelPart, face: Vector3, d: Vector3, k: float) -> void:
+func rider(f: Fighter, p: VoxelPart, face: Vector3, d: Vector3, k: float) -> void:
 	var id := f.get_instance_id()
 	var direct := not pressed.has(id)
 	pressed[id] = true
 	if direct and spec.form=="bolt":
-		var at := face-d*0.44
-		if not sees(face,at):
-			at=face
-		_sphere(at,at,float(cfg.rim_m)*k,load_k(k))
+		# The paid surface is already touching the struck limb. Start the
+		# bubble there instead of waiting for it to reach the torso.
+		var local_hit := p.to_local(face).clamp(-p.half_ext,p.half_ext)
+		var hit := p.to_global(local_hit)
+		var radius := float(cfg.rim_m)*k
+		var at := hit-d*(0.44 if reverse else radius*0.15)
+		if not sees(hit,at):
+			at=hit
+		_sphere(at,at,radius,load_k(k),0,false,p,local_hit)
 
 
 func on_surface(hit: Dictionary, k: float) -> void:
@@ -92,9 +100,17 @@ func _push(q: Dictionary, f: Fighter, dt: float, moved: Dictionary) -> void:
 	if moved.has(id):
 		return
 	var at := _point_of(f,q)
+	var margin := 0.33
+	if is_instance_valid(q.get("contact")):
+		var part := q.contact as VoxelPart
+		if part.fighter==f and not part.missing and not part.severed:
+			var touch := part.to_global(q.local_hit)
+			if touch.distance_to(q.a)<=float(q.reach):
+				at = touch
+				margin = 0.0
 	var centre := _closest(q,at)
 	var dist := at.distance_to(centre)
-	if dist>float(q.reach)+0.33 or not sees(centre,at):
+	if dist>float(q.reach)+margin or not sees(centre,at):
 		return
 	var d := (at-centre).slide(UP).normalized()
 	if d.is_zero_approx():
@@ -177,11 +193,25 @@ func _prop(q: Dictionary, dt: float, moved: Dictionary) -> void:
 			p.set_physics_process(true)
 			if is_instance_valid(Debris.current) and p not in Debris.current.live:
 				Debris.current.live.append(p)
-		var cap := float(cfg.rate_mps)*(0.48 if reverse else 1.0)
+		var used := float(drift.get(id,0.0))
+		var room := float(cfg.shove_max_m)-used
+		var cap := minf(float(cfg.rate_mps)*(0.48 if reverse else 1.0),room/maxf(dt,0.001))
 		var kick := clampf(cap-p.linear_velocity.dot(d),0.0,float(cfg.dv_mps2)*dt)
+		if kick<=0.0:
+			continue
+		# The gentle lateral drive alone loses to static friction. Let the
+		# bubble bear part of a supported stone's weight during a push.
+		# Never cancel gravity, alter the material or lift a flying stone.
+		var support := 0.0
+		var floor_ray := PhysicsRayQueryParameters3D.create(p.global_position,p.global_position-UP*0.24,MASK)
+		floor_ray.exclude = [p.get_rid()]
+		var under := get_world_3d().direct_space_state.intersect_ray(floor_ray)
+		if not under.is_empty() and under.normal.dot(UP)>0.65:
+			var g := float(ProjectSettings.get_setting("physics/3d/default_gravity"))
+			support = g*maxf(0.0,p.gravity_scale)*dt*0.78
 		p.sleeping=false
-		p.apply_central_impulse(d*kick*p.mass)
-		drift[id] = float(drift.get(id,0.0))+cap*dt
+		p.apply_central_impulse((d*kick+UP*support)*p.mass)
+		drift[id] = minf(float(cfg.shove_max_m),used+cap*dt)
 		moved[id] = true
 		if not told.has("debris"):
 			note("debris",id)

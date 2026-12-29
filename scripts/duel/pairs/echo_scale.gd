@@ -68,7 +68,10 @@ func imbue() -> void:
 	if ev.has_meta(&"ord_previous_place"):
 		var prev: Dictionary = ev.get_meta(&"ord_previous_place")
 		var lock: Vector3 = prev.point
-		if ev.time-float(prev.time)>float(cfg.recall_s) or ev.time<float(prev.time) or not sees(ev.tip,lock.move_toward(ev.tip,0.035)):
+		# Match the release clock recorded by Caster._go_out. A charged
+		# stroke may have finished earlier while its player was aiming.
+		var elapsed := ev.fired_at-float(prev.time)
+		if elapsed>float(cfg.recall_s) or elapsed<0.0 or not sees(ev.tip,lock.move_toward(ev.tip,0.035)):
 			return
 		var tip := ev.tip
 		var foot := ground(lock)
@@ -175,6 +178,84 @@ func extra() -> bool:
 func stop_all() -> void:
 	pending.clear()
 	flashes.clear()
+
+
+# The first wall and its echo occupy the same places. Each paid site
+# raises a silver hourglass, then the saved pulse runs down its centre.
+# Geometry reads the actual marks, fields and replay receipts only.
+func paint(out: Array) -> void:
+	if spec.form != "wall":
+		super(out)
+		return
+	var front := flat_aim()
+	var across := front.cross(UP)
+	for site: Dictionary in marks:
+		var span := maxf(0.001,float(site.due)-float(site.born))
+		var rise := smoothstep(0.0,1.0,(age-float(site.born))/span)
+		_glass(out,site,across,front,1.0 if quiet else rise,false)
+	for site: Dictionary in fields:
+		_glass(out,site,across,front,1.0,true)
+	for saved: Dictionary in pending:
+		_countdown(out,saved,across,front,false)
+	for saved: Dictionary in flashes:
+		_countdown(out,saved,across,front,true)
+
+
+func _glass(out: Array, site: Dictionary, across: Vector3, front: Vector3, rise: float, open: bool) -> void:
+	var foot: Vector3 = site.at+UP*0.105
+	var height := lerpf(0.48,1.725,rise)
+	var crown := foot+UP*height
+	var width := minf(0.39,float(site.r)*0.29)
+	var waist := foot.lerp(crown,0.5)
+	var rim := INK[3] if open else INK[1]
+	# Two bronze lintels and four faceted silver stays. Their dark returns
+	# give the tall, narrow waist thickness when crossing the line sideways.
+	for end: Vector3 in [foot,crown]:
+		Stencil.Line.line(out,end-across*width,end+across*width,0.136,INK[0],0.26)
+		for hand: int in [-1,1]:
+			var cap := end+across*width*hand
+			out.append(VoxelShape.cube(cap,0.168,rim,0.71,0.73,0.41))
+			var neck := waist+front*(0.064*hand)
+			var shoulder := cap.lerp(neck,0.34)+across*(0.055*hand)
+			Stencil.Line.line(out,cap,shoulder,0.111,INK[1],0.41)
+			Stencil.Line.line(out,shoulder,neck,0.097,INK[2],0.68)
+			out.append(VoxelShape.cube(cap+front*0.135,0.122,INK[0],0.32))
+			out.append(VoxelShape.cube(cap-front*0.135,0.122,INK[0],0.32))
+	out.append(VoxelShape.cube(waist,0.205,rim,0.95,0.59,0.72))
+	out.append(VoxelShape.cube(crown+UP*0.14,0.125,INK[2],0.87,0.66))
+	# The front and back cuts stay on the real hazard edge, even during warning.
+	for hand: int in [-1,1]:
+		var tip := foot+front*(float(site.r)*hand)
+		out.append(VoxelShape.cube(tip,0.116,rim,0.84))
+		for wing: int in [-1,1]:
+			out.append(VoxelShape.cube(tip-front*(0.105*hand)+across*(0.104*wing),0.079,INK[1],0.49))
+
+
+func _countdown(out: Array, saved: Dictionary, across: Vector3, front: Vector3, struck_now: bool) -> void:
+	var elapsed := age-float(saved.born)
+	var stage := clampf(elapsed/maxf(0.01,float(saved.due)-float(saved.born)),0.0,1.0)
+	var fade := clampf(elapsed/maxf(0.01,float(cfg.pulse_s)),0.0,1.0) if struck_now else 0.0
+	var high: Vector3 = saved.b
+	var low: Vector3 = saved.a
+	var glow := 1.0-fade
+	# Sand falls into the original footprint. Chaos removes the countdown
+	# immediately. Size changes the bracket span on the next draw.
+	for i in 7:
+		var u := i/6.0
+		var full := struck_now or u <= stage
+		var point := high.lerp(low,u)
+		out.append(VoxelShape.cube(point,(0.126 if full else 0.068)*glow,INK[3] if full else INK[0],1.09 if full else 0.32))
+	var radius := float(saved.r)
+	for side: Vector3 in [across,-across,front,-front]:
+		var reach := radius*(0.52+0.48*sqrt(fade)) if struck_now and not quiet else radius
+		var edge := low+side*reach
+		var tracer := high.lerp(low,1.0 if struck_now else stage)
+		out.append(VoxelShape.cube(edge,0.101*glow,INK[3],0.83))
+		out.append(VoxelShape.cube(tracer+side*reach,0.137*glow,INK[2],1.12))
+		if struck_now:
+			var trail := side.cross(UP)*0.11
+			for hand: int in [-1,1]:
+				out.append(VoxelShape.cube(edge-side*0.14+trail*hand,0.107*glow,INK[3],0.98))
 
 
 func details(out: Array) -> void:

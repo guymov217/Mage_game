@@ -46,14 +46,32 @@ func test_one_shared_claim_with_independent_foot_and_hand_positions() -> void:
 				t.check(c.changes.size()==1 and c.used.size()==1 and c.hour._inside.size()==1,"a single control")
 				t.eq(float(notes.snap)<1.0,back,"size direction")
 				var shins := RuneTrap.shins_of(f)
+				t.eq(shins.size(),2,"two real shins receive the clock")
+				var supported := false
+				var before_slow := 1.0
 				var slow := false
 				for boot: VoxelPart in shins:
+					var here := boot.global_position
+					var raw := f.torso.global_position.lerp(here,float(notes.snap))
+					var physical := Vector3(raw.x, f.ground_level+(here.y-f.ground_level)*float(notes.snap), raw.z)
+					if not back and not f.in_air() and physical.y >= f.ground_level and c.sees(here,physical) and c.hour.rate(physical)<1.0:
+						supported = true
+						t.check(is_equal_approx(c.hour.limb_speed(f,here), c.hour.rate(physical)), "grounded growth has the local rate")
+					before_slow = minf(before_slow, float(c.hour.rates.get(boot.get_instance_id(),1.0)))
+					print("AMBER FOOT ",boot.part_name," scale=",notes.snap," actual=",here," projected=",raw,
+						" stance=",f.ground_level," air=",f.in_air()," growth=",physical,
+						" rate=",c.hour.limb_speed(f,here)," walking=",c.hour.speed(f))
 					if c.hour.limb_speed(f,boot.global_position)<1.0:
 						slow = true
 				t.check(slow and c.hour.speed(f)<1.0,"the real shins read inside time")
+				if not back:
+					t.check(supported,"at least one grown shin actually reaches the fixed clock above the floor")
+				t.check(is_equal_approx(before_slow,c.hour.speed(f)),"movement reads the slower grounded leg")
 				var reach := f.torso.global_position+Vector3.BACK*0.79
 				t.eq(c.hour.limb_speed(f,reach)<1.0,back,"the same reach clears only the grown body's edge")
+				t.eq(c.hour.limb_speed(f,f.torso.global_position+Vector3.BACK*2.1),1.0,"a distant point stays free at either scale")
 				pairs_of(m).touch("chaos","bolt",notes.amber)
+				t.eq(c.hour.speed(f),1.0,"the real movement limiter releases before size ends")
 				t.check(notes.has("popped") and not f.has_meta(&"hour_grip") and f.has_meta(&"measure_owner"),"Chaos frees the limbs independently of size")
 				pairs_of(m).touch("size","bolt",f.torso.global_position)
 				t.check(notes.has("restored") and not f.has_meta(&"measure_owner"),"opposing Size restores bulk")
