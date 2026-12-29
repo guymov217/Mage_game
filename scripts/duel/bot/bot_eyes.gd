@@ -200,8 +200,9 @@ func see(c: Courtyard, ci: CasterInput, now: float) -> Dictionary:
 			state.foe = magic.lab.perceived(human)
 			if not state.foe.is_empty() and not visible(ci.cam, state.foe.pos):
 				state.foe = {}
-		if not state.foe.is_empty() and is_instance_valid(f) and f.has_meta(&"ord_shadow_echo"):
-			var reflection: Vector3 = preload("res://scripts/duel/pairs/shadow_twin.gd").offer(null,f,ci.cam.global_position,state.foe.pos,int(w.slot)*2)
+		if not state.foe.is_empty() and is_instance_valid(f) and (f.has_meta(&"ord_shadow_echo") or w.f.has_meta(&"ord_delusion")):
+			var viewer: Fighter = w.f if w.f.has_meta(&"ord_delusion") else null
+			var reflection: Vector3 = preload("res://scripts/duel/pairs/shadow_twin.gd").offer(viewer,f,ci.cam.global_position,state.foe.pos,int(w.slot)*2)
 			if reflection!=state.foe.pos and visible(ci.cam,reflection):
 				var shift: Vector3 = reflection-state.foe.pos
 				state.foe = state.foe.duplicate()

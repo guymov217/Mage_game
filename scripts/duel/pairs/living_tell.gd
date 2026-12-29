@@ -69,6 +69,9 @@ func _close(q: Dictionary) -> void:
 		return
 	if q.ally:
 		if Suture.friendly(self,f):
+			if preload("res://scripts/duel/pairs/false_target.gd").spend(f,q.at):
+				note("decoy",f)
+				return
 			var cuts := Suture.wounds(f,q.at)
 			if not cuts.is_empty() and Suture.close(cuts[0]):
 				note("stitched",cuts[0])

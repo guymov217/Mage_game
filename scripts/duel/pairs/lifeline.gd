@@ -193,7 +193,10 @@ func _take(h: Dictionary, f: Fighter, part: VoxelPart, at: Vector3) -> void:
 	h.friend = friend(f)
 	if h.friend:
 		_free(f)
-		_close_cut(f)
+		if preload("res://scripts/duel/pairs/false_target.gd").spend(f,at):
+			note("decoy",f)
+		else:
+			_close_cut(f)
 	else:
 		if not RuneTrap.claim_control(f, float(cfg.foe_s)):
 			note("immune")

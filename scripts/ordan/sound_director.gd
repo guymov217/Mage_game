@@ -179,6 +179,17 @@ func play(ev: String, at: Variant = null, who := "", db := 0.0, identity := "", 
 	_apply(p)
 	p.call("play")
 	_note(real, who)
+	if p is AudioStreamPlayer3D and (ev in ["world.step","voice.breath_in","voice.release_breath","cast.lock","cast.release","cast.hold","cast.perfect","cast.spark"] or (ev.begins_with("spell.") and ev.ends_with(".cast"))):
+		for actor: Wizard in _wiz:
+			if not is_instance_valid(actor) or not is_instance_valid(actor.f) or not actor.f.has_meta(&"ord_reprise"):
+				continue
+			var tag := String(actor.name)
+			if who!=tag and not (ev=="world.step" and who in [tag+"L",tag+"R"]):
+				continue
+			var mirror: Variant = actor.f.get_meta(&"ord_reprise")
+			if is_instance_valid(mirror):
+				mirror.listen_to(actor.f,ev,p)
+			break
 	return p
 
 

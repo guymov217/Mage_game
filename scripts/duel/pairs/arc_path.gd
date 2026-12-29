@@ -44,6 +44,8 @@ static func conductors(c: Node, origin: Vector3) -> Array:
 		if is_instance_valid(prop) and not prop.broken and prop.kind in Pulse.METALS and prop.is_inside_tree() and prop.get_world_3d() == c.get_world_3d():
 			options.append({"at": Growth.box_of(prop).get_center(), "kind": "metal", "prop": prop})
 	for trail in c.home._alive():
+		if not trail.retired and trail.has_method(&"pyrite_sinks"):
+			options.append_array(trail.pyrite_sinks())
 		if not trail.retired and trail.has_method(&"charged_dead"):
 			for conductor: Dictionary in trail.charged_dead():
 				options.append(conductor)

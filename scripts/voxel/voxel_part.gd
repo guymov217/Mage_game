@@ -2420,6 +2420,12 @@ func bleed_step(sum: float, dt: float, beat: float, clot: float, clot_k: float) 
 				return sum
 			sum += change
 	sum += pb + pa
+	# Only an existing wound can answer the real red glob. A frozen
+	# vein or an existing bleed modifier retains exclusive ownership.
+	if has_meta(&"ord_blood_paint") and not (has_meta(&"blood_finger") or has_meta(&"chilblain_hold") or has_meta(&"scented_cut") or has_meta(&"deep_bruise")):
+		var paint: Variant = get_meta(&"ord_blood_paint")
+		if is_instance_valid(paint):
+			sum += float(paint.paint_flow(self,pb,pa))
 	# One washed cut owns the wet multiplier and pauses clotting only
 	# while still wet. Do not apply a second wet crescent on top.
 	var washed := false

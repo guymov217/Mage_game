@@ -111,6 +111,9 @@ func shedding(_request: Dictionary) -> void: pass
 
 
 func mend(f: Fighter, at: Vector3) -> bool:
+	if preload("res://scripts/duel/pairs/false_target.gd").spend(f,at):
+		note("decoy",f)
+		return true
 	var cuts := Suture.wounds(f, at)
 	for p: VoxelPart in cuts:
 		if not SpellHits.cauterized(p) and Suture.close(p):

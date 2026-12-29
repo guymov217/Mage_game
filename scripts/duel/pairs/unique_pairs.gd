@@ -268,6 +268,8 @@ func touch(school: String, kind: String, at: Vector3, energy := 0.0, from := Vec
 			c.crack_track(at,r,energy)
 		if kind=="blunt" and c.has_method("break_eel") and not c.retired:
 			c.break_eel(at,r,energy)
+		if kind=="blunt" and c.has_method("pyrite_blow") and not c.retired:
+			c.pyrite_blow(at,r,energy)
 		if kind=="blunt" and c.has_method("bone_blow") and not c.retired:
 			c.bone_blow(at,r,energy)
 		match school:

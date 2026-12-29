@@ -454,7 +454,9 @@ func _travel(s: Dictionary, dt: float) -> bool:
 		var toward: Vector3 = preload("res://scripts/duel/pairs/shadow_twin.gd").offer(director.wizard.f,s.target,start,s.target.pos(),int(s.id))
 		v = _turn(v, toward - start, float(_cfg.homing_turn) * dt)
 	if enemy and spec != null and spec.homing:
-		var phantom: Vector3 = preload("res://scripts/duel/pairs/shadow_twin.gd").offer(null,director.wizard.f,start,director.player(),int(s.id))
+		var seeker_id := int(s.get("beast_id",0))
+		var viewer: Creature = instance_from_id(seeker_id) as Creature if seeker_id!=0 and is_instance_id_valid(seeker_id) else null
+		var phantom: Vector3 = preload("res://scripts/duel/pairs/shadow_twin.gd").offer(viewer if viewer!=null and viewer.has_meta(&"ord_delusion") else null,director.wizard.f,start,director.player(),int(s.id))
 		v = _turn(v, phantom - start, float(_cfg.homing_turn)*dt)
 	if not enemy and director.has_effect("gravity"):
 		for a: Creature in director.active:

@@ -120,6 +120,11 @@ func receive(f: Fighter,p: VoxelPart,at: Vector3,d: Vector3) -> void:
 		return
 	if Suture.friendly(self,f):
 		var k := float(cfg.dose_k) if spec.form=="beam" else (0.5 if spec.form=="wall" else 1.0)
+		if preload("res://scripts/duel/pairs/false_target.gd").spend(f,at):
+			sewn[f.get_instance_id()] = true
+			sent = minf(allowance,sent+allowance*k)
+			note("decoy",f)
+			return
 		_mend(f,allowance*k)
 		return
 	var h := point(f,p,at,d,Vessel.mark(true))

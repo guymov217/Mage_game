@@ -1181,6 +1181,10 @@ const WEAR_LIMIT := 14.0         # the fatigue a steel voxel takes before it cru
 ## wrapped and held, twice as long; a shield, made to take blows, half as long again.
 func wear_limit(i: int) -> float:
 	var h := float(Data.material(String(vox[i][3])).get("hardness", 0.5))
+	if has_meta(&"ord_fool_edge"):
+		var gilding: Dictionary = get_meta(&"ord_fool_edge")
+		if is_instance_valid(holder) and is_instance_valid(gilding.f) and gilding.f==holder and gilding.f.alive and alive[gilding.i] and gilding.cells.has(i):
+			h = float(Data.material("pyrite").hardness)
 	return WEAR_LIMIT * (0.5 + h) / 1.5 * (2.0 if vox[i][4] == "grip" else 1.0) * (1.5 if design.get("kind", "") == "shield" else 1.0)
 func sparing(idx: Array) -> Array:
 	if idx.is_empty() or vox.size() - alive_count() >= vox.size() * 0.25:

@@ -2482,6 +2482,10 @@ func release(side: String) -> Weapon:
 	weapons[side] = null
 	if arm[side].fore.severed:
 		fell_with_arm[side] = w
+	# A temporary fooled edge belongs to this grip. A pickup can
+	# happen before the pair's next physics callback.
+	if w.has_meta(&"ord_fool_edge"):
+		w.remove_meta(&"ord_fool_edge")
 	w.holder = null
 	w.welded = false
 	for b in w.bodies():
@@ -9950,6 +9954,9 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		if a0.has("kiln_cells") and a0.kiln_cells.has(near[0][1]) and fired_material == "clay":
 			facing = "clay"
 		# The wisp changes only the leased cells. Never affect replacement armour.
+		if a0.get("pyrite_cells",{}).has(near[0][1]):
+			facing = "pyrite"
+			res["pyrite_hit"] = true
 		if a0.get("charcoal_cells",{}).has(near[0][1]):
 			facing = "charcoal"
 			res["charcoal_hit"] = true

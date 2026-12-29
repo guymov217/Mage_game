@@ -272,6 +272,9 @@ func _cut(f: Fighter, p: VoxelPart, at: Vector3, way: Vector3) -> void:
 		return
 	if friend(f):
 		helped[f.get_instance_id()] = true
+		if preload("res://scripts/duel/pairs/false_target.gd").spend(f,at):
+			note("decoy",f)
+			return
 		var wound := Wounds.nearest(f, at)
 		if wound != null:
 			_plug(wound)

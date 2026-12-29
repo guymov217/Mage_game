@@ -8,6 +8,12 @@ var originals := {}
 static func offer(owner: Fighter,target: Fighter,origin: Vector3,real: Vector3,serial: int) -> Vector3:
 	if serial%2!=0:
 		return real
+	if is_instance_valid(owner) and owner.has_meta(&"ord_delusion"):
+		var illusion: Variant = owner.get_meta(&"ord_delusion")
+		if is_instance_valid(illusion):
+			var double_at: Vector3 = illusion.private_target(owner,target,origin)
+			if double_at.is_finite():
+				return double_at
 	for f: Fighter in [owner,target]:
 		if not is_instance_valid(f) or not f.alive or not f.has_meta(KEY):
 			continue

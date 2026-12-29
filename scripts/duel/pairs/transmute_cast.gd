@@ -289,7 +289,7 @@ func _impact(f: Fighter, p: VoxelPart, at: Vector3, d: Vector3, k: float, _froze
 	var push := d.slide(UP).normalized()
 	if push.is_zero_approx():
 		push = flat_aim()
-	var cell := Plate.pick(f, p, h.point, float(cfg.plate_m) * f.S, false) if glass or not full or spec.payload in ["shadow","necromancy"] else {}
+	var cell := Plate.pick(f, p, h.point, float(cfg.plate_m) * f.S, false) if glass or not full or spec.payload in ["shadow","necromancy","illusion"] else {}
 	var factor := clampf(sqrt(spec.power * power), 0.6, 1.0)
 	var stamp := {"f":f, "p":p, "lp":p.to_local(h.point), "cell":cell, "d":push, "k":power, "due":age + 0.033}
 	if full and spec.payload == "air":
