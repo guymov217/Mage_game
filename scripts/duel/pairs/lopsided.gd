@@ -295,7 +295,7 @@ var _lit_path: Array = []
 func _paint_balance_beam(out: Array, tint: Color) -> void:
 	if not streaks.is_empty():
 		_lit_path = streaks
-	elif age >= _pulse:
+	elif _lit_path.is_empty() or age >= float(_lit_path[0].born) + float(cfg.beat_s):
 		_lit_path = []
 	for line: Dictionary in _lit_path:
 		var a: Vector3 = line.a
@@ -307,8 +307,9 @@ func _paint_balance_beam(out: Array, tint: Color) -> void:
 		for i in count:
 			var t := (i + 0.5) / count
 			var pt := a.lerp(b, t)
-			out.append(VoxelShape.cube(pt, size_m, color, 1.4))
-			if i % 12 == 6:
+			var remaining := pt.distance_to(b)
+			out.append(VoxelShape.cube(pt, minf(size_m, remaining), color, 1.4))
+			if i % 12 == 6 and remaining > 0.16:
 				# Ticks grow towards the heavy end. Invert them for shrink.
 				var height := lerpf(0.035, 0.115, 1.0 - t if small else t)
 				out.append(VoxelShape.cube(pt + UP * height, 0.044, tint, 1.2))
