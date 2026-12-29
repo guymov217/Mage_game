@@ -44,3 +44,11 @@ The same generic setup in ARENA=courtyard (87.700 s, eight PNG) has a fountain a
 116.705 s, 10 PNG, exit 0. Measured **12.0391 m** at release. Diagnostic wide verified, carrier 3, victim 7, effect 3, hits 3, scale 2, prone true. At native pixel size the orange shaft turns in flight but reads mostly as a bright block head-on. At 1.10 s the ivory figure stands clear just right of a pillar. The red defender tips sideways between 1.53 and 1.90 after the 1.517 s stomp. This extra sample is excluded from default reel counts.
 
 Original checkout, fresh displays per concurrent movie, STILLS/AT/CAST/SECOND/FILM_ENDINGS/GAP unset. Commands `PAIR_SCENE=ap_standard film` and `PAIR_SCENE=ap_ray film`. First timed interval f20–60 standard 57.066–171.405 s (2.86 s/frame), Ray 57.597–173.665 s (2.90 s/frame).
+
+## Continuous Ray
+
+Exit 0 in 685.750 s. AP_LENS profile=render verified=true, physics 120 Hz. Lens/victim 163/163, effect 126, three hits, prone. Held 195 ticks with 187 contacts, release and stop true. 48 spans, 46 contact frames with both fighters in view. Projected length 935.6–1056.3 px. Decoded AVI frames (zero-based) 103/114/123/143/152/176 show bone fragments crossing the endpoint, an unobstructed segmented centre, the falling opponent and the beam gone before the final swipe.
+
+Pixel cross-check on decoded RGB24. Map AP_RAY_PX 103–150 to AVI 102–149 (FILM counter one ahead of drawn). Within ±24 px vertically of the central 60% of each projected segment, 177–208 columns per frame (median 194) contain R>170, G>85 and R−B>80. Zero columns in frames 160–169 against the first ten paths. Colour diagnostic only.
+
+MJPEG 1600×900/30, 264 frames, 8.8 s, PCM16 stereo 48 kHz 422400 samples/channel. Mixed peak/RMS −10.50/−28.28 dBFS. ORDAN_SCORE courtyard_a_own 0.0, courtyard_b_own 7.5. Private AVI SHA-256 `e3b62cf9d5d6adda86074b779e36fd4fdb0e39fba01d3c56955f80c129646fb6`.
