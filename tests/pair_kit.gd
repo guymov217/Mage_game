@@ -31,7 +31,22 @@ class HookPen extends StrokeSynth:
 
 	func _tail(ending: String, glyph: PackedVector2Array, pen: Vector2, gbox: Rect2, st: Stroke, hand: int, noise: float) -> PackedVector2Array:
 		st.caster_screen = body
-		return super(ending, glyph, pen, gbox, st, hand, noise)
+		var path := super(ending, glyph, pen, gbox, st, hand, noise)
+		if ending == "imbue":
+			_orient(path, pen, body - st.crosshair)
+		return path
+
+	# draw() anchors the first point at the crosshair. After several signs
+	# the pen can be far from it. If the planned return misses the body,
+	# rotate the whole U about its start, preserving the hand's variation.
+	func _orient(path: PackedVector2Array, pen: Vector2, target: Vector2) -> void:
+		var tip: Vector2 = last_info.hook_tip
+		if absf((path[-1] - tip).angle_to(target - tip)) <= deg_to_rad(Tuning.f("ending.imbue_aim_deg")):
+			return
+		var angle := target.angle_to(target - pen)
+		for i in range(1, path.size()):
+			path[i] = pen + (path[i] - pen).rotated(angle)
+		last_info.hook_tip = pen + (tip - pen).rotated(angle)
 
 
 ## The clear lane beside the courtyard's fountain.
