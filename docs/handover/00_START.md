@@ -1,6 +1,6 @@
 # Ordan · Continue here, Claude Code
 
-**30 December 2026, 01:03 Israel · 501 of 756 ordered pairs verified.** This includes 285 earlier approvals and 216 focused approvals. 255 remain, one paused. Films delivered through 457. Next delivery at 507, 6 more. Full regression is reserved for final integration.
+**30 December 2026, 01:04 Israel · 501 of 756 ordered pairs verified.** This includes 285 earlier approvals and 216 focused approvals. 255 remain, one paused. Films delivered through 457. Next delivery at 507, 6 more. Full regression is reserved for final integration.
 
 ## Completed CB and CC
 
@@ -12,9 +12,9 @@ The game changes are local. This remote branch contains documentation only. Star
 
 ## Preparing CD and CE
 
-All 33 new scripts compiled on local `game/cd-ce-focus-2026-12-30` at `9de0ec0ac1702fbebd78b38320d355774fe459b2`. 287 of 288 initial drawings were correct. Local `game/cd-ce-pen-2026-12-30` at `55a19fac2befc79f5464aa2132ce2c899a5194b4` fixed False Wounds Nova being read as an Air Burst. The original case and eight controls passed. The combined drawing record now passes 288 of 288. 172 of 179 scoped methods passed. Local `game/cd-ce-repairs-2026-12-30` at `cb8d796eb244eebe758bd87e47e2b3da0c5c34b3` addresses Own Replay Wall entry, Delusion, May Floor, Last Flash and two Wall comparisons. Review the seven targeted retests and remove diagnostic selectors once they pass. No approvals from this group yet. This branch carries the clean combat code, the Living Tell fix and the camera and sound tests. Preserve the Twin Halves camera adjustment. Carry the verified omega correction and later confirmed camera revisions forward before integration.
+All 33 new scripts compiled on local `game/cd-ce-focus-2026-12-30` at `9de0ec0ac1702fbebd78b38320d355774fe459b2`. 287 of 288 initial drawings were correct. Local `game/cd-ce-pen-2026-12-30` at `55a19fac2befc79f5464aa2132ce2c899a5194b4` fixed False Wounds Nova being read as an Air Burst. The original case and eight controls passed. The combined drawing record now passes 288 of 288. 172 of 179 scoped methods passed. Local `game/cd-ce-repairs-2026-12-30` at `cb8d796eb244eebe758bd87e47e2b3da0c5c34b3` addresses Own Replay Wall entry, Delusion, May Floor, Last Flash and two Wall comparisons. Four of the seven retests passed, including both Wall checks at twelve metres. Revisit only the rival Imbue in Last Flash and the two May Floor root interactions, then remove diagnostic selectors once they pass. No approvals from this group yet. This branch carries the clean combat code, the Living Tell fix and the camera and sound tests. Preserve the Twin Halves camera adjustment. Carry the verified omega correction and later confirmed camera revisions forward before integration.
 
-Local `game/cd-ce-sound-2026-12-30` at `529b71537f5bf1b6fa9b1b671f7594165812e47d` adds the CD and CE audio tests. Local `game/cd-ce-contact-2026-12-30` at `acb4d866c92bc08636a7c6d9becc2afb4d1ff695` prepares camera checks and beam visuals. All 72 new sound cases passed. The two duel batches are running. Check camera footage once the Wall appearances are corrected.
+Local `game/cd-ce-sound-2026-12-30` at `529b71537f5bf1b6fa9b1b671f7594165812e47d` adds the CD and CE audio tests. Local `game/cd-ce-contact-2026-12-30` at `760d65a9b387d374510348f246bd2e16f7bbde72` prepares camera checks and beam visuals. All 72 new sound cases passed. The two duel batches are running. Recording has started with the revised Last Flash and Late Briar Walls. Verify both batches before counting.
 
 ## Rules for each completed task
 
