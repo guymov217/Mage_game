@@ -1011,6 +1011,21 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			"tail_need": _flick_need(cl["ending"], tpts, gbox, speed_cue)})
 		if c.kind == "nova" and inner_stops.is_empty():
 			group[-1]["speed_cut"] = sj
+	if debug and k0 > f.first_k:
+		var probes := []
+		for idx in range(6, n-2):
+			var prefix := pts.slice(0, idx+1)
+			var sr_probe := _search(prefix, syms, opts, strict)
+			var ring := idx < n-10 and _rings(pts,idx)
+			var picked := _classify_tail(pts.slice(idx), prefix, _bbox(prefix), stroke.caster_screen, {"stop":false,"quick_return":true}) if idx >= n-16 else {}
+			probes.append([idx,sr_probe.label,sr_probe.score,ring,ring and _curls_on(pts,idx),picked.get("ending",""),picked.get("apex",-1),_bbox(prefix).size.length()])
+		var coords := []
+		for idx in n:
+			coords.append([pts[idx].x,pts[idx].y,P.ts[idx],vs[idx],cum[idx]])
+		var choices := []
+		for hyp: Dictionary in hyps:
+			choices.append([hyp.kind,hyp.ending,hyp.cut,hyp.apex,hyp.cue,hyp.closes])
+		last_debug["pen_trace"] = [coords,corners,probes,choices,back,sj,glyph_speed*f.h,stroke.caster_screen,inner_stops]
 	_ring_pass(hyps, pts, cum, total, syms, opts, strict, corners)
 	_tick_pass(hyps, pts, cum, total, syms, opts, strict)
 	# Preserve the original cut whenever a clean hook already fits.
