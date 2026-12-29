@@ -1,6 +1,6 @@
 # Ordan · Continue here, Claude Code
 
-**29 December 2026, 22:47 Israel · 453 of 756 ordered pairs verified.** The count includes 285 earlier approvals and 168 focused local approvals. 303 remain, including one paused. The last film covered 358–407. Next film at 457, in 4 new approvals. No full merge test yet.
+**29 December 2026, 22:52 Israel · 453 of 756 ordered pairs verified.** The count includes 285 earlier approvals and 168 focused local approvals. 303 remain, including one paused. The last film covered 358–407. Next film at 457, in 4 new approvals. No full merge test yet.
 
 ## Open the right checkout
 
@@ -8,7 +8,7 @@ This documentation branch carries the handover only. The current code is in the 
 
 1. At the local Codex project root read the last entries of `work/ordan_continuity.md`. Run `git -C outputs/Mage_game worktree list`. Find `focusRelay29BB` on the dedicated development drive. Check `git status -sb` and `git log -3 --oneline` in the named worktrees. Preserve newer edits and active runs.
 2. From the project root run `python -B -X utf8 work/ordan_combo_status.py` to read the private evidence ledger. Run `python -B -X utf8 work/qaLine27/nextBV29/retry_be.py --plan` to review just the failed methods in completed jobs. Inspect live logs while the other jobs finish. Do not relaunch the preceding tests.
-3. If a worktree is missing, recover the pinned refs from the local Git common directory. A verified incremental backup beside the local and evidence directories, `Ordan-resume-453-BE3.bundle`, contains AW, AX, AT, AY, BA, AZ, BB, BC, BD, BE and BF below. It requires `a6145c9b7599bf7a340a58fb196ec5a42562b53a` from `origin/game/aq-ar-proof-2026-12-29`. Run `git bundle verify <bundle>`, then `git bundle list-heads <bundle>`. Fetch selected refs into fresh recovery branches only. Backup SHA-256 `a6ea469f25dc675653a0ebed2edf1c54bf070812ec386411bb66e287f166347e`. Evidence and the orchestration scripts stay on the development machine.
+3. If a worktree is missing, recover the pinned refs from the local Git common directory. A verified incremental backup beside the local and evidence directories, `Ordan-resume-453-BF4.bundle`, contains AW, AX, AT, AY, BA, AZ, BB, BC, BD, BE and BF below. It requires `a6145c9b7599bf7a340a58fb196ec5a42562b53a` from `origin/game/aq-ar-proof-2026-12-29`. Run `git bundle verify <bundle>`, then `git bundle list-heads <bundle>`. Fetch selected refs into fresh recovery branches only. Backup SHA-256 `5cd17aa8c85c315d0ce03cf79deddb841b7f0cbe00d2e755233f363f209935ed`. Evidence and the orchestration scripts stay on the development machine.
 
 ## Completed
 
@@ -24,8 +24,8 @@ BR and BS are closed. Final receipts `brlast`, `bsthree` and `bslast` added nine
 
 **All 48 new scripts compiled. No new Chaos orders have been approved yet.** Both orders of Chaos with Fire, Ice, Water, Earth, Telekinesis and Air were staged on BB0 `91057cadcc41492a186d2754dc109aee64aa4442`. BB1 includes the paid contact point for the Flood and Cyclone cards, a local name fix in Landslide, and explicit types for the wind ray and water floor. Use the local refs below.
 
-- All six BB1 jobs closed. The two drawing batches produced 287 correct casts in 288 paid attempts. The remaining Ice → Chaos Nova (seed 36) became Burst. BF captured this one misread and removed its observer. The BF2 retry passed the Burst control but still missed Nova. Inspect the accelerating exit after the third loop and the earlier cut, then retry only those two inputs. BF2 is experimental.
-- The initial gameplay jobs selected 43 methods for follow-up, with 28 individual field cases. Use the filtered plan in `nextBV29/retry_be.py`. Keep clean results. Check who actually struck a coat, the true landed debit on physical pieces, allied targets, and the paid card at impact. BE2 is committed locally with 22 affected files and temporary test selectors. Both first BE2 jobs stopped before gameplay. A scoped compiler check found a duplicate child parameter in `tests/pair_wave_kit.gd` at line 89. BE3 moves that callback to a typed helper. The standalone compiler cannot load the game singletons. Check the in-game logs for the two submitted queues (BE3stone then BE3cold, BE3flow then BE3wind). After they close, handle the nine deferred methods for fire and Pool Reading. Preserve the distinction between actual blindness with shove and physical injury. Remove temporary selectors after the repairs.
+- All six BB1 jobs closed. All 288 distinct paid drawing cases are now covered. BF4 distinguishes the six reversals of a complete three-lobed glyph inside a Nova from a continuing spiral. It recovered Ice → Chaos Nova and retained its Burst control. Verified by `nextBV29/proof_all_pen.py` against BB1 and BF4. Skip all those drawings.
+- BE3 covers 167/178 focused methods. It recovered 32 of 34 selected methods, including the two blind and shove outcomes. Prism Core Nova had a real freeze and nail with no recoil and the reader now checks those events. Two Backdraft Lots tests expected a frontal shield to stop a vertical Downburst. For BE4 use a genuine front-facing card with a single shield debit and no delayed strike. Also address the nine remaining Fire and Pool Reading methods. Preserve wet counterplay. Clean temporary selectors only after closing the affected rows.
 - BC1 has the live audio and duel jobs. BD1 closed with 18 of 24 shots passing both mechanical and image checks. BD2 corrected the Skater breaking its own fresh ice and the clap retiring its own parent Wall. The five affected captures and the new BW queue are in progress. Reserve the remaining Chaos → Water Ray visual retake for BD3. Inspect `nextBVSound29/proof_bc.py --status` and the BD1 results before adding work. These are submitted jobs, not approvals. Confirm the actual native actor and original opponent impact, budget and counterplay for each rolled card.
 - The 408–457 video is four approvals away. The private cut list already contains 46 orders and 184 shots. Use exactly the next four additions, then check all captions against the actual effects and verify held Rays and audio before delivery.
 
@@ -41,7 +41,7 @@ BR and BS are closed. Final receipts `brlast`, `bsthree` and `bslast` added nine
 | BC | game/bv-bw-sound-2026-12-29 | de58e08c005c18bc1fee8f35e330f083fcc07a76 |
 | BD | game/bv-bw-contact-2026-12-29 | 645fb434d6661e04557d0645299eca02b56fb8d9 |
 | BE | game/bv-bw-repairs-2026-12-29 | 41227d2330fd6fba1d8c8b46cfb4721ada77b675 |
-| BF | game/bv-bw-pen-2026-12-29 | a96bbfb3458630424661e7f2f86840e1edf679a8 |
+| BF | game/bv-bw-pen-2026-12-29 | 68a15672c04aa0392ad5a1e84d83a32124ca738b |
 
 ## Rules for each completed task
 
