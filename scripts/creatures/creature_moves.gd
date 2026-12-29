@@ -143,6 +143,8 @@ func _sweep(id: String) -> void:
 	if not is_instance_valid(c.torso) or not c.torso.is_inside_tree():
 		return
 	var vol := volume_of(id)
+	if c.has_meta(&"aq_jaw") and float(vol[1]) > 0.0:
+		vol = [c.pos().lerp(vol[0], float(c.get_meta(&"aq_jaw"))), vol[1]]
 	# An attack with a custom volume can switch off its melee contact.
 	# The mirror shard's glint and spray are delivered by their own effects.
 	if float(vol[1]) <= 0.0:
