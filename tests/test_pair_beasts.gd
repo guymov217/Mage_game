@@ -31,7 +31,7 @@ func answers(key: String, forms := ["bolt"], ids := BOOK.keys()) -> void:
 						break
 					fast = maxf(fast, float(a.last_knock.get("dv", 0.0)))
 				var left: int = a.visual.cell_count() if is_instance_valid(a) and a.alive else 0
-				print("BEAST %-14s %-10s %-5s cells %d of %d, push %.2f m/s, cry %s, %s" % [key, id, form, cells - left, cells, fast,
+				print("BEAST %-14s %-10s %-5s cells %d of %d, push %.8f m/s, cry %s, %s" % [key, id, form, cells - left, cells, fast,
 					a.reactor().last_cry if is_instance_valid(a) else "-", told.keys()])
 				t.check(left < cells, "%s %s takes matter off %s: %d of %d" % [id, form, key, cells - left, cells])
 				t.check(fast > 0.0 or left == 0, "%s %s is felt by %s" % [id, form, key])

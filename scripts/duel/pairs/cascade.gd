@@ -36,6 +36,33 @@ func unfold(q: Dictionary) -> void:
 	_shower(q, true)
 
 
+# The outlet can lie inside a large collider, below its centre. Follow
+# the water down through the same six visible beads. A live cell itself
+# must be inside the column, below the mouth, with clear line of sight.
+func _fall_skin(q: Dictionary, beast: Creature, radius: float) -> Dictionary:
+	var above: Vector3 = q.exit
+	var mark: Vector3 = q.at
+	var fringe := {}
+	for i in 7:
+		var sample := above.lerp(mark, 0.0 if i == 0 else (float(i) - 0.5) / 6.0)
+		var cell := beast._nearest(sample)
+		if not beast.visual.cells.has(cell):
+			continue
+		var at := beast.cell_world(cell)
+		var gap := (at - mark).slide(UP).length()
+		if at.y > above.y or at.y < mark.y or gap > radius or not sees(above, at):
+			continue
+		var part := beast.body_for(beast._section(cell))
+		if not is_instance_valid(part) or part.fighter != beast or part.freeze or part.severed or part.missing:
+			continue
+		var touch := {"part":part, "at":at, "gap":gap}
+		if gap <= float(q.width):
+			return touch
+		if fringe.is_empty():
+			fringe = touch
+	return fringe
+
+
 func _shower(q: Dictionary, opening: bool) -> void:
 	var radius := float(q.r) if opening else float(q.width)
 	for f: Fighter in others():
@@ -43,15 +70,27 @@ func _shower(q: Dictionary, opening: bool) -> void:
 		if not eligible(f, q.single) or struck.has(id):
 			continue
 		var gap := flat_gap(f, q.at)
-		if gap > radius or absf(f.torso.global_position.y - q.at.y) > float(cfg.drop_m):
+		if gap > radius:
 			continue
 		var above: Vector3 = q.exit
-		var p := brushes(f, above, radius + 1.72)
-		if not is_instance_valid(p):
-			continue
-		var at := skin_at(f, above) if f is Creature else p.global_position
-		if not sees(above, at):
-			continue
+		var p: VoxelPart
+		var at: Vector3
+		if f is Creature:
+			var touch := _fall_skin(q, f as Creature, radius)
+			if touch.is_empty():
+				continue
+			at = touch.at
+			p = touch.part
+			gap = touch.gap
+		else:
+			if absf(f.torso.global_position.y - q.at.y) > float(cfg.drop_m):
+				continue
+			p = brushes(f, above, radius + 1.72)
+			if not is_instance_valid(p):
+				continue
+			at = p.global_position
+			if not sees(above, at):
+				continue
 		var radial := (at - (q.at as Vector3)).slide(UP).normalized()
 		if radial.is_zero_approx():
 			radial = flat_aim()

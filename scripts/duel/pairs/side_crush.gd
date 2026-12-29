@@ -1,4 +1,6 @@
 extends "res://scripts/duel/pairs/door_cast.gd"
+const Skin := preload("res://scripts/creatures/creature_trace.gd")
+const BLOCK_M := 0.253
 const Stone := preload("res://scripts/duel/pairs/crater_stone.gd")
 var rocks := []
 var slides := {}
@@ -147,6 +149,36 @@ func _backstop(f: Fighter, d: Vector3) -> Dictionary:
 	return get_world_3d().direct_space_state.intersect_ray(query)
 
 
+## Project the slab's visible blocks through the creature's actual pose,
+## not through its full movement box. Sweep only the inscribed sphere
+## of each block and stop at the first exposed face along this lane.
+func _slab_skin(q: Dictionary, a: Creature) -> Dictionary:
+	var mouth: Vector3 = q.exit
+	var axis: Vector3 = q.dir
+	var side := axis.cross(UP)
+	var span := float(cfg.side_m)
+	var size := BLOCK_M
+	var best := {}
+	var limit := 1.0
+	for i in 7:
+		for j in 6:
+			if i in [0, 6] and j in [0, 5]:
+				continue
+			var start := mouth + side * size * (i - 3) + UP * size * (j - 2.5)
+			var hit := Skin.actor(a, start, axis * span, size * 0.5, limit)
+			if hit.is_empty() or float(hit.fraction) <= Skin.EPS:
+				continue
+			var at: Vector3 = hit.position
+			if (at - mouth).dot(axis) < 0.07:
+				continue
+			limit = float(hit.fraction)
+			best = hit
+			best["start"] = start
+	if best.is_empty() or not sees(best.start, best.position):
+		return {}
+	return best
+
+
 func _slam(q: Dictionary, f: Fighter, clap: bool) -> void:
 	var id := f.get_instance_id()
 	if not _opposed(f) or not eligible(f, q.single) or struck.has(id) or flat_gap(f, q.at) > q.r:
@@ -157,6 +189,16 @@ func _slam(q: Dictionary, f: Fighter, clap: bool) -> void:
 	if not is_instance_valid(p) or p.severed or p.missing or p.freeze:
 		return
 	var point := skin_at(f, from) if f is Creature else p.global_position
+	if f is Creature and not q.rise:
+		var delta := (point - from).slide(UP)
+		if delta.dot(d) < 0.07 or delta.slide(d).length() > float(q.r) + 0.17:
+			var contact := _slab_skin(q, f)
+			if contact.is_empty():
+				return
+			point = contact.position
+			p = contact.collider
+			if not is_instance_valid(p) or p.fighter != f or p.severed or p.missing or p.freeze:
+				return
 	if absf(point.y - q.at.y) > 2.39 or not sees(from, point):
 		return
 	if not q.rise:
@@ -280,7 +322,7 @@ func details(out: Array) -> void:
 			centre += q.away * 4.33 * t + UP * t
 			rise = rise.rotated(side, t * 9.3)
 		Lip.lip(out, q.exit, d, 0.81, t, 1.0)
-		var size := 0.253 * minf(1.0, 0.28 + t * 9.8)
+		var size := BLOCK_M * minf(1.0, 0.28 + t * 9.8)
 		for i in 7:
 			for j in 6:
 				if i in [0, 6] and j in [0, 5]:

@@ -1,4 +1,5 @@
 extends "res://scripts/duel/pairs/door_cast.gd"
+const Skin := preload("res://scripts/creatures/creature_trace.gd")
 const Edge := preload("res://scripts/duel/pairs/weight_edge.gd")
 var _fan := 0.0
 var _history := {}
@@ -60,6 +61,37 @@ func _cap(f: Fighter, p: VoxelPart) -> int:
 	return room
 
 
+## A creature can enclose the mouth in its locomotion box while the
+## drawn blade is still out in the air. Find real ink in the existing
+## forward wedge. An occupied start is not an exposed entry face.
+func _blade_skin(q: Dictionary, a: Creature) -> Dictionary:
+	var mouth: Vector3 = q.exit
+	var axis: Vector3 = q.dir
+	var span := float(cfg.offset_m)
+	var projected := clampf((a.torso.global_position - mouth).dot(axis), 0.61, span)
+	var upper := 2.38 - (mouth.y - (q.at as Vector3).y)
+	var edge := minf(float(cfg.edge_m), float(q.gate.r))
+	var side := axis.cross(UP)
+	var targets := [q.at + UP * 1.17, mouth + axis * projected + UP * upper,
+		mouth + axis * span + UP * upper, mouth + axis * 0.61 + UP * upper]
+	for lip: Vector3 in [Vector3.ZERO, UP * edge, side * edge, -side * edge, -UP * edge]:
+		var start := mouth + lip
+		for target: Vector3 in targets:
+			var hit := Skin.actor(a, start, target - start, 0.0)
+			if hit.is_empty():
+				continue
+			if float(hit.fraction) <= Skin.EPS:
+				break
+			var at: Vector3 = hit.position
+			if mouth.direction_to(at).dot(axis) < 0.41 or absf(at.y - q.at.y) > 2.38:
+				continue
+			if not sees(mouth, start) or not sees(start, at):
+				return {}
+			hit["start"] = start
+			return hit
+	return {}
+
+
 func _cut(q: Dictionary, f: Fighter) -> void:
 	var id := f.get_instance_id()
 	if struck.has(id) or not eligible(f, q.single) or flat_gap(f, q.at) > float(q.r) or q.seen.has(id):
@@ -73,6 +105,16 @@ func _cut(q: Dictionary, f: Fighter) -> void:
 		aim = skin_at(f, from)
 	elif q.heel:
 		aim = p.to_global(Vector3.DOWN * p.half_ext.y * 0.74)
+	var edge_start := from
+	if f is Creature and not q.heel and from.direction_to(aim).dot(q.dir) < 0.41:
+		var contact := _blade_skin(q, f)
+		if contact.is_empty():
+			return
+		aim = contact.position
+		edge_start = contact.start
+		p = contact.collider
+		if not is_instance_valid(p) or p.fighter != f or p.severed or p.missing or p.freeze:
+			return
 	if absf(aim.y - q.at.y) > 2.38 or from.distance_to(aim) > float(cfg.range_m) or not sees(from, aim):
 		return
 	var d := from.direction_to(aim)
@@ -100,6 +142,7 @@ func _cut(q: Dictionary, f: Fighter) -> void:
 	var flat := d.slide(UP).normalized() if not q.heel else -flat_aim()
 	var recoil := float(cfg.push_mps) * clampf(sqrt(k * spec.power), 0.71, 1.0)
 	pay_off(f, flat, recoil / maxf(0.1, Tuning.f("knockback.gain_hit")), Edge.print_of(), "blades")
+	q.from = edge_start
 	q.to = h.point
 	note("back_cut", p)
 	note("pressure", id)

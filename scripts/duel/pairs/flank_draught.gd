@@ -7,6 +7,7 @@ var _carried := false
 var _relay := {}
 var _rocked := {}
 var _smoke_next := 0.0
+var _gust_hit := {}
 
 
 func _flank(at: Vector3, axis: Vector3) -> Vector3:
@@ -148,16 +149,65 @@ func _second(g: Dictionary, f: Fighter, at: Vector3, way: Vector3) -> void:
 	note("rocked", f)
 
 
+func _in_gust(g: Dictionary, at: Vector3) -> bool:
+	var ray := at - (g.exit as Vector3)
+	if ray.dot(g.dir) <= 0.11 or absf(ray.y) > 1.73:
+		return false
+	if absf(ray.dot(g.axis)) > float(g.span) or ray.slide(UP).normalized().dot(g.dir) < 0.47:
+		return false
+	return sees(g.exit, at)
+
+
+# A creature's broad body can contain the outlet itself. Sample along the
+# fixed jet, then test the live cell, never the box or the probe location.
+func _gust_skin(g: Dictionary, beast: Creature) -> Dictionary:
+	var mouth: Vector3 = g.exit
+	var mark: Vector3 = g.at
+	var across: Vector3 = g.dir
+	var span := float(g.span)
+	var depth := (mark - mouth).dot(across)
+	for d: float in [maxf(0.12, depth - span), depth, depth + span * 0.5]:
+		var cell := beast._nearest(mouth + across * d)
+		if not beast.visual.cells.has(cell):
+			continue
+		var at := beast.cell_world(cell)
+		if (at - mark).slide(UP).length() > span or not _in_gust(g, at):
+			continue
+		var part := beast.body_for(beast._section(cell))
+		if is_instance_valid(part) and part.fighter == beast and not part.freeze and not part.severed and not part.missing:
+			return {"f":beast, "mouth":mouth, "at":at, "part":part}
+	return {}
+
+
+# GateWind.pressure owns the Ward, budget, recoil and damage. Keep its
+# point and limb on the same voxel for this synchronous pressure call.
+func skin_at(f: Fighter, from: Vector3) -> Vector3:
+	if _gust_hit.get("f") == f and _gust_hit.mouth == from:
+		return _gust_hit.at
+	return super(f, from)
+
+
+func brushes(f: Fighter, at: Vector3, reach: float) -> VoxelPart:
+	if _gust_hit.get("f") == f and _gust_hit.at == at:
+		return _gust_hit.part
+	return super(f, at, reach)
+
+
 func _sweep(g: Dictionary) -> void:
 	for f: Fighter in others():
 		if not ready_for(f) or flat_gap(f, g.at) > float(g.span) or (_coat_target != 0 and f.get_instance_id() != _coat_target):
 			continue
-		var at := skin_at(f, g.exit)
-		var ray := at - (g.exit as Vector3)
-		if ray.dot(g.dir) <= 0.11 or absf(ray.y) > 1.73 or not sees(g.exit, at):
-			continue
-		if absf(ray.dot(g.axis)) > float(g.span) or ray.slide(UP).normalized().dot(g.dir) < 0.47:
-			continue
+		var touch := {}
+		var at: Vector3
+		if f is Creature:
+			touch = _gust_skin(g, f as Creature)
+			if touch.is_empty():
+				continue
+			at = touch.at
+		else:
+			at = skin_at(f, g.exit)
+			if not _in_gust(g, at):
+				continue
 		var id := f.get_instance_id()
 		var way := _across(g, f)
 		if way.is_zero_approx():
@@ -166,7 +216,10 @@ func _sweep(g: Dictionary) -> void:
 			if g.second:
 				_second(g, f, at, way)
 			continue
-		if pressure(f, g.exit, way, 0.87 if g.kind in ["nova","burst","wall"] else 1.0) and g.kind == "burst" and not g.second:
+		_gust_hit = touch
+		var paid := pressure(f, g.exit, way, 0.87 if g.kind in ["nova","burst","wall"] else 1.0)
+		_gust_hit = {}
+		if paid and g.kind == "burst" and not g.second:
 			_relay[id] = g.dir
 
 
