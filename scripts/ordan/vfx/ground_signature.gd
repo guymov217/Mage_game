@@ -2,7 +2,7 @@ extends RefCounted
 ## Relief around the working floor. A foreground upright and its lower
 ## answering figures share the owner's two instance buffers. All dimensions
 ## are in local metres once transformed. No scene nodes, lights or clocks.
-const COLORS := preload("res://scripts/duel/school_impact.gd").PALETTE
+const COLORS := VfxPalette.IMPACT
 const UP := Vector3.UP
 const X := Vector3.RIGHT
 const Z := Vector3.BACK
