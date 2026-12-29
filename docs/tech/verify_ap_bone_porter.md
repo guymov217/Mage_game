@@ -50,9 +50,14 @@ Same setup, fresh saves and X displays. `unset STILLS AT CAST SECOND FILM_ENDING
 | Wide | render | true | 111 | 101 | 9 | 37 | 0.375 → 1.908 |
 | Close | render | true | 123 | 120 | 2 | 37 | 0.142 → 1.675 |
 | Ray | render | true | 163 | 163 | 0 | 37 | 0.008 → 1.542 |
+| Cross | render | true | 163 | 126 | 0 | 37 | 1.250 → 2.783 |
 
 Wide FILM take 1 ended on frame 183. Decoded AVI frames 74, 79, 82, 87, 96 and 110 (zero based) show the green launch, approach and a pale skeleton bracing the opponent beside the pillar. Fingers are hard to distinguish here.
 
 Close take 2 ended at 379. Frames 256–280 show the flying hand briefly overlapping the lower-left HUD, the open lane, recoil and the skeleton assembling. Only two carrier samples in close, so identification before impact is brief.
 
 Ray exited 0 in 686 s. One take, 264 MJPEG frames (8.80 s). Held 1.675 s, 190/195 contact ticks, release and shutdown verified. 48 drawn spans of 970–999 px, 47 in contact with both heads and torsos in frame. Inspected frames 102–145 and 149/153/169. The column edges stay clear of the beam. The skeleton obscures part of the target at the far end. At 149 the beam remains as the skeleton breaks up, at 153 the beam is gone. All 163 release-to-end frames had spatial luma SD above 21 at 320×180 with no adjacent duplicates. Stereo PCM16 48 kHz, −10.68 dBFS peak, −28.25 RMS, zero rails. A matched 0.960 over 2 s and B matched 0.985 for its first second at 7.513 s. AVI SHA-256 `2138816a09bf96baa84a2c6c5ae7c85e7a600f3a39cfab68e4f4d25f44a54d48`.
+
+Standard exited 0 in 1,276 s. Three takes, 615 MJPEG frames (20.50 s). Cross effect frames 498–534 begin one frame after the final sampled still. Decoded frames 454–526 show entry through the armed row, a stagger and turquoise restraint. The robe partly hides the central hands. At 530 the brace still holds, at 536 it breaks and by 580 the defender stands clear. All four render records show peak mass gain 10.91 and restoration. Across the three standard release windows, 399 frames had spatial luma SD above 18 at 320×180 with no adjacent duplicates. No FILM BAD or Godot errors in either movie. Same GL warnings as stills.
+
+Standard PCM16 stereo 48 kHz, −7.56 dBFS peak, −27.95 RMS, zero rails. A matched 0.980 over 2 s. B starts near the end, with 0.986 over its first 0.2 s at 20.142 s. AVI SHA-256 `08676f5d99df9b4cb28926c0c8f06fa114f9fb897a828fa6aea140046d453a50`. Audio checks used ffprobe and decoded PCM against `data/music.json` streams. Loudness by ear and an on-camera counter remain unassessed.
