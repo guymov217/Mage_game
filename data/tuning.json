@@ -11731,6 +11731,39 @@
     "impl": true,
     "doc": "Minimum measured body mass for one topple to pressure a thin wooden or ice panel."
   },
+  "lab.red_lens": {
+    "value": {
+      "strike_mps": 17.76,
+      "life_s": 11.35,
+      "arm_s": 0.61,
+      "beam_m": 15.8,
+      "coat_m": 2.67,
+      "reach_m": 1.92,
+      "read_s": 0.034,
+      "rune_m": 1.58,
+      "wall_n": 5,
+      "half_m": 2.21,
+      "wall_m": 1.38,
+      "raise_m": 2.39,
+      "ring_m": 2.37,
+      "zone_s": 1.67,
+      "damage_n": 9,
+      "speed_mps": 21.8,
+      "burst_deg": 13.1,
+      "beam_width": 0.37,
+      "impact": 0.74,
+      "push_mps": 2.55,
+      "radius_m": 0.101,
+      "beam_tick": 0.24,
+      "focus_scale": 1.05,
+      "spread_m": 2.75,
+      "flow_s": 2.1,
+      "beam_share": 0.08,
+      "control_s": 0.18
+    },
+    "impl": true,
+    "doc": "Size then Blood. One shallow flow split across visible cuts. Only the initial contact can stagger. Ray spends the remaining impulse in pulses."
+  },
   "lab.spark_fork": {
     "value": {
       "strike_mps": 17.76,
