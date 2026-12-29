@@ -1,5 +1,11 @@
 # Ordan · Continue development here
 
+## 29 December 2026 · AP review
+
+`game/cloud-ap-review-2026-12-29` integrates [render](ap_render.md) `76787fc9` (camera `585a7ab9` and [Behemoth](ap_behemoth.md) `70c981e9`), [hook](ap_hooks.md) `2fd87573`, [live sound](ap_live_sound.md) `17cc8370` and [field guide](ap_book.md) `952e553b`. [Review evidence](ap_review.md) covers detached wall cleanup `ce3400dd` and [headless rehearsals](ap_film_cloud.md).
+
+Progress stays **261/756 through AO**. All six AP orders remain uncredited. GATE.min 5029. The deferred toolkit passed, but both official logic runs still fail loading Save. Next integrate and verify the separate batch (palette isolation and bots), reconcile the gate floor, rerun both official commands and run the full gate. Headless rehearsals do not certify a finished film.
+
 ## 28 December 2026 · AP Bone Porter
 
 `game/cloud-porter-fix-2026-12-28` follows AP handoff `d468eeee` on AO `9a084a7b`. Both passenger tests failed on the handoff. Recoil left the walker outside grapple range. It now checks both flanks around the passenger and checks initial travel clearance for a reversed carry. The bone still comes from near the hit. Stagger uses the same momentum as walker damage because the character collider reports zero rigid-body impulse.
