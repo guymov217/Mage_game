@@ -61,6 +61,8 @@ static func bolt_speed(school: String, drawing: Dictionary, own_pen: Stroke) -> 
 static func target(me: Dictionary, foe: Dictionary, age: float, speed: float,
 		lead: float, arm: bool, high: bool, form: String, wall_m: float) -> Vector3:
 	var p: Vector3 = foe.arm if arm else (foe.head if high else foe.pos)
+	if high and not arm and form in ["bolt","beam"] and foe.has("xray_point"):
+		p = foe.xray_point
 	var offset := p - (me.pos as Vector3)
 	if form == "wall":
 		p = me.pos + offset.limit_length(wall_m)

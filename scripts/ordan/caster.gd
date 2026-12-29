@@ -761,8 +761,22 @@ func _twist_direction() -> Vector3:
 
 
 ## The spell leaves the wand: the placeholder (flash and name) and `cast`.
+## The weakening belongs to the held rod at release. Preview, cost and
+## a second visit to the same paid event never charge the price twice.
+func _ivory_power(ev: CastEvent) -> void:
+	if ev.has_meta(&"ivory_power") or ev.spec.backfire or ev.spec.subject=="necromancy" or not is_instance_valid(wizard):
+		return
+	var rod := wizard.held_wand()
+	if not is_instance_valid(rod) or not rod.has_meta(&"calcified_rod"):
+		return
+	var chalk: Dictionary = rod.get_meta(&"calcified_rod")
+	ev.set_meta(&"ivory_power",ev.spec.power)
+	ev.spec.power *= clampf(float(chalk.power),0.0,1.0)
+
+
 func _go_out(ev: CastEvent) -> void:
 	var spec := ev.spec
+	_ivory_power(ev)
 	if spec.form in ["bolt", "beam", "burst"] and not spec.backfire:
 		var turned := _twist_direction()
 		if not turned.is_zero_approx():

@@ -1,0 +1,228 @@
+extends "res://tests/pair_robe_kit.gd"
+## Supplementary exact credit checks. The ordinary Bolt and the
+## reply originate from the room's actual paid hand. An attacking
+## creature shares the lane with a closer, uninvolved one.
+const CoatOrigin := preload("res://scripts/duel/pairs/pair_forms.gd")
+
+
+func test_grave_pollen_bolt_credit() -> void:
+	await _bolt_credit("grave_pollen")
+
+
+func test_grave_pollen_ward_credit() -> void:
+	await _guarded_credit("grave_pollen")
+
+
+func test_grave_pollen_farther_attacker() -> void:
+	await _crowded("grave_pollen")
+
+
+func test_grave_jaw_bolt_credit() -> void:
+	await _bolt_credit("grave_jaw")
+
+
+func test_grave_jaw_ward_credit() -> void:
+	await _guarded_credit("grave_jaw")
+
+
+func test_grave_jaw_farther_attacker() -> void:
+	await _crowded("grave_jaw")
+
+
+func test_stare_bolt_credit() -> void:
+	await _bolt_credit("stare")
+
+
+func test_stare_ward_credit() -> void:
+	await _guarded_credit("stare")
+
+
+func test_stare_farther_attacker() -> void:
+	await _crowded("stare")
+
+
+func test_xray_bolt_credit() -> void:
+	await _bolt_credit("xray")
+
+
+func test_xray_ward_credit() -> void:
+	await _guarded_credit("xray")
+
+
+func test_xray_farther_attacker() -> void:
+	await _crowded("xray")
+
+
+func test_wielded_bolt_credit() -> void:
+	await _bolt_credit("wielded")
+
+
+func test_wielded_ward_credit() -> void:
+	await _guarded_credit("wielded")
+
+
+func test_wielded_farther_attacker() -> void:
+	await _crowded("wielded")
+
+
+func test_usurp_bolt_credit() -> void:
+	await _bolt_credit("usurp")
+
+
+func test_usurp_ward_credit() -> void:
+	await _guarded_credit("usurp")
+
+
+func test_usurp_farther_attacker() -> void:
+	await _crowded("usurp")
+
+
+func _mana(c: Node, id: String, form: String) -> bool:
+	return _story_receipt(c, id, form) and c.ev.spec == c.spec and c.spec.quality == RecognitionResult.Quality.CLEAN \
+		and c.spec.mana_cost > 0.0 and is_equal_approx(c.ev.mana_before - c.ev.mana_after, c.spec.mana_cost) \
+		and is_zero_approx(c.ev.blood_debt) and not c.ev.has_meta(&"paid_from_bowl")
+
+
+func _rider(notes: Dictionary, id: String, uid: int, coat: bool, _owner_id: int) -> bool:
+	if notes.get("pressure", -1) != uid or (coat and not notes.has("shed")):
+		return false
+	match id:
+		"grave_pollen":
+			return notes.get("seed", -1) == uid
+		"grave_jaw":
+			return notes.get("root_contact", -1) == uid
+		"stare":
+			return notes.get("bone_receipt", -1) == uid
+		"xray":
+			return notes.get("outline", -1) == uid
+		"wielded":
+			return notes.get("bone_receipt", -1) == uid
+		"usurp":
+			return notes.get("receipt", -1) == uid
+	return false
+
+
+func _paid_in_room(d: CreatureDirector, c: Node, w: Dictionary, id: String, form: String) -> bool:
+	var label := id + " " + form
+	if not t.check(not w.is_empty(), label + " must be a DIRECT_SWEEP order") or not _paid_sweep(w, d.caster, c, label):
+		return false
+	if not t.check(c.ev.stroke != null and c.spec.subject == GlyphBank.school_of(BOOK[id][0])
+			and c.spec.payload == GlyphBank.school_of(BOOK[id][1]) and c.spec.form == form
+			and c.home.room.spent(c.ev) and c.trial_id == w.trial and int(w.trial) > 0
+			and d.projectiles.event_for(c.trial_id) == c.ev and c.ev.get_meta(&"unique_pair", -1) == c.cast_id, label + " recognised and credited to this hand"):
+		return false
+	var paid := d.caster.events.slice(int(w.first)).filter(func(e: CastEvent): return e.blood_debt > 0.0 or e.mana_before > e.mana_after)
+	return t.check(_mana(c, id, form) and paid.size() == 1 and paid[0] == c.ev and c.ev.caster == d.wizard, label + " exact payment")
+
+
+func _bolt_credit(id: String) -> void:
+	var d := await room("alchemy_toad")
+	var owner_id := d.wizard.f.get_instance_id()
+	var a: Creature = d.active[0]
+	await _supply_bench(id,d.yard,d.wizard.f,a.pos())
+	var w := _watch_sweep(pairs_in(d), d.caster, a, id, "bolt")
+	var c := await cast_at(d, a, BOOK[id])
+	if _paid_in_room(d, c, w, id, "bolt"):
+		var notes: Dictionary = c.told
+		var removed := await until(4 * HZ, func(): return _sweep_loss(w, a) and _rider(notes, id, w.target, false, owner_id))
+		t.check(removed and notes.has("paid_off"), "%s Bolt trial %d must remove its own cells and affect the walking target, lost %d, %s" % [id, w.trial, w.lost, notes.keys()])
+	await shut(d)
+
+
+func _crowded(id: String) -> void:
+	var d := await room("alchemy_toad")
+	var owner_id := d.wizard.f.get_instance_id()
+	var near_: Creature = d.active[0]
+	var f := d.wizard.f
+	await _supply_bench(id,d.yard,f,near_.pos())
+	var w := _watch_sweep(pairs_in(d), d.caster, near_, id, "imbue")
+	var c := await coat_in_room(d, near_, BOOK[id])
+	if not _paid_in_room(d, c, w, id, "imbue") or not t.check(c.lasting and c.coat > 0.0 and not w.affected and w.struck.is_empty(), id + " ready for a blow"):
+		await shut(d)
+		return
+	var axis := near_.brain.gaze_axis().slide(UP).normalized()
+	f.teleport(near_.pos().slide(UP) + axis * 1.09, true)
+	await Kit.steps(self, 3)
+	var enemy := d.spawn("alchemy_toad", d.player().slide(UP) + UP * near_.pos().y + axis * 1.43)
+	if not t.check(is_instance_valid(enemy) and enemy != near_ and enemy.alive and near_.alive and d.active.has(near_)
+			and d.player().distance_to(near_.pos()) < d.player().distance_to(enemy.pos()), id + " bystander is closer"):
+		await shut(d)
+		return
+	var reach := 1.84
+	if not t.check(c.brushes(enemy, d.player(), reach) != null and c.brushes(near_, d.player(), reach) != null,
+			id + " both within reach"):
+		await shut(d)
+		return
+	var far_w := {"trial": w.trial, "before": enemy.visual.cell_count(), "target": enemy.get_instance_id(),
+		"struck": w.struck, "affected": false, "lost": 0}
+	var victims := []
+	c.body_affected.connect(func(body: Fighter) -> void:
+		victims.append(body.get_instance_id())
+		if body.get_instance_id() == far_w.target:
+			far_w.affected = true)
+	enemy.died.connect(func(body: Fighter, _why: String) -> void:
+		_sweep_loss(far_w, body as Creature))
+	var direct := []
+	var notes: Dictionary = c.told
+	d.yard.hits.landed.connect(func(h: HitEvent, body: Fighter, _part: VoxelPart, _result: Dictionary) -> void:
+		if body == f and h.school == "earth":
+			direct.append(CoatOrigin.coat_hit(h, h.point)))
+	f.untouchable = false
+	d.strike(enemy, "earth", 0.4)
+	d.yard.hits.drain()
+	t.check(direct.size() == 1 and CoatOrigin.coat_from(enemy, direct[0]) and not CoatOrigin.coat_from(near_, direct[0])
+			and w.struck.is_empty() and victims.is_empty(), id + " one real attacker before any reply")
+	var removed := await until(4 * HZ, func(): return _sweep_loss(far_w, enemy) and _rider(notes, id, far_w.target, true, owner_id))
+	t.check(removed and notes.get("returned", -1) == far_w.target, "%s needs its own reply to the attacker, trial %d, cells %d, marks %s" % [id, w.trial, far_w.lost, notes.keys()])
+	await Kit.steps(self, 12)
+	t.check(victims == [far_w.target] and not w.affected and w.struck.size() == 1 and not w.struck.has(w.target), id + " no attack on the nearer toad")
+	await shut(d)
+
+
+func _guarded_credit(id: String) -> void:
+	var m := await duel()
+	await lane(m, 5.86, 5.0)
+	var ci := m.court.caster
+	var cs: Caster = m.casters[1]
+	var own := m.wizard(0).f
+	await _supply_bench(id,m.court,m.wizard(1).f,own.torso.global_position)
+	var events := []
+	var paid_order: String = GlyphBank.school_of(BOOK[id][0]) + "+" + GlyphBank.school_of(BOOK[id][1])
+	m.court.hits.landed.connect(func(h: HitEvent, f: Fighter, _p: VoxelPart, _res: Dictionary) -> void:
+		if f == own and h.get_meta(&"pair", "") == paid_order:
+			events.append(h))
+	var watch := _watch_sweep(pairs_of(m), cs, own, id, "bolt")
+	ci.press(1 - ci.wand_hand())
+	await Kit.steps(self, 22)
+	var before := cs.events.size()
+	var c := await rival_casts(m, BOOK[id])
+	var paid := cs.events.slice(before).filter(func(e: CastEvent): return e.blood_debt > 0.0 or e.mana_before > e.mana_after)
+	if t.check(not watch.is_empty() and _mana(c, id, "bolt") and paid.size() == 1
+			and paid[0] == c.ev and c.ev.caster == m.wizard(1) and c.source == m.wizard(1).f,
+			id + " exact opposing hand and a single paid Bolt") and _paid_sweep(watch, cs, c, id):
+		var notes: Dictionary = c.told
+		t.check(DuelWard.held(m.wizard(0)), id + " defender has a live frontal Ward")
+		t.check(await until(2 * HZ, func(): return notes.has("ward")), id + " actual frontal Ward contact")
+		ci.unpress(1 - ci.wand_hand())
+		await Kit.steps(self, 3 * HZ)
+		t.check(not notes.has("paid_off") and not notes.has("pressure") and not notes.has("returned")
+				and not notes.has("puppet") and not notes.has("risen") and not notes.has("overgrown") and not notes.has("planted")
+				and not watch.struck.has(watch.target) and not watch.landed and not watch.affected and events.is_empty(),
+				id + " no strike after lowering the Ward, seen " + str(notes.keys()))
+	else:
+		ci.unpress(1 - ci.wand_hand())
+	await Kit.close(self, m)
+
+
+func _supply_bench(id: String, yard: Courtyard, f: Fighter, target: Vector3) -> void:
+	if id != "usurp":
+		return
+	const Shelf := preload("res://scripts/duel/pairs/prop_stock.gd")
+	var at := f.torso.global_position
+	if Shelf.nearest(yard,at,false).is_empty():
+		var slab := BoxShape3D.new()
+		slab.size = Vector3(0.89,0.73,0.43)
+		var base := foot_of(f) + at.direction_to(target).cross(UP).normalized() * 1.87
+		Breakable.make(yard,"env_bench","wood",base,0.0,slab,UP*0.37,[],{},false)
+		await Kit.steps(self,3)
+	t.check(not Shelf.nearest(yard,f.torso.global_position,false).is_empty(),id + " has tangible, reachable stock")

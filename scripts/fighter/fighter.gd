@@ -9951,6 +9951,9 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		if a0.get("charcoal_cells",{}).has(near[0][1]):
 			facing = "charcoal"
 			res["charcoal_hit"] = true
+		if a0.get("ossified_cells",{}).has(near[0][1]):
+			facing = "bone"
+			res["bone_plate"] = true
 		var h: float = Data.material(facing).get("hardness", 0.6)
 		# A fold left by iron-faced stone opens only the exact cell it bent. The
 		# robe already took its share in SpellHits. A blunt blow still meets steel.
@@ -10017,7 +10020,7 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		# when worn through): what goes on into the man is a blunt blow, the plate driven into him,
 		# and it opens nothing. Where it has gone, the gap it left lets the next blade in (the
 		# plates round the gap still take some of its weight, as before).
-		if type != "blunt" and not folded and not pure and facing not in ["clay","charcoal"] and float(near[0][2]) < V * S * PLATE_OVER:
+		if type != "blunt" and not folded and not pure and facing not in ["clay","charcoal","bone"] and float(near[0][2]) < V * S * PLATE_OVER:
 			if piercing:
 				# An armour-piercing point is not taken: it goes through the plates over its spot, leaving each a hole
 				# (a plate gone, as a blow's, flying off), and into the man as the point it is.

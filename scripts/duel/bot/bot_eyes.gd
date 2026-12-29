@@ -209,6 +209,13 @@ func see(c: Courtyard, ci: CasterInput, now: float) -> Dictionary:
 					if state.foe.has(mark):
 						state.foe[mark] += shift
 				state.foe.orb = {}
+		if not state.foe.is_empty() and is_instance_valid(f) and f.has_meta(&"ord_xray_marks") and (state.foe.pos as Vector3).is_equal_approx(f.torso.global_position):
+			var bone_views: Dictionary = f.get_meta(&"ord_xray_marks")
+			var bone_view: Variant = bone_views.get(w.f.get_instance_id())
+			if is_instance_valid(bone_view):
+				var crack: Vector3 = bone_view.weak_hint(f)
+				if crack.is_finite() and visible(ci.cam,crack):
+					state.foe["xray_point"] = crack
 	# Blinded (a unique pair's flash): nobody and nothing in the air until his eyes come back.
 	var pairs := c.get_node_or_null("UniquePairs")
 	if pairs != null and pairs.blinded(w.f):

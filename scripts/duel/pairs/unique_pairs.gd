@@ -264,6 +264,8 @@ func touch(school: String, kind: String, at: Vector3, energy := 0.0, from := Vec
 		if c == own:
 			continue
 		c.felt(school, at, r, energy, from)
+		if kind=="blunt" and c.has_method("bone_blow") and not c.retired:
+			c.bone_blow(at,r,energy)
 		match school:
 			"water":
 				# A selective rinse already chose one layer, not every nearby coat.
@@ -288,6 +290,8 @@ func touch(school: String, kind: String, at: Vector3, energy := 0.0, from := Vec
 		if kind == "cut" and c.has_method(&"hopvine_edge"):
 			c.hopvine_edge(from, at, r * 0.5)
 		if kind == "cut" or school == "blades" or (school in ["earth", "metal"] and energy >= Tuning.f("tether.cut_J")):
+			if (kind=="cut" or school=="blades") and c.has_method("bloom_cut"):
+				c.bloom_cut(from if from.is_finite() and from.distance_to(at)<r*2.0 else at,at,r*0.5,seat)
 			c.blade(from if from.is_finite() and from.distance_to(at) < r * 2.0 else at, at, r * 0.5)
 
 
