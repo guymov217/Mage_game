@@ -1,6 +1,6 @@
 # Ordan · Continue here, Claude Code
 
-**29 December 2026, 23:13 Israel · 465 of 756 ordered pairs verified.** The count includes 285 earlier approvals and 180 focused local approvals. 291 remain, including one paused. The 408–457 films were verified and delivered. Eight approvals count toward the next 50. Next threshold 507, 42 more. No full merge test yet.
+**29 December 2026, 23:18 Israel · 465 of 756 ordered pairs verified.** The count includes 285 earlier approvals and 180 focused local approvals. 291 remain, including one paused. The 408–457 films were verified and delivered. Eight approvals count toward the next 50. Next threshold 507, 42 more. No full merge test yet.
 
 ## Open the right checkout
 
@@ -31,7 +31,7 @@ All 12 ordered pairs of Chaos with Fire, Ice, Water, Earth, Telekinesis and Air 
 
 ## Resume here · BX and BY in progress
 
-BG1 registered all 35 new scripts after correcting the inherited Grove Wood seed call and the random range in Cold Shackle. The six focused jobs are in `focused29_BG1BXBY`. Two drawing jobs and two combat jobs started first. Run `nextBX29/retry_bj.py --plan` on closed jobs. The first failures include the timing of the Seam Roots wall impulse and Whistling Draw on a creature. Inspect the actual struck part and the debit before changing the tests. BJ is the repair worktree at BG1.
+BG1 registered all 35 new scripts after correcting the inherited Grove Wood seed call and the random range in Cold Shackle. All 288 paid first attempts passed on BG1, including the imperfect strokes. The local `nextBX29/proof_all_pen.py` confirmed 24 inputs per order, with no pen patch or retakes. Initial combat groups passed 93 of 112 methods. Wait for each remaining group to finish and use `nextBX29/retry_bj.py --plan` on the closed jobs. BJ starts at BG1. Check the floor clearance on Root Jack, shield contacts, Sawgrass recoil and the Whistling Draw splitting stone. Do not restart the drawing or combat groups.
 
 BH1 has the isolated audio and duel queues. BI1 has the six BX camera orders including sustained Rays. Check active workers before launching any more jobs. No new BX or BY approvals yet. Keep the full regression for the merge.
 
