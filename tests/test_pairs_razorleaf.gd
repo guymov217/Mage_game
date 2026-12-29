@@ -31,6 +31,42 @@ func test_razorleaf_from_the_rival_and_against_a_ward() -> void:
 		t.check(marks.has("ward") and not marks.has("coil") and not marks.has("paid_off"), "the Ward catches the flying body before it can bind")
 	ci.unpress(1 - ci.wand_hand())
 	await Kit.close(self, m)
+	await _rival_tooth()
+
+
+func _rival_tooth() -> void:
+	var m := await duel()
+	await lane(m, 7.0)
+	var victim := m.wizard(0).f
+	var whole := _voxels(victim)
+	var shots := []
+	m.court.hits.landed.connect(func(h: HitEvent, f: Fighter, p: VoxelPart, result: Dictionary) -> void:
+		if f == victim and h.get_meta(&"pair", "") == "life+blades":
+			shots.append({"h":h, "p":p, "at":p.to_local(result.contact_point), "lost":whole - _voxels(f)}))
+	var book: Array = m.casters[1].symbols
+	var c := await rival_casts(m, BOOK.razorleaf)
+	m.casters[1].symbols = book
+	if _paid(c, "bolt") and t.check(await until(2 * HZ, func(): return shots.size() >= 2), "seed and first tooth reach the rival"):
+		var p: VoxelPart = shots[0].p
+		var h: HitEvent = shots[1].h
+		var at: Vector3 = shots[1].at
+		var away := Vector3.RIGHT * (p.half_ext.x + float(c.cfg.edge_m))
+		var nominal := lerpf(float(c.cfg.min_depth), float(c.cfg.max_depth), 0.5)
+		t.check(shots[0].h.has_meta(&"leaf_pod") and h.has_meta(&"leaf_tooth") and p == shots[1].p
+			and at.distance_to(shots[0].at) < 0.001, "first tooth follows the pod at the original limb contact")
+		t.check(shots[1].lost > shots[0].lost and not h.can_sever and h.has_meta(&"bone_safe"),
+			"the first tooth opens the sleeve and takes surface matter")
+		t.check(is_equal_approx(c._tooth_depth(p, away, Vector3.LEFT, 0.5, true), nominal),
+			"a distant tooth cannot gain bite from another point on the limb")
+		t.check(is_equal_approx(c._tooth_depth(p, at, Vector3.LEFT, 0.5, false), nominal),
+			"later passes keep the normal pressure curve")
+		var budget: float = c.budget
+		var spent: Dictionary = c._given
+		var teeth := int(c.cfg.teeth)
+		await Kit.steps(self, 2 * HZ)
+		t.check(shots.size() <= 1 + teeth and spent[victim.get_instance_id()] <= budget + 0.001
+			and victim.alive and not p.severed, "one paid saw still leaves the limb attached")
+	await Kit.close(self, m)
 
 
 func test_razorleaf_bot_uses_a_visible_grounded_target() -> void:

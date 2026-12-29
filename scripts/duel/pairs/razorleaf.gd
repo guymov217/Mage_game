@@ -252,6 +252,26 @@ func free_life_bond(f: Fighter) -> bool:
 	return true
 
 
+## A taut first tooth seats against the surface under the pod. Its narrow
+## silver tip is 0.18 * 0.60 of the frond length (Leaves._frond). Never
+## seek another hit point or another limb. Cloth, armour and the ordinary
+## cut still decide whether this tooth can open anything.
+func _tooth_depth(p: VoxelPart, anchor: Vector3, inward: Vector3, tight: float, first: bool) -> float:
+	var low := float(cfg.min_depth)
+	var high := float(cfg.max_depth)
+	var depth := lerpf(low, high, tight)
+	if not first or tight <= 0.0 or p.fighter is Creature:
+		return depth
+	var reach := minf(p.vf * p.part_scale, float(cfg.edge_m) * 0.18 * 0.60) * 0.5
+	var skin := HitChips._layers(p, p.voxels_within(anchor, reach), 1)
+	for i: int in skin:
+		if p.bone[i] or p.organ[i] != 0 or (p.local_of(i) - anchor).dot(inward) < 0.0:
+			continue
+		# Ease into the same depth ceiling. A slack coil gains nothing.
+		return lerpf(low, high, tight * (2.0 - tight))
+	return depth
+
+
 func _pass(q: Dictionary) -> void:
 	var p: VoxelPart = q.p
 	var way: Vector3 = -(p.global_basis * q.out).normalized()
@@ -266,7 +286,7 @@ func _pass(q: Dictionary) -> void:
 	var edge := way.cross(UP).normalized()
 	if edge.is_zero_approx():
 		edge = way.cross(Vector3.RIGHT).normalized()
-	var depth := lerpf(float(cfg.min_depth), float(cfg.max_depth), hard)
+	var depth := _tooth_depth(p, q.a, -q.out, hard, int(q.teeth) == 0)
 	h.set_meta(&"bone_safe", true)
 	h.set_meta(&"school_trial", true)
 	h.set_meta(&"depth_k", depth)
