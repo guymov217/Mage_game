@@ -71,8 +71,10 @@ func test_real_body_contact_in_a_creature_room() -> void:
 
 
 func test_only_the_held_wand_line_changes_and_the_cursor_stays_put() -> void:
-	var m := await lab_match(BOOK[ID])
-	await lane(m,2.89,5.0)
+	# The lab normally admits paid pair actors from seat zero only.
+	# Test the actual rival inside the same Nova radius as the direct sweep.
+	var m := await lab_match(BOOK[ID],{"pairs_both_seats":true})
+	await lane(m,1.5,2.6)
 	var f := m.wizard(0).f
 	var ci: CasterInput = m.inputs[0]
 	# Nova is an instant release. Check the rival's actual paid event.
@@ -83,9 +85,9 @@ func test_only_the_held_wand_line_changes_and_the_cursor_stays_put() -> void:
 	var cursor: int = m.casters[1].events.size()
 	await draw_wall_grid([rival],[page])
 	t.check(_grid_receipt(rival,page,BOOK[ID],12,cursor,"nova"),"one paid rival Nova on its own stroke")
-	# Immediate release records the event at pen-up. The pairs director
-	# installs the actual actor on the following simulation step.
 	var paid: CastEvent = m.casters[1].last_event
+	t.check(paid!=null and paid.slot==1 and paid.caster==m.wizard(1) and paid.has_meta(&"unique_pair"),
+		"the rival's paid instant release belongs to the pair actor")
 	await Kit.steps(self,1)
 	var c: Node = pairs_of(m).last
 	t.check(is_instance_valid(c) and c.ev==paid and c.source==m.wizard(1).f,"the rival owns this Nova")
