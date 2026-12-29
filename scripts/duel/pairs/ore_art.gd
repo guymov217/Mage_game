@@ -139,6 +139,13 @@ static func paint(c: Node, out: Array) -> void:
 		var b: Vector3 = c.rail.to
 		var n := maxi(1, ceili(a.distance_to(b) / 1.69))
 		_chain(out, a, b, (c.rail.dir as Vector3).cross(UP), 0.106, t)
+		# Seat the polished seam on the iron links. At their centres
+		# the smaller seam voxels are buried inside the dark chain.
+		var rim := UP.slide(a.direction_to(b)).normalized()*0.068
+		var links := maxi(1,ceili(a.distance_to(b)/0.069))
+		for link: int in links:
+			var streak := a.lerp(b,(link+0.5)/links)+rim
+			out.append(VoxelShape.cube(streak,0.077,STEEL if link%7==0 else GLEAM,1.22))
 		for i in n:
 			var spot := a.lerp(b, fposmod((i + 7.7 * t) / n, 1.0))
 			_ball(out, spot, 0.155, t > float(c._bare_ray_until), t + i, c.rail.dir)

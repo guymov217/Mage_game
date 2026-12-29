@@ -463,6 +463,12 @@ func hazard(at: Vector3) -> Vector3:
 
 func paint(out: Array) -> void:
 	Art.paint(self,out)
+	if not retired and held>=0.0 and not jet.is_empty():
+		const IceLine := preload("res://scripts/duel/pairs/wing_etch.gd")
+		var frost_tip: Vector3 = jet.from
+		var frost_mark: Vector3 = jet.to
+		for segment in 9:
+			IceLine.line(out,frost_tip.lerp(frost_mark,segment/9.0),frost_tip.lerp(frost_mark,(segment+1)/9.0),0.082,Color("a2eaff"),1.09)
 
 
 func glows() -> Array:

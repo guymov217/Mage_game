@@ -1741,7 +1741,8 @@ func _ring_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, t
 		return
 	if int(best["cut"]) != open_cut and best["ending"] != "orbit" and _curls_on(pts, int(best["cut"])) \
 			and not (best.ending == "nova" and top >= 0.88 and not GlyphBank.is_closed(read) and (\
-				_fast_arch_exit(hyps, pts, cum, total, int(best.cut)) or _crossed_ring_exit(hyps, corners, pts, cum, total, int(best.cut)))):
+				_fast_arch_exit(hyps, pts, cum, total, int(best.cut)) or _crossed_ring_exit(hyps, corners, pts, cum, total, int(best.cut)) \
+				or (read == "three_loops" and top >= 0.90 and _loop_train_exit(hyps, corners, pts, int(best.cut))))):
 		# A second estimate of the same ring is no competing ending.
 		# Keep the veto for any other tail or a continuing spiral.
 		if best["ending"] != "nova" or hyps.any(func(h: Dictionary) -> bool: return h.kind != "nova"):
@@ -1805,6 +1806,29 @@ func _ring_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, t
 		return
 	hyps.assign(hyps.filter(func(o: Dictionary) -> bool: return not o["ending"] in ["nova", "tether", "orbit"]))
 	hyps.append(best)
+
+
+## The last lobe can run straight into a wider circle. That looks
+## like a continuing spiral, except for the six alternating reversals.
+## Keep any competing non-ring ending and require a separate outer loop.
+func _loop_train_exit(hyps: Array, corners: Array, pts: PackedVector2Array, k: int) -> bool:
+	if hyps.is_empty() or not hyps.all(func(h: Dictionary) -> bool: return h.kind == "nova" and int(h.cut) < k):
+		return false
+	var prev := 0.0
+	var turns := 0
+	for c: Dictionary in corners:
+		if int(c.i) >= k:
+			break
+		var bend := float(c.turn)
+		if absf(bend) < 90.0:
+			continue
+		if bend * prev > 0.0 or absf(bend) < 120.0:
+			return false
+		prev = bend
+		turns += 1
+	var rim := pts.slice(k)
+	return turns == 6 and _rings(pts, k) and _clears(rim, _bbox(pts.slice(0, k + 1))) \
+		and _final_loop(rim, NOVA_FINAL_LOOP_DEG) >= 0
 
 
 ## A crossed, three-stroke sign can turn in the same direction as its

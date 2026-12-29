@@ -95,6 +95,7 @@ static func paint(c: Node, out: Array) -> void:
 		for i in n:
 			var s := fposmod((i + t * 14.0) / n, 1.0)
 			var along := a.lerp(b, s)
+			out.append(VoxelShape.cube(along,0.138,HOT if i%6==0 else TIN,0.97,0.86,0.77))
 			for k: int in [-1, 1]:
 				out.append(VoxelShape.cube(along + side * k * 0.129, 0.074, TIN if i % 5 else HOT, 0.62))
 			if i % 9 == 0:
