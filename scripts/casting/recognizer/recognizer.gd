@@ -3151,6 +3151,20 @@ func _after_hold(after: Dictionary, before: Dictionary, stroke: Stroke) -> Dicti
 	var dt: float = after.ts[-1] - after.ts[0]
 	var time_drawn: float = before.ts[-1] - before.ts[0]
 	var chord := a[-1] - a[0]
+	# The velocity window can include several stationary samples before
+	# the first step of a charged throw. Time the actual motion and keep
+	# every moving point. A shallow bow goes out to one side and back
+	# exactly once. A second sign, hook or tick must retain its own cut.
+	var departure := 0
+	while departure + 1 < a.size() and a[departure + 1].is_equal_approx(a[0]):
+		departure += 1
+	var moving_s: float = after.ts[-1] - after.ts[departure]
+	if departure > 0 and a.size() - departure >= 6 and moving_s > 0.0 and time_drawn > 0.0 \
+			and float(after.len) * time_drawn >= _jump * float(before.len) * moving_s \
+			and chord.length() >= cos(deg_to_rad(_tail_curve)) * float(after.len) and _single_arc(a, departure, chord):
+		var curved := _classify_tail(a, b, box, stroke.caster_screen, {"stop": true, "held_arc": true})
+		if curved.get("ending", "") in FLICKS:
+			return curved
 	if dt <= 0.0 or time_drawn <= 0.0 or chord.length() * time_drawn < _jump * float(before.len) * dt \
 			or chord.length() < 0.95 * float(after.len) or _bow_of(a) > _bow or _bend_of(a, after.len) >= _tail_bend:
 		return base
@@ -3178,6 +3192,22 @@ func _after_hold(after: Dictionary, before: Dictionary, stroke: Stroke) -> Dicti
 		if flick.get("ending", "") in FLICKS:
 			return flick
 	return base
+
+
+func _single_arc(a: PackedVector2Array, start: int, chord: Vector2) -> bool:
+	var side := 0.0
+	var back := false
+	for i in range(start + 1, a.size()):
+		var step := a[i] - a[i - 1]
+		if step.dot(chord) <= 0.0 or absf(rad_to_deg(step.angle_to(chord))) >= 2.0 * _tail_curve:
+			return false
+		var offset := chord.cross(a[i] - a[start])
+		if offset * side < 0.0 or (back and absf(offset) > absf(side)):
+			return false
+		if absf(offset) < absf(side):
+			back = true
+		side = offset
+	return back
 
 
 ## Is everything after a long stop just an ending (so the stop was a charge, not a comma)?
@@ -3390,7 +3420,7 @@ func _classify_tail(tail: PackedVector2Array, glyph: PackedVector2Array, gbox: R
 		return {}
 	# nor a curve: the outer end of a spiral swinging out is the spiral's own line, however straight its chord looks
 	var curve := absf(_half_bend(tail))
-	if curve >= _tail_curve:
+	if curve >= _tail_curve and not (cue.get("held_arc", false) and curve < _tail_bend):
 		# Only a separate, held finish has an unambiguous start. Allow
 		# a little drift across its halves if the whole line stays flat.
 		if not cue.is_empty() or straight < 0.9 or curve >= _tail_bend \

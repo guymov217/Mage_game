@@ -7,6 +7,7 @@ const Art := preload("res://scripts/duel/pairs/wing_etch.gd")
 const Honey := Color("ffc372")
 const Plum := Color("bf86ff")
 const Oak := Color("784432")
+var strand := {}
 var figures := []
 var exposed := false
 var quiet := false
@@ -116,6 +117,11 @@ func _answer_blow(h: HitEvent,p: VoxelPart) -> void:
 		coat = 0.0
 		note("burst_coat")
 		note("shed")
+
+
+func stream(dt: float) -> Dictionary:
+	strand = super(dt)
+	return strand
 
 
 func work(dt: float) -> void:
@@ -242,6 +248,11 @@ static func furniture(t: float,calm: bool) -> Array:
 func paint(out: Array) -> void:
 	if retired:
 		return
+	if held>=0.0 and not strand.is_empty():
+		var tip: Vector3 = strand.from
+		var stop: Vector3 = strand.to
+		for i in 9:
+			Art.line(out,tip.lerp(stop,i/9.0),tip.lerp(stop,(i+1)/9.0),0.081,Honey if i%3 else Plum,1.22)
 	var t := 0.0 if quiet else age
 	for q: Dictionary in figures:
 		var a: Vector3 = q.at+flat_aim()*0.41+UP*0.33
