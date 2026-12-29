@@ -214,7 +214,16 @@ func _guarded_credit(id: String) -> void:
 			id + " exact opposing hand and a single paid Bolt") and _paid_sweep(watch, cs, c, id):
 		var notes: Dictionary = c.told
 		t.check(DuelWard.held(m.wizard(0)), id + " defender has a live frontal Ward")
+		var exit_gate := {}
+		if id == "undertow_gate" and t.check(c.marks.size() == 1, "one announced side exit"):
+			# The caster is not the source of the arriving jet. Face the visible exit.
+			var mouth: Dictionary = c.marks[0]
+			exit_gate = mouth.gate
+			t.check(exit_gate.passes == 0, "the player can still turn before the mouth opens")
+			aim_at(m, mouth.exit)
 		t.check(await until(2 * HZ, func(): return notes.has("ward")), id + " actual frontal Ward contact")
+		if id == "undertow_gate":
+			t.check(exit_gate.get("passes", 0) == 1, "one live exit reached the facing Ward")
 		ci.unpress(1 - ci.wand_hand())
 		await Kit.steps(self, 3 * HZ)
 		t.check(not notes.has("paid_off") and not notes.has("pressure") and not notes.has("returned")

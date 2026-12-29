@@ -76,7 +76,7 @@ func test_empty_and_full_creature_rosters_offer_different_bodies() -> void:
 
 func test_direct_bite_stays_on_the_impacted_part_at_the_cap() -> void:
 	var m := await lab_match(BOOK[ID],{"seed":card_seed(ORDER,"earth",0)})
-	await lane(m,6.24,5.0)
+	await lane(m,5.0,5.0)
 	var f := m.wizard(1).f
 	var owner := m.wizard(0).f
 	var hits := gravity_hits(m,f,ORDER)
@@ -92,7 +92,10 @@ func test_direct_bite_stays_on_the_impacted_part_at_the_cap() -> void:
 		t.check(c.settled=="earth+beasts" and c.ticket.stock==0 and c.plays.size()==1,"one direct attack")
 		var notes: Dictionary = c.told
 		var budget: float = c.budget
-		if t.check(await until(2*HZ,func():return hits.size()>=2),"native impact and a reserved tooth"):
+		var both := await until(2*HZ,func():return hits.size()>=2)
+		if not both:
+			print("RESERVED_FANG hits=",hits.size()," marks=",notes.keys()," budget=",budget)
+		if t.check(both,"native impact and a reserved tooth"):
 			t.check(notes.get("fang")==hits[0].part and hits[1].part==hits[0].part and hits[1].h.kind=="cut","the tooth belongs to this exact limb")
 			t.check(hits[0].h.momentum()+hits[1].h.momentum()<=budget+0.001 and not notes.has("summon"),"one ticket, no third creature")
 	await Kit.close(self,m)

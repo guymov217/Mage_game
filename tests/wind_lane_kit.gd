@@ -100,6 +100,12 @@ func _wind_cloth(id: String, close: bool, measure: bool) -> void:
 		var marks: Dictionary = c.told
 		var applied := []
 		c.body_affected.connect(func(who: Fighter): applied.append(who.get_instance_id()))
+		if id in ["wild_deck","paper_menagerie"] and close:
+			# The paper animal answers at contact distance. After both
+			# stances settle, put the actual attacker within reach.
+			f.teleport(foot_of(me) + Vector3.RIGHT * 1.43, true)
+			await Kit.steps(self, 9)
+			print("PAPER_COAT ",id," gap=",me.torso.global_position.distance_to(f.torso.global_position)," marks=",marks.keys())
 		if measure:
 			if close:
 				# Close only after the draw. Both stances have time to settle.

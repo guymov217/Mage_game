@@ -189,7 +189,9 @@ func _form(id: String, form: String) -> void:
 	var guarding := id in ["retriever","iron_beetle","locked_fold","juggler","mender","howler","firefly"] and form=="raise"
 	var perch := id=="falcon" and form in ["wall","raise"]
 	var shield := id=="stargrains" and form=="raise"
-	var open_gate := id in OPEN_GATE_LANE or side_spawn or (id=="skater" and form=="wall") or guarding or perch or shield
+	# The light beside the column protects the target from a folded
+	# shadow. Use the unlit lane to demonstrate a real ambush.
+	var open_gate := (id=="paper_menagerie" and form=="burst") or id in OPEN_GATE_LANE or side_spawn or (id=="skater" and form=="wall") or guarding or perch or shield
 	# Each fighter settles about 0.6 m outward during the draw. The
 	# short guards must have the rival inside the live radius on release.
 	var guard_gap := 2.44 if id in ["locked_fold","juggler","mender","firefly"] else 3.55
