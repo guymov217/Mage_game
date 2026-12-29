@@ -108,7 +108,7 @@ func _spines(body: Runner) -> void:
 		var p := brushes(f,a,float(cfg.thorn_m))
 		if not is_instance_valid(p) or not body.clear_line(a,p.global_position):
 			continue
-		var grab := f.holding!=null and f.holding.get("target")==body
+		var grab: bool = f.holding!=null and f.holding.get("target")==body
 		var swing := false
 		for side: String in ["L","R"]:
 			if not f is Creature and f.hand_works(side) and f.hand_world(side).distance_to(a)<float(cfg.thorn_m) and (float(f.swing_hold[side])>0.0 or float(f.thrust_amt[side])>0.19):
