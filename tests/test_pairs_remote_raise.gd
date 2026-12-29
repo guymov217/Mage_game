@@ -137,3 +137,19 @@ func test_paid_beast_specific_contact() -> void:
 		if t.check(await until(HZ*2,func():return notes.has("arrival")),"a living creature receives the mouth shove"):
 			t.check(notes.arrival.fighter==a and notes.pressure==id,"pressure follows the same creature")
 	await shut(d)
+
+
+# Record the wall's own first contact while the struck voxel still exists.
+func cast_pair(m: DuelMatch, symbols: Array, ending: String, at: Vector3, size := 0.23, wait := 6) -> Node:
+	var actor := await super(m,symbols,ending,at,size,wait)
+	if ending=="wall" and is_instance_valid(actor):
+		var foe := m.wizard(1).f
+		actor.body_affected.connect(func(body: Fighter):
+			if body!=foe:
+				return
+			var receipt: Array = actor._last_surface.get(body.get_instance_id(),[])
+			if t.check(receipt.size()>=2,"portal wall owns a physical surface"):
+				var part: VoxelPart = receipt[0]
+				var spot: Vector3 = receipt[1]
+				t.check(part.fighter==foe and not part.voxels_within(part.to_local(spot),0.002,1).is_empty(),"the fingers touch a living voxel on the struck limb"))
+	return actor

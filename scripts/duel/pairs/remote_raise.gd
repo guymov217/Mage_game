@@ -181,7 +181,9 @@ func _hit(f: Fighter,p: VoxelPart,point: Vector3,d: Vector3,k: float,arrival: bo
 
 func unfold(q: Dictionary) -> void:
 	q["end"] = age+float(cfg.glow_s)
-	for f: Fighter in others():
+	# A wall tests its moving fingers during the opening, not the
+	# occupant of the whole radius when the portal first lights.
+	for f: Fighter in others() if spec.form!="wall" else []:
 		if not eligible(f,q.single) or struck.has(f.get_instance_id()) or flat_gap(f,q.at)>float(q.r):
 			continue
 		var p := brushes(f,q.exit,float(cfg.seek_m)) if f is Creature else (leg(f) if q.low else f.torso)
@@ -328,9 +330,51 @@ func details(out: Array) -> void:
 			var d := (side*cos(PI*i/8.0)+up*sin(PI*i/8.0))
 			Art.bone(out,q.exit+d*0.68,q.exit+d*0.86+axis*(0.14 if open else 0.04),0.079)
 		if open:
-			var u := clampf((age-float(q.t))/float(cfg.glow_s),0.0,1.0)
-			var palm: Vector3 = q.exit+axis*minf(2.35,q.exit.distance_to(q.at))*minf(u*3.0,1.0)
-			for s: float in [-1.0,1.0]:
-				var wrist := palm+side*s*0.24
-				Art.bone(out,q.exit+side*s*0.38,wrist,0.094)
-				Bone.hand(out,wrist,axis,up,0.96,1.0-u,s)
+			_arriving_hands(q,out,true)
+
+
+func _arriving_hands(q: Dictionary,out: Array,arms: bool) -> void:
+	var axis: Vector3 = q.dir
+	var side: Vector3 = axis.cross(UP).normalized() if not q.low else q.axis
+	var up := UP if not q.low else side.cross(UP)
+	var u := clampf((age-float(q.t))/float(cfg.glow_s),0.0,1.0)
+	var palm: Vector3 = q.exit+axis*minf(2.35,q.exit.distance_to(q.at))*minf(u*3.0,1.0)
+	for s: float in [-1.0,1.0]:
+		var wrist := palm+side*s*0.24
+		if arms:
+			Art.bone(out,q.exit+side*s*0.38,wrist,0.094)
+		Bone.hand(out,wrist,axis,up,0.96,1.0-u,s)
+
+
+func refresh(q: Dictionary,_dt: float,_read: bool) -> void:
+	if spec.form!="wall":
+		return
+	var hands := []
+	for f: Fighter in others():
+		var id := f.get_instance_id()
+		if struck.has(id) or blocked.has(id) or not eligible(f,q.single) or flat_gap(f,q.at)>float(q.r):
+			continue
+		if hands.is_empty():
+			_arriving_hands(q,hands,false)
+		_wall_contact(q,f,hands)
+
+
+func _wall_contact(q: Dictionary,f: Fighter,hands: Array) -> void:
+	for p: VoxelPart in f.parts:
+		if not is_instance_valid(p) or p.severed or p.missing:
+			continue
+		var inverse := p.global_transform.affine_inverse()
+		var unit := p.vf*p.part_scale
+		for cube: Array in hands:
+			var center: Vector3 = inverse*cube[0]
+			var radius := (float(cube[1])+unit)*0.5
+			if ((center.abs()-p.half_ext).max(Vector3.ZERO)).length_squared()>radius*radius:
+				continue
+			var cells := p.voxels_within(center,radius,1)
+			if cells.is_empty():
+				continue
+			var touch := p.to_global(p.local_of(cells[0]))
+			if not sees(q.exit,touch) or Mouth.guarded(self,f,q.gate,touch,"space"):
+				return
+			_hit(f,p,touch,q.dir,float(cfg.hit_k)*float(q.k),true)
+			return

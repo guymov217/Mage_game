@@ -1093,6 +1093,11 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			_quick_return(hyps, corners, pts, P.ts, glyph_speed * f.h, stroke.caster_screen, syms, opts, strict)
 	if hyps.is_empty():
 		return _finish_final(_burst(pts, burst_loops, syms, opts, strict, 0.0), f, k0, k1, inner_stops, syms, opts, strict)
+	# A flat return can have a short bridge between the two legs.
+	if k0 > f.first_k and inner_stops.is_empty() and hyps.size() == 1 and _has_power("imbue") \
+			and hyps[0].kind == "straight" and hyps[0].ending == "rune" and sj >= 8 \
+			and int(hyps[0].cut) == sj + 2 and absf(_turn_at(corners, sj)) >= 180.0 - _corner:
+		_bridged_return(hyps, pts, P.ts, glyph_speed * f.h, sj, stroke.caster_screen, syms, opts, strict)
 	# --- shapes: hypotheses by cue; a hypothesis only matters if it can beat the best so far, which sets $Q's threshold
 	# (early abandoning makes a hopeless hypothesis cheap). Cuts within 3% of the length of a stronger cue are the same cut.
 	hyps.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return float(x["cue"]) > float(y["cue"]))
@@ -1198,6 +1203,26 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			if int(lp["loops"]) > 0:
 				mpts = lp["pts"]
 			sr = _search(mpts, syms, opts, strict, [], -1, need)
+		# On a complete zigzag the last upstroke may look like a Raise.
+		# Require a complete sign and an unaccelerated last stroke.
+		if k0 > f.first_k and best.kind == "burst" and hy.ending == "raise" and sj < 0 \
+				and inner_stops.is_empty() and f.final_hold < _beam_hold and int(best.loops) == 0 and int(lp.loops) == 0 \
+				and sr0.label == "claws" and sr.label == "M" and conf0 >= _mixture_floor \
+				and corners.size() == 4 and _even_teeth(pts, corners, n - 1):
+			var tooth := int(corners[-1].i)
+			var duration: float = P.ts[-1] - P.ts[tooth]
+			if absi(int(hy.cut) - tooth) <= 2 and duration > 0.0 and total - cum[tooth] < _jump * glyph_speed * f.h * duration:
+				# A slight overshoot can lower the whole score. Compare at
+				# the mean length of the preceding strokes as well. Keep
+				# every sample in the actual Burst and its quality score.
+				var target := cum[tooth] + cum[tooth] / float(corners.size())
+				var match_at := _index_at(cum, target)
+				if target - cum[match_at - 1] < cum[match_at] - target:
+					match_at -= 1
+				if match_at < n - 1 and total - cum[match_at] <= _bow * (total - cum[tooth]):
+					var even := _search(pts.slice(0, match_at + 1), syms, opts, strict)
+					if even.label == sr0.label and float(even.score) >= maxf(0.90, float(sr.score) + 2.0 * _hook_clear):
+						continue
 		# A last bar or tooth can be straight enough to look like a flick.
 		# Keep the stronger complete sign at handwriting speed. Preserve
 		# deliberate acceleration and the pause before a charged release.
@@ -1326,6 +1351,32 @@ func _square_joins_flick(hyps: Array, pts: PackedVector2Array, cum: PackedFloat3
 	return false
 
 
+## Five straight strokes with four alternating reversals. The last
+## stroke must have the same extent as its neighbours.
+func _even_teeth(pts: PackedVector2Array, corners: Array, end: int) -> bool:
+	if corners.size() < 4:
+		return false
+	var start := 0
+	var previous := 0.0
+	var shortest := INF
+	var longest := 0.0
+	for i in 5:
+		var finish := end
+		if i < 4:
+			var turn := float(corners[i].turn)
+			if absf(turn) < 180.0 - _corner or turn * previous > 0.0:
+				return false
+			previous = turn
+			finish = int(corners[i].i)
+		if finish - start < 3 or _bow_of(pts.slice(start, finish + 1)) > _bow:
+			return false
+		var span := pts[start].distance_to(pts[finish])
+		shortest = minf(shortest, span)
+		longest = maxf(longest, span)
+		start = finish
+	return longest <= shortest * (1.0 + 2.0 * _bow)
+
+
 ## A broad turn window can land on the ring, missing the tip where the
 ## pen reversed out of an open sign. Require two strong opposing bends
 ## inside it, a local reversal, and a separate enclosing round ending.
@@ -1381,9 +1432,20 @@ func _ring_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, t
 		if _rings(pts, edge) and not _curls_on(pts, edge) and _clears(tail, _bbox(pts.slice(0, edge + 1))) \
 				and _final_loop(tail, NOVA_FINAL_LOOP_DEG) >= 0:
 			exit_cut = edge
-	while turn_cut >= 0 or u <= float(_nova_deep[1]) + 1e-6:
+	# A ring can enclose both a three-stroke prefix and the complete
+	# zigzag. Score the last corner too when the pen accelerates there.
+	var teeth := -1
+	if rise >= 6 and corners.size() >= 5 and _has_power("nova") and hyps.any(func(h: Dictionary) -> bool: return h.kind == "nova"):
+		var join := int(corners[4].i)
+		if absi(join - rise) <= 3 and join <= n - 10 and _even_teeth(pts, corners, join) \
+				and _rings(pts, join) and not _curls_on(pts, join) and _clears(pts.slice(join), _bbox(pts.slice(0, join + 1))):
+			teeth = join
+	while teeth >= 0 or turn_cut >= 0 or u <= float(_nova_deep[1]) + 1e-6:
 		var k := turn_cut
-		if k >= 0:
+		if teeth >= 0:
+			k = teeth
+			teeth = -1
+		elif k >= 0:
 			turn_cut = exit_cut
 			exit_cut = -1
 		else:
@@ -1812,6 +1874,12 @@ func _return_over_line(hyps: Array, corners: Array, syms: Array, opts: Dictionar
 		# Leave it in the ordinary score comparison, including Beam.
 		if h.ending == "bolt" and h.cut == tip.i:
 			continue
+		# A tangent one step after a retraced corner can precede a
+		# second, downward reading. Keep it in normal Bolt comparison.
+		if h.kind == "straight" and h.ending == "bolt" and int(h.cut) == int(tip.i) + 1 \
+				and absf(float(start.turn)) >= 180.0 - _corner and hyps.any(func(r: Dictionary) -> bool:
+					return r.kind == "straight" and r.ending == "rune" and int(r.cut) == int(tip.i) + 2):
+			continue
 		if h.ending not in ["imbue", "rune"]:
 			return false
 		# A rounded wrist can put the farthest point a single sample
@@ -2144,6 +2212,39 @@ func _square_fold(hyps: Array, corners: Array, pts: PackedVector2Array, caster: 
 		"p": 0.75 + 0.25 * minf(1.0, back.length() / (0.5 * size)), "dir": back.normalized(), "gpts": glyph,
 		"closes": false, "xloops": 0, "apex": tip, "stop_cue": false, "tail_need": INF})
 	_return_over_line(hyps, corners, syms, opts, strict)
+
+
+## The wrist rounds a short bridge above the returning stroke. Both
+## legs must accelerate and the prefix must be a better reading of
+## the same sign. Leave the straight Rune in the score comparison.
+func _bridged_return(hyps: Array, pts: PackedVector2Array, times: PackedFloat32Array, pace: float, bend: int, caster: Vector2, syms: Array, opts: Dictionary, strict: float) -> void:
+	var cut := bend - 3
+	var tip := bend + 2
+	if pace <= 0.0 or tip + 3 >= pts.size() or times[bend - 1] <= times[cut] or times[-1] <= times[tip]:
+		return
+	var out := pts[bend - 1] - pts[cut]
+	var bar := pts[tip] - pts[bend]
+	var back := pts[-1] - pts[tip]
+	if out.length() < _jump * pace * (times[bend - 1] - times[cut]) or back.length() < _jump * pace * (times[-1] - times[tip]) \
+			or absf(rad_to_deg(out.angle_to(back))) < 180.0 - _corner or absf(rad_to_deg(back.angle_to(caster - pts[tip]))) > _core \
+			or absf(absf(rad_to_deg(bar.angle_to(back))) - 90.0) > _core:
+		return
+	var glyph := pts.slice(0, cut + 1)
+	var bounds := _bbox(glyph)
+	var size := bounds.size.length()
+	var tail := pts.slice(cut)
+	if out.length() < _imbue_out * size or back.length() < _core_hook * size or bar.length() > _imbue_out * size \
+			or bar.length() < 0.5 * _imbue_out * size or _bbox(tail).size.length() > _imbue_size * size \
+			or _bow_of(pts.slice(cut, bend + 1)) > _bow or _bow_of(pts.slice(bend, tip + 1)) > _bow \
+			or _bow_of(pts.slice(tip)) > _bow or _tail_closes(tail, glyph, bounds):
+		return
+	var before := _search(glyph, syms, opts, strict)
+	var after := _search(hyps[0].gpts, syms, opts, strict)
+	if before.label == "" or before.label != after.label or float(before.score) < maxf(0.88, float(after.score) + 2.0 * _hook_clear):
+		return
+	hyps.append({"kind": "corner", "cut": cut, "ending": "imbue", "cue": 1.0, "charge": 0.0,
+		"p": 0.75 + 0.25 * minf(1.0, back.length() / (0.5 * size)), "dir": back.normalized(), "gpts": glyph,
+		"closes": false, "xloops": 0, "apex": tip, "stop_cue": false, "tail_need": INF})
 
 
 ## A fast hook can tilt far enough for the diagonal of its box to
