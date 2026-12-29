@@ -534,7 +534,7 @@ func _preview(s: Stroke) -> void:
 		preview = {}
 		return
 	preview = {"school": est.subject, "cost": est.mana_cost, "debt": maxf(0.0, est.mana_cost - pool.mana), "perfect": est.perfect}
-	if Grammar.extras(est).get("blood_mantle", false):
+	if Grammar.extras(est).get("hound_price", false) or Grammar.extras(est).get("blood_mantle", false):
 		preview.debt = est.blood_debt
 
 
@@ -1109,6 +1109,10 @@ func _beam_step(dt: float) -> void:
 		if not is_instance_valid(fore) or fore.severed or fore.missing:
 			_beam = {}
 			return
+		if float(_beam.drain) > 0.0 and Grammar.extras(_beam.ev.spec).get("hound_price", false):
+			if pool.drain(float(_beam.drain) * dt) > 0.0:
+				_beam = {}
+				return
 		# Deepen the existing wound without rebuilding a wound mesh each tick.
 		var price := pool.drain_blood(float(_beam.blood) * dt)
 		var ev: CastEvent = _beam.ev

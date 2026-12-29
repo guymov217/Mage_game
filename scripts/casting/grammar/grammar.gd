@@ -627,6 +627,14 @@ static func compose(r: RecognitionResult, ctx: CastContext = null) -> SpellSpec:
 		focus_cost += spark_focus * focus_k
 		spec.mana_cost = 0.0
 		spec.blood_debt = 0.0
+	elif blood and payload == "beasts" and drawn_payload and not echo and src.glyphs.size() == 2 and school_of(pay_g) == "beasts" and not ex.get("discovery", false):
+		# Scale the two shares of a single adjusted quote. The same
+		# ManaPool handles any shortfall on its mana portion once.
+		var vein_cost := cost * minf(1.0, float(school("blood").base_cost) / maxf(1.0, base_cost))
+		ex["hound_price"] = true
+		ex["blood_price"] = vein_cost * Tuning.f("blood.debt_rate")
+		spec.mana_cost = maxf(0.0, cost - vein_cost)
+		spec.blood_debt = float(ex["blood_price"]) + maxf(0.0, spec.mana_cost - maxf(0.0, mana_now))
 	elif blood or mantle_price:
 		# The entire ticket converts to blood here. ManaPool and Caster own payment.
 		var price := cost * Tuning.f("blood.debt_rate")
@@ -640,7 +648,7 @@ static func compose(r: RecognitionResult, ctx: CastContext = null) -> SpellSpec:
 	if intended == "beam":
 		if blood:
 			ex["beam_blood_per_s"] = float(ex["blood_price"]) * Tuning.f("beam.drain_cost_per_s")
-			ex["beam_mana_per_s"] = 0.0
+			ex["beam_mana_per_s"] = spec.mana_cost * Tuning.f("beam.drain_cost_per_s") if ex.get("hound_price", false) else 0.0
 		else:
 			ex["beam_mana_per_s"] = cost * Tuning.f("beam.drain_cost_per_s")
 
