@@ -78,12 +78,12 @@ func _fall(present: Dictionary,id: int,at: Vector3) -> void:
 
 func behind(id: int,lag: float) -> Vector3:
 	var rows: Array = footprints.get(id,[])
-	var when := clock-lag
-	if rows.is_empty() or when+0.000001<float(rows[0].t):
+	var sample_at := clock-lag
+	if rows.is_empty() or sample_at+0.000001<float(rows[0].t):
 		return Vector3.INF
 	for j in range(1,rows.size()):
 		var after: Dictionary = rows[j]
-		if float(after.t)<when:
+		if float(after.t)<sample_at:
 			continue
 		var before: Dictionary = rows[j-1]
 		var a: Vector3 = before.at
@@ -91,7 +91,7 @@ func behind(id: int,lag: float) -> Vector3:
 		# A warp is a discontinuity, never a shortcut through a wall.
 		if a.distance_to(b)>1.42:
 			return Vector3.INF
-		return a.lerp(b,clampf((when-float(before.t))/maxf(0.00001,float(after.t)-float(before.t)),0.0,1.0))
+		return a.lerp(b,clampf((sample_at-float(before.t))/maxf(0.00001,float(after.t)-float(before.t)),0.0,1.0))
 	return rows[-1].at
 
 
