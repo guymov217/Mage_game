@@ -868,6 +868,11 @@ func _session(id: String, single := -1) -> void:
 		var receipt_tick := 1 if (aq_demo or (ap_demo and id=="size+blades")) and live.take=="close" else 6
 		if aq_demo and id in VW_BENCH and row[1]=="bolt":
 			receipt_tick = 1
+		# A Wisp can settle its paid hit on tick two. Observe the real
+		# lift or charge immediately, without lengthening the hold sample.
+		var quick_wisp: bool = aq_demo and row[1]=="beam" and id in ["shadow+levitation","shadow+lightning"]
+		if quick_wisp:
+			receipt_tick = 2
 		var answer := id == "telekinesis+ice" and "close" in row
 		var replied := false
 		for i in n:
@@ -911,6 +916,8 @@ func _session(id: String, single := -1) -> void:
 			if temper_demo:
 				_temper_frame(id,foe,live,i)
 			if caliper_demo:
+				if quick_wisp:
+					live.observe_hold = i>=6
 				_caliper_frame(id,foe,live)
 			if pressure_demo and i == 6:
 				# A new field for each angle means no earlier cast can satisfy this.
@@ -928,7 +935,18 @@ func _session(id: String, single := -1) -> void:
 					if is_instance_valid(p) and not p.freeze:
 						p.linear_velocity.x = maxf(p.linear_velocity.x, 6.0)
 			if row[1] == "beam" and i < 200:
-				aim_at(m, live.aim_arm.global_position if (ray or aq_demo) and live.has("aim_arm") and is_instance_valid(live.aim_arm) else foe.torso.global_position)
+				# The bench has already hit. Follow the exposed head above its new
+				# barricade with the original held wand. Collision still decides.
+				if aq_demo and id=="animation+size" and live.take=="ray" and live.notes.has("barricade") and is_instance_valid(foe.head):
+					if not live.has("bench_screen") and is_instance_valid(live.get("actor")):
+						var bench: Node = live.actor
+						var bench_hit: Dictionary = _film_stream(bench).get("hit", {})
+						if is_instance_valid(bench.gate) and bench_hit.get("collider")==bench.gate:
+							live["bench_screen"] = true
+							print("VW_BENCH_SCREEN frame=", _frame, " hit=", bench_hit.at, " head=", foe.head.global_position)
+					aim_at(m,foe.head.global_position+UP*foe.head.half_ext.y*0.50)
+				else:
+					aim_at(m, live.aim_arm.global_position if (ray or aq_demo) and live.has("aim_arm") and is_instance_valid(live.aim_arm) else foe.torso.global_position)
 			elif row[1] == "beam" and i == 200:
 				var holding: bool = ap_ray and is_instance_valid(live.get("actor")) and _ap_jet(live.actor,live)
 				m.court.caster.unpress(m.court.caster.wand_hand())
@@ -5173,7 +5191,7 @@ func _vw_front(cam: Camera3D,live: Dictionary) -> void:
 
 
 func _vw_frame(id: String,c: Node,foe: Fighter,live: Dictionary) -> void:
-	if live.take=="ray":
+	if live.take=="ray" and live.get("observe_hold",true):
 		if _ap_jet(c,live):
 			live.hold.ticks += 1
 			live.hold.seconds = c.held
