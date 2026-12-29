@@ -1159,6 +1159,16 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 							or _closed_ring_join(pts, cum, total, int(hy["cut"])) >= 0 \
 							or (int(hy.get("speed_cut", -1)) == int(hy.cut) - 1 and _crossed_bars(corners, pts, int(hy.cut)))):
 					continue
+				# The last foot of an arch can end one sample after the
+				# corner. Keep the straight exit if that sample completes
+				# a much stronger second sign. Still score both normally.
+				if k0 > f.first_k and inner_stops.is_empty() and hy.kind == "straight" \
+						and hy.ending == "bolt" and hyps[0].ending == "bolt" and hyps[0].kind == "corner" \
+						and c2 == int(hyps[0].cut) and int(hy.cut) == c2 + 1 and lead_sr.get("label", "") == "C" \
+						and float(lead_sr.score) < 0.75:
+					var arch := _search(hy.gpts, syms, opts, strict)
+					if arch.label == "omega" and arch.score >= 0.90 and arch.score >= lead_sr.score + 0.2:
+						continue
 				dup = true
 				break
 		if dup:
@@ -2790,8 +2800,13 @@ func _classify_tail(tail: PackedVector2Array, glyph: PackedVector2Array, gbox: R
 	if _bend_of(tail, arc) >= _tail_bend:
 		return {}
 	# nor a curve: the outer end of a spiral swinging out is the spiral's own line, however straight its chord looks
-	if absf(_half_bend(tail)) >= _tail_curve:
-		return {}
+	var curve := absf(_half_bend(tail))
+	if curve >= _tail_curve:
+		# Only a separate, held finish has an unambiguous start. Allow
+		# a little drift across its halves if the whole line stays flat.
+		if not cue.is_empty() or straight < 0.9 or curve >= _tail_bend \
+				or _bow_of(tail) > _bow * 2.0 / 3.0 or _bend_of(tail, arc) >= _tail_bend * 0.5:
+			return {}
 	var length := chord.length()
 	var ang := rad_to_deg(atan2(-chord.y, chord.x))
 	var ending := "bolt"

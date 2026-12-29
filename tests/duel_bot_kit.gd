@@ -91,6 +91,14 @@ static func play(parent: Node, a: int, b: int, sd: int, seconds: float, beginner
 			if c is PairCast and c.ev.has_meta(&"unique_pair") and is_instance_valid(c.source):
 				var row: Dictionary = pairs[c.source.slot]
 				var id: String = c.spec.subject + "+" + c.spec.payload
+				if pair_menu != null and id not in pair_menu and OS.get_environment("ORDAN_MENU_TRACE") == "1":
+					var seat: DuelBot = left if c.source.slot == 0 else right
+					var event: CastEvent = c.ev
+					print("FOREIGN_PAID ", JSON.stringify({"seed": sd, "slot": event.slot, "pair": id,
+						"recipe": seat._intent, "history": seat.history.slice(-12), "result": event.result.to_dict(),
+						"packet": event.stroke.to_net(), "opts": seat.caster.read_opts(), "form": event.spec.form,
+						"mana": [event.mana_before, event.mana_after], "charged": event.charged_at,
+						"drawn": event.time, "fired": event.fired_at, "auto": event.auto_fired}))
 				row[id] = int(row.get(id, 0)) + 1)
 	var time_cap := seconds + Tuning.f("duel.bow_timeout_s") + 1.0
 	var ended: bool = await Kit.wait_phase(parent, m, "over", int(ceil(time_cap * Engine.physics_ticks_per_second)))
