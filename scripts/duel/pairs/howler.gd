@@ -281,4 +281,4 @@ func paint(out: Array) -> void:
 		if body.mode=="breath" and not body.route.lost:
 			Cry.arcs(out,body.route.at+UP*0.18,body.face,0.28+0.21*u)
 	if spec.form=="beam" and held>=0.0 and not jet.is_empty():
-		Ink.line(out,jet.from,jet.to,0.047,Cry.MINT)
+		Ink.line(out,jet.from,jet.to,0.083,Cry.MINT,1.06)

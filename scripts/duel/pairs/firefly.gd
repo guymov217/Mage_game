@@ -380,4 +380,4 @@ func paint(out: Array) -> void:
 		var d := flat_aim().rotated(UP,t*3.6)
 		Fold.insect(out,arm.global_position+d*0.164,d.cross(UP),t,0.87,true)
 	if held>=0.0 and not jet.is_empty():
-		Line.line(out,jet.from,jet.to,0.042,Fold.MINT)
+		Line.line(out,jet.from,jet.to,0.085,Fold.MINT,1.14)

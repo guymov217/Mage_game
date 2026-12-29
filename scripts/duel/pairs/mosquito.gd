@@ -297,6 +297,13 @@ func felt(school: String,at: Vector3,r: float,energy: float,from: Vector3) -> vo
 
 func paint(out: Array) -> void:
 	var t := 0.0 if quiet else age
+	if held>=0.0 and not jet.is_empty():
+		# Returning droplets follow the silver feeding line.
+		for band: int in 10:
+			var a0: Vector3 = jet.from.lerp(jet.to,band/10.0)
+			var a1: Vector3 = jet.from.lerp(jet.to,(band+1)/10.0)
+			Line.line(out,a0,a1,0.078,SILVER,1.18)
+			out.append(VoxelShape.cube(a1.lerp(a0,fposmod(t*2.4,1.0)),0.119,SALMON,0.96))
 	for bug: Wing in birds:
 		var a := bug.global_position
 		var d := bug.face

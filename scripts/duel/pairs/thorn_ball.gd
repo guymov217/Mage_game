@@ -26,8 +26,13 @@ func burst() -> void:
 
 
 func waterway() -> void:
-	if not jet.hit.get("ward",false):
-		_plant(jet.to)
+	if jet.hit.get("ward",false):
+		# The first pane stops the Ray before a root can take hold.
+		var f: Fighter = jet.hit.get("fighter")
+		if can_bite(f):
+			warded(f,jet.dir,jet.to,"nature")
+		return
+	_plant(jet.to)
 
 
 func wall() -> void:

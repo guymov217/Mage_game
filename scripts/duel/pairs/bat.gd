@@ -383,6 +383,6 @@ func paint(out: Array) -> void:
 	if coat>0.0 and is_instance_valid(source) and is_instance_valid(source.torso):
 		Cry.wings(out,_shoulder(),flat_aim(),t,true,0.67)
 	if held>=0.0 and not jet.is_empty():
-		Line.line(out,jet.from,jet.to,0.067,Cry.SKY)
+		Line.line(out,jet.from,jet.to,0.087,Cry.SKY,1.09)
 	for p: Dictionary in wake:
 		Cry.arcs(out,p.at,p.d,0.37+3.4*(age-float(p.t)))

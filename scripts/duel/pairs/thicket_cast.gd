@@ -109,6 +109,14 @@ func roots_on_ground(out: Array,at: Vector3,r: float,d: Vector3,k: float) -> voi
 
 
 func paint(out: Array) -> void:
+	if held>=0.0 and not jet.is_empty():
+		var tang: Vector3 = jet.dir.cross(UP).normalized()
+		for band: int in 10:
+			var a0: Vector3 = jet.from.lerp(jet.to,band/10.0)
+			var a1: Vector3 = jet.from.lerp(jet.to,(band+1)/10.0)
+			Ink.line(out,a0,a1,0.091,LIME,1.12)
+			var spine := tang*0.132*(1.0 if band%2 else -1.0)
+			Ink.line(out,a0,a0.lerp(a1,0.43)+spine+UP*0.08,0.058,BONE,0.91)
 	if not trap.is_empty():
 		roots_on_ground(out,trap.at+UP*0.049,0.73,flat_aim(),1.0)
 		for i in 3:

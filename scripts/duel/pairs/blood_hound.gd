@@ -294,6 +294,14 @@ func retire() -> void:
 func paint(out: Array) -> void:
 	super(out)
 	var t := 0.0 if calm else age
+	if held>=0.0 and not jet.is_empty():
+		# A fine pulsing edge traces the dark scent trail.
+		var edge: Vector3 = jet.dir.cross(UP).normalized()*0.069
+		for band: int in 9:
+			var a0: Vector3 = jet.from.lerp(jet.to,band/9.0)+edge
+			var a1: Vector3 = jet.from.lerp(jet.to,(band+1)/9.0)+edge
+			Etch.line(out,a0,a1,0.081,INK[3],1.21)
+			out.append(VoxelShape.cube(a0.lerp(a1,fposmod(t*1.9,1.0)),0.094,Color("ffefc9"),1.05))
 	for body: Dog in pets:
 		var d := body.face
 		var side := d.cross(UP)

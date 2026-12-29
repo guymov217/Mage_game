@@ -1085,6 +1085,19 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 		_closed_return(hyps, corners, back, syms, opts, strict)
 	if k0 > f.first_k and back >= 3 and inner_stops.is_empty():
 		_arch_hook(hyps, pts, P.ts, glyph_speed * f.h, back, syms, opts, strict)
+	# A fifth slash at the glyph's pace can look like the first leg
+	# of a hook. Keep the actual classified flick for a second look
+	# only if the speed jump starts at that last reversal.
+	var tooth_flick := {}
+	if k0 > f.first_k and inner_stops.is_empty() and corners.size() == 5 and sj == int(corners[4].i) \
+			and sj > 0 and _even_teeth(pts, corners, sj):
+		var foot := int(corners[3].i)
+		var pace: float = _jump * glyph_speed * f.h
+		if cum[sj] - cum[foot] < pace * (P.ts[sj] - P.ts[foot]) and total - cum[sj] >= pace * (P.ts[-1] - P.ts[sj]):
+			for trial: Dictionary in hyps:
+				if trial.ending == "rune" and trial.kind == "corner" and trial.cut == sj and not trial.stop_cue and float(trial.cue) >= _lead_cue:
+					tooth_flick = trial
+					break
 	if not _return_over_line(hyps, corners, syms, opts, strict):
 		_hook_pass(hyps, pts, cum, total, syms, opts, strict)
 	if back > 0 and back + 4 < n and _has_power("imbue") and not hyps.is_empty() \
@@ -1109,7 +1122,7 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			and int(hyps[0].cut) == sj + 2 and absf(_turn_at(corners, sj)) >= 180.0 - _corner:
 		_bridged_return(hyps, pts, P.ts, glyph_speed * f.h, sj, stroke.caster_screen, syms, opts, strict)
 	if k0 > f.first_k and inner_stops.is_empty() and sj >= 0:
-		_refine_teeth(hyps, corners, pts, cum, sj, stroke.caster_screen, syms, opts, strict)
+		_refine_teeth(hyps, corners, pts, cum, sj, stroke.caster_screen, syms, opts, strict, tooth_flick)
 	# An enclosing sweep can finish on a tangent that looks like a
 	# Bolt. A nearly exact square closure followed by acceleration
 	# and a separate full turn is still a ring, even on the same curl.
@@ -1123,7 +1136,13 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 					or not _clears(outer, inner_box) or _final_loop(outer, NOVA_FINAL_LOOP_DEG) < 0:
 				continue
 			var shape := _search(inside, syms, opts, strict)
-			if shape.label == "square" and float(shape.score) >= 0.90:
+			# A closed drop can leave on the same tangent. Require a
+			# local return at the tip and only a short flick on the rim.
+			var gap := pts[join].distance_to(pts[0])
+			var drop_rim: bool = shape.label == "drop" and hyps.size() == 1 \
+					and total - cum[int(hyps[0].cut)] <= 2.0 * total * float(_nova_deep[2]) \
+					and gap < pts[join - 1].distance_to(pts[0]) and gap < pts[join + 1].distance_to(pts[0])
+			if (shape.label == "square" or drop_rim) and float(shape.score) >= 0.90:
 				hyps.push_front({"kind":"nova","cut":join,"ending":"nova","p":1.0,"cue":1.0,"charge":0.0,"dir":Vector2.ZERO,
 					"gpts":inside,"closes":false,"xloops":0,"apex":join,"stop_cue":false,"tail_need":INF})
 				break
@@ -1312,6 +1331,18 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			var bar_time: float = P.ts[-1] - P.ts[hy.cut]
 			if bar_time > 0.0 and total - cum[hy.cut] < _jump * glyph_speed * f.h * bar_time:
 				continue
+		# A fixed-length estimate may start on the returning leg of an
+		# Imbue. When both cuts read the same complete second sign,
+		# prefer the actual hook to a Rune carved out of its return.
+		if k0 > f.first_k and hy.kind == "fixed" and hy.ending == "rune" and best.kind == "hook_on" \
+				and best.ending == "imbue" and sr.label != "" and sr.label == best.sr.label \
+				and int(best.loops) == 0 and int(lp.loops) <= 1 and f.final_hold < _beam_hold \
+				and float(best.sr.score) >= _mixture_floor and float(sr.score) - float(best.sr.score) < 0.5 * _hook_clear:
+			for hook: Dictionary in hyps:
+				if hook.kind == best.kind and hook.cut == best.cut and hook.ending == "imbue" and float(hook.cue) >= _lead_cue \
+						and int(hook.apex) > int(best.cut) and int(hook.apex) < int(hy.cut):
+					need = INF
+					break
 		var sc := float(sr["score"]) + bonus
 		# every reading this cut came near (its symbol, runner-up, or the closest below the bar): a different symbol
 		# from another cut close to the winner makes the reading ambiguous (_glyph)
@@ -1410,7 +1441,7 @@ func _square_joins_flick(hyps: Array, pts: PackedVector2Array, cum: PackedFloat3
 ## the third tooth reads as two bars, a cut at the fourth as Fire.
 ## Check only the neighbourhood of a complete fifth stroke. Both the
 ## prefix and the actual ending must stand on their own.
-func _refine_teeth(hyps: Array, corners: Array, pts: PackedVector2Array, cum: PackedFloat32Array, rise: int, caster: Vector2, syms: Array, opts: Dictionary, strict: float) -> void:
+func _refine_teeth(hyps: Array, corners: Array, pts: PackedVector2Array, cum: PackedFloat32Array, rise: int, caster: Vector2, syms: Array, opts: Dictionary, strict: float, tooth_flick: Dictionary = {}) -> void:
 	if corners.size() < 4 or hyps.is_empty():
 		return
 	var edge := int(corners[3].i)
@@ -1429,8 +1460,11 @@ func _refine_teeth(hyps: Array, corners: Array, pts: PackedVector2Array, cum: Pa
 		var match_g := _search(sign_pts, syms, opts, strict)
 		if match_g.label != "claws" or float(match_g.score) <= top:
 			continue
-		for h: Dictionary in hyps:
-			if h.ending not in ["nova", "wall", "imbue"] or h.stop_cue:
+		var trials := hyps.duplicate()
+		if not tooth_flick.is_empty() and tooth_flick not in trials:
+			trials.append(tooth_flick)
+		for h: Dictionary in trials:
+			if (h.ending not in ["nova", "wall", "imbue"] and h != tooth_flick) or h.stop_cue:
 				continue
 			var c := {}
 			if h.ending == "nova":

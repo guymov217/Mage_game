@@ -179,7 +179,7 @@ func fox(out: Array,a: Vector3,d: Vector3,k: float,stride: float,snap: float,dim
 
 func paint(out: Array) -> void:
 	if not jet.is_empty() and held>=0.0:
-		Ink.line(out,jet.from,jet.to,0.068,LILAC,0.91)
+		Ink.line(out,jet.from,jet.to,0.085,LILAC,1.08)
 	if not trap.is_empty():
 		_den(out,trap.at,flat_aim(),1.24)
 	if spec.form=="wall":
