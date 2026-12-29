@@ -5998,6 +5998,14 @@
     "impl": true,
     "doc": "Stake. Maximum duration of one shadow catch. Never refreshed by a moving stake or successive light samples."
   },
+  "combo.shadow_size.long_ratio": {"value": 1.15, "impl": true, "doc": "Shadow then Size, projected ground length in body heights."},
+  "lab.sundial": {"value": {
+    "strike_mps": 21, "bolt_mps": 25, "beam_m": 16, "hit_k": 0.62, "pit_m": 0.053, "push_mps": 1.95,
+    "tell_s": 0.19, "step_s": 3.2, "arm_s": 0.32, "probe_s": 0.05, "burst_m": 2.45, "nova_m": 3.4,
+    "wall_n": 9, "wall_half": 2.65, "wall_m": 0.73, "rune_m": 1.48, "block_m": 1.85, "root_m": 1.62,
+    "min_m": 0.28, "max_m": 4.6, "range_m": 9.5, "flame_lux": 5, "push_per_lux": 1, "spell_lux": 6.5,
+    "moon_k": 0.32, "drop_m": 7, "boss_k": 0.38, "stride_k": 0.86, "flash_s": 0.4
+  }, "impl": true, "doc": "docs/tech/aq_sundial.md. Shadow contact, projection, response and field dimensions."},
   "lab.shadow_stake": {
     "value": {
       "strike_mps": 21,
