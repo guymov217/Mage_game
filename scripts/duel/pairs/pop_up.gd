@@ -333,6 +333,16 @@ func paint(out: Array) -> void:
 		return
 	var t := 0.0 if rest else age
 	var s := flat_aim().cross(UP)
+	if held>=0.0 and not strand.is_empty():
+		# A line of loose pages follows the actual cap of the paid strand.
+		for j: int in 9:
+			var edge: Vector3 = strand.from.lerp(strand.to,j/9.0)
+			var tip: Vector3 = strand.from.lerp(strand.to,(j+1)/9.0)
+			Etch.line(out,edge,tip,0.089,LEAF,1.06)
+			var turn := fposmod(t*2.4+j*0.37,1.0)
+			var point := edge.lerp(tip,turn)
+			var fold := s*(0.122 if j%2 else -0.122)+UP*(0.068+0.083*sin(turn*PI))
+			Etch.line(out,point,point+fold,0.068,AQUA,0.91)
 	if not wake.is_empty():
 		_folio(out,wake.from,s,0.81,0.18)
 	if coat>0.0 and is_instance_valid(source):

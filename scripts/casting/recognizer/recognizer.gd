@@ -1116,6 +1116,33 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			_quick_return(hyps, corners, pts, P.ts, glyph_speed * f.h, stroke.caster_screen, syms, opts, strict)
 	if hyps.is_empty():
 		return _finish_final(_burst(pts, burst_loops, syms, opts, strict, 0.0), f, k0, k1, inner_stops, syms, opts, strict)
+	# When the flat top of a hook falls on either side of a sampled
+	# corner, the corner and its trailing edge can both read as Rune.
+	# A crossed hook_glyph ending hook_before a genuine hairpin scores better.
+	if k0 > f.first_k and inner_stops.is_empty() and _has_power("imbue") and corners.size() >= 2 \
+			and hyps.size() == 2 and hyps.all(func(h: Dictionary) -> bool: return h.ending == "rune"):
+		var hook_start := int(corners[-2].i)
+		var hook_peak := int(corners[-1].i)
+		if hook_start >= 6 and hook_peak >= hook_start + 4 and hook_peak + 4 < n and int(hyps[0].cut) == hook_peak and int(hyps[1].cut) == hook_peak + 1:
+			var hook_glyph := pts.slice(0, hook_start + 1)
+			var hook_size := _bbox(hook_glyph).size.length()
+			var hook_out := pts[hook_peak - 1] - pts[hook_start]
+			var hook_back := pts[-1] - pts[hook_peak + 1]
+			var hook_bridge := pts[hook_peak + 1] - pts[hook_peak - 1]
+			var hook_span: float = P.ts[-1] - P.ts[hook_peak + 1]
+			if hook_out.length() >= _tail_min * hook_size and hook_back.length() >= _core_hook * hook_size \
+					and hook_bridge.length() >= 0.5 * _imbue_out * hook_size and hook_bridge.length() <= _imbue_out * hook_size \
+					and absf(rad_to_deg(hook_out.angle_to(hook_back))) >= 180.0 - _corner \
+					and absf(absf(rad_to_deg(hook_bridge.angle_to(hook_back))) - 90.0) <= _core \
+					and hook_span > 0.0 and hook_back.length() >= hook_span * _jump * glyph_speed * f.h \
+					and _bow_of(pts.slice(hook_start, hook_peak)) <= _bow and _bow_of(pts.slice(hook_peak + 1)) <= _bow \
+					and _bbox(pts.slice(hook_start)).size.length() <= _imbue_size * hook_size:
+				var hook_before := _search(hook_glyph, syms, opts, strict)
+				var hook_after := _search(hyps[0].gpts, syms, opts, strict)
+				if hook_before.label == "X" and hook_before.label == hook_after.label and float(hook_before.score) >= maxf(0.90, float(hook_after.score) + 2.0 * _hook_clear):
+					hyps.push_front({"kind":"corner", "cut":hook_start, "ending":"imbue", "cue":1.0, "charge":0.0,
+						"p":0.75 + 0.25 * minf(1.0, hook_back.length() / (0.5 * hook_size)), "dir":hook_back.normalized(), "gpts":hook_glyph,
+						"closes":false, "xloops":0, "apex":hook_peak, "stop_cue":false, "tail_need":INF})
 	# A flat return can have a short bridge between the two legs.
 	if k0 > f.first_k and inner_stops.is_empty() and hyps.size() == 1 and _has_power("imbue") \
 			and hyps[0].kind == "straight" and hyps[0].ending == "rune" and sj >= 8 \
@@ -1251,6 +1278,20 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			if int(lp["loops"]) > 0:
 				mpts = lp["pts"]
 			sr = _search(mpts, syms, opts, strict, [], -1, need)
+		# A seven descends one top-bar width. An along cut inside that
+		# stroke can improve the template score by cropping the foot.
+		# Keep an independent flick, including a faster collinear one.
+		if seven > 0 and k0 > f.first_k and best.kind == "burst" and sj < 0 \
+				and corners.size() == 1 and int(corners[0].i) == seven and int(lp.loops) == 0 \
+				and hy.kind == "along" and hy.ending == "bolt" and int(hy.cut) > seven \
+				and sr.label == sr0.label and float(hy.cue) < _lead_cue:
+			var top_bar := pts[seven] - pts[0]
+			var end_depth := top_bar.cross(pts[-1] - pts[0]) / top_bar.length_squared()
+			var cut_depth := top_bar.cross(pts[int(hy.cut)] - pts[0]) / top_bar.length_squared()
+			var leg_s: float = P.ts[-1] - P.ts[hy.cut]
+			if absf(end_depth - 1.0) <= _bow and cut_depth < 1.0 - _bow and leg_s > 0.0 \
+					and total - cum[hy.cut] < _jump * glyph_speed * f.h * leg_s:
+				continue
 		# On a complete zigzag a final tooth can look like a Bolt or a Raise.
 		# Require a complete sign and an unaccelerated last stroke.
 		if k0 > f.first_k and best.kind == "burst" and hy.ending in ["raise", "bolt"] and sj < 0 \
@@ -1652,6 +1693,38 @@ func _ring_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, t
 			and _clears(pts.slice(rise), _bbox(pts.slice(0, rise + 1))) and _final_loop(pts.slice(rise), NOVA_FINAL_LOOP_DEG) >= 0:
 		open_cut = rise
 		tangent = true
+	# The rim can supply a short tangent at the last corner. An
+	# independently measured ring and a real crossing locate the
+	# exit at the speed break, before that outer corner.
+	if open_cut < 0 and rise >= 6 and rise < n - 10 and _has_power("nova"):
+		var span := total * float(_nova_deep[2])
+		if hyps.any(func(h: Dictionary) -> bool: return h.kind == "nova" and absi(int(h.cut) - rise) <= 2) \
+				and hyps.all(func(h: Dictionary) -> bool: return h.kind == "nova" or (h.kind == "corner" and h.ending == "bolt" and total - cum[int(h.cut)] <= 2.0 * span)) \
+				and _crossed_bars(corners, pts, rise) and _rings(pts, rise) and _clears(pts.slice(rise), _bbox(pts.slice(0, rise + 1))) \
+				and _final_loop(pts.slice(rise), NOVA_FINAL_LOOP_DEG) >= 0:
+			var bars := _search(pts.slice(0, rise + 1), syms, opts, strict)
+			if bars.label == "X" and float(bars.score) >= 0.90:
+				open_cut = rise
+		# Three same-way reversals can flow into the ring without
+		# a fourth corner. Search only the accelerating exit, within
+		# one grid interval of the detected break.
+		elif hyps.is_empty() and corners.size() >= 3 and int(corners[2].i) < rise:
+			var sign_turn := signf(float(corners[0].turn))
+			if corners.slice(0, 3).all(func(c: Dictionary) -> bool: return float(c.turn) * sign_turn >= 150.0):
+				var strongest := 0.90
+				for join in range(rise, n - 9):
+					if cum[join] - cum[rise] > span:
+						break
+					if cum[join + 1] - cum[join] < _jump * (cum[rise] - cum[rise - 1]):
+						continue
+					var inside := pts.slice(0, join + 1)
+					var outer := pts.slice(join)
+					if not _rings(pts, join) or not _clears(outer, _bbox(inside)) or _final_loop(outer, NOVA_FINAL_LOOP_DEG) < 0:
+						continue
+					var loops := _search(inside, syms, opts, strict)
+					if loops.label == "three_loops" and float(loops.score) >= strongest:
+						open_cut = join
+						strongest = float(loops.score)
 	if open_cut >= 0:
 		var outline := pts.slice(0, open_cut + 1)
 		var inner := _search(outline, syms, opts, strict)
@@ -2915,11 +2988,22 @@ func _after_hold(after: Dictionary, before: Dictionary, stroke: Stroke) -> Dicti
 		return base
 	for i in range(1, a.size() - 3):
 		var depart := a[i] - a[0]
-		if depart.length() > 0.15 * chord.length():
-			break
-		if depart.dot(chord) <= 0.0:
-			continue
-		var core := a.slice(i)
+		var limit := 0.15 * chord.length()
+		var core: PackedVector2Array
+		if depart.length() > limit:
+			# After a closed sign the first moving sample can cross the
+			# trim limit. Measure to that point on the original segment,
+			# leaving the rest of the segment in the flick.
+			if b[-1].distance_to(b[0]) >= CLOSED_END_FRAC * box.size.length() \
+					or not a[i - 1].is_equal_approx(a[0]) or depart.length() >= _tail_min * chord.length() \
+					or depart.dot(chord) <= 0.0:
+				break
+			core = a.slice(i - 1)
+			core[0] = a[0] + depart.normalized() * limit
+		else:
+			if depart.dot(chord) <= 0.0:
+				continue
+			core = a.slice(i)
 		if absf(rad_to_deg(chord.angle_to(core[-1] - core[0]))) > _tail_curve * 0.5:
 			continue
 		var flick := _classify_tail(core, b, box, stroke.caster_screen)

@@ -335,6 +335,10 @@ func paint(out: Array) -> void:
 		return
 	if not jet.is_empty():
 		ribbon(out,jet.from,jet.to,BLUE)
+		for k: int in 8:
+			var a0: Vector3 = jet.from.lerp(jet.to,k/8.0)
+			var a1: Vector3 = jet.from.lerp(jet.to,(k+1)/8.0)
+			Ink.line(out,a0,a1,0.088,Color("91eafb"),1.07)
 	for line: Dictionary in trails:
 		ribbon(out,line.a,line.b,BLUE)
 	for foot: Vector3 in posts:

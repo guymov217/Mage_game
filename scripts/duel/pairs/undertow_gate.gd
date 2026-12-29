@@ -302,6 +302,12 @@ func near_door(q: Dictionary,at: Vector3,r: float) -> bool:
 
 func details(out: Array) -> void:
 	var t := 0.0 if quiet else age
+	if held>=0.0 and not jet.is_empty():
+		var count := clampi(ceili((jet.from as Vector3).distance_to(jet.to)/0.084),2,209)
+		for i: int in count:
+			var u := (i+0.5)/count
+			var crest := fposmod(u*4.0+2.4*t,1.0)<0.26
+			out.append(VoxelShape.cube(jet.from.lerp(jet.to,u),0.091,JADE if crest else Color("ccb3ff"),1.13))
 	for q: Dictionary in fields:
 		var a: Vector3 = q.exit
 		var axis: Vector3 = q.dir

@@ -350,9 +350,11 @@ func paint(out: Array) -> void:
 	if not jet.is_empty():
 		for i: int in (1 if pure or exposed else 4):
 			var dest: Vector3 = jet.to+(_split(i-1)*float(cfg.split_m) if i else Vector3.ZERO)
-			for j in 42:
-				var u := j/42.0
-				out.append(VoxelShape.cube(jet.from.lerp(dest,u)+UP*0.039*sin(j+t*7.0),0.108,Flame if i==0 else Iris,0.87))
+			var count := clampi(ceili((jet.from as Vector3).distance_to(dest)/0.089),12,196) if i==0 else 42
+			for j in count:
+				var u := j/float(count)
+				var coal := (White if fposmod(u*5.0-t,1.0)<0.18 else Flame) if i==0 else Iris
+				out.append(VoxelShape.cube(jet.from.lerp(dest,u)+UP*0.039*sin(j+t*7.0),0.108,coal,1.17 if i==0 else 0.87))
 	for row_: Dictionary in silhouettes:
 		var ball: Vector3 = row_.from+row_.d*age*float(cfg.ball_mps)
 		for i in 6:

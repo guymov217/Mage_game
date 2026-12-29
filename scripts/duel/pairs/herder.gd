@@ -292,7 +292,9 @@ func work(dt: float) -> void:
 		if not sent and not jet.is_empty():
 			introduce(jet.from+flat_aim()*0.41,flat_aim(),float(cfg.pet_s))
 	if not _active():
-		if sent:
+		# The chair is consumed on impact. The paid Ray continues to
+		# follow the wand until release without waking another prop.
+		if sent and (held<0.0 or not told.has("rammed")):
 			retire()
 		return
 	_answer()
@@ -360,6 +362,9 @@ func hazard(at: Vector3) -> Vector3:
 
 func paint(out: Array) -> void:
 	super(out)
+	if held>=0.0 and not jet.is_empty():
+		for j: int in 6:
+			Ink.line(out,jet.from.lerp(jet.to,j/6.0),jet.from.lerp(jet.to,(j+1)/6.0),0.083,HONEY,1.12)
 	if retired or not _active():
 		return
 	var t := 0.0 if quiet else age

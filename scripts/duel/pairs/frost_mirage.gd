@@ -171,9 +171,12 @@ func paint(out: Array) -> void:
 	for q: Dictionary in patches:
 		if q["clear"]:
 			continue
-		for j in 6:
-			var d := flat_aim().rotated(UP,j*2.4)
-			for i in 5:
-				var k := fposmod(0.21*i+j*0.36+t*0.44,1.0)
+		# The held lane joins several sheets into one curtain. A
+		# pair of moving edges leaves the shifted silhouette readable.
+		var linked := not jet.is_empty() and patches.size()>1
+		for j in (2 if linked else 6):
+			var d := flat_aim().rotated(UP,(j*PI+t*0.81) if linked else j*2.4)
+			for i in (3 if linked else 5):
+				var k := fposmod((0.35 if linked else 0.21)*i+j*0.36+t*0.44,1.0)
 				var at: Vector3 = q.at+d*float(q.r)*(0.51+0.21*sin(k*TAU))+UP*(0.16+k*1.92)
 				out.append(VoxelShape.cube(at,0.054,LILAC if i%3 else PEARL,0.67))
