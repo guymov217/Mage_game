@@ -1,8 +1,8 @@
 # Ordan · Continue development here
+
 ## 29 December 2026 · Combined bot verification
 
-[Restricted probes](verify_combined_bots.md) finished 24/24 on `e27de191`. Shared book and skip evidence pending publication.
-
+[Five pools](verify_combined_bots.md) finished 60/60 on `e27de191`. Both seats drew from the wide book. No blood+size plan observed.
 
 ## 29 December 2026 · AQ integration
 

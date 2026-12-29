@@ -50,3 +50,34 @@ Both processes exited 0 with clean logs and exact six-order lists. All seeds 1�
 | blood+size | — | 0/0/0 |
 
 All six AQ orders launched. size+psychic recorded no credited hit. In AR, blood+size had no plan, arcane+size had one plan without a launch, and size+blood launched without a credited hit. These are coverage gaps in autonomous play. No forced casts or replacements were used.
+
+## Final evidence · 60/60
+
+Checkpoint `addd3124a0542472a638dd9518328c0629ca3c02` contains the restricted results above. The tables below include those same 24 games once. All nine probes exited 0. Nine exact headers, 60 distinct (pool, seed) keys, 60 ended rounds and zero missing or duplicate keys. Console and engine logs matched with no unexpected lines, errors or warnings. An independent count from engine logs confirmed 221 plans, 124 launches, 58 credited hits and 42/18 wins. No retries, substitutions or discarded games.
+
+| Pool | Active | Finished | Tier 5 / tier 4 / draw | Plans / launches / hits | Round endings |
+|---|---:|---:|---:|---:|---|
+| onlyAQ | 6 | 12 | 11/1/0 | 53/30/13 | bleed 11, wounds 1 |
+| onlyAR | 6 | 12 | 7/5/0 | 37/19/4 | bleed 11, wounds 1 |
+| full | 280 | 12 | 7/5/0 | 39/21/8 | bleed 7, hands 1, heart 1, wounds 3 |
+| skipAQ | 274 | 12 | 8/4/0 | 46/26/15 | bleed 10, ko 1, wounds 1 |
+| skipAR | 274 | 12 | 9/3/0 | 46/28/18 | bleed 12 |
+
+| Order | onlyAQ | onlyAR | full | skipAQ | skipAR |
+|---|---:|---:|---:|---:|---:|
+| size+levitation | 8/6/2 | — | 0/0/0 | — | 0/0/0 |
+| metal+size | 6/4/1 | — | 2/0/0 | — | 0/0/0 |
+| size+psychic | 10/3/0 | — | 0/0/0 | — | 0/0/0 |
+| psychic+size | 9/6/4 | — | 0/0/0 | — | 0/0/0 |
+| size+metal | 12/7/4 | — | 0/0/0 | — | 0/0/0 |
+| shadow+size | 8/4/2 | — | 1/1/0 | — | 0/0/0 |
+| arcane+size | — | 1/0/0 | 0/0/0 | 1/1/1 | — |
+| life+size | — | 11/5/1 | 2/2/1 | 1/1/0 | — |
+| size+shadow | — | 10/6/2 | 0/0/0 | 1/1/0 | — |
+| size+life | — | 7/5/1 | 0/0/0 | 0/0/0 | — |
+| size+blood | — | 8/3/0 | 0/0/0 | 0/0/0 | — |
+| blood+size | — | 0/0/0 | 0/0/0 | 0/0/0 | — |
+
+The shared full book yielded 5/3/1 across the twelve target orders. Its only credited target hit was life+size. With AQ excluded, AR produced 3/3/1 including an arcane+size hit. With AR excluded, AQ had no plan. Across all eligible pools blood+size never appeared in a plan despite being active. size+psychic and size+blood never received a credited hit. This sample cannot explain the missing decisions or establish whether those launches made physical contact.
+
+No same-configuration baseline was identified for these five pools on this tree. Differences between filters are observations under different registries. There was no failed probe or established changed result to reproduce.
