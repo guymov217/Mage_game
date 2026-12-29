@@ -185,7 +185,7 @@ func paint(out: Array,t: float) -> void:
 	if dead:
 		return
 	var at := global_position
-	var stone := not pair.fiery or material in ["stone","marble","clay"]
+	var stone: bool = not pair.fiery or material in ["stone","marble","clay"]
 	var tint := STONE if stone else OAK
 	var rising := smoothstep(ready_at-float(pair.cfg.launch_s),ready_at,pair.age)
 	at.y -= (1.0-rising)*0.21
