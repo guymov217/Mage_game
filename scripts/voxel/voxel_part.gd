@@ -2398,6 +2398,7 @@ func bleed_step(sum: float, dt: float, beat: float, clot: float, clot_k: float) 
 		var swelling: Variant = get_meta(&"deep_bruise")
 		if is_instance_valid(swelling):
 			sum += float(swelling.cut_bonus(self))
+	var before_wisp := sum
 	var pb := bleed
 	var pa := artery
 	# A brief pause or surge belongs to one live seal. Keep the underlying
@@ -2444,6 +2445,12 @@ func bleed_step(sum: float, dt: float, beat: float, clot: float, clot_k: float) 
 				bleed = steel.seam_clot(self, pb, clot, clot_k)
 			else:
 				bleed = maxf(0.0, pb - clot - pb * clot_k)
+	# The wisp raises only this step's existing, external flow. Timed
+	# pauses have returned already. A stronger wet or thaw surge wins.
+	if pb + pa > 0.0 and is_instance_valid(fighter) and fighter.has_meta(&"ord_dark_bleed"):
+		var wisp: Variant = fighter.get_meta(&"ord_dark_bleed")
+		if is_instance_valid(wisp) and wisp.in_shade(self):
+			sum = maxf(sum, before_wisp + (pb + pa) * Tuning.f("blades.serrated_bleed_mult"))
 	if not drips.is_empty():
 		update_drips()
 	if pa != 0.0 or not spurts.is_empty() or not runs.is_empty():

@@ -80,7 +80,8 @@ func shine(origin: Vector3, dir: Vector3, k := 1.0, reach := -1.0, panes := 0) -
 			return {}
 		far -= origin.distance_to(turn)
 		origin = turn
-		note("mirage", turn)
+		if not route.get("eaten",false):
+			note("mirage", turn)
 	var end: Vector3 = route.to
 	var hit: Dictionary = route.hit
 	var f: Fighter = hit.get("fighter")
@@ -88,6 +89,10 @@ func shine(origin: Vector3, dir: Vector3, k := 1.0, reach := -1.0, panes := 0) -
 	# blocked bodies cannot be cleansed by a later pulse of the same cast.
 	var target := _light_target(f)
 	if not strand(origin, end, f if target and not hit.get("ward", false) else null):
+		return {}
+	# An ordinary clear endpoint can raise a Thermal there. A beam
+	# swallowed by gravity does not get to heat the floor under the well.
+	if route.get("eaten",false):
 		return {}
 	if f != null and (not target or warded(f, route.dir, end, "light")):
 		return {}

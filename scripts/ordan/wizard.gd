@@ -395,7 +395,7 @@ func _update_glow() -> void:
 	if _tip_light == null:
 		return
 	var has_wand: bool = held_wand() != null and f.alive
-	var bright := has_wand and not has_meta(&"soot_ink")
+	var bright := has_wand and not has_meta(&"soot_ink") and not has_meta(&"dark_wand")
 	_tip_light.visible = bright and not tip_light_off
 	_tip_orb.visible = bright
 	if has_wand:

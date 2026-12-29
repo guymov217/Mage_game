@@ -18,12 +18,21 @@ static func trace(c: Node, a: Vector3, b: Vector3, skip_owner := true) -> Dictio
 	var dir := a.direction_to(b)
 	var m := crossing(c, a, end, dir)
 	var turn: Vector3 = m.turn
+	var lens := preload("res://scripts/duel/pairs/lens_sink.gd").nearest(c,a,turn if turn.is_finite() else end)
+	if not lens.is_empty():
+		return preload("res://scripts/duel/pairs/lens_sink.gd").terminate(c,lens)
 	if turn.is_finite():
 		var best := a.distance_to(turn)
 		dir = m.dir
 		var bent := turn + dir * maxf(0.0, a.distance_to(b) - best)
 		hit = segment(turn, bent, caster)
 		end = hit.get("at", bent)
+		lens = preload("res://scripts/duel/pairs/lens_sink.gd").nearest(c,turn,end)
+		if not lens.is_empty():
+			# The mirage already used the visible first turn. Stop on the
+			# second leg and let the well draw the remaining short curve.
+			lens.cast.consume_path(c,lens)
+			return {"hit":{},"to":lens.turn,"turn":turn,"dir":dir,"eaten":true}
 		if not hit.is_empty():
 			hit.mirage = turn
 			hit.bent_to = end

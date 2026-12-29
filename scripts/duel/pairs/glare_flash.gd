@@ -46,6 +46,10 @@ static func flash(c: Node, at: Vector3, radius: float, seconds: float, arc_mult 
 		if touched.has(id) or c.blocked.has(id) or Sight.point(f).distance_to(at) > radius or not looking(c, f, at, arc_mult):
 			continue
 		touched[id] = true
+		var lens := preload("res://scripts/duel/pairs/lens_sink.gd").nearest(c,at,Sight.point(f),true)
+		if not lens.is_empty():
+			lens.cast.consume_path(c,lens)
+			continue
 		var span := minf(seconds, float(cfg.limit_s)) * float(c.home.room.dazes(f))
 		if span <= 0.0 or Knockback.guarded(f) or not RuneTrap.claim_control(f, span):
 			continue

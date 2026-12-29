@@ -216,7 +216,12 @@ func stream(dt: float) -> Dictionary:
 				hand = start
 	var dir := hand.direction_to(mark)
 	var far := float(cfg.beam_m)
-	if spec.subject == "light" and is_inside_tree() and get_tree().has_group(&"pair_mirage"):
+	# These hands trace again on the actual beam pulse. Passing a bent
+	# direction here would restart it at the hand, skipping the first leg
+	# and spending the same lens twice, even between pulses.
+	if spec.subject == "light" and spec.payload in ["fire","levitation","telekinesis"]:
+		return {"from":hand, "dir":dir, "to":hand+dir*far, "hit":{}}
+	if spec.subject == "light" and is_inside_tree() and (get_tree().has_group(&"pair_mirage") or get_tree().has_group(&"ord_dark_wells")):
 		var arch := preload("res://scripts/duel/pairs/light_path.gd").trace(self, hand, hand + dir * far)
 		if arch.turn.is_finite():
 			note("mirage", arch.turn)

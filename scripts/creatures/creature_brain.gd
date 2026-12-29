@@ -114,6 +114,8 @@ func tick(dt: float) -> void:
 		go("attack")
 		_face(dt)
 		return
+	if c.has_meta(&"blind_ribbon"):
+		return
 	if target == null or not is_instance_valid(target) or not target.alive:
 		target = find_target()
 		seen_at = clock if target != null else -1.0

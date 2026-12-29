@@ -12977,5 +12977,630 @@
         "why": "Draw iron towards an exposed target."
       }
     ]
+  },
+  "shadow+necromancy": {
+    "script": "res://scripts/duel/pairs/wraith.gd",
+    "tuning": "lab.wraith",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Peel dark hands from nearby remains."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "wraith_stock",
+          "no_ward"
+        ],
+        "why": "Wait at a cold limb for the next step."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Lay a strip of striking wisps in the lane."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Sweep dark ink across their feet."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Send a body of shade past the guard."
+      }
+    ]
+  },
+  "necromancy+shadow": {
+    "script": "res://scripts/duel/pairs/shadow_hands.gd",
+    "tuning": "lab.shadow_hands",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Scatter pale spears under the chase."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Catch a shadow across the row."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Trace the light behind a standing rival."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Pin the shadow at the point of the spear."
+      }
+    ]
+  },
+  "shadow+life": {
+    "script": "res://scripts/duel/pairs/night_vine.gd",
+    "tuning": "lab.night_vine",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Wake the roots around your feet."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Hide a vine in a runner’s path."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Seed the shade near a waiting rival."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Send a root into the far lane."
+      }
+    ]
+  },
+  "life+shadow": {
+    "script": "res://scripts/duel/pairs/dusk_moss.gd",
+    "tuning": "lab.dusk_moss",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Dust the close rank with spores."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Grow a hedge across the runner’s path."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Brush a still hat brim with seeds."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Reach a distant robe with a pod."
+      }
+    ]
+  },
+  "shadow+blood": {
+    "script": "res://scripts/duel/pairs/dark_bleed.gd",
+    "tuning": "lab.dark_bleed",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "open_cut",
+          "no_ward"
+        ],
+        "why": "Cover nearby wounds in smoke."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "open_cut",
+          "no_ward"
+        ],
+        "why": "Mark a fleeing step with a dark nick."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "open_cut",
+          "no_ward"
+        ],
+        "why": "Catch a wounded rival in the shade."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "open_cut",
+          "no_ward"
+        ],
+        "why": "Nick an open seam before the torch."
+      }
+    ]
+  },
+  "blood+shadow": {
+    "script": "res://scripts/duel/pairs/red_shutter.gd",
+    "tuning": "lab.red_shutter",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "healthy_arm",
+          "no_ward"
+        ],
+        "why": "Rake the close rank with a fan of darts."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "healthy_arm",
+          "no_ward"
+        ],
+        "why": "Draw a curtain across the runner’s face."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "healthy_arm",
+          "no_ward"
+        ],
+        "why": "Hold a narrow jet along a steady brow."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "healthy_arm",
+          "no_ward"
+        ],
+        "why": "Cut one side of a distant brow."
+      }
+    ]
+  },
+  "shadow+arcane": {
+    "script": "res://scripts/duel/pairs/dark_wand.gd",
+    "tuning": "lab.dark_wand",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Dim the hands around you."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Hide a runner’s next mark."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Blacken the wand before the next stroke."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Bind the distant tip."
+      }
+    ]
+  },
+  "arcane+shadow": {
+    "script": "res://scripts/duel/pairs/blind_ribbon.gd",
+    "tuning": "lab.blind_ribbon",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Throw a fan of binding spheres."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Lay the first-crossing pane."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Bind the eyes and press the body."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Aim the pale ribbon across the court."
+      }
+    ]
+  },
+  "shadow+time": {
+    "script": "res://scripts/duel/pairs/held_strike.gd",
+    "tuning": "lab.held_strike",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Leave a tick in each sleeve."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Hang a strike on the passing arm."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Charge the next pen stroke."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Let the hand carry home the delayed blow."
+      }
+    ]
+  },
+  "time+shadow": {
+    "script": "res://scripts/duel/pairs/still_smoke.gd",
+    "tuning": "lab.still_smoke",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Suspend a fan of smoke along the charge."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Snare the crossing with a dark pane."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Keep a lane hidden while the rival stands still."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Send a smoke clock to the far side."
+      }
+    ]
+  },
+  "gravity+shadow": {
+    "script": "res://scripts/duel/pairs/heavy_smoke.gd",
+    "tuning": "lab.heavy_smoke",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "on_floor"
+        ],
+        "why": "Pour three heavy drops through an approaching guard."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor"
+        ],
+        "why": "Flood the crossing with low smoke."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "on_floor"
+        ],
+        "why": "Lay a warning strip from the standing rival."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "on_floor"
+        ],
+        "why": "Drop from above onto a distant mark."
+      }
+    ]
+  },
+  "shadow+gravity": {
+    "script": "res://scripts/duel/pairs/dark_well.gd",
+    "tuning": "lab.dark_well",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Catch a close flash inside a dark core."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Open a well beneath the runner."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Place a lens along the exposed sightline."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Sink a distant torch with the wisp."
+      }
+    ]
   }
 }

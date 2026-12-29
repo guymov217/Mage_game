@@ -29,6 +29,8 @@ func prefers_reduced_motion() -> bool:
 
 
 func can_read_trace(viewer: Wizard, source: Wizard) -> bool:
+	if is_instance_valid(source) and source.has_meta(&"dark_wand"):
+		return false
 	if is_instance_valid(source) and preload("res://scripts/duel/pairs/flare_reveal.gd").marked(source.f):
 		return true
 	if viewer!=source:

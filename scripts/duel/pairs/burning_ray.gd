@@ -111,6 +111,9 @@ static func fire(c: Node, from: Vector3, d: Vector3, reach: float, k: float, dep
 		var soft := _fabric(c, from, end)
 		if not soft.is_empty():
 			end = soft.at
+		var lens := preload("res://scripts/duel/pairs/lens_sink.gd").nearest(c,from,end)
+		if not lens.is_empty():
+			end = lens.turn
 		if not lifted:
 			var arch := preload("res://scripts/duel/pairs/light_path.gd").crossing(c, from, end, d)
 			if arch.turn.is_finite():
@@ -134,6 +137,9 @@ static func fire(c: Node, from: Vector3, d: Vector3, reach: float, k: float, dep
 			c.note("deflected", turn)
 			return
 		c.trace(from, end, k)
+		if not lens.is_empty():
+			lens.cast.consume_path(c,lens)
+			return
 		if soft.has("banner"):
 			c.banner(soft.banner, end, d, k)
 			return

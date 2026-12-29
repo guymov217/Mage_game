@@ -156,7 +156,7 @@ func _draw() -> void:
 		_draw_cut(k)
 	if pen is Vector2:
 		var p: Vector2 = pen
-		if pen_fit < 1.0 and _path != null and _path.size() > 1:
+		if pen_fit < 1.0 and _path != null and _path.size() > 1 and not has_meta(&"dark_wand"):
 			# A faint, unmirrored copy shows the new scale during a large
 			# stroke. Draw the original points in one transform per frame.
 			draw_set_transform(_pen_origin * (1.0 - pen_fit), 0.0, Vector2.ONE * pen_fit)

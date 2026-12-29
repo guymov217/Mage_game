@@ -198,6 +198,8 @@ func _face_view() -> void:
 	if room != null and is_instance_valid(core) and ((room.relics != null and room.relics.fog > 0.0) or room.has_node("PartyMagic") or room.has_node("UniquePairs")):
 		var show_ink: bool = not eye is MagisterCam or (is_instance_valid(eye.wizard) and eye.wizard.is_inside_tree() \
 				and is_instance_valid(_wizard) and _wizard.is_inside_tree() and room.can_read_trace(eye.wizard, _wizard))
+		if is_instance_valid(_wizard) and _wizard.has_meta(&"dark_wand"):
+			show_ink = false
 		core.visible = show_ink
 		halo.visible = show_ink
 		sparks.visible = show_ink
@@ -405,7 +407,7 @@ func break_ring(k: float) -> void:
 	# (the broken quad is larger, so the shards have room to leave: the shader draws the ring at its old size)
 	shards.global_transform = at.scaled_local(Vector3(1.45, 1.45, 1.0))
 	shards.name = "HoldRingBroken"
-	shards.visible = true
+	shards.visible = not is_instance_valid(_wizard) or not _wizard.has_meta(&"dark_wand")
 	var m := shards.material_override as ShaderMaterial
 	m.set_shader_parameter("k", k)
 	m.set_shader_parameter("cut", 0.001)
@@ -492,6 +494,12 @@ func _process(dt: float) -> void:
 	if not released:
 		# Drawn while he walks: the glyph walks with him (smoothly; the wand's own shake is not in it), facing the point.
 		var want := _trunk() + _offset
+		if has_meta(&"ord_waited_jolt"):
+			var snap: Dictionary = get_meta(&"ord_waited_jolt")
+			snap.left = maxf(0.0,float(snap.left)-dt)
+			want += right_dir() * float(snap.px) * m_per_px * smoothstep(0.0,float(snap.span),float(snap.left))
+			if snap.left <= 0.0:
+				remove_meta(&"ord_waited_jolt")
 		var k := clampf(dt * Tuning.f("trace.follow_rate"), 0.0, 1.0)
 		var at := global_position.lerp(want, k)
 		global_position = at
