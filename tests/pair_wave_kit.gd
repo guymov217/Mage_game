@@ -176,8 +176,12 @@ func _form(id: String, form: String) -> void:
 	var side_spawn := (form=="wall" and id in ["wyrm","size_thief","mantis","retriever","iron_beetle","locked_fold","juggler","fish"]) or (id=="wyrm" and form=="raise")
 	var guarding := id in ["retriever","iron_beetle","locked_fold","juggler"] and form=="raise"
 	var perch := id=="falcon" and form in ["wall","raise"]
-	var open_gate := id in OPEN_GATE_LANE or side_spawn or (id=="skater" and form=="wall") or guarding or perch
-	await lane(m, 3.24 if short_well else (close_gap if form in ["burst", "nova"] else (3.55 if guarding else 5.0)), 5.0 if open_gate else 2.6)
+	var shield := id=="stargrains" and form=="raise"
+	var open_gate := id in OPEN_GATE_LANE or side_spawn or (id=="skater" and form=="wall") or guarding or perch or shield
+	# Each fighter settles about 0.6 m outward during the draw. Both
+	# short guards must have the rival inside the live radius on release.
+	var guard_gap := 2.44 if id in ["locked_fold","juggler"] else 3.55
+	await lane(m, 3.24 if short_well else (close_gap if form in ["burst", "nova"] else (guard_gap if guarding else 5.0)), 5.0 if open_gate else 2.6)
 	var f := m.wizard(1).f
 	var me := m.wizard(0).f
 	if short_well:
@@ -226,6 +230,10 @@ func _form(id: String, form: String) -> void:
 			whole = int(witness.before)
 			open_before = int(witness.opened)
 		var told: Dictionary = c.told
+		if shield:
+			await _grain_guard(c, f, witness, "WAVE")
+			await Kit.close(self, m)
+			return
 		if id=="skater" and form=="wall":
 			t.check(c.stops.size()==2 and c.pets.size()==1,"both ends of the ice lane are visible and the runner is present")
 			print("SKATER_ROW duel ",c.stops," crossing=",spot+Vector3.RIGHT*0.25)
@@ -343,6 +351,10 @@ func forms_on_a_beast(ids: Array) -> void:
 			var c := await cast_at(d, a, BOOK[id], form)
 			if not witness.is_empty():
 				if _paid_sweep(witness, d.caster, c, id + " " + form):
+					if id=="stargrains" and form=="raise":
+						await _grain_guard(c, a, witness, "BEAST-FORM")
+						await shut(d)
+						continue
 					var marks: Dictionary = c.told
 					var landed := await _await_sweep_loss(witness, 5 * HZ)
 					t.check(landed, "%s %s takes matter off the toad with its own contact: %s" % [id, form, marks.keys()])
@@ -356,6 +368,35 @@ func forms_on_a_beast(ids: Array) -> void:
 			if form == "beam":
 				d.yard.caster.unpress(d.yard.caster.wand_hand())
 			await shut(d)
+
+
+## A raised knot only turns incoming bolts. Measure the surviving
+## hostile projectile under live physics, with the same payment witness.
+func _grain_guard(c: Node, enemy: Fighter, witness: Dictionary, label: String) -> void:
+	var notes: Dictionary = c.told
+	if not t.check(c.ev.stroke!=null and c.ev.mana_before>c.ev.mana_after and c.birds.size()==1
+			and notes.get("shield")==c.birds[0].get_instance_id(), "one paid defensive constellation"):
+		return
+	var cost: float = c.ev.mana_before-c.ev.mana_after
+	var cap: float = float(c.cfg.max_rad)*0.39
+	var center: Vector3 = c.source.torso.global_position+UP*0.133
+	var start := enemy.torso.global_position+UP*0.16
+	var axis := start.direction_to(center)
+	var aim := center+axis.cross(UP)*0.41
+	var velocity := start.direction_to(aim)*12.7
+	var bolt: SolidPieces.Piece = c.court.solid.spawn({"caster":enemy, "pos":start+axis*0.79,
+		"vel":velocity, "g":0.0, "form":"bolt", "school":"earth", "mass_kg":0.22})
+	var launch := bolt.pos
+	var turned := await until(HZ, func(): return notes.get("bent",-1)==bolt.id or not bolt.in_flight())
+	var angle := velocity.angle_to(bolt.vel)
+	var spent := float(bolt.get_meta(&"ord_grain_guard",0.0))
+	t.check(turned and notes.get("bent",-1)==bolt.id and not launch.is_equal_approx(bolt.pos)
+			and angle>0.001 and angle<=spent+0.0001 and spent<=cap+0.0001, "the live knot turns this incoming bolt within its defensive limit")
+	t.check(bolt.caster==enemy and bolt.in_flight() and not bolt.ward_hit and bolt.vel.dot(center-bolt.pos)>0.0
+			and is_equal_approx(bolt.vel.length(),velocity.length()), "the bolt remains an incoming threat at its original speed")
+	t.check(not witness.affected and witness.struck.is_empty() and not notes.has("bite"), "the guard grants no attack")
+	print("%s %-12s %-6s shield cost=%.3f bolt=%d owner=%d turn=%.6f spent=%.6f cap=%.6f" %
+			[label, "stargrains", "raise", cost, bolt.id, enemy.get_instance_id(), angle, spent, cap])
 
 
 ## And from the other seat, at a player.

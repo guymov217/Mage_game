@@ -139,8 +139,8 @@ func _crowded(id: String) -> void:
 	var owner_id := d.wizard.f.get_instance_id()
 	var near_: Creature = d.active[0]
 	var f := d.wizard.f
-	if id == "white_leash":
-		# Keep the moving tether in reach before the owner draws it.
+	if id in ["white_leash","stargrains"]:
+		# Keep the tether or hand orbit in reach before drawing.
 		var toward := (d.player()-near_.pos()).slide(UP).normalized()
 		f.teleport(near_.pos().slide(UP) + toward * 2.55, true)
 		await Kit.steps(self, 20)

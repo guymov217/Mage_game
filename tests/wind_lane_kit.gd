@@ -153,8 +153,8 @@ func windy_beast(id: String, stray: bool) -> void:
 	var beast: Creature = d.active[0]
 	var target := beast.get_instance_id()
 	var me := d.wizard.f
-	if id == "white_leash":
-		# The tether follows the wizard on foot. Set up in reach before
+	if id in ["white_leash","stargrains"]:
+		# The tether or hand orbit follows its owner. Set up in reach before
 		# drawing so that repositioning for the strike cannot snap it.
 		var toward := (d.player() - beast.pos()).slide(UP).normalized()
 		me.teleport(beast.pos().slide(UP) + toward * 2.55, true)

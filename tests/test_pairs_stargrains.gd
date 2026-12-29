@@ -156,8 +156,17 @@ func test_two_raised_orbits_share_one_defensive_turn_limit() -> void:
 	var me := m.wizard(0).f
 	var target := foot_of(me)
 	var first := await cast_pair(m,BOOK[ID],"raise",target)
+	if not windy_paid(first,ID,"raise"):
+		await Kit.close(self,m)
+		return
+	# Pressing during fire grace would turn the camera instead of drawing.
+	var ci := m.court.caster
+	if not t.check(await until(HZ,func():return ci.can_begin(ci.wand_hand())),"the second stroke can begin"):
+		await Kit.close(self,m)
+		return
 	var second := await cast_pair(m,BOOK[ID],"raise",target)
-	if windy_paid(first,ID,"raise") and windy_paid(second,ID,"raise") and t.check(first.birds.size()==1 and second.birds.size()==1,"two real orbit slots"):
+	if windy_paid(second,ID,"raise") and t.check(is_instance_valid(first) and first!=second and first.ev!=second.ev
+			and first.birds.size()==1 and second.birds.size()==1,"two real orbit slots"):
 		var p := _outgoing(m,m.wizard(1).f,"earth")
 		var a := me.torso.global_position+UP*0.16
 		p.pos = a+Vector3.BACK*1.44

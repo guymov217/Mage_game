@@ -181,6 +181,19 @@ func _crowded(id: String) -> void:
 		_sweep_loss(far_w, body as Creature))
 	var direct := []
 	var notes: Dictionary = c.told
+	# A shed scale strikes first. Its awakened hunter has a separate
+	# contact. Story rebuilds the HitEvents, so bind both to the paid trial.
+	var impacts := []
+	var given: Dictionary = c._given if id == "scaled_awake" else {}
+	var budget: float = c.budget if id == "scaled_awake" else 0.0
+	if id == "scaled_awake":
+		d.impact_landed.connect(func(hit: HitEvent, body: Creature, part: VoxelPart, res: Dictionary, trial: int) -> void:
+			if trial != far_w.trial:
+				return
+			t.check(body.get_instance_id() == far_w.target and part.fighter == body and body.last_spell_id == trial
+					and not res.get("blocked", false) and float(res.get("dmg", 0.0)) > 0.0 and hit.momentum() > 0.0,
+					"the paid reply physically struck the farther attacker")
+			impacts.append(hit))
 	d.yard.hits.landed.connect(func(h: HitEvent, body: Fighter, _part: VoxelPart, _result: Dictionary) -> void:
 		if body == f and h.school == "earth":
 			direct.append(CoatOrigin.coat_hit(h, h.point)))
@@ -192,7 +205,20 @@ func _crowded(id: String) -> void:
 	var removed := await until(4 * HZ, func(): return _sweep_loss(far_w, enemy) and _rider(notes, id, far_w.target, true, owner_id))
 	t.check(removed and notes.get("returned", -1) == far_w.target, "%s needs its own reply to the attacker, trial %d, cells %d, marks %s" % [id, w.trial, far_w.lost, notes.keys()])
 	await Kit.steps(self, 12)
-	t.check(victims == [far_w.target] and not w.affected and w.struck.size() == 1 and not w.struck.has(w.target), id + " no attack on the nearer toad")
+	if id == "scaled_awake":
+		t.check(victims == [far_w.target, far_w.target] and not w.affected and w.struck.size() == 1
+				and w.struck.has(far_w.target) and not w.struck.has(w.target), "only the attacker took the scale and the bite")
+		if t.check(impacts.size() == 2, "one scale and one first bite within the reply window"):
+			var scale: HitEvent = impacts[0]
+			var bite: HitEvent = impacts[1]
+			var spent := float(given.get(far_w.target, 0.0))
+			t.check(scale != bite and scale.school == "alchemy" and scale.kind == "blunt" and notes.get("awake", 0) > 0
+					and bite.school == "beasts" and bite.kind == "cut" and bite.time > scale.time,
+					"landed alchemy contact followed by the awakened hunter's cut")
+			t.check(given.size() == 1 and spent <= budget + 0.001 and is_equal_approx(spent, scale.momentum() + bite.momentum()),
+					"the two landed blows share this cast's budget")
+	else:
+		t.check(victims == [far_w.target] and not w.affected and w.struck.size() == 1 and not w.struck.has(w.target), id + " no attack on the nearer toad")
 	await shut(d)
 
 
