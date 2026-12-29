@@ -1,14 +1,18 @@
 # Ordan · Continue here, Claude Code
 
-**30 December 2026, 00:37 Israel · 489 of 756 ordered pairs verified.** This includes 285 earlier approvals and 204 focused approvals. 267 remain, one paused. Films delivered through 457. Next delivery at 507, 18 more. Full regression is reserved for final integration.
+**30 December 2026, 00:40 Israel · 489 of 756 ordered pairs verified.** This includes 285 earlier approvals and 204 focused approvals. 267 remain, one paused. Films delivered through 457. Next delivery at 507, 18 more. Full regression is reserved for final integration.
 
 ## Resume CB and CC
 
 The game changes are local. This remote branch contains documentation only. Start with the local development journal and approval counter. Keep any newer edits. The previous twelve BZ and CA orders are already counted.
 
-- The new 30 scripts compile. Of 288 paid drawing attempts, 287 matched. Investigate the single Living Tell Imbue that returned Rune, keeping the successful results.
+- All 30 scripts compiled. The Living Tell Imbue fix on local `game/cb-cc-pen-2026-12-30` at `341e9d8ee22294df8a12cc12c17cf308c5ea57f9` passed the original miss and six controls. The paid drawing set is 288 of 288, including 287 retained tests.
 - Local branch `game/cb-cc-repairs-2026-12-30` at `5233ebe264a79433fce60873a70682ef2166e07b` removes the temporary selectors after all 178 scoped methods, 168 physical cases, 24 controls and 30 Wall comparisons passed. False Gate now draws the Ray from its wizard. Shuffled Return uses silver hourglasses with a gold warning reserved for the actual replay.
-- All 72 live audio cases passed. The separate duel and camera reviews are outstanding. Retain the five unaffected initial Ray shots. Check the repaired False Gate Ray before closing the camera work. None of these twelve orders is counted yet.
+- All 72 live audio cases passed. The repaired False Gate Ray was verified. Remaining camera and duel checks are pending. A separate bot duel read an omega as C. Inspect that packet, then retest only the affected release and guard cases. None of these twelve orders is counted yet.
+
+## Preparing CD and CE
+
+The next local base is `game/cd-ce-focus-2026-12-30` at `dd185ede52f1c7031e4b0a78b68f3e52a8ea4938`. It carries the clean combat code, the Living Tell fix and the camera and sound tests. Preserve the Twin Halves camera adjustment. Bring over any subsequent verified recognition fix before integration.
 
 ## Rules for each completed task
 
