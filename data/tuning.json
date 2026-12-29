@@ -11687,6 +11687,49 @@
     "impl": true,
     "doc": "A travelling edge grows in mass and depth. Only an already opened part after the full outbound distance can finish."
   },
+  "combo.life_size.pod_m": {
+    "value": 1.94,
+    "impl": true,
+    "doc": "Life + Size inflated height on level ground."
+  },
+  "lab.ar_cushion": {
+    "value": {
+      "strike_mps": 17,
+      "life_s": 12,
+      "arm_s": 0.29,
+      "beam_m": 16,
+      "coat_m": 9,
+      "reach_m": 1.24,
+      "read_s": 0.025,
+      "rune_m": 1.55,
+      "wall_n": 4,
+      "half_m": 2.28,
+      "wall_m": 0.86,
+      "raise_m": 1.92,
+      "nova_m": 1.04,
+      "ring_m": 2.08,
+      "ring_n": 7,
+      "zone_s": 4.25,
+      "damage_n": 8,
+      "speed_mps": 22,
+      "burst_deg": 16,
+      "fan_m": 3.6,
+      "bolt_m": 0.12,
+      "pit_m": 0.055,
+      "impact": 0.68,
+      "push_mps": 2.24,
+      "inflate_s": 0.19,
+      "ray_s": 0.78,
+      "catch_mps": 4.2,
+      "return_k": 0.105,
+      "catches": 3,
+      "shrink_k": 0.48,
+      "tall_k": 1.65,
+      "behind_m": 0.92
+    },
+    "impl": true,
+    "doc": "Life + Size. Seed, inflation, one shove, shared catch capacity and rebound."
+  },
   "lab.felled_tree": {
     "value": {
       "strike_mps": 17.76,

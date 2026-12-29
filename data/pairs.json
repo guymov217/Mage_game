@@ -10875,6 +10875,56 @@
       }
     ]
   },
+  "life+size": {
+    "script": "res://scripts/duel/pairs/ar_cushion.gd",
+    "tuning": "lab.ar_cushion",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Fan seeds across the approach."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "no_ward"
+        ],
+        "why": "Grow padding across the running lane."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Inflate a pod under the steady ray."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Plant cover with a long seed shot."
+      }
+    ]
+  },
   "lightning+size": {
     "script": "res://scripts/duel/pairs/felled_tree.gd",
     "tuning": "lab.felled_tree",

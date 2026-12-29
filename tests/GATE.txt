@@ -801,6 +801,9 @@ test_pairs_waxing
 test_pairs_felled_tree
 test_pairs_spark_fork
 test_pairs_hanging_lens
+test_pairs_ar_cushion
+test_pairs_ar_pod
+test_pairs_ar_credit
 test_pairs_wave3ap
 test_necromancy_pose
 test_pairs_ap_provenance
