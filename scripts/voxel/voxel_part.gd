@@ -2388,6 +2388,11 @@ func bleed_step(sum: float, dt: float, beat: float, clot: float, clot_k: float) 
 	# Pause the wound itself. Thawing never rewinds care received inside.
 	if (bleed > 0.0 or artery > 0.0 or stump) and (has_meta(&"cocoon_dry") or has_meta(&"rime_stump")):
 		return sum
+	# Only the lens that owns this live cut can draw its allocated share.
+	if has_meta(&"ar_red_lens"):
+		var lens: Variant = get_meta(&"ar_red_lens")
+		if is_instance_valid(lens):
+			sum += float(lens.red_flow(self))
 	# Only a cut through the swelling changes this external flow.
 	if has_meta(&"deep_bruise"):
 		var swelling: Variant = get_meta(&"deep_bruise")
