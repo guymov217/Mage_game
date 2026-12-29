@@ -81,9 +81,16 @@ static func show(c: Node,out: Array) -> void:
 			var k := float(c.scales[i])
 			var tip: Vector3 = c.jet.to
 			var shift := Vector3.ZERO if i==real else x*0.41*(i-real)+UP*0.21*(i%2)
-			for j in 26:
-				var p: Vector3 = c.jet.from.lerp(tip+shift,j/25.0)
-				out.append(VoxelShape.cube(p,0.131*k,LILAC[1+j%3],0.72))
+			# Weave the four threads together until the last third, then fan out.
+			# All four keep the same glint so the true lens is not singled out.
+			var count := clampi(ceili(c.jet.from.distance_to(tip)/0.21),12,74)
+			for j in count:
+				var u := (j+0.25*i)/float(count)
+				var spread := smoothstep(0.65,1.0,u)
+				var turn := (u*2.5-t*0.7)*TAU+float(i)*PI*0.5
+				var braid := (x*cos(turn)+UP*sin(turn))*0.049
+				var p: Vector3 = c.jet.from.lerp(tip,u)+braid.lerp(shift,spread)
+				out.append(VoxelShape.cube(p,lerpf(0.093,0.117*k,spread),LILAC[1+(j+i)%3],0.92))
 			lens(out,tip+shift,x,UP,k,t)
 		_shadow(c,out,c.jet.to,1.0)
 	for q: Dictionary in c.changes.values():

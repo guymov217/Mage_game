@@ -131,7 +131,17 @@ func paint(out: Array) -> void:
 		else:
 			_fan(out,at+flat_aim()*0.44,flat_aim(),0.48,t)
 	if not jet.is_empty():
-		Nib.line(out,jet.from,jet.to,0.062,AZURE if distance_body else MINT,1.12)
+		if distance_body:
+			Nib.line(out,jet.from,jet.to,0.062,AZURE,1.12)
+		else:
+			# Keep a straight sounding string visible beneath the seven pressure fronts.
+			var length_m: float = jet.from.distance_to(jet.to)
+			var count := clampi(ceili(length_m/0.082),12,184)
+			for j in count:
+				var u := (j+0.5)/float(count)
+				var pulse := pow(maxf(0.0,cos((u*7.0-t*2.0)*TAU)),4.0)
+				var at: Vector3 = jet.from.lerp(jet.to,u)
+				out.append(VoxelShape.cube(at,0.086+0.037*pulse,MINT.lerp(DOT,pulse),1.11))
 		for i in 7:
 			var at: Vector3=jet.from.lerp(jet.to,(i+1)/7.0)
 			if distance_body:

@@ -162,6 +162,14 @@ func retire() -> void:
 
 func details(out: Array) -> void:
 	var t := 0.0 if quiet else age
+	if not jet.is_empty():
+		# Light the stitch through the moving exit marks, with evenly spaced knots.
+		var count := clampi(ceili(jet.from.distance_to(jet.to)/0.091),12,164)
+		for i in count:
+			var u := (i+0.5)/float(count)
+			var knot := fposmod(u*6.0-t*1.27,1.0)<0.18
+			var p: Vector3 = jet.from.lerp(jet.to,u)
+			out.append(VoxelShape.cube(p,0.124 if knot else 0.096,Color("ffe7ae") if knot else Lip.JADE,1.14))
 	for q: Dictionary in fields+marks:
 		var back := bool(q.get("back",reverse))
 		var ink := Color("ff8c61") if not back else Color("f281b4")
