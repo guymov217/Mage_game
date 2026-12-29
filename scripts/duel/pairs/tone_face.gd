@@ -147,7 +147,9 @@ func paint(out: Array) -> void:
 			if distance_body:
 				_bell(out,at,at_range(jet.from.distance_to(at)),t)
 			else:
-				_fan(out,at,jet.dir,0.39,t)
+				# Stagger the echo sizes so the fans read as beats instead of two parallel bands.
+				var width := 0.18+0.11*maxf(0.0,cos(t*5.4-i*1.7))
+				_fan(out,at,jet.dir,width,t)
 	for q: Dictionary in marks+fields+([] if trap.is_empty() else [trap]):
 		var r := float(q.r)
 		var a: Vector3=q.at+UP*0.06

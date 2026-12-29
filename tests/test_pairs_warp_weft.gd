@@ -32,6 +32,21 @@ func test_bot_opportunities() -> void:
 func test_warning_escape_arcane_and_cover() -> void:
 	await mouth_warning(ID,ORDER)
 
+	# Keep the original column lane as a negative control for both hands.
+	# The same paid Bolt can open in the clear lane but must never bypass a wall.
+	for slot in 2:
+		var m := await _pair_match(ID) if slot == 0 else await plain({"book": wide()})
+		await lane(m, 5.0 if slot == 0 else 6.0, 2.6)
+		var target := m.wizard(1 - slot).f
+		var hits := gravity_hits(m, target, ORDER)
+		var c := await cast_pair(m, BOOK[ID], "bolt", target.torso.global_position) if slot == 0 else await rival_casts(m, BOOK[ID])
+		if windy_paid(c, ID, "bolt"):
+			var notes: Dictionary = c.told
+			await Kit.steps(self, HZ)
+			t.check(notes.has("blocked_exit") and not notes.has("opened"), "the original lane refuses the covered opening from seat %d" % slot)
+			t.check(hits.is_empty() and not notes.has("pressure") and not notes.has("paid_off") and not notes.has("scaled_lane"), "no strike or stolen movement through cover")
+		await Kit.close(self, m)
+
 
 func test_radial_stride_and_push_share_one_exit() -> void:
 	for back in [false,true]:

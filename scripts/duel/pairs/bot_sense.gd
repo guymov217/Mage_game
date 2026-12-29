@@ -60,9 +60,28 @@ func attack(me: Dictionary, foe: Dictionary, symbols: Array, plain: Dictionary) 
 	bot._note("pair", {"pair": pick.pair, "why": pick.why})
 	var plan := {"symbols": glyphs, "ending": pick.form, "size": rules.sizes[1], "noise": rank.noise, "charge_s": 0.0,
 		"speed": float(rules.speed) * float(rank.speed_k), "delay": 0.0, "feint": false, "echo": false, "high": bool(pick.get("high", false)), "arm": bool(pick.get("arm", false))}
+	if pick.pair == "space+size" and pick.form in ["bolt", "wall"]:
+		plan["gate_floor"] = true
 	if pick.form == "bolt" and bool(pick.get("instant", false)):
 		plan["instant_subject"] = ids[0]
 	return plan
+
+
+## This gate opens on a patch of ground after the chime. Estimate that patch
+## from the same old visible body and motion used for any other aim. A hidden
+## rival or a different colour or ending keeps the ordinary aim.
+func gate_target(normal: Vector3, plan: Dictionary, school: String, form: String,
+		me: Dictionary, foe: Dictionary, age: float) -> Vector3:
+	if not plan.get("gate_floor", false) or school != "space" or form != plan.get("ending", "") \
+			or form not in ["bolt", "wall"] or not foe.has("drawing"):
+		return normal
+	var wait := Tuning.f("combo.space_exit_telegraph_s")
+	if form == "wall":
+		wait = maxf(wait, float(Tuning.value("lab.warp_weft").arm_s))
+	var drift := (foe.vel as Vector3).slide(UP) * (age + wait) * float(bot.brain.rank.lead_k)
+	var foot: Vector3 = foe.pos + drift
+	foot.y = float(me.floor_y)
+	return foot
 
 
 ## Every pair whose moment this is: {pair, form, why, arm}. The rows of data/pairs.json say when; the first that holds counts.

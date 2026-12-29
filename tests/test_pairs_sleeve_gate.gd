@@ -96,7 +96,8 @@ func test_the_floor_return_uses_the_lower_shin_surface() -> void:
 
 
 func test_a_paid_reply_actually_leaves_the_overhead_exit() -> void:
-	var m := await lab_match(BOOK[ID])
+	# The ordinary School Lab subscribes only the first hand to UniquePairs.
+	var m := await lab_match(BOOK[ID], {"pairs_both_seats": true})
 	await lane(m,3.2,5.0)
 	var f := m.wizard(1).f
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
@@ -105,7 +106,7 @@ func test_a_paid_reply_actually_leaves_the_overhead_exit() -> void:
 		var cuff_id: int = c.get_instance_id()
 		if t.check(await until(HZ,func():return notes.has("threaded")),"the arm was threaded"):
 			var reply := await rival_casts(m,BOOK[ID])
-			if windy_paid(reply,ID,"bolt"):
+			if windy_paid(reply,ID,"bolt") and t.check(reply.get_instance_id()!=cuff_id and reply.ev==m.casters[1].last_event,"a distinct paid return from the opposing caster"):
 				t.check(reply.ev.slot==1 and int(reply.ev.get_meta(&"ord_sleeve_fire",0))==cuff_id and notes.has("redirected"),"a second real hand took the altered route")
-				t.check(reply.ev.tip.distance_to(notes.redirected)<0.013,"the real traveller starts at the mouth")
+				t.check(notes.has("redirected") and reply.ev.tip.distance_to(notes.redirected)<0.013,"the real traveller starts at the mouth")
 	await Kit.close(self,m)

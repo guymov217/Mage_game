@@ -6,6 +6,23 @@ const ORDER := "illusion+size"
 func test_all_eight_endings_in_duel() -> void:
 	t.eq(Pairs.forms_of(BOOK[ID]), ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"], ORDER + " endings")
 	await forms_on_a_man([ID])
+	var m := await lab_match(BOOK[ID])
+	await lane(m, 2.4, 5.0)
+	var foe := m.wizard(1).f
+	var hits := gravity_hits(m, foe, ORDER)
+	var c := await cast_pair(m, BOOK[ID], "burst", foe.torso.global_position)
+	if windy_paid(c, ID, "burst"):
+		var axis: Vector3 = c.flat_aim()
+		var origin: Vector3 = c.burst_origin
+		var reach := float(c.cfg.burst_m)
+		var notes: Dictionary = c.told
+		t.check(c._in_fan(axis * 0.2) and not c._in_fan(-axis) and not c._in_fan(axis.cross(UP)), "the near fan stops at the sides and rear")
+		await Kit.steps(self, HZ)
+		if t.check(hits.size() == 1 and notes.get("pressure") == foe.get_instance_id(), "one paid fan strikes the opponent once"):
+			var h: HitEvent = hits[0].h
+			var offset := (h.point - origin).slide(UP)
+			t.check(hits[0].part.fighter == foe and h.momentum() > 0.0 and offset.angle_to(axis) <= 1.07 and offset.length() <= reach, "contact stays on the receiver inside the real marker")
+	await Kit.close(self, m)
 
 
 func test_all_endings_on_a_moving_toad() -> void:
@@ -77,6 +94,14 @@ func test_clipped_light_must_reach_a_copy_but_can_pass_through_it() -> void:
 	await lane(m, 5.1, 5.0)
 	var c := await cast_pair(m, BOOK[ID], "imbue", m.wizard(1).f.torso.global_position, 0.16)
 	if windy_paid(c, ID, "imbue") and t.check(c.projections.size() == 3, "three images guard a paid coat"):
+		var floor_at: Vector3 = c.feet_point()
+		var occupied := []
+		for copy: Node3D in c.projections:
+			var foot := Vector3(copy.global_position.x, floor_at.y, copy.global_position.z)
+			t.check(c.sees(floor_at + UP * 0.72, foot + UP * 0.72), "each apparent caster is on the visible side of cover")
+			for other: Vector3 in occupied:
+				t.check(foot.distance_to(other) >= 0.92, "the apparent casters cannot stack")
+			occupied.append(foot)
 		var image: Node3D = c.projections[0]
 		var centre := image.global_position
 		var start := centre + UP * 3.4

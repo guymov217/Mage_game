@@ -194,6 +194,8 @@ func _physics_process(dt: float) -> void:
 		speed = _bolt_speed
 	var target := BotAim.target(me, foe, clock - float(_seen.t), speed,
 		float(brain.rank.lead_k), bool(_intent.get("arm", false)), bool(_intent.get("high", false)), form, float(brain.rules.wall_m))
+	if _pairs != null and input.charged() and _intent.get("gate_floor", false):
+		target = _pairs.gate_target(target, _intent, caster.charge.school, form, me, foe, clock - float(_seen.t))
 	if _unsafe(me.pos, target):
 		if input.charged():
 			_aim_high(me.pos, dt)

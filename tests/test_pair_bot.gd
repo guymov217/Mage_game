@@ -1777,13 +1777,36 @@ func test_size_drawing_well_pitch_gate_and_school_parade() -> void:
 	t.eq(decide.call(BOOK.plummet_bulk, runner, "rune").symbols, BOOK.drawing_well, "bring the runner to the well")
 	t.eq(decide.call(BOOK.pitchglass, runner, "wall").symbols, BOOK.downbeat, "weight the sound lane")
 	t.eq(decide.call(BOOK.downbeat, runner, "rune").symbols, BOOK.pitchglass, "set off a pitch change underfoot")
-	t.eq(decide.call(BOOK.sleeve_gate, shield, "bolt").symbols, BOOK.warp_weft, "other side of the guard")
+	var gate_bolt: Dictionary = decide.call(BOOK.sleeve_gate, shield, "bolt")
+	t.eq(gate_bolt.symbols, BOOK.warp_weft, "other side of the guard")
 	t.eq(decide.call(BOOK.warp_weft, quiet, "beam").symbols, BOOK.sleeve_gate, "draw a sustained opening at a still target")
 	t.eq(decide.call(BOOK.lens_parade, runner, "rune").symbols, BOOK.lens_parade, "place a figure on the running line")
 	t.eq(decide.call(BOOK.downbeat, shield, "bolt"), plain, "both tonal orders stop for this Ward")
 	t.eq(decide.call(BOOK.pitchglass, jumper, "rune"), plain, "a floating foot cannot spring the tone")
 	t.eq(decide.call(BOOK.lens_parade, escape, "burst"), plain, "too far for a fan")
 	t.eq(decide.call(["less_than"], runner, "wall"), plain, "one mark cannot complete a pair")
+	# The pair request and permitted charge display are the only route selectors.
+	var normal := Vector3(1.25, 3.5, -2.0)
+	var age := 0.32
+	var step := axis.cross(Vector3.UP)
+	var pace := idle.merged({"vel": step + Vector3.UP * 1.7}, true)
+	var lead := float(m.bot.brain.rank.lead_k)
+	var foot: Vector3 = idle.pos + step * (age + Tuning.f("combo.space_exit_telegraph_s")) * lead
+	foot.y = float(me.floor_y)
+	var bolt_point := sense.gate_target(normal, gate_bolt, "space", "bolt", me, pace, age)
+	t.check(bolt_point.is_equal_approx(foot), "aim for the visible footfall at the chime, without airborne lead")
+	t.eq(sense.gate_target(normal, gate_bolt, "size", "bolt", me, pace, age), normal, "different visible school keeps normal aim")
+	t.eq(sense.gate_target(normal, gate_bolt, "space", "wall", me, pace, age), normal, "different ending keeps normal aim")
+	t.eq(sense.gate_target(normal, gate_bolt, "space", "bolt", me, {}, age), normal, "no target behind cover")
+	t.eq(sense.gate_target(normal, plain, "space", "bolt", me, pace, age), normal, "plain spell has no gate aim")
+	var crossing := runner.merged({"vel": step * 2.6, "ward": true}, true)
+	var gate_wall: Dictionary = decide.call(BOOK.warp_weft, crossing, "wall")
+	t.eq(gate_wall.symbols, BOOK.warp_weft, "request the running gate in the right order")
+	var wall_point := sense.gate_target(normal, gate_wall, "space", "wall", me, crossing, age)
+	var wait := maxf(Tuning.f("combo.space_exit_telegraph_s"), float(Tuning.value("lab.warp_weft").arm_s))
+	foot = runner.pos + step * 2.6 * (age + wait) * lead
+	foot.y = float(me.floor_y)
+	t.check(wall_point.is_equal_approx(foot), "place the side opening across the visible run, beyond a defensive wall")
 	m.casters[1].forms_allowed = []
 	await Kit.close(self, m)
 

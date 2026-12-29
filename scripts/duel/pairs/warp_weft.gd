@@ -177,6 +177,11 @@ func details(out: Array) -> void:
 		var side := d.cross(UP)
 		var a: Vector3 = q.exit
 		var n := 5 if q.gate.passes==0 else 7
+		# Four adjacent entrances each show one moving pair of chevrons while the beam is held.
+		# The complete ground pattern returns on release. Gate size and timing never change.
+		var live := not jet.is_empty()
+		if live:
+			n = 2
 		var low := float(q.at.y)+0.082
 		if q.has("back"):
 			Lip.lip(out,a,d,0.58,t,1.0)
@@ -186,7 +191,7 @@ func details(out: Array) -> void:
 			var p := a+d*lerpf(0.37,3.33,u*u)
 			p.y = low
 			for k: int in [-1,1]:
-				var b := p+side*k*(0.34+0.48*u)
+				var b := p+side*k*(0.21+0.085*u if live else 0.34+0.48*u)
 				Stitch.line(out,b,p+d*(0.18 if back else -0.18),0.064,ink,0.73)
 				out.append(VoxelShape.cube(b+UP*0.041,0.076,Lip.JADE,0.81))
 		if out.size()>920:

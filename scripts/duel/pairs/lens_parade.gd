@@ -9,6 +9,7 @@ var projections := []
 var drift := {}
 var exposed := false
 var real_index := 0
+var burst_origin := Vector3.ZERO
 
 
 func start() -> void:
@@ -42,7 +43,8 @@ func bolt() -> void:
 
 func burst() -> void:
 	# Only one of four apparent launches carries the real cone.
-	_point(feet_point(),float(cfg.burst_m),0.86,0.09)
+	burst_origin = feet_point()
+	_point(burst_origin,float(cfg.burst_m),0.86,0.09)
 	note("lenses",4)
 
 
@@ -57,14 +59,45 @@ func _arrive(p: SolidPieces.Piece,hit: Dictionary) -> void:
 	super(p,hit)
 
 
+# The marker and the fan share one origin. A close creature's nearest
+# skin can already be behind the wand tip or outside the cone.
+func _in_fan(offset: Vector3) -> bool:
+	var flat := offset.slide(UP)
+	return flat.is_zero_approx() or flat.angle_to(flat_aim()) <= 1.07
+
+
+func _sweep(q: Dictionary) -> void:
+	if spec.form != "burst":
+		super(q)
+		return
+	var eye := burst_origin + UP * 0.58
+	for f: Fighter in others():
+		if not eligible(f, q.single) or struck.has(f.get_instance_id()) or flat_gap(f, burst_origin) > float(q.r):
+			continue
+		var best: VoxelPart = null
+		var nearest := INF
+		var point := Vector3.ZERO
+		for part: VoxelPart in f.parts:
+			if not is_instance_valid(part) or part.missing or part.severed:
+				continue
+			var at := part.to_global(part.to_local(eye).clamp(-part.half_ext, part.half_ext))
+			var delta := at - eye
+			if not _in_fan(delta) or delta.slide(UP).length() > float(q.r) or absf(at.y - burst_origin.y) > 2.28:
+				continue
+			if delta.length_squared() < nearest and sees(eye, at):
+				best = part
+				nearest = delta.length_squared()
+				point = at
+		if best != null:
+			_impact(f, best, point, point - source.torso.global_position, q.k, false)
+
+
 func _impact(f: Fighter,p: VoxelPart,at: Vector3,way: Vector3,frac: float,_frozen: bool) -> bool:
 	if not eligible(f) or struck.has(f.get_instance_id()) or not is_instance_valid(p) or p.fighter!=f or p.severed or p.missing:
 		return false
 	var d := flat_aim() if way.is_zero_approx() else way.normalized()
-	if spec.form=="burst":
-		var offset := (at-ev.tip).slide(UP)
-		if not offset.is_zero_approx() and offset.angle_to(flat_aim())>1.07:
-			return false
+	if spec.form=="burst" and not _in_fan(at - burst_origin):
+		return false
 	if warded(f,d,at,"illusion"):
 		return false
 	var j := maxf(Tuning.f("combo.min_body_impact"),budget*float(cfg.impact)*frac)
@@ -95,14 +128,31 @@ func _finish_measures() -> void:
 			note("returned",f.get_instance_id())
 
 
+# Try nearby visible ground before giving up a blocked projection.
+# Preserve the original three slots when available, never stack copies.
+func _copy_foot(base: Vector3, axis: Vector3, reach: float) -> Vector3:
+	for turn: float in [0.0, 0.46, -0.46, 0.91, -0.91, 1.37, -1.37]:
+		var foot := ground(base + axis.rotated(UP, turn) * reach)
+		if not foot.is_finite() or not sees(base + UP * 0.72, foot + UP * 0.72):
+			continue
+		var clear := true
+		for image: Node3D in projections:
+			if (image.global_position - foot).slide(UP).length() < 0.92:
+				clear = false
+				break
+		if clear:
+			return foot
+	return Vector3.INF
+
+
 func imbue() -> void:
 	super()
 	var base := feet_point()
 	for j in masks.size():
 		var i: int = masks[j]
 		var axis := flat_aim().rotated(UP,(j+1)*TAU/4.0)
-		var foot := ground(base+axis*(0.91+float(scales[i])*0.53))
-		if not foot.is_finite() or not sees(base+UP*0.72,foot+UP*0.72):
+		var foot := _copy_foot(base,axis,0.91+float(scales[i])*0.53)
+		if not foot.is_finite():
 			continue
 		var image := Image_.new()
 		add_child(image)
