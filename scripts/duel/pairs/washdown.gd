@@ -1,6 +1,7 @@
 extends "res://scripts/duel/pairs/sluice.gd"
 ## The crest travels along the terrain, not a straight shot at the chest.
 ## It has no grapple or control claim. Stepping above it is a real escape.
+const TideCells := preload("res://scripts/creatures/creature_trace.gd")
 const Stock := preload("res://scripts/duel/pairs/wash_stock.gd")
 const Surf := preload("res://scripts/duel/pairs/washdown_art.gd")
 var waves := []
@@ -153,6 +154,41 @@ func _low(f: Fighter, w: Dictionary, depth: float) -> VoxelPart:
 	return null
 
 
+## The centre of a little hanging limb may sit lower than a much taller
+## torso, while that torso's bottom is the part the water actually meets.
+## Sweep the crest against posed live cells. Neither a proxy box nor a
+## shadow can pay for an impact. The ray stops at a real cell or cover.
+func _crest_contact(a: Creature, w: Dictionary, depth: float) -> Dictionary:
+	var at: Vector3 = w.pos
+	var dir: Vector3 = w.dir
+	var side := dir.cross(UP)
+	var top := float(cfg.crest_m)
+	var wide := float(w.wide)
+	var radius := minf(top*0.25, minf(wide,depth)*0.5)
+	var bounds := a.torso.global_transform * AABB(-a.torso.half_ext,a.torso.half_ext*2.0)
+	if radius<=0.0 or bounds.position.y>at.y+top or bounds.end.y<at.y:
+		return {}
+	var near := at.clamp(bounds.position,bounds.end)
+	if (near-at).slide(UP).length_squared()>wide*wide+depth*depth:
+		return {}
+	var count := maxi(2,ceili(wide/radius))
+	var travel := dir*(depth-radius)
+	for level: float in [top-radius,radius]:
+		for index: int in count:
+			var off := lerpf(-wide+radius,wide-radius,float(index)/float(count-1))
+			var start := at+UP*level+side*off-travel
+			var hit := TideCells.actor(a,start,travel*2.0,radius)
+			if hit.is_empty():
+				continue
+			var p := hit.collider as VoxelPart
+			var point: Vector3 = hit.position
+			if not is_instance_valid(p) or p.missing or p.severed or point.y<at.y-0.001 or point.y>at.y+top+0.001:
+				continue
+			if sees(at+UP*top*0.67,point):
+				return hit
+	return {}
+
+
 func _sweep(w: Dictionary) -> bool:
 	for f: Fighter in others():
 		if not viable(f):
@@ -160,12 +196,17 @@ func _sweep(w: Dictionary) -> bool:
 		var id := f.get_instance_id()
 		if (int(w.sender) != 0 and id != int(w.sender)) or w.visited.has(id) or (struck.has(id) and spec.form != "beam"):
 			continue
-		var p := _low(f, w, float(cfg.depth_m) + (0.34 if f is Creature else 0.0))
+		var depth := float(cfg.depth_m) + (0.34 if f is Creature else 0.0)
+		var p := _low(f, w, depth)
+		var contact := {}
+		if not is_instance_valid(p) and f is Creature and f.parts.size()>1:
+			contact = _crest_contact(f as Creature,w,depth)
+			p = contact.get("collider") as VoxelPart
 		if not is_instance_valid(p):
 			continue
 		w.visited[id] = true
 		var d: Vector3 = w.dir
-		var point := p.to_global(p.to_local(w.pos + UP * 0.33).clamp(-p.half_ext, p.half_ext))
+		var point: Vector3 = contact.position if not contact.is_empty() else p.to_global(p.to_local(w.pos + UP * 0.33).clamp(-p.half_ext, p.half_ext))
 		if warded(f, d, point, spec.subject):
 			return false
 		if hit_water(f, p, point, d, float(w.k), float(cfg.recoil_mps)):

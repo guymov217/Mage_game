@@ -1,6 +1,7 @@
 extends "res://scripts/duel/pairs/fire_gate.gd"
 ## The burst leaves the opposite aperture. The displayed position stays
 ## fixed for the full chime. A turn can bring the Ward into its path.
+const EmberTrace := preload("res://scripts/creatures/creature_trace.gd")
 var _mirror := false
 
 
@@ -87,6 +88,33 @@ func _burn(g: Dictionary, f: Fighter, p: VoxelPart, at: Vector3) -> void:
 		note("hood", f.head)
 
 
+## The outlet may overlap a boss's movement hull. Send the spray
+## through the original opening, stopping on exposed moving material.
+func _ember_surface(g: Dictionary, a: Creature, threshold: float) -> Dictionary:
+	var origin: Vector3 = g.exit
+	var axis: Vector3 = g.dir
+	var lip := axis.cross(UP) * float(g.r) * 0.84
+	var rim := UP * float(g.r) * 0.84
+	var span := float(g.span)
+	for offset: Vector3 in [Vector3.ZERO, rim, -rim, lip, -lip]:
+		var launch := origin + offset
+		if not sees(origin, launch):
+			continue
+		for height: float in [0.97, 1.96, 0.44, 2.61]:
+			var target: Vector3 = g.at + UP * height + axis * span
+			var hit := EmberTrace.actor(a, launch, target - launch, 0.0)
+			if hit.is_empty() or float(hit.fraction) <= EmberTrace.EPS:
+				continue
+			var at: Vector3 = hit.position
+			var delta := (at - origin).slide(UP)
+			if delta.normalized().dot(axis) < threshold or absf(at.y - g.at.y) > 2.71:
+				continue
+			if not sees(launch, at) or not sees(origin, at):
+				continue
+			return hit
+	return {}
+
+
 func _spray(g: Dictionary, f: Fighter) -> void:
 	if not eligible(f, g.single) or struck.has(f.get_instance_id()) or flat_gap(f, g.at) > float(g.span):
 		return
@@ -100,10 +128,18 @@ func _spray(g: Dictionary, f: Fighter) -> void:
 	var d := (point - (g.exit as Vector3)).normalized()
 	var front: Vector3 = g.dir
 	var angle := float(cfg.fan_deg) if spec.form == "burst" else 61.0
-	if d.slide(UP).normalized().dot(front) < cos(deg_to_rad(angle)):
-		return
+	var threshold := cos(deg_to_rad(angle))
 	var p: VoxelPart
-	if f is Creature:
+	if f is Creature and d.slide(UP).normalized().dot(front) < threshold:
+		var surface := _ember_surface(g, f, threshold)
+		if surface.is_empty():
+			return
+		p = surface.collider
+		point = surface.position
+		d = (point - (g.exit as Vector3)).normalized()
+	elif d.slide(UP).normalized().dot(front) < threshold:
+		return
+	elif f is Creature:
 		p = brushes(f, point, 0.71)
 	else:
 		var hit := SpellPhysics.beam_contact(g.exit, point, source)
