@@ -6,7 +6,7 @@ The [previous public checkpoint](https://github.com/guymov217/Mage_game/blob/be7
 
 ## Next actions
 
-Use the private delivery log to check whether the milestone film has been sent. Review the remaining camera angles independently. Keep earlier valid angles when correcting a shot. Continue with the next isolated group and its focused checks. Read the current private handover before applying any new fixes.
+Read the latest private Git checkpoint first. Use the local delivery log to avoid resending a completed film. Continue with the unresolved combinations listed there. Preserve successful input and contact checks. Compare any remaining incorrect spell ending with the original gesture and confirm the correction through live input. When a travelling effect disappears early, check its lifetime separately from the caster equipment. Review sound and each required camera angle before counting the group.
 
 ## Rules for each completed task
 
