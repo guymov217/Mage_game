@@ -66,14 +66,14 @@ class Contacts extends RefCounted:
 		return ready
 
 
-static func begin(c: Node, f: Fighter, p: VoxelPart, k: float, span: float) -> Dictionary:
+static func begin(c: Node, f: Fighter, p: VoxelPart, k: float, span: float, whole := false) -> Dictionary:
 	if f.has_meta(BUSY) or f.torso.freeze or not c.mobile(f) or k == 1.0:
 		return {}
 	var duration: float = span if f == c.source else c.control(f, span)
 	if duration <= 0.0:
 		return {}
 	var lease := {"p":p, "f":f, "k":k, "end":c.age + duration, "id":f.get_instance_id(),
-		"parts":[], "feet":c.spec.form == "rune", "vel":Vector3.ZERO, "at":p.global_position}
+		"parts":[], "feet":c.spec.form == "rune" and not whole, "vel":Vector3.ZERO, "at":p.global_position}
 	var beast := f is Creature
 	var boots := RuneTrap.shins_of(f) if lease.feet and not beast else []
 	for limb: VoxelPart in f.parts:

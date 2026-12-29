@@ -11027,5 +11027,16 @@
         "why": "Park a lens in the long lane."
       }
     ]
+  },
+  "size+levitation": {
+    "script": "res://scripts/duel/pairs/balloon.gd",
+    "tuning": "lab.balloon",
+    "forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"],
+    "bot": [
+      {"form": "burst", "when": ["close", "no_ward"], "why": "Float a crowd away from the wand."},
+      {"form": "wall", "when": ["near", "runs", "on_floor", "no_ward"], "why": "Hang a buoyant curtain across the runner."},
+      {"form": "beam", "when": ["near", "still", "he_draws", "no_ward"], "why": "Lift a stationary rival while the pen is busy."},
+      {"form": "bolt", "when": ["far", "no_ward"], "why": "Give the balloon room to swell."}
+    ]
   }
 }

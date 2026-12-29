@@ -11802,5 +11802,24 @@
     },
     "impl": true,
     "doc": "One two-way aperture per parked disc. Three sequential steps on a threaded Burst stop at the ordinary size limit."
+  },
+  "combo.balloon.push_mult": {
+    "value": 1.65, "impl": true,
+    "doc": "Balloon amplifies subsequent unbraced horizontal pushes within the room and combo limits."
+  },
+  "lab.balloon": {
+    "value": {
+      "strike_mps": 17.76, "life_s": 11.35, "arm_s": 0.61, "read_s": 0.034,
+      "beam_m": 15.8, "beam_width": 0.37, "coat_m": 2.67, "reach_m": 1.92,
+      "rune_m": 1.58, "wall_n": 5, "half_m": 2.21, "wall_m": 1.38,
+      "raise_m": 2.39, "ring_m": 2.37, "zone_s": 1.95, "damage_n": 9,
+      "speed_mps": 14.8, "burst_deg": 13.1, "radius_m": 0.127,
+      "pit_m": 0.062, "impact": 0.65, "push_mps": 2.35,
+      "rise_mps": 1.32, "bob_mps": 0.58, "gust_mps": 0.94, "brace_m": 0.49,
+      "roof_m": 0.53, "deck_m": 2.25, "thick_m": 0.14, "loft_m": 0.92,
+      "sway_m": 0.15, "headroom_m": 2.12, "stock_n": 5, "stock_m": 1.34
+    },
+    "impl": true,
+    "doc": "Balloon: growing shells, a short buoyant body step, loose cargo and the swaying Raise deck."
   }
 }
