@@ -329,12 +329,6 @@ func forms_on_a_beast(ids: Array) -> void:
 		for form: String in Pairs.forms_of(BOOK[id]):
 			if form in ["bolt", "imbue"]:      # (the Bolt has its own tests; a Mantle answers whoever strikes its owner)
 				continue
-			if "--diag-cases-only" in OS.get_cmdline_user_args() and OS.get_environment("ORDAN_BJ_WALL_ONLY") == "1":
-				if not t.check(id in ["skater", "stone_box", "mantis", "retriever", "iron_beetle"], "only the five missed toad walls"):
-					return
-				if form != "wall":
-					continue
-				print("DIAG_WALL_ONLY ", id, " ", form)
 			var d := await room("alchemy_toad")
 			var a: Creature = d.active[0]
 			var way := (d.player() - a.pos()).slide(UP).normalized()
