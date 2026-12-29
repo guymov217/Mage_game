@@ -170,58 +170,10 @@ func _sweep_loss(witness: Dictionary, a) -> bool:
 
 
 ## Every form of `ids` on a man: it moves him, takes matter, and leaves him alive.
-func _bo_diagnostic_form(id: String, kind: String, form: String) -> bool:
-	if not "--diag-cases-only" in OS.get_cmdline_user_args() or not OS.has_environment("ORDAN_BO_FORMS"):
-		return true
-	var key := id + "/" + kind + "/" + form
-	if not key in OS.get_environment("ORDAN_BO_FORMS").split(","):
-		return false
-	print("BO_FORM ", key)
-	return true
-
-
 func forms_on_a_man(ids: Array) -> void:
 	for id: String in ids if ONLY == "" else [ONLY]:
 		for form: String in Pairs.forms_of(BOOK[id]):
-			if not _bo_diagnostic_form(id, "duel", form):
-				continue
 			await _form(id, form)
-
-
-func _bo_watch_bank(c: Node, pen: Caster, state: Dictionary) -> void:
-	if state.is_empty() or int(state.ticks)>=144:
-		return
-	if not is_instance_valid(c) or not pen.beam_held() or pen.beam_state().get("ev")!=state.ev or c.ev!=state.ev or c.jet.is_empty():
-		state.interrupted = true
-		return
-	state.ticks += 1
-	var a: Vector3 = c.jet.from
-	var b: Vector3 = c.jet.to
-	var axis := (b-a).slide(UP).normalized()
-	var span := (b-a).slide(UP).length()
-	for tree: Dictionary in c.stand.trees:
-		var body: Breakable = tree.body
-		if not is_instance_valid(body) or body.broken or body.collision_layer==0:
-			continue
-		var offset: Vector3 = (tree.at-a).slide(UP)
-		var along := offset.dot(axis)
-		if along>0.0 and along<span and absf(offset.dot(axis.cross(UP)))>0.5*float(c.cfg.width_m):
-			state.beyond += 1
-			break
-	if int(state.ticks)==144:
-		state.paid = float(state.mana)-pen.pool.mana+pen.pool.blood_debt_total-float(state.blood)
-
-
-func _bo_bank_check(state: Dictionary, where: String) -> void:
-	var ev: CastEvent = state.ev
-	var cost := ev.mana_before-ev.mana_after+ev.blood_debt
-	print("BO_BANK ",where," ticks=",state.ticks," clear=",state.beyond," paid=",state.paid," cost=",cost)
-	t.check(not state.interrupted and int(state.ticks)==144 and int(state.beyond)>0 and float(state.paid)>0.0
-		and is_equal_approx(float(state.paid),cost*144.0/HZ), "same paid stream passes real solid growth")
-
-
-func _bo_bank_start(c: Node, pen: Caster) -> Dictionary:
-	return {"ticks":0, "beyond":0, "interrupted":false, "mana":pen.pool.mana, "blood":pen.pool.blood_debt_total, "paid":0.0, "ev":c.ev}
 
 
 func _form(id: String, form: String) -> void:
@@ -428,7 +380,6 @@ func _form(id: String, form: String) -> void:
 			if pool_wall:
 				t.check(c.struck.is_empty() and not told.has("paid_off"), "%s wall waits for entry" % id)
 			f.teleport(spot + Vector3(0.85 if prop_wall or pool_wall else 0.25, 0, 0), true)
-		var bank := _bo_bank_start(c,m.casters[0]) if id=="rain_hedge" and form=="beam" and OS.get_environment("ORDAN_BO_BANK")=="1" else {}
 		var fast := 0.0
 		var most := 0
 		var torn := {}
@@ -444,13 +395,9 @@ func _form(id: String, form: String) -> void:
 			n += 1
 			if not f.alive:
 				break
-			if not bank.is_empty():
-				_bo_watch_bank(c,m.casters[0],bank)
 			fast = maxf(fast, f.torso.linear_velocity.length())
 			most = maxi(most, whole - _voxels(f))
 		if form == "beam":
-			if not bank.is_empty():
-				_bo_bank_check(bank,"duel")
 			m.court.caster.unpress(m.court.caster.wand_hand())
 		if id == "pinweight":
 			t.check(told.has("pinned") and told.has("released"), form+" pins and releases the wizard")
@@ -508,8 +455,6 @@ func forms_on_a_beast(ids: Array) -> void:
 		for form: String in Pairs.forms_of(BOOK[id]):
 			if form in ["bolt", "imbue"]:      # (the Bolt has its own tests; a Mantle answers whoever strikes its owner)
 				continue
-			if not _bo_diagnostic_form(id, "toad", form):
-				continue
 			var d := await room("alchemy_toad")
 			var a: Creature = d.active[0]
 			var way := (d.player() - a.pos()).slide(UP).normalized()
@@ -545,12 +490,6 @@ func forms_on_a_beast(ids: Array) -> void:
 						continue
 					var marks: Dictionary = c.told
 					var landed := await _await_sweep_loss(witness, 5 * HZ)
-					if id=="rain_hedge" and form=="beam" and OS.get_environment("ORDAN_BO_BANK")=="1":
-						var bank := _bo_bank_start(c,d.caster)
-						for i in 144:
-							await get_tree().physics_frame
-							_bo_watch_bank(c,d.caster,bank)
-						_bo_bank_check(bank,"toad")
 					t.check(landed, "%s %s takes matter off the toad with its own contact: %s" % [id, form, marks.keys()])
 					if id == "pinweight":
 						t.check(marks.has("pinned"),form+" pins the wounded creature")
@@ -752,11 +691,6 @@ func distinct_walls(batch: Array) -> void:
 					mask[Vector2i(x, y)] = true
 		t.check(mask.size() > 10, id + " has a visible silhouette")
 		for other: String in masks:
-			# Temporary diagnostic selection. Unchanged comparisons keep their BL1 receipts.
-			if "--diag-cases-only" in OS.get_cmdline_user_args():
-				var changed := ["junk_heap","puddle_drinker","cinder_chair","gargoyle","beacon"]
-				if id not in changed and other not in changed:
-					continue
 			var prior: Dictionary = masks[other]
 			var common := 0
 			for cell: Vector2i in mask:

@@ -44,9 +44,6 @@ func cast_at(d: CreatureDirector, a: Creature, symbols: Array, form := "bolt") -
 	var before: Variant = pairs_in(d).last if is_instance_valid(pairs_in(d).last) else null
 	var ground_row: bool = form == "wall" and symbols in [BOOK["stone_box"], BOOK["mantis"], BOOK["retriever"], BOOK["iron_beetle"], BOOK["bat"]]
 	var aimed_wall: bool = ground_row or (form == "wall" and symbols == BOOK["skater"])
-	var bank_hold := symbols==BOOK["rain_hedge"] and form=="beam" and OS.get_environment("ORDAN_BO_BANK")=="1"
-	if bank_hold:
-		d.caster.draw_then_aim = true
 	if aimed_wall:
 		# Use the academy's draw-then-aim control. The toad moves during the stroke.
 		d.caster.draw_then_aim = true
@@ -58,8 +55,6 @@ func cast_at(d: CreatureDirector, a: Creature, symbols: Array, form := "bolt") -
 		return practised(d.caster, symbols, form, {"symbols": symbols, "ending": form, "noise": 0.0, "size": 0.23, "speed": 1.2, "comma_s": 0.55,
 		"events": true, "hz": HZ, "screen": get_viewport().get_visible_rect().size}, pen, first)
 	await draw_until(d.yard, d.caster, symbols, form, sheet)
-	if bank_hold and not t.check(ci.charged(),"an actual held charge before aiming at the live toad"):
-		return null
 	if aimed_wall:
 		t.check(ci.charged(), "a real wall charge before the moving target is sighted")
 	if ci.charged():
@@ -88,11 +83,7 @@ func cast_at(d: CreatureDirector, a: Creature, symbols: Array, form := "bolt") -
 				look(d, mark)
 			else:
 				look(d, a.pos())
-		if bank_hold:
-			ci.press(ci.wand_hand())
-			await Kit.steps(self,1)
-		else:
-			await tap(d.yard, ci.wand_hand())
+		await tap(d.yard, ci.wand_hand())
 	for i in 4:
 		await Kit.steps(self, 1)
 		if is_instance_valid(pairs_in(d).last) and pairs_in(d).last != before:
