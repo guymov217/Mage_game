@@ -1222,15 +1222,20 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			if int(lp["loops"]) > 0:
 				mpts = lp["pts"]
 			sr = _search(mpts, syms, opts, strict, [], -1, need)
-		# On a complete zigzag the last upstroke may look like a Raise.
+		# On a complete zigzag a final tooth can look like a Bolt or a Raise.
 		# Require a complete sign and an unaccelerated last stroke.
-		if k0 > f.first_k and best.kind == "burst" and hy.ending == "raise" and sj < 0 \
+		if k0 > f.first_k and best.kind == "burst" and hy.ending in ["raise", "bolt"] and sj < 0 \
 				and inner_stops.is_empty() and f.final_hold < _beam_hold and int(best.loops) == 0 and int(lp.loops) == 0 \
 				and sr0.label == "claws" and sr.label == "M" and conf0 >= _mixture_floor \
 				and corners.size() == 4 and _even_teeth(pts, corners, n - 1):
 			var tooth := int(corners[-1].i)
 			var duration: float = P.ts[-1] - P.ts[tooth]
 			if absi(int(hy.cut) - tooth) <= 2 and duration > 0.0 and total - cum[tooth] < _jump * glyph_speed * f.h * duration:
+				# Matched spacing, tempo and four alternating turns make
+				# the fifth line part of the sign when the shortened M
+				# wins only within the ordinary ambiguity margin.
+				if conf0 >= 0.80 and conf0 + _hook_clear >= float(sr.score):
+					continue
 				# A slight overshoot can lower the whole score. Compare at
 				# the mean length of the preceding strokes as well. Keep
 				# every sample in the actual Burst and its quality score.
@@ -1419,7 +1424,7 @@ func _refine_teeth(hyps: Array, corners: Array, pts: PackedVector2Array, cum: Pa
 				continue
 			var c := {}
 			if h.ending == "nova":
-				if absi(j - rise) > 3 or not _rings(pts, j) or _curls_on(pts, j):
+				if absi(j - rise) > 5 or not _rings(pts, j) or _curls_on(pts, j):
 					continue
 			else:
 				if absi(j - int(h.cut)) > 3:
