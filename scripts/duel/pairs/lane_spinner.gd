@@ -107,7 +107,7 @@ func _sweep_from(p: SolidPieces.Piece) -> void:
 		if b.freeze or b.collision_layer==0 or b.mass>float(cfg.chip_kg) or chips.has(b.get_instance_id()) or Stock._busy_piece(b):
 			continue
 		var delta: Vector3 = b.global_position-a
-		if delta.dot(axis)<0.0 or delta.dot(axis)>reach or delta.slide(axis).length()>radius or not sees(a,b.global_position):
+		if delta.dot(axis)<0.0 or delta.dot(axis)>reach or delta.slide(axis).length()>radius or not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a,b.global_position,MASK,[b.get_rid()])).is_empty():
 			continue
 		var across := axis.cross(UP).normalized()
 		if delta.dot(across)<0.0:

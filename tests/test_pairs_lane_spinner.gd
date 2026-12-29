@@ -130,3 +130,39 @@ func test_stolen_stock_leaves_no_invisible_shove() -> void:
 		await Kit.steps(self,HZ)
 		t.check(notes.has("no_prop") and not notes.has("charges") and not notes.has("swept") and hits.is_empty(),"no stock means neither wind nor body")
 	await Kit.close(self,m)
+
+
+func _iron_chip(m: DuelMatch,at: Vector3) -> Breakable.Piece:
+	var b := Breakable.Piece.new()
+	b.collision_layer = Breakable.LAYER_RUBBLE
+	b.collision_mask = VoxelPart.LAYER_WORLD
+	b.mass = 0.64
+	b.gravity_scale = 0.0
+	var block := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3.ONE*0.136
+	block.shape = shape
+	b.add_child(block)
+	b.set_meta(&"kind","iron")
+	m.court.add_child(b)
+	b.global_position = at
+	b.add_to_group(&"ammo")
+	Debris.count(b)
+	return b
+
+
+func test_a_real_rubble_chip_moves_sideways_in_the_charging_wake() -> void:
+	var m := await lab_match(BOOK[ID])
+	await lane(m,8.12,5.0)
+	var f := m.wizard(1).f
+	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
+	if windy_paid(c,ID,"bolt"):
+		var notes: Dictionary = c.told
+		if t.check(await until(HZ,func():return notes.has("charges") and not c.thrown.is_empty()),"a paid charge from stock"):
+			var p: SolidPieces.Piece = c.thrown[0]
+			var axis := p.vel.normalized()
+			var side := axis.cross(UP).normalized()
+			var chip := _iron_chip(m,p.pos+axis*3.28+side*0.99)
+			var ledger: Dictionary = c.chips
+			t.check(await until(HZ/2,func():return ledger.has(chip.get_instance_id()) and chip.linear_velocity.dot(side)>0.4),"the outer wake pushes the actual loose piece")
+	await Kit.close(self,m)
