@@ -9,6 +9,7 @@ var poses := []
 var palms := []
 var _ray := {}
 var _fan := false
+var _reply := {}
 
 
 func release_look() -> Dictionary:
@@ -16,7 +17,7 @@ func release_look() -> Dictionary:
 
 
 func busy() -> bool:
-	return not poses.is_empty() or not palms.is_empty() or (_fan and age < 0.32)
+	return not _reply.is_empty() or not poses.is_empty() or not palms.is_empty() or (_fan and age < 0.32)
 
 
 func bolt() -> void:
@@ -80,16 +81,24 @@ func wall() -> void:
 
 
 func imbue() -> void:
-	set_coat(func(h: HitEvent, _p: VoxelPart) -> void:
+	set_coat(func(h: HitEvent, p: VoxelPart) -> void:
 		coat = 0.0
-		note("burst_coat")
-		var from := source.torso.global_position
-		splash(from, UP, 15, 2.4, 0.064, RIME, 0.45)
-		for found: Array in near(from, float(cfg.coat_m)):
-			var f: Fighter = found[0]
-			if f.slot == h.caster_id or f is Creature:
-				_catch(f, found[2], found[2].global_position, from.direction_to(found[2].global_position))
-				break)
+		_reply = coat_hit(h, source.torso.global_position)
+		note("shed", p)
+		note("burst_coat"))
+
+
+func _answer_coat() -> void:
+	# Resolve after the queue drains. A creature's slot need not be unique.
+	var reply := _reply
+	_reply = {}
+	var from := source.torso.global_position
+	splash(from, UP, 15, 2.4, 0.064, RIME, 0.45)
+	for found: Array in near(from, float(cfg.coat_m)):
+		var f: Fighter = found[0]
+		if coat_from(f, reply):
+			_catch(f, found[2], found[2].global_position, from.direction_to(found[2].global_position))
+			break
 
 
 func _wizard(f: Fighter) -> Wizard:
@@ -101,6 +110,8 @@ func _wizard(f: Fighter) -> Wizard:
 
 func _catch(f: Fighter, part: VoxelPart, at: Vector3, dir: Vector3) -> void:
 	if not is_instance_valid(f) or not is_instance_valid(part) or not home.can_hit(f) or struck.has(f.get_instance_id()):
+		return
+	if f == source or _allied_summon(f) or (not f is Creature and friend(f)):
 		return
 	var way := dir.normalized() if not dir.is_zero_approx() else flat_aim()
 	if warded(f, way, at, "telekinesis"):
@@ -196,6 +207,8 @@ func arcane(at: Vector3, r: float) -> void:
 
 
 func work(dt: float) -> void:
+	if not _reply.is_empty():
+		_answer_coat()
 	_ray = stream(dt)
 	if not _ray.is_empty():
 		var part := _ray.hit.get("collider") as VoxelPart

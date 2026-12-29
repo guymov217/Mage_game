@@ -46,11 +46,22 @@ func splash_at(at: Vector3) -> void:
 
 
 func lay(at: Vector3, radius: float, seconds: float, carried := {}) -> Dictionary:
+	return _lay(at, minf(radius, float(cfg.flat_m)), seconds, carried)
+
+
+## A rolled water double pours its own tuned footprint. Its tint and
+## lifetime still belong to a single entry in the room's shared pool.
+func lay_flood(at: Vector3, radius: float, seconds: float) -> Dictionary:
+	var flood: Dictionary = Tuning.value("lab.rolled_flood")
+	return _lay(at, minf(radius, float(flood.pool_m)), seconds, {})
+
+
+func _lay(at: Vector3, radius: float, seconds: float, carried: Dictionary) -> Dictionary:
 	var floor_ := ground(at, float(cfg.floor_step_m))
 	if not floor_.is_finite() or seconds <= 0.0 or radius <= 0.0:
 		return {}
 	var zone := Zone.new(self, 6.0)
-	var r := minf(radius, float(cfg.flat_m))
+	var r := radius
 	preload("res://scripts/duel/pairs/salt_ground.gd").fresh(self, floor_, r)
 	zone.pour(floor_, r)
 	var s := {"at": floor_, "zone": zone, "r": r, "left": seconds, "charge": float(carried.get("charge", 0.0)),

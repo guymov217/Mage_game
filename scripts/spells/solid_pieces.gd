@@ -1239,6 +1239,31 @@ func _blow(p: Piece, f: Fighter, part: VoxelPart, at: Vector3, dir: Vector3, J: 
 
 ## The step's blows: one per cast per wizard (blow.merge_frame), at its strongest piece's point, capped at what is left of
 ## the cast's momentum (blow.cast_cap), through HitQueue.
+# A physical rolled throw reaches HitQueue without passing PairCast.strike.
+# Preserve its paid identity here. Only a later landed event proves a hit.
+func _tag_paid_roll(p: Piece, h: HitEvent, f: Fighter, part: VoxelPart) -> void:
+	if p.ward_hit or not p.has_meta(&"school_trial") or not is_instance_valid(p.caster) \
+			or part.fighter != f or part.severed or part.missing or h.caster_id != p.caster.slot \
+			or h.has_meta(&"pair") or h.has_meta(&"rolled_native") or h.has_meta(&"rolled_cast_id") or h.has_meta(&"rolled_trial"):
+		return
+	var native: Variant = p.get_meta(&"unique_pair")
+	if not is_instance_valid(native):
+		return
+	var order: String = native.get_meta(&"rolled_receipt", "")
+	if order not in ["earth+chaos", "ice+chaos"] or native.cast_id != p.cast or native.source != p.caster:
+		return
+	var paid: Variant = native.get_parent()
+	if not is_instance_valid(paid) or paid.actor != native or paid.source != p.caster or paid.cast_id != p.cast \
+			or paid.trial_id != native.trial_id or paid.spec.subject + "+" + paid.spec.payload != order \
+			or native.ev != paid.ev or not is_instance_valid(paid.ev.caster) or paid.ev.caster.f != p.caster \
+			or paid.ev.get_meta(&"unique_pair", -1) != p.cast or not paid.home.room.spent(paid.ev):
+		return
+	h.set_meta(&"pair", order)
+	h.set_meta(&"rolled_native", native.get_instance_id())
+	h.set_meta(&"rolled_cast_id", p.cast)
+	h.set_meta(&"rolled_trial", native.trial_id)
+
+
 func _flush() -> void:
 	if _pending.is_empty():
 		return
@@ -1280,6 +1305,8 @@ func _flush() -> void:
 		ev.mass_kg = J / speed
 		ev.heat = p.heat
 		ev.wet = p.wet
+		if J > 0.0 and p.has_meta(&"unique_pair"):
+			_tag_paid_roll(p, ev, f, part)
 		if J > 0.0 and mark_boost.is_valid():
 			J = mark_boost.call(p, f, part, e.at, J, way, ev)
 			ev.mass_kg = J / speed

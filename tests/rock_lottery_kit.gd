@@ -102,6 +102,20 @@ func settle_grain(id: String,key: String,school: String,expected: String) -> voi
 			var p: SolidPieces.Piece = q.piece
 			t.check(p.mat==expected and p.hits>p.bounces and not p.can_sever,"physical material without a free hit")
 			if expected=="ice_chunk":
+				var touch: Dictionary = marks.get("ice_contact",{})
+				if t.check(c.settled=="earth+ice" and not touch.is_empty(),"the paid Permafrost stone caused this deposit"):
+					var limb: VoxelPart = touch.part
+					var h: HitEvent = touch.hit
+					var paid_id: int = c.cast_id
+					var match_hits := m.court.solid.blows.filter(func(e: Dictionary) -> bool:
+						return e.cast==paid_id and e.fighter==f and e.part==String(limb.part_name) and e.at.is_equal_approx(touch.at))
+					t.check(limb.fighter==f and h.caster_id==0 and h.school=="earth" and h.point.is_equal_approx(touch.at)
+							and h.get_meta(&"pair","")=="earth+chaos" and h.get_meta(&"rolled_cast_id",-1)==paid_id
+							and h.get_meta(&"rolled_trial",-1)==c.trial_id and h.get_meta(&"rolled_native",-1)==c.actor.get_instance_id()
+							and match_hits.size()==1 and h.momentum()>0.0 and is_equal_approx(match_hits[0].J,h.momentum()),
+							"one actual stone hit on the same limb, from the same hand")
+					t.check(c.locations.size()==1 and c.locations[0].is_equal_approx(touch.at)
+							and not marks.has("ward") and marks.get("pressure")==f.get_instance_id(),"one fixed deposit, no pass through Ward")
 				c.flame(p.pos,0.69)
 				t.check(p.state==SolidPieces.GONE and marks.has("melted"),"heat consumes ice")
 			elif expected=="metal_ingot":

@@ -15,6 +15,7 @@ var lashes: Array[Dictionary] = []
 var _spent := {}
 var _rest := -1.0
 var _answer := Vector3.INF
+var _rolled_sender := {}
 
 
 func start() -> void:
@@ -74,6 +75,8 @@ func _shed(h: HitEvent, part: VoxelPart) -> void:
 	# spends itself even if the striker kept out of its short reach.
 	if h.heat <= 0.0 and h.school != "fire":
 		_answer = feet_point()
+		if get_meta(&"rolled_receipt", "") == "chaos+ice":
+			_rolled_sender = coat_hit(h, _answer)
 
 
 ## Charred soil takes up moisture. A real puddle on top restores it.
@@ -162,10 +165,10 @@ func _put(at: Vector3, r: float, life: float, kind: String) -> void:
 	patch.append({"at": at, "r": r, "t": age, "life": life, "kind": kind, "wet": damp(at)})
 
 
-func _radial(at: Vector3, r: float) -> void:
+func _radial(at: Vector3, r: float, reply := {}) -> void:
 	_put(at, r, 0.63, "burst")
 	for f: Fighter in others():
-		if flat_gap(f, at) <= r:
+		if (reply.is_empty() or coat_from(f, reply)) and flat_gap(f, at) <= r:
 			_touch(f, at)
 	cue("root_burst", at)
 
@@ -374,7 +377,8 @@ func work(dt: float) -> void:
 		elif dest.is_finite():
 			dest = line[0] + ((jet.to as Vector3) - line[0]).slide(UP).limit_length(float(cfg.beam_m))
 	if _answer.is_finite():
-		_radial(_answer, float(cfg.coat_m))
+		_radial(_answer, float(cfg.coat_m), _rolled_sender)
+		_rolled_sender = {}
 		_answer = Vector3.INF
 	root_left = maxf(0.0, root_left - dt)
 	if dest.is_finite():

@@ -88,11 +88,26 @@ func raise() -> void:
 		cue("fire_wave", spot)
 
 
+var _rolled_reply := {}
+
+
+func _excluded(f: Fighter) -> bool:
+	if get_meta(&"rolled_receipt", "") != "air+chaos":
+		return false
+	if not _rolled_reply.is_empty() and not coat_from(f, _rolled_reply):
+		return true
+	return int(f.memory.get("summoner", -1)) == source.slot if f is Creature else friend(f)
+
+
 func imbue() -> void:
 	set_coat(func(h: HitEvent, _part: VoxelPart) -> void:
 		if age - float(told.get("shed", -1.0)) < 0.5:
 			return
-		coat = maxf(0.01, coat - spec.duration_s * 0.5)
+		if get_meta(&"rolled_receipt", "") == "air+chaos":
+			_rolled_reply = coat_hit(h, feet_point())
+			coat = 0.0
+		else:
+			coat = maxf(0.01, coat - spec.duration_s * 0.5)
 		note("shed", age)
 		cue("fire_wave", feet_point())
 		var way := (-h.velocity).slide(UP).normalized()
@@ -173,6 +188,8 @@ func _run(w: Dictionary, dt: float) -> void:
 
 ## It breaks on him, and he goes with it as long as he keeps his feet in it: a dash or a jump takes him over the crest.
 func _break_on(w: Dictionary, f: Fighter, dt: float) -> void:
+	if _excluded(f):
+		return
 	var id := f.get_instance_id()
 	var dir: Vector3 = w.dir
 	if not w.met.has(id):
@@ -197,6 +214,8 @@ func _alight(f: Fighter) -> bool:
 
 
 func _sear(f: Fighter, way: Vector3, k: float, at: Vector3) -> void:
+	if _excluded(f):
+		return
 	var part := f.torso if not f is Creature else brushes(f, at + UP * 0.7, 99.0)
 	if part == null:
 		return
@@ -265,6 +284,8 @@ func _breathe_in(dt: float) -> void:
 		return
 	var reach := spec.radius_m * float(cfg.draw_k)
 	for f: Fighter in others():
+		if _excluded(f):
+			continue
 		var skin := skin_at(f, at + UP * 0.6)
 		var d := (at - skin).slide(UP)
 		var id := f.get_instance_id()

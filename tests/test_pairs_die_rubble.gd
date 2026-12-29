@@ -40,7 +40,13 @@ func test_a_paid_double_rolls_once_and_lands_once() -> void:
 	if windy_paid(c,ID,"bolt"):
 		paid_rock(c,ORDER)
 		t.eq(c.settled,"earth+earth","Landslide keeps both glyphs")
-		t.check(is_equal_approx(c.boost,maxf(Tuning.f("chaos.power_ranked"),Tuning.f("combo.double_power"))),"the larger gain only")
+		# Rooms.of_match excludes ranked play. The ordinary room must
+		# choose one full-strength multiplier, without stacking the double.
+		var gain := maxf(Tuning.f("chaos.power"),Tuning.f("combo.double_power"))
+		t.check(not m.opts.get("ranked",false) and is_equal_approx(c.boost,gain)
+				and is_equal_approx(c.actor.spec.power,minf(2.25,c.spec.power*gain)),"the larger unranked gain only")
+		var ranked := maxf(Tuning.f("chaos.power_ranked"),Tuning.f("combo.double_power"))
+		t.check(is_equal_approx(ranked,Tuning.f("combo.double_power")) and ranked<gain,"one smaller ranked gain")
 		var marks: Dictionary = c.told
 		t.check(await until(HZ*2,func():return marks.has("shins")),"a native physical contact")
 		await Kit.steps(self,HZ)

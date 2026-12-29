@@ -75,7 +75,10 @@ func blow(f: Fighter, part: VoxelPart, at: Vector3, way: Vector3, J: float, scho
 	if J <= 0.05 or not is_instance_valid(part):
 		return null
 	_given[f.get_instance_id()] = float(_given.get(f.get_instance_id(), 0.0)) + J
-	return strike(f, part, at, way, J, school, kind, heat)
+	var h := strike(f, part, at, way, J, school, kind, heat)
+	if h != null and has_meta(&"rolled_receipt"):
+		h.set_meta(&"rolled_actor", get_instance_id())
+	return h
 
 
 func throw_body(school: String, J: float, hit: Callable, look: Callable, from := Vector3.INF, dir := Vector3.INF, mps := -1.0) -> SolidPieces.Piece:
@@ -326,6 +329,10 @@ func thawed(_m: Rime) -> void: pass
 func _on_ice(h: HitEvent, f: Fighter, _part: VoxelPart, _res: Dictionary) -> void:
 	var m := frozen(f)
 	# Only a matched Pitchglass strike resonates with the small frozen limb.
+	# A draw bills its outer order. Its own freezing blow must not crack
+	# that same actor's new ice when the queued hit arrives.
+	if h.get_meta(&"rolled_actor", 0) == get_instance_id():
+		return
 	if h.get_meta(&"off_pitch", false):
 		return
 	if m != null and h.get_meta(&"pair", "") != spec.subject + "+" + spec.payload and h.kind != "burn":

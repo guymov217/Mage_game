@@ -136,8 +136,9 @@ func _trace_roll(home: Node, shooter: Fighter, id: String) -> Dictionary:
 		roll.card = bill.tickets[0].id
 		if id=="hem_draw":
 			# This carrier delivers the rolled material itself.
-			roll.orders.append(paid.get("settled"))
-			roll.native = paid.get("body_id")==roll.card and paid.ev.caster.f==shooter
+			# Its draw is resolved by start(), after child_entered_tree.
+			roll.carrier = paid.get_instance_id()
+			roll.owner = shooter.get_instance_id()
 			paid.body_affected.connect(func(body: Fighter) -> void: roll.bodies.append(body.get_instance_id()))
 			return
 		paid.child_entered_tree.connect(func(item: Node) -> void:
@@ -152,6 +153,15 @@ func _trace_roll(home: Node, shooter: Fighter, id: String) -> Dictionary:
 				and native.budget<=float(home.room.limits().max_J)+0.001
 			native.body_affected.connect(func(body: Fighter) -> void: roll.bodies.append(body.get_instance_id()))))
 	return roll
+
+
+func _read_carrier(roll: Dictionary, c: Node) -> void:
+	if roll.id != "hem_draw" or not is_instance_valid(c) or c.get_instance_id()!=roll.get("carrier",-1):
+		return
+	roll.orders.append(c.settled)
+	roll.native = c.body_id==roll.card and is_instance_valid(c.source) and c.source.get_instance_id()==roll.owner \
+			and c.ev.caster.f==c.source and c.ev.get_meta(&"unique_pair",-1)==c.cast_id \
+			and c.budget>0.0 and c.budget<=float(c.home.room.limits().max_J)+0.001
 
 
 func _settled(roll: Dictionary, notes: Dictionary) -> bool:
@@ -193,6 +203,7 @@ func _bolt_credit(id: String) -> void:
 	var a: Creature = d.active[0]
 	var w := _watch_sweep(pairs_in(d), d.caster, a, id, "bolt")
 	var c := await cast_at(d, a, BOOK[id])
+	_read_carrier(roll, c)
 	if _paid_in_room(d, c, w, id, "bolt"):
 		var notes: Dictionary = c.told
 		var removed := await until(4 * HZ, func(): return _sweep_loss(w, instance_from_id(int(w.target)) as Creature) and _rider(notes, roll, w.target, false))
@@ -207,6 +218,7 @@ func _crowded(id: String) -> void:
 	var f := d.wizard.f
 	var w := _watch_sweep(pairs_in(d), d.caster, near_, id, "imbue")
 	var c := await coat_in_room(d, near_, BOOK[id])
+	_read_carrier(roll, c)
 	if not _paid_in_room(d, c, w, id, "imbue") or not t.check(c.lasting and _armed(c, id) and not w.affected and w.struck.is_empty(), id + " ready for a blow"):
 		await shut(d)
 		return
@@ -268,6 +280,7 @@ func _guarded_credit(id: String) -> void:
 	await Kit.steps(self, 22)
 	var before := cs.events.size()
 	var c := await rival_casts(m, BOOK[id])
+	_read_carrier(roll, c)
 	var paid := cs.events.slice(before).filter(func(e: CastEvent): return e.blood_debt > 0.0 or e.mana_before > e.mana_after)
 	if t.check(not watch.is_empty() and _mana(c, id, "bolt") and paid.size() == 1
 			and paid[0] == c.ev and c.ev.caster == m.wizard(1) and c.source == m.wizard(1).f,

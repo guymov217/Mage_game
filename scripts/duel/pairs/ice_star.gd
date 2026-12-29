@@ -8,6 +8,7 @@ var stars: Array = []                # {on: Lodged or null, at, out, spikes: [{d
 var mine := {}                       # the raised star on its stalk
 var _tick := 0.0
 var _grown := {}
+var _shard_reply := {}
 
 
 func release_look() -> Dictionary:
@@ -15,7 +16,7 @@ func release_look() -> Dictionary:
 
 
 func busy() -> bool:
-	return age < 0.4 or not stars.is_empty() or not mine.is_empty()
+	return not _shard_reply.is_empty() or age < 0.4 or not stars.is_empty() or not mine.is_empty()
 
 
 # ------------------------------------------------------------------------------------------------ forms
@@ -78,6 +79,13 @@ func raise() -> void:
 
 func imbue() -> void:
 	set_coat(func(h: HitEvent, part: VoxelPart) -> void:
+		if get_meta(&"rolled_receipt","")=="ice+chaos" and trial_id>0:
+			# Consume this mantle here. The shard flies next step, after
+			# the incoming hit queue has left the wizard.
+			coat = 0.0
+			note("shed",age)
+			_shard_reply = coat_hit(h,part.global_position)
+			return
 		if age - float(told.get("shed", -1.0)) < 0.5:
 			return
 		coat = maxf(0.01, coat - spec.duration_s * 0.5)
@@ -177,7 +185,45 @@ func _stand(at: Vector3, out: Vector3, k: float, life: float, wait: float) -> vo
 		home.scar.mark(at, 0.5 * k, "frost")
 
 
+func _return_shard(reply: Dictionary) -> void:
+	if not is_instance_valid(source) or not source.alive or reply.beast==0:
+		return
+	for f: Fighter in others():
+		if not coat_from(f,reply) or _allied_summon(f) or not is_instance_valid(f.torso):
+			continue
+		var origin: Vector3 = reply.at
+		var way := origin.direction_to(f.torso.global_position)
+		var at := origin+way*0.5
+		if way.is_zero_approx() or not sees(origin,at):
+			return
+		var shard := throw_body("ice",budget*0.25,_answer_contact.bind(reply),_shard.bind(0.55),at,way,float(cfg.spike_mps))
+		if shard!=null:
+			# The first surface owns the only blow. A crossing bystander
+			# can stop the shard but cannot inherit the return.
+			shard.hits = 1
+		return
+
+
+func _answer_contact(p: SolidPieces.Piece,hit: Dictionary,reply: Dictionary) -> void:
+	if retired or not hit.get("first",false) or p.cast!=cast_id or p.caster!=source or p.get_meta(&"unique_pair")!=self:
+		return
+	p.state = SolidPieces.GONE
+	if p.ward_hit or hit.get("ward",false) or hit.get("curtain",false):
+		return
+	var f: Fighter = hit.get("fighter")
+	var part: VoxelPart = hit.get("part")
+	if not coat_from(f,reply) or not home.can_hit(f) or _allied_summon(f) or not is_instance_valid(part) or part.fighter!=f:
+		return
+	if warded(f,hit.dir,hit.at,"ice") or blow(f,part,hit.at,hit.dir,budget*0.25,"ice","stab")==null:
+		return
+	_stabbed(p,hit,0.5)
+
+
 func work(dt: float) -> void:
+	if not _shard_reply.is_empty():
+		var reply := _shard_reply
+		_shard_reply = {}
+		_return_shard(reply)
 	_tick -= dt
 	var jet := stream(dt)
 	if not jet.is_empty() and _tick <= 0.0:

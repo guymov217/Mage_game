@@ -45,7 +45,7 @@ func _pool(at: Vector3) -> void:
 		return
 	var pt := ground(at)
 	if pt.is_finite() and sees(at+UP*0.12,pt+UP*0.13):
-		var patch: Dictionary = home.water_floor.lay(pt,float(cfg.pool_m),float(cfg.pool_s))
+		var patch: Dictionary = home.water_floor.lay_flood(pt,float(cfg.pool_m),float(cfg.pool_s))
 		if not patch.is_empty():
 			spill = true
 			note("flood",patch)

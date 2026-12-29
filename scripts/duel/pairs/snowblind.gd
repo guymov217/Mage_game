@@ -15,6 +15,11 @@ var trap := {}
 var hold_t := -1.0
 var _tick := 0.0
 var armour := 0.0
+const Sleeve := preload("res://scripts/duel/pairs/pair_forms.gd")
+var _glare_reply := {}
+var coat: float:
+	get:
+		return armour
 var _dull := 0.0                     # shadow in the way: the flash carries no blindness until then
 var vox: VoxelShape
 var lamps: Array = []
@@ -108,6 +113,19 @@ func imbue() -> void:
 
 
 func _armour_struck(h: HitEvent, f: Fighter, part: VoxelPart, _res: Dictionary) -> void:
+	if get_meta(&"rolled_receipt","")=="ice+chaos":
+		if armour<=0.0 or f!=source or f.untouchable or not Sleeve.robe_contact(_res):
+			return
+		if h.has_meta(&"attacking_creature"):
+			var beast := instance_from_id(int(h.get_meta(&"attacking_creature"))) as Creature
+			if not is_instance_valid(beast) or _allied_summon(beast):
+				return
+		elif h.caster_id==f.slot or SpellHits.teammate(h.caster_id,f):
+			return
+		armour = 0.0
+		note("shed",age)
+		_glare_reply = Sleeve.coat_hit(h,part.global_position)
+		return
 	if armour <= 0.0 or f != source or h.caster_id == source.slot or told.has("flash"):
 		return
 	_flash(part.global_position, float(cfg.armour_reach_m), float(cfg.flash_s))
@@ -132,7 +150,7 @@ func _stabbed(p: SolidPieces.Piece, hit: Dictionary) -> void:
 
 
 ## The light goes off at `at`. What it does to each pair of eyes depends on how much ice stands round THEM.
-func _flash(at: Vector3, r: float, base_s: float, known := []) -> void:
+func _flash(at: Vector3, r: float, base_s: float, known := [], sender: Dictionary = {}) -> void:
 	note("flash", at)
 	flashes.append({"at": at, "to": at, "t": 0.0, "wait": 0.0, "kind": "burst"})
 	cue("snow_flash", at)
@@ -142,6 +160,8 @@ func _flash(at: Vector3, r: float, base_s: float, known := []) -> void:
 		note("dulled", at)
 		return
 	for f: Fighter in others():
+		if not sender.is_empty() and (not Sleeve.coat_from(f,sender) or friend(f) or _allied_summon(f)):
+			continue
 		var eyes := _eyes(f)
 		if (flat_gap(f, at) if f is Creature else eyes.distance_to(at)) > r or not (eyes.distance_to(at) < 0.8 or sees(at.lerp(eyes, 0.1), eyes)):
 			continue
@@ -220,6 +240,11 @@ func ice_points() -> Array:
 
 
 func step(dt: float) -> void:
+	if not _glare_reply.is_empty():
+		var reply := _glare_reply
+		_glare_reply = {}
+		if not retired and is_instance_valid(source) and source.alive:
+			_flash(reply.at,float(cfg.armour_reach_m),float(cfg.flash_s),[],reply)
 	for x: Dictionary in flashes:
 		x.wait = float(x.wait) - dt
 		if float(x.wait) <= 0.0:
@@ -328,7 +353,7 @@ func shade(at: Vector3, _r: float) -> void:
 
 func over() -> bool:
 	return age > 0.3 and flashes.is_empty() and sheets.is_empty() and walls.is_empty() and masks.is_empty() and trap.is_empty() and hold_t < 0.0 \
-		and armour <= 0.0 and not shards.any(func(p): return p != null and p.in_flight())
+		and armour <= 0.0 and _glare_reply.is_empty() and not shards.any(func(p): return p != null and p.in_flight())
 
 
 # ------------------------------------------------------------------------------------------------ the look

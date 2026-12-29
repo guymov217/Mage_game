@@ -80,6 +80,27 @@ func _watch_sweep(home: Node, pen: Caster, target: Fighter, id: String, form: St
 		if cast.ev.stroke == null or not home.room.spent(cast.ev):
 			return
 		witness.release = cast.get_instance_id()
+		if id in ["fuel_roll","frost_draw","painted_hand","wind_draw","backdraft_lots","prism_core"] and not seen_target is Creature and form!="imbue":
+			# Delayed draws have no child when the stroke ends. Keep the
+			# actual native account alive even if the node retires on impact.
+			var account := {"plays":0,"budget":0.0,"debited":{},"metered":false,"landed":0.0}
+			witness.account = account
+			cast.child_entered_tree.connect(func(node: Node) -> void:
+				var child := node as SweepCast
+				if child==null:
+					return
+				account.plays += 1
+				if child.source!=cast.source or child.ev!=cast.ev or child.cast_id!=cast.cast_id or child.trial_id!=cast.trial_id \
+						or child.spec.form!=form or child.get_meta(&"rolled_receipt","")!=subject+"+"+payload \
+						or child.budget<=0.0 or child.budget>cast.budget+0.001 or child.budget>float(home.room.limits().max_J)+0.001:
+					return
+				account.budget = child.budget
+				account.cast = child.cast_id
+				account.trial = child.trial_id
+				account.native = child.get_instance_id()
+				if "_given" in child:
+					account.debited = child.get("_given")
+					account.metered = true)
 		if id=="tremor" and form in ["burst","nova"] and seen_target is Creature:
 			const Support := preload("res://scripts/duel/pairs/fault_line.gd")
 			var start := cast.feet_point()
@@ -107,7 +128,13 @@ func _watch_sweep(home: Node, pen: Caster, target: Fighter, id: String, form: St
 	else:
 		home.court.hits.landed.connect(func(hit: HitEvent, body: Fighter, _p: VoxelPart, _res: Dictionary) -> void:
 			if body.get_instance_id() == witness.target and hit.caster_id == owner_slot and hit.get_meta(&"pair", "") == subject + "+" + payload:
-				witness.landed = true)
+				witness.landed = true
+				if witness.has("account") and is_instance_valid(_p) and _p.fighter==body and not _res.is_empty() and hit.momentum()>0.0:
+					var observed: Dictionary = witness.account
+					if hit.has_meta(&"rolled_native") and (hit.get_meta(&"rolled_native")!=observed.get("native")
+							or hit.get_meta(&"rolled_cast_id",-1)!=observed.get("cast") or hit.get_meta(&"rolled_trial",-1)!=observed.get("trial")):
+						return
+					observed.landed += hit.momentum())
 	return witness
 
 
@@ -140,9 +167,21 @@ func _sweep_loss(witness: Dictionary, a) -> bool:
 
 
 ## Every form of `ids` on a man: it moves him, takes matter, and leaves him alive.
+func _be_diagnostic_form(id: String, kind: String, form: String) -> bool:
+	if not "--diag-cases-only" in OS.get_cmdline_user_args() or not OS.has_environment("ORDAN_BE_FORMS"):
+		return true
+	var key := id + "/" + kind + "/" + form
+	if not key in OS.get_environment("ORDAN_BE_FORMS").split(","):
+		return false
+	print("BE_FORM ", key)
+	return true
+
+
 func forms_on_a_man(ids: Array) -> void:
 	for id: String in ids if ONLY == "" else [ONLY]:
 		for form: String in Pairs.forms_of(BOOK[id]):
+			if not _be_diagnostic_form(id, "duel", form):
+				continue
 			await _form(id, form)
 
 
@@ -353,6 +392,20 @@ func _form(id: String, form: String) -> void:
 			t.check(told.has("pinned") and told.has("released"), form+" pins and releases the wizard")
 		if id=="clapstones" and form!="imbue":
 			t.check(told.has("lifted") and told.has("clapped"),id+" "+form+" loaded clap reached the rival")
+		if witness.has("account"):
+			var account: Dictionary = witness.account
+			var impulse: float = account.landed
+			J = account.budget
+			t.check(account.plays==1 and is_finite(impulse) and impulse>0.0 and impulse<=J+0.001,
+				"%s %s one paid native body, landed %.3f of %.3f" % [id,form,impulse,J])
+			# Physical shards and direct stabs use HitQueue instead of
+			# PairForms.blow. Measure accepted momentum on this rival.
+			if account.metered:
+				given = account.debited
+				t.check(float(given.get(recipient_id,0.0))>0.0 and impulse<=float(given.get(recipient_id,0.0))+0.001,
+					"%s %s debit covers the actual impact" % [id,form])
+			else:
+				given = {recipient_id:impulse}
 		var spent: float = given.get(f.get_instance_id(), 0.0)
 		for body_id: int in given:
 			var total: float = given[body_id]
@@ -387,11 +440,13 @@ func forms_on_a_beast(ids: Array) -> void:
 		for form: String in Pairs.forms_of(BOOK[id]):
 			if form in ["bolt", "imbue"]:      # (the Bolt has its own tests; a Mantle answers whoever strikes its owner)
 				continue
+			if not _be_diagnostic_form(id, "toad", form):
+				continue
 			var d := await room("alchemy_toad")
 			var a: Creature = d.active[0]
 			var way := (d.player() - a.pos()).slide(UP).normalized()
 			var gap := 2.4 if form in ["nova", "burst"] else 5.0
-			if (id=="retriever" and form=="nova") or (id in ["locked_fold","mockingbird","mender","shuffle_pack","flanker"] and form=="burst"):
+			if (id=="retriever" and form=="nova") or (id in ["locked_fold","mockingbird","mender","shuffle_pack","flanker","painted_hand"] and form=="burst"):
 				# Give the charging hull or the diving bird a clear approach.
 				gap = 3.55
 			if id=="tremor" and form in ["burst","nova"]:

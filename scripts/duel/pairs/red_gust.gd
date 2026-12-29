@@ -175,7 +175,10 @@ func _return_to_sender() -> void:
 		if coat_from(f, reply) and eligible(f):
 			var at := skin_at(f, reply.at)
 			if contact(f, q[2], at, at - (reply.at as Vector3), reply.at):
-				note("returned", f)
+				if get_meta(&"rolled_receipt", "") == "air+chaos":
+					note("returned", f.get_instance_id())
+				else:
+					note("returned", f)
 			break
 
 

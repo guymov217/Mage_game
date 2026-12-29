@@ -126,7 +126,10 @@ func _windward(f: Fighter, way: Vector3, from: Vector3) -> VoxelPart:
 
 
 func on_skin(f: Fighter, _hit: VoxelPart, at: Vector3, dir: Vector3, origin: Vector3) -> void:
-	note("pressure", f)
+	if get_meta(&"rolled_receipt", "") == "air+chaos":
+		note("pressure", f.get_instance_id())
+	else:
+		note("pressure", f)
 	var p := _windward(f, dir, origin)
 	if p == null:
 		splash(at, -dir + UP, 6, 1.8, 0.05, Art.IVORY)

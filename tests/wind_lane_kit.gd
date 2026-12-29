@@ -100,6 +100,11 @@ func _wind_cloth(id: String, close: bool, measure: bool) -> void:
 		var marks: Dictionary = c.told
 		var applied := []
 		c.body_affected.connect(func(who: Fighter): applied.append(who.get_instance_id()))
+		if id=="tide_dice" and close:
+			# The native jet reaches 1.60 m. The other sleeve fixtures
+			# start at 1.61 m before allowing for the wand hand.
+			f.teleport(foot_of(me) + Vector3.RIGHT * 1.29, true)
+			await Kit.steps(self, 9)
 		if id in ["wild_deck","paper_menagerie"] and close:
 			# The paper animal answers at contact distance. After both
 			# stances settle, put the actual attacker within reach.

@@ -22,6 +22,7 @@ var jets: Array[Dictionary] = []
 var post := Vector3.INF
 var _beam := {}
 var _trail := Vector3.INF
+var _tide_reply := {}
 var _spray := 0.0
 var _cast_from := Vector3.ZERO
 
@@ -38,7 +39,7 @@ func release_look() -> Dictionary:
 
 
 func busy() -> bool:
-	return not slides.is_empty() or not lane.cells.is_empty() or not gates.is_empty() or post.is_finite() or not jets.is_empty()
+	return not _tide_reply.is_empty() or not slides.is_empty() or not lane.cells.is_empty() or not gates.is_empty() or post.is_finite() or not jets.is_empty()
 
 
 ## Shared with UniquePairs.soaked. Only test our own cells here.
@@ -180,11 +181,15 @@ func rune() -> void:
 func imbue() -> void:
 	_trail = _cast_from
 	_pour(_trail,_trail,float(cfg.lane_m))
-	set_coat(func(_h: HitEvent, _part: VoxelPart) -> void:
+	set_coat(func(h: HitEvent, _part: VoxelPart) -> void:
 		if retired or not is_instance_valid(source):
 			return
-		# A blow shakes a pool loose. The coat spends itself only on a grip.
+		# Plain Undertow spends its coat only on a grip. A Tide Dice
+		# return spends one draw on the exact attacker after the queue.
 		var at := feet_point()
+		if get_meta(&"rolled_receipt","")=="water+chaos":
+			coat = 0.0
+			_tide_reply = coat_hit(h,at)
 		_pour(at,at,float(cfg.lane_m))
 		splash(at,UP,12,2.1,0.088,Art.SPRAY,0.2,0.7)
 		note("shed",age))
@@ -331,8 +336,34 @@ func _tow(s: Dictionary, dt: float) -> void:
 				note("scraped")
 
 
+func _answer_tide() -> void:
+	var reply := _tide_reply
+	_tide_reply = {}
+	if retired or not is_instance_valid(source) or not source.alive:
+		return
+	var from := source.torso.global_position
+	var to := feet_point()
+	if not to.is_finite():
+		return
+	for found: Array in near(from,float(cfg.max_m)):
+		var f: Fighter = found[0]
+		if not coat_from(f,reply) or _allied_summon(f) or friend(f) or DuelDodge.passing(f):
+			continue
+		var p := leg(f)
+		if not is_instance_valid(p) or not sees(from,p.global_position):
+			return
+		var foot := ground(p.global_position)
+		if not foot.is_finite() or not sees(to+UP*0.3,foot+UP*0.3):
+			return
+		_jet(foot,to)
+		_seize(f,to,from.direction_to(p.global_position),float(cfg.max_m),true)
+		return
+
+
 func work(dt: float) -> void:
 	lane.step(dt)
+	if not _tide_reply.is_empty():
+		_answer_tide()
 	if retired:
 		gates.clear()
 		post = Vector3.INF

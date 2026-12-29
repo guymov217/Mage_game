@@ -54,11 +54,18 @@ func _edge_reached(p: SolidPieces.Piece, at: Vector3) -> void:
 		home.water_floor.lay(floor_, float(cfg.pool_r_m), float(cfg.pool_s))
 
 
+func _snag(h: HitEvent, sleeve: VoxelPart) -> void:
+	super(h, sleeve)
+	# Razor has already consumed the cloth and retained the sender.
+	if get_meta(&"rolled_receipt", "") == "water+chaos" and not _razor_reply.is_empty():
+		note("shed", sleeve)
+
+
 func _prepare(h: HitEvent) -> void:
 	h.can_sever = false
 	h.school = "water"
 	h.wet = clampf(float(share.get("water", 0.0)) * float(cfg.wet_k), 0.0, 1.0)
-	h.set_meta(&"pair", "water+blades")
+	h.set_meta(&"pair", get_meta(&"rolled_receipt", "water+blades"))
 	h.set_meta(&"bone_safe", true)
 
 

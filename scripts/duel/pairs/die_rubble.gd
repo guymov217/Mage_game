@@ -19,6 +19,7 @@ var fallen := []
 var laid := []
 var locations := []
 var residue := ""
+var ice_contact := {}
 
 
 func _seed() -> void:
@@ -95,10 +96,42 @@ func _landed(f: Fighter) -> void:
 func _floor_contact(p: SolidPieces.Piece,hit: Dictionary) -> void:
 	if retired or not is_instance_valid(actor) or p.cast!=cast_id or p.caster!=source or p.ward_hit:
 		return
-	if not hit.get("first",false) or hit.get("body",false) or hit.get("curtain",false):
+	if not hit.get("first",false) or hit.get("curtain",false) or not p.has_meta(&"unique_pair") or p.get_meta(&"unique_pair")!=actor:
 		return
-	if p.has_meta(&"unique_pair") and p.get_meta(&"unique_pair")==actor:
+	if not hit.get("body",false):
 		_deposit(hit.at+hit.normal*0.17)
+		return
+	# Permafrost hands its stone to SolidPieces. Its native recoil precedes
+	# HitQueue, so require the actual queued blow on this exact limb as well.
+	if caster_first or card_id!="ice" or spec.form!="bolt" or not ice_contact.is_empty() or told.has("ice_contact"):
+		return
+	var f: Fighter = hit.get("fighter")
+	var part: VoxelPart = hit.get("part")
+	if not is_instance_valid(f) or not is_instance_valid(part) or part.fighter!=f or f==source or friend(f) \
+			or hit.J<=0.0 or blocked.has(f.get_instance_id()) or struck.has(f.get_instance_id()) \
+			or actor.get_meta(&"rolled_receipt","")!="earth+chaos" or actor.cast_id!=cast_id or actor.source!=source \
+			or actor.ev!=ev or ev.get_meta(&"unique_pair",-1)!=cast_id or not home.room.spent(ev) \
+			or told.get("struck")!=f or told.get("paid_off")!=f or not p.get_meta(&"school_trial",false):
+		return
+	ice_contact = {"f":f,"part":part,"at":hit.at,"school":p.school,"form":p.form}
+	court.hits.landed.connect(_ice_landed)
+
+
+func _ice_landed(h: HitEvent, f: Fighter, part: VoxelPart, _result: Dictionary) -> void:
+	if ice_contact.is_empty() or _result.is_empty() or retired or not is_instance_valid(source) or not is_instance_valid(actor) \
+			or f!=ice_contact.f or part!=ice_contact.part or h.caster_id!=source.slot or not h.get_meta(&"school_trial",false) \
+			or h.get_meta(&"pair","")!="earth+chaos" or h.get_meta(&"rolled_native",-1)!=actor.get_instance_id() \
+			or h.get_meta(&"rolled_cast_id",-1)!=cast_id or h.get_meta(&"rolled_trial",-1)!=trial_id \
+			or h.school!=ice_contact.school or h.spell_name!=ice_contact.form or not h.point.is_equal_approx(ice_contact.at) \
+			or h.momentum()<=0.0 or h.momentum()>budget+0.001 or blocked.has(f.get_instance_id()) or struck.has(f.get_instance_id()):
+		return
+	court.hits.landed.disconnect(_ice_landed)
+	var at: Vector3 = ice_contact.at
+	ice_contact.clear()
+	struck[f.get_instance_id()] = true
+	note("ice_contact",{"part":part,"at":at,"hit":h})
+	super._landed(f)
+	_deposit(at)
 
 
 func _fragment(m: float,tint: Color,n: int) -> Array:
