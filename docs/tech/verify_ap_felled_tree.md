@@ -8,6 +8,10 @@ methods, 528 logic cases, 144 first draws and 36 games. Its AP-only games
 recorded four Felled Tree releases and two hit events. Those totals are not
 new runs here.
 
+**Final result.** All four continuous takes completed with verified
+render-profile checks. Physics passed 10/10. Live sound varied across
+three direct runs (5/6, 5/6, 6/6). No code changes or roster update.
+
 ## Reproduction
 
 After headless import, run from the repo root. Each call uses fresh user data.
@@ -71,7 +75,7 @@ readability of the discharge only. A fall at that range is unconfirmed.
   In the repeat both Wards lost 28.75 HP with a crack and zero body hits.
   Ray drained 4.616192 additional mana, faded at 49 and stopped at 59
   after release at frame 48. The duel and toad took two Ray hits each.
-  The batch's [36/36](ap_live_sound.md) did not reproduce in this selection.
+  See the later repeat below and the [batch result](ap_live_sound.md).
 - AVI measurements use ffprobe and decoded stereo PCM sample peaks in
   dBFS. Score checks compare mono 8 kHz mix and local OGG openings by
   normalized cross-correlation, 2 s for A and 0.65 s for B. These check
@@ -117,7 +121,7 @@ before starting standard. Software rendering slowed further under load.
   samples and eight effect frames (68–75). Decoded MJPEG frames 62, 66,
   69, 73, 77 and 84 show the short wand glyph, immediate target connection,
   offset floor warning, then the opponent going over to screen right.
-- In-progress Ray contact spans ran from frame 96 through 144 inclusive,
+- Ray contact spans ran from frame 96 through 144 inclusive,
   projected lengths 953–1011 px. I decoded the AVI images with frame
   numbers starting at 1. All 49 had gold pixels (R>210, G>130, B<85)
   in all 800 columns x=400…1199 within y=300…639. This measures central
@@ -168,4 +172,27 @@ is unproven. The diagnostic is excluded from the three ordinary attempts.
 ```
 observer log SHA-256 6853785e3419e58eb7fb2c802f6f5945726030c8e7599f78b7dc9c5e142f8171
 third log SHA-256    acf96d07d0df79bc5ba334cddfeef182bdf1419f48fb78199bb02793cdf784a6
+```
+
+### Standard complete
+
+Exit 0 in 2,852 s. All three AP_LENS records had `profile=render` and
+`verified=true`. No FILM BAD or engine errors. Cross 385 / 432 / 595
+recorded one hit after entry, 163 lens samples, 125 victim samples and
+nine effect frames (471–479). The victim counter requires a struck limb
+and begins at contact. Its first 38 frames precede the hit. Frames 435,
+458, 469 and 471 show the orange row arming white, the approach and then
+contact. A pillar masks part of the right side. The strip and recoil stay
+readable. At 510 the row has vanished and the rival is down. At 540 and
+588 the rival stands again. The counter and late solid cover were tested
+in physics only.
+
+597 MJPEG images, 19.900 s, PCM s16le stereo 48 kHz. Sample peak −10.56
+and RMS −28.14 dBFS, zero full-scale samples. A matched at 0.003, 5.945
+and 12.238 s (0.874–0.890). The last B transition was traced only.
+SHA-256 of private outputs
+
+```
+std.avi 622817b7c30de1448e79f363aa2cdb9b3e27ba391287b7a91b2eda8fba961fff
+std.log c5253a9364701f0bc764ed9c7cb15e33e322a680484b1eb1b5e4686600eb3f5d
 ```
