@@ -38,7 +38,7 @@ func features(dt: float) -> void:
 	var foot := feet_point()
 	var back := -flat_aim()
 	var next := ground(foot+back*0.44+UP*0.13)
-	if not source.on_ground or source.state!="stand" or is_instance_valid(source.grabbed_by) or not next.is_finite() or absf(next.y-foot.y)>0.14 or not thing_ahead(source,back).is_empty():
+	if not source.on_ground or source.state!="stand" or is_instance_valid(source.grabbed_by) or not next.is_finite() or absf(next.y-foot.y)>0.14 or not thing_ahead(source,back,0.44).is_empty():
 		hop_end = 0.0
 		note("stopped")
 		return
