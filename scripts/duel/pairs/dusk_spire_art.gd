@@ -63,7 +63,50 @@ static func _warning(out: Array, p: Vector3, axis: Vector3, u: float) -> void:
 		Stroke.line(out, tip, tip+UP*0.13, 0.041, AMBER)
 
 
+# Catch the held beam's light on the facing skin of its own smoke.
+# Neither the dark core nor the columns are cut away. Stop short of
+# the receiver so the reflection never becomes a target marker.
+static func _glints(c: Node, out: Array, first: int, a: Vector3, b: Vector3, t: float) -> void:
+	var camera := c.get_viewport().get_camera_3d() if c.is_inside_tree() else null
+	var length := a.distance_to(b)
+	if not is_instance_valid(camera) or length<=0.7:
+		return
+	var eye := camera.global_position
+	var plane := (a-eye).cross(b-eye).normalized()
+	if plane.is_zero_approx():
+		return
+	# Only cubes intersecting the plane between the eye and the jet can
+	# catch a glint. Keep ordinary 3D depth testing against all other cover.
+	var extent := plane.abs().dot(Vector3.ONE)*0.5
+	var surfaces: Array[AABB] = []
+	for j in range(first,out.size()):
+		var voxel: Array = out[j]
+		var centre: Vector3 = voxel[0]
+		var side: float = voxel[1]
+		if side<0.08 or absf(plane.dot(centre-eye))>side*extent:
+			continue
+		var box := AABB(centre-Vector3.ONE*side*0.5, Vector3.ONE*side)
+		if box.has_point(eye):
+			return
+		surfaces.append(box)
+	var span := minf(length*0.81,length-0.65)
+	var n := clampi(ceili(span/0.073),1,176)
+	for i in n:
+		var u := span*(i+0.5)/(n*length)
+		var p := a.lerp(b,u)
+		var skin := p.move_toward(eye,0.085+u*0.061)
+		for box: AABB in surfaces:
+			var near: Variant = box.intersects_segment(eye,skin)
+			if near!=null:
+				skin = near
+		if skin.distance_squared_to(eye)<0.25:
+			continue
+		var glint := pow(maxf(0.0,cos(u*32.0-t*5.0)),4.0)
+		out.append(VoxelShape.cube(skin,0.053+0.018*glint,AMBER.lerp(Color("fff0bc"),glint),1.15))
+
+
 static func draw(c: Node, out: Array) -> void:
+	var first := out.size()
 	var t: float = 0.0 if c.quiet else c.age
 	var right: Vector3 = c.flat_aim().cross(UP)
 	for q: Dictionary in c.plumes:
@@ -77,6 +120,7 @@ static func draw(c: Node, out: Array) -> void:
 	if not c.jet.is_empty():
 		var a: Vector3 = c.jet.from
 		var b: Vector3 = c.jet.to
+		_glints(c,out,first,a,b,t)
 		var n := ceili(a.distance_to(b)/0.075)
 		for i in n:
 			var u := i/float(n)
