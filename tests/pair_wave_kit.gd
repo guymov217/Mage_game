@@ -517,6 +517,17 @@ func distinct_walls(batch: Array) -> void:
 			continue
 		var cubes := []
 		c.paint(cubes)
+		if id in ["left_behind", "false_cover"]:
+			# The real stone face is a separate Breakable mesh. Reuse its
+			# exact local cubes and pose alongside the cast's painted copies.
+			var slab: Breakable = c.slab
+			if t.check(is_instance_valid(slab) and slab.is_inside_tree() and not slab.broken
+					and c.told.get("solid")==slab.pid, id+" has its own intact stone panel"):
+				var stone := []
+				c._face(stone, Vector3.ZERO, Vector3.RIGHT, true)
+				for block: Array in stone:
+					block[0] = slab.to_global(block[0])
+					cubes.append(block)
 		var mask := {}
 		var forward: Vector3 = c.flat_aim()
 		var right := forward.cross(UP)

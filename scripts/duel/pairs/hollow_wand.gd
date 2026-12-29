@@ -53,6 +53,15 @@ func setup_site(q: Dictionary) -> void:
 			note("rattle",piece.id)
 
 
+# A normally equipped wand is welded to its grip. Fighter.release
+# detaches that grip. Recheck the same weapon and side on the paid hit.
+func _held_iron(wiz: Wizard, f: Fighter, side: String, w: Weapon) -> bool:
+	return is_instance_valid(w) and w==wiz._wand and w.holder==f and wiz.wand_side()==side \
+		and wiz.held_wand()==w and f.weapons.get(side)==w and not w.freeze and w.stuck==null \
+		and w.chain_links.is_empty() and not is_instance_valid(w.chain_parent) \
+		and not f.fixed_hand[side] and not wiz.hauled.has(side)
+
+
 func _pin_contact(f: Fighter,p: VoxelPart,h: HitEvent,_d: Vector3,_k: float) -> void:
 	if f is Creature:
 		return
@@ -62,10 +71,10 @@ func _pin_contact(f: Fighter,p: VoxelPart,h: HitEvent,_d: Vector3,_k: float) -> 
 		return
 	var side := wiz.wand_side()
 	var w := wiz.held_wand()
-	if not is_instance_valid(w) or w!=wiz._wand or w.holder!=f or w.freeze or w.welded or w.stuck!=null:
+	if not _held_iron(wiz,f,side,w):
 		return
 	var arm: VoxelPart = f.arm[side].fore
-	if not is_instance_valid(arm) or arm.severed or arm.missing or arm.hanging or arm.freeze or f.fixed_hand[side] or wiz.hauled.has(side):
+	if not is_instance_valid(arm) or arm.severed or arm.missing or arm.hanging or arm.freeze:
 		return
 	if f.has_meta(BLUFF) or f.has_meta(Claim.CLAIM) or not sees(p.global_position,arm.global_position):
 		return
@@ -106,7 +115,7 @@ func _let_go(q: Dictionary) -> void:
 	var w: Weapon = q.w
 	var f: Fighter = q.f
 	var arm: VoxelPart = q.arm
-	if not eligible(f) or not Iron.iron(self,f) or q.wiz.held_wand()!=w or w.holder!=f or f.fixed_hand[q.side] or w.freeze or w.welded or w.stuck!=null or q.wiz.hauled.has(q.side):
+	if not eligible(f) or not Iron.iron(self,f) or arm.freeze or f.arm[q.side].fore!=arm or not _held_iron(q.wiz,f,q.side,w):
 		_end(q)
 		return
 	var to := _goal(w,f)

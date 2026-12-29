@@ -100,6 +100,8 @@ func test_the_same_wand_lands_and_only_one_empty_stroke_is_spent() -> void:
 		if t.check(await until(HZ*2,func():return marks.has("bluff")),"an actual iron wand pulled loose" + str(marks.keys())):
 			var q: Dictionary = c.hands[f.get_instance_id()]
 			var image: MultiMeshInstance3D = q.image
+			t.check(marks.get("magnet")==f.get_instance_id() and q.w==w and q.paid and not w.welded,
+				"the first paid magnet took exactly the held wand off its grip")
 			t.check(marks.lost==w and w.holder==null and image.multimesh==w.mm,"same iron lost, a drawing in its place")
 			t.check(not RuneTrap.claim_control(f,0.1),"one control immunity")
 			var h := ci.wand_hand()
