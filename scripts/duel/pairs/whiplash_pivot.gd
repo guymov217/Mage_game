@@ -23,6 +23,10 @@ static func low(body: Fighter) -> bool:
 ## Check at the back and both shoulders. A step, shin-high rubble or a
 ## column really stops the turn. Rays use only solid geometry.
 static func braced(body: Fighter, way: Vector3, reach: float) -> bool:
+	if body.has_meta(&"ord_jelly_thread"):
+		var jelly: Node = body.get_meta(&"ord_jelly_thread").get_ref()
+		if is_instance_valid(jelly) and jelly.unsteady(body):
+			return false
 	if body is Creature:
 		return false
 	var side := way.cross(UP)

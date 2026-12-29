@@ -835,6 +835,11 @@ func _go_out(ev: CastEvent) -> void:
 			lamp_side.launch_half(wizard.f,wizard.wand_side(),ev)
 			if spec.form == "beam" and not _beam.is_empty():
 				_beam.dir = ev.aim_dir
+	if not spec.backfire and spec.form in ["bolt","beam","burst"] and is_instance_valid(wizard) and is_instance_valid(wizard.f) and wizard.f.has_meta(&"ord_jelly_thread"):
+		var jelly: Node = wizard.f.get_meta(&"ord_jelly_thread").get_ref()
+		if is_instance_valid(jelly):
+			ev.aim_dir = jelly.tilt(wizard.f,ev.aim_dir,wizard.wand_side())
+			ev.lock_point = ev.tip+ev.aim_dir*ev.tip.distance_to(ev.lock_point)
 	if spec.form == "wall":
 		_raised_wall(ev)
 	if show_placeholder and wizard.get_parent() != null:
@@ -1071,6 +1076,11 @@ func crosshair_point(_t: float = 0.0) -> Vector3:
 func beam_aim(_t: float = 0.0) -> Vector3:
 	if _beam.is_empty():
 		return crosshair_point()
+	if is_instance_valid(wizard) and is_instance_valid(wizard.f) and wizard.f.has_meta(&"ord_jelly_thread"):
+		var jelly: Node = wizard.f.get_meta(&"ord_jelly_thread").get_ref()
+		if is_instance_valid(jelly):
+			var raised: Vector3 = jelly.tilt(wizard.f,_beam.dir,wizard.wand_side())
+			return wizard.tip()+raised*float(_beam.dist)
 	return wizard.tip() + (_beam.dir as Vector3) * float(_beam.dist)
 
 

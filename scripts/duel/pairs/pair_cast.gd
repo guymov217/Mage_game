@@ -300,6 +300,18 @@ func pay_off_at(f: Fighter, way: Vector3, dv: float, look: Dictionary, school: S
 
 
 func hold(f: Fighter, at: Vector3, seconds: float, look := {}) -> Grip:
+	if is_instance_valid(f):
+		var hooked: Array = look.get("limbs", [])
+		if hooked.is_empty():
+			hooked = RuneTrap.shins_of(f)
+		for limb: VoxelPart in hooked:
+			if is_instance_valid(limb) and limb.has_meta(&"ord_fish_skin"):
+				seconds *= Tuning.f("combo.fish.grip_mult")
+				if seconds < 0.08:
+					return null
+				break
+	if is_instance_valid(f) and f.has_meta(&"ord_scale_coat"):
+		return null
 	if not is_instance_valid(f) or not f.alive or f.state != "stand" or Knockback.guarded(f) or not RuneTrap.claim_control(f, seconds):
 		return null
 	var g := Grip.new()

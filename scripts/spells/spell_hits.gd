@@ -247,6 +247,10 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 		return {"side": [], "cocoon": true}
 	if turned_by_ice(part, ev.kind, ev.school):
 		return {"side": [], "blocked": true, "deflected": true}
+	if ev.kind == "cut" and f.has_meta(&"ord_locked_fold") and not f is Creature:
+		var scales: Node = f.get_meta(&"ord_locked_fold").get_ref()
+		if is_instance_valid(scales) and scales.turn_cut(f, part, ev, ev.momentum() if J < 0.0 else J):
+			return {"side": [], "blocked": true, "deflected": true}
 	if ev.kind == "blunt" and part.has_meta(&"clot_cuff") and not f is Creature:
 		var cuff: Variant = part.get_meta(&"clot_cuff")
 		if is_instance_valid(cuff) and cuff.absorb(ev, part, J):
