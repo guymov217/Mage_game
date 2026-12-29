@@ -3,6 +3,7 @@ extends "res://scripts/duel/pairs/menagerie_draw.gd"
 ## spend its own reserved share on the exact limb the native impact hit.
 var bitten := {}
 var teeth := []
+var closing := {}
 
 
 func _play(card: Dictionary,index: int,total: int) -> void:
@@ -33,17 +34,52 @@ func _landed(f: Fighter) -> void:
 		if dir.is_zero_approx():
 			dir = flat_aim()
 		bitten[id] = true
-		var h := strike(f,q.p,q.a,dir.normalized(),budget*float(cfg.fang_k),"beasts","cut")
-		if h==null:
+		# HitQueue combines simultaneous blows on the same part. Close the
+		# tooth only after the original paid blow has actually landed.
+		if not q.has("impact") or not is_instance_valid(HitQueue.current):
 			return
+		closing[id] = {"impact":q.impact,"p":q.p,"f":f,"local":q.p.to_local(q.a),
+			"d":dir.normalized(),"until":age+0.25,"landed":false}
+		if not HitQueue.current.landed.is_connected(_on_body_blow):
+			HitQueue.current.landed.connect(_on_body_blow)
+		return
+
+
+func _on_body_blow(h: HitEvent, f: Fighter, p: VoxelPart, result: Dictionary) -> void:
+	var q: Dictionary = closing.get(f.get_instance_id(),{})
+	if not q.is_empty() and q.impact==h and q.p==p and not result.is_empty():
+		q.landed = true
+
+
+func step(dt: float) -> void:
+	super(dt)
+	if retired or closing.is_empty():
+		return
+	for id: int in closing.keys():
+		var q: Dictionary = closing[id]
+		if not q.landed and age<q.until:
+			continue
+		closing.erase(id)
+		if not q.landed or not is_instance_valid(q.f) or not is_instance_valid(q.p):
+			continue
+		var f: Fighter = q.f
+		var p: VoxelPart = q.p
+		if not f.alive or p.fighter!=f or p.severed or p.missing or blocked.has(id) or not home.can_hit(f) or DuelDodge.passing(f):
+			continue
+		var at := p.to_global(q.local)
+		var dir: Vector3 = q.d
+		var h := strike(f,p,at,dir,budget*float(cfg.fang_k),"beasts","cut")
+		if h==null:
+			continue
 		h.set_meta(&"bone_safe",true)
 		h.set_meta(&"school_trial",true)
 		h.set_meta(&"crush",float(cfg.fang_m))
-		SpellHits.set_edge(h,dir.normalized().cross(UP)*0.09)
-		teeth.append({"at":q.a,"d":dir.normalized(),"start":age})
-		note("fang",q.p)
-		cue("impact_air_body",q.a)
-		return
+		SpellHits.set_edge(h,dir.cross(UP)*0.09)
+		teeth.append({"at":at,"d":dir,"start":age})
+		note("fang",p)
+		cue("impact_air_body",at)
+	if closing.is_empty() and is_instance_valid(HitQueue.current) and HitQueue.current.landed.is_connected(_on_body_blow):
+		HitQueue.current.landed.disconnect(_on_body_blow)
 
 
 func _marks(out: Array) -> void:
