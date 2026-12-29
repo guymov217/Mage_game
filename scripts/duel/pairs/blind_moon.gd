@@ -216,6 +216,20 @@ func _crescent(out: Array,a: Vector3,d: Vector3,r: float) -> void:
 
 
 func paint(out: Array) -> void:
+	if not retired and held>=0.0 and not jet.is_empty():
+		var origin: Vector3 = jet.from
+		var stop: Vector3 = jet.to
+		var side_ray := origin.direction_to(stop).cross(UP).normalized()
+		var count_ray := clampi(ceili(origin.distance_to(stop)/0.076),1,192)
+		var pulse_ray := 0.0 if quiet else age*5.2
+		for i_ray in count_ray:
+			var u_ray := (i_ray+0.5)/count_ray
+			var point_ray := origin.lerp(stop,u_ray)
+			var lit_ray := fposmod(u_ray*4.0-pulse_ray*0.43,1.0)<0.22
+			out.append(VoxelShape.cube(point_ray,0.094 if lit_ray else 0.080,LILAC if lit_ray else EDGE,1.32 if lit_ray else 0.86))
+			if i_ray%2==0:
+				var curl := side_ray*cos(pulse_ray+u_ray*17.0)+UP*sin(pulse_ray+u_ray*17.0)
+				out.append(VoxelShape.cube(point_ray+curl*0.106,0.069,SHADE,0.18))
 	for q: Dictionary in gates:
 		var a: Vector3 = q.at
 		var r := _radius(q)

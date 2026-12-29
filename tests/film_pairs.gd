@@ -126,6 +126,11 @@ var _cover_profile := false
 const KILN := ["fire+alchemy","alchemy+fire","water+alchemy","alchemy+water","earth+alchemy","alchemy+earth"]
 const QUILL := ["air+alchemy","alchemy+air","ice+alchemy","alchemy+ice","telekinesis+alchemy","alchemy+telekinesis"]
 const TEMPER := ["blades+alchemy","alchemy+blades","fire+size","size+fire","water+size","size+water"]
+const AV_FILM := ["size+alchemy", "nature+size", "size+nature", "animation+size", "size+animation", "levitation+shadow"]
+const AW_FILM := ["shadow+levitation", "shadow+psychic", "shadow+lightning", "lightning+shadow", "metal+shadow", "shadow+metal"]
+const VW_BENCH := ["animation+size","size+animation"]
+const VW_WISP := ["shadow+levitation","shadow+psychic","shadow+lightning"]
+var _vw_turn := false
 const AU_FILM := ["size+illusion", "chaos+size", "size+chaos", "light+size", "size+light", "alchemy+size"]
 const AT_FILM := ["size+gravity", "sound+size", "size+sound", "space+size", "size+space", "illusion+size"]
 const AS_FILM := ["earth+size", "size+earth", "size+arcane", "time+size", "size+time", "gravity+size"]
@@ -209,6 +214,14 @@ func _physics_process(_dt: float) -> void:
 		if _drawing or _stands:
 			# Rush the attacker after the first hit along the
 			# same lane. No target transform or velocity is substituted.
+			if _vw_turn:
+				# Actual opponent looks away and backs into the wall.
+				var delta_vw := m.wizard(0).f.torso.global_position-foe.f.torso.global_position
+				var yaw_vw := atan2(delta_vw.x,delta_vw.z)+PI
+				m.inputs[1].cam.yaw = yaw_vw
+				foe.face_yaw = yaw_vw
+				m.inputs[1].move_axis = Vector2(0.0,-1.0) if clock<_step_in_until else Vector2.ZERO
+				return
 			m.inputs[1].move_axis = Vector2(0.0,1.0) if clock<_step_in_until else Vector2.ZERO
 			if _stands and not _cover_profile and not _drawing and not (pairs_of(m) != null and pairs_of(m).blinded(foe.f)):
 				aim_at(m, m.wizard(0).f.torso.global_position, 1)
@@ -282,6 +295,12 @@ func _run() -> void:
 	if OS.get_environment("PAIR_SCENE") in ["caliper","caliper_standard"]:
 		hour_set = CALIPER
 		hour_demo = true
+	if OS.get_environment("PAIR_SCENE") in ["av_standard","av_ray"]:
+		hour_set = AV_FILM
+		hour_demo = true
+	if OS.get_environment("PAIR_SCENE") in ["aw_standard","aw_ray"]:
+		hour_set = AW_FILM
+		hour_demo = true
 	if OS.get_environment("PAIR_SCENE") in ["au_standard","au_ray"]:
 		hour_set = AU_FILM
 		hour_demo = true
@@ -333,7 +352,7 @@ func _run() -> void:
 		var blade := OS.get_environment("PAIR_SCENE") == "wounds" and _pair_id in ["blades+blood", "blood+blades"] and not film_endings and OS.get_environment("CAST") == ""
 		var pressure := OS.get_environment("PAIR_SCENE") == "pressure" and PRESSURE.has(_pair_id) and not film_endings and OS.get_environment("CAST") == ""
 		var fresh := stock or blade or pressure or ((cover or echo_demo or hour_demo) and OS.get_environment("CAST")=="")
-		if OS.get_environment("PAIR_SCENE") in ["quill_ray","ap_ray","aq_ray","ar_ray","as_ray","at_ray","au_ray"]:
+		if OS.get_environment("PAIR_SCENE") in ["quill_ray","ap_ray","aq_ray","ar_ray","as_ray","at_ray","au_ray","av_ray","aw_ray"]:
 			if not check(OS.get_environment("CAST") in ["","0"], "one held Ray per order"):
 				continue
 			fresh = false
@@ -343,6 +362,7 @@ func _run() -> void:
 			pace = 1.0
 			clock = 0
 			_step_in_until = -1
+			_vw_turn = false
 			_since = -1.0
 			_due.clear()
 			casts_std = []
@@ -366,8 +386,8 @@ func _session(id: String, single := -1) -> void:
 	var temper_demo := OS.get_environment("PAIR_SCENE")=="temper" and id in TEMPER
 	var temper_standard := OS.get_environment("PAIR_SCENE")=="temper_standard" and id in TEMPER
 	temper_demo = temper_demo or temper_standard
-	var aq_demo := (OS.get_environment("PAIR_SCENE") in ["aq_standard","aq_ray"] and id in AQ_FILM) or (OS.get_environment("PAIR_SCENE") in ["ar_standard","ar_ray"] and id in AR_FILM) or (OS.get_environment("PAIR_SCENE") in ["as_standard","as_ray"] and id in AS_FILM) or (OS.get_environment("PAIR_SCENE") in ["at_standard","at_ray"] and id in AT_FILM) or (OS.get_environment("PAIR_SCENE") in ["au_standard","au_ray"] and id in AU_FILM)
-	var ap_ray := (OS.get_environment("PAIR_SCENE")=="ap_ray" and id in AP_FILM) or (aq_demo and OS.get_environment("PAIR_SCENE") in ["aq_ray","ar_ray","as_ray","at_ray","au_ray"])
+	var aq_demo := (OS.get_environment("PAIR_SCENE") in ["aq_standard","aq_ray"] and id in AQ_FILM) or (OS.get_environment("PAIR_SCENE") in ["ar_standard","ar_ray"] and id in AR_FILM) or (OS.get_environment("PAIR_SCENE") in ["as_standard","as_ray"] and id in AS_FILM) or (OS.get_environment("PAIR_SCENE") in ["at_standard","at_ray"] and id in AT_FILM) or (OS.get_environment("PAIR_SCENE") in ["au_standard","au_ray"] and id in AU_FILM) or (OS.get_environment("PAIR_SCENE") in ["av_standard","av_ray"] and id in AV_FILM) or (OS.get_environment("PAIR_SCENE") in ["aw_standard","aw_ray"] and id in AW_FILM)
+	var ap_ray := (OS.get_environment("PAIR_SCENE")=="ap_ray" and id in AP_FILM) or (aq_demo and OS.get_environment("PAIR_SCENE") in ["aq_ray","ar_ray","as_ray","at_ray","au_ray","av_ray","aw_ray"])
 	var ap_demo := aq_demo or ap_ray or (OS.get_environment("PAIR_SCENE")=="ap_standard" and id in AP_FILM)
 	var caliper_demo := OS.get_environment("PAIR_SCENE") in ["caliper","caliper_standard"] and id in CALIPER or ap_demo
 	var plan: Dictionary = REMAINS.get(id, REMAINS_V.get(id, {}))
@@ -454,6 +474,8 @@ func _session(id: String, single := -1) -> void:
 		_cover_watch(id,live)
 	if echo_close or hour_close or kiln_demo or quill_demo or temper_demo or caliper_demo:
 		_echo_watch(id,live)
+	if aq_demo and id in ["metal+shadow","shadow+metal"]:
+		m.wizard(1).f.set_armor_pieces(["lorica","manica","greaves"])
 	if aq_demo and id=="size+metal" and "close" in casts[0]:
 		m.wizard(1).f.set_armor_pieces(["lorica","manica"])
 	if kiln_demo and "close" in casts[0]:
@@ -680,6 +702,8 @@ func _session(id: String, single := -1) -> void:
 			if ap_ray:
 				live.take = "ray"
 			_caliper_stage(id,foe,live)
+		if aq_demo and id in VW_BENCH:
+			await _vw_stock(id,live)
 		var before: Variant = pairs_of(m).last if pairs_of(m) != null else null
 		aim_at(m, _spot(String(row[2]), foe) if row[2] == "post" else foe.torso.global_position)
 		if "injury" in row:
@@ -842,6 +866,8 @@ func _session(id: String, single := -1) -> void:
 		# The close Waxing edge can reach the target before the ordinary sample.
 		# Observe this flight early. Keep the exact same paid release checks.
 		var receipt_tick := 1 if (aq_demo or (ap_demo and id=="size+blades")) and live.take=="close" else 6
+		if aq_demo and id in VW_BENCH and row[1]=="bolt":
+			receipt_tick = 1
 		var answer := id == "telekinesis+ice" and "close" in row
 		var replied := false
 		for i in n:
@@ -1487,6 +1513,8 @@ func _caliper_drawn(live: Dictionary, foe: Fighter) -> void:
 				if mark.due>fall.age and cam.is_position_in_frustum(mark.at+UP*0.10) and cam.is_position_in_frustum(mark.at+UP*float(fall.cfg.drop_m)):
 					live.drop_frames += 1
 					break
+	if live.has("vw"):
+		_vw_front(cam,live)
 	if live.get("aq","") in ["light+size","chaos+size"]:
 		_au_front(cam,foe,live)
 	if live.get("aq","") in ["space+size","sound+size"]:
@@ -1581,7 +1609,7 @@ func _caliper_wall_check(id: String, live: Dictionary, h: HitEvent, p: VoxelPart
 # Each Caliper shot starts a fresh duel with a real drawing. The prop is
 # physical scenery. Only the paid pair may resize, move or claim it.
 func _caliper_gap(id: String, near_shot: bool) -> float:
-	if id in AQ_FILM or id in AR_FILM or id in AS_FILM or id in AT_FILM or id in AU_FILM:
+	if id in AQ_FILM or id in AR_FILM or id in AS_FILM or id in AT_FILM or id in AU_FILM or id in AV_FILM or id in AW_FILM:
 		return _aq_gap(id,near_shot)
 	if id in AP_FILM:
 		return (3.0 if id=="size+blades" else 4.18) if near_shot else 9.83
@@ -1595,7 +1623,7 @@ func _caliper_gap(id: String, near_shot: bool) -> float:
 
 
 func _caliper_stage(id: String, foe: Fighter, live: Dictionary) -> void:
-	if id in AQ_FILM or id in AR_FILM or id in AS_FILM or id in AT_FILM or id in AU_FILM:
+	if id in AQ_FILM or id in AR_FILM or id in AS_FILM or id in AT_FILM or id in AU_FILM or id in AV_FILM or id in AW_FILM:
 		_aq_stage(id,foe,live)
 		return
 	if id in AP_FILM:
@@ -3663,7 +3691,7 @@ func _ap_ray_drawn(cam: Camera3D, foe: Fighter, live: Dictionary) -> void:
 		if cam.is_position_in_frustum(c.source.head.global_position) and cam.is_position_in_frustum(c.source.torso.global_position) \
 				and cam.is_position_in_frustum(foe.head.global_position) and cam.is_position_in_frustum(foe.torso.global_position):
 			live.render.both += 1
-	print("AU_RAY_PX " if live.get("aq","") in AU_FILM else "AT_RAY_PX " if live.get("aq","") in AT_FILM else "AS_RAY_PX " if live.get("aq","") in AS_FILM else "AR_RAY_PX " if live.get("aq","") in AR_FILM else ("AQ_RAY_PX " if live.has("aq") else "AP_RAY_PX "),live.get("aq",live.get("ap"))," ",_frame," ",start," ",end," ",contact)
+	print("AV_RAY_PX " if live.get("aq","") in AV_FILM else "AW_RAY_PX " if live.get("aq","") in AW_FILM else "AU_RAY_PX " if live.get("aq","") in AU_FILM else "AT_RAY_PX " if live.get("aq","") in AT_FILM else "AS_RAY_PX " if live.get("aq","") in AS_FILM else "AR_RAY_PX " if live.get("aq","") in AR_FILM else ("AQ_RAY_PX " if live.has("aq") else "AP_RAY_PX "),live.get("aq",live.get("ap"))," ",_frame," ",start," ",end," ",contact)
 
 
 func _ap_frame(id: String, foe: Fighter, live: Dictionary) -> void:
@@ -3812,6 +3840,15 @@ func _ap_view(id: String, foe: Fighter, live: Dictionary, cut: bool) -> void:
 		eye = focus+Vector3(-0.5,5.35,1.8)
 		lens = 73.0
 	eye.z = minf(eye.z,Tuning.f("court.size_z_m")*0.5-1.10)
+	if live.has("vw"):
+		if live.take=="ray":
+			# High three-quarter view. Look across the smoke, never through it.
+			eye = focus+Vector3(-0.32,4.95,1.8)
+			lens = 69.0
+		elif id in VW_BENCH or id in VW_WISP or id=="levitation+shadow":
+			eye = focus+Vector3(3.17 if live.take=="cross" else -2.7,1.93,2.01)
+			lens = 66.0
+		eye.z = minf(eye.z,Tuning.f("court.size_z_m")*0.5-1.10)
 	var pose := Transform3D(Basis.IDENTITY,eye).looking_at(focus,UP)
 	close.global_transform = pose if cut else close.global_transform.interpolate_with(pose,0.061)
 	close.fov = lens
@@ -3898,6 +3935,10 @@ func _ap_report(id: String, foe: Fighter, live: Dictionary, cb: Callable) -> voi
 # AQ uses the same real pen, paid controller releases, HitQueue observer,
 # camera and beam projection as AP. Only light and worn equipment are staged.
 func _aq_gap(id: String, near_shot: bool) -> float:
+	if id in AV_FILM or id in AW_FILM:
+		if OS.get_environment("PAIR_SCENE") in ["av_ray","aw_ray"]:
+			return 6.52
+		return 4.39 if near_shot else 7.48
 	if id in AU_FILM:
 		if id=="size+chaos":
 			return 3.87 if near_shot else 8.58
@@ -3927,6 +3968,13 @@ func _aq_gap(id: String, near_shot: bool) -> float:
 
 func _aq_stage(id: String, foe: Fighter, live: Dictionary) -> void:
 	live.aq = id
+	if id in AV_FILM or id in AW_FILM:
+		_vw_turn = id=="shadow+psychic"
+		live["vw"] = true
+		if id in VW_BENCH and live.take=="cross":
+			live.mid = live.before.slide(UP)+Vector3.LEFT*2.68
+		if id in ["metal+shadow","shadow+metal"]:
+			check(int(foe.armor_cells(["torso"]).on)>0,"vw actual iron "+id+" "+String(live.take))
 	if id=="size+gravity" and live.take=="cross":
 		# Begin outside the growing field. The opponent crosses using movement input.
 		live.mid = live.before.slide(UP)+Vector3.LEFT*2.46
@@ -3980,6 +4028,9 @@ func _aq_stage(id: String, foe: Fighter, live: Dictionary) -> void:
 
 
 func _aq_release(id: String, c: Node, live: Dictionary) -> void:
+	if live.has("vw"):
+		_vw_release(id,c,live)
+		return
 	var read: RecognitionResult = c.ev.result
 	var slot := 0 if id.begins_with("size+") else 1
 	if read==null or read.glyphs.size()!=2 or read.glyphs[slot].symbol!="less_than" or read.glyphs[slot].polarity==RecognitionResult.Polarity.REVERSED:
@@ -4093,6 +4144,9 @@ func _aq_frame(id: String, foe: Fighter, live: Dictionary) -> void:
 	live.focus_ap = Vector3.INF
 	var c: Node = live.get("actor") if is_instance_valid(live.get("actor")) else null
 	if c==null or c.cast_id!=live.wanted or c.ev!=live.receipt or c.source!=m.wizard(0).f:
+		return
+	if live.has("vw"):
+		_vw_frame(id,c,foe,live)
 		return
 	if live.take=="ray" and id in AU_FILM:
 		_au_tick(c,foe,live)
@@ -4222,7 +4276,7 @@ func _aq_frame(id: String, foe: Fighter, live: Dictionary) -> void:
 func _aq_report(id: String, foe: Fighter, live: Dictionary, cb: Callable) -> void:
 	if cb.is_valid():
 		RenderingServer.frame_post_draw.disconnect(cb)
-	var family := "au " if id in AU_FILM else "at " if id in AT_FILM else "as " if id in AS_FILM else "ar " if id in AR_FILM else "aq "
+	var family := "av " if id in AV_FILM else "aw " if id in AW_FILM else "au " if id in AU_FILM else "at " if id in AT_FILM else "as " if id in AS_FILM else "ar " if id in AR_FILM else "aq "
 	var tag := id+" "+String(live.take)
 	var profile := "headless" if DisplayServer.get_name()=="headless" else ("stills" if stills!="" else "render")
 	var stats: Dictionary = live.render
@@ -4240,7 +4294,7 @@ func _aq_report(id: String, foe: Fighter, live: Dictionary, cb: Callable) -> voi
 			and not r.get("blocked",false) and not r.get("stopped",false) and not r.get("stone",false) and not r.get("clot",false) \
 			and not r.get("cocoon",false) and not r.get("deflected",false),family+"queued receiver "+tag) and ok
 		seen[h] = true
-		var actual: Vector3 = r.get("contact_point",h.point) if id in AU_FILM else h.point
+		var actual: Vector3 = r.get("contact_point",h.point) if id in AU_FILM or live.has("vw") else h.point
 		contacts.append({"part":String(item.limb.part_name),"point":[actual.x,actual.y,actual.z],"momentum":h.momentum()})
 	var expected := 2 if id=="size+time" else 1
 	if id=="size+space":
@@ -4252,6 +4306,9 @@ func _aq_report(id: String, foe: Fighter, live: Dictionary, cb: Callable) -> voi
 	if live.take=="ray":
 		var hold: Dictionary = live.hold
 		ok = check(hold.ticks==195 and hold.contacts>=96 and hold.seconds>=1.6 and hold.released and hold.stopped,family+"controller hold "+tag) and ok
+		if id=="lightning+shadow":
+			expected += int(hold.pulses)
+			ok = check(hold.pulses>0 and notes.has("sustain"),family+"charged pulses "+tag) and ok
 		if id=="size+blood":
 			expected += int(hold.pulses)
 			ok = check(hold.pulses>0 and notes.has("sustain"),family+"confirmed blood pulses "+tag) and ok
@@ -4282,7 +4339,9 @@ func _aq_report(id: String, foe: Fighter, live: Dictionary, cb: Callable) -> voi
 	ok = check(live.response and live.effect_name!="" and not live.proof.is_empty(),family+"physical response "+tag) and ok
 	if profile=="render":
 		ok = check(stats.lens>=6 and stats.victim>=6 and live.effect_frames>=2,family+"drawn response "+tag) and ok
-		if id in ["chaos+size","light+size"] and live.take=="close":
+		if id in ["nature+size","levitation+shadow","lightning+shadow"] and live.take=="close":
+			ok = check(stats.get("front",0)>0,family+"drawn moving front "+tag) and ok
+		elif id in ["chaos+size","light+size"] and live.take=="close":
 			ok = check(stats.front>=1,family+"drawn optical or acoustic front "+tag) and ok
 		elif id=="sound+size" and live.take=="close":
 			ok = check(stats.front>=1,family+"drawn pressure front "+tag) and ok
@@ -4292,7 +4351,7 @@ func _aq_report(id: String, foe: Fighter, live: Dictionary, cb: Callable) -> voi
 			ok = check(live.drop_frames>=6,family+"drawn overhead warning "+tag) and ok
 		elif live.take=="close":
 			ok = check(stats.carrier>0,family+"drawn carrier "+tag) and ok
-	print("AU_LENS " if id in AU_FILM else "AT_LENS " if id in AT_FILM else "AS_LENS " if id in AS_FILM else "AR_LENS " if id in AR_FILM else "AQ_LENS ",JSON.stringify({"id":id,"warnings":live.get("drop_frames",0),"contacts":contacts,"angle":live.take,"form":receipt.spec.form,"serial":live.wanted,"scene":OS.get_environment("PAIR_SCENE"),
+	print("AV_LENS " if id in AV_FILM else "AW_LENS " if id in AW_FILM else "AU_LENS " if id in AU_FILM else "AT_LENS " if id in AT_FILM else "AS_LENS " if id in AS_FILM else "AR_LENS " if id in AR_FILM else "AQ_LENS ",JSON.stringify({"id":id,"warnings":live.get("drop_frames",0),"contacts":contacts,"angle":live.take,"form":receipt.spec.form,"serial":live.wanted,"scene":OS.get_environment("PAIR_SCENE"),
 		"profile":profile,"samples":stats,"physics_hz":Engine.physics_ticks_per_second,"verified":ok,"hits":live.hits.size(),"effect":live.effect_frames,
 		"first":live.get("effect_start",-1),"last":live.get("effect_end",-1),"range":live.range_aq,"entry":live.entry,"growth":live.growth,
 		"hold":live.get("hold",{}),"approach":live.get("first_approach",0.0),"response":live.effect_name,"proof":live.proof,
@@ -4302,6 +4361,11 @@ func _aq_report(id: String, foe: Fighter, live: Dictionary, cb: Callable) -> voi
 # Bigfoot inherits ForceOrder, whose stream is stored in ray. Observe the
 # actual live segment in both the physics and post-draw callbacks.
 func _film_stream(c: Node) -> Dictionary:
+	var order: String = c.spec.subject+"+"+c.spec.payload
+	if order in VW_BENCH:
+		return c.strand
+	if order in VW_WISP:
+		return c.ray
 	if c.spec.subject+"+"+c.spec.payload in AU_FILM:
 		return _au_stream(c)
 	return c.ray if c.spec.subject=="arcane" and c.spec.payload=="size" else c.jet
@@ -4958,3 +5022,231 @@ func _au_response(id: String,c: Node,foe: Fighter,live: Dictionary,hit: Dictiona
 			live.effect_name = "rubber_guard"
 	if live.focus_ap.is_finite():
 		live.response = true
+
+
+# AV and AW observe actual controllers, actor state and accepted HitQueue rows.
+# Setup uses an ordinary reachable prop. Never grant stock to the paid actor.
+func _vw_stock(id: String,live: Dictionary) -> void:
+	const Stock := preload("res://scripts/duel/pairs/prop_stock.gd")
+	var f := m.wizard(0).f
+	var spot := f.torso.global_position
+	if Stock.nearest(m.court,spot,false).is_empty():
+		var slab := BoxShape3D.new()
+		slab.size = Vector3(0.89,0.73,0.43)
+		var floor_at := spot.slide(UP)+spot.direction_to(live.before).cross(UP).normalized()*1.87
+		Breakable.make(m.court,"env_bench","wood",floor_at,0.0,slab,UP*0.37,[],{},false)
+		await Kit.steps(self,3)
+	live.stock = not Stock.nearest(m.court,f.torso.global_position,false).is_empty()
+	check(live.stock,"vw real reachable prop "+id+" "+String(live.take))
+
+
+func _vw_piece(c: Node,live: Dictionary) -> bool:
+	if c.thrown.size()!=1:
+		return false
+	var p: SolidPieces.Piece = c.thrown[0]
+	if not is_instance_valid(p) or not p.in_flight() or p.cast!=c.cast_id or p.caster!=c.source or p.get_meta(&"unique_pair",null)!=c:
+		return false
+	if c.spec.subject=="size" and not p.has_meta(&"waxing_lens") and not p.has_meta(&"ord_stool"):
+		return false
+	if not live.has("projectile"):
+		live.projectile = p
+		live.r0 = p.radius
+		live.m0 = p.mass_kg
+	if is_same(p,live.projectile) and p.radius>float(live.r0) and p.mass_kg>float(live.m0):
+		live.growth = true
+	return is_same(p,live.projectile)
+
+
+func _vw_release(id: String,c: Node,live: Dictionary) -> void:
+	var reading: RecognitionResult = c.ev.result
+	if reading==null or reading.echo or reading.quality!=RecognitionResult.Quality.CLEAN or reading.glyphs.size()!=2:
+		return
+	var a := GlyphBank.school_of(reading.glyphs[0].symbol)
+	var b := GlyphBank.school_of(reading.glyphs[1].symbol)
+	if a+"+"+b!=id or c.spec.subject+"+"+c.spec.payload!=id or c.spec.backfire:
+		return
+	if id.contains("size") and reading.glyphs[0 if a=="size" else 1].polarity==RecognitionResult.Polarity.REVERSED:
+		return
+	if id in VW_BENCH and (not live.stock or c.prop.is_empty() or not c.told.has("lifted") or c.told.has("no_prop")):
+		return
+	check(true,"vw exact glyphs "+id+" "+String(live.take))
+	if live.take=="ray":
+		live.launched = c.spec.form=="beam" and _ap_jet(c,live)
+		c.tree_exiting.connect(func() -> void:
+			if live.hold.released and c.held<0.0 and _film_stream(c).is_empty():
+				live.hold.stopped = true)
+		return
+	if live.take=="cross":
+		if c.spec.form!="wall" or not c.thrown.is_empty() or not c.struck.is_empty():
+			return
+		if id in VW_BENCH:
+			if id=="size+animation":
+				live.alarm = float(c.wall_go)
+				live.launched = c.wall_go>c.age and c.walk_start.is_finite() and c.walk_end.is_finite()
+			else:
+				live.alarm = 0.0
+				live.launched = is_instance_valid(c.gate) and not c.gate.broken
+		elif id in VW_WISP:
+			live.alarm = float(c.cfg.arm_s)
+			live.launched = c.mounts.size()>=3 and c.mounts.all(func(q): return q.alive and q.kind=="wall" and q.armed>c.age and q.at.is_finite())
+		else:
+			live.alarm = float(c.cfg.arm_s)
+			live.launched = c.marks.size()>=3 and c.marks.all(func(q): return q.due>c.age and q.at.is_finite())
+		return
+	if c.spec.form!="bolt":
+		return
+	match id:
+		"nature+size":
+			live.launched = c.thrown.is_empty() and c.trail.size()>1 and c.reach>0.0
+		"levitation+shadow":
+			live.launched = c.thrown.is_empty() and c.gates.size()==1 and c.gates[0].mode=="sail" and c.gates[0].at.is_finite()
+		"lightning+shadow":
+			live.launched = not c.legacy and c.thrown.is_empty() and not c.threads.is_empty() and c.told.has("live_wire")
+		"animation+size","size+animation":
+			live.launched = not c.wake.is_empty() and c.wake.go>c.age and c.wake.from.is_finite() and not c.wake.dir.is_zero_approx()
+		_:
+			live.launched = _vw_piece(c,live)
+
+
+func _vw_cross(id: String,c: Node,live: Dictionary) -> void:
+	if not live.has("alarm") or live.has("clear") or c.age<maxf(0.79,float(live.alarm)):
+		return
+	if id in VW_BENCH:
+		live.entry = is_instance_valid(c.gate) and not c.gate.broken and c.gate.get_meta(&"awake_wall",false) and c.cover_until>c.age
+	elif id in VW_WISP:
+		live.entry = c.mounts.size()>=3 and c.mounts.all(func(q): return q.kind=="wall" and q.alive and q.armed<=c.age and q.end>c.age)
+	elif id=="levitation+shadow":
+		live.entry = c.gates.size()>=3 and c.gates.all(func(q): return q.mode=="park" and q.end>c.age)
+	else:
+		live.entry = c.fields.size()>=3 and c.fields.all(func(q): return q.t>=live.alarm and q.end>c.age)
+	live.clear = live.hits.is_empty() and c.struck.is_empty() and not live.notes.has("pressure")
+	if live.clear and live.entry:
+		_step_in_until = clock+roundi(HZ*1.05)
+
+
+func _vw_front(cam: Camera3D,live: Dictionary) -> void:
+	if live.take!="close" or not is_instance_valid(live.get("actor")):
+		return
+	var c: Node = live.actor
+	if c.cast_id!=live.wanted or c.ev!=live.receipt or c.retired:
+		return
+	var at := Vector3.INF
+	match live.aq:
+		"nature+size":
+			if c.trail.size()>1:
+				at = c.trail.back()+UP*0.09
+		"levitation+shadow":
+			if not c.gates.is_empty() and c.gates[0].mode=="sail":
+				at = c.gates[0].at
+		"lightning+shadow":
+			if not c.threads.is_empty() and c.threads[0].points.size()>=2:
+				at = c.threads[0].points[-1]
+	if at.is_finite() and cam.is_position_in_frustum(at):
+		live.render.front = int(live.render.get("front",0))+1
+
+
+func _vw_frame(id: String,c: Node,foe: Fighter,live: Dictionary) -> void:
+	if live.take=="ray":
+		if _ap_jet(c,live):
+			live.hold.ticks += 1
+			live.hold.seconds = c.held
+			if _ap_contact(c,foe):
+				live.hold.contacts += 1
+		elif live.hold.released and c.held<0.0 and _film_stream(c).is_empty():
+			live.hold.stopped = true
+	elif live.take=="cross":
+		_vw_cross(id,c,live)
+	if live.take!="cross" and (id in VW_BENCH or live.has("projectile")):
+		_vw_piece(c,live)
+	if live.hits.is_empty():
+		return
+	var h: Dictionary = live.hits[0]
+	var p: VoxelPart = h.limb
+	if not h.queued or not is_instance_valid(p) or p.fighter!=foe or p.severed or p.missing or not foe.alive:
+		return
+	var uid := foe.get_instance_id()
+	var n: Dictionary = live.notes
+	if n.get("pressure")!=uid or n.get("paid_off")!=foe:
+		return
+	var proof := {}
+	var effect := ""
+	var focus := p.global_position
+	match id:
+		"size+alchemy":
+			const Cuff := preload("res://scripts/duel/pairs/rubber_plate.gd")
+			for q: Dictionary in c.cuffs:
+				if q.f==foe and q.p==p and q.end>c.age and Cuff.live(c,q):
+					if live.take=="cross" and (n.get("bounce")!=uid or not c.rebounded.has(uid)):
+						return
+					effect = "spring_cuff"
+					proof = {"pad_s":q.end-c.age,"bounce":n.get("bounce")==uid}
+					break
+		"nature+size":
+			if n.has("snapped") and c.changes.has(uid) and float(c.changes[uid].k)>1.0 and Knockback.body_mass(foe)>float(live.original):
+				effect = "heavy_root_snap"
+				proof = {"scale":c.changes[uid].k,"extra_kg":Knockback.body_mass(foe)-float(live.original)}
+		"size+nature":
+			if c.leaves.has(uid) and n.get("leaf")==uid:
+				var q: Dictionary = c.leaves[uid]
+				if q.f==foe and q.end>c.age and is_instance_valid(q.rod) and m.wizard(1).held_wand()==q.rod and q.rod.get_meta(&"heartwood_twigs",-1)==c.get_instance_id():
+					effect = "wand_twigs"
+					proof = {"twig_s":q.end-c.age,"wood":q.rod.material_count(["wood"])}
+		"animation+size":
+			if n.get("pinned")==uid and n.get("grown")==uid and c.holds.any(func(g): return is_instance_valid(g) and g.pair==c and g.f==foe and not g.done and g.left>0.0):
+				effect = "bench_pin"
+				proof = {"grips":c.holds.size(),"stock":live.stock}
+		"size+animation":
+			if live.take=="cross":
+				if c.tread>=0.0 and c.wall_go<0.0 and is_instance_valid(c.gate) and not c.gate.broken and c._touched.has(uid):
+					effect = "walking_cover"
+					proof = {"travel_m":c.walk_start.distance_to(c.walk_end),"stock":live.stock}
+			elif n.get("arrival_scale",0.0)>n.get("first_scale",INF) and n.get("arrival_pace",0.0)>0 and live.growth:
+				effect = "growing_stool"
+				proof = {"scale":n.arrival_scale,"initial":n.first_scale,"pace":n.arrival_pace,"stock":live.stock}
+		"levitation+shadow":
+			if n.get("blindfold")==uid and c.masks.has(uid) and c.masks[uid].end>c.age and c.home.blinded(foe):
+				effect = "moon_blindfold"
+				proof = {"veil_s":c.masks[uid].end-c.age}
+		"shadow+levitation":
+			if n.get("hop",0.0)>0.16 and foe.torso.linear_velocity.y>0.16 and foe.torso.global_position.y>float(live.before.y)+0.045:
+				effect = "smoke_lift"
+				proof = {"kick":n.hop,"rise":foe.torso.global_position.y-live.before.y,"up":foe.torso.linear_velocity.y}
+		"shadow+psychic":
+			if n.get("whisper")==uid and foe in c.ears and foe.has_meta(&"psychic_step") and not n.has("watched"):
+				var controller: Variant = foe.get_meta(&"psychic_step")
+				if is_instance_valid(controller):
+					var inverted: Vector3 = controller.drive(Vector3.RIGHT)
+					if inverted.x<0.0:
+						effect = "averted_confusion"
+						proof = {"drive":inverted.x}
+		"shadow+lightning":
+			if n.get("limp")==uid and foe.stagger>0.0 and is_instance_valid(c.court.matter):
+				var voltage := float(c.court.matter.read(p).charge)
+				if voltage>0.0:
+					effect = "charged_stagger"
+					proof = {"stagger":foe.stagger,"charge":voltage}
+		"lightning+shadow":
+			if c.trip_due.has(uid) and c.trip_due[uid]>c.age and h.event.charge_e>0.0 and n.has("live_wire") and not c.threads.is_empty():
+				var wire: Dictionary = c.threads.back()
+				if wire.end>c.age and wire.points.size()>=2:
+					effect = "live_tripwire"
+					proof = {"points":wire.points.size(),"charge":h.event.charge_e,"trip_s":c.trip_due[uid]-c.age}
+		"metal+shadow","shadow+metal":
+			const Plate := preload("res://scripts/duel/pairs/iron_shadow.gd")
+			var reg: Dictionary = c.shrouds if id=="metal+shadow" else c.weights
+			if reg.has(uid):
+				var q: Dictionary = reg[uid]
+				if q.get("f")==foe and q.end>c.age and Plate.live(q):
+					focus = q.p.global_position
+					if id=="metal+shadow" and n.get("shroud")==uid and n.get("soot_blind")==uid and c.home.blinded(foe):
+						effect = "soot_on_iron"
+					elif id=="shadow+metal" and n.get("magnetised")==uid and not q.own:
+						effect = "magnetised_plate"
+					proof = {"plate":String(q.p.part_name),"seconds":q.end-c.age}
+	if effect.is_empty() or not focus.is_finite():
+		return
+	if not live.response:
+		live.proof = proof
+		live.effect_name = effect
+		live.response = true
+	live.focus_ap = focus

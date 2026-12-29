@@ -8,6 +8,7 @@ const OAK := Color("884d34")
 const GRAIN := Color("f7d687")
 const INK := Color("442536")
 const STAR := Color("fffbd6")
+var strand := {}
 var little := false
 var walking := false
 var rest := false
@@ -240,7 +241,27 @@ func _draw_chair(out: Array,a: Vector3,s: Vector3,k: float,t: float) -> void:
 		out.append(VoxelShape.cube(seat+(s*i*0.071+UP*0.264-fore*0.028)*k,0.084*k,BRASS if i%2 else wood,0.58))
 
 
+func stream(dt: float) -> Dictionary:
+	strand = super(dt)
+	return strand
+
+
 func paint(out: Array) -> void:
+	if not retired and held>=0.0 and not strand.is_empty():
+		var origin: Vector3 = strand.from
+		var stop: Vector3 = strand.to
+		var side_ray := origin.direction_to(stop).cross(UP).normalized()
+		var count_ray := clampi(ceili(origin.distance_to(stop)/0.076),1,192)
+		var pulse_ray := 0.0 if rest else age*5.2
+		for i_ray in count_ray:
+			var u_ray := (i_ray+0.5)/count_ray
+			var point_ray := origin.lerp(stop,u_ray)
+			var lit_ray := fposmod(u_ray*4.0-pulse_ray*0.43,1.0)<0.22
+			out.append(VoxelShape.cube(point_ray,0.094 if lit_ray else 0.080,STAR if lit_ray else GRAIN,1.32 if lit_ray else 0.86))
+			if i_ray%7==3:
+				var tooth := side_ray*0.091*(1.0 if walking else -1.0)
+				out.append(VoxelShape.cube(point_ray+tooth,0.082,BRASS,0.63))
+				out.append(VoxelShape.cube(point_ray-tooth,0.052,INK,0.16))
 	if prop.is_empty() or retired:
 		return
 	var side := flat_aim().cross(UP)
