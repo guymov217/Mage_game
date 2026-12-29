@@ -13,6 +13,26 @@ func test_all_endings_on_a_moving_toad() -> void:
 	await beast_bolt_and_coat(ID)
 
 
+func test_nova_on_a_wizard() -> void:
+	await _form(ID,"nova")
+
+
+func test_nova_on_a_moving_toad() -> void:
+	var d := await room("alchemy_toad")
+	var a: Creature = d.active[0]
+	var way := (d.player()-a.pos()).slide(UP).normalized()
+	d.wizard.f.teleport(Vector3(a.pos().x,d.player().y-d.wizard.f.torso.global_position.y,a.pos().z)+way*2.4,true)
+	await Kit.steps(self,20)
+	var witness := _watch_sweep(pairs_in(d),d.caster,a,ID,"nova")
+	var c := await cast_at(d,a,BOOK[ID],"nova")
+	if t.check(not witness.is_empty(),"track this Nova") and _paid_sweep(witness,d.caster,c,ID+" nova"):
+		var marks: Dictionary = c.told
+		var landed := await _await_sweep_loss(witness,5*HZ)
+		t.check(landed and marks.get("pressure")==witness.target and marks.has("bite"),"a paid hunter removes cells from this toad")
+		print("BEAST-FORM %-12s %-6s cells %d, %s" % [ID,"nova",witness.lost,marks.keys()])
+	await shut(d)
+
+
 func test_other_seat_and_real_ward() -> void:
 	await from_the_other_seat([ID])
 	await windy_ward(ID)
