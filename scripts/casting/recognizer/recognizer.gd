@@ -455,9 +455,29 @@ func recognize(stroke: Stroke, opts: Dictionary = {}) -> RecognitionResult:
 		# Give the runner-up a full six-template corner check as well.
 		# On crossed loops a coarse X can otherwise force a mixture.
 		if tight and q.per_label in [1, 2, 3] and lead.confidence < Tuning.f("quality.clean_min"):
-			var deeper := _glyph(ink, _search(ink, syms, opts, strict, [], 6), syms, opts, strict, stops, 0)
+			var checked := _search(ink, syms, opts, strict, [], 6)
+			var deeper := _glyph(ink, checked, syms, opts, strict, stops, 0)
 			if deeper.symbol == lead.symbol and deeper.confidence > lead.confidence and deeper.polarity == lead.polarity:
 				lead = deeper
+			# On a tightly closed, crossed outline the first sample can
+			# fall on any corner. Recheck at the sharpest one when an
+			# open rival alone spoils the reading. Keep every competitor.
+			if stops.is_empty() and lead.confidence < Tuning.f("quality.clean_min") and lead.confidence > _mixture_floor \
+					and checked.label == lead.symbol and deeper.polarity == lead.polarity and float(checked.score) >= Tuning.f("quality.clean_min") \
+					and GlyphBank.is_closed(lead.symbol) and lead.runner_up != "" and not GlyphBank.is_closed(lead.runner_up) \
+					and checked.feat[GlyphStructure.F_CROSS] > 0.0 and not q._own_labels.has(lead.symbol):
+				var pivot := -1
+				var sharp := 90.0
+				for corner: Dictionary in _corners(ink, pth.cum, pth.len):
+					if absf(float(corner.turn)) > sharp:
+						sharp = absf(float(corner.turn))
+						pivot = int(corner.i)
+				if pivot > 0:
+					var rotated := ink.slice(pivot)
+					rotated.append_array(ink.slice(0, pivot + 1))
+					var same := _glyph(rotated, _search(rotated, syms, opts, strict, [], 6), syms, opts, strict, stops, 0)
+					if same.symbol == lead.symbol and same.polarity == lead.polarity and same.confidence >= Tuning.f("quality.clean_min"):
+						lead = same
 		res.glyphs.append(lead)
 		glyph_paths.append(pth["pts"])
 	# --- the last part: glyph [loops] [charge] [tail] [beam hold] ----------------------------------------------------
@@ -2033,9 +2053,10 @@ func _closed_hook(hyps: Array, pts: PackedVector2Array, back: int, caster: Vecto
 	if closed.label != before.label:
 		return
 	var tip := _search(pts.slice(0, apex + 1), syms, opts, strict)
-	if tilted and (before.label != tip.label or minf(float(closed.score), float(before.score)) < maxf(0.85, float(tip.score) + 2.0 * _hook_clear)):
+	if tilted and (before.label != tip.label or float(before.score) < 0.85):
 		return
-	if minf(float(closed.score), float(before.score)) < float(tip.score) + _hook_clear:
+	var gain := 2.0 * _hook_clear if tilted else _hook_clear
+	if minf(float(closed.score), float(before.score)) < float(tip.score) + gain:
 		return
 	hyps.append({"kind": "closing", "cut": cut, "ending": "imbue", "cue": _closing_cue, "charge": 0.0,
 		"p": 0.5 * _closing_cue + 0.25 * (1.0 + float(cl.len)), "dir": cl.dir, "gpts": glyph, "closes": false,
@@ -2451,6 +2472,10 @@ func _wall_exits_outline(hyps: Array, pts: PackedVector2Array, back: int) -> boo
 		rival = true
 	if not rival:
 		return false
+	return _sweeps_outside(pts, back, cut)
+
+
+func _sweeps_outside(pts: PackedVector2Array, back: int, cut: int) -> bool:
 	var outline := pts.slice(0, back + 1)
 	var box := _bbox(outline)
 	var margin := CLOSED_END_FRAC * box.size.length()
@@ -2568,7 +2593,15 @@ func _wall_after_loop(pts: PackedVector2Array) -> bool:
 	# A flat ring can end with a straight chord too. A Wall runs on
 	# past the turn and leaves the putative ring wide open.
 	var start := _loop_start(pts, _orb_sweep)
-	return start >= 0 and absf(pts[-1].x - pts[start].x) > _wall_frac * loop.x
+	if start < 0:
+		return false
+	if absf(pts[-1].x - pts[start].x) > _wall_frac * loop.x:
+		return true
+	# The last turn can start at the seam of a larger outline.
+	# Require the entire intervening mark inside it and the full
+	# horizontal flick to continue out past the outline.
+	return start >= 6 and start + 6 < cut and pts[start].distance_to(pts[0]) < CLOSED_END_FRAC * loop.length() \
+			and _sweeps_outside(pts, start, cut)
 
 
 ## Is everything after a long stop just an ending (so the stop was a charge, not a comma)?
