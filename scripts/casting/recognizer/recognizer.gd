@@ -1289,10 +1289,22 @@ func _ring_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, t
 	var last := -1
 	var u := float(_nova_deep[0])
 	var turn_cut := _ring_reversal(pts, corners) if _has_power("nova") else -1
+	# A sampled reversal can include one more short step before
+	# the hand accelerates into the ring. Also score that endpoint
+	# when the separate speed and corner cuts agree.
+	var exit_cut := -1
+	if turn_cut >= 0 and turn_cut < n - 10 and cum[turn_cut + 2] - cum[turn_cut + 1] > _jump * (cum[turn_cut + 1] - cum[turn_cut]) \
+			and hyps.any(func(h: Dictionary) -> bool: return h.kind == "nova" and int(h.get("speed_cut", -1)) == turn_cut):
+		var edge := turn_cut + 1
+		var tail := pts.slice(edge)
+		if _rings(pts, edge) and not _curls_on(pts, edge) and _clears(tail, _bbox(pts.slice(0, edge + 1))) \
+				and _final_loop(tail, NOVA_FINAL_LOOP_DEG) >= 0:
+			exit_cut = edge
 	while turn_cut >= 0 or u <= float(_nova_deep[1]) + 1e-6:
 		var k := turn_cut
 		if k >= 0:
-			turn_cut = -1
+			turn_cut = exit_cut
+			exit_cut = -1
 		else:
 			k = _index_at(cum, u * total)
 			u += float(_nova_deep[2])
@@ -2032,10 +2044,18 @@ func _quick_return(hyps: Array, corners: Array, pts: PackedVector2Array, times: 
 		return
 	var start := int(corners[-2].i)
 	var tip := int(corners[-1].i)
-	if start < 5 or start + 2 > tip or tip + 3 >= pts.size() or absf(float(corners[-2].turn)) < _imbue_turn - _corner \
+	if start < 5 or start + 2 > tip or tip + 3 >= pts.size() \
 			or absf(float(corners[-1].turn)) < _imbue_turn - _corner * 0.5:
 		return
 	if not hyps.any(func(stab: Dictionary) -> bool: return absi(int(stab.cut) - tip) <= 1):
+		return
+	# A rounded entrance can shorten the windowed turn. Check the
+	# actual outbound chord against the same angle at this cut only.
+	if absf(float(corners[-2].turn)) < _imbue_turn - _corner:
+		var glyph := pts.slice(0, start + 1)
+		if _turn_into(glyph, pts[tip] - pts[start], _bbox(glyph).size.length()) >= _imbue_turn - _corner \
+				and hyps.any(func(stab: Dictionary) -> bool: return stab.kind == "corner" and int(stab.cut) == tip):
+			_try_return(hyps, start, tip, pts, times, pace, caster, syms, opts, strict)
 		return
 	# A rounded reversal can put a slow sample on either side of
 	# the detected start. Let the measured flick decide the cut.
@@ -2062,7 +2082,7 @@ func _try_return(hyps: Array, cut: int, tip: int, pts: PackedVector2Array, times
 	var bounds := _bbox(glyph)
 	var size := bounds.size.length()
 	var tail := pts.slice(cut)
-	if out.length() < _tail_min * size or back.length() < _core_hook * size or _tail_closes(tail, glyph, bounds):
+	if out.length() < _tail_min * size or back.length() < _core_hook * size:
 		return
 	var cl := _classify_tail(tail, glyph, bounds, caster, {"stop": false, "quick_return": true})
 	if cl.get("ending", "") != "imbue" or absi(cut + int(cl.apex) - tip) > 1:
@@ -2088,6 +2108,18 @@ func _try_return(hyps: Array, cut: int, tip: int, pts: PackedVector2Array, times
 		return
 	if changed and (float(before.score) < 0.85 or float(before.score) < float(after.score) + 2.0 * _hook_clear):
 		return
+	if _tail_closes(tail, glyph, bounds):
+		# Only a single sample just after a sharp tip may graze the
+		# outer half of the closure circle without crossing the sign.
+		if tip - cut != 2 or apex != tip or changed or GlyphBank.is_closed(before.label) \
+				or float(before.score) < maxf(0.88, float(after.score) + 2.0 * _hook_clear) \
+				or _crosses(pts.slice(cut, tip + 2), glyph):
+			return
+		var limit := CLOSED_END_FRAC * size
+		for j in range(cut, pts.size()):
+			var gap := pts[j].distance_to(pts[0])
+			if gap <= 0.5 * limit or (j != tip + 1 and gap < limit):
+				return
 	hyps.append({"kind": "speed", "cut": cut, "ending": "imbue", "cue": 1.0, "charge": 0.0,
 		"p": 0.75 + 0.25 * float(cl.len), "dir": cl.dir, "gpts": glyph, "closes": false,
 		"xloops": 0, "apex": apex, "stop_cue": false, "tail_need": INF})
