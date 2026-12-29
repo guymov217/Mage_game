@@ -478,6 +478,16 @@ func recognize(stroke: Stroke, opts: Dictionary = {}) -> RecognitionResult:
 					var same := _glyph(rotated, _search(rotated, syms, opts, strict, [], 6), syms, opts, strict, stops, 0)
 					if same.symbol == lead.symbol and same.polarity == lead.polarity and same.confidence >= Tuning.f("quality.clean_min"):
 						lead = same
+		# A coarse bars match can leave the first Claws template with
+		# just one search start. Compare more templates on the same ink.
+		if gi == 0 and lead.symbol == "claws" and lead.runner_up == "two_bars" \
+				and lead.confidence >= _mixture_floor and lead.confidence < Tuning.f("quality.clean_min") \
+				and stops.is_empty() and q.per_label in [1, 2, 3] \
+				and not q._own_labels.has(lead.symbol) and not q._own_labels.has(lead.runner_up) \
+				and _full_lead_teeth(ink, pth.cum, pth.len, lead.bbox):
+			var wider := _glyph(ink, _search(ink, syms, opts, strict, [], 6), syms, opts, strict, stops, 0)
+			if wider.symbol == lead.symbol and wider.polarity == lead.polarity and wider.confidence >= Tuning.f("quality.clean_min"):
+				lead = wider
 		res.glyphs.append(lead)
 		glyph_paths.append(pth["pts"])
 	# --- the last part: glyph [loops] [charge] [tail] [beam hold] ----------------------------------------------------
@@ -1424,7 +1434,7 @@ func _refine_teeth(hyps: Array, corners: Array, pts: PackedVector2Array, cum: Pa
 				continue
 			var c := {}
 			if h.ending == "nova":
-				if absi(j - rise) > 5 or not _rings(pts, j) or _curls_on(pts, j):
+				if absi(j - rise) > 6 or not _rings(pts, j) or _curls_on(pts, j):
 					continue
 			else:
 				if absi(j - int(h.cut)) > 3:
@@ -1443,6 +1453,28 @@ func _refine_teeth(hyps: Array, corners: Array, pts: PackedVector2Array, cum: Pa
 			break
 	if not refined.is_empty():
 		hyps.push_front(refined)
+
+
+## Require five complete, equally spaced slashes before the comma.
+## Two bars and an M have fewer turns. A trailing tick falls short.
+func _full_lead_teeth(ink: PackedVector2Array, cum: PackedFloat32Array, total: float, box: Rect2) -> bool:
+	var turns := _corners(ink, cum, total)
+	if turns.size() != 4 or not _even_teeth(ink, turns, ink.size() - 1):
+		return false
+	var width := ink[-1].x - ink[0].x
+	if width < 0.55 * box.size.y or width > 1.25 * box.size.y:
+		return false
+	var start := ink[0]
+	for i in 5:
+		var tip := ink[int(turns[i].i)] if i < 4 else ink[-1]
+		var leg := tip - start
+		if leg.x < 0.10 * width or leg.x > 0.30 * width:
+			return false
+		var rise := -leg.y if i % 2 == 0 else leg.y
+		if rise < box.size.y * (0.90 if i == 4 else 0.80):
+			return false
+		start = tip
+	return true
 
 
 func _even_teeth(pts: PackedVector2Array, corners: Array, end: int) -> bool:
