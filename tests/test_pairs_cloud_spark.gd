@@ -118,19 +118,34 @@ func test_ordinary_wisp_in_clear_air_stops_at_contact() -> void:
 func test_night_flue_is_a_cloud_but_blind_moon_is_only_an_occluder() -> void:
 	const SmokeTest := preload("res://scripts/duel/pairs/cloud_circuit.gd")
 	for plume: bool in [true,false]:
-		var pair := "night_flue" if plume else "blind_moon"
+		# The player-facing Night Flue uses the registered Size then Shadow cast.
+		var pair := "dusk_spire" if plume else "blind_moon"
 		var m := await lab_match(BOOK[pair])
-		await lane(m,8.15,5.0)
+		await lane(m,10.6 if plume else 8.15,5.0)
 		var c := await cast_pair(m,BOOK[pair],"bolt",m.wizard(1).f.torso.global_position)
 		if windy_paid(c,pair,"bolt"):
 			var notes: Dictionary = c.told
-			var tell := "chimney" if plume else "parked"
+			var tell := "bloom" if plume else "parked"
 			if t.check(await until(2*HZ,func():return notes.has(tell)), "a real screen from "+pair):
-				await Kit.steps(self,HZ/4)
-				var at: Vector3 = c.plumes.front().at+UP*1.37 if plume else c.gates.front().at
+				# The actual column needs time to rise above the same 1.37 m sample.
+				await Kit.steps(self,42 if plume else HZ/4)
+				var fields: Array = c.plumes if plume else c.gates
+				if not t.check(not fields.is_empty(),pair+" still has its paid screen"):
+					await Kit.close(self,m)
+					return
+				var screen: Dictionary = fields.front()
+				if plume:
+					t.check(c.height(screen)>1.371,"smoke is physically above the sample")
+				else:
+					t.check(screen.mode=="park","the optical moon stopped")
+				var at: Vector3 = screen.at+UP*1.37 if plume else screen.at
 				t.check(c.obscures(at,at+UP*0.001),"both hide the sample")
 				t.eq(SmokeTest._inside(c,[c],[],at),plume,"the cloud conducts, a solid optical orb never does")
+				var pool: Array = SmokeTest.volumes(c)
+				t.check(c in pool[0],pair+" is a live screen in this room")
+				t.eq(SmokeTest._inside(c,pool[0],pool[1],at),plume,"same result through the room's live volume list")
 				if plume:
 					pairs_of(m).touch("air","bolt",at-UP*1.11)
+					t.check(notes.has("scattered") and not c.obscures(at,at+UP*0.001),"Air clears the physical smoke column")
 					t.check(not SmokeTest._inside(c,[c],[],at),"no residual charge path after the column disperses")
 		await Kit.close(self,m)

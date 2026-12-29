@@ -62,12 +62,18 @@ func test_missing_stock_means_no_borrowed_projectile() -> void:
 	var m := await lab_match(BOOK[ID])
 	await lane(m,5.4,5.0)
 	var stock := preload("res://scripts/duel/pairs/prop_stock.gd")
-	for i in 120:
-		var found := stock.nearest(m.court,m.wizard(0).f.torso.global_position,false)
-		if found.is_empty():
-			break
-		stock.take(found)
+	# Empty the actual yard, including hidden furniture and loose fuel.
+	# The caster moves during the stroke, changing the first visible set.
+	await _bench_stock(m.court,m.wizard(0).f,m.wizard(1).f.torso.global_position)
+	for b: Breakable in Breakable.all.duplicate():
+		if is_instance_valid(b) and m.court.is_ancestor_of(b) and stock._accept(b,false):
+			stock.take({"body":b})
+	for chip: Variant in Breakable.pieces.duplicate():
+		if is_instance_valid(chip) and chip is Breakable.Piece and m.court.is_ancestor_of(chip):
+			if String(chip.get_meta(&"kind","")) in stock.FUEL:
+				stock.take({"body":chip})
 	await Kit.steps(self,3)
+	t.check(stock.nearest(m.court,m.wizard(0).f.torso.global_position,false).is_empty(),"empty shelf before the paid stroke")
 	var c := await cast_pair(m,BOOK[ID],"bolt",m.wizard(1).f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
 		t.check(c.told.has("no_prop") and c.thrown.is_empty() and c.struck.is_empty(),"no free substitute without matter")

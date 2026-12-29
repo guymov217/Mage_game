@@ -55,8 +55,13 @@ func windy_bot(key: String) -> void:
 	await Kit.close(self, m)
 
 
+const WISP_REPLIES := ["cloud_spark", "smoke_lid", "whisper_back"]
+
+
 func windy_sleeve(id: String) -> void:
-	if id in ["even_step", "jetstream"]:
+	# Feet spread during the draw. A short sleeve must be in actual contact
+	# range when struck, and the same paid cast must fail from outside it.
+	if id in ["even_step", "jetstream"] or id in WISP_REPLIES:
 		await _wind_cloth(id, false, true)
 		await _wind_cloth(id, true, true)
 	else:
@@ -90,6 +95,23 @@ func _wind_cloth(id: String, close: bool, measure: bool) -> void:
 				f.teleport(foot_of(me) + Vector3.RIGHT * 1.43, true)
 				await Kit.steps(self, 9)
 			_wind_gap(c, me, f, close, id)
+		var receipts := []
+		if id in WISP_REPLIES:
+			var origin := me.torso.global_position
+			var limb: VoxelPart = c.brushes(f, origin, float(c.cfg.reach_m))
+			var visible: bool = is_instance_valid(limb) and c.sees(origin, limb.global_position)
+			print("WISP_CLOTH ", id, " close=", close, " visible=", visible, " reach=", c.cfg.reach_m,
+					" limb=", limb.part_name if is_instance_valid(limb) else "none", " sender=", f.get_instance_id())
+			t.check(c.targetable(f) and visible == close, "actual exposed sender inside only the near sleeve")
+			var key: String = c.spec.subject+"+"+c.spec.payload
+			m.court.hits.landed.connect(func(h: HitEvent, who: Fighter, part: VoxelPart, res: Dictionary) -> void:
+				if h.caster_id != me.slot or h.get_meta(&"pair","") != key:
+					return
+				print("WISP_RECEIPT ", id, " recipient=", who.get_instance_id(), " part=", part.part_name,
+						" momentum=", h.momentum(), " blocked=", res.get("blocked",false), " stopped=", res.get("stopped",false))
+				t.check(part.fighter == who and h.point.is_finite() and h.momentum() > 0.0,
+						"the return carries momentum into its original body part")
+				receipts.append(who.get_instance_id()))
 		for i in 2:
 			var h := HitEvent.new()
 			h.caster_id = f.slot
@@ -107,6 +129,11 @@ func _wind_cloth(id: String, close: bool, measure: bool) -> void:
 		else:
 			await Kit.steps(self, HZ)
 			t.check(applied.is_empty() and not marks.has("returned") and not marks.has("pressure"), "a distant attacker spends the coat but escapes the wind")
+		if id in WISP_REPLIES:
+			print("WISP_REPLY ", id, " close=", close, " receipts=", receipts, " paid=", applied, " notes=", marks.keys())
+			t.check(receipts == ([f.get_instance_id()] if close else []), "only the nearby attacker receives exactly one queued strike")
+			if close:
+				t.eq(marks.get("returned"), f.get_instance_id(), "return names the actual attacker")
 	await Kit.close(self, m)
 
 

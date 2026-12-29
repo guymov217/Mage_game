@@ -199,6 +199,11 @@ func _form(id: String, form: String) -> void:
 	var whole := _voxels(f)
 	var open_before := _open_cells(f)
 	var spot := foot if form in ["rune", "raise"] else (foot - Vector3(1.0, 0, 0) if form == "wall" else f.torso.global_position)
+	var prop_wall := form == "wall" and id in ["giant_prop", "marching_prop"]
+	if prop_wall:
+		# Begin beyond the prop's reach. A teleport after the first paid
+		# hit would erase its impulse and consume the only contact.
+		f.teleport(foot + Vector3.RIGHT * 2.0, true)
 	if form == "rune":
 		# The water rune alone can reach beyond 2.4 m. Start in the opposite lane.
 		f.teleport(foot + Vector3(0, 0, -4.4), true)
@@ -247,7 +252,9 @@ func _form(id: String, form: String) -> void:
 			await Kit.steps(self, HZ / 2)
 			if id == "cold_short":
 				t.check(not told.has("stab"), "no puncture while the rival is clear of the ice")
-			f.teleport(spot + Vector3(0.25, 0, 0), true)
+			if prop_wall:
+				t.check(c.struck.is_empty() and not told.has("paid_off"), "%s: the prop waits for entry" % id)
+			f.teleport(spot + Vector3(0.85 if prop_wall else 0.25, 0, 0), true)
 		var fast := 0.0
 		var most := 0
 		var torn := {}

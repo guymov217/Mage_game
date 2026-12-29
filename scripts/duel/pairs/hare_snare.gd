@@ -1,7 +1,7 @@
 extends "res://scripts/duel/pairs/cast_lens.gd"
 ## The thorn has to travel along continuous floor. A light captive is
 ## carried by physical impulses. Neither input nor camera is transformed.
-const Sky := preload("res://scripts/duel/pairs/press_lift.gd")
+const LiftGauge := preload("res://scripts/duel/pairs/press_lift.gd")
 const Quill := preload("res://scripts/duel/pairs/wing_etch.gd")
 const WOOD := [Color("633327"),Color("82d638"),Color("e0ffa1"),Color("ffaf37")]
 var trail := []
@@ -150,7 +150,7 @@ func rider(f: Fighter,p: VoxelPart,face: Vector3,_d: Vector3,_k: float) -> void:
 	if not floor_at.is_finite():
 		return
 	var ankle := p if f is Creature else leg(f)
-	if not is_instance_valid(ankle) or ankle.severed or float(Sky.room_above(self,f,1.27).space)<1.01:
+	if not is_instance_valid(ankle) or ankle.severed or float(LiftGauge.room_above(self,f,1.27).space)<1.01:
 		_snap(face)
 		return
 	var anchor := floor_at+UP*Tuning.f("combo.nature_size.hang_m")

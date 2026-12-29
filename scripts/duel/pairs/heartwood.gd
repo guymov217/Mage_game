@@ -124,7 +124,7 @@ func _buckle(at: Vector3, k: float, planted: bool) -> void:
 	if support.is_empty():
 		return
 	var b := SolidPieces.breakable_of(support.collider)
-	var real := (is_instance_valid(b) and b.kind in ["wood","oak","plank","bridge"]) or support.collider.get_meta(&"kind","") in ["wood","plank"]
+	var real: bool = (is_instance_valid(b) and b.kind in ["wood","oak","plank","bridge"]) or support.collider.get_meta(&"kind","") in ["wood","plank"]
 	if not real and not planted:
 		return
 	var depth := clampf(k*1.16,0.89,1.91)

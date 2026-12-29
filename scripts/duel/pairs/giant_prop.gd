@@ -32,6 +32,16 @@ func _body(f: Fighter,p: VoxelPart,at: Vector3,d: Vector3,k: float) -> void:
 	super(f,p,at,d,k*factor)
 
 
+# Keep the single paid recoil below a knockdown on a wizard. A fall
+# would guard the victim from this same carrier's pin, shrink or stool.
+# Existing recovery, Ward and creature resistance still own their checks.
+func pay_off_at(f: Fighter, way: Vector3, dv: float, look: Dictionary, school: String, limb: VoxelPart, point: Vector3) -> Payoff:
+	if not f is Creature:
+		var edge := float(Tuning.arr("knockback.tier_dv")[1]) * Tuning.f("knockback.tier_edge_k")
+		dv = minf(dv,edge / maxf(0.001,Tuning.f("knockback.gain_hit")))
+	return super(f,way,dv,look,school,limb,point)
+
+
 func on_arrival(f: Fighter,p: VoxelPart,at: Vector3,d: Vector3,k: float) -> void:
 	steps += 1
 	# Below the former force floor, leave the small hit but skip growth,
