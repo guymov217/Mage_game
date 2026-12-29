@@ -156,6 +156,32 @@ func _smack(e: Dictionary, f: Fighter) -> void:
 	contact(f,p,at,w.face,float(cfg.swing_k) * weight,1.88 * weight,true,{"swat":true,"frame":e})
 
 
+## A rising shin can straddle the floor. The centre is then hidden by
+## the ground even if the same limb still has live, exposed cells.
+func _shin_point(w: Walker, p: VoxelPart) -> Vector3:
+	var centre := p.global_position
+	if w.clear_to(centre):
+		return centre
+	var floor_point := w.floor_at(centre)
+	if not floor_point.is_finite() or centre.y > floor_point.y:
+		return Vector3.INF
+	var best := INF
+	var point := Vector3.INF
+	for i in p.alive.size():
+		if p.alive[i] == 0:
+			continue
+		var cell := p.world_of(i)
+		if cell.y <= floor_point.y:
+			continue
+		var distance := centre.distance_squared_to(cell)
+		if distance < best:
+			best = distance
+			point = cell
+	if point.is_finite() and w.clear_to(point):
+		return point
+	return Vector3.INF
+
+
 func _stamp(e: Dictionary) -> void:
 	var w: Walker = e.w
 	var a := w.global_position
@@ -168,8 +194,10 @@ func _stamp(e: Dictionary) -> void:
 		var p := leg(f)
 		if not is_instance_valid(p):
 			continue
-		var at := skin_at(f,a + UP * 0.26) if f is Creature else p.global_position
-		if absf(at.y - a.y) > 0.95 or not w.clear_to(at) or (not f is Creature and f.in_air()):
+		var at := skin_at(f,a + UP * 0.26) if f is Creature else _shin_point(w,p)
+		if not at.is_finite() or absf(at.y - a.y) > 0.95:
+			continue
+		if (f is Creature and not w.clear_to(at)) or (not f is Creature and f.in_air()):
 			continue
 		var way := (at - a).slide(UP).normalized()
 		var weight := float(e.mass) / Tuning.f("size.max_mass_mult")

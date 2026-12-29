@@ -187,3 +187,43 @@ func test_protected_stomp_leaves_one_topple_for_the_same_walker() -> void:
 					print("Behemoth immunity ends ",expiry,", stomps ",stomps,", toppled on ",topples)
 					t.eq(topples,[2],"only the second stomp topples")
 	await Kit.close(self,m)
+
+
+func test_rising_shin_needs_an_exposed_live_cell_and_clear_path() -> void:
+	var m := await lab_match(BOOK[ID])
+	await lane(m,7.51,5.0)
+	var f := m.wizard(1).f
+	var at := foot_of(f)
+	_cold_stock(m,at + Vector3.BACK * 0.79)
+	var c := await cast_pair(m,BOOK[ID],"raise",at)
+	if windy_paid(c,ID,"raise") and t.check(await until(HZ*2,func(): return c.told.has("stamping")), "real walker winds up"):
+		var w: Node3D = c.frames[0].w
+		var p: VoxelPart = c.leg(f)
+		var centre := p.global_position
+		var low := Vector3(centre.x,w.global_position.y - p.vf * 0.15,centre.z)
+		p.global_position = low
+		var exposed: Vector3 = c._shin_point(w,p)
+		t.check(not w.clear_to(low) and exposed.is_finite() and exposed.y > w.global_position.y, "floor hides centre but a real shin cell is above ground")
+		if exposed.is_finite():
+			t.check(not p.voxels_within(p.to_local(exposed),p.vf * 0.5,1).is_empty(), "contact belongs to the struck shin")
+		p.global_position = low - UP * p.half_ext.length()
+		t.check(not c._shin_point(w,p).is_finite(), "buried shin cannot be struck")
+		p.global_position = centre
+		var wall := StaticBody3D.new()
+		wall.collision_layer = VoxelPart.LAYER_WORLD
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(2.4,2.6,0.09)
+		shape.shape = box
+		wall.add_child(shape)
+		m.court.add_child(wall)
+		wall.global_position = w.global_position.lerp(low,0.5) + UP * 1.3
+		wall.look_at(Vector3(low.x,wall.global_position.y,low.z),UP)
+		await Kit.steps(self,2)
+		centre = p.global_position
+		p.global_position = low
+		t.check(not c._shin_point(w,p).is_finite(), "solid cover still shields the exposed part")
+		p.global_position = centre
+		await Kit.steps(self,HZ * 2 / 3)
+		t.check(not c.told.has("stomp") and not c.told.has("toppled"), "no damage or fall through cover")
+	await Kit.close(self,m)
