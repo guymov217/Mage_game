@@ -60,15 +60,41 @@ func moving_aperture(id: String, order: String) -> void:
 		if windy_paid(c,id,"bolt"):
 			var notes: Dictionary = c.told
 			var actor := c.get_instance_id()
-			var given: Dictionary = c._given if id in ["scaled_awake","thorn_ball","water_hammer","clapstones"] else {}
-			var limit: float = c.budget if id in ["scaled_awake","thorn_ball","water_hammer","clapstones"] else 0.0
+			var given: Dictionary = c._given if id in ["scaled_awake","thorn_ball","water_hammer","clapstones","seam_roots","root_jack"] else {}
+			var limit: float = c.budget if id in ["scaled_awake","thorn_ball","water_hammer","clapstones","seam_roots","root_jack"] else 0.0
 			var travel := ceili(HZ*Tuning.f("combo.beasts.bite_time")) if id=="feral_shock" else HZ
 			t.check(await until(travel,func():return not hits.is_empty()),"intercept the advancing rival")
 			if id=="feral_shock":
 				print("FERAL_INTERCEPT ",notes.keys())
 				t.check(notes.has("crawl") and notes.has("bite") and notes.get("pressure")==f.get_instance_id(),"the runner closed on this rival")
 			await Kit.steps(self,HZ/2)
-			if id in ["water_hammer","clapstones"]:
+			if id in ["seam_roots","root_jack"]:
+				# These roots record the actual struck limb, not a pressure marker.
+				# Same-cast blows to the same shin merge in HitQueue.
+				var marker := "rock_hit" if id=="seam_roots" else "levered"
+				var limb := notes.get(marker) as VoxelPart
+				var spent := float(given.get(f.get_instance_id(),0.0))
+				var delivered := 0.0
+				var limbs := []
+				var primary := 0
+				for row: Dictionary in hits:
+					var h: HitEvent = row.h
+					var hit_part: VoxelPart = row.part
+					t.check(hit_part.fighter==f and h.caster_id==0 and h.momentum()>0.0 and not h.can_sever
+							and hit_part not in limbs,"one physical hit per limb on this moving rival")
+					limbs.append(hit_part)
+					delivered += h.momentum()
+					if hit_part==limb:
+						primary += 1
+						t.eq(h.school,"earth" if id=="seam_roots" else "nature","native impact school")
+					else:
+						t.check(id=="root_jack" and h.school=="earth" and hit_part in RuneTrap.shins_of(f),
+								"only the other ankle may receive the follow-through")
+				t.check(primary==1 and notes.get("paid_off")==f and (hits.size()==1 if id=="seam_roots" else notes.get("knot")==f),
+						"one paid root contact on this advancing rival: "+str([hits.size(),notes.keys()]))
+				t.check(delivered>0.0 and delivered<=spent+0.001 and spent<=limit+0.001,
+						"the root and its payload share one paid budget")
+			elif id in ["water_hammer","clapstones"]:
 				if t.check(hits.size()==2 and notes.get("pressure")==f.get_instance_id(),
 						"both paid contacts on the advancing rival: "+str([hits.size(),notes.keys()])):
 					var first_hit: HitEvent = hits[0].h

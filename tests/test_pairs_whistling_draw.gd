@@ -24,7 +24,46 @@ func test_read_the_crossing_and_avoid_a_ward() -> void:
 
 
 func test_a_moving_rival() -> void:
-	await moving_aperture(ID,ORDER)
+	var m := await lab_match(BOOK[ID])
+	await lane(m,5.6,5.0)
+	var f := m.wizard(1).f
+	var hits := gravity_hits(m,f,ORDER)
+	var ci := m.court.caster
+	aim_at(m,f.torso.global_position)
+	await draw_until(m.court,m.casters[0],BOOK[ID],"bolt",func(first: int) -> Stroke: return pair_stroke(m,BOOK[ID],"bolt",0.24,first))
+	if t.check(ci.charged(),"a real Bolt is waiting"):
+		for p: VoxelPart in f.parts:
+			if is_instance_valid(p) and not p.missing and not p.severed and not p.freeze:
+				p.apply_central_impulse(Vector3.LEFT*p.mass*1.53)
+		await Kit.steps(self,2)
+		t.check(f.torso.linear_velocity.slide(Vector3.UP).length()>0.28,"actual motion at release")
+		aim_at(m,f.torso.global_position)
+		await tap(m.court,ci.wand_hand())
+		await Kit.steps(self,1)
+		var c: Node = pairs_of(m).last
+		if windy_paid(c,ID,"bolt"):
+			var notes: Dictionary = c.told
+			var serial: int = c.cast_id
+			var cap: float = c.budget
+			t.check(c.card_id=="earth" and c.ticket.tickets.size()==1,"real Flint draw")
+			t.check(await until(HZ,func():return not hits.is_empty()),"intercept the advancing rival")
+			await Kit.steps(self,HZ/2)
+			var seen := {}
+			var spent := 0.0
+			for receipt: Dictionary in hits:
+				var h: HitEvent = receipt.h
+				var limb: VoxelPart = receipt.part
+				var mark := "crater" if h.kind=="blunt" else "skim"
+				t.check(h.kind in ["blunt","cut"] and not seen.has(mark) and h.caster_id==0
+						and int(h.get_meta(&"blade_draw",-1))==serial and h.get_meta(&"native_edge","")=="earth+blades"
+						and is_instance_valid(limb) and limb.fighter==f and limb==notes.get(mark)
+						and h.point.is_finite() and h.momentum()>0.0, "separate contacts on the struck moving limb")
+				seen[mark] = true
+				spent += h.momentum()
+			t.check(notes.get("pressure")==f.get_instance_id() and seen.has("crater")
+					and seen.has("skim")==notes.has("skim") and spent>0.0 and spent<=cap+0.001,
+					"one nodule and its actual low chip share the paid bolt: "+str([seen,spent,cap,notes.keys()]))
+	await Kit.close(self,m)
 
 
 func test_seed_stability_weight_and_all_outcomes() -> void:

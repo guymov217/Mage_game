@@ -280,6 +280,10 @@ func _catch(f: Fighter,p: VoxelPart,at: Vector3,d: Vector3) -> void:
 		cue("root_grab",at)
 
 
+func _root_clear(a: Vector3,b: Vector3) -> bool:
+	return sees(a,b)
+
+
 func _scan(q: Dictionary,from: Vector3,to: Vector3) -> void:
 	for f: Fighter in others():
 		if caught.has(f.get_instance_id()) or not _eligible(f) or f.in_air():
@@ -289,7 +293,7 @@ func _scan(q: Dictionary,from: Vector3,to: Vector3) -> void:
 		if flat_gap(f,close)>float(cfg.catch_m):
 			continue
 		var p := brushes(f,close+UP*0.31,float(cfg.catch_m)+0.23) if f is Creature else leg(f)
-		if not is_instance_valid(p) or p.global_position.y>close.y+1.09 or not sees(close+UP*0.23,p.global_position):
+		if not is_instance_valid(p) or p.global_position.y>close.y+1.09 or not _root_clear(close+UP*0.23,p.global_position):
 			continue
 		_catch(f,p,close,q.d)
 
@@ -308,7 +312,7 @@ func _advance(scan: bool) -> void:
 		while q.at<to:
 			var from: Vector3 = points[q.at]
 			var p: Vector3 = points[q.at+1]
-			if _soil(p).is_empty() or not sees(from+UP*0.18,p+UP*0.18):
+			if _soil(p).is_empty() or not _root_clear(from+UP*0.18,p+UP*0.18):
 				q.lost = true
 				note("blocked",p)
 				break

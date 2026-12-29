@@ -126,7 +126,8 @@ func draw_until(court: Node, c: Caster, symbols: Array, ending: String, sheet: C
 	# intended physics ticks. Keep the actual live payment, never redraw a miss.
 	var timed_wall := ending == "wall" and symbols in [["less_than", "three_loops"], ["three_loops", "less_than"]]
 	var timed_nova := ending == "nova" and symbols in [["question", "triangle"], ["question", "horseshoe"]]
-	if timed_wall or timed_nova:
+	var timed_raise := ending == "raise" and symbols == ["Y", "barb"]
+	if timed_wall or timed_nova or timed_raise:
 		var path: Stroke = sheet.call(0)
 		var first_event := c.events.size()
 		await draw_wall_grid([ci], [path])

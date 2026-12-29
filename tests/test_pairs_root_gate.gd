@@ -105,7 +105,13 @@ func test_sideways_trip_and_detached_wood() -> void:
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
-		var line: Vector3 = c.flat_aim()
+		# The root starts under the caster, not at the offset wand tip.
+		if not t.check(c.races.size()==1 and c.races[0].road.size()>=1,"one advancing root"):
+			await Kit.close(self,m)
+			return
+		var start: Vector3 = c.races[0].road[0]
+		var line: Vector3 = (c.ev.lock_point-start).slide(UP).normalized()
+		t.check(not line.is_zero_approx() and line.dot(c.races[0].d)>0.999,"the leg of the root runs to the lock")
 		var budget: float = c.budget
 		var serial: int = c.cast_id
 		if t.check(await until(HZ*2,func():return notes.has("tripped") and notes.has("debris") and hits.size()>=2),"root turns into a club and leaves wood"):

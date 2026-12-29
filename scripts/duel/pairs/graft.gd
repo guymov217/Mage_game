@@ -101,7 +101,11 @@ func deliver(f: Fighter,p: VoxelPart,from: Vector3,k: float) -> void:
 		d = flat_aim()
 	var slot := [0.0,-0.82,0.82]
 	var at := p.global_position+UP*p.half_ext.y*0.55+flat_aim().cross(UP)*p.half_ext.x*float(slot[count])
-	var fraction := 0.29 if spec.form=="beam" else 0.65
+	# The first shoot must seat itself before the two lighter shoots.
+	# Three held contacts still spend 0.87 of the scaled budget.
+	var fraction := 0.65
+	if spec.form=="beam":
+		fraction = 0.20 if struck.has(f.get_instance_id()) else 0.47
 	var h := blow(f,p,at,d,maxf(Tuning.f("combo.min_body_impact"),budget*fraction*k),"telekinesis","blunt")
 	if h==null:
 		return

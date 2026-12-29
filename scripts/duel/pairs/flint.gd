@@ -73,13 +73,30 @@ func _break_rock(p: SolidPieces.Piece, hit: Dictionary) -> void:
 	_impact(hit, hit.dir, k, float(cfg.range_m))
 
 
+## A lottery stone has one paid owner. Neither the nodule nor any
+## low chip, burning spark or fence may use an ally as its target.
+func _allied_roll(f: Fighter) -> bool:
+	if get_meta(&"rolled_receipt", "") != "chaos+blades":
+		return false
+	if f is Creature:
+		return int(f.memory.get("summoner", -1)) == source.slot
+	return friend(f)
+
+
+func others() -> Array:
+	var targets := super.others()
+	if get_meta(&"rolled_receipt", "") == "chaos+blades":
+		return targets.filter(func(f: Fighter): return not _allied_roll(f))
+	return targets
+
+
 func _impact(hit: Dictionary, way: Vector3, k: float, reach: float) -> void:
 	var f: Fighter = hit.get("fighter")
 	var at: Vector3 = hit.at
 	var normal: Vector3 = hit.get("normal", hit.get("n", -way))
 	if f != null:
 		var part: VoxelPart = hit.part
-		if not home.can_hit(f) or f == source or DuelDodge.passing(f) or warded(f, way, at, "earth"):
+		if not home.can_hit(f) or f == source or _allied_roll(f) or DuelDodge.passing(f) or warded(f, way, at, "earth"):
 			return
 		var first := not struck.has(f.get_instance_id())
 		if blow(f, part, at, way, budget * k * float(cfg.rock_k), "earth", "blunt") != null:

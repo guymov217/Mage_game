@@ -154,6 +154,21 @@ func _tip(q: Dictionary) -> void:
 		note("tipped",body)
 
 
+# The travelling root runs under the slabs it has just levered.
+# Only this cast's hinged pieces are above the same live root.
+# Dislodged rocks, another cast's rubble and ordinary cover still block it.
+func _root_clear(a: Vector3,b: Vector3) -> bool:
+	if levers.is_empty() or a.distance_squared_to(b)<0.0001:
+		return super(a,b)
+	var omit: Array[RID] = []
+	for hinge: Dictionary in levers:
+		var slab := hinge.body as Breakable.Piece
+		if is_instance_valid(slab) and slab.freeze:
+			omit.append(slab.get_rid())
+	var ray := PhysicsRayQueryParameters3D.create(a,b,MASK,omit)
+	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+
 func _scan(q: Dictionary,_from: Vector3,to: Vector3) -> void:
 	var a: Vector3 = q.pts[maxi(0,int(q.at)-2)]
 	super(q,a,to)
@@ -177,7 +192,7 @@ func _catch(f: Fighter,p: VoxelPart,at: Vector3,d: Vector3) -> void:
 	if may_close:
 		knot = true
 		for shin: VoxelPart in ankles:
-			if not is_instance_valid(shin) or shin.missing or shin.severed or not sees(at+UP*0.2,shin.global_position):
+			if not is_instance_valid(shin) or shin.missing or shin.severed or not _root_clear(at+UP*0.2,shin.global_position):
 				continue
 			var hit := blow(f,shin,shin.global_position,way,budget*share_k/float(ankles.size()),"earth")
 			if hit!=null:

@@ -170,9 +170,21 @@ func _sweep_loss(witness: Dictionary, a) -> bool:
 
 
 ## Every form of `ids` on a man: it moves him, takes matter, and leaves him alive.
+func _bj_diagnostic_form(id: String, kind: String, form: String) -> bool:
+	if not "--diag-cases-only" in OS.get_cmdline_user_args() or not OS.has_environment("ORDAN_BJ_FORMS"):
+		return true
+	var key := id + "/" + kind + "/" + form
+	if not key in OS.get_environment("ORDAN_BJ_FORMS").split(","):
+		return false
+	print("BJ_FORM ", key)
+	return true
+
+
 func forms_on_a_man(ids: Array) -> void:
 	for id: String in ids if ONLY == "" else [ONLY]:
 		for form: String in Pairs.forms_of(BOOK[id]):
+			if not _bj_diagnostic_form(id, "duel", form):
+				continue
 			await _form(id, form)
 
 
@@ -219,7 +231,7 @@ func _form(id: String, form: String) -> void:
 		"bone_porter", "behemoth", "waxing", "felled_tree", "spark_fork", "hanging_lens", "scale_vertigo", "wrench", "balloon", "pinweight", "ar_bigfoot", "ar_cushion", "dusk_spire", "hopvine", "red_lens", "ar_seam", "battlement", "moraine", "inflate", "amber_hem", "echo_scale", "plummet_bulk", "drawing_well", "downbeat", "pitchglass", "warp_weft", "sleeve_gate", "lens_parade", "looming", "wild_draft", "prismatic_wager", "lopsided", "penlight", "rubber_carom", "springstep", "hare_snare", "heartwood", "giant_prop", "marching_prop", "blind_moon", "smoke_lid", "whisper_back", "cloud_spark", "ion_thread", "iron_soot", "iron_mark", "wraith", "shadow_hands", "night_vine", "dusk_moss", "dark_bleed", "red_shutter", "dark_wand", "blind_ribbon", "held_strike", "still_smoke", "heavy_smoke", "dark_well", "mirror_puff", "mute", "cloud_pipe", "shade_step", "fog_troupe", "doppelganger", "twilight_lottery", "dusk_draw", "blackout", "dark_adapt", "charcoal_print", "charcoal_dust", "nightshade", "bramble_hide", "cloth_wake", "prop_shadow", "dusk_hound", "smoke_foldling", "grave_current", "galvanism", "air_skeleton", "hoist", "iron_hunter", "scavenger", "hand_puppet", "gaze_puppet", "overgrowth", "burial", "bone_splinter", "ghoul", "gravepost", "ivory_frame", "tracker", "rewind", "walking_well", "bone_hail", "calcify", "boneyard", "borrowed_robe", "false_muster", "clatter", "rattle", "grave_pollen", "grave_jaw", "stare", "xray", "wielded", "usurp", "carrion", "deathmark", "lottery_bones", "grave_draw", "eel", "leapfrog", "remote_raise", "pickpocket", "wyrm", "size_thief", "gull", "stoop", "mole", "stone_box", "ice_egg", "skater", "falcon", "retriever", "cloth_beast", "mantis", "static_fur", "feral_shock", "iron_mite", "iron_beetle", "white_leash", "locked_fold", "quickling", "mockingbird", "rider", "stargrains", "paper_jelly", "juggler", "tamer", "panic_bite", "scaled_awake", "fish", "vine_tail", "mender", "blood_hound", "mosquito", "bat", "howler", "shuffle_pack", "flanker", "thorn_ball", "root_lurker", "moths", "firefly", "pop_up", "herder", "wild_deck", "paper_menagerie", "fate", "undertow_gate", "heat_double", "false_fire", "false_floor", "mirror_spring", "frost_mirage", "false_frost", "left_behind", "false_cover", "wind_chaff", "cross_gust", "fleeing_cut", "feint", "false_weight", "phantom_volley", "false_current", "late_arc", "listing_shot", "hollow_wand", "thunderclap", "fire_front", "water_hammer", "fogbank", "tremor", "ground_wave", "thin_boom", "brace_break", "clapstones", "tremor_hand", "siren", "sawtooth", "prism_fire", "fuel_roll", "prism_core", "frost_draw", "tide_dice", "pool_reading", "die_rubble", "solid_cast", "painted_hand", "hem_draw", "wind_draw", "backdraft_lots", "seam_roots", "root_jack", "graft", "root_gate", "thistledown", "springpost", "edge_lottery", "whistling_draw", "thorn_cuff", "sawgrass", "cold_shackle", "glacier_heist"] else 2.6
 	# The body range is shorter than the well. Stage settled upright rigs
 	# before either stroke, without spawning their two wands on top of one another.
-	var short_well := (id == "cairn" and form == "burst") or (id == "maelstrom" and form == "nova")
+	var short_well := (id=="root_gate" and form=="raise") or (id == "cairn" and form == "burst") or (id == "maelstrom" and form == "nova")
 	# On the column line a validly refused exit cannot demonstrate a live blow.
 	# These hunters start off-axis and require clear floor for a real hull.
 	var side_spawn := (form=="wall" and id in ["wyrm","size_thief","mantis","retriever","iron_beetle","locked_fold","juggler","fish","mender","shuffle_pack","flanker"]) or (id=="wyrm" and form=="raise")
@@ -228,7 +240,7 @@ func _form(id: String, form: String) -> void:
 	var shield := id=="stargrains" and form=="raise"
 	# The light beside the column protects the target from a folded
 	# shadow. Use the unlit lane to demonstrate a real ambush.
-	var open_gate := (id=="paper_menagerie" and form=="burst") or id in OPEN_GATE_LANE or side_spawn or (id=="skater" and form=="wall") or guarding or perch or shield
+	var open_gate := (id=="paper_menagerie" and form=="burst") or id in OPEN_GATE_LANE or side_spawn or (id=="skater" and form=="wall") or guarding or perch or shield or (id=="graft" and form=="raise")
 	# Each fighter settles about 0.6 m outward during the draw. The
 	# short guards must have the rival inside the live radius on release.
 	var guard_gap := 2.44 if id in ["locked_fold","juggler","mender","firefly"] else 3.55
@@ -294,6 +306,10 @@ func _form(id: String, form: String) -> void:
 			whole = int(witness.before)
 			open_before = int(witness.opened)
 		var told: Dictionary = c.told
+		if id=="graft" and form=="raise":
+			await _graft_guard(c, f, witness, "WAVE")
+			await Kit.close(self, m)
+			return
 		if shield:
 			await _grain_guard(c, f, witness, "WAVE")
 			await Kit.close(self, m)
@@ -347,7 +363,10 @@ func _form(id: String, form: String) -> void:
 		if form == "raise" and id in COMES_NEAR:
 			await Kit.steps(self, HZ)
 			f.teleport(spot + Vector3(1.0, 0, 0), true)       # (he comes near the heap)
-		if form == "wall":
+		# These advancing fronts reach the rival before the usual half-second
+		# entry. Do not erase that paid impact with the later teleport.
+		var advancing := form=="wall" and id in ["seam_roots","root_jack"]
+		if form == "wall" and not advancing:
 			if id in ["blind_hem", "snuffer"]:
 				t.check(c.struck.is_empty() and not told.has("paid_off"), "%s: the warning precedes the hit" % id)
 			await Kit.steps(self, HZ / 2)
@@ -402,6 +421,10 @@ func _form(id: String, form: String) -> void:
 			var total: float = given[body_id]
 			t.check(is_finite(total) and total >= 0.0 and total <= J + 0.001,
 				"%s %s body %d impulse %.3f exceeds budget %.3f" % [id, form, body_id, total, J])
+		if advancing:
+			var limb := told.get("rock_hit" if id=="seam_roots" else "levered") as VoxelPart
+			t.check(told.has("crack") and is_instance_valid(limb) and limb.fighter==f and told.get("paid_off")==f,
+					id+" advancing Wall met this rival")
 		var opened := _open_cells(f) - open_before
 		if opened > 0:
 			torn["opened cells %d" % opened] = true
@@ -431,14 +454,21 @@ func forms_on_a_beast(ids: Array) -> void:
 		for form: String in Pairs.forms_of(BOOK[id]):
 			if form in ["bolt", "imbue"]:      # (the Bolt has its own tests; a Mantle answers whoever strikes its owner)
 				continue
+			if not _bj_diagnostic_form(id, "toad", form):
+				continue
 			var d := await room("alchemy_toad")
 			var a: Creature = d.active[0]
 			var way := (d.player() - a.pos()).slide(UP).normalized()
 			var gap := 2.4 if form in ["nova", "burst"] else 5.0
-			if (id=="retriever" and form=="nova") or (id in ["locked_fold","mockingbird","mender","shuffle_pack","flanker","painted_hand"] and form=="burst"):
+			if (id=="retriever" and form=="nova") or (id=="whistling_draw" and form=="nova") or (id in ["locked_fold","mockingbird","mender","shuffle_pack","flanker","painted_hand"] and form=="burst"):
 				# Give the charging hull or the diving bird a clear approach.
 				gap = 3.55
-			if id=="tremor" and form in ["burst","nova"]:
+			if id=="graft" and form=="raise":
+				gap = 8.0
+			if id=="root_gate" and form=="raise":
+				# The first full circle sweeps at the caster's feet.
+				_arc_stance(d.wizard.f,a.pos().slide(UP)+way*2.56)
+			elif id=="tremor" and form in ["burst","nova"]:
 				# Step off the straight approach. Move the planted foot targets
 				# with the wizard, leaving the actual toad free to approach.
 				var stand := a.pos().slide(UP) + way.rotated(UP,1.25) * 2.76
@@ -451,6 +481,10 @@ func forms_on_a_beast(ids: Array) -> void:
 			var c := await cast_at(d, a, BOOK[id], form)
 			if not witness.is_empty():
 				if _paid_sweep(witness, d.caster, c, id + " " + form):
+					if id=="graft" and form=="raise":
+						await _graft_guard(c, a, witness, "BEAST-FORM")
+						await shut(d)
+						continue
 					if id=="stargrains" and form=="raise":
 						await _grain_guard(c, a, witness, "BEAST-FORM")
 						await shut(d)
@@ -468,6 +502,42 @@ func forms_on_a_beast(ids: Array) -> void:
 			if form == "beam":
 				d.yard.caster.unpress(d.yard.caster.wand_hand())
 			await shut(d)
+
+
+## A Graft raised in front of the caster grows one breakable trunk.
+## The hostile bolt must make its first real contact with that wood.
+func _graft_guard(c: Node, enemy: Fighter, witness: Dictionary, label: String) -> void:
+	if not t.check(c.ev.stroke!=null and c.ev.mana_before>c.ev.mana_after and c.stand.trees.size()==1
+			and witness.release==c.get_instance_id(), "one paid graft planted"):
+		return
+	var cost: float = c.ev.mana_before-c.ev.mana_after
+	var tree: Dictionary = c.stand.trees[0]
+	if not t.check(await until(HZ,func():return is_instance_valid(tree.body) and tree.rise>=0.95),
+			"the physical trunk has risen"):
+		return
+	var trunk: Breakable = tree.body
+	var trunk_id := trunk.get_instance_id()
+	var start := enemy.torso.global_position
+	var defended: Vector3 = c.source.torso.global_position
+	var direction := start.direction_to(defended)
+	var contacts := []
+	var bolt: SolidPieces.Piece = c.court.solid.spawn({"caster":enemy,"pos":start+direction*0.63,
+		"vel":direction*16.0,"g":0.0,"form":"bolt","school":"earth","mass_kg":0.22,
+		"on_contact":func(p: SolidPieces.Piece,info: Dictionary) -> void:
+			if info.first:
+				contacts.append([p.id,info.get("collider")==trunk,info.at,info.J,info.body])})
+	var launch := bolt.pos
+	if not t.check(await until(HZ,func():return not contacts.is_empty()),"a real projectile reached the barrier"):
+		return
+	var hit: Array = contacts[0]
+	var path := launch.distance_to(hit[2])
+	t.check(hit[0]==bolt.id and hit[1] and not hit[4] and hit[3]>0.0 and path>0.05
+			and path<launch.distance_to(defended) and bolt.caster==enemy and not bolt.ward_hit,
+			"the incoming shot hit this trunk before the caster: "+str(hit))
+	t.check(not witness.affected and witness.struck.is_empty() and c.shoots.is_empty(),
+			"the trunk grants no free attack")
+	print("%s %-12s %-6s cover cost=%.3f bolt=%d owner=%d trunk=%d travel=%.5f J=%.5f" %
+			[label,"graft","raise",cost,bolt.id,enemy.get_instance_id(),trunk_id,path,hit[3]])
 
 
 ## A raised knot only turns incoming bolts. Measure the surviving
