@@ -182,25 +182,15 @@ func paint(out: Array) -> void:
 		Ink.line(out,hinge,tip,0.093,MINT,0.66)
 		out.append(VoxelShape.cube(tip,0.146,COPPER,0.81))
 	var dir: Vector3 = owner_cast.flat_aim()
-	var side := dir.cross(UP)
 	var high := clampf((at.y-anchor.y)/float(owner_cast.cfg.height_m),0.0,1.0)
-	var tilt := 0.0 if owner_cast.quiet else sin((owner_cast.age-start)*11.2)*high*0.14
-	var c := Color("7997b0") if piece.kind in ["iron","bronze"] else BRONZE
-	for i in range(-2,3):
-		var p := at+side*i*0.098+UP*tilt*i*0.23
-		Ink.line(out,p-dir*0.21,p+dir*0.21,0.097,COPPER if i%2 else c,0.34)
-	for s: float in [1.0,-1.0]:
-		var elbow := at+side*s*0.17
-		# Kick one copper slipper on each real hop. Keep the foot inside
-		# the board's reach and hold its neutral pose on reduced motion.
-		var kick := 0.0 if owner_cast.quiet else high*s*(-1.0 if beat%2==0 else 1.0)
-		var toe := elbow-UP*(0.21-0.064*maxf(kick,0.0))+dir*(0.046+kick*0.073)
-		Ink.line(out,elbow,toe,0.086,c)
-		Ink.line(out,toe,toe+dir*0.112,0.083,MINT,0.79)
-		out.append(VoxelShape.cube(toe+dir*0.106+UP*0.048*maxf(kick,0.0),0.105,COPPER,0.57))
-		var pin := elbow-dir*0.14+UP*0.18
-		Ink.line(out,elbow,pin,0.078,COPPER,0.31)
-		out.append(VoxelShape.cube(pin,0.114,MINT,0.82))
-		if high>0.33:
-			var foot := anchor+side*s*0.27-UP*0.16
-			Ink.line(out,foot,foot+(side*s+UP)*high*0.22,0.055,MINT,0.69)
+	var step_ := 0.0 if owner_cast.quiet else high*(-1.0 if beat%2==0 else 1.0)
+	Ink.chair_frame(out,at,dir,1.24,String(piece.get("model","")),piece.kind in ["iron","bronze","metal"],
+		MINT,step_,true,false,false)
+	# The clappers are attached to the front lip. The contacting toe above
+	# still extends from the real support to the measured first impact.
+	var side := dir.cross(UP)
+	for s: float in [-1.0,1.0]:
+		var pin := at+side*s*0.125+dir*0.207-UP*0.061
+		var hammer := pin-UP*0.057+dir*0.026+side*(0.045*step_)
+		Ink.line(out,pin,hammer,0.043,BRONZE,0.33)
+		out.append(VoxelShape.cube(hammer,0.064,COPPER,0.60))

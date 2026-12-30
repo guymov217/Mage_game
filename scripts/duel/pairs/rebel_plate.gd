@@ -285,31 +285,110 @@ func stop_all() -> void:
 	super()
 
 
-# A striped coil and a brass-bound toy boxing glove. Its flat striking
-# face returns to the original entry point. The thumb follows the fist.
+# The columns run from the striking face to the cuff. Each digit is
+# the half thickness of that leather panel, in cells. The rows below
+# the palm shape the tucked thumb. Cache only the exposed surface.
+const MITT_PROFILE := [
+	"....111.......",
+	"..123332......",
+	".123444321....",
+	"12344444322222",
+	"23444444333333",
+	"23444444333333",
+	"23444444333333",
+	"12333443333333",
+	".122.222222222",
+	".....2332.....",
+	"....1232......",
+	".....11.......",
+]
+var _mitt_skin := []
+
+
+static func _leather(x: int,y: int,z: int) -> Color:
+	# A stitched ivory cuff with a dark leather edge and brass clasps.
+	if x>=9:
+		if x==13 and y==5 and z<=1:
+			return Color("ffc047")
+		if x==13 and z==0 and y in [4,6]:
+			return Color("ff9733")
+		if x==9 or x==13:
+			return Color("442133")
+		if x==10:
+			return Color("ffb540")
+		if y==5 and z==3:
+			return Color("432645")
+		return Color("fff2d1") if y<7 else Color("c79673")
+	# The dark curl and the ridge along the thumb stay readable on
+	# either hand, including in silhouette against the caster's sparks.
+	if y>=9:
+		return Color("ff6344") if y==9 and x<8 else Color("cb1f2a") if y==10 else Color("63152c")
+	if y==8 or (y==7 and x>=5):
+		return Color("65132b")
+	if x==8 or y>=7 or (x<2 and y>5):
+		return Color("a31229")
+	if (y==1 and x in [3,4,5]) or (y==2 and x==2 and z>=2):
+		return Color("ffb479")
+	if y<=2 or (x==1 and y<=4):
+		return Color("ff5639")
+	return Color("ed202a") if y<=5 else Color("cf1521")
+
+
+func _mitt() -> Array:
+	if not _mitt_skin.is_empty():
+		return _mitt_skin
+	var cells := {}
+	for y in MITT_PROFILE.size():
+		var row: String = MITT_PROFILE[y]
+		for x in row.length():
+			if row[x]==".":
+				continue
+			var radius := int(row[x])
+			for z in range(-radius,radius+1):
+				cells[Vector3i(x,y,z)] = true
+	for p: Vector3i in cells:
+		for step: Vector3i in [Vector3i.RIGHT,Vector3i.LEFT,Vector3i.UP,Vector3i.DOWN,Vector3i.FORWARD,Vector3i.BACK]:
+			if not cells.has(p+step):
+				var at := Vector3((p.x+0.5)/14.0,4.5-p.y,p.z)
+				_mitt_skin.append([at,_leather(p.x,p.y,absi(p.z))])
+				break
+	return _mitt_skin
+
+
 func _jack(out: Array,q: Dictionary) -> void:
 	var axis: Vector3 = q.spring_axis
 	var side := axis.cross(UP if absf(axis.y)<0.96 else Vector3.RIGHT).normalized()
 	var top := side.cross(axis)
 	var wind := 0.63 if quiet else _wind(q)
-	var face: Vector3 = q.at+axis*(0.184*wind)
-	var cuff := face+axis*0.089
+	# Compress the padding at contact. The knuckles return to the exact
+	# entry hole and the cuff stays at the back of the collision probe.
+	var face: Vector3 = q.at+axis*(0.116*wind)
+	var length_m := 0.116+0.068*wind
+	var broad := 0.020+0.0015*(1.0-wind)
 	var last: Vector3 = q.at
-	for i in range(1,13):
-		var a := i*PI*0.5
-		var point: Vector3 = q.at.lerp(cuff,i/12.0)+(side*cos(a)+top*sin(a))*0.049
-		Ink.line(out,last,point,0.032,Color("dcf7ff") if i%4<2 else Color("54739f"),0.75)
+	for i in range(1,21):
+		var a := i*TAU/8.0
+		var point: Vector3 = q.at.lerp(face,i/20.0)+(side*cos(a)+top*sin(a))*0.070
+		var tint := Color("c0ecff") if i%8<4 else Color("426589")
+		Ink.line(out,last,point,0.029,tint,0.75)
 		last = point
-	for i in range(-1,2):
-		var knuckle := face+axis*0.051+side*i*0.081
-		out.append(VoxelShape.cube(knuckle,0.104,Color("db4b21"),0.63))
-		out.append(VoxelShape.cube(knuckle+top*0.052,0.085,Emblem.GOLD,0.76))
-		out.append(VoxelShape.cube(cuff+side*i*0.054,0.064,outer,0.41))
-	out.append(VoxelShape.cube(cuff+side*0.106-top*0.05,0.088,Color("ff813a"),0.67))
-	for sign_ in [-1.0,1.0]:
-		var eye := face+axis*0.059+top*0.112+side*(0.067*float(sign_))
-		out.append(VoxelShape.cube(eye,0.066,Color("fff3c6"),0.9))
-		out.append(VoxelShape.cube(eye-axis*0.021+side*(0.033*float(sign_)),0.042,Color("201528"),0.18))
+	# Crystal.clear_eye shrinks individual cubes near the camera. Bring
+	# their centres together as well so leather does not turn into a grid.
+	var shrink := 1.0
+	var eye := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if eye!=null:
+		var lens: Dictionary = Tuning.value("lab.eye")
+		var distance := eye.global_position.distance_to(face+axis*length_m*0.5)
+		shrink = clampf(inverse_lerp(float(lens.near_m),float(lens.clear_m),distance),0.0,1.0)
+	if shrink<=0.0:
+		return
+	# Keep the mitten together against the full-size physical stud.
+	# The normal near cut still takes the whole hand out of view.
+	var padding := minf(1.0,shrink*2.4)
+	var size_m := 0.025*padding/shrink
+	var frame := Basis(axis*length_m,top*broad,side*broad).scaled(Vector3.ONE*padding)
+	for cell: Array in _mitt():
+		out.append(VoxelShape.cube(face+frame*cell[0],size_m,cell[1],0.85))
 
 
 func details(out: Array) -> void:

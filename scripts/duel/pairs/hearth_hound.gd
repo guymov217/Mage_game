@@ -6,6 +6,13 @@ const Coal := preload("res://scripts/duel/pairs/coal_well_art.gd")
 const Stock := preload("res://scripts/duel/pairs/prop_stock.gd")
 var arrivals := {}
 var eaten := {}
+# Markings and cast-local presentation only. Hounds share the spell MultiMesh.
+const HOUND_COAL := Color("322132")
+const HOUND_RUST := Color("ae3922")
+const HOUND_COPPER := Color("f47727")
+const HOUND_CREAM := Color("ffdfa1")
+const HOUND_SCARF := Color("148593")
+var _hound_bite := {}
 
 
 func release_look() -> Dictionary:
@@ -168,6 +175,7 @@ func _eat(pet: Cinder,item: Dictionary) -> void:
 	# Per-pet art timestamp. A later attack can also set ready_at.
 	if DisplayServer.get_name()!="headless":
 		pet.set_meta(&"ord_wood_meal",age)
+		pet.set_meta(&"ord_hound_wood_point",where)
 	pet.fuel += 1
 	pet.snap = age
 	pet.ready_at = age+float(cfg.chew_s)
@@ -244,38 +252,169 @@ func leave() -> void:
 	super()
 
 
+# The contact has already been accepted by AmberPack. Remember only the
+# surface for the closing jaws. No query, change to the strike, or hitbox.
+func landed(q: Dictionary) -> void:
+	super(q)
+	if DisplayServer.get_name()=="headless" or not q.get("paid",false) or not is_instance_valid(q.pet) or not is_instance_valid(q.p):
+		return
+	var part := q.p as VoxelPart
+	if not is_instance_valid(part) or part.severed or part.missing:
+		return
+	var local_point: Vector3 = part.to_local(q.h.point) if q.f is Creature else q.bite_lp
+	_hound_bite = {"id":q.pet.get_instance_id(),"part":part,"lp":local_point}
+
+
 func paint(out: Array) -> void:
 	super(out)
-	var t := 0.0 if quiet else age
 	for pet: Cinder in pets:
-		if not is_instance_valid(pet) or pet.dead:
-			continue
-		var d := pet.face
-		var side := d.cross(UP)
-		var k := pet.amount
-		var a := pet.global_position+pet.hull.position
-		var jaw := a+(d*0.22+UP*0.174)*k
-		Ink.line(out,a-d*0.19*k,jaw,0.27*k,OCHRE,0.47)
-		Ink.line(out,jaw,jaw+d*0.145*k,0.158*k,CHAR)
-		# A brief mouthful of splinters follows only a consumed piece.
-		var since_meal := age-float(pet.get_meta(&"ord_wood_meal",-INF))
-		if pet.fuel>0 and since_meal>=0.0 and since_meal<float(cfg.chew_s):
-			var chew := 1.0-since_meal/float(cfg.chew_s)
-			var bite := 0.46 if quiet else absf(sin(PI*chew*2.0))
-			var lip := jaw-UP*k*(0.105+0.061*bite)
-			Ink.line(out,lip,lip+d*0.123*k,0.068*k,CHAR)
-			var meal := lip+(d*0.09+UP*0.058)*k
-			var end_ := side*k*(0.12+(0.08 if quiet else chew*0.17))
-			Ink.line(out,meal-end_,meal+end_,0.069*k,Color("e4ae6a"),0.33)
-		for sign_: float in [-1.0,1.0]:
-			var eye := jaw+(side*sign_*0.083+UP*0.039+d*0.094)*k
-			out.append(VoxelShape.cube(eye,0.066*k,HOT,1.44))
-			Ink.line(out,eye-d*0.136*k,eye+(side*sign_*0.02+UP*0.126-d*0.15)*k,0.069*k,CHAR)
-			for j: float in [-1.0,1.0]:
-				var foot := a+(side*sign_*0.127+d*j*0.153-UP*0.219+d*sin(15.6*t+sign_*j*1.57)*0.088)*k
-				Ink.line(out,foot,foot+UP*0.19*k,0.097*k,CHAR)
-		for i in 5:
-			var p := a-d*0.083*i*k+UP*k*(0.076+0.04*i)
-			var top := p+UP*k*(0.16+0.065*sin(14.0*t+i))+side*0.043*sin(9.4*t+i)
-			Ink.line(out,p,top,0.12*k,FLARE,1.17)
-			out.append(VoxelShape.cube(top,0.076*k,HOT,1.06))
+		if is_instance_valid(pet) and not pet.dead:
+			_hound_draw(out,pet)
+
+
+func _hound_draw(out: Array,pet: Cinder) -> void:
+	var k := pet.amount
+	var base := pet.global_position
+	var pivot := base+pet.hull.position
+	var face := pet.face
+	var contact := Vector3.INF
+	var bite_age := age-pet.snap
+	var since_meal := age-float(pet.get_meta(&"ord_wood_meal",-INF))
+	var chewing := pet.fuel>0 and since_meal>=0.0 and since_meal<float(cfg.chew_s)
+	var chew := 1.0-since_meal/float(cfg.chew_s) if chewing else 0.0
+	if pet.strikes>0 and _hound_bite.get("id",-1)==pet.get_instance_id() and bite_age<0.20 and is_instance_valid(_hound_bite.part):
+		var part: VoxelPart = _hound_bite.part
+		if not part.severed and not part.missing:
+			contact = part.to_global(_hound_bite.lp)
+	elif chewing and since_meal<0.15:
+		contact = pet.get_meta(&"ord_hound_wood_point",Vector3.INF)
+	# A receding victim can take its own fire mark away. The dog stays at
+	# the real hull, and never grows an indefinitely stretching muzzle.
+	var reaching := contact.is_finite() and pivot.distance_to(contact)<=float(cfg.bite_m)*sqrt(k)+0.12
+	var lunge := 0.0
+	if reaching:
+		var flat := (contact-pivot).slide(UP)
+		if flat.length_squared()>0.001:
+			face = flat.normalized()
+		lunge = 1.0 if quiet else 1.0-smoothstep(0.075,0.19,bite_age)
+	var side := face.cross(UP)
+	# Travel advances the gait, not a free-running clock. A perched, armed,
+	# chewing or reduced-motion animal keeps its feet still.
+	var trotting := not quiet and not pet.waiting and pet.strikes==0 and not chewing and pet.path>0.001
+	var phase := fposmod(pet.path*TAU/(2.82*k),TAU) if trotting else 0.0
+	var bounce := absf(sin(phase))*0.024
+	var wag := 0.0 if quiet else sin(age*7.6)*0.08
+	var back := pivot+UP*((0.019+bounce)*k)
+	var hip := back-face*(0.174*k)
+	var chest := back+(face*0.079+UP*0.032)*k
+	var skull := chest+(face*0.155+UP*0.136)*k
+	var jaw_axis := face
+	if lunge>0.0:
+		var delta := contact-chest
+		var low := clampf(delta.y/maxf(0.12*k,delta.length()),-0.81,0.82)
+		jaw_axis = (face*sqrt(1.0-low*low)+UP*low).normalized()
+		var normal := side.cross(jaw_axis)
+		var close_at := contact+(-jaw_axis*0.235+normal*0.067)*k
+		skull = skull.lerp(close_at,lunge)
+		chest += (skull-chest-(face*0.155+UP*0.136)*k)*0.48
+		jaw_axis = face.slerp(jaw_axis,lunge)
+	# Deep brisket, red saddle, lighter shoulders and separated rear quarters.
+	var saddle := hip.lerp(chest,0.47)
+	if hip.distance_squared_to(chest)>0.41*0.41*k*k:
+		Ink.line(out,hip,chest,0.193*k,HOUND_RUST,0.66)
+	else:
+		out.append(VoxelShape.cube(saddle,0.227*k,HOUND_RUST,0.66))
+	out.append(VoxelShape.cube(hip,0.204*k,OCHRE,0.61))
+	out.append(VoxelShape.cube(chest,0.255*k,HOUND_COPPER,0.83))
+	out.append(VoxelShape.cube(chest+(face*0.072-UP*0.084)*k,0.155*k,HOUND_CREAM,0.79))
+	_hound_legs(out,base,hip,chest,face,side,k,phase,trotting)
+	_hound_plume(out,hip,saddle,face,side,k,wag,pet.fleeing)
+	_hound_head(out,chest,skull,jaw_axis,side,k,lunge,chew,pet.fleeing)
+
+
+func _hound_legs(out: Array,base: Vector3,hip: Vector3,chest: Vector3,d: Vector3,side: Vector3,k: float,phase: float,moving: bool) -> void:
+	for flank: float in [-1.0,1.0]:
+		for end_: float in [-1.0,1.0]:
+			var fore := end_>0.0
+			var root := (chest if fore else hip)+side*(flank*0.102*k)
+			var step := flank*end_
+			var reach := sin(phase)*step*0.103
+			var lift := maxf(0.0,cos(phase)*step)*0.077 if moving else 0.0
+			var paw := root+d*(reach+(0.042 if fore else -0.027))*k
+			paw.y = base.y+(0.044+lift)*k
+			# Hind knee points forward, hock back. Front elbows fold the other way.
+			var knee := root.lerp(paw,0.30)+d*k*(-0.029 if fore else 0.045)
+			var wrist := root.lerp(paw,0.71)-d*k*(0.022 if fore else 0.076)
+			out.append(VoxelShape.cube(knee,k*(0.128 if fore else 0.158),HOUND_COPPER if fore else HOUND_RUST,0.69))
+			Ink.line(out,wrist,knee,0.091*k,Color("ae4929"),0.83)
+			Ink.line(out,paw,wrist,0.079*k,Color("d86532"),0.84)
+			out.append(VoxelShape.cube(paw,0.078*k,HOUND_CREAM,0.76))
+			out.append(VoxelShape.cube(paw+d*0.038*k,0.088*k,HOUND_CREAM,0.76))
+
+
+func _hound_plume(out: Array,hip: Vector3,saddle: Vector3,d: Vector3,side: Vector3,k: float,wag: float,fleeing: bool) -> void:
+	# A swept brush, dark at the root and white-hot only at the tip.
+	var tuck := -0.56 if fleeing else 1.0
+	var tail := hip+UP*(0.042*k)
+	for i in 6:
+		var u := i*0.2
+		var sweep := -d*(0.091+0.265*u-0.041*u*u)+side*(wag*u)
+		var arc := UP*((0.017+0.071*u+0.166*u*u)*tuck)
+		var width := 0.103+0.047*sin(PI*u)-0.034*u
+		var dye := HOUND_RUST if i<2 else (HOUND_COPPER if i<4 else (GOLD if i==4 else HOT))
+		out.append(VoxelShape.cube(tail+(sweep+arc)*k,width*k,dye,0.67+0.36*u))
+	# Low flames hug the spine. Leave the ears and the player's sightline clear.
+	for i in 3:
+		var tuft := saddle+(-d*(i*0.072)+UP*(0.112+0.012*i))*k
+		out.append(VoxelShape.cube(tuft,0.086*k,FLARE,0.97))
+		out.append(VoxelShape.cube(tuft+(-d*0.045+UP*(0.046+wag*0.12))*k,0.05*k,GOLD,1.10))
+
+
+func _hound_head(out: Array,chest: Vector3,skull: Vector3,d: Vector3,side: Vector3,k: float,lunge: float,chew: float,fleeing: bool) -> void:
+	var up := side.cross(d).normalized()
+	var neck := chest.lerp(skull,0.45)
+	Ink.line(out,neck,skull,0.187*k,HOUND_COPPER,0.76)
+	out.append(VoxelShape.cube(neck,0.202*k,HOUND_RUST,0.72))
+	# A teal leather collar with brass studs, kept below the cheeks.
+	var throat := neck+(d*0.061-up*0.108)*k
+	out.append(VoxelShape.cube(throat,0.093*k,HOUND_SCARF,0.84))
+	out.append(VoxelShape.cube(throat+(d*0.051-up*0.024)*k,0.055*k,HOT,1.0))
+	out.append(VoxelShape.cube(skull,0.228*k,HOUND_COPPER,0.76))
+	for flank: float in [-1.0,1.0]:
+		var outwards := side*flank
+		var band := neck+(outwards*0.131-up*0.052)*k
+		Ink.line(out,band,band+(-d*0.096+up*0.127)*k,0.069*k,HOUND_SCARF,0.96)
+		out.append(VoxelShape.cube(band+outwards*0.037*k,0.035*k,GOLD,1.03))
+		# Dark ear edging with a copper centre and a narrow, swept tip.
+		var ear := skull+(-d*0.050+outwards*0.090+up*0.111)*k
+		var lean := (-d*(0.064 if fleeing else 0.023)+outwards*0.014+up*(0.018 if fleeing else 0.060))*k
+		out.append(VoxelShape.cube(ear,0.105*k,HOUND_COAL,0.75))
+		out.append(VoxelShape.cube(ear+lean,0.077*k,HOUND_RUST,0.82))
+		out.append(VoxelShape.cube(ear+lean*1.80,0.046*k,HOUND_COAL,0.77))
+		out.append(VoxelShape.cube(ear+d*0.050*k+lean*0.42,0.048*k,FLARE,0.93))
+		var cheek := skull+(outwards*0.095-up*0.053+d*0.058)*k
+		out.append(VoxelShape.cube(cheek,0.091*k,HOUND_CREAM,0.84))
+		var eye := skull+(d*0.101+outwards*0.088+up*0.028)*k
+		out.append(VoxelShape.cube(eye,0.079*k,HOUND_COAL,0.87))
+		out.append(VoxelShape.cube(eye+(d*0.034+outwards*0.028)*k,0.045*k,HOT,1.38))
+		out.append(VoxelShape.cube(eye+(d*0.058+outwards*0.035)*k,0.022*k,HOUND_COAL,0.65))
+		out.append(VoxelShape.cube(eye+(d*0.014+up*0.053)*k,0.042*k,GOLD,0.87))
+	# Upper muzzle, black nose and articulated chin. Tooth edge closes
+	# precisely at skull + d * .235 - up * .067 on a paid bite.
+	var lip := skull+(d*0.158-up*0.022)*k
+	out.append(VoxelShape.cube(lip,0.126*k,HOUND_CREAM,0.89))
+	out.append(VoxelShape.cube(lip+(d*0.061+up*0.027)*k,0.074*k,HOUND_COAL,0.77))
+	var opening := 0.0 if quiet else (absf(sin(chew*TAU))*0.036 if chew>0.0 else 0.023*(1.0-lunge))
+	var chin := skull+(d*0.151-up*(0.099+opening))*k
+	out.append(VoxelShape.cube(chin,0.092*k,HOUND_COAL,0.78))
+	out.append(VoxelShape.cube(chin+(d*0.027-up*0.012)*k,0.082*k,OCHRE,0.77))
+	if chew<=0.0 and lunge<0.35:
+		# The tongue tucks away for the bite and while carrying wood.
+		var tongue := chin+(d*0.057+up*0.026)*k
+		out.append(VoxelShape.cube(tongue,0.054*k,Color("e14252"),0.87))
+		out.append(VoxelShape.cube(tongue+(d*0.026-up*(0.023+opening))*k,0.051*k,Color("ff8281"),0.87))
+	# Only consumed dry wood pays for this crosswise splinter.
+	if chew>0.0:
+		var meal := chin+(d*0.060+up*0.039)*k
+		var span := side*k*(0.127+(0.065 if quiet else chew*0.162))
+		Ink.line(out,meal-span,meal+span,0.05*k,Color("e4ae6a"),0.56)

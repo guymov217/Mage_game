@@ -169,35 +169,28 @@ func step(dt: float) -> void:
 		retire()
 
 
-func paint(out: Array,t: float) -> void:
-	super(out,0.0 if frozen or (is_instance_valid(pair.court.hud) and pair.court.hud.reduce_motion) else t)
-	if dead:
+func paint(out: Array,_t: float) -> void:
+	if dead or items.is_empty():
 		return
 	var quiet: bool = is_instance_valid(pair.court.hud) and pair.court.hud.reduce_motion
-	# The feet point where the stool has committed. Staring catches it
-	# with one slipper in the air. Only the final charge has brass rails.
-	for sign_: float in [-1.0,1.0]:
-		var lift := 0.0 if quiet else (0.17 if frozen and sign_>0.0 else 0.072*maxf(0.0,sin(stride)*sign_))
-		var heel := global_position+side*sign_*0.19-UP*(0.28-lift)
-		var toe := heel+axis*(0.17 if frozen else 0.26)
-		Ink.line(out,heel,toe,0.113,COPPER if stalking else OAK,0.38)
-		out.append(VoxelShape.cube(toe,0.133,BRASS,0.76))
-		if launched:
-			Ink.line(out,heel,heel-axis*(0.34 if quiet else 0.71),0.049,BRASS,0.71)
-		elif frozen:
-			Ink.line(out,heel,heel+UP*0.18,0.085,PINK,0.55)
-	var at := global_position+UP*0.34
-	for s: float in [1.0,-1.0]:
-		var brow := at+side*s*0.19
-		var elbow := brow-side*s*0.17+axis*0.09
-		if frozen:
-			elbow -= UP*0.053
-			Ink.line(out,brow,brow+UP*0.15+side*s*0.063,0.079,PINK,0.78)
-		else:
-			elbow += UP*0.088
-		Ink.line(out,brow,elbow,0.063,BRASS if disenchanted else PINK,0.73)
-		if launched:
-			var tail := at-axis*(0.23+0.52*smoothstep(0.0,0.16,pair.age-stripe))
-			Ink.line(out,brow,tail+side*s*0.17,0.073,COPPER,0.67)
-	if frozen:
-		out.append(VoxelShape.cube(at+axis*0.19,0.098,PINK,0.74))
+	var wide: bool = pair.spec.form=="wall"
+	var cloth := BRASS if disenchanted else (PINK if stalking else Color("ed7042"))
+	var gait := 0.0 if quiet or frozen else sin(stride)
+	Ink.chair_frame(out,global_position,axis,size_m,String(items[0].get("model","")),
+		material in ["iron","bronze","metal"],cloth,gait,false,wide,frozen and not quiet)
+	# The front apron carries the gaze. Its brows clamp shut when caught.
+	# A committed charge leaves short rails behind the moving seat only.
+	var scale_ := size_m
+	var face_axis := (Vector3.FORWARD if axis.z<=0.0 else Vector3.BACK) if wide else axis
+	var across := face_axis.cross(UP)
+	var brow := global_position+face_axis*(0.179*scale_)-UP*(0.022*scale_)
+	for s: float in [-1.0,1.0]:
+		var eye := brow+across*(s*0.086*scale_)
+		var rise := 0.0 if frozen else (0.038 if stalking else -0.038)
+		Ink.line(out,eye-across*s*0.049*scale_,eye+across*s*0.081*scale_+UP*rise,0.042*scale_,cloth,0.91)
+		if not frozen:
+			out.append(VoxelShape.cube(eye-UP*(0.044*scale_),0.046*scale_,BRASS,0.98))
+		if launched and not quiet:
+			var heel := global_position+side*(s*0.146*scale_)-axis*(0.134*scale_)-UP*(0.071*scale_)
+			var length := 0.14+0.32*smoothstep(0.0,0.16,pair.age-stripe)
+			Ink.line(out,heel,heel-axis*length,0.046,BRASS,0.62)

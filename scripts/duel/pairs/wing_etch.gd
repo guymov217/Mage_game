@@ -187,3 +187,81 @@ static func paint(c: Node, out: Array) -> void:
 			else:
 				line(out, a, a + x * 0.69 + UP * bend, 0.079, WHITE)
 				line(out, a, a - x * 0.63 + UP * bend, 0.079, GOLD)
+
+# All distances below are measured from the moving collision body's centre.
+# The back is open, behind the seat and shorter than the leading contact face.
+# No extra bodies, meshes, lights, or timers are created by a seat.
+static func chair_frame(out: Array, at: Vector3, heading: Vector3, k: float, model: String,
+		metal: bool, cloth: Color, gait: float, dance: bool, wide: bool, caught: bool) -> void:
+	var d := heading
+	# ClutterWalker adds its extra Wall width along WORLD X. Show the
+	# two-seat bench along that same axis, even during a diagonal dash.
+	if wide:
+		d = Vector3.FORWARD if heading.z<=0.0 else Vector3.BACK
+	var x := d.cross(UP)
+	var walnut := Color("463544") if metal else Color("633423")
+	var oak := Color("697995") if metal else Color("ac5f31")
+	var edge := Color("afbdd0") if metal else Color("e49a54")
+	var brass := Color("ffc066")
+	var seat := at-UP*(0.026*k)
+	var width := 0.44*k+(0.63 if wide else 0.0)
+	var post := width*0.5-0.052*k
+	var plank := 0.092*k
+	var n := maxi(5,roundi(width/(0.088*k)))
+	# Four planks with a contrasting seat pad, dark apron and two
+	# through-tenons. All four legs attach to the underside of this seat.
+	for i: int in n:
+		var rib := seat+x*((float(i)+0.5)/float(n)-0.5)*width
+		var end := i==0 or i==n-1
+		for j: int in 4:
+			var board := rib+d*((float(j)-1.5)*0.088*k)
+			var tint := edge if j==3 else (walnut if j==0 else oak)
+			if not end and (j==1 or j==2):
+				tint = cloth.darkened(0.29 if j==1 else 0.09)
+				board += UP*(0.014*k)
+			out.append(VoxelShape.cube(board,plank,tint,0.20))
+		out.append(VoxelShape.cube(rib+d*(0.135*k)-UP*(0.060*k),0.079*k,walnut,0.14))
+	var reach := 0.281 if dance else 0.42
+	for s: float in [-1.0,1.0]:
+		var front := seat+x*post*s+d*(0.14*k)
+		out.append(VoxelShape.cube(front+d*0.045*k-UP*0.04*k,0.049*k,brass,0.42,1.0,0.65))
+		for row: float in [-1.0,1.0]:
+			var root := seat+x*post*s+d*(0.124*k*row)
+			var stride := gait*s*row
+			var lift := maxf(0.0,stride)*(0.055 if dance else 0.078)
+			if caught and row>0.0 and s>0.0:
+				lift = 0.142
+			var foot := at+x*(post+0.018*k)*s+d*(0.126*row+0.041*stride)*k-UP*(reach-0.04*k-lift)
+			var knee := root.lerp(foot,0.43)+x*s*(0.012*k)
+			line(out,root,knee,0.072*k,walnut,0.18)
+			line(out,knee,foot,0.061*k,oak,0.23)
+			out.append(VoxelShape.cube(knee,0.076*k,edge,0.24))
+			out.append(VoxelShape.cube(foot,0.08*k,brass,0.41,1.0,0.55))
+			if row>0.0:
+				var tip := foot+d*(0.055*k)+UP*(0.028*maxf(stride,0.0))
+				out.append(VoxelShape.cube(tip,0.069*k,cloth,0.66))
+	if model.contains("stool"):
+		return
+	# The rear posts, through rail and open carved crest meet at the
+	# same local joints. A real stool keeps its lower silhouette.
+	var rear := seat-d*(0.126*k)
+	var crown := at-d*(0.145*k)+UP*(0.163 if dance else 0.204*k)
+	for s: float in [-1.0,1.0]:
+		var corner := crown+x*post*s
+		line(out,rear+x*post*s,corner,0.066*k,oak,0.22)
+		out.append(VoxelShape.cube(corner,0.082*k,walnut,0.21))
+		out.append(VoxelShape.cube(corner+UP*0.042*k,0.057*k,brass,0.53,1.0,0.5))
+		var join := crown+x*post*0.53*s+UP*(0.026*k)
+		line(out,corner,join,0.061*k,edge,0.24)
+		line(out,join,crown,0.062*k,oak,0.23)
+		# A forked, carved splat forms a cut-out below the top rail.
+		line(out,rear+x*(0.029*k*s),join,0.042*k,walnut,0.22)
+	if wide:
+		line(out,rear,crown,0.066*k,oak,0.24)
+	out.append(VoxelShape.cube(crown,0.105*k,walnut,0.22))
+	# The magical inset is mounted on both faces so a player following
+	# the furniture sees the same cast colour as the target.
+	for face: float in [-1.0,1.0]:
+		var stud := crown+d*(0.051*k*face)
+		out.append(VoxelShape.cube(stud,0.075*k,brass,0.43,1.0,0.53))
+		out.append(VoxelShape.cube(stud+d*(0.034*k*face),0.055*k,cloth,1.05))
