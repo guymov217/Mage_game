@@ -30,6 +30,8 @@ For a flower or trap growing from a barrier, verify the roots can reach the floo
 
 Check the room’s allowed forms first when a drawing is recognised correctly and the cast still crumbles. Use the usual room that actually offers the form. Preserve the normal price and the original contact checks.
 
+When a draft references an older script, trace the current parent chain from the spell’s active registry entry. Distinguish the first armour strike from an edge check performed when the fragment lodges. Keep the original contact and the secondary collision checks separate.
+
 ## Rules for each completed task
 
 Record the tested revision, results, open failures and next action in the private Git handover. Keep this public guide limited to general instructions. Check for newer commits before writing. Keep all game data, isolated saves, recordings and test caches on the development drive. Never upload them.
