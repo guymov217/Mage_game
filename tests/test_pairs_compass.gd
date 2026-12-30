@@ -30,7 +30,8 @@ func test_a_moving_rival() -> void:
 func _turn(case_: String) -> void:
 	# The courtyard itself has iron grates within the nine metre search.
 	var m := await duel({"arena":"lake"} if case_=="dust" else {})
-	await lane(m,6.23,5.0)
+	# The lake's four stone supports straddle z = +/-4.5.
+	await lane(m,6.23,0.0 if case_=="dust" else 5.0)
 	var f := m.wizard(1).f
 	f.set_armor_pieces([] if case_=="bare" else ["lorica","manica"])
 	await Kit.steps(self,7)

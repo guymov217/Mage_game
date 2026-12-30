@@ -115,9 +115,14 @@ func test_a_frozen_shin_can_shatter_but_a_thawed_one_only_staggers() -> void:
 		var f := m.wizard(1).f
 		f.set_armor_pieces([])
 		_freeze_legs(f)
-		if thaw:
-			await Kit.steps(self,ceili((Tuning.f("matter.chill_s")+0.19)*HZ))
 		var shin: VoxelPart = RuneTrap.shins_of(f)[0]
+		if thaw:
+			# Active frost spots renew the joint lock every physics step.
+			# Wait for the measured endpoint, leaving the original ice intact.
+			var limit := ceili((maxf(Tuning.f("matter.chill_s"),Tuning.f("matter.frost_spot_s"))+1.0)*HZ)
+			if not t.check(await until(limit,func():return VoxelPart.clock()>shin.frozen_until+0.19),"physical frost has expired on this shin"):
+				await Kit.close(self,m)
+				return
 		var hits := gravity_hits(m,f,ORDER)
 		# Track the real joint through the draw. Reacquire after the long
 		# thaw interval and the caster's final stance change.
