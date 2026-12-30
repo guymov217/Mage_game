@@ -63,7 +63,7 @@ func _marks(out: Array) -> void:
 			centers.append(ev.tip+d*0.81)
 		for center: Vector3 in centers:
 			for strand in 2:
-				var won := (strand==0)==(card.id==card.a)
+				var won: bool = (strand==0)==(card.id==card.a)
 				var weight := 1.0 if won else 1.0-fade
 				if weight<0.01:
 					continue

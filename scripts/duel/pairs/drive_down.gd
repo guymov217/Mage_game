@@ -144,7 +144,7 @@ func _catch(f: Fighter,cut: Dictionary) -> void:
 
 
 func _release(q: Dictionary) -> void:
-	var owned := is_instance_valid(q.f) and q.f.has_meta(HOLD) and q.f.get_meta(HOLD)==self
+	var owned: bool = is_instance_valid(q.f) and q.f.has_meta(HOLD) and q.f.get_meta(HOLD)==self
 	if owned:
 		if RuneTrap._status.has(q.id) and RuneTrap._status[q.id].get("rooted")==q.until:
 			RuneTrap._status[q.id].erase("rooted")
