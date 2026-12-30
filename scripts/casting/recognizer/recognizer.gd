@@ -2055,6 +2055,21 @@ func _ring_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, t
 			var bars := _search(pts.slice(0, rise + 1), syms, opts, strict)
 			if bars.label == "X" and float(bars.score) >= 0.90:
 				open_cut = rise
+		# A crossed outline may finish just before the roundness
+		# window. Confirm the exit at the measured acceleration if
+		# only the final tangent of that ring also suggests a Bolt.
+		# Keep the tangent for the normal gain and ambiguity tests.
+		elif hyps.size() == 2 and top >= 0.90 and int(best.cut) == rise and not corners.is_empty() \
+				and hyps.any(func(h: Dictionary) -> bool: return h.kind == "nova" and h.ending == "nova" and int(h.get("speed_cut", -1)) == rise \
+					and h.cut > rise and cum[h.cut] - cum[rise] <= 2.0 * span) \
+				and hyps.any(func(h: Dictionary) -> bool: return h.kind == "corner" and h.ending == "bolt" and h.cut == corners[-1].i \
+					and total - cum[h.cut] <= 2.0 * span) \
+				and cum[rise+1] - cum[rise] >= _jump * (cum[rise] - cum[rise-1]) and _crossed_bars(corners, pts, rise) \
+				and _rings(pts, rise) and _clears(pts.slice(rise), _bbox(pts.slice(0, rise+1))) \
+				and _final_loop(pts.slice(rise), NOVA_FINAL_LOOP_DEG) >= 0 and not q._own_labels.has(read):
+			var previous := _search(pts.slice(0, rise), syms, opts, strict)
+			if previous.label == read and float(previous.score) >= 0.90 and float(previous.score) - float(previous.runner_up_score) >= _ambiguity:
+				open_cut = rise
 		# Three same-way reversals can flow into the ring without
 		# a fourth corner. Search only the accelerating exit, within
 		# one grid interval of the detected break.
