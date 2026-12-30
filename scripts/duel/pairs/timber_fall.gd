@@ -305,6 +305,25 @@ func retire() -> void:
 
 func paint(out: Array) -> void:
 	BlossomArt.bloom(self,out,_bloom_contacts,1,Color("b36b3c"),Color("ffdc89"))
+	# Logs keep their own warning and physical drop. Trace the live wand
+	# only up to the first obstacle, including when the log itself blocks it.
+	if not retired and held>=0.0 and not jet.is_empty():
+		var root_tip: Vector3 = jet.from
+		var root_stop: Vector3 = jet.to
+		var span_m := root_tip.distance_to(root_stop)
+		if span_m>0.001:
+			var rib := root_tip.direction_to(root_stop).cross(UP).normalized()
+			var grain_n := clampi(ceili(span_m/0.076),1,192)
+			var still: bool = is_instance_valid(court.hud) and court.hud.reduce_motion
+			var time_s := 0.0 if still else age
+			for grain in grain_n:
+				var along := (grain+0.5)/grain_n
+				var core := root_tip.lerp(root_stop,along)
+				var amber := fposmod(along*4.0-time_s*1.2,1.0)<0.28
+				out.append(VoxelShape.cube(core,0.096 if amber else 0.084,Color("fff4cb") if amber else GOLD,1.24 if amber else 0.96))
+				if grain%8==4 and grain+4<grain_n:
+					var offshoot := rib*(0.11 if grain%16==4 else -0.11)
+					out.append(VoxelShape.cube(core+offshoot,0.108,Leaf.LEAVES[grain%3],0.86))
 	for q: Dictionary in marks:
 		var a: Vector3 = q.at
 		var u := clampf((age-float(q.born))/maxf(0.01,float(q.due)-float(q.born)),0.0,1.0)
