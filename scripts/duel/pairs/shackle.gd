@@ -272,7 +272,7 @@ func _shed(h: HitEvent, p: VoxelPart) -> void:
 	coat = 0.0
 	note("shed", p)
 	if h.school != "fire":
-		_reply = {"at":p.global_position, "id":h.caster_id}
+		_reply = coat_hit(h, p.global_position)
 
 
 func _fist() -> void:
@@ -282,7 +282,7 @@ func _fist() -> void:
 		from = arm.global_position
 	for who: Array in near(from, float(cfg.coat_m)):
 		var f: Fighter = who[0]
-		if not f is Creature and f.slot != int(_reply.id):
+		if not coat_from(f, _reply):
 			continue
 		var p := brushes(f, from, float(cfg.coat_m))
 		if p != null and sees(from, p.global_position):

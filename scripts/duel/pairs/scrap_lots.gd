@@ -6,6 +6,7 @@ const Garden := preload("res://scripts/duel/pairs/sight_garden.gd")
 const STEEL := Color("9fb3c8")
 const Socket := preload("res://scripts/duel/pairs/ferrous_load.gd")
 var shown := false
+var _bolt_taken := false
 var changes: Dictionary:
 	get:
 		return actor.changes if is_instance_valid(actor) and actor.has_method(&"live_rod") else {}
@@ -83,10 +84,14 @@ func _detach_foreign() -> void:
 		if "thrown" in c:
 			for p: SolidPieces.Piece in c.thrown.duplicate():
 				if _foreign(p):
+					if caster_first and spec.form=="bolt":
+						_bolt_taken = true
 					c.thrown.erase(p)
 		if "shots" in c:
 			for row: Variant in c.shots.duplicate():
 				if row is Dictionary and row.get("p") is SolidPieces.Piece and _foreign(row.p):
+					if caster_first and spec.form=="bolt":
+						_bolt_taken = true
 					c.shots.erase(row)
 
 
@@ -232,6 +237,10 @@ func felt(school: String,at: Vector3,r: float,energy: float,from_: Vector3) -> v
 	if retired or energy<=0.0:
 		return
 	_detach_foreign()
+	# A catcher may take the only bolt while it is still within the
+	# release radius. The old pilot no longer owns a shot to rewind.
+	if school=="time" and _bolt_taken and _slugs().is_empty():
+		return
 	if not caster_first and school=="lightning":
 		spark(at,r)
 		return

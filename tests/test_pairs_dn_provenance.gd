@@ -414,7 +414,12 @@ func _rival_seed(m: DuelMatch,key: String,id: String,form := "bolt",wrong := fal
 func _guarded_credit(id: String) -> void:
 	var spec_key: String = GlyphBank.school_of(BOOK[id][0])+"+"+GlyphBank.school_of(BOOK[id][1])
 	var m := await duel()
-	await lane(m,5.86,5.93)
+	if id=="pilgrim_iron":
+		# The physical bead must cross the same unobstructed approach as
+		# the live Ward probe. Reverse the seats so the rival casts from the left.
+		await lane(m,-5.89,5.0)
+	else:
+		await lane(m,5.86,5.93)
 	if id=="lamp_guard":
 		_wood(m.court,foot_of(m.wizard(0).f)+Vector3.BACK*1.17)
 		_wood(m.court,foot_of(m.wizard(1).f)+Vector3.BACK*1.17)
@@ -451,6 +456,9 @@ func _guarded_credit(id: String) -> void:
 		t.check(DuelWard.held(m.wizard(0)), id + " defender has a live frontal Ward")
 		if id in ["scrap_lots","pilgrim_iron"]:
 			t.check(c.ticket.origin==spec_key and c.ticket.tickets[0].id==("nature" if id=="scrap_lots" else "alchemy"),id+" one paid native hand before interception")
+		if id=="pilgrim_iron":
+			var launched: Array = c._slugs()
+			t.check(launched.size()==1 and launched[0].cast==c.cast_id and launched[0].caster==c.source and launched[0].in_flight(),"the incoming physical bead belongs to the paid rival")
 		if id=="falling_star":
 			var landed := await until(2*HZ,func():return events.size()>0 and notes.get("paid_off")==own)
 			t.check(landed and DuelWard.held(m.wizard(0)) and pane.strikes.size()==first and not notes.has("ward"),"a frontal Ward leaves the overhead column open")
