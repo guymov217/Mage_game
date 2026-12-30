@@ -61,6 +61,37 @@ const SweepCast := preload("res://scripts/duel/pairs/pair_cast.gd")
 
 # UniquePairs adds the paid cast before start(), including instant Novas.
 # Keep the cast's own evidence even when it retires before the sample ends.
+# Soil orders spawn a separate CastEvent and a delayed native actor.
+# Retain its real impulse ledger before the first blow and past retirement.
+func _observe_soil_child(node: Node,outer: Node,order: String,form: String,record: Dictionary) -> void:
+	var child := node as SweepCast
+	if child==null:
+		return
+	record.plays += 1
+	var ticket: Dictionary = outer.ticket
+	var source: Fighter = outer.source
+	if child.get_parent()!=outer or outer.actor!=child or outer.plays!=[child] or child.source!=source or child.cast_id!=outer.cast_id or child.trial_id!=outer.trial_id:
+		return
+	if child.ev==outer.ev or child.ev.caster!=outer.ev.caster or child.ev.stroke!=outer.ev.stroke or child.ev.spec!=child.spec or child.ev.get_meta(&"unique_pair",-1)!=outer.cast_id:
+		return
+	if child.spec.form!=form or child.get_meta(&"rolled_receipt","")!=order or not is_same(child.struck,outer.struck) or not is_same(child.told,outer.told):
+		return
+	if ticket.origin!=order or ticket.form!=form or ticket.payer!=source.get_instance_id() or ticket.serial!=outer.cast_id or ticket.tickets.size()!=1:
+		return
+	var outcome := child.spec.subject+"+"+child.spec.payload
+	if ticket.tickets[0].order!=outcome or outer.roll_ids!=[outcome] or not "_given" in child:
+		return
+	if not is_finite(child.budget) or child.budget<=0.0 or child.budget>outer.budget+0.001 or child.budget>float(outer.home.room.limits().max_J)+0.001:
+		return
+	record.native = child.get_instance_id()
+	record.debited = child.get("_given")
+	record.metered = true
+	record.budget = child.budget
+	record.cast = child.cast_id
+	record.trial = child.trial_id
+	record.outcome = outcome
+
+
 func _observe_native(item: Node, cast: SweepCast, order: String, form: String, account: Dictionary) -> void:
 	var native := item as SweepCast
 	if native == null:
@@ -195,6 +226,10 @@ func _watch_sweep(home: Node, pen: Caster, target: Fighter, id: String, form: St
 		if cast.ev.stroke == null or not home.room.spent(cast.ev):
 			return
 		witness.release = cast.get_instance_id()
+		if not seen_target is Creature and ((id=="soil_lot" and form in ["bolt","burst","nova"]) or (id=="running_lot" and form=="bolt")):
+			var soil := {"plays":0,"budget":0.0,"debited":{},"metered":false,"landed":0.0,"hits":[],"outcome":"","native":0,"cast":-1}
+			witness.account = soil
+			cast.child_entered_tree.connect(_observe_soil_child.bind(cast,subject+"+"+payload,form,soil))
 		if id=="falling_lot" and form!="imbue" and (not seen_target is Creature or form=="wall"):
 			witness.mouth_book = {"slots":{},"actors":{},"invalid":false,"target":witness.target}
 			cast.child_entered_tree.connect(_observe_column.bind(cast,witness.mouth_book))
@@ -244,6 +279,14 @@ func _watch_sweep(home: Node, pen: Caster, target: Fighter, id: String, form: St
 						roll.invalid = true
 				if witness.has("account") and is_instance_valid(_p) and _p.fighter==body and not _res.is_empty() and hit.momentum()>0.0:
 					var observed: Dictionary = witness.account
+					if observed.has("hits"):
+						var owner := int(hit.get_meta(&"rolled_actor",-1))
+						if not observed.metered or owner!=observed.native or not hit.point.is_finite() or hit.part!=String(_p.part_name):
+							t.check(false,"unowned or displaced soil contact")
+							return
+						if _res.get("blocked",false) or _res.get("deflected",false) or _res.get("stopped",false) or _res.get("cocoon",false) or _res.get("clot",false):
+							return
+						observed.hits.append({"actor":str(owner),"part":hit.part,"receiver":str(body.get_instance_id()),"momentum":hit.momentum()})
 					if hit.has_meta(&"rolled_native") and (hit.get_meta(&"rolled_native")!=observed.get("native")
 							or hit.get_meta(&"rolled_cast_id",-1)!=observed.get("cast") or hit.get_meta(&"rolled_trial",-1)!=observed.get("trial")):
 						return
@@ -585,6 +628,11 @@ func _form(id: String, form: String) -> void:
 		if witness.has("account"):
 			var account: Dictionary = witness.account
 			var impulse: float = account.landed
+			if account.has("hits"):
+				var debit: float = account.debited.get(recipient_id,0.0)
+				t.check(account.metered and not account.hits.is_empty() and account.native!=0 and account.cast>0 and is_finite(debit) and debit>0.0 and debit<=account.budget+0.001,"real soil debit")
+				t.check(told.get("paid_orders")==1 and told.get("orders")==[account.outcome] and told.get("rolled")==account.outcome and told.get("paid_off")==f and told.has("pressure"),"native outcome paid the struck wizard")
+				print("SOIL_PAID ",JSON.stringify({"actor":id,"form":form,"native":str(account.native),"cast":account.cast,"receiver":str(recipient_id),"hits":account.hits,"impulse":impulse,"debit":debit,"budget":account.budget,"order":account.outcome}))
 			J = account.budget
 			t.check(account.plays==1 and is_finite(impulse) and impulse>0.0 and impulse<=J+0.001,
 				"%s %s one paid native body, landed %.3f of %.3f" % [id,form,impulse,J])
