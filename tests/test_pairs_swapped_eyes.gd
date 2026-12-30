@@ -19,9 +19,68 @@ func test_other_seat_and_real_ward() -> void:
 
 
 func test_coat_sender_identity_and_bystander() -> void:
-	await windy_sleeve(ID)
+	await _paid_view_reply()
 	await windy_beast(ID,false)
 	await windy_beast(ID,true)
+
+
+func _paid_view_reply() -> void:
+	var m := await lab_match(BOOK[ID],{"pairs_both_seats":true,"foe":"still"})
+	await lane(m,2.14,5.0)
+	var me := m.wizard(0).f
+	var f := m.wizard(1).f
+	var uid := f.get_instance_id()
+	var pen: Caster = m.casters[0]
+	var witness := _watch_sweep(pairs_of(m),pen,f,ID,"imbue")
+	# Preserve the hook's sampled physics ticks. A paid Rune is a failed
+	# attempt, even if a later Imbue could answer the next shot.
+	aim_at(m,f.torso.global_position)
+	var ci: CasterInput = m.inputs[0]
+	var path := pair_stroke(m,BOOK[ID],"imbue",0.16)
+	await draw_wall_grid([ci],[path])
+	var paid := _grid_receipt(ci,path,BOOK[ID],first_hand,witness.first,"imbue")
+	await Kit.steps(self,3)
+	var c: Node = pairs_of(m).last
+	if not t.check(paid and is_instance_valid(c) and c.ev==pen.last_event and c.coat>0.0,"one paid live hook") or not _paid_sweep(witness,pen,c,ID+" imbue"):
+		await Kit.close(self,m)
+		return
+	var notes: Dictionary = c.told
+	var given: Dictionary = c._given
+	var budget: float = c.budget
+	var replies := []
+	var contacts := []
+	c.body_affected.connect(func(who: Fighter): replies.append(who.get_instance_id()))
+	m.court.hits.landed.connect(func(h: HitEvent,body: Fighter,part: VoxelPart,_res: Dictionary):
+		if h.get_meta(&"pair","")!=ORDER or h.momentum()<=0.0:
+			return
+		t.check(is_instance_valid(part) and part.fighter==body and h.point.is_finite(),"a physical hit on the actual recipient")
+		if body==me and h.caster_id==f.slot:
+			contacts.append("incoming")
+		elif body==f and h.caster_id==me.slot:
+			t.check(part==f.head,"one answer at the attacker's brow")
+			contacts.append("answer"))
+	# The initial warp leaves the stance targets behind. Plant the shooter
+	# within range, looking at the wearer. Both spells come from live pens.
+	_arc_stance(f,foot_of(me)+Vector3.RIGHT*1.43)
+	await Kit.steps(self,10)
+	aim_at(m,me.torso.global_position,1)
+	aim_at(m,f.torso.global_position)
+	await Kit.steps(self,4)
+	var gap: float = c.flat_gap(f,c.feet_point())
+	t.check(c.coat>0.0 and gap<=float(c.gaze.coat_m) and c.facing(f),"attacker inside the real sleeve radius")
+	var first: int = m.casters[1].events.size()
+	await rival_casts(m,BOOK[ID])
+	var bolt: CastEvent = m.casters[1].last_event
+	t.check(bolt!=null and bolt.stroke!=null and bolt.spec!=null and bolt.caster==m.casters[1].wizard
+			and m.casters[1].events.size()==first+1 and bolt.mana_before>bolt.mana_after
+			and bolt.spec.subject+"+"+bolt.spec.payload==ORDER and bolt.spec.form=="bolt","one paid opposing Bolt")
+	await Kit.steps(self,2*HZ)
+	var spent: float = given.get(uid,0.0)
+	print("VIEW_REPLY ",ID," ",gap," ",contacts," ",notes.keys()," ",replies)
+	t.check(f.alive and is_finite(spent) and spent>0 and spent<=budget+0.001 and given.size()==1,"one budget on the living attacker")
+	t.check(witness.affected and witness.landed and witness.struck.has(uid) and contacts==["incoming","answer"],"two real paid contacts in order")
+	t.check(notes.has("shed") and notes.get("pressure")==uid and notes.get("returned")==uid and notes.get("paid_off")==f and replies==[uid],"the right wizard once")
+	await Kit.close(self,m)
 
 
 func test_actual_moving_target() -> void:

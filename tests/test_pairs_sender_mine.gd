@@ -141,3 +141,34 @@ func test_a_new_solid_block_over_the_return_ring_prevents_embedding() -> void:
 		await Kit.steps(self,HZ*2)
 		t.check(notes.has("obstructed") and notes.has("pressure") and not notes.has("carried"),"check the full ragdoll at arrival")
 	await Kit.close(self,m)
+
+
+func test_sender_front_lip_cannot_skip_a_low_barrier() -> void:
+	var m := await duel()
+	await lane(m,6.23,5.93)
+	var f := m.wizard(1).f
+	var hits := gravity_hits(m,f,ORDER)
+	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
+	if windy_paid(c,ID,"bolt"):
+		var notes: Dictionary = c.told
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(0.19,0.45,1.47)
+		var at: Vector3 = notes.sender+c.approach*0.97
+		var sill := Breakable.make(m.court,"ac_low_wall","stone",at,0.0,shape,UP*0.23,[],{},false)
+		sill.has_chunk_model = false
+		await Kit.steps(self,2*HZ)
+		t.check(notes.has("obstructed") and notes.has("pressure") and not notes.has("carried") and hits.size()==1,"the low stone blocks transfer but leaves the levitation hit")
+	await Kit.close(self,m)
+
+
+func test_sender_open_front_lip_has_one_transfer() -> void:
+	var m := await duel()
+	await lane(m,6.23,5.93)
+	var f := m.wizard(1).f
+	var hits := gravity_hits(m,f,ORDER)
+	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
+	if windy_paid(c,ID,"bolt"):
+		var notes: Dictionary = c.told
+		await Kit.steps(self,2*HZ)
+		t.check(notes.has("pressure") and notes.get("carried")==f.get_instance_id() and notes.get("kept_motion",false) and hits.size()==1,"open lip lets one body through once")
+	await Kit.close(self,m)

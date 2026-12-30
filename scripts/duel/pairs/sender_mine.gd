@@ -52,6 +52,39 @@ func _impact(f: Fighter,p: VoxelPart,at: Vector3,d: Vector3,k: float,frozen: boo
 	return true
 
 
+# If the caster's hands still occupy the lip, check the entire swept
+# volume against other bodies and solid cover before trying one more step.
+# Final occupancy below always includes the caster and both held weapons.
+func _open_lip(f: Fighter,here: Vector3,lip: Vector3) -> Vector3:
+	if not lip.is_finite() or not Trip.Exit._stand(self,origin) or not Trip.Exit._stand(self,lip):
+		return Vector3.INF
+	var extra := 0.72
+	var target := Trip.Exit._floor(self,lip+approach*extra)
+	if not Trip.passable(self,f,here,target,0.0) or absf(target.y-origin.y)>0.16:
+		return Vector3.INF
+	var half := Vector3(0.39,1.92,0.39)
+	for body: RigidBody3D in Trip.Exit.limbs(f):
+		var size: Vector3 = body.half_ext if body is VoxelPart else Vector3.ONE*0.12
+		var basis_ := body.global_basis
+		var extent := basis_.x.abs()*size.x+basis_.y.abs()*size.y+basis_.z.abs()*size.z
+		var offset := (body.global_position-f.torso.global_position).abs()
+		offset.y = body.global_position.y-here.y
+		half = half.max(offset+extent)
+	var skip: Array[RID] = []
+	for item: RigidBody3D in Trip.Exit.limbs(source):
+		skip.append(item.get_rid())
+	var shape := BoxShape3D.new()
+	shape.size = (target-origin).abs()+Vector3(2.0*half.x+0.08,half.y+0.07,2.0*half.z+0.08)
+	var probe := PhysicsShapeQueryParameters3D.new()
+	probe.shape = shape
+	probe.transform = Transform3D(Basis.IDENTITY,origin.lerp(target,0.5)+UP*(half.y*0.5+0.118))
+	probe.collision_mask = Trip.Exit.SOLID
+	probe.exclude = skip
+	if not get_world_3d().direct_space_state.intersect_shape(probe,1).is_empty():
+		return Vector3.INF
+	return target
+
+
 func _passenger(q: Dictionary) -> void:
 	if closed_ring or not is_instance_valid(q.f) or not Trip.eligible(self,q.f):
 		return
@@ -67,6 +100,8 @@ func _passenger(q: Dictionary) -> void:
 			note("obstructed",origin)
 			return
 		to = Trip.Exit._floor(self,origin+approach*float(cfg.exit_m))
+		if not Trip.passable(self,f,here,to,0.0):
+			to = _open_lip(f,here,to)
 		if not Trip.passable(self,f,here,to,0.0) or not sees(origin+UP*0.78,to+UP*0.78):
 			note("obstructed",origin)
 			return
@@ -86,12 +121,19 @@ func _passenger(q: Dictionary) -> void:
 	cue("bubble_out",to)
 
 
+func _lane(dt: float) -> void:
+	if spent:
+		# Only the live channel remains after the single paid transfer.
+		# stream checks the real held input, release, duration and caster.
+		jet = stream(dt)
+	else:
+		super(dt)
+
+
 func upkeep(dt: float) -> void:
 	super(dt)
 	if spent:
 		gates.clear()
-		held = -1.0
-		jet.clear()
 		coat = 0.0
 	if not ticket.is_empty() and age>float(ticket.born):
 		_passenger(ticket)
@@ -124,6 +166,12 @@ func stop_all() -> void:
 
 
 func paint(out: Array) -> void:
+	const FineInk := preload("res://scripts/duel/pairs/wing_etch.gd")
+	if held>=0.0 and not retired and not jet.is_empty():
+		var ray_from: Vector3 = jet.from
+		var ray_to: Vector3 = jet.to
+		for segment in 10:
+			FineInk.line(out,ray_from.lerp(ray_to,segment/10.0),ray_from.lerp(ray_to,(segment+1)/10.0),0.074,Color("8ffdfb"),1.02)
 	super(out)
 	if closed_ring or not origin.is_finite() or spent and ticket.is_empty():
 		return

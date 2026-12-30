@@ -219,7 +219,10 @@ func _crowded(id: String) -> void:
 	var axis := near_.brain.gaze_axis().slide(UP).normalized()
 	f.teleport(near_.pos().slide(UP) + axis * 1.09, true)
 	await Kit.steps(self, 3)
-	var enemy := d.spawn("alchemy_toad", d.player().slide(UP) + UP * near_.pos().y + axis * 1.43)
+	# The lift sends the attacker 2.67 m along the original cast direction.
+	# Leave room beside both live bodies at the destination.
+	var approach: Vector3 = c.flat_aim().cross(UP).normalized() if id=="lift_carry" else axis
+	var enemy := d.spawn("alchemy_toad", d.player().slide(UP) + UP * near_.pos().y + approach * 1.43)
 	await Kit.steps(self, 2)
 	if not t.check(is_instance_valid(enemy) and enemy != near_ and enemy.alive and near_.alive and d.active.has(near_)
 			and d.player().distance_to(near_.pos()) < d.player().distance_to(enemy.pos()), id + " bystander is closer"):

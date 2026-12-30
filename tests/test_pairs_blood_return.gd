@@ -28,7 +28,9 @@ func test_a_moving_rival() -> void:
 
 
 func _spill(m: DuelMatch,f: Fighter,p: Vector3) -> void:
-	f.teleport(p,true)
+	# Move the standing targets along with the rig, so the normal stance
+	# controller cannot walk the donor off the tile before the first drip.
+	_arc_stance(f,p)
 	await Kit.steps(self,11)
 	var before := f.blood
 	f.torso.bleed = 0.74
@@ -51,13 +53,18 @@ func _passage(case_: String) -> void:
 		var home_spot := foot_of(source)
 		await _spill(m,source,earlier if case_=="shared" else home_spot)
 		if case_=="shared":
-			source.teleport(home_spot,true)
+			_arc_stance(source,home_spot)
 		await _spill(m,f,earlier)
 		await _spill(m,f,foot+Vector3.LEFT*1.71)
-		f.teleport(foot,true)
+		_arc_stance(f,foot)
 		await Kit.steps(self,12)
 	elif case_=="other":
 		await _spill(m,source,foot_of(source))
+	var crossing := {}
+	pairs_of(m).said.connect(func(owner: Node,tag: String):
+		if tag=="passed" and owner.source==source and owner.told[tag]==f:
+			crossing.actor=owner.get_instance_id()
+			crossing.at=f.torso.global_position)
 	var hits := gravity_hits(m,f,ORDER)
 	var debt := pen.pool.blood_debt_total
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
@@ -73,7 +80,7 @@ func _passage(case_: String) -> void:
 		if case_=="shared":
 			var donors := {}
 			for mark: Dictionary in c.ledger.pool_marks:
-				if (mark.at-earlier).slide(UP).length()<0.27:
+				if (mark.at-earlier).slide(UP).length()<0.27 and float(mark.v)>0.0 and float(mark.end)>float(c.ledger.age):
 					donors[mark.donor] = true
 			t.check(donors.has(f.get_instance_id()) and donors.has(source.get_instance_id()),"coincident marks retain separate owners")
 		var reason := "returning" if case_ in ["old","shared"] else "local_drop"
@@ -90,7 +97,14 @@ func _passage(case_: String) -> void:
 				t.check(not notes.has("passed") and hits.size()==1 and notes.has("collapse" if case_=="cancel" else "escaped"),"avoid the fall but keep the original wound")
 			else:
 				if t.check(await until(HZ,func():return notes.has("returned_to")),"crossed the announced threshold"):
-					t.check((f.torso.global_position-to).slide(Vector3.UP).length()<0.41 and f.torso.global_position.y-to.y>2.05,"the real rig moved")
+					# An unmarked drop crosses vertically at the victim's current
+					# foot after recoil. The first warning stays at the old foot.
+					var exit_at: Vector3 = notes.returned_to
+					var rig: Vector3 = crossing.get("at",Vector3.INF)
+					var routed := case_ in ["old","shared"]
+					var dx := (exit_at-to).slide(UP).length()
+					t.check(dx<0.01 if routed else dx<=float(c.cfg.mouth_m),"marked exit fixed or local drop inside the warned mouth")
+					t.check(crossing.get("actor")==c.get_instance_id() and rig.is_finite() and (rig-exit_at).slide(UP).length()<0.41 and rig.y-exit_at.y>2.05,"the real rig moved")
 					t.check(await until(HZ*2,func():return notes.has("landing") and hits.size()==2),"one landing from a real fall")
 					t.check(hits[1].h.school=="space" and hits[1].h.velocity.y<0.0,"downward landing uses no blood multiplier")
 			t.check(not f.has_meta(&"floor_door_cast"),"the door no longer owns the target")
