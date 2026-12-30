@@ -1085,6 +1085,8 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 	_ring_pass(hyps, pts, cum, total, syms, opts, strict, corners, sj if k0 > f.first_k and inner_stops.is_empty() else -1)
 	if k0 > f.first_k and inner_stops.is_empty() and f.final_hold < _beam_hold:
 		_written_ring_exit(hyps, pts, cum, total, corners, sj, syms, opts, strict)
+		if hyps.is_empty() and sj >= 10 and sj < n - 10 and _has_power("nova"):
+			_open_rim_exit(hyps, pts, cum, total, corners, sj, syms, opts, strict)
 	_tick_pass(hyps, pts, cum, total, syms, opts, strict)
 	# Preserve the original cut whenever a clean hook already fits.
 	if not returns.is_empty() and not hyps.any(func(h: Dictionary) -> bool: return h.ending == "imbue"):
@@ -2497,6 +2499,48 @@ func _loop_form(pts: PackedVector2Array, cut: int, glyph: PackedVector2Array) ->
 		if not orb.is_empty():
 			return orb
 	return _tether_of(tail, glyph, box.size.length(), {}, true) if _has_power("tether") else {}
+
+
+## A sparse outer ring may close in position before its tangent turns
+## fully. The speed break can sit just outside the last clear exit.
+## Require a reversal in the sign and three consistent readings inside
+## the rim. Leave the complete stroke in the normal competition.
+func _open_rim_exit(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, total: float, corners: Array, rise: int, syms: Array, opts: Dictionary, strict: float) -> void:
+	if corners.size() < 4 or int(corners[2].i) >= rise or float(corners[1].turn) * float(corners[2].turn) >= 0.0:
+		return
+	if not _rings(pts, rise) or _curls_on(pts, rise):
+		return
+	var span := 2.0 * total * float(_nova_deep[2])
+	var join := rise
+	while join > 8 and cum[rise] - cum[join] <= span and not _clears(pts.slice(join), _bbox(pts.slice(0, join + 1))):
+		join -= 1
+	if join >= rise or join <= 8 or cum[rise] - cum[join - 2] > span:
+		return
+	var rim := pts.slice(rise)
+	if rim[0].distance_to(rim[-1]) > CLOSED_END_FRAC * _bbox(rim).size.length():
+		return
+	var best := -INF
+	var cut := -1
+	var label := ""
+	for k in range(join - 2, join + 1):
+		var core := pts.slice(0, k + 1)
+		if not _rings(pts, k) or not _clears(pts.slice(k), _bbox(core)) or _curls_on(pts, k):
+			return
+		var read := _search(core, syms, opts, strict)
+		if read.label == "" or GlyphBank.is_closed(read.label) or q._own_labels.has(read.label) \
+				or (label != "" and read.label != label) or float(read.score) - float(read.runner_up_score) < _ambiguity:
+			return
+		label = read.label
+		if float(read.score) > best:
+			best = float(read.score)
+			cut = k
+	if best < 0.60:
+		return
+	var full := _search(pts, syms, opts, strict)
+	if full.label == "" or q._own_labels.has(full.label) or float(full.score) > best - 0.2:
+		return
+	hyps.append({"kind": "nova", "cut": cut, "ending": "nova", "p": 1.0, "cue": 1.0, "charge": 0.0,
+		"dir": Vector2.ZERO, "gpts": pts.slice(0, cut + 1), "closes": false, "xloops": 0, "apex": cut, "stop_cue": false, "tail_need": INF})
 
 
 ## Whether the stroke from `cut` on is one ring round all that was drawn before it.
