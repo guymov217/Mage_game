@@ -10,6 +10,8 @@ Read the latest private Git checkpoint first. Use the local delivery log to avoi
 
 ## Camera checks
 
+When an exit moves an opponent, follow the point of contact on the body through the crossing. Confirm the warning is visible before movement starts. For a charged object, compare the same hit with the power source connected and disconnected. Keep both results with the original cast.
+
 Use the courtyard’s own light settings when checking an effect fed by a lamp. A bright floor can hide a beam. Keep the original recording and the visibility threshold. If the incoming beam overlaps its reflection in the overhead view, inspect a lower angle with the same effects active. Carry successful views forward and repeat only the missing angle. When two beams overlap, make sure the new angle keeps the caster, the target and both paths in view through impact. For a video that ends partway through a group, carry the remaining orders into the next video. Confirm chapter order, captions, sound and full playback before recording delivery.
 
 ## Checking a new group
