@@ -33,6 +33,7 @@ const WAYS := {
 }
 
 static var _recent: Array = []   # when the last ones broke (msec, wall clock): crowding thins the looks and the noise
+static var _went: Array = []     # the physics steps of the breaks of the last second
 static var _beat_at := -9999
 static var beats := 0            # (tests)
 static var last := {}            # the last one that broke: {klass, at, groups, seams} (tests, films)
@@ -122,8 +123,12 @@ static func breaks(b: Breakable, at: Vector3, dir: Vector3, J: float) -> void:
 	var klass := klass_of(b, J)
 	var from := contact(b, at, dir, box)
 	var d := dir.normalized() if dir.length() > 0.01 else (b.to_global(box.get_center()) - from).normalized()
+	var now := Engine.get_physics_frames()
+	_went = _went.filter(func(f): return now - int(f) < Engine.physics_ticks_per_second and int(f) <= now)
+	_went.append(now)
 	var seams := []
 	var groups := []
+	var rained := []
 	if b._assembled:
 		if b.get_script() != Breakable:
 			# (A prop with a script of its own comes apart by its own joints: PartyFurniture.)
@@ -133,8 +138,13 @@ static func breaks(b: Breakable, at: Vector3, dir: Vector3, J: float) -> void:
 		else:
 			groups = divide(b, b.to_local(from), (b.global_basis.inverse() * d).normalized(), klass, box)
 			seams = _seams(b, groups)
+			var rain := _rain(b, groups, from, klass)
+			for g: Dictionary in rain:
+				groups.erase(g)
+				rained.append_array(g.ids)
 			_throw(b, groups, from, d, J, klass)
-	last = {"klass": klass, "at": from, "groups": groups, "seams": seams.size()}
+	last = {"klass": klass, "at": from, "groups": groups, "seams": seams.size(), "rain": rained.size(), "rained": rained.reduce(func(a, i): return a + float(b._chunks[i].litres), 0.0)}
+	_shatter(b, rained, from, d)
 	show(b, from, d, J, klass, seams, box)
 
 
@@ -148,7 +158,7 @@ static func show(b: Breakable, from: Vector3, d: Vector3, J: float, klass: int, 
 	var rng := _rng(b, 73)
 	var floor_y := _floor(b, from)
 	var litres := _litres(b, box)
-	var size := clampf(pow(litres / 120.0, 0.4), 0.45, 1.5)
+	var size := clampf(pow(litres / 120.0, 0.35), 0.6, 1.5)
 	var n := int(float(Tuning.arr("smash.bits")[klass]) * size * crowd * (0.45 if calm else 1.0))
 	_shed(b, m, from, d, J, floor_y, rng)
 	m.kick(from, 1.6, 1.4 if klass == MIDDLE else 2.4)
@@ -234,7 +244,7 @@ static func divide(b: Breakable, p: Vector3, d: Vector3, klass: int, box: AABB) 
 	match way:
 		"brittle":
 			# (Each its own piece, up to the cap; the rest hold on to the nearest.)
-			out.append_array(_cells(b, ids, mini(ids.size(), Tuning.i("smash.bodies_max") - 2), rng))
+			out.append_array(_cells(b, ids, mini(ids.size(), maxi(2, _bodies() - 2)), rng))
 		"block":
 			# A wedge shears off at the contact and up from it.
 			var near := func(i: int) -> float:
@@ -271,7 +281,7 @@ static func divide(b: Breakable, p: Vector3, d: Vector3, klass: int, box: AABB) 
 				var a: AABB = (b._chunks[i].node as MeshInstance3D).mesh.get_aabb()
 				return b._chunks[i].ground and maxf(a.size.x, a.size.z) < 0.3 and a.size.y > maxf(a.size.x, a.size.z) * 1.2 and lit.call(i) < total * 0.15)
 			legs.sort_custom(func(i, j): return (middle.call(i) - p).length() < (middle.call(j) - p).length())
-			for i in legs.slice(0, 1 if klass == MIDDLE else 4):
+			for i in legs.slice(0, 2 if klass == MIDDLE else 4):
 				if ids.size() > 2:
 					ids.erase(i)
 					out.append(_group(b, [i], "leg"))
@@ -344,6 +354,61 @@ static func _split(b: Breakable, ids: Array, ax: Vector3, cut: float, n: int, rn
 	return out
 
 
+## Clay and glass that a blow goes through: the pieces it met are no lumps any more, they rain (about half of it, on every
+## peer alike). [groups]
+static func _rain(b: Breakable, groups: Array, at: Vector3, klass: int) -> Array:
+	if klass != STRONG or WAYS.get(b.kind, WAYS.stone).way != "brittle":
+		return []
+	var p := b.to_local(at)
+	var solid := AABB(Vector3(-INF, -INF, -INF), Vector3(INF, INF, INF))
+	if is_instance_valid(b.whole_shape) and b.whole_shape.shape is BoxShape3D:
+		var size: Vector3 = (b.whole_shape.shape as BoxShape3D).size
+		solid = AABB(b.whole_shape.position - size * 0.5, size).grow(0.05)
+	var mid := func(g: Dictionary) -> Vector3: return b._chunks[g.ids[0]].c
+	# (What grows in a pot is no clay: only what is within its solid.)
+	var clay := groups.filter(func(g): return g.role == "sherd" and (not is_finite(solid.size.x) or solid.has_point(mid.call(g))))
+	clay.sort_custom(func(g, h): return (mid.call(g) as Vector3).distance_squared_to(p) < (mid.call(h) as Vector3).distance_squared_to(p))
+	var all := 0.0
+	for g: Dictionary in clay:
+		all += float(g.litres)
+	var out := []
+	var got := 0.0
+	for g: Dictionary in clay:
+		if out.is_empty() or got + float(g.litres) <= all * 0.65:
+			out.append(g)
+			got += float(g.litres)
+	return out if clay.size() > 1 else []
+
+
+## What is seen of them: shards all through where they stood, letting go from the contact outward.
+static func _shatter(b: Breakable, ids: Array, at: Vector3, d: Vector3) -> void:
+	var m := SmashMatter.of(b) if not ids.is_empty() else null
+	if m == null:
+		return
+	var way: Dictionary = WAYS.get(b.kind, WAYS.stone)
+	var rng := _rng(b, 79)
+	var k := _crowd(false) * (0.6 if _calm() else 1.0)
+	var flat := Vector3(d.x, 0, d.z)
+	for i: int in ids:
+		var c: Dictionary = b._chunks[i]
+		var a: AABB = (c.node as MeshInstance3D).mesh.get_aabb()
+		# As much of it as there was: the fewer, the bigger.
+		var n := int(clampf(float(c.litres) * (0.9 if b.kind == "clay" else 6.0), 14.0, 70.0) * k)
+		var edge := clampf(pow(float(c.litres) * 0.001 / maxf(1.0, n) / (0.35 if b.kind == "clay" else 0.08), 1.0 / 3.0), 0.05, 0.22)
+		for q in n:
+			var from := b.to_global(a.position + a.size * Vector3(rng.randf(), rng.randf(), rng.randf()))
+			var out := (from - at) * Vector3(1, 0.4, 1)
+			var far := out.length()
+			var v := out.limit_length(1.0) * rng.randf_range(1.2, 2.6) + flat * rng.randf_range(0.4, 3.0) + Vector3.UP * rng.randf_range(-0.2, 1.9)
+			var tint: Color = way.in if rng.randf() < 0.5 else way.out
+			m.send(way.bits[0][0] if rng.randf() < 0.75 else way.bits[1][0], from, v, _floor_y(b), Vector3(edge * rng.randf_range(0.7, 1.7), edge * rng.randf_range(0.6, 1.3), edge * (0.55 if b.kind == "clay" else 0.12)),
+				rng.randf() * TAU, tint.srgb_to_linear() * rng.randf_range(0.78, 1.12), far / float(way.crack))
+
+
+static func _floor_y(b: Breakable) -> float:
+	return b.global_position.y
+
+
 static func _staves(b: Breakable, ids: Array, box: AABB, d: Vector3, n: int, rng: RandomNumberGenerator) -> Array:
 	var mid := box.get_center()
 	var face := atan2(-d.x, -d.z)
@@ -404,9 +469,15 @@ static func _pieces_of(b: Breakable, ids: Array, role: String) -> Array:
 	return out
 
 
+## The bodies one break may make: fewer while others are breaking in the same second (by the fight's own steps, so it is the
+## same on every peer), or the moving bodies' budget would hold them where they stood.
+static func _bodies() -> int:
+	return maxi(3, roundi(Tuning.f("smash.bodies_max") / (1.0 + 0.35 * maxf(0.0, _went.size() - 1))))
+
+
 ## No more bodies than one break may make (fewer while many already fly): the smallest hold on to what they touch.
 static func _within_cap(b: Breakable, groups: Array) -> Array:
-	var cap := Tuning.i("smash.bodies_max")
+	var cap := _bodies()
 	while groups.size() > cap:
 		var small := -1
 		for i in groups.size():
@@ -438,7 +509,9 @@ static func _throw(b: Breakable, groups: Array, at: Vector3, d: Vector3, J: floa
 	var flat := Vector3(d.x, 0, d.z)
 	flat = flat.normalized() if flat.length() > 0.05 else Vector3.ZERO
 	var rng := _rng(b, 13)
-	var top := b.to_global(_box_of(b).end).y
+	var whole := _box_of(b)
+	var top := b.to_global(whole.end).y
+	var mid := whole.get_center()
 	for g: Dictionary in groups:
 		var p := weld(b, g, info)
 		if p == null:
@@ -456,7 +529,7 @@ static func _throw(b: Breakable, groups: Array, at: Vector3, d: Vector3, J: floa
 		var box := _reach(p)
 		match String(g.role):
 			"through":
-				v = d * clampf(s * 1.1, 3.0, 7.5) + side * 0.7 + Vector3.UP * (0.9 + rng.randf())
+				v = d * clampf(s * 1.2, 5.0, 7.5) + side * 0.8 + Vector3.UP * (1.2 + 1.2 * rng.randf())
 				w = Vector3(rng.randf() - 0.5, rng.randf() - 0.5, rng.randf() - 0.5) * 16.0
 			"last":
 				var up := 1.7 if klass == MIDDLE else 3.9 + 0.5 * rng.randf()
@@ -465,38 +538,65 @@ static func _throw(b: Breakable, groups: Array, at: Vector3, d: Vector3, J: floa
 				p.linear_damp = 0.0
 				p.angular_damp = 0.3
 			"leg":
-				v = side * s * 0.4 + flat * s * 0.3 + Vector3.UP * 0.5
-				w = Vector3.UP.cross(side + flat * 0.6) * (2.2 if klass == MIDDLE else 5.0)
+				var kick := s if klass == MIDDLE else maxf(s, 3.6)
+				v = side * kick * 0.5 + flat * kick * 0.45 + Vector3.UP * (0.4 if klass == MIDDLE else 1.6)
+				w = Vector3.UP.cross(side + flat * 0.6) * (2.2 if klass == MIDDLE else 7.0)
 			"wedge":
-				v = d * minf(s, 2.4) * (0.6 if klass == MIDDLE else 1.0) + side * 0.4 + Vector3.UP * (0.2 if klass == MIDDLE else 1.1)
-				w = Vector3.UP.cross(flat) * (1.4 if klass == MIDDLE else 2.8) + side.cross(Vector3.UP) * 0.6
+				v = d * clampf(s, 1.3, 2.6) * (1.0 if klass == MIDDLE else 1.5) + side * 0.5 + Vector3.UP * (0.6 if klass == MIDDLE else 2.0)
+				w = Vector3.UP.cross(flat) * (1.8 if klass == MIDDLE else 3.4) + Vector3.UP.cross(side) * 0.8
 			"stump":
 				# The rest goes over its far edge, just past the point it could rock back from.
-				var over := (flat + side * 0.35).normalized() if flat != Vector3.ZERO else side
-				w = Vector3.UP.cross(over) * tip(box, over)
-				v = w.cross(Vector3.UP * box.y * 0.5) * 0.9 + (Vector3.ZERO if klass == MIDDLE else flat * 0.5)
+				var over := _thin(p, box, (flat + side * 0.35).normalized() if flat != Vector3.ZERO else side)
+				var turn := over_edge(p, box, over, 1.3 if klass == MIDDLE else 1.9)
+				w = turn[1]
+				v = turn[0] + (Vector3.ZERO if klass == MIDDLE else flat * 0.4 + side * 0.4)
 			"sherd":
 				var out := (com - at)
 				out = out.normalized() if out.length() > 0.02 else d
-				v = (out * 0.55 + d * 0.6).normalized() * minf(s, 4.5) * (0.6 if klass == MIDDLE else 1.0) + Vector3.UP * (0.6 + rng.randf() * 1.2)
+				v = (out * 0.6 + d * 0.6).normalized() * (minf(s, 4.5) * 0.6 if klass == MIDDLE else clampf(s, 3.0, 5.5) * (0.6 + 0.5 * near)) + Vector3.UP * (0.5 if klass == MIDDLE else 1.4) * (0.7 + rng.randf())
 				w = Vector3(rng.randf() - 0.5, rng.randf() - 0.5, rng.randf() - 0.5) * 9.0
 			_:
 				if klass == STRONG:
-					v = d * s * (0.5 + 0.35 * near) + side * s * 0.38 + Vector3.UP * (1.1 + 1.6 * near + 0.5 * rng.randf())
-					w = w.limit_length(5.0) + flat.cross(Vector3.UP) * -0.8 * near
+					# It goes with it: the nearer the blow, the higher and the faster it turns.
+					var go := maxf(s, 3.2)
+					v = d * go * (0.4 + 0.5 * near) + side * go * 0.42 + Vector3.UP * (1.5 + 2.3 * near + 0.6 * rng.randf())
+					w = w.limit_length(3.0) + Vector3.UP.cross(flat) * (1.4 + 3.4 * near) + Vector3.UP.cross(side) * (0.8 + 1.6 * rng.randf())
 				else:
 					# It sags: the ends at the crack go down; a tall one's upper part comes over forward, its foot kicks back.
 					var tall := box.y > 0.9 * maxf(box.x, box.z) or com.y - b.global_position.y > (top - b.global_position.y) * 0.62
 					if tall:
 						var over := flat if com.y > at.y - 0.1 else -flat
 						over = over if over != Vector3.ZERO else side
-						w = Vector3.UP.cross(over) * tip(box, over) * 1.15
-						v = over * 0.5 * box.y * 0.5
+						# (A chest or a cask falls open: its staves go outward, not along.)
+						if box.y < 1.2 and com.y - b.global_position.y < box.y * 0.8:
+							var open := com - b.to_global(mid)
+							open.y = 0.0
+							over = open.normalized() if open.length() > 0.02 else side
+						var turn := over_edge(p, box, over, 1.25)
+						w = turn[1]
+						v = turn[0] + over * 0.15
 					else:
-						w = (-side).cross(Vector3.DOWN) * 1.5 / maxf(0.35, maxf(box.x, box.z) * 0.5)
-						v = flat * 0.35 + side * 0.25
+						w = Vector3.UP.cross(-side) * 2.4 / maxf(0.5, maxf(box.x, box.z) * 0.5)
+						v = flat * 0.4 + side * 0.3
 		p.linear_velocity = v.limit_length(7.5)
 		p.angular_velocity = w.limit_length(12.0)
+
+
+## The way it goes over: a wall falls on its broad face, whatever the slant of the blow (world).
+static func _thin(p: RigidBody3D, size: Vector3, over: Vector3) -> Vector3:
+	var o := p.global_basis.inverse() * over
+	if size.x < size.z * 0.6 and absf(o.x) > 0.2:
+		o = Vector3(signf(o.x), 0, o.z * 0.15)
+	elif size.z < size.x * 0.6 and absf(o.z) > 0.2:
+		o = Vector3(o.x * 0.15, 0, signf(o.z))
+	return (p.global_basis * o).normalized()
+
+
+## [velocity, spin] that take it over its edge the way `over` (world), turning on that edge, `gain` times the least it needs.
+static func over_edge(p: RigidBody3D, size: Vector3, over: Vector3, gain: float) -> Array:
+	var o := (p.global_basis.inverse() * over).normalized()
+	var w := Vector3.UP.cross(over) * tip(size, o) * gain
+	return [w.cross(Vector3.UP * size.y * 0.5 - over * (absf(o.x) * size.x + absf(o.z) * size.z) * 0.5), w]
 
 
 ## Rad/s that take a body of this size (x, y, z) just over its edge the way `over`.
@@ -504,7 +604,7 @@ static func tip(size: Vector3, over: Vector3) -> float:
 	var t := (absf(over.x) * size.x + absf(over.z) * size.z) * 0.5
 	var h := size.y * 0.5
 	var r := sqrt(t * t + h * h)
-	return clampf(1.2 * sqrt(2.0 * 9.8 * maxf(0.0, r - h) / maxf(0.02, 1.33 * r * r)), 0.5, 2.6)
+	return clampf(1.15 * sqrt(2.0 * 9.8 * maxf(0.0, r - h) / maxf(0.02, 1.33 * r * r)), 0.6, 3.2)
 
 
 static func _reach(p: RigidBody3D) -> Vector3:
@@ -600,7 +700,7 @@ static func _fan(b: Breakable, m: Node3D, at: Vector3, d: Vector3, seams: Array,
 		var way_out := flat.rotated(Vector3.UP, k * TAU / 8.0)
 		var q := PhysicsRayQueryParameters3D.create(at, at + way_out * 6.0, VoxelPart.LAYER_WORLD, [b.get_rid()])
 		var hit := space.intersect_ray(q)
-		open.append(6.0 if hit.is_empty() else maxf(0.1, at.distance_to(hit.position) - 0.12))
+		open.append(Plane(hit.normal, hit.position + hit.normal * 0.12) if not hit.is_empty() else null)
 	var downs := []
 	for k in n:
 		var pick := rng.randf()
@@ -618,10 +718,10 @@ static func _fan(b: Breakable, m: Node3D, at: Vector3, d: Vector3, seams: Array,
 		var big := pow(rng.randf(), 2.2)
 		var size: Vector3
 		match shape:
-			"splinter": size = Vector3(lerpf(0.05, 0.34, big), lerpf(0.012, 0.04, big), lerpf(0.010, 0.026, big))
-			"shard", "sliver": size = Vector3(lerpf(0.03, 0.17, big), lerpf(0.025, 0.12, big), 0.008)
-			"sherd": size = Vector3(lerpf(0.04, 0.15, big), lerpf(0.035, 0.12, big), lerpf(0.03, 0.09, big))
-			_: size = Vector3(lerpf(0.02, 0.10, big), lerpf(0.02, 0.085, big), lerpf(0.015, 0.06, big))
+			"splinter": size = Vector3(lerpf(0.07, 0.46, big), lerpf(0.016, 0.055, big), lerpf(0.012, 0.032, big))
+			"shard", "sliver": size = Vector3(lerpf(0.045, 0.20, big), lerpf(0.035, 0.15, big), 0.010)
+			"sherd": size = Vector3(lerpf(0.05, 0.20, big), lerpf(0.045, 0.16, big), lerpf(0.03, 0.09, big))
+			_: size = Vector3(lerpf(0.03, 0.15, big), lerpf(0.028, 0.13, big), lerpf(0.02, 0.09, big))
 		var back := k % 6 == 5 and far == 0.0            # (some spit back at whoever struck it)
 		var spread := rng.randfn(0.0, 0.42 if far == 0.0 else 0.9)
 		var go := flat.rotated(Vector3.UP, spread + (PI if back else 0.0))
@@ -631,8 +731,12 @@ static func _fan(b: Breakable, m: Node3D, at: Vector3, d: Vector3, seams: Array,
 			# A rain: less along, more down.
 			speed *= 0.62
 			up *= 0.7
-		var room: float = open[posmod(int(round(flat.signed_angle_to(go, Vector3.UP) / TAU * 8.0)), 8)]
-		speed = minf(speed, maxf(0.0, room - maxf(0.0, (from - at).dot(go))) / SmashMatter.carry(up, from.y - floor_y))
+		var room := 6.0
+		var near := flat.signed_angle_to(go, Vector3.UP) / TAU * 8.0
+		for side: int in [posmod(floori(near), 8), posmod(ceili(near), 8)]:
+			if open[side] is Plane and go.dot((open[side] as Plane).normal) < -0.01:
+				room = minf(room, maxf(0.0, (open[side] as Plane).distance_to(from) / -go.dot((open[side] as Plane).normal)))
+		speed = minf(speed, room / SmashMatter.carry(up, from.y - floor_y))
 		var tint: Color = (way.in as Color) if rng.randf() < 0.62 else (way.out as Color)
 		tint = tint.srgb_to_linear() * rng.randf_range(0.78, 1.12)
 		downs.append(m.send(shape, from, go * speed + Vector3.UP * up, floor_y, size, rng.randf() * TAU, tint, far / float(way.crack)) - m.clock)

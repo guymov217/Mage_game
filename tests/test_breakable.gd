@@ -281,7 +281,10 @@ func test_the_pieces_are_not_more_than_the_cap_and_come_to_rest() -> void:
 	for b in Breakable.all.duplicate():
 		if is_instance_valid(b):
 			b._assemble()
-			b.collapse(b.global_position + Vector3(0, 1.0, 0), Vector3(1, 0, 0), 150.0)
+			# (Piece by piece: a break of its own welds them into a few bodies, far under the cap. test_smash has that.)
+			for i in b._chunks.size():
+				b._release(i, b.global_position + Vector3(0, 1.0, 0), Vector3(1, 0, 0), 150.0, 1.0)
+			b._gone()
 	await _steps(2)
 	t.check(Breakable.pieces.size() == Breakable.CAP, "%d pieces after 269 were let go: the oldest went past the cap of %d" % [Breakable.pieces.size(), Breakable.CAP])
 	await _steps(120 * 9)

@@ -127,7 +127,12 @@ func _near_ground(p: RigidBody3D) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(from, from - Vector3(0, half + Tuning.f("debris.air_fix_max_m"), 0))
 	q.collision_mask = VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE
 	q.exclude = [p.get_rid()]
-	return not space.intersect_ray(q).is_empty()
+	var hit := space.intersect_ray(q)
+	if hit.is_empty():
+		return false
+	# (What lies on a piece that is itself on its way is in mid-air: a cabinet coming apart is not a heap yet.)
+	var under := hit.collider as RigidBody3D
+	return under == null or under.freeze or under.linear_velocity.length() < 0.5
 
 
 func _fix(p: RigidBody3D) -> void:

@@ -22,6 +22,7 @@ func _steps(n: int) -> void:
 
 func _yard() -> Node3D:
 	Breakable.quiet = true
+	Smash._went.clear()
 	var h := Node3D.new()
 	add_child(h)
 	Debris.attach(h)
@@ -69,6 +70,7 @@ func test_it_is_all_there_in_a_few_bodies() -> void:
 	for spec: Array in PROPS:
 		for k: float in [1.02, 2.4]:
 			var b := _prop(h, spec, Vector3.ZERO)
+			Smash._went.clear()   # (each as if alone)
 			var tpl := Breakable.template(spec[0])
 			if tpl.is_empty():
 				t.check(false, "%s has its pieces" % spec[0])
@@ -77,9 +79,11 @@ func test_it_is_all_there_in_a_few_bodies() -> void:
 			var size: Vector3 = spec[2]
 			b.struck(Vector3(0, size.y * 0.6, -size.z * 0.5), _need(b) * k, Vector3.BACK)
 			var got := _bodies(h)
-			var kg := 0.0
-			var shapes := 0
-			var meshes := 0
+			# (Clay and glass that a blow goes through: what it met rains down as sherds, drawn in the same litres.)
+			var kg: float = Smash.last.rained * float(Breakable.KINDS[spec[1]].density)
+			var shapes: int = Smash.last.rain
+			var meshes := shapes
+			t.check((shapes > 0) == (spec[1] == "clay" and k > 2.0) and float(Smash.last.rained) <= litres * 0.65, "%s x%.1f: only clay rains, and not all of it (%.0f of %.0f litres)" % [spec[0], k, Smash.last.rained, litres])
 			for p: Breakable.Piece in got:
 				kg += p.mass
 				shapes += p.find_children("*", "CollisionShape3D", false, false).size()
@@ -87,7 +91,7 @@ func test_it_is_all_there_in_a_few_bodies() -> void:
 			var want: float = litres * float(Breakable.KINDS[spec[1]].density)
 			var n: int = (tpl.names as Array).size()
 			t.check(b.broken and shapes == n and meshes == n and absf(kg - want) <= maxf(0.3 * got.size(), want * 0.01),
-				"%s x%.1f: every piece of it is in a body (%d shapes, %d meshes of %d) and it weighs what it did (%.1f of %.1f kg)" % [spec[0], k, shapes, meshes, n, kg, want])
+				"%s x%.1f: every piece of it is in a body (or rained) (%d shapes, %d meshes of %d) and it weighs what it did (%.1f of %.1f kg)" % [spec[0], k, shapes, meshes, n, kg, want])
 			t.check(got.size() >= 2 and got.size() <= Tuning.i("smash.bodies_max"), "%s x%.1f: %d bodies, %d at most" % [spec[0], k, got.size(), Tuning.i("smash.bodies_max")])
 			for p: Node in got:
 				p.free()
@@ -124,6 +128,7 @@ func test_three_strengths_go_three_ways() -> void:
 	var seen := {}
 	for k: float in [0.42, 1.02, 2.4]:
 		var b := _prop(h, PROPS[0], Vector3.ZERO)
+		Smash._went.clear()   # (each as if alone)
 		var J := _need(b) * k
 		b.struck(Vector3(0, 0.9, -1.4), J, Vector3.BACK)
 		var fast := 0.0
@@ -169,6 +174,7 @@ func test_a_guest_breaks_it_as_the_host_did() -> void:
 	var both := []
 	for guest in 2:
 		var b := _prop(h, PROPS[1], Vector3.ZERO)
+		Smash._went.clear()   # (each as if alone)
 		b.pid = 40
 		b.obs = []
 		var at := Vector3(0.4, 1.5, -0.3)
@@ -236,7 +242,8 @@ func test_the_small_matter_touches_nothing_and_comes_to_rest() -> void:
 	for shape: String in m.pools:
 		for row: Array in m.pools[shape].sent:
 			litres += absf((row[4] as Basis).determinant()) * 1000.0
-	t.check(litres < 25.0, "a dusting of it, not another table (%.1f litres)" % litres)
+	var whole: float = (Breakable.template("lib_table").litres as Array).reduce(func(a, x): return a + x, 0.0)
+	t.check(litres < whole * 0.08, "a dusting of it, not another table (%.1f of %.0f litres)" % [litres, whole])
 	await _close(h)
 
 

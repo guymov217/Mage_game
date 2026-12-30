@@ -17,6 +17,8 @@ const THINGS := {
 	"crate": ["hub_crate", "wood", Vector3(0.62, 0.62, 0.62), "", 0.5, false, 0.35],
 	"barrel": ["hub_barrel", "wood", Vector3(0.68, 0.9, 0.68), "", 0.0, false, 0.5],
 	"screen": ["ac_wood_screen", "wood", Vector3(2.4, 1.82, 0.16), "", 2.0, false, 1.1],
+	"tea": ["", "wood", Vector3(1.45, 0.92, 0.86), "", 0.35, false, 0.8],         # (the social courts' own: PartyFurniture)
+	"study": ["", "wood", Vector3(1.45, 2.0, 0.55), "", 0.35, false, 1.2],
 	"brazier": ["hub_brazier", "stone", Vector3(0.7, 0.9, 0.7), "", 0.0, false, 0.5],
 }
 const FORCE := {"weak": 0.42, "middle": 1.02, "strong": 1.9}   # of the blow that just breaks it whole
@@ -84,6 +86,8 @@ func _court(drawn := true) -> void:
 func thing(name_: String, at: Vector3) -> Breakable:
 	var t: Array = THINGS[name_]
 	var size: Vector3 = t[2]
+	if t[0] == "":
+		return load("res://scripts/ordan/maps/party_furniture.gd").build(floor_ if floor_ != null else match_.court, name_, at, t[4] + PI, DisplayServer.get_name() != "headless")
 	if size == Vector3.ZERO:
 		size = VoxelArt.make(t[0]).find_children("*", "MeshInstance3D", true, false)[0].mesh.get_aabb().size
 	var solid := BoxShape3D.new()
@@ -150,7 +154,7 @@ func _lab(names: PackedStringArray, only: String, close: bool) -> void:
 	lens.current = true
 	var forces: Array = [only] if only != "" else ["weak", "middle", "strong"]
 	for n: String in names:
-		var wide: float = 5.6 if n in ["bookcase", "column", "wall", "table"] else 2.6
+		var wide: float = 4.6 if n in ["bookcase", "column", "wall", "table"] else 2.4
 		if close:
 			wide *= 0.7
 		var made := []
@@ -158,8 +162,8 @@ func _lab(names: PackedStringArray, only: String, close: bool) -> void:
 			made.append(thing(n, Vector3((k - (forces.size() - 1) * 0.5) * wide, 0, 0)))
 		var tall := 1.6 if n in ["bookcase", "column"] else 0.6
 		lens.fov = 42.0
-		lens.global_position = Vector3(-wide * 0.15, tall + wide * 0.42, -wide * (1.75 if forces.size() > 1 else 1.0) - 0.8)
-		lens.look_at(Vector3(0, tall * 0.75, 0.5))
+		lens.global_position = Vector3(-wide * 0.1, tall + wide * 0.25, -wide * (1.3 if forces.size() > 1 else 0.6) - 1.0)
+		lens.look_at(Vector3(0, tall * 0.8, 0.5))
 		await get_tree().physics_frame
 		print("CUT ", n, " frame ", Engine.get_process_frames())
 		await _frames(0.25)

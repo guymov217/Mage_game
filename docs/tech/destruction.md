@@ -1097,3 +1097,32 @@ blocks changes (MasonryDraw.add_cell / _open_cell), so a whole map is about 200-
     gen_library_art.py, docs/maps): they happen only after those branches merge, in one task per map.
 13. **Node count in the library** is at the 3000 budget's edge (section 19): measured at conversion; the upper-zone and
     vault block sizes are the lever.
+
+## 22. How things break (scripts/destruction/smash.gd)
+
+One language for every `Breakable`: `Breakable` still owns hit points, when it goes and what stops blocking; `Smash` decides
+what is seen and heard of it, and into which bodies it parts. Three files: `smash.gd` (the rules), `smash_matter.gd` with
+`shaders/smash_matter.gdshader` (the small matter), `smash_shiver.gd` (a standing thing's shudder).
+
+- **The contact.** `Smash.contact`: the blow's point on the thing's own box, on the side it came from (a blast gives its
+  foot or its middle; that becomes the near face). Cracks run from it: matter from a seam leaves later the further off it is.
+- **Three strengths** (`klass_of`; `smash.through_J`, `smash.through_share`):
+  weak, it stands with a scar, shudders, what is on it hops; middle, it just broke: cracks across the grain, legs by the
+  crack give, a chest falls open, a wall loses a wedge and the rest goes over its edge; strong, the blow goes through: what
+  was in its way flies on, 2 to 4 uneven boards lift and tumble, a wedge shears off, clay and glass star and rain.
+- **The big bodies** (`divide`, `weld`): the model's own pieces, welded into at most `smash.bodies_max` bodies. Nothing is
+  added and nothing is lost: every piece's mesh and solid is in one of them, with its own mass. Each goes by its role
+  (through, board, leg, wedge, stump, sherd, last), and what goes over an edge turns on that edge (`over_edge`), with just
+  more than the least spin that takes it. They lie as rubble under Debris' caps, and later blows kick them.
+- **The small matter** (`SmashMatter`): splinters, shards, slivers, sherds and chips in one MultiMesh ring a shape and a
+  court, `smash.pool` at most; the flight, one bounce, the skid and the rest are a closed form on the GPU, so a piece costs
+  nothing after it is sent. They touch nothing, stop short of walls, lie till the round ends, and hop when a later blow lands by them.
+- **The last small thing** goes up highest and comes down after a breath of silence, with one clink.
+- **What has no pieces** (bells, lanterns, plaques, relics, signs) is drawn in blocks: `shed_blocks` makes those very
+  blocks fall instead of hiding them (`spent`, `crumble`).
+- **Feel**: a camera kick by distance and size; one short beat, only alone in a social room, never over a network, never
+  twice in `smash.beat_every_s`. Reduced motion: no kick, no beat, no shudder, less than half the matter.
+- **Peers.** Bodies come from a generator seeded by the prop's number and its count of blows: a guest told of the blow
+  parts it the same way. Small matter, dust, sound and camera are each screen's own. A headless server has only the bodies.
+- **A prop with its own script** (`PartyFurniture`) releases its own joints (`_let_go`); it gets the rest from here.
+- To look at it: `-- --probe film_smash lab table,crate` (bare floor, three strengths side by side), `reel`, `cost`; `test_smash`.
