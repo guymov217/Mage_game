@@ -157,6 +157,11 @@ func _counter_rush(action: String) -> void:
 		var id := f.get_instance_id()
 		if t.check(await until(HZ,func():return notes.get("warning")==id and hits.size()==1),"the attack landed before the chest warning"):
 			t.check(not notes.has("steadied") and not c.steadies(f) and not notes.has("checked_rush"),"no ally coat and no instant brake")
+			var beat: Dictionary = c.beats[id]
+			var warn_s := float(Tuning.value("lab.steady_hum").warn_s)
+			var span_s := float(Tuning.value("lab.steady_hum").return_s)
+			var cap_s := Tuning.f("knockback.reel_max_s")
+			t.check(float(beat.due)-c.age>=warn_s-2.0/HZ and float(beat.due)-c.age<=cap_s and is_equal_approx(float(beat.end)-float(beat.due),span_s),"one bounded warning and one ordinary response window")
 			var before := f.torso.global_position
 			var axis := (me.torso.global_position-before).slide(UP).normalized()
 			aim_at(m,me.torso.global_position,1)
@@ -165,6 +170,14 @@ func _counter_rush(action: String) -> void:
 				pairs_of(m).touch("air","bolt",before)
 				t.check(notes.get("dispersed_beat")==id,"wind at the chest dispersed the warning")
 			var wish := -axis.cross(UP) if action=="side" else axis
+			# Hold the same controller direction through recoil, then measure
+			# the full second in which the opponent controls their feet.
+			var forced := f.reel_t
+			ci.move_axis = Vector2(wish.dot(ci.cam.flat_right()),wish.dot(ci.cam.flat_forward()))
+			t.check(await until(ceili(HZ*cap_s)+2,func():return f.reel_t<=0.0),"bounded recoil released this opponent")
+			t.check(not notes.has("checked_rush") and hits.size()==1,"forced movement cannot spend a rush check")
+			before = f.torso.global_position
+			print("BEAT_RECOVER ",action," forced ",forced," due ",beat.due," end ",beat.end)
 			var top := 0.0
 			for step: int in HZ:
 				ci.move_axis = Vector2(wish.dot(ci.cam.flat_right()),wish.dot(ci.cam.flat_forward()))

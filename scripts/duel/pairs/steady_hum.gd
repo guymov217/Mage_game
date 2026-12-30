@@ -136,7 +136,12 @@ func _mark_beat(f: Fighter) -> void:
 	if not _contest(f):
 		return
 	var id := f.get_instance_id()
-	var due := age+float(cfg.warn_s)
+	# A wizard's first hit can force a backward step. Sample its
+	# remaining time once. Later blows cannot extend this beat.
+	var warning := float(cfg.warn_s)
+	if not (f is Creature):
+		warning = maxf(warning,minf(f.reel_t,Tuning.f("knockback.reel_max_s")))
+	var due := age+warning
 	beats[id] = {"f":f,"due":due,"end":due+float(cfg.return_s),"start":Vector3.INF}
 	note("warning",id)
 	cue("snow_glint",f.torso.global_position)
@@ -148,7 +153,7 @@ func _read_beat(id: int,q: Dictionary) -> void:
 		beats.erase(id)
 		note("passed_beat",id)
 		return
-	if age<float(q.due):
+	if age<float(q.due) or (not (f is Creature) and f.reel_t>0.0):
 		return
 	var torso := f.torso
 	var pos := torso.global_position
