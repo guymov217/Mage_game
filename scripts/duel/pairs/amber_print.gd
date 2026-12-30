@@ -123,6 +123,20 @@ func clear_objects() -> void:
 
 
 func picture(out: Array,t: float) -> void:
+	# Corner marks frame the area in which a silhouette can be imprinted.
+	if spec.form=="wall" and not retired:
+		var across := flat_aim().cross(UP)
+		for site: Dictionary in sites:
+			var focus: Vector3 = site.at+UP*1.17
+			var reach := 0.485+0.026*sin(t*3.7)
+			for side: float in [-1.0,1.0]:
+				for lift: float in [-1.0,1.0]:
+					var edge := focus+across*side*reach+UP*lift*0.94
+					Ink.line(out,edge,edge-across*side*0.39,0.153,DAWN,0.95)
+					Ink.line(out,edge,edge-UP*lift*0.48,0.129,WAX,0.63)
+				var glint := focus+UP*0.62
+				Ink.line(out,glint,glint+(across+UP)*side*0.245,0.083,DAWN,0.83)
+				Ink.line(out,glint,glint+(across-UP)*side*0.245,0.083,DAWN,0.83)
 	for item: Dictionary in faces:
 		var k := clampf((float(item.end)-age)/0.37,0.08,1.0)
 		for p: Dictionary in item.parts:

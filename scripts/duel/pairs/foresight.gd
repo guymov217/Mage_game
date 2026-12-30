@@ -102,6 +102,23 @@ func felt(school: String,at: Vector3,r: float,power: float,from: Vector3) -> voi
 
 
 func picture(out: Array,t: float) -> void:
+	if spec.form=="wall" and not retired and not sites.is_empty():
+		# One open eye spans the armed row. Its pupil follows the pen motif of the live pockets.
+		var across := flat_aim().cross(UP)
+		var centre: Vector3 = sites[sites.size() >> 1].at+UP*1.69
+		for sign_: float in [-1.0,1.0]:
+			for j in 24:
+				var u := j/24.0
+				var v := (j+1)/24.0
+				var lift := UP*sign_*(0.79+0.05*cos(t*3.8))
+				var p1 := centre+across*((u-0.5)*5.6)+lift*sin(u*PI)
+				var p2 := centre+across*((v-0.5)*5.6)+lift*sin(v*PI)
+				Ink.line(out,p1,p2,0.151,accent,0.96)
+		var iris := centre+across*(0.24*sin(t*2.07))
+		for j in 18:
+			var radius := UP.rotated(flat_aim(),TAU*j/18.0)
+			Ink.line(out,iris+radius*0.215,iris+radius*0.565,0.111,paint_edge,0.79)
+		out.append(VoxelShape.cube(iris,0.281,accent,1.23))
 	var x := flat_aim().cross(UP)
 	for q: Dictionary in pockets:
 		var a: Vector3 = q.a+UP*0.51

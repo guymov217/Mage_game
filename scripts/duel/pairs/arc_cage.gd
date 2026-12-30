@@ -145,6 +145,24 @@ func clear_objects() -> void:
 
 
 func picture(out: Array,t: float) -> void:
+	# The two electrodes go dark as soon as the field is grounded.
+	if spec.form=="wall" and not retired:
+		var across := flat_aim().cross(UP)
+		for field: Dictionary in pockets:
+			if field.get("grounded",false):
+				continue
+			var centre: Vector3 = field.a+UP*0.19
+			for pole: float in [-1.0,1.0]:
+				var rod := across*pole
+				var base := centre+rod*0.42-UP*0.86
+				var tip := base+UP*1.49
+				Ink.line(out,base,tip,0.114,Art.HONEY,0.53)
+				out.append(VoxelShape.cube(tip,0.188,SUN,0.97))
+				var zig := tip-rod*0.32-UP*0.43
+				var zag := zig+rod*0.21-UP*(0.06+0.035*sin(t*8.1))
+				Ink.line(out,tip,zig,0.12,SUN,0.95)
+				Ink.line(out,zig,zag,0.113,Art.WHITE,0.93)
+				Ink.line(out,zag,centre-UP*0.59,0.122,SUN,0.96)
 	for q: Dictionary in pockets:
 		if q.get("grounded",false):
 			continue

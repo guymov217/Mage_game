@@ -162,7 +162,9 @@ func test_fresh_injuries_on_the_same_sampled_shin_keep_their_ordinary_rate() -> 
 
 func test_a_new_trickle_cannot_unseal_the_blood_behind_it() -> void:
 	var m := await duel()
-	await lane(m,6.05,5.0)
+	# The frost seal starts on impact and lasts only a fraction of the
+	# base hold time. Use a short clear lane and a compact live second draw.
+	await lane(m,3.15,5.0)
 	var f := m.wizard(1).f
 	var p: VoxelPart = f.by_name.shinL
 	p.bleed = 3.82
@@ -171,11 +173,14 @@ func test_a_new_trickle_cannot_unseal_the_blood_behind_it() -> void:
 		var frozen: Dictionary = ice.told
 		if t.check(await until(HZ,func():return frozen.has("sealed") and p.has_meta(&"chilblain_hold")),"ice sealed the older injury"):
 			t.check(await until(HZ,func():return not m.court.caster.in_grace()),"ready to draw")
-			var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
+			var before: int = m.casters[0].events.size()
+			var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position,0.14,1)
+			t.eq(m.casters[0].events.size()-before,1,"one second stroke before thaw")
 			if windy_paid(c,ID,"bolt"):
 				var notes: Dictionary = c.told
 				if t.check(await until(HZ,func():return notes.has("opened") and p.has_meta(&"ord_hanging_drops")),"real clock found the old wound"):
-					t.check(not frozen.has("thawed") and is_zero_approx(p.bleed_step(0.0,0.0,0.0,0.0,0.0)),"full freeze remains stronger")
+					print("CUT_OVERLAP age=",ice.age if is_instance_valid(ice) else -1.0," ice=",frozen.keys()," clock=",notes.keys())
+					t.check(p.has_meta(&"chilblain_hold") and not frozen.has("thawed") and is_zero_approx(p.bleed_step(0.0,0.0,0.0,0.0,0.0)),"full freeze remains stronger")
 					p.bleed += 0.63
 					t.check(is_equal_approx(p.bleed_step(0.0,0.0,0.0,0.0,0.0),0.63),"only the new trickle flows, without acceleration")
 	await Kit.close(self,m)

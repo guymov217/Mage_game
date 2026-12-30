@@ -193,6 +193,18 @@ func clear_objects() -> void:
 
 
 func picture(out: Array,t: float) -> void:
+	if spec.form=="wall" and not retired:
+		# Tapered pendants hang at alternating heights from the active clock line.
+		var across := flat_aim().cross(UP)
+		for i in sites.size():
+			var pivot: Vector3 = sites[i].at+UP*2.37
+			Ink.line(out,pivot-across*0.41,pivot+across*0.41,0.108,Art.HONEY,0.86)
+			var bulb := pivot-UP*(0.48 if i%2 else 1.48)+across*(0.062*sin(t*3.0+i))
+			Ink.line(out,pivot,bulb,0.081,RED,0.63)
+			for j in 5:
+				var w := 0.12+j*0.063
+				out.append(VoxelShape.cube(bulb+UP*(0.41-j*0.108),w,RED if j<3 else RUBY,0.72))
+			out.append(VoxelShape.cube(bulb-UP*0.229,0.173,Art.HONEY,0.92))
 	for q: Dictionary in pockets:
 		var a: Vector3 = q.a
 		for n in 7:

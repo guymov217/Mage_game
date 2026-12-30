@@ -68,7 +68,10 @@ func _touch(f: Fighter,p: VoxelPart,at: Vector3,d: Vector3,k: float) -> void:
 	var axis := way.slide(UP).normalized()
 	if axis.is_zero_approx():
 		axis = flat_aim()
-	var v := float(cfg.push_mps)*clampf(sqrt(spec.power*k),0.68,1.0)/maxf(0.1,Tuning.f("knockback.gain_hit"))
+	# The cage slows its own fan to 61%. Keep the first shove tangible;
+	# the electrical ticks still divide the original damage allowance.
+	var floor_k := 0.8 if spec.payload=="lightning" and spec.form=="burst" else 0.68
+	var v := float(cfg.push_mps)*clampf(sqrt(spec.power*k),floor_k,1.0)/maxf(0.1,Tuning.f("knockback.gain_hit"))
 	pay_off(f,axis,v,Art.pay(false),"time")
 	prints.append({"at":h.point,"dir":way,"t":age})
 	if not q.is_empty():

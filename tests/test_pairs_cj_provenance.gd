@@ -115,7 +115,11 @@ func _rider(notes: Dictionary, credit: Dictionary, uid: int, coat: bool) -> bool
 			# Creatures cannot supply a completed pen trace.
 			return notes.has("brow") and not notes.has("replay")
 		"foresight":
-			return String(notes.get("hit",""))!="" and notes.get("listening")==uid and not notes.has("reading")
+			# A creature is slowed by its own bubble but supplies no pen.
+			var body := instance_from_id(uid) as Creature
+			return is_instance_valid(body) and is_instance_valid(credit.actor) and String(notes.get("hit",""))!="" \
+				and notes.has("time_slow") and credit.actor.clockwork.speed(body)<1.0 \
+				and not notes.has("listening") and not notes.has("reading")
 	return false
 
 
@@ -139,6 +143,7 @@ func _bolt_credit(id: String) -> void:
 	var w := _watch_sweep(pairs_in(d), d.caster, a, id, "bolt")
 	var c := await cast_at(d, a, BOOK[id])
 	if _paid_in_room(d, c, w, id, "bolt"):
+		credit.actor = c
 		var notes: Dictionary = c.told
 		var removed := await until(4 * HZ, func(): return _sweep_loss(w, instance_from_id(int(w.target)) as Creature) and _rider(notes, credit, w.target, false))
 		t.check(removed and notes.has("paid_off"), "%s Bolt trial %d must remove its own cells and affect the walking target, lost %d, %s" % [id, w.trial, w.lost, notes.keys()])
@@ -152,9 +157,15 @@ func _crowded(id: String) -> void:
 	var f := d.wizard.f
 	var w := _watch_sweep(pairs_in(d), d.caster, near_, id, "imbue")
 	var c := await coat_in_room(d, near_, BOOK[id], true)
-	if not _paid_in_room(d, c, w, id, "imbue") or not t.check(c.lasting and c.coat > 0.0 and not w.affected and w.struck.is_empty(), id + " ready for a blow"):
+	if not _paid_in_room(d, c, w, id, "imbue"):
 		await shut(d)
 		return
+	# Psychic gaze is a live coat on the caster, never a persistent room zone.
+	var armed: bool = (not c.retired and c.source == f and c.coat <= c.spec.duration_s) if id == "hindsight" else c.lasting
+	if not t.check(armed and c.coat > 0.0 and not w.affected and w.struck.is_empty(), id + " ready for a blow"):
+		await shut(d)
+		return
+	credit.actor = c
 	var axis := near_.brain.gaze_axis().slide(UP).normalized()
 	f.teleport(near_.pos().slide(UP) + axis * 1.09, true)
 	await Kit.steps(self, 3)

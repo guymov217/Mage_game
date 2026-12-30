@@ -117,6 +117,22 @@ func clear_objects() -> void:
 
 
 func picture(out: Array,t: float) -> void:
+	# A violet padlock marks the brief projectile seal, separate from the slow.
+	if spec.form=="wall" and not retired:
+		var across := flat_aim().cross(UP)
+		for field: Dictionary in pockets:
+			if age>=float(field.seal):
+				continue
+			var latch: Vector3 = field.a+UP*0.27
+			for level in 4:
+				var bar := latch+UP*(level-2)*0.136
+				Ink.line(out,bar-across*0.336,bar+across*0.401,0.147,INK,0.31)
+			for sign_: float in [-1.0,1.0]:
+				var foot := latch+across*sign_*0.224
+				var bend := foot+UP*0.534
+				Ink.line(out,foot,bend,0.127,IRIS,0.84)
+				Ink.line(out,bend,latch+UP*0.68,0.129,IRIS,0.91)
+			out.append(VoxelShape.cube(latch-flat_aim()*0.122,0.167,HONEY,0.92))
 	for q: Dictionary in pockets:
 		if age>=float(q.seal):
 			continue

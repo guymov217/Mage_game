@@ -75,7 +75,7 @@ const WISP_REPLIES := ["hand_puppet", "overgrowth",
 func windy_sleeve(id: String) -> void:
 	# Feet spread during the draw. A short sleeve must be in actual contact
 	# range when struck, and the same paid cast must fail from outside it.
-	if id in ["even_step", "jetstream", "delusion"] or id in WISP_REPLIES:
+	if id in ["even_step", "jetstream", "delusion", "hindsight"] or id in WISP_REPLIES:
 		await _wind_cloth(id, false, true)
 		await _wind_cloth(id, true, true)
 	else:
@@ -117,12 +117,12 @@ func _wind_cloth(id: String, close: bool, measure: bool) -> void:
 		if measure:
 			if close:
 				# Close only after the draw. Both stances have time to settle.
-				if id == "delusion":
+				if id in ["delusion", "hindsight"]:
 					_arc_stance(f, foot_of(me) + Vector3.RIGHT * 1.43)
 				else:
 					f.teleport(foot_of(me) + Vector3.RIGHT * 1.43, true)
 				await Kit.steps(self, 9)
-			if id == "delusion":
+			if id in ["delusion", "hindsight"]:
 				# The sleeve checks the viewer's eyes and ground distance.
 				aim_at(m, me.torso.global_position, 1)
 				await Kit.steps(self, 4)

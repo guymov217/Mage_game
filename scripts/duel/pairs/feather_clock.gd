@@ -119,6 +119,20 @@ func clear_objects() -> void:
 
 
 func picture(out: Array,t: float) -> void:
+	if spec.form=="wall" and not retired:
+		# Upturned vanes lift off the clock teeth, in the same direction as the rising feathers.
+		var across := flat_aim().cross(UP)
+		for i in sites.size():
+			var base: Vector3 = sites[i].at+UP*(0.27+0.09*sin(t*3.0+i*0.76))
+			var wing := across*(-1.0 if i*2<sites.size()-1 else 1.0)
+			var shaft := wing*0.48+UP*(1.27 if i%2 else 1.88)
+			Ink.line(out,base,base+shaft,0.089,HONEY,0.95)
+			for j in 5:
+				var joint := base+shaft*(j*0.145+0.11)
+				var spread := 0.27-absf(j-2.0)*0.039
+				for sign_: float in [-1.0,1.0]:
+					var tip := joint+shaft*0.183+wing*(sign_*spread)
+					Ink.line(out,joint,tip,0.121 if sign_>0.0 else 0.086,LILAC if sign_>0.0 else ASH,0.81)
 	for q: Dictionary in light.values():
 		if not is_instance_valid(q.f) or not is_instance_valid(q.f.torso):
 			continue
