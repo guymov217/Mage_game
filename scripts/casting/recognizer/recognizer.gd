@@ -1767,14 +1767,33 @@ func _written_ring_exit(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32
 			and absi(rise - int(corners[2].i)) <= 3 and float(corners[0].turn) * float(corners[1].turn) < 0.0 \
 			and hyps.all(func(h: Dictionary) -> bool: return h.kind == "nova" and h.ending == "nova") \
 			and hyps.any(func(h: Dictionary) -> bool: return h.cut == int(corners[1].i) and not _rings(pts, h.cut))
+	# A speed window can start on the final straight, before the
+	# sampled corner. The earlier candidate can still end within
+	# the diagonal, before the second turn. Recheck the whole stroke
+	# only across a measured acceleration and one search interval.
+	var departing := false
+	if not rim and hyps.size() == 2 and corners.size() >= 3 \
+			and hyps.all(func(h: Dictionary) -> bool: return h.kind == "nova" and h.ending == "nova"):
+		var knee := int(corners[1].i)
+		var end_bar := int(corners[2].i)
+		var early := int(hyps[1].cut)
+		var edge := int(hyps[0].cut)
+		var span := total * float(_nova_deep[2])
+		departing = edge + 1 == end_bar and end_bar <= pts.size() - 10 and early < knee and knee < rise and rise < edge \
+				and cum[knee] - cum[early] <= span and cum[end_bar] - cum[edge - 1] <= span \
+				and float(corners[0].turn) * float(corners[1].turn) < 0.0 \
+				and cum[edge] - cum[edge-1] > _jump * (cum[edge-1] - cum[edge-2]) \
+				and _angular_z(hyps[0].gpts, _bbox(hyps[0].gpts)) and _rings(pts,edge) and not _rings(pts,early)
+		rim = rim or departing
 	var bars: bool = rim or (hyps.size() == 1 and hyps[0].kind == "nova" and hyps[0].ending == "nova" \
 			and corners.size() >= 3 and int(hyps[0].cut) < int(corners[1].i) and absi(rise - int(corners[2].i)) <= 1)
 	if not bars and (not hyps.is_empty() or "eye" not in syms):
 		return
-	for join in range(rise, pts.size() - 9):
-		if cum[join] - cum[rise] > total * float(_nova_deep[2]):
+	var start := int(corners[2].i) if departing else rise
+	for join in range(start, pts.size() - 9):
+		if cum[join] - cum[start] > total * float(_nova_deep[2]):
 			break
-		if cum[join+1] - cum[join] <= _jump * (cum[join] - cum[join-1]):
+		if not departing and cum[join+1] - cum[join] <= _jump * (cum[join] - cum[join-1]):
 			continue
 		var core := pts.slice(0, join + 1)
 		var box := _bbox(core)
@@ -2072,9 +2091,18 @@ func _ring_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, t
 			and not (best.ending == "nova" and top >= 0.88 and not GlyphBank.is_closed(read) and (\
 				_fast_arch_exit(hyps, pts, cum, total, int(best.cut)) or _crossed_ring_exit(hyps, corners, pts, cum, total, int(best.cut)) \
 				or (read == "three_loops" and top >= 0.90 and _loop_train_exit(hyps, corners, pts, int(best.cut))))):
-		# A second estimate of the same ring is no competing ending.
-		# Keep the veto for any other tail or a continuing spiral.
-		if best["ending"] != "nova" or hyps.any(func(h: Dictionary) -> bool: return h.kind != "nova"):
+		# An outer tangent may end with a short decelerating straight.
+		# Keep that flick in the normal competition only if a closed
+		# inner sign and a separate rim are both independently clear.
+		var tangent_tip: bool = rise >= 8 and hyps.size() == 1 and hyps[0].kind == "straight" and hyps[0].ending == "bolt" \
+				and cum[int(hyps[0].cut)] >= 0.90 * total and corners.size() >= 2 \
+				and int(corners[0].i) < rise and int(corners[1].i) == int(best.cut) and rise < int(best.cut)
+		# The last corner of an enclosing circle can also suggest
+		# a short Bolt. Keep it in competition if a tightly closed
+		# inner outline has a distinct, accelerating exit.
+		var rim_corner: bool = rise >= 8 and hyps.size() == 1 and hyps[0].kind == "corner" and hyps[0].ending == "bolt" \
+				and cum[int(hyps[0].cut)] >= 0.90 * total and GlyphBank.is_closed(read) and not q._own_labels.has(read)
+		if best["ending"] != "nova" or (not tangent_tip and not rim_corner and hyps.any(func(h: Dictionary) -> bool: return h.kind != "nova")):
 			return
 		if GlyphBank.is_closed(read):
 			var join := _closed_ring_join(pts, cum, total, int(best["cut"]))
@@ -2084,6 +2112,38 @@ func _ring_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, t
 			var exact := _search(prefix, syms, opts, strict)
 			if exact["label"] != read or float(exact["score"]) < _nova_deep_floor:
 				return
+			if rim_corner:
+				var tip := int(hyps[0].cut)
+				var rim_span := total * float(_nova_deep[2])
+				# The speed break precedes closure and the independent
+				# circular cut follows it, each within one search step.
+				if join <= rise or cum[join] - cum[rise] > rim_span or join + 3 >= tip \
+						or pts[join].distance_to(pts[0]) >= 0.5 * CLOSED_END_FRAC * _bbox(prefix).size.length() \
+						or cum[join+3] - cum[join] < _jump * (cum[join] - cum[join-3]) \
+						or (total - cum[tip]) * 3.0 >= _jump * (cum[tip] - cum[tip-3]) * (n - 1 - tip) \
+						or _final_loop(pts.slice(join), NOVA_FINAL_LOOP_DEG) < 0 \
+						or not _nova_cut(pts, cum, total).any(func(k: int) -> bool: return k > join and cum[k] - cum[join] <= rim_span):
+					return
+				for sample: int in [join-1, join, join+1]:
+					var adjacent_core := pts.slice(0, sample+1)
+					if not _rings(pts, sample) or not _clears(pts.slice(sample), _bbox(adjacent_core)):
+						return
+					var sign_read: Dictionary = exact if sample == join else _search(adjacent_core, syms, opts, strict)
+					if sign_read.label != read or float(sign_read.score) < 0.90 or float(sign_read.score)-float(sign_read.runner_up_score) < _ambiguity:
+						return
+			if tangent_tip:
+				var corner := int(best.cut)
+				var flick := int(hyps[0].cut)
+				if join <= rise or join >= corner or q._own_labels.has(read) or flick <= corner \
+						or cum[corner+1] - cum[corner] <= _jump * (cum[corner] - cum[corner-1]) \
+						or cum[flick+1] - cum[flick] >= cum[flick] - cum[flick-1] \
+						or pts[join].distance_to(pts[0]) >= maxf(cum[join+1] - cum[join], cum[join] - cum[join-1]) \
+						or _final_loop(pts.slice(join), NOVA_FINAL_LOOP_DEG) < 0 or not _rings(pts,join+1):
+					return
+				var adjacent := _search(pts.slice(0,join+2),syms,opts,strict)
+				if adjacent.label != read or minf(float(exact.score),float(adjacent.score)) < 0.94 \
+						or minf(float(exact.score)-float(exact.runner_up_score),float(adjacent.score)-float(adjacent.runner_up_score)) < _ambiguity:
+					return
 			best["cut"] = join
 			best["apex"] = join
 			best["gpts"] = prefix
