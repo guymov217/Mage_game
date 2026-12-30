@@ -139,6 +139,10 @@ func row_of(ev: CastEvent) -> Dictionary:
 		return {}
 	# The paid Lab has its own resonance score. Both clean
 	# first-seat Bolts belong to that single physical handler.
+	if ev.has_meta(&"beast_ticket"):
+		return {}
+	if room is Rooms.Lab and ev.slot == 0 and Bolt.GateBeast.matches(ev) and Bolt.Wire.paid(duel,ev):
+		return {}
 	if ev.has_meta(&"fold_cast"):
 		return {}
 	if room is Rooms.Lab and ev.slot == 0 and Bolt.Fold.matches(ev) and Bolt.Wire.paid(duel,ev):

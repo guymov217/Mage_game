@@ -2116,6 +2116,10 @@ func _sway_hair(dt: float) -> void:
 ## shield tire a man as plate does).
 func carried_kg() -> float:
 	var kg := armor_weight()
+	if has_meta(&"ord_iron_coat"):
+		var coat: Node = get_meta(&"ord_iron_coat")
+		if is_instance_valid(coat):
+			kg = maxf(0.0,kg-float(coat.iron_kg(self)))
 	for w in weapons.values():
 		if w and is_instance_valid(w):
 			kg += w.mass

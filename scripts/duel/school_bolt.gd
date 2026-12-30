@@ -139,6 +139,8 @@ func launch(ev: CastEvent) -> bool:
 		return true
 	if ev.has_meta(&"fold_cast") or ev.has_meta(&"pressure_cast") or ev.has_meta(&"spring_paving") or ev.has_meta(&"trawl_cast") or ev.has_meta(&"palm_cast") or ev.has_meta(&"storm_cast"):
 		return true
+	if ev.has_meta(&"beast_ticket"):
+		return true
 	var plan := recipe(s, cfg)
 	var shared := {"used": false, "double": s.subject == s.payload, "effects": plan.effects, "reverse": s.polarity == RecognitionResult.Polarity.REVERSED}
 	shared["rinse"] = s.subject == "alchemy" and s.payload == "" and s.polarity == RecognitionResult.Polarity.MIRRORED

@@ -393,6 +393,8 @@ static func _push(k: Knockback, f: Fighter, P: float, way: Vector3, centre: Vect
 	if k != null and airborne and k.flights.has(fid):
 		P *= Tuning.f("knockback.flier_k")   # (already thrown and flying: a further push takes less of him)
 	var dv := absf(soft_dv(P / M))
+	if f.has_meta(&"ord_iron_lift") and not warded:
+		dv *= Tuning.f("combo.iron_lift.knockback_mult")
 	var sk := absf(event_k(ev)) if ev != null else Tuning.f("knockback.tier_ref_k")
 	var tier := KnockbackModel.tier_for(P / M, sk, airborne, not blast)
 	dv = KnockbackModel.tier_cap(dv, tier, airborne)

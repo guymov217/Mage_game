@@ -157,6 +157,8 @@ func jump() -> bool:
 	if f.has_meta(&"rime_hoop"):
 		# The ordinary jump starts with a planted-foot push off the stone.
 		f.get_meta(&"rime_hoop").stamp(f)
+	if f.has_meta(&"ord_iron_lift"):
+		return false
 	_jump_due = true
 	return true
 

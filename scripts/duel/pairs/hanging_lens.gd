@@ -340,6 +340,10 @@ func felt(school: String, at: Vector3, r: float, energy: float, origin: Vector3)
 	for q: Dictionary in gates.duplicate():
 		if q.mode == "fall" or q.at.distance_to(at) > float(q.r) + r:
 			continue
+		# Match Sprite's discharge and Iron Lift's lightning check. A
+		# radial counter cannot drop either sphere through masonry.
+		if school == "gravity" and spec.subject == "levitation" and spec.payload in ["lightning", "metal"] and not sees(at, q.at):
+			continue
 		var mode: String = q.mode
 		if mode == "wand":
 			coat = 0.0
