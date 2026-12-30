@@ -399,7 +399,7 @@ func _form(id: String, form: String) -> void:
 	var whole := _voxels(f)
 	var open_before := _open_cells(f)
 	var spot := foot if form in ["rune", "raise"] else (foot - Vector3(1.0, 0, 0) if form == "wall" else f.torso.global_position)
-	var prop_wall := form == "wall" and id in ["giant_prop", "marching_prop", "usurp", "lost_blade", "furniture_door"]
+	var prop_wall := form == "wall" and id in ["giant_prop", "marching_prop", "usurp", "lost_blade", "furniture_door", "iron_coat"]
 	var perch_wall := perch and form=="wall"
 	# The wet posts arm at 0.47 s, before the half-second entry.
 	# Keep the fighter outside until entry so it cannot erase the first impulse.

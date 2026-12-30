@@ -319,7 +319,7 @@ func _bolt_credit(id: String) -> void:
 func _crowded(id: String) -> void:
 	var d := await room("alchemy_toad")
 	var credit := {"id":id}
-	if id in ["wicker","green_wood","prop_drop","heavy_walk","iron_march","iron_coat"]:
+	if id in ["wicker","green_wood","iron_march","iron_coat"]:
 		await _supply(d,d.active[0])
 	var near_: Creature = d.active[0]
 	var f := d.wizard.f
@@ -337,6 +337,20 @@ func _crowded(id: String) -> void:
 	f.teleport(near_.pos().slide(UP) + axis * 1.09, true)
 	await Kit.steps(self, 3)
 	var enemy := d.spawn("alchemy_toad", d.player().slide(UP) + UP * near_.pos().y + axis * 1.43)
+	# One stationary free bench serves the attacker and caster equally.
+	# Keep the actual landing site and both approaches clear of extra stock.
+	var supplied := 0
+	if id in ["prop_drop","heavy_walk"]:
+		var anchor: Vector3 = (enemy.pos()+d.player()).slide(UP)*0.5+axis.cross(UP)*1.75
+		var ground_at: Vector3 = c.ground(anchor+UP*0.62)
+		if not t.check(ground_at.is_finite(),id+" floor under the bench"):
+			await shut(d)
+			return
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(0.43,0.62,0.46)
+		var bench: Breakable = Breakable.make(d.yard,"ac_low_wall","wood",ground_at,0.0,shape,UP*0.36,[],{},false,0.31)
+		bench.has_chunk_model = false
+		supplied = bench.get_instance_id()
 	await Kit.steps(self, 2)
 	if not t.check(is_instance_valid(enemy) and enemy != near_ and enemy.alive and near_.alive and d.active.has(near_)
 			and d.player().distance_to(near_.pos()) < d.player().distance_to(enemy.pos()), id + " bystander is closer"):
@@ -368,6 +382,9 @@ func _crowded(id: String) -> void:
 	t.check(direct.size() == 1 and CoatOrigin.coat_from(enemy, direct[0]) and not CoatOrigin.coat_from(near_, direct[0])
 			and w.struck.is_empty() and victims.is_empty() and c.told.has("shed") and is_zero_approx(c.coat), id + " one real attacker before any reply")
 	var removed := await until(4 * HZ, func(): return _sweep_loss(far_w, instance_from_id(int(far_w.target)) as Creature) and _rider(notes, credit, far_w.target, true))
+	if supplied!=0:
+		print("WOOD_REPLY ",id," supplied=",supplied," offered=",notes.get("offered",0)," landing=",notes.get("marker")," got=",notes.keys())
+		t.check(notes.get("offered")==supplied and notes.get("awake")==supplied,id+" the original free bench woke at release")
 	t.check(removed and _returned(notes,credit,far_w.target), "%s needs its own reply to the attacker, trial %d, cells %d, marks %s" % [id, w.trial, far_w.lost, notes.keys()])
 	await Kit.steps(self, 12)
 	t.check(victims == [far_w.target] and not w.affected and w.struck.size() == 1 and not w.struck.has(w.target), id + " no attack on the nearer toad")

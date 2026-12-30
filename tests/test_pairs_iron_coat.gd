@@ -132,7 +132,7 @@ func test_partial_robe_tear_preserves_only_the_surviving_iron_cells() -> void:
 
 
 func test_coat_stops_a_light_edge_then_reverse_glyph_takes_the_metal_off() -> void:
-	var m := await duel()
+	var m := await lab_match(BOOK[ID])
 	await lane(m,8.31,5.0)
 	var f := m.wizard(0).f
 	t.check(_bare_loadout(f),"ordinary wizard with no protective equipment")
@@ -140,12 +140,50 @@ func test_coat_stops_a_light_edge_then_reverse_glyph_takes_the_metal_off() -> vo
 	if windy_paid(c,ID,"imbue") and t.check(c.panels.has(f.get_instance_id()),"a real prop supplied mail"):
 		var q: Dictionary = c.panels[f.get_instance_id()]
 		var p: VoxelPart = q.p
-		var a := p.to_global(q.live.values()[0])
 		var before := p.mass
 		var kg: float = q.kg
-		var packet := {"type":"edge","point":a,"dir":a.direction_to(p.global_position),"axis":p.global_basis.x.normalized(),"impulse":2.57,"hardness":0.71,"sharpness":0.87,"nosever":true,"bone_safe":true}
-		var hit := f.apply_hit(p,packet)
-		t.check(hit.get("iron_coat",false) and hit.get("stopped",false),"light edge turned against the actual mail")
+		t.check(q.cell.is_empty() and q.own and p==f.torso and _bare_loadout(f) and not f.has_meta(&"ord_iron_lift_coat"),"charged cloth only, independent of Iron Lift")
+		# Start outside the body and aim at an unobstructed patch on the
+		# chest. The ordinary SolidPieces sweep and hit queue must agree.
+		var enemy := m.wizard(1).f
+		var best := INF
+		var origin := Vector3.INF
+		var target := Vector3.INF
+		for cell: int in q.live:
+			var lp: Vector3 = q.live[cell]
+			var score := Vector2(lp.x,lp.y).length()
+			if score>=best or absf(lp.z)<p.half_ext.z*0.64 or not c._solid(q,cell):
+				continue
+			var site := p.to_global(lp)
+			var away := (p.global_basis.z*signf(lp.z)).normalized()
+			var start := site+away*0.57
+			var ray := PhysicsRayQueryParameters3D.create(start,site-away*0.14,VoxelPart.LAYER_BODY|VoxelPart.LAYER_WORLD)
+			var first: Dictionary = p.get_world_3d().direct_space_state.intersect_ray(ray)
+			if first.get("collider")==p:
+				best = score
+				origin = start
+				target = site
+		if not t.check(origin.is_finite() and target.is_finite(),"open approach to the live mail"):
+			await Kit.close(self,m)
+			return
+		var contacts := []
+		var blows := []
+		var original: int = c.cast_id
+		m.court.hits.landed.connect(func(h: HitEvent, body: Fighter, struck_part: VoxelPart, result: Dictionary) -> void:
+			if body==f and h.caster_id==enemy.slot and h.school=="blades" and h.kind=="cut":
+				blows.append({"part":struck_part,"point":h.point,"J":h.momentum(),"result":result}))
+		var edge: SolidPieces.Piece = m.court.solid.spawn({"mat":"blade_fragment","cast":914917,"school":"blades","form":"bolt",
+			"caster":enemy,"pos":origin,"vel":origin.direction_to(target)*25.7,"mass_kg":0.10,"size_m":0.039,
+			"g":0.0,"draw":false,"can_sever":false,"on_contact":func(piece: SolidPieces.Piece,info: Dictionary):
+				if info.first:
+					contacts.append({"id":piece.id,"part":info.part,"at":info.at,"J":info.J})})
+		var arrived: bool = await until(HZ/3,func():return not blows.is_empty())
+		print("IRON_EDGE physical ",contacts," applied ",blows," cast ",original)
+		t.check(arrived and contacts.size()==1 and contacts[0].id==edge.id and contacts[0].part==p
+			and contacts[0].J>0.0 and blows.size()==1 and blows[0].part==p and blows[0].point.distance_to(contacts[0].at)<0.05
+			and blows[0].J>0.0 and blows[0].J<=float(c.cfg.soft_J) and c.told.get("glance")==p
+			and blows[0].result.get("iron_coat",false) and blows[0].result.get("stopped",false),
+			"light edge turned against the actual mail")
 		pairs_of(m).alchemy_contact(p.global_position)
 		t.check(is_equal_approx(before-p.mass,kg) and not c.iron_wet(f) and not f.has_meta(&"ord_iron_coat"),"counter restores exactly one load")
 		c.unmake(p.global_position,1.1)
@@ -155,7 +193,11 @@ func test_coat_stops_a_light_edge_then_reverse_glyph_takes_the_metal_off() -> vo
 
 func test_empty_yard_gives_no_mail_and_allied_charges_never_iron_or_injure() -> void:
 	for answer: String in ["empty","friend"]:
-		var m := await duel()
+		if "--diag-cases-only" in OS.get_cmdline_user_args() and OS.get_environment("ORDAN_EV_REPAIR")=="1":
+			if answer!="empty":
+				continue
+			print("EV_ONLY iron_coat/empty")
+		var m := await lab_match(BOOK[ID]) if answer=="empty" else await duel()
 		await lane(m,5.81,5.0)
 		var f := m.wizard(1).f
 		var me := m.wizard(0).f
