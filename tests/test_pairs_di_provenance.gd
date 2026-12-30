@@ -336,12 +336,17 @@ func _crowded(id: String) -> void:
 	var axis := near_.brain.gaze_axis().slide(UP).normalized()
 	f.teleport(near_.pos().slide(UP) + axis * 1.09, true)
 	await Kit.steps(self, 3)
-	var enemy := d.spawn("alchemy_toad", d.player().slide(UP) + UP * near_.pos().y + axis * 1.43)
+	var reply_lane := axis
+	if id in ["prop_drop","heavy_walk"]:
+		# The attacker joins from a flank, at the same 1.43 m distance.
+		# Avoid trapping the landing footprint between three body colliders.
+		reply_lane = axis.rotated(UP,PI*0.31)
+	var enemy := d.spawn("alchemy_toad", d.player().slide(UP) + UP * near_.pos().y + reply_lane * 1.43)
 	# One stationary free bench serves the attacker and caster equally.
 	# Keep the actual landing site and both approaches clear of extra stock.
 	var supplied := 0
 	if id in ["prop_drop","heavy_walk"]:
-		var anchor: Vector3 = (enemy.pos()+d.player()).slide(UP)*0.5+axis.cross(UP)*1.75
+		var anchor: Vector3 = (enemy.pos()+d.player()).slide(UP)*0.5+reply_lane.cross(UP)*1.75
 		var ground_at: Vector3 = c.ground(anchor+UP*0.62)
 		if not t.check(ground_at.is_finite(),id+" floor under the bench"):
 			await shut(d)
@@ -371,6 +376,28 @@ func _crowded(id: String) -> void:
 			far_w.affected = true)
 	enemy.died.connect(func(body: Fighter, _why: String) -> void:
 		_sweep_loss(far_w, body as Creature))
+	if supplied!=0:
+		var tracked := {}
+		c.home.said.connect(func(who: Node,tag: String) -> void:
+			if who!=c or tag not in ["offered","lost","awake"]:
+				return
+			if tag=="offered" and c.marks.size()==1:
+				tracked.mark = c.marks[0]
+			if not tracked.has("mark") or tag=="awake":
+				return
+			var q: Dictionary = tracked.mark
+			var stock := instance_from_id(supplied) as Breakable
+			var selected: Dictionary = c._choice(q.at,q.r)
+			var fresh: bool = is_instance_valid(stock) and selected.get("body")==stock and selected.at.distance_to(q.item.at)<=0.22
+			var spot := Vector3.INF
+			if fresh:
+				var candidate: Node = c._new_tool()
+				var ignore: Array[RID] = [stock.get_rid()]
+				spot = candidate.fit(c,q.at+UP*0.47,ignore)
+				candidate.free()
+			print("WOOD_CHECK ",id," ",tag," stable=",fresh," slot=",spot," aim=",q.at," attacker=",enemy.pos()," owner=",d.player()," near=",near_.pos()," receiver=",q.single==far_w.target)
+			if tag=="offered":
+				t.check(fresh and q.id==supplied and q.single==far_w.target and c._supports(q),id+" only the chosen bench and sender at the warning"))
 	var direct := []
 	var notes: Dictionary = c.told
 	d.yard.hits.landed.connect(func(h: HitEvent, body: Fighter, _part: VoxelPart, _result: Dictionary) -> void:
