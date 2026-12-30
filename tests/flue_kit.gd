@@ -62,6 +62,19 @@ func friendly_flue(id: String, order: String) -> void:
 	var c := await cast_pair(m, BOOK[id], "bolt", f.torso.global_position)
 	if windy_paid(c, id, "bolt"):
 		var notes: Dictionary = c.told
-		await Kit.steps(self, HZ)
-		t.check(hits.is_empty() and not notes.has("pressure") and not notes.has("burned") and not notes.has("passed"), "no wound, fire or warp on a teammate")
+		if id in ["startled_release", "iron_mind", "gaze_vine", "ringing_gaze", "gaze_lift"]:
+			# A gaze lens names its harmless crossing "passed". It must continue
+			# through this teammate, without a brow strike or moving the ally.
+			var crossed: Dictionary = c._turned
+			var struck: Dictionary = c.struck
+			var start := f.torso.global_position
+			await Kit.steps(self, HZ)
+			var at: Vector3 = notes.get("passed", Vector3.INF)
+			t.check(at.is_finite() and at.distance_to(start)<1.0 and crossed.has(f.get_instance_id()), "lens crossed the actual ally")
+			t.check(hits.is_empty() and struck.is_empty() and not notes.has("pressure") and not notes.has("burned")
+				and not notes.has("brow") and not notes.has("paid_off") and start.distance_to(f.torso.global_position)<0.5,
+				"no wound, fire or warp on a teammate")
+		else:
+			await Kit.steps(self, HZ)
+			t.check(hits.is_empty() and not notes.has("pressure") and not notes.has("burned") and not notes.has("passed"), "no wound, fire or warp on a teammate")
 	await Kit.close(self, m)

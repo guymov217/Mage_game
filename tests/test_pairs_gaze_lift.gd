@@ -79,8 +79,20 @@ func test_a_friend_anchors_the_caster_without_being_hurt() -> void:
 		body.set_meta(&"duel_players",4)
 	var hits := gravity_hits(m,f,ORDER)
 	var y := me.torso.global_position.y
-	var c := await cast_pair(m,BOOK[ID],"imbue",me.torso.global_position,0.16)
-	if windy_paid(c,ID,"imbue"):
+	# Submit one body hook at the original sample ticks. Keep the same wide book.
+	var ci := m.court.caster
+	var caster: Caster = m.casters[0]
+	caster.pool.mana = Tuning.f("mana.max")
+	aim_at(m,f.torso.global_position)
+	var stroke := pair_stroke(m,BOOK[ID],"imbue",0.16)
+	var prior := caster.events.size()
+	await draw_wall_grid([ci],[stroke])
+	if not t.check(_grid_receipt(ci,stroke,BOOK[ID],0,prior,"imbue"),"paid Gaze Lift Imbue on the first live body hook"):
+		await Kit.close(self,m)
+		return
+	await Kit.steps(self,1)
+	var c: Node = pairs_of(m).last
+	if windy_paid(c,ID,"imbue") and t.check(c.ev==caster.last_event,"the live coat owns this release"):
 		aim_at(m,f.head.global_position)
 		var notes: Dictionary = c.told
 		t.check(await until(HZ,func():return notes.has("friend") and me.torso.global_position.y>y+0.18),"the caster floats while watching a teammate")

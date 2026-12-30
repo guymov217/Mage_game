@@ -72,10 +72,13 @@ const WISP_REPLIES := ["hand_puppet", "overgrowth",
 	"mute", "blackout", "shade_step", "doppelganger"]
 
 
+const VIEWER_SLEEVES := ["startled_release", "iron_mind", "gaze_vine", "ringing_gaze", "gaze_lift"]
+
+
 func windy_sleeve(id: String) -> void:
 	# Feet spread during the draw. A short sleeve must be in actual contact
 	# range when struck, and the same paid cast must fail from outside it.
-	if id in ["even_step", "jetstream", "delusion", "hindsight"] or id in WISP_REPLIES:
+	if id in ["even_step", "jetstream", "delusion", "hindsight"] or id in VIEWER_SLEEVES or id in WISP_REPLIES:
 		await _wind_cloth(id, false, true)
 		await _wind_cloth(id, true, true)
 	else:
@@ -117,12 +120,12 @@ func _wind_cloth(id: String, close: bool, measure: bool) -> void:
 		if measure:
 			if close:
 				# Close only after the draw. Both stances have time to settle.
-				if id in ["delusion", "hindsight"]:
+				if id in ["delusion", "hindsight"] or id in VIEWER_SLEEVES:
 					_arc_stance(f, foot_of(me) + Vector3.RIGHT * 1.43)
 				else:
 					f.teleport(foot_of(me) + Vector3.RIGHT * 1.43, true)
 				await Kit.steps(self, 9)
-			if id in ["delusion", "hindsight"]:
+			if id in ["delusion", "hindsight"] or id in VIEWER_SLEEVES:
 				# The sleeve checks the viewer's eyes and ground distance.
 				aim_at(m, me.torso.global_position, 1)
 				await Kit.steps(self, 4)
@@ -163,6 +166,10 @@ func _wind_cloth(id: String, close: bool, measure: bool) -> void:
 			t.check(await until(HZ, func(): return marks.has("returned")), "contact answered by a real air strike")
 			await Kit.steps(self, 10)
 			t.check(applied == [f.get_instance_id()] and marks.get("pressure") == f.get_instance_id(), "the right wizard once")
+			if id in VIEWER_SLEEVES:
+				var seen: VoxelPart = marks.get("brow")
+				t.check(is_instance_valid(seen) and seen.fighter == f and marks.get("returned") == f.get_instance_id(),
+					"one physical brow contact names the actual attacking viewer")
 			if id == "delusion":
 				var brow: VoxelPart = marks.get("brow")
 				t.check(is_instance_valid(brow) and brow.fighter == f and marks.get("private_view") == f.get_instance_id(), "the sender owns both the brow hit and the private view")

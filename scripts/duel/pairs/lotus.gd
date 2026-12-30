@@ -76,9 +76,13 @@ func imbue() -> void:
 
 func wall() -> void:
 	super()
+	# Leave the root's floor exit clear of its own solid stem. Check the
+	# short planting step against real ground and the same obstacles.
+	var inset := flat_aim() * float(cfg.width_m) * 2.0
 	for p: Vector3 in posts:
-		if sees(ev.tip,p+UP*0.53):
-			_flower(p,float(cfg.eye_m),lane_side)
+		var bed := _ground_step(p,p-inset)
+		if bed.is_finite() and sees(ev.tip,p+UP*0.53) and sees(ev.tip,bed+UP*0.53):
+			_flower(bed,float(cfg.eye_m),lane_side)
 
 
 func raise() -> void:
