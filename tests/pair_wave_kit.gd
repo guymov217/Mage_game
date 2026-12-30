@@ -486,7 +486,7 @@ func forms_on_a_beast(ids: Array) -> void:
 			if (id=="retriever" and form=="nova") or (id=="whistling_draw" and form=="nova") or (id in ["locked_fold","mockingbird","mender","shuffle_pack","flanker","painted_hand"] and form=="burst"):
 				# Give the charging hull or the diving bird a clear approach.
 				gap = 3.55
-			if id in ["late_double","green_hour","feather_clock","hanging_drops","arc_cage","lodestone_hour"] and form=="burst":
+			if id in ["late_double","green_hour","feather_clock","hanging_drops","arc_cage","lodestone_hour","rust_hour"] and form=="burst":
 				# Give the straight pellets the same open approach as the other airborne fans.
 				gap = 3.55
 			if id=="graft" and form=="raise":

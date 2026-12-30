@@ -45,7 +45,7 @@ func cast_at(d: CreatureDirector, a: Creature, symbols: Array, form := "bolt") -
 	var ground_row: bool = form == "wall" and symbols in [BOOK["stone_box"], BOOK["mantis"], BOOK["retriever"], BOOK["iron_beetle"], BOOK["bat"]]
 	var aimed_wall: bool = ground_row or (form == "wall" and symbols == BOOK["skater"])
 	# Burst leaves on the release even with draw-then-aim enabled.
-	var late_fan: bool = form == "burst" and symbols in [BOOK["late_double"],BOOK["green_hour"],BOOK["feather_clock"],BOOK["hanging_drops"],BOOK["arc_cage"],BOOK["lodestone_hour"]]
+	var late_fan: bool = form == "burst" and symbols in [BOOK["late_double"],BOOK["green_hour"],BOOK["feather_clock"],BOOK["hanging_drops"],BOOK["arc_cage"],BOOK["lodestone_hour"],BOOK["rust_hour"]]
 	if aimed_wall or late_fan:
 		# Use the academy's draw-then-aim control. The toad moves during the stroke.
 		d.caster.draw_then_aim = true

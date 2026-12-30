@@ -70,7 +70,8 @@ func _lit(case_: String) -> void:
 							c.shade(gate,0.31)
 						elif case_=="turn":
 							t.check(notes.has("flash"),"looking into the mouth gives glare")
-							m.wizard(1).face_yaw = atan2(-across.x,-across.z)
+							# Move the live camera too. Its yaw owns the next physics step.
+							aim_at(m,f.torso.global_position-across.normalized()*5.0,1)
 						elif case_=="retire":
 							c.retire()
 					await Kit.steps(self,HZ/3)

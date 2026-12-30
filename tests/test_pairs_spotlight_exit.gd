@@ -63,7 +63,10 @@ func _prism(case_: String) -> void:
 				lamp.global_position = at_lamp
 				t.check(lamp.is_visible_in_tree() and not m.court.is_ancestor_of(lamp),"the same bright lamp left this yard")
 			elif case_=="step":
-				f.teleport(center+Vector3.LEFT*1.67,true)
+				# Leave the actual announced mouth, not the stance before the draw.
+				var entry: Vector3 = c.waiting[0].at
+				f.teleport(entry+Vector3.LEFT*1.95,true)
+				t.check(c.flat_gap(f,entry)>float(c.cfg.mouth_m),"clear of the announced mouth before transfer")
 			elif case_=="retire":
 				c.retire()
 			if case_=="travel":

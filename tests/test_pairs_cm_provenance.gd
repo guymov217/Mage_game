@@ -114,7 +114,10 @@ func _rider(notes: Dictionary, credit: Dictionary, uid: int, coat: bool) -> bool
 		"spotlight_exit":
 			return _point_record(notes,"chosen") or _point_record(notes,"dark")
 		"light_pipe":
-			return _point_record(notes,"opened") and _point_record(notes,"intake")
+						var lamp: OmniLight3D = credit.lamp
+			return is_instance_valid(lamp) and lamp.is_visible_in_tree() and lamp.light_energy>0.0 \
+				and _point_record(notes,"opened") and _point_record(notes,"intake") \
+				and notes.intake.distance_to(lamp.global_position)<0.03 and notes.has("fed") and notes.get("lit")==uid
 	return false
 
 
@@ -131,9 +134,21 @@ func _paid_in_room(d: CreatureDirector, c: Node, w: Dictionary, id: String, form
 	return t.check(_mana(c, id, form) and paid.size() == 1 and paid[0] == c.ev and c.ev.caster == d.wizard, label + " exact payment")
 
 
+func _supply_light(d: CreatureDirector, credit: Dictionary) -> void:
+	if credit.id!="light_pipe":
+		return
+	var lamp := OmniLight3D.new()
+	lamp.name = "ReadingLantern"
+	lamp.light_energy = 9.0
+	d.yard.add_child(lamp)
+	lamp.global_position = d.wizard.f.torso.global_position+Vector3.RIGHT*1.16
+	credit.lamp = lamp
+
+
 func _bolt_credit(id: String) -> void:
 	var d := await room("alchemy_toad")
 	var credit := {"id":id}
+	_supply_light(d,credit)
 	var a: Creature = d.active[0]
 	var w := _watch_sweep(pairs_in(d), d.caster, a, id, "bolt")
 	var c := await cast_at(d, a, BOOK[id])
@@ -147,6 +162,7 @@ func _bolt_credit(id: String) -> void:
 func _crowded(id: String) -> void:
 	var d := await room("alchemy_toad")
 	var credit := {"id":id}
+	_supply_light(d,credit)
 	var near_: Creature = d.active[0]
 	var f := d.wizard.f
 	var w := _watch_sweep(pairs_in(d), d.caster, near_, id, "imbue")
@@ -177,6 +193,12 @@ func _crowded(id: String) -> void:
 			far_w.affected = true)
 	enemy.died.connect(func(body: Fighter, _why: String) -> void:
 		_sweep_loss(far_w, body as Creature))
+	var contacts := []
+	if id=="second_charge":
+		d.impact_landed.connect(func(h: HitEvent, target: Creature, part: VoxelPart, result: Dictionary, trial: int) -> void:
+			if trial==int(w.trial):
+				var valid: bool = is_instance_valid(part) and part.fighter==target and not result.is_empty() and not result.get("blocked",false) and h.momentum()>0.0
+				contacts.append({"target":target.get_instance_id(),"tick":Engine.get_physics_frames(),"school":h.school,"valid":valid}))
 	var direct := []
 	var notes: Dictionary = c.told
 	d.yard.hits.landed.connect(func(h: HitEvent, body: Fighter, _part: VoxelPart, _result: Dictionary) -> void:
@@ -190,7 +212,18 @@ func _crowded(id: String) -> void:
 	var removed := await until(4 * HZ, func(): return _sweep_loss(far_w, instance_from_id(int(far_w.target)) as Creature) and _rider(notes, credit, far_w.target, true))
 	t.check(removed and _returned(notes,credit,far_w.target), "%s needs its own reply to the attacker, trial %d, cells %d, marks %s" % [id, w.trial, far_w.lost, notes.keys()])
 	await Kit.steps(self, 12)
-	t.check(victims == [far_w.target] and not w.affected and w.struck.size() == 1 and not w.struck.has(w.target), id + " no attack on the nearer toad")
+	var expected := [far_w.target]
+	if id == "second_charge":
+		# The authorised replay is a separate contact by the same paid hand.
+		expected.append(far_w.target)
+		print("CHARGE_CONTACTS trial=",w.trial," sender=",far_w.target," nearer=",w.target," recipients=",victims," contacts=",contacts," marks=",notes.keys())
+		t.check(notes.get("second",-1)==far_w.target and notes.get("launches",0)==1 and notes.get("axis")==notes.get("heading"),"only the straight replay reached the original attacker")
+		if t.check(contacts.size()==2,"one impact and exactly one delayed replay"):
+			t.check(contacts[0].target==far_w.target and contacts[1].target==far_w.target
+				and contacts[0].school=="time" and contacts[1].school=="animation"
+				and contacts[1].tick>contacts[0].tick and contacts[0].valid and contacts[1].valid,
+				"two positive, separately landed hits belong to the same attacker and trial")
+	t.check(victims == expected and not w.affected and w.struck.size() == 1 and not w.struck.has(w.target), id + " no attack on the nearer toad")
 	await shut(d)
 
 

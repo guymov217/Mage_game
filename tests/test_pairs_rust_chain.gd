@@ -31,7 +31,8 @@ func _greave(task: String) -> void:
 	var m := await duel()
 	await lane(m,1.71,5.0)
 	var f := m.wizard(1).f
-	f.set_armor_pieces(["greaves"])
+	# Armory's plain greaves are bronze. Only iron or steel can rust.
+	f.set_armor_pieces(["steelGreaves"])
 	var c := await cast_pair(m,BOOK[ID],"nova",f.torso.global_position)
 	if windy_paid(c,ID,"nova"):
 		var notes: Dictionary = c.told
@@ -39,7 +40,7 @@ func _greave(task: String) -> void:
 			var q: Dictionary = c.wear.claims[f.get_instance_id()].lease
 			var p: VoxelPart = q.p
 			var left := int(q.ad.alive)
-			t.check(c.wear.claims.size()==1 and q.ad.rust_owner==c.get_instance_id(),"one exposed plate")
+			t.check(c.wear.claims.size()==1 and q.ad.rust_owner==c.get_instance_id() and q.ad.id=="steelGreaves" and q.ad.mat=="steel","one exposed steel greave")
 			if task=="undo":
 				c.unmake(p.to_global(q.lp),0.38)
 			else:
