@@ -131,13 +131,18 @@ func test_missing_or_burning_shards_and_necromancy_end_the_repair() -> void:
 				_mallet(m,tool)
 				if t.check(await until(HZ/2,func():return notes.has("broken")),"a waiting tangle"):
 					var first: Breakable.Piece = tool.pieces[0]
+					var origin: int = tool.origin_id
+					await Kit.steps(self,2) # let the physical fragments separate
+					t.check(tool.pieces.size()==6 and first.get_meta(&"origin_piece",0)==origin and first.get_meta(&"ord_woken_prop")==tool,"real pieces of this broken walker")
 					if answer=="scatter":
-						first.apply_central_impulse(Vector3.BACK*first.mass*16.0)
+						var ray := PhysicsRayQueryParameters3D.create(first.global_position,first.global_position+Vector3.UP*(float(c.cfg.scatter_m)+0.25),VoxelPart.LAYER_WORLD)
+						t.check(first.get_world_3d().direct_space_state.intersect_ray(ray).is_empty(),"clear vertical throw beyond the gather radius")
+						first.apply_central_impulse(Vector3.UP*first.mass*16.0)
 					else:
 						pairs_of(m).touch(answer,"bolt",first.global_position)
 					await Kit.steps(self,HZ*2)
 					var tell: String = {"scatter":"scattered","fire":"burnt","necromancy":"unbound"}[answer]
-					t.check(notes.has(tell) and not notes.has("reknit") and _slots(m,0)==0,"the counter reached the real debris")
+					t.check(notes.get(tell,-1)==origin and not notes.has("reknit") and _slots(m,0)==0,answer+" reached the real debris: "+str(notes.keys()))
 		await Kit.close(self,m)
 
 

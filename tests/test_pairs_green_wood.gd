@@ -154,7 +154,7 @@ func test_fire_and_necromancy_take_the_real_body_in_flight() -> void:
 
 
 func test_a_raised_spring_does_not_evict_a_different_walker() -> void:
-	var m := await duel()
+	var m := await lab_match(BOOK[ID])
 	await lane(m,5.8,5.0)
 	var f := m.wizard(1).f
 	var posts := []

@@ -110,7 +110,8 @@ func test_metal_ignores_cut_and_fire_but_stalls_then_breaks_under_a_real_rock() 
 			await Kit.steps(self,HZ/3)
 			t.check(notes.has("stalled") and tool.hp==hp and tool.global_position.distance_to(axis)<0.12,"lightning parks the conductor without destroying it")
 			_drop_on(m,tool,"earth","blunt")
-			t.check(await until(HZ/2,func():return not is_instance_valid(tool) or tool.dead),"blunt contact breaks iron")
+			var walker: WeakRef = weakref(tool)
+			t.check(await until(HZ/2,func():return walker.get_ref()==null or walker.get_ref().dead),"blunt contact breaks iron")
 	await Kit.close(self,m)
 
 

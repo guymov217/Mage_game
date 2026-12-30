@@ -124,7 +124,7 @@ func draw_until(court: Node, c: Caster, symbols: Array, ending: String, sheet: C
 	var ci: CasterInput = court.caster
 	# Both the duel and creature sweeps must send the same initial sheet on its
 	# intended physics ticks. Keep the actual live payment, never redraw a miss.
-	var timed_wall := ending == "wall" and symbols in [["less_than", "three_loops"], ["three_loops", "less_than"], ["two_bars", "three_loops"]]
+	var timed_wall := ending == "wall" and symbols in [["less_than", "three_loops"], ["three_loops", "less_than"], ["two_bars", "three_loops"], ["X", "three_loops"]]
 	var timed_nova := ending == "nova" and symbols in [["question", "triangle"], ["question", "horseshoe"]]
 	var timed_raise := ending == "raise" and symbols == ["Y", "barb"]
 	var timed_coat := ending == "imbue" and symbols in [["claws","two_bars"], ["square","T"], ["omega","plus"], ["hourglass","plus"], ["horseshoe","two_bars"], ["two_bars","horseshoe"], ["infinity","eye"], ["heart","plus"], ["drop","plus"]]

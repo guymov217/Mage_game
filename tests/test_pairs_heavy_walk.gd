@@ -168,6 +168,9 @@ func test_another_spells_frozen_shard_cannot_hide_or_replace_a_free_bench() -> v
 	col.shape = box
 	chip.add_child(col)
 	m.court.add_child(chip)
+	# A held kinematic shard must not enter the loose-debris sleep conversion.
+	# It remains a real frozen collider with its own ammo entry.
+	chip.set_physics_process(false)
 	if not chip.is_in_group(&"ammo"):
 		chip.add_to_group(&"ammo")
 	chip.global_position = caster.torso.global_position+Vector3.FORWARD*0.49
@@ -177,5 +180,5 @@ func test_another_spells_frozen_shard_cannot_hide_or_replace_a_free_bench() -> v
 		var notes: Dictionary = c.told
 		if t.check(await until(HZ,func():return notes.has("awake")),"an available bench beyond the frozen shard"):
 			t.check(notes.offered==notes.awake and notes.awake!=id and _slots(m,0)==1,"one real alternative walked")
-			t.check(is_instance_valid(chip) and chip.freeze and chip.collision_layer!=0 and not chip.is_queued_for_deletion(),"no borrowed fragment consumed")
+			t.check(is_instance_valid(chip) and chip.freeze and chip.freeze_mode==RigidBody3D.FREEZE_MODE_KINEMATIC and chip.collision_layer!=0 and not chip.is_queued_for_deletion(),"no borrowed fragment consumed")
 	await Kit.close(self,m)

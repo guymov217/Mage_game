@@ -7,7 +7,7 @@ const Plate := preload("res://scripts/duel/pairs/plate_arc.gd")
 const CORE := Color("9fb3c8")
 const GAP := &"ord_brace_gap"
 const TAG := &"ord_iron_lift"
-const COAT := &"ord_iron_coat"
+const COAT := &"ord_iron_lift_coat"
 var toes := {}
 var next_seek := 0.0
 

@@ -2145,8 +2145,8 @@ func carried_kg() -> float:
 		var patch_owner: Variant = get_meta(&"ord_iron_coat")
 		if is_instance_valid(patch_owner):
 			kg += float(patch_owner.mail_load(self))
-	if has_meta(&"ord_iron_coat"):
-		var coat: Node = get_meta(&"ord_iron_coat")
+	if has_meta(&"ord_iron_lift_coat"):
+		var coat: Node = get_meta(&"ord_iron_lift_coat")
 		if is_instance_valid(coat):
 			kg = maxf(0.0,kg-float(coat.iron_kg(self)))
 	for w in weapons.values():

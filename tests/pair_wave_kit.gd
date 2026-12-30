@@ -81,6 +81,42 @@ func _observe_native(item: Node, cast: SweepCast, order: String, form: String, a
 
 # A Space draw pays once, then copies its event to a native actor. The
 # child owns the impulse account, including after it leaves the tree.
+# The column clock places warnings. Only the actual rolled bodies
+# own debits, and only the first child aliases the parent notes.
+func _observe_column(item: Node, cast: Node, book: Dictionary) -> void:
+	if not item.has_meta(&"grave_index"):
+		return
+	var n := item as SweepCast
+	var i := int(item.get_meta(&"grave_index"))
+	if n==null or n.get_parent()!=cast or n not in cast.plays or not cast._valid_ticket() \
+			or i<0 or i>=cast.divisor or cast.divisor!=cast.watch.issued or not cast.paid_indices.has(i) \
+			or cast.site.order_index!=i or book.slots.has(i) or not "_given" in n:
+		book.invalid = true
+		return
+	var rolled: CastEvent = n.ev
+	var original: CastEvent = cast.ev
+	var card: Dictionary = cast.ticket.tickets[0]
+	var mark: Vector3 = cast.site.at
+	var tip := mark+UP*float(cast.cfg.drop_m)
+	var goal := mark+UP*0.61
+	if not (n.source==cast.source and n.home==cast.home and rolled!=original and rolled.caster==original.caster
+			and rolled.stroke==original.stroke and rolled.spec==n.spec and n.spec.subject+"+"+n.spec.payload==card.order
+			and n.spec.form=="bolt" and n.get_meta(&"rolled_receipt","")=="chaos+gravity"
+			and n.cast_id==cast.cast_id and n.trial_id==cast.trial_id and rolled.get_meta(&"unique_pair",-1)==n.cast_id
+			and n.budget>0.0 and is_equal_approx(n.budget*cast.divisor,cast.budget)
+			and tip.is_finite() and rolled.tip==tip and rolled.lock_point==goal
+			and rolled.get_meta(&"ord_drop_anchor",Vector3.INF)==mark and rolled.aim_dir.is_equal_approx(tip.direction_to(goal))):
+		book.invalid = true
+		return
+	var receipt := {"debit":n.get("_given"),"budget":n.budget,"landed":0.0,"paid":false}
+	book.slots[i] = n.get_instance_id()
+	book.actors[n.get_instance_id()] = receipt
+	n.body_affected.connect(func(body: Fighter) -> void:
+		if body.get_instance_id()==book.target and n.told.get("paid_off")==body and n.struck.has(book.target):
+			receipt.paid = true
+			receipt.confirmed = n.told.keys())
+
+
 func _observe_mouth(item: Node, cast: Node, book: Dictionary) -> void:
 	if not item.has_meta(&"grave_index"):
 		return
@@ -159,6 +195,9 @@ func _watch_sweep(home: Node, pen: Caster, target: Fighter, id: String, form: St
 		if cast.ev.stroke == null or not home.room.spent(cast.ev):
 			return
 		witness.release = cast.get_instance_id()
+		if id=="falling_lot" and form!="imbue" and (not seen_target is Creature or form=="wall"):
+			witness.mouth_book = {"slots":{},"actors":{},"invalid":false,"target":witness.target}
+			cast.child_entered_tree.connect(_observe_column.bind(cast,witness.mouth_book))
 		if id in ["through_the_hat","lucky_exit"] and not seen_target is Creature and form!="imbue":
 			witness.mouth_book = {"slots":{},"actors":{},"invalid":false}
 			cast.child_entered_tree.connect(_observe_mouth.bind(cast,witness.mouth_book))
@@ -241,9 +280,21 @@ func _sweep_loss(witness: Dictionary, a) -> bool:
 
 
 ## Every form of `ids` on a man: it moves him, takes matter, and leaves him alive.
+func _ev_diagnostic_form(id: String, kind: String, form: String) -> bool:
+	if not "--diag-cases-only" in OS.get_cmdline_user_args() or not OS.has_environment("ORDAN_EV_FORMS"):
+		return true
+	var key := id + "/" + kind + "/" + form
+	if not key in OS.get_environment("ORDAN_EV_FORMS").split(","):
+		return false
+	print("EV_FORM ", key)
+	return true
+
+
 func forms_on_a_man(ids: Array) -> void:
 	for id: String in ids if ONLY == "" else [ONLY]:
 		for form: String in Pairs.forms_of(BOOK[id]):
+			if not _ev_diagnostic_form(id, "duel", form):
+				continue
 			await _form(id, form)
 
 
@@ -310,7 +361,7 @@ func _form(id: String, form: String) -> void:
 	# its 0.53 m footing check falls on the z=3.5 column itself.
 	# Blink's first flank is 2.27 * sin(0.704) m toward the column.
 	# Its Rune entrant must reach and hold an open stance through the warning.
-	var wide_exit := (id=="blink_beast" and form=="rune") or (id in ["false_gate","recall"] and form=="nova") or (id=="wound_siphon" and form in ["bolt","beam","burst","raise","rune"]) or (id in ["implosion","pantry_thorns"] and form=="raise")
+	var wide_exit := (id=="prop_drop" and form in ["bolt","beam","wall","rune","raise"]) or (id=="blink_beast" and form=="rune") or (id in ["false_gate","recall"] and form=="nova") or (id=="wound_siphon" and form in ["bolt","beam","burst","raise","rune"]) or (id in ["implosion","pantry_thorns"] and form=="raise")
 	if id=="wound_siphon" and form=="burst":
 		# Meet the middle aperture at its actual travel distance.
 		close_gap = float(Tuning.value("lab.wound_siphon").blast_m)
@@ -579,6 +630,8 @@ func forms_on_a_beast(ids: Array) -> void:
 		for form: String in Pairs.forms_of(BOOK[id]):
 			if form in ["bolt", "imbue"]:      # (the Bolt has its own tests; a Mantle answers whoever strikes its owner)
 				continue
+			if not _ev_diagnostic_form(id, "toad", form):
+				continue
 			var d := await room("alchemy_toad")
 			var a: Creature = d.active[0]
 			var way := (d.player() - a.pos()).slide(UP).normalized()
@@ -630,7 +683,21 @@ func forms_on_a_beast(ids: Array) -> void:
 					t.check(landed, "%s %s takes matter off the toad with its own contact: %s" % [id, form, marks.keys()])
 					if id == "pinweight":
 						t.check(marks.has("pinned"),form+" pins the wounded creature")
-					print("BEAST-FORM %-12s %-6s cells %d, %s" % [id, form, witness.lost, marks.keys()])
+					var report := marks.keys()
+					if id=="falling_lot" and form=="wall":
+						var observed: Dictionary = witness.mouth_book
+						var found := false
+						for native: Dictionary in observed.actors.values():
+							if native.paid:
+								var debit := float(native.debit.get(witness.target,0.0))
+								if is_finite(debit) and debit>0.0 and debit<=native.budget+0.001:
+									found = true
+									for event_name: String in native.confirmed:
+										if event_name not in report:
+											report.append(event_name)
+								print("COLUMN_RECEIPT ",id," ",form," native=",debit," cap=",native.budget," target=",witness.target)
+						t.check(not observed.invalid and found and marks.get("pressure")==witness.target and landed,id+" "+form+" paid column on this creature")
+					print("BEAST-FORM %-12s %-6s cells %d, %s" % [id, form, witness.lost, report])
 			elif t.check(c != null, "%s %s in a creature's room" % [id, form]):
 				var told: Dictionary = c.told
 				t.check(await until(5 * HZ, func(): return not is_instance_valid(a) or not a.alive or a.visual.cell_count() < cells), "%s %s takes matter off the toad: %s" % [id, form, told.keys()])
@@ -828,6 +895,10 @@ func distinct_walls(batch: Array) -> void:
 					mask[Vector2i(x, y)] = true
 		t.check(mask.size() > 10, id + " has a visible silhouette")
 		for other: String in masks:
+			# A focused rerun keeps its original unmodified comparisons.
+			if "--diag-cases-only" in OS.get_cmdline_user_args() and OS.has_environment("ORDAN_EV_MASKS"):
+				if not (id + "/" + other) in OS.get_environment("ORDAN_EV_MASKS").split(","):
+					continue
 			var prior: Dictionary = masks[other]
 			var common := 0
 			for cell: Vector2i in mask:

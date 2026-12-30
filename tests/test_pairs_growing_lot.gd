@@ -111,11 +111,31 @@ func test_a_blood_body_uses_its_one_real_open_cut() -> void:
 	var f := m.wizard(1).f
 	var pen: Caster = m.casters[0]
 	var debt := pen.pool.blood_debt_total
+	# The live Transfusion synchronizes its remaining cut each tick.
+	# Compare the two receipts at native handoff, before any healing.
+	var handoff := []
+	pairs_of(m).child_entered_tree.connect(func(roll: Node) -> void:
+		if roll.get_script()!=preload("res://scripts/duel/pairs/growing_lot.gd") or roll.source!=m.wizard(0).f:
+			return
+		roll.child_entered_tree.connect(func(transfer: Node) -> void:
+			if transfer.get_script()!=preload("res://scripts/duel/pairs/blood_gift.gd"):
+				return
+			var held: CastEvent = roll.ev
+			var received: CastEvent = transfer.ev
+			handoff.append({"id":transfer.get_instance_id(),"cut":held.open_cut,"debt":held.blood_debt,
+				"same":received!=held and transfer.source==roll.source and received.stroke==held.stroke
+					and transfer.cast_id==roll.cast_id and transfer.trial_id==roll.trial_id
+					and received.caster==held.caster and received.open_cut==held.open_cut
+					and received.blood_debt==held.blood_debt and received.wound_bleed==held.wound_bleed})))
 	var hits := gravity_hits(m,f,ORDER)
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
 		bloom_paid(c,ORDER)
-		t.check(c.ticket.blood and c.ev.open_cut>0.0 and c.ev.blood_debt>0.0 and c.actor.ev.open_cut==c.ev.open_cut,"a genuine payment travelled with the Transfusion")
+		t.check(c.ticket.blood and handoff.size()==1 and handoff[0].same and handoff[0].cut>0.0
+			and handoff[0].debt>0.0 and handoff[0].debt==c.ev.blood_debt and is_instance_valid(c.actor)
+			and handoff[0].id==c.actor.get_instance_id() and c.actor.ev.open_cut<=handoff[0].cut
+			and float(c.actor.told.get("supply",0.0))>0.0 and c.actor.told.supply<=handoff[0].cut,
+			"a genuine payment travelled with the Transfusion: "+str(handoff))
 		t.check(is_equal_approx(pen.pool.blood_debt_total-debt,c.ev.blood_debt),"no second bill on the child")
 		t.check(await until(HZ*2,func():return hits.size()==1),"one real enemy hit")
 	await Kit.close(self,m)
