@@ -141,7 +141,11 @@ func test_a_real_wall_plays_only_one_last_note() -> void:
 	await _bell_race("wall")
 
 
-func _bell_race(case_: String) -> void:
+func test_a_running_wizard_can_bank_at_short_range() -> void:
+	await _bell_race("wall",2.11)
+
+
+func _bell_race(case_: String,wall_distance := 2.78) -> void:
 	var m := await duel()
 	await lane(m,6.56,5.0)
 	var f := m.wizard(1).f
@@ -170,7 +174,7 @@ func _bell_race(case_: String) -> void:
 	t.check(not notes.has("winding") and not notes.has("peal"),"the initial impact cannot charge itself")
 	var heading := Vector3.RIGHT
 	var start := Knockback.com(f)
-	var wall_at := start+heading*2.78
+	var wall_at := start+heading*wall_distance
 	if case_=="wall":
 		flue_cover(m.court,Vector3(wall_at.x,1.35,wall_at.z),Vector3(0.24,2.70,3.6))
 	ci.move_axis = Vector2(heading.dot(ci.cam.flat_right()),heading.dot(ci.cam.flat_forward()))
@@ -208,6 +212,8 @@ func _bell_race(case_: String) -> void:
 				if t.check(banks.size()==1 and notes.has("bank_wall"),"one bank"):
 					t.check(absf(notes.bank_wall.at.x-(wall_at.x-0.12))<0.06 and notes.bank_wall.normal.x < -0.8 and back>0.10,"bank on the actual wall")
 					t.check(banks[0][2]<events[1][2],"no new fall timer")
+					if wall_distance<2.5:
+						t.check(back>0.25,"the body clears the wall even with little room to launch")
 			else:
 				t.check(peak>1.4 and high>0.19 and not notes.has("bank_wall"),"open lane and a real airborne arc")
 			t.check(await until(3*HZ,func():return f.state=="stand") and f.alive,"the wearer recovers")

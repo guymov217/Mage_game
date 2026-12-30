@@ -14,11 +14,25 @@ static func step(c: Node,q: Dictionary) -> bool:
 	var f: Fighter = q.f
 	if not f.alive or f.state!="down" or not c.eligible(f) or is_instance_valid(f.grabbed_by):
 		return false
-	var hit := Stone.contact(f,q.incoming,null,1.94)
+	# A raised arm can brace against the wall before the torso slows.
+	if q.has("brace") and (not is_instance_valid(q.brace) or c.age>q.until):
+		return false
+	var hit := Stone.contact(f,q.incoming,q.get("brace"),1.94)
+	if q.has("brace") and hit.is_empty():
+		return false
 	if hit.is_empty():
 		q.incoming = Knockback.com_velocity(f)
 		return true
 	var away: Vector3 = hit.normal.slide(Vector3.UP).normalized()
+	# A shove spent while the body is still flying into a braced
+	# arm just slows the fall. Let the solver absorb that movement.
+	# Require uninterrupted contact on the same wall. Never store
+	# an impulse or add a second one after the body has separated.
+	if str(hit.part.part_name) in ["upperArmL","upperArmR","forearmL","forearmR"] and Knockback.com_velocity(f).dot(away)<-1.6:
+		if not q.has("brace"):
+			q["brace"] = hit.wall
+			q["until"] = c.age+0.13
+		return true
 	# Return only a portion of incoming speed. Account for velocity
 	# already restored by physics. No second hit or new fall timer.
 	var speed := minf(2.34,float(hit.speed)*0.74)
