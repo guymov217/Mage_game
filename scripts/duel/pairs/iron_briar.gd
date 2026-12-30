@@ -289,6 +289,20 @@ func _bud(out: Array,a: Vector3,k: float,t: float) -> void:
 func paint(out: Array) -> void:
 	super(out)
 	var t := 0.0 if quiet else age
+	if spec.form=="wall" and not retired:
+		# Forked metal barbs grow from the live root heads.
+		var across := flat_aim().cross(UP)
+		for foot: Vector3 in posts:
+			var fork := foot+UP*0.84+flat_aim()*0.248
+			for side: float in [-1.0,1.0]:
+				var thorn := across*side
+				var bend := fork+thorn*0.37+UP*0.32
+				var tip := bend+UP*0.48-thorn*0.13
+				Ink.line(out,fork,bend,0.122,Leaf.BARK[1])
+				Ink.line(out,bend,tip,0.096,STEEL,0.51)
+				Ink.line(out,tip,tip-thorn*0.147-UP*0.141,0.083,GREEN,0.83)
+				Ink.line(out,bend,bend+thorn*0.19+UP*0.13,0.076,STEEL,0.43)
+				out.append(VoxelShape.cube(bend,0.128,SAP,0.47))
 	for item: Dictionary in roots:
 		_bud(out,item.at,1.12,t)
 	for q: Dictionary in straps:

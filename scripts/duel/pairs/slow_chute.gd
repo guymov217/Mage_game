@@ -101,6 +101,18 @@ func clear_objects() -> void:
 
 
 func picture(out: Array,t: float) -> void:
+	if spec.form=="wall" and not retired:
+		# Descending chevrons point into each live chute.
+		var across := flat_aim().cross(UP)
+		for site: Dictionary in sites:
+			var base: Vector3 = site.at+UP*0.18
+			var drift := 0.065*sin(t*4.0)
+			for tier in 3:
+				var tip := base+UP*(0.36*tier+drift)
+				var span := 0.25+0.109*tier
+				for side: float in [-1.0,1.0]:
+					Ink.line(out,tip,tip+across*side*span+UP*0.32,0.121,Lip.JADE,0.62)
+				out.append(VoxelShape.cube(tip,0.15,HONEY,0.86))
 	for q: Dictionary in mouths.values():
 		var u := clampf((age-float(q.born))/Tuning.f("combo.time_space.sink_s"),0.0,1.0)
 		var at: Vector3 = q.at+UP*0.08

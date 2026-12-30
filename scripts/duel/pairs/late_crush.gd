@@ -158,6 +158,20 @@ func clear_objects() -> void:
 
 
 func picture(out: Array,t: float) -> void:
+	if spec.form=="wall" and not retired:
+		# A pair of stone jaws squeezes inwards as the stored pull ripens.
+		var across := flat_aim().cross(UP)
+		for site: Dictionary in sites:
+			var hub: Vector3 = site.at+UP*1.33
+			var gap := 0.38+0.058*cos(t*4.6)
+			for side: float in [-1.0,1.0]:
+				var arm := across*side
+				var hinge := hub+arm*gap
+				for lift: float in [-1.0,1.0]:
+					var tooth := hinge+UP*lift*0.43
+					Ink.line(out,hinge,tooth,0.154,SHADE)
+					Ink.line(out,tooth,tooth-arm*0.26-UP*lift*0.21,0.141,IRIS,0.67)
+				out.append(VoxelShape.cube(hinge-arm*0.14,0.146,HONEY,0.83))
 	for q: Dictionary in pockets:
 		var u := clampf((age-float(q.born))/float(cfg.window_s),0.0,1.0)
 		var core: Vector3 = q.a.lerp(q.b,0.5)

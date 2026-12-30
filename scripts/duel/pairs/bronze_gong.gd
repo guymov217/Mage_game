@@ -131,6 +131,24 @@ func stop_all() -> void:
 func details(out: Array) -> void:
 	super(out)
 	var t := 0.0 if quiet else age
+	if spec.form=="wall" and not retired:
+		# Suspended bronze chimes mark both the winding and armed positions.
+		var across := flat_aim().cross(UP)
+		for row: Dictionary in marks+fields:
+			var hook: Vector3 = row.at+UP*1.93
+			var centre := hook-UP*0.44+flat_aim()*(0.046*sin(t*4.2+hook.z))
+			Ink.line(out,hook-across*0.29,hook+across*0.29,0.077,STEEL)
+			for sign_: float in [-1.0,1.0]:
+				var rope := across*sign_*0.17
+				Ink.line(out,hook+rope,centre+rope+UP*0.25,0.042,AQUA,0.69)
+			for spoke in 16:
+				var v := TAU*spoke/16.0
+				var d := UP*cos(v)+across*sin(v)
+				var rim := centre+d*0.328
+				out.append(VoxelShape.cube(rim,0.128,BRONZE,0.84))
+				if spoke%2==0:
+					Ink.line(out,centre+d*0.091,rim,0.079,BRONZE,0.23)
+			out.append(VoxelShape.cube(centre+flat_aim()*0.048,0.174,AQUA,0.8))
 	for q: Dictionary in waves:
 		var a: Vector3 = q.at
 		var r := float(q.r)

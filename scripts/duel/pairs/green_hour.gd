@@ -149,6 +149,20 @@ func flame(at: Vector3,r: float) -> void:
 
 func picture(out: Array,t: float) -> void:
 	var x := flat_aim().cross(UP)
+	if spec.form=="wall" and not retired:
+		# A high arch of paired leaves marks the stitching shelter.
+		for site: Dictionary in sites:
+			var fork: Vector3 = site.at+UP*1.48
+			Ink.line(out,fork-UP*0.81,fork,0.106,paint_edge)
+			for side: float in [-1.0,1.0]:
+				var branch := x*side
+				var bud := fork+branch*0.48+UP*(0.83+0.046*sin(t*3.0+side))
+				var vein := fork.lerp(bud,0.53)
+				for wing: float in [-1.0,1.0]:
+					var edge := vein+(branch-UP*0.53)*wing*0.19
+					Ink.line(out,fork,edge,0.153,paint_edge,0.44)
+					Ink.line(out,edge,bud,0.14,accent,0.78)
+				out.append(VoxelShape.cube(bud,0.15,Art.HONEY,0.84))
 	for q: Dictionary in pockets:
 		if q.get("scorched",false):
 			continue
