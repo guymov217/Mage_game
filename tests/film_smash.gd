@@ -13,7 +13,7 @@ const THINGS := {
 	"bookcase": ["lib_bookcase", "wood", Vector3(2.4, 2.7, 0.6), "lib.cover_hp_mul", 0.45, false, 1.4],
 	"column": ["ac_column", "marble", Vector3(0.64, 4.5, 0.64), "cover.column_hp_mul", 0.0, true, 1.2],
 	"wall": ["ac_low_wall", "stone", Vector3(3.1, 0.92, 0.6), "cover.wall_hp_mul", 0.4, false, 0.6],
-	"pot": ["env_urn", "clay", Vector3(0.6, 0.95, 0.6), "", 0.0, false, 0.6],
+	"pot": ["env_urn", "clay", Vector3(0.6, 0.62, 0.6), "", 0.0, false, 0.45],
 	"glass": ["ms_pane_glass_v0", "glass", Vector3.ZERO, "", 0.4, false, 0.4],
 	"crate": ["hub_crate", "wood", Vector3(0.62, 0.62, 0.62), "", 0.5, false, 0.35],
 	"barrel": ["hub_barrel", "wood", Vector3(0.68, 0.9, 0.68), "", 0.0, false, 0.5],

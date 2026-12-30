@@ -36,6 +36,7 @@ static var _recent: Array = []   # when the last ones broke (msec, wall clock): 
 static var _went: Array = []     # the physics steps of the breaks of the last second
 static var _beat_at := -9999
 static var beats := 0            # (tests)
+static var _colours := {}        # "model:piece" -> the colours it is drawn in
 static var last := {}            # the last one that broke: {klass, at, groups, seams} (tests, films)
 
 
@@ -393,6 +394,7 @@ static func _shatter(b: Breakable, ids: Array, at: Vector3, d: Vector3) -> void:
 	for i: int in ids:
 		var c: Dictionary = b._chunks[i]
 		var a: AABB = (c.node as MeshInstance3D).mesh.get_aabb()
+		var own := _own(b.model, i)
 		# As much of it as there was: the fewer, the bigger.
 		var n := int(clampf(float(c.litres) * (0.9 if b.kind == "clay" else 6.0), 14.0, 70.0) * k)
 		var edge := clampf(pow(float(c.litres) * 0.001 / maxf(1.0, n) / (0.35 if b.kind == "clay" else 0.08), 1.0 / 3.0), 0.05, 0.22)
@@ -401,9 +403,52 @@ static func _shatter(b: Breakable, ids: Array, at: Vector3, d: Vector3) -> void:
 			var out := (from - at) * Vector3(1, 0.4, 1)
 			var far := out.length()
 			var v := out.limit_length(1.0) * rng.randf_range(1.2, 2.6) + flat * rng.randf_range(0.4, 3.0) + Vector3.UP * rng.randf_range(-0.2, 1.9)
-			var tint: Color = way.in if rng.randf() < 0.5 else way.out
+			var tint := _tint(own, way, rng, 0.35)
 			m.send(way.bits[0][0] if rng.randf() < 0.75 else way.bits[1][0], from, v, _floor_y(b), Vector3(edge * rng.randf_range(0.7, 1.7), edge * rng.randf_range(0.6, 1.3), edge * (0.55 if b.kind == "clay" else 0.12)),
-				rng.randf() * TAU, tint.srgb_to_linear() * rng.randf_range(0.78, 1.12), far / float(way.crack))
+				rng.randf() * TAU, tint * rng.randf_range(0.78, 1.12), far / float(way.crack))
+
+
+## The piece of it nearest a point (world); -1 where it has none.
+static func _nearest(b: Breakable, at: Vector3) -> int:
+	var c: Array = Breakable.template(b.model).get("c", [])
+	var p := b.to_local(at)
+	var best := -1
+	for i in c.size():
+		if best < 0 or (c[i] as Vector3).distance_squared_to(p) < (c[best] as Vector3).distance_squared_to(p):
+			best = i
+	return best
+
+
+## The colours a piece is drawn in (linear), a few from all over it, the darkest left out (lead lines, seams): what comes
+## off a grey urn is grey, and an amber pane rains amber. Read once for each piece of a model.
+static func _own(model: String, i: int) -> PackedColorArray:
+	var key := "%s:%d" % [model, i]
+	if _colours.has(key):
+		return _colours[key]
+	var out: Array[Color] = []
+	var meshes: Array = Breakable.template(model).get("meshes", []) if i >= 0 else []
+	if i < meshes.size() and meshes[i] is Mesh:
+		for s in (meshes[i] as Mesh).get_surface_count():
+			var c: Variant = (meshes[i] as Mesh).surface_get_arrays(s)[Mesh.ARRAY_COLOR]
+			if c is PackedColorArray:
+				for k in range(0, (c as PackedColorArray).size(), maxi(1, (c as PackedColorArray).size() / 40)):
+					out.append(c[k])
+	out.sort_custom(func(p, q): return p.get_luminance() > q.get_luminance())
+	_colours[key] = PackedColorArray(out.slice(0, ceili(out.size() * 0.6)))
+	return _colours[key]
+
+
+## One bit's colour (linear): fresh from inside for a `share` of them (its own colour, paler), or its outside.
+static func _tint(own: PackedColorArray, way: Dictionary, rng: RandomNumberGenerator, share: float) -> Color:
+	var fresh := (way.in as Color).srgb_to_linear()
+	var inside := rng.randf() < share
+	if own.is_empty():
+		return fresh if inside else (way.out as Color).srgb_to_linear()
+	var c := own[rng.randi() % own.size()]
+	if not inside:
+		return c * 1.15
+	# (Wood is pale inside whatever it is painted; stone, clay and glass are one stuff through and through.)
+	return fresh if way.way == "grain" else c.lerp(fresh, 0.35)
 
 
 static func _floor_y(b: Breakable) -> float:
@@ -703,6 +748,7 @@ static func _fan(b: Breakable, m: Node3D, at: Vector3, d: Vector3, seams: Array,
 		var hit := space.intersect_ray(q)
 		open.append(Plane(hit.normal, hit.position + hit.normal * 0.12) if not hit.is_empty() else null)
 	var downs := []
+	var own := _own(b.model, _nearest(b, at))
 	for k in n:
 		var pick := rng.randf()
 		var shape: String = way.bits[0][0]
@@ -738,8 +784,7 @@ static func _fan(b: Breakable, m: Node3D, at: Vector3, d: Vector3, seams: Array,
 			if open[side] is Plane and go.dot((open[side] as Plane).normal) < -0.01:
 				room = minf(room, maxf(0.0, (open[side] as Plane).distance_to(from) / -go.dot((open[side] as Plane).normal)))
 		speed = minf(speed, room / SmashMatter.carry(up, from.y - floor_y))
-		var tint: Color = (way.in as Color) if rng.randf() < 0.62 else (way.out as Color)
-		tint = tint.srgb_to_linear() * rng.randf_range(0.78, 1.12)
+		var tint := _tint(own, way, rng, 0.62) * rng.randf_range(0.78, 1.12)
 		downs.append(m.send(shape, from, go * speed + Vector3.UP * up, floor_y, size, rng.randf() * TAU, tint, far / float(way.crack)) - m.clock)
 	return downs
 
