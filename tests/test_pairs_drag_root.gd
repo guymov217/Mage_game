@@ -84,10 +84,14 @@ func test_the_pod_allows_short_steps_but_refuses_a_dash_and_hop_until_burned() -
 			var q: Dictionary = c.knots[f.get_instance_id()]
 			t.check(not dash.can_dash() and not w.jump() and not RuneTrap.claim_control(f,0.1),"one shared escape limit")
 			var a := f.torso.global_position
+			var ci: CasterInput = m.inputs[1]
+			ci.human = false
+			var wish := Vector3.BACK
 			for i: int in HZ/3:
-				w.move_world = Vector3.BACK
+				ci.move_axis = Vector2(wish.dot(ci.cam.flat_right()),wish.dot(ci.cam.flat_forward()))
 				await Kit.steps(self,1)
-			w.move_world = Vector3.ZERO
+			ci.move_axis = Vector2.ZERO
+			print("ROOT_STEP ",(f.torso.global_position-a).dot(wish)," ",f.state," rooted ",f.has_meta(&"ord_drag_root")," leg ",q.p.freeze)
 			var progress := (f.torso.global_position-a).dot(Vector3.BACK)
 			t.check(progress>0.017 and progress<0.62 and not q.p.freeze,"short steps with a live knee")
 			pairs_of(m).touch("fire","blunt",q.p.global_position)
@@ -155,12 +159,14 @@ func test_shared_control_immunity_keeps_the_contact_but_not_the_drag() -> void:
 
 
 func _standing_hedge(cut: bool) -> void:
-	var m := await duel()
+	var m := await lab_match(BOOK[ID],{"foe":"still"})
 	await lane(m,8.25,5.0)
 	var f := m.wizard(1).f
 	var hits := gravity_hits(m,f,ORDER)
+	var start: int = m.casters[0].events.size()
 	var c := await cast_pair(m,BOOK[ID],"raise",Vector3(0,0,5))
-	if windy_paid(c,ID,"raise"):
+	var receipts: Array = m.casters[0].events.slice(start).filter(func(ev: CastEvent):return ev.mana_before>ev.mana_after or ev.blood_debt>0.0)
+	if windy_paid(c,ID,"raise") and t.check(receipts.size()==1 and receipts[0]==c.ev,"one paid release from this hand"):
 		var notes: Dictionary = c.told
 		if t.check(await until(HZ,func():return notes.has("hedge")),"one paid hedge"):
 			var at: Vector3 = notes.hedge

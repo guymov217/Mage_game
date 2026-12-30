@@ -198,6 +198,26 @@ func stop_all() -> void:
 	roots.clear()
 
 
+func paint(out: Array) -> void:
+	if spec.form!="wall":
+		super(out)
+		return
+	# Each warning grows at the real planting site. At bloom its live actor takes over.
+	var across := flat_aim().cross(UP)
+	for site: Dictionary in marks:
+		var foot: Vector3 = site.at+UP*0.055
+		var reach := clampf(float(site.r)*0.63,0.32,0.55)
+		var pulse := 0.65 if quiet else clampf((age-float(site.born))/maxf(0.01,float(site.due)-float(site.born)),0.0,1.0)
+		for sign_ in [-1.0,1.0]:
+			var flank: Vector3 = across*sign_*reach
+			var elbow := foot+flank*0.88+UP*0.071
+			var claw := foot+flank*(0.78-0.28*pulse)+UP*0.237
+			Ink.line(out,foot-flank*0.37+UP*0.13,elbow,0.083,Hedge.BARK,0.16)
+			Ink.line(out,elbow,claw,0.085,MINT,0.62)
+			Ink.line(out,claw,claw-flank*0.25-UP*0.068,0.072,Hedge.GOLD,0.98)
+	details(out)
+
+
 func details(out: Array) -> void:
 	if held>=0.0 and not retired and not jet.is_empty():
 		for segment in 8:

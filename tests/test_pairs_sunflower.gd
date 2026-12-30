@@ -146,8 +146,14 @@ func test_flower_light_reveals_an_actual_illusion_even_from_behind() -> void:
 	if windy_paid(mask,"borrowed_scars","bolt"):
 		var echo: Dictionary = mask.told
 		if t.check(await until(HZ,func():return echo.has("swapped")),"a real false wound veil"):
-			var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
+			# A press in the release grace period is consumed, costing a full
+			# second drawing while the actual Borrowed Scars clock keeps running.
+			if not t.check(await until(HZ/2,func():return not m.casters[0].in_grace()),"the hand is free before drawing"):
+				await Kit.close(self,m)
+				return
+			var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position,0.16,1)
 			if windy_paid(c,ID,"bolt"):
+				t.check(is_instance_valid(mask) and mask.echoes.has(f.get_instance_id()),"the same rival still carries the live veil")
 				var notes: Dictionary = c.told
 				if t.check(await until(HZ,func():return not c.flowers.is_empty()),"the delayed seed reached the veiled rival"):
 					_watch(m,c.flowers[0].tip,false)
@@ -157,12 +163,14 @@ func test_flower_light_reveals_an_actual_illusion_even_from_behind() -> void:
 
 
 func _clear_the_crossing(remove: bool) -> void:
-	var m := await duel()
+	var m := await lab_match(BOOK[ID],{"foe":"still"})
 	await lane(m,8.25,5.0)
 	var f := m.wizard(1).f
 	var hits := gravity_hits(m,f,ORDER)
+	var start: int = m.casters[0].events.size()
 	var c := await cast_pair(m,BOOK[ID],"raise",Vector3(0,0,5))
-	if windy_paid(c,ID,"raise"):
+	var receipts: Array = m.casters[0].events.slice(start).filter(func(ev: CastEvent):return ev.mana_before>ev.mana_after or ev.blood_debt>0.0)
+	if windy_paid(c,ID,"raise") and t.check(receipts.size()==1 and receipts[0]==c.ev,"one paid release from this hand"):
 		var notes: Dictionary = c.told
 		if t.check(await until(HZ,func():return not c.flowers.is_empty()),"one exposed raised plant"):
 			var plant: Dictionary = c.flowers[0]

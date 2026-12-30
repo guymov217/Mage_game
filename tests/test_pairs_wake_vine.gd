@@ -71,11 +71,13 @@ func test_dry_daze_is_cleared_but_not_the_slow() -> void:
 
 
 func test_imbue_consumes_one_stun_only() -> void:
-	var m := await duel()
+	var m := await lab_match(BOOK[ID],{"foe":"still"})
 	await lane(m,5.72,5.0)
 	var me := m.wizard(0).f
+	var start: int = m.casters[0].events.size()
 	var c := await cast_pair(m,BOOK[ID],"imbue",m.wizard(1).f.torso.global_position)
-	if windy_paid(c,ID,"imbue"):
+	var receipts: Array = m.casters[0].events.slice(start).filter(func(ev: CastEvent):return ev.mana_before>ev.mana_after or ev.blood_debt>0.0)
+	if windy_paid(c,ID,"imbue") and t.check(receipts.size()==1 and receipts[0]==c.ev,"one paid release from this hand"):
 		var notes: Dictionary = c.told
 		me.daze(1.6)
 		await Kit.steps(self,2)

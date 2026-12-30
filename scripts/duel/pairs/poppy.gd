@@ -226,6 +226,28 @@ func stop_all() -> void:
 	flowers.clear()
 
 
+func paint(out: Array) -> void:
+	if spec.form!="wall":
+		super(out)
+		return
+	# Each warning grows at the real planting site. At bloom its live actor takes over.
+	var across := flat_aim().cross(UP)
+	for site: Dictionary in marks:
+		var foot: Vector3 = site.at+UP*0.055
+		var reach := clampf(float(site.r)*0.63,0.32,0.55)
+		var pulse := 0.65 if quiet else clampf((age-float(site.born))/maxf(0.01,float(site.due)-float(site.born)),0.0,1.0)
+		var bend := foot+UP*0.40-across*reach*0.30
+		var bud := foot+UP*(0.84+0.18*pulse)+across*reach*0.23
+		Ink.line(out,foot,bend,0.064,GREEN,0.18)
+		Ink.line(out,bend,bud,0.064,GREEN,0.34)
+		for petal in 5:
+			var tilt := TAU*petal/5.0+0.25
+			var edge := across*sin(tilt)+UP*cos(tilt)
+			out.append(VoxelShape.cube(bud+edge*reach*(0.21+0.17*pulse),0.19,RED if petal%2 else CORAL,0.61))
+		out.append(VoxelShape.cube(bud,0.127,Color("ffdb60"),0.99))
+	details(out)
+
+
 func details(out: Array) -> void:
 	if held>=0.0 and not retired and not jet.is_empty():
 		for segment in 8:

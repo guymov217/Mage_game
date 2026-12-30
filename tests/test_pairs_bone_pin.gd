@@ -100,12 +100,14 @@ func test_lightning_spoils_the_fit() -> void:
 
 
 func test_a_later_crack_inside_the_coat() -> void:
-	var m := await duel()
+	var m := await lab_match(BOOK[ID],{"foe":"still"})
 	await lane(m,6.04,5.0)
 	var f := m.wizard(0).f
 	var shin: VoxelPart = f.by_name.shinR
+	var start: int = m.casters[0].events.size()
 	var c := await cast_pair(m,BOOK[ID],"imbue",m.wizard(1).f.torso.global_position)
-	if windy_paid(c,ID,"imbue"):
+	var receipts: Array = m.casters[0].events.slice(start).filter(func(ev: CastEvent):return ev.mana_before>ev.mana_after or ev.blood_debt>0.0)
+	if windy_paid(c,ID,"imbue") and t.check(receipts.size()==1 and receipts[0]==c.ev,"one paid release from this hand"):
 		var mass := shin.mass
 		shin.fracture = 1
 		await Kit.steps(self,3)

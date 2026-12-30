@@ -1,4 +1,4 @@
-extends "res://tests/root_floor_kit.gd"
+extends "res://tests/conductor_kit.gd"
 const ID := "magnet_root"
 const ORDER := "life+metal"
 
@@ -27,17 +27,22 @@ func test_a_moving_rival() -> void:
 	await moving_aperture(ID,ORDER)
 
 
-func _same(m: DuelMatch) -> void:
-	for body: Fighter in [m.wizard(1).f,m.wizard(0).f]:
-		body.set_meta(&"duel_side",0)
-		body.set_meta(&"duel_players",4)
+func _patients() -> DuelMatch:
+	# The patient's own slug, and allied shards, cannot lodge. Keep the
+	# two trained opponents clear of the lane, using seat 2 as the donor.
+	var m := await conductors(ID)
+	if m!=null:
+		m.wizard(2).f.teleport(Vector3(-3.56,0,-3.71),true)
+		m.wizard(3).f.teleport(Vector3(3.56,0,-3.71),true)
+		t.check(SpellHits.teammate(0,m.wizard(1).f) and not SpellHits.teammate(2,m.wizard(1).f),"two teammates and a genuine opposing piece owner")
+	return m
 
 
 func _pin(m: DuelMatch,p: VoxelPart) -> SolidPieces.Piece:
 	for axis: Vector3 in [Vector3.FORWARD,Vector3.BACK,Vector3.RIGHT,Vector3.LEFT]:
 		var a := p.to_global(p.half_ext*axis*0.92)
 		var pin := m.court.solid.embed_spent({"mat":"metal_needle","school":"metal","form":"bolt","size_m":0.093,"mass_kg":0.1,
-			"kind":"blunt","caster":m.wizard(1).f},p,a,-(p.global_basis*axis).normalized())
+			"kind":"blunt","caster":m.wizard(2 if p.fighter==m.wizard(1).f else 1).f},p,a,-(p.global_basis*axis).normalized())
 		if pin!=null:
 			pin.out_at = INF
 			return pin
@@ -45,16 +50,18 @@ func _pin(m: DuelMatch,p: VoxelPart) -> SolidPieces.Piece:
 
 
 func _remove(ally: bool) -> void:
-	var m := await duel()
+	var m := await _patients() if ally else await lab_match(BOOK[ID],{"foe":"still"})
+	if m==null:
+		return
 	await lane(m,6.34,5.0)
-	if ally:
-		_same(m)
 	var f := m.wizard(1 if ally else 0).f
-	var c := await cast_pair(m,BOOK[ID],"bolt" if ally else "imbue",m.wizard(1).f.torso.global_position,0.23,1)
-	if windy_paid(c,ID,"bolt" if ally else "imbue"):
+	var start: int = m.casters[0].events.size()
+	var c := await cast_pair(m,BOOK[ID],"bolt" if ally else "imbue",m.wizard(1).f.torso.global_position,0.23 if ally else 0.16,1)
+	var receipts: Array = m.casters[0].events.slice(start).filter(func(ev: CastEvent):return ev.mana_before>ev.mana_after or ev.blood_debt>0.0)
+	if windy_paid(c,ID,"bolt" if ally else "imbue") and t.check(receipts.size()==1 and receipts[0]==c.ev,"one paid release from this hand"):
 		var notes: Dictionary = c.told
 		var pin := _pin(m,f.torso)
-		if t.check(pin!=null and pin.state==SolidPieces.LODGED,"a real piece lies under the skin"):
+		if t.check(pin!=null and pin.state==SolidPieces.LODGED and pin.part==f.torso and pin.caster==m.wizard(2 if ally else 1).f,"a real piece lies under the skin"):
 			f.torso.bleed = 2.63
 			f.head.bleed = 1.62
 			if t.check(await until(HZ,func():return notes.has("freed")),"the vine finds the metal"):
@@ -118,7 +125,9 @@ func test_a_spark_discharges_it() -> void:
 
 
 func test_healthy_crossing_leaves_a_real_rune_for_a_later_patient() -> void:
-	var m := await duel()
+	var m := await _patients()
+	if m==null:
+		return
 	await lane(m,5.0,5.0)
 	var f := m.wizard(1).f
 	var me := m.wizard(0).f
@@ -129,7 +138,6 @@ func test_healthy_crossing_leaves_a_real_rune_for_a_later_patient() -> void:
 	if windy_paid(c,ID,"rune") and t.check(not c.trap.is_empty(),ID+" paid live rune"):
 		var notes: Dictionary = c.told
 		var hits := gravity_hits(m,f,ORDER)
-		_same(m)
 		await Kit.steps(self,HZ)
 		f.teleport(foot,true)
 		aim_at(m,me.head.global_position,1)
@@ -138,7 +146,7 @@ func test_healthy_crossing_leaves_a_real_rune_for_a_later_patient() -> void:
 		if t.check(waiting and not notes.has("sprung") and c.struck.is_empty(),ID+" no healthy receipt"):
 			t.check(not f.in_air() and c.flat_gap(f,c.trap.at)<=float(c.trap.r),ID+" teammate inside")
 			var pin := _pin(m,f.torso)
-			if t.check(pin!=null and pin.state==SolidPieces.LODGED,"real slug under skin"):
+			if t.check(pin!=null and pin.state==SolidPieces.LODGED and pin.part==f.torso and pin.caster==m.wizard(2).f,"real slug under skin"):
 				t.check(await until(HZ,func():return notes.has("freed")),"same rune extracts it")
 				t.check(pin.state!=SolidPieces.LODGED and pin.part==null,"slug physically released")
 			t.check(notes.get("sprung")==f and hits.is_empty(),ID+" same patient and no injury")

@@ -64,10 +64,15 @@ func _site(case_: String) -> void:
 			elif case_=="move":
 				await Kit.steps(self,HZ)
 				notes.erase("footstep")
-				for p: VoxelPart in f.parts:
-					if is_instance_valid(p) and not p.missing and not p.severed and not p.freeze:
-						p.apply_central_impulse(Vector3.RIGHT*p.mass*1.92)
-				t.check(await until(HZ,func():return notes.has("footstep")),"real grounded motion leaves a trace")
+				var ci: CasterInput = m.inputs[1]
+				ci.human = false
+				aim_at(m,me.torso.global_position,1)
+				var before_walk := f.torso.global_position
+				ci.move_axis = Vector2(0,1)
+				var heard: bool = await until(HZ,func():return notes.has("footstep"))
+				ci.move_axis = Vector2.ZERO
+				print("ROOT_WALK ",(f.torso.global_position-before_walk).slide(UP).length()," ",f.state," heard ",notes.get("footstep")," sole ",c._sole(f))
+				t.check(heard and c._hears(notes.footstep),"real grounded motion leaves a trace")
 				c.stop_listening()
 				t.check(c.ears.is_empty() and c.traces.is_empty(),"replacing the oldest zone removes private marks")
 			else:

@@ -2,6 +2,7 @@ extends "res://tests/pair_robe_kit.gd"
 ## Supplementary exact credit checks. The ordinary Bolt and the
 ## reply originate from the room's actual paid hand. An attacking
 ## creature shares the lane with a closer, uninvolved one.
+const MagnetGrip := preload("res://scripts/duel/pairs/grip.gd")
 const CoatOrigin := preload("res://scripts/duel/pairs/pair_forms.gd")
 
 
@@ -113,6 +114,16 @@ func _credit_contact(d: CreatureDirector, w: Dictionary, credit: Dictionary) -> 
 	credit.target = w.target
 	var caster_slot: int = d.wizard.f.slot
 	pairs_in(d).said.connect(func(actor: Node, tag: String):
+		if credit.id=="magnet_root" and tag=="stitched" and actor.trial_id==w.trial and actor.source==d.wizard.f:
+			# The toad has no metal to tow. Capture the physical green
+			# grip at the instant the original actor finishes binding it.
+			if actor.get_instance_id()==credit.get("actor",0) and actor.cast_id==credit.serial and actor.told.get(tag)==credit.target:
+				for node: Node in actor.get_children():
+					var grip := node as MagnetGrip
+					if is_instance_valid(grip) and grip.pair==actor and not grip.done and grip.span>0.0 and grip.anchor.is_finite() and is_instance_valid(grip.f) and grip.f.get_instance_id()==credit.target:
+						if actor._fittings(grip.f).is_empty() and grip.limbs.any(func(p):return is_instance_valid(p) and p.fighter==grip.f and not p.severed and not p.missing):
+							credit.stitched=grip.f.get_instance_id()
+			return
 		if tag!="paid_off" or actor.trial_id!=w.trial or actor.source!=d.wizard.f:
 			return
 		var paid := instance_from_id(int(w.release)) as Node
@@ -182,7 +193,7 @@ func _rider(notes: Dictionary, credit: Dictionary, uid: int, coat: bool) -> bool
 		"triage_arc":
 			return hit.school=="lightning" and hit.kind=="burn" and _limb(notes,"entry",uid) and notes.entry==credit.surface and not hit.get_meta(&"current_link",true) and hit.charge_e>0.0 and notes.get("mended")!=uid
 		"magnet_root":
-			return _life_contact(hit,credit,notes) and _point_record(notes,"root") and not notes.has("set_limb")
+			return _life_contact(hit,credit,notes) and credit.get("stitched")==uid and notes.get("stitched")==uid and not notes.has("tow") and not notes.has("set_limb")
 		"bone_pin":
 			return hit.school=="metal" and hit.kind=="blunt" and hit.get_meta(&"measured_cast",0)==credit.actor and _limb(notes,"iron_target",uid) and notes.iron_target==credit.surface and not notes.has("set_limb")
 		"drag_root":

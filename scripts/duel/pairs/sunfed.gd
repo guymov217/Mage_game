@@ -29,6 +29,14 @@ func start() -> void:
 	super()
 
 
+func pay_off(f: Fighter, way: Vector3, dv: float, look: Dictionary, school: String) -> Payoff:
+	# A point hit still pushes the rival. Do not knock them down before
+	# the root can sample a lamp and request its one ankle claim.
+	if school=="light" and not (f is Creature):
+		dv = minf(dv,1.42)
+	return super(f,way,dv,look,school)
+
+
 func release_look() -> Dictionary:
 	return {"chunks":[WHITE,JADE],"sparks":[WHITE],"light":JADE,"n":13}
 

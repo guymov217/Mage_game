@@ -72,7 +72,7 @@ const WISP_REPLIES := ["hand_puppet", "overgrowth",
 	"mute", "blackout", "shade_step", "doppelganger"]
 
 
-const VIEWER_SLEEVES := ["startled_release", "iron_mind", "gaze_vine", "ringing_gaze", "gaze_lift"]
+const VIEWER_SLEEVES := ["calm", "startled_release", "iron_mind", "gaze_vine", "ringing_gaze", "gaze_lift"]
 
 
 func windy_sleeve(id: String) -> void:

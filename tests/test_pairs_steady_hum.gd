@@ -106,11 +106,13 @@ func test_prior_daze_continues_until_cancelled_or_spent() -> void:
 
 
 func test_real_hit_still_lands_under_the_hum() -> void:
-	var m := await duel()
+	var m := await lab_match(BOOK[ID],{"pairs_both_seats":true,"foe":"still"})
 	await lane(m,5.55,5.0)
 	var me := m.wizard(0).f
+	var start: int = m.casters[0].events.size()
 	var c := await cast_pair(m,BOOK[ID],"imbue",m.wizard(1).f.torso.global_position)
-	if windy_paid(c,ID,"imbue") and t.check(c.steadies(me),"the caster receives their own coat"):
+	var receipts: Array = m.casters[0].events.slice(start).filter(func(ev: CastEvent):return ev.mana_before>ev.mana_after or ev.blood_debt>0.0)
+	if windy_paid(c,ID,"imbue") and t.check(receipts.size()==1 and receipts[0]==c.ev,"one paid release from this hand") and t.check(c.steadies(me),"the caster receives their own coat"):
 		var hits := gravity_hits(m,me,"arcane+light")
 		var incoming := await rival_casts(m,BOOK["afterspot"])
 		if windy_paid(incoming,"afterspot","bolt"):
@@ -123,7 +125,7 @@ func test_real_hit_still_lands_under_the_hum() -> void:
 
 
 func _counter_rush(action: String) -> void:
-	var m := await duel()
+	var m := await lab_match(BOOK[ID],{"foe":"still"})
 	await lane(m,6.23,5.0)
 	var me := m.wizard(0).f
 	var f := m.wizard(1).f
@@ -142,9 +144,14 @@ func _counter_rush(action: String) -> void:
 			if action=="air":
 				pairs_of(m).touch("air","bolt",before)
 				t.check(notes.get("dispersed_beat")==id,"wind at the chest dispersed the warning")
-			ci.move_axis = Vector2.RIGHT if action=="side" else Vector2(0,1)
-			await Kit.steps(self,HZ)
+			var wish := axis.cross(UP) if action=="side" else axis
+			var top := 0.0
+			for step: int in HZ:
+				ci.move_axis = Vector2(wish.dot(ci.cam.flat_right()),wish.dot(ci.cam.flat_forward()))
+				await Kit.steps(self,1)
+				top = maxf(top,f.torso.linear_velocity.dot(wish))
 			ci.move_axis = Vector2.ZERO
+			print("BEAT_RUN ",action," top ",top," moved ",(f.torso.global_position-before).dot(wish)," ",notes.keys()," ",f.state)
 			var travel := (f.torso.global_position-before).slide(UP)
 			if action=="advance":
 				if t.check(notes.has("listening") and notes.has("checked_rush"),"ordinary forward movement triggered the delayed check"):

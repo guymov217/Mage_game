@@ -158,12 +158,14 @@ func test_a_clear_mind_crown_keeps_the_real_impact_but_never_loses_aim() -> void
 
 
 func _clear_the_crossing(remove: bool) -> void:
-	var m := await duel()
+	var m := await lab_match(BOOK[ID],{"foe":"still"})
 	await lane(m,8.25,5.0)
 	var f := m.wizard(1).f
 	var hits := gravity_hits(m,f,ORDER)
+	var start: int = m.casters[0].events.size()
 	var c := await cast_pair(m,BOOK[ID],"raise",Vector3(0,0,5))
-	if windy_paid(c,ID,"raise"):
+	var receipts: Array = m.casters[0].events.slice(start).filter(func(ev: CastEvent):return ev.mana_before>ev.mana_after or ev.blood_debt>0.0)
+	if windy_paid(c,ID,"raise") and t.check(receipts.size()==1 and receipts[0]==c.ev,"one paid release from this hand"):
 		var notes: Dictionary = c.told
 		if t.check(await until(HZ,func():return not c.flowers.is_empty()),"one exposed raised plant"):
 			var plant: Dictionary = c.flowers[0]

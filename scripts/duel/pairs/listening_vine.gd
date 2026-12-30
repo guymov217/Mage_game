@@ -295,6 +295,29 @@ func _private_marks() -> void:
 		child.layers = mask
 
 
+func paint(out: Array) -> void:
+	if spec.form!="wall":
+		super(out)
+		return
+	# Each warning grows at the real planting site. At bloom its live actor takes over.
+	var across := flat_aim().cross(UP)
+	for site: Dictionary in marks:
+		var foot: Vector3 = site.at+UP*0.055
+		var reach := clampf(float(site.r)*0.63,0.32,0.55)
+		var pulse := 0.65 if quiet else clampf((age-float(site.born))/maxf(0.01,float(site.due)-float(site.born)),0.0,1.0)
+		var joint := foot+UP*0.26
+		Ink.line(out,foot,joint,0.078,Hedge.BARK,0.18)
+		for sign_ in [-1.0,1.0]:
+			var funnel: Vector3 = across*sign_*reach
+			var mouth := joint+funnel*0.68+UP*(0.11+0.12*pulse)
+			var flare := UP*0.17-funnel*0.13
+			Ink.line(out,joint,mouth+flare,0.065,SEED,0.35)
+			Ink.line(out,joint,mouth-flare,0.065,SEED,0.35)
+			Ink.line(out,mouth-flare,mouth+flare,0.078,AQUA,0.84)
+			out.append(VoxelShape.cube(mouth+funnel*0.21,0.076,AQUA,1.15))
+	details(out)
+
+
 func details(out: Array) -> void:
 	if held>=0.0 and not retired and not jet.is_empty():
 		for segment in 8:
