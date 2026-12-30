@@ -1,6 +1,29 @@
 extends "res://tests/brass_draw_kit.gd"
 const ID := "patchwork"
 const ORDER := "chaos+alchemy"
+var _trade_lane := false
+
+
+# The normal clutter fixture puts a bench across the side gate of the
+# Space + Alchemy card. Keep the same two donors and the same card.
+# Only for the gate trials, stand the benches behind the two hands on
+# the native trade lane so the mouth can test its entire aperture.
+func _form(id: String, form: String) -> void:
+	_trade_lane = form in ["bolt","rune"]
+	await super(id,form)
+	_trade_lane = false
+
+
+func lane(m: DuelMatch,gap := 10.0,z := 2.6) -> void:
+	await super(m,gap,5.0 if _trade_lane else z)
+
+
+func _bench(m: DuelMatch,at: Vector3) -> Breakable:
+	if _trade_lane:
+		var seat := 0 if at.x<0.0 else 1
+		var axis := Vector3.LEFT if seat==0 else Vector3.RIGHT
+		at = foot_of(m.wizard(seat).f)+axis*1.17
+	return super(m,at)
 
 
 func test_all_eight_paid_forms_against_a_wizard() -> void:
@@ -14,7 +37,9 @@ func test_all_eight_in_a_living_room() -> void:
 
 
 func test_real_ward_and_other_seat() -> void:
+	_trade_lane = true
 	await from_the_other_seat([ID])
+	_trade_lane = false
 	await brass_ward(ID,ORDER)
 
 
