@@ -128,7 +128,10 @@ var local_box := AABB()          # its solid's box in its own frame (StructureHi
 
 ## `shape` (at `shape_at`, in the prop's frame) is what a man runs into; `foot` is its entry in `obs` (removed when the prop is as good as gone).
 static func make(holder: Node3D, model_: String, kind_: String, at: Vector3, yaw: float, shape: Shape3D, shape_at: Vector3, obs_: Array, foot_: Dictionary, visuals: bool, hp_mul := 1.0) -> Breakable:
-	var b := Breakable.new()
+	return _outfit(Breakable.new(), holder, model_, kind_, at, yaw, shape, shape_at, obs_, foot_, visuals, hp_mul)
+
+## (Ordan) `make` for a prop with a script of its own (PartyFurniture): the same frame, solid, number and look.
+static func _outfit(b: Breakable, holder: Node3D, model_: String, kind_: String, at: Vector3, yaw: float, shape: Shape3D, shape_at: Vector3, obs_: Array, foot_: Dictionary, visuals: bool, hp_mul: float) -> Breakable:
 	b.model = model_
 	b.kind = kind_
 	b.hp_max = float(KINDS.get(kind_, KINDS.stone).hp) * hp_mul
@@ -689,7 +692,12 @@ func _release(i: int, at: Vector3, dir: Vector3, J: float, spread: float) -> voi
 		piece.set_meta("litres", float(c.litres))
 		piece.add_to_group("ammo")
 		ChunkSound.knocker(piece, String(info.get("chunk", "stone")), float(c.litres))
+	_let_go(i, piece, at, dir, J)
 	Debris.count(piece)
+
+## (Ordan) A piece has just come off, its place and speed set: a prop with a script of its own may give it its own mass and way.
+func _let_go(_i: int, _piece: Piece, _at: Vector3, _dir: Vector3, _J: float) -> void:
+	pass
 
 ## Over the cap (CAP, CAP_LOW on low quality), the oldest pieces go. (Ordan) Never a piece marked "cover" (a fallen
 ## column's stump and long pieces, FallingShaft): they are the cover the fight is played around, a few per column, and

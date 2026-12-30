@@ -340,6 +340,9 @@ func _next_round() -> void:
 		var spot: Marker3D = c.spawns[1]
 		c.spawns[1] = c.spawns[partner]
 		c.spawns[partner] = spot
+	if opts.party:
+		# Before the wizards and the wire's list of props, the same on every peer.
+		preload("res://scripts/ordan/maps/party_furnish.gd").populate(c, opts.arena)
 	c.rules.teams = opts.teams
 	c.rules.open_arena = opts.open_arena or opts.coop
 	c.spawn_duelists(opts.get("room_looks", []))

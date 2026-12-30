@@ -1,0 +1,144 @@
+extends Breakable
+## The social courts' furniture: a tea table laid for two, and a study cabinet with a great book open on its middle shelf.
+## Made by tools/gen_furniture_art.py: the whole model, its pieces and their solids are one sculpture, joint by joint, so
+## what flies is what stood there. It is an ordinary Breakable (spells, fire, blades, the wire and the round's end all treat
+## it as one); this script gives it the shape between its legs, each piece its own weight and way, and the little scene
+## that follows (furniture_mess.gd). A guest plays the same scene from the host's one blow, and it can strike nothing there.
+const GROUP := &"party_furniture"
+const Mess := preload("res://scripts/ordan/maps/furniture_mess.gd")
+const MODELS := {"tea": "party_tea", "study": "party_study"}
+## The solid while it stands, in its own frame: [size, middle]; the first is what others read as its one shape. (The table is
+## open between its legs: a bolt goes through there.) The pot and the cups are their pieces' own hulls.
+const SOLIDS := {
+	"tea": [[Vector3(1.44, 0.06, 0.84), Vector3(0, 0.89, 0)], [Vector3(1.28, 0.1, 0.72), Vector3(0, 0.81, 0)],
+		[Vector3(0.1, 0.76, 0.1), Vector3(-0.6, 0.38, -0.32)], [Vector3(0.1, 0.76, 0.1), Vector3(0.6, 0.38, -0.32)],
+		[Vector3(0.1, 0.76, 0.1), Vector3(-0.6, 0.38, 0.32)], [Vector3(0.1, 0.76, 0.1), Vector3(0.6, 0.38, 0.32)]],
+	"study": [[Vector3(1.44, 1.88, 0.52), Vector3(0, 0.94, 0)], [Vector3(1.5, 0.12, 0.6), Vector3(0, 1.94, 0.01)],
+		[Vector3(0.9, 0.18, 0.1), Vector3(0, 2.09, 0.22)]],
+}
+## Its own small warm light: the candle on the table, the lamp in the cabinet's crown (its middle, its own frame).
+const LAMP := {"tea": Vector3(0.32, 1.32, -0.2), "study": Vector3(0, 2.1, 0.62)}
+const HULLS := {"tea": ["pot", "cup", "saucer", "candle"], "study": []}
+## What a blow that does not break it takes first, one joint a blow: the crockery; the shelf (and the book on it).
+const FIRST := {"tea": ["cup", "saucer", "candle", "pot"], "study": ["shelf", "books2", "bookv0"]}
+
+static var _joints := {}   # kind -> its joints' names in the pieces' order
+
+var style := ""
+var _extra: Array = []     # its other solids while whole
+var _mess: Mess = null
+var _going := false        # it is coming apart now (not one joint off a standing piece)
+
+
+## `foot` on the floor, its front (+Z) turned by `yaw`. The same body on every peer; drawn where the court is.
+static func build(court: Node3D, kind_: String, foot_: Vector3, yaw: float, drawn: bool) -> Breakable:
+	prepare(kind_)
+	var b: Breakable = new()
+	b.set(&"style", kind_)
+	b.solid_rubble = true
+	var box: Array = SOLIDS[kind_][0]
+	_outfit(b, court, MODELS[kind_], "wood", foot_, yaw, _box(box[0]), box[1], [], {}, drawn, Tuning.f("party.furniture_hp_mul." + kind_))
+	b.name = "Party" + kind_.capitalize()
+	b.add_to_group(GROUP)
+	b.add_to_group("flammable")
+	b.call(&"_solids")
+	if drawn:
+		var lamp := OmniLight3D.new()
+		lamp.name = "Lamp"
+		lamp.light_color = Color(1.0, 0.68, 0.36)
+		lamp.light_energy = Tuning.f("party.furniture_lamp")
+		lamp.omni_range = 3.2
+		lamp.shadow_enabled = false
+		b.add_child(lamp)
+		lamp.position = LAMP[kind_]
+	return b
+
+
+static func _box(size: Vector3) -> BoxShape3D:
+	var s := BoxShape3D.new()
+	s.size = size
+	return s
+
+
+## Its pieces' solids and names, read once a session.
+static func prepare(kind_: String) -> void:
+	if _joints.has(kind_):
+		return
+	var model_: String = MODELS[kind_]
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://art/voxel/%s_hulls.json" % model_))
+	if d is Dictionary:
+		_joints[kind_] = d.names
+		Breakable.hulls[model_] = {"chunks": d.chunks}
+	Breakable.warm(model_, true)
+	Breakable.template(model_)
+
+
+func _solids() -> void:
+	for spec: Array in (SOLIDS[style] as Array).slice(1):
+		_solid(_box(spec[0]), spec[1])
+	for joint: String in HULLS[style]:
+		_solid(Breakable._shapes["%s:%d" % [model, joint_index(joint)]], Vector3.ZERO)
+
+
+func _solid(shape: Shape3D, at: Vector3) -> void:
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	cs.position = at
+	add_child(cs)
+	_extra.append(cs)
+
+
+func joint(i: int) -> String:
+	return String((_joints[style] as Array)[i])
+
+
+func joint_index(named: String) -> int:
+	return (_joints[style] as Array).find(named)
+
+
+func _assemble() -> void:
+	if _assembled:
+		return
+	for cs in _extra:
+		if is_instance_valid(cs):
+			cs.queue_free()
+	_extra.clear()
+	super._assemble()
+
+
+## A blow it stands: something small comes off first, and only then its timber.
+func _chip(at: Vector3, dir: Vector3, J: float, n: int) -> void:
+	for named: String in FIRST[style]:
+		var i := joint_index(named)
+		if i >= 0 and i < _chunks.size() and _chunks[i].alive:
+			_release(i, at, dir, J, 0.7)
+			_let_fall(at, dir, J)
+			return
+	super._chip(at, dir, J, n)
+
+
+## A joint off a piece that stands: the candle takes the light with it.
+func _snuff(named: String) -> void:
+	if named in ["candle", "crown"] and has_node(^"Lamp"):
+		get_node(^"Lamp").queue_free()
+
+
+func collapse(at: Vector3, dir: Vector3, J: float) -> void:
+	if broken:
+		return
+	_going = true
+	super.collapse(at, dir, J)
+	if is_instance_valid(_mess):
+		_mess.curtain(at, dir, J)
+
+
+## Each piece off it goes by what it is (Mess has the parts written out).
+func _let_go(i: int, piece: Breakable.Piece, at: Vector3, dir: Vector3, J: float) -> void:
+	if not is_instance_valid(_mess):
+		_mess = Mess.new()
+		_mess.setup(self, style)
+		(_pieces_of if is_instance_valid(_pieces_of) else get_parent()).add_child(_mess)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("%d:%d:%d" % [pid, i, _hits])
+	_snuff(joint(i))
+	_mess.take(piece, joint(i), at, dir, J, _going, rng)
