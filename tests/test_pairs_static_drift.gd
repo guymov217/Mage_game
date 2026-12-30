@@ -47,18 +47,45 @@ func _float(case_: String) -> void:
 	var c := await cast_pair(m,BOOK[ID],form,at)
 	if windy_paid(c,ID,form):
 		var notes: Dictionary = c.told
+		var timing := {}
+		if case_=="rod":
+			pairs_of(m).said.connect(func(actor: Node,tag: String):
+				if actor!=c or tag not in ["floating","jolt"] or actor.drifters.is_empty():
+					return
+				var q: Dictionary = actor.drifters[0]
+				if q.f!=f:
+					return
+				timing[tag] = actor.age
+				timing["end"] = q.end
+				if tag=="jolt":
+					timing["rod"] = q.rod and q.jolted and q.at==notes.get("iron")
+					timing["limb"] = notes.jolt)
 		if t.check(await until(HZ*2,func():return notes.has("floating")),"a real arc starts weightlessness"):
 			if case_ in ["earth","gravity"]:
 				c.felt(case_,f.torso.global_position,0.47,1.0,c.ev.tip)
 				t.check(notes.get("released")==case_ and c.drifters.is_empty(),"the opponent removes the pull without a second control")
 			elif case_=="rod":
 				t.check(await until(HZ,func():return notes.has("iron")) and notes.has("post") and notes.iron==notes.post+Vector3.UP*1.05,"the paid post is a grounded destination")
-				t.check(await until(HZ,func():return notes.has("jolt")),"touching the actual rod has a second cost")
+				if t.check(timing.has("floating") and timing.has("end"),"the paid drift has a deadline"):
+					# A secondary lift lasts hang_s * payload_share * room resistance.
+					# Observe only this drifter and only until its own expiry.
+					var deadline := float(timing.end)
+					var ticks := ceili(maxf(0.0,deadline-float(c.age))*HZ)
+					await until(ticks,func():return timing.has("jolt") or float(c.age)>=deadline or c.drifters.is_empty())
+					print("DRIFT_POST ",timing," at ",notes.get("iron")," age ",c.age," landed ",hits.size())
+					t.check(timing.get("rod",false) and timing.end==deadline and timing.jolt>=timing.floating and timing.jolt<deadline,"touching the actual rod has a second cost")
 			else:
 				t.check(await until(HZ,func():return f.torso.global_position.y>y+0.15),"a free body actually lifts off the ground")
 				t.check(not notes.has("jolt"),"no extra shock in the open lane")
 			await Kit.steps(self,HZ*2)
 			t.check(hits.size()==(2 if case_=="rod" else 1),"one entry and at most one contact jolt")
+			if case_=="rod" and hits.size()==2:
+				var first: HitEvent = hits[0].h
+				var second: HitEvent = hits[1].h
+				t.check(first!=second and first.caster_id==me.slot and second.caster_id==me.slot
+					and first.momentum()>0.0 and second.momentum()>0.0 and first.school=="lightning" and second.school=="lightning"
+					and first.kind=="burn" and second.kind=="burn" and not first.get_meta(&"current_link",true)
+					and not second.has_meta(&"current_link") and second.part==timing.get("limb"),"separate entry and rod burns on this rival")
 			if is_instance_valid(c):
 				t.check(c.drifters.is_empty(),"the body is released on time")
 	await Kit.close(self,m)
