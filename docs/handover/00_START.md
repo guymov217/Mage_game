@@ -32,6 +32,8 @@ Check the room’s allowed forms first when a drawing is recognised correctly an
 
 When a draft references an older script, trace the current parent chain from the spell’s active registry entry. Distinguish the first armour strike from an edge check performed when the fragment lodges. Keep the original contact and the secondary collision checks separate.
 
+For an angular glyph that leads straight into a ring, check the samples approaching the turn as well as the turn itself. Keep the score and ink of the full glyph. Verify nearby real alternatives with live paid casts and keep rejected readings separate from later successful retries.
+
 ## Rules for each completed task
 
 Record the tested revision, results, open failures and next action in the private Git handover. Keep this public guide limited to general instructions. Check for newer commits before writing. Keep all game data, isolated saves, recordings and test caches on the development drive. Never upload them.
