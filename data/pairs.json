@@ -34526,5 +34526,617 @@
         "why": "Hide the distant delivery in a white trace."
       }
     ]
+  },
+  "nature+gravity": {
+    "script": "res://scripts/duel/pairs/knee_root.gd",
+    "tuning": "lab.knee_root",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Punish a planted close attacker"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Stumble a runner crossing the roots"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Bring a stationary rival to one knee"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Race the root toward the far stance"
+      }
+    ]
+  },
+  "gravity+nature": {
+    "script": "res://scripts/duel/pairs/timber_fall.gd",
+    "tuning": "lab.timber_fall",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Drop wooden cover across the rush"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Set a log trap across the crossing"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Lay narrow warnings under a stationary rival"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Threaten the length of a visible landing line"
+      }
+    ]
+  },
+  "nature+alchemy": {
+    "script": "res://scripts/duel/pairs/bark_boots.gd",
+    "tuning": "lab.bark_boots",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Sprout boards beneath the crowd"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Bracket a runner with short planks"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Lay a fuse under a planted foe"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Race a root to a distant shin"
+      }
+    ]
+  },
+  "alchemy+nature": {
+    "script": "res://scripts/duel/pairs/living_pier.gd",
+    "tuning": "lab.living_pier",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Sprout a canopy and snare nearby ankles"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Catch a crossing boot before a flight of stairs"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Turn a defended face into a fire risk"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Seed an exposed column from a distance"
+      }
+    ]
+  },
+  "nature+animation": {
+    "script": "res://scripts/duel/pairs/rooted_guard.gd",
+    "tuning": "lab.rooted_guard",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Stand nearby timber up against a rush."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Turn the crossing into a guarded door."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Root a bench beside a stationary opponent."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Trip a distant rival and claim nearby wood."
+      }
+    ]
+  },
+  "animation+nature": {
+    "script": "res://scripts/duel/pairs/hedge_charge.gd",
+    "tuning": "lab.hedge_charge",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Raise an instant hedge between you and a rush."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Snag a passing ankle before the hedge settles."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Charge along the marked lane and leave cover."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Send a charging shrub down the exposed lane."
+      }
+    ]
+  },
+  "nature+chaos": {
+    "script": "res://scripts/duel/pairs/soil_lot.gd",
+    "tuning": "lab.soil_lot",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Read the floor under the rush."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Mark the runner's path with a coloured crack."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Run a living line along the ground."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Release a root weighted by the far end of the lane."
+      }
+    ]
+  },
+  "chaos+nature": {
+    "script": "res://scripts/duel/pairs/running_lot.gd",
+    "tuning": "lab.running_lot",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Scatter a floor-bound surprise at a rush."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Wait for a step in the lane."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Hold the rolled school along a low route."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Send one runner down the open floor."
+      }
+    ]
+  },
+  "psychic+gravity": {
+    "script": "res://scripts/duel/pairs/heavy_head.gd",
+    "tuning": "lab.heavy_head",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward",
+          "faces_me"
+        ],
+        "why": "Duck a group of watchers."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward",
+          "faces_me"
+        ],
+        "why": "Give the charging watcher a heavy step."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward",
+          "faces_me"
+        ],
+        "why": "Weigh down the head behind a steady aim."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward",
+          "faces_me"
+        ],
+        "why": "Catch a watching opponent as they begin a run."
+      }
+    ]
+  },
+  "gravity+psychic": {
+    "script": "res://scripts/duel/pairs/pink_ripple.gd",
+    "tuning": "lab.pink_ripple",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close"
+        ],
+        "why": "Catch the rush with a ring of heavy drops."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor"
+        ],
+        "why": "Plant a ripple on the next step."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still"
+        ],
+        "why": "Send an overhead warning over a planted rival."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far"
+        ],
+        "why": "Drop a false eye above a frontal guard."
+      }
+    ]
+  },
+  "psychic+alchemy": {
+    "script": "res://scripts/duel/pairs/marble_gaze.gd",
+    "tuning": "lab.marble_gaze",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Turn surrounding eyes into heavy stone"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Catch the gaze of a crossing rival"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Feed the statue as long as the viewer stares"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Tag an attentive viewer with a collar"
+      }
+    ]
+  },
+  "alchemy+psychic": {
+    "script": "res://scripts/duel/pairs/mercury_cuff.gd",
+    "tuning": "lab.mercury_cuff",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Weigh down advancing boots"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Catch a foot with silver"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Load both boots on a visible line"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Lob over low stone onto a sleeve"
+      }
+    ]
   }
 }

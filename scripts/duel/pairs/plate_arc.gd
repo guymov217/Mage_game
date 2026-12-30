@@ -5,6 +5,12 @@ const Iron := preload("res://scripts/duel/pairs/iron_sense.gd")
 
 
 static func plate(f: Fighter) -> VoxelPart:
+	if is_instance_valid(f) and f.has_meta(&"ord_mercury_cuff"):
+		var mercury: Variant = f.get_meta(&"ord_mercury_cuff")
+		if is_instance_valid(mercury):
+			var conductor: VoxelPart = mercury.conductor(f)
+			if is_instance_valid(conductor):
+				return conductor
 	if is_instance_valid(f) and f.has_meta(&"ord_quilt"):
 		var quilt: Variant = f.get_meta(&"ord_quilt")
 		if is_instance_valid(quilt):

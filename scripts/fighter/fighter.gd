@@ -2183,6 +2183,12 @@ func armor_weight() -> float:
 			for ad in p.get_meta("armor", []):
 				if Armory.sold(String(ad.id)) or Armory.custom(String(ad.id)):
 					kg += int(ad.alive) * float(Data.material(String(ad.mat)).get("mass", 0.03)) * Armory.KG_PER_CELL
+					if ad.has("timber_cells"):
+						var wooden_count := 0
+						for wi: int in ad.timber_cells:
+							if ad.on[wi]:
+								wooden_count += 1
+						kg += wooden_count*(float(Data.material("wood").mass)-float(Data.material(String(ad.mat)).get("mass",0.03)))*Armory.KG_PER_CELL
 					if ad.has("plumb_cells") and ad.mat!="lead":
 						var plumb_count := 0
 						for ci: int in ad.plumb_cells:
@@ -4981,6 +4987,10 @@ func control(dt: float, inp_in: Dictionary) -> void:
 	# A giant over a man a third his size bends at the hips, and his knees give half what a
 	# man's do to a low blow (sunk on them as deep, the cyclops sat on its heels with a leg out
 	# wide: the capsule art, user). Bent down to a grip on the sand, as far as a man.
+	if not rising and has_meta(&"ord_root_knee") and not has_meta(&"ord_braced_knee"):
+		var roots: Node = get_meta(&"ord_root_knee")
+		if is_instance_valid(roots):
+			crouch = maxf(crouch,roots.knee_depth(self))
 	if not rising and has_meta(&"ord_braced_knee"):
 		crouch = 0.0
 	var crouch_h: float = minf(crouch, maxf(low_hand * 0.45, stoop)) if S >= 1.3 and not rising and not inp.get("crouch", false) else crouch
@@ -5091,6 +5101,10 @@ func control(dt: float, inp_in: Dictionary) -> void:
 	if move_local.length_squared() > 1.0:
 		move_local = move_local.normalized()
 	var sprint: bool = inp.get("sprint", false) and stamina > 5.0 and move_local.z > 0.3 and not has_meta(&"ord_buckled_shin") and not has_meta(&"ord_tide_knee")
+	if sprint and has_meta(&"ord_heavy_brow"):
+		var ord_brow_cast := get_meta(&"ord_heavy_brow") as Node
+		if is_instance_valid(ord_brow_cast):
+			ord_brow_cast.running_brow(self)
 	var load_pace := 1.0 - clampf((load_kg() - 6.0) / 100.0, 0.0, 0.3)   # (Armory.burden's pace, by its own line: the call made a dictionary of pace and breath for the one)
 	var speed := (3.8 if sprint else 2.1) * (1.0 - 0.55 * minf(1.0, daze_t / 0.3)) * (1.0 - CONC_SLOW * ringing_now) * (1.0 + LUNGE_BOOST * lunge_burst) * sqrt(S) * float(mods.speed) * load_pace * (0.3 if one_leg else 0.4 + 0.6 * leg_avg) * blood_f * heavy * (1.0 - crouch * 0.45) / (1.0 + carrying * 0.9 + 0.05 * stuck_load) * (slow_factor if slow_timer > 0.0 else 1.0) * (0.25 if net_timer > 0.0 else 1.0)
 	pace_now = speed / (3.8 if sprint else 2.1)
@@ -10030,6 +10044,13 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 			res.armor = true
 			res.armor_mat = "glass"
 			return res
+	if not detached and has_meta(&"ord_marble_view"):
+		var stone_robe: Variant = get_meta(&"ord_marble_view")
+		if is_instance_valid(stone_robe) and stone_robe.shell(part,type,J):
+			res.blocked = true
+			res.armor = true
+			res.armor_mat = "marble"
+			return res
 	if not detached and type in ["edge","point"] and part.has_meta(&"ord_bark_patch"):
 		var bark_guard: Variant = part.get_meta(&"ord_bark_patch")
 		if is_instance_valid(bark_guard) and bark_guard.catches_edge(part,lp,J):
@@ -10064,6 +10085,10 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		if is_instance_valid(quilt):
 			J *= float(quilt.response(self,part,lp,type,J,res))
 	var near := [] if detached else _armor_near(part, lp, V * S * 1.7)
+	if not near.is_empty() and type in ["edge","point"] and has_meta(&"ord_mercury_cuff"):
+		var mercury_cuff: Variant = get_meta(&"ord_mercury_cuff")
+		if is_instance_valid(mercury_cuff):
+			near = near.filter(func(cell: Array) -> bool: return not mercury_cuff.liquid(part,cell[0]))
 	if not detached and type=="blunt" and hit.has("gold_under") and not near.is_empty():
 		var gild: Variant = instance_from_id(int(hit.gold_under))
 		if is_instance_valid(gild) and gild.has_method(&"outside_gold"):
@@ -10129,6 +10154,9 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		if a0.get("leaf_gold",{}).has(near[0][1]):
 			facing = "gold"
 			res["gold_inlet"] = true
+		if a0.get("timber_cells",{}).has(near[0][1]):
+			facing = "wood"
+			res["wooden_foot"] = true
 		var h: float = Data.material(facing).get("hardness", 0.6)
 		# A fold left by iron-faced stone opens only the exact cell it bent. The
 		# robe already took its share in SpellHits. A blunt blow still meets steel.

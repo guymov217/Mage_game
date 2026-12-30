@@ -35,3 +35,13 @@ static func wood(court: Courtyard,from: Vector3) -> Array:
 			row.append(item)
 	row.sort_custom(func(left,right):return left.gap<right.gap)
 	return row
+
+
+static func loose_roots(court: Courtyard,from: Vector3) -> Array:
+	var rows := []
+	for item: Dictionary in wood(court,from):
+		var b: Breakable = item.body
+		if b.has_meta(&"ord_tk_held") or b.has_meta(&"raised_by") or b.has_meta(&"ord_living_pier"):
+			continue
+		rows.append(item)
+	return rows

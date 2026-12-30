@@ -89,6 +89,7 @@ func _grow(s: Dictionary) -> void:
 		b.hp = minf(b.hp, b.hp_max * float(s.spring_k))
 	# A growing prop outlives other broken props. Never recycle a map
 	# pid (Matter keys its moisture and its burning wood by that id).
+	b.set_meta(&"ord_live_hedge",true)
 	b.pid = 1000000 + posmod(int(cast.cast_id), 1000000) * 64 + int(s.n)
 	s.pid = b.pid
 	s.body = b

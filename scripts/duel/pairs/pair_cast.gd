@@ -114,6 +114,12 @@ func foe() -> Fighter:
 
 
 func other_gust(f: Fighter) -> bool:
+	if ev!=null and ev.has_meta(&"ord_floor_draw") and is_instance_valid(f):
+		if f.in_air() or not is_instance_valid(f.torso):
+			return true
+		var tile := ground(f.torso.global_position)
+		if not tile.is_finite() or absf(tile.y-float(ev.get_meta(&"ord_floor_draw")))>0.42:
+			return true
 	if get_meta(&"rolled_receipt","")=="chaos+levitation" and is_instance_valid(f) and f!=source and is_instance_valid(source):
 		if f is Creature:
 			var owner_slot := int(f.memory.get("summoner",-1))

@@ -333,3 +333,104 @@ static func facets(c: Node,out: Array,marks: Array,kind: int,tint: Color,hot: Co
 			out.append(VoxelShape.cube(tip,0.071-0.044*t,ink,glow))
 			if i%2==1:
 				out.append(VoxelShape.cube(at.lerp(tip,0.59),0.048-0.029*t,hot,0.8*glow))
+
+
+## A small accent on the actual wound. The limb carries its own local point
+## and normal. Existing physical projectiles, controls and hit budgets are untouched.
+static func bloom_contact(h: HitEvent,f: Fighter,p: VoxelPart,res: Dictionary,c: Node,marks: Array) -> void:
+	if not is_instance_valid(p) or not p.is_inside_tree() or not res.has("contact_point"):
+		return
+	var injured := int(res.get("injured_part",0))
+	if injured!=0 and injured!=p.get_instance_id():
+		return
+	if not res.has("dmg") and not res.get("cloth_only",false):
+		return
+	# Consume the same queued, landed and unblocked event as the other inlays.
+	var prev := marks.size()
+	inlay_contact(h,f,p,res,c,marks)
+	if marks.size()==prev:
+		return
+	var q: Dictionary = marks.back()
+	q["mode"] = h.kind
+	q["school"] = h.school
+	if marks.size()>1:
+		var last: Dictionary = marks.front()
+		if last.p==p or marks.size()>2:
+			marks.pop_front()
+
+
+static func bloom(c: Node,out: Array,marks: Array,kind: int,ink: Color,rim: Color) -> void:
+	if c.retired or marks.is_empty():
+		return
+	var reduced: bool = is_instance_valid(c.court.hud) and c.court.hud.reduce_motion
+	for k: int in range(marks.size()-1,-1,-1):
+		var q: Dictionary = marks[k]
+		var t := clampf((float(c.age)-float(q.time))/0.31,0.0,1.0)
+		if t>=1.0 or not is_instance_valid(q.p) or not is_instance_valid(q.target) or q.p.fighter!=q.target or q.p.missing or q.p.severed:
+			marks.remove_at(k)
+			continue
+		var at: Vector3 = q.p.to_global(q.lp)
+		var n: Vector3 = (q.p.global_basis*q.nn).normalized()
+		if n.dot(at-q.p.global_position)<0.0:
+			n = -n
+		var x := n.cross(Vector3.UP if absf(n.y)<0.92 else Vector3.RIGHT).normalized()
+		var y := x.cross(n).normalized()
+		var base := at+n*0.034
+		if reduced:
+			out.append(VoxelShape.cube(base,0.078-0.031*t,ink.lerp(rim,0.51),0.49))
+			continue
+		var pulse := sin(t*PI)
+		var opening := 1.0-pow(1.0-t,3.0)
+		var fade := 1.0-t
+		# Keep the heavier existing log, hedge and brow animations legible.
+		var small := kind in [1,5,8,9]
+		var glow := (0.61 if small else 0.94)*fade+0.19
+		var size_ := (0.046 if small else 0.063)*(0.42+0.58*fade)
+		if t<0.36:
+			out.append(VoxelShape.cube(base,size_*(1.82-2.4*t),rim,glow))
+		for i: int in (6 if small else 8):
+			var sign_ := 1.0 if i%2 else -1.0
+			var u := float(i/2)/(2.0 if small else 3.0)
+			var d := x.rotated(n,TAU*i/8.0)
+			var offset := Vector3.ZERO
+			var color := ink.lerp(rim,0.2 if sign_>0 else 0.8)
+			var taper := 0.9
+			match kind:
+				0: # Opposing root tips fold under a bending knee.
+					offset = x*sign_*(0.17-0.095*opening)*sin(u*2.5+0.42)+y*(0.061-0.16*u-0.074*opening)+n*u*0.087
+				1: # A short split down the grain of the falling timber.
+					offset = x*sign_*(0.026+u*0.068*opening)+y*(0.10-0.19*u-0.089*t*t)+n*0.054*pulse
+				2: # Alternating amber seams grow into a herringbone.
+					offset = x*sign_*(0.037+0.047*(i%4))*opening+y*(0.20*u-0.12+0.035*sign_)+n*0.032*pulse
+				3: # Three-sided mineral bud opening into leaf tips.
+					offset = x*sign_*(0.028+0.089*sin(u*PI))*opening+y*(0.19*u-0.055)*opening+n*(0.053+0.106*u)*pulse
+					color = ink.lerp(rim,u)
+				4: # The floor thorn sprouts. Only the hinged wood earns a fan of chips.
+					if q.school=="animation":
+						offset = (x*sign_*u+y*(1.1-u))*0.205*opening+n*(0.093+0.069*u)*pulse-Vector3.UP*t*t*0.20
+					else:
+						offset = x*sign_*u*0.072+y*u*0.104*opening+n*0.025
+				5: # A tight berry glint. The subsequent real cut opens hooked leaves.
+					var hook := 1.0 if q.mode=="cut" else 0.42
+					offset = (x*sign_*sin(2.4*u+0.28)*0.12+y*(0.20*u-0.085))*hook*opening+n*0.064*pulse
+				6: # Split seed husks reveal a warm centre.
+					offset = (x*sign_*(0.035+0.093*sin(u*PI))+y*(0.22*u-0.11)).rotated(n,sign_*opening*0.36)*opening+n*0.103*pulse
+				7: # Barbed leaflets trace the running bramble.
+					offset = x*(0.24*u-0.12)+y*sign_*(0.044+0.064*u)*opening+n*(0.055+0.079*u)*pulse
+					if q.mode=="cut":
+						offset += y*(0.091-0.092*u)*opening
+				8: # Two falling psychic stars next to the brow load.
+					offset = x*sign_*(0.065+opening*0.073)+y*(0.089-0.225*t*t)+x.rotated(n,TAU*u*0.67+t*1.93)*0.047
+					taper = 1.16 if i<2 else 0.74
+				9: # Inverted paired chevrons at the ripple's contact.
+					offset = (x*sign_*(0.032+0.096*u)+y*(0.09-0.15*u)).rotated(n,PI*opening)+n*0.059*pulse
+				10: # A tiny crown of faceted marble with bright edges.
+					offset = d*(0.067+0.11*pulse if sign_>0 else 0.081)*opening+n*(0.059 if sign_>0 else 0.17)*pulse
+					taper = 0.82 if sign_>0 else 1.21
+				11: # Round silver highlights draw back into the cuff.
+					offset = d*(0.044+0.144*pulse)+n*(0.049+0.14*u)*pulse-Vector3.UP*(0.069*t*t)
+					taper = 0.77+0.69*u
+			var tip := base+offset
+			out.append(VoxelShape.cube(tip,size_*taper,color,glow))
+			if not small and sign_>0:
+				out.append(VoxelShape.cube(base.lerp(tip,0.54),size_*0.72,rim,glow*0.74))

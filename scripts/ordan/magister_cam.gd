@@ -90,6 +90,10 @@ func look_dir() -> Vector3:
 
 func _held_direction(origin: Vector3) -> Vector3:
 	var free_dir := _free_direction()
+	if is_instance_valid(wizard) and is_instance_valid(wizard.f) and wizard.f.has_meta(&"ord_heavy_brow"):
+		var brow := wizard.f.get_meta(&"ord_heavy_brow") as Node
+		if is_instance_valid(brow):
+			return brow.low_gaze(self,wizard.f,free_dir)
 	if is_instance_valid(wizard) and is_instance_valid(wizard.f) and wizard.f.has_meta(&"ord_fixation"):
 		var glare := wizard.f.get_meta(&"ord_fixation") as Node
 		if is_instance_valid(glare):

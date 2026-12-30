@@ -923,7 +923,14 @@ func _contact(p: Piece, hit: Dictionary, dt: float, rechecked := false) -> void:
 	if rust_shatter:
 		res = {"kind":"shatter","pieces":[2,3],"into":p.mat,"blow_k":0.34}
 	var kind := String(res.get("kind", "deflect"))
-	if body and kind in ["lodge", "snap"] and not flesh_at(part, at, dir, sunk_depth(p, part, dir, res)):
+	var peg := false
+	if body and p.hits==0 and p.school=="blades" and p.leading in ["edge","point"] and part.has_meta(&"ord_timber_lace") and is_instance_valid(p.caster) and p.caster!=part.fighter and not SpellHits.teammate(p.caster.slot,part.fighter):
+		var boot: Variant = part.get_meta(&"ord_timber_lace")
+		if is_instance_valid(boot) and (kind not in ["lodge","snap"] or not flesh_at(part,at,dir,sunk_depth(p,part,dir,res))) and boot.caught(part,at,p):
+			peg = true
+			kind = "lodge"
+			res["kind"] = kind
+	if not peg and body and kind in ["lodge", "snap"] and not flesh_at(part, at, dir, sunk_depth(p, part, dir, res)):
 		# (its collider's box reaches past what is drawn of him there: no flesh, nothing to stick in; it stops and drops)
 		kind = "deflect"
 		stats.air_lodge += 1
