@@ -264,7 +264,44 @@ func step(dt: float) -> void:
 			cue("brand_clang",sites[0])
 
 
+func _scrap_tumblers(out: Array) -> void:
+	if retired or spec.form != "wall":
+		return
+	var forward := flat_aim()
+	var side := forward.cross(UP)
+	var brass := Color("fdad54")
+	var t := 0.0 if quiet else age
+	for play: Node in _live_plays():
+		if not ("fields" in play and "marks" in play) or play.cast_id!=cast_id or play.source!=source:
+			continue
+		var points: Array = play.fields + play.marks
+		for i in points.size():
+			var q: Dictionary = points[i]
+			if not q.has("at") or not q.at.is_finite():
+				continue
+			var foot: Vector3 = q.at
+			var u := sin(3.5*t+1.3*i)
+			var hub := foot+UP*(1.08+0.08*u)
+			var width := minf(0.31,float(q.get("r",0.0))*0.52)
+			if width<0.08:
+				continue
+			# Split iron jaws, copper pivots and a tumbling square die.
+			for sign_i: int in [-1,1]:
+				var post := side*sign_i*width
+				var pivot := hub+post
+				Etch.line(out,foot+post*0.52+UP*0.07,pivot,0.087,STEEL,0.68)
+				Etch.line(out,pivot,pivot+UP*0.26-post*0.37,0.101,brass,1.03)
+				out.append(VoxelShape.cube(pivot,0.144,brass,1.16))
+			var angle := 1.64*t+i*PI*0.5
+			for j in 4:
+				var a := hub+UP.rotated(forward,angle+j*PI*0.5)*0.195
+				var b := hub+UP.rotated(forward,angle+(j+1)*PI*0.5)*0.195
+				Etch.line(out,a,b,0.062,STEEL,0.84)
+			out.append(VoxelShape.cube(hub,0.112,Color("fff4cf"),1.34))
+
+
 func _marks(out: Array) -> void:
+	_scrap_tumblers(out)
 	FacetTrace.facets(self,out,_facet_contacts,2,Color("d06632"),Color("ffed97"))
 	if not shown or ticket.is_empty():
 		return

@@ -34,7 +34,9 @@ const Suit := preload("res://scripts/duel/pairs/iron_guard.gd")
 func _dish(court: Courtyard,a: Vector3,d: Vector3) -> Breakable:
 	var box := BoxShape3D.new()
 	box.size = Vector3(0.18,0.21,0.21)
-	var spot := a+d*1.34+d.cross(UP)*0.19
+	# Iron Guard can lift iron at either side. Do not place the second
+	# rigid plate in the flight path or at the proposed wall centre.
+	var spot := (a+d*0.39-d.cross(UP)*0.82).slide(UP)+UP*0.105
 	var b := Breakable.make(court,"ac_low_wall","iron",spot,0.0,box,Vector3.ZERO,[],{},false,0.31)
 	b.has_chunk_model = false
 	return b
@@ -60,8 +62,23 @@ func room(key: String) -> CreatureDirector:
 	return d
 
 
+func coat_in_room(d: CreatureDirector,a: Creature,symbols: Array,first_tick := false) -> Node:
+	if symbols!=BOOK[ID]:
+		return await super(d,a,symbols,first_tick)
+	# Use the exact live grid receipt already required by the crowded-hand proof.
+	var offer := Suit.stock(d.yard,d.wizard.f.torso.global_position)
+	if not t.check(not offer.is_empty(),"visible iron before the cloak"):
+		return null
+	var c := await super(d,a,symbols,true)
+	if is_instance_valid(c):
+		t.check(c.told.get("suit")==offer.id and c.told.has("lifted"),"the paid sleeve took its original plate, got "+str(c.told.keys()))
+	return c
+
+
 func _guard_pass(case_: String) -> void:
-	var m := await duel({"wands":[0,2 if case_=="wand" else 0]})
+	var opts := {"wands":[0,2 if case_=="wand" else 0],"foe":"still"}
+	# Raise is a lab/story ending. Keep the same paid stroke and the full roster.
+	var m := await lab_match(BOOK[ID],opts) if case_=="full" else await duel(opts)
 	await lane(m,5.94,5.0)
 	var me := m.wizard(0).f
 	var f := m.wizard(1).f
@@ -86,7 +103,8 @@ func _guard_pass(case_: String) -> void:
 			if who==f:
 				shoves.append(info))
 	var form := "raise" if case_=="full" else "bolt"
-	var c := await cast_pair(m,BOOK[ID],form,f.torso.global_position,0.23,1)
+	var aim := foot_of(f)-Vector3(1.6,0,0.8) if form=="raise" else f.torso.global_position
+	var c := await cast_pair(m,BOOK[ID],form,aim,0.23,1)
 	if windy_paid(c,ID,form):
 		var notes: Dictionary = c.told
 		if case_ in ["empty","full"]:

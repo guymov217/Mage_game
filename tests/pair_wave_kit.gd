@@ -364,7 +364,11 @@ func _form(id: String, form: String) -> void:
 	# its 0.53 m footing check falls on the z=3.5 column itself.
 	# Blink's first flank is 2.27 * sin(0.704) m toward the column.
 	# Its Rune entrant must reach and hold an open stance through the warning.
-	var wide_exit := (id=="patchwork" and form in ["bolt","rune"]) or (id=="ceiling_drop" and form in ["bolt","beam","wall","rune","raise"]) or (id=="prop_drop" and form in ["bolt","beam","wall","rune","raise"]) or (id=="blink_beast" and form=="rune") or (id in ["false_gate","recall"] and form=="nova") or (id=="wound_siphon" and form in ["bolt","beam","burst","raise","rune"]) or (id in ["implosion","pantry_thorns"] and form=="raise")
+	# The side lane is clear of the low bell beside the centre paving.
+	# These runes still require a free line to the ground and a later crossing.
+	var clear_rune := form=="rune" and id in ["rebel_plate","tidal_joint","falling_star","glance","silvering","light_puppet"]
+	var guard_wall := form=="wall" and id in ["iron_guard","lamp_guard"]
+	var wide_exit := clear_rune or guard_wall or (id=="patchwork" and form in ["bolt","rune"]) or (id=="ceiling_drop" and form in ["bolt","beam","wall","rune","raise"]) or (id=="prop_drop" and form in ["bolt","beam","wall","rune","raise"]) or (id=="blink_beast" and form=="rune") or (id in ["false_gate","recall"] and form=="nova") or (id=="wound_siphon" and form in ["bolt","beam","burst","raise","rune"]) or (id in ["implosion","pantry_thorns"] and form=="raise")
 	if id=="wound_siphon" and form=="burst":
 		# Meet the middle aperture at its actual travel distance.
 		close_gap = float(Tuning.value("lab.wound_siphon").blast_m)
@@ -402,7 +406,7 @@ func _form(id: String, form: String) -> void:
 	var whole := _voxels(f)
 	var open_before := _open_cells(f)
 	var spot := foot if form in ["rune", "raise"] else (foot - Vector3(1.0, 0, 0) if form == "wall" else f.torso.global_position)
-	var prop_wall := form == "wall" and id in ["giant_prop", "marching_prop", "usurp", "lost_blade", "furniture_door", "iron_coat", "lucky_prop", "twin_fall", "spark_skip"]
+	var prop_wall := guard_wall or form == "wall" and id in ["giant_prop", "marching_prop", "usurp", "lost_blade", "furniture_door", "iron_coat", "lucky_prop", "twin_fall", "spark_skip"]
 	var perch_wall := perch and form=="wall"
 	# The wet posts arm at 0.47 s, before the half-second entry.
 	# Keep the fighter outside until entry so it cannot erase the first impulse.
@@ -413,7 +417,7 @@ func _form(id: String, form: String) -> void:
 		f.teleport(foot + Vector3.RIGHT * 2.0, true)
 	if form == "rune":
 		# The water rune alone can reach beyond 2.4 m. Start in the opposite lane.
-		if id in ["late_arc","barrel_skid","steered_prop","junk_heap","blink_beast"]:
+		if clear_rune or id in ["late_arc","barrel_skid","steered_prop","junk_heap","blink_beast"]:
 			_arc_stance(f, foot + Vector3(0, 0, -4.4))
 		else:
 			f.teleport(foot + Vector3(0, 0, -4.4), true)
@@ -509,7 +513,7 @@ func _form(id: String, form: String) -> void:
 				# Cross beyond the centre so the rolling barrel has a
 				# horizontal heading before its jet starts.
 				_arc_stance(f,foot+Vector3.RIGHT*0.76)
-			elif id in ["late_arc","steered_prop","junk_heap","blink_beast"]:
+			elif clear_rune or id in ["late_arc","steered_prop","junk_heap","blink_beast"]:
 				_arc_stance(f, foot)
 			else:
 				f.teleport(foot, true)
@@ -1009,12 +1013,20 @@ func distinct_walls(batch: Array) -> void:
 			_approach_stock(m.court,foot_of(m.wizard(0).f),Vector3.RIGHT)
 			await Kit.steps(self,2)
 		var centre := m.wizard(1).f.torso.global_position.slide(UP) - Vector3.RIGHT * 2.0
+		if id=="iron_guard":
+			# The silhouette suite has no per-actor lane builder.
+			# Offer real iron away from the intended wall footprint.
+			var dish := _conductor_dish(m.court,foot_of(m.wizard(0).f)+UP*0.105,Vector3.FORWARD)
+			await Kit.steps(self,3)
+			t.check(is_instance_valid(dish) and not dish.broken,"a loose iron carrier for the gate")
 		if id=="live_conductor":
 			var origin: Vector3 = m.wizard(0).f.torso.global_position
 			_conductor_dish(m.court,origin,(centre-origin).slide(UP).normalized())
 			await Kit.steps(self,3)
 		var c := await cast_pair(m, BOOK[id], "wall", centre)
 		await Kit.steps(self, 42)
+		if id=="iron_guard" and is_instance_valid(c):
+			t.check(c.told.has("suit") and c.told.has("barricade") and is_instance_valid(c.gate),"the paid iron gate exists before sampling")
 		if id=="junk_heap" and is_instance_valid(c):
 			t.check(c.told.has("woke") and c.told.get("weight",0.0)>0.0, id+" wall has a real carrier")
 		if not t.check(is_instance_valid(c) and c.spec.form == "wall", id + " wall is standing"):
