@@ -145,22 +145,7 @@ func test_the_pane_behind_a_paid_entry_pays_once_and_cuts_the_link() -> void:
 	var behind := gravity_hits(m,second,ORDER)
 	if t.check(is_instance_valid(guard) and DuelWard.covers(second,dir),"the second opponent raised a real pane facing the shot"):
 		var start := guard.strikes.size()
-		var c: Node
-	if case_=="ally":
-		# cast_pair normally sights seat one while drawing. Here it is an
-		# ally, so acquire the nearer hostile torso before and after the draw.
-		var ci: CasterInput = m.inputs[0]
-		m.casters[0].pool.mana = Tuning.f("mana.max")
-		aim_at(m,first.torso.global_position)
-		await draw_until(m.court,m.casters[0],BOOK[ID],"bolt",func(hand: int) -> Stroke: return pair_stroke(m,BOOK[ID],"bolt",0.23,hand))
-		if ci.charged():
-			await Kit.steps(self,1)
-			aim_at(m,first.torso.global_position)
-			await tap(m.court,ci.wand_hand())
-			await Kit.steps(self,1)
-			c = pairs_of(m).last
-	else:
-		c = await cast_pair(m,BOOK[ID],"bolt",first.torso.global_position,0.23,1)
+		var c := await cast_pair(m,BOOK[ID],"bolt",first.torso.global_position,0.23,1)
 		if windy_paid(c,ID,"bolt"):
 			var notes: Dictionary = c.told
 			await Kit.steps(self,8)

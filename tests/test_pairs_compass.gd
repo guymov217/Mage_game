@@ -28,7 +28,8 @@ func test_a_moving_rival() -> void:
 
 
 func _turn(case_: String) -> void:
-	var m := await duel()
+	# The courtyard itself has iron grates within the nine metre search.
+	var m := await duel({"arena":"lake"} if case_=="dust" else {})
 	await lane(m,6.23,5.0)
 	var f := m.wizard(1).f
 	f.set_armor_pieces([] if case_=="bare" else ["lorica","manica"])
@@ -47,8 +48,11 @@ func _turn(case_: String) -> void:
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position,0.23,1)
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
+		var cap: float = c.cfg.impulse_cap
 		if t.check(await until(HZ,func():return notes.has("pressure")),"the optic really reaches a body"):
 			var id := f.get_instance_id()
+			if case_=="dust":
+				t.check(piece.mass_kg<Tuning.f("combo.compass.min_mass") and notes.has("no_pole"),"the real filings leave no usable iron pole")
 			if case_ in ["bare","dust"]:
 				await Kit.steps(self,5)
 				t.check(not notes.has("rotated") and not f.has_meta(&"ord_compass"),"no free control from flesh or filings")
@@ -76,7 +80,7 @@ func _turn(case_: String) -> void:
 					await Kit.steps(self,ceili(Tuning.f("combo.compass.hold_s")*HZ)+2)
 				else:
 					await Kit.steps(self,3)
-				t.check(not f.has_meta(&"ord_compass") and float(q.spent)<=float(c.cfg.impulse_cap)+0.001,"the hold ends with a bounded angular impulse")
+				t.check(not f.has_meta(&"ord_compass") and float(q.spent)<=cap+0.001,"the hold ends with a bounded angular impulse")
 				if is_instance_valid(camera):
 					t.check(is_equal_approx(aim,camera.yaw),"no camera turn")
 			t.eq(hits.size(),1,"one light blow")

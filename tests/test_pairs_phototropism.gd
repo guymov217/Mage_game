@@ -102,13 +102,16 @@ func test_a_living_root_reaches_a_limb_and_the_ledger_counts_one_hold_only() -> 
 	var m := await duel()
 	await lane(m,5.91,5.0)
 	var f := m.wizard(1).f
-	var spot := f.torso.global_position-Vector3.UP*0.53
-	var root := _seed(m,spot+Vector3.BACK*1.21)
-	root.add(spot-Vector3.BACK*1.41)
+	# Both loose tips must see the struck limb, away from the column.
+	var spot := f.torso.global_position-Vector3.UP*0.21
+	var root := _seed(m,spot+Vector3.BACK*1.12)
+	root.add(spot+Vector3.LEFT*1.28+Vector3.BACK*0.48)
+	t.check(root.pos.size()==2 and root.state[0]==LiveStem.GREEN and root.state[1]==LiveStem.GREEN,"two living tips")
 	var hits := gravity_hits(m,f,ORDER)
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
+		print("TWO_TIPS bent=",notes.get("bent",0)," stems=",root.pos," marks=",notes.keys())
 		if t.check(notes.get("bent",0)==2 and notes.has("lash"),"both plant points bent to a single light"):
 			var q: Dictionary = c.knots[f.get_instance_id()]
 			t.check(q.g.span>float(c.cfg.seed_s) and c.knots.size()==1 and q.p==notes.scratched and not notes.has("sprout"),"one strong grip on the actual scratched limb")

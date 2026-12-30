@@ -91,7 +91,11 @@ func test_the_actual_local_camera_and_aim_follow_the_robe_while_drawing_stays_fr
 	_watch(m,m.wizard(0).f.torso.global_position,true)
 	var yaw := cam.yaw
 	var pitch := cam.pitch
-	var other: Vector3 = m.inputs[0].cam.look_dir()
+	# The shot deliberately aims the attacker's camera twice. Compare
+	# against its free direction at release, before any sustained pull.
+	var fired := []
+	m.casters[0].cast.connect(func(ev: CastEvent) -> void:
+		fired.append({"ev":ev,"free":m.inputs[0].cam._free_direction()}),CONNECT_ONE_SHOT)
 	var hits := gravity_hits(m,f,ORDER)
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
@@ -104,7 +108,8 @@ func test_the_actual_local_camera_and_aim_follow_the_robe_while_drawing_stays_fr
 			var toward := cam.global_position.direction_to(q.point)
 			t.check(aim.angle_to(toward)<cam._free_direction().angle_to(toward) and -cam.global_basis.z.dot(aim)>0.999,"same effective aim and rendered look")
 			t.check(cam.flat_forward().dot(aim.slide(UP).normalized())>0.999,"walking follows the same view")
-			t.check(cam.yaw==yaw and cam.pitch==pitch and other.is_equal_approx(m.inputs[0].cam.look_dir()),"raw look and other viewer unaffected")
+			t.check(cam.yaw==yaw and cam.pitch==pitch,"untouched raw yaw and pitch on the viewer")
+			t.check(fired.size()==1 and fired[0].ev==c.ev and (fired[0].free as Vector3).is_equal_approx(m.inputs[0].cam.look_dir()) and not m.wizard(0).f.has_meta(&"ord_fixation"),"the attacking camera keeps its own release aim")
 			ci.begin(ci.wand_hand())
 			var at := ci.pen
 			var rel := Vector2(23,-8)

@@ -119,10 +119,24 @@ func test_a_frozen_shin_can_shatter_but_a_thawed_one_only_staggers() -> void:
 			await Kit.steps(self,ceili((Tuning.f("matter.chill_s")+0.19)*HZ))
 		var shin: VoxelPart = RuneTrap.shins_of(f)[0]
 		var hits := gravity_hits(m,f,ORDER)
-		var c := await cast_pair(m,BOOK[ID],"bolt",shin.global_position)
+		# Track the real joint through the draw. Reacquire after the long
+		# thaw interval and the caster's final stance change.
+		var ci: CasterInput = m.inputs[0]
+		m.casters[0].pool.mana = Tuning.f("mana.max")
+		aim_at(m,f.torso.global_position)
+		await draw_until(m.court,m.casters[0],BOOK[ID],"bolt",func(hand: int) -> Stroke: return pair_stroke(m,BOOK[ID],"bolt",0.23,hand))
+		var c: Node
+		if ci.charged():
+			await Kit.steps(self,6)
+			t.check((shin.frozen_until>VoxelPart.clock())!=thaw,"actual cold or thawed joint at release")
+			aim_at(m,shin.global_position)
+			await tap(m.court,ci.wand_hand())
+			await Kit.steps(self,1)
+			c = pairs_of(m).last
 		if windy_paid(c,ID,"bolt"):
 			var notes: Dictionary = c.told
 			await Kit.steps(self,5)
+			print("SHIN_SHOT thaw=",thaw," target=",shin.part_name," hits=",hits.size()," part=",hits[0].part.part_name if not hits.is_empty() else "none"," marks=",notes.keys())
 			if t.check(hits.size()==1,"one optical pit"):
 				var p: VoxelPart = hits[0].part
 				t.check((p.severed or p.missing)==(not thaw) and notes.has("snapped")==(not thaw),"only the contacted frozen part can shatter")
