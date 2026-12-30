@@ -13,8 +13,9 @@ extends Node
 ##   over        RoundRules said it: a body out (every Fighter.died cause, "hands", "ring_out"; simultaneous: a draw) or the
 ##               time (fewer voxels lost wins, "time"; equal within duel.time_tie_voxels: "draw", nobody scores). Holds
 ##               "round_over" on both, strokes cancelled ("round"), charged spells dropped; the beat runs in slow motion
-##               through FeelService.base_time_scale for duel.round_end_slowmo_s (offline only); DuelReplay plays the last
-##               duel.replay_s from the loser's camera (windowed); duel.between_rounds_s later the next round is built.
+##               through FeelService.base_time_scale for duel.round_end_slowmo_s (offline only,
+##               none with reduced motion; in an offline party room the loser lands before anything else: landing_beat.gd);
+##               DuelReplay plays the last duel.replay_s from the loser's camera (windowed); duel.between_rounds_s later the next round is built.
 ##   match_over  a score reached rounds_to_win, or max_rounds rounds were played: the higher score wins, an equal score is
 ##               a drawn match (match_ended(-1, score)). Draw-draw-draw is a drawn match at 0-0.
 ## Rebuild (the statics outlive a court, docs/tech/duel_core.md 1.8): the old court is freed, one frame passes (its
@@ -72,6 +73,8 @@ var last_contacts := {}
 var first_matches := true          ## the player's first duel.final_test_caption_matches matches (the HUD's caption)
 var _building := false
 var _slowmo := false
+var beat: RefCounted               ## landing_beat.gd: offline party rooms only, null everywhere else
+var _beat_over := true             ## false: the half-second beat is done, and what follows it waits for him to land
 
 
 ## The Great Hall has no replay schema or network ID. The library is
@@ -383,6 +386,8 @@ func _next_round() -> void:
 	_feel_setup()
 	SpellLabel.policy = "duel"
 	c.rules.round_over.connect(_on_round_over)
+	beat = load("res://scripts/duel/landing_beat.gd").attach(self)
+	_beat_over = true
 	if opts.players > 2 or opts.coop:
 		c.rules.wizard_out.connect(_eliminated)
 	# No ordinary replay can represent a counter return or the exam summons.
@@ -500,6 +505,8 @@ func _physics_process(dt: float) -> void:
 	# though the bodies are moving in slow motion during that beat.
 	phase_t += (1.0 / Engine.physics_ticks_per_second) if phase == "over" else dt
 	step_n += 1
+	if beat != null and phase in ["fight", "final_test", "over"]:
+		beat.step(dt)
 	match phase:
 		"bow":
 			if not bowed.has(false) or phase_t >= Tuning.f("duel.bow_timeout_s") - 1e-6:
@@ -524,10 +531,15 @@ func _physics_process(dt: float) -> void:
 				var fs := _feel()
 				if fs != null:
 					fs.base_time_scale = 1.0
+				_beat_over = false
+			if not _beat_over and not (beat != null and beat.waiting()):
+				_beat_over = true
 				if decided:
 					_end_match()
 				elif replay != null and not headless():
 					replay.play(int(last.get("loser_slot", -1)), _decisive())
+					if beat != null:   # (it keeps its pace and its end: it comes in where it would have been by now)
+						replay.play_t = maxf(0.0, phase_t - Tuning.f("duel.round_end_slowmo_s")) * replay.tape_s() / maxf(between_s(), 0.001)
 			if not decided and phase_t >= Tuning.f("duel.round_end_slowmo_s") + between_s() - 1e-6:
 				_next_round()
 
@@ -699,7 +711,7 @@ func _on_round_over(winner_slot: int, loser_slot: int, cause: String) -> void:
 	_log("round_over", {"winner": winner_slot, "loser": loser_slot, "cause": cause, "voxels_lost": info.voxels_lost})
 	_slowmo = true
 	var fs := _feel()
-	if fs != null and not networked:
+	if fs != null and not networked and not court.prefers_reduced_motion():
 		fs.base_time_scale = Tuning.f("duel.round_end_slowmo_scale")
 	round_ended.emit(info)
 

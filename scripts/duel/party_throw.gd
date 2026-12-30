@@ -36,9 +36,10 @@ static func aimed(m: DuelMatch, slot: int, strength: float) -> Vector3:
 ## a brush along a wall, or the loss of velocity when a prop splinters.
 ## `furniture`: only the social courts' marked breakables, met on any face
 ## (a table's lip or its top too). They stand on the floor by themselves, so
-## the masonry's seam test has nothing to tell apart there.
-static func contact(f: Fighter, incoming: Vector3, wall_only: CollisionObject3D = null, min_speed := 2.4, furniture := false) -> Dictionary:
-	if not is_instance_valid(f) or not f.alive or f.untouchable or not incoming.is_finite() or not is_finite(min_speed):
+## the masonry's seam test has nothing to tell apart there. `dead`: a man
+## already out, for the live landing.
+static func contact(f: Fighter, incoming: Vector3, wall_only: CollisionObject3D = null, min_speed := 2.4, furniture := false, dead := false) -> Dictionary:
+	if not is_instance_valid(f) or f.alive == dead or f.untouchable or not incoming.is_finite() or not is_finite(min_speed):
 		return {}
 	min_speed = maxf(min_speed, 0.0001)
 	if incoming.length_squared() < min_speed * min_speed:
