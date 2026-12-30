@@ -125,12 +125,60 @@ func _new_tool() -> Tool:
 	return Tool.new()
 
 
+# A large sender can fill every ordinary slot. Try one ring inside the
+# same warning, without moving the marker or changing who may be struck.
+func _reply_foot(q: Dictionary,ids: Array[RID]) -> Vector3:
+	if not is_instance_id_valid(int(q.single)):
+		return Vector3.INF
+	var sender := instance_from_id(int(q.single)) as Fighter
+	var at: Vector3 = q.at
+	if not is_instance_valid(sender) or not sender.alive or not eligible(sender,int(q.single)) or flat_gap(sender,at)>float(q.r):
+		return Vector3.INF
+	var offset := minf(1.22,float(q.r)-0.31)
+	if offset<=0.71:
+		return Vector3.INF
+	var world := get_world_3d().direct_space_state
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.46,0.56,0.38)
+	var path := PhysicsShapeQueryParameters3D.new()
+	path.shape = box
+	path.exclude = ids
+	var centre := at+UP*0.47
+	path.transform = Transform3D(Basis.IDENTITY,centre)
+	path.collision_mask = MASK
+	if not world.intersect_shape(path,1).is_empty():
+		return Vector3.INF
+	for i in 8:
+		var delta := (-flat_aim()).rotated(UP,TAU*i/8.0)*offset
+		var base := at+delta
+		var floor_hit := world.intersect_ray(PhysicsRayQueryParameters3D.create(base+UP*0.19,base-UP*0.17,MASK,ids))
+		if floor_hit.is_empty() or floor_hit.normal.y<0.67 or absf(floor_hit.position.y-at.y)>0.12:
+			continue
+		if sky and not world.intersect_ray(PhysicsRayQueryParameters3D.create(base+UP*0.09,base+UP*float(cfg.drop_m),MASK,ids)).is_empty():
+			continue
+		# Sweep the full box through scenery, with body clearance at rest.
+		path.transform = Transform3D(Basis.IDENTITY,centre)
+		path.collision_mask = MASK
+		path.motion = delta
+		var travel := world.cast_motion(path)
+		if travel.is_empty() or travel[0]<1.0:
+			continue
+		path.motion = Vector3.ZERO
+		path.collision_mask = MASK|VoxelPart.LAYER_BODY
+		path.transform = Transform3D(Basis.IDENTITY,centre+delta)
+		if world.intersect_shape(path,1).is_empty():
+			return centre+delta
+	return Vector3.INF
+
+
 func _open(q: Dictionary) -> void:
 	if committed or q.lifted or q.frozen or not _fresh(q):
 		return
 	var tool := _new_tool()
 	var ids: Array[RID] = [q.item.body.get_rid()]
 	var spot := tool.fit(self,q.at+UP*0.47,ids)
+	if not spot.is_finite() and spec.form=="imbue" and int(q.single)!=0:
+		spot = _reply_foot(q,ids)
 	if not spot.is_finite() or not Slots.enough(self) or not Supply.take(self,q.item):
 		tool.free()
 		note("lost")

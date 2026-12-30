@@ -150,39 +150,35 @@ func test_coat_stops_a_light_edge_then_reverse_glyph_takes_the_metal_off() -> vo
 		var origin := Vector3.INF
 		var target := Vector3.INF
 		var world := p.get_world_3d().direct_space_state
-		var tested := 0
-		var reached := 0
+		# A thin centre ray may clear the sleeve while a real blade
+		# catches it. Use the flight system's exact thickness and sweep
+		# without releasing anything until the approach is clear.
+		var guide := SolidPieces.Piece.new()
+		guide.caster = enemy
+		guide.radius = clampf(0.039*SolidPieces.rf("sweep.radius_k"),SolidPieces.rf("sweep.radius_min_m"),SolidPieces.rf("sweep.radius_max_m"))
 		for cell: int in q.live:
 			if not c._solid(q,cell):
 				continue
 			var lp: Vector3 = q.live[cell]
 			var site := p.to_global(lp)
-			# The selected real garment patch is not necessarily on the
-			# front face. Approach the actual nearest exposed voxel.
-			for outward: Vector3 in [lp.normalized(),Vector3.FORWARD,Vector3.BACK,Vector3.LEFT,Vector3.RIGHT,Vector3.UP,Vector3.DOWN]:
-				if lp.dot(outward)<=0.0:
-					continue
-				tested += 1
-				var away := (p.global_basis*outward).normalized()
-				var start := site+away*0.57
-				var ray := PhysicsRayQueryParameters3D.create(start,site-away*0.33,VoxelPart.LAYER_BODY|VoxelPart.LAYER_WORLD)
-				ray.hit_from_inside = true
-				var first: Dictionary = world.intersect_ray(ray)
-				if first.is_empty() and not p.voxels_within(lp,0.08*f.S,1).is_empty() and not origin.is_finite():
-					# The projectile also probes exposed living voxels between hull shapes.
-					origin = start
-					target = site
-				if first.get("collider")!=p:
-					continue
-				reached += 1
-				var surface: Vector3 = first.position
-				var normal: Vector3 = first.normal
-				var score := site.distance_to(surface)+0.04*(1.0-normal.dot(away))
-				if score<best and normal.dot(away)>0.56 and start.distance_to(surface)>0.22:
-					best = score
-					origin = start
-					target = site
-		print("IRON_AIM torso=",p.half_ext," test=",tested," reached=",reached," closest=",best," radius=",0.095*f.S," first=",q.live.values()[0])
+			var outward := Vector3.BACK if lp.z>0.0 else Vector3.FORWARD
+			var away := (p.global_basis*outward).normalized()
+			guide.pos = site+away*0.57
+			guide.vel = -away*25.7
+			if not m.court.solid.overlap(world,guide).is_empty():
+				continue
+			var first: Dictionary = m.court.solid.sweep(world,guide,-away*0.82)
+			if first.get("collider")!=p:
+				continue
+			var surface: Vector3 = first.point
+			var normal: Vector3 = first.normal
+			var diff := site.distance_to(surface)
+			var score := diff+0.14*absf(lp.x)+0.08*absf(lp.y)+0.04*(1.0-normal.dot(away))
+			if score<best and diff<0.095*f.S and normal.dot(away)>0.56 and guide.pos.distance_to(surface)>0.22:
+				best = score
+				origin = guide.pos
+				target = site
+		print("IRON_AIM torso=",p.half_ext," score=",best," radius=",0.095*f.S," local=",p.to_local(target) if target.is_finite() else Vector3.INF)
 		if not t.check(origin.is_finite() and target.is_finite(),"open approach to the live mail"):
 			await Kit.close(self,m)
 			return

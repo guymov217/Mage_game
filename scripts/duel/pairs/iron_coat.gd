@@ -84,7 +84,17 @@ func _wrap(f: Fighter,p: VoxelPart,at: Vector3,k: float,self_mail: bool) -> void
 		cloth = ClothLayer.surface(p)
 		if not is_instance_valid(cloth) or not cloth.live():
 			return
-		for i: int in cloth.lay.near(lp,radius):
+		# Spatial buckets start at the outside sleeve. Centre self-mail
+		# on the torso before applying the unchanged cloth eligibility and cap.
+		var nearby: Array[int] = []
+		for index: int in cloth.lay.near(lp,radius):
+			nearby.append(index)
+		if self_mail and spec.form=="imbue":
+			nearby.sort_custom(func(a: int,b: int) -> bool:
+				var da: float = cloth.lay.pos[a].distance_squared_to(lp)
+				var db: float = cloth.lay.pos[b].distance_squared_to(lp)
+				return a<b if da==db else da<db)
+		for i: int in nearby:
 			if cloth.is_cloth(i) and not cloth.opened(i) and cloth.over_live(i):
 				live[i] = cloth.lay.pos[i]
 				if live.size()>=cap:
