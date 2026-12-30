@@ -176,7 +176,7 @@ static func _contact(a: Creature, at: Vector3) -> Dictionary:
 	var wand := hand
 	if m.stage == 0:
 		wand.y = minf(hand.y,a.director.player().y-0.3)   # (pointed at a root by his feet it hangs much lower than when he rests it)
-	var hit: Dictionary = line(a,wand,at,float(cfg().way.fist_m)).hit
+	var hit: Dictionary = line(a,wand,at,float(cfg().way.root_fist_m if m.stage == 0 else cfg().way.fist_m)).hit
 	m.clear = [a.age,at,hit,m.stage,hand]
 	return hit
 

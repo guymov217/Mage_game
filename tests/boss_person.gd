@@ -27,6 +27,10 @@ func _watch(d: CreatureDirector) -> void:
 	if immortal and not stopped and is_instance_valid(d) and not d.finished:
 		var f = d.wizard.f
 		f.blood = 100.0
+		var g = d.active[0].memory.get("ground") if not d.active.is_empty() else null
+		if is_instance_valid(g):
+			for h: Dictionary in g.list:
+				h.J = minf(h.J,0.5)   # (it is felt and counted, and takes nothing off him)
 		for part: VoxelPart in [f.torso,f.head]:
 			if is_instance_valid(part):
 				part.hp = 100.0
@@ -38,9 +42,9 @@ func _progress(d: CreatureDirector) -> Array:
 		return ["over"]
 	var m: Dictionary = d.active[0].memory
 	var out := [str(view._rounds()),d.clue.step.get("done",[]).duplicate(true)]
-	for key: String in ["stage","act","claimed","cracks","candles","half","answered","seal","shards","pane","rounds","fuel","half","worn","cut","sealed","fed"]:
+	for key: String in ["stage","correct","act","claimed","cracks","candles","half","answered","seal","shards","pane","rounds","fuel","half","worn","cut","sealed","fed"]:
 		if m.has(key):
-			out.append(str(m[key]).left(80))
+			out.append(key+"="+str(m[key]).left(80))
 	return out
 
 
@@ -79,7 +83,7 @@ func _ask_page(d: CreatureDirector) -> void:
 
 func _did(d: CreatureDirector, what: String, extra := {}) -> void:
 	var now := _progress(d)
-	extra.merge({"t":_seconds(),"goal":told.get("goal",""),"did":what,"on":now != told_done,"after_s":snappedf(_seconds()-told_at,0.1),"rounds":now[0]})
+	extra.merge({"t":_seconds(),"goal":told.get("goal",""),"did":what,"on":now != told_done,"after_s":snappedf(_seconds()-told_at,0.1),"rounds":now[0],"state":now.slice(2)})
 	_say("BOSS_DID",extra)
 
 
