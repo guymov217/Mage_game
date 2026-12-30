@@ -89,6 +89,9 @@ func _draw_in(q: Dictionary,dt: float) -> void:
 		if gap.length()>float(cfg.radius_m) or not sees(q.mid,from):
 			q.pulls.erase(id)
 			continue
+		# Give the wall's first arc time to kick before the pull reverses it.
+		if spec.form=="wall" and q.root.f==f and age-float(q.born)<0.06:
+			continue
 		gap = gap.slide(UP)
 		if gap.length()<0.075:
 			continue

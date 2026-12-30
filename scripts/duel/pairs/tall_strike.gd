@@ -115,7 +115,9 @@ func _highest(q: Dictionary,forecast := false) -> Dictionary:
 		if top.y<=float(best.y) or not _in_disc(q,top):
 			continue
 		var air := top+UP*0.04
-		if sees(air,Vector3(air.x,q.at.y+float(cfg.drop_m),air.z)) and sees(q.at+UP*0.13,air+air.direction_to(q.at).slide(UP)*(box.size.slide(UP).length()*0.57)):
+		# A tall conductor can hide its own crown. Ignore only its body on approach.
+		var approach := PhysicsRayQueryParameters3D.create(q.at+UP*0.13,air,MASK,[prop.get_rid()])
+		if sees(air,Vector3(air.x,q.at.y+float(cfg.drop_m),air.z)) and get_world_3d().direct_space_state.intersect_ray(approach).is_empty():
 			best = {"y":top.y,"at":top,"kind":"rod","f":null,"p":null}
 	return best
 
