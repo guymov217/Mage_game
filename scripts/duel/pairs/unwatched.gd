@@ -151,6 +151,12 @@ var board_wait := {}
 var slipper_fx := []
 
 
+# Room arrivals recheck the real opponent when the queue drains.
+# A stolen chair still has to pass the pilot and origin receipt below.
+func eligible(f: Fighter) -> bool:
+	return Garden.opponent(self,f)
+
+
 func _board_result(h: HitEvent,f: Fighter,p: VoxelPart,res: Dictionary) -> void:
 	if not board_wait.has(h):
 		return
