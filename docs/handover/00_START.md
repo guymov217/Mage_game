@@ -10,7 +10,7 @@ Read the latest private Git checkpoint first. Use the local delivery log to avoi
 
 ## Camera checks
 
-Use the courtyard’s own light settings when checking an effect fed by a lamp. A bright floor can hide a beam. Keep the original recording and the visibility threshold. If the incoming beam overlaps its reflection in the overhead view, inspect a lower angle with the same effects active. Carry successful views forward and repeat only the missing angle.
+Use the courtyard’s own light settings when checking an effect fed by a lamp. A bright floor can hide a beam. Keep the original recording and the visibility threshold. If the incoming beam overlaps its reflection in the overhead view, inspect a lower angle with the same effects active. Carry successful views forward and repeat only the missing angle. When two beams overlap, make sure the new angle keeps the caster, the target and both paths in view through impact. For a video that ends partway through a group, carry the remaining orders into the next video. Confirm chapter order, captions, sound and full playback before recording delivery.
 
 ## Rules for each completed task
 
