@@ -30,7 +30,9 @@ static func join(b: DuelBot) -> RefCounted:
 	s.bot = b
 	s.home = u
 	s.cfg = Tuning.value("pairs.bot")
-	s.draws = b.get("exam") == null
+	# In the Ray lesson, even waiting is intentional. A pair chosen
+	# while the pupil draws can leave no time for the responding Ray.
+	s.draws = b.get("exam") == null and (u.duel == null or not u.duel.ray_lesson())
 	s.rng.seed = hash([b.seed_value, b.wizard.slot, "pairs"])
 	return s
 
@@ -91,6 +93,9 @@ func attack(me: Dictionary, foe: Dictionary, symbols: Array, plain: Dictionary) 
 		plan["gate_floor"] = true
 	if pick.form == "bolt" and bool(pick.get("instant", false)):
 		plan["instant_subject"] = ids[0]
+	elif pick.form == "bolt" and pick.pair in ["blood+air", "ice+arcane"]:
+		# Our own intended recipe, before the recognizer reads the hand.
+		plan["ordered_bolt"] = pick.pair
 	return plan
 
 

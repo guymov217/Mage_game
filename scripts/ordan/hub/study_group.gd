@@ -25,7 +25,7 @@ var hint := false
 var selected := 1    # screen order, independent of the answer
 var slate: Slate
 var welcome := ""
-var on_way := false                # this class is the step the gold star is for: after it, the star moves on
+var on_way := false                # Keep the story compass on its objective after an incidental class.
 
 
 func setup(i: int) -> void:

@@ -107,7 +107,7 @@ func test_wet_sap_frees_a_real_shin_after_the_latch() -> void:
 	if await _contact(a):
 		t.check(is_equal_approx(m.spark_until-m.spark_at,3.0) and not m.has("ankle")
 			and m.drag_until==0.0 and not d.has_effect("tremor"),"wet conduction releases the physical pull")
-		t.check(m.stage==0 and m.heart_hits==0,"water and lightning solve no part of the jar")
+		t.check(m.stage==1 and m.heart_hits==0,"water and lightning loosen a root and tear it, as any two spells do")
 	await _close(d)
 
 

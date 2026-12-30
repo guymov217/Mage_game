@@ -85,6 +85,8 @@ static func play(parent: Node, a: int, b: int, sd: int, seconds: float, beginner
 	if u != null:
 		if pair_menu != null:
 			u.set_meta(&"bot_pair_menu", pair_menu.duplicate())
+		if pair_menu == ["sound+light"] and OS.get_environment("ORDAN_WET_LANE") == "1":
+			_wet_lane(m, u, left, right, sd)
 		# A paid shot may miss without ever emitting a contact or an art cue.
 		# UniquePairs attaches the event and slot before parenting each shot.
 		u.child_entered_tree.connect(func(c: Node) -> void:
@@ -115,6 +117,56 @@ static func play(parent: Node, a: int, b: int, sd: int, seconds: float, beginner
 			hits, result.mana, result.wards, result.get("voxels_lost", [])])
 	await Kit.close(parent, m)
 	return result
+
+
+## The starting lane alone is wet. Player-sized puddles ground themselves,
+## expire and react to other spells. Nobody acquires a direct status here.
+static func _wet_lane(m: DuelMatch, u: Node, left: DuelBot, right: DuelBot, sd: int) -> void:
+	var water: Node = u.water_floor
+	m.phase_changed.connect(func(phase: String, _round: int) -> void:
+		if phase != "fight":
+			return
+		var a: Vector3 = left.wizard.f.torso.global_position.slide(Vector3.UP)
+		var b: Vector3 = right.wizard.f.torso.global_position.slide(Vector3.UP)
+		var dry: bool = not u.soaked(a) and not u.soaked(b) and water.pools.is_empty()
+		for at: Vector3 in [a, b]:
+			var toward := at.direction_to((a + b) * 0.5)
+			for step in 4:
+				water.splash_at(at + toward * (float(step) * 1.65))
+		var patches := []
+		for p: Dictionary in water.pools:
+			patches.append([p.at.x, p.at.y, p.at.z, p.r, p.left])
+		print("WATER_LANE ", JSON.stringify({"seed": sd, "dry": dry, "standing": [water.wet_at(a), water.wet_at(b)], "patches": patches})))
+	for seat: DuelBot in [left, right]:
+		seat.acted.connect(func(entry: Dictionary) -> void:
+			if entry.what != "pair":
+				return
+			var seen: Dictionary = seat._seen.foe
+			var spot: Vector3 = (seen.pos as Vector3).slide(Vector3.UP)
+			print("WATER_PLAN ", JSON.stringify({"seed": sd, "slot": seat.wizard.slot, "other": seen.slot,
+				"pair": entry.pair, "why": entry.why, "clock": m.clock, "wet": water.wet_at(spot)})))
+	u.child_entered_tree.connect(func(node: Node) -> void:
+		if node is PairCast and node.ev.has_meta(&"unique_pair") and is_instance_valid(node.source):
+			var ev: CastEvent = node.ev
+			print("WATER_PAID ", JSON.stringify({"seed": sd, "slot": ev.slot, "cast": node.get_instance_id(),
+				"pair": node.spec.subject + "+" + node.spec.payload, "form": node.spec.form, "clock": m.clock,
+				"mana": [ev.mana_before, ev.mana_after]})))
+	u.said.connect(func(node: Node, event: String) -> void:
+		if not node is PairCast or event not in ["pressure", "paid_off", "bubble", "blink", "dry"]:
+			return
+		var other: Fighter = m.wizard(1 - node.ev.slot).f
+		var exact := true
+		if event == "paid_off":
+			exact = node.told[event] == other
+		elif event != "bubble":
+			exact = node.told[event] == other.get_instance_id()
+		print("WATER_EVENT ", JSON.stringify({"seed": sd, "cast": node.get_instance_id(), "clock": m.clock,
+			"event": event, "other": other.slot, "target": other.get_instance_id(), "exact": exact})))
+	m.court.hits.landed.connect(func(ev: HitEvent, f: Fighter, p: VoxelPart, res: Dictionary) -> void:
+		if ev.get_meta(&"pair", "") == "sound+light" and f.slot in [0, 1] and ev.caster_id == 1 - f.slot:
+			print("WATER_HIT ", JSON.stringify({"seed": sd, "slot": ev.caster_id, "other": f.slot, "clock": m.clock,
+				"target": f.get_instance_id(), "limb": p.get_instance_id() if is_instance_valid(p) else 0,
+				"momentum": ev.momentum(), "damage": float(res.get("dmg", 0.0))})))
 
 
 static func measure(parent: Node, a: int, b: int, beginner := false) -> Dictionary:

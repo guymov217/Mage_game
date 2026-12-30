@@ -1,6 +1,6 @@
 extends RefCounted
 ## The one next thing to do in the academy, read from the saves the lessons, the story, the seals and the trials already
-## keep (docs/tech/academy_guidance.md). Nothing here is a lock: it only says what the gold star hangs over.
+## keep (docs/tech/academy_guidance.md). Nothing here is a lock: it only says what the compass points to.
 const Lesson := preload("res://scripts/ordan/hub/lesson_panel.gd")
 const Course := preload("res://scripts/ordan/hub/academy_course.gd")
 const Exam := preload("res://scripts/ordan/hub/exam_board.gd")
@@ -13,11 +13,12 @@ const ASKS := ["I lost a page. Will you help me find it?", "The greenhouse canal
 	"The storm swallowed my stars. Can you calm it?", "A letter fell out of the atlas. Can you lift it?",
 	"Ink is rising in the vault. Come quickly!", "The moths are trapped in their hall. Set them free!",
 	"My reflection cast a spell at me. Will you look?", "Someone is still teaching in the empty lecture hall."]
-## The short class before a chapter (chapter -> school in Lesson.SUBJECTS), a breather that teaches what it needs.
-const CLASS_BEFORE := {1: 2, 2: 3, 3: 1, 4: 0}
-const CLASS_NAMES := ["Fire class", "Earth class", "Water class", "Air class"]
+## A class is called by what happened at its table, never by a school: the chapters that begin at the same tables use every
+## school, and a player who was told "Fire class" and then had to cast water thought he had read it wrong (Guy, 25 December).
+const CLASS_NAMES := ["The spilled ink", "The giant drop", "The burning sleeve", "The stuck paper box"]
 ## The four teachers in the court, by school: the only tables that offer a class of their own while the guide is on.
 const TEACHERS := 4
+const STORY := ["lesson", "chapter", "rector"]      # the kinds of step that make the one line of the story
 const PLACES := {14: "The Library", 13: "The Wand House", 6: "The Great Hall"}
 
 
@@ -33,7 +34,7 @@ static func set_enabled(on: bool) -> void:
 	Save.set_value("settings", prefs)
 
 
-## A new player is led by the hand (star, path, porter, lines) until the first chapter is read. After that the academy
+## A new player is led by the hand (the porter, the lines) until the first chapter is read. After that the academy
 ## only marks who is next, unless the player asks.
 static func newcomer() -> bool:
 	if Course.bookmark(0) == Course.pages(0) or Exam.graduated():
@@ -60,29 +61,21 @@ static func class_step(subject: int, station := -1) -> Dictionary:
 		"station": at, "chapter": -1, "subject": subject, "done": bool(Lesson.saved_seals() & (1 << subject)), "open": true}
 
 
-## Every step in order. "done" is finished, "open" is fit to be offered now or later.
+## Every step in order, one line from the first lesson to the diploma: what to do next is never a choice. The teachers' classes
+## are beside the way (at their tables and in the journal), not on it (Guy, 25 December: "two or three options opened and I do not know
+## what they are"). "done" is finished, "open" is fit to be offered now or later.
 static func steps() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var begun := Course.story_completed() > 0 or Course.checkpoint() > 0
 	out.append({"id": "lesson", "kind": "lesson", "title": "First lesson", "who": "", "place": "The Lab Tower", "station": -1,
 		"chapter": -1, "subject": -1, "done": bool(Save.get_value("first_lesson_done", false)), "open": not begun})
 	for i in Course.BOOK.size():
-		if CLASS_BEFORE.has(i):
-			var lesson := class_step(int(CLASS_BEFORE[i]))
-			lesson.open = Course.bookmark(i) == 0
-			out.append(lesson)
 		var station := int(GIVERS[i])
 		out.append({"id": "chapter_%d" % i, "kind": "chapter", "title": Course.TITLES[i], "who": who_at(station),
 			"place": place_of(station), "station": station, "chapter": i, "subject": -1,
 			"done": Course.bookmark(i) == Course.pages(i), "open": true})
 	out.append({"id": "rector", "kind": "rector", "title": "Academy seal", "who": "Academy Rector", "place": "The Great Hall",
 		"station": -1, "chapter": -1, "subject": -1, "done": Exam.graduated(), "open": true})
-	# A class passed over on the way comes back once the diploma is signed.
-	for i: int in CLASS_BEFORE:
-		if Course.bookmark(i) > 0:
-			var late := class_step(int(CLASS_BEFORE[i]))
-			if not late.done:
-				out.append(late)
 	for row: Array in [["trials", "Creature trials", Course.KEY], ["master", "Master trials", Course.MASTER]]:
 		out.append({"id": row[0], "kind": row[0], "title": row[1], "who": "", "place": "Courtyard", "station": -1, "chapter": -1,
 			"subject": -1, "done": Course.checkpoint(row[2]) >= Course.route().size(), "open": true})

@@ -18,9 +18,13 @@ const CHAPTER_IDS := [22,23,26,27,28,29,30,31]
 const CHAPTER_KEYS := ['F5','Shift+F5','F8','F9','F10','F11','F12','Shift+F12']
 # In reading order: Lio, the four tables, then the three special lessons.
 const CLASS_ACTIONS := [50,0,1,2,3,33,34,35]
+# Story actions keep their own IDs. Four independent tabs start at TAB_FIRST.
+const TAB_FIRST := 60
 var class_index := 0
 var _pad := false
 var page := Page.NOW
+var activities: bool:
+	get: return page == Page.TRIALS or page == Page.CLASSES
 var spans: Array[Vector2i]
 var cleared := 0
 var selected := 0
@@ -85,6 +89,8 @@ func handle_input(ev: InputEvent) -> bool:
 
 func turn(by: int) -> void:
 	page = posmod(page + by, PAGES.size()) as Page
+	_hover = -1
+	buttons.clear()
 	Sfx.ui("tick",0.2)
 	queue_redraw()
 
@@ -118,7 +124,8 @@ func key_press(key: Key) -> void:
 		return
 	match key:
 		KEY_LEFT: turn(-1)
-		KEY_RIGHT, KEY_TAB: turn(1)
+		KEY_RIGHT: turn(1)
+		KEY_TAB: turn((Page.STORY if activities else Page.TRIALS) - page)
 		KEY_UP: move(-1)
 		KEY_DOWN: move(1)
 		KEY_ENTER, KEY_KP_ENTER: accept()
@@ -160,8 +167,12 @@ func choose(id: int) -> void:
 		leave("rector")
 	elif id == 21:
 		leave()
-	elif id >= 40 and id < 40 + PAGES.size():
-		turn(id - 40 - page)
+	elif id >= TAB_FIRST and id < TAB_FIRST + PAGES.size():
+		turn(id - TAB_FIRST - page)
+	elif id == 42:
+		leave("track", -1)
+	elif id == 43:
+		leave("hide_guide")
 	elif id == 44:
 		Path.set_enabled(not Path.enabled())
 		Sfx.ui("tick",0.25)
@@ -210,11 +221,11 @@ func _draw() -> void:
 	plate(PLATE)
 	for i in PAGES.size():
 		var r := Rect2(LEFT+i*226,58,214,50)
-		buttons[40+i] = r
+		buttons[TAB_FIRST+i] = r
 		if i == page:
 			draw_rect(r,SURFACE)
 			draw_rect(Rect2(r.position+Vector2(0,47),Vector2(r.size.x,3)),GOLD)
-		line(Loc.t(PAGES[i]),r.position+Vector2(10,33),r.size.x-20,23,PAPER if i==page else (MINT if _hover==40+i else DIM),i==page,true)
+		line(Loc.t(PAGES[i]),r.position+Vector2(10,33),r.size.x-20,23,PAPER if i==page else (MINT if _hover==TAB_FIRST+i else DIM),i==page,true)
 	if _pad:
 		line('<',Vector2(125,91),28,24,MINT,true,true)
 		line('>',Vector2(1050,91),28,24,MINT,true,true)
@@ -271,7 +282,7 @@ func _now() -> void:
 		var guided := Path.enabled()
 		var y := NOW.position.y+190
 		if guided:
-			button(45,Rect2(x,y,430,52),('A    ' if _pad else 'Enter    ')+Loc.t("Follow the star"),true)
+			button(45,Rect2(x,y,430,52),('A    ' if _pad else 'Enter    ')+Loc.t("Follow the compass"),true)
 		if STEP_KEYS.has(s.kind):
 			var cap := 'X' if _pad else str(STEP_KEYS[s.kind])
 			if not guided:
@@ -331,14 +342,22 @@ func _story() -> void:
 		for step in Course.pages(i):
 			draw_circle(p+Vector2(690+step*28,25),7,MINT if step < Course.bookmark(i) else Color("404d66"))
 		line("" if id < 0 else (CHAPTER_KEYS[0] if i == now else CHAPTER_KEYS[i]),p+Vector2(WIDE-130,32),110,18,DIM)
+	var x := LEFT
 	if Exam.unlocked():
-		button(32,Rect2(LEFT,FOOT-72,700,54),'R    '+Loc.t("Academy Rector")+"    ·    "+Loc.t("Academy seal" if Exam.graduated() else "Duel"),not Exam.graduated())
+		button(32,Rect2(x,FOOT-72,330,54),'R    '+Loc.t("Academy Rector")+"    ·    "+Loc.t("Academy seal" if Exam.graduated() else "Duel"),not Exam.graduated())
+		x += 346
+	if not Exam.graduated():
+		button(42,Rect2(x,FOOT-72,208,54),Loc.t("Track story"))
+		x += 224
+	if Path.enabled():
+		button(43,Rect2(x,FOOT-72,196,54),Loc.t("Hide guide"))
 	if chapter_id(chapter) >= 0:
-		button(47,Rect2(LEFT+720,FOOT-72,366,54),('A    ' if _pad else 'Enter    ')+Loc.t("Start"),true)
+		button(47,Rect2(LEFT+782,FOOT-72,304,54),('A    ' if _pad else 'Enter    ')+Loc.t("Start"),true)
 
 
 func _trials() -> void:
 	line(Loc.t("Creature trials"),Vector2(LEFT,164),600,30,PAPER,true)
+	line(Loc.t("Optional"),Vector2(LEFT+620,164),300,20,DIM)
 	_tally("%d / %d" % [cleared,spans[-1].y],162)
 	for i in spans.size():
 		var r := Rect2(LEFT,184+56*i,WIDE,50)
@@ -370,6 +389,7 @@ func _class_key(id: int, key: String) -> String:
 
 func _classes() -> void:
 	line(Loc.t("Four seals"),Vector2(LEFT,164),600,30,PAPER,true)
+	line(Loc.t("Optional"),Vector2(LEFT+344,164),252,20,DIM)
 	line(Loc.t("Find a class"),Vector2(LEFT,196),600,20,GOLD)
 	if _pad:
 		# Vertical arrows change the row. Left and right always turn pages.
@@ -381,7 +401,7 @@ func _classes() -> void:
 		var r := Rect2(LEFT+(i%2)*551,216+int(i/2.0)*104,535,90)
 		button(i,r,"")
 		seal(i,r.position+Vector2(56,45),29)
-		line(_class_key(i,str(i+1))+Loc.t(SUBJECTS[i].capitalize()),r.position+Vector2(108,41),240,26,TINT[i],true)
+		line(_class_key(i,str(i+1))+Loc.t(Path.CLASS_NAMES[i]),r.position+Vector2(108,41),412,26,TINT[i],true)
 		line(Path.who_at(i)+"   ·   "+Loc.t(FORMS[i].capitalize()),r.position+Vector2(108,69),400,19,DIM)
 	draw_line(Vector2(LEFT,446),Vector2(LEFT+WIDE,446),SURFACE,2)
 	var rows := [[33,'M',"Library masterclass"],[34,'V',"Storm masterclass"],[35,'N',"Golden koi"]]

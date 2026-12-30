@@ -821,9 +821,15 @@ func _blows(f: Fighter, dmg_k: float, evs: Array = []) -> int:
 	# a great rune's own; the blades to their depth rule's, a medium rune's plain blow, at every size and charge. Unheld, a great
 	# rune at x2.5 took 165 voxels and both legs from under him, and the fall it caused cut the rune's own push to a stagger)
 	var cap := Tuning.f("rune.leg_J_max")
+	var edge_scale := 1.0
 	if school == "blades":
-		sz = mini(size, Tuning.i("blades.rune_max_size"))
-		cap = float(legs[Tuning.i("blades.rune_max_size")])
+		var limit := Tuning.i("blades.rune_max_size")
+		sz = mini(size, limit)
+		cap = float(legs[limit])
+		# The lightest two cuts can both stop at the same voxel layer.
+		# Scale the blade's width with the ring up to the same medium cap.
+		if sz < limit:
+			edge_scale = radius_of(school, sz) / radius_of(school, limit)
 	var J_full := minf(float(legs[sz]) * power, cap)
 	var J := J_full * dmg_k
 	if dmg_k < 1.0:
@@ -847,8 +853,9 @@ func _blows(f: Fighter, dmg_k: float, evs: Array = []) -> int:
 		var way := Vector3.UP
 		var side := to_c
 		if school == "blades":
-			# (the ring closes on the shin from outside, spinning: the edge meets the shin's outer side, in and across it, the
-			# same cut whatever the ring's size, so a bigger ring never cuts a different, deeper or shallower, slice)
+			# The spinning ring still meets the shin from outside, in and across it.
+			if edge_scale < 1.0:
+				ev.set_meta("wsz", f.S * edge_scale)
 			way = (to_c + Vector3.UP.cross(-to_c)).normalized()
 			side = -to_c
 		ev.velocity = way * Tuning.f("rune.hit_mps")
@@ -862,12 +869,13 @@ func _blows(f: Fighter, dmg_k: float, evs: Array = []) -> int:
 			ev.heat = 0.0
 		ev.wet = float(el.wet)
 		ev.charge_e = float(el.charge)
-		ev.can_sever = false
 		if row.get("mechanic", "") == "frost_root":
 			ev.set_meta("depth_k", Tuning.f("rune.frost_depth_k"))   # (surface frost: the stab shatters the outer voxels only,
 			ev.set_meta("wsz", Tuning.f("rune.frost_wsz"))           # in small chips; ice's alone, keyed on its mechanic)
 		if has_meta("mixed_cast") and is_instance_valid(get_meta("mixed_cast")):
 			get_meta("mixed_cast").prepare(ev, f, sh, ev.point, way, J)
+		# A mixed edge may change the wound, but a rune never takes off a limb.
+		ev.can_sever = false
 		_vox_style(ev, J)
 		ev.caster_id = caster.slot if caster != null else -1
 		Knockback.own_push[ev.get_instance_id()] = true

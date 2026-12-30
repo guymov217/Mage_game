@@ -407,6 +407,82 @@ static func ring_at(a: Creature, angle: float) -> Vector3:
 	return a.memory.islands[0].at+Vector3(sin(angle),0.0,cos(angle))*float(cfg().ring_m)
 
 
+# ---------------------------------------------------------------------------------------------------------- the next step
+
+## The whale's next step, from its own state (boss_clue.gd). It can only be struck while it lies helpless, and what makes it so
+## is each time his own place: the light lies on the floor where he has to stand.
+static func next(a: Creature) -> Dictionary:
+	var d = a.director
+	var Clue = d.Clue
+	var W = d.Boss.Whale
+	var m := a.memory
+	var c := cfg()
+	var him: Vector3 = Ground._flat(d.player())
+	var part := act(a)
+	# A hit advances the score before the dive installs the new arena.
+	# In that gap the old ice (if any) belongs to the previous act.
+	var changing := part != int(m.get("part",LID))
+	var islands: Array = m.get("islands",[])
+	var ices: Array = m.get("ices",[])
+	var circling := part == CIRCLE and not changing and m.has("ring") and m.has("way") and not islands.is_empty()
+	var out: Dictionary = Clue.row("under","Wait until it lies helpless.","",a.pos(),{"shut":true})
+	var bare: bool = m.exhausted or not m.scored and m.mode == "breach" and (W.dazed(a) or helpless(a) or not is_finite(a.next_attack)) and (m.pools.size() == 1 or helpless(a))
+	if bare:
+		out = Clue.row("belly","Strike the whale with an Earth Bolt!","earth",W.aim(a),{"any":true,"open":true,"wide":1.2,"out":1.8,
+			"until":float(m.dazed_until) if W.dazed(a) or helpless(a) else INF,"span":float(Ground.cfg("ink_whale").dazed_s)})
+	elif part == LID and m.pools.size() > 1:
+		var pool: Vector3 = W.aim(a)
+		out = Clue.row("pools","Seal all but one pool with Ice Bolts.","ice",pool,{"wide":0.9,"out":0.4})
+	elif changing or m.mode == "breach" or m.mode == "leap" or float(m.daze_at) > 0.0:
+		pass
+	elif part == LID:
+		var lid := Vector3.INF
+		for pool: Area3D in m.all_pools:
+			if not pool in m.pools and (not lid.is_finite() or pool.global_position.distance_to(him) < lid.distance_to(him)):
+				lid = Ground._flat(pool.global_position)
+		if lid.is_finite():
+			out = _bait(d,lid,him,float(Ground.cfg("ink_whale").lid_m)*0.7)
+	elif part == LEAP:
+		var from: Vector3 = Ground._flat(m.current.global_position)
+		var way := (him-from).normalized()
+		var wall: Dictionary = d.projectiles._ray(him+UP*1.3,him+UP*1.3+way*30.0)
+		if not wall.is_empty() and him.distance_to(Ground._flat(wall.position)) > float(c.over_m)*0.8:
+			var spot := Ground._flat(wall.position)-way*1.3
+			out = Clue.row("wall","Stand with a wall close behind you: it leaps at you.","",spot+UP*0.1,{"walk":true,"stand":spot,"wide":0.9})
+		else:
+			out = Clue.row("walled","It leaps at you and into the wall. Step aside in time!","",a.pos(),{"shut":true})
+	elif part == FLOOD and m.get("flooded",false):
+		if ices.is_empty():
+			# If all the stone is gone, mark fresh ink beside the player.
+			var isle: Dictionary = islands[0] if not islands.is_empty() else {"at":him,"r":c.ice_m}
+			for island: Dictionary in islands:
+				if (island.at as Vector3).distance_to(him) < (isle.at as Vector3).distance_to(him):
+					isle = island
+			var mid := Ground._flat(-(isle.at as Vector3)).normalized() if (isle.at as Vector3).length() > 0.5 else Vector3.RIGHT
+			out = Clue.row("freeze","Freeze the ink beside you with an Ice Bolt.","ice",(isle.at as Vector3)+mid*(float(isle.r)+1.1)+UP*0.06,{"wide":0.8,"out":0.3})
+		else:
+			var ice: Dictionary = ices[-1]
+			out = _bait(d,ice.at,him,float(ice.r))
+	elif circling:
+		if ices.is_empty():
+			out = Clue.row("ring","Freeze the ink in its way with an Ice Bolt.","ice",ring_at(a,float(m.ring)+float(m.way)*float(c.ahead_rad))+UP*0.06,{"wide":0.8,"out":0.3})
+		else:
+			out = Clue.row("iced","It swims into your ice.","",a.pos(),{"shut":true})
+	out.done = [int(m.hits),int(bare),int(m.get("crashes",0)),(m.all_pools as Array).size()-(m.pools as Array).size() if part == LID else 0,ices.size(),int(m.get("half",false))]
+	if part == LID:
+		out.parts = [(m.all_pools as Array).size()-(m.pools as Array).size(),(m.all_pools as Array).size()-1]
+	elif circling:
+		out.parts = [int(m.get("crashes",0)),int(c.crashes)]
+	return out
+
+
+## It comes up where he stands: under something that holds.
+static func _bait(d, at: Vector3, him: Vector3, reach: float) -> Dictionary:
+	if him.distance_to(at) > reach:
+		return d.Clue.row("bait","Stand on the ice: it comes up under you.","",at+UP*0.1,{"walk":true,"stand":at,"wide":0.9})
+	return d.Clue.row("baited","Let it come, and step off the ice in time!","",at+UP*0.1,{"shut":true})
+
+
 # ------------------------------------------------------------------------------------------------------------ how it looks
 
 static func _paint(a: Creature) -> void:

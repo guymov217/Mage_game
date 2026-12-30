@@ -220,8 +220,12 @@ func test_open_tome() -> void:
 			var h: Dictionary = g.open(Ground.cfg("open_tome").clap,{"at":Vector3(-3,0,0)})
 			Acts.clap(a,h)
 			await _steps(0.6)
-			t.check(not Acts.wedge(a,["fire"],a.pos()),"fire does not hold them")
+			var before: Array = d.clue.before()
+			t.check(Acts.wedge(a,["fire"],a.pos()) and m.half,"fire bends the open boards")
+			t.check(d.clue.before()!=before and m.wedges==i and m.stage==0 and h.phase=="tell",
+				"the hint recognises progress, but one flame neither holds them nor cancels the clap")
 			t.check(Acts.wedge(a,["earth"],a.pos()),"a stone does")
+			t.check(m.wedges==i+1 and not m.half,"exactly one wedge and no partial hit carried forward")
 			t.check(h.phase == "gone","and the clap is off")
 		t.eq(m.stage,1,"they are stuck")
 		if part == Acts.CLAP:
@@ -230,6 +234,41 @@ func test_open_tome() -> void:
 			t.check(Acts.ribbon(a) or m.leaves.size() > int(Acts.cfg().bare),"it reads on with its ribbon flying")
 	bind_.call()
 	t.check(not a.alive or d.finished,"and the last blow closes it")
+	await _close(d)
+
+
+func test_open_tome_one_stone_or_two_distinct_spells() -> void:
+	var d := await _open("open_tome")
+	var a := d.active[0]
+	var m := a.memory
+	var Acts := d.Boss.Atlas.Acts
+	m.goal = int(Acts.cfg().goal)
+	m.hits = Acts.CLAP
+	var g = Ground.of(a)
+	# Use the normal contact dispatcher: separate pulses of a Ray have one spell ID.
+	var weak := func(id: int) -> void:
+		d.impact(a,"fire","beam",0.1,a.pos(),Vector3.RIGHT,"","left_binding",id)
+	for i in 2:
+		_hold(a)
+		var h: Dictionary = g.open(Ground.cfg("open_tome").clap,{"at":Vector3(-3,0,0)})
+		Acts.clap(a,h)
+		t.eq(Acts.next(a).id,"boards_shut","the opening has not yet been signalled")
+		t.check(not Acts.wedge(a,["fire"],a.pos()) and not m.get("half",false),"no early partial hits")
+		await _steps(float(Acts.cfg().open_s)+0.1)
+		var tip := Acts.next(a)
+		t.check(tip.id=="boards" and tip.school=="earth" and tip.any,"the hint promises stone or another spell")
+		if i==0:
+			weak.call(701)
+			var bent: Array = d.clue.before()
+			weak.call(701)
+			t.check(d.clue.before()==bent and m.get("half",false) and m.wedges==0 and h.phase=="tell",
+				"a second pulse of the same Ray cannot finish the wedge")
+			weak.call(702)
+		else:
+			weak.call(702)
+			t.check(not m.half and m.wedges==1 and h.phase=="tell","a lingering pulse cannot bend fresh boards")
+			t.check(Acts.wedge(a,["earth"],a.pos()),"a stone alone holds fresh boards")
+		t.check(h.phase=="gone" and m.wedges==i+1 and not m.half,"one wedge cancels exactly one clap")
 	await _close(d)
 
 
@@ -402,12 +441,15 @@ func test_pot_heart() -> void:
 	t.eq(m.heart_goal,int(Acts.cfg().goal),"three times")
 	for part in 3:
 		var one: int = range((m.anchors as Array).size()).filter(func(i: int) -> bool: return not i in m.spent)[0]
-		root.call(one,"earth")
-		t.eq(m.stage,0,"a stone does not tear a root out of the floor")
-		root.call(one,"telekinesis")
+		if not one in m.get("loose",[]):
+			root.call(one,"earth")
+			t.check(m.stage == 0 and one in m.loose,"a stone does not tear a root out at once: it loosens it")
+			root.call(one,"earth")   # (and the second one does)
+		else:
+			root.call(one,"earth")
 		if int((Acts.cfg().roots as Array)[part]) > 1:
 			t.eq(m.stage,0,"it drinks on through another")
-			t.check(m.loose.size() in [1,int(Acts.cfg().loosened)],"which it has torn half out itself (%d)" % m.loose.size())
+			t.check(m.loose.size() in range(1,int(Acts.cfg().loosened)+2),"which it has torn half out itself (%d)" % m.loose.size())
 			for slot: int in m.loose:
 				t.check(not slot in m.spent,"and that is still alive")
 			await _steps(0.1)
@@ -419,25 +461,14 @@ func test_pot_heart() -> void:
 		if part == 2:
 			t.check(Acts.crowned(a),"the thorns close")
 			body.call("heart","earth")
-			t.eq(m.heart_hits,2,"a stone does not reach it")
+			t.check(Acts.crowned(a) and m.heart_hits == 2 and m.crown_worn == 1,"a stone does not reach it, but breaks half of them off")
 			body.call("heart","fire")
 			t.check(not Acts.crowned(a) and m.heart_hits == 2,"fire opens them, and is spent on it")
-			await _steps(float(Acts.cfg().burn_s)+0.1)
-			_hold(a)
 		body.call("heart","earth")
 		if part < 2:
 			t.eq(m.heart_hits,part+1,"the heart is hit")
 			await _steps(float(m.reel_until)-a.age+0.2)
 			_hold(a)
-		if part == 0:
-			t.eq(m.hedges.size(),int(Acts.cfg().hedges),"hedges grow")
-			for h: Dictionary in Ground.of(a).list:
-				if h.name == "thorn_hedge":
-					t.check(not Ground.inside(h,d.player(),0.5),"none where he stands")
-			(m.hedges[0].get_meta("spell_mark") as Callable).call(_spec("fire"),m.hedges[0].global_position)
-			t.eq(Ground.of(a).list.filter(func(h: Dictionary) -> bool: return h.name == "thorn_hedge" and h.phase in ["tell","live"]).size(),int(Acts.cfg().hedges)-1,"fire clears one")
-		if part == 1:
-			t.check(m.hedges.is_empty(),"and they go when it is hit again")
 	t.check(m.spent.size() < (m.anchors as Array).size(),"it never runs out of roots before he does")
 	t.check(not a.alive or d.finished,"the third time it breaks")
 	await _close(d)
@@ -679,4 +710,105 @@ func test_ink_whale() -> void:
 	m.hits = m.goal-1
 	Whale.hit(a,"earth","",a.pos()+Vector3.UP*0.5)
 	t.check(not a.alive,"for the last time")
+	await _close(d)
+
+
+func test_tab_points_at_the_current_seat_and_one_answer_at_a_time() -> void:
+	var d := await _open("forgotten_lecturer")
+	var view := d.Presentation.new()
+	view.d = d
+	d.set_meta(&"story_beat", d.Boss.Lecturer.STORY_BEAT)
+	var a := d.active[0]
+	var m := a.memory
+	var acts := d.Boss.Lecturer.Acts
+	m.stage = (acts.cfg().parts as Array).find_custom(func(id): return int(id) == acts.MEMORY)
+	t.eq(acts.act(a),acts.MEMORY,"the test reached MEMORY")
+	m.move = "lesson"
+	m.phase = "examination"
+	m.subject = "fire"
+	m.alternate = "ice"
+	m.lesson = "fire"
+	m.claimed = []
+	m.seat = Ground._flat(d.player()) + Vector3.RIGHT * 7.0
+	a.telegraph = 1.0
+	t.check(view.Advice.current(d).is_empty(), "no help until asked")
+	d.guide.asking = true
+	t.check(not view._shown().has("school") and view._focus().distance_to(m.seat) < 0.1, "find the chalk before giving an answer")
+	m.seat = Ground._flat(d.player())
+	var first: Dictionary = view._shown()
+	t.check(first.get("school") == "fire" and not first.has("combo"), "memory asks for a single glyph")
+	m.claimed = ["fire"]
+	m.lesson = "ice"
+	m.seat += Vector3.RIGHT * 6.0
+	t.check(not view._shown().has("school") and view._focus().distance_to(m.seat) < 0.1, "second seat before the second answer")
+	m.seat = Ground._flat(d.player())
+	t.eq(view._shown().get("school"),"ice","never repeat the accepted answer")
+	m.stage = (acts.cfg().parts as Array).find_custom(func(id): return int(id) == acts.REPEAT)
+	t.eq(acts.act(a),acts.REPEAT,"the test reached REPEAT")
+	m.phase = "seminar"
+	m.payload = "air"
+	m.claimed = []
+	var both: Dictionary = view._shown()
+	t.check(both.get("combo",false) and both.get("school") == "fire" and both.get("payload") == "air", "only a real seminar asks for a combination")
+	m.pause_until = a.age + 1.0
+	t.check(not view._shown().has("school"), "wait while the board is paused")
+	view.free()
+	await _close(d)
+
+
+func test_tab_tracks_the_cooling_lamp_and_a_lit_candle() -> void:
+	var d := await _open("moth_mother")
+	var view := d.Presentation.new()
+	view.d = d
+	d.set_meta(&"story_beat", 5)
+	d.guide.asking = true
+	var a := d.active[0]
+	var m := a.memory
+	var acts := d.Boss.Mother.Acts
+	m.guard_until = 0.0
+	m.gutter_until = 0.0
+	t.check(not view._shown().has("school"), "no stone against hot glass")
+	m.gutter_until = a.age + 2.0
+	t.eq(view._shown().get("school"),"earth","the glass can crack now")
+	m.act = acts.FLAME
+	t.eq(view._shown().get("school"),"water","the glass has gone")
+	m.act = acts.CANDLES
+	var wick := Area3D.new()
+	d.yard.add_child(wick)
+	wick.global_position = a.pos() + Vector3.RIGHT * 3.0
+	wick.set_meta("lit",true)
+	m.candles = [wick]
+	t.check(view._shown().get("school") == "water" and view._focus() == wick.global_position, "the last burning wick")
+	wick.set_meta("lit",false)
+	t.check(not view._shown().has("school"), "no shot at the dead wick")
+	m.hard = true
+	t.check(view.Advice.current(d).is_empty(), "Master keeps its own lesson")
+	view.free()
+	await _close(d)
+
+
+func test_tab_never_recommends_the_colour_the_mirror_is_wearing() -> void:
+	var d := await _open("mirror_double")
+	var view := d.Presentation.new()
+	view.d = d
+	d.set_meta(&"story_beat", 6)
+	d.guide.asking = true
+	var a := d.active[0]
+	var m := a.memory
+	var acts := d.Boss.Prism.Acts
+	m.stage = (acts.cfg().parts as Array).find_custom(func(id): return int(id) == acts.ECHO)
+	t.eq(acts.act(a),acts.ECHO,"the test reached ECHO")
+	m.stuck_until = a.age + 1.0
+	m.order = 1
+	m.recent = [{"id":1,"school":"fire","failed":false}]
+	d.caster.symbols = [d.glyph("fire"),d.glyph("water")]
+	t.eq(acts.worn(a),["fire"],"the mirror remembers the strike")
+	t.check(acts.wears(a) and d.Boss.Prism.stuck(a),"the echo can reflect a worn colour")
+	t.eq(view.Advice.current(d).get("plan",{}).get("school"),"water","prefer an unworn colour before drawing the page")
+	t.eq(view._shown().get("school"),"water","the colours are read from the actual last spells")
+	m.stuck_until = -1.0
+	t.check(not view._shown().has("school"), "step clear until the staff sticks")
+	d.activity = "expert"
+	t.check(view.Advice.current(d).is_empty(), "the story clue is not an expert hint")
+	view.free()
 	await _close(d)

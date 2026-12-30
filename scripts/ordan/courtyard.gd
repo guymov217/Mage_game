@@ -132,6 +132,10 @@ class PracticeRecovery extends Node:
 		f.down_timer = minf(f.down_timer, Tuning.f("court.practice_rest_s"))
 
 
+func reduce_spell_motion() -> bool:
+	return is_instance_valid(hud) and hud.reduce_motion
+
+
 ## Build step 2: the player takes the first wizard: the magister camera behind and above him, aim, lock, draw, release
 ## (CasterInput). The buttons are his hands now, so build step 1's debug click is off.
 func play() -> void:

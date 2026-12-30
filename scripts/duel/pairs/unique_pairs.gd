@@ -154,6 +154,18 @@ func row_of(ev: CastEvent) -> Dictionary:
 		return {}
 	if room is Rooms.Lab and ev.slot == 0 and Bolt.Resonance.matches(ev) and Bolt.Wire.paid(duel,ev):
 		return {}
+	# The Lab mixes this Bolt with shared paving and glaze. Let that floor
+	# own the payment once. Duel and story Murk use the moving mist.
+	if ev.has_meta(&"murk_cast") or ev.has_meta(&"wind_machine"):
+		return {}
+	if room is Rooms.Lab and ev.slot == 0 and s.subject == "ice" and s.payload == "shadow" \
+			and Bolt.Murk.matches(ev) and Bolt.Wire.paid(duel, ev):
+		return {}
+	# The Lab's Air then Metal Bolt drives the floor turbine. Scrapwind
+	# keeps the other endings here and every ending in duels and story.
+	if room is Rooms.Lab and ev.slot == 0 and s.subject == "air" and s.payload == "metal" \
+			and Bolt.Machine.matches(ev) and Bolt.Wire.paid(duel, ev):
+		return {}
 	return row
 
 

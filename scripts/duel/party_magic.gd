@@ -25,6 +25,7 @@ static func attach(m: DuelMatch) -> Node:
 	surf.duel = m
 	m.court.add_child(surf)
 	magic.slide = surf
+	preload("res://scripts/duel/party_shaving.gd").attach(m, true)
 	surf.patch_started.connect(magic._patch)
 	m.court.solid.contacted.connect(magic._land)
 	(m.court.get_node("DuelSpells") as DuelSpells).released.connect(magic._track)

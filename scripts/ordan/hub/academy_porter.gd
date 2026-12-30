@@ -1,6 +1,6 @@
 extends Node3D
 ## Bram, the porter by the arrival arch: greets whoever comes in, says one line, then points his lantern along the path.
-## [E] beside him opens the journal. Scenery like the pupils: no body, no part in any match.
+## [E] beside him opens the journal. His capsule is for walking in the academy only.
 const Path := preload("res://scripts/ordan/hub/academy_path.gd")
 const NAME := 'Bram'
 const MAP_KNOWN := "academy_map_known" # he has told of the map, or the player has opened it
@@ -31,6 +31,7 @@ func setup(g: Node3D, l: Node3D) -> void:
 	_body = AcademyPerson.make("bram")
 	_body.position = position
 	life.add_child(_body)
+	_body.solid()
 	var flame := OmniLight3D.new()
 	flame.position = _body.mesh.get_meta("lamp") + Vector3(0, 0, 0.1)
 	flame.light_color = LIGHT
@@ -44,6 +45,7 @@ func show_for(on: bool) -> void:
 	visible = on
 	if _body != null:
 		_body.visible = on
+		_body.here(on)
 
 
 ## His line for a step, in the player's language.
@@ -54,10 +56,10 @@ static func line_for(step: Dictionary) -> String:
 		"lesson":
 			return Loc.t("Welcome! Your first lesson is in the Lab Tower.")
 		"trials", "master", "place":
-			return Loc.t("Follow the star.")
+			return Loc.t("Follow the compass.")
 		"rector":
-			return Loc.t("The Rector is waiting for you. Follow the star.")
-	return Loc.t("%s is waiting for you. Follow the star.") % String(step.who)
+			return Loc.t("The Rector is waiting for you. Follow the compass.")
+	return Loc.t("%s is waiting for you. Follow the compass.") % String(step.who)
 
 
 ## The player asked: he says it again.
@@ -72,7 +74,7 @@ func tick(dt: float) -> void:
 	var player: Vector3 = guide.hub.player_pos()
 	var gap := player.distance_to(global_position)
 	var id := String(guide.step.get("id", "none"))
-	if not guide.led:
+	if not guide.voiced:
 		mood = WAITING
 	elif guide.active() and gap < Tuning.f("guide.greet_m") and _told != id and not guide.session._busy:
 		_told = id
@@ -120,5 +122,4 @@ func _pose(player: Vector3, gap: float) -> void:
 		_body.look(_body.transform.affine_inverse() * (player + Vector3.UP * 0.45), 1.0 if still else 0.1)
 	else:
 		_body.ahead(0.05)
-	var cam := get_viewport().get_camera_3d()
-	_body.visible = cam != null and cam.global_position.distance_squared_to(global_position + Vector3.UP) > 1.6
+	_body.visible = visible

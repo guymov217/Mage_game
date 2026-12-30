@@ -284,7 +284,7 @@ func _spent_landed(h: HitEvent, f: Fighter, part: VoxelPart, res: Dictionary, re
 		return
 	if not is_instance_valid(f) or not is_instance_valid(part) or not part.is_inside_tree():
 		return
-	if res.get("cloth_only", false) or not is_instance_valid(receipt.piece.caster):
+	if res.get("clot", false) or res.get("cocoon", false) or res.get("cloth_only", false) or not is_instance_valid(receipt.piece.caster):
 		return
 	if receipt.target != f.get_instance_id() or receipt.slot != f.slot or receipt.part != part.get_instance_id():
 		return

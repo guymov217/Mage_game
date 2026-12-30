@@ -98,6 +98,7 @@ var _party_run := false
 ## The Caster reading this input (set by Caster.attach): the charged spell's state routes the presses.
 var caster: Caster
 ## The wand hand's button that fired the charged spell is still down (consumed until its release; a Beam lasts while it is).
+var beam_circle: Callable
 var fire_held := false
 var fire_hand := -1
 var _consumed := {}               # hand -> true: its press was consumed; its release does nothing else
@@ -659,6 +660,8 @@ func look(rel: Vector2) -> void:
 	rel *= 1.0 - arm_load
 	if is_instance_valid(wizard) and is_instance_valid(wizard.f) and wizard.f.has_meta(&"ord_poppy") and not wizard.f.has_meta(&"ord_clear_mind"):
 		rel *= Tuning.f("combo.poppy.slow_mult")
+	if fire_held and not drawing and beam_circle.is_valid() and beam_circle.call(rel):
+		return
 	if drawing:
 		pen_to(pen + rel)
 	elif cam != null:

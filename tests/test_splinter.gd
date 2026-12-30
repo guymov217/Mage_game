@@ -153,3 +153,50 @@ func test_paid_burst_leaves_spent_teeth_on_the_actual_rival() -> void:
 			t.check(count == logged.size() and count <= 3 and float(c._spent.get(f.get_instance_id(), 0.0)) <= c.budget + 0.01, "no new blow and no extra budget")
 	m.court.hits.landed.disconnect(watch)
 	await Kit.close(self, m)
+
+
+## Let the second wizard finish a real rescue between enqueue and settlement.
+## Only HitQueue is held. Both casts still run through the two live pens.
+func test_frost_cocoon_catches_a_queued_splinter_before_it_lodges() -> void:
+	var wrap := ["triangle", "heart"]
+	var m := await lab_match(wrap, {"foe": "still", "pairs_both_seats": true})
+	await lane(m, 7.0)
+	var f := m.wizard(0).f
+	var rival := m.wizard(1).f
+	var queue := m.court.hits
+	var c := await rival_casts(m, SI)
+	if not t.check(is_instance_valid(c) and c.source == rival and c.ev.stroke != null and c.ev.mana_before > c.ev.mana_after
+			and c.spec.subject == "sound" and c.spec.payload == "ice" and c.spec.form == "bolt", "the rival paid for Splinter"):
+		await Kit.close(self, m)
+		return
+	var marks: Dictionary = c.told
+	var cast_id := int(c.cast_id)
+	if not t.check(await until(2 * HZ, func(): return marks.get("crusted") == f and queue.size() == 0),
+			"the sound front settled before the teeth"):
+		await Kit.close(self, m)
+		return
+	queue.set_physics_process(false)
+	if t.check(await until(HZ, func(): return marks.get("splintered") == f and queue.size() > 0),
+			"the ice stabs are waiting on the unprotected wizard"):
+		var row: Dictionary = queue._q.front()
+		var hit: HitEvent = row.ev
+		var limb: VoxelPart = row.part
+		t.check(row.f == f and row.cast == cast_id and hit.school == "ice" and hit.caster_id == rival.slot
+				and hit.has_meta(&"shard_claimed") and row.has("on_strike") and not f.has_meta(&"frost_cocoon"), "this tooth carries a pending receipt")
+		if f.state != "stand":
+			await until(2 * HZ, func(): return f.state == "stand")
+		var coat := await cast_pair(m, wrap, "imbue", f.torso.global_position, 0.16)
+		if t.check(is_instance_valid(coat) and coat.source == f and coat.ev.stroke != null and coat.ev.mana_before > coat.ev.mana_after
+				and coat.spec.subject == "ice" and coat.spec.payload == "life" and coat.spec.form == "imbue"
+				and f.has_meta(&"frost_cocoon"), "the wearer paid for a shell before the hit landed"):
+			var before := limb.alive_count
+			var lodged := int(m.court.solid.stats.lodge)
+			var count := queue.landed_n
+			queue.drain()
+			t.eq(queue.landed_n, count + 1, "one tooth processed before the next step")
+			t.check(f.get_instance_id() in hit.get_meta(&"frost_caught", []) and coat.told.get("caught") == 1
+					and coat.told.has("cracked") and not f.has_meta(&"frost_cocoon"), "the queued tooth consumed the shell")
+			t.check(not queue._q.has(row) and limb.alive_count == before and m.court.solid.stats.lodge == lodged
+					and m.court.solid.lodged_on(f).is_empty(), "the intercepted tooth leaves neither damage nor a pin")
+	queue.set_physics_process(true)
+	await Kit.close(self, m)

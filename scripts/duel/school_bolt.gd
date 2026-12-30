@@ -8,6 +8,8 @@ const Contact := preload("res://scripts/duel/school_contact.gd")
 const Ground := preload("res://scripts/duel/school_floor.gd")
 const GlassBoots := preload("res://scripts/duel/glass_boots.gd")
 const Kiln := preload("res://scripts/duel/alchemy_floor.gd")
+const Murk := preload("res://scripts/duel/school_murk.gd")
+const Reverse := preload("res://scripts/duel/reverse_alchemy.gd")
 const Spring := preload("res://scripts/duel/spring_pair.gd")
 const Machine := preload("res://scripts/duel/wind_machine.gd")
 const Resonance := preload("res://scripts/duel/school_resonance.gd")
@@ -54,6 +56,7 @@ var resonance: Resonance
 var storm: Storm
 var machine: Machine
 var kiln: Kiln
+var reverse_alchemy: Reverse
 
 
 static func double_path(id:String) -> String:
@@ -125,9 +128,7 @@ func launch(ev: CastEvent) -> bool:
 		return true
 	# A paid ordered actor has spent this Bolt. Replaying an old event
 	# after another charge must not fall back to an ordinary Lab body.
-	if ev.has_meta(&"unique_pair") and (s.subject + "+" + s.payload) in [
-			"air+alchemy", "alchemy+air", "ice+alchemy", "alchemy+ice",
-			"telekinesis+alchemy", "alchemy+telekinesis"]:
+	if ev.has_meta(&"unique_pair") or ev.has_meta(&"reverse_alchemy") or ev.has_meta(&"murk_cast"):
 		return true
 	if not _active() or not is_instance_valid(ev.caster) or not _live(ev.caster.f):
 		return true
@@ -135,11 +136,15 @@ func launch(ev: CastEvent) -> bool:
 	# Its floor sweep is ordinary. Its picture never enters BotEyes.
 	if ev.slot != 0 and (not is_instance_valid(mirage_lesson) or not mirage_lesson.accept(ev)):
 		return true
-	if ev.has_meta(&"tide_cast"):
+	if ev.has_meta(&"tide_cast") or ev.has_meta(&"beast_ticket"):
 		return true
 	if ev.has_meta(&"fold_cast") or ev.has_meta(&"pressure_cast") or ev.has_meta(&"spring_paving") or ev.has_meta(&"trawl_cast") or ev.has_meta(&"palm_cast") or ev.has_meta(&"storm_cast"):
 		return true
-	if ev.has_meta(&"beast_ticket"):
+	# A preview or replay cannot take a new serial or launch a machine.
+	if ev.has_meta(&"wind_machine") or (ev.fired_at < 0.0 and Machine.matches(ev)):
+		return true
+	var frost := Murk.matches(ev) and Wire.paid(duel, ev)
+	if frost and (ev.fired_at < 0.0 or duel.opts.get("coop", false) or duel.opts.get("cup", false)):
 		return true
 	var plan := recipe(s, cfg)
 	var shared := {"used": false, "double": s.subject == s.payload, "effects": plan.effects, "reverse": s.polarity == RecognitionResult.Polarity.REVERSED}
@@ -194,14 +199,24 @@ func launch(ev: CastEvent) -> bool:
 		var reserve := float(plan.momentum) * (1.0 - float(cfg.share)) if s.subject == "lightning" else 0.0
 		shared["storm"] = {"cast":serial, "reserve":reserve, "budget":plan.momentum}
 		plan.momentum -= reserve
+	# Ice and Earth keep their own physical bodies. Glaze reserves the
+	# payload fraction BEFORE the sweep, even if it never finds cover.
+	var etch: bool = Reverse.matches(ev) and Wire.paid(duel, ev) and not duel.opts.get("coop", false)
+	if etch:
+		ev.set_meta(&"reverse_alchemy", serial)
+		var reserve := float(plan.momentum) * (1.0 - float(cfg.share)) if s.subject == "ice" else 0.0
+		shared["etch"] = {"cast":serial, "reserve":reserve, "power":clampf(s.power, 0.0, 1.0)}
+		plan.momentum -= reserve
 	var coating := Kiln.accepts(ev) and Wire.paid(duel, ev)
 	var spring := Spring.matches(ev) and Wire.paid(duel, ev)
 	if spring:
 		ev.set_meta(&"spring_paving", serial)
-	if coating or spring:
+	if coating or spring or frost:
 		if ev.has_meta(&"ord_paving"):
 			return true
 		ev.set_meta(&"ord_paving", serial)
+		if frost:
+			ev.set_meta(&"murk_cast", serial)
 		if kiln == null:
 			kiln = Kiln.new()
 			add_child(kiln)
@@ -220,6 +235,10 @@ func launch(ev: CastEvent) -> bool:
 			p.set_meta(&"school_trial", true)
 			if s.subject == "alchemy" and preload("res://scripts/duel/pairs/alchemy_bead.gd").reverse(ev) and Wire.paid(duel, ev):
 				p.set_meta(&"peel_bead", true)
+			if etch:
+				shared.etch["id"] = p.get_instance_id()
+			elif reverse_alchemy != null and shared.rinse and Kiln.single(ev) and Wire.paid(duel, ev):
+				shared["clean_id"] = p.get_instance_id()
 			if shared.has("storm"):
 				shared.storm["id"] = p.get_instance_id()
 			if s.subject == "lightning" and s.copies == 1 and Marks._plain(s) and ev.result != null \
@@ -236,7 +255,10 @@ func launch(ev: CastEvent) -> bool:
 			elif ((trawl != null and trawl.active) or (palm != null and palm.active)) \
 					and Trawl.counter(ev) and Wire.paid(duel, ev):
 				shared["drop_id"] = p.get_instance_id()
-			if spring:
+			if frost:
+				shared["frost"] = {"id":p.get_instance_id(), "cast":serial, "school":s.subject,
+					"owner":p.caster.get_instance_id(), "power":clampf(s.power, 0.0, 1.0)}
+			elif spring:
 				shared["spring"] = {"id":p.get_instance_id(),"cast":serial,"axis":axis.slide(Vector3.UP).normalized(),
 					"hanging":s.subject=="levitation","budget":plan.momentum,"power":clampf(s.power,0.0,1.0)}
 				if s.subject=="alchemy":
@@ -300,6 +322,19 @@ func _impact(p: SolidPieces.Piece, hit: Dictionary, shared: Dictionary) -> void:
 		var second: String = names[1] if names.size()>1 else (names[0] if shared.double else "")
 		Art.Impact.play(duel.court,at,names[0],second)
 		VisionContact.play(duel.court,hit.at,hit.normal,names[0],second)
+	# Neither reversed pair also gets the ordinary two-beat response.
+	if shared.has("etch"):
+		if shared.etch.get("id", 0) == p.get_instance_id() and p.cast == shared.etch.cast:
+			if reverse_alchemy == null:
+				reverse_alchemy = Reverse.new()
+				add_child(reverse_alchemy)
+			reverse_alchemy.land(p, hit, shared.etch)
+			for id: String in names:
+				reacted.emit(id, at, shared.effects[id])
+		return
+	if shared.get("clean_id", 0) == p.get_instance_id() and reverse_alchemy.rinse(p, hit):
+		reacted.emit("alchemy", at, shared.effects.alchemy)
+		return
 	# Trawl consumes its one response at the swept contact. A direct
 	# hit keeps the original blow and cannot also arm a floor effect.
 	if shared.has("trawl_id"):
@@ -325,6 +360,13 @@ func _impact(p: SolidPieces.Piece, hit: Dictionary, shared: Dictionary) -> void:
 			trawl.dispel(p, hit)
 		if palm != null:
 			palm.dispel(p, hit)
+	# The existing swept Bolt owns the only hit. A miss or high wall
+	# never falls through to a second, full-screen Shadow reaction.
+	if shared.has("frost"):
+		if kiln != null and Murk.land(kiln, p, hit, shared.frost):
+			for id: String in names:
+				reacted.emit(id, at, shared.effects[id])
+		return
 	# Preserve the normal single body hit. A floor transmutation owns
 	# the world contact, including a miss against a wall or low ceiling.
 	if kiln != null and not hit.body:

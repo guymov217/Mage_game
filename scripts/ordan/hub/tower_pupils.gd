@@ -66,6 +66,7 @@ func setup(life: Life, spots: Array) -> void:
 		mm.visible_instance_count = 0
 		mm.custom_aabb = AABB(Vector3(-0.95,0.66,-0.98),Vector3(2.2,2.54,1.88))
 		r.show(false)
+		r.pupil.here(r.door.enabled)
 		readers.append(r)
 
 
@@ -80,8 +81,9 @@ func _process(_delta: float) -> void:
 
 func sample(eye: Vector3, now: float) -> void:
 	for r in readers:
+		r.pupil.here(r.door.enabled)
 		var d := eye.distance_squared_to(r.chalk.global_position+Vector3.UP*1.42)
-		if d>225.0 or d<1.44 or not r.door.enabled:
+		if d > 225.0 or not r.door.enabled:
 			if r.pupil.visible:
 				r.show(false)
 				r.poll = -1.0

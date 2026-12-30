@@ -340,6 +340,8 @@ static func _open(a: Creature) -> void:
 	var m := a.memory
 	_interrupt(a)
 	m.hungry = true
+	m.open_at = a.age
+	m.half = false
 	m.cool_until = a.age + float(a.cfg.interval) * (1.0 if m.hard else 2.0)
 	m.cool_cap = m.cool_until + float(a.cfg.interval)
 	_clear_charges(m)

@@ -311,7 +311,8 @@
   "scripts/ordan/ordan_hud.gd"
  ],
  "Draw": [
-  "scripts/ordan/ordan_hud.gd"
+  "scripts/ordan/ordan_hud.gd",
+  "scripts/ordan/hub/tower_lesson.gd"
  ],
  "Round %d": [
   "scripts/ordan/ordan_hud.gd"
@@ -626,7 +627,8 @@
   "scripts/ordan/book/lab_slate.gd:190"
  ],
  "Leave": [
-  "scripts/ordan/book/lab_slate.gd:191"
+  "scripts/ordan/book/lab_slate.gd:191",
+  "scripts/ordan/hub/academy_session.gd"
  ],
  "Burst": [
   "scripts/ordan/book/book_view.gd",
@@ -1408,7 +1410,7 @@
   "scripts/ordan/hub/tower_lesson.gd"
  ],
  "Next class": [
-  "scripts/ordan/hub/study_group.gd"
+  "scripts/ordan/hub/study_group.gd:161"
  ],
  "Back to the courtyard": [
   "scripts/ordan/hub/academy_journal.gd"
@@ -3161,7 +3163,8 @@
   "scripts/ordan/ordan_hud.gd"
  ],
  "Backfire": [
-  "scripts/ordan/ordan_hud.gd"
+  "scripts/ordan/ordan_hud.gd",
+  "scripts/ordan/cast_readout.gd"
  ],
  "Unclear ending": [
   "scripts/ordan/ordan_hud.gd"
@@ -3442,5 +3445,248 @@
  ],
  "Run across the keys and they kick you sideways. Cross slowly.": [
   "scripts/ordan/book/grimoire.gd:256"
+ ],
+ "Follow the compass. Talk to the students with E.": [
+  "scripts/ordan/hub/academy_journal.gd"
+ ],
+ "For a Fire Mark, draw M, pause 0.2 s, then go down-right and up-right.": [
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "For a Water Mark, draw a wave, pause 0.2 s, then go down-right and up-right.": [
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Draw a clockwise spiral, pause 0.2 s, then go down-right and up-right.": [
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Draw C, pause 0.2 s, then go down-right and up-right.": [
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Draw a triangle, pause 0.2 s, then go down-right and up-right.": [
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Optional": [
+  "scripts/ordan/hub/hub_signs.gd"
+ ],
+ "The spilled ink": [
+  "scripts/ordan/hub/academy_path.gd"
+ ],
+ "The burning sleeve": [
+  "scripts/ordan/hub/academy_path.gd"
+ ],
+ "The giant drop": [
+  "scripts/ordan/hub/academy_path.gd"
+ ],
+ "The stuck paper box": [
+  "scripts/ordan/hub/academy_path.gd"
+ ],
+ "%s is waiting for you. Follow the compass.": [
+  "scripts/ordan/hub/academy_porter.gd"
+ ],
+ "Follow the compass.": [
+  "scripts/ordan/hub/academy_porter.gd"
+ ],
+ "Follow the compass": [
+  "scripts/ordan/hub/academy_journal.gd"
+ ],
+ "The Rector is waiting for you. Follow the compass.": [
+  "scripts/ordan/hub/academy_porter.gd"
+ ],
+ "Keep holding. When the ring fills, draw the next glyph from the same point.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Draw, then flick up and left. Hold still at the tip until the ring fills, then release.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Draw Z. Pause briefly at the bottom right. Flick up and right and release immediately.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Draw Z. Pause briefly, then flick up and right. Hold still until the ring fills, then release.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Draw M and pause briefly. Still holding, go halfway up, curl right and pull below M. Release.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Talk to %s": [
+  "scripts/ordan/hub/class_guide.gd"
+ ],
+ "Track story": [
+  "scripts/ordan/hub/academy_journal.gd"
+ ],
+ "Hide guide": [
+  "scripts/ordan/hub/academy_journal.gd"
+ ],
+ "Ready": [
+  "scripts/ordan/cast_readout.gd"
+ ],
+ "Fired": [
+  "scripts/ordan/cast_readout.gd"
+ ],
+ "Weak cast": [
+  "scripts/ordan/cast_readout.gd"
+ ],
+ "Cancelled": [
+  "scripts/ordan/cast_readout.gd"
+ ],
+ "No cast": [
+  "scripts/ordan/cast_readout.gd"
+ ],
+ "release now": [
+  "scripts/ordan/book/ending_help.gd"
+ ],
+ "hold until it lights up": [
+  "scripts/ordan/book/ending_help.gd"
+ ],
+ "Draw a wave. Flick up and left.": [
+  "scripts/ordan/book/spell_lab.gd"
+ ],
+ "Aim and hold the %s mouse button to fire.": [
+  "scripts/ordan/book/ending_help.gd"
+ ],
+ "You held too long. Release as soon as the flick ends.": [
+  "scripts/ordan/book/spell_lab.gd"
+ ],
+ "Hit thin cover to knock back a foe hiding behind it.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Hit a foe on stone to pin a boot. Jump to break free.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Hit the books with an Animation Bolt to pause the lesson.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Chalk paused. Answer now!": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Aim at the floor. Light lifts the fog, leaving slick ice.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Hit a foe to lay black ice. Walk slowly or jump. Fire melts it.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Ray duel": [
+  "scripts/ordan/hub/tower_lesson.gd"
+ ],
+ "Draw M and flick up and right. Hold until the ring fills, then release.": [
+  "scripts/duel/beam_meeting.gd"
+ ],
+ "Aim at their wand. Hold to fire when their Ray appears.": [
+  "scripts/duel/beam_meeting.gd"
+ ],
+ "Keep holding and circle the mouse. Let go to break away.": [
+  "scripts/duel/beam_meeting.gd"
+ ],
+ "Your Ray wins!": [
+  "scripts/duel/beam_meeting.gd"
+ ],
+ "Their Ray wins!": [
+  "scripts/duel/beam_meeting.gd"
+ ],
+ "Steam blocks sight.": [
+  "scripts/duel/beam_meeting.gd"
+ ],
+ "Circle the right stick. Release to break away.": [
+  "scripts/duel/beam_meeting.gd"
+ ],
+ "Their Ray": [
+  "scripts/duel/beam_meeting.gd"
+ ],
+ "Draw a Ray instead. Finish up and right, then hold still.": [
+  "scripts/duel/beam_meeting.gd"
+ ],
+ "Fire meets Water. Let the steam hide you.": [
+  "scripts/duel/beam_meeting.gd"
+ ],
+ "Try again or leave through the menu.": [
+  "scripts/duel/beam_meeting.gd"
+ ],
+ "Tear out a glowing root.": [
+  "scripts/creatures/heart_acts.gd"
+ ],
+ "Burn the thorns off the heart.": [
+  "scripts/creatures/heart_acts.gd"
+ ],
+ "Strike the open heart with any spell!": [
+  "scripts/creatures/heart_acts.gd"
+ ],
+ "Go round the tree: its heart hangs behind it.": [
+  "scripts/creatures/heart_acts.gd"
+ ],
+ "Follow the arrows for a clear shot at the heart.": [
+  "scripts/creatures/pot_guidance.gd"
+ ],
+ "Follow the arrows for a clear shot at the root.": [
+  "scripts/creatures/pot_guidance.gd"
+ ],
+ "Follow the arrows for a clear shot at the glass.": [
+  "scripts/creatures/pot_guidance.gd"
+ ],
+ "Hit the raised root in the gold ring.": [
+  "scripts/creatures/pot_guidance.gd"
+ ],
+ "Hit the same root twice. Aim at the gold ring.": [
+  "scripts/creatures/pot_guidance.gd"
+ ],
+ "Aim low. Hit the root in the gold ring.": [
+  "scripts/creatures/pot_guidance.gd"
+ ],
+ "Break the glass around the heart.": [
+  "scripts/creatures/pot_guidance.gd"
+ ],
+ "Press Space to jump over the obstacle or walk around it.": [
+  "scripts/creatures/pot_guidance.gd"
+ ],
+ "The roots are drinking.": [
+  "scripts/creatures/pot_guidance.gd"
+ ],
+ "The glass trembles.": [
+  "scripts/creatures/pot_guidance.gd"
+ ],
+ "Thorns close around the heart.": [
+  "scripts/creatures/pot_guidance.gd"
+ ],
+ "The heart lies bare.": [
+  "scripts/creatures/pot_guidance.gd"
+ ],
+ "Vines block the way.": [
+  "scripts/creatures/pot_guidance.gd"
+ ],
+ "No clear shot from here.": [
+  "scripts/creatures/pot_guidance.gd"
+ ],
+ "A root comes loose.": [
+  "scripts/creatures/pot_guidance.gd"
+ ],
+ "Step inside the chalk circle.": [
+  "scripts/creatures/boss_advice.gd"
+ ],
+ "Cast the glyphs separately. Watch for the next circle.": [
+  "scripts/creatures/boss_advice.gd"
+ ],
+ "Watch the colours on its shoulders.": [
+  "scripts/creatures/boss_advice.gd"
+ ],
+ "Strike the double that casts a shadow.": [
+  "scripts/creatures/boss_advice.gd"
+ ],
+ "Strike while its staff is stuck.": [
+  "scripts/creatures/boss_advice.gd"
+ ],
+ "Lead its blade through the glass and step aside.": [
+  "scripts/creatures/boss_advice.gd"
+ ],
+ "Step clear of the last swing.": [
+  "scripts/creatures/boss_advice.gd"
+ ],
+ "Stay in the shadow as the light moves.": [
+  "scripts/creatures/boss_advice.gd"
+ ],
+ "Douse a burning candle.": [
+  "scripts/creatures/boss_advice.gd"
+ ],
+ "Hit the cooling glass with an Earth Bolt.": [
+  "scripts/creatures/boss_advice.gd"
+ ],
+ "Watch for the lamp to dip.": [
+  "scripts/creatures/boss_advice.gd"
  ]
 }

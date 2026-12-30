@@ -3,6 +3,9 @@ extends CreatureMotion
 ## to the board, mutters into his beard, beats time with the pointer and leafs through his notes. Before a blow he leans back and
 ## raises the pointer; the blow brings it down and shakes the slate on its easel.
 func pose(dt: float) -> void:
+	var yard: Courtyard = a.director.get("yard") as Courtyard if is_instance_valid(a.director) else null
+	var reduced := is_instance_valid(yard) and is_instance_valid(yard.hud) and yard.hud.reduce_motion
+	var k := soft("motion",0.32 if reduced else 1.0,9.0,dt)
 	var rear := wind*(1.0-fire)
 	var p := player()
 	var look := soft("look",clampf(atan2(p.x+0.5,maxf(0.6,p.z)),-1.0,1.0),4.0,dt)
@@ -23,8 +26,8 @@ func pose(dt: float) -> void:
 	var flow := t*2.3
 	for i in 4:
 		var id: String = ["skirt_1","skirt_2","tail_1","tail_2"][i]
-		var k := [0.10,0.16,0.24,0.34][i] as float
-		_bend(id,Vector3(0,k*sin(flow-i*0.95),k*0.85*sin(flow*0.8-i*0.9+0.6)-0.10*rear+0.16*fire*(i+1)*0.4))
+		var sway := [0.10,0.16,0.24,0.34][i] as float
+		_bend(id,Vector3(0,sway*sin(flow-i*0.95),sway*0.85*sin(flow*0.8-i*0.9+0.6)-0.10*rear+0.16*fire*(i+1)*0.4))
 	# His hands.
 	var time := sin(t*2.6)
 	_bend("arm_r1",Vector3(0.10*sin(t*1.3)-0.35*rear+0.55*fire,0,0.16*time*(1.0-wind)+0.55*rear-0.65*fire))
@@ -34,21 +37,70 @@ func pose(dt: float) -> void:
 	_bend("arm_l2",Vector3(0.13*sin(t*1.5),0.12*sin(t*1.2),0.10*sin(t*1.6)))
 	_bend("notes",Vector3(0.10*sin(t*2.2),0.13*sin(t*1.4),0.14*sin(t*1.8)))
 	# His ruler over the whole hall: the arm goes up and beats time, and it is the arm that comes down first.
-	var lift := build("ruler",dt)
-	var tick := lift*maxf(0.0,sin(t*13.0))
-	_bend("arm_r1",Vector3(-0.30*lift+0.55*after("ruler"),0.35*lift-0.30*after("ruler"),0.80*lift+0.12*tick-1.0*after("ruler")))
-	_bend("arm_r2",Vector3(-0.10*lift+0.35*after("ruler",0.05),0,0.20*lift+0.16*tick-0.55*after("ruler",0.05)))
-	_bend("pointer",Vector3(0.45*lift+0.35*after("ruler",0.10),0,-0.35*lift+0.30*tick-0.60*after("ruler",0.10)))
-	b.shift[_i("hover")] += Vector3(-0.03*h*lift,0.05*h*lift-0.05*h*after("ruler",0.08),0.10*h*after("ruler",0.05))
-	_bend("chest",Vector3(-0.20*lift+0.42*after("ruler",0.10),-0.30*lift+0.45*after("ruler",0.08),-0.08*lift))
-	_bend("head",Vector3(-0.08*lift+0.26*after("ruler",0.16),0,0))
-	_bend("arm_l1",Vector3(0.10*lift,0,-0.25*lift+0.20*after("ruler",0.12)))
+	var lift := build("ruler",dt)*k
+	var tick := lift*k*maxf(0.0,sin(t*13.0))
+	var stroke := after("ruler")*k
+	var elbow := after("ruler",0.05)*k
+	var rap := after("ruler",0.10)*k
+	_bend("arm_r1",Vector3(-0.30*lift+0.55*stroke,0.35*lift-0.30*stroke,0.80*lift+0.12*tick-stroke))
+	_bend("arm_r2",Vector3(-0.10*lift+0.35*elbow,0,0.20*lift+0.16*tick-0.55*elbow))
+	_bend("pointer",Vector3(0.45*lift+0.35*rap,0,-0.35*lift+0.30*tick-0.60*rap))
+	b.shift[_i("hover")] += Vector3(-0.03*h*lift,0.05*h*lift-0.05*h*after("ruler",0.08)*k,0.10*h*elbow)
+	_bend("chest",Vector3(-0.20*lift+0.42*rap,-0.30*lift+0.45*after("ruler",0.08)*k,-0.08*lift))
+	_bend("head",Vector3(-0.08*lift+0.26*after("ruler",0.16)*k,0,0))
+	_bend("arm_l1",Vector3(0.10*lift,0,-0.25*lift+0.20*after("ruler",0.12)*k))
 	# The room's things answer him: the slate rocks on its easel, and jumps at a blow; his books slide and hop.
-	var jolt := maxf(fire,after("ruler",0.12))*sin(t*31.0)
+	_chalk(dt,k)
+	# CreatureVisual pins the furniture in world space while the books
+	# spring open. Keep its bones still too, so the visible cells and
+	# their swept contacts stay with the stack as the teacher recoils.
+	if a.memory.has("slate_frame"):
+		return
+	var jolt := maxf(fire,after("ruler",0.12))*sin(t*31.0)*k
 	_bend("easel",Vector3(0.02*sin(t*0.9),0,0.018*sin(t*1.1)+0.03*jolt))
 	_bend("slate",Vector3(0.045*sin(t*1.1)+0.05*jolt,0.035*sin(t*0.7),0.035*sin(t*1.1-0.6)+0.05*jolt))
 	b.shift[_i("books")] += Vector3.UP*h*0.012*(absf(jolt)*2.0+maxf(0.0,sin(t*1.3))*0.5)
 	_bend("books",Vector3(0,0.10*sin(t*0.8),0.05*jolt))
+
+
+## The slate stays readable. The lecturer looks along his pointer when a
+## desk changes, checks his notes, then nods at each accepted answer.
+func _chalk(dt: float, k: float) -> void:
+	var m := a.memory
+	var move := String(m.get("move",""))
+	var seat: Vector3 = m.get("seat",Vector3.INF)
+	var side := 0.0
+	if move == "lesson" and seat.is_finite():
+		side = clampf(a.torso.to_local(seat).x/3.0,-1.0,1.0)
+	var point := soft("point",side,7.0,dt)*k
+	var read := soft("read",1.0 if move == "lesson" else 0.0,6.0,dt)*k
+	var nod_yes := beat(a.age-float(m.get("flourish",-INF)),0.65)*k
+	_bend("head",Vector3(0.14*read+0.32*nod_yes,0.32*point,0))
+	_bend("arm_r2",Vector3(0,0.26*point,-0.09*read))
+	_bend("arm_l1",Vector3(-0.25*read,0,-0.16*read))
+	_bend("notes",Vector3(-0.24*read+0.35*nod_yes,0,0.18*nod_yes))
+	_bend("beard",Vector3(-0.22*beat(a.age-float(m.get("flourish",-INF))-0.09,0.62)*k,0,0))
+	# He points into the class before sending chalk. For the eraser clap
+	# he opens both arms wide, bringing them in as the dust flies.
+	var warning := move in ["last_chalk","red_correction","pointer_rap","chalk_stub"]
+	var scold := soft("scold",wind if warning else 0.0,13.0,dt)*k
+	var cast := soft("cast",1.0 if move == "last_flight" else 0.0,16.0,dt)*k
+	var spread := soft("spread",wind if move == "eraser_clap" else 0.0,10.0,dt)*k
+	var clap := fire*k if a.age < float(m.get("dust_until",-INF)) else 0.0
+	_bend("arm_r1",Vector3(-0.22*scold+0.18*cast,0.23*scold,0.42*spread-0.30*clap))
+	_bend("arm_l1",Vector3(-0.26*clap,0.25*clap,-0.42*spread+0.32*clap))
+	_bend("pointer",Vector3(0.52*scold-0.34*cast,-0.36*cast,0.30*scold))
+	if a.memory.has("slate_frame"):
+		return
+	# The easel loads backwards before a ram. Books rise when the base
+	# drives forward, then settle a fraction after the lecturer.
+	var load_up := soft("brace",wind if move == "easel_ram" else 0.0,10.0,dt)*k
+	var since := a.age-float(m.get("ram_at",-INF))
+	var ram := beat(since,0.57)*k
+	_bend("easel",Vector3(-0.09*load_up+0.10*ram,0,0))
+	_bend("hover",Vector3(0.16*load_up-0.18*ram,0,0))
+	b.shift[_i("books")].y += 0.075*k*beat(since-0.07,0.46)
+	_bend("tassel",Vector3(-0.28*ram,0,0.22*nod_yes))
 
 
 func limp() -> void:

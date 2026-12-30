@@ -6,6 +6,7 @@ const Echo := preload("res://scripts/creatures/bestiary/wandering_echo.gd")
 func _room() -> CreatureDirector:
 	var d := CreatureDirector.open(self,CreatureDirector.index_of("wandering_echo"),true,false,AcademySession.saved_look())
 	d.set_meta("story_beat",26)
+	d.set_meta("plain",true)     # (the lesson alone; what follows it: test_living_fights.gd)
 	d.set_meta("course_step",27)
 	d.caster.draw_then_aim = true
 	d.caster.show_placeholder = false

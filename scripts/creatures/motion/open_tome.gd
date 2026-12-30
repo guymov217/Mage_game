@@ -1,4 +1,5 @@
 extends CreatureMotion
+const Impact := preload("res://scripts/creatures/motion/impact_motion.gd")
 ## The Open Tome. It breathes: its boards flex, and a wave rolls out over the pages from the spine as if someone leafed through
 ## it. Its loose leaves turn and curl, the ribbon hangs out of it like a tongue and licks. Before a blow the boards draw back and
 ## the pages riffle; the blow snaps everything shut towards the wizard.
@@ -49,6 +50,34 @@ func pose(dt: float) -> void:
 	_bend("spine",Vector3(0.05*sin(t*1.1)-0.07*rear+0.12*fire,gaze*0.25,0.06*sin(t*0.8)))
 	b.shift[_i("sparks")] += Vector3(0.0,a.extent.y*0.02*sin(t*3.0),0.0)
 	_bend("sparks",Vector3(0,0,0.16*sin(t*0.9)))
+	_fold()
+
+
+## A hall page rolls away from the half that is about to lift. Ink lines
+## split the leaves outward, a blot gathers them in a narrow point.
+func _fold() -> void:
+	var h := Impact.blow(a,["page_turn","ink_blot","ink_lines"])
+	if h.is_empty():
+		return
+	var k := Impact.stroke(h)
+	var side := signf(float(h.at.z)-a.home.z)
+	var curl := Impact.flourish()
+	for w: String in ["l","r"]:
+		var mirror := -1.0 if w == "l" else 1.0
+		if h.name == "page_turn":
+			# The hall's crease runs along world X. Match the motion to
+			# the side actually marked, even if the player has crossed it.
+			var sweep := a.torso.global_basis.orthonormalized().inverse()*Vector3.RIGHT*side*k
+			_bend("page_%s2" % w,sweep*0.23)
+			_bend("page_%s3" % w,sweep*0.34)
+			_bend("leaf_%s2" % w,sweep*0.38)
+		else:
+			_lift("leaf_%s1" % w,k*(0.38 if h.name == "ink_blot" else -0.32))
+			_lift("page_%s2" % w,0.21*k)
+			turn("leaf_%s2" % w,mirror*0.30*k)
+		_lift("leaf_%s3" % w,-0.40*k*curl)
+
+
 var _leaf_t := 0.0
 
 

@@ -1,4 +1,5 @@
 extends CreatureMotion
+const Impact := preload("res://scripts/creatures/motion/impact_motion.gd")
 ## The Ink Whale. The chest is what swims; from it one wave runs back to the flukes, larger and later the farther it goes, as a
 ## whale beats up and down. The head looks for him, the jaw sings, gapes before a blow and snaps on it, the fins scull and spread
 ## in the air. Thrown out on the stone it is a heavy animal out of water: it sags, heaves, slaps its tail and gapes for breath.
@@ -95,6 +96,31 @@ func pose(dt: float) -> void:
 	var off := maxf(0.0,a.torso.global_position.y-a.extent.y*0.5-0.05)
 	b.shift[_i("pool")] += a.torso.global_basis.inverse()*Vector3.DOWN*off
 	grow("pool",Vector3.ONE*lerpf(1.0,0.45,clampf(off/2.5,0.0,1.0)))
+	_breach(m,mode,dazed)
+
+
+## Its fins pull water up and thrust down when the rim actually bursts.
+## If the body is delayed under the floor, stay braced until it emerges.
+## Being thrown onto the stone also sets 'breach' but is never an attack.
+func _breach(m: Dictionary, mode: String, dazed: bool) -> void:
+	if dazed or not m.has("since"):
+		return
+	var k := 0.0
+	if mode == "surface" and m.get("move","") == "rim":
+		k = smoothstep(0.0,0.8,(a.age-float(m.since))/maxf(0.01,float(m.rise_at)-float(m.since)))
+	elif mode == "breach" and a.age-float(m.since) < 0.48:
+		var age := a.age-float(m.since)
+		k = lerpf(1.0,-1.0,smoothstep(0.0,0.1,age))*(1.0-smoothstep(0.12,0.48,age))
+	else:
+		return
+	var sweep := Impact.flourish()
+	for s: String in ["near","far"]:
+		var side := 1.0 if s == "near" else -1.0
+		_bend("fin_%s_1" % s,Vector3(-0.41,-0.16,0.0)*side*k)
+		_bend("fin_%s_2" % s,Vector3(-0.20,0.0,0.0)*side*k)
+		_bend("fin_%s_3" % s,Vector3(0.32,0.0,0.0)*side*k*sweep)
+	for i in 3:
+		_bend("dorsal_%d" % (i+1),Vector3(0,0,-0.17*k*sweep))
 
 
 func limp() -> void:

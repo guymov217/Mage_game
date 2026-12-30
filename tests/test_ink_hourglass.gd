@@ -151,9 +151,34 @@ func test_clock_obeys_the_final_opening_and_the_ice_rewind() -> void:
 	t.check(m.sand.is_empty() and not ui._time_clue(a),"separate optional quest")
 	d.activity = ""
 	_tag(a,77,m.current)
-	t.check(not m.sand.is_empty() and not ui._time_clue(a) and ui._guide().school=="earth","prepare a real strike")
+	# Slowing the last mouth does not daze its owner. The main lesson
+	# points to a sealed lid until the whale actually hits it.
+	var step := Whale.Acts.next(a)
+	var cue := ui._guide()
+	t.check(m.sand.get("serial")==77 and not ui._time_clue(a),"the paid clock replaces its optional hint")
+	t.check(step.id=="bait" and step.walk and Whale.sealed_near(a,step.stand)!=null
+		and cue.goal==Loc.t(step.say) and cue.get("release",false) and not cue.has("school"),
+		"lead it onto the ice before preparing a strike")
 	Whale._reopen(a,m.all_pools[1])
 	t.check(m.sand.is_empty(),"a broken seal spoils a pending slow")
+	t.check(ui._guide().get("school")=="ice","repair the opened lid first")
+	# A fresh clock and a real lid collision lead to the Earth cue.
+	# Only the collision is injected. The ascent and opening run live.
+	_tag(a,78,m.all_pools[1])
+	_fixture(a,79)
+	_tag(a,79,m.current)
+	var lid: Area3D = m.all_pools[1]
+	Whale._ram_up(a,{"at":lid.global_position})
+	t.check(m.sand.get("serial")==79 and m.daze_at>0.0 and not ui._guide().has("school"),
+		"wait for the stunned whale to surface")
+	for tick in 8*Engine.physics_ticks_per_second:
+		if Whale.dazed(a):
+			break
+		await get_tree().physics_frame
+	var strike := ui._guide()
+	t.check(m.mode=="breach" and Whale.dazed(a) and Whale.Acts.next(a).id=="belly"
+		and not ui._time_clue(a) and strike.get("school")=="earth" and strike.get("bolt",false),
+		"prepare a real Earth Bolt only in the opening")
 	ui.free()
 	await _close(d)
 

@@ -51,9 +51,15 @@ func _meet(p: SolidPieces.Piece, hit: Dictionary) -> void:
 		if not _sting(f, hit.part, at, hit.dir):
 			return
 		seed = f.torso.global_position if not f is Creature else at
-	var foot := ground(seed)
-	if foot.is_finite() and sees(seed, foot + UP * 0.035):
-		_lay(foot, by_size("patch_m"))
+	# In the two-seat lesson the Bolt coats a grounded opponent.
+	# A miss, a jump or a Ward leaves no sheet on the paving.
+	var lab: Node = home.lab()
+	if lab == null or f is Creature or (f != null and f.on_ground and not duel.wizard(f.slot).airborne()):
+		var foot := ground(seed)
+		if foot.is_finite() and sees(seed, foot + UP * 0.035):
+			_lay(foot, by_size("patch_m"))
+			if lab != null and not f is Creature:
+				glass.warn_until = age + preload("res://scripts/duel/school_murk.gd").TELL_S
 	splash(at, -hit.dir + UP, 13, 2.6, 0.072, Art.DARK)
 
 
@@ -150,6 +156,12 @@ func _sting(f: Fighter, p: VoxelPart, at: Vector3, way: Vector3) -> bool:
 	pay_off(f, flat.normalized() if not flat.is_zero_approx() else flat_aim(), speed,
 		{"kind": "plaster", "colors": Art.DARK, "size": 0.042, "fill": 0.11, "climb_s": 0.08, "burn_s": 0.17, "linger_s": 0.43, "top": 0.62}, "shadow")
 	var strength := clampf(float(share.get("ice", 0.0)), 0.0, 1.0)
+	# Surface rime belongs to the same impact as the angular drag.
+	# It must not schedule a second strike or a hard freeze.
+	if is_instance_valid(court.matter):
+		court.matter.add_part(p, "cold", strength)
+	if not f is Creature:
+		ClothLayer.frost(f, p, h.point, strength)
 	cuffs.append({"p": p, "f": f, "local": p.to_local(h.point), "end": age + float(cfg.rime_s), "k": strength})
 	note("rimmed", p)
 	cue("impact_ice_body", h.point)

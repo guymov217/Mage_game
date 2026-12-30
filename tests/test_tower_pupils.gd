@@ -47,13 +47,24 @@ func test_five_door_readers_only_teach_their_rival_after_a_local_stamp() -> void
 	visitors.set_process(false)
 	t.eq(visitors.readers.size(),5,"one visitor at each real door")
 	t.check(life._people.size()==seats and life._books.size()==seats,"class indices are stable")
-	t.check(life.find_children("*","CollisionObject3D",true,false).is_empty(),"no physical targets")
+	# Only a non-combat capsule per pupil. Books, chalk and hands are not
+	# targets. A reader blocks bodies without becoming a damageable prop.
+	var bodies := life.find_children("*","CollisionObject3D",true,false)
+	t.eq(bodies.size(),seats + visitors.readers.size(),"one solid capsule per student or reader")
+	for body: CollisionObject3D in bodies:
+		t.check(body is AnimatableBody3D and body.get_parent() is AcademyPerson and body.name == &"Solid",
+			"only the student's presence blocks the player")
+		t.check(body.collision_layer == VoxelPart.LAYER_WEAPON and body.collision_mask == 0,
+			"no damageable target or world cover")
+		t.check(body.get_child_count() == 1 and body.get_child(0) is CollisionShape3D and
+			(body.get_child(0) as CollisionShape3D).shape is CapsuleShape3D, "one body, no colliding accessories")
 	var now := 0.0
 	for r in visitors.readers:
 		var wing := String(r.door.get_meta("tower"))
 		var id: String = Tower.WINGS[wing][0]
 		var eye := r.door.position+r.door.basis.z*2.2
 		var local := r.door.to_local(r.pupil.global_position)
+		t.check(r.pupil.get_node_or_null("Solid") is AnimatableBody3D, "the reader at " + wing + " has a body")
 		t.check(local.x< -1.86 and absf(local.z)<0.01,"beside the door, clear of the return path")
 		var marks := {}
 		marks["sound" if wing!="elements" else "gravity"] = true
@@ -109,6 +120,8 @@ func test_five_door_readers_only_teach_their_rival_after_a_local_stamp() -> void
 		Save.set_value(Tower.RECORD,{})
 		visitors.sample(eye,now+7.5)
 		t.check(r.stage==Visitors.READING,"even a return needs the local door stamp")
+		visitors.sample(r.pupil.global_position + Vector3.UP * 1.42,now+7.8)
+		t.check(r.pupil.visible,"a reader stays visible at speaking distance")
 		visitors.sample(Vector3.ZERO,now+8.0)
 		t.check(not r.pupil.visible and not r.book.visible and not r.chalk.visible,"hidden at the courtyard")
 		now += 9.0

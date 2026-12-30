@@ -4,18 +4,8 @@ extends MeshInstance3D
 ## Neither this renderer nor the school gallery calls any combat function.
 const Ossuary := preload("res://scripts/duel/necro_relief.gd")
 const DoubleImpact := preload("res://scripts/duel/double_impact.gd")
-const PALETTE := {
-	"fire": ["ff531b", "ffd665"], "water": ["1777ea", "96ecff"], "earth": ["a76635", "ffc779"],
-	"air": ["80d9ba", "f3fff3"], "ice": ["2dc9eb", "defaff"], "lightning": ["ffb413", "ffffac"],
-	"telekinesis": ["9536eb", "ffc0ff"], "levitation": ["bc83f9", "fff0ff"], "metal": ["7293bb", "ebf5ff"],
-	"psychic": ["f13e9d", "ffb5e8"], "shadow": ["37205d", "ad78ff"], "necromancy": ["36c789", "efffd3"],
-	"life": ["74d538", "fff191"], "blood": ["ca143b", "ff6971"], "arcane": ["557dff", "bffbff"],
-	"time": ["ed9c23", "fff5b4"], "blades": ["a1b5dd", "ffffff"], "gravity": ["6138c2", "bd9aff"],
-	"space": ["0dadaa", "9ffff4"], "alchemy": ["65c137", "f6ff6a"], "size": ["ed8023", "ffeab0"],
-	"illusion": ["7558ef", "ffd0ff"], "sound": ["10bab8", "d6ffef"], "nature": ["288f4d", "c4fb79"],
-	"light": ["ffcf33", "fffbd3"], "animation": ["b36f40", "ffc98d"], "beasts": ["c35018", "ffce70"],
-	"chaos": ["e12f9b", "ffef3c"]
-}
+const Wake := preload("res://scripts/duel/mixed_wake.gd")
+const PALETTE := preload("res://scripts/duel/school_style.gd").PALETTE
 const U := Vector3.UP
 const X := Vector3.RIGHT
 const Z := Vector3.BACK
@@ -36,6 +26,9 @@ var size_k := 1.0
 var turn := 0.0
 var offset := O
 var stroke_count := 0
+var _lead: Wake
+var _reply: Wake
+var _still := false
 var still_bones := false
 
 
@@ -46,9 +39,11 @@ static func play(parent: Node3D, point: Vector3, a: String, b := "", duration :=
 	effect.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	effect.primary = a
 	effect.secondary = b if b in PALETTE else ""
+	effect._still = Wake.reduced(parent)
 	effect.life = duration
 	if a == "necromancy" or b == "necromancy":
 		effect.still_bones = Ossuary.reduced(parent)
+		effect._still = effect._still or effect.still_bones
 	parent.add_child(effect)
 	effect.global_position = point
 	var cam := effect.get_viewport().get_camera_3d()
@@ -98,10 +93,20 @@ func render(t: float) -> void:
 		return
 	var pair := not secondary.is_empty()
 	var twice := primary == secondary
+	var joined := pair and not twice and primary in Wake.EDGES and secondary in Wake.EDGES
+	var delay := 0.16
+	if joined:
+		if _lead == null or _lead.school != primary:
+			_lead = Wake.new(primary, false)
+		if _reply == null or _reply.school != secondary:
+			_reply = Wake.new(secondary, true)
+		# Anticipate the school's second beat, even on a wall where
+		# there is only one physical hit. Keep shortened accents legible.
+		delay = clampf(_reply.delay / maxf(life, 0.01), 0.08, 0.32)
 	for stage in (2 if pair else 1):
 		var u := t
 		if pair:
-			u = t / 0.84 if stage == 0 else (t - 0.16) / 0.84
+			u = (t if stage == 0 else t - delay) / (1.0 - delay)
 		if u <= 0.0 or u >= 1.0:
 			continue
 		var id := primary if stage == 0 else secondary
@@ -116,6 +121,13 @@ func render(t: float) -> void:
 			turn = 0.0 if stage == 0 else (0.75 if twice else -0.32)
 			offset = U * (0.02 if stage == 0 else 0.22) + X * (-0.11 if stage == 0 else 0.12)
 			alpha *= 0.86 if stage == 0 else 1.0
+		if joined:
+			if _still:
+				size_k = 1.0 if stage == 0 else 0.79
+			_signature(id, 0.42 if _still else u)
+			var edge := _lead if stage == 0 else _reply
+			edge.draw(self, u, _still)
+			continue
 		if still_bones and id == "necromancy":
 			u = 0.36
 			size_k = 0.84 if pair else 0.94

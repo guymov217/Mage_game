@@ -133,6 +133,10 @@ var _lead := ""
 var _lead_n := 0
 var _next_read := 0.0
 var _read_size := 0
+var _tip_since := -1.0
+var _tip_sample := -1
+var _tip_ready := false
+var _tip_anchor := Vector2.ZERO
 var _paused := false
 var _flick := -1                   # the rest at the pen now: 1 after a flick (a release is a Bolt or a Beam), 0 not, -1 not read
 var _flick_t := 0.0                # when that flick ended (s into the stroke)
@@ -356,6 +360,9 @@ func _on_started(_hand: int, _lock: Vector3) -> void:
 	_lead_n = 0
 	_next_read = 0.0
 	_read_size = 0
+	_tip_since = -1.0
+	_tip_sample = -1
+	_tip_ready = false
 	last_reading = {}  # No live glyph until this stroke has been recognized.
 	preview = {}
 	_paused = false
@@ -372,13 +379,15 @@ func _live() -> void:
 	var tr := input.trace
 	var t := input.stroke_time()
 	var last_t := s.times[s.times.size() - 1]
+	_tip_tick(s,t,last_t)
 	# a stop of a comma's length: the line blinks and what comes next is a new part
 	# Waiting before the first movement is not an empty glyph. A phantom
 	# part here shifts every colour by one when the real comma arrives.
 	if t - last_t >= Tuning.f("casting.comma_pause_s") and tr.pts.size() - tr.part_starts[-1] >= 2:
 		if not _paused:
 			_paused = true
-			tr.flash()
+			if not _tip_ready:
+				tr.flash()
 			var np := tr.mark_part()
 			if np != part:
 				part = np
@@ -412,6 +421,7 @@ func _live() -> void:
 		# a flick (or the first stroke of a Z, a square's side): not a glyph yet; after a comma it is its glyph's ending
 		if part > 0 and part_schools[part] == "" and part_schools[part - 1] != "":
 			tr.set_part_color(part, tr.part_color(part - 1))
+			_preview(s)
 		return
 	var t0 := Time.get_ticks_usec()
 	var r := recognizer.live(s, read_opts())   # the symbols he may draw: the trace never takes a school he cannot cast
@@ -537,7 +547,15 @@ func _hold() -> void:
 ## What releasing `s` now would cost (the HUD's quill preview): read and composed, nothing paid. Once the trace has taken
 ## a school's colour (the quill shows the cost from then on: docs/style/hud_hub.md A4).
 func _preview(s: Stroke) -> void:
-	var est := estimate(s)
+	var reading := recognizer.recognize(s, read_opts())
+	var est := _estimate_reading(s,reading)
+	if input.human:
+		_tip_since = -1.0
+		_tip_ready = false
+		if est!=null and not est.backfire and reading.ending in ["bolt","beam"] and form_allowed("beam") and form_allowed("bolt"):
+			_tip_anchor = s.points[-1]
+			_tip_since = maxf(0.0,reading.duration_s-reading.beam_hold_s)
+			_tip_ready = reading.ending=="beam"
 	if est == null:
 		preview = {}
 		return
@@ -628,6 +646,35 @@ static func _fate_trace(tr: WandTrace,picked: SpellSpec) -> void:
 			tr.set_part_color(i,tint)
 
 
+## A mouse may report nothing while held. Re-read once after settling
+## (also after a comma) and once at the transition, never every frame.
+## Use the same quantized stroke and release time as the final reading.
+func _tip_tick(s: Stroke, now: float, last_t: float) -> void:
+	if not input.human or input.cam==null or input.cam.overlay==null:
+		return
+	var reticle := input.cam.overlay
+	var limit := Tuning.f("casting.beam_hold_s")
+	var pending := _tip_sample!=s.size()
+	if pending and _tip_since>=0.0 and _tip_anchor.distance_to(s.points[-1])>s.screen_height()*Tuning.f("casting.twitch_max_frac")*2.5:
+		_tip_since = -1.0
+		_tip_ready = false
+	var crossed := not _tip_ready and _tip_since>=0.0 and now-_tip_since>=limit
+	if s.size()>=6 and ((pending and now-last_t>=Tuning.f("casting.live_read_s")) or crossed):
+		var snapshot := Stroke.from_net(s.to_net(),s.screen_height())
+		snapshot.released_at = maxf(now,snapshot.times[-1])
+		_preview(snapshot)
+		_tip_sample = s.size()
+	reticle.pause_fraction = -1.0
+	if _tip_since<0.0:
+		# Mirror the lesson's ring at the actual pen. This is a comma
+		# between glyphs, not a request to let go and aim.
+		if part_schools[0]!="" and now-last_t>=Tuning.f("casting.live_read_s"):
+			reticle.pause_fraction = clampf((now-last_t)/Tuning.f("casting.comma_pause_s"),0.0,1.0)
+		reticle.tip_fraction = -1.0
+		return
+	reticle.tip_fraction = 1.0 if _tip_ready else clampf((now-_tip_since)/limit,0.0,0.999)
+
+
 ## A school's colour (data/schools.json; colour-blind safe: tools/palette_check.py).
 static func school_color(id: String) -> Color:
 	var c := String(Grammar.school(id).get("color", ""))
@@ -659,7 +706,10 @@ func _on_cancelled(s: Stroke, _lock: Vector3) -> void:
 func estimate(s: Stroke) -> SpellSpec:
 	if s == null or s.size() < 2:
 		return null
-	var r := recognizer.recognize(s, read_opts())
+	return _estimate_reading(s,recognizer.recognize(s, read_opts()))
+
+
+func _estimate_reading(s: Stroke,r: RecognitionResult) -> SpellSpec:
 	if r.echo:
 		return null
 	_fill_ctx(s, r)

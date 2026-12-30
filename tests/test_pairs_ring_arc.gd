@@ -117,3 +117,69 @@ func test_disabling_the_physical_conductor_before_the_chime_removes_the_stun() -
 					t.check(notes.has("dry")==switched_off and notes.has("fed")!=switched_off and notes.has("limp")!=switched_off,"the original iron must still exist physically at impact")
 					t.check(hits.size()==1 and hits[0].h.school=="lightning","one paid electrical contact")
 		await Kit.close(self,m)
+
+
+# Supplemental measurement on a second iron spacing. Observe the recoil
+# synchronously when this spell acknowledges the push, before hit processing.
+func test_ring_arc_iron_recoil_control() -> void:
+	for fed: bool in [true,false]:
+		var m := await lab_match(BOOK[ID],{"foe":"still"})
+		await lane(m,9.40,5.0)
+		var f := m.wizard(1).f
+		f.set_armor_pieces([])
+		var box := BoxShape3D.new()
+		box.size = Vector3(1.14,2.24,0.34)
+		var metal := Breakable.make(m.court,"ac_column","iron",foot_of(f)+Vector3.FORWARD*3.04,0.0,box,UP*1.12,[],{},false,1.86)
+		await Kit.steps(self,4)
+		var hits := gravity_hits(m,f,ORDER)
+		var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
+		if not windy_paid(c,ID,"bolt"):
+			await Kit.close(self,m)
+			continue
+		var notes: Dictionary = c.told
+		if not t.check(hits.is_empty() and notes.has("conductor") and c.marks.size()==1 and c.marks[0].supply.key.get("prop")==metal,"real iron mouth before contact"):
+			await Kit.close(self,m)
+			continue
+		var origin: Vector3 = notes.exit
+		var ledge := origin.distance_to(notes.conductor)
+		t.check(ledge>0.53 and ledge<=float(c.cfg.tether_m),"iron face clears the mouth within its tether")
+		var mode := 1.0 if fed else float(c.cfg.dry_k)
+		var amount := float(c.marks[0].k)*mode
+		var unit_delta := float(c.cfg.push_mps)*clampf(sqrt(amount*float(c.spec.power)),0.52,1.08)
+		var down := Tuning.f("knockback.hit_down_dv")
+		var raw := unit_delta*Tuning.f("knockback.gain_hit")
+		var target := down*Tuning.f("knockback.tier_edge_k") if fed else raw
+		var charge := amount*float(c.cfg.charge)
+		t.check(raw>down if fed else raw<down,"only a fed primary would knock down without the cap")
+		var impulses := []
+		var received := []
+		var jolts := []
+		var listen := func(who: Fighter,info: Dictionary) -> void:
+			if who==f and info.school=="lightning":
+				impulses.append({"data":info,"mass":Knockback.body_mass(f),"frame":Engine.get_physics_frames()})
+		Knockback.current.pushed.connect(listen)
+		c.home.said.connect(func(actor: Node,what: String) -> void:
+			if actor!=c:
+				return
+			if what=="paid_off" and notes.get("paid_off")==f:
+				if not impulses.is_empty() and impulses.back().frame==Engine.get_physics_frames():
+					received.append(impulses.back())
+			if what=="limp" and notes.get("limp")==f.get_instance_id():
+				jolts.append(f.stagger))
+		if not fed:
+			metal.collision_layer=0
+		await until(HZ,func():return not hits.is_empty())
+		await Kit.steps(self,HZ/2)
+		Knockback.current.pushed.disconnect(listen)
+		if t.check(hits.size()==1 and received.size()==1 and notes.get("pressure")==f.get_instance_id(),"single real charged hit and single paid push on the named opponent"):
+			var h: HitEvent = hits[0].h
+			var info: Dictionary = received[0].data
+			var mass := float(received[0].mass)
+			var per_kg := float(info.P)/mass
+			t.check(h.school=="lightning" and h.caster_id==0 and h.velocity.z>0.0 and h.momentum()>0.0 and is_equal_approx(h.charge_e,charge),"positive, scaled, paid side burn")
+			t.check(h.get_meta(&"exit_point")==origin and not h.get_meta(&"current_link") and not notes.has("linked"),"one primary from the announced exit")
+			t.check(info.at.is_equal_approx(h.point) and info.dir.z>0.0 and not info.warded and not info.held and not info.blast,"recoil from the real unguarded contact")
+			t.check(absf(float(info.P)-target*mass)<=0.011 and per_kg<down and info.tier==Knockback.STAGGER and float(info.dv)>0.0,"only fed recoil is limited before the ordinary tier cap")
+			t.check(notes.has("fed")==fed and notes.has("dry")!=fed and notes.has("limp")==fed and jolts.size()==int(fed) and (not fed or float(jolts[0])>0.0),"only an intact live conductor granted a real limp")
+			print("ARC_FEED ",JSON.stringify({"fed":fed,"raw":raw,"target":target,"per_kg":per_kg,"P":info.P,"mass":mass,"dv":info.dv,"tier":info.tier,"down":down,"hits":hits.size(),"paid":received.size(),"stun":jolts,"charge":h.charge_e,"momentum":h.momentum(),"gap":ledge}))
+		await Kit.close(self,m)

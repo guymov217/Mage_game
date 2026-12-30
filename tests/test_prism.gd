@@ -155,9 +155,11 @@ func test_a_blinded_player_sees_a_soft_veil() -> void:
 			t.eq(turns, 1, "it rises once and falls once")
 			t.check(last < 0.01, "and is gone when he can see")
 			t.check(float(veil.cfg.veil_clear_from) < 0.6 and float(veil.cfg.veil_calm_top) < float(veil.cfg.veil_top), "clear edges, and thinner with reduced motion")
+			# A live Node captured directly is already freed when until polls its last frame.
+			var observed: WeakRef = weakref(veil)
 			c._blind(me, 2.1, 9)
 			t.eq(pairs_of(m).find_children("SnowVeil*", "MeshInstance3D", false, false).size(), 1, "a second flash does not lie on the first")
-			t.check(await until(3 * HZ, func(): return not is_instance_valid(veil)), "the veil is taken away")
+			t.check(await until(3 * HZ, func(): return observed.get_ref() == null), "the veil is taken away")
 	await Kit.close(self, m)
 
 
@@ -173,8 +175,12 @@ func test_the_veil_ends_with_the_man_and_with_the_round() -> void:
 			await Kit.steps(self, 20)
 			var veil: Node = pairs_of(m).get_node_or_null("SnowVeil")
 			t.check(veil != null and veil.visible, "%s: veiled" % how)
+			var observed: WeakRef = weakref(veil) if veil != null else null
 			(me if how == "death" else m.wizard(1).f).die("test")
-			t.check(await until(HZ if how == "round end" else 3, func(): return not is_instance_valid(veil) or m.phase == "fight" and not veil.visible), "%s: it ends at once" % how)
+			var ended := func() -> bool:
+				var current: Node = observed.get_ref() if observed != null else null
+				return current == null or (m.phase == "fight" and not current.visible)
+			t.check(await until(HZ if how == "round end" else 3, ended), "%s: it ends at once" % how)
 			var round_was: int = m.round_i
 			if await until(20 * HZ, func(): return m.round_i != round_was and m.phase == "fight"):
 				t.check(get_tree().root.find_children("SnowVeil*", "MeshInstance3D", true, false).is_empty(), "the next round starts with clear eyes")

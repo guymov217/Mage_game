@@ -58,7 +58,8 @@ func bake(f: FileAccess, edges: Array, shade: int) -> ArrayMesh:
 	for i: int in lods[float(edges[shade - 1])]:
 		only.append(i - a)
 	mesh.set_meta("shade", _mesh([pos.slice(a, b), nrm.slice(a, b), col.slice(a, b), lat.slice(a * 4, b * 4), bone.slice(a * 4, b * 4), only], {}, grow))
-	for k: String in ["shoulder", "elbow", "wrist", "neck", "eye", "tip", "hold", "lamp"]:
+	mesh.set_meta("arms", int(head.arms))
+	for k: String in ["shoulder", "elbow", "wrist", "shoulder2", "elbow2", "wrist2", "neck", "eye", "tip", "hold", "lamp"]:
 		if not head.has(k):
 			continue
 		mesh.set_meta(k, Vector3(head[k][0], head[k][1], head[k][2]))

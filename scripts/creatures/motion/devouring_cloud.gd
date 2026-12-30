@@ -1,4 +1,5 @@
 extends CreatureMotion
+const Impact := preload("res://scripts/creatures/motion/impact_motion.gd")
 ## The Devouring Cloud. It boils: its eight heads swell and roll over one another in turn, round and round. Hungry, it is drawn
 ## in towards its own eye; before a blow it piles up and trembles; the blow bursts out of it. Its lightning whips as it hangs.
 func pose(dt: float) -> void:
@@ -44,5 +45,35 @@ func pose(dt: float) -> void:
 		_bend("bolt_%d" % (i+1),Vector3(0.20*sin(t*5.3-i),0,0.26*sin(t*4.1-i*1.2)+0.12*rear*sin(t*37.0)))
 	_bend("fork_l",Vector3(0,0,0.35*sin(t*3.7)))
 	_bend("fork_r",Vector3(0.2*sin(t*4.4),0,0.30*sin(t*3.3+1.0)))
+	_discharge()
+
+
+## Lightning gathers in a crook then lashes down. Hail loads the outer
+## lobes, gusts sweep both forks together across the lane.
+func _discharge() -> void:
+	var h := Impact.blow(a,["sky_bolt","walking_bolts","hail_fall","hail_wall","gust_lanes"])
+	if h.is_empty():
+		return
+	var k := Impact.stroke(h)
+	if h.name in ["sky_bolt","walking_bolts"]:
+		_bend("bolt_1",Vector3(-0.16,0.0,-0.24)*k)
+		_bend("bolt_2",Vector3(0.27,0.0,0.54)*k)
+		_bend("bolt_3",Vector3(-0.12,0.0,-0.44)*k)
+		var flare := 0.33*k*Impact.flourish()
+		_bend("fork_l",Vector3(0,0,-flare))
+		_bend("fork_r",Vector3(0,0,flare))
+	elif h.name == "gust_lanes":
+		var path: Vector3 = a.torso.global_basis.orthonormalized().inverse()*h.dir
+		var sweep := Vector3(path.z,0,-path.x)*0.48*k
+		_bend("fork_l",sweep)
+		_bend("fork_r",sweep)
+		_bend("bolt_1",sweep*0.55)
+	else:
+		_bend("fork_l",Vector3(0,0,-0.42*k))
+		_bend("fork_r",Vector3(0,0,0.42*k))
+		for id: String in ["lobe_4","lobe_6"]:
+			grow(id,Vector3(1.0,1.0+0.18*k,1.0+0.12*k))
+
+
 var _roll := 0.0
 var _blow := ""

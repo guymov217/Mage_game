@@ -97,8 +97,15 @@ static func _touched(a: Creature, leaf: Dictionary, spec: SpellSpec, p: Vector3)
 		return
 	if [spec.subject,spec.payload].any(func(s: String) -> bool: return s in cfg().burn_with):
 		light(a,leaf)
+	elif leaf.get("half",false):
+		# Two of any other spell tear it to shreds.
+		_gone(a,leaf)
+		_burnt(a,leaf)
+		a.director.flash(p,PAPER,0.9)
 	else:
-		a.director.flash(p,PAPER,0.3)
+		leaf.half = true
+		a.director.flash(p,PAPER,0.5)
+		a.director.cue(a,"hit")
 
 
 static func light(a: Creature, leaf: Dictionary) -> void:
@@ -194,9 +201,14 @@ static func clapping(a: Creature) -> bool:
 ## Something solid flew between the open boards. Returns true when it was that.
 static func wedge(a: Creature, elements: Array, at: Vector3) -> bool:
 	var m := a.memory
-	if not on(a) or not clapping(a) or float(m.clap.age) < float(cfg().open_s) \
-			or not elements.any(func(s: String) -> bool: return s in cfg().wedge_with):
+	if not on(a) or not clapping(a) or float(m.clap.age) < float(cfg().open_s):
 		return false
+	if not elements.any(func(s: String) -> bool: return s in cfg().wedge_with) and not m.get("half",false):
+		m.half = true   # (nothing that stays between them, but it has bent them: the next one does)
+		a.director.flash(at,Color("ffce70"),0.6)
+		a.director.cue(a,"hit")
+		return true
+	m.half = false
 	Ground.of(a).cancel("board_clap")
 	m.clap = {}
 	m.wedges = int(m.wedges)+1
@@ -254,6 +266,48 @@ static func cleanup(a: Creature) -> void:
 	for key in ["page_art","stone_art"]:
 		if is_instance_valid(a.memory.get(key)):
 			a.memory[key].queue_free()
+
+
+# ---------------------------------------------------------------------------------------------------------- the next step
+
+## The book's next step, from its own state (boss_clue.gd).
+static func next(a: Creature) -> Dictionary:
+	var d = a.director
+	var Clue = d.Clue
+	var Atlas = d.Boss.Atlas
+	var m := a.memory
+	var c := cfg()
+	var part := act(a) if on(a) else READ
+	var out := {}
+	var lying: Array = (m.leaves as Array).filter(func(leaf: Dictionary) -> bool: return float(leaf.lit) < 0.0)
+	if Atlas.folded(a):
+		out = Clue.row("fold","Step to either side or freeze the page with an Ice Bolt.","ice",m.fold.seam(),{"wide":0.8})
+	elif int(m.stage) == 1:
+		var gone: bool = a.age >= float(m.jam_until) and not m.wear
+		out = Clue.row("cover","Strike the gold cover with an Earth Bolt.","earth",Atlas.cover(a),{"any":true,"shut":gone,"open":true,
+			"until":float(m.jam_until) if not m.wear else INF,"span":float(Atlas._cfg.mechanic.jam_s),"wide":0.75,"out":0.7})
+	elif float(m.burn_until) > 0.0:
+		out = Clue.row("burning","Its ribbon burns. Be ready to strike the cover.","",Atlas.cover(a),{"shut":true})
+	elif part in [PAGES,LAST] and not ribbon(a) and not lying.is_empty():
+		var best: Dictionary = lying[0]
+		for leaf: Dictionary in lying:
+			if leaf.at.distance_to(Ground._flat(d.player())) < best.at.distance_to(Ground._flat(d.player())):
+				best = leaf
+		out = Clue.row("pages","Burn its torn pages with Fire.","fire",(best.at as Vector3)+UP*0.2,{"any":true,"wide":0.75,"out":0.3})
+	elif part in [CLAP,CLOSING]:
+		var wide: bool = clapping(a) and float(m.clap.age) >= float(c.open_s)
+		out = Clue.row("boards","Throw a stone between its open boards!","earth",a.pos(),{"any":true,"open":true,"wide":1.0,"out":1.0,
+			"until":a.age+float(m.clap.tell)-float(m.clap.age),"span":float(m.clap.tell)}) if wide \
+			else Clue.row("boards_shut","Dodge until it opens its boards over you.","",a.pos(),{"shut":true})
+	elif Atlas.ribbon_out(a) and not m.shut and a.age >= float(m.guard_until):
+		out = Clue.row("ribbon","Burn the red bookmark with a Fire Bolt.","fire",Atlas.ribbon(a),{"any":true,"open":true,"wide":0.5,"out":0.3,
+			"until":float(m.ribbon_until) if float(m.ribbon_until) > a.age else INF,"span":float(Ground.cfg("open_tome").ribbon_s)})
+	else:
+		out = Clue.row("reads","Cross to the other page: turning it, the book flings its ribbon out." if part in [READ,LAST] else "Dodge until the next pages tear loose.","",Atlas.ribbon(a),{"shut":true})
+	out.done = [int(m.hits),int(m.stage),int(float(m.burn_until) > 0.0),int(m.burnt),int(m.wedges),int(m.get("half",false)),int(not Atlas.folded(a)),
+		-lying.size(),(m.leaves as Array).filter(func(leaf: Dictionary) -> bool: return leaf.get("half",false)).size()]
+	out.parts = [int(m.burnt),int(c.burn)] if part == PAGES else [int(m.wedges),int((c.wedges as Array)[part])] if part in [CLAP,CLOSING] else [0,0]
+	return out
 
 
 # ------------------------------------------------------------------------------------------------------------ how it looks

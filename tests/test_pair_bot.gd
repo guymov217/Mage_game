@@ -26,6 +26,72 @@ func _scene(m: DuelMatch, foe := {}) -> Array:
 	return [me, seen]
 
 
+func test_red_mist_estimate_requires_our_order_and_visible_leading_colour() -> void:
+	var m := await _thinker()
+	var s: Sense = m.bot._pairs
+	if not t.check(s != null, "the bot knows its pairs"):
+		await Kit.close(self, m)
+		return
+	var sc := _scene(m, {"vel": Vector3.ZERO})
+	var plain := {"symbols":["square"],"ending":"bolt"}
+	var plan := {}
+	m.casters[1].forms_allowed = ["bolt"]
+	for i in 48:
+		var candidate := s.attack(sc[0], sc[1], BOOK.red_mist, plain)
+		if candidate != plain and candidate.symbols == BOOK.red_mist:
+			plan = candidate
+			break
+	if t.check(not plan.is_empty() and plan.get("ordered_bolt", "") == "blood+air", "real clean-lane bot decision"):
+		var speed := float(Tuning.value("lab.red_mist").dart_mps)
+		var generic := plan.duplicate()
+		generic.erase("ordered_bolt")
+		t.check(is_equal_approx(BotAim.bolt_speed("blood",plan,null),speed) and not is_inf(speed), "the travelling dart retains finite flight time")
+		t.eq(BotAim.bolt_speed("air",plan,null),BotAim.bolt_speed("air",generic,null), "an unexpected leading colour falls back to the normal estimate")
+		var reverse := plan.merged({"ordered_bolt":"air+blood"},true)
+		var wall := plan.merged({"ending":"wall"},true)
+		var expected := BotAim.bolt_speed("blood",generic,null)
+		t.eq(BotAim.bolt_speed("blood",reverse,null),expected, "reverse order never inherits a dart")
+		t.eq(BotAim.bolt_speed("blood",wall,null),expected, "alternative ending cannot acquire the estimate")
+		t.check(not is_equal_approx(speed,expected), "the test compares different flight speeds")
+		var foe: Dictionary = sc[1].merged({"ward":true},true)
+		for i in 12:
+			t.eq(s.attack(sc[0],foe,BOOK.red_mist,plain),plain, "the bot still respects a raised Ward")
+	m.casters[1].forms_allowed = []
+	await Kit.close(self,m)
+
+
+func test_impale_estimate_requires_the_corner_decision_and_ice_colour() -> void:
+	var m := await _thinker()
+	var s: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1),m.casters[1])
+	var seen := _shadow_lane(m,me)
+	if seen.is_empty() or not t.check(s != null, "the bot knows its pairs"):
+		await Kit.close(self,m)
+		return
+	seen.vel = Vector3.ZERO
+	await _shadow_corner(m,me,seen)
+	m.casters[1].forms_allowed = ["bolt"]
+	var plain := {"symbols":["square"],"ending":"bolt"}
+	var plan := {}
+	for i in 48:
+		var candidate := s.attack(me,seen,BOOK.impale,plain)
+		if candidate != plain and candidate.symbols == BOOK.impale:
+			plan = candidate
+			break
+	if t.check(not plan.is_empty() and plan.get("ordered_bolt", "") == "ice+arcane", "impale offered against physical backing"):
+		var ordinary := plan.duplicate()
+		ordinary.erase("ordered_bolt")
+		var speed := float(Tuning.value("lab.impale").bolt_mps)
+		t.check(is_equal_approx(BotAim.bolt_speed("ice",plan,null),speed) and not is_inf(speed), "the cornered target faces a swept spike")
+		t.eq(BotAim.bolt_speed("arcane",plan,null),BotAim.bolt_speed("arcane",ordinary,null), "no recognition shortcut on the wrong leading colour")
+		t.check(not is_equal_approx(speed,BotAim.bolt_speed("ice",ordinary,null)), "a plain ice bolt retains its ordinary estimate")
+		seen.airborne = true
+		for i in 12:
+			t.eq(s.attack(me,seen,BOOK.impale,plain),plain, "a jumper still defeats the corner tactic")
+	m.casters[1].forms_allowed = []
+	await Kit.close(self,m)
+
+
 func test_each_pair_has_its_one_reason() -> void:
 	var m := await _thinker()
 	var s: Sense = m.bot._pairs

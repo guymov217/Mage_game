@@ -250,22 +250,26 @@ def body(P0, p):
         L.add(smin(ell(P, (sx * 0.085, 0.036, 0.06), (0.043, 0.038, 0.098)), cap(P, (sx * 0.08, 0.05, -0.01), (sx * 0.075, 0.3, -0.01), 0.043, 0.05), 0.03), BOOT)
     L.paint((Y < 0.014) & (L.slot == BOOT), DARK)
     extras(L, P, p, A, arms, dict(top=top, hy=hy, q=q, rs=(ww + 0.028 + 0.02 * belly, wd + 0.026 + 0.05 * belly), t=t, ang=ang, cd=cd, belly=belly))
-    # The still arm is one with the trunk. The free one is a solid of its own, so that nothing it rubs against (a cape, the
-    # belt, a bag's strap) is dragged along when it is raised.
-    a, S = arms[-1], A[-1][0]
-    near = a.d < L.d
-    L.slot = np.where(near, a.slot, L.slot).astype(np.uint8)
-    L.shade = np.where(near, a.shade, L.shade)
-    k = 0.045 * np.clip(1 - (np.sqrt((X - S[0]) ** 2 + (Y - S[1]) ** 2 + (Z - S[2]) ** 2) - 0.03) / 0.12, 0, 1)
-    L.d = np.where(k > 1e-4, smin(L.d, a.d, np.maximum(k, 1e-4)), np.minimum(L.d, a.d))
-    L.d = np.maximum(L.d, -Y)
-    S, E, W = A[1]
-    f = (W - E) / np.linalg.norm(W - E)
+    # An arm is a solid of its own, so that nothing it rubs against (a cape, the belt, a bag's strap) is dragged along when it
+    # moves. Only an arm that leans on a staff is one with the trunk.
+    free = {}
     none = np.zeros_like(X)
-    free = {"arm": step(0.0, 0.1, np.sqrt((X - S[0]) ** 2 + (Y - S[1]) ** 2 + (Z - S[2]) ** 2) - 0.02),
-            "elbow": step(-0.045, 0.045, (X - E[0]) * f[0] + (Y - E[1]) * f[1] + (Z - E[2]) * f[2]), "head": none, "skirt": none}
+    for sx in (1, -1):
+        S, E, W = A[sx]
+        f = (W - E) / np.linalg.norm(W - E)
+        if sx > 0 or p.get("pose") != "staff":
+            free[sx] = {"arm": step(0.0, 0.1, np.sqrt((X - S[0]) ** 2 + (Y - S[1]) ** 2 + (Z - S[2]) ** 2) - 0.02),
+                        "elbow": step(-0.045, 0.045, (X - E[0]) * f[0] + (Y - E[1]) * f[1] + (Z - E[2]) * f[2]), "head": none, "skirt": none}
+            continue
+        a = arms[sx]
+        near = a.d < L.d
+        L.slot = np.where(near, a.slot, L.slot).astype(np.uint8)
+        L.shade = np.where(near, a.shade, L.shade)
+        k = 0.045 * np.clip(1 - (np.sqrt((X - S[0]) ** 2 + (Y - S[1]) ** 2 + (Z - S[2]) ** 2) - 0.03) / 0.12, 0, 1)
+        L.d = np.where(k > 1e-4, smin(L.d, a.d, np.maximum(k, 1e-4)), np.minimum(L.d, a.d))
+    L.d = np.maximum(L.d, -Y)
     still = {"arm": none, "elbow": none, "head": none, "skirt": np.clip((top - 0.1 - Y) / (top - 0.1), 0, 1)}
-    return L, still, arms[1], free
+    return L, still, arms, free
 
 
 def extras(L, P, p, A, arms, g):
@@ -376,8 +380,8 @@ def extras(L, P, p, A, arms, g):
         elif k == "book":              # held under the still arm
             W = A[-1][1]
             c = W + V(0.03, -0.12, 0.075)
-            L.add(box(P, c, (0.032, 0.115, 0.085), 0.008), EXTRA)
-            L.add(box(P, c + V(0, 0.004, 0.006), (0.022, 0.113, 0.085), 0.004), TUNIC, 1.1)
+            arms[-1].add(box(P, c, (0.032, 0.115, 0.085), 0.008), EXTRA)
+            arms[-1].add(box(P, c + V(0, 0.004, 0.006), (0.022, 0.113, 0.085), 0.004), TUNIC, 1.1)
         elif k == "chain":             # a chain of office
             q = np.sqrt((X / 0.125) ** 2 + ((Y - 1.46) / 0.2) ** 2)
             m = (Z > 0) & (Y < 1.47)
@@ -771,7 +775,7 @@ def person(p):
     for k in LODS:
         h = CELL * k / s                                            # (a small person is made of the same voxels, not smaller ones)
         org, G = grid((-0.54, 0.0, -0.42), (0.46, 2.2 if has_staff else 1.62, 0.52), h)
-        L, B, AL, AB = body(G, p)
+        L, B, arms, free = body(G, p)
         fat = 0.12 * h * (k > 1) * (1 + (k > 2))
         hf = HF * hs / s
         hh = hf * k
@@ -783,14 +787,20 @@ def person(p):
         def inside(D, o, c):
             return lambda q: nd.map_coordinates(D, ((q - o) / c - 0.5).T, order=1, mode="nearest") > -1.2 * c
         b = skin(L.d - fat, L.slot, L.shade, B, org, h, k, inside(HL.d, ho + hc, hh))
-        arm = skin(AL.d - fat, AL.slot, AL.shade, AB, org, h, k)
+        limbs = []
+        for sx in free:
+            limbs.append(skin(arms[sx].d - fat, arms[sx].slot, arms[sx].shade, free[sx], org, h, k))
+            if sx < 0:
+                limbs[-1]["lat"][:, 3] += 64                        # (the other arm's tiles turn about the other shoulder)
         one = np.ones_like(HL.d)
         hbones = {"arm": 0 * one, "elbow": 0 * one, "head": one, "skirt": 0 * one}
         hd_ = skin(HL.d - 0.12 * hh * (k > 1) * (1 + (k > 2)), HL.slot, HL.shade, hbones, ho, hh, k, lambda q: inside(L.d, org, h)(q + hc), True)
         hd_["pos"] = hd_["pos"] + hc
         hd_["lat"][:, 3] += 128                                     # (the head's tiles: their own grid)
-        both = {q: np.concatenate([b[q], arm[q], hd_[q]]) for q in ("pos", "nrm", "lat", "col", "bone")}
-        both["tri"] = np.concatenate([b["tri"], arm["tri"] + len(b["pos"]), hd_["tri"] + len(b["pos"]) + len(arm["pos"])])
+        parts = [b] + limbs + [hd_]
+        both = {q: np.concatenate([o[q] for o in parts]) for q in ("pos", "nrm", "lat", "col", "bone")}
+        first = np.cumsum([0] + [len(o["pos"]) for o in parts])
+        both["tri"] = np.concatenate([o["tri"] + first[i] for i, o in enumerate(parts)])
         both["pos"] = both["pos"] * s
         levels.append(both)
     fine = levels[0]
@@ -799,6 +809,7 @@ def person(p):
     tip = hp[np.argmax(hp[:, 1])]
     meta = {"shoulder": list(A[1][0] * s), "elbow": list(A[1][1] * s), "wrist": list(A[1][2] * s), "neck": list(neck * s),
             "eye": list((hc + np.array([0, ey, 13.0]) * HF * hs / s) * s), "tip": [round(float(q), 4) for q in tip], "tall": s,
+            "shoulder2": list(A[-1][0] * s), "elbow2": list(A[-1][1] * s), "wrist2": list(A[-1][2] * s), "arms": len(free),
             "hold": list((A[1][2] + A[-1][2]) * 0.5 * s)}
     for e in p.get("extras", []):
         if e.get("head") == "lantern":                              # (where its flame is: a light of its own there)

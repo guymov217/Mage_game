@@ -224,3 +224,61 @@ func test_a_rejected_blow_cannot_pay_a_scratch_or_snare() -> void:
 		t.check(arrived and tracked.size()==1 and found.size()==1 and found[0].h==tracked[0] and rejecting and (found[0].result.get("blocked",false) or (f.has_meta(&"open_match") and found[0].result.is_empty())),"only the rejected physical charge was queued")
 		t.check(not notes.has("snag") and not notes.has("scratch"),"no follow-up with a failed receipt")
 	await Kit.close(self,m)
+
+
+func test_bolt_stem_follows_contact_and_only_a_crossing_cut_prunes_it() -> void:
+	var m := await duel()
+	await lane(m,6.46,5.0)
+	var f := m.wizard(1).f
+	f.set_armor_pieces([])
+	var hits := gravity_hits(m,f,ORDER)
+	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
+	if not windy_paid(c,ID,"bolt"):
+		await Kit.close(self,m)
+		return
+	var film := OS.get_environment("ORDAN_BRANCH_CAM")=="1"
+	var cam: Camera3D
+	if film:
+		cam = Camera3D.new()
+		m.court.add_child(cam)
+		cam.global_position = f.torso.global_position+Vector3(1.01,0.37,2.48)
+		cam.look_at(f.torso.global_position+Vector3(-0.64,-0.23,0.0))
+		cam.fov = 46.0
+		cam.make_current()
+	var notes: Dictionary = c.told
+	var id := f.get_instance_id()
+	if t.check(await until(HZ*2,func():return hits.size()>=2 and notes.has("hedge") and notes.has("snag")),"real charge, hedge and hook"):
+		var q: Dictionary = c.grip.get(id,{})
+		if t.check(q.has("root") and q.has("link"),"visible stem at the paid contact"):
+			var gate: Breakable = c.gate
+			var hp: float = c.budget
+			var end: Vector3 = c._stem_end(q)
+			t.check(q.p.fighter==f and end.distance_to(hits[1].h.point)<0.20,"the thorn marks the actual limb")
+			var out := []
+			c.detail(out)
+			t.check(not out.is_empty(),"visible stem")
+			print("BRANCH_LATCH ",Engine.get_physics_frames()," ",q.p.name," ",end)
+			await Kit.steps(self,12)
+			end = c._stem_end(q)
+			var point: Vector3 = q.root.lerp(end,0.45)
+			var ground_pin: Vector3 = q.root
+			var side := (end-ground_pin).cross(Vector3.RIGHT).normalized()
+			c.blade(point+side*0.45,point+side*0.84,0.06)
+			t.check(c.grip.has(id) and not notes.has("pruned"),"a blade that missed leaves the grip intact")
+			# Inject only a cut contact into the shared environmental router.
+			# There is no third hit, simulated weapon or caster damage.
+			pairs_of(m).touch("blades","cut",point+side*0.12,0.0,point-side*0.12)
+			t.check(not c.grip.has(id) and notes.has("pruned"),"an intersecting edge cuts the living stem")
+			if notes.has("pruned"):
+				t.check(point.distance_to(notes.pruned)<0.014,"only the actual crossing")
+				print("BRANCH_RELEASE ",Engine.get_physics_frames()," ",notes.pruned)
+			var buds: int = c.loose_buds.size()
+			pairs_of(m).touch("blades","cut",point)
+			t.check(c.loose_buds.size()==buds and buds<=1,"no duplicate debris")
+			await Kit.steps(self,HZ/2)
+			t.check(is_instance_valid(gate) and not gate.broken and c.gate==gate and c.planted,"the same live cover survives")
+			t.check(hits.size()==2 and c.budget==hp and c.loose_buds.is_empty(),"no bonus hit or lingering debris")
+	if film:
+		await Kit.steps(self,30)
+		cam.queue_free()
+	await Kit.close(self,m)

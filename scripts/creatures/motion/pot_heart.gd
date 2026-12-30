@@ -1,4 +1,5 @@
 extends CreatureMotion
+const Impact := preload("res://scripts/creatures/motion/impact_motion.gd")
 ## The Heart of the Pot. An old tree that wakes: the trunk sways and twists with the crown after it, the roots crawl and grip
 ## one after another, the two boughs are its arms, the jar swings under the right one, and the face frowns after the wizard.
 ## Before a blow it draws up and spreads its arms; the blow throws the whole crown forward. Laid open, it sags round its heart.
@@ -63,6 +64,29 @@ func pose(dt: float) -> void:
 		turn("root_%d" % (i+1),0.15*side*up)
 		nod("toe_%d" % (i+1),(0.34*lift+0.30*rear-0.2*fire)*up)
 		turn("toe_%d" % (i+1),0.20*cos(t*0.95*pace-i*TAU/6.0-0.8)*up)
+	_claw()
+
+
+## A single root jabs, a fan rakes sideways and a burst throws the claw out.
+## The other bough is supporting the jar and must stay steady for aiming.
+func _claw() -> void:
+	var h := Impact.blow(a,["root_lane","root_fan","root_arms","crown_burst"])
+	if h.is_empty():
+		return
+	var sweep := 0.0
+	match String(h.name):
+		"root_fan":
+			sweep = 0.16
+		"root_arms":
+			sweep = 0.18*signf(float(h.spin))
+		"crown_burst":
+			sweep = -0.14
+	var k := Impact.stroke(h)
+	_bend("arm_l1",Vector3(0.055,-sweep,-0.13)*k)
+	_bend("arm_l2",Vector3(0.04,-sweep*0.5,-0.08)*k)
+	_bend("arm_l3",Vector3(0.0,0.0,0.16)*k)
+	_bend("jaw",Vector3(0.19 if h.name == "crown_burst" else 0.08,0,0)*maxf(0.0,-k))
+	_bend("twig_l",Vector3(0,0,-0.25*k*Impact.flourish()))
 
 
 func limp() -> void:

@@ -121,6 +121,44 @@ func test_standalone_keeps_one_opponent() -> void:
 		await _close(d.yard)
 
 
+# The course keeps fighting once the opening pair has gone. Use the
+# campaign movement controller to find dry ground while the pen draws.
+func stride(axis: Vector2) -> void:
+	_move(axis)
+
+
+func _play_tides(d: CreatureDirector, late: Late) -> void:
+	if not t.check(d.course != null and d.course.part > 0, "the first pair fell within its original turn budget"):
+		return
+	var legs := preload("res://tests/living_legs.gd").new()
+	var before := casts
+	var seen := {}
+	# Same whole-room deadline as the full campaign input run. The
+	# physics bound also catches a stalled room clock.
+	var left := ceili(maxf(0.0, 100.0 - d.clock) * Engine.physics_ticks_per_second)
+	var deadline := Engine.get_physics_frames() + left
+	if not d.finished and not d.active.is_empty():
+		legs.begin(self, d, true)
+	while not stopped and not d.finished and Engine.get_physics_frames() < deadline:
+		seen[d.course.part] = true
+		var plan := late.next(17, d, _n, d.clock)
+		if plan.has("school"):
+			# Aim a bolt at the conducting ink, even when a swimmer is
+			# below the crosshair. The real release must hit the pool.
+			if not d.course.flooded(d.player()):
+				for a: Creature in d.active:
+					if a.alive and d.course.flooded(a.pos()) and a.pos().y < d.course.num("swim_m"):
+						plan = {"school":"lightning", "form":"bolt", "aim":a.pos().slide(Vector3.UP), "size":0.24}
+						break
+			else:
+				plan.school = "arcane"   # avoid shocking our own feet
+		await act(d, plan)
+	legs.end()
+	_move(Vector2.ZERO)
+	t.eq(seen.size(), d.course.row.tides.size(), "played every ink tide")
+	t.check(casts > before and d.active.is_empty(), "live spells cleared the brood")
+
+
 func test_both_pairs_clear_through_live_hands() -> void:
 	var early := Early.new()
 	var late := Late.new()
@@ -129,10 +167,12 @@ func test_both_pairs_clear_through_live_hands() -> void:
 		var d := room.trial
 		var before := casts
 		for n in 18:
-			if d.finished:
+			if d.finished or (beat == 17 and d.course != null and d.course.part > 0):
 				break
 			var plan := early.next(beat,d,n,d.clock) if beat==14 else late.next(beat,d,n,d.clock)
 			await act(d,plan)
 		t.check(walks>0 and casts>before,"%d used movement and ordinary recognized spells"%beat)
+		if beat == 17:
+			await _play_tides(d, late)
 		t.check(d.finished and d.victory,"cleared the live pair at %d"%beat)
 		await _close(room)

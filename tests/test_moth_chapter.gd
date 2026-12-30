@@ -96,8 +96,34 @@ func test_the_letter_passes_from_the_whale_to_the_lantern() -> void:
 			t.check(d.mystery.lesson().is_empty(),"the room asks, and does not answer")
 			var sight: Vector3 = d.mystery.focus()-d.yard.magister.global_position
 			t.check(d.yard.magister.look_dir().dot(sight.normalized())>0.96,"the camera faces the room's question, not the ground")
+			# Keep discovery first. Check the final help card separately.
+			for hint in 3:
+				d.mystery.ask()
+				if hint < 2:
+					t.check(d.mystery.lesson().is_empty() and not d.mystery.hint_line().is_empty(),
+						"the first two hints give clues without revealing a spell")
+			var plan: Dictionary = d.mystery.lesson()
+			if i==0:
+				# The moth follows the brightest light. Hitting the eye itself is a miss.
+				t.check(plan.school=="light" and plan.bolt,"a Light Bolt leads the moth to the bowl")
+				t.eq(plan.goal,Loc.t("Light the bowl under the eye with a Light Bolt."),"the hint names the target")
+				t.eq(d.mystery.focus(),d.mystery.BOWL,"the marker points to the bowl under the eye")
+				var target_bowl: Vector3 = d.mystery.focus()-d.yard.magister.global_position
+				t.check(d.yard.magister.look_dir().dot(target_bowl.normalized())>0.98,"the camera faces the revealed target")
+			else:
+				t.check(plan.get("imbue",false) and not plan.bolt,"the loom requests a mantle")
+				t.eq(View.controls(plan,false,true,false,false),Loc.t("Draw M and pause briefly. Still holding, go halfway up, curl right and pull below M. Release."),"the player learns the hook ending")
+				t.eq(View.controls(plan,true,true,true,false),Loc.t("Click to fire. Try again with a smaller hook after M."),"a Snare on the wand needs a retry")
 		elif i==1:
-			t.check(d.active.size()==3 and d.active[0].cid=="glyph_moth","the live swarm")
+			# The story starts with three flying moths. The next ones are
+			# already present in silk and must not join this first flight.
+			if t.check(d.course!=null,"the campaign swarm has its writing and hatching stages"):
+				t.eq(d.course.loose().size(),3,"exactly three moths start in flight")
+				t.eq(d.course.silk.size(),9,"the nine reserves are still in silk")
+				t.eq(d.active.size(),12,"the opening flight and all the hanging moths")
+				for moth: Creature in d.active:
+					t.check(moth.cid=="glyph_moth" and moth.alive,"every member of the swarm is a live glyph moth")
+					t.eq(moth.memory.get("state","")=="silk",d.course.silk.has(moth),"only the reserves are wrapped")
 		else:
 			t.check(d.active.size()==1 and d.active[0].memory.has("mother"),"campaign lantern")
 		# Encounter-specific suites solve these steps with real strokes.

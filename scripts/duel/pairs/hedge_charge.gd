@@ -165,6 +165,15 @@ func _hook(f: Fighter,p: VoxelPart,at: Vector3,k: float) -> void:
 	if span<=0.055 or not RuneTrap.claim_control(f,span):
 		return
 	grip[f.get_instance_id()] = {"f":f,"p":p,"end":age+span}
+	if spec.form=="bolt":
+		var root := ground(at)
+		if root.is_finite() and root.distance_to(at)>0.10 and root.distance_to(at)<2.5:
+			root += UP*0.045
+			if sees(root,at):
+				var tied: Dictionary = grip[f.get_instance_id()]
+				tied.root = root
+				tied.link = p.to_local(at)
+				tied.show_stem = true
 	note("snag",f)
 
 
@@ -260,7 +269,85 @@ func felt(school: String,at: Vector3,r: float,energy: float,from: Vector3) -> vo
 		flame(at,r)
 
 
+
+
+# A short, visible counter on the Bolt. A cut frees only the linked
+# limb. Neither the planted cover nor the original debit is consumed.
+const STEM_R := 0.048
+var loose_buds := []
+
+
+func _stem_end(q: Dictionary) -> Vector3:
+	var limb: VoxelPart = q.p
+	if not is_instance_valid(limb) or limb.missing or limb.severed or not is_instance_valid(q.f) or limb.fighter!=q.f:
+		return Vector3.INF
+	return limb.to_global(q.link)
+
+
+func _prune(id: int,point: Vector3) -> void:
+	grip.erase(id)
+	note("pruned",point)
+	cue("root_snap",point)
+	if not rest and not (is_instance_valid(court.hud) and court.hud.reduce_motion):
+		# A little spring of petals. Pure debris with no collision or damage.
+		loose_buds.append({"at":point,"born":age})
+
+
+func blade(a: Vector3,b: Vector3,r: float) -> void:
+	if retired or spec.form!="bolt" or not a.is_finite() or not b.is_finite() or r<0.0 or not is_finite(r):
+		return
+	for id: int in grip.keys():
+		var q: Dictionary = grip[id]
+		if not q.has("root") or age>=float(q.end):
+			continue
+		var end := _stem_end(q)
+		var start: Vector3 = q.root
+		if not end.is_finite() or start.distance_squared_to(end)<0.001 or not sees(start,end):
+			continue
+		var foot: Vector3
+		var edge: Vector3
+		if a.distance_squared_to(b)<0.000001:
+			edge = b
+			foot = Geometry3D.get_closest_point_to_segment(b,start,end)
+		else:
+			var nearest := Geometry3D.get_closest_points_between_segments(start,end,a,b)
+			foot = nearest[0]
+			edge = nearest[1]
+		if foot.distance_to(edge)<=r+STEM_R and sees(edge,foot):
+			_prune(id,foot)
+
+
+func _stem_paint(out: Array) -> void:
+	for q: Dictionary in grip.values():
+		if not q.has("root"):
+			continue
+		var end := _stem_end(q)
+		if not end.is_finite() or not q.get("show_stem",false):
+			continue
+		var start: Vector3 = q.root
+		Ink.line(out,start,end,STEM_R*2.0,MOSS,0.35)
+		# A pale, notched bud shows the cuttable strand even without colour.
+		var knot := start.lerp(end,0.45)
+		var side := (end-start).cross(Vector3.RIGHT).normalized()
+		if side.is_zero_approx():
+			side = Vector3.FORWARD
+		for sign_: float in [-1.0,1.0]:
+			var wing := knot+side*sign_*0.112+UP*0.053
+			Ink.line(out,knot,wing,0.064,BUD,0.46)
+			out.append(VoxelShape.cube(wing,0.081,Color("fff1af"),0.62))
+	for q: Dictionary in loose_buds:
+		var dt := age-float(q.born)
+		if dt<0.0 or dt>=0.32 or rest:
+			continue
+		for i in 5:
+			var dir := Vector3.RIGHT.rotated(UP,i*TAU/5.0)
+			var pos: Vector3 = q.at+dir*dt*(1.45 if i%2 else 0.86)+UP*dt*(2.7-dt*9.8)
+			out.append(VoxelShape.cube(pos,0.108*(1.0-dt/0.32),BERRY if i%2 else BUD,0.28))
+
+
 func tick_extra(dt: float) -> void:
+	while not loose_buds.is_empty() and age-float(loose_buds[0].born)>=0.32:
+		loose_buds.pop_front()
 	if planted and (not is_instance_valid(gate) or gate.broken):
 		planted = false
 		base = Vector3.INF
@@ -283,6 +370,11 @@ func tick_extra(dt: float) -> void:
 		if age>=float(q.end) or not is_instance_valid(q.p) or q.p.severed or q.p.missing or q.p.fighter!=q.f or not Garden.opponent(self,q.f) or Knockback.guarded(q.f):
 			grip.erase(id)
 			continue
+		if q.has("root"):
+			var tip := _stem_end(q)
+			if not tip.is_finite() or not sees(q.root,tip) or tip.distance_to(q.root)>2.7:
+				grip.erase(id)
+				continue
 		if q.f is Creature:
 			q.f.stagger = maxf(float(q.f.stagger),dt*1.6)
 		else:
@@ -303,6 +395,7 @@ func finish_extra() -> void:
 		court.hits.landed.disconnect(_land)
 	await_hit.clear()
 	grip.clear()
+	loose_buds.clear()
 	planted = false
 
 
@@ -321,6 +414,7 @@ func _draw_chair(out: Array,a: Vector3,s: Vector3,k: float,t: float) -> void:
 
 
 func detail(out: Array) -> void:
+	_stem_paint(out)
 	BlossomArt.bloom(self,out,_bloom_contacts,5,Color("db4566"),Color("b1ea72"))
 	for q: Dictionary in grip.values():
 		if not is_instance_valid(q.p):

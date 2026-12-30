@@ -1,6 +1,8 @@
 extends "res://scripts/duel/pairs/floor_zone.gd"
 ## A black glaze has grip until the foot skids. Keep the actual floor cells:
 ## a running shoe cannot trip on the far side of a curb or on top of a bench.
+const Lesson := preload("res://scripts/duel/school_murk.gd")
+var warn_until := 0.0
 var slipped := {}
 var safe_until := {}
 var flashed_until := 0.0
@@ -56,7 +58,17 @@ func step_on(f: Fighter, foot: Vector3) -> void:
 	if slipped.has(id) or float(safe_until.get(id, 0.0)) > cast.age or f.state != "stand" or f.in_air() or Knockback.guarded(f) or DuelDodge.passing(f):
 		return
 	var v := f.torso.linear_velocity.slide(UP)
-	if v.length() <= float(cast.cfg.slip_mps):
+	var lab: Node = cast.home.lab()
+	if lab != null and not f is Creature:
+		# The school lane has no group sprint. Read the same actual
+		# committed stride and centre-of-mass travel as the lesson.
+		var stride := f.last_move.slide(UP)
+		if cast.age < warn_until or stride.length() < Lesson.QUICK_STEP or f.keep_feet_t > 0.0 or f.mods.get("unstoppable", false):
+			return
+		v = Knockback.com_velocity(f).slide(UP)
+		if v.dot(stride.normalized()) < Lesson.SLIP_MPS:
+			return
+	elif v.length() <= float(cast.cfg.slip_mps):
 		return
 	var k := float(cast.home.room.yields(f))
 	var seconds := float(cast.cfg.prone_s)
@@ -69,6 +81,9 @@ func step_on(f: Fighter, foot: Vector3) -> void:
 		f.fall(seconds)
 		if f.state != "down":
 			return
+		if lab != null:
+			lab.ready_at[f.slot] = cast.duel.clock + float(lab.cfg.cooldown_s)
+			cast.court.knock.downs[id] = f
 		# Both feet skate past the hips. The arms are free to flail and
 		# nothing keeps pulling him after this impulse.
 		for p: VoxelPart in RuneTrap.shins_of(f):

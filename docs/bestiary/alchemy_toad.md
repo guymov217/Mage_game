@@ -1,5 +1,7 @@
 # Alchemy Toad (`alchemy_toad`): detailed design
 
+**The story's fight (25 Dec, [living_fights.md](living_fights.md)):** after the first right answer the fight goes on: its brews decide what its leaps do.
+
 DESIGN: "הבסטיארי הקסום" (table row and "קרפדת אלכימיה: העיצוב המפורט"). Data: `data/creatures/bestiary/alchemy_toad.json` (every number). Trial chapter 7. Disrupts: **the school and the mix (what you cast comes back brewed with what it ate before)**. Status: design for the build; what exists today on beasts/chapter1 is listed in section 10 with the changes this design asks for.
 
 The alchemy lab's familiar drank from every flask it could reach until its belly turned to glass. Spells that fly into its open mouth go into the jar, brew with whatever was there before, and come back out as a spit. It is the creature that teaches the grammar's order rule (subject then payload) and the rhythm channel (three spells fast make it burst).

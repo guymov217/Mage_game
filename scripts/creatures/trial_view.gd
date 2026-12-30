@@ -11,6 +11,12 @@ var _font: Font
 var _text := {}
 var _glyphs := {}
 const AtlasCoach := preload("res://scripts/creatures/atlas_coach.gd")
+const Clue := preload("res://scripts/creatures/boss_clue.gd")
+const Advice := preload("res://scripts/creatures/boss_advice.gd")
+const Pot := preload("res://scripts/creatures/pot_guidance.gd")
+## What the live Pot strip painted, including the chevrons in screen space.
+var pot_tip := {}
+var _pot_route := Pot.new()
 var _snake_coach: AtlasCoach
 var _lesson := {}
 var _beat := 0.0
@@ -71,6 +77,13 @@ func _ready() -> void:
 
 
 func _physics_process(dt: float) -> void:
+	if _story_pot() and not d.guide.asking:
+		var tree := _boss()
+		var ci: CasterInput = d.yard.caster
+		var moving: bool = (ci.keys.w != ci.keys.s or ci.keys.a != ci.keys.d) if ci.human else not ci.move_axis.is_zero_approx()
+		var route: bool = not d.clue.step.get("via",[]).is_empty() and not tree.memory.snare \
+			and tree.age >= float(tree.memory.drag_until) and ci.holds.is_empty()
+		_pot_route.track(d.clock,d.player(),route,moving)
 	# The course adds its metadata after this view has entered the tree.
 	# The coach traces cover in the physics tick, never during canvas draw.
 	if _snake_coach != null:
@@ -110,12 +123,14 @@ func _process(dt: float) -> void:
 		_ward.global_basis = Basis(Quaternion(Vector3.UP, d.aim().normalized()))
 
 
-## The spell on show: the puzzle's, the tutorial's, or, in any other fight, none until the player asks.
+## The puzzle, the tutorial and the first story boss show a step. Other fights wait to be asked.
 func _shown() -> Dictionary:
 	if d.guide.asking:
 		return _guide()
 	if d.mystery and not _combat_first():
 		return _lesson if d.drawing() or d.yard.caster.charged() else _guide()
+	if _story_pot() and not d.guide.calm() and not d.drawing():
+		return Pot.plan(d.clue.step,_boss().memory,_pot_route.hop)
 	return d.guide.plan
 
 
@@ -219,16 +234,16 @@ static func controls(plan: Dictionary, swapped: bool, charge_mode: bool, charged
 		return ""
 	if charge_mode and single_shock(plan):
 		if plan.get("beam",false):
-			return Loc.t("Draw Z. Pause for 0.1 s. Flick up-right, hold until the ring closes and release.")
-		return Loc.t("Draw Z. Pause at the bottom right for 0.1 s. Flick up-right and release.")
+			return Loc.t("Draw Z. Pause briefly, then flick up and right. Hold still until the ring fills, then release.")
+		return Loc.t("Draw Z. Pause briefly at the bottom right. Flick up and right and release immediately.")
 	if plan.get("beam",false):
-		return Loc.t("Draw, flick up and left, hold until the ring closes, then release.")
+		return Loc.t("Draw, then flick up and left. Hold still at the tip until the ring fills, then release.")
 	if plan.get("combo",false):
 		if plan.has("payload") and (plan.school != "fire" or plan.payload != "water"):
 			return Loc.t("Draw %s. Hold until the ring fills. Draw %s, flick up and left, then release.") % [Loc.t(String(plan.school).capitalize()),Loc.t(String(plan.payload).capitalize())]
 		return Loc.t("Draw Fire. Pause until the ring fills. Keep holding and draw Water, flick up and left, then release.")
 	if plan.get("imbue",false):
-		return Loc.t("Draw M and pause 0.2 s. Still holding, go halfway up, curl right and pull below M. Release.")
+		return Loc.t("Draw M and pause briefly. Still holding, go halfway up, curl right and pull below M. Release.")
 	if plan.get("raise",false):
 		return Loc.t("Draw a square, flick straight up and release. Aim at the gold seal.")
 	if plan.get("rune",false):
@@ -389,9 +404,15 @@ func _mantle_card(right: float, height: float) -> void:
 	_label(Loc.t("Fire")+" · "+Loc.t("Imbue"),top+Vector2(106,25),18,GOLD,144)
 	var pause := top+Vector2(142,58)
 	var waiting := phase>=M_END and phase<M_LIFT
-	for dx: float in [-4.0,4.0]:
-		_ui.draw_line(pause+Vector2(dx,-8),pause+Vector2(dx,8),WHITE if waiting else MINT,4.0)
-	_label("%.1f s"%M_PAUSE,top+Vector2(110,89),18,WHITE if waiting else MINT,64)
+	_ui.draw_arc(pause,16,0,TAU,32,Color(WHITE,0.27),2.5,true)
+	if phase>M_END:
+		var fill := clampf((phase-M_END)/M_PAUSE,0.0,1.0)
+		_ui.draw_arc(pause,16,-PI/2,-PI/2+TAU*fill,32,GOLD if waiting else MINT,2.5,true)
+	if phase>=M_LIFT:
+		_ui.draw_polyline([pause+Vector2(-8,0),pause+Vector2(-3,5),pause+Vector2(8,-6)],MINT,3,true)
+	else:
+		for dx: float in [-4.0,4.0]:
+			_ui.draw_line(pause+Vector2(dx,-7),pause+Vector2(dx,7),WHITE if waiting else MINT,3.0)
 	var detail := top+Vector2(207,70)
 	_hook_guide(detail,109.0,phase-M_LIFT)
 	_ui.draw_circle(_hook_point(detail,109.0,phase-M_LIFT),3.8,WHITE)
@@ -692,6 +713,7 @@ func result_action(course: bool, step: int, total: int) -> String:
 
 func _paint() -> void:
 	on_screen.clear()
+	pot_tip = {}
 	var size := _ui.size
 	var row: Dictionary = d.encounters()[d.room]
 	var top := Vector2(28,26)
@@ -1144,6 +1166,15 @@ func _boss() -> Creature:
 	return null
 
 
+func _story_pot() -> bool:
+	var a := _boss()
+	return a != null and d.Boss.Green.story(a)
+
+
+func _pot_walk() -> Vector2:
+	return Pot.direction(d.clue.step.get("via",[]),d.player(),d.yard.magister.global_basis.x)
+
+
 func _nature_lane(a: Creature) -> bool:
 	var m := a.memory
 	return m.page=="fire" and (m.next=="floor_page" or d.Boss.Atlas.lava(a))
@@ -1177,7 +1208,8 @@ static func altitude_tip(school: String) -> String:
 static func storm_plan(a: Creature, pending: SpellSpec = null) -> Dictionary:
 	var m := a.memory
 	var open: bool = m.hungry and a.age >= m.recover_until
-	if pending != null:
+	var Storm := preload("res://scripts/creatures/storm_boss.gd")
+	if pending != null and Storm.Acts.act(a) == Storm.Acts.EYE and not (open and Storm.Acts.on(a)):
 		# Ice never feeds the storm. A primed ordinary spell will feed it
 		# even at zero sparks. Steam is only safe during an opening.
 		if "ice" in [pending.subject,pending.payload]:
@@ -1186,11 +1218,7 @@ static func storm_plan(a: Creature, pending: SpellSpec = null) -> Dictionary:
 			return {"goal":altitude_tip(pending.subject),"school":pending.subject,"bolt":true}
 		if not open or not ("fire" in [pending.subject,pending.payload] and "water" in [pending.subject,pending.payload]):
 			return {"goal":Loc.t("Aim away from the cloud. This spell feeds it."),"discharge":true}
-	if open:
-		return {"goal":Loc.t("Aim a Fire and Water Bolt at the open eye."),"school":"fire","payload":"water","combo":true,"bolt":true}
-	if m.charges > 0 and a.age >= m.recover_until:
-		return {"goal":Loc.t("Fire an Ice Bolt to remove one charge."),"school":"ice","bolt":true}
-	return {"goal":Loc.t("Wait for the eye to open. Dodge the storm."),"release":true}
+	return Clue.shown(Storm.Acts.next(a))
 
 
 func _story_bell() -> Creature:
@@ -1207,6 +1235,17 @@ func _riddle() -> bool:
 func _guide() -> Dictionary:
 	if d.mystery and not _combat_first():
 		return d.mystery.lesson()
+	# What the fight's own state says comes next (boss_clue.gd). Nothing below may say it a second time.
+	if _storm():   # (a charged spell he holds may be one that feeds it)
+		return storm_plan(_storm(),d.caster.charge.ev.spec if d.yard.caster.charged() else null)
+	if _story_pot():
+		return Pot.plan(Clue.next(d),_boss().memory,_pot_route.hop)
+	var told: Dictionary = d.clue.plan()
+	if not told.is_empty():
+		return told
+	var advice := Advice.current(d)
+	if not advice.is_empty():
+		return advice.plan
 	if d.visitors:
 		return {"goal":Loc.t(d.visitors.hud_hint()), "school":"water" if d.visitors.actors[0].hp > 0 else "air","bolt":true}
 	if _lecturer():
@@ -1229,25 +1268,11 @@ func _guide() -> Dictionary:
 		if a.memory.stage == 1 or a.memory.burn_until > a.age:
 			return {"goal":Loc.t("Strike the gold cover with an Earth Bolt."),"school":"earth","bolt":true}
 		return {"goal":Loc.t("Burn the red bookmark with a Fire Bolt."),"school":"fire","bolt":true}
-	if _storm():
-		var pending: SpellSpec = d.caster.charge.ev.spec if d.yard.caster.charged() else null
-		return storm_plan(_storm(), pending)
 	if _mirror():
 		var a := _mirror()
 		if a.age<float(a.memory.get("facet_frost_until",-1.0)) or a.memory.get("cracked",false):
 			return {"goal":Loc.t("Break the mirror with an Earth Bolt."),"school":"earth","bolt":true}
 		return {"goal":Loc.t("Frost a mirror with Ice to stop reflections."),"school":"ice","bolt":true}
-	if _boss():
-		var pod = _boss().memory.get("pod")
-		if is_instance_valid(pod):
-			if pod.airborne:
-				return {"goal":Loc.t("Hit the seed with a Bolt before it sprouts!"),"school":"fire","bolt":true}
-			if pod.blocking:
-				return {"goal":Loc.t("Go around the vines or burn them with a Fire Bolt."),"school":"fire","bolt":true}
-		match _boss().memory.stage:
-			0: return {"goal":Loc.t("Step close. Use Air Burst on a glowing root."),"school":"air","bolt":false}
-			1: return {"goal":Loc.t("Earth Bolt: shatter the glass."),"school":"earth","bolt":true}
-			2: return {"goal":word("Glass shattered. Strike the exposed heart!"),"school":"fire","bolt":true}
 	match d.encounters()[d.room].id:
 		"living_bell":
 			if not d.active.is_empty() and d.active[0].age < float(d.active[0].memory.get("clapper_frozen_until",-1.0)):
@@ -1334,7 +1359,7 @@ func _sap_hint(a: Creature) -> String:
 	if m.phase_move!="" or (m.has("pod") and m.pod.airborne):
 		return ""
 	if d.Boss.Green.shocked(a):
-		return Loc.t("Roots stunned")+"   ·   %.1f s" % (m.spark_until-a.age)
+		return Loc.t("Roots stunned")
 	if d.warded() or d.has_effect("silence") or d.yard.caster.charged() or d.drawing() \
 			or not d.caster.symbols.has(d.glyph("lightning")) or a.age<float(m.get("spark_ready",0.0)):
 		return ""
@@ -1401,6 +1426,11 @@ func _chapter_ui(size: Vector2, title: String) -> void:
 			point = Vector3.INF
 	if point.is_finite() and not d.drawing():
 		_pointer(point,size)
+	var lecturer := _lecturer()
+	if lecturer and lecturer.age < float(lecturer.memory.get("desk_until",-1.0)):
+		var left := float(lecturer.memory.desk_until)-lecturer.age
+		var fraction := clampf(left/d.Boss.Lecturer.DESK_PAUSE,0.0,1.0)
+		_ui.draw_rect(Rect2(Vector2(size.x*0.38,size.y*0.16),Vector2(size.x*0.24*fraction,3)),MINT)
 
 
 ## What threatens the player this moment, in words. Only the answer page says it: in the fight the creature says it.
@@ -1409,7 +1439,12 @@ func _alert() -> String:
 	if d.challenge and d.challenge.warning() != "":
 		line = Loc.t(d.challenge.warning())
 	if _lecturer():
-		var m := _lecturer().memory
+		var lecturer := _lecturer()
+		var m := lecturer.memory
+		if lecturer.age < float(m.get("desk_until",-1.0)):
+			return Loc.t("Chalk paused. Answer now!")
+		if lecturer.telegraph > 1.0 and d.Boss.Lecturer.desk_offer(lecturer) and not d.drawing() and not d.yard.caster.charged():
+			return Loc.t("Hit the books with an Animation Bolt to pause the lesson.")
 		if m.move in ["last_chalk","last_flight"]:
 			line = Loc.t("Dodge the spell")
 		elif m.move in ["red_correction","eraser_clap","easel_ram","pointer_rap","chalk_stub"]:
@@ -1487,6 +1522,8 @@ func _alert() -> String:
 func _tip() -> String:
 	if d.mystery or d.finished:
 		return ""
+	if d.guide.asking and (not d.clue.plan().is_empty() or not Advice.current(d).is_empty()):
+		return ""
 	if _whale() and _time_clue(_whale()):
 		return Loc.t("A Time Bolt on the last pool slows one rise.")
 	if _atlas() and not d.Boss.Atlas.folded(_atlas()):
@@ -1501,6 +1538,9 @@ func _tip() -> String:
 
 ## The place that is weak now: where the edge mark points when the creature is out of sight, and what the answer page rings.
 func _focus() -> Vector3:
+	var advice := Advice.current(d)
+	if not advice.is_empty():
+		return advice.at
 	if d.activity=="night_flock" and d.mystery and not d.active.is_empty():
 		return d.mystery.focus()
 	if _lecturer():
@@ -1508,6 +1548,8 @@ func _focus() -> Vector3:
 	if d.active.is_empty():
 		return Vector3.INF
 	var a: Creature = d.active[0]
+	if d.clue.focus().is_finite():
+		return d.clue.focus()
 	if a.cid=="living_bell":
 		return a.brain.call("striker") if a.brain and a.brain.has_method("striker") else a.part_target("clapper")
 	if _double():
@@ -1532,17 +1574,6 @@ func _focus() -> Vector3:
 		return _storm().pos()
 	if _mirror():
 		return _mirror().pos()
-	if _boss():
-		var m := a.memory
-		if m.has("pod") and (m.pod.airborne or m.pod.blocking):
-			return m.pod.focus()
-		if m.stage!=0:
-			return a.part_target("heart")
-		var best := Vector3.INF
-		for anchor: Node3D in m.anchors:
-			if not best.is_finite() or anchor.global_position.distance_to(d.player()) < best.distance_to(d.player()):
-				best = anchor.global_position
-		return best
 	return a.pos()
 
 
@@ -1574,7 +1605,7 @@ func _draw_rounds() -> void:
 				INK if r>7.0 else (GOLD if i<rounds.x else Color("465575")))
 
 
-## A campaign fight. Its edges are empty: the opening line, the tutorial's one plate, a boss's rounds and nothing else.
+## Campaign combat. Only the first boss adds its current action below the round diamonds.
 func _fight_ui(size: Vector2, title: String) -> void:
 	var guide: TrialGuide = d.guide
 	if guide.wait == TrialGuide.CARD:
@@ -1590,6 +1621,12 @@ func _fight_ui(size: Vector2, title: String) -> void:
 		_plate(size,guide)
 	else:
 		_plate_at = Vector2.INF
+	if _story_pot() and not _lesson.is_empty() and not d.drawing() and not d.clue.step.is_empty():
+		pot_tip = Pot.hint(d.clue.step,_lesson,d.clue.pulls>0)
+		pot_tip.move = _pot_walk()
+		Pot.paint(self,pot_tip,d.clue.step,size)
+		if not pot_tip.move.is_zero_approx():
+			return
 	var point := _focus()
 	if point.is_finite() and not d.drawing() and not _seen(point,size):
 		_pointer(point,size)
@@ -1668,6 +1705,9 @@ func _answer_page(size: Vector2, title: String) -> void:
 	var how := controls(_lesson,d.yard.caster.swap_buttons,d.caster.draw_then_aim,d.yard.caster.charged(),d.warded())
 	var alert := _alert() if not d.mystery or _combat_first() else ""
 	_page(size,title,[_tip() if alert.is_empty() else "",alert],goal,how,"",_course_keys())
+	if _story_pot() and _lesson.get("release",false):
+		Pot.arrows(_ui,Vector2(maxf(48,(size.x-PAGE_W-48)*0.5),size.y*0.5),_pot_walk(),MINT,INK,_beat)
+		return
 	var point := _focus() if not d.mystery or _combat_first() else Vector3.INF
 	if _snake_coach != null and _snake_coach.draw_head(_ui,size,String(_lesson.get("school",""))):
 		return

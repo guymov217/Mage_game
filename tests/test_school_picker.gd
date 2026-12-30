@@ -22,7 +22,8 @@ class GuidePen extends StrokeSynth:
 
 func test_order_changes_the_advice_and_uses_the_active_language() -> void:
 	var examples := [["Y","Y"],["three_arcs","three_arcs"],["horseshoe","spiral"],["spiral","horseshoe"],["two_bars","claws"],["claws","two_bars"],["wave","X"],["X","wave"],["three_arcs","hourglass"],["hourglass","three_arcs"],["Z","crescent"],["crescent","Z"],["S","triangle"],["S","square"]]
-	examples.append_array([["S","omega"],["omega","S"]])
+	examples.append_array([["S","omega"],["omega","S"],["triangle","S"],["square","S"]])
+	examples.append_array([["triangle","crescent"],["crescent","triangle"]])
 	var old := Loc.code()
 	var total := 0
 	for lang: Array in Loc.LANGS:
@@ -44,9 +45,9 @@ func test_order_changes_the_advice_and_uses_the_active_language() -> void:
 			t.check(width <= 888, str(lang[0]) + " advice fits before clipping")
 			total += 1
 	Loc.apply(old)
-	for other in [[], ["wave"], ["triangle", "S"], ["square", "S"], ["M", "wave"], ["Z", "Z"]]:
+	for other in [[], ["wave"], ["triangle", "Z"], ["square", "hourglass"], ["M", "wave"], ["Z", "Z"]]:
 		t.eq(Picker.bolt_hint(other), "", "no advice for a different recipe")
-	t.eq(total, 256, "sixteen recipe hints in all languages")
+	t.eq(total, examples.size()*Loc.LANGS.size(), "all recipe hints in all languages")
 
 
 func test_spring_swap_and_light_lesson_restore_each_others_controls() -> void:
@@ -123,7 +124,12 @@ func test_picker_limits_real_input_and_remembers_order() -> void:
 	t.eq(player.symbols, ["wave"], "edits do not change the live caster until confirmed")
 	picker.close()
 	t.eq(player.symbols, ["Z", "triangle"], "both real templates, in the chosen order")
-	t.eq(player.forms_allowed, ["bolt", "rune", "raise"], "the school lab also supports floor casts")
+	# Shiver and Insulator both own eight endings. The school lab keeps
+	# its floor casts first and opens the pair's other five in book order.
+	var storm := ["bolt", "rune", "raise", "burst", "beam", "wall", "nova", "imbue"]
+	t.eq(player.forms_allowed, storm, "all and only the Lightning and Ice endings")
+	for form: String in storm:
+		t.check(player.form_allowed(form), "the caster admits " + form)
 	t.check(not player.earth_spring, "an experimental loadout cannot use Earth Raise")
 	t.eq(bot.symbols, bot_symbols, "bot was not edited")
 	t.eq(m.inputs[0].strokes_begun, starts, "no synthetic stroke")
@@ -140,6 +146,7 @@ func test_picker_limits_real_input_and_remembers_order() -> void:
 	picker = m.court.get_node("SchoolPicker")
 	t.eq(picker._choices, ["Z", "triangle"], "the next round restores the choice")
 	t.eq(player.symbols, ["Z", "triangle"], "the new caster receives the saved vocabulary")
+	t.eq(player.forms_allowed, storm, "the next round restores the pair's endings")
 	picker.open()
 	picker._tiles["triangle"].pressed.emit()
 	picker.close()
@@ -148,6 +155,8 @@ func test_picker_limits_real_input_and_remembers_order() -> void:
 	t.eq(player.forms_allowed, Tuning.arr("duel.forms"), "normal duel forms restored")
 	picker.open()
 	picker._single.pressed.emit()
+	picker._tiles["Z"].pressed.emit()
+	t.eq(picker._forms(), ["bolt", "rune", "raise"], "solo Lightning keeps only the lab floor casts and Bolt")
 	picker._tiles["square"].pressed.emit()
 	picker.close()
 	t.eq(m.opts.school_symbols, ["square"], "one glyph returns to solo Earth")

@@ -1,7 +1,7 @@
 extends "res://scripts/ordan/hub/lesson_panel.gd"
 ## The academy map, opened with M (docs/tech/academy_guidance.md): one parchment sheet with the plan, a drawing for every
-## landmark, the people who ask or teach, the gold star of the goal and the wizard's own arrow. Pointing at a place says
-## what is done there; choosing it sends the star there. It never moves the player.
+## landmark, the people who ask or teach, the gold mark of the goal and the wizard's own arrow. Pointing at a place says
+## what is done there; choosing it sends the compass there. It never moves the player.
 const Ink := preload("res://scripts/ordan/hub/academy_map_ink.gd")
 const Places := preload("res://scripts/ordan/hub/academy_places.gd")
 const Walk := preload("res://scripts/ordan/hub/hub_walk.gd")
@@ -370,7 +370,7 @@ func _mark(kind: String, p: Vector2) -> void:
 	match kind:
 		"goal":
 			_pen.at = p
-			_pen.star(Vector2.ZERO, 12.0, Ink.GOLD, true)
+			_pen.goal(Vector2.ZERO, 13.0)
 		"open": _pen.person(p, true)
 		"later": _pen.person(p, false)
 		"done": _pen.tick(p, 1.2)
@@ -398,7 +398,7 @@ func _paint_live() -> void:
 			var p := star_of(i)
 			_live.draw_circle(p, 21.0 + 2.0 * beat, Color(Ink.GOLD, 0.28), true, -1.0, true)
 			_pen.at = p
-			_pen.star(Vector2.ZERO, 16.0 + beat, Ink.GOLD, true)
+			_pen.goal(Vector2.ZERO, 17.0 + beat)
 	var here := on_sheet(me)
 	_live.draw_arc(here, 20.0 + 3.0 * beat, 0, TAU, 40, Color("c4281c", 0.55), 2.0, true)
 	_pen.arrow(here, Vector2(facing.x, -facing.y), 1.12)
@@ -457,7 +457,7 @@ func _card() -> void:
 			write(_live, Loc.t(row[1]).trim_suffix(".") + ("   ·   " + Loc.t(Places.Path.place_of(p.station)) if p.person else ""), Rect2(x + 4, 188, SIDE.size.x - 8, 26), 18, c, true)
 	write(_live, Loc.t(p.line), Rect2(x + 4, 218, SIDE.size.x - 8, 120), 20, Ink.INK, false, false, 5)
 	var pad: bool = is_instance_valid(guide) and guide.session.ui != null and guide.session.ui.pad
-	_button(GO, Rect2(x + 4, 358, SIDE.size.x - 8, 46), ('A' if pad else 'Enter') + "    " + Loc.t("Follow the star"), true)
+	_button(GO, Rect2(x + 4, 358, SIDE.size.x - 8, 46), ('A' if pad else 'Enter') + "    " + Loc.t("Follow the compass"), true)
 	_button(SHUT, Rect2(x + SIDE.size.x - 190, 676, 186, 36), ('B' if pad else 'M') + "    " + Loc.t("Leave"), false)
 
 

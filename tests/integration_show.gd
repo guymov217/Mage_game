@@ -435,6 +435,9 @@ func _creature_ready() -> void:
 	box.offset_top = 196
 	box.offset_bottom = 300
 	layer.add_child(box)
+	# The victory card fills this area. Give it the whole screen as soon as
+	# the trial ends, even if the first cast was already enough.
+	_d.resolved.connect(func(_won: bool) -> void: box.hide())
 	_clabel = Label.new()
 	_csub = Label.new()
 	for l: Label in [_clabel, _csub]:
@@ -466,18 +469,21 @@ func _creature_casts(id: String) -> void:
 	print("CUT in frame %d (creature)" % Engine.get_process_frames())
 	var rows := []
 	for c: Array in [["square", "bolt", "stone Bolt"], ["triangle", "bolt", "frost Bolt"]]:
-		var before := a.lost_fraction() if is_instance_valid(a) else 0.0
+		if not is_instance_valid(a) or not a.alive or _d.finished:
+			break
+		var before := a.lost_fraction()
 		var meals := (a.memory.get("meals", []) as Array).size() if is_instance_valid(a) else 0
 		var p_before := a.pos() if is_instance_valid(a) else Vector3.ZERO
 		if rows.size() > 0:
 			_csub.text = "Drawing a %s" % String(c[2])
 		await _creature_draw(String(c[0]), String(c[1]), a.pos() if is_instance_valid(a) else Vector3.ZERO)
+		_csub.text = String(c[2]).capitalize()
 		await _steps(int(PHYS_HZ * CREATURE_GAP_S))
 		if not is_instance_valid(a):
 			rows.append({"cast": c[2], "creature": "gone"})
 			break
 		var row := {"cast": c[2], "lost_before": snappedf(before, 0.001), "lost_after": snappedf(a.lost_fraction(), 0.001),
-			"hits": (a.memory.get("meals", []) as Array).size() - meals, "load_kg": snappedf(float(a.memory.get("load_kg", 0.0)), 0.01),
+			"swallowed": (a.memory.get("meals", []) as Array).size() - meals, "load_kg": snappedf(float(a.memory.get("load_kg", 0.0)), 0.01),
 			"alive": a.alive, "history": _d.history.duplicate(),
 			"push_dv": snappedf(float((a.memory.get("recoil", {}) as Dictionary).get("dv", 0.0)), 0.01),
 			"tier": KnockbackModel.TIER_NAMES[int((a.memory.get("recoil", {}) as Dictionary).get("tier", 0))],
@@ -485,8 +491,8 @@ func _creature_casts(id: String) -> void:
 			"lodged": _d.projectiles._debris.filter(func(e: Dictionary) -> bool: return e.get("actor") == a).size()}
 		rows.append(row)
 		print("MEASURE_INTEG creature %s" % JSON.stringify(row))
-		_csub.text = "%s    ·    Hits   %d    ·    Recoil   %.2f m/s    ·    Total voxel loss   %.1f%%    ·    Fragments lodged   %d" % [
-			String(c[2]).capitalize(), int(row.hits), float(row.push_dv) if int(row.hits) > 0 else 0.0, (a.lost_fraction() - lost0) * 100.0, int(row.lodged)]
+		_csub.text = "%s    ·    Recoil   %.2f m/s    ·    Total voxel loss   %.1f%%    ·    Fragments lodged   %d" % [
+			String(c[2]).capitalize(), float(row.push_dv), (a.lost_fraction() - lost0) * 100.0, int(row.lodged)]
 		# Give both results screen time before the next cast changes the label.
 		await _steps(int(PHYS_HZ * 1.6))
 	print("CUT out frame %d (creature)" % Engine.get_process_frames())

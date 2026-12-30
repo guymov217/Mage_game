@@ -104,6 +104,19 @@ func test_open_eye_does_not_keep_the_old_drain_hint() -> void:
 	t.check(d.yard.caster.charged(),"a real Ice Bolt is on the wand")
 	Storm._open(cloud)
 	t.check(cloud.memory.hungry and cloud.memory.charges == 0, "the eye opened")
+	# In the story, an ordinary shot from the calm counts as a half
+	# hit. Hail outside takes even the right shot. Exercise that guidance
+	# first, then the original feeding rules used in the plain duel.
+	var ground := preload("res://scripts/creatures/boss_ground.gd")
+	var wall: Dictionary = ground.of(cloud).find("hail_wall")
+	t.check(Storm.Acts.on(cloud) and not wall.is_empty(), "the story opens in a ring of hail")
+	var outside := view._guide()
+	t.check(outside.get("release", false) and not outside.has("school"), "no Ice shot through the hail")
+	t.eq(outside.goal, Loc.t("Step into the calm under its eye."), "reach the calm before drawing")
+	if not wall.is_empty():
+		d.wizard.f.teleport(wall.at + Vector3.UP)
+	t.check(view._guide().get("combo", false), "inside the ring the story eye takes steam")
+	cloud.memory.plain = true
 	var pending := view._guide()
 	t.eq(pending.goal,Loc.t("Fire Ice now. It won't feed the cloud."),"dispose of the pending Ice Bolt before redrawing")
 	d.caster.drop_charge("dropped")

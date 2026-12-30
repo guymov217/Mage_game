@@ -126,6 +126,9 @@ static func sheet(code: String, r: Rect2) -> ColorRect:
 
 # ------------------------------------------------------------------------------------------------ strokes
 
+var fade := 1.0                     # the icons alone can be drawn half there (hub_signs.gd)
+
+
 func shape(points: Array, fill: Color, width := 1.7) -> void:
 	var out := PackedVector2Array()
 	for p: Vector2 in points:
@@ -169,6 +172,16 @@ func star(p: Vector2, r: float, c: Color, rim := false) -> void:
 	if rim:
 		pts.append(pts[0])
 		on.draw_polyline(pts, INK, 1.6, true)
+
+
+## The one mark of the next task: on the compass, over the one who waits, and on the map.
+func goal(p: Vector2, r: float, a := 1.0) -> void:
+	var pts := PackedVector2Array()
+	for way: Vector2 in [Vector2.UP, Vector2(0.72, 0), Vector2.DOWN, Vector2(-0.72, 0), Vector2.UP]:
+		pts.append(at + p + way * r)
+	on.draw_colored_polygon(pts.slice(0, 4), Color(Color("ffb02e"), a))
+	on.draw_colored_polygon(PackedVector2Array([pts[0], pts[1], pts[2]]), Color(Color("ffd884"), a))
+	on.draw_polyline(pts, Color(0.1, 0.06, 0.03, a), 2.0, true)
 
 
 func spark(p: Vector2, r: float, c: Color) -> void:
@@ -370,9 +383,9 @@ func _tower(family: String) -> void:
 ## The kind of a place or an errand, in a small round badge.
 func icon(kind: String, p: Vector2, r: float, faint := false) -> void:
 	at = p
-	dot(Vector2.ZERO, r, Color(PAGE, 0.96))
-	on.draw_arc(p, r, 0, TAU, 28, Color(FADED if faint else INK, 0.9), 1.5, true)
-	var c := FADED if faint else RUST
+	dot(Vector2.ZERO, r, Color(PAGE, 0.96 * fade))
+	on.draw_arc(p, r, 0, TAU, 28, Color(FADED if faint else INK, 0.9 * fade), 1.5, true)
+	var c := Color(FADED if faint else RUST, fade)
 	var k := r / 11.0
 	match kind:
 		"duel":
@@ -382,6 +395,10 @@ func icon(kind: String, p: Vector2, r: float, faint := false) -> void:
 		"gear":
 			on.draw_colored_polygon(PackedVector2Array([p + Vector2(-7, 4) * k, p + Vector2(-3, 1) * k, p + Vector2(1, -8) * k, p + Vector2(4, 1) * k, p + Vector2(7, 4) * k]), c)
 			stroke([Vector2(-7.5, 5) * k, Vector2(7.5, 5) * k], c, 2.0 * k)
+		"trial":                      # three claw strokes
+			for s: float in [-1.0, 0.0, 1.0]:
+				on.draw_colored_polygon(PackedVector2Array([p + Vector2(s * 4.4 + 2.6, -7.0 + absf(s)) * k, p + Vector2(s * 4.4 + 1.2, 1.0) * k, p + Vector2(s * 4.4 - 2.6, 7.0 - absf(s)) * k,
+					p + Vector2(s * 4.4 - 0.9, -0.6) * k]), c)
 		"book":
 			stroke([Vector2(0, -4) * k, Vector2(-6.5, -6) * k, Vector2(-6.5, 4) * k, Vector2(0, 6) * k, Vector2(6.5, 4) * k, Vector2(6.5, -6) * k, Vector2(0, -4) * k, Vector2(0, 6) * k], c, 1.8 * k)
 		"story":

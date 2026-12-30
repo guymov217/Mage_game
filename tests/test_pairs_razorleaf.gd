@@ -17,7 +17,34 @@ func test_razorleaf_all_forms_in_the_toad_room() -> void:
 	await beast_bolt_and_coat("razorleaf")
 
 
+func _check_seed_on_the_far_side() -> void:
+	# The seed can push the robe without opening it. Record only the
+	# paid tooth events for this spell, not impacts with the floor.
+	var m := await duel()
+	await lane(m, 7.0)
+	var victim := m.wizard(0).f
+	var whole := _voxels(victim)
+	var teeth := []
+	m.court.hits.landed.connect(func(hit: HitEvent, who: Fighter, part: VoxelPart, res: Dictionary):
+		if who != victim or hit.caster_id != 1 or not hit.has_meta(&"leaf_tooth"):
+			return
+		var cloth: Dictionary = res.get("cloth", {})
+		teeth.append([part.part_name, cloth.get("opened", 0), cloth.get("ops", []),
+			res.get("cloth_only", false), res.get("stopped", false), res.get("chip", {}).get("took", 0)])
+		t.check(not hit.can_sever and hit.has_meta(&"bone_safe"), "a tooth cannot sever or break bone"))
+	var c := await rival_casts(m, BOOK.razorleaf)
+	if _paid(c, "bolt"):
+		var marks: Dictionary = c.told
+		await Kit.steps(self, 2 * HZ)
+		var lost := whole - _voxels(victim)
+		print("   razorleaf on the far side ", teeth, " cells ", lost)
+		t.check(marks.has("sawn") and not teeth.is_empty(), "at least one tooth reached the struck part")
+		t.check(lost > 0 and victim.alive, "the far-side hit leaves a real, survivable wound")
+	await Kit.close(self, m)
+
+
 func test_razorleaf_from_the_rival_and_against_a_ward() -> void:
+	await _check_seed_on_the_far_side()
 	await from_the_other_seat(BATCH)
 	var m := await duel()
 	await lane(m, 6.0, 5.0)

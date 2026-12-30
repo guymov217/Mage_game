@@ -1,5 +1,7 @@
 # Root Lurker (chapter 2)
 
+**The story's fight (25 Dec, [living_fights.md](living_fights.md)):** after the first right answer the fight goes on: cut, it goes under and hunts him.
+
 Detailed, buildable design. Data: `data/creatures/bestiary/root_lurker.json` (every number). DESIGN.md: "הבסטיארי
 הקסום" table row "אורב שורשים" and the Hebrew summary "אורב שורשים: התכנון המפורט". This replaces the chapter1 build's
 floor-sliding stalk with a creature that lives in the floor, as DESIGN says ("גבעול שעולה מהרצפה").

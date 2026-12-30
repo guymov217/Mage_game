@@ -37,6 +37,15 @@ func pairs_in(d: CreatureDirector) -> Node:
 	return d.yard.get_node_or_null(Pairs.NAME)
 
 
+## Aim the same way as the campaign's input player. The Mother hangs
+## from a moving lantern. Its rigid root is not the face seen by the
+## player. Sample the visible pane again before the ordinary release.
+func _sight(d: CreatureDirector, a: Creature, form: String) -> Vector3:
+	if a.cid == "moth_mother" and form == "bolt":
+		return d.Boss.Mother.aim(a)
+	return a.pos()
+
+
 ## Draws and fires at the creature. Null when the drawing did not become a pair.
 func cast_at(d: CreatureDirector, a: Creature, symbols: Array, form := "bolt") -> Node:
 	var ci := d.yard.caster

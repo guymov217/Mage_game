@@ -616,10 +616,23 @@ static func hit(a: Creature, school: String, form: String, power: float,
 		m.heat = 0
 		d.flash(at,ICE,0.66)
 	var part := a.last_part
-	if form=="bolt" and part not in LIMBS and part!="mask":
-		# Its robe swings before its limbs: a stone that hits the cloth right over a glowing mark has hit the mark.
-		for limb: String in m.tuned:
-			if a.active_part(limb) and Art.tuned_at(a,limb).distance_to(at)<0.45:
+	if form=="bolt" and part=="mantle":
+		# A swinging fold directly over a crack can carry the blow. An
+		# orbiting shard, a clasp or a different limb is its own surface.
+		# At a crossing of the feet, use the closest mark under the
+		# incoming line, independent of the order they started ringing.
+		var best := INF
+		var axis := direction.normalized()
+		for limb: String in LIMBS:
+			if not m.tuned.has(limb) or not a.active_part(limb):
+				continue
+			var offset := Art.tuned_at(a,limb)-at
+			if offset.length_squared()>=0.45*0.45:
+				continue
+			var depth := maxf(0.0,offset.dot(axis))
+			var miss := (offset-axis*depth).length_squared()+depth*depth*0.15
+			if miss<best:
+				best = miss
 				part = limb
 	if (part=="mask" or (not resonance and part in LIMBS)) and school in ["earth","sound","blades","telekinesis","metal"]:
 		m.cracks[part] = int(m.cracks.get(part,0))+1

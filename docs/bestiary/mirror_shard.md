@@ -1,5 +1,7 @@
 # Mirror Shard (chapter 3)
 
+**The story's fight (25 Dec, [living_fights.md](living_fights.md)):** after the first right answer the fight goes on: the pair passes a turning ray between them.
+
 Detailed, buildable design. Data: `data/creatures/bestiary/mirror_shard.json`. DESIGN.md: table row "רסיס מראה" ("a lump
 of mirror voxels that moves in hops; reflects beams and light spells, and its splinters keep reflecting; earth and sound
 shatter it") and the Hebrew summary "רסיס מראה: התכנון המפורט".

@@ -1,12 +1,12 @@
 extends "res://tests/campaign_practice.gd"
 ## A new player led by the academy (docs/tech/academy_guidance.md), played with real keys, mouse moves and wand strokes:
 ##   godot --path . -- --probe guide_walk
-## The walker knows nothing of the map. It looks at the gold star, holds W, and presses E when the prompt is the star's.
+## Follow the compass, hold W and press E once the expected interaction is in focus.
 ##   STAGE=fresh   an empty save: the first lesson, the missing page (played to its last page), then the water class
-##   STAGE=library three chapters done: Teo, in the library's vestibule. The quiet mark first, then the journal's "Follow the star"
+##   STAGE=library three chapters done: Teo, in the library's vestibule. The journal can also ask for spoken directions.
 ##   STAGE=rector  the whole story done: the desk in the great hall
-##   STAGE=journal no walk: Bram, the star and the journal's four pages (SAVE=mid|fresh)
-##   STAGE=map     M, a look over the sheet with the arrow keys, the great hall chosen, and the walk after its star (SAVE=mid)
+##   STAGE=journal no walk: Bram, the compass and the journal's four pages (SAVE=mid|fresh)
+##   STAGE=map     M, a look over the sheet with the arrow keys, the great hall chosen, and the walk by its bearing (SAVE=mid)
 ##   STAGE=mid     the lesson and the first chapter done: the water class, then the dry canal
 ##   SHOT_DIR=dir  a still of each step (PNG; nothing else is drawn, so it is quick);  FILM=1  draw every frame
 ##                 (--write-movie), the 3D at a lower scale;   BRIEF=1  leave a lesson or a chapter as soon as it has opened, and
@@ -91,7 +91,7 @@ func _shot(nm: String) -> void:
 func _sees(when: String) -> void:
 	var guide := campaign.guide
 	_log("sees", {"when": when, "step": guide.step.get("id", ""), "led": guide.led, "on_screen": campaign.ui.shown_count(), "said": guide.said,
-		"star_over": "the goal" if guide.arrived else "a corner or a doorway", "porter": guide.porter.mood})
+		"compass_points_to": "the goal" if guide.arrived else "a corner or a doorway", "porter": guide.porter.mood})
 
 
 ## A stretch the film leaves out (a loading page, a lesson): drawn cheaply, and its frames are named for the cutter.
@@ -131,8 +131,8 @@ func _turn_to(at: Vector3) -> float:
 	return off.length()
 
 
-## Walk to where the star is, as someone who only sees the star. True once the star's own prompt is up.
-func follow_star(id: String, photo := "") -> bool:
+## Follow the visible compass bearing. Only the prompt at the destination counts.
+func follow_compass(id: String, photo := "") -> bool:
 	var hub := campaign.scene as AcademyHub
 	var guide := campaign.guide
 	await frames(60)
@@ -143,10 +143,14 @@ func follow_star(id: String, photo := "") -> bool:
 	var from := hub.player_plan()
 	var photographed := photo == ""
 	while _clock - began < 60.0:
-		var star: Vector3 = guide.star_at
-		var gap := Vector2(star.x - hub.player_pos().x, star.z - hub.player_pos().z).length()
+		if not guide.led or not is_instance_valid(campaign.class_guide) or not campaign.class_guide.visible:
+			_key(KEY_W,false)
+			_log("compass unavailable", {"step":id})
+			return false
+		var bearing: Vector3 = guide.toward
+		var gap := Vector2(bearing.x - hub.player_pos().x, bearing.z - hub.player_pos().z).length()
 		var near: bool = guide.arrived and gap < 2.6
-		var off := _turn_to(guide._goal if near else star - Vector3.UP * 1.1)
+		var off := _turn_to(guide._goal if near else bearing + Vector3.UP * 1.35)
 		_key(KEY_W, not near and off < 0.6)
 		if near and off < 0.1 and campaign.focus != null and campaign.focus.global_position.is_equal_approx(guide._goal):
 			break
@@ -157,7 +161,7 @@ func follow_star(id: String, photo := "") -> bool:
 	_key(KEY_W, false)
 	await frames(20)
 	var there: bool = campaign.focus != null and campaign.focus.global_position.is_equal_approx(guide._goal)
-	_log("followed the star", {"step": id, "ok": there, "seconds": snappedf(_clock - began, 0.1), "from": str(from), "to": str(hub.player_plan()),
+	_log("followed the compass", {"step": id, "ok": there, "seconds": snappedf(_clock - began, 0.1), "from": str(from), "to": str(hub.player_plan()),
 		"prompt": campaign.focus.verb if campaign.focus != null else ""})
 	return there
 
@@ -168,7 +172,7 @@ func _fresh() -> bool:
 	await _pause(2.6)
 	await _shot("porter_points")
 	_sees("new player")
-	if not await follow_star("lesson", "to_the_lab"):
+	if not await follow_compass("lesson", "to_the_lab"):
 		return false
 	await _shot("lab_door")
 	hit_key(KEY_E)
@@ -195,7 +199,7 @@ func _fresh() -> bool:
 	await _shot("back_with_a_check")
 	await _pause(4.0)
 	await _shot("next_is_nera")
-	if not await follow_star("chapter_0", "to_nera"):
+	if not await follow_compass("chapter_0", "to_nera"):
 		return false
 	await _shot("nera_calls")
 	if not await _take_errand(0):
@@ -203,7 +207,7 @@ func _fresh() -> bool:
 	return await _water_class()
 
 
-## A goal out of sight of the court: the quiet mark at the doorway, then, asked in the journal, the star at each corner.
+## A destination out of sight of the court. Ask in the journal, then follow the compass through each turn.
 func _far(id: String) -> bool:
 	await _pause(1.6)
 	_sees("past the first chapter")
@@ -215,8 +219,8 @@ func _far(id: String) -> bool:
 	_sees("asked in the journal")
 	await _shot("asked")
 	await _pause(1.0)
-	_watch_star()
-	var there := await follow_star(id)
+	_watch_compass()
+	var there := await follow_compass(id)
 	await _shot("there")
 	hit_key(KEY_E)
 	await _pause(1.0)
@@ -224,12 +228,14 @@ func _far(id: String) -> bool:
 	return there and campaign.overlay != null
 
 
-func _watch_star() -> void:
-	var at: Vector3 = campaign.guide.star_at
+func _watch_compass() -> void:
+	var at: Vector3 = campaign.guide.toward
 	while is_instance_valid(campaign.guide) and not campaign.guide.arrived:
 		await get_tree().physics_frame
-		if campaign.guide.star_at.distance_to(at) > 2.0 and campaign.guide.star_at.is_equal_approx(campaign.guide._star_goal()):
-			at = campaign.guide.star_at
+		if not is_instance_valid(campaign.guide):
+			return
+		if campaign.guide.toward.distance_to(at) > 2.0:
+			at = campaign.guide.toward
 			await _shot("next_corner")
 
 
@@ -265,7 +271,7 @@ func _map() -> bool:
 	var ok: bool = campaign.overlay == null and guide.step.get("place_id", "") == "hall"
 	var began := _clock
 	while guide.visiting() and _clock - began < 40.0:
-		_key(KEY_W, _turn_to(guide.star_at - Vector3.UP * 1.1) < 0.6)
+		_key(KEY_W, _turn_to(guide.toward + Vector3.UP * 1.35) < 0.6)
 		await get_tree().physics_frame
 	_key(KEY_W, false)
 	_log("walked to the great hall", {"seconds": snappedf(_clock - began, 0.1), "to": str(campaign.scene.player_plan())})
@@ -375,7 +381,13 @@ func _play_first_chapter() -> bool:
 
 
 func _water_class() -> bool:
-	if not await follow_star("class_2", "to_liri"):
+	# Water is optional now. Ask for the third class from the journal
+	# rather than assuming it interrupts the story after the first book.
+	hit_key(KEY_F4)
+	await _pause(0.5)
+	hit_key(KEY_3)
+	await _pause(0.75)
+	if not await follow_compass("class_2", "to_liri"):
 		return false
 	await _shot("liri_waves")
 	hit_key(KEY_E)
@@ -393,8 +405,8 @@ func _water_class() -> bool:
 		return false
 	hit_key(KEY_ENTER)
 	await _pause(1.6)
-	await _shot("the_star_moves_on")
-	if not await follow_star("chapter_1"):
+	await _shot("the_compass_moves_on")
+	if not await follow_compass("chapter_1"):
 		return false
 	if not await _take_errand(1):
 		return false

@@ -44,6 +44,11 @@ func _release(m: DuelMatch, w: Route.Witness, row: Dictionary) -> CastEvent:
 	if not t.check(ci.charged() and w.strokes.size() == 1 and w.refused.is_empty(), "one real charged stroke"):
 		return null
 	var ev := c.casting.charge.ev as CastEvent
+	var pairs := c.get_node("UniquePairs")
+	var pair_serial: int = pairs.serial
+	w.lab.launch(ev)
+	t.check(not pairs.launch(ev) and pairs.serial == pair_serial and w.lab.serial == w.serial_before
+			and w.lab.machine == null, "a charged preview cannot launch either spell")
 	await frames(15)
 	var target := w.foe.torso.global_position
 	row.range_m = snappedf(target.distance_to(m.wizard(0).f.torso.global_position), 0.001)
@@ -73,6 +78,10 @@ func _release(m: DuelMatch, w: Route.Witness, row: Dictionary) -> CastEvent:
 	t.check(ev.result.ending == "bolt" and ev.spec.form == "bolt" and ev.spec.copies == 1 \
 			and ev.result.quality == RecognitionResult.Quality.CLEAN and ev.spec.quality == RecognitionResult.Quality.CLEAN \
 			and not ev.result.echo and not ev.spec.backfire and not ev.spec.homing and ev.spec.bounces == 0, "clean single Bolt")
+	w.lab.launch(ev)
+	t.check(not pairs.launch(ev) and pairs.serial == pair_serial and not ev.has_meta(&"unique_pair")
+			and ev.get_meta(&"wind_machine", -1) == w.serial_before + 1 and w.lab.serial == w.serial_before + 1
+			and w.lab.last_body == w.trial_body, "only the original wind machine owns the payment and carrier")
 	return ev
 
 

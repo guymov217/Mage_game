@@ -1,6 +1,7 @@
 extends Control
 ## The academy's brass and slate. Keep the middle 40 percent of the image
 ## clear for aiming. The chalk example uses the recognizer's actual path.
+const EndingHelp := preload("res://scripts/ordan/book/ending_help.gd")
 const Book := preload("res://scripts/ordan/book/grimoire.gd")
 const PAPER := HubUI.PARCHMENT
 const GOLD := HubUI.BRASS
@@ -204,7 +205,7 @@ func _guide(at: Vector2, court: Courtyard) -> void:
 	var w := _width - 40.0
 	_panel(Rect2(at, Vector2(_width, 179.0 + _size(hint, 19, w))))
 	var pos := at + Vector2(20, 28)
-	var form := Loc.t("Strut") if slot == STRUT else Loc.t(FORMS[slot].capitalize())
+	var form := Loc.t("Strut") if slot == STRUT else EndingHelp.form_name(FORMS[slot])
 	_line(pos, Loc.t(SCHOOL[slot]).to_upper() + "   /   " + form, 18, MINT, true, w * 0.59)
 	var next := "PgUp < %02d/%02d > G" % [slot + 1, FORMS.size()] if active.is_empty() else active
 	_line(pos + Vector2(w * 0.61, 0), next, 17, GOLD, true, w * 0.39)
@@ -427,8 +428,6 @@ func _sequence(pos: Vector2, width: float, symbols: Array) -> void:
 		here = points[-1]
 	if pair:
 		_pause_ring(joint, pause, 13.0)
-		_line(pos + Vector2(6, 161), "%.1f s" % pause_s, 17, MINT if pause >= 1.0 else GOLD, true, 66)
-		draw_line(pos + Vector2(57, 155), joint + Vector2(-8, 16), Color(GOLD, 0.65), 1.5, true)
 	# Equal horizontal and vertical components put the stroke between
 	# the Wall and Raise sectors. A vertical arrow would teach Raise.
 	var end := pos + Vector2(width - 20, 121)
@@ -505,9 +504,9 @@ func _outcome(at: Vector2) -> void:
 		if text == "":
 			text = Loc.t("Try again and land the spell to identify it.")
 		var w := _width - 40.0
-		var heading := "%s   /   %s" % [Loc.t(String(row.subject).capitalize()), Loc.t(String(row.form).capitalize())]
+		var heading := "%s   /   %s" % [Loc.t(String(row.subject).capitalize()), EndingHelp.form_name(row.form)]
 		if row.payload != "":
-			heading = Loc.t(String(row.subject).capitalize()) + "  ›  " + Loc.t(String(row.payload).capitalize()) + "   /   " + Loc.t(String(row.form).capitalize())
+			heading = Loc.t(String(row.subject).capitalize()) + "  ›  " + Loc.t(String(row.payload).capitalize()) + "   /   " + EndingHelp.form_name(row.form)
 		var stats: Array[String] = []
 		if row.has("cost"):
 			stats.append(Loc.t("Mana") + " %.1f" % row.cost)
