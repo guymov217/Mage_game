@@ -145,7 +145,16 @@ func test_an_ordinary_physical_bump_can_safely_spend_the_setup() -> void:
 
 
 func test_imbue_applies_to_this_wand_and_one_real_following_cast_only() -> void:
-	var m := await lab_match(BOOK[ID]+[BOOK["force_press"][1]],{"foe":"still"})
+	# The desk opens one pair. Three glyphs leave only the first school.
+	var m := await lab_match(BOOK[ID],{"foe":"still"})
+	var desk: Node = null
+	for child: Node in m.court.get_children():
+		if child.get_script()==Picker:
+			desk = child
+			break
+	if not t.check(is_instance_valid(desk) and m.casters[0].symbols==BOOK[ID] and "imbue" in m.casters[0].forms_allowed,"a real lab pair enables the Emerald Lens hook"):
+		await Kit.close(self,m)
+		return
 	await lane(m,6.51,5.0)
 	var me := m.wizard(0).f
 	var f := m.wizard(1).f
@@ -157,8 +166,14 @@ func test_imbue_applies_to_this_wand_and_one_real_following_cast_only() -> void:
 		if t.check(notes.has("lens_wand"),"the physical caster's wand received a lens"):
 			var w: Weapon = notes.lens_wand
 			t.check(w.material_count(["emerald"])>0 and me.has_meta(&"ord_lens_wand"),"material cells changed on this wand")
+			# Change the live desk's second school, as when closing F2 in
+			# the lab. Preserve the caster, the wand and the paid enchantment.
+			desk._choices = BOOK["force_press"].duplicate()
+			desk._apply()
+			t.check(m.casters[0].symbols==BOOK["force_press"] and "bolt" in m.casters[0].forms_allowed and c.own.w==w and not c.own.spent,"same live wand and one unspent gem after changing the pair")
 			var b := await cast_pair(m,BOOK["force_press"],"bolt",f.torso.global_position)
 			if windy_paid(b,"force_press","bolt"):
+				t.check(m.casters[0].events.size()==first+2 and b.ev==m.casters[0].last_event and b.ev.caster==c.ev.caster,"one follow-up paid by the same wizard")
 				var report: Dictionary = b.told
 				t.check(await until(HZ,func():return notes.has("wand_spent") and report.has("focus_dv")),"the paid force strike used the owner's bright core")
 				t.check(float(report.get("focus_dv",INF))<=Tuning.f("combo.max_push") and not f.has_meta(&"ord_lens"),"the original cap is retained and no phantom lens follows")
