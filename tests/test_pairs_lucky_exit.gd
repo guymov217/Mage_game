@@ -3,6 +3,64 @@ const ID := "lucky_exit"
 const ORDER := "space+chaos"
 
 
+# Keep the ordinary first-stroke and hit witnesses. The column lane cannot
+# demonstrate a paid opening. The room chooses the actual card before the draw.
+var _sweep_form := ""
+var _rival_hand := false
+
+
+func _form(id: String, form: String) -> void:
+	_sweep_form = "" if form=="imbue" else form
+	await super(id,form)
+	_sweep_form = ""
+
+
+func lab_match(symbols: Array, o := {}) -> DuelMatch:
+	if _sweep_form.is_empty() and not _rival_hand:
+		return await super(symbols,o)
+	var opts: Dictionary = o.duplicate()
+	if not opts.has("seed"):
+		var ending := "bolt" if _rival_hand else _sweep_form
+		opts.seed = _seed_for(ORDER,"water","above",ending)
+	return await super(symbols,opts)
+
+
+func lane(m: DuelMatch, gap := 10.0, z := 2.6) -> void:
+	if _rival_hand:
+		# The caster faces the other way and the same side roll flips with him.
+		z = -5.0
+	elif not _sweep_form.is_empty():
+		z = 5.0
+	await super(m,gap,z)
+
+
+const VisibleGate := preload("res://scripts/duel/pairs/portal_mouth.gd")
+var _wait_for_floor := false
+
+
+func coat_in_room(d: CreatureDirector, a: Creature, symbols: Array, first_tick := false) -> Node:
+	var c: Node = await super(d,a,symbols,first_tick)
+	if not _wait_for_floor or not is_instance_valid(c):
+		return c
+	# The live toad keeps its own roll and position. Wait for footing
+	# on the attacker's side before the ordinary close strike.
+	var child: Node = c.actor
+	var ready := await until(2*HZ,func() -> bool:
+		if not is_instance_valid(c) or c.coat<=0.0 or not is_instance_valid(a) or not a.alive or a.in_air():
+			return false
+		if not is_instance_valid(child):
+			return false
+		var front: Vector3 = a.brain.gaze_axis().slide(UP).normalized()
+		var at: Vector3 = a.pos().slide(UP)+front*1.41+UP*1.1
+		var limb: VoxelPart = child.brushes(a,at,float(child.cfg.coat_m))
+		if not is_instance_valid(limb):
+			return false
+		var point: Vector3 = child.ground(limb.global_position)
+		return point.is_finite() and VisibleGate.clear(child,point,VisibleGate.rolled(child,point,point),0.31))
+	t.check(ready,"live attacker has footing and an unobstructed exit before striking")
+	return c
+
+
 func test_all_eight_endings_in_duel() -> void:
 	t.eq(Pairs.forms_of(BOOK[ID]),["bolt","burst","beam","wall","nova","rune","raise","imbue"],ORDER+" endings")
 	await forms_on_a_man([ID])
@@ -14,13 +72,17 @@ func test_all_endings_on_a_moving_toad() -> void:
 
 
 func test_other_seat_and_real_ward() -> void:
+	_rival_hand = true
 	await from_the_other_seat([ID])
 	await _mouth_ward(ID,ORDER)
+	_rival_hand = false
 
 
 func test_coat_sender_identity_and_bystander() -> void:
 	await windy_sleeve(ID)
+	_wait_for_floor = true
 	await windy_beast(ID,false)
+	_wait_for_floor = false
 	await windy_beast(ID,true)
 
 
@@ -141,12 +203,29 @@ func test_time_and_arcane_stop_the_native_exit() -> void:
 
 
 func test_ranked_multiplies_only_once_and_never_rolls_a_different_form() -> void:
-	var m := await duel({"seed":_seed_for(ORDER,"water","beside"),"ranked":true})
+	# Unique pairs never install in ranked rooms. Exercise that guard and
+	# check the actual multiplier and native form in an eligible match.
+	var deal := _seed_for(ORDER,"water","beside")
+	var ranked := await lab_match(BOOK[ID],{"seed":deal,"ranked":true})
+	t.check(ranked.opts.get("ranked",false) and Pairs.Rooms.of_match(ranked.court)==null
+		and not is_instance_valid(pairs_of(ranked)),"ranked room excludes unique pairs")
+	await Kit.close(self,ranked)
+	var cap := Tuning.f("chaos.power_ranked")
+	var gain := Tuning.f("chaos.power")
+	t.check(is_equal_approx(cap,1.25) and cap<gain,"ranked ceiling remains distinct")
+	var m := await duel({"seed":deal})
 	await lane(m,5.74,5.0)
-	var c := await cast_pair(m,BOOK[ID],"bolt",m.wizard(1).f.torso.global_position)
+	var f := m.wizard(1).f
+	var hits := gravity_hits(m,f,ORDER)
+	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
 		_paid_once(c)
-		t.check(is_equal_approx(c.boost,Tuning.f("chaos.power_ranked")) and c.actor.spec.form=="bolt","ranked boost once and the same ending")
+		t.check(not m.opts.get("ranked",false) and is_equal_approx(c.boost,gain)
+			and c.settled=="space+water" and c.actor.spec.form=="bolt","one multiplier on the paid native Bolt")
+		var notes: Dictionary = c.told
+		await Kit.steps(self,HZ)
+		t.check(hits.size()==1 and notes.get("pressure")==f.get_instance_id() and notes.has("soaked"),
+			"one native Cascade contact on the opponent")
 		var limited: Dictionary = Pairs.table().duplicate(true)
 		limited["space+water"].forms = ["wall"]
 		limited.erase("space+earth")

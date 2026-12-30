@@ -60,7 +60,7 @@ func _garden(case_: String) -> void:
 				if t.check(await until(HZ/2,func():return notes.has("outward")),"caster can follow a retreating enemy"):
 					t.check((foot_of(me)-a).slide(Vector3.UP).length()<0.37,"the original contact is a usable destination")
 			else:
-				f.torso.bleed = 0.015
+				f.torso.bleed = 1.31
 				f.teleport(a,true)
 				await Kit.steps(self,8)
 				if case_=="in":

@@ -124,10 +124,10 @@ func draw_until(court: Node, c: Caster, symbols: Array, ending: String, sheet: C
 	var ci: CasterInput = court.caster
 	# Both the duel and creature sweeps must send the same initial sheet on its
 	# intended physics ticks. Keep the actual live payment, never redraw a miss.
-	var timed_wall := ending == "wall" and symbols in [["less_than", "three_loops"], ["three_loops", "less_than"]]
+	var timed_wall := ending == "wall" and symbols in [["less_than", "three_loops"], ["three_loops", "less_than"], ["two_bars", "three_loops"]]
 	var timed_nova := ending == "nova" and symbols in [["question", "triangle"], ["question", "horseshoe"]]
 	var timed_raise := ending == "raise" and symbols == ["Y", "barb"]
-	var timed_coat := ending == "imbue" and symbols in [["square","T"], ["omega","plus"], ["hourglass","plus"]]
+	var timed_coat := ending == "imbue" and symbols in [["square","T"], ["omega","plus"], ["hourglass","plus"], ["horseshoe","two_bars"], ["two_bars","horseshoe"]]
 	if timed_wall or timed_nova or timed_raise or timed_coat:
 		var path: Stroke = sheet.call(0)
 		var first_event := c.events.size()
@@ -168,7 +168,7 @@ func cast_pair(m: DuelMatch, symbols: Array, ending: String, at: Vector3, size :
 			await tap(m.court, ci.wand_hand())
 	await Kit.steps(self, 1)
 	var u := pairs_of(m)
-	if ending == "imbue" and symbols != ["hourglass","plus"] and first_hand < 20 and (u == null or not is_instance_valid(u.last) or u.last == before or u.last.spec.form != "imbue"):
+	if ending == "imbue" and symbols not in [["hourglass","plus"], ["horseshoe","two_bars"], ["two_bars","horseshoe"]] and first_hand < 20 and (u == null or not is_instance_valid(u.last) or u.last == before or u.last.spec.form != "imbue"):
 		# The live pen samples the hook a little differently from the sheet it was practised on: he draws it again.
 		print("imbue drawn again after hand ", first_hand)
 		first_hand += 1

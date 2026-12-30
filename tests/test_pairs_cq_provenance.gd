@@ -173,7 +173,7 @@ func _rider(notes: Dictionary, credit: Dictionary, uid: int, coat: bool) -> bool
 				or notes.get("blocked_step")==uid or notes.get("staggered")==uid or _point_record(notes,"facing"))
 		"ear_boom":
 			return _point_record(notes,"opened") and hit!=null and hit.school=="sound" \
-				and hit.get_meta(&"exit_point",Vector3.INF)==notes.opened and notes.get("heard")==uid
+				and hit.get_meta(&"exit_point",Vector3.INF)==notes.opened and notes.get("staggered")==uid
 		"through_the_hat","lucky_exit":
 			if not credit.has("native") or notes.get("paid_orders")!=1 or notes.get("rolled")!=credit.native \
 					or notes.get("orders",[])!=[credit.native] or notes.has("invalid_ticket"):
@@ -267,7 +267,7 @@ func _guarded_credit(id: String) -> void:
 	var key := GlyphBank.school_of(BOOK[id][0])+"+"+GlyphBank.school_of(BOOK[id][1])
 	var drawn := id in ["through_the_hat","lucky_exit"]
 	var m := await duel({"seed":_seed_for(key,"water","beside")} if drawn else {})
-	await lane(m, 5.86, 5.0)
+	await lane(m, 5.86, -5.0 if id=="lucky_exit" else 5.0)
 	var ci := m.court.caster
 	var cs: Caster = m.casters[1]
 	var own := m.wizard(0).f

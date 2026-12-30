@@ -178,6 +178,14 @@ func refresh(q: Dictionary,_dt: float,read: bool) -> void:
 		if not eligible(f,q.single) or struck.has(f.get_instance_id()) or flat_gap(f,q.at)>float(q.r):
 			continue
 		var at := skin_at(f,q.exit)
+		if f is Creature:
+			# A posed creature has gaps between collision slabs. Aim at living matter,
+			# then let the normal arc sweep decide the first body or obstruction.
+			var creature := f as Creature
+			var cell := creature._nearest(q.exit)
+			if not creature.visual.cells.has(cell):
+				continue
+			at = creature.cell_world(cell)
 		if at.distance_to(q.exit)>float(cfg.range_m) or not sees(q.exit,at):
 			continue
 		var fed := _live_wire(q)

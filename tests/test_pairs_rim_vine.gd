@@ -35,8 +35,8 @@ func _rim_case(case_: String) -> void:
 		for body: Fighter in [f,m.wizard(0).f]:
 			body.set_meta(&"duel_side",0)
 			body.set_meta(&"duel_players",4)
-		f.torso.bleed = 0.008
-		f.head.bleed = 0.033
+		f.torso.bleed = 0.71
+		f.head.bleed = 1.31
 	var hits := gravity_hits(m,f,ORDER)
 	var start := foot_of(f)
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
@@ -106,7 +106,7 @@ func test_a_late_wall_hides_the_ally_from_the_caster_even_if_the_lip_is_clear() 
 	for body: Fighter in [owner,f]:
 		body.set_meta(&"duel_side",0)
 		body.set_meta(&"duel_players",4)
-	f.head.bleed = 0.033
+	f.head.bleed = 1.31
 	var hits := gravity_hits(m,f,ORDER)
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):

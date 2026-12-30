@@ -3,6 +3,39 @@ const ID := "through_the_hat"
 const ORDER := "chaos+space"
 
 
+# Keep the ordinary first-stroke and hit witnesses. The column lane cannot
+# demonstrate a paid opening. The room chooses the actual card before the draw.
+var _sweep_form := ""
+var _rival_hand := false
+
+
+func _form(id: String, form: String) -> void:
+	_sweep_form = "" if form=="imbue" else form
+	await super(id,form)
+	_sweep_form = ""
+
+
+func lab_match(symbols: Array, o := {}) -> DuelMatch:
+	if _sweep_form.is_empty() and not _rival_hand:
+		return await super(symbols,o)
+	var opts: Dictionary = o.duplicate()
+	if not opts.has("seed"):
+		var ending := "bolt" if _rival_hand else _sweep_form
+		opts.seed = _seed_for(ORDER,"water","beside",ending)
+	return await super(symbols,opts)
+
+
+func lane(m: DuelMatch, gap := 10.0, z := 2.6) -> void:
+	if _rival_hand:
+		# The caster faces the other way and the same side roll flips with him.
+		z = -5.0
+	elif not _sweep_form.is_empty():
+		z = 5.0
+		if _sweep_form=="burst":
+			gap = 9.0
+	await super(m,gap,z)
+
+
 func test_all_eight_endings_in_duel() -> void:
 	t.eq(Pairs.forms_of(BOOK[ID]),["bolt","burst","beam","wall","nova","rune","raise","imbue"],ORDER+" endings")
 	await forms_on_a_man([ID])
@@ -14,7 +47,9 @@ func test_all_endings_on_a_moving_toad() -> void:
 
 
 func test_other_seat_and_real_ward() -> void:
+	_rival_hand = true
 	await from_the_other_seat([ID])
+	_rival_hand = false
 	await _mouth_ward(ID,ORDER)
 
 
@@ -115,7 +150,8 @@ func test_all_installed_projectiles_and_the_ring_only_reveal() -> void:
 func test_burst_splits_once_and_wall_falls_back_to_one_real_bolt() -> void:
 	for form: String in ["burst","wall"]:
 		var m := await lab_match(BOOK[ID],{"seed":_seed_for(ORDER,"water","beside",form)})
-		await lane(m,5.48,5.0)
+		# Outer slots at +/-1.14 m need clear ground beyond the columns.
+		await lane(m,9.0 if form=="burst" else 5.48,5.0)
 		var f := m.wizard(1).f
 		var c := await cast_pair(m,BOOK[ID],form,f.torso.global_position)
 		if windy_paid(c,ID,form):

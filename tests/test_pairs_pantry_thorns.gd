@@ -80,7 +80,7 @@ func _crate(m: DuelMatch,f: Fighter) -> Breakable:
 
 func test_one_actual_cover_face_takes_the_nearest_limb_and_holds_it() -> void:
 	var m := await duel()
-	await lane(m,5.74,5.0)
+	await lane(m,5.74,5.93)
 	var f := m.wizard(1).f
 	var b := _crate(m,f)
 	await Kit.steps(self,3)
@@ -104,7 +104,7 @@ func test_one_actual_cover_face_takes_the_nearest_limb_and_holds_it() -> void:
 
 func test_open_floor_keeps_one_contact_without_a_fake_pin() -> void:
 	var m := await duel()
-	await lane(m,5.83,5.0)
+	await lane(m,5.83,5.93)
 	var f := m.wizard(1).f
 	var hits := gravity_hits(m,f,ORDER)
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
@@ -118,7 +118,7 @@ func test_open_floor_keeps_one_contact_without_a_fake_pin() -> void:
 func test_departure_from_cover_and_a_broken_crate_defeat_the_warning() -> void:
 	for counter: String in ["step","destroy","seal"]:
 		var m := await duel()
-		await lane(m,5.68,5.0)
+		await lane(m,5.68,5.93)
 		var f := m.wizard(1).f
 		var b := _crate(m,f)
 		await Kit.steps(self,3)
@@ -141,7 +141,7 @@ func test_departure_from_cover_and_a_broken_crate_defeat_the_warning() -> void:
 func test_live_anchor_burns_or_vanishes_and_releases_early() -> void:
 	for counter: String in ["fire","destroy"]:
 		var m := await duel()
-		await lane(m,5.86,5.0)
+		await lane(m,5.86,5.93)
 		var f := m.wizard(1).f
 		var b := _crate(m,f)
 		await Kit.steps(self,3)
@@ -163,7 +163,7 @@ func test_live_anchor_burns_or_vanishes_and_releases_early() -> void:
 
 func test_a_screen_shields_the_active_portal_without_replacing_the_crate() -> void:
 	var m := await duel()
-	await lane(m,5.86,5.0)
+	await lane(m,5.86,5.93)
 	var f := m.wizard(1).f
 	var crate := _crate(m,f)
 	await Kit.steps(self,3)

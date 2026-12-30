@@ -79,6 +79,67 @@ func _observe_native(item: Node, cast: SweepCast, order: String, form: String, a
 		account.metered = true
 
 
+# A Space draw pays once, then copies its event to a native actor. The
+# child owns the impulse account, including after it leaves the tree.
+func _observe_mouth(item: Node, cast: Node, book: Dictionary) -> void:
+	if not item.has_meta(&"grave_index"):
+		return
+	var n := item as SweepCast
+	var index := int(item.get_meta(&"grave_index"))
+	if n==null or n.get_parent()!=cast or n not in cast.plays or not cast._valid_ticket() \
+			or index<0 or index>=cast.ticket.tickets.size() or book.slots.has(index):
+		book.invalid = true
+		return
+	var card: Dictionary = cast.ticket.tickets[index]
+	var count: int = cast.ticket.tickets.size()
+	var rolled: CastEvent = n.ev
+	var original: CastEvent = cast.ev
+	var order: String = cast.spec.subject+"+"+cast.spec.payload
+	var first := order=="chaos+space"
+	var origin := rolled.tip
+	var direction := rolled.aim_dir
+	var valid: bool = n.source==cast.source and n.home==cast.home and rolled!=original and rolled.caster==original.caster \
+		and rolled.stroke==original.stroke and rolled.spec==n.spec and n.spec.subject+"+"+n.spec.payload==card.order \
+		and n.get_meta(&"rolled_receipt","")==order and cast.ticket.serial==cast.cast_id \
+		and n.cast_id==cast.cast_id and n.trial_id==cast.trial_id and rolled.get_meta(&"unique_pair",-1)==n.cast_id \
+		and n.budget>0.0 and is_equal_approx(n.budget*count,cast.budget) and n.budget<=float(cast.home.room.limits().max_J)+0.001 \
+		and "_given" in n and origin.is_finite() and direction.is_normalized()
+	if first:
+		var q: Dictionary = cast.departure
+		valid = valid and n.spec.form=="bolt" and not q.is_empty() and index==q.index and q.gate.passes==1 \
+			and origin==q.exit and rolled.lock_point==q.goal and rolled.press_point==q.goal \
+			and direction.is_equal_approx(origin.direction_to(q.goal))
+	else:
+		valid = valid and order=="space+chaos" and n.spec.form==cast.spec.form and origin==original.tip \
+			and direction==original.aim_dir and rolled.lock_point==original.lock_point \
+			and rolled.get_meta(&"ord_rolled_mouth",{})==card
+	if not valid:
+		book.invalid = true
+		return
+	book.slots[index] = n.get_instance_id()
+	book.actors[n.get_instance_id()] = {"debit":n.get("_given"),"budget":n.budget,"landed":0.0}
+
+
+func _mouth_account(book: Dictionary, recipient: int, cap: float, label: String) -> Dictionary:
+	var total := {}
+	var applied := 0.0
+	var allocated := 0.0
+	for child: Dictionary in book.actors.values():
+		var paid: Dictionary = child.debit
+		allocated += float(child.budget)
+		applied += float(child.landed)
+		t.check(is_finite(child.landed) and child.landed>=0.0 and child.landed<=float(paid.get(recipient,0.0))+0.001,
+			label+" accepted impulse is covered by this native actor")
+		for body: int in paid:
+			var spent: float = paid[body]
+			t.check(is_finite(spent) and spent>=0.0 and spent<=child.budget+0.001,label+" each native debit fits its share")
+			total[body] = float(total.get(body,0.0))+spent
+	t.check(not book.invalid and not book.actors.is_empty() and book.actors.size()==book.slots.size()
+		and allocated<=cap+0.001 and applied>0.0 and applied<=cap+0.001,
+		label+" live hit from the paid ticket and its own exit")
+	return total
+
+
 func _watch_sweep(home: Node, pen: Caster, target: Fighter, id: String, form: String) -> Dictionary:
 	if id not in DIRECT_SWEEP:
 		return {}
@@ -98,6 +159,9 @@ func _watch_sweep(home: Node, pen: Caster, target: Fighter, id: String, form: St
 		if cast.ev.stroke == null or not home.room.spent(cast.ev):
 			return
 		witness.release = cast.get_instance_id()
+		if id in ["through_the_hat","lucky_exit"] and not seen_target is Creature and form!="imbue":
+			witness.mouth_book = {"slots":{},"actors":{},"invalid":false}
+			cast.child_entered_tree.connect(_observe_mouth.bind(cast,witness.mouth_book))
 		if id in ["fuel_roll","frost_draw","painted_hand","wind_draw","backdraft_lots","prism_core"] and not seen_target is Creature and form!="imbue":
 			# Delayed draws have no child when the stroke ends. Keep the
 			# actual native account alive even if the node retires on impact.
@@ -132,6 +196,13 @@ func _watch_sweep(home: Node, pen: Caster, target: Fighter, id: String, form: St
 		home.court.hits.landed.connect(func(hit: HitEvent, body: Fighter, _p: VoxelPart, _res: Dictionary) -> void:
 			if body.get_instance_id() == witness.target and hit.caster_id == owner_slot and hit.get_meta(&"pair", "") == subject + "+" + payload:
 				witness.landed = true
+				if witness.has("mouth_book"):
+					var roll: Dictionary = witness.mouth_book
+					var uid := int(hit.get_meta(&"rolled_actor",-1))
+					if roll.actors.has(uid) and is_instance_valid(_p) and _p.fighter==body and not _res.is_empty() and hit.momentum()>0.0:
+						roll.actors[uid].landed += hit.momentum()
+					else:
+						roll.invalid = true
 				if witness.has("account") and is_instance_valid(_p) and _p.fighter==body and not _res.is_empty() and hit.momentum()>0.0:
 					var observed: Dictionary = witness.account
 					if hit.has_meta(&"rolled_native") and (hit.get_meta(&"rolled_native")!=observed.get("native")
@@ -170,9 +241,21 @@ func _sweep_loss(witness: Dictionary, a) -> bool:
 
 
 ## Every form of `ids` on a man: it moves him, takes matter, and leaves him alive.
+func _dc_diagnostic_form(id: String, kind: String, form: String) -> bool:
+	if not "--diag-cases-only" in OS.get_cmdline_user_args() or not OS.has_environment("ORDAN_DC_FORMS"):
+		return true
+	var key := id + "/" + kind + "/" + form
+	if not key in OS.get_environment("ORDAN_DC_FORMS").split(","):
+		return false
+	print("DC_FORM ", key)
+	return true
+
+
 func forms_on_a_man(ids: Array) -> void:
 	for id: String in ids if ONLY == "" else [ONLY]:
 		for form: String in Pairs.forms_of(BOOK[id]):
+			if not _dc_diagnostic_form(id, "duel", form):
+				continue
 			await _form(id, form)
 
 
@@ -237,7 +320,7 @@ func _form(id: String, form: String) -> void:
 		guard_gap = 1.57
 	# The False Gate mouth bends 0.97 m towards the column. At z=5,
 	# its 0.53 m footing check falls on the z=3.5 column itself.
-	var wide_exit := (id in ["false_gate","recall"] and form=="nova") or (id=="wound_siphon" and form in ["bolt","beam","burst","raise","rune"]) or (id=="implosion" and form=="raise")
+	var wide_exit := (id in ["false_gate","recall"] and form=="nova") or (id=="wound_siphon" and form in ["bolt","beam","burst","raise","rune"]) or (id in ["implosion","pantry_thorns"] and form=="raise")
 	if id=="wound_siphon" and form=="burst":
 		# Meet the middle aperture at its actual travel distance.
 		close_gap = float(Tuning.value("lab.wound_siphon").blast_m)
@@ -290,7 +373,7 @@ func _form(id: String, form: String) -> void:
 		# Keep the portal exit clear of the column and point the
 		# returning flame or blade down the open lane.
 		spot = foot - (Vector3.RIGHT if id in ["backdraft", "rear_edge"] else Vector3(1.6, 0, 0.8))
-		if id in ["sawgrass","implosion","wound_siphon"]:
+		if id in ["sawgrass","implosion","wound_siphon","pantry_thorns"]:
 			spot = foot - Vector3.RIGHT * 0.73
 		if id=="steered_prop":
 			# This Raise follows the held reticle.
@@ -390,6 +473,9 @@ func _form(id: String, form: String) -> void:
 			if pool_wall:
 				t.check(c.struck.is_empty() and not told.has("paid_off"), "%s wall waits for entry" % id)
 			f.teleport(spot + Vector3(0.85 if prop_wall or pool_wall else 0.25, 0, 0), true)
+		var fold_wall := id=="stride_fold" and form=="wall"
+		var previous_torso := f.torso.global_position
+		var arrived := false
 		var fast := 0.0
 		var most := 0
 		var torn := {}
@@ -405,6 +491,16 @@ func _form(id: String, form: String) -> void:
 			n += 1
 			if not f.alive:
 				break
+			if fold_wall:
+				var here := f.torso.global_position
+				if not arrived and told.get("folded",0)==recipient_id and told.has("step_to"):
+					var goal: Vector3 = told.step_to
+					var reach := Tuning.f("combo.displace.m")
+					var travel := (here-previous_torso).slide(UP)
+					arrived = travel.length()>reach*0.65 and (here-goal).slide(UP).length()<0.30 and travel.dot(goal-previous_torso)>0.0
+					if arrived:
+						print("FOLD_CROSS ",travel.length()," m, error ",(here-goal).slide(UP).length())
+				previous_torso = here
 			fast = maxf(fast, f.torso.linear_velocity.length())
 			most = maxi(most, whole - _voxels(f))
 		if form == "beam":
@@ -427,6 +523,8 @@ func _form(id: String, form: String) -> void:
 					"%s %s debit covers the actual impact" % [id,form])
 			else:
 				given = {recipient_id:impulse}
+		if witness.has("mouth_book"):
+			given = _mouth_account(witness.mouth_book,recipient_id,J,id+" "+form)
 		var spent: float = given.get(f.get_instance_id(), 0.0)
 		for body_id: int in given:
 			var total: float = given[body_id]
@@ -451,7 +549,10 @@ func _form(id: String, form: String) -> void:
 			if id == "cloud_pipe" and form in ["bolt", "beam", "rune"]:
 				t.check(told.has("exit") and told.has("smoke") and told.get("pressure") == recipient_id and told.get("paid_off") == f,
 					"one open mouth reaches the actual receiver")
-			t.check(fast > 0.7, "%s %s moves him: %.1f m/s" % [id, form, fast])
+			if fold_wall:
+				t.check(arrived,"Stride Fold moves the struck body to the announced exit in a single step")
+			else:
+				t.check(fast > 0.7, "%s %s moves him: %.1f m/s" % [id, form, fast])
 			# (a light blow on a whole robe is the robe's to take: then it is the robe that must show it)
 			t.check(most > 0 or not torn.is_empty(), "%s %s takes matter: %d voxels, robe %s" % [id, form, most, torn.keys()])
 		else:
@@ -464,6 +565,8 @@ func forms_on_a_beast(ids: Array) -> void:
 	for id: String in ids if ONLY == "" else [ONLY]:
 		for form: String in Pairs.forms_of(BOOK[id]):
 			if form in ["bolt", "imbue"]:      # (the Bolt has its own tests; a Mantle answers whoever strikes its owner)
+				continue
+			if not _dc_diagnostic_form(id, "toad", form):
 				continue
 			var d := await room("alchemy_toad")
 			var a: Creature = d.active[0]
@@ -617,7 +720,7 @@ func _approach_stock(yard: Courtyard, at: Vector3, axis: Vector3) -> Breakable:
 func from_the_other_seat(ids: Array) -> void:
 	for id: String in ids if ONLY == "" else [ONLY]:
 		var m := await plain({"book": wide()})
-		await lane(m, 5.0 if id == "cross_gust" else 6.0, 5.93 if id=="steered_prop" else (5.0 if id in OPEN_GATE_LANE or id in ["false_gate","recall","material_swap","implosion"] else 2.6))
+		await lane(m, 5.0 if id == "cross_gust" else 6.0, 5.93 if id=="steered_prop" else (5.0 if id in OPEN_GATE_LANE or id in ["false_gate","recall","material_swap","implosion","plate_pass","ear_boom","rim_vine"] else 2.6))
 		if id in ["borrowed_coat","lane_spinner"] or id=="steered_prop":
 			_approach_stock(m.court,foot_of(m.wizard(1).f),Vector3.LEFT)
 			await Kit.steps(self,2)

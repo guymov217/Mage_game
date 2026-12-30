@@ -29,7 +29,8 @@ func test_a_moving_rival() -> void:
 
 func _wire_case(case_: String) -> void:
 	var m := await lab_match(BOOK[ID],{"foe":"still"})
-	await lane(m,6.31,5.0)
+	# The side ray crosses the marble column at (3, 3.5) in the shorter lane.
+	await lane(m,6.31 if case_=="dry" else 9.40,5.0)
 	var f := m.wizard(1).f
 	f.set_armor_pieces([])
 	var wet: Node = pairs_of(m).water_floor
@@ -98,7 +99,7 @@ func test_leave_the_fixed_discharge() -> void:
 func test_disabling_the_physical_conductor_before_the_chime_removes_the_stun() -> void:
 	for switched_off: bool in [false,true]:
 		var m := await lab_match(BOOK[ID],{"foe":"still"})
-		await lane(m,6.31,5.0)
+		await lane(m,9.40,5.0)
 		var f := m.wizard(1).f
 		f.set_armor_pieces([])
 		var box := BoxShape3D.new()
