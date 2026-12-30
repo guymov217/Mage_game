@@ -478,9 +478,9 @@ func recognize(stroke: Stroke, opts: Dictionary = {}) -> RecognitionResult:
 					var same := _glyph(rotated, _search(rotated, syms, opts, strict, [], 6), syms, opts, strict, stops, 0)
 					if same.symbol == lead.symbol and same.polarity == lead.polarity and same.confidence >= Tuning.f("quality.clean_min"):
 						lead = same
-		# A coarse bars match can leave the first Claws template with
+		# A coarse bars or cross match can leave the first Claws template with
 		# just one search start. Compare more templates on the same ink.
-		if gi == 0 and lead.symbol == "claws" and lead.runner_up == "two_bars" \
+		if gi == 0 and lead.symbol == "claws" and lead.runner_up in ["two_bars", "X"] \
 				and lead.confidence >= _mixture_floor and lead.confidence < Tuning.f("quality.clean_min") \
 				and stops.is_empty() and q.per_label in [1, 2, 3] \
 				and not q._own_labels.has(lead.symbol) and not q._own_labels.has(lead.runner_up) \
