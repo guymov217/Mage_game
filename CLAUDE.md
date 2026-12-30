@@ -90,8 +90,8 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   "moment of the round", no automatic best-moment tape. The laugh happens live: let him land and let everybody see it as it happens.
   GUY SAID YES (30 Dec) TO: (1) recoil: casting on ice or water slides the caster back, social mode only; (2) Ctrl while running is
   a belly slide, crouch stays on Ctrl when standing; (3) one silly round, "tied" (two foes on a rope), only when the room asks; (4) in
-  friends' rooms the Ward stays usable to the end of the round; (5) the automatic replay between rounds and the end page that opens by
-  itself go away: a recording is only in the book, for whoever opens it.
+  friends' rooms the Ward stays usable to the end of the round; (5) NOT DECIDED: Guy asked what it means (the replay
+  between rounds and the end page that opens by itself). Build nothing of 5 until he answers.
   NO MAGIC ITEMS for now (Guy, 30 Dec): not the rain jug, bell of lost things, broom or any other from academy_items_he.md. Ordinary
   furniture and crockery that breaks, and lifting and throwing it with telekinesis, are wanted.
 - Sound sources (Guy's decision): HUMAN voices (wizards' breaths, efforts, pain, deaths) are never AI and never
