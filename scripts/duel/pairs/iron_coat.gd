@@ -199,7 +199,7 @@ func tick_extra(_dt: float) -> void:
 		if q.live.is_empty():
 			_off(id)
 		else:
-			var kg := float(q.each)*q.live.size()
+			var kg: float = float(q.each)*q.live.size()
 			q.p.mass = maxf(0.01,q.p.mass+kg-float(q.kg))
 			q.kg = kg
 

@@ -52,7 +52,7 @@ func _marks(out: Array) -> void:
 		var card: Dictionary = ticket.tickets[i]
 		var roll_ink := Die.color(card.hint).lerp(Die.color(card.id),spread)
 		if age<float(cfg.mark_s):
-			var a := ev.tip+side*0.42*(i-0.5*(ticket.tickets.size()-1))
+			var a: Vector3 = ev.tip+side*0.42*(i-0.5*(ticket.tickets.size()-1))
 			_flower(out,a,roll_ink,spread,true,i*1.44)
 		if card.has("patient") and age<float(cfg.mark_s):
 			for f: Fighter in others():

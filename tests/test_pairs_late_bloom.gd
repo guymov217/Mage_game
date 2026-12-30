@@ -118,7 +118,7 @@ func test_paid_bloom_targets_intercepted_by_a_new_summoner() -> void:
 		for seat_id: int in [0,1,2]:
 			var d := await room("alchemy_toad")
 			var a: Creature = d.active[0]
-			var before := a.visual.cell_count()
+			var before: int = a.visual.cell_count()
 			var who := a.get_instance_id()
 			var mage := d.wizard.f
 			mage.set_meta(&"duel_players",4)

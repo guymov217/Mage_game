@@ -2,7 +2,7 @@ extends RefCounted
 ## A patch retains all other cell materials. A full transmutation owns
 ## one real fitting. Removal, reversal or replacement ends the lease.
 const Forge := preload("res://scripts/duel/pairs/forge_contact.gd")
-const Skin := preload("res://scripts/duel/pairs/hide_patch.gd")
+const HidePatch := preload("res://scripts/duel/pairs/hide_patch.gd")
 const Tissue := preload("res://scripts/duel/pairs/edge_flow.gd")
 const Garden := preload("res://scripts/duel/pairs/sight_garden.gd")
 const Ink := preload("res://scripts/duel/pairs/wing_etch.gd")
@@ -37,7 +37,7 @@ func confirm(h: HitEvent,f: Fighter,p: VoxelPart,res: Dictionary) -> void:
 
 
 func _lease(c: Node,f: Fighter,p: VoxelPart,at: Vector3,cell: Dictionary,whole: bool,own := false) -> bool:
-	if not is_instance_valid(f) or not is_instance_valid(p) or p.fighter!=f or p.freeze or not Skin.clear(p) or f.has_meta(KEY) or p.stone or not f.alive or not is_instance_valid(c.source):
+	if not is_instance_valid(f) or not is_instance_valid(p) or p.fighter!=f or p.freeze or not HidePatch.clear(p) or f.has_meta(KEY) or p.stone or not f.alive or not is_instance_valid(c.source):
 		return false
 	if not own and (not c.eligible(f) or not c.mobile(f)):
 		return false
