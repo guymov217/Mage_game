@@ -74,16 +74,16 @@ func _well(mode: String) -> void:
 					t.check(not notes.has("tug"),"no second grip in an immunity window")
 				elif t.check(await until(HZ/3,func():return notes.has("tug")),"the near foot is dragged"):
 					var id := f.get_instance_id()
-					t.check(c.spent.size()==1 and c.haul.has(id),"one allowance for one body")
+					t.check(c.spent.size()==1 and c.well_haul.has(id),"one allowance for one body")
 					if mode=="float":
 						c.felt("levitation",f.torso.global_position,0.53,1.0,c.ev.tip)
-						t.check(c.haul.is_empty() and notes.get("released")==id,"a real lift frees that target")
+						t.check(c.well_haul.is_empty() and notes.get("released")==id,"a real lift frees that target")
 					else:
 						var from := f.torso.global_position
 						await Kit.steps(self,12)
 						t.check((f.torso.global_position-from).dot((here-from).slide(UP).normalized())>0.008,"a clean floor still tugs toward the splash")
 					await Kit.steps(self,HZ)
-					t.check(not is_instance_valid(c) or c.haul.is_empty(),"no lingering leash")
+					t.check(not is_instance_valid(c) or c.well_haul.is_empty(),"no lingering leash")
 	await Kit.close(self,m)
 
 

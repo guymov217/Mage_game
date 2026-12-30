@@ -7,7 +7,7 @@ const HOT := Color("ff6580")
 var bank: Node
 var dimples := []
 var spent := {}
-var haul := {}
+var well_haul := {}
 var scraps := {}
 var read_at := 0.0
 
@@ -114,7 +114,7 @@ func _claim() -> void:
 			continue
 		spent[id] = true
 		if RuneTrap.claim_control(f,seconds):
-			haul[id] = {"f":f,"well":q,"end":age+seconds}
+			well_haul[id] = {"f":f,"well":q,"end":age+seconds}
 			note("tug",id)
 	if not is_instance_valid(court.solid) or scraps.size()>=int(cfg.scrap_n):
 		return
@@ -144,16 +144,16 @@ func work(dt: float) -> void:
 	if not dimples.is_empty() and age>=read_at:
 		read_at = age+float(cfg.scan_s)
 		_claim()
-	for id: int in haul.keys():
-		var held_: Dictionary = haul[id]
+	for id: int in well_haul.keys():
+		var held_: Dictionary = well_haul[id]
 		var f: Fighter = held_.f
 		var q: Dictionary = held_.well
 		if not _mobile(f) or q not in dimples or age>=float(held_.end) or not sees(q.at+UP*0.16,f.torso.global_position):
-			haul.erase(id)
+			well_haul.erase(id)
 			continue
 		var pull: Vector3 = (q.at-f.torso.global_position).slide(UP)
 		if pull.length()<0.065 or pull.length()>float(cfg.tug_m):
-			haul.erase(id)
+			well_haul.erase(id)
 			continue
 		var axis := pull.normalized()
 		var speed := minf(float(cfg.haul_mps),pull.length()*5.0)
@@ -167,20 +167,20 @@ func felt(school: String,at: Vector3,r: float,energy: float,origin: Vector3) -> 
 	super(school,at,r,energy,origin)
 	if retired or school!="levitation":
 		return
-	for id: int in haul.keys():
-		var f: Fighter = haul[id].f
+	for id: int in well_haul.keys():
+		var f: Fighter = well_haul[id].f
 		if is_instance_valid(f) and brushes(f,at,r)!=null and sees(at,f.torso.global_position):
-			haul.erase(id)
+			well_haul.erase(id)
 			note("released",id)
 
 
 func busy() -> bool:
-	return super() or not dimples.is_empty() or not haul.is_empty()
+	return super() or not dimples.is_empty() or not well_haul.is_empty()
 
 
 func retire() -> void:
 	dimples.clear()
-	haul.clear()
+	well_haul.clear()
 	super()
 
 

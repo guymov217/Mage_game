@@ -39,7 +39,7 @@ func _impact(f: Fighter,p: VoxelPart,at: Vector3,d: Vector3,k: float,frozen: boo
 
 
 func blow(f: Fighter,p: VoxelPart,at: Vector3,d: Vector3,j: float,school: String,kind := "blunt",heat := 0.0) -> HitEvent:
-	var before := (f as Creature).visual.cell_count() if f is Creature else 0
+	var before: int = (f as Creature).visual.cell_count() if f is Creature else 0
 	var h := super(f,p,at,d,j,school,kind,heat)
 	proof.record(self,h,f,p,before,{})
 	return h

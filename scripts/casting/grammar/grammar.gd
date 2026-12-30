@@ -615,7 +615,7 @@ static func compose(r: RecognitionResult, ctx: CastContext = null) -> SpellSpec:
 	var mantle_price: bool = not echo and quality == RecognitionResult.Quality.CLEAN and form == "imbue" and subject in ["water", "earth"] and payload == "blood" \
 			and src.glyphs.size() == 2 and drawn_payload and school_of(pay_g) == "blood" and not ex.get("discovery", false)
 	# Only the price is split. A gravity body never receives blood.power.
-	var pool_payment := subject=="gravity" and payload=="blood" and drawn_payload and not echo and src.glyphs.size()==2 and school_of(pay_g)==payload and not ex.get("discovery",false)
+	var pool_payment: bool = subject=="gravity" and payload=="blood" and drawn_payload and not echo and src.glyphs.size()==2 and school_of(pay_g)==payload and not ex.get("discovery",false)
 	ex["paid_in_blood"] = blood or pool_payment or mantle_price
 	if mantle_price:
 		ex["blood_mantle"] = true
