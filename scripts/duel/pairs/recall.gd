@@ -172,6 +172,12 @@ func _outline(out: Array,a: Vector3,yaw: float,shine: float) -> void:
 
 
 func details(out: Array) -> void:
+	const ThreadInk := preload("res://scripts/duel/pairs/wing_etch.gd")
+	if held>=0.0 and not retired and not jet.is_empty():
+		var head: Vector3 = jet.from
+		var point: Vector3 = jet.to
+		for strip in 9:
+			ThreadInk.line(out,head.lerp(point,strip/9.0),head.lerp(point,(strip+1)/9.0),0.071,Color("8de8d1"),1.04)
 	var t := 0.0 if is_instance_valid(court.hud) and court.hud.reduce_motion else age
 	for q: Dictionary in fields:
 		Lip.lip(out,q.exit,q.dir,0.53,t,1.0)

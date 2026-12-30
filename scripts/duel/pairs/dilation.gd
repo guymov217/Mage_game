@@ -125,6 +125,12 @@ func retire() -> void:
 
 
 func details(out: Array) -> void:
+	const ThreadInk := preload("res://scripts/duel/pairs/wing_etch.gd")
+	if held>=0.0 and not retired and not jet.is_empty():
+		var head: Vector3 = jet.from
+		var point: Vector3 = jet.to
+		for strip in 9:
+			ThreadInk.line(out,head.lerp(point,strip/9.0),head.lerp(point,(strip+1)/9.0),0.071,Color("dcbaff"),1.04)
 	var t := 0.0 if is_instance_valid(court.hud) and court.hud.reduce_motion else age
 	for q: Dictionary in fields:
 		var a: Vector3 = q.core
