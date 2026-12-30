@@ -18,7 +18,7 @@ Keep the first compile log. When a value comes from a physics query or a dynamic
 
 ## Narrow retries
 
-When a ring surrounds a figure eight, verify both lobes and the separate outer turn. Compare the same drawing against a real question-mark glyph before accepting a recognition change. For breakable cover, apply the ordinary impact before testing whether the remaining surface can be hollowed out. Never reuse a freed panel. Resume missed duel seeds using their original menu and preserve the completed results.
+When a ring surrounds a figure eight, verify both lobes and the separate outer turn. Compare the same drawing against a real question-mark glyph before accepting a recognition change. For breakable cover, apply the ordinary impact before testing whether the remaining surface can be hollowed out. Never reuse a freed panel. For a falling object, compare its reserved identity to the piece named by the downward impact. A real Rune may be aimed beside a moving target if there is room for the object to land and the target can still trigger the Rune. For a delayed lift, test a late entrant and verify the contact still happens only once. Keep explicit coverage for low barriers blocking a teleport. Resume missed duel seeds using their original menu and preserve the completed results.
 
 ## Rules for each completed task
 
