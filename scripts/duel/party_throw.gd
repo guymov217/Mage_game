@@ -79,7 +79,7 @@ static func contact(f: Fighter, incoming: Vector3, wall_only: CollisionObject3D 
 			if not stopped and impulse <= 0.01:
 				continue
 			# Of a table's lip and its face, the squarest contact tells how he came.
-			var weight := speed if furniture else impulse
+			var weight := speed * bearing(f, surface, incoming) if furniture else impulse
 			if weight <= strongest:
 				continue
 			var host := part.host_part(state.get_contact_local_shape(i))
@@ -102,6 +102,18 @@ static func _upright(part: VoxelPart, wall: CollisionObject3D, surface: Vector3,
 	return part.get_world_3d().direct_space_state.intersect_ray(ray).get("collider") == wall
 
 
+## How much of him is behind a contact: all of it in the line he flies on, and
+## less the further out to the side a hand or a trailing heel clips something.
+static func bearing(f: Fighter, at: Vector3, incoming: Vector3) -> float:
+	var way := Vector3(incoming.x, 0, incoming.z)
+	if way.length() < 0.1:
+		return 1.0
+	var aside := (at - Knockback.com(f)).slide(way.normalized())
+	aside.y = 0.0
+	var r := Tuning.arr("party.furniture_clip")
+	return lerpf(1.0, float(r[2]), smoothstep(float(r[0]), float(r[1]), aside.length()))
+
+
 ## A thrown wizard meets a table or a cabinet. The blow is the speed he went
 ## INTO the face with, at the solver's own point: a brush along it is none.
 ## A shin on the edge comes a step or two before the man: a first touch that
@@ -116,13 +128,13 @@ static func meet_furniture(f: Fighter, incoming: Vector3, known: Dictionary, dt:
 	var hit := contact(f, incoming, null, Tuning.f("party.furniture_min_mps"), true)
 	if not hit.is_empty():
 		var id: int = (hit.wall as Object).get_instance_id()
-		hit.J = Tuning.f("knockback.impact_J_k") * Knockback.body_mass(f) * float(hit.speed)
+		hit.J = Tuning.f("knockback.impact_J_k") * Knockback.body_mass(f) * float(hit.speed) * bearing(f, hit.at, incoming)
 		hit.incoming = incoming
 		var open: Variant = known.get(id)
 		if open == null:
 			hit.t = Tuning.f("party.furniture_touch_s")
 			known[id] = hit
-		elif open is Dictionary and float(hit.speed) > float(open.speed):
+		elif open is Dictionary and float(hit.J) > float(open.J):
 			hit.t = open.t
 			known[id] = hit
 	for id: Variant in known:

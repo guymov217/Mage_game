@@ -19,6 +19,7 @@ var chained: Breakable = null    # what it struck (tests)
 var cues: Array = []             # what was seen and heard, [name, age] (tests and films)
 var pages: Pages = null
 var _own := -1
+var _front := Vector3.BACK        # the open side of what it came from
 var _late: Array = []            # [age, piece, velocity, spin]: held a beat before they let go
 var _taps := 0
 
@@ -27,6 +28,7 @@ func setup(b: Breakable, kind: String) -> void:
 	name = "FurnitureMess"
 	style = kind
 	_own = b.get_instance_id()
+	_front = b.global_basis.z
 	var m := DuelMatch.current
 	# A guest's rubble is a picture of the host's, and what a chain broke does not start another.
 	chain = not b.has_meta(&"chain_struck") and not (is_instance_valid(m) and m.opts.get("replica", false))
@@ -59,9 +61,9 @@ func take(p: RigidBody3D, joint: String, at: Vector3, dir: Vector3, J: float, go
 	if not going:
 		v = h * minf(s, 1.8) * 0.6 + Vector3.UP * 1.5
 		w = side * 5.0
-		if joint == "shelf":
-			v = h * 0.25 - Vector3.UP * 0.6
-			w = side * -1.6
+		if style == "study":   # (out of its open front, never into its back)
+			v = _front * 1.3 + Vector3.UP * (0.2 if joint == "shelf" else 1.4)
+			w = Vector3.UP.cross(_front) * (1.6 if joint == "shelf" else 4.0)
 	else:
 		match joint:
 			"pot":
@@ -72,7 +74,7 @@ func take(p: RigidBody3D, joint: String, at: Vector3, dir: Vector3, J: float, go
 				p.angular_damp = 0.0
 			"cup":
 				# Higher, so it is down after the pot; upright all the way, as if somebody meant it.
-				v = h * (1.1 + s * 0.1) + side * 0.35 + Vector3.UP * 5.9
+				v = h * (1.1 + s * 0.1) + side * 0.35 + Vector3.UP * 6.6
 				w = Vector3.UP * 5.0
 				p.linear_damp = 0.0
 				p.angular_damp = 0.0
@@ -118,7 +120,13 @@ func take(p: RigidBody3D, joint: String, at: Vector3, dir: Vector3, J: float, go
 	else:
 		p.linear_velocity = v
 		p.angular_velocity = w
-	bodies.append({"p": p, "joint": joint, "v": v, "met": false})
+	var rising := going and joint in ["pot", "cup"]
+	if rising:
+		# Up and out of the wreck first: it meets boards and people again from the top of its arc (`_watch`).
+		p.set_meta(&"solid_as", [p.collision_layer, p.collision_mask])
+		p.collision_layer = 0
+		p.collision_mask = VoxelPart.LAYER_WORLD
+	bodies.append({"p": p, "joint": joint, "v": v, "met": false, "rising": rising})
 
 
 ## Seconds from `up` m/s at height `y` until the floor.
@@ -177,6 +185,11 @@ func _watch(b: Dictionary) -> void:
 	var p: RigidBody3D = b.p
 	var before: Vector3 = b.v
 	b.v = p.linear_velocity
+	if b.rising and p.linear_velocity.y <= 0.0:
+		b.rising = false
+		var as_: Array = p.get_meta(&"solid_as")
+		p.collision_layer = as_[0]
+		p.collision_mask = as_[1]
 	if (b.met and not chain) or age > 3.0:
 		return
 	var st := PhysicsServer3D.body_get_direct_state(p.get_rid())
@@ -184,7 +197,7 @@ func _watch(b: Dictionary) -> void:
 		return
 	for i in st.get_contact_count():
 		var other := st.get_contact_collider_object(i)
-		if not (other is StaticBody3D):
+		if not (other is StaticBody3D) and (not (other is RigidBody3D) or b.rising or age < 0.5):   # (or on a board already lying)
 			continue
 		var n := st.get_contact_local_normal(i)
 		var into := -before.dot(n)
