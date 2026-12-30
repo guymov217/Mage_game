@@ -1166,6 +1166,7 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 						"closes":false, "xloops":0, "apex":hook_peak, "stop_cue":false, "tail_need":INF})
 	if k0 > f.first_k and sj >= 8 and inner_stops.is_empty() and f.final_hold < _beam_hold and _has_power("imbue"):
 		_short_crossbar(hyps, pts, P.ts, glyph_speed * f.h, sj, stroke.caster_screen, syms, opts, strict)
+		_rounded_return(hyps, pts, P.ts, corners, glyph_speed * f.h, sj, stroke.caster_screen, syms, opts, strict)
 	# A flat return can have a short bridge between the two legs.
 	if k0 > f.first_k and inner_stops.is_empty() and hyps.size() == 1 and _has_power("imbue") \
 			and hyps[0].kind == "straight" and hyps[0].ending == "rune" and sj >= 8 \
@@ -2951,6 +2952,49 @@ func _square_fold(hyps: Array, corners: Array, pts: PackedVector2Array, caster: 
 		"p": 0.75 + 0.25 * minf(1.0, back.length() / (0.5 * size)), "dir": back.normalized(), "gpts": glyph,
 		"closes": false, "xloops": 0, "apex": tip, "stop_cue": false, "tail_need": INF})
 	_return_over_line(hyps, corners, syms, opts, strict)
+
+
+## A rounded U can span two sampled steps. A straight Rune alone, or
+## the last step up read as a Bolt, misses the turn across its crown.
+## Test the two long legs separately, with aim from the top of the
+## outbound leg. Keep the competing cuts and score the actual sign.
+func _rounded_return(hyps: Array, pts: PackedVector2Array, times: PackedFloat32Array, corners: Array, pace: float, jump: int, caster: Vector2, syms: Array, opts: Dictionary, strict: float) -> void:
+	if corners.size() < 2 or pace <= 0.0 or absf(float(corners[-1].turn)) < _imbue_turn:
+		return
+	var foot := int(corners[-2].i)
+	var tip := int(corners[-1].i)
+	if foot < 6 or tip < foot + 4 or tip + 4 >= pts.size() or jump < tip - 1 or jump > tip:
+		return
+	if not hyps.any(func(h: Dictionary) -> bool: return h.kind == "straight" and h.ending == "rune" and h.cut == tip + 1):
+		return
+	if hyps.size() > 1 and not (hyps.size() == 2 and hyps.any(func(h: Dictionary) -> bool: return h.kind == "corner" and h.ending == "bolt" and h.cut == tip)):
+		return
+	var out := pts[tip - 1] - pts[foot]
+	var across := pts[tip + 1] - pts[tip - 1]
+	var back := pts[-1] - pts[tip + 1]
+	if times[tip - 1] <= times[foot] or times[-1] <= times[tip + 1] \
+			or out.length() < pace * (times[tip - 1] - times[foot]) or back.length() < _jump * pace * (times[-1] - times[tip + 1]) \
+			or absf(rad_to_deg(out.angle_to(back))) < 180.0 - _corner or absf(absf(rad_to_deg(across.angle_to(back))) - 90.0) > _corner \
+			or absf(rad_to_deg(back.angle_to(caster - pts[tip - 1]))) > _imbue_aim:
+		return
+	var glyph := pts.slice(0, foot + 1)
+	var bounds := _bbox(glyph)
+	var size := bounds.size.length()
+	if out.length() < _tail_min * size or back.length() < _core_hook * size \
+			or across.length() < 0.5 * _imbue_out * size or across.length() > minf(1.5 * _imbue_out * size, 0.5 * out.length()) \
+			or _bow_of(pts.slice(foot, tip)) > _bow or _bow_of(pts.slice(tip + 1)) > _bow \
+			or _bbox(pts.slice(foot)).size.length() > _imbue_size * size or _tail_closes(pts.slice(foot), glyph, bounds):
+		return
+	var sign := _search(glyph, syms, opts, strict)
+	if sign.label == "" or GlyphBank.is_closed(sign.label) or float(sign.score) < 0.90:
+		return
+	for flick: Dictionary in hyps:
+		var other := _search(flick.gpts, syms, opts, strict)
+		if other.label != sign.label or float(other.score) + 2.0 * _hook_clear > float(sign.score):
+			return
+	hyps.push_front({"kind": "corner", "cut": foot, "ending": "imbue", "cue": 1.0, "charge": 0.0,
+		"p": 0.75 + 0.25 * minf(1.0, back.length() / (0.5 * size)), "dir": back.normalized(), "gpts": glyph,
+		"closes": false, "xloops": 0, "apex": tip, "stop_cue": false, "tail_need": INF})
 
 
 ## A fast hook can reverse across one short sideways stroke. Its
