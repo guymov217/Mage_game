@@ -7,7 +7,7 @@ var gates := []
 var chase := {}
 var passes := 0
 var stranded := false
-var ready := 0.0
+var next_gate_at := 0.0
 
 
 func release_look() -> Dictionary:
@@ -131,7 +131,7 @@ func _stop(pet: Pet) -> void:
 			pet.until = minf(pet.until,age+0.49)
 			pet.ready_at = pet.until
 	else:
-		ready = age+float(cfg.rest_s)
+		next_gate_at = age+float(cfg.rest_s)
 		if spec.form=="nova" or spec.form=="burst":
 			pet.prey = 0
 
@@ -169,7 +169,7 @@ func _return_to_sender(pet: Pet,dt: float) -> void:
 
 
 func advance(pet: Pet,dt: float) -> void:
-	if stranded or not gates.is_empty() or age<ready:
+	if stranded or not gates.is_empty() or age<next_gate_at:
 		return
 	if not chase.is_empty():
 		_lunge(pet,dt)
