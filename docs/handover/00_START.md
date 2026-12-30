@@ -14,7 +14,7 @@ Use the courtyard’s own light settings when checking an effect fed by a lamp. 
 
 ## Checking a new group
 
-Keep the first compile log. When a value comes from a physics query or a dynamic property, use an explicit type for the result if the compiler cannot infer it. Compile the new scripts before starting the paid drawings. A portal can send a physical attack around the defender. Check the direction of the actual impact before deciding whether a raised Ward should be charged.
+Keep the first compile log. When a value comes from a physics query or a dynamic property, use an explicit type for the result if the compiler cannot infer it. Compile the new scripts before starting the paid drawings. If a physical attack depends on a prop, check the object identity in both the gameplay event and the audio trace. A portal can send a physical attack around the defender. Check the direction of the actual impact before deciding whether a raised Ward should be charged.
 
 ## Rules for each completed task
 
