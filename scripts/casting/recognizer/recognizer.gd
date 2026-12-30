@@ -1375,6 +1375,22 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 							or _closed_ring_join(pts, cum, total, int(hy["cut"])) >= 0 \
 							or (int(hy.get("speed_cut", -1)) == int(hy.cut) - 1 and _crossed_bars(corners, pts, int(hy.cut)))):
 					continue
+				# A return across the second sign can accelerate a sample before
+				# its outermost point. Keep the adjacent, straighter wall exit
+				# for normal scoring when the first cut just missed the bar.
+				if k0 > f.first_k and best.kind == "burst" and inner_stops.is_empty() and f.final_hold < _beam_hold \
+						and hy.ending == "wall" and hy.kind == "straight" and int(hy.cut) == c2 + 1 \
+						and hyps[0].ending == "wall" and hyps[0].kind == "straight" and int(hyps[0].cut) == c2 \
+						and sj >= 0 and sj <= c2 and float(hy.cue) >= _lead_cue and not bool(hy.closes) \
+						and int(best.loops) == 0 and lead_loops == 0 and edge_as == "wall" and edge >= -_hook_clear and edge < 0.0 \
+						and sr0.label != "" and lead_sr.get("label", "") == sr0.label and float(lead_sr.score) >= Tuning.f("quality.clean_min"):
+					var pivot := int(hy.cut)
+					var sweep := pts[-1] - pts[pivot]
+					var span_s: float = P.ts[-1] - P.ts[pivot]
+					if span_s > 0.0 and absf(sweep.x) >= _jump * glyph_speed * f.h * span_s \
+							and (pts[pivot].x - pts[c2].x) * sweep.x < 0.0 and (pts[pivot].x - pts[0].x) * sweep.x < 0.0 \
+							and _bow_of(pts.slice(pivot)) * 2.0 < _bow_of(pts.slice(c2)):
+						continue
 				# The last foot of an arch can end one sample after the
 				# corner. Keep the straight exit if that sample completes
 				# a much stronger second sign. Still score both normally.
