@@ -148,7 +148,7 @@ func jump() -> bool:
 		return false
 	if is_instance_valid(f) and f.has_meta(&"ord_back_rider"):
 		return false
-	if is_instance_valid(f) and (f.has_meta(&"ord_heavy_drop") or f.has_meta(&"ord_drag_root")):
+	if is_instance_valid(f) and (f.has_meta(&"ord_heavy_drop") or f.has_meta(&"ord_drag_root") or f.has_meta(&"ord_tide_knee")):
 		return false
 	if is_instance_valid(f) and f.has_meta(&"winded_gasp"):
 		return false

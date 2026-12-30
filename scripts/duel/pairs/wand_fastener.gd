@@ -78,6 +78,10 @@ func take(c: Node, body: Fighter, point: VoxelPart, power: float) -> bool:
 			return false
 		wand = wiz.held_wand()
 		side = wiz.wand_side()
+		if f.has_meta(&"ord_tide_grip"):
+			var brace: Variant = f.get_meta(&"ord_tide_grip")
+			if is_instance_valid(brace) and brace.keeps(wiz,wand,side):
+				return false
 		if not is_instance_valid(wand) or wand.freeze or wand.holder != f or wiz.hauled.has(side) or f.fixed_hand[side]:
 			return false
 		arm = f.arm[side].fore

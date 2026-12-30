@@ -33915,5 +33915,616 @@
         "why": "Launch the bead along a clear lane"
       }
     ]
+  },
+  "metal+animation": {
+    "script": "res://scripts/duel/pairs/rebel_plate.gd",
+    "tuning": "lab.rebel_plate",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Peel a plate in the rush"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Wake iron on whoever crosses the rack"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Walk the stream across separate armour fittings"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Lodge a tapping slug down the lane"
+      }
+    ]
+  },
+  "animation+metal": {
+    "script": "res://scripts/duel/pairs/iron_guard.gd",
+    "tuning": "lab.iron_guard",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Charge the iron suit across a close rush"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Wake the suit beneath a crossing runner"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Steer the straight pass through a planted defender"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Launch a loose iron gauntlet down the lane"
+      }
+    ]
+  },
+  "metal+chaos": {
+    "script": "res://scripts/duel/pairs/scrap_lots.gd",
+    "tuning": "lab.scrap_lots",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Settle several close contacts at once"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Make the runner cross a hidden rack"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Aim the line at a planted rival"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Keep a distant slug concealed until it sticks"
+      }
+    ]
+  },
+  "chaos+metal": {
+    "script": "res://scripts/duel/pairs/pilgrim_iron.gd",
+    "tuning": "lab.pilgrim_iron",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Roll a physical counter to the close rush"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Hide a native metal contact under the crossing"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Track the planted rival with the drawn body"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Send a bending shot past a nearby gate"
+      }
+    ]
+  },
+  "light+gravity": {
+    "script": "res://scripts/duel/pairs/tidal_joint.gd",
+    "tuning": "lab.tidal_joint",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Buckle a nearby knee without throwing the body."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Catch the first joint over the lit line."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Press on the limb under the white ray."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Wrench the joint nearest a distant impact.",
+        "instant": true
+      }
+    ]
+  },
+  "gravity+light": {
+    "script": "res://scripts/duel/pairs/falling_star.gd",
+    "tuning": "lab.falling_star",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close"
+        ],
+        "why": "Warn the rush with a row of falling stars."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor"
+        ],
+        "why": "Catch the next footfall with an upward flash."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still"
+        ],
+        "why": "Drop a narrow beacon on the stationary target."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far"
+        ],
+        "why": "Mark the floor beneath a distant guard."
+      }
+    ]
+  },
+  "light+alchemy": {
+    "script": "res://scripts/duel/pairs/glance.gd",
+    "tuning": "lab.glance",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Put soot at your feet while catching the rush."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Set banks across an advancing path."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Sweep a black streak along a firing lane."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Bank a distant needle from the first surface.",
+        "instant": true
+      }
+    ]
+  },
+  "alchemy+light": {
+    "script": "res://scripts/duel/pairs/silvering.gd",
+    "tuning": "lab.silvering",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Seed brittle reflectors across a close rush."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Set a mirror tile under a pass."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Paint the wall along a held lane."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Lob a flashing bead over a low obstacle."
+      }
+    ]
+  },
+  "light+animation": {
+    "script": "res://scripts/duel/pairs/light_puppet.gd",
+    "tuning": "lab.light_puppet",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Wake loose furnishings in a rush"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Send a lit prop across a runner’s lane"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Guide the awakened prop under the held light"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Aim a pinpoint or light the nearest prop in its way"
+      }
+    ]
+  },
+  "animation+light": {
+    "script": "res://scripts/duel/pairs/lamp_guard.gd",
+    "tuning": "lab.lamp_guard",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Light up a surrounding rush"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Arm a lantern where a runner must cross"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Hold a lit charge on a planted foe"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Send a visible searchlight down a clear lane"
+      }
+    ]
+  },
+  "light+chaos": {
+    "script": "res://scripts/duel/pairs/spectrum_lot.gd",
+    "tuning": "lab.spectrum_lot",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Show a fan of the true school to a rush."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Put an instant contact across the next footfall."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Keep the selected contact on the moving beam."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Throw the correct colour into the far lane.",
+        "instant": true
+      }
+    ]
+  },
+  "chaos+light": {
+    "script": "res://scripts/duel/pairs/white_blink.gd",
+    "tuning": "lab.white_blink",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Light the circle of pursuers at release."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Put a rolled tile beneath the next step."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Blink on each pulse without changing the receipt."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Hide the distant delivery in a white trace."
+      }
+    ]
   }
 }

@@ -362,6 +362,10 @@ func held_from(what: String) -> bool:
 	if what == "draw" and is_instance_valid(wizard) and is_instance_valid(wizard.f):
 		if wizard.f.has_meta("palm_pin_" + wizard.wand_side()):
 			return true
+		if wizard.f.arm.has(wizard.wand_side()):
+			var elbow: VoxelPart = wizard.f.arm[wizard.wand_side()].fore
+			if is_instance_valid(elbow) and elbow.has_meta(&"ord_tide_elbow"):
+				return true
 		if wizard.f.has_meta("insulated_" + wizard.wand_side()):
 			return true
 	return wizard != null and wizard.f != null and RuneTrap.takes(wizard.f).has(what)

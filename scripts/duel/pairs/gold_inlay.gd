@@ -267,3 +267,69 @@ static func _wall_marks(c: Node,out: Array,kind: int,quiet: bool) -> void:
 			WallEtch.line(out,left,arc,0.068,Color("abf8ff"),1.09)
 			WallEtch.line(out,arc,right,0.068,Color("fff6a4"),1.09)
 		index += 1
+
+
+## Brief surface accents follow a confirmed strike as the limb turns.
+## Each strand is visual only. The parent cast owns all collision and audio.
+static func facets(c: Node,out: Array,marks: Array,kind: int,tint: Color,hot: Color) -> void:
+	if marks.is_empty() or c.retired:
+		return
+	var quiet: bool = is_instance_valid(c.court.hud) and c.court.hud.reduce_motion
+	# Keep the two newest contacts. Old points must not accumulate along a beam.
+	while marks.size()>2:
+		marks.pop_front()
+	for k: int in range(marks.size()-1,-1,-1):
+		var q: Dictionary = marks[k]
+		var t := clampf((float(c.age)-float(q.time))/0.32,0.0,1.0)
+		if t>=1.0 or not is_instance_valid(q.p) or not is_instance_valid(q.target) or q.p.fighter!=q.target or q.p.missing or q.p.severed:
+			marks.remove_at(k)
+			continue
+		var at: Vector3 = q.p.to_global(q.lp)
+		var normal: Vector3 = (q.p.global_basis*q.nn).normalized()
+		var side := normal.cross(Vector3.UP if absf(normal.y)<0.94 else Vector3.RIGHT).normalized()
+		var up := side.cross(normal).normalized()
+		var reach := 1.0-pow(1.0-t,3.0)
+		var glow := 1.15-0.73*t
+		if quiet:
+			out.append(VoxelShape.cube(at+normal*0.044,0.095-0.052*t,hot,glow*0.66))
+			continue
+		# First a small hot core, then the coloured edge. No full-screen flash.
+		if t<0.45:
+			out.append(VoxelShape.cube(at+normal*0.047,0.117-0.19*t,hot,glow))
+		for i: int in 8:
+			var sign_ := 1.0 if i%2 else -1.0
+			var layer := float(i/2)/3.0
+			var spoke := side.rotated(normal,TAU*i/8.0)
+			var ink := tint if sign_>0 else hot
+			var offset := normal*0.053
+			match kind:
+				0: # Rebel Plate: bent teeth spring back from the point.
+					offset += spoke*(0.067+0.10*reach)+normal*(0.18*reach*(0.7+0.3*sign_))-up*0.135*t*t
+				1: # Iron Guard: the knuckles of a closing fist.
+					offset += side*sign_*(0.056+0.18*(1.0-reach))+up*(layer-0.5)*0.25+normal*0.068*sin(layer*PI)
+				2: # Scrap Lots: four spinning offcuts with warm tips.
+					offset += side.rotated(normal,TAU*layer*0.75+sign_*0.23+t*2.1)*(0.05+0.18*reach)+normal*(0.027+layer*0.09)
+				3: # Pilgrim Iron: a single hooked streak bending home.
+					offset += side*(0.5-layer)*0.37+up*(0.09*sign_+0.14*sin(layer*PI+t*2.7))+normal*0.08*reach
+				4: # Tidal Joint: adjacent halves shear in opposite directions.
+					offset += side*sign_*(0.044+0.036*reach)+up*((layer-0.5)*0.17+sign_*reach*0.144)
+				5: # Falling Star: high crown breaking down into sparks.
+					offset += spoke*(0.05+reach*0.16)-Vector3.UP*0.28*t*t+normal*(0.14*reach)
+				6: # Glance: a sharp V of reflected light.
+					offset += (side*sign_+up*0.73)*(0.038+layer*0.136)*reach+normal*layer*0.102
+				7: # Silvering: a mirrored cut closes its seam.
+					offset += up*(layer-0.5)*0.30+side*sign_*(0.144-0.113*reach)+normal*(1.0-layer)*0.08
+				8: # Light Puppet: beads climb a pair of slack strings.
+					offset += side*sign_*(0.071+0.051*sin(layer*PI+4.0*t))+up*(layer*0.20+0.11*reach)
+				9: # Lamp Guard: light spills through opening shutters.
+					offset += (up*(layer-0.5)*0.25+side*sign_*0.081).rotated(normal,sign_*0.83*reach)+normal*0.04*layer
+				10: # Spectrum Lot: separated bands from a narrow prism.
+					offset += (up*sign_*0.30+side).rotated(normal,(layer-0.5)*1.7)*(0.06+reach*0.151)
+					ink = Color.from_hsv(layer*0.7,0.63,1.0)
+				11: # White Blink: a short four-point flare folding away.
+					offset += spoke*(0.049+(0.133 if i%2 else 0.025)*(1.0-t))
+					ink = hot.lerp(tint,reach)
+			var tip := at+offset
+			out.append(VoxelShape.cube(tip,0.071-0.044*t,ink,glow))
+			if i%2==1:
+				out.append(VoxelShape.cube(at.lerp(tip,0.59),0.048-0.029*t,hot,0.8*glow))

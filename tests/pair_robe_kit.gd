@@ -92,7 +92,14 @@ func _story_receipt(c: Node, id: String, form: String) -> bool:
 	var coating: bool = form == "imbue" and c.spec.subject in ["water", "earth"] and c.spec.payload == "blood"
 	if c.spec.subject=="gravity" and c.spec.payload=="blood":
 		return _split_receipt(c.spec,c.ev)
-	if c.spec.subject != "blood" and not coating:
+	var red_veil := false
+	if c.spec.subject=="chaos" and c.spec.payload=="light" and c.spec.has_meta(&"ord_spectrum_roll"):
+		var receipt: Dictionary = c.spec.get_meta(&"ord_spectrum_roll")
+		if receipt.get("blood",false):
+			if receipt.get("payer",-1)!=c.source.get_instance_id() or receipt.get("tickets",[]).size()!=1 or receipt.tickets[0].get("order","")!="blood+light":
+				return false
+			red_veil = true
+	if c.spec.subject != "blood" and not coating and not red_veil:
 		return c.ev.mana_after < c.ev.mana_before
 	if c.spec.subject=="blood" and BLOOD_SPLIT.has(c.spec.payload):
 		return _split_receipt(c.spec,c.ev)
@@ -116,6 +123,8 @@ func _story_receipt(c: Node, id: String, form: String) -> bool:
 
 func beast_bolt_and_coat(id: String) -> void:
 	for form: String in ["bolt", "imbue"]:
+		if not _fi_diagnostic_form(id, "toad", form):
+			continue
 		var d := await room("alchemy_toad")
 		var a: Creature = d.active[0]
 		if id=="springpost" and form=="bolt":

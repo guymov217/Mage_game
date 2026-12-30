@@ -64,7 +64,7 @@ static func _fabric(c: Node, a: Vector3, b: Vector3) -> Dictionary:
 static func _shadow(c: Node, a: Vector3, b: Vector3, spend := true) -> Dictionary:
 	var point := Vector3.INF
 	var piece: SolidPieces.Piece
-	for area: Dictionary in c.dark:
+	for area: Dictionary in (c.dark if "dark" in c else []):
 		var at := Geometry3D.get_closest_point_to_segment(area.at, a, b)
 		if at.distance_to(area.at) <= float(area.r) and a.distance_to(at) < a.distance_to(point):
 			point = at
