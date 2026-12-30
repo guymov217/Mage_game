@@ -182,7 +182,6 @@ func test_delayed_bot_reads_the_same_wet_foot_as_the_paid_return() -> void:
 	var previous: CastEvent = m.casters[1].last_event
 	var c := await rival_casts(m,BOOK[ID])
 	var paid: CastEvent = m.casters[1].last_event
-	print("WET_RIVAL fresh=",paid!=null and paid!=previous," form=",paid.spec.form if paid!=null and paid.spec!=null else "none"," live=",is_instance_valid(c))
 	t.check(paid!=null and paid!=previous and is_instance_valid(c) and c.ev==paid,"the rival's fresh paid prediction")
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told

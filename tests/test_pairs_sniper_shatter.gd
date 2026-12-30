@@ -149,7 +149,6 @@ func test_a_frozen_shin_can_shatter_but_a_thawed_one_only_staggers() -> void:
 		if windy_paid(c,ID,"bolt"):
 			var notes: Dictionary = c.told
 			await Kit.steps(self,5)
-			print("SHIN_SHOT thaw=",thaw," target=",shin.part_name," hits=",hits.size()," part=",hits[0].part.part_name if not hits.is_empty() else "none"," marks=",notes.keys()," state=",f.state," guarded=",Knockback.guarded(f)," recovery=",float(RuneTrap._cc_until.get(f.get_instance_id(),-1.0))-RuneTrap.clock())
 			if t.check(hits.size()==1,"one optical pit"):
 				var p: VoxelPart = hits[0].part
 				t.check(p==shin and hits[0].h.school=="light","same shin received the paid optical hit")

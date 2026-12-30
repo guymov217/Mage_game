@@ -86,7 +86,6 @@ func _line(case_: String) -> void:
 		var notes: Dictionary = c.told
 		await Kit.steps(self,8)
 		if case_=="ally":
-			print("ION_AXIS strikes=",one.size()," other=",two.size()," ally=",team.size()," notes=",notes.keys())
 			t.check(notes.get("charged")==first,"the visible enemy took the charge")
 		t.check(one.size()==1 and notes.has("charged"),"a real optical entry conducts")
 		t.check(team.is_empty(),"the allied body takes no link")
