@@ -257,7 +257,8 @@ static func divide(b: Breakable, p: Vector3, d: Vector3, klass: int, box: AABB) 
 			while ids.size() > 2 and got < want:
 				got += lit.call(ids[0])
 				wedge.append(ids.pop_front())
-			out.append_array(_pieces_of(b, wedge, "wedge"))
+			# (Knocked clean off it goes stone by stone; just cracked off, as one.)
+			out.append_array(wedge.map(func(i): return _group(b, [i], "wedge")) if klass == STRONG else _pieces_of(b, wedge, "wedge"))
 			var ax := _long(box, flat)
 			out.append_array(_split(b, ids, ax, p.dot(ax) * 0.5 + box.get_center().dot(ax) * 0.5, 2 if klass == MIDDLE else 3, rng, "stump"))
 		_:

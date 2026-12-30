@@ -2,6 +2,7 @@ extends Node
 ## Films, stills and costs of things breaking (scripts/destruction/smash.gd). Not a suite: test_smash is.
 ##   -- --probe film_smash list                      the breakables of the seven social courts, by model
 ##   -- --probe film_smash reel table,crate weak,strong [close]   one after another in the real courtyard, as a duellist sees them
+##   -- --probe film_smash sweep                     one of every breakable of the seven courts broken, and what of it is seen after (needs a display)
 ##   -- --probe film_smash lab table,crate [strong] [close]  the three strengths side by side on a bare floor (cheap: to look at)
 ##   -- --probe film_smash cost 1|3|8                that many smashed within a second (frame times of the step and of the script)
 const Kit := preload("res://tests/duel_c_kit.gd")
@@ -38,6 +39,7 @@ func _ready() -> void:
 	match args[i]:
 		"list": _list.call_deferred()
 		"reel": _reel.call_deferred(args[i + 1].split(","), args[i + 2].split(","), args.has("close"))
+		"sweep": _sweep_maps.call_deferred()
 		"lab": _lab.call_deferred(args[i + 1].split(","), args[i + 2] if args.size() > i + 2 and FORCE.has(args[i + 2]) else "", args.has("close"))
 		"cost": _cost.call_deferred(int(args[i + 1]))
 		_: get_tree().quit(2)
@@ -65,6 +67,61 @@ func _list() -> void:
 		c.queue_free()
 		for k in 4:
 			await get_tree().physics_frame
+	get_tree().quit()
+
+
+func _seen(c: Node3D) -> int:
+	var m := c.get_node_or_null(^"SmashMatter")
+	return m.made if m != null else 0
+
+
+## Nothing may only vanish: every kind of prop leaves bodies or matter when it goes.
+func _sweep_maps() -> void:
+	get_viewport().disable_3d = true
+	var bad := 0
+	for id: String in Arenas.SOCIAL:
+		var c := Arenas.make(id)
+		add_child(c)
+		c.build(false)
+		for k in 8:
+			await get_tree().physics_frame
+		var done := {}
+		for b: Breakable in Breakable.all.duplicate():
+			var key := "%s %s" % ["masonry " + b.family if b.masonry else b.model if b.model != "" else String(b.name).rstrip("0123456789"), b.kind]
+			if done.has(key) or b.broken or not is_instance_valid(b):
+				continue
+			done[key] = true
+			var bodies := Breakable.pieces.size()
+			var fallen := c.find_children("*", "RigidBody3D", true, false).size()
+			var bits := _seen(c)
+			b.struck(b.global_position + Vector3(0, 0.4, -0.2), maxf(60.0, sqrt(b.hp / Breakable.DAMAGE_K) * 1.3), Vector3(0.3, 0.0, 1.0).normalized())
+			var was_broken := b.broken
+			for k in 3:
+				await get_tree().physics_frame
+			var made := [Breakable.pieces.size() - bodies, c.find_children("*", "RigidBody3D", true, false).size() - fallen, _seen(c) - bits]
+			var ok: bool = made.max() > 0
+			bad += int(not ok)
+			print("%s %-12s %-34s broken %s  bodies %d (%d)  matter %d" % ["ok  " if ok else "GONE", id, key, was_broken, made[0], made[1], made[2]])
+		for n: Node in c.find_children("*", "Node3D", true, false):
+			var script: Script = n.get_script()
+			var path := script.resource_path if script != null else ""
+			if path.ends_with("relic_view.gd"):
+				var bits := _seen(c)
+				n.change(1, 0)
+				n.change(2, 1)
+				var made := _seen(c) - bits
+				bad += int(made <= 0)
+				print("%s %-12s relic %-28s matter %d" % ["ok  " if made > 0 else "GONE", id, n.kind, made])
+			elif path.ends_with("hanging_sign_art.gd"):
+				var bits := _seen(c)
+				n.show_pose(Transform3D(Basis(), Vector3(0, 1, 0)), false, false, true, Vector3.ZERO, 0.1, -1.0)
+				var made := _seen(c) - bits
+				bad += int(made <= 0)
+				print("%s %-12s hanging sign %-21s matter %d" % ["ok  " if made > 0 else "GONE", id, "", made])
+		c.queue_free()
+		for k in 6:
+			await get_tree().physics_frame
+	print("SWEEP: %d only vanished" % bad)
 	get_tree().quit()
 
 
@@ -193,19 +250,26 @@ func _reel(names: PackedStringArray, forces: PackedStringArray, close: bool) -> 
 	var f := match_.wizard(0).f
 	for n: String in names:
 		for force: String in forces:
-			var b := thing(n, SPOT)
+			# (Small things nearer, to be seen; none where the last one's dust is.)
+			var at := SPOT if n in ["table", "bookcase", "column", "wall", "screen", "study"] else SPOT.lerp(Vector3(-7.2, 0, 0.6), 0.36)
+			var b := thing(n, at)
 			await get_tree().physics_frame
 			var from: Vector3 = f.torso.global_position + Vector3.UP * 0.3
-			var look := SPOT + Vector3.UP * minf(float(THINGS[n][6]), 1.2)
-			lens.global_position = SPOT + Vector3(-2.7, 1.2, -0.9) * (1.6 if n in ["bookcase", "column", "wall"] else 1.0) if close else Vector3(-8.3, 2.05, -0.9)
+			var look := at + Vector3.UP * minf(float(THINGS[n][6]), 1.2)
+			lens.global_position = at + Vector3(-2.7, 1.2, -0.9) * (1.6 if n in ["bookcase", "column", "wall"] else 1.0) if close else Vector3(-8.3, 2.05, -0.9)
 			lens.fov = 50.0 if close else 52.0
 			lens.look_at(look if close else look.lerp(from, 0.22))
 			print("CUT ", n, " ", force, " frame ", Engine.get_process_frames())
 			await _frames(0.4)
 			if close:
 				Engine.time_scale = 0.35
-			blow(b, n, from, force, 0.12)
-			await _frames(2.0 if not close else 3.0)
+			b.hit.connect(func(_b: Breakable, _at: Vector3, J: float, _d: Vector3): print("  J %.1f of %.1f, breaks: %s" % [J, sqrt(b.hp_max / Breakable.DAMAGE_K), b.hp <= 0.0]))
+			# A true stone of the earth school, from the wizard, with the momentum asked for.
+			var hand: Vector3 = f.torso.global_position + Vector3.UP * 0.25 + (at - f.torso.global_position).normalized() * 0.7
+			var aim := at + Vector3.UP * float(THINGS[n][6]) + Vector3.UP.cross((at - hand).normalized()) * 0.12
+			SpellPhysics.bolt({"school": "earth", "caster": f, "from": hand, "to": aim, "size": [0, 1, 2][FORCE.keys().find(force)], "charge": 1.0,
+				"J": sqrt(b.hp_max / Breakable.DAMAGE_K) * float(FORCE[force]), "speed": 17.0, "cast": 800100 + Engine.get_process_frames()})
+			await _frames(2.2 if not close else 3.2)
 			Engine.time_scale = 1.0
 			print("  pieces ", Breakable.pieces.size())
 			if is_instance_valid(b):

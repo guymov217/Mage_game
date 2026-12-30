@@ -37,6 +37,9 @@ static func of(b: Node3D) -> Node3D:
 	return m
 
 
+var made := 0   # all it ever sent (tests, probes)
+
+
 func room() -> int:
 	return maxi(60, Tuning.i("smash.pool") / (3 if is_instance_valid(Fx.current) and Fx.current.quality == "low" else 1))
 
@@ -76,6 +79,7 @@ func send(shape: String, from: Vector3, v: Vector3, floor_y: float, size: Vector
 	var drop := maxf(0.0, from.y - floor_y - size.z * 0.5 - LIFT)
 	var row := [from, v, clock + after, drop, pose, tint]
 	var i: int = q.head
+	made += 1
 	if i < (q.sent as Array).size():
 		q.sent[i] = row
 	else:
