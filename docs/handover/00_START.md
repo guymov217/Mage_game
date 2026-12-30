@@ -12,6 +12,10 @@ Read the latest private Git checkpoint first. Use the local delivery log to avoi
 
 Use the courtyard’s own light settings when checking an effect fed by a lamp. A bright floor can hide a beam. Keep the original recording and the visibility threshold. If the incoming beam overlaps its reflection in the overhead view, inspect a lower angle with the same effects active. Carry successful views forward and repeat only the missing angle. When two beams overlap, make sure the new angle keeps the caster, the target and both paths in view through impact. For a video that ends partway through a group, carry the remaining orders into the next video. Confirm chapter order, captions, sound and full playback before recording delivery.
 
+## Checking a new group
+
+Keep the first compile log. When a value comes from a physics query or a dynamic property, use an explicit type for the result if the compiler cannot infer it. Compile the new scripts before starting the paid drawings. A portal can send a physical attack around the defender. Check the direction of the actual impact before deciding whether a raised Ward should be charged.
+
 ## Rules for each completed task
 
 Record the tested revision, results, open failures and next action in the private Git handover. Keep this public guide limited to general instructions. Check for newer commits before writing. Keep all game data, isolated saves, recordings and test caches on the development drive. Never upload them.
