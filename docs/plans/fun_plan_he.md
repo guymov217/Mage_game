@@ -1,267 +1,217 @@
 # Ordan · התוכנית לרגעים מצחיקים
 
-30 בדצמבר 2026, סבב שני · לגיא · כעשר דקות קריאה. למממשים יש [נספח טכני באנגלית](#technical-appendix) בסוף.
+30 בדצמבר 2026, סבב שלישי · לגיא · כשמונה דקות קריאה. למממשים יש [נספח טכני באנגלית](#technical-appendix) בסוף.
 
-> **החלטות של גיא, 30 בדצמבר.** בלי שום דבר בסגנון killcam: המשחק לא מציג לבד שום חזרה, משום צד. הצחוק קורה בזמן אמת. בלי חפצים קסומים בינתיים. במקום שיש סתירה, השורה הזאת קובעת.
+> **המשחק במשפט אחד:** אתה מצייר סמל בעכבר, תופס חבר במגף וזורק אותו דרך קיר עץ. בקיר נשאר חור בצורה שלו.
 
-## ערב עם חברים, כשהכול בפנים
+כל מה שלא משרת את המשפט הזה מחכה בתור.
 
-ארבעה חברים, כולם נגד כולם.
+**מה כבר החלטת.** שום דבר בסגנון killcam: המשחק לא מציג מעצמו שום חזרה, משום צד, ולא בוחר "רגע". הצחוק קורה בזמן אמת. בלי חפצים קסומים בינתיים. אם משהו בהמשך סותר את זה, זה מה שקובע.
 
-**דן** עומד על רצועת קרח ויורה סלע ענק. הסלע עף קדימה. דן מחליק לאחור, זקוף, עדיין בתנוחת ההטלה, עד שהוא נעצר בשולחן התה.
+## ככה ייראה ערב עם חברים, אם הכול יעבוד
 
-**מאיה** תופסת אותו במגף. הרגליים עולות ראשונות, וככה הוא עף דרך מחיצת עץ דקה. במחיצה נשאר חור בצורה שלו. אחרי הכול יורד הכובע, לאט, מתנדנד כמו עלה.
+ארבעה חברים על האגם הקפוא, כולם נגד כולם.
 
-**נועה** תופסת את איתי ממרחק של מטר. קרוב מדי. הוא שולח יד, נאחז בגלימה שלה, ושניהם יוצאים מהתמונה יחד.
+**מאיה** תופסת את דן במגף. המגף עולה ראשון, דן נגרר אחריו עם ידיים מפרפרות, והיא זורקת אותו על איתי. שניהם נופלים.
 
-**דן** חוטף מכה בחזה ומתחיל לרוץ לאחור כדי לא ליפול. ארבעה צעדים, חמישה, הוא כבר כמעט מתיישר. מאחוריו עומד שרפרף.
+סיבוב הבא. מאיה תופסת את דן וזורקת אותו על איתי, שוב. הפעם **איתי** מרים מגן בדיוק בזמן. דן נעצר עליו, וחוזר אל מאיה. היא רואה אותו בא.
 
-ואז רעש גדול, וכולם מסתכלים על **הכד שעל המדף**. כל הסיבוב הוא זז אל הקצה. הוא מתנדנד, ונשאר. מאיה עושה קפיצה קטנה של הקלה. הכד נופל לה על הראש.
+**נועה** זורקת את איתי לקיר. הוא חוזר ממנו ונופל על שולחן התה. השולחן קורס. ספל אחד מתגלגל עד השפה, ונופל אחרון.
 
-חמישה צחוקים, וכולם יצאו ממנגנונים שמופיעים כאן למטה: 11, 9 עם 13 ו־8, 14, 15 ו־10. המשחק לא הציג שום דבר פעמיים. מי שרצה סרטון הקליט בעצמו.
+שקט. כולם שוכבים. ואז, לאט, ימינה ושמאלה, יורד הכובע.
 
-**איפה אנחנו עומדים.** הזריקה המכוונת, הניתור מהקיר והכובע שעף כבר במשחק. הרהיטים, ההתרסקויות, הנחיתה והפעמון נבנים עכשיו. כל השאר כאן נבחר מתוך כ־50 רעיונות, לפי ארבע ביקורות כתובות וקריאה בקוד. עוד לא צילמנו אף אחד מהמנגנונים החדשים, ואף אדם עוד לא צחק מהם.
+דן קם בכבוד רב ומרים יד ליישר את הכובע. אין כובע.
+
+אף אחד מהרגעים האלה לא מבוים. כל אחד יוצא מחוק פיזיקה אחד.
+
+**מה מזה כבר קיים.** הזריקה, שני הקוסמים שנופלים יחד והחזרה מהקיר כבר במשחק. השולחן והספל בנויים, ועוד לא נכנסו. האחיזה במגף, המגן שמחזיר, הכובע האיטי ויישור הכובע עוד לא נבנו. החור בצורת קוסם הוא ההימור הגדול: אם הניסיון ייכשל, המשפט למעלה ייגמר בחבר שעמד מאחורי הקיר. עוד לא צילמנו אף אחד מהחדשים, ואף אחד עוד לא צחק מהם.
 
 ## כללי הקומדיה
 
 1. **הפיזיקה כותבת את הבדיחה.** אותו חוק לכולם, בלי משיכה סמויה ובלי מזל נסתר.
-2. **הצופה מבין חצי שנייה לפני הקורבן.** החבל נמתח, השולחן חורק, הידיים מתחילות להסתחרר. מכה בלי הכנה נראית כמו באג.
-3. **לקורבן תמיד יש מה לעשות.** ב־Fall Guys השאירו את התפיסה כי היא מצחיקה, קיצרו אותה, והורידו דחיפה שלא הייתה לה תשובה.
-4. **מי שהתחיל יכול לחטוף.** זורק שנפגע מהזריקה שלו הוא הבדיחה ההוגנת ביותר.
-5. **מכה, שקט, ודבר קטן אחד שנופל אחרון.** אחד. חמישה דברים שנופלים יחד הם סתם רעש.
-6. **המכשף רציני.** הוא זקן מכובד שבטוח שהכול בסדר. המשחק אף פעם לא קורץ.
-7. **רואים שהוא בסדר.** אבק, בד וכלים במקום דם, והוא זז מיד.
-8. **צוחקים וחוזרים לשחק.** לכל שחקן יש חשבון אחד של זמן בלי שליטה, וכל הבדיחות יחד נכנסות אליו.
-9. **כפל, לא כמות.** מנגנון נכנס רק אם הוא מצחיק יותר יחד עם מה שכבר יש.
-10. **הכאוס גר במצב החברתי.** דירוג, גביע, בחינות, קמפיין ושיתוף פעולה נשארים כמו היום.
+2. **הצופה מבין חצי שנייה לפני הקורבן.** מכה בלי הכנה נראית כמו באג.
+3. **לקורבן תמיד יש מה לעשות:** לקפוץ, לזוז, לתפוס משהו. מי שרק סובל לא צוחק.
+4. **מי שהתחיל יכול לחטוף.**
+5. **מכה, שקט, ודבר קטן אחד שנופל אחרון.** אחד.
+6. **הקוסם רציני.** הוא זקן ומכובד שבטוח שהכול בשליטה. הוא לא יודע שהוא מצחיק.
+7. **אף אחד לא שוכב הרבה.** מי שכבר נפל הרבה, הפעם רק מתנדנד.
+8. **כל דבר חדש צריך להצחיק גם יחד עם הישן.**
+9. **הכאוס גר במצב החברתי.** דירוג, גביע, בחינות, קמפיין ושיתוף פעולה נשארים הוגנים כמו היום.
 
-## מה כבר הוחלט ונמצא בדרך
+## לפני הכול: שאנשים יגיעו לצחוק
 
-| שלב | מה | מצב |
-| --- | --- | --- |
-| 1 | קיר, ואז שולחן: גוף שניתז ממשיך לפגוע במה שהוא נופל עליו | מיד אחרי הרהיטים |
-| 2 | נותנים לו לנחות, ורואים את זה חי, עד 1.6 שניות | בבנייה. החזרה מהצד בוטלה |
-| 3 | גוף שנזרק חזק אל פעמון מצלצל בו, וגם הזורק עף | נבנה בענף, לפני מיזוג |
-| 4 | החבר הוא הכדור: קודם Ward עוצר גוף מעופף, אחר כך Ward בזמן הנכון מחזיר אותו לזורק | הבא בתור |
-| 5 | סטירה מהיד של עצמך: זורקים איבר כרות לפי המבט | אחרי 4 |
-| 6 | "הרגע של הסיבוב" | **בוטל** |
-| 7 | חדר חברים ממשיך לבד לסיבוב הבא אחרי שמונה שניות, ויוצאים בלחיצה | אחרי 5 |
+קראנו את הקוד בעיניים של שחקן חדש. היום הוא כמעט לא יכול להגיע לרגעים האלה.
 
-להרים ולזרוק רהיטים בטלקינזיס זו [תוכנית נפרדת](telekinesis_objects.md). גם הבדיחה של שולחן שעולה עם מי שעומד עליו נמצאת שם.
+| היום | מה עושים |
+| --- | --- |
+| אין במשחק כפתור שפותח חדר לחברים. חדר לשלושה ומעלה נפתח רק בפקודה מבחוץ | כפתור "לשחק עם חברים" שפותח חדר ומזמין |
+| השיעור הראשון לא מלמד טלקינזיס, והבוט הראשון שפוגשים לא מכיר אותה | צעד אחרון בשיעור: מציירים C, מרימים בובת אימון וזורקים אותה דרך מחיצת עץ |
+| הרהיטים עומדים רק בחצר, וקבוצות לא משחקות בחצר | קודם מרהטים את האגם. המפה מתחלפת ממשחק למשחק |
+| מחכים לחברים מול דף כתוב | מחכים בחצר, עם אותה בובה |
+| אי אפשר להתאמן בקרב של ארבעה מתוך האקדמיה | קרב אימון נגד שלושה בוטים שיודעים לזרוק |
 
-**שלושה תיקונים לפני כל בדיחה חדשה:**
+**המבחן:** אדם שלא מכיר את המשחק זורק מישהו בכוונה בתוך עשר דקות, בלי עזרה.
 
-- **החזרה האוטומטית עדיין קיימת.** היום, בקרב של שניים, המשחק עוצר את הגופים אחרי כל סיבוב ומציג חזרה מעיני המפסיד. מכבים אותה ומקצרים את ההמתנה.
-- **סוף המשחק נחתך ברשת.** בסיבוב המכריע החברים מפסיקים לקבל את התנועה חצי שנייה אחרי ההכרעה, והנפילה הכי טובה של הערב נעצרת באוויר. ממתינים לנחיתה גם שם.
-- **חשבון השליטה המשותף.** כל דחיפה חברתית שואלת אותו קודם. מי שכבר שכב מספיק בעשר השניות האחרונות מקבל רק נדנוד.
+**שלושה תיקונים יחד עם זה:**
+
+- **הנחיתה חיה, אבל בינתיים רק מול בוטים.** בסיבוב האחרון ברשת המפסיד קופא באוויר באמצע הנפילה. מתקנים, ואז גם החברים רואים אותו נוחת.
+- **החזרה האוטומטית עדיין במשחק,** בקרב של שניים. מורידים אותה. גם דף הסיום עם כפתור "חזרה" נפתח שם מעצמו, ובמקומו יהיו רק התוצאה ו"עוד פעם".
+- **מגבלה אחת לזמן ששחקן שוכב או עף,** לכל הבדיחות יחד.
+
+**ודבר אחד לבדוק בערב הראשון.** היום הזירה עצמה מושכת, מעיפה או מסובבת את כולם כל שמונה שניות בערך. זה מצחיק לפעמים, וזה גם מסתיר מי עשה מה למי. משחקים ערב כמו היום, ערב עם פעם אחת בסיבוב וערב בלי. סופרים צחוקים, וגם כמה פעמים שאלו "מה קרה?".
 
 ## המנגנונים
 
-כולם במצב החברתי בלבד, בחדרים בלי קבוצות, ובכל המפות אם לא כתוב אחרת. ליד כל שם מופיע המחיר: "קטן" נוגע במקום אחד בקוד, "בינוני" דורש גם רשת או תנועת גוף חדשה.
+הסדר כאן הוא סדר הבנייה. המספרים בסוגריים הם רק כתובת לנספח, ושם נמצאים גם החוק, התשובה של הקורבן והמקום של כל אחד. לפני שבונים מנגנון תקבל ציור אחד שלו.
 
-### גל א · זול, עכשיו
+### קודם
 
-**8 · הכובע לוקח את הזמן** · קטן
-- **הרגע:** הגוף כבר על הרצפה. למעלה הכובע עוד יורד, ימינה ושמאלה, וכולם מחכים לו.
-- **הכלל:** האוויר מאט כובע שנופל על השוליים, ופיצוץ מרים שוב כל כובע שמונח בקרבתו.
-- **הטעות:** סיימת בפיצוץ מרשים, והוא העיף גם את הכובע שלך.
-- **התשובה:** לא צריך. כובע לא מזיק ולא דוחף.
+**תפסת במגף? הוא עולה מהמגף** (9)
 
-**9 · מרימים אותו ממה שתפסת** · קטן
-- **הרגע:** הקליע נוגע במגף. המגף עולה ראשון, השאר נגרר אחריו עם ידיים מפרפרות, וככה הוא נזרק.
-- **הכלל:** טלקינזיס מושך את האיבר שבו נגע, ושאר הגוף נגרר אחריו. הכיוון, המהירות וזמן האחיזה כמו היום.
-- **הטעות:** תפסת במגף, הרגליים עלו, והוא עבר מעל השולחן שכיוונת אליו.
-- **התשובה:** כמו בכל זריקה: Ward, מחסה או התחמקות.
+- הקסם נוגע במגף. המגף עולה ראשון, השאר נגרר אחריו, וככה הוא נזרק.
+- *איך זה מתהפך עליך:* תפסת בכתף במקום במגף, והוא טס כמו גיבור.
 
-**10 · הכד על הקצה** · קטן
-- **הרגע:** כד שמן על מדף. כל רעש בחדר מזיז אותו עוד אצבע. בסוף מפיל אותו מישהו שרק קפץ.
-- **הכלל:** מכה חזקה וקרובה מזיזה אותו יותר, וכשהמרכז שלו עובר את הקצה הוא נופל.
-- **הטעות:** עמדת מתחת למדף כי זה מחסה טוב, והטחת את היריב בקיר שלידו.
-- **התשובה:** כל הסיבוב רואים כמה נשאר. זזים, או מפילים אותו מוקדם. הוא מעיף כובע ומנדנד, לא מפיל.
-- **איפה:** מדף אחד בכל מפה, במקום שמסתכלים עליו.
+**הכובע לוקח את הזמן** (8)
 
-**11 · הקסם הוא מנוע** · קטן, צריך "כן"
-- **הרגע:** ירייה גאה קדימה, יציאה מכובדת לאחור.
-- **הכלל:** כשאתה עומד על רצועת קרח או מים, הלחש שיצא ממך דוחף אותך לכיוון ההפוך. על רצפה רגילה לא משתנה כלום.
-- **הטעות:** דווקא הלחש החזק ביותר מוציא אותך מהקרב.
-- **התשובה:** לרדת מהרצועה, לירות קטן, או לירות לצד השני כדי לבלום. רק המטיל זז, והפגיעה שלו לא משתנה.
-- **איפה:** על כל רצועת קרח או מים ששחקן יצר.
+- הגוף כבר על הרצפה. למעלה הכובע עוד יורד, ימינה ושמאלה, וכולם מחכים לו.
+- *איך זה מתהפך עליך:* ניצחת בפיצוץ ענק. עכשיו אתה עומד בתנוחת ניצחון, והכובע שלך מסתלק.
 
-**12 · על רגל אחת** · קטן, צריך "כן"
-- **הרגע:** הרגל נכרתה. הוא נופל, קם, ומדלג אל היריב בנחישות גדולה.
-- **הכלל:** מי שאיבד רגל אחת מדלג בשליש מהקצב, במקום לשכב עד סוף הסיבוב.
-- **הטעות:** הוא נתקל ברגל של עצמו.
-- **התשובה:** הוא איטי, מתנדנד ובלי זינוק. בלי הרגל השנייה הוא נשאר למטה, כמו היום.
+**החבר הוא הכדור** (שלב 4)
 
-### גל ב · הלב של התוכנית
+- חבר שעף אליך נעצר על המגן שלך. הרמת בדיוק בזמן? הוא חוזר לזורק.
+- *איך זה מתהפך עליך:* הרמת רגע מוקדם מדי. הוא נעצר ונופל לך לרגליים. עכשיו יש לך אורח.
 
-**13 · חור בצורת מכשף** · בינוני
-- **הרגע:** מכשף עף אל מחיצה דקה ונעלם. נשאר חור עם שתי ידיים, רגל כפופה וכובע מחודד.
-- **הכלל:** גוף מהיר מוציא מהמחיצה בדיוק את מה שעבר דרכו. גוף איטי נחבט ונופל.
-- **הטעות:** פתחת חלון במחסה של עצמך. או זינקת בגאווה דרך העץ, וארבעים סנטימטר אחריו היה קיר אבן.
-- **התשובה:** כמו בכל זריקה. המחיצה גם מאטה אותו, והוא נוחת מאחורי מחסה.
-- **איפה:** עד ארבע מחיצות במפה. החורים נשארים עד סוף הסיבוב ואפשר לירות דרכם. מי שאיבד יד משאיר חור בלי יד.
+**קיר, ואז שולחן** (שלב 1)
 
-**14 · לא בלי הכיסא שלי** · בינוני
-- **הרגע:** מרימים אותו, והיד החופשית נסגרת על הדבר הקרוב. הוא עף, והכיסא איתו.
-- **הכלל:** מי שאוחזים בו לוחץ על כפתור היד הריקה ותופס חפץ, כובע או אדם במרחק זרוע. המסה של מה שתפס קובעת את ההמשך.
-- **הטעות:** הוא תפס קומקום. הוא עף כמעט אותו מרחק, עם קומקום.
-- **התשובה:** לזורק: לא לתפוס ממטר. מי שזרק מקרוב נופל יחד איתו. עובר אורח שנתפס רק מועד, וזינוק משחרר.
+- עפת לקיר, חזרת ממנו ונפלת על השולחן. גם השולחן נשבר.
+- *איך זה מתהפך עליך:* זה היה המחסה שלך.
 
-**15 · לרוץ מתחת לעצמך** · בינוני, בסיכון
-- **הרגע:** מכה בחזה. הוא רץ לאחור, הידיים כמו טחנת רוח. יצליח? לא יצליח?
-- **הכלל:** מכה שהייתה מפילה אותך אפשר לפרוק בריצה, אם לחצת מיד לכיוון הנפילה. אתה נשאר עם כל המהירות, וכמעט לא מצליח לפנות.
-- **הטעות:** הצלת את עצמך כל כך טוב שרצת ישר לתוך חבר שבדיוק צייר.
-- **התשובה:** הקורבן בוחר בין נפילה קצרה להצלה מסוכנת. האחרים זזים, או משאירים שרפרף בדרך.
-- **הסיכון:** אם הרגליים מחליקות במקום לרוץ, אין בדיחה. בודקים את זה לפני הכול.
+**יישור הכובע** (22, חדש)
 
-**16 · גלישת בטן** · בינוני
-- **הרגע:** הוא משתטח על הקרח כמו פינגווין, לוקח ליריב את הרגליים, והיריב מתיישב לו על הגב.
-- **הכלל:** מקש אחד בריצה משכיב אותך ושומר על המהירות. הרצפה מחליטה כמה רחוק. כל דבר נמוך וכבד שמחליק לשוקיים מפיל מעליו.
-- **הטעות:** גלשת על אבן יבשה ונעצרת אחרי מטר, לרגלי האיש שרצית להפיל.
-- **התשובה:** לקפוץ מעליו או לזוז צעד. הגולש לא יכול להטיל, וקם לאט.
-- **איפה:** הכי טוב באגם. אותו חוק שוקיים ישמש אחר כך גם גוף זרוק וחבית.
+- עפת דרך חצי מפה. קמת, לחצת על מקש, והקוסם מיישר את הכובע כאילו כלום לא קרה. השחקן בוחר את הרגע, המשחק אף פעם לא עושה את זה במקומו.
+- *איך זה מתהפך עליך:* אין כובע. הוא מיישר אוויר.
 
-**17 · הגוף עוד לא שמע** · בינוני
-- **הרגע:** הראש ירד. הגוף ממשיך עוד שלושה צעדים, עוקף בנימוס עמוד, ורק אז מתקפל.
-- **הכלל:** מי שיצא בזמן ריצה, ממכה שלא הפילה אותו, ממשיך עד 0.9 שנייה בכיוון האחרון שלו. התוצאה כבר נקבעה.
-- **הטעות:** הוא דווקא נסוג כשזה קרה, וממשיך לסגת, בזהירות רבה, אל תוך המזרקה.
-- **התשובה:** לא צריך. הגוף לא נוגע בחיים. מציגים עם מעט דם.
+**להרים רהיטים ולזרוק אותם** היא [תוכנית נפרדת](telekinesis_objects.md), וגם היא כאן. גם הפעמון שמצלצלים בו עם חבר כבר בנוי, ומחכה להיכנס.
 
-### גל ג · רק אם הקודמים הצחיקו
+### אחר כך
 
-**18 · הקרסול** · בינוני
-- **הרגע:** הוא הפיל מישהו והולך. מאחוריו יד נסגרת לו על הקרסול, והוא גורר אחריו מכשף שלם.
-- **הכלל:** מי ששוכב תופס רגל קרובה ונגרר עד שתי שניות. ההולך ממשיך להטיל כרגיל.
-- **הטעות:** תפסת את האיש שכולם יורים בו.
-- **התשובה:** זינוק או קפיצה משחררים מיד.
+קודם ניסיון גס לכל אחד, בלי ציור. מה שהצחיק ממשיך.
 
-**19 · התור** · קטן עד בינוני
-- **הרגע:** שלושה מסתתרים בטור מאחורי Ward. סלע פוגע. הראשון לא זז, השני לא זז, האחרון עף.
-- **הכלל:** דחיפה ש־Ward ספג עוברת דרך מי שעומד צמוד מאחור, והאחרון בטור מועד.
-- **הטעות:** הרמת Ward כדי להגן על חבר, ושלחת אותו לפעמון.
-- **התשובה:** להשאיר חצי מטר של אוויר.
-- **איפה:** שלושה שחקנים ומעלה.
+**לא בלי הכיסא שלי** (14)
 
-**20 · המגפיים הריקים** · בינוני
-- **הרגע:** פיצוץ ענק. הוא איננו. על הרצפה עומדים שני מגפיים. מגף אחד נוטה ונופל.
-- **הכלל:** במכה החזקה ביותר, או כשקרח החזיק אותו לרצפה, המגף של כל רגל שעמדה נשאר במקום.
-- **הטעות:** עמדת קרוב מדי לפיצוץ שלך. שני זוגות, זה מול זה.
-- **התשובה:** אותה תשובה כמו לפיצוץ. פעם אחת בחיים, בלי השפעה על ההליכה.
+- תפסו אותך? לחץ על הכפתור של היד בלי השרביט, והחזק. היד נסגרת על הדבר הראשון בדרך: כיסא, כובע או מי שתפס אותך. חפץ כבד מקצר את המעופה.
+- *איך זה מתהפך עליך:* תפסת קומקום. אתה עף כמעט אותו מרחק, עם קומקום.
 
-**21 · הקיר עם החלון** · בינוני
-- **הרגע:** חזית עץ גבוהה חורקת ונוטה. כולם בורחים. אחד זז צעד קטן ונעמד. החזית נופלת סביבו, והוא עומד בחלון.
-- **הכלל:** החזית נופלת לכיוון שבו דחפו אותה, והפתח שלה הוא פתח אמיתי.
-- **הטעות:** טעית בעשרה סנטימטר, לעיני כולם.
-- **התשובה:** בערך שנייה וחצי לברוח, להיעמד בחלון או להרים Ward.
-- **איפה:** מפה אחת, כחפץ קבוע.
+**חור בצורת קוסם** (13)
+
+- קוסם עף אל מחיצה דקה ונעלם. נשאר חור בצורה שלו, ואפשר לירות דרכו.
+- *איך זה מתהפך עליך:* זינקת בגאווה דרך המחיצה. מאחוריה היה קיר אבן.
+- *לפני שבונים:* מודדים חמישים זריקות אמיתיות. אם הוא מגיע למחיצה כמו חץ, החור יהיה עיגול, ואז אין בדיחה.
+
+אחרי ערב של ארבעה בוחרים מכאן אחד או שניים:
+
+**ירית קדימה, נסעת אחורה** (11, צריך "כן")
+
+- הוא עומד על קרח, יורה סלע ענק ומחליק לאחור, לאט, זקוף, היד עוד מושטת. הוא לא מבין למה היריב מתרחק.
+- *איך זה מתהפך עליך:* דווקא הקסם הכי חזק שלך מוציא אותך מהקרב.
+
+**שניים בדלת** (23, חדש)
+
+- שני קוסמים בורחים מאותו פיצוץ, מגיעים יחד לפתח צר ונתקעים כתף אל כתף. אף אחד לא מוותר.
+- *איך זה מתהפך עליך:* נסוגת צעד בנימוס. הוא עבר, והפיצוץ הגיע אליך.
+
+**גלישת בטן** (16, צריך "כן")
+
+- הוא משתטח על הקרח כמו פינגווין, לוקח ליריב את הרגליים, והיריב מתיישב לו על הגב.
+- *איך זה מתהפך עליך:* גלשת על אבן יבשה ונעצרת אחרי מטר, לרגלי האיש שרצית להפיל.
+
+**הסיבוב "קשורים"** (צריך "כן")
+
+- כל שני יריבים קשורים בחבל. זרקת אותו, החבל מתרומם, נמתח, ויש לך חצי שנייה להסתכל עליו. ואז הוא מושך גם אותך. להב או אש חותכים את החבל. סיבוב כזה מופיע פעם בשלושה או ארבעה, ורק אם החדר ביקש.
+
+### רק אם הקודמים הצחיקו
+
+- **כמעט לא נפל** (15). מכה בחזה. הוא רץ לאחור, הידיים כמו טחנת רוח. יצליח? לא יצליח? מאחוריו עומד שרפרף. *זה הימור: בודקים פעם אחת אם הרגליים רצות או מחליקות.*
+- **הקרסול** (18), אם אהבו את היד. הפלת מישהו והלכת משם כמו גיבור. משהו כבד ברגל. אתה גורר קוסם.
+- **הכד על הקצה** (10). כל הסיבוב הוא זז עוד קצת אל הקצה. עכשיו הוא מתנדנד. מתנדנד. נשאר. מאיה קופצת משמחה. הכד נופל לה על הראש.
+- **על רגל אחת** (12). הרגל נשארה מאחור. הוא קם ומדלג אל היריב, קפיצה, קפיצה, כאילו כלום לא קרה.
+- **הגוף עוד לא שמע** (17). הראש עף באמצע ריצה. הגוף ממשיך עוד שלושה צעדים, עוקף בנימוס עמוד, ורק אז מתקפל.
+- **המגפיים הריקים** (20). עמדת קרוב מדי לפיצוץ. נשארו שני מגפיים. מגף אחד נוטה ונופל.
+- **דרכת לו על הגלימה.** הוא יוצא לדרך בתנופה. הגלימה נשארת.
+- **שק קמח** שמלבין אותך עד סוף הסיבוב.
+- **הקיר עם החלון** (21) ו**התור** (19) בסוף הרשימה. הם קורים לעיתים רחוקות, או צריכים הסבר.
 
 ## מה מתחבר למה
 
-| שרשרת | מה יוצא |
-| --- | --- |
-| תפיסה במגף (9) → מחיצה (13) → כובע (8) | חור עם הרגליים למעלה, והכובע אחרון |
-| אחיזה בכיסא (14) → קיר ואז שולחן (1) | הוא, הכיסא והקנקן, בסדר הזה |
-| ריצה לאחור (15) → גולש על הקרח (16) | הוא מתיישב על הגולש, ושניהם ממשיכים |
-| רגל אחת (12) → קסם על קרח (11) | מזחלת עם אגו |
-| Ward (4) → התור (19) → פעמון (3) | הגנת על חבר, והוא צלצל |
-| כל מכה בחדר → הכד (10) | הרעש של כולם נגמר על ראש של אחד |
-
-ארבעה מנגנונים מחזיקים את רוב השרשרות: 8, 9, 13 ו־14. לכן הם נבנים קודם.
-
-## סיבובים מטופשים
-
-הם אורחים, לא המשחק: סיבוב אחד מתוך שלושה או ארבעה, אף פעם לא אותו אחד פעמיים ברצף, ורק אם החדר בחר בהם. מתחילים בשניים.
-
-- **קשורים.** כל זוג יריבים קשור בחבל של ארבעה מטרים. זרקת אותו, החבל מתרומם, נמתח, ויש לך חצי שנייה להסתכל עליו. החבל רק גורם למעידה, ולהב או אש חותכים אותו.
-- **קרלינג מכשפים.** על האגם, אף מגף לא אוחז. זזים רק מהרתע של הלחשים, וכשהפעמון מצלצל מי שקרוב לאמצע מקבל נקודה. בונים רק אם 11 הצחיק.
-- **אל תזוז**, ממתין: פסל מסתובב, ומי שזז חוזר לקו. חסרים פסלים במפות של שלושה ומעלה.
-
-בחדרים של חמישה עד שמונה יש קרב פתוח אחד ולא סיבובים, ולכן שם זה תכנון נפרד.
+- תפסת אותו במגף, הוא תפס כיסא, ושניהם עברו במחיצה. בחור רואים גם את הכיסא.
+- הגנת על עצמך מחבר שעף. הוא חזר מהמגן וצלצל בפעמון, וכולם עפו.
+- זרקת את מי שקשור אליך, ואחרי רגע נתקעתם יחד באותו פתח.
 
 ## איך מצלמים ומשתפים
 
-רק השחקן מקליט: הקלטת Steam, ‏OBS או תמונה שהוא צילם. המשחק לא בוחר רגע, לא מסמן רגע ולא מציג אותו שוב. העבודה שלנו היא שההקלטה תצא טובה:
+רק השחקן מקליט: הקלטת Steam, ‏OBS, או תמונה במקש הצילום של Steam. המשחק לא בוחר רגע, לא מסמן אותו ולא מציג אותו שוב. העבודה שלנו היא שההקלטה שלו תצא טובה:
 
 - הנפילה מגיעה עד הסוף, בלי מסך שקופץ באמצע.
-- רואים מי עשה את זה: צבעי כובע שונים, סיבה גלויה, ומעט תפריטים במרכז.
-- מקש אחד שמסתיר כיתוב ושמות, למי שרוצה תמונה נקייה.
-- הזריקה מובנת גם מעיני הזורק. רוב הרגעים כאן תוארו מהצד, ואת זה חייבים לבדוק.
+- רואים מי עשה את זה: צבעי כובע שונים וסיבה גלויה.
+- מקש חדש אחד מסתיר כיתוב ושמות.
+- **אין צופה מהצד.** לכן כל רגע צריך להצחיק מהעיניים של מי שזרק וגם של מי שעף. את זה בודקים ראשון.
 
 ## איך נדע שזה מצחיק
 
-1. **המד** (`fun_census`) מריץ סיבובים עם בוטים וסופר כמה פעמים כל דבר קרה, כמה זמן כל שחקן היה בלי שליטה, וכמה פעמים הזורק עצמו נפל. שכיחות, לא צחוק.
-2. **עיניים קרות.** חמישה אנשים שלא מכירים את המשחק רואים סרטון חי, מושתק, ברוחב טלפון. ארבעה צריכים להגיד מה קרה ולמה. כל אדם רואה כל רגע פעם אחת.
-3. **ערב עם חברים.** עשרה סיבובים. סופרים צחוקים, "עוד פעם", ומי עשה את זה בכוונה בסיבוב העשירי.
+1. **ערב עם חברים.** עשרה סיבובים. סופרים צחוקים, "עוד פעם", ומי עשה את זה בכוונה בסיבוב העשירי.
+2. **חמישה אנשים שלא מכירים את המשחק** רואים הקלטה שלנו, בלי קול, על טלפון. לפחות ארבעה צריכים להגיד מה קרה.
+3. **ספירה אוטומטית** עם בוטים בודקת כמה פעמים דבר קורה וכמה זמן שוכבים. היא לא מודדת צחוק.
 
-**מורידים מנגנון כאשר:** הניסיון האפור הראשון לא הצחיק את מי שבנה אותו; שני ערבים עברו בלי צחוק; הוא קורה פחות מפעם בחמישה סיבובים ואינו מוקד קבוע במפה; אותו אדם הוא הקורבן כל הערב; או שמישהו ביקש לכבות.
+מורידים כל דבר ששני ערבים לא הצחיק, שכמעט לא קורה, או שתמיד נופל על אותו אדם.
 
 ## סדר הבנייה
 
-1. מסיימים את מה שבעבודה: רהיטים, התרסקות, נחיתה, פעמון, קיר ואז שולחן, הרמת רהיטים. יחד איתם שלושת התיקונים.
-2. **8 ו־9**, באותן ידיים. אחריהם שלב 4, כי Ward חייב לעצור גוף.
-3. **שלושה ניסיונות אפורים**, בלי ציור ובלי רשת: המחיצה (13), היד (14), הריצה (15). מה שהצחיק מקבל גימור.
-4. **10**, ואז **11 ו־12** אם אישרת.
-5. **16 ו־17**, ואז הסיבוב "קשורים".
-6. שלבים 5 ו־7, ואחריהם גל ג לפי המד.
+1. שלושת התיקונים, כפתור החברים, צעד הזריקה בשיעור, ורהיטים באגם.
+2. האחיזה במגף והכובע. אחריהם המגן שעוצר, ואז המגן שמחזיר. יישור הכובע נכנס כאן.
+3. קיר ואז שולחן, והרמת רהיטים.
+4. ניסיון גס ליד שתופסת, ואחריו לחור.
+5. ערב של ארבעה. בוחרים: קרח, דלת, גלישה או "קשורים".
+6. כל השאר מחכה.
 
-בין מנגנון למנגנון יש ערב משחק. לא מוסיפים שניים בבת אחת, אחרת לא נדע ממה צחקו.
+מוסיפים מנגנון אחד בין ערב לערב, אחרת לא נדע ממה צחקו.
 
-## החלטות שלך
+## חמש החלטות שלך
 
-| שאלה | מה משתנה | ההמלצה שלי |
-| --- | --- | --- |
-| לקום ולדלג על רגל אחת (12) | כלל כתוב: היום רגל כרותה משאירה אותו למטה | כן, בחברתי בלבד |
-| לחש דוחף את המטיל על קרח ומים (11) | תוצאה חדשה להטלה, רק על רצועת קרח או מים | כן |
-| Ctrl לגלישת בטן (16) | המקש שמור היום לכפיפה, שעוד לא קיימת | כן: ריצה גולשת, עמידה תתכופף |
-| סיבובים מטופשים | חוקי ניצחון אחרים לסיבוב אחד | לנסות שניים |
-| גוף בלי ראש שממשיך ללכת (17) | טעם | לראות סרטון ואז להחליט |
-| דף הצפייה בסוף המשחק | קיים היום, ומתחיל רק בלחיצה של השחקן | להשאיר, כי הוא לא פועל לבד. אם גם זה מיותר, מורידים |
-| נקודה על הפלה בעזרת גוף מעופף | מי מנצח בקרב הפתוח | כן, אחרי ש־Ward עוצר גופים |
-| לחש שהתפוצץ ביד מעיף את הכובע | רק הכובע, בלי דחיפה | כן, אחרי שנדע שזה ציור גרוע ולא זיהוי גרוע |
-| לאסוף כובעים וללבוש של אחרים | מראה בלבד | לנסות בלי רשת, ולוותר אם אף אחד לא מתכופף |
-| מי שיצא מהסיבוב קופץ כמו כובע | המתים בזירה | קפיצות בלבד, בלי לגעת בחיים |
-| חפצים קסומים | חפצים בזירה | **לא עכשיו.** החלטה שלך |
-| פעמון שהפעלת בלחש פוגע גם בך | ביטול הגנה שהבטחנו לשחקנים | לא עכשיו |
-
-## מה ירד בסבב הזה
-
-| מה ירד | למה |
+| שאלה | ההמלצה שלי |
 | --- | --- |
-| חזרה מהצד, הרגע של הסיבוב, חשבון נזקים, סימון אוטומטי ב־Steam | ההחלטה שלך: שום דבר בסגנון killcam |
-| מצלמת צד למי שיצא, צילום קבוצתי עם ספירה | הוא יראה את הנחיתה של עצמו, חי. לצילום כבר יש מקש |
-| ארון שהולך, מחבואים ברהיטים | משחק אחר, יקר, ומוכר ממקומות אחרים |
-| רצפה לוהטת, שרפרף אחרון, שולחן ענק מתנדנד | מפריעים לציור, או דורשים מפה שלמה בשביל בדיחה אחת |
-| מכשף שדולף כמו בלון | נהדר, אבל שני בתי הספר שלו לא קיימים בחדרים ברשת |
-| קרפדה על הראש, מגדל כובעים | משתלטים על הקרב |
-| רתע מכל לחש על כל רצפה | שינוי כללי בהטלה, ולכן רק על קרח |
-| לעזור לקום חזק מדי, להחזיר חבר דרך המזרקה | הראשון פותח דרך לגרור אדם מוגן, השני משנה את שיתוף הפעולה |
-| קפוא כמו קרש, סיר אדים | צריכים שלושה צעדים כדי לקרות, או קטנים מדי בטלפון |
-| תמונה על שני מסמרים, צלחת מסתובבת, קומקום מתנדנד | הכד והכובע עושים את אותה עבודה טוב יותר |
+| כשיורים על קרח או מים, מחליקים לאחור? בכל מקום אחר הכול כמו היום | כן, בחברתי בלבד |
+| Ctrl בריצה יהיה גלישת בטן? המקש שמור היום לכפיפה, שעוד לא קיימת | כן. כפיפה תישאר על Ctrl בעמידה |
+| לנסות סיבוב מטופש אחד, "קשורים"? | כן, אחד. לא שניים |
+| בחדר חברים, המגן נשאר פתוח עד סוף הסיבוב? היום הוא ננעל אחרי 30 מתוך 45 שניות, ואז אי אפשר לעצור חבר שעף | כן |
+| הקלטת הקרב: להשאיר אותה בספר, למי שפותח אותה בעצמו, או להוריד לגמרי? | להשאיר רק בספר. בסוף הקרב לא נפתח כלום ואין כפתור חזרה |
 
-**ברשימת ההמתנה:** חבית שמתגלגלת וחוזרת לשולח, קרש נדנדה, שני מכשפים שנתקעים יחד בפתח, מישהו שדורך על שולי הגלימה שלך, שק קמח שמלבין אותך עד סוף הסיבוב, מחווה קצרה של יישור כובע שהשחקן לוחץ בעצמו, ארון ספרים שנופל, ומבט של דמות אל מי שעף לידה. הפתח, הגלימה והקמח הם החורים הגדולים שהמבקרים מצאו ברשימת הרעיונות, ולכן הם הראשונים לניסיון אפור.
+אחרי שתראה ציור או סרטון אשאל אותך גם על הדילוג ברגל אחת ועל הגוף שממשיך ללכת. אין צורך לענות עכשיו.
 
 <details>
-<summary>מה ירד בסבב הראשון</summary>
+<summary>מה ירד, ולמה</summary>
 
-- לא משנים את דרך ההטלה ולא מוסיפים שדרוגים קבועים.
-- לא מעצבים תאונות מראש. אין קריינות, אין קולות מלאכותיים ואין צחוק מוקלט.
-- אין שרשרת הפלות על אותו אדם, ואין בדיחה על חשבון מי שמתקשה לצייר.
+**לא עכשיו, כי ככה ביקשת:** כל חזרה וצילום אוטומטי, סימון אוטומטי ב־Steam, חפצים קסומים, שינוי כללי בהטלה ושדרוגים קבועים.
 
 | מה ירד | למה |
 | --- | --- |
-| להיתלות על וו מהגלימה | עוד זמן בלי שליטה באמצע זריקה, יקר ונדיר |
-| רכיבה על עגלת ספרים | סיכון טכני גדול בשביל חפץ אחד במפה אחת |
+| קרש נדנדה, חבית שחוזרת לשולח | צריכים יותר מדי הכנה |
+| קרלינג קוסמים, "אל תזוז" | סיבוב מטופש אחד מספיק בהתחלה |
+| ארון שהולך, מחבואים ברהיטים | משחק אחר, יקר, ומוכר ממקומות אחרים |
+| רצפה לוהטת, שרפרף אחרון, שולחן ענק מתנדנד | מפריעים לציור, או דורשים מפה שלמה בשביל בדיחה אחת |
+| קוסם שדולף כמו בלון | נהדר, אבל שתי האסכולות שהוא צריך עוד לא עובדות בחדרים ברשת |
+| קרפדה על הראש, מגדל כובעים, כוכב לוהט שמעבירים | משתלטים על הקרב |
+| לעזור לקום חזק מדי, להחזיר חבר דרך המזרקה | הראשון פותח דרך לגרור אדם מוגן, השני משנה את שיתוף הפעולה |
+| קפוא כמו קרש, סיר אדים, תמונה על שני מסמרים | נדירים, או קטנים מדי בטלפון |
+| להיתלות על וו מהגלימה, רכיבה על עגלת ספרים | יקר ונדיר |
 | כובעים שמכריעים תיקו | מזל בתוך הניקוד |
-| הצבעת המתים | לא נראית בסרטון, ומאפשרת להתאגד נגד אחד |
-| כוכב לוהט שמעבירים | משחק שני שמשתלט על הקרב |
-| לחש שנשאר מהמובס | סותר כלל כתוב, שלפיו הלחש נעלם |
-| רתיעה מלחש שהתפוצץ | מענישה דווקא מי שהזיהוי מפספס |
+| הצבעת המתים, דלתות הצבעה | מאפשרת להתאגד נגד אחד, או יקרה |
+| רתיעה מקסם שהתפוצץ ביד | מענישה דווקא את מי שהזיהוי מפספס |
 | כובע של מת על העיניים שלך | מסתיר את המסך לשחקן חי |
-| קידה למנצח | רוב הפעמים לא קורה בה כלום |
-| קוד אתגר לחבר | מוקדם מדי |
-| סרט אשמה בזמן קרב | עמוס ולא קריא |
-| דלתות הצבעה בין ההריסות | יקר. נשאר רק המשך אוטומטי |
+| קידה למנצח | רוב הפעמים לא קורה בה כלום. יישור הכובע עושה את זה טוב יותר |
+| כיתוב רץ של מי הפיל את מי | עמוס ולא קריא |
+| פעמון שהפעלת בקסם פוגע גם בך | היום הוא לא פוגע, וככה הבטחנו לשחקנים |
+
+**ממתינים בלי תאריך:** ארון ספרים שנופל, מבט של קוסם אל מי שעף לידו, נקודה על הפלה בעזרת חבר מעופף, כובעים של אחרים, מי שיצא ממשיך לקפוץ בזירה בתור כובע, וסטירה מהיד הכרותה של עצמך (שלב 5).
 
 </details>
 
@@ -271,7 +221,7 @@
 
 # Technical appendix
 
-Read at `f84c9135`, plus a read-only look at the unmerged work: furniture (`game/party-furniture-2026-12-30`, called `join` here), landing (`game/fun1-2026-12-30`), bell and meter (`game/fun2-2026-12-30`), smashes (`game/smash-2026-12-30`). Sections A to F are round one. H to L are round two. Stage and mechanic numbers are those of the Hebrew text. **Nothing here was run.** Numbers marked (calc) come from `data/tuning.json` and a 59 kg body, not from a measurement. Names marked NEW do not exist. No proposed step changes `scripts/contracts/`; if one turns out to, it goes through the lead.
+Read at `f84c9135`, plus a read-only look at the unmerged work: furniture (`game/party-furniture-2026-12-30`, called `join` here), landing (`game/fun1-2026-12-30`), bell and meter (`game/fun2-2026-12-30`), smashes (`game/smash-2026-12-30`). Sections A to F are round one, H to L round two, **N is round three and wins over anything older that disagrees with it**. Stage and mechanic numbers are those of the Hebrew text. Landing is committed at `fun1` 9c088c90, the bell and the meter at `fun2` a58e59a0; neither is merged. **Nothing here was run.** Numbers marked (calc) come from `data/tuning.json` and a 59 kg body, not from a measurement. Names marked NEW do not exist. No proposed step changes `scripts/contracts/`; if one turns out to, it goes through the lead.
 
 ## A. Rules for every stage
 
@@ -292,10 +242,10 @@ What stops it today, in `Knockback._flights`: the slam branch sets both `fl.slam
 2. While `fl.second` and before `fl.floor`, call NEW `_second_beat(f, fl, before)`. It reuses `PartyThrow.meet_furniture` with its own threshold NEW `party.second_min_mps`, and handles ordinary `Breakable` props through `_flight_contacts`. The force is `knockback.impact_J_k * mass * speed into the face`, with the solver's speed, never the launch speed. `fl.struck` stays shared by both beats, so what he already hit is never hit twice. A masonry wall is itself a `Breakable`: exclude the wall he slammed into.
 3. No wizard is felled on the second beat. One `thud` and one puff per beat.
 4. `Breakable.struck` takes `J * J * 0.1` hp and ignores `J < 7`. So (calc) a clay pot (32 hp) goes at about 2.0 m/s, the tea table (140 x 0.9 hp) at about 4.0 m/s from whole, and anything above about 0.8 m/s knocks the first loose joint off (`PartyFurniture.FIRST`: cup, saucer, pot). A standing table that loses its teapot is a correct result. Do not raise the force to break it.
-5. **Placement matters.** The rebound is capped at 1.65 m/s, so a straight throw comes back about 0.6 to 0.75 m (calc). The present courtyard table at x = 7.75 is about 1.8 m from the wall near x = 10. An oblique throw keeps its speed along the wall (`rebound` only pushes along the normal), so put one table beside the wall, about a metre along it from the aim point, clear of the spawns and of the x = 8 lane that `test_party_throw` uses. Mirror it.
+5. **Placement matters, and the first map is the lake with four seats** (N1). The lake has no high wall there: the stone is one `Windbreak` per seat (3.1 x 0.92 x 0.6 m) and marble beacons 0.64 m wide (`_group_cover`). First measure whether a thrown man rebounds from a 0.92 m wall or tips over it. If he tips over, put the table behind the wall, not in front, and film the high-wall case in the two-seat courtyard only as a control. The rebound is capped at 1.65 m/s, so a straight throw comes back about 0.6 to 0.75 m (calc). The present courtyard table at x = 7.75 is about 1.8 m from the wall near x = 10. An oblique throw keeps its speed along the wall (`rebound` only pushes along the normal), so put one table beside the wall, about a metre along it from the aim point, clear of the spawns and of the x = 8 lane that `test_party_throw` uses. Mirror it.
 6. Follow-ups in the same owner's hands, each with its own test. (a) A lethal throw gets no wall at all: `PartyThrow.contact` returns `{}` when `not f.alive`, and `_throw` only follows the living. Give a dead body a cosmetic slam (stars, hat) with no damage and no change of result. (b) Only an aimed Telekinesis Bolt sets `fl.thrower`, so Air, Earth and blasts never read a wall. After this item passes, let every knockdown flight in a party room read the wall, still without damage.
 
-**First slice:** the courtyard, one clay pot 1 m along the wall, one oblique throw. Print the speed at each beat.
+**First slice:** the lake, four seats, one clay pot 1 m along a windbreak, one oblique throw. Print the speed at each beat.
 
 **Proof:** `test_second_beat`: one `slam` row, then one prop row with a real `source_part`; a control pot 2 m away stays whole; total time down equals the plain wall throw within one physics step; the same prop never appears twice; ranked hash unchanged. Re-run `test_party_throw`, `test_party_slam_wire` and the furniture suite. Film ten small changes of aim and check that they look different.
 
@@ -303,7 +253,7 @@ What stops it today, in `Knockback._flights`: the slam branch sets both `fl.slam
 
 ## C. Build 2: let him land, live
 
-**Guy's order of 30 December cancels the side camera, the marks, the playback speed and the moment tape that stood here. Do not build them.** What remains is on `game/fun1-2026-12-30` (`scripts/duel/landing_beat.gd`, uncommitted when read): the match waits for the loser's body and hat, at most `duel.landing_max_s` 1.6 s, and `PartyRoster._follow` keeps his own view until then. It covers offline party rooms only.
+**Guy's order of 30 December cancels the side camera, the marks, the playback speed and the moment tape that stood here. Do not build them.** What remains is on `game/fun1-2026-12-30` (`scripts/duel/landing_beat.gd`, commit 9c088c90): the match waits for the loser's body and hat, at most `duel.landing_max_s` 1.6 s, and `PartyRoster._follow` keeps his own view until then. **`landing_beat.social()` returns false for every networked, open-arena, team and dedicated match, so today only a player against bots sees it.**
 
 Section H lists what that branch still needs: it still calls `DuelReplay.play` after the landing.
 
@@ -315,7 +265,7 @@ Section H lists what that branch still needs: it still calls `DuelReplay.play` a
 2. In `ArenaRelics.bind`, for the referee in a party room, connect NEW `_slammed`. If `hit.wall` carries `arena_id` and its kind is `bell`, call `contact(hit.wall, "telekinesis", -1)` and mark `p.by_body = true`. Clear the mark whenever the state leaves ACTIVE. Bells only: flask, oil, acid and glass do damage and need a credit rule, and `HangingSign.contact` refuses telekinesis without a slot.
 3. With owner -1 the `slot == p.owner` skip in `_strike` spares nobody, and `same_team(slot, -1)` is false. `capture` and `valid` already allow owner -1, so there is **no wire change**.
 4. In `_strike`, for a `by_body` bell, a wizard for whom `Knockback.guarded` is true gets his push held to a stagger. This is the default, not a later patch. A bell rung by a spell behaves exactly as today, including sparing its ringer.
-5. **Meter.** `fun_census.gd` plays seeded offline party rounds with bots on each `DuelArenas.GROUP` map and prints one JSON line per round: aimed throws, slams, props broken by bodies, second beats, bodies into bodies, bells rung by bodies and by spells, hats off, knockouts by a throw, knockouts while charged, backfires. For each seat, the most seconds down, rising, gripped or thrown in any 10 s window. First check that bots cast and steer the direct Telekinesis Bolt at all; if they do not, say so and count from human sessions.
+5. **Meter.** `fun_census.gd` plays seeded offline party rounds with bots on each `DuelArenas.GROUP` map and prints one JSON line per round: aimed throws, slams, props broken by bodies, second beats, bodies into bodies, bells rung by bodies and by spells, hats off, knockouts by a throw, knockouts while charged, backfires. For each seat, the most seconds down, rising, gripped or thrown in any 10 s window. **Bots of tiers 1 to 3 cannot throw:** `bot.tiers.schools` is `[2, 3, 5, 7, 7]` over the seven `mvp` schools and Telekinesis is the sixth. Run the meter at tiers 4 and 5, or give party bots a book with C among its first three. The `throwers` switch (Telekinesis alone) is an upper bound by its own note. The census stops at 4 seats.
 
 **First slice:** two-seat Bell Market, one throw into the bell from 3 m, the thrower inside 4.5 m.
 
@@ -330,7 +280,7 @@ Section H lists what that branch still needs: it still calls `DuelReplay.play` a
 | 4c Credit (needs Guy) | `_strike_wizards`; `duel_match.gd` `credit` | `credit(of.slot, fl.thrower)` **before** `apply_hit`, as `SpellHits.apply` does. Never credit the ball. Log `bowled`. A line in DESIGN | `test_open_arena` plus one ball and two pins | score already sent |
 | 5 Own arm | `knockback.gd` `_hit`, `_grip_dead`, `_throw`; `voxel_part.gd` `_lie`, `_calm`; `combat.gd` `_is_club` | Release by `PartyThrow.aimed`. A separate throw timer: `VoxelPart.thrown_t` seems to be counted down only by the older game's `Social`, so confirm before using it. Lift `_rested` for that window only (`CALM_V` 1.4 eats the throw). Cap: hat off, no sever, no fall | limb speed 0.1 s after release; a kicked limb still calm | poses already sent |
 | 6 | **Cancelled** (Guy, 30 December: no killcam). No tape, no marks, no bill, no automatic Steam timeline marker for a gag | - | - | - |
-| 7 Another round | `league_server.gd` `_finish`, `_invite`, `_pair` (`arena = friends_arena`); `league_client.gd` "standings" | Re-invite the peers still connected after 8 s and walk through `Arenas.GROUP`. Leaving always wins. Result sent once, first | four local clients; a leaver is never pulled back | existing `friends` message, plus a countdown field |
+| 7 Another round. **The map rotation moves to N1** | `league_server.gd` `_finish`, `_invite`, `league_client.gd` "standings" | Re-invite the peers still connected after 8 s. Leaving always wins. Result sent once, first | four local clients; a leaver is never pulled back | existing `friends` message, plus a countdown field |
 
 ## F. Waiting list
 
@@ -341,10 +291,10 @@ Section H lists what that branch still needs: it still calls `DuelReplay.play` a
 
 ## H. Step zero: before any new mechanic
 
-**H1. No playback by itself.** `DuelMatch._physics_process` "over" calls `replay.play(...)` in every two-seat match this machine referees, except the exam, the Ray lesson and a dedicated server. Remove the call, not the class: `DuelReplay.record` also feeds `ReplayArchive`, the film page a player may open after a match (`replay_view.gd` starts only on his click). In `fun1` the call sits just after `_beat_over = true` (line 537 when read): that branch must lead to `_end_match` or to the wait, never to `play`. Then retire `test_replay_uses_the_whole_intermission` in `tests/test_duel_match.gd` and replace it with "no body is frozen between rounds and no camera but the player's own is current".
+**H1. No playback by itself, and no review page that opens by itself.** The film page is the second half of this item: `review_standalone` and `AcademySession._on_match_ended` call `show_review` 2 s after a two-seat match, and it opens with a gold "Replay" button. Only the playback waits for a click. In every social match and practice duel the end shows the score and "Again"; the recording stays behind an entry in the book, or goes, as Guy decides. `Net.timeline_event` is called only by the older `scripts/game/killcam.gd`; no duel file calls it. Keep it so. `DuelMatch._physics_process` "over" calls `replay.play(...)` in every two-seat match this machine referees, except the exam, the Ray lesson and a dedicated server. Remove the call, not the class: `DuelReplay.record` also feeds `ReplayArchive`, the film page a player may open after a match (`replay_view.gd` plays only on his click). In `fun1` the call sits just after `_beat_over = true` (9c088c90 still calls `replay.play` there): that branch must lead to `_end_match` or to the wait, never to `play`. Then retire `test_replay_uses_the_whole_intermission` in `tests/test_duel_match.gd` and replace it with "no body is frozen between rounds and no camera but the player's own is current".
 Without a replay 10 s is dead air. NEW `duel.between_live_s` = 4 (unmeasured), counted after the landing, for matches with `opts.party`. Other matches keep `duel.between_rounds_s` until Guy says otherwise. `docs/DESIGN.md` still speaks of a kill cam (lines 48, 969, 1856 of the copy I read): line 48 needs Guy's new order beside it. Walking stays open in that gap (`_stop_slot` closes casting only), so people can kick the wreckage.
 
-**H2. The deciding round, for guests.** `_end_match` runs 0.5 s after the verdict, the phase becomes `match_over`, and `DuelPair` sends no more poses. In party rooms hold the phase at "over" until the landing is done or 1.6 s pass, networked rooms included. The score message is sent once, at the verdict, as today. `forfeit` still ends at once. Test with a real pair of processes: the guest's last pose has the torso under `court.practice_landed_m`.
+**H2. The deciding round, for guests. Do this one first: without it no friend sees a landing.** `_end_match` runs 0.5 s after the verdict, the phase becomes `match_over`, and `DuelPair` sends no more poses. In party rooms hold the phase at "over" until the landing is done or 1.6 s pass, networked rooms included. The score message is sent once, at the verdict, as today. `forfeit` still ends at once. Test with a real pair of processes: the guest's last pose has the torso under `court.practice_landed_m`.
 
 **H3. One ledger for lost control.** NEW `scripts/duel/control_ledger.gd`, one per party court.
 - `lost(f) -> float`: seconds in the last 10 s in which he was `down`, `rising`, gripped, thrown, reeling (`reel_t > 0`) or tied to a held ankle. The same definition as `fun_meter.gd` (branch `fun2`); share the function, do not write it twice.
@@ -355,7 +305,7 @@ Without a replay 10 s is dead air. NEW `duel.between_live_s` = 4 (unmeasured), c
 **H4. Voluntary lying is no shelter.** `Knockback.guarded` returns true for any man in "down" or "rising". A man who lies by choice (J16) or holds an ankle (J18) carries NEW meta `ord_prone`; `guarded` skips the state test for him, but his timed guard from an earlier fall stays.
 
 **H5. The empty hand, one order.** NEW `PartyHand.claim(w) -> bool`, asked first in `DuelWard.press(true)`. If it claims the press it sets `need_press`, so Ward stays down until the next press.
-1. Gripped or thrown, and something within reach: the grab (J14).
+1. Gripped or thrown: the hand opens and waits (J14), whether or not anything is in reach yet. The press belongs to the hand until it is released.
 2. Lying, and a foot within reach: the ankle (J18).
 3. Otherwise Ward, exactly as today.
 
@@ -389,7 +339,7 @@ All starting numbers are **unmeasured**. "(calc)" means computed, not observed. 
 - `_hats` caps the launch at 2 m/s upward, once. Leave it. The time comes from the sinking.
 - **Network:** none. `DuelPose` already sends the flown hat's transform.
 - **Test NEW `test_hat_fall`:** 20 seeded throws: the hat rests after the torso in at least 17, never later than 2.5 s; ten throws, ten resting places; a blast lifts a resting hat; `round_log` and body voxels identical with it on and off.
-- **Conflict:** `landing_beat._hat_down` waits for the hat, so the cap of 1.6 s will be reached more often. Print how often.
+- **Conflict:** `landing_beat._hat_down` waits for the hat. From about 2 m at 1.5 m/s it needs about 1.3 s (calc), counted from the top of its flight, so the 1.6 s cap will often cut the joke off. In social rooms raise `duel.landing_max_s` to 2.2, or let the hat sink at 2 m/s. Choose from the first film and print how often the cap is hit.
 
 ### J9. Held by what you hit
 
@@ -398,6 +348,7 @@ All starting numbers are **unmeasured**. "(calc)" means computed, not observed. 
 - In the "lift" branch, for the first 0.15 s: the struck part is drawn up at 2.4 m/s, the others get 0.6 of the support. Compute all corrections, then spread the difference by mass so that the centre of mass moves at `tk_float_mps` exactly as today. Skip the spin damping on the trunk in that window.
 - `_throw` gives every part of a living man the same change in speed, so the pose survives the release.
 - **Do not lengthen `tk_grip_s`.** A half turn in 0.35 s would need about 9 rad/s (calc). Expect boots high, not a clean hang.
+- **Do not touch `PartyThrow.aimed`.** Its flat speed of 4.6 to 7 m/s and its lift clamp already make the throw readable.
 - A bolt that takes only the hat is **not** in the first version: the hat is plates on the head part, and this would change who gets thrown.
 - **Test NEW `test_grip_part`:** head, chest, both wrists, both boots: speed after release within 3% of today's, no joint broken, nothing severed, time without control within one physics step. Re-run `test_party_throw`, `test_ordan_knockback`.
 
@@ -410,15 +361,17 @@ All starting numbers are **unmeasured**. "(calc)" means computed, not observed. 
 - **Network:** NEW row `["jar", index, mm, falling]`, at most 4 a second.
 - **Test NEW `test_edge_jar`:** same knocks, same creep in a fresh process; 2 m moves it more than 8 m; nobody goes down. Tune so that it falls in about half of 20 seeded rounds, mostly in the second half.
 
-### J11. The spell is an engine (needs Guy)
+### J11. Fired forward, slid backward (needs Guy)
 
 - **Files:** `scripts/duel/party_slide.gd`; listens to `DuelSpells.released(ev, effects)`, one per drawing.
-- If the caster is in `_riders`, and the spell is not a backfire, Nova or Rune, give all his parts the same change against the flat aim: 0.8 / 1.5 / 3.0 m/s for small, medium, large charged, through `Knockback._cap`.
+- **`_riders` is the wrong test.** `_enter` takes an ice rider only at `ice_entry_mps` 0.7 or more, so a man who **stands** on ice and fires is not a rider, and nothing would happen. That is exactly the scene. The test is "his soles are on a live lane now": `_touches(patch, f.soles())` on ice or water, plus `_standing`.
+- If so, and the spell is not a backfire, Nova or Rune, the recoil itself starts the ride: give all his parts the same change against the flat aim, 0.8 / 1.5 / 3.0 m/s for small, medium, large charged, through `Knockback._cap`, and add him to `_riders`.
+- `p.spent` may already hold him from an earlier pass. The recoil needs its own key, once per cast, not once per patch.
 - **Do not use `PartyRules._push`:** it calls `reel`, and `_standing` drops any rider with `reel_t > 0`, so he would lose the ice at once.
 - A ride lasts `contact_s` 0.6 s today, once per patch and body, which gives under a metre. After a recoil extend it to NEW `party.surf.recoil_s` 1.0, never past the lane's own end, and extend `RuneTrap.claim_control` with it or stop there. Distance at a medium spell: at most about 1.5 m (calc).
 - The spell has already left, so aim, drawing, mana and damage do not change.
 - I found no friction rule in `frozen_lake.gd` or `lake_ice.gd`. This works on lanes that players lay, not on the lake's own floor.
-- **Test:** extend `test_party_slide`: opposite to the aim within 10 degrees; under 2 cm on stone; the bolt's path identical in both; three shots never pass the cap; a replica applies nothing.
+- **Test:** extend `test_party_slide`: a man at rest on the lane moves, and one whose patch is already spent moves too; opposite to the aim within 10 degrees; under 2 cm on stone; the bolt's path identical in both; three shots never pass the cap; a replica applies nothing.
 
 ### J12. On one leg (needs Guy)
 
@@ -435,18 +388,24 @@ All starting numbers are **unmeasured**. "(calc)" means computed, not observed. 
 - **Panel:** 2.4 x 2.4 m, one layer of 4 cm cells, 60 x 60 = 3,600 bits = 450 bytes (calc). One MultiMesh, colliders from `Greedy.boxes`. Ordinary `Breakable` pieces are planks 24 cm wide and cannot make this shape.
 - **Crossing:** when a followed flight or a dash comes at the panel at 3.5 m/s or more along its normal, sweep every attached part's box and the hat through the next step, one step **ahead of** the solver, or he bounces first. Set `fl.panel`, make collision exceptions between panel and body, keep carving each step until his last part is clear, then rebuild the colliders **once**.
 - **Below 3.5 m/s** it is a wall: `PartyThrow.contact` slams him as today. While `fl.panel` is set `contact` must skip it, or he is slammed by the hole he is making.
-- **Cost to him:** speed x M / (M + mass knocked out). At 8 kg/m2 and about 0.7 m2 that is x 0.91 (calc).
+- **Cost to him:** speed x M / (M + mass knocked out). `Breakable.KINDS.wood` has density 0.6, so 4 cm weighs 24 kg/m2. About 0.7 m2 is 17 kg, which gives x 0.78 (calc). Use our own wood, not a lighter one invented for the panel.
+- **Measure before building anything.** Log the pose, the hat and the distance of 50 ordinary aimed throws at 1.5, 2.5 and 3.5 m from launch. Continue only if the trunk is within 45 degrees of the panel's plane in at least 60% of them. A man who arrives feet or head first makes a round hole of about 40 cm.
+- **The hat is probably gone by then** [inferred, not run]. `_throw` changes the head's speed by 4.6 to 7 m/s in one step, `wizard.hat_jolt_mps` is 2.5, and only small pushes call `_hold_hat`. For an aimed throw in a social room, hold the hat until the first contact (`hat.hold_t`). It has no effect on the fight.
+- What he holds in his hand (J14) is swept with him.
 - Cells no longer joined to the frame fall as at most 12 pieces. A bolt cuts a round hole of its own size.
-- **Placement:** at most four per map, mirrored, beside the present wood screens of the lake and the college arenas. Social list only.
+- **Placement:** at most four per map, mirrored, 1.5 to 3 m from where people stand, in place of or beside the present wood screens of the lake and the college arenas. Social list only. Rooms of 2 to 4 seats: the open arena is one 8-minute match with no rebuild. For 5 to 8 seats a panel must come back when nobody is near, and that is a later step.
+- A body already breaks today's `WoodScreen` (2.4 x 1.82 m, 140 hp) into planks at about 5 m/s. That is the control picture: the hole must be funnier than the planks.
 - **Network:** NEW row `["panel", index, bits]` at entry (predicted) and again at exit (final). Guests never compute it.
-- **First slice:** offline courtyard, one panel, one fixed throw at 6 m/s, no art. Ten pictures. If a stranger does not say "a wizard with a hat", stop.
+- **First slice:** the lake with four seats, offline, one panel, one fixed throw at 6 m/s, no art. Ten pictures. If a stranger does not say "a wizard", stop. The hat in the outline is a bonus; promise it only after it was filmed.
 - **Test NEW `test_party_panel`:** removed cells equal the swept boxes within one cell; no arm, no arm in the hole; nothing removed when slow; exit slower than entry; a bolt passes the hole and stops beside it; time to standing within 0.2 s of the plain throw; host and guest masks equal.
 - **Later:** an ice wall with the same mask. Fire and water walls close their holes, so no.
 
 ### J14. Not without my chair
 
 - **Files:** NEW `scripts/duel/party_hand.gd` (H5, J14, J18), `DuelWard.press`, `Fighter._joint_at`, `Fighter.hand_world`.
-- Accepts a fresh press while he is in `Knockback.grips` (mode "lift") or `flights`. Reach 0.75 m from the loose hand. No press, no grab: the game never does it for him. The arm visibly reaches, so a muted viewer sees the choice.
+- **Press once and hold.** The grip lasts 0.35 s, a person needs about 0.25 s plus the trip to the host, and at 5 m/s a reach of 0.75 m passes a stool in about 0.15 s. Nobody can time a press on a passing chair. So the press opens the hand, it stays open through the whole grip and flight, and it closes on the first thing within 0.75 m. Letting go of the button lets go of the thing. If nothing was caught by the landing, the held button does **not** become a Ward: `need_press` until the next press.
+- **The common trap:** if he was drawing when he was gripped, `CasterInput.press` puts the empty hand's press in `_consumed` and it never arrives. Test exactly that case, at 0 and at 120 ms.
+- No press, no grab: the game never does it for him. The arm visibly reaches, so a muted viewer sees the choice.
 - One `PinJoint3D` between forearm and thing at the touch point. Masses decide. It ends on release, landing + 0.3 s, a stretch over 0.12 m, a hit on the arm, or 0.5 s on something fixed. `PinJoint3D` offers no break force here, so the stretch and the lost momentum are the limit. The arm never tears.
 - **Order of targets:** loose piece, hat, then a person.
   - *A bystander* gets a stagger through the ledger. A dash frees him.
@@ -455,17 +414,17 @@ All starting numbers are **unmeasured**. "(calc)" means computed, not observed. 
 - **Two known fights.** While gripped, `_grips` pulls every part to the lift speed; the thing in the hand must get the same correction or the arm stretches. In flight `_hip_lift` adds upward speed; count the thing's mass there.
 - **Furniture.** A standing piece is a `StaticBody3D`. `telekinesis_objects.md` moves a prop along an arc and gives it no rigid body, so the two do **not** share a body. Start with loose pieces and hats. The stool from step 11 of that plan becomes one loose body when it is grabbed.
 - **Network:** NEW row `["held", prop or -1, slot, local pose, on]`; the guest draws the thing at the hand of the pose it already has.
-- **First slice:** one loose 8 kg body, one wall, the press forced at 0.1 s. Film ten.
+- **First slice:** one loose 8 kg body, one wall, the press forced at 0.1 s and once at 0.3 s. Film ten.
 - **Test NEW `test_party_hand`:** thing within 5 cm of the hand; momentum of man and thing within 5% of the plain throw; nothing severed; to standing within 0.2 s of the plain throw; nothing in reach gives today's flight exactly; the order in H5.
 
 ### J15. Run under yourself (probe first)
 
 - **Files:** `Knockback._push`, the branch `standing and tier >= DOWN`; `Fighter.reel`; the movement keys already on the wire.
-- Only tier DOWN of an ordinary push. Never FLY, never a grip. A fresh press within 0.3 s, within 45 degrees of the fall, cancels the fall: he keeps the push's own speed for up to 1.0 s and may bend it by 40 degrees a second.
+- Only tier DOWN of an ordinary push. Never FLY, never a grip. A direction key **already held** along the fall (within 45 degrees) counts at half benefit, and a fresh press within 0.3 s in full; test at 120 ms. It cancels the fall: he keeps the push's own speed for up to 1.0 s and may bend it by 40 degrees a second.
 - **The doubt.** `stagger_dv_max` is 2.6 because, as the comment in the code says, feet driven faster than the trunk ran out from under him. DOWN pushes start at 2.5 and go to 5 m/s. Probe two ways: (a) fall as today and catch him while the trunk is still above 0.7 of its height; (b) hold the fall back for the window. Only (a) keeps today's fall identical for a man who presses nothing.
 - `_push` already puts him in `downs` at this tier, so he is guarded for the whole run and 2 s after. Check it, do not assume it.
 - What he meets at shin height tips him by the existing balance rule. A wizard he meets gets a stagger.
-- **Test NEW `test_run_it_out`:** without the press, 20 seeded pushes equal today's; with it, the torso stays above 0.8 of its height on open floor in 18 of 20; time without control never over the plain fall plus 0.2 s; a key already held does nothing.
+- **Test NEW `test_run_it_out`:** without the press, 20 seeded pushes equal today's; with it, the torso stays above 0.8 of its height on open floor in 18 of 20; time without control never over the plain fall plus 0.2 s; a key held the other way does nothing.
 - **Stop** if the feet skate in the first film.
 
 ### J16. Belly slide, and the shin rule
@@ -523,7 +482,7 @@ All starting numbers are **unmeasured**. "(calc)" means computed, not observed. 
 
 ## K. Party rounds
 
-NEW `scripts/duel/party_card.gd`: which card, its win rule, no repeat until all were seen. Built only when one card is already funny without it. Rooms of 2 to 4 (`party.round_s` 45). Rooms in the open arena need another format.
+**Build K1 only.** K2 and K3 stay written down and unbuilt. NEW `scripts/duel/party_card.gd`: which card, its win rule, no repeat until all were seen. Built only when one card is already funny without it. Rooms of 2 to 4 (`party.round_s` 45). Rooms in the open arena need another format.
 
 - **K1. Tied.** NEW `scripts/duel/party_rope.gd`. Take the pull law of `school_tether.gd` (`_pull`: common horizontal impulse by mass, feet follow), not the node: its `End.valid` drops the tie when a man is not standing. Length 4 m, no force while slack, both ends held to a stagger by the ledger, none on a guarded man. No wrapping round columns in the first version: a rope through stone lets go. Cut by blade or fire. Pairs rotate by seat; an odd number makes a chain of three. **Test NEW `test_card_rope`:** slack gives zero; momentum of the pair kept within 5%; ten throws no longer than ten plain throws plus 0.2 s each.
 - **K2. Curling.** The J11 push for every form, grip near zero for all, on the lake, plus a tiny shuffle on the keys so a weak drawer is not stuck. Points at three bells. Grip and caps return exactly at the end.
@@ -542,10 +501,79 @@ NEW `scripts/duel/party_card.gd`: which card, its win rule, no repeat until all 
 | `duel_world.gd` | heave, J10, J13, J14, J20 | one row each, version taken at merge |
 | `duel_ward.gd` `press` | H5 | with J14 |
 
-**Bots.** I found no telekinesis or furniture in `scripts/duel/bot`. A bot must step out from under the jar and the front, never press the grab at first, and walk round a panel. A mechanic that only bots trigger proves nothing.
+**Bots.** I found no telekinesis or furniture logic in `scripts/duel/bot`; a tier 4 bot can only draw C by chance (section D5). A bot must step out from under the jar and the front, never press the grab at first, and walk round a panel. A mechanic that only bots trigger proves nothing.
 
 **Gate.** Each new suite goes into `tests/GATE.txt`; `tests/GATE.min` rises by its number of tests. Each mechanic also gets a counter in `fun_meter.gd`, plus two for all: times the thrower himself went down, and the share of falls that landed on the most frequent victim.
 
+## N. Round three: what comes first, and what was wrong
+
+Code facts below were re-read at `f84c9135` for this round. Nothing was run.
+
+### N1. The first ten minutes
+
+| Fact in the code | Work |
+| --- | --- |
+| Rooms of 3 and more start only from `duel_entry.gd` flags (`--duel-server --duel-friends N`). `LeagueServer` refuses to start unless `DisplayServer` is headless. The academy's arch works only with `ORDAN_DUEL_ADDRESS`. `--duel-steam-host` opens a `DuelPair`, two seats | A "Play with friends" button. `Net.host_steam` and `activateGameOverlayInviteDialog` exist. **Open question, answer it first:** a headless helper process on the host's machine, or a server that can play. I did not size either |
+| `SpellLab.LESSON` is fire, water, earth, air, Ward, dash and two pairs | One last beat: draw C, pick up the practice wizard, throw him through the lab's own `screen` |
+| `queue_view.show_friends` is a page | While waiting: a live yard with the same dummy |
+| `_enter_academy_duel` passes no `party`, so `PartyThrow.eligible` is false in practice | "Practice party" with three bots, `party` on, bots with C in their book |
+| `DuelArenas.GROUP` leaves out the courtyard; `friends_arena` is one map until the server restarts; `party_furnish.PLACES` has the courtyard only | Furniture on the lake first. `_pair` walks through `GROUP`, one map a match |
+
+**Pass mark:** a stranger throws someone on purpose within ten minutes, without help.
+
+### N2. The comedy that already runs
+
+`PartyRules` fires a pulse at 4 s and every 8 s, with half-beats between (`party.first_s`, `party.interval_s`): at least six in a 45 s round. They blur who caused what and will fill the shared ledger (H3). Before the first new mechanic, three evenings or three blocks of one evening: as today, one pulse a round, none. Count laughs and "what happened?". Then decide whether they stay the backbone or become a party-round card.
+
+### N3. The last third of a round
+
+`party.final_test_at_s` is 30 of 45 s, and `_final_test` seals every Ward. From then on "raise Ward" answers nothing. Until Guy decides, every mechanic needs its second answer from the table.
+
+| Mechanic | Rule in one line | Victim's answer | With the Ward sealed | Where |
+| --- | --- | --- | --- | --- |
+| 9 held by what you hit | The struck part rises first, same throw as today | Ward, cover, dash | cover, dash | all |
+| 8 hat | Air slows a hat falling brim down; a blast lifts it again | none needed, no harm | same | all |
+| Stage 4 ball | Ward stops a flying body; raised in time, returns it | dash, step aside | dash, step aside | all, except teams |
+| Stage 1 wall, table | The rebound goes on hitting what it falls on | as for the throw | cover, dash | near stone |
+| 22 hat gesture | Cosmetic, own key | none needed | same | all |
+| 14 hand | Press and hold the empty hand; mass decides | *for the thrower:* do not grip from under 0.9 m; a bystander dashes free | the hand still works: it must not ask `sealed` | all |
+| 13 hole | A fast body takes out what passed through | as for the throw; the panel also slows him | cover, dash | 2 to 4 seats |
+| 11 slide back | Recoil only on a live ice or water lane | step off, cast small, cast the other way | same | laid lanes |
+| 23 doorway | Two bodies, one opening | step back, dash, push him | same | one opening |
+| 16 belly slide | Run and Ctrl; the floor decides how far | jump over, one step aside | same | best on the lake |
+| 15, 18, 10, 12, 17, 20, 21, 19 | See J | See J | 19: leave half a metre. 21: about 1.5 s to leave or stand in the opening | see J |
+
+"Until the end of the round" (13, 10) means nothing in the open arena.
+
+### N4. J22: the straight-face hat (new)
+
+- One key, free today: the duel uses WASD, Shift, Space, J, Esc. Take it from the same settings page as the others. Not Ctrl.
+- He raises the **empty** hand, sets the hat straight and holds still for about 0.7 s. No hat: the same gesture on the air. No hand: he looks up at where it was.
+- It gives nothing and stops nothing. Moving, drawing, Ward, dash or any blow ends it in the same step. While it plays the Ward is down by his own choice.
+- Allowed as soon as he stands. The game never plays it by itself.
+- **Network:** NEW input bit and one pose flag; the guest draws the arm from the pose. **Test NEW `test_hat_gesture`:** Ward rises on the step it is asked for; `round_log` identical with and without; no hat, no error.
+- **First question:** does the arm reach the brim without the sleeve hiding the face? Look at the frames from the front and at 10 m.
+
+### N5. J23: two in a doorway (new)
+
+- No rule and no input. Two ragdolls and an opening narrower than both. I found **no such opening** on any `GROUP` map: the lake and the college arenas are open, and the library's aisles are closed by a parapet. So it needs one standing wooden frame, about 1.0 m clear, on a path people run from a blast.
+- **Probe:** two wizards driven at the frame side by side, 20 seeded runs at 0.85, 1.0 and 1.15 m. Wanted: they jam for 0.5 to 2 s and come free by a step back. If they climb on each other or slide through without touching, stop. If anyone is held longer than 2 s, the frame breaks.
+- No help from the code that pulls them together. That would be a hidden pull.
+- The frame is an ordinary `Breakable`.
+
+### N6. Build order
+
+1. H2, H1, H3; N1; furniture on the lake; the pulse evening (N2).
+2. J9 and J8 in the same hands, then 4a, then 4b, then J22.
+3. B on the lake, then lifting furniture.
+4. Grey tries: J14 first, because it needs no new geometry; then the 50-throw measurement, then J13.
+5. An evening with four people. Choose one or two of J11, J16, J23, K1.
+6. Everything else waits. J15 gets one probe, never a build, until it passes.
+
+The rule "less than once in five rounds means out" is for evenings with people. Never apply it to bot numbers.
+
+**Pictures for sharing.** I found no screenshot or clean-screen key in `scripts/ordan`, `scripts/duel` or `scripts/autoload`. Steam's own key works only under Steam. The hide-captions key is new work.
+
 ## M. Limits of this plan
 
-The order comes from code reading, three written reviews of 34 ideas in round one and four of about 50 in round two. The four reviewers disagreed most on J11, J15, J17 and K1; the code reviewer was the coldest on J15. No engine was started, no frame was filmed and no person was asked. The comedy research was read as search extracts, because the pages themselves could not be opened: check any quotation before publishing it. Every number marked unmeasured is a starting point to be corrected by the first measurement, never to be lowered in order to pass.
+The order comes from code reading, three written reviews of 34 ideas in round one four of about 50 in round two, and two attacks on the whole plan in round three. The four reviewers disagreed most on J11, J15, J17 and K1; the code reviewer was the coldest on J15. No engine was started, no frame was filmed and no person was asked. The comedy research was read as search extracts, because the pages themselves could not be opened: check any quotation before publishing it. Every number marked unmeasured is a starting point to be corrected by the first measurement, never to be lowered in order to pass.
