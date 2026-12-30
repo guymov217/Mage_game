@@ -55,7 +55,7 @@
 **שלושה תיקונים יחד עם זה:**
 
 - **הנחיתה חיה, אבל בינתיים רק מול בוטים.** בסיבוב האחרון ברשת המפסיד קופא באוויר באמצע הנפילה. מתקנים, ואז גם החברים רואים אותו נוחת.
-- **החזרה האוטומטית עדיין במשחק,** בקרב של שניים. מורידים אותה. גם דף הסיום עם כפתור "חזרה" נפתח שם מעצמו, ובמקומו יהיו רק התוצאה ו"עוד פעם".
+- **החזרה האוטומטית עדיין במשחק,** בקרב של שניים. מורידים אותה רק אם תגיד כן. דף הסיום נשאר.
 - **מגבלה אחת לזמן ששחקן שוכב או עף,** לכל הבדיחות יחד.
 
 **ודבר אחד לבדוק בערב הראשון.** היום הזירה עצמה מושכת, מעיפה או מסובבת את כולם כל שמונה שניות בערך. זה מצחיק לפעמים, וזה גם מסתיר מי עשה מה למי. משחקים ערב כמו היום, ערב עם פעם אחת בסיבוב וערב בלי. סופרים צחוקים, וגם כמה פעמים שאלו "מה קרה?".
@@ -177,7 +177,7 @@
 
 ## חמש החלטות שלך
 
-**גיא ענה כן, 30 בדצמבר,** לארבע הראשונות. על החמישית (הקלטת הקרב) הוא ביקש הסבר, והיא עוד לא הוחלטה.
+**גיא ענה כן, 30 בדצמבר,** לארבע הראשונות. בחמישית הוא החליט: **דפי הסיום נשארים,** של הסיבוב ושל הקרב, כמו שהם. ההילוך החוזר הקצר שבין הסיבובים עוד לא הוחלט. במקום שיש סתירה, השורה הזאת קובעת.
 
 | שאלה | ההמלצה שלי |
 | --- | --- |
@@ -185,7 +185,7 @@
 | Ctrl בריצה יהיה גלישת בטן? המקש שמור היום לכפיפה, שעוד לא קיימת | כן. כפיפה תישאר על Ctrl בעמידה |
 | לנסות סיבוב מטופש אחד, "קשורים"? | כן, אחד. לא שניים |
 | בחדר חברים, המגן נשאר פתוח עד סוף הסיבוב? היום הוא ננעל אחרי 30 מתוך 45 שניות, ואז אי אפשר לעצור חבר שעף | כן |
-| הקלטת הקרב: להשאיר אותה בספר, למי שפותח אותה בעצמו, או להוריד לגמרי? | להשאיר רק בספר. בסוף הקרב לא נפתח כלום ואין כפתור חזרה |
+| הקלטת הקרב: להשאיר אותה בספר, למי שפותח אותה בעצמו, או להוריד לגמרי? | דף הסיום נשאר, החלטה של גיא. נשארה רק השאלה על ההילוך החוזר שבין הסיבובים |
 
 אחרי שתראה ציור או סרטון אשאל אותך גם על הדילוג ברגל אחת ועל הגוף שממשיך ללכת. אין צורך לענות עכשיו.
 
@@ -293,7 +293,7 @@ Section H lists what that branch still needs: it still calls `DuelReplay.play` a
 
 ## H. Step zero: before any new mechanic
 
-**H1. No playback by itself, and no review page that opens by itself.** The film page is the second half of this item: `review_standalone` and `AcademySession._on_match_ended` call `show_review` 2 s after a two-seat match, and it opens with a gold "Replay" button. Only the playback waits for a click. In every social match and practice duel the end shows the score and "Again"; the recording stays behind an entry in the book, or goes, as Guy decides. `Net.timeline_event` is called only by the older `scripts/game/killcam.gd`; no duel file calls it. Keep it so. `DuelMatch._physics_process` "over" calls `replay.play(...)` in every two-seat match this machine referees, except the exam, the Ray lesson and a dedicated server. Remove the call, not the class: `DuelReplay.record` also feeds `ReplayArchive`, the film page a player may open after a match (`replay_view.gd` plays only on his click). In `fun1` the call sits just after `_beat_over = true` (9c088c90 still calls `replay.play` there): that branch must lead to `_end_match` or to the wait, never to `play`. Then retire `test_replay_uses_the_whole_intermission` in `tests/test_duel_match.gd` and replace it with "no body is frozen between rounds and no camera but the player's own is current".
+**H1. (Changed by Guy, 30 Dec: the end pages of rounds and matches STAY as they are. Only the automatic playback between rounds is open; wait for his yes.) No playback by itself.** The film page is the second half of this item: `review_standalone` and `AcademySession._on_match_ended` call `show_review` 2 s after a two-seat match, and it opens with a gold "Replay" button. Only the playback waits for a click. In every social match and practice duel the end shows the score and "Again"; the recording stays behind an entry in the book, or goes, as Guy decides. `Net.timeline_event` is called only by the older `scripts/game/killcam.gd`; no duel file calls it. Keep it so. `DuelMatch._physics_process` "over" calls `replay.play(...)` in every two-seat match this machine referees, except the exam, the Ray lesson and a dedicated server. Remove the call, not the class: `DuelReplay.record` also feeds `ReplayArchive`, the film page a player may open after a match (`replay_view.gd` plays only on his click). In `fun1` the call sits just after `_beat_over = true` (9c088c90 still calls `replay.play` there): that branch must lead to `_end_match` or to the wait, never to `play`. Then retire `test_replay_uses_the_whole_intermission` in `tests/test_duel_match.gd` and replace it with "no body is frozen between rounds and no camera but the player's own is current".
 Without a replay 10 s is dead air. NEW `duel.between_live_s` = 4 (unmeasured), counted after the landing, for matches with `opts.party`. Other matches keep `duel.between_rounds_s` until Guy says otherwise. `docs/DESIGN.md` still speaks of a kill cam (lines 48, 969, 1856 of the copy I read): line 48 needs Guy's new order beside it. Walking stays open in that gap (`_stop_slot` closes casting only), so people can kick the wreckage.
 
 **H2. The deciding round, for guests. Do this one first: without it no friend sees a landing.** `_end_match` runs 0.5 s after the verdict, the phase becomes `match_over`, and `DuelPair` sends no more poses. In party rooms hold the phase at "over" until the landing is done or 1.6 s pass, networked rooms included. The score message is sent once, at the verdict, as today. `forfeit` still ends at once. Test with a real pair of processes: the guest's last pose has the torso under `court.practice_landed_m`.
