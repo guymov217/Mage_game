@@ -20,6 +20,7 @@ static func dress(parent: Node3D, kind: String) -> Node3D:
 			"seed", "hedge": kit._garden(kind == "hedge")
 			"glass": kit._panel()
 			"tomb": kit._tomb()
+			"court_lantern": kit._court_lantern()
 			"bell", "tower_bell": kit._market_bell(kind == "tower_bell")
 			"bones": kit._guard()
 			"sign_anchor": kit._anchor()
@@ -393,6 +394,25 @@ func _ropes() -> void:
 			_box(Vector3(x, 0.83 + i * 0.103, 0), Vector3(0.085, 0.05, 0.085), "f1c586", 0.16, 0.0, Basis(Vector3.BACK, 0.34))
 		_box(Vector3(x, 0.80, 0), Vector3(0.18, 0.158, 0.22), BRASS)
 		_box(Vector3(x, 1.30, 0), Vector3(0.133, 0.15, 0.132), "ff9b54", 0.92)
+
+
+func _court_lantern() -> void:
+	# Eight tarnished ribs keep the little flame legible across both approaches.
+	_ring(0.035, 0.168, 0.07, IRON)
+	_ring(0.083, 0.151, 0.026, BRASS)
+	_ring(0.116, 0.122, 0.04, "673e34")
+	_ring(0.244, 0.097, 0.216, "ff993b", 0.68)
+	_ring(0.247, 0.102, 0.121, "ffe49c", 1.12)
+	for i in 8:
+		var turn := Basis(Vector3.UP, i * PI * 0.25)
+		_box(turn * Vector3(0, 0.244, 0.123), Vector3(0.024, 0.256, 0.025), IRON, 0, 0, turn)
+	_ring(0.367, 0.148, 0.044, BRASS)
+	_ring(0.407, 0.129, 0.036, IRON)
+	_ring(0.445, 0.085, 0.04, "49736a")
+	_ring(0.477, 0.05, 0.024, GOLD)
+	for x: float in [-0.054, 0.054]:
+		_box(Vector3(x, 0.52, 0), Vector3(0.018, 0.081, 0.021), IRON)
+	_box(Vector3(0, 0.556, 0), Vector3(0.126, 0.019, 0.021), BRASS)
 
 
 func _market_bell(hanging: bool) -> void:

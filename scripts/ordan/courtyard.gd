@@ -195,6 +195,7 @@ func build(headless_: bool) -> void:
 	_torch_riders()
 	if not trial_room:
 		_duel_bells()
+		_court_lanterns()
 	cam = Camera3D.new()
 	cam.name = "Overview"
 	cam.fov = 60.0
@@ -223,6 +224,25 @@ func _duel_bells() -> void:
 			if not headless:
 				bell.visual = preload("res://scripts/ordan/maps/relic_models.gd").dress(bell, "bell")
 				bell.visual.scale = Vector3.ONE * 0.22
+
+
+## One real lamp per approach. The light and the iron frame share one
+## body, so taking or breaking either removes the same resource.
+func _court_lanterns() -> void:
+	for side: float in [-1.0, 1.0]:
+		# Keep the open ring clear of the diagonal seven-seat start.
+		var at := (Vector3(5.14, 0, -1.18) if open_arena else Vector3(5.45, 0, -1.88)) * side
+		var tile := block_at(at, ["floor"])
+		if tile == null:
+			continue
+		var lamp := Breakable.make(self, "", "iron", at, 0.0, _cyl(0.168, 0.566), Vector3.UP * 0.283, [], {}, false, 0.23)
+		lamp.name = "CourtLantern"
+		lamp.has_chunk_model = false
+		lamp.litres_total = 0.85
+		lamp.set_meta(&"ord_lantern", true)
+		tile.broke.connect(lamp.away.unbind(1), CONNECT_ONE_SHOT)
+		if not headless:
+			lamp.visual = preload("res://scripts/ordan/maps/relic_models.gd").dress(lamp, "court_lantern")
 
 
 ## The lake scales these directions to its radius. Keep the four-seat

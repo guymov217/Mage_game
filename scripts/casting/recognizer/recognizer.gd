@@ -1598,6 +1598,30 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			var bar_time: float = P.ts[-1] - P.ts[hy.cut]
 			if bar_time > 0.0 and total - cum[hy.cut] < _jump * glyph_speed * f.h * bar_time:
 				continue
+		# The straight return from a hook can also read as a Rune from its
+		# rounded tip. Keep the complete hook when both corners show
+		# the same sign and adding its outward leg barely changes the fit.
+		if k0 > f.first_k and inner_stops.is_empty() and f.final_hold < _beam_hold \
+				and best.kind == "corner" and best.ending == "imbue" and hy.kind == "corner" and hy.ending == "rune" \
+				and int(best.loops) == 0 and int(lp.loops) == 0 and not hy.closes \
+				and sr.label != "" and sr.label == best.sr.label and float(best.sr.score) >= _mixture_floor \
+				and float(sr.score) - float(best.sr.score) < 0.5 * _hook_clear:
+			for hook: Dictionary in hyps:
+				if hook.ending == "imbue" and hook.cut == best.cut and int(hook.apex) + 1 == int(hy.cut) and not hook.closes \
+						and float(hook.cue) >= _lead_cue and float(hook.cue) >= float(hy.cue):
+					need = INF
+					break
+		# A fixed cut down the return can strip the U as a modifier loop.
+		# Compare the untrimmed hook prefix before discarding its score.
+		if k0 > f.first_k and inner_stops.is_empty() and f.final_hold < _beam_hold and hyps.size() == 2 \
+				and best.kind == "fixed" and best.ending == "rune" and int(best.loops) == 1 \
+				and hy.kind == "corner" and hy.ending == "imbue" and not hy.closes and int(lp.loops) == 0 \
+				and float(hy.cue) >= _lead_cue and int(hy.apex) < int(best.cut) and best.gpts.size() <= int(hy.apex):
+			var full_hook := _search(mpts, syms, opts, strict)
+			if full_hook.label != "" and full_hook.label == best.sr.label and float(full_hook.score) >= Tuning.f("quality.clean_min") \
+					and float(full_hook.score) + _hook_clear >= float(best.sr.score):
+				sr = full_hook
+				need = minf(need, float(best.sr.score) - _hook_clear)
 		# A fixed-length estimate may start on the returning leg of an
 		# Imbue. When both cuts read the same complete second sign,
 		# prefer the actual hook to a Rune carved out of its return.
