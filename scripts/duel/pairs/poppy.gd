@@ -249,11 +249,16 @@ func paint(out: Array) -> void:
 
 
 func details(out: Array) -> void:
-	if held>=0.0 and not retired and not jet.is_empty():
+	var channeling: bool = spec.form=="beam" and held>=0.0 and not retired and not jet.is_empty()
+	if channeling:
 		for segment in 8:
 			var stem_a: Vector3 = jet.from.lerp(jet.to,segment/8.0)
 			var stem_b: Vector3 = jet.from.lerp(jet.to,(segment+1)/8.0)
 			Ink.line(out,stem_a,stem_b,0.084,CORAL if segment%4==1 else Color("ffeaba"),1.09)
+	# Keep the warm beam and flowers bright against the drifting pollen.
+	var pollen_red := Color("b22c53") if channeling else RED
+	var pollen_gold := Color("bc6244") if channeling else CORAL
+	var pollen_glow := 0.40 if channeling else 0.68
 	var t := 0.0 if quiet else age
 	for q: Dictionary in flowers:
 		var a: Vector3 = q.at
@@ -271,7 +276,7 @@ func details(out: Array) -> void:
 			var d := flat_aim().rotated(UP,angle)
 			var m := sqrt(float(i+1)/38.0)*float(cfg.cloud_m)*k
 			var puff := a+d*m+UP*sin(t*1.53+i*3.72)*float(cfg.nose_m)
-			out.append(VoxelShape.cube(puff,0.051 if i%3 else 0.076,RED if i%2 else CORAL,0.68))
+			out.append(VoxelShape.cube(puff,0.051 if i%3 else 0.076,pollen_red if i%2 else pollen_gold,pollen_glow))
 	for q: Dictionary in doses.values():
 		var eye := Garden.Sight.point(q.f)
 		if not eye.is_finite():

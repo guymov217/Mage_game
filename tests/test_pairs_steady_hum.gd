@@ -131,7 +131,27 @@ func _counter_rush(action: String) -> void:
 	var f := m.wizard(1).f
 	var ci: CasterInput = m.inputs[1]
 	var hits := gravity_hits(m,f,ORDER)
-	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
+	# Start the run during the charged shot. The first hit still pushes
+	# against that run, then the separate beat may trim a real advance.
+	var pen: CasterInput = m.court.caster
+	aim_at(m,f.torso.global_position)
+	await draw_until(m.court,m.casters[0],BOOK[ID],"bolt",func(first: int) -> Stroke:return pair_stroke(m,BOOK[ID],"bolt",0.23,first))
+	if not t.check(pen.charged(),"a live Bolt waiting for a running opponent"):
+		await Kit.close(self,m)
+		return
+	aim_at(m,me.torso.global_position,1)
+	ci.human = false
+	ci.move_axis = Vector2.LEFT if action=="side" else Vector2(0,1)
+	await Kit.steps(self,HZ/3)
+	var velocity := f.torso.linear_velocity.slide(UP)
+	print("BEAT_RELEASE ",action," v ",velocity," state ",f.state)
+	t.check(velocity.length()>0.28 and not f.in_air(),"running on the ground at release")
+	var mark := f.torso.global_position
+	var lead_s: float = me.torso.global_position.distance_to(mark)/float(Tuning.value("lab.steady_hum").speed_mps)
+	aim_at(m,mark+velocity*lead_s)
+	await tap(m.court,pen.wand_hand())
+	await Kit.steps(self,1)
+	var c: Node = pairs_of(m).last
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
 		var id := f.get_instance_id()
@@ -144,7 +164,7 @@ func _counter_rush(action: String) -> void:
 			if action=="air":
 				pairs_of(m).touch("air","bolt",before)
 				t.check(notes.get("dispersed_beat")==id,"wind at the chest dispersed the warning")
-			var wish := axis.cross(UP) if action=="side" else axis
+			var wish := -axis.cross(UP) if action=="side" else axis
 			var top := 0.0
 			for step: int in HZ:
 				ci.move_axis = Vector2(wish.dot(ci.cam.flat_right()),wish.dot(ci.cam.flat_forward()))

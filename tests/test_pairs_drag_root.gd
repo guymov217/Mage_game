@@ -83,17 +83,23 @@ func test_the_pod_allows_short_steps_but_refuses_a_dash_and_hop_until_burned() -
 		if t.check(await until(HZ,func():return notes.has("drag")),"a real ankle caught"):
 			var q: Dictionary = c.knots[f.get_instance_id()]
 			t.check(not dash.can_dash() and not w.jump() and not RuneTrap.claim_control(f,0.1),"one shared escape limit")
-			var a := f.torso.global_position
+			# Wait out the initial jolt, then measure one full third of
+			# a second of walking inside this same ankle claim.
+			await Kit.steps(self,HZ/2)
 			var ci: CasterInput = m.inputs[1]
 			ci.human = false
 			var wish := Vector3.BACK
+			ci.move_axis = Vector2(wish.dot(ci.cam.flat_right()),wish.dot(ci.cam.flat_forward()))
+			await Kit.steps(self,HZ/10)
+			t.check(f.has_meta(&"ord_drag_root") and f.state=="stand" and not dash.can_dash(),"the same ankle remains bound during the step")
+			var a := f.torso.global_position
 			for i: int in HZ/3:
 				ci.move_axis = Vector2(wish.dot(ci.cam.flat_right()),wish.dot(ci.cam.flat_forward()))
 				await Kit.steps(self,1)
 			ci.move_axis = Vector2.ZERO
 			print("ROOT_STEP ",(f.torso.global_position-a).dot(wish)," ",f.state," rooted ",f.has_meta(&"ord_drag_root")," leg ",q.p.freeze)
 			var progress := (f.torso.global_position-a).dot(Vector3.BACK)
-			t.check(progress>0.017 and progress<0.62 and not q.p.freeze,"short steps with a live knee")
+			t.check(progress>0.017 and progress<0.62 and not q.p.freeze and f.has_meta(&"ord_drag_root"),"short steps with a live knee")
 			pairs_of(m).touch("fire","blunt",q.p.global_position)
 			t.check(notes.has("burnt") and not f.has_meta(&"ord_drag_root") and hits.size()==1,"the clump alone burned away")
 			t.check(await until(HZ/2,func():return dash.can_dash()),"ordinary dodge restored")
