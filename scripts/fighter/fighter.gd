@@ -10064,6 +10064,10 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		if is_instance_valid(quilt):
 			J *= float(quilt.response(self,part,lp,type,J,res))
 	var near := [] if detached else _armor_near(part, lp, V * S * 1.7)
+	if not detached and type=="blunt" and hit.has("gold_under") and not near.is_empty():
+		var gild: Variant = instance_from_id(int(hit.gold_under))
+		if is_instance_valid(gild) and gild.has_method(&"outside_gold"):
+			near = gild.outside_gold(self,part,near)
 	if not detached and part.has_meta(&"transmute_locked"):
 		var seal_gem: Variant = part.get_meta(&"transmute_locked")
 		if is_instance_valid(seal_gem) and seal_gem.turn_edge(part,near,type,J):
@@ -10122,6 +10126,9 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		if a0.get("iron_cells",{}).has(near[0][1]):
 			facing = "iron"
 			res["iron_coat"] = true
+		if a0.get("leaf_gold",{}).has(near[0][1]):
+			facing = "gold"
+			res["gold_inlet"] = true
 		var h: float = Data.material(facing).get("hardness", 0.6)
 		# A fold left by iron-faced stone opens only the exact cell it bent. The
 		# robe already took its share in SpellHits. A blunt blow still meets steel.

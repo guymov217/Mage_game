@@ -86,12 +86,23 @@ static func launch(c: Node, from: Vector3, aim: Vector3) -> Vector3:
 	return from.direction_to(best.at)
 
 
-static func chain(c: Node, start: Vector3, first: Fighter) -> void:
+static func chain(c: Node, start: Vector3, first: Fighter, inlet := {}) -> void:
 	var points := candidates(c, start)
 	points = points.filter(func(n): return n.f == null or (n.f != first and not c.struck.has(n.f.get_instance_id())))
 	var at := start
 	for i in int(c.cfg.chain_links):
 		var next := closest(c, points, at, float(c.cfg.chain_range_m))
+		if i==0 and is_instance_valid(first) and inlet.get("f")==first and is_instance_valid(inlet.get("part")) and c.struck.has(first.get_instance_id()):
+			for trail: Node in c.home._alive():
+				if not trail.retired and trail.has_method(&"gilt_next"):
+					var chosen: Dictionary = trail.gilt_next(c,inlet,points,float(c.cfg.chain_range_m))
+					if not chosen.is_empty() and c.sees(at,chosen.at):
+						for site: Dictionary in points:
+							if site.f==chosen.f:
+								site.merge(chosen,true)
+								next = site
+								break
+						break
 		if next.is_empty():
 			break
 		points.erase(next)
@@ -112,7 +123,10 @@ static func chain(c: Node, start: Vector3, first: Fighter) -> void:
 			if p.has_meta(&"ord_rubber_carom"):
 				c.note("insulated",next.at)
 				break
-			c.jolt(f, p, next.at, d, float(c.cfg.chain_link_share), false)
+			var weight := float(c.cfg.chain_link_share)
+			if next.has("gilt") and is_instance_valid(next.gilt):
+				weight *= next.gilt.gilt_gain(c,{"f":f,"part":p,"at":next.at},next)
+			c.jolt(f, p, next.at, d, weight, false)
 		else:
 			c.home.touch("lightning", "burn", next.at, 0.0, at, c, c.source.slot)
 		at = next.at

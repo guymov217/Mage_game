@@ -105,10 +105,15 @@ func route(q: Dictionary,previous := {},target := {},exact := false) -> Dictiona
 	if is_instance_valid(hit.f):
 		if int(q.get("only",0))!=0 and hit.f.get_instance_id()!=int(q.only):
 			return {}
-		if not zap(hit.f,hit.part,point,a.direction_to(point),float(q.k),q.get("linked",false)):
+		var weight := float(q.k)
+		if q.get("linked",false) and target.has("gilt") and is_instance_valid(target.gilt):
+			weight *= target.gilt.gilt_gain(self,hit,target)
+		if not zap(hit.f,hit.part,point,a.direction_to(point),weight,q.get("linked",false)):
 			return {}
 	elif hit.kind in ["pool","metal"]:
 		note("relay",point)
+		if q.get("linked",false) and target.has("gilt") and is_instance_valid(target.gilt):
+			target.gilt.gilt_gain(self,hit,target)
 		cue("fuse_spit",point)
 	return hit
 

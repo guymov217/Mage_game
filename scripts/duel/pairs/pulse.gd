@@ -87,7 +87,7 @@ func _land(at: Vector3, n: Vector3, d: Vector3, f: Fighter, p: VoxelPart, k: flo
 		_drench(root)
 	if not _linked:
 		_linked = true
-		Arc.chain(self, at + n * 0.07, f)
+		Arc.chain(self, at + n * 0.07, f, {"f":f,"part":p,"at":at})
 		cue("rain_blown", at)
 		splash(at, UP, 18, 4.1, 0.064, [Art.BLUE, Art.CYAN, Art.GOLD], 0.58)
 

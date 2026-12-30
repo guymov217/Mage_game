@@ -82,6 +82,13 @@ static func _exclude(c: Node, previous: Dictionary) -> Array[RID]:
 static func nearest(c: Node, options: Array, a: Vector3, limit: float, aim := Vector3.ZERO, previous := {}) -> Dictionary:
 	var best := {}
 	var skip := _exclude(c, previous)
+	if not previous.is_empty() and aim.is_zero_approx():
+		for trail: Node in c.home._alive():
+			if not trail.retired and trail.has_method(&"gilt_next"):
+				var chosen: Dictionary = trail.gilt_next(c,previous,options,limit)
+				if not chosen.is_empty():
+					options = [chosen]
+					break
 	for point: Dictionary in options:
 		var offset: Vector3 = point.at - a
 		var gap := offset.length()
@@ -175,6 +182,8 @@ static func shoot(c: Node, origin: Vector3, dir: Vector3, reach: float, links :=
 			break
 		current = segment(c, current.at, target.at, current, target, true)
 		current.k = Tuning.f("combo.chain_link_share")
+		if target.has("gilt") and is_instance_valid(target.gilt):
+			current.k *= target.gilt.gilt_gain(c,current,target)
 		path.append(current)
 		if current.kind not in ["wet", "body", "pool", "metal"]:
 			break

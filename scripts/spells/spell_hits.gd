@@ -119,6 +119,8 @@ static func hit_dict(ev: HitEvent, part: VoxelPart, J := -1.0, face: Variant = n
 		h.chip.shape = "slice"
 	if ev.has_meta(&"necrotic_cut") and ev.kind == "cut":
 		h["necrotic_cut"] = true
+	if ev.has_meta(&"gold_under") and ev.kind=="blunt" and ev.has_meta(&"bone_safe"):
+		h["gold_under"] = ev.get_meta(&"gold_under")
 	if ev.has_meta("bone_safe"):
 		h["bone_safe"] = true
 	if ev.get_meta(&"pair","")=="chaos+blades" and ev.has_meta(&"blade_draw") and type=="edge":
