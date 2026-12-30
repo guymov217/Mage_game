@@ -84,7 +84,7 @@ func _settled(w: Wizard, e: Dictionary, dt: float) -> String:
 		return "cap"
 	if f.alive and f.state == "stand" and not f.in_air():
 		return "stood"        # (his hands are gone, he is on his feet: nothing to land from)
-	var low := on_floor(f)
+	var low := f.torso.global_position.y - f.ground_level <= Tuning.f("duel.landing_low_m") * f.S
 	var still := Tuning.arr("duel.landing_still" if low else "duel.landing_rest")
 	e.still = e.still + dt if not e.held and f.torso.linear_velocity.length() < float(still[0]) else 0.0
 	if e.still < float(still[1]) - 1e-6 or (not low and e.t < float(still[2])) or not _hat_down(w):
