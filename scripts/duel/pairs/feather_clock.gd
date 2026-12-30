@@ -45,7 +45,11 @@ func _mark(f: Fighter) -> void:
 		f.set_meta(OWN,get_instance_id())
 		light[id] = {"f":f,"last":Vector3.ZERO}
 		note("feather",id)
-	light[id]["end"] = age+Tuning.f("combo.time_levitation.linger_s")
+	var feather_load := preload("res://scripts/duel/pairs/wing_weight.gd").factor(self,f)
+	if feather_load<=0.0:
+		_drop(id)
+		return
+	light[id]["end"] = age+Tuning.f("combo.time_levitation.linger_s")*feather_load
 
 
 func _drop(id: int) -> void:
@@ -75,6 +79,8 @@ func _feather(q: Dictionary,dt: float) -> void:
 		if not _live(p) or p.freeze or p.gravity_scale<=0.0:
 			continue
 		var compensation := maxf(0.0,f.gravity)*p.gravity_scale*(1.0-scale)*dt
+		if get_meta(&"rolled_receipt","")=="chaos+levitation":
+			compensation *= preload("res://scripts/duel/pairs/wing_weight.gd").factor(self,f)*1.46
 		p.apply_central_impulse((UP*compensation+save)*p.mass)
 
 

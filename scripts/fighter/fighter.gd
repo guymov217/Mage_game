@@ -2141,6 +2141,10 @@ func _sway_hair(dt: float) -> void:
 ## shield tire a man as plate does).
 func carried_kg() -> float:
 	var kg := armor_weight()
+	if has_meta(&"ord_quilt"):
+		var quilt: Variant = get_meta(&"ord_quilt")
+		if is_instance_valid(quilt):
+			kg += float(quilt.load_of(self))
 	if has_meta(&"ord_iron_coat"):
 		var patch_owner: Variant = get_meta(&"ord_iron_coat")
 		if is_instance_valid(patch_owner):
@@ -10055,6 +10059,10 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		var bore_actor: Node = (bore_event.get_meta(&"ord_plate_bore") as WeakRef).get_ref()
 		if is_instance_valid(bore_actor):
 			bore_actor.bore_contact(self,part,bore_event,hit)
+	if not detached and has_meta(&"ord_quilt") and not hit.get("pure_edge",false):
+		var quilt: Variant = get_meta(&"ord_quilt")
+		if is_instance_valid(quilt):
+			J *= float(quilt.response(self,part,lp,type,J,res))
 	var near := [] if detached else _armor_near(part, lp, V * S * 1.7)
 	if not detached and part.has_meta(&"transmute_locked"):
 		var seal_gem: Variant = part.get_meta(&"transmute_locked")

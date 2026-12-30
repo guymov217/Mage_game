@@ -5,6 +5,12 @@ const Iron := preload("res://scripts/duel/pairs/iron_sense.gd")
 
 
 static func plate(f: Fighter) -> VoxelPart:
+	if is_instance_valid(f) and f.has_meta(&"ord_quilt"):
+		var quilt: Variant = f.get_meta(&"ord_quilt")
+		if is_instance_valid(quilt):
+			var part: VoxelPart = quilt.conductor(f)
+			if is_instance_valid(part):
+				return part
 	if is_instance_valid(f) and f.has_meta(&"ord_iron_coat"):
 		var patch_owner: Variant = f.get_meta(&"ord_iron_coat")
 		if is_instance_valid(patch_owner):

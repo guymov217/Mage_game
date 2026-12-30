@@ -543,11 +543,23 @@ func _preview(s: Stroke) -> void:
 	preview = {"school": est.subject, "cost": est.mana_cost, "debt": maxf(0.0, est.mana_cost - pool.mana), "perfect": est.perfect}
 	if Grammar.extras(est).get("hound_price", false) or Grammar.extras(est).get("gift_price", false) or Grammar.extras(est).get("rebate_price", false) or Grammar.extras(est).get("spring_price", false) or Grammar.extras(est).get("sigil_price", false) or Grammar.extras(est).get("frenzy_price", false) or Grammar.extras(est).get("briar_price", false) or Grammar.extras(est).get("return_price", false) or Grammar.extras(est).get("vein_spark_price", false) or Grammar.extras(est).get("thorn_price", false) or Grammar.extras(est).get("drum_price", false) or Grammar.extras(est).get("rush_price", false) or Grammar.extras(est).get("well_price", false) or Grammar.extras(est).get("pool_price", false) or Grammar.extras(est).get("ruby_price", false) or Grammar.extras(est).get("blood_mantle", false):
 		preview.debt = est.blood_debt
-	if (est.has_meta(&"ord_fate") or est.has_meta(&"ord_tide") or est.has_meta(&"ord_gust") or est.has_meta(&"ord_mirror_roll") or est.has_meta(&"ord_mouth_roll") or est.has_meta(&"ord_force_roll") or est.has_meta(&"ord_vein_roll") or est.has_meta(&"ord_bloom_roll") or est.has_meta(&"ord_drop_roll")) and is_instance_valid(input):
+	if (est.has_meta(&"ord_fate") or est.has_meta(&"ord_tide") or est.has_meta(&"ord_gust") or est.has_meta(&"ord_mirror_roll") or est.has_meta(&"ord_mouth_roll") or est.has_meta(&"ord_force_roll") or est.has_meta(&"ord_vein_roll") or est.has_meta(&"ord_bloom_roll") or est.has_meta(&"ord_drop_roll") or est.has_meta(&"ord_brass_roll") or est.has_meta(&"ord_prop_draw_roll") or est.has_meta(&"ord_wheel_roll")) and is_instance_valid(input):
 		_fate_trace(input.trace,est)
 
 
 static func _fate_trace(tr: WandTrace,picked: SpellSpec) -> void:
+	if is_instance_valid(tr) and picked!=null and picked.has_meta(&"ord_wheel_roll"):
+		var wheel_trace: Variant = load("res://scripts/duel/pairs/wheel_lots.gd")
+		wheel_trace.colour(tr,picked)
+		return
+	if is_instance_valid(tr) and picked!=null and picked.has_meta(&"ord_prop_draw_roll"):
+		var prop_draw_trace: Variant = load("res://scripts/duel/pairs/prop_draw_lots.gd")
+		prop_draw_trace.colour(tr,picked)
+		return
+	if is_instance_valid(tr) and picked!=null and picked.has_meta(&"ord_brass_roll"):
+		var brass_trace: Variant = load("res://scripts/duel/pairs/brass_lots.gd")
+		brass_trace.colour(tr,picked)
+		return
 	if is_instance_valid(tr) and picked!=null and picked.has_meta(&"ord_drop_roll"):
 		var drop_trace: Variant = load("res://scripts/duel/pairs/drop_lots.gd")
 		drop_trace.colour(tr,picked)
@@ -634,7 +646,7 @@ func estimate(s: Stroke) -> SpellSpec:
 
 func _price_bone_lottery(spell: SpellSpec,point: Vector3,drawn: Stroke=null) -> void:
 	if spell==null or spell.subject+"+"+spell.payload not in ["necromancy+chaos","chaos+necromancy","beasts+chaos","chaos+beasts","time+chaos","ice+chaos","chaos+ice","water+chaos","chaos+water","telekinesis+chaos","chaos+telekinesis","air+chaos","chaos+air"]:
-		if spell==null or spell.subject+"+"+spell.payload not in ["fire+chaos","chaos+fire","earth+chaos","chaos+earth","blades+chaos","chaos+blades","chaos+illusion","illusion+chaos","chaos+space","space+chaos","arcane+chaos","chaos+arcane","blood+chaos","chaos+blood","life+chaos","chaos+life","gravity+chaos","chaos+gravity"]:
+		if spell==null or spell.subject+"+"+spell.payload not in ["fire+chaos","chaos+fire","earth+chaos","chaos+earth","blades+chaos","chaos+blades","chaos+illusion","illusion+chaos","chaos+space","space+chaos","arcane+chaos","chaos+arcane","blood+chaos","chaos+blood","life+chaos","chaos+life","gravity+chaos","chaos+gravity","alchemy+chaos","chaos+alchemy","animation+chaos","chaos+animation","levitation+chaos","chaos+levitation"]:
 			return
 	if spell.backfire or spell.quality!=RecognitionResult.Quality.CLEAN or not is_instance_valid(wizard) or not is_instance_valid(wizard.f):
 		return
@@ -671,6 +683,18 @@ func _price_bone_lottery(spell: SpellSpec,point: Vector3,drawn: Stroke=null) -> 
 	if spell.subject=="gravity" or spell.payload=="gravity":
 		var drop_roll: Variant = load("res://scripts/duel/pairs/drop_lots.gd")
 		drop_roll.quote(manager,spell,wizard.f,point if point.is_finite() else crosshair_point(),drawn,pool.mana)
+		return
+	if spell.subject=="alchemy" or spell.payload=="alchemy":
+		var brass_roll: Variant = load("res://scripts/duel/pairs/brass_lots.gd")
+		brass_roll.quote(manager,spell,wizard.f,point if point.is_finite() else crosshair_point(),drawn,pool.mana)
+		return
+	if spell.subject=="animation" or spell.payload=="animation":
+		var prop_draw_roll: Variant = load("res://scripts/duel/pairs/prop_draw_lots.gd")
+		prop_draw_roll.quote(manager,spell,wizard.f,point if point.is_finite() else crosshair_point(),drawn,pool.mana)
+		return
+	if spell.subject=="levitation" or spell.payload=="levitation":
+		var wheel_roll: Variant = load("res://scripts/duel/pairs/wheel_lots.gd")
+		wheel_roll.quote(manager,spell,wizard.f,point if point.is_finite() else crosshair_point(),drawn,pool.mana)
 		return
 	if spell.subject=="life" or spell.payload=="life":
 		var bloom_roll: Variant = load("res://scripts/duel/pairs/bloom_lots.gd")
@@ -840,6 +864,12 @@ func _on_released(s: Stroke, lock: Vector3) -> void:
 		spec.set_meta(&"ord_bloom_roll",_last_stroke.get_meta(&"ord_bloom_roll"))
 	elif spec.subject+"+"+spec.payload in ["chaos+gravity","gravity+chaos"] and _last_stroke!=null and _last_stroke.has_meta(&"ord_drop_roll"):
 		spec.set_meta(&"ord_drop_roll",_last_stroke.get_meta(&"ord_drop_roll"))
+	elif spec.subject+"+"+spec.payload in ["alchemy+chaos","chaos+alchemy"] and _last_stroke!=null and _last_stroke.has_meta(&"ord_brass_roll"):
+		spec.set_meta(&"ord_brass_roll",_last_stroke.get_meta(&"ord_brass_roll"))
+	elif spec.subject+"+"+spec.payload in ["animation+chaos","chaos+animation"] and _last_stroke!=null and _last_stroke.has_meta(&"ord_prop_draw_roll"):
+		spec.set_meta(&"ord_prop_draw_roll",_last_stroke.get_meta(&"ord_prop_draw_roll"))
+	elif spec.subject+"+"+spec.payload in ["levitation+chaos","chaos+levitation"] and _last_stroke!=null and _last_stroke.has_meta(&"ord_wheel_roll"):
+		spec.set_meta(&"ord_wheel_roll",_last_stroke.get_meta(&"ord_wheel_roll"))
 	var banned := _banned_school(spec, repeated if r.echo else r)
 	unsupported = unsupported and not spec.backfire
 	if banned.is_empty() and not unsupported:

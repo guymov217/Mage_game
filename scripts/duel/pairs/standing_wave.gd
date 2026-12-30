@@ -129,6 +129,10 @@ func _suspend(f: Fighter,d: Vector3) -> void:
 	var a := f.torso.global_position
 	var reflector := _reflect(a,d)
 	var span := Tuning.f("levitation.hang_s")*Tuning.f("combo.payload_share")
+	if self.get_meta(&"rolled_receipt","")=="chaos+levitation":
+		span *= preload("res://scripts/duel/pairs/wing_weight.gd").factor(self,f)
+		if span<=0.0:
+			return
 	if f==source:
 		if reflector.is_empty():
 			return

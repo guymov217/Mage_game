@@ -170,6 +170,10 @@ func _lift(f: Fighter, d: Vector3, scale: float) -> bool:
 		return false
 	var yield_k := float(home.room.yields(f))
 	var seconds := float(cfg.hang_s) * Tuning.f("combo.payload_share") * float(home.room.dazes(f))
+	if self.get_meta(&"rolled_receipt","")=="chaos+levitation":
+		seconds *= preload("res://scripts/duel/pairs/wing_weight.gd").factor(self,f)
+		if seconds<=0.0:
+			return false
 	var pos := f.torso.global_position
 	var above := f.head.global_position if is_instance_valid(f.head) and not f.head.severed else pos
 	if yield_k <= 0.0 or not sees(above, above + UP * (0.22 + float(cfg.lift_m))) or not RuneTrap.claim_control(f, seconds):

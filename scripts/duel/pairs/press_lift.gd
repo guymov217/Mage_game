@@ -32,6 +32,10 @@ static func take(c: Node, f: Fighter, own := false) -> void:
 	if not own and (Knockback.guarded(f) or c.home.room.yields(f) <= 0.0):
 		return
 	var seconds := Tuning.f("levitation.hang_s") * Tuning.f("combo.payload_share")
+	if c.get_meta(&"rolled_receipt","")=="chaos+levitation":
+		seconds *= preload("res://scripts/duel/pairs/wing_weight.gd").factor(c,f)
+		if seconds<=0.0:
+			return
 	if not own:
 		seconds *= float(c.home.room.dazes(f))
 		if not RuneTrap.claim_control(f, seconds):

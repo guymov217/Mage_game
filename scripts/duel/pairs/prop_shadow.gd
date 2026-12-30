@@ -32,7 +32,10 @@ class Pedestal extends Node:
 
 
 func start() -> void:
-	prop = Stock.nearest(court,source.torso.global_position,false)
+	if ev!=null and ev.has_meta(&"ord_prop_pick") and get_meta(&"rolled_receipt","")=="animation+chaos":
+		prop = ev.get_meta(&"ord_prop_pick")
+	else:
+		prop = Stock.nearest(court,source.torso.global_position,false)
 	if prop.is_empty() or prop.body.has_meta(CLAIM):
 		note("no_prop")
 		cue("rock_knock",ev.tip)

@@ -20,6 +20,10 @@ func after_burn(f: Fighter,_p: VoxelPart,linked: bool) -> void:
 		return
 	var share := Tuning.f("combo.chain_link_share" if linked else "combo.payload_share")
 	var span := Tuning.f("levitation.hang_s")*share*clampf(home.room.dazes(f),0.0,1.0)
+	if self.get_meta(&"rolled_receipt","")=="chaos+levitation":
+		span *= preload("res://scripts/duel/pairs/wing_weight.gd").factor(self,f)
+		if span<=0.0:
+			return
 	if span<0.12 or not RuneTrap.claim_control(f,span):
 		return
 	drifters.append({"f":f,"y":f.torso.global_position.y,"next":age,"end":age+span,"at":Vector3.INF,

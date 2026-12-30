@@ -15,6 +15,10 @@ func deliver(f: Fighter,_p: VoxelPart) -> void:
 	if not _allowed(f) or Knockback.guarded(f) or dropped.has(f.get_instance_id()) or home.room.yields(f)<=0.0:
 		return
 	var span := Tuning.f("levitation.hang_s")*Tuning.f("combo.payload_share")*float(home.room.dazes(f))
+	if self.get_meta(&"rolled_receipt","")=="chaos+levitation":
+		span *= preload("res://scripts/duel/pairs/wing_weight.gd").factor(self,f)
+		if span<=0.0:
+			return
 	if span<=0.0 or not RuneTrap.claim_control(f,span):
 		return
 	var at := f.torso.global_position

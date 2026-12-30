@@ -40,6 +40,10 @@ func _rider(f: Fighter, _p: VoxelPart, _h: HitEvent, _at: Vector3, k: float) -> 
 	var span := Tuning.f("levitation.hang_s") * share_k * share_k
 	var speed := minf(sqrt(maxf(0.0, 15.5 * space)), float(cfg.hop_mps) * clampf(sqrt(k * spec.power), 0.35, 1.0))
 	speed *= clampf(float(home.room.yields(f)), 0.0, 1.0)
+	if self.get_meta(&"rolled_receipt","")=="chaos+levitation":
+		speed *= preload("res://scripts/duel/pairs/wing_weight.gd").factor(self,f)
+		if speed<=0.0:
+			return
 	if speed <= 0.16:
 		return
 	for p: VoxelPart in f.parts:

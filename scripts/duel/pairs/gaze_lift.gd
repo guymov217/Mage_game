@@ -62,6 +62,10 @@ func gazed(f: Fighter,_brow: VoxelPart,_at: Vector3,first: bool) -> void:
 	if not _takes(f) or RuneTrap._roots.has(id):
 		return
 	var span := Tuning.f("levitation.hang_s")*Tuning.f("combo.payload_share")*clampf(home.room.dazes(f),0.0,1.0)
+	if self.get_meta(&"rolled_receipt","")=="chaos+levitation":
+		span *= preload("res://scripts/duel/pairs/wing_weight.gd").factor(self,f)
+		if span<=0.0:
+			return
 	if span<0.14 or not RuneTrap.claim_control(f,span):
 		return
 	ropes[id] = {"f":f,"id":id,"base":f.torso.global_position.y,"end":age+span,"beam":-1.0,"high":0.0}

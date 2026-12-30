@@ -26,7 +26,9 @@ var _touched := {}
 
 
 func start() -> void:
-	if has_method(&"wake_stock"):
+	if ev!=null and ev.has_meta(&"ord_prop_pick") and get_meta(&"rolled_receipt","")=="animation+chaos":
+		prop = ev.get_meta(&"ord_prop_pick")
+	elif has_method(&"wake_stock"):
 		prop = call(&"wake_stock")
 	else:
 		prop = Stock.nearest(court, source.torso.global_position, spec.payload == "earth", spec.payload == "beasts", float(cfg.nova_m) if spec.payload=="beasts" and spec.form=="nova" else 0.0)

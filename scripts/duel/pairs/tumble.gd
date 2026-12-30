@@ -137,6 +137,10 @@ func _begin(f: Fighter, dir: Vector3, curve: float, own: bool) -> void:
 	if factor <= 0.0 or Knockback.guarded(f) or is_instance_valid(f.grabbed_by):
 		return
 	var span := Tuning.f("levitation.hang_s") * Tuning.f("combo.payload_share") * float(home.room.dazes(f))
+	if self.get_meta(&"rolled_receipt","")=="chaos+levitation":
+		span *= preload("res://scripts/duel/pairs/wing_weight.gd").factor(self,f)
+		if span<=0.0:
+			return
 	if own:
 		span = minf(span, float(cfg.glide_s))
 	if span < 0.04 or (not f is Creature and f.state != "stand") or not RuneTrap.claim_control(f, span):

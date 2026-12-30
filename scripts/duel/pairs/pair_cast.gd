@@ -114,6 +114,13 @@ func foe() -> Fighter:
 
 
 func other_gust(f: Fighter) -> bool:
+	if get_meta(&"rolled_receipt","")=="chaos+levitation" and is_instance_valid(f) and f!=source and is_instance_valid(source):
+		if f is Creature:
+			var owner_slot := int(f.memory.get("summoner",-1))
+			if owner_slot>=0 and (owner_slot==source.slot or SpellHits.teammate(owner_slot,source)):
+				return true
+		elif SpellHits.teammate(source.slot,f):
+			return true
 	return ev!=null and ev.has_meta(&"single_gust") and (not is_instance_valid(f) or f.get_instance_id()!=int(ev.get_meta(&"single_gust")))
 
 
@@ -209,6 +216,16 @@ func feet_point() -> Vector3:
 ## Whether his raised Ward takes something of this cast coming along `way`. The pane pays once per cast.
 func mark_blade_roll(h: HitEvent) -> void:
 	var order := String(get_meta(&"rolled_receipt",""))
+	if order=="chaos+animation":
+		h.set_meta(&"pair",order)
+		h.set_meta(&"ord_shift_cast",cast_id)
+		return
+	if order=="chaos+alchemy":
+		# Razor and ordinary PairCast contacts both pass this point.
+		# A second quilt by this wizard has the same order and slot.
+		h.set_meta(&"pair",order)
+		h.set_meta(&"ord_quilt_cast",cast_id)
+		return
 	if order not in ["blades+chaos","chaos+blades"]:
 		return
 	h.set_meta(&"blade_draw",cast_id)

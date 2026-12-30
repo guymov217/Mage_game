@@ -49,6 +49,10 @@ func _start_ride(q: Dictionary,f: Fighter) -> void:
 		note("obstructed",q.to)
 		return
 	var interval := Tuning.f("levitation.hang_s")*Tuning.f("combo.payload_share")*clampf(home.room.dazes(f),0.0,1.0)
+	if self.get_meta(&"rolled_receipt","")=="chaos+levitation":
+		interval *= preload("res://scripts/duel/pairs/wing_weight.gd").factor(self,f)
+		if interval<=0.0:
+			return
 	if interval<0.26 or Tuning.i("combo.zone_control_hits")<1 or not RuneTrap.claim_control(f,interval):
 		note("immune",q.at)
 		return

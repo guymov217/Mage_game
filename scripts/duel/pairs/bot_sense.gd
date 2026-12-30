@@ -145,6 +145,10 @@ func reasons(me: Dictionary, foe: Dictionary, forms := []) -> Array:
 					continue
 				if id=="alchemy+animation" and (preload("res://scripts/duel/pairs/menagerie_lots.gd").free_slots(home,bot.wizard.f)<1 or preload("res://scripts/duel/pairs/iron_stock.gd").wood(bot.court,me.pos).is_empty()):
 					continue
+				if id=="chaos+animation" and (preload("res://scripts/duel/pairs/menagerie_lots.gd").free_slots(home,bot.wizard.f)<1 or preload("res://scripts/duel/pairs/iron_stock.gd").wood(bot.court,me.pos).is_empty()):
+					continue
+				if id=="levitation+animation" and (preload("res://scripts/duel/pairs/menagerie_lots.gd").free_slots(home,bot.wizard.f)<1 or preload("res://scripts/duel/pairs/prop_stock.gd").nearest(bot.court,me.pos,false).is_empty()):
+					continue
 				if id=="beasts+animation" and preload("res://scripts/duel/pairs/menagerie_lots.gd").free_slots(home,bot.wizard.f)<2:
 					continue
 				if ((id.begins_with("animation+") and (id!="animation+blood" or preload("res://scripts/duel/pairs/risen_supply.gd").nearest(home,me.pos).is_empty())) or id in ["size+animation","beasts+animation","telekinesis+animation","water+animation","space+animation"]) and preload("res://scripts/duel/pairs/prop_stock.gd").nearest(bot.court, me.pos, id == "animation+earth").is_empty() and (id!="animation+ice" or preload("res://scripts/duel/pairs/rime_freight.gd").nearest(bot.court,me.pos).is_empty()):
