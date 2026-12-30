@@ -529,7 +529,10 @@ func _form(id: String, form: String) -> void:
 			var total: float = given[body_id]
 			t.check(is_finite(total) and total >= 0.0 and total <= J + 0.001,
 				"%s %s body %d impulse %.3f exceeds budget %.3f" % [id, form, body_id, total, J])
-		if advancing:
+		if fold_wall:
+			t.check(told.get("pressure")==recipient_id and told.get("paid_off")==f and told.get("folded")==recipient_id
+				and given.has(recipient_id) and float(given[recipient_id])>0.0,"one paid Wall carried the struck rival")
+		elif advancing:
 			var limb := told.get("rock_hit" if id=="seam_roots" else "levered") as VoxelPart
 			t.check(told.has("crack") and is_instance_valid(limb) and limb.fighter==f and told.get("paid_off")==f,
 					id+" advancing Wall met this rival")
@@ -556,7 +559,7 @@ func _form(id: String, form: String) -> void:
 					var travel := (Vector3(crossing.to)-Vector3(crossing.from)).slide(UP)
 					var miss := (Vector3(crossing.to)-goal).slide(UP).length()
 					print("FOLD_CROSS ",travel.length()," m, goal ",reach," m, error ",miss," m")
-					t.check(travel.length()>reach*0.8 and miss<0.05 and travel.dot(goal-Vector3(crossing.from))>0.0,"Stride Fold moved the struck body to the announced exit")
+					t.check(fast>0.7 and travel.length()>reach*0.8 and miss<0.05 and travel.dot(goal-Vector3(crossing.from))>0.0,"Stride Fold moved the struck body to the announced exit")
 			else:
 				t.check(fast > 0.7, "%s %s moves him: %.1f m/s" % [id, form, fast])
 			# (a light blow on a whole robe is the robe's to take: then it is the robe that must show it)
