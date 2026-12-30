@@ -122,7 +122,7 @@ func test_time_wound_then_a_real_sound_impact_and_thin_glass_on_a_slow_front() -
 	var f := m.wizard(1).f
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(0.21,1.47,0.26)
-	var panel := Breakable.make(m.court,"ac_low_wall","glass",foot_of(f)+Vector3.FORWARD*1.34,0.0,shape,UP*0.77,[],{},false,0.62)
+	var panel := Breakable.make(m.court,"ac_low_wall","glass",foot_of(f)+Vector3.BACK*1.34,0.0,shape,UP*0.77,[],{},false,0.62)
 	panel.has_chunk_model = false
 	var hits := gravity_hits(m,f,ORDER)
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
@@ -130,6 +130,10 @@ func test_time_wound_then_a_real_sound_impact_and_thin_glass_on_a_slow_front() -
 		var notes: Dictionary = c.told
 		var cap: float = c.budget
 		if t.check(await until(HZ,func():return notes.has("low_ring") and hits.size()==1),"entry dent and winding sound"):
+			var origin: Vector3 = notes.low_ring
+			var centre: Vector3 = panel.whole_shape.global_position
+			var ray: Dictionary = m.court.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(origin,centre,VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE))
+			t.check(not ray.is_empty() and SolidPieces.breakable_of(ray.collider)==panel,"pane is the first solid on the ring path")
 			await Kit.steps(self,HZ/8)
 			t.check(hits.size()==1 and not panel.broken and not notes.has("rim"),"the ring needs travel time")
 			t.check(await until(HZ*2,func():return notes.has("shattered") and notes.has("rim")),"a moving pressure wave reached the glass and rim")
@@ -172,8 +176,18 @@ func test_an_airborne_body_clears_the_front_and_nova_never_silences() -> void:
 			var at: Vector3 = notes.low_ring
 			var dir := (f.torso.global_position-at).slide(UP).normalized()
 			var high := Vector3(at.x,foot_of(f).y,at.z)+dir*1.48+UP*1.38
-			t.check(await until(HZ,func():return not c.waves.is_empty() and float(c.waves[0].r)>0.96),"live approaching ring")
-			f.teleport(high,true)
-			await Kit.steps(self,HZ/2)
+			# Enter the jump just before the leading edge reaches the
+			# original 1.48 m crossing, then measure the vertical clearance.
+			if t.check(await until(HZ,func():return not c.waves.is_empty() and float(c.waves[0].r)>1.13),"live approaching ring"):
+				var front: Dictionary = c.waves[0]
+				t.check(float(front.r)+0.22<1.48 and hits.size()==1,"jump starts ahead of the front")
+				f.teleport(high,true)
+				var cleared := false
+				for step in HZ/2:
+					await Kit.steps(self,1)
+					var gap: float = (f.torso.global_position-at).slide(UP).length()
+					if absf(float(front.r)-gap)<0.06:
+						cleared = f.torso.global_position.y>at.y+float(c.cfg.rise_wave_m)+minf(0.12,f.torso.half_ext.y)
+				t.check(cleared,"front crossed the actual torso radius below the airborne body")
 			t.check(hits.size()==1 and not notes.has("concussion") and not RuneTrap.has_status(f,"silenced"),"the low front went underneath")
 	await Kit.close(self,m)

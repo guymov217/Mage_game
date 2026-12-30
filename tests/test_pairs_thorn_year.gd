@@ -122,9 +122,16 @@ func test_existing_wood_sprouts_and_loses_its_branch_when_broken() -> void:
 		var notes: Dictionary = c.told
 		if t.check(await until(HZ,func():return notes.has("wood")),"living growth on the existing plank"):
 			t.check(c.roots.any(func(q):return q.wood and q.prop==plank),"the branch belongs to the real object")
+			var plank_id: int = plank.get_instance_id()
 			plank.away()
 			await Kit.steps(self,3)
-			t.check(not c.roots.any(func(q):return q.wood and q.prop==plank),"no floating branch")
+			# Hold only the numeric identity across deletion. A dead support
+			# still referenced by a branch is itself a failed cleanup.
+			var floating := false
+			for branch: Dictionary in c.roots:
+				if branch.wood and (not is_instance_valid(branch.prop) or branch.prop.get_instance_id()==plank_id):
+					floating = true
+			t.check(not is_instance_id_valid(plank_id) and not floating,"no floating branch")
 	await Kit.close(self,m)
 
 
