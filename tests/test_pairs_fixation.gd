@@ -91,7 +91,7 @@ func test_the_actual_local_camera_and_aim_follow_the_robe_while_drawing_stays_fr
 	_watch(m,m.wizard(0).f.torso.global_position,true)
 	var yaw := cam.yaw
 	var pitch := cam.pitch
-	var other := m.inputs[0].cam.look_dir()
+	var other: Vector3 = m.inputs[0].cam.look_dir()
 	var hits := gravity_hits(m,f,ORDER)
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):

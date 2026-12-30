@@ -127,7 +127,7 @@ func test_a_frozen_shin_can_shatter_but_a_thawed_one_only_staggers() -> void:
 				var p: VoxelPart = hits[0].part
 				t.check((p.severed or p.missing)==(not thaw) and notes.has("snapped")==(not thaw),"only the contacted frozen part can shatter")
 				t.check(SpellHits.severed_once(hits[0].h)==(not thaw) and notes.has("staggered")==thaw and not notes.has("silenced"),"no warm shatter or bolt silence")
-	await Kit.close(self,m)
+		await Kit.close(self,m)
 
 
 func test_point_on_plain_flesh_gives_a_short_stagger_and_no_other_control() -> void:

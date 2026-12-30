@@ -216,7 +216,7 @@ func paint(out: Array) -> void:
 		if not is_instance_valid(q.f) or not is_instance_valid(q.f.torso):
 			continue
 		var a: Vector3 = q.f.torso.global_position+UP*0.34
-		var d := (q.pt-a).slide(UP).normalized()
+		var d: Vector3 = (q.pt-a).slide(UP).normalized()
 		var x := d.cross(UP)
 		var tip := a+d*0.81
 		for side: int in [-1,1]:
