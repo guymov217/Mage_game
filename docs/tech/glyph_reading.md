@@ -806,3 +806,34 @@ the ring) and `beam_cue` lets go a reaction time (median 0.22 s) after the ring 
   label drifts up as before, now only as far as the aim point allows. Longest names (two schools, reversed, Great) at 900 px
   high: Ukrainian 659 px, Russian 637, Polish 606, German 575, English 457, Thai 450; `test_cast_caption` holds them to
   45% of the width.
+
+### Step 7: signs that no hurried hand turns into another sign (A16, Guy, 25 December; back in the game on 30 December)
+
+Guy drew Fire and Space came out. An M whose first or last leg is lost (the button pressed late or let go early) is an N, and Space was an N.
+
+- **Four signs are drawn anew.** Space (`two_bars`) is two stairs, Gravity (`X`) an anchor, Beasts (`claws`) a head with two horns, Size (`less_than`) a
+  small bow over a big one. The ids stay: saves, pair tables and tests carry them. All are one stroke without going back over a line.
+- **The seven of Animation stands steeper** (its foot at 0.66 of the bar, it was 0.38): Lightning is that seven and a bar, and lost its bar to the flick.
+- **What a line is made of.** `GlyphStructure` also counts strokes up and down, strokes left and right and crossings, and measures the gap, the turning and the
+  aspect. `data/glyph_profiles.json` holds the range of each for every sign, one row for each way it may be drawn (the older plus, T, Y and eye stay
+  readable). A sign whose range the line leaves loses up to `casting.structure_weight`.
+- **Gone with the old signs:** the special cases for them in `recognizer.gd` (the second look at Fire against Space, the shallow bars, the five teeth), 298 lines.
+- **Both sides must read alike,** so `Net.PROTOCOL` is 4. An older build is turned away at the door, as for any version.
+
+After a change to a shape: `tools/gen_glyphs.gd`, then `tests/casting/glyph_profiles.gd`, then `tests/casting/school_confusion_probe.gd`.
+
+Measured with 75 scripted strokes a sign a level (Burst, Bolt and Beam), the same hands before and after. "Lost leg" is a hand that starts late and lets go early.
+"Pairs over 5%" counts the ordered pairs of signs where the first is read as the second in more than 5% of its strokes.
+
+| Hand | right, before | right, after | Fire read as Space, before | after | pairs over 5%, before | after |
+|---|---|---|---|---|---|---|
+| 0.5 careful | 97.3% | 99.3% | 1.3% | 0% | 3 | 0 |
+| 1.0 typical | 89.7% | 96.5% | 5.3% | 0% | 12 | 3 |
+| 1.5 hurried | 75.5% | 89.2% | 10.7% | 0% | 44 | 13 |
+| 2.0 scrawl | 64.2% | 81.7% | 10.7% | 2.7% | 72 | 32 |
+| 1.0 with a lost leg | 42.9% | 57.0% | 25.3% | 2.7% | 114 | 73 |
+
+**Still confused at the typical hand:** Necromancy read as Light 9.3%, Animation as Water 9.3%, Time as Lightning 6.7%. Most of these come out unclear, not clean.
+Beam and Bolt were never exchanged by a hand that watches the ring, before or after. These are scripted hands. A person has not drawn the new signs yet.
+The profiles without the new signs left Fire read as Space at 24% with a lost leg, so the shapes had to change. All 756 ordered pairs with 4 endings each at a
+light noise: both signs right in 2990 of 3024 (`tests/casting/pair_chain_probe.gd`).

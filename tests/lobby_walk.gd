@@ -1,13 +1,13 @@
 extends "res://tests/guide_walk.gd"
 ## Guy's orders for the lobby, looked at in the running academy with real keys and mouse moves (docs/tech/academy_guidance.md):
 ##   godot --path . -- --probe lobby_walk
-##   STAGE=task   the first lesson is done, so somebody waits: from the arrival, straight into one of the people on the way (he
+##   STAGE=task   the first lesson is done, so somebody waits: from the arrival, straight into the porter who stands there (he
 ##                keeps pushing), round him, and by the compass to the one who asks; E, and what is offered
 ##   STAGE=quiet  the story is over and the diploma signed: nothing to be led to, so no compass
 ##   FILM=1       with --write-movie: every picture drawn, the 3D at SCALE3D (0.5)
 ##   STAGE=crowd  no pictures needed: every one of the people is walked into in turn
 ## Prints LOBBY lines (JSON); quits 1 when something was not as ordered.
-const PUSH_S := 2.4
+const PUSH_S := 2.0
 var _ok := true
 
 
@@ -45,7 +45,8 @@ func _task() -> void:
 	await _shot("compass")
 	await _pause(0.8)
 	var life := _people(hub)
-	await _into(_someone_ahead(life))
+	var porter: AcademyPerson = campaign.guide.porter._body   # (a headless academy has only his voice)
+	await _into(porter if porter != null else life._people[0][0])
 	var there := await follow_compass(String(campaign.guide.step.id))
 	_say("the compass leads to the one who asks", there)
 	await _pause(0.5)
@@ -68,35 +69,20 @@ func _people(hub: AcademyHub) -> Node:
 	return life
 
 
-## Somebody in front of him, a few steps off, wherever they stand or stroll.
-func _someone_ahead(life: Node) -> AcademyPerson:
-	var best: AcademyPerson = null
-	var hub := campaign.scene as AcademyHub
-	var ahead := -hub.magister.global_basis.z
-	for row: Array in life._people:
-		var p: AcademyPerson = row[0]
-		var to := p.global_position - hub.magister.global_position
-		if not p.is_visible_in_tree() or _gap(p) < 1.5 or absf(rad_to_deg(Vector2(ahead.x, ahead.z).angle_to(Vector2(to.x, to.z)))) > 35.0:
-			continue
-		if best == null or _gap(p) < _gap(best):
-			best = p
-	return best
-
-
 func _gap(p: Node3D) -> float:
 	var hub := campaign.scene as AcademyHub
 	return Vector2(p.global_position.x, -p.global_position.z).distance_to(hub.player_plan())
 
 
-## Straight at somebody, and on against him for PUSH_S: he is as solid as a wall.
+## Straight at somebody who stands, and on against him for PUSH_S: he is as solid as a wall.
 func _into(p: AcademyPerson, film_it := true) -> void:
 	var near := INF
 	var touching := 0.0
 	var began := _clock
 	while touching < PUSH_S and _clock - began < 12.0:
+		var gap := _gap(p)
 		var off := _turn_to(p.global_position + Vector3.UP * 1.25)
 		_key(KEY_W, off < 0.5)
-		var gap := _gap(p)
 		near = minf(near, gap)
 		if gap < 0.75:
 			touching += 1.0 / Engine.physics_ticks_per_second
