@@ -248,6 +248,8 @@ func forms_here() -> Array:
 
 
 func head_hit() -> bool:
+	if is_instance_valid(wizard) and is_instance_valid(wizard.f) and wizard.f.has_meta(&"ord_calm_hand"):
+		return false
 	return clock < head_hit_until
 
 

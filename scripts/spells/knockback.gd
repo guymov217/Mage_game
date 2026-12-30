@@ -398,7 +398,7 @@ static func _push(k: Knockback, f: Fighter, P: float, way: Vector3, centre: Vect
 	var sk := absf(event_k(ev)) if ev != null else Tuning.f("knockback.tier_ref_k")
 	var tier := KnockbackModel.tier_for(P / M, sk, airborne, not blast)
 	dv = KnockbackModel.tier_cap(dv, tier, airborne)
-	if f.alive and f.has_meta(&"ord_gravepost"):
+	if f.alive and (f.has_meta(&"ord_gravepost") or f.has_meta(&"ord_drag_root")):
 		dv = gravepost_speed(dv)
 		tier = ROCK
 	var live := f.alive
@@ -604,7 +604,7 @@ static func rune_push(f: Fighter, P: float, way: Vector3, lift: float, zone: Arr
 	# a school's extra push under a stagger for bolts, does not apply; a stagger is still held to knockback.stagger_dv_max)
 	var tier := tier_of(dv)
 	dv = KnockbackModel.tier_cap(dv, tier)
-	if f.alive and f.has_meta(&"ord_gravepost"):
+	if f.alive and (f.has_meta(&"ord_gravepost") or f.has_meta(&"ord_drag_root")):
 		dv = gravepost_speed(dv)
 		tier = ROCK
 	var fid := f.get_instance_id()
@@ -921,7 +921,7 @@ static func _grip(k: Knockback, f: Fighter, P: float, way: Vector3, part: VoxelP
 	if not f.alive:
 		_grip_dead(k, f, [], way * dv, P, dv, at)
 		return
-	if f.has_meta(&"ord_gravepost"):
+	if (f.has_meta(&"ord_gravepost") or f.has_meta(&"ord_drag_root")):
 		_push(k,f,P,way,Vector3.ZERO,part,at,false,null,false,true)
 		return
 	var airborne := f.in_air()

@@ -247,6 +247,12 @@ func set_mouse_preferences(prefs: Variant) -> void:
 
 
 func mouse_delta(relative: Vector2, pen_down: bool) -> Vector2:
+	if pen_down and is_instance_valid(wizard) and is_instance_valid(wizard.f) and wizard.f.has_meta(&"ord_bark_joint"):
+		var bark_hand: Variant = wizard.f.get_meta(&"ord_bark_joint")
+		if is_instance_valid(bark_hand):
+			var drawing_hand := stroke.hand if stroke!=null else wand_hand()
+			if holds_wand(drawing_hand):
+				relative *= float(bark_hand.quill_rate(wizard.f,drawing_hand))
 	return relative * (_mouse_gains.y if pen_down else _mouse_gains.x)
 
 
@@ -569,6 +575,8 @@ func _physics_process(dt: float) -> void:
 			want = atan2(d.x, d.z)
 	if not held_from("turn"):   # (a rune's control that takes his turning: Wizard holds his facing)
 		var turn_rate := deg_to_rad(Tuning.f("aim.turn_rate_deg_s"))
+		if wizard.f.has_meta(&"ord_poppy") and not wizard.f.has_meta(&"ord_clear_mind"):
+			turn_rate *= Tuning.f("combo.poppy.slow_mult")
 		if wizard.f.has_meta(&"frost_turn_rps"):
 			turn_rate = minf(turn_rate,float(wizard.f.get_meta(&"frost_turn_rps")))
 		wizard.face_yaw = rotate_toward(wizard.face_yaw, want, turn_rate * dt)
@@ -639,6 +647,8 @@ func unpress(h: int) -> void:
 ## included). The bot's only pen path (pen_to stays internal).
 func look(rel: Vector2) -> void:
 	rel *= 1.0 - arm_load
+	if is_instance_valid(wizard) and is_instance_valid(wizard.f) and wizard.f.has_meta(&"ord_poppy") and not wizard.f.has_meta(&"ord_clear_mind"):
+		rel *= Tuning.f("combo.poppy.slow_mult")
 	if drawing:
 		pen_to(pen + rel)
 	elif cam != null:

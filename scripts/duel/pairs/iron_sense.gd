@@ -32,6 +32,9 @@ static func targets(c: Node, ignore: Fighter = null) -> Array:
 	for f: Fighter in c.others():
 		if f == ignore or DuelDodge.passing(f) or (not f is Creature and c.friend(f)):
 			continue
+		for part: VoxelPart in f.parts:
+			if is_instance_valid(part) and not part.missing and not part.severed and part.has_meta(&"ord_bone_pin"):
+				list.append({"at":part.global_position,"f":f,"fitting":part})
 		var plate := armour(f)
 		if plate != null:
 			list.append({"at":plate.global_position, "f":f})

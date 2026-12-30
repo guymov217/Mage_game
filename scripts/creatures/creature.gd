@@ -799,6 +799,14 @@ func seek(goal: Vector3, speed: float, dt: float) -> void:
 	else:
 		torso.gravity_scale = 0.0
 	var desired := (offset * BRAKE_DISTANCE_RATE).limit_length(maxf(speed, 0.0))
+	if has_meta(&"ord_drag_root"):
+		desired *= Tuning.f("combo.anchored.move_mult")
+	if has_meta(&"ord_bark_joint"):
+		var bark_limitation: Variant = get_meta(&"ord_bark_joint")
+		if is_instance_valid(bark_limitation):
+			desired *= float(bark_limitation.stride_rate(self))
+	if has_meta(&"ord_sunfed"):
+		desired *= clampf(float(get_meta(&"ord_sunfed")),0.0,1.0)
 	if has_meta(&"ord_lit_half"):
 		var lamp_side: Variant = get_meta(&"ord_lit_half")
 		if is_instance_valid(lamp_side):
@@ -833,6 +841,8 @@ func face(at: Vector3, dt: float) -> void:
 	yaw = torso.global_rotation.y
 	var turn := angle_difference(yaw, atan2(offset.x, offset.z))
 	var turn_rate := TURN_RATE
+	if has_meta(&"ord_poppy") and not has_meta(&"ord_clear_mind"):
+		turn_rate *= Tuning.f("combo.poppy.slow_mult")
 	if has_meta(&"frost_turn_rps"):
 		turn_rate = minf(turn_rate,float(get_meta(&"frost_turn_rps")))
 	torso.angular_velocity = Vector3.UP * clampf(turn / dt, -turn_rate, turn_rate)

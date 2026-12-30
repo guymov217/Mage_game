@@ -74,6 +74,8 @@ static func beetle_load(w: Wizard, side: String) -> Dictionary:
 
 static func injury_tremor(w: Wizard, side: String) -> float:
 	var extra := Tuning.f("combo.iron_beetle.accuracy_drop") if not beetle_load(w,side).is_empty() else 0.0
+	if is_instance_valid(w) and is_instance_valid(w.f) and w.f.has_meta(&"ord_calm_hand"):
+		return extra
 	var fr := arm_fracture(w, side)
 	if fr >= 2:
 		return Tuning.f("injury.broken_tremor_frac")

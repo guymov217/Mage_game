@@ -89,7 +89,7 @@ func can_dash() -> bool:
 		return false
 	if f.has_meta(&"ball_chain_owner"):
 		return false
-	if f.has_meta(&"ord_iron_lift"):
+	if f.has_meta(&"ord_drag_root") or f.has_meta(&"ord_iron_lift"):
 		return false
 	return not RuneTrap.takes(f).has("dodge")
 

@@ -174,8 +174,20 @@ const JOLT_GRACE := 1.2
 const LEAN_MAX := 0.75
 var blood := 100.0
 var stamina := 100.0
-var stagger := 0.0
-var daze_t := 0.0   # rocked by a blow (a fist on the jaw): his hands and his feet answer less for a moment
+var stagger := 0.0:
+	set(value):
+		if value>stagger and has_meta(&"ord_steady_hum"):
+			var song: Node = get_meta(&"ord_steady_hum")
+			if is_instance_valid(song) and song.steadies(self):
+				return
+		stagger = value
+var daze_t := 0.0:   # rocked by a blow (a fist on the jaw): his hands and his feet answer less for a moment
+	set(value):
+		if value>daze_t and has_meta(&"ord_steady_hum"):
+			var song: Node = get_meta(&"ord_steady_hum")
+			if is_instance_valid(song) and song.steadies(self):
+				return
+		daze_t = value
 var concussion := 0.0
 var pain := 0.0
 var time := 0.0
@@ -5037,6 +5049,14 @@ func control(dt: float, inp_in: Dictionary) -> void:
 	pace_now = speed / (3.8 if sprint else 2.1)
 	var dir_f = (1.0 + 0.35 * move_local.z if move_local.z < 0.0 else 1.0) * (1.0 - 0.15 * abs(move_local.x))
 	var move_world = yaw_q * move_local * speed * dir_f
+	if has_meta(&"ord_drag_root"):
+		move_world *= Tuning.f("combo.anchored.move_mult")
+	if has_meta(&"ord_bark_joint"):
+		var bark_limitation: Variant = get_meta(&"ord_bark_joint")
+		if is_instance_valid(bark_limitation):
+			move_world *= float(bark_limitation.stride_rate(self))
+	if has_meta(&"ord_sunfed"):
+		move_world *= clampf(float(get_meta(&"ord_sunfed")),0.0,1.0)
 	if has_meta(&"ord_lit_half"):
 		var lamp_side: Variant = get_meta(&"ord_lit_half")
 		if is_instance_valid(lamp_side):
@@ -5134,7 +5154,7 @@ func control(dt: float, inp_in: Dictionary) -> void:
 		torso.apply_central_impulse(Vector3(ix.x, 0, ix.y))
 		if sprint:
 			stamina_use += 10.0 * dt
-		if inp.get("jump", false) and stamina > 15.0:
+		if inp.get("jump", false) and stamina > 15.0 and not has_meta(&"ord_drag_root"):
 			# (A man's jump: at 5 it went up a metre and more and hung there; at 3.8 it barely left the
 			# sand, user.)
 			torso.apply_central_impulse(Vector3(0, total_mass * JUMP_V * maxf(0.3, leg_avg), 0))
@@ -9947,6 +9967,13 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 			res.blocked = true
 			res.armor = true
 			res.armor_mat = "glass"
+			return res
+	if not detached and type in ["edge","point"] and part.has_meta(&"ord_bark_patch"):
+		var bark_guard: Variant = part.get_meta(&"ord_bark_patch")
+		if is_instance_valid(bark_guard) and bark_guard.catches_edge(part,lp,J):
+			res.blocked = true
+			res.armor = true
+			res.armor_mat = "wood"
 			return res
 	if not detached and type == "edge" and part.has_meta(&"ord_steel_stitch"):
 		var stitched: Variant = part.get_meta(&"ord_steel_stitch")

@@ -7,6 +7,9 @@ const METALS := ["iron", "steel", "gold", "bronze", "metal"]
 
 
 static func conductive(c: Node, f: Fighter) -> bool:
+	for part: VoxelPart in f.parts:
+		if is_instance_valid(part) and not part.missing and not part.severed and part.has_meta(&"ord_bone_pin"):
+			return true
 	if not f.has_meta(&"shiver_ice"):
 		for other in c.home._alive():
 			if not other.retired and other.has_method(&"iron_wet") and other.iron_wet(f):
