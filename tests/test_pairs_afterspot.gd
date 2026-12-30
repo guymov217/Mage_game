@@ -101,7 +101,7 @@ func _rune_allies(tag: String) -> void:
 		f.teleport(foot,true)
 		aim_at(m,me.head.global_position,1)
 		await Kit.steps(self,HZ/3)
-		var waiting := is_instance_valid(c) and not c.trap.is_empty()
+		var waiting: bool = is_instance_valid(c) and not c.trap.is_empty()
 		if t.check(waiting and not notes.has("sprung") and c.struck.is_empty(),tag+" waits with no friendly receipt"):
 			t.check(not f.in_air() and c.flat_gap(f,c.trap.at)<=float(c.trap.r),tag+" teammate actually inside")
 			for body: Fighter in [f,me]:

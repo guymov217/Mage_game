@@ -145,7 +145,7 @@ func test_the_coat_opposes_a_real_push_without_a_frozen_body_or_aim_lock() -> vo
 	if windy_paid(c,ID,"imbue"):
 		var notes: Dictionary = c.told
 		var a := f.torso.global_position
-		var aim := m.inputs[0].cam.look_dir()
+		var aim: Vector3 = m.inputs[0].cam.look_dir()
 		Knockback.push_only(f,Knockback.body_mass(f)*1.76,Vector3.BACK,a,"air")
 		await Kit.steps(self,8)
 		t.check(notes.has("braced") and notes.braced.dot(Vector3.BACK)>0.0,"actual push transferred into the ground")
