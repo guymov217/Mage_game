@@ -28,6 +28,9 @@ func test_a_moving_rival() -> void:
 
 
 
+const PuppetKick := preload("res://scripts/duel/pairs/payoff.gd")
+
+
 func _stage(case_: String) -> void:
 	var m := await duel()
 	await lane(m,6.18,5.0)
@@ -51,6 +54,9 @@ func _stage(case_: String) -> void:
 	var c := await cast_pair(m,BOOK[ID],"bolt",a,0.23,1)
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
+		var pushed := []
+		c.body_affected.connect(func(target: Fighter): pushed.append(target))
+		t.check(not notes.has("paid_off") and hits.is_empty(),"awakening does not also kick through the prop")
 		if case_=="full":
 			t.check(notes.has("full") and not notes.has("puppet") and is_instance_valid(b) and not b.broken,"a full roster keeps the fixture")
 			for busy: Node in seats:
@@ -60,6 +66,13 @@ func _stage(case_: String) -> void:
 			var pos := body.global_position
 			t.check(hits.is_empty() and body.get_meta(&"raised_by")==me.get_instance_id(),"the light did not also hit through the chair")
 			match case_:
+				"ward":
+					var ci: CasterInput = m.inputs[1]
+					ci.press(1-ci.wand_hand())
+					t.check(await until(HZ*2,func():return notes.has("ward")),"the advancing bench actually meets the rival's Ward")
+					await Kit.steps(self,3)
+					ci.unpress(1-ci.wand_hand())
+					t.check(hits.is_empty() and pushed.is_empty() and not notes.has("paid_off") and not notes.has("kicked"),"the Ward spent the charge before a kick")
 				"shade":
 					c.shade(pos+UP*0.39,1.1)
 					await Kit.steps(self,HZ/3)
@@ -80,7 +93,16 @@ func _stage(case_: String) -> void:
 				_:
 					if t.check(await until(HZ*2,func():return notes.get("kicked")==uid),"the animated matter reaches its opponent"):
 						await Kit.steps(self,3)
-						t.check(hits.size()==1 and hits.front().h.mass_kg>0.1,"one mass-bearing impact")
+						if t.check(hits.size()==1 and hits.front().h.mass_kg>0.1,"one mass-bearing impact"):
+							var h: HitEvent = hits.front().h
+							var part: VoxelPart = hits.front().part
+							t.check(part.fighter==f and h.caster_id==me.slot and h.part==String(part.part_name) and h.momentum()>0.0,"the struck limb belongs to this rival")
+							t.check(notes.get("paid_off")==f and pushed==[f],"one landed kick on this rival")
+							var marks := []
+							for child: Node in pairs_of(m).get_children():
+								if child is PuppetKick and child.f==f:
+									marks.append(child)
+							t.check(marks.size()==1 and marks[0].origin_part==part and marks[0].impact_at().is_finite(),"residue follows that same limb")
 	await Kit.close(self,m)
 
 
@@ -106,6 +128,7 @@ func test_real_prop_and_visible_stride() -> void:
 
 func test_one_real_body_impact() -> void:
 	await _stage("kick")
+	await _stage("ward")
 
 
 func test_only_the_unobstructed_held_beam_steers_the_real_doll() -> void:

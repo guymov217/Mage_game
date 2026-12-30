@@ -138,6 +138,9 @@ func smash(doll: Doll,f: Fighter,p: VoxelPart) -> bool:
 	if doll.lux<Tuning.f("combo.spotlight_puppet.min_light") or not doll._clear(p.global_position):
 		return false
 	var j := minf(left_for(f),budget*float(cfg.fight_k)*doll.weight*Tuning.f("combo.payload_share"))
+	# strike() records the target synchronously, even though the hit
+	# queue may still reject the contact. Remember the first attempt.
+	var first := not struck.has(f.get_instance_id())
 	var h := blow(f,p,p.global_position,doll.axis,j,"animation")
 	if h==null:
 		return false
@@ -146,12 +149,27 @@ func smash(doll: Doll,f: Fighter,p: VoxelPart) -> bool:
 	h.mass_kg = maxf(doll.kg,0.12)
 	h.velocity = doll.axis*j/h.mass_kg
 	eats(h,float(cfg.pit_m)*sqrt(doll.weight))
-	if not struck.has(f.get_instance_id()):
-		pay_off(f,doll.axis,float(cfg.kick_mps)*doll.weight,Ink.pay(false),"animation")
+	# A creature takes its own impact through the director. A wizard
+	# gets one bounded kick on the actual limb after this blow lands.
+	if first and not f is Creature:
+		court.hits.on_strike(h,f,p,cast_id,_kick_landed.bind(doll.axis,float(cfg.kick_mps)*doll.weight))
 	note("pressure",f.get_instance_id())
 	note("kicked",doll.origin_id)
 	cue("rock_knock",p.global_position)
 	return true
+
+
+func _kick_landed(h: HitEvent,f: Fighter,p: VoxelPart,res: Dictionary,axis: Vector3,dv: float) -> void:
+	if not targetable(f) or h.caster_id!=source.slot or not is_instance_valid(p) or p.fighter!=f or p.severed or p.missing:
+		return
+	if res.get("injured_part",0)!=p.get_instance_id() and not res.get("cloth_only",false):
+		return
+	for key: String in ["blocked","deflected","stopped","stone","clot","cocoon"]:
+		if res.get(key,false):
+			return
+	var at: Vector3 = res.get("contact_point",Vector3.INF)
+	if at.is_finite():
+		pay_off_at(f,axis,dv,Ink.pay(false),"animation",p,at)
 
 
 func try_pin(_doll: Doll,_f: Fighter) -> bool:
