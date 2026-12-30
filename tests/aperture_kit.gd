@@ -41,7 +41,7 @@ func aperture_bot(pair: String) -> void:
 
 func moving_aperture(id: String, order: String) -> void:
 	var m := await lab_match(BOOK[id])
-	await lane(m,5.0 if id=="clapstones" else 5.6,5.93 if id=="clapstones" else 5.0)
+	await lane(m,5.0 if id=="clapstones" else 5.6,5.93 if id=="clapstones" else (2.6 if id=="sprite" else 5.0))
 	var f := m.wizard(1).f
 	var hits := gravity_hits(m,f,order)
 	var ci := m.court.caster

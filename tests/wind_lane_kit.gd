@@ -11,7 +11,7 @@ func windy_ward(id: String) -> void:
 	var m := await duel({"seed":frontal_gust_seed()} if id == "backdraft_lots" else {})
 	# The side lane contains a nearer metal conductor. Keep the
 	# walking Bolt on dry floor between the two wizards.
-	await lane(m, 5.0, 2.6 if id=="feral_shock" else 5.0)
+	await lane(m, 5.0, 2.6 if id in ["feral_shock","sprite"] else 5.0)
 	var ci := m.court.caster
 	ci.press(1 - ci.wand_hand())
 	await Kit.steps(self, 22)

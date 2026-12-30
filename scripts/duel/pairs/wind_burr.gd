@@ -360,6 +360,19 @@ func stop_all() -> void:
 
 func paint(out: Array) -> void:
 	var t := 0.0 if quiet else age
+	if spec.form=="wall":
+		# The burrs unfurl into the parked balls as their actual arming time approaches.
+		var row_axis := flat_aim().cross(UP).normalized()
+		for mark: Dictionary in marks:
+			var opening := clampf((age-float(mark.born))/float(cfg.arm_s),0.0,1.0)
+			var seed: Vector3 = mark.at+UP*float(cfg.high_m)*(0.48+0.52*opening)
+			out.append(VoxelShape.cube(seed,0.24,MOSS,0.56))
+			for tooth in 8:
+				var angle := TAU*tooth/8.0+0.46*t
+				var spine := row_axis*cos(angle)+UP*sin(angle)
+				var tip := seed+spine*(0.22+0.26*opening)
+				Ink.line(out,seed,tip,0.075,THORN if tooth%2 else MOSS,0.46)
+				Ink.line(out,tip,tip+spine.cross(flat_aim())*0.14-spine*0.061,0.064,TIP,1.0)
 	for q: Dictionary in gates:
 		var a: Vector3 = q.at
 		var r := clampf(float(q.r),0.34,0.91)

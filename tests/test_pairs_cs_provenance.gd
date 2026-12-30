@@ -250,7 +250,7 @@ func _crowded(id: String) -> void:
 
 func _guarded_credit(id: String) -> void:
 	var m := await duel()
-	await lane(m, 5.86, 5.0)
+	await lane(m, 5.86, 2.6 if id=="sprite" else 5.0)
 	var ci := m.court.caster
 	var cs: Caster = m.casters[1]
 	var own := m.wizard(0).f

@@ -29,7 +29,7 @@ func test_a_moving_rival() -> void:
 
 func _spark(case_: String) -> void:
 	var m := await duel()
-	await lane(m,6.21,5.0)
+	await lane(m,6.21,2.6 if case_ in ["wet","dry"] else 5.0)
 	var f := m.wizard(1).f
 	f.set_armor_pieces([])
 	if case_!="dry":
@@ -109,7 +109,7 @@ func test_gravity_does_not_pass_through_a_wall_to_the_sprite() -> void:
 
 func test_a_dry_steel_plate_conducts_before_contact() -> void:
 	var m := await duel()
-	await lane(m,6.21,5.0)
+	await lane(m,6.21,2.6)
 	var f := m.wizard(1).f
 	f.set_armor_pieces(["lorica","manica"])
 	await Kit.steps(self,6)

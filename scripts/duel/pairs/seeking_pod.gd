@@ -314,6 +314,21 @@ func stop_all() -> void:
 
 func paint(out: Array) -> void:
 	var t := 0.0 if quiet else age
+	if spec.form=="wall":
+		# A pair of sepals opens around the seed at each real emergence point.
+		var row_axis := flat_aim().cross(UP).normalized()
+		for mark: Dictionary in marks:
+			var opening := clampf((age-float(mark.born))/float(cfg.arm_s),0.0,1.0)
+			var base: Vector3 = mark.at+UP*0.08
+			var bud := base+UP*float(cfg.high_m)*(0.34+0.61*opening)
+			Ink.line(out,base,bud,0.084,FERN,0.42)
+			out.append(VoxelShape.cube(bud,0.20,DEW,1.05))
+			for hand: int in [-1,1]:
+				var wing := row_axis*float(hand)
+				var leaf := bud+wing*(0.17+0.21*opening)-UP*0.13
+				Ink.line(out,bud-UP*0.32,leaf,0.096,FERN)
+				Ink.line(out,leaf,bud+UP*0.34+wing*0.11,0.076,PLUM,0.8)
+				Ink.line(out,bud+UP*0.34+wing*0.11,bud+UP*0.53,0.071,LILAC,0.9)
 	for q: Dictionary in gates:
 		var axis: Vector3 = q.n if not q.n.is_zero_approx() else UP
 		var u := 1.44 if q.mode=="mother" else 1.0

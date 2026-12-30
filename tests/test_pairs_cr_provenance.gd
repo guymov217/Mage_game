@@ -126,6 +126,9 @@ func _credit_contact(d: CreatureDirector, w: Dictionary, credit: Dictionary) -> 
 			return
 		credit.receiver=receiver.get_instance_id()
 		credit.actor=actor.get_instance_id()
+		if credit.id=="mooring":
+			# Living Scale samples the payload polarity from this paid stroke.
+			credit.scale = Tuning.f("size.payload_step_down" if paid.ev.result.glyphs[1].polarity==RecognitionResult.Polarity.REVERSED else "size.payload_step_up")
 		for e: Dictionary in actor.home.room.waiting:
 			if e.a!=receiver or e.cast!=actor or e.id!=w.trial or e.J<=0.0:
 				continue
@@ -163,7 +166,7 @@ func _rider(notes: Dictionary, credit: Dictionary, uid: int, coat: bool) -> bool
 			return credit.school=="levitation" and notes.get("scale_hit")==1.0 \
 				and (not notes.has("boosted") or (notes.boosted==uid and _point_record(notes,"impulse")))
 		"mooring":
-			return credit.school=="life" and hit.get_meta(&"living_scale",0)==credit.actor and notes.get("scale_hit")==1.0
+			return credit.school=="life" and hit.get_meta(&"living_scale",0)==credit.actor and notes.get("scale_hit")==credit.scale
 		"seeking_pod":
 			return credit.school=="levitation" and notes.get("scale_hit")==1.0 and (not notes.has("intercepted") or notes.intercepted==uid)
 	return false
@@ -208,7 +211,14 @@ func _crowded(id: String) -> void:
 		await shut(d)
 		return
 	var axis := near_.brain.gaze_axis().slide(UP).normalized()
-	f.teleport(near_.pos().slide(UP) + axis * 1.09, true)
+	if id in ["gullet","blink_beast"]:
+		# Moving the wearer across the room tears the real shoulder pet
+		# loose. Bring the intact bystander to that same spacing instead.
+		var pose := near_.torso.global_transform
+		pose.origin = d.player().slide(UP) + UP * near_.pos().y - axis * 1.09
+		near_.set_pose(pose)
+	else:
+		f.teleport(near_.pos().slide(UP) + axis * 1.09, true)
 	await Kit.steps(self, 3)
 	var enemy := d.spawn("alchemy_toad", d.player().slide(UP) + UP * near_.pos().y + axis * 1.43)
 	await Kit.steps(self, 2)

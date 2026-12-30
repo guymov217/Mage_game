@@ -32,6 +32,11 @@ func _plate(case_: String) -> void:
 	await lane(m,5.76,5.0)
 	var f := m.wizard(1).f
 	f.set_armor_pieces([] if case_=="cloth" else ["lorica","manica"])
+	if case_!="cloth":
+		# A front-facing wand hand parks the Bolt before the chest can
+		# enter the column. Present the back of the worn lorica.
+		aim_at(m,f.torso.global_position+Vector3.RIGHT*3.0,1)
+		await Kit.steps(self,HZ)
 	await Kit.steps(self,6)
 	var hits := gravity_hits(m,f,ORDER)
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
@@ -43,6 +48,7 @@ func _plate(case_: String) -> void:
 		elif t.check(await until(HZ*2,func():return notes.has("on_toes")),"real iron pulls on its wearer"):
 			var dash := DuelDodge.of_fighter(f)
 			var s: Dictionary = c.toes[f.get_instance_id()]
+			t.check(s.f==f and s.p.fighter==f and c._under(s.gate,f,s.p),"worn iron is inside this live column")
 			t.check(f.get_meta(&"ord_iron_lift")==c and f.get_meta(&"ord_brace_gap")==c,"the same receiver owns both restrictions")
 			t.check(notes.has("lift") and s.kg>0.0 and not m.wizard(1).jump(),"weighted plate tugs upward with no jump")
 			if is_instance_valid(dash):

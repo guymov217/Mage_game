@@ -241,9 +241,21 @@ func _sweep_loss(witness: Dictionary, a) -> bool:
 
 
 ## Every form of `ids` on a man: it moves him, takes matter, and leaves him alive.
+func _dh_diagnostic_form(id: String, kind: String, form: String) -> bool:
+	if not "--diag-cases-only" in OS.get_cmdline_user_args() or not OS.has_environment("ORDAN_DH_FORMS"):
+		return true
+	var key := id + "/" + kind + "/" + form
+	if not key in OS.get_environment("ORDAN_DH_FORMS").split(","):
+		return false
+	print("DH_FORM ", key)
+	return true
+
+
 func forms_on_a_man(ids: Array) -> void:
 	for id: String in ids if ONLY == "" else [ONLY]:
 		for form: String in Pairs.forms_of(BOOK[id]):
+			if not _dh_diagnostic_form(id, "duel", form):
+				continue
 			await _form(id, form)
 
 
@@ -316,6 +328,10 @@ func _form(id: String, form: String) -> void:
 		# The three delayed exits fan out at a fixed distance from the caster.
 		close_gap = float(Tuning.value("lab.recall").blast_m)
 		open_gate = true
+	# A wall hunter unfolds off-axis. Blink Beast also needs an open
+	# flank for its announced exit. Keep the actual hull and sight checks.
+	if (id=="gullet" and form=="wall") or (id=="blink_beast" and form in ["bolt","beam","wall","rune","raise"]):
+		open_gate = true
 	await lane(m, 3.24 if short_well else (close_gap if form in ["burst", "nova"] else (guard_gap if guarding else 5.0)), 5.93 if wide_exit or (id in ["clapstones","junk_heap"] and form!="imbue") or (id=="steered_prop" and form not in ["imbue","wall"]) else (5.0 if open_gate else 2.6))
 	var f := m.wizard(1).f
 	var me := m.wizard(0).f
@@ -362,6 +378,12 @@ func _form(id: String, form: String) -> void:
 		# returning flame or blade down the open lane.
 		spot = foot - (Vector3.RIGHT if id in ["backdraft", "rear_edge"] else Vector3(1.6, 0, 0.8))
 		if id in ["sawgrass","implosion","wound_siphon","pantry_thorns"]:
+			spot = foot - Vector3.RIGHT * 0.73
+		# The stationary mine has no pursuit target at rest. The pod
+		# travels 1.27 m forward from its mother. Aim both down the lane.
+		if id=="momentum_mine":
+			spot = foot - Vector3.RIGHT * 0.32
+		if id=="seeking_pod":
 			spot = foot - Vector3.RIGHT * 0.73
 		if id=="steered_prop":
 			# This Raise follows the held reticle.
@@ -560,6 +582,8 @@ func forms_on_a_beast(ids: Array) -> void:
 	for id: String in ids if ONLY == "" else [ONLY]:
 		for form: String in Pairs.forms_of(BOOK[id]):
 			if form in ["bolt", "imbue"]:      # (the Bolt has its own tests; a Mantle answers whoever strikes its owner)
+				continue
+			if not _dh_diagnostic_form(id, "toad", form):
 				continue
 			var d := await room("alchemy_toad")
 			var a: Creature = d.active[0]
@@ -769,7 +793,7 @@ func distinct_walls(batch: Array) -> void:
 	for id: String in batch:
 		var m := await _pair_match(id)
 		# Off-axis introductions need a clear landing outside the column row.
-		await lane(m, 7.0, 5.0 if id in ["wyrm","size_thief","skater","retriever","mantis","iron_beetle","locked_fold","juggler","fish","mender","shuffle_pack","flanker"] else 2.6)
+		await lane(m, 7.0, 5.0 if id in ["wyrm","size_thief","skater","retriever","mantis","iron_beetle","locked_fold","juggler","fish","mender","shuffle_pack","flanker","gullet","blink_beast"] else 2.6)
 		if id in ["borrowed_coat","lane_spinner"] or id=="junk_heap":
 			_approach_stock(m.court,foot_of(m.wizard(0).f),Vector3.RIGHT)
 			await Kit.steps(self,2)
@@ -807,6 +831,10 @@ func distinct_walls(batch: Array) -> void:
 					mask[Vector2i(x, y)] = true
 		t.check(mask.size() > 10, id + " has a visible silhouette")
 		for other: String in masks:
+			# A focused rerun keeps its original unmodified comparisons.
+			if "--diag-cases-only" in OS.get_cmdline_user_args() and OS.has_environment("ORDAN_DH_MASKS"):
+				if not (id + "/" + other) in OS.get_environment("ORDAN_DH_MASKS").split(","):
+					continue
 			var prior: Dictionary = masks[other]
 			var common := 0
 			for cell: Vector2i in mask:

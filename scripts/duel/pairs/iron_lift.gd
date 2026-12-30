@@ -202,6 +202,18 @@ func stop_all() -> void:
 
 func paint(out: Array) -> void:
 	super(out)
+	if spec.form=="wall":
+		# Raise the same horseshoe and lit pole tips carried by the live magnetic orb.
+		var row_axis := flat_aim().cross(UP).normalized()
+		for mark: Dictionary in marks:
+			var opening := clampf((age-float(mark.born))/float(cfg.arm_s),0.0,1.0)
+			var crown: Vector3 = mark.at+UP*(float(cfg.high_m)*opening+0.38)
+			Ink.line(out,crown-row_axis*0.31,crown+row_axis*0.31,0.125,CORE,0.73)
+			for hand: int in [-1,1]:
+				var end := crown+row_axis*0.31*float(hand)
+				var pole := end-UP*(0.16+0.24*opening)
+				Ink.line(out,end,pole,0.115,CORE,0.75)
+				out.append(VoxelShape.cube(pole,0.158,LILAC,1.31))
 	for q: Dictionary in gates:
 		if q.mode=="fall":
 			continue

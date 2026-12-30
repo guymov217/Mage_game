@@ -28,8 +28,11 @@ func test_a_moving_rival() -> void:
 
 
 func _float(case_: String) -> void:
-	var m := await duel()
-	await lane(m,6.43,5.0)
+	var m: DuelMatch = await lab_match(BOOK[ID]) if case_=="rod" else await duel()
+	if case_=="rod":
+		await lane(m,5.0,2.6)
+	else:
+		await lane(m,6.43,5.0)
 	var f := m.wizard(1).f
 	var me := m.wizard(0).f
 	me.set_armor_pieces([])
@@ -37,7 +40,11 @@ func _float(case_: String) -> void:
 	var hits := gravity_hits(m,f,ORDER)
 	var form := "raise" if case_=="rod" else "bolt"
 	var y := f.torso.global_position.y
-	var c := await cast_pair(m,BOOK[ID],form,f.torso.global_position)
+	var at := f.torso.global_position
+	if case_=="rod":
+		at.y = 0.0
+		at -= Vector3(1.6,0,0.8)
+	var c := await cast_pair(m,BOOK[ID],form,at)
 	if windy_paid(c,ID,form):
 		var notes: Dictionary = c.told
 		if t.check(await until(HZ*2,func():return notes.has("floating")),"a real arc starts weightlessness"):
@@ -75,7 +82,7 @@ func test_earth_takes_the_charge() -> void:
 
 func test_a_nearby_plated_caster_can_be_the_conductor() -> void:
 	var m := await duel()
-	await lane(m,3.14,5.0)
+	await lane(m,3.14,2.6)
 	var f := m.wizard(1).f
 	var me := m.wizard(0).f
 	me.set_armor_pieces(["lorica"])
@@ -84,6 +91,7 @@ func test_a_nearby_plated_caster_can_be_the_conductor() -> void:
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
 		if t.check(await until(HZ,func():return notes.has("iron")),"visible worn plate supplies the pull"):
+			t.check(not c.drifters.is_empty() and is_instance_valid(c.drifters[0].plate) and c.drifters[0].plate.fighter==me,"the caster owns this plate")
 			t.check((notes.iron as Vector3).distance_to(me.torso.global_position)<0.84,"the conductor is on the caster")
 			me.set_armor_pieces([])
 			await Kit.steps(self,3)

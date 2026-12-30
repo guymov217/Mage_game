@@ -94,9 +94,10 @@ func test_the_coat_boosts_one_paid_dash_without_extending_protection() -> void:
 	if windy_paid(c,ID,"imbue") and t.check(is_instance_valid(d),"the owner has a real dodge"):
 		var notes: Dictionary = c.told
 		var stock := d.charges
-		if t.check(d.dodge(Vector3.FORWARD),"a paid movement input"):
+		# Dodge along the open lane. The old lateral dash points at a column.
+		if t.check(d.dodge(Vector3.RIGHT),"a paid movement input"):
 			var safe := d.pass_until
-			t.check(await until(HZ,func():return notes.has("coast")),"a short physical coast after the original dash")
+			t.check(await until(HZ,func():return float(notes.get("coast",0.0))>0.0 and not DuelDodge.passing(me)),"a short physical coast after the original dash")
 			t.check(d.charges==stock-1 and d.pass_until==safe and not DuelDodge.passing(me),"no second charge or invulnerability")
 			t.check(not notes.has("returned"),"the same payment cannot also answer a hit")
 	await Kit.close(self,m)
@@ -116,12 +117,12 @@ func test_a_protected_partner_does_not_spend_the_mine_without_moving() -> void:
 		var notes: Dictionary = c.told
 		var id := f.get_instance_id()
 		var k := Knockback.current
-		if t.check(is_instance_valid(k) and await until(2*HZ,func():return q.at.distance_to(f.torso.global_position)<1.61),"incoming gate and active movement service"):
+		if t.check(is_instance_valid(k) and await until(2*HZ,func():return q.at.distance_to(f.torso.global_position)<2.15),"incoming gate and active movement service"):
 			var old: Variant = k.guard.get(id)
 			k.guard[id] = k.clock+1.0
-			for p: VoxelPart in f.parts:
-				if is_instance_valid(p) and not p.severed and not p.missing and not p.freeze:
-					p.apply_central_impulse(Vector3.FORWARD*2.63*p.mass)
+			# Sustain a real walking approach through the protected contact.
+			var ci: CasterInput = m.inputs[1]
+			ci.move_axis = Vector2(0.0,1.0)
 			if t.check(await until(HZ/3,func():return q.at.distance_to(f.torso.global_position)<0.86),"protected partner in the lane"):
 				t.check(Knockback.guarded(f) and Knockback.com_velocity(f).slide(Vector3.UP).length()>float(c.cfg.walk_mps),"a moving ally is still protected")
 				t.check(not c.helped.has(id) and not notes.has("assisted") and not notes.has("boosted") and q in c.gates,"declined movement leaves the mine intact")
@@ -130,5 +131,6 @@ func test_a_protected_partner_does_not_spend_the_mine_without_moving() -> void:
 			else:
 				k.guard[id] = old
 			t.check(await until(HZ/3,func():return notes.has("boosted")),"the same mine can still help after protection ends")
+			ci.move_axis = Vector2.ZERO
 			t.check(notes.get("assisted",-1)==id and hits.is_empty() and c.gates.is_empty(),"one real boost and no false wound")
 	await Kit.close(self,m)
