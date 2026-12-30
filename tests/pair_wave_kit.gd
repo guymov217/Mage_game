@@ -250,6 +250,9 @@ func _form(id: String, form: String) -> void:
 	# The False Gate mouth bends 0.97 m towards the column. At z=5,
 	# its 0.53 m footing check falls on the z=3.5 column itself.
 	var wide_exit := (id in ["false_gate","recall"] and form=="nova") or (id=="wound_siphon" and form in ["bolt","beam","burst","raise","rune"]) or (id=="implosion" and form=="raise")
+	if id=="wound_siphon" and form=="burst":
+		# Meet the middle aperture at its actual travel distance.
+		close_gap = float(Tuning.value("lab.wound_siphon").blast_m)
 	if id=="recall" and form=="burst":
 		# The three delayed exits fan out at a fixed distance from the caster.
 		close_gap = float(Tuning.value("lab.recall").blast_m)

@@ -81,6 +81,10 @@ func _under(q: Dictionary) -> void:
 
 
 func unfold(q: Dictionary) -> void:
+	if spec.form=="wall":
+		# A wall can receive a later entrant, like Gaze Tunnel. A real
+		# seat takes over its own expiry and the cast still marks struck.
+		q.end = age+minf(1.67,spec.duration_s)
 	_under(q)
 
 
