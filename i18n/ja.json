@@ -1095,5 +1095,8 @@
  "The lens resizes targets and shots from either side.": "レンズは敵味方の標的や弾の大きさを変える。",
  "The glove hits twice. The second punch can launch a wizard.": "グローブがパンチを二発繰り出す。二発目で魔法使いが吹き飛ぶことがある。",
  "A Bolt can bank off nearby metal before its surprise hit.": "魔弾が近くの金属に跳ね返り、不意打ちを食らわせることがある。",
- "The iron reveals its trick when it sticks.": "鉄片が刺さると、仕掛けが明らかになる。"
+ "The iron reveals its trick when it sticks.": "鉄片が刺さると、仕掛けが明らかになる。",
+ "Keep running and the bell will fling you forward. Stop to brake.": "走り続けると鐘に前方へ吹き飛ばされる。立ち止まってブレーキをかけよう。",
+ "The bell shatters on contact and leaves a shard.": "鐘は当たると砕け、破片が残る。",
+ "Run across the keys and they kick you sideways. Cross slowly.": "鍵盤の上を走ると横に弾き飛ばされる。ゆっくり渡ろう。"
 }

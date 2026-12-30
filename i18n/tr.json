@@ -1095,5 +1095,8 @@
  "The lens resizes targets and shots from either side.": "Mercek iki tarafın da hedef ve atış boyutlarını değiştirir.",
  "The glove hits twice. The second punch can launch a wizard.": "Eldiven iki kez vurur. İkinci yumruk büyücüyü havaya savurabilir.",
  "A Bolt can bank off nearby metal before its surprise hit.": "Mızrak yakındaki bir metalden sekip düşmanı hazırlıksız yakalayabilir.",
- "The iron reveals its trick when it sticks.": "Demir, hedefe saplanınca numarasını gösterir."
+ "The iron reveals its trick when it sticks.": "Demir, hedefe saplanınca numarasını gösterir.",
+ "Keep running and the bell will fling you forward. Stop to brake.": "Koşmaya devam edersen çan seni öne savurur. Fren yapmak için dur.",
+ "The bell shatters on contact and leaves a shard.": "Çan çarpınca kırılır ve geride bir kıymık bırakır.",
+ "Run across the keys and they kick you sideways. Cross slowly.": "Tuşların üzerinden koşarsan seni yana fırlatırlar. Yavaşça geç."
 }

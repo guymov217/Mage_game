@@ -370,3 +370,50 @@ func test_ringside_effects_follow_the_language_and_the_form() -> void:
 			var translated := Book.effect(keys[english])
 			t.check(not translated.is_empty() and (english == translated) == (locale[0] == "en"), str(locale[0]) + " learned hint " + english)
 	Loc.apply(prev)
+
+
+func test_echo_guide_after_a_real_entry() -> void:
+	var prev := Loc.code()
+	Loc.apply("en")
+	for subject: String in ["alchemy", "sound"]:
+		var ev := CastEvent.new()
+		ev.spec = SpellSpec.new()
+		ev.spec.subject = subject
+		ev.spec.payload = "sound" if subject == "alchemy" else "alchemy"
+		ev.spec.form = "bolt"
+		ev.spec.quality = RecognitionResult.Quality.CLEAN
+		ev.set_meta(&"field_cast", true)
+		var row := Recorder.trial(ev, "body")
+		var guide := Book.effect(row)
+		t.check(guide.contains("Stop to brake" if subject == "alchemy" else "Cross slowly"), "a paid encounter reveals the right counter for this order")
+		var pages := Book.entries().filter(func(item): return item.key == row.key)
+		if t.check(pages.size() == 1, "one entry for this order"):
+			t.eq(Book.effect(pages[0]), guide, "reopen the correct page")
+		t.eq(Book.effect(Recorder.trial(ev, "ward")), "Ward", "a blocked cast stays blocked")
+		t.eq(Book.effect(Recorder.trial(ev, "")), "", "a miss never reveals a tactic")
+		row.effect = String(Grammar.school(subject).damage).capitalize()
+		t.eq(Book.effect(row), guide, "the old generic label gives way to the tactic")
+		row.effect = "Impact"
+		t.eq(Book.effect(row), "Impact", "keep a specific observation")
+	Loc.apply(prev)
+
+
+func test_echo_guides_follow_order_form_and_language() -> void:
+	var prev := Loc.code()
+	Loc.apply("en")
+	var keys := {}
+	for form: String in Book.FIELD_FORMS:
+		var bell := {"subject":"alchemy", "payload":"sound", "form":form, "state":"known", "surface":"body"}
+		var lane := {"subject":"sound", "payload":"alchemy", "form":form, "state":"known", "surface":"body"}
+		var fragile := form in ["nova", "rune"]
+		t.check(Book.effect(bell).contains("shatters" if fragile else "fling you forward"), form + " bell behaviour")
+		t.check(Book.effect(lane).contains("sideways"), form + " piano direction")
+		keys[Book.effect(bell)] = bell
+		keys[Book.effect(lane)] = lane
+	t.eq(keys.size(), 3, "break, launch and piano")
+	for locale: Array in Loc.LANGS:
+		Loc.apply(locale[0])
+		for english: String in keys:
+			var line := Book.effect(keys[english])
+			t.check(not line.is_empty() and (english == line) == (locale[0] == "en"), str(locale[0]) + " echo tactic")
+	Loc.apply(prev)

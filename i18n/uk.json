@@ -1095,5 +1095,8 @@
  "The lens resizes targets and shots from either side.": "Лінза змінює розмір цілей і снарядів обох сторін.",
  "The glove hits twice. The second punch can launch a wizard.": "Рукавиця б’є двічі. Другий удар може підкинути мага в повітря.",
  "A Bolt can bank off nearby metal before its surprise hit.": "Спис може відскочити від металу поблизу й ударити зненацька.",
- "The iron reveals its trick when it sticks.": "Залізо розкриває свій секрет, коли впивається в ціль."
+ "The iron reveals its trick when it sticks.": "Залізо розкриває свій секрет, коли впивається в ціль.",
+ "Keep running and the bell will fling you forward. Stop to brake.": "Якщо бігтимеш далі, дзвін жбурне тебе вперед. Зупинися, щоб загальмувати.",
+ "The bell shatters on contact and leaves a shard.": "Від удару дзвін розбивається й залишає уламок.",
+ "Run across the keys and they kick you sideways. Cross slowly.": "Побіжиш по клавішах — тебе відкине вбік. Іди повільно."
 }

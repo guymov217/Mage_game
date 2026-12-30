@@ -1095,5 +1095,8 @@
  "The lens resizes targets and shots from either side.": "렌즈가 양쪽의 대상과 투사체 크기를 바꾼다.",
  "The glove hits twice. The second punch can launch a wizard.": "글러브가 두 번 친다. 두 번째 주먹에 마법사가 날아갈 수 있다.",
  "A Bolt can bank off nearby metal before its surprise hit.": "마력탄이 근처 금속에 튕겨 적을 기습할 수 있다.",
- "The iron reveals its trick when it sticks.": "쇳조각이 박히면 숨겨진 효과가 드러난다."
+ "The iron reveals its trick when it sticks.": "쇳조각이 박히면 숨겨진 효과가 드러난다.",
+ "Keep running and the bell will fling you forward. Stop to brake.": "계속 달리면 종이 앞쪽으로 날려 버린다. 멈춰 서서 제동을 걸자.",
+ "The bell shatters on contact and leaves a shard.": "종이 닿는 순간 깨져 파편이 남는다.",
+ "Run across the keys and they kick you sideways. Cross slowly.": "건반 위를 달리면 옆으로 튕겨 나간다. 천천히 건너자."
 }

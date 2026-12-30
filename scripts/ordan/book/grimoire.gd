@@ -249,6 +249,11 @@ static func _ap_effect(pair: String, form: String, inverse: bool) -> String:
 			if form == "bolt":
 				return Loc.t("A Bolt can bank off nearby metal before its surprise hit.")
 			return Loc.t("The iron reveals its trick when it sticks.")
+		"alchemy+sound":
+			if form not in ["nova", "rune"]: return Loc.t("Keep running and the bell will fling you forward. Stop to brake.")
+			return Loc.t("The bell shatters on contact and leaves a shard.")
+		"sound+alchemy":
+			return Loc.t("Run across the keys and they kick you sideways. Cross slowly.")
 		"necromancy+size":
 			if form == "nova":
 				return Loc.t("Shrinks nearby foes without raising bones.")
@@ -288,23 +293,24 @@ static func effect(row: Dictionary) -> String:
 	var observed := _text(row.get("effect"), 240)
 	# Older and relayed entries can carry just a generic damage or
 	# placement label. Keep real observations, especially blocked hits.
-	if row.subject == "metal" and row.get("payload", "") in ["animation", "chaos"]:
+	var pair_key: String = row.subject + "+" + row.get("payload", "")
+	if pair_key in ["metal+animation", "metal+chaos", "alchemy+sound", "sound+alchemy"]:
 		if row.get("outcome", "known") != "known":
 			return ""
 		if row.get("surface") == "ward":
 			return Loc.t("Ward")
-		if observed in ["Wall raised", "Rune carved", "Ground reshaped", "Weapon imbued", String(Grammar.school("metal").get("damage", "")).capitalize()]:
+		if observed in ["Wall raised", "Rune carved", "Ground reshaped", "Weapon imbued", String(Grammar.school(row.subject).get("damage", "")).capitalize()]:
 			observed = ""
 	if not observed.is_empty():
 		return Loc.t(observed)
-	var guide := _ap_effect(row.subject + "+" + row.get("payload", ""), row.form, row.get("inverse") is bool and row.inverse)
+	var guide := _ap_effect(pair_key, row.form, row.get("inverse") is bool and row.inverse)
 	if not guide.is_empty():
 		if row.get("outcome", "known") != "known":
 			return ""
 		return Loc.t("Ward") if row.get("surface") == "ward" else guide
 	# The ordinary hit must not explain a technique before it happens.
 	if row.get("surface") == "body":
-		match FIELD_IDS.get(row.subject + "+" + row.get("payload", ""), ""):
+		match FIELD_IDS.get(pair_key, ""):
 			"icicle_pin": return Loc.t("A spike of ice pierces the target.")
 			"leech_flow": return Loc.t("A seed strikes the target.")
 			"pulse_step": return Loc.t("A surge of water crackles with lightning.")

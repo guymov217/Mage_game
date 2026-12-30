@@ -3433,5 +3433,14 @@
  ],
  "The iron reveals its trick when it sticks.": [
   "scripts/ordan/book/grimoire.gd:251"
+ ],
+ "Keep running and the bell will fling you forward. Stop to brake.": [
+  "scripts/ordan/book/grimoire.gd:253"
+ ],
+ "The bell shatters on contact and leaves a shard.": [
+  "scripts/ordan/book/grimoire.gd:254"
+ ],
+ "Run across the keys and they kick you sideways. Cross slowly.": [
+  "scripts/ordan/book/grimoire.gd:256"
  ]
 }
