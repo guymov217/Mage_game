@@ -43,7 +43,7 @@ func _float(case_: String) -> void:
 	var at := f.torso.global_position
 	if case_=="rod":
 		at.y = 0.0
-		at -= Vector3(1.6,0,0.8)
+		at -= Vector3(1.0,0,0.5)
 	var c := await cast_pair(m,BOOK[ID],form,at)
 	if windy_paid(c,ID,form):
 		var notes: Dictionary = c.told
@@ -52,7 +52,7 @@ func _float(case_: String) -> void:
 				c.felt(case_,f.torso.global_position,0.47,1.0,c.ev.tip)
 				t.check(notes.get("released")==case_ and c.drifters.is_empty(),"the opponent removes the pull without a second control")
 			elif case_=="rod":
-				t.check(await until(HZ,func():return notes.has("iron")),"the paid post is a grounded destination")
+				t.check(await until(HZ,func():return notes.has("iron")) and notes.has("post") and notes.iron==notes.post+Vector3.UP*1.05,"the paid post is a grounded destination")
 				t.check(await until(HZ,func():return notes.has("jolt")),"touching the actual rod has a second cost")
 			else:
 				t.check(await until(HZ,func():return f.torso.global_position.y>y+0.15),"a free body actually lifts off the ground")

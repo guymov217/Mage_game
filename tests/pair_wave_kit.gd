@@ -320,7 +320,9 @@ func _form(id: String, form: String) -> void:
 		guard_gap = 1.57
 	# The False Gate mouth bends 0.97 m towards the column. At z=5,
 	# its 0.53 m footing check falls on the z=3.5 column itself.
-	var wide_exit := (id in ["false_gate","recall"] and form=="nova") or (id=="wound_siphon" and form in ["bolt","beam","burst","raise","rune"]) or (id in ["implosion","pantry_thorns"] and form=="raise")
+	# Blink's first flank is 2.27 * sin(0.704) m toward the column.
+	# Its Rune entrant must reach and hold an open stance through the warning.
+	var wide_exit := (id=="blink_beast" and form=="rune") or (id in ["false_gate","recall"] and form=="nova") or (id=="wound_siphon" and form in ["bolt","beam","burst","raise","rune"]) or (id in ["implosion","pantry_thorns"] and form=="raise")
 	if id=="wound_siphon" and form=="burst":
 		# Meet the middle aperture at its actual travel distance.
 		close_gap = float(Tuning.value("lab.wound_siphon").blast_m)
@@ -369,7 +371,7 @@ func _form(id: String, form: String) -> void:
 		f.teleport(foot + Vector3.RIGHT * 2.0, true)
 	if form == "rune":
 		# The water rune alone can reach beyond 2.4 m. Start in the opposite lane.
-		if id in ["late_arc","barrel_skid","steered_prop","junk_heap"]:
+		if id in ["late_arc","barrel_skid","steered_prop","junk_heap","blink_beast"]:
 			_arc_stance(f, foot + Vector3(0, 0, -4.4))
 		else:
 			f.teleport(foot + Vector3(0, 0, -4.4), true)
@@ -451,7 +453,7 @@ func _form(id: String, form: String) -> void:
 				# Cross beyond the centre so the rolling barrel has a
 				# horizontal heading before its jet starts.
 				_arc_stance(f,foot+Vector3.RIGHT*0.76)
-			elif id in ["late_arc","steered_prop","junk_heap"]:
+			elif id in ["late_arc","steered_prop","junk_heap","blink_beast"]:
 				_arc_stance(f, foot)
 			else:
 				f.teleport(foot, true)
