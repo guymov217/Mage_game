@@ -36,7 +36,6 @@ func test_coat_sender_identity_and_bystander() -> void:
 	await Kit.steps(self,3)
 	var c: Node = pairs_of(m).last
 	if t.check(paid and hook.blood_debt>0.0 and hook.mana_before==hook.mana_after and is_instance_valid(c) and c.ev==hook and c.coat>0.0,"seat one paid the original Red Veil Imbue") and windy_paid(c,ID,"imbue"):
-		print("VEIL_HOOK ",own.slot," ",hook.spec.form," debt ",hook.blood_debt)
 		var notes: Dictionary = c.told
 		var applied := []
 		var contacts := []
@@ -57,14 +56,12 @@ func test_coat_sender_identity_and_bystander() -> void:
 		var start: int = m.casters[1].events.size()
 		await rival_casts(m,BOOK[ID])
 		var shot: CastEvent = m.casters[1].last_event
-		print("VEIL_BOLT ",m.casters[1].events.size()-start," ",shot.spec.form if shot!=null and shot.spec!=null else "none"," ",contacts)
 		if t.check(shot!=null and shot!=before and shot!=hook and shot.stroke!=null and shot.spec!=null
 				and shot.caster==m.casters[1].wizard and m.casters[1].events.size()==start+1
 				and shot.blood_debt>0.0 and shot.mana_after==shot.mana_before and shot.spec.form=="bolt"
 				and shot.spec.subject+"+"+shot.spec.payload==ORDER,"paid Red Veil Bolt from seat two"):
 			var reached := await until(HZ,func():return notes.get("returned",-1)==attacker)
 			await Kit.steps(self,12)
-			print("VEIL_REPLY ",contacts," ",notes.keys()," ",applied)
 			t.check(reached and notes.has("shed") and notes.get("pressure")==attacker and notes.get("sender")==foe and applied==[attacker],"one return to the original shooter")
 			t.check(contacts==["incoming","return"],"the incoming Bolt and one physical counter landed in order")
 	await Kit.close(self,m)

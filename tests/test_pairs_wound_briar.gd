@@ -160,7 +160,6 @@ func test_a_real_plate_or_ward_prevents_the_seed() -> void:
 			var notes: Dictionary = c.told
 			await Kit.steps(self,HZ)
 			var intercepted: bool = notes.has("ward") if ward else notes.get("plate",-1)==f.get_instance_id()
-			print("BRIAR_GUARD ward=",ward," marks=",notes.keys())
 			t.check(intercepted and not notes.has("sprout"),"an intact interception cannot host wood")
 		await Kit.close(self,m)
 
