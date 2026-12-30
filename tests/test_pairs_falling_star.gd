@@ -119,12 +119,12 @@ func test_shadow_stops_the_glaring_light_without_removing_the_falling_mass() -> 
 
 func test_warning_illuminates_a_real_smoke_bank_before_contact() -> void:
 	var m := await duel()
-	await lane(m,6.1,5.0)
+	await lane(m,5.94,5.93)
 	var f := m.wizard(1).f
 	var smoke := await cast_pair(m,BOOK.rolling_smoke,"wall",f.torso.global_position)
 	if windy_paid(smoke,"rolling_smoke","wall"):
 		var mists: Dictionary = smoke.told
-		var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
+		var c := await cast_pair(m,BOOK[ID],"bolt",foot_of(f)-Vector3.RIGHT*0.65,0.23,1)
 		if windy_paid(c,ID,"bolt") and t.check(c.marks.size()==1 and is_instance_valid(smoke),"star cast above an existing bank"):
 			var q: Dictionary = c.marks[0]
 			# The fifth argument is the bank's release delay, not its lifetime.

@@ -94,11 +94,16 @@ func test_real_body_contact_in_a_creature_room() -> void:
 
 func test_the_knee_takes_one_local_differential_blow_and_lift_returns_the_jump() -> void:
 	var m := await duel()
-	await lane(m,5.36,5.0)
+	# Plant on open paving, then have the waiting rival cross after the cast.
+	await lane(m,5.36,5.93)
 	var f := m.wizard(1).f
 	var hits := gravity_hits(m,f,ORDER)
-	var c := await cast_pair(m,BOOK[ID],"rune",foot_of(f))
+	var spot := foot_of(f)
+	_arc_stance(f,spot+Vector3.FORWARD*4.4)
+	var c := await cast_pair(m,BOOK[ID],"rune",spot)
 	if windy_paid(c,ID,"rune"):
+		t.check(not c.trap.is_empty() and hits.is_empty(),"open and unspent before entry")
+		_arc_stance(f,spot)
 		var notes: Dictionary = c.told
 		var cap: float = c.budget
 		if t.check(await until(HZ*2,func():return hits.size()>=2 and notes.has("joint_hit")),"pinpoint and joint impact"):
@@ -115,13 +120,23 @@ func test_the_knee_takes_one_local_differential_blow_and_lift_returns_the_jump()
 
 func test_one_wand_elbow_leaves_the_other_hand_and_look_available() -> void:
 	var m := await duel()
-	await lane(m,5.57,5.0)
+	await lane(m,5.57,5.93)
 	var w := m.wizard(1)
 	var f := w.f
 	var ci: CasterInput = m.inputs[1]
 	var p: VoxelPart = f.arm[w.wand_side()].fore
 	var aim := ci.cam.look_dir()
-	var c := await cast_pair(m,BOOK[ID],"bolt",p.global_position)
+	# Aim at the held arm after drawing. It moves while the pen is down.
+	var ci0 := m.court.caster
+	aim_at(m,f.torso.global_position)
+	await draw_until(m.court,m.casters[0],BOOK[ID],"bolt",func(first: int) -> Stroke: return pair_stroke(m,BOOK[ID],"bolt",0.23,first))
+	if not t.check(ci0.charged(),"elbow shot ready"):
+		await Kit.close(self,m)
+		return
+	aim_at(m,p.global_position)
+	await tap(m.court,ci0.wand_hand())
+	await Kit.steps(self,1)
+	var c: Node = pairs_of(m).last
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
 		if t.check(await until(HZ/3,func():return p.has_meta(&"ord_tide_elbow")),"real held forearm"):
@@ -135,11 +150,11 @@ func test_one_wand_elbow_leaves_the_other_hand_and_look_available() -> void:
 
 
 func test_imbue_braces_only_the_held_wand_and_releases_on_retirement() -> void:
-	var m := await duel()
-	await lane(m,5.6,5.0)
+	var m := await lab_match(BOOK[ID],{"foe":"still"})
+	await lane(m,5.6,5.93)
 	var owner := m.wizard(0)
 	var other := m.wizard(1)
-	var c := await cast_pair(m,BOOK[ID],"imbue",other.f.torso.global_position,0.17)
+	var c := await cast_pair(m,BOOK[ID],"imbue",other.f.torso.global_position,0.16)
 	if windy_paid(c,ID,"imbue"):
 		t.check(c.keeps(owner,owner.held_wand(),owner.wand_side()),"real hand protected")
 		t.check(not c.keeps(other,other.held_wand(),other.wand_side()),"a different wand gets nothing")
@@ -170,11 +185,16 @@ func test_a_braced_joint_keeps_the_burn_without_taking_a_second_control() -> voi
 
 func test_a_late_stone_support_frees_a_real_active_knee() -> void:
 	var m := await duel()
-	await lane(m,5.36,5.0)
+	# Plant on open paving, then have the waiting rival cross after the cast.
+	await lane(m,5.36,5.93)
 	var f := m.wizard(1).f
 	var hits := gravity_hits(m,f,ORDER)
-	var c := await cast_pair(m,BOOK[ID],"rune",foot_of(f))
+	var spot := foot_of(f)
+	_arc_stance(f,spot+Vector3.FORWARD*4.4)
+	var c := await cast_pair(m,BOOK[ID],"rune",spot)
 	if windy_paid(c,ID,"rune"):
+		t.check(not c.trap.is_empty() and hits.is_empty(),"open and unspent before entry")
+		_arc_stance(f,spot)
 		var notes: Dictionary = c.told
 		var id := f.get_instance_id()
 		if t.check(await until(HZ*2,func():return hits.size()==2 and c.joints.has(id)),"an actual knee was caught before support"):

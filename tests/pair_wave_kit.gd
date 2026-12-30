@@ -744,6 +744,9 @@ func _live_clasp(id: String,replay := false) -> void:
 	if replay:
 		t.check(not is_instance_valid(c) or c.coat<=0.0,id+" the first paid hit spent the sleeve")
 		await Kit.steps(self,HZ/2)
+		if id=="tidal_joint":
+			# The first contact can restrain the attacking hand. Wait for it to be released.
+			t.check(await until(HZ*2,func():return not m.inputs[1].held_from("draw")),"attacker can draw again after the joint releases")
 		var n := received.size()
 		var count := rival.events.size()
 		_arc_stance(f,foot_of(me)+Vector3.RIGHT*2.68)
