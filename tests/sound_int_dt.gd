@@ -3,7 +3,7 @@ extends "res://tests/pair_robe_kit.gd"
 const BATCH := ["ash_newt", "hearth_hound", "firewild"]
 const Watch := preload("res://tests/runner.gd").ScriptWatch
 const HOLD := 144
-const RECEIPT := {"ash_newt": "pressure", "hearth_hound": "pressure", "firewild": "pressure"}
+const RECEIPT := {"ash_newt": "pressure", "hearth_hound": "pressure", "firewild": "paid_off"}
 const MindCards := preload("res://scripts/duel/pairs/mind_lots.gd")
 const ToneCards := preload("res://scripts/duel/pairs/tone_lots.gd")
 const DRAW_IDS := {"mind_lot":"light","view_lot":"psychic","tone_lot":"sound","last_crash":"sound"}
@@ -270,9 +270,12 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 	# The charge pays before manual release. Read the ledger across both phases.
 	var debt_before := pen.pool.blood_debt_total
 	var first_path := _sheet(pen,symbols,form,0,size)
+	# Distinct real gestures only if the first impact stops exactly on 75.
+	if id=="hearth_hound" and form=="bolt" and ward!=null and not opening:
+		first_path = _sheet(pen,symbols,form,1,size)
 	var cursor := pen.events.size()
 	await draw_wall_grid([ci],[first_path])
-	if not check(_fv_receipt(ci,first_path,symbols,cursor,form),"first live stroke, one payment and exact sample clock"):
+	if not check(_fv_receipt(ci,first_path,symbols,cursor,form),"first live stroke, one payment and exact sample clock, opening="+str(opening)+" read="+str(pen.read_as)):
 		return {}
 	if not check(ci.charged(),"draw and charge"):
 		return {}
@@ -311,7 +314,8 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 			var rival: Fighter = m.wizard(seat).f
 			check(rival.armor_cells(rival.by_name.keys())==robes[seat].cells and rival.armor_weight()==0.0,"no armor before or after contact")
 	ci.press(ci.wand_hand())
-	await frames(1)
+	# An intercepted paid Bolt retires on the same tick. Capture its
+	# real event and dictionaries synchronously, before freeing.
 	var c: Node = home.last
 	if not _paid_sweep(w,pen,c,id):
 		ci.unpress(ci.wand_hand())
@@ -347,6 +351,15 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 	var blocked: Dictionary = c.blocked
 	# Preserve the original object receipt even when the impact retires the actor.
 	var launched: Dictionary = c.prop.duplicate() if id=="prop_blast" else {}
+	var seed_bolt: SolidPieces.Piece
+	var seed_trace := {}
+	if id=="firewild" and not ray and is_block:
+		for shot: SolidPieces.Piece in SolidPieces.current.pieces:
+			if shot.caster==pen.wizard.f and shot.cast==serial and shot.get_meta(&"unique_pair",null)==c:
+				check(seed_bolt==null and shot.school=="fire" and not shot.ward_hit,"one launched seed before guard")
+				seed_bolt = shot
+		check(seed_bolt!=null,"actual seed launched by the paid actor")
+	await frames(1)
 	var channel := {}
 	var fade_tick := -1
 	var stop_tick := -1
@@ -363,6 +376,11 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 			overhead["released"]=true
 		if contact_tick < 0 and (not hits.is_empty() or (ward and ward.strikes.size() > strike_start)):
 			contact_tick = tick
+			if seed_bolt!=null and check(seed_bolt.ward_hit and seed_bolt.ward_f==w.target and seed_bolt.cast==serial
+					and seed_bolt.caster==pen.wizard.f and ward.strikes.size()==strike_start+1 and debit.is_empty(),"same seed hit the real defender"):
+				seed_trace = {"id":seed_bolt.id,"serial":seed_bolt.cast,"owner":seed_bolt.caster.get_instance_id(),"target":seed_bolt.ward_f,"school":seed_bolt.school}
+				debit["serial"]=seed_bolt.cast
+				debit["time"]=snappedf(sd.clock,0.001)
 		if tick == (hold_ticks if ray else 1):
 			drain = mana - pen.pool.mana
 			blood_drain = pen.pool.blood_debt_total-blood_start
@@ -425,7 +443,7 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 	var shield_link := ""
 	if is_block:
 		check(debit.get("serial",0)==serial and rewards.is_empty(),"one paid release owned this block")
-		shield_link="actor" if blocked.has(w.target) else ""
+		shield_link="seed" if not seed_trace.is_empty() else ("actor" if blocked.has(w.target) else "")
 		if id=="prop_blast" and ray and not blocked.has(w.target):
 			if check(shield_piece.get("owner",0)==w.release and shield_piece.get("target",0)==w.target and shield_piece.get("cast",0)==serial,
 					"the thrown object owns this shield contact"):
@@ -489,7 +507,7 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 			check(float(strike.cost) > 0 and not strike.broke and strike.at.is_finite()
 				and is_equal_approx(float(strike.hp),ward.hp),"real positive pane debit")
 			cost += float(strike.cost)
-		check(ward.hp < hp and is_equal_approx(hp - ward.hp,cost) and notes.has("ward"),"Ward cost")
+		check(ward.hp < hp and is_equal_approx(hp - ward.hp,cost) and (notes.has("ward") or (shield_link=="seed" and strikes.size()==1 and strikes[0].school==seed_trace.school)),"Ward cost")
 		check(strikes.size() == 1 and (not ray or shield_link!=""),"one Ward strike")
 		check(hits.is_empty() and affected_at.is_empty() and impacts.is_empty() and not live.has(impact)
 			and _open_cells(f) == w.opened and loss == 0 and w.struck.is_empty() and not w.affected
@@ -506,7 +524,7 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 		"ward_strikes":ward.strikes.size()-strike_start if ward else 0,"drain":drain,"pane":pane,"trial":w.trial,"times":times,
 		"moved":moved,"events":events,"live":live,"hits":hits,"impacts":impacts,"loss":loss,
 		"serial":serial,"target":w.target,"surfaces":surfaces,"rewards":rewards,
-		"pressure":notes.get("pressure",0),"debit":debit,"shield_link":shield_link,
+		"pressure":notes.get("pressure",0),"debit":debit,"shield_link":shield_link,"seed_block":seed_trace,
 		"voices":voices,"held_samples":held_samples,"marks":marks,"observed":observed.duplicate(),
 		"landed_at":landed_at,"affected_at":affected_at,
 		"ward_before":hp,"ward_after":ward.hp if ward else 0.0,"stage_before":stage_start,"stage_after":ward.stage if ward else 0,

@@ -311,7 +311,8 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 			var rival: Fighter = m.wizard(seat).f
 			check(rival.armor_cells(rival.by_name.keys())==robes[seat].cells and rival.armor_weight()==0.0,"no armor before or after contact")
 	ci.press(ci.wand_hand())
-	await frames(1)
+	# An intercepted paid Bolt retires on the same tick. Capture its
+	# real event and dictionaries synchronously, before freeing.
 	var c: Node = home.last
 	if not _paid_sweep(w,pen,c,id):
 		ci.unpress(ci.wand_hand())
@@ -347,6 +348,7 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 	var blocked: Dictionary = c.blocked
 	# Preserve the original object receipt even when the impact retires the actor.
 	var launched: Dictionary = c.prop.duplicate() if id=="prop_blast" else {}
+	await frames(1)
 	var channel := {}
 	var fade_tick := -1
 	var stop_tick := -1

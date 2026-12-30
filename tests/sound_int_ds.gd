@@ -173,6 +173,8 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 		_deck_seed(m,lead+"+"+answer,DRAW_IDS[id],form)
 	var owner_serial: int = home.serial+1
 	var held_samples := 0
+	var veil := {}
+	var silent := 0
 	home.said.connect(func(actor: Node, name_: String):
 		if actor.cast_id!=owner_serial:
 			return
@@ -189,6 +191,14 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 		if id in SKY and ward and name_=="paid_off" and overhead.is_empty():
 			check(ward.up and ward.hp==hp and ward.strikes.size()==strike_start,"frontal Ward up on overhead arrival")
 			overhead["landed"]=true
+		if id=="last_crash" and uid==w.release:
+			if name_=="veil":
+				veil["start"]=snappedf(sd.clock,0.001)
+			if name_=="late":
+				check(veil.has("start") and not veil.has("voice"),"one real reveal")
+				var location: Vector3 = actor.told.late
+				veil["voice"]=snappedf(sd.clock,0.001)
+				veil["at"]=[location.x,location.y,location.z]
 		if not observed.has(name_):
 			observed[name_] = snappedf(float(actor.age),0.0001)
 		if name_==RECEIPT[id] and actor.told[name_] is int and actor.told[name_]==w.target:
@@ -311,7 +321,8 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 			var rival: Fighter = m.wizard(seat).f
 			check(rival.armor_cells(rival.by_name.keys())==robes[seat].cells and rival.armor_weight()==0.0,"no armor before or after contact")
 	ci.press(ci.wand_hand())
-	await frames(1)
+	# An intercepted paid Bolt retires on the same tick. Capture its
+	# real event and dictionaries synchronously, before freeing.
 	var c: Node = home.last
 	if not _paid_sweep(w,pen,c,id):
 		ci.unpress(ci.wand_hand())
@@ -347,6 +358,7 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 	var blocked: Dictionary = c.blocked
 	# Preserve the original object receipt even when the impact retires the actor.
 	var launched: Dictionary = c.prop.duplicate() if id=="prop_blast" else {}
+	await frames(1)
 	var channel := {}
 	var fade_tick := -1
 	var stop_tick := -1
@@ -370,7 +382,10 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 			check(is_equal_approx(blood_drain,blood_debit*held_s) and (not ray or is_equal_approx(drain,mana_debit*held_s)),"held resource drain")
 			ci.unpress(ci.wand_hand())
 		_sample(sd,wanted,seen,live,fx,pane)
-		if ray and tick < hold_ticks:
+		if id=="last_crash" and ray and tick<hold_ticks and not veil.has("voice"):
+			if check(pen.beam_held() and pen.beam_state().get("ev")==ev and sd._streams.is_empty() and not live.has(bed),"paid quiet approach before the Ray"):
+				silent+=1
+		elif ray and tick < hold_ticks:
 			if channel.is_empty() and sd._streams.size() == 1:
 				channel = sd._streams[0]
 			if check(pen.beam_held() and pen.beam_state().get("ev") == ev and not channel.is_empty()
@@ -415,6 +430,9 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 			impacts.append(e.who + "|" + e.ev)
 			times.append([e.ev,e.t])
 	check(events == ([bed] if ray else []) + cues,"release order")
+	if id=="last_crash":
+		check(veil.has("voice") and veil.voice>veil.start and not times.is_empty() and times[0][1]==veil.voice,"real release only after reveal")
+		check(not ray or (silent>0 and held_samples>0 and held_samples+silent==hold_ticks),"complete masked and audible hold")
 	for key: String in events:
 		check(live.get(key,[]).size() == 1,"sample "+key)
 	if ray:
@@ -507,7 +525,7 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 		"moved":moved,"events":events,"live":live,"hits":hits,"impacts":impacts,"loss":loss,
 		"serial":serial,"target":w.target,"surfaces":surfaces,"rewards":rewards,
 		"pressure":notes.get("pressure",0),"debit":debit,"shield_link":shield_link,
-		"voices":voices,"held_samples":held_samples,"marks":marks,"observed":observed.duplicate(),
+		"voices":voices,"held_samples":held_samples,"veil":veil,"silent":silent,"marks":marks,"observed":observed.duplicate(),
 		"landed_at":landed_at,"affected_at":affected_at,
 		"ward_before":hp,"ward_after":ward.hp if ward else 0.0,"stage_before":stage_start,"stage_after":ward.stage if ward else 0,
 		"ward":hp-ward.hp if ward else 0,"contact":contact_tick,"fade":fade_tick,"stop":stop_tick,"notes":notes.keys()}

@@ -44,6 +44,17 @@ func shade(at: Vector3,r: float) -> void:
 		patches.append({"at":at,"r":r+0.19,"end":age+float(cfg.dark_s)})
 
 
+# A rolled gaze sends its own cleansing light through the outer actor.
+# Ignore exactly that reflected pulse. Other lights still dispel this coat.
+var _washing: Fighter
+
+
+func lit_segment(a: Vector3, b: Vector3, width: float, skin: Fighter) -> void:
+	if is_instance_valid(_washing) and skin==_washing:
+		return
+	super(a,b,width,skin)
+
+
 func _wash(f: Fighter) -> bool:
 	var id := f.get_instance_id()
 	if warmed.has(id):
@@ -58,7 +69,9 @@ func _wash(f: Fighter) -> bool:
 		old.release()
 	# Targeted segments reach the installed phantom and gaze hooks.
 	# The carrier is excluded by PairContacts.
+	_washing = f
 	Pulse.light(self,at-UP*0.079,at,f)
+	_washing = null
 	if f.has_meta(&"ord_swapped_eyes"):
 		var swap := f.get_meta(&"ord_swapped_eyes") as Node
 		if is_instance_valid(swap) and swap.viewers.has(id):

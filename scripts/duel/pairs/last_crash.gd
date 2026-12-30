@@ -50,6 +50,13 @@ func _arrived() -> void:
 		retire()
 		return
 	note("late",front)
+	# The normal release is deliberately silent while the veil travels.
+	# Start the paid voices here once, using the live caster for the
+	# Ray lifetime. A cancelled approach never produces this cue.
+	if is_instance_valid(court.sound) and is_instance_valid(ev.caster) and ev.caster.f==source and ev.get_meta(&"unique_pair",-1)==cast_id:
+		var pen := ev.held_fn.get_object() as Caster if ev.held_fn.is_valid() else null
+		if is_instance_valid(pen) and pen.wizard==ev.caster:
+			court.sound.spell_release(spec.subject,spec.payload,spec.form,front,String(ev.caster.name),pen,ev)
 	_signal(front)
 	super.start()
 
