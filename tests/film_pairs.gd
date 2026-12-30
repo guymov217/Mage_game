@@ -2225,6 +2225,9 @@ func _echo_watch(id: String,live: Dictionary) -> void:
 		var value: Variant = c.told[what]
 		live.notes[what] = value
 		live.at[what] = c.age
+		if id in FW_CHAIR and live.has("fw_chair_events") and c.ev==live.receipt and c.cast_id==live.wanted and c.source==m.wizard(0).f:
+			if what in ["woke","caught","crept","board"] and value==live.fw_stock:
+				live.fw_chair_events[what] = value
 		if id=="gravity+nature" and live.has("dp_windows") and OS.get_environment("PAIR_SCENE") in ["dp_standard","dp_ray"]:
 			_fp3_observe(c,rival,live,what)
 		if id=="levitation+alchemy" and what=="body_bank" and c.ev==live.receipt:
@@ -4918,6 +4921,10 @@ func _ap_view(id: String, foe: Fighter, live: Dictionary, cut: bool) -> void:
 		eye = focus+Vector3(-4.46,0.44,1.76)
 		lens = 69.0
 		eye.z = minf(eye.z,Tuning.f("court.size_z_m")*0.5-1.10)
+	if id in FW_CHAIR and live.take=="ray":
+		focus = foe.torso.global_position.lerp(m.wizard(0).f.torso.global_position,0.5)-UP*0.08
+		eye = focus+Vector3(-0.16,1.08,-3.71)
+		lens = 61.0
 	if id in FW_CHAIR+["sound+animation","beasts+fire","fire+beasts"] and live.take=="close":
 		var seat_focus: Vector3 = foe.torso.global_position.lerp(m.wizard(0).f.torso.global_position,0.22)-UP*0.29
 		focus = seat_focus
@@ -5451,6 +5458,9 @@ func _aq_report(id: String, foe: Fighter, live: Dictionary, cb: Callable) -> voi
 	elif live.take=="cross":
 		if id in ["gravity+size","gravity+shadow","gravity+necromancy","necromancy+gravity","gravity+illusion","illusion+gravity","gravity+time","gravity+life","gravity+alchemy","gravity+animation","gravity+chaos","chaos+gravity","gravity+levitation","gravity+lightning","gravity+metal","gravity+light","gravity+nature","gravity+psychic","gravity+sound"]:
 			ok = check(live.entry and live.get("clear",false) and live.get("first_approach",0.0)>0.32 and live.get("first_pressure",0.0)+0.00001>=live.get("alarm",INF),family+"crossed falling row "+tag) and ok
+		elif id=="fire+nature" and live.get("fw_rush",false):
+			var hot: bool = live.get("first_pressure",-1.0)==live.xy_timing.impact and live.xy_timing.impact>=0.0 and live.alarm==0.0
+			ok = check(live.entry and live.get("clear",false) and live.get("first_approach",0.0)>0.32 and hot and notes.has("crown") and notes.has("pressure") and live.get("fw_paid",false),family+"crossed armed row "+tag) and ok
 		elif id=="psychic+size":
 			ok = check(live.entry and notes.has("brow") and notes.has("staff"),family+"pane gaze "+tag) and ok
 		else:
@@ -18333,6 +18343,7 @@ func _fw_stage(id: String,foe: Fighter,live: Dictionary,feet: Vector3) -> void:
 	live.dp_windows = {}
 	_fw_face = Vector3.INF
 	live.fw_track = {}
+	live.fw_chair_events = {}
 	if id=="gravity+sound":
 		live.drop_frames = 0
 	if live.take=="cross":
@@ -18347,6 +18358,8 @@ func _fw_stage(id: String,foe: Fighter,live: Dictionary,feet: Vector3) -> void:
 	var where := Vector3.INF
 	if id in FW_CHAIR:
 		where = feet+Vector3(-3.38,0,-1.02)
+		if id=="animation+psychic" or id=="psychic+animation" and live.take=="close":
+			where = m.wizard(0).f.torso.global_position.slide(UP)+Vector3(1.16,0,-0.79)
 		if live.take=="cross" and id=="psychic+animation":
 			where = feet+Vector3(-4.21,0,-0.87)
 		_fw_face = where+UP*0.36
@@ -18547,7 +18560,7 @@ func _fw_frame(id: String,c: Node,foe: Fighter,live: Dictionary) -> void:
 	if not live.launched and live.get("fw_paid",false):
 		_fw_launch(id,body,live)
 	if live.take=="cross" and live.launched and not live.has("clear") and id!="fire+nature":
-		var go := 0.057 if id=="gravity+sound" else (0.18 if id=="animation+psychic" else (maxf(0.02,float(live.alarm)-0.22) if id in FW_PETS else maxf(0.79,float(live.alarm))))
+		var go := 0.057 if id=="gravity+sound" else (0.42 if id=="animation+psychic" else (maxf(0.02,float(live.alarm)-0.22) if id in FW_PETS else maxf(0.79,float(live.alarm))))
 		if body.age>=go:
 			live.entry = true
 			live.clear = live.hits.is_empty() and not live.has("first_pressure")
@@ -18626,7 +18639,8 @@ func _fw_stool(id: String,actor: Node,live: Dictionary,foe: Fighter) -> Dictiona
 	var n: Dictionary = live.notes
 	var q: Dictionary = n.get("chair_landed",{})
 	var track: Dictionary = live.fw_track
-	if q.is_empty() or q.piece!=live.fw_stock or q.piece!=n.get("woke") or q.piece!=n.get("board") or q.pilot!=actor.source.slot:
+	var events: Dictionary = live.fw_chair_events
+	if q.is_empty() or q.piece!=live.fw_stock or q.piece!=events.get("woke") or q.piece!=events.get("board") or q.pilot!=actor.source.slot:
 		return {}
 	if not track.has("woke") or not track.has("rush") or not live.has("fw_last_run") or not n.has("rush"):
 		return {}
@@ -18637,7 +18651,7 @@ func _fw_stool(id: String,actor: Node,live: Dictionary,foe: Fighter) -> Dictiona
 	if stalk!=q.stalk or not dir.is_normalized() or not run.is_normalized() or dir.dot(run)<=0.0:
 		return {}
 	if stalk:
-		if n.get("quarry")!=foe.get_instance_id() or n.get("caught")!=q.piece or n.get("crept")!=q.piece or live.get("fw_drift",false):
+		if n.get("quarry")!=foe.get_instance_id() or events.get("caught")!=q.piece or events.get("crept")!=q.piece or live.get("fw_drift",false):
 			return {}
 		if not track.has("creep") or not track.has("still") or not track.has("turned") or track.last_still-track.still<3:
 			return {}
@@ -18654,7 +18668,7 @@ func _fw_stool(id: String,actor: Node,live: Dictionary,foe: Fighter) -> Dictiona
 			return {}
 		if not track.has("impact"):
 			track.impact = _frame
-		return {"reaction":"sidestep" if stalk else "scoop","piece":q.piece,"lift":dir.y,"side":sideways,"limb":h.part,"at":[h.point.x,h.point.y,h.point.z],"frames":track.duplicate()}
+		return {"reaction":"sidestep" if stalk else "scoop","piece":q.piece,"lift":dir.y,"side":sideways,"limb":h.part,"at":[h.point.x,h.point.y,h.point.z],"frames":track.duplicate(),"events":events.duplicate()}
 	return {}
 
 
