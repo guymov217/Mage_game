@@ -13,6 +13,56 @@ func test_all_endings_on_a_moving_toad() -> void:
 	await beast_bolt_and_coat(ID)
 
 
+# Charge normally and aim at the exposed strip beside the living target.
+# The Rune drops from overhead. Its walker must have a clear landing box
+# 0.74 m beyond the mark, away from both the body and the supply bench.
+var _sighting_freight := false
+
+
+func look(d: CreatureDirector,at: Vector3) -> void:
+	if _sighting_freight and d.yard.caster.charged():
+		var axis := (at-d.player()).slide(UP).normalized()
+		var radius := float(Tuning.value("lab.freight_gate").rune_m)
+		at = at.slide(UP)-axis.cross(UP)*(radius*0.82)
+	super(d,at)
+
+
+func cast_at(d: CreatureDirector,a: Creature,symbols: Array,form := "bolt") -> Node:
+	if form!="rune" or symbols!=BOOK[ID]:
+		return await super(d,a,symbols,form)
+	var prior: bool = d.caster.draw_then_aim
+	d.caster.draw_then_aim = true
+	_sighting_freight = true
+	var c: Node = await super(d,a,symbols,form)
+	_sighting_freight = false
+	d.caster.draw_then_aim = prior
+	if not t.check(is_instance_valid(c) and c.spec.form=="rune" and not c.trap.is_empty()
+			and is_instance_valid(c.entry.get("body")) and c.entry.body is Breakable
+			and c.entry.body.collision_layer!=0 and c.entry.body.kind=="wood","freight_gate rune reserved visible wood"):
+		return c
+	var stock: int = c.entry.body.get_instance_id()
+	var trial: int = c.trial_id
+	var target := a.get_instance_id()
+	var owner: int = d.wizard.f.slot
+	var notes: Dictionary = c.told
+	print("FREIGHT_AIM stock=",stock," mark=",c.trap.at," toad=",a.pos()," v=",a.torso.linear_velocity)
+	pairs_in(d).said.connect(func(actor: Node,tag: String):
+		if actor!=c or tag!="paid_off" or notes.has("pressure"):
+			return
+		var parcel := false
+		for e: Dictionary in actor.home.room.waiting:
+			if e.cast!=actor or e.id!=trial or e.a!=a or e.J<=0.0:
+				continue
+			var h: HitEvent = e.contact
+			if h.caster_id==owner and h.school=="animation" and h.velocity.y<0.0 and h.momentum()>0.0 and h.get_meta(&"pair","")==ORDER and h.get_meta(&"origin_piece",0)==stock:
+				parcel=true
+		print("FREIGHT_CONTACT stock=",stock," trial=",trial," target=",target," matched=",parcel)
+		t.check(trial>0 and parcel and notes.get("parcel")==stock and notes.get("woke")==stock
+				and notes.get("sprung")==a and notes.get("paid_off")==a and a.get_instance_id()==target
+				and notes.has("exit") and not notes.has("lost"),"freight_gate rune delivered the reserved parcel to its live trigger"))
+	return c
+
+
 func test_other_seat_and_real_ward() -> void:
 	await from_the_other_seat([ID])
 	await _turn_to_exit()
