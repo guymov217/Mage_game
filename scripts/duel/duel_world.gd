@@ -523,7 +523,7 @@ func _prop(a: Array) -> void:
 		if a[2] and b.masonry:
 			b.fall_whole(Structure.CAUSE_FELL)
 		else:
-			b.away()
+			Breakable.Smash.crumble(b)
 		return
 	var hp := float(a[5])
 	# told() cannot emit hit, which would run gameplay callbacks again.

@@ -1,0 +1,249 @@
+extends Node
+## Films, stills and costs of things breaking (scripts/destruction/smash.gd). Not a suite: test_smash is.
+##   -- --probe film_smash list                      the breakables of the seven social courts, by model
+##   -- --probe film_smash reel table,crate weak,strong [close]   one after another in the real courtyard, as a duellist sees them
+##   -- --probe film_smash lab table,crate [strong] [close]  the three strengths side by side on a bare floor (cheap: to look at)
+##   -- --probe film_smash cost 1|3|8                that many smashed within a second (frame times of the step and of the script)
+const Kit := preload("res://tests/duel_c_kit.gd")
+const Arenas := preload("res://scripts/duel/duel_arenas.gd")
+## model, kind, solid, its middle, hit points (the map's own), turn, topples, where the blow lands (height)
+const THINGS := {
+	"table": ["lib_table", "wood", Vector3(1.0, 1.0, 2.8), "lib.cover_hp_mul", 0.25, false, 0.8],
+	"bookcase": ["lib_bookcase", "wood", Vector3(2.4, 2.7, 0.6), "lib.cover_hp_mul", 1.9, false, 1.4],
+	"column": ["ac_column", "marble", Vector3(0.64, 4.5, 0.64), "cover.column_hp_mul", 0.0, true, 1.2],
+	"wall": ["ac_low_wall", "stone", Vector3(3.1, 0.92, 0.6), "cover.wall_hp_mul", 2.0, false, 0.7],
+	"pot": ["env_urn", "clay", Vector3(0.6, 0.95, 0.6), "", 0.0, false, 0.6],
+	"glass": ["ms_pane_glass_v0", "glass", Vector3.ZERO, "", 1.95, false, 0.6],
+	"crate": ["hub_crate", "wood", Vector3(0.62, 0.62, 0.62), "", 0.5, false, 0.35],
+	"barrel": ["hub_barrel", "wood", Vector3(0.68, 0.9, 0.68), "", 0.0, false, 0.5],
+	"screen": ["ac_wood_screen", "wood", Vector3(2.4, 1.82, 0.16), "", 2.0, false, 1.1],
+	"brazier": ["hub_brazier", "stone", Vector3(0.7, 0.9, 0.7), "", 0.0, false, 0.5],
+}
+const FORCE := {"weak": 0.42, "middle": 1.02, "strong": 1.9}   # of the blow that just breaks it whole
+const SPOT := Vector3(-4.8, 0, 3.7)
+var lens: Camera3D
+var match_: DuelMatch
+var floor_: Node3D   # the lab's
+var rate := 24.0
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	var args := OS.get_cmdline_user_args()
+	if OS.has_environment("ORDAN_FILM_FPS"):
+		rate = float(OS.get_environment("ORDAN_FILM_FPS"))
+	var i := args.find("film_smash") + 1
+	match args[i]:
+		"list": _list.call_deferred()
+		"reel": _reel.call_deferred(args[i + 1].split(","), args[i + 2].split(","), args.has("close"))
+		"lab": _lab.call_deferred(args[i + 1].split(","), args[i + 2] if args.size() > i + 2 and FORCE.has(args[i + 2]) else "", args.has("close"))
+		"cost": _cost.call_deferred(int(args[i + 1]))
+		_: get_tree().quit(2)
+
+
+func _list() -> void:
+	for id: String in Arenas.SOCIAL:
+		var c := Arenas.make(id)
+		add_child(c)
+		c.build(true)
+		await get_tree().physics_frame
+		var by := {}
+		for b: Breakable in Breakable.all:
+			var key := "%s %s%s%s" % ["masonry " + b.family if b.masonry else b.model, b.kind, "" if b.solid_rubble or b.masonry else " LOOKS-ONLY", " topples" if b.topples else ""]
+			if not by.has(key):
+				var t := Breakable.template(b.model) if b.model != "" else {}
+				var lit: Array = t.get("litres", [])
+				var box: AABB = b.whole_shape.shape.get_debug_mesh().get_aabb() if is_instance_valid(b.whole_shape) else AABB()
+				by[key] = [0, b.hp_max, lit.size(), lit.reduce(func(a, x): return a + x, 0.0) if not lit.is_empty() else b.litres_total, box.size]
+			by[key][0] += 1
+		print("== ", id, " ", Breakable.all.size())
+		for key: String in by:
+			var r: Array = by[key]
+			print("   %-44s n %4d  hp %6.0f  pieces %2d  litres %6.0f  solid %s" % [key, r[0], r[1], r[2], r[3], r[4]])
+		c.queue_free()
+		for k in 4:
+			await get_tree().physics_frame
+	get_tree().quit()
+
+
+func _court(drawn := true) -> void:
+	get_viewport().disable_3d = true
+	match_ = Kit.start(self, {"mode": "net", "party": true, "dedicated": true, "headless": not drawn, "probe": true, "arena": "courtyard", "round_s": 600.0, "final_test_at_s": 590.0})
+	await Kit.fight(self, match_)
+	for overlay: CanvasLayer in match_.find_children("*", "CanvasLayer", true, false):
+		overlay.visible = false
+	if OS.has_environment("ORDAN_FILM_SCALE"):
+		get_viewport().scaling_3d_scale = float(OS.get_environment("ORDAN_FILM_SCALE"))
+	lens = Camera3D.new()
+	lens.near = 0.04
+	add_child(lens)
+	lens.current = true
+	get_viewport().disable_3d = false
+
+
+func thing(name_: String, at: Vector3) -> Breakable:
+	var t: Array = THINGS[name_]
+	var size: Vector3 = t[2]
+	if size == Vector3.ZERO:
+		size = VoxelArt.make(t[0]).find_children("*", "MeshInstance3D", true, false)[0].mesh.get_aabb().size
+	var solid := BoxShape3D.new()
+	solid.size = size
+	var b := Breakable.make(floor_ if floor_ != null else match_.court, t[0], t[1], at, t[4], solid, Vector3.UP * size.y * 0.5, [], {}, DisplayServer.get_name() != "headless", Tuning.f(t[3]) if t[3] != "" else 1.0)
+	b.solid_rubble = true
+	b.topples = t[5]
+	Breakable.warm(b.model, true)
+	return b
+
+
+## The blow a bolt from `from` gives it: the true point on its solid.
+func blow(b: Breakable, name_: String, from: Vector3, force: String, side := 0.0) -> void:
+	var aim := b.global_position + Vector3.UP * float(THINGS[name_][6])
+	var dir := (aim - from).normalized()
+	aim += Vector3.UP.cross(dir) * side
+	dir = (aim - from).normalized()
+	var hit := b.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, aim + dir * 2.0, VoxelPart.LAYER_WORLD))
+	var at: Vector3 = hit.position if hit.get("collider") == b else aim
+	b.struck(at, sqrt(b.hp_max / Breakable.DAMAGE_K) * float(FORCE[force]), dir)
+
+
+func _lab(names: PackedStringArray, only: String, close: bool) -> void:
+	floor_ = Node3D.new()
+	add_child(floor_)
+	Debris.attach(floor_)
+	var env := WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.background_mode = Environment.BG_COLOR
+	env.environment.background_color = Color(0.05, 0.06, 0.1)
+	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.environment.ambient_light_color = Color(0.5, 0.58, 0.8)
+	env.environment.ambient_light_energy = 0.5
+	env.environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	floor_.add_child(env)
+	for spec: Array in [[Vector3(-52, 38, 0), Color(0.75, 0.82, 1.0), 0.9, true], [Vector3(-18, -120, 0), Color(1.0, 0.72, 0.42), 0.7, false]]:
+		var sun := DirectionalLight3D.new()
+		sun.rotation_degrees = spec[0]
+		sun.light_color = spec[1]
+		sun.light_energy = spec[2]
+		sun.shadow_enabled = spec[3]
+		floor_.add_child(sun)
+	var ground := StaticBody3D.new()
+	ground.collision_layer = VoxelPart.LAYER_WORLD
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(60, 1, 60)
+	cs.shape = box
+	ground.add_child(cs)
+	var mi := MeshInstance3D.new()
+	var slab := BoxMesh.new()
+	slab.size = box.size
+	mi.mesh = slab
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.2, 0.21, 0.25)
+	mat.roughness = 1.0
+	mi.material_override = mat
+	ground.add_child(mi)
+	ground.position.y = -0.5
+	floor_.add_child(ground)
+	lens = Camera3D.new()
+	lens.near = 0.04
+	floor_.add_child(lens)
+	lens.current = true
+	var forces: Array = [only] if only != "" else ["weak", "middle", "strong"]
+	for n: String in names:
+		var wide: float = 5.6 if n in ["bookcase", "column", "wall", "table"] else 2.6
+		if close:
+			wide *= 0.7
+		var made := []
+		for k in forces.size():
+			made.append(thing(n, Vector3((k - (forces.size() - 1) * 0.5) * wide, 0, 0)))
+		var tall := 1.6 if n in ["bookcase", "column"] else 0.6
+		lens.fov = 42.0
+		lens.global_position = Vector3(-wide * 0.15, tall + wide * 0.42, -wide * (1.75 if forces.size() > 1 else 1.0) - 0.8)
+		lens.look_at(Vector3(0, tall * 0.75, 0.5))
+		await get_tree().physics_frame
+		print("CUT ", n, " frame ", Engine.get_process_frames())
+		await _frames(0.25)
+		for k in forces.size():
+			blow(made[k], n, made[k].global_position + Vector3(-1.6, 1.3, -3.2), forces[k], 0.12)
+		await _frames(2.5)
+		print("  pieces ", Breakable.pieces.size())
+		for b in made:
+			if is_instance_valid(b):
+				b.queue_free()
+		for p in Breakable.pieces.duplicate():
+			if is_instance_valid(p):
+				p.queue_free()
+		for m in floor_.find_children("SmashMatter*", "", true, false):
+			m.queue_free()
+		await get_tree().process_frame
+	get_tree().quit()
+
+
+func _frames(s: float) -> void:
+	for i in int(round(s * rate)):
+		await get_tree().process_frame
+
+
+func _reel(names: PackedStringArray, forces: PackedStringArray, close: bool) -> void:
+	await _court()
+	var f := match_.wizard(0).f
+	for n: String in names:
+		for force: String in forces:
+			var b := thing(n, SPOT)
+			await get_tree().physics_frame
+			var from: Vector3 = f.torso.global_position + Vector3.UP * 0.3
+			var look := SPOT + Vector3.UP * minf(float(THINGS[n][6]), 1.2)
+			lens.global_position = SPOT + Vector3(-2.7, 1.2, -0.9) * (1.6 if n in ["bookcase", "column", "wall"] else 1.0) if close else Vector3(-8.3, 2.05, -0.9)
+			lens.fov = 50.0 if close else 52.0
+			lens.look_at(look if close else look.lerp(from, 0.22))
+			print("CUT ", n, " ", force, " frame ", Engine.get_process_frames())
+			await _frames(0.4)
+			if close:
+				Engine.time_scale = 0.35
+			blow(b, n, from, force, 0.12)
+			await _frames(2.0 if not close else 3.0)
+			Engine.time_scale = 1.0
+			print("  pieces ", Breakable.pieces.size())
+			if is_instance_valid(b):
+				b.away()
+			for p in Breakable.pieces.duplicate():
+				if is_instance_valid(p):
+					p.queue_free()
+			_sweep()
+			await get_tree().process_frame
+	get_tree().quit()
+
+
+func _sweep() -> void:
+	for n in match_.court.find_children("SmashMatter*", "", true, false):
+		n.queue_free()
+
+
+func _cost(n: int) -> void:
+	await _court(DisplayServer.get_name() != "headless")
+	var order := ["table", "crate", "wall", "barrel", "bookcase", "pot", "screen", "brazier"]
+	var made := []
+	for i in n:
+		made.append(thing(order[i], Vector3(-4.2 + (i % 4) * 2.7, 0, 3.4 if i < 4 else -3.4)))
+	for i in 60:
+		await get_tree().physics_frame
+	var rest := []
+	for i in 60:
+		var t0 := Time.get_ticks_usec()
+		await get_tree().physics_frame
+		rest.append(Time.get_ticks_usec() - t0)
+	var steps := []
+	var strikes := []
+	for i in 240:
+		if i % maxi(1, 120 / n) == 0 and not made.is_empty():
+			var t := Time.get_ticks_usec()
+			blow(made.pop_front(), order[n - made.size() - 1], Vector3(-6, 1.4, 0), "strong")
+			strikes.append((Time.get_ticks_usec() - t) / 1000.0)
+		var t1 := Time.get_ticks_usec()
+		await get_tree().physics_frame
+		steps.append((Time.get_ticks_usec() - t1) / 1000.0)
+	steps.sort()
+	rest.sort()
+	print("COST n %d: blow ms worst %.2f mean %.2f | step ms worst %.2f p99 %.2f median %.2f (at rest %.2f) | bodies %d live peak %d" % [n, strikes.max(), strikes.reduce(func(a, x): return a + x) / strikes.size(),
+		steps[-1], steps[237], steps[120], rest[30] / 1000.0, Breakable.pieces.size(), Debris.current.live_peak if Debris.current != null else -1])
+	get_tree().quit()

@@ -61,6 +61,8 @@ func _fire(pose: Transform3D, t: float) -> void:
 
 
 func show_pose(pose: Transform3D, arched: bool, falling: bool, spent: bool, landing: Vector3, age: float, fire: float) -> void:
+	if spent and _face.visible and age < 1.0:
+		Breakable.Smash.spent(_face, 0.8, 0.0, "sign")   # (its planks, where it hung or lay)
 	_rope.visible = arched
 	_face.visible = not spent
 	_face.transform = pose

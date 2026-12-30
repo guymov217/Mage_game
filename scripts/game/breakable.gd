@@ -12,6 +12,8 @@ extends StaticBody3D
 
 ## The pieces' own layer (they meet the sand, each other, the men, the blades and the dead).
 const LAYER_RUBBLE := preload("res://scripts/voxel/world_layers.gd").RUBBLE
+## (Ordan) How it breaks: what the blow does to it, its big pieces, its small matter, its sound (docs/tech/destruction.md 22).
+const Smash := preload("res://scripts/destruction/smash.gd")
 ## A blow of less than this (N s) only taps: a blade's flat, a fist, a man leaning on it.
 const J_MIN := 7.0
 ## Hit points lost for a blow of J N s: J squared times this (a sword's 12 takes 14, a mace's 30 takes 90, a war hammer's 41 takes 168).
@@ -401,6 +403,8 @@ func _show_blow(at: Vector3, J: float, dir: Vector3) -> void:
 		if hp < hp_max * 0.45:
 			n += 1
 		_chip(at, dir, J, mini(n, 3))
+	if not broken:
+		Smash.stood(self, at, J, dir)
 
 ## (Ordan) A masonry block struck and still standing: chips and dust fly from the blow (Fx specks, the material's grains),
 ## and only once its hit points are below masonry.chip_below_frac does each blow shed a chunk (so a strong first hit leaves
@@ -419,6 +423,8 @@ func _masonry_blow(at: Vector3, J: float, dir: Vector3, info: Dictionary) -> voi
 		_assemble()
 		_chip(at, dir, J, 1)
 		_check_carry()
+	if not broken:
+		Smash.stood(self, at, J, dir)
 
 ## Every piece goes at once.
 func collapse(at: Vector3, dir: Vector3, J: float) -> void:
@@ -439,22 +445,14 @@ func collapse(at: Vector3, dir: Vector3, J: float) -> void:
 	if topples and (solid_rubble or not quiet):
 		_assemble()
 		if FallingShaft.fell(self, at, dir, J):
-			_dust(at, dir, maxf(J, 40.0), 1.0)
+			Smash.scatter(self, at, dir, J)
 			_sound(at, String((info.snd as Array)[1]), clampf(J / 60.0, 0.6, 1.0))
 			_gone()
 			broke.emit(self)
 			return
 	if _assembled or (not quiet and visual != null) or solid_rubble:
 		_assemble()
-		var live := []
-		for i in _chunks.size():
-			if _chunks[i].alive:
-				live.append(i)
-		for i in live:
-			_release(i, at, dir, J, 1.0)
-	_dust(at, dir, maxf(J, 40.0), 1.6)
-	_sound(at, String((info.snd as Array)[1]), clampf(J / 60.0, 0.6, 1.0))
-	_sound(at, String((info.snd as Array)[0]), 0.7)
+	Smash.breaks(self, at, dir, J)
 	_gone()
 	broke.emit(self)
 
@@ -476,6 +474,7 @@ func burst_now(at: Vector3, dir: Vector3, J: float) -> void:
 	DustFx.burst_cloud(global_position, info.dust, litres_total, kind)
 	ChunkSound.burst(String(info.get("chunk", "stone")), int(litres_total * 8.0), at, 1.0)
 	_sound(at, String((info.snd as Array)[1]), clampf(J / 80.0, 0.35, 0.8))
+	Smash.scatter(self, at, dir, J)
 	_gone()
 	broke.emit(self)
 

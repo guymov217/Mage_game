@@ -482,7 +482,7 @@ func _split() -> void:
 				at.y = minf(at.y, 0.25)
 				for sgn in [-1.0, 1.0]:
 					Fx.current.burst("dust", at, 9, (side * sgn + Vector3.UP * 0.35).normalized(), 1.4, info.dust)
-				Fx.current.burst("debris", at + Vector3.UP * 0.2, 7, Vector3.UP, 1.1, info.chip)
+				Breakable.Smash.landed(self, at, xf.basis.y.slide(Vector3.UP).normalized(), prop_kind, 160.0)
 		if Sfx != null:
 			var contact := land_at if land_at.is_finite() else global_position
 			Sfx.play("thud", contact, 1.0)
