@@ -29537,5 +29537,650 @@
         "why": "Send a steadying wave across the lane."
       }
     ]
+  },
+  "blood+lightning": {
+    "script": "res://scripts/duel/pairs/wound_spark.gd",
+    "tuning": "lab.wound_spark",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Electrify the cuts of nearby attackers."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Put a charged curtain on the crossing."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Keep current flowing along the red jet."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Send a charged dart to the distant target."
+      }
+    ]
+  },
+  "lightning+blood": {
+    "script": "res://scripts/duel/pairs/crimson_chain.gd",
+    "tuning": "lab.crimson_chain",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Strike several nearby bodies and open wet cuts."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Turn one crossing into an entry for the chain."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Hold the current on a visible conductor."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Light a path across nearby conductors."
+      }
+    ]
+  },
+  "blood+metal": {
+    "script": "res://scripts/duel/pairs/thorn_crown.gd",
+    "tuning": "lab.thorn_crown",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Gather loose iron while punishing a rush."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Leave a blood curtain across the approach."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Hold the thorn field under a dropped weapon."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Catch a distant iron grip near loose metal."
+      }
+    ]
+  },
+  "metal+blood": {
+    "script": "res://scripts/duel/pairs/blood_thread.gd",
+    "tuning": "lab.blood_thread",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Plant a stud before the crowd can leave the iron."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Catch a runner near iron and open a single cut."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Hold a steady line to tension the same wound."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Bend the stud toward a wound before they find cover."
+      }
+    ]
+  },
+  "blood+nature": {
+    "script": "res://scripts/duel/pairs/wound_briar.gd",
+    "tuning": "lab.wound_briar",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Scatter wet dart seeds close by."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Grow a barb on the runner crossing the curtain."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Work shallow cuts down a moving limb."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Plant a curling thorn on the exposed spot."
+      }
+    ]
+  },
+  "nature+blood": {
+    "script": "res://scripts/duel/pairs/red_hedge.gd",
+    "tuning": "lab.red_hedge",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Raise a red hedge around the close exchange."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Drink from a runner stepping onto the snare."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Grow a long dividing line toward the rival."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Turn distant wounds into real cover."
+      }
+    ]
+  },
+  "blood+light": {
+    "script": "res://scripts/duel/pairs/red_veil.gd",
+    "tuning": "lab.red_veil",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward",
+          "healthy_arm",
+          "faces_me"
+        ],
+        "why": "Wash out the colours of the next spell at close range."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward",
+          "healthy_arm",
+          "faces_me"
+        ],
+        "why": "Catch an advancing gaze with a red curtain."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward",
+          "healthy_arm",
+          "faces_me"
+        ],
+        "why": "Keep a watching opponent guessing the next school."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward",
+          "healthy_arm",
+          "faces_me"
+        ],
+        "why": "Trade blood for a distant flash and reveal the false image."
+      }
+    ]
+  },
+  "light+blood": {
+    "script": "res://scripts/duel/pairs/luminous_blood.gd",
+    "tuning": "lab.luminous_blood",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward",
+          "open_cut"
+        ],
+        "why": "Light the wounds in three crowded lanes."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward",
+          "open_cut"
+        ],
+        "why": "Tag a bleeding runner over the rune."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward",
+          "open_cut"
+        ],
+        "why": "Keep light on a cut so relief comes later."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward",
+          "open_cut"
+        ],
+        "why": "Make a rival give away the ground where they bleed.",
+        "instant": true
+      }
+    ]
+  },
+  "blood+psychic": {
+    "script": "res://scripts/duel/pairs/frenzy.gd",
+    "tuning": "lab.frenzy",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward",
+          "healthy_arm",
+          "faces_me"
+        ],
+        "why": "Invite a dangerous close rush in three lanes."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward",
+          "healthy_arm",
+          "faces_me"
+        ],
+        "why": "Face a runner with a mark that turns their next step inward."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward",
+          "healthy_arm",
+          "faces_me"
+        ],
+        "why": "Use a single forward feint before the next jet breaks it."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward",
+          "healthy_arm",
+          "faces_me"
+        ],
+        "why": "Dare a retreating watcher to approach or stand still."
+      }
+    ]
+  },
+  "psychic+blood": {
+    "script": "res://scripts/duel/pairs/swoon.gd",
+    "tuning": "lab.swoon",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward",
+          "open_cut",
+          "faces_me"
+        ],
+        "why": "Meet the eyes of bleeding rivals nearby."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward",
+          "open_cut",
+          "faces_me"
+        ],
+        "why": "Put an eye across the bleeding runner's path."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward",
+          "open_cut",
+          "faces_me"
+        ],
+        "why": "Test a wounded rival's gaze without spending another control."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward",
+          "open_cut",
+          "faces_me"
+        ],
+        "why": "Catch a wounded watcher before they can hide their face."
+      }
+    ]
+  },
+  "blood+sound": {
+    "script": "res://scripts/duel/pairs/heart_drum.gd",
+    "tuning": "lab.heart_drum",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward",
+          "healthy_arm"
+        ],
+        "why": "Stumble the rush and mark the real chest."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward",
+          "healthy_arm"
+        ],
+        "why": "Track a runner after the crossing."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward",
+          "healthy_arm"
+        ],
+        "why": "Trace a steady opponent through the next smoke bank."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward",
+          "healthy_arm"
+        ],
+        "why": "Make a distant target give away the next step."
+      }
+    ]
+  },
+  "sound+blood": {
+    "script": "res://scripts/duel/pairs/red_tide.gd",
+    "tuning": "lab.red_tide",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Spread the nearest spill into the rush."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Catch a crossing over wet stone."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Sweep blood under a stationary guard."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Carry blood across the full length of the lane."
+      }
+    ]
   }
 }

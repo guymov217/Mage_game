@@ -178,7 +178,7 @@ static func has_status(f: Fighter, id: String) -> bool:
 ## What the runes' controls on `f` take from him now (data/runes.json vocab.takes: step, dodge, turn, draw...).
 static func takes(f: Fighter) -> Array:
 	var out := []
-	if is_instance_valid(f) and f.has_meta(&"frost_cocoon"):
+	if is_instance_valid(f) and (f.has_meta(&"frost_cocoon") or f.has_meta(&"ord_swoon")):
 		out.append_array(["step", "dodge", "draw", "turn"])
 	if _status.is_empty() or f == null or not _status.has(f.get_instance_id()):
 		return out
@@ -196,6 +196,8 @@ static func takes(f: Fighter) -> Array:
 ## Never a control: it takes nothing in takes() and no hand he draws with.
 static func reaction(f: Fighter) -> Array:
 	var out := []
+	if is_instance_valid(f) and f.has_meta(&"ord_swoon_kneel"):
+		out.append("kneel")
 	if _reacts.is_empty() or f == null or not _reacts.has(f.get_instance_id()):
 		return out
 	var now := clock()

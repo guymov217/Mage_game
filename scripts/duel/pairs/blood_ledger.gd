@@ -129,6 +129,10 @@ func lost(f: Fighter, actual: float) -> void:
 	drop.at = f.torso.global_position
 	drop["donor"] = id
 	pending[id] = drop
+	if f.has_meta(&"ord_luminous_blood"):
+		var lamp := f.get_meta(&"ord_luminous_blood") as Node
+		if is_instance_valid(lamp):
+			lamp.shed(f, rest)
 
 
 func _pool(q: Dictionary) -> void:

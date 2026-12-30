@@ -114,6 +114,12 @@ func dodge(dir: Vector3) -> bool:
 	# Freefall alone exposes the lip for a sideways escape on the first descent.
 	if wizard.f.has_meta(&"freefall_first") and absf(flat.normalized().dot(wizard.f.get_meta(&"freefall_first"))) > 0.7:
 		return false
+	if wizard.f.has_meta(&"ord_frenzy"):
+		var blood_chase := wizard.f.get_meta(&"ord_frenzy") as Node
+		if is_instance_valid(blood_chase):
+			flat = blood_chase.approach(wizard.f,flat)
+			if flat.is_zero_approx():
+				return false
 	dash_dir = flat.normalized()
 	charges -= 1
 	refill.append(0.0)

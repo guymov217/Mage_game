@@ -807,6 +807,10 @@ func seek(goal: Vector3, speed: float, dt: float) -> void:
 			desired *= float(bark_limitation.stride_rate(self))
 	if has_meta(&"ord_sunfed"):
 		desired *= clampf(float(get_meta(&"ord_sunfed")),0.0,1.0)
+	if has_meta(&"ord_frenzy"):
+		var blood_chase := get_meta(&"ord_frenzy") as Node
+		if is_instance_valid(blood_chase):
+			desired = blood_chase.approach(self,desired)
 	if has_meta(&"ord_lit_half"):
 		var lamp_side: Variant = get_meta(&"ord_lit_half")
 		if is_instance_valid(lamp_side):

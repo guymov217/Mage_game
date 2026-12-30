@@ -541,7 +541,7 @@ func _preview(s: Stroke) -> void:
 		preview = {}
 		return
 	preview = {"school": est.subject, "cost": est.mana_cost, "debt": maxf(0.0, est.mana_cost - pool.mana), "perfect": est.perfect}
-	if Grammar.extras(est).get("hound_price", false) or Grammar.extras(est).get("gift_price", false) or Grammar.extras(est).get("rebate_price", false) or Grammar.extras(est).get("return_price", false) or Grammar.extras(est).get("blood_mantle", false):
+	if Grammar.extras(est).get("hound_price", false) or Grammar.extras(est).get("gift_price", false) or Grammar.extras(est).get("rebate_price", false) or Grammar.extras(est).get("frenzy_price", false) or Grammar.extras(est).get("briar_price", false) or Grammar.extras(est).get("return_price", false) or Grammar.extras(est).get("vein_spark_price", false) or Grammar.extras(est).get("thorn_price", false) or Grammar.extras(est).get("drum_price", false) or Grammar.extras(est).get("blood_mantle", false):
 		preview.debt = est.blood_debt
 	if (est.has_meta(&"ord_fate") or est.has_meta(&"ord_tide") or est.has_meta(&"ord_gust") or est.has_meta(&"ord_mirror_roll") or est.has_meta(&"ord_mouth_roll")) and is_instance_valid(input):
 		_fate_trace(input.trace,est)
@@ -1215,7 +1215,7 @@ func _beam_step(dt: float) -> void:
 		if not is_instance_valid(fore) or fore.severed or fore.missing:
 			_beam = {}
 			return
-		if float(_beam.drain) > 0.0 and (Grammar.extras(_beam.ev.spec).get("hound_price", false) or Grammar.extras(_beam.ev.spec).get("gift_price", false) or Grammar.extras(_beam.ev.spec).get("rebate_price", false) or Grammar.extras(_beam.ev.spec).get("return_price", false)):
+		if float(_beam.drain) > 0.0 and (Grammar.extras(_beam.ev.spec).get("hound_price", false) or Grammar.extras(_beam.ev.spec).get("gift_price", false) or Grammar.extras(_beam.ev.spec).get("rebate_price", false) or Grammar.extras(_beam.ev.spec).get("frenzy_price", false) or Grammar.extras(_beam.ev.spec).get("briar_price", false) or Grammar.extras(_beam.ev.spec).get("return_price", false) or Grammar.extras(_beam.ev.spec).get("vein_spark_price", false) or Grammar.extras(_beam.ev.spec).get("thorn_price", false) or Grammar.extras(_beam.ev.spec).get("drum_price", false)):
 			if pool.drain(float(_beam.drain) * dt) > 0.0:
 				_beam = {}
 				return

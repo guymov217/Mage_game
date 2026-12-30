@@ -4952,6 +4952,120 @@ func test_choose_seeing_breathing_or_hearing() -> void:
 	m.casters[1].forms_allowed = []
 	await Kit.close(self, m)
 
+func test_choose_conduction_lodging_or_briars() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "the bot sees the lane through its own eyes"):
+		await Kit.close(self, m)
+		return
+	m.bot._seen["incoming"] = []
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).slide(UP).normalized()
+	var rush := runner.merged({"pos": me.pos + axis * 2.6}, true)
+	var rest := runner.merged({"vel": Vector3.ZERO}, true)
+	var far := rest.merged({"pos": me.pos + axis * 8.4}, true)
+	var none := {"blood+lightning": "", "lightning+blood": "", "blood+metal": "",
+		"metal+blood": "", "blood+nature": "", "nature+blood": ""}
+	_shadow_plays(sense, me, rush, "meet the rushing foe", {
+		"blood+lightning": "nova", "lightning+blood": "nova", "blood+metal": "nova",
+		"metal+blood": "nova", "blood+nature": "burst", "nature+blood": "nova"})
+	_shadow_plays(sense, me, runner, "place a threat on the next step", {
+		"blood+lightning": "wall", "lightning+blood": "rune", "blood+metal": "wall",
+		"metal+blood": "rune", "blood+nature": "wall", "nature+blood": "rune"})
+	_shadow_plays(sense, me, rest, "take a still target", {
+		"blood+lightning": "beam", "lightning+blood": "beam", "blood+metal": "beam",
+		"metal+blood": "beam", "blood+nature": "beam", "nature+blood": "beam"})
+	_shadow_plays(sense, me, far, "a clear shot at range", {
+		"blood+lightning": "bolt", "lightning+blood": "bolt", "blood+metal": "bolt",
+		"metal+blood": "bolt", "blood+nature": "bolt", "nature+blood": "bolt"})
+	_shadow_plays(sense, me, runner.merged({"airborne": true}, true), "wait for a grounded crossing", none)
+	for seen: Dictionary in [rush, runner, rest, far]:
+		_shadow_plays(sense, me, seen.merged({"ward": true}, true), "wait for the guard to drop", none)
+		_shadow_plays(sense, me, seen, "respect the book", none, ["imbue"])
+	var plain := {"symbols": ["square"], "ending": "rune"}
+	var choose := func(hand: Array, foe: Dictionary, ending: String) -> Dictionary:
+		m.casters[1].forms_allowed = [ending]
+		for _attempt in 48:
+			var pick := sense.attack(me, foe, hand, plain)
+			if pick != plain:
+				t.eq(pick.ending, ending, "use precisely the requested form")
+				return pick
+		return plain
+	t.eq(choose.call(BOOK.crimson_chain, runner, "wall").symbols, BOOK.wound_spark, "discharge through one wound")
+	t.eq(choose.call(BOOK.wound_spark, runner, "rune").symbols, BOOK.crimson_chain, "link the fresh cuts")
+	t.eq(choose.call(BOOK.blood_thread, runner, "wall").symbols, BOOK.thorn_crown, "disarm a metal wand")
+	t.eq(choose.call(BOOK.thorn_crown, runner, "rune").symbols, BOOK.blood_thread, "pull a lodged slug")
+	t.eq(choose.call(BOOK.red_hedge, runner, "wall").symbols, BOOK.wound_briar, "catch the bleeding runner")
+	t.eq(choose.call(BOOK.wound_briar, runner, "rune").symbols, BOOK.red_hedge, "guard the crossing with a hedge")
+	t.eq(choose.call(["star"], runner, "wall"), plain, "no invented glyph")
+	m.casters[1].forms_allowed = []
+	await Kit.close(self, m)
+
+func test_choose_with_eyes_wounds_or_a_pulse() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "the bot sees the lane through its own eyes"):
+		await Kit.close(self, m)
+		return
+	m.bot._seen["incoming"] = []
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).slide(UP).normalized()
+	runner.merge({"facing": atan2(-axis.x, -axis.z), "open_cut": true}, true)
+	var rush := runner.merged({"pos": me.pos + axis * 2.6}, true)
+	var rest := runner.merged({"vel": Vector3.ZERO}, true)
+	var far := rest.merged({"pos": me.pos + axis * 8.4}, true)
+	var none := {"blood+light": "", "light+blood": "", "blood+psychic": "",
+		"psychic+blood": "", "blood+sound": "", "sound+blood": ""}
+	_shadow_plays(sense, me, rush, "meet the rushing foe", {
+		"blood+light": "nova", "light+blood": "burst", "blood+psychic": "burst",
+		"psychic+blood": "nova", "blood+sound": "nova", "sound+blood": "nova"})
+	_shadow_plays(sense, me, runner, "place a threat on the next step", {
+		"blood+light": "wall", "light+blood": "rune", "blood+psychic": "rune",
+		"psychic+blood": "wall", "blood+sound": "wall", "sound+blood": "rune"})
+	_shadow_plays(sense, me, rest, "take a still target", {
+		"blood+light": "beam", "light+blood": "beam", "blood+psychic": "beam",
+		"psychic+blood": "beam", "blood+sound": "beam", "sound+blood": "beam"})
+	_shadow_plays(sense, me, far, "a clear shot at range", {
+		"blood+light": "bolt", "light+blood": "bolt", "blood+psychic": "bolt",
+		"psychic+blood": "bolt", "blood+sound": "bolt", "sound+blood": "bolt"})
+	_shadow_plays(sense, me, runner.merged({"airborne": true}, true), "wait for a grounded crossing", none)
+	for seen: Dictionary in [rush, runner, rest, far]:
+		_shadow_plays(sense, me, seen.merged({"ward": true}, true), "wait for the guard to drop", none)
+		_shadow_plays(sense, me, seen, "respect the book", none, ["imbue"])
+	var clean := runner.merged({"open_cut": false}, true)
+	_shadow_plays(sense, me, clean, "the last visible cut closed", {
+		"blood+light": "wall", "light+blood": "", "blood+psychic": "rune", "psychic+blood": ""})
+	var away := runner.merged({"facing": atan2(axis.x, axis.z)}, true)
+	_shadow_plays(sense, me, away, "the visible opponent turns away", {
+		"blood+light": "", "light+blood": "rune", "blood+psychic": "", "psychic+blood": ""})
+	var side := CastBody.side_of(m.inputs[1].wand_hand())
+	var fore: VoxelPart = m.wizard(1).f.arm[side].fore
+	var old_flow := fore.bleed
+	fore.bleed = float(Tuning.value("pairs.blood_bot").forearm_flow) + 0.01
+	_shadow_plays(sense, me, runner, "a bleeding wand arm cannot pay Blood first", {
+		"blood+light": "", "light+blood": "rune", "blood+psychic": "", "psychic+blood": "wall", "blood+sound": ""})
+	fore.bleed = old_flow
+	var plain := {"symbols": ["square"], "ending": "rune"}
+	var choose := func(hand: Array, foe: Dictionary, ending: String) -> Dictionary:
+		m.casters[1].forms_allowed = [ending]
+		for _attempt in 48:
+			var pick := sense.attack(me, foe, hand, plain)
+			if pick != plain:
+				t.eq(pick.ending, ending, "use precisely the requested form")
+				return pick
+		return plain
+	t.eq(choose.call(BOOK.luminous_blood, runner, "wall").symbols, BOOK.red_veil, "obscure the gaze")
+	t.eq(choose.call(BOOK.red_veil, runner, "rune").symbols, BOOK.luminous_blood, "reveal an open cut")
+	t.eq(choose.call(BOOK.swoon, runner, "rune").symbols, BOOK.frenzy, "meet the stare")
+	t.eq(choose.call(BOOK.frenzy, runner, "wall").symbols, BOOK.swoon, "catch a bleeding glance")
+	t.eq(choose.call(BOOK.red_tide, runner, "wall").symbols, BOOK.heart_drum, "track the pulse")
+	t.eq(choose.call(BOOK.heart_drum, runner, "rune").symbols, BOOK.red_tide, "raise the fallen blood")
+	t.eq(choose.call(["star"], runner, "wall"), plain, "no invented glyph")
+	m.casters[1].forms_allowed = []
+	await Kit.close(self, m)
+
 func _gem_at(c: Node) -> Vector3:
 	for g: Dictionary in c.gems:
 		return (g.at as Vector3) + UP * 0.8

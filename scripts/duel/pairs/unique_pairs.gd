@@ -237,7 +237,7 @@ func _physics_process(dt: float) -> void:
 	# Real floor spills exist only in rooms with this pair in the book.
 	if not has_node("PairedBlood"):
 		for pen: Caster in room.hands():
-			if is_instance_valid(pen) and "drop" in pen.symbols and ("C" in pen.symbols or "two_bars" in pen.symbols):
+			if is_instance_valid(pen) and "drop" in pen.symbols and ("C" in pen.symbols or "two_bars" in pen.symbols or "three_arcs" in pen.symbols):
 				preload("res://scripts/duel/pairs/blood_ledger.gd").ensure(self)
 				break
 	var woods := _alive().filter(func(c): return c.burning_roots() != null)

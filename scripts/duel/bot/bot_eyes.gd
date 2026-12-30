@@ -191,7 +191,7 @@ func see(c: Courtyard, ci: CasterInput, now: float) -> Dictionary:
 				human.drawing = true
 				for i in trace.part_count():
 					var col := trace.part_color(i)
-					if not col.is_equal_approx(blank):
+					if not w.f.has_meta(&"ord_red_veil") and not col.is_equal_approx(blank):
 						human.colors.append(col)
 				human["pair"] = ink_pair(human.colors)
 			if enemy_input.caster != null and enemy_input.caster.charge != null and visible(ci.cam, other.tip()):
@@ -249,6 +249,6 @@ func see(c: Courtyard, ci: CasterInput, now: float) -> Dictionary:
 			var seen_pos: Vector3 = lag_view.old_shot(w.f,p) if is_instance_valid(lag_view) else p.pos
 			if not seen_pos.is_equal_approx(p.pos) and not visible(ci.cam,seen_pos):
 				continue
-			state.incoming.append({"pos": seen_pos, "vel": p.vel, "school": p.school, "form": p.form, "pair": _trail_pair(p),
+			state.incoming.append({"pos": seen_pos, "vel": p.vel, "school": "" if w.f.has_meta(&"ord_red_veil") else p.school, "form": p.form, "pair": "" if w.f.has_meta(&"ord_red_veil") else _trail_pair(p),
 				"caster_slot": other.slot if other != null and p.caster == f else -1, "born_t": now - p.age, "radius": p.radius})
 	return observe(now, state)

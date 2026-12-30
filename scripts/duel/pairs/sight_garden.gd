@@ -19,6 +19,17 @@ static func direction(c: Node,f: Fighter) -> Vector3:
 	return Vector3.ZERO
 
 
+## Check allegiance after an accepted contact. Passing through a dodge
+## does not itself cure a mark. Reassigned summons keep their new side.
+static func still_opposed(origin: Fighter,f: Fighter) -> bool:
+	if not is_instance_valid(f) or not f.alive or not is_instance_valid(origin) or not origin.alive or origin==f:
+		return false
+	if f is Creature:
+		var owner := int(f.memory.get("summoner",-1))
+		return owner<0 or (owner!=origin.slot and not SpellHits.teammate(owner,origin))
+	return not SpellHits.teammate(origin.slot,f)
+
+
 static func opponent(c: Node,f: Fighter) -> bool:
 	if not is_instance_valid(f) or not is_instance_valid(c.source) or not c.source.alive or not c.home.can_hit(f) or c.friend(f) or c.other_gust(f) or DuelDodge.passing(f):
 		return false

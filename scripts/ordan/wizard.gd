@@ -472,6 +472,10 @@ func drive_input() -> Dictionary:
 		var lifting_side := -1.0 if wand_side() == "L" else 1.0
 		var brim_hand := "off" if wand_side() == f.two_side else "main"
 		inp[brim_hand] = {"x": lifting_side * lerpf(-0.18, 0.30, lift), "y": lerpf(0.63, 1.03, lift), "tuck": 0.0}
+	if f.has_meta(&"ord_frenzy"):
+		var blood_chase := f.get_meta(&"ord_frenzy") as Node
+		if is_instance_valid(blood_chase):
+			step_wish = blood_chase.approach(f,step_wish)
 	var walk := step_wish
 	if dash_v.length_squared() > 0.0:
 		walk = dash_v.normalized()   # (a dash: his feet go its way; DuelDodge drives the body at its speed)

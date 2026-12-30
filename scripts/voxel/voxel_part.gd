@@ -2422,6 +2422,10 @@ func bleed_step(sum: float, dt: float, beat: float, clot: float, clot_k: float) 
 				return sum
 			sum += change
 	sum += pb + pa
+	if pb+pa>0.0 and has_meta(&"ord_red_hedge"):
+		var drinking_root: Variant = get_meta(&"ord_red_hedge")
+		if is_instance_valid(drinking_root):
+			sum += float(drinking_root.sap_flow(self,dt))
 	# Only an existing wound can answer the real red glob. A frozen
 	# vein or an existing bleed modifier retains exclusive ownership.
 	if has_meta(&"ord_blood_paint") and not (has_meta(&"blood_finger") or has_meta(&"chilblain_hold") or has_meta(&"scented_cut") or has_meta(&"deep_bruise")):
@@ -2442,10 +2446,19 @@ func bleed_step(sum: float, dt: float, beat: float, clot: float, clot_k: float) 
 		# A wet crescent keeps its cut open until the water dries or freezes.
 		# A single timestamp per part prevents overlapping streaks multiplying.
 		var wet := has_meta(&"razor_wet_until") and VoxelPart.clock() < float(get_meta(&"razor_wet_until"))
-		if wet:
+		var rivulet := 0.0
+		if not wet and has_meta(&"ord_blood_thread"):
+			var thread_owner: Variant = get_meta(&"ord_blood_thread")
+			if is_instance_valid(thread_owner):
+				rivulet = float(thread_owner.thread_flow(self,pb))
+		if rivulet>0.0:
+			sum = maxf(sum,before_wisp+pa+rivulet)
+		elif wet:
 			sum += pb * (Tuning.f("blades.wet_bleed_mult") - 1.0)
 		else:
-			if has_meta(&"edge_flow"):
+			if has_meta(&"ord_wound_briar") and is_instance_valid(get_meta(&"ord_wound_briar")) and get_meta(&"ord_wound_briar").pins_cut(self):
+				bleed = pb
+			elif has_meta(&"edge_flow"):
 				var cuts: Variant = get_meta(&"edge_flow")
 				bleed = cuts.clot_step(pb, clot, clot_k)
 			elif has_meta(&"ord_steel_stitch") and is_instance_valid(get_meta(&"ord_steel_stitch")):
@@ -2465,6 +2478,10 @@ func bleed_step(sum: float, dt: float, beat: float, clot: float, clot_k: float) 
 		var wisp: Variant = fighter.get_meta(&"ord_dark_bleed")
 		if is_instance_valid(wisp) and wisp.in_shade(self):
 			sum = maxf(sum, before_wisp + (pb + pa) * Tuning.f("blades.serrated_bleed_mult"))
+	if pb+pa>0.0 and is_instance_valid(fighter) and fighter.has_meta(&"ord_luminous_blood"):
+		var lamp := fighter.get_meta(&"ord_luminous_blood") as Node
+		if is_instance_valid(lamp) and lamp.boosts(self):
+			sum = maxf(sum,before_wisp+(pb+pa)*Tuning.f("combo.luminous_blood.bleed_mult"))
 	if not drips.is_empty():
 		update_drips()
 	if pa != 0.0 or not spurts.is_empty() or not runs.is_empty():

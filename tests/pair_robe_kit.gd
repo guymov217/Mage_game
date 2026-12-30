@@ -45,9 +45,40 @@ func coat_in_room(d: CreatureDirector, a: Creature, symbols: Array, first_tick :
 	return null
 
 
-# Blood replaces rather than supplements mana on a blood-first cast
-# and on the two dedicated blood mantles. Verify the full arm charge
-# from the actual receipt, independent of any visual activation.
+# A Blood-led drawing with a split premium owes both parts of a
+# single quote. Check independently against the drawn school prices.
+const BLOOD_SPLIT := {"beasts":"hound_price","life":"gift_price","time":"rebate_price","space":"return_price",
+	"lightning":"vein_spark_price","metal":"thorn_price","nature":"briar_price",
+	"psychic":"frenzy_price","sound":"drum_price"}
+
+
+func _split_receipt(s: SpellSpec,ev: CastEvent) -> bool:
+	if s==null or ev==null or s.subject!="blood" or not BLOOD_SPLIT.has(s.payload):
+		return false
+	var ex := Grammar.extras(s)
+	if not ex.get("paid_in_blood",false) or not ex.get(BLOOD_SPLIT[s.payload],false):
+		return false
+	var base := float(Grammar.school("blood").base_cost)
+	var tariff := maxf(base,float(Grammar.school(s.payload).base_cost))
+	if base<=0.0 or not is_equal_approx(float(ex.cost_parts.base),tariff):
+		return false
+	var quote := 1.0
+	for factor: Variant in ex.cost_parts.values():
+		quote *= float(factor)
+	var vein := quote*base/tariff
+	var price := vein*Tuning.f("blood.debt_rate")
+	var premium := maxf(0.0,quote-vein)
+	var mana := minf(maxf(0.0,ev.mana_before),premium)
+	var gross := price+maxf(0.0,premium-mana)
+	if price<=0.0 or not is_equal_approx(float(ex.blood_price),price) or not is_equal_approx(s.mana_cost,premium):
+		return false
+	if not is_equal_approx(s.blood_debt,gross) or not is_equal_approx(ev.blood_debt,gross) or not is_equal_approx(ev.mana_before-ev.mana_after,mana):
+		return false
+	return is_equal_approx(ev.wound_bleed,gross*Tuning.f("blood.debt_bleed_per_mana"))
+
+
+# The remaining Blood-first draws and two dedicated coats pay the
+# full arm charge. Ordinary forms keep their existing mana gate.
 func _story_receipt(c: Node, id: String, form: String) -> bool:
 	if not is_instance_valid(c) or c.ev.stroke == null or c.spec.form != form or not c.home.room.spent(c.ev):
 		return false
@@ -56,6 +87,8 @@ func _story_receipt(c: Node, id: String, form: String) -> bool:
 	var coating: bool = form == "imbue" and c.spec.subject in ["water", "earth"] and c.spec.payload == "blood"
 	if c.spec.subject != "blood" and not coating:
 		return c.ev.mana_after < c.ev.mana_before
+	if c.spec.subject=="blood" and BLOOD_SPLIT.has(c.spec.payload):
+		return _split_receipt(c.spec,c.ev)
 	var ex := Grammar.extras(c.spec)
 	var price := Tuning.f("blood.debt_rate")
 	for factor: Variant in ex.cost_parts.values():

@@ -3247,6 +3247,10 @@ func pick_up(side: String, w: Weapon, by_hand := false) -> bool:
 	w.angular_damp = 0.0
 	var rot: Quaternion = Quaternion(UP, yaw) if w.is_shield else PD.quat_of(fore) * grip_q(w)
 	var hand := hand_world(side)
+	if by_hand and not recall and w.has_meta(&"ord_thorn_crown"):
+		var crown: Variant = w.get_meta(&"ord_thorn_crown")
+		if is_instance_valid(crown):
+			crown.reached(self,side,w,hand)
 	w.global_transform = Transform3D(Basis(rot), hand - rot * w.grip_main)
 	w.linear_velocity = fore.linear_velocity
 	w.angular_velocity = Vector3.ZERO
