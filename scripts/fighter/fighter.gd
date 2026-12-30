@@ -9967,6 +9967,9 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		if a0.has("kiln_cells") and a0.kiln_cells.has(near[0][1]) and fired_material == "clay":
 			facing = "clay"
 		# The wisp changes only the leased cells. Never affect replacement armour.
+		if a0.has("rust_owner") and a0.get("forge_owner",0) == a0.rust_owner:
+			facing = "rust"
+			res["rust_hit"] = a0.rust_owner
 		if a0.get("pyrite_cells",{}).has(near[0][1]):
 			facing = "pyrite"
 			res["pyrite_hit"] = true

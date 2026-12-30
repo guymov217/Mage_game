@@ -919,6 +919,9 @@ func _contact(p: Piece, hit: Dictionary, dt: float, rechecked := false) -> void:
 	var ang := rad_to_deg(acos(clampf(dir.dot(-n), -1.0, 1.0)))
 	var thick := part_thickness(part, dir) if body else 1.0
 	var res := SolidMatter.resolve(p.mat, p.size_m, p.mass_kg, speed, ang, p.leading, "body" if body else "world", -1.0, thick, p.form)
+	var rust_shatter: bool = p.has_meta(&"loose_rust") and is_instance_valid(p.get_meta(&"loose_rust")) and p.get_meta(&"loose_rust").crumble(p,speed) == true
+	if rust_shatter:
+		res = {"kind":"shatter","pieces":[2,3],"into":p.mat,"blow_k":0.34}
 	var kind := String(res.get("kind", "deflect"))
 	if body and kind in ["lodge", "snap"] and not flesh_at(part, at, dir, sunk_depth(p, part, dir, res)):
 		# (its collider's box reaches past what is drawn of him there: no flesh, nothing to stick in; it stops and drops)
@@ -933,7 +936,7 @@ func _contact(p: Piece, hit: Dictionary, dt: float, rechecked := false) -> void:
 			J = law.J.length() if law.ok else p.mass_kg * speed * float(res.get("blow_k", 1.0))
 			_blow(p, part.fighter as Fighter, part, at, jdir, J, speed)
 			p.hits += 1
-		elif kind in ["lodge", "snap", "shatter"]:
+		elif not rust_shatter and kind in ["lodge", "snap", "shatter"]:
 			kind = "deflect"   # (loose matter that meets him again only falls off him: one blow per piece)
 	elif col is RigidBody3D and not (col is VoxelPart):
 		# A prop: the piece's momentum pushes it (its own Breakable damage is the prop's affair).

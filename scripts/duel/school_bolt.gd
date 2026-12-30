@@ -120,6 +120,9 @@ func launch(ev: CastEvent) -> bool:
 	var s := ev.spec
 	if not takes(s):
 		return false
+	# A repeated native event must not allocate another serial.
+	if ev.has_meta(&"resonance"):
+		return true
 	# A paid ordered actor has spent this Bolt. Replaying an old event
 	# after another charge must not fall back to an ordinary Lab body.
 	if ev.has_meta(&"unique_pair") and (s.subject + "+" + s.payload) in [

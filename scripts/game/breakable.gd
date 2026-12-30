@@ -301,6 +301,9 @@ func _flush_note() -> void:
 func struck(at: Vector3, J: float, dir: Vector3) -> bool:
 	if broken or J < J_MIN:
 		return false
+	if has_meta(&"joint_rust") and is_instance_valid(get_meta(&"joint_rust")) and get_meta(&"joint_rust").rust_ready(self):
+		hp = 0.0
+		_lost(Structure.CAUSE_BROKEN)
 	hp -= J * J * DAMAGE_K    # (what a blow does goes up with its square, as its energy does: a heavy hammer breaks what a sword only chips)
 	_hits += 1
 	hit.emit(self, at, J, dir)

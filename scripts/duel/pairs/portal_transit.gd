@@ -19,13 +19,25 @@ static func allowed(c: Node, f: Fighter) -> bool:
 	return not c.friend(f) and f.state == "stand" and f.jump_t <= 0.0 and "step" not in RuneTrap.takes(f) and not bool(f.mods.get("unstoppable", false))
 
 
-static func begin(c: Node, f: Fighter, spot: Vector3, span_m: float, frost_seal := {}) -> Dictionary:
+static func begin(c: Node, f: Fighter, spot: Vector3, span_m: float, frost_seal := {}, destination := Vector3.INF, offset_m := 0.0) -> Dictionary:
 	if not spot.is_finite() or not allowed(c, f) or c.flat_gap(f, spot) > span_m:
 		return {}
 	var h := Tuning.f("space.drop_height_m")
 	var rule: Dictionary = Tuning.value("lab.freefall")
 	var base: Vector3 = c.ground(f.torso.global_position, h + 1.7)
-	if not base.is_finite() or absf(base.y - spot.y) > 0.3 or not c.sees(spot + UP * 0.17, base + UP * 0.17) or not Path.clear(c, f, base, base, h):
+	var out_at := base
+	var shift := Vector3.ZERO
+	if destination.is_finite():
+		# Routed doors keep the same pass, control lease, ceiling and exit checks.
+		if not base.is_finite() or not frost_seal.is_empty() or c.spec.payload != "space" or not c.spec.subject in ["light","blood"]:
+			return {}
+		if destination.distance_to(base) > Tuning.f("space.max_range") or absf(destination.y - base.y) > 0.22:
+			return {}
+		if offset_m > 0.0:
+			h = minf(h,offset_m)
+		out_at = destination
+		shift = out_at - base
+	if not base.is_finite() or absf(base.y - spot.y) > 0.3 or not c.sees(spot + UP * 0.17, base + UP * 0.17) or not Path.clear(c, f, base, out_at, h):
 		c.note("obstructed", f)
 		return {}
 	# A frozen door leases the hold and ensuing fall as one contact.
@@ -41,19 +53,24 @@ static func begin(c: Node, f: Fighter, spot: Vector3, span_m: float, frost_seal 
 	if int(rule.pass_limit) < 1 or Tuning.i("combo.zone_control_hits") < 1 or (not prepaid and not RuneTrap.claim_control(f, float(rule.limit_s))):
 		c.note("immune", f)
 		return {}
-	var q := {"f":f, "at":base, "exit":base + UP * h, "start":c.age, "speed":float(rule.drop_mps), "passes":1,
-		"soft":false, "done":false, "y":f.torso.global_position.y, "cast":c.get_instance_id(), "cfg":rule}
+	var q := {"f":f, "at":out_at, "exit":out_at + UP * h, "start":c.age, "speed":float(rule.drop_mps), "passes":1,
+		"soft":false, "done":false, "y":f.torso.global_position.y + shift.y, "cast":c.get_instance_id(), "cfg":rule}
 	var v := f.torso.linear_velocity
 	var change := v.slide(UP).limit_length(0.83) - UP * float(q.speed) - v
 	f.set_meta(OWNER, q.cast)
 	for part: RigidBody3D in Path.limbs(f):
 		var speed := part.linear_velocity
 		var spin := part.angular_velocity
-		part.global_position += UP * h
+		part.global_position += shift + UP * h
 		part.linear_velocity = speed + change
 		part.angular_velocity = spin
 		part.snap_drawing()
 	if not f is Creature:
+		if not shift.is_zero_approx():
+			for ft: Variant in f.feet.values():
+				if ft != null:
+					for key: String in ["from","anchor","land"]:
+						ft[key] += shift
 		f.jump_t = maxf(f.jump_t, 0.11)
 		f.set_meta(DODGE, c.flat_aim())
 	c.cue("bubble_out", q.exit)
