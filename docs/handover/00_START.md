@@ -16,6 +16,10 @@ Use the courtyard’s own light settings when checking an effect fed by a lamp. 
 
 Keep the first compile log. When a value comes from a physics query or a dynamic property, use an explicit type for the result if the compiler cannot infer it. Compile the new scripts before starting the paid drawings. If a physical attack depends on a prop, check the object identity in both the gameplay event and the audio trace. A portal can send a physical attack around the defender. Check the direction of the actual impact before deciding whether a raised Ward should be charged.
 
+## Narrow retries
+
+When a ring surrounds a figure eight, verify both lobes and the separate outer turn. Compare the same drawing against a real question-mark glyph before accepting a recognition change. For breakable cover, apply the ordinary impact before testing whether the remaining surface can be hollowed out. Never reuse a freed panel. Resume missed duel seeds using their original menu and preserve the completed results.
+
 ## Rules for each completed task
 
 Record the tested revision, results, open failures and next action in the private Git handover. Keep this public guide limited to general instructions. Check for newer commits before writing. Keep all game data, isolated saves, recordings and test caches on the development drive. Never upload them.
