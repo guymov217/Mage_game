@@ -65,6 +65,9 @@ func _throw(sd: int) -> void:
 	m.cams[0].pitch = 0.0
 	var way := Vector3(sin(yaw), 0.0, cos(yaw))
 	var chest := f.torso.global_position
+	m.wizard(0).f.teleport(Vector3(chest.x, 0.0, chest.z) - way * 3.2)     # (the thrower stands behind his throw)
+	await Kit.steps(self, 6)
+	chest = f.torso.global_position
 	var at_once := (sd / 2) % 2 == 0
 	if at_once:
 		f.hit_taken.connect(func(_f: Fighter, _res: Dictionary) -> void: f.die("heart"), CONNECT_ONE_SHOT)
@@ -113,6 +116,11 @@ func _landing(row: Dictionary) -> void:
 	row.slam = e.slam
 	row.walls = m.beat.slams.size()
 	row.hat = is_instance_valid(m.wizard(m.last.loser_slot).hat) and m.wizard(m.last.loser_slot).hat.flown
+	row.now_h = snappedf(f.torso.global_position.y - f.ground_level, 0.01)
+	var from := f.torso.global_position
+	await Kit.steps(self, 96)
+	row.later_h = snappedf(f.torso.global_position.y - f.ground_level, 0.01)
+	row.later_m = snappedf(from.distance_to(f.torso.global_position), 0.01)     # (how far he still went in the next 0.8 s)
 	if not own:
 		row.in_view = snappedf(float(seen_n) / n, 0.01)
 		row.off = snappedf(worst, 0.01)

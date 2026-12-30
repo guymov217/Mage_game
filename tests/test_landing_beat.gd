@@ -212,7 +212,7 @@ func test_the_slow_beat_respects_reduced_motion() -> void:
 
 ## Three in the library: the first man out keeps his own eyes until he lies there, then the roster moves on as before.
 func test_a_larger_room_keeps_its_eyes_on_the_man_who_fell() -> void:
-	var m := Kit.start(self, {"seed": 9, "party": true, "training": true, "players": 3, "foe": "bot", "arena": "library", "headless": false,
+	var m := Kit.start(self, {"seed": 9, "mode": "bot", "party": true, "training": true, "players": 3, "foe": "bot", "arena": "library", "headless": false,
 		"land_wait": true, "probe": true, "bot_tier": 1})
 	m.inputs[0].press(m.inputs[0].wand_hand())
 	m.inputs[0].unpress(m.inputs[0].wand_hand())

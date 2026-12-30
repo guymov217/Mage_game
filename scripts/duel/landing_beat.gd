@@ -8,10 +8,9 @@ extends RefCounted
 const PartyThrow := preload("res://scripts/duel/party_throw.gd")
 const REAL_STEP := 1.0 / 120.0
 const THUD_MPS := 1.6
-const WALL_MPS := 2.4   # (PartyThrow.contact, Knockback._flights)
 
 var m: DuelMatch
-var falls := {}          ## slot -> {t, still, done, how, thrown, slam, way, way_t}; drop; how: "stood" | "landed" | "rest" | "cap"
+var falls := {}          ## slot -> {t, still, done, how, thrown, slam, way, way_t, drop, held}; how: "stood" | "landed" | "rest" | "cap"
 var slams: Array = []    ## [{slot, at, normal, speed}]: the walls a dead man was thrown into
 
 
@@ -53,7 +52,7 @@ static func on_floor(f: Fighter) -> bool:
 
 
 func _out(w: Wizard, why: String) -> void:
-	falls[w.slot] = {"t": 0.0, "still": 0.0, "done": why == "ring_out", "how": "", "thrown": false, "slam": false, "way": Vector3.ZERO, "way_t": INF, "drop": 0.0}
+	falls[w.slot] = {"t": 0.0, "still": 0.0, "done": why == "ring_out", "how": "", "thrown": false, "slam": false, "way": Vector3.ZERO, "way_t": INF, "drop": 0.0, "held": false}
 
 
 ## One physics step of the match, before its own clock is asked anything.
@@ -66,7 +65,10 @@ func step(dt: float) -> void:
 		if w == null or not is_instance_valid(w.f) or not is_instance_valid(w.f.torso) or not w.f.torso.is_inside_tree():
 			e.done = true
 			continue
-		e.t += dt
+		# (The wait is for his fall: it is counted from the moment the grip that killed him lets go.)
+		e.held = m.court.knock.grips.any(func(g: Dictionary) -> bool: return is_same(g.f, w.f) and g.parts.is_empty() and not g.has("thrown"))
+		if not e.held:
+			e.t += dt
 		_wall(slot, w.f, e, dt)
 		_thud(w.f, e)
 		e.how = _settled(w, e, dt)
@@ -82,10 +84,9 @@ func _settled(w: Wizard, e: Dictionary, dt: float) -> String:
 		return "cap"
 	if f.alive and f.state == "stand" and not f.in_air():
 		return "stood"        # (his hands are gone, he is on his feet: nothing to land from)
-	var held := m.court.knock.grips.any(func(g: Dictionary) -> bool: return is_same(g.f, f) and g.parts.is_empty())
 	var low := on_floor(f)
 	var still := Tuning.arr("duel.landing_still" if low else "duel.landing_rest")
-	e.still = e.still + dt if not held and f.torso.linear_velocity.length() < float(still[0]) else 0.0
+	e.still = e.still + dt if not e.held and f.torso.linear_velocity.length() < float(still[0]) else 0.0
 	if e.still < float(still[1]) - 1e-6 or (not low and e.t < float(still[2])) or not _hat_down(w):
 		return ""
 	return "landed" if low else "rest"
@@ -103,14 +104,16 @@ func _hat_down(w: Wizard) -> bool:
 func _wall(slot: int, f: Fighter, e: Dictionary, dt: float) -> void:
 	var id := f.get_instance_id()
 	var fl: Dictionary = m.court.knock.flights.get(id, {})
-	if fl.has("thrower") or m.court.knock.grips.any(func(g: Dictionary) -> bool: return is_same(g.f, f) and g.parts.is_empty()):
+	if e.held or fl.has("thrower"):
 		e.thrown = true
 	e.slam = e.slam or fl.has("slammed")
-	if e.slam or not e.thrown or f.alive:
-		return
+	if e.slam or not e.thrown or f.alive or float(e.drop) == INF:
+		return     # (once he is down it is a skid, not a throw)
+	# (A corpse leaves the grip at the bolt's own push, slower than a steered throw: it meets the stone at 2 m/s.)
+	var least := Tuning.f("duel.landing_wall_mps")
 	# The solver has already stopped him when the contact is read, and a hand may meet the stone before the trunk:
 	# his fastest way across the ground in the last 0.11 s is what he came with (as Knockback._flights keeps it).
-	var hit := PartyThrow.contact(f, e.way, null, WALL_MPS, true) if e.way != Vector3.ZERO else {}
+	var hit := PartyThrow.contact(f, e.way, null, least, true) if e.way != Vector3.ZERO else {}
 	if not hit.is_empty():
 		e.slam = true
 		slams.append({"slot": slot, "at": hit.at, "normal": hit.normal, "speed": hit.speed})
@@ -119,7 +122,7 @@ func _wall(slot: int, f: Fighter, e: Dictionary, dt: float) -> void:
 		return
 	var v := f.torso.linear_velocity
 	e.way_t += dt
-	if Vector2(v.x, v.z).length() >= WALL_MPS and (e.way_t > 0.11 or v.length() >= (e.way as Vector3).length()):
+	if Vector2(v.x, v.z).length() >= least and (e.way_t > 0.11 or v.length() >= (e.way as Vector3).length()):
 		e.way = v
 		e.way_t = 0.0
 	elif e.way_t > 0.11:
