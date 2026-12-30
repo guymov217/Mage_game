@@ -307,6 +307,7 @@ func _cost(n: int) -> void:
 	var made := []
 	for i in n:
 		made.append(thing(order[i], Vector3(-4.2 + (i % 4) * 2.7, 0, 3.4 if i < 4 else -3.4)))
+		made[-1].set_meta(&"smash_look", true)   # (its small matter too, where nothing is drawn)
 	for i in 60:
 		await get_tree().physics_frame
 	var rest := []
