@@ -9,6 +9,9 @@ var tiles := []
 var plates := []
 var listeners := {}
 var alarm_at := 0.0
+const Bank := preload("res://scripts/duel/pairs/echo_bank.gd")
+var airborne := {}
+var kicks := {}
 
 
 func release_look() -> Dictionary:
@@ -151,8 +154,62 @@ func _stable(q: Dictionary) -> bool:
 	return not hit.is_empty() and hit.rid==q.rid
 
 
+# Give the defender a warning beat before a key takes weight.
+func _play_key(q: Dictionary,f: Fighter) -> void:
+	if muted or f is Creature or not f.alive or f.state!="stand" or not f.on_ground or f.torso.freeze:
+		return
+	var id := f.get_instance_id()
+	if kicks.has(id) or age-q.born<float(cfg.chime_s) or Knockback.guarded(f) or is_instance_valid(f.grabbed_by):
+		return
+	if f.has_meta(&"ord_gravepost") or f.has_meta(&"ord_drag_root") or f.torso.linear_velocity.slide(UP).length()<float(cfg.push_mps):
+		return
+	# Only a planted boot above this tile can play it. Trunk proximity
+	# alone cannot trigger the spring, even on the same long collider.
+	var axis := flat_aim()
+	var side := axis.cross(UP)
+	for foot: String in ["L","R"]:
+		var step: Variant = f.feet.get(foot)
+		var shin: VoxelPart = f.by_name.get("shin"+foot)
+		if not is_instance_valid(shin) or shin.severed or shin.missing or shin.stone or shin.freeze or not step or step.swing:
+			continue
+		var at: Vector3 = step.anchor
+		var diff: Vector3 = at-q.at
+		if absf(diff.dot(axis))>0.35 or absf(diff.dot(side))>0.44 or absf(diff.y)>0.23:
+			continue
+		var ray := PhysicsRayQueryParameters3D.create(at+UP*0.23,at-UP*0.26,MASK)
+		var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+		if hit.is_empty() or hit.rid!=q.rid or hit.normal.y<0.78 or not sees(q.at+UP*0.085,hit.position+UP*0.085):
+			continue
+		at = hit.position
+		if warded(f,side,at,"alchemy"):
+			note("key_guard",at)
+			return
+		var speed := minf(Tuning.f("combo.max_push"),float(home.room.limits().dv_mps))
+		var gain := Tuning.f("knockback.gain_hit")*Knockback.school_k("alchemy")
+		if gain<=0.0 or speed<=0.0:
+			return
+		# The material spring supplies momentum, not a second sound
+		# wound. The normal airborne, immunity and root caps stay live.
+		var way := (side+UP*0.73).normalized()
+		if Knockback.push_only(f,Knockback.body_mass(f)*speed/gain,way,at,"alchemy",false,shin)<=0.0:
+			return
+		kicks[id] = true
+		q["key"] = clampi(roundi(diff.dot(axis)/0.14),-2,2)
+		q["kick"] = age
+		q.ring = age
+		_alarm(f,at)
+		cue("brand_clang",at)
+		note("key_launch",{"at":at,"part":str(shin.part_name),"way":way,"tile":q.at})
+		if f.state=="down":
+			airborne[id] = Bank.start(self,f)
+		return
+
+
 func advance(dt: float,read: bool) -> void:
 	super(dt,read)
+	for id: int in airborne.keys():
+		if not Bank.step(self,airborne[id]):
+			airborne.erase(id)
 	for q: Dictionary in plates.duplicate():
 		if q.crack or age>=q.end or not _intact(q):
 			_end_plate(q,q.crack)
@@ -170,6 +227,7 @@ func advance(dt: float,read: bool) -> void:
 		for f: Fighter in bodies:
 			if not eligible(f) or f.in_air() or flat_gap(f,q.at)>float(cfg.tile_m):
 				continue
+			_play_key(q,f)
 			var p := leg(f)
 			if not is_instance_valid(p) or absf(q.at.y-p.global_position.y)>0.92 or not sees(q.at+UP*0.076,p.global_position):
 				continue
@@ -212,7 +270,7 @@ func felt(school: String,at: Vector3,r: float,j: float,from: Vector3) -> void:
 
 
 func active() -> bool:
-	return super() or not tiles.is_empty() or not plates.is_empty() or not listeners.is_empty()
+	return super() or not airborne.is_empty() or not tiles.is_empty() or not plates.is_empty() or not listeners.is_empty()
 
 
 func retire() -> void:
@@ -221,6 +279,8 @@ func retire() -> void:
 	for q: Dictionary in plates.duplicate():
 		_end_plate(q,false)
 	tiles.clear()
+	airborne.clear()
+	kicks.clear()
 	super()
 
 
@@ -232,27 +292,58 @@ func _flame(out: Array,at: Vector3,k: float,t: float,seed: int) -> void:
 		Ink.line(out,mid,at+UP*k,0.074,MINT)
 
 
+# Five ivory keys, raised black accidentals and a sapphire case. The
+# gold chevron always points along the real exit, even on a radial cast.
+func _keyboard(out: Array,q: Dictionary) -> void:
+	var axis := flat_aim()
+	var side := axis.cross(UP)
+	var a: Vector3 = q.at+UP*0.071
+	var royal := Color("203789")
+	var enamel := Color("11112e")
+	var brass := Color("ffab32")
+	var cream := Color("fff3d9")
+	var since := age-float(q.get("kick",-1.0))
+	var struck := since>=0.0 and since<0.50
+	var ringing: bool = age-q.ring<0.26
+	var lift := 0.0
+	if struck:
+		lift = 0.29 if quiet else smoothstep(0.0,0.07,since)*(1.0-smoothstep(0.18,0.50,since))*0.52
+	var key := int(q.get("key",0))
+	for i in range(-2,3):
+		var base := a+axis*float(i)*0.14
+		var height := lift*maxf(0.0,1.0-0.65*absf(i-key))
+		var front := base+side*0.36
+		var back := base-side*0.36+UP*height
+		var fill := MINT if ringing and i==key else cream
+		Ink.line(out,back,front,0.126,fill,0.55)
+		out.append(VoxelShape.cube(front+side*0.067,0.119,royal,0.56))
+		if height>0.035:
+			Ink.line(out,base-side*0.31,back,0.067,brass,0.77)
+		if i in [-2,0,1]:
+			var step := axis*0.07+UP*0.102
+			Ink.line(out,back+step,back.lerp(front,0.43)+step,0.087,enamel,0.07)
+	Ink.line(out,a-axis*0.30-side*0.435,a+axis*0.30-side*0.435,0.106,royal,0.75)
+	Ink.line(out,a-axis*0.30-side*0.435+UP*0.062,a+axis*0.30-side*0.435+UP*0.062,0.038,brass,0.83)
+	for sign_: int in [-1,1]:
+		var corner := axis*sign_*0.28
+		out.append(VoxelShape.cube(a+corner-side*0.435+UP*0.107,0.095,AZURE,1.15))
+		var jewel := a+side*0.405+UP*0.102
+		Ink.line(out,jewel+corner*0.51-side*0.157,jewel,0.065,brass,1.12)
+	if not struck:
+		return
+	# A bouncy note rises from the key actually played. A quiet cue
+	# stays at one height without changing the collision or timing.
+	var at := a+axis*(key*0.14)+UP*(0.44 if quiet else 0.32+since*1.24)
+	var stem := at+axis*0.072+UP*0.30
+	out.append(VoxelShape.cube(at,0.13,MINT,1.08))
+	Ink.line(out,at+axis*0.066,stem,0.047,brass,1.14)
+	Ink.line(out,stem,stem+axis*0.16-UP*0.068,0.058,brass,1.14)
+
+
 func _details(out: Array,t: float) -> void:
 	super(out,t)
 	for q: Dictionary in tiles:
-		var axis: Vector3 = (q.d as Vector3).slide(UP).normalized()
-		var side := axis.cross(UP)
-		var a: Vector3 = q.at+UP*0.045
-		for i in 3:
-			var offset := axis*(i-1)*0.19
-			var v := side*(0.37 if i==1 else 0.24)
-			var ring_age := age-float(q.ring)
-			var ringing := ring_age>=0.0 and ring_age<0.24
-			if i==1 and ringing:
-				# The centre key rises only when the actual support rings.
-				var high := 0.116 if quiet else 0.14*sin(PI*ring_age/0.24)
-				Ink.line(out,a-v,a-v+UP*high,0.064,AZURE)
-				Ink.line(out,a+v,a+v+UP*high,0.064,AZURE)
-				offset += UP*high
-			Ink.line(out,a+offset-v,a+offset+v,0.077,MINT if ringing else AZURE)
-		if age>=q.ring and age-q.ring<0.24:
-			var height := 0.36 if quiet else (age-float(q.ring))*2.7
-			out.append(VoxelShape.cube(a+UP*height,0.15,Color.WHITE,0.88))
+		_keyboard(out,q)
 	for q: Dictionary in plates:
 		if _intact(q):
 			for i: int in q.cells:
