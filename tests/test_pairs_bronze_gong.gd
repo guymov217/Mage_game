@@ -21,7 +21,7 @@ func test_other_seat_and_real_ward() -> void:
 func test_coat_sender_identity_and_bystander() -> void:
 	# Let a second, paid shot find the coat. Both hands are still under
 	# player input so no bot can raise a Ward or move beyond the return.
-	var m := await lab_match(BOOK[ID], {"foe":"still"})
+	var m := await duel()
 	await lane(m,2.14,5.0)
 	var own := m.wizard(0).f
 	var foe := m.wizard(1).f
@@ -41,8 +41,14 @@ func test_coat_sender_identity_and_bystander() -> void:
 			elif f==foe and h.caster_id==own.slot and h.get_meta(&"measured_cast",0)==source_id:
 				contacts.append("return")
 			t.check(part.fighter==f and h.point.is_finite(),"contact on the actual struck body"))
-		var bolt := await rival_casts(m,BOOK[ID])
-		if windy_paid(bolt,ID,"bolt"):
+		# At this range a projectile can land and retire before the last
+		# pen-up frame. Use the new paid event from this seat as the receipt.
+		var before: CastEvent = m.casters[1].last_event
+		await rival_casts(m,BOOK[ID])
+		var shot: CastEvent = m.casters[1].last_event
+		if t.check(shot!=null and shot!=before and shot.stroke!=null and shot.spec!=null
+				and shot.mana_after<shot.mana_before and shot.spec.form=="bolt"
+				and shot.spec.subject+"+"+shot.spec.payload==ORDER,"paid Bronze Gong Bolt from seat two"):
 			var reached := await until(2*HZ,func():return notes.get("returned",-1)==attacker)
 			await Kit.steps(self,12)
 			print("GONG_REPLY ",contacts," ",notes.keys()," ",applied)

@@ -70,30 +70,30 @@ func test_real_body_contact_in_a_creature_room() -> void:
 	await shut(d)
 
 
-func _post(m: DuelMatch,f: Fighter, distance_m := 1.94) -> Breakable:
+func _post(m: DuelMatch,f: Fighter, offset := Vector3.BACK*1.94, span := 1.31) -> Breakable:
 	var shape := BoxShape3D.new()
-	shape.size = Vector3(1.31,2.49,0.26)
-	var b := Breakable.make(m.court,"ac_low_wall","wood",foot_of(f)+Vector3.BACK*distance_m,0.0,shape,UP*1.24,[],{},false,0.62)
+	shape.size = Vector3(span,2.49,0.26)
+	var b := Breakable.make(m.court,"ac_low_wall","wood",foot_of(f)+offset,0.0,shape,UP*1.24,[],{},false,0.62)
 	b.has_chunk_model = false
 	return b
 
 
 func test_iron_does_real_work_toward_the_selected_support() -> void:
 	var m := await lab_match(BOOK[ID])
-	# Keep the loose wall closer than either courtyard pillar, with room for the spring to reel.
-	await lane(m,4.35,5.25)
+	# Keep the real tethers outside the x=3 column row and leave room for the spring.
+	await lane(m,10.40,5.0)
 	var f := m.wizard(1).f
 	f.set_armor_pieces([])
-	var post := _post(m,f,1.53)
+	var post := _post(m,f,Vector3.FORWARD*1.42,2.58)
 	await Kit.steps(self,4)
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
 		if t.check(await until(HZ,func():return notes.has("leashed")),"a lodged body reached the post"):
 			var q: Dictionary = c.changes[notes.pin]
-			t.check(q.piece.state==SolidPieces.LODGED and q.support.get("wall")==post,"a real slug is linked to our actual support")
+			t.check(q.piece.state==SolidPieces.LODGED and q.support.get("wall")==post,"a real slug is linked to our actual support at "+str(post.global_position)+" from "+str(q.at)+" to "+str(q.support.at))
 			var start := f.torso.global_position.z
-			t.check(await until(HZ,func():return f.torso.global_position.z>start+0.13) and notes.has("reeled"),"the wizard was pulled across the original firing line")
+			t.check(await until(HZ,func():return f.torso.global_position.z<start-0.13) and notes.has("reeled"),"the wizard was pulled across the original firing line")
 			t.check(c.tied.size()==1,"one available control attempt")
 	await Kit.close(self,m)
 
@@ -138,15 +138,15 @@ func test_lightning_releases_the_weight_and_fixed_end_together() -> void:
 
 func test_a_broken_support_releases_the_pull() -> void:
 	var m := await lab_match(BOOK[ID])
-	await lane(m,4.35,5.25)
+	await lane(m,10.40,5.0)
 	var f := m.wizard(1).f
 	f.set_armor_pieces([])
-	var b := _post(m,f,1.53)
+	var b := _post(m,f,Vector3.FORWARD*1.42,2.58)
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
 		if t.check(await until(HZ,func():return notes.has("leashed")),"a support is attached"):
-			t.check(c.changes[notes.pin].support.get("wall")==b,"the tether seats on the breakable wall")
+			t.check(c.changes[notes.pin].support.get("wall")==b,"the tether seats on the breakable wall at "+str(b.global_position)+" from "+str(c.changes[notes.pin].at)+" to "+str(c.changes[notes.pin].support.at))
 			b.away()
 			t.check(await until(HZ/3,func():return notes.has("slack")) and not notes.has("held"),"a broken post cannot keep pulling")
 	await Kit.close(self,m)
