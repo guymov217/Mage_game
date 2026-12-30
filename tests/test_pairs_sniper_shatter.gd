@@ -81,14 +81,17 @@ func _glass_target(m: DuelMatch,at: Vector3) -> Breakable:
 	return pane
 
 
-func _freeze_legs(f: Fighter) -> void:
-	for p: VoxelPart in f.parts:
-		if not p.part_name.begins_with("thigh") and not p.part_name.begins_with("shin"):
-			continue
-		var h := FreezeFixture.ev("stab","ice",p.global_position,Vector3.RIGHT,1.0)
-		h.heat = -1.0
-		SpellHits.element_side(h,f,p,h.point)
-		t.check(p.frozen_until>VoxelPart.clock(),"real prior ice contact")
+func _freeze_shin(f: Fighter,p: VoxelPart) -> void:
+	# One full cold strike on the shin under test. Leave the other
+	# three leg joints free so the defender can stand as the ice thaws.
+	var h := FreezeFixture.ev("stab","ice",p.global_position,Vector3.RIGHT,1.0)
+	h.heat = -1.0
+	SpellHits.element_side(h,f,p,h.point)
+	t.check(p.frozen_until>VoxelPart.clock(),"real prior ice contact")
+
+
+func _can_stagger(f: Fighter) -> bool:
+	return f.alive and f.state=="stand" and not f.in_air() and not Knockback.guarded(f) and not is_instance_valid(f.grabbed_by) and float(RuneTrap._cc_until.get(f.get_instance_id(),-1.0))<=RuneTrap.clock()
 
 
 func test_an_actual_ray_only_breaks_the_lit_pane_not_the_neighbour_or_another_in_line() -> void:
@@ -114,13 +117,16 @@ func test_a_frozen_shin_can_shatter_but_a_thawed_one_only_staggers() -> void:
 		await lane(m,5.54,5.0)
 		var f := m.wizard(1).f
 		f.set_armor_pieces([])
-		_freeze_legs(f)
 		var shin: VoxelPart = RuneTrap.shins_of(f)[0]
+		_freeze_shin(f,shin)
 		if thaw:
 			# Active frost spots renew the joint lock every physics step.
 			# Wait for the measured endpoint, leaving the original ice intact.
 			var limit := ceili((maxf(Tuning.f("matter.chill_s"),Tuning.f("matter.frost_spot_s"))+1.0)*HZ)
 			if not t.check(await until(limit,func():return VoxelPart.clock()>shin.frozen_until+0.19),"physical frost has expired on this shin"):
+				await Kit.close(self,m)
+				return
+			if not t.check(await until(3*HZ,func():return _can_stagger(f)),"standing and recovered after the actual thaw"):
 				await Kit.close(self,m)
 				return
 		var hits := gravity_hits(m,f,ORDER)
@@ -134,6 +140,8 @@ func test_a_frozen_shin_can_shatter_but_a_thawed_one_only_staggers() -> void:
 		if ci.charged():
 			await Kit.steps(self,6)
 			t.check((shin.frozen_until>VoxelPart.clock())!=thaw,"actual cold or thawed joint at release")
+			if thaw:
+				t.check(_can_stagger(f),"an unguarded live shin at release")
 			aim_at(m,shin.global_position)
 			await tap(m.court,ci.wand_hand())
 			await Kit.steps(self,1)
@@ -141,9 +149,10 @@ func test_a_frozen_shin_can_shatter_but_a_thawed_one_only_staggers() -> void:
 		if windy_paid(c,ID,"bolt"):
 			var notes: Dictionary = c.told
 			await Kit.steps(self,5)
-			print("SHIN_SHOT thaw=",thaw," target=",shin.part_name," hits=",hits.size()," part=",hits[0].part.part_name if not hits.is_empty() else "none"," marks=",notes.keys())
+			print("SHIN_SHOT thaw=",thaw," target=",shin.part_name," hits=",hits.size()," part=",hits[0].part.part_name if not hits.is_empty() else "none"," marks=",notes.keys()," state=",f.state," guarded=",Knockback.guarded(f)," recovery=",float(RuneTrap._cc_until.get(f.get_instance_id(),-1.0))-RuneTrap.clock())
 			if t.check(hits.size()==1,"one optical pit"):
 				var p: VoxelPart = hits[0].part
+				t.check(p==shin and hits[0].h.school=="light","same shin received the paid optical hit")
 				t.check((p.severed or p.missing)==(not thaw) and notes.has("snapped")==(not thaw),"only the contacted frozen part can shatter")
 				t.check(SpellHits.severed_once(hits[0].h)==(not thaw) and notes.has("staggered")==thaw and not notes.has("silenced"),"no warm shatter or bolt silence")
 		await Kit.close(self,m)
