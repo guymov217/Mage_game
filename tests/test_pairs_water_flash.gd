@@ -151,11 +151,13 @@ func test_sustained_ripples_cannot_stack_or_reopen_the_flash() -> void:
 
 func test_delayed_bot_reads_the_same_wet_foot_as_the_paid_return() -> void:
 	var m := await duel({"foe":"bot","bot_tier":5})
-	await lane(m,8.1,5.0)
 	if not t.check(await until(HZ,func():return m.bot._pairs!=null),"opponent has a pair reader"):
 		await Kit.close(self,m)
 		return
+	# Stop autonomous pen input as soon as the reader is available.
+	# The right seat will draw its own predicted shot after the stance settles.
 	m.bot.set_physics_process(false)
+	await lane(m,8.1,5.0)
 	var f := m.wizard(0).f
 	aim_at(m,f.torso.global_position,1)
 	var me := BotEyes.self_state(m.wizard(1),m.casters[1])
@@ -177,7 +179,11 @@ func test_delayed_bot_reads_the_same_wet_foot_as_the_paid_return() -> void:
 	var pool: Dictionary = room_.water_floor.lay(foot,0.92,12.0)
 	t.check(not pool.is_empty() and room_.soaked(foot) and room_.soaked((seen.pos as Vector3).slide(UP)),"pool reaches the right sole and the reported floor")
 	t.eq(choices.call(),"bolt","one paid far option from the original snapshot")
+	var previous: CastEvent = m.casters[1].last_event
 	var c := await rival_casts(m,BOOK[ID])
+	var paid: CastEvent = m.casters[1].last_event
+	print("WET_RIVAL fresh=",paid!=null and paid!=previous," form=",paid.spec.form if paid!=null and paid.spec!=null else "none"," live=",is_instance_valid(c))
+	t.check(paid!=null and paid!=previous and is_instance_valid(c) and c.ev==paid,"the rival's fresh paid prediction")
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
 		t.check(await until(2*HZ,func():return notes.has("pressure") and notes.has("blink")),"pressure and flash reach the visible wet target")

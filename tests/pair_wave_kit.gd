@@ -241,9 +241,21 @@ func _sweep_loss(witness: Dictionary, a) -> bool:
 
 
 ## Every form of `ids` on a man: it moves him, takes matter, and leaves him alive.
+func _eg_diagnostic_form(id: String, kind: String, form: String) -> bool:
+	if not "--diag-cases-only" in OS.get_cmdline_user_args() or not OS.has_environment("ORDAN_EG_FORMS"):
+		return true
+	var key := id + "/" + kind + "/" + form
+	if not key in OS.get_environment("ORDAN_EG_FORMS").split(","):
+		return false
+	print("EG_FORM ", key)
+	return true
+
+
 func forms_on_a_man(ids: Array) -> void:
 	for id: String in ids if ONLY == "" else [ONLY]:
 		for form: String in Pairs.forms_of(BOOK[id]):
+			if not _eg_diagnostic_form(id, "duel", form):
+				continue
 			await _form(id, form)
 
 
@@ -352,7 +364,7 @@ func _form(id: String, form: String) -> void:
 	var perch_wall := perch and form=="wall"
 	# The wet posts arm at 0.47 s, before the half-second entry.
 	# Keep the fighter outside until entry so it cannot erase the first impulse.
-	var pool_wall := form == "wall" and id in ["false_floor","tremor","sawtooth","rain_hedge","own_replay","charged_sleeves","ringing_iron","waking_wood","wall_return","spotlight_exit","wrong_foot","lotus","tuned_wave","steady_hum","red_tide"]
+	var pool_wall := form == "wall" and id in ["false_floor","tremor","sawtooth","rain_hedge","own_replay","charged_sleeves","ringing_iron","waking_wood","wall_return","spotlight_exit","wrong_foot","lotus","tuned_wave","steady_hum","red_tide","water_flash"]
 	if prop_wall or perch_wall or pool_wall:
 		# Begin beyond the prop's reach. A teleport after the first paid
 		# hit would erase its impulse and consume the only contact.
@@ -373,6 +385,12 @@ func _form(id: String, form: String) -> void:
 		# travels 1.27 m forward from its mother. Aim both down the lane.
 		if id=="momentum_mine":
 			spot = foot - Vector3.RIGHT * 0.32
+		if id=="sunstrip":
+			# Direct the travelling tip through the defender's shins.
+			spot = foot + Vector3.RIGHT * 0.34
+		if id=="blood_bubble":
+			# The raised cup advances 1.48 m along the casting axis.
+			spot = foot - Vector3.RIGHT * 1.12
 		if id=="seeking_pod":
 			spot = foot - Vector3.RIGHT * 0.73
 		if id=="steered_prop":
@@ -573,6 +591,8 @@ func forms_on_a_beast(ids: Array) -> void:
 		for form: String in Pairs.forms_of(BOOK[id]):
 			if form in ["bolt", "imbue"]:      # (the Bolt has its own tests; a Mantle answers whoever strikes its owner)
 				continue
+			if not _eg_diagnostic_form(id, "toad", form):
+				continue
 			var d := await room("alchemy_toad")
 			var a: Creature = d.active[0]
 			var way := (d.player() - a.pos()).slide(UP).normalized()
@@ -591,6 +611,9 @@ func forms_on_a_beast(ids: Array) -> void:
 			if id=="root_gate" and form=="raise":
 				# The first full circle sweeps at the caster's feet.
 				_arc_stance(d.wizard.f,a.pos().slide(UP)+way*2.56)
+			elif id=="sunstrip" and form=="nova":
+				# A low growth can reach only a nearby shin, even inside the ring.
+				_arc_stance(d.wizard.f,a.pos().slide(UP)+way*1.12)
 			elif id=="tremor" and form in ["burst","nova"]:
 				# Step off the straight approach. Move the planted foot targets
 				# with the wizard, leaving the actual toad free to approach.
@@ -819,6 +842,10 @@ func distinct_walls(batch: Array) -> void:
 					mask[Vector2i(x, y)] = true
 		t.check(mask.size() > 10, id + " has a visible silhouette")
 		for other: String in masks:
+			# A focused rerun keeps its original unmodified comparisons.
+			if "--diag-cases-only" in OS.get_cmdline_user_args() and OS.has_environment("ORDAN_EG_MASKS"):
+				if not (id + "/" + other) in OS.get_environment("ORDAN_EG_MASKS").split(","):
+					continue
 			var prior: Dictionary = masks[other]
 			var common := 0
 			for cell: Vector2i in mask:

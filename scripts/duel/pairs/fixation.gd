@@ -13,6 +13,12 @@ var quiet := false
 var relay_at := Vector3.INF
 
 
+func pay_off(f: Fighter, way: Vector3, dv: float, look: Dictionary, school: String) -> Payoff:
+	# Keep the incident light below knockdown. Existing guards still block the gaze pin.
+	var speed := minf(dv, 1.42) if school == "light" and not f is Creature else dv
+	return super(f, way, speed, look, school)
+
+
 func start() -> void:
 	quiet = is_instance_valid(court.hud) and court.hud.reduce_motion
 	court.hits.landed.connect(_bump)

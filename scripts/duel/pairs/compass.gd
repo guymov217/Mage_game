@@ -7,6 +7,12 @@ const POLE := &"ord_compass"
 var pivots := {}
 
 
+func pay_off(f: Fighter, way: Vector3, dv: float, look: Dictionary, school: String) -> Payoff:
+	# Keep the incident light below knockdown. Existing guards still block the turn.
+	var speed := minf(dv, 1.42) if school == "light" and not f is Creature else dv
+	return super(f, way, speed, look, school)
+
+
 func start() -> void:
 	enamel = BRASS
 	super()

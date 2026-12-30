@@ -50,19 +50,44 @@ func _line(case_: String) -> void:
 	if case_ in ["dry","wet","cover"]:
 		other.teleport(behind,true)
 	elif case_=="ally":
-		friend.teleport(behind,true)
+		# Turn with the actual attacker in front of a settled allied seat.
+		_arc_stance(friend,behind)
 	if case_=="cover":
 		_screen(m,Vector3(-0.04,0.0,4.25))
 	await Kit.steps(self,17)
+	if case_=="ally":
+		var lead := first.torso.global_position
+		var stand := friend.torso.global_position
+		var line := m.wizard(0).f.torso.global_position.direction_to(lead).slide(UP).normalized()
+		var beyond := (stand-lead).slide(UP)
+		t.check(line.dot(beyond)>0.5 and line.cross(beyond).length()<0.41,"real ally in line behind the enemy")
 	if case_ in ["wet","off_axis"]:
 		Matter.current.wet_part(other.torso,0.93)
 	var one := gravity_hits(m,first,ORDER)
 	var two := gravity_hits(m,other,ORDER)
 	var team := gravity_hits(m,friend,ORDER)
-	var c := await cast_pair(m,BOOK[ID],"bolt",first.torso.global_position,0.23,1)
+	var c: Node
+	if case_=="ally":
+		# cast_pair normally sights seat one while drawing. Here it is an
+		# ally, so acquire the nearer hostile torso before and after the draw.
+		var ci: CasterInput = m.inputs[0]
+		m.casters[0].pool.mana = Tuning.f("mana.max")
+		aim_at(m,first.torso.global_position)
+		await draw_until(m.court,m.casters[0],BOOK[ID],"bolt",func(hand: int) -> Stroke: return pair_stroke(m,BOOK[ID],"bolt",0.23,hand))
+		if ci.charged():
+			await Kit.steps(self,1)
+			aim_at(m,first.torso.global_position)
+			await tap(m.court,ci.wand_hand())
+			await Kit.steps(self,1)
+			c = pairs_of(m).last
+	else:
+		c = await cast_pair(m,BOOK[ID],"bolt",first.torso.global_position,0.23,1)
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
 		await Kit.steps(self,8)
+		if case_=="ally":
+			print("ION_AXIS strikes=",one.size()," other=",two.size()," ally=",team.size()," notes=",notes.keys())
+			t.check(notes.get("charged")==first,"the visible enemy took the charge")
 		t.check(one.size()==1 and notes.has("charged"),"a real optical entry conducts")
 		t.check(team.is_empty(),"the allied body takes no link")
 		if case_ in ["dry","wet"]:
@@ -120,7 +145,22 @@ func test_the_pane_behind_a_paid_entry_pays_once_and_cuts_the_link() -> void:
 	var behind := gravity_hits(m,second,ORDER)
 	if t.check(is_instance_valid(guard) and DuelWard.covers(second,dir),"the second opponent raised a real pane facing the shot"):
 		var start := guard.strikes.size()
-		var c := await cast_pair(m,BOOK[ID],"bolt",first.torso.global_position,0.23,1)
+		var c: Node
+	if case_=="ally":
+		# cast_pair normally sights seat one while drawing. Here it is an
+		# ally, so acquire the nearer hostile torso before and after the draw.
+		var ci: CasterInput = m.inputs[0]
+		m.casters[0].pool.mana = Tuning.f("mana.max")
+		aim_at(m,first.torso.global_position)
+		await draw_until(m.court,m.casters[0],BOOK[ID],"bolt",func(hand: int) -> Stroke: return pair_stroke(m,BOOK[ID],"bolt",0.23,hand))
+		if ci.charged():
+			await Kit.steps(self,1)
+			aim_at(m,first.torso.global_position)
+			await tap(m.court,ci.wand_hand())
+			await Kit.steps(self,1)
+			c = pairs_of(m).last
+	else:
+		c = await cast_pair(m,BOOK[ID],"bolt",first.torso.global_position,0.23,1)
 		if windy_paid(c,ID,"bolt"):
 			var notes: Dictionary = c.told
 			await Kit.steps(self,8)

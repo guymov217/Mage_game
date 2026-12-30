@@ -112,7 +112,8 @@ func test_stepping_over_a_missed_ground_line_can_expose_a_body_without_a_second_
 	await lane(m,6.66,5.0)
 	var f := m.wizard(1).f
 	var hits := gravity_hits(m,f,ORDER)
-	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position+Vector3.BACK*2.73)
+	# Miss on clear floor, leaving room before the south wall.
+	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position+Vector3.BACK*1.62)
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
 		if t.check(await until(HZ,func():return notes.has("bloom")),"the missed root left light"):
@@ -168,8 +169,10 @@ func test_the_strip_releases_its_own_reveal_when_the_target_becomes_an_ally() ->
 	var m := await duel()
 	await lane(m,6.66,5.0)
 	var f := m.wizard(1).f
-	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position+Vector3.BACK*2.73)
-	if windy_paid(c,ID,"bolt") and t.check(await until(HZ,func():return c.lanes.size()>=3),"active growing strip"):
+	# Miss on clear floor, leaving room before the south wall.
+	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position+Vector3.BACK*1.62)
+	var live: WeakRef = weakref(c) if is_instance_valid(c) else null
+	if windy_paid(c,ID,"bolt") and t.check(await until(HZ,func():return live.get_ref()!=null and live.get_ref().lanes.size()>=3),"active growing strip"):
 		var middle: Vector3 = c.lanes[c.lanes.size()/2].at
 		f.teleport(middle,true)
 		if t.check(await until(HZ,func():return LitBody.marked(f)),"ordinary rival crossing"):
