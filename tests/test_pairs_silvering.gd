@@ -124,10 +124,10 @@ func test_facing_the_direct_flash_has_a_real_cost_and_leaves_aim_alone() -> void
 
 
 func test_a_real_incoming_ray_uses_the_optical_lookup_and_the_sender_stays_in_danger() -> void:
-	var m := await duel()
+	var m := await lab_match(BOOK[ID],{"pairs_both_seats":true,"foe":"still"})
 	await lane(m,6.7,5.0)
 	var f := m.wizard(1).f
-	var c := await cast_pair(m,BOOK[ID],"imbue",f.torso.global_position)
+	var c := await cast_pair(m,BOOK[ID],"imbue",f.torso.global_position,0.16)
 	if windy_paid(c,ID,"imbue") and t.check(not c.skin.plates.is_empty(),"physical mirror shield"):
 		var q: Dictionary = c.skin.plates[0]
 		var ray := await rival_casts(m,BOOK.glance,"raise")
@@ -148,10 +148,14 @@ func test_a_real_incoming_ray_uses_the_optical_lookup_and_the_sender_stays_in_da
 
 
 func test_silvering_without_a_dark_array_can_probe_and_then_spend_one_real_moon() -> void:
-	var m := await duel()
+	var glyphs: Array = BOOK[ID].duplicate()
+	for symbol: String in BOOK.blind_moon:
+		if symbol not in glyphs:
+			glyphs.append(symbol)
+	var m := await lab_match(glyphs,{"foe":"still"})
 	await lane(m,7.2,5.0)
 	var f := m.wizard(1).f
-	var ray := await cast_pair(m,BOOK[ID],"imbue",f.torso.global_position)
+	var ray := await cast_pair(m,BOOK[ID],"imbue",f.torso.global_position,0.16)
 	if windy_paid(ray,ID,"imbue"):
 		var moon := await cast_pair(m,BOOK.blind_moon,"bolt",f.torso.global_position)
 		if windy_paid(moon,"blind_moon","bolt"):

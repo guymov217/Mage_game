@@ -118,7 +118,23 @@ func test_a_real_pane_opens_three_native_contacts_at_the_same_total_budget() -> 
 	pane.global_position = m.wizard(0).f.torso.global_position.lerp(f.torso.global_position,0.47)
 	await Kit.steps(self,3)
 	var hits := gravity_hits(m,f,ORDER)
-	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
+	# The crosshair stops on the pane. Aim through the point where the
+	# charged wand-to-torso line crosses its near face, not from the camera.
+	var ci := m.court.caster
+	aim_at(m,f.torso.global_position)
+	await draw_until(m.court,m.casters[0],BOOK[ID],"bolt",func(first: int) -> Stroke: return pair_stroke(m,BOOK[ID],"bolt",0.23,first))
+	if not t.check(ci.charged(),"the hand paid for a charged Bolt before aiming through the pane"):
+		await Kit.close(self,m)
+		return
+	await Kit.steps(self,6)
+	var tip := m.wizard(0).tip()
+	var target := f.torso.global_position
+	var face := pane.global_position.x-signf(target.x-tip.x)*box.size.x*0.5
+	var sight := tip.lerp(target,(face-tip.x)/(target.x-tip.x))
+	aim_at(m,sight)
+	await tap(m.court,ci.wand_hand())
+	await Kit.steps(self,1)
+	var c: Node = pairs_of(m).last
 	if windy_paid(c,ID,"bolt"):
 		spectrum_paid(c,ORDER)
 		t.check(c.told.has("split") and c.chosen.size()==3,"the physical pane split the hand")
@@ -129,6 +145,9 @@ func test_a_real_pane_opens_three_native_contacts_at_the_same_total_budget() -> 
 			used += child.budget
 			t.check(child.spec.subject=="light" and child.spec.payload in c.ticket.deck,"native contact from the allowed row")
 		t.check(seen.size()==3 and is_equal_approx(used,c.budget),"one parent budget across three different contacts")
+		if t.check(not c.plays.is_empty(),"the split still has its central play"):
+			var middle: Node = c.plays.front()
+			t.check(middle.spec.payload=="alchemy" and middle.told.get("pressure")==f.get_instance_id(),"the central alchemy ray touched the rival, saw "+str(middle.told.keys()))
 		t.check(await until(HZ,func():return not hits.is_empty()),"the real centre ray reached the rival behind the ice")
 	await Kit.close(self,m)
 

@@ -1008,25 +1008,55 @@ func distinct_walls(batch: Array) -> void:
 	for id: String in batch:
 		var m := await _pair_match(id)
 		# Off-axis introductions need a clear landing outside the column row.
-		await lane(m, 7.0, 5.0 if id in ["wyrm","size_thief","skater","retriever","mantis","iron_beetle","locked_fold","juggler","fish","mender","shuffle_pack","flanker","gullet","blink_beast"] else 2.6)
+		# Both paid carriers need room for the solid gate, clear of the low bell.
+		var handheld_gate := id in ["iron_guard","lamp_guard"]
+		await lane(m, 7.0, 5.93 if handheld_gate else (5.0 if id in ["wyrm","size_thief","skater","retriever","mantis","iron_beetle","locked_fold","juggler","fish","mender","shuffle_pack","flanker","gullet","blink_beast"] else 2.6))
 		if id in ["borrowed_coat","lane_spinner"] or id=="junk_heap":
 			_approach_stock(m.court,foot_of(m.wizard(0).f),Vector3.RIGHT)
 			await Kit.steps(self,2)
 		var centre := m.wizard(1).f.torso.global_position.slide(UP) - Vector3.RIGHT * 2.0
+		var stock_id := 0
 		if id=="iron_guard":
 			# The silhouette suite has no per-actor lane builder.
 			# Offer real iron away from the intended wall footprint.
-			var dish := _conductor_dish(m.court,foot_of(m.wizard(0).f)+UP*0.105,Vector3.FORWARD)
+			var from := m.wizard(0).f.torso.global_position
+			var axis := (centre-from).slide(UP).normalized()
+			var plate_at := (from+axis*0.39-axis.cross(UP)*0.82).slide(UP)+UP*0.105
+			var plate_shape := BoxShape3D.new()
+			plate_shape.size = Vector3(0.18,0.21,0.21)
+			var dish := Breakable.make(m.court,"ac_low_wall","iron",plate_at,0.0,plate_shape,Vector3.ZERO,[],{},false,0.31)
+			dish.has_chunk_model = false
+			stock_id = dish.get_instance_id()
 			await Kit.steps(self,3)
 			t.check(is_instance_valid(dish) and not dish.broken,"a loose iron carrier for the gate")
+			var iron := preload("res://scripts/duel/pairs/iron_guard.gd").stock(m.court,from)
+			t.check(iron.get("body")==dish,"the visible plate is available before drawing")
+		if id=="lamp_guard":
+			# The silhouette suite does not inherit the per-cast clutter kit.
+			var socket := BoxShape3D.new()
+			socket.size = Vector3(0.43,0.62,0.46)
+			var pos := foot_of(m.wizard(0).f)+Vector3.BACK*1.17
+			var lamp := Breakable.make(m.court,"ac_low_wall","wood",pos,0.0,socket,UP*0.36,[],{},false,0.31)
+			lamp.has_chunk_model = false
+			lamp.set_meta(&"ord_lantern",true)
+			stock_id = lamp.get_instance_id()
+			await Kit.steps(self,3)
+			t.check(is_instance_valid(lamp) and not lamp.broken,"a real lit fixture for the gate")
+			var lit := preload("res://scripts/duel/pairs/lamp_guard.gd").stock(m.court,m.wizard(0).f.torso.global_position)
+			t.check(lit.get("body")==lamp,"the light is visible before drawing")
 		if id=="live_conductor":
 			var origin: Vector3 = m.wizard(0).f.torso.global_position
 			_conductor_dish(m.court,origin,(centre-origin).slide(UP).normalized())
 			await Kit.steps(self,3)
 		var c := await cast_pair(m, BOOK[id], "wall", centre)
+		if handheld_gate and t.check(is_instance_valid(c),id+" wall was cast"):
+			var consumed := "suit" if id=="iron_guard" else "fixture"
+			t.check(c.told.get(consumed)==stock_id and c.told.has("barricade"),id+" raised its own stock, saw "+str(c.told.keys()))
 		await Kit.steps(self, 42)
 		if id=="iron_guard" and is_instance_valid(c):
 			t.check(c.told.has("suit") and c.told.has("barricade") and is_instance_valid(c.gate),"the paid iron gate exists before sampling")
+		if id=="lamp_guard" and is_instance_valid(c):
+			t.check(c.told.has("fixture") and c.told.has("barricade") and is_instance_valid(c.gate),"the paid lit gate exists before sampling")
 		if id=="junk_heap" and is_instance_valid(c):
 			t.check(c.told.has("woke") and c.told.get("weight",0.0)>0.0, id+" wall has a real carrier")
 		if not t.check(is_instance_valid(c) and c.spec.form == "wall", id + " wall is standing"):

@@ -115,9 +115,9 @@ func test_paid_angled_bank_hits_a_real_opponent_and_is_bounded() -> void:
 
 
 func test_raised_prism_reflects_once_then_becomes_a_two_sided_sink() -> void:
-	var m := await duel()
+	var m := await lab_match(BOOK[ID],{"foe":"still"})
 	await lane(m,7.21,5.0)
-	var c := await cast_pair(m,BOOK[ID],"raise",m.wizard(1).f.torso.global_position)
+	var c := await cast_pair(m,BOOK[ID],"raise",foot_of(m.wizard(1).f)-Vector3(1.6,0,0.8))
 	if windy_paid(c,ID,"raise") and t.check(not c.skin.plates.is_empty(),"floating silver facet"):
 		var q: Dictionary = c.skin.plates[0]
 		var lens: Dictionary = c.find_path(c,q.at+q.n,q.at-q.n)
@@ -130,9 +130,9 @@ func test_raised_prism_reflects_once_then_becomes_a_two_sided_sink() -> void:
 
 
 func test_retired_patches_never_continue_intercepting_optics() -> void:
-	var m := await duel()
+	var m := await lab_match(BOOK[ID],{"foe":"still"})
 	await lane(m,6.52,5.0)
-	var c := await cast_pair(m,BOOK[ID],"imbue",m.wizard(1).f.torso.global_position)
+	var c := await cast_pair(m,BOOK[ID],"imbue",m.wizard(1).f.torso.global_position,0.16)
 	if windy_paid(c,ID,"imbue"):
 		var q: Dictionary = c.tip_patch
 		t.check(q.cold and c.is_in_group(&"ord_dark_wells"),"wand tip enters real optical lookup")

@@ -32,11 +32,12 @@ const Lamp := preload("res://scripts/duel/pairs/lamp_guard.gd")
 
 
 func _pass(case_: String) -> void:
-	var m := await duel()
+	var m := await lab_match(BOOK[ID],{"foe":"still"}) if case_=="full" else await duel()
 	await lane(m,7.39,5.0)
 	var me := m.wizard(0).f
 	var f := m.wizard(1).f
-	var fixture := _bench(m,foot_of(me)+Vector3.BACK*2.07)
+	# The nearer bench stays on the opposite flank, clear of the sight line.
+	var fixture := _bench(m,foot_of(me)+Vector3.FORWARD*1.72)
 	fixture.set_meta(&"ord_lantern",true)
 	await Kit.steps(self,4)
 	var uid := fixture.get_instance_id()
@@ -54,7 +55,8 @@ func _pass(case_: String) -> void:
 			m.wizard(1).face_yaw += PI
 	var hits := gravity_hits(m,f,ORDER)
 	var form := "raise" if case_=="full" else "bolt"
-	var c := await cast_pair(m,BOOK[ID],form,f.torso.global_position,0.23,1)
+	var aim := foot_of(f)-Vector3(1.6,0,0.8) if form=="raise" else f.torso.global_position
+	var c := await cast_pair(m,BOOK[ID],form,aim,0.23,1)
 	if windy_paid(c,ID,form):
 		var notes: Dictionary = c.told
 		if case_ in ["full","empty"]:
