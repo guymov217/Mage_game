@@ -148,6 +148,16 @@ func picture(out: Array,t: float) -> void:
 	# The two electrodes go dark as soon as the field is grounded.
 	if spec.form=="wall" and not retired:
 		var across := flat_aim().cross(UP)
+		# The unpowered rods slide up during the warning. The current
+		# between them only appears when the pocket actually opens.
+		for site: Dictionary in sites:
+			if site.open:
+				continue
+			var height := 1.49*clampf(age/maxf(0.01,float(site.ready)),0.28,1.0)
+			for side: float in [-1.0,1.0]:
+				var foot: Vector3 = site.at+across*side*0.42+UP*0.30
+				Ink.line(out,foot,foot+UP*height,0.148,Art.HONEY,0.31)
+				out.append(VoxelShape.cube(foot+UP*height,0.219,SUN,0.57))
 		for field: Dictionary in pockets:
 			if field.get("grounded",false):
 				continue

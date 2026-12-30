@@ -719,7 +719,7 @@ func distinct_walls(batch: Array) -> void:
 		t.check(mask.size() > 10, id + " has a visible silhouette")
 		for other: String in masks:
 			if "--diag-cases-only" in OS.get_cmdline_user_args():
-				var changed := ["feather_clock","hanging_drops","foresight","second_seal","amber_print","arc_cage"]
+				var changed := ["arc_cage"]
 				if id not in changed and other not in changed:
 					continue
 			var prior: Dictionary = masks[other]
