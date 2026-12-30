@@ -133,7 +133,7 @@ func test_healthy_crossing_leaves_a_real_rune_for_a_later_patient() -> void:
 		f.teleport(foot,true)
 		aim_at(m,me.head.global_position,1)
 		await Kit.steps(self,HZ/3)
-		var waiting := is_instance_valid(c) and not c.trap.is_empty()
+		var waiting: bool = is_instance_valid(c) and not c.trap.is_empty()
 		if t.check(waiting and not notes.has("sprung") and c.struck.is_empty(),ID+" no healthy receipt"):
 			t.check(not f.in_air() and c.flat_gap(f,c.trap.at)<=float(c.trap.r),ID+" teammate inside")
 			var arm: VoxelPart = f.by_name.forearmL

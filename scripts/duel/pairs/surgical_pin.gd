@@ -27,7 +27,7 @@ func fit(f: Fighter,p: VoxelPart,origin: Vector3) -> void:
 	var cubes := []
 	var half := minf(0.114,p.half_ext.y*0.71)
 	for i in 7:
-		var pt := UP*lerpf(-half,half,i/6.0)
+		var pt := Vector3.UP*lerpf(-half,half,i/6.0)
 		cubes.append(VoxelShape.cube(pt,0.044,STEEL,0.07))
 		if i in [0,6]:
 			cubes.append(VoxelShape.cube(pt+normal*0.026,0.059,MINT,0.55))

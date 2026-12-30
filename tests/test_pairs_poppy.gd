@@ -119,7 +119,7 @@ func test_a_real_head_leaving_the_volume_before_the_breath_avoids_the_slow() -> 
 		var notes: Dictionary = c.told
 		if t.check(await until(HZ,func():return notes.has("cloud")),"the pod burst at the old head height"):
 			var at: Vector3 = notes.cloud
-			var foot := c.ground(at)
+			var foot: Vector3 = c.ground(at)
 			f.teleport(foot+Vector3.FORWARD*2.41,true)
 			await Kit.steps(self,HZ/2)
 			t.check(hits.size()==1 and not notes.has("drowsy") and not f.has_meta(&"ord_poppy"),"the old cloud does not chase a sidestep")
