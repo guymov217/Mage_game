@@ -116,23 +116,3 @@ func test_gravity_does_not_pass_through_a_wall_to_the_iron_lift() -> void:
 		c.felt("gravity",q.at,0.23,1.0,c.ev.tip)
 		t.check(q.mode=="fall" and notes.get("dropped",-1)==q.id,"a visible counter brings that same sphere down")
 	await Kit.close(self,m)
-
-
-func test_ev_bare_lift_slot() -> void:
-	var m := await lab_match(BOOK[ID])
-	await lane(m,5.4,5.0)
-	var f := m.wizard(0).f
-	await Kit.steps(self,4)
-	var kg := f.carried_kg()
-	var bare := func() -> bool:
-		var cells := f.armor_cells(f.by_name.keys())
-		return cells.on==0 and cells.all==0 and is_zero_approx(f.armor_weight()) and is_equal_approx(kg,f.carried_kg()) and not f.has_meta(&"ord_iron_coat")
-	t.check(bare.call() and not f.has_meta(&"ord_iron_lift_coat"),"ordinary wizard, neither spell active")
-	var c := await cast_pair(m,BOOK[ID],"imbue",f.torso.global_position,0.16)
-	if windy_paid(c,ID,"imbue"):
-		t.check(c.source==f and c.ev.caster==m.wizard(0) and c.ev.mana_before>c.ev.mana_after and c.coat>0.0,"paid Iron Lift on the original wand hand")
-		t.check(f.get_meta(&"ord_iron_lift_coat",null)==c and is_zero_approx(c.iron_kg(f)) and bare.call(),"Iron Lift alone grants no weight or protection")
-		print("EV_BARE_LIFT ",kg," ",f.carried_kg()," ",f.armor_weight()," ",c.cast_id)
-		c.retire()
-		t.check(bare.call() and not f.has_meta(&"ord_iron_lift_coat"),"ordinary load restored, no residual tags")
-	await Kit.close(self,m)

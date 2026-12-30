@@ -209,10 +209,6 @@ func test_coat_stops_a_light_edge_then_reverse_glyph_takes_the_metal_off() -> vo
 
 func test_empty_yard_gives_no_mail_and_allied_charges_never_iron_or_injure() -> void:
 	for answer: String in ["empty","friend"]:
-		if "--diag-cases-only" in OS.get_cmdline_user_args() and OS.get_environment("ORDAN_EV_REPAIR")=="1":
-			if answer!="empty":
-				continue
-			print("EV_ONLY iron_coat/empty")
 		var m := await lab_match(BOOK[ID]) if answer=="empty" else await duel()
 		await lane(m,5.81,5.0)
 		var f := m.wizard(1).f
