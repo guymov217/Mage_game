@@ -185,7 +185,7 @@ func paint(out: Array) -> void:
 		var rim_axis: Vector3 = pane.side
 		var rim_span := float(pane.r)
 		var rim_mid: Vector3 = pane.at
-		var rim_age := 0.0 if quiet else age
+		var rim_age: float = 0.0 if is_instance_valid(court.hud) and court.hud.reduce_motion else age
 		# Moving upstrokes suspended between the two sides of the pane.
 		for offset: int in [-1,0,1]:
 			var column := rim_mid+rim_axis*rim_span*offset*0.68

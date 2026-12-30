@@ -190,7 +190,7 @@ func paint(out: Array) -> void:
 		var rim_axis: Vector3 = pane.side
 		var rim_span := float(pane.r)
 		var rim_mid: Vector3 = pane.at
-		var rim_age := 0.0 if quiet else age
+		var rim_age: float = 0.0 if is_instance_valid(court.hud) and court.hud.reduce_motion else age
 		# A live horseshoe with two pulsing pole faces at the tips.
 		for pole: int in [-1,1]:
 			var flank := rim_axis*float(pole)
