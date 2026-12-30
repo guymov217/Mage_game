@@ -1360,8 +1360,37 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 		if seven >= 0 and hy.ending == "bolt" and hy.kind in ["straight", "corner"] \
 				and absf(cum[int(hy.cut)] - cum[seven]) <= 0.10 * total:
 			continue
+		# A fast sweep can cross the pen's start and make an open sign
+		# look closed. The smoothed speed cue can precede the turn.
+		# Keep the actual launch point if the last slow step and first
+		# fast step straddle the turn, and the entire exit is straight.
+		var sweep_return := false
+		if closed_whole and k0 > f.first_k and best.kind == "burst" and inner_stops.is_empty() and f.final_hold < _beam_hold \
+				and hy.kind == "straight" and hy.ending == "wall" and not hy.closes and float(hy.cue) >= _lead_cue \
+				and sj >= 0 and hyps[0].kind == "speed" and hyps[0].ending == "wall" and sj == int(hyps[0].cut) \
+				and int(hy.cut) > sj and int(hy.cut) < n - 1 and cum[hy.cut] - cum[sj] < 0.03 * total \
+				and edge_as == "wall" and edge < 0.0 and int(best.loops) == 0 and lead_loops == 0 \
+				and sr0.label != "" and not GlyphBank.is_closed(sr0.label) and lead_sr.get("label","") == sr0.label \
+				and float(lead_sr.score) >= maxf(conf0,Tuning.f("quality.clean_min")):
+			var turn_i := int(hy.cut)
+			var last_s: float = P.ts[turn_i] - P.ts[turn_i-1]
+			var first_s: float = P.ts[turn_i+1] - P.ts[turn_i]
+			var across_s: float = P.ts[-1] - P.ts[turn_i]
+			var threshold: float = _jump * glyph_speed * f.h
+			var approach: Vector2 = pts[turn_i] - pts[turn_i-1]
+			var departure: Vector2 = pts[turn_i+1] - pts[turn_i]
+			var span_x: float = pts[-1].x - pts[turn_i].x
+			sweep_return = last_s > 0.0 and first_s > 0.0 and across_s > 0.0 \
+					and approach.length() < threshold * last_s and absf(departure.x) >= threshold * first_s \
+					and absf(span_x) >= threshold * across_s and span_x * (pts[-1].x - pts[0].x) > 0.0 \
+					and absf(rad_to_deg(approach.angle_to(departure))) >= _corner and _bow_of(pts.slice(turn_i)) < 0.25 * _bow
+			if sweep_return:
+				var core_read := _search(hy.gpts, syms, opts, strict)
+				sweep_return = core_read.label == sr0.label and float(core_read.score) > float(lead_sr.score)
 		var dup := false
 		for c2: int in tried:
+			if sweep_return:
+				continue
 			if absf(cum[c2] - cum[int(hy["cut"])]) < 0.03 * total:
 				# A large outer ring can dwarf the last turn of the inner
 				# glyph. If the leading cut was weak, compare other valid
@@ -1416,7 +1445,7 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			continue
 		tried.append(int(hy["cut"]))
 		var bonus := _hyp_bonus(hy)
-		var extra := _hyp_extra(hy, closed_whole)
+		var extra := _hyp_extra(hy, closed_whole and not sweep_return)
 		var bar := conf0 + _min_gain + extra - bonus
 		# a flick that plainly leaves the glyph is not swallowed into another symbol: its own bar (_flick_need)
 		var flick_bar := INF

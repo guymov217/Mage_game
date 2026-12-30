@@ -62,9 +62,24 @@ func _slice(f: Fighter, p: VoxelPart, at: Vector3, way: Vector3, k: float, turn 
 	super(f, p, at, way, k, turn)
 
 
+# Razor owns its own strike queue. A rolled answering edge still owes
+# the original bid, after the real sender, reach and Ward checks.
+func strike(f: Fighter, part: VoxelPart, at: Vector3, way: Vector3, J: float, school: String, kind := "cut", heat := 0.0) -> HitEvent:
+	if spec.form == "imbue" and get_meta(&"rolled_receipt", "") == "chaos+blood":
+		if J <= 0.0 or not is_instance_valid(HitQueue.current) or not is_instance_valid(part) or part.fighter != f or part.severed or part.missing:
+			return null
+		var bid := get_parent()
+		if not is_instance_valid(bid) or not bid.has_method(&"pay_cuff") or not bid.pay_cuff(self, f):
+			return null
+	return super(f, part, at, way, J, school, kind, heat)
+
+
 func _prepare(h: HitEvent) -> void:
 	h.school = spec.subject
-	h.set_meta(&"pair", spec.subject + "+" + spec.payload)
+	var paid: String = get_meta(&"rolled_receipt", "")
+	h.set_meta(&"pair", paid if paid in ["blood+chaos", "chaos+blood"] else spec.subject + "+" + spec.payload)
+	if paid == "chaos+blood":
+		h.set_meta(&"ord_bid_cast", cast_id)
 	if spec.form in ["raise", "wall", "rune", "imbue"] or _dulled or spec.subject == "blood":
 		h.can_sever = false
 		h.set_meta(&"bone_safe", true)

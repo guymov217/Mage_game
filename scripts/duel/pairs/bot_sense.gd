@@ -82,6 +82,10 @@ func attack(me: Dictionary, foe: Dictionary, symbols: Array, plain: Dictionary) 
 	bot._note("pair", {"pair": pick.pair, "why": pick.why})
 	var plan := {"symbols": glyphs, "ending": pick.form, "size": rules.sizes[1], "noise": rank.noise, "charge_s": 0.0,
 		"speed": float(rules.speed) * float(rank.speed_k), "delay": 0.0, "feint": false, "echo": false, "high": bool(pick.get("high", false)), "arm": bool(pick.get("arm", false))}
+	# Pooling marks the floor. Its warning is a delay, not a projectile flight.
+	if pick.pair == "gravity+blood" and pick.form in ["bolt", "beam", "rune"]:
+		plan["gate_floor"] = true
+		plan["pooling"] = true
 	# These Space-first Bolts place a gate on the ground at the chime.
 	if (pick.pair == "space+size" and pick.form in ["bolt", "wall"]) or (pick.pair == "space+illusion" and pick.form == "bolt"):
 		plan["gate_floor"] = true
@@ -95,6 +99,17 @@ func attack(me: Dictionary, foe: Dictionary, symbols: Array, plain: Dictionary) 
 ## rival or a different colour or ending keeps the ordinary aim.
 func gate_target(normal: Vector3, plan: Dictionary, school: String, form: String,
 		me: Dictionary, foe: Dictionary, age: float) -> Vector3:
+	if plan.get("pooling", false):
+		if not plan.get("gate_floor", false) or school != "gravity" or form != plan.get("ending", "") \
+				or form not in ["bolt", "beam", "rune"] or not foe.has("drawing") or foe.get("airborne", false):
+			return normal
+		# Only the last sighting is available. A turn after release still beats the mark.
+		var delay := Tuning.f("combo.gravity_drop_delay_s")
+		if form == "rune":
+			delay += float(Tuning.value("lab.pooling").arm_s)
+		var crossing: Vector3 = foe.pos + (foe.vel as Vector3).slide(UP) * (age + delay) * float(bot.brain.rank.lead_k)
+		crossing.y = float(me.floor_y)
+		return crossing
 	if not plan.get("gate_floor", false) or school != "space" or form != plan.get("ending", "") \
 			or form not in ["bolt", "wall"] or not foe.has("drawing"):
 		return normal
