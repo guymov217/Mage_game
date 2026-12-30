@@ -31,17 +31,17 @@ func _plate(case_: String) -> void:
 	var m := await duel()
 	await lane(m,6.52,5.0)
 	var f := m.wizard(1).f
-	# The rising line over the wrist meets the upper chest or helmet.
-	# Both bronze and gold are real plate, with no new iron target
-	# to steer this shot off its natural path.
-	var suit := ["helmet","goldLorica"] if case_=="plate" else ["lorica","manica","greaves"]
+	# The bronze galea leaves the jaw open. Use the armourer's steel
+	# face grille, with a nonferrous cuirass underneath. The slug
+	# keeps its actual homing, flight and first collision.
+	var suit := ["murmilloHelm","goldLorica"] if case_=="plate" else ["lorica","manica","greaves"]
 	f.set_armor_pieces([] if case_=="cloth" else suit)
 	await Kit.steps(self,5)
 	var cells := int(f.armor_cells(f.by_name.keys()).on)
 	var hits := gravity_hits(m,f,ORDER)
 	var aim := f.torso.global_position
 	if case_=="plate":
-		aim = f.head.global_position + Vector3.UP*0.056*f.S
+		aim = f.head.global_position + Vector3.UP*0.125*f.S
 	var c := await cast_pair(m,BOOK[ID],"bolt",aim)
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
@@ -77,7 +77,7 @@ func _plate(case_: String) -> void:
 		elif t.check(notes.has("pierced") and hits.size()==1,"an accepted plate contact drills a real hole"):
 			t.check(left<cells and int(notes.opening)<=12 and cells-left>=int(notes.opening),"bounded real armour loss")
 			var p: VoxelPart = hits[0].part
-			t.check(metal.get("part")==p and metal.ev==hits[0].h and metal.ad.id in ["goldLorica","helmet"] and metal.ad.mat in ["gold","bronze"] and metal.ad.on[metal.i]==0,"an intact cell at this contact was removed")
+			t.check(metal.get("part")==p and metal.ev==hits[0].h and metal.ad.id in ["goldLorica","murmilloHelm"] and metal.ad.mat in ["gold","steel"] and metal.ad.on[metal.i]==0,"an intact cell at this contact was removed")
 			t.check(notes.pierced==p.part_name and hits[0].h.school=="metal","the same part takes the body hit")
 			t.check(hits[0].h.has_meta(&"ord_plate_bore"),"only the paid force slug has a drill receipt")
 			var after_first := left
