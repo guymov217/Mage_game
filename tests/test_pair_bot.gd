@@ -5066,6 +5066,117 @@ func test_choose_with_eyes_wounds_or_a_pulse() -> void:
 	m.casters[1].forms_allowed = []
 	await Kit.close(self, m)
 
+func test_choose_a_flash_a_conductor_or_a_growing_strip() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "the bot sees the lane through its own eyes"):
+		await Kit.close(self, m)
+		return
+	m.bot._seen["incoming"] = []
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).slide(UP).normalized()
+	runner["facing"] = atan2(-axis.x, -axis.z)
+	var rush := runner.merged({"pos": me.pos + axis * 2.6}, true)
+	var rest := runner.merged({"vel": Vector3.ZERO}, true)
+	var far := rest.merged({"pos": me.pos + axis * 8.4}, true)
+	var none := {"light+lightning": "", "lightning+light": "", "light+metal": "",
+		"metal+light": "", "light+nature": "", "nature+light": ""}
+	_shadow_plays(sense, me, rush, "meet the rushing foe", {
+		"light+lightning": "nova", "lightning+light": "nova", "light+metal": "nova",
+		"metal+light": "nova", "light+nature": "burst", "nature+light": "nova"})
+	_shadow_plays(sense, me, runner, "place a threat on the next step", {
+		"light+lightning": "wall", "lightning+light": "rune", "light+metal": "wall",
+		"metal+light": "rune", "light+nature": "wall", "nature+light": "rune"})
+	_shadow_plays(sense, me, rest, "take a still target", {
+		"light+lightning": "beam", "lightning+light": "beam", "light+metal": "beam",
+		"metal+light": "beam", "light+nature": "beam", "nature+light": "beam"})
+	_shadow_plays(sense, me, far, "a clear shot at range", {
+		"light+lightning": "bolt", "lightning+light": "bolt", "light+metal": "bolt",
+		"metal+light": "bolt", "light+nature": "bolt", "nature+light": "bolt"})
+	_shadow_plays(sense, me, runner.merged({"airborne": true}, true), "wait for a grounded crossing", none)
+	for seen: Dictionary in [rush, runner, rest, far]:
+		_shadow_plays(sense, me, seen.merged({"ward": true}, true), "wait for the guard to drop", none)
+		_shadow_plays(sense, me, seen, "respect the book", none, ["imbue"])
+	_shadow_plays(sense, me, runner.merged({"facing": atan2(axis.x, axis.z)}, true), "only the watcher sees the sunstrip", {
+		"light+nature": "wall", "nature+light": ""})
+	_shadow_plays(sense, me, rest.merged({"airborne": true}, true), "a floating target avoids the floor flash", {
+		"nature+light": ""})
+	var plain := {"symbols": ["square"], "ending": "rune"}
+	var choose := func(hand: Array, foe: Dictionary, ending: String) -> Dictionary:
+		m.casters[1].forms_allowed = [ending]
+		for _attempt in 48:
+			var pick := sense.attack(me, foe, hand, plain)
+			if pick != plain:
+				t.eq(pick.ending, ending, "use precisely the requested form")
+				return pick
+		return plain
+	t.eq(choose.call(BOOK.arc_eye, runner, "wall").symbols, BOOK.ion_channel, "guide a discharge along the crossing")
+	t.eq(choose.call(BOOK.ion_channel, runner, "rune").symbols, BOOK.arc_eye, "watch the second flash")
+	t.eq(choose.call(BOOK.mirror_slug, runner, "wall").symbols, BOOK.compass, "turn worn iron")
+	t.eq(choose.call(BOOK.compass, runner, "rune").symbols, BOOK.mirror_slug, "place a mirror by a light")
+	t.eq(choose.call(BOOK.sunstrip, runner, "wall").symbols, BOOK.phototropism, "draw out the shoots")
+	t.eq(choose.call(BOOK.phototropism, runner, "rune").symbols, BOOK.sunstrip, "meet the runner's gaze")
+	t.eq(choose.call(["star"], runner, "wall"), plain, "no invented glyph")
+	m.casters[1].forms_allowed = []
+	await Kit.close(self, m)
+
+func test_choose_the_watchers_wet_lane_or_bleeding_target() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "the bot sees the lane through its own eyes"):
+		await Kit.close(self, m)
+		return
+	m.bot._seen["incoming"] = []
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).slide(UP).normalized()
+	runner.merge({"facing": atan2(-axis.x, -axis.z)}, true)
+	var rush := runner.merged({"pos": me.pos + axis * 2.6}, true)
+	var rest := runner.merged({"vel": Vector3.ZERO}, true)
+	var far := rest.merged({"pos": me.pos + axis * 8.4}, true)
+	_shadow_plays(sense, me, runner, "dry ground cannot support a flash", {"sound+light": ""})
+	for lane_: Dictionary in [rush, runner, far]:
+		pairs_of(m).water_floor.lay((lane_.pos as Vector3).slide(UP), 0.84, 2.0)
+	var none := {"light+psychic": "", "psychic+light": "", "light+sound": "",
+		"sound+light": "", "blood+levitation": "", "levitation+blood": ""}
+	_shadow_plays(sense, me, rush, "meet the rushing foe", {
+		"light+psychic": "nova", "psychic+light": "burst", "light+sound": "burst",
+		"sound+light": "nova", "blood+levitation": "nova", "levitation+blood": "nova"})
+	_shadow_plays(sense, me, runner, "place a threat on the next step", {
+		"light+psychic": "wall", "psychic+light": "rune", "light+sound": "wall",
+		"sound+light": "rune", "blood+levitation": "wall", "levitation+blood": "rune"})
+	_shadow_plays(sense, me, rest, "take a still target", {
+		"light+psychic": "beam", "psychic+light": "beam", "light+sound": "beam",
+		"sound+light": "beam", "blood+levitation": "beam", "levitation+blood": "beam"})
+	_shadow_plays(sense, me, far, "a clear shot at range", {
+		"light+psychic": "bolt", "psychic+light": "bolt", "light+sound": "bolt",
+		"sound+light": "bolt", "blood+levitation": "bolt", "levitation+blood": "bolt"})
+	_shadow_plays(sense, me, runner.merged({"airborne": true}, true), "wait for a grounded crossing", none)
+	for seen: Dictionary in [rush, runner, rest, far]:
+		_shadow_plays(sense, me, seen.merged({"ward": true}, true), "wait for the guard to drop", none)
+		_shadow_plays(sense, me, seen, "respect the book", none, ["imbue"])
+	_shadow_plays(sense, me, runner.merged({"facing": atan2(axis.x, axis.z)}, true), "mental choices need a live gaze", {
+		"light+psychic": "", "psychic+light": ""})
+	var plain := {"symbols": ["square"], "ending": "rune"}
+	var choose := func(hand: Array, foe: Dictionary, ending: String) -> Dictionary:
+		m.casters[1].forms_allowed = [ending]
+		for _attempt in 48:
+			var pick := sense.attack(me, foe, hand, plain)
+			if pick != plain:
+				t.eq(pick.ending, ending, "use precisely the requested form")
+				return pick
+		return plain
+	t.eq(choose.call(BOOK.open_eye, runner, "wall").symbols, BOOK.fixation, "catch a stare")
+	t.eq(choose.call(BOOK.fixation, runner, "rune").symbols, BOOK.open_eye, "clear the mind")
+	t.eq(choose.call(BOOK.water_flash, runner, "wall").symbols, BOOK.sniper_shatter, "shatter across the crossing")
+	t.eq(choose.call(BOOK.sniper_shatter, runner, "rune").symbols, BOOK.water_flash, "flash on wet ground")
+	t.eq(choose.call(BOOK.blood_bubble, runner, "wall").symbols, BOOK.head_rush, "raise pressure on upper cuts")
+	t.eq(choose.call(BOOK.head_rush, runner, "rune").symbols, BOOK.blood_bubble, "suspend the blood")
+	t.eq(choose.call(["star"], runner, "wall"), plain, "no invented glyph")
+	m.casters[1].forms_allowed = []
+	await Kit.close(self, m)
+
 func _gem_at(c: Node) -> Vector3:
 	for g: Dictionary in c.gems:
 		return (g.at as Vector3) + UP * 0.8

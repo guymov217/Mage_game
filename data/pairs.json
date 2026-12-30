@@ -30182,5 +30182,643 @@
         "why": "Carry blood across the full length of the lane."
       }
     ]
+  },
+  "light+lightning": {
+    "script": "res://scripts/duel/pairs/ion_channel.gd",
+    "tuning": "lab.ion_channel",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Catch opponents aligned with the rush."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Catch a crossing and the wizard right behind it."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Drive a channel through the stationary front line."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Line up two dry opponents from a distance."
+      }
+    ]
+  },
+  "lightning+light": {
+    "script": "res://scripts/duel/pairs/arc_eye.gd",
+    "tuning": "lab.arc_eye",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Open a warning flash in a rush."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Catch a runner in the line of sight of their team."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Mark observers of a steady arc."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Threaten an observer near the first conductor."
+      }
+    ]
+  },
+  "light+metal": {
+    "script": "res://scripts/duel/pairs/compass.gd",
+    "tuning": "lab.compass",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Twist an armoured rusher beside a heavy iron pole."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Catch a plated runner crossing near iron."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Turn a plated target toward an exposed pole."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Scorch a far target and twist any iron they wear."
+      }
+    ]
+  },
+  "metal+light": {
+    "script": "res://scripts/duel/pairs/mirror_slug.gd",
+    "tuning": "lab.mirror_slug",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Seat a stud before the rusher faces a lamp."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Catch a runner crossing the lit path."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Fit a reflective stud on a stationary opponent."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Bend an iron stud toward a distant bright target."
+      }
+    ]
+  },
+  "light+nature": {
+    "script": "res://scripts/duel/pairs/phototropism.gd",
+    "tuning": "lab.phototropism",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Bend growth toward three close lanes."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Draw nearby plants across a running lane."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Sweep the growth beside a steady target."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Draw real growth toward a distant ankle.",
+        "instant": true
+      }
+    ]
+  },
+  "nature+light": {
+    "script": "res://scripts/duel/pairs/sunstrip.gd",
+    "tuning": "lab.sunstrip",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward",
+          "on_floor",
+          "faces_me"
+        ],
+        "why": "Catch a watching grabber in a ring of flowers."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward",
+          "faces_me"
+        ],
+        "why": "Set a tripwire where the watchful runner will land."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward",
+          "on_floor",
+          "faces_me"
+        ],
+        "why": "Grow a bright tripwire under a steady watcher."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward",
+          "on_floor",
+          "faces_me"
+        ],
+        "why": "Flash the watcher and leave a shining route on the ground."
+      }
+    ]
+  },
+  "light+psychic": {
+    "script": "res://scripts/duel/pairs/fixation.gd",
+    "tuning": "lab.fixation",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward",
+          "faces_me"
+        ],
+        "why": "Draw looking foes to the glowing wand."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward",
+          "faces_me"
+        ],
+        "why": "Catch a crossing gaze in the bright sheet."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward",
+          "faces_me"
+        ],
+        "why": "Drag the point off a steady aim."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward",
+          "faces_me"
+        ],
+        "why": "Pull attention to the mark on a distant robe.",
+        "instant": true
+      }
+    ]
+  },
+  "psychic+light": {
+    "script": "res://scripts/duel/pairs/open_eye.gd",
+    "tuning": "lab.open_eye",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward",
+          "faces_me"
+        ],
+        "why": "Flash a close group of watchers."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward",
+          "faces_me"
+        ],
+        "why": "Blind a watching runner over the eye mark."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward",
+          "faces_me"
+        ],
+        "why": "Keep the lens ready for a steady stare."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward",
+          "faces_me"
+        ],
+        "why": "Blind a watcher from afar before they can turn."
+      }
+    ]
+  },
+  "light+sound": {
+    "script": "res://scripts/duel/pairs/sniper_shatter.gd",
+    "tuning": "lab.sniper_shatter",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Split the note into three short sightlines."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Set a ringing sheet across a running lane."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Sweep the ray from one exposed pane to the next."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Break one marked object or stagger a distant rival.",
+        "instant": true
+      }
+    ]
+  },
+  "sound+light": {
+    "script": "res://scripts/duel/pairs/water_flash.gd",
+    "tuning": "lab.water_flash",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward",
+          "wet"
+        ],
+        "why": "Light up close wet robes."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward",
+          "wet"
+        ],
+        "why": "Spring the hidden flash on a runner in a puddle."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward",
+          "wet"
+        ],
+        "why": "Keep pressure on one pool without extending the blind."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward",
+          "wet"
+        ],
+        "why": "Send a flash down the soaked lane."
+      }
+    ]
+  },
+  "blood+levitation": {
+    "script": "res://scripts/duel/pairs/head_rush.gd",
+    "tuning": "lab.head_rush",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward",
+          "healthy_arm"
+        ],
+        "why": "Lift the rush and punish high cuts."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward",
+          "healthy_arm"
+        ],
+        "why": "Interrupt the crossing with an upward current."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward",
+          "healthy_arm"
+        ],
+        "why": "Float a wounded stationary target."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward",
+          "healthy_arm"
+        ],
+        "why": "Lift a distant foe while upper wounds are open."
+      }
+    ]
+  },
+  "levitation+blood": {
+    "script": "res://scripts/duel/pairs/blood_bubble.gd",
+    "tuning": "lab.blood_bubble",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Burst a membrane among a rush of enemies."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Mark a crossing foot with a fragile reservoir."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Keep a wound in reach of the beam."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Park a blood-catching orb in the lane."
+      }
+    ]
   }
 }

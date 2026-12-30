@@ -2482,6 +2482,14 @@ func bleed_step(sum: float, dt: float, beat: float, clot: float, clot_k: float) 
 		var lamp := fighter.get_meta(&"ord_luminous_blood") as Node
 		if is_instance_valid(lamp) and lamp.boosts(self):
 			sum = maxf(sum,before_wisp+(pb+pa)*Tuning.f("combo.luminous_blood.bleed_mult"))
+	if pb+pa>0.0 and is_instance_valid(fighter) and fighter.has_meta(&"ord_head_rush") and is_equal_approx(sum-before_wisp,pb+pa):
+		var airborne: Variant = fighter.get_meta(&"ord_head_rush")
+		if is_instance_valid(airborne):
+			sum += float(airborne.rush_delta(self,pb+pa))
+	if pb+pa>0.0 and has_meta(&"ord_blood_bubble"):
+		var bubble_receipt: Variant = get_meta(&"ord_blood_bubble")
+		if is_instance_valid(bubble_receipt):
+			bubble_receipt.capture(self,minf(pb+pa,maxf(0.0,sum-before_wisp)),dt)
 	if not drips.is_empty():
 		update_drips()
 	if pa != 0.0 or not spurts.is_empty() or not runs.is_empty():
@@ -2499,6 +2507,10 @@ func update_drips() -> void:
 	if drips.is_empty():
 		return
 	var flow := clampf((bleed + (2.0 if stump else 0.0)) / 1.2, 0.0, 1.0)
+	if has_meta(&"ord_blood_bubble") and not stump:
+		var siphon: Variant = get_meta(&"ord_blood_bubble")
+		if is_instance_valid(siphon) and siphon.drain_open():
+			flow = 0.0
 	var pool_now := false
 	if flow > 0.03 and Fx.current != null and not Fx.current.headless and clock() >= _pool_at:
 		_pool_at = clock() + 0.5
@@ -2585,6 +2597,10 @@ func update_blood(dt: float, beat: float, washed := false) -> void:
 	for s in spurts:
 		if is_instance_valid(s.node):
 			var jet := artery > 0.3 and beat > 0.55 and not severed
+			if jet and has_meta(&"ord_blood_bubble"):
+				var cup: Variant = get_meta(&"ord_blood_bubble")
+				if is_instance_valid(cup) and cup.drain_open():
+					jet = false
 			if s.get("on") != jet:   # (set where it changes: the jet pulses a few times a second, not every step)
 				s["on"] = jet
 				(s.node as GPUParticles3D).emitting = jet

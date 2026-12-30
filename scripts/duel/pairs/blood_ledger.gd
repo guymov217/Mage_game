@@ -94,7 +94,10 @@ func pay(pen: Caster, ev: CastEvent, due: float) -> float:
 	return 0.0
 
 
-func claim(c: Node, f: Fighter, drop: float) -> void:
+# Per-wound cups are RefCounted. Ordinary receivers stay live Nodes.
+func claim(c: Object, f: Fighter, drop: float) -> void:
+	if not is_instance_valid(c) or (not c is Node and (not c.has_method(&"drain_open") or not c.has_method(&"deposit"))):
+		return
 	if drop <= 0.0 or not _active(c) or not is_instance_valid(f):
 		return
 	var id := f.get_instance_id()

@@ -1,0 +1,163 @@
+extends "res://tests/dark_floor_kit.gd"
+const ID := "sniper_shatter"
+const ORDER := "light+sound"
+
+
+func test_all_eight_endings_in_duel() -> void:
+	t.eq(Pairs.forms_of(BOOK[ID]),["bolt","burst","beam","wall","nova","rune","raise","imbue"],ORDER+" endings")
+	await forms_on_a_man([ID])
+
+
+func test_all_endings_on_a_moving_toad() -> void:
+	await forms_on_a_beast([ID])
+	await beast_bolt_and_coat(ID)
+
+
+func test_other_seat_and_real_ward() -> void:
+	await from_the_other_seat([ID])
+	await windy_ward(ID)
+
+
+func test_coat_sender_identity_and_bystander() -> void:
+	await windy_sleeve(ID)
+	await windy_beast(ID,false)
+	await windy_beast(ID,true)
+
+
+func test_actual_moving_target() -> void:
+	await moving_aperture(ID,ORDER)
+
+
+func test_bot_opportunities() -> void:
+	await friendly_flue(ID,ORDER)
+	var m := await duel({"foe":"bot","bot_tier":5})
+	await lane(m,8.1,5.0)
+	if t.check(await until(HZ,func():return m.bot._pairs!=null),"book ready"):
+		m.bot.set_physics_process(false)
+		var me := BotEyes.self_state(m.wizard(1),m.casters[1])
+		var foe := {"pos":me.pos+Vector3.LEFT*8.6,"vel":Vector3.ZERO,"slot":0,"airborne":false,"down":false,"drawing":false,"ward":false}
+		var offer := func() -> String:
+			for row: Dictionary in m.bot._pairs.reasons(me,foe):
+				if row.pair==ORDER:
+					return row.form
+			return ""
+		t.eq(offer.call(),"bolt","far approach")
+		foe.ward = true
+		t.eq(offer.call(),"","do not spend the Bolt on a ward")
+		foe.ward = false
+		foe.pos = me.pos+Vector3.LEFT*5.0
+		t.eq(offer.call(),"beam","near still opportunity")
+		foe.vel = Vector3.RIGHT*4.1
+		t.eq(offer.call(),"wall","ground crossing")
+		foe.airborne = true
+		t.eq(offer.call(),"","no low crossing under a jumper")
+		foe.airborne = false
+		foe.pos = me.pos+Vector3.LEFT*2.13
+		t.eq(offer.call(),"burst","close rush")
+		foe.ward = true
+		t.eq(offer.call(),"","skip close ward")
+	await Kit.close(self,m)
+
+
+func test_real_body_contact_in_a_creature_room() -> void:
+	var d := await room("alchemy_toad")
+	var a: Creature = d.active[0]
+	var who := a.get_instance_id()
+	var c := await cast_at(d,a,BOOK[ID],"bolt")
+	if windy_paid(c,ID,"bolt"):
+		var notes: Dictionary = c.told
+		t.check(await until(HZ*2,func():return notes.get("pressure",-1)==who),"physical contact on a live toad")
+	await shut(d)
+
+
+const FreezeFixture := preload("res://tests/cloth_kit.gd")
+
+
+func _glass_target(m: DuelMatch,at: Vector3) -> Breakable:
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.119,2.53,0.92)
+	var pane := Breakable.make(m.court,"ac_low_wall","glass",at,0.0,box,UP*1.22,[],{},false,0.73)
+	pane.has_chunk_model = false
+	return pane
+
+
+func _freeze_legs(f: Fighter) -> void:
+	for p: VoxelPart in f.parts:
+		if not p.part_name.begins_with("thigh") and not p.part_name.begins_with("shin"):
+			continue
+		var h := FreezeFixture.ev("stab","ice",p.global_position,Vector3.RIGHT,1.0)
+		h.heat = -1.0
+		SpellHits.element_side(h,f,p,h.point)
+		t.check(p.frozen_until>VoxelPart.clock(),"real prior ice contact")
+
+
+func test_an_actual_ray_only_breaks_the_lit_pane_not_the_neighbour_or_another_in_line() -> void:
+	var m := await duel()
+	await lane(m,7.73,5.0)
+	var f := m.wizard(1).f
+	var a := foot_of(m.wizard(0).f).lerp(foot_of(f),0.57)
+	var first := _glass_target(m,a)
+	var beside := _glass_target(m,a+Vector3.BACK*1.24)
+	var behind := _glass_target(m,a+Vector3.RIGHT*1.13)
+	await Kit.steps(self,4)
+	var who := first.get_instance_id()
+	var c := await cast_pair(m,BOOK[ID],"bolt",a+UP*1.31)
+	if windy_paid(c,ID,"bolt"):
+		t.check(c.told.get("pane",-1)==who and c.spent.size()==1,"only the real first lit pane received the tone")
+		t.check((not is_instance_valid(first) or first.broken) and is_instance_valid(beside) and not beside.broken and is_instance_valid(behind) and not behind.broken,"no area or through-glass secondary shatter")
+	await Kit.close(self,m)
+
+
+func test_a_frozen_shin_can_shatter_but_a_thawed_one_only_staggers() -> void:
+	for thaw: bool in [false,true]:
+		var m := await duel()
+		await lane(m,5.54,5.0)
+		var f := m.wizard(1).f
+		f.set_armor_pieces([])
+		_freeze_legs(f)
+		if thaw:
+			await Kit.steps(self,ceili((Tuning.f("matter.chill_s")+0.19)*HZ))
+		var shin: VoxelPart = RuneTrap.shins_of(f)[0]
+		var hits := gravity_hits(m,f,ORDER)
+		var c := await cast_pair(m,BOOK[ID],"bolt",shin.global_position)
+		if windy_paid(c,ID,"bolt"):
+			var notes: Dictionary = c.told
+			await Kit.steps(self,5)
+			if t.check(hits.size()==1,"one optical pit"):
+				var p: VoxelPart = hits[0].part
+				t.check((p.severed or p.missing)==(not thaw) and notes.has("snapped")==(not thaw),"only the contacted frozen part can shatter")
+				t.check(SpellHits.severed_once(hits[0].h)==(not thaw) and notes.has("staggered")==thaw and not notes.has("silenced"),"no warm shatter or bolt silence")
+	await Kit.close(self,m)
+
+
+func test_point_on_plain_flesh_gives_a_short_stagger_and_no_other_control() -> void:
+	var m := await duel()
+	await lane(m,6.11,5.0)
+	var f := m.wizard(1).f
+	var hits := gravity_hits(m,f,ORDER)
+	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
+	if windy_paid(c,ID,"bolt"):
+		t.check(c.told.has("staggered") and not c.told.has("snapped") and f.stagger>0 and not RuneTrap.takes(f).has("draw"),"pressure without a freeze or a silence")
+		await Kit.steps(self,4)
+		t.check(hits.size()==1 and hits[0].h.school=="light" and not c.told.has("blinded") and not RuneTrap.claim_control(f,0.1),"one light hit and one control claim")
+	await Kit.close(self,m)
+
+
+func test_held_ray_can_sweep_to_a_different_pane_without_an_area_burst() -> void:
+	var m := await lab_match(BOOK[ID])
+	await lane(m,7.43,5.0)
+	var a := foot_of(m.wizard(0).f).lerp(foot_of(m.wizard(1).f),0.66)
+	var b := a+Vector3.BACK*1.42
+	var first := _glass_target(m,a)
+	var next := _glass_target(m,b)
+	await Kit.steps(self,4)
+	var key := first.get_instance_id()
+	var other := next.get_instance_id()
+	var c := await cast_pair(m,BOOK[ID],"beam",a+UP*1.24)
+	if windy_paid(c,ID,"beam"):
+		if t.check(await until(HZ/2,func():return c.spent.has(key)),"the first pane burst on the beam"):
+			t.check(not c.spent.has(other),"the neighbour stayed whole")
+			aim_at(m,b+UP*1.24)
+			t.check(await until(HZ,func():return c.spent.has(other)),"a deliberate sweep reached a second pane")
+		m.court.caster.unpress(m.court.caster.wand_hand())
+	await Kit.close(self,m)

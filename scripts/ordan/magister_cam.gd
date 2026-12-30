@@ -85,11 +85,28 @@ func turn(rel: Vector2) -> void:
 
 ## Where it looks, in the world.
 func look_dir() -> Vector3:
+	return _held_direction(global_position if is_inside_tree() else Vector3.ZERO)
+
+
+func _held_direction(origin: Vector3) -> Vector3:
+	var free_dir := _free_direction()
+	if is_instance_valid(wizard) and is_instance_valid(wizard.f) and wizard.f.has_meta(&"ord_fixation"):
+		var glare := wizard.f.get_meta(&"ord_fixation") as Node
+		if is_instance_valid(glare):
+			return glare.view_for(self,wizard.f,origin,free_dir)
+	return free_dir
+
+
+func _free_direction() -> Vector3:
 	return Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
 
 
 ## Its forward and right along the ground (WASD moves the wizard by these).
 func flat_forward() -> Vector3:
+	if is_instance_valid(wizard) and is_instance_valid(wizard.f) and wizard.f.has_meta(&"ord_fixation"):
+		var fixed := look_dir().slide(Vector3.UP)
+		if not fixed.is_zero_approx():
+			return fixed.normalized()
 	return Vector3(sin(yaw), 0.0, cos(yaw))
 
 
@@ -112,7 +129,8 @@ func pivot() -> Vector3:
 func wanted(p: Vector3) -> Vector3:
 	# (out to his wand side: the right, a left-hander's left)
 	var side := -1.0 if wizard != null and wizard.wand_side() == "L" else 1.0
-	return p - look_dir() * Tuning.f("camera.distance_m") + Vector3.UP * Tuning.f("camera.height_m") + flat_right() * Tuning.f("camera.side_m") * side
+	var shoulder := Vector3(sin(yaw),0.0,cos(yaw)).cross(Vector3.UP)
+	return p - _free_direction() * Tuning.f("camera.distance_m") + Vector3.UP * Tuning.f("camera.height_m") + shoulder * Tuning.f("camera.side_m") * side
 
 
 ## The wizard's own bodies (the camera's ball and the aim's ray pass through him).
@@ -186,7 +204,7 @@ func place(dt: float) -> void:
 	var k := clear_k(p, want)
 	arm_k = k if (k < arm_k or dt <= 0.0) else minf(k, move_toward(arm_k, k, dt * Tuning.f("camera.ease_out_per_s")))
 	var at := _eye(p, want)
-	global_transform = Transform3D(Basis.looking_at(look_dir(), Vector3.UP), at)
+	global_transform = Transform3D(Basis.looking_at(_held_direction(at), Vector3.UP), at)
 
 
 func _physics_process(dt: float) -> void:
@@ -213,11 +231,12 @@ func aim_hit() -> Dictionary:
 ## a click in the same input batch as a turn fires where the player looks).
 func aim_hit_px(off: Vector2) -> Dictionary:
 	var from := global_position
-	var b := Basis.looking_at(look_dir(), Vector3.UP)
+	var b: Basis
 	if wizard != null and is_instance_valid(wizard) and wizard.f != null and wizard.f.torso != null and not is_nan(_pivot_y):
 		var tp := wizard.f.torso.global_position if frame_clock else wizard.f.torso.get_global_transform_interpolated().origin
 		var p := Vector3(tp.x, _pivot_y, tp.z)   # (pivot() without its easing step: aiming moves nothing)
 		from = _eye(p, wanted(p))
+	b = Basis.looking_at(_held_direction(from), Vector3.UP)
 	var dir := -b.z
 	if off.length_squared() > 1e-6 and is_inside_tree():
 		dir = b * (global_transform.basis.inverse() * project_ray_normal(get_viewport().get_visible_rect().size * 0.5 + off))
