@@ -1271,6 +1271,11 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			for i in range(hyps.size() - 1, -1, -1):
 				if hyps[i].ending == "orbit" and int(hyps[i].cut) < foot:
 					hyps.remove_at(i)
+	if k0 > f.first_k and sj >= 8 and inner_stops.is_empty() and f.final_hold < _beam_hold and _has_power("nova") \
+			and hyps.size() == 1 and hyps[0].kind == "straight" and hyps[0].ending == "bolt":
+		var outlined := _enclosing_rim(P, corners, sj, int(hyps[0].cut), syms, opts, strict)
+		if not outlined.is_empty():
+			hyps[0] = outlined
 	# --- shapes: hypotheses by cue; a hypothesis only matters if it can beat the best so far, which sets $Q's threshold
 	# (early abandoning makes a hopeless hypothesis cheap). Cuts within 3% of the length of a stronger cue are the same cut.
 	hyps.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return float(x["cue"]) > float(y["cue"]))
@@ -1289,7 +1294,7 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 		if int(lp0["loops"]) > 0:
 			lead_pts = lp0["pts"]
 			lead_loops = lp0["loops"]
-		lead_sr = _search(lead_pts, syms, opts, strict)
+		lead_sr = hy0.rim_read if hy0.has("rim_read") and lead_loops == 0 else _search(lead_pts, syms, opts, strict)
 		# A corner exit can leave two sharp turns on a tightly closed sign.
 		# The fast shortlist can miss a closer outline after the corner
 		# penalties. Recheck the same points with every eligible template.
@@ -1848,6 +1853,58 @@ func _open_return(hyps: Array, pts: PackedVector2Array, times: PackedFloat32Arra
 			and absf(rad_to_deg(outward.angle_to(back))) > 180.0 - _corner \
 			and outward.length() >= _jump * pace * (times[tip] - times[start]) and back.length() >= _jump * pace * (times[-1] - times[tip]):
 		hyps.assign(hooks)
+
+
+## A closed figure can run into a much wider circle at its notch.
+## The final tangent is not an independent throw if it never departs
+## from the moving rim. Require a speed break at the inner return and
+## the same closed reading at both samples straddling that break.
+func _enclosing_rim(path: Dictionary, corners: Array, rise: int, flick: int, syms: Array, opts: Dictionary, strict: float) -> Dictionary:
+	var pts: PackedVector2Array = path.pts
+	var cum: PackedFloat32Array = path.cum
+	var ts: PackedFloat32Array = path.ts
+	var total: float = path.len
+	if flick < 4 or flick + 1 >= pts.size() or cum[flick] < 0.90 * total or corners.size() < 3 or int(corners[2].i) >= rise:
+		return {}
+	var direction := signf(float(corners[0].turn))
+	if not corners.slice(0, 3).all(func(c: Dictionary) -> bool: return direction * float(c.turn) >= 90.0):
+		return {}
+	var step := pts[flick] - pts[flick - 1]
+	if absf(rad_to_deg(step.angle_to(pts[flick + 1] - pts[flick]))) >= _corner \
+			or ts[flick] <= ts[flick - 3] or ts[-1] <= ts[flick] \
+			or (total - cum[flick]) * (ts[flick] - ts[flick - 3]) >= _jump * (cum[flick] - cum[flick - 3]) * (ts[-1] - ts[flick]):
+		return {}
+	var span := total * float(_nova_deep[2])
+	for k in range(rise, pts.size() - 10):
+		if cum[k] - cum[rise] > span:
+			break
+		var gap := pts[k].distance_to(pts[0])
+		if gap >= pts[k-1].distance_to(pts[0]) or gap >= pts[k+1].distance_to(pts[0]) \
+				or cum[k+2] - cum[k+1] < _jump * (cum[k+1] - cum[k]):
+			continue
+		var inner := pts.slice(0, k+1)
+		var box := _bbox(inner)
+		# Allow at most half the shorter sampling interval at closure.
+		if gap > CLOSED_END_FRAC * box.size.length() + 0.5 * minf(cum[k] - cum[k-1], cum[k+1] - cum[k]) \
+				or not _rings(pts, k) or not _clears(pts.slice(k), box) or _final_loop(pts.slice(k), NOVA_FINAL_LOOP_DEG) < 0:
+			continue
+		if not _nova_cut(pts, cum, total).any(func(j: int) -> bool: return j > k and cum[j] - cum[k] <= 2.0 * span):
+			continue
+		var reading := {}
+		for cut: int in [k, k+1]:
+			var core := pts.slice(0, cut+1)
+			if not _rings(pts, cut) or not _clears(pts.slice(cut), _bbox(core)):
+				return {}
+			var glyph := _search(core, syms, opts, strict)
+			var full := q.recognize_cloud(glyph.base_cloud, {"labels":syms, "strictness":strict, "penalty":glyph.penalty, "exhaustive":true})
+			if full.label == "" or not GlyphBank.is_closed(full.label) or q._own_labels.has(full.label) \
+					or float(full.score) < Tuning.f("quality.clean_min") or (not reading.is_empty() and reading.label != full.label):
+				return {}
+			glyph.merge(full, true)
+			reading = glyph
+		return {"kind":"nova","cut":k+1,"ending":"nova","p":1.0,"cue":1.0,"charge":0.0,"dir":Vector2.ZERO,
+			"gpts":pts.slice(0, k+2),"closes":false,"xloops":0,"apex":k+1,"stop_cue":false,"tail_need":INF,"rim_read":reading}
+	return {}
 
 
 ## A broad turn window can land on the ring, missing the tip where the
@@ -3057,6 +3114,21 @@ func _fast_fold(hyps: Array, pts: PackedVector2Array, times: PackedFloat32Array,
 		var bounds := _bbox(glyph)
 		var tail := pts.slice(cut)
 		var cl := _classify_tail(tail, glyph, bounds, caster, {"stop": false, "fast_fold": true})
+		# A straight run can start inside a curved stroke after its last
+		# corner. When the two downward cuts straddle the turn, test the
+		# measured onset with the same two-leg checks as a corner return.
+		if cl.is_empty() and stab.kind == "corner" and tip == cut + 3 and tip + 4 < pts.size() \
+				and hyps.size() == 2 and hyps.any(func(h: Dictionary) -> bool: return h.kind == "straight" and h.cut == tip + 1) \
+				and _bow_of(pts.slice(cut, tip + 1)) <= _bow and _bow_of(pts.slice(tip)) <= _bow:
+			var prefix := _search(glyph, syms, opts, strict)
+			if prefix.label != "" and float(prefix.score) >= 0.90:
+				var at_tip := _search(stab.gpts, syms, opts, strict)
+				var descent := _search(pts.slice(0, tip + 2), syms, opts, strict)
+				if prefix.label == at_tip.label and prefix.label == descent.label \
+						and float(prefix.score) >= maxf(float(at_tip.score), float(descent.score)) + _hook_clear:
+					_try_return(hyps, cut, tip, pts, times, pace, caster, syms, opts, strict)
+					if hyps[-1].ending == "imbue":
+						return
 		# Two fast steps out, one transition sample and a longer
 		# straight return. The descending run starts after the tip.
 		if cl.is_empty() and stab.kind == "straight" and tip == cut + 3 and tip + 3 < pts.size():
@@ -3407,6 +3479,22 @@ func _after_hold(after: Dictionary, before: Dictionary, stroke: Stroke) -> Dicti
 		var curved := _classify_tail(a, b, box, stroke.caster_screen, {"stop": true, "held_arc": true})
 		if curved.get("ending", "") in FLICKS:
 			return curved
+	# A held push can have one short, off-axis step at lift-off. Keep
+	# the full line and its speed test. A separate glyph must have room
+	# for a real first leg, a corner or a later change of direction.
+	if departure > 0 and a.size() - departure >= 7 and moving_s > 0.0 and time_drawn > 0.0 \
+			and chord.length() * time_drawn >= _jump * float(before.len) * moving_s \
+			and chord.length() >= cos(deg_to_rad(_tail_curve)) * float(after.len) and _bow_of(a) <= _bow * 2.0 / 3.0 \
+			and absf(_half_bend(a)) < _tail_curve and _bend_of(a, after.len) < _corner:
+		var first := a[departure + 1] - a[0]
+		var run := a.slice(departure + 1)
+		if first.length() < _tail_min * chord.length() and first.dot(chord) > 0.0 \
+				and absf(rad_to_deg(first.angle_to(chord))) < _tail_bend \
+				and absf(rad_to_deg(chord.angle_to(run[-1] - run[0]))) < 0.5 * _tail_curve \
+				and _bend_of(run, GlyphShapes.length(run)) < 0.5 * _tail_bend:
+			var line := _classify_tail(run, b, box, stroke.caster_screen)
+			if line.get("ending", "") in FLICKS:
+				return line
 	if dt <= 0.0 or time_drawn <= 0.0 or chord.length() * time_drawn < _jump * float(before.len) * dt \
 			or chord.length() < 0.95 * float(after.len) or _bow_of(a) > _bow or _bend_of(a, after.len) >= _tail_bend:
 		return base
