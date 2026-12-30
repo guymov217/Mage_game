@@ -93,6 +93,9 @@ func blow(f: Fighter, part: VoxelPart, at: Vector3, way: Vector3, J: float, scho
 
 
 func throw_body(school: String, J: float, hit: Callable, look: Callable, from := Vector3.INF, dir := Vector3.INF, mps := -1.0) -> SolidPieces.Piece:
+	if get_meta(&"rolled_receipt","")=="psychic+chaos" and school=="psychic":
+		look = func(t: float,speed: float) -> Array:
+			return preload("res://scripts/duel/pairs/psychic_lens.gd").flight(t,speed,Color("ffa1dc"))
 	var p := super(school, J, hit, look, from, dir, mps)
 	if p != null:
 		thrown.append(p)

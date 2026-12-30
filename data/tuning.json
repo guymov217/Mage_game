@@ -32046,5 +32046,790 @@
     "value": 0.36,
     "impl": true,
     "doc": "Accumulated moving-limb time while feet are still to throw off the silver."
+  },
+  "lab.evil_eye": {
+    "value": {
+      "strike_mps": 19.21,
+      "beam_m": 16.4,
+      "life_s": 8.46,
+      "arm_s": 0.43,
+      "run_s": 1.53,
+      "run_mps": 13.3,
+      "scrape_s": 0.46,
+      "launch_s": 0.236,
+      "tool_hp": 11.1,
+      "tool_m": 0.95,
+      "pit_m": 0.067,
+      "push_mps": 2.31,
+      "fight_k": 0.77,
+      "read_s": 0.094,
+      "wait_s": 0.253
+    },
+    "impl": true,
+    "doc": "The first loose prop you look at after a brow hit charges straight at you. Keep your eyes on bare stone or still it with Necromancy."
+  },
+  "combo.evil_eye.s": {
+    "value": 2,
+    "impl": true,
+    "doc": "Looking window following a paid brow snap. A held, uninterrupted beam can refresh the same window."
+  },
+  "lab.unwatched": {
+    "value": {
+      "strike_mps": 19.21,
+      "beam_m": 16.4,
+      "life_s": 8.46,
+      "arm_s": 0.43,
+      "run_s": 1.53,
+      "run_mps": 13.3,
+      "scrape_s": 0.46,
+      "launch_s": 0.236,
+      "tool_hp": 11.1,
+      "tool_m": 0.95,
+      "pit_m": 0.067,
+      "push_mps": 2.31,
+      "fight_k": 0.77,
+      "close_m": 5.34,
+      "seek_m": 26.2,
+      "trap_m": 1.61,
+      "coat_m": 3.04
+    },
+    "impl": true,
+    "doc": "Keep the creeping prop in view to freeze it and break it. Light forces a straight charge. Dodge once the feet glow."
+  },
+  "combo.unwatched.speed": {
+    "value": 4.09,
+    "impl": true,
+    "doc": "Creep in metres per second while unseen."
+  },
+  "combo.unwatched.lunge_m": {
+    "value": 2.21,
+    "impl": true,
+    "doc": "Distance to commit to one fixed run. Sidestep once the brass streaks show."
+  },
+  "lab.mind_lot": {
+    "value": {
+      "tell": 0.6,
+      "life_s": 9.88,
+      "fade_s": 0.37,
+      "mark_s": 0.41,
+      "split_m": 1.35,
+      "settle_s": 0.19,
+      "nova_m": 4.16,
+      "focus_m": 0.88,
+      "strike_mps": 16.3,
+      "fan_rad": 0.164,
+      "span_m": 16.82,
+      "tell_s": 0.76,
+      "reach_m": 23.1
+    },
+    "impl": true,
+    "doc": "The watching rival's own spells choose the surprise. Only that rival sees the true glyph before impact."
+  },
+  "combo.chaos.mind_contacts": {
+    "value": [
+      "fire",
+      "water",
+      "earth",
+      "air",
+      "ice",
+      "lightning",
+      "telekinesis",
+      "levitation",
+      "metal",
+      "psychic",
+      "shadow",
+      "necromancy",
+      "life",
+      "blood",
+      "arcane",
+      "time",
+      "blades",
+      "gravity",
+      "space",
+      "alchemy",
+      "size",
+      "illusion",
+      "sound",
+      "nature",
+      "light",
+      "animation",
+      "beasts"
+    ],
+    "impl": true,
+    "doc": "Native gaze contacts generated from the interaction matrix. A psychic-only roll is a private fallback."
+  },
+  "combo.chaos.mind_pool": {
+    "value": [
+      "fire",
+      "water",
+      "earth",
+      "air",
+      "ice",
+      "lightning",
+      "telekinesis",
+      "levitation",
+      "metal",
+      "psychic",
+      "shadow",
+      "necromancy",
+      "life",
+      "blood",
+      "arcane",
+      "time",
+      "blades",
+      "gravity",
+      "space",
+      "alchemy",
+      "size",
+      "illusion",
+      "sound",
+      "nature",
+      "light",
+      "animation",
+      "beasts"
+    ],
+    "impl": true,
+    "doc": "Candidate bodies for visible work. The empty view fallback has no standalone registration."
+  },
+  "combo.chaos.psychic_view_deg": {
+    "value": 61,
+    "impl": true,
+    "doc": "Half angle from the target's own direction when sampling effects. Solid surfaces block the sample."
+  },
+  "lab.rolled_echo_eye": {
+    "value": {
+      "life_s": 8.5,
+      "beam_m": 16.43,
+      "arm_s": 0.43,
+      "strike_mps": 19.41,
+      "hold_s": 1.19
+    },
+    "impl": true,
+    "doc": "Private double ripple, one capped turn and no extra double multiplier."
+  },
+  "lab.view_lot": {
+    "value": {
+      "tell": 0.6,
+      "life_s": 9.88,
+      "fade_s": 0.37,
+      "mark_s": 0.41,
+      "split_m": 1.35,
+      "settle_s": 0.19,
+      "nova_m": 4.16,
+      "focus_m": 0.88,
+      "strike_mps": 16.3,
+      "fan_rad": 0.164,
+      "span_m": 16.82,
+      "tell_s": 0.76,
+      "reach_m": 23.1
+    },
+    "impl": true,
+    "doc": "What you see chooses the attack. Face an empty wall to narrow the draw to a pink ripple."
+  },
+  "lab.double_beat": {
+    "value": {
+      "strike_mps": 18.19,
+      "life_s": 7.81,
+      "arm_s": 0.49,
+      "beam_m": 16.2,
+      "coat_m": 2.87,
+      "retort_m": 1.51,
+      "read_s": 0.052,
+      "rune_m": 1.78,
+      "wall_m": 1.5,
+      "half_m": 2.13,
+      "posts": 5,
+      "raise_m": 2.65,
+      "burst_m": 5.13,
+      "nova_m": 4.39,
+      "pit_m": 0.047,
+      "push_mps": 1.42,
+      "hit_k": 0.51,
+      "speed_mps": 18.48,
+      "field_s": 2.91,
+      "shatter_n": 5,
+      "beat_s": 0.95,
+      "front_m": 1.36,
+      "bend_m": 1.18,
+      "arc_m": 2.25,
+      "prop_n": 7,
+      "beam_gap": 0.39,
+      "release_s": 0.35,
+      "flame_s": 0,
+      "mass_kg": 7.1,
+      "debris_n": 6,
+      "chip_m": 2.08,
+      "bend_k": 0.69,
+      "over_m": 1.42,
+      "hop_mps": 1.84,
+      "cushion_k": 0.28,
+      "chip_mps": 1.95
+    },
+    "impl": true,
+    "doc": "The passing wave drives knees low then rebounds under open sky. Crouch before the front crosses to reduce the hop, or disperse it with air."
+  },
+  "combo.ripple.heavy": {
+    "value": 1.85,
+    "impl": true,
+    "doc": "Gravity multiplier of a standing target before the rebound."
+  },
+  "combo.ripple.light": {
+    "value": 0.47,
+    "impl": true,
+    "doc": "Gravity multiplier at the crest. Original scales are restored per part."
+  },
+  "combo.ripple.beat_s": {
+    "value": 0.19,
+    "impl": true,
+    "doc": "One phase of a single bounded control receipt."
+  },
+  "lab.fault_bell": {
+    "value": {
+      "life_s": 8.27,
+      "strike_mps": 19.74,
+      "arm_s": 0.54,
+      "beam_m": 16.65,
+      "half_m": 2.44,
+      "wall_n": 5,
+      "wall_m": 1.26,
+      "raise_m": 2.39,
+      "burst_m": 1.54,
+      "nova_m": 1.62,
+      "ring_n": 6,
+      "ring_m": 2.13,
+      "coat_m": 2.69,
+      "drop_m": 4.07,
+      "reach_m": 1.5,
+      "read_s": 0.082,
+      "damage_n": 6,
+      "pit_m": 0.041,
+      "hit_k": 0.57,
+      "push_mps": 1.74,
+      "bolt_m": 1.43,
+      "span_s": 0.32,
+      "rune_m": 1.56,
+      "fan_m": 1.41,
+      "daze_s": 0.23,
+      "flash_s": 0.37,
+      "node_n": 5,
+      "tile_n": 8,
+      "kick_j": 19.2,
+      "joint_k": 0.46
+    },
+    "impl": true,
+    "doc": "The falling weight rings the slab and its immediate supports. A body on a joined tile can be jolted. Breakable mortar and brittle glass can fail. Air mutes the wave, not the weight."
+  },
+  "combo.structure_boom.max_m": {
+    "value": 3.75,
+    "impl": true,
+    "doc": "Greatest range of a single structural joint away from a struck face."
+  },
+  "lab.chime_lane": {
+    "value": {
+      "strike_mps": 18.19,
+      "life_s": 7.81,
+      "arm_s": 0.49,
+      "beam_m": 16.2,
+      "coat_m": 2.87,
+      "retort_m": 1.51,
+      "read_s": 0.052,
+      "rune_m": 1.78,
+      "wall_m": 1.5,
+      "half_m": 2.13,
+      "posts": 5,
+      "raise_m": 2.65,
+      "burst_m": 5.13,
+      "nova_m": 4.39,
+      "pit_m": 0.047,
+      "push_mps": 1.42,
+      "hit_k": 0.51,
+      "speed_mps": 18.48,
+      "field_s": 3.71,
+      "shatter_n": 5,
+      "beat_s": 0.95,
+      "front_m": 1.36,
+      "bend_m": 1.18,
+      "arc_m": 2.25,
+      "prop_n": 7,
+      "beam_gap": 0.39,
+      "release_s": 0.35,
+      "flame_s": 0,
+      "plate_m": 0.245,
+      "patch_m": 0.13,
+      "plate_n": 11,
+      "blunt_j": 6.51,
+      "ping_s": 0.63,
+      "chime_s": 0.29,
+      "tile_n": 27,
+      "pitch_m": 0.74,
+      "tile_m": 0.75,
+      "step_mps": 0.39
+    },
+    "impl": true,
+    "doc": "The front inlays real floor with blue chime bars. Crossing footsteps reveal one actual opponent. A small struck metal patch becomes brittle enough to break on the next concussion."
+  },
+  "lab.bell_shirt": {
+    "value": {
+      "strike_mps": 17.7,
+      "life_s": 9.87,
+      "beam_m": 16.4,
+      "coat_m": 2.78,
+      "rune_m": 1.71,
+      "half_m": 2.06,
+      "arm_s": 0.46,
+      "pit_m": 0.05,
+      "read_s": 0.058,
+      "plate_m": 0.218,
+      "nova_m": 4.27,
+      "fan_rad": 0.234,
+      "reach_m": 1.87,
+      "wall_n": 5,
+      "wall_m": 1.34,
+      "raise_m": 2.32,
+      "burst_m": 6.03,
+      "damage_n": 8,
+      "push_mps": 1.69,
+      "hit_k": 0.455,
+      "span_s": 2.67,
+      "drop_m": 2.78,
+      "kg_share": 0.096,
+      "cap_kg": 0.63,
+      "sing_s": 4.13,
+      "shatter_j": 5.89,
+      "shard_k": 0.177,
+      "stab_m": 0.027,
+      "turn_rps": 1.91,
+      "ping_s": 0.41,
+      "repeat_s": 0.32,
+      "hush_s": 0.86,
+      "panel_n": 3,
+      "panel_m": 5.8
+    },
+    "impl": true,
+    "doc": "A gold bead fits one clear blue bell. Walking, turning or drawing rings from that limb. Air hushes it. A sound pulse or hard blow can burst it into one paid shard."
+  },
+  "combo.chime.move_threshold": {
+    "value": 0.96,
+    "impl": true,
+    "doc": "Linear motion required to ring a sapphire fitting. A real turn or a drawn stroke can ring it as well."
+  },
+  "lab.dance": {
+    "value": {
+      "strike_mps": 18.19,
+      "life_s": 7.81,
+      "arm_s": 0.49,
+      "beam_m": 16.2,
+      "coat_m": 2.87,
+      "retort_m": 1.51,
+      "read_s": 0.052,
+      "rune_m": 1.78,
+      "wall_m": 1.5,
+      "half_m": 2.13,
+      "posts": 5,
+      "raise_m": 2.65,
+      "burst_m": 5.13,
+      "nova_m": 4.39,
+      "pit_m": 0.047,
+      "push_mps": 1.63,
+      "hit_k": 0.51,
+      "speed_mps": 18.48,
+      "field_s": 2.91,
+      "stagger_s": 0.16,
+      "shatter_n": 5,
+      "beat_s": 0.95,
+      "front_m": 1.61,
+      "bend_m": 1.18,
+      "arc_m": 2.25,
+      "prop_n": 5,
+      "beam_gap": 0.39,
+      "release_s": 0.35,
+      "flame_s": 0,
+      "height_m": 0.77,
+      "hop_s": 0.52,
+      "prop_hp": 8.21,
+      "hop_k": 0.37,
+      "bump_m": 0.88,
+      "sweep_m": 1.37
+    },
+    "impl": true,
+    "doc": "A mint shockwave starts nearby furniture hopping. Sidestep the bouncing toes or still them with Necromancy."
+  },
+  "combo.dance.s": {
+    "value": 3.58,
+    "impl": true,
+    "doc": "A wave holds its hopping furniture in a single zone. Every prop stays over its own floor point."
+  },
+  "lab.prop_blast": {
+    "value": {
+      "strike_mps": 17.78,
+      "speed_mps": [
+        19.24,
+        20.44,
+        21.57
+      ],
+      "beam_m": 16.17,
+      "wind_s": 0.161,
+      "life_s": 7.94,
+      "arm_s": 0.47,
+      "wall_depth_m": 0.32,
+      "wall_half_m": 1.57,
+      "wall_height_m": 1.33,
+      "wall_touch_m": 1.57,
+      "recoil_mps": 1.76,
+      "burst_m": 4.69,
+      "nova_m": 4.42,
+      "burst_deg": 51,
+      "raise_m": 6.72,
+      "raise_max": 3,
+      "reach_m": 15.3,
+      "launch_k": 0.17,
+      "body_k": 0.416,
+      "chip_m": 0.038,
+      "coat_m": 2.86,
+      "break_n": 8,
+      "stagger_s": 0.214,
+      "flash_s": 0.39
+    },
+    "impl": true,
+    "doc": "A wooden prop booms through a crowd. Metal dazes one target and a ringing glass prop shatters nearby panes."
+  },
+  "combo.prop_blast.wood_r": {
+    "value": 2.34,
+    "impl": true,
+    "doc": "Radius of one short concussion from ordinary wood or other soft stock."
+  },
+  "combo.prop_blast.metal_s": {
+    "value": 0.46,
+    "impl": true,
+    "doc": "Maximum single-target metal ring time before room resistance and the shared control limit."
+  },
+  "lab.tone_lot": {
+    "value": {
+      "tell": 0.6,
+      "life_s": 9.87,
+      "fade_s": 0.41,
+      "mark_s": 0.51,
+      "split_m": 1.42,
+      "settle_s": 0.194,
+      "nova_m": 4.16,
+      "focus_m": 0.89,
+      "strike_mps": 16.57,
+      "fan_rad": 0.149,
+      "trace_mps": 24.51,
+      "hum_s": 0.73,
+      "max_m": 18.5
+    },
+    "impl": true,
+    "doc": "A moving pressure wave hums the actual surprise. Trust the sound over the colour, or scatter it with Air."
+  },
+  "combo.chaos.sound_contacts": {
+    "value": [
+      "fire",
+      "water",
+      "earth",
+      "air",
+      "ice",
+      "lightning",
+      "telekinesis",
+      "levitation",
+      "metal",
+      "psychic",
+      "shadow",
+      "necromancy",
+      "life",
+      "blood",
+      "arcane",
+      "time",
+      "blades",
+      "gravity",
+      "space",
+      "alchemy",
+      "size",
+      "illusion",
+      "sound",
+      "nature",
+      "light",
+      "animation",
+      "beasts"
+    ],
+    "impl": true,
+    "doc": "All installed, usable sound contacts derived from the ordered interaction table."
+  },
+  "combo.chaos.sound_pool": {
+    "value": [
+      "fire",
+      "earth",
+      "lightning",
+      "metal",
+      "blades",
+      "sound",
+      "beasts"
+    ],
+    "impl": true,
+    "doc": "Schools whose real assigned flight cue is louder than the cutoff in data/vfx.json."
+  },
+  "combo.chaos.loud_db": {
+    "value": -4.5,
+    "impl": true,
+    "doc": "Minimum authored flight cue level for Last Crash."
+  },
+  "combo.chaos.loud_late_m": {
+    "value": 2.87,
+    "impl": true,
+    "doc": "Distance remaining at the first full-strength audible, truthful reveal."
+  },
+  "combo.chaos.school_tone": {
+    "value": {
+      "fire": [
+        "fire_wave",
+        0.917
+      ],
+      "water": [
+        "rain_fall",
+        1.102
+      ],
+      "earth": [
+        "ground_crack",
+        0.811
+      ],
+      "air": [
+        "vent_blow",
+        1.331
+      ],
+      "ice": [
+        "snow_glint",
+        1.202
+      ],
+      "lightning": [
+        "ward_crack_3",
+        1.393
+      ],
+      "telekinesis": [
+        "hand_out",
+        0.929
+      ],
+      "metal": [
+        "brand_clang",
+        0.879
+      ],
+      "psychic": [
+        "charge_hum_rise",
+        1.243
+      ],
+      "shadow": [
+        "fuse_spit",
+        0.767
+      ],
+      "necromancy": [
+        "vine_haul",
+        0.739
+      ],
+      "life": [
+        "bubble_in",
+        1.227
+      ],
+      "blood": [
+        "bubble_out",
+        0.827
+      ],
+      "arcane": [
+        "orb_seat",
+        1.07
+      ],
+      "time": [
+        "rune_carve",
+        0.702
+      ],
+      "blades": [
+        "stone_whistle",
+        1.11
+      ],
+      "gravity": [
+        "wall_rise",
+        0.681
+      ],
+      "space": [
+        "hand_open",
+        0.799
+      ],
+      "alchemy": [
+        "steam_boil",
+        1.053
+      ],
+      "size": [
+        "magma_out",
+        0.943
+      ],
+      "illusion": [
+        "hand_open",
+        1.081
+      ],
+      "sound": [
+        "splinter_burst",
+        1.17
+      ],
+      "nature": [
+        "root_creep",
+        1.263
+      ],
+      "light": [
+        "perfect",
+        1.318
+      ],
+      "animation": [
+        "vine_haul",
+        1.009
+      ],
+      "beasts": [
+        "wood_groan",
+        0.79
+      ],
+      "levitation": [
+        "brand_sizzle",
+        1.296
+      ]
+    },
+    "impl": true,
+    "doc": "School to existing flight cue and pressure-tone pitch scale. Natural sample variation remains intact on unrelated events."
+  },
+  "lab.rolled_resonance": {
+    "value": {
+      "strike_mps": 18.19,
+      "life_s": 7.81,
+      "arm_s": 0.49,
+      "beam_m": 16.2,
+      "coat_m": 2.87,
+      "retort_m": 1.51,
+      "read_s": 0.052,
+      "rune_m": 1.78,
+      "wall_m": 1.5,
+      "half_m": 2.13,
+      "posts": 5,
+      "raise_m": 2.65,
+      "burst_m": 5.13,
+      "nova_m": 4.39,
+      "pit_m": 0.047,
+      "push_mps": 1.63,
+      "hit_k": 0.51,
+      "speed_mps": 18.48,
+      "field_s": 2.91,
+      "stagger_s": 0.16,
+      "shatter_n": 9,
+      "beat_s": 0.95,
+      "front_m": 1.61,
+      "bend_m": 1.18,
+      "arc_m": 2.25,
+      "prop_n": 5,
+      "beam_gap": 0.39,
+      "release_s": 0.35,
+      "flame_s": 0
+    },
+    "impl": true,
+    "doc": "Private pure sound actor for an audible lottery. No extra charge or duplicate power multiplier."
+  },
+  "lab.last_crash": {
+    "value": {
+      "tell": 0.6,
+      "life_s": 9.87,
+      "fade_s": 0.41,
+      "mark_s": 0.51,
+      "split_m": 1.42,
+      "settle_s": 0.194,
+      "nova_m": 4.16,
+      "focus_m": 0.89,
+      "strike_mps": 16.57,
+      "fan_rad": 0.149,
+      "trace_mps": 24.51,
+      "hum_s": 0.73,
+      "max_m": 18.5
+    },
+    "impl": true,
+    "doc": "A pale silent trace reveals its school at the last moment. Raise a Ward before the crash."
+  },
+  "lab.ash_newt": {
+    "value": {
+      "strike_mps": 17.6,
+      "life_s": 8.9,
+      "beam_m": 16.6,
+      "arm_s": 0.47,
+      "rune_m": 1.69,
+      "coat_m": 2.79,
+      "pit_m": 0.052,
+      "hp": 2.84,
+      "read_s": 0.042,
+      "pet_s": 4.39,
+      "step_mps": 12.68,
+      "seek_m": 18.22,
+      "bite_k": 0.455,
+      "bite_m": 0.87,
+      "rest_s": 0.38,
+      "beast_kg": 8.17,
+      "guard_m": 8.62,
+      "edge_k": 0.91,
+      "shove_mps": 1.42,
+      "ring_m": 4.41,
+      "half_m": 1.67,
+      "wall_m": 2.36,
+      "rush_s": 1.57,
+      "burn_s": 1.04,
+      "coal_k": 0.108,
+      "scrap_m": 0.33,
+      "paper_n": 41,
+      "scan_s": 0.087,
+      "wood_n": 3,
+      "strip_m": 0.41
+    },
+    "impl": true,
+    "doc": "A running paper salamander loses health and size with each metre. Its narrowing bite can still ignite cloth. The first crossing of burning paper can light a boot."
+  },
+  "combo.salamander.burn_per_m": {
+    "value": 0.091,
+    "impl": true,
+    "doc": "Health spent per real metre of swept path, including side steps around cover."
+  },
+  "lab.hearth_hound": {
+    "value": {
+      "strike_mps": 17.6,
+      "life_s": 8.9,
+      "beam_m": 16.6,
+      "arm_s": 0.47,
+      "rune_m": 1.69,
+      "coat_m": 2.79,
+      "pit_m": 0.052,
+      "hp": 3.36,
+      "read_s": 0.042,
+      "pet_s": 3.67,
+      "step_mps": 12.68,
+      "seek_m": 18.22,
+      "bite_k": 0.455,
+      "bite_m": 0.87,
+      "rest_s": 0.38,
+      "beast_kg": 8.17,
+      "guard_m": 8.62,
+      "edge_k": 0.91,
+      "shove_mps": 1.42,
+      "ring_m": 4.41,
+      "half_m": 1.67,
+      "wall_m": 2.36,
+      "rush_s": 1.57,
+      "burn_s": 1.04,
+      "coal_k": 0.108,
+      "ball_k": 0.335,
+      "ball_mps": 17.63,
+      "ball_m": 0.042,
+      "ball_push": 1.17,
+      "feeds": 2,
+      "feed_s": 0.57,
+      "feed_hp": 0.43,
+      "chew_s": 0.24,
+      "step_k": 0.224
+    },
+    "impl": true,
+    "doc": "An orange impact hatches an ember hunter. A nearer dry wooden prop can lure it away. A real meal increases the reach, size, mass and lifetime. Douse the robe or extinguish the flame."
+  },
+  "combo.fire_beasts.max_growth": {
+    "value": 1.46,
+    "impl": true,
+    "doc": "Largest legal body scale after feeding on real props, subject to headroom."
   }
 }

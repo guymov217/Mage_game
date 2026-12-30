@@ -4,7 +4,7 @@ extends RefCounted
 const Die := preload("res://scripts/duel/pairs/reprise_roll.gd")
 const Tariff := preload("res://scripts/duel/pairs/grave_lots.gd")
 const TICKET := &"ord_menagerie"
-const PACK := ["necromancy","animation","nature","life","beasts"]
+const PACK := ["necromancy","animation","nature","life","beasts","fire"]
 const DIRECT := ["earth","ice","lightning","metal","arcane","blood"]
 
 
@@ -26,6 +26,8 @@ static func pool(cfg: Dictionary,table: Dictionary,form: String,first: bool,free
 	var choices := []
 	for id: String in cfg.generated:
 		if id=="chaos" or (first and id=="blood" and not can_pay):
+			continue
+		if free==0 and id=="fire":
 			continue
 		if first and ((free==0 and id not in DIRECT) or (free>0 and form=="raise" and id not in PACK)):
 			continue

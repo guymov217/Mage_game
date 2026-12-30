@@ -44,7 +44,10 @@ static func available(manager: Node,f: Fighter,form: String,first: bool) -> Arra
 		wood = found.get("kind","") in ["wood","paper","straw"]
 		if wood and found.get("body") is Breakable and is_instance_valid(Matter.current):
 			wood = float(Matter.current.prop_state(found.body).wet)<Tuning.f("matter.douse_wet")
-	return pool(manager.table(),form,first,wood)
+	var playable := pool(manager.table(),form,first,wood)
+	if "beasts" in playable and (not is_instance_valid(f) or preload("res://scripts/duel/pairs/menagerie_lots.gd").free_slots(manager,f)<1):
+		playable.erase("beasts")
+	return playable
 
 
 static func draw(options: Array,cfg: Dictionary,serial: int,seed_value: int,first: bool,index := 0) -> Dictionary:

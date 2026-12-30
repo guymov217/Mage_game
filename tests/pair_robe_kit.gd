@@ -57,14 +57,32 @@ func _split_receipt(s: SpellSpec,ev: CastEvent) -> bool:
 	if s==null or ev==null:
 		return false
 	var reverse := s.subject=="gravity" and s.payload=="blood"
-	if not reverse and (s.subject!="blood" or not BLOOD_SPLIT.has(s.payload)):
+	var mind := s.subject=="chaos" and s.payload=="psychic" and s.has_meta(&"ord_mind_roll")
+	if not reverse and not mind and (s.subject!="blood" or not BLOOD_SPLIT.has(s.payload)):
 		return false
 	var ex := Grammar.extras(s)
-	var flag := "pool_price" if reverse else String(BLOOD_SPLIT[s.payload])
+	var flag := "pool_price" if reverse else ("frenzy_price" if mind else String(BLOOD_SPLIT[s.payload]))
 	if not ex.get("paid_in_blood",false) or not ex.get(flag,false):
 		return false
 	var base := float(Grammar.school("blood").base_cost)
 	var tariff := maxf(base,float(Grammar.school(s.subject if reverse else s.payload).base_cost))
+	if mind:
+		var deal: Dictionary = s.get_meta(&"ord_mind_roll")
+		if deal.get("origin","")!="chaos+psychic" or not deal.get("blood",false) or deal.get("form","")!=s.form or not is_instance_valid(ev.caster) or not is_instance_valid(ev.caster.f) or deal.get("payer",-1)!=ev.caster.f.get_instance_id():
+			return false
+		var highest := {}
+		var found := false
+		var price_book := preload("res://scripts/duel/pairs/grave_lots.gd")
+		for card: Dictionary in deal.get("tickets",[]):
+			if card.get("order","")!=String(card.get("id",""))+"+psychic":
+				return false
+			found = found or card.order=="blood+psychic"
+			var bid: Dictionary = price_book.tariff(card.order)
+			if highest.is_empty() or float(bid.total)>float(highest.total):
+				highest = bid
+		if not found or deal.price!=highest or not is_equal_approx(float(ex.cost_parts.tier),float(highest.tier)):
+			return false
+		tariff = float(highest.base)
 	if base<=0.0 or not is_equal_approx(float(ex.cost_parts.base),tariff):
 		return false
 	var quote := 1.0
@@ -92,6 +110,10 @@ func _story_receipt(c: Node, id: String, form: String) -> bool:
 	var coating: bool = form == "imbue" and c.spec.subject in ["water", "earth"] and c.spec.payload == "blood"
 	if c.spec.subject=="gravity" and c.spec.payload=="blood":
 		return _split_receipt(c.spec,c.ev)
+	if c.spec.subject=="chaos" and c.spec.payload=="psychic":
+		var deal: Dictionary = c.spec.get_meta(&"ord_mind_roll",{})
+		if deal.get("blood",false) or Grammar.extras(c.spec).get("frenzy_price",false):
+			return _split_receipt(c.spec,c.ev)
 	var red_veil := false
 	if c.spec.subject=="chaos" and c.spec.payload=="light" and c.spec.has_meta(&"ord_spectrum_roll"):
 		var receipt: Dictionary = c.spec.get_meta(&"ord_spectrum_roll")

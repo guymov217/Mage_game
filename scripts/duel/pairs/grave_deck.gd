@@ -74,6 +74,12 @@ func _play(card: Dictionary,index: int,total: int) -> void:
 	var rolled := _actual(id)
 	var key := rolled.subject+"+"+rolled.payload
 	var row: Dictionary = home.table().get(key,{})
+	if key=="sound+sound" and row.is_empty() and spec.subject+"+"+spec.payload in ["chaos+sound","sound+chaos"]:
+		var tone_die: Variant = load("res://scripts/duel/pairs/tone_lots.gd")
+		row = tone_die.row(home.table(),key)
+	if key=="psychic+psychic" and row.is_empty() and spec.subject+"+"+spec.payload in ["chaos+psychic","psychic+chaos"]:
+		var mind_die: Variant = load("res://scripts/duel/pairs/mind_lots.gd")
+		row = mind_die.row(home.table(),key)
 	if key=="nature+nature" and row.is_empty() and spec.subject=="chaos" and spec.payload=="nature":
 		var meadow: Variant = load("res://scripts/duel/pairs/soil_lots.gd")
 		row = meadow.row(home.table(),key)

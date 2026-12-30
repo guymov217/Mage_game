@@ -561,6 +561,8 @@ func _on_cast(ev: Object, source: Node) -> void:
 	var spec: Variant = ev.get("spec") if ev != null else null
 	if spec is SpellSpec:
 		var sp := spec as SpellSpec
+		if sp.subject=="chaos" and sp.payload=="sound" and sp.has_meta(&"ord_tone_roll") and not sp.backfire and sp.quality!=RecognitionResult.Quality.CRUMBLE:
+			return  # Last Crash schedules the first launch sound at the late reveal.
 		if sp.backfire or sp.quality == RecognitionResult.Quality.CRUMBLE:
 			play("cast.misfire", _tip.bind(w), st.who)
 		else:

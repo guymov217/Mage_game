@@ -139,6 +139,9 @@ func row_of(ev: CastEvent) -> Dictionary:
 		return {}
 	# The paid Lab has its own resonance score. Both clean
 	# first-seat Bolts belong to that single physical handler.
+	# The paid School Lab still owns the existing native column.
+	if room is Rooms.Lab and ev.slot==0 and s.polarity==RecognitionResult.Polarity.NORMAL and s.form=="raise" and s.subject=="fire" and s.payload=="beasts" and Bolt.Wire.paid(duel,ev):
+		return {}
 	if ev.has_meta(&"beast_ticket"):
 		return {}
 	if room is Rooms.Lab and ev.slot == 0 and Bolt.GateBeast.matches(ev) and Bolt.Wire.paid(duel,ev):

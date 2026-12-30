@@ -543,11 +543,19 @@ func _preview(s: Stroke) -> void:
 	preview = {"school": est.subject, "cost": est.mana_cost, "debt": maxf(0.0, est.mana_cost - pool.mana), "perfect": est.perfect}
 	if Grammar.extras(est).get("hound_price", false) or Grammar.extras(est).get("gift_price", false) or Grammar.extras(est).get("rebate_price", false) or Grammar.extras(est).get("spring_price", false) or Grammar.extras(est).get("sigil_price", false) or Grammar.extras(est).get("frenzy_price", false) or Grammar.extras(est).get("briar_price", false) or Grammar.extras(est).get("return_price", false) or Grammar.extras(est).get("vein_spark_price", false) or Grammar.extras(est).get("thorn_price", false) or Grammar.extras(est).get("drum_price", false) or Grammar.extras(est).get("rush_price", false) or Grammar.extras(est).get("well_price", false) or Grammar.extras(est).get("pool_price", false) or Grammar.extras(est).get("ruby_price", false) or Grammar.extras(est).get("blood_mantle", false):
 		preview.debt = est.blood_debt
-	if (est.has_meta(&"ord_fate") or est.has_meta(&"ord_tide") or est.has_meta(&"ord_gust") or est.has_meta(&"ord_mirror_roll") or est.has_meta(&"ord_mouth_roll") or est.has_meta(&"ord_force_roll") or est.has_meta(&"ord_vein_roll") or est.has_meta(&"ord_bloom_roll") or est.has_meta(&"ord_drop_roll") or est.has_meta(&"ord_brass_roll") or est.has_meta(&"ord_prop_draw_roll") or est.has_meta(&"ord_wheel_roll") or est.has_meta(&"ord_volta_roll") or est.has_meta(&"ord_scrap_roll") or est.has_meta(&"ord_spectrum_roll") or est.has_meta(&"ord_soil_roll")) and is_instance_valid(input):
+	if (est.has_meta(&"ord_fate") or est.has_meta(&"ord_tide") or est.has_meta(&"ord_gust") or est.has_meta(&"ord_mirror_roll") or est.has_meta(&"ord_mouth_roll") or est.has_meta(&"ord_force_roll") or est.has_meta(&"ord_vein_roll") or est.has_meta(&"ord_bloom_roll") or est.has_meta(&"ord_drop_roll") or est.has_meta(&"ord_brass_roll") or est.has_meta(&"ord_prop_draw_roll") or est.has_meta(&"ord_wheel_roll") or est.has_meta(&"ord_volta_roll") or est.has_meta(&"ord_scrap_roll") or est.has_meta(&"ord_spectrum_roll") or est.has_meta(&"ord_soil_roll") or est.has_meta(&"ord_mind_roll") or est.has_meta(&"ord_tone_roll")) and is_instance_valid(input):
 		_fate_trace(input.trace,est)
 
 
 static func _fate_trace(tr: WandTrace,picked: SpellSpec) -> void:
+	if is_instance_valid(tr) and picked!=null and picked.has_meta(&"ord_tone_roll"):
+		var tone_trace: Variant = load("res://scripts/duel/pairs/tone_lots.gd")
+		tone_trace.colour(tr,picked)
+		return
+	if is_instance_valid(tr) and picked!=null and picked.has_meta(&"ord_mind_roll"):
+		var mind_trace: Variant = load("res://scripts/duel/pairs/mind_lots.gd")
+		mind_trace.colour(tr,picked)
+		return
 	if is_instance_valid(tr) and picked!=null and picked.has_meta(&"ord_soil_roll"):
 		var soil_trace: Variant = load("res://scripts/duel/pairs/soil_lots.gd")
 		soil_trace.colour(tr,picked)
@@ -662,7 +670,7 @@ func estimate(s: Stroke) -> SpellSpec:
 
 func _price_bone_lottery(spell: SpellSpec,point: Vector3,drawn: Stroke=null) -> void:
 	if spell==null or spell.subject+"+"+spell.payload not in ["necromancy+chaos","chaos+necromancy","beasts+chaos","chaos+beasts","time+chaos","ice+chaos","chaos+ice","water+chaos","chaos+water","telekinesis+chaos","chaos+telekinesis","air+chaos","chaos+air"]:
-		if spell==null or spell.subject+"+"+spell.payload not in ["fire+chaos","chaos+fire","earth+chaos","chaos+earth","blades+chaos","chaos+blades","chaos+illusion","illusion+chaos","chaos+space","space+chaos","arcane+chaos","chaos+arcane","blood+chaos","chaos+blood","life+chaos","chaos+life","gravity+chaos","chaos+gravity","alchemy+chaos","chaos+alchemy","animation+chaos","chaos+animation","levitation+chaos","chaos+levitation","lightning+chaos","chaos+lightning","metal+chaos","chaos+metal","light+chaos","chaos+light","nature+chaos","chaos+nature"]:
+		if spell==null or spell.subject+"+"+spell.payload not in ["fire+chaos","chaos+fire","earth+chaos","chaos+earth","blades+chaos","chaos+blades","chaos+illusion","illusion+chaos","chaos+space","space+chaos","arcane+chaos","chaos+arcane","blood+chaos","chaos+blood","life+chaos","chaos+life","gravity+chaos","chaos+gravity","alchemy+chaos","chaos+alchemy","animation+chaos","chaos+animation","levitation+chaos","chaos+levitation","lightning+chaos","chaos+lightning","metal+chaos","chaos+metal","light+chaos","chaos+light","nature+chaos","chaos+nature","psychic+chaos","chaos+psychic","sound+chaos","chaos+sound"]:
 			return
 	if spell.backfire or spell.quality!=RecognitionResult.Quality.CLEAN or not is_instance_valid(wizard) or not is_instance_valid(wizard.f):
 		return
@@ -727,6 +735,14 @@ func _price_bone_lottery(spell: SpellSpec,point: Vector3,drawn: Stroke=null) -> 
 	if spell.subject=="nature" or spell.payload=="nature":
 		var soil_roll: Variant = load("res://scripts/duel/pairs/soil_lots.gd")
 		soil_roll.quote(manager,spell,wizard.f,point if point.is_finite() else crosshair_point(),drawn,pool.mana)
+		return
+	if spell.subject=="psychic" or spell.payload=="psychic":
+		var mind_roll: Variant = load("res://scripts/duel/pairs/mind_lots.gd")
+		mind_roll.quote(manager,spell,wizard.f,point if point.is_finite() else crosshair_point(),drawn,pool.mana)
+		return
+	if spell.subject=="sound" or spell.payload=="sound":
+		var tone_roll: Variant = load("res://scripts/duel/pairs/tone_lots.gd")
+		tone_roll.quote(manager,spell,wizard.f,point if point.is_finite() else crosshair_point(),drawn,pool.mana)
 		return
 	if spell.subject=="life" or spell.payload=="life":
 		var bloom_roll: Variant = load("res://scripts/duel/pairs/bloom_lots.gd")
@@ -910,6 +926,10 @@ func _on_released(s: Stroke, lock: Vector3) -> void:
 		spec.set_meta(&"ord_spectrum_roll",_last_stroke.get_meta(&"ord_spectrum_roll"))
 	elif spec.subject+"+"+spec.payload in ["nature+chaos","chaos+nature"] and _last_stroke!=null and _last_stroke.has_meta(&"ord_soil_roll"):
 		spec.set_meta(&"ord_soil_roll",_last_stroke.get_meta(&"ord_soil_roll"))
+	elif spec.subject+"+"+spec.payload in ["psychic+chaos","chaos+psychic"] and _last_stroke!=null and _last_stroke.has_meta(&"ord_mind_roll"):
+		spec.set_meta(&"ord_mind_roll",_last_stroke.get_meta(&"ord_mind_roll"))
+	elif spec.subject+"+"+spec.payload in ["sound+chaos","chaos+sound"] and _last_stroke!=null and _last_stroke.has_meta(&"ord_tone_roll"):
+		spec.set_meta(&"ord_tone_roll",_last_stroke.get_meta(&"ord_tone_roll"))
 	var banned := _banned_school(spec, repeated if r.echo else r)
 	unsupported = unsupported and not spec.backfire
 	if banned.is_empty() and not unsupported:

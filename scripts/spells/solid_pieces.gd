@@ -682,6 +682,10 @@ func _dodge_passes(p: Piece, f: Fighter) -> bool:
 ## still leaving his wand (sweep.caster_grace_s).
 func _excluded(p: Piece) -> Array[RID]:
 	var ex: Array[RID] = []
+	if p.school=="blades" and is_inside_tree():
+		for ember_hull: Node in get_tree().get_nodes_in_group(&"ord_ember_hull"):
+			if is_instance_valid(ember_hull) and ember_hull is CharacterBody3D and not ember_hull.is_queued_for_deletion() and ember_hull.get_world_3d()==get_world_3d():
+				ex.append(ember_hull.get_rid())
 	if p.caster != null and is_instance_valid(p.caster) and p.age < rf("sweep.caster_grace_s"):
 		for cp: VoxelPart in p.caster.parts:
 			if is_instance_valid(cp):

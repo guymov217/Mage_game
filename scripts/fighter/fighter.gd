@@ -368,6 +368,7 @@ var emote_kind := -1
 # What pots, nets and arrows do to a man (throwables.gd).
 var slow_timer := 0.0
 var slow_factor := 1.0
+var ripple_braced := false
 var net_timer := 0.0
 var bee_timer := 0.0
 var swarmed := 0.0       # a honey pot's bees on him (Throwables.hives): a bot swats at them
@@ -4987,6 +4988,13 @@ func control(dt: float, inp_in: Dictionary) -> void:
 	# A giant over a man a third his size bends at the hips, and his knees give half what a
 	# man's do to a low blow (sunk on them as deep, the cyclops sat on its heels with a leg out
 	# wide: the capsule art, user). Bent down to a grip on the sand, as far as a man.
+	# A wizard has no dedicated crouch binding. Include a real low
+	# stance from the wand or a kneel, before applying this wave's bend.
+	ripple_braced = not rising and (crouch>=0.72 or bool(inp.get("kneel",false)) or bool(inp.get("crouch",false)))
+	if not rising and has_meta(&"ord_double_beat") and not has_meta(&"ord_braced_knee"):
+		var ripple: Node = get_meta(&"ord_double_beat")
+		if is_instance_valid(ripple):
+			crouch = maxf(crouch,float(ripple.knee(self)))
 	if not rising and has_meta(&"ord_root_knee") and not has_meta(&"ord_braced_knee"):
 		var roots: Node = get_meta(&"ord_root_knee")
 		if is_instance_valid(roots):
@@ -10157,6 +10165,9 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		if a0.get("timber_cells",{}).has(near[0][1]):
 			facing = "wood"
 			res["wooden_foot"] = true
+		if a0.get("sapphire_cells",{}).has(near[0][1]):
+			facing = "sapphire"
+			res["sapphire_plate"] = true
 		var h: float = Data.material(facing).get("hardness", 0.6)
 		# A fold left by iron-faced stone opens only the exact cell it bent. The
 		# robe already took its share in SpellHits. A blunt blow still meets steel.
@@ -10844,6 +10855,10 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		res.organs = organs_hit.map(func(o): return Anatomy.organ_name(o))
 		if res.get("spilled", false) and not res.organs.has("guts"):
 			res.organs.append("guts")
+	if not detached and type=="blunt" and part.has_meta(&"ord_sapphire") and not res.get("blocked",false):
+		var sapphire: Variant = part.get_meta(&"ord_sapphire")
+		if is_instance_valid(sapphire):
+			sapphire.struck_gem(part,J,hit.point)
 	res.part_name = part.part_name
 	if cloth_hook.is_valid() and not _cloth_ctx.is_empty():
 		cloth_hook.call(self, part, hit, res, _cloth_ctx)

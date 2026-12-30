@@ -155,9 +155,22 @@ func reasons(me: Dictionary, foe: Dictionary, forms := []) -> Array:
 					continue
 				if id=="animation+nature" and preload("res://scripts/duel/pairs/iron_stock.gd").loose_roots(bot.court,me.pos).is_empty():
 					continue
+				if id=="animation+psychic":
+					var stock_only := preload("res://scripts/duel/pairs/prop_stock.gd")
+					var loose := preload("res://scripts/duel/pairs/glancing_prop.gd")
+					if stock_only.nearest(bot.court,me.pos,false,false,0.0,loose.free_piece).is_empty():
+						continue
+				if id=="animation+psychic" and (preload("res://scripts/duel/pairs/menagerie_lots.gd").free_slots(home,bot.wizard.f)<1):
+					continue
+				if id=="animation+sound" and preload("res://scripts/duel/pairs/prop_blast.gd").supply(bot.court,me.pos).is_empty():
+					continue
+				if id=="beasts+fire" and preload("res://scripts/duel/pairs/menagerie_lots.gd").free_slots(home,bot.wizard.f)<1:
+					continue
+				if id=="fire+beasts" and preload("res://scripts/duel/pairs/menagerie_lots.gd").free_slots(home,bot.wizard.f)<1:
+					continue
 				if id=="beasts+animation" and preload("res://scripts/duel/pairs/menagerie_lots.gd").free_slots(home,bot.wizard.f)<2:
 					continue
-				if ((id.begins_with("animation+") and (id!="animation+blood" or preload("res://scripts/duel/pairs/risen_supply.gd").nearest(home,me.pos).is_empty())) or id in ["size+animation","beasts+animation","telekinesis+animation","water+animation","space+animation"]) and preload("res://scripts/duel/pairs/prop_stock.gd").nearest(bot.court, me.pos, id == "animation+earth").is_empty() and (id!="animation+ice" or preload("res://scripts/duel/pairs/rime_freight.gd").nearest(bot.court,me.pos).is_empty()):
+				if ((id.begins_with("animation+") and id!="animation+sound" and (id!="animation+blood" or preload("res://scripts/duel/pairs/risen_supply.gd").nearest(home,me.pos).is_empty())) or id in ["size+animation","beasts+animation","telekinesis+animation","water+animation","space+animation"]) and preload("res://scripts/duel/pairs/prop_stock.gd").nearest(bot.court, me.pos, id == "animation+earth").is_empty() and (id!="animation+ice" or preload("res://scripts/duel/pairs/rime_freight.gd").nearest(bot.court,me.pos).is_empty()):
 					continue
 				var pick := r.duplicate()
 				# Birdlime samples a single disc under the caster. A slow

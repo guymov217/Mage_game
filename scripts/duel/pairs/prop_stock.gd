@@ -29,7 +29,7 @@ static func _accept(b: Breakable, stone: bool) -> bool:
 	return not b.masonry and b.kind in FUEL
 
 
-static func nearest(court: Courtyard, from: Vector3, stone: bool, books := false, gather_m := 0.0) -> Dictionary:
+static func nearest(court: Courtyard, from: Vector3, stone: bool, books := false, gather_m := 0.0, filter_item := Callable()) -> Dictionary:
 	var tune: Dictionary = Tuning.value("combo.animation")
 	var limit := float(tune.prop_reach)
 	var choices := []
@@ -70,6 +70,8 @@ static func nearest(court: Courtyard, from: Vector3, stone: bool, books := false
 		# Removing a load-bearing block on the far side of a wall is not allowed.
 		var query := PhysicsRayQueryParameters3D.create(from, item.at, MASK, [item.body.get_rid()])
 		if world.intersect_ray(query).is_empty():
+			if filter_item.is_valid() and not filter_item.call(item):
+				continue
 			item.k = clampf(sqrt(float(item.kg) / float(tune.weight_kg)), float(tune.min_k), 1.0)
 			if gather_m<=0.0:
 				return item

@@ -1,0 +1,108 @@
+extends "res://scripts/duel/pairs/grave_deck.gd"
+## The only outcome is an installed native child. The quote fixes
+## evidence, price and viewer. A Nova splits the same bounded budget.
+const Cards := preload("res://scripts/duel/pairs/mind_lots.gd")
+const Trace := preload("res://scripts/duel/pairs/private_whisper.gd")
+const Garden := preload("res://scripts/duel/pairs/sight_garden.gd")
+var private_pages := []
+var locked := false
+
+
+func _seed() -> void:
+	if not ticket.is_empty():
+		return
+	ticket = spec.get_meta(Cards.TICKET,{})
+	if ticket.is_empty() and ev.stroke!=null:
+		ticket = ev.stroke.get_meta(Cards.TICKET,{})
+	if spec.subject=="chaos" and not ticket.get("tickets",[]).is_empty():
+		hint = ticket.tickets[0].hint
+
+
+func release_look() -> Dictionary:
+	_seed()
+	return {"chunks":[PINK,Color("652354")],"sparks":[PINK,Color("ffe6f9")],"light":PINK,"n":12}
+
+
+func start() -> void:
+	_seed()
+	if not Cards.valid(self,ticket,spec.subject=="chaos"):
+		retire()
+		return
+	if spec.form=="bolt" and not ticket.tickets.is_empty():
+		var id := int(ticket.tickets[0].viewer)
+		if id>0 and is_instance_id_valid(id):
+			var f := instance_from_id(id) as Fighter
+			if is_instance_valid(f) and Garden.opponent(self,f) and DuelWard.covers(f,ev.aim_dir) and sees(ev.tip,f.torso.global_position):
+				var delta := f.torso.global_position-ev.tip
+				if delta.dot(ev.aim_dir)>0.0 and delta.cross(ev.aim_dir).length()<1.12 and warded(f,ev.aim_dir,SpellPhysics.pane(f,ev.tip).at,spec.subject):
+					retire()
+					return
+	super.start()
+	if retired or spec.subject=="chaos":
+		return
+	for card: Dictionary in ticket.tickets:
+		var q := Trace.witness(self,card)
+		if not q.is_empty():
+			private_pages.append(q)
+
+
+func _play(card: Dictionary,index: int,total: int) -> void:
+	if card.viewer>0:
+		if not is_instance_id_valid(card.viewer):
+			return
+		var f := instance_from_id(card.viewer) as Fighter
+		if not is_instance_valid(f) or not Garden.opponent(self,f):
+			return
+	super(card,index,total)
+
+
+func _event(rolled: SpellSpec,index: int,_total: int) -> CastEvent:
+	var copy := Cards.event(ev,rolled)
+	var card: Dictionary = ticket.tickets[index]
+	if card.viewer>0:
+		copy.set_meta(&"single_gust",card.viewer)
+	return copy
+
+
+func _actual(id: String) -> SpellSpec:
+	var rolled := super(id)
+	rolled.name = Grammar.name_from_parts(Grammar.name_parts(rolled.subject,rolled.payload,rolled.form,false,"",rolled.size_class))
+	return rolled
+
+
+func step(dt: float) -> void:
+	super(dt)
+	for q: Dictionary in private_pages.duplicate():
+		if Trace.active(self,q):
+			Trace.show(self,q)
+		else:
+			Trace.erase(q)
+			private_pages.erase(q)
+
+
+func felt(school: String,at: Vector3,r: float,energy: float,from: Vector3) -> void:
+	if not retired and school=="time" and not caster_first:
+		for c: Node in _live_plays():
+			if _hit_roll(c,at,r):
+				locked = true
+				note("locked",true)
+		return
+	super(school,at,r,energy,from)
+
+
+func retire() -> void:
+	for q: Dictionary in private_pages:
+		Trace.erase(q)
+	private_pages.clear()
+	super()
+
+
+func _marks(out: Array) -> void:
+	if retired or age>float(cfg.mark_s):
+		return
+	var t := 0.42 if quiet else clampf(age/float(cfg.mark_s),0.0,1.0)
+	var side := ev.aim_dir.cross(UP).normalized()
+	for i in 3:
+		var tip := ev.tip+ev.aim_dir*(0.29+i*0.15+0.51*t)
+		Etch.line(out,tip+side*0.24,tip+UP*0.14,0.047,PINK,0.61)
+		Etch.line(out,tip-side*0.24,tip+UP*0.14,0.047,PINK,0.61)

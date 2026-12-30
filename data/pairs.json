@@ -16,10 +16,13 @@
   "nature+fire": {"script": "res://scripts/duel/pairs/wildfire.gd", "tuning": "lab.wildfire",
     "forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"],
     "bot": [{"form": "bolt", "when": ["on_floor", "still"], "why": "he stands"}]},
-  "fire+nature": {"script": "res://scripts/duel/pairs/wildfire.gd", "tuning": "lab.wildfire",
-    "forms": ["bolt", "wall", "nova", "rune", "raise"],
+  "fire+nature": {"script": "res://scripts/duel/pairs/firewild.gd", "tuning": "lab.wildfire",
+    "forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"],
     "bot": [{"form": "bolt", "when": ["down"], "why": "he is down"},
-      {"form": "bolt", "when": ["wood"], "why": "wood beside him"}]},
+      {"form": "bolt", "when": ["wood"], "why": "wood beside him"},
+      {"form": "burst", "when": ["close", "no_ward"], "why": "scatter burning thorns at his boots"},
+      {"form": "beam", "when": ["near", "still", "no_ward"], "why": "lash the stationary foe"},
+      {"form": "imbue", "when": ["near", "runs", "on_floor", "no_ward"], "why": "button a coat against a charge"}]},
   "blades+water": {"script": "res://scripts/duel/pairs/wet_line.gd", "tuning": "lab.wet_line",
     "forms": ["bolt", "burst", "beam", "wall", "nova", "rune", "raise", "imbue"],
     "bot": [{"form": "bolt", "when": ["on_floor", "runs", "no_ward"], "why": "leave a conductive streak in his path"}]},
@@ -35136,6 +35139,728 @@
           "no_ward"
         ],
         "why": "Lob over low stone onto a sleeve"
+      }
+    ]
+  },
+  "psychic+animation": {
+    "script": "res://scripts/duel/pairs/evil_eye.gd",
+    "tuning": "lab.evil_eye",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward",
+          "faces_me"
+        ],
+        "why": "Catch the watchers around the furniture."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward",
+          "faces_me"
+        ],
+        "why": "Wait for an eye to cross the copper lens."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward",
+          "faces_me"
+        ],
+        "why": "Keep a steady eye searching the room."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward",
+          "faces_me"
+        ],
+        "why": "Curse a distant look across a crowded room."
+      }
+    ]
+  },
+  "animation+psychic": {
+    "script": "res://scripts/duel/pairs/unwatched.gd",
+    "tuning": "lab.unwatched",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Wake a stool at the nearest feet."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Set a footfall to wake a prop."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Pick a target for the creeping chair."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Send a chair after a distant rival."
+      }
+    ]
+  },
+  "psychic+chaos": {
+    "script": "res://scripts/duel/pairs/mind_lot.gd",
+    "tuning": "lab.mind_lot",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward",
+          "faces_me"
+        ],
+        "why": "Turn a nearby watcher's own book against them."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward",
+          "faces_me"
+        ],
+        "why": "Catch a runner at the lens."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward",
+          "faces_me"
+        ],
+        "why": "Hold the rival to their own choice of schools."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward",
+          "faces_me"
+        ],
+        "why": "Use a distant watcher's last tricks."
+      }
+    ]
+  },
+  "chaos+psychic": {
+    "script": "res://scripts/duel/pairs/view_lot.gd",
+    "tuning": "lab.view_lot",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Make the crowd face its own view."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Set a trap using the runner's line of sight."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Turn a clear view into a mind trick."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Catch a rival watching magic across the room."
+      }
+    ]
+  },
+  "sound+gravity": {
+    "script": "res://scripts/duel/pairs/double_beat.gd",
+    "tuning": "lab.double_beat",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Pop the front rank off balance"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Cross a runner with a low pressure wave"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Make a planted caster bounce"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Sweep an exposed lane with two beats"
+      }
+    ]
+  },
+  "gravity+sound": {
+    "script": "res://scripts/duel/pairs/fault_bell.gd",
+    "tuning": "lab.fault_bell",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Silence the nearby bell circle"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Drop a marked bell on a crossing"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Shake the strip beneath the guard"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Hammer a distant bridge support"
+      }
+    ]
+  },
+  "sound+alchemy": {
+    "script": "res://scripts/duel/pairs/chime_lane.gd",
+    "tuning": "lab.chime_lane",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Hear a crossing on every side"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Set a singing barrier across a chase"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Mark a long route with glass keys"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Track a distant armoured target"
+      }
+    ]
+  },
+  "alchemy+sound": {
+    "script": "res://scripts/duel/pairs/bell_shirt.gd",
+    "tuning": "lab.bell_shirt",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Crack fresh crystal at close range"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Break a sounding tile into a crossing boot"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Mark a sleeve before the next stroke"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Expose movement behind the next curtain"
+      }
+    ]
+  },
+  "sound+animation": {
+    "script": "res://scripts/duel/pairs/dance.gd",
+    "tuning": "lab.dance",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Wake every stool around the rush."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Make a crossing dance."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Keep the lane hopping."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Roll the beat into a crowded room."
+      }
+    ]
+  },
+  "animation+sound": {
+    "script": "res://scripts/duel/pairs/prop_blast.gd",
+    "tuning": "lab.prop_blast",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Burst the nearest loose instrument."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Set an ambush where a runner will step."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Use a prop against a steady aim."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Launch the first visible instrument."
+      }
+    ]
+  },
+  "sound+chaos": {
+    "script": "res://scripts/duel/pairs/tone_lot.gd",
+    "tuning": "lab.tone_lot",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Boom through a close rush."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Put a warning in the runner's path."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Hold a pitched front on a stationary guard."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Send the true tone with the distant wave."
+      }
+    ]
+  },
+  "chaos+sound": {
+    "script": "res://scripts/duel/pairs/last_crash.gd",
+    "tuning": "lab.last_crash",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Surprise the rush with a hidden ring."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Set a quiet crossing trap."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Keep a silent line on a planted rival."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Hide the charge until the last strides."
+      }
+    ]
+  },
+  "beasts+fire": {
+    "script": "res://scripts/duel/pairs/ash_newt.gd",
+    "tuning": "lab.ash_newt",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Fan short burning trails into a rush"
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Sweep a live fuse along a crossing"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Steer one already burning runner"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Hunt a distant robe before the paper burns out"
+      }
+    ]
+  },
+  "fire+beasts": {
+    "script": "res://scripts/duel/pairs/hearth_hound.gd",
+    "tuning": "lab.hearth_hound",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Orbit for a nearby dry target"
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Hatch the hunter under an intruder"
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Guide a hunter along the beam"
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Burst a fireball and hatch at the impact"
       }
     ]
   }

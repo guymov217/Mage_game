@@ -42,6 +42,12 @@ func schedule(cue: String, frame: int, pos: Vector3, seed_ := 0) -> void:
 	pending.append({"cue": cue, "frame": frame, "pos": pos, "seed": seed_})
 
 
+## A paid school warning needs an exact repeatable frequency, independent
+## of ordinary cue variation. Keep FX routing, sample takes and mute.
+func schedule_tone(cue: String, frame: int, pos: Vector3, seed_: int, pitch: float) -> void:
+	pending.append({"cue":cue,"frame":frame,"pos":pos,"seed":seed_,"ord_pitch":clampf(pitch,0.60,1.50)})
+
+
 ## Practice loads the common wand beats and the target's two materials
 ## before control passes to the player. Resolving a take must not consume
 ## a seed, schedule a cue, change the gap report or start a voice.
@@ -105,8 +111,10 @@ func _fire(p: Dictionary, frame: int) -> void:
 			# (a take's natural variation: a little pitch and level either way, from the effect's seed; deterministic)
 			var vary := float(info.get("vary", 0.0))
 			var h := float(VfxSeed.fnv("cue|%d|%s" % [int(p.seed), p.cue]) % 2001) / 1000.0 - 1.0
-			played = _play(path, p.pos, float(info.get("db", 0.0)) + h * vary * 20.0, float(info.get("pitch", 1.0)) * (1.0 + h * vary), float(info.get("from_s", 0.0)), String(p.cue))
+			played = _play(path, p.pos, float(info.get("db", 0.0)) + h * vary * 20.0, float(p.get("ord_pitch",float(info.get("pitch", 1.0)) * (1.0 + h * vary))), float(info.get("from_s", 0.0)), String(p.cue))
 	fired.append({"cue": p.cue, "frame": frame, "want": int(p.frame), "file": path, "played": played})
+	if p.has("ord_pitch"):
+		fired.back()["ord_pitch"] = p.ord_pitch
 	if fired.size() > FIRED_KEEP:
 		fired = fired.slice(fired.size() - FIRED_KEEP / 2)
 
