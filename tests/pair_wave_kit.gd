@@ -459,7 +459,7 @@ func _form(id: String, form: String) -> void:
 			f.teleport(spot + Vector3(1.0, 0, 0), true)       # (he comes near the heap)
 		# These advancing fronts reach the rival before the usual half-second
 		# entry. Do not erase that paid impact with the later teleport.
-		var advancing := form=="wall" and id in ["seam_roots","root_jack"]
+		var advancing := form=="wall" and id in ["seam_roots","root_jack","stride_fold"]
 		if form == "wall" and not advancing:
 			if id in ["blind_hem", "snuffer"]:
 				t.check(c.struck.is_empty() and not told.has("paid_off"), "%s: the warning precedes the hit" % id)
@@ -550,6 +550,7 @@ func _form(id: String, form: String) -> void:
 					"one open mouth reaches the actual receiver")
 			if fold_wall:
 				var reach := Tuning.f("combo.displace.m")
+				print("FOLD_ENDS ",crossing," ",told.get("step_at")," -> ",told.get("step_to"))
 				if t.check(crossing.has("from") and crossing.has("to") and told.has("step_to"),"both ends of the live fold"):
 					var goal: Vector3 = told.step_to
 					var travel := (Vector3(crossing.to)-Vector3(crossing.from)).slide(UP)

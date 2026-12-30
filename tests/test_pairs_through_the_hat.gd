@@ -150,8 +150,9 @@ func test_all_installed_projectiles_and_the_ring_only_reveal() -> void:
 func test_burst_splits_once_and_wall_falls_back_to_one_real_bolt() -> void:
 	for form: String in ["burst","wall"]:
 		var m := await lab_match(BOOK[ID],{"seed":_seed_for(ORDER,"water","beside",form)})
-		# Outer slots at +/-1.14 m need clear ground beyond the columns.
-		await lane(m,10.0 if form=="burst" else 5.0,5.0)
+		# The rightmost Burst ray crosses the column at (3, 3.5) even
+		# when all three landing sites have room. Keep its sightline open.
+		await lane(m,10.0 if form=="burst" else 5.0,5.93 if form=="burst" else 5.0)
 		var f := m.wizard(1).f
 		# Place the wall on the floor, as in the paid wall sweep. The burst
 		# should open over the three clear slots across the target's lane.
