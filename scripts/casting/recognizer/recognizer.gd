@@ -425,8 +425,14 @@ func recognize(stroke: Stroke, opts: Dictionary = {}) -> RecognitionResult:
 		var before := f.path(prev_start, int(last_stop["k0"]) - 1)
 		var after := f.path(int(last_stop["k1"]) + 1, f.last_k)
 		if _is_tail_only(after, before, stroke):
-			charge_stop = last_stop
-			long_stops.pop_back()
+			var second_sign := false
+			if long_stops.size() == 1 and "eye" in syms and not q._own_labels.has("eye") and _outline_and_pupil(after.pts) \
+					and _after_hold(after, before, stroke).get("ending", "") == "orbit":
+				var inner := _search(after.pts, syms, opts, strict)
+				second_sign = inner.label == "eye" and float(inner.score) >= 0.88
+			if not second_sign:
+				charge_stop = last_stop
+				long_stops.pop_back()
 	# parts (uniform-sample ranges)
 	var ranges: Array = []
 	var a := f.first_k
@@ -1077,6 +1083,8 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 		if c.kind == "nova" and inner_stops.is_empty():
 			group[-1]["speed_cut"] = sj
 	_ring_pass(hyps, pts, cum, total, syms, opts, strict, corners, sj if k0 > f.first_k and inner_stops.is_empty() else -1)
+	if k0 > f.first_k and inner_stops.is_empty() and f.final_hold < _beam_hold:
+		_written_ring_exit(hyps, pts, cum, total, corners, sj, syms, opts, strict)
 	_tick_pass(hyps, pts, cum, total, syms, opts, strict)
 	# Preserve the original cut whenever a clean hook already fits.
 	if not returns.is_empty() and not hyps.any(func(h: Dictionary) -> bool: return h.ending == "imbue"):
@@ -1100,6 +1108,8 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 					break
 	if not _return_over_line(hyps, corners, syms, opts, strict):
 		_hook_pass(hyps, pts, cum, total, syms, opts, strict)
+	if k0 > f.first_k and inner_stops.is_empty() and f.final_hold < _beam_hold and _has_power("imbue"):
+		_open_return(hyps, pts, P.ts, corners, sj, glyph_speed * f.h)
 	if back > 0 and back + 4 < n and _has_power("imbue") and not hyps.is_empty() \
 			and hyps.all(func(h: Dictionary) -> bool: return h.ending == "rune" and not h.stop_cue):
 		_closed_hook(hyps, pts, back, stroke.caster_screen, syms, opts, strict)
@@ -1685,6 +1695,123 @@ func _even_teeth(pts: PackedVector2Array, corners: Array, end: int) -> bool:
 		longest = maxf(longest, span)
 		start = finish
 	return longest <= shortest * (1.0 + 2.0 * _bow)
+
+
+## The almond closes first, then a much smaller pupil circles the
+## same centre. A true Orbit has a single low loop without that pupil.
+static func _outline_and_pupil(pts: PackedVector2Array) -> bool:
+	if pts.size() < 18:
+		return false
+	var eye_box := _bbox(pts)
+	var span := eye_box.size.length()
+	if span <= 0.0 or eye_box.size.y < 0.4 * eye_box.size.x or eye_box.size.y > 0.7 * eye_box.size.x:
+		return false
+	var centre := eye_box.get_center()
+	if pts[0].distance_to(centre) < span * 0.36 or pts[-1].distance_to(centre) > span * 0.18:
+		return false
+	var join := -1
+	var outside := 0.0
+	var inside := 0.0
+	for i in range(1, pts.size()):
+		var radius := pts[i].distance_to(centre) / span
+		var angle := (pts[i-1] - centre).angle_to(pts[i] - centre)
+		if join < 0:
+			outside += angle
+			if radius < 0.18:
+				join = i
+		else:
+			if radius < 0.06 or radius > 0.18:
+				return false
+			inside += angle
+	return join >= 8 and join + 7 < pts.size() and outside * inside > 0.0 \
+			and absf(absf(rad_to_deg(outside)) - 360.0) < 30.0 and absf(absf(rad_to_deg(inside)) - 360.0) < 30.0 \
+			and pts[join].distance_to(pts[-1]) < span * 0.08
+
+
+## A tight Z can look like a seven until the bottom bar finishes.
+## A pupil, conversely, can keep turning straight out into a second
+## ring. Only refine at an accelerating exit followed by a full,
+## enclosing turn. The normal glyph and ending scorers still apply.
+func _written_ring_exit(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, total: float, corners: Array, rise: int, syms: Array, opts: Dictionary, strict: float) -> void:
+	if rise < 6 or rise >= pts.size() - 10 or not _has_power("nova"):
+		return
+	var bars: bool = hyps.size() == 1 and hyps[0].kind == "nova" and hyps[0].ending == "nova" \
+			and corners.size() >= 3 and int(hyps[0].cut) < int(corners[1].i) and absi(rise - int(corners[2].i)) <= 1
+	if not bars and (not hyps.is_empty() or "eye" not in syms):
+		return
+	for join in range(rise, pts.size() - 9):
+		if cum[join] - cum[rise] > total * float(_nova_deep[2]):
+			break
+		if cum[join+1] - cum[join] <= _jump * (cum[join] - cum[join-1]):
+			continue
+		var core := pts.slice(0, join + 1)
+		var box := _bbox(core)
+		if bars:
+			if join != int(corners[2].i) or not _angular_z(core, box):
+				continue
+		elif not _outline_and_pupil(core):
+			continue
+		var tail := pts.slice(join)
+		if not _rings(pts, join) or not _clears(tail, box) or _final_loop(tail, NOVA_FINAL_LOOP_DEG) < 0:
+			continue
+		var read := _search(core, syms, opts, strict)
+		if read.label != ("Z" if bars else "eye") or q._own_labels.has(read.label):
+			continue
+		if float(read.score) < 0.88:
+			# The sampled corner may already bend into the ring. Keep the
+			# full cut and its own score. Require a clear inner sign there
+			# and agreement on both samples approaching the turn, with a
+			# complete Z reading stronger than the clipped prefix.
+			var floor_score := Tuning.f("quality.perfect_min_ranked") if opts.get("ranked", false) else Tuning.f("quality.perfect_min")
+			if not bars or float(read.score) < maxf(floor_score, _nova_deep_floor) or float(read.score) - float(read.runner_up_score) < _ambiguity:
+				continue
+			var clipped := _search(hyps[0].gpts, syms, opts, strict)
+			var strongest := 0.0
+			for k in range(join - 2, join):
+				var bar := pts.slice(0, k + 1)
+				var prior := _search(bar, syms, opts, strict)
+				if not _angular_z(bar, _bbox(bar)) or prior.label != read.label or float(prior.score) < _nova_deep_floor \
+						or float(prior.score) - float(prior.runner_up_score) < _ambiguity:
+					return
+				strongest = maxf(strongest, float(prior.score))
+			if strongest < 0.88 or strongest <= float(clipped.score):
+				continue
+		if bars:
+			hyps[0].cut = join
+			hyps[0].apex = join
+			hyps[0].gpts = core
+		else:
+			hyps.append({"kind":"nova", "cut":join, "ending":"nova", "p":1.0, "cue":1.0, "charge":0.0,
+				"dir":Vector2.ZERO, "gpts":core, "closes":false, "xloops":0, "apex":join, "stop_cue":false, "tail_need":INF})
+		return
+
+
+## A fixed Rune cut can begin beyond the tip of an already detected
+## fast hook. Counting its two reversals as a loop would discard the
+## exact same ink as the hook, despite the return still being open.
+func _open_return(hyps: Array, pts: PackedVector2Array, times: PackedFloat32Array, corners: Array, jump: int, pace: float) -> void:
+	if hyps.size() < 2 or corners.size() < 2 or pace <= 0.0:
+		return
+	var start := int(corners[-2].i)
+	var tip := int(corners[-1].i)
+	if start < 6 or tip < start + 3 or tip >= pts.size() - 3 or absi(tip - jump) > 1 \
+			or minf(absf(float(corners[-1].turn)), absf(float(corners[-2].turn))) < _imbue_turn:
+		return
+	var hooks := hyps.filter(func(h: Dictionary) -> bool: return h.kind == "loop" and h.ending == "imbue" and not h.closes \
+			and h.cut == start - 1 and absi(h.apex - tip) <= 1 and float(h.cue) >= _lead_cue)
+	if hooks.size() != 1 or not hyps.all(func(h: Dictionary) -> bool: return h == hooks[0] or (h.ending == "rune" and not h.stop_cue and h.cut in [tip, tip + 1])):
+		return
+	var fixed := hyps.filter(func(h: Dictionary) -> bool: return h.kind == "fixed" and h.cut == tip + 1)
+	if fixed.size() != 1:
+		return
+	var cut: PackedVector2Array = fixed[0].gpts
+	var trim := _strip_loops(cut, _bbox(cut).size.length())
+	var outward := pts[tip] - pts[start]
+	var back := pts[-1] - pts[tip]
+	if trim.loops == 1 and trim.pts == hooks[0].gpts and pts[tip+1].distance_to(pts[start]) > 0.5 * outward.length() \
+			and absf(rad_to_deg(outward.angle_to(back))) > 180.0 - _corner \
+			and outward.length() >= _jump * pace * (times[tip] - times[start]) and back.length() >= _jump * pace * (times[-1] - times[tip]):
+		hyps.assign(hooks)
 
 
 ## A broad turn window can land on the ring, missing the tip where the

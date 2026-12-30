@@ -196,10 +196,14 @@ const CPCQ_FILM := CP_FILM + CQ_FILM
 const CR_FILM := ["beasts+space", "space+beasts", "arcane+levitation", "levitation+arcane", "life+levitation", "levitation+life"]
 const CS_FILM := ["levitation+lightning", "lightning+levitation", "levitation+metal", "metal+levitation", "nature+levitation", "levitation+nature"]
 const CRCS_FILM := CR_FILM + CS_FILM
-const BOTH_FILM := BB_FILM + BC_FILM + BD_FILM + BE_FILM + BF_FILM + BG_FILM + BH_FILM + BI_FILM + JK_FILM + LM_FILM + NO_FILM + PQ_FILM + RS_FILM + TU_FILM + DEALS_FILM + GROW_FILM + CARGO_FILM + MASKED_FILM + VEILED_FILM + TROUPE_FILM + AMBER_FILM + HOURS_FILM + CLCM_FILM + CNCO_FILM + CPCQ_FILM + CRCS_FILM
-const BB_FRONTS := ["beasts+space","levitation+arcane","levitation+life","levitation+lightning","lightning+levitation","levitation+metal","nature+levitation","levitation+nature","lightning+space","nature+space","sound+space","levitation+space","nature+time","sound+time","light+space","levitation+time","light+time","lightning+time","nature+metal","nature+sound","sound+metal","sound+nature","lightning+metal","lightning+nature","lightning+sound","sound+lightning","nature+lightning","air+animation","light+illusion","sound+illusion","nature+illusion","levitation+illusion","levitation+light","telekinesis+animation","animation+telekinesis","nature+blades","nature+earth","nature+telekinesis","air+nature","nature+air","air+chaos","chaos+air","chaos+ice","chaos+water","air+sound","sound+air","telekinesis+sound","sound+telekinesis","sound+blades","sound+fire","sound+water","sound+earth","lightning+illusion","illusion+lightning","air+illusion","illusion+air","beasts+animation","chaos+beasts","beasts+chaos","space+gravity","beasts+illusion","nature+beasts","beasts+nature","light+beasts","beasts+light","beasts+blood","sound+beasts","beasts+sound","beasts+life","levitation+beasts","beasts+arcane","beasts+time","beasts+gravity","beasts+levitation","beasts+psychic","beasts+alchemy","beasts+earth","beasts+ice","telekinesis+beasts","beasts+telekinesis","beasts+blades","lightning+beasts","beasts+lightning","beasts+metal","space+necromancy","telekinesis+space","size+beasts","beasts+size","air+beasts","beasts+air","beasts+necromancy","beasts+water","light+necromancy","nature+necromancy","sound+necromancy","nature+shadow","animation+shadow","beasts+shadow","lightning+necromancy","levitation+necromancy"]
+const CT_FILM := ["lightning+psychic", "psychic+lightning", "metal+psychic", "psychic+metal", "nature+psychic", "psychic+nature"]
+const CU_FILM := ["psychic+sound", "sound+psychic", "levitation+psychic", "psychic+levitation", "levitation+sound", "sound+levitation"]
+const CTCU_FILM := CT_FILM + CU_FILM
+const BOTH_FILM := BB_FILM + BC_FILM + BD_FILM + BE_FILM + BF_FILM + BG_FILM + BH_FILM + BI_FILM + JK_FILM + LM_FILM + NO_FILM + PQ_FILM + RS_FILM + TU_FILM + DEALS_FILM + GROW_FILM + CARGO_FILM + MASKED_FILM + VEILED_FILM + TROUPE_FILM + AMBER_FILM + HOURS_FILM + CLCM_FILM + CNCO_FILM + CPCQ_FILM + CRCS_FILM + CTCU_FILM
+const BB_FRONTS := ["lightning+psychic","nature+psychic","sound+psychic","levitation+psychic","levitation+sound","sound+levitation","beasts+space","levitation+arcane","levitation+life","levitation+lightning","lightning+levitation","levitation+metal","nature+levitation","levitation+nature","lightning+space","nature+space","sound+space","levitation+space","nature+time","sound+time","light+space","levitation+time","light+time","lightning+time","nature+metal","nature+sound","sound+metal","sound+nature","lightning+metal","lightning+nature","lightning+sound","sound+lightning","nature+lightning","air+animation","light+illusion","sound+illusion","nature+illusion","levitation+illusion","levitation+light","telekinesis+animation","animation+telekinesis","nature+blades","nature+earth","nature+telekinesis","air+nature","nature+air","air+chaos","chaos+air","chaos+ice","chaos+water","air+sound","sound+air","telekinesis+sound","sound+telekinesis","sound+blades","sound+fire","sound+water","sound+earth","lightning+illusion","illusion+lightning","air+illusion","illusion+air","beasts+animation","chaos+beasts","beasts+chaos","space+gravity","beasts+illusion","nature+beasts","beasts+nature","light+beasts","beasts+light","beasts+blood","sound+beasts","beasts+sound","beasts+life","levitation+beasts","beasts+arcane","beasts+time","beasts+gravity","beasts+levitation","beasts+psychic","beasts+alchemy","beasts+earth","beasts+ice","telekinesis+beasts","beasts+telekinesis","beasts+blades","lightning+beasts","beasts+lightning","beasts+metal","space+necromancy","telekinesis+space","size+beasts","beasts+size","air+beasts","beasts+air","beasts+necromancy","beasts+water","light+necromancy","nature+necromancy","sound+necromancy","nature+shadow","animation+shadow","beasts+shadow","lightning+necromancy","levitation+necromancy"]
 const VW_BENCH := ["animation+size","size+animation","animation+necromancy"]
 const VW_WISP := ["shadow+levitation","shadow+psychic","shadow+lightning"]
+var _ct_turn_back := false
 var _vw_turn := false
 var _falcon_wide := false
 var _fur_backstep := false
@@ -296,7 +300,11 @@ func _physics_process(_dt: float) -> void:
 				return
 			m.inputs[1].move_axis = Vector2(0.0,-1.0 if _fur_backstep else 1.0) if clock<_step_in_until else Vector2.ZERO
 			if _stands and not _cover_profile and not _drawing and not (pairs_of(m) != null and pairs_of(m).blinded(foe.f)):
-				if _pair_id=="telekinesis+beasts" and (_falcon_wide or OS.get_environment("PAIR_SCENE")=="bj_ray"):
+				if _pair_id=="psychic+nature" and not _ct_turn_back:
+					aim_at(m,foe.f.head.global_position+Vector3.LEFT*3.55+Vector3.FORWARD*2.0,1)
+				elif _pair_id=="nature+psychic":
+					aim_at(m,m.wizard(0).f.head.global_position,1)
+				elif _pair_id=="telekinesis+beasts" and (_falcon_wide or OS.get_environment("PAIR_SCENE")=="bj_ray"):
 					# Guard the floor lane. The tip can still swat the arriving falcon.
 					var line := (m.wizard(0).f.torso.global_position-foe.f.torso.global_position).slide(UP)
 					aim_at(m,foe.f.torso.global_position.slide(UP)+line.normalized()*1.76,1)
@@ -378,6 +386,11 @@ func _run() -> void:
 	if OS.get_environment("PAIR_SCENE") in ["aw_standard","aw_ray"]:
 		hour_set = AW_FILM
 		hour_demo = true
+	for group: String in ["ct","cu"]:
+		if OS.get_environment("PAIR_SCENE") in [group+"_standard",group+"_ray"]:
+			hour_set = CT_FILM if group=="ct" else CU_FILM
+			hour_demo = true
+
 	for group: String in ["cr","cs"]:
 		if OS.get_environment("PAIR_SCENE") in [group+"_standard",group+"_ray"]:
 			hour_set = CR_FILM if group=="cr" else CS_FILM
@@ -523,13 +536,13 @@ func _run() -> void:
 	var subsets := {}
 	if OS.get_environment("PAIR_TAKES")!="":
 		var choices := OS.get_environment("PAIR_TAKES").split(",")
-		var paired: bool = OS.get_environment("PAIR_SCENE") in ["bb_standard","bc_standard","bd_standard","be_standard","bf_standard","bg_standard","bh_standard","bi_standard","bj_standard","bk_standard","bl_standard","bm_standard","bn_standard","bo_standard","bp_standard","bq_standard","br_standard","bs_standard","bt_standard","bu_standard","bv_standard","bw_standard","bx_standard","by_standard","bz_standard","ca_standard","cb_standard","cc_standard","cd_standard","ce_standard","cf_standard","cg_standard","ch_standard","ci_standard","cj_standard","ck_standard","cl_standard","cm_standard","cn_standard","co_standard","cp_standard","cq_standard","cr_standard","cs_standard"] and OS.get_environment("CAST")=="" and choices.size()==reel.size()
+		var paired: bool = OS.get_environment("PAIR_SCENE") in ["bb_standard","bc_standard","bd_standard","be_standard","bf_standard","bg_standard","bh_standard","bi_standard","bj_standard","bk_standard","bl_standard","bm_standard","bn_standard","bo_standard","bp_standard","bq_standard","br_standard","bs_standard","bt_standard","bu_standard","bv_standard","bw_standard","bx_standard","by_standard","bz_standard","ca_standard","cb_standard","cc_standard","cd_standard","ce_standard","cf_standard","cg_standard","ch_standard","ci_standard","cj_standard","ck_standard","cl_standard","cm_standard","cn_standard","co_standard","cp_standard","cq_standard","cr_standard","cs_standard","ct_standard","cu_standard"] and OS.get_environment("CAST")=="" and choices.size()==reel.size()
 		if paired:
 			for j: int in reel.size():
 				var label := reel[j].strip_edges()
 				paired = paired and label in hour_set and not subsets.has(label) and choices[j] in ["0","1","2","01","02","12","012"]
 				subsets[label] = choices[j]
-		if not check(paired,"CR/CS per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["cr_standard","cs_standard"] else "CP/CQ per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["cp_standard","cq_standard"] else "CN/CO per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["cn_standard","co_standard"] else "CL/CM per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["cl_standard","cm_standard"] else "CJ/CK per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["cj_standard","ck_standard"] else "CH/CI per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["ch_standard","ci_standard"] else "CF/CG per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["cf_standard","cg_standard"] else "CD/CE per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["cd_standard","ce_standard"] else "CB/CC per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["cb_standard","cc_standard"] else "BZ/CA per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["bz_standard","ca_standard"] else "BX/BY per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["bx_standard","by_standard"] else "BV/BW per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["bv_standard","bw_standard"] else "BT/BU per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["bt_standard","bu_standard"] else "BR/BS per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["br_standard","bs_standard"] else "BP/BQ per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["bp_standard","bq_standard"] else "BN/BO per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["bn_standard","bo_standard"] else "BL/BM per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["bl_standard","bm_standard"] else "BJ/BK per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["bj_standard","bk_standard"] else "BH/BI per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["bh_standard","bi_standard"] else "BF/BG per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["bf_standard","bg_standard"] else "BD/BE per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["bd_standard","be_standard"] else "BB/BC per-order angle selection"):
+		if not check(paired,"CT/CU per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["ct_standard","cu_standard"] else "CR/CS per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["cr_standard","cs_standard"] else "CP/CQ per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["cp_standard","cq_standard"] else "CN/CO per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["cn_standard","co_standard"] else "CL/CM per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["cl_standard","cm_standard"] else "CJ/CK per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["cj_standard","ck_standard"] else "CH/CI per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["ch_standard","ci_standard"] else "CF/CG per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["cf_standard","cg_standard"] else "CD/CE per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["cd_standard","ce_standard"] else "CB/CC per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["cb_standard","cc_standard"] else "BZ/CA per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["bz_standard","ca_standard"] else "BX/BY per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["bx_standard","by_standard"] else "BV/BW per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["bv_standard","bw_standard"] else "BT/BU per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["bt_standard","bu_standard"] else "BR/BS per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["br_standard","bs_standard"] else "BP/BQ per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["bp_standard","bq_standard"] else "BN/BO per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["bn_standard","bo_standard"] else "BL/BM per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["bl_standard","bm_standard"] else "BJ/BK per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["bj_standard","bk_standard"] else "BH/BI per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["bh_standard","bi_standard"] else "BF/BG per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["bf_standard","bg_standard"] else "BD/BE per-order angle selection" if OS.get_environment("PAIR_SCENE") in ["bd_standard","be_standard"] else "BB/BC per-order angle selection"):
 			get_tree().quit(2)
 			return
 	for item in reel:
@@ -552,7 +565,7 @@ func _run() -> void:
 		var blade := OS.get_environment("PAIR_SCENE") == "wounds" and _pair_id in ["blades+blood", "blood+blades"] and not film_endings and OS.get_environment("CAST") == ""
 		var pressure := OS.get_environment("PAIR_SCENE") == "pressure" and PRESSURE.has(_pair_id) and not film_endings and OS.get_environment("CAST") == ""
 		var fresh := stock or blade or pressure or ((cover or echo_demo or hour_demo) and OS.get_environment("CAST")=="")
-		if OS.get_environment("PAIR_SCENE") in ["quill_ray","ap_ray","aq_ray","ar_ray","as_ray","at_ray","au_ray","av_ray","aw_ray","ax_ray","ay_ray","bb_ray","bc_ray","bd_ray","be_ray","bf_ray","bg_ray","bh_ray","bi_ray","bj_ray","bk_ray","bl_ray","bm_ray","bn_ray","bo_ray","bp_ray","bq_ray","br_ray","bs_ray","bt_ray","bu_ray","bv_ray","bw_ray","bx_ray","by_ray","bz_ray","ca_ray","cb_ray","cc_ray","cd_ray","ce_ray","cf_ray","cg_ray","ch_ray","ci_ray","cj_ray","ck_ray","cl_ray","cm_ray","cn_ray","co_ray","cp_ray","cq_ray","cr_ray","cs_ray"]:
+		if OS.get_environment("PAIR_SCENE") in ["quill_ray","ap_ray","aq_ray","ar_ray","as_ray","at_ray","au_ray","av_ray","aw_ray","ax_ray","ay_ray","bb_ray","bc_ray","bd_ray","be_ray","bf_ray","bg_ray","bh_ray","bi_ray","bj_ray","bk_ray","bl_ray","bm_ray","bn_ray","bo_ray","bp_ray","bq_ray","br_ray","bs_ray","bt_ray","bu_ray","bv_ray","bw_ray","bx_ray","by_ray","bz_ray","ca_ray","cb_ray","cc_ray","cd_ray","ce_ray","cf_ray","cg_ray","ch_ray","ci_ray","cj_ray","ck_ray","cl_ray","cm_ray","cn_ray","co_ray","cp_ray","cq_ray","cr_ray","cs_ray","ct_ray","cu_ray"]:
 			if not check(OS.get_environment("CAST") in ["","0"], "one held Ray per order"):
 				continue
 			fresh = false
@@ -595,6 +608,7 @@ func _session(id: String, single := -1) -> void:
 	aq_demo = aq_demo or (OS.get_environment("PAIR_SCENE") in ["bb_standard","bb_ray"] and id in BB_FILM) or (OS.get_environment("PAIR_SCENE") in ["bc_standard","bc_ray"] and id in BC_FILM)
 	aq_demo = aq_demo or (OS.get_environment("PAIR_SCENE") in ["bd_standard","bd_ray"] and id in BD_FILM) or (OS.get_environment("PAIR_SCENE") in ["be_standard","be_ray"] and id in BE_FILM)
 	aq_demo = aq_demo or (OS.get_environment("PAIR_SCENE") in ["bf_standard","bf_ray"] and id in BF_FILM) or (OS.get_environment("PAIR_SCENE") in ["bg_standard","bg_ray"] and id in BG_FILM)
+	aq_demo = aq_demo or (OS.get_environment("PAIR_SCENE") in ["ct_standard","ct_ray"] and id in CT_FILM) or (OS.get_environment("PAIR_SCENE") in ["cu_standard","cu_ray"] and id in CU_FILM)
 	aq_demo = aq_demo or (OS.get_environment("PAIR_SCENE") in ["cr_standard","cr_ray"] and id in CR_FILM) or (OS.get_environment("PAIR_SCENE") in ["cs_standard","cs_ray"] and id in CS_FILM)
 	aq_demo = aq_demo or (OS.get_environment("PAIR_SCENE") in ["cp_standard","cp_ray"] and id in CP_FILM) or (OS.get_environment("PAIR_SCENE") in ["cq_standard","cq_ray"] and id in CQ_FILM)
 	aq_demo = aq_demo or (OS.get_environment("PAIR_SCENE") in ["cn_standard","cn_ray"] and id in CN_FILM) or (OS.get_environment("PAIR_SCENE") in ["co_standard","co_ray"] and id in CO_FILM)
@@ -614,7 +628,7 @@ func _session(id: String, single := -1) -> void:
 	aq_demo = aq_demo or (OS.get_environment("PAIR_SCENE") in ["bl_standard","bl_ray"] and id in BL_FILM) or (OS.get_environment("PAIR_SCENE") in ["bm_standard","bm_ray"] and id in BM_FILM)
 	aq_demo = aq_demo or (OS.get_environment("PAIR_SCENE") in ["bj_standard","bj_ray"] and id in BJ_FILM) or (OS.get_environment("PAIR_SCENE") in ["bk_standard","bk_ray"] and id in BK_FILM)
 	aq_demo = aq_demo or (OS.get_environment("PAIR_SCENE") in ["bh_standard","bh_ray"] and id in BH_FILM) or (OS.get_environment("PAIR_SCENE") in ["bi_standard","bi_ray"] and id in BI_FILM)
-	var ap_ray := (OS.get_environment("PAIR_SCENE")=="ap_ray" and id in AP_FILM) or (aq_demo and OS.get_environment("PAIR_SCENE") in ["aq_ray","ar_ray","as_ray","at_ray","au_ray","av_ray","aw_ray","ax_ray","ay_ray","bb_ray","bc_ray","bd_ray","be_ray","bf_ray","bg_ray","bh_ray","bi_ray","bj_ray","bk_ray","bl_ray","bm_ray","bn_ray","bo_ray","bp_ray","bq_ray","br_ray","bs_ray","bt_ray","bu_ray","bv_ray","bw_ray","bx_ray","by_ray","bz_ray","ca_ray","cb_ray","cc_ray","cd_ray","ce_ray","cf_ray","cg_ray","ch_ray","ci_ray","cj_ray","ck_ray","cl_ray","cm_ray","cn_ray","co_ray","cp_ray","cq_ray","cr_ray","cs_ray"])
+	var ap_ray := (OS.get_environment("PAIR_SCENE")=="ap_ray" and id in AP_FILM) or (aq_demo and OS.get_environment("PAIR_SCENE") in ["aq_ray","ar_ray","as_ray","at_ray","au_ray","av_ray","aw_ray","ax_ray","ay_ray","bb_ray","bc_ray","bd_ray","be_ray","bf_ray","bg_ray","bh_ray","bi_ray","bj_ray","bk_ray","bl_ray","bm_ray","bn_ray","bo_ray","bp_ray","bq_ray","br_ray","bs_ray","bt_ray","bu_ray","bv_ray","bw_ray","bx_ray","by_ray","bz_ray","ca_ray","cb_ray","cc_ray","cd_ray","ce_ray","cf_ray","cg_ray","ch_ray","ci_ray","cj_ray","ck_ray","cl_ray","cm_ray","cn_ray","co_ray","cp_ray","cq_ray","cr_ray","cs_ray","ct_ray","cu_ray"])
 	var ap_demo := aq_demo or ap_ray or (OS.get_environment("PAIR_SCENE")=="ap_standard" and id in AP_FILM)
 	var caliper_demo := OS.get_environment("PAIR_SCENE") in ["caliper","caliper_standard"] and id in CALIPER or ap_demo
 	var plan: Dictionary = REMAINS.get(id, REMAINS_V.get(id, {}))
@@ -879,6 +893,23 @@ func _session(id: String, single := -1) -> void:
 			if id=="levitation+metal" and casts[0][1] in ["bolt","wall"]:
 				gap = 5.76
 				lane_z = 5.0
+			if id in CTCU_FILM:
+				gap = 6.11
+				lane_z = 5.0
+				if id=="lightning+psychic":
+					# No conductor under the dry bolt.
+					lane_z = 2.6
+					gap = 8.18 if casts[0][1]=="wall" else 5.0
+				elif id=="sound+psychic" and casts[0][1]=="beam":
+					gap = 6.23
+				elif id=="sound+levitation":
+					gap = 5.72
+				elif id in CT_ORBS:
+					gap = 5.78
+				elif id=="psychic+nature" and casts[0][1]!="wall":
+					gap = 6.27
+				elif id=="psychic+metal":
+					gap = 5.01
 			var lane_x := (i-0.5)*gap
 			if id in ["light+illusion","light+time"] and casts[0][1]=="beam":
 				# Leave a metre behind the defender for the first push. The real
@@ -1075,7 +1106,7 @@ func _session(id: String, single := -1) -> void:
 		if film_endings:
 			# Same flick on both takes. Only the release changes.
 			gesture.released_at = gesture.times[-1] + (Tuning.f("casting.beam_hold_s") + 0.35 if row[1] == "beam" else 0.33)
-		if row[1]=="wall" and ((id in CRCS_FILM and OS.get_environment("PAIR_SCENE") in ["cr_standard","cs_standard"]) or (OS.get_environment("PAIR_SCENE")=="au_standard" and id in ["size+chaos","chaos+size"]) or (OS.get_environment("PAIR_SCENE")=="cq_standard" and id=="space+chaos")):
+		if row[1]=="wall" and ((id in CTCU_FILM and OS.get_environment("PAIR_SCENE") in ["ct_standard","cu_standard"]) or (id in CRCS_FILM and OS.get_environment("PAIR_SCENE") in ["cr_standard","cs_standard"]) or (OS.get_environment("PAIR_SCENE")=="au_standard" and id in ["size+chaos","chaos+size"]) or (OS.get_environment("PAIR_SCENE")=="cq_standard" and id=="space+chaos")):
 			await draw_wall_grid([m.court.caster],[gesture])
 			check(wall_grid_receipt(m.court.caster,gesture,row[0],0),"au original wall input "+id)
 		else:
@@ -1130,6 +1161,10 @@ func _session(id: String, single := -1) -> void:
 				if temper_demo and id=="alchemy+blades" and "close" in row:
 					# Aim over the wand at the cuirass. The actual first surface decides.
 					lift = 0.13
+				if aq_demo and id=="sound+psychic" and live.take=="ray":
+					# Run at the caster before the first acoustic front reaches the chest.
+					_step_in_until = clock+roundi(1.58*HZ)
+					await Kit.steps(self,roundi(0.51*HZ))
 				if aq_demo and id=="levitation+arcane" and live.take!="cross":
 					# The mine borrows existing speed. Approach with the rival's ordinary input.
 					_step_in_until = clock+roundi(HZ*1.09)
@@ -1847,6 +1882,8 @@ func _echo_watch(id: String,live: Dictionary) -> void:
 		var value: Variant = c.told[what]
 		live.notes[what] = value
 		live.at[what] = c.age
+		if id in CTCU_FILM:
+			_ct_note(id,c,what,value,live,rival)
 		if id in CRCS_FILM:
 			_cr_note(id,c,what,value,live,rival)
 		if id in CPCQ_FILM:
@@ -4157,7 +4194,7 @@ func _ap_ray_drawn(cam: Camera3D, foe: Fighter, live: Dictionary) -> void:
 		if cam.is_position_in_frustum(c.source.head.global_position) and cam.is_position_in_frustum(c.source.torso.global_position) \
 				and cam.is_position_in_frustum(foe.head.global_position) and cam.is_position_in_frustum(foe.torso.global_position):
 			live.render.both += 1
-	print("CR_RAY_PX " if live.get("aq","") in CR_FILM else "CS_RAY_PX " if live.get("aq","") in CS_FILM else "CP_RAY_PX " if live.get("aq","") in CP_FILM else "CQ_RAY_PX " if live.get("aq","") in CQ_FILM else "CN_RAY_PX " if live.get("aq","") in CN_FILM else "CO_RAY_PX " if live.get("aq","") in CO_FILM else "CL_RAY_PX " if live.get("aq","") in CL_FILM else "CM_RAY_PX " if live.get("aq","") in CM_FILM else "CJ_RAY_PX " if live.get("aq","") in CJ_FILM else "CK_RAY_PX " if live.get("aq","") in CK_FILM else "CH_RAY_PX " if live.get("aq","") in CH_FILM else "CI_RAY_PX " if live.get("aq","") in CI_FILM else "CF_RAY_PX " if live.get("aq","") in CF_FILM else "CG_RAY_PX " if live.get("aq","") in CG_FILM else "CD_RAY_PX " if live.get("aq","") in CD_FILM else "CE_RAY_PX " if live.get("aq","") in CE_FILM else "CB_RAY_PX " if live.get("aq","") in CB_FILM else "CC_RAY_PX " if live.get("aq","") in CC_FILM else "BZ_RAY_PX " if live.get("aq","") in BZ_FILM else "CA_RAY_PX " if live.get("aq","") in CA_FILM else "BX_RAY_PX " if live.get("aq","") in BX_FILM else "BY_RAY_PX " if live.get("aq","") in BY_FILM else "BV_RAY_PX " if live.get("aq","") in BV_FILM else "BW_RAY_PX " if live.get("aq","") in BW_FILM else "BT_RAY_PX " if live.get("aq","") in BT_FILM else "BU_RAY_PX " if live.get("aq","") in BU_FILM else "BR_RAY_PX " if live.get("aq","") in BR_FILM else "BS_RAY_PX " if live.get("aq","") in BS_FILM else "BP_RAY_PX " if live.get("aq","") in BP_FILM else "BQ_RAY_PX " if live.get("aq","") in BQ_FILM else "BN_RAY_PX " if live.get("aq","") in BN_FILM else "BO_RAY_PX " if live.get("aq","") in BO_FILM else "BL_RAY_PX " if live.get("aq","") in BL_FILM else "BM_RAY_PX " if live.get("aq","") in BM_FILM else "BJ_RAY_PX " if live.get("aq","") in BJ_FILM else "BK_RAY_PX " if live.get("aq","") in BK_FILM else "BH_RAY_PX " if live.get("aq","") in BH_FILM else "BI_RAY_PX " if live.get("aq","") in BI_FILM else "BF_RAY_PX " if live.get("aq","") in BF_FILM else "BG_RAY_PX " if live.get("aq","") in BG_FILM else "BD_RAY_PX " if live.get("aq","") in BD_FILM else "BE_RAY_PX " if live.get("aq","") in BE_FILM else "BB_RAY_PX " if live.get("aq","") in BB_FILM else "BC_RAY_PX " if live.get("aq","") in BC_FILM else "AX_RAY_PX " if live.get("aq","") in AX_FILM else "AY_RAY_PX " if live.get("aq","") in AY_FILM else "AV_RAY_PX " if live.get("aq","") in AV_FILM else "AW_RAY_PX " if live.get("aq","") in AW_FILM else "AU_RAY_PX " if live.get("aq","") in AU_FILM else "AT_RAY_PX " if live.get("aq","") in AT_FILM else "AS_RAY_PX " if live.get("aq","") in AS_FILM else "AR_RAY_PX " if live.get("aq","") in AR_FILM else ("AQ_RAY_PX " if live.has("aq") else "AP_RAY_PX "),live.get("aq",live.get("ap"))," ",_frame," ",start," ",end," ",contact)
+	print("CT_RAY_PX " if live.get("aq","") in CT_FILM else "CU_RAY_PX " if live.get("aq","") in CU_FILM else "CR_RAY_PX " if live.get("aq","") in CR_FILM else "CS_RAY_PX " if live.get("aq","") in CS_FILM else "CP_RAY_PX " if live.get("aq","") in CP_FILM else "CQ_RAY_PX " if live.get("aq","") in CQ_FILM else "CN_RAY_PX " if live.get("aq","") in CN_FILM else "CO_RAY_PX " if live.get("aq","") in CO_FILM else "CL_RAY_PX " if live.get("aq","") in CL_FILM else "CM_RAY_PX " if live.get("aq","") in CM_FILM else "CJ_RAY_PX " if live.get("aq","") in CJ_FILM else "CK_RAY_PX " if live.get("aq","") in CK_FILM else "CH_RAY_PX " if live.get("aq","") in CH_FILM else "CI_RAY_PX " if live.get("aq","") in CI_FILM else "CF_RAY_PX " if live.get("aq","") in CF_FILM else "CG_RAY_PX " if live.get("aq","") in CG_FILM else "CD_RAY_PX " if live.get("aq","") in CD_FILM else "CE_RAY_PX " if live.get("aq","") in CE_FILM else "CB_RAY_PX " if live.get("aq","") in CB_FILM else "CC_RAY_PX " if live.get("aq","") in CC_FILM else "BZ_RAY_PX " if live.get("aq","") in BZ_FILM else "CA_RAY_PX " if live.get("aq","") in CA_FILM else "BX_RAY_PX " if live.get("aq","") in BX_FILM else "BY_RAY_PX " if live.get("aq","") in BY_FILM else "BV_RAY_PX " if live.get("aq","") in BV_FILM else "BW_RAY_PX " if live.get("aq","") in BW_FILM else "BT_RAY_PX " if live.get("aq","") in BT_FILM else "BU_RAY_PX " if live.get("aq","") in BU_FILM else "BR_RAY_PX " if live.get("aq","") in BR_FILM else "BS_RAY_PX " if live.get("aq","") in BS_FILM else "BP_RAY_PX " if live.get("aq","") in BP_FILM else "BQ_RAY_PX " if live.get("aq","") in BQ_FILM else "BN_RAY_PX " if live.get("aq","") in BN_FILM else "BO_RAY_PX " if live.get("aq","") in BO_FILM else "BL_RAY_PX " if live.get("aq","") in BL_FILM else "BM_RAY_PX " if live.get("aq","") in BM_FILM else "BJ_RAY_PX " if live.get("aq","") in BJ_FILM else "BK_RAY_PX " if live.get("aq","") in BK_FILM else "BH_RAY_PX " if live.get("aq","") in BH_FILM else "BI_RAY_PX " if live.get("aq","") in BI_FILM else "BF_RAY_PX " if live.get("aq","") in BF_FILM else "BG_RAY_PX " if live.get("aq","") in BG_FILM else "BD_RAY_PX " if live.get("aq","") in BD_FILM else "BE_RAY_PX " if live.get("aq","") in BE_FILM else "BB_RAY_PX " if live.get("aq","") in BB_FILM else "BC_RAY_PX " if live.get("aq","") in BC_FILM else "AX_RAY_PX " if live.get("aq","") in AX_FILM else "AY_RAY_PX " if live.get("aq","") in AY_FILM else "AV_RAY_PX " if live.get("aq","") in AV_FILM else "AW_RAY_PX " if live.get("aq","") in AW_FILM else "AU_RAY_PX " if live.get("aq","") in AU_FILM else "AT_RAY_PX " if live.get("aq","") in AT_FILM else "AS_RAY_PX " if live.get("aq","") in AS_FILM else "AR_RAY_PX " if live.get("aq","") in AR_FILM else ("AQ_RAY_PX " if live.has("aq") else "AP_RAY_PX "),live.get("aq",live.get("ap"))," ",_frame," ",start," ",end," ",contact)
 
 
 func _ap_frame(id: String, foe: Fighter, live: Dictionary) -> void:
@@ -4499,7 +4536,7 @@ func _ap_report(id: String, foe: Fighter, live: Dictionary, cb: Callable) -> voi
 # camera and beam projection as AP. Only light and worn equipment are staged.
 func _aq_gap(id: String, near_shot: bool) -> float:
 	if id in AV_FILM or id in AW_FILM or id in XY_FILM or id in BOTH_FILM:
-		if OS.get_environment("PAIR_SCENE") in ["av_ray","aw_ray","ax_ray","ay_ray","bb_ray","bc_ray","bd_ray","be_ray","bf_ray","bg_ray","bh_ray","bi_ray","bj_ray","bk_ray","bl_ray","bm_ray","bn_ray","bo_ray","bp_ray","bq_ray","br_ray","bs_ray","bt_ray","bu_ray","bv_ray","bw_ray","bx_ray","by_ray","bz_ray","ca_ray","cb_ray","cc_ray","cd_ray","ce_ray","cf_ray","cg_ray","ch_ray","ci_ray","cj_ray","ck_ray","cl_ray","cm_ray","cn_ray","co_ray","cp_ray","cq_ray","cr_ray","cs_ray"]:
+		if OS.get_environment("PAIR_SCENE") in ["av_ray","aw_ray","ax_ray","ay_ray","bb_ray","bc_ray","bd_ray","be_ray","bf_ray","bg_ray","bh_ray","bi_ray","bj_ray","bk_ray","bl_ray","bm_ray","bn_ray","bo_ray","bp_ray","bq_ray","br_ray","bs_ray","bt_ray","bu_ray","bv_ray","bw_ray","bx_ray","by_ray","bz_ray","ca_ray","cb_ray","cc_ray","cd_ray","ce_ray","cf_ray","cg_ray","ch_ray","ci_ray","cj_ray","ck_ray","cl_ray","cm_ray","cn_ray","co_ray","cp_ray","cq_ray","cr_ray","cs_ray","ct_ray","cu_ray"]:
 			return 6.52
 		return 4.39 if near_shot else 7.48
 	if id in AU_FILM:
@@ -4538,7 +4575,7 @@ func _aq_stage(id: String, foe: Fighter, live: Dictionary) -> void:
 			_bb_stage(id,foe,live)
 		# Turn with the normal look input and expose the cloak. The blade's
 		# first swept contact still has to open the fabric before it can lash.
-		_vw_turn = (id=="blades+animation" and live.take in ["wide","close"]) or id=="shadow+psychic" or (id in ["psychic+necromancy","psychic+beasts","psychic+illusion","psychic+time","psychic+space"] and live.take=="cross")
+		_vw_turn = (id=="blades+animation" and live.take in ["wide","close"]) or id=="shadow+psychic" or ((id in ["psychic+necromancy","psychic+beasts","psychic+illusion","psychic+time","psychic+space","nature+psychic"] or id in CT_EYES) and live.take=="cross")
 		live["vw"] = true
 		if id in VW_BENCH and live.take=="cross":
 			live.mid = live.before.slide(UP)+Vector3.LEFT*2.68
@@ -4845,7 +4882,7 @@ func _aq_frame(id: String, foe: Fighter, live: Dictionary) -> void:
 func _aq_report(id: String, foe: Fighter, live: Dictionary, cb: Callable) -> void:
 	if cb.is_valid():
 		RenderingServer.frame_post_draw.disconnect(cb)
-	var family := "cr " if id in CR_FILM else "cs " if id in CS_FILM else "cp " if id in CP_FILM else "cq " if id in CQ_FILM else "cn " if id in CN_FILM else "co " if id in CO_FILM else "cl " if id in CL_FILM else "cm " if id in CM_FILM else "cj " if id in CJ_FILM else "ck " if id in CK_FILM else "ch " if id in CH_FILM else "ci " if id in CI_FILM else "cf " if id in CF_FILM else "cg " if id in CG_FILM else "cd " if id in CD_FILM else "ce " if id in CE_FILM else "cb " if id in CB_FILM else "cc " if id in CC_FILM else "bz " if id in BZ_FILM else "ca " if id in CA_FILM else "bx " if id in BX_FILM else "by " if id in BY_FILM else "bv " if id in BV_FILM else "bw " if id in BW_FILM else "bt " if id in BT_FILM else "bu " if id in BU_FILM else "br " if id in BR_FILM else "bs " if id in BS_FILM else "bp " if id in BP_FILM else "bq " if id in BQ_FILM else "bn " if id in BN_FILM else "bo " if id in BO_FILM else "bl " if id in BL_FILM else "bm " if id in BM_FILM else "bj " if id in BJ_FILM else "bk " if id in BK_FILM else "bh " if id in BH_FILM else "bi " if id in BI_FILM else "bf " if id in BF_FILM else "bg " if id in BG_FILM else "bd " if id in BD_FILM else "be " if id in BE_FILM else "bb " if id in BB_FILM else "bc " if id in BC_FILM else "ax " if id in AX_FILM else "ay " if id in AY_FILM else "av " if id in AV_FILM else "aw " if id in AW_FILM else "au " if id in AU_FILM else "at " if id in AT_FILM else "as " if id in AS_FILM else "ar " if id in AR_FILM else "aq "
+	var family := "ct " if id in CT_FILM else "cu " if id in CU_FILM else "cr " if id in CR_FILM else "cs " if id in CS_FILM else "cp " if id in CP_FILM else "cq " if id in CQ_FILM else "cn " if id in CN_FILM else "co " if id in CO_FILM else "cl " if id in CL_FILM else "cm " if id in CM_FILM else "cj " if id in CJ_FILM else "ck " if id in CK_FILM else "ch " if id in CH_FILM else "ci " if id in CI_FILM else "cf " if id in CF_FILM else "cg " if id in CG_FILM else "cd " if id in CD_FILM else "ce " if id in CE_FILM else "cb " if id in CB_FILM else "cc " if id in CC_FILM else "bz " if id in BZ_FILM else "ca " if id in CA_FILM else "bx " if id in BX_FILM else "by " if id in BY_FILM else "bv " if id in BV_FILM else "bw " if id in BW_FILM else "bt " if id in BT_FILM else "bu " if id in BU_FILM else "br " if id in BR_FILM else "bs " if id in BS_FILM else "bp " if id in BP_FILM else "bq " if id in BQ_FILM else "bn " if id in BN_FILM else "bo " if id in BO_FILM else "bl " if id in BL_FILM else "bm " if id in BM_FILM else "bj " if id in BJ_FILM else "bk " if id in BK_FILM else "bh " if id in BH_FILM else "bi " if id in BI_FILM else "bf " if id in BF_FILM else "bg " if id in BG_FILM else "bd " if id in BD_FILM else "be " if id in BE_FILM else "bb " if id in BB_FILM else "bc " if id in BC_FILM else "ax " if id in AX_FILM else "ay " if id in AY_FILM else "av " if id in AV_FILM else "aw " if id in AW_FILM else "au " if id in AU_FILM else "at " if id in AT_FILM else "as " if id in AS_FILM else "ar " if id in AR_FILM else "aq "
 	var tag := id+" "+String(live.take)
 	var profile := "headless" if DisplayServer.get_name()=="headless" else ("stills" if stills!="" else "render")
 	var stats: Dictionary = live.render
@@ -4920,7 +4957,7 @@ func _aq_report(id: String, foe: Fighter, live: Dictionary, cb: Callable) -> voi
 		ok = check(live.has("reply_at") and live.proof.has("rival_cast") and live.proof.actual_m<live.proof.intended_m,family+"opposing drawn Rune landed short "+tag) and ok
 	if live.has("xy_timing"):
 		# TideClock evaluates its first beam segment during beam() itself.
-		var launch_hit: bool = live.xy_timing.impact==0.0 and ((id=="arcane+levitation" and live.take=="ray") or (id in ["telekinesis+space","air+sound"] and live.take in ["wide","close"]) or (id in ["arcane+illusion","illusion+arcane","illusion+levitation","time+illusion","illusion+time","illusion+life"] and live.take=="ray") or (id in ["illusion+blood", "illusion+psychic", "illusion+light", "illusion+sound", "illusion+nature", "illusion+alchemy"] and live.take=="ray") or (id in ["chaos+illusion","illusion+chaos","illusion+animation","time+space","time+gravity","time+life","time+nature", "time+metal", "time+alchemy", "time+animation", "time+sound","time+levitation", "time+blood", "time+psychic", "time+arcane", "time+light", "time+lightning", "arcane+time"] and live.take=="ray") or (id in ["lightning+metal","lightning+nature","lightning+sound","lightning+time"] and live.take in ["wide","close","ray"]) or (id in ["time+shadow","earth+sound","earth+illusion","illusion+earth","telekinesis+illusion","illusion+telekinesis"] and live.take=="ray") or (id in ["light+necromancy","light+beasts","light+illusion","light+time","light+space"] and live.take in ["wide","close"]))
+		var launch_hit: bool = live.xy_timing.impact==0.0 and ((id=="lightning+psychic" and live.take in ["wide","close","ray"]) or (id=="arcane+levitation" and live.take=="ray") or (id in ["telekinesis+space","air+sound"] and live.take in ["wide","close"]) or (id in ["arcane+illusion","illusion+arcane","illusion+levitation","time+illusion","illusion+time","illusion+life"] and live.take=="ray") or (id in ["illusion+blood", "illusion+psychic", "illusion+light", "illusion+sound", "illusion+nature", "illusion+alchemy"] and live.take=="ray") or (id in ["chaos+illusion","illusion+chaos","illusion+animation","time+space","time+gravity","time+life","time+nature", "time+metal", "time+alchemy", "time+animation", "time+sound","time+levitation", "time+blood", "time+psychic", "time+arcane", "time+light", "time+lightning", "arcane+time"] and live.take=="ray") or (id in ["lightning+metal","lightning+nature","lightning+sound","lightning+time"] and live.take in ["wide","close","ray"]) or (id in ["time+shadow","earth+sound","earth+illusion","illusion+earth","telekinesis+illusion","illusion+telekinesis"] and live.take=="ray") or (id in ["light+necromancy","light+beasts","light+illusion","light+time","light+space"] and live.take in ["wide","close"]))
 		ok = check((live.xy_timing.impact>0.0 or launch_hit) and live.xy_timing.impact+0.00001>=live.xy_timing.alarm,family+"impact timing "+tag) and ok
 	ok = check(spent>0.0 and spent<=float(live.get("cap",0.0))+0.001 and live.hits.size()==expected,family+"paid budget "+tag) and ok
 	ok = check(live.response and live.effect_name!="" and not live.proof.is_empty(),family+"physical response "+tag) and ok
@@ -4938,7 +4975,7 @@ func _aq_report(id: String, foe: Fighter, live: Dictionary, cb: Callable) -> voi
 			ok = check(live.drop_frames>=6,family+"drawn overhead warning "+tag) and ok
 		elif live.take=="close":
 			ok = check(stats.carrier>0,family+"drawn carrier "+tag) and ok
-	print("CR_LENS " if id in CR_FILM else "CS_LENS " if id in CS_FILM else "CP_LENS " if id in CP_FILM else "CQ_LENS " if id in CQ_FILM else "CN_LENS " if id in CN_FILM else "CO_LENS " if id in CO_FILM else "CL_LENS " if id in CL_FILM else "CM_LENS " if id in CM_FILM else "CJ_LENS " if id in CJ_FILM else "CK_LENS " if id in CK_FILM else "CH_LENS " if id in CH_FILM else "CI_LENS " if id in CI_FILM else "CF_LENS " if id in CF_FILM else "CG_LENS " if id in CG_FILM else "CD_LENS " if id in CD_FILM else "CE_LENS " if id in CE_FILM else "CB_LENS " if id in CB_FILM else "CC_LENS " if id in CC_FILM else "BZ_LENS " if id in BZ_FILM else "CA_LENS " if id in CA_FILM else "BX_LENS " if id in BX_FILM else "BY_LENS " if id in BY_FILM else "BV_LENS " if id in BV_FILM else "BW_LENS " if id in BW_FILM else "BT_LENS " if id in BT_FILM else "BU_LENS " if id in BU_FILM else "BR_LENS " if id in BR_FILM else "BS_LENS " if id in BS_FILM else "BP_LENS " if id in BP_FILM else "BQ_LENS " if id in BQ_FILM else "BN_LENS " if id in BN_FILM else "BO_LENS " if id in BO_FILM else "BL_LENS " if id in BL_FILM else "BM_LENS " if id in BM_FILM else "BJ_LENS " if id in BJ_FILM else "BK_LENS " if id in BK_FILM else "BH_LENS " if id in BH_FILM else "BI_LENS " if id in BI_FILM else "BF_LENS " if id in BF_FILM else "BG_LENS " if id in BG_FILM else "BD_LENS " if id in BD_FILM else "BE_LENS " if id in BE_FILM else "BB_LENS " if id in BB_FILM else "BC_LENS " if id in BC_FILM else "AX_LENS " if id in AX_FILM else "AY_LENS " if id in AY_FILM else "AV_LENS " if id in AV_FILM else "AW_LENS " if id in AW_FILM else "AU_LENS " if id in AU_FILM else "AT_LENS " if id in AT_FILM else "AS_LENS " if id in AS_FILM else "AR_LENS " if id in AR_FILM else "AQ_LENS ",JSON.stringify({"id":id,"warnings":live.get("drop_frames",0),"contacts":contacts,"angle":live.take,"form":receipt.spec.form,"serial":live.wanted,"scene":OS.get_environment("PAIR_SCENE"),
+	print("CT_LENS " if id in CT_FILM else "CU_LENS " if id in CU_FILM else "CR_LENS " if id in CR_FILM else "CS_LENS " if id in CS_FILM else "CP_LENS " if id in CP_FILM else "CQ_LENS " if id in CQ_FILM else "CN_LENS " if id in CN_FILM else "CO_LENS " if id in CO_FILM else "CL_LENS " if id in CL_FILM else "CM_LENS " if id in CM_FILM else "CJ_LENS " if id in CJ_FILM else "CK_LENS " if id in CK_FILM else "CH_LENS " if id in CH_FILM else "CI_LENS " if id in CI_FILM else "CF_LENS " if id in CF_FILM else "CG_LENS " if id in CG_FILM else "CD_LENS " if id in CD_FILM else "CE_LENS " if id in CE_FILM else "CB_LENS " if id in CB_FILM else "CC_LENS " if id in CC_FILM else "BZ_LENS " if id in BZ_FILM else "CA_LENS " if id in CA_FILM else "BX_LENS " if id in BX_FILM else "BY_LENS " if id in BY_FILM else "BV_LENS " if id in BV_FILM else "BW_LENS " if id in BW_FILM else "BT_LENS " if id in BT_FILM else "BU_LENS " if id in BU_FILM else "BR_LENS " if id in BR_FILM else "BS_LENS " if id in BS_FILM else "BP_LENS " if id in BP_FILM else "BQ_LENS " if id in BQ_FILM else "BN_LENS " if id in BN_FILM else "BO_LENS " if id in BO_FILM else "BL_LENS " if id in BL_FILM else "BM_LENS " if id in BM_FILM else "BJ_LENS " if id in BJ_FILM else "BK_LENS " if id in BK_FILM else "BH_LENS " if id in BH_FILM else "BI_LENS " if id in BI_FILM else "BF_LENS " if id in BF_FILM else "BG_LENS " if id in BG_FILM else "BD_LENS " if id in BD_FILM else "BE_LENS " if id in BE_FILM else "BB_LENS " if id in BB_FILM else "BC_LENS " if id in BC_FILM else "AX_LENS " if id in AX_FILM else "AY_LENS " if id in AY_FILM else "AV_LENS " if id in AV_FILM else "AW_LENS " if id in AW_FILM else "AU_LENS " if id in AU_FILM else "AT_LENS " if id in AT_FILM else "AS_LENS " if id in AS_FILM else "AR_LENS " if id in AR_FILM else "AQ_LENS ",JSON.stringify({"id":id,"warnings":live.get("drop_frames",0),"contacts":contacts,"angle":live.take,"form":receipt.spec.form,"serial":live.wanted,"scene":OS.get_environment("PAIR_SCENE"),
 		"profile":profile,"samples":stats,"physics_hz":Engine.physics_ticks_per_second,"verified":ok,"hits":live.hits.size(),"effect":live.effect_frames,
 		"first":live.get("effect_start",-1),"last":live.get("effect_end",-1),"range":live.range_aq,"entry":live.entry,"growth":live.growth,
 		"hold":live.get("hold",{}),"approach":live.get("first_approach",0.0),"response":live.effect_name,"proof":live.proof,
@@ -5731,7 +5768,7 @@ func _vw_release(id: String,c: Node,live: Dictionary) -> void:
 		return
 	if (id in VW_BENCH or id=="animation+shadow") and (not live.stock or c.prop.is_empty() or not c.told.has("lifted") or c.told.has("no_prop")):
 		return
-	check(true,("crcs exact glyphs " if id in CRCS_FILM else "cpcq exact glyphs " if id in CPCQ_FILM else "cnco exact glyphs " if id in CNCO_FILM else "clcm exact glyphs " if id in CLCM_FILM else "cjck exact glyphs " if id in HOURS_FILM else "chci exact glyphs " if id in AMBER_FILM else "cfcg exact glyphs " if id in TROUPE_FILM else "cdce exact glyphs " if id in VEILED_FILM else "cbcc exact glyphs " if id in MASKED_FILM else "bzca exact glyphs " if id in CARGO_FILM else "bxby exact glyphs " if id in GROW_FILM else "bvbw exact glyphs " if id in DEALS_FILM else "btbu exact glyphs " if id in TU_FILM else "brbs exact glyphs " if id in RS_FILM else "bpbq exact glyphs " if id in PQ_FILM else "bnbo exact glyphs " if id in NO_FILM else "blbm exact glyphs " if id in LM_FILM else "bjbk exact glyphs " if id in JK_FILM else "bhbi exact glyphs " if id in BH_FILM or id in BI_FILM else "bfbg exact glyphs " if id in BF_FILM or id in BG_FILM else "bdbe exact glyphs " if id in BD_FILM or id in BE_FILM else "bbbc exact glyphs " if id in BOTH_FILM else "xy exact glyphs " if id in XY_FILM else "vw exact glyphs ")+id+" "+String(live.take))
+	check(true,("ctcu exact glyphs " if id in CTCU_FILM else "crcs exact glyphs " if id in CRCS_FILM else "cpcq exact glyphs " if id in CPCQ_FILM else "cnco exact glyphs " if id in CNCO_FILM else "clcm exact glyphs " if id in CLCM_FILM else "cjck exact glyphs " if id in HOURS_FILM else "chci exact glyphs " if id in AMBER_FILM else "cfcg exact glyphs " if id in TROUPE_FILM else "cdce exact glyphs " if id in VEILED_FILM else "cbcc exact glyphs " if id in MASKED_FILM else "bzca exact glyphs " if id in CARGO_FILM else "bxby exact glyphs " if id in GROW_FILM else "bvbw exact glyphs " if id in DEALS_FILM else "btbu exact glyphs " if id in TU_FILM else "brbs exact glyphs " if id in RS_FILM else "bpbq exact glyphs " if id in PQ_FILM else "bnbo exact glyphs " if id in NO_FILM else "blbm exact glyphs " if id in LM_FILM else "bjbk exact glyphs " if id in JK_FILM else "bhbi exact glyphs " if id in BH_FILM or id in BI_FILM else "bfbg exact glyphs " if id in BF_FILM or id in BG_FILM else "bdbe exact glyphs " if id in BD_FILM or id in BE_FILM else "bbbc exact glyphs " if id in BOTH_FILM else "xy exact glyphs " if id in XY_FILM else "vw exact glyphs ")+id+" "+String(live.take))
 	if id in CP_DEAL:
 		_cp_roll(id,c,live)
 		return
@@ -6270,6 +6307,9 @@ func _bb_stage(id: String, foe: Fighter, live: Dictionary) -> void:
 	if live.take=="ray" and id in ["necromancy+blood","arcane+necromancy"]:
 		# Take the exposed forearm, off the centre of the opponent's body.
 		live.aim_arm = foe.by_name.forearmR
+	if id in CTCU_FILM:
+		_ct_stage(id,foe,live,feet)
+		return
 	if id in CRCS_FILM:
 		_cr_stage(id,foe,live,feet)
 		return
@@ -6387,6 +6427,9 @@ func _bb_stage(id: String, foe: Fighter, live: Dictionary) -> void:
 
 
 func _bb_launch(id: String, c: Node, live: Dictionary) -> void:
+	if id in CTCU_FILM:
+		_ct_launch(id,c,live)
+		return
 	if id in CRCS_FILM:
 		_cr_launch(id,c,live)
 		return
@@ -6717,6 +6760,8 @@ func _bb_enter(id: String, c: Node, live: Dictionary) -> void:
 
 
 func _bb_front(id: String,c: Node) -> Vector3:
+	if id in CTCU_FILM:
+		return _ct_front(id,c)
 	if id in CRCS_FILM:
 		return _cr_front(id,c)
 	if id in CPCQ_FILM:
@@ -6802,6 +6847,8 @@ func _bb_front(id: String,c: Node) -> Vector3:
 # Verify exact strike order, including any real delayed attack. The shared
 # report independently requires distinct, queued receipts and the impulse cap.
 func _bb_contacts(id: String, foe: Fighter, live: Dictionary, contacts: Array) -> int:
+	if id in CTCU_FILM:
+		return _ct_contacts(id,foe,live,contacts)
 	if id in CRCS_FILM:
 		return _cr_contacts(id,foe,live,contacts)
 	if id in CPCQ_FILM:
@@ -6965,6 +7012,9 @@ func _bb_contacts(id: String, foe: Fighter, live: Dictionary, contacts: Array) -
 
 
 func _bb_frame(id: String, c: Node, foe: Fighter, live: Dictionary) -> void:
+	if id in CTCU_FILM:
+		_ct_frame(id,c,foe,live)
+		return
 	if id in CRCS_FILM:
 		_cr_frame(id,c,foe,live)
 		return
@@ -13544,4 +13594,253 @@ func _cr_contacts(id: String,foe: Fighter,live: Dictionary,contacts: Array) -> i
 		_:
 			if count!=1:
 				return -1
+	return count
+
+
+# CT and CU. Record the fired event, affected limb, and the real actor state together.
+const CT_EYES := ["psychic+lightning","psychic+metal","psychic+nature","psychic+sound","psychic+levitation"]
+const CT_ORBS := ["levitation+psychic","levitation+sound"]
+
+
+func _ct_stage(id: String,foe: Fighter,live: Dictionary,feet: Vector3) -> void:
+	foe.set_armor_pieces([])
+	if live.take=="cross":
+		var run := 3.04 if id.begins_with("sound+") else 2.61
+		live.mid = feet+Vector3.LEFT*run
+	elif id in CT_EYES:
+		live.aim_arm = foe.head
+	if id=="psychic+nature":
+		_ct_turn_back = live.take in ["wide","close"]
+	if id=="psychic+metal":
+		# An actual worn conductor in front of the affected wand.
+		m.wizard(0).f.set_armor_pieces(["lorica"])
+	if id=="sound+levitation":
+		# Same stone reflector and separation as the physical reflection study.
+		var slab := BoxShape3D.new()
+		slab.size = Vector3(0.26,2.84,2.11)
+		var wall := Breakable.make(m.court,"ac_low_wall","stone",feet+Vector3.RIGHT*2.64,0.0,slab,UP*1.42,[],{},false)
+		wall.has_chunk_model = false
+		live.ct_wall = wall
+
+
+func _ct_wall(id: String,c: Node,live: Dictionary,open: bool) -> bool:
+	if id in CT_EYES:
+		return _cd_wall("psychic+illusion",c,open)
+	if id in CT_ORBS:
+		if open:
+			return c.gates.any(func(q: Dictionary) -> bool: return q.mode=="park" and q.end>c.age and q.at.is_finite())
+		return c.marks.size()>=2 and c.marks.all(func(q: Dictionary) -> bool: return q.at.is_finite() and q.due>c.age)
+	if id=="metal+psychic":
+		return _bs_ready("metal+illusion",c,live) if open else _bs_start("metal+illusion",c,live,true)
+	if id=="lightning+psychic":
+		return _bs_start("lightning+illusion",c,live,true)
+	if id=="nature+psychic":
+		return _cd_wall("nature+illusion",c,open) and not c.stand.trees.is_empty()
+	return _tu_wall("sound+fire",c)
+
+
+func _ct_launch(id: String,c: Node,live: Dictionary) -> void:
+	if live.take=="cross":
+		# Psychic panes are active immediately. The opponent initially faces away.
+		live.alarm = 0.0 if id in CT_EYES else float(c.cfg.arm_s)
+		live.xy_timing.alarm = live.alarm
+		live.launched = c.spec.form=="wall" and c.thrown.is_empty() and c.struck.is_empty() and _ct_wall(id,c,live,false)
+		return
+	if c.spec.form!="bolt":
+		return
+	if id in CT_EYES:
+		live.launched = _vw_piece(c,live) and live.projectile.school=="psychic"
+	elif id in CT_ORBS:
+		live.launched = c.gates.size()==1 and c.gates.front().mode=="sail" and c.gates.front().at.is_finite() and c.gates.front().goal.is_finite()
+	elif id=="lightning+psychic":
+		live.launched = _bs_start("lightning+illusion",c,live,false) or (c.thrown.is_empty() and c.due.size()==1 and c.due[0].a.is_equal_approx(c.ev.tip) and c.due[0].b.is_finite())
+	elif id=="metal+psychic":
+		live.launched = _bs_start("metal+illusion",c,live,false)
+	elif id=="nature+psychic":
+		live.launched = c.thrown.is_empty() and _cd_front("nature+illusion",c).is_finite()
+	else:
+		live.launched = _tu_start("sound+fire",c,live,false)
+
+
+func _ct_front(id: String,c: Node) -> Vector3:
+	if id in CT_ORBS and not c.gates.is_empty() and c.gates.front().mode=="sail":
+		return c.gates.front().at
+	if id=="lightning+psychic":
+		return _bs_front(c)
+	if id=="nature+psychic":
+		return _cd_front("nature+illusion",c)
+	if id.begins_with("sound+"):
+		return _tu_front("sound+fire",c)
+	return Vector3.INF
+
+
+func _ct_note(id: String,c: Node,what: String,value: Variant,live: Dictionary,foe: Fighter) -> void:
+	if what=="pressure" and value==foe.get_instance_id():
+		if live.take=="cross" and id!="sound+psychic":
+			_step_in_until = -1
+		if id=="sound+psychic":
+			# Initiate an actual stride for the answering beat, without changing velocity.
+			_step_in_until = clock+roundi(0.71*HZ)
+	if id=="sound+levitation" and what=="buffeted" and value==foe.get_instance_id() and live.take=="ray":
+		for pending: Dictionary in m.court.hits._q:
+			if pending.f==foe and pending.part==foe.torso and pending.get("cast",-1)==c.cast_id and pending.ev.caster_id==c.source.slot and pending.ev.get_meta(&"pair","")==id and pending.ev.school=="sound" and pending.ev.kind=="blunt":
+				if not live.has("ct_beats"):
+					live.ct_beats = []
+				if not live.ct_beats.has(pending.ev):
+					live.ct_beats.append(pending.ev)
+					live.hold.pulses += 1
+	if id=="nature+psychic" and what=="sidestep" and value==foe.get_instance_id():
+		live.ct_side_at = foe.torso.global_position
+	if id=="psychic+sound" and what=="ring" and foe.stagger>=float(value):
+		live.ct_ring = float(value)
+	if id=="levitation+sound" and what=="span" and c.spent.has(foe.get_instance_id()) and foe.stagger>=float(value):
+		live.ct_span = float(value)
+
+
+func _ct_frame(id: String,c: Node,foe: Fighter,live: Dictionary) -> void:
+	if id=="psychic+nature" and live.take=="ray" and c.age>=0.71:
+		_ct_turn_back = true
+	var uid := foe.get_instance_id()
+	var n: Dictionary = live.notes
+	if live.take=="cross":
+		if _vw_turn and live.entry and float(live.before.x)-foe.torso.global_position.x>0.45:
+			_vw_turn = false
+		if live.launched and not live.has("clear") and c.age>=maxf(0.79,float(live.alarm)) and _ct_wall(id,c,live,true):
+			live.entry = true
+			live.clear = live.hits.is_empty() and c.struck.is_empty() and not n.has("paid_off")
+			if live.clear:
+				_step_in_until = clock+roundi(HZ*1.21)
+	if live.hits.is_empty() or c.retired or not foe.alive or n.get("pressure")!=uid or n.get("paid_off")!=foe:
+		return
+	var h: Dictionary = live.hits[0]
+	var p: VoxelPart = h.limb
+	if not h.queued or not is_instance_valid(p) or p.fighter!=foe or p.missing or p.severed:
+		return
+	if id in CT_EYES and (n.get("brow")!=p or p!=foe.head or h.event.get_meta(&"mind_cast",-1)!=c.cast_id):
+		return
+	var tag := ""
+	var proof := {}
+	var focus := p.global_position
+	match id:
+		"lightning+psychic":
+			var tic: Dictionary = c.rhythms.get(uid,{})
+			if not tic.is_empty() and tic.f==foe and c._ready_hand(tic) and n.get("rhythm")==uid and n.get("beat")==tic.beats and tic.beats>0 and tic.until>c.age:
+				tag = "nerve_tic"
+				proof = {"charge":h.event.charge_e,"beats":tic.beats,"window":float(tic.until)-c.age}
+				focus = tic.p.global_position
+		"psychic+lightning":
+			if n.get("armed")==uid and c.resolved.has(uid) and n.has("limp") and not n.has("misfired") and foe.stagger>0.0 and not c.pops.is_empty():
+				tag = "startled_release"
+				proof = {"span":float(n.limp),"stagger":foe.stagger}
+		"metal+psychic":
+			var witness: Dictionary = c.witnesses.get(uid,{})
+			var pin: Dictionary = c.changes.get(p.get_instance_id(),{})
+			if not witness.is_empty() and witness.f==foe and witness.end>c.age and n.get("witness")==uid and n.get("rod")==p.part_name and not pin.is_empty() and pin.f==foe and pin.p==p and not pin.charged and pin.weight>0.0 and c._attached(pin):
+				tag = "shell_shock"
+				proof = {"kg":pin.weight,"remaining":float(witness.end)-c.age}
+				focus = pin.at
+		"psychic+metal":
+			const Iron := preload("res://scripts/duel/pairs/iron_sense.gd")
+			var magnet: Dictionary = c.minds.get(uid,{})
+			var plate := Iron.armour(c.source)
+			if is_instance_valid(plate) and plate.fighter==c.source and not magnet.is_empty() and magnet.f==foe and n.get("magnetic")==uid and magnet.end>c.age and foe.get_meta(&"ord_iron_mind",null)==c:
+				var anchors: Array = c._anchors(magnet)
+				if anchors.any(func(a: Dictionary) -> bool: return a.at.is_equal_approx(plate.global_position)):
+					tag = "iron_mind"
+					proof = {"anchors":anchors.size(),"remaining":float(magnet.end)-c.age}
+					focus = m.wizard(1).tip()
+		"nature+psychic":
+			if n.get("thorn")==p and n.get("sidestep")==uid and n.has("side") and live.has("ct_side_at") and c.controlled.has(uid):
+				var side: Vector3 = n.side
+				var shift := (foe.torso.global_position-(live.ct_side_at as Vector3)).dot(side)
+				if shift>0.029:
+					tag = "lotus"
+					proof = {"shift":shift,"blooms":c.stand.planted}
+					focus = foe.torso.global_position
+		"psychic+nature":
+			for sprout: Dictionary in c.stand.trees:
+				if n.get("rooted_gaze")==uid and sprout.at==n.get("rooted") and sprout.rise>0.8 and is_instance_valid(sprout.body) and not sprout.body.broken and sprout.body.is_inside_tree() and sprout.body.collision_layer!=0:
+					tag = "gaze_vine"
+					proof = {"height":float(sprout.tall)*float(sprout.rise),"count":c.stand.planted}
+					focus = sprout.at+UP*float(sprout.tall)*0.68
+					break
+		"psychic+sound":
+			if n.get("listening")==uid and live.get("ct_ring",0.0)>0.0 and n.has("stare") and not c.echoes.is_empty() and foe.stagger>0.0:
+				tag = "ringing_gaze"
+				proof = {"span":live.ct_ring,"stare":float(n.stare)}
+		"sound+psychic":
+			var ear: Dictionary = c.listeners.get(uid,{})
+			if not ear.is_empty() and ear.f==foe and n.has("velocity") and n.has("answer") and not c.kicks.is_empty():
+				var velocity: Vector3 = n.velocity
+				var kick: Vector3 = n.answer
+				if kick.dot(velocity)<0.0:
+					tag = "wrong_foot"
+					proof = {"speed":velocity.length(),"kick":kick.length(),"against":-kick.normalized().dot(velocity.normalized())}
+					focus = foe.torso.global_position
+		"levitation+psychic":
+			var mark: Dictionary = c.mirrors.get(uid,{})
+			if not mark.is_empty() and mark.f==foe and n.get("horizon")==uid and mark.end>c.age and foe.get_meta(&"ord_sky_mirror",null)==c:
+				tag = "sky_mirror"
+				proof = {"remaining":float(mark.end)-c.age}
+				focus = foe.head.global_position
+		"psychic+levitation":
+			var rope: Dictionary = c.ropes.get(uid,{})
+			if not rope.is_empty() and rope.f==foe and n.get("lifted")==uid and rope.high>0.031 and c.facing(foe) and (live.take!="ray" or rope.beam>c.age):
+				tag = "gaze_lift"
+				proof = {"rise":rope.high,"remaining":float(rope.end)-c.age}
+				focus = foe.torso.global_position
+		"levitation+sound":
+			if n.get("staggered")==uid and c.spent.has(uid) and live.get("ct_span",0.0)>0.0:
+				for drum: Dictionary in c.gates:
+					if drum.mode!="fall" and not drum.get("quiet",false) and drum.at.is_finite() and drum.at.distance_to(p.global_position)<2.0:
+						tag = "hanging_drum"
+						proof = {"span":live.ct_span,"radius":float(drum.r)}
+						focus = drum.at
+						break
+		"sound+levitation":
+			var node: Dictionary = c.nodes.get(uid,{})
+			if not node.is_empty() and node.f==foe and n.get("node")==uid and not node.wall.is_empty() and is_instance_valid(live.ct_wall) and live.ct_wall.get_rid()==node.wall.rid and c._present(node) and c._free(foe):
+				var rise := foe.torso.global_position.y-float(node.at.y)
+				if rise>0.031:
+					tag = "standing_wave"
+					proof = {"rise":rise,"echo_m":node.at.distance_to(node.wall.at)}
+					focus = foe.torso.global_position
+	if not tag.is_empty():
+		live.effect_name = tag
+		proof.part = String(p.part_name)
+		live.proof = proof
+		live.focus_ap = focus
+		live.response = true
+
+
+func _ct_contacts(id: String,foe: Fighter,live: Dictionary,contacts: Array) -> int:
+	var n: Dictionary = live.notes
+	var count: int = live.hits.size()
+	var pulses: int = live.get("hold",{}).get("pulses",0)
+	if id=="sound+levitation" and live.take=="ray":
+		if n.get("buffeted")!=foe.get_instance_id() or pulses<1 or count!=1+pulses or live.ct_beats.size()!=pulses:
+			return -1
+		for i: int in pulses:
+			if live.hits[i+1].event!=live.ct_beats[i] or live.hits[i+1].limb!=foe.torso:
+				return -1
+	elif count!=1+pulses or (pulses>0 and (id!="lightning+psychic" or n.get("sustain")!=foe.get_instance_id())):
+		return -1
+	if id=="lightning+psychic":
+		return _bs_contacts("lightning+illusion",foe,live,contacts)
+	for i: int in count:
+		var h: HitEvent = live.hits[i].event
+		var p: VoxelPart = live.hits[i].limb
+		if not is_instance_valid(p) or p.fighter!=foe or not live.hits[i].queued:
+			return -1
+		contacts[i].school = h.school
+		contacts[i].kind = h.kind
+		if h.school!=id.get_slice("+",0) or h.kind!="blunt":
+			return -1
+		if id=="nature+psychic":
+			if n.get("thorn")!=p or not h.get_meta(&"bone_safe",false):
+				return -1
+		elif not h.get_meta(&"school_trial",false):
+			return -1
+		if id=="metal+psychic" and h.get_meta(&"measured_cast",-1)!=live.owner:
+			return -1
 	return count

@@ -253,6 +253,12 @@ func felt(school: String,at: Vector3,r: float,_energy: float,_origin: Vector3) -
 
 
 func paint(out: Array) -> void:
+	const FineInk := preload("res://scripts/duel/pairs/wing_etch.gd")
+	if held>=0.0 and not retired and not jet.is_empty():
+		var ray_from: Vector3 = jet.from
+		var ray_to: Vector3 = jet.to
+		for segment: int in range(10):
+			FineInk.line(out,ray_from.lerp(ray_to,segment/10.0),ray_from.lerp(ray_to,(segment+1)/10.0),0.069,Color("baf2ff"),0.97)
 	if spec.form=="wall":
 		# Show each drum shell tightening before its real gate opens.
 		var drum_axis := flat_aim().cross(UP)
