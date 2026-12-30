@@ -92,27 +92,30 @@ func test_real_body_contact_in_a_creature_room() -> void:
 	await shut(d)
 
 
-func _wood(m: DuelMatch) -> Breakable:
+func _wood(m: DuelMatch, behind := false) -> Breakable:
 	var hull := BoxShape3D.new()
 	hull.size = Vector3(0.76,1.46,0.54)
-	var b := Breakable.make(m.court,"ac_low_wall","wood",foot_of(m.wizard(0).f)+Vector3.BACK*1.14,0.0,hull,UP*0.73,[],{},false)
+	# Keep this panel behind the drawing arm, well inside the nearest column.
+	var offset := Vector3.LEFT*0.76 if behind else Vector3.BACK*1.14
+	var b := Breakable.make(m.court,"ac_low_wall","wood",foot_of(m.wizard(0).f)+offset,0.0,hull,UP*0.73,[],{},false)
 	b.has_chunk_model = false
 	return b
 
 
 func test_one_paid_patch_changes_the_receiver_mass_and_actual_entry_wear() -> void:
 	var m := await duel()
-	await lane(m,6.23,5.93)
+	await lane(m,6.23,5.0)
 	var f := m.wizard(1).f
 	f.set_armor_pieces(["lorica"])
-	var panel := _wood(m)
+	var panel := _wood(m,true)
 	await Kit.steps(self,3)
 	var hits := gravity_hits(m,f,ORDER)
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
 		t.check(c.entry.get("body")==panel and notes.get("donor")=="wood","the live entrance chose the supplied wood panel: %s" % notes.get("donor","missing"))
-		if t.check(await until(HZ*2,func():return notes.has("patch")),"real donor and recipient"):
+		var swapped := await until(HZ*2,func():return notes.has("patch"))
+		if t.check(swapped and notes.has("exit") and notes.has("pressure") and notes.has("paid_off"),"real donor and recipient %s" % str(notes.keys())):
 			var q: Dictionary = c.swaps[0]
 			var at: Vector3 = c.entry.at
 			if t.check(not q.cell.is_empty(),"the surviving torso plate was used"):
@@ -133,16 +136,17 @@ func test_one_paid_patch_changes_the_receiver_mass_and_actual_entry_wear() -> vo
 
 func test_a_real_second_hit_reads_the_new_material_at_that_cell_only() -> void:
 	var m := await duel()
-	await lane(m,6.18,5.93)
+	await lane(m,6.18,5.0)
 	var f := m.wizard(1).f
 	f.set_armor_pieces(["lorica"])
-	var panel := _wood(m)
+	var panel := _wood(m,true)
 	await Kit.steps(self,3)
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
 		t.check(c.entry.get("body")==panel and notes.get("donor")=="wood","the live entrance chose the supplied wood panel: %s" % notes.get("donor","missing"))
-		if t.check(await until(HZ*2,func():return notes.has("patch")),"an exchanged surface"):
+		var swapped := await until(HZ*2,func():return notes.has("patch"))
+		if t.check(swapped and notes.has("exit") and notes.has("pressure") and notes.has("paid_off"),"an exchanged surface %s" % str(notes.keys())):
 			var q: Dictionary = c.swaps[0]
 			if t.check(not q.cell.is_empty(),"a surviving plate"):
 				var at: Vector3 = q.p.to_global(q.lp)
@@ -190,16 +194,17 @@ func test_arcane_avoiding_the_chime_and_new_cover_before_the_side_strike() -> vo
 
 func test_an_entry_removed_during_the_trade_releases_the_real_plate_immediately() -> void:
 	var m := await duel()
-	await lane(m,6.23,5.93)
+	await lane(m,6.23,5.0)
 	var f := m.wizard(1).f
 	f.set_armor_pieces(["lorica"])
-	var panel := _wood(m)
+	var panel := _wood(m,true)
 	await Kit.steps(self,3)
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
 		t.check(c.entry.get("body")==panel and notes.get("donor")=="wood","the live entrance chose the supplied wood panel: %s" % notes.get("donor","missing"))
-		if t.check(await until(HZ*2,func():return notes.has("patch")),"a real patch was lent"):
+		var swapped := await until(HZ*2,func():return notes.has("patch"))
+		if t.check(swapped and notes.has("exit") and notes.has("pressure") and notes.has("paid_off"),"a real patch was lent %s" % str(notes.keys())):
 			var q: Dictionary = c.swaps[0]
 			if t.check(not q.cell.is_empty() and c.entry.body==panel and q.kg<0.0,"wood on the original plate"):
 				var normal: float = q.p.mass-float(q.kg)
@@ -212,16 +217,17 @@ func test_an_entry_removed_during_the_trade_releases_the_real_plate_immediately(
 
 func test_the_first_missing_cell_preserves_only_the_rest_of_the_real_patch() -> void:
 	var m := await duel()
-	await lane(m,6.23,5.93)
+	await lane(m,6.23,5.0)
 	var f := m.wizard(1).f
 	f.set_armor_pieces(["lorica"])
-	var panel := _wood(m)
+	var panel := _wood(m,true)
 	await Kit.steps(self,3)
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
 		t.check(c.entry.get("body")==panel and notes.get("donor")=="wood","the live entrance chose the supplied wood panel: %s" % notes.get("donor","missing"))
-		if t.check(await until(HZ*2,func():return notes.has("patch")),"an exchanged patch"):
+		var swapped := await until(HZ*2,func():return notes.has("patch"))
+		if t.check(swapped and notes.has("exit") and notes.has("pressure") and notes.has("paid_off"),"an exchanged patch %s" % str(notes.keys())):
 			var q: Dictionary = c.swaps[0]
 			if t.check(not q.cell.is_empty() and int(q.n)>1 and q.patch.has(q.cell.ci),"multiple living cells including the first contact"):
 				var n: int = q.n
