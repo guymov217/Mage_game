@@ -33,8 +33,8 @@ static func aimed(m: DuelMatch, slot: int, strength: float) -> Vector3:
 
 ## Contact normals from the solver distinguish a masonry hit from a skid,
 ## a brush along a wall, or the loss of velocity when a prop splinters.
-static func contact(f: Fighter, incoming: Vector3, wall_only: CollisionObject3D = null, min_speed := 2.4) -> Dictionary:
-	if not is_instance_valid(f) or not f.alive or f.untouchable or not incoming.is_finite() or not is_finite(min_speed):
+static func contact(f: Fighter, incoming: Vector3, wall_only: CollisionObject3D = null, min_speed := 2.4, dead := false) -> Dictionary:
+	if not is_instance_valid(f) or f.alive == dead or f.untouchable or not incoming.is_finite() or not is_finite(min_speed):
 		return {}
 	min_speed = maxf(min_speed, 0.0001)
 	if incoming.length_squared() < min_speed * min_speed:
