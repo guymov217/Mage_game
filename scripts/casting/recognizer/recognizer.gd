@@ -1182,6 +1182,30 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 				hyps.push_front({"kind":"nova","cut":join,"ending":"nova","p":1.0,"cue":1.0,"charge":0.0,"dir":Vector2.ZERO,
 					"gpts":inside,"closes":false,"xloops":0,"apex":join,"stop_cue":false,"tail_need":INF})
 				break
+	# On a smooth exit from a closed drop the speed estimate may land
+	# just outside its tip. Only refine an already detected outer ring
+	# when the sole competing flick is a short tangent at its far rim.
+	if k0 > f.first_k and sj >= 8 and inner_stops.is_empty() and hyps.size() == 2 and "drop" in syms:
+		var ring_index := 0 if hyps[0].kind == "nova" else 1
+		var ring: Dictionary = hyps[ring_index]
+		var rival: Dictionary = hyps[1 - ring_index]
+		if ring.kind == "nova" and rival.kind == "straight" and rival.ending == "bolt" \
+				and total - cum[int(rival.cut)] <= 2.0 * total * float(_nova_deep[2]):
+			var edge := int(ring.cut)
+			for tip in range(maxi(6, sj - 2), mini(edge, n - 9)):
+				var gap_px := pts[tip].distance_to(pts[0])
+				if gap_px >= pts[tip-1].distance_to(pts[0]) or gap_px >= pts[tip+1].distance_to(pts[0]):
+					continue
+				var core := pts.slice(0, tip + 1)
+				if cum[edge] - cum[tip] > total * float(_nova_deep[2]) or gap_px > 0.05 * _bbox(core).size.length() \
+						or not _rings(pts, tip) or not _clears(pts.slice(tip), _bbox(core)):
+					continue
+				var read := _search(core, syms, opts, strict)
+				if read.label == "drop" and float(read.score) >= 0.94:
+					ring.cut = tip
+					ring.apex = tip
+					ring.gpts = core
+					break
 	# A fast hook can start on the closing corner of a glyph. The speed
 	# detector sometimes places its start one sample into the return.
 	if k0 > f.first_k and back >= 5 and inner_stops.is_empty() and corners.size() >= 2 \

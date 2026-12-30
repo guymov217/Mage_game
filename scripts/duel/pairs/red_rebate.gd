@@ -222,6 +222,12 @@ func retire() -> void:
 
 func paint(out: Array) -> void:
 	super(out)
+	if held>=0.0 and not retired and not jet.is_empty():
+		# The return clock's gold glint winds along the existing dark red stream.
+		var start: Vector3 = jet.from+UP*0.054
+		var end: Vector3 = jet.to+UP*0.054
+		for strip in 10:
+			Rim.line(out,start.lerp(end,strip/10.0),start.lerp(end,(strip+1)/10.0),0.083,GOLD,1.06)
 	if not is_instance_valid(arm):
 		return
 	for q: Dictionary in remits:

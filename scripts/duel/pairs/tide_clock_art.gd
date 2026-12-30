@@ -144,7 +144,7 @@ static func paint(c: Node, out: Array, t: float) -> void:
 		var a: Vector3 = q.a
 		var b: Vector3 = q.b
 		var fade := clampf((float(q.end) - float(c.age)) * 6.4, 0.09, 1.0)
-		if c.spec.subject=="time" and c.spec.payload in ["illusion","space","gravity","life"] and c.spec.form=="beam":
+		if c.spec.subject=="time" and c.spec.payload in ["illusion","space","gravity","life","levitation","blood","psychic","arcane","light","lightning"] and c.spec.form=="beam":
 			# One long slow field. The end dials and two lines of ticks
 			# describe its extent without stacking bubbles over the echo.
 			var reach := float(q.r)*fade
