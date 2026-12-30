@@ -2691,6 +2691,21 @@ func _quick_return(hyps: Array, corners: Array, pts: PackedVector2Array, times: 
 		if _turn_into(glyph, pts[tip] - pts[start], _bbox(glyph).size.length()) >= _imbue_turn - _corner \
 				and hyps.any(func(stab: Dictionary) -> bool: return stab.kind == "corner" and int(stab.cut) == tip):
 			_try_return(hyps, start, tip, pts, times, pace, caster, syms, opts, strict)
+		# A closed sign can run smoothly into a hook. Two Rune cuts
+		# straddling the tip must both spoil that completed outline.
+		# Keep both cuts in the ranking and test the ordinary fast hook.
+		elif tip >= start + 3 and absf(float(corners[-1].turn)) >= _imbue_turn \
+				and pts[start].distance_to(pts[0]) <= 0.5 * CLOSED_END_FRAC * _bbox(glyph).size.length() \
+				and hyps.size() == 2 and hyps.any(func(h: Dictionary) -> bool: return h.kind == "corner" and h.cut == tip) \
+				and hyps.any(func(h: Dictionary) -> bool: return h.kind == "straight" and h.cut == tip + 1):
+			var closed := _search(glyph, syms, opts, strict)
+			if closed.label == "" or not GlyphBank.is_closed(closed.label) or float(closed.score) < 0.90:
+				return
+			for stab: Dictionary in hyps:
+				var longer := _search(stab.gpts, syms, opts, strict)
+				if longer.label == closed.label or float(longer.score) + 2.0 * _hook_clear >= float(closed.score):
+					return
+			_try_return(hyps, start, tip, pts, times, pace, caster, syms, opts, strict)
 		return
 	# A rounded reversal can put a slow sample on either side of
 	# the detected start. Let the measured flick decide the cut.

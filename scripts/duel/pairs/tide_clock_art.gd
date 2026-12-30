@@ -128,6 +128,13 @@ static func paint(c: Node, out: Array, t: float) -> void:
 			edge(out, start, end, 0.087, BLUE if c.crown else HONEY, 0.73)
 			var drop := start.lerp(end, fposmod(t * 2.49, 1.0))
 			out.append(VoxelShape.cube(drop + UP * 0.079, 0.103, FOAM if c.crown else PEARL, 0.84))
+		if c.spec.subject=="time" and c.spec.form=="beam" and c.spec.payload in ["nature","metal","alchemy","animation","sound"]:
+			var hue: Color = {"nature":Color("afe45f"),"metal":Color("9fcfff"),"alchemy":Color("ff8142"),"animation":Color("f4c477"),"sound":Color("63f4f3")}[c.spec.payload]
+			for n in 10:
+				var u := fposmod(t*0.43+n*0.1,1.0)
+				var spot := a.lerp(b,u)
+				var tick := side.rotated(d,t*2.03+n*1.94)*0.124
+				edge(out,spot,spot+tick,0.064,hue,1.05)
 	if not c.trap.is_empty():
 		var centre: Vector3 = c.trap.at + UP * 0.067
 		for sign_: int in [-1, 1]:
@@ -144,7 +151,7 @@ static func paint(c: Node, out: Array, t: float) -> void:
 		var a: Vector3 = q.a
 		var b: Vector3 = q.b
 		var fade := clampf((float(q.end) - float(c.age)) * 6.4, 0.09, 1.0)
-		if c.spec.subject=="time" and c.spec.payload in ["illusion","space","gravity","life","levitation","blood","psychic","arcane","light","lightning"] and c.spec.form=="beam":
+		if c.spec.subject=="time" and c.spec.payload in ["illusion","space","gravity","life","levitation","blood","psychic","arcane","light","lightning","nature","metal","alchemy","animation","sound"] and c.spec.form=="beam":
 			# One long slow field. The end dials and two lines of ticks
 			# describe its extent without stacking bubbles over the echo.
 			var reach := float(q.r)*fade

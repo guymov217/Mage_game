@@ -8,7 +8,7 @@ const UP := Vector3.UP
 
 static func sources(c: Node) -> Array:
 	var found := []
-	for lamp: OmniLight3D in c.lamps:
+	for lamp: Light3D in c.lamps:
 		if is_instance_valid(lamp) and not lamp.is_queued_for_deletion() and c.court.is_ancestor_of(lamp) and lamp.is_visible_in_tree() and not lamp.light_negative and lamp.light_energy>0.0:
 			found.append({"kind":"lamp","body":lamp,"at":lamp.global_position,"lux":lamp.light_energy,"index":0})
 	if is_instance_valid(Matter.current):

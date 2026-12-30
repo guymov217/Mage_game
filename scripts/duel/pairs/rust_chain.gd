@@ -182,6 +182,12 @@ func extra() -> bool:
 
 
 func details(out: Array) -> void:
+	const FineInk := preload("res://scripts/duel/pairs/wing_etch.gd")
+	if held>=0.0 and not retired and not jet.is_empty():
+		var head: Vector3 = jet.from
+		var tip: Vector3 = jet.to
+		for n in 10:
+			FineInk.line(out,head.lerp(tip,n/10.0),head.lerp(tip,(n+1)/10.0),0.074,Color("ffc08a"),1.02)
 	wear.paint(out)
 	for q: Dictionary in fixtures.values():
 		if not is_instance_valid(q.b) or q.b.broken:
