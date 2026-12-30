@@ -157,7 +157,7 @@ func test_tk_reserved_prop_cannot_be_spent_but_unclaimed_wood_can() -> void:
 func test_the_wooden_beat_follows_the_matching_creature_impact() -> void:
 	var d := await room("alchemy_toad")
 	var a: Creature = d.active[0]
-	var count := a.visual.cell_count()
+	var count: int = a.visual.cell_count()
 	var c := await cast_at(d,a,BOOK[ID],"bolt")
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told

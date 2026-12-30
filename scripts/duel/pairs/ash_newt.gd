@@ -187,7 +187,7 @@ func paint(out: Array) -> void:
 			var jaw := top+d*0.22*k+side*sign_*0.081*k
 			Ink.line(out,a+side*sign_*0.116*k,jaw,0.089*k,FLARE,1.05)
 			out.append(VoxelShape.cube(jaw,0.074*k,HOT,1.33))
-			out.append(VoxelShape.cube(jaw+d*0.037*k,0.042*k,CHAR))
+			out.append(VoxelShape.cube(jaw+d*0.037*k,0.042*k,CHAR,0.0))
 			for j: float in [-1.0,1.0]:
 				var joint := a+(side*sign_*0.26+d*j*0.122)*k
 				var toe := joint+(d*(0.13*sin(16.0*t+sign_*j*1.57))-UP*0.14)*k
