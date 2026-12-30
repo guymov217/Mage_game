@@ -1307,6 +1307,25 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 		if lead_sr["label"] != "":
 			if hy0["ending"] == "wall" and hy0["closes"] and inner_stops.is_empty() and _wall_exits_outline(hyps, pts, back):
 				hy0["closes"] = false
+			# An open cross can finish with a hook whose tip passes near
+			# the first dot. A distinct fast climb and a faster downstroke
+			# show that the pen continued beyond the first dot.
+			if hy0.kind == "corner" and hy0.ending == "imbue" and hy0.closes and k0 > f.first_k \
+					and lead_loops == 0 and inner_stops.is_empty() and f.final_hold < _beam_hold and sj == back \
+					and back == int(hy0.apex) and back >= int(hy0.cut) + 3 and back + 3 < n \
+					and not GlyphBank.is_closed(lead_sr.label) and not q._own_labels.has(lead_sr.label) \
+					and float(lead_sr.score) >= 0.90 and absf(_turn_at(corners, int(hy0.cut))) >= 180.0 - _corner \
+					and _crossed_bars(corners, pts, int(hy0.cut)) and glyph_speed > 0.0:
+				var hook_foot := int(hy0.cut)
+				var up_leg := pts[back] - pts[hook_foot]
+				var down_leg := pts[-1] - pts[back]
+				var fast: float = _jump * glyph_speed * f.h
+				if absf(rad_to_deg(up_leg.angle_to(down_leg))) >= _imbue_turn and _bow_of(pts.slice(back)) <= _bow \
+						and P.ts[back] > P.ts[hook_foot] and P.ts[-1] > P.ts[back] \
+						and up_leg.length() >= fast * (P.ts[back] - P.ts[hook_foot]) and down_leg.length() >= fast * (P.ts[-1] - P.ts[back]):
+					var turn_read := _search(pts.slice(0, back + 1), syms, opts, strict)
+					if turn_read.label == lead_sr.label and float(lead_sr.score) >= float(turn_read.score) + 2.0 * _hook_clear:
+						hy0.closes = false
 			floor0 = maxf(0.0, float(lead_sr["score"]) + _hyp_bonus(hy0) - _min_gain - _hyp_extra(hy0, closed_whole) - 1e-4)
 	var best := _burst(pts, burst_loops, syms, opts, strict, floor0)
 	var sr0: Dictionary = best["sr"]
@@ -1735,8 +1754,16 @@ static func _outline_and_pupil(pts: PackedVector2Array) -> bool:
 func _written_ring_exit(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, total: float, corners: Array, rise: int, syms: Array, opts: Dictionary, strict: float) -> void:
 	if rise < 6 or rise >= pts.size() - 10 or not _has_power("nova"):
 		return
-	var bars: bool = hyps.size() == 1 and hyps[0].kind == "nova" and hyps[0].ending == "nova" \
-			and corners.size() >= 3 and int(hyps[0].cut) < int(corners[1].i) and absi(rise - int(corners[2].i)) <= 1
+	# Several cuts can all look like Nova. A corner at the end of
+	# the diagonal can take the entire lower bar into the sweep,
+	# exceeding the allowed overlap. Test the actual departing bend
+	# when a second cut lies just one sample out on that ring.
+	var rim: bool = hyps.size() > 1 and corners.size() >= 3 and int(hyps[0].cut) == int(corners[2].i) + 1 \
+			and absi(rise - int(corners[2].i)) <= 3 and float(corners[0].turn) * float(corners[1].turn) < 0.0 \
+			and hyps.all(func(h: Dictionary) -> bool: return h.kind == "nova" and h.ending == "nova") \
+			and hyps.any(func(h: Dictionary) -> bool: return h.cut == int(corners[1].i) and not _rings(pts, h.cut))
+	var bars: bool = rim or (hyps.size() == 1 and hyps[0].kind == "nova" and hyps[0].ending == "nova" \
+			and corners.size() >= 3 and int(hyps[0].cut) < int(corners[1].i) and absi(rise - int(corners[2].i)) <= 1)
 	if not bars and (not hyps.is_empty() or "eye" not in syms):
 		return
 	for join in range(rise, pts.size() - 9):
@@ -1757,6 +1784,15 @@ func _written_ring_exit(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32
 		var read := _search(core, syms, opts, strict)
 		if read.label != ("Z" if bars else "eye") or q._own_labels.has(read.label):
 			continue
+		if rim:
+			var prior_rim := _search(hyps[0].gpts, syms, opts, strict)
+			if prior_rim.label != read.label or float(read.score) < maxf(0.88, float(prior_rim.score) + _nova_deep_gain):
+				continue
+			# Retain every competing ring that independently encloses
+			# its glyph within the existing size and sweep limits.
+			for k in range(hyps.size() - 1, 0, -1):
+				if not _rings(pts, int(hyps[k].cut)):
+					hyps.remove_at(k)
 		if float(read.score) < 0.88:
 			# The sampled corner may already bend into the ring. Keep the
 			# full cut and its own score. Require a clear inner sign there
