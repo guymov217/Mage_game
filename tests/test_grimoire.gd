@@ -322,3 +322,51 @@ func test_ap_discovery_in_book_and_practice() -> void:
 	t.check(shown, "open page shows surface and learned tactic after a miss")
 	view.queue_free()
 	await get_tree().process_frame
+
+
+func test_ringside_guide_after_a_real_entry() -> void:
+	var prev := Loc.code()
+	Loc.apply("en")
+	for payload: String in ["animation", "chaos"]:
+		var ev := CastEvent.new()
+		ev.spec = SpellSpec.new()
+		ev.spec.subject = "metal"
+		ev.spec.payload = payload
+		ev.spec.form = "bolt"
+		ev.spec.quality = RecognitionResult.Quality.CLEAN
+		ev.set_meta(&"field_cast", true)
+		var row := Recorder.trial(ev, "body")
+		var guide := Book.effect(row)
+		t.check(guide.contains("glove" if payload == "animation" else "bank off"), "local field discovery shows the tactic")
+		var pages := Book.entries().filter(func(item):return item.key == row.key)
+		if t.check(pages.size() == 1, "saved one discovery on the correct page"):
+			t.eq(Book.effect(pages[0]), guide, "reopened page")
+		t.eq(Book.effect(Recorder.trial(ev, "ward")), "Ward", "no launch after a block")
+		t.eq(Book.effect(Recorder.trial(ev, "")), "", "no trick revealed by a miss")
+		row.effect = String(Grammar.school("metal").damage).capitalize()
+		t.eq(Book.effect(row), guide, "a legacy damage label no longer hides the tactic")
+		row.effect = "Impact"
+		t.eq(Book.effect(row), "Impact", "keep a more specific observation")
+	Loc.apply(prev)
+
+
+func test_ringside_effects_follow_the_language_and_the_form() -> void:
+	var prev := Loc.code()
+	Loc.apply("en")
+	var keys := {}
+	for payload: String in ["animation", "chaos"]:
+		for form: String in Book.FIELD_FORMS:
+			var row := {"subject":"metal", "payload":payload, "form":form, "state":"known", "surface":"body"}
+			var effect := Book.effect(row)
+			if payload == "animation":
+				t.check(effect.contains("second punch"), form + " teaches timing")
+			else:
+				t.check(effect.contains("bank off") == (form == "bolt"), form + " only Bolt banks")
+			keys[effect] = row
+	t.eq(keys.size(), 3, "three distinct guides")
+	for locale: Array in Loc.LANGS:
+		Loc.apply(locale[0])
+		for english: String in keys:
+			var translated := Book.effect(keys[english])
+			t.check(not translated.is_empty() and (english == translated) == (locale[0] == "en"), str(locale[0]) + " learned hint " + english)
+	Loc.apply(prev)

@@ -243,6 +243,12 @@ static func _ap_effect(pair: String, form: String, inverse: bool) -> String:
 		return ""
 	var flight := form in ["bolt", "burst", "beam"]
 	match pair:
+		"metal+animation":
+			return Loc.t("The glove hits twice. The second punch can launch a wizard.")
+		"metal+chaos":
+			if form == "bolt":
+				return Loc.t("A Bolt can bank off nearby metal before its surprise hit.")
+			return Loc.t("The iron reveals its trick when it sticks.")
 		"necromancy+size":
 			if form == "nova":
 				return Loc.t("Shrinks nearby foes without raising bones.")
@@ -280,6 +286,15 @@ static func effect(row: Dictionary) -> String:
 	if row.get("state") != "known" or _key(row).is_empty():
 		return ""
 	var observed := _text(row.get("effect"), 240)
+	# Older and relayed entries can carry just a generic damage or
+	# placement label. Keep real observations, especially blocked hits.
+	if row.subject == "metal" and row.get("payload", "") in ["animation", "chaos"]:
+		if row.get("outcome", "known") != "known":
+			return ""
+		if row.get("surface") == "ward":
+			return Loc.t("Ward")
+		if observed in ["Wall raised", "Rune carved", "Ground reshaped", "Weapon imbued", String(Grammar.school("metal").get("damage", "")).capitalize()]:
+			observed = ""
 	if not observed.is_empty():
 		return Loc.t(observed)
 	var guide := _ap_effect(row.subject + "+" + row.get("payload", ""), row.form, row.get("inverse") is bool and row.inverse)

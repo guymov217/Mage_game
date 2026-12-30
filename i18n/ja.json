@@ -1092,5 +1092,8 @@
  "Shocks your attacker without jumping to others.": "攻撃者を感電させる。他の敵には連鎖しない。",
  "Larger sparks jump farther to metal and wet foes.": "火花が大きいほど遠くの金属や濡れた敵に飛び移る。",
  "Tow the lens with your Ray. Release to leave it in place.": "光線でレンズを引き、放すとその場に残る。",
- "The lens resizes targets and shots from either side.": "レンズは敵味方の標的や弾の大きさを変える。"
+ "The lens resizes targets and shots from either side.": "レンズは敵味方の標的や弾の大きさを変える。",
+ "The glove hits twice. The second punch can launch a wizard.": "グローブがパンチを二発繰り出す。二発目で魔法使いが吹き飛ぶことがある。",
+ "A Bolt can bank off nearby metal before its surprise hit.": "魔弾が近くの金属に跳ね返り、不意打ちを食らわせることがある。",
+ "The iron reveals its trick when it sticks.": "鉄片が刺さると、仕掛けが明らかになる。"
 }

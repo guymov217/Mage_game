@@ -3424,5 +3424,14 @@
  ],
  "The lens resizes targets and shots from either side.": [
   "scripts/ordan/book/grimoire.gd:275"
+ ],
+ "The glove hits twice. The second punch can launch a wizard.": [
+  "scripts/ordan/book/grimoire.gd:247"
+ ],
+ "A Bolt can bank off nearby metal before its surprise hit.": [
+  "scripts/ordan/book/grimoire.gd:250"
+ ],
+ "The iron reveals its trick when it sticks.": [
+  "scripts/ordan/book/grimoire.gd:251"
  ]
 }
