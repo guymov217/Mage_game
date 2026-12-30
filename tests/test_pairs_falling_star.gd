@@ -118,24 +118,70 @@ func test_shadow_stops_the_glaring_light_without_removing_the_falling_mass() -> 
 
 
 func test_warning_illuminates_a_real_smoke_bank_before_contact() -> void:
-	var m := await duel()
+	# Draw both paid spells before opening the bank. Smoke is already
+	# drifting by the time a single caster finishes a second drawing.
+	var m := await duel({"pairs_both_seats":true})
 	await lane(m,5.94,5.93)
-	var f := m.wizard(1).f
-	var smoke := await cast_pair(m,BOOK.rolling_smoke,"wall",f.torso.global_position)
-	if windy_paid(smoke,"rolling_smoke","wall"):
-		var mists: Dictionary = smoke.told
-		var c := await cast_pair(m,BOOK[ID],"bolt",foot_of(f)-Vector3.RIGHT*0.65,0.23,1)
-		if windy_paid(c,ID,"bolt") and t.check(c.marks.size()==1 and is_instance_valid(smoke),"star cast above an existing bank"):
-			var q: Dictionary = c.marks[0]
-			# The fifth argument is the bank's release delay, not its lifetime.
-			var count: int = smoke.banks.size()
-			var serial_: int = smoke._index
-			smoke._roll(q.at,Vector3.FORWARD,0.71,0.0,0.0)
-			var fog: Dictionary = smoke.banks.back()
-			t.check(count>0 and smoke._index==serial_+1 and fog.phase==smoke._index and not fog.gone and smoke._inside(fog,q.at+UP*0.1),"the new smoke patch is already obscuring this exact footprint")
-			await Kit.steps(self,HZ/6)
-			t.check(fog.lit and fog.gone and mists.has("lit") and c.told.has("shine"),"the luminous footprint cuts a hole in the bank")
-			t.check(not c.told.has("landed"),"the reveal precedes the landing")
+	var left: CasterInput = m.inputs[0]
+	var right: CasterInput = m.inputs[1]
+	var origin := m.wizard(0).f
+	var rival := m.wizard(1).f
+	m.casters[1].symbols = BOOK[ID].duplicate()
+	m.casters[1].forms_allowed = Pairs.forms_of(BOOK[ID]).duplicate()
+	var wall := pair_stroke(m,BOOK.rolling_smoke,"wall",0.23,0,0)
+	var shot := pair_stroke(m,BOOK[ID],"bolt",0.23,0,1)
+	await draw_wall_grid([left,right],[wall,shot])
+	if not t.check(left.charged() and right.charged(),"both paid hands are waiting to aim"):
+		await Kit.close(self,m)
+		return
+	var midpoint := (foot_of(origin)+foot_of(rival))*0.5
+	aim_at(m,midpoint,0)
+	left.press(left.wand_hand())
+	await frames(2)
+	left.unpress(left.wand_hand())
+	await Kit.steps(self,2)
+	var smoke: Node = pairs_of(m).last
+	if not windy_paid(smoke,"rolling_smoke","wall"):
+		await Kit.close(self,m)
+		return
+	var mists: Dictionary = smoke.told
+	var fog: Dictionary = {}
+	var nearest := INF
+	# Only an original Wall bank can qualify. No extra release is injected.
+	for tick in HZ:
+		if not is_instance_valid(smoke) or smoke.retired:
+			break
+		for bank: Dictionary in smoke.banks:
+			var at: Vector3 = bank.at
+			var gap := at.distance_to(midpoint)
+			if gap<nearest and not bank.lit and smoke._inside(bank,at+UP*0.1) and smoke.obscures(rival.torso.global_position,at+UP*0.1):
+				nearest = gap
+				fog = bank
+		if not fog.is_empty():
+			break
+		await Kit.steps(self,1)
+	if not t.check(not fog.is_empty() and is_instance_valid(smoke) and smoke.source==origin and mists.has("rolling") and right.charged(),"a real wall bank obscures the footprint before the star"):
+		await Kit.close(self,m)
+		return
+	var serial_: int = smoke._index
+	var count: int = smoke.banks.size()
+	var at_cast: Vector3 = fog.at
+	t.check(count>0 and fog.phase>0 and fog.phase<=serial_ and not fog.gone and not fog.lit and smoke._inside(fog,at_cast+UP*0.1),"the chosen smoke patch already occupies the aim point")
+	aim_at(m,at_cast,1)
+	right.press(right.wand_hand())
+	await frames(2)
+	right.unpress(right.wand_hand())
+	await Kit.steps(self,2)
+	var c: Node = pairs_of(m).last
+	if windy_paid(c,ID,"bolt") and t.check(c.source==rival and c.marks.size()==1 and is_instance_valid(smoke) and c!=smoke,"star cast above an existing bank"):
+		var q: Dictionary = c.marks[0]
+		var notes: Dictionary = c.told
+		var point: Vector3 = q.at
+		print("STAR_RECEIPT bank=",at_cast," at=",point," phase=",fog.phase," marks=",notes.keys())
+		t.check(smoke._index==serial_ and (point-at_cast).slide(UP).length()<minf(float(fog.half),smoke.radius(fog)),"the star targets the original bank with no substitute")
+		await Kit.steps(self,HZ/6)
+		t.check(fog.lit and fog.gone and mists.has("lit") and notes.has("shine"),"the luminous footprint cuts a hole in the bank")
+		t.check(not notes.has("landed"),"the reveal precedes the landing")
 	await Kit.close(self,m)
 
 

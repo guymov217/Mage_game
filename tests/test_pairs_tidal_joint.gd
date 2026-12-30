@@ -94,19 +94,37 @@ func test_real_body_contact_in_a_creature_room() -> void:
 
 func test_the_knee_takes_one_local_differential_blow_and_lift_returns_the_jump() -> void:
 	var m := await duel()
-	# Plant on open paving, then have the waiting rival cross after the cast.
-	await lane(m,5.36,5.93)
+	# Enter an armed, unobstructed rune from outside, as in the live form sweep.
+	await lane(m,5.0,5.93)
 	var f := m.wizard(1).f
 	var hits := gravity_hits(m,f,ORDER)
-	var spot := foot_of(f)
+	var landed := []
+	m.court.hits.landed.connect(func(h: HitEvent, body: Fighter, _p: VoxelPart, res: Dictionary) -> void:
+		if body==f and h.get_meta(&"pair","")==ORDER:
+			landed.append({"blocked":bool(res.get("blocked",false)),"deflected":bool(res.get("deflected",false)),
+				"stopped":bool(res.get("stopped",false)),"kind":h.kind,"part":h.part}))
+	var spot := f.torso.global_position.slide(UP)
 	_arc_stance(f,spot+Vector3.FORWARD*4.4)
 	var c := await cast_pair(m,BOOK[ID],"rune",spot)
 	if windy_paid(c,ID,"rune"):
-		t.check(not c.trap.is_empty() and hits.is_empty(),"open and unspent before entry")
-		_arc_stance(f,spot)
 		var notes: Dictionary = c.told
+		var active: Dictionary = c.joints
+		if not t.check(not c.trap.is_empty() and hits.is_empty() and c.flat_gap(f,c.trap.at)>float(c.trap.r),"open and unspent before entry"):
+			await Kit.close(self,m)
+			return
+		await Kit.steps(self,HZ)
+		if not t.check(is_instance_valid(c) and not c.trap.is_empty() and c.age>=float(c.trap.arm) and c.struck.is_empty() and hits.is_empty(),"the armed rune waited for the crossing"):
+			await Kit.close(self,m)
+			return
+		var centre: Vector3 = c.trap.at
+		_arc_stance(f,spot)
+		t.check(c.flat_gap(f,centre)<=float(c.trap.r),"the torso crossed the real footprint")
 		var cap: float = c.budget
-		if t.check(await until(HZ*2,func():return hits.size()>=2 and notes.has("joint_hit")),"pinpoint and joint impact"):
+		var got := await until(HZ*2,func():return hits.size()>=2 and notes.has("joint_hit"))
+		print("KNEE_RECEIPT at=",centre," spot=",spot," marks=",notes.keys()," live=",is_instance_valid(c)," receipt=",landed)
+		if t.check(got and is_instance_valid(c) and active.has(f.get_instance_id()) and notes.get("sprung")==f and not notes.has("deflected")
+				and landed.size()==2 and landed[0].kind=="burn" and not landed[0].blocked and not landed[0].deflected and not landed[0].stopped,
+				"pinpoint and joint impact"):
 			t.check(notes.kind=="leg" and f.has_meta(&"ord_tide_knee") and not m.wizard(1).jump(),"a real knee prevents the jump")
 			t.check(hits[0].h.kind=="burn" and hits[1].h.kind=="blunt" and hits[1].part==notes.joint,"same leg takes the bruise")
 			t.check(hits[0].h.momentum()+hits[1].h.momentum()<=cap+0.001,"no second budget")
@@ -185,20 +203,38 @@ func test_a_braced_joint_keeps_the_burn_without_taking_a_second_control() -> voi
 
 func test_a_late_stone_support_frees_a_real_active_knee() -> void:
 	var m := await duel()
-	# Plant on open paving, then have the waiting rival cross after the cast.
-	await lane(m,5.36,5.93)
+	# Enter an armed, unobstructed rune from outside, as in the live form sweep.
+	await lane(m,5.0,5.93)
 	var f := m.wizard(1).f
 	var hits := gravity_hits(m,f,ORDER)
-	var spot := foot_of(f)
+	var landed := []
+	m.court.hits.landed.connect(func(h: HitEvent, body: Fighter, _p: VoxelPart, res: Dictionary) -> void:
+		if body==f and h.get_meta(&"pair","")==ORDER:
+			landed.append({"blocked":bool(res.get("blocked",false)),"deflected":bool(res.get("deflected",false)),
+				"stopped":bool(res.get("stopped",false)),"kind":h.kind,"part":h.part}))
+	var spot := f.torso.global_position.slide(UP)
 	_arc_stance(f,spot+Vector3.FORWARD*4.4)
 	var c := await cast_pair(m,BOOK[ID],"rune",spot)
 	if windy_paid(c,ID,"rune"):
-		t.check(not c.trap.is_empty() and hits.is_empty(),"open and unspent before entry")
-		_arc_stance(f,spot)
 		var notes: Dictionary = c.told
+		var active: Dictionary = c.joints
+		if not t.check(not c.trap.is_empty() and hits.is_empty() and c.flat_gap(f,c.trap.at)>float(c.trap.r),"open and unspent before entry"):
+			await Kit.close(self,m)
+			return
+		await Kit.steps(self,HZ)
+		if not t.check(is_instance_valid(c) and not c.trap.is_empty() and c.age>=float(c.trap.arm) and c.struck.is_empty() and hits.is_empty(),"the armed rune waited for the crossing"):
+			await Kit.close(self,m)
+			return
+		var centre: Vector3 = c.trap.at
+		_arc_stance(f,spot)
+		t.check(c.flat_gap(f,centre)<=float(c.trap.r),"the torso crossed the real footprint")
 		var id := f.get_instance_id()
-		if t.check(await until(HZ*2,func():return hits.size()==2 and c.joints.has(id)),"an actual knee was caught before support"):
-			var q: Dictionary = c.joints[id]
+		var got := await until(HZ*2,func():return hits.size()==2 and active.has(id))
+		print("KNEE_RECEIPT at=",centre," spot=",spot," marks=",notes.keys()," live=",is_instance_valid(c)," receipt=",landed)
+		if t.check(got and is_instance_valid(c) and active.has(f.get_instance_id()) and notes.get("sprung")==f and not notes.has("deflected")
+				and landed.size()==2 and landed[0].kind=="burn" and not landed[0].blocked and not landed[0].deflected and not landed[0].stopped,
+				"an actual knee was caught before support"):
+			var q: Dictionary = active[id]
 			var shin: VoxelPart = q.p
 			var d: Vector3 = q.d.slide(UP).normalized()
 			if d.is_zero_approx():
