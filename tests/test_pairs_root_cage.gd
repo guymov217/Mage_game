@@ -82,7 +82,9 @@ func _gap_clear(c: Node,centre: Vector3,d: Vector3) -> bool:
 
 func test_gaps_pass_actual_beam_rays_but_the_body_needs_a_missing_bar() -> void:
 	var m := await duel()
-	await lane(m,6.21,5.0)
+	# The south column is at (3.0, 3.5), radius 0.32. Leave room for
+	# the full 1.26 m ring and its half-width after the actual shove.
+	await lane(m,6.21,5.93)
 	var f := m.wizard(1).f
 	var initial := foot_of(f)
 	var hits := gravity_hits(m,f,ORDER)
@@ -91,6 +93,7 @@ func test_gaps_pass_actual_beam_rays_but_the_body_needs_a_missing_bar() -> void:
 		var notes: Dictionary = c.told
 		if t.check(await until(HZ,func():return notes.has("bars")),"one paid straight-bar cage"):
 			await Kit.steps(self,HZ/3)
+			print("ROOT_RING centre=",notes.centre," bars=",notes.bars," hits=",hits.size())
 			t.check(notes.bars==Tuning.i("combo.arcane_nature.bars") and hits.size()==1,"each bar exists, no separate pinning wound")
 			t.check(initial.distance_to(notes.centre)>0.012 and c.flat_gap(f,notes.centre)<0.73,"centred after the shove")
 			var a: Vector3 = notes.centre+UP*1.1
@@ -178,4 +181,8 @@ func test_a_turned_paid_bolt_cannot_keep_a_stale_root_callback() -> void:
 		await Kit.steps(self,HZ)
 		t.check(not reached.is_empty() and reached[0]==piece,"the actual paid Bolt reached the rival")
 		t.check(hits.is_empty() and not notes.has("pressure") and not notes.has("bars"),"no wound or cage credited to a stale owner")
+		# The observer captured reached, which holds this piece. Restore
+		# the original callback before the room releases its objects.
+		piece.on_contact = prior
+		reached.clear()
 	await Kit.close(self,m)

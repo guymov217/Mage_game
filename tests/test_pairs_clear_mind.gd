@@ -74,16 +74,18 @@ func test_teammate_change_cannot_leave_protection() -> void:
 
 
 func _counter(mental: bool) -> void:
-	var m := await duel()
+	var m := await lab_match(BOOK[ID],{"pairs_both_seats":true,"foe":"still"})
 	await lane(m,5.85,5.0)
 	var f := m.wizard(0).f
+	var start: int = m.casters[0].events.size()
 	var c := await cast_pair(m,BOOK[ID],"imbue",m.wizard(1).f.torso.global_position)
-	if windy_paid(c,ID,"imbue") and t.check(f.has_meta(&"ord_clear_mind"),"the coat shields its owner"):
+	var receipts: Array = m.casters[0].events.slice(start).filter(func(ev: CastEvent):return ev.mana_before>ev.mana_after or ev.blood_debt>0.0)
+	if windy_paid(c,ID,"imbue") and t.check(receipts.size()==1 and receipts[0]==c.ev,"one paid hook from this hand") and t.check(f.has_meta(&"ord_clear_mind"),"the coat shields its owner"):
 		var order := "psychic+sound" if mental else "arcane+psychic"
 		var id := "ringing_gaze" if mental else "thought_jolt"
 		var hits := gravity_hits(m,f,order)
 		var incoming := await rival_casts(m,BOOK[id])
-		if windy_paid(incoming,id,"bolt"):
+		if windy_paid(incoming,id,"bolt") and t.check(incoming.source==m.wizard(1).f,"a real second-seat cast"):
 			var notes: Dictionary = incoming.told
 			await Kit.steps(self,HZ/2)
 			t.check(f.has_meta(&"ord_clear_mind"),"mind crown is still active during the contest")

@@ -28,16 +28,29 @@ func test_a_moving_rival() -> void:
 
 
 func _dry(case_: String) -> float:
-	var m := await duel()
-	await lane(m,6.21,5.0)
+	# Courtyard stone already grounds both controls. Use the intact lake
+	# for the dry baseline and the identical carrier touched by Earth.
+	var compare := case_!="space"
+	var m := await duel({"arena":"lake"} if compare else {})
+	await lane(m,6.21,0.25 if compare else 5.0)
 	var f := m.wizard(1).f
 	f.set_armor_pieces([])
+	if compare:
+		var at := f.torso.global_position
+		var floor_hit := f.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at,at-UP*1.79,VoxelPart.LAYER_WORLD|Breakable.LAYER_RUBBLE))
+		var plate := floor_hit.get("collider") as StaticBody3D
+		t.check(f.on_ground and is_instance_valid(plate) and plate.has_meta(&"lake_ice_cell"),"the target stands on real ice, away from both parapets")
+		t.check(is_instance_valid(Matter.current) and is_zero_approx(float(Matter.current.read(f.torso).wet)),"dry cloth before the paid stroke")
 	var hits := gravity_hits(m,f,ORDER)
 	var form := "beam" if case_=="beam" else "bolt"
 	var c := await cast_pair(m,BOOK[ID],form,f.torso.global_position)
 	var span := 0.0
 	if windy_paid(c,ID,form):
 		var notes: Dictionary = c.told
+		if compare:
+			const ArcCheck := preload("res://scripts/duel/pairs/arc_path.gd")
+			const MetalCheck := preload("res://scripts/duel/pairs/pulse_arc.gd")
+			t.check(not ArcCheck.wet(c,f) and not MetalCheck.conductive(c,f),"neither the cloth, its footing nor the target conducts")
 		if case_ in ["earth","space"] and t.check(not c.thrown.is_empty(),"a physical white charge"):
 			c.felt(case_,c.thrown[0].pos,0.41,1.0,c.ev.tip)
 		await Kit.steps(self,HZ)
@@ -45,6 +58,7 @@ func _dry(case_: String) -> float:
 			t.check(hits.is_empty() and notes.has("swallowed") and not notes.has("shock"),"space swallows the carrier before contact")
 		else:
 			span = float(notes.get("shock",0.0))
+			print("DRY_ARC ",case_," span=",span," grounded=",notes.has("grounded")," hits=",hits.size())
 			t.check(span>0.0 and hits.size()==1 and hits[0].h.school=="arcane","one paid dry contact")
 			t.check(notes.has("grounded")== (case_=="earth"),"the half shock needs a real earth counter")
 		if form=="beam":

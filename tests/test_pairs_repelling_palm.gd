@@ -83,17 +83,22 @@ func test_allied_steel_takes_no_damage() -> void:
 
 
 func test_a_coated_caster_can_repel_a_real_enemy_slug() -> void:
-	var m := await duel()
+	var m := await lab_match(BOOK[ID],{"pairs_both_seats":true,"foe":"still"})
 	await lane(m,6.44,5.0)
 	var me := m.wizard(0).f
 	me.set_armor_pieces(["lorica"])
 	await Kit.steps(self,5)
+	var start: int = m.casters[0].events.size()
 	var c := await cast_pair(m,BOOK[ID],"imbue",me.torso.global_position,0.16)
-	if windy_paid(c,ID,"imbue"):
+	var receipts: Array = m.casters[0].events.slice(start).filter(func(ev: CastEvent):return ev.mana_before>ev.mana_after or ev.blood_debt>0.0)
+	if windy_paid(c,ID,"imbue") and t.check(receipts.size()==1 and receipts[0]==c.ev,"one paid hook from this hand"):
 		var notes: Dictionary = c.told
 		var shot := await rival_casts(m,BOOK["keel"])
-		if t.check(is_instance_valid(shot),"a real opposing iron cast"):
-			t.check(await until(HZ,func():return notes.has("deflected")),"a moving slug encountered the real magnetic field")
+		if windy_paid(shot,"keel","bolt") and t.check(shot.source==m.wizard(1).f and shot.thrown.size()==1,"a real opposing iron cast"):
+			var slug: SolidPieces.Piece = shot.thrown[0]
+			t.check(slug.state==SolidPieces.FLY and slug.caster==m.wizard(1).f and slug.school=="metal","the rival launched one flying metal slug")
+			if t.check(await until(HZ,func():return notes.has("deflected")),"a moving slug encountered the real magnetic field"):
+				t.check(notes.deflected==slug.id and is_instance_valid(c) and float(c.angles.get(slug.id,0.0))>0.0,"the same enemy slug was turned")
 	await Kit.close(self,m)
 
 

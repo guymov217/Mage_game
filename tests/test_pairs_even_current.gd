@@ -71,12 +71,15 @@ func test_spreading_out_stops_the_chain() -> void:
 
 
 func _screen(case_: String) -> void:
-	var m := await duel()
+	# Raise belongs to the practice book. Keep the same opponent and lane.
+	var m := await lab_match(BOOK[ID])
 	await lane(m,6.1,5.0)
 	var f := m.wizard(1).f
 	var hits := gravity_hits(m,f,ORDER)
+	var start: int = m.casters[0].events.size()
 	var c := await cast_pair(m,BOOK[ID],"raise",f.torso.global_position)
-	if windy_paid(c,ID,"raise") and t.check(not c.posts.is_empty(),"an armed rod"):
+	var receipts: Array = m.casters[0].events.slice(start).filter(func(ev: CastEvent):return ev.mana_before>ev.mana_after or ev.blood_debt>0.0)
+	if windy_paid(c,ID,"raise") and t.check(receipts.size()==1 and receipts[0]==c.ev,"one paid Raise from this hand") and t.check(not c.posts.is_empty(),"an armed rod"):
 		var notes: Dictionary = c.told
 		c.felt(case_,c.posts[0]+Vector3.UP,0.41,1.0,c.ev.tip)
 		await Kit.steps(self,HZ)

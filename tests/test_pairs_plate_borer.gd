@@ -31,13 +31,34 @@ func _plate(case_: String) -> void:
 	var m := await duel()
 	await lane(m,6.52,5.0)
 	var f := m.wizard(1).f
-	f.set_armor_pieces([] if case_=="cloth" else ["lorica","manica","greaves"])
+	# A facing wizard can put either forearm across the chest.
+	# Protect both on the positive control. Never redirect the hit.
+	var suit := ["lorica","manica","greaves"]
+	if case_=="plate":
+		suit.append("manicaL")
+	f.set_armor_pieces([] if case_=="cloth" else suit)
 	await Kit.steps(self,5)
 	var cells := int(f.armor_cells(f.by_name.keys()).on)
 	var hits := gravity_hits(m,f,ORDER)
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
+		var metal := {}
+		if case_=="plate":
+			c.body_affected.connect(func(target: Fighter):
+				if target!=f:
+					return
+				for row: Dictionary in m.court.hits._q:
+					if row.f!=f or row.get("cast",-1)!=c.cast_id or row.ev.get_meta(&"pair","")!=ORDER:
+						continue
+					var part: VoxelPart = row.part
+					var local := part.to_local(row.ev.point)
+					var radius := Tuning.f("combo.piercing_slug.hole_m")*f.S
+					for cell: Array in f._armor_near(part,local,radius):
+						if ClashSound.is_metal(cell[0].mat) and not Fighter._cosmetic(cell[0].id):
+							metal.assign({"part":part,"ev":row.ev,"ad":cell[0],"i":cell[1]})
+							break
+					print("BORE spot ",part.part_name," local ",local," metal ",not metal.is_empty()),CONNECT_ONE_SHOT)
 		if case_ in ["space","lightning"] and t.check(not c.thrown.is_empty(),"a flying force nail"):
 			var piece: SolidPieces.Piece = c.thrown.front()
 			if case_=="space":
@@ -54,6 +75,7 @@ func _plate(case_: String) -> void:
 		elif t.check(notes.has("pierced") and hits.size()==1,"an accepted plate contact drills a real hole"):
 			t.check(left<cells and int(notes.opening)<=12 and cells-left>=int(notes.opening),"bounded real armour loss")
 			var p: VoxelPart = hits[0].part
+			t.check(metal.get("part")==p and metal.ev==hits[0].h and metal.ad.on[metal.i]==0,"an intact cell at this contact was removed")
 			t.check(notes.pierced==p.part_name and hits[0].h.school=="metal","the same part takes the body hit")
 			t.check(hits[0].h.has_meta(&"ord_plate_bore"),"only the paid force slug has a drill receipt")
 			var after_first := left
