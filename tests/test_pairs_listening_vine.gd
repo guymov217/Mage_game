@@ -67,11 +67,9 @@ func _site(case_: String) -> void:
 				var ci: CasterInput = m.inputs[1]
 				ci.human = false
 				aim_at(m,me.torso.global_position,1)
-				var before_walk := f.torso.global_position
 				ci.move_axis = Vector2(0,1)
 				var heard: bool = await until(HZ,func():return notes.has("footstep"))
 				ci.move_axis = Vector2.ZERO
-				print("ROOT_WALK ",(f.torso.global_position-before_walk).slide(UP).length()," ",f.state," heard ",notes.get("footstep")," sole ",c._sole(f))
 				t.check(heard and c._hears(notes.footstep),"real grounded motion leaves a trace")
 				c.stop_listening()
 				t.check(c.ears.is_empty() and c.traces.is_empty(),"replacing the oldest zone removes private marks")

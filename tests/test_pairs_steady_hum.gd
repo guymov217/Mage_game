@@ -144,7 +144,6 @@ func _counter_rush(action: String) -> void:
 	ci.move_axis = Vector2.LEFT if action=="side" else Vector2(0,1)
 	await Kit.steps(self,HZ/3)
 	var velocity := f.torso.linear_velocity.slide(UP)
-	print("BEAT_RELEASE ",action," v ",velocity," state ",f.state)
 	t.check(velocity.length()>0.28 and not f.in_air(),"running on the ground at release")
 	var mark := f.torso.global_position
 	var lead_s: float = me.torso.global_position.distance_to(mark)/float(Tuning.value("lab.steady_hum").speed_mps)
@@ -172,19 +171,14 @@ func _counter_rush(action: String) -> void:
 			var wish := -axis.cross(UP) if action=="side" else axis
 			# Hold the same controller direction through recoil, then measure
 			# the full second in which the opponent controls their feet.
-			var forced := f.reel_t
 			ci.move_axis = Vector2(wish.dot(ci.cam.flat_right()),wish.dot(ci.cam.flat_forward()))
 			t.check(await until(ceili(HZ*cap_s)+2,func():return f.reel_t<=0.0),"bounded recoil released this opponent")
 			t.check(not notes.has("checked_rush") and hits.size()==1,"forced movement cannot spend a rush check")
 			before = f.torso.global_position
-			print("BEAT_RECOVER ",action," forced ",forced," due ",beat.due," end ",beat.end)
-			var top := 0.0
 			for step: int in HZ:
 				ci.move_axis = Vector2(wish.dot(ci.cam.flat_right()),wish.dot(ci.cam.flat_forward()))
 				await Kit.steps(self,1)
-				top = maxf(top,f.torso.linear_velocity.dot(wish))
 			ci.move_axis = Vector2.ZERO
-			print("BEAT_RUN ",action," top ",top," moved ",(f.torso.global_position-before).dot(wish)," ",notes.keys()," ",f.state)
 			var travel := (f.torso.global_position-before).slide(UP)
 			if action=="advance":
 				if t.check(notes.has("listening") and notes.has("checked_rush"),"ordinary forward movement triggered the delayed check"):
