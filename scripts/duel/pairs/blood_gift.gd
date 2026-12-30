@@ -91,6 +91,8 @@ func supports(f: Fighter) -> bool:
 
 
 func _mend(f: Fighter,limit: float) -> bool:
+	if ev.has_meta(&"ord_bloom_patient") and (not is_instance_valid(f) or ev.get_meta(&"ord_bloom_patient")!=f.get_instance_id()):
+		return false
 	if stopped or retired or sent>=allowance or not Suture.friendly(self,f):
 		return false
 	for p: VoxelPart in Suture.wounds(f):

@@ -1527,6 +1527,8 @@ const PLATE_WEAR := 21.0
 const PLATE_BURST := 1.8
 const PLATE_SPREAD := 0.6
 static func _tanned_wear(ad: Dictionary,i: int,threshold: float) -> float:
+	if ad.has("plumb_cells") and ad.plumb_cells.has(i):
+		return plate_wear("lead")
 	# A seed tans a patch. Cells still made of iron keep their wear
 	# threshold even on a blast that spans the edge of that patch.
 	if ad.mat=="leather" and ad.has("tanned_cells") and not ad.tanned_cells.has(i):
@@ -2140,6 +2142,10 @@ func _sway_hair(dt: float) -> void:
 func carried_kg() -> float:
 	var kg := armor_weight()
 	if has_meta(&"ord_iron_coat"):
+		var patch_owner: Variant = get_meta(&"ord_iron_coat")
+		if is_instance_valid(patch_owner):
+			kg += float(patch_owner.mail_load(self))
+	if has_meta(&"ord_iron_coat"):
 		var coat: Node = get_meta(&"ord_iron_coat")
 		if is_instance_valid(coat):
 			kg = maxf(0.0,kg-float(coat.iron_kg(self)))
@@ -2155,6 +2161,14 @@ func load_kg() -> float:
 	return Armory.felt_kg(carried_kg(), float(mods.get("strength", 1.0)))
 
 ## The armour's weight on him, kg (Armory.kg for each piece, the plates still on it).
+func plumb_response(ground_check := false) -> float:
+	if has_meta(&"ord_plumb_seat"):
+		var drop: Variant = get_meta(&"ord_plumb_seat")
+		if is_instance_valid(drop) and drop.has_method(&"lead_multiplier"):
+			return float(drop.lead_multiplier(self,ground_check))
+	return 1.0
+
+
 func armor_weight() -> float:
 	if _armor_dirty:
 		_armor_dirty = false
@@ -2165,6 +2179,12 @@ func armor_weight() -> float:
 			for ad in p.get_meta("armor", []):
 				if Armory.sold(String(ad.id)) or Armory.custom(String(ad.id)):
 					kg += int(ad.alive) * float(Data.material(String(ad.mat)).get("mass", 0.03)) * Armory.KG_PER_CELL
+					if ad.has("plumb_cells") and ad.mat!="lead":
+						var plumb_count := 0
+						for ci: int in ad.plumb_cells:
+							if ad.on[ci]:
+								plumb_count += 1
+						kg += plumb_count*(float(Data.material("lead").mass)-float(Data.material(String(ad.mat)).get("mass",0.03)))*Armory.KG_PER_CELL
 					if ad.mat=="leather" and ad.has("tanned_cells"):
 						var covered := 0
 						for i: int in ad.tanned_cells:
@@ -5186,7 +5206,7 @@ func control(dt: float, inp_in: Dictionary) -> void:
 		torso.apply_central_impulse(Vector3(ix.x, 0, ix.y))
 		if sprint:
 			stamina_use += 10.0 * dt
-		if inp.get("jump", false) and stamina > 15.0 and not has_meta(&"ord_braced_knee") and not has_meta(&"ord_drag_root"):
+		if inp.get("jump", false) and stamina > 15.0 and not has_meta(&"ord_braced_knee") and not has_meta(&"ord_drag_root") and plumb_response(true)<=1.0:
 			# (A man's jump: at 5 it went up a metre and more and hung there; at 3.8 it barely left the
 			# sand, user.)
 			torso.apply_central_impulse(Vector3(0, total_mass * JUMP_V * maxf(0.3, leg_avg), 0))
@@ -10088,6 +10108,12 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 				res["tanned_hit"] = true
 			else:
 				facing = String(a0.hide_base)
+		if a0.has("plumb_cells") and a0.plumb_cells.has(near[0][1]):
+			facing = "lead"
+			res["plumb_hit"] = true
+		if a0.get("iron_cells",{}).has(near[0][1]):
+			facing = "iron"
+			res["iron_coat"] = true
 		var h: float = Data.material(facing).get("hardness", 0.6)
 		# A fold left by iron-faced stone opens only the exact cell it bent. The
 		# robe already took its share in SpellHits. A blunt blow still meets steel.
@@ -10119,7 +10145,7 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 			# wear takes that many of the nearest at once (a hammer through a leather cap), a blunt
 			# one more; once one gives, those round it worn most of the way through go with it.
 			var thr := plate_wear(String(ad.swapped_cells.get(ci,ad.mat)) if ad.has("swapped_cells") else ad.mat)
-			if ad.has("tanned_cells"):
+			if ad.has("tanned_cells") or ad.has("plumb_cells"):
 				thr = _tanned_wear(ad,ci,thr)
 			if not ad.has("wear"):
 				ad.wear = PackedFloat32Array()
@@ -10181,6 +10207,13 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 				hardness = minf(hardness, h)
 				stopped = true
 				res.stopped = true
+	if not detached and not hit.get("pure_edge",false) and type=="edge" and has_meta(&"ord_iron_coat"):
+		var patch_owner: Variant = get_meta(&"ord_iron_coat")
+		if is_instance_valid(patch_owner) and patch_owner.turn_edge(self,part,lp,J):
+			type = "blunt"
+			stopped = true
+			res.stopped = true
+			res["iron_coat"] = true
 	var bleed_before := part.bleed
 	var artery_before_seal := part.artery
 	var hp_before_seal := part.hp
@@ -12827,7 +12860,7 @@ func _blast_plates(part: VoxelPart, at_b: Vector3, power: float, radius: float, 
 				facing = clampf(pt.normalized().dot(to_b.normalized()), 0.0, 1.0)
 			var f := pow(1.0 - d_w / radius, 1.5) * (0.25 + 0.75 * facing)
 			ad.wear[i] += power * f * BLAST_PLATE_WEAR
-			var limit := _tanned_wear(ad,i,thr) if ad.has("tanned_cells") else thr
+			var limit := _tanned_wear(ad,i,thr) if ad.has("tanned_cells") or ad.has("plumb_cells") else thr
 			if d_w < crater or ad.wear[i] >= limit:
 				_knock_plate(part, ad, i, (basis * -to_b).normalized(), power * f, gone < BLAST_PLATES_FLY)
 				gone += 1

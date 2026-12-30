@@ -262,7 +262,7 @@ func _land(drop: Dictionary, scale_: float) -> void:
 	if not is_instance_valid(p):
 		return
 	var k := float(drop.w.k) * scale_
-	var weight := Knockback.body_mass(f) * float(drop.speed) * Tuning.f("combo.payload_share") * float(cfg.fall_share)
+	var weight := Knockback.body_mass(f) * float(drop.speed) * Tuning.f("combo.payload_share") * float(cfg.fall_share) * f.plumb_response()
 	var J := minf(budget * float(cfg.hit_k), weight) if drop.passes > 0 else budget * float(cfg.hit_k)
 	var h := blow(f, p, at, Vector3.DOWN, J * k, "gravity")
 	if h == null:

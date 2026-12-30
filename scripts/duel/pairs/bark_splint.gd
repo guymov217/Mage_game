@@ -126,6 +126,8 @@ func _knock(h: HitEvent,f: Fighter,p: VoxelPart,result: Dictionary) -> void:
 
 
 func _guard(f: Fighter,count := 1) -> void:
+	if ev.has_meta(&"ord_bloom_patient") and (not is_instance_valid(f) or ev.get_meta(&"ord_bloom_patient")!=f.get_instance_id()):
+		return
 	if not Suture.friendly(self,f) or served.has(f.get_instance_id()):
 		return
 	var cuts := Suture.wounds(f)

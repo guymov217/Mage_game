@@ -5,6 +5,12 @@ const Iron := preload("res://scripts/duel/pairs/iron_sense.gd")
 
 
 static func plate(f: Fighter) -> VoxelPart:
+	if is_instance_valid(f) and f.has_meta(&"ord_iron_coat"):
+		var patch_owner: Variant = f.get_meta(&"ord_iron_coat")
+		if is_instance_valid(patch_owner):
+			var worn: VoxelPart = patch_owner.iron_part(f)
+			if is_instance_valid(worn):
+				return worn
 	if not is_instance_valid(f) or f is Creature:
 		return null
 	for p: VoxelPart in f.parts:

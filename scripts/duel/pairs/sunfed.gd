@@ -50,6 +50,8 @@ func _patient(f: Fighter) -> bool:
 
 
 func _link(f: Fighter) -> void:
+	if ev.has_meta(&"ord_bloom_patient") and (not is_instance_valid(f) or ev.get_meta(&"ord_bloom_patient")!=f.get_instance_id()):
+		return
 	if not _patient(f):
 		return
 	var id := f.get_instance_id()

@@ -18,6 +18,8 @@ func sheltered_bleed(f: Fighter) -> float:
 
 
 func _stitch(f: Fighter,again: bool) -> void:
+	if ev.has_meta(&"ord_bloom_patient") and (not is_instance_valid(f) or ev.get_meta(&"ord_bloom_patient")!=f.get_instance_id()):
+		return
 	var cuts := Suture.wounds(f)
 	if cuts.is_empty() or not Suture.close(cuts[0]):
 		return
@@ -28,6 +30,8 @@ func _stitch(f: Fighter,again: bool) -> void:
 
 
 func _shelter(f: Fighter,q: Dictionary) -> void:
+	if ev.has_meta(&"ord_bloom_patient") and (not is_instance_valid(f) or ev.get_meta(&"ord_bloom_patient")!=f.get_instance_id()):
+		return
 	if not Suture.friendly(self,f) or not occupied(f,q) or q.get("scorched",false):
 		return
 	var id := f.get_instance_id()

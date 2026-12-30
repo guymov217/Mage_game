@@ -26,6 +26,8 @@ func release_look() -> Dictionary:
 
 
 func _friend(f: Fighter) -> bool:
+	if ev.has_meta(&"ord_bloom_patient") and (not is_instance_valid(f) or ev.get_meta(&"ord_bloom_patient")!=f.get_instance_id()):
+		return false
 	return Stitch.friendly(self,f) and is_instance_valid(f.torso) and not f.torso.missing and not f.is_queued_for_deletion()
 
 

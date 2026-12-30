@@ -53,6 +53,8 @@ func imbue() -> void:
 
 
 func friend_contact(f: Fighter, at: Vector3) -> void:
+	if ev.has_meta(&"ord_bloom_patient") and (not is_instance_valid(f) or ev.get_meta(&"ord_bloom_patient")!=f.get_instance_id()):
+		return
 	var id := f.get_instance_id()
 	if tended.has(id):
 		return

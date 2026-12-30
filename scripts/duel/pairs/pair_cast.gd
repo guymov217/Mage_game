@@ -448,7 +448,7 @@ func thing_ahead(f: Fighter, way: Vector3, look: float) -> Dictionary:
 ## sets his heels against it. A friend goes along, whichever way he was walking.
 func haul(end: RefCounted, way: Vector3, impulse: float, cap: float) -> void:
 	if end.fighter != null:
-		impulse *= home.room.yields(end.fighter)
+		impulse *= home.room.yields(end.fighter) * end.fighter.plumb_response()
 	if impulse <= 0.0 or way.length() < 0.05:
 		return
 	var dt := get_physics_process_delta_time()

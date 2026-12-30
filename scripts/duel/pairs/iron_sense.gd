@@ -23,6 +23,12 @@ static func iron(c: Node, f: Fighter) -> bool:
 
 
 static func armour(f: Fighter) -> VoxelPart:
+	if is_instance_valid(f) and f.has_meta(&"ord_iron_coat"):
+		var patch_owner: Variant = f.get_meta(&"ord_iron_coat")
+		if is_instance_valid(patch_owner):
+			var worn: VoxelPart = patch_owner.iron_part(f)
+			if is_instance_valid(worn):
+				return worn
 	for p: VoxelPart in f.parts:
 		if is_instance_valid(p) and not p.severed and not p.missing:
 			for plate: Dictionary in p.get_meta(&"armor", []):

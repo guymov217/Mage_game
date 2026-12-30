@@ -71,6 +71,17 @@ func over() -> bool:
 
 ## A blow inside the budget of the whole cast: whatever the form throws, one body never takes more than one Bolt carries.
 func blow(f: Fighter, part: VoxelPart, at: Vector3, way: Vector3, J: float, school: String, kind := "blunt", heat := 0.0) -> HitEvent:
+	# A living lottery can be aimed again after the quote. Check the
+	# current owner before the native result reserves any impact budget.
+	if has_meta(&"rolled_receipt") and get_meta(&"rolled_receipt") in ["life+chaos","chaos+life"]:
+		if not is_instance_valid(f) or not is_instance_valid(source) or f==source:
+			return null
+		if f is Creature:
+			var owner_seat := int((f as Creature).memory.get("summoner",-1))
+			if owner_seat>=0 and (owner_seat==source.slot or SpellHits.teammate(owner_seat,source)):
+				return null
+		elif friend(f):
+			return null
 	J = minf(J, left_for(f))
 	if J <= 0.05 or not is_instance_valid(part):
 		return null
@@ -122,7 +133,7 @@ func near(at: Vector3, r: float, own := false) -> Array:
 func carry(f: Fighter, v: Vector3, mps2: float, dt: float) -> bool:
 	var beast := f is Creature
 	var now := f.torso.linear_velocity.slide(UP)
-	var dv := (v.slide(UP) - now).limit_length(mps2 * dt * float(home.room.yields(f)))
+	var dv := (v.slide(UP) - now).limit_length(mps2 * (f.plumb_response() if "gravity" in [spec.subject,spec.payload] else 1.0) * dt * float(home.room.yields(f)))
 	var next := now + dv
 	if not beast and f.on_ground and f.state == "stand" and next.length() > 0.2:
 		if not thing_ahead(f, next.normalized(), 0.35).is_empty():

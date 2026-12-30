@@ -193,7 +193,7 @@ func _travel(q: Dictionary,dt: float) -> void:
 	var wanted := minf(float(cfg.pull_mps),(delta.length()-stop)*8.0)
 	var closing := f.torso.linear_velocity.dot(direction)
 	var power := Tuning.f("combo.payload_share")*clampf(sqrt(float(q.k)*spec.power),0.47,1.0)
-	var dv := minf(maxf(0.0,wanted-closing),float(cfg.pull_mps2)*power*dt)
+	var dv := minf(maxf(0.0,wanted-closing),float(cfg.pull_mps2) * f.plumb_response()*power*dt)
 	if dv>0.0:
 		_impulse(f,direction*dv)
 		note("snap",direction)
