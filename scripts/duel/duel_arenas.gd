@@ -1,7 +1,7 @@
 extends RefCounted
 ## All network arena IDs are data, never resource paths supplied by a peer.
 ## First-time lake play is casual while the environmental rule is playtested.
-const VERSION := 7 # The social rotation now includes Bell Market.
+const VERSION := 8 # The social courtyard is furnished: an older room has other props.
 const COOP_WAVES := 10
 const COLLEGES := ["alchemy_lab", "greenhouse", "graveyard"]
 const EXHIBITS := COLLEGES + ["bell_market"]

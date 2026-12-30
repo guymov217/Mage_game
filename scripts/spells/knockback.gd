@@ -1221,23 +1221,27 @@ func _flights(dt: float) -> void:
 		var before: Vector3 = fl.v
 		if fl.has("thrower") and not fl.has("helped") and not gripped(f) and PartyThrow.recover(f):
 			fl.helped = true
+		var recent := false
 		if fl.has("thrower") and not fl.has("landed") and not fl.has("slammed"):
 			# A hand often meets the wall a step before the torso. Remember
 			# the approaching speed briefly while the joints absorb the blow.
-			var recent := float(fl.age) - float(fl.get("approach", 0.0)) <= 0.11
+			recent = float(fl.age) - float(fl.get("approach", 0.0)) <= 0.11
 			if Vector2(before.x, before.z).length() >= 2.4 and (not recent or before.length() >= (fl.launch as Vector3).length()):
 				fl.launch = before
 				fl.approach = fl.age
 				recent = true
-			if recent:
-				var hit := PartyThrow.contact(f, fl.launch)
-				if not hit.is_empty():
-					fl.slammed = true
-					fl.landed = true
-					PartyThrow.rebound(f, hit.normal, hit.speed)
-					hits.append({"f":f,"what":hit.wall,"part":hit.part,"at":hit.body_at,"wall_at":hit.at,"speed":hit.speed,"J":body_mass(f)*float(hit.speed),"slam":true})
-					PartyThrow.show_slam(hit.at, hit.normal, hit.speed)
-					wall_slam.emit(hit.at, hit.normal, hit.speed)
+		# Furniture first: what he breaks is not a wall to bounce off.
+		if not fl.has("slammed") and not gripped(f) and _meet_furniture(f, fl, fl.launch if recent else before, dt):
+			continue
+		if recent and not PartyThrow.open_touch(fl.struck):
+			var hit := PartyThrow.contact(f, fl.launch)
+			if not hit.is_empty():
+				fl.slammed = true
+				fl.landed = true
+				PartyThrow.rebound(f, hit.normal, hit.speed)
+				hits.append({"f":f,"what":hit.wall,"part":hit.part,"at":hit.body_at,"wall_at":hit.at,"speed":hit.speed,"J":body_mass(f)*float(hit.speed),"slam":true})
+				PartyThrow.show_slam(hit.at, hit.normal, hit.speed)
+				wall_slam.emit(hit.at, hit.normal, hit.speed)
 		if speed > 3.5 and not fl.has("slammed"):
 			_strike_props(f, fl, vel, before)
 			_strike_wizards(f, fl, vel)
@@ -1395,13 +1399,35 @@ func _flight_contacts(f: Fighter, vel: Vector3, mask: int) -> Array:
 	return found
 
 
+## A table or a cabinet of the social courts, once a flight each. True when it
+## gave way: he flies on through it, slower, and lands (or meets a wall) after.
+func _meet_furniture(f: Fighter, fl: Dictionary, incoming: Vector3, dt: float) -> bool:
+	var hit := PartyThrow.meet_furniture(f, incoming, fl.struck, dt)
+	if hit.is_empty():
+		return false
+	hits.append({"f":f, "what":hit.wall, "id":(hit.wall as Object).get_instance_id(), "part":hit.part, "source_part":hit.part, "body_at":hit.body_at,
+		"at":hit.at, "normal":hit.normal, "speed":hit.speed, "J":hit.J, "furniture":true, "broken":hit.smashed, "prop":true})
+	Sfx.play("thud", hit.at, clampf(float(hit.J) / Tuning.f("knockback.prop_sound_J"), 0.5, 1.0))
+	impact.emit(f, hit.wall, hit.J)
+	if not hit.smashed:
+		return false
+	var way := PartyThrow.carry_on(f, hit.incoming, hit.normal)
+	fl.v = way
+	fl.peak = way.length()
+	if fl.has("launch"):
+		fl.launch = way
+		fl.approach = fl.age
+	return true
+
+
 func _strike_props(f: Fighter, fl: Dictionary, vel: Vector3, before: Vector3) -> void:
 	var found := _flight_contacts(f,vel,VoxelPart.LAYER_WORLD)
 	var M := body_mass(f)
 	var sp := maxf(vel.length(), before.length())
 	for r: Dictionary in found:
 		var b = r.get("collider")
-		if not (b is Breakable) or (b as Breakable).broken or (fl.struck as Dictionary).has((b as Breakable).get_instance_id()):
+		if not (b is Breakable) or (b as Breakable).broken or (fl.struck as Dictionary).has((b as Breakable).get_instance_id()) \
+				or (b as Breakable).is_in_group(PartyThrow.FURNITURE):   # (its own contact rule: _meet_furniture)
 			continue
 		(fl.struck as Dictionary)[(b as Breakable).get_instance_id()] = true
 		var J := Tuning.f("knockback.impact_J_k") * M * sp
