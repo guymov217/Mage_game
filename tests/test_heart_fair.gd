@@ -1,0 +1,119 @@
+extends "res://tests/test_hints.gd"
+## The Heart of the Pot keeps the promises its hints make to a hand that is not perfect (docs/tech/heart_input_he.md): what is sent
+## off inside the gold ring strikes, "No clear shot" is said only when there is none, and a tree that has turned its heart away
+## waits until he has come round. The whole fights are played by heart_person.gd, one process each.
+
+
+func _tree() -> CreatureDirector:
+	var d := await _open("pot_heart",6)
+	_calm(d)
+	await _steps(0.2)
+	return d
+
+
+## A stone let go inside the ring, beside its middle, high or low, flat or lobbed, strikes the root; outside the ring it is his own miss.
+func test_inside_the_ring_strikes() -> void:
+	for row: Array in [[Vector2(0.0,0.75),true],[Vector2(0.7,0.0),true],[Vector2(-0.5,0.5),true],[Vector2(0.0,3.4),false]]:
+		var d := await _tree()
+		var at: Vector3 = d.clue.focus()
+		_look(d,at)
+		await _steps(0.1)
+		var cam := d.yard.magister
+		var to := cam.global_position.direction_to(at)
+		var side := UP_.cross(to).normalized()
+		var r: float = d.clue.step.wide
+		var beside: Vector3 = at+(side*row[0].x+to.cross(side)*row[0].y)*r
+		var far := cam.global_position+cam.global_position.direction_to(beside)*30.0
+		var led: Dictionary = d.clue.lead(d.hand(),far,20.0)
+		t.eq(not led.is_empty() and led.to.distance_to(at) < 0.15,row[1],"let go at %s of the ring" % row[0])
+		var was: Array = d.clue.step.done.duplicate(true)
+		for lob: bool in [false,true]:
+			var ev := CastEvent.new()
+			ev.spec = SpellSpec.new()
+			ev.spec.subject = "telekinesis"
+			ev.spec.form = "bolt"
+			ev.spec.radius_m = 0.5
+			ev.spec.speed_mps = 26.0
+			ev.spec.power = 0.6
+			ev.spec.copies = 1
+			ev.spec.arc = lob
+			ev.stroke = Stroke.new()
+			ev.tip = d.hand()
+			ev.lock_point = far
+			ev.aim_dir = ev.tip.direction_to(far)
+			d.projectiles.launch(ev)
+			for i in 90:
+				await get_tree().physics_frame
+				_calm(d)
+			if d.clue.step.done != was:
+				break
+			t.check(not row[1],"a %s spell sent off inside the ring counts" % ("lobbed" if lob else "flat"))
+		t.eq(d.clue.step.done != was,row[1],"it counted")
+		await _close(d)
+
+
+const UP_ := Vector3.UP
+
+
+## The words "no clear shot" are said only while something stands in the way of a spell as wide as a fist, wherever he stands.
+func test_no_clear_shot_is_true() -> void:
+	var d := await _tree()
+	var a := d.active[0]
+	var Acts := d.Boss.Green.Acts
+	d.Boss.Green._lift(a,0)
+	var said := 0
+	var free := 0
+	for i in 16:
+		var p: Vector3 = Vector3(a.memory.crown.x,0.0,a.memory.crown.z)+Vector3.FORWARD.rotated(UP_,TAU*i/16.0)*6.4
+		if maxf(absf(p.x),absf(p.z)) > 9.0:
+			continue
+		a.memory.guard_at = INF
+		a.memory.thirst_until = a.age+30.0
+		await _go(d,p)
+		_calm(d)
+		var s: Dictionary = d.Clue.next(d)
+		var at: Vector3 = a.part_target("heart")
+		var clear := false
+		for lift: float in [0.0,0.25,0.5,0.75]:
+			var from: Vector3 = d.hand()+UP_*lift
+			var hit: Dictionary = d.projectiles._sweep(from,at-from,0.28,d.projectiles._parts(d.wizard.f),false)
+			clear = clear or hit.get("actor") == a and hit.get("part") in ["heart","glass_pot"]
+		if (s.via as Array).is_empty():
+			free += 1
+			t.check(clear,"he is told to strike from %s and can" % p.snappedf(0.1))
+		else:
+			said += 1
+			t.check(not clear,"he is sent on from %s, and could not strike" % p.snappedf(0.1))
+	t.check(said > 0 and free > 0,"both are met on the way round (%d, %d)" % [said,free])
+	await _close(d)
+
+
+## It has turned its heart away. It does not turn again before he has come round and had it in his line, and the opening waits for
+## him meanwhile, but not for ever.
+func test_the_tree_waits_for_him() -> void:
+	var d := await _tree()
+	var a := d.active[0]
+	var m := a.memory
+	var g: Dictionary = Ground.cfg("pot_heart").guard
+	m.beat = 1
+	m.heart_hits = 1
+	m.torn = 1
+	d.Boss.Green._lift(a,0)
+	t.eq(m.stage,1,"it thirsts")
+	var turned := 0
+	var was := ""
+	var from := a.age
+	var long: float = m.thirst_until-a.age
+	var kept: Vector3 = d.player()
+	while m.stage == 1 and a.age-from < 60.0:
+		m.beat_at = a.age+9.0
+		a.next_attack = a.age+9.0
+		await get_tree().physics_frame
+		if m.guard == "turn" and was != "turn":
+			turned += 1
+		was = m.guard
+	t.check(turned == 1,"it turns once, and not again while he has not come round (%d)" % turned)
+	t.check(kept.distance_to(d.player()) < 1.0,"he stood where he was")
+	var lasted: float = a.age-from
+	t.check(lasted > long+float(g.longer_s) and lasted < long+float(g.longer_s)+float(g.owed_s)+0.5,"the opening waited for him, %.1f s, and ended" % lasted)
+	await _close(d)

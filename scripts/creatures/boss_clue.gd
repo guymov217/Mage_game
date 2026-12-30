@@ -27,6 +27,7 @@ var pulls := 0                  # threads that came by themselves since the last
 var refusals := 0               # blows that did not count, each of them answered (tests)
 var threads := 0                # threads drawn (tests)
 var thread := {}                # the one on its way: {path, long, t, k}
+var drift := Vector3.ZERO       # how the marked place moves now, m/s
 var _done: Variant = null
 var _grace := -INF
 var _counted := -1              # the cast that has done something: what is left of it is no wrong try
@@ -152,6 +153,27 @@ func refuse(at: Vector3, s: Dictionary) -> void:
 		_sparks.append([at+back*0.12,(side+back*0.5)*float(w.side_mps)*(0.6+0.4*absf(sin(i*3.7))),0.0])
 
 
+## The ring promises that a spell sent off inside it strikes the place it stands round. So the spell he lets go there flies to
+## that place, and to where it will have swung by then. Outside the ring, without one, or in the Master's trials his aim is
+## his own. `point`: where his crosshair lies. Returns {from, to}, or {} when it is left as he aimed it.
+func lead(tip: Vector3, point: Vector3, mps: float, thick := 0.28) -> Dictionary:
+	var at: Vector3 = step.get("at",Vector3.INF)
+	if d.difficulty == "hard" or d.finished or not at.is_finite() or step.shut or step.walk or not (step.via as Array).is_empty() \
+			or not point.is_finite():
+		return {}
+	var eye: Vector3 = d.yard.magister.global_position
+	var far := maxf(0.5,at.distance_to(eye))
+	var r := float(step.wide)*clampf(far/9.0,1.0,1.7)
+	if eye.direction_to(point).angle_to(eye.direction_to(at)) > atan2(r,far):
+		return {}
+	at += (drift*tip.distance_to(at)/maxf(mps,1.0)).limit_length(0.7)
+	for a: Creature in d.active:
+		if a.cid == "pot_heart":
+			var way: Dictionary = d.Boss.Green.Acts.line(a,tip,at,thick)
+			return {"from":way.from,"to":way.to}
+	return {"from":tip,"to":at}
+
+
 func _sound(name_: String, at: Vector3, db := 0.0) -> void:
 	if SoundDirector.current != null:
 		SoundDirector.current.play(name_,at,"",db)
@@ -201,6 +223,8 @@ func advance(dt: float) -> void:
 	if _done == null:
 		_done = step.done.duplicate(true)
 		_next_pull = float(cfg("stuck").beaten_s) if d.guide.losses > 0 else float(cfg("stuck").first_s)
+	var moved := (step.at as Vector3)-(was.at as Vector3) if not was.is_empty() and (was.at as Vector3).is_finite() and (step.at as Vector3).is_finite() else Vector3.INF
+	drift = drift.lerp(moved/maxf(dt,0.001),1.0-exp(-dt*12.0)) if moved.is_finite() and moved.length() < 8.0*dt+0.02 else Vector3.ZERO
 	stuck += dt
 	if step.done != _done:
 		if _more(step.done,_done):

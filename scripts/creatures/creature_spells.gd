@@ -230,6 +230,13 @@ func _execute(ev: CastEvent, source: Creature = null, target := Vector3.ZERO, or
 	var generation := _epoch
 	var focus := target if enemy else ev.lock_point
 	var axis := tip.direction_to(target) if enemy else ev.aim_dir
+	var led := {}   # (what is sent off inside the gold ring goes to its middle, along the line that was found open, not lobbed over it)
+	if not enemy and spec.form == "bolt" and ev.stroke != null and is_instance_valid(director.clue):
+		led = director.clue.lead(tip,focus,spec.speed_mps,spec.radius_m*float(_cfg.bolt_core))
+		if not led.is_empty():
+			tip = led.from
+			focus = led.to
+			axis = tip.direction_to(focus)
 	if not enemy and spec.form=="bolt" and director.yard.name=="Observatory":
 		axis = preload("res://scripts/creatures/storm_boss.gd").bend(director.active,tip,axis)
 	if enemy and not origin.is_finite() and source.has_meta(&"ord_sleeve") and spec.form in ["bolt","beam","burst"]:
@@ -258,7 +265,7 @@ func _execute(ev: CastEvent, source: Creature = null, target := Vector3.ZERO, or
 				var carry: Vector3 = Grammar.extras(spec).get("carry_lateral", Vector3.ZERO)
 				var velocity: Vector3 = aim * spec.speed_mps + (carry.rotated(Vector3.UP,PI) if enemy else carry)
 				var g := 0.0
-				if spec.arc:
+				if spec.arc and led.is_empty():
 					g = float(_cfg.arc_gravity)
 					velocity.y += 0.5 * g * distance / maxf(spec.speed_mps, 0.1)
 				var r := spec.radius_m * float(_cfg.bolt_core)

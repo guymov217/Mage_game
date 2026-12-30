@@ -66,7 +66,7 @@ static func press(a: Creature, phase: int, open := false, skip := [], base := Ve
 	var last := strike(a,row,base)
 	var rests: Array = cfg.rest_s
 	var rest := float(cfg.open_rest_s) if open else float(rests[clampi(phase,0,rests.size()-1)])
-	m.beat_at = a.age+last+float(row.get("busy_s",row.active))+rest*float(Ground.tier(a).rest_k)
+	m.beat_at = a.age+last+float(row.get("busy_s",row.active))+rest*float(Ground.tier(a).rest_k)+float(Ground.gentle(a).get("rest_s",0.0))
 	return id
 
 

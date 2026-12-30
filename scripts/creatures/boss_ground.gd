@@ -75,6 +75,11 @@ static func tier(boss: Creature) -> Dictionary:
 	return tiers.get("hard" if boss.director.difficulty == "hard" else "story")
 
 
+## What a boss's own row (`story`) takes off its blows in the story: `J` times their strength, `rest_s` more between them.
+static func gentle(boss: Creature) -> Dictionary:
+	return {} if boss.director.difficulty == "hard" else cfg(boss.cid).get("story",{})
+
+
 ## One danger. `row` is an attack of living_bosses.json; `where` overrides its shape (at, dir, r0, r1, half, spin, track).
 func open(row: Dictionary, where: Dictionary) -> Dictionary:
 	var k := tier(a)
@@ -87,7 +92,7 @@ func open(row: Dictionary, where: Dictionary) -> Dictionary:
 	var limp := 1.0/legs(d)
 	h.tell = maxf(float(h.tell)*float(k.tell_k),float(cfg("rules").tell_floor_s))*limp+float(h.wait)
 	h.lock = float(h.lock)*limp
-	h.J = float(h.J)*float(k.damage_k)
+	h.J = float(h.J)*float(k.damage_k)*float(gentle(a).get("J",1.0))
 	h.born = _clock
 	h.age = 0.0
 	h.phase = "tell"

@@ -257,6 +257,7 @@ static func _lift(a: Creature, slot: int) -> void:
 		Life.of(a).lash(m.anchors[slot].global_position-a.pos(),0.8)
 		return
 	m.stage = 1
+	m.turns = 0
 	m.lifted = slot
 	Acts.sunk(a)
 	# (the first time it only hangs there, thirsty, and holds still: it turns its heart away from the second on)
@@ -264,6 +265,7 @@ static func _lift(a: Creature, slot: int) -> void:
 	m.beat_at = maxf(float(m.beat_at), a.age + float(Ground.cfg("pot_heart").open_rest_s))
 	m.thirst_until = a.age + Acts.thirst(a,float(_data.mechanic.thirst_s)) + Acts.drier(a)
 	m.thirst_from = a.age
+	m.owed = float(Ground.cfg("pot_heart").guard.owed_s)
 	a.director.flash(m.anchors[slot].global_position, LEAF, 0.65)
 	Life.of(a).hang(m.thirst_until-a.age)
 	if Acts.thin(a):
@@ -406,6 +408,9 @@ static func turn(a: Creature, dt: float) -> void:
 	match String(m.guard):
 		"":
 			_spin_to(a,m.facing,dt)
+			# It turns again only after he has come round and had a fair look at its heart.
+			if int(m.get("turns",0)) > 0 and is_finite(float(m.guard_at)) and Acts.on(a) and not Acts.open_line(a,a.part_target("heart")):
+				m.guard_at = maxf(float(m.guard_at),a.age+float(g.chance_s))
 			if a.age >= float(m.guard_at) and is_finite(a.next_attack):
 				m.guard = "tell"
 				m.guard_from = a.age
@@ -421,6 +426,7 @@ static func turn(a: Creature, dt: float) -> void:
 			_spin_to(a,m.facing,dt)
 			if a.age-float(m.guard_from) >= float(g.tell_s):
 				m.guard = "turn"
+				m.turns = int(m.get("turns",0))+1
 				m.guard_from = a.age
 				m.guard_yaw = m.facing
 				if m.lifted >= 0:
@@ -461,13 +467,16 @@ static func pressure(a: Creature) -> void:
 		Ground.of(a).end("root_arms")   # (the sweeping roots go slack with the one he tore out)
 		if int(m.heart_hits) < int(Ground.cfg("pot_heart").guard.from_hit) and Acts.on(a):
 			return   # (the first opening is his: nothing strikes while he looks for what has changed)
-	Beats.press(a,int(m.heart_hits),open,Ground.cfg("pot_heart").open_skip if open and not Acts.crowned(a) else [],Vector3(m.crown.x,0.0,m.crown.z))
+	var struck := Beats.press(a,int(m.heart_hits),open,Ground.cfg("pot_heart").open_skip if open and not Acts.crowned(a) else [],Vector3(m.crown.x,0.0,m.crown.z))
+	if struck != "" and open and Acts.on(a) and not Acts.open_line(a,a.part_target("heart")):
+		m.beat_at += float(Ground.gentle(a).walk_s)   # (he is running round it: he gets the steps between two blows)
 
 
 static func tick(a: Creature, dt: float) -> void:
 	_update_move(a)
 	Acts.step(a)
 	Acts.light(a)
+	Acts.waits(a,dt)
 	pressure(a)
 	var m := a.memory
 	var d = a.director
