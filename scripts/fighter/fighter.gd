@@ -1414,6 +1414,9 @@ func _hold_elbow(side: String, want_bend: float, on: bool, dt: float, rate := EL
 	if not (fore.joint is Generic6DOFJoint3D) or fore.severed or upper.severed or fore.hanging or upper.hanging or bool(fore.get_meta("elbow_locked", false)):
 		return
 	var j: Generic6DOFJoint3D = fore.joint
+	if fore.has_meta(&"ord_straight"):
+		on = true
+		want_bend = 0.0
 	var held = fore.get_meta("elbow_set") if fore.has_meta("elbow_set") else null
 	if not on:
 		if held != null:
@@ -3583,7 +3586,7 @@ func off_hand_free() -> bool:
 
 ## A bone of that arm broken: it hangs, and its hand holds nothing (user).
 func arm_broken(side: String) -> bool:
-	return arm[side].upper.fractured or arm[side].fore.fractured
+	return (arm[side].upper.fractured and not arm[side].upper.has_meta(&"ord_fracture_support")) or (arm[side].fore.fractured and not arm[side].fore.has_meta(&"ord_fracture_support"))
 
 ## Whether `part` is a bone of one of his arms.
 func is_arm_part(part: VoxelPart) -> bool:
@@ -3607,7 +3610,7 @@ func sturdy_giant_limb(part: VoxelPart) -> bool:
 func leg_broken(side: String) -> bool:
 	var t: VoxelPart = by_name.get("thigh" + side)
 	var s: VoxelPart = by_name.get("shin" + side)
-	return (t != null and t.fractured) or (s != null and s.fractured)
+	return (t != null and t.fractured and not t.has_meta(&"ord_fracture_support")) or (s != null and s.fractured and not s.has_meta(&"ord_fracture_support"))
 
 ## How much of its strength the arm has, 0..1: what is left of its two parts (VoxelPart.function),
 ## on a curve that keeps a hurt arm of use (one fair blow cost an arm three quarters of its
@@ -4940,6 +4943,8 @@ func control(dt: float, inp_in: Dictionary) -> void:
 	# A giant over a man a third his size bends at the hips, and his knees give half what a
 	# man's do to a low blow (sunk on them as deep, the cyclops sat on its heels with a leg out
 	# wide: the capsule art, user). Bent down to a grip on the sand, as far as a man.
+	if not rising and has_meta(&"ord_braced_knee"):
+		crouch = 0.0
 	var crouch_h: float = minf(crouch, maxf(low_hand * 0.45, stoop)) if S >= 1.3 and not rising and not inp.get("crouch", false) else crouch
 	var one_leg: bool = minf(leg_l, leg_r) < 0.1
 	var leg_flinch := 1.0
@@ -5061,6 +5066,10 @@ func control(dt: float, inp_in: Dictionary) -> void:
 			move_world *= float(bark_limitation.stride_rate(self))
 	if has_meta(&"ord_sunfed"):
 		move_world *= clampf(float(get_meta(&"ord_sunfed")),0.0,1.0)
+	if has_meta(&"ord_brace_joint"):
+		var force_limitation: Variant = get_meta(&"ord_brace_joint")
+		if is_instance_valid(force_limitation):
+			move_world *= float(force_limitation.stride_rate(self))
 	if has_meta(&"ord_lit_half"):
 		var lamp_side: Variant = get_meta(&"ord_lit_half")
 		if is_instance_valid(lamp_side):
@@ -5158,7 +5167,7 @@ func control(dt: float, inp_in: Dictionary) -> void:
 		torso.apply_central_impulse(Vector3(ix.x, 0, ix.y))
 		if sprint:
 			stamina_use += 10.0 * dt
-		if inp.get("jump", false) and stamina > 15.0 and not has_meta(&"ord_drag_root"):
+		if inp.get("jump", false) and stamina > 15.0 and not has_meta(&"ord_braced_knee") and not has_meta(&"ord_drag_root"):
 			# (A man's jump: at 5 it went up a metre and more and hung there; at 3.8 it barely left the
 			# sand, user.)
 			torso.apply_central_impulse(Vector3(0, total_mass * JUMP_V * maxf(0.3, leg_avg), 0))
@@ -5362,7 +5371,7 @@ func control(dt: float, inp_in: Dictionary) -> void:
 			f *= legs_loose_k   # (thrown: Knockback)
 		# A bone of the leg broken through: it is not driven (the muscle cannot move what the bone
 		# no longer holds), only held loosely; he hops on the other.
-		if thigh.fractured or shin.fractured:
+		if leg_broken(side):
 			f = 0.03
 		var kicking = side == kick_side and kick_timer > 0.0
 		var l1 := 8 * V * S
@@ -5444,6 +5453,8 @@ func control(dt: float, inp_in: Dictionary) -> void:
 			var k := PD.smooth(0.3, 0.9, rise_t)
 			thigh_q = Quaternion(Vector3(1, 0, 0), -0.75).slerp(thigh_q, k)
 			bend = 1.6 * (1.0 - k) + bend * k
+		if standing and shin.has_meta(&"ord_straight"):
+			bend = 0.0
 		_leg_end(side, thigh, shin, thigh_q, bend, f, leg_f, kicking, standing, grounded, rising, not hit.is_empty(), ground_y, dt)
 
 	# ----- Arms and weapons -----
@@ -6955,7 +6966,7 @@ func _drive_arm(side: String, inp: Dictionary, live: bool, power: bool, stam_f: 
 	# A bone of the arm broken through: nothing drives it, the muscle only holds it loosely to
 	# him (the upper arm in to his side while it is whole, the forearm hanging from the elbow as
 	# it will): it flops as he moves, and still knocks against him rather than through him.
-	if upper.fractured or fore.fractured:
+	if arm_broken(side):
 		if fore.has_meta("elbow_set"):
 			_hold_elbow(side, 0.0, false, dt)
 		if not upper.fractured:
@@ -9912,6 +9923,10 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 	var keep_conc := concussion
 	var cracked_before := skull_cracked
 	var type: String = hit.get("type", "blunt")
+	if type=="blunt" and not hit.has("chip") and part.has_meta(&"ord_lens") and float(hit.get("impulse",0))>0.0:
+		var socket_owner: Variant = part.get_meta(&"ord_lens")
+		if is_instance_valid(socket_owner):
+			socket_owner.bump(self,part,hit.get("point",part.global_position))
 	var hardness: float = hit.get("hardness", 0.3)
 	var sharpness: float = hit.get("sharpness", 0.0)
 	var heavy: float = clampf(hit.get("heavy", 0.0), 0.0, 1.0)
@@ -10002,11 +10017,21 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		if is_instance_valid(bore_actor):
 			bore_actor.bore_contact(self,part,bore_event,hit)
 	var near := [] if detached else _armor_near(part, lp, V * S * 1.7)
+	if not detached and part.has_meta(&"transmute_locked"):
+		var seal_gem: Variant = part.get_meta(&"transmute_locked")
+		if is_instance_valid(seal_gem) and seal_gem.turn_edge(part,near,type,J):
+			res.blocked = true
+			res.armor = true
+			res.armor_mat = "emerald"
+			return res
 	var armor_f := 1.0   # what the armour left of the blow (the cap on a blow shrinks with it)
 	var stopped := false   # an edge or a point the plate took: only its weight goes on, as a blunt blow
 	if not near.is_empty():
 		var a0: Dictionary = near[0][0]
 		var facing := String(a0.mat)
+		if a0.get("emerald_cells",{}).has(near[0][1]):
+			facing = "emerald"
+			res["emerald_hit"] = true
 		if a0.has("kiln_cells") and a0.kiln_cells.has(near[0][1]) and fired_material == "clay":
 			facing = "clay"
 		# The wisp changes only the leased cells. Never affect replacement armour.
@@ -10122,6 +10147,8 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 				stopped = true
 				res.stopped = true
 	var bleed_before := part.bleed
+	var artery_before_seal := part.artery
+	var hp_before_seal := part.hp
 	if cloth_hook.is_valid():
 		_cloth_ctx = {"type": type, "lp": lp, "ld": ld, "la": la, "J": J, "hardness": hardness, "sharpness": sharpness}
 	var dmg := 0.0
@@ -10709,6 +10736,11 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 	res.part_name = part.part_name
 	if cloth_hook.is_valid() and not _cloth_ctx.is_empty():
 		cloth_hook.call(self, part, hit, res, _cloth_ctx)
+	if not detached and type in ["edge","point"] and has_meta(&"ord_life_seal") and not hit.get("ord_closed_cut",false) and (part.bleed>bleed_before or part.artery>artery_before_seal):
+		var seal_owner: Variant = get_meta(&"ord_life_seal")
+		if is_instance_valid(seal_owner):
+			var seal_injury := minf(float(res.dmg),maxf(0.0,hp_before_seal-part.hp))
+			seal_owner.fresh_cut(self,part,seal_injury,Vector2(bleed_before,artery_before_seal))
 	hit_taken.emit(self, res)
 	return res
 

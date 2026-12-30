@@ -299,6 +299,10 @@ func _flush_note() -> void:
 
 ## A blow of `J` (N s) at the point `at` (world), going the way of `dir`. True when it did anything.
 func struck(at: Vector3, J: float, dir: Vector3) -> bool:
+	if has_meta(&"transmute_locked") and not broken:
+		var sealed_prop: Variant = get_meta(&"transmute_locked")
+		if is_instance_valid(sealed_prop) and sealed_prop.defend_prop(self,J):
+			return false
 	if broken or J < J_MIN:
 		return false
 	if has_meta(&"joint_rust") and is_instance_valid(get_meta(&"joint_rust")) and get_meta(&"joint_rust").rust_ready(self):

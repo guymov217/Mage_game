@@ -144,6 +144,8 @@ static func spawn(holder: Node3D, at: Vector3, face_to: Vector3, robe_: Color, s
 ## (duel core, package B) Space ("קפיצה"): one jump on his next step (Fighter's own jump: input "jump"). Refused in the air,
 ## down, dashing, or while a rune's control takes his dodge (ice's root: data/runes.json "takes"). Returns whether it was taken.
 func jump() -> bool:
+	if is_instance_valid(f) and f.has_meta(&"ord_braced_knee"):
+		return false
 	if is_instance_valid(f) and f.has_meta(&"ord_back_rider"):
 		return false
 	if is_instance_valid(f) and (f.has_meta(&"ord_heavy_drop") or f.has_meta(&"ord_drag_root")):

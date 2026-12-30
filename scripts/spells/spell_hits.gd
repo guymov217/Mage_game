@@ -290,6 +290,12 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 		h.impulse = float(h.impulse) * wet_k
 		push_J *= wet_k
 	var res: Dictionary = {}
+	if float(h.impulse)>0.0 and ev.kind in ["blunt","push"] and ev.radius_m<=0.0:
+		const GemSocket := preload("res://scripts/duel/pairs/emerald_socket.gd")
+		if not ev.has_meta(&"school_trial"):
+			GemSocket.focus(ev,f,part,h.point,null)
+		if ev.get_meta(&"ord_emerald_plug",0)==part.get_instance_id():
+			h.chip["emerald_plug"] = true
 	if float(h.impulse) > 0.0:
 		# (The whole blow pushes him, robe or not: the push is taken before the clothes' share, so a hit the robe soaks
 		# still moves him. Every hit pushes him: docs/tech/knockback.md; blasts: HitQueue.push_area; the push follows the
@@ -315,6 +321,8 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 		h.chip.shape = "slice"
 		h.chip.crimson = true
 	var cautery := ev.has_meta(&"char_s") and float(h.impulse) > 0.0
+	if f.has_meta(&"ord_life_seal") and (cautery or ev.has_meta(&"gift_close")):
+		h["ord_closed_cut"] = true
 	var previous := Vector2(part.bleed, part.artery) if cautery else Vector2.ZERO
 	# A queued hit must measure only its own fresh blood, even within a burst.
 	if ev.kind == "cut" and (ev.has_meta(&"edge_stamp") or ev.has_meta(&"sew_owner") or part.has_meta(&"edge_flow")):

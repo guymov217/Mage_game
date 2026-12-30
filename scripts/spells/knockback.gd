@@ -263,6 +263,9 @@ static func _hit(k: Knockback, ev: HitEvent, f: Fighter, part: VoxelPart, J: flo
 	var airborne := f.alive and f.in_air()
 	var wk := ward_k(f, dir)
 	var P := hit_P(J, ek, airborne, wk)
+	if ev.get_meta(&"ord_emerald_plug",0)==part.get_instance_id() and P!=0.0:
+		var focused := minf(absf(P)*Tuning.f("combo.emerald_lens.focus"),body_mass(f)*Tuning.f("combo.max_push"))
+		P = signf(P)*maxf(absf(P),focused)
 	if P < 0.0:
 		dir = -dir
 	var flat := Vector3(dir.x, 0.0, dir.z)

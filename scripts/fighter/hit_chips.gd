@@ -195,6 +195,15 @@ static func _chips(f: Fighter, part: VoxelPart, h: Dictionary, at: Vector3, exit
 	for i in own:
 		skip[int(i)] = true
 	var layers := 1 + int(floor(dmg * Tuning.f("chip.depth_vox_per_dmg")))
+	if h.chip.get("emerald_plug",false):
+		# Keep the existing target count and limb floor. Only the sample changes.
+		sp = sp.duplicate()
+		sp.u = 0.57
+		sp.w = 0.57
+		sp.a = 1.76
+		sp.deep = 1.68
+		sp.jit = 0.14
+		res.chip["emerald_plug"] = true
 	var ldn := ld
 	var thick := 2.0 * (absf(ldn.x) * part.half_ext.x + absf(ldn.y) * part.half_ext.y + absf(ldn.z) * part.half_ext.z)
 	var max_a := maxf(vfs * 1.01, Tuning.f("chip.depth_max_share") * thick * float(sp.get("deep", 1.0)))

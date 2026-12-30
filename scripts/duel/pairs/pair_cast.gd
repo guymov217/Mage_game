@@ -275,6 +275,13 @@ func strike(f: Fighter, part: VoxelPart, at: Vector3, way: Vector3, J: float, sc
 		# hit a recessed voxel, cuff or shoulder inside the limb's box.
 		if at.is_equal_approx(part.global_position):
 			at = _comes_in(part, at, way)
+	# High Draw splits Burst into paid lines, each with its own actor.
+	# The first legal native strike claims that body for its own line.
+	if get_meta(&"rolled_receipt","")=="chaos+arcane" and ev.has_meta(&"ord_high_lines"):
+		var winners: Dictionary = ev.get_meta(&"ord_high_lines")
+		if winners.get(f.get_instance_id(),get_instance_id())!=get_instance_id():
+			return null
+		winners[f.get_instance_id()] = get_instance_id()
 	_last_surface[f.get_instance_id()] = [part, at, Engine.get_physics_frames()]
 	var h := HitEvent.new()
 	h.caster_id = source.slot if is_instance_valid(source) else -1
@@ -295,6 +302,12 @@ func strike(f: Fighter, part: VoxelPart, at: Vector3, way: Vector3, J: float, sc
 		h.set_meta(&"clap_side",get_meta(&"clap_side"))
 	if get_meta(&"rolled_receipt","")=="chaos+beasts" and has_meta(&"direct_fang"):
 		set_meta(&"direct_fang",{"f":f,"p":part,"a":at,"d":way,"impact":h})
+	if kind in ["blunt","push"] and is_instance_valid(source):
+		const GemSocket := preload("res://scripts/duel/pairs/emerald_socket.gd")
+		if GemSocket.focus(h,f,part,at,source):
+			set_meta(&"ord_push_focus",{"id":f.get_instance_id(),"frame":Engine.get_physics_frames()})
+		elif has_meta(&"ord_push_focus"):
+			remove_meta(&"ord_push_focus")
 	if not home.room.strike(self, f, h, J):
 		HitQueue.current.push(h, f, part, J, at, cast_id, way)
 	struck[f.get_instance_id()] = true
@@ -336,6 +349,13 @@ func pay_off(f: Fighter, way: Vector3, dv: float, look: Dictionary, school: Stri
 
 func pay_off_at(f: Fighter, way: Vector3, dv: float, look: Dictionary, school: String, limb: VoxelPart, point: Vector3) -> Payoff:
 	var speed := minf(dv, float(home.room.limits().dv_mps))
+	if has_meta(&"ord_push_focus"):
+		var focus_receipt: Dictionary = get_meta(&"ord_push_focus")
+		remove_meta(&"ord_push_focus")
+		if focus_receipt.id==f.get_instance_id() and focus_receipt.frame==Engine.get_physics_frames():
+			var focus_cap := minf(float(home.room.limits().dv_mps),Tuning.f("combo.max_push")/maxf(1.0,Tuning.f("knockback.gain_hit")))
+			speed = maxf(speed,minf(focus_cap,speed*Tuning.f("combo.emerald_lens.focus")))
+			note("focus_dv",speed)
 	# (a beast heavier than a man takes what a man would, and a boss its own share of that: its rule for a push stands)
 	var mass := Knockback.body_mass(f)
 	if f is Creature and is_instance_valid(source):

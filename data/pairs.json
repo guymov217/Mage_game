@@ -30820,5 +30820,625 @@
         "why": "Park a blood-catching orb in the lane."
       }
     ]
+  },
+  "arcane+blood": {
+    "script": "res://scripts/duel/pairs/force_press.gd",
+    "tuning": "lab.force_press",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward",
+          "open_cut"
+        ],
+        "why": "Cash out nearby cuts at once."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward",
+          "open_cut"
+        ],
+        "why": "Catch a wounded runner with a pressure pad."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward",
+          "open_cut"
+        ],
+        "why": "Hold on the same foe to press several cuts shut."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward",
+          "open_cut"
+        ],
+        "why": "Squeeze the open cut closest to a distant hit."
+      }
+    ]
+  },
+  "blood+arcane": {
+    "script": "res://scripts/duel/pairs/blood_sigil.gd",
+    "tuning": "lab.blood_sigil",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward",
+          "healthy_arm"
+        ],
+        "why": "Paint nearby targets before choosing a follow-up shot."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward",
+          "healthy_arm"
+        ],
+        "why": "Leave a marking curtain across the runner's path."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward",
+          "healthy_arm"
+        ],
+        "why": "Paint a steady target with the first clean jet."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward",
+          "healthy_arm"
+        ],
+        "why": "Mark a distant robe for the next aimed shot."
+      }
+    ]
+  },
+  "arcane+life": {
+    "script": "res://scripts/duel/pairs/force_brace.gd",
+    "tuning": "lab.force_brace",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Brace a few nearby limbs with a short fan."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Catch a running knee in a straight splint."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Hold a brace over one exposed limb."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Straighten a distant casting elbow."
+      }
+    ]
+  },
+  "life+arcane": {
+    "script": "res://scripts/duel/pairs/life_seal.gd",
+    "tuning": "lab.life_seal",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Coat nearby allies and mark foes for the next cut."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Set a living hedge across the runner's path."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Charge an exposed seal while the beam stays on it."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Mark the distant target for a follow-up cut."
+      }
+    ]
+  },
+  "arcane+gravity": {
+    "script": "res://scripts/duel/pairs/snap_well.gd",
+    "tuning": "lab.snap_well",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Push the rush out, then gather survivors near the old centre."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Catch a crossing against the original wall."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Keep pushing and leave a well on release."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Drop a return well on a far runner."
+      }
+    ]
+  },
+  "gravity+arcane": {
+    "script": "res://scripts/duel/pairs/drive_down.gd",
+    "tuning": "lab.drive_down",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Mark the ground around the rush."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Catch a crossing over a breakable support."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Lay down a row of warned columns on the steady lane."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Drive the far target into the ground if they stay."
+      }
+    ]
+  },
+  "arcane+alchemy": {
+    "script": "res://scripts/duel/pairs/emerald_lens.gd",
+    "tuning": "lab.emerald_lens",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Inscribe several targets with the fan."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Put a weak point on a running shin."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Hold the ray to widen the next opening."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Set an emerald point for the next shove."
+      }
+    ]
+  },
+  "alchemy+arcane": {
+    "script": "res://scripts/duel/pairs/gem_seal.gd",
+    "tuning": "lab.gem_seal",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Shield your coat against a close alchemist."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Lay a line of alchemy-proof emerald shields."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Reach an exposed piece with a steady sealing beam."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Lob a seal over low cover."
+      }
+    ]
+  },
+  "arcane+animation": {
+    "script": "res://scripts/duel/pairs/force_guard.gd",
+    "tuning": "lab.force_guard",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Bring a guard between you and a close rival."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Wake cover when a runner or a shot enters the trap."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Keep a steady line while cover walks into place."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Deliver a force shove and wake a shield for the reply."
+      }
+    ]
+  },
+  "animation+arcane": {
+    "script": "res://scripts/duel/pairs/force_ram.gd",
+    "tuning": "lab.force_ram",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "burst",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Use a short, broad ram when rushed."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Catch a runner between furniture and masonry."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Send one straight ram down a steady lane."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Send the nearest loose object toward an exposed wall."
+      }
+    ]
+  },
+  "arcane+chaos": {
+    "script": "res://scripts/duel/pairs/sure_hand.gd",
+    "tuning": "lab.sure_hand",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Break the rush with a close force contact."
+      },
+      {
+        "form": "wall",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Put the carried contact across the runner’s path."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Keep force on a stationary target."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Carry the contact down the whole lane."
+      }
+    ]
+  },
+  "chaos+arcane": {
+    "script": "res://scripts/duel/pairs/high_draw.gd",
+    "tuning": "lab.high_draw",
+    "forms": [
+      "bolt",
+      "burst",
+      "beam",
+      "wall",
+      "nova",
+      "rune",
+      "raise",
+      "imbue"
+    ],
+    "bot": [
+      {
+        "form": "nova",
+        "when": [
+          "close",
+          "no_ward"
+        ],
+        "why": "Answer a rush with the winning body."
+      },
+      {
+        "form": "rune",
+        "when": [
+          "near",
+          "runs",
+          "on_floor",
+          "no_ward"
+        ],
+        "why": "Hide the winning body on a crossing."
+      },
+      {
+        "form": "beam",
+        "when": [
+          "near",
+          "still",
+          "no_ward"
+        ],
+        "why": "Keep the winning contact on a planted opponent."
+      },
+      {
+        "form": "bolt",
+        "when": [
+          "far",
+          "no_ward"
+        ],
+        "why": "Send one winning body down the clear lane."
+      }
+    ]
   }
 }

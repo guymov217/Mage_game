@@ -49,7 +49,7 @@ func coat_in_room(d: CreatureDirector, a: Creature, symbols: Array, first_tick :
 # single quote. Check independently against the drawn school prices.
 const BLOOD_SPLIT := {"beasts":"hound_price","life":"gift_price","time":"rebate_price","space":"return_price",
 	"lightning":"vein_spark_price","metal":"thorn_price","nature":"briar_price",
-	"psychic":"frenzy_price","sound":"drum_price","levitation":"rush_price"}
+	"psychic":"frenzy_price","sound":"drum_price","levitation":"rush_price","arcane":"sigil_price"}
 
 
 func _split_receipt(s: SpellSpec,ev: CastEvent) -> bool:

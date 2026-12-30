@@ -29,6 +29,9 @@ static func on_hit(k: Knockback, ev: HitEvent, c: Creature, part: VoxelPart, J: 
 		return {}
 	var dir := Knockback.clamp_way(way_in) if way_in.length() > 1e-4 else SpellHits.dir_of(ev)
 	var P := Knockback.hit_P(J, Knockback.event_k(ev))
+	if ev.get_meta(&"ord_emerald_plug",0)==part.get_instance_id() and P!=0.0:
+		var focused := minf(absf(P)*Tuning.f("combo.emerald_lens.focus"),c.react_mass()*Tuning.f("combo.max_push"))
+		P = signf(P)*maxf(absf(P),focused)
 	if P < 0.0:
 		dir = -dir
 	return receive(k, ev, c, part, absf(P), dir, at, false, at)

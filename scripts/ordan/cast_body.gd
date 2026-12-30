@@ -56,7 +56,7 @@ static func arm_fracture(w: Wizard, side: String) -> int:
 	if w == null or w.f == null or not w.f.arm.has(side):
 		return 0
 	var a: Dictionary = w.f.arm[side]
-	return maxi((a.upper as VoxelPart).fracture, (a.fore as VoxelPart).fracture)
+	return maxi(0 if a.upper.has_meta(&"ord_fracture_support") else (a.upper as VoxelPart).fracture, 0 if a.fore.has_meta(&"ord_fracture_support") else (a.fore as VoxelPart).fracture)
 
 
 ## The tremor the arm's bones add to the line drawn with that hand, in screen heights (before the recognizer's filter); a

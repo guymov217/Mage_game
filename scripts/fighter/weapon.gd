@@ -743,6 +743,13 @@ func voxels_near(p: Vector3, r: float, mat: String) -> Array:
 			out.append(i)
 	return out
 
+func refresh_gem(i: int) -> void:
+	_mat_n.clear()
+	if is_instance_valid(mm) and i<mm.instance_count and i<alive.size() and alive[i]:
+		mm.set_instance_color(i,_vcolor(i))
+		mm.set_instance_custom_data(i,_custom(i))
+
+
 func material_count(mats: Array) -> int:
 	var got = _mat_n.get(mats)
 	if got != null:

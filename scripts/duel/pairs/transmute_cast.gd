@@ -176,6 +176,9 @@ func _arrive(p: SolidPieces.Piece, hit: Dictionary) -> void:
 		return
 	var b := SolidPieces.breakable_of(hit.get("collider"))
 	if is_instance_valid(b) and not b.broken:
+		if b.has_meta(&"transmute_locked"):
+			note("locked_piece",b)
+			return
 		obstacle(b, at, hit.normal, hit.dir)
 	if not full or pave(p, hit) or hit.normal.y < 0.56:
 		return
@@ -200,6 +203,9 @@ func _lane(dt: float) -> void:
 	elif not jet.hit.is_empty() and not _sampled:
 		var b := SolidPieces.breakable_of(jet.hit.get("collider"))
 		if is_instance_valid(b) and not b.broken:
+			if b.has_meta(&"transmute_locked"):
+				note("locked_piece",b)
+				return
 			obstacle(b, jet.to, jet.hit.get("n", -jet.dir), jet.dir)
 	if _sampled:
 		return
@@ -292,7 +298,9 @@ func _impact(f: Fighter, p: VoxelPart, at: Vector3, d: Vector3, k: float, _froze
 	var cell := Plate.pick(f, p, h.point, float(cfg.plate_m) * f.S, false) if glass or not full or spec.payload in ["shadow","necromancy","illusion","time"] else {}
 	var factor := clampf(sqrt(spec.power * power), 0.6, 1.0)
 	var stamp := {"f":f, "p":p, "lp":p.to_local(h.point), "cell":cell, "d":push, "k":power, "due":age + 0.033}
-	if full and spec.payload == "air":
+	if p.has_meta(&"transmute_locked"):
+		note("locked_piece",p)
+	elif full and spec.payload == "air":
 		if not _ordered_material:
 			dress(stamp)
 	elif not _ordered_material:
@@ -334,7 +342,8 @@ func after(dt: float) -> void:
 				var other := Plate.pick(q.f, q.p, q.p.to_global(q.lp), float(cfg.plate_m) * q.f.S, false)
 				if not other.is_empty() and is_same(cell.ad, other.ad):
 					q.cell = other
-			dress(q)
+			if not q.p.has_meta(&"transmute_locked"):
+				dress(q)
 	while not glints.is_empty() and age - float(glints[0].start) > 0.42:
 		glints.pop_front()
 	travel(dt)

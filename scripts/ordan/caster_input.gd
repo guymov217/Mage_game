@@ -253,6 +253,12 @@ func mouse_delta(relative: Vector2, pen_down: bool) -> Vector2:
 			var drawing_hand := stroke.hand if stroke!=null else wand_hand()
 			if holds_wand(drawing_hand):
 				relative *= float(bark_hand.quill_rate(wizard.f,drawing_hand))
+	if pen_down and is_instance_valid(wizard) and is_instance_valid(wizard.f) and wizard.f.has_meta(&"ord_brace_joint"):
+		var force_hand: Variant = wizard.f.get_meta(&"ord_brace_joint")
+		if is_instance_valid(force_hand):
+			var drawing_brace_hand := stroke.hand if stroke!=null else wand_hand()
+			if holds_wand(drawing_brace_hand):
+				relative *= float(force_hand.quill_rate(wizard.f,drawing_brace_hand))
 	return relative * (_mouse_gains.y if pen_down else _mouse_gains.x)
 
 

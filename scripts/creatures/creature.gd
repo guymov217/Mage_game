@@ -811,6 +811,10 @@ func seek(goal: Vector3, speed: float, dt: float) -> void:
 		var blood_chase := get_meta(&"ord_frenzy") as Node
 		if is_instance_valid(blood_chase):
 			desired = blood_chase.approach(self,desired)
+	if has_meta(&"ord_brace_joint"):
+		var force_limitation: Variant = get_meta(&"ord_brace_joint")
+		if is_instance_valid(force_limitation):
+			desired *= float(force_limitation.stride_rate(self))
 	if has_meta(&"ord_lit_half"):
 		var lamp_side: Variant = get_meta(&"ord_lit_half")
 		if is_instance_valid(lamp_side):
@@ -1464,6 +1468,13 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		_sever_by_damage(part, hit, result)
 	result.removed = _last_removed
 	result.severed = _severed.duplicate()
+	if has_meta(&"ord_life_seal") and not result.removed.is_empty() and not hit.get("guarded",false) and not hit.get("ord_closed_cut",false) and (hit.get("type","") in ["edge","point"] or hit.get("kind","") in ["cut","stab"]):
+		var seal_owner: Variant = get_meta(&"ord_life_seal")
+		if is_instance_valid(seal_owner):
+			var actual_cells := 0
+			for cut: Dictionary in result.removed:
+				actual_cells += cut.get("indices",[]).size()
+			seal_owner.fresh_cut(self,part,minf(float(result.dmg),float(actual_cells)),Vector2.ZERO)
 	return result
 
 

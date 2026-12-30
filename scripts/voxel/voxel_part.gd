@@ -2717,6 +2717,12 @@ var _fn_ver := 0
 var _fn_at := -1
 var _fn_n := -1
 var _fn_val := 0.0
+func refresh_force_support() -> void:
+	_fn_ver += 1
+	if is_instance_valid(_man):
+		_man.fn_ver += 1
+
+
 func function() -> float:
 	if has_meta(&"dead_cut_k"):
 		return _function_now() * float(get_meta(&"dead_cut_k"))
@@ -2736,13 +2742,13 @@ func _function_now() -> float:
 		return 0.03
 	if stone:
 		return Stone.FN   # (what moves a limb of stone is the rest of him)
-	if fractured:
+	if fractured and not has_meta(&"ord_fracture_support"):
 		return 0.04   # broken through: the muscle cannot move what the bone no longer holds
 	# (A prosthetic is whole as the physician made it, not as the limb it took the place of: a
 	# smaller thing, it is measured against what it was when fitted.)
 	var whole := integrity if prosthetic == "" or pro_full <= 0 else minf(1.0, float(alive_count) / float(pro_full))
 	var fn := clampf(hp / 100.0, 0.0, 1.0) * (0.4 + 0.6 * whole)
-	if fracture == 1:
+	if fracture == 1 and not has_meta(&"ord_fracture_support"):
 		fn *= 0.75    # cracked: it holds, and every move of it hurts (at 0.6, with the blow's harm, one
 		              # blow left an arm no use: user)
 	if prosthetic != "":
