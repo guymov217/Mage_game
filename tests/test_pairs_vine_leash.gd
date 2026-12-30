@@ -70,20 +70,21 @@ func test_real_body_contact_in_a_creature_room() -> void:
 	await shut(d)
 
 
-func _post(m: DuelMatch,f: Fighter) -> Breakable:
+func _post(m: DuelMatch,f: Fighter, distance_m := 1.94) -> Breakable:
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(1.31,2.49,0.26)
-	var b := Breakable.make(m.court,"ac_low_wall","wood",foot_of(f)+Vector3.BACK*1.94,0.0,shape,UP*1.24,[],{},false,0.62)
+	var b := Breakable.make(m.court,"ac_low_wall","wood",foot_of(f)+Vector3.BACK*distance_m,0.0,shape,UP*1.24,[],{},false,0.62)
 	b.has_chunk_model = false
 	return b
 
 
 func test_iron_does_real_work_toward_the_selected_support() -> void:
 	var m := await lab_match(BOOK[ID])
-	await lane(m,6.81,5.0)
+	# Keep the loose wall closer than either courtyard pillar, with room for the spring to reel.
+	await lane(m,4.35,5.25)
 	var f := m.wizard(1).f
 	f.set_armor_pieces([])
-	var post := _post(m,f)
+	var post := _post(m,f,1.53)
 	await Kit.steps(self,4)
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
@@ -137,27 +138,29 @@ func test_lightning_releases_the_weight_and_fixed_end_together() -> void:
 
 func test_a_broken_support_releases_the_pull() -> void:
 	var m := await lab_match(BOOK[ID])
-	await lane(m,6.91,5.0)
+	await lane(m,4.35,5.25)
 	var f := m.wizard(1).f
 	f.set_armor_pieces([])
-	var b := _post(m,f)
+	var b := _post(m,f,1.53)
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
 		if t.check(await until(HZ,func():return notes.has("leashed")),"a support is attached"):
+			t.check(c.changes[notes.pin].support.get("wall")==b,"the tether seats on the breakable wall")
 			b.away()
 			t.check(await until(HZ/3,func():return notes.has("slack")) and not notes.has("held"),"a broken post cannot keep pulling")
 	await Kit.close(self,m)
 
 
 func test_the_original_pin_cannot_be_claimed_or_retired_during_a_catch() -> void:
-	var m := await duel()
+	# Raise belongs to the lab book. The other seat still draws its own Bolt.
+	var m := await lab_match(BOOK.catcher, {"pairs_both_seats":true})
 	await lane(m,8.0,5.0)
 	var me := m.wizard(0).f
 	var rival := m.wizard(1).f
 	var spot := foot_of(me).lerp(foot_of(rival),0.23)
 	var sentry := await cast_pair(m,BOOK.catcher,"raise",spot)
-	if t.check(is_instance_valid(sentry) and sentry.ev.mana_after<sentry.ev.mana_before and not sentry.mitts.is_empty(),"real sentry protecting the lane"):
+	if t.check(is_instance_valid(sentry) and sentry.ev.spec.form=="raise" and sentry.ev.mana_after<sentry.ev.mana_before and not sentry.mitts.is_empty(),"real sentry protecting the lane"):
 		var state: Dictionary = sentry.told
 		var c := await rival_casts(m,BOOK[ID],"bolt")
 		if windy_paid(c,ID,"bolt") and t.check(not c.thrown.is_empty(),"the other seat launched a real slug"):

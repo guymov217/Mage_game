@@ -44,7 +44,11 @@ func _return_lane(task: String) -> void:
 		elif task=="chaos":
 			c.felt("chaos",q.exit,0.19,1.0,c.ev.tip)
 		elif task!="still":
-			f.teleport(now,true)
+			if task in ["step","unsafe","wood"]:
+				# Move the planted stance too. A foot left behind stretches the pose through the opening.
+				_arc_stance(f,now)
+			else:
+				f.teleport(now,true)
 			if task=="rune":
 				# The opponent has just left a dangerous tile. The new
 				# position is outside the real, still waiting rune.
@@ -54,9 +58,13 @@ func _return_lane(task: String) -> void:
 				t.check(is_instance_valid(rune) and rune.state=="wait" and c._unsafe(f,old) and not c._unsafe(f,now),"only the old footprint is hazardous")
 			elif task=="wood":
 				var block := BoxShape3D.new()
-				block.size = Vector3(0.51,0.31,0.56)
-				var curb := Breakable.make(m.court,"ac_low_wall","wood",old,0.0,block,UP*0.16,[],{},false,0.31)
+				# Obstruct the returning body's footprint without sealing the floor aperture.
+				block.size = Vector3(0.32,0.39,0.32)
+				var corner := old+Vector3(0.26,0,-0.26)
+				var curb := Breakable.make(m.court,"ac_low_wall","wood",corner,0.0,block,UP*0.195,[],{},false,0.31)
 				curb.has_chunk_model = false
+				await Kit.steps(self,2)
+				t.check(not c._safe(f,now,old),"the new curb obstructs the old body volume")
 			elif task=="unsafe":
 				t.check(not c._safe(f,now,old+Vector3.DOWN*0.73),"no recall across a fall")
 				t.check(not c._safe(f,now,old+Vector3.LEFT*8.0),"no long warp")
@@ -73,7 +81,7 @@ func _return_lane(task: String) -> void:
 			elif task=="wood":
 				t.check(notes.has("refused") and not notes.has("recalled") and foot_of(f).distance_to(old)>0.61,"new cover occupies the old footprint")
 			else:
-				t.check(notes.has("recalled") and foot_of(f).distance_to(old)<0.33,"one real crossing back to the recorded place")
+				t.check(notes.has("recalled") and foot_of(f).distance_to(old)<0.33,"one real crossing back to the recorded place "+str(notes.keys())+" foot="+str(foot_of(f))+" old="+str(old))
 				t.eq(q.gate.passes,2,"opening and a single body pass")
 				t.check(absf(f.torso.global_position.y-old.y)<1.91,"no falling chute on this order")
 	await Kit.close(self,m)

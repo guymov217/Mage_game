@@ -19,7 +19,36 @@ func test_other_seat_and_real_ward() -> void:
 
 
 func test_coat_sender_identity_and_bystander() -> void:
-	await windy_sleeve(ID)
+	# Let a second, paid shot find the coat. Both hands are still under
+	# player input so no bot can raise a Ward or move beyond the return.
+	var m := await lab_match(BOOK[ID], {"foe":"still"})
+	await lane(m,2.14,5.0)
+	var own := m.wizard(0).f
+	var foe := m.wizard(1).f
+	var c := await cast_pair(m,BOOK[ID],"imbue",foe.torso.global_position,0.16)
+	if windy_paid(c,ID,"imbue"):
+		var notes: Dictionary = c.told
+		var applied := []
+		var contacts := []
+		var source_id := c.get_instance_id()
+		var attacker := foe.get_instance_id()
+		c.body_affected.connect(func(who: Fighter): applied.append(who.get_instance_id()))
+		m.court.hits.landed.connect(func(h: HitEvent, f: Fighter, part: VoxelPart, _res: Dictionary) -> void:
+			if h.get_meta(&"pair","")!=ORDER or h.momentum()<=0.0:
+				return
+			if f==own and h.caster_id==foe.slot:
+				contacts.append("incoming")
+			elif f==foe and h.caster_id==own.slot and h.get_meta(&"measured_cast",0)==source_id:
+				contacts.append("return")
+			t.check(part.fighter==f and h.point.is_finite(),"contact on the actual struck body"))
+		var bolt := await rival_casts(m,BOOK[ID])
+		if windy_paid(bolt,ID,"bolt"):
+			var reached := await until(2*HZ,func():return notes.get("returned",-1)==attacker)
+			await Kit.steps(self,12)
+			print("GONG_REPLY ",contacts," ",notes.keys()," ",applied)
+			t.check(reached and notes.has("shed") and applied==[attacker],"one return to the original shooter")
+			t.check(contacts==["incoming","return"],"the incoming Bolt and one physical counter landed in order")
+	await Kit.close(self,m)
 	await windy_beast(ID,false)
 	await windy_beast(ID,true)
 

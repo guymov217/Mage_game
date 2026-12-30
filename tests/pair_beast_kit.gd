@@ -45,7 +45,7 @@ func cast_at(d: CreatureDirector, a: Creature, symbols: Array, form := "bolt") -
 	var ground_row: bool = form == "wall" and symbols in [BOOK["stone_box"], BOOK["mantis"], BOOK["retriever"], BOOK["iron_beetle"], BOOK["bat"]]
 	var aimed_wall: bool = ground_row or (form == "wall" and symbols == BOOK["skater"])
 	# Burst leaves on the release even with draw-then-aim enabled.
-	var late_fan: bool = form == "burst" and symbols == BOOK["late_double"]
+	var late_fan: bool = form == "burst" and symbols in [BOOK["late_double"],BOOK["green_hour"]]
 	if aimed_wall or late_fan:
 		# Use the academy's draw-then-aim control. The toad moves during the stroke.
 		d.caster.draw_then_aim = true
@@ -61,7 +61,7 @@ func cast_at(d: CreatureDirector, a: Creature, symbols: Array, form := "bolt") -
 		var release: CastEvent = d.caster.last_event
 		t.check(d.caster.draw_then_aim and not Caster.is_fired_form(form) and not ci.charged()
 			and release!=null and release.spec!=null and release.spec.form==form
-			and release.spec.subject=="time" and release.spec.payload=="illusion"
+			and release.spec.subject=="time" and release.spec.payload==("life" if symbols==BOOK["green_hour"] else "illusion")
 			and release.mana_before>release.mana_after, "time fan fires on the paid release")
 	if aimed_wall:
 		t.check(ci.charged(), "a real wall charge before the moving target is sighted")

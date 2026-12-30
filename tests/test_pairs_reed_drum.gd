@@ -63,8 +63,14 @@ func test_a_falling_stone_calls_one_answer() -> void:
 		var a: Vector3 = c.stage.a
 		f.teleport(a+Vector3.RIGHT*0.32,true)
 		await Kit.steps(self,3)
+		var landing := []
+		m.court.solid.contacted.connect(func(piece: SolidPieces.Piece, info: Dictionary) -> void:
+			if piece.cast==7711 and piece.caster==m.wizard(0).f and info.first and info.floor:
+				var incoming: Vector3 = info.dir
+				landing.append(piece.mass_kg*float(info.speed)*maxf(0.0,-incoming.dot(info.normal))))
 		m.court.solid.spawn({"caster":m.wizard(0).f,"school":"earth","form":"bolt","mat":"stone_pebble","cast":7711,"pos":a+Vector3.LEFT*0.66+Vector3.UP*0.64,"vel":Vector3.DOWN*9.0,"g":0.0,"size_m":0.054,"mass_kg":0.52})
 		t.check(await until(HZ,func():return notes.has("rang") and not hits.is_empty()),"stone impact paid a second physical wound")
+		t.check(landing.size()==1 and float(landing[0])>=float(c.cfg.min_j) and notes.has("heard"),"one audible normal impact on the actual floor")
 		await Kit.steps(self,HZ/2)
 		t.eq(notes.get("booms",0),1,"no feedback from own concussion")
 		t.eq(hits.size(),1,"one response on the waiting rival")

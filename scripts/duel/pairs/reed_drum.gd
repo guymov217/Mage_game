@@ -57,7 +57,9 @@ func _plant(a: Vector3,d: Vector3) -> void:
 	if spec.form=="wall":
 		axis = axis.cross(UP)
 	for i in 7:
-		var radial := axis.rotated(UP,i*TAU/7.0)
+		# The five racing thorns must thread the seven physical Nova stems.
+		# Half of their alignment interval clears every 0.111 m square post.
+		var radial := axis.rotated(UP,i*TAU/7.0+(PI/35.0 if spec.form=="nova" else 0.0))
 		var offset := axis*(i-3)*0.46 if line else radial*float(cfg.drum_m)
 		if offset.is_zero_approx():
 			continue
@@ -124,7 +126,14 @@ func _hit_reed(b: Breakable,at: Vector3,j: float,_d: Vector3) -> void:
 func _matter(p: SolidPieces.Piece,hit: Dictionary) -> void:
 	if not hit.get("first",false) or hit.get("ward",false) or (p.cast==cast_id and p.caster==source):
 		return
-	_listen(hit.at+Vector3.UP*0.031,float(hit.get("J",0.0)))
+	var impact := float(hit.get("J",0.0))
+	if impact<=0.0 and hit.get("floor",false) and hit.get("collider") is StaticBody3D:
+		# Static floors take no body impulse in SolidPieces. Listen only to the
+		# incoming component normal to that real first contact.
+		var normal: Vector3 = hit.normal
+		var incoming: Vector3 = hit.dir
+		impact = p.mass_kg*float(hit.speed)*maxf(0.0,-incoming.dot(normal))
+	_listen(hit.at+Vector3.UP*0.031,impact)
 
 
 func _boom() -> void:
