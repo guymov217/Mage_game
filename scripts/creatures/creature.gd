@@ -798,6 +798,10 @@ func seek(goal: Vector3, speed: float, dt: float) -> void:
 		offset.y = 0.0
 	else:
 		torso.gravity_scale = 0.0
+	if has_meta(&"ord_rawhide_joint"):
+		var shrink: Variant = get_meta(&"ord_rawhide_joint")
+		if is_instance_valid(shrink):
+			speed *= float(shrink.stride_factor(self))
 	var desired := (offset * BRAKE_DISTANCE_RATE).limit_length(maxf(speed, 0.0))
 	if has_meta(&"ord_drag_root"):
 		desired *= Tuning.f("combo.anchored.move_mult")

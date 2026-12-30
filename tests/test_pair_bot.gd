@@ -5296,6 +5296,134 @@ func test_choose_the_lens_a_guard_or_a_better_draw() -> void:
 	m.casters[1].forms_allowed = []
 	await Kit.close(self, m)
 
+func test_choose_by_spilled_blood_and_wand_arm_cost() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "the bot sees the lane through its own eyes"):
+		await Kit.close(self, m)
+		return
+	m.bot._seen["incoming"] = []
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).slide(UP).normalized()
+	runner["open_cut"] = true
+	var rush := runner.merged({"pos": me.pos + axis * 2.6}, true)
+	var rest := runner.merged({"vel": Vector3.ZERO}, true)
+	var far := rest.merged({"pos": me.pos + axis * 8.4}, true)
+	var stock := preload("res://scripts/duel/pairs/prop_stock.gd")
+	var prop_shape := BoxShape3D.new()
+	prop_shape.size = Vector3(1.6, 0.5, 0.42)
+	var foot := (me.pos as Vector3).slide(UP)
+	Breakable.make(m.court, "env_bench", "wood", foot - axis * 1.2, 0.0, prop_shape, UP * 0.25, [], {}, false, 0.31)
+	if not t.check(not stock.nearest(m.court, me.pos, false).is_empty(), "a movable prop is in plain view"):
+		await Kit.close(self, m)
+		return
+	var none := {"blood+gravity": "", "gravity+blood": "", "blood+alchemy": "",
+		"alchemy+blood": "", "blood+animation": "", "animation+blood": ""}
+	_shadow_plays(sense, me, rush, "meet the rushing foe", {
+		"blood+gravity": "nova", "gravity+blood": "nova", "blood+alchemy": "nova",
+		"alchemy+blood": "nova", "blood+animation": "nova", "animation+blood": "burst"})
+	_shadow_plays(sense, me, runner, "place a threat on the next step", {
+		"blood+gravity": "wall", "gravity+blood": "rune", "blood+alchemy": "wall",
+		"alchemy+blood": "rune", "blood+animation": "wall", "animation+blood": "rune"})
+	_shadow_plays(sense, me, rest, "take a still target", {
+		"blood+gravity": "beam", "gravity+blood": "beam", "blood+alchemy": "beam",
+		"alchemy+blood": "beam", "blood+animation": "beam", "animation+blood": "beam"})
+	_shadow_plays(sense, me, far, "a clear shot at range", {
+		"blood+gravity": "bolt", "gravity+blood": "bolt", "blood+alchemy": "bolt",
+		"alchemy+blood": "bolt", "blood+animation": "bolt", "animation+blood": "bolt"})
+	_shadow_plays(sense, me, runner.merged({"airborne": true}, true), "wait for a grounded crossing", none)
+	for seen: Dictionary in [rush, runner, rest, far]:
+		_shadow_plays(sense, me, seen.merged({"ward": true}, true), "wait for the guard to drop", none)
+		_shadow_plays(sense, me, seen, "respect the book", none, ["imbue"])
+	var clean := runner.merged({"open_cut": false}, true)
+	_shadow_plays(sense, me, clean, "no cut to feed the living pool", {
+		"blood+animation": "wall", "animation+blood": ""})
+	var side := CastBody.side_of(m.inputs[1].wand_hand())
+	var fore: VoxelPart = m.wizard(1).f.arm[side].fore
+	var old_flow := fore.bleed
+	fore.bleed = float(Tuning.value("pairs.blood_bot").forearm_flow) + 0.01
+	_shadow_plays(sense, me, runner, "decline a dangerous price while bleeding", {
+		"blood+gravity": "", "gravity+blood": "", "blood+alchemy": "", "alchemy+blood": "rune",
+		"blood+animation": "", "animation+blood": "rune"})
+	fore.bleed = old_flow
+	var plain := {"symbols": ["square"], "ending": "rune"}
+	var choose := func(hand: Array, foe: Dictionary, ending: String) -> Dictionary:
+		m.casters[1].forms_allowed = [ending]
+		for _attempt in 48:
+			var pick := sense.attack(me, foe, hand, plain)
+			if pick != plain:
+				t.eq(pick.ending, ending, "use precisely the requested form")
+				return pick
+		return plain
+	t.eq(choose.call(BOOK.pooling, runner, "wall").symbols, BOOK.blood_wells, "draw to the pool")
+	t.eq(choose.call(BOOK.blood_wells, runner, "rune").symbols, BOOK.pooling, "punish the lower wound")
+	t.eq(choose.call(BOOK.bloodstone, runner, "wall").symbols, BOOK.ruby, "focus the beam")
+	t.eq(choose.call(BOOK.ruby, runner, "rune").symbols, BOOK.bloodstone, "solidify the spill")
+	t.eq(choose.call(BOOK.risen_pool, runner, "wall").symbols, BOOK.red_springs, "wake the bench")
+	t.eq(choose.call(BOOK.red_springs, runner, "rune").symbols, BOOK.risen_pool, "raise the spill")
+	t.eq(choose.call(["star"], runner, "wall"), plain, "no invented glyph")
+	m.casters[1].forms_allowed = []
+	await Kit.close(self, m)
+
+func test_choose_by_the_price_or_take_the_crossing() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "the bot sees the lane through its own eyes"):
+		await Kit.close(self, m)
+		return
+	m.bot._seen["incoming"] = []
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).slide(UP).normalized()
+	var rush := runner.merged({"pos": me.pos + axis * 2.6}, true)
+	var rest := runner.merged({"vel": Vector3.ZERO}, true)
+	var far := rest.merged({"pos": me.pos + axis * 8.4}, true)
+	var none := {"blood+chaos": "", "chaos+blood": "", "life+gravity": "",
+		"gravity+life": "", "life+alchemy": "", "alchemy+life": ""}
+	_shadow_plays(sense, me, rush, "meet the rushing foe", {
+		"blood+chaos": "nova", "chaos+blood": "nova", "life+gravity": "nova",
+		"gravity+life": "nova", "life+alchemy": "nova", "alchemy+life": "burst"})
+	_shadow_plays(sense, me, runner, "place a threat on the next step", {
+		"blood+chaos": "wall", "chaos+blood": "rune", "life+gravity": "wall",
+		"gravity+life": "rune", "life+alchemy": "wall", "alchemy+life": "rune"})
+	_shadow_plays(sense, me, rest, "take a still target", {
+		"blood+chaos": "beam", "chaos+blood": "beam", "life+gravity": "beam",
+		"gravity+life": "beam", "life+alchemy": "beam", "alchemy+life": "beam"})
+	_shadow_plays(sense, me, far, "a clear shot at range", {
+		"blood+chaos": "bolt", "chaos+blood": "bolt", "life+gravity": "bolt",
+		"gravity+life": "bolt", "life+alchemy": "bolt", "alchemy+life": "bolt"})
+	_shadow_plays(sense, me, runner.merged({"airborne": true}, true), "wait for a grounded crossing", none)
+	for seen: Dictionary in [rush, runner, rest, far]:
+		_shadow_plays(sense, me, seen.merged({"ward": true}, true), "wait for the guard to drop", none)
+		_shadow_plays(sense, me, seen, "respect the book", none, ["imbue"])
+	var side := CastBody.side_of(m.inputs[1].wand_hand())
+	var fore: VoxelPart = m.wizard(1).f.arm[side].fore
+	var old_flow := fore.bleed
+	fore.bleed = float(Tuning.value("pairs.blood_bot").forearm_flow) + 0.01
+	_shadow_plays(sense, me, runner, "neither draw can use a bleeding wand arm", {
+		"blood+chaos": "", "chaos+blood": "", "life+gravity": "wall", "gravity+life": "rune",
+		"life+alchemy": "wall", "alchemy+life": "rune"})
+	fore.bleed = old_flow
+	var plain := {"symbols": ["square"], "ending": "rune"}
+	var choose := func(hand: Array, foe: Dictionary, ending: String) -> Dictionary:
+		m.casters[1].forms_allowed = [ending]
+		for _attempt in 48:
+			var pick := sense.attack(me, foe, hand, plain)
+			if pick != plain:
+				t.eq(pick.ending, ending, "use precisely the requested form")
+				return pick
+		return plain
+	t.eq(choose.call(BOOK.blood_bid, runner, "wall").symbols, BOOK.wound_draw, "favor a wound")
+	t.eq(choose.call(BOOK.wound_draw, runner, "rune").symbols, BOOK.blood_bid, "limit the bid")
+	t.eq(choose.call(BOOK.vine_curtain, runner, "wall").symbols, BOOK.heavy_gourd, "weigh down the limb")
+	t.eq(choose.call(BOOK.heavy_gourd, runner, "rune").symbols, BOOK.vine_curtain, "catch the crossing")
+	t.eq(choose.call(BOOK.rawhide, runner, "wall").symbols, BOOK.light_hide, "lighten the metal")
+	t.eq(choose.call(BOOK.light_hide, runner, "rune").symbols, BOOK.rawhide, "tighten the hide")
+	t.eq(choose.call(["star"], runner, "wall"), plain, "no invented glyph")
+	m.casters[1].forms_allowed = []
+	await Kit.close(self, m)
+
 func _gem_at(c: Node) -> Vector3:
 	for g: Dictionary in c.gems:
 		return (g.at as Vector3) + UP * 0.8

@@ -614,7 +614,9 @@ static func compose(r: RecognitionResult, ctx: CastContext = null) -> SpellSpec:
 	# for a casting-arm debt. Blood's strength belongs to its subject.
 	var mantle_price: bool = not echo and quality == RecognitionResult.Quality.CLEAN and form == "imbue" and subject in ["water", "earth"] and payload == "blood" \
 			and src.glyphs.size() == 2 and drawn_payload and school_of(pay_g) == "blood" and not ex.get("discovery", false)
-	ex["paid_in_blood"] = blood or mantle_price
+	# Only the price is split. A gravity body never receives blood.power.
+	var pool_payment := subject=="gravity" and payload=="blood" and drawn_payload and not echo and src.glyphs.size()==2 and school_of(pay_g)==payload and not ex.get("discovery",false)
+	ex["paid_in_blood"] = blood or pool_payment or mantle_price
 	if mantle_price:
 		ex["blood_mantle"] = true
 	if spark:
@@ -627,11 +629,17 @@ static func compose(r: RecognitionResult, ctx: CastContext = null) -> SpellSpec:
 		focus_cost += spark_focus * focus_k
 		spec.mana_cost = 0.0
 		spec.blood_debt = 0.0
-	elif blood and payload in ["beasts", "life", "arcane", "psychic", "nature", "time", "space", "lightning", "metal", "sound", "levitation"] and drawn_payload and not echo and src.glyphs.size() == 2 and school_of(pay_g) == payload and not ex.get("discovery", false):
+	elif pool_payment:
+		var pool_cost := cost*minf(1.0,float(school("blood").base_cost)/maxf(1.0,base_cost))
+		ex["pool_price"] = true
+		ex["blood_price"] = pool_cost*Tuning.f("blood.debt_rate")
+		spec.mana_cost = maxf(0.0,cost-pool_cost)
+		spec.blood_debt = float(ex["blood_price"])+maxf(0.0,spec.mana_cost-maxf(mana_now,0.0))
+	elif blood and payload in ["beasts", "life", "animation", "arcane", "psychic", "nature", "time", "space", "lightning", "metal", "sound", "levitation", "gravity", "alchemy"] and drawn_payload and not echo and src.glyphs.size() == 2 and school_of(pay_g) == payload and not ex.get("discovery", false):
 		# Scale the two shares of a single adjusted quote. The same
 		# ManaPool handles any shortfall on its mana portion once.
 		var vein_cost := cost * minf(1.0, float(school("blood").base_cost) / maxf(1.0, base_cost))
-		ex[{"beasts":"hound_price", "life":"gift_price", "arcane":"sigil_price", "psychic":"frenzy_price", "nature":"briar_price", "time":"rebate_price", "space":"return_price", "lightning":"vein_spark_price", "metal":"thorn_price", "sound":"drum_price", "levitation":"rush_price"}[payload]] = true
+		ex[{"beasts":"hound_price", "life":"gift_price", "animation":"spring_price", "arcane":"sigil_price", "psychic":"frenzy_price", "nature":"briar_price", "time":"rebate_price", "space":"return_price", "lightning":"vein_spark_price", "metal":"thorn_price", "sound":"drum_price", "levitation":"rush_price", "gravity":"well_price", "alchemy":"ruby_price"}[payload]] = true
 		ex["blood_price"] = vein_cost * Tuning.f("blood.debt_rate")
 		spec.mana_cost = maxf(0.0, cost - vein_cost)
 		spec.blood_debt = float(ex["blood_price"]) + maxf(0.0, spec.mana_cost - maxf(0.0, mana_now))
@@ -646,9 +654,9 @@ static func compose(r: RecognitionResult, ctx: CastContext = null) -> SpellSpec:
 		spec.blood_debt = maxf(0.0, cost - maxf(mana_now, 0.0))   # cast in debt: the shortfall bleeds from the casting arm
 	spec.focus_cost = focus_cost
 	if intended == "beam":
-		if blood:
+		if blood or pool_payment:
 			ex["beam_blood_per_s"] = float(ex["blood_price"]) * Tuning.f("beam.drain_cost_per_s")
-			ex["beam_mana_per_s"] = spec.mana_cost * Tuning.f("beam.drain_cost_per_s") if ex.get("hound_price", false) or ex.get("gift_price", false) or ex.get("rebate_price", false) or ex.get("sigil_price", false) or ex.get("frenzy_price", false) or ex.get("briar_price", false) or ex.get("return_price", false) or ex.get("vein_spark_price", false) or ex.get("thorn_price", false) or ex.get("drum_price", false) or ex.get("rush_price", false) else 0.0
+			ex["beam_mana_per_s"] = spec.mana_cost * Tuning.f("beam.drain_cost_per_s") if ex.get("hound_price", false) or ex.get("gift_price", false) or ex.get("rebate_price", false) or ex.get("spring_price", false) or ex.get("sigil_price", false) or ex.get("frenzy_price", false) or ex.get("briar_price", false) or ex.get("return_price", false) or ex.get("vein_spark_price", false) or ex.get("thorn_price", false) or ex.get("drum_price", false) or ex.get("rush_price", false) or ex.get("well_price", false) or ex.get("pool_price", false) or ex.get("ruby_price", false) else 0.0
 		else:
 			ex["beam_mana_per_s"] = cost * Tuning.f("beam.drain_cost_per_s")
 

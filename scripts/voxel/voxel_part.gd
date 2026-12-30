@@ -2466,6 +2466,8 @@ func bleed_step(sum: float, dt: float, beat: float, clot: float, clot_k: float) 
 				bleed = steel.seam_clot(self, pb, clot, clot_k)
 			else:
 				bleed = maxf(0.0, pb - clot - pb * clot_k)
+	if pb>0.0 and bleed<=0.0 and artery<=0.0:
+		set_meta(&"ord_fresh_closure",{"when":VoxelPart.clock(),"amount":pb})
 	# The wisp raises only this step's existing, external flow. Timed
 	# pauses have returned already. A stronger wet or thaw surge wins.
 	# The amber field only aggravates wounds present on entry.
@@ -2486,6 +2488,18 @@ func bleed_step(sum: float, dt: float, beat: float, clot: float, clot_k: float) 
 		var airborne: Variant = fighter.get_meta(&"ord_head_rush")
 		if is_instance_valid(airborne):
 			sum += float(airborne.rush_delta(self,pb+pa))
+	if pb+pa>0.0 and is_instance_valid(fighter) and fighter.has_meta(&"ord_pooling") and is_equal_approx(sum-before_wisp,pb+pa):
+		var gravity_pool: Variant = fighter.get_meta(&"ord_pooling")
+		if is_instance_valid(gravity_pool):
+			sum += float(gravity_pool.pool_delta(self,pb+pa))
+	if pb+pa>0.0 and has_meta(&"ord_bloodstone") and is_equal_approx(sum-before_wisp,pb+pa):
+		var ruby_drain: Variant = get_meta(&"ord_bloodstone")
+		if is_instance_valid(ruby_drain):
+			sum += float(ruby_drain.stone_delta(self,pb+pa))
+	if pb+pa>0.0 and has_meta(&"ord_red_bid") and is_equal_approx(sum-before_wisp,pb+pa):
+		var bid_owner: Variant = get_meta(&"ord_red_bid")
+		if is_instance_valid(bid_owner):
+			sum += float(bid_owner.bid_delta(self,pb+pa))
 	if pb+pa>0.0 and has_meta(&"ord_blood_bubble"):
 		var bubble_receipt: Variant = get_meta(&"ord_blood_bubble")
 		if is_instance_valid(bubble_receipt):

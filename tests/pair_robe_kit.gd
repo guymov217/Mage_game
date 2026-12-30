@@ -49,17 +49,22 @@ func coat_in_room(d: CreatureDirector, a: Creature, symbols: Array, first_tick :
 # single quote. Check independently against the drawn school prices.
 const BLOOD_SPLIT := {"beasts":"hound_price","life":"gift_price","time":"rebate_price","space":"return_price",
 	"lightning":"vein_spark_price","metal":"thorn_price","nature":"briar_price",
-	"psychic":"frenzy_price","sound":"drum_price","levitation":"rush_price","arcane":"sigil_price"}
+	"psychic":"frenzy_price","sound":"drum_price","levitation":"rush_price","arcane":"sigil_price",
+	"gravity":"well_price","alchemy":"ruby_price","animation":"spring_price"}
 
 
 func _split_receipt(s: SpellSpec,ev: CastEvent) -> bool:
-	if s==null or ev==null or s.subject!="blood" or not BLOOD_SPLIT.has(s.payload):
+	if s==null or ev==null:
+		return false
+	var reverse := s.subject=="gravity" and s.payload=="blood"
+	if not reverse and (s.subject!="blood" or not BLOOD_SPLIT.has(s.payload)):
 		return false
 	var ex := Grammar.extras(s)
-	if not ex.get("paid_in_blood",false) or not ex.get(BLOOD_SPLIT[s.payload],false):
+	var flag := "pool_price" if reverse else String(BLOOD_SPLIT[s.payload])
+	if not ex.get("paid_in_blood",false) or not ex.get(flag,false):
 		return false
 	var base := float(Grammar.school("blood").base_cost)
-	var tariff := maxf(base,float(Grammar.school(s.payload).base_cost))
+	var tariff := maxf(base,float(Grammar.school(s.subject if reverse else s.payload).base_cost))
 	if base<=0.0 or not is_equal_approx(float(ex.cost_parts.base),tariff):
 		return false
 	var quote := 1.0
@@ -85,6 +90,8 @@ func _story_receipt(c: Node, id: String, form: String) -> bool:
 	if c.spec.subject != GlyphBank.school_of(BOOK[id][0]) or c.spec.payload != GlyphBank.school_of(BOOK[id][1]):
 		return false
 	var coating: bool = form == "imbue" and c.spec.subject in ["water", "earth"] and c.spec.payload == "blood"
+	if c.spec.subject=="gravity" and c.spec.payload=="blood":
+		return _split_receipt(c.spec,c.ev)
 	if c.spec.subject != "blood" and not coating:
 		return c.ev.mana_after < c.ev.mana_before
 	if c.spec.subject=="blood" and BLOOD_SPLIT.has(c.spec.payload):

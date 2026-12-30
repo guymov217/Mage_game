@@ -137,6 +137,8 @@ static func fire(c: Node, from: Vector3, d: Vector3, reach: float, k: float, dep
 			c.note("deflected", turn)
 			return
 		c.trace(from, end, k)
+		if preload("res://scripts/duel/pairs/ruby_socket.gd").redirect(c,from,end,k):
+			return
 		if not lens.is_empty():
 			lens.cast.consume_path(c,lens)
 			return

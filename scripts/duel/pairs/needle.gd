@@ -96,6 +96,8 @@ func shine(origin: Vector3, dir: Vector3, k := 1.0, reach := -1.0, panes := 0) -
 		return {}
 	if f != null and (not target or warded(f, route.dir, end, "light")):
 		return {}
+	if preload("res://scripts/duel/pairs/ruby_socket.gd").redirect(self,origin,end,k):
+		return {}
 	if not hit.is_empty() and f == null and panes < 6:
 		var glass := hit.get("collider") as CollisionObject3D
 		var piece := SolidPieces.breakable_of(glass) if glass != null else null

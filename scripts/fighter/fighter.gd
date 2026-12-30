@@ -1526,6 +1526,14 @@ func _add_armor(p: VoxelPart, id: String) -> void:
 const PLATE_WEAR := 21.0
 const PLATE_BURST := 1.8
 const PLATE_SPREAD := 0.6
+static func _tanned_wear(ad: Dictionary,i: int,threshold: float) -> float:
+	# A seed tans a patch. Cells still made of iron keep their wear
+	# threshold even on a blast that spans the edge of that patch.
+	if ad.mat=="leather" and ad.has("tanned_cells") and not ad.tanned_cells.has(i):
+		return plate_wear(String(ad.hide_base))
+	return threshold
+
+
 static func plate_wear(mat: String) -> float:
 	return PLATE_WEAR * (0.5 + float(Data.material(mat).get("hardness", 0.6)))
 
@@ -2157,6 +2165,12 @@ func armor_weight() -> float:
 			for ad in p.get_meta("armor", []):
 				if Armory.sold(String(ad.id)) or Armory.custom(String(ad.id)):
 					kg += int(ad.alive) * float(Data.material(String(ad.mat)).get("mass", 0.03)) * Armory.KG_PER_CELL
+					if ad.mat=="leather" and ad.has("tanned_cells"):
+						var covered := 0
+						for i: int in ad.tanned_cells:
+							if ad.on[i]:
+								covered += 1
+						kg += maxi(0,int(ad.alive)-covered)*(float(Data.material(String(ad.hide_base)).get("mass",0.03))-float(Data.material("leather").mass))*Armory.KG_PER_CELL
 		armor_kg = kg
 	return armor_kg
 
@@ -5058,6 +5072,11 @@ func control(dt: float, inp_in: Dictionary) -> void:
 	pace_now = speed / (3.8 if sprint else 2.1)
 	var dir_f = (1.0 + 0.35 * move_local.z if move_local.z < 0.0 else 1.0) * (1.0 - 0.15 * abs(move_local.x))
 	var move_world = yaw_q * move_local * speed * dir_f
+	if has_meta(&"ord_rawhide_joint"):
+		var shrink: Variant = get_meta(&"ord_rawhide_joint")
+		if is_instance_valid(shrink):
+			var now_k := slow_factor if slow_timer>0.0 else 1.0
+			move_world *= minf(1.0,float(shrink.stride_factor(self))/maxf(0.01,now_k))
 	if has_meta(&"ord_drag_root"):
 		move_world *= Tuning.f("combo.anchored.move_mult")
 	if has_meta(&"ord_bark_joint"):
@@ -10024,11 +10043,18 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 			res.armor = true
 			res.armor_mat = "emerald"
 			return res
+	if not detached and type=="edge" and J>0.0 and part.has_meta(&"ord_tanned_skin"):
+		var band: Variant = part.get_meta(&"ord_tanned_skin")
+		if is_instance_valid(band) and band.has_method(&"slice_binding"):
+			band.slice_binding(part)
 	var armor_f := 1.0   # what the armour left of the blow (the cap on a blow shrinks with it)
 	var stopped := false   # an edge or a point the plate took: only its weight goes on, as a blunt blow
 	if not near.is_empty():
 		var a0: Dictionary = near[0][0]
 		var facing := String(a0.mat)
+		if a0.get("ruby_cells",{}).has(near[0][1]):
+			facing = "ruby"
+			res["ruby_hit"] = true
 		if a0.get("emerald_cells",{}).has(near[0][1]):
 			facing = "emerald"
 			res["emerald_hit"] = true
@@ -10057,12 +10083,19 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		if a0.has("swapped_cells") and a0.swapped_cells.has(near[0][1]):
 			facing = String(a0.swapped_cells[near[0][1]])
 			res["exchanged"] = true
+		if facing=="leather" and a0.has("tanned_cells"):
+			if a0.tanned_cells.has(near[0][1]):
+				res["tanned_hit"] = true
+			else:
+				facing = String(a0.hide_base)
 		var h: float = Data.material(facing).get("hardness", 0.6)
 		# A fold left by iron-faced stone opens only the exact cell it bent. The
 		# robe already took its share in SpellHits. A blunt blow still meets steel.
 		var folded := type == "edge" and a0.has("anvil") and (a0.anvil as Dictionary).has(near[0][1])
 		if folded:
 			res["bent_plate"] = true
+		if type=="edge" and res.get("tanned_hit",false):
+			folded = true
 		# A weapon that meets the plate at a slant, or a blade that comes in flat, skids off it
 		# (a spark, a scrape) and does little to the plate or the man under it; one that meets it
 		# square bites.
@@ -10086,6 +10119,8 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 			# wear takes that many of the nearest at once (a hammer through a leather cap), a blunt
 			# one more; once one gives, those round it worn most of the way through go with it.
 			var thr := plate_wear(String(ad.swapped_cells.get(ci,ad.mat)) if ad.has("swapped_cells") else ad.mat)
+			if ad.has("tanned_cells"):
+				thr = _tanned_wear(ad,ci,thr)
 			if not ad.has("wear"):
 				ad.wear = PackedFloat32Array()
 				ad.wear.resize(ad.cells.size())
@@ -12792,7 +12827,8 @@ func _blast_plates(part: VoxelPart, at_b: Vector3, power: float, radius: float, 
 				facing = clampf(pt.normalized().dot(to_b.normalized()), 0.0, 1.0)
 			var f := pow(1.0 - d_w / radius, 1.5) * (0.25 + 0.75 * facing)
 			ad.wear[i] += power * f * BLAST_PLATE_WEAR
-			if d_w < crater or ad.wear[i] >= thr:
+			var limit := _tanned_wear(ad,i,thr) if ad.has("tanned_cells") else thr
+			if d_w < crater or ad.wear[i] >= limit:
 				_knock_plate(part, ad, i, (basis * -to_b).normalized(), power * f, gone < BLAST_PLATES_FLY)
 				gone += 1
 	_tuck_end()

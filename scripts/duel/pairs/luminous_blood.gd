@@ -69,6 +69,8 @@ class Embers extends Node3D:
 		if hit.is_empty():
 			return
 		var normal: Vector3 = hit.normal
+		if is_instance_valid(get_parent()) and get_parent().sealed_spill(hit.position):
+			return
 		var pt: Vector3 = hit.position+normal*0.049
 		for q: Dictionary in points:
 			if pt.distance_squared_to(q.at)<float(config.separate_m)*float(config.separate_m):

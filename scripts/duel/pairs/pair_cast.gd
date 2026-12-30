@@ -275,6 +275,10 @@ func strike(f: Fighter, part: VoxelPart, at: Vector3, way: Vector3, J: float, sc
 		# hit a recessed voxel, cuff or shoulder inside the limb's box.
 		if at.is_equal_approx(part.global_position):
 			at = _comes_in(part, at, way)
+	if get_meta(&"rolled_receipt","")=="chaos+blood" and spec.form=="imbue":
+		var owner_bid := get_parent()
+		if not is_instance_valid(owner_bid) or not owner_bid.has_method(&"pay_cuff") or not owner_bid.pay_cuff(self,f):
+			return null
 	# High Draw splits Burst into paid lines, each with its own actor.
 	# The first legal native strike claims that body for its own line.
 	if get_meta(&"rolled_receipt","")=="chaos+arcane" and ev.has_meta(&"ord_high_lines"):
@@ -298,6 +302,8 @@ func strike(f: Fighter, part: VoxelPart, at: Vector3, way: Vector3, J: float, sc
 	h.set_meta("no_auto_ignite", true)
 	h.set_meta(&"pair", get_meta(&"rolled_receipt",spec.subject + "+" + spec.payload))
 	mark_blade_roll(h)
+	if get_meta(&"rolled_receipt","")=="chaos+blood":
+		h.set_meta(&"ord_bid_cast",cast_id)
 	if spec.subject=="telekinesis" and spec.payload=="sound" and has_meta(&"clap_side"):
 		h.set_meta(&"clap_side",get_meta(&"clap_side"))
 	if get_meta(&"rolled_receipt","")=="chaos+beasts" and has_meta(&"direct_fang"):

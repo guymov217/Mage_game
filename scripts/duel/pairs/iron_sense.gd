@@ -13,6 +13,10 @@ static func iron(c: Node, f: Fighter) -> bool:
 	var hand: Caster = c.home.room.hand(f.slot)
 	if not is_instance_valid(hand) or hand.wizard.f != f or hand.ctx == null:
 		return false
+	if f.has_meta(&"ord_leather_pin"):
+		var wrap: Variant = f.get_meta(&"ord_leather_pin")
+		if is_instance_valid(wrap) and wrap.soft_wand(f):
+			return false
 	if hand.ctx.wand_core != "":
 		return hand.ctx.wand_core == "iron"
 	return Parts.iron_pin(hand.ctx.wand_code)

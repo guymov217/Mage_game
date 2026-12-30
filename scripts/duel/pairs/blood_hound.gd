@@ -142,6 +142,9 @@ func _trace(body: Dog) -> Fighter:
 	for f: Fighter in others():
 		if not can_bite(f,body.prey) or not _bleeds(f):
 			continue
+		var floor_book := home.get_node_or_null("PairedBlood") as Node
+		if is_instance_valid(floor_book) and not floor_book.ruby_beds.is_empty() and floor_book.sealed_spill(ground(f.torso.global_position)):
+			continue
 		var gap := body.global_position.distance_to(f.torso.global_position)
 		if gap<best:
 			best = gap

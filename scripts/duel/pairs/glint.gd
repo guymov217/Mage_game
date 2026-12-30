@@ -160,6 +160,8 @@ func _sheet_light(at: Vector3,normal: Vector3) -> void:
 			continue
 		rays.append(end)
 		Contacts.light(self,at,end)
+		if preload("res://scripts/duel/pairs/ruby_socket.gd").redirect(self,at,end,1.0):
+			continue
 		if is_instance_valid(home.lab()) and home.lab().perception != null:
 			home.lab().perception.reveal_at(at.lerp(end,0.74))
 	disks.append({"at":at,"n":normal,"born":age,"rays":rays})

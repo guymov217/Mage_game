@@ -138,6 +138,27 @@ func lost(f: Fighter, actual: float) -> void:
 			lamp.shed(f, rest)
 
 
+# Crystallised ground belongs to this room, even after the grit crumbles.
+var ruby_beds := []
+
+
+func sealed_spill(at: Vector3) -> bool:
+	for q: Dictionary in ruby_beds:
+		if absf(q.at.y-at.y)>0.49 or (at-q.at).slide(UP).length()>float(q.r):
+			continue
+		var line := PhysicsRayQueryParameters3D.create(q.at+UP*0.13,at+UP*0.13,VoxelPart.LAYER_WORLD|Breakable.LAYER_RUBBLE)
+		if q.at.distance_to(at)<0.02 or get_world_3d().direct_space_state.intersect_ray(line).is_empty():
+			return true
+	return false
+
+
+func crystal_bed(at: Vector3,r: float) -> void:
+	for q: Dictionary in ruby_beds:
+		if q.at.distance_to(at)+r<=float(q.r)+0.021:
+			return
+	ruby_beds.append({"at":at,"r":r})
+
+
 func _pool(q: Dictionary) -> void:
 	var top: Vector3 = q.at + UP * 0.04
 	var ray := PhysicsRayQueryParameters3D.create(top, top - UP * 5.2, VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE)
@@ -145,6 +166,8 @@ func _pool(q: Dictionary) -> void:
 	if hit.is_empty() or (hit.normal as Vector3).y < 0.57:
 		return
 	var at: Vector3 = hit.position + UP * 0.033
+	if sealed_spill(at):
+		return
 	for patch: Dictionary in pool_marks:
 		if patch.get("donor",0)==q.get("donor",0) and at.distance_to(patch.at) < 0.39:
 			patch.v = minf(Tuning.f("combo.tk_blood.store_max"), float(patch.v) + float(q.v))

@@ -55,6 +55,8 @@ static func close(p: VoxelPart) -> bool:
 	if p.has_meta(&"rime_stump") and p.stump:
 		p.stump_t = maxf(p.stump_t, 12.0)
 		p.remove_meta(&"rime_stump")
+	if p.bleed+p.artery>0.0:
+		p.set_meta(&"ord_fresh_closure",{"when":VoxelPart.clock(),"amount":p.bleed+p.artery})
 	p.bleed = 0.0
 	p.artery = 0.0
 	return true

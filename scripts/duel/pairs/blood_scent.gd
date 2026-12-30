@@ -65,6 +65,9 @@ func _wet(f: Fighter, p: VoxelPart) -> void:
 func _pool(at: Vector3, red: bool) -> void:
 	if not at.is_finite() or _splashes >= 19 or pool.cells.size() >= pool.cap:
 		return
+	var floor_book := home.get_node_or_null("PairedBlood") as Node
+	if red and is_instance_valid(floor_book) and floor_book.sealed_spill(at):
+		return
 	pool.pour(at, float(cfg.patch_m))
 	_splashes += 1
 	if red:

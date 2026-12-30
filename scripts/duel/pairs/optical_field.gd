@@ -226,6 +226,8 @@ func _ray(dt: float) -> void:
 	if jet.is_empty() or age < _beam_tick:
 		return
 	_beam_tick = age + float(cfg.beam_tick)
+	if (spec.subject=="light" or spec.payload=="light") and not in_shade(jet.to) and preload("res://scripts/duel/pairs/ruby_socket.gd").redirect(self,jet.from,jet.to,1.0):
+		return
 	if jet.hit.get("fighter") != null:
 		contact(jet.hit.fighter, jet.hit.part, jet.to, jet.dir)
 	if not _seen.has("ray"):

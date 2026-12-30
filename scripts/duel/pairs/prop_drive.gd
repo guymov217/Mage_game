@@ -35,7 +35,7 @@ func start() -> void:
 			prop = {}
 		elif prop.get("body") is Breakable and is_instance_valid(Matter.current) and float(Matter.current.prop_state(prop.body).wet)>=Tuning.f("matter.douse_wet"):
 			prop = {}
-	if not Stock.take(prop):
+	if not (call(&"take_pool",prop) if prop.has("ord_red_pool") and has_method(&"take_pool") else Stock.take(prop)):
 		prop = {}
 		note("no_prop")
 		cue("rock_knock", ev.tip)
