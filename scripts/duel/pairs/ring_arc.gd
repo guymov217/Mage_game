@@ -62,7 +62,8 @@ func _site(at: Vector3) -> Dictionary:
 			if hit.is_empty() or SolidPieces.breakable_of(hit.collider)!=body:
 				continue
 			pos = hit.position+hit.normal*0.043
-			var far := clampf((pos-at).slide(UP).length()-0.39,2.04,2.93)
+			# Leave room for the mouth's 0.53 m clearance probe on the iron side.
+			var far := clampf((pos-at).slide(UP).length()-0.59,2.04,2.93)
 			target = at+off.normalized()*far+UP*clampf(pos.y-at.y,0.46,1.76)
 		if target.distance_to(pos)>float(cfg.tether_m) or not sees(target,pos) or not Mouth.clear(self,at,target,0.31):
 			continue
@@ -127,7 +128,7 @@ func unfold(q: Dictionary) -> void:
 	note("opened",q.exit)
 
 
-func _arc(a: Vector3,row: Dictionary,previous: Dictionary,k: float,linked: bool) -> Dictionary:
+func _arc(a: Vector3,row: Dictionary,previous: Dictionary,k: float,linked: bool,fed := false) -> Dictionary:
 	var hit := Wire.segment(self,a,row.at,previous,row,true)
 	traces.append({"a":a,"b":hit.at,"end":age+float(cfg.arc_s)})
 	if hit.kind=="grounded" or not is_instance_valid(hit.f):
@@ -147,6 +148,10 @@ func _arc(a: Vector3,row: Dictionary,previous: Dictionary,k: float,linked: bool)
 	eats(h,float(cfg.pit_m)*clampf(sqrt(k*spec.power),0.57,1.07))
 	var flat := d.slide(UP).normalized()
 	var speed := float(cfg.push_mps)*clampf(sqrt(k*spec.power),0.52,1.08)
+	if fed and not linked and not f is Creature:
+		# The primary jolt must leave room for its limp. A full knockdown guards against it.
+		var edge := Tuning.f("knockback.hit_down_dv")*Tuning.f("knockback.tier_edge_k")
+		speed = minf(speed,edge/Tuning.f("knockback.gain_hit"))
 	pay_off(f,flat_aim() if flat.is_zero_approx() else flat,speed,Lip.mark(false),"lightning")
 	cue("fuse_spit",hit.at)
 	note("linked" if linked else "pressure",f.get_instance_id())
@@ -190,7 +195,7 @@ func refresh(q: Dictionary,_dt: float,read: bool) -> void:
 			continue
 		var fed := _live_wire(q)
 		var scale := float(q.k)*(1.0 if fed else float(cfg.dry_k))
-		var hit := _arc(q.exit,{"at":at,"f":f},{},scale,false)
+		var hit := _arc(q.exit,{"at":at,"f":f},{},scale,false,fed)
 		if hit.is_empty():
 			continue
 		note("fed" if fed else "dry",f.get_instance_id())

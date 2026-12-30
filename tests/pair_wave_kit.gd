@@ -474,8 +474,17 @@ func _form(id: String, form: String) -> void:
 				t.check(c.struck.is_empty() and not told.has("paid_off"), "%s wall waits for entry" % id)
 			f.teleport(spot + Vector3(0.85 if prop_wall or pool_wall else 0.25, 0, 0), true)
 		var fold_wall := id=="stride_fold" and form=="wall"
-		var previous_torso := f.torso.global_position
-		var arrived := false
+		var crossing := {}
+		if fold_wall:
+			# Sample the living torso synchronously at both ends. The next physics
+			# tick can already include the step out of the arrival point.
+			c.home.said.connect(func(who: Node,what: String) -> void:
+				if who!=c:
+					return
+				if what=="step_at":
+					crossing["from"]=f.torso.global_position
+				elif what=="folded" and told.get("folded")==f.get_instance_id():
+					crossing["to"]=f.torso.global_position)
 		var fast := 0.0
 		var most := 0
 		var torn := {}
@@ -491,16 +500,6 @@ func _form(id: String, form: String) -> void:
 			n += 1
 			if not f.alive:
 				break
-			if fold_wall:
-				var here := f.torso.global_position
-				if not arrived and told.get("folded",0)==recipient_id and told.has("step_to"):
-					var goal: Vector3 = told.step_to
-					var reach := Tuning.f("combo.displace.m")
-					var travel := (here-previous_torso).slide(UP)
-					arrived = travel.length()>reach*0.65 and (here-goal).slide(UP).length()<0.30 and travel.dot(goal-previous_torso)>0.0
-					if arrived:
-						print("FOLD_CROSS ",travel.length()," m, error ",(here-goal).slide(UP).length())
-				previous_torso = here
 			fast = maxf(fast, f.torso.linear_velocity.length())
 			most = maxi(most, whole - _voxels(f))
 		if form == "beam":
@@ -550,7 +549,13 @@ func _form(id: String, form: String) -> void:
 				t.check(told.has("exit") and told.has("smoke") and told.get("pressure") == recipient_id and told.get("paid_off") == f,
 					"one open mouth reaches the actual receiver")
 			if fold_wall:
-				t.check(arrived,"Stride Fold moves the struck body to the announced exit in a single step")
+				var reach := Tuning.f("combo.displace.m")
+				if t.check(crossing.has("from") and crossing.has("to") and told.has("step_to"),"both ends of the live fold"):
+					var goal: Vector3 = told.step_to
+					var travel := (Vector3(crossing.to)-Vector3(crossing.from)).slide(UP)
+					var miss := (Vector3(crossing.to)-goal).slide(UP).length()
+					print("FOLD_CROSS ",travel.length()," m, goal ",reach," m, error ",miss," m")
+					t.check(travel.length()>reach*0.8 and miss<0.05 and travel.dot(goal-Vector3(crossing.from))>0.0,"Stride Fold moved the struck body to the announced exit")
 			else:
 				t.check(fast > 0.7, "%s %s moves him: %.1f m/s" % [id, form, fast])
 			# (a light blow on a whole robe is the robe's to take: then it is the robe that must show it)

@@ -151,16 +151,23 @@ func test_burst_splits_once_and_wall_falls_back_to_one_real_bolt() -> void:
 	for form: String in ["burst","wall"]:
 		var m := await lab_match(BOOK[ID],{"seed":_seed_for(ORDER,"water","beside",form)})
 		# Outer slots at +/-1.14 m need clear ground beyond the columns.
-		await lane(m,9.0 if form=="burst" else 5.48,5.0)
+		await lane(m,10.0 if form=="burst" else 5.0,5.0)
 		var f := m.wizard(1).f
-		var c := await cast_pair(m,BOOK[ID],form,f.torso.global_position)
+		# Place the wall on the floor, as in the paid wall sweep. The burst
+		# should open over the three clear slots across the target's lane.
+		var aim := foot_of(f)-Vector3.RIGHT if form=="wall" else foot_of(f)-Vector3.RIGHT*0.34
+		var c := await cast_pair(m,BOOK[ID],form,aim)
 		if windy_paid(c,ID,form):
 			var n := 3 if form=="burst" else 1
 			var seen := {}
 			for card: Dictionary in c.ticket.tickets:
 				seen[card.id] = true
-			t.check(c.ticket.tickets.size()==n and seen.size()==n and c.outlet.marks.size()==n,"one distinct ticket per legal exit")
-			if t.check(await until(HZ,func():return c.plays.size()==n),"each visible gate shipped once"):
+			var slots := []
+			for q: Dictionary in c.outlet.marks:
+				slots.append([q.index,q.at,q.exit])
+			print("HAT_SPLIT ",form," tip=",c.ev.tip," lock=",c.ev.lock_point," slots=",slots," notes=",c.told.keys())
+			t.check(c.ticket.tickets.size()==n and seen.size()==n and c.outlet.marks.size()==n,form+" one distinct ticket per legal exit")
+			if t.check(await until(HZ,func():return c.plays.size()==n),form+" each visible gate shipped once"):
 				_paid_once(c)
 				var shares := 0.0
 				for child: Node in c.plays:

@@ -64,7 +64,7 @@ func _wire_case(case_: String) -> void:
 				var strike: HitEvent = hits[0].h
 				t.check(strike.get_meta(&"exit_point")==exit and strike.charge_e>0.0 and not strike.get_meta(&"current_link"),"the first burn starts at the exit")
 				if case_=="pool":
-					t.check(notes.has("fed") and notes.has("limp") and strike.velocity.z>0.0,"a side conductor supplies the real jolt")
+					t.check(notes.has("fed") and notes.has("limp") and strike.velocity.z>0.0,"a side conductor supplies the real jolt: %s, velocity %s, guarded %s"%[notes.keys(),strike.velocity,Knockback.guarded(f)])
 				else:
 					t.check(notes.has("dry") and not notes.has("limp") and not notes.has("linked"),"loss of feed keeps only one short spark")
 				await Kit.steps(self,HZ/2)
@@ -110,7 +110,7 @@ func test_disabling_the_physical_conductor_before_the_chime_removes_the_stun() -
 		var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 		if windy_paid(c,ID,"bolt"):
 			var notes: Dictionary = c.told
-			if t.check(notes.has("conductor") and c.marks.size()==1 and c.marks[0].supply.key.get("prop")==metal,"the announced exit uses that exact iron face"):
+			if t.check(notes.has("conductor") and c.marks.size()==1 and c.marks[0].supply.key.get("prop")==metal,"the announced exit uses that exact iron face: %s, marks %d"%[notes.keys(),c.marks.size()]):
 				if switched_off:
 					metal.collision_layer = 0
 				if t.check(await until(HZ,func():return not hits.is_empty()),"the one real arc still reached its target"):
