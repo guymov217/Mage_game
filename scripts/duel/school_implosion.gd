@@ -160,11 +160,13 @@ func _physics_process(dt: float) -> void:
 
 func _collapse() -> void:
 	stage = "pull"
+	# The Lab's paid Bolt also closes nearby ordered doors.
+	preload("res://scripts/duel/pairs/fold_latch.gd").silence(duel.court,self,mouth,Tuning.f("combo.implosion.close_radius_m"))
 	_sound("spell.space.cast", 0.72)
 	var doors: Node = lab.portals
 	if is_instance_valid(doors):
 		for gate: Dictionary in doors.gates:
-			if mouth.distance_to(gate.at) <= REACH_M and lab._clear(mouth,gate.at + U * 0.12):
+			if mouth.distance_to(gate.at) <= Tuning.f("combo.implosion.close_radius_m") and lab._clear(mouth,gate.at + U * 0.12):
 				last.closed = doors.dispel(gate.at)
 				break
 	var chest := foe.torso.global_position

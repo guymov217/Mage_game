@@ -59,6 +59,11 @@ func _meet(p: SolidPieces.Piece, hit: Dictionary) -> void:
 		return
 	var at: Vector3 = hit.at
 	var f: Fighter = hit.get("fighter")
+	if not is_instance_valid(f) and p.caster==source and not p.has_meta(&"catcher_hold") and not p.has_meta(&"unfocused") and not hit.get("ward",false):
+		var other := Tunnel.through(self,ev.tip,hit.dir,at)
+		if is_instance_valid(other):
+			_strike_eye(other)
+			return
 	if not is_instance_valid(f) or p.has_meta(&"unfocused"):
 		splash(at, -hit.dir, 9, 1.9, 0.047, [Lens.ROSE, core()])
 		return
@@ -107,7 +112,7 @@ func nova() -> void:
 func _sweep(at: Vector3, radius: float, half: float) -> void:
 	var mid := at + UP * 0.96
 	gleams.append({"at": mid, "born": age, "r": radius, "half": half, "axis": flat_aim()})
-	for q: Array in near(mid, radius):
+	for q: Array in Tunnel.neighbours(self,mid,radius,near(mid, radius)):
 		var f: Fighter = q[0]
 		var dir := (skin_at(f, mid) - mid).slide(UP)
 		if half == PI or dir.angle_to(flat_aim()) <= half:
@@ -163,7 +168,12 @@ func _grabber() -> Fighter:
 	return null
 
 
+const Tunnel := preload("res://scripts/duel/pairs/gaze_lane.gd")
+
+
 func facing(f: Fighter) -> bool:
+	if is_instance_valid(f) and Tunnel.open_for(self,f):
+		return true
 	if is_instance_valid(f) and f.has_meta(&"held_gaze") and f.get_meta(&"held_gaze").allows(f, source):
 		return true
 	return Sight.sees(self, f, Sight.point(source))
@@ -208,7 +218,7 @@ func _looks_through(f: Fighter) -> bool:
 	var at: Vector3 = pane.at
 	var delta: Vector3 = pane.side * float(pane.r)
 	var point := Geometry3D.get_closest_points_between_segments(eye, Sight.point(source), at - delta, at + delta)
-	return point[0].distance_to(point[1]) <= float(gaze.wall_m) and sees(point[1], eye)
+	return point[0].distance_to(point[1]) <= float(gaze.wall_m) and (sees(point[1], eye) or Tunnel.open_for(self,f))
 
 
 func work(dt: float) -> void:
@@ -232,6 +242,8 @@ func work(dt: float) -> void:
 	if spec.form == "beam":
 		jet = stream(dt)
 		var f: Fighter = jet.get("hit", {}).get("fighter")
+		if not jet.is_empty() and not is_instance_valid(f):
+			f = Tunnel.through(self,jet.from,jet.dir,jet.to)
 		if is_instance_valid(f):
 			_strike_eye(f)
 	if age > spec.duration_s and not pane.is_empty():
@@ -242,14 +254,14 @@ func work(dt: float) -> void:
 				_strike_eye(f)
 	if not trap.is_empty() and age >= float(trap.arm):
 		for f: Fighter in others():
-			if not f.in_air() and flat_gap(f, trap.at) <= float(trap.r) and sees(trap.at + UP * 0.12, Sight.point(f)) and _strike_eye(f):
+			if not f.in_air() and flat_gap(f, trap.at) <= float(trap.r) and (sees(trap.at + UP * 0.12, Sight.point(f)) or Tunnel.open_for(self,f)) and _strike_eye(f):
 				note("sprung", f)
 				trap.clear()
 				break
 	if tower.is_finite() and age >= float(gaze.pipe_s):
 		var floor_at := tower - UP * float(gaze.pipe_h)
 		for f: Fighter in others():
-			if flat_gap(f, floor_at) <= float(gaze.pipe_m) and sees(tower, Sight.point(f)):
+			if flat_gap(f, floor_at) <= float(gaze.pipe_m) and (sees(tower, Sight.point(f)) or Tunnel.open_for(self,f)):
 				_strike_eye(f)
 		if age > float(gaze.pipe_s) + float(gaze.pipe_life_s):
 			tower = Vector3.INF

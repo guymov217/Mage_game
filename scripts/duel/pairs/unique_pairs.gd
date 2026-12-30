@@ -139,6 +139,10 @@ func row_of(ev: CastEvent) -> Dictionary:
 		return {}
 	# The paid Lab has its own resonance score. Both clean
 	# first-seat Bolts belong to that single physical handler.
+	if ev.has_meta(&"fold_cast"):
+		return {}
+	if room is Rooms.Lab and ev.slot == 0 and Bolt.Fold.matches(ev) and Bolt.Wire.paid(duel,ev):
+		return {}
 	if ev.has_meta(&"resonance"):
 		return {}
 	if room is Rooms.Lab and ev.slot == 0 and Bolt.Resonance.matches(ev) and Bolt.Wire.paid(duel,ev):
@@ -229,7 +233,7 @@ func _physics_process(dt: float) -> void:
 	# Real floor spills exist only in rooms with this pair in the book.
 	if not has_node("PairedBlood"):
 		for pen: Caster in room.hands():
-			if is_instance_valid(pen) and "drop" in pen.symbols and "C" in pen.symbols:
+			if is_instance_valid(pen) and "drop" in pen.symbols and ("C" in pen.symbols or "two_bars" in pen.symbols):
 				preload("res://scripts/duel/pairs/blood_ledger.gd").ensure(self)
 				break
 	var woods := _alive().filter(func(c): return c.burning_roots() != null)

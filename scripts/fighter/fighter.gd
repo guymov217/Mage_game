@@ -9970,6 +9970,8 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		if a0.has("rust_owner") and a0.get("forge_owner",0) == a0.rust_owner:
 			facing = "rust"
 			res["rust_hit"] = a0.rust_owner
+		if a0.get("hollow_cells",{}).has(near[0][1]):
+			res["hollow_hit"] = true
 		if a0.get("pyrite_cells",{}).has(near[0][1]):
 			facing = "pyrite"
 			res["pyrite_hit"] = true
@@ -9984,6 +9986,9 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 				res["fish_plate"] = true
 			else:
 				facing = a0.fish_base
+		if a0.has("swapped_cells") and a0.swapped_cells.has(near[0][1]):
+			facing = String(a0.swapped_cells[near[0][1]])
+			res["exchanged"] = true
 		var h: float = Data.material(facing).get("hardness", 0.6)
 		# A fold left by iron-faced stone opens only the exact cell it bent. The
 		# robe already took its share in SpellHits. A blunt blow still meets steel.
@@ -10012,7 +10017,7 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 			# at plate_wear it gives and flies off. A blow carrying several plates' worth of
 			# wear takes that many of the nearest at once (a hammer through a leather cap), a blunt
 			# one more; once one gives, those round it worn most of the way through go with it.
-			var thr := plate_wear(ad.mat)
+			var thr := plate_wear(String(ad.swapped_cells.get(ci,ad.mat)) if ad.has("swapped_cells") else ad.mat)
 			if not ad.has("wear"):
 				ad.wear = PackedFloat32Array()
 				ad.wear.resize(ad.cells.size())

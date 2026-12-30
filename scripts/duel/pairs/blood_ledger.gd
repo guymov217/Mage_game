@@ -63,6 +63,8 @@ func _exit_tree() -> void:
 
 
 func _active(c: Variant) -> bool:
+	if is_instance_valid(c) and c.has_method(&"drain_open"):
+		return c.drain_open()
 	return is_instance_valid(c) and not c.retired and not c.closed and not c.is_queued_for_deletion() \
 		and is_instance_valid(c.source) and c.source.alive
 
@@ -125,6 +127,7 @@ func lost(f: Fighter, actual: float) -> void:
 	var drop: Dictionary = pending.get(id, {"at": f.torso.global_position, "v": 0.0})
 	drop.v = float(drop.v) + rest
 	drop.at = f.torso.global_position
+	drop["donor"] = id
 	pending[id] = drop
 
 
@@ -136,10 +139,10 @@ func _pool(q: Dictionary) -> void:
 		return
 	var at: Vector3 = hit.position + UP * 0.033
 	for patch: Dictionary in pool_marks:
-		if at.distance_to(patch.at) < 0.39:
+		if patch.get("donor",0)==q.get("donor",0) and at.distance_to(patch.at) < 0.39:
 			patch.v = minf(Tuning.f("combo.tk_blood.store_max"), float(patch.v) + float(q.v))
 			return
-	pool_marks.append({"at": at, "v": float(q.v), "end": age + float(cfg.dab_s)})
+	pool_marks.append({"at": at, "v": float(q.v), "end": age + float(cfg.dab_s), "donor":q.get("donor",0)})
 	if pool_marks.size() > int(cfg.dabs):
 		pool_marks.pop_front()
 

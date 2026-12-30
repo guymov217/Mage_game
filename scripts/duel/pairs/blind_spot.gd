@@ -53,6 +53,11 @@ func _meet(p: SolidPieces.Piece, hit: Dictionary) -> void:
 		return
 	var at: Vector3 = hit.at
 	var f: Fighter = hit.get("fighter")
+	if not is_instance_valid(f) and p.caster==source and not p.has_meta(&"catcher_hold") and not p.has_meta(&"unfocused") and not hit.get("ward",false):
+		var other := Tunnel.through(self,ev.tip,hit.dir,at)
+		if is_instance_valid(other):
+			_strike_eye(other)
+			return
 	if not is_instance_valid(f):
 		splash(at, -hit.dir, 9, 1.9, 0.047, Art.MIX)
 		return
@@ -101,7 +106,7 @@ func nova() -> void:
 func _sweep(at: Vector3, radius: float, half: float) -> void:
 	var mid := at + UP * 0.96
 	gleams.append({"at": mid, "born": age, "r": radius, "half": half, "axis": flat_aim()})
-	for q: Array in near(mid, radius):
+	for q: Array in Tunnel.neighbours(self,mid,radius,near(mid, radius)):
 		var f: Fighter = q[0]
 		var dir := (skin_at(f, mid) - mid).slide(UP)
 		if half == PI or dir.angle_to(flat_aim()) <= half:
@@ -165,7 +170,12 @@ static func brow(f: Fighter) -> Vector3:
 	return f.torso.global_position
 
 
+const Tunnel := preload("res://scripts/duel/pairs/gaze_lane.gd")
+
+
 func facing(f: Fighter) -> bool:
+	if is_instance_valid(f) and Tunnel.open_for(self,f):
+		return true
 	if is_instance_valid(f) and f.has_meta(&"held_gaze") and f.get_meta(&"held_gaze").allows(f, source):
 		return true
 	if not is_instance_valid(source) or not is_instance_valid(source.torso) or not is_instance_valid(f.torso):
@@ -191,7 +201,7 @@ func _strike_eye(f: Fighter) -> bool:
 		return false
 	var point := brow(f)
 	var part: VoxelPart = brushes(f, point, 99.0) if f is Creature else f.head
-	if not is_instance_valid(part) or part.severed or part.missing or not sees(brow(source), point):
+	if not is_instance_valid(part) or part.severed or part.missing or not (sees(brow(source), point) or Tunnel.open_for(self,f)):
 		return false
 	var dir := brow(source).direction_to(point)
 	if dir.is_zero_approx() or warded(f, dir, point, "psychic"):
@@ -226,7 +236,7 @@ func _looks_through(f: Fighter) -> bool:
 	var at: Vector3 = pane.at
 	var delta: Vector3 = pane.side * float(pane.r)
 	var point := Geometry3D.get_closest_points_between_segments(eye, brow(source), at - delta, at + delta)
-	return point[0].distance_to(point[1]) <= float(cfg.wall_m) and sees(point[1], eye)
+	return point[0].distance_to(point[1]) <= float(cfg.wall_m) and (sees(point[1], eye) or Tunnel.open_for(self,f))
 
 
 func work(dt: float) -> void:
@@ -251,6 +261,8 @@ func work(dt: float) -> void:
 	if spec.form == "beam":
 		jet = stream(dt)
 		var f: Fighter = jet.get("hit", {}).get("fighter")
+		if not jet.is_empty() and not is_instance_valid(f):
+			f = Tunnel.through(self,jet.from,jet.dir,jet.to)
 		for id: int in vision.viewers.keys():
 			if vision.viewers[id].f != f:
 				vision.drop(id)
@@ -264,14 +276,14 @@ func work(dt: float) -> void:
 				_strike_eye(f)
 	if not trap.is_empty() and age >= float(trap.arm):
 		for f: Fighter in others():
-			if not f.in_air() and flat_gap(f, trap.at) <= float(trap.r) and sees(trap.at + UP * 0.12, brow(f)) and _strike_eye(f):
+			if not f.in_air() and flat_gap(f, trap.at) <= float(trap.r) and (sees(trap.at + UP * 0.12, brow(f)) or Tunnel.open_for(self,f)) and _strike_eye(f):
 				note("sprung", f)
 				trap.clear()
 				break
 	if tower.is_finite() and age >= float(cfg.pipe_s):
 		var floor_at := tower - UP * float(cfg.pipe_h)
 		for f: Fighter in others():
-			if flat_gap(f, floor_at) <= float(cfg.pipe_m) and sees(tower, brow(f)):
+			if flat_gap(f, floor_at) <= float(cfg.pipe_m) and (sees(tower, brow(f)) or Tunnel.open_for(self,f)):
 				_strike_eye(f)
 		if age > float(cfg.pipe_s) + 1.6:
 			tower = Vector3.INF

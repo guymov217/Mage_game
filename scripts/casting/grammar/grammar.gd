@@ -627,11 +627,11 @@ static func compose(r: RecognitionResult, ctx: CastContext = null) -> SpellSpec:
 		focus_cost += spark_focus * focus_k
 		spec.mana_cost = 0.0
 		spec.blood_debt = 0.0
-	elif blood and payload in ["beasts", "life", "time"] and drawn_payload and not echo and src.glyphs.size() == 2 and school_of(pay_g) == payload and not ex.get("discovery", false):
+	elif blood and payload in ["beasts", "life", "time", "space"] and drawn_payload and not echo and src.glyphs.size() == 2 and school_of(pay_g) == payload and not ex.get("discovery", false):
 		# Scale the two shares of a single adjusted quote. The same
 		# ManaPool handles any shortfall on its mana portion once.
 		var vein_cost := cost * minf(1.0, float(school("blood").base_cost) / maxf(1.0, base_cost))
-		ex[{"beasts":"hound_price", "life":"gift_price", "time":"rebate_price"}[payload]] = true
+		ex[{"beasts":"hound_price", "life":"gift_price", "time":"rebate_price", "space":"return_price"}[payload]] = true
 		ex["blood_price"] = vein_cost * Tuning.f("blood.debt_rate")
 		spec.mana_cost = maxf(0.0, cost - vein_cost)
 		spec.blood_debt = float(ex["blood_price"]) + maxf(0.0, spec.mana_cost - maxf(0.0, mana_now))
@@ -648,7 +648,7 @@ static func compose(r: RecognitionResult, ctx: CastContext = null) -> SpellSpec:
 	if intended == "beam":
 		if blood:
 			ex["beam_blood_per_s"] = float(ex["blood_price"]) * Tuning.f("beam.drain_cost_per_s")
-			ex["beam_mana_per_s"] = spec.mana_cost * Tuning.f("beam.drain_cost_per_s") if ex.get("hound_price", false) or ex.get("gift_price", false) or ex.get("rebate_price", false) else 0.0
+			ex["beam_mana_per_s"] = spec.mana_cost * Tuning.f("beam.drain_cost_per_s") if ex.get("hound_price", false) or ex.get("gift_price", false) or ex.get("rebate_price", false) or ex.get("return_price", false) else 0.0
 		else:
 			ex["beam_mana_per_s"] = cost * Tuning.f("beam.drain_cost_per_s")
 

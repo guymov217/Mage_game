@@ -4344,6 +4344,114 @@ func test_send_a_second_prop_or_delay_the_echo() -> void:
 	m.casters[1].forms_allowed = []
 	await Kit.close(self, m)
 
+func test_pull_at_the_gate_or_disturb_the_view() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "the bot sees the lane through its own eyes"):
+		await Kit.close(self, m)
+		return
+	m.bot._seen["incoming"] = []
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).slide(UP).normalized()
+	var rush := runner.merged({"pos": me.pos + axis * 2.6}, true)
+	var rest := runner.merged({"vel": Vector3.ZERO}, true)
+	var far := rest.merged({"pos": me.pos + axis * 8.4}, true)
+	var none := {"levitation+space": "", "space+levitation": "", "psychic+space": "",
+		"space+psychic": "", "blood+space": "", "space+blood": ""}
+	_shadow_plays(sense, me, rush, "meet the rushing foe", {
+		"levitation+space": "nova", "space+levitation": "burst", "psychic+space": "burst",
+		"space+psychic": "nova", "blood+space": "nova", "space+blood": "nova"})
+	_shadow_plays(sense, me, runner, "place a threat on the next step", {
+		"levitation+space": "wall", "space+levitation": "rune", "psychic+space": "wall",
+		"space+psychic": "rune", "blood+space": "wall", "space+blood": "rune"})
+	_shadow_plays(sense, me, rest, "take a still target", {
+		"levitation+space": "beam", "space+levitation": "beam", "psychic+space": "beam",
+		"space+psychic": "beam", "blood+space": "beam", "space+blood": "beam"})
+	_shadow_plays(sense, me, far, "a clear shot at range", {
+		"levitation+space": "bolt", "space+levitation": "bolt", "psychic+space": "bolt",
+		"space+psychic": "bolt", "blood+space": "bolt", "space+blood": "bolt"})
+	_shadow_plays(sense, me, runner.merged({"airborne": true}, true), "wait for a grounded crossing", none)
+	for seen: Dictionary in [rush, runner, rest, far]:
+		_shadow_plays(sense, me, seen.merged({"ward": true}, true), "wait for the guard to drop", none)
+		_shadow_plays(sense, me, seen, "respect the book", none, ["imbue"])
+	var plain := {"symbols": ["square"], "ending": "rune"}
+	var choose := func(hand: Array, foe: Dictionary, ending: String) -> Dictionary:
+		m.casters[1].forms_allowed = [ending]
+		for _attempt in 48:
+			var pick := sense.attack(me, foe, hand, plain)
+			if pick != plain:
+				t.eq(pick.ending, ending, "use precisely the requested form")
+				return pick
+		return plain
+	t.eq(choose.call(BOOK.lift_carry, runner, "wall").symbols, BOOK.sender_mine, "catch a runner on the gate")
+	t.eq(choose.call(BOOK.sender_mine, runner, "rune").symbols, BOOK.lift_carry, "lift across the next step")
+	t.eq(choose.call(BOOK.gaze_tunnel, runner, "wall").symbols, BOOK.swapped_eyes, "swap the sight line")
+	t.eq(choose.call(BOOK.swapped_eyes, runner, "rune").symbols, BOOK.gaze_tunnel, "narrow the view near the mark")
+	t.eq(choose.call(BOOK.wound_siphon, runner, "wall").symbols, BOOK.blood_return, "send blood through the gate")
+	t.eq(choose.call(BOOK.blood_return, runner, "rune").symbols, BOOK.wound_siphon, "draw from the marked wound")
+	t.eq(choose.call(["star"], runner, "wall"), plain, "no invented glyph")
+	m.casters[1].forms_allowed = []
+	await Kit.close(self, m)
+
+func test_open_a_hollow_or_crush_from_overhead() -> void:
+	var m := await _thinker()
+	var sense: Sense = m.bot._pairs
+	var me := BotEyes.self_state(m.wizard(1), m.casters[1])
+	var runner := _shadow_lane(m, me)
+	if runner.is_empty() or not t.check(sense != null, "the bot sees the lane through its own eyes"):
+		await Kit.close(self, m)
+		return
+	m.bot._seen["incoming"] = []
+	var axis := ((runner.pos as Vector3) - (me.pos as Vector3)).slide(UP).normalized()
+	var rush := runner.merged({"pos": me.pos + axis * 2.6}, true)
+	var rest := runner.merged({"vel": Vector3.ZERO}, true)
+	var far := rest.merged({"pos": me.pos + axis * 8.4}, true)
+	var stock := preload("res://scripts/duel/pairs/prop_stock.gd")
+	var prop_shape := BoxShape3D.new()
+	prop_shape.size = Vector3(0.45, 0.64, 0.46)
+	var foot := (me.pos as Vector3).slide(UP)
+	Breakable.make(m.court, "ac_low_wall", "wood", foot - axis * 1.2, 0.0, prop_shape, UP * 0.38, [], {}, false, 0.31)
+	if not t.check(not stock.nearest(m.court, me.pos, false).is_empty(), "a movable prop is in plain view"):
+		await Kit.close(self, m)
+		return
+	var none := {"alchemy+space": "", "space+alchemy": "", "animation+space": "",
+		"space+animation": "", "arcane+space": "", "space+arcane": ""}
+	_shadow_plays(sense, me, rush, "meet the rushing foe", {
+		"alchemy+space": "burst", "space+alchemy": "nova", "animation+space": "nova",
+		"space+animation": "burst", "arcane+space": "nova", "space+arcane": "nova"})
+	_shadow_plays(sense, me, runner, "place a threat on the next step", {
+		"alchemy+space": "wall", "space+alchemy": "rune", "animation+space": "wall",
+		"space+animation": "rune", "arcane+space": "wall", "space+arcane": "rune"})
+	_shadow_plays(sense, me, rest, "take a still target", {
+		"alchemy+space": "beam", "space+alchemy": "beam", "animation+space": "beam",
+		"space+animation": "beam", "arcane+space": "beam", "space+arcane": "beam"})
+	_shadow_plays(sense, me, far, "a clear shot at range", {
+		"alchemy+space": "bolt", "space+alchemy": "bolt", "animation+space": "bolt",
+		"space+animation": "bolt", "arcane+space": "bolt", "space+arcane": "bolt"})
+	_shadow_plays(sense, me, runner.merged({"airborne": true}, true), "wait for a grounded crossing", none)
+	for seen: Dictionary in [rush, runner, rest, far]:
+		_shadow_plays(sense, me, seen.merged({"ward": true}, true), "wait for the guard to drop", none)
+		_shadow_plays(sense, me, seen, "respect the book", none, ["imbue"])
+	var plain := {"symbols": ["square"], "ending": "rune"}
+	var choose := func(hand: Array, foe: Dictionary, ending: String) -> Dictionary:
+		m.casters[1].forms_allowed = [ending]
+		for _attempt in 48:
+			var pick := sense.attack(me, foe, hand, plain)
+			if pick != plain:
+				t.eq(pick.ending, ending, "use precisely the requested form")
+				return pick
+		return plain
+	t.eq(choose.call(BOOK.material_swap, runner, "wall").symbols, BOOK.hollow_cover, "open a hollow in the cover")
+	t.eq(choose.call(BOOK.hollow_cover, runner, "rune").symbols, BOOK.material_swap, "swap material at the mark")
+	t.eq(choose.call(BOOK.freight_gate, runner, "wall").symbols, BOOK.furniture_door, "turn furniture into a door")
+	t.eq(choose.call(BOOK.furniture_door, runner, "rune").symbols, BOOK.freight_gate, "send stock through a gate")
+	t.eq(choose.call(BOOK.implosion, runner, "wall").symbols, BOOK.overhead_slam, "drop force from the ceiling")
+	t.eq(choose.call(BOOK.overhead_slam, runner, "rune").symbols, BOOK.implosion, "pull toward a fixed exit")
+	t.eq(choose.call(["star"], runner, "wall"), plain, "no invented glyph")
+	m.casters[1].forms_allowed = []
+	await Kit.close(self, m)
+
 func _gem_at(c: Node) -> Vector3:
 	for g: Dictionary in c.gems:
 		return (g.at as Vector3) + UP * 0.8

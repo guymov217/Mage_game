@@ -304,7 +304,12 @@ func struck(at: Vector3, J: float, dir: Vector3) -> bool:
 	if has_meta(&"joint_rust") and is_instance_valid(get_meta(&"joint_rust")) and get_meta(&"joint_rust").rust_ready(self):
 		hp = 0.0
 		_lost(Structure.CAUSE_BROKEN)
-	hp -= J * J * DAMAGE_K    # (what a blow does goes up with its square, as its energy does: a heavy hammer breaks what a sword only chips)
+	var exchange_k := 1.0
+	if has_meta(&"ord_entry_trade"):
+		var exchange: Variant = get_meta(&"ord_entry_trade")
+		if is_instance_valid(exchange) and exchange.has_method(&"entry_wear"):
+			exchange_k = exchange.entry_wear(self,at)
+	hp -= J * J * DAMAGE_K * exchange_k
 	_hits += 1
 	hit.emit(self, at, J, dir)
 	RuneTrap.floor_struck(at, J)   # (a heavy blow on a floor piece under a waiting glyph breaks it: DESIGN's runes, rule 2)

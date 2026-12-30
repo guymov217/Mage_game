@@ -67,7 +67,7 @@ static func self_state(w: Wizard, cs: Caster) -> Dictionary:
 
 ## A wall between the camera and an object blocks the view. The view is
 ## checked before queuing a snapshot, never again at the decision tick.
-func visible(cam: MagisterCam, p: Vector3) -> bool:
+func visible(cam: MagisterCam, p: Vector3, rival: Fighter=null) -> bool:
 	if not cam.is_position_in_frustum(p):
 		return false
 	if not preload("res://scripts/duel/pairs/nightshade_view.gd").in_frame(cam,p):
@@ -76,6 +76,10 @@ func visible(cam: MagisterCam, p: Vector3) -> bool:
 		var shutter: Variant = cam.wizard.f.get_meta(&"ord_red_eye")
 		if is_instance_valid(shutter) and shutter.blocks_eye(cam.wizard.f,cam.global_position,cam.global_basis.x,p):
 			return false
+	# A paid gaze can see its own partner through the wall, only
+	# within this camera's field of view and after the vision guards.
+	if is_instance_valid(rival) and is_instance_valid(cam.wizard) and preload("res://scripts/duel/pairs/gaze_lane.gd").visible(cam.wizard.f,rival):
+		return true
 	if not preload("res://scripts/duel/pairs/flare_reveal.gd").at_point(cam, p):
 		if is_instance_valid(Matter.current) and Matter.current.obscures(cam.global_position, p):
 			return false
@@ -115,7 +119,7 @@ func _opponent(c: Courtyard, ci: CasterInput, state: Dictionary) -> Wizard:
 		if not w.f.alive or not is_instance_valid(w.f.torso):
 			continue
 		var here := w.f.torso.global_position
-		if not visible(ci.cam, here) or BotAim.blocked(origin, here, allies, _margin):
+		if not visible(ci.cam, here, w.f) or BotAim.blocked(origin, here, allies, _margin):
 			continue
 		var distance := here.distance_to(origin)
 		if is_instance_valid(enemy_input) and enemy_input.wizard == w:
@@ -158,7 +162,7 @@ func see(c: Courtyard, ci: CasterInput, now: float) -> Dictionary:
 				enemy_input = child
 				break
 	var f := other.f if other != null else null
-	if f != null and is_instance_valid(f.torso) and (group or visible(ci.cam, f.torso.global_position)):
+	if f != null and is_instance_valid(f.torso) and (group or visible(ci.cam, f.torso.global_position, f)):
 		var arm: VoxelPart = f.by_name.get("forearm" + other.wand_side())
 		var human := {"slot": other.slot, "pos": f.torso.global_position, "vel": f.torso.linear_velocity,
 			"facing": other.face_yaw, "airborne": other.airborne(), "down": f.state != "stand",
@@ -210,6 +214,10 @@ func see(c: Courtyard, ci: CasterInput, now: float) -> Dictionary:
 					if state.foe.has(mark):
 						state.foe[mark] += shift
 				state.foe.orb = {}
+		if not state.foe.is_empty() and is_instance_valid(f) and is_instance_valid(w.f) and w.f.has_meta(&"ord_swapped_eyes"):
+			var lens: Variant = w.f.get_meta(&"ord_swapped_eyes")
+			if is_instance_valid(lens) and lens.behind_view(w.f,f):
+				state.foe = {}
 		if not state.foe.is_empty() and is_instance_valid(f) and f.has_meta(&"ord_xray_marks") and (state.foe.pos as Vector3).is_equal_approx(f.torso.global_position):
 			var bone_views: Dictionary = f.get_meta(&"ord_xray_marks")
 			var bone_view: Variant = bone_views.get(w.f.get_instance_id())
