@@ -6335,7 +6335,8 @@ func _vw_release(id: String,c: Node,live: Dictionary) -> void:
 		return
 	if id in DRALL_FILM:
 		_fw_roll(id,c,live)
-		return	if id in DPDQ_FILM:
+		return
+	if id in DPDQ_FILM:
 		_dp_roll(id,c,live)
 		return
 	if id in DLDM_FILM:
@@ -6934,7 +6935,8 @@ func _bb_stage(id: String, foe: Fighter, live: Dictionary) -> void:
 		return
 	if id in DRALL_FILM:
 		_fw_stage(id,foe,live,feet)
-		return	if id in DPDQ_FILM:
+		return
+	if id in DPDQ_FILM:
 		_dp_stage(id,foe,live,feet)
 		return
 	if id in DLDM_FILM:
@@ -7089,7 +7091,8 @@ func _bb_launch(id: String, c: Node, live: Dictionary) -> void:
 		return
 	if id in DRALL_FILM:
 		_fw_launch(id,c,live)
-		return	if id in DPDQ_FILM:
+		return
+	if id in DPDQ_FILM:
 		_dp_launch(id,c,live)
 		return
 	if id in DLDM_FILM:
@@ -7455,7 +7458,8 @@ func _bb_front(id: String,c: Node) -> Vector3:
 	if id in DNDO_FILM:
 		return _dn_front(id,c)
 	if id in DRALL_FILM:
-		return _fw_front(id,c)	if id in DPDQ_FILM:
+		return _fw_front(id,c)
+	if id in DPDQ_FILM:
 		return _dp_front(id,c)
 	if id in DLDM_FILM:
 		return _dl_front(id,c)
@@ -7565,7 +7569,8 @@ func _bb_contacts(id: String, foe: Fighter, live: Dictionary, contacts: Array) -
 	if id in DNDO_FILM:
 		return _dn_contacts(id,foe,live,contacts)
 	if id in DRALL_FILM:
-		return _fw_contacts(id,foe,live,contacts)	if id in DPDQ_FILM:
+		return _fw_contacts(id,foe,live,contacts)
+	if id in DPDQ_FILM:
 		return _dp_contacts(id,foe,live,contacts)
 	if id in DLDM_FILM:
 		return _dl_contacts(id,foe,live,contacts)
@@ -7755,7 +7760,8 @@ func _bb_frame(id: String, c: Node, foe: Fighter, live: Dictionary) -> void:
 		return
 	if id in DRALL_FILM:
 		_fw_frame(id,c,foe,live)
-		return	if id in DPDQ_FILM:
+		return
+	if id in DPDQ_FILM:
 		_dp_frame(id,c,foe,live)
 		return
 	if id in DLDM_FILM:
