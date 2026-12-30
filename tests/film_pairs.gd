@@ -807,10 +807,7 @@ func _session(id: String, single := -1) -> void:
 				casts_std = [[syms,"beam","now",2.80 if swim or track or id=="arcane+gravity" else 2.25,"ray","still"]]
 			else:
 				casts_std = [[syms,"bolt","now",3.30 if swim or track else 2.00],[syms,"bolt","now",2.90 if swim or track else 2.00,"close","still"],[syms,"rune" if id in ["water+nature","chaos+space"] else "wall","ahead",4.10 if track else 3.35 if swim else 2.65,"cross","still"]]
-			if id=="fire+nature" and not ap_ray:
-				casts_std[1][1] = "burst"
-				casts_std[2][1] = "burst"
-				casts_std[2][2] = "now"
+			# Firewild also uses the standard two Bolts and charged Wall.
 		if setup:
 			# Separate examples. Never substitute these for the identical
 			# unlabelled takes used in a recognition comparison.
@@ -1170,8 +1167,10 @@ func _session(id: String, single := -1) -> void:
 			if id in DLDM_FILM+DNDO_FILM+DPDQ_FILM+DRALL_FILM:
 				lane_z = 5.93
 				gap = 5.86 if casts[0][1]!="wall" else 6.42
+			if id=="chaos+sound" and casts[0][1]=="wall":
+				gap = 8.28
 			if id=="fire+nature" and id in DRALL_FILM:
-				gap = 4.06 if casts[0][1]!="beam" else 5.26
+				gap = 6.42 if casts[0][1]=="wall" else (4.06 if casts[0][1]!="beam" else 5.26)
 			var lane_x := (i-0.5)*gap
 			if id in DPDQ_FILM and casts[0][1]=="beam" and id=="animation+nature":
 				# Give the defender room to absorb the first shove clear of the parapet.
@@ -2225,6 +2224,8 @@ func _echo_watch(id: String,live: Dictionary) -> void:
 		var value: Variant = c.told[what]
 		live.notes[what] = value
 		live.at[what] = c.age
+		if id=="fire+nature" and c.spec.form=="bolt" and c.ev==live.receipt and c.cast_id==live.wanted and what=="gripped" and value==rival and not c.grips.is_empty():
+			live.fw_seed_grip = true
 		if id in FW_CHAIR and live.has("fw_chair_events") and c.ev==live.receipt and c.cast_id==live.wanted and c.source==m.wizard(0).f:
 			if what in ["woke","caught","crept","board"] and value==live.fw_stock:
 				live.fw_chair_events[what] = value
@@ -4921,10 +4922,10 @@ func _ap_view(id: String, foe: Fighter, live: Dictionary, cut: bool) -> void:
 		eye = focus+Vector3(-4.46,0.44,1.76)
 		lens = 69.0
 		eye.z = minf(eye.z,Tuning.f("court.size_z_m")*0.5-1.10)
-	if id in FW_CHAIR and live.take=="ray":
+	if (id in FW_CHAIR or id=="sound+alchemy") and live.take=="ray":
 		focus = foe.torso.global_position.lerp(m.wizard(0).f.torso.global_position,0.5)-UP*0.08
 		eye = focus+Vector3(-0.16,1.08,-3.71)
-		lens = 61.0
+		lens = 71.0
 	if id in FW_CHAIR+["sound+animation","beasts+fire","fire+beasts"] and live.take=="close":
 		var seat_focus: Vector3 = foe.torso.global_position.lerp(m.wizard(0).f.torso.global_position,0.22)-UP*0.29
 		focus = seat_focus
@@ -17768,7 +17769,7 @@ class DPHedgeAudit extends Node:
 			observe.call()
 
 
-func _dp_watch_gate(foe: Fighter,live: Dictionary) -> void:
+func _dp_watch_gate(foe: Fighter,live: Dictionary,order: String = "animation+nature") -> void:
 	# A planted Wall first reports its stock at placement. Its next note can
 	# arrive AFTER landed. Sample the actual waiting ticket just before drain.
 	var lane: HitQueue = m.court.hits
@@ -17779,7 +17780,7 @@ func _dp_watch_gate(foe: Fighter,live: Dictionary) -> void:
 		if not is_instance_valid(foe) or not is_instance_valid(lane) or not live.has("wanted"):
 			return
 		for ticket: Dictionary in lane._q:
-			if ticket.f!=foe or ticket.get("cast",-1)!=live.wanted or ticket.ev.caster_id!=owner_slot or ticket.ev.get_meta(&"pair","")!="animation+nature":
+			if ticket.f!=foe or ticket.get("cast",-1)!=live.wanted or ticket.ev.caster_id!=owner_slot or ticket.ev.get_meta(&"pair","")!=order:
 				continue
 			var part: VoxelPart = ticket.part
 			if is_instance_valid(part) and part.fighter==foe and not live.dp_windows.has(ticket.ev):
@@ -18344,14 +18345,14 @@ func _fw_stage(id: String,foe: Fighter,live: Dictionary,feet: Vector3) -> void:
 	_fw_face = Vector3.INF
 	live.fw_track = {}
 	live.fw_chair_events = {}
+	if id=="animation+sound":
+		_dp_watch_gate(foe,live,id)
 	if id=="gravity+sound":
 		live.drop_frames = 0
 	if live.take=="cross":
 		live.mid = feet+Vector3.LEFT*(1.62 if id=="gravity+sound" else (3.19 if id=="animation+sound" else 2.61))
 		if id=="fire+nature":
-			# The armed historical Wall never queues an injury. Run into the
-			# actual hot Burst during the ordinary draw instead.
-			live.fw_rush = true
+			live.mid = feet+Vector3.LEFT*2.20
 	elif id in FW_EYES:
 		live.aim_arm = foe.head
 	var goal: Vector3 = live.mid if live.take=="cross" else feet
@@ -18424,6 +18425,12 @@ func _fw_tick(id: String,c: Node,foe: Fighter,live: Dictionary) -> void:
 	# Last Crash has a real silent flight before a real held child stream.
 	# Never count the flight as visible or as a fighter contact.
 	var hidden: bool = id=="chaos+sound" and c.approaching and not c.retired and c.front.is_finite() and c.ev.held_fn.is_valid() and c.ev.held_fn.call()
+	if id=="chaos+sound" and not c.approaching and not c.retired and c.get_instance_id()==live.owner and c.cast_id==live.wanted and c.source==m.wizard(0).f:
+		if c.ev==live.receipt and c.ev.held_fn.is_valid() and c.ev.held_fn.call() and c.told.get("late",Vector3.INF)==c.front and c.front.is_finite():
+			var channel := _dd_channel(id,c)
+			if not live.has("fw_transfer") and is_instance_valid(channel) and not channel.retired and channel.spec.form=="beam" and channel.held==0.0 and channel.ev.held_fn.is_valid() and channel.ev.held_fn.call():
+				live.fw_transfer = Engine.get_physics_frames()
+				hidden = true
 	if hidden or _fw_held(c,live):
 		live.hold.ticks += 1
 		live.hold.seconds = c.age
@@ -18476,7 +18483,7 @@ func _fw_launch(id: String,c: Node,live: Dictionary) -> void:
 		elif id=="animation+sound":
 			live.launched = is_instance_valid(c.gate) and c.gate.is_inside_tree() and c.told.has("barricade")
 		elif id=="fire+nature":
-			live.launched = c.spec.form=="burst" and c.told.has("crown") and c.roots.burning>0
+			live.launched = c.spec.form=="wall" and not c.posts.is_empty() and not c.fuse.is_empty() and c.roots.pos.size()>0
 		else:
 			live.launched = not c.marks.is_empty() and c.marks[0].at.is_finite()
 	elif id=="gravity+sound":
@@ -18489,10 +18496,22 @@ func _fw_launch(id: String,c: Node,live: Dictionary) -> void:
 		live.launched = not c.fronts.is_empty() and c.fronts[0].at.is_finite()
 	elif id=="beasts+fire":
 		live.launched = not c.pets.is_empty() and c.told.has("appeared")
-	elif id=="fire+nature" and live.take=="close":
-		live.launched = c.spec.form=="burst" and c.told.has("crown") and c.roots.burning>0
+	elif id=="fire+nature":
+		var fire_seed := _fw_fire_seed(c)
+		if is_instance_valid(fire_seed):
+			live.projectile = fire_seed
+			live.launched = true
 	else:
 		live.launched = _vw_piece(c,live)
+
+
+# Legacy Wildfire uses PairCast.throw_body directly. The active
+# seed lives in the court's real solid-piece collection.
+func _fw_fire_seed(c: Node) -> SolidPieces.Piece:
+	for item: SolidPieces.Piece in m.court.solid.live():
+		if item.in_flight() and item.cast==c.cast_id and item.caster==c.source and item.school=="fire" and item.get_meta(&"unique_pair",null)==c:
+			return item
+	return null
 
 
 func _fw_front(id: String,c: Node) -> Vector3:
@@ -18511,8 +18530,10 @@ func _fw_front(id: String,c: Node) -> Vector3:
 		for pet: Variant in body.pets:
 			if is_instance_valid(pet) and not pet.dead:
 				return pet.global_position
-	if id=="fire+nature" and body.roots.burning>0 and body.told.has("crown"):
-		return body.told.crown
+	if id=="fire+nature":
+		var seed_body := _fw_fire_seed(c)
+		if is_instance_valid(seed_body):
+			return seed_body.global_position
 	return Vector3.INF
 
 
@@ -18539,7 +18560,7 @@ func _fw_furniture(id: String,body: Node,foe: Fighter,live: Dictionary) -> void:
 			if not track.has("still"):
 				track.still = _frame
 			track.last_still = _frame
-		if not tool.frozen and not tool.launched and live.has("fw_frozen") and tool.global_position.distance_to(live.fw_frozen)>0.085 and not track.has("creep"):
+		if not tool.frozen and not tool.launched and live.has("fw_frozen") and tool.global_position.distance_to(live.fw_frozen)>0.245 and not track.has("creep"):
 			track.creep = _frame
 		if tool.launched and not track.has("rush"):
 			track.rush = _frame
@@ -18559,7 +18580,7 @@ func _fw_frame(id: String,c: Node,foe: Fighter,live: Dictionary) -> void:
 		return
 	if not live.launched and live.get("fw_paid",false):
 		_fw_launch(id,body,live)
-	if live.take=="cross" and live.launched and not live.has("clear") and id!="fire+nature":
+	if live.take=="cross" and live.launched and not live.has("clear") and not live.get("fw_rush",false):
 		var go := 0.057 if id=="gravity+sound" else (0.42 if id=="animation+psychic" else (maxf(0.02,float(live.alarm)-0.22) if id in FW_PETS else maxf(0.79,float(live.alarm))))
 		if body.age>=go:
 			live.entry = true
@@ -18747,8 +18768,12 @@ func _fw_response(id: String,c: Node,body: Node,foe: Fighter,p: VoxelPart,live: 
 				if _dp_clean(sample,foe) and sample.limb==n.landed_on and sample.event.kind=="cut":
 					return {"reaction":"newt" if id=="beasts+fire" else "hound","pet":n.appeared,"jaw":String(n.landed_on.part_name),"kg":n.mass,"burn":n.get("burned")==n.landed_on and body.singed.has(uid),"trail":n.has("trail")}
 		"fire+nature":
-			if live.take=="wide" and n.has("opened") and n.get("gripped")==foe and not body.grips.is_empty():
+			if live.take in ["wide","close"] and n.has("opened") and n.get("gripped")==foe and live.get("fw_seed_grip",false) and n.has("fire_arrived"):
 				return {"reaction":"seed","grip":true}
+			if live.take=="cross" and n.has("licked") and n.get("hot_foot")==p.part_name and n.get("pressure")==uid and body.singed.has(uid) and body.roots.burning>0:
+				var foot_burn: HitEvent = live.hits.front().event
+				if foot_burn.school=="fire" and foot_burn.kind=="burn" and foot_burn.get_meta(&"bone_safe",false):
+					return {"reaction":"hot_foot","embers":body.roots.burning,"foot":String(p.part_name)}
 			if n.get("contact")!=p or n.get("pressure")!=uid or body.roots.burning<=0:
 				return {}
 			if live.take=="ray" and body.latched==foe and n.get("gripped")==foe and not body.whip.is_empty() and body.whip.grip:
