@@ -77,7 +77,7 @@ func test_actual_moving_target() -> void:
 
 
 func test_real_shield_and_sleeve_receipts() -> void:
-	await windy_sleeve(ID)
+	await _wheel_rival(ID,ORDER)
 	await windy_beast(ID,false)
 	await windy_beast(ID,true)
 
@@ -201,3 +201,42 @@ func _bare_loadout(f: Fighter) -> bool:
 				if not Fighter._cosmetic(String(ad.id)):
 					return false
 	return true
+
+
+## The real rival pays for the incoming Bolt. Do not trigger the reply by hand.
+func _wheel_rival(id: String, order: String) -> void:
+	var m := await lab_match(BOOK[id],{"pairs_both_seats":true,"foe":"still"})
+	await lane(m,4.9,5.93)
+	var me := m.wizard(0).f
+	var f := m.wizard(1).f
+	wheel_seed(m,order,"time","imbue")
+	var c := await cast_pair(m,BOOK[id],"imbue",f.torso.global_position,0.16)
+	if not windy_paid(c,id,"imbue"):
+		await Kit.close(self,m)
+		return
+	var marks: Dictionary = c.told
+	var incoming := []
+	var applied := []
+	var parts := []
+	var uid := f.get_instance_id()
+	c.body_affected.connect(func(who: Fighter): applied.append(who.get_instance_id()))
+	m.court.hits.landed.connect(func(h: HitEvent,who: Fighter,p: VoxelPart,res: Dictionary) -> void:
+		if not is_instance_valid(p) or p.fighter!=who or not h.point.is_finite() or h.momentum()<=0.0 or res.is_empty() or res.get("blocked",false) or res.get("stopped",false) or res.get("cocoon",false) or res.get("clot",false) or res.get("deflected",false):
+			return
+		if who==me and h.caster_id==f.slot and h.get_meta(&"pair","")=="water+alchemy" and incoming.is_empty():
+			t.check(applied.is_empty() and parts.is_empty(),"deferred reply, no re-entry from the incoming strike")
+			incoming.append(p.part_name)
+		elif who==f and h.caster_id==me.slot and h.get_meta(&"pair","")==order:
+			parts.append(p.part_name))
+	_arc_stance(f,foot_of(me)+Vector3.RIGHT*1.86)
+	await Kit.steps(self,9)
+	t.check(c.coat>0.0 and not marks.has("shed") and applied.is_empty() and parts.is_empty(),"armed only after the original payment")
+	var first: int = m.casters[1].events.size()
+	await rival_casts(m,BOOK["clay"])
+	var paid: Array = m.casters[1].events.slice(first).filter(func(e: CastEvent):return e.mana_before>e.mana_after)
+	t.check(paid.size()==1 and paid[0].caster==m.wizard(1) and paid[0].stroke!=null and paid[0].spec.subject=="water" and paid[0].spec.payload=="alchemy" and paid[0].spec.form=="bolt" and paid[0].has_meta(&"unique_pair"),"one paid attack from the other seat")
+	t.check(await until(HZ,func():return not incoming.is_empty() and not parts.is_empty() and marks.has("returned")),"accepted attacking and returning body contacts")
+	await Kit.steps(self,10)
+	t.check(marks.has("shed") and (not is_instance_valid(c) or c.coat<=0.0) and applied==[uid] and marks.get("paid_off")==f and marks.get("returned")==uid and marks.get("pressure")==uid,"the right wizard once, original sleeve spent")
+	print("WHEEL_RIVAL ",id," incoming=",incoming," return=",parts," applied=",applied," target=",uid," notes=",marks.keys())
+	await Kit.close(self,m)

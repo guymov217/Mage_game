@@ -236,7 +236,12 @@ func windy_beast(id: String, stray: bool) -> void:
 		else:
 			d.strike(beast, "earth", 0.4)
 		d.yard.hits.drain()
-		t.check(marks.has("shed") and c.coat <= 0.0 and applied.is_empty(), "no re-entry from the hit queue")
+		var consumed := marks.has("shed")
+		if id=="lucky_prop" and marks.has("burst_coat"):
+			# PropDrive stores the true incoming direction for the next physics step.
+			consumed = is_instance_valid(c.actor) and c.actor.cast_id==c.cast_id and c.actor.source==me and c.actor.get_meta(&"rolled_receipt","")=="animation+chaos" and c.actor.coat<=0.0 and not c.actor._answer.is_empty()
+			print("PROP_QUEUED ",id," stray=",stray," consumed=",consumed," reentry=",not applied.is_empty())
+		t.check(consumed and c.coat <= 0.0 and applied.is_empty(), "no re-entry from the hit queue")
 		if stray:
 			await Kit.steps(self, 22)
 			t.check(applied.is_empty() and not marks.has("returned"), "never choose a nearby bystander")

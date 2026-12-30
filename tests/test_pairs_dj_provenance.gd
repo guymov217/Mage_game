@@ -103,7 +103,7 @@ func _limb(notes: Dictionary, tag: String, uid: int) -> bool:
 
 
 func _returned(notes: Dictionary, _credit: Dictionary, uid: int) -> bool:
-	return notes.has("shed") and notes.get("returned",-1)==uid
+	return (notes.has("shed") or (_credit.id=="lucky_prop" and _credit.get("burst_spent",false))) and notes.get("returned",-1)==uid
 
 
 func _point_record(notes: Dictionary, tag: String) -> bool:
@@ -259,6 +259,32 @@ func _credit_contact(d: CreatureDirector, w: Dictionary, credit: Dictionary) -> 
 					continue
 				credit.merge({"original":root_hit,"actor":carrier.get_instance_id(),"receiver":credit.target,"surface":entry.p,
 					"serial":ram.cast_id,"serial_trial":trial,"cast_event":ram.ev,"prop":carrier.prop.id},true)
+		# The actor can acknowledge the contact after Rooms has already removed
+		# its waiting item. Take the precise original from this director blow.
+		if credit.id=="patchwork":
+			var root := instance_from_id(int(w.release)) as Node
+			var spell: SpellSpec = d._blow.get("spec")
+			if not is_instance_valid(root) or root.source!=d.wizard.f or root.trial_id!=trial or d._blow.id!=credit.target or spell==null:
+				return
+			var child: Node = root.actor
+			var event: HitEvent = spell.get_meta(&"pair_contact",null)
+			if not is_instance_valid(child) or child.get_parent()!=root or child.trial_id!=trial or child.cast_id!=root.cast_id or child.source!=root.source or event==null:
+				return
+			var recipient: int = f.get_instance_id()
+			var part: Array = child._last_surface.get(recipient,[])
+			if part.size()!=3 or not is_instance_valid(part[0]) or part[0].fighter!=f or part[0].missing or part[0].severed or String(part[0].part_name)!=event.part or not event.point.is_equal_approx(part[1]):
+				return
+			if event.caster_id!=caster_slot or event.momentum()<=0.0 or event.get_meta(&"pair","")!="chaos+alchemy" or event.get_meta(&"rolled_actor",0)!=child.get_instance_id():
+				return
+			if child.ev==root.ev or child.ev.spec!=child.spec or child.ev.caster!=root.ev.caster or child.get_meta(&"rolled_receipt","")!="chaos+alchemy" or child.spec.subject+"+"+child.spec.payload!=root.settled:
+				return
+			if not is_same(child.struck,root.struck) or not root.struck.has(recipient) or spell.subject!=child.spec.subject or spell.payload!=child.spec.payload or spell.form!=child.spec.form:
+				return
+			if event.get_meta(&"ord_quilt_cast",-1)!=root.cast_id:
+				return
+			credit.merge({"original":event,"actor":child.get_instance_id(),"receiver":recipient,"surface":part[0],"native":root.settled,
+				"serial":root.cast_id,"serial_trial":trial,"cast_event":root.ev},true)
+			print("ROLL_CONTACT ",credit.id," actor=",credit.actor," native=",credit.native," trial=",trial," cast=",credit.serial," recipient=",recipient," surface=",event.part," limb=",h.part," J=",event.momentum())
 		var original: HitEvent = credit.get("original")
 		if original==null or credit.get("serial_trial",-1)!=trial or d.projectiles.event_for(trial)!=credit.get("cast_event"):
 			return
@@ -397,8 +423,12 @@ func _crowded(id: String) -> void:
 	f.untouchable = false
 	d.strike(enemy, "earth", 0.4)
 	d.yard.hits.drain()
+	if id=="lucky_prop" and notes.has("burst_coat"):
+		var native: Node = c.actor
+		credit.burst_spent = is_instance_valid(native) and native.cast_id==c.cast_id and native.trial_id==w.trial and native.source==f and native.get_meta(&"rolled_receipt","")=="animation+chaos" and native.coat<=0.0 and not native._answer.is_empty()
+		print("PROP_SPENT ",id," serial=",c.cast_id," trial=",w.trial," spent=",credit.burst_spent," victims=",victims)
 	t.check(direct.size() == 1 and CoatOrigin.coat_from(enemy, direct[0]) and not CoatOrigin.coat_from(near_, direct[0])
-			and w.struck.is_empty() and victims.is_empty() and c.told.has("shed") and is_zero_approx(c.coat), id + " one real attacker before any reply")
+			and w.struck.is_empty() and victims.is_empty() and (c.told.has("shed") or credit.get("burst_spent",false)) and is_zero_approx(c.coat), id + " one real attacker before any reply")
 	var removed := await until(4 * HZ, func(): return _sweep_loss(far_w, instance_from_id(int(far_w.target)) as Creature) and _rider(notes, credit, far_w.target, true))
 	t.check(removed and _returned(notes,credit,far_w.target), "%s needs its own reply to the attacker, trial %d, cells %d, marks %s" % [id, w.trial, far_w.lost, notes.keys()])
 	await Kit.steps(self, 12)

@@ -239,6 +239,30 @@ func _credit_contact(d: CreatureDirector, w: Dictionary, credit: Dictionary) -> 
 					continue
 				credit.merge({"original":root_hit,"actor":carrier.get_instance_id(),"receiver":credit.target,"surface":entry.p,
 					"serial":ram.cast_id,"serial_trial":trial,"cast_event":ram.ev,"prop":carrier.prop.id},true)
+		# The actor can acknowledge the contact after Rooms has already removed
+		# its waiting item. Take the precise original from this director blow.
+		if credit.id=="light_lot":
+			var root := instance_from_id(int(w.release)) as Node
+			var spell: SpellSpec = d._blow.get("spec")
+			if not is_instance_valid(root) or root.source!=d.wizard.f or root.trial_id!=trial or d._blow.id!=credit.target or spell==null:
+				return
+			var child: Node = root.actor
+			var event: HitEvent = spell.get_meta(&"pair_contact",null)
+			if not is_instance_valid(child) or child.get_parent()!=root or child.trial_id!=trial or child.cast_id!=root.cast_id or child.source!=root.source or event==null:
+				return
+			var recipient: int = f.get_instance_id()
+			var part: Array = child._last_surface.get(recipient,[])
+			if part.size()!=3 or not is_instance_valid(part[0]) or part[0].fighter!=f or part[0].missing or part[0].severed or String(part[0].part_name)!=event.part or not event.point.is_equal_approx(part[1]):
+				return
+			if event.caster_id!=caster_slot or event.momentum()<=0.0 or event.get_meta(&"pair","")!="chaos+levitation" or event.get_meta(&"rolled_actor",0)!=child.get_instance_id():
+				return
+			if child.ev==root.ev or child.ev.spec!=child.spec or child.ev.caster!=root.ev.caster or child.get_meta(&"rolled_receipt","")!="chaos+levitation" or child.spec.subject+"+"+child.spec.payload!=root.settled:
+				return
+			if not is_same(child.struck,root.struck) or not root.struck.has(recipient) or spell.subject!=child.spec.subject or spell.payload!=child.spec.payload or spell.form!=child.spec.form:
+				return
+			credit.merge({"original":event,"actor":child.get_instance_id(),"receiver":recipient,"surface":part[0],"native":root.settled,
+				"serial":root.cast_id,"serial_trial":trial,"cast_event":root.ev},true)
+			print("ROLL_CONTACT ",credit.id," actor=",credit.actor," native=",credit.native," trial=",trial," cast=",credit.serial," recipient=",recipient," surface=",event.part," limb=",h.part," J=",event.momentum())
 		var original: HitEvent = credit.get("original")
 		if original==null or credit.get("serial_trial",-1)!=trial or d.projectiles.event_for(trial)!=credit.get("cast_event"):
 			return

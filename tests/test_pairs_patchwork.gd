@@ -166,27 +166,25 @@ func test_an_earlier_roll_by_the_same_hand_cannot_take_this_contact() -> void:
 	var f := m.wizard(1).f
 	t.check(_bare_loadout(f),"ordinary wizard with no protective equipment")
 	var hits := gravity_hits(m,f,ORDER)
+	var tested := []
+	# Listen before the native actor connects its settle callback. Only the
+	# ownership guard sees the stale header. The actual strike is never altered.
+	m.court.hits.landed.connect(func(h: HitEvent,who: Fighter,p: VoxelPart,res: Dictionary) -> void:
+		if who!=f or h.caster_id!=m.wizard(0).f.slot or h.get_meta(&"pair","")!=ORDER:
+			return
+		var body: Node = pairs_of(m).last
+		if not is_instance_valid(body) or body.source!=m.wizard(0).f or h.get_meta(&"ord_quilt_cast",-1)!=body.cast_id:
+			return
+		var stale := HitEvent.new()
+		stale.caster_id = h.caster_id
+		stale.point = h.point
+		stale.set_meta(&"pair",ORDER)
+		stale.set_meta(&"ord_quilt_cast",body.cast_id-1)
+		body._settle(stale,f,p,res)
+		tested.append(not body.told.has("stitched") and not f.has_meta(&"ord_quilt")))
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt") and t.check(is_instance_valid(c.actor),"ordinary paid native body"):
 		var notes: Dictionary = c.told
-		var tested := []
-		var listen := func(target: Fighter) -> void:
-			if target!=f:
-				return
-			for row: Dictionary in m.court.hits._q:
-				if row.f!=f or row.ev.get_meta(&"ord_quilt_cast",-1)!=c.cast_id:
-					continue
-				# Never submit this stale receipt to physics. It competes
-				# only at the ownership check while the true hit is queued.
-				var old := HitEvent.new()
-				old.caster_id = row.ev.caster_id
-				old.point = row.ev.point
-				old.set_meta(&"pair",ORDER)
-				old.set_meta(&"ord_quilt_cast",c.cast_id-1)
-				c._settle(old,f,row.part,{"dmg":0.1})
-				tested.append(not notes.has("stitched") and not f.has_meta(&"ord_quilt"))
-				return
-		c.actor.body_affected.connect(listen,CONNECT_ONE_SHOT)
 		if t.check(await until(HZ*2,func():return notes.has("stitched")),"the native hit alone earned its colour"):
 			t.eq(tested,[true],"stale serial was rejected during the actual first strike")
 			t.check(hits.size()==1 and hits[0].h.get_meta(&"ord_quilt_cast",-1)==c.cast_id,"one genuine paid ledger event")

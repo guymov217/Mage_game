@@ -77,7 +77,7 @@ func test_actual_moving_target() -> void:
 
 
 func test_real_shield_and_sleeve_receipts() -> void:
-	await windy_sleeve(ID)
+	await prop_rival(ID,ORDER)
 	await windy_beast(ID,false)
 	await windy_beast(ID,true)
 
