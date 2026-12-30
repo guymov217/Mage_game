@@ -151,8 +151,16 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 		var axis: Vector3 = (f.torso.global_position-a).slide(UP).normalized()
 		var stations: Array[Vector3] = []
 		if d:
+			# The original lane really hit cover. Keep its failed result,
+			# use the same three hulls with the FX6 staggered approaches.
+			var at_start: Vector3 = (f as Creature).pos()
+			var to: Vector3 = (d.player()-at_start).slide(UP).normalized()
 			for offset: float in [1.31,2.63,4.83]:
-				stations.append((f as Creature).pos()-axis*offset-axis.cross(UP)*1.12)
+				if id=="unwatched" and ray:
+					var side := -1.12 if is_equal_approx(offset,2.63) else 1.12
+					stations.append(at_start+to*offset+to.cross(UP)*side)
+				else:
+					stations.append(at_start-axis*offset-axis.cross(UP)*1.12)
 		else:
 			stations.append(foot_of(pen.wizard.f)+axis.cross(UP)*1.17)
 			if id=="dance":
@@ -169,6 +177,14 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 			b.has_chunk_model = false
 			supplies.append(b.get_instance_id())
 		await Kit.steps(self,2)
+		if d!=null and id=="unwatched" and ray:
+			# The player takes the open approach before any drawing.
+			# Neither the target nor the launched chair is repositioned.
+			var creature_at: Vector3 = (f as Creature).pos()
+			var approach: Vector3 = (d.player()-creature_at).slide(UP).normalized()
+			d.wizard.f.teleport(Vector3(creature_at.x,d.player().y-d.wizard.f.torso.global_position.y,creature_at.z)+approach*2.4,true)
+			await Kit.steps(self,20)
+			origin = f.torso.global_position
 	if m!=null and id in DRAW_IDS and (not ward or opening):
 		_deck_seed(m,lead+"+"+answer,DRAW_IDS[id],form)
 	var owner_serial: int = home.serial+1
