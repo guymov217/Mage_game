@@ -114,7 +114,7 @@ func _rider(notes: Dictionary, credit: Dictionary, uid: int, coat: bool) -> bool
 		"spotlight_exit":
 			return _point_record(notes,"chosen") or _point_record(notes,"dark")
 		"light_pipe":
-						var lamp: OmniLight3D = credit.lamp
+			var lamp: OmniLight3D = credit.lamp
 			return is_instance_valid(lamp) and lamp.is_visible_in_tree() and lamp.light_energy>0.0 \
 				and _point_record(notes,"opened") and _point_record(notes,"intake") \
 				and notes.intake.distance_to(lamp.global_position)<0.03 and notes.has("fed") and notes.get("lit")==uid
