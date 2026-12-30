@@ -229,7 +229,6 @@ func _crowded(id: String) -> void:
 		return
 	if id=="shell_shock":
 		var watching: bool = WitnessSight.sees(c,enemy,c.ev.tip)
-		print("SHELL_VIEW ",watching," post=",d.player()," tip=",c.ev.tip," attacker=",enemy.pos()," near=",near_.pos())
 		t.check(watching, "the farther witness sees the steel's actual source")
 	var reach := 1.84
 	if not t.check(c.brushes(enemy, d.player(), reach) != null and c.brushes(near_, d.player(), reach) != null,
