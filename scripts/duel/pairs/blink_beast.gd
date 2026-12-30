@@ -36,9 +36,6 @@ func _face(f: Fighter) -> Vector3:
 
 func _safe(pet: Pet,at: Vector3,exit: Vector3,dir: Vector3) -> bool:
 	var foot := pet.floor_at(Vector3(exit.x,at.y,exit.z))
-	if spec.form=="rune" and "--diag-cases-only" in OS.get_cmdline_user_args():
-		print("BLINK_SAFE exit=",exit," at=",at," foot=",foot," height_ok=",foot.is_finite() and absf(foot.y-at.y)<=0.18,
-			" to_target=",pet.clear_line(exit,at+UP*0.68)," ahead=",pet.clear_line(exit,exit+dir*0.37))
 	if not foot.is_finite() or absf(foot.y-at.y)>0.18 or not pet.clear_line(exit,at+UP*0.68):
 		return false
 	var ward: Variant = court.ward
@@ -49,8 +46,6 @@ func _safe(pet: Pet,at: Vector3,exit: Vector3,dir: Vector3) -> bool:
 	q.collision_mask = Path.SOLID
 	q.exclude = pet.ignored()
 	q.transform = Transform3D(Basis.IDENTITY,exit)
-	if spec.form=="rune" and "--diag-cases-only" in OS.get_cmdline_user_args():
-		print("BLINK_HULL ",get_world_3d().direct_space_state.intersect_shape(q,1))
 	if not get_world_3d().direct_space_state.intersect_shape(q,1).is_empty():
 		return false
 	return pet.clear_line(exit,exit+dir*0.37)
@@ -85,17 +80,6 @@ func _target_ground(pet: Pet,point: Vector3) -> Vector3:
 
 func _warn(pet: Pet,f: Fighter) -> void:
 	var at := _target_ground(pet,f.torso.global_position)
-	if spec.form=="rune" and "--diag-cases-only" in OS.get_cmdline_user_args():
-		var point := f.torso.global_position
-		var ray := PhysicsRayQueryParameters3D.create(point+UP*0.25,point-UP*maxf(3.0,home.room.drop_m()),MASK)
-		var arena := get_world_3d().direct_space_state
-		var raw := arena.intersect_ray(ray)
-		var ignore_self := pet.ignored()
-		ray.exclude = ignore_self
-		var floor_hit := arena.intersect_ray(ray)
-		print("BLINK_FLOOR fighter=",point," facing=",_face(f)," hunter=",pet.global_position," jaw=",pet.global_position+pet.hull.position,
-			" at=",at," self=",raw.get("rid",RID()) in ignore_self," object=",raw.get("collider"),
-			" other_at=",floor_hit.get("position")," other=",floor_hit.get("collider"))
 	if not at.is_finite() or not pet.clear_line(at+UP*0.81,f.torso.global_position):
 		return
 	var flank := float(cfg.flank_rad)*(1 if passes==0 else -1)

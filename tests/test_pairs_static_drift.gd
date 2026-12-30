@@ -72,7 +72,6 @@ func _float(case_: String) -> void:
 					var deadline := float(timing.end)
 					var ticks := ceili(maxf(0.0,deadline-float(c.age))*HZ)
 					await until(ticks,func():return timing.has("jolt") or float(c.age)>=deadline or c.drifters.is_empty())
-					print("DRIFT_POST ",timing," at ",notes.get("iron")," age ",c.age," landed ",hits.size())
 					t.check(timing.get("rod",false) and timing.end==deadline and timing.jolt>=timing.floating and timing.jolt<deadline,"touching the actual rod has a second cost")
 			else:
 				t.check(await until(HZ,func():return f.torso.global_position.y>y+0.15),"a free body actually lifts off the ground")
