@@ -14,6 +14,8 @@ When an exit moves an opponent, follow the point of contact on the body through 
 
 Use the courtyard’s own light settings when checking an effect fed by a lamp. A bright floor can hide a beam. Keep the original recording and the visibility threshold. If the incoming beam overlaps its reflection in the overhead view, inspect a lower angle with the same effects active. Carry successful views forward and repeat only the missing angle. When two beams overlap, make sure the new angle keeps the caster, the target and both paths in view through impact. For a video that ends partway through a group, carry the remaining orders into the next video. Confirm chapter order, captions, sound and full playback before recording delivery.
 
+When a spell counters forward motion, keep the camera centred on the struck body through the return beat. Record a moving approach using regular controls. A sideways step that escapes the counter is a useful control, but it does not demonstrate the counter itself.
+
 ## Checking a new group
 
 Start from the branch with the confirmed gameplay fixes. If a camera branch also touched an impact calculation, carry over only the visual change and compare the resulting calculation with the verified version. Keep the permanent tests and remove temporary filters. Verify the independent import cache before running the new group. Before using a clean test checkout again, check for local edits, extra files and pending Git operations. Retain the old branch and its receipts. Check the previous import hashes after switching to the new branch. Pin the duel and recognizer files by path so that adding another actor cannot change which files are verified.
