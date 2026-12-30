@@ -940,6 +940,10 @@ func _go_out(ev: CastEvent) -> void:
 		if is_instance_valid(jelly):
 			ev.aim_dir = jelly.tilt(wizard.f,ev.aim_dir,wizard.wand_side())
 			ev.lock_point = ev.tip+ev.aim_dir*ev.tip.distance_to(ev.lock_point)
+	if spec.form in ["bolt","beam","burst"] and not spec.backfire and is_instance_valid(wizard) and is_instance_valid(wizard.f) and wizard.f.has_meta(&"ord_tic"):
+		var pulse: Node = wizard.f.get_meta(&"ord_tic")
+		if is_instance_valid(pulse) and pulse.twitch(ev) and spec.form=="beam" and not _beam.is_empty():
+			_beam.dir = ev.aim_dir
 	if spec.form == "wall":
 		_raised_wall(ev)
 	if show_placeholder and wizard.get_parent() != null:
