@@ -212,7 +212,7 @@ func after(_dt: float) -> void:
 
 
 func unmake(at: Vector3,r: float) -> void:
-	var near_entry := not entry.is_empty() and entry.at.distance_to(at)<=r+float(cfg.face_m)
+	var near_entry: bool = not entry.is_empty() and entry.at.distance_to(at)<=r+float(cfg.face_m)
 	for q: Dictionary in pending.duplicate():
 		if near_entry or is_instance_valid(q.p) and q.p.to_global(q.lp).distance_to(at)<=r+0.26:
 			pending.erase(q)

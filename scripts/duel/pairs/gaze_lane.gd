@@ -65,7 +65,7 @@ static func through(c: Node,at: Vector3,d: Vector3,stop: Vector3) -> Fighter:
 			# The physical first contact must have been cover on the
 			# intended line. A miss, glance or different body cannot pay.
 			var ray := PhysicsRayQueryParameters3D.create(at,here,c.MASK)
-			var wall := c.get_world_3d().direct_space_state.intersect_ray(ray)
+			var wall: Dictionary = c.get_world_3d().direct_space_state.intersect_ray(ray)
 			if wall.is_empty() or stop.distance_to(wall.position)>1.14:
 				continue
 			var delta := here-(at+dir*dist)
