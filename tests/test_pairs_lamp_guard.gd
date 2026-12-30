@@ -51,8 +51,6 @@ func _pass(case_: String) -> void:
 	else:
 		var stock := Lamp.stock(m.court,me.torso.global_position)
 		t.check(stock.get("body")==fixture,"the actual lit fixture wins over nearer benches")
-		if case_=="turn":
-			m.wizard(1).face_yaw += PI
 	var hits := gravity_hits(m,f,ORDER)
 	var form := "raise" if case_=="full" else "bolt"
 	var aim := foot_of(f)-Vector3(1.6,0,0.8) if form=="raise" else f.torso.global_position
@@ -79,6 +77,10 @@ func _pass(case_: String) -> void:
 				_:
 					if t.check(await until(HZ,func():return notes.has("revealed")),"the live beam reaches the rival first"):
 						t.check(hits.is_empty(),"warning precedes injury")
+						if case_=="turn":
+							# React to the warning with the actual second camera before impact.
+							aim_at(m,f.torso.global_position+Vector3.RIGHT*7.21,1)
+							t.check(sin(m.wizard(1).face_yaw)>0.8,"looking away from the oncoming lantern")
 					await Kit.steps(self,HZ)
 					t.check(hits.size()==1 and notes.has("shone"),"one impact and one local light")
 					t.eq(notes.has("dazzled"),case_!="turn","look away to keep sight")
