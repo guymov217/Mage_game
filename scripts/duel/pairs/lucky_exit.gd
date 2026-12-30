@@ -32,6 +32,12 @@ func step(dt: float) -> void:
 
 
 func _marks(out: Array) -> void:
+	const FineInk := preload("res://scripts/duel/pairs/wing_etch.gd")
+	if is_instance_valid(actor) and "jet" in actor and "held" in actor and actor.held>=0.0 and not actor.retired and not actor.jet.is_empty():
+		var ray_from: Vector3 = actor.jet.from
+		var ray_to: Vector3 = actor.jet.to
+		for segment in 10:
+			FineInk.line(out,ray_from.lerp(ray_to,segment/10.0),ray_from.lerp(ray_to,(segment+1)/10.0),0.074,Color("92fcff"),1.02)
 	if retired or ticket.is_empty():
 		return
 	var card: Dictionary = ticket.tickets[0]

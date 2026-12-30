@@ -64,7 +64,7 @@ func _case(id: String, form: String, scene: String) -> Dictionary:
 		target = d.active[0]
 	else:
 		m = await duel()
-		await lane(m,5.73 if id in ["freight_gate","material_swap"] else 5.0,5.93 if id=="wound_siphon" and form=="beam" and scene=="duel" else 5.0)
+		await lane(m,5.73 if id in ["freight_gate","material_swap"] else (6.43 if id=="wound_siphon" and form=="beam" and scene=="duel" else 5.0),5.0)
 		target = m.wizard(1).f
 		if scene == "ward":
 			var defender: CasterInput = m.inputs[1]
@@ -441,6 +441,8 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 			and not notes.has("pressure") and not notes.has("paid_off"),"no phantom body")
 	else:
 		check(hits.all(func(ok): return ok),"accepted hits")
+		if id=="wound_siphon" and ray and not d and not ward:
+			check(notes.has("nick") and notes.has("drain") and notes.has("poured"),"paid beam opens and drains a real cut")
 		check(w.affected and w.struck.has(w.target) and loss > 0 and not hits.is_empty()
 			and notes.has("paid_off"),"accepted damage")
 		check(not affected_at.is_empty() and not impacts.is_empty() and impacts.size() <= hits.size() and impacts.all(func(x): return x == dest + "|" + impact)

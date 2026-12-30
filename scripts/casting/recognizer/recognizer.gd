@@ -1114,6 +1114,17 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 		if not hyps.any(func(h: Dictionary) -> bool: return h.ending == "imbue") \
 				and (inner_stops.is_empty() or (corners.size() >= 2 and int(inner_stops[-1].k1) < k0 + int(corners[-2].i))):
 			_quick_return(hyps, corners, pts, P.ts, glyph_speed * f.h, stroke.caster_screen, syms, opts, strict)
+	# The last upward sample of a hook can read as a Bolt immediately
+	# before the descending Rune. Compare their shared turn against a
+	# complete sign followed by two separate accelerated legs.
+	if k0 > f.first_k and inner_stops.is_empty() and f.final_hold < _beam_hold and _has_power("imbue") \
+			and hyps.size() == 2 and corners.size() >= 2 and sj == int(corners[-1].i) - 1 \
+			and absf(float(corners[-1].turn)) >= _imbue_turn \
+			and hyps.any(func(h: Dictionary) -> bool: return h.kind == "corner" and h.ending == "rune" and h.cut == sj + 1) \
+			and hyps.any(func(h: Dictionary) -> bool: return h.kind == "speed" and h.ending == "bolt" and h.cut == sj):
+		var launch := int(corners[-2].i)
+		if launch >= 5 and sj >= launch + 2 and sj + 5 < n and glyph_speed > 0.0:
+			_try_return(hyps, launch, sj + 1, pts, P.ts, glyph_speed * f.h, stroke.caster_screen, syms, opts, strict, true)
 	if hyps.is_empty():
 		return _finish_final(_burst(pts, burst_loops, syms, opts, strict, 0.0), f, k0, k1, inner_stops, syms, opts, strict)
 	# When the flat top of a hook falls on either side of a sampled
@@ -2775,7 +2786,7 @@ func _quick_return(hyps: Array, corners: Array, pts: PackedVector2Array, times: 
 		"xloops": 0, "apex": apex, "stop_cue": false, "tail_need": INF})
 
 
-func _try_return(hyps: Array, cut: int, tip: int, pts: PackedVector2Array, times: PackedFloat32Array, pace: float, caster: Vector2, syms: Array, opts: Dictionary, strict: float) -> void:
+func _try_return(hyps: Array, cut: int, tip: int, pts: PackedVector2Array, times: PackedFloat32Array, pace: float, caster: Vector2, syms: Array, opts: Dictionary, strict: float, paired_flick := false) -> void:
 	var out := pts[tip] - pts[cut]
 	var back := pts[-1] - pts[tip]
 	var speed := _jump * pace
@@ -2788,7 +2799,7 @@ func _try_return(hyps: Array, cut: int, tip: int, pts: PackedVector2Array, times
 	var tail := pts.slice(cut)
 	if out.length() < _tail_min * size or back.length() < _core_hook * size:
 		return
-	var cl := _classify_tail(tail, glyph, bounds, caster, {"stop": false, "quick_return": true})
+	var cl := _classify_tail(tail, glyph, bounds, caster, {"stop": false, "quick_return": true, "paired_flick": paired_flick})
 	if cl.get("ending", "") != "imbue" or absi(cut + int(cl.apex) - tip) > 1:
 		return
 	var before := _search(glyph, syms, opts, strict)
@@ -2806,6 +2817,10 @@ func _try_return(hyps: Array, cut: int, tip: int, pts: PackedVector2Array, times
 	# A long outward leg can turn the sign into another glyph. Only
 	# overturn that reading with a clean prefix and twice the margin.
 	var changed: bool = before.label != after.label
+	if paired_flick and (changed or apex != tip or before.label == "" or GlyphBank.is_closed(before.label) \
+			or float(before.score) < maxf(0.90, float(after.score) + 2.0 * _hook_clear) \
+			or _tail_closes(tail, glyph, bounds) or _bow_of(pts.slice(tip)) > _bow):
+		return
 	if tip - cut == 2 and (changed or float(before.score) < 0.85 or out.length() < _core_hook * size):
 		return
 	if before.label == "" or float(before.score) < maxf(_mixture_floor, float(after.score) + _hook_clear):
@@ -3445,6 +3460,10 @@ func _classify_tail(tail: PackedVector2Array, glyph: PackedVector2Array, gbox: R
 							# for the straight return test below.
 							var blended_aim := rad_to_deg(absf(blended.angle_to(to_caster)))
 							aim = minf(aim, blended_aim) if cue.get("quick_return", false) else blended_aim
+							# Use the measured heading over the opening third of a fast,
+							# straight return when the wrist drifts on release.
+							if cue.get("paired_flick", false) and legs_straight:
+								aim = minf(aim, rad_to_deg(absf(lead.angle_to(to_caster))))
 						break
 				# The sampled tip can straddle the turn. Accept the direction
 				# after that corner only for a long, straight return already

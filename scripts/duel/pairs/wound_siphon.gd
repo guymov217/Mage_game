@@ -90,7 +90,11 @@ func _press(q: Dictionary,f: Fighter) -> void:
 	var d := exit.direction_to(at)
 	if not sees(exit,at) or Mouth.guarded(self,f,q.gate,at,"space"):
 		return
-	var h := blow(f,p,at,d,budget*float(cfg.hit_k)*float(q.k),"space","cut")
+	var impulse := budget*float(cfg.hit_k)*float(q.k)
+	# Concentrate the first Ray edge on intact cloth. Existing wounds still use the lighter pull.
+	if spec.form=="beam" and wounds.is_empty() and not f is Creature:
+		impulse = minf(budget*0.70,impulse*1.62)
+	var h := blow(f,p,at,d,impulse,"space","cut")
 	if h==null:
 		return
 	h.set_meta(&"school_trial",true)

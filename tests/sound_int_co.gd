@@ -278,7 +278,7 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 		var entry: Dictionary = c.entry
 		check(is_instance_valid(entry.get("body")) and entry.body.get_instance_id()==stock_id
 			and entry.kind=="wood" and c.told.get("donor")=="wood","reachable donor before the delayed swap")
-		material={"id":stock_id,"kind":entry.get("kind","")}
+		material.merge({"id":stock_id,"kind":entry.get("kind","")})
 	if id=="blood_return":
 		var ex := Grammar.extras(ev.spec)
 		var price := 1.0
