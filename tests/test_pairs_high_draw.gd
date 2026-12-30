@@ -51,9 +51,6 @@ func test_actual_moving_target() -> void:
 
 func test_real_shield_and_sleeve_receipts() -> void:
 	await _gripping_sleeve()
-	if "--diag-cases-only" in OS.get_cmdline_user_args() and OS.get_environment("ORDAN_EL_REPAIR")=="1":
-		print("EL_ONLY high_draw/wizard/grip")
-		return
 	await windy_beast(ID,false)
 	await windy_beast(ID,true)
 
