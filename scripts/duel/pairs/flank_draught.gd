@@ -49,6 +49,8 @@ func _place(at: Vector3, radius: float, kind: String, axis: Vector3, reverse := 
 		if g.is_empty():
 			continue
 		g["axis"] = axis
+		if get_meta(&"rolled_receipt","")=="space+chaos" and absf(g.dir.y)<0.91:
+			g.axis = (g.dir as Vector3).cross(UP).normalized()
 		g["kind"] = kind
 		g["span"] = radius
 		g["rim"] = g.r
@@ -125,6 +127,8 @@ func _across(g: Dictionary, f: Fighter) -> Vector3:
 	# An off-centre body may be closer to a flank than the mark is.
 	# Project out any pull toward the caster at actual contact.
 	var way: Vector3 = g.dir
+	if get_meta(&"rolled_receipt","")=="space+chaos":
+		return way
 	var outward := (f.torso.global_position - source.torso.global_position).slide(UP).normalized()
 	if way.dot(outward) < 0.0:
 		way = way.slide(outward).normalized()
@@ -153,7 +157,8 @@ func _in_gust(g: Dictionary, at: Vector3) -> bool:
 	var ray := at - (g.exit as Vector3)
 	if ray.dot(g.dir) <= 0.11 or absf(ray.y) > 1.73:
 		return false
-	if absf(ray.dot(g.axis)) > float(g.span) or ray.slide(UP).normalized().dot(g.dir) < 0.47:
+	var approach := ray if get_meta(&"rolled_receipt","")=="space+chaos" and absf(g.dir.y)>0.99 else ray.slide(UP)
+	if absf(ray.dot(g.axis)) > float(g.span) or approach.normalized().dot(g.dir) < 0.47:
 		return false
 	return sees(g.exit, at)
 

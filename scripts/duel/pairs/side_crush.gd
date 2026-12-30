@@ -203,6 +203,8 @@ func _slam(q: Dictionary, f: Fighter, clap: bool) -> void:
 		return
 	if not q.rise:
 		var radial := (point - from).slide(UP)
+		if get_meta(&"rolled_receipt","")=="space+chaos" and absf(d.y)>0.99:
+			radial = point-from
 		if radial.dot(d) < 0.07 or radial.slide(d).length() > float(q.r) + 0.17 or Mouth.guarded(self, f, q.gate, point, "earth"):
 			return
 	var wall_ := {} if q.rise or clap else _backstop(f, d)

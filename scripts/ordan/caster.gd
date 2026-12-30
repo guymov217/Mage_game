@@ -541,11 +541,15 @@ func _preview(s: Stroke) -> void:
 	preview = {"school": est.subject, "cost": est.mana_cost, "debt": maxf(0.0, est.mana_cost - pool.mana), "perfect": est.perfect}
 	if Grammar.extras(est).get("hound_price", false) or Grammar.extras(est).get("gift_price", false) or Grammar.extras(est).get("rebate_price", false) or Grammar.extras(est).get("return_price", false) or Grammar.extras(est).get("blood_mantle", false):
 		preview.debt = est.blood_debt
-	if (est.has_meta(&"ord_fate") or est.has_meta(&"ord_tide") or est.has_meta(&"ord_gust") or est.has_meta(&"ord_mirror_roll")) and is_instance_valid(input):
+	if (est.has_meta(&"ord_fate") or est.has_meta(&"ord_tide") or est.has_meta(&"ord_gust") or est.has_meta(&"ord_mirror_roll") or est.has_meta(&"ord_mouth_roll")) and is_instance_valid(input):
 		_fate_trace(input.trace,est)
 
 
 static func _fate_trace(tr: WandTrace,picked: SpellSpec) -> void:
+	if is_instance_valid(tr) and picked!=null and picked.has_meta(&"ord_mouth_roll"):
+		var mouth_trace: Variant = load("res://scripts/duel/pairs/mouth_lots.gd")
+		mouth_trace.colour(tr,picked)
+		return
 	if is_instance_valid(tr) and picked!=null and picked.has_meta(&"ord_mirror_roll"):
 		var mirror_trace: Variant = load("res://scripts/duel/pairs/mirror_lots.gd")
 		mirror_trace.colour(tr,picked)
@@ -612,7 +616,7 @@ func estimate(s: Stroke) -> SpellSpec:
 
 func _price_bone_lottery(spell: SpellSpec,point: Vector3,drawn: Stroke=null) -> void:
 	if spell==null or spell.subject+"+"+spell.payload not in ["necromancy+chaos","chaos+necromancy","beasts+chaos","chaos+beasts","time+chaos","ice+chaos","chaos+ice","water+chaos","chaos+water","telekinesis+chaos","chaos+telekinesis","air+chaos","chaos+air"]:
-		if spell==null or spell.subject+"+"+spell.payload not in ["fire+chaos","chaos+fire","earth+chaos","chaos+earth","blades+chaos","chaos+blades","chaos+illusion","illusion+chaos"]:
+		if spell==null or spell.subject+"+"+spell.payload not in ["fire+chaos","chaos+fire","earth+chaos","chaos+earth","blades+chaos","chaos+blades","chaos+illusion","illusion+chaos","chaos+space","space+chaos"]:
 			return
 	if spell.backfire or spell.quality!=RecognitionResult.Quality.CLEAN or not is_instance_valid(wizard) or not is_instance_valid(wizard.f):
 		return
@@ -645,6 +649,10 @@ func _price_bone_lottery(spell: SpellSpec,point: Vector3,drawn: Stroke=null) -> 
 	if spell.subject=="time":
 		var fixed_roll: Variant = load("res://scripts/duel/pairs/fate_lots.gd")
 		fixed_roll.quote(manager,spell,drawn,pool.mana)
+		return
+	if spell.subject=="space" or spell.payload=="space":
+		var mouth_roll: Variant = load("res://scripts/duel/pairs/mouth_lots.gd")
+		mouth_roll.quote(manager,spell,wizard.f,drawn,pool.mana)
 		return
 	if spell.subject=="illusion" or spell.payload=="illusion":
 		var mirror_roll: Variant = load("res://scripts/duel/pairs/mirror_lots.gd")
@@ -788,6 +796,8 @@ func _on_released(s: Stroke, lock: Vector3) -> void:
 		spec.set_meta(&"ord_blades_roll",_last_stroke.get_meta(&"ord_blades_roll"))
 	elif spec.subject+"+"+spec.payload in ["chaos+illusion","illusion+chaos"] and _last_stroke!=null and _last_stroke.has_meta(&"ord_mirror_roll"):
 		spec.set_meta(&"ord_mirror_roll",_last_stroke.get_meta(&"ord_mirror_roll"))
+	elif spec.subject+"+"+spec.payload in ["chaos+space","space+chaos"] and _last_stroke!=null and _last_stroke.has_meta(&"ord_mouth_roll"):
+		spec.set_meta(&"ord_mouth_roll",_last_stroke.get_meta(&"ord_mouth_roll"))
 	var banned := _banned_school(spec, repeated if r.echo else r)
 	unsupported = unsupported and not spec.backfire
 	if banned.is_empty() and not unsupported:

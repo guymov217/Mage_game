@@ -80,7 +80,7 @@ func _point(at: Vector3, r: float, k: float, wait := 0.0, single := 0) -> void:
 	var q: Dictionary = marks.back()
 	q["gate"] = g
 	q["axis"] = flat_aim()
-	q["exit"] = at + side
+	q["exit"] = at + side if g.is_empty() else g.exit
 	q["dir"] = -UP if g.is_empty() else g.dir
 	if not g.is_empty():
 		g.due = q.due

@@ -25,6 +25,13 @@ static func mix(court: Node, from: Vector3, ear: Vector3, camera: Vector3, ev :=
 	for c: Node in court.get_tree().get_nodes_in_group(GROUP):
 		if c.court != court or c.retired:
 			continue
+		if c.has_method(&"hearing_side"):
+			var pan := 0 if listener==null else int(c.hearing_side(listener))
+			if pan==2:
+				return {"at":from,"muted":true,"mirrored":false}
+			if pan!=0 and not out.has("side"):
+				out["side"] = pan
+			continue
 		if c.has_method(&"deafens"):
 			if listener!=null and c.deafens(listener):
 				return {"at":from,"muted":true,"mirrored":false}
@@ -88,7 +95,17 @@ static func route(p: AudioStreamPlayer3D, from: Vector3, db: float, ev := "", wh
 			p.global_position = routed.at
 		if routed.muted:
 			p.volume_db = -100.0
+		elif routed.has("side"):
+			p.global_position = better_ear(p.global_position,camera.global_position,camera.global_basis.x,int(routed.side))
 		break
+
+
+# Move a world voice laterally at the same listener distance. Each voice
+# starts again from its real emitter on the next mix. Music is not routed.
+static func better_ear(at: Vector3,eye: Vector3,right: Vector3,side: int) -> Vector3:
+	if side not in [-1,1] or right.is_zero_approx():
+		return at
+	return eye+right.normalized()*(maxf(at.distance_to(eye),0.01)*side)
 
 
 static func label(c: Node) -> String:

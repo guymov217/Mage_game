@@ -53,6 +53,12 @@ func busy() -> bool:
 func _opening(spot: Vector3, mouth: Vector3, dir: Vector3, radius: float, seconds: float) -> void:
 	if not spot.is_finite() or not mouth.is_finite() or entry.distance_to(mouth) > float(cfg.range_m) + float(cfg.side_m):
 		return
+	if ev.has_meta(&"ord_rolled_mouth") and get_meta(&"rolled_receipt","")=="space+chaos":
+		const RolledGate := preload("res://scripts/duel/pairs/portal_mouth.gd")
+		mouth = RolledGate.rolled(self,spot,mouth)
+		if not RolledGate.clear(self,spot,mouth,radius):
+			return
+		dir = mouth.direction_to(spot+UP*0.89)
 	var g := {"spot": spot, "exit": mouth, "dir": dir, "r": radius, "born": age,
 		"due": age + warning, "end": age + warning + seconds, "part": null, "hook": null, "spent": false}
 	gates.append(g)

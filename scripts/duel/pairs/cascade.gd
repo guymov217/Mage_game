@@ -94,7 +94,12 @@ func _shower(q: Dictionary, opening: bool) -> void:
 		var radial := (at - (q.at as Vector3)).slide(UP).normalized()
 		if radial.is_zero_approx():
 			radial = flat_aim()
-		var paid := deliver(f, p, at, Vector3.DOWN, radial, float(q.k), float(cfg.push_mps) * (0.73 if gap < float(q.width) else 1.0))
+		var impact := Vector3.DOWN
+		if get_meta(&"rolled_receipt","")=="space+chaos":
+			if Mouth.guarded(self,f,q.gate,at,"water"):
+				continue
+			impact = above.direction_to(at)
+		var paid := deliver(f, p, at, impact, radial, float(q.k), float(cfg.push_mps) * (0.73 if gap < float(q.width) else 1.0))
 		if paid == null:
 			continue
 		splash(at, radial, 8, 1.87, 0.078, Lip.SEA, 0.74)

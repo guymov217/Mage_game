@@ -42,7 +42,25 @@ static func clear(c: Node, spot: Vector3, mouth: Vector3, radius := 0.34) -> boo
 	return true
 
 
+static func rolled(c: Node,spot: Vector3,mouth: Vector3) -> Vector3:
+	if c.get_meta(&"rolled_receipt","")!="space+chaos" or not c.ev.has_meta(&"ord_rolled_mouth"):
+		return mouth
+	var card: Dictionary = c.ev.get_meta(&"ord_rolled_mouth")
+	var settings: Dictionary = Tuning.value("lab.lucky_exit")
+	var axis: Vector3 = c.flat_aim()
+	var side := axis.cross(UP)*float(card.flip)
+	match card.side:
+		"above":
+			return spot+UP*float(settings.top_m)
+		"below":
+			return spot+side*float(settings.side_m)+UP*float(settings.floor_m)
+		"behind":
+			return spot+axis*float(settings.side_m)+UP*float(settings.side_h)
+	return spot+side*float(settings.side_m)+UP*float(settings.side_h)
+
+
 static func gate(c: Node, spot: Vector3, mouth: Vector3, radius := 0.34) -> Dictionary:
+	mouth = rolled(c,spot,mouth)
 	if not clear(c, spot, mouth, radius):
 		return {}
 	var dir := (spot - mouth).slide(UP).normalized()
