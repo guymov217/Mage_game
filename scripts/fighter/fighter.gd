@@ -4775,6 +4775,13 @@ func control(dt: float, inp_in: Dictionary) -> void:
 		if is_instance_valid(hour) and is_instance_valid(hour.cast) and hour.cast.has_method(&"sheltered_bleed"):
 			bleed *= float(hour.cast.sheltered_bleed(self))
 	blood = maxf(0.0, blood - blood_lost(bleed, dt))
+	# A real cast wound may reserve part of its own loss for a
+	# pending rewind. Blood in transit cannot fund a second spell.
+	if blood_start > blood and has_meta(&"ord_red_time"):
+		var rebates: Dictionary = get_meta(&"ord_red_time")
+		for claim: Variant in rebates.keys():
+			if is_instance_valid(claim):
+				blood_start -= clampf(float(claim.trace_spill(self,blood_start-blood,dt)),0.0,blood_start-blood)
 	if blood_start > blood and has_meta(&"paired_ledger"):
 		var ledger := get_meta(&"paired_ledger") as Node
 		if is_instance_valid(ledger):

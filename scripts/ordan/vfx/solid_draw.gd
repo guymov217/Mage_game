@@ -65,6 +65,8 @@ func redraw() -> void:
 		if p.state == SolidPieces.GONE or p.fade <= 0.0 or skip.has(p.id) or p.cubes.is_empty() or (p.in_flight() and not p.draw_fly):
 			continue
 		var x := src.world_xform(p, true)
+		if p.in_flight() and src.has_meta(&"stale_solid") and is_instance_valid(src.get_meta(&"stale_solid")):
+			x = src.get_meta(&"stale_solid").old_flight(p,x)
 		var k := p.draw_s * (p.fade if p.fade < 1.0 else 1.0)
 		# (after its first contact its glow cools, draw.cool_s: then its glowing cubes are matter of its darkest colour, or,
 		# when all of it glows (ice), keep their colours at draw.cool_keep of their glow, shaded by the scene)

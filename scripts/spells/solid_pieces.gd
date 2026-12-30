@@ -487,7 +487,12 @@ func _fly(p: Piece, dt: float, space: PhysicsDirectSpaceState3D) -> void:
 		if p.drag > 0.0:
 			p.vel *= exp(-p.drag * dt)
 	elif not p.ground:
-		p.vel.y -= p.g * dt
+		var fall_scale := 1.0
+		if p.g>0.0 and is_inside_tree() and get_tree().has_group(&"feather_fields"):
+			for field_: Node in get_tree().get_nodes_in_group(&"feather_fields"):
+				if field_.court.solid == self:
+					fall_scale = minf(fall_scale,float(field_.fall_rate(p.pos)))
+		p.vel.y -= p.g * dt * fall_scale
 	if p.ground:
 		_skid(p, dt, space)
 	if p.spin_every > 0.0 and not p.ground and p.spin_axis != Vector3.ZERO:

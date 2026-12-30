@@ -60,11 +60,11 @@ func _story_receipt(c: Node, id: String, form: String) -> bool:
 	var price := Tuning.f("blood.debt_rate")
 	for factor: Variant in ex.cost_parts.values():
 		price *= float(factor)
-	if id in ["blood_hound", "blood_gift"]:
+	if id in ["blood_hound", "blood_gift", "red_rebate"]:
 		var base := float(ex.cost_parts.base)
 		var blood := price * float(Grammar.school("blood").base_cost) / base
 		var mana := (price - blood) / Tuning.f("blood.debt_rate")
-		return ex.paid_in_blood and ex.get("gift_price" if id == "blood_gift" else "hound_price", false) and blood > 0.0 and mana > 0.0 \
+		return ex.paid_in_blood and ex.get({"blood_gift":"gift_price", "blood_hound":"hound_price", "red_rebate":"rebate_price"}[id], false) and blood > 0.0 and mana > 0.0 \
 			and is_equal_approx(float(c.ev.blood_debt), blood) and is_equal_approx(float(c.spec.blood_debt), blood) \
 			and is_equal_approx(float(c.spec.mana_cost), mana) and is_equal_approx(float(c.ev.mana_before - c.ev.mana_after), mana) \
 			and is_equal_approx(float(c.ev.wound_bleed), blood * Tuning.f("blood.debt_bleed_per_mana"))

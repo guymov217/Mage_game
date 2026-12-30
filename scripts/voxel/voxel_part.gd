@@ -102,6 +102,8 @@ var draw_with: Array = []
 var fine := {}
 var draw_scale := Vector3.ONE   # drawn this much fuller or smaller about its middle (a breath: Physique.live)
 func _draw_at(t: Transform3D) -> void:
+	if has_meta(&"stale_limb") and is_instance_valid(get_meta(&"stale_limb")):
+		t = get_meta(&"stale_limb").old_pose(self,t)
 	t = draw_turn * t
 	t.origin += draw_shift
 	if draw_scale != Vector3.ONE:
@@ -2453,6 +2455,12 @@ func bleed_step(sum: float, dt: float, beat: float, clot: float, clot_k: float) 
 				bleed = maxf(0.0, pb - clot - pb * clot_k)
 	# The wisp raises only this step's existing, external flow. Timed
 	# pauses have returned already. A stronger wet or thaw surge wins.
+	# The amber field only aggravates wounds present on entry.
+	# Keep the stronger modifier instead of multiplying two surges.
+	if pb+pa>0.0 and has_meta(&"ord_hanging_drops"):
+		var suspended: Variant = get_meta(&"ord_hanging_drops")
+		if is_instance_valid(suspended):
+			sum = maxf(sum,before_wisp+float(suspended.flow_here(self,pb+pa,pb,pa)))
 	if pb + pa > 0.0 and is_instance_valid(fighter) and fighter.has_meta(&"ord_dark_bleed"):
 		var wisp: Variant = fighter.get_meta(&"ord_dark_bleed")
 		if is_instance_valid(wisp) and wisp.in_shade(self):

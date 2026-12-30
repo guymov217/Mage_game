@@ -64,6 +64,7 @@ var frame_clock := false
 var drawing := false
 var stroke: Stroke                # the stroke being drawn (null between strokes)
 var last_stroke: Stroke           # the last one released
+var last_completed_line: Stroke   # Hindsight cannot read an abandoned stroke
 var lock_point := Vector3.ZERO
 var lock_normal := Vector3.UP
 var pen := Vector2.ZERO
@@ -158,6 +159,7 @@ func reset_life(fresh: Wizard) -> void:
 	walk_mods.clear()
 	stroke = null
 	last_stroke = null
+	last_completed_line = null
 	last_trace = null
 	trace = null
 	tremor_frac = 0.0
@@ -514,6 +516,8 @@ func _end_stroke(grey: bool) -> Stroke:
 	rune.visible = false
 	cam.overlay.end_pen()
 	last_stroke = stroke
+	if not grey and stroke!=null and stroke.size()>1:
+		last_completed_line = stroke
 	var s := stroke
 	stroke = null
 	_batch_from = -1

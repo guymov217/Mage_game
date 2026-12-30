@@ -217,6 +217,16 @@ func see(c: Courtyard, ci: CasterInput, now: float) -> Dictionary:
 				var crack: Vector3 = bone_view.weak_hint(f)
 				if crack.is_finite() and visible(ci.cam,crack):
 					state.foe["xray_point"] = crack
+	var lag_view: Node = w.f.get_meta(&"stale_viewer") if w.f.has_meta(&"stale_viewer") else null
+	if is_instance_valid(lag_view) and is_instance_valid(f) and not state.foe.is_empty() and (state.foe.pos as Vector3).is_equal_approx(f.torso.global_position):
+		var delayed_at: Vector3 = lag_view.old_point(w.f,f)
+		if not visible(ci.cam,delayed_at):
+			state.foe = {}
+		else:
+			state.foe = state.foe.duplicate()
+			for delayed_key: String in ["pos","head","arm","xray_point"]:
+				if state.foe.has(delayed_key):
+					state.foe[delayed_key] += delayed_at-f.torso.global_position
 	# Blinded (a unique pair's flash): nobody and nothing in the air until his eyes come back.
 	var pairs := c.get_node_or_null("UniquePairs")
 	if pairs != null and pairs.blinded(w.f):
@@ -228,6 +238,9 @@ func see(c: Courtyard, ci: CasterInput, now: float) -> Dictionary:
 		for p: SolidPieces.Piece in c.solid.pieces:
 			if p.caster == w.f or not p.in_flight() or not visible(ci.cam, p.pos):
 				continue
-			state.incoming.append({"pos": p.pos, "vel": p.vel, "school": p.school, "form": p.form, "pair": _trail_pair(p),
+			var seen_pos: Vector3 = lag_view.old_shot(w.f,p) if is_instance_valid(lag_view) else p.pos
+			if not seen_pos.is_equal_approx(p.pos) and not visible(ci.cam,seen_pos):
+				continue
+			state.incoming.append({"pos": seen_pos, "vel": p.vel, "school": p.school, "form": p.form, "pair": _trail_pair(p),
 				"caster_slot": other.slot if other != null and p.caster == f else -1, "born_t": now - p.age, "radius": p.radius})
 	return observe(now, state)

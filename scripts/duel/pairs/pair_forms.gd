@@ -428,6 +428,8 @@ func _process(_dt: float) -> void:
 		var u := float(b.t) / float(b.life)
 		var s := float(b.size) * minf(1.0, (1.0 - u) * 3.0)
 		out.append(VoxelShape.cube(b.at, s, b.c, float(b.emit) * (1.0 - u), 1.0, float(b.sheen)))
+	if is_instance_valid(court) and court.has_meta(&"stale_spell") and is_instance_valid(court.get_meta(&"stale_spell")):
+		out = court.get_meta(&"stale_spell").old_spell(self,out)
 	vox.set_cubes(Eye.clear_eye(out, get_viewport().get_camera_3d()))
 	var d := VfxDirector.current
 	if not is_instance_valid(d):

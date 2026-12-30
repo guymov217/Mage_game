@@ -138,7 +138,7 @@ func tick(dt: float) -> void:
 		_strafe(dt)
 	else:
 		go("approach")
-		c.seek(target.torso.global_position, speed, dt)
+		c.seek(_stale_point(), speed, dt)
 		_face(dt)
 
 
@@ -149,17 +149,23 @@ func gaze_axis() -> Vector3:
 	return Vector3(sin(yaw), 0.0, cos(yaw))
 
 
+func _stale_point() -> Vector3:
+	if c.has_meta(&"stale_viewer") and is_instance_valid(c.get_meta(&"stale_viewer")):
+		return c.get_meta(&"stale_viewer").old_point(c,target)
+	return target.torso.global_position
+
+
 func _face(dt: float) -> void:
 	if target != null and is_instance_valid(target):
-		c.face(target.torso.global_position, dt)
+		c.face(_stale_point(), dt)
 
 
 func _strafe(dt: float) -> void:
-	var to := c.pos() - target.torso.global_position
+	var to := c.pos() - _stale_point()
 	to.y = 0.0
 	var r := to.length()
 	if r < 0.001:
 		return
 	var side := to.normalized().rotated(Vector3.UP, 0.5 * dt * speed / maxf(strafe_m, 0.5))
-	c.seek(target.torso.global_position + side * strafe_m + Vector3(0.0, c.home.y, 0.0), speed * 0.6, dt)
+	c.seek(_stale_point() + side * strafe_m + Vector3(0.0, c.home.y, 0.0), speed * 0.6, dt)
 	_face(dt)
