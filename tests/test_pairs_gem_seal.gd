@@ -96,11 +96,37 @@ func test_lob_deflects_a_direct_cut_then_a_real_heavy_blow_cracks_the_piece() ->
 	await Kit.close(self,m)
 
 
+# Historical method names keep the gate inventory stable. A wizard wears
+# cosmetics only. The seal must belong to the contact, never the garment.
+func _wardrobe(f: Fighter) -> Array:
+	var records := []
+	for p: VoxelPart in f.parts:
+		for ad: Dictionary in p.get_meta(&"armor",[]):
+			records.append([p.get_instance_id(),ad.id,ad.mat,ad.alive,ad.node.get_instance_id() if is_instance_valid(ad.node) else 0])
+	return records
+
+
+func _unchanged(f: Fighter,records: Array) -> bool:
+	if not is_zero_approx(f.armor_weight()) or _wardrobe(f)!=records:
+		return false
+	for p: VoxelPart in f.parts:
+		for ad: Dictionary in p.get_meta(&"armor",[]):
+			if not Fighter._cosmetic(ad.id) or ad.mat=="emerald" or ad.has("forge_owner") or ad.has("transmute_locked"):
+				return false
+	return true
+
+
+func _surface(c: Node,f: Fighter,p: VoxelPart,records: Array) -> bool:
+	var q: Dictionary = c.gems.get(p.get_instance_id(),{})
+	return q.get("p")==p and p.fighter==f and q.f==f and q.cell.is_empty() and q.base=="" and c.told.get("whole",true)==false and c._live_gem(q) and _unchanged(f,records)
+
+
 func test_ally_plate_keeps_its_true_identity_through_reverse_and_space() -> void:
 	var m := await duel()
 	await lane(m,6.08,5.0)
 	var f := m.wizard(1).f
-	f.set_armor_pieces(["lorica","manica"])
+	var wardrobe := _wardrobe(f)
+	t.check(_unchanged(f,wardrobe) and _unchanged(m.wizard(0).f,_wardrobe(m.wizard(0).f)),"both ordinary wizards have zero physical armor")
 	for body: Fighter in [m.wizard(0).f,f]:
 		body.set_meta(&"duel_side",0)
 		body.set_meta(&"duel_players",4)
@@ -109,15 +135,16 @@ func test_ally_plate_keeps_its_true_identity_through_reverse_and_space() -> void
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
-		if t.check(await until(HZ,func():return notes.get("whole",false)),"one real plate was selected"):
-			var q: Dictionary = c.gems[notes.sealed.get_instance_id()]
-			var ad: Dictionary = q.cell.ad
-			var a: Vector3 = q.p.to_global(q.lp)
-			t.check(hits.is_empty() and before==_voxels(f) and ad.mat=="emerald" and ad.has("transmute_locked"),"ally obtained a whole emerald plate without a wound")
-			pairs_of(m).alchemy_contact(a)
-			t.check(q.p.has_meta(&"transmute_locked") and not ClashSound.is_metal(ad.mat),"reverse alchemy cannot change bound nonmetal")
-			pairs_of(m).touch("space","bolt",a)
-			t.check(notes.has("unbound") and ad.mat==q.base and not ad.has("forge_owner") and not q.p.has_meta(&"transmute_locked"),"Space released the same plate and all claims")
+		if t.check(await until(HZ,func():return notes.has("sealed")),"one real exposed ally surface was selected"):
+			var p: VoxelPart = notes.sealed
+			if t.check(_surface(c,f,p,wardrobe),"the spell facet has no clothing cell or material"):
+				var id := p.get_instance_id()
+				var a: Vector3 = p.to_global(c.gems[id].lp)
+				t.check(hits.is_empty() and before==_voxels(f),"the ally was neither struck nor wounded")
+				pairs_of(m).alchemy_contact(a)
+				t.check(_surface(c,f,p,wardrobe),"reverse alchemy cannot move the bound spell or touch the costume")
+				pairs_of(m).touch("space","bolt",a)
+				t.check(notes.get("unbound")==id and not c.gems.has(id) and not p.has_meta(&"transmute_locked") and _unchanged(f,wardrobe),"Space released the same surface without changing clothing")
 	await Kit.close(self,m)
 
 
@@ -139,12 +166,14 @@ func test_cover_keeps_real_health_on_light_knocks_and_spends_it_on_a_heavy_one()
 	var c := await cast_pair(m,BOOK[ID],"bolt",b.global_position+UP*1.12)
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
-		if t.check(await until(HZ*2,func():return notes.has("cover")),"a real breakable owns the seal"):
+		if t.check(await until(HZ*2,func():return notes.get("cover")==b),"the targeted real breakable owns the seal"):
+			t.check(c.source==m.wizard(0).f and c.blocks.get(b.get_instance_id(),{}).get("b")==b and b.get_meta(&"transmute_locked",false)==c and not notes.has("cracked") and b.hp<b.hp_max,"the paid bead spent its real impulse before sealing that surviving block")
 			var initial := b.hp
+			t.check(c.defend_prop(b,3.81),"this live seal intercepts a light strike even below the masonry damage threshold")
 			b.struck(b.global_position+UP,3.81,Vector3.RIGHT)
 			t.check(b.hp==initial and b.has_meta(&"transmute_locked"),"a light blow was turned")
 			b.struck(b.global_position+UP,15.92,Vector3.RIGHT)
-			t.check((b.broken or b.hp<initial) and notes.has("cracked") and not b.has_meta(&"transmute_locked"),"heavy contact reaches the same cover")
+			t.check((b.broken or b.hp<initial) and notes.get("cracked")==b and not b.has_meta(&"transmute_locked"),"heavy contact reaches the same cover")
 	await Kit.close(self,m)
 
 
@@ -170,7 +199,8 @@ func test_the_real_sealed_plate_turns_a_cut_but_replacing_it_drops_the_lease() -
 	var m := await duel()
 	await lane(m,6.08,5.0)
 	var f := m.wizard(1).f
-	f.set_armor_pieces(["lorica","manica"])
+	var wardrobe := _wardrobe(f)
+	t.check(_unchanged(f,wardrobe) and _unchanged(m.wizard(0).f,_wardrobe(m.wizard(0).f)),"both ordinary wizards have zero physical armor")
 	for body: Fighter in [m.wizard(0).f,f]:
 		body.set_meta(&"duel_side",0)
 		body.set_meta(&"duel_players",4)
@@ -178,23 +208,20 @@ func test_the_real_sealed_plate_turns_a_cut_but_replacing_it_drops_the_lease() -
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
-		if t.check(await until(HZ,func():return notes.get("whole",false)),"a real plate was sealed"):
+		if t.check(await until(HZ,func():return notes.has("sealed")),"an allied wizard's actual body was sealed"):
 			var p: VoxelPart = notes.sealed
-			var q: Dictionary = c.gems[p.get_instance_id()]
-			var ad: Dictionary = q.cell.ad
-			var at := p.to_global(q.lp)
-			var hp := p.hp
-			var res := f.apply_hit(p,{"type":"edge","point":at,"dir":-p.global_basis.z.normalized(),"axis":p.global_basis.x.normalized(),"impulse":3.17,"hardness":0.64,"sharpness":0.83,"nosever":true,"bone_safe":true})
-			t.check(res.get("blocked",false) and res.get("armor_mat","")=="emerald" and notes.get("glanced")==p and hp==p.hp and hits.is_empty(),"a real protected cell glanced without another spell or ally wound")
-			f.set_armor_pieces([])
-			await Kit.steps(self,3)
-			f.set_armor_pieces(["lorica","manica"])
-			await Kit.steps(self,3)
-			t.check(not p.has_meta(&"transmute_locked") and not ad.has("transmute_locked") and not ad.has("forge_owner"),"the old garment released both claims")
-			var replaced := false
-			for fresh: Dictionary in p.get_meta(&"armor",[]):
-				if fresh.id==ad.id and not is_same(fresh,ad):
-					replaced = true
-					t.check(fresh.mat!="emerald" and not fresh.has("forge_owner") and not fresh.has("transmute_locked"),"no lease transfers to the same inventory id")
-			t.check(replaced,"a real replacement on the same part")
+			if t.check(_surface(c,f,p,wardrobe),"the spell has no armor or equipment claim"):
+				var id := p.get_instance_id()
+				var cut_site: Vector3 = c.gems[id].lp
+				var at := p.to_global(cut_site)
+				var hp := p.hp
+				var edge := {"type":"edge","point":at,"dir":-p.global_basis.z.normalized(),"axis":p.global_basis.x.normalized(),"impulse":3.17,"hardness":0.64,"sharpness":0.83,"nosever":true,"bone_safe":true}
+				var res := f.apply_hit(p,edge.duplicate())
+				t.check(res.get("blocked",false) and res.get("armor_mat","")=="emerald" and notes.get("glanced")==p and hp==p.hp and hits.is_empty() and _surface(c,f,p,wardrobe),"the live enchantment alone turned the light cut")
+				_knock_on(f,p,"blunt",11.3)
+				t.check(notes.get("cracked")==p and not c.gems.has(id) and not p.has_meta(&"transmute_locked"),"the real heavy blow removes that spell")
+				await Kit.steps(self,3)
+				edge.point = p.to_global(cut_site)
+				var bare_hit := f.apply_hit(p,edge)
+				t.check(not bare_hit.get("blocked",false) and bare_hit.get("armor_mat","")!="emerald" and not p.has_meta(&"transmute_locked") and _unchanged(f,wardrobe),"the same cut has no stale protection and no garment inherits the effect")
 	await Kit.close(self,m)

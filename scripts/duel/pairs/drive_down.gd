@@ -118,7 +118,18 @@ func contact(q: Dictionary,f: Fighter,late: bool) -> void:
 	eats(h,float(cfg.pit_m)*clampf(sqrt(strength*spec.power),0.62,1.0))
 	var gain := float(cfg.push_mps)*clampf(home.room.yields(f),0.0,1.0)*sqrt(strength)
 	if mobile(f):
-		p.apply_central_impulse(Vector3.DOWN*minf(h.momentum(),p.mass*gain))
+		if f is Creature:
+			p.apply_central_impulse(Vector3.DOWN*minf(h.momentum(),p.mass*gain))
+		elif not Knockback.guarded(f):
+			# The shoulder takes the hit. The weight of the column also
+			# drives the trunk down, never in clamp_way's fallback direction.
+			# One speed limit even when the torso is the contacted part.
+			var cap := minf(gain,minf(1.85,float(home.room.limits().dv_mps)))
+			if p!=f.torso:
+				p.apply_central_impulse(Vector3.DOWN*minf(h.momentum(),p.mass*cap))
+			if is_instance_valid(f.torso) and not f.torso.freeze and not f.torso.missing:
+				var crush := minf(cap,maxf(0.0,cap+f.torso.linear_velocity.y))
+				f.torso.apply_central_impulse(Vector3.DOWN*f.torso.mass*crush)
 	pay_off(f,Vector3.DOWN,0.0,Chart.coating(false,false),"gravity")
 	if not late and not f.in_air():
 		q.targets.append(f)
@@ -207,14 +218,41 @@ func details(out: Array) -> void:
 	for q: Dictionary in fields:
 		var foot: Vector3 = q.at+UP*0.059
 		var weight := clampf(1.0-(age-float(q.t))/0.29,0.0,1.0)
+		# The descending forks converge on the fixed warning. The bright
+		# column stays narrow enough to see the target and their response.
+		var elapsed := maxf(0.0,age-float(q.t))
 		if weight>0.0:
-			Ink.line(out,foot,foot+UP*float(cfg.drop_m),weight*0.51,WHITE,1.11)
-		for i in 8:
-			var d := Vector3.RIGHT.rotated(UP,TAU*i/8.0)
-			var bend := foot+d*0.49+d.cross(UP)*0.15
-			Ink.line(out,foot,bend,0.066,VIOLET,0.77)
-			Ink.line(out,bend,foot+d*0.94,0.046,WHITE,0.97)
+			var crown := foot+UP*float(cfg.drop_m)
+			Ink.line(out,foot,crown,weight*0.29+0.045,WHITE,1.15)
+			var front := foot.lerp(crown,pow(maxf(0.0,1.0-elapsed*7.0),2.0))
+			for i in 3:
+				var slash := Vector3.RIGHT.rotated(UP,TAU*i/3.0+0.55)
+				var knee := front+slash*(0.24+weight*0.22)+UP*0.46
+				Ink.line(out,knee,front+slash*0.08,0.082*weight+0.028,VIOLET,1.0)
+		for i in 6:
+			var d := Vector3.RIGHT.rotated(UP,TAU*i/6.0+0.12*sin(i*7.0))
+			var reach := (0.71+0.105*float(i%3))*clampf(elapsed*9.0,0.1,1.0)
+			var bend := foot+(d*0.48+d.cross(UP)*0.19)*reach
+			Ink.line(out,foot,bend,0.069,VIOLET,0.79)
+			Ink.line(out,bend,foot+d*reach,0.046,WHITE,0.91)
 	for q: Dictionary in cracked:
+		# Only a real collapse emits this fan. These are fading sparks.
+		# The physical tile or deck and its debris belong to Breakable.
+		var t := maxf(0.0,age-float(q.born))
+		if t<0.46:
+			var fade := 1.0-t/0.46
+			for i in 11:
+				var spoke := Vector3.RIGHT.rotated(UP,i*2.39996)
+				var speed := 1.45+float((i*7)%5)*0.37
+				var rise := 2.9+float((i*3)%7)*0.52
+				var height := t*(rise-10.8*t)
+				if height<0.0:
+					continue
+				var tip: Vector3 = q.at+spoke*(0.16+speed*t)+UP*(0.07+height)
+				var trail := (spoke*speed+UP*(rise-21.6*t))*0.054
+				var hue := Color("ffc36c") if i%3==0 else VIOLET
+				Ink.line(out,tip,tip-trail,0.035+0.065*fade,hue,0.75+0.42*fade)
+				out.append(VoxelShape.cube(tip,0.041+0.079*fade,WHITE,1.19))
 		if q.through:
 			continue
 		for i in 6:

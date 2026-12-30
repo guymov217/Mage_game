@@ -1397,6 +1397,10 @@ func _flush_breakables() -> void:
 		var rewind_stone: Callable = e.get("rewind_stone", Callable())
 		if not rewind_stone.is_valid() or not rewind_stone.call(b, e.at, strength, direction):
 			b.struck(e.at, strength, direction)
+			if e.has("after_gem") and is_instance_valid(b) and not b.broken:
+				var seal_cover: Callable = e.after_gem
+				if seal_cover.is_valid():
+					seal_cover.call(b)
 		stats["breakable"] = int(stats.get("breakable", 0)) + 1
 	_brk.clear()
 

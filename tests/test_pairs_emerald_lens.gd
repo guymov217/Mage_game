@@ -145,12 +145,14 @@ func test_an_ordinary_physical_bump_can_safely_spend_the_setup() -> void:
 
 
 func test_imbue_applies_to_this_wand_and_one_real_following_cast_only() -> void:
-	var m := await duel()
+	var m := await lab_match(BOOK[ID]+[BOOK["force_press"][1]],{"foe":"still"})
 	await lane(m,6.51,5.0)
 	var me := m.wizard(0).f
 	var f := m.wizard(1).f
-	var c := await cast_pair(m,BOOK[ID],"imbue",me.torso.global_position)
+	var first: int = m.casters[0].events.size()
+	var c := await cast_pair(m,BOOK[ID],"imbue",me.torso.global_position,0.16)
 	if windy_paid(c,ID,"imbue"):
+		t.check(m.casters[0].events.size()==first+1 and c.ev==m.casters[0].last_event,"one initial paid hook")
 		var notes: Dictionary = c.told
 		if t.check(notes.has("lens_wand"),"the physical caster's wand received a lens"):
 			var w: Weapon = notes.lens_wand

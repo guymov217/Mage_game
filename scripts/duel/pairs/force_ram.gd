@@ -152,7 +152,7 @@ func _crash(f: Fighter,d: Vector3,hit: Dictionary) -> void:
 		h.set_meta(&"bone_safe",true)
 		h.set_meta(&"force_ram_wall",prop.id)
 		eats(h,float(cfg.bust_m)*sqrt(maxf(0.16,float(nose.k))))
-		fragments.append({"at":hit.position,"born":age,"axis":d})
+		fragments.append({"at":hit.position,"born":age,"normal":hit.normal})
 		note("stone",hit.position)
 		note("slam_budget",amount)
 		cue("impact_stone",hit.position)
@@ -240,9 +240,44 @@ func detail(out: Array) -> void:
 			Ink.line(out,b+d*0.64,b+d*0.61-side*0.181*i,0.086,STAR,0.87)
 			Ink.line(out,b+UP*0.23,b-UP*0.28,0.072,STAR,0.99)
 	for q: Dictionary in fragments:
-		var u := (age-float(q.born))/0.39
-		var d: Vector3 = q.axis
-		for i in 10:
-			var ray := UP.rotated(d,i*TAU/10.0)
-			var a: Vector3 = q.at+ray*(0.19+0.64*u)-d*0.26*u-UP*u*u
-			Ink.line(out,a,a+ray*(1.0-u)*0.21,0.086,STAR if i%2 else MINT,1.17-u)
+		_slam_picture(out,q)
+
+
+# Only the paid masonry contact has a fragment record. A broken chair in
+# open ground keeps the short, unlit wood breakup from BenchDrive.
+func _slam_picture(out: Array,q: Dictionary) -> void:
+	var seconds := clampf(age-float(q.born),0.0,0.39)
+	var fade := 1.0-seconds/0.39
+	var normal: Vector3 = q.normal
+	var across := normal.cross(UP).normalized()
+	var vertical := across.cross(normal)
+	var origin: Vector3 = q.at+normal*0.071
+	var wood := Color("799195") if prop.get("kind","") in ["iron","bronze"] else OAK
+	var amber := Color("ff8135")
+	# An open, orange-white pressure crown blooms in the struck plane.
+	var burst := maxf(0.0,1.0-seconds/0.146)
+	if burst>0.0:
+		var rim := 0.45 if rest else 0.14+0.88*(1.0-burst*burst)
+		var hot := 0.63 if rest else 2.7*burst
+		out.append(VoxelShape.cube(origin+normal*0.09,0.13+0.23*burst,STAR,hot))
+		for i: int in 12:
+			var angle := TAU*float(i)/12.0
+			var spoke := across*cos(angle)+vertical*sin(angle)
+			var corner := across*cos(angle+0.41)+vertical*sin(angle+0.41)
+			Ink.line(out,origin+spoke*rim,origin+corner*rim,0.053+burst*0.055,amber,hot)
+			if i%2==0:
+				Ink.line(out,origin+spoke*rim*0.64,origin+spoke*(rim+0.16),0.075,STAR,hot)
+	# Short split boards tumble back into the room with a bright torn edge.
+	# These are draw-list cubes only. They never enter SolidPieces.
+	var flight := 0.081 if rest else seconds
+	for i: int in 15:
+		var angle := 2.399963*float(i)
+		var spoke := across*cos(angle)+vertical*sin(angle)
+		var speed := 2.65+float((i*7)%11)*0.215
+		var velocity := spoke*speed+normal*(1.22+0.42*float(i%5))+vertical*1.36
+		var center := origin+spoke*0.17+velocity*flight-UP*(4.905*flight*flight)
+		var axis := spoke.rotated(normal,(9.4 if i%2 else -7.6)*flight)
+		var length := (0.078+float(i%4)*0.044)*fade
+		var width := 0.024+0.055*fade
+		Ink.line(out,center-axis*length,center+axis*length,width,wood if i%3 else BRASS,0.28+0.5*burst)
+		out.append(VoxelShape.cube(center+axis*length,width,GRAIN if i%3 else MINT,0.35+0.84*fade))

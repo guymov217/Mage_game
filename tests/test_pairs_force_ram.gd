@@ -167,8 +167,10 @@ func _rejected_ram(tag: String,order: String,guard: String) -> void:
 		var serial: int = c.cast_id
 		# The projectile has to earn a real queued body contact. Stage
 		# the defender independently before Fighter tests that impact.
-		var observe := func(target: Fighter) -> void:
-			if target!=f:
+		# The paid body effect is emitted only AFTER acceptance. Observe
+		# the actual prop after it queues a hit and before the queue drains.
+		var observe := func(piece: SolidPieces.Piece,contact: Dictionary) -> void:
+			if contact.get("fighter")!=f or not is_instance_valid(c) or not c._same_charge(piece) or piece.ward_hit or not contact.get("first",false):
 				return
 			for row: Dictionary in m.court.hits._q:
 				if row.f!=f or row.get("cast",-1)!=serial or row.ev.get_meta(&"pair","")!=order:
@@ -193,15 +195,16 @@ func _rejected_ram(tag: String,order: String,guard: String) -> void:
 					f.untouchable = true
 					evidence["set"] = f.untouchable
 				return
-		c.body_affected.connect(observe,CONNECT_ONE_SHOT)
+		m.court.solid.contacted.connect(observe)
 		var arrived := await until(HZ,func():return not result.is_empty())
+		m.court.solid.contacted.disconnect(observe)
 		f.untouchable = previous
 		t.check(evidence.get("set",false),guard+" prepared against an actual queued contact")
 		if t.check(arrived and result.size()==1,guard+" one paid impact entered the body resolver"):
 			t.check(result[0].ev==evidence.get("ev") and result[0].part==evidence.get("part"),guard+" identical receipt and part")
 			t.check(result[0].res.get("blocked",false) and bool(result[0].res.get("stone",false))==(guard=="stone"),guard+" normal body rejection")
 		await Kit.steps(self,HZ)
-		t.check(notes.has("pressure") and not notes.has("carried") and not notes.has("stone") and not f.has_meta(&"ord_ram_nose"),"the blocked ram cannot take a body or score a second hit")
+		t.check(result.size()==1 and result[0].ev.momentum()>0.0 and result[0].ev.caster_id==m.wizard(0).f.slot and not notes.has("paid_off") and not notes.has("pressure") and not notes.has("carried") and not notes.has("stone") and not f.has_meta(&"ord_ram_nose"),"the blocked ram cannot take a body or score a second hit")
 	await Kit.close(self,m)
 
 
@@ -210,7 +213,7 @@ func test_a_shield_that_catches_the_first_impact_stops_the_drive() -> void:
 
 
 func test_raised_ram_reuses_its_prop_without_occupying_or_displacing_a_summon() -> void:
-	var m := await duel()
+	var m := await lab_match(BOOK[ID],{"foe":"still"})
 	await lane(m,5.71,5.0)
 	var f := m.wizard(1).f
 	var existing := []

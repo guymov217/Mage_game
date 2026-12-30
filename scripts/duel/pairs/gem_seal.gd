@@ -8,6 +8,7 @@ const GREEN := Color("0c9763")
 const FACET := Color("83ffb3")
 var gems := {}
 var blocks := {}
+var _cover_flight: SolidPieces.Piece
 var wand_lease := {}
 var screen: SolidPieces
 var helpers := {}
@@ -24,7 +25,9 @@ func eligible(f: Fighter,single := 0) -> bool:
 
 func _arrive(p: SolidPieces.Piece,hit: Dictionary) -> void:
 	if p.caster==source and not p.has_meta(&"catcher_hold"):
+		_cover_flight = p
 		super(p,hit)
+		_cover_flight = null
 
 
 func _bind(f: Fighter,p: VoxelPart,at: Vector3,cell: Dictionary) -> void:
@@ -204,6 +207,25 @@ func _drop_wand() -> void:
 
 func obstacle(b: Breakable,at: Vector3,_n: Vector3,_d: Vector3) -> void:
 	if retired or not is_instance_valid(b) or b.broken or b.has_meta(LOCK) or b.has_meta(&"ord_empty_case"):
+		return
+	# The real bead's first collision is still owed to the masonry.
+	# Finish only its own cast/block entry before applying the seal.
+	if _cover_flight!=null:
+		var p := _cover_flight
+		if p.cast!=cast_id or p.caster!=source or p.ward_hit or p.get_meta(&"alchemy_bead",0)!=get_instance_id() or p.get_meta(&"unique_pair",null)!=self:
+			return
+		var receipt: Dictionary = court.solid._brk.get("%d|%d" % [cast_id,b.get_instance_id()],{})
+		if not receipt.is_empty():
+			if receipt.b==b and receipt.cast==cast_id and not receipt.has("after_gem"):
+				receipt["after_gem"] = _seat_cover.bind(at,cast_id,source.get_instance_id())
+			return
+	_seat_cover(b,at,cast_id,source.get_instance_id())
+
+
+func _seat_cover(b: Breakable,at: Vector3,serial: int,owner_id: int) -> void:
+	if retired or cast_id!=serial or not is_instance_valid(source) or source.get_instance_id()!=owner_id or not source.alive or not home.live():
+		return
+	if not is_instance_valid(b) or b.broken or b.is_queued_for_deletion() or b.has_meta(LOCK) or b.has_meta(&"ord_empty_case"):
 		return
 	b.set_meta(LOCK,self)
 	blocks[b.get_instance_id()] = {"b":b,"at":at,"end":_expiry()}

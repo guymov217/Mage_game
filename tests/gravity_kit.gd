@@ -57,6 +57,10 @@ func sky_ward(id: String) -> void:
 
 func gravity_warning(id: String, key: String) -> void:
 	for mode: String in ["land", "step", "roof", "lift"]:
+		if id=="drive_down" and "--diag-cases-only" in OS.get_cmdline_user_args() and OS.get_environment("ORDAN_EL_REPAIR")=="1":
+			if mode!="land":
+				continue
+			print("EL_ONLY drive_down/warning/land")
 		var m := await duel()
 		await lane(m, 6.0, 5.0)
 		var f := m.wizard(1).f

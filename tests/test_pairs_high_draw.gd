@@ -50,9 +50,41 @@ func test_actual_moving_target() -> void:
 
 
 func test_real_shield_and_sleeve_receipts() -> void:
-	await windy_sleeve(ID)
+	await _gripping_sleeve()
+	if "--diag-cases-only" in OS.get_cmdline_user_args() and OS.get_environment("ORDAN_EL_REPAIR")=="1":
+		print("EL_ONLY high_draw/wizard/grip")
+		return
 	await windy_beast(ID,false)
 	await windy_beast(ID,true)
+
+
+func _gripping_sleeve() -> void:
+	# Impale answers a gripping forearm. An Earth projectile is not a grip.
+	var m := await lab_match(BOOK[ID],{"foe":"still","seed":force_seed(ORDER,"ice","imbue")})
+	await lane(m,5.2,5.0)
+	var me := m.wizard(0).f
+	var f := m.wizard(1).f
+	var hits := gravity_hits(m,f,ORDER)
+	var c := await cast_pair(m,BOOK[ID],"imbue",f.torso.global_position,0.16)
+	if windy_paid(c,ID,"imbue"):
+		force_paid(c,ORDER)
+		var notes: Dictionary = c.told
+		var bodies := []
+		c.body_affected.connect(func(who: Fighter):bodies.append(who.get_instance_id()))
+		if t.check(c.settled=="ice+arcane" and c.coat>0.0 and hits.is_empty() and not notes.has("returned"),"a live rolled grip waits without a preemptive hit"):
+			f.teleport(foot_of(me)+Vector3.RIGHT*0.94,true)
+			var social := Social.new(m.court)
+			var joint := social.hand_joint(f,"R",me.torso)
+			f.holding = {"target":{"f":me},"side":"R","part":me.torso,"limb":null,"joint":joint,"extra":null}
+			me.grabbed_by = f
+			t.check(is_instance_valid(joint) and bodies.is_empty(),"the grip precedes its deferred reply")
+			if t.check(await until(HZ/3,func():return notes.has("pinned")),"the native spell pinned the actual holding arm"):
+				var nail: Dictionary = c.actor.marks[f.get_instance_id()].links[0]
+				t.check(c.coat<=0.0 and nail.p==f.arm.R.fore and nail.base==me.torso and notes.get("caught")==nail.p,"only the real gripping arm was answered")
+			social.let_go(f)
+			await Kit.steps(self,10)
+			t.check(hits.size()==1 and bodies==[f.get_instance_id()] and notes.get("returned")==f.get_instance_id() and notes.get("pressure")==f.get_instance_id(),"one paid response on the same attacker")
+	await Kit.close(self,m)
 
 
 func test_only_available_native_cards_and_a_readable_hint() -> void:

@@ -129,12 +129,26 @@ func test_paid_arm_contact_changes_only_the_appropriate_pen_and_real_elbow() -> 
 	var d := Vector2(41.0,-17.0)
 	var look := ci.mouse_delta(d,false)
 	var nib := ci.mouse_delta(d,true)
-	var c := await cast_pair(m,BOOK[ID],"beam",p.global_position)
+	# The wand settles during the drawing. Sight the actual elbow at
+	# release rather than the forearm position before the stroke.
+	var pen: CasterInput = m.court.caster
+	var hits := gravity_hits(m,f,ORDER)
+	aim_at(m,f.torso.global_position)
+	await draw_until(m.court,m.casters[0],BOOK[ID],"beam",func(first: int) -> Stroke: return pair_stroke(m,BOOK[ID],"beam",0.23,first))
+	if not t.check(pen.charged(),"the paid jet waits for its aim"):
+		await Kit.close(self,m)
+		return
+	await Kit.steps(self,6)
+	aim_at(m,p.to_global(p.ca).lerp(p.parent_part.global_position,0.35))
+	pen.press(pen.wand_hand())
+	await frames(1)
+	await Kit.steps(self,1)
+	var c: Node = pairs_of(m).last
 	if windy_paid(c,ID,"beam"):
 		var notes: Dictionary = c.told
 		if t.check(await until(HZ/2,func():return notes.has("elbow")),"a real jet caught the upper arm"):
 			await Kit.steps(self,13)
-			t.check(notes.elbow==p and p.has_meta(&"elbow_set") and p.has_meta(&"ord_straight"),"physical hinge stayed straight")
+			t.check(hits.size()==1 and notes.get("hit") in [p,p.parent_part] and notes.elbow==p and p.has_meta(&"elbow_set") and p.has_meta(&"ord_straight"),"physical hinge stayed straight")
 			t.check(ci.mouse_delta(d,false).is_equal_approx(look) and ci.mouse_delta(d,true).is_equal_approx(nib*Tuning.f("combo.brace.stiff_draw")),"a straight elbow affects only pen speed")
 			t.check(c.quill_rate(f,1-hand)==1.0 and c.stride_rate(f)==1.0 and not RuneTrap.claim_control(f,0.1),"the other hand and legs are free, one control consumed")
 			c.retire()
