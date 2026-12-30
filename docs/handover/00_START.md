@@ -16,6 +16,8 @@ Use the courtyard’s own light settings when checking an effect fed by a lamp. 
 
 When a spell counters forward motion, keep the camera centred on the struck body through the return beat. Record a moving approach using regular controls. A sideways step that escapes the counter is a useful control, but it does not demonstrate the counter itself.
 
+Use the approved order list to cut the next film at its exact boundary. When the final approved group spans that boundary, save its remaining orders for the next film. Check every source against its original digest and score log before encoding. Confirm the exported file decodes to the end with all chapters and a sound track for each shot.
+
 ## Checking a new group
 
 Start from the branch with the confirmed gameplay fixes. If a camera branch also touched an impact calculation, carry over only the visual change and compare the resulting calculation with the verified version. Keep the permanent tests and remove temporary filters. Verify the independent import cache before running the new group. Before using a clean test checkout again, check for local edits, extra files and pending Git operations. Retain the old branch and its receipts. Check the previous import hashes after switching to the new branch. Pin the duel and recognizer files by path so that adding another actor cannot change which files are verified.
