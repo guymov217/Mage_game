@@ -193,6 +193,8 @@ func build(headless_: bool) -> void:
 	_backdrop()
 	CourtyardDressing.dress(self, headless)
 	_torch_riders()
+	if not trial_room:
+		_duel_bells()
 	cam = Camera3D.new()
 	cam.name = "Overview"
 	cam.fov = 60.0
@@ -201,6 +203,26 @@ func build(headless_: bool) -> void:
 	cam.look_at(Vector3(0.0, 1.0, 0.0))
 	cam.current = true
 	sound = SoundDirector.attach(self)
+
+
+## A bronze handbell by each approach and a pair in each side lane.
+## Keep the centre walkable. Add after the dressing to preserve every old prop ID.
+func _duel_bells() -> void:
+	for sign_x: float in [-1.0, 1.0]:
+		for anchor: Vector3 in [Vector3(4.45, 0, 0.38), Vector3(2.05, 0, 2.45), Vector3(2.05, 0, -2.45)]:
+			var at := anchor * sign_x
+			var tile := block_at(at, ["floor"])
+			if tile == null:
+				continue
+			var bell := Breakable.make(self, "", "bronze", at, 0.0, _cyl(0.154, 0.41), Vector3.UP * 0.205, [], {}, false, 0.23)
+			bell.name = "CourtBell"
+			bell.has_chunk_model = false
+			bell.litres_total = 0.74
+			# A hollow bell comes off its own flagstone when the floor is taken.
+			tile.broke.connect(bell.away.unbind(1), CONNECT_ONE_SHOT)
+			if not headless:
+				bell.visual = preload("res://scripts/ordan/maps/relic_models.gd").dress(bell, "bell")
+				bell.visual.scale = Vector3.ONE * 0.22
 
 
 ## The lake scales these directions to its radius. Keep the four-seat

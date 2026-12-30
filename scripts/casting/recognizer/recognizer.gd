@@ -1571,6 +1571,25 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 				and sr["label"] != "" and sr["label"] == sr0["label"] and conf0 >= 0.8 \
 				and cum[int(hy["cut"])] >= 0.90 * total and _coil_continues(pts, int(hy["cut"]), sr0["feat"]):
 			continue
+		# The upper and lower bars of a written Z can also be read as
+		# a seven followed by a sweep. Require independent acceleration
+		# for the sweep when both corners belong to the same zigzag.
+		if k0 > f.first_k and best.kind == "burst" and inner_stops.is_empty() and f.final_hold < _beam_hold \
+				and int(best.loops) == 0 and int(lp.loops) == 0 and not q._own_labels.has("Z"):
+			var joint := int(hy.cut)
+			var tail_s: float = P.ts[-1] - P.ts[joint]
+			var jump: float = _jump * glyph_speed * f.h * tail_s
+			if hy.ending == "wall" and hy.kind in ["corner", "straight"] and sr0.label == "Z" and sr.label == "T" \
+					and not q._own_labels.has("T") and conf0 >= 0.80 and sj < 0 and tail_s > 0.0 \
+					and total - cum[joint] < jump and _angular_z(pts, _bbox(pts)):
+				continue
+			# A fast return over a finished Z closes an hourglass in
+			# outline only. Keep the user's launch if the prefix wins.
+			if hy.ending == "bolt" and hy.kind == "corner" and hy.closes and sr0.label == "hourglass" and sr.label == "Z" \
+					and not q._own_labels.has("hourglass") and float(sr.score) > conf0 + _hook_clear \
+					and sj >= 0 and absi(sj - joint) <= 2 and tail_s > 0.0 and pts[-1].distance_to(pts[joint]) > jump \
+					and _angular_z(mpts, _bbox(mpts)) and _bow_of(pts.slice(joint)) <= _bow:
+				need = minf(need, conf0 + _hook_clear)
 		# An angular Z has a lower bar at writing speed. A wall needs a
 		# separate launch when removing that bar weakens the glyph.
 		if k0 > f.first_k and best.kind == "burst" and (hy.kind == "straight" or (hy.kind == "corner" and corners.size() == 2 and int(hy.cut) == int(corners[-1].i))) and hy.ending == "wall" \
