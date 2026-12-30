@@ -21,12 +21,22 @@ func test_other_seat_and_real_ward() -> void:
 func test_coat_sender_identity_and_bystander() -> void:
 	# Let a second, paid shot find the coat. Both hands are still under
 	# player input so no bot can raise a Ward or move beyond the return.
-	var m := await duel()
+	var m := await lab_match(BOOK[ID], {"pairs_both_seats":true,"foe":"still"})
 	await lane(m,2.14,5.0)
 	var own := m.wizard(0).f
 	var foe := m.wizard(1).f
-	var c := await cast_pair(m,BOOK[ID],"imbue",foe.torso.global_position,0.16)
-	if windy_paid(c,ID,"imbue"):
+	# Use the first physical stroke on its authored ticks. Never retry the hook.
+	aim_at(m,foe.torso.global_position)
+	var hand: CasterInput = m.inputs[0]
+	var path := pair_stroke(m,BOOK[ID],"imbue",0.16)
+	var cursor: int = m.casters[0].events.size()
+	await draw_wall_grid([hand],[path])
+	var paid := _grid_receipt(hand,path,BOOK[ID],first_hand,cursor,"imbue")
+	var hook: CastEvent = m.casters[0].last_event
+	await Kit.steps(self,3)
+	var c: Node = pairs_of(m).last
+	if t.check(paid and is_instance_valid(c) and c.ev==hook and c.coat>0.0,"seat one paid the original Bronze Gong Imbue") and windy_paid(c,ID,"imbue"):
+		print("GONG_HOOK ",own.slot," ",hook.spec.form," mana ",hook.mana_before," -> ",hook.mana_after)
 		var notes: Dictionary = c.told
 		var applied := []
 		var contacts := []
@@ -44,9 +54,12 @@ func test_coat_sender_identity_and_bystander() -> void:
 		# At this range a projectile can land and retire before the last
 		# pen-up frame. Use the new paid event from this seat as the receipt.
 		var before: CastEvent = m.casters[1].last_event
+		var start: int = m.casters[1].events.size()
 		await rival_casts(m,BOOK[ID])
 		var shot: CastEvent = m.casters[1].last_event
-		if t.check(shot!=null and shot!=before and shot.stroke!=null and shot.spec!=null
+		print("GONG_BOLT ",m.casters[1].events.size()-start," ",shot.spec.form if shot!=null and shot.spec!=null else "none"," ",contacts)
+		if t.check(shot!=null and shot!=before and shot!=hook and shot.stroke!=null and shot.spec!=null
+				and shot.caster==m.casters[1].wizard and m.casters[1].events.size()==start+1
 				and shot.mana_after<shot.mana_before and shot.spec.form=="bolt"
 				and shot.spec.subject+"+"+shot.spec.payload==ORDER,"paid Bronze Gong Bolt from seat two"):
 			var reached := await until(2*HZ,func():return notes.get("returned",-1)==attacker)
