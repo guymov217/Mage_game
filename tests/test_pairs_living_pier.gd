@@ -134,6 +134,9 @@ func test_a_round_courtyard_column_returns_to_its_original_marble() -> void:
 	shaft.radius = 0.32
 	shaft.height = 4.5
 	var b := Breakable.make(m.court,"ac_column","marble",spot,0.0,shaft,UP*2.25,[],{},false,Tuning.f("cover.column_hp_mul"))
+	# This test exercises the intact cylindrical collider. A fracture
+	# template replaces it by a set of convex rubble pieces on contact.
+	b.has_chunk_model = false
 	b.topples = true
 	b.solid_rubble = true
 	var pid := b.pid

@@ -287,6 +287,13 @@ func forms_on_a_man(ids: Array) -> void:
 
 
 func _form(id: String, form: String) -> void:
+	if "--diag-cases-only" in OS.get_cmdline_user_args():
+		var focused := OS.get_environment("ORDAN_FQ_FORMS").split(",",false)
+		if not focused.is_empty():
+			var key := id+"/duel/"+form
+			if key not in focused:
+				return
+			print("FQ_FORM ",key)
 	if form=="imbue" and id in ["volatile", "patchwork", "lucky_prop", "spinning_prop", "carousel", "flip_drop", "steel_disc", "springboard", "ceiling_drop", "twin_fall", "orb_wheel", "light_lot", "pull_chain", "tall_strike", "gold_trail", "gold_press", "live_conductor", "spark_skip", "prismatic_chain", "charged_lots", "sinker", "iron_press", "gate_latch", "twin_clasp", "rebel_plate", "iron_guard", "scrap_lots", "pilgrim_iron", "tidal_joint", "falling_star", "glance", "silvering", "light_puppet", "lamp_guard", "spectrum_lot", "white_blink", "knee_root", "timber_fall", "bark_boots", "living_pier", "rooted_guard", "hedge_charge", "soil_lot", "running_lot", "heavy_head", "pink_ripple", "marble_gaze", "mercury_cuff"]:
 		await _live_clasp(id)
 		return
@@ -354,8 +361,8 @@ func _form(id: String, form: String) -> void:
 	# Its Rune entrant must reach and hold an open stance through the warning.
 	# The side lane is clear of the low bell beside the centre paving.
 	# These runes still require a free line to the ground and a later crossing.
-	var clear_rune := form=="rune" and id in ["rebel_plate","tidal_joint","falling_star","glance","silvering","light_puppet"]
-	var guard_wall := form=="wall" and id in ["iron_guard","lamp_guard"]
+	var clear_rune := form=="rune" and id in ["rebel_plate","tidal_joint","falling_star","glance","silvering","light_puppet","soil_lot"]
+	var guard_wall := form=="wall" and id in ["iron_guard","lamp_guard","hedge_charge"]
 	var wide_exit := clear_rune or guard_wall or (id=="patchwork" and form in ["bolt","rune"]) or (id=="ceiling_drop" and form in ["bolt","beam","wall","rune","raise"]) or (id=="prop_drop" and form in ["bolt","beam","wall","rune","raise"]) or (id=="blink_beast" and form=="rune") or (id in ["false_gate","recall"] and form=="nova") or (id=="wound_siphon" and form in ["bolt","beam","burst","raise","rune"]) or (id in ["implosion","pantry_thorns"] and form=="raise")
 	if id=="wound_siphon" and form=="burst":
 		# Meet the middle aperture at its actual travel distance.
@@ -427,6 +434,10 @@ func _form(id: String, form: String) -> void:
 			spot = foot - Vector3.RIGHT * 1.12
 		if id=="seeking_pod":
 			spot = foot - Vector3.RIGHT * 0.73
+		if id in ["timber_fall","rooted_guard"]:
+			# Aim the narrow fall across his actual stance, and run the
+			# root to the shin instead of ending it short and to the side.
+			spot = foot if id=="timber_fall" else foot+Vector3.RIGHT*0.28
 		if id=="live_conductor":
 			# Aim through the real dish. A diagonal landing misses its narrow cone.
 			spot = foot - Vector3.RIGHT*1.60
@@ -446,6 +457,9 @@ func _form(id: String, form: String) -> void:
 		var collect := foot-Vector3.RIGHT*1.53 if form=="rune" else foot_of(me)
 		_approach_stock(m.court,collect,Vector3.RIGHT)
 		await Kit.steps(self,2)
+	if id=="running_lot" and form=="bolt":
+		# Use the native bramble ticket from the real room.
+		call("soil_seed",m,"chaos+nature","nature")
 	var witness := _watch_sweep(pairs_of(m), m.casters[0], f, id, form)
 	var c := await cast_pair(m, BOOK[id], form, spot, 0.16 if form == "imbue" else 0.23)
 	if not _paid_sweep(witness, m.casters[0], c, id + " " + form):
@@ -735,6 +749,11 @@ func _live_clasp(id: String,replay := false) -> void:
 	if replay:
 		t.check(not is_instance_valid(c) or c.coat<=0.0,id+" the first paid hit spent the sleeve")
 		await Kit.steps(self,HZ/2)
+		if id=="hedge_charge":
+			# His first reply plants physical cover in the replay lane.
+			# Wait out its normal lifetime before asking for a second Bolt.
+			var span := ceili((float(Tuning.value("lab.hedge_charge").leaf_s)+0.2)*HZ)
+			await Kit.steps(self,span)
 		if id=="tidal_joint":
 			# The first contact can restrain the attacking hand. Wait for it to be released.
 			t.check(await until(HZ*2,func():return not m.inputs[1].held_from("draw")),"attacker can draw again after the joint releases")
@@ -1002,12 +1021,32 @@ func distinct_walls(batch: Array) -> void:
 		# Off-axis introductions need a clear landing outside the column row.
 		# Both paid carriers need room for the solid gate, clear of the low bell.
 		var handheld_gate := id in ["iron_guard","lamp_guard"]
-		await lane(m, 7.0, 5.93 if handheld_gate else (5.0 if id in ["wyrm","size_thief","skater","retriever","mantis","iron_beetle","locked_fold","juggler","fish","mender","shuffle_pack","flanker","gullet","blink_beast"] else 2.6))
+		await lane(m, 7.0, 5.93 if handheld_gate or id=="hedge_charge" else (5.0 if id in ["wyrm","size_thief","skater","retriever","mantis","iron_beetle","locked_fold","juggler","fish","mender","shuffle_pack","flanker","gullet","blink_beast"] else 2.6))
 		if id in ["borrowed_coat","lane_spinner"] or id=="junk_heap":
 			_approach_stock(m.court,foot_of(m.wizard(0).f),Vector3.RIGHT)
 			await Kit.steps(self,2)
 		var centre := m.wizard(1).f.torso.global_position.slide(UP) - Vector3.RIGHT * 2.0
 		var stock_id := 0
+		if id=="hedge_charge":
+			# The camera and the ordinary wizard use a real shrub. Keep the
+			# planting site clear of the bell and take the stock off the lane.
+			var where := foot_of(m.wizard(0).f)+Vector3(0.77,0.0,-1.32)
+			var space := m.court.get_world_3d().direct_space_state
+			var floor_hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(where+UP*0.46,where-UP*0.37,VoxelPart.LAYER_WORLD))
+			if t.check(not floor_hit.is_empty() and floor_hit.normal.y>0.90,"a supported bed for the hedge"):
+				var shrub_box := BoxShape3D.new()
+				shrub_box.size = Vector3(2.6,2.4,0.85)*0.41
+				var centre_offset := UP*(0.012+shrub_box.size.y*0.5)
+				var bush := Breakable.make(m.court,"hedge","wood",floor_hit.position,0.0,shrub_box,centre_offset,[],{},false,0.71)
+				bush.has_chunk_model = false
+				bush.visual = preload("res://scripts/ordan/maps/relic_models.gd").dress(bush,"hedge")
+				bush.visual.scale = Vector3.ONE*0.41
+				bush.visual.position = UP*0.012
+				bush.local_box = AABB(centre_offset-shrub_box.size*0.5,shrub_box.size)
+				stock_id = bush.get_instance_id()
+				await Kit.steps(self,3)
+				var offered := preload("res://scripts/duel/pairs/hedge_charge.gd").supply(m.court,m.wizard(0).f.torso.global_position)
+				t.check(offered.get("body")==bush and offered.get("living",false),"a reachable living hedge before the draw")
 		if id=="iron_guard":
 			# The silhouette suite has no per-actor lane builder.
 			# Offer real iron away from the intended wall footprint.
@@ -1045,6 +1084,11 @@ func distinct_walls(batch: Array) -> void:
 			var consumed := "suit" if id=="iron_guard" else "fixture"
 			t.check(c.told.get(consumed)==stock_id and c.told.has("barricade"),id+" raised its own stock, saw "+str(c.told.keys()))
 		await Kit.steps(self, 42)
+		if id=="hedge_charge" and is_instance_valid(c):
+			t.check(stock_id!=0 and c.told.get("timber")==stock_id and c.prop.get("id")==stock_id and c.living and c.told.get("plant",false),"the selected living plant paid for this wall")
+			t.check(c.told.has("barricade") and not c.told.has("occupied") and is_instance_valid(c.gate)
+					and c.gate.is_inside_tree() and not c.gate.broken and c.gate.kind=="wood" and c.gate.collision_layer!=0
+					and c.gate.get_meta(&"awake_wall",false) and c.gate.global_position.is_equal_approx(c.told.barricade),"a standing solid hedge at the paid site")
 		if id=="iron_guard" and is_instance_valid(c):
 			t.check(c.told.has("suit") and c.told.has("barricade") and is_instance_valid(c.gate),"the paid iron gate exists before sampling")
 		if id=="lamp_guard" and is_instance_valid(c):

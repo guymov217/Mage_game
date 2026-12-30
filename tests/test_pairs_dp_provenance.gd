@@ -137,45 +137,65 @@ func _credit_contact(d: CreatureDirector,w: Dictionary,credit: Dictionary) -> vo
 			return
 		var root := instance_from_id(int(w.release)) as Node
 		var spell: SpellSpec = d._blow.get("spec")
-		if not is_instance_valid(root) or root.source!=d.wizard.f or root.trial_id!=trial or d._blow.id!=credit.target or spell==null:
-			return
-		var event: HitEvent = spell.get_meta(&"pair_contact",null)
-		var key: String = root.spec.subject+"+"+root.spec.payload
-		if event==null or event.caster_id!=caster_slot or event.momentum()<=0.0 or event.get_meta(&"pair","")!=key:
-			return
-		var actor := root
-		if credit.id in ["soil_lot","running_lot"]:
-			actor = instance_from_id(int(event.get_meta(&"rolled_actor",0))) as Node
-			if not is_instance_valid(actor) or actor.get_parent()!=root or actor not in root.plays or actor.source!=root.source or actor.trial_id!=trial or actor.cast_id!=root.cast_id:
+		if not is_instance_valid(root) and credit.id=="timber_fall" and credit.has("fall"):
+			var receipt: Dictionary = credit.fall
+			var paid: HitEvent = receipt.hit
+			if d._blow.id!=credit.target or spell==null or spell.get_meta(&"pair_contact",null)!=paid:
 				return
-			var card: Dictionary = root.ticket.tickets[0]
-			if actor.ev==root.ev or actor.ev.spec!=actor.spec or actor.ev.caster!=root.ev.caster or actor.get_meta(&"rolled_receipt","")!=key or actor.spec.subject+"+"+actor.spec.payload!=card.order:
+			if paid.caster_id!=caster_slot or paid.momentum()<=0.0 or paid.get_meta(&"pair","")!="gravity+nature":
 				return
-			if root.actor!=actor or root.roll_ids!=[card.order] or not is_same(actor.struck,root.struck) or root.settled!=card.order or not is_same(actor._given,root._given):
+			if spell.subject!=receipt.spec.subject or spell.payload!=receipt.spec.payload or spell.form!=receipt.spec.form or spell.form!="imbue":
 				return
-			credit.native=card.order
-			credit.card=card.id
-		if not actor.struck.has(credit.target) or spell.subject!=actor.spec.subject or spell.payload!=actor.spec.payload or spell.form!=actor.spec.form:
-			return
-		var part: Array = actor._last_surface.get(credit.target,[])
-		if part.size()!=3 or not event.point.is_finite() or not event.point.is_equal_approx(part[1]):
-			return
-		var proxy: VoxelPart = part[0]
-		if not is_instance_valid(proxy) or proxy.fighter!=f or proxy.missing or proxy.severed or event.part!=String(proxy.part_name):
-			return
-		if credit.id=="hedge_charge":
-			var receipt: Dictionary = actor._bench_contacts.waiting.get(event,{})
-			var arrival: Dictionary = event.get_meta(&"forge_arrival",{})
-			if receipt.get("f")!=f or receipt.get("h")!=event or receipt.get("p")!=proxy or arrival.get("receiver")!=p or arrival.get("trial")!=trial or arrival.get("target")!=credit.target:
+			var limb: VoxelPart = receipt.site[0]
+			if not is_instance_valid(limb) or limb.fighter!=f or limb.severed or limb.missing or paid.part!=String(limb.part_name) or not paid.point.is_equal_approx(receipt.site[1]):
 				return
-			credit.wood=actor.told.get("timber",0)
-		credit.original=event
-		credit.receiver=f.get_instance_id()
-		credit.surface=proxy
-		credit.actor=actor.get_instance_id()
-		credit.serial=root.cast_id
-		credit.serial_trial=trial
-		credit.cast_event=root.ev
+			credit.original=paid
+			credit.receiver=f.get_instance_id()
+			credit.surface=limb
+			credit.actor=w.release
+			credit.serial=receipt.serial
+			credit.serial_trial=trial
+			credit.cast_event=receipt.ev
+		else:
+			if not is_instance_valid(root) or root.source!=d.wizard.f or root.trial_id!=trial or d._blow.id!=credit.target or spell==null:
+				return
+			var event: HitEvent = spell.get_meta(&"pair_contact",null)
+			var key: String = root.spec.subject+"+"+root.spec.payload
+			if event==null or event.caster_id!=caster_slot or event.momentum()<=0.0 or event.get_meta(&"pair","")!=key:
+				return
+			var actor := root
+			if credit.id in ["soil_lot","running_lot"]:
+				actor = instance_from_id(int(event.get_meta(&"rolled_actor",0))) as Node
+				if not is_instance_valid(actor) or actor.get_parent()!=root or actor not in root.plays or actor.source!=root.source or actor.trial_id!=trial or actor.cast_id!=root.cast_id:
+					return
+				var card: Dictionary = root.ticket.tickets[0]
+				if actor.ev==root.ev or actor.ev.spec!=actor.spec or actor.ev.caster!=root.ev.caster or actor.get_meta(&"rolled_receipt","")!=key or actor.spec.subject+"+"+actor.spec.payload!=card.order:
+					return
+				if root.actor!=actor or root.roll_ids!=[card.order] or not is_same(actor.struck,root.struck) or root.settled!=card.order or not is_same(actor._given,root._given):
+					return
+				credit.native=card.order
+				credit.card=card.id
+			if not actor.struck.has(credit.target) or spell.subject!=actor.spec.subject or spell.payload!=actor.spec.payload or spell.form!=actor.spec.form:
+				return
+			var part: Array = actor._last_surface.get(credit.target,[])
+			if part.size()!=3 or not event.point.is_finite() or not event.point.is_equal_approx(part[1]):
+				return
+			var proxy: VoxelPart = part[0]
+			if not is_instance_valid(proxy) or proxy.fighter!=f or proxy.missing or proxy.severed or event.part!=String(proxy.part_name):
+				return
+			if credit.id=="hedge_charge":
+				var receipt: Dictionary = actor._bench_contacts.waiting.get(event,{})
+				var arrival: Dictionary = event.get_meta(&"forge_arrival",{})
+				if receipt.get("f")!=f or receipt.get("h")!=event or receipt.get("p")!=proxy or arrival.get("receiver")!=p or arrival.get("trial")!=trial or arrival.get("target")!=credit.target:
+					return
+				credit.wood=actor.told.get("timber",0)
+			credit.original=event
+			credit.receiver=f.get_instance_id()
+			credit.surface=proxy
+			credit.actor=actor.get_instance_id()
+			credit.serial=root.cast_id
+			credit.serial_trial=trial
+			credit.cast_event=root.ev
 		var original: HitEvent = credit.get("original")
 		if original==null or credit.get("serial_trial",-1)!=trial or d.projectiles.event_for(trial)!=credit.get("cast_event"):
 			return
@@ -311,7 +331,18 @@ func _crowded(id: String) -> void:
 	c.body_affected.connect(func(body: Fighter) -> void:
 		victims.append(body.get_instance_id())
 		if body.get_instance_id() == far_w.target:
-			far_w.affected = true)
+			far_w.affected = true
+			if id=="timber_fall":
+				var owner := instance_from_id(int(w.release)) as Node
+				if not is_instance_valid(owner) or owner.source!=d.wizard.f or owner.trial_id!=w.trial or not owner.struck.has(far_w.target):
+					return
+				var site: Array = owner._last_surface.get(far_w.target,[])
+				for pending: Dictionary in owner.home.room.waiting:
+					if pending.a!=body or pending.cast!=owner or pending.spec!=owner.spec or pending.id!=w.trial:
+						continue
+					var impact: HitEvent = pending.contact
+					if site.size()==3 and impact!=null and impact.point.is_equal_approx(site[1]) and pending.at.is_equal_approx(impact.point):
+						credit.fall = {"hit":impact,"site":site.duplicate(),"ev":owner.ev,"spec":owner.spec,"serial":owner.cast_id})
 	enemy.died.connect(func(body: Fighter, _why: String) -> void:
 		_sweep_loss(far_w, body as Creature))
 	var direct := []

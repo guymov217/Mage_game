@@ -62,7 +62,7 @@ func friendly_flue(id: String, order: String) -> void:
 	var c := await cast_pair(m, BOOK[id], "bolt", f.torso.global_position)
 	if windy_paid(c, id, "bolt"):
 		var notes: Dictionary = c.told
-		if id in ["startled_release", "iron_mind", "gaze_vine", "ringing_gaze", "gaze_lift"]:
+		if id in ["startled_release", "iron_mind", "gaze_vine", "ringing_gaze", "gaze_lift", "heavy_head", "marble_gaze"]:
 			# A gaze lens names its harmless crossing "passed". It must continue
 			# through this teammate, without a brow strike or moving the ally.
 			var crossed: Dictionary = c._turned

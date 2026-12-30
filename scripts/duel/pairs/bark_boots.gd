@@ -279,3 +279,21 @@ func paint(out: Array) -> void:
 			else:
 				Ink.line(out,p,p+UP*q.size.y,0.15,col)
 				Ink.line(out,p+UP*q.size.y,p+UP*(q.size.y+0.1)+d*(0.1 if k%2 else -0.1),0.066,Leaf.LEAVES[k])
+
+
+# The breakable side panels remain the real cover. The unblocked
+# roots show amber grain and short forked shoots, never a solid fence.
+func _paint_posts(out: Array) -> void:
+	if spec.form!="wall":
+		super(out)
+		return
+	var side := flat_aim().cross(UP)
+	var front := flat_aim()
+	for foot: Vector3 in posts:
+		for j: int in 3:
+			var k := float(j-1)
+			var start_at := foot+UP*(0.36+0.23*j)+front*(0.09+0.07*j)
+			var tip := start_at+side*k*0.34+UP*0.36
+			Ink.line(out,start_at,tip,0.104,Leaf.BARK[1+j])
+			Ink.line(out,tip,tip+side*0.13+UP*0.09,0.087,HONEY,0.92)
+			out.append(VoxelShape.cube(tip,0.143,Leaf.LEAVES[j+1],0.48))

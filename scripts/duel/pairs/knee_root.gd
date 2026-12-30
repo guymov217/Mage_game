@@ -181,3 +181,22 @@ func paint(out: Array) -> void:
 			Ink.line(out,elbow,high,0.089,WEIGHT,0.47)
 			var u := fposmod(t*2.72+i*0.251,1.0)
 			out.append(VoxelShape.cube(high.lerp(elbow,u),0.092,PEAR,1.09))
+
+
+# Each living root folds towards the shin. A descending weight
+# marks the catch point, leaving the space overhead visible.
+func _paint_posts(out: Array) -> void:
+	if spec.form!="wall":
+		super(out)
+		return
+	var side := flat_aim().cross(UP)
+	var beat := 0.0 if quiet else 0.046*sin(age*6.0)
+	for foot: Vector3 in posts:
+		var knot := foot+UP*(0.34+beat)
+		for k: float in [-1.0,1.0]:
+			var heel := foot+side*(k*0.42)+UP*0.07
+			var hinge := heel+UP*0.44-side*(k*0.11)
+			Ink.line(out,heel,hinge,0.112,Leaf.BARK[2])
+			Ink.line(out,hinge,knot,0.091,WEIGHT,0.76)
+			Ink.line(out,hinge,hinge+side*(0.13*k)+UP*0.13,0.076,Leaf.LEAVES[2])
+		out.append(VoxelShape.cube(knot,0.156,PEAR,0.93))

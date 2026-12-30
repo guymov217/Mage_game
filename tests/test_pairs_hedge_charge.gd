@@ -173,8 +173,28 @@ func test_burst_cover_uses_leaf_time_and_releases_the_real_world_shape() -> void
 		var end := ceili(HZ*float(c.cfg.leaf_s))
 		await Kit.steps(self,HZ/2)
 		t.check(is_instance_valid(b) and not b.broken and not c.sees(centre-axis,centre+axis),"zero cast duration cannot erase fresh cover")
-		t.check(await until(end,func():return not is_instance_valid(b) or b.broken or b.collision_layer==0),"the finite lifetime releases the actual shape")
+		var wall_id := b.get_instance_id()
+		t.check(await until(end,func():
+			var wall := instance_from_id(wall_id) as Breakable
+			return not is_instance_valid(wall) or wall.broken or wall.collision_layer==0),"the finite lifetime releases the actual shape")
 	await Kit.close(self,m)
+
+
+# SolidPieces runs at 5, HitQueue drains at 10. body_affected only
+# follows acceptance, so intercept the real queued collision in between.
+class TimberRefusal extends Node:
+	var target: Fighter
+	var queue: HitQueue
+	var serial: int
+	var tracked := []
+	func _physics_process(_dt: float) -> void:
+		if not tracked.is_empty() or not is_instance_valid(target) or not is_instance_valid(queue):
+			return
+		for row: Dictionary in queue._q:
+			if row.f==target and row.get("cast",-1)==serial and row.ev.get_meta(&"pair","")=="animation+nature":
+				tracked.append(row.ev)
+				target.untouchable = true
+				return
 
 
 func test_a_rejected_blow_cannot_pay_a_scratch_or_snare() -> void:
@@ -187,21 +207,20 @@ func test_a_rejected_blow_cannot_pay_a_scratch_or_snare() -> void:
 			found.append({"h":h,"result":res}))
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
-		var tracked := []
 		var notes: Dictionary = c.told
 		var previous := f.untouchable
-		var observe := func(target: Fighter) -> void:
-			if target!=f:
-				return
-			for row: Dictionary in m.court.hits._q:
-				if row.f==f and row.get("cast",-1)==c.cast_id and row.ev.get_meta(&"pair","")==ORDER:
-					tracked.append(row.ev)
-					f.untouchable = true
-					return
-		c.body_affected.connect(observe,CONNECT_ONE_SHOT)
+		var probe := TimberRefusal.new()
+		probe.process_physics_priority = 9
+		probe.target = f
+		probe.serial = c.cast_id
+		probe.queue = m.court.hits
+		var tracked := probe.tracked
+		m.court.add_child(probe)
 		var arrived := await until(2*HZ,func():return not found.is_empty())
+		var rejecting := f.untouchable and not previous
+		probe.queue_free()
 		f.untouchable = previous
 		await Kit.steps(self,HZ/3)
-		t.check(arrived and tracked.size()==1 and found.size()==1 and found[0].h==tracked[0] and found[0].result.get("blocked",false),"only the rejected physical charge was queued")
+		t.check(arrived and tracked.size()==1 and found.size()==1 and found[0].h==tracked[0] and rejecting and (found[0].result.get("blocked",false) or (f.has_meta(&"open_match") and found[0].result.is_empty())),"only the rejected physical charge was queued")
 		t.check(not notes.has("snag") and not notes.has("scratch"),"no follow-up with a failed receipt")
 	await Kit.close(self,m)

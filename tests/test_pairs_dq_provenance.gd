@@ -240,7 +240,7 @@ func _rider(notes: Dictionary,credit: Dictionary,uid: int,coat: bool) -> bool:
 		"living_pier","mercury_cuff":
 			return hit.school=="alchemy" and hit.get_meta(&"school_trial",false)
 		"heavy_head","marble_gaze":
-			return hit.school=="psychic" and hit.get_meta(&"school_trial",false)
+			return hit.school=="psychic" and hit.get_meta(&"school_trial",false) and (not coat or (notes.get("brow")==surface and hit.get_meta(&"mind_cast",0)==credit.serial))
 		"timber_fall","pink_ripple":
 			return hit.school=="gravity" and hit.get_meta(&"school_trial",false) and hit.velocity.normalized().dot(Vector3.DOWN)>0.99 and _point_record(notes,"landed")
 	return false
@@ -286,7 +286,10 @@ func _crowded(id: String) -> void:
 	if not _paid_in_room(d, c, w, id, "imbue"):
 		await shut(d)
 		return
+	# A psychic sleeve is maintained by its coat timer. It never reserves a zone.
 	var active: bool = c.lasting
+	if id in ["heavy_head","marble_gaze"]:
+		active = not c.retired and not c.over() and c._answer.is_empty() and not c.told.has("shed") and c.source==f and c.home==pairs_in(d) and c.cast_id==c.ev.get_meta(&"unique_pair",-1)
 	if not t.check(active and c.coat > 0.0 and not w.affected and w.struck.is_empty(), id + " ready for a blow"):
 		await shut(d)
 		return

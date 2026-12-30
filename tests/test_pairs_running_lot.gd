@@ -135,9 +135,15 @@ func test_a_raised_target_can_get_clear_before_the_settle() -> void:
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
-		f.teleport(foot_of(f)+UP*2.75,true)
+		# Clear the leading edge just before settlement. A target who
+		# jumped at the wand flash can already be back on the floor.
+		if not t.check(await until(HZ,func():return notes.has("floor_runner") or notes.has("bed")),"the bramble was released"):
+			await Kit.close(self,m)
+			return
+		t.check(not notes.has("bed") and hits.is_empty(),"clear the floor before it opens")
+		_arc_stance(f,foot_of(f)+UP*2.75)
 		if t.check(await until(HZ,func():return notes.has("bed")),"the body still paid its floor patch"):
-			t.check(hits.is_empty() and not notes.has("thorn"),"a high opponent escaped the ground impact")
+			t.check(f.torso.global_position.y>2.0 and hits.is_empty() and not notes.has("thorn"),"a high opponent escaped the ground impact")
 	await Kit.close(self,m)
 
 

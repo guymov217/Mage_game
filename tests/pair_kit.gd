@@ -128,7 +128,8 @@ func draw_until(court: Node, c: Caster, symbols: Array, ending: String, sheet: C
 	var timed_nova := ending == "nova" and symbols in [["question", "triangle"], ["question", "horseshoe"]]
 	var timed_raise := ending == "raise" and symbols == ["Y", "barb"]
 	var timed_coat := ending == "imbue" and symbols in [["claws","two_bars"], ["square","T"], ["omega","plus"], ["hourglass","plus"], ["horseshoe","two_bars"], ["two_bars","horseshoe"], ["infinity","eye"], ["heart","plus"], ["drop","plus"]]
-	if timed_wall or timed_nova or timed_raise or timed_coat:
+	var timed_soil := ending=="beam" and symbols.size()==2 and GlyphBank.school_of(symbols[0])=="nature" and GlyphBank.school_of(symbols[1])=="chaos"
+	if timed_wall or timed_nova or timed_raise or timed_coat or timed_soil:
 		var path: Stroke = sheet.call(0)
 		var first_event := c.events.size()
 		await draw_wall_grid([ci], [path])

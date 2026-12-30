@@ -86,7 +86,7 @@ func gravity_warning(id: String, key: String) -> void:
 					m.court.add_child(roof)
 					roof.global_position = initial + UP * 2.4
 				"lift":
-					pairs_of(m).touch("levitation", "bolt", initial + UP * 1.33)
+					pairs_of(m).touch("levitation", "bolt", initial + UP * 1.33, 1.0 if id=="timber_fall" else 0.0)
 			await Kit.steps(self, HZ)
 			t.eq(q.at, initial, "the warning does not chase the victim")
 			if mode == "land":

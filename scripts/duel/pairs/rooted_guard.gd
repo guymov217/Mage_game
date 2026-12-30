@@ -198,3 +198,23 @@ func paint(out: Array) -> void:
 			var d := Vector3.RIGHT.rotated(UP,TAU*j/4.0)
 			Ink.line(out,at,at+d*0.14-UP*0.22,0.053,Leaf.BARK[j])
 			Ink.line(out,at+d*0.14-UP*0.22,at+d*0.25-UP*0.19,0.038,Leaf.LEAVES[j],0.45)
+
+
+# Every surviving post carries a hinged wooden arm. A real
+# animated guardian still draws its own swept striking board below.
+func _paint_posts(out: Array) -> void:
+	if spec.form!="wall":
+		super(out)
+		return
+	var side := flat_aim().cross(UP)
+	var phase := 0.0 if quiet else age*4.6
+	for foot: Vector3 in posts:
+		var pivot := foot+UP*1.42
+		var tilt := 0.29+0.12*sin(phase+foot.dot(side))
+		var lever := (side+UP*tilt).normalized()
+		Ink.line(out,foot+UP*0.76,pivot,0.12,Leaf.BARK[1])
+		Ink.line(out,pivot-lever*0.42,pivot+lever*0.42,0.119,Leaf.BARK[3])
+		out.append(VoxelShape.cube(pivot-flat_aim()*0.084,0.154,Leaf.LEAVES[3],0.91))
+		for i: int in 3:
+			var joint := pivot+lever*(0.17+0.095*i)
+			Ink.line(out,joint,joint+UP*(0.23+0.069*i),0.088,Leaf.LEAVES[1+i],0.54)

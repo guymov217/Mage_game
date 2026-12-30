@@ -268,9 +268,40 @@ func _rind(out: Array,q: Dictionary,progress: float) -> void:
 
 func paint(out: Array) -> void:
 	BlossomArt.bloom(self,out,_bloom_contacts,10,Color("99a4db"),Color("fffedc"))
-	super(out)
+	if spec.form=="wall" and not pane.is_empty():
+		_marble_arcade(out)
+	else:
+		super(out)
 	for q: Dictionary in statues.values():
 		for a: Dictionary in q.layers:
 			_rind(out,a,float(q.progress)/float(cfg.grow_s) if q.look and a==q.layers.back() else 0.0)
 	if not mantle.is_empty():
 		_rind(out,mantle,0.0)
+
+
+# Carved piers span exactly the live gaze plane. Its pupil
+# stays readable through the stepped gaps between mineral facets.
+func _marble_arcade(out: Array) -> void:
+	var mid: Vector3 = pane.at
+	var right: Vector3 = pane.side
+	var span := float(pane.r)
+	var depth := float(gaze.wall_h)
+	var still: bool = is_instance_valid(court.hud) and court.hud.reduce_motion
+	var shimmer := 0.0 if still else 0.074*sin(age*4.8)
+	for i: int in range(-3,4):
+		var axis := mid+right*(span*i/3.0)
+		var top := axis+UP*(0.17+0.19*(3-absi(i)))
+		var low := axis-UP*depth
+		if i!=0:
+			Vein.line(out,low+UP*0.09,top,0.151,IVORY,0.38)
+			Vein.line(out,low-right*0.16+UP*0.11,low+right*0.16+UP*0.11,0.166,CRACK,0.34)
+		for sign_: float in [-1.0,1.0]:
+			var edge := top+right*sign_*span*0.15
+			if absf(float(i)+sign_*0.45)<=3.0:
+				Vein.line(out,top,edge-UP*0.11,0.124,IVORY,0.45)
+			if i==0:
+				var wing := mid+right*sign_*span*0.25
+				Vein.line(out,mid+UP*0.33,wing,0.091,CRACK,0.77)
+				Vein.line(out,wing,mid-UP*0.33,0.091,CRACK,0.77)
+		out.append(VoxelShape.cube(top,0.18,CRACK,0.58))
+	out.append(VoxelShape.cube(mid+right*shimmer,0.22,Lens.ROSE,1.03))

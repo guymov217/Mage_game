@@ -110,19 +110,21 @@ func test_paid_brow_weight_changes_one_mass_and_not_raw_mouse_pitch() -> void:
 
 func test_averted_eyes_and_a_clear_mind_cannot_be_weighed() -> void:
 	for crown: bool in [false,true]:
-		var m := await duel()
+		var m := await lab_match(BOOK[ID],{"pairs_both_seats":true,"foe":"still"})
 		await lane(m,6.3,5.0)
 		var f := m.wizard(1).f
 		_watch(m,m.wizard(0).f.torso.global_position,crown)
 		if crown:
-			f.set_meta(&"ord_clear_mind",true)
+			var block := {}
+			await _counter_crown(m,block)
+			t.check(block.ok,"the defending wizard paid for a Clear Mind hook")
 		var before := f.head.mass
 		var hits := gravity_hits(m,f,ORDER)
 		var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 		if windy_paid(c,ID,"bolt"):
 			var notes: Dictionary = c.told
 			await Kit.steps(self,HZ)
-			t.check(hits.is_empty() and not notes.has("bowed") and is_equal_approx(f.head.mass,before),"aversion or clear mind stops brow contact")
+			t.check(hits.is_empty() and (not crown or f.has_meta(&"ord_clear_mind")) and not notes.has("pressure") and not notes.has("bowed") and is_equal_approx(f.head.mass,before),"aversion or clear mind stops brow contact")
 		await Kit.close(self,m)
 
 
@@ -160,20 +162,51 @@ func test_removing_the_cast_preserves_a_later_independent_load() -> void:
 	await Kit.close(self,m)
 
 
+func _counter_crown(m: DuelMatch, receipt: Dictionary) -> void:
+	var pen: Caster = m.casters[1]
+	var begin := pen.events.size()
+	var guard := await rival_casts(m,BOOK["clear_mind"],"imbue")
+	var paid := pen.events.slice(begin).filter(func(e: CastEvent): return e.mana_before>e.mana_after or e.blood_debt>0.0)
+	receipt.ok = windy_paid(guard,"clear_mind","imbue") and paid.size()==1 and paid[0]==guard.ev and guard.ev.stroke!=null and guard.source==m.wizard(1).f and guard.ev.caster==m.wizard(1) and guard.home.room.spent(guard.ev) and guard.source.get_meta(&"ord_clear_mind",null)==guard
+	receipt.done = true
+
+
 func test_the_load_cannot_follow_a_different_camera_or_survive_a_clear_mind() -> void:
-	var m := await duel()
+	var m := await lab_match(BOOK[ID],{"pairs_both_seats":true,"foe":"still"})
 	await lane(m,6.04,5.0)
 	var f := m.wizard(1).f
-	_watch(m,m.wizard(0).f.torso.global_position,true)
 	var before := f.head.mass
-	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
-	if windy_paid(c,ID,"bolt") and t.check(await until(HZ,func():return c.told.has("bowed")),"paid load on the rival"):
-		await Kit.steps(self,HZ/6)
+	var hits := gravity_hits(m,f,ORDER)
+	var ci := m.court.caster
+	aim_at(m,f.torso.global_position)
+	await draw_until(m.court,m.casters[0],BOOK[ID],"bolt",func(first: int) -> Stroke: return pair_stroke(m,BOOK[ID],"bolt",0.23,first))
+	if not t.check(ci.charged(),"the first wizard holds the paid Bolt"):
+		await Kit.close(self,m)
+		return
+	# Draw the defense before the brow is hit. Release its real hook
+	# during the load, while the cameras still belong to their own seats.
+	m.casters[1].symbols = BOOK["clear_mind"].duplicate()
+	aim_at(m,m.wizard(0).f.torso.global_position,1)
+	var preview := pair_stroke(m,BOOK["clear_mind"],"imbue",0.23,0,1)
+	var receipt := {"done":false,"ok":false,"released":false}
+	_counter_crown(m,receipt)
+	await Kit.steps(self,maxi(6,_wall_release_tick(preview)-68))
+	aim_at(m,f.torso.global_position)
+	await tap(m.court,ci.wand_hand())
+	var c: Node = pairs_of(m).last
+	if windy_paid(c,ID,"bolt"):
+		var notes: Dictionary = c.told
+		receipt.notes = notes
+		var weak: WeakRef = weakref(c)
 		var free := Vector3.FORWARD
-		t.check(c.low_gaze(m.inputs[0].cam,f,free)==free,"the caster camera cannot borrow the rival effect")
-		f.set_meta(&"ord_clear_mind",true)
-		t.check(c.low_gaze(m.inputs[1].cam,f,free)==free,"the cue ends even before the next physics tick")
-		await Kit.steps(self,3)
-		t.check(not f.has_meta(&"ord_heavy_brow") and is_equal_approx(f.head.mass,before) and not c.told.has("tripped"),"mass and trip risk released together")
-		f.remove_meta(&"ord_clear_mind")
+		pairs_of(m).said.connect(func(actor: Node, tag: String):
+			if tag=="crown" and actor.source==f:
+				var load_cast: Node = weak.get_ref()
+				receipt.released = is_instance_valid(load_cast) and f.get_meta(&"ord_clear_mind",null)==actor and load_cast.low_gaze(m.inputs[1].cam,f,free)==free)
+		if t.check(await until(HZ,func():return notes.has("bowed")),"paid load on the rival"):
+			t.check(hits.size()==1 and hits[0].part==f.head and notes.bowed==f.head and f.head.mass>before and not f.has_meta(&"ord_clear_mind"),"the hit reached this brow first")
+			t.check(is_instance_valid(c) and c.low_gaze(m.inputs[0].cam,f,free)==free,"the caster camera cannot borrow the rival effect")
+	t.check(await until(2*HZ,func():return receipt.done) and receipt.ok and receipt.released,"one paid Clear Mind ends the cue on arrival")
+	await Kit.steps(self,3)
+	t.check(not f.has_meta(&"ord_heavy_brow") and is_equal_approx(f.head.mass,before) and not receipt.get("notes",{}).has("tripped"),"mass and trip risk released together")
 	await Kit.close(self,m)
