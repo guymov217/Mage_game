@@ -152,7 +152,7 @@ func gilt_next(c: Node,previous: Dictionary,options: Array,limit: float) -> Dict
 		# Occlusion invalidates a preferred inlet. Leave any ordinary
 		# visible candidates in contention instead of taking the chain away.
 		var ray := PhysicsRayQueryParameters3D.create(previous.at,at,c.MASK,Wire._exclude(c,previous))
-		var obstruction := c.get_world_3d().direct_space_state.intersect_ray(ray)
+		var obstruction: Dictionary = c.get_world_3d().direct_space_state.intersect_ray(ray)
 		if not obstruction.is_empty() and (not next.has("prop") or SolidPieces.breakable_of(obstruction.collider)!=next.prop):
 			continue
 		for site: Dictionary in options:
