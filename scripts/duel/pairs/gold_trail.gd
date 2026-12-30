@@ -30,6 +30,28 @@ func eligible(f: Fighter) -> bool:
 	return Garden.opponent(self,f) and super(f)
 
 
+# The ordinary seek fallback uses the wearer's torso. Preserve a deliberate
+# direct line into an active fitting before bending an arc away from it.
+# This read never applies a hit. The normal Ward and ground trace still runs.
+func preferred(a: Vector3,b: Vector3) -> Dictionary:
+	var presses := []
+	for fitting: Node in home._alive():
+		if not fitting.retired and fitting.has_method(&"gilt_fitting"):
+			presses.append(fitting)
+	if presses.is_empty() or a.is_equal_approx(b):
+		return {}
+	var ray := PhysicsRayQueryParameters3D.create(a,b,SolidPieces.mask(),Wire._exclude(self,{}))
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	var body := hit.get("collider") as VoxelPart
+	if not is_instance_valid(body) or not is_instance_valid(body.fighter) or not eligible(body.fighter):
+		return {}
+	var part: VoxelPart = body.host_part(int(hit.get("shape",-1)))
+	for fitting: Node in presses:
+		if fitting.gilt_fitting(body.fighter,part,hit.position):
+			return {"at":hit.position,"kind":"body","f":body.fighter}
+	return {}
+
+
 func conduct_order(q: Dictionary) -> void:
 	path_no += 1
 	offset = 0
@@ -58,8 +80,13 @@ func _received(h: HitEvent,f: Fighter,p: VoxelPart,res: Dictionary) -> void:
 	if not is_instance_valid(f) or not is_instance_valid(p) or f!=q.f or p!=q.p or res.is_empty() or res.get("clot",false) or res.get("stone",false) or res.get("cocoon",false) or (res.get("blocked",false) and not res.get("armor",false)):
 		_off(q)
 	else:
+		# The queued hit may already have removed the last marked cell.
+		# Never publish a dead inlet whose next counter would aim at infinity.
+		if not _valid(q):
+			_off(q)
+			return
 		q.confirmed = true
-		if not q.cell.is_empty() and Leaf.valid(self,q):
+		if not q.cell.is_empty():
 			q.cell.ad["leaf_gold"] = q.live
 		note("leaf",q.p.to_global(q.lp))
 

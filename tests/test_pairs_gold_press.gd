@@ -128,6 +128,24 @@ func test_one_real_piece_gains_mass_then_restores_only_its_own_weight() -> void:
 	await Kit.close(self,m)
 
 
+# Draw through the normal input path, then aim at the live fitting.
+# The first pinch can move the arm while the second glyph is being drawn.
+func _press_arc(m: DuelMatch,q: Dictionary) -> Node:
+	var input := m.court.caster
+	var pen: Caster = m.casters[0]
+	var symbols: Array = BOOK["gold_trail"]
+	var prior: Node = pairs_of(m).last
+	await draw_until(m.court,pen,symbols,"bolt",func(first: int) -> Stroke: return pair_stroke(m,symbols,"bolt",0.23,first))
+	if not input.charged():
+		return null
+	await Kit.steps(self,6)
+	aim_at(m,q.p.to_global(q.lp))
+	await tap(m.court,input.wand_hand())
+	await Kit.steps(self,1)
+	var arc: Node = pairs_of(m).last
+	return arc if is_instance_valid(arc) and arc!=prior else null
+
+
 func test_a_later_arc_on_the_same_fitting_pinches_again_without_repeating_limp() -> void:
 	var m := await duel()
 	await lane(m,5.8,5.0)
@@ -143,9 +161,11 @@ func test_a_later_arc_on_the_same_fitting_pinches_again_without_repeating_limp()
 			var mark: VoxelPart = q.p
 			var first_use: Dictionary = c.used.duplicate()
 			await Kit.steps(self,HZ/2)
-			var arc := await cast_pair(m,BOOK["gold_trail"],"bolt",mark.global_position)
+			var incoming := gravity_hits(m,f,"lightning+alchemy")
+			var arc := await _press_arc(m,q)
 			if windy_paid(arc,"gold_trail","bolt"):
 				if t.check(await until(HZ,func():return hits.size()==3),"a later paid arc reached this piece"):
+					t.check(incoming.size()==1 and incoming[0].part==mark and incoming[0].h.school=="lightning" and incoming[0].h.kind=="burn","the paid arc physically reached the original fitting")
 					t.check(notes.has("repinch") and hits[2].h.momentum()<hits[1].h.momentum() and mark==hits[2].part,"same piece and a smaller second squeeze")
 					t.check(c.used==first_use and hits[0].h.momentum()+hits[1].h.momentum()+hits[2].h.momentum()<=cap+0.001,"one control, one impact cap")
 					await Kit.steps(self,HZ)

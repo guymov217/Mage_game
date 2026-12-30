@@ -80,7 +80,8 @@ func test_fall_obeys_full_warning_dodge_lift_and_inserted_roof() -> void:
 
 func test_highest_metal_rod_spares_the_wearer_even_when_both_are_in_range() -> void:
 	var m := await duel()
-	await lane(m,6.18,5.0)
+	# Same unobstructed lane as the rod-removal control.
+	await lane(m,6.18,6.85)
 	var f := m.wizard(1).f
 	f.set_armor_pieces(["lorica"])
 	var hits := gravity_hits(m,f,ORDER)
@@ -88,12 +89,13 @@ func test_highest_metal_rod_spares_the_wearer_even_when_both_are_in_range() -> v
 	if windy_paid(c,ID,"bolt") and t.check(c.marks.size()==1,"fixed marker"):
 		var q: Dictionary = c.marks[0]
 		var notes: Dictionary = c.told
+		t.check(c._highest(q).f==f,"the rival was the exposed receiver before placing the rod")
 		var pillar := BoxShape3D.new()
 		pillar.size = Vector3(0.34,3.46,0.34)
 		var rod := Breakable.make(m.court,"ac_low_wall","iron",q.at+Vector3.FORWARD*0.98,0.0,pillar,UP*1.73,[],{},false)
 		await Kit.steps(self,4)
 		var peak: Dictionary = c._highest(q)
-		t.check(is_instance_valid(rod) and peak.kind=="rod" and peak.at.y>f.head.global_position.y,"the physical rod won the height test")
+		t.check(is_instance_valid(rod) and peak.kind=="rod" and peak.at.distance_to(q.at+Vector3.FORWARD*0.98+UP*3.46)<0.05 and peak.at.y>f.head.global_position.y,"the physical rod won the height test")
 		await Kit.steps(self,HZ)
 		t.check(hits.is_empty() and notes.has("earthed") and not notes.has("linked") and not notes.has("limp"),"iron grounds the entire charge rather than chaining back")
 	await Kit.close(self,m)

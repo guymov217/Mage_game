@@ -72,7 +72,8 @@ func test_real_body_contact_in_a_creature_room() -> void:
 
 func test_paid_arc_gilds_a_patch_not_a_whole_plate_and_reversal_restores_it() -> void:
 	var m := await duel()
-	await lane(m,5.81,5.0)
+	# Use the same clear approach as the two-conductor control below.
+	await lane(m,6.13,6.98)
 	var f := m.wizard(1).f
 	f.set_armor_pieces(["lorica","manica"])
 	var hits := gravity_hits(m,f,ORDER)
@@ -85,8 +86,10 @@ func test_paid_arc_gilds_a_patch_not_a_whole_plate_and_reversal_restores_it() ->
 				var ad: Dictionary = q.cell.ad
 				t.check(hits.size()==1 and q.live.size()>0 and q.live.size()<int(ad.alive) and ad.mat==q.base and is_same(ad.leaf_gold,q.live),"local facing only")
 				t.check(Data.material("gold").get("conductive",false),"conductive gold data")
-				pairs_of(m).alchemy_contact(c._spot(q))
-				t.check(not ad.has("leaf_gold") and not ad.has("forge_owner") and c.leaves.is_empty(),"one clean undo")
+				var at: Vector3 = c._spot(q)
+				t.check(q.confirmed and c._valid(q) and at.is_finite() and c.leaves.size()==1 and hits.size()==1 and q.p==hits[0].part,"one surviving inlet on the actual first contact")
+				pairs_of(m).alchemy_contact(at)
+				t.check(not ad.has("leaf_gold") and not ad.has("leaf_gold_lease") and not ad.has("forge_owner") and c.leaves.is_empty() and notes.has("undone"),"one clean undo")
 	await Kit.close(self,m)
 
 

@@ -134,6 +134,8 @@ static func filigree(c: Node,out: Array,marks: Array,channel: Dictionary,ink: Co
 		return
 	var quiet: bool = is_instance_valid(c.court.hud) and c.court.hud.reduce_motion
 	var phase := 0.0 if quiet else float(c.age)*(1.32+0.08*kind)
+	if c.spec.form=="wall" and kind in [2,4,10]:
+		_wall_marks(c,out,kind,quiet)
 	if not channel.is_empty() and channel.get("from") is Vector3 and channel.get("to") is Vector3:
 		var origin: Vector3 = channel.from
 		var tip: Vector3 = channel.to
@@ -193,3 +195,75 @@ static func inlay_contact(h: HitEvent,f: Fighter,p: VoxelPart,res: Dictionary,c:
 				marks.pop_front()
 			marks.append({"target":f,"p":p,"lp":p.to_local(point),"nn":p.global_basis.inverse()*h.normal,"time":c.age})
 			return
+
+
+# The visible roots are the live charged posts, or the magnet's own
+# warning and active field. A missing post leaves a gap in the pattern.
+const WallEtch := preload("res://scripts/duel/pairs/wing_etch.gd")
+
+
+static func _wall_marks(c: Node,out: Array,kind: int,quiet: bool) -> void:
+	var axis: Vector3 = c.flat_aim()
+	var side := axis.cross(Vector3.UP).normalized()
+	if side.is_zero_approx():
+		return
+	var t := 0.0 if quiet else float(c.age)
+	var up := Vector3.UP
+	if kind==10:
+		# A row of opposing iron jaws. Their amber catches close as the
+		# magnets arm. Releasing a field takes both jaws with it.
+		for q: Dictionary in c.marks+c.fields:
+			if q.get("lifted",false) or not q.at.is_finite():
+				continue
+			var root: Vector3 = q.at
+			var latched := float(c.age)>=float(q.due)
+			var k := 1.0 if latched else (0.0 if quiet else smoothstep(0.0,1.0,(float(c.age)-float(q.born))/maxf(0.01,float(q.due)-float(q.born))))
+			for sign_: float in [-1.0,1.0]:
+				var arm := side*sign_
+				var base := root+arm*0.16+up*0.1
+				var knuckle := root+arm*0.37+up*0.35
+				var jaw := root+arm*0.37+up*0.86
+				var end := root+arm*(0.34-0.17*k)+up*(1.0+0.095*k)
+				WallEtch.line(out,base,knuckle,0.112,Color("645077"),0.37)
+				WallEtch.line(out,knuckle,jaw,0.106,Color("609f93"),0.54)
+				WallEtch.line(out,jaw,end,0.111,Color("edb551"),0.91)
+				out.append(VoxelShape.cube(end,0.132,Color("fff5ab"),1.12))
+				out.append(VoxelShape.cube(knuckle,0.151,Color("bebcdf"),0.44))
+				if latched:
+					out.append(VoxelShape.cube(end-arm*0.085-up*0.11,0.092,Color("fff5ab"),0.84))
+		return
+	var index := 0
+	for root: Vector3 in c.posts:
+		var beat := 0.0 if quiet else sin(t*4.4+index*1.6)
+		if kind==2:
+			# Overlapping leaf veins mark the return route in gold.
+			for j in 3:
+				var hand := side*(1.0 if (j+index)%2==0 else -1.0)
+				var a := root+up*(0.19+0.42*j)
+				var wing := a+hand*0.42+up*(0.37+beat*0.037)
+				var mid := a.lerp(wing,0.5)
+				var stem := hand*0.106-up*0.136
+				WallEtch.line(out,a,mid+stem,0.078,Color("e1a136"),0.89)
+				WallEtch.line(out,mid+stem,wing,0.078,Color("ffd16f"),0.84)
+				WallEtch.line(out,a,mid-stem,0.078,Color("e1a136"),0.89)
+				WallEtch.line(out,mid-stem,wing,0.078,Color("ffd16f"),0.84)
+				WallEtch.line(out,a,wing,0.048,Color("fffbd4"),1.08)
+				out.append(VoxelShape.cube(wing,0.094,Color("cdffed"),1.17))
+		elif kind==4:
+			# Opposite poles gather a charge above each tuning fork.
+			var stem := root+up*(0.84+0.082*beat)
+			var poles := []
+			for sign_: float in [-1.0,1.0]:
+				var arm := side*sign_
+				var bend := stem+arm*0.31+up*0.28
+				var end := bend+up*(0.63+0.13*(index%2))
+				WallEtch.line(out,stem,bend,0.12,Color("527ea8"),0.54)
+				WallEtch.line(out,bend,end,0.107,Color("72bddd"),0.71)
+				out.append(VoxelShape.cube(end,0.157,Color("fff5ae"),1.12))
+				poles.append(end)
+			var left: Vector3 = poles[0]
+			var right: Vector3 = poles[1]
+			var arc := left.lerp(right,0.45+0.12*beat)+up*0.19
+			WallEtch.line(out,left,arc,0.068,Color("abf8ff"),1.09)
+			WallEtch.line(out,arc,right,0.068,Color("fff6a4"),1.09)
+		index += 1

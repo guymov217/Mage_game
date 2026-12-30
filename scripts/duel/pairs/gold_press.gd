@@ -39,7 +39,7 @@ func _impact(f: Fighter,p: VoxelPart,at: Vector3,d: Vector3,k: float,frozen: boo
 	if spec.form=="beam" and presses.has(f.get_instance_id()):
 		var worn: Dictionary = presses[f.get_instance_id()]
 		if _through(worn,p,at) and age>=float(worn.ready):
-			worn["pulse"] = at
+			worn["pulse"] = p.to_local(at)
 		return false
 	var cell := Plate.pick(f,p,at,float(cfg.plate_m)*f.S,false)
 	if not super(f,p,at,d,k,frozen):
@@ -83,7 +83,7 @@ func _receipt(h: HitEvent,f: Fighter,p: VoxelPart,res: Dictionary) -> void:
 		return
 	var worn: Dictionary = presses.get(id,{})
 	if not worn.is_empty() and age>=float(worn.ready) and _through(worn,p,h.point):
-		worn["pulse"] = h.point
+		worn["pulse"] = p.to_local(h.point)
 
 
 func _crack_once(f: Fighter,p: VoxelPart,done: Dictionary) -> void:
@@ -120,6 +120,11 @@ func outside_gold(f: Fighter,p: VoxelPart,near: Array) -> Array:
 
 func _through(q: Dictionary,p: VoxelPart,at: Vector3) -> bool:
 	return _live(q) and not q.grounded and Leaf.covers(q,p,at,float(cfg.follow_m)*q.f.S)
+
+
+func gilt_fitting(f: Fighter,p: VoxelPart,at: Vector3) -> bool:
+	var q: Dictionary = presses.get(f.get_instance_id(),{})
+	return not q.is_empty() and q.f==f and _through(q,p,at)
 
 
 func dress(stamp: Dictionary) -> void:
@@ -205,7 +210,8 @@ func travel(_dt: float) -> void:
 		if not _live(q):
 			_off(id)
 		elif q.has("pulse"):
-			var at: Vector3 = q.pulse
+			# The same mounted point follows the limb between contact and the next physics step.
+			var at: Vector3 = q.p.to_global(q.pulse)
 			q.erase("pulse")
 			if _through(q,q.p,at):
 				_pinch(q,at,true)

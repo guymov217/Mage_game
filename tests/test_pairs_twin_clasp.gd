@@ -131,16 +131,31 @@ func test_one_lorica_only_drags_to_unclaimed_iron() -> void:
 	var gate := Breakable.make(m.court,"ac_column","iron",foot_of(f)+Vector3.BACK*1.06,0.0,box,UP*0.96,[],{},false,2.0)
 	await Kit.steps(self,5)
 	var hits := gravity_hits(m,f,ORDER)
-	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position,0.23,1)
+	# Aim at the live fitting at release, after the gesture.
+	var ci := m.court.caster
+	aim_at(m,f.torso.global_position)
+	await draw_until(m.court,m.casters[0],BOOK[ID],"bolt",func(first: int) -> Stroke: return pair_stroke(m,BOOK[ID],"bolt",0.23,first))
+	if not t.check(ci.charged(),"bead read from the pen"):
+		await Kit.close(self,m)
+		return
+	await Kit.steps(self,1)
+	aim_at(m,f.torso.global_position+UP*0.07)
+	await tap(m.court,ci.wand_hand())
+	await Kit.steps(self,1)
+	var c: Node = pairs_of(m).last
 	if windy_paid(c,ID,"bolt"):
 		var id := f.get_instance_id()
-		if t.check(await until(HZ*2,func():return c.pairs.has(id)),"the paid bead reached the only worn plate"):
+		var notes: Dictionary = c.told
+		var landed := await until(HZ*2,func():return notes.has("fixture"))
+		var linked: bool = landed and is_instance_valid(c) and notes.get("fixture")==id and c.pairs.has(id)
+		if t.check(linked,"the paid bead reached the only worn plate %s, part %s" % [notes.keys(),hits[0].part.name if hits.size()>0 else "no hit"]):
+			t.check(hits.size()==1 and hits[0].part==f.torso,"the actual torso contact opened the clasp")
 			var q: Dictionary = c.pairs[id]
 			t.check(q.a.p==f.torso and q.b.is_empty() and q.gate.get("node")==gate,"one fitting can tug only toward the live fixture")
 			await Kit.steps(self,4)
 			t.check(q.impulse>0.0 and q.impulse<=float(c.cfg.weak_mps)+0.001,"one bounded external tug")
 			gate.set_meta(&"ord_tk_held",m.wizard(0))
 			await Kit.steps(self,3)
-			t.check(not c.pairs.has(id) and not q.a.ad.has("forge_owner") and hits.size()==1,"an intervening claim releases the existing fitting")
+			t.check((not is_instance_valid(c) or not c.pairs.has(id)) and not q.a.ad.has("forge_owner") and hits.size()==1,"an intervening claim releases the existing fitting")
 			gate.remove_meta(&"ord_tk_held")
 	await Kit.close(self,m)
