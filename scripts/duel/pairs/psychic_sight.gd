@@ -33,6 +33,9 @@ static func point(f: Fighter) -> Vector3:
 
 
 static func sees(c: Node, f: Fighter, at: Vector3, down := false) -> bool:
+	if is_instance_valid(f) and f.has_meta(&"ord_clear_mind") and f.get_meta(&"ord_clear_mind")!=c and "spec" in c and c.spec!=null:
+		if c.spec.subject in ["psychic","illusion"] or c.spec.payload in ["psychic","illusion"]:
+			return false
 	if not at.is_finite() or not is_instance_valid(f) or DuelDodge.passing(f):
 		return false
 	var eye := point(f)

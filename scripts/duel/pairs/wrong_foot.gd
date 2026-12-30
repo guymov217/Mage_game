@@ -32,6 +32,8 @@ func _control(_f: Fighter,_k: float) -> void: pass
 
 
 func _hears(f: Fighter) -> bool:
+	if is_instance_valid(f) and f.has_meta(&"ord_clear_mind"):
+		return false
 	if not is_instance_valid(f) or not f.alive or not eligible(f) or is_instance_valid(f.grabbed_by) or Knockback.guarded(f) or f.state in ["down","rising"] or DuelDodge.passing(f):
 		return false
 	if f is Creature and (f.boss or f.reactor().guarded() or home.room.yields(f)<=0.0):

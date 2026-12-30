@@ -234,6 +234,9 @@ func fuel_soaked(f: Fighter) -> bool:
 
 
 func warded(f: Fighter, way: Vector3, at: Vector3, school: String) -> bool:
+	if f.has_meta(&"ord_clear_mind") and (school in ["psychic","illusion"] or spec.subject in ["psychic","illusion"]):
+		note("clear_mind",f.get_instance_id())
+		return true
 	if other_gust(f):
 		return true
 	if fuel_soaked(f):

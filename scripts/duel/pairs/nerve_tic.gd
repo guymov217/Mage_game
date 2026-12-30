@@ -31,6 +31,8 @@ func release_look() -> Dictionary:
 
 
 func _free(f: Fighter) -> bool:
+	if is_instance_valid(f) and f.has_meta(&"ord_clear_mind"):
+		return false
 	if not eligible(f) or Knockback.guarded(f) or is_instance_valid(f.grabbed_by) or f.state in ["down","rising"]:
 		return false
 	return not f is Creature or (not f.boss and not f.reactor().guarded() and home.room.yields(f)>0.0)

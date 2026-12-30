@@ -9962,6 +9962,14 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 			res.armor = true
 			res.armor_mat = "ice"
 			return res
+	# Only an accepted blow may open a seam. Untouchable bodies,
+	# petrified parts and shields have already returned above.
+	if not detached and hit.has(&"ord_plate_ticket"):
+		var bore_event: Object = hit[&"ord_plate_ticket"]
+		hit.erase(&"ord_plate_ticket")
+		var bore_actor: Node = (bore_event.get_meta(&"ord_plate_bore") as WeakRef).get_ref()
+		if is_instance_valid(bore_actor):
+			bore_actor.bore_contact(self,part,bore_event,hit)
 	var near := [] if detached else _armor_near(part, lp, V * S * 1.7)
 	var armor_f := 1.0   # what the armour left of the blow (the cap on a blow shrinks with it)
 	var stopped := false   # an edge or a point the plate took: only its weight goes on, as a blunt blow

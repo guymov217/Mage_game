@@ -38,6 +38,8 @@ func resolve(lab, id: String, caster: Fighter, f: Fighter, part: VoxelPart, at: 
 			or not lab._live(caster) or caster.slot != 0:
 		return Vector3.ZERO
 	var foe := duel.wizard(1).f
+	if is_instance_valid(foe) and foe.has_meta(&"ord_clear_mind") and id in ["illusion","psychic"]:
+		return Vector3.ZERO
 	if not lab._live(foe) or (f != null and (f != foe or not is_instance_valid(part) or part.severed)):
 		return Vector3.ZERO
 	var radius := float(lab.cfg.radius_m)
@@ -184,6 +186,8 @@ func perceived(human: Dictionary) -> Variant:
 		quiet.erase("pair")
 		return quiet
 	if echoes.is_empty() or kind == "light":
+		return null
+	if _foe.has_meta(&"ord_clear_mind") and kind in ["illusion","psychic"]:
 		return null
 	if kind == "psychic" and not _sight(_lab, human.pos, _foe.torso.global_position):
 		dispel()

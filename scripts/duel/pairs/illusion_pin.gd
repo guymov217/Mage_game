@@ -57,7 +57,7 @@ func _pin_contact(f: Fighter, p: VoxelPart, h: HitEvent, _d: Vector3, _k: float)
 	if p.severed or p.missing:
 		return
 	for row: Array in f._armor_near(p,p.to_local(h.point),0.069):
-		if ClashSound.is_metal(row[0].mat) and not Fighter._cosmetic(row[0].id):
+		if ClashSound.is_metal(row[0].mat) and not Fighter._cosmetic(row[0].id) and not h.has_meta(&"ord_plate_bore"):
 			note("plate",f.get_instance_id())
 			return
 	var caps: Dictionary = SolidPieces.r("lodge.proud_max_m")

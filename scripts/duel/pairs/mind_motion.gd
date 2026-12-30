@@ -127,6 +127,8 @@ static func clear_cast(c: Node, f: Fighter) -> void:
 
 
 static func _take(c: Node, f: Fighter, span_s: float, reverse: bool, jump: bool, lag: float) -> bool:
+	if is_instance_valid(f) and f.has_meta(&"ord_clear_mind"):
+		return false
 	if c.retired or not c.home.can_hit(f) or f == c.source or f.torso.freeze:
 		return false
 	if not c.has_meta(TRIED):

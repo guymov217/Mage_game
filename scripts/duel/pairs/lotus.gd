@@ -133,6 +133,8 @@ func _centre(s: Dictionary) -> Vector3:
 
 
 func _seen(f: Fighter,s: Dictionary) -> bool:
+	if is_instance_valid(f) and f.has_meta(&"ord_clear_mind"):
+		return false
 	var eye := Garden.Sight.point(f)
 	var a := _centre(s)
 	if not eye.is_finite() or not a.is_finite() or float(s.rise)<0.89:

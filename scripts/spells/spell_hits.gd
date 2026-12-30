@@ -330,7 +330,11 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 			# its blow takes, not only the wound's first piece: integration fix round 1, fire and water runes)
 			(h.chip as Dictionary)["style"] = style
 		Chunk.style = style.duplicate()
+		if ev.get_meta(&"pair","")=="metal+arcane" and ev.has_meta(&"ord_plate_bore"):
+			h[&"ord_plate_ticket"] = ev
 		res = f.apply_hit(part, h)
+		if h.has(&"ord_plate_ticket"):
+			h.erase(&"ord_plate_ticket")
 		Chunk.style = {}
 		if not (res.get("severed", []) as Array).is_empty():
 			ev.set_meta(&"severed_part", String((res.severed as Array)[0].part_name))   # (one spell, one part: severed_once)

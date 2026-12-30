@@ -675,6 +675,11 @@ func perceived(human: Dictionary) -> Dictionary:
 	var pairs: Node = duel.court.get_node_or_null("UniquePairs")
 	if pairs != null and pairs.blinded(duel.wizard(1).f):
 		return {}   # (Snowblind)
+	var viewer := duel.wizard(1).f
+	if viewer.has_meta(&"ord_afterspot") and human.has("pos"):
+		var stain: Node = viewer.get_meta(&"ord_afterspot")
+		if is_instance_valid(stain) and stain.conceals(viewer,human.pos):
+			return {}
 	if human.has("slot") and human.slot >= 0 and human.slot < duel.court.wizards.size():
 		var bright: Wizard = duel.wizard(human.slot)
 		if is_instance_valid(bright) and preload("res://scripts/duel/pairs/flare_reveal.gd").marked(bright.f):
@@ -684,6 +689,8 @@ func perceived(human: Dictionary) -> Dictionary:
 		if echo is Dictionary:
 			return echo
 	var m: Dictionary = mirrors.get(human.slot, {})
+	if m.get("id","")=="illusion" and duel.wizard(1).f.has_meta(&"ord_clear_mind"):
+		return human
 	if m.is_empty() or duel.clock >= float(m.end):
 		return human
 	if m.id == "shadow":
