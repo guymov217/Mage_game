@@ -330,13 +330,6 @@ func forms_on_a_man(ids: Array) -> void:
 
 
 func _form(id: String, form: String) -> void:
-	if "--diag-cases-only" in OS.get_cmdline_user_args():
-		var focused := OS.get_environment("ORDAN_FQ_FORMS").split(",",false)
-		if not focused.is_empty():
-			var key := id+"/duel/"+form
-			if key not in focused:
-				return
-			print("FQ_FORM ",key)
 	if form=="imbue" and id in ["volatile", "patchwork", "lucky_prop", "spinning_prop", "carousel", "flip_drop", "steel_disc", "springboard", "ceiling_drop", "twin_fall", "orb_wheel", "light_lot", "pull_chain", "tall_strike", "gold_trail", "gold_press", "live_conductor", "spark_skip", "prismatic_chain", "charged_lots", "sinker", "iron_press", "gate_latch", "twin_clasp", "rebel_plate", "iron_guard", "scrap_lots", "pilgrim_iron", "tidal_joint", "falling_star", "glance", "silvering", "light_puppet", "lamp_guard", "spectrum_lot", "white_blink", "knee_root", "timber_fall", "bark_boots", "living_pier", "rooted_guard", "hedge_charge", "soil_lot", "running_lot", "heavy_head", "pink_ripple", "marble_gaze", "mercury_cuff"]:
 		await _live_clasp(id)
 		return
