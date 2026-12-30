@@ -55,6 +55,9 @@ func _bind(q: Dictionary) -> void:
 		f.armor_changed()
 	p.set_meta(TAG,self)
 	var b := {"a":a,"local_contact":p.to_local(q.at),"base":old,"end":age+float(cfg.sing_s),"next":age,"dim":0.0,"revealed":false,"crack":false,"at":p.global_position,"quiet":0.0}
+	b["wind"] = 0.0
+	b["fired"] = false
+	b["ready"] = age+float(cfg.repeat_s)
 	bells.append(b)
 	note("fitted",p)
 	if spec.form in ["nova","rune"]:
@@ -132,7 +135,64 @@ func _moving(q: Dictionary) -> bool:
 	return p.linear_velocity.length()>Tuning.f("combo.chime.move_threshold") or p.angular_velocity.length()>float(cfg.turn_rps) or (pen!=null and pen.drawing)
 
 
-func _ring(q: Dictionary) -> void:
+# The clapper takes two running beats to swing all the way back.
+# Read the wizard's intent AND the movement it actually produced.
+# A hit, drawing gesture, moving floor or idle ragdoll cannot wind it.
+const Echo := preload("res://scripts/duel/pairs/echo_bank.gd")
+var flights := []
+
+
+func _runaway(q: Dictionary,dt: float) -> void:
+	if q.fired or not is_instance_valid(q.a.cloth):
+		return
+	var f: Fighter = q.a.f
+	var runner := f.get_parent() as Wizard
+	if runner==null or runner.f!=f or not f.alive or not mobile(f) or f.state!="stand" or age<q.quiet or age<q.ready or f.torso.freeze:
+		q.wind = 0.0
+		return
+	var wish := runner.move_world.slide(UP)
+	var pace := Knockback.com_velocity(f).slide(UP)
+	if wish.length_squared()<0.36 or pace.dot(wish.normalized())<1.1:
+		if q.wind>=0.5:
+			note("brake",q.a.p)
+		q.wind = 0.0
+		return
+	var before: float = q.wind
+	q.wind = minf(1.0,before+dt/(2.0*float(cfg.repeat_s)))
+	var p: VoxelPart = q.a.p
+	var pin := p.to_global(q.a.cloth.lay.pos[q.a.seed])
+	if before<0.5 and q.wind>=0.5:
+		note("winding",pin)
+		if DisplayServer.get_name()!="headless":
+			Sfx.play("bell",pin,0.24)
+	if q.wind<1.0:
+		return
+	q.fired = true
+	q.wind = 0.0
+	var aim := pace.normalized()
+	if warded(f,aim,pin,"sound"):
+		return
+	var speed := minf(Tuning.f("combo.max_push"),float(home.room.limits().dv_mps))
+	# It is the heavy alchemical casting snapping against cloth, not
+	# a second, ranged sound pulse. Match the physical key's material.
+	var gain := Tuning.f("knockback.gain_hit")*Knockback.school_k("alchemy")
+	if gain<=0.0 or speed<=0.0:
+		return
+	var upstroke := (aim+UP*0.53).normalized()
+	# No extra wound. The pin stays on the same patch, so a player
+	# may still shatter it with one of the usual paid counters.
+	var paid := Knockback.push_only(f,Knockback.body_mass(f)*speed/gain,upstroke,pin,"alchemy",false,p)
+	if paid<=0.0:
+		return
+	note("peal",{"at":pin,"part":str(p.part_name),"way":aim,"cap":speed})
+	cue("brand_clang",pin)
+	if f.state=="down":
+		flights.append(Echo.start(self,f))
+	if not quiet:
+		splash(pin,-aim,8,1.5,0.045,[BLUE,DEW,BELL_BRASS],0.24)
+
+
+func _ring(q: Dictionary,dt := 0.0) -> void:
 	if not _whole(q) or age>=q.end:
 		_remove(q)
 		return
@@ -142,6 +202,8 @@ func _ring(q: Dictionary) -> void:
 	if q.revealed and age>=q.dim:
 		Reveal.clear(self,q.a.f)
 		q.revealed = false
+	if dt>0.0:
+		_runaway(q,dt)
 	if age<q.next or age<q.quiet or not _moving(q):
 		return
 	q.next = age+float(cfg.repeat_s)
@@ -209,9 +271,12 @@ func _near(q: Dictionary,at: Vector3,r: float) -> bool:
 	return at.is_equal_approx(point) or get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 
-func attend(_dt: float) -> void:
+func attend(dt: float) -> void:
+	for i in range(flights.size()-1,-1,-1):
+		if not Echo.step(self,flights[i]):
+			flights.remove_at(i)
 	for q: Dictionary in bells.duplicate():
-		_ring(q)
+		_ring(q,dt)
 	for q: Dictionary in panels.duplicate():
 		if age>=q.end or not _real(q):
 			_free_panel(q,false)
@@ -263,10 +328,11 @@ func reverse_wear(at: Vector3,r: float) -> void:
 
 
 func lasting_wear() -> bool:
-	return not bells.is_empty() or not panels.is_empty() or not signs.is_empty()
+	return not flights.is_empty() or not bells.is_empty() or not panels.is_empty() or not signs.is_empty()
 
 
 func release_wear() -> void:
+	flights.clear()
 	for q: Dictionary in bells.duplicate():
 		_remove(q)
 	for q: Dictionary in panels.duplicate():
@@ -274,31 +340,132 @@ func release_wear() -> void:
 	signs.clear()
 
 
+# Each row of the hollow casting has a radius, a drop from the loop
+# and a facet count. Keep the flared rim open for the swinging clapper.
+const BELL_ROWS := [
+	[0.041,0.100,6],[0.082,0.129,11],[0.101,0.168,13],
+	[0.106,0.212,14],[0.111,0.256,15],[0.126,0.297,16],
+	[0.151,0.331,19],[0.188,0.362,24],[0.194,0.395,24],
+]
+const BELL_BRASS := Color("ffb52b")
+const BELL_EDGE := Color("fff1a4")
+const BELL_SHADE := Color("a55421")
+var _bell_shell := []
+
+
+func _bell_casting() -> Array:
+	if not _bell_shell.is_empty():
+		return _bell_shell
+	for row in BELL_ROWS.size():
+		var level: Array = BELL_ROWS[row]
+		var radius := float(level[0])
+		var count := int(level[2])
+		var brass := row in [0,1,6,8]
+		for i in count:
+			var angle := TAU*i/count
+			var offset := Vector3(sin(angle)*radius,float(level[1]),cos(angle)*radius)
+			# A fixed enamel highlight on both faces stays readable in shadow.
+			var shine := cos(2.0*angle+0.99)
+			var ink := Color("2359c8") if shine>0.0 else Color("152877")
+			if brass:
+				ink = BELL_EDGE if shine>0.77 else BELL_BRASS if shine>-0.41 else BELL_SHADE
+			elif row==7:
+				ink = Color("263b83") if shine>0.0 else Color("101845")
+			elif shine>0.82:
+				ink = DEW if row<4 else Color("51baff")
+			_bell_shell.append([offset,ink,row])
+	return _bell_shell
+
+
+func _bell_art(out: Array,q: Dictionary) -> void:
+	var p: VoxelPart = q.a.p
+	var local: Vector3 = q.local_contact
+	if is_instance_valid(q.a.cloth) and q.a.seed>=0:
+		local = q.a.cloth.lay.pos[q.a.seed]
+	elif not q.a.cell.is_empty():
+		local = q.a.cell.lp
+	var pin := p.to_global(local)
+	var outward := (pin-p.global_position).slide(UP)
+	var owner_: Fighter = q.a.f
+	if is_instance_valid(owner_.torso):
+		var from_chest := (pin-owner_.torso.global_position).slide(UP)
+		if from_chest.length_squared()>0.001:
+			outward = from_chest
+	outward = -flat_aim() if outward.length_squared()<0.0001 else outward.normalized()
+	var wind := clampf(float(q.get("wind",0.0)),0.0,1.0)
+	var live: bool = q.revealed and age<q.dim and age>=q.quiet
+	var hot := bool(q.get("fired",false))
+	var beat := clampf((float(q.dim)-age)/float(cfg.ping_s),0.0,1.0) if live else 0.0
+	var amp := 0.0 if quiet else maxf(beat,wind)
+	var phase := age*18.0
+	var side := outward.cross(UP)
+	var down := (-UP+outward*0.19+side*(sin(phase)*0.58*amp)).normalized()
+	var across := side.slide(down).normalized()
+	var face := down.cross(across)
+	var k := 1.0 if quiet else 1.0+0.37*wind
+	# Keep the loop attached even on a low shin. A short lifted bracket
+	# lets the rim clear the floor without moving the true contact.
+	var pivot := pin+outward*(0.155*k)+UP*0.054
+	pivot.y = maxf(pivot.y,owner_.ground_level+0.53*k)
+	var eye := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if eye!=null:
+		var lens: Dictionary = Tuning.value("lab.eye")
+		var distance := eye.global_position.distance_to(pivot+down*0.26*k)
+		k *= smoothstep(float(lens.near_m),float(lens.clear_m),distance)
+	if k<0.04:
+		return
+	var frame := Basis(across,down,face).scaled(Vector3.ONE*k)
+	Etch.line(out,pin,pivot,0.054*k,Color("6d3140"),0.25)
+	out.append(VoxelShape.cube(pin,0.081*k,BELL_BRASS,0.69))
+	Etch.line(out,pivot-across*0.049*k,pivot+across*0.056*k,0.039*k,BELL_EDGE,0.70)
+	for hand: int in [-1,1]:
+		var a := pivot+across*0.055*hand*k
+		Etch.line(out,a,a+down*0.106*k,0.041*k,BELL_BRASS,0.60)
+	var glow := 0.35 if quiet else amp
+	var tint := Color("ff652b") if hot else BELL_EDGE
+	for cell: Array in _bell_casting():
+		var row: int = cell[2]
+		var light := 0.55 if row in [0,1,6,8] else 0.39
+		var ink: Color = cell[1]
+		if row==7 and (live or wind>0.0):
+			ink = tint if wind>0.72 or hot else DEW
+			light = 0.99+0.36*glow
+		out.append(VoxelShape.cube(pivot+frame*cell[0],(0.056 if row!=7 else 0.058)*k,ink,light))
+	# The clapper swings a fraction behind the body, striking the lip.
+	var hinge := pivot+down*(0.242*k)
+	var bob := hinge+(down+across*0.72*amp*sin(phase-1.42)).normalized()*0.235*k
+	Etch.line(out,hinge,bob,0.042*k,BELL_SHADE,0.32)
+	out.append(VoxelShape.cube(bob,0.093*k,BELL_BRASS,0.78))
+	out.append(VoxelShape.cube(bob+(face+down)*0.035*k,0.049*k,BELL_EDGE,1.03))
+	if live and not quiet:
+		var star := pivot+frame*Vector3(-0.119,0.311,0.111)
+		var span := 0.091*k*sin(PI*beat)
+		for axis: Vector3 in [across,down]:
+			Etch.line(out,star-axis*span,star+axis*span,0.031*k,Color.WHITE,1.37)
+
+
+func _bell_note(out: Array,q: Dictionary) -> void:
+	var u := clampf((age-float(q.born))/float(cfg.ping_s),0.0,1.0)
+	var eye := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var side := eye.global_basis.x if eye!=null else flat_aim().cross(UP)
+	var offset := 0.0 if quiet else sin(PI*u)*0.14
+	var rise := 0.37 if quiet else 0.19+0.53*u
+	var head: Vector3 = q.at+UP*rise+side*(0.27+offset)
+	var top := head+UP*0.223+side*0.075
+	Etch.line(out,head+side*0.046,top,0.042,DEW,1.08)
+	Etch.line(out,top,top+side*0.125-UP*0.065,0.056,DEW,1.08)
+	out.append(VoxelShape.cube(head,0.092,BELL_BRASS,1.03))
+	out.append(VoxelShape.cube(head-side*0.048-UP*0.014,0.078,BELL_EDGE,1.03))
+
+
 func details(out: Array) -> void:
 	for q: Dictionary in bells:
-		if not _whole(q):
-			continue
-		var p: VoxelPart = q.a.p
-		var sounding: bool = q.revealed and age<q.dim and age>=q.quiet
-		var swivel := 0.0 if quiet or not sounding else sin(29.0*(float(q.dim)-age))*0.089
-		var hook := p.to_global((Vector3.FORWARD-UP*0.25)*p.half_ext)
-		var bob := hook-UP*0.132+p.global_basis.x*swivel
-		Etch.line(out,hook,bob,0.037,DEW if sounding else BLUE,0.51)
-		out.append(VoxelShape.cube(bob,0.086,Color("ffcf75") if sounding else BLUE,0.75))
-		for i in 7:
-			var d := Vector3(cos(i*TAU/7.0),0.0,sin(i*TAU/7.0))
-			var a := p.to_global((d+UP*0.71)*p.half_ext)
-			var b := p.to_global((d-UP*0.42)*p.half_ext)
-			Etch.line(out,a,b,0.059,BLUE,0.61)
-			out.append(VoxelShape.cube(b-UP*0.044,0.068,DEW,1.11))
+		if _whole(q):
+			_bell_art(out,q)
 	for q: Dictionary in panels:
 		if _real(q):
 			for i in 4:
 				var a: Vector3 = q.at+flat_aim().cross(UP)*(i-1.5)*0.14
 				Etch.line(out,a-UP*0.22,a+UP*(0.25+0.14*(i%2)),0.083,BLUE,0.8)
 	for q: Dictionary in signs:
-		var k := (age-float(q.born))/float(cfg.ping_s)
-		for i in 6:
-			var d := flat_aim().rotated(UP,i*TAU/6.0)
-			var a: Vector3 = q.at+UP*k*0.59+d*(0.15+0.34*k)
-			Etch.line(out,a,a+UP*(1.0-k)*0.23,0.044,DEW,0.96)
+		_bell_note(out,q)
