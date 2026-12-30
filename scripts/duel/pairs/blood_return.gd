@@ -143,6 +143,12 @@ func retire() -> void:
 
 
 func paint(out: Array) -> void:
+	const FineInk := preload("res://scripts/duel/pairs/wing_etch.gd")
+	if held>=0.0 and not retired and not jet.is_empty():
+		var ray_from: Vector3 = jet.from
+		var ray_to: Vector3 = jet.to
+		for segment in 10:
+			FineInk.line(out,ray_from.lerp(ray_to,segment/10.0),ray_from.lerp(ray_to,(segment+1)/10.0),0.074,Color("ff9778"),1.02)
 	super(out)
 	var time := 0.0 if calm else age
 	for q: Dictionary in routes:

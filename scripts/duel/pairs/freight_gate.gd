@@ -195,6 +195,12 @@ func retire() -> void:
 
 
 func details(out: Array) -> void:
+	const FineInk := preload("res://scripts/duel/pairs/wing_etch.gd")
+	if held>=0.0 and not retired and not jet.is_empty():
+		var ray_from: Vector3 = jet.from
+		var ray_to: Vector3 = jet.to
+		for segment in 10:
+			FineInk.line(out,ray_from.lerp(ray_to,segment/10.0),ray_from.lerp(ray_to,(segment+1)/10.0),0.074,Color("fccb73"),1.02)
 	if dispatched==0 and not marks.is_empty() and not entry.is_empty() and is_instance_valid(entry.get("body")):
 		var side := flat_aim().cross(UP)
 		for s: float in [-1.0,1.0]:

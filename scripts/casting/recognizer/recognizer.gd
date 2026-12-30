@@ -1206,6 +1206,31 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 					ring.apex = tip
 					ring.gpts = core
 					break
+	# A Nova may turn in the opposite sense to the second lobe of
+	# an infinity sign. An early ring cut then includes only one lobe.
+	# Keep the full glyph only if the pen revisits the central crossing
+	# and a separate enclosing revolution still follows both lobes.
+	if k0 > f.first_k and hyps.size() == 1 and hyps[0].kind == "nova" and "infinity" in syms:
+		var split_at := int(hyps[0].cut)
+		var strongest_loop := 0.91
+		for edge in range(maxi(12, split_at * 2 - 7), mini(n - 10, split_at * 2 + 10)):
+			var gap := pts[edge].distance_to(pts[0])
+			if gap > pts[edge - 1].distance_to(pts[0]) or gap > pts[edge + 1].distance_to(pts[0]):
+				continue
+			var core := pts.slice(0, edge + 1)
+			var bounds := _bbox(core)
+			var span := bounds.size.length()
+			if gap > 0.08 * span or bounds.get_center().distance_to(pts[0]) > 0.12 * span:
+				continue
+			var rim := pts.slice(edge)
+			if not _clears(rim, bounds) or not _encloses(rim, core) or _final_loop(rim, NOVA_FINAL_LOOP_DEG) < 0:
+				continue
+			var full_read := _search(core, syms, opts, strict)
+			if full_read.label == "infinity" and float(full_read.score) > strongest_loop:
+				strongest_loop = float(full_read.score)
+				hyps[0].cut = edge
+				hyps[0].apex = edge
+				hyps[0].gpts = core
 	# A fast hook can start on the closing corner of a glyph. The speed
 	# detector sometimes places its start one sample into the return.
 	if k0 > f.first_k and back >= 5 and inner_stops.is_empty() and corners.size() >= 2 \
