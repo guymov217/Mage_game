@@ -163,10 +163,6 @@ func test_burst_splits_once_and_wall_falls_back_to_one_real_bolt() -> void:
 			var seen := {}
 			for card: Dictionary in c.ticket.tickets:
 				seen[card.id] = true
-			var slots := []
-			for q: Dictionary in c.outlet.marks:
-				slots.append([q.index,q.at,q.exit])
-			print("HAT_SPLIT ",form," tip=",c.ev.tip," lock=",c.ev.lock_point," slots=",slots," notes=",c.told.keys())
 			t.check(c.ticket.tickets.size()==n and seen.size()==n and c.outlet.marks.size()==n,form+" one distinct ticket per legal exit")
 			if t.check(await until(HZ,func():return c.plays.size()==n),form+" each visible gate shipped once"):
 				_paid_once(c)

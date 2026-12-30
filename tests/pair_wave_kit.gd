@@ -241,21 +241,9 @@ func _sweep_loss(witness: Dictionary, a) -> bool:
 
 
 ## Every form of `ids` on a man: it moves him, takes matter, and leaves him alive.
-func _dc_diagnostic_form(id: String, kind: String, form: String) -> bool:
-	if not "--diag-cases-only" in OS.get_cmdline_user_args() or not OS.has_environment("ORDAN_DC_FORMS"):
-		return true
-	var key := id + "/" + kind + "/" + form
-	if not key in OS.get_environment("ORDAN_DC_FORMS").split(","):
-		return false
-	print("DC_FORM ", key)
-	return true
-
-
 func forms_on_a_man(ids: Array) -> void:
 	for id: String in ids if ONLY == "" else [ONLY]:
 		for form: String in Pairs.forms_of(BOOK[id]):
-			if not _dc_diagnostic_form(id, "duel", form):
-				continue
 			await _form(id, form)
 
 
@@ -553,12 +541,10 @@ func _form(id: String, form: String) -> void:
 					"one open mouth reaches the actual receiver")
 			if fold_wall:
 				var reach := Tuning.f("combo.displace.m")
-				print("FOLD_ENDS ",crossing," ",told.get("step_at")," -> ",told.get("step_to"))
 				if t.check(crossing.has("from") and crossing.has("to") and told.has("step_to"),"both ends of the live fold"):
 					var goal: Vector3 = told.step_to
 					var travel := (Vector3(crossing.to)-Vector3(crossing.from)).slide(UP)
 					var miss := (Vector3(crossing.to)-goal).slide(UP).length()
-					print("FOLD_CROSS ",travel.length()," m, goal ",reach," m, error ",miss," m")
 					t.check(fast>0.7 and travel.length()>reach*0.8 and miss<0.05 and travel.dot(goal-Vector3(crossing.from))>0.0,"Stride Fold moved the struck body to the announced exit")
 			else:
 				t.check(fast > 0.7, "%s %s moves him: %.1f m/s" % [id, form, fast])
@@ -574,8 +560,6 @@ func forms_on_a_beast(ids: Array) -> void:
 	for id: String in ids if ONLY == "" else [ONLY]:
 		for form: String in Pairs.forms_of(BOOK[id]):
 			if form in ["bolt", "imbue"]:      # (the Bolt has its own tests; a Mantle answers whoever strikes its owner)
-				continue
-			if not _dc_diagnostic_form(id, "toad", form):
 				continue
 			var d := await room("alchemy_toad")
 			var a: Creature = d.active[0]
