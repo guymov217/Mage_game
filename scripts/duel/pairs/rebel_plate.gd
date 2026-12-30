@@ -34,7 +34,7 @@ func _arrive(p: SolidPieces.Piece,hit: Dictionary) -> void:
 
 
 func armoured(gear: Dictionary,at: Vector3,dir: Vector3) -> void:
-	var id := gear.p.get_instance_id()
+	var id: int = gear.p.get_instance_id()
 	if gear.ad.mat not in Iron.METAL or gear.ad.has("forge_owner") or not gear.ad.get("anvil",{}).is_empty():
 		return
 	if not Ferrous.live(gear.f,gear.p) or not eligible(gear.f) or raised.has(id) or hushed.has(id):

@@ -1,9 +1,9 @@
 extends "res://scripts/duel/pairs/relay_light.gd"
 ## One casting makes a secondary beam, then leaves a blind spot.
 ## The angle is driven by the contacted face, never a homing search.
-const Skin := preload("res://scripts/duel/pairs/silver_skin.gd")
+const MirrorSkin := preload("res://scripts/duel/pairs/silver_skin.gd")
 const Garden := preload("res://scripts/duel/pairs/sight_garden.gd")
-var skin := Skin.new()
+var skin := MirrorSkin.new()
 var reply := {}
 var tip_patch := {}
 
@@ -26,7 +26,7 @@ func start() -> void:
 
 
 func release_look() -> Dictionary:
-	return {"chunks":[Skin.SILVER,Skin.BLACK],"sparks":[Skin.HOT],"light":Skin.SILVER,"n":14}
+	return {"chunks":[MirrorSkin.SILVER,MirrorSkin.BLACK],"sparks":[MirrorSkin.HOT],"light":MirrorSkin.SILVER,"n":14}
 
 
 func _light_target(f: Fighter) -> bool:
@@ -45,14 +45,14 @@ func focus(hit: Dictionary,at: Vector3,dir: Vector3,k: float) -> void:
 	if is_instance_valid(f):
 		if not _light_target(f) or not is_instance_valid(p) or p.fighter!=f or struck.has(f.get_instance_id()):
 			return
-		var h := skin_hit(f,p,dir,float(cfg.hit_k)*k,Skin.SILVER)
+		var h := skin_hit(f,p,dir,float(cfg.hit_k)*k,MirrorSkin.SILVER)
 		if h==null:
 			return
 		h.heat = 0.2
 		note("pressure",f.get_instance_id())
 		if spec.form=="imbue":
 			note("returned",f.get_instance_id())
-		var cell := Skin.Forge.pick(f,p,at,float(cfg.patch_m)*f.S,false)
+		var cell := MirrorSkin.Forge.pick(f,p,at,float(cfg.patch_m)*f.S,false)
 		q = skin.place(self,at+n*0.022,n,float(cfg.patch_m)*f.S,p,"thin",cell)
 	else:
 		var col: CollisionObject3D = hit.get("collider")
@@ -205,5 +205,5 @@ func _exit_tree() -> void:
 
 func paint(out: Array) -> void:
 	FacetTrace.facets(self,out,_facet_contacts,6,Color("68ccef"),Color("fefaf2"))
-	paint_light(out,Skin.SILVER)
+	paint_light(out,MirrorSkin.SILVER)
 	skin.paint(self,out)

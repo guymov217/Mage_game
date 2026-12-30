@@ -123,11 +123,11 @@ func bank(c: Node,ray: Node,at: Vector3,axis: Vector3,normal: Vector3,k: float) 
 	if not is_instance_valid(ray) or ray.retired or not is_instance_valid(ray.source) or not ray.source.alive or not ray.has_method(&"blow"):
 		return
 	var d := axis.bounce(normal.normalized()).normalized()
-	var far := float(ray.cfg.get("beam_m",c.cfg.beam_m))-ray.ev.tip.distance_to(at)
+	var far: float = float(ray.cfg.get("beam_m",c.cfg.beam_m))-ray.ev.tip.distance_to(at)
 	if far<0.16:
 		return
 	var a := at+d*0.034
-	var b := at+d*far
+	var b: Vector3 = at+d*far
 	var hit := SpellPhysics.beam_contact(a,b)
 	if not hit.is_empty() and a.distance_to(hit.at)<=a.distance_to(b)+0.001:
 		b = hit.at

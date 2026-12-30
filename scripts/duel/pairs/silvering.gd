@@ -1,10 +1,10 @@
 extends "res://scripts/duel/pairs/transmute_cast.gd"
 ## Keep the mirror in local space. Its owner may move, turn, take off
 ## the piece or shatter it. It never turns into Glance's black patch.
-const Skin := preload("res://scripts/duel/pairs/silver_skin.gd")
+const MirrorSkin := preload("res://scripts/duel/pairs/silver_skin.gd")
 const Garden := preload("res://scripts/duel/pairs/sight_garden.gd")
 const Glare := preload("res://scripts/duel/pairs/glare_flash.gd")
-var skin := Skin.new()
+var skin := MirrorSkin.new()
 var shade_spots := []
 
 
@@ -25,7 +25,7 @@ func start() -> void:
 
 
 func release_look() -> Dictionary:
-	return {"chunks":[Color("ffd257"),Skin.SILVER],"sparks":[Skin.HOT],"light":Skin.SILVER,"n":12}
+	return {"chunks":[Color("ffd257"),MirrorSkin.SILVER],"sparks":[MirrorSkin.HOT],"light":MirrorSkin.SILVER,"n":12}
 
 
 func eligible(f: Fighter,single := 0) -> bool:
@@ -66,7 +66,7 @@ func _dazzle(a: Vector3) -> void:
 		if other!=self and not other.retired and other.has_method(&"lit_segment"):
 			other.lit_segment(a,a+UP*0.42,0.73,null)
 	cue("snow_glint",a)
-	splash(a,UP,9,2.12,0.061,[Skin.SILVER,Skin.HOT],0.64)
+	splash(a,UP,9,2.12,0.061,[MirrorSkin.SILVER,MirrorSkin.HOT],0.64)
 	note("gleam",a)
 
 

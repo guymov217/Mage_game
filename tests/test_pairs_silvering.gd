@@ -159,8 +159,8 @@ func test_silvering_without_a_dark_array_can_probe_and_then_spend_one_real_moon(
 			if t.check(await until(HZ*2,func():return notes.has("parked")) and is_instance_valid(ray) and not moon.gates.is_empty(),"both paid optics coexist"):
 				var q: Dictionary = moon.gates.front()
 				var at: Vector3 = q.at
-				var axis := ray.ev.tip.direction_to(at)
-				var from := at-axis*2.42
+				var axis: Vector3 = ray.ev.tip.direction_to(at)
+				var from: Vector3 = at-axis*2.42
 				var probe := preload("res://scripts/duel/pairs/burning_ray.gd")._shadow(ray,from,at,false)
 				t.check(probe.at.is_finite() and not notes.has("swallowed"),"testing the segment spends no blocker")
 				ray.skin.bank(ray,ray,from,-axis,axis,1.0)

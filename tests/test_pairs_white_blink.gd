@@ -109,7 +109,7 @@ func test_reading_the_true_colour_head_on_is_costly_but_looking_away_is_safe() -
 			t.check(notes.has("stared")==stare and pairs_of(m).blinded(f)==stare and hits.is_empty(),"the facing check preceded the falling bead")
 			t.check(await until(HZ*2,func():return not hits.is_empty()),"neither facing choice erases the real delivery")
 			t.check(hits.size()==1 and hits.front().h.kind=="blunt","one physical bead")
-	await Kit.close(self,m)
+		await Kit.close(self,m)
 
 
 func test_blood_order_replaces_the_mana_bill_and_requires_a_healthy_arm() -> void:
