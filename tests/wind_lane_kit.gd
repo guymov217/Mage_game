@@ -72,7 +72,7 @@ const WISP_REPLIES := ["hand_puppet", "overgrowth",
 	"mute", "blackout", "shade_step", "doppelganger"]
 
 
-const VIEWER_SLEEVES := ["open_eye", "swoon", "calm", "startled_release", "iron_mind", "gaze_vine", "ringing_gaze", "gaze_lift"]
+const VIEWER_SLEEVES := ["open_eye", "swoon", "calm", "startled_release", "iron_mind", "gaze_vine", "ringing_gaze", "gaze_lift", "evil_eye", "mind_lot", "view_lot"]
 
 
 func windy_sleeve(id: String) -> void:
@@ -101,6 +101,8 @@ func _wind_cloth(id: String, close: bool, measure: bool) -> void:
 	await lane(m, 1.61 if close else 5.0, 5.0)
 	var f := m.wizard(1).f
 	var me := m.wizard(0).f
+	if id in ["mind_lot","view_lot"]:
+		call("mind_seed",m,"psychic+chaos" if id=="mind_lot" else "chaos+psychic","light" if id=="mind_lot" else "psychic","imbue")
 	var c := await cast_pair(m, BOOK[id], "imbue", f.torso.global_position, 0.16)
 	if windy_paid(c, id, "imbue"):
 		var marks: Dictionary = c.told
@@ -130,9 +132,13 @@ func _wind_cloth(id: String, close: bool, measure: bool) -> void:
 				aim_at(m, me.torso.global_position, 1)
 				await Kit.steps(self, 4)
 				var gap: float = c.flat_gap(f, c.feet_point())
-				var reach: float = c.gaze.coat_m
-				print("GAZE_SLEEVE close=", close, " distance=", gap, " reach=", reach, " facing=", c.facing(f))
-				t.check(c.coat > 0.0 and c.facing(f) and (gap <= reach) == close, "only the close viewer is in reach")
+				var lens: Node = c.actor if id in ["mind_lot","view_lot"] else c
+				if not t.check(is_instance_valid(lens) and lens.source==me and lens.cast_id==c.cast_id and lens.trial_id==c.trial_id,"the installed viewer belongs to this release"):
+					await Kit.close(self,m)
+					return
+				var reach: float = lens.gaze.coat_m
+				print("GAZE_SLEEVE close=", close, " distance=", gap, " reach=", reach, " facing=", lens.facing(f))
+				t.check(c.coat > 0.0 and lens.facing(f) and (gap <= reach) == close, "only the close viewer is in reach")
 			else:
 				_wind_gap(c, me, f, close, id)
 		var receipts := []

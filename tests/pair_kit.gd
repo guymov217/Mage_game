@@ -124,10 +124,10 @@ func draw_until(court: Node, c: Caster, symbols: Array, ending: String, sheet: C
 	var ci: CasterInput = court.caster
 	# Both the duel and creature sweeps must send the same initial sheet on its
 	# intended physics ticks. Keep the actual live payment, never redraw a miss.
-	var timed_wall := ending == "wall" and symbols in [["less_than", "three_loops"], ["three_loops", "less_than"], ["two_bars", "three_loops"], ["X", "three_loops"]]
+	var timed_wall := ending == "wall" and symbols in [["three_arcs","three_loops"],["less_than", "three_loops"], ["three_loops", "less_than"], ["two_bars", "three_loops"], ["X", "three_loops"]]
 	var timed_nova := ending == "nova" and symbols in [["question", "triangle"], ["question", "horseshoe"]]
 	var timed_raise := ending == "raise" and symbols == ["Y", "barb"]
-	var timed_coat := ending == "imbue" and symbols in [["claws","two_bars"], ["square","T"], ["omega","plus"], ["hourglass","plus"], ["horseshoe","two_bars"], ["two_bars","horseshoe"], ["infinity","eye"], ["heart","plus"], ["drop","plus"]]
+	var timed_coat := ending == "imbue" and symbols in [["three_arcs","three_loops"],["claws","two_bars"], ["square","T"], ["omega","plus"], ["hourglass","plus"], ["horseshoe","two_bars"], ["two_bars","horseshoe"], ["infinity","eye"], ["heart","plus"], ["drop","plus"]]
 	var timed_soil := ending=="beam" and symbols.size()==2 and GlyphBank.school_of(symbols[0])=="nature" and GlyphBank.school_of(symbols[1])=="chaos"
 	if timed_wall or timed_nova or timed_raise or timed_coat or timed_soil:
 		var path: Stroke = sheet.call(0)
@@ -169,7 +169,7 @@ func cast_pair(m: DuelMatch, symbols: Array, ending: String, at: Vector3, size :
 			await tap(m.court, ci.wand_hand())
 	await Kit.steps(self, 1)
 	var u := pairs_of(m)
-	if ending == "imbue" and symbols not in [["claws","two_bars"], ["hourglass","plus"], ["horseshoe","two_bars"], ["two_bars","horseshoe"], ["infinity","eye"], ["heart","plus"], ["drop","plus"]] and first_hand < 20 and (u == null or not is_instance_valid(u.last) or u.last == before or u.last.spec.form != "imbue"):
+	if ending == "imbue" and symbols not in [["three_arcs","three_loops"],["claws","two_bars"], ["hourglass","plus"], ["horseshoe","two_bars"], ["two_bars","horseshoe"], ["infinity","eye"], ["heart","plus"], ["drop","plus"]] and first_hand < 20 and (u == null or not is_instance_valid(u.last) or u.last == before or u.last.spec.form != "imbue"):
 		# The live pen samples the hook a little differently from the sheet it was practised on: he draws it again.
 		print("imbue drawn again after hand ", first_hand)
 		first_hand += 1
@@ -198,7 +198,7 @@ func rival_casts(m: DuelMatch, symbols: Array, form := "bolt", limb := "") -> No
 			m.casters[1].set_meta(gate, m.casters[0].get_meta(gate))
 	aim_at(m, me.torso.global_position, 1)
 	var before: CastEvent = m.casters[1].last_event
-	var st := pair_stroke(m, symbols, form, 0.23, 0, 1) if form == "imbue" else pair_stroke(m, symbols, form)
+	var st := pair_stroke(m, symbols, form, 0.23, 0, 1)
 	ci.press(ci.wand_hand())
 	var i := 1
 	var fr := 0
@@ -232,7 +232,7 @@ func rival_casts(m: DuelMatch, symbols: Array, form := "bolt", limb := "") -> No
 	await frames(2)
 	ci.unpress(ci.wand_hand())
 	await Kit.steps(self, 2)
-	return pairs_of(m).last if pairs_of(m) != null else null
+	return pairs_of(m).last if pairs_of(m) != null and is_instance_valid(pairs_of(m).last) else null
 
 
 ## Motion-only StrokeSynth samples are generated on integral physics ticks.

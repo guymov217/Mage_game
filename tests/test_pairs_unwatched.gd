@@ -95,7 +95,9 @@ func _expose(c: Node,event: String) -> void:
 
 
 func lane(m: DuelMatch,gap := 10.0,z := 2.6) -> void:
-	await super(m,gap,z)
+	# Long runs need an unobstructed route for the real chair's hull.
+	# Leave close-range spells and explicit scenery cases unchanged.
+	await super(m,gap,5.93 if lit_fixture and z==2.6 and gap>=4.9 else z)
 	if not pairs_of(m).said.is_connected(_expose):
 		pairs_of(m).said.connect(_expose)
 
@@ -205,7 +207,14 @@ func test_a_held_stool_cannot_be_summoned_or_offered_as_stock() -> void:
 	await lane(m,6.48,5.0)
 	var f := m.wizard(1).f
 	var me := m.wizard(0).f
-	await _no_chairs(m,me.torso.global_position)
+	# Clearing one layer of props can expose a previously hidden one
+	# after the next physics update. Leave only the actual held stool.
+	var supply := preload("res://scripts/duel/pairs/prop_stock.gd")
+	for turn: int in 8:
+		await _no_chairs(m,me.torso.global_position)
+		if supply.nearest(m.court,me.torso.global_position,false).is_empty():
+			break
+	t.check(supply.nearest(m.court,me.torso.global_position,false).is_empty(),"no loose replacement before the hold")
 	var chair := _bench(m,foot_of(me)+Vector3.BACK*1.1)
 	chair.set_meta(&"ord_tk_held",f.get_instance_id())
 	await Kit.steps(self,3)

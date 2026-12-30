@@ -400,9 +400,9 @@ func _form(id: String, form: String) -> void:
 	# Its Rune entrant must reach and hold an open stance through the warning.
 	# The side lane is clear of the low bell beside the centre paving.
 	# These runes still require a free line to the ground and a later crossing.
-	var clear_rune := form=="rune" and id in ["chime_lane","bell_shirt","rebel_plate","tidal_joint","falling_star","glance","silvering","light_puppet","soil_lot"]
-	var guard_wall := form=="wall" and id in ["ash_newt","hearth_hound","iron_guard","lamp_guard","hedge_charge"]
-	var wide_exit := clear_rune or guard_wall or (id=="patchwork" and form in ["bolt","rune"]) or (id=="ceiling_drop" and form in ["bolt","beam","wall","rune","raise"]) or (id=="prop_drop" and form in ["bolt","beam","wall","rune","raise"]) or (id=="blink_beast" and form=="rune") or (id in ["false_gate","recall"] and form=="nova") or (id=="wound_siphon" and form in ["bolt","beam","burst","raise","rune"]) or (id in ["implosion","pantry_thorns"] and form=="raise")
+	var clear_rune := form=="rune" and id in ["chime_lane","bell_shirt","rebel_plate","tidal_joint","falling_star","glance","silvering","light_puppet","soil_lot","fault_bell"]
+	var guard_wall := form=="wall" and id in ["prop_blast","ash_newt","hearth_hound","iron_guard","lamp_guard","hedge_charge"]
+	var wide_exit := (id=="firewild" and form=="wall") or clear_rune or guard_wall or (id=="patchwork" and form in ["bolt","rune"]) or (id=="ceiling_drop" and form in ["bolt","beam","wall","rune","raise"]) or (id=="prop_drop" and form in ["bolt","beam","wall","rune","raise"]) or (id=="blink_beast" and form=="rune") or (id in ["false_gate","recall"] and form=="nova") or (id=="wound_siphon" and form in ["bolt","beam","burst","raise","rune"]) or (id in ["implosion","pantry_thorns"] and form=="raise")
 	if id=="wound_siphon" and form=="burst":
 		# Meet the middle aperture at its actual travel distance.
 		close_gap = float(Tuning.value("lab.wound_siphon").blast_m)
@@ -444,7 +444,7 @@ func _form(id: String, form: String) -> void:
 	var perch_wall := perch and form=="wall"
 	# The wet posts arm at 0.47 s, before the half-second entry.
 	# Keep the fighter outside until entry so it cannot erase the first impulse.
-	var pool_wall := form == "wall" and id in ["chime_lane","false_floor","tremor","sawtooth","rain_hedge","own_replay","charged_sleeves","ringing_iron","waking_wood","wall_return","spotlight_exit","wrong_foot","lotus","tuned_wave","steady_hum","red_tide","water_flash"]
+	var pool_wall := form == "wall" and id in ["chime_lane","false_floor","tremor","sawtooth","rain_hedge","own_replay","charged_sleeves","ringing_iron","waking_wood","wall_return","spotlight_exit","wrong_foot","lotus","tuned_wave","steady_hum","red_tide","water_flash","double_beat"]
 	if prop_wall or perch_wall or pool_wall:
 		# Begin beyond the prop's reach. A teleport after the first paid
 		# hit would erase its impulse and consume the only contact.
@@ -585,7 +585,13 @@ func _form(id: String, form: String) -> void:
 				t.check(c.struck.is_empty() and not told.has("paid_off"), "%s: the prop waits for entry" % id)
 			if pool_wall:
 				t.check(c.struck.is_empty() and not told.has("paid_off"), "%s wall waits for entry" % id)
-			f.teleport(spot + Vector3(0.85 if prop_wall or pool_wall else 0.25, 0, 0), true)
+			if id=="firewild":
+				# Cross an actual standing post while the lower branches burn.
+				if t.check(is_instance_valid(c) and not c.posts.is_empty(),"standing hedge"):
+					var middle: Dictionary = c.posts[c.posts.size()/2]
+					_arc_stance(f,middle.foot)
+			else:
+				f.teleport(spot + Vector3(0.85 if prop_wall or pool_wall else 0.25, 0, 0), true)
 		var fold_wall := id=="stride_fold" and form=="wall"
 		var crossing := {}
 		if fold_wall:

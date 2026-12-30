@@ -136,7 +136,7 @@ func test_a_real_rune_hums_while_waiting_and_stops_after_retirement() -> void:
 		var notes: Dictionary = c.told
 		t.check(not c.trap.is_empty() and c.sounded==1,"armed waiting rune")
 		if t.check(await until(HZ*2,func():return is_instance_valid(c) and c.sounded>1),"an audible warning repeats"):
-			t.check(c.signal_at.distance_to(at)<0.74 and notes.voice=="sound","repeat is anchored to the actual rune")
+			t.check(c.signal_at.distance_to(c.trap.at)<0.74 and notes.voice=="sound","repeat is anchored to the actual rune")
 			c.retire()
 			var old: int = c.sounded
 			c.step(0.86)

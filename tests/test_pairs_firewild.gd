@@ -24,7 +24,7 @@ func test_hot_or_fused_same_book_and_two_real_orders() -> void:
 
 func test_a_dry_crown_spends_one_real_blow_per_body_from_either_seat() -> void:
 	for seat in 2:
-		var m := await duel()
+		var m := await lab_match(BOOK[ID],{"foe":"still","pairs_both_seats":true})
 		await lane(m,2.67,5.0)
 		var f := m.wizard(1-seat).f
 		var hits := gravity_hits(m,f,ORDER)
@@ -128,7 +128,7 @@ func _hit_coat(m: DuelMatch,seat: int,serial: int) -> void:
 
 
 func test_one_hot_barb_for_the_actual_attacker_no_reentry() -> void:
-	var m := await duel()
+	var m := await lab_match(BOOK[ID],{"foe":"still","pairs_both_seats":true})
 	await lane(m,2.39,5.0)
 	var f := m.wizard(1).f
 	var hits := gravity_hits(m,f,ORDER)
@@ -148,7 +148,7 @@ func test_one_hot_barb_for_the_actual_attacker_no_reentry() -> void:
 
 
 func test_late_cover_blocks_the_reserved_barb() -> void:
-	var m := await duel()
+	var m := await lab_match(BOOK[ID],{"foe":"still","pairs_both_seats":true})
 	await lane(m,3.67,5.0)
 	var f := m.wizard(1).f
 	var hits := gravity_hits(m,f,ORDER)
@@ -164,7 +164,7 @@ func test_late_cover_blocks_the_reserved_barb() -> void:
 
 
 func test_coat_ignores_a_falling_object_and_a_doused_buckle() -> void:
-	var m := await duel()
+	var m := await lab_match(BOOK[ID],{"foe":"still","pairs_both_seats":true})
 	await lane(m,2.42,5.0)
 	var f := m.wizard(1).f
 	var hits := gravity_hits(m,f,ORDER)
@@ -209,7 +209,7 @@ func test_the_bite_of_a_living_toad_has_its_own_identity() -> void:
 
 func test_friendly_bodies_never_pay_for_the_new_fire_forms() -> void:
 	for form: String in ["burst","beam","imbue"]:
-		var m := await duel()
+		var m := await lab_match(BOOK[ID],{"foe":"still","pairs_both_seats":true})
 		await lane(m,2.45,5.0)
 		var f := m.wizard(1).f
 		for body: Fighter in [m.wizard(0).f,f]:
@@ -227,7 +227,7 @@ func test_friendly_bodies_never_pay_for_the_new_fire_forms() -> void:
 
 
 func test_a_wizards_wrapper_requires_the_actual_grip_on_the_wearer() -> void:
-	var m := await duel()
+	var m := await lab_match(BOOK[ID],{"foe":"still","pairs_both_seats":true})
 	await lane(m,2.44,5.0)
 	var me := m.wizard(0).f
 	var other := m.wizard(1)

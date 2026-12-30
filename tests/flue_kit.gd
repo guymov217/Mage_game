@@ -59,13 +59,19 @@ func friendly_flue(id: String, order: String) -> void:
 		body.set_meta(&"duel_side", 0)
 		body.set_meta(&"duel_players", 4)
 	var hits := gravity_hits(m, f, order)
+	if id in ["mind_lot","view_lot"]:
+		call("mind_seed",m,order,"gravity" if id=="mind_lot" else "psychic")
 	var c := await cast_pair(m, BOOK[id], "bolt", f.torso.global_position)
 	if windy_paid(c, id, "bolt"):
 		var notes: Dictionary = c.told
-		if id in ["startled_release", "iron_mind", "gaze_vine", "ringing_gaze", "gaze_lift", "heavy_head", "marble_gaze"]:
+		if id in ["startled_release", "iron_mind", "gaze_vine", "ringing_gaze", "gaze_lift", "heavy_head", "marble_gaze", "evil_eye", "mind_lot", "view_lot"]:
 			# A gaze lens names its harmless crossing "passed". It must continue
 			# through this teammate, without a brow strike or moving the ally.
-			var crossed: Dictionary = c._turned
+			var lens: Node = c.actor if id in ["mind_lot","view_lot"] else c
+			if not t.check(is_instance_valid(lens) and lens.source==c.source and lens.cast_id==c.cast_id and lens.trial_id==c.trial_id,"actual installed viewer"):
+				await Kit.close(self,m)
+				return
+			var crossed: Dictionary = lens._turned
 			var struck: Dictionary = c.struck
 			var start := f.torso.global_position
 			await Kit.steps(self, HZ)
