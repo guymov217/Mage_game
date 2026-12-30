@@ -164,10 +164,21 @@ func test_removing_the_cast_preserves_a_later_independent_load() -> void:
 
 func _counter_crown(m: DuelMatch, receipt: Dictionary) -> void:
 	var pen: Caster = m.casters[1]
+	# The hook is an instant ending. Feed the rival's original sheet
+	# once at its actual sample ticks, including the release tick.
+	var rival_pen: CasterInput = m.inputs[1]
+	pen.pool.mana = Tuning.f("mana.max")
+	pen.symbols = BOOK["clear_mind"].duplicate()
+	aim_at(m,m.wizard(0).f.torso.global_position,1)
+	var path: Stroke = pair_stroke(m,BOOK["clear_mind"],"imbue",0.23,0,1)
+	receipt.release_tick = _wall_release_tick(path)
 	var begin := pen.events.size()
-	var guard := await rival_casts(m,BOOK["clear_mind"],"imbue")
+	await draw_wall_grid([rival_pen],[path])
+	var exact := _grid_receipt(rival_pen,path,BOOK["clear_mind"],first_hand,begin,"imbue")
+	t.check(exact,"one paid Clear Mind on the rival's first live stroke")
+	var guard: Node = m.wizard(1).f.get_meta(&"ord_clear_mind",null)
 	var paid := pen.events.slice(begin).filter(func(e: CastEvent): return e.mana_before>e.mana_after or e.blood_debt>0.0)
-	receipt.ok = windy_paid(guard,"clear_mind","imbue") and paid.size()==1 and paid[0]==guard.ev and guard.ev.stroke!=null and guard.source==m.wizard(1).f and guard.ev.caster==m.wizard(1) and guard.home.room.spent(guard.ev) and guard.source.get_meta(&"ord_clear_mind",null)==guard
+	receipt.ok = windy_paid(guard,"clear_mind","imbue") and exact and guard==pairs_of(m).last and paid.size()==1 and paid[0]==guard.ev and guard.ev.stroke!=null and guard.source==m.wizard(1).f and guard.ev.caster==m.wizard(1) and guard.home.room.spent(guard.ev) and guard.source.get_meta(&"ord_clear_mind",null)==guard
 	receipt.done = true
 
 
@@ -185,12 +196,9 @@ func test_the_load_cannot_follow_a_different_camera_or_survive_a_clear_mind() ->
 		return
 	# Draw the defense before the brow is hit. Release its real hook
 	# during the load, while the cameras still belong to their own seats.
-	m.casters[1].symbols = BOOK["clear_mind"].duplicate()
-	aim_at(m,m.wizard(0).f.torso.global_position,1)
-	var preview := pair_stroke(m,BOOK["clear_mind"],"imbue",0.23,0,1)
 	var receipt := {"done":false,"ok":false,"released":false}
 	_counter_crown(m,receipt)
-	await Kit.steps(self,maxi(6,_wall_release_tick(preview)-68))
+	await Kit.steps(self,maxi(6,int(receipt.release_tick)-68))
 	aim_at(m,f.torso.global_position)
 	await tap(m.court,ci.wand_hand())
 	var c: Node = pairs_of(m).last
