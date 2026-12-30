@@ -129,7 +129,9 @@ func _under(f: Fighter,_p: VoxelPart,site: Dictionary) -> void:
 		var at: Vector3 = site.foot
 		if not at.is_finite() or not _supported(at) or not sees(at+UP*0.12,f.torso.global_position):
 			return
-		q = {"at":at,"r":Tuning.f("alchemy.disc_m"),"k":1.0,"single":0,"t":age,"seen":{},"frozen":false}
+		# Match the shared field contract so bots see the same edge as the foot sweep.
+		var radius := Tuning.f("alchemy.disc_m")
+		q = {"at":at,"r":radius,"radius":radius,"k":1.0,"single":0,"t":age,"seen":{},"frozen":false}
 		fields.append(q)
 		present(q)
 	elif q not in fields:

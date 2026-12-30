@@ -1405,6 +1405,22 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 							or _closed_ring_join(pts, cum, total, int(hy["cut"])) >= 0 \
 							or (int(hy.get("speed_cut", -1)) == int(hy.cut) - 1 and _crossed_bars(corners, pts, int(hy.cut)))):
 					continue
+				# A fast outer loop can hide the last foot of an open arch.
+				# If the launch point is already a ring candidate, compare it
+				# normally when the pen speeds up into a separate full turn.
+				if hy.ending == "nova" and hyps[0].ending == "nova" and k0 > f.first_k \
+						and inner_stops.is_empty() and f.final_hold < _beam_hold and lead_loops == 0 \
+						and lead_sr.get("label","") == "omega" and float(lead_sr.score) < 0.80 \
+						and sj >= 8 and absi(int(hy.cut) - sj) <= 1 and int(hy.cut) > c2 and int(hy.cut) < n - 9:
+					var join_at := int(hy.cut)
+					var rim := pts.slice(join_at)
+					var arch_pts: PackedVector2Array = hy.gpts
+					if cum[join_at] - cum[c2] >= 0.03 * cum[c2] and cum[join_at+1] - cum[join_at] >= _jump * (cum[join_at] - cum[join_at-1]) \
+							and _rings(pts, join_at) and not _curls_on(pts, join_at) and _final_loop(rim, NOVA_FINAL_LOOP_DEG) >= 0 \
+							and _clears(rim, _bbox(arch_pts)) and _encloses(rim, arch_pts):
+						var full_arch := _search(arch_pts, syms, opts, strict)
+						if full_arch.label == "omega" and float(full_arch.score) >= maxf(0.90, float(lead_sr.score) + _nova_deep_gain):
+							continue
 				# A return across the second sign can accelerate a sample before
 				# its outermost point. Keep the adjacent, straighter wall exit
 				# for normal scoring when the first cut just missed the bar.
