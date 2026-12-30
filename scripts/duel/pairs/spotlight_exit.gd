@@ -35,7 +35,7 @@ func _enemy(f: Fighter) -> bool:
 func _exit_for(f: Fighter, base: Vector3) -> Dictionary:
 	var reach := Tuning.f("space.max_range")
 	var high := Tuning.f("combo.spotlight_exit.offset_m")
-	var nearest := spec.form=="wall" or Tuning.value("combo.spotlight_exit.pick")=="nearest"
+	var nearest: bool = spec.form=="wall" or Tuning.value("combo.spotlight_exit.pick")=="nearest"
 	for row: Dictionary in Lights.brightest(self,f.torso.global_position,reach,nearest):
 		var at := ground(row.at,reach)
 		if not at.is_finite() or absf(at.y-base.y)>0.22 or base.distance_to(at)>reach or not sees(row.at,at+UP*0.12):
