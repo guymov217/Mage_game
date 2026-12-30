@@ -73,8 +73,18 @@ func _within(f: Fighter) -> bool:
 	return true
 
 
+# The hunter waiting under a Rune is itself solid world geometry.
+# Keep the ordinary ground mask, depth and slope for everything else.
+func _target_ground(pet: Pet,point: Vector3) -> Vector3:
+	var reach := maxf(3.0,home.room.drop_m())
+	var skip: Array[RID] = [pet.get_rid()]
+	var query := PhysicsRayQueryParameters3D.create(point+UP*0.25,point-UP*reach,MASK,skip)
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	return hit.position if not hit.is_empty() and (hit.normal as Vector3).y>0.5 else Vector3.INF
+
+
 func _warn(pet: Pet,f: Fighter) -> void:
-	var at := ground(f.torso.global_position)
+	var at := _target_ground(pet,f.torso.global_position)
 	if spec.form=="rune" and "--diag-cases-only" in OS.get_cmdline_user_args():
 		var point := f.torso.global_position
 		var ray := PhysicsRayQueryParameters3D.create(point+UP*0.25,point-UP*maxf(3.0,home.room.drop_m()),MASK)
