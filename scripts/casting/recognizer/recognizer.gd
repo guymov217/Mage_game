@@ -1492,15 +1492,31 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 		# Keep an independent flick, including a faster collinear one.
 		if seven > 0 and k0 > f.first_k and best.kind == "burst" and sj < 0 \
 				and corners.size() == 1 and int(corners[0].i) == seven and int(lp.loops) == 0 \
-				and hy.kind == "along" and hy.ending == "bolt" and int(hy.cut) > seven \
+				and hy.kind in ["along", "fixed"] and hy.ending == "bolt" and int(hy.cut) > seven \
 				and sr.label == sr0.label and float(hy.cue) < _lead_cue:
 			var top_bar := pts[seven] - pts[0]
 			var end_depth := top_bar.cross(pts[-1] - pts[0]) / top_bar.length_squared()
 			var cut_depth := top_bar.cross(pts[int(hy.cut)] - pts[0]) / top_bar.length_squared()
 			var leg_s: float = P.ts[-1] - P.ts[hy.cut]
-			if absf(end_depth - 1.0) <= _bow and cut_depth < 1.0 - _bow and leg_s > 0.0 \
-					and total - cum[hy.cut] < _jump * glyph_speed * f.h * leg_s:
-				continue
+			if absf(end_depth - 1.0) <= _bow and cut_depth < 1.0 - _bow and leg_s > 0.0:
+				var pace_limit: float = _jump * glyph_speed * f.h
+				if hy.kind=="along" and total - cum[hy.cut] < pace_limit * leg_s:
+					continue
+				# The fixed trailing window and the aligned one may
+				# straddle the same speed peak by a sample. Never turn
+				# a sustained flick into the end of the descending leg.
+				var peak := int(hy.cut)
+				if hy.kind=="fixed":
+					for other: Dictionary in hyps:
+						if other.kind=="along" and other.ending=="bolt" and int(other.cut)==peak+1 and float(other.cue)<_lead_cue:
+							peak+=1
+							break
+				var after := peak+1
+				if (hy.kind=="along" or peak>int(hy.cut)) and after + 3 < n and cum[after] - cum[peak] >= pace_limit * (P.ts[after] - P.ts[peak]):
+					var remaining: float = P.ts[-1] - P.ts[after]
+					if remaining >= leg_s * 0.5 and total - cum[after] < pace_limit * remaining \
+							and total - cum[seven] < pace_limit * (P.ts[-1] - P.ts[seven]):
+						continue
 		# On a complete zigzag a final tooth can look like a Bolt or a Raise.
 		# Require a complete sign and an unaccelerated last stroke.
 		if k0 > f.first_k and best.kind == "burst" and hy.ending in ["raise", "bolt"] and sj < 0 \

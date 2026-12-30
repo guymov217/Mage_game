@@ -335,12 +335,6 @@ func forms_on_a_man(ids: Array) -> void:
 
 
 func _form(id: String, form: String) -> void:
-	if "--diag-cases-only" in OS.get_cmdline_user_args():
-		var fx_focus := OS.get_environment("ORDAN_FX_FORMS").split(",",false)
-		var fx_key := id+"/duel/"+form
-		if not fx_focus.is_empty() and fx_key not in fx_focus:
-			return
-		print("FX_FORM ",fx_key)
 	if form=="imbue" and id in ["volatile", "patchwork", "lucky_prop", "spinning_prop", "carousel", "flip_drop", "steel_disc", "springboard", "ceiling_drop", "twin_fall", "orb_wheel", "light_lot", "pull_chain", "tall_strike", "gold_trail", "gold_press", "live_conductor", "spark_skip", "prismatic_chain", "charged_lots", "sinker", "iron_press", "gate_latch", "twin_clasp", "rebel_plate", "iron_guard", "scrap_lots", "pilgrim_iron", "tidal_joint", "falling_star", "glance", "silvering", "light_puppet", "lamp_guard", "spectrum_lot", "white_blink", "knee_root", "timber_fall", "bark_boots", "living_pier", "rooted_guard", "hedge_charge", "soil_lot", "running_lot", "heavy_head", "pink_ripple", "marble_gaze", "mercury_cuff", "evil_eye", "unwatched", "mind_lot", "view_lot", "double_beat", "fault_bell", "chime_lane", "bell_shirt", "dance", "prop_blast", "tone_lot", "last_crash", "ash_newt", "hearth_hound", "firewild"]:
 		await _live_clasp(id)
 		return
@@ -850,12 +844,6 @@ func forms_on_a_beast(ids: Array) -> void:
 		for form: String in Pairs.forms_of(BOOK[id]):
 			if form in ["bolt", "imbue"]:      # (the Bolt has its own tests; a Mantle answers whoever strikes its owner)
 				continue
-			if "--diag-cases-only" in OS.get_cmdline_user_args():
-				var fx_focus := OS.get_environment("ORDAN_FX_FORMS").split(",",false)
-				var fx_key := id+"/beast/"+form
-				if not fx_focus.is_empty() and fx_key not in fx_focus:
-					continue
-				print("FX_FORM ",fx_key)
 			var d := await _room_for_ending(id,form)
 			var a: Creature = d.active[0]
 			var way := (d.player() - a.pos()).slide(UP).normalized()
