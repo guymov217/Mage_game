@@ -97,8 +97,14 @@ func _wind_gap(c: Node, me: Fighter, f: Fighter, close: bool, label: String) -> 
 
 
 func _wind_cloth(id: String, close: bool, measure: bool) -> void:
-	var m := await lab_match(BOOK[id], {"foe": "still"} if measure else {})
-	await lane(m, 1.61 if close else 5.0, 5.0)
+	# Draw before contact on the same open lane as the live bolt
+	# sweep, then close the gap for the two consecutive strikes.
+	var options := {"foe":"still","pairs_both_seats":true} if id=="last_crash" else ({"foe":"still"} if measure else {})
+	var m := await lab_match(BOOK[id],options)
+	if id=="last_crash":
+		await lane(m,4.9,5.93)
+	else:
+		await lane(m, 1.61 if close else 5.0, 5.0)
 	var f := m.wizard(1).f
 	var me := m.wizard(0).f
 	if id=="last_crash":
@@ -120,6 +126,8 @@ func _wind_cloth(id: String, close: bool, measure: bool) -> void:
 			_arc_stance(f,foot_of(me)+Vector3.RIGHT*1.43)
 			await Kit.steps(self,9)
 			var rolled: Node = c.actor
+			if is_instance_valid(rolled):
+				print("PRESSURE_ROLL ", c.roll_ids, " gap=", me.torso.global_position.distance_to(f.torso.global_position), " coat=", c.coat, " live=", rolled.get_parent()==c, " serial=",rolled.cast_id==c.cast_id, " trials=",rolled.trial_id==c.trial_id)
 			if not t.check(is_instance_valid(rolled) and rolled.source==me and rolled.get_parent()==c and rolled.cast_id==c.cast_id
 					and rolled.trial_id==c.trial_id and rolled.spec.subject=="sound" and rolled.spec.payload=="sound" and c.coat>0.0
 					and is_instance_valid(rolled.brushes(f,me.torso.global_position,float(rolled.cfg.coat_m))),"the paid pressure mantle is in reach before either hit"):

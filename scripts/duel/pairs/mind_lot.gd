@@ -119,6 +119,21 @@ func _memory_frame(out: Array,at: Vector3,side: Vector3,span: float) -> void:
 		Etch.line(out,leaf,leaf+across*0.34+UP*depth*0.17,w*0.62,PINK,0.65)
 	Etch.line(out,base,fold,w,gold,0.94)
 	out.append(VoxelShape.cube(base,w*1.39,pearl,0.98))
+	# A long peacock quill springs from the binding. A clear shaft
+	# passes outside the pupil. The book never prints the recalled sign.
+	var root := at-side*(span*0.82)-UP*depth*0.33
+	var nib := at-side*(span*0.74)+UP*depth*0.56
+	var plume := at-side*(span*(0.35+lift))+UP*depth*1.46
+	Etch.line(out,root,nib,w*0.85,gold,0.68)
+	Etch.line(out,nib,plume,w*0.87,pearl,0.92)
+	for i: int in 5:
+		var along := float(i)*0.14
+		var a := nib.lerp(plume,along)
+		var b := nib.lerp(plume,along+0.29)
+		var arc := span*(0.14+sin((along+0.13)*PI)*0.13)
+		Etch.line(out,a,b-side*arc,w*0.91,PINK,0.67)
+		Etch.line(out,a,b+side*(arc*0.83),w*0.84,pearl if i%2==0 else gold,0.82)
+	out.append(VoxelShape.cube(plume,w*1.17,pearl,0.99))
 
 
 func _read_panes(out: Array) -> void:

@@ -61,7 +61,7 @@ const SweepCast := preload("res://scripts/duel/pairs/pair_cast.gd")
 
 # UniquePairs adds the paid cast before start(), including instant Novas.
 # Keep the cast's own evidence even when it retires before the sample ends.
-# Soil orders spawn a separate CastEvent and a delayed native actor.
+# Both soil orders and Last Crash spawn a delayed native actor.
 # Retain its real impulse ledger before the first blow and past retirement.
 func _observe_soil_child(node: Node,outer: Node,order: String,form: String,record: Dictionary) -> void:
 	var child := node as SweepCast
@@ -80,6 +80,8 @@ func _observe_soil_child(node: Node,outer: Node,order: String,form: String,recor
 		return
 	var outcome := child.spec.subject+"+"+child.spec.payload
 	if ticket.tickets[0].order!=outcome or outer.roll_ids!=[outcome] or not "_given" in child:
+		return
+	if order=="chaos+sound" and (not outcome.ends_with("+sound") or not is_same(outer.get("_given"),child.get("_given"))):
 		return
 	if not is_finite(child.budget) or child.budget<=0.0 or child.budget>outer.budget+0.001 or child.budget>float(outer.home.room.limits().max_J)+0.001:
 		return
@@ -226,7 +228,10 @@ func _watch_sweep(home: Node, pen: Caster, target: Fighter, id: String, form: St
 		if cast.ev.stroke == null or not home.room.spent(cast.ev):
 			return
 		witness.release = cast.get_instance_id()
-		if not seen_target is Creature and ((id=="soil_lot" and form in ["bolt","burst","nova"]) or (id=="running_lot" and form=="bolt")):
+		# The veiled carrier has no native child when the pen releases.
+		# Observe this same child's contact and charge once it materialises.
+		var delayed_tone := id=="last_crash" and form in ["bolt","beam","wall","rune","raise"]
+		if not seen_target is Creature and (delayed_tone or (id=="soil_lot" and form in ["bolt","burst","nova"]) or (id=="running_lot" and form=="bolt")):
 			var soil := {"plays":0,"budget":0.0,"debited":{},"metered":false,"landed":0.0,"hits":[],"outcome":"","native":0,"cast":-1}
 			witness.account = soil
 			cast.child_entered_tree.connect(_observe_soil_child.bind(cast,subject+"+"+payload,form,soil))
@@ -282,7 +287,7 @@ func _watch_sweep(home: Node, pen: Caster, target: Fighter, id: String, form: St
 					if observed.has("hits"):
 						var owner := int(hit.get_meta(&"rolled_actor",-1))
 						if not observed.metered or owner!=observed.native or not hit.point.is_finite() or hit.part!=String(_p.part_name):
-							t.check(false,"unowned or displaced soil contact")
+							t.check(false,"unowned or displaced rolled contact")
 							return
 						if _res.get("blocked",false) or _res.get("deflected",false) or _res.get("stopped",false) or _res.get("cocoon",false) or _res.get("clot",false):
 							return
@@ -638,9 +643,9 @@ func _form(id: String, form: String) -> void:
 			var impulse: float = account.landed
 			if account.has("hits"):
 				var debit: float = account.debited.get(recipient_id,0.0)
-				t.check(account.metered and not account.hits.is_empty() and account.native!=0 and account.cast>0 and is_finite(debit) and debit>0.0 and debit<=account.budget+0.001,"real soil debit")
+				t.check(account.metered and not account.hits.is_empty() and account.native!=0 and account.cast>0 and is_finite(debit) and debit>0.0 and debit<=account.budget+0.001,"real native debit")
 				t.check(told.get("paid_orders")==1 and told.get("orders")==[account.outcome] and told.get("rolled")==account.outcome and told.get("paid_off")==f and told.has("pressure"),"native outcome paid the struck wizard")
-				print("SOIL_PAID ",JSON.stringify({"actor":id,"form":form,"native":str(account.native),"cast":account.cast,"receiver":str(recipient_id),"hits":account.hits,"impulse":impulse,"debit":debit,"budget":account.budget,"order":account.outcome}))
+				print("CRASH_PAID " if id=="last_crash" else "SOIL_PAID ",JSON.stringify({"actor":id,"form":form,"native":str(account.native),"cast":account.cast,"receiver":str(recipient_id),"hits":account.hits,"impulse":impulse,"debit":debit,"budget":account.budget,"order":account.outcome}))
 			J = account.budget
 			t.check(account.plays==1 and is_finite(impulse) and impulse>0.0 and impulse<=J+0.001,
 				"%s %s one paid native body, landed %.3f of %.3f" % [id,form,impulse,J])
@@ -855,6 +860,10 @@ func forms_on_a_beast(ids: Array) -> void:
 			var a: Creature = d.active[0]
 			var way := (d.player() - a.pos()).slide(UP).normalized()
 			var gap := 2.4 if form in ["nova", "burst"] else 5.0
+			if id=="unwatched" and form in ["beam","wall"]:
+				# On the five-metre line the solid stool reaches cover first.
+				# Use the open approach already used by the radial launches.
+				gap = 2.4
 			if id=="recall" and form=="burst":
 				# Allow the living toad its approach during the stroke and exit chime.
 				gap = float(Tuning.value("lab.recall").blast_m)+0.64
