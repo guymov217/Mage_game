@@ -97,7 +97,44 @@ func retire() -> void:
 	super()
 
 
+# The open folio belongs to a living psychic pane. Its pages are
+# blank, keeping the opponent's spell history private. The real pupil,
+# eyelids, payload and both endpoints stay exactly where the child put them.
+func _memory_frame(out: Array,at: Vector3,side: Vector3,span: float) -> void:
+	var pearl := Color("ffefcc")
+	var gold := Color("ffb660")
+	var w := clampf(0.108*span,0.085,0.174)
+	var depth := minf(span,1.28)
+	var fold := at-UP*(depth*0.78)
+	var base := fold-UP*(depth*0.38)
+	var lift := 0.0 if quiet else sin(age*3.7)*0.057
+	for sign_: float in [-1.0,1.0]:
+		var across := side*(span*sign_)
+		var tip := at+across*0.84-UP*(depth*(0.36+sign_*lift))
+		var heel := tip-UP*depth*0.42
+		Etch.line(out,base,heel,w,gold,0.83)
+		Etch.line(out,heel,tip,w*0.76,pearl,0.69)
+		Etch.line(out,fold,tip,w,pearl,0.93)
+		var leaf := fold.lerp(tip,0.39)-UP*depth*0.17
+		Etch.line(out,leaf,leaf+across*0.34+UP*depth*0.17,w*0.62,PINK,0.65)
+	Etch.line(out,base,fold,w,gold,0.94)
+	out.append(VoxelShape.cube(base,w*1.39,pearl,0.98))
+
+
+func _read_panes(out: Array) -> void:
+	if retired or spec.form!="wall":
+		return
+	for child: Node in _live_plays():
+		if not ("pane" in child) or not (child.pane is Dictionary):
+			continue
+		var window: Dictionary = child.pane
+		if not (window.get("at") is Vector3 and window.get("side") is Vector3) or float(window.get("r",0.0))<=0.0:
+			continue
+		_memory_frame(out,window.at,window.side,float(window.r))
+
+
 func _marks(out: Array) -> void:
+	_read_panes(out)
 	if retired or age>float(cfg.mark_s):
 		return
 	var t := 0.42 if quiet else clampf(age/float(cfg.mark_s),0.0,1.0)

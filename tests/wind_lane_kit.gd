@@ -101,6 +101,9 @@ func _wind_cloth(id: String, close: bool, measure: bool) -> void:
 	await lane(m, 1.61 if close else 5.0, 5.0)
 	var f := m.wizard(1).f
 	var me := m.wizard(0).f
+	if id=="last_crash":
+		# Quote the real pressure roll used by the live incoming Bolt.
+		call("tone_seed",m,"chaos+sound","sound","imbue")
 	if id in ["mind_lot","view_lot"]:
 		call("mind_seed",m,"psychic+chaos" if id=="mind_lot" else "chaos+psychic","light" if id=="mind_lot" else "psychic","imbue")
 	var c := await cast_pair(m, BOOK[id], "imbue", f.torso.global_position, 0.16)
@@ -113,6 +116,15 @@ func _wind_cloth(id: String, close: bool, measure: bool) -> void:
 			# start at 1.61 m before allowing for the wand hand.
 			f.teleport(foot_of(me) + Vector3.RIGHT * 1.29, true)
 			await Kit.steps(self, 9)
+		if id=="last_crash" and close:
+			_arc_stance(f,foot_of(me)+Vector3.RIGHT*1.43)
+			await Kit.steps(self,9)
+			var rolled: Node = c.actor
+			if not t.check(is_instance_valid(rolled) and rolled.source==me and rolled.get_parent()==c and rolled.cast_id==c.cast_id
+					and rolled.trial_id==c.trial_id and rolled.spec.subject=="sound" and rolled.spec.payload=="sound" and c.coat>0.0
+					and is_instance_valid(rolled.brushes(f,me.torso.global_position,float(rolled.cfg.coat_m))),"the paid pressure mantle is in reach before either hit"):
+				await Kit.close(self,m)
+				return
 		if id in ["wild_deck","paper_menagerie"] and close:
 			# The paper animal answers at contact distance. After both
 			# stances settle, put the actual attacker within reach.

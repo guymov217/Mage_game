@@ -343,7 +343,7 @@ func _form(id: String, form: String) -> void:
 	# Keep the same paid contact checks in an ordinary offline room.
 	# The first-seat School Lab owns its own Fire then Beasts Raise.
 	var hound_raise := id=="hearth_hound" and form=="raise"
-	var m: DuelMatch = await lab_match(BOOK[id]) if story and not hound_raise else await _pair_match(id)
+	var m: DuelMatch = await lab_match(BOOK[id]) if story else await duel({"book":BOOK[id]}) if hound_raise else await _pair_match(id)
 	# Feet settle outwards by about 0.6 m per fighter after the spawn warp.
 	# Keep short-range spells near the intended 2.6 m at the actual release.
 	var close_gap := 1.5 if id in ["fire_grasp", "undertow", "ricochet_volley", "whiplash", "rivet", "hook",
@@ -450,7 +450,7 @@ func _form(id: String, form: String) -> void:
 	var perch_wall := perch and form=="wall"
 	# The wet posts arm at 0.47 s, before the half-second entry.
 	# Keep the fighter outside until entry so it cannot erase the first impulse.
-	var pool_wall := form == "wall" and id in ["chime_lane","false_floor","tremor","sawtooth","rain_hedge","own_replay","charged_sleeves","ringing_iron","waking_wood","wall_return","spotlight_exit","wrong_foot","lotus","tuned_wave","steady_hum","red_tide","water_flash","double_beat"]
+	var pool_wall := form == "wall" and id in ["chime_lane","false_floor","tremor","sawtooth","rain_hedge","own_replay","charged_sleeves","ringing_iron","waking_wood","wall_return","spotlight_exit","wrong_foot","lotus","tuned_wave","steady_hum","red_tide","water_flash","double_beat","tone_lot"]
 	if prop_wall or perch_wall or pool_wall:
 		# Begin beyond the prop's reach. A teleport after the first paid
 		# hit would erase its impulse and consume the only contact.
@@ -835,6 +835,10 @@ func _live_clasp(id: String,replay := false) -> void:
 	await Kit.close(self,m)
 
 
+func _room_for_ending(_id: String,_form: String) -> CreatureDirector:
+	return await room("alchemy_toad")
+
+
 ## The same on a beast that walks. What is laid on the floor is laid where it stands.
 func forms_on_a_beast(ids: Array) -> void:
 	for id: String in ids if ONLY == "" else [ONLY]:
@@ -847,7 +851,7 @@ func forms_on_a_beast(ids: Array) -> void:
 				if not fx_focus.is_empty() and fx_key not in fx_focus:
 					continue
 				print("FX_FORM ",fx_key)
-			var d := await room("alchemy_toad")
+			var d := await _room_for_ending(id,form)
 			var a: Creature = d.active[0]
 			var way := (d.player() - a.pos()).slide(UP).normalized()
 			var gap := 2.4 if form in ["nova", "burst"] else 5.0
@@ -1091,13 +1095,27 @@ func distinct_walls(batch: Array) -> void:
 		var m := await _pair_match(id)
 		# Off-axis introductions need a clear landing outside the column row.
 		# Both paid carriers need room for the solid gate, clear of the low bell.
-		var handheld_gate := id in ["iron_guard","lamp_guard","unwatched","evil_eye","dance","prop_blast"]
-		await lane(m, 7.0, 5.93 if handheld_gate or id=="hedge_charge" else (5.0 if id in ["wyrm","size_thief","skater","retriever","mantis","iron_beetle","locked_fold","juggler","fish","mender","shuffle_pack","flanker","gullet","blink_beast"] else 2.6))
-		if id in ["borrowed_coat","lane_spinner","unwatched","evil_eye","dance","prop_blast"] or id=="junk_heap":
-			_approach_stock(m.court,foot_of(m.wizard(0).f),Vector3.RIGHT)
-			await Kit.steps(self,2)
-		var centre := m.wizard(1).f.torso.global_position.slide(UP) - Vector3.RIGHT * 2.0
+		var handheld_gate := id in ["iron_guard","lamp_guard"]
+		var moving_stock := id in ["unwatched","evil_eye","dance","prop_blast"]
+		var patrol := id in ["ash_newt","hearth_hound"]
+		await lane(m, 7.0, 5.93 if handheld_gate or moving_stock or patrol or id in ["hedge_charge","firewild"] else (5.0 if id in ["wyrm","size_thief","skater","retriever","mantis","iron_beetle","locked_fold","juggler","fish","mender","shuffle_pack","flanker","gullet","blink_beast"] else 2.6))
 		var stock_id := 0
+		var starts := []
+		if id in ["borrowed_coat","lane_spinner","junk_heap"] or moving_stock:
+			var here := foot_of(m.wizard(0).f)
+			if id=="dance":
+				# This wall takes timber only on a crossing. Place the loose
+				# stool beside the future wave, outside the aiming line.
+				here = foot_of(m.wizard(1).f)-Vector3.RIGHT*2.85
+			var seat := _approach_stock(m.court,here,Vector3.RIGHT)
+			stock_id = seat.get_instance_id()
+			await Kit.steps(self,2)
+			if moving_stock:
+				t.check(is_instance_valid(seat) and not seat.broken and seat.kind=="wood" and seat.collision_layer!=0,id+" real loose timber before drawing")
+				pairs_of(m).said.connect(func(actor: Node,event: String) -> void:
+					if event=="woke" and actor.spec.form=="wall":
+						starts.append([actor.cast_id,actor.told.woke]))
+		var centre := m.wizard(1).f.torso.global_position.slide(UP) - Vector3.RIGHT * 2.0
 		if id=="hedge_charge":
 			# The camera and the ordinary wizard use a real shrub. Keep the
 			# planting site clear of the bell and take the stock off the lane.
@@ -1155,6 +1173,23 @@ func distinct_walls(batch: Array) -> void:
 			var consumed := "suit" if id=="iron_guard" else "fixture"
 			t.check(c.told.get(consumed)==stock_id and c.told.has("barricade"),id+" raised its own stock, saw "+str(c.told.keys()))
 		await Kit.steps(self, 42)
+		if moving_stock and t.check(is_instance_valid(c),id+" paid stock carrier survived"):
+			if id in ["evil_eye","unwatched"]:
+				t.check(stock_id>0 and starts.has([c.cast_id,stock_id]) and c.told.has("stock"),id+" the marked timber actually woke, saw "+str(c.told.keys()))
+				t.check(c.told.has("caught_eye" if id=="evil_eye" else "quarry"),id+" registered its actual viewer")
+			elif id=="prop_blast":
+				t.check(stock_id>0 and c.prop.get("id",0)==stock_id and c.told.has("lifted") and c.told.has("barricade")
+					and is_instance_valid(c.gate) and c.gate.is_inside_tree() and not c.gate.broken and c.gate.collision_layer!=0
+					and c.gate.get_meta(&"awake_wall",false) and c.gate.global_position.is_equal_approx(c.told.barricade),"the selected timber made the standing sound wall")
+			elif id=="dance":
+				var held_piece := instance_from_id(stock_id) as Breakable
+				t.check(c.told.has("installed") and not c.sites.is_empty() and c.spent.is_empty() and is_instance_valid(held_piece)
+					and not held_piece.broken and held_piece.collision_layer!=0,"the armed beat leaves loose wood in place until an actual crossing")
+		if patrol and is_instance_valid(c):
+			var creature_id := int(c.told.get("appeared",0))
+			var walker: Node3D = instance_from_id(creature_id) as Node3D if creature_id>0 and is_instance_id_valid(creature_id) else null
+			t.check(is_instance_valid(walker) and walker in c.pets and walker.is_inside_tree() and not walker.dead
+				and is_instance_valid(walker.hull) and not walker.hull.disabled,id+" the patrol is a live physical body")
 		if id=="hedge_charge" and is_instance_valid(c):
 			t.check(stock_id!=0 and c.told.get("timber")==stock_id and c.prop.get("id")==stock_id and c.living and c.told.get("plant",false),"the selected living plant paid for this wall")
 			t.check(c.told.has("barricade") and not c.told.has("occupied") and is_instance_valid(c.gate)
@@ -1170,7 +1205,18 @@ func distinct_walls(batch: Array) -> void:
 			await Kit.close(self, m)
 			continue
 		var cubes := []
-		c.paint(cubes)
+		if id=="firewild":
+			# The hedge is drawn by GrowthArt in the normal viewport. The
+			# headless engine omits its visual child, not its living graph.
+			var roots: Node3D = c.roots
+			if t.check(is_instance_valid(roots) and roots.get_parent()==c and not roots.pos.is_empty() and roots.omit==c.source,"a real growing Firewild hedge"):
+				var renderer := preload("res://scripts/duel/pairs/growth_art.gd").new()
+				renderer.growth = roots
+				for joint: int in roots.pos.size():
+					renderer._bark(cubes,joint)
+				renderer.free()
+		else:
+			c.paint(cubes)
 		if id in ["left_behind", "false_cover"]:
 			# The real stone face is a separate Breakable mesh. Reuse its
 			# exact local cubes and pose alongside the cast's painted copies.

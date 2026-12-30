@@ -255,8 +255,19 @@ func _crowded(id: String) -> void:
 		await shut(d)
 		return
 	var axis := near_.brain.gaze_axis().slide(UP).normalized()
-	f.teleport(near_.pos().slide(UP) + axis * 1.09, true)
-	await Kit.steps(self, 3)
+	# A waiting animal sweeps from the previous shoulder position.
+	# One long test warp evicts it before the actual attacker is present.
+	var start := foot_of(f)
+	var end := near_.pos().slide(UP)+axis*1.09
+	var pieces := maxi(1,ceili(start.distance_to(end)/0.64))
+	for i: int in pieces:
+		f.teleport(start.lerp(end,float(i+1)/float(pieces)),true)
+		await Kit.steps(self,2)
+	if not t.check(is_instance_valid(c) and c.coat>0.0 and c.pets.size()==1 and is_instance_valid(c.pets[0])
+			and c.pets[0].waiting and c.pets[0].get_meta(&"raised_by",-1)==f.get_instance_id() and not c.told.has("blocked")
+			and not c.told.has("shed") and w.struck.is_empty() and not w.affected,id+" live companion reaches its wearer before the real strike"):
+		await shut(d)
+		return
 	var enemy := d.spawn("alchemy_toad", d.player().slide(UP) + UP * near_.pos().y + axis * 1.43)
 	await Kit.steps(self, 2)
 	if not t.check(is_instance_valid(enemy) and enemy != near_ and enemy.alive and near_.alive and d.active.has(near_)

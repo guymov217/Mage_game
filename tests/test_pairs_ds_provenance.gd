@@ -169,6 +169,16 @@ func _credit_contact(d: CreatureDirector,w: Dictionary,credit: Dictionary) -> vo
 		var proxy: VoxelPart = part[0]
 		if not is_instance_valid(proxy) or proxy.fighter!=f or proxy.missing or proxy.severed or event.part!=String(proxy.part_name):
 			return
+		if credit.id=="prop_blast":
+			# The bench is the physical carrier. Its paid payload, Sound,
+			# is the school carried on the actual struck limb.
+			var piece_id := int(actor.prop.get("id",0))
+			if actor.spec.subject!="animation" or actor.spec.payload!="sound" or piece_id<=0 or event.get_meta(&"origin_piece",0)!=piece_id:
+				return
+			if actor.mode not in ["boom","ring","shatter"] or event.get_meta(&"instrument","")!=actor.mode:
+				return
+			credit.instrument = actor.mode
+			credit.piece = piece_id
 		credit.original=event
 		credit.receiver=f.get_instance_id()
 		credit.surface=proxy
@@ -250,7 +260,8 @@ func _rider(notes: Dictionary,credit: Dictionary,uid: int,coat: bool) -> bool:
 		"bell_shirt":
 			return hit.school=="alchemy"
 		"prop_blast":
-			return hit.school=="animation" and int(hit.get_meta(&"origin_piece",0))!=0 and hit.has_meta(&"instrument")
+			return hit.school=="sound" and int(hit.get_meta(&"origin_piece",0))==credit.get("piece",-1) \
+				and hit.get_meta(&"instrument","")==credit.get("instrument","uncredited") and notes.get("material")==credit.instrument and notes.has(credit.instrument)
 		"dance":
 			return hit.school=="sound" or (hit.school=="animation" and int(hit.get_meta(&"origin_piece",0))!=0)
 		"ash_newt","hearth_hound":
@@ -393,6 +404,29 @@ func _guarded_credit(id: String) -> void:
 	await Kit.steps(self, 22)
 	watch.debt_before = cs.pool.blood_debt_total
 	var before := cs.events.size()
+	if id=="tone_lot":
+		# Immediate paid interception retires the actor in start(). Verify
+		# identity, price and roll on the live node, then verify the same
+		# event in the final pen ledger, plus the empty post-Ward contacts.
+		var seen := []
+		pairs_of(m).said.connect(func(actor: Node,event: String) -> void:
+			if event!="ward" or actor.source!=m.wizard(1).f:
+				return
+			var valid: bool = not watch.is_empty() and watch.release==actor.get_instance_id() and int(watch.before)>0 \
+				and _mana(actor,id,"bolt",cs,watch) and actor.ev.caster==m.wizard(1) and DuelWard.held(m.wizard(0)) \
+				and actor.ticket.origin==spec_key and actor.ticket.tickets[0].id==wanted
+			seen.append({"valid":valid,"event":actor.ev,"notes":actor.told}))
+		await rival_casts(m,BOOK[id])
+		var releases := cs.events.slice(before).filter(func(e: CastEvent):return e.blood_debt>0.0 or e.mana_before>e.mana_after)
+		t.check(seen.size()==1 and seen[0].valid and releases.size()==1 and releases[0]==seen[0].event and seen[0].notes.has("ward")
+			and DuelWard.held(m.wizard(0)),id+" exact opposing hand, one paid quote and frontal Ward at release")
+		ci.unpress(1-ci.wand_hand())
+		await Kit.steps(self,3*HZ)
+		t.check(pane.strikes.size()==first+1 and float(pane.strikes[first].cost)>0.0,id+" one real frontal Ward payment")
+		t.check(seen.size()==1 and _no_body_rider(seen[0].notes) and not watch.struck.has(watch.target)
+			and not watch.landed and not watch.affected and events.is_empty(),id+" no strike after lowering the Ward")
+		await Kit.close(self,m)
+		return
 	var c := await rival_casts(m, BOOK[id])
 	var paid := cs.events.slice(before).filter(func(e: CastEvent): return e.blood_debt > 0.0 or e.mana_before > e.mana_after)
 	if t.check(not watch.is_empty() and _mana(c, id, "bolt", cs, watch) and paid.size() == 1

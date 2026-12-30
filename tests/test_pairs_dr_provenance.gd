@@ -199,7 +199,8 @@ func _wood(yard: Node,at: Vector3) -> void:
 
 func _supply(d: CreatureDirector,a: Creature) -> void:
 	var to: Vector3 = (d.player()-a.pos()).slide(UP).normalized()
-	_wood(d.yard,d.player().slide(UP)+to.cross(UP)*1.17)
+	# Use the three original open side positions from the moving-toad lane.
+	# An extra near-caster chair makes the second bench a blocker.
 	for step: float in [1.31,2.63,4.83]:
 		_wood(d.yard,a.pos()+to*step+to.cross(UP)*1.12)
 	await Kit.steps(self,2)
@@ -298,7 +299,12 @@ func _crowded(id: String) -> void:
 	if not _paid_in_room(d, c, w, id, "imbue"):
 		await shut(d)
 		return
+	# lasting counts floor zones, not worn sleeves. Require a live,
+	# owned Imbue in this exact encounter before exposing the attacker.
 	var active: bool = c.lasting
+	if id in ["evil_eye","unwatched"]:
+		active = c.is_inside_tree() and not c.retired and c.home==pairs_in(d) and c in c.home.casts \
+			and c.spec.form=="imbue" and c.source==f and c.cast_id==c.ev.get_meta(&"unique_pair",-1) and not c.told.has("shed")
 	if not t.check(active and c.coat > 0.0 and not w.affected and w.struck.is_empty(), id + " ready for a blow"):
 		await shut(d)
 		return
@@ -393,6 +399,29 @@ func _guarded_credit(id: String) -> void:
 	await Kit.steps(self, 22)
 	watch.debt_before = cs.pool.blood_debt_total
 	var before := cs.events.size()
+	if id in ["mind_lot","view_lot"]:
+		# Immediate paid interception retires the actor in start(). Verify
+		# identity, price and roll on the live node, then verify the same
+		# event in the final pen ledger, plus the empty post-Ward contacts.
+		var seen := []
+		pairs_of(m).said.connect(func(actor: Node,event: String) -> void:
+			if event!="ward" or actor.source!=m.wizard(1).f:
+				return
+			var valid: bool = not watch.is_empty() and watch.release==actor.get_instance_id() and int(watch.before)>0 \
+				and _mana(actor,id,"bolt",cs,watch) and actor.ev.caster==m.wizard(1) and DuelWard.held(m.wizard(0)) \
+				and actor.ticket.origin==spec_key and actor.ticket.tickets[0].id==wanted
+			seen.append({"valid":valid,"event":actor.ev,"notes":actor.told}))
+		await rival_casts(m,BOOK[id])
+		var releases := cs.events.slice(before).filter(func(e: CastEvent):return e.blood_debt>0.0 or e.mana_before>e.mana_after)
+		t.check(seen.size()==1 and seen[0].valid and releases.size()==1 and releases[0]==seen[0].event and seen[0].notes.has("ward")
+			and DuelWard.held(m.wizard(0)),id+" exact opposing hand, one paid quote and frontal Ward at release")
+		ci.unpress(1-ci.wand_hand())
+		await Kit.steps(self,3*HZ)
+		t.check(pane.strikes.size()==first+1 and float(pane.strikes[first].cost)>0.0,id+" one real frontal Ward payment")
+		t.check(seen.size()==1 and _no_body_rider(seen[0].notes) and not watch.struck.has(watch.target)
+			and not watch.landed and not watch.affected and events.is_empty(),id+" no strike after lowering the Ward")
+		await Kit.close(self,m)
+		return
 	var c := await rival_casts(m, BOOK[id])
 	var paid := cs.events.slice(before).filter(func(e: CastEvent): return e.blood_debt > 0.0 or e.mana_before > e.mana_after)
 	if t.check(not watch.is_empty() and _mana(c, id, "bolt", cs, watch) and paid.size() == 1

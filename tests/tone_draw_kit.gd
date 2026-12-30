@@ -71,10 +71,18 @@ func tone_ward(id: String,key: String) -> void:
 	var hits := gravity_hits(m,m.wizard(0).f,key)
 	ci.press(1-ci.wand_hand())
 	await Kit.steps(self,22)
-	var c := await rival_casts(m,BOOK[id])
-	if windy_paid(c,id,"bolt"):
-		var notes: Dictionary = c.told
-		await Kit.steps(self,HZ)
-		t.check(notes.has("ward") and hits.is_empty() and not notes.has("pressure"),"a real facing Ward stops this ordered child")
+	# A facing Ward can end the cast in start(). Read the real actor
+	# at interception rather than looking up a freed node after pen-up.
+	var struck := []
+	var pen: Caster = m.casters[1]
+	var first := pen.events.size()
+	pairs_of(m).said.connect(func(actor: Node,event: String) -> void:
+		if event=="ward" and actor.source==m.wizard(1).f and windy_paid(actor,id,"bolt"):
+			struck.append({"event":actor.ev,"notes":actor.told,"held":DuelWard.held(m.wizard(0))}))
+	await rival_casts(m,BOOK[id])
+	await Kit.steps(self,HZ)
+	var paid := pen.events.slice(first).filter(func(e: CastEvent):return e.blood_debt>0.0 or e.mana_before>e.mana_after)
+	t.check(struck.size()==1 and paid.size()==1 and paid[0]==struck[0].event and struck[0].held and struck[0].notes.has("ward")
+		and hits.is_empty() and not struck[0].notes.has("pressure") and not struck[0].notes.has("paid_off"),"a real facing Ward stops this ordered child")
 	ci.unpress(1-ci.wand_hand())
 	await Kit.close(self,m)

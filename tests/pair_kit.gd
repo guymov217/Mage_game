@@ -212,9 +212,9 @@ func rival_casts(m: DuelMatch, symbols: Array, form := "bolt", limb := "") -> No
 			break
 	ci.unpress(ci.wand_hand())
 	await frames(1)
-	# Imbue fires on pen release. A previous actor or the other
+	# Some endings fire on pen release. A previous actor or the other
 	# wizard's cast can never stand in for this rival's hook.
-	if form == "imbue" and not ci.charged():
+	if form in ["imbue","burst"] and not ci.charged():
 		var paid: CastEvent = m.casters[1].last_event
 		var actors := pairs_of(m)
 		if paid != null and paid != before and paid.spec != null and paid.spec.form == form and paid.mana_after < paid.mana_before:

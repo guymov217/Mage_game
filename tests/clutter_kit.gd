@@ -10,6 +10,16 @@ func lane(m: DuelMatch,gap := 10.0,z := 2.6) -> void:
 	await Kit.steps(self,2)
 
 
+var _separate_stools := false
+
+
+func _room_for_ending(id: String,form: String) -> CreatureDirector:
+	_separate_stools = id=="unwatched" and form in ["beam","wall"]
+	var d := await room("alchemy_toad")
+	_separate_stools = false
+	return d
+
+
 func room(key: String) -> CreatureDirector:
 	var d := await super(key)
 	var shape := BoxShape3D.new()
@@ -17,7 +27,11 @@ func room(key: String) -> CreatureDirector:
 	var at: Vector3 = d.active[0].pos()
 	var to: Vector3 = (d.player()-at).slide(UP).normalized()
 	for step: float in [1.31,2.63,4.83]:
-		var site := at+to*step+to.cross(UP)*1.12
+		# Three available stools at their original range. The middle
+		# one stood directly across the long launch and blocked it.
+		# Wall sends two real hulls, each with a separate approach.
+		var side := -1.12 if _separate_stools and is_equal_approx(step,2.63) else 1.12
+		var site := at+to*step+to.cross(UP)*side
 		var b := Breakable.make(d.yard,"ac_low_wall","wood",site,0.0,shape,UP*0.36,[],{},false,0.31)
 		b.has_chunk_model = false
 	await Kit.steps(self,2)

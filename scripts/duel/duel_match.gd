@@ -482,6 +482,8 @@ func _duellists(rs: int) -> void:
 		if book is Array and not book.is_empty() and not rector and not opts.get("cup", false):
 			for cs: Caster in casters:
 				cs.symbols = book.filter(func(sym): return not GlyphBank.school_entry(sym).is_empty())
+				# Offline book only. The Lab keeps its separate Fire + Beasts lesson.
+				cs.hearth_raise = cs.symbols.has("M") and cs.symbols.has("claws")
 		load("res://scripts/duel/pairs/unique_pairs.gd").attach_books(court, casters)
 	DuelWard.install_hooks()
 

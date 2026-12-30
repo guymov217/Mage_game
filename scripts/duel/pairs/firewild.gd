@@ -68,6 +68,10 @@ func _scorch_feet() -> void:
 				break
 			var hit := strike(f,p,at,d,budget*float(cfg.fire_k)/float(cfg.licks_max),"fire","burn",float(cfg.lick_heat)*float(share.get("fire",0.0)))
 			if hit!=null:
+				# The first real spark can singe the contacted toe. The
+				# hopping reaction adds no second hit or knockdown.
+				hit.set_meta(&"bone_safe",true)
+				Forms.eats(hit,0.046)
 				burnt[f.get_instance_id()] = 1
 				note("licked",burnt.size())
 			break

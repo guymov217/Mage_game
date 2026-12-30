@@ -118,6 +118,7 @@ var forms_allowed: Array = []
 ## out of the paid history, including the spell that Echo can repeat.
 var unavailable_forms: Array[String] = []
 var earth_spring := false
+var hearth_raise := false
 ## The draft limits execution only. Keep the complete alphabet in read_opts.
 var schools_banned: Array = []
 ## The charged spell's look at the tip (ChargeView: the orb through the VFX, the reticle, the world ghosts); off in silent tests.
@@ -242,7 +243,7 @@ func forms_here() -> Array:
 			continue
 		var gated := form in Grammar.DESIGNED_FORMS and has_meta(&"mark_gate")
 		if (has_meta(StringName(form + "_gate")) if gated else forms_allowed.is_empty() or form in forms_allowed) \
-				or (earth_spring and form == "raise"):
+				or ((earth_spring or hearth_raise) and form == "raise"):
 			out.append(form)
 	return out
 
@@ -820,6 +821,12 @@ func form_allowed(form: String, r: RecognitionResult = null) -> bool:
 		return gate.is_valid() and gate.call(r)
 	if forms_allowed.is_empty() or forms_allowed.has(form):
 		return true
+	# Only the ordered hound in an explicitly selected local book.
+	# Neither a single-school Raise nor a pit inherits this power.
+	if hearth_raise and form=="raise" and r!=null and r.ending==form and not r.echo and r.glyphs.size()==2:
+		return Grammar.school_of(r.subject())=="fire" and Grammar.school_of(r.payload())=="beasts" \
+			and r.subject().polarity==RecognitionResult.Polarity.NORMAL and r.payload().polarity==RecognitionResult.Polarity.NORMAL \
+			and Grammar.judge_quality(r,ctx)==RecognitionResult.Quality.CLEAN
 	# Parties admit one extra drawing. Keep pits, mixtures, Echoes and
 	# the other schools' Raise forms outside this exception.
 	return earth_spring and form == "raise" and r != null and r.ending == form \
