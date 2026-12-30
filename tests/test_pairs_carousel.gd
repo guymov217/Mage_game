@@ -90,7 +90,7 @@ func test_an_ally_is_not_an_orbit_anchor() -> void:
 
 
 func test_a_screen_costs_one_existing_physical_fragment() -> void:
-	var m := await duel()
+	var m := await lab_match(BOOK[ID],{"foe":"still"})
 	await lane(m,6.17,5.0)
 	var f := m.wizard(1).f
 	var c := await cast_pair(m,BOOK[ID],"imbue",f.torso.global_position)
@@ -114,7 +114,7 @@ func test_a_screen_costs_one_existing_physical_fragment() -> void:
 
 
 func test_the_same_screen_cannot_reuse_a_spent_stone_or_steal_one_from_another_cast() -> void:
-	var m := await duel()
+	var m := await lab_match(BOOK[ID],{"foe":"still"})
 	await lane(m,6.17,5.0)
 	var f := m.wizard(1).f
 	var c := await cast_pair(m,BOOK[ID],"imbue",f.torso.global_position)

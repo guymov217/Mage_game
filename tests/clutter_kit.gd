@@ -26,8 +26,8 @@ func room(key: String) -> CreatureDirector:
 
 func _moving(id: String, order: String) -> void:
 	var m := await lab_match(BOOK[id])
-	await lane(m,5.6,5.93 if id=="steered_prop" else 5.0)
-	if id=="steered_prop":
+	await lane(m,5.6,5.93 if id in ["steered_prop","ceiling_drop"] else 5.0)
+	if id in ["steered_prop","ceiling_drop"]:
 		_approach_stock(m.court,foot_of(m.wizard(0).f),Vector3.RIGHT)
 	else:
 		_bench(m,foot_of(m.wizard(0).f)+Vector3.BACK*1.07)

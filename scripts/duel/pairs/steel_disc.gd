@@ -66,9 +66,13 @@ func blow(f: Fighter,p: VoxelPart,at: Vector3,d: Vector3,j: float,school: String
 	if h!=null and not q.is_empty():
 		if q.mode in ["train","wheel","slide"]:
 			_park(q)
+		var site := {"q":q,"v":velocity,"at":at}
 		if spec.form=="beam" and q.mode=="tow":
 			q.at = at-d*0.36
-		proof.record(self,h,f,p,before,{"q":q,"v":velocity,"at":at})
+			# The held hand can move the disc before tissue confirms this impact.
+			site["tow_at"] = q.at
+			site["tow_axis"] = q.n
+		proof.record(self,h,f,p,before,site)
 	return h
 
 
@@ -81,11 +85,17 @@ func _bump(f: Fighter,_p: VoxelPart,site: Dictionary) -> void:
 	var q: Dictionary = site.q
 	if q not in gates or q.mode=="fall" or not eligible(f,q.single) or not mobile(f) or RuneTrap.has_status(f,"rooted") or f.holding!=null or not is_instance_valid(f.torso) or f.torso.freeze:
 		return
-	var a := f.torso.global_position
-	if a.distance_to(q.at)>float(q.r)+1.13 or not sees(q.at,a):
-		return
+	var face: Vector3 = q.at
 	var axis: Vector3 = q.n
-	if (a-q.at).dot(axis)<0.0 and absf(axis.y)<0.7:
+	if site.has("tow_at"):
+		if q.mode!="tow" or not is_same(q,gates.front()) or age>=float(q.end) or q.get("spent",false):
+			return
+		face = site.tow_at
+		axis = site.tow_axis
+	var a := f.torso.global_position
+	if a.distance_to(face)>float(q.r)+1.13 or not sees(face,a):
+		return
+	if (a-face).dot(axis)<0.0 and absf(axis.y)<0.7:
 		axis = -axis
 	var closing := maxf(0.0,-axis.dot(site.v))
 	var speed := maxf(closing*Tuning.f("combo.spring_disc.restitution"),float(cfg.kick_mps)*sqrt(spec.power*Tuning.f("combo.payload_share")))

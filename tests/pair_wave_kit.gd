@@ -280,9 +280,21 @@ func _sweep_loss(witness: Dictionary, a) -> bool:
 
 
 ## Every form of `ids` on a man: it moves him, takes matter, and leaves him alive.
+func _fa_diagnostic_form(id: String, kind: String, form: String) -> bool:
+	if not "--diag-cases-only" in OS.get_cmdline_user_args() or not OS.has_environment("ORDAN_FA_FORMS"):
+		return true
+	var key := id + "/" + kind + "/" + form
+	if not key in OS.get_environment("ORDAN_FA_FORMS").split(","):
+		return false
+	print("FA_FORM ", key)
+	return true
+
+
 func forms_on_a_man(ids: Array) -> void:
 	for id: String in ids if ONLY == "" else [ONLY]:
 		for form: String in Pairs.forms_of(BOOK[id]):
+			if not _fa_diagnostic_form(id, "duel", form):
+				continue
 			await _form(id, form)
 
 
@@ -352,7 +364,7 @@ func _form(id: String, form: String) -> void:
 	# its 0.53 m footing check falls on the z=3.5 column itself.
 	# Blink's first flank is 2.27 * sin(0.704) m toward the column.
 	# Its Rune entrant must reach and hold an open stance through the warning.
-	var wide_exit := (id=="prop_drop" and form in ["bolt","beam","wall","rune","raise"]) or (id=="blink_beast" and form=="rune") or (id in ["false_gate","recall"] and form=="nova") or (id=="wound_siphon" and form in ["bolt","beam","burst","raise","rune"]) or (id in ["implosion","pantry_thorns"] and form=="raise")
+	var wide_exit := (id=="patchwork" and form in ["bolt","rune"]) or (id=="ceiling_drop" and form in ["bolt","beam","wall","rune","raise"]) or (id=="prop_drop" and form in ["bolt","beam","wall","rune","raise"]) or (id=="blink_beast" and form=="rune") or (id in ["false_gate","recall"] and form=="nova") or (id=="wound_siphon" and form in ["bolt","beam","burst","raise","rune"]) or (id in ["implosion","pantry_thorns"] and form=="raise")
 	if id=="wound_siphon" and form=="burst":
 		# Meet the middle aperture at its actual travel distance.
 		close_gap = float(Tuning.value("lab.wound_siphon").blast_m)
@@ -390,7 +402,7 @@ func _form(id: String, form: String) -> void:
 	var whole := _voxels(f)
 	var open_before := _open_cells(f)
 	var spot := foot if form in ["rune", "raise"] else (foot - Vector3(1.0, 0, 0) if form == "wall" else f.torso.global_position)
-	var prop_wall := form == "wall" and id in ["giant_prop", "marching_prop", "usurp", "lost_blade", "furniture_door", "iron_coat"]
+	var prop_wall := form == "wall" and id in ["giant_prop", "marching_prop", "usurp", "lost_blade", "furniture_door", "iron_coat", "lucky_prop", "twin_fall"]
 	var perch_wall := perch and form=="wall"
 	# The wet posts arm at 0.47 s, before the half-second entry.
 	# Keep the fighter outside until entry so it cannot erase the first impulse.
@@ -430,6 +442,11 @@ func _form(id: String, form: String) -> void:
 		var stock: Array = call("_two", m)
 		t.check(stock.size()==2 and stock[0]!=stock[1] and stock[0].is_in_group(&"ammo") and stock[1].is_in_group(&"ammo"),
 			id+" "+form+" two real pieces before the cast")
+	if id=="ceiling_drop" and form in ["bolt","beam","wall","rune","raise"]:
+		# Provide a single liftable bench away from the column and from the existing stock.
+		var bench := _approach_stock(m.court,foot_of(me),Vector3.RIGHT)
+		t.check(is_instance_valid(bench) and not bench.broken,id+" "+form+" loose bench")
+		await Kit.steps(self,2)
 	if id in ["borrowed_coat","lane_spinner"] or (id=="junk_heap" and form in ["bolt","beam","wall","raise","rune"]) or (id=="steered_prop" and form in ["rune","raise"]):
 		var collect := foot-Vector3.RIGHT*1.53 if form=="rune" else foot_of(me)
 		_approach_stock(m.court,collect,Vector3.RIGHT)
@@ -593,6 +610,8 @@ func _form(id: String, form: String) -> void:
 			if not witness.is_empty():
 				t.check(witness.affected and witness.struck.has(witness.target) and witness.landed,
 					"%s %s affected this opponent and landed its own blow" % [id, form])
+			if id=="steel_disc" and form=="beam":
+				t.check(told.get("paid_off")==f and told.get("pressure")==recipient_id and _tow_kick(told),id+" beam paid one capped body bank")
 			if id == "fog_troupe":
 				t.check(told.get("pressure") == recipient_id and told.get("paid_off") == f and told.get("scale_hit") == 1.0,
 					"the paid illusion hit recoils on this receiver at unchanged scale")
@@ -615,6 +634,13 @@ func _form(id: String, form: String) -> void:
 	await Kit.close(self, m)
 
 
+func _tow_kick(marks: Dictionary) -> bool:
+	if not marks.get("body_bank") is Vector3:
+		return false
+	var kick: Vector3 = marks.body_bank
+	return kick.is_finite() and kick.length()>0.05 and kick.length()<=Tuning.f("combo.max_push")+0.001
+
+
 ## Both seats draw their own spell. The open lane and the rival's paid water Bolt
 ## are identical for all twelve sleeves. Neither hand injects a queued impact.
 func _live_clasp(id: String) -> void:
@@ -629,7 +655,12 @@ func _live_clasp(id: String) -> void:
 	for wearer: Fighter in [me,f]:
 		var cells := wearer.armor_cells(wearer.by_name.keys())
 		t.check(is_zero_approx(wearer.armor_weight()) and cells.all==0 and cells.on==0,id+" two unarmored wizards")
-	if id in ["lucky_prop","spinning_prop","ceiling_drop","twin_fall"]:
+	if id=="ceiling_drop":
+		# The clutter fixture already stocks the lane. Never stack a second box at the same point.
+		var bench := _approach_stock(m.court,foot_of(me),Vector3.RIGHT)
+		t.check(is_instance_valid(bench) and not bench.broken,id+" Imbue loose bench")
+		await Kit.steps(self,2)
+	elif id in ["lucky_prop","spinning_prop","twin_fall"]:
 		for wearer: Fighter in [me,f]:
 			var shape := BoxShape3D.new()
 			shape.size = Vector3(0.43,0.62,0.46)
@@ -685,6 +716,8 @@ func forms_on_a_beast(ids: Array) -> void:
 		for form: String in Pairs.forms_of(BOOK[id]):
 			if form in ["bolt", "imbue"]:      # (the Bolt has its own tests; a Mantle answers whoever strikes its owner)
 				continue
+			if not _fa_diagnostic_form(id, "toad", form):
+				continue
 			var d := await room("alchemy_toad")
 			var a: Creature = d.active[0]
 			var way := (d.player() - a.pos()).slide(UP).normalized()
@@ -736,6 +769,10 @@ func forms_on_a_beast(ids: Array) -> void:
 					t.check(landed, "%s %s takes matter off the toad with its own contact: %s" % [id, form, marks.keys()])
 					if id == "pinweight":
 						t.check(marks.has("pinned"),form+" pins the wounded creature")
+					if id=="steel_disc" and form=="beam" and landed:
+						# Tissue acceptance is delivered on the following physics step.
+						await until(ceili(HZ*0.21),func():return marks.has("body_bank"))
+						t.check(marks.get("pressure")==witness.target and _tow_kick(marks),id+" beam received its own capped body bank")
 					var report := marks.keys()
 					if id=="falling_lot" and form=="wall":
 						var observed: Dictionary = witness.mouth_book
@@ -854,7 +891,7 @@ func _approach_stock(yard: Courtyard, at: Vector3, axis: Vector3) -> Breakable:
 func from_the_other_seat(ids: Array) -> void:
 	for id: String in ids if ONLY == "" else [ONLY]:
 		var m := await plain({"book": wide()})
-		await lane(m, 5.0 if id == "cross_gust" else 6.0, 5.93 if id=="steered_prop" else (5.0 if id in OPEN_GATE_LANE or id in ["false_gate","recall","material_swap","implosion","plate_pass","ear_boom","rim_vine"] else 2.6))
+		await lane(m, 5.0 if id == "cross_gust" else 6.0, 5.93 if id in ["patchwork","steered_prop"] else (5.0 if id in OPEN_GATE_LANE or id in ["false_gate","recall","material_swap","implosion","plate_pass","ear_boom","rim_vine"] else 2.6))
 		if id in ["borrowed_coat","lane_spinner"] or id=="steered_prop":
 			_approach_stock(m.court,foot_of(m.wizard(1).f),Vector3.LEFT)
 			await Kit.steps(self,2)
@@ -948,6 +985,10 @@ func distinct_walls(batch: Array) -> void:
 					mask[Vector2i(x, y)] = true
 		t.check(mask.size() > 10, id + " has a visible silhouette")
 		for other: String in masks:
+			# A focused rerun keeps its original unmodified comparisons.
+			if "--diag-cases-only" in OS.get_cmdline_user_args() and OS.has_environment("ORDAN_FA_MASKS"):
+				if not (id + "/" + other) in OS.get_environment("ORDAN_FA_MASKS").split(","):
+					continue
 			var prior: Dictionary = masks[other]
 			var common := 0
 			for cell: Vector2i in mask:

@@ -77,7 +77,7 @@ func test_actual_moving_target() -> void:
 
 func test_paid_sleeve_returns_only_to_a_close_real_attacker() -> void:
 	for near: bool in [false,true]:
-		var m := await duel({"seed":brass_seed(ORDER,"water","imbue"),"pairs_both_seats":true})
+		var m := await lab_match(BOOK[ID],{"foe":"still","seed":brass_seed(ORDER,"water","imbue"),"pairs_both_seats":true})
 		await lane(m,5.54,5.0)
 		var me := m.wizard(0).f
 		var f := m.wizard(1).f

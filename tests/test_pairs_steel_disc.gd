@@ -28,7 +28,7 @@ func test_a_moving_rival() -> void:
 
 
 func _face(mode: String) -> void:
-	var m := await duel()
+	var m := await lab_match(BOOK[ID],{"foe":"still"})
 	await lane(m,6.17,5.0)
 	var f := m.wizard(1).f
 	var c := await cast_pair(m,BOOK[ID],"imbue",f.torso.global_position)
@@ -95,7 +95,7 @@ func test_the_body_thump_has_a_capped_follow_through() -> void:
 
 
 func test_the_same_real_fragment_can_bank_only_after_its_carrier_lets_go() -> void:
-	var m := await duel()
+	var m := await lab_match(BOOK[ID],{"foe":"still"})
 	await lane(m,6.17,5.0)
 	var c := await cast_pair(m,BOOK[ID],"imbue",m.wizard(1).f.torso.global_position)
 	if windy_paid(c,ID,"imbue") and t.check(c.gates.size()==1,"one paid guard"):

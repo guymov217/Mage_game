@@ -82,7 +82,7 @@ func test_reversed_alchemy_removes_the_pad() -> void:
 
 
 func test_voluntary_soles_wait_for_a_real_jump() -> void:
-	var m := await duel()
+	var m := await lab_match(BOOK[ID],{"foe":"still"})
 	await lane(m,6.1,5.0)
 	var w := m.wizard(0)
 	var c := await cast_pair(m,BOOK[ID],"imbue",m.wizard(1).f.torso.global_position)

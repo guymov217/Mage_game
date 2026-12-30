@@ -125,7 +125,7 @@ func test_material_table_is_seeded_and_retains_special_responses() -> void:
 
 
 func test_worn_squares_respond_to_real_contacts_then_torn_clothing_drops_the_load() -> void:
-	var m := await duel({"seed":brass_seed(ORDER,"water","imbue")})
+	var m := await lab_match(BOOK[ID],{"foe":"still","seed":brass_seed(ORDER,"water","imbue")})
 	await lane(m,6.47,5.0)
 	var f := m.wizard(0).f
 	t.check(_bare_loadout(f),"ordinary wizard with no protective equipment")
