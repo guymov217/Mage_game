@@ -28,6 +28,8 @@ When a ring surrounds a figure eight, verify both lobes and the separate outer t
 
 For a flower or trap growing from a barrier, verify the roots can reach the floor beside the barrier. Preserve collision with outside cover. Compare the repaired Wall against the other silhouettes in its group and keep unrelated comparisons. Keep the failed gesture recording when a full second glyph is mistaken for part of the ending. Compare the complete glyph with the shorter candidate before changing the recognizer.
 
+Check the room’s allowed forms first when a drawing is recognised correctly and the cast still crumbles. Use the usual room that actually offers the form. Preserve the normal price and the original contact checks.
+
 ## Rules for each completed task
 
 Record the tested revision, results, open failures and next action in the private Git handover. Keep this public guide limited to general instructions. Check for newer commits before writing. Keep all game data, isolated saves, recordings and test caches on the development drive. Never upload them.
