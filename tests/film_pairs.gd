@@ -276,6 +276,7 @@ const FALL := ["ice+gravity","gravity+ice","telekinesis+gravity","gravity+teleki
 const WEATHER := ["water+gravity","gravity+water","earth+gravity","gravity+earth","air+gravity","gravity+air"]
 const FORGE := ["blades+time","time+blades","earth+necromancy","metal+air","fire+gravity","gravity+fire"]
 var _step_in_until := -1
+var _fw_pace := 1.0
 const TAKE_S := 2.6
 const WIDE_S := 1.7
 const REST := 300          ## steps between two takes, picture off
@@ -353,6 +354,8 @@ func _physics_process(_dt: float) -> void:
 				m.inputs[1].move_axis = Vector2(0.0,-1.0) if clock<_step_in_until else Vector2.ZERO
 				return
 			m.inputs[1].move_axis = Vector2(0.0,-1.0 if _fur_backstep else 1.0) if clock<_step_in_until else Vector2.ZERO
+			if _pair_id=="fire+nature" and clock<_step_in_until:
+				m.inputs[1].move_axis = Vector2(0.0,_fw_pace)
 			if _stands and not _cover_profile and not _drawing and not (pairs_of(m) != null and pairs_of(m).blinded(foe.f)):
 				if _pair_id=="gravity+light" and OS.get_environment("PAIR_SCENE") in ["dn_standard","dn_ray"]:
 					aim_at(m,foe.f.torso.global_position.slide(UP)+Vector3.LEFT*0.59,1)
@@ -806,7 +809,7 @@ func _session(id: String, single := -1) -> void:
 			if ap_ray:
 				casts_std = [[syms,"beam","now",2.80 if swim or track or id=="arcane+gravity" else 2.25,"ray","still"]]
 			else:
-				casts_std = [[syms,"bolt","now",3.30 if swim or track else 2.00],[syms,"bolt","now",2.90 if swim or track else 2.00,"close","still"],[syms,"rune" if id in ["water+nature","chaos+space"] else "wall","ahead",4.10 if track else 3.35 if swim else 2.65,"cross","still"]]
+				casts_std = [[syms,"bolt","now",3.30 if swim or track else 2.00],[syms,"bolt","now",2.90 if swim or track else 2.00,"close","still"],[syms,"rune" if id in ["water+nature","chaos+space"] else "wall","ahead",4.10 if track or id=="fire+nature" else 3.35 if swim else 2.65,"cross","still"]]
 			# Firewild also uses the standard two Bolts and charged Wall.
 		if setup:
 			# Separate examples. Never substitute these for the identical
@@ -1170,7 +1173,7 @@ func _session(id: String, single := -1) -> void:
 			if id=="chaos+sound" and casts[0][1]=="wall":
 				gap = 8.28
 			if id=="fire+nature" and id in DRALL_FILM:
-				gap = 6.42 if casts[0][1]=="wall" else (4.06 if casts[0][1]!="beam" else 5.26)
+				gap = 8.28 if casts[0][1]=="wall" else (4.06 if casts[0][1]!="beam" else 5.26)
 			var lane_x := (i-0.5)*gap
 			if id in DPDQ_FILM and casts[0][1]=="beam" and id=="animation+nature":
 				# Give the defender room to absorb the first shove clear of the parapet.
@@ -1485,7 +1488,12 @@ func _session(id: String, single := -1) -> void:
 					# The mine borrows existing speed. Approach with the rival's ordinary input.
 					_step_in_until = clock+roundi(HZ*1.09)
 					await Kit.steps(self,16)
-				if aq_demo and id=="shadow+necromancy" and live.take=="cross":
+				if aq_demo and id=="fire+nature" and live.take=="cross":
+					var spread := float(live.receipt.spec.radius_m)*1.25+0.78
+					var flight: Vector3 = (live.mid-m.wizard(0).tip()).slide(UP)
+					var toward := flight.normalized().rotated(UP,asin(clampf(spread/flight.length(),0.0,1.0)))
+					aim_at(m,live.mid-toward.cross(UP)*spread)
+				elif aq_demo and id=="shadow+necromancy" and live.take=="cross":
 					# The first post finds the one cold limb. Aim the near end
 					# of the row across the runner's path and keep the camera
 					# on that crossing. Only the hunter can claim the ankle.
@@ -18352,7 +18360,8 @@ func _fw_stage(id: String,foe: Fighter,live: Dictionary,feet: Vector3) -> void:
 	if live.take=="cross":
 		live.mid = feet+Vector3.LEFT*(1.62 if id=="gravity+sound" else (3.19 if id=="animation+sound" else 2.61))
 		if id=="fire+nature":
-			live.mid = feet+Vector3.LEFT*2.20
+			live.mid = feet+Vector3.LEFT*1.78
+			_fw_pace = 1.0
 	elif id in FW_EYES:
 		live.aim_arm = foe.head
 	var goal: Vector3 = live.mid if live.take=="cross" else feet
@@ -18533,7 +18542,7 @@ func _fw_front(id: String,c: Node) -> Vector3:
 	if id=="fire+nature":
 		var seed_body := _fw_fire_seed(c)
 		if is_instance_valid(seed_body):
-			return seed_body.global_position
+			return seed_body.pos
 	return Vector3.INF
 
 
@@ -18582,11 +18591,26 @@ func _fw_frame(id: String,c: Node,foe: Fighter,live: Dictionary) -> void:
 		_fw_launch(id,body,live)
 	if live.take=="cross" and live.launched and not live.has("clear") and not live.get("fw_rush",false):
 		var go := 0.057 if id=="gravity+sound" else (0.42 if id=="animation+psychic" else (maxf(0.02,float(live.alarm)-0.22) if id in FW_PETS else maxf(0.79,float(live.alarm))))
+		if id=="fire+nature":
+			go = 1.49
 		if body.age>=go:
 			live.entry = true
 			live.clear = live.hits.is_empty() and not live.has("first_pressure")
 			if live.clear:
-				_step_in_until = clock+roundi(HZ*1.53)
+				_step_in_until = clock+roundi(HZ*(2.36 if id=="fire+nature" else 1.53))
+	if id=="fire+nature" and live.take=="cross" and live.entry and clock<_step_in_until:
+		# Approach the actual overhanging root, then brake. No override
+		# of position, velocity, collision, ignition, limb or accepted hit.
+		var target: Vector3 = live.mid
+		var best := 0.85
+		for point: Vector3 in body.roots.pos:
+			var away := absf(point.z-foe.torso.global_position.z)
+			if away<best and absf(point.x-live.mid.x)<0.85 and point.y<0.18:
+				best = away
+				target = point
+		_fw_pace = clampf((foe.torso.global_position.x-target.x)*1.44,-0.35,1.0)
+		if not live.hits.is_empty():
+			_step_in_until = clock
 	if id in FW_EYES and _vw_turn and live.entry and float(live.before.x)-foe.torso.global_position.x>0.45:
 		_vw_turn = false
 	if id in FW_CHAIR:
