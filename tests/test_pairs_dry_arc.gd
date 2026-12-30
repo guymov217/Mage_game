@@ -58,7 +58,6 @@ func _dry(case_: String) -> float:
 			t.check(hits.is_empty() and notes.has("swallowed") and not notes.has("shock"),"space swallows the carrier before contact")
 		else:
 			span = float(notes.get("shock",0.0))
-			print("DRY_ARC ",case_," span=",span," grounded=",notes.has("grounded")," hits=",hits.size())
 			t.check(span>0.0 and hits.size()==1 and hits[0].h.school=="arcane","one paid dry contact")
 			t.check(notes.has("grounded")== (case_=="earth"),"the half shock needs a real earth counter")
 		if form=="beam":

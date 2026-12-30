@@ -93,7 +93,6 @@ func test_gaps_pass_actual_beam_rays_but_the_body_needs_a_missing_bar() -> void:
 		var notes: Dictionary = c.told
 		if t.check(await until(HZ,func():return notes.has("bars")),"one paid straight-bar cage"):
 			await Kit.steps(self,HZ/3)
-			print("ROOT_RING centre=",notes.centre," bars=",notes.bars," hits=",hits.size())
 			t.check(notes.bars==Tuning.i("combo.arcane_nature.bars") and hits.size()==1,"each bar exists, no separate pinning wound")
 			t.check(initial.distance_to(notes.centre)>0.012 and c.flat_gap(f,notes.centre)<0.73,"centred after the shove")
 			var a: Vector3 = notes.centre+UP*1.1
