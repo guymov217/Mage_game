@@ -220,3 +220,77 @@ func _spring_lane(block: bool,late := false) -> void:
 		t.check(not notes.has("spring_jammed") and hits.size()==2 and hits[1].part==limb
 			and notes.has("rap_point") and hits[1].h.point.is_equal_approx(notes.rap_point),"a nearby wall preserves the real second blow")
 	await Kit.close(self,m)
+
+
+func test_uppercut_in_the_open_and_one_real_hat() -> void:
+	await _prize_fight(false)
+
+
+func test_wall_bank_costs_no_extra_hit_or_down_time() -> void:
+	await _prize_fight(true)
+
+
+func _prize_fight(wall: bool) -> void:
+	var m := await duel()
+	await lane(m,5.87,5.0)
+	var f := m.wizard(1).f
+	await Kit.steps(self,5)
+	var wall_x := 5.34
+	var stone: StaticBody3D
+	if wall:
+		stone = flue_cover(m.court,Vector3(wall_x,1.25,f.torso.global_position.z-0.31),Vector3(0.23,2.5,2.25))
+	var hits := gravity_hits(m,f,ORDER)
+	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position,0.23,1)
+	if not windy_paid(c,ID,"bolt"):
+		await Kit.close(self,m)
+		return
+	var notes: Dictionary = c.told
+	var cast_uid: int = c.get_instance_id()
+	var events := []
+	c.home.said.connect(func(cast_: Node,label: String):
+		if cast_.get_instance_id()==cast_uid and label in ["uppercut","ropes","brim_flip","hat_pop"]:
+			events.append([label,f.down_timer,Engine.get_physics_frames()]))
+	if not t.check(await until(HZ*2,func():return notes.has("tap")) and is_instance_valid(c) and not notes.has("uppercut") and notes.tap==1,"the jab leaves time to scrape off the pin"):
+		await Kit.close(self,m)
+		return
+	var q: Dictionary = c.changes.values()[0]
+	var one := q.duplicate()
+	one.beats = 0
+	one.tap_at = c.age+Tuning.f("combo.turncoat.tap_s")*0.30
+	var two := one.duplicate()
+	two.beats = 1
+	t.check(c._inflate(one)>1.8 and c._inflate(two)>3.0,"the second wind is visibly bigger than the jab")
+	if not t.check(await until(HZ,func():return notes.has("uppercut")),"the paid second punch launches a standing opponent"):
+		await Kit.close(self,m)
+		return
+	var launch: Dictionary = notes.uppercut
+	var origin := Knockback.com(f)
+	var reach := 0.0
+	var lift := 0.0
+	var hat := m.wizard(1).hat
+	var hat_base := hat.body_.global_position if is_instance_valid(hat) and is_instance_valid(hat.body_) else Vector3.ZERO
+	var flip := 0.0
+	var back := 0.0
+	for step in HZ:
+		await Kit.steps(self,1)
+		var travel := Knockback.com(f)-origin
+		reach = maxf(reach,travel.x)
+		lift = maxf(lift,travel.y)
+		if notes.has("ropes"):
+			back = maxf(back,reach-travel.x)
+		if notes.has("brim_flip") and is_instance_valid(hat.body_):
+			flip = maxf(flip,hat.body_.global_position.y-hat_base.y)
+	t.check(hits.size()==3 and hits[2].part==hits[0].part and hits[2].h.point.distance_to(launch.at)<0.06,"the actual final tap on the same part, no bonus attack")
+	t.check(events.filter(func(e):return e[0]=="uppercut").size()==1 and launch.limit<=Tuning.f("combo.max_push") and lift>0.23,"one capped uppercut")
+	if wall:
+		var banks := events.filter(func(e):return e[0]=="ropes")
+		if t.check(banks.size()==1 and notes.has("ropes"),"one solver-confirmed bank off the wall"):
+			t.check(absf(notes.ropes.at.x-(wall_x-0.115))<0.05 and notes.ropes.normal.x < -0.9 and back>0.08,"the throw rebounds off the struck face")
+			t.check(banks[0][1]<events[0][1] and banks[0][2]>events[0][2],"the bank does not reset the down timer")
+	else:
+		t.check(reach>1.5 and not notes.has("ropes"),"a clear lane throws the body forwards without a false wall")
+		if notes.has("brim_flip"):
+			t.check(is_instance_valid(hat.body_) and notes.brim_flip==hat.body_.get_instance_id() and flip>0.5,"the existing dropped hat pops up and spins")
+	t.check(await until(3*HZ,func():return f.state=="stand") and f.alive and hits.size()==3,"the wizard can recover without another hit")
+	print("RINGSIDE ",wall," peak ",Vector3(reach,lift,back)," events ",events," hat ",flip," state ",f.state)
+	await Kit.close(self,m)

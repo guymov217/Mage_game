@@ -6,6 +6,9 @@ const Drive := preload("res://scripts/duel/pairs/prop_drive.gd")
 var rebels := {}
 var hushed := {}
 var raised := {}
+const Ring := preload("res://scripts/duel/party_throw.gd")
+var launched := {}
+var sailing := {}
 
 
 const FacetTrace := preload("res://scripts/duel/pairs/gold_inlay.gd")
@@ -77,7 +80,7 @@ func _quiet(id: int) -> void:
 	note("still",id)
 
 
-func _rap(f: Fighter,p: VoxelPart,where: Vector3,way: Vector3,k: float) -> bool:
+func _rap(f: Fighter,p: VoxelPart,where: Vector3,way: Vector3,k: float,finisher := false) -> bool:
 	if not eligible(f) or not Ferrous.live(f,p) or hushed.has(p.get_instance_id()) or way.is_zero_approx():
 		return false
 	var h := blow(f,p,where,way.normalized(),budget*k*Tuning.f("combo.payload_share"),"animation")
@@ -86,6 +89,8 @@ func _rap(f: Fighter,p: VoxelPart,where: Vector3,way: Vector3,k: float) -> bool:
 	h.set_meta(&"school_trial",true)
 	h.set_meta(&"bone_safe",true)
 	eats(h,float(cfg.tap_pit_m))
+	if finisher:
+		h.set_meta(&"spring_owner",get_instance_id())
 	cue("brand_clang",where)
 	splash(where,-way.normalized(),6,1.42,0.036,[STEEL,accents,outer],0.23)
 	return true
@@ -172,6 +177,10 @@ func seated(q: Dictionary) -> void:
 		return
 	q["tap_at"] = age+Tuning.f("combo.turncoat.tap_s")
 	q["beats"] = 0
+	# Aim the last punch through its own lane. A low trap kicks out
+	# from the trap rather than across the caster's current view.
+	var radial: Vector3 = (q.f.torso.global_position-q.at).slide(UP)
+	q["punch"] = radial.normalized() if spec.form in ["wall","rune","nova","raise"] and radial.length()>0.08 else flat_aim()
 
 
 # A slow windup, a short hold and a quick smack. Only the physical
@@ -181,12 +190,136 @@ func _wind(q: Dictionary) -> float:
 	return smoothstep(0.0,0.59,u)*(1.0-smoothstep(0.77,1.0,u))
 
 
+# A wind-up toy on the first beat, an absurdly oversized prizefighter
+# on the second. Keep the compressed fist big up to the contact frame.
+func _inflate(q: Dictionary) -> float:
+	if quiet:
+		return 2.62
+	var u := 1.0-(float(q.tap_at)-age)/Tuning.f("combo.turncoat.tap_s")
+	if q.beats==0:
+		return lerpf(1.0,2.03,smoothstep(0.0,0.46,u))
+	return lerpf(2.03,3.36,smoothstep(0.04,0.62,u))
+
+
+# A queued tap may still be refused. Spend one launch per victim only
+# when that same final tap reaches the live, still-owned socket.
+func _struck(h: HitEvent,f: Fighter,p: VoxelPart,res: Dictionary) -> void:
+	super(h,f,p,res)
+	if retired or h.get_meta(&"spring_owner",0)!=get_instance_id() or not robe_contact(res) or res.get("blocked",false) or not res.has("dmg"):
+		return
+	if not is_instance_valid(f) or f is Creature or not f.alive or not eligible(f) or not mobile(f) or not is_instance_valid(p):
+		return
+	var id := f.get_instance_id()
+	var socket := p.get_instance_id()
+	if launched.has(id) or not changes.has(socket) or hushed.has(socket) or raised.has(socket):
+		return
+	var q: Dictionary = changes[socket]
+	if q.f!=f or q.p!=p or q.beats!=int(cfg.tap_n) or not _socket(q):
+		return
+	var at: Vector3 = res.get("contact_point",h.point)
+	if not at.is_finite() or f.torso.freeze:
+		return
+	var speed := minf(Tuning.f("combo.max_push"),float(home.room.limits().dv_mps))
+	var gain := Tuning.f("knockback.gain_hit")*Knockback.school_k("animation")
+	if gain<=0.0 or speed<=0.0:
+		return
+	var way: Vector3 = (q.punch+UP*0.63).normalized()
+	var power := Knockback.push_only(f,Knockback.body_mass(f)*speed/gain,way,at,"animation",false,p)
+	if power<=0.0:
+		return
+	launched[id] = true
+	note("uppercut",{"at":at,"part":str(p.part_name),"way":way,"limit":speed})
+	cue("rock_knock",at)
+	if f.has_meta(&"ord_gravepost") or f.has_meta(&"ord_drag_root") or f.state!="down":
+		return
+	var flight := {"f":f,"until":age+0.72,"incoming":Vector3.ZERO}
+	_pop_hat(f,q.punch,at,flight)
+	sailing[id] = flight
+
+
+# The original felt hat hangs in the air while its owner sails away.
+# Its rigid body falls back under gravity and can bounce off scenery.
+func _pop_hat(f: Fighter,away: Vector3,at: Vector3,flight: Dictionary) -> void:
+	if not is_instance_valid(duel) or not is_instance_valid(duel.wizard(f.slot)) or duel.wizard(f.slot).f!=f:
+		return
+	var hat: WizardHat = duel.wizard(f.slot).hat
+	if not is_instance_valid(hat) or not is_instance_valid(f.head) or f.head.severed or f.head.missing:
+		return
+	# The first hit can already have knocked it off. A direct Turncoat
+	# punch flips that same loose hat like a pancake in the backwash.
+	# A borrowed Chaos roll gets the punch, not the floor trick.
+	if hat.flown:
+		var brim := hat.body_
+		if has_meta(&"rolled_receipt") or not is_instance_valid(brim) or not brim.is_inside_tree() or brim.is_queued_for_deletion():
+			return
+		var centre := brim.global_position+UP*0.14
+		if centre.distance_to(at)>2.25 or not sees(at,centre):
+			return
+		flight["gust"] = {"brim":brim,"at":at,"away":away,"due":age+0.12}
+		return
+	hat.fly()
+	if is_instance_valid(hat.body_):
+		hat.body_.linear_velocity = UP*3.75-away*0.43
+		hat.body_.angular_velocity = UP*7.0+away.cross(UP)*2.15
+		note("hat_pop",hat.body_.global_position)
+
+
+# A beat later the trailing gust reaches the ground, after the feet
+# have cleared it. An already moving or captured hat stays with its owner.
+func _backwash(gust: Dictionary) -> void:
+	var brim: RigidBody3D = gust.brim
+	if not is_instance_valid(brim) or brim.is_queued_for_deletion() or not brim.is_inside_tree():
+		return
+	if brim.freeze or brim.has_meta(&"ord_tk_held") or brim.has_meta(&"ord_woken_prop") or brim.linear_velocity.length()>2.4:
+		return
+	var centre := brim.global_position+UP*0.14
+	if centre.distance_to(gust.at)>2.25 or not sees(gust.at,centre):
+		return
+	var away: Vector3 = gust.away
+	brim.sleeping = false
+	brim.linear_velocity = UP*6.0-away*0.84
+	brim.angular_velocity = UP*3.2+away.cross(UP)*10.8
+	note("brim_flip",brim.get_instance_id())
+	if not quiet:
+		splash(centre,UP,6,1.26,0.049,[Emblem.GOLD,STEEL],0.24)
+
+
+# A wall must actually stop part of this wizard. One soft ricochet
+# consumes the flight. No second hit, damage event or fresh fall timer.
+func _bank(q: Dictionary) -> bool:
+	var f: Fighter = q.f
+	if age>=q.until or not is_instance_valid(f) or not f.alive or not eligible(f) or f.state!="down" or is_instance_valid(f.grabbed_by):
+		return false
+	if q.has("gust") and age>=q.gust.due:
+		_backwash(q.gust)
+		q.erase("gust")
+	var impact := Ring.contact(f,q.incoming,null,1.95)
+	if not impact.is_empty():
+		# Return part of the speed lost to the stone, without adding
+		# more when the solver already bounced him away.
+		var away: Vector3 = impact.normal.slide(UP).normalized()
+		var speed := minf(2.20,float(impact.speed)*0.76)
+		var dv := clampf(speed-Knockback.com_velocity(f).dot(away),0.0,minf(float(home.room.limits().dv_mps),Tuning.f("combo.max_push")))
+		if dv>0.0:
+			var impulse := Knockback._cap(f,away*dv)
+			for part: VoxelPart in f.parts:
+				if is_instance_valid(part) and not part.severed:
+					part.apply_central_impulse(impulse*part.mass)
+		if not quiet:
+			Ring.show_slam(impact.at,impact.normal,impact.speed)
+		note("ropes",{"at":impact.at,"part":str(impact.part.part_name),"normal":impact.normal})
+		return false
+	q.incoming = Knockback.com_velocity(f)
+	return true
+
+
 func _jam(q: Dictionary) -> bool:
 	if q.piece==null:
 		return false
 	var axis: Vector3 = q.spring_axis
 	var start: Vector3 = q.at
-	var reach := 0.116+0.184*_wind(q)
+	var wind := _wind(q)
+	var reach := (0.116+0.184*wind)*_inflate(q)
 	var probe := PhysicsRayQueryParameters3D.create(start,start+axis*reach,MASK)
 	probe.hit_from_inside = true
 	var rock := get_world_3d().direct_space_state.intersect_ray(probe)
@@ -233,13 +366,17 @@ func tick_pin(q: Dictionary,_dt: float) -> void:
 	if warded(q.f,direction,q.at,"animation"):
 		hushed[q.id] = true
 		return
-	if _rap(q.f,q.p,q.at,direction,float(cfg.tap_k)):
+	var final_beat: bool = q.piece!=null and q.beats==int(cfg.tap_n)
+	if _rap(q.f,q.p,q.at,direction,float(cfg.tap_k),final_beat):
 		note("rap_point",q.at)
 		note("tap",q.beats)
 
 
 func upkeep(dt: float) -> void:
 	super(dt)
+	for id: int in sailing.keys():
+		if not _bank(sailing[id]):
+			sailing.erase(id)
 	for id: int in rebels.keys():
 		var q: Dictionary = rebels[id]
 		if not _attack(q):
@@ -276,10 +413,11 @@ func felt(school: String,at: Vector3,r: float,energy: float,_origin: Vector3) ->
 
 
 func extra() -> bool:
-	return super() or not rebels.is_empty()
+	return super() or not rebels.is_empty() or not sailing.is_empty()
 
 
 func stop_all() -> void:
+	sailing.clear()
 	for id: int in rebels.keys():
 		_quiet(id)
 	super()
@@ -360,17 +498,18 @@ func _jack(out: Array,q: Dictionary) -> void:
 	var side := axis.cross(UP if absf(axis.y)<0.96 else Vector3.RIGHT).normalized()
 	var top := side.cross(axis)
 	var wind := 0.63 if quiet else _wind(q)
+	var growth := _inflate(q)
 	# Compress the padding at contact. The knuckles return to the exact
 	# entry hole and the cuff stays at the back of the collision probe.
-	var face: Vector3 = q.at+axis*(0.116*wind)
-	var length_m := 0.116+0.068*wind
-	var broad := 0.020+0.0015*(1.0-wind)
+	var face: Vector3 = q.at+axis*(0.116*wind*growth)
+	var length_m := (0.116+0.068*wind)*growth
+	var broad := (0.020+0.0015*(1.0-wind))*growth
 	var last: Vector3 = q.at
 	for i in range(1,21):
 		var a := i*TAU/8.0
-		var point: Vector3 = q.at.lerp(face,i/20.0)+(side*cos(a)+top*sin(a))*0.070
+		var point: Vector3 = q.at.lerp(face,i/20.0)+(side*cos(a)+top*sin(a))*0.061*growth
 		var tint := Color("c0ecff") if i%8<4 else Color("426589")
-		Ink.line(out,last,point,0.029,tint,0.75)
+		Ink.line(out,last,point,0.025*growth,tint,0.75)
 		last = point
 	# Crystal.clear_eye shrinks individual cubes near the camera. Bring
 	# their centres together as well so leather does not turn into a grid.
@@ -385,7 +524,7 @@ func _jack(out: Array,q: Dictionary) -> void:
 	# Keep the mitten together against the full-size physical stud.
 	# The normal near cut still takes the whole hand out of view.
 	var padding := minf(1.0,shrink*2.4)
-	var size_m := 0.025*padding/shrink
+	var size_m := 0.025*growth*padding/shrink
 	var frame := Basis(axis*length_m,top*broad,side*broad).scaled(Vector3.ONE*padding)
 	for cell: Array in _mitt():
 		out.append(VoxelShape.cube(face+frame*cell[0],size_m,cell[1],0.85))
