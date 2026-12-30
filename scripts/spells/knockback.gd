@@ -39,6 +39,7 @@ const TIER_NAMES := KnockbackModel.TIER_NAMES
 
 const PartyThrow := preload("res://scripts/duel/party_throw.gd")
 signal wall_slam(at: Vector3, normal: Vector3, speed: float)
+signal slammed(f: Fighter, hit: Dictionary, thrower: int)   ## the same slam for the referee: who met which wall (PartyThrow.contact), thrown by which seat
 signal pushed(f: Fighter, info: Dictionary)       ## every push of a wizard: {P, dv, tier, dir, at, blast, tk}
 signal impact(f: Fighter, what: Object, J: float) ## a thrown wizard struck a prop, a wizard or the floor (what: null)
 
@@ -1238,6 +1239,7 @@ func _flights(dt: float) -> void:
 					hits.append({"f":f,"what":hit.wall,"part":hit.part,"at":hit.body_at,"wall_at":hit.at,"speed":hit.speed,"J":body_mass(f)*float(hit.speed),"slam":true})
 					PartyThrow.show_slam(hit.at, hit.normal, hit.speed)
 					wall_slam.emit(hit.at, hit.normal, hit.speed)
+					slammed.emit(f, hit, int(fl.thrower))
 		if speed > 3.5 and not fl.has("slammed"):
 			_strike_props(f, fl, vel, before)
 			_strike_wizards(f, fl, vel)

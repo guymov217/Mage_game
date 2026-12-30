@@ -32,6 +32,8 @@ func bind(m: DuelMatch) -> void:
 		_court.solid.contacted.connect(_piece)
 		var spells := _court.get_node("DuelSpells") as DuelSpells
 		spells.released.connect(_cast)
+		if PULSE._authority(m):
+			_court.knock.slammed.connect(_slammed)
 
 
 func _duration(kind: String) -> float:
@@ -68,7 +70,7 @@ func place(kind: String, foot: Vector3, yaw: float) -> void:
 		"glass": radius = Tuning.f("relics.shards_m")
 		"tomb", "bell": radius = Tuning.f("relics.guard_m")
 	var p := {"kind": kind, "body": body, "shape": shape, "foot": foot, "radius": radius, "view": null,
-		"state": READY, "due": 0.0, "tick": 0.0, "owner": -1, "duration": _duration(kind)}
+		"state": READY, "due": 0.0, "tick": 0.0, "owner": -1, "by_body": false, "duration": _duration(kind)}
 	props.append(p)
 	if not _court.headless:
 		p.view = load("res://scripts/ordan/maps/relic_view.gd").new()
@@ -99,12 +101,15 @@ func _process(_dt: float) -> void:
 		return
 	for p: Dictionary in props:
 		if p.state == ACTIVE or (p.state == SPENT and p.view.active):
+			p.view.calm = _court.prefers_reduced_motion()
 			p.view.update_effect(p.state, p.due - _match.clock, p.duration)
 
 
 func _stage(p: Dictionary, state: int, due: float, owner: int) -> void:
 	p.due = due
 	p.owner = owner
+	if state != ACTIVE:
+		p.by_body = false
 	if p.state == state:
 		return
 	var old: int = p.state
@@ -181,6 +186,37 @@ func contact(body: Object, school: String, slot: int, temperature := NAN) -> boo
 		_stage(p, ACTIVE, _match.clock + p.duration, slot)
 	_match._log("fixture", {"index": i, "kind": p.kind, "state": p.state, "slot": slot})
 	return true
+
+
+## Someone was thrown hard into a bell. It tolls for nobody (owner -1), so
+## it does not spare the wizard who threw him. Only bells: the vessels do
+## damage, and nobody could be credited with it.
+func _slammed(f: Fighter, hit: Dictionary, thrower: int) -> void:
+	var body: Object = hit.get("wall")
+	if not PULSE.gag("body_bell") or not is_instance_valid(body) or not body.has_meta("arena_id"):
+		return
+	var i: int = body.get_meta("arena_id")
+	if i < 0 or i >= props.size() or props[i].body != body or props[i].kind != "bell" \
+			or not contact(body, "telekinesis", -1):
+		return
+	var p: Dictionary = props[i]
+	p.by_body = true
+	if p.view != null:
+		p.view.shove(-(hit.normal as Vector3))
+	_match._log("body_bell", {"index": i, "slot": f.slot, "thrower": thrower, "speed": hit.speed})
+
+
+## The push of a bell for one wizard. A bell rung by a body holds whoever
+## the no-juggling guard protects (the man who rang it, first of all) to a
+## stagger, or to a nudge while he lies or rises, as Knockback._push does.
+func _toll_mps(p: Dictionary, f: Fighter, reach: float) -> float:
+	var speed := Tuning.f("relics.guard_mps") * sqrt(reach)
+	if not p.by_body or not Knockback.guarded(f):
+		return speed
+	var tiers := Tuning.arr("knockback.tier_dv")
+	if f.state == "down" or f.state == "rising":
+		return minf(speed, float(tiers[0]) * Tuning.f("knockback.lying_k"))
+	return minf(speed, float(tiers[1]) * Tuning.f("knockback.tier_edge_k"))
 
 
 func _piece(piece: SolidPieces.Piece, hit: Dictionary) -> void:
@@ -354,7 +390,7 @@ func _strike(p: Dictionary) -> void:
 		if p.kind == "bell":
 			# Launch above cover and drift away. No HitEvent or forced knockdown.
 			var lift := (Vector3.UP + axis.slide(Vector3.UP) * 0.55).normalized()
-			PULSE._push(f, lift * Tuning.f("relics.guard_mps") * sqrt(reach))
+			PULSE._push(f, lift * _toll_mps(p, f, reach))
 		elif p.kind == "tomb":
 			PULSE._push(f, (axis + Vector3.UP * 0.8) * Tuning.f("relics.guard_mps") * sqrt(reach))
 		else:

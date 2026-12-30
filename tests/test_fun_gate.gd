@@ -1,0 +1,117 @@
+extends "res://tests/duel_a_kit.gd"
+## The gate of the fun plan (docs/plans/fun_plan_he.md, appendix A): the physical gags live in the social rooms. The same seed
+## in a ranked room and in a quiet room plays to the same log, the same pushes and the same voxels with each switch of
+## party.fun off and on. A new gag adds its switch there and is watched here with nothing to add.
+
+const Kit := preload("res://tests/duel_c_kit.gd")
+const Bells := preload("res://tests/bell_throw_kit.gd")
+const ROOMS := {
+	"ranked": {"arena": "library", "ranked": true},
+	"ranked yard": {"arena": "courtyard", "ranked": true},
+	"quiet market": {"arena": "bell_market"},
+	"team market": {"arena": "bell_market", "party": true, "teams": true, "players": 4},
+}
+
+
+func _flat(v: Variant) -> Variant:
+	if v is Object:
+		return "slot %d" % (v as Fighter).slot if v is Fighter else v.get_class()
+	if v is Dictionary:
+		var out := {}
+		for k in v:
+			if k != "id":
+				out[k] = _flat(v[k])
+		return out
+	return v.map(_flat) if v is Array else v
+
+
+## One seeded round: two bots fight, and at 2.5 s and 6 s seat 0 throws seat 1 at the nearest bell or wall.
+func _play(o: Dictionary, seconds := 9.0) -> Dictionary:
+	var opts := {"mode": "net", "dedicated": true, "round_s": 30.0, "final_test_at_s": 29.0, "seed": 41}
+	opts.merge(o, true)
+	seed(41)
+	var m := Kit.start(self, opts)
+	m._fight()
+	for s in 2:
+		DuelBot.drive(m.court, m.casters[s], 4, 41)
+	var knock: Knockback = m.court.knock
+	var pushes := []
+	var slams := [0]
+	knock.pushed.connect(func(f, info): pushes.append(_flat(info.merged({"f": f}))))
+	knock.slammed.connect(func(_f, _h, _w): slams[0] += 1)
+	var hz := Engine.physics_ticks_per_second
+	for i in int(seconds * hz):
+		if m.phase != "fight" or m.court.rules.over:
+			break
+		if i in [int(2.5 * hz), int(6.0 * hz)] and m.wizard(0).f.alive and m.wizard(1).f.alive:
+			var goal := Vector3(9.4, 0, 0)
+			if o.arena == "bell_market":
+				goal = Bells.bell(m).foot
+			var n := -goal.normalized()
+			m.wizard(1).f.teleport(goal + n * 2.6, true)
+			m.wizard(0).f.teleport(goal + n * 2.8 + n.cross(Vector3.UP) * 1.7, true)
+			SpellPhysics.bolt({"school": "telekinesis", "caster": m.wizard(0).f, "from": goal + n * 3.9 + Vector3.UP * 1.1, "to": goal + n * 2.6 + Vector3.UP * 1.1,
+				"size": 2, "charge": 2.5, "J": 110.4, "speed": 18.0, "cast": 800100 + i})
+		await Kit.steps(self, 1)
+	var losses := []
+	for s in m.score.size():
+		losses.append(m.court.rules.voxels_lost(m.wizard(s)))
+	var out := {"log": var_to_str(_flat(m.round_log)), "pushes": var_to_str(pushes), "record": var_to_str(_flat(knock.record)), "voxels": losses,
+		"slams": slams[0], "listeners": knock.slammed.get_connections().size() - 1, "bodies": m.court.wizards.map(func(w): return w.f.torso.global_position),
+		"rows": Bells.rows(m, "body_bell").size(), "n": pushes.size()}
+	await Kit.close(self, m)
+	return out
+
+
+func _same(a: Dictionary, b: Dictionary, what: String) -> void:
+	for key in ["log", "pushes", "record", "voxels", "bodies"]:
+		t.check(a[key] == b[key], "%s: the same %s" % [what, key])
+
+
+func _set_all(on: bool) -> void:
+	for id: String in Tuning.value("party.fun"):
+		Bells.gag(id, on)
+
+
+func test_every_gag_is_a_plain_switch() -> void:
+	var table: Dictionary = Tuning.value("party.fun")
+	t.check(not table.is_empty(), "there are gags")
+	for id: String in table:
+		t.check(table[id] is bool, id + " is on or off")
+		t.check(preload("res://scripts/duel/party_rules.gd").gag(id) == table[id], id)
+	t.check(not preload("res://scripts/duel/party_rules.gd").gag("no_such_gag"), "an unknown gag is off")
+
+
+func test_ranked_and_quiet_rooms_play_the_same_whatever_is_switched() -> void:
+	var before: Dictionary = Tuning.value("party.fun").duplicate()
+	for name_: String in ROOMS:
+		_set_all(false)
+		var off := await _play(ROOMS[name_])
+		_set_all(true)
+		var on := await _play(ROOMS[name_])
+		print("   %s: %d pushes, voxels %s, slams %d" % [name_, off.n, off.voxels, off.slams])
+		t.check(off.n > 0, name_ + ": somebody was pushed")
+		t.eq(on.slams + off.slams, 0, name_ + ": no aimed throw at all")
+		t.eq(on.rows, 0, name_ + ": no bell for a body")
+		t.eq(on.listeners, 0, name_ + ": nobody listens for a slam")
+		_same(off, on, name_)
+		if (Tuning.value("party.fun") as Dictionary).size() > 1:
+			for id: String in before:
+				_set_all(false)
+				Bells.gag(id, true)
+				_same(off, await _play(ROOMS[name_]), name_ + " with " + id)
+	for id: String in before:
+		Bells.gag(id, before[id])
+
+
+## The same script in a social market does ring it: the comparison above is not of two empty rooms.
+func test_the_same_throws_do_ring_a_social_bell() -> void:
+	var found := {}
+	for on: bool in [false, true]:
+		Bells.gag("body_bell", on)
+		found[on] = await _play({"arena": "bell_market", "party": true})
+		print("   social, switch %s: slams %d, bells by a body %d" % [on, found[on].slams, found[on].rows])
+	Bells.gag("body_bell", true)
+	t.check(found[false].slams > 0 and found[false].rows == 0, "off: he meets the bell, it stays silent")
+	t.check(found[true].rows > 0, "on: it rings")
+	t.check(found[false].log != found[true].log, "and the round is another one")

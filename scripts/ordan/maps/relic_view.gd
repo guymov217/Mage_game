@@ -15,6 +15,15 @@ var _effect: MultiMeshInstance3D
 var _light: OmniLight3D
 var _pool: MeshInstance3D
 static var _film: PlaneMesh
+## The bell hangs by its crown on the post of its plinth. Struck, the mouth
+## swings the way it was shoved and back until the second toll.
+const CROWN_M := 1.62
+const SWING_DEG := 17.0
+const CALM_DEG := 5.0
+const SWING_HZ := 1.75
+var calm := false          # reduced motion: a small sway, the ring says the rest
+var _shell: Node3D
+var _swing_axis := Vector3.RIGHT
 
 const SPILL := """
 shader_type spatial;
@@ -78,7 +87,16 @@ void fragment() {
 func setup(id: String, reach: float) -> void:
 	kind = id
 	radius = reach
-	_base = Models.dress(self, id)
+	if id == "bell":
+		_base = Node3D.new()
+		add_child(_base)
+		Models.dress(_base, "bell_foot")
+		_shell = Node3D.new()
+		_shell.position.y = CROWN_M
+		_base.add_child(_shell)
+		Models.dress(_shell, "bell_shell").position.y = -CROWN_M
+	else:
+		_base = Models.dress(self, id)
 	if id in ["seed", "tomb"]:
 		_other = Models.dress(self, "hedge" if id == "seed" else "bones")
 		_other.hide()
@@ -129,12 +147,28 @@ func setup(id: String, reach: float) -> void:
 func change(state: int, old: int) -> void:
 	active = state == 1 or (state == 2 and old == 1 and kind in ["flask", "tomb", "glass", "bell"])
 	_effect.visible = active
+	if _shell != null:
+		_shell.basis = Basis.IDENTITY
+		_swing_axis = Vector3.RIGHT
 	_base.visible = state == 0 or (state == 1 and kind in ["seed", "flask", "bell"])
 	if _other != null:
 		_other.visible = state in [1, 3]
 		if state == 3:
 			_other.scale = Vector3.ONE
 			_other.position.y = 0.0
+
+
+## The way (in the world) a body drove into the bell. Rung by a spell, or on
+## a guest who only has the clock, it swings across its own face.
+func shove(way: Vector3) -> void:
+	var into := (global_transform.basis.inverse() * way).slide(Vector3.UP)
+	if not into.is_zero_approx():
+		_swing_axis = into.normalized().cross(Vector3.UP)
+
+
+## The angle of the shell, `age` seconds after it was struck.
+static func swing(age: float, quiet: bool) -> float:
+	return deg_to_rad(CALM_DEG if quiet else SWING_DEG) * sin(TAU * SWING_HZ * age) * exp(-0.5 * age)
 
 
 func update_effect(state: int, left: float, duration: float) -> void:
@@ -146,6 +180,8 @@ func update_effect(state: int, left: float, duration: float) -> void:
 			active = false
 			_effect.hide()
 			return
+	if _shell != null and not burst:
+		_shell.basis = Basis(_swing_axis, swing(maxf(0.0, duration - left), calm))
 	var pulse := 0.5 + 0.5 * sin(t * TAU * 3.0)
 	_light.light_energy = 4.0 * (1.0 - t) if burst else 0.85 + pulse
 	if _pool != null:
