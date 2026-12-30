@@ -18,7 +18,7 @@ Use the courtyard’s own light settings when checking an effect fed by a lamp. 
 
 Start from the branch with the confirmed gameplay fixes. If a camera branch also touched an impact calculation, carry over only the visual change and compare the resulting calculation with the verified version. Keep the permanent tests and remove temporary filters. Verify the independent import cache before running the new group.
 
-Keep the first compile log. When a value comes from a physics query or a dynamic property, use an explicit type for the result if the compiler cannot infer it. Compile the new scripts before starting the paid drawings. If a physical attack depends on a prop, check the object identity in both the gameplay event and the audio trace. A portal can send a physical attack around the defender. Check the direction of the actual impact before deciding whether a raised Ward should be charged.
+Keep the first compile log. Avoid names inherited from the scene node, including the `ready` signal, when naming cooldown fields. When a value comes from a physics query or a dynamic property, use an explicit type for the result if the compiler cannot infer it. Compile the new scripts before starting the paid drawings. If a physical attack depends on a prop, check the object identity in both the gameplay event and the audio trace. A portal can send a physical attack around the defender. Check the direction of the actual impact before deciding whether a raised Ward should be charged.
 
 ## Narrow retries
 
