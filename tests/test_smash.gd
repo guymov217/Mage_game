@@ -7,7 +7,7 @@ const SmashMatter := preload("res://scripts/destruction/smash_matter.gd")
 const Kit := preload("res://tests/duel_c_kit.gd")
 ## Every prop of the seven social courts that is not masonry: model, kind, solid.
 const PROPS := [["lib_table", "wood", Vector3(1.0, 1.0, 2.8)], ["lib_bookcase", "wood", Vector3(2.4, 2.7, 0.6)], ["ac_low_wall", "stone", Vector3(3.1, 0.92, 0.6)],
-	["ac_wood_screen", "wood", Vector3(2.4, 1.82, 0.16)], ["env_urn", "clay", Vector3(0.6, 0.95, 0.6)], ["env_bench", "wood", Vector3(1.5, 0.5, 0.45)],
+	["ac_wood_screen", "wood", Vector3(2.4, 1.82, 0.16)], ["env_urn", "clay", Vector3(0.6, 0.62, 0.6)], ["env_bench", "wood", Vector3(1.5, 0.5, 0.45)],
 	["hub_crate", "wood", Vector3(0.62, 0.62, 0.62)], ["hub_barrel", "wood", Vector3(0.68, 0.9, 0.68)], ["hub_brazier", "stone", Vector3(0.7, 0.9, 0.7)],
 	["lib_globe", "wood", Vector3(0.8, 0.95, 0.8)], ["lib_scroll_rack", "wood", Vector3(1.0, 1.6, 0.45)], ["lib_cabinet", "wood", Vector3(0.8, 1.35, 0.5)],
 	["lib_cart", "wood", Vector3(1.0, 1.0, 0.5)], ["lib_lectern", "wood", Vector3(0.6, 1.15, 0.5)]]
@@ -315,4 +315,54 @@ func test_what_lost_its_stand_and_what_is_drawn_in_blocks_do_not_vanish() -> voi
 	Smash.crumble(bell)
 	var m := h.get_node_or_null(^"SmashMatter")
 	t.check(bell.broken and m != null and m.count() > 30, "a bell whose flagstone went falls as its own blocks (%d)" % (m.count() if m != null else -1))
+	await _close(h)
+
+
+func test_two_at_once_both_come_down() -> void:
+	# (The cap on moving rubble once held the second bookcase of a pair where it stood, whole to the eye.)
+	var h := _yard()
+	await _steps(2)
+	var pair: Array[Breakable] = []
+	for x: float in [-3.0, 3.0]:
+		pair.append(_prop(h, PROPS[1], Vector3(x, 0, 0)))
+	for b in pair:
+		b.struck(b.global_position + Vector3(0, 1.4, -0.3), _need(b) * 1.9, Vector3.BACK)
+	var from := {}
+	for p: RigidBody3D in _bodies(h):
+		from[p] = p.global_position
+	t.check(from.size() >= 6, "two bookcases are only %d bodies" % from.size())
+	await _steps(40)
+	var held := 0
+	for p: RigidBody3D in from:
+		if is_instance_valid(p) and p.freeze and p.global_position.distance_to(from[p]) < 0.05:
+			held += 1
+	t.eq(held, 0, "bodies held where they stood")
+	await _close(h)
+
+
+func test_what_comes_off_has_its_own_colours() -> void:
+	# A grey-brown urn does not rain orange, and its crown is no clay.
+	var way: Dictionary = Smash.WAYS.clay
+	var h := _yard()
+	await _steps(2)
+	var b := _prop(h, PROPS[4], Vector3.ZERO)
+	var foot := Smash._nearest(b, Vector3(0, 0.1, -0.1))
+	var own := Smash._own("env_urn", foot)
+	t.check(not own.is_empty(), "the urn's foot has no colours")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var far := 0.0
+	for i in 60:
+		var c := Smash._tint(own, way, rng, 0.0)
+		var least := INF
+		for o: Color in own:
+			least = minf(least, absf(c.r - o.r * 1.15) + absf(c.g - o.g * 1.15) + absf(c.b - o.b * 1.15))
+		far = maxf(far, least)
+	t.check(far < 0.01, "an outside sherd is %.3f from every colour of the urn" % far)
+	b.struck(Vector3(0, 0.4, -0.3), _need(b) * 1.9, Vector3.BACK)
+	t.eq(Smash.last.klass, Smash.STRONG, "the blow's class")
+	var crown := 0.0
+	for p: RigidBody3D in _bodies(h):
+		crown = maxf(crown, p.global_position.y)
+	t.check(crown > 0.9, "the crown is not among what falls (highest body %.2f m)" % crown)
 	await _close(h)
