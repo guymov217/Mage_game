@@ -77,7 +77,13 @@ func _screen(case_: String) -> void:
 	var f := m.wizard(1).f
 	var hits := gravity_hits(m,f,ORDER)
 	var start: int = m.casters[0].events.size()
-	var c := await cast_pair(m,BOOK[ID],"raise",f.torso.global_position)
+	# The surviving arc needs a swept path from the rod to the body.
+	# Use the same open floor mark as the real Raise sweep.
+	var target := f.torso.global_position
+	if case_=="space":
+		target.y = 0.0
+		target -= Vector3(1.6,0,0.8)
+	var c := await cast_pair(m,BOOK[ID],"raise",target)
 	var receipts: Array = m.casters[0].events.slice(start).filter(func(ev: CastEvent):return ev.mana_before>ev.mana_after or ev.blood_debt>0.0)
 	if windy_paid(c,ID,"raise") and t.check(receipts.size()==1 and receipts[0]==c.ev,"one paid Raise from this hand") and t.check(not c.posts.is_empty(),"an armed rod"):
 		var notes: Dictionary = c.told
@@ -86,7 +92,9 @@ func _screen(case_: String) -> void:
 		if case_=="earth":
 			t.check(notes.has("grounded") and hits.is_empty(),"earth removes the entire rod")
 		else:
-			t.check(notes.has("broken_share") and hits.size()==1 and notes.first<=Tuning.f("combo.payload_share"),"space strips amplification while the ordinary arc survives")
+			if t.check(notes.has("broken_share") and hits.size()==1 and notes.has("first") and notes.first<=Tuning.f("combo.payload_share"),"space strips amplification while the ordinary arc survives"):
+				var h: HitEvent = hits[0].h
+				t.check(h.school=="lightning" and h.momentum()>0.0 and not h.get_meta(&"current_link",false) and notes.get("entry")==hits[0].part,"the surviving primary arc crossed into the same live part")
 	await Kit.close(self,m)
 
 

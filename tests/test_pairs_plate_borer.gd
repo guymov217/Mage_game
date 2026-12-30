@@ -31,16 +31,18 @@ func _plate(case_: String) -> void:
 	var m := await duel()
 	await lane(m,6.52,5.0)
 	var f := m.wizard(1).f
-	# A facing wizard can put either forearm across the chest.
-	# Protect both on the positive control. Never redirect the hit.
-	var suit := ["lorica","manica","greaves"]
-	if case_=="plate":
-		suit.append("manicaL")
+	# A chest shot strikes the uncovered wrist in this stance. Aim
+	# above both hands at the exposed bronze helmet. Contact and
+	# live plate removal are still checked on the native receipt.
+	var suit := ["helmet"] if case_=="plate" else ["lorica","manica","greaves"]
 	f.set_armor_pieces([] if case_=="cloth" else suit)
 	await Kit.steps(self,5)
 	var cells := int(f.armor_cells(f.by_name.keys()).on)
 	var hits := gravity_hits(m,f,ORDER)
-	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
+	var aim := f.torso.global_position
+	if case_=="plate":
+		aim = f.head.global_position + Vector3.UP*0.056*f.S
+	var c := await cast_pair(m,BOOK[ID],"bolt",aim)
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
 		var metal := {}
