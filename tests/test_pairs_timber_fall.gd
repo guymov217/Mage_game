@@ -114,3 +114,61 @@ func test_a_removed_leg_cannot_stay_pinned_to_distant_cover() -> void:
 		t.check(not c.pins.has(id) and not RuneTrap.has_status(f,"rooted") and not f.has_meta(&"ord_fallen_log"),"moving out of reach releases the original leg immediately")
 		t.check(is_instance_valid(trunk) and not trunk.broken and hold.log in c.stand.blocks,"the real barrier stays in place")
 	await Kit.close(self,m)
+
+
+func test_falling_boughs_resolve_live_surface_and_empty_ground() -> void:
+	for stance: String in ["upright","fallen","clear"]:
+		var m := await duel()
+		await lane(m,6.52,5.0)
+		var f := m.wizard(1).f
+		f.set_armor_pieces([])
+		var hits := gravity_hits(m,f,ORDER)
+		var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position,0.23,1)
+		if not windy_paid(c,ID,"bolt") or not t.check(c.marks.size()==1,"paid warning"):
+			await Kit.close(self,m)
+			continue
+		var q: Dictionary = c.marks.front()
+		var notes: Dictionary = c.told
+		var post: Vector3 = q.at
+		var axis: Vector3 = q.axis
+		var side := axis.cross(UP)
+		var seen := {}
+		var owner_id: int = c.get_instance_id()
+		# Before the wound removes any cells, compare the actual queued
+		# impact against the occupant's current, unarmoured pose.
+		pairs_of(m).said.connect(func(actor: Node,event: String) -> void:
+			if event!="pressure" or actor.get_instance_id()!=owner_id:
+				return
+			var sites: Dictionary = actor.get("_last_surface")
+			var site: Array = sites.get(f.get_instance_id(),[])
+			if site.size()!=3:
+				return
+			var limb: VoxelPart = site[0]
+			var at: Vector3 = site[1]
+			var voxel: float = limb.vf*limb.part_scale
+			seen.part = limb
+			seen.at = at
+			seen.live = not limb.voxels_within(limb.to_local(at),voxel,1).is_empty()
+			seen.down = f.state=="down"
+			seen.ceiling = f.head.global_position.y+f.head.half_ext.y)
+		if stance=="clear":
+			f.teleport(post+side*(float(q.width)+1.02),true)
+		else:
+			f.teleport(post,true)
+			if stance=="fallen":
+				f.slip(2.0)
+		t.check(await until(HZ,func():return notes.has("landed")),"fall arrived over open ground")
+		await Kit.steps(self,3)
+		if stance=="clear":
+			t.check(hits.is_empty() and seen.is_empty() and not notes.has("pinned") and notes.has("timber"),"only real cover on empty ground")
+		elif t.check(hits.size()==1 and seen.has("at"),"one downward contact "+stance):
+			var h: HitEvent = hits[0].h
+			var delta: Vector3 = h.point-post
+			t.check(seen.live and seen.part==hits[0].part and seen.at.is_equal_approx(h.point) and h.velocity.normalized().dot(Vector3.DOWN)>0.99,"same live voxel received the impact")
+			t.check(absf(delta.dot(axis))<=float(q.half)+0.001 and absf(delta.dot(side))<=float(q.width)+0.001 and delta.y>0.0,"inside the actual swept lane")
+			if stance=="upright":
+				t.check(seen.part==f.head and not seen.down and h.point.y>float(seen.ceiling)-0.12,"head is exposed before the chest")
+			else:
+				t.check(seen.down and delta.y<1.42,"sample the fallen body at its current height")
+			print("TIMBER_SURFACE ",stance," ",h.part," ",h.point)
+		await Kit.close(self,m)

@@ -94,6 +94,60 @@ func _band(q: Dictionary,f: Fighter) -> Vector3:
 	return point if sees(a+UP*0.25,point+UP*0.25) else Vector3.INF
 
 
+# Resolve the descending boughs over the marked strip once, at landing.
+# Circling or crouching during the warning changes the exposed surface.
+# Skip whole limbs below the best contact. Never project a near miss
+# back onto the torso or choose the pinning leg as the impact part.
+func _canopy_contact(q: Dictionary,f: Fighter) -> Dictionary:
+	var base: Vector3 = q.at
+	var axis: Vector3 = q.axis
+	var side := axis.cross(UP)
+	var half := float(q.half)
+	var width := float(q.width)
+	var height := float(cfg.drop_m)
+	var layers: Array[Dictionary] = []
+	for p: VoxelPart in f.parts:
+		if not is_instance_valid(p) or p.missing or p.severed or p.fighter!=f or p.alive_count<=0 or not p.is_inside_tree():
+			continue
+		var delta: Vector3 = p.global_position-base
+		var reach: float = p.half_ext.length()+p.vf*p.part_scale
+		if delta.y+reach<=0.0 or delta.y-reach>height or absf(delta.dot(axis))>half+reach or absf(delta.dot(side))>width+reach:
+			continue
+		layers.append({"p":p,"top":delta.y+reach})
+	layers.sort_custom(func(l: Dictionary,r: Dictionary) -> bool: return float(l.top)>float(r.top))
+	var top: float = 0.0
+	var result := {}
+	for layer: Dictionary in layers:
+		if float(layer.top)<top:
+			break
+		var p: VoxelPart = layer.p
+		var pose: Transform3D = p.global_transform
+		var cells: PackedVector3Array = p.local_positions()
+		var local_up: Vector3 = (pose.basis.inverse()*UP).abs()
+		# A vertical line through the cell centre enters the upper
+		# face here, even when the voxel's own up axis is tilted.
+		var step: float = 0.499*p.vf*p.part_scale/maxf(local_up.x,maxf(local_up.y,local_up.z))
+		var best: float = top
+		var point := Vector3.INF
+		for i in cells.size():
+			if not p.alive[i]:
+				continue
+			var v: Vector3 = pose*cells[i]-base
+			var level: float = v.y+step
+			if level<=best or level>height or absf(v.dot(axis))>half or absf(v.dot(side))>width:
+				continue
+			best = level
+			point = base+v+UP*step
+		if not point.is_finite():
+			continue
+		var foot := Vector3(point.x,base.y,point.z)
+		if not _clear_drop(foot) or not sees(base+UP*0.25,foot+UP*0.25):
+			continue
+		top = best
+		result = {"part":p,"point":point}
+	return result
+
+
 func _open(q: Dictionary) -> void:
 	if q.lifted:
 		note("suspended",q.at)
@@ -110,12 +164,12 @@ func _open(q: Dictionary) -> void:
 		var below := _band(q,f)
 		if not below.is_finite():
 			continue
-		var high := below+UP*2.08
-		var p := brushes(f,high,2.98) if f is Creature else f.torso
-		if not is_instance_valid(p):
+		var surface := _canopy_contact(q,f)
+		if surface.is_empty():
 			continue
-		var at := p.to_global(p.to_local(high).clamp(-p.half_ext,p.half_ext)) if f is Creature else p.global_position
-		if absf(at.y-a.y)>float(cfg.drop_m) or not sees(high,at) or not sees(below+UP*0.15,at):
+		var p: VoxelPart = surface.part
+		var at: Vector3 = surface.point
+		if not sees(below+UP*0.15,at):
 			continue
 		if _impact(f,p,at,Vector3.DOWN,q.k,false) and a.distance_to(below)<=float(cfg.pin_middle_m):
 			caught.append(f)
@@ -339,9 +393,14 @@ func paint(out: Array) -> void:
 				out.append(VoxelShape.cube(center+side*s*float(q.width)+UP*0.048,0.098,shade,1.12))
 			var high := center+UP*(0.24+fall*float(cfg.drop_m))
 			out.append(VoxelShape.cube(high,0.34,Leaf.BARK[j%4],0.44))
-			if j%5==0:
-				Ink.line(out,high,high+side*0.42+UP*0.31,0.102,Leaf.BARK[2])
-				out.append(VoxelShape.cube(high+side*0.43+UP*0.31,0.19,Leaf.LEAVES[j%4],0.63))
+			if j%4==0:
+				# The tips sweep the same strip as the two warning rails.
+				for flank: float in [-1.0,1.0]:
+					var tip: Vector3 = high+side*flank*(float(q.width)-0.078)
+					var fork: Vector3 = high.lerp(tip,0.62)+axis*(0.09 if j%8==0 else -0.09)
+					Ink.line(out,high,fork,0.134,Leaf.BARK[2])
+					Ink.line(out,fork,tip,0.112,Leaf.BARK[1])
+					out.append(VoxelShape.cube(tip,0.156,Leaf.LEAVES[j%3],0.63))
 	if not trap.is_empty():
 		Ink.line(out,trap.at-flat_aim()*0.72+UP*0.04,trap.at+flat_aim()*0.72+UP*0.04,0.078,GOLD,0.78)
 	if coat>0.0 and is_instance_valid(source.torso):
