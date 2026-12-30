@@ -215,7 +215,7 @@ func test_only_the_living_implement_needs_a_slot_and_the_dart_can_use_visible_bl
 
 
 func test_an_animated_pool_uses_stored_loss_without_replacing_a_summon_on_raise() -> void:
-	var m := await duel()
+	var m := await lab_match(BOOK[ID],{"foe":"still"})
 	await lane(m,5.71,5.0)
 	var f := m.wizard(1).f
 	var existing := []
@@ -228,8 +228,10 @@ func test_an_animated_pool_uses_stored_loss_without_replacing_a_summon_on_raise(
 	if t.check(not mark.is_empty(),"an actual prior loss to animate"):
 		var bank: Node = BloodShelf.ensure(pairs_of(m))
 		var hits := gravity_hits(m,f,ORDER)
+		var pen: Caster = m.casters[0]
+		var before: int = pen.events.size()
 		var c := await cast_pair(m,BOOK[ID],"raise",foot_of(f)+Vector3.LEFT*1.57)
-		if windy_paid(c,ID,"raise"):
+		if windy_paid(c,ID,"raise") and t.check(pen.events.size()==before+1 and c.ev==pen.last_event and _story_receipt(c,ID,"raise"),"one paid Raise with every seat held"):
 			var notes: Dictionary = c.told
 			t.check(notes.has("post") and notes.get("pool",0)==1 and not is_instance_valid(c.post),"the single raised pool uses no new seat")
 			t.check(not bank.pool_marks.any(func(q):return is_same(q,mark.ord_red_pool)),"one existing deposit was spent")

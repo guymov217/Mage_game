@@ -125,8 +125,12 @@ func test_a_second_aligned_beat_cannot_pay_both_the_white_and_red_hits() -> void
 		if t.check(await until(HZ,func():return notes.has("ruby")),"a paid facet survived contact"):
 			var mounted: VoxelPart = c.gem.mount.p
 			var local: Vector3 = c.gem.mount.lp
+			# Open the same follow-up book used for the single white ray.
+			var pen: Caster = m.casters[0]
+			pen.symbols = BOOK.pinhole.duplicate()
+			var before: int = pen.events.size()
 			var beam := await cast_pair(m,BOOK.pinhole,"beam",mounted.to_global(local),0.23,1)
-			if windy_paid(beam,"pinhole","beam"):
+			if windy_paid(beam,"pinhole","beam") and t.check(pen.events.size()==before+1 and beam.ev==pen.last_event and beam.ev.caster==m.wizard(0),"one new paid beam from the same hand"):
 				var paid: int = beam.cast_id
 				for i in range(HZ/2):
 					if notes.has("held_ray") or not is_instance_valid(mounted):

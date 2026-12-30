@@ -32,7 +32,9 @@ const Ledger := preload("res://scripts/duel/pairs/blood_ledger.gd")
 
 func _grit(mode: String) -> void:
 	var m := await lab_match(BOOK[ID],{"foe":"still"})
-	await lane(m,6.48,5.0)
+	# A turned bead still flies and a new floor contact may seal its own bed.
+	# Face across the court by its stone side wall for the interception control.
+	await lane(m,6.48,-6.35 if mode=="turn" else 5.0)
 	var f := m.wizard(1).f
 	var foot := foot_of(f)
 	var bank: Node = Ledger.ensure(pairs_of(m))
@@ -47,8 +49,14 @@ func _grit(mode: String) -> void:
 			bank._pool({"at":far_+UP*0.41,"v":0.39,"donor":donor})
 		if mode=="turn" and t.check(c.thrown.size()==1,"a real gold bead"):
 			var p: SolidPieces.Piece = c.thrown[0]
-			c.unmake(p.pos,0.67)
+			var course := p.vel
+			var origin := p.pos
+			c.unmake(origin,0.67)
+			t.check(p.in_flight() and p.get_meta(&"bead_turned",false) and notes.get("deflected",-1)==p.id and course.angle_to(p.vel)>1.0,"reverse turns this live bead before contact")
+			var wall: Dictionary = c.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(origin,origin+p.vel.normalized()*3.35,VoxelPart.LAYER_WORLD|Breakable.LAYER_RUBBLE))
+			t.check(not wall.is_empty() and absf((wall.normal as Vector3).y)<0.2,"the new course intercepts the courtyard wall")
 			await Kit.steps(self,HZ)
+			t.check(bank.pool_marks.any(func(q):return q.donor==donor and q.at.distance_to(here)<0.4) and bank.pool_marks.any(func(q):return q.donor==donor and q.at.distance_to(far_)<0.4),"both original deposits survive the deflection")
 			t.check(not notes.has("pressure") and not notes.has("bed") and not bank.sealed_spill(here),"a turned bead cannot consume supply")
 		elif t.check(await until(HZ,func():return notes.has("bed")),"the native paid touch settles a real footprint"):
 			if mode=="dry":

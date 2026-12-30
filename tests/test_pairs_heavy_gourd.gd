@@ -81,11 +81,18 @@ func test_expiry_preserves_foreign_mass() -> void:
 
 
 func test_no_armour_receipt_or_swapped_part_can_hang_fruit() -> void:
-	var m := await duel()
+	var m := await lab_match(BOOK[ID],{"foe":"still"})
 	await lane(m,6.32,5.0)
 	var f := m.wizard(1).f
-	var c := await cast_pair(m,BOOK[ID],"imbue",f.torso.global_position)
-	if windy_paid(c,ID,"imbue"):
+	# Imbue is a school-lab ending. Draw its first live sheet once.
+	var pen: Caster = m.casters[0]
+	var before: int = pen.events.size()
+	aim_at(m,f.torso.global_position)
+	await draw_until(m.court,pen,BOOK[ID],"imbue",func(first: int) -> Stroke:
+		return pair_stroke(m,BOOK[ID],"imbue",0.16,first))
+	await Kit.steps(self,1)
+	var c: Node = pairs_of(m).last
+	if windy_paid(c,ID,"imbue") and t.check(pen.events.size()==before+1 and c.ev==pen.last_event and _story_receipt(c,ID,"imbue"),"one paid Imbue for the rejection controls"):
 		var event := HitEvent.new()
 		event.caster_id = c.source.slot
 		for failed: Dictionary in [{"cloth_only":true},{"blocked":true},{"stopped":true},{"cocoon":true},{"clot":true}]:

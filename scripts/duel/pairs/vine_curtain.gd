@@ -306,11 +306,32 @@ func paint(out: Array) -> void:
 			var arm := Vector3.RIGHT.rotated(UP,TAU*i/18.0)
 			var foot: Vector3 = q.at+UP*0.038+arm*float(q.r)
 			Ink.line(out,foot,foot-arm*(0.13+0.28*u)+UP*0.09,0.078,LEAF if i%2 else SKIN,0.93)
-		for i in 7:
-			var x: Vector3 = q.at+q.side*float(q.half)*(i/3.0-1.0)
-			var y: float = high*(1.0-u*u) if not q.lifted else high*0.61
-			Ink.line(out,x+UP*high,x+UP*maxf(0.05,y),0.088,SKIN,0.41)
-			out.append(VoxelShape.cube(x+UP*y,0.15,LIME if not q.lifted else DROP,1.02))
+		if spec.form=="bolt":
+			# Predict the actual row from opened(). Only show supported,
+			# unobstructed drops. A lifted seed has no landing shadow.
+			var shoots := maxi(3,ceili(2.0*float(q.half)/float(cfg.stride_m)))
+			var span := 2.0*float(q.half)/float(shoots)
+			for index in shoots:
+				var stem: Vector3 = q.at+q.side*((float(index)+0.5)*span-float(q.half))
+				var bed := ground(stem)
+				if not bed.is_finite() or absf(bed.y-stem.y)>0.14 or not sees(q.at+UP*0.24,bed+UP*0.24) or not sees(bed+UP*0.12,bed+UP*high):
+					continue
+				var seed_at := bed+UP*(high*0.61 if q.lifted else maxf(0.08,high*(1.0-u*u)))
+				var flank: Vector3 = q.side*minf(span*0.36,0.115)
+				Ink.line(out,bed+UP*high,seed_at,0.088,SKIN,0.41)
+				if not q.lifted:
+					var shadow := bed+UP*0.043
+					Ink.line(out,shadow-flank,shadow+flank,0.084,SKIN,0.16)
+					out.append(VoxelShape.cube(shadow,0.065+0.045*u,LIME,0.88))
+				for signum: float in [-1.0,1.0]:
+					Ink.line(out,seed_at,seed_at+flank*signum+UP*(0.08+0.08*u),0.074,LEAF,0.79)
+				out.append(VoxelShape.cube(seed_at,0.15,DROP if q.lifted else LIME,1.02))
+		else:
+			for i in 7:
+				var x: Vector3 = q.at+q.side*float(q.half)*(i/3.0-1.0)
+				var y: float = high*(1.0-u*u) if not q.lifted else high*0.61
+				Ink.line(out,x+UP*high,x+UP*maxf(0.05,y),0.088,SKIN,0.41)
+				out.append(VoxelShape.cube(x+UP*y,0.15,LIME if not q.lifted else DROP,1.02))
 	for q: Dictionary in fields:
 		for s: Dictionary in q.buds:
 			if not _present(q,s):
