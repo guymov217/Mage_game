@@ -31,23 +31,14 @@ const Sink := preload("res://scripts/duel/pairs/ground_arc.gd")
 const Metal := preload("res://scripts/duel/pairs/live_metal.gd")
 
 
-func _dish(court: Courtyard,a: Vector3,d: Vector3) -> Breakable:
-	var box := BoxShape3D.new()
-	box.size = Vector3(0.18,0.21,0.21)
-	var spot := a+d*1.34+d.cross(UP)*0.19
-	var b := Breakable.make(court,"ac_low_wall","iron",spot,0.0,box,Vector3.ZERO,[],{},false,0.31)
-	b.has_chunk_model = false
-	return b
-
-
 func lane(m: DuelMatch,gap := 10.0,z := 2.6) -> void:
 	await super(m,gap,z)
 	for i in 2:
 		var a := m.wizard(i).f.torso.global_position
 		var d := (m.wizard(1-i).f.torso.global_position-a).slide(UP).normalized()
-		_dish(m.court,a,d)
+		_conductor_dish(m.court,a,d)
 		if i==1 and d.dot(Vector3.LEFT)<0.94:
-			_dish(m.court,a,Vector3.LEFT)
+			_conductor_dish(m.court,a,Vector3.LEFT)
 	await Kit.steps(self,3)
 
 
@@ -55,7 +46,7 @@ func room(key: String) -> CreatureDirector:
 	var d := await super(key)
 	var a := d.wizard.f.torso.global_position
 	var axis: Vector3 = (d.active[0].pos()-a).slide(UP).normalized()
-	_dish(d.yard,a,axis)
+	_conductor_dish(d.yard,a,axis)
 	await Kit.steps(self,3)
 	return d
 

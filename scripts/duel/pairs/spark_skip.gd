@@ -152,6 +152,15 @@ func blow(f: Fighter,p: VoxelPart,at: Vector3,d: Vector3,j: float,school: String
 	return h
 
 
+# Leave this charge a stagger. Its own recoil must not knock a standing
+# wizard down and trigger control immunity before the wound is confirmed.
+func pay_off_at(f: Fighter,way: Vector3,dv: float,look: Dictionary,school: String,limb: VoxelPart,point: Vector3) -> Payoff:
+	if not grounded and not f is Creature:
+		var edge := Tuning.f("knockback.hit_down_dv")*Tuning.f("knockback.tier_edge_k")
+		dv = minf(dv,edge/maxf(1.0,Tuning.f("knockback.gain_hit")))
+	return super(f,way,dv,look,school,limb,point)
+
+
 func _limp(f: Fighter,p: VoxelPart,site: Dictionary) -> void:
 	var id := f.get_instance_id()
 	if grounded or not eligible(f) or jolted.has(id):

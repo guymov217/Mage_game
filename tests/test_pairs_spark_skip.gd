@@ -38,12 +38,12 @@ func _skip(mode: String) -> void:
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
-		var pieces: Array = c.thrown
+		# PairForms replaces the live array when it culls spent bodies.
 		if mode=="empty":
 			await Kit.steps(self,HZ)
-			t.check(notes.has("no_prop") and pieces.is_empty() and hits.is_empty(),"no charge without material")
-		elif t.check(await until(HZ,func():return not pieces.is_empty()),"a real charged object"):
-			var p: SolidPieces.Piece = pieces.front()
+			t.check(notes.has("no_prop") and not notes.has("charges") and (not is_instance_valid(c) or c.thrown.is_empty()) and hits.is_empty(),"no charge without material")
+		elif t.check(await until(HZ,func():return notes.has("charges")) and is_instance_valid(c) and not c.thrown.is_empty(),"a real charged object"):
+			var p: SolidPieces.Piece = c.thrown.front()
 			var start := p.pos
 			var speed := p.vel.length()
 			var axis := p.vel.normalized()

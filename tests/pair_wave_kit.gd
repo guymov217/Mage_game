@@ -402,7 +402,7 @@ func _form(id: String, form: String) -> void:
 	var whole := _voxels(f)
 	var open_before := _open_cells(f)
 	var spot := foot if form in ["rune", "raise"] else (foot - Vector3(1.0, 0, 0) if form == "wall" else f.torso.global_position)
-	var prop_wall := form == "wall" and id in ["giant_prop", "marching_prop", "usurp", "lost_blade", "furniture_door", "iron_coat", "lucky_prop", "twin_fall"]
+	var prop_wall := form == "wall" and id in ["giant_prop", "marching_prop", "usurp", "lost_blade", "furniture_door", "iron_coat", "lucky_prop", "twin_fall", "spark_skip"]
 	var perch_wall := perch and form=="wall"
 	# The wet posts arm at 0.47 s, before the half-second entry.
 	# Keep the fighter outside until entry so it cannot erase the first impulse.
@@ -435,6 +435,9 @@ func _form(id: String, form: String) -> void:
 			spot = foot - Vector3.RIGHT * 1.12
 		if id=="seeking_pod":
 			spot = foot - Vector3.RIGHT * 0.73
+		if id=="live_conductor":
+			# Aim through the real dish. A diagonal landing misses its narrow cone.
+			spot = foot - Vector3.RIGHT*1.60
 		if id=="steered_prop":
 			# This Raise follows the held reticle.
 			spot = foot
@@ -716,6 +719,9 @@ func _live_clasp(id: String,replay := false) -> void:
 	t.check(paid.size()==1 and paid[0].caster==m.wizard(1) and paid[0].stroke!=null and paid[0].spec.subject=="water" and paid[0].spec.payload=="alchemy" and paid[0].spec.form=="bolt" and paid[0].has_meta(&"unique_pair"),id+" one paid rival Bolt")
 	var answered := await until(3*HZ,func():return not received.is_empty() and not returned.is_empty() and w.landed and w.affected)
 	var uid := f.get_instance_id()
+	if id=="spark_skip" and not replay:
+		# The return contact lands one physics step before the wound receipt.
+		t.check(await until(ceili(HZ*0.21),func():return notes.get("limp",0)==uid),id+" imbue catches the real attacker's step")
 	if not replay:
 		print("WAVE_SLEEVE ",id," received=",received," return=",returned," notes=",notes.keys()," debit=",given.get(uid,0.0))
 	t.check(f.alive and me.alive and answered and w.struck.has(uid) and notes.has("shed") and notes.get("paid_off")==f and notes.get("pressure")==uid and notes.get("returned")==uid,id+" the attacking hand received the live reply")
@@ -778,6 +784,11 @@ func forms_on_a_beast(ids: Array) -> void:
 			else:
 				d.wizard.f.teleport(Vector3(a.pos().x, d.player().y - d.wizard.f.torso.global_position.y, a.pos().z) + way * gap, true)
 			await Kit.steps(self, 20)
+			if id=="live_conductor" and form=="burst":
+				# The short Burst stance moves past the stock at the room entrance.
+				var origin: Vector3 = d.wizard.f.torso.global_position
+				_conductor_dish(d.yard,origin,(a.pos()-origin).slide(UP).normalized())
+				await Kit.steps(self,3)
 			if id=="freight_gate" and form=="rune":
 				# Leave a real portable bench by the caster, clear of the rune.
 				_approach_stock(d.yard,foot_of(d.wizard.f),-way)
@@ -900,6 +911,15 @@ func _grain_guard(c: Node, enemy: Fighter, witness: Dictionary, label: String) -
 			[label, "stargrains", "raise", cost, bolt.id, enemy.get_instance_id(), angle, spent, cap])
 
 
+func _conductor_dish(court: Courtyard,a: Vector3,d: Vector3) -> Breakable:
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.18,0.21,0.21)
+	var spot := a+d*1.34+d.cross(UP)*0.19
+	var b := Breakable.make(court,"ac_low_wall","iron",spot,0.0,box,Vector3.ZERO,[],{},false,0.31)
+	b.has_chunk_model = false
+	return b
+
+
 ## A single real carrier in the approach lane. Nearby loose pieces would
 ## otherwise take the same slot or obstruct the charged furniture.
 func _approach_stock(yard: Courtyard, at: Vector3, axis: Vector3) -> Breakable:
@@ -983,6 +1003,10 @@ func distinct_walls(batch: Array) -> void:
 			_approach_stock(m.court,foot_of(m.wizard(0).f),Vector3.RIGHT)
 			await Kit.steps(self,2)
 		var centre := m.wizard(1).f.torso.global_position.slide(UP) - Vector3.RIGHT * 2.0
+		if id=="live_conductor":
+			var origin: Vector3 = m.wizard(0).f.torso.global_position
+			_conductor_dish(m.court,origin,(centre-origin).slide(UP).normalized())
+			await Kit.steps(self,3)
 		var c := await cast_pair(m, BOOK[id], "wall", centre)
 		await Kit.steps(self, 42)
 		if id=="junk_heap" and is_instance_valid(c):

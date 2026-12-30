@@ -126,6 +126,10 @@ func test_one_lorica_only_drags_to_unclaimed_iron() -> void:
 	await lane(m,6.23,5.0)
 	var f := m.wizard(1).f
 	f.set_armor_pieces(["lorica"])
+	# Face the other way to expose the back of this one fitting.
+	# A frontal shot can correctly lodge in the wand forearm instead.
+	aim_at(m,f.torso.global_position+Vector3.RIGHT*6.0,1)
+	await Kit.steps(self,45)
 	var box := BoxShape3D.new()
 	box.size = Vector3(0.32,1.91,0.32)
 	var gate := Breakable.make(m.court,"ac_column","iron",foot_of(f)+Vector3.BACK*1.06,0.0,box,UP*0.96,[],{},false,2.0)
