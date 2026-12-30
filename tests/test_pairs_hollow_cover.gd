@@ -84,12 +84,18 @@ func test_the_weak_panel_and_real_airborne_rubble_share_the_removed_stone() -> v
 	await lane(m,6.21,5.0)
 	var f := m.wizard(1).f
 	var b := _cover(m,f)
+	var panel_id := b.get_instance_id()
+	var intact := b.hp
 	await Kit.steps(self,3)
 	var hits := gravity_hits(m,f,ORDER)
 	var c := await cast_pair(m,BOOK[ID],"bolt",b.global_position+UP*1.14)
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
 		if t.check(await until(HZ*2,func():return notes.has("hatch")),"one actual panel armed a visible exit"):
+			if not t.check(is_instance_valid(b) and not b.broken and notes.get("hollow")==panel_id
+					and not c.shells.is_empty() and c.shells[0].b==b and c.shells[0].hp<intact,"the bead struck and weakened this surviving panel"):
+				await Kit.close(self,m)
+				return
 			t.check(not b.broken and is_equal_approx((7.6-b.litres_total)*2.5,float(notes.removed_kg)),"the source really lost this mass")
 			t.check(hits.is_empty() and notes.hatch.y>f.torso.global_position.y+2.1,"a real warning above the recipient")
 			if t.check(await until(HZ,func():return notes.has("dropped")),"the loose rock dropped"):
@@ -99,8 +105,7 @@ func test_the_weak_panel_and_real_airborne_rubble_share_the_removed_stone() -> v
 					t.check(p.vel.y<0.0 and p.g>0.0 and p.caster==m.wizard(0).f,"ordinary downward flight")
 				t.check(absf(total-float(notes.removed_kg))<0.012,"no surplus material")
 				t.check(await until(HZ,func():return hits.size()==1 and notes.has("crushed")),"the solid fragment struck a real body")
-			b.struck(b.global_position+UP,8.0,Vector3.RIGHT)
-			t.check(b.broken,"a light tap suffices on the shell")
+			t.check(is_instance_valid(b) and b.struck(b.global_position+UP,8.0,Vector3.RIGHT) and b.broken,"a light tap suffices on the shell")
 	await Kit.close(self,m)
 
 
@@ -109,16 +114,23 @@ func test_arcane_closes_the_exit_but_the_cover_stays_hollow_until_the_reverse() 
 	await lane(m,6.29,5.0)
 	var f := m.wizard(1).f
 	var b := _cover(m,f)
+	var panel_id := b.get_instance_id()
+	var intact := b.hp
 	await Kit.steps(self,3)
 	var hits := gravity_hits(m,f,ORDER)
 	var c := await cast_pair(m,BOOK[ID],"bolt",b.global_position+UP*1.12)
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
 		if t.check(await until(HZ*2,func():return notes.has("hatch")),"the hollow opened"):
+			if not t.check(is_instance_valid(b) and not b.broken and notes.get("hollow")==panel_id
+					and not c.shells.is_empty() and c.shells[0].b==b and c.shells[0].hp<intact,"the bead struck and weakened this surviving panel"):
+				await Kit.close(self,m)
+				return
+			var worn: float = c.shells[0].hp
 			pairs_of(m).touch("arcane","blunt",notes.hatch)
 			t.check(notes.has("sealed") and b.has_meta(&"ord_empty_case") and b.litres_total<7.6,"Arcane leaves the shell")
 			pairs_of(m).alchemy_contact(c.shells[0].at)
-			t.check(notes.has("restored") and not b.has_meta(&"ord_empty_case") and is_equal_approx(b.litres_total,7.6) and b.hp>7.0,"Alchemy restores original material")
+			t.check(notes.has("restored") and not b.has_meta(&"ord_empty_case") and is_equal_approx(b.litres_total,7.6) and b.hp>7.0 and is_equal_approx(b.hp,worn),"Alchemy restores original material")
 			await Kit.steps(self,HZ*2)
 			t.check(hits.is_empty() and not notes.has("dropped"),"no late cargo")
 	await Kit.close(self,m)

@@ -5,6 +5,7 @@ const Lip := preload("res://scripts/duel/pairs/portal_lip.gd")
 const KEY := &"ord_empty_case"
 const SAND := Color("e8bb76")
 var shells := []
+var bead_contacts := []
 var hatch := {}
 var spent := false
 var spent_fall := {}
@@ -83,6 +84,17 @@ func obstacle(b: Breakable,a: Vector3,_n: Vector3,_d: Vector3) -> void:
 		return
 	if b.family=="tile" or b.get_meta(&"tag","")=="floor":
 		_sliver(a,0.82)
+		return
+	# SolidPieces applies the bead's original impact at the end of its sweep.
+	# Only a surviving panel can lend material and receive the weak shell.
+	if spec.form in ["bolt","burst"]:
+		bead_contacts.append({"body":weakref(b),"at":a})
+		return
+	_hollow_panel(b,a)
+
+
+func _hollow_panel(b: Breakable,a: Vector3) -> void:
+	if not is_instance_valid(b) or b.broken or b.is_queued_for_deletion() or b.has_meta(KEY) or not court.is_ancestor_of(b) or b.has_meta(&"stone_span"):
 		return
 	var box := Growth.box_of(b)
 	var outer := box.size.min(Vector3.ONE*2.0*Tuning.f("alchemy.disc_m"))
@@ -209,6 +221,11 @@ func _land(p: SolidPieces.Piece,hit: Dictionary,k: float) -> void:
 
 
 func travel(_dt: float) -> void:
+	if not bead_contacts.is_empty():
+		for bead_hit: Dictionary in bead_contacts:
+			var panel := bead_hit.body.get_ref() as Breakable
+			_hollow_panel(panel,bead_hit.at)
+		bead_contacts.clear()
 	for q: Dictionary in shells.duplicate():
 		if age>=float(q.end) or (q.has("gear") and not Plate.live(self,q.gear)) or (q.has("b") and (not is_instance_valid(q.b) or q.b.broken)):
 			_release_case(q)
@@ -237,10 +254,11 @@ func counter(at: Vector3,r: float) -> void:
 
 
 func extra() -> bool:
-	return not shells.is_empty() or not hatch.is_empty()
+	return not bead_contacts.is_empty() or not shells.is_empty() or not hatch.is_empty()
 
 
 func clear_all() -> void:
+	bead_contacts.clear()
 	if is_instance_valid(court) and is_instance_valid(court.hits) and court.hits.landed.is_connected(_crack_case):
 		court.hits.landed.disconnect(_crack_case)
 	for q: Dictionary in shells.duplicate():

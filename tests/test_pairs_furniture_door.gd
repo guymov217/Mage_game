@@ -76,14 +76,17 @@ func _box(m: DuelMatch,at: Vector3) -> Breakable:
 	return b
 
 
-func _furniture(m: DuelMatch,f: Fighter,count: int) -> Array:
+func _furniture(m: DuelMatch,f: Fighter,count: int,open_lane := false) -> Array:
 	for b: Breakable in Breakable.all:
 		if is_instance_valid(b) and m.court.is_ancestor_of(b) and b.kind in ["wood","straw","bronze","paper","iron"]:
 			b.set_meta(&"ord_woken_prop",self)
 	var me := m.wizard(0).f
-	var boxes := [_box(m,foot_of(me)+Vector3.FORWARD*1.1)]
+	# The -Z bank crosses the marble column at (3, 3.5) on the trip back.
+	var entry := Vector3.RIGHT*0.64+Vector3.BACK*1.12 if open_lane else Vector3.FORWARD*1.1
+	var side := Vector3.BACK if open_lane else Vector3.FORWARD
+	var boxes := [_box(m,foot_of(me)+entry)]
 	if count>=2:
-		boxes.append(_box(m,foot_of(f)+Vector3.FORWARD*3.82))
+		boxes.append(_box(m,foot_of(f)+side*3.82))
 	if count>=3:
 		boxes.append(_box(m,foot_of(f)+Vector3.RIGHT*2.48))
 	return boxes
@@ -93,20 +96,21 @@ func test_the_nearest_chest_charges_and_the_farthest_available_one_ejects() -> v
 	var m := await duel()
 	await lane(m,5.97,5.0)
 	var f := m.wizard(1).f
-	var boxes := _furniture(m,f,3)
+	var boxes := _furniture(m,f,3,true)
 	await Kit.steps(self,3)
 	var entry_id: int = boxes[0].get_instance_id()
+	var outlet_id: int = boxes[1].get_instance_id()
 	var hits := gravity_hits(m,f,ORDER)
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
 		t.eq(c.prop.id,entry_id,"the nearest real container charged")
 		if t.check(await until(HZ*2,func():return notes.has("door")),"an actual second door"):
-			t.eq(notes.door,boxes[1].get_instance_id(),"farthest available chest")
+			t.eq(notes.door,outlet_id,"farthest available chest")
 			var q: Dictionary = c.trips[0]
 			if t.check(await until(HZ,func():return notes.has("ejected")),"the same body reappeared"):
 				t.check(foot_of(f).distance_to(q.to)<0.7 and hits.size()==1 and notes.tumble<0.5,"same victim and one short fall")
-				t.check(not boxes[1].broken and not boxes[2].broken,"the outlet and other container both survive")
+				t.check(is_instance_valid(boxes[1]) and is_instance_valid(boxes[2]) and not boxes[1].broken and not boxes[2].broken,"the outlet and other container both survive")
 	await Kit.close(self,m)
 
 
@@ -114,14 +118,16 @@ func test_only_one_chest_still_hits_but_cannot_forge_a_destination() -> void:
 	var m := await duel()
 	await lane(m,6.13,5.0)
 	var f := m.wizard(1).f
-	_furniture(m,f,1)
+	var only := _furniture(m,f,1,true)
+	var only_id: int = only[0].get_instance_id()
 	await Kit.steps(self,3)
 	var hits := gravity_hits(m,f,ORDER)
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 	if windy_paid(c,ID,"bolt"):
 		var notes: Dictionary = c.told
+		var chosen_id: int = c.prop.get("id",0)
 		await Kit.steps(self,HZ*2)
-		t.check(notes.has("alone") and hits.size()==1 and not notes.has("ejected") and not notes.has("tumble"),"one ordinary charge remains")
+		t.check(chosen_id==only_id and notes.has("alone") and hits.size()==1 and not notes.has("ejected") and not notes.has("tumble"),"one ordinary charge remains")
 	await Kit.close(self,m)
 
 
@@ -130,13 +136,17 @@ func test_new_obstruction_or_a_seal_cancels_the_delayed_trip_only() -> void:
 		var m := await duel()
 		await lane(m,6.23,5.0)
 		var f := m.wizard(1).f
-		var boxes := _furniture(m,f,2)
+		var boxes := _furniture(m,f,2,true)
+		var outlet_id: int = boxes[1].get_instance_id()
 		await Kit.steps(self,3)
 		var hits := gravity_hits(m,f,ORDER)
 		var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
 		if windy_paid(c,ID,"bolt"):
 			var notes: Dictionary = c.told
 			if t.check(await until(HZ*2,func():return notes.has("door")),"the path opened"):
+				if not t.check(notes.door==outlet_id and is_instance_valid(boxes[1]),"the original exit remains live before the counter"):
+					await Kit.close(self,m)
+					continue
 				if counter=="seal":
 					pairs_of(m).touch("arcane","blunt",c.trips[0].lip)
 				else:

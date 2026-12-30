@@ -170,9 +170,21 @@ func _sweep_loss(witness: Dictionary, a) -> bool:
 
 
 ## Every form of `ids` on a man: it moves him, takes matter, and leaves him alive.
+func _cx_diagnostic_form(id: String, kind: String, form: String) -> bool:
+	if not "--diag-cases-only" in OS.get_cmdline_user_args() or not OS.has_environment("ORDAN_CX_FORMS"):
+		return true
+	var key := id + "/" + kind + "/" + form
+	if not key in OS.get_environment("ORDAN_CX_FORMS").split(","):
+		return false
+	print("CX_FORM ", key)
+	return true
+
+
 func forms_on_a_man(ids: Array) -> void:
 	for id: String in ids if ONLY == "" else [ONLY]:
 		for form: String in Pairs.forms_of(BOOK[id]):
+			if not _cx_diagnostic_form(id, "duel", form):
+				continue
 			await _form(id, form)
 
 
@@ -228,7 +240,7 @@ func _form(id: String, form: String) -> void:
 	var shield := id=="stargrains" and form=="raise"
 	# The light beside the column protects the target from a folded
 	# shadow. Use the unlit lane to demonstrate a real ambush.
-	var open_gate := (id=="paper_menagerie" and form=="burst") or id in OPEN_GATE_LANE or side_spawn or (id=="skater" and form=="wall") or guarding or perch or shield or (id=="graft" and form=="raise") or (id=="root_jack" and form in ["bolt","beam"])
+	var open_gate := (id=="paper_menagerie" and form=="burst") or id in OPEN_GATE_LANE or (id=="material_swap" and form in ["bolt","rune"]) or side_spawn or (id=="skater" and form=="wall") or guarding or perch or shield or (id=="graft" and form=="raise") or (id=="root_jack" and form in ["bolt","beam"])
 	# Each fighter settles about 0.6 m outward during the draw. The
 	# short guards must have the rival inside the live radius on release.
 	var guard_gap := 2.44 if id in ["locked_fold","juggler","mender","firefly"] else 3.55
@@ -237,7 +249,7 @@ func _form(id: String, form: String) -> void:
 		guard_gap = 1.57
 	# The False Gate mouth bends 0.97 m towards the column. At z=5,
 	# its 0.53 m footing check falls on the z=3.5 column itself.
-	var wide_exit := id in ["false_gate","recall"] and form=="nova"
+	var wide_exit := (id in ["false_gate","recall"] and form=="nova") or (id=="wound_siphon" and form in ["bolt","beam","burst","raise","rune"]) or (id=="implosion" and form=="raise")
 	if id=="recall" and form=="burst":
 		# The three delayed exits fan out at a fixed distance from the caster.
 		close_gap = float(Tuning.value("lab.recall").blast_m)
@@ -268,7 +280,7 @@ func _form(id: String, form: String) -> void:
 	var whole := _voxels(f)
 	var open_before := _open_cells(f)
 	var spot := foot if form in ["rune", "raise"] else (foot - Vector3(1.0, 0, 0) if form == "wall" else f.torso.global_position)
-	var prop_wall := form == "wall" and id in ["giant_prop", "marching_prop", "usurp", "lost_blade"]
+	var prop_wall := form == "wall" and id in ["giant_prop", "marching_prop", "usurp", "lost_blade", "furniture_door"]
 	var perch_wall := perch and form=="wall"
 	# The wet posts arm at 0.47 s, before the half-second entry.
 	# Keep the fighter outside until entry so it cannot erase the first impulse.
@@ -287,7 +299,7 @@ func _form(id: String, form: String) -> void:
 		# Keep the portal exit clear of the column and point the
 		# returning flame or blade down the open lane.
 		spot = foot - (Vector3.RIGHT if id in ["backdraft", "rear_edge"] else Vector3(1.6, 0, 0.8))
-		if id=="sawgrass":
+		if id in ["sawgrass","implosion","wound_siphon"]:
 			spot = foot - Vector3.RIGHT * 0.73
 		if id=="steered_prop":
 			# This Raise follows the held reticle.
@@ -462,6 +474,8 @@ func forms_on_a_beast(ids: Array) -> void:
 		for form: String in Pairs.forms_of(BOOK[id]):
 			if form in ["bolt", "imbue"]:      # (the Bolt has its own tests; a Mantle answers whoever strikes its owner)
 				continue
+			if not _cx_diagnostic_form(id, "toad", form):
+				continue
 			var d := await room("alchemy_toad")
 			var a: Creature = d.active[0]
 			var way := (d.player() - a.pos()).slide(UP).normalized()
@@ -472,7 +486,7 @@ func forms_on_a_beast(ids: Array) -> void:
 			if (id=="retriever" and form=="nova") or (id=="whistling_draw" and form=="nova") or (id in ["locked_fold","mockingbird","mender","shuffle_pack","flanker","painted_hand"] and form=="burst"):
 				# Give the charging hull or the diving bird a clear approach.
 				gap = 3.55
-			if id in ["late_double","green_hour","feather_clock","hanging_drops","arc_cage","lodestone_hour","rust_hour"] and form=="burst":
+			if id in ["late_double","green_hour","feather_clock","hanging_drops","arc_cage","lodestone_hour","rust_hour","wound_siphon"] and form=="burst":
 				# Give the straight pellets the same open approach as the other airborne fans.
 				gap = 3.55
 			if id=="graft" and form=="raise":
@@ -488,6 +502,10 @@ func forms_on_a_beast(ids: Array) -> void:
 			else:
 				d.wizard.f.teleport(Vector3(a.pos().x, d.player().y - d.wizard.f.torso.global_position.y, a.pos().z) + way * gap, true)
 			await Kit.steps(self, 20)
+			if id=="freight_gate" and form=="rune":
+				# Leave a real portable bench by the caster, clear of the rune.
+				_approach_stock(d.yard,foot_of(d.wizard.f),-way)
+				await Kit.steps(self,3)
 			var cells: int = a.visual.cell_count()
 			var witness := _watch_sweep(pairs_in(d), d.caster, a, id, form)
 			var c := await cast_at(d, a, BOOK[id], form)
@@ -610,7 +628,7 @@ func _approach_stock(yard: Courtyard, at: Vector3, axis: Vector3) -> Breakable:
 func from_the_other_seat(ids: Array) -> void:
 	for id: String in ids if ONLY == "" else [ONLY]:
 		var m := await plain({"book": wide()})
-		await lane(m, 5.0 if id == "cross_gust" else 6.0, 5.93 if id=="steered_prop" else (5.0 if id in OPEN_GATE_LANE or id in ["false_gate","recall"] else 2.6))
+		await lane(m, 5.0 if id == "cross_gust" else 6.0, 5.93 if id=="steered_prop" else (5.0 if id in OPEN_GATE_LANE or id in ["false_gate","recall","material_swap","implosion"] else 2.6))
 		if id in ["borrowed_coat","lane_spinner"] or id=="steered_prop":
 			_approach_stock(m.court,foot_of(m.wizard(1).f),Vector3.LEFT)
 			await Kit.steps(self,2)

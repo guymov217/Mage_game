@@ -93,7 +93,7 @@ func _turn_to_exit() -> void:
 
 func test_one_reserved_prop_emerges_then_lands_a_second_hit_under_one_budget() -> void:
 	var m := await duel()
-	await lane(m,6.11,5.0)
+	await lane(m,5.0,2.6)
 	var f := m.wizard(1).f
 	var hits := gravity_hits(m,f,ORDER)
 	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
