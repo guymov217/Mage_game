@@ -22,10 +22,12 @@ static func populate(court: Courtyard, arena: String) -> Array:
 			var tile := court.block_at(foot, ["floor"])
 			if tile != null:
 				tile.broke.connect(_undermined.bind(b), CONNECT_ONE_SHOT)
+			var layers := 1 << (Tuning.i("env.scene_layer") - 1)
+			b.set(&"light_layers", layers)
 			if b.visual != null:
 				# The court's own light, without the key that picks out the wizards (CourtyardDressing).
 				for g: GeometryInstance3D in b.visual.find_children("*", "GeometryInstance3D", true, false):
-					g.layers = (g.layers & ~1) | (1 << (Tuning.i("env.scene_layer") - 1))
+					g.layers = layers
 			out.append(b)
 	return out
 

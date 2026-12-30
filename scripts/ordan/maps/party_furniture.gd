@@ -25,6 +25,7 @@ const FIRST := {"tea": ["cup", "saucer", "candle", "pot"], "study": ["shelf", "b
 static var _joints := {}   # kind -> its joints' names in the pieces' order
 
 var style := ""
+var light_layers := 1      # the render layers it is lit on, whole or in pieces (party_furnish sets the scenery's)
 var _extra: Array = []     # its other solids while whole
 var _mess: Mess = null
 var _going := false        # it is coming apart now (not one joint off a standing piece)
@@ -104,6 +105,10 @@ func _assemble() -> void:
 			cs.queue_free()
 	_extra.clear()
 	super._assemble()
+	# The pieces stand (and fly) in the same light the whole stood in: no jump in brightness at the first blow.
+	for c: Dictionary in _chunks:
+		if is_instance_valid(c.node):
+			(c.node as GeometryInstance3D).layers = light_layers
 
 
 ## A blow it stands: something small comes off first, and only then its timber.
@@ -117,10 +122,16 @@ func _chip(at: Vector3, dir: Vector3, J: float, n: int) -> void:
 	super._chip(at, dir, J, n)
 
 
-## A joint off a piece that stands: the candle takes the light with it.
-func _snuff(named: String) -> void:
-	if named in ["candle", "crown"] and has_node(^"Lamp"):
-		get_node(^"Lamp").queue_free()
+## The candle (the cabinet's crown) takes its light with it, and goes out where it lies.
+func _snuff(named: String, piece: Node3D) -> void:
+	var lamp := get_node_or_null(^"Lamp") as OmniLight3D
+	if lamp == null or not named in ["candle", "crown"]:
+		return
+	lamp.reparent(piece)
+	var out := lamp.create_tween()
+	out.tween_interval(1.6)
+	out.tween_property(lamp, "light_energy", 0.0, 1.0)
+	out.tween_callback(lamp.queue_free)
 
 
 func collapse(at: Vector3, dir: Vector3, J: float) -> void:
@@ -140,5 +151,5 @@ func _let_go(i: int, piece: Breakable.Piece, at: Vector3, dir: Vector3, J: float
 		(_pieces_of if is_instance_valid(_pieces_of) else get_parent()).add_child(_mess)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d:%d:%d" % [pid, i, _hits])
-	_snuff(joint(i))
+	_snuff(joint(i), piece)
 	_mess.take(piece, joint(i), at, dir, J, _going, rng)

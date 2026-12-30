@@ -237,6 +237,9 @@ func test_a_weak_blow_costs_the_table_a_cup() -> void:
 	await Kit.steps(self, 4)
 	print("   weak: ", tea.hp, " of ", tea.hp_max, " alive ", tea._alive_count(), " off ", range(14).filter(func(i): return not tea._chunks[i].alive).map(func(i): return tea.joint(i)))
 	t.check(not tea.broken and tea._alive_count() == 13 and not tea._chunks[tea.joint_index("cup")].alive, "the cup goes, the table stands")
+	for c: Dictionary in tea._chunks:
+		if is_instance_valid(c.node):
+			t.check(c.node.layers == 1 << (Tuning.i("env.scene_layer") - 1), "in the scenery's light as before, no jump in brightness")
 	await Kit.steps(self, 120)
 	t.check(is_instance_valid(tea) and tea.is_inside_tree(), "still there")
 	var study := _find(m, "party_study")
@@ -314,6 +317,21 @@ func test_one_true_chain_and_no_loop() -> void:
 	t.check(blows.size() == 1 and blows[0][0] == "party_study" and blows[0][1] <= Tuning.f("party.furniture_chain_max_J"), "one piece strikes one other thing once")
 	t.check(mess.chained != null and not mess.chain, "and that was all it had")
 	t.check(third.hp == third.hp_max, "nothing further off")
+	await Kit.close(self, m)
+
+
+func test_the_next_round_is_laid_again() -> void:
+	var m := await _room({"between_s": 0.1})
+	for model: String in ["party_tea", "party_study"]:
+		_find(m, model).struck(_find(m, model).to_global(Vector3(0, 0.9, 0.42)), 62.0, Vector3.RIGHT)
+	await Kit.steps(self, 30)
+	t.check(get_tree().get_nodes_in_group(Mess.DEBRIS).size() >= 38, "both in pieces")
+	Kit.both_hands_off(m.wizard(1).f)
+	t.check(await Kit.wait_phase(self, m, "over", 30), "round over with the pieces still flying")
+	t.check(await Kit.wait_round(self, m, 2), "next round")
+	var all := Breakable.all.filter(func(b): return is_instance_valid(b) and m.court.is_ancestor_of(b) and b.is_in_group(Furniture.GROUP))
+	t.check(all.size() == 4 and all.all(func(b): return not b.broken and b.hp == b.hp_max and not b._assembled), "all four stand whole")
+	t.eq(get_tree().get_nodes_in_group(Mess.DEBRIS).filter(func(n): return not n.is_queued_for_deletion()).size(), 0, "and nothing of the last round's lies about")
 	await Kit.close(self, m)
 
 
