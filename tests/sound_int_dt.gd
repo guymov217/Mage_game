@@ -272,7 +272,14 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 	var first_path := _sheet(pen,symbols,form,0,size)
 	# Distinct real gestures only if the first impact stops exactly on 75.
 	if id=="hearth_hound" and form=="bolt" and ward!=null and not opening:
-		first_path = _sheet(pen,symbols,form,1,size)
+		# A second full-size pen gesture from neutral. Do not tap for an
+		# echo, top up mana, refresh the shield, or retry a failed read.
+		await get_tree().physics_frame
+		if not check(ci.can_begin(ci.wand_hand()) and ci.state()=="idle" and is_zero_approx(ci.arm_load)
+				and ward.up and ward.hp==75.0 and ward.strikes.size()==1,
+				"uninterrupted second press state="+ci.state()+" load="+str(ci.arm_load)):
+			return {}
+		first_path = _sheet(pen,symbols,form,1,0.257)
 	var cursor := pen.events.size()
 	await draw_wall_grid([ci],[first_path])
 	if not check(_fv_receipt(ci,first_path,symbols,cursor,form),"first live stroke, one payment and exact sample clock, opening="+str(opening)+" read="+str(pen.read_as)):
@@ -314,6 +321,10 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 			var rival: Fighter = m.wizard(seat).f
 			check(rival.armor_cells(rival.by_name.keys())==robes[seat].cells and rival.armor_weight()==0.0,"no armor before or after contact")
 	ci.press(ci.wand_hand())
+	# The director launches a creature trial on the next physics tick.
+	# Real Ward interception still has to be read before retirement.
+	if d!=null:
+		await frames(1)
 	# An intercepted paid Bolt retires on the same tick. Capture its
 	# real event and dictionaries synchronously, before freeing.
 	var c: Node = home.last
@@ -359,7 +370,8 @@ func _observe(id: String, form: String, m: DuelMatch, d: CreatureDirector, f: Fi
 				check(seed_bolt==null and shot.school=="fire" and not shot.ward_hit,"one launched seed before guard")
 				seed_bolt = shot
 		check(seed_bolt!=null,"actual seed launched by the paid actor")
-	await frames(1)
+	if d==null:
+		await frames(1)
 	var channel := {}
 	var fade_tick := -1
 	var stop_tick := -1
@@ -679,6 +691,7 @@ func _deck_seed(m: DuelMatch,key: String,id: String,form: String) -> void:
 static func _fv_receipt(ci: CasterInput, path: Stroke, symbols: Array, first_event: int, ending: String) -> bool:
 	var actual := ci.last_stroke
 	if actual==null or not ci.frame_clock or actual.size()!=path.size() or path.size()<3:
+		print("FV_INPUT invalid sample count ",-1 if actual==null else actual.size()," planned ",path.size()," state ",ci.state())
 		return false
 	var drift := 0.0
 	var clock_error := 0.0
@@ -714,5 +727,10 @@ static func _fv_receipt(ci: CasterInput, path: Stroke, symbols: Array, first_eve
 		paid = (ev.mana_after<ev.mana_before or ev.blood_debt>0.0) and not ev.result.echo \
 			and ev.spec.quality==RecognitionResult.Quality.CLEAN and ev.result.ending==ending and not ev.spec.backfire
 	var release_error := absf(actual.released_at*HZ-_wall_release_tick(path))
+	print("FV_INPUT ",JSON.stringify({"order":order,"pressed":ending,"sheet":sheet.ending,"actual":input_result,
+		"charged":charged,"instant":instant,"paid":paid,"fresh":fresh,"mana":caster.pool.mana,
+		"echo":ev.result.echo if ev!=null and ev.result!=null else null,
+		"ties":ties,"clock_error":clock_error,"drift":drift,"release_error":release_error,
+		"quality":ev.result.quality if ev!=null and ev.result!=null else -1}))
 	return sheet.ending==ending and input_result==ending and (charged==order+"/"+ending or instant==order+"/"+ending) and paid and ties==0 \
 		and clock_error<0.00001 and drift<0.02 and release_error<0.001
