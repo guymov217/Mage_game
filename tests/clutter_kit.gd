@@ -1,4 +1,4 @@
-extends "res://tests/dark_floor_kit.gd"
+extends "res://tests/root_floor_kit.gd"
 ## Supply real court matter before the sweep. Empty-room and quota
 ## cases clear or reserve their own material explicitly.
 
