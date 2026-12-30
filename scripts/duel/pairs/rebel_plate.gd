@@ -159,6 +159,8 @@ func _socket(q: Dictionary) -> bool:
 		return false
 	var hole: Vector3 = pin.local*(Vector3.FORWARD*(pin.size_m*0.5-pin.depth))
 	q.at = q.p.to_global(hole)
+	# Positive Z is the back of this real slug, even after the limb turns.
+	q["spring_axis"] = (q.p.global_basis*q.get("hinge",pin.local.basis.z)).normalized()
 	if not q.has("socket_local"):
 		q["socket_local"] = q.p.to_local(q.at)
 	return q.at.is_finite()
@@ -172,11 +174,56 @@ func seated(q: Dictionary) -> void:
 	q["beats"] = 0
 
 
+# A slow windup, a short hold and a quick smack. Only the physical
+# pin on a wizard can be levered out. Creature cells keep their own rules.
+func _wind(q: Dictionary) -> float:
+	var u := clampf(1.0-(float(q.tap_at)-age)/Tuning.f("combo.turncoat.tap_s"),0.0,1.0)
+	return smoothstep(0.0,0.59,u)*(1.0-smoothstep(0.77,1.0,u))
+
+
+func _jam(q: Dictionary) -> bool:
+	if q.piece==null:
+		return false
+	var axis: Vector3 = q.spring_axis
+	var start: Vector3 = q.at
+	var reach := 0.116+0.184*_wind(q)
+	var probe := PhysicsRayQueryParameters3D.create(start,start+axis*reach,MASK)
+	probe.hit_from_inside = true
+	var rock := get_world_3d().direct_space_state.intersect_ray(probe)
+	if rock.is_empty():
+		return false
+	# A shin can rotate down after the shot. Hinge along the floor
+	# instead of letting a trap disarm itself. Still check the corner.
+	if rock.normal.y>0.75 and axis.y<0.0:
+		var along := axis.slide(UP)
+		if along.length_squared()<0.01:
+			along = -flat_aim()
+		axis = (along.normalized()+UP*0.32).normalized()
+		q["hinge"] = q.p.global_basis.inverse()*axis
+		q["spring_axis"] = axis
+		if not q.has("folded"):
+			q["folded"] = true
+			note("heel_fold",q.id)
+		probe.to = start+axis*reach
+		rock = get_world_3d().direct_space_state.intersect_ray(probe)
+		if rock.is_empty():
+			return false
+	var at: Vector3 = rock.position
+	shrink_back(q)
+	note("spring_jammed",q.id)
+	cue("snow_glint",at)
+	if not quiet:
+		splash(at,-axis,7,1.52,0.041,[Color("66ebd1"),STEEL,Emblem.GOLD],0.27)
+	return true
+
+
 func tick_pin(q: Dictionary,_dt: float) -> void:
 	if not _socket(q):
 		shrink_back(q)
 		return
-	if raised.has(q.id) or hushed.has(q.id) or age<q.tap_at or q.beats>=int(cfg.tap_n):
+	if raised.has(q.id) or hushed.has(q.id) or q.beats>=int(cfg.tap_n):
+		return
+	if _jam(q) or age<q.tap_at:
 		return
 	q.beats += 1
 	q.tap_at = age+Tuning.f("combo.turncoat.tap_s")
@@ -238,6 +285,33 @@ func stop_all() -> void:
 	super()
 
 
+# A striped coil and a brass-bound toy boxing glove. Its flat striking
+# face returns to the original entry point. The thumb follows the fist.
+func _jack(out: Array,q: Dictionary) -> void:
+	var axis: Vector3 = q.spring_axis
+	var side := axis.cross(UP if absf(axis.y)<0.96 else Vector3.RIGHT).normalized()
+	var top := side.cross(axis)
+	var wind := 0.63 if quiet else _wind(q)
+	var face: Vector3 = q.at+axis*(0.184*wind)
+	var cuff := face+axis*0.089
+	var last: Vector3 = q.at
+	for i in range(1,13):
+		var a := i*PI*0.5
+		var point: Vector3 = q.at.lerp(cuff,i/12.0)+(side*cos(a)+top*sin(a))*0.049
+		Ink.line(out,last,point,0.032,Color("dcf7ff") if i%4<2 else Color("54739f"),0.75)
+		last = point
+	for i in range(-1,2):
+		var knuckle := face+axis*0.051+side*i*0.081
+		out.append(VoxelShape.cube(knuckle,0.104,Color("db4b21"),0.63))
+		out.append(VoxelShape.cube(knuckle+top*0.052,0.085,Emblem.GOLD,0.76))
+		out.append(VoxelShape.cube(cuff+side*i*0.054,0.064,outer,0.41))
+	out.append(VoxelShape.cube(cuff+side*0.106-top*0.05,0.088,Color("ff813a"),0.67))
+	for sign_ in [-1.0,1.0]:
+		var eye := face+axis*0.059+top*0.112+side*(0.067*float(sign_))
+		out.append(VoxelShape.cube(eye,0.066,Color("fff3c6"),0.9))
+		out.append(VoxelShape.cube(eye-axis*0.021+side*(0.033*float(sign_)),0.042,Color("201528"),0.18))
+
+
 func details(out: Array) -> void:
 	FacetTrace.facets(self,out,_facet_contacts,0,Color("dc7747"),Color("fffac4"))
 	super(out)
@@ -252,6 +326,9 @@ func details(out: Array) -> void:
 			out.append(VoxelShape.cube(a+d*0.077-UP*0.074,0.081,Emblem.GOLD,1.26))
 	for q: Dictionary in changes.values():
 		if raised.has(q.id) or hushed.has(q.id) or not q.has("tap_at") or q.beats>=int(cfg.tap_n):
+			continue
+		if q.piece!=null:
+			_jack(out,q)
 			continue
 		var u := 0.34 if quiet else clampf((float(q.tap_at)-age)/Tuning.f("combo.turncoat.tap_s"),0.0,1.0)
 		var a: Vector3 = q.at

@@ -136,3 +136,87 @@ func test_silenced_iron_keeps_only_its_weight() -> void:
 
 func test_a_newly_held_plate_does_not_take_its_old_swing() -> void:
 	await _turn("frozen")
+
+
+func test_a_blocked_spring_drops_its_weight_and_cannot_restart() -> void:
+	await _spring_lane(true)
+
+
+func test_a_nearby_wall_does_not_cancel_a_clear_spring() -> void:
+	await _spring_lane(false)
+
+
+func test_pressing_the_spring_against_stone_after_one_tap_saves_the_second() -> void:
+	await _spring_lane(true,true)
+
+
+func _spring_lane(block: bool,late := false) -> void:
+	var m := await duel()
+	await lane(m,5.87,5.0)
+	var f := m.wizard(1).f
+	f.set_armor_pieces([])
+	await Kit.steps(self,5)
+	var hits := gravity_hits(m,f,ORDER)
+	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position,0.23,1)
+	if not windy_paid(c,ID,"bolt"):
+		await Kit.close(self,m)
+		return
+	var notes: Dictionary = c.told
+	var active: Dictionary = c.changes
+	var seated := await until(HZ,func():return notes.has("pin"))
+	if not t.check(seated and active.size()==1 and hits.size()==1 and is_zero_approx(f.armor_weight())
+			and f.armor_cells(f.by_name.keys()).all==0,"one real hit on an unarmoured wizard"):
+		await Kit.close(self,m)
+		return
+	var q: Dictionary = active.values().front()
+	var pin: SolidPieces.Piece = q.piece
+	var limb: VoxelPart = q.p
+	var kg: float = q.weight
+	var loaded := limb.mass
+	# Introduce cover only after the iron is seated and the spring is moving.
+	await Kit.steps(self,8)
+	if not t.check(is_instance_valid(c) and active.has(q.id) and kg>0.0 and pin!=null and pin.state==SolidPieces.LODGED
+			and pin.fighter==f and pin.part==limb and limb==hits[0].part and pin.caster==m.wizard(0).f
+			and pin.owner_id==c.get_instance_id() and pin.cast==c.cast_id and q.has("spring_axis")
+			and not notes.has("tap") and not notes.has("spring_jammed"),"live spring on the paid entry wound"):
+		await Kit.close(self,m)
+		return
+	if late:
+		c.quiet = true
+		var first := []
+		var second := []
+		c._jack(first,q)
+		var preview := q.duplicate()
+		preview.tap_at = c.age
+		c._jack(second,preview)
+		t.check(not first.is_empty() and first==second,"reduced motion keeps a still glove without changing play")
+		if not t.check(await until(HZ,func():return notes.has("tap")) and active.has(q.id),"first knock before the escape"):
+			await Kit.close(self,m)
+			return
+		await Kit.steps(self,3)
+		t.check(hits.size()==2 and hits[1].part==limb and notes.tap==1,"one real tap already landed")
+	var axis: Vector3 = q.spring_axis
+	t.check(axis.is_normalized(),"global spring axis has unit length")
+	var side := axis.cross(Vector3.UP if absf(axis.y)<0.9 else Vector3.RIGHT).normalized()
+	var at: Vector3 = q.at+axis*0.20
+	var wall := flue_cover(m.court,at if block else at+side*0.41,Vector3.ONE*0.15)
+	if block:
+		var before := 1 if late else 0
+		var jammed := await until(HZ,func():return notes.has("spring_jammed") or notes.get("tap",0)>before)
+		t.check(jammed and notes.get("spring_jammed",-1)==q.id and notes.get("tap",0)==before,"cover catches the extended head before its knock")
+		t.check(notes.get("released",-1)==q.id and not active.has(q.id) and pin.state!=SolidPieces.LODGED
+			and is_equal_approx(limb.mass,loaded-kg),"the actual stud and its weight leave on the jam tick")
+		wall.queue_free()
+		await Kit.steps(self,ceili(HZ*(Tuning.f("metal.lodge_s")+0.15)))
+		t.check(hits.size()==1+before and notes.get("tap",0)==before and notes.has("rap_point")==late
+			and is_equal_approx(limb.mass,loaded-kg),"removing cover cannot restart the hammer or subtract its mass twice")
+		if is_instance_valid(c):
+			var out := []
+			c.details(out)
+			t.check(out.is_empty(),"no spring geometry remains on the released limb")
+	else:
+		t.check(await until(HZ,func():return notes.has("tap")),"the unobstructed head finishes its stroke")
+		await Kit.steps(self,3)
+		t.check(not notes.has("spring_jammed") and hits.size()==2 and hits[1].part==limb
+			and notes.has("rap_point") and hits[1].h.point.is_equal_approx(notes.rap_point),"a nearby wall preserves the real second blow")
+	await Kit.close(self,m)

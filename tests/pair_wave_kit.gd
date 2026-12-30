@@ -674,6 +674,9 @@ func _form(id: String, form: String) -> void:
 			if not witness.is_empty():
 				t.check(witness.affected and witness.struck.has(witness.target) and witness.landed,
 					"%s %s affected this opponent and landed its own blow" % [id, form])
+			if id=="rebel_plate" and form in ["wall","rune"]:
+				t.check(told.has("pin") and told.has("rap_point") and told.has("tap") and not told.has("spring_jammed"),
+					form+" can land a follow-up on a low shin in an open lane")
 			if id=="steel_disc" and form=="beam":
 				t.check(told.get("paid_off")==f and told.get("pressure")==recipient_id and _tow_kick(told),id+" beam paid one capped body bank")
 			if id == "fog_troupe":
