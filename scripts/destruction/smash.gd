@@ -18,7 +18,7 @@ const Shiver := preload("res://scripts/destruction/smash_shiver.gd")
 ## Per material: how it goes ("grain": boards and staves, "block": a wedge shears off, "brittle": a star, then a rain), the
 ## shapes of its small matter [shape, share], its colours (outside, fresh inside), and the speed its crack runs (m/s).
 const WAYS := {
-	"wood": {"way": "grain", "bits": [["splinter", 0.72], ["chip", 0.28]], "out": Color(0.30, 0.18, 0.10), "in": Color(0.80, 0.62, 0.40), "crack": 16.0},
+	"wood": {"way": "grain", "bits": [["splinter", 0.72], ["chip", 0.28]], "out": Color(0.30, 0.18, 0.10), "in": Color(0.85, 0.58, 0.32), "crack": 16.0},
 	"straw": {"way": "grain", "bits": [["splinter", 1.0]], "out": Color(0.72, 0.58, 0.25), "in": Color(0.9, 0.78, 0.42), "crack": 14.0},
 	"stone": {"way": "block", "bits": [["chip", 1.0]], "out": Color(0.42, 0.41, 0.42), "in": Color(0.66, 0.64, 0.60), "crack": 30.0},
 	"marble": {"way": "block", "bits": [["chip", 1.0]], "out": Color(0.68, 0.66, 0.62), "in": Color(0.90, 0.88, 0.83), "crack": 30.0},

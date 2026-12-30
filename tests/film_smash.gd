@@ -10,14 +10,14 @@ const Arenas := preload("res://scripts/duel/duel_arenas.gd")
 ## model, kind, solid, its middle, hit points (the map's own), turn, topples, where the blow lands (height)
 const THINGS := {
 	"table": ["lib_table", "wood", Vector3(1.0, 1.0, 2.8), "lib.cover_hp_mul", 0.25, false, 0.8],
-	"bookcase": ["lib_bookcase", "wood", Vector3(2.4, 2.7, 0.6), "lib.cover_hp_mul", 1.9, false, 1.4],
+	"bookcase": ["lib_bookcase", "wood", Vector3(2.4, 2.7, 0.6), "lib.cover_hp_mul", 0.45, false, 1.4],
 	"column": ["ac_column", "marble", Vector3(0.64, 4.5, 0.64), "cover.column_hp_mul", 0.0, true, 1.2],
-	"wall": ["ac_low_wall", "stone", Vector3(3.1, 0.92, 0.6), "cover.wall_hp_mul", 2.0, false, 0.7],
+	"wall": ["ac_low_wall", "stone", Vector3(3.1, 0.92, 0.6), "cover.wall_hp_mul", 0.4, false, 0.6],
 	"pot": ["env_urn", "clay", Vector3(0.6, 0.95, 0.6), "", 0.0, false, 0.6],
-	"glass": ["ms_pane_glass_v0", "glass", Vector3.ZERO, "", 1.95, false, 0.6],
+	"glass": ["ms_pane_glass_v0", "glass", Vector3.ZERO, "", 0.4, false, 0.4],
 	"crate": ["hub_crate", "wood", Vector3(0.62, 0.62, 0.62), "", 0.5, false, 0.35],
 	"barrel": ["hub_barrel", "wood", Vector3(0.68, 0.9, 0.68), "", 0.0, false, 0.5],
-	"screen": ["ac_wood_screen", "wood", Vector3(2.4, 1.82, 0.16), "", 2.0, false, 1.1],
+	"screen": ["ac_wood_screen", "wood", Vector3(2.4, 1.82, 0.16), "", 0.4, false, 1.1],
 	"tea": ["", "wood", Vector3(1.45, 0.92, 0.86), "", 0.35, false, 0.8],         # (the social courts' own: PartyFurniture)
 	"study": ["", "wood", Vector3(1.45, 2.0, 0.55), "", 0.35, false, 1.2],
 	"brazier": ["hub_brazier", "stone", Vector3(0.7, 0.9, 0.7), "", 0.0, false, 0.5],
@@ -127,8 +127,11 @@ func _sweep_maps() -> void:
 
 func _court(drawn := true) -> void:
 	get_viewport().disable_3d = true
-	match_ = Kit.start(self, {"mode": "net", "party": true, "dedicated": true, "headless": not drawn, "probe": true, "arena": "courtyard", "round_s": 600.0, "final_test_at_s": 590.0})
+	match_ = Kit.start(self, {"mode": "net", "dedicated": true, "headless": not drawn, "probe": true, "arena": "courtyard", "round_s": 600.0, "final_test_at_s": 590.0})
 	await Kit.fight(self, match_)
+	# (The court's own tea table and cabinet stand in the way of these shots: they have shots of their own.)
+	for own: Node in get_tree().get_nodes_in_group(&"party_furniture"):
+		own.queue_free()
 	for overlay: CanvasLayer in match_.find_children("*", "CanvasLayer", true, false):
 		overlay.visible = false
 	if OS.has_environment("ORDAN_FILM_SCALE"):
@@ -248,18 +251,26 @@ func _frames(s: float) -> void:
 func _reel(names: PackedStringArray, forces: PackedStringArray, close: bool) -> void:
 	await _court()
 	var f := match_.wizard(0).f
+	var home: Vector3 = f.torso.global_position
+	home.y = 0.0
+	# (Nothing small of the court's own between him and it.)
+	for near: Breakable in Breakable.all.duplicate():
+		if not near.masonry and near.reach() < 0.9 and Vector2(near.global_position.x + 5.4, near.global_position.z - 2.2).length() < 2.6:
+			near.away()
 	for n: String in names:
 		for force: String in forces:
 			# (Small things nearer, to be seen; none where the last one's dust is.)
 			var at := SPOT if n in ["table", "bookcase", "column", "wall", "screen", "study"] else SPOT.lerp(Vector3(-7.2, 0, 0.6), 0.36)
 			var b := thing(n, at)
+			var there := match_.court.find_children("*", "RigidBody3D", true, false)
 			await get_tree().physics_frame
 			var from: Vector3 = f.torso.global_position + Vector3.UP * 0.3
 			var look := at + Vector3.UP * minf(float(THINGS[n][6]), 1.2)
 			lens.global_position = at + Vector3(-2.7, 1.2, -0.9) * (1.6 if n in ["bookcase", "column", "wall"] else 1.0) if close else Vector3(-8.3, 2.05, -0.9)
 			lens.fov = 50.0 if close else 52.0
 			lens.look_at(look if close else look.lerp(from, 0.22))
-			print("CUT ", n, " ", force, " frame ", Engine.get_process_frames())
+			print("CUT ", n, " ", force, " frame ", Engine.get_process_frames(), "  the wizard is %.2f m from his place" % Vector2(f.torso.global_position.x - home.x, f.torso.global_position.z - home.z).length())
+			f.teleport(home)
 			await _frames(0.4)
 			if close:
 				Engine.time_scale = 0.35
@@ -269,7 +280,7 @@ func _reel(names: PackedStringArray, forces: PackedStringArray, close: bool) -> 
 			var aim := at + Vector3.UP * float(THINGS[n][6]) + Vector3.UP.cross((at - hand).normalized()) * 0.12
 			SpellPhysics.bolt({"school": "earth", "caster": f, "from": hand, "to": aim, "size": [0, 1, 2][FORCE.keys().find(force)], "charge": 1.0,
 				"J": sqrt(b.hp_max / Breakable.DAMAGE_K) * float(FORCE[force]), "speed": 17.0, "cast": 800100 + Engine.get_process_frames()})
-			await _frames(2.2 if not close else 3.2)
+			await _frames(1.9 if not close else 3.1)
 			Engine.time_scale = 1.0
 			print("  pieces ", Breakable.pieces.size())
 			if is_instance_valid(b):
@@ -277,6 +288,9 @@ func _reel(names: PackedStringArray, forces: PackedStringArray, close: bool) -> 
 			for p in Breakable.pieces.duplicate():
 				if is_instance_valid(p):
 					p.queue_free()
+			for stone: Node in match_.court.find_children("*", "RigidBody3D", true, false):
+				if not stone in there and stone.get_parent() == match_.court:
+					stone.queue_free()
 			_sweep()
 			await get_tree().process_frame
 	get_tree().quit()
