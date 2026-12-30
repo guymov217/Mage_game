@@ -11,6 +11,7 @@ var told := {}
 var told_at := -INF
 var told_done: Variant = null
 var asks := []
+var round_until := -INF
 
 
 func _ready() -> void:
@@ -37,7 +38,7 @@ func _progress(d: CreatureDirector) -> Array:
 		return ["over"]
 	var m: Dictionary = d.active[0].memory
 	var out := [str(view._rounds()),d.clue.step.get("done",[]).duplicate(true)]
-	for key: String in ["stage","act","claimed","cracks","candles","half","answered","seal","shards"]:
+	for key: String in ["stage","act","claimed","cracks","candles","half","answered","seal","shards","pane","rounds","fuel","half","worn","cut","sealed","fed"]:
 		if m.has(key):
 			out.append(str(m[key]).left(80))
 	return out
@@ -113,9 +114,13 @@ func _play(d: CreatureDirector) -> void:
 	var goal: Vector3 = told.stand if told.walk and (told.stand as Vector3).is_finite() else (told.at if String(told.get("goal","")).begins_with("Step inside") \
 		or String(told.get("goal","")).begins_with("Stay in the shadow") or String(told.get("goal","")).begins_with("Lead its blade") else Vector3.INF)
 	if goal.is_finite():
-		var until := _seconds()+3.0
+		var until := _seconds()+4.0
 		while not stopped and not d.finished and _seconds() < until and _flat(goal-d.player()).length() > 0.45:
-			await _walk(d,_flat(goal-d.player()),false,0.12)
+			var was := d.player()
+			await _walk(d,_flat(goal-d.player()).rotated(Vector3.UP,0.0 if _seconds() > round_until else 1.25*side),false,0.12)
+			if _flat(was-d.player()).length() < 0.05 and _seconds() > round_until:
+				round_until = _seconds()+0.7   # (something stands in his way: he goes round it, and the other way next time)
+				side = -side
 		_did(d,"stood there" if _flat(goal-d.player()).length() <= 0.6 else "could not get there",{"left_m":snappedf(_flat(goal-d.player()).length(),0.1)})
 		await _rest(d,0.4)
 		return

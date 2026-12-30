@@ -155,11 +155,10 @@ func refuse(at: Vector3, s: Dictionary) -> void:
 
 ## The ring promises that a spell sent off inside it strikes the place it stands round. So the spell he lets go there flies to
 ## that place, and to where it will have swung by then. Outside the ring, without one, or in the Master's trials his aim is
-## his own. `point`: where his crosshair lies. Returns {from, to}, or {} when it is left as he aimed it.
+## his own. `point`: where his crosshair lies. Returns {from, to, over}, or {} when it is left as he aimed it.
 func lead(tip: Vector3, point: Vector3, mps: float, thick := 0.28) -> Dictionary:
 	var at: Vector3 = step.get("at",Vector3.INF)
-	if d.difficulty == "hard" or d.finished or not at.is_finite() or step.shut or step.walk or not (step.via as Array).is_empty() \
-			or not point.is_finite():
+	if d.difficulty == "hard" or d.finished or not at.is_finite() or step.shut or step.walk or not point.is_finite():
 		return {}
 	var eye: Vector3 = d.yard.magister.global_position
 	var far := maxf(0.5,at.distance_to(eye))
@@ -170,8 +169,10 @@ func lead(tip: Vector3, point: Vector3, mps: float, thick := 0.28) -> Dictionary
 	for a: Creature in d.active:
 		if a.cid == "pot_heart":
 			var way: Dictionary = d.Boss.Green.Acts.line(a,tip,at,thick)
-			return {"from":way.from,"to":way.to}
-	return {"from":tip,"to":at}
+			return {"from":way.from,"to":way.to,"over":way.over} if way.open else {}
+	if not (step.via as Array).is_empty():
+		return {}
+	return {"from":tip,"to":at,"over":0.0}
 
 
 func _sound(name_: String, at: Vector3, db := 0.0) -> void:

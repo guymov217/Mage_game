@@ -173,26 +173,41 @@ static func _contact(a: Creature, at: Vector3) -> Dictionary:
 	if not was.is_empty() and was[3] == m.stage and a.age >= float(was[0]) and a.age-float(was[0]) < float(cfg().way.look_s) \
 			and at.distance_to(was[1]) < 0.3 and hand.distance_to(was[4]) < 0.3:
 		return was[2]
-	var hit: Dictionary = line(a,hand,at,float(cfg().way.fist_m)).hit
+	var wand := hand
+	if m.stage == 0:
+		wand.y = minf(hand.y,a.director.player().y-0.3)   # (pointed at a root by his feet it hangs much lower than when he rests it)
+	var hit: Dictionary = line(a,wand,at,float(cfg().way.fist_m)).hit
 	m.clear = [a.age,at,hit,m.stage,hand]
 	return hit
 
 
 ## The way of a spell as wide as `r` from his hand to the marked place: it has a body, a bench close beside the line takes it
-## where a thin ray would pass. A wand pointed at a low root hangs a hand above the floor among the chips he has just made, so
-## the way may begin up to lift_m higher. {from, to, hit, open}; boss_clue.gd sends what he lets go inside the ring along it.
+## where a thin ray would pass. Straight if it can; else a lob over what lies low between them (`over`: the highest it goes above
+## the straight line). A wand pointed at a low root hangs a hand above the floor among the chips he has just made, so the way
+## may begin lift_m higher. {from, to, over, hit, open}; boss_clue.gd sends what he lets go inside the ring along it.
 static func line(a: Creature, hand: Vector3, at: Vector3, r: float) -> Dictionary:
 	var spells = a.director.projectiles
 	var own: Array = spells._parts(a.director.wizard.f)
 	var to := Vector3(at.x,maxf(at.y,r+0.1),at.z)
+	var low := Vector3(hand.x,maxf(hand.y,r+0.25),hand.z)
 	var first := {}
-	for i in 4:
-		var from := hand+UP*float(cfg().way.lift_m)*i/3.0
-		var hit: Dictionary = spells._sweep(from,to-from,r,own,false)
-		var out := {"from":from,"to":to,"hit":hit,"open":_meets(a,hit)}
+	for go: Array in [[0.0,0.0],[1.0,0.0],[1.0,0.35],[1.0,0.7],[1.0,1.0]]:
+		var from := low+UP*float(cfg().way.lift_m)*float(go[0])
+		var over := float(cfg().way.over_m)*float(go[1])
+		var legs := 1 if over == 0.0 else 8
+		var hit := {}
+		var was := from
+		for k in legs:
+			var u := float(k+1)/legs
+			var p := from.lerp(to,u)+UP*4.0*over*u*(1.0-u)
+			hit = spells._sweep(was,p-was,r,own,false)
+			if not hit.is_empty():
+				break
+			was = p
+		var out := {"from":from,"to":to,"over":over,"hit":hit,"open":_meets(a,hit)}
 		if out.open:
 			return out
-		if i == 0:
+		if first.is_empty():
 			first = out
 	return first
 

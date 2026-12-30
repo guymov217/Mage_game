@@ -27,6 +27,8 @@
   "hostile_speed": {"value": 8.5, "doc": "הבסטיארי הקסום: dodgeable returned spells, metres per second", "impl": true},
   "hostile_radius": {"value": 0.145, "doc": "הבסטיארי הקסום: swept enemy shot radius in metres", "impl": true},
   "arc_gravity": {"value": 9.81, "doc": "דקדוק הקסמים: gravity of a lob in metres per second squared", "impl": true},
+  "belt_m": {"value": 0.3, "doc": "the lowest a spell drawn by hand may begin, metres under the middle of his chest", "impl": true},
+  "lead_turn": {"value": 0.7, "doc": "radians per second by which a spell let go inside the gold ring bends after the marked place while that swings on (creature_spells.gd, boss_clue.gd lead)", "impl": true},
   "homing_turn": {"value": 1.55, "doc": "קסמים עוקבים: maximum angular tracking speed in radians per second", "impl": true},
   "star_pull": {"value": 16.0, "doc": "הבסטיארי הקסום: star grain lateral acceleration at two metres", "impl": true},
   "star_pull_homing_mult": {"value": 1.9, "doc": "הבסטיארי הקסום: גרגר כוכבים (a homing spell feels the star grain's pull this many times as strongly)", "impl": true},

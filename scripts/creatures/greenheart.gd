@@ -11,6 +11,7 @@ const Acts := preload("res://scripts/creatures/heart_acts.gd")
 const JAR_YAW := 1.36 # the jar hangs this far to the side of its face (the model)
 const ROOTS := 6 # body.arena_roots_x6
 const SEGMENTS := 3 # body.arena_roots_x6
+const DEAD := 0.45     # how much of its height a torn root keeps
 const LIFT := 1.2 # attacks.root_stab.read
 const PATCH := 0.8 # attacks.root_stab.area
 const UPDRAFT := 1.5 # mechanic.updraft
@@ -365,7 +366,7 @@ static func _set_lift(root: Area3D, raised: float) -> void:
 	var shaft: CollisionShape3D = root.get_meta("shaft")
 	var length := (shaft.shape as BoxShape3D).size.z
 	shaft.rotation.x = -asin(raised / length)
-	shaft.position = Vector3(0, raised * 0.5, -length + cos(shaft.rotation.x) * length * 0.5)
+	shaft.position = Vector3(0, raised * 0.5 - float(root.get_meta("sunk",0.0)), -length + cos(shaft.rotation.x) * length * 0.5)
 
 
 static func _wither(a: Creature, slot: int) -> void:
@@ -379,8 +380,17 @@ static func _wither(a: Creature, slot: int) -> void:
 		var paint := (part as MeshInstance3D).mesh.surface_get_material(0) as StandardMaterial3D
 		paint.emission_enabled = false
 		paint.albedo_color = Color("5b5450").darkened(0.25)
-	if shaft.get_child_count() > 0:
-		(shaft.get_child(0) as Node3D).scale = Vector3(1.0,0.45,1.0)
+	# Dead wood shrinks into the floor, all of it and its solid body with it: it no longer stops a spell for the root behind it.
+	var full: Vector3 = (shaft.shape as BoxShape3D).size
+	var left := BoxShape3D.new()
+	left.size = Vector3(full.x*0.75,full.y*DEAD,full.z)
+	root.set_meta("sunk",full.y*(1.0-DEAD)*0.5)
+	for part in root.get_children():
+		if part is CollisionShape3D:
+			part.shape = left
+			part.position.y -= full.y*(1.0-DEAD)*0.5
+			if part.get_child_count() > 0 and part.get_child(0) is MeshInstance3D:
+				(part.get_child(0) as Node3D).scale = Vector3(1.0,DEAD,1.0)
 
 
 ## Which way its face must look for the jar to hang behind the trunk, seen from `eye`.
