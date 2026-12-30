@@ -1,0 +1,757 @@
+subject,payload,script,tuning,forms,example_bot_reason
+air,alchemy,res://scripts/duel/pairs/winnow.gd,lab.winnow,bolt burst beam wall nova rune raise imbue,Strip nearby cover and a boot plate.
+air,animation,res://scripts/duel/pairs/paper_kite.gd,lab.paper_kite,bolt burst beam wall nova rune raise imbue,Slip a page onto a close attacker.
+air,arcane,res://scripts/duel/pairs/even_step.gd,lab.even_step,bolt burst beam wall nova rune raise imbue,Make room around the caster without skating.
+air,beasts,res://scripts/duel/pairs/gull.gd,lab.gull,bolt burst beam wall nova rune raise imbue,Drive the rush away under circling gulls
+air,blades,res://scripts/duel/pairs/shear.gd,lab.shear,bolt burst beam wall nova rune raise imbue,catch his exposed sleeves and push him off balance
+air,blood,res://scripts/duel/pairs/scab_wind.gd,lab.scab_wind,bolt burst beam wall nova rune raise imbue,Peel a closed cut as the distant caster draws.
+air,chaos,res://scripts/duel/pairs/wind_draw.gd,lab.wind_draw,bolt burst beam wall nova rune raise imbue,Spread a visible cargo fan across a close rush.
+air,earth,res://scripts/duel/pairs/sandblast.gd,lab.sandblast,bolt burst beam wall nova rune raise imbue,he looks at me and draws
+air,fire,res://scripts/duel/pairs/firestorm.gd,lab.firestorm,bolt burst beam wall nova rune raise imbue,wood in the way: the wave grows on it
+air,gravity,res://scripts/duel/pairs/topple.gd,lab.topple,bolt burst beam wall nova rune raise imbue,Tip everyone away before they close in.
+air,ice,res://scripts/duel/pairs/snow_drive.gd,lab.snow_drive,bolt burst beam wall nova rune raise imbue,he is too near: blow him off
+air,illusion,res://scripts/duel/pairs/wind_chaff.gd,lab.wind_chaff,bolt burst beam wall nova rune raise imbue,Clear a crowded pocket and conceal the follow-up.
+air,levitation,res://scripts/duel/pairs/tumble.gd,lab.tumble,bolt burst beam wall nova rune raise imbue,roll a runner across the lane
+air,life,res://scripts/duel/pairs/spring_breeze.gd,lab.spring_breeze,bolt burst beam wall nova rune raise imbue,Breathe life into the newest cut.
+air,light,res://scripts/duel/pairs/glitter_wake.gd,lab.glitter_wake,bolt burst beam wall nova rune raise imbue,Catch the rush in a ring of sparkling air.
+air,lightning,res://scripts/duel/pairs/tempest.gd,lab.tempest,bolt burst beam wall nova rune raise imbue,turn a nearby rush into a spinning crosswind
+air,metal,res://scripts/duel/pairs/scrapwind.gd,lab.scrapwind,bolt burst beam wall nova rune raise imbue,Scatter loose metal around a pursuer.
+air,nature,res://scripts/duel/pairs/thistledown.gd,lab.thistledown,bolt burst beam wall nova rune raise imbue,Sow a loose fan across the rush.
+air,necromancy,res://scripts/duel/pairs/backstop.gd,lab.backstop,bolt burst beam wall nova rune raise imbue,Drive back the closest pursuit.
+air,psychic,res://scripts/duel/pairs/vertigo.gd,lab.vertigo,bolt burst beam wall nova rune raise imbue,Keep the long lane under pressure.
+air,shadow,res://scripts/duel/pairs/rolling_smoke.gd,lab.rolling_smoke,bolt burst beam wall nova rune raise imbue,Carry smoke over the wand before the next sign.
+air,size,res://scripts/duel/pairs/crate_wake.gd,lab.crate_wake,bolt burst beam wall nova rune raise imbue,Catch nearby loose pieces in a short fan.
+air,sound,res://scripts/duel/pairs/thin_boom.gd,lab.thin_boom,bolt burst beam wall nova rune raise imbue,Interrupt a rush with a very short silence.
+air,space,res://scripts/duel/pairs/sail_gate.gd,lab.sail_gate,bolt burst beam wall nova rune raise imbue,Send a close rush through outward gates.
+air,telekinesis,res://scripts/duel/pairs/whiplash.gd,lab.whiplash,bolt burst beam wall nova rune raise imbue,catch his trailing arm before he can brace
+air,time,res://scripts/duel/pairs/weathering.gd,lab.weathering,bolt burst beam wall nova rune raise imbue,Weather the ground at your feet.
+air,water,res://scripts/duel/pairs/spindrift.gd,lab.spindrift,bolt burst beam wall nova rune raise imbue,he comes on: wash him back
+alchemy,air,res://scripts/duel/pairs/plumage.gd,lab.plumage,bolt burst beam wall nova rune raise imbue,Lob a fan at a close group.
+alchemy,animation,res://scripts/duel/pairs/iron_march.gd,lab.iron_march,bolt burst beam wall nova rune raise imbue,Raise guards from nearby wooden furniture.
+alchemy,arcane,res://scripts/duel/pairs/gem_seal.gd,lab.gem_seal,bolt burst beam wall nova rune raise imbue,Shield your coat against a close alchemist.
+alchemy,beasts,res://scripts/duel/pairs/scaled_awake.gd,lab.scaled_awake,bolt burst beam wall nova rune raise imbue,Wake nearby cover against a rush.
+alchemy,blades,res://scripts/duel/pairs/bristle.gd,lab.bristle,bolt burst beam wall nova rune raise imbue,Stake three surfaces in a crowded lane.
+alchemy,blood,res://scripts/duel/pairs/bloodstone.gd,lab.bloodstone,bolt burst beam wall nova rune raise imbue,Harden fresh pools around a rush.
+alchemy,chaos,res://scripts/duel/pairs/volatile.gd,lab.volatile,bolt burst beam wall nova rune raise imbue,Risk a ring of explosive debris.
+alchemy,earth,res://scripts/duel/pairs/petrify.gd,lab.petrify,bolt burst beam wall nova rune raise imbue,Find dry footing in a rush.
+alchemy,fire,res://scripts/duel/pairs/bronze_rill.gd,lab.bronze_rill,bolt burst beam wall nova rune raise imbue,Spread three gold beads across a charge.
+alchemy,gravity,res://scripts/duel/pairs/plumb_well.gd,lab.plumb_well,bolt burst beam wall nova rune raise imbue,Take the pull onto your own buckle and drive close attackers off.
+alchemy,ice,res://scripts/duel/pairs/glass_run.gd,lab.glass_run,bolt burst beam wall nova rune raise imbue,Cover the circle of feet in slick glass.
+alchemy,illusion,res://scripts/duel/pairs/pyrite_floor.gd,lab.pyrite_floor,bolt burst beam wall nova rune raise imbue,Scatter hot tiles across the rush.
+alchemy,levitation,res://scripts/duel/pairs/springboard.gd,lab.springboard,bolt burst beam wall nova rune raise imbue,Lift a pursuer off the rush.
+alchemy,life,res://scripts/duel/pairs/rawhide.gd,lab.rawhide,bolt burst beam wall nova rune raise imbue,Catch attackers with three tightening bands.
+alchemy,light,res://scripts/duel/pairs/silvering.gd,lab.silvering,bolt burst beam wall nova rune raise imbue,Seed brittle reflectors across a close rush.
+alchemy,lightning,res://scripts/duel/pairs/gold_press.gd,lab.gold_press,bolt burst beam wall nova rune raise imbue,Press a metal glove in a closing rush.
+alchemy,metal,res://scripts/duel/pairs/twin_clasp.gd,lab.twin_clasp,bolt burst beam wall nova rune raise imbue,Clasp a nearby attacker’s armour
+alchemy,nature,res://scripts/duel/pairs/living_pier.gd,lab.living_pier,bolt burst beam wall nova rune raise imbue,Sprout a canopy and snare nearby ankles
+alchemy,necromancy,res://scripts/duel/pairs/boneyard.gd,lab.boneyard,bolt burst beam wall nova rune raise imbue,Snare a rush on the new bone floor
+alchemy,psychic,res://scripts/duel/pairs/mercury_cuff.gd,lab.mercury_cuff,bolt burst beam wall nova rune raise imbue,Weigh down advancing boots
+alchemy,shadow,res://scripts/duel/pairs/charcoal_dust.gd,lab.charcoal_dust,bolt burst beam wall nova rune raise imbue,"Ring the rush with a dust hazard, then step clear."
+alchemy,size,res://scripts/duel/pairs/rubber_carom.gd,lab.rubber_carom,bolt burst beam wall nova rune raise imbue,Throw a fan of springy beads.
+alchemy,sound,res://scripts/duel/pairs/bell_shirt.gd,lab.bell_shirt,bolt burst beam wall nova rune raise imbue,Crack fresh crystal at close range
+alchemy,space,res://scripts/duel/pairs/hollow_cover.gd,lab.hollow_cover,bolt burst beam wall nova rune raise imbue,Hollow cover near a tight rush.
+alchemy,telekinesis,res://scripts/duel/pairs/resin_crust.gd,lab.resin_crust,bolt burst beam wall nova rune raise imbue,Prime several faces in the rush.
+alchemy,time,res://scripts/duel/pairs/rust_chain.gd,lab.rust_chain,bolt burst beam wall nova rune raise imbue,Peel a greave in a rush.
+alchemy,water,res://scripts/duel/pairs/daub.gd,lab.daub,bolt burst beam wall nova rune raise imbue,Throw a fan of low beads at a rush.
+animation,air,res://scripts/duel/pairs/lane_spinner.gd,lab.lane_spinner,bolt burst beam wall nova rune raise imbue,Whirl the furniture out of the rush.
+animation,alchemy,res://scripts/duel/pairs/iron_coat.gd,lab.iron_coat,bolt burst beam wall nova rune raise imbue,Clad nearby attackers in a shower of chips.
+animation,arcane,res://scripts/duel/pairs/force_ram.gd,lab.force_ram,bolt burst beam wall nova rune raise imbue,"Use a short, broad ram when rushed."
+animation,beasts,res://scripts/duel/pairs/pop_up.gd,lab.pop_up,bolt burst beam wall nova rune raise imbue,Open a pair of paper jaws around the rush.
+animation,blades,res://scripts/duel/pairs/lost_blade.gd,lab.lost_blade,bolt burst beam wall nova rune raise imbue,send a cutting shock into the close rush
+animation,blood,res://scripts/duel/pairs/risen_pool.gd,lab.risen_pool,bolt burst beam wall nova rune raise imbue,Send the nearest pools into the rush.
+animation,chaos,res://scripts/duel/pairs/lucky_prop.gd,lab.lucky_prop,bolt burst beam wall nova rune raise imbue,Wake the closest suitable props under a rush.
+animation,earth,res://scripts/duel/pairs/keystone.gd,combo.keystone,bolt burst beam wall nova rune raise imbue,crack a support into gravel across the near lane
+animation,fire,res://scripts/duel/pairs/firewood.gd,combo.firewood,bolt burst beam wall nova rune raise imbue,spray kindling across a close runner
+animation,gravity,res://scripts/duel/pairs/heavy_walk.gd,lab.heavy_walk,bolt burst beam wall nova rune raise imbue,Stomp a perimeter and push a crowded rival away.
+animation,ice,res://scripts/duel/pairs/glacier_heist.gd,lab.glacier_heist,bolt burst beam wall nova rune raise imbue,Burst a stolen ice block among close foes.
+animation,illusion,res://scripts/duel/pairs/borrowed_coat.gd,lab.borrowed_coat,bolt burst beam wall nova rune raise imbue,Throw fragments out from a real prop in a rush.
+animation,levitation,res://scripts/duel/pairs/twin_fall.gd,lab.twin_fall,bolt burst beam wall nova rune raise imbue,Scatter a low bench into the rush.
+animation,life,res://scripts/duel/pairs/green_wood.gd,lab.green_wood,bolt burst beam wall nova rune raise imbue,Let a short banked charge loose in the crowd.
+animation,light,res://scripts/duel/pairs/lamp_guard.gd,lab.lamp_guard,bolt burst beam wall nova rune raise imbue,Light up a surrounding rush
+animation,lightning,res://scripts/duel/pairs/spark_skip.gd,lab.spark_skip,bolt burst beam wall nova rune raise imbue,Scatter the furniture into the rush.
+animation,metal,res://scripts/duel/pairs/iron_guard.gd,lab.iron_guard,bolt burst beam wall nova rune raise imbue,Charge the iron suit across a close rush
+animation,nature,res://scripts/duel/pairs/hedge_charge.gd,lab.hedge_charge,bolt burst beam wall nova rune raise imbue,Raise an instant hedge between you and a rush.
+animation,necromancy,res://scripts/duel/pairs/usurp.gd,lab.usurp,bolt burst beam wall nova rune raise imbue,Turn nearby hostile furniture on its caller.
+animation,psychic,res://scripts/duel/pairs/unwatched.gd,lab.unwatched,bolt burst beam wall nova rune raise imbue,Wake a stool at the nearest feet.
+animation,shadow,res://scripts/duel/pairs/prop_shadow.gd,lab.prop_shadow,bolt burst beam wall nova rune raise imbue,Send a fan of shadows under a rush from any side.
+animation,size,res://scripts/duel/pairs/giant_prop.gd,lab.giant_prop,bolt burst beam wall nova rune raise imbue,Put up a shield at arm’s length.
+animation,sound,res://scripts/duel/pairs/prop_blast.gd,lab.prop_blast,bolt burst beam wall nova rune raise imbue,Burst the nearest loose instrument.
+animation,space,res://scripts/duel/pairs/furniture_door.gd,lab.furniture_door,bolt burst beam wall nova rune raise imbue,Bring a chest to a close rush.
+animation,telekinesis,res://scripts/duel/pairs/steered_prop.gd,lab.steered_prop,bolt burst beam wall nova rune raise imbue,Drive the closest loose object against a rushing foe.
+animation,time,res://scripts/duel/pairs/second_charge.gd,lab.second_charge,bolt burst beam wall nova rune raise imbue,Catch a rush in the first wooden charge.
+animation,water,res://scripts/duel/pairs/puddle_drinker.gd,lab.puddle_drinker,bolt burst beam wall nova rune raise imbue,Drink nearby floodwater and burst outward.
+arcane,air,res://scripts/duel/pairs/jetstream.gd,lab.jetstream,bolt burst beam wall nova rune raise imbue,Drive a steady target straight back.
+arcane,alchemy,res://scripts/duel/pairs/emerald_lens.gd,lab.emerald_lens,bolt burst beam wall nova rune raise imbue,Inscribe several targets with the fan.
+arcane,animation,res://scripts/duel/pairs/force_guard.gd,lab.force_guard,bolt burst beam wall nova rune raise imbue,Bring a guard between you and a close rival.
+arcane,beasts,res://scripts/duel/pairs/white_leash.gd,lab.white_leash,bolt burst beam wall nova rune raise imbue,Guard the ground around your feet.
+arcane,blades,res://scripts/duel/pairs/unlace.gd,lab.unlace,bolt burst beam wall nova rune raise imbue,Cut across a rushing front.
+arcane,blood,res://scripts/duel/pairs/force_press.gd,lab.force_press,bolt burst beam wall nova rune raise imbue,Cash out nearby cuts at once.
+arcane,chaos,res://scripts/duel/pairs/sure_hand.gd,lab.sure_hand,bolt burst beam wall nova rune raise imbue,Break the rush with a close force contact.
+arcane,earth,res://scripts/duel/pairs/bound_boulder.gd,lab.bound_boulder,bolt burst beam wall nova rune raise imbue,Cut off pursuit with a ring of stones.
+arcane,fire,res://scripts/duel/pairs/pressed_brand.gd,lab.pressed_brand,bolt burst beam wall nova rune raise imbue,Stamp the nearest point before a rush.
+arcane,gravity,res://scripts/duel/pairs/snap_well.gd,lab.snap_well,bolt burst beam wall nova rune raise imbue,"Push the rush out, then gather survivors near the old centre."
+arcane,ice,res://scripts/duel/pairs/force_ice.gd,lab.force_ice,bolt burst beam wall nova rune raise imbue,Seal nearby joints and cover friendly limbs.
+arcane,illusion,res://scripts/duel/pairs/glass_double.gd,lab.glass_double,bolt burst beam wall nova rune raise imbue,Split a close rush with a fan of glass.
+arcane,levitation,res://scripts/duel/pairs/adrift.gd,lab.adrift,bolt burst beam wall nova rune raise imbue,Send a close attacker drifting out.
+arcane,life,res://scripts/duel/pairs/force_brace.gd,lab.force_brace,bolt burst beam wall nova rune raise imbue,Brace a few nearby limbs with a short fan.
+arcane,light,res://scripts/duel/pairs/afterspot.gd,lab.afterspot,bolt burst beam wall nova rune raise imbue,Catch a rush looking at your hand.
+arcane,lightning,res://scripts/duel/pairs/dry_arc.gd,lab.dry_arc,bolt burst beam wall nova rune raise imbue,Shock just the nearest pursuer.
+arcane,metal,res://scripts/duel/pairs/repelling_palm.gd,lab.repelling_palm,bolt burst beam wall nova rune raise imbue,Push a rush off nearby iron.
+arcane,nature,res://scripts/duel/pairs/root_cage.gd,lab.root_cage,bolt burst beam wall nova rune raise imbue,Grow a protective palisade around yourself.
+arcane,necromancy,res://scripts/duel/pairs/ivory_frame.gd,lab.ivory_frame,bolt burst beam wall nova rune raise imbue,Build a guard at your feet or spring the attacker aside.
+arcane,psychic,res://scripts/duel/pairs/thought_jolt.gd,lab.thought_jolt,bolt burst beam wall nova rune raise imbue,Jostle a staring attacker’s ready spell.
+arcane,shadow,res://scripts/duel/pairs/blind_ribbon.gd,lab.blind_ribbon,bolt burst beam wall nova rune raise imbue,Throw a fan of binding spheres.
+arcane,size,res://scripts/duel/pairs/ar_bigfoot.gd,lab.ar_bigfoot,bolt burst beam wall nova rune raise imbue,Catch a closing rival in a fan of heavy hands.
+arcane,sound,res://scripts/duel/pairs/helm_knock.gd,lab.helm_knock,bolt burst beam wall nova rune raise imbue,Focus the closest body inside the cone.
+arcane,space,res://scripts/duel/pairs/overhead_slam.gd,lab.overhead_slam,bolt burst beam wall nova rune raise imbue,Drop force over nearby threats.
+arcane,telekinesis,res://scripts/duel/pairs/pry.gd,lab.pry,bolt burst beam wall nova rune raise imbue,Open a pursuer’s grip with three spreading hands.
+arcane,time,res://scripts/duel/pairs/backpull.gd,lab.backpull,bolt burst beam wall nova rune raise imbue,Give a rusher a reason to reverse course.
+arcane,water,res://scripts/duel/pairs/washdown.gd,lab.washdown,bolt burst beam wall nova rune raise imbue,Sweep a rushing opponent off their line.
+beasts,air,res://scripts/duel/pairs/stoop.gd,lab.stoop,bolt burst beam wall nova rune raise imbue,Dive on the close pursuer
+beasts,alchemy,res://scripts/duel/pairs/fish.gd,lab.fish,bolt burst beam wall nova rune raise imbue,Fan out biting jaws against a rush.
+beasts,animation,res://scripts/duel/pairs/herder.gd,lab.herder,bolt burst beam wall nova rune raise imbue,Turn the nearest seat against a rush.
+beasts,arcane,res://scripts/duel/pairs/locked_fold.gd,lab.locked_fold,bolt burst beam wall nova rune raise imbue,Roll the folded rams out against a rush.
+beasts,blades,res://scripts/duel/pairs/mantis.gd,lab.mantis,bolt burst beam wall nova rune raise imbue,Circle a close attacker with flashing forelegs.
+beasts,blood,res://scripts/duel/pairs/mosquito.gd,lab.mosquito,bolt burst beam wall nova rune raise imbue,Send separate insects to the two worst wounds.
+beasts,chaos,res://scripts/duel/pairs/paper_menagerie.gd,lab.paper_menagerie,bolt burst beam wall nova rune raise imbue,Unfold the animal inside the rush.
+beasts,earth,res://scripts/duel/pairs/stone_box.gd,lab.stone_box,bolt burst beam wall nova rune raise imbue,Ram the nearby rival before they turn
+beasts,fire,res://scripts/duel/pairs/ash_newt.gd,lab.ash_newt,bolt burst beam wall nova rune raise imbue,Fan short burning trails into a rush
+beasts,gravity,res://scripts/duel/pairs/stargrains.gd,lab.stargrains,bolt burst beam wall nova rune raise imbue,Orbit nearby attackers with short-lived wells.
+beasts,ice,res://scripts/duel/pairs/skater.gd,lab.skater,bolt burst beam wall nova rune raise imbue,Carve two skating lanes through the rush
+beasts,illusion,res://scripts/duel/pairs/flanker.gd,lab.flanker,bolt burst beam wall nova rune raise imbue,Scatter false bites around the rush.
+beasts,levitation,res://scripts/duel/pairs/juggler.gd,lab.juggler,bolt burst beam wall nova rune raise imbue,Pop nearby enemies into a short airborne scramble.
+beasts,life,res://scripts/duel/pairs/mender.gd,lab.mender,bolt burst beam wall nova rune raise imbue,"Send the pup first to bleeding friends, then to the nearest attacker."
+beasts,light,res://scripts/duel/pairs/firefly.gd,lab.firefly,bolt burst beam wall nova rune raise imbue,Send two low lights into a close rush.
+beasts,lightning,res://scripts/duel/pairs/feral_shock.gd,lab.feral_shock,bolt burst beam wall nova rune raise imbue,A spark bite before the rusher can step clear.
+beasts,metal,res://scripts/duel/pairs/iron_beetle.gd,lab.iron_beetle,bolt burst beam wall nova rune raise imbue,Catch loose iron and incoming arms.
+beasts,nature,res://scripts/duel/pairs/root_lurker.gd,lab.root_lurker,bolt burst beam wall nova rune raise imbue,Put the lurker inside a charge.
+beasts,necromancy,res://scripts/duel/pairs/deathmark.gd,lab.deathmark,bolt burst beam wall nova rune raise imbue,Snap at the nearest limb of every attacker.
+beasts,psychic,res://scripts/duel/pairs/panic_bite.gd,lab.panic_bite,bolt burst beam wall nova rune raise imbue,A fast bite to upset a close sidestep.
+beasts,shadow,res://scripts/duel/pairs/smoke_foldling.gd,lab.smoke_foldling,bolt burst beam wall nova rune raise imbue,Give the ambusher a ring of cover.
+beasts,size,res://scripts/duel/pairs/size_thief.gd,lab.size_thief,bolt burst beam wall nova rune raise imbue,Split a size step between two quick thieves.
+beasts,sound,res://scripts/duel/pairs/howler.gd,lab.howler,bolt burst beam wall nova rune raise imbue,Put a short warning between the jaws and the next stroke.
+beasts,space,res://scripts/duel/pairs/gullet.gd,lab.gullet,bolt burst beam wall nova rune raise imbue,Guard the nearby rush with a box.
+beasts,telekinesis,res://scripts/duel/pairs/retriever.gd,lab.retriever,bolt burst beam wall nova rune raise imbue,Collect a loose item before the rival can.
+beasts,time,res://scripts/duel/pairs/mockingbird.gd,lab.mockingbird,bolt burst beam wall nova rune raise imbue,Circle me and catch the first cast into the ring.
+beasts,water,res://scripts/duel/pairs/leapfrog.gd,lab.leapfrog,bolt burst beam wall nova rune raise imbue,Spring a low frog at the approaching rival
+blades,air,res://scripts/duel/pairs/scythe.gd,lab.scythe,bolt burst beam wall nova rune raise imbue,a single broad edge across his stride
+blades,alchemy,res://scripts/duel/pairs/steel_seam.gd,lab.steel_seam,bolt burst beam wall nova rune raise imbue,Catch a nearby hem and weigh the legs.
+blades,animation,res://scripts/duel/pairs/twin_halves.gd,lab.twin_halves,bolt burst beam wall nova rune raise imbue,cut a stool and give its two halves a run at the rush
+blades,arcane,res://scripts/duel/pairs/pure_edge.gd,lab.pure_edge,bolt burst beam wall nova rune raise imbue,Slice across belts before being surrounded.
+blades,beasts,res://scripts/duel/pairs/cloth_beast.gd,lab.cloth_beast,bolt burst beam wall nova rune raise imbue,Slice the rushing hem and fold it around an ankle.
+blades,blood,res://scripts/duel/pairs/ripsaw.gd,lab.ripsaw,bolt burst beam wall nova rune raise imbue,Catch a casting arm with the serrated edge.
+blades,chaos,res://scripts/duel/pairs/edge_lottery.gd,lab.edge_lottery,bolt burst beam wall nova rune raise imbue,Cut across a close rush and reveal a wound effect.
+blades,earth,res://scripts/duel/pairs/cleaver.gd,lab.cleaver,bolt burst beam wall nova rune raise imbue,a still exposed forearm under the wand
+blades,fire,res://scripts/duel/pairs/searing.gd,lab.searing,bolt burst beam wall nova rune raise imbue,an exposed sleeve while he draws
+blades,gravity,res://scripts/duel/pairs/crease.gd,lab.crease,bolt burst beam wall nova rune raise imbue,Cut a ring across the advance.
+blades,ice,res://scripts/duel/pairs/frostbite.gd,lab.frostbite,bolt burst beam wall nova rune raise imbue,stiffen the cut ahead of a heavy strike
+blades,illusion,res://scripts/duel/pairs/fleeing_cut.gd,lab.fleeing_cut,bolt burst beam wall nova rune raise imbue,Split the rush along three cuts.
+blades,levitation,res://scripts/duel/pairs/spinning_top.gd,lab.spinning_top,bolt burst beam wall nova rune raise imbue,catch the casting arm before the next throw
+blades,life,res://scripts/duel/pairs/wound_root.gd,lab.wound_root,bolt burst beam wall nova rune raise imbue,Catch their shins in the sweep.
+blades,light,res://scripts/duel/pairs/glint.gd,lab.glint,bolt burst beam wall nova rune raise imbue,Cut near the eyes of a pursuer and flash any watcher.
+blades,lightning,res://scripts/duel/pairs/arc_gap.gd,lab.arc_gap,bolt burst beam wall nova rune raise imbue,let the crescent jump the last gap to wet cloth
+blades,metal,res://scripts/duel/pairs/iron_edge.gd,lab.iron_edge,bolt burst beam wall nova rune raise imbue,Leave iron in a lifted sleeve.
+blades,nature,res://scripts/duel/pairs/thorn_cuff.gd,lab.thorn_cuff,bolt burst beam wall nova rune raise imbue,Snag three limbs at close range.
+blades,necromancy,res://scripts/duel/pairs/dead_cut.gd,lab.dead_cut,bolt burst beam wall nova rune raise imbue,Follow a steady wand from the wrist to the shoulder.
+blades,psychic,res://scripts/duel/pairs/phantom_pain.gd,lab.phantom_pain,bolt burst beam wall nova rune raise imbue,catch the writing arm in a saw
+blades,shadow,res://scripts/duel/pairs/dark_slit.gd,lab.dark_slit,bolt burst beam wall nova rune raise imbue,Leave a slit across the next line of sight.
+blades,size,res://scripts/duel/pairs/tailoring.gd,lab.tailoring,bolt burst beam wall nova rune raise imbue,Slim the attackers in the ring.
+blades,sound,res://scripts/duel/pairs/siren.gd,lab.siren,bolt burst beam wall nova rune raise imbue,Fan three singing edges into a rush.
+blades,space,res://scripts/duel/pairs/cover_pass.gd,lab.cover_pass,bolt burst beam wall nova rune raise imbue,Slice past a close post.
+blades,telekinesis,res://scripts/duel/pairs/hook.gd,lab.hook,bolt burst beam wall nova rune raise imbue,reel in a distant exposed opponent
+blades,time,res://scripts/duel/pairs/gilt_echo.gd,lab.gilt_echo,bolt burst beam wall nova rune raise imbue,Catch someone charging into the ring.
+blades,water,res://scripts/duel/pairs/wet_line.gd,lab.wet_line,bolt burst beam wall nova rune raise imbue,leave a conductive streak in his path
+blood,air,res://scripts/duel/pairs/red_mist.gd,lab.red_mist,bolt burst beam wall nova rune raise imbue,Stain a still target with a piercing dart.
+blood,alchemy,res://scripts/duel/pairs/ruby.gd,lab.ruby,bolt burst beam wall nova rune raise imbue,Set a facet in a close rush.
+blood,animation,res://scripts/duel/pairs/red_springs.gd,lab.red_springs,bolt burst beam wall nova rune raise imbue,Kick a blood-soaked tool into a nearby rush.
+blood,arcane,res://scripts/duel/pairs/blood_sigil.gd,lab.blood_sigil,bolt burst beam wall nova rune raise imbue,Paint nearby targets before choosing a follow-up shot.
+blood,beasts,res://scripts/duel/pairs/blood_hound.gd,lab.blood_hound,bolt burst beam wall nova rune raise imbue,Catch a close rush with a spray of darts.
+blood,blades,res://scripts/duel/pairs/crimson.gd,lab.crimson,bolt burst beam wall nova rune raise imbue,Hold the line on one exposed joint.
+blood,chaos,res://scripts/duel/pairs/wound_draw.gd,lab.wound_draw,bolt burst beam wall nova rune raise imbue,Draw around an incoming rush.
+blood,earth,res://scripts/duel/pairs/clot.gd,lab.clot,bolt burst beam wall nova rune raise imbue,lock the exposed elbow while the pen is out
+blood,fire,res://scripts/duel/pairs/scald.gd,lab.scald,bolt burst beam wall nova rune raise imbue,Throw the hot spray into close company.
+blood,gravity,res://scripts/duel/pairs/blood_wells.gd,lab.blood_wells,bolt burst beam wall nova rune raise imbue,Pull a rush across nearby splashes.
+blood,ice,res://scripts/duel/pairs/red_crust.gd,lab.red_crust,bolt burst beam wall nova rune raise imbue,Spray their approach with sharp ice.
+blood,illusion,res://scripts/duel/pairs/poppet.gd,lab.poppet,bolt burst beam wall nova rune raise imbue,Catch a rush and leave a target behind.
+blood,levitation,res://scripts/duel/pairs/head_rush.gd,lab.head_rush,bolt burst beam wall nova rune raise imbue,Lift the rush and punish high cuts.
+blood,life,res://scripts/duel/pairs/blood_gift.gd,lab.blood_gift,bolt burst beam wall nova rune raise imbue,drive a rush back and divide the gift among wounded allies
+blood,light,res://scripts/duel/pairs/red_veil.gd,lab.red_veil,bolt burst beam wall nova rune raise imbue,Wash out the colours of the next spell at close range.
+blood,lightning,res://scripts/duel/pairs/wound_spark.gd,lab.wound_spark,bolt burst beam wall nova rune raise imbue,Electrify the cuts of nearby attackers.
+blood,metal,res://scripts/duel/pairs/thorn_crown.gd,lab.thorn_crown,bolt burst beam wall nova rune raise imbue,Gather loose iron while punishing a rush.
+blood,nature,res://scripts/duel/pairs/wound_briar.gd,lab.wound_briar,bolt burst beam wall nova rune raise imbue,Scatter wet dart seeds close by.
+blood,necromancy,res://scripts/duel/pairs/ghoul.gd,lab.ghoul,bolt burst beam wall nova rune raise imbue,Fan wet darts through the rush
+blood,psychic,res://scripts/duel/pairs/frenzy.gd,lab.frenzy,bolt burst beam wall nova rune raise imbue,Invite a dangerous close rush in three lanes.
+blood,shadow,res://scripts/duel/pairs/red_shutter.gd,lab.red_shutter,bolt burst beam wall nova rune raise imbue,Rake the close rank with a fan of darts.
+blood,size,res://scripts/duel/pairs/ar_seam.gd,lab.ar_seam,bolt burst beam wall nova rune raise imbue,Open a cut at close quarters.
+blood,sound,res://scripts/duel/pairs/heart_drum.gd,lab.heart_drum,bolt burst beam wall nova rune raise imbue,Stumble the rush and mark the real chest.
+blood,space,res://scripts/duel/pairs/blood_return.gd,lab.blood_return,bolt burst beam wall nova rune raise imbue,Drop nearby attackers over their old wounds.
+blood,telekinesis,res://scripts/duel/pairs/wring.gd,lab.wring,bolt burst beam wall nova rune raise imbue,Hold the worst wound shut while there is room.
+blood,time,res://scripts/duel/pairs/red_rebate.gd,lab.red_rebate,bolt burst beam wall nova rune raise imbue,Take a second swipe at a close rush.
+blood,water,res://scripts/duel/pairs/redwater.gd,lab.redwater,bolt burst beam wall nova rune raise imbue,stretch a red curtain across his escape route
+chaos,air,res://scripts/duel/pairs/backdraft_lots.gd,lab.backdraft_lots,bolt burst beam wall nova rune raise imbue,Judge each pursuer by the space behind them.
+chaos,alchemy,res://scripts/duel/pairs/patchwork.gd,lab.patchwork,bolt burst beam wall nova rune raise imbue,Mix the front rank’s armour.
+chaos,animation,res://scripts/duel/pairs/spinning_prop.gd,lab.spinning_prop,bolt burst beam wall nova rune raise imbue,Unleash a changing close guard.
+chaos,arcane,res://scripts/duel/pairs/high_draw.gd,lab.high_draw,bolt burst beam wall nova rune raise imbue,Answer a rush with the winning body.
+chaos,beasts,res://scripts/duel/pairs/wild_deck.gd,lab.wild_deck,bolt burst beam wall nova rune raise imbue,Roll a body in the gap behind the guard.
+chaos,blades,res://scripts/duel/pairs/whistling_draw.gd,lab.whistling_draw,bolt burst beam wall nova rune raise imbue,Check a close rush with a chorus of blades.
+chaos,blood,res://scripts/duel/pairs/blood_bid.gd,lab.blood_bid,bolt burst beam wall nova rune raise imbue,Draw one paid body around the rush.
+chaos,earth,res://scripts/duel/pairs/solid_cast.gd,lab.solid_cast,bolt burst beam wall nova rune raise imbue,Drive a close rush back with a solid body.
+chaos,fire,res://scripts/duel/pairs/fuel_roll.gd,lab.fuel_roll,bolt burst beam wall nova rune raise imbue,Scorch a nearby dry opponent before they can soak their robe.
+chaos,gravity,res://scripts/duel/pairs/falling_lot.gd,lab.falling_lot,bolt burst beam wall nova rune raise imbue,Drop a staggered ring across a rush.
+chaos,ice,res://scripts/duel/pairs/frost_draw.gd,lab.frost_draw,bolt burst beam wall nova rune raise imbue,Catch a rush as the frost fans out.
+chaos,illusion,res://scripts/duel/pairs/crooked_tell.gd,lab.crooked_tell,bolt burst beam wall nova rune raise imbue,Give each nearby viewer a different false tell.
+chaos,levitation,res://scripts/duel/pairs/light_lot.gd,lab.light_lot,bolt burst beam wall nova rune raise imbue,Pop nearby pursuers off balance.
+chaos,life,res://scripts/duel/pairs/growing_lot.gd,lab.growing_lot,bolt burst beam wall nova rune raise imbue,Meet a rush with a living body.
+chaos,light,res://scripts/duel/pairs/white_blink.gd,lab.white_blink,bolt burst beam wall nova rune raise imbue,Light the circle of pursuers at release.
+chaos,lightning,res://scripts/duel/pairs/charged_lots.gd,lab.charged_lots,bolt burst beam wall nova rune raise imbue,Play three lines against a rush.
+chaos,metal,res://scripts/duel/pairs/pilgrim_iron.gd,lab.pilgrim_iron,bolt burst beam wall nova rune raise imbue,Roll a physical counter to the close rush
+chaos,nature,res://scripts/duel/pairs/running_lot.gd,lab.running_lot,bolt burst beam wall nova rune raise imbue,Scatter a floor-bound surprise at a rush.
+chaos,necromancy,res://scripts/duel/pairs/grave_draw.gd,lab.grave_draw,bolt burst beam wall nova rune raise imbue,Count remnants before a nearby eruption.
+chaos,psychic,res://scripts/duel/pairs/view_lot.gd,lab.view_lot,bolt burst beam wall nova rune raise imbue,Make the crowd face its own view.
+chaos,shadow,res://scripts/duel/pairs/dusk_draw.gd,lab.dusk_draw,bolt burst beam wall nova rune raise imbue,Roll a ring from this patch of shade.
+chaos,size,res://scripts/duel/pairs/wild_draft.gd,lab.wild_draft,bolt burst beam wall nova rune raise imbue,Roll a body at short range.
+chaos,sound,res://scripts/duel/pairs/last_crash.gd,lab.last_crash,bolt burst beam wall nova rune raise imbue,Surprise the rush with a hidden ring.
+chaos,space,res://scripts/duel/pairs/through_the_hat.gd,lab.through_the_hat,bolt burst beam wall nova rune raise imbue,Open a close portal facing the rush.
+chaos,telekinesis,res://scripts/duel/pairs/hem_draw.gd,lab.hem_draw,bolt burst beam wall nova rune raise imbue,Gather rushing hems towards the centre.
+chaos,time,res://scripts/duel/pairs/reprise.gd,combo.reprise,bolt burst beam wall nova rune raise imbue,leave a second strike on a stationary target’s ground
+chaos,water,res://scripts/duel/pairs/pool_reading.gd,lab.pool_reading,bolt burst beam wall nova rune raise imbue,Hide the body of a close ring.
+earth,air,res://scripts/duel/pairs/shrapnel.gd,lab.shrapnel,bolt burst beam wall nova rune raise imbue,his Ward looks at me: let it burst beside him
+earth,alchemy,res://scripts/duel/pairs/fossil.gd,lab.fossil,bolt burst beam wall nova rune raise imbue,Anchor both boots against a rush.
+earth,animation,res://scripts/duel/pairs/gargoyle.gd,lab.gargoyle,bolt burst beam wall nova rune raise imbue,Raise a nearby stone guard against a rush.
+earth,arcane,res://scripts/duel/pairs/through_blow.gd,lab.through_blow,bolt burst beam wall nova rune raise imbue,Ring the facing cover before a close caster can move.
+earth,beasts,res://scripts/duel/pairs/mole.gd,lab.mole,bolt burst beam wall nova rune raise imbue,Drive off the rush and turn up the paving
+earth,blades,res://scripts/duel/pairs/flint.gd,lab.flint,bolt burst beam wall nova rune raise imbue,skip stone blades under his guard at boot height
+earth,blood,res://scripts/duel/pairs/bruise_bleed.gd,lab.bruise_bleed,bolt burst beam wall nova rune raise imbue,Scatter light stones against a close threat.
+earth,chaos,res://scripts/duel/pairs/die_rubble.gd,lab.die_rubble,bolt burst beam wall nova rune raise imbue,Break a close rush and leave material on the paving.
+earth,fire,res://scripts/duel/pairs/magma_rock.gd,lab.magma_rock,bolt burst beam wall nova rune raise imbue,room to roll
+earth,gravity,res://scripts/duel/pairs/cairn.gd,lab.cairn,bolt burst beam wall nova rune raise imbue,Raise cover on all sides.
+earth,ice,res://scripts/duel/pairs/permafrost.gd,lab.permafrost,bolt burst beam wall nova rune raise imbue,he stands: plant him
+earth,illusion,res://scripts/duel/pairs/left_behind.gd,lab.left_behind,bolt burst beam wall nova rune raise imbue,Drive the rush out of its silhouettes.
+earth,levitation,res://scripts/duel/pairs/raft.gd,lab.raft,bolt burst beam wall nova rune raise imbue,raise a rival over their cover
+earth,life,res://scripts/duel/pairs/ball_chain.gd,lab.ball_chain,bolt burst beam wall nova rune raise imbue,Pin their boots to the loose stones around me.
+earth,light,res://scripts/duel/pairs/sunstone.gd,lab.sunstone,bolt burst beam wall nova rune raise imbue,Light the ground around a watcher and flash the centre.
+earth,lightning,res://scripts/duel/pairs/ground_stake.gd,combo.ground_stake,bolt burst beam wall nova rune raise imbue,hit a grounded target and deny the next lightning arc
+earth,metal,res://scripts/duel/pairs/dent.gd,lab.dent,bolt burst beam wall nova rune raise imbue,Clip a running greave with the low pebbles.
+earth,nature,res://scripts/duel/pairs/seam_roots.gd,lab.seam_roots,bolt burst beam wall nova rune raise imbue,Split the paving around a close rush.
+earth,necromancy,res://scripts/duel/pairs/cairn_heart.gd,lab.cairn_heart,bolt burst beam wall nova rune raise imbue,Heave under a rush and raise the nearest bones.
+earth,psychic,res://scripts/duel/pairs/starfall.gd,lab.starfall,bolt burst beam wall nova rune raise imbue,catch a steady head while the casting arm is occupied
+earth,shadow,res://scripts/duel/pairs/soot_wand.gd,lab.soot_wand,bolt burst beam wall nova rune raise imbue,blacken the crystal before their next spell
+earth,size,res://scripts/duel/pairs/battlement.gd,lab.battlement,bolt burst beam wall nova rune raise imbue,Disturb attackers and the cover around them.
+earth,sound,res://scripts/duel/pairs/tremor.gd,lab.tremor,bolt burst beam wall nova rune raise imbue,Knock a rushing rival off their feet.
+earth,space,res://scripts/duel/pairs/rubble_rain.gd,lab.rubble_rain,bolt burst beam wall nova rune raise imbue,Rain fragments over a crowd.
+earth,telekinesis,res://scripts/duel/pairs/ricochet_volley.gd,lab.ricochet_volley,bolt burst beam wall nova rune raise imbue,the hand throws back at the spot where he stood
+earth,time,res://scripts/duel/pairs/keystone_return.gd,lab.keystone_return,bolt burst beam wall nova rune raise imbue,Crack a passage through the facing cover.
+earth,water,res://scripts/duel/pairs/mud_cast.gd,lab.mud_cast,bolt burst beam wall nova rune raise imbue,his wand arm is out
+fire,air,res://scripts/duel/pairs/blastfire.gd,lab.blastfire,bolt burst beam wall nova rune raise imbue,he stands: it goes off under him
+fire,alchemy,res://scripts/duel/pairs/bronze_face.gd,lab.bronze_face,bolt burst beam wall nova rune raise imbue,Heat a single exposed plate at close range.
+fire,animation,res://scripts/duel/pairs/cinder_chair.gd,lab.cinder_chair,bolt burst beam wall nova rune raise imbue,Wake the nearest chair against a rush.
+fire,arcane,res://scripts/duel/pairs/sealed_flame.gd,lab.sealed_flame,bolt burst beam wall nova rune raise imbue,Seal a flame before the foe can roll.
+fire,beasts,res://scripts/duel/pairs/hearth_hound.gd,lab.hearth_hound,bolt burst beam wall nova rune raise imbue,Orbit for a nearby dry target
+fire,blades,res://scripts/duel/pairs/cinder.gd,lab.cinder,bolt burst beam wall nova rune raise imbue,fan hot shards across the dry cover behind him
+fire,blood,res://scripts/duel/pairs/blood_plume.gd,lab.blood_plume,bolt burst beam wall nova rune raise imbue,Turn an open wound into a beacon.
+fire,chaos,res://scripts/duel/pairs/prism_fire.gd,lab.prism_fire,bolt burst beam wall nova rune raise imbue,Catch a close rush in a flash of changing fire.
+fire,earth,res://scripts/duel/pairs/magma_pool.gd,lab.magma_pool,bolt burst beam wall nova rune raise imbue,a wall behind him
+fire,gravity,res://scripts/duel/pairs/furnace.gd,lab.furnace,bolt burst beam wall nova rune raise imbue,Fold a rush into the furnace.
+fire,ice,res://scripts/duel/pairs/thaw_splash.gd,lab.thaw_splash,bolt burst beam wall nova rune raise imbue,wet a whole target for the next arc
+fire,illusion,res://scripts/duel/pairs/heat_double.gd,lab.heat_double,bolt burst beam wall nova rune raise imbue,Put a moving heat image beside each burning rusher.
+fire,levitation,res://scripts/duel/pairs/sky_lantern.gd,lab.sky_lantern,bolt burst beam wall nova rune raise imbue,let a burning robe lift its wearer
+fire,life,res://scripts/duel/pairs/cautery.gd,lab.cautery,bolt burst beam wall nova rune raise imbue,Seal my cuts before I bleed out.
+fire,light,res://scripts/duel/pairs/flare.gd,lab.flare,bolt burst beam wall nova rune raise imbue,Fan a bright trail from an already burning coat.
+fire,lightning,res://scripts/duel/pairs/fire_shock.gd,lab.fire_shock,bolt burst beam wall nova rune raise imbue,send the charge to the next flame
+fire,metal,res://scripts/duel/pairs/weld.gd,lab.weld,bolt burst beam wall nova rune raise imbue,Heat a dry casting sleeve while the wand is up.
+fire,nature,res://scripts/duel/pairs/firewild.gd,lab.wildfire,bolt burst beam wall nova rune raise imbue,he is down
+fire,necromancy,res://scripts/duel/pairs/pyre.gd,lab.pyre,bolt burst beam wall nova rune raise imbue,Splash the busy wand and wake nearby bones.
+fire,psychic,res://scripts/duel/pairs/panic.gd,lab.panic,bolt burst beam wall nova rune raise imbue,Break a watching rival’s stride before they dash.
+fire,shadow,res://scripts/duel/pairs/smolder.gd,lab.smolder,bolt burst beam wall nova rune raise imbue,Hide the far wand in a hood of live coals.
+fire,size,res://scripts/duel/pairs/fuelwood.gd,lab.fuelwood,bolt burst beam wall nova rune raise imbue,Grow burning cover at arm’s reach.
+fire,sound,res://scripts/duel/pairs/thunderclap.gd,lab.thunderclap,bolt burst beam wall nova rune raise imbue,Silence the rush and clear fire from your robe.
+fire,space,res://scripts/duel/pairs/ember_drop.gd,lab.ember_drop,bolt burst beam wall nova rune raise imbue,Open hot returns all round a charge.
+fire,telekinesis,res://scripts/duel/pairs/fire_grasp.gd,lab.fire_grasp,bolt burst beam wall nova rune raise imbue,a wet hem holds the pull longer
+fire,time,res://scripts/duel/pairs/rekindle.gd,lab.rekindle,bolt burst beam wall nova rune raise imbue,Leave a second fire under the rush.
+fire,water,res://scripts/duel/pairs/steam_cloud.gd,lab.steam_cloud,bolt burst beam wall nova rune raise imbue,"spent, and he is close: hide"
+gravity,air,res://scripts/duel/pairs/downburst.gd,lab.downburst,bolt burst beam wall nova rune raise imbue,Lay three drops across the close approach.
+gravity,alchemy,res://scripts/duel/pairs/plumb_drop.gd,lab.plumb_drop,bolt burst beam wall nova rune raise imbue,Stamp a lead ring around a rush.
+gravity,animation,res://scripts/duel/pairs/prop_drop.gd,lab.prop_drop,bolt burst beam wall nova rune raise imbue,Drop a guard between the rush and your feet.
+gravity,arcane,res://scripts/duel/pairs/drive_down.gd,lab.drive_down,bolt burst beam wall nova rune raise imbue,Mark the ground around the rush.
+gravity,beasts,res://scripts/duel/pairs/rider.gd,lab.rider,bolt burst beam wall nova rune raise imbue,Land riders around a rush.
+gravity,blades,res://scripts/duel/pairs/guillotine.gd,lab.guillotine,bolt burst beam wall nova rune raise imbue,Mark a downed opponent before they rise.
+gravity,blood,res://scripts/duel/pairs/pooling.gd,lab.pooling,bolt burst beam wall nova rune raise imbue,Drop a slowing disc into a rush.
+gravity,chaos,res://scripts/duel/pairs/last_colour.gd,lab.last_colour,bolt burst beam wall nova rune raise imbue,Cover a close ring with changing shadows.
+gravity,earth,res://scripts/duel/pairs/meteor.gd,lab.meteor,bolt burst beam wall nova rune raise imbue,Drop a ring of stones where attackers converge.
+gravity,fire,res://scripts/duel/pairs/slag.gd,lab.slag,bolt burst beam wall nova rune raise imbue,A short fan of dropping weights.
+gravity,ice,res://scripts/duel/pairs/downspike.gd,lab.downspike,bolt burst beam wall nova rune raise imbue,Drop a short line across a close foot.
+gravity,illusion,res://scripts/duel/pairs/dust_drop.gd,lab.dust_drop,bolt burst beam wall nova rune raise imbue,Mark both sides of a close rush from overhead.
+gravity,levitation,res://scripts/duel/pairs/flip_drop.gd,lab.flip_drop,bolt burst beam wall nova rune raise imbue,Turn nearby pursuers over before they surround you.
+gravity,life,res://scripts/duel/pairs/vine_curtain.gd,lab.vine_curtain,bolt burst beam wall nova rune raise imbue,Drop a hidden pocket around the scrum.
+gravity,light,res://scripts/duel/pairs/falling_star.gd,lab.falling_star,bolt burst beam wall nova rune raise imbue,Warn the rush with a row of falling stars.
+gravity,lightning,res://scripts/duel/pairs/tall_strike.gd,lab.tall_strike,bolt burst beam wall nova rune raise imbue,Stagger the first attacker under the tallest point in each bay.
+gravity,metal,res://scripts/duel/pairs/iron_press.gd,lab.iron_press,bolt burst beam wall nova rune raise imbue,Drop iron across a close attacker’s approach
+gravity,nature,res://scripts/duel/pairs/timber_fall.gd,lab.timber_fall,bolt burst beam wall nova rune raise imbue,Drop wooden cover across the rush
+gravity,necromancy,res://scripts/duel/pairs/bone_hail.gd,lab.bone_hail,bolt burst beam wall nova rune raise imbue,Drop bones around a rush and leave a guard.
+gravity,psychic,res://scripts/duel/pairs/pink_ripple.gd,lab.pink_ripple,bolt burst beam wall nova rune raise imbue,Catch the rush with a ring of heavy drops.
+gravity,shadow,res://scripts/duel/pairs/heavy_smoke.gd,lab.heavy_smoke,bolt burst beam wall nova rune raise imbue,Pour three heavy drops through an approaching guard.
+gravity,size,res://scripts/duel/pairs/plummet_bulk.gd,lab.plummet_bulk,bolt burst beam wall nova rune raise imbue,Force a close crowd off the warning ring.
+gravity,sound,res://scripts/duel/pairs/fault_bell.gd,lab.fault_bell,bolt burst beam wall nova rune raise imbue,Silence the nearby bell circle
+gravity,space,res://scripts/duel/pairs/freefall.gd,lab.freefall,bolt burst beam wall nova rune raise imbue,open the floor beneath a stationary ward
+gravity,telekinesis,res://scripts/duel/pairs/palm_pin.gd,lab.palm_pin,bolt burst beam wall nova rune raise imbue,Press the exposed casting hand.
+gravity,time,res://scripts/duel/pairs/dilation.gd,lab.dilation,bolt burst beam wall nova rune raise imbue,Slow a close rush without a pull.
+gravity,water,res://scripts/duel/pairs/deluge.gd,lab.deluge,bolt burst beam wall nova rune raise imbue,Drop water all around the rush.
+ice,air,res://scripts/duel/pairs/snow_whirl.gd,lab.snow_whirl,bolt burst beam wall nova rune raise imbue,shut his eyes while he draws
+ice,alchemy,res://scripts/duel/pairs/sight_glass.gd,lab.sight_glass,bolt burst beam wall nova rune raise imbue,Punch small windows with several shards.
+ice,animation,res://scripts/duel/pairs/cold_shackle.gd,lab.cold_shackle,bolt burst beam wall nova rune raise imbue,Fan cold darts over a close attacker.
+ice,arcane,res://scripts/duel/pairs/impale.gd,lab.impale,bolt burst beam wall nova rune raise imbue,Catch a hand and sleeve with the same volley.
+ice,beasts,res://scripts/duel/pairs/ice_egg.gd,lab.ice_egg,bolt burst beam wall nova rune raise imbue,Fan three frozen eggs across the rush
+ice,blades,res://scripts/duel/pairs/glass_cut.gd,lab.glass_cut,bolt burst beam wall nova rune raise imbue,score a narrow line through brittle ice
+ice,blood,res://scripts/duel/pairs/chilblain.gd,lab.chilblain,bolt burst beam wall nova rune raise imbue,Spray the bleeding rival before they escape.
+ice,chaos,res://scripts/duel/pairs/prism_core.gd,lab.prism_core,bolt burst beam wall nova rune raise imbue,Catch a rush inside the range where the colour locks.
+ice,earth,res://scripts/duel/pairs/hailstone.gd,lab.hailstone,bolt burst beam wall nova rune raise imbue,his Ward is up: over it
+ice,fire,res://scripts/duel/pairs/thaw_runoff.gd,lab.thaw_runoff,bolt burst beam wall nova rune raise imbue,catch the chest and let the water run down
+ice,gravity,res://scripts/duel/pairs/ice_bowl.gd,lab.ice_bowl,bolt burst beam wall nova rune raise imbue,Let the charge carry them past the centre.
+ice,illusion,res://scripts/duel/pairs/frost_mirage.gd,lab.frost_mirage,bolt burst beam wall nova rune raise imbue,Put a cold lens between us.
+ice,levitation,res://scripts/duel/pairs/frost_weld.gd,lab.frost_weld,bolt burst beam wall nova rune raise imbue,press the frozen sleeve against the nearby stone
+ice,life,res://scripts/duel/pairs/frost_cocoon.gd,lab.frost_cocoon,bolt burst beam wall nova rune raise imbue,Shelter a bleeding caster from an incoming shot.
+ice,light,res://scripts/duel/pairs/snowblind.gd,lab.snowblind,bolt burst beam wall nova rune raise imbue,ice round him
+ice,lightning,res://scripts/duel/pairs/insulator.gd,lab.insulator,bolt burst beam wall nova rune raise imbue,catch the exposed drawing arm before he can switch hands
+ice,metal,res://scripts/duel/pairs/cold_short.gd,lab.cold_short,bolt burst beam wall nova rune raise imbue,Frost a runner's greaves before the hammer blow.
+ice,nature,res://scripts/duel/pairs/seed_ice.gd,lab.seed_ice,bolt burst beam wall nova rune raise imbue,guard the rush with buried frost seeds
+ice,necromancy,res://scripts/duel/pairs/frozen_dead.gd,lab.frozen_dead,bolt burst beam wall nova rune raise imbue,Catch the rival mid-stroke with a shard of ice.
+ice,psychic,res://scripts/duel/pairs/mirror_rink.gd,lab.mirror_rink,bolt burst beam wall nova rune raise imbue,Break a charge with a floor of skates.
+ice,shadow,res://scripts/duel/pairs/murk.gd,lab.murk,bolt burst beam wall nova rune raise imbue,Make the floor unreadable at the exit.
+ice,size,res://scripts/duel/pairs/rime_puck.gd,lab.rime_puck,bolt burst beam wall nova rune raise imbue,Send three cold shards across the group.
+ice,sound,res://scripts/duel/pairs/singing_shard.gd,lab.singing_shard,bolt burst beam wall nova rune raise imbue,Fan ringing ice across the rush.
+ice,space,res://scripts/duel/pairs/frozen_gate.gd,lab.frozen_gate,bolt burst beam wall nova rune raise imbue,Catch rushing feet in ankle gates.
+ice,telekinesis,res://scripts/duel/pairs/rivet.gd,lab.rivet,bolt burst beam wall nova rune raise imbue,set the shard before a blunt follow-up
+ice,time,res://scripts/duel/pairs/frost_seed.gd,lab.frost_seed,bolt burst beam wall nova rune raise imbue,Grow three crystals through a nearby limb.
+ice,water,res://scripts/duel/pairs/ice_star.gd,lab.ice_star,bolt burst beam wall nova rune raise imbue,a wall is behind him to nail him to
+illusion,air,res://scripts/duel/pairs/cross_gust.gd,lab.cross_gust,bolt burst beam wall nova rune raise imbue,Force an immediate guess about the shove.
+illusion,alchemy,res://scripts/duel/pairs/fool_plate.gd,lab.fool_plate,bolt burst beam wall nova rune raise imbue,Disguise the real gilding among nearby glints.
+illusion,animation,res://scripts/duel/pairs/still_life.gd,lab.still_life,bolt burst beam wall nova rune raise imbue,Hide an ambusher at close range.
+illusion,arcane,res://scripts/duel/pairs/perfect_quartet.gd,lab.perfect_quartet,bolt burst beam wall nova rune raise imbue,Hide a close shove among four expanding crowns.
+illusion,beasts,res://scripts/duel/pairs/shuffle_pack.gd,lab.shuffle_pack,bolt burst beam wall nova rune raise imbue,Set the pack circling a rush.
+illusion,blades,res://scripts/duel/pairs/feint.gd,lab.feint,bolt burst beam wall nova rune raise imbue,Send out three false rings and a real edge.
+illusion,blood,res://scripts/duel/pairs/false_wounds.gd,lab.false_wounds,bolt burst beam wall nova rune raise imbue,Paint false cuts on a rush.
+illusion,chaos,res://scripts/duel/pairs/painted_draw.gd,lab.painted_draw,bolt burst beam wall nova rune raise imbue,Split a close rush among four colours.
+illusion,earth,res://scripts/duel/pairs/false_cover.gd,lab.false_cover,bolt burst beam wall nova rune raise imbue,Split the rush with false shelter.
+illusion,fire,res://scripts/duel/pairs/false_fire.gd,lab.false_fire,bolt burst beam wall nova rune raise imbue,Fence the rush with misleading flame crowns.
+illusion,gravity,res://scripts/duel/pairs/false_wells.gd,lab.false_wells,bolt burst beam wall nova rune raise imbue,Gather a close rush into the caster's well.
+illusion,ice,res://scripts/duel/pairs/false_frost.gd,lab.false_frost,bolt burst beam wall nova rune raise imbue,Hide the real lock among three crackling copies.
+illusion,levitation,res://scripts/duel/pairs/hollow_steps.gd,lab.hollow_steps,bolt burst beam wall nova rune raise imbue,lift the close rush off its footing
+illusion,life,res://scripts/duel/pairs/living_tell.gd,lab.living_tell,bolt burst beam wall nova rune raise imbue,Plant growing snares in a close rush.
+illusion,light,res://scripts/duel/pairs/last_flash.gd,lab.last_flash,bolt burst beam wall nova rune raise imbue,Clear the close false bodies in a single flare.
+illusion,lightning,res://scripts/duel/pairs/late_arc.gd,lab.late_arc,bolt burst beam wall nova rune raise imbue,Keep the true jolt behind three empty arcs.
+illusion,metal,res://scripts/duel/pairs/hollow_wand.gd,lab.hollow_wand,bolt burst beam wall nova rune raise imbue,Bring loose metal into reach before taking a wand.
+illusion,nature,res://scripts/duel/pairs/late_briar.gd,lab.late_briar,bolt burst beam wall nova rune raise imbue,Make a rusher dodge early.
+illusion,necromancy,res://scripts/duel/pairs/false_muster.gd,lab.false_muster,bolt burst beam wall nova rune raise imbue,Scatter false dead among the rushing foe.
+illusion,psychic,res://scripts/duel/pairs/four_eyes.gd,lab.four_eyes,bolt burst beam wall nova rune raise imbue,Swap a staring pursuer's left and right.
+illusion,shadow,res://scripts/duel/pairs/fog_troupe.gd,lab.fog_troupe,bolt burst beam wall nova rune raise imbue,Cover a retreat with moving silhouettes.
+illusion,size,res://scripts/duel/pairs/lens_parade.gd,lab.lens_parade,bolt burst beam wall nova rune raise imbue,Hide the true impact among four apparent speeds.
+illusion,sound,res://scripts/duel/pairs/silent_clap.gd,lab.silent_clap,bolt burst beam wall nova rune raise imbue,Silence a close caster with a single pulse.
+illusion,space,res://scripts/duel/pairs/shell_game.gd,combo.shell_game,bolt burst beam wall nova rune raise imbue,drop a stationary opponent out of position with four possible exits
+illusion,telekinesis,res://scripts/duel/pairs/phantom_volley.gd,lab.phantom_volley,bolt burst beam wall nova rune raise imbue,Lift a false volley round a rush.
+illusion,time,res://scripts/duel/pairs/shuffled_return.gd,lab.shuffled_return,bolt burst beam wall nova rune raise imbue,shift a second pulse beside the rush
+illusion,water,res://scripts/duel/pairs/mirror_spring.gd,lab.mirror_spring,bolt burst beam wall nova rune raise imbue,Hide a real splash among dry arcs.
+levitation,air,res://scripts/duel/pairs/clean_air.gd,lab.clean_air,bolt burst beam wall nova rune raise imbue,clear a bubble around me
+levitation,alchemy,res://scripts/duel/pairs/steel_disc.gd,lab.steel_disc,bolt burst beam wall nova rune raise imbue,Bank an incoming heavy throw outside the rush.
+levitation,animation,res://scripts/duel/pairs/ceiling_drop.gd,lab.ceiling_drop,bolt burst beam wall nova rune raise imbue,Wake nearby furniture to punish a rush that stalls.
+levitation,arcane,res://scripts/duel/pairs/momentum_mine.gd,lab.momentum_mine,bolt burst beam wall nova rune raise imbue,Turn a close rush into an overshoot.
+levitation,beasts,res://scripts/duel/pairs/paper_jelly.gd,lab.paper_jelly,bolt burst beam wall nova rune raise imbue,Peel paper bells off toward nearby ankles.
+levitation,blades,res://scripts/duel/pairs/pendulum.gd,lab.pendulum,bolt burst beam wall nova rune raise imbue,swing a low blade across a planted rival
+levitation,blood,res://scripts/duel/pairs/blood_bubble.gd,lab.blood_bubble,bolt burst beam wall nova rune raise imbue,Burst a membrane among a rush of enemies.
+levitation,chaos,res://scripts/duel/pairs/orb_wheel.gd,lab.orb_wheel,bolt burst beam wall nova rune raise imbue,Open the wheel around a rush.
+levitation,earth,res://scripts/duel/pairs/deadweight.gd,lab.deadweight,bolt burst beam wall nova rune raise imbue,let the weight meet a stationary target
+levitation,fire,res://scripts/duel/pairs/lantern.gd,lab.lantern,bolt burst beam wall nova rune raise imbue,hang an ember over a stationary target
+levitation,gravity,res://scripts/duel/pairs/carousel.gd,lab.carousel,bolt burst beam wall nova rune raise imbue,Sweep an attacker into a sideways arc.
+levitation,ice,res://scripts/duel/pairs/ice_step.gd,lab.ice_step,bolt burst beam wall nova rune raise imbue,park a slab between the two wands
+levitation,illusion,res://scripts/duel/pairs/rising_double.gd,lab.rising_double,bolt burst beam wall nova rune raise imbue,send your double above the rush
+levitation,life,res://scripts/duel/pairs/seeking_pod.gd,lab.seeking_pod,bolt burst beam wall nova rune raise imbue,Send drifting pods across a close rush.
+levitation,light,res://scripts/duel/pairs/beacon.gd,lab.beacon,bolt burst beam wall nova rune raise imbue,Hang a beacon over a close rush.
+levitation,lightning,res://scripts/duel/pairs/sprite.gd,lab.sprite,bolt burst beam wall nova rune raise imbue,Repel a plated rush from several sides.
+levitation,metal,res://scripts/duel/pairs/iron_lift.gd,lab.iron_lift,bolt burst beam wall nova rune raise imbue,Pull a plated attacker onto tiptoe.
+levitation,nature,res://scripts/duel/pairs/wind_burr.gd,lab.wind_burr,bolt burst beam wall nova rune raise imbue,Fill a rush with drifting thorns.
+levitation,necromancy,res://scripts/duel/pairs/air_skeleton.gd,lab.air_skeleton,bolt burst beam wall nova rune raise imbue,Send airborne bones to the rafters.
+levitation,psychic,res://scripts/duel/pairs/sky_mirror.gd,lab.sky_mirror,bolt burst beam wall nova rune raise imbue,Disrupt close shots from above.
+levitation,shadow,res://scripts/duel/pairs/blind_moon.gd,lab.blind_moon,bolt burst beam wall nova rune raise imbue,Cover a wide front with three blind spots.
+levitation,size,res://scripts/duel/pairs/hanging_lens.gd,lab.hanging_lens,bolt burst beam wall nova rune raise imbue,Stack three apertures along the next shot.
+levitation,sound,res://scripts/duel/pairs/hanging_drum.gd,lab.hanging_drum,bolt burst beam wall nova rune raise imbue,Send beating drums into a close rush.
+levitation,space,res://scripts/duel/pairs/sender_mine.gd,lab.sender_mine,bolt burst beam wall nova rune raise imbue,Plant return mines across a close rush.
+levitation,telekinesis,res://scripts/duel/pairs/catcher.gd,lab.catcher,bolt burst beam wall nova rune raise imbue,catch their stone and send it back
+levitation,time,res://scripts/duel/pairs/hanging_beat.gd,lab.hanging_beat,bolt burst beam wall nova rune raise imbue,Mark the places a crowd just crossed.
+levitation,water,res://scripts/duel/pairs/water_globe.gd,lab.water_globe,bolt burst beam wall nova rune raise imbue,stall a volley in one body of water
+life,air,res://scripts/duel/pairs/fan_leaf.gd,lab.fan_leaf,bolt burst beam wall nova rune raise imbue,Plant a ring of outward fans.
+life,alchemy,res://scripts/duel/pairs/light_hide.gd,lab.light_hide,bolt burst beam wall nova rune raise imbue,Scatter seeds around you to soften the wands of nearby attackers.
+life,animation,res://scripts/duel/pairs/wicker.gd,lab.wicker,bolt burst beam wall nova rune raise imbue,Wake a guard and push back the rush.
+life,arcane,res://scripts/duel/pairs/life_seal.gd,lab.life_seal,bolt burst beam wall nova rune raise imbue,Coat nearby allies and mark foes for the next cut.
+life,beasts,res://scripts/duel/pairs/vine_tail.gd,lab.vine_tail,bolt burst beam wall nova rune raise imbue,Plant the runner at your feet against a rush.
+life,blades,res://scripts/duel/pairs/razorleaf.gd,lab.razorleaf,bolt burst beam wall nova rune raise imbue,Fan the seed pods into their path.
+life,blood,res://scripts/duel/pairs/leech.gd,lab.leech,bolt burst beam wall nova rune raise imbue,catch an exposed wound in the fan of seedpods
+life,chaos,res://scripts/duel/pairs/late_bloom.gd,lab.late_bloom,bolt burst beam wall nova rune raise imbue,Open the bud among close attackers.
+life,earth,res://scripts/duel/pairs/root_wedge.gd,lab.root_wedge,bolt burst beam wall nova rune raise imbue,Scatter seeds at their feet before they draw.
+life,fire,res://scripts/duel/pairs/regrowth.gd,lab.regrowth,bolt burst beam wall nova rune raise imbue,Burn the ring and snare a lingering foe.
+life,gravity,res://scripts/duel/pairs/heavy_gourd.gd,lab.heavy_gourd,bolt burst beam wall nova rune raise imbue,Scatter fruit among close pursuers.
+life,ice,res://scripts/duel/pairs/rime_hoop.gd,lab.rime_hoop,bolt burst beam wall nova rune raise imbue,Fasten a cold hoop to a runner.
+life,illusion,res://scripts/duel/pairs/borrowed_scars.gd,lab.borrowed_scars,bolt burst beam wall nova rune raise imbue,Leave a stumbling false body in a close pursuit.
+life,levitation,res://scripts/duel/pairs/mooring.gd,lab.mooring,bolt burst beam wall nova rune raise imbue,Lift a close group on separate vines.
+life,light,res://scripts/duel/pairs/sunflower.gd,lab.sunflower,bolt burst beam wall nova rune raise imbue,Plant a ring of lights as someone closes.
+life,lightning,res://scripts/duel/pairs/wake_vine.gd,lab.wake_vine,bolt burst beam wall nova rune raise imbue,Jolt a close attacker and wake friends nearby.
+life,metal,res://scripts/duel/pairs/magnet_root.gd,lab.magnet_root,bolt burst beam wall nova rune raise imbue,Strip nearby friends of metal and drag a rush.
+life,nature,res://scripts/duel/pairs/drag_root.gd,lab.drag_root,bolt burst beam wall nova rune raise imbue,Catch a rush in a fan of heavy pods.
+life,necromancy,res://scripts/duel/pairs/burial.gd,lab.burial,bolt burst beam wall nova rune raise imbue,Bury nearby remains before a rush
+life,psychic,res://scripts/duel/pairs/poppy.gd,lab.poppy,bolt burst beam wall nova rune raise imbue,Fan pollen over the close group.
+life,shadow,res://scripts/duel/pairs/dusk_moss.gd,lab.dusk_moss,bolt burst beam wall nova rune raise imbue,Dust the close rank with spores.
+life,size,res://scripts/duel/pairs/ar_cushion.gd,lab.ar_cushion,bolt burst beam wall nova rune raise imbue,Fan seeds across the approach.
+life,sound,res://scripts/duel/pairs/listening_vine.gd,lab.listening_vine,bolt burst beam wall nova rune raise imbue,Plant listening roots under a rush.
+life,space,res://scripts/duel/pairs/vine_pass.gd,lab.vine_pass,bolt burst beam wall nova rune raise imbue,Scatter seeds close to the rush.
+life,telekinesis,res://scripts/duel/pairs/lifeline.gd,lab.lifeline,bolt burst beam wall nova rune raise imbue,a zone between them
+life,time,res://scripts/duel/pairs/second_spring.gd,lab.second_spring,bolt burst beam wall nova rune raise imbue,Plant a second wave under a rush.
+life,water,res://scripts/duel/pairs/healing_spring.gd,lab.healing_spring,bolt burst beam wall nova rune raise imbue,Stand among the lilies to close the wound.
+light,air,res://scripts/duel/pairs/thermal.gd,lab.thermal,bolt burst beam wall nova rune raise imbue,Lift a pursuer from the floor and stir the nearby mist.
+light,alchemy,res://scripts/duel/pairs/glance.gd,lab.glance,bolt burst beam wall nova rune raise imbue,Put soot at your feet while catching the rush.
+light,animation,res://scripts/duel/pairs/light_puppet.gd,lab.light_puppet,bolt burst beam wall nova rune raise imbue,Wake loose furnishings in a rush
+light,arcane,res://scripts/duel/pairs/pinhole.gd,lab.pinhole,bolt burst beam wall nova rune raise imbue,Open short sights in a crowded doorway.
+light,beasts,res://scripts/duel/pairs/moths.gd,lab.moths,bolt burst beam wall nova rune raise imbue,Hide my escape inside golden wings.
+light,blades,res://scripts/duel/pairs/surgical.gd,lab.surgical,bolt burst beam wall nova rune raise imbue,Sweep nearby feet with a shallow cut.
+light,blood,res://scripts/duel/pairs/luminous_blood.gd,lab.luminous_blood,bolt burst beam wall nova rune raise imbue,Light the wounds in three crowded lanes.
+light,chaos,res://scripts/duel/pairs/spectrum_lot.gd,lab.spectrum_lot,bolt burst beam wall nova rune raise imbue,Show a fan of the true school to a rush.
+light,earth,res://scripts/duel/pairs/spall.gd,lab.spall,bolt burst beam wall nova rune raise imbue,Pepper the floor around an attacker with chips.
+light,fire,res://scripts/duel/pairs/burning_glass.gd,lab.burning_glass,bolt burst beam wall nova rune raise imbue,focus a hot point on the robe before he can dodge
+light,gravity,res://scripts/duel/pairs/tidal_joint.gd,lab.tidal_joint,bolt burst beam wall nova rune raise imbue,Buckle a nearby knee without throwing the body.
+light,ice,res://scripts/duel/pairs/prism.gd,lab.prism,bolt burst beam wall nova rune raise imbue,far and in the clear
+light,illusion,res://scripts/duel/pairs/afterglow_decoy.gd,lab.afterglow_decoy,bolt burst beam wall nova rune raise imbue,Leave bright steps across a close chase.
+light,levitation,res://scripts/duel/pairs/sunmote.gd,lab.sunmote,bolt burst beam wall nova rune raise imbue,lift a burning foe so the fire on his robe pushes him too
+light,life,res://scripts/duel/pairs/sunfed.gd,lab.sunfed,bolt burst beam wall nova rune raise imbue,Catch three close lanes in the light.
+light,lightning,res://scripts/duel/pairs/ion_channel.gd,lab.ion_channel,bolt burst beam wall nova rune raise imbue,Catch opponents aligned with the rush.
+light,metal,res://scripts/duel/pairs/compass.gd,lab.compass,bolt burst beam wall nova rune raise imbue,Twist an armoured rusher beside a heavy iron pole.
+light,nature,res://scripts/duel/pairs/phototropism.gd,lab.phototropism,bolt burst beam wall nova rune raise imbue,Bend growth toward three close lanes.
+light,necromancy,res://scripts/duel/pairs/xray.gd,lab.xray,bolt burst beam wall nova rune raise imbue,"Survey nearby bones, even behind cover."
+light,psychic,res://scripts/duel/pairs/fixation.gd,lab.fixation,bolt burst beam wall nova rune raise imbue,Draw looking foes to the glowing wand.
+light,shadow,res://scripts/duel/pairs/dark_adapt.gd,lab.dark_adapt,bolt burst beam wall nova rune raise imbue,Widen pupils before a close fire cast.
+light,size,res://scripts/duel/pairs/lopsided.gd,lab.lopsided,bolt burst beam wall nova rune raise imbue,Lean the front rank sideways.
+light,sound,res://scripts/duel/pairs/sniper_shatter.gd,lab.sniper_shatter,bolt burst beam wall nova rune raise imbue,Split the note into three short sightlines.
+light,space,res://scripts/duel/pairs/spotlight_exit.gd,lab.spotlight_exit,bolt burst beam wall nova rune raise imbue,Evict the crowd under the hall lamps.
+light,telekinesis,res://scripts/duel/pairs/wand_pinch.gd,lab.wand_pinch,bolt burst beam wall nova rune raise imbue,Catch a wand as its owner rushes into reach.
+light,time,res://scripts/duel/pairs/stale_light.gd,lab.stale_light,bolt burst beam wall nova rune raise imbue,Give a rush a false read.
+light,water,res://scripts/duel/pairs/heat_mirage.gd,lab.heat_mirage,bolt burst beam wall nova rune raise imbue,Wet the ground in a ring and bend low light across it.
+lightning,air,res://scripts/duel/pairs/scatter.gd,lab.scatter,bolt burst beam wall nova rune raise imbue,blow a wet conductor out of the chain
+lightning,alchemy,res://scripts/duel/pairs/gold_trail.gd,lab.gold_trail,bolt burst beam wall nova rune raise imbue,Stamp a route through a group at your feet.
+lightning,animation,res://scripts/duel/pairs/live_conductor.gd,lab.live_conductor,bolt burst beam wall nova rune raise imbue,Wake the pan beside a rusher before the next arc.
+lightning,arcane,res://scripts/duel/pairs/even_current.gd,lab.even_current,bolt burst beam wall nova rune raise imbue,Spread equal current through a wet rush.
+lightning,beasts,res://scripts/duel/pairs/static_fur.gd,lab.static_fur,bolt burst beam wall nova rune raise imbue,Turn a rush into a chase back toward me.
+lightning,blades,res://scripts/duel/pairs/fernmark.gd,lab.fernmark,bolt burst beam wall nova rune raise imbue,thread a branching cut through a distant conductor
+lightning,blood,res://scripts/duel/pairs/crimson_chain.gd,lab.crimson_chain,bolt burst beam wall nova rune raise imbue,Strike several nearby bodies and open wet cuts.
+lightning,chaos,res://scripts/duel/pairs/prismatic_chain.gd,lab.prismatic_chain,bolt burst beam wall nova rune raise imbue,Split the deck among close pursuers.
+lightning,earth,res://scripts/duel/pairs/fulgurite.gd,combo.fulgurite,bolt burst beam wall nova rune raise imbue,turn a runner's next step into a cut
+lightning,fire,res://scripts/duel/pairs/shock_fire.gd,lab.shock_fire,bolt burst beam wall nova rune raise imbue,catch the hem while both feet are planted
+lightning,gravity,res://scripts/duel/pairs/pull_chain.gd,lab.pull_chain,bolt burst beam wall nova rune raise imbue,Pull nearby attackers back toward the shock.
+lightning,ice,res://scripts/duel/pairs/shiver.gd,lab.shiver,bolt burst beam wall nova rune raise imbue,follow a soaked sleeve before it dries
+lightning,illusion,res://scripts/duel/pairs/false_current.gd,lab.false_current,bolt burst beam wall nova rune raise imbue,Discharge into a crowded circle.
+lightning,levitation,res://scripts/duel/pairs/static_drift.gd,lab.static_drift,bolt burst beam wall nova rune raise imbue,Scatter a rush toward nearby iron.
+lightning,life,res://scripts/duel/pairs/triage_arc.gd,lab.triage_arc,bolt burst beam wall nova rune raise imbue,Mend nearby cuts while jolting a rush.
+lightning,light,res://scripts/duel/pairs/arc_eye.gd,lab.arc_eye,bolt burst beam wall nova rune raise imbue,Open a warning flash in a rush.
+lightning,metal,res://scripts/duel/pairs/gilt_arc.gd,lab.gilt_arc,bolt burst beam wall nova rune raise imbue,Jolt plated rushers.
+lightning,nature,res://scripts/duel/pairs/copper_roots.gd,lab.copper_roots,bolt burst beam wall nova rune raise imbue,Pin a close rush along nearby wet ground.
+lightning,necromancy,res://scripts/duel/pairs/grave_current.gd,lab.grave_current,bolt burst beam wall nova rune raise imbue,Jolt the crowd and raise nearby limbs.
+lightning,psychic,res://scripts/duel/pairs/nerve_tic.gd,lab.nerve_tic,bolt burst beam wall nova rune raise imbue,Stagger a rush with a wrist pulse.
+lightning,shadow,res://scripts/duel/pairs/ion_thread.gd,lab.ion_thread,bolt burst beam wall nova rune raise imbue,Lay three live threads across a rush.
+lightning,size,res://scripts/duel/pairs/felled_tree.gd,lab.felled_tree,bolt burst beam wall nova rune raise imbue,Drop the bodies standing around the caster outward.
+lightning,sound,res://scripts/duel/pairs/rolling_boom.gd,lab.rolling_boom,bolt burst beam wall nova rune raise imbue,Roll a silencing boom out of the rush.
+lightning,space,res://scripts/duel/pairs/limp_fall.gd,lab.limp_fall,bolt burst beam wall nova rune raise imbue,Drop a packed group onto their own sparks.
+lightning,telekinesis,res://scripts/duel/pairs/sling.gd,lab.sling,bolt burst beam wall nova rune raise imbue,fling a rival at the near wall
+lightning,time,res://scripts/duel/pairs/double_strike.gd,lab.double_strike,bolt burst beam wall nova rune raise imbue,Scatter fresh impact clocks across a rush.
+lightning,water,res://scripts/duel/pairs/pulse.gd,lab.pulse,bolt burst beam wall nova rune raise imbue,bend the arc into a wet sleeve and keep the floor live
+metal,air,res://scripts/duel/pairs/low_ram.gd,lab.low_ram,bolt burst beam wall nova rune raise imbue,Send rushers sliding out of reach.
+metal,alchemy,res://scripts/duel/pairs/gate_latch.gd,lab.gate_latch,bolt burst beam wall nova rune raise imbue,Tag armour in the middle of a rush
+metal,animation,res://scripts/duel/pairs/rebel_plate.gd,lab.rebel_plate,bolt burst beam wall nova rune raise imbue,Peel a plate in the rush
+metal,arcane,res://scripts/duel/pairs/plate_borer.gd,lab.plate_borer,bolt burst beam wall nova rune raise imbue,Punch through the nearest steel.
+metal,beasts,res://scripts/duel/pairs/iron_mite.gd,lab.iron_mite,bolt burst beam wall nova rune raise imbue,Sow iron mites across surrounding armour.
+metal,blades,res://scripts/duel/pairs/disc_saw.gd,lab.disc_saw,bolt burst beam wall nova rune raise imbue,Saw a gap in the plate while the wearer is planted.
+metal,blood,res://scripts/duel/pairs/blood_thread.gd,lab.blood_thread,bolt burst beam wall nova rune raise imbue,Plant a stud before the crowd can leave the iron.
+metal,chaos,res://scripts/duel/pairs/scrap_lots.gd,lab.scrap_lots,bolt burst beam wall nova rune raise imbue,Settle several close contacts at once
+metal,earth,res://scripts/duel/pairs/ore.gd,lab.ore,bolt burst beam wall nova rune raise imbue,Fan three heavy cores across a runner's path.
+metal,fire,res://scripts/duel/pairs/brand.gd,lab.brand,bolt burst beam wall nova rune raise imbue,he draws
+metal,gravity,res://scripts/duel/pairs/sinker.gd,lab.sinker,bolt burst beam wall nova rune raise imbue,Open a well as the rush closes.
+metal,ice,res://scripts/duel/pairs/shackle.gd,lab.shackle,bolt burst beam wall nova rune raise imbue,Catch a charging runner by the ankle.
+metal,illusion,res://scripts/duel/pairs/listing_shot.gd,lab.listing_shot,bolt burst beam wall nova rune raise imbue,A close iron spread leaves several plausible wounds.
+metal,levitation,res://scripts/duel/pairs/keel.gd,lab.keel,bolt burst beam wall nova rune raise imbue,Tip the rush with heavy fragments.
+metal,life,res://scripts/duel/pairs/bone_pin.gd,lab.bone_pin,bolt burst beam wall nova rune raise imbue,Set nearby limbs or stop the rush with a slug.
+metal,light,res://scripts/duel/pairs/mirror_slug.gd,lab.mirror_slug,bolt burst beam wall nova rune raise imbue,Seat a stud before the rusher faces a lamp.
+metal,lightning,res://scripts/duel/pairs/iron_rod.gd,lab.iron_rod,bolt burst beam wall nova rune raise imbue,Hit a rush with a heavy charged slug.
+metal,nature,res://scripts/duel/pairs/vine_leash.gd,lab.vine_leash,bolt burst beam wall nova rune raise imbue,Scatter weighted seeds along the near wall.
+metal,necromancy,res://scripts/duel/pairs/iron_hunter.gd,lab.iron_hunter,bolt burst beam wall nova rune raise imbue,Spread iron across the rush
+metal,psychic,res://scripts/duel/pairs/shell_shock.gd,lab.shell_shock,bolt burst beam wall nova rune raise imbue,Warn a group before the next iron volley.
+metal,shadow,res://scripts/duel/pairs/iron_soot.gd,lab.iron_soot,bolt burst beam wall nova rune raise imbue,Fan iron soot over the front rank.
+metal,size,res://scripts/duel/pairs/pinweight.gd,lab.pinweight,bolt burst beam wall nova rune raise imbue,Spread three steel spools across a rush.
+metal,sound,res://scripts/duel/pairs/bronze_gong.gd,lab.bronze_gong,bolt burst beam wall nova rune raise imbue,Rattle the closest plates.
+metal,space,res://scripts/duel/pairs/iron_exit.gd,lab.iron_exit,bolt burst beam wall nova rune raise imbue,Scatter iron slugs around a rush.
+metal,telekinesis,res://scripts/duel/pairs/hammer_throw.gd,lab.hammer_throw,bolt burst beam wall nova rune raise imbue,fan the rush back outwards
+metal,time,res://scripts/duel/pairs/stored_shove.gd,lab.stored_shove,bolt burst beam wall nova rune raise imbue,Store a close volley in one clock.
+metal,water,res://scripts/duel/pairs/drip_trail.gd,lab.drip_trail,bolt burst beam wall nova rune raise imbue,tag nearby feet before they split
+nature,air,res://scripts/duel/pairs/springpost.gd,lab.springpost,bolt burst beam wall nova rune raise imbue,Spring the pursuers off their feet.
+nature,alchemy,res://scripts/duel/pairs/bark_boots.gd,lab.bark_boots,bolt burst beam wall nova rune raise imbue,Sprout boards beneath the crowd
+nature,animation,res://scripts/duel/pairs/rooted_guard.gd,lab.rooted_guard,bolt burst beam wall nova rune raise imbue,Stand nearby timber up against a rush.
+nature,arcane,res://scripts/duel/pairs/burrow.gd,lab.burrow,bolt burst beam wall nova rune raise imbue,Heave a close cluster from below.
+nature,beasts,res://scripts/duel/pairs/thorn_ball.gd,lab.thorn_ball,bolt burst beam wall nova rune raise imbue,Curl the thorns around an incoming foot.
+nature,blades,res://scripts/duel/pairs/sawgrass.gd,lab.sawgrass,bolt burst beam wall nova rune raise imbue,Ring the rush with pale razor leaves.
+nature,blood,res://scripts/duel/pairs/red_hedge.gd,lab.red_hedge,bolt burst beam wall nova rune raise imbue,Raise a red hedge around the close exchange.
+nature,chaos,res://scripts/duel/pairs/soil_lot.gd,lab.soil_lot,bolt burst beam wall nova rune raise imbue,Read the floor under the rush.
+nature,earth,res://scripts/duel/pairs/root_jack.gd,lab.root_jack,bolt burst beam wall nova rune raise imbue,Lift the ground under a close rush.
+nature,fire,res://scripts/duel/pairs/wildfire.gd,lab.wildfire,bolt burst beam wall nova rune raise imbue,he stands
+nature,gravity,res://scripts/duel/pairs/knee_root.gd,lab.knee_root,bolt burst beam wall nova rune raise imbue,Punish a planted close attacker
+nature,ice,res://scripts/duel/pairs/hoarfrost.gd,lab.hoarfrost,bolt burst beam wall nova rune raise imbue,freeze the root while his boots are wet
+nature,illusion,res://scripts/duel/pairs/may_floor.gd,lab.may_floor,bolt burst beam wall nova rune raise imbue,Grow flowers between yourself and a rush.
+nature,levitation,res://scripts/duel/pairs/treetop.gd,lab.treetop,bolt burst beam wall nova rune raise imbue,Grow a tree under each rival in the cluster.
+nature,life,res://scripts/duel/pairs/bark_splint.gd,lab.bark_splint,bolt burst beam wall nova rune raise imbue,Sprout overlapping plates around the close group.
+nature,light,res://scripts/duel/pairs/sunstrip.gd,lab.sunstrip,bolt burst beam wall nova rune raise imbue,Catch a watching grabber in a ring of flowers.
+nature,lightning,res://scripts/duel/pairs/sap_burst.gd,lab.sap_burst,bolt burst beam wall nova rune raise imbue,Burst the sap beneath a rush.
+nature,metal,res://scripts/duel/pairs/iron_briar.gd,lab.iron_briar,bolt burst beam wall nova rune raise imbue,Pull greaves away from a rush.
+nature,necromancy,res://scripts/duel/pairs/grave_jaw.gd,lab.grave_jaw,bolt burst beam wall nova rune raise imbue,Fan roots toward the nearest remains
+nature,psychic,res://scripts/duel/pairs/lotus.gd,lab.lotus,bolt burst beam wall nova rune raise imbue,Open blooms between a rush and the caster.
+nature,shadow,res://scripts/duel/pairs/bramble_hide.gd,lab.bramble_hide,bolt burst beam wall nova rune raise imbue,Hide the centre in walking cover.
+nature,size,res://scripts/duel/pairs/hare_snare.gd,lab.hare_snare,bolt burst beam wall nova rune raise imbue,Break the roots in a rush.
+nature,sound,res://scripts/duel/pairs/reed_drum.gd,lab.reed_drum,bolt burst beam wall nova rune raise imbue,Catch a rush in a ring of reeds.
+nature,space,res://scripts/duel/pairs/briar_cradle.gd,lab.briar_cradle,bolt burst beam wall nova rune raise imbue,Spring cradles under close attackers.
+nature,telekinesis,res://scripts/duel/pairs/root_gate.gd,lab.root_gate,bolt burst beam wall nova rune raise imbue,Swing outward under a close rush.
+nature,time,res://scripts/duel/pairs/growth_rings.gd,lab.growth_rings,bolt burst beam wall nova rune raise imbue,Coil around close pursuers.
+nature,water,res://scripts/duel/pairs/grove.gd,lab.grove,bolt burst beam wall nova rune raise imbue,grow wet trunks between the incoming shot and my wand
+necromancy,air,res://scripts/duel/pairs/bellows.gd,lab.bellows,bolt burst beam wall nova rune raise imbue,Burst a bone lance close to the rival.
+necromancy,alchemy,res://scripts/duel/pairs/calcify.gd,lab.calcify,bolt burst beam wall nova rune raise imbue,Chip a close attacker’s gear with the bone fan
+necromancy,animation,res://scripts/duel/pairs/wielded.gd,lab.wielded,bolt burst beam wall nova rune raise imbue,Hand a nearby object to a friendly skeleton.
+necromancy,arcane,res://scripts/duel/pairs/gravepost.gd,lab.gravepost,bolt burst beam wall nova rune raise imbue,Stake the boots of a rushing enemy.
+necromancy,beasts,res://scripts/duel/pairs/carrion.gd,lab.carrion,bolt burst beam wall nova rune raise imbue,Set birds on nearby bodies to contest the rush.
+necromancy,blades,res://scripts/duel/pairs/bone_carrier.gd,lab.bone_carrier,bolt burst beam wall nova rune raise imbue,Raise a hunter or a ground tooth under a wounded rival who has stopped.
+necromancy,blood,res://scripts/duel/pairs/bone_splinter.gd,lab.bone_splinter,bolt burst beam wall nova rune raise imbue,Fan the bone claws across a rush
+necromancy,chaos,res://scripts/duel/pairs/lottery_bones.gd,lab.lottery_bones,bolt burst beam wall nova rune raise imbue,Wake a surprise in the close ring.
+necromancy,earth,res://scripts/duel/pairs/ossuary.gd,lab.ossuary,bolt burst beam wall nova rune raise imbue,crack a raised forearm with a stone-headed spear
+necromancy,fire,res://scripts/duel/pairs/emberhold.gd,lab.emberhold,bolt burst beam wall nova rune raise imbue,Close a burning hand around a pursuer.
+necromancy,gravity,res://scripts/duel/pairs/walking_well.gd,lab.walking_well,bolt burst beam wall nova rune raise imbue,Draw a nearby runner back into reach.
+necromancy,ice,res://scripts/duel/pairs/caltrops.gd,lab.caltrops,bolt burst beam wall nova rune raise imbue,Punish a grounded pursuit.
+necromancy,illusion,res://scripts/duel/pairs/borrowed_robe.gd,lab.borrowed_robe,bolt burst beam wall nova rune raise imbue,Step past a risen double while the foe rushes.
+necromancy,levitation,res://scripts/duel/pairs/hoist.gd,lab.hoist,bolt burst beam wall nova rune raise imbue,Lift a close rush off its feet
+necromancy,life,res://scripts/duel/pairs/overgrowth.gd,lab.overgrowth,bolt burst beam wall nova rune raise imbue,Snare the rushing feet.
+necromancy,light,res://scripts/duel/pairs/stare.gd,lab.stare,bolt burst beam wall nova rune raise imbue,Flash at a pursuer looking into the ring.
+necromancy,lightning,res://scripts/duel/pairs/galvanism.gd,lab.galvanism,bolt burst beam wall nova rune raise imbue,Throw a fork of charged bones.
+necromancy,metal,res://scripts/duel/pairs/scavenger.gd,lab.scavenger,bolt burst beam wall nova rune raise imbue,Sweep loose iron onto a bone breastplate
+necromancy,nature,res://scripts/duel/pairs/grave_pollen.gd,lab.grave_pollen,bolt burst beam wall nova rune raise imbue,Open the nearby fallen limbs into pollen
+necromancy,psychic,res://scripts/duel/pairs/hand_puppet.gd,lab.hand_puppet,bolt burst beam wall nova rune raise imbue,Drive body parts away on strings.
+necromancy,shadow,res://scripts/duel/pairs/shadow_hands.gd,lab.shadow_hands,bolt burst beam wall nova rune raise imbue,Scatter pale spears under the chase.
+necromancy,size,res://scripts/duel/pairs/bone_porter.gd,lab.bone_porter,bolt burst beam wall nova rune raise imbue,Shrink the surrounding rush.
+necromancy,sound,res://scripts/duel/pairs/clatter.gd,lab.clatter,bolt burst beam wall nova rune raise imbue,Silence the rush with a choir of bone hands.
+necromancy,space,res://scripts/duel/pairs/open_grave.gd,lab.open_grave,bolt burst beam wall nova rune raise imbue,open the grave beneath a caster holding still to draw
+necromancy,telekinesis,res://scripts/duel/pairs/wall_wrestler.gd,lab.wall_wrestler,bolt burst beam wall nova rune raise imbue,Throw the hooked rival and the skeleton into cover.
+necromancy,time,res://scripts/duel/pairs/tracker.gd,lab.tracker,bolt burst beam wall nova rune raise imbue,Start a trail on nearby attackers
+necromancy,water,res://scripts/duel/pairs/keelbone.gd,lab.keelbone,bolt burst beam wall nova rune raise imbue,Soak a distant target with a splintered harpoon.
+psychic,air,res://scripts/duel/pairs/winded.gd,lab.winded,bolt burst beam wall nova rune raise imbue,Catch the runner’s breath before a leap.
+psychic,alchemy,res://scripts/duel/pairs/marble_gaze.gd,lab.marble_gaze,bolt burst beam wall nova rune raise imbue,Turn surrounding eyes into heavy stone
+psychic,animation,res://scripts/duel/pairs/evil_eye.gd,lab.evil_eye,bolt burst beam wall nova rune raise imbue,Catch the watchers around the furniture.
+psychic,arcane,res://scripts/duel/pairs/clear_mind.gd,lab.clear_mind,bolt burst beam wall nova rune raise imbue,Snap a staring rusher back.
+psychic,beasts,res://scripts/duel/pairs/tamer.gd,lab.tamer,bolt burst beam wall nova rune raise imbue,Catch a pack near me in one glance.
+psychic,blades,res://scripts/duel/pairs/sight_edge.gd,lab.sight_edge,bolt burst beam wall nova rune raise imbue,strike a raised wand between two eyes
+psychic,blood,res://scripts/duel/pairs/swoon.gd,lab.swoon,bolt burst beam wall nova rune raise imbue,Meet the eyes of bleeding rivals nearby.
+psychic,chaos,res://scripts/duel/pairs/mind_lot.gd,lab.mind_lot,bolt burst beam wall nova rune raise imbue,Turn a nearby watcher's own book against them.
+psychic,earth,res://scripts/duel/pairs/concussion.gd,lab.concussion,bolt burst beam wall nova rune raise imbue,hold eye contact to deepen the stagger
+psychic,fire,res://scripts/duel/pairs/hat_wick.gd,lab.hat_wick,bolt burst beam wall nova rune raise imbue,Light the felt while the other wizard is watching.
+psychic,gravity,res://scripts/duel/pairs/heavy_head.gd,lab.heavy_head,bolt burst beam wall nova rune raise imbue,Duck a group of watchers.
+psychic,ice,res://scripts/duel/pairs/stiff_neck.gd,lab.stiff_neck,bolt burst beam wall nova rune raise imbue,Chill an exposed collar while it faces you.
+psychic,illusion,res://scripts/duel/pairs/delusion.gd,lab.delusion,bolt burst beam wall nova rune raise imbue,Draw a false caster for each onlooker.
+psychic,levitation,res://scripts/duel/pairs/gaze_lift.gd,lab.gaze_lift,bolt burst beam wall nova rune raise imbue,Lift nearby watchers who face you.
+psychic,life,res://scripts/duel/pairs/calm.gd,lab.calm,bolt burst beam wall nova rune raise imbue,Catch several approaching gazes.
+psychic,light,res://scripts/duel/pairs/open_eye.gd,lab.open_eye,bolt burst beam wall nova rune raise imbue,Flash a close group of watchers.
+psychic,lightning,res://scripts/duel/pairs/startled_release.gd,lab.startled_release,bolt burst beam wall nova rune raise imbue,Startle onlookers before they close.
+psychic,metal,res://scripts/duel/pairs/iron_mind.gd,lab.iron_mind,bolt burst beam wall nova rune raise imbue,Bend a rush of return fire.
+psychic,nature,res://scripts/duel/pairs/gaze_vine.gd,lab.gaze_vine,bolt burst beam wall nova rune raise imbue,Root the lines of sight of several close onlookers.
+psychic,necromancy,res://scripts/duel/pairs/gaze_puppet.gd,lab.gaze_puppet,bolt burst beam wall nova rune raise imbue,Trade a glance for a walking puppet.
+psychic,shadow,res://scripts/duel/pairs/blind_spot.gd,lab.blind_spot,bolt burst beam wall nova rune raise imbue,slip out of sight when the runner looks through the lens
+psychic,size,res://scripts/duel/pairs/wand_scale.gd,lab.wand_scale,bolt burst beam wall nova rune raise imbue,Load the raised wand.
+psychic,sound,res://scripts/duel/pairs/ringing_gaze.gd,lab.ringing_gaze,bolt burst beam wall nova rune raise imbue,Catch a group watching the wand.
+psychic,space,res://scripts/duel/pairs/swapped_eyes.gd,lab.swapped_eyes,bolt burst beam wall nova rune raise imbue,Catch several onlookers in one lens.
+psychic,telekinesis,res://scripts/duel/pairs/gaze_lock.gd,lab.gaze_lock,bolt burst beam wall nova rune raise imbue,hold the line while the foe studies a glyph
+psychic,time,res://scripts/duel/pairs/hindsight.gd,lab.hindsight,bolt burst beam wall nova rune raise imbue,Catch each onlooker at close range.
+psychic,water,res://scripts/duel/pairs/tear_blur.gd,lab.tear_blur,bolt burst beam wall nova rune raise imbue,Soak an exposed brow for the next arc.
+shadow,air,res://scripts/duel/pairs/snuffer.gd,lab.snuffer,bolt burst beam wall nova rune raise imbue,Drive away a pursuer and hide my next stroke in the unlit corner.
+shadow,alchemy,res://scripts/duel/pairs/charcoal_print.gd,lab.charcoal_print,bolt burst beam wall nova rune raise imbue,Leave a brittle patch on each nearby foe.
+shadow,animation,res://scripts/duel/pairs/cloth_wake.gd,lab.cloth_wake,bolt burst beam wall nova rune raise imbue,Wake loose cloth near a close attacker.
+shadow,arcane,res://scripts/duel/pairs/dark_wand.gd,lab.dark_wand,bolt burst beam wall nova rune raise imbue,Dim the hands around you.
+shadow,beasts,res://scripts/duel/pairs/dusk_hound.gd,lab.dusk_hound,bolt burst beam wall nova rune raise imbue,Send two small hounds after the front rank.
+shadow,blades,res://scripts/duel/pairs/blind_hem.gd,lab.blind_hem,bolt burst beam wall nova rune raise imbue,Nick the skin beneath a still rival's hood.
+shadow,blood,res://scripts/duel/pairs/dark_bleed.gd,lab.dark_bleed,bolt burst beam wall nova rune raise imbue,Cover nearby wounds in smoke.
+shadow,chaos,res://scripts/duel/pairs/twilight_lottery.gd,lab.twilight_lottery,bolt burst beam wall nova rune raise imbue,Send a hidden payload through a close approach.
+shadow,earth,res://scripts/duel/pairs/dusk_stone.gd,lab.dusk_stone,bolt burst beam wall nova rune raise imbue,spend a hidden core on the incoming shot
+shadow,fire,res://scripts/duel/pairs/lightless.gd,lab.lightless,bolt burst beam wall nova rune raise imbue,Thread a dark wick into an exposed sleeve without lighting the lane.
+shadow,gravity,res://scripts/duel/pairs/dark_well.gd,lab.dark_well,bolt burst beam wall nova rune raise imbue,Catch a close flash inside a dark core.
+shadow,ice,res://scripts/duel/pairs/nightglass.gd,lab.nightglass,bolt burst beam wall nova rune raise imbue,lay a dark skid under a charging runner
+shadow,illusion,res://scripts/duel/pairs/doppelganger.gd,lab.doppelganger,bolt burst beam wall nova rune raise imbue,Give the front rank false shadows.
+shadow,levitation,res://scripts/duel/pairs/smoke_lid.gd,lab.smoke_lid,bolt burst beam wall nova rune raise imbue,Veil head-high aim in a broken circle.
+shadow,life,res://scripts/duel/pairs/night_vine.gd,lab.night_vine,bolt burst beam wall nova rune raise imbue,Wake the roots around your feet.
+shadow,light,res://scripts/duel/pairs/blackout.gd,lab.blackout,bolt burst beam wall nova rune raise imbue,Make a pursuer turn away.
+shadow,lightning,res://scripts/duel/pairs/cloud_spark.gd,lab.cloud_spark,bolt burst beam wall nova rune raise imbue,Charge the smoke around us.
+shadow,metal,res://scripts/duel/pairs/iron_mark.gd,lab.iron_mark,bolt burst beam wall nova rune raise imbue,Mark nearby armour without a bright warning.
+shadow,nature,res://scripts/duel/pairs/nightshade.gd,lab.nightshade,bolt burst beam wall nova rune raise imbue,Plant berries under the oncoming feet.
+shadow,necromancy,res://scripts/duel/pairs/wraith.gd,lab.wraith,bolt burst beam wall nova rune raise imbue,Peel dark hands from nearby remains.
+shadow,psychic,res://scripts/duel/pairs/whisper_back.gd,lab.whisper_back,bolt burst beam wall nova rune raise imbue,Scatter the chase with a whisper.
+shadow,size,res://scripts/duel/pairs/sundial.gd,lab.sundial,bolt burst beam wall nova rune raise imbue,Catch nearby silhouettes in one puff.
+shadow,sound,res://scripts/duel/pairs/mute.gd,lab.mute,bolt burst beam wall nova rune raise imbue,Swallow the sounds of the approach.
+shadow,space,res://scripts/duel/pairs/shade_step.gd,lab.shade_step,bolt burst beam wall nova rune raise imbue,Split close attackers at their feet.
+shadow,telekinesis,res://scripts/duel/pairs/hood_down.gd,lab.hood_down,bolt burst beam wall nova rune raise imbue,Catch the brim while the wand is moving.
+shadow,time,res://scripts/duel/pairs/held_strike.gd,lab.held_strike,bolt burst beam wall nova rune raise imbue,Leave a tick in each sleeve.
+shadow,water,res://scripts/duel/pairs/drizzle.gd,lab.drizzle,bolt burst beam wall nova rune raise imbue,rain on the approaching runner so lightning can find him
+size,air,res://scripts/duel/pairs/broad_front.gd,lab.broad_front,bolt burst beam wall nova rune raise imbue,Use the narrow high-pressure jet.
+size,alchemy,res://scripts/duel/pairs/springstep.gd,lab.springstep,bolt burst beam wall nova rune raise imbue,Turn a ring of floor to rubber.
+size,animation,res://scripts/duel/pairs/marching_prop.gd,lab.marching_prop,bolt burst beam wall nova rune raise imbue,Fan out three fast wooden scouts.
+size,arcane,res://scripts/duel/pairs/inflate.gd,lab.inflate,bolt burst beam wall nova rune raise imbue,Clear the immediate press.
+size,beasts,res://scripts/duel/pairs/wyrm.gd,lab.wyrm,bolt burst beam wall nova rune raise imbue,Curl a live barrier across the rush.
+size,blades,res://scripts/duel/pairs/waxing.gd,lab.waxing,bolt burst beam wall nova rune raise imbue,Sweep the nearby approach before it reaches the wrist.
+size,blood,res://scripts/duel/pairs/red_lens.gd,lab.red_lens,bolt burst beam wall nova rune raise imbue,Focus a short spray on the exposed cut.
+size,chaos,res://scripts/duel/pairs/prismatic_wager.gd,lab.prismatic_wager,bolt burst beam wall nova rune raise imbue,Roll a close-range ring.
+size,earth,res://scripts/duel/pairs/moraine.gd,lab.moraine,bolt burst beam wall nova rune raise imbue,Roll a fan of stones across the rush.
+size,fire,res://scripts/duel/pairs/bonfire.gd,lab.bonfire,bolt burst beam wall nova rune raise imbue,Give a spark room to swell.
+size,gravity,res://scripts/duel/pairs/drawing_well.gd,lab.drawing_well,bolt burst beam wall nova rune raise imbue,Pull runners towards the sinking ring.
+size,ice,res://scripts/duel/pairs/icicle.gd,lab.icicle,bolt burst beam wall nova rune raise imbue,let a long spike pin the robe to the stone behind him
+size,illusion,res://scripts/duel/pairs/looming.gd,lab.looming,bolt burst beam wall nova rune raise imbue,Throw tall silhouettes around the caster.
+size,levitation,res://scripts/duel/pairs/balloon.gd,lab.balloon,bolt burst beam wall nova rune raise imbue,Float a crowd away from the wand.
+size,life,res://scripts/duel/pairs/hopvine.gd,lab.hopvine,bolt burst beam wall nova rune raise imbue,Trip the leading boot.
+size,light,res://scripts/duel/pairs/penlight.gd,lab.penlight,bolt burst beam wall nova rune raise imbue,Dazzle nearby faces with a low fan.
+size,lightning,res://scripts/duel/pairs/spark_fork.gd,lab.spark_fork,bolt burst beam wall nova rune raise imbue,Throw a split pulse through the nearby group.
+size,metal,res://scripts/duel/pairs/wrench.gd,lab.wrench,bolt burst beam wall nova rune raise imbue,Fan iron shot across the rush.
+size,nature,res://scripts/duel/pairs/heartwood.gd,lab.heartwood,bolt burst beam wall nova rune raise imbue,Awaken nearby timber.
+size,necromancy,res://scripts/duel/pairs/behemoth.gd,lab.behemoth,bolt burst beam wall nova rune raise imbue,Scatter bones across the rush.
+size,psychic,res://scripts/duel/pairs/scale_vertigo.gd,lab.scale_vertigo,bolt burst beam wall nova rune raise imbue,Fan the lenses across a close approach.
+size,shadow,res://scripts/duel/pairs/dusk_spire.gd,lab.dusk_spire,bolt burst beam wall nova rune raise imbue,Break the line at his feet.
+size,sound,res://scripts/duel/pairs/pitchglass.gd,lab.pitchglass,bolt burst beam wall nova rune raise imbue,Silence a nearby rival.
+size,space,res://scripts/duel/pairs/sleeve_gate.gd,lab.sleeve_gate,bolt burst beam wall nova rune raise imbue,Thread the nearest attacking hand.
+size,telekinesis,res://scripts/duel/pairs/giant_palm.gd,lab.giant_palm,bolt burst beam wall nova rune raise imbue,Pluck a fastening at arm’s length.
+size,time,res://scripts/duel/pairs/echo_scale.gd,lab.echo_scale,bolt burst beam wall nova rune raise imbue,Send three growing echoes into a pinch.
+size,water,res://scripts/duel/pairs/engulf.gd,lab.engulf,bolt burst beam wall nova rune raise imbue,Let the globe grow in flight.
+sound,air,res://scripts/duel/pairs/brace_break.gd,lab.brace_break,bolt burst beam wall nova rune raise imbue,Loosen the enemy line and blow it back.
+sound,alchemy,res://scripts/duel/pairs/chime_lane.gd,lab.chime_lane,bolt burst beam wall nova rune raise imbue,Hear a crossing on every side
+sound,animation,res://scripts/duel/pairs/dance.gd,lab.dance,bolt burst beam wall nova rune raise imbue,Wake every stool around the rush.
+sound,arcane,res://scripts/duel/pairs/tuned_wave.gd,lab.tuned_wave,bolt burst beam wall nova rune raise imbue,Break the nearest rigid cover around the caster.
+sound,beasts,res://scripts/duel/pairs/bat.gd,lab.bat,bolt burst beam wall nova rune raise imbue,Scatter the rush and listen for a nearby cast.
+sound,blades,res://scripts/duel/pairs/sawtooth.gd,lab.sawtooth,bolt burst beam wall nova rune raise imbue,Shake exposed weapons in a close crowd.
+sound,blood,res://scripts/duel/pairs/red_tide.gd,lab.red_tide,bolt burst beam wall nova rune raise imbue,Spread the nearest spill into the rush.
+sound,chaos,res://scripts/duel/pairs/tone_lot.gd,lab.tone_lot,bolt burst beam wall nova rune raise imbue,Boom through a close rush.
+sound,earth,res://scripts/duel/pairs/ground_wave.gd,lab.ground_wave,bolt burst beam wall nova rune raise imbue,Send the stone jolt under close cover.
+sound,fire,res://scripts/duel/pairs/fire_front.gd,lab.fire_front,bolt burst beam wall nova rune raise imbue,Roll flame outwards against a rush.
+sound,gravity,res://scripts/duel/pairs/double_beat.gd,lab.double_beat,bolt burst beam wall nova rune raise imbue,Pop the front rank off balance
+sound,ice,res://scripts/duel/pairs/splinter.gd,lab.splinter,bolt burst beam wall nova rune raise imbue,wet or frozen
+sound,illusion,res://scripts/duel/pairs/own_replay.gd,lab.own_replay,bolt burst beam wall nova rune raise imbue,Make the rusher hear their own steps.
+sound,levitation,res://scripts/duel/pairs/standing_wave.gd,lab.standing_wave,bolt burst beam wall nova rune raise imbue,Suspend a close rush against the scenery.
+sound,life,res://scripts/duel/pairs/steady_hum.gd,lab.steady_hum,bolt burst beam wall nova rune raise imbue,Catch a rush while steadying friends nearby.
+sound,light,res://scripts/duel/pairs/water_flash.gd,lab.water_flash,bolt burst beam wall nova rune raise imbue,Light up close wet robes.
+sound,lightning,res://scripts/duel/pairs/charged_sleeves.gd,lab.charged_sleeves,bolt burst beam wall nova rune raise imbue,Charge a cluster as it closes.
+sound,metal,res://scripts/duel/pairs/ringing_iron.gd,lab.ringing_iron,bolt burst beam wall nova rune raise imbue,Ring every nearby iron piece.
+sound,nature,res://scripts/duel/pairs/waking_wood.gd,lab.waking_wood,bolt burst beam wall nova rune raise imbue,Repel a rush and wake the wood nearby.
+sound,necromancy,res://scripts/duel/pairs/rattle.gd,lab.rattle,bolt burst beam wall nova rune raise imbue,Rattle an injured rush.
+sound,psychic,res://scripts/duel/pairs/wrong_foot.gd,lab.wrong_foot,bolt burst beam wall nova rune raise imbue,Slow the front of a rush.
+sound,shadow,res://scripts/duel/pairs/mirror_puff.gd,lab.mirror_puff,bolt burst beam wall nova rune raise imbue,Cast the sound of your steps to the dim rim.
+sound,size,res://scripts/duel/pairs/downbeat.gd,lab.downbeat,bolt burst beam wall nova rune raise imbue,Burst around the first contact.
+sound,space,res://scripts/duel/pairs/stride_fold.gd,lab.stride_fold,bolt burst beam wall nova rune raise imbue,Drive a close attacker back.
+sound,telekinesis,res://scripts/duel/pairs/tremor_hand.gd,lab.tremor_hand,bolt burst beam wall nova rune raise imbue,Shake nearby wand arms.
+sound,time,res://scripts/duel/pairs/wall_return.gd,lab.wall_return,bolt burst beam wall nova rune raise imbue,Catch a close rush between the outgoing arc and a wall.
+sound,water,res://scripts/duel/pairs/fogbank.gd,lab.fogbank,bolt burst beam wall nova rune raise imbue,Break a rush with a sudden mist ring.
+space,air,res://scripts/duel/pairs/flank_draught.gd,lab.flank_draught,bolt burst beam wall nova rune raise imbue,Turn a rush with two flanking gusts.
+space,alchemy,res://scripts/duel/pairs/material_swap.gd,lab.material_swap,bolt burst beam wall nova rune raise imbue,Trade the rush's armour against the entry patch.
+space,animation,res://scripts/duel/pairs/freight_gate.gd,lab.freight_gate,bolt burst beam wall nova rune raise imbue,Send two pieces of furniture against a rush.
+space,arcane,res://scripts/duel/pairs/implosion.gd,lab.implosion,bolt burst beam wall nova rune raise imbue,Fold nearby doors and scatter the crowd.
+space,beasts,res://scripts/duel/pairs/blink_beast.gd,lab.blink_beast,bolt burst beam wall nova rune raise imbue,Call the hunter against a rush.
+space,blades,res://scripts/duel/pairs/rear_edge.gd,lab.rear_edge,bolt burst beam wall nova rune raise imbue,Put the whistle behind the rush.
+space,blood,res://scripts/duel/pairs/wound_siphon.gd,lab.wound_siphon,bolt burst beam wall nova rune raise imbue,Draw the crowd's blood into a single hazard.
+space,chaos,res://scripts/duel/pairs/lucky_exit.gd,lab.lucky_exit,bolt burst beam wall nova rune raise imbue,Surround nearby pursuers with warned mouths.
+space,earth,res://scripts/duel/pairs/side_crush.gd,lab.side_crush,bolt burst beam wall nova rune raise imbue,Push the ring of attackers out.
+space,fire,res://scripts/duel/pairs/backdraft.gd,lab.backdraft,bolt burst beam wall nova rune raise imbue,Let the chime mark a wide flame fan at close quarters.
+space,gravity,res://scripts/duel/pairs/undertow_gate.gd,lab.undertow_gate,bolt burst beam wall nova rune raise imbue,Open several small wells beside a rush.
+space,ice,res://scripts/duel/pairs/kneecap.gd,lab.kneecap,bolt burst beam wall nova rune raise imbue,Ice the knees of a rush.
+space,illusion,res://scripts/duel/pairs/false_gate.gd,lab.false_gate,bolt burst beam wall nova rune raise imbue,bring the false casters out around a rush
+space,levitation,res://scripts/duel/pairs/lift_carry.gd,lab.lift_carry,bolt burst beam wall nova rune raise imbue,Lift a close rush through overhead rings.
+space,life,res://scripts/duel/pairs/rim_vine.gd,lab.rim_vine,bolt burst beam wall nova rune raise imbue,Bind a close attacker.
+space,light,res://scripts/duel/pairs/light_pipe.gd,lab.light_pipe,bolt burst beam wall nova rune raise imbue,Light the crowd from within the ring.
+space,lightning,res://scripts/duel/pairs/ring_arc.gd,lab.ring_arc,bolt burst beam wall nova rune raise imbue,Open exits around the rush and jump between conductors.
+space,metal,res://scripts/duel/pairs/plate_pass.gd,lab.plate_pass,bolt burst beam wall nova rune raise imbue,Ring a close rush with side gates.
+space,nature,res://scripts/duel/pairs/pantry_thorns.gd,lab.pantry_thorns,bolt burst beam wall nova rune raise imbue,Thread thorns across a close approach.
+space,necromancy,res://scripts/duel/pairs/remote_raise.gd,lab.remote_raise,bolt burst beam wall nova rune raise imbue,Open exits against the rush.
+space,psychic,res://scripts/duel/pairs/gaze_tunnel.gd,lab.gaze_tunnel,bolt burst beam wall nova rune raise imbue,Draw nearby attackers into shared sight.
+space,shadow,res://scripts/duel/pairs/cloud_pipe.gd,lab.cloud_pipe,bolt burst beam wall nova rune raise imbue,Send smoke into outward pockets.
+space,size,res://scripts/duel/pairs/warp_weft.gd,lab.warp_weft,bolt burst beam wall nova rune raise imbue,Turn a rush into a choice of exits.
+space,sound,res://scripts/duel/pairs/ear_boom.gd,lab.ear_boom,bolt burst beam wall nova rune raise imbue,Interrupt a close rush with a short hush.
+space,telekinesis,res://scripts/duel/pairs/snatch.gd,lab.snatch,bolt burst beam wall nova rune raise imbue,catch the wand hand from beside the drawing arm
+space,time,res://scripts/duel/pairs/recall.gd,lab.recall,bolt burst beam wall nova rune raise imbue,Undo a close rush.
+space,water,res://scripts/duel/pairs/cascade.gd,lab.cascade,bolt burst beam wall nova rune raise imbue,Shield a rush with falling water.
+telekinesis,air,res://scripts/duel/pairs/throughshot.gd,lab.throughshot,bolt burst beam wall nova rune raise imbue,his back is still and exposed to the returning splinters
+telekinesis,alchemy,res://scripts/duel/pairs/birdlime.gd,lab.birdlime,bolt burst beam wall nova rune raise imbue,Pin an object on each pursuer.
+telekinesis,animation,res://scripts/duel/pairs/junk_heap.gd,lab.junk_heap,bolt burst beam wall nova rune raise imbue,Collect a guard from the clutter at your feet.
+telekinesis,arcane,res://scripts/duel/pairs/force_cube.gd,lab.force_cube,bolt burst beam wall nova rune raise imbue,Box out a nearby rival with four blocks.
+telekinesis,beasts,res://scripts/duel/pairs/falcon.gd,lab.falcon,bolt burst beam wall nova rune raise imbue,Throw the folded birds out against a rush.
+telekinesis,blades,res://scripts/duel/pairs/talons.gd,lab.talons,bolt burst beam wall nova rune raise imbue,pin the runner in place
+telekinesis,blood,res://scripts/duel/pairs/blood_bank.gd,lab.blood_bank,bolt burst beam wall nova rune raise imbue,Gather the drops at our feet.
+telekinesis,chaos,res://scripts/duel/pairs/painted_hand.gd,lab.painted_hand,bolt burst beam wall nova rune raise imbue,Show three loaded hands across a close rush.
+telekinesis,earth,res://scripts/duel/pairs/quarry.gd,lab.quarry,bolt burst beam wall nova rune raise imbue,pick a heavy block while he stands drawing
+telekinesis,fire,res://scripts/duel/pairs/torch.gd,lab.torch,bolt burst beam wall nova rune raise imbue,throw a burning slat from the nearby furniture
+telekinesis,gravity,res://scripts/duel/pairs/trawl.gd,lab.trawl,bolt burst beam wall nova rune raise imbue,Sweep a circle of debris.
+telekinesis,ice,res://scripts/duel/pairs/cold_twist.gd,lab.cold_twist,bolt burst beam wall nova rune raise imbue,turn his drawing hand back before the shot
+telekinesis,illusion,res://scripts/duel/pairs/false_weight.gd,lab.false_weight,bolt burst beam wall nova rune raise imbue,Send disguised weights out against the rush.
+telekinesis,levitation,res://scripts/duel/pairs/ceiling_press.gd,lab.ceiling_press,bolt burst beam wall nova rune raise imbue,pin a planted rival overhead before the drop
+telekinesis,life,res://scripts/duel/pairs/bonesetter.gd,lab.bonesetter,bolt burst beam wall nova rune raise imbue,own broken limb
+telekinesis,light,res://scripts/duel/pairs/shutter.gd,lab.shutter,bolt burst beam wall nova rune raise imbue,Leave a closed flash beside a watcher who gets too close.
+telekinesis,lightning,res://scripts/duel/pairs/sting.gd,lab.sting,bolt burst beam wall nova rune raise imbue,trap the next drawing hand
+telekinesis,metal,res://scripts/duel/pairs/iron_leash.gd,lab.iron_leash,bolt burst beam wall nova rune raise imbue,tug the writing arm off line
+telekinesis,nature,res://scripts/duel/pairs/graft.gd,lab.graft,bolt burst beam wall nova rune raise imbue,Fan three shoots across the approach.
+telekinesis,necromancy,res://scripts/duel/pairs/slingbone.gd,lab.slingbone,bolt burst beam wall nova rune raise imbue,Send the skeleton down the open lane.
+telekinesis,psychic,res://scripts/duel/pairs/coin_turn.gd,lab.coin_turn,bolt burst beam wall nova rune raise imbue,hang two bright distractions over a steady casting hand
+telekinesis,shadow,res://scripts/duel/pairs/shadow_stake.gd,lab.shadow_stake,bolt burst beam wall nova rune raise imbue,Catch the pursuers by their own shadows.
+telekinesis,size,res://scripts/duel/pairs/palm_press.gd,lab.palm_press,bolt burst beam wall nova rune raise imbue,Punch three narrow routes through thin screens.
+telekinesis,sound,res://scripts/duel/pairs/clapstones.gd,lab.clapstones,bolt burst beam wall nova rune raise imbue,Clap in quick succession at short range.
+telekinesis,space,res://scripts/duel/pairs/pickpocket.gd,lab.pickpocket,bolt burst beam wall nova rune raise imbue,Collect nearby weapons in one pile.
+telekinesis,time,res://scripts/duel/pairs/boomerang.gd,lab.boomerang,bolt burst beam wall nova rune raise imbue,Throw three short return lines.
+telekinesis,water,res://scripts/duel/pairs/lift_water.gd,lab.lift_water,bolt burst beam wall nova rune raise imbue,lift the wet ground under his feet and slap him with it
+time,air,res://scripts/duel/pairs/held_breath.gd,lab.held_breath,bolt burst beam wall nova rune raise imbue,Wind up attackers at the rim.
+time,alchemy,res://scripts/duel/pairs/rust_hour.gd,lab.rust_hour,bolt burst beam wall nova rune raise imbue,Age a plate under an approaching crowd.
+time,animation,res://scripts/duel/pairs/clockwork_swing.gd,lab.clockwork_swing,bolt burst beam wall nova rune raise imbue,Wind a chair across a close rush.
+time,arcane,res://scripts/duel/pairs/second_seal.gd,lab.second_seal,bolt burst beam wall nova rune raise imbue,Shelter from a close volley.
+time,beasts,res://scripts/duel/pairs/quickling.gd,lab.quickling,bolt burst beam wall nova rune raise imbue,Hatch a guard before the rusher closes.
+time,blades,res://scripts/duel/pairs/blade_clock.gd,lab.blade_clock,bolt burst beam wall nova rune raise imbue,Cover the rushing approach.
+time,blood,res://scripts/duel/pairs/hanging_drops.gd,lab.hanging_drops,bolt burst beam wall nova rune raise imbue,Catch wounded enemies in a close bubble.
+time,chaos,res://scripts/duel/pairs/fate.gd,lab.fate,bolt burst beam wall nova rune raise imbue,Force an approaching rival to read one fixed clock.
+time,earth,res://scripts/duel/pairs/hanging_rubble.gd,lab.hanging_rubble,bolt burst beam wall nova rune raise imbue,Leave stones between us and the rush.
+time,fire,res://scripts/duel/pairs/kiln.gd,lab.kiln,bolt burst beam wall nova rune raise imbue,Surround a close attacker with the oven.
+time,gravity,res://scripts/duel/pairs/late_crush.gd,lab.late_crush,bolt burst beam wall nova rune raise imbue,Fold a rush back on itself.
+time,ice,res://scripts/duel/pairs/supercool.gd,lab.supercool,bolt burst beam wall nova rune raise imbue,Fill the nearby ring with cold.
+time,illusion,res://scripts/duel/pairs/late_double.gd,lab.late_double,bolt burst beam wall nova rune raise imbue,show your recent steps beside the rush
+time,levitation,res://scripts/duel/pairs/feather_clock.gd,lab.feather_clock,bolt burst beam wall nova rune raise imbue,Skid a close attacker past the target.
+time,life,res://scripts/duel/pairs/green_hour.gd,lab.green_hour,bolt burst beam wall nova rune raise imbue,Stitch your own wounds as they close in.
+time,light,res://scripts/duel/pairs/amber_print.gd,lab.amber_print,bolt burst beam wall nova rune raise imbue,Print the crowd near you.
+time,lightning,res://scripts/duel/pairs/arc_cage.gd,lab.arc_cage,bolt burst beam wall nova rune raise imbue,Trap a wet rush inside a crackling clock.
+time,metal,res://scripts/duel/pairs/lodestone_hour.gd,lab.lodestone_hour,bolt burst beam wall nova rune raise imbue,Pull loose iron around the close rush.
+time,nature,res://scripts/duel/pairs/thorn_year.gd,lab.thorn_year,bolt burst beam wall nova rune raise imbue,Grow a hedge around the rush.
+time,necromancy,res://scripts/duel/pairs/rewind.gd,lab.rewind,bolt burst beam wall nova rune raise imbue,Catch the rush in a fan of slow pockets
+time,psychic,res://scripts/duel/pairs/foresight.gd,lab.foresight,bolt burst beam wall nova rune raise imbue,Watch a close rush through the amber eye.
+time,shadow,res://scripts/duel/pairs/still_smoke.gd,lab.still_smoke,bolt burst beam wall nova rune raise imbue,Suspend a fan of smoke along the charge.
+time,size,res://scripts/duel/pairs/amber_hem.gd,lab.amber_hem,bolt burst beam wall nova rune raise imbue,Catch the advance in a fan of local clocks.
+time,sound,res://scripts/duel/pairs/amber_wave.gd,lab.amber_wave,bolt burst beam wall nova rune raise imbue,Catch a rush in a slow waist-high ring.
+time,space,res://scripts/duel/pairs/slow_chute.gd,lab.slow_chute,bolt burst beam wall nova rune raise imbue,Open a chute under a crowd.
+time,telekinesis,res://scripts/duel/pairs/stone_hands.gd,lab.stone_hands,bolt burst beam wall nova rune raise imbue,Lift loose stones around a rush.
+time,water,res://scripts/duel/pairs/salt_crust.gd,lab.salt_crust,bolt burst beam wall nova rune raise imbue,Dry the approach and slow the rush.
+water,air,res://scripts/duel/pairs/bubble.gd,lab.bubble,bolt burst beam wall nova rune raise imbue,he runs: off his feet
+water,alchemy,res://scripts/duel/pairs/clay.gd,lab.clay,bolt burst beam wall nova rune raise imbue,Soften nearby cover.
+water,animation,res://scripts/duel/pairs/barrel_skid.gd,lab.barrel_skid,bolt burst beam wall nova rune raise imbue,Drive a wet charge into the rush.
+water,arcane,res://scripts/duel/pairs/laminar.gd,lab.laminar,bolt burst beam wall nova rune raise imbue,Drive the rod through a stationary casting line.
+water,beasts,res://scripts/duel/pairs/eel.gd,lab.eel,bolt burst beam wall nova rune raise imbue,Guard the ring with snapping jaws
+water,blades,res://scripts/duel/pairs/jetcut.gd,lab.jetcut,bolt burst beam wall nova rune raise imbue,score a seam in his cover if he ducks
+water,blood,res://scripts/duel/pairs/blood_scent.gd,lab.blood_scent,bolt burst beam wall nova rune raise imbue,Dye the close pursuer’s wound.
+water,chaos,res://scripts/duel/pairs/tide_dice.gd,lab.tide_dice,bolt burst beam wall nova rune raise imbue,Roll a wet response at close range.
+water,earth,res://scripts/duel/pairs/mud_pool.gd,lab.mud_pool,bolt burst beam wall nova rune raise imbue,he runs
+water,fire,res://scripts/duel/pairs/steam_vents.gd,lab.steam_vents,bolt burst beam wall nova rune raise imbue,a shot is coming: lift it
+water,gravity,res://scripts/duel/pairs/maelstrom.gd,lab.maelstrom,bolt burst beam wall nova rune raise imbue,Catch pursuers in a turning pool.
+water,ice,res://scripts/duel/pairs/black_ice.gd,lab.black_ice,bolt burst beam wall nova rune raise imbue,he runs: let him slide
+water,illusion,res://scripts/duel/pairs/false_floor.gd,lab.false_floor,bolt burst beam wall nova rune raise imbue,Scatter a false shoreline around the rush.
+water,levitation,res://scripts/duel/pairs/floating_screen.gd,lab.floating_screen,bolt burst beam wall nova rune raise imbue,trade hanging droplets for the incoming volley
+water,life,res://scripts/duel/pairs/cleansing.gd,lab.cleansing,bolt burst beam wall nova rune raise imbue,Leave twisting roots beyond the falling water where the runner will land.
+water,light,res://scripts/duel/pairs/rainbow.gd,lab.rainbow,bolt burst beam wall nova rune raise imbue,Dazzle a watcher inside the spray.
+water,lightning,res://scripts/duel/pairs/charged.gd,lab.charged,bolt burst beam wall nova rune raise imbue,wet sleeves carry the first snap even if the jet falls short
+water,metal,res://scripts/duel/pairs/iron_slip.gd,lab.iron_slip,bolt burst beam wall nova rune raise imbue,drag an incoming rush sideways
+water,nature,res://scripts/duel/pairs/rain_hedge.gd,lab.rain_hedge,bolt burst beam wall nova rune raise imbue,split a crowd with outward hedges
+water,necromancy,res://scripts/duel/pairs/undertide.gd,lab.undertide,bolt burst beam wall nova rune raise imbue,Raise a water body where the target stands.
+water,psychic,res://scripts/duel/pairs/looking_glass.gd,lab.looking_glass,bolt burst beam wall nova rune raise imbue,Put a mirror across the runner's line of sight.
+water,shadow,res://scripts/duel/pairs/ink.gd,lab.ink,bolt burst beam wall nova rune raise imbue,Stain the face while the free hand is down.
+water,size,res://scripts/duel/pairs/waterline.gd,lab.waterline,bolt burst beam wall nova rune raise imbue,Drench the front rank.
+water,sound,res://scripts/duel/pairs/water_hammer.gd,lab.water_hammer,bolt burst beam wall nova rune raise imbue,Silence the wet floor around a rush.
+water,space,res://scripts/duel/pairs/sinkdoor.gd,lab.sinkdoor,bolt burst beam wall nova rune raise imbue,Open a ring of hidden depths.
+water,telekinesis,res://scripts/duel/pairs/undertow.gd,lab.undertow,bolt burst beam wall nova rune raise imbue,his ankles are down on the lane
+water,time,res://scripts/duel/pairs/time_crown.gd,lab.time_crown,bolt burst beam wall nova rune raise imbue,Wrap a nearby attacker in a returning splash.

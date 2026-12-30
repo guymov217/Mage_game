@@ -1,0 +1,224 @@
+extends Node
+# Film the social referee's own grip release after a real bolt contact.
+const Kit := preload("res://tests/duel_c_kit.gd")
+const Commands := preload("res://scripts/duel/duel_commands.gd")
+const UP := Vector3.UP
+var failed := false
+var lens: Camera3D
+var frame := 0
+var now := {}
+var subject: Fighter
+var here := Vector3.ZERO
+var axis := Vector3.ZERO
+var lateral := Vector3.ZERO
+var firing := -1
+var actions := []
+var at_risk: Breakable
+
+
+func verify(ok: bool, reason: String) -> bool:
+	if not ok:
+		failed = true
+		print("TOSS_FAIL ",reason)
+	return ok
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	process_priority = 1000
+	get_viewport().scaling_3d_scale = 0.92
+	_run.call_deferred()
+
+
+func _process(_dt: float) -> void:
+	frame += 1
+	if not is_instance_valid(lens) or not is_instance_valid(subject):
+		return
+	var elapsed := maxi(0,frame-firing) if firing>0 else 0
+	var travel := smoothstep(10.0,29.0,float(elapsed))
+	var bias := float(now.get("distance",2.35))
+	var approach := here-axis*(bias*0.62-0.57*travel)
+	var focus := approach+UP*(1.14+0.16*travel)
+	var offset := -axis*(1.50-0.48*travel)+lateral*3.5+UP*0.83
+	var fov := 45.0
+	match now.get("lens","fixed"):
+		"wide":
+			focus = here-axis*(0.43*bias)+UP*1.21
+			offset = -axis*2.00+lateral*3.76+UP*1.02
+			fov = 44.0
+		"three":
+			focus = here-axis*(0.60*bias-0.54*travel)+UP*(1.13+0.11*travel)
+			offset = -axis*2.38+lateral*2.69+UP*0.66
+			fov = 47.8
+		"push":
+			var start := subject.torso.global_position.lerp(subject.head.global_position,0.34)
+			focus = start.lerp(here-axis*0.53+UP*1.19,smoothstep(4.0,24.0,float(elapsed)))
+			offset = (-axis*0.84+lateral*1.74+UP*0.165).lerp(-axis*1.62+lateral*3.21+UP*0.70,smoothstep(1.0,25.0,float(elapsed)))
+			fov = 49.0
+		"air":
+			focus = here-axis*(0.6*bias-0.49*travel)+UP*0.85
+			offset = -axis*1.69+lateral*2.53+UP*3.12
+			fov = 48.0
+		"trace":
+			focus = here-axis*bias*0.33+UP*1.2
+			offset = -axis*0.76+lateral*3.83+UP*0.37
+			fov = 47.5
+	lens.fov = fov
+	lens.global_transform = Transform3D(Basis.IDENTITY,focus+offset).looking_at(focus,UP)
+	lens.current = true
+
+
+func record(label: String, data: Dictionary = {}) -> void:
+	var row := {"frame":frame,"label":label,"tick":Engine.get_physics_frames()}
+	if is_instance_valid(subject):
+		row["state"] = subject.state
+		row["pos"] = subject.torso.global_position
+	row.merge(data)
+	actions.append(row)
+
+
+func _hit(b: Breakable, point: Vector3, energy: float, dir: Vector3) -> void:
+	record("prop_hit",{"id":b.pid,"model":b.model,"point":point,"J":energy,"dir":dir})
+
+
+func _broke(b: Breakable) -> void:
+	record("broke",{"id":b.pid,"model":b.model})
+
+
+func _wall(point: Vector3,normal: Vector3,speed: float) -> void:
+	record("wall",{"at":point,"normal":normal,"speed":speed})
+
+
+func _weapon(m: DuelMatch, prop: Breakable) -> void:
+	var knock: Knockback = m.court.knock
+	var f := m.wizard(1).f
+	var start := here-axis*float(now.distance)+lateral*float(now.offset)
+	f.teleport(start)
+	subject = f
+	get_viewport().disable_3d = false
+	await Kit.steps(self,84)
+	if not verify(is_instance_valid(f) and f.alive and f.state=="stand" and is_zero_approx(f.armor_weight()),"target standing without armour"):
+		return
+	var at := f.torso.global_position
+	var prop_id := prop.pid
+	var held_time := -1
+	var peak := 0.0
+	var top := 0.0
+	var dx := 0.0
+	var drift := 0.0
+	var tracker := []
+	var knocks := []
+	var angle := atan2(axis.x,axis.z)+float(now.aim)
+	var left := float(now.pitch)
+	var path := lateral*float(now.bolt)
+	var source := at + path
+	var client := Commands.new()
+	var host := Commands.new()
+	knock.wall_slam.connect(_wall)
+	for body: Breakable in Breakable.all:
+		if m.court.is_ancestor_of(body) and body.model.begins_with("party_"):
+			body.hit.connect(_hit)
+			body.broke.connect(_broke)
+	record("shot",{"aim_at":at,"origin":source,"id":prop_id,"foot":here,"body":prop.model})
+	firing = frame
+	var piece := SpellPhysics.bolt({"school":"telekinesis","caster":m.wizard(0).f,"from":source,"to":at,"size":2,"charge":2.5,"J":110.4,"speed":18.0,"cast":800007})
+	if not verify(piece!=null,"solid bolt launched"):
+		return
+	for tick in 60:
+		await Kit.steps(self,1)
+		if not knock.grips.is_empty():
+			break
+	if not verify(not knock.grips.is_empty() and knock.grips[0].get("thrower")==0,"solid bolt captured the right opponent"):
+		print("TOSS_REPORT no capture ",knock.record.slice(0,2))
+		return
+	held_time = frame
+	record("grip")
+	await Kit.steps(self,8)
+	client.aim(angle,left)
+	if not verify(host.apply(m,client.sample(m.round_i),0),"mid-grip aim accepted"):
+		return
+	record("aim",{"value":Vector2(m.cams[0].yaw,m.cams[0].pitch)})
+	var initial := false
+	var rest := false
+	var stand := -1
+	for tick in 472:
+		await Kit.steps(self,1)
+		if not is_instance_valid(f) or not f.alive:
+			verify(false,"wizard survival")
+			break
+		if not initial and knock.grips.is_empty():
+			initial = true
+			record("launch",{"velocity":Knockback.com_velocity(f)})
+		var disp := f.torso.global_position-at
+		peak = maxf(peak,disp.dot(axis))
+		dx = maxf(dx,absf(disp.dot(lateral)))
+		top = maxf(top,disp.y)
+		drift = maxf(drift,peak-disp.dot(axis))
+		if tick%4==0:
+			tracker.append([frame,disp.dot(axis),disp.dot(lateral),disp.y,f.down_timer])
+		if initial and f.state=="stand" and tick>90:
+			if not rest:
+				rest = true
+				stand = frame
+				record("standing")
+			if frame-stand>=10:
+				break
+	for h: Dictionary in knock.hits:
+		if h.get("f")!=f:
+			continue
+		var body: Object = h.get("what") if is_instance_valid(h.get("what")) else null
+		var p: Object = h.get("source_part",h.get("part"))
+		var limb := str(p.part_name) if is_instance_valid(p) and p is VoxelPart else ""
+		var report := {"part":limb,"surface":body.model if body is Breakable else "world","id":body.pid if body is Breakable else -1}
+		for key in ["at","wall_at","prop","J","speed","slam","furniture","contact"]:
+			if h.has(key):
+				report[key] = h[key]
+		knocks.append(report)
+	verify(rest and f.alive and f.state=="stand","recovered in the same fight")
+	verify(peak>1.0 and initial,"aim caused travel")
+	var broken := actions.filter(func(e):return e.label=="broke" and e.id==prop_id)
+	if now.get("miss",false):
+		verify(broken.is_empty() and is_instance_valid(prop) and not prop.broken and is_equal_approx(prop.hp,prop.hp_max),"wide aim missed the furniture")
+	else:
+		verify(broken.size()==1,"one furniture break")
+	var out := {"opts":now,"cues":actions,"source":source,"origin":here,"spawn":start,"flight":peak,"rise":top,"drift":drift,"sides":dx,"hold":held_time,"end":frame,"hits":knocks,"path":tracker,"ok":not failed}
+	print("TOSS_CAPTURE ",JSON.stringify(out))
+
+
+func _run() -> void:
+	get_viewport().disable_3d = true
+	var shots: Array = JSON.parse_string(OS.get_environment("ORDAN_TOSS_SHOTS"))
+	for shot: Dictionary in shots:
+		now = shot
+		actions = []
+		firing = -1
+		var m := Kit.start(self,{"mode":"net","party":true,"dedicated":true,"headless":false,"probe":true,"arena":"courtyard","round_s":30.0,"final_test_at_s":28.0})
+		if not verify(await Kit.fight(self,m),"social match entered fight phase"):
+			await Kit.close(self,m)
+			break
+		for overlay: CanvasLayer in m.find_children("*","CanvasLayer",true,false):
+			overlay.visible = false
+		var target: Breakable
+		var available := []
+		for b: Breakable in Breakable.all:
+			if not m.court.is_ancestor_of(b) or not b.model.begins_with("party_"):
+				continue
+			available.append([b.model,b.position])
+			if b.model=="party_"+str(now.kind) and b.global_position.x*float(now.sign)>0.5:
+				target = b
+		if not verify(is_instance_valid(target),"real map furniture "+str(now.kind)+" available "+str(available)):
+			await Kit.close(self,m)
+			break
+		here = target.global_position
+		axis = -target.global_basis.z.normalized()
+		lateral = Vector3.BACK*float(now.view)
+		lens = Camera3D.new()
+		lens.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		lens.near = 0.035
+		m.court.add_child(lens)
+		await Kit.steps(self,54)
+		await _weapon(m,target)
+		get_viewport().disable_3d = true
+		await Kit.close(self,m)
+	print("TOSS_DONE ",not failed)
+	get_tree().quit(1 if failed else 0)

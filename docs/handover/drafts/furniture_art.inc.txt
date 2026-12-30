@@ -1,0 +1,221 @@
+extends RefCounted
+## Each joint is a separate solid. The assembled model and airborne parts
+## use the same local cube centres. Furniture faces +Z, with feet at y=0.
+const OAK := Color("99512e")
+const HONEY := Color("c57c42")
+const BARK := Color("5b2d25")
+const WALNUT := Color("422435")
+const BRASS := Color("edb658")
+const GILT := Color("ffe196")
+const ENAMEL := Color("227e86")
+const CHINA := Color("fff3d2")
+const BLUE := Color("2959a1")
+const MINT := Color("5affe0")
+const LEATHER := [Color("ba3b45"), Color("248c83"), Color("28458b"),
+	Color("cf7733"), Color("824780"), Color("4582a3"), Color("a13b59")]
+
+
+static func pieces(kind: String) -> Array:
+	match kind:
+		"tea": return _tea()
+		"study": return _study()
+	return []
+
+
+static func _part(out: Array, label: String, at: Vector3, size: Vector3) -> Array:
+	var cells := []
+	out.append({"name":label, "center":at, "size":size, "cubes":cells})
+	return cells
+
+
+static func _cell(cells: Array, pos: Vector3, width: float, ink: Color, glow := 0.0) -> void:
+	cells.append(VoxelShape.cube(pos, width, ink, glow, 1.0, 0.45 if ink in [BRASS, GILT, CHINA] else 0.0))
+
+
+## Distribute whole cubes between the two ends so the visible timber
+## terminates at the same face as the collision shape.
+static func _beam(cells: Array, pos: Vector3, size: Vector3, ink: Color) -> void:
+	var w := minf(size.x, minf(size.y, size.z))
+	var n := Vector3i((size / w - Vector3.ONE * 0.0001).ceil())
+	var span := size - Vector3.ONE * w
+	var step := span / Vector3(maxi(1, n.x-1), maxi(1, n.y-1), maxi(1, n.z-1))
+	var start := pos - span * 0.5
+	for x in n.x:
+		for y in n.y:
+			for z in n.z:
+				_cell(cells, start + step * Vector3(x,y,z), w, ink)
+
+
+static func _tea() -> Array:
+	var out := []
+	for i in 4:
+		var foot := Vector3(0.555 if i%2 else -0.555, 0.4, 0.265 if i>=2 else -0.265)
+		var leg := _part(out, "leg_%d" % i, foot, Vector3(0.16,0.8,0.16))
+		_beam(leg, Vector3.ZERO, Vector3(0.097,0.8,0.097), OAK)
+		for s in [-1.0,1.0]:
+			_cell(leg, Vector3.UP * (s * 0.32), 0.16, BARK)
+			_cell(leg, Vector3.UP * (s * 0.216), 0.117, BRASS)
+			_cell(leg, Vector3.UP * (s * 0.154), 0.141, HONEY)
+			_cell(leg, Vector3.UP * (s * 0.085), 0.11, BARK)
+		_cell(leg, Vector3.ZERO, 0.116, HONEY)
+	for i in 3:
+		var board := _part(out, "plank_%d" % i, Vector3(0,0.86,(i-1)*0.287), Vector3(1.45,0.12,0.286))
+		_beam(board, Vector3(0,-0.004,0), Vector3(1.45,0.112,0.286), OAK if i==1 else HONEY)
+		# A turquoise runner with gold braid across all three boards.
+		_beam(board, Vector3(0,0.018,0), Vector3(0.395,0.084,0.286), ENAMEL)
+		for s in [-1.0,1.0]:
+			_beam(board, Vector3(s*0.22,0.044,0), Vector3(0.032,0.032,0.286), BRASS)
+			_beam(board, Vector3(s*0.671,0,0), Vector3(0.091,0.12,0.286), BARK)
+			for t in [-1.0,1.0]:
+				_cell(board, Vector3(s*0.701,0,t*0.10), 0.048, BRASS)
+		if i!=1:
+			for x in [-0.58,-0.28,0.0,0.28,0.58]:
+				_cell(board, Vector3(x,0,(i-1)*0.116), 0.054, BRASS)
+	_pot(_part(out, "pot", Vector3(0,1.14,-0.06), Vector3(0.68,0.44,0.34)))
+	for s in [-1.0,1.0]:
+		var cup := _part(out, "cup" if s<0 else "saucer", Vector3(s*0.51,1.03,0.125), Vector3(0.30,0.22,0.25))
+		_cup(cup, s)
+	return out
+
+
+## Horizontal slices. The vessel walls are hollow. Only the foot, lid,
+## saucer and the tea need their interiors filled.
+static func _slice(cells: Array, y: float, w: float, radius: float, ink: Color, fill := false) -> void:
+	var edge := floori(radius)
+	for x in range(-edge,edge+1):
+		for z in range(-edge,edge+1):
+			var r := Vector2(x,z).length()
+			if r<=radius and (fill or r>radius-1.06):
+				_cell(cells, Vector3(x*w,y,z*w), w, ink)
+
+
+static func _pot(cells: Array) -> void:
+	var profile := [2.4,2.9,3.8,4.18,4.38,4.18,3.78,2.9,3.23,2.24,0.85]
+	for row in profile.size():
+		var ink := CHINA
+		if row in [0,7,10]:
+			ink = BRASS
+		elif row in [1,3,8]:
+			ink = BLUE
+		_slice(cells, (row-5)*0.0375-0.01375, 0.0375, profile[row], ink, row in [0,8,9])
+	_cell(cells, Vector3(0,0.189,0), 0.062, BLUE)
+	# A hollow loop on the left and an upswept, flared spout on the right.
+	var loop := [Vector2(-0.12,0.086), Vector2(-0.167,0.108), Vector2(-0.214,0.123),
+		Vector2(-0.261,0.123), Vector2(-0.298,0.09), Vector2(-0.307,0.046),
+		Vector2(-0.301,0), Vector2(-0.28,-0.042), Vector2(-0.244,-0.079),
+		Vector2(-0.201,-0.098), Vector2(-0.157,-0.098)]
+	for pt: Vector2 in loop:
+		_cell(cells, Vector3(pt.x,pt.y,0), 0.056, BLUE if pt.x < -0.18 else BRASS)
+	var neck := [Vector2(0.135,-0.054), Vector2(0.181,-0.041), Vector2(0.217,-0.006),
+		Vector2(0.239,0.037), Vector2(0.26,0.08), Vector2(0.289,0.11)]
+	for j in neck.size():
+		var pt: Vector2 = neck[j]
+		_cell(cells, Vector3(pt.x,pt.y,0), 0.113-j*0.01, BLUE if j in [0,4] else CHINA)
+	_cell(cells, Vector3(0.299,0.14,0), 0.082, BRASS)
+	_cell(cells, Vector3(0.299,0.162,0), 0.047, BARK)
+	for s in [-1.0,1.0]:
+		_cell(cells, Vector3(0,-0.033,s*0.143), 0.054, BLUE)
+		for pt in [Vector2(0,0.045),Vector2(0,-0.045),Vector2(0.045,0),Vector2(-0.045,0)]:
+			_cell(cells, Vector3(pt.x,pt.y-0.033,s*0.152), 0.036, BRASS)
+
+
+static func _cup(cells: Array, side: float) -> void:
+	_slice(cells, -0.094, 0.032, 3.34, BLUE, true)
+	_slice(cells, -0.062, 0.032, 1.68, BRASS, true)
+	for j in 5:
+		_slice(cells, -0.03+0.031*j, 0.031, 2.0+0.21*j, BRASS if j==4 else CHINA)
+	_slice(cells, 0.076, 0.03, 1.7, Color("954427"), true)
+	for pt in [Vector2(0.083,0.063),Vector2(0.115,0.063),Vector2(0.13,0.032),
+			Vector2(0.127,0.002),Vector2(0.097,-0.024),Vector2(0.07,-0.024)]:
+		_cell(cells, Vector3(pt.x*side,pt.y,0), 0.04, BLUE)
+
+
+static func _study() -> Array:
+	var out := []
+	for s in [-1.0,1.0]:
+		var post := _part(out, "post_l" if s<0 else "post_r", Vector3(s*0.6525,0.945,0), Vector3(0.145,1.89,0.55))
+		_beam(post, Vector3.ZERO, Vector3(0.115,1.89,0.48), BARK)
+		for z in [-0.217,0.217]:
+			_beam(post, Vector3(0,0,z), Vector3(0.108,1.89,0.108), OAK)
+			for y in [-0.84,-0.28,0.34,0.84]:
+				_cell(post, Vector3(0,y,z), 0.116, BRASS)
+		for y in [-0.8725,0.8725]:
+			_beam(post, Vector3(0,y,0), Vector3(0.145,0.145,0.55), HONEY)
+	var panel := _part(out, "back", Vector3(0,0.945,-0.2425), Vector3(1.16,1.89,0.065))
+	for j in 6:
+		_beam(panel, Vector3((j-2.5)*0.193,0,0), Vector3(0.193,1.89,0.065), WALNUT if j%2 else BARK)
+	for j in 3:
+		var label: String = ["base","shelf","rail"][j]
+		var y: float = [0.06,0.665,1.285][j]
+		var size := Vector3(1.16,0.12 if j==0 else 0.09,0.485)
+		var board := _part(out, label, Vector3(0,y,0.0325), size)
+		_beam(board, Vector3(0,0,-0.015), size-Vector3(0,0,0.03), OAK)
+		_beam(board, Vector3(0,0,0.2075), Vector3(1.16,0.07,0.07), HONEY)
+		for x in [-0.49,0.0,0.49]:
+			_cell(board, Vector3(x,0,0.216), 0.053, BRASS)
+	var cornice := _part(out, "crown", Vector3(0,1.96,0), Vector3(1.45,0.14,0.55))
+	_beam(cornice, Vector3(0,0,-0.01), Vector3(1.45,0.14,0.53), OAK)
+	_beam(cornice, Vector3(0,0,0.251), Vector3(1.45,0.048,0.048), BRASS)
+	for x in [-0.64,-0.56,0.56,0.64]:
+		_cell(cornice, Vector3(x,0,0.215), 0.115, BARK)
+	_cell(cornice, Vector3(0,0,0.205), 0.14, ENAMEL)
+	_cell(cornice, Vector3(0,0,0.242), 0.066, MINT, 1.1)
+	var low := _part(out, "volumes", Vector3(-0.245,0.36,0.025), Vector3(0.65,0.48,0.40))
+	_books(low, 5, 0.13, 0.48, 1)
+	var pile := _part(out, "stack", Vector3(0.34,0.35,0.025), Vector3(0.45,0.46,0.40))
+	for j in 5:
+		var z := 0.015 if j%2 else -0.015
+		var y := (j-2)*0.092
+		_beam(pile, Vector3(0,y,z), Vector3(0.43,0.09,0.35), LEATHER[6-j])
+		_beam(pile, Vector3(0,y,z+0.154), Vector3(0.376,0.056,0.056), CHINA)
+	var upper := _part(out, "tomes", Vector3(0,1.60,0.025), Vector3(1.14,0.54,0.40))
+	_books(upper, 8, 0.1425, 0.54, 3)
+	_folio(_part(out, "folio", Vector3(0,0.965,0.04), Vector3(1.04,0.51,0.42)))
+	return out
+
+
+static func _books(cells: Array, count: int, pitch: float, height: float, offset: int) -> void:
+	for i in count:
+		var x := (i-0.5*(count-1))*pitch
+		var h := height-0.032*((i+offset)*(i+1)%5)
+		var z := 0.01-0.013*(i%3)
+		var ink: Color = LEATHER[(i+offset)%LEATHER.size()]
+		var y := (h-height)*0.5
+		_beam(cells, Vector3(x,y,z), Vector3(pitch-0.003,h,0.335), ink)
+		_beam(cells, Vector3(x,y+h*0.5-0.044,z-0.016), Vector3(pitch*0.74,0.09,0.264), CHINA)
+		for end in [-1,1]:
+			_beam(cells, Vector3(x,y+end*(h*0.5-0.062),z+0.161), Vector3(pitch-0.016,0.04,0.04), BRASS)
+		_cell(cells, Vector3(x,y+0.028,z+0.148), 0.081, WALNUT)
+		_cell(cells, Vector3(x,y+0.028,z+0.166), 0.048, GILT)
+
+
+## Two stepped page fans tilt back into the shelf. The gilded cover,
+## ribbon, calligraphy and spell diagram travel together as the book spins.
+static func _folio(cells: Array) -> void:
+	for side in [-1,1]:
+		for i in 10:
+			var x := side*(i+0.5)*0.052
+			var curl := 0.015*minf(i,4)-0.009*maxf(0,i-6)
+			for j in 10:
+				var y := (j-4.5)*0.0505
+				var z := curl-y*0.50
+				var edge := i==9 or j==0 or j==9
+				var corner := (i>=8 and (j==0 or j==9)) or (i==9 and (j==1 or j==8))
+				_cell(cells, Vector3(x,y,z-0.068), 0.052, BLUE)
+				_cell(cells, Vector3(x,y,z-0.026), 0.052, BRASS if corner else BLUE)
+				if edge:
+					continue
+				var ink := CHINA
+				if i==0 or i==8 or j==8 or j==1:
+					ink = GILT
+				elif side<0 and j in [2,4,6,7] and (j+i)%6!=0:
+					ink = BARK
+				elif side>0 and absi(i-4)+absi(j-5)==3:
+					ink = BLUE
+				elif side>0 and (i==4 or j==5) and absi(i-4)+absi(j-5)<3:
+					ink = ENAMEL
+				if side<0 and i==1 and j<5:
+					ink = Color("c72c42")
+				_cell(cells, Vector3(x,y,z+0.012), 0.052, ink)
+				if side>0 and i==4 and j==5:
+					_cell(cells, Vector3(x,y,z+0.04), 0.059, MINT, 1.25)

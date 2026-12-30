@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-**Resume an existing Ordan development run** from [docs/tech/CONTINUE.md](docs/tech/CONTINUE.md). Check the current integration branch, local edits and verification status before starting. Update that checkpoint after each tested milestone.
+**Resume from [docs/handover/00_START.md](docs/handover/00_START.md)** on the single consolidated 30 December 2026 branch. Read the [integration record](docs/handover/02_INTEGRATION.md) and check the worktree before changing anything. Development paused at the [telekinesis and breakable furniture plan](docs/handover/01_FURNITURE.md). The older AQ/AP status in docs/tech/CONTINUE.md is historical. Update the current handover after a verified milestone.
 
 ORDAN: physics wizard duels in voxels (Godot 4.7.2, GDScript, Jolt at 120 Hz). The wand stroke is the spell: a symbol
 drawn with the mouse is recognized ($Q), composed by a grammar into a spell, and the spell is a physical object acting on

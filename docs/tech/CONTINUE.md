@@ -1,5 +1,11 @@
 # Ordan · Continue development here
 
+## 30 December 2026 · Consolidated local handover
+
+**[Start here](../handover/00_START.md)** on `handoff/ordan-claude-2026-12-30`. All 756 ordered two-school combinations are registered. [Verification scope](../handover/02_INTEGRATION.md) and [unfinished work](../handover/01_FURNITURE.md). Earlier notes below are history. Do not restart an older generation or publish from a stale checkpoint.
+
+## Historical milestones
+
 ## 29 December 2026 · AQ integration
 
 `game/cloud-aq-integration-2026-12-29` combines AP Checked `fe73910`, Balloon `812aed4`, Shards `5fc742c` and Pinweight `a358c23`. The [integration notes](aq_integration.md) cover the animated creature fix, 23/23 AQ cases and 48/48 paid first draws on the combined tree. Final code `5e493a7` passed 74/74 focused physics cases including AQ, bots and shards, plus 528/528 official logic tests in 385.384 s wall time for logic. GATE.min is 5062. Keep **261/756 through AO**. Next run the full physics gate and review the two AQ orders in play.

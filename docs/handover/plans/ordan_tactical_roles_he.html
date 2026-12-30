@@ -1,0 +1,445 @@
+<!doctype html>
+<html dir="rtl" lang="he"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Ordan · מפת 28 האסכולות</title>
+<style>
+*{box-sizing:border-box}html{color-scheme:dark;scroll-padding:16px}body{margin:0;color:#f6f2e5;background:radial-gradient(ellipse 56rem 41rem at 10% 0,#233846,transparent),#0e141f;font:17px/1.52 "Segoe UI",Arial,sans-serif}
+main{width:min(1180px,93%);margin:23px auto 52px}header,.hero,.ribbon,.versus,.maphead,.menu,.bottom{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{border-bottom:1px solid #4c5665;padding-bottom:14px}header b{color:#f0c178;font:700 22px Georgia,serif;letter-spacing:.21em}a{color:#9de2d4;text-decoration-thickness:1px;text-underline-offset:.27em}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(30px,4.8vw,54px);line-height:1.15;margin:20px 0 9px}
+h2{font-size:1.1rem}h3{font-size:1rem;color:#f0c178;margin-bottom:3px}p{color:#dbe2ee}
+.intro{font-size:1.11rem}.ribbon{margin:17px 0 21px;background:#192331;border:1px solid #415061;border-radius:10px;padding:12px 16px;color:#cfd9e7;font-size:.955rem;justify-content:start}
+.ribbon b{flex:none;color:#f3c986}.workspace{display:grid;grid-template-columns:minmax(0,.91fr) minmax(0,1.18fr);align-items:start;gap:clamp(16px,2vw,29px)}
+button,select{appearance:none;background:#192331;color:#f6f2e5;border:1px solid #3c4b5e;border-radius:9px;font:inherit;cursor:pointer;line-height:1.3;min-height:44px;text-align:center}
+button:hover,button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #f0c178;outline-offset:2px}
+.maphead{padding:0 0 1px}.maphead span{font-size:.88rem;color:#bbc9da}
+.row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.group{margin-top:10px}.group h3{display:flex;align-items:center;gap:8px;color:#c4d1df;font-size:.91rem;margin:0 0 5px}
+.group h3:after{content:"";height:1px;flex:auto;background:#2e3c4e}
+.row button{font-size:1rem;min-width:0;min-height:65px;padding:6px 1px;display:grid;justify-items:center;gap:4px}
+.row button[aria-pressed=true]{color:#fff;border-color:var(--bright);box-shadow:inset 0 -3px var(--bright);background:linear-gradient(#ffffff06,#ffffff13),#233142}
+.row button svg{width:28px;height:28px;stroke:var(--bright);stroke-width:77;fill:none}
+use{stroke-linecap:round;stroke-linejoin:round}.row button:hover{border-color:var(--bright)}
+#panel{min-width:0;position:sticky;top:10px}
+article{background:#151f2d;border:1px solid #425368;border-radius:17px;overflow:hidden;margin-bottom:10px;box-shadow:0 13px 30px #0002}
+.hero{padding:14px clamp(16px,2vw,25px);border-bottom:1px solid #405065;background:radial-gradient(circle at 13% 50%,#25364d,transparent 48%),#1c293b}
+.hero h2{font-size:clamp(26px,3.2vw,40px);line-height:1.3;margin:2px 0 5px;display:flex;align-items:baseline;flex-wrap:wrap;gap:0 11px}
+.hero bdi{color:var(--bright);font:normal 20px Georgia,serif}.hero small{display:block;color:#cbdaed;font-size:.9rem}.hero strong{font-size:1.11rem}
+.seal{width:clamp(110px,11vw,140px);flex:none;overflow:visible;color:var(--bright)}.seal use{stroke-width:64}
+article section{padding:12px clamp(16px,2vw,25px);border-bottom:1px solid #354459}
+article section p+h3{margin-top:8px}article h3{color:#f6d096}
+.compare button{padding:6px 14px;color:#a4ecdf;margin-top:10px;border-color:#437978;font-size:.96rem;background:#14272e}
+.compare button span{margin-inline-start:6px}.test{background:linear-gradient(115deg,#142534,#173032);border-bottom:0}
+.test h3{color:#91e6d1}.versus{align-items:stretch;margin:10px 0;gap:8px}
+.versus span{flex:1;display:flex;align-items:center;gap:8px;padding:9px;border-radius:9px;background:#0f1d27c7;color:#eaf4f2;font-size:.97rem}
+.versus b{color:#91e6d1;font-size:1rem;display:inline-grid;place-items:center;flex:none;width:26px;height:26px;border:1px solid #507c77;border-radius:50%}
+.menu{display:none}.bottom{border-top:1px solid #39495e;margin-top:25px;padding:16px 0;color:#c5d1e0;align-items:flex-start}
+footer,footer p{color:#bdcadc;font-size:.92rem}footer details{padding-top:8px}summary{cursor:pointer;color:#f0ca89}details p{padding:.6rem 0}bdi{unicode-bidi:isolate}
+#status{font-size:.93rem;color:#aebed3}.tools{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.tools button{border:0;background:transparent;color:#90dece;font-size:.91rem}
+[hidden]{display:none!important}
+@media(max-height:785px){#panel{position:static}.hero{padding-block:10px}}
+@media(max-width:970px){.row button{font-size:.91rem}.row{gap:5px}.maphead span{display:none}}
+@media(max-width:810px){
+main{margin-top:15px;width:min(94%,630px)}header b{font-size:18px}.workspace{display:flex;flex-direction:column;gap:12px}
+nav,#panel,.menu{width:100%}#panel{position:static;order:-1}html.ready .menu{display:flex;margin-bottom:12px}
+.menu select{appearance:auto;text-align:right;padding:6px 9px;flex:auto;min-width:0;max-width:100%}.menu a{flex:none;font-size:.93rem}
+.maphead span{display:block}.ribbon{display:block;margin:12px 0}.ribbon b{display:block}.row button{font-size:1rem}
+body{font-size:16px}.hero{padding:13px}.seal{width:95px}.hero strong,.intro{font-size:1rem}.bottom{display:block}
+}
+@media(max-width:455px){header{font-size:.92rem}.row button{font-size:.89rem}.row{gap:4px}.hero{gap:5px}.seal{width:80px}.versus{flex-direction:column;gap:5px}.versus span{padding:6px}.maphead span{display:none}.hero bdi{font-size:17px}.menu select{font-size:15px}}
+@media(max-width:355px){.row{grid-template-columns:1fr 1fr}.menu{flex-wrap:wrap}}
+@media print{body,article,.hero,section,.test,.versus span{background:white!important;color:#111}body *{color:#111!important}main{margin:0;width:100%}.workspace,article[hidden]{display:block!important}nav,button,.menu,.tools{display:none!important}#panel{position:static}article{break-inside:avoid;box-shadow:none}}
+</style></head>
+<body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg"><defs><polyline id="glyph-telekinesis" pathLength="1" points="910,213 885,181 858,151 829,124 798,98 764,76 730,56 693,39 656,25 617,14 578,6 538,1 498,0 457,2 418,7 378,15 340,26 302,40 266,58 231,78 198,101 167,126 138,154 111,184 87,217 66,251 48,286 32,323 19,361 10,400 3,440 0,480 0,520 3,560 10,600 19,639 32,677 48,714 66,749 87,783 111,816 138,846 167,874 198,899 231,922 266,942 302,960 340,974 378,985 418,993 457,998 498,1000 538,999 578,994 617,986 656,975 693,961 730,944 764,924 798,902 829,876 858,849 885,819 910,787"/>
+<polyline id="glyph-blood" pathLength="1" points="320,0 309,39 295,76 278,113 259,148 239,183 217,216 194,249 171,282 147,315 125,348 102,381 81,416 61,451 44,487 28,524 16,562 7,601 2,641 0,681 3,721 10,761 23,799 40,835 62,869 87,900 116,927 149,951 184,970 221,985 260,995 300,1000 340,1000 380,995 419,985 456,970 492,951 524,927 553,900 579,869 601,835 618,799 630,761 638,721 641,681 639,641 633,601 624,562 612,524 597,487 579,451 559,416 538,381 516,348 493,315 470,282 447,249 424,216 402,183 381,148 362,113 346,76 331,39 320,0"/>
+<polyline id="glyph-sound" pathLength="1" points="139,213 100,248 67,289 39,334 19,382 5,433 0,486 2,538 11,590 28,640 52,687 82,729 118,768 163,794 212,813 261,832 310,851 359,870 408,889 386,865 350,827 317,786 290,741 267,694 248,645 236,594 228,542 227,489 231,436 240,385 255,334 275,285 300,239 329,196 364,156 402,120 447,94 496,76 546,57 595,38 644,19 693,0 662,29 624,66 590,106 559,149 532,194 509,241 489,290 474,340 463,392 456,444 454,497 456,549 462,601 473,653 488,703 507,752 530,800 557,845 587,888 621,928 658,966 698,1000"/>
+<polyline id="glyph-size" pathLength="1" points="787,0 762,16 737,32 711,48 686,63 660,79 635,95 610,111 584,127 559,143 533,159 508,175 483,190 457,206 432,222 406,238 381,254 356,270 330,286 305,302 279,317 254,333 229,349 203,365 178,381 152,397 127,413 102,429 76,444 51,460 25,476 0,492 0,508 25,524 51,540 76,556 102,571 127,587 152,603 178,619 203,635 229,651 254,667 279,683 305,698 330,714 356,730 381,746 406,762 432,778 457,794 483,810 508,825 533,841 559,857 584,873 610,889 635,905 660,921 686,937 711,952 737,968 762,984 787,1000"/>
+<polyline id="glyph-air" pathLength="1" points="468,522 505,467 575,466 631,508 657,574 650,644 614,706 558,749 491,771 420,768 353,744 297,700 255,643 230,576 224,505 236,435 265,370 309,314 364,269 429,239 498,223 569,222 639,236 704,264 763,305 812,357 850,417 876,483 889,553 890,624 877,695 852,761 816,823 770,877 715,923 654,958 587,983 517,998 446,1000 375,991 307,972 242,941 183,902 131,854 86,798 50,737 23,671 7,601 0,530 4,459 17,389 40,322 73,258 113,200 162,147 217,102 277,64 342,35 410,14 481,2 552,0 623,7 692,23 760,46"/>
+<polyline id="glyph-levitation" pathLength="1" points="13,1000 62,1000 111,1000 160,1000 209,1000 231,972 231,923 231,874 201,841 162,812 127,778 95,741 67,700 44,657 26,611 13,564 4,516 0,467 2,418 8,369 19,322 36,275 56,231 82,189 112,150 146,115 183,83 224,56 268,34 314,17 362,6 411,0 460,0 508,6 556,17 602,34 646,56 687,83 724,115 758,150 788,189 814,231 835,275 851,322 862,369 869,418 870,467 866,516 858,564 844,611 826,657 803,700 775,741 743,778 708,812 669,841 639,874 639,923 639,972 661,1000 710,1000 759,1000 808,1000 857,1000"/>
+<polyline id="glyph-gravity" pathLength="1" points="0,0 39,44 78,87 118,131 157,174 196,218 235,261 274,305 314,348 353,392 392,435 431,479 470,523 509,566 549,610 588,653 627,697 666,740 705,784 745,827 784,871 823,914 862,958 900,998 900,939 900,881 900,822 900,764 900,705 900,646 900,588 900,529 900,471 900,412 900,354 900,295 900,236 900,178 900,119 900,61 900,2 862,42 823,86 784,129 745,173 705,216 666,260 627,303 588,347 549,390 509,434 470,477 431,521 392,565 353,608 314,652 274,695 235,739 196,782 157,826 118,869 78,913 39,956 0,1000"/>
+<polyline id="glyph-space" pathLength="1" points="0,0 0,50 0,100 0,150 0,199 0,249 0,299 0,349 0,399 0,449 0,499 0,548 0,598 0,648 0,698 0,748 0,798 0,848 0,898 0,947 0,997 23,959 47,915 71,871 95,828 119,784 143,740 167,697 191,653 215,609 239,566 263,522 287,478 311,434 335,391 359,347 383,303 407,260 431,216 455,172 479,129 503,85 527,41 550,3 550,53 550,102 550,152 550,202 550,252 550,302 550,352 550,402 550,452 550,501 550,551 550,601 550,651 550,701 550,751 550,801 550,850 550,900 550,950 550,1000"/>
+<polyline id="glyph-ice" pathLength="1" points="494,40 518,85 541,130 565,175 589,220 612,265 636,310 660,355 683,400 707,445 731,490 754,535 778,580 802,625 825,670 849,715 873,760 896,805 920,850 944,895 967,940 991,985 966,1000 915,1000 864,1000 813,1000 762,1000 711,1000 661,1000 610,1000 559,1000 508,1000 457,1000 407,1000 356,1000 305,1000 254,1000 203,1000 152,1000 102,1000 51,1000 0,1000 6,964 28,918 50,872 71,826 93,780 115,734 137,689 159,643 180,597 202,551 224,505 246,459 268,413 289,367 311,321 333,275 355,230 377,184 398,138 420,92 442,46 464,0"/>
+<polyline id="glyph-time" pathLength="1" points="0,29 61,29 121,29 182,29 242,29 303,29 363,29 424,29 484,29 545,29 605,29 666,29 683,51 648,101 612,150 577,199 541,248 506,297 471,346 435,395 400,445 365,494 329,543 294,592 258,641 223,690 188,739 152,789 117,838 82,887 46,936 11,985 42,1000 103,1000 163,1000 224,1000 284,1000 345,1000 405,1000 466,1000 527,1000 587,1000 648,1000 694,993 659,943 624,893 590,844 555,794 520,744 486,695 451,645 416,596 382,546 347,496 312,447 278,397 243,347 208,298 173,248 139,199 104,149 69,99 35,50 0,0"/>
+<polyline id="glyph-nature" pathLength="1" points="0,0 15,41 32,82 50,123 70,162 92,201 116,238 141,274 170,308 200,340 234,369 270,394 309,415 350,431 393,442 437,449 472,439 482,396 494,353 509,311 526,271 547,232 571,195 599,160 630,129 664,100 701,76 740,55 781,38 823,25 866,14 910,7 954,2 998,0 993,42 984,85 972,127 957,169 938,209 916,247 890,283 861,316 827,345 791,371 753,393 712,410 670,424 627,435 584,442 540,447 495,449 470,469 470,513 470,557 470,602 470,646 470,690 470,734 470,779 470,823 470,867 470,911 470,956 470,1000"/>
+<polyline id="glyph-blades" pathLength="1" points="999,1000 988,969 977,938 965,907 953,876 940,846 927,816 913,786 898,756 883,727 867,698 851,669 834,641 816,613 798,585 779,558 760,531 740,505 719,479 698,453 676,429 654,404 631,380 607,357 583,334 559,312 534,291 508,270 482,249 456,229 429,210 402,191 374,173 346,156 318,139 289,123 260,107 230,92 201,78 171,64 140,50 110,38 79,25 48,14 17,3 0,0 25,22 50,43 75,65 100,87 125,108 150,130 175,152 200,173 225,195 249,217 274,239 299,260 324,282 349,304 374,325 399,347 424,369 449,390"/>
+<polyline id="glyph-fire" pathLength="1" points="0,990 9,934 18,878 27,822 36,766 45,710 54,654 63,597 72,541 81,485 90,429 99,373 108,317 117,261 126,204 135,148 144,92 153,36 165,0 189,51 214,102 239,153 264,205 289,256 314,307 339,358 363,409 388,460 413,511 438,563 463,614 488,665 512,665 537,614 562,563 587,511 612,460 637,409 661,358 686,307 711,256 736,205 761,153 786,102 811,51 835,0 847,36 856,92 865,148 874,204 883,261 892,317 901,373 910,429 919,485 928,541 937,597 946,654 955,710 964,766 973,822 982,878 991,934 1000,990"/>
+<polyline id="glyph-water" pathLength="1" points="0,187 13,172 27,156 40,141 53,125 67,110 81,96 96,81 111,67 126,54 142,41 159,30 177,19 195,11 215,4 235,1 255,0 275,2 295,7 314,15 332,24 349,35 366,47 382,60 397,74 411,88 426,103 440,118 453,133 467,148 480,164 493,179 507,195 520,211 533,226 547,241 560,257 574,272 589,286 603,300 618,314 634,327 651,339 668,350 686,360 705,367 725,372 745,375 765,374 785,370 805,364 823,355 841,345 858,333 874,321 889,307 904,293 919,279 933,264 947,249 960,234 973,218 987,203 1000,187"/>
+<polyline id="glyph-lightning" pathLength="1" points="0,0 53,0 105,0 158,0 210,0 263,0 315,0 368,0 421,0 473,0 526,0 578,0 631,0 684,0 736,0 789,0 841,0 894,0 946,0 999,0 961,33 921,67 881,102 841,136 800,170 760,204 720,238 680,272 640,306 600,340 560,374 520,408 480,442 440,476 400,510 360,544 320,578 280,612 240,646 200,680 159,714 119,748 79,783 39,817 1,850 54,850 106,850 159,850 211,850 264,850 316,850 369,850 422,850 474,850 527,850 579,850 632,850 685,850 737,850 790,850 842,850 895,850 947,850 1000,850"/>
+<polyline id="glyph-alchemy" pathLength="1" points="726,109 696,80 662,57 624,39 585,25 545,15 505,7 463,2 422,0 380,0 339,3 298,8 257,16 217,27 179,42 142,61 108,86 80,116 60,152 50,192 51,233 62,273 84,308 113,338 146,363 181,384 219,402 257,419 295,435 334,449 373,463 412,477 451,491 490,506 528,522 566,540 602,559 637,582 669,608 696,639 716,676 725,716 724,757 717,798 703,837 681,872 653,903 621,929 585,950 548,967 508,980 468,990 427,996 386,1000 344,1000 303,998 261,993 221,985 181,975 141,962 103,945 66,926 32,903 0,877"/>
+<polyline id="glyph-earth" pathLength="1" points="0,38 62,38 123,38 185,38 247,38 308,38 370,38 432,38 493,38 555,38 617,38 678,38 740,38 802,38 863,38 925,38 962,63 962,125 962,187 962,248 962,310 962,372 962,433 962,495 962,557 962,618 962,680 962,742 962,803 962,865 962,927 962,988 911,1000 850,1000 788,1000 726,1000 665,1000 603,1000 542,1000 480,1000 418,1000 357,1000 295,1000 233,1000 172,1000 110,1000 48,1000 0,987 0,925 0,863 0,802 0,740 0,678 0,617 0,555 0,493 0,432 0,370 0,308 0,247 0,185 0,123 0,62 0,0"/>
+<polyline id="glyph-metal" pathLength="1" points="0,1000 0,960 0,920 0,880 0,840 0,800 0,760 0,720 0,680 0,640 0,600 0,561 0,521 0,481 2,441 7,401 15,362 26,324 40,286 57,250 77,216 100,183 125,152 153,123 183,97 215,74 249,53 285,35 323,21 361,11 400,4 440,0 480,0 520,4 559,11 598,21 635,35 671,53 705,74 737,97 768,123 795,152 821,183 843,216 863,250 880,286 894,324 906,362 914,401 918,441 920,481 920,521 920,561 920,600 920,640 920,680 920,720 920,760 920,800 920,840 920,880 920,920 920,960 920,1000"/>
+<polyline id="glyph-animation" pathLength="1" points="0,0 35,0 69,0 104,0 138,0 173,0 207,0 242,0 276,0 311,0 345,0 380,0 415,0 449,0 484,0 518,0 553,0 587,0 622,0 656,0 691,0 726,0 760,0 795,0 829,0 864,0 898,0 933,0 967,0 999,2 981,31 963,60 944,90 926,119 908,148 890,178 872,207 853,237 835,266 817,295 799,325 781,354 762,383 744,413 726,442 708,471 689,501 671,530 653,560 635,589 617,618 598,648 580,677 562,706 544,736 526,765 507,794 489,824 471,853 453,883 435,912 416,941 398,971 380,1000"/>
+<polyline id="glyph-necromancy" pathLength="1" points="184,967 210,888 235,808 261,729 287,650 313,571 338,491 364,412 390,333 416,254 441,174 467,95 493,16 519,0 544,79 570,159 596,238 622,317 647,396 673,476 699,555 725,634 750,713 776,793 802,872 828,951 779,928 711,879 644,830 577,781 509,732 442,683 374,634 307,585 240,536 172,487 105,438 37,389 0,350 83,350 167,350 250,350 333,350 417,350 500,350 583,350 667,350 750,350 833,350 917,350 1000,350 993,379 925,428 858,477 791,526 723,575 656,624 588,673 521,722 454,771 386,820 319,869 251,918 184,967"/>
+<polyline id="glyph-psychic" pathLength="1" points="0,278 40,236 81,196 125,158 170,123 218,90 268,61 321,37 375,18 432,6 489,0 547,1 604,10 660,25 713,46 765,72 814,102 861,135 906,172 949,211 990,252 1000,294 960,335 918,375 873,412 827,446 778,478 727,505 674,527 619,544 562,554 504,557 447,553 390,542 335,525 282,502 231,474 183,443 136,408 93,371 51,331 10,289 43,278 100,278 158,278 216,278 274,278 331,278 368,254 389,201 429,161 482,139 539,141 591,165 629,207 648,262 643,319 616,369 571,405 516,420 459,411 410,382 377,335 365,278"/>
+<polyline id="glyph-shadow" pathLength="1" points="749,67 704,44 656,25 607,12 556,3 505,0 454,2 403,9 354,22 306,39 260,61 216,88 175,119 138,154 105,193 76,235 51,279 30,326 15,375 5,425 0,476 0,527 5,578 16,628 32,677 52,724 77,768 107,810 141,848 178,883 219,914 263,940 309,962 357,979 407,991 458,998 509,1000 560,996 610,987 659,973 707,955 746,931 704,902 663,872 623,839 585,805 549,769 515,731 485,690 459,646 439,599 426,549 422,498 427,447 440,398 461,351 487,307 517,266 551,228 588,192 626,158 666,126 707,96 749,67"/>
+<polyline id="glyph-illusion" pathLength="1" points="0,297 7,268 16,239 27,211 41,184 57,158 75,134 95,111 117,90 140,71 165,54 191,39 219,26 247,16 277,9 306,3 337,0 367,0 397,2 427,7 456,15 485,25 513,36 539,51 564,68 588,86 610,107 631,129 649,153 666,179 680,205 691,233 701,262 708,291 713,321 715,352 714,382 710,412 705,442 697,471 687,499 674,527 658,553 641,578 618,593 588,597 558,602 528,608 499,615 470,625 442,636 416,651 393,672 379,698 375,727 375,758 375,788 375,818 375,849 375,879 375,909 375,939 375,970 375,1000"/>
+<polyline id="glyph-light" pathLength="1" points="1000,532 955,532 909,532 864,532 818,532 773,532 727,532 682,532 636,532 591,532 545,532 500,532 455,532 409,532 364,532 318,532 273,532 227,532 182,532 136,532 91,532 45,532 0,532 4,513 38,483 72,453 106,423 140,393 174,363 208,333 242,302 276,272 310,242 344,212 378,182 412,152 446,122 480,92 514,61 548,31 582,1 603,0 603,45 603,91 603,136 603,182 603,227 603,273 603,318 603,364 603,409 603,455 603,500 603,545 603,591 603,636 603,682 603,727 603,773 603,818 603,864 603,909 603,955 603,1000"/>
+<polyline id="glyph-life" pathLength="1" points="500,227 479,180 453,136 421,95 383,60 340,31 293,11 243,0 191,0 141,12 96,37 58,72 30,115 12,163 2,214 0,265 5,317 16,367 34,415 57,461 85,505 116,546 150,585 186,622 223,658 260,694 298,728 337,763 375,798 412,834 448,870 483,908 517,908 552,870 588,834 625,798 663,763 702,728 740,694 777,658 814,622 850,585 884,546 915,505 943,461 966,415 984,367 995,317 1000,265 998,214 988,163 970,115 942,72 904,37 859,12 809,0 757,0 707,11 660,31 617,60 579,95 547,136 521,180 500,227"/>
+<polyline id="glyph-arcane" pathLength="1" points="500,250 534,216 569,182 604,148 640,116 677,84 715,55 756,30 800,10 848,0 895,8 935,35 963,74 981,119 993,165 999,213 1000,262 996,310 988,358 973,404 950,446 916,480 872,499 824,496 778,481 736,457 696,430 658,400 622,368 586,335 551,301 517,267 483,233 449,199 414,165 378,132 342,100 304,70 264,42 222,19 176,3 128,1 84,19 50,53 27,96 12,142 4,189 0,238 1,286 7,334 19,381 37,425 65,465 105,492 152,499 200,490 244,470 285,444 323,415 360,384 396,351 431,318 466,284 500,250"/>
+<polyline id="glyph-beasts" pathLength="1" points="0,1000 17,921 35,842 52,763 70,684 87,605 104,526 122,447 139,368 156,289 174,210 191,131 209,52 224,28 237,107 250,187 263,267 276,347 288,427 301,507 314,587 327,667 339,747 352,826 365,906 378,986 394,935 412,856 429,777 447,698 464,619 481,540 499,460 516,381 533,302 551,223 568,144 586,65 602,14 615,94 628,174 641,253 653,333 666,413 679,493 692,573 704,653 717,733 730,813 743,893 756,972 771,948 789,869 806,790 824,711 841,632 858,553 876,474 893,395 910,316 928,237 945,158 963,79 980,0"/>
+<polyline id="glyph-chaos" pathLength="1" points="38,289 47,225 51,162 52,98 46,35 17,0 3,62 0,126 2,189 9,253 20,316 34,378 54,438 80,497 116,549 169,583 229,573 274,527 305,472 328,412 346,351 359,289 367,225 372,162 373,98 367,35 337,0 323,62 321,126 323,189 330,253 340,316 355,378 375,438 401,497 437,549 489,583 550,573 594,527 626,472 649,412 666,351 679,289 688,225 693,162 693,98 687,35 658,0 644,62 641,126 644,189 650,253 661,316 676,378 695,438 722,497 758,549 810,583 871,573 915,527 946,472 970,412 987,351 1000,289"/>
+</defs></svg>
+<main>
+<header><a href="ordan_tactical_plan_he.html">למדריך השילובים וסדר ההטלה</a><b dir="ltr" lang="en">ORDAN</b></header>
+<h1>מפת 28 האסכולות</h1>
+<p class="intro">מה אתם רוצים להשיג בקרב? בחרו סמל, גלו איך היריב יכול להגיב והשוו לאסכולה קרובה.</p>
+<div class="ribbon"><b>מדריך על סמך קריאת הקוד</b><span>שבע דוגמאות עוסקות ברונות על הקרקע. עוד 21 מתארות פגיעה נקייה בקליע במעבדה המקומית. הזמינות משתנה בין מצבי המשחק. הניסויים הם הצעות לבדיקה עם שחקנים.</span></div>
+<div class="menu" id="choose"><select id="picker" aria-label="בחירת אסכולה"><optgroup label="משיכות ודחיפות"><option value="telekinesis">טלקינזיס · Telekinesis</option><option value="blood">דם · Blood</option><option value="sound">צליל · Sound</option><option value="size">גודל · Size</option></optgroup><optgroup label="לשנות את מסלול הקרב"><option value="air">אוויר · Air</option><option value="levitation">ריחוף · Levitation</option><option value="gravity">כבידה · Gravity</option><option value="space">מרחב · Space</option></optgroup><optgroup label="לעצור מרדף"><option value="ice">קרח · Ice</option><option value="time">זמן · Time</option><option value="nature">טבע · Nature</option><option value="blades">להבים · Blades</option></optgroup><optgroup label="להכין את הקרקע"><option value="fire">אש · Fire</option><option value="water">מים · Water</option><option value="lightning">ברק · Lightning</option><option value="alchemy">אלכימיה · Alchemy</option></optgroup><optgroup label="להפעיל את הסביבה"><option value="earth">אדמה · Earth</option><option value="metal">מתכת · Metal</option><option value="animation">הנפשה · Animation</option><option value="necromancy">העלאה באוב · Necromancy</option></optgroup><optgroup label="להטעות ולחשוף"><option value="psychic">תודעה · Psychic</option><option value="shadow">צל · Shadow</option><option value="illusion">אשליה · Illusion</option><option value="light">אור · Light</option></optgroup><optgroup label="להחזיר את היוזמה"><option value="life">חיים · Life</option><option value="arcane">ארקני · Arcane</option><option value="beasts">חיות · Beasts</option><option value="chaos">כאוס · Chaos</option></optgroup></select><a href="#map">לכל הסמלים</a></div>
+<div class="workspace">
+<nav id="map" aria-label="האסכולות לפי מטרת ההטלה"><div class="maphead"><h2>מהלך בקרב</h2><span>הנקודה בסמל הגדול מראה היכן מתחילים</span></div>
+<div class="group"><h3>משיכות ודחיפות</h3><div class="row"><button data-id="telekinesis" style="--ink:#c765f7;--bright:#d895f9" type="button" aria-controls="panel" title="Telekinesis"><svg aria-hidden="true" viewBox="-110 -110 1220 1220"><use href="#glyph-telekinesis"/></svg><span>טלקינזיס</span></button>
+<button data-id="blood" style="--ink:#d0102a;--bright:#df5a6c" type="button" aria-controls="panel" title="Blood"><svg aria-hidden="true" viewBox="-110 -110 1220 1220"><use href="#glyph-blood"/></svg><span>דם</span></button>
+<button data-id="sound" style="--ink:#a0fff0;--bright:#bdfff5" type="button" aria-controls="panel" title="Sound"><svg aria-hidden="true" viewBox="-110 -110 1220 1220"><use href="#glyph-sound"/></svg><span>צליל</span></button>
+<button data-id="size" style="--ink:#ff9a5c;--bright:#ffb98e" type="button" aria-controls="panel" title="Size"><svg aria-hidden="true" viewBox="-110 -110 1220 1220"><use href="#glyph-size"/></svg><span>גודל</span></button>
+</div></div>
+<div class="group"><h3>לשנות את מסלול הקרב</h3><div class="row"><button data-id="air" style="--ink:#e0f9ed;--bright:#eafbf3" type="button" aria-controls="panel" title="Air"><svg aria-hidden="true" viewBox="-110 -110 1220 1220"><use href="#glyph-air"/></svg><span>אוויר</span></button>
+<button data-id="levitation" style="--ink:#e6d8ff;--bright:#eee4ff" type="button" aria-controls="panel" title="Levitation"><svg aria-hidden="true" viewBox="-110 -110 1220 1220"><use href="#glyph-levitation"/></svg><span>ריחוף</span></button>
+<button data-id="gravity" style="--ink:#3d2b66;--bright:#796d95" type="button" aria-controls="panel" title="Gravity"><svg aria-hidden="true" viewBox="-110 -110 1220 1220"><use href="#glyph-gravity"/></svg><span>כבידה</span></button>
+<button data-id="space" style="--ink:#33ffd6;--bright:#72ffe3" type="button" aria-controls="panel" title="Space"><svg aria-hidden="true" viewBox="-110 -110 1220 1220"><use href="#glyph-space"/></svg><span>מרחב</span></button>
+</div></div>
+<div class="group"><h3>לעצור מרדף</h3><div class="row"><button data-id="ice" style="--ink:#5de4fa;--bright:#8fecfc" type="button" aria-controls="panel" title="Ice"><svg aria-hidden="true" viewBox="-110 -110 1220 1220"><use href="#glyph-ice"/></svg><span>קרח</span></button>
+<button data-id="time" style="--ink:#ffd27a;--bright:#ffe0a3" type="button" aria-controls="panel" title="Time"><svg aria-hidden="true" viewBox="-110 -110 1220 1220"><use href="#glyph-time"/></svg><span>זמן</span></button>
+<button data-id="nature" style="--ink:#4caf50;--bright:#83c886" type="button" aria-controls="panel" title="Nature"><svg aria-hidden="true" viewBox="-110 -110 1220 1220"><use href="#glyph-nature"/></svg><span>טבע</span></button>
+<button data-id="blades" style="--ink:#fff096;--bright:#fff5b7" type="button" aria-controls="panel" title="Blades"><svg aria-hidden="true" viewBox="-110 -110 1220 1220"><use href="#glyph-blades"/></svg><span>להבים</span></button>
+</div></div>
+<div class="group"><h3>להכין את הקרקע</h3><div class="row"><button data-id="fire" style="--ink:#f37c1b;--bright:#f7a562" type="button" aria-controls="panel" title="Fire"><svg aria-hidden="true" viewBox="-110 -110 1220 1220"><use href="#glyph-fire"/></svg><span>אש</span></button>
+<button data-id="water" style="--ink:#1049c1;--bright:#5a81d4" type="button" aria-controls="panel" title="Water"><svg aria-hidden="true" viewBox="-110 -110 1220 1220"><use href="#glyph-water"/></svg><span>מים</span></button>
+<button data-id="lightning" style="--ink:#fff04a;--bright:#fff582" type="button" aria-controls="panel" title="Lightning"><svg aria-hidden="true" viewBox="-110 -110 1220 1220"><use href="#glyph-lightning"/></svg><span>ברק</span></button>
+<button data-id="alchemy" style="--ink:#e0a030;--bright:#eabd70" type="button" aria-controls="panel" title="Alchemy"><svg aria-hidden="true" viewBox="-110 -110 1220 1220"><use href="#glyph-alchemy"/></svg><span>אלכימיה</span></button>
+</div></div>
+<div class="group"><h3>להפעיל את הסביבה</h3><div class="row"><button data-id="earth" style="--ink:#86643f;--bright:#ab947a" type="button" aria-controls="panel" title="Earth"><svg aria-hidden="true" viewBox="-110 -110 1220 1220"><use href="#glyph-earth"/></svg><span>אדמה</span></button>
+<button data-id="metal" style="--ink:#9fb3c8;--bright:#bdcbd9" type="button" aria-controls="panel" title="Metal"><svg aria-hidden="true" viewBox="-110 -110 1220 1220"><use href="#glyph-metal"/></svg><span>מתכת</span></button>
+<button data-id="animation" style="--ink:#d08050;--bright:#dfa786" type="button" aria-controls="panel" title="Animation"><svg aria-hidden="true" viewBox="-110 -110 1220 1220"><use href="#glyph-animation"/></svg><span>הנפשה</span></button>
+<button data-id="necromancy" style="--ink:#7dff9a;--bright:#a5ffb9" type="button" aria-controls="panel" title="Necromancy"><svg aria-hidden="true" viewBox="-110 -110 1220 1220"><use href="#glyph-necromancy"/></svg><span>העלאה באוב</span></button>
+</div></div>
+<div class="group"><h3>להטעות ולחשוף</h3><div class="row"><button data-id="psychic" style="--ink:#ff7ad9;--bright:#ffa3e5" type="button" aria-controls="panel" title="Psychic"><svg aria-hidden="true" viewBox="-110 -110 1220 1220"><use href="#glyph-psychic"/></svg><span>תודעה</span></button>
+<button data-id="shadow" style="--ink:#5b4a8a;--bright:#8e82ae" type="button" aria-controls="panel" title="Shadow"><svg aria-hidden="true" viewBox="-110 -110 1220 1220"><use href="#glyph-shadow"/></svg><span>צל</span></button>
+<button data-id="illusion" style="--ink:#c0a0ff;--bright:#d3bdff" type="button" aria-controls="panel" title="Illusion"><svg aria-hidden="true" viewBox="-110 -110 1220 1220"><use href="#glyph-illusion"/></svg><span>אשליה</span></button>
+<button data-id="light" style="--ink:#fffbe0;--bright:#fffcea" type="button" aria-controls="panel" title="Light"><svg aria-hidden="true" viewBox="-110 -110 1220 1220"><use href="#glyph-light"/></svg><span>אור</span></button>
+</div></div>
+<div class="group"><h3>להחזיר את היוזמה</h3><div class="row"><button data-id="life" style="--ink:#5dff5d;--bright:#8fff8f" type="button" aria-controls="panel" title="Life"><svg aria-hidden="true" viewBox="-110 -110 1220 1220"><use href="#glyph-life"/></svg><span>חיים</span></button>
+<button data-id="arcane" style="--ink:#ffffff;--bright:#ffffff" type="button" aria-controls="panel" title="Arcane"><svg aria-hidden="true" viewBox="-110 -110 1220 1220"><use href="#glyph-arcane"/></svg><span>ארקני</span></button>
+<button data-id="beasts" style="--ink:#a0522d;--bright:#bd886e" type="button" aria-controls="panel" title="Beasts"><svg aria-hidden="true" viewBox="-110 -110 1220 1220"><use href="#glyph-beasts"/></svg><span>חיות</span></button>
+<button data-id="chaos" style="--ink:#ff00aa;--bright:#ff4fc4" type="button" aria-controls="panel" title="Chaos"><svg aria-hidden="true" viewBox="-110 -110 1220 1220"><use href="#glyph-chaos"/></svg><span>כאוס</span></button>
+</div></div>
+</nav>
+<div id="panel" role="region" aria-label="תפקיד האסכולה" tabindex="-1">
+<article id="role-telekinesis" style="--ink:#c765f7;--bright:#d895f9" data-name="טלקינזיס" aria-labelledby="title-telekinesis">
+<div class="hero"><div><small>רונה על הקרקע</small><h2 id="title-telekinesis">טלקינזיס <bdi lang="en">Telekinesis</bdi></h2><strong>לתפוס ולהשליך ברגע הנכון</strong></div>
+<svg class="seal" aria-label="סמל טלקינזיס. הנקודה מסמנת את התחלת הציור" role="img" viewBox="-390 -390 1780 1780">
+<g fill="none" stroke="currentColor"><circle cx="500" cy="500" r="805" stroke-width="10" opacity=".48"/><circle cx="500" cy="500" r="745" stroke-dasharray="9 56" stroke-width="33" opacity=".43"/><path stroke-width="8" opacity=".3" d="M500 -363 1363 500 500 1363 -363 500Z"/><use href="#glyph-telekinesis"/></g>
+<circle cx="910" cy="213" r="65" fill="#fff5db" stroke="#142033" stroke-width="22"/></svg></div>
+<section><h3>מה קורה בקוד</h3><p>הרונה תולה את היריב בקרסול ואז משליכה אותו. מכה ביריב בזמן התלייה מפילה אותו מוקדם ומבטלת את ההטלה.</p><h3>איך היריב יכול להגיב</h3><p>צאו מהמעגל כשהוא נדלק. זכרו שמכה בקוסם התלוי מבטלת את הזריקה, אך עדיין עלולה לפצוע אותו.</p></section>
+<section class="compare"><h3>מה ההבדל לעומת דם?</h3><p>דם מקרב את היריב אל המטיל. כאן יש רגע תלוי באוויר שבו מכה נוספת עלולה לקלקל את המהלך.</p><button type="button" data-pair="blood" aria-controls="panel">להשוואה עם דם <span aria-hidden="true">←</span></button></section>
+<section class="test"><h3>ניסוי מוצע בכיתה</h3><p>תלו את אותו קוסם בשני הסבבים.</p>
+<div class="versus"><span><b>א</b>מניחים לו להתנדנד</span><span><b>ב</b>פוגעים בו בעודו תלוי</span></div><p>האם מי שניסה לעזור למטיל דווקא הציל את היריב מהטיסה?</p></section>
+</article>
+<article id="role-blood" style="--ink:#d0102a;--bright:#df5a6c" data-name="דם" aria-labelledby="title-blood">
+<div class="hero"><div><small>קליע במעבדה המקומית</small><h2 id="title-blood">דם <bdi lang="en">Blood</bdi></h2><strong>לצמצם מרחק גם כשפצועים</strong></div>
+<svg class="seal" aria-label="סמל דם. הנקודה מסמנת את התחלת הציור" role="img" viewBox="-390 -390 1780 1780">
+<g fill="none" stroke="currentColor"><circle cx="500" cy="500" r="805" stroke-width="10" opacity=".48"/><circle cx="500" cy="500" r="745" stroke-dasharray="9 56" stroke-width="33" opacity=".43"/><path stroke-width="8" opacity=".3" d="M500 -363 1363 500 500 1363 -363 500Z"/><use href="#glyph-blood"/></g>
+<circle cx="320" cy="0" r="65" fill="#fff5db" stroke="#142033" stroke-width="22"/></svg></div>
+<section><h3>מה קורה בקוד</h3><p>משיכת הקליע אל המטיל מתחזקת ככל שחסר למטיל יותר דם.</p><h3>איך היריב יכול להגיב</h3><p>עמדו מאחורי מחסה. אם המטיל כבר פצוע, שמרו על מרחק נוסף.</p></section>
+<section class="compare"><h3>מה ההבדל לעומת טלקינזיס?</h3><p>כוח המשיכה כאן תלוי במצב המטיל. בטלקינזיס הקרסול נתפס גם כשהמטיל בריא.</p><button type="button" data-pair="telekinesis" aria-controls="panel">להשוואה עם טלקינזיס <span aria-hidden="true">←</span></button></section>
+<section class="test"><h3>ניסוי מוצע בכיתה</h3><p>פגעו מאותו מרחק ובאותו מקום בגוף.</p>
+<div class="versus"><span><b>א</b>למטיל לא חסר דם</span><span><b>ב</b>למטיל חסר דם</span></div><p>באיזה סבב היריב מתקרב עד שנדמה שהוא בא לבקש חיבוק?</p></section>
+</article>
+<article id="role-sound" style="--ink:#a0fff0;--bright:#bdfff5" data-name="צליל" aria-labelledby="title-sound">
+<div class="hero"><div><small>קליע במעבדה המקומית</small><h2 id="title-sound">צליל <bdi lang="en">Sound</bdi></h2><strong>להזיז יריב גם בהחטאה קרובה</strong></div>
+<svg class="seal" aria-label="סמל צליל. הנקודה מסמנת את התחלת הציור" role="img" viewBox="-390 -390 1780 1780">
+<g fill="none" stroke="currentColor"><circle cx="500" cy="500" r="805" stroke-width="10" opacity=".48"/><circle cx="500" cy="500" r="745" stroke-dasharray="9 56" stroke-width="33" opacity=".43"/><path stroke-width="8" opacity=".3" d="M500 -363 1363 500 500 1363 -363 500Z"/><use href="#glyph-sound"/></g>
+<circle cx="139" cy="213" r="65" fill="#fff5db" stroke="#142033" stroke-width="22"/></svg></div>
+<section><h3>מה קורה בקוד</h3><p>קליע שנוחת סמוך ליריב יכול לדחוף אותו החוצה מנקודת הפגיעה אם הדרך ביניהם פנויה.</p><h3>איך היריב יכול להגיב</h3><p>הכניסו עמוד בין מקום הנחיתה לגוף או התרחקו מהפגיעה.</p></section>
+<section class="compare"><h3>מה ההבדל לעומת אוויר?</h3><p>צליל מאפשר לבחור את כיוון ההדיפה דרך מקום הנחיתה. רונת אוויר מקפיצה כלפי מעלה.</p><button type="button" data-pair="air" aria-controls="panel">להשוואה עם אוויר <span aria-hidden="true">←</span></button></section>
+<section class="test"><h3>ניסוי מוצע בכיתה</h3><p>העמידו קוסם על קו ישר והחטיאו במרחק קבוע.</p>
+<div class="versus"><span><b>א</b>נוחתים מימין</span><span><b>ב</b>נוחתים משמאל</span></div><p>האם אפשר לגרום לו לרקוד מצד לצד בלי לפגוע בו ישירות?</p></section>
+</article>
+<article id="role-size" style="--ink:#ff9a5c;--bright:#ffb98e" data-name="גודל" aria-labelledby="title-size">
+<div class="hero"><div><small>קליע במעבדה המקומית</small><h2 id="title-size">גודל <bdi lang="en">Size</bdi></h2><strong>להרים דרך פגיעה באיבר קל</strong></div>
+<svg class="seal" aria-label="סמל גודל. הנקודה מסמנת את התחלת הציור" role="img" viewBox="-390 -390 1780 1780">
+<g fill="none" stroke="currentColor"><circle cx="500" cy="500" r="805" stroke-width="10" opacity=".48"/><circle cx="500" cy="500" r="745" stroke-dasharray="9 56" stroke-width="33" opacity=".43"/><path stroke-width="8" opacity=".3" d="M500 -363 1363 500 500 1363 -363 500Z"/><use href="#glyph-size"/></g>
+<circle cx="787" cy="0" r="65" fill="#fff5db" stroke="#142033" stroke-width="22"/></svg></div>
+<section><h3>מה קורה בקוד</h3><p>ככל שהאיבר שנפגע קל יותר ביחס לגו, הקליע יכול להעניק לגוף דחיפה גדולה יותר למעלה.</p><h3>איך היריב יכול להגיב</h3><p>היצמדו למחסה נמוך מעל הראש שמגביל את ההרמה.</p></section>
+<section class="compare"><h3>מה ההבדל לעומת ריחוף?</h3><p>כאן בחירת האיבר משנה את עוצמת ההרמה. בריחוף חשובה מהירות הנפילה.</p><button type="button" data-pair="levitation" aria-controls="panel">להשוואה עם ריחוף <span aria-hidden="true">←</span></button></section>
+<section class="test"><h3>ניסוי מוצע בכיתה</h3><p>עמדו באותו מקום מתחת לשמיים פתוחים.</p>
+<div class="versus"><span><b>א</b>מכוונים למרכז הגו</span><span><b>ב</b>מכוונים לאמה</span></div><p>האם הרמת יד בכיתה יכולה להקפיץ את כל הקוסם?</p></section>
+</article>
+<article id="role-air" style="--ink:#e0f9ed;--bright:#eafbf3" data-name="אוויר" aria-labelledby="title-air">
+<div class="hero"><div><small>רונה על הקרקע</small><h2 id="title-air">אוויר <bdi lang="en">Air</bdi></h2><strong>לשגר למעלה מי שדורך במעבר</strong></div>
+<svg class="seal" aria-label="סמל אוויר. הנקודה מסמנת את התחלת הציור" role="img" viewBox="-390 -390 1780 1780">
+<g fill="none" stroke="currentColor"><circle cx="500" cy="500" r="805" stroke-width="10" opacity=".48"/><circle cx="500" cy="500" r="745" stroke-dasharray="9 56" stroke-width="33" opacity=".43"/><path stroke-width="8" opacity=".3" d="M500 -363 1363 500 500 1363 -363 500Z"/><use href="#glyph-air"/></g>
+<circle cx="468" cy="522" r="65" fill="#fff5db" stroke="#142033" stroke-width="22"/></svg></div>
+<section><h3>מה קורה בקוד</h3><p>הרונה יוצרת זרם עולה ומשגרת את מי שרגליו במעגל כשהוא מתפרץ.</p><h3>איך היריב יכול להגיב</h3><p>כוונו את מחסום ההגנה כלפי מטה לפני שהרונה מתפרצת.</p></section>
+<section class="compare"><h3>מה ההבדל לעומת ריחוף?</h3><p>אוויר ממתין לצעד על הקרקע. ריחוף יכול לתפוס את היריב גם בנפילה.</p><button type="button" data-pair="levitation" aria-controls="panel">להשוואה עם ריחוף <span aria-hidden="true">←</span></button></section>
+<section class="test"><h3>ניסוי מוצע בכיתה</h3><p>עברו על אותה רונה ומאותו כיוון.</p>
+<div class="versus"><span><b>א</b>ללא מחסום</span><span><b>ב</b>מחסום מכוון לרצפה</span></div><p>באיזה סבב הקוסם כמעט מצליח לנקות את התקרה עם הכובע?</p></section>
+</article>
+<article id="role-levitation" style="--ink:#e6d8ff;--bright:#eee4ff" data-name="ריחוף" aria-labelledby="title-levitation">
+<div class="hero"><div><small>קליע במעבדה המקומית</small><h2 id="title-levitation">ריחוף <bdi lang="en">Levitation</bdi></h2><strong>לתפוס יריב בדרך למטה</strong></div>
+<svg class="seal" aria-label="סמל ריחוף. הנקודה מסמנת את התחלת הציור" role="img" viewBox="-390 -390 1780 1780">
+<g fill="none" stroke="currentColor"><circle cx="500" cy="500" r="805" stroke-width="10" opacity=".48"/><circle cx="500" cy="500" r="745" stroke-dasharray="9 56" stroke-width="33" opacity=".43"/><path stroke-width="8" opacity=".3" d="M500 -363 1363 500 500 1363 -363 500Z"/><use href="#glyph-levitation"/></g>
+<circle cx="13" cy="1000" r="65" fill="#fff5db" stroke="#142033" stroke-width="22"/></svg></div>
+<section><h3>מה קורה בקוד</h3><p>פגיעת הקליע מוסיפה דחיפה למעלה. כשהיריב כבר נופל, חלק מהדחיפה מפצה על הנפילה.</p><h3>איך היריב יכול להגיב</h3><p>עברו מתחת לתקרה נמוכה שמונעת את הדחיפה כלפי מעלה.</p></section>
+<section class="compare"><h3>מה ההבדל לעומת כבידה?</h3><p>ריחוף מפריע לנחיתה. כבידה מאיצה אותה.</p><button type="button" data-pair="gravity" aria-controls="panel">להשוואה עם כבידה <span aria-hidden="true">←</span></button></section>
+<section class="test"><h3>ניסוי מוצע בכיתה</h3><p>פגעו באותו איבר בשיא הגובה של קפיצה או מעט אחריו.</p>
+<div class="versus"><span><b>א</b>בפסגת הקפיצה</span><span><b>ב</b>בדרך למטה</span></div><p>האם הקוסם שכבר התכונן לנחות מקבל עוד תור באוויר?</p></section>
+</article>
+<article id="role-gravity" style="--ink:#3d2b66;--bright:#796d95" data-name="כבידה" aria-labelledby="title-gravity">
+<div class="hero"><div><small>קליע במעבדה המקומית</small><h2 id="title-gravity">כבידה <bdi lang="en">Gravity</bdi></h2><strong>למשוך אל נקודת נחיתה</strong></div>
+<svg class="seal" aria-label="סמל כבידה. הנקודה מסמנת את התחלת הציור" role="img" viewBox="-390 -390 1780 1780">
+<g fill="none" stroke="currentColor"><circle cx="500" cy="500" r="805" stroke-width="10" opacity=".48"/><circle cx="500" cy="500" r="745" stroke-dasharray="9 56" stroke-width="33" opacity=".43"/><path stroke-width="8" opacity=".3" d="M500 -363 1363 500 500 1363 -363 500Z"/><use href="#glyph-gravity"/></g>
+<circle cx="0" cy="0" r="65" fill="#fff5db" stroke="#142033" stroke-width="22"/></svg></div>
+<section><h3>מה קורה בקוד</h3><p>קליע שנוחת קרוב יכול למשוך את היריב לעבר נקודת הפגיעה. פגיעה ישירה דוחפת מטה ובולמת תנועה.</p><h3>איך היריב יכול להגיב</h3><p>צאו מאזור הפגיעה או הסתתרו מאחורי מחסה שחוצץ ביניכם לבין הקרקע שנפגעה.</p></section>
+<section class="compare"><h3>מה ההבדל לעומת צליל?</h3><p>כבידה מושכת פנימה וצליל הודף החוצה מאותה נקודה.</p><button type="button" data-pair="sound" aria-controls="panel">להשוואה עם צליל <span aria-hidden="true">←</span></button></section>
+<section class="test"><h3>ניסוי מוצע בכיתה</h3><p>כוונו לאותו כתם ליד שולחן המורה.</p>
+<div class="versus"><span><b>א</b>היריב קרוב לכתם</span><span><b>ב</b>היריב רחוק מהכתם</span></div><p>האם אפשר להזמין קוסם ללוח בלי לקרוא בשמו?</p></section>
+</article>
+<article id="role-space" style="--ink:#33ffd6;--bright:#72ffe3" data-name="מרחב" aria-labelledby="title-space">
+<div class="hero"><div><small>קליע במעבדה המקומית</small><h2 id="title-space">מרחב <bdi lang="en">Space</bdi></h2><strong>לפתוח זווית ירי חדשה</strong></div>
+<svg class="seal" aria-label="סמל מרחב. הנקודה מסמנת את התחלת הציור" role="img" viewBox="-390 -390 1780 1780">
+<g fill="none" stroke="currentColor"><circle cx="500" cy="500" r="805" stroke-width="10" opacity=".48"/><circle cx="500" cy="500" r="745" stroke-dasharray="9 56" stroke-width="33" opacity=".43"/><path stroke-width="8" opacity=".3" d="M500 -363 1363 500 500 1363 -363 500Z"/><use href="#glyph-space"/></g>
+<circle cx="0" cy="0" r="65" fill="#fff5db" stroke="#142033" stroke-width="22"/></svg></div>
+<section><h3>מה קורה בקוד</h3><p>שתי פגיעות נקיות בקרקע מתאימה יכולות לחבר שערים. קליע שחוצה שער יכול לצאת מהפתח האחר.</p><h3>איך היריב יכול להגיב</h3><p>חסמו את היציאה או פזרו את השער בקליע ארקני שפוגע בקרקע סמוך אליו.</p></section>
+<section class="compare"><h3>מה ההבדל לעומת ארקני?</h3><p>מרחב פותח נתיב לקליע. ארקני יכול לסגור את הנתיב הזה.</p><button type="button" data-pair="arcane" aria-controls="panel">להשוואה עם ארקני <span aria-hidden="true">←</span></button></section>
+<section class="test"><h3>ניסוי מוצע בכיתה</h3><p>העבירו קליע דרך אותו זוג שערים.</p>
+<div class="versus"><span><b>א</b>היציאה פנויה</span><span><b>ב</b>קיר חוסם את היציאה</span></div><p>האם הקיצור המבריק נתקע בקיר של הכיתה?</p></section>
+</article>
+<article id="role-ice" style="--ink:#5de4fa;--bright:#8fecfc" data-name="קרח" aria-labelledby="title-ice">
+<div class="hero"><div><small>רונה על הקרקע</small><h2 id="title-ice">קרח <bdi lang="en">Ice</bdi></h2><strong>לקבע את הרגליים</strong></div>
+<svg class="seal" aria-label="סמל קרח. הנקודה מסמנת את התחלת הציור" role="img" viewBox="-390 -390 1780 1780">
+<g fill="none" stroke="currentColor"><circle cx="500" cy="500" r="805" stroke-width="10" opacity=".48"/><circle cx="500" cy="500" r="745" stroke-dasharray="9 56" stroke-width="33" opacity=".43"/><path stroke-width="8" opacity=".3" d="M500 -363 1363 500 500 1363 -363 500Z"/><use href="#glyph-ice"/></g>
+<circle cx="494" cy="40" r="65" fill="#fff5db" stroke="#142033" stroke-width="22"/></svg></div>
+<section><h3>מה קורה בקוד</h3><p>הרונה מקפיאה את הנעליים לרצפה ומונעת צעדים והתחמקות עד שהאחיזה נשברת או מסתיימת.</p><h3>איך היריב יכול להגיב</h3><p>הגנו כלפי מטה כדי לקצר את האחיזה או קפצו מחוץ לסימון בזמן האזהרה.</p></section>
+<section class="compare"><h3>מה ההבדל לעומת זמן?</h3><p>קרח תופס את הרגליים גם בעמידה. זמן מורגש במיוחד כשכבר יש מהירות לבלום.</p><button type="button" data-pair="time" aria-controls="panel">להשוואה עם זמן <span aria-hidden="true">←</span></button></section>
+<section class="test"><h3>ניסוי מוצע בכיתה</h3><p>נסו להגיע אל הקצה השני של אותה רונה.</p>
+<div class="versus"><span><b>א</b>בצעד רגיל</span><span><b>ב</b>בקפיצה מעליה</span></div><p>מי מגיע לשיעור ומי נשאר תקוע בכניסה?</p></section>
+</article>
+<article id="role-time" style="--ink:#ffd27a;--bright:#ffe0a3" data-name="זמן" aria-labelledby="title-time">
+<div class="hero"><div><small>קליע במעבדה המקומית</small><h2 id="title-time">זמן <bdi lang="en">Time</bdi></h2><strong>לבלום יריב בתנופה</strong></div>
+<svg class="seal" aria-label="סמל זמן. הנקודה מסמנת את התחלת הציור" role="img" viewBox="-390 -390 1780 1780">
+<g fill="none" stroke="currentColor"><circle cx="500" cy="500" r="805" stroke-width="10" opacity=".48"/><circle cx="500" cy="500" r="745" stroke-dasharray="9 56" stroke-width="33" opacity=".43"/><path stroke-width="8" opacity=".3" d="M500 -363 1363 500 500 1363 -363 500Z"/><use href="#glyph-time"/></g>
+<circle cx="0" cy="29" r="65" fill="#fff5db" stroke="#142033" stroke-width="22"/></svg></div>
+<section><h3>מה קורה בקוד</h3><p>הקליע מפעיל כוח נגד כיוון התנועה האופקית הנוכחית של היריב.</p><h3>איך היריב יכול להגיב</h3><p>עצרו רגע לפני הפגיעה כדי לצמצם את הבלימה.</p></section>
+<section class="compare"><h3>מה ההבדל לעומת טבע?</h3><p>זמן מפחית מהירות אופקית. טבע מוסיף גם דחיפה קלה מטה.</p><button type="button" data-pair="nature" aria-controls="panel">להשוואה עם טבע <span aria-hidden="true">←</span></button></section>
+<section class="test"><h3>ניסוי מוצע בכיתה</h3><p>פגעו בגו על אותו סימון באמצע המסדרון.</p>
+<div class="versus"><span><b>א</b>היריב עומד</span><span><b>ב</b>היריב רץ קדימה</span></div><p>האם מי שמיהר לשיעור מרגיש כאילו שכח איך רצים?</p></section>
+</article>
+<article id="role-nature" style="--ink:#4caf50;--bright:#83c886" data-name="טבע" aria-labelledby="title-nature">
+<div class="hero"><div><small>קליע במעבדה המקומית</small><h2 id="title-nature">טבע <bdi lang="en">Nature</bdi></h2><strong>לקטוע הסתערות סמוך לקרקע</strong></div>
+<svg class="seal" aria-label="סמל טבע. הנקודה מסמנת את התחלת הציור" role="img" viewBox="-390 -390 1780 1780">
+<g fill="none" stroke="currentColor"><circle cx="500" cy="500" r="805" stroke-width="10" opacity=".48"/><circle cx="500" cy="500" r="745" stroke-dasharray="9 56" stroke-width="33" opacity=".43"/><path stroke-width="8" opacity=".3" d="M500 -363 1363 500 500 1363 -363 500Z"/><use href="#glyph-nature"/></g>
+<circle cx="0" cy="0" r="65" fill="#fff5db" stroke="#142033" stroke-width="22"/></svg></div>
+<section><h3>מה קורה בקוד</h3><p>פגיעה ישירה מתנגדת לריצה ומוסיפה דחיפה קלה כלפי מטה. פגיעה סמוכה יכולה לפעול נגד כיוון התנועה.</p><h3>איך היריב יכול להגיב</h3><p>האטו לפני הפגיעה. מול פגיעה סמוכה, מחסה יכול לעצור את ההשפעה.</p></section>
+<section class="compare"><h3>מה ההבדל לעומת זמן?</h3><p>שתי האסכולות בולמות תנועה. לטבע יש גם דחיפה קלה כלפי מטה, וייתכן שקשה להרגיש בה.</p><button type="button" data-pair="time" aria-controls="panel">להשוואה עם זמן <span aria-hidden="true">←</span></button></section>
+<section class="test"><h3>ניסוי מוצע בכיתה</h3><p>תנו לקוסם לחצות את אותו קו בריצה קבועה.</p>
+<div class="versus"><span><b>א</b>פגיעה ישירה</span><span><b>ב</b>נחיתה לצד הרגליים</span></div><p>האם אפשר לגרום לו לפספס את הפעמון גם כשהקליע מפספס אותו?</p></section>
+</article>
+<article id="role-blades" style="--ink:#fff096;--bright:#fff5b7" data-name="להבים" aria-labelledby="title-blades">
+<div class="hero"><div><small>רונה על הקרקע</small><h2 id="title-blades">להבים <bdi lang="en">Blades</bdi></h2><strong>לפגוע בצעד הבא</strong></div>
+<svg class="seal" aria-label="סמל להבים. הנקודה מסמנת את התחלת הציור" role="img" viewBox="-390 -390 1780 1780">
+<g fill="none" stroke="currentColor"><circle cx="500" cy="500" r="805" stroke-width="10" opacity=".48"/><circle cx="500" cy="500" r="745" stroke-dasharray="9 56" stroke-width="33" opacity=".43"/><path stroke-width="8" opacity=".3" d="M500 -363 1363 500 500 1363 -363 500Z"/><use href="#glyph-blades"/></g>
+<circle cx="999" cy="1000" r="65" fill="#fff5db" stroke="#142033" stroke-width="22"/></svg></div>
+<section><h3>מה קורה בקוד</h3><p>הרונה חותכת בגובה השוקיים. פגיעה ברגל יכולה להקשות על המשך ההליכה.</p><h3>איך היריב יכול להגיב</h3><p>הוציאו את שתי הרגליים מהמעגל כשהוא נדלק.</p></section>
+<section class="compare"><h3>מה ההבדל לעומת קרח?</h3><p>קרח מקבע בנקודה אחת. כאן כדאי לבדוק את ההליכה גם אחרי היציאה מהמעגל.</p><button type="button" data-pair="ice" aria-controls="panel">להשוואה עם קרח <span aria-hidden="true">←</span></button></section>
+<section class="test"><h3>ניסוי מוצע בכיתה</h3><p>עברו באותו מסלול והמשיכו לעבר הדלת.</p>
+<div class="versus"><span><b>א</b>דורכים בזמן ההתפרצות</span><span><b>ב</b>מדלגים בזמן ההתפרצות</span></div><p>מי נשאר עם צעד של ברווז בדרך לדלת?</p></section>
+</article>
+<article id="role-fire" style="--ink:#f37c1b;--bright:#f7a562" data-name="אש" aria-labelledby="title-fire">
+<div class="hero"><div><small>רונה על הקרקע</small><h2 id="title-fire">אש <bdi lang="en">Fire</bdi></h2><strong>להצית את שולי הגלימה</strong></div>
+<svg class="seal" aria-label="סמל אש. הנקודה מסמנת את התחלת הציור" role="img" viewBox="-390 -390 1780 1780">
+<g fill="none" stroke="currentColor"><circle cx="500" cy="500" r="805" stroke-width="10" opacity=".48"/><circle cx="500" cy="500" r="745" stroke-dasharray="9 56" stroke-width="33" opacity=".43"/><path stroke-width="8" opacity=".3" d="M500 -363 1363 500 500 1363 -363 500Z"/><use href="#glyph-fire"/></g>
+<circle cx="0" cy="990" r="65" fill="#fff5db" stroke="#142033" stroke-width="22"/></svg></div>
+<section><h3>מה קורה בקוד</h3><p>הלהבה מהרונה עולה מהרגליים. שולי גלימה יבשים יכולים להתלקח, ובד רטוב מגיב אחרת לחום.</p><h3>איך היריב יכול להגיב</h3><p>הרטיבו את הגלימה לפני המעבר או צאו מהסימון בזמן האזהרה.</p></section>
+<section class="compare"><h3>מה ההבדל לעומת מים?</h3><p>שניהם מרימים מלמטה. אש משאירה בעירה ומים משאירים שלולית חלקה.</p><button type="button" data-pair="water" aria-controls="panel">להשוואה עם מים <span aria-hidden="true">←</span></button></section>
+<section class="test"><h3>ניסוי מוצע בכיתה</h3><p>עברו באותה רונת אש עם אותה גלימה.</p>
+<div class="versus"><span><b>א</b>שוליים יבשים</span><span><b>ב</b>שוליים רטובים</span></div><p>מי יוצא עם עשן מהגלימה ומי עם אמבט אדים?</p></section>
+</article>
+<article id="role-water" style="--ink:#1049c1;--bright:#5a81d4" data-name="מים" aria-labelledby="title-water">
+<div class="hero"><div><small>רונה על הקרקע</small><h2 id="title-water">מים <bdi lang="en">Water</bdi></h2><strong>להפוך מעבר למשטח חלק</strong></div>
+<svg class="seal" aria-label="סמל מים. הנקודה מסמנת את התחלת הציור" role="img" viewBox="-390 -390 1780 1780">
+<g fill="none" stroke="currentColor"><circle cx="500" cy="500" r="805" stroke-width="10" opacity=".48"/><circle cx="500" cy="500" r="745" stroke-dasharray="9 56" stroke-width="33" opacity=".43"/><path stroke-width="8" opacity=".3" d="M500 -363 1363 500 500 1363 -363 500Z"/><use href="#glyph-water"/></g>
+<circle cx="0" cy="187" r="65" fill="#fff5db" stroke="#142033" stroke-width="22"/></svg></div>
+<section><h3>מה קורה בקוד</h3><p>הסילון מרים את היריב מכפות הרגליים ומותיר שלולית חלקה שמרטיבה גם את מי שנכנס אחריו.</p><h3>איך היריב יכול להגיב</h3><p>עקפו את השלולית גם אחרי שהסילון נעלם.</p></section>
+<section class="compare"><h3>מה ההבדל לעומת קרח?</h3><p>מים מקשים לשמור על אחיזה. קרח יכול לנעול את הנעליים במקום.</p><button type="button" data-pair="ice" aria-controls="panel">להשוואה עם קרח <span aria-hidden="true">←</span></button></section>
+<section class="test"><h3>ניסוי מוצע בכיתה</h3><p>הפעילו רונה והכניסו תלמיד שני אחרי הסילון.</p>
+<div class="versus"><span><b>א</b>דרך השלולית</span><span><b>ב</b>לצד השלולית</span></div><p>מי מהתלמידים נסחף מעבר לשורה שלו?</p></section>
+</article>
+<article id="role-lightning" style="--ink:#fff04a;--bright:#fff582" data-name="ברק" aria-labelledby="title-lightning">
+<div class="hero"><div><small>קליע במעבדה המקומית</small><h2 id="title-lightning">ברק <bdi lang="en">Lightning</bdi></h2><strong>להעביר מטען בין איברים רטובים</strong></div>
+<svg class="seal" aria-label="סמל ברק. הנקודה מסמנת את התחלת הציור" role="img" viewBox="-390 -390 1780 1780">
+<g fill="none" stroke="currentColor"><circle cx="500" cy="500" r="805" stroke-width="10" opacity=".48"/><circle cx="500" cy="500" r="745" stroke-dasharray="9 56" stroke-width="33" opacity=".43"/><path stroke-width="8" opacity=".3" d="M500 -363 1363 500 500 1363 -363 500Z"/><use href="#glyph-lightning"/></g>
+<circle cx="0" cy="0" r="65" fill="#fff5db" stroke="#142033" stroke-width="22"/></svg></div>
+<section><h3>מה קורה בקוד</h3><p>פגיעה באיבר רטוב יכולה לחלק חלק מהמטען בין איברים רטובים נוספים.</p><h3>איך היריב יכול להגיב</h3><p>צאו מהשלולית והמתינו להתייבשות לפני שתיחשפו.</p></section>
+<section class="compare"><h3>מה ההבדל לעומת אלכימיה?</h3><p>ברק מנצל חיבור בין חלקים רטובים. אלכימיה ממירה רטיבות לקור במקום הפגיעה.</p><button type="button" data-pair="alchemy" aria-controls="panel">להשוואה עם אלכימיה <span aria-hidden="true">←</span></button></section>
+<section class="test"><h3>ניסוי מוצע בכיתה</h3><p>כוונו לאותה אמה רטובה בשני הסבבים.</p>
+<div class="versus"><span><b>א</b>רק האמה רטובה</span><span><b>ב</b>גם הרגליים רטובות</span></div><p>האם גם הנעליים משתתפות בשיעור חשמל?</p></section>
+</article>
+<article id="role-alchemy" style="--ink:#e0a030;--bright:#eabd70" data-name="אלכימיה" aria-labelledby="title-alchemy">
+<div class="hero"><div><small>קליע במעבדה המקומית</small><h2 id="title-alchemy">אלכימיה <bdi lang="en">Alchemy</bdi></h2><strong>לנצל את מצב הבד והגוף</strong></div>
+<svg class="seal" aria-label="סמל אלכימיה. הנקודה מסמנת את התחלת הציור" role="img" viewBox="-390 -390 1780 1780">
+<g fill="none" stroke="currentColor"><circle cx="500" cy="500" r="805" stroke-width="10" opacity=".48"/><circle cx="500" cy="500" r="745" stroke-dasharray="9 56" stroke-width="33" opacity=".43"/><path stroke-width="8" opacity=".3" d="M500 -363 1363 500 500 1363 -363 500Z"/><use href="#glyph-alchemy"/></g>
+<circle cx="726" cy="109" r="65" fill="#fff5db" stroke="#142033" stroke-width="22"/></svg></div>
+<section><h3>מה קורה בקוד</h3><p>הקליע מרטיב איבר יבש. כשהאיבר כבר רטוב, הקליע מפחית רטיבות ומוסיף קור.</p><h3>איך היריב יכול להגיב</h3><p>הגנו במיוחד על האיבר שכבר נרטב או הסתתרו עד שיתייבש.</p></section>
+<section class="compare"><h3>מה ההבדל לעומת ברק?</h3><p>כאן אותו לחש מגיב אחרת באותה נקודה. ברק מעביר מטען גם לאיברים רטובים אחרים.</p><button type="button" data-pair="lightning" aria-controls="panel">להשוואה עם ברק <span aria-hidden="true">←</span></button></section>
+<section class="test"><h3>ניסוי מוצע בכיתה</h3><p>כוונו לאותו שרוול ובאותו מרחק.</p>
+<div class="versus"><span><b>א</b>השרוול יבש</span><span><b>ב</b>השרוול רטוב</span></div><p>האם השיעור נגמר בכביסה או בקירור?</p></section>
+</article>
+<article id="role-earth" style="--ink:#86643f;--bright:#ab947a" data-name="אדמה" aria-labelledby="title-earth">
+<div class="hero"><div><small>רונה על הקרקע</small><h2 id="title-earth">אדמה <bdi lang="en">Earth</bdi></h2><strong>ליצור מחסה משותף</strong></div>
+<svg class="seal" aria-label="סמל אדמה. הנקודה מסמנת את התחלת הציור" role="img" viewBox="-390 -390 1780 1780">
+<g fill="none" stroke="currentColor"><circle cx="500" cy="500" r="805" stroke-width="10" opacity=".48"/><circle cx="500" cy="500" r="745" stroke-dasharray="9 56" stroke-width="33" opacity=".43"/><path stroke-width="8" opacity=".3" d="M500 -363 1363 500 500 1363 -363 500Z"/><use href="#glyph-earth"/></g>
+<circle cx="0" cy="38" r="65" fill="#fff5db" stroke="#142033" stroke-width="22"/></svg></div>
+<section><h3>מה קורה בקוד</h3><p>הרונה מקימה טבעת דוקרני אבן שבירים. הם יכולים לחסום גם את קו הירי שלכם.</p><h3>איך היריב יכול להגיב</h3><p>נצלו את האבן כמחסה משלכם או שברו את הדוקרנים.</p></section>
+<section class="compare"><h3>מה ההבדל לעומת מתכת?</h3><p>אדמה יוצרת מחסה חדש. מתכת מנצלת חלקים שכבר מונחים בזירה.</p><button type="button" data-pair="metal" aria-controls="panel">להשוואה עם מתכת <span aria-hidden="true">←</span></button></section>
+<section class="test"><h3>ניסוי מוצע בכיתה</h3><p>הפעילו את הרונה וירו מאותו מקום דרך אותו מעבר.</p>
+<div class="versus"><span><b>א</b>הדוקרן שלם</span><span><b>ב</b>הדוקרן שבור</span></div><p>האם המרצה בנה בטעות מחסה לתלמיד שמולו?</p></section>
+</article>
+<article id="role-metal" style="--ink:#9fb3c8;--bright:#bdcbd9" data-name="מתכת" aria-labelledby="title-metal">
+<div class="hero"><div><small>קליע במעבדה המקומית</small><h2 id="title-metal">מתכת <bdi lang="en">Metal</bdi></h2><strong>לאסוף שברים סביב נקודה</strong></div>
+<svg class="seal" aria-label="סמל מתכת. הנקודה מסמנת את התחלת הציור" role="img" viewBox="-390 -390 1780 1780">
+<g fill="none" stroke="currentColor"><circle cx="500" cy="500" r="805" stroke-width="10" opacity=".48"/><circle cx="500" cy="500" r="745" stroke-dasharray="9 56" stroke-width="33" opacity=".43"/><path stroke-width="8" opacity=".3" d="M500 -363 1363 500 500 1363 -363 500Z"/><use href="#glyph-metal"/></g>
+<circle cx="0" cy="1000" r="65" fill="#fff5db" stroke="#142033" stroke-width="22"/></svg></div>
+<section><h3>מה קורה בקוד</h3><p>קליע מושך פנימה ומעלה חתיכות מתכת ולהבים חופשיים סמוכים.</p><h3>איך היריב יכול להגיב</h3><p>עזבו את ערמת השברים. גם כשהשטח נקי, פגיעה ישירה עשויה למשוך מעט.</p></section>
+<section class="compare"><h3>מה ההבדל לעומת הנפשה?</h3><p>מתכת אוספת חלקים מתאימים אל נקודת הפגיעה. הנפשה מניעה חלקים קדימה.</p><button type="button" data-pair="animation" aria-controls="panel">להשוואה עם הנפשה <span aria-hidden="true">←</span></button></section>
+<section class="test"><h3>ניסוי מוצע בכיתה</h3><p>הניחו שבר חופשי ליד הסימון וירו לקרקע.</p>
+<div class="versus"><span><b>א</b>שבר עץ</span><span><b>ב</b>שבר מתכת</span></div><p>איזה שבר מצטרף לשיעור מגנטיות?</p></section>
+</article>
+<article id="role-animation" style="--ink:#d08050;--bright:#dfa786" data-name="הנפשה" aria-labelledby="title-animation">
+<div class="hero"><div><small>קליע במעבדה המקומית</small><h2 id="title-animation">הנפשה <bdi lang="en">Animation</bdi></h2><strong>להזיז חפצים עם כיוון הירי</strong></div>
+<svg class="seal" aria-label="סמל הנפשה. הנקודה מסמנת את התחלת הציור" role="img" viewBox="-390 -390 1780 1780">
+<g fill="none" stroke="currentColor"><circle cx="500" cy="500" r="805" stroke-width="10" opacity=".48"/><circle cx="500" cy="500" r="745" stroke-dasharray="9 56" stroke-width="33" opacity=".43"/><path stroke-width="8" opacity=".3" d="M500 -363 1363 500 500 1363 -363 500Z"/><use href="#glyph-animation"/></g>
+<circle cx="0" cy="0" r="65" fill="#fff5db" stroke="#142033" stroke-width="22"/></svg></div>
+<section><h3>מה קורה בקוד</h3><p>הקליע מניע שברים חופשיים בסביבה קדימה ולמעלה. בהיעדר שברים פגיעה ישירה יכולה להסיט את היריב באלכסון.</p><h3>איך היריב יכול להגיב</h3><p>התרחקו מהשברים והגנו מול הקליע עצמו.</p></section>
+<section class="compare"><h3>מה ההבדל לעומת העלאה באוב?</h3><p>הנפשה מתאימה למבחר חומרים. העלאה באוב בוחרת דווקא בעצמות.</p><button type="button" data-pair="necromancy" aria-controls="panel">להשוואה עם העלאה באוב <span aria-hidden="true">←</span></button></section>
+<section class="test"><h3>ניסוי מוצע בכיתה</h3><p>כוונו לאותה נקודה ליד שבר עץ חופשי.</p>
+<div class="versus"><span><b>א</b>יורים מכיוון הדלת</span><span><b>ב</b>יורים מהצד הנגדי</span></div><p>האם אפשר לשלוח את השבר בחזרה למי שזרק אותו?</p></section>
+</article>
+<article id="role-necromancy" style="--ink:#7dff9a;--bright:#a5ffb9" data-name="העלאה באוב" aria-labelledby="title-necromancy">
+<div class="hero"><div><small>קליע במעבדה המקומית</small><h2 id="title-necromancy">העלאה באוב <bdi lang="en">Necromancy</bdi></h2><strong>להרים עצמות מהזירה</strong></div>
+<svg class="seal" aria-label="סמל העלאה באוב. הנקודה מסמנת את התחלת הציור" role="img" viewBox="-390 -390 1780 1780">
+<g fill="none" stroke="currentColor"><circle cx="500" cy="500" r="805" stroke-width="10" opacity=".48"/><circle cx="500" cy="500" r="745" stroke-dasharray="9 56" stroke-width="33" opacity=".43"/><path stroke-width="8" opacity=".3" d="M500 -363 1363 500 500 1363 -363 500Z"/><use href="#glyph-necromancy"/></g>
+<circle cx="184" cy="967" r="65" fill="#fff5db" stroke="#142033" stroke-width="22"/></svg></div>
+<section><h3>מה קורה בקוד</h3><p>הקליע אוסף עצמות חופשיות כלפי מעלה ופנימה. כשאין עצמות, פגיעה ישירה יכולה למשוך ולהרים מעט.</p><h3>איך היריב יכול להגיב</h3><p>הסתתרו מהקליע והתרחקו מהעצמות שעל הקרקע.</p></section>
+<section class="compare"><h3>מה ההבדל לעומת הנפשה?</h3><p>עצמות נמשכות אל מקום הפגיעה. הנפשה דוחפת מגוון שברים בכיוון הירי.</p><button type="button" data-pair="animation" aria-controls="panel">להשוואה עם הנפשה <span aria-hidden="true">←</span></button></section>
+<section class="test"><h3>ניסוי מוצע בכיתה</h3><p>השאירו אותו שבר על הקרקע ופגעו לצדו.</p>
+<div class="versus"><span><b>א</b>שבר אבן</span><span><b>ב</b>שבר עצם</span></div><p>איזה שבר קם כשהמורה קוראת בשמו?</p></section>
+</article>
+<article id="role-psychic" style="--ink:#ff7ad9;--bright:#ffa3e5" data-name="תודעה" aria-labelledby="title-psychic">
+<div class="hero"><div><small>קליע במעבדה המקומית</small><h2 id="title-psychic">תודעה <bdi lang="en">Psychic</bdi></h2><strong>לקרוא את כיוון הכוונת</strong></div>
+<svg class="seal" aria-label="סמל תודעה. הנקודה מסמנת את התחלת הציור" role="img" viewBox="-390 -390 1780 1780">
+<g fill="none" stroke="currentColor"><circle cx="500" cy="500" r="805" stroke-width="10" opacity=".48"/><circle cx="500" cy="500" r="745" stroke-dasharray="9 56" stroke-width="33" opacity=".43"/><path stroke-width="8" opacity=".3" d="M500 -363 1363 500 500 1363 -363 500Z"/><use href="#glyph-psychic"/></g>
+<circle cx="0" cy="278" r="65" fill="#fff5db" stroke="#142033" stroke-width="22"/></svg></div>
+<section><h3>מה קורה בקוד</h3><p>פגיעה מציגה למטיל רמזים קצרים לכיוון שאליו היריב באמת מכוון.</p><h3>איך היריב יכול להגיב</h3><p>הטעו עם הכוונת ושנו כיוון לפני השחרור.</p></section>
+<section class="compare"><h3>מה ההבדל לעומת אור?</h3><p>תודעה עוקבת אחרי הכוונה. אור עוזר לזהות מי מהדמויות אמיתית.</p><button type="button" data-pair="light" aria-controls="panel">להשוואה עם אור <span aria-hidden="true">←</span></button></section>
+<section class="test"><h3>ניסוי מוצע בכיתה</h3><p>כוונו לאותה מטרה בסוף שני הניסיונות.</p>
+<div class="versus"><span><b>א</b>מכוונים ישר</span><span><b>ב</b>מביטים קודם הצדה</span></div><p>האם קורא המחשבות יצא לרדוף אחרי חלון?</p></section>
+</article>
+<article id="role-shadow" style="--ink:#5b4a8a;--bright:#8e82ae" data-name="צל" aria-labelledby="title-shadow">
+<div class="hero"><div><small>קליע במעבדה המקומית מול המחשב</small><h2 id="title-shadow">צל <bdi lang="en">Shadow</bdi></h2><strong>להיעלם מעיני היריב הממוחשב</strong></div>
+<svg class="seal" aria-label="סמל צל. הנקודה מסמנת את התחלת הציור" role="img" viewBox="-390 -390 1780 1780">
+<g fill="none" stroke="currentColor"><circle cx="500" cy="500" r="805" stroke-width="10" opacity=".48"/><circle cx="500" cy="500" r="745" stroke-dasharray="9 56" stroke-width="33" opacity=".43"/><path stroke-width="8" opacity=".3" d="M500 -363 1363 500 500 1363 -363 500Z"/><use href="#glyph-shadow"/></g>
+<circle cx="749" cy="67" r="65" fill="#fff5db" stroke="#142033" stroke-width="22"/></svg></div>
+<section><h3>מה קורה בקוד</h3><p>בטווח מתאים ועם קו ראייה, הקליע יכול להסתיר לזמן קצר את המטיל מהיריב הממוחשב.</p><h3>איך היריב יכול להגיב</h3><p>מחסה שחוסם את הקשר בין הפגיעה ליריב יכול למנוע את ההסתרה.</p></section>
+<section class="compare"><h3>מה ההבדל לעומת אשליה?</h3><p>צל מסתיר את המיקום. אשליה מציגה מיקום חלופי.</p><button type="button" data-pair="illusion" aria-controls="panel">להשוואה עם אשליה <span aria-hidden="true">←</span></button></section>
+<section class="test"><h3>ניסוי מוצע בכיתה</h3><p>פגעו באותו מקום ליד היריב הממוחשב.</p>
+<div class="versus"><span><b>א</b>הדרך אליו פנויה</span><span><b>ב</b>עמוד חוצץ</span></div><p>מתי היריב ממשיך לחפש את מי שעומד מולו?</p></section>
+</article>
+<article id="role-illusion" style="--ink:#c0a0ff;--bright:#d3bdff" data-name="אשליה" aria-labelledby="title-illusion">
+<div class="hero"><div><small>קליע במעבדה המקומית מול המחשב</small><h2 id="title-illusion">אשליה <bdi lang="en">Illusion</bdi></h2><strong>לפתות את היריב לכוון לכפיל</strong></div>
+<svg class="seal" aria-label="סמל אשליה. הנקודה מסמנת את התחלת הציור" role="img" viewBox="-390 -390 1780 1780">
+<g fill="none" stroke="currentColor"><circle cx="500" cy="500" r="805" stroke-width="10" opacity=".48"/><circle cx="500" cy="500" r="745" stroke-dasharray="9 56" stroke-width="33" opacity=".43"/><path stroke-width="8" opacity=".3" d="M500 -363 1363 500 500 1363 -363 500Z"/><use href="#glyph-illusion"/></g>
+<circle cx="0" cy="297" r="65" fill="#fff5db" stroke="#142033" stroke-width="22"/></svg></div>
+<section><h3>מה קורה בקוד</h3><p>פגיעה מתאימה ליד היריב הממוחשב יכולה להציב כפיל לצד המטיל ולהטעות אותו לגבי המיקום.</p><h3>איך היריב יכול להגיב</h3><p>אור יכול לפזר את הכפיל. מחסה שחוסם את שני הצדדים מונע הצבה.</p></section>
+<section class="compare"><h3>מה ההבדל לעומת צל?</h3><p>האשליה נותנת ליריב יעד שגוי. צל מעלים את המטיל מתפיסתו.</p><button type="button" data-pair="shadow" aria-controls="panel">להשוואה עם צל <span aria-hidden="true">←</span></button></section>
+<section class="test"><h3>ניסוי מוצע בכיתה</h3><p>עמדו מול אותו יריב ממוחשב באותו מרחק.</p>
+<div class="versus"><span><b>א</b>יש מקום בצדדים</span><span><b>ב</b>שני הצדדים חסומים</span></div><p>האם היריב יבחר לריב עם החיקוי?</p></section>
+</article>
+<article id="role-light" style="--ink:#fffbe0;--bright:#fffcea" data-name="אור" aria-labelledby="title-light">
+<div class="hero"><div><small>קליע במעבדה המקומית מול המחשב</small><h2 id="title-light">אור <bdi lang="en">Light</bdi></h2><strong>לנקות את שדה הראייה מכפילים</strong></div>
+<svg class="seal" aria-label="סמל אור. הנקודה מסמנת את התחלת הציור" role="img" viewBox="-390 -390 1780 1780">
+<g fill="none" stroke="currentColor"><circle cx="500" cy="500" r="805" stroke-width="10" opacity=".48"/><circle cx="500" cy="500" r="745" stroke-dasharray="9 56" stroke-width="33" opacity=".43"/><path stroke-width="8" opacity=".3" d="M500 -363 1363 500 500 1363 -363 500Z"/><use href="#glyph-light"/></g>
+<circle cx="1000" cy="532" r="65" fill="#fff5db" stroke="#142033" stroke-width="22"/></svg></div>
+<section><h3>מה קורה בקוד</h3><p>פגיעת אור קרובה יכולה לפזר כפיל גלוי. פגיעה סמוך ליריב יכולה להסיר גם הטעיה פעילה.</p><h3>איך היריב יכול להגיב</h3><p>הרחיקו את ההקרנה ממקום הפגיעה או הסתירו אותה מאחורי מחסה.</p></section>
+<section class="compare"><h3>מה ההבדל לעומת תודעה?</h3><p>אור מסלק פיתיון. תודעה קוראת את כיוון הכוונת של היריב.</p><button type="button" data-pair="psychic" aria-controls="panel">להשוואה עם תודעה <span aria-hidden="true">←</span></button></section>
+<section class="test"><h3>ניסוי מוצע בכיתה</h3><p>צרו כפיל. כוונו הרחק מהיריב הממוחשב בשני הסבבים.</p>
+<div class="versus"><span><b>א</b>האור נוחת ליד הכפיל</span><span><b>ב</b>האור נוחת רחוק ממנו</span></div><p>מתי מסתיים השיעור עם תלמיד אחד פחות ברשימה?</p></section>
+</article>
+<article id="role-life" style="--ink:#5dff5d;--bright:#8fff8f" data-name="חיים" aria-labelledby="title-life">
+<div class="hero"><div><small>קליע במעבדה המקומית</small><h2 id="title-life">חיים <bdi lang="en">Life</bdi></h2><strong>להתאושש בפגיעה מדויקת</strong></div>
+<svg class="seal" aria-label="סמל חיים. הנקודה מסמנת את התחלת הציור" role="img" viewBox="-390 -390 1780 1780">
+<g fill="none" stroke="currentColor"><circle cx="500" cy="500" r="805" stroke-width="10" opacity=".48"/><circle cx="500" cy="500" r="745" stroke-dasharray="9 56" stroke-width="33" opacity=".43"/><path stroke-width="8" opacity=".3" d="M500 -363 1363 500 500 1363 -363 500Z"/><use href="#glyph-life"/></g>
+<circle cx="500" cy="227" r="65" fill="#fff5db" stroke="#142033" stroke-width="22"/></svg></div>
+<section><h3>מה קורה בקוד</h3><p>פגיעה בגוף היריב משיבה למטיל חלק מהדם החסר ויכולה לכבות בעירה בגו שלו.</p><h3>איך היריב יכול להגיב</h3><p>חסמו את הקליע לפני מגע בגוף וכך תמנעו את ההתאוששות.</p></section>
+<section class="compare"><h3>מה ההבדל לעומת דם?</h3><p>קסם חיים משיב דם. קסם דם מנצל את המחסור בו כדי להגביר משיכה.</p><button type="button" data-pair="blood" aria-controls="panel">להשוואה עם דם <span aria-hidden="true">←</span></button></section>
+<section class="test"><h3>ניסוי מוצע בכיתה</h3><p>התחילו עם אותה כמות דם חסרה למטיל.</p>
+<div class="versus"><span><b>א</b>הקליע פוגע ביריב</span><span><b>ב</b>הקליע פוגע בקיר</span></div><p>האם קיר הכיתה מסכים להיות חובש?</p></section>
+</article>
+<article id="role-arcane" style="--ink:#ffffff;--bright:#ffffff" data-name="ארקני" aria-labelledby="title-arcane">
+<div class="hero"><div><small>קליע במעבדה המקומית</small><h2 id="title-arcane">ארקני <bdi lang="en">Arcane</bdi></h2><strong>לסגור שער פעיל</strong></div>
+<svg class="seal" aria-label="סמל ארקני. הנקודה מסמנת את התחלת הציור" role="img" viewBox="-390 -390 1780 1780">
+<g fill="none" stroke="currentColor"><circle cx="500" cy="500" r="805" stroke-width="10" opacity=".48"/><circle cx="500" cy="500" r="745" stroke-dasharray="9 56" stroke-width="33" opacity=".43"/><path stroke-width="8" opacity=".3" d="M500 -363 1363 500 500 1363 -363 500Z"/><use href="#glyph-arcane"/></g>
+<circle cx="500" cy="250" r="65" fill="#fff5db" stroke="#142033" stroke-width="22"/></svg></div>
+<section><h3>מה קורה בקוד</h3><p>קליע ארקני נקי שפוגע בקרקע ליד שער יכול לפזר אותו. פגיעה סמוכה ליריב יכולה גם להדוף בכיוון הירי.</p><h3>איך היריב יכול להגיב</h3><p>הגנו על הקרקע ליד הפתח באמצעות מחסה שמיירט את הקליע.</p></section>
+<section class="compare"><h3>מה ההבדל לעומת מרחב?</h3><p>מרחב מקים שער. ארקני יכול לשלול את קיצור הדרך.</p><button type="button" data-pair="space" aria-controls="panel">להשוואה עם מרחב <span aria-hidden="true">←</span></button></section>
+<section class="test"><h3>ניסוי מוצע בכיתה</h3><p>הקימו אותו זוג שערים לפני כל ניסיון.</p>
+<div class="versus"><span><b>א</b>פוגעים ליד הפתח</span><span><b>ב</b>פוגעים הרחק ממנו</span></div><p>האם מי שתכנן יציאה דרמטית נשאר בכיתה?</p></section>
+</article>
+<article id="role-beasts" style="--ink:#a0522d;--bright:#bd886e" data-name="חיות" aria-labelledby="title-beasts">
+<div class="hero"><div><small>קליע במעבדה המקומית</small><h2 id="title-beasts">חיות <bdi lang="en">Beasts</bdi></h2><strong>להעניש יריב שנשאר במקום</strong></div>
+<svg class="seal" aria-label="סמל חיות. הנקודה מסמנת את התחלת הציור" role="img" viewBox="-390 -390 1780 1780">
+<g fill="none" stroke="currentColor"><circle cx="500" cy="500" r="805" stroke-width="10" opacity=".48"/><circle cx="500" cy="500" r="745" stroke-dasharray="9 56" stroke-width="33" opacity=".43"/><path stroke-width="8" opacity=".3" d="M500 -363 1363 500 500 1363 -363 500Z"/><use href="#glyph-beasts"/></g>
+<circle cx="0" cy="1000" r="65" fill="#fff5db" stroke="#142033" stroke-width="22"/></svg></div>
+<section><h3>מה קורה בקוד</h3><p>פגיעה סמוכה יכולה לעורר זינוק מושהה לנקודה שבה עמד היריב. הזינוק דורש דרך פנויה.</p><h3>איך היריב יכול להגיב</h3><p>זוזו הצדה אחרי סימן האזהרה או עברו מאחורי מחסה.</p></section>
+<section class="compare"><h3>מה ההבדל לעומת טבע?</h3><p>קסם החיות מעניש עמידה במקום. טבע בולם בעיקר תנועה.</p><button type="button" data-pair="nature" aria-controls="panel">להשוואה עם טבע <span aria-hidden="true">←</span></button></section>
+<section class="test"><h3>ניסוי מוצע בכיתה</h3><p>כוונו לרצפה לצד אותו קוסם.</p>
+<div class="versus"><span><b>א</b>מחכים במקום</span><span><b>ב</b>זזים אחרי הסימן</span></div><p>האם הזינוק יתפוס קוסם או רק אוויר?</p></section>
+</article>
+<article id="role-chaos" style="--ink:#ff00aa;--bright:#ff4fc4" data-name="כאוס" aria-labelledby="title-chaos">
+<div class="hero"><div><small>קליע במעבדה המקומית</small><h2 id="title-chaos">כאוס <bdi lang="en">Chaos</bdi></h2><strong>לשנות את אופי הפגיעה</strong></div>
+<svg class="seal" aria-label="סמל כאוס. הנקודה מסמנת את התחלת הציור" role="img" viewBox="-390 -390 1780 1780">
+<g fill="none" stroke="currentColor"><circle cx="500" cy="500" r="805" stroke-width="10" opacity=".48"/><circle cx="500" cy="500" r="745" stroke-dasharray="9 56" stroke-width="33" opacity=".43"/><path stroke-width="8" opacity=".3" d="M500 -363 1363 500 500 1363 -363 500Z"/><use href="#glyph-chaos"/></g>
+<circle cx="38" cy="289" r="65" fill="#fff5db" stroke="#142033" stroke-width="22"/></svg></div>
+<section><h3>מה קורה בקוד</h3><p>כל הטלה בוחרת תגובה אחת מתוך אוויר, אדמה, צליל, ריחוף, קרח ומתכת. התוצאה תלויה בהטלה ובסבב.</p><h3>איך היריב יכול להגיב</h3><p>יירטו את הקליע מלפנים במחסום במקום לחכות לזיהוי התגובה.</p></section>
+<section class="compare"><h3>מה ההבדל לעומת צליל?</h3><p>צליל מתאים להדיפה מתוכננת. בכאוס גם כיוון התנועה עלול להפתיע.</p><button type="button" data-pair="sound" aria-controls="panel">להשוואה עם צליל <span aria-hidden="true">←</span></button></section>
+<section class="test"><h3>ניסוי מוצע בכיתה</h3><p>חזרו על אותה פגיעה בגו ושנו רק את סדר ההטלה בסבב. התוצאה יכולה גם לחזור על עצמה.</p>
+<div class="versus"><span><b>א</b>בהטלה הראשונה</span><span><b>ב</b>בהטלה הבאה</span></div><p>האם המטיל מצליח לחזות לאן יזוז היריב, או ששניהם מופתעים?</p></section>
+</article>
+
+<div class="tools" hidden><span id="status" aria-live="polite"></span><button id="next" type="button">לאסכולה הבאה ←</button></div>
+</div></div>
+<footer>
+<div class="bottom"><p>לניסוי הוגן השתמשו באותה זירה ובקוסמים בגלימות רגילות, ללא שריון. בין שני הסבבים שנו רק את התנאי המודגש. בדקו אם אפשר להבחין בהבדל בזמן הקרב והאם עדיין יש ליריב דרך להגיב.</p></div>
+<details><summary>על המקורות ומגבלות המדריך</summary>
+<p>התיאורים נשענים על הגדרות האסכולות ועל הקוד של הרונות ושל קליעי המעבדה. צל, אור ואשליה מתוארים בתרחיש מקומי של שחקן מול יריב ממוחשב. הזזת שבר משומש אינה מבטיחה פגיעה נוספת. מגן שמכוונים מלפנים או מטה הוא <bdi lang="en">Ward</bdi>. כפתורי המדריך משנים רק את התצוגה כאן.</p>
+<p>הסמלים משתמשים במסלול הראשון של כל אסכולה בקובץ <bdi>data/glyphs.json</bdi>, בכיוון הציור המקורי. מקורות ההשוואה כוללים את <bdi>data/schools.json</bdi>, <bdi>rune_trap.gd</bdi>, <bdi>school_bolt.gd</bdi> ו־<bdi>school_portals.gd</bdi>. קריאת הקוד לבדה לא קובעת אם כל דוגמה עובדת בכל מצב או אם היא מהנה.</p></details>
+</footer></main>
+<script>
+"use strict";
+const all=s=>Array.from(document.querySelectorAll(s)), one=s=>document.querySelector(s)
+const panels=all('article'),keys=all('[data-id]'),picker=one('#picker'),mobile=matchMedia('(max-width:810px)')
+const ids=keys.map(b=>b.dataset.id)
+let active=ids[0]
+function show(id,from){
+ const i=ids.indexOf(id)
+ if(i<0)return
+ active=id
+ picker.value=id
+ panels.forEach(p=>{p.hidden=p.id!=='role-'+id})
+ keys.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.id===id)))
+ one('#status').textContent=panels[i].dataset.name+' · '+(i+1)+' מתוך '+ids.length
+ if(!from)return
+ if(from!=='menu')one('#panel').focus({preventScroll:true})
+ const target=mobile.matches?one('#choose'):one('#panel')
+ const rect=target.getBoundingClientRect()
+ if(rect.top<0||rect.top>innerHeight*.3)target.scrollIntoView({block:'start'})
+}
+for(const b of keys)b.addEventListener('click',()=>show(b.dataset.id,'menu'))
+for(const b of all('[data-pair]'))b.addEventListener('click',()=>show(b.dataset.pair,'pair'))
+picker.addEventListener('change',()=>show(picker.value,'menu'))
+one('#next').addEventListener('click',()=>show(ids[(ids.indexOf(active)+1)%ids.length],'next'))
+show(ids.includes(location.hash.slice(1))?location.hash.slice(1):active)
+document.documentElement.classList.add('ready')
+one('.tools').hidden=false
+</script></body></html>

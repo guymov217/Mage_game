@@ -1,0 +1,15 @@
+extends SceneTree
+
+func _initialize() -> void:
+	_open.call_deferred()
+
+
+func _open() -> void:
+	var path := OS.get_environment("ORDAN_TOSS_CAMERA")
+	var camera := GDScript.new()
+	camera.source_code = FileAccess.get_file_as_string(path)
+	if camera.source_code.is_empty() or camera.reload()!=OK or not camera.can_instantiate():
+		printerr("TOSS_FAIL external camera")
+		quit(2)
+		return
+	root.add_child(camera.new())
