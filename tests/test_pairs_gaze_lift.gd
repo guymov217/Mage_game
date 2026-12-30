@@ -70,7 +70,8 @@ func test_a_fixed_end_even_while_they_keep_looking() -> void:
 
 
 func test_a_friend_anchors_the_caster_without_being_hurt() -> void:
-	var m := await duel()
+	# As in the field sweep, use the court that actually permits Imbue.
+	var m := await lab_match(BOOK[ID], {"foe":"still"})
 	await lane(m,5.11,5.0)
 	var f := m.wizard(1).f
 	var me := m.wizard(0).f
@@ -79,7 +80,7 @@ func test_a_friend_anchors_the_caster_without_being_hurt() -> void:
 		body.set_meta(&"duel_players",4)
 	var hits := gravity_hits(m,f,ORDER)
 	var y := me.torso.global_position.y
-	# Submit one body hook at the original sample ticks. Keep the same wide book.
+	# Submit one body hook at the original sample ticks. Require the native paid coat.
 	var ci := m.court.caster
 	var caster: Caster = m.casters[0]
 	caster.pool.mana = Tuning.f("mana.max")

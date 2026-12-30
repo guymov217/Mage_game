@@ -202,7 +202,15 @@ func _crowded(id: String) -> void:
 	var w := _watch_sweep(pairs_in(d), d.caster, near_, id, "imbue")
 	_credit_contact(d, w, credit)
 	var c := await coat_in_room(d, near_, BOOK[id], true)
-	if not _paid_in_room(d, c, w, id, "imbue") or not t.check(c.lasting and c.coat > 0.0 and not w.affected and w.struck.is_empty(), id + " ready for a blow"):
+	if not _paid_in_room(d, c, w, id, "imbue"):
+		await shut(d)
+		return
+	# These psychic sleeves live by their paid coat timer. The zone bit
+	# belongs to placed structures, such as Gaze Vine's garden.
+	var active: bool = c.lasting
+	if id in ["ringing_gaze","gaze_lift"]:
+		active = not c.lasting and not c.retired and not c.over() and c.source==f and c.coat<=c.spec.duration_s
+	if not t.check(active and c.coat > 0.0 and not w.affected and w.struck.is_empty(), id + " ready for a blow"):
 		await shut(d)
 		return
 	var axis := near_.brain.gaze_axis().slide(UP).normalized()

@@ -2,6 +2,7 @@ extends "res://tests/pair_robe_kit.gd"
 ## Supplementary exact credit checks. The ordinary Bolt and the
 ## reply originate from the room's actual paid hand. An attacking
 ## creature shares the lane with a closer, uninvolved one.
+const WitnessSight := preload("res://scripts/duel/pairs/psychic_sight.gd")
 const CoatOrigin := preload("res://scripts/duel/pairs/pair_forms.gd")
 
 
@@ -200,18 +201,36 @@ func _crowded(id: String) -> void:
 	var w := _watch_sweep(pairs_in(d), d.caster, near_, id, "imbue")
 	_credit_contact(d, w, credit)
 	var c := await coat_in_room(d, near_, BOOK[id], true)
-	if not _paid_in_room(d, c, w, id, "imbue") or not t.check(c.lasting and c.coat > 0.0 and not w.affected and w.struck.is_empty(), id + " ready for a blow"):
+	if not _paid_in_room(d, c, w, id, "imbue"):
+		await shut(d)
+		return
+	# These psychic sleeves live by their paid coat timer. The zone bit
+	# belongs to placed structures, such as Gaze Vine's garden.
+	var active: bool = c.lasting
+	if id in ["startled_release","iron_mind"]:
+		active = not c.lasting and not c.retired and not c.over() and c.source==f and c.coat<=c.spec.duration_s
+	if not t.check(active and c.coat > 0.0 and not w.affected and w.struck.is_empty(), id + " ready for a blow"):
 		await shut(d)
 		return
 	var axis := near_.brain.gaze_axis().slide(UP).normalized()
 	f.teleport(near_.pos().slide(UP) + axis * 1.09, true)
 	await Kit.steps(self, 3)
-	var enemy := d.spawn("alchemy_toad", d.player().slide(UP) + UP * near_.pos().y + axis * 1.43)
+	# Shell Shock needs sight of the original wand tip. Put the actual
+	# attacker on the far flank, with the closer bystander off its sightline.
+	var flank := axis
+	if id=="shell_shock":
+		var tip: Vector3 = c.ev.tip
+		flank = (d.player()-tip).slide(UP).normalized().rotated(UP,PI/4.0)
+	var enemy := d.spawn("alchemy_toad", d.player().slide(UP) + UP * near_.pos().y + flank * 1.43)
 	await Kit.steps(self, 2)
 	if not t.check(is_instance_valid(enemy) and enemy != near_ and enemy.alive and near_.alive and d.active.has(near_)
 			and d.player().distance_to(near_.pos()) < d.player().distance_to(enemy.pos()), id + " bystander is closer"):
 		await shut(d)
 		return
+	if id=="shell_shock":
+		var watching: bool = WitnessSight.sees(c,enemy,c.ev.tip)
+		print("SHELL_VIEW ",watching," post=",d.player()," tip=",c.ev.tip," attacker=",enemy.pos()," near=",near_.pos())
+		t.check(watching, "the farther witness sees the steel's actual source")
 	var reach := 1.84
 	if not t.check(c.brushes(enemy, d.player(), reach) != null and c.brushes(near_, d.player(), reach) != null,
 			id + " both within reach"):
