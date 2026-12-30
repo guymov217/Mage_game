@@ -103,7 +103,7 @@ func test_nova_does_not_evict_a_live_summon() -> void:
 
 
 func test_a_lost_shoulder_pet_cannot_wait_for_a_later_imbue_return() -> void:
-	var m := await duel()
+	var m := await lab_match(BOOK[ID],{"foe":"still"})
 	await lane(m,6.12,5.0)
 	var rival := m.wizard(1).f
 	var c := await cast_pair(m,BOOK[ID],"imbue",rival.torso.global_position,0.16,1)

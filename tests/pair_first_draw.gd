@@ -36,7 +36,7 @@ func _run() -> void:
 
 func _attempt(id: String, form: String, sample: int) -> Dictionary:
 	var syms: Array = BOOK[id]
-	var m: DuelMatch = await lab_match(syms) if form in ["raise", "imbue"] else await _pair_match(id)
+	var m: DuelMatch = await lab_match(syms) if form in ["raise", "imbue"] and not (id=="hearth_hound" and form=="raise") else await _pair_match(id)
 	await lane(m, 6.0)
 	var seed_id := 12 + sample * 12
 	var noise := 0.16 + sample * 0.12

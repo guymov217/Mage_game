@@ -333,7 +333,7 @@ func _form(id: String, form: String) -> void:
 	if form=="imbue" and id in ["volatile", "patchwork", "lucky_prop", "spinning_prop", "carousel", "flip_drop", "steel_disc", "springboard", "ceiling_drop", "twin_fall", "orb_wheel", "light_lot", "pull_chain", "tall_strike", "gold_trail", "gold_press", "live_conductor", "spark_skip", "prismatic_chain", "charged_lots", "sinker", "iron_press", "gate_latch", "twin_clasp", "rebel_plate", "iron_guard", "scrap_lots", "pilgrim_iron", "tidal_joint", "falling_star", "glance", "silvering", "light_puppet", "lamp_guard", "spectrum_lot", "white_blink", "knee_root", "timber_fall", "bark_boots", "living_pier", "rooted_guard", "hedge_charge", "soil_lot", "running_lot", "heavy_head", "pink_ripple", "marble_gaze", "mercury_cuff", "evil_eye", "unwatched", "mind_lot", "view_lot", "double_beat", "fault_bell", "chime_lane", "bell_shirt", "dance", "prop_blast", "tone_lot", "last_crash", "ash_newt", "hearth_hound", "firewild"]:
 		await _live_clasp(id)
 		return
-	var story: bool = form in ["raise", "imbue"]
+	var story: bool = form in ["raise", "imbue"] and not (id=="hearth_hound" and form=="raise")
 	# Keep the same paid contact checks in an ordinary offline room.
 	# The first-seat School Lab owns its own Fire then Beasts Raise.
 	var hound_raise := id=="hearth_hound" and form=="raise"
@@ -400,8 +400,8 @@ func _form(id: String, form: String) -> void:
 	# Its Rune entrant must reach and hold an open stance through the warning.
 	# The side lane is clear of the low bell beside the centre paving.
 	# These runes still require a free line to the ground and a later crossing.
-	var clear_rune := form=="rune" and id in ["rebel_plate","tidal_joint","falling_star","glance","silvering","light_puppet","soil_lot"]
-	var guard_wall := form=="wall" and id in ["iron_guard","lamp_guard","hedge_charge"]
+	var clear_rune := form=="rune" and id in ["chime_lane","bell_shirt","rebel_plate","tidal_joint","falling_star","glance","silvering","light_puppet","soil_lot"]
+	var guard_wall := form=="wall" and id in ["ash_newt","hearth_hound","iron_guard","lamp_guard","hedge_charge"]
 	var wide_exit := clear_rune or guard_wall or (id=="patchwork" and form in ["bolt","rune"]) or (id=="ceiling_drop" and form in ["bolt","beam","wall","rune","raise"]) or (id=="prop_drop" and form in ["bolt","beam","wall","rune","raise"]) or (id=="blink_beast" and form=="rune") or (id in ["false_gate","recall"] and form=="nova") or (id=="wound_siphon" and form in ["bolt","beam","burst","raise","rune"]) or (id in ["implosion","pantry_thorns"] and form=="raise")
 	if id=="wound_siphon" and form=="burst":
 		# Meet the middle aperture at its actual travel distance.
@@ -444,7 +444,7 @@ func _form(id: String, form: String) -> void:
 	var perch_wall := perch and form=="wall"
 	# The wet posts arm at 0.47 s, before the half-second entry.
 	# Keep the fighter outside until entry so it cannot erase the first impulse.
-	var pool_wall := form == "wall" and id in ["false_floor","tremor","sawtooth","rain_hedge","own_replay","charged_sleeves","ringing_iron","waking_wood","wall_return","spotlight_exit","wrong_foot","lotus","tuned_wave","steady_hum","red_tide","water_flash"]
+	var pool_wall := form == "wall" and id in ["chime_lane","false_floor","tremor","sawtooth","rain_hedge","own_replay","charged_sleeves","ringing_iron","waking_wood","wall_return","spotlight_exit","wrong_foot","lotus","tuned_wave","steady_hum","red_tide","water_flash"]
 	if prop_wall or perch_wall or pool_wall:
 		# Begin beyond the prop's reach. A teleport after the first paid
 		# hit would erase its impulse and consume the only contact.
@@ -762,12 +762,16 @@ func _live_clasp(id: String,replay := false) -> void:
 			var child: Node = c.plays.front()
 			if is_instance_valid(child) and child.source==me and child.get_parent()==c and child.ev!=c.ev and child.ev.caster==c.ev.caster and child.spec==child.ev.spec and child.cast_id==c.cast_id and child.trial_id==c.trial_id and child.get_meta(&"rolled_receipt","")==order and child.spec.subject+"+"+child.spec.payload==native and is_same(child._given,given):
 				discarded.append(child.get_instance_id()))
+	# Clay carries water and puts out a shoulder pet before it can
+	# retaliate. A dry, paid Earth Bolt exercises the return path.
+	var dry := id in ["ash_newt","hearth_hound","firewild"]
+	var challenge := "earth+alchemy" if dry else "water+alchemy"
 	var received := []
 	var returned := []
 	m.court.hits.landed.connect(func(h: HitEvent,body: Fighter,part: VoxelPart,res: Dictionary) -> void:
 		if not is_instance_valid(part) or part.fighter!=body or not h.point.is_finite() or h.momentum()<=0.0 or res.is_empty() or res.get("blocked",false) or res.get("stopped",false) or res.get("cocoon",false) or res.get("clot",false) or res.get("deflected",false):
 			return
-		if body==me and h.caster_id==f.slot and h.get_meta(&"pair","")=="water+alchemy":
+		if body==me and h.caster_id==f.slot and h.get_meta(&"pair","")==challenge:
 			received.append(part.part_name)
 		if body==f and h.caster_id==me.slot and h.get_meta(&"pair","")==order:
 			returned.append(part.part_name))
@@ -778,9 +782,9 @@ func _live_clasp(id: String,replay := false) -> void:
 		return
 	var rival: Caster = m.casters[1]
 	var before: int = rival.events.size()
-	await rival_casts(m,BOOK["clay"])
+	await rival_casts(m,BOOK["fossil" if dry else "clay"])
 	var paid: Array = rival.events.slice(before).filter(func(e: CastEvent):return e.mana_before>e.mana_after or e.blood_debt>0.0)
-	t.check(paid.size()==1 and paid[0].caster==m.wizard(1) and paid[0].stroke!=null and paid[0].spec.subject=="water" and paid[0].spec.payload=="alchemy" and paid[0].spec.form=="bolt" and paid[0].has_meta(&"unique_pair"),id+" one paid rival Bolt")
+	t.check(paid.size()==1 and paid[0].caster==m.wizard(1) and paid[0].stroke!=null and paid[0].spec.subject+"+"+paid[0].spec.payload==challenge and paid[0].spec.form=="bolt" and paid[0].has_meta(&"unique_pair"),id+" one paid rival Bolt")
 	var answered := await until(3*HZ,func():return not received.is_empty() and not returned.is_empty() and w.landed and w.affected)
 	var uid := f.get_instance_id()
 	if id=="spark_skip" and not replay:
@@ -832,7 +836,7 @@ func forms_on_a_beast(ids: Array) -> void:
 			if id=="recall" and form=="burst":
 				# Allow the living toad its approach during the stroke and exit chime.
 				gap = float(Tuning.value("lab.recall").blast_m)+0.64
-			if (id=="retriever" and form=="nova") or (id=="whistling_draw" and form=="nova") or (id in ["locked_fold","mockingbird","mender","shuffle_pack","flanker","painted_hand"] and form=="burst"):
+			if (id in ["retriever","hearth_hound"] and form=="nova") or (id=="whistling_draw" and form=="nova") or (id in ["locked_fold","mockingbird","mender","shuffle_pack","flanker","painted_hand"] and form=="burst"):
 				# Give the charging hull or the diving bird a clear approach.
 				gap = 3.55
 			if id in ["late_double","green_hour","feather_clock","hanging_drops","arc_cage","lodestone_hour","rust_hour","wound_siphon"] and form=="burst":
