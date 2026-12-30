@@ -95,7 +95,7 @@ func _tread(f: Fighter,q: Dictionary) -> void:
 		return
 	foot.at = a
 	foot.due = age+float(cfg.step_s)
-	var before := (f as Creature).visual.cell_count() if f is Creature else 0
+	var before: int = (f as Creature).visual.cell_count() if f is Creature else 0
 	var h := blow(f,p,p.global_position,UP,budget*float(cfg.cut_k),"nature","cut")
 	if h==null:
 		return

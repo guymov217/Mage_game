@@ -319,7 +319,7 @@ func paint(out: Array) -> void:
 			for s: float in [-1.0,1.0]:
 				out.append(VoxelShape.cube(center+side*s*float(q.width)+UP*0.048,0.098,shade,1.12))
 			var high := center+UP*(0.24+fall*float(cfg.drop_m))
-			out.append(VoxelShape.cube(high,0.34,Leaf.BARK[j%4]))
+			out.append(VoxelShape.cube(high,0.34,Leaf.BARK[j%4],0.44))
 			if j%5==0:
 				Ink.line(out,high,high+side*0.42+UP*0.31,0.102,Leaf.BARK[2])
 				out.append(VoxelShape.cube(high+side*0.43+UP*0.31,0.19,Leaf.LEAVES[j%4],0.63))

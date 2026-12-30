@@ -53,7 +53,7 @@ func _thrust(f: Fighter,p: VoxelPart,d: Vector3,k: float) -> void:
 	if not at.is_finite() or not sees(at+UP*0.11,p.global_position):
 		return
 	var way := (d+UP*0.37).normalized()
-	var before := (f as Creature).visual.cell_count() if f is Creature else 0
+	var before: int = (f as Creature).visual.cell_count() if f is Creature else 0
 	var speed := f.torso.linear_velocity.slide(UP).length()
 	var h := blow(f,p,p.global_position,way,budget*float(cfg.body_k)*k,"nature")
 	if h==null:

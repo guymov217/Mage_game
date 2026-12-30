@@ -41,7 +41,7 @@ func _meet(p: SolidPieces.Piece,hit: Dictionary) -> void:
 
 
 func blow(f: Fighter,p: VoxelPart,at: Vector3,d: Vector3,J: float,school: String,kind := "blunt",heat := 0.0) -> HitEvent:
-	var before := (f as Creature).visual.cell_count() if f is Creature else 0
+	var before: int = (f as Creature).visual.cell_count() if f is Creature else 0
 	var h := super(f,p,at,d,J,school,kind,heat)
 	if h!=null and (f is Creature or p==f.head):
 		pending[h] = {"p":p,"f":f,"before":before,"end":age+float(cfg.wait_s)}
