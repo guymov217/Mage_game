@@ -12,6 +12,7 @@ const GRIP := &"ord_tide_grip"
 var reply := {}
 var joints := {}
 var entries := {}
+var _pending_joints: Array[Dictionary] = []
 var watch := {}
 var quiet := false
 
@@ -109,11 +110,13 @@ func _received(h: HitEvent,f: Fighter,p: VoxelPart,res: Dictionary) -> void:
 		return
 	var q: Dictionary = entries[h]
 	entries.erase(h)
-	if res.get("cocoon",false) or res.get("stopped",false):
+	if res.get("cocoon",false) or res.get("stopped",false) or res.get("deflected",false):
 		return
 	if q.f!=f or p!=q.trigger or not is_instance_valid(p) or p.severed or p.missing or res.is_empty() or res.get("clot",false) or res.get("stone",false) or res.get("blocked",false):
 		return
-	_take(q)
+	# HitQueue still holds the burn while emitting landed. Submitting a
+	# same-limb bruise here merges it into that already applied contact.
+	_pending_joints.append(q)
 
 
 func _clear(q: Dictionary) -> bool:
@@ -256,6 +259,15 @@ func work(dt: float) -> void:
 	super(dt)
 	if retired:
 		return
+	# Resolve the accepted contact once, on the next physics update.
+	# Recheck the original receiver, not another nearby limb or wizard.
+	for pending: Dictionary in _pending_joints:
+		if not is_instance_valid(pending.trigger) or not is_instance_valid(pending.f):
+			continue
+		var trigger: VoxelPart = pending.trigger
+		if trigger.fighter==pending.f and not trigger.severed and not trigger.missing:
+			_take(pending)
+	_pending_joints.clear()
 	_answer()
 	if coat<=0.0 and not watch.is_empty():
 		_unbrace()
@@ -269,7 +281,7 @@ func work(dt: float) -> void:
 
 
 func busy() -> bool:
-	return super() or not entries.is_empty() or not reply.is_empty() or not joints.is_empty()
+	return super() or not entries.is_empty() or not _pending_joints.is_empty() or not reply.is_empty() or not joints.is_empty()
 
 
 func retire() -> void:
@@ -279,6 +291,7 @@ func retire() -> void:
 	for id: int in joints.keys():
 		_release(id)
 	entries.clear()
+	_pending_joints.clear()
 	reply.clear()
 	super()
 
