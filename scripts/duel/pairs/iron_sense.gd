@@ -103,6 +103,10 @@ static func nearest(c: Node, origin: Vector3, list: Array, limit: float, aim := 
 static func steer(c: Node, p: SolidPieces.Piece, list: Array, dt: float, turn_deg_s := 51.0) -> bool:
 	if p == null or not p.in_flight() or p.vel.length_squared() < 0.01 or p.get_meta(&"lightning_bent", false):
 		return false
+	# A pinball shot trades magnetic steering for its one bank. A
+	# catcher returning that piece under a new pilot is independent.
+	if p.get_meta(&"flipper_pilot",0)==c.get_instance_id():
+		return false
 	var aim := p.vel.normalized()
 	var at := nearest(c, p.pos, list, Tuning.f("metal.home_range"), aim)
 	if not at.is_finite():

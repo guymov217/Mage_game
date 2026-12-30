@@ -5,6 +5,8 @@ const Cards := preload("res://scripts/duel/pairs/iron_lottery.gd")
 const Garden := preload("res://scripts/duel/pairs/sight_garden.gd")
 const STEEL := Color("9fb3c8")
 const Socket := preload("res://scripts/duel/pairs/ferrous_load.gd")
+const Rail := preload("res://scripts/duel/pairs/live_metal.gd")
+var _flipper := {}
 var shown := false
 var _bolt_taken := false
 var changes: Dictionary:
@@ -52,6 +54,7 @@ func start() -> void:
 		return
 	super()
 	_anchor_shots()
+	_prime_flipper()
 
 
 func _event(rolled: SpellSpec,_index: int,_total: int) -> CastEvent:
@@ -263,6 +266,7 @@ func step(dt: float) -> void:
 	if retired:
 		return
 	_anchor_shots()
+	_flick(dt)
 	if not caster_first and not shown:
 		var sites := _held()
 		if not sites.is_empty():
@@ -309,7 +313,127 @@ func _scrap_tumblers(out: Array) -> void:
 			out.append(VoxelShape.cube(hub,0.112,Color("fff4cf"),1.34))
 
 
+# Magnetic pinball. Read only the lane and an exposed loose bell or
+# lantern. No search for fighters, either at release or at the turn.
+func _prime_flipper() -> void:
+	if retired or caster_first or spec.form!="bolt":
+		return
+	var shots := _slugs()
+	if shots.size()!=1:
+		return
+	var shot: SolidPieces.Piece = shots[0]
+	var forward := shot.vel.slide(UP).normalized()
+	if forward.is_zero_approx() or absf(shot.vel.normalized().y)>0.44:
+		return
+	var sideways := forward.cross(UP)
+	for item: Dictionary in Rail.row(court,shot.pos,forward,true):
+		var toward: Vector3 = item.at-shot.pos
+		var ahead := toward.dot(forward)
+		var gap := -toward.dot(sideways)
+		if ahead<1.45 or ahead>=float(_flipper.get("ahead",INF)) or absf(gap)<0.41 or absf(gap)>1.12:
+			continue
+		var box := Rail.Growth.box_of(item.body)
+		var pass_at := shot.pos+shot.vel*(ahead/shot.vel.dot(forward))
+		if absf(pass_at.y-box.end.y)>1.38 or not sees(shot.pos,pass_at):
+			continue
+		_flipper = {"shot":shot,"body":item.body,"center":item.at,"ahead":ahead,"pass":pass_at,"axis":forward,
+			"side":sideways*signf(gap),"base":item.at+UP*box.size.y*0.5,"left":ahead}
+	if not _flipper.is_empty():
+		shot.set_meta(&"flipper_pilot",actor.get_instance_id())
+		note("flipper",_flipper.center)
+
+
+func _flick(dt: float) -> void:
+	if _flipper.is_empty():
+		return
+	var q := _flipper
+	if q.has("struck"):
+		if age-q.struck>0.29:
+			_flipper = {}
+		return
+	var p: SolidPieces.Piece = q.shot
+	if p.state!=SolidPieces.FLY or p.ward_hit or p.contacts>0 or _foreign(p) or p.has_meta(&"lightning_bent") or p not in _slugs():
+		_flipper = {}
+		return
+	var left: float = (q.center-p.pos).dot(q.axis)
+	q.left = left
+	if left>p.vel.dot(q.axis)*dt*0.5:
+		return
+	# Revalidate at closest approach. Taking or breaking the lamp,
+	# cutting the lane, or batting the shot away spoils the trick.
+	var live := Rail.offer(court,p.pos,q.axis,q.body,true) if is_instance_valid(q.body) else {}
+	if live.is_empty() or not live.at.is_equal_approx(q.center) or p.pos.distance_to(q.pass)>0.24 or p.vel.slide(UP).normalized().dot(q.axis)<0.999:
+		_flipper = {}
+		return
+	var turn := deg_to_rad(22.0)
+	var axis: Vector3 = q.axis*cos(turn)+q.side*sin(turn)
+	if not sees(p.pos,p.pos+axis*0.62):
+		_flipper = {}
+		return
+	# Only the existing swept piece changes direction. Its speed,
+	# owner, Ward, callbacks, native contact and paid card survive.
+	p.vel = axis*p.vel.slide(UP).length()+UP*p.vel.y
+	p.basis = SolidPieces.basis_fwd(p.vel)
+	q["struck"] = age
+	q["pass"] = p.pos
+	note("bank",p.pos)
+	note("bank_out",p.vel)
+	cue("brand_clang",p.pos)
+
+
+# A striped pinball paddle, wound up on the actual metal. The side
+# facing the shot is the red rubber. Keep the lottery card hidden.
+func _paint_flipper(out: Array) -> void:
+	if _flipper.is_empty():
+		return
+	var q := _flipper
+	var forward: Vector3 = q.axis
+	var side: Vector3 = q.side
+	var target: Vector3 = q.pass
+	var hub: Vector3 = q.base
+	hub.y = maxf(hub.y+0.085,target.y)
+	var pivot := hub-forward*0.44
+	var arm := target-pivot
+	var flight := clampf(1.0-q.left/q.ahead,0.0,1.0)
+	var angle := -0.77*(1.0-smoothstep(0.64,1.0,flight))
+	var brass := Color("ffbd47")
+	var enamel := Color("ec3446")
+	var stripe := Color("fff1c3")
+	var dark := Color("392445")
+	if q.has("struck"):
+		var after := clampf((age-q.struck)/0.29,0.0,1.0)
+		angle = 0.24*sin(minf(after*3.6,1.0)*PI*0.5)-0.88*smoothstep(0.36,1.0,after)
+	if quiet:
+		angle = 0.0
+	var turn := arm.rotated(forward.cross(side),angle)
+	var edge := forward.cross(side).cross(turn).normalized()
+	var tip := pivot+turn-turn.normalized()*0.105
+	Etch.line(out,q.base,hub,0.108,STEEL)
+	Etch.line(out,hub,pivot,0.109,dark)
+	Etch.line(out,hub-UP*0.062,pivot-UP*0.062,0.056,brass)
+	Etch.line(out,pivot,tip,0.149,enamel,0.82)
+	Etch.line(out,pivot+edge*0.068,tip+edge*0.068,0.074,stripe,0.97)
+	Etch.line(out,pivot+UP*0.071,tip+UP*0.071,0.075,stripe,0.94)
+	for i in 3:
+		var stud := pivot.lerp(tip,0.33+0.20*i)
+		out.append(VoxelShape.cube(stud+UP*0.116,0.055,brass,1.06))
+		out.append(VoxelShape.cube(stud-edge*0.095,0.061,stripe,1.04))
+	out.append(VoxelShape.cube(tip,0.197,enamel,0.93))
+	out.append(VoxelShape.cube(tip+UP*0.092,0.091,brass,1.11))
+	out.append(VoxelShape.cube(pivot,0.234,dark,0.54))
+	out.append(VoxelShape.cube(pivot+UP*0.075,0.195,brass,0.96))
+	out.append(VoxelShape.cube(pivot+UP*0.171,0.096,STEEL,0.91))
+	if not q.has("struck") or quiet:
+		return
+	var beat := clampf((age-q.struck)/0.18,0.0,1.0)
+	if beat<1.0:
+		for i in 7:
+			var ray := UP.rotated(forward,i*TAU/7)
+			Etch.line(out,target+ray*(0.08+beat*0.36),target+ray*(0.29+beat*0.15),0.059*(1.0-beat),brass if i%2 else stripe,1.48)
+
+
 func _marks(out: Array) -> void:
+	_paint_flipper(out)
 	_scrap_tumblers(out)
 	FacetTrace.facets(self,out,_facet_contacts,2,Color("d06632"),Color("ffed97"))
 	if not shown or ticket.is_empty():
