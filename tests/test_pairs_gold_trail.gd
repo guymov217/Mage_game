@@ -82,14 +82,32 @@ func test_paid_arc_gilds_a_patch_not_a_whole_plate_and_reversal_restores_it() ->
 		var notes: Dictionary = c.told
 		if t.check(await until(HZ,func():return notes.has("leaf")),"real inlet after a paid hit"):
 			var q: Dictionary = c.leaves.front()
-			if t.check(not q.cell.is_empty(),"the arc ran over a metal plate"):
+			if t.check(q.has("cell") and not q.cell.is_empty(),"the arc ran over a metal plate"):
 				var ad: Dictionary = q.cell.ad
 				t.check(hits.size()==1 and q.live.size()>0 and q.live.size()<int(ad.alive) and ad.mat==q.base and is_same(ad.leaf_gold,q.live),"local facing only")
 				t.check(Data.material("gold").get("conductive",false),"conductive gold data")
 				var at: Vector3 = c._spot(q)
-				t.check(q.confirmed and c._valid(q) and at.is_finite() and c.leaves.size()==1 and hits.size()==1 and q.p==hits[0].part,"one surviving inlet on the actual first contact")
+				# A paid arc may also mark nearby courtyard metal. Each extra
+				# inlet must be an actual linked prop, never a second fitting.
+				var links := []
+				for other: Dictionary in c.leaves:
+					if is_same(other,q):
+						continue
+					if t.check(other.has("prop") and other.confirmed and c._valid(other) and other.line==q.line and other.index>q.index and notes.has("links"),"each further inlet is a real metal link"):
+						links.append(other)
+				print("LEAF_ROUTE body=",q.p.part_name," inlets=",c.leaves.size()," props=",links.size()," links=",notes.get("links",0))
+				t.check(q.confirmed and c._valid(q) and at.is_finite() and c.leaves.size()==1+links.size() and hits.size()==1 and q.f==f and q.p==hits[0].part,"one surviving inlet on the actual first contact %s" % [notes.keys()])
 				pairs_of(m).alchemy_contact(at)
-				t.check(not ad.has("leaf_gold") and not ad.has("leaf_gold_lease") and not ad.has("forge_owner") and c.leaves.is_empty() and notes.has("undone"),"one clean undo")
+				t.check(not ad.has("leaf_gold") and not ad.has("leaf_gold_lease") and not ad.has("forge_owner") and not c.leaves.has(q) and notes.get("undone")==at,"one clean undo at the contacted fitting %s" % [notes.keys()])
+				var reach := float(Tuning.value("lab.pairs").touch_m)+0.08
+				for link: Dictionary in links:
+					var remote: bool = at.distance_to(c._spot(link))>reach
+					t.check(c.leaves.has(link)==remote and c._valid(link)==remote,"only local gold reverses")
+				for link: Dictionary in links:
+					if c.leaves.has(link):
+						pairs_of(m).alchemy_contact(c._spot(link))
+					t.check(not link.prop.has_meta(&"ord_gold_rivet"),"the prop released its own mark")
+				t.check(c.leaves.is_empty() and c.receipts.is_empty() and hits.size()==1,"no stale leases or second blow")
 	await Kit.close(self,m)
 
 
