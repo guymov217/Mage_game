@@ -73,5 +73,7 @@ func _way(sym: String, old: bool) -> String:
 			var skip := int(xs.size() * CUT)
 			lo = minf(lo, xs[skip])
 			hi = maxf(hi, xs[xs.size() - 1 - skip])
+		if k == S.F_TURN and lo < 1.0:
+			lo = 0.0   # (a line that bends as far each way: drawn without a fault, its turning is nothing)
 		spans.append('"%s": [%s, %s]' % [S.feature_name(k), snappedf(lo, 0.01), snappedf(hi, 0.01)])
 	return "{%s}" % ", ".join(spans)

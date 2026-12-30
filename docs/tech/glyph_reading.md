@@ -833,7 +833,7 @@ Measured with 75 scripted strokes a sign a level (Burst, Bolt and Beam), the sam
 | 2.0 scrawl | 64.2% | 81.7% | 10.7% | 2.7% | 72 | 32 |
 | 1.0 with a lost leg | 42.9% | 57.0% | 25.3% | 2.7% | 114 | 73 |
 
-**Still confused at the typical hand:** Necromancy read as Light 9.3%, Animation as Water 9.3%, Time as Lightning 6.7%. Most of these come out unclear, not clean.
+**Still confused at the typical hand:** Necromancy read as Light 9.3%, Animation as Water 9.3%, Time as Lightning 6.7%. Under half of those (8 of 19) come out as a clean cast of the wrong school.
 Beam and Bolt were never exchanged by a hand that watches the ring, before or after. These are scripted hands. A person has not drawn the new signs yet.
 The profiles without the new signs left Fire read as Space at 24% with a lost leg, so the shapes had to change. All 756 ordered pairs with 4 endings each at a
 light noise: both signs right in 2990 of 3024 (`tests/casting/pair_chain_probe.gd`).

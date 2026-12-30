@@ -76,7 +76,7 @@ func test_a_structure_rules() -> void:
 	for lb: String in ["square", "triangle", "M", "star"]:
 		at_least(float(pc.get(lb, 0.0)), 1.0, "a plain circle has no corners: contradicts %s" % lb)
 	var fh := GlyphStructure.features(QPointRecognizer.make_cloud(GlyphShapes.build("hourglass")).pts)
-	eq(int(fh[GlyphStructure.F_CROSS]), 1, "an hourglass crosses itself")
+	at_least(fh[GlyphStructure.F_CROSS], 1.0, "an hourglass crosses itself")   # (how often, since A16: its closed top corner counts too)
 
 
 func test_b_pen_hand_symbols() -> void:
