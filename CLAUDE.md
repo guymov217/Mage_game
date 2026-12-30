@@ -86,6 +86,8 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   splinters, dust and the one last cup), heavy, layered in sound, its wreckage stays. Never a pop into equal cubes.
 - FUNNY MOMENTS (Guy, 30 Dec): the game must produce funny, shareable moments by itself, out of its physics (docs/plans/fun_plan_he.md:
   comedy rules, order of building). Chaos lives in the social mode; ranked, exams and the campaign stay as they are.
+  NO KILLCAM (Guy, 30 Dec): no replay that the game plays by itself to show how somebody was hit, from any side: no side replay, no
+  "moment of the round", no automatic best-moment tape. The laugh happens live: let him land and let everybody see it as it happens.
   NO MAGIC ITEMS for now (Guy, 30 Dec): not the rain jug, bell of lost things, broom or any other from academy_items_he.md. Ordinary
   furniture and crockery that breaks, and lifting and throwing it with telekinesis, are wanted.
 - Sound sources (Guy's decision): HUMAN voices (wizards' breaths, efforts, pain, deaths) are never AI and never
