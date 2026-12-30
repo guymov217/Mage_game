@@ -42,7 +42,7 @@ const Sight := preload("res://scripts/duel/pairs/flare_reveal.gd")
 const Ear := preload("res://scripts/duel/pairs/acoustic_lens.gd")
 
 
-class Bubble extends Node:
+class Bubble extends Node3D:
 	var court: Courtyard
 	var clouds := []
 	var age := 0.0

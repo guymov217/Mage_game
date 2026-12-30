@@ -136,23 +136,39 @@ func test_sealing_all_cuts_before_contact_denies_the_faint_but_not_the_snap() ->
 
 
 func test_looking_away_or_holding_a_clear_mind_keeps_even_a_bleeder_safe() -> void:
-	for crown: bool in [false,true]:
-		var m := await duel()
-		await lane(m,6.03,5.0)
-		var f := m.wizard(1).f
-		_watch(m,m.wizard(0).f.torso.global_position,crown)
-		if crown:
-			f.set_meta(&"ord_clear_mind",true)
+	var m := await duel()
+	await lane(m,6.03,5.0)
+	var f := m.wizard(1).f
+	_watch(m,m.wizard(0).f.torso.global_position,false)
+	_cuts(f,2)
+	var hits := gravity_hits(m,f,ORDER)
+	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
+	if windy_paid(c,ID,"bolt"):
+		var notes: Dictionary = c.told
+		await Kit.steps(self,HZ)
+		t.check(not notes.has("faint") and hits.is_empty() and not f.has_meta(&"ord_swoon"),"the averted lens passed harmlessly")
+	await Kit.close(self,m)
+	await _protected_bleeder()
+
+
+func _protected_bleeder() -> void:
+	# The lens must meet an active crown owned by a real paid cast.
+	var m := await lab_match(BOOK["clear_mind"],{"pairs_both_seats":true,"foe":"still"})
+	await lane(m,6.03,5.0)
+	var f := m.wizard(0).f
+	var first: int = m.casters[0].events.size()
+	var crown := await cast_pair(m,BOOK["clear_mind"],"imbue",m.wizard(1).f.torso.global_position)
+	if windy_paid(crown,"clear_mind","imbue") and t.check(m.casters[0].events.size()==first+1 and m.casters[0].last_event==crown.ev and f.has_meta(&"ord_clear_mind") and f.get_meta(&"ord_clear_mind")==crown,"one live crown on its owner"):
+		aim_at(m,m.wizard(1).f.torso.global_position)
 		_cuts(f,2)
 		var hits := gravity_hits(m,f,ORDER)
-		var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
-		if windy_paid(c,ID,"bolt"):
-			var notes: Dictionary = c.told
+		var lens := await rival_casts(m,BOOK[ID])
+		if windy_paid(lens,ID,"bolt") and t.check(lens.source==m.wizard(1).f,"a real opposing Swoon"):
+			var notes: Dictionary = lens.told
 			await Kit.steps(self,HZ)
-			t.check(not notes.has("faint") and hits.is_empty() and not f.has_meta(&"ord_swoon"),"the lens passed harmlessly")
-		if crown:
-			f.remove_meta(&"ord_clear_mind")
-		await Kit.close(self,m)
+			t.check(is_instance_valid(crown) and f.has_meta(&"ord_clear_mind") and f.get_meta(&"ord_clear_mind")==crown,"the crown lasts through the shot")
+			t.check(not notes.has("faint") and not notes.has("pressure") and hits.is_empty() and not f.has_meta(&"ord_swoon"),"the protected lens passed harmlessly")
+	await Kit.close(self,m)
 
 
 func test_continued_eye_contact_deepens_the_tint_only_once_and_cannot_reset_the_clock() -> void:

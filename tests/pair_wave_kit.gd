@@ -241,9 +241,21 @@ func _sweep_loss(witness: Dictionary, a) -> bool:
 
 
 ## Every form of `ids` on a man: it moves him, takes matter, and leaves him alive.
+func _eb_diagnostic_form(id: String, kind: String, form: String) -> bool:
+	if not "--diag-cases-only" in OS.get_cmdline_user_args() or not OS.has_environment("ORDAN_EB_FORMS"):
+		return true
+	var key := id + "/" + kind + "/" + form
+	if not key in OS.get_environment("ORDAN_EB_FORMS").split(","):
+		return false
+	print("EB_FORM ", key)
+	return true
+
+
 func forms_on_a_man(ids: Array) -> void:
 	for id: String in ids if ONLY == "" else [ONLY]:
 		for form: String in Pairs.forms_of(BOOK[id]):
+			if not _eb_diagnostic_form(id, "duel", form):
+				continue
 			await _form(id, form)
 
 
@@ -352,7 +364,7 @@ func _form(id: String, form: String) -> void:
 	var perch_wall := perch and form=="wall"
 	# The wet posts arm at 0.47 s, before the half-second entry.
 	# Keep the fighter outside until entry so it cannot erase the first impulse.
-	var pool_wall := form == "wall" and id in ["false_floor","tremor","sawtooth","rain_hedge","own_replay","charged_sleeves","ringing_iron","waking_wood","wall_return","spotlight_exit","wrong_foot","lotus","tuned_wave","steady_hum"]
+	var pool_wall := form == "wall" and id in ["false_floor","tremor","sawtooth","rain_hedge","own_replay","charged_sleeves","ringing_iron","waking_wood","wall_return","spotlight_exit","wrong_foot","lotus","tuned_wave","steady_hum","red_tide"]
 	if prop_wall or perch_wall or pool_wall:
 		# Begin beyond the prop's reach. A teleport after the first paid
 		# hit would erase its impulse and consume the only contact.
@@ -572,6 +584,8 @@ func forms_on_a_beast(ids: Array) -> void:
 	for id: String in ids if ONLY == "" else [ONLY]:
 		for form: String in Pairs.forms_of(BOOK[id]):
 			if form in ["bolt", "imbue"]:      # (the Bolt has its own tests; a Mantle answers whoever strikes its owner)
+				continue
+			if not _eb_diagnostic_form(id, "toad", form):
 				continue
 			var d := await room("alchemy_toad")
 			var a: Creature = d.active[0]
@@ -819,6 +833,10 @@ func distinct_walls(batch: Array) -> void:
 					mask[Vector2i(x, y)] = true
 		t.check(mask.size() > 10, id + " has a visible silhouette")
 		for other: String in masks:
+			# A focused rerun keeps its original unmodified comparisons.
+			if "--diag-cases-only" in OS.get_cmdline_user_args() and OS.has_environment("ORDAN_EB_MASKS"):
+				if not (id + "/" + other) in OS.get_environment("ORDAN_EB_MASKS").split(","):
+					continue
 			var prior: Dictionary = masks[other]
 			var common := 0
 			for cell: Vector2i in mask:

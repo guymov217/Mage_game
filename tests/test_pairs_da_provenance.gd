@@ -274,6 +274,9 @@ func _crowded(id: String) -> void:
 		await shut(d)
 		return
 	var active: bool = c.lasting
+	if id=="swoon":
+		# A gaze mantle uses PairForms.coat for its whole lifetime.
+		active = c.is_inside_tree() and not c.retired and c.source==f and c.spec.form=="imbue" and c._answer.is_empty()
 	if not t.check(active and c.coat > 0.0 and not w.affected and w.struck.is_empty(), id + " ready for a blow"):
 		await shut(d)
 		return
@@ -286,6 +289,10 @@ func _crowded(id: String) -> void:
 			and d.player().distance_to(near_.pos()) < d.player().distance_to(enemy.pos()), id + " bystander is closer"):
 		await shut(d)
 		return
+	if id=="swoon":
+		if not t.check(c.facing(enemy) and c.flat_gap(enemy,c.feet_point())<=float(c.gaze.coat_m),"the actual attacker sees the coated wizard"):
+			await shut(d)
+			return
 	var reach := 1.84
 	if not t.check(c.brushes(enemy, d.player(), reach) != null and c.brushes(near_, d.player(), reach) != null,
 			id + " both within reach"):

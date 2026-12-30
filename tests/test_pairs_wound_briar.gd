@@ -150,13 +150,18 @@ func test_a_real_plate_or_ward_prevents_the_seed() -> void:
 			var ci := m.court.caster
 			ci.press(1-ci.wand_hand())
 		else:
-			f.set_armor_pieces(["lorica","manica"])
+			# The wrist and jaw are exposed in the ordinary outfit. Aim at
+			# the real steel grille rather than an unprotected gap.
+			f.set_armor_pieces(["murmilloHelm","goldLorica","manica"])
 		await Kit.steps(self,22)
-		var c := await rival_casts(m,BOOK[ID]) if ward else await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
+		var aim := f.head.global_position + Vector3.UP*0.09*f.S
+		var c := await rival_casts(m,BOOK[ID]) if ward else await cast_pair(m,BOOK[ID],"bolt",aim)
 		if windy_paid(c,ID,"bolt"):
 			var notes: Dictionary = c.told
 			await Kit.steps(self,HZ)
-			t.check(notes.has("ward" if ward else "plate") and not notes.has("sprout"),"an intact interception cannot host wood")
+			var intercepted: bool = notes.has("ward") if ward else notes.get("plate",-1)==f.get_instance_id()
+			print("BRIAR_GUARD ward=",ward," marks=",notes.keys())
+			t.check(intercepted and not notes.has("sprout"),"an intact interception cannot host wood")
 		await Kit.close(self,m)
 
 

@@ -19,7 +19,55 @@ func test_other_seat_and_real_ward() -> void:
 
 
 func test_coat_sender_identity_and_bystander() -> void:
-	await windy_sleeve(ID)
+	# Let a second, paid shot find the coat. Both hands are still under
+	# player input so no bot can raise a Ward or move beyond the return.
+	var m := await lab_match(BOOK[ID], {"pairs_both_seats":true,"foe":"still"})
+	await lane(m,2.14,5.0)
+	var own := m.wizard(0).f
+	var foe := m.wizard(1).f
+	# Use the first physical stroke on its authored ticks. Never retry the hook.
+	aim_at(m,foe.torso.global_position)
+	var hand: CasterInput = m.inputs[0]
+	var path := pair_stroke(m,BOOK[ID],"imbue",0.16)
+	var cursor: int = m.casters[0].events.size()
+	await draw_wall_grid([hand],[path])
+	var paid := _grid_receipt(hand,path,BOOK[ID],first_hand,cursor,"imbue")
+	var hook: CastEvent = m.casters[0].last_event
+	await Kit.steps(self,3)
+	var c: Node = pairs_of(m).last
+	if t.check(paid and hook.blood_debt>0.0 and hook.mana_before==hook.mana_after and is_instance_valid(c) and c.ev==hook and c.coat>0.0,"seat one paid the original Red Veil Imbue") and windy_paid(c,ID,"imbue"):
+		print("VEIL_HOOK ",own.slot," ",hook.spec.form," debt ",hook.blood_debt)
+		var notes: Dictionary = c.told
+		var applied := []
+		var contacts := []
+		var source_id := c.get_instance_id()
+		var attacker := foe.get_instance_id()
+		c.body_affected.connect(func(who: Fighter): applied.append(who.get_instance_id()))
+		m.court.hits.landed.connect(func(h: HitEvent, f: Fighter, part: VoxelPart, _res: Dictionary) -> void:
+			if h.get_meta(&"pair","")!=ORDER or h.momentum()<=0.0:
+				return
+			if f==own and h.caster_id==foe.slot:
+				contacts.append("incoming")
+			elif f==foe and h.caster_id==own.slot and h.get_meta(&"red_eye",0)==source_id:
+				contacts.append("return")
+			t.check(part.fighter==f and h.point.is_finite() and h.school=="blood" and h.kind=="cut","contact on the actual struck body"))
+		# At this range a projectile can land and retire before the last
+		# pen-up frame. Use the new paid event from this seat as the receipt.
+		var before: CastEvent = m.casters[1].last_event
+		var start: int = m.casters[1].events.size()
+		await rival_casts(m,BOOK[ID])
+		var shot: CastEvent = m.casters[1].last_event
+		print("VEIL_BOLT ",m.casters[1].events.size()-start," ",shot.spec.form if shot!=null and shot.spec!=null else "none"," ",contacts)
+		if t.check(shot!=null and shot!=before and shot!=hook and shot.stroke!=null and shot.spec!=null
+				and shot.caster==m.casters[1].wizard and m.casters[1].events.size()==start+1
+				and shot.blood_debt>0.0 and shot.mana_after==shot.mana_before and shot.spec.form=="bolt"
+				and shot.spec.subject+"+"+shot.spec.payload==ORDER,"paid Red Veil Bolt from seat two"):
+			var reached := await until(HZ,func():return notes.get("returned",-1)==attacker)
+			await Kit.steps(self,12)
+			print("VEIL_REPLY ",contacts," ",notes.keys()," ",applied)
+			t.check(reached and notes.has("shed") and notes.get("pressure")==attacker and notes.get("sender")==foe and applied==[attacker],"one return to the original shooter")
+			t.check(contacts==["incoming","return"],"the incoming Bolt and one physical counter landed in order")
+	await Kit.close(self,m)
 	await windy_beast(ID,false)
 	await windy_beast(ID,true)
 

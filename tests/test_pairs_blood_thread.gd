@@ -29,7 +29,9 @@ func test_a_moving_rival() -> void:
 
 func _pin(case_: String) -> void:
 	var m := await lab_match(BOOK[ID])
-	await lane(m,6.91,5.0)
+	# Negative controls require a clear radius around the struck pin.
+	var isolated := case_ in ["mass","distance"]
+	await lane(m,6.91,2.6 if isolated else 5.0)
 	var f := m.wizard(1).f
 	f.set_armor_pieces([])
 	await Kit.steps(self,4)
@@ -43,12 +45,19 @@ func _pin(case_: String) -> void:
 			t.check(hits.size()==1 and hits.front().part==p and q.piece in m.court.solid.lodged_on(f),"thread on the physical struck limb")
 			var rate := p.bleed
 			t.check(rate>0.0 and p.get_meta(&"ord_blood_thread")==c,"one visible wound")
+			if isolated:
+				var base := float(c.thread_flow(p,rate))
+				t.check(is_equal_approx(base,rate) and not q.line_end.is_finite(),"isolated wound before offering iron")
+				if q.line_end.is_finite():
+					print("THREAD unexpected iron ",case_," pin=",q.at," other=",q.line_end)
 			var anchor := m.court.solid.spawn({"mat":"metal_ingot","school":"metal","size_m":0.23,"mass_kg":1.22,
 				"kind":"blunt","caster":f,"pos":q.at+Vector3.RIGHT*0.86,"vel":Vector3.ZERO,"can_sever":false})
 			anchor.state = SolidPieces.REST
 			anchor.ground = true
 			var near := float(c.thread_flow(p,rate))
 			t.check(near>rate and near<=rate*Tuning.f("combo.blood_thread.bleed_mult"),"only a bounded percentage of this wound")
+			if isolated:
+				t.check(q.line_end.is_equal_approx(anchor.pos),"strand selects the supplied iron")
 			match case_:
 				"distance":
 					anchor.pos += Vector3.RIGHT*1.2

@@ -236,7 +236,11 @@ func _rider(notes: Dictionary, credit: Dictionary, uid: int, coat: bool) -> bool
 		"wound_briar":
 			return _blood_cut(hit,credit,notes,uid,coat) and notes.get("sprout")==surface
 		"red_hedge":
-			return hit.school=="nature" and hit.kind=="blunt" and notes.get("thorn")==surface and notes.get("clean")==uid and not notes.has("scratched")
+			# The shin strike sets crush on this exact hit. Only wizard
+			# wounds enter the actor's clean vs scratched callback.
+			return hit.school=="nature" and hit.kind=="blunt" and notes.get("thorn")==surface \
+				and surface.fighter is Creature and float(hit.get_meta(&"crush",0.0))>0.0 \
+				and not notes.has("scratched") and not notes.has("clean")
 	return false
 func _paid_in_room(d: CreatureDirector, c: Node, w: Dictionary, id: String, form: String) -> bool:
 	var label := id + " " + form
