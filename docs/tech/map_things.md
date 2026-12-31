@@ -51,3 +51,21 @@ Fifty throws each, from 1.8 to 4.6 m, the thrower anywhere within 70 degrees of 
 - A man held 1.4 m up is let down after 1.2 to 1.5 s, so that he stands in time. A longer play goes on without him.
 
 Numbers: `party.things` in `data/tuning.json`. Checks: `test_map_things`; `-- --probe map_things_throws` throws fifty men at the bare shapes.
+
+## The copper boiler (alchemy hall)
+
+`scripts/ordan/maps/things/boiler.gd` (rules), `boiler_view.gd` (look), numbers `party.boiler`, sounds `world.boiler_*` (`tools/build_boiler_sounds.py`).
+
+| s after the touch | What happens |
+|---|---|
+| 0 | He is spread flat in the copper; the dent has his outline, turned the way he came. A spell makes a round one |
+| 0.85 | He peels off by himself (a jump or a direction key: at once) |
+| 0.95 to 2.9 | The needle climbs into the red, rivets leave, each hole whistles, it trembles. It pushes off whoever is close as it goes |
+| 3.95 | Through the boarded vent of the roof. The hole stays, moonlight falls through it. Then nothing |
+| 4.6 to 6.3 | A shadow grows on the floor 1.1 m back along the throw |
+| 6.3 | Down: cracked stone, a crooked ruin. Inside 2.3 m everybody is thrown, to 3.8 m shaken. A Ward takes it |
+| 8.1 | The lid and its chimney fall on a head: the thrower's if she stands within 8 m, or else the nearest one's. They stay on until he falls |
+
+Water or ice before it goes: it only hops. After it is down, 120 N s of blows take the ruin apart.
+`extra` carries the side of the dent, how he was turned, who wears the lid, cooled, beaten apart (see the constants in `boiler.gd`).
+Checks: `test_thing_boiler`. Film: `-- --probe film_boiler` (`STILLS=folder AT=ages` for single pictures).
