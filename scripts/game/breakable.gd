@@ -171,6 +171,7 @@ func _exit_tree() -> void:
 static func warm(model_: String, headless_too := false) -> void:
 	if (quiet and not headless_too) or _shapes.has("%s:0" % model_):
 		return
+	Smash.Loose.ready(model_)
 	var hp: Array = (hulls[model_] as Dictionary).get("chunks", []) if hulls.has(model_) else []
 	if not hp.is_empty():
 		# (Its pieces' hulls were made beforehand: the shapes come from them, and the pieces' meshes are read only when

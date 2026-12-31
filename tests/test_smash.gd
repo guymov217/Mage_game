@@ -658,7 +658,7 @@ func test_everything_it_draws_with_is_ready_before_the_first_break() -> void:
 	Breakable.quiet = true
 	var m: Node3D = h.get_node_or_null(^"SmashMatter")
 	t.check(m != null and SmashMatter.SHAPES.all(func(s): return m.pools.has(s)), "every shape has its pool")
-	t.check(m.pools.values().all(func(q): return (q.mm as MultiMesh).visible_instance_count == 1 and (q.mm as MultiMesh).get_instance_custom_data(0).a > 1.0e8), "one of each drawn, too small to see")
+	t.check(m.pools.values().all(func(q): return (q.mm as MultiMesh).visible_instance_count == 1), "one of each drawn (with nothing drawn at all here, what it looks like is not to be read)")
 	await _steps(4)
 	for k in 6:
 		m._process(0.016)

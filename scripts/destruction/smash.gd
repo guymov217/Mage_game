@@ -200,7 +200,7 @@ static func _spill(b: Breakable, m: Node3D, ground: Ground, rows: Array, at: Vec
 				m.send("page", from, v, ground.floor_y, Vector3(0.17, 0.125, 0.011) * looks.randf_range(0.8, 1.15), looks.randf() * TAU, Color(0.62, 0.55, 0.42) * looks.randf_range(0.75, 1.1), late)
 			else:
 				v = ground.lay(from, v)
-				m.send("book", from, v, ground.floor_y, Vector3(0.19, 0.14, 0.042) * looks.randf_range(0.8, 1.05), looks.randf() * TAU, Loose._cover(own[looks.randi() % own.size()] if not own.is_empty() else Color(0.1, 0.05, 0.03)), late)
+				m.send("book", from, v, ground.floor_y, Vector3(0.19, 0.14, 0.042) * looks.randf_range(0.8, 1.05), looks.randf() * TAU, Loose.binding(own, looks.randi() if not own.is_empty() else 0), late)
 	Loose.spill(b, rows, at, d, n if n > 0 else Loose.many(12 if klass == STRONG else 7, b.crowd), rng, 1.0 if klass == STRONG else 0.6, func(i: int) -> PackedColorArray: return _own(b.model, i), few, n == 0)
 
 

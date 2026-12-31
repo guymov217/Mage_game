@@ -13,6 +13,7 @@ const ROW := "bk"
 
 static var _things := {}      # "shape:tint" -> its mesh
 static var _look: ShaderMaterial
+static var _forms := {}       # shape -> its corners [points, normals]
 static var _cut := {}         # model -> {"rest": {piece: Mesh}, "mats": {piece: [Material]}, "things": [[mesh, box]]}
 static var last_s := 0.0      # when the last thing of the last break comes down (s after it)
 
@@ -28,6 +29,21 @@ static func material() -> ShaderMaterial:
 		_look = ShaderMaterial.new()
 		_look.shader = LOOK
 	return _look
+
+
+static func _form(what: String) -> Array:
+	if not _forms.has(what):
+		var arrays := Matter.mesh_of(what).surface_get_arrays(0)
+		_forms[what] = [arrays[Mesh.ARRAY_VERTEX], arrays[Mesh.ARRAY_NORMAL]]
+	return _forms[what]
+
+
+## Read and cut when a map gets such a prop (Breakable.warm), not in the first blow to one.
+static func ready(model: String) -> void:
+	for what: String in ["plank", "rubble", "shard"]:
+		_form(what)
+	if model in LAID:
+		laid(model)
 
 
 ## A metre-long, wide and thick thing in one colour (a book in its cover's, its leaves pale), shared by all of that colour.
@@ -49,9 +65,8 @@ static func mesh_of(what: String, tint: Color) -> Mesh:
 		for x: float in [-0.3, 0.3]:
 			Matter._brick(st, Vector3(x, 0, -0.48), Vector3(0.05, 1.04, 0.09))
 	else:
-		var arrays := Matter.mesh_of(what).surface_get_arrays(0)
-		var pts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var nor: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var pts: PackedVector3Array = _form(what)[0]
+		var nor: PackedVector3Array = _forms[what][1]
 		st.set_color(c)
 		for i in pts.size():
 			st.set_normal(nor[i])
@@ -164,8 +179,8 @@ static func spill(b: Breakable, ids: Array, at: Vector3, d: Vector3, n: int, rng
 		# (It stood on its shelf spine out.)
 		var pose := turned * Basis(Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)).orthonormalized()
 		var tints: PackedColorArray = own.call(ids[k])
-		var tint := tints[rng.randi() % tints.size()] if not tints.is_empty() else Color(0.1, 0.05, 0.03)
-		var p := thing(b, mesh_of("book", _cover(tint)), Vector3(size.x, size.y, size.z), size, size.x * size.y * size.z * 620.0, Transform3D(pose, from), v, w, "last" if end else "loose")
+		var tint := binding(tints, rng.randi() if not tints.is_empty() else 0)
+		var p := thing(b, mesh_of("book", tint), Vector3(size.x, size.y, size.z), size, size.x * size.y * size.z * 620.0, Transform3D(pose, from), v, w, "last" if end else "loose")
 		if end:
 			p.linear_damp = 0.0
 		_down_s(p, foot)
@@ -173,12 +188,15 @@ static func spill(b: Breakable, ids: Array, at: Vector3, d: Vector3, n: int, rng
 		draw.call(ids[k], boxes[k])
 
 
-## A binding's colour out of a row's: as it was, a little richer (a row's darkest are the gaps between its books).
-static func _cover(c: Color) -> Color:
-	var top := maxf(c.r, maxf(c.g, c.b))
-	if top > 0.3:
-		return Color(0.22, 0.07, 0.04)      # (a leaf's edge is no binding)
-	return c * clampf(0.16 / maxf(top, 0.02), 1.0, 2.6)
+## A binding's colour out of a row's own, the `r`th or the next that is one (the pale ones are the edges of leaves): as it
+## was, a little richer (a row's darkest are the gaps between its books).
+static func binding(tints: PackedColorArray, r: int) -> Color:
+	for k in mini(24, tints.size()):
+		var c := tints[(r + k * 7) % tints.size()]
+		var top := maxf(c.r, maxf(c.g, c.b))
+		if top <= 0.3 and top > 0.015:
+			return c * clampf(0.16 / top, 1.0, 2.6)
+	return Color(0.12, 0.06, 0.035)
 
 
 # ------------------------------------------------------------------------------------------------ boards and stones

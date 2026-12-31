@@ -1127,7 +1127,8 @@ small whole things that come off it), `smash_matter.gd` with `shaders/smash_matt
   every peer. A bookcase empties book by book, in its own bindings, with small books and loose pages drawn between them
   (every row within reach of a strong blow, the struck shelf of a middle one, one row when a piece is knocked off); what
   stood on the library's table (books, papers, inkwells: whatever of it is not wood) flies off it; a crate and a cask give a
-  few whole boards, a wall and a pane a few stones and shards.
+  few whole boards, a wall and a pane a few stones and shards. What is cut and read for them is cut and
+  read with the map (`Breakable.warm` calls `Loose.ready`), not in the first blow.
 - **A column or a stack that comes down** (`Smash.landed`, called by `FallingShaft`): rubble, chips and a bank of dust from
   under all its length, running from the foot out, and the camera's kick. Its head (`cover.topple_head_m`: a capital, a
   statue's head) comes off and rolls on (`cover.topple_head_m_s`), the last of it to lie still. The long pieces part a little where it broke
