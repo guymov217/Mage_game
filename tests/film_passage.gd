@@ -207,8 +207,44 @@ func _leg_eye(dt: float) -> void:
 	eyes.make_current()
 
 
+## QUAD=legl,legr,legf,legb: four eyes in one picture (to judge by, not to show): on the place where he lands, then with him.
+var _four := {}
+func _quad() -> void:
+	var names := _env("QUAD", "").split(",")
+	if _four.is_empty():
+		var layer := CanvasLayer.new()
+		add_child(layer)
+		var whole := Vector2i(get_viewport().get_visible_rect().size)
+		for i in names.size():
+			var box := SubViewportContainer.new()
+			box.position = Vector2(whole / 2) * Vector2(i % 2, i / 2)
+			layer.add_child(box)
+			var v := SubViewport.new()
+			v.size = whole / 2
+			v.world_3d = get_viewport().find_world_3d()
+			v.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+			box.add_child(v)
+			var c := Camera3D.new()
+			c.near = 0.04
+			v.add_child(c)
+			_four[names[i]] = c
+	var p := watched.torso.get_global_transform_interpolated().origin
+	var base := spot if landed < 0.0 or now - landed < 1.5 else Vector3(p.x, 0.0, p.z)
+	for n: String in names:
+		var q: Array = {"legr": [2.1, 0.3, 0.75, 0.4, 46.0], "legl": [-2.1, 0.3, 0.75, 0.4, 46.0], "legf": [0.9, 2.0, 1.1, 0.4, 46.0], "legb": [-1.3, 1.6, 0.7, 0.4, 46.0],
+			"farl": [-3.3, 0.9, 0.95, 0.88, 44.0]}[n]
+		(_four[n] as Camera3D).fov = q[4]
+		(_four[n] as Camera3D).global_position = base + side * float(q[0]) + ahead * float(q[1]) + Vector3.UP * float(q[2])
+		(_four[n] as Camera3D).look_at(base + Vector3.UP * float(q[3]))
+
+
 func _process(_dt: float) -> void:
 	frame += 1
+	if _env("QUAD", "") != "" and is_instance_valid(watched) and is_instance_valid(watched.torso):
+		if rolling:
+			_quad()
+			get_viewport().disable_3d = true
+		return
 	if is_instance_valid(eyes) and is_instance_valid(watched) and is_instance_valid(watched.torso) and _env("ACT", "") == "leg":
 		_leg_eye(_dt)
 		return
@@ -221,7 +257,8 @@ func _look(which: String) -> void:
 	var p: Array = {
 		"side": [4.7, 0.9, 1.55, 1.75, 58.0], "wide": [12.0, 0.6, 2.3, 1.7, 34.0], "down": [1.9, 1.6, 4.9, 0.2, 58.0],
 		"close": [2.5, 0.7, 0.75, 0.62, 52.0], "floor": [2.3, 0.6, 0.55, 0.35, 48.0], "roof": [2.6, 0.8, 1.7, 3.0, 52.0],
-		"pit": [1.75, 0.9, 1.75, -0.35, 62.0], "land": [2.7, 1.1, 0.95, 0.55, 50.0]}.get(which, [])
+		"pit": [1.75, 0.9, 1.75, -0.35, 62.0], "land": [2.7, 1.1, 0.95, 0.55, 50.0],
+		"legr": [2.1, 0.3, 0.75, 0.4, 46.0], "legl": [-2.1, 0.3, 0.75, 0.4, 46.0], "legf": [0.9, 2.0, 1.1, 0.4, 46.0], "legb": [1.3, -1.6, 1.3, 0.35, 46.0]}.get(which, [])
 	if which == "own":
 		for c: Node in get_tree().root.find_children("MagisterCam*", "Camera3D", true, false):
 			if c is MagisterCam and (c as MagisterCam).wizard == m.wizard(1):

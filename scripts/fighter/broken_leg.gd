@@ -1,6 +1,6 @@
 extends RefCounted
-## A leg breaking, as it is seen and heard, for whoever breaks one: a short dry crack, blood out of the place, a scrap of the robe, and
-## the floor under it. The state itself is Fighter's own (Fighter._fracture, leg_broken: his walk, his kick, his healing go by it). The
+## A leg breaking, as it is seen and heard, for whoever breaks one: a short dry crack, blood out of the place, the robe torn open there,
+## and the floor under it. The state itself is Fighter's own (Fighter._fracture, leg_broken: his walk, his kick, his healing go by it). The
 ## host calls show() when the bone goes, a guest when he is told of it (DuelPose): the same picture on both. Changes nothing of the body.
 ## And how a wizard walks on it (Fighter.control, `lame`): the good leg steps and carries him, the other hangs from the hip and drags,
 ## and each time the good one leaves the floor he drops on that side and heaves himself on. As fast as the game lets him go on one leg.
@@ -19,6 +19,7 @@ static func show(f: Fighter, p: VoxelPart) -> void:
 	if not ex.is_empty():
 		out = (p.global_basis * (ex[1] as Vector3)).normalized()
 		at = p.global_transform * (ex[0] as Vector3) + out * minf(p.half_ext.x, p.half_ext.z)
+	_rip(f, p, out)
 	if SoundDirector.current != null and is_instance_valid(SoundDirector.current):
 		SoundDirector.current.play(CRACK, at, "", float(Tuning.value("lab.freefall").crack_db))
 	var fx := Fx.current
@@ -27,6 +28,16 @@ static func show(f: Fighter, p: VoxelPart) -> void:
 	fx.burst("blood", at, 34, (out + UP * 0.55).normalized(), 0.85)
 	fx.burst("spurt", at, 14, (out * 0.6 + UP).normalized(), 0.8)
 	fx.blood_at(at + out * 0.22, 0.5)
+
+
+## The robe and the hose give along the whole shin on the side where the bone comes out: the bend is there to be seen, now and for as long
+## as he drags it.
+static func _rip(f: Fighter, p: VoxelPart, out: Vector3) -> void:
+	var r := float(Tuning.value("lab.freefall").break_cloth_m)
+	var down := -p.global_basis.y.normalized()
+	for k: float in [-0.75, 0.0, 0.75]:
+		var at := p.global_position + down * p.half_ext.y * k
+		ClothLayer.sweep(f, at + out * 0.4, at + out * 0.02, r, "pierce")
 
 
 ## His legs that are broken now, "L", "R" (a brace does not mend a bone: it only lets him walk on it).
@@ -75,6 +86,12 @@ static func dip(f: Fighter) -> float:
 	return sin(PI * u) if _on_it(f) else 0.0
 
 
+## How much higher than a man crouched over one leg he rides (m): up on the good one, down at every step on the other.
+static func ride(d: float) -> float:
+	var c: Dictionary = Tuning.value("injury.limp")
+	return float(c.lift_m) - float(c.dip_m) * d
+
+
 ## He hurries off the broken leg and stays on the good one.
 static func haste(f: Fighter) -> float:
 	return float((Tuning.value("injury.limp").haste as Array)[0 if _on_it(f) else 1])
@@ -94,3 +111,21 @@ static func lean(f: Fighter, d: float, h_speed: float) -> Quaternion:
 	var roll := lerpf(-float(c.good_lean), lerpf(-float(c.good_lean), float(c.lean), d), going) * s
 	# (x is his left: over to the left is a turn about his own forward line, against the clock.)
 	return Quaternion(Vector3(0, 0, 1), -roll) * Quaternion(Vector3(1, 0, 0), float(c.stoop) + 0.08 * d)
+
+
+# ------------------------------------------------------------------------------------------------ getting up on the other
+
+## A rise on one good leg that is over and has not brought him up (Fighter: rise_stall), or has just brought him up.
+static func unsteady(f: Fighter) -> bool:
+	return (f.rise_stall > 0.05 if f.state == "rising" else f.time - f.stood_at < 0.9) and lame_side(f) != ""
+
+
+## His trunk comes over the leg that holds him.
+static func steady(f: Fighter) -> void:
+	var t := f.torso
+	t.angular_velocity += (t.global_basis.y.normalized().cross(UP) * 6.0 - t.angular_velocity) * 0.15
+
+
+## Most of the way up, one leg under him: that is standing.
+static func stands_up(f: Fighter) -> bool:
+	return f.rise_stall > 0.2 and lame_side(f) != "" and f.torso.global_basis.y.y > 0.4 and f.can_stand()

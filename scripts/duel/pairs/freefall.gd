@@ -601,19 +601,11 @@ func _snap() -> void:
 		if not BrokenLeg.may_break(f, side):
 			note("leg_held", side)
 			continue
-		# (Forward and a little out: the way no knee and no ankle bends a shin.)
-		var b := p.global_transform.basis.orthonormalized()
-		var out := (p.global_position - f.torso.global_position).slide(UP)
-		var way := (f.torso.global_transform.basis.z.slide(UP).normalized() + out.normalized() * 0.55).normalized()
-		var ld := b.inverse() * way
+		# (Forward and a little out: the way no knee and no ankle bends a shin. In its own space, x his left: the same bend every time.)
+		var ld := Vector3(0.55 if side == "L" else -0.55, 0.0, 1.0).normalized()
 		f._fracture(p, -ld * p.half_ext, float(cfg.break_J), {}, int(cfg.break_level), ld)
 		if not f.leg_broken(side):
 			continue
-		var at := p.global_position
-		var ex := p.break_exit()
-		if not ex.is_empty():
-			at = p.global_transform * (ex[0] as Vector3)
-		ClothLayer.sweep(f, at + way * 0.3, at - way * 0.3, float(cfg.break_cloth_m), "pierce")
 		note("leg_broken", String(p.part_name))
 		for q: Dictionary in folding:
 			if q.f == f:

@@ -103,7 +103,7 @@ func test_the_whole_fall_breaks_one_leg_and_he_limps_on_it() -> void:
 		var f := m.wizard(1).f
 		var what := "%s, seed %d" % [form, seed_]
 		var spot := f.torso.global_position
-		var pace := await _pace(m)
+		var pace := await _pace(m, 1.5)
 		f.teleport(spot, true)
 		await Kit.steps(self, 60)
 		var told := await _drops(m, form)
@@ -121,7 +121,7 @@ func test_the_whole_fall_breaks_one_leg_and_he_limps_on_it() -> void:
 		if t.check(up and f.can_stand(), what + ": he gets up on the other"):
 			await Kit.steps(self, HZ)
 			t.check(f.lame == _side(told), what + ": lame on that side")
-			var limp := await _pace(m)
+			var limp := await _pace(m, 4.0)
 			t.check(f.state == "stand" and limp.mps > 0.12 * pace.mps and limp.mps < 0.36 * pace.mps, what + ": he limps, as slow as one leg makes him (%.2f m/s of %.2f)" % [limp.mps, pace.mps])
 			t.check(limp.over > pace.over + 0.12 and limp.dips >= 2, what + ": his body goes over on that side at every step (%.2f rad, %d times)" % [limp.over, limp.dips])
 			# (What mends a bone mends this one, and the limp is gone with it.)
@@ -131,43 +131,38 @@ func test_the_whole_fall_breaks_one_leg_and_he_limps_on_it() -> void:
 		await Kit.close(self, m)
 
 
-## Three seconds of walking at the other: his speed, how far his trunk goes over to the lame side (either side while he has none), how often.
-func _pace(m: DuelMatch) -> Dictionary:
+## He walks at the other for so long: his speed, how far his trunk goes over to the lame side (either side while he has none), how often.
+func _pace(m: DuelMatch, seconds: float) -> Dictionary:
 	var f := m.wizard(1).f
 	var from := f.torso.global_position
-	m.inputs[1].move_axis = Vector2(-1, 0)
+	m.inputs[1].move_axis = Vector2(0, 1)
 	var over := 0.0
 	var dips := 0
 	var was := false
-	for i in 3 * HZ:
+	for i in int(seconds * HZ):
 		await Kit.steps(self, 1)
 		if i < HZ / 2:
 			from = f.torso.global_position
 			continue
-		var b := PD.quat_of(f.torso)
-		var left := b * Vector3.RIGHT
+		var left := PD.quat_of(f.torso) * Vector3.RIGHT
 		var k := -left.y if f.lame == "L" else (left.y if f.lame == "R" else absf(left.y))
 		over = maxf(over, k)
 		if (k > 0.1) != was:
 			was = k > 0.1
 			dips += int(was)
 	m.inputs[1].move_axis = Vector2.ZERO
-	var gone := (f.torso.global_position - from).slide(UP).length() / 2.5
+	var gone := (f.torso.global_position - from).slide(UP).length() / (seconds - 0.5)
 	await Kit.steps(self, HZ / 2)
 	return {"mps": gone, "over": over, "dips": dips}
 
 
 func test_a_soft_landing_breaks_nothing() -> void:
-	for how: String in ["lift", "guard", "wall", "short"]:
+	for how: String in ["lift", "wall", "short"]:
 		var m := await duel({"seed": 9})
 		await lane(m, 5.4)
 		var f := m.wizard(1).f
-		if how == "guard":
-			m.inputs[1].press(1 - m.inputs[1].wand_hand())
-			await Kit.steps(self, 20)
-			t.check(Knockback.guarded(f), "he is on his guard")
-		var c := await cast_pair(m, BOOK.freefall, "nova" if how == "short" else "bolt", f.torso.global_position)
-		if _paid(c, "nova" if how == "short" else "bolt"):
+		var c := await cast_pair(m, BOOK.freefall, "burst" if how == "short" else "bolt", f.torso.global_position)
+		if _paid(c, "burst" if how == "short" else "bolt"):
 			var told: Dictionary = c.told
 			if how == "lift":
 				pairs_of(m).touch("levitation", "push", told.marker)
@@ -181,9 +176,9 @@ func test_a_soft_landing_breaks_nothing() -> void:
 				s.collision_layer = VoxelPart.LAYER_WORLD
 				m.court.add_child(s)
 				s.global_position = f.torso.global_position + Vector3(0.42, 1.6, 0.0)
-			await until(4 * HZ, func(): return told.has("landed") or told.has("floor_held"))
+			await until(4 * HZ, func(): return told.has("landed"))
 			await Kit.steps(self, HZ)
-			t.check(told.has("landed") or told.has("floor_held"), how + ": he comes down (%s)" % str(told.keys()))
+			t.check(told.has("landed"), how + ": he comes down (%s)" % str(told.keys()))
 			t.check(told.get("passes", 0) < 4, how + ": not the whole fall (%s)" % told.get("passes", 0))
 			t.check(_bones(f).is_empty() and not told.has("leg_broken"), how + ": no bone (%s)" % str(_bones(f)))
 			t.check(_off(f).is_empty(), how + ": all of him is there")
@@ -335,6 +330,7 @@ func test_a_raised_ward_holds_the_floor_shut() -> void:
 		t.check(told.has("floor_held") and not told.has("passes") and not told.has("ward"), "he is not taken, and nothing struck his Ward from the front")
 		t.check(pane.hp < whole and m.wizard(0).f.state == "stand", "the Ward pays for it and he keeps his feet")
 		t.check(c.wells.is_empty(), "the slabs are shut under him")
+		t.check(_bones(m.wizard(0).f).is_empty() and not told.has("leg_broken"), "and no leg breaks")
 	ci.unpress(1 - ci.wand_hand())
 	await Kit.close(self, m)
 
@@ -387,7 +383,7 @@ func test_his_hat_comes_down_on_him() -> void:
 			var hat: RigidBody3D = m.wizard(1).hat.body_
 			var mask := hat.collision_mask
 			t.check(await until(4 * HZ, func(): return told.has("hat_on_him")), "it lands on him, it does not fall through him")
-			t.check(await until(5 * HZ, func(): return not c.busy()), "then it is over")
+			t.check(await until(5 * HZ, func(): return not is_instance_valid(c) or not c.busy()), "then it is over")
 			t.check(is_instance_valid(hat) and hat.collision_mask & VoxelPart.LAYER_BODY == 0 and mask == 0, "and a loose hat props nobody up")
 			t.check(f.alive, "a small joke")
 	await Kit.close(self, m)

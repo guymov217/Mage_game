@@ -4948,6 +4948,10 @@ func control(dt: float, inp_in: Dictionary) -> void:
 			rise_stall += dt
 			if rise_stall > RISE_KNOT:
 				_limbs_pass(true)
+				# (On one good leg the last of it is more than it can do, a low wall at his shoulder is enough: he is steadied and stands.)
+				if air != null and BrokenLeg.stands_up(self):
+					set_standing(true)
+					rise_stall = 0.0
 			if rise_stall > RISE_STALL and rise_stall - dt <= RISE_STALL:
 				_pass_the_dead()
 			elif rise_stall > RISE_STALL * 3.0:
@@ -4955,6 +4959,8 @@ func control(dt: float, inp_in: Dictionary) -> void:
 				fall(0.4)
 		if not can_stand():
 			fall(99.0)
+	if air != null and state in ["rising", "stand"] and BrokenLeg.unsteady(self):
+		BrokenLeg.steady(self)
 	var rising := state == "rising"
 	var e1 := PD.smooth(0.0, 0.45, rise_t) if rising else 1.0
 	var e2 := PD.smooth(0.35, 1.0, rise_t) if rising else 1.0
@@ -5048,7 +5054,7 @@ func control(dt: float, inp_in: Dictionary) -> void:
 	if lame != "":
 		# (Ordan: a broken leg is still there to lean on for a moment. He goes at the pace he hopped at, and as short of breath.)
 		hop_phase = 0.0
-		bob = -float(Tuning.value("injury.limp").dip_m) * S * limp_dip
+		bob = BrokenLeg.ride(limp_dip) * S
 		if wants_move:
 			stamina_use += 4.0 * dt
 	elif one_leg and standing and not rising and wants_move:
