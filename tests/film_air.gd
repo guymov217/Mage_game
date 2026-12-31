@@ -57,8 +57,8 @@ func _shot(id: String, on: bool) -> void:
 	cam.fov = 46.0
 	if id == "wall":
 		at = Vector3(7.9, 0, -4.8)
-		_side = Vector3(-0.7, 0.1, 3.2)
-		cam.fov = 54.0
+		_side = Vector3(-0.9, 0.0, 3.2)
+		cam.fov = 43.0
 	await put(at, sh[3])
 	_spot = Vector3.INF
 	rolling = true
@@ -75,8 +75,8 @@ func _process(dt: float) -> void:
 	if cam == null or not is_instance_valid(f) or not is_instance_valid(f.torso):
 		return
 	var at := f.torso.global_position
-	var near := Vector3(at.x, maxf(0.8, at.y - 0.05), at.z)
-	_spot = near if not _spot.is_finite() else _spot.lerp(near, 1.0 - exp(-16.0 * dt))
+	var near := Vector3(at.x, maxf(0.66, at.y + 0.06), at.z)
+	_spot = near if not _spot.is_finite() else _spot.lerp(near, 1.0 - exp(-45.0 * dt))
 	cam.global_position = Vector3(_spot.x, 0.45 + _spot.y * 0.6, _spot.z) + _side
 	cam.look_at(_spot)
 	cam.current = true
