@@ -111,6 +111,7 @@ func _one(id: String, case_: String, s: int) -> void:
 	row.up = snappedf(up, 0.01)
 	row.blood = snappedf(f.blood, 0.1)
 	row.alive = f.alive
+	row.leg = told.get("leg", ""); row.held = told.get("held", ""); row.lf = [snappedf(f.leg_func("L"), 0.01), snappedf(f.leg_func("R"), 0.01)]; row.stands = f.can_stand()
 	row.broken = f.parts.filter(func(p): return is_instance_valid(p) and p.fracture > 0).map(func(p): return "%s:%d" % [p.part_name, p.fracture])
 	row.off = f.parts.filter(func(p): return is_instance_valid(p) and p.severed).map(func(p): return String(p.part_name))
 	row.notes = told.keys()

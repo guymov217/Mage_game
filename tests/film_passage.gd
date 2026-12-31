@@ -4,6 +4,7 @@ extends "res://tests/pair_duel_kit.gd"
 ##   PAIR=gravity+space FORM=bolt SEED=7 ARENA=courtyard WALK=0.5 QUALITY=high   ME=x,z HIM=x,z
 ##   VIEW=side|wide|down|close|floor|roof|own    one take, "CUT in/out" are the frames ffmpeg keeps (with --write-movie)
 ##   STILLS=dir AT=0.1,0.5,.. EYES=side,wide,..   no film: the world stops at each time (s after the opening) and every eye takes a picture
+##   ACT=leg: after the landing he gets up and walks on the leg he has left; the eye goes with him (VIEW=side|leg, FROM=pass: roll only from there)
 ##   DO=dash|ward|lift|arcane                    what the victim, or somebody, does about it
 var m: DuelMatch
 var eyes: Camera3D
@@ -19,6 +20,10 @@ var ahead := Vector3.FORWARD
 var side := Vector3.RIGHT
 var spot := Vector3.ZERO
 var opened := -1.0
+var landed := -1.0
+var walking := -1.0
+var _eye_at := Vector3.INF
+var _eye_to := Vector3.ZERO
 var now := 0.0
 
 
@@ -135,6 +140,8 @@ func _physics_process(dt: float) -> void:
 					seen_at[what] = now
 				seen[what] = str(u.last.told[what])
 				print("FILM note ", what, " frame ", frame, " t ", snappedf(u.last.age, 0.01), " ", str(u.last.told[what]).left(90))
+		if landed < 0.0 and u.last.told.has("landed"):
+			landed = now
 		if opened < 0.0 and u.last.told.has("open"):
 			opened = now
 	if trace and opened >= 0.0 and int(now * 120.0) % 6 == 0 and now - opened < 3.5:
@@ -145,8 +152,41 @@ func _physics_process(dt: float) -> void:
 		print("TRACE t ", snappedf(now - opened, 0.01), " y ", snappedf(f.torso.global_position.y, 0.01), " low ", snappedf(low, 0.01), " vy ", snappedf(f.torso.linear_velocity.y, 0.1), " up ", snappedf(f.torso.global_transform.basis.y.y, 0.01), " ", f.state, " blood ", snappedf(f.blood, 0.1))
 
 
+## The leg film's own eye: the side view, close enough that he fills half of it; the shin as it goes; then beside him as he limps.
+func _leg_eye(dt: float) -> void:
+	var p := watched.torso.get_global_transform_interpolated().origin
+	var flat := Vector3(p.x, 0.0, p.z)
+	var from: Vector3
+	var to: Vector3
+	var fast := 9.0
+	if _env("VIEW", "side") == "leg" and (landed < 0.0 or (watched.state == "down" and now - landed < 1.6)):
+		eyes.fov = 40.0
+		from = spot + side * 1.75 + ahead * 0.95 + Vector3.UP * 0.62
+		to = spot + ahead * 0.05 + Vector3.UP * 0.42
+	elif landed < 0.0 or (watched.state == "down" and now - landed < 1.6):
+		eyes.fov = 50.0
+		from = spot + side * 4.1 + ahead * 0.7 + Vector3.UP * 1.45
+		to = spot + Vector3.UP * 1.72
+	else:
+		fast = 2.6
+		eyes.fov = 44.0
+		from = flat + side * 3.3 + ahead * 0.9 + Vector3.UP * 0.95
+		to = flat + Vector3.UP * 0.88
+	if not _eye_at.is_finite():
+		_eye_at = from
+		_eye_to = to
+	_eye_at = _eye_at.lerp(from, 1.0 - exp(-fast * dt))
+	_eye_to = _eye_to.lerp(to, 1.0 - exp(-fast * dt))
+	eyes.global_position = _eye_at
+	eyes.look_at(_eye_to)
+	eyes.make_current()
+
+
 func _process(_dt: float) -> void:
 	frame += 1
+	if is_instance_valid(eyes) and is_instance_valid(watched) and is_instance_valid(watched.torso) and _env("ACT", "") == "leg":
+		_leg_eye(_dt)
+		return
 	if is_instance_valid(eyes) and is_instance_valid(watched) and is_instance_valid(watched.torso) and _env("STILLS", "") == "":
 		_look(_env("VIEW", "side"))
 
@@ -248,7 +288,7 @@ func _run() -> void:
 	stick = Vector2(0, walk) if _env("STRAFE", "") == "" else Vector2(walk, 0)
 	if walk > 0.0:
 		await Kit.steps(self, 20)
-	if _env("STILLS", "") == "":
+	if _env("STILLS", "") == "" and _env("FROM", "") == "":
 		_roll(true)
 	var aim := float(_env("AHEAD", "0"))
 	await _fire(func(): return m.wizard(1).f.torso.global_position.slide(Vector3.UP) + ahead * aim + Vector3.UP * 0.02)
@@ -261,6 +301,22 @@ func _run() -> void:
 		await _stills()
 	else:
 		await _told("open", 300)
+		if _env("FROM", "") != "":
+			await until(400, func(): return int(seen.get("passes", "0")) >= int(_env("FROM", "4")))
+			_roll(true)
+		if _env("ACT", "") == "leg" and _env("LAST", "") == "":
+			await _told("landed", 300)
+			await until(900, func(): return watched.state == "down")
+			await until(1200, func(): return watched.state == "stand")
+			print("FILM up frame ", frame, " t ", snappedf(now - landed, 0.01))
+			await Kit.steps(self, 40)
+			walking = now
+			stick = Vector2(0, 1)
+			await Kit.steps(self, int(float(_env("LIMP_S", "3.6")) * 120.0))
+			_roll(false)
+			print("FILM end frame ", frame, " ", watched.state, " notes ", seen)
+			get_tree().quit()
+			return
 		await Kit.steps(self, int(float(_env("LAST", "3.4")) * 120.0))
 	_roll(false)
 	print("FILM end frame ", frame, " ", watched.state, " alive ", watched.alive, " blood ", snappedf(watched.blood, 0.1), " notes ", seen)

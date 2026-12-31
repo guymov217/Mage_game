@@ -5,6 +5,7 @@ extends Node3D
 ## plant their feet and step with a two-bone solver, hands that follow the mouse on a pane in
 ## front of the body with a weapon welded in line with the forearm), wounded voxel by voxel.
 
+const BrokenLeg := preload("res://scripts/fighter/broken_leg.gd")
 const FineSmooth := preload("res://scripts/fighter/fine_smooth.gd")
 const V := 0.055
 const STAGE_VOXELS := 1200   # a part's voxels coloured a frame, built staged (build)
@@ -594,6 +595,7 @@ var ground_level := 0.0   # the sand under the fighter, from the stance ray
 var prev_vy := 0.0        # the torso's fall speed last step (a hard landing hurts)
 var land_sag := 0.0       # how far the knees are giving under his weight just now (a landing, a footfall)
 var air_time := 0.0       # how long his feet have been off the sand
+var lame := ""            # (ORDAN: the side of a wizard's broken leg while he stands on the other: he limps on it, BrokenLeg.dip, he does not hop)
 var air: RefCounted = null   # (ORDAN: AirBody, a wizard's: how he holds himself while something throws or lifts him, and how he lands)
 var jump_t := 0.0         # a jump of his own under way: the one time his feet leave the sand standing
 ## Standing, a foot is always on the sand (user: never in the air unless thrown): both soles this
@@ -5039,7 +5041,15 @@ func control(dt: float, inp_in: Dictionary) -> void:
 	# the push moves him on. Standing on it he sways, catching his balance.
 	var hop_k := 0.0
 	var wants_move := Vector2(float(inp.get("mx", 0.0)), float(inp.get("mz", 0.0))).length_squared() > 0.05
-	if one_leg and standing and not rising and wants_move:
+	lame = BrokenLeg.lame_side(self) if one_leg and air != null and standing and not rising else ""
+	var limp_dip := BrokenLeg.dip(self) if lame != "" else 0.0
+	if lame != "":
+		# (Ordan: a broken leg is still there to lean on for a moment. He goes at the pace he hopped at, and as short of breath.)
+		hop_phase = 0.0
+		bob = -float(Tuning.value("injury.limp").dip_m) * S * limp_dip
+		if wants_move:
+			stamina_use += 4.0 * dt
+	elif one_leg and standing and not rising and wants_move:
 		hop_phase = fmod(hop_phase + dt * 2.3 * (0.6 + 0.4 * stamina / 100.0), 1.0)
 		hop_k = maxf(0.0, sin(hop_phase * TAU))
 		bob = 0.22 * S * hop_k
@@ -5240,7 +5250,7 @@ func control(dt: float, inp_in: Dictionary) -> void:
 		# He moves himself by pushing off the sand: with no foot down there is next to nothing to push on.
 		var accel := (2.5 + 18.5 * minf(1, planted if air == null else maxi(planted, air.footing()))) * stand_f * float(mods.accel) * (0.55 + 0.45 * heavy)
 		if one_leg:
-			accel *= (0.2 + 2.2 * hop_k) if hop_phase > 0.0 else 1.0
+			accel *= (0.2 + 2.2 * hop_k) if hop_phase > 0.0 else (1.0 if lame == "" else BrokenLeg.push(self, limp_dip))
 		var ix := Vector2(move_world.x - lv.x, move_world.z - lv.z).limit_length(6.0) * accel * total_mass * dt
 		torso.apply_central_impulse(Vector3(ix.x, 0, ix.y))
 		if sprint:
@@ -5275,7 +5285,7 @@ func control(dt: float, inp_in: Dictionary) -> void:
 	# Faster then is quicker steps.
 	var step_len: float = (minf(float(GAIT.run_stride), 0.3 + 0.17 * h_speed) if sprint else minf(float(GAIT.walk_stride), 0.28 + 0.12 * h_speed)) * S
 	if h_speed > 0.25:
-		gait_phase += dt * h_speed * PI / step_len
+		gait_phase += dt * h_speed * PI / step_len * (1.0 if lame == "" else BrokenLeg.haste(self))
 
 	# ----- Upright balance -----
 	if standing:
@@ -5308,6 +5318,8 @@ func control(dt: float, inp_in: Dictionary) -> void:
 		if h_speed < 0.4 and live:
 			var sway := 7.0 if one_leg else 1.0
 			lean = Quaternion(Vector3(0, 0, 1), 0.01 * sway * sin(time * 0.6 * sqrt(sway) + slot * 2)) * Quaternion(Vector3(1, 0, 0), 0.012 * sway * sin(time * 0.9 * sqrt(sway) + slot)) * lean
+		if lame != "":
+			lean = BrokenLeg.lean(self, limp_dip, h_speed) * lean
 		var twist := jab_twist
 		if reel_turn_t > 0.0 and reel_turn != 0.0:
 			twist += reel_turn * _env(reel_turn_t, reel_turn_s, reel_turn_rise / maxf(reel_turn_s, 0.001))   # (an off-centre push turns him at once and he comes back: reel)

@@ -6,6 +6,7 @@ extends "res://scripts/duel/pairs/pair_forms.gd"
 const Path := preload("res://scripts/duel/pairs/open_grave_exit.gd")
 const Art := preload("res://scripts/duel/pairs/freefall_art.gd")
 const Passage := preload("res://scripts/duel/passage.gd")
+const BrokenLeg := preload("res://scripts/fighter/broken_leg.gd")
 const FIRST := &"freefall_first"
 const COUNT := &"freefall_passes"
 const EYE_Y := &"passage_y"          # the height his own camera keeps while he falls round (MagisterCam.pivot)
@@ -14,6 +15,7 @@ var wells := []
 var falling := []
 var settling := []                   # who left the line of the fall: he comes down gently {f, t}
 var holes := []                      # every passage of this cast that is still drawn
+var snapping := []                   # the leg he came down on, the step after the blow {f, p, J}
 var kept := []                       # what fell off him and waits over the far mouth {n, hole, f, at, mask, hat}
 var jet := {}
 var height := 0.0
@@ -35,7 +37,7 @@ func release_look() -> Dictionary:
 
 func busy() -> bool:
 	holes = holes.filter(func(p): return is_instance_valid(p) and not p.is_queued_for_deletion())
-	return not wells.is_empty() or not falling.is_empty() or not settling.is_empty() or not kept.is_empty() or not holes.is_empty() or _answer >= 0
+	return not wells.is_empty() or not falling.is_empty() or not settling.is_empty() or not snapping.is_empty() or not kept.is_empty() or not holes.is_empty() or _answer >= 0
 
 
 func _mark(at: Vector3, radius: float, k: float, span: float) -> void:
@@ -151,6 +153,7 @@ func _write(dt: float) -> void:
 
 func work(dt: float) -> void:
 	_settle(dt)
+	_snap()
 	_give_back()
 	if retired:
 		return
@@ -235,6 +238,8 @@ func _room(f: Fighter, base: Vector3, rise: float, first: bool) -> bool:
 		var off := (item.global_position - f.torso.global_position).abs()
 		off.y = item.global_position.y - base.y
 		ext = ext.max(off + b.x.abs() * half.x + b.y.abs() * half.y + b.z.abs() * half.z)
+	if f.air != null:
+		ext = f.air.room(ext, f.torso.global_position.y - base.y).max(Vector3(0.39, 1.92, 0.39))
 	var here := Vector3(f.torso.global_position.x, base.y, f.torso.global_position.z)
 	for part: Array in [[Vector3(0.4, rise + 1.0, 0.4), 0.5], [Vector3(ext.x * 2.0, ext.y - 0.35, ext.z * 2.0), rise + 0.35]]:
 		var box := BoxShape3D.new()
@@ -422,39 +427,16 @@ func _descent(drop: Dictionary, dt: float) -> void:
 	_pass(drop)
 
 
-## His arms: first they look for something to hold, then the wind of the fall has them, straight up over his head with the sleeves.
+## How he holds himself in the fall. His arms, his legs, his head and his robe are the shared piece's (AirBody: he windmills and kicks,
+## the wilder the longer); this file only keeps him the right way up, more or less, and says how the last time ends: one boot first.
 func _pose(drop: Dictionary, dt: float) -> void:
 	var f: Fighter = drop.f
 	var t := age - float(drop.start)
 	var rate := minf(1.0, dt * 26.0)
-	var i := 0
-	for side: String in f.arm:
-		var s := -1.0 if i == 0 else 1.0
-		for key: String in ["upper", "fore"]:
-			var q: VoxelPart = (f.arm[side] as Dictionary).get(key)
-			if q == null or not is_instance_valid(q) or q.severed:
-				continue
-			var out_ := f.torso.global_transform.basis.x.slide(UP).normalized()
-			out_ *= signf((q.global_position - f.torso.global_position).dot(out_) + 0.0001)
-			var want := (UP + out_ * (0.62 if key == "upper" else 0.16) + Vector3(sin(t * 23.0 + i * 2.0), 0.0, cos(t * 19.0 + i)) * 0.13).normalized()
-			if drop.passes == 1:
-				var a := t * 13.0 * s + PI * i
-				want = (out_ * 0.75 + (UP * sin(a) + out_.cross(UP) * cos(a)) * 0.9).normalized()
-			_turn(q, want, 15.0 if drop.passes == 1 else 19.0, rate)
-		i += 1
+	if f.air != null and not drop.last:
+		f.air.through = 3.0 * dt
 	if drop.passes < 2:
 		return
-	var j := 0
-	for name_: String in ["thighL", "thighR", "shinL", "shinR"]:
-		var q: VoxelPart = f.by_name.get(name_)
-		if q != null and is_instance_valid(q) and not q.severed:
-			# (his legs trail a little apart, one before the other, treading at nothing)
-			var fwd := f.torso.global_transform.basis.z.slide(UP).normalized()
-			var kick := sin(t * 17.0 + PI * (j % 2)) * (0.36 if j < 2 else 0.2)
-			var foot := (Vector3.DOWN + fwd * kick).normalized()
-			if not (drop.tip and drop.last):
-				_turn(q, foot, 12.0, rate)
-		j += 1
 	var trunk := f.torso
 	if drop.tip and drop.last:
 		# Whoever ran in goes over: he comes down on his shoulder.
@@ -465,8 +447,37 @@ func _pose(drop: Dictionary, dt: float) -> void:
 				p.linear_velocity += (axis * float(cfg.tip_spin)).cross(arm) * minf(1.0, dt * 14.0) * 0.5
 				Knockback._spin(p, (axis * float(cfg.tip_spin) - p.angular_velocity) * rate)
 		return
-	var lean := trunk.global_transform.basis.y.cross(UP)
-	Knockback._spin(trunk, (lean * 9.0 - trunk.angular_velocity * 0.7).limit_length(6.0) * rate)
+	# He reels round his own middle, a little this way and that, and never comes the right way up for long.
+	var a := t * float(cfg.reel_rps) * (1.0 if cast_id % 2 else -1.0)
+	var over := (Vector3.RIGHT * cos(a) + Vector3.BACK * sin(a)) * float(cfg.reel_lean) * (0.35 if drop.last else 1.0)
+	var lean := trunk.global_transform.basis.y.cross((UP + over).normalized())
+	Knockback._spin(trunk, (lean * 9.0 - trunk.angular_velocity.slide(UP) * 0.7).limit_length(6.0) * rate)
+	if drop.last and not drop.soft:
+		_one_boot_first(drop, rate)
+
+
+## The last time down one leg reaches for the floor, straight, and the other is still drawn up: the floor finds that one first.
+func _one_boot_first(drop: Dictionary, rate: float) -> void:
+	var f: Fighter = drop.f
+	if not drop.has("lead"):
+		var low := {}
+		for side: String in ["L", "R"]:
+			var p: VoxelPart = f.by_name.get("shin" + side)
+			if p != null and is_instance_valid(p) and not p.severed and not p.missing:
+				low[side] = _under(p).y
+		if low.is_empty():
+			return
+		drop["lead"] = "L" if not low.has("R") or (low.has("L") and low.L < low.R) else "R"
+	var fwd := f.torso.global_transform.basis.z.slide(UP).normalized()
+	for side: String in ["L", "R"]:
+		for bone: String in ["thigh", "shin"]:
+			var q: VoxelPart = f.by_name.get(bone + side)
+			if q == null or not is_instance_valid(q) or q.severed:
+				continue
+			var want := Vector3.DOWN
+			if side != drop.lead:
+				want = (Vector3.DOWN + fwd * (0.8 if bone == "thigh" else -0.45)).normalized()
+			_turn(q, want, 15.0, rate)
 
 
 ## Turns a limb so that its far end points along `want`.
@@ -535,11 +546,16 @@ func _meet_the_floor(drop: Dictionary, low: Vector3) -> void:
 		var h := blow(f, p, _sole(p), UP, J * float(share[i]), "gravity")
 		if h == null:
 			continue
-		# (A fall of this height breaks legs, and the leg it lands on first may go altogether.)
-		h.can_sever = i == 0
+		# (The blow opens him; what breaks is said below, once, and a leg never comes off by this alone.)
+		h.can_sever = false
+		h.set_meta(&"bone_safe", true)
 		h.set_meta(&"school_trial", true)
 		h.set_meta(&"heavy", float(cfg.land_heavy))
 		eats(h, float(deep[i]) * sqrt(k * minf(spec.power, 1.0)))
+	# The whole of the fall at all its speed: the leg he came down on goes.
+	var first := met.filter(func(p): return String(p.part_name).begins_with("shin") or String(p.part_name).begins_with("thigh"))
+	if drop.passes >= int(cfg.body_passes) and speed >= float(cfg.break_mps) and not first.is_empty():
+		snapping.append({"f": f, "p": first[0], "at": age})
 	# His boots stop. The rest of him does not know it yet, and folds down over them.
 	for body: RigidBody3D in Path.limbs(f):
 		var up := clampf((body.global_position.y - at.y) / 1.5, 0.0, 1.0)
@@ -553,6 +569,39 @@ func _meet_the_floor(drop: Dictionary, low: Vector3) -> void:
 	w.hole.struck(at, clampf(speed / float(cfg.fall_cap_mps), 0.3, 1.0) * lerpf(0.7, 1.0, k))
 	w["cough"] = age + float(cfg.keep_wait_s)
 	_break_floor(at, speed, k)
+
+
+## One leg, the one the floor found first, breaks through: the game's own broken bone (Fighter._fracture), so his walk, his kick and
+## what mends it are as for any other. Not if one is broken already, and not if the other could not carry him: the fall lames him, it
+## does not put him down for good. (The step after the blow, when what the landing itself did to both legs is known.)
+func _snap() -> void:
+	for s: Dictionary in snapping.duplicate():
+		if age <= float(s.at) + 0.001:
+			continue
+		snapping.erase(s)
+		if retired or not is_instance_valid(s.f) or not is_instance_valid(s.p) or not home.can_hit(s.f):
+			continue
+		var f: Fighter = s.f
+		var p: VoxelPart = s.p
+		var side := String(p.part_name).right(1)
+		if not BrokenLeg.may_break(f, side):
+			note("held", side)
+			continue
+		# (Forward and a little out: the way no knee and no ankle bends a shin.)
+		var b := p.global_transform.basis.orthonormalized()
+		var out := (p.global_position - f.torso.global_position).slide(UP)
+		var way := (f.torso.global_transform.basis.z.slide(UP).normalized() + out.normalized() * 0.55).normalized()
+		var ld := b.inverse() * way
+		f._fracture(p, -ld * p.half_ext, float(cfg.break_J), {}, int(cfg.break_level), ld)
+		if not f.leg_broken(side):
+			continue
+		var at := p.global_position
+		var ex := p.break_exit()
+		if not ex.is_empty():
+			at = p.global_transform * (ex[0] as Vector3)
+		ClothLayer.sweep(f, at + way * 0.3, at - way * 0.3, float(cfg.break_cloth_m), "pierce")
+		note("leg", side)
+		BrokenLeg.show(f, p)
 
 
 ## Whoever comes down on his boots: the one that is lower, the other, the knees. Whoever came round: shoulder, back, hip.
