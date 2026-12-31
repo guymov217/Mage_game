@@ -5,6 +5,7 @@ extends "res://tests/duel_a_kit.gd"
 const Kit := preload("res://tests/duel_c_kit.gd")
 const Bells := preload("res://tests/bell_throw_kit.gd")
 const Pose := preload("res://scripts/duel/duel_pose.gd")
+const Print := preload("res://scripts/ordan/maps/bell_print.gd")
 const View := preload("res://scripts/ordan/maps/relic_view.gd")
 
 
@@ -206,6 +207,7 @@ func test_a_guest_in_the_middle_sees_the_same_countdown() -> void:
 	var due: float = p.due
 	var left := due - m.clock
 	var blow: Vector3 = p.blow
+	var face: float = p.face
 	await Kit.close(self, m)
 	m = _room(4, true)
 	pose.freeze(m, 1)
@@ -215,15 +217,17 @@ func test_a_guest_in_the_middle_sees_the_same_countdown() -> void:
 	t.check(pose.apply(m, bytes_to_var(var_to_bytes(sent))), "the packet of today carries it")
 	t.check(p.state == m.court.relics.ACTIVE and p.owner == -1 and absf(p.due - due) < 0.001 and left > 0.5, "the same countdown, %.2f s left" % left)
 	t.check(blow.length() > 2.4 and p.blow.distance_to(blow) < 0.001, "and the same blow: %s" % blow)
+	t.check(face > 0.0 and absf(p.face - face) < 0.001, "and the same print of a face, %.2f m up" % face)
 	# Nothing a crooked packet says about the blow gets in.
 	var r: Variant = m.court.relics
 	var good: PackedFloat32Array = r.capture()
 	t.check(r.valid(good), "its own table is a good one")
-	for bad: float in [NAN, INF, 40.0]:
-		var values := good.duplicate()
-		values[values.size() - 1] = bad
-		t.check(not r.valid(values), "refused: %s" % bad)
-	t.check(not r.valid(good.slice(0, good.size() - 2)), "and a table without it")
+	for back in [1, 2, 3]:
+		for bad: float in [NAN, INF, 40.0]:
+			var values := good.duplicate()
+			values[values.size() - back] = bad
+			t.check(not r.valid(values), "refused: %s, %d from the end" % [bad, back])
+	t.check(not r.valid(good.slice(0, good.size() - r.BELL_ROW)), "and a table without it")
 	await Kit.close(self, m)
 
 
@@ -405,6 +409,47 @@ func test_it_comes_apart_and_nobody_feels_the_pieces() -> void:
 	await Kit.steps(self, 2)
 	t.check(not is_instance_valid(wreck) and view._base.visible, "it stands again and they are gone")
 	await Kit.close(self, m)
+
+
+## Head first: his face stays in the bronze on the side he came from, no gold in front of it, and comes off as a plate of its
+## own. Back or boots first, or rung by a spell: no face.
+func test_a_face_is_left_in_the_bronze_by_a_head_only() -> void:
+	var r: Variant = preload("res://scripts/ordan/maps/arena_relics.gd")
+	var m := _room()
+	var p := Bells.bell(m)
+	var f: Fighter = m.wizard(1).f
+	f.teleport(p.foot + Bells.inward(p) * 1.6, true)
+	await Kit.steps(self, 20)
+	t.eq(r._face_first(f, p.foot), 0.0, "upright, his head is no nearer than he is")
+	await Kit.close(self, m)
+	for face: float in [0.0, 1.05]:
+		var stand := Node3D.new()
+		add_child(stand)
+		stand.rotation.y = 0.7
+		var view: Variant = View.new()
+		stand.add_child(view)
+		view.setup("bell", 4.5)
+		view.change(1, 0)
+		view.shove(Vector3(3, 0, 4), 0.6, face)
+		var from := Vector3(-0.6, 0, -0.8)
+		view.update_effect(1, 1.25 - 0.05, 1.25)
+		t.check(not is_instance_valid(view._face) or not view._face.visible, "not before he is there")
+		var here := stand.global_basis.inverse() * from
+		t.check(view.keeps_clear(-here, 0.05), "and nothing over the blow itself")
+		view.update_effect(1, 1.25 - 0.6, 1.25)
+		t.check(view.keeps_clear(here, 0.6) and not view.keeps_clear(-here, 0.6) and not view.keeps_clear(here.cross(Vector3.UP), 0.6), "the warning rises, not in front of him")
+		t.eq(is_instance_valid(view._face) and view._face.visible, face > 0.0, "a face for a head, none without")
+		if face > 0.0:
+			var box := AABB()
+			for row: Array in Print._wrapped(here, face)._blocks:
+				box = AABB(row[0].origin, Vector3.ZERO) if box.size == Vector3.ZERO and box.position == Vector3.ZERO else box.expand(row[0].origin)
+			var mid := box.get_center()
+			t.check(mid.slide(Vector3.UP).normalized().dot(here) > 0.95 and absf(mid.y - face) < 0.2 and box.size.y > 0.4, "on the side he came from: %s" % mid)
+			t.check(mid.dot(here) > 0.25 and mid.dot(here) < 0.75, "on the bronze, not in the air before it: %.2f m out" % mid.dot(here))
+		view.change(2, 1)
+		t.eq(view._wreck.pieces.has("face"), face > 0.0, "and the plate with it falls out")
+		t.check(not is_instance_valid(view._face) or view._face.is_queued_for_deletion(), "off the bell")
+		stand.queue_free()
 
 
 ## Heard as hard as he hit; a bell rung by a spell sounds as it always did.

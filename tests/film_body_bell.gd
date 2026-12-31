@@ -22,8 +22,10 @@ var n := Vector3.ZERO
 var s := Vector3.ZERO
 var rang_at := INF
 var _grip_at := INF
+var _let_go := INF
 var _plan := {}
 var _eye := Vector3.INF
+var _spot := Vector3.ZERO
 var _told := ""
 var seats := 4
 var _busy := 0.0           # (side) the last moment something was still in the air or on its way down
@@ -87,6 +89,8 @@ func _run() -> void:
 	m.court.knock.pushed.connect(func(f: Fighter, i: Dictionary):
 		if i.get("grip", false):
 			_grip_at = m.clock
+		elif f.slot == 1 and _grip_at < INF and _let_go == INF:
+			_let_go = m.clock
 		_say("push slot %d tier %d dv %.2f %s" % [f.slot, i.tier, i.dv, "grip" if i.get("grip", false) else ""]))
 	m.court.knock.slammed.connect(func(f: Fighter, hit: Dictionary, who: int): _say("slot %d thrown by %d meets %s at %.2f m/s" % [f.slot, who, hit.wall.name, hit.speed]))
 	_busy = START_S + 3.0
@@ -196,8 +200,15 @@ func _play(q: int) -> void:
 					ci.press(1 - ci.wand_hand())
 					_say("slot 0 raises his Ward")
 		1:
+			# Up again, he feels for his hat (the game's own key), and looks round for it.
 			if take == "side" and me.state == "stand" and p.state == 2:
-				_turn(q, m.wizard(0).f.torso.global_position, 260.0)
+				if not _plan.has("hat"):
+					if _turn(q, p.foot + n * 4.2 + s * 1.6 + Vector3.UP * 1.1, 200.0):
+						_plan["hat"] = m.clock
+						ci.hat_pressed.emit()
+						_say("slot 1 feels for his hat")
+				elif m.wizard(1).f.has_meta(&"ord_hat_hand"):
+					_busy = m.clock
 		2:
 			if take == "water":
 				if _grip_at < INF and _draw(q, "wave", _grip_at + 0.05):
@@ -243,19 +254,28 @@ func _process(dt: float) -> void:
 
 func _look(dt: float) -> void:
 	var foot: Vector3 = p.foot
+	var quick := 3.0
 	var eye := foot + n * 1.7 + s * 7.7 + Vector3.UP * 2.3
 	var spot := foot + n * 1.2 + Vector3.UP * 1.3
 	if take == "side":
 		eye = foot + n * 1.45 + s * 4.7 + Vector3.UP * 1.5
 		spot = foot + n * 1.15 + Vector3.UP * 1.12
 		cam.fov = 41.0
+		if _let_go < INF:
+			# Nearer for the blow, and round to the side he hits: his head, the bronze and what stays in it.
+			quick = 5.0
+			eye = foot + n * 3.3 + s * 2.5 + Vector3.UP * 1.45
+			spot = foot + n * 0.8 + Vector3.UP * 1.0
 	if take == "bell":
 		# The same seconds from the middle of the square, low: whoever flies crosses the sky.
 		eye = foot + n * 6.6 - s * 1.3 + Vector3.UP * 1.0
 		spot = foot + n * 0.3 - s * 0.1 + Vector3.UP * 1.5
 	if not _eye.is_finite():
 		_eye = eye
-	_eye = _eye.lerp(eye, 1.0 - exp(-3.0 * dt))
+		_spot = spot
+	var pull := 1.0 - exp(-quick * dt)
+	_eye = _eye.lerp(eye, pull)
+	_spot = _spot.lerp(spot, pull)
 	cam.global_position = _eye
-	cam.look_at(spot)
+	cam.look_at(_spot)
 	cam.current = true

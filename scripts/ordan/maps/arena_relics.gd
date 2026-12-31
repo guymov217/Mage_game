@@ -18,6 +18,9 @@ var _replica := false
 var _waves := []
 ## The fastest slam PartyThrow.contact reports; no packet may claim more.
 const BLOW_MAX := 12.0
+const BELL_ROW := 3           # a bell's own numbers in the packet: the blow (x, z) and the height of the face that met it
+const FACE_LEADS_M := 0.12    # his head is this much nearer to the bell than his trunk: it is the head that hits
+const FACE_MAX := 3.0
 
 
 func setup(court: Courtyard, theme: String) -> void:
@@ -72,7 +75,7 @@ func place(kind: String, foot: Vector3, yaw: float) -> void:
 		"glass": radius = Tuning.f("relics.shards_m")
 		"tomb", "bell": radius = Tuning.f("relics.guard_m")
 	var p := {"kind": kind, "body": body, "shape": shape, "foot": foot, "radius": radius, "view": null,
-		"state": READY, "due": 0.0, "tick": 0.0, "owner": -1, "blow": Vector3.ZERO, "duration": _duration(kind)}
+		"state": READY, "due": 0.0, "tick": 0.0, "owner": -1, "blow": Vector3.ZERO, "face": 0.0, "duration": _duration(kind)}
 	props.append(p)
 	if not _court.headless:
 		p.view = load("res://scripts/ordan/maps/relic_view.gd").new()
@@ -112,6 +115,7 @@ func _stage(p: Dictionary, state: int, due: float, owner: int) -> void:
 	p.owner = owner
 	if state != ACTIVE:
 		p.blow = Vector3.ZERO
+		p.face = 0.0
 	if p.state == state:
 		return
 	var old: int = p.state
@@ -127,7 +131,7 @@ func _stage(p: Dictionary, state: int, due: float, owner: int) -> void:
 		p.view.sound = _court.sound
 		p.view.change(state, old)
 		if type == "bell":
-			p.view.shove(p.blow, force(p.blow))
+			p.view.shove(p.blow, force(p.blow), p.face)
 	if type == "bell":
 		# Use our own voice budget. A local perfect-cast cue must still play.
 		if is_instance_valid(_court.sound) and (state == ACTIVE or (state == SPENT and old == ACTIVE)):
@@ -206,10 +210,23 @@ func _slammed(f: Fighter, hit: Dictionary, thrower: int) -> void:
 	# The bell is round, whichever corner of its box a hand met first: what counts is how fast the man came towards its middle.
 	var into: Vector3 = ((p.foot as Vector3) - f.torso.global_position).slide(Vector3.UP).normalized()
 	p.blow = into * clampf(maxf((hit.get("incoming", Vector3.ZERO) as Vector3).dot(into), hit.speed), 0.0, BLOW_MAX)
+	p.face = _face_first(f, p.foot)
 	if not contact(body, "telekinesis", -1):
 		p.blow = Vector3.ZERO
+		p.face = 0.0
 		return
 	_match._log("body_bell", {"index": i, "slot": f.slot, "thrower": thrower, "speed": p.blow.length()})
+
+
+## Metres over the floor of his head, when it is what comes at the bell first (it leaves its print there, drawn only).
+## 0: he came with his back or his boots, or has no head.
+static func _face_first(f: Fighter, foot: Vector3) -> float:
+	if f.head == null or not is_instance_valid(f.head) or f.head.severed:
+		return 0.0
+	var head := (f.head.global_position - foot)
+	if head.slide(Vector3.UP).length() > (f.torso.global_position - foot).slide(Vector3.UP).length() - FACE_LEADS_M:
+		return 0.0
+	return clampf(head.y, 0.01, FACE_MAX)
 
 
 ## How hard a body met the bell, 0 (it only just rings) to 1.
@@ -450,6 +467,7 @@ func capture() -> PackedFloat32Array:
 		if p.kind == "bell":
 			values.append(p.blow.x)
 			values.append(p.blow.z)
+			values.append(p.face)
 	return values
 
 
@@ -458,12 +476,13 @@ func _bells() -> int:
 
 
 func valid(values: Variant) -> bool:
-	if not values is PackedFloat32Array or values.size() != props.size() * 3 + signs.size() * Sign.STRIDE + _bells() * 2:
+	if not values is PackedFloat32Array or values.size() != props.size() * 3 + signs.size() * Sign.STRIDE + _bells() * BELL_ROW:
 		return false
 	for i in _bells():
-		var at: int = values.size() - 2 * (i + 1)
+		var at: int = values.size() - BELL_ROW * (i + 1)
 		var blow := Vector2(values[at], values[at + 1])
-		if not blow.is_finite() or blow.length() > BLOW_MAX + 0.01:
+		if not blow.is_finite() or blow.length() > BLOW_MAX + 0.01 \
+				or not is_finite(values[at + 2]) or values[at + 2] < 0.0 or values[at + 2] > FACE_MAX + 0.01:
 			return false
 	for i in signs.size():
 		if not Sign.valid(values, props.size() * 3 + i * Sign.STRIDE, _match.round_s() + 1.0):
@@ -489,5 +508,6 @@ func restore(values: PackedFloat32Array) -> void:
 	for i in props.size():
 		if props[i].kind == "bell":
 			props[i].blow = Vector3(values[at], 0, values[at + 1])
-			at += 2
+			props[i].face = values[at + 2]
+			at += BELL_ROW
 		_stage(props[i], int(values[3*i]), values[3*i + 1], int(values[3*i + 2]))

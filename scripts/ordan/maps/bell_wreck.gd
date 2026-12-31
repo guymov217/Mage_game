@@ -4,7 +4,9 @@ extends Node3D
 ## screen by itself: the pieces fall on the floor and are held up by whoever lies there, and nobody feels them (they are on
 ## no layer; the referee may have none). They lie where they fell till the bell stands again or the round is laid anew.
 const Models := preload("res://scripts/ordan/maps/relic_models.gd")
+const Print := preload("res://scripts/ordan/maps/bell_print.gd")
 const BALL := "ball"
+const FACE := "face"
 static var _cut := []          # [{key, at, size, draws}], cut once
 
 var sound: SoundDirector
@@ -13,13 +15,17 @@ var rang := false
 var _fast := 0.0
 
 
-## `base`: the bell's own frame, foot in the middle. `calm`: reduced motion, they only slump.
-func burst(base: Transform3D, calm := false) -> void:
+## `base`: the bell's own frame, foot in the middle. `calm`: reduced motion, they only slump. `from`: the side (in that
+## frame) where a face was left in the bronze, `up` metres high: that plate comes off whole and drops where he came from.
+func burst(base: Transform3D, calm := false, from := Vector3.ZERO, up := 0.0) -> void:
 	top_level = true
 	global_transform = Transform3D.IDENTITY
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(base.origin.snappedf(0.01))
-	for cut: Dictionary in _pieces():
+	var cuts := _pieces().duplicate()
+	if from != Vector3.ZERO:
+		cuts.append({"key": FACE, "at": from * 0.62 + Vector3.UP * clampf(up, Print.LOW, Print.HIGH), "size": Print.size() / 0.82, "draws": Print.plate()})
+	for cut: Dictionary in cuts:
 		var p := RigidBody3D.new()
 		p.collision_layer = 0
 		p.collision_mask = VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE | VoxelPart.LAYER_BODY
@@ -40,13 +46,18 @@ func burst(base: Transform3D, calm := false) -> void:
 			part.multimesh = mesh
 			p.add_child(part)
 		add_child(p)
-		p.global_transform = base * Transform3D(Basis.IDENTITY, cut.at)
+		p.global_transform = base * Transform3D(Basis(Vector3.UP.cross(from), Vector3.UP, from) if cut.key == FACE else Basis.IDENTITY, cut.at)
 		var out := base.basis * (cut.at as Vector3).slide(Vector3.UP)
 		out = out.normalized() if out.length() > 0.02 else Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized()
 		var high := clampf((cut.at as Vector3).y / 1.7, 0.0, 1.0)
 		var k := 0.45 if calm else 1.0
 		if cut.key == BALL:
 			p.linear_velocity = (out * 0.5 + Vector3.UP * 6.4) * k
+		elif cut.key == FACE:
+			# Over once and on its back, face up, beside whoever left it.
+			p.mass = 2.0
+			p.linear_velocity = (out * 0.9 + out.cross(Vector3.UP) * 0.5 + Vector3.UP * 4.2) * k
+			p.angular_velocity = Vector3.UP.cross(out) * -7.0 * k
 		else:
 			p.linear_velocity = (out * rng.randf_range(1.0, 1.7) * (0.5 + high) + Vector3.UP * (0.5 + 3.1 * high) * rng.randf_range(0.8, 1.15)) * k
 			p.angular_velocity = (Vector3.UP.cross(out) * rng.randf_range(2.0, 4.5) + Vector3.UP * rng.randf_range(-1.5, 1.5)) * high * k

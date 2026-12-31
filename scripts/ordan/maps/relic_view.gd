@@ -26,6 +26,13 @@ var _swing_axis := Vector3.RIGHT
 const Wreck := preload("res://scripts/ordan/maps/bell_wreck.gd")
 var _wreck: Wreck         # what is left of it after its second toll
 var _force := -1.0        # how hard a body met it, 0 to 1; -1: rung by a spell
+const Print := preload("res://scripts/ordan/maps/bell_print.gd")
+const CLEAR_S := 0.25     # a body rang it: the gold waits this long, so that the blow itself is seen
+const CLEAR_COS := 0.34   # and never rises on the side he hit (70 degrees each way): he and his print are there
+const PRINT_S := 0.12     # when his face has met the bronze (the slam is measured a hand's breadth before it)
+var _from := Vector3.ZERO  # the side he came from, in the bell's own frame
+var _face: Node3D
+var _face_m := 0.0
 
 const SPILL := """
 shader_type spatial;
@@ -158,7 +165,10 @@ func change(state: int, old: int) -> void:
 		_wreck = Wreck.new()
 		add_child(_wreck)
 		_wreck.sound = sound
-		_wreck.burst(global_transform, calm)
+		_wreck.burst(global_transform, calm, _from if is_instance_valid(_face) else Vector3.ZERO, _face_m)
+	if is_instance_valid(_face):
+		_face.queue_free()
+		_face = null
 	_base.visible = state == 0 or (state == 1 and kind in ["seed", "flask", "bell"])
 	if _other != null:
 		_other.visible = state in [1, 3]
@@ -169,10 +179,17 @@ func change(state: int, old: int) -> void:
 
 ## The way (in the world) a body drove into the bell, and how hard (0 to 1).
 ## Without one (a spell rang it) it sways a little across its own face.
-func shove(way: Vector3, force: float) -> void:
+## `face`: how high over the floor his head came at it, 0 when he did not come head first.
+func shove(way: Vector3, force: float, face := 0.0) -> void:
 	var into := (global_transform.basis.inverse() * way).slide(Vector3.UP)
 	_force = -1.0 if into.is_zero_approx() else force
 	_swing_axis = Vector3.RIGHT if into.is_zero_approx() else into.normalized().cross(Vector3.UP)
+	_from = -into.normalized()
+	_face_m = face
+	if _shell != null and _force >= 0.0 and face > 0.0:
+		_face = Print.wrap(_shell, _from, face)
+		_face.position.y = -CROWN_M
+		_face.hide()
 
 
 ## The angle of the shell, `age` seconds after it was struck: away from the
@@ -181,6 +198,11 @@ static func swing(age: float, quiet: bool, force := -1.0) -> float:
 	var deg := Tuning.arr("party.bell_swing_deg")
 	var most := float(deg[0]) if force < 0.0 else lerpf(float(deg[0]), float(deg[1]), force)
 	return deg_to_rad(most * (0.3 if quiet else 1.0)) * sin(TAU * SWING_HZ * age) * exp(-0.5 * age)
+
+
+## Whether the rising gold leaves this way (in the bell's frame) empty, `age` seconds after the blow.
+func keeps_clear(dir: Vector3, age: float) -> bool:
+	return _force >= 0.0 and (age < CLEAR_S or dir.dot(_from) > CLEAR_COS)
 
 
 func update_effect(state: int, left: float, duration: float) -> void:
@@ -194,6 +216,8 @@ func update_effect(state: int, left: float, duration: float) -> void:
 			return
 	if _shell != null and not burst:
 		_shell.basis = Basis(_swing_axis, swing(maxf(0.0, duration - left), calm, _force))
+		if is_instance_valid(_face):
+			_face.visible = duration - left >= PRINT_S
 	var pulse := 0.5 + 0.5 * sin(t * TAU * 3.0)
 	_light.light_energy = 4.0 * (1.0 - t) if burst else 0.85 + pulse
 	if _pool != null:
@@ -245,6 +269,8 @@ func update_effect(state: int, left: float, duration: float) -> void:
 			pos.y = 0.12 + beat * (1.15 + t * 1.31)
 			size = Vector3(0.064, 0.14 + 0.23 * beat, 0.066)
 			spin = Basis(Vector3.UP, -a) * Basis(Vector3.BACK, 0.53)
+			if keeps_clear(dir, duration - left):
+				size = Vector3.ONE * 0.0001
 		elif kind == "seed":
 			# The hedge is a box in local space, with no circular damage zone.
 			mark = Vector3(2.6 * (k - 0.5), 0, 0.41 if i % 2 else -0.41)
