@@ -18,6 +18,8 @@ var _side := Vector3(0, 0, 4.7)
 func _ready() -> void:
 	process_priority = 1000
 	get_viewport().disable_3d = true
+	if OS.has_environment("DRAFT"):
+		get_viewport().scaling_3d_scale = float(OS.get_environment("DRAFT"))
 	_run.call_deferred()
 
 
