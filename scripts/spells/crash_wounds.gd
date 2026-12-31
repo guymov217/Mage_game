@@ -187,12 +187,21 @@ func _wound(f: Fighter, part: VoxelPart, e: Dictionary, fl: Dictionary) -> void:
 	if over <= 0.0 or (robed and ClothLayer.took_whole(part, h, res)):
 		h.chip.through = 0.0   # (the robe took it)
 	HitChips.after(f, part, h, res)
-	ClothLayer.after_chips(f, part, res)
+	# (A smash's wound is large: the robe over it opens in the next step, 1/120 s later, not in the step that opened the flesh.)
+	var entry := {}
+	if fl.has("smash") and f.is_inside_tree():
+		f.get_tree().physics_frame.connect(func() -> void:
+			if is_instance_valid(f) and is_instance_valid(part) and not part.severed and not part.missing:
+				ClothLayer.after_chips(f, part, res)
+				entry.opened = int((res.get("cloth", {}) as Dictionary).get("opened", 0)), CONNECT_ONE_SHOT)
+	else:
+		ClothLayer.after_chips(f, part, res)
 	var took := 0
 	for r: Dictionary in res.get("removed", []):
 		took += (r.get("indices", []) as Array).size()
-	log.append({"f": f, "part": String(part.part_name), "on": e.at, "at": at, "n": dir, "speed": e.speed, "kind": e.kind, "thing": e.thing, "J": J, "dmg": float(res.get("dmg", 0.0)),
+	entry.merge({"f": f, "part": String(part.part_name), "on": e.at, "at": at, "n": dir, "speed": e.speed, "kind": e.kind, "thing": e.thing, "J": J, "dmg": float(res.get("dmg", 0.0)),
 		"took": took, "opened": int((res.get("cloth", {}) as Dictionary).get("opened", 0)), "severed": (res.get("severed", []) as Array).size()})
+	log.append(entry)
 	if log.size() > 64:
 		log.pop_front()
 	_show(at, dir, m, over)

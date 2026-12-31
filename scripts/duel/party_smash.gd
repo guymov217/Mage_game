@@ -190,15 +190,82 @@ static func up(f: Fighter, fl: Dictionary) -> void:
 		fl.t = maxf(float(fl.t), 0.05)   # (the flight is followed until he stands)
 	if not f.alive or f.limp or not f.can_stand() or is_instance_valid(f.grabbed_by):
 		return
+	if float(fl.age) > 0.6 and f.torso.linear_velocity.length() < 2.0 and f.torso.global_basis.y.y < (0.95 if fl.smash.has("set") else 0.7):
+		_off_ledge(f, fl)
+	# (On one good leg, or with a foot on the sill, his rise comes to nothing: the hand that helps him sets him on his feet.)
+	if (f.state == "rising" and f.rise_stall > 0.05) or (f.state == "stand" and float(fl.smash.get("set", 0.0)) > float(fl.age)):
+		var t := f.torso
+		t.angular_velocity += (t.global_basis.y.normalized().cross(Vector3.UP) * 6.0 - t.angular_velocity) * 0.15
+	if f.state == "stand" and float(fl.smash.get("set", 0.0)) > float(fl.age):
+		fl.t = maxf(float(fl.t), 0.05)
 	if f.state == "rising":
 		if f.help_t <= 0.0:
 			f.help_up()
+		if f.rise_stall > 0.2 and f.torso.global_basis.y.y > 0.4:
+			fl.smash.set = float(fl.age) + 0.9
+			f.set_standing(true)
+			f.rise_stall = 0.0
+			return
 		if f.rise_stall > 0.05 and not fl.smash.has("past"):
 			fl.smash.past = true
 			_past(f)
 	elif f.state == "down" and float(fl.age) + float(fl.get("held", 0.0)) >= float((cfg().lie_s as Array)[1]) and f.torso.linear_velocity.length() < 2.0:
 		f.help_up()
 		f.down_timer = minf(f.down_timer, 0.02)
+
+
+## He came down across a low wall or a sill, his legs hanging: he slides off it to the nearest side he can stand on (never down
+## from anything higher than himself), instead of rising on his belly.
+static func _off_ledge(f: Fighter, fl: Dictionary) -> void:
+	var s: Dictionary = fl.smash
+	var space := f.get_world_3d().direct_space_state
+	var from := f.torso.global_position
+	var skip := []
+	for q: VoxelPart in f.parts:
+		if is_instance_valid(q):
+			skip.append(q.get_rid())
+	var high := false
+	var off := Vector3.ZERO
+	for i in 9:
+		var d := Vector3.ZERO if i == 8 else Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 8.0)
+		var y := _floor_at(space, from + d * 0.45 * f.S, skip) - f.ground_level
+		if y > 0.35 * f.S and y < 1.6 * f.S:
+			high = true
+			off -= d
+	if not high:
+		return
+	if not s.has("off_to"):
+		s.off_to = Vector3.ZERO
+		if off.length() > 0.5:   # (half over it: away from it)
+			off = off.normalized()
+			var way := PhysicsRayQueryParameters3D.create(from, from + off * 0.8 * f.S, VoxelPart.LAYER_WORLD, skip)
+			if absf(_floor_at(space, from + off * 0.6 * f.S, skip) - f.ground_level) < 0.3 * f.S and space.intersect_ray(way).is_empty():
+				s.off_to = off
+		for r: float in ([0.45, 0.7, 0.95] if s.off_to == Vector3.ZERO else []):
+			for i in 12:
+				var d := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 12.0)
+				var at := from + d * r * f.S
+				var y := _floor_at(space, at, skip)
+				if is_inf(y) or absf(y - f.ground_level) > 0.3 * f.S:
+					continue
+				var way := PhysicsRayQueryParameters3D.create(from, at + d * 0.3 * f.S, VoxelPart.LAYER_WORLD, skip)
+				if space.intersect_ray(way).is_empty():
+					s.off_to = d
+					break
+			if s.off_to != Vector3.ZERO:
+				break
+	var to: Vector3 = s.off_to
+	if to == Vector3.ZERO:
+		return
+	var dv := clampf(1.6 - Knockback.com_velocity(f).dot(to), 0.0, 0.12)
+	for q: VoxelPart in f.parts:
+		if is_instance_valid(q) and not q.severed and not q.missing:
+			q.apply_central_impulse(to * dv * q.mass)
+
+
+static func _floor_at(space: PhysicsDirectSpaceState3D, at: Vector3, skip: Array) -> float:
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + Vector3.DOWN * 2.5, VoxelPart.LAYER_WORLD, skip))
+	return INF if hit.is_empty() else float(hit.position.y)
 
 
 ## His rise is over and he is not up: a board of the wreck lies across his back and the wall behind it holds it there. What lies

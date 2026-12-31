@@ -187,6 +187,15 @@ func _one(arena: String, sd: int) -> void:
 			before = v
 			if _env("TRACE", "") != "" and i - free_at < 640 and (i - free_at) % 6 == 0:
 				print("   T ", i - free_at, " com ", c.snappedf(0.01), " v ", Knockback.com_velocity(f).snappedf(0.1), " ", f.state, " rise ", snappedf(f.rise_t, 0.01), " up ", snappedf(f.torso.global_basis.y.y, 0.01), " dt ", snappedf(f.down_timer, 0.01), " hits ", _hits(knock, f).size())
+		if _env("TRACE", "") != "" and i % 2 == 0:
+			for n: String in ["thighL", "shinL", "thighR", "shinR"]:
+				var q: VoxelPart = f.by_name[n]
+				var now := [q.fracture, q.hanging, snappedf(q.hp, 5.0)]
+				if q.get_meta("was", []) != now:
+					q.set_meta("was", now)
+					print("   L ", i, " free ", free_at, " ", n, " ", now, " ", snappedf(q.function(), 0.01), " ", f.state)
+		if _env("TRACE", "") != "" and free_at >= 0 and i - free_at in [250, 300, 360] and f.state != "stand":
+			_held(f)
 		var ask := PhysicsRayQueryParameters3D.create(last, c, VoxelPart.LAYER_WORLD)
 		var hit := f.get_world_3d().direct_space_state.intersect_ray(ask) if c.distance_to(last) > 0.001 else {}
 		if not hit.is_empty() and not hit.collider is AcademyWard:
@@ -256,3 +265,18 @@ static func _inside(f: Fighter) -> int:
 		ask.collision_mask = VoxelPart.LAYER_WORLD
 		n += f.get_world_3d().direct_space_state.intersect_point(ask, 1).size()
 	return n
+
+
+## What touches a man who does not get up, part by part (TRACE).
+func _held(f: Fighter) -> void:
+	for q: VoxelPart in f.parts:
+		if not is_instance_valid(q) or q.severed:
+			continue
+		var st := PhysicsServer3D.body_get_direct_state(q.get_rid())
+		var by := []
+		for i in st.get_contact_count():
+			var o := st.get_contact_collider_object(i)
+			if o != null and not (o is VoxelPart and o in f.parts):
+				by.append([o.name, o.model if o is Breakable else o.get_class(), o.get_parent().name, st.get_contact_local_normal(i).snappedf(0.1), st.get_contact_collider_position(i).snappedf(0.01)])
+		print("   H ", q.part_name, " at ", q.global_position.snappedf(0.01), " up ", snappedf(q.global_basis.y.y, 0.01), " by ", by)
+	print("   H legs ", f.leg_func("L"), " ", f.leg_func("R"), " injury ", f.injury, " stall ", f.rise_stall, " ground ", f.ground_level)
