@@ -229,7 +229,8 @@ func _legs(d: CreatureDirector, a: Creature) -> void:
 		if is_finite(best):
 			legs_until = now+0.25*best/1.9+0.12
 			evasions += 1
-			note[1] = false
+			# (what he once heeded he goes on heeding: the arrow does not lead him back into it)
+			spotted[h.id] = [legs_until+dice.randf_range(0.1,0.25),Ground.eta(h) > 0.5]
 			if Ground.eta(h) < 0.5 and dice.randf() < 0.6:
 				_keys_to(d,legs_way)
 				hit_key(KEY_SHIFT)

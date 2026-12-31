@@ -230,9 +230,14 @@ func end(name_: String) -> void:
 ## He stands in a danger that is about to strike, and no part of it near him is in his picture (boss_edge.gd warns him then).
 func unseen(h: Dictionary) -> bool:
 	var p: Vector3 = d.player()
-	if not h.phase in ["tell","live"] or float(h.J) <= 0.0 or eta(h) > float(cfg("rules").edge.show_s) or not inside(h,p,0.3,eta(h)):
+	if not h.phase in ["tell","live"] or float(h.J) <= 0.0 or eta(h) > show_s() or not inside(h,p,0.3,eta(h)):
 		return false
 	return not (float(h.cover) > 0.0 and sheltered(h,p)) and not in_picture(h)
+
+
+## How long before the strike the edge of the picture warns him (a boss's `story` may give him longer).
+func show_s() -> float:
+	return float(gentle(a).get("show_s",cfg("rules").edge.show_s))
 
 
 ## Whether he can see it: at least three spots of it within three steps of him are in the picture (16 to 9, the camera's own height).
