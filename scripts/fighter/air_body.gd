@@ -93,6 +93,8 @@ func step(dt: float, grounded: bool, inp: Dictionary, floor_y: float, has_floor:
 		return
 	var S := f.S
 	var above := tor.global_position.y - floor_y if has_floor else INF
+	if not has_floor and v.y < 0.5 and k > 0.0:
+		above = _below()     # (Fighter looks for the floor a stride under him; whoever falls sees it from higher up)
 	var high := above - (f.torso_y if stand else 0.3 * S)
 	if grounded and stand and f.jump_t <= 0.0:
 		own = false
@@ -125,6 +127,12 @@ func step(dt: float, grounded: bool, inp: Dictionary, floor_y: float, has_floor:
 		_landing(dt, inp, stand, grounded)
 	else:
 		_fell = 0.0
+
+
+func _below() -> float:
+	var from := f.torso.global_position
+	var hit := Match.dss(f.torso).intersect_ray(PhysicsRayQueryParameters3D.create(from, from - UP * float(c.look_m), VoxelPart.LAYER_WORLD))
+	return from.y - (hit.position as Vector3).y if not hit.is_empty() else INF
 
 
 ## Whether this is a flight: a stumble off a step and a small hop of the floor are not.
@@ -489,9 +497,10 @@ func fall_vy(trunk_vy: float) -> float:
 	return sum / mass if mass > 0.0 else trunk_vy
 
 
-## Where the floor meets that shin (a landing's wound is there): its own sole, however the leg is held.
+## Where the floor meets that shin (a landing's wound is there): its own sole, however he holds the leg. (Fighter takes it straight under a
+## shin that hangs with its knee a little bent, 0.2: the same place on it here.)
 func sole(q: VoxelPart) -> Variant:
-	return q.global_transform * Vector3(0, -q.half_ext.y * 0.9, 0) if k > 0.02 or land_t >= 0.0 else null
+	return q.global_transform * (Quaternion(X, -0.2) * Vector3(0, -q.half_ext.y * 0.9, 0)) if k > 0.02 or land_t >= 0.0 else null
 
 
 ## How far down his hips go into the landing (Fighter.land_sag's own line).
@@ -570,11 +579,11 @@ func leg(side: String, hip: Vector3, t_rot: Quaternion, l1: float, l2: float) ->
 			"crouch":
 				var ahead := 1.0 if (i > 0.5) == (_r[4] > 0.5) else -1.0
 				to = Vector3(out * 0.2, 0.0, 0.18 * ahead)
-		var e := PD.smooth(0.0, 0.2, land_t) * (1.0 - PD.smooth(0.15, 0.9, _back))
+		var e := PD.smooth(0.0, 0.32 if kind == "seat" else 0.2, land_t) * (1.0 - PD.smooth(0.15, 0.9, _back))
 		to = Vector3(out * 0.12, 0.0, 0.0).lerp(to, e) * f.S
-		var p := Vector3(under.x, f.ground_level + 0.02 * f.S, under.z) + yq * to
+		var p := Vector3(under.x, f.ground_level + (0.07 if kind == "seat" else 0.02) * f.S, under.z) + yq * to
 		var ik := Fighter._leg_aim(t_rot.inverse() * (p - hip), l1, l2)
-		return [ik[0], ik[1], 1.0]
+		return [ik[0], ik[1], 0.6 if kind == "seat" else 1.0]
 	if k <= 0.01:
 		return []
 	var s := sin(_ph * float(c.leg_k) + PI * i + _r[6])
@@ -622,7 +631,7 @@ func drive_arm(side: String, dt: float) -> bool:
 	var bend := 0.4
 	var hz := float(c.arm_wn)
 	if land_t >= 0.0:
-		if kind == "give" or _back > 0.75:
+		if kind == "give" or _back > 0.95:
 			_rel.erase(side)
 			return false
 		var to := Vector3(out * 0.75, 0.15, 0.35)
@@ -645,6 +654,11 @@ func drive_arm(side: String, dt: float) -> bool:
 		else:
 			line = to.normalized()
 			front = Vector3(0, 0.6, 1).normalized()
+		# (Up again: at his side before he has it back.)
+		var rest := PD.smooth(0.0, 0.6, _back)
+		line = line.lerp(Vector3(out * 0.12, -0.95, 0.25), rest)
+		front = front.lerp(Vector3(0, 0.25, 1), rest)
+		bend = lerpf(bend, 0.6, rest)
 	else:
 		var turn := -1.0 if _lean.dot(q * X) < 0.0 else 1.0
 		var a := _ph * turn + (0.0 if side == "L" else (PI if _r[7] > 0.35 else 0.5))
@@ -653,15 +667,20 @@ func drive_arm(side: String, dt: float) -> bool:
 		line = Vector3(out * spread, -cos(a), sin(a) * 0.95)
 		front = Vector3(0, sin(a) * turn, cos(a) * turn + 0.25)
 		line.y += 0.75 * _down * wild
+		if w != null and side == w.wand_side():
+			# (His wand he keeps before him, however he waves it: a spell is never far from it.)
+			var b := 1.15 + 0.95 * sin(_ph + PI * _r[7])
+			line = Vector3(out * 0.5, -cos(b), sin(b))
+			front = Vector3(0, sin(b), cos(b))
 		bend = 0.35 + 0.35 * sin(a + 0.8)
-		var still := Vector3(out * 1.0, 0.3 + 0.12 * sin(_ph), 0.25)
+		var still := Vector3(out * 1.0, 0.3 + 0.12 * sin(_ph), 0.25 if w == null or side != w.wand_side() else 0.8)
 		line = line.lerp(still, _top * 0.8)
 		front = front.lerp(Vector3(0, 0.7, 0.7), _top * 0.8)
 		if calm > 0.0:
-			var b := _ph + (0.0 if side == "L" else 0.6)
-			line = line.lerp(Vector3(out * (0.85 + 0.25 * cos(b)), -0.1 + 0.3 * sin(b), 0.35 + 0.5 * cos(b)), calm)
+			var p := _ph + (0.0 if side == "L" else 0.6)
+			line = line.lerp(Vector3(out * (0.85 + 0.25 * cos(p)), -0.1 + 0.3 * sin(p), 0.35 + 0.5 * cos(p)), calm)
 			front = front.lerp(Vector3(-out * 0.6, 0.2, 0.8), calm)
-			bend = lerpf(bend, 0.55 + 0.3 * sin(b), calm)
+			bend = lerpf(bend, 0.55 + 0.3 * sin(p), calm)
 		if kind != "" and kind != "give":
 			# (There before he is: an arm takes a fifth of a second round from over his head.)
 			var near := 1.0 - PD.smooth(0.45, 1.0, _ttg / float(c.reach_s))
