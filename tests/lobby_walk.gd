@@ -92,12 +92,16 @@ func _into(p: AcademyPerson, film_it := true) -> void:
 	var began := _clock
 	while touching < PUSH_S and _clock - began < 12.0:
 		var gap := _gap(p)
-		var off := _turn_to(p.global_position + Vector3.UP * 1.25)
+		# (his walk is aimed, not the camera beside him: else he goes round and round the man)
+		var hub := campaign.scene as AcademyHub
+		var way := p.global_position - hub.player_pos()
+		way.y = 0.0
+		var off := _turn_to(hub.magister.global_position + way.normalized() * 3.0 + Vector3.DOWN * 0.5)
 		_key(KEY_W, off < 0.5)
 		near = minf(near, gap)
 		if gap < 0.75:
 			touching += 1.0 / Engine.physics_ticks_per_second
-			if film_it and touching > 1.0 and touching < 1.02:
+			if film_it and touching > 1.0 and touching < 1.005:
 				_say("the porter's words stand beside him", _beside())
 				await _shot("against_a_person")
 		await get_tree().physics_frame
