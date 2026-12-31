@@ -290,11 +290,12 @@ func _guarded_credit(id: String) -> void:
 		var notes: Dictionary = c.told
 		t.check(DuelWard.held(m.wizard(0)), id + " defender has a live frontal Ward")
 		var gate := {}
-		if id=="pantry_thorns" and t.check(c.marks.size()==1,"one live ring"):
+		# The court's iron lantern is a conductor in reach: Ring Arc's announced mouth opens beside it. Meet the mouth with the Ward.
+		if id in ["pantry_thorns","ring_arc"] and t.check(c.marks.size()==1,"one live ring"):
 			gate=c.marks[0].gate
 			aim_at(m,c.marks[0].exit)
 		t.check(await until(2*HZ,func():return notes.has("ward")) and DuelWard.held(m.wizard(0)),id+" real Ward contact")
-		if id=="pantry_thorns":
+		if id in ["pantry_thorns","ring_arc"]:
 			t.check(gate.get("passes",0)==1,"one passage to the turned Ward")
 		ci.unpress(1 - ci.wand_hand())
 		await Kit.steps(self, 3 * HZ)
