@@ -101,6 +101,9 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   bell, set off by a thrown body, with a trace, a second beat and a ruin. Not a magic item. Guy sees a drawing of each before it is built.
 - A PORTAL IS A REAL HOLE (Guy, 31 Dec: "more impressive, not just a player teleported from top to bottom"): the opening has an inside that
   is seen, a body goes in part by part and comes out part by part at the other mouth, and the place around it answers. Never an empty ring.
+- A MOVE ENDS IN A BLOW THAT IS SEEN (Guy, 31 Dec, on Freefall: "he does not look as if he takes damage, this is not an impressive move at
+  all"): speed is kept until contact, never braked just before it; the wound is where he hit, with voxels, cloth and blood; the place is marked;
+  the body shows it afterwards. A pair that is only funny may spare the blood, not the weight.
 - FUNNY MOMENTS (Guy, 30 Dec): the game must produce funny, shareable moments by itself, out of its physics (docs/plans/fun_plan_he.md:
   comedy rules, order of building). Chaos lives in the social mode; ranked, exams and the campaign stay as they are.
   NO KILLCAM (Guy, 30 Dec): no replay that the game plays by itself to show how somebody was hit, from any side: no side replay, no
