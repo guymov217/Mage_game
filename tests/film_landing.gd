@@ -1,15 +1,15 @@
 extends "res://tests/duel_a_kit.gd"
-## Three knockouts through the player's own eyes, live (main.gd -- --probe film_landing; not in the gate). SHOT=wall,basin,column
+## Three knockouts through the player's own eyes, live (main.gd -- --probe film_landing; not in the gate). SHOT=wall,basin,gust
 ## (those alone). Each goes on until the loser has landed and lies still (scripts/duel/landing_beat.gd) and HOLD seconds more:
 ## the live court under the HUD's end of round, as the game shows it. The frame numbers it prints say where each one is in
-## the movie. The spells are drawn through the recognizer; the blow that lands is the loser's last. wall: his foe goes head
-## first over the low wall; basin: he is the one, thrown into the fountain; column: he is the one, blown into a column's foot.
+## the movie. The spells are drawn through the recognizer; the blow that lands is the loser's last. wall: his foe is
+## slammed against the low wall and slides off it; basin: he is the one, thrown into the fountain; gust: he is the one, blown
+## off his feet with the paving.
 const Kit := preload("res://tests/duel_c_kit.gd")
 const SHOTS := {
 	"wall": {"by": 0, "sym": "C", "late": 5, "me": Vector3(8.2, 0, -0.1), "him": Vector3(5.8, 0, -0.1), "to": Vector3(0.0, 1.2, 0.0)},
-	"pool": {"by": 0, "sym": "C", "late": 5, "me": Vector3(1.0, 0, -6.2), "him": Vector3(0.6, 0, -3.9), "to": Vector3(0.0, 4.6, 0.0)},
 	"basin": {"by": 1, "sym": "C", "late": 5, "me": Vector3(1.0, 0, -3.0), "him": Vector3(2.2, 0, -7.4)},
-	"column": {"by": 1, "sym": "spiral", "end": "burst", "late": 5, "me": Vector3(1.0, 0, -4.6), "him": Vector3(-3.0, 0, -7.0), "at": Vector3(-0.8, 0.05, -0.2)}}
+	"gust": {"by": 1, "sym": "spiral", "end": "burst", "late": 5, "me": Vector3(5.4, 0, -4.8), "him": Vector3(1.4, 0, -7.0), "at": Vector3(-0.8, 0.05, -0.2)}}
 var m: DuelMatch
 var cut_at := -1
 var last_ := false
