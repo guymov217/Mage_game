@@ -107,8 +107,9 @@ func _one(kind: String, speed: float, part := "torso") -> Dictionary:
 	out.hp = hp - p.hp
 	out.spent = fl.spent
 	t.eq(out.severed, 0, "never off")
+	var m_ops: Dictionary = m.court.cloth.op_us.duplicate()
 	await Kit.close(self, m)
-	print("   ", kind, " ", speed, " ", part, " J ", snappedf(out.J, 0.1), " hp ", snappedf(out.hp, 0.1), " voxels ", out.lost, " cloth ", out.opened, " in ", snappedf(us / 1000.0, 0.1), " ms")
+	print("   ", kind, " ", speed, " ", part, " J ", snappedf(out.J, 0.1), " hp ", snappedf(out.hp, 0.1), " voxels ", out.lost, " cloth ", out.opened, " in ", snappedf(us / 1000.0, 0.1), " ms, cloth ", m_ops)
 	return out
 
 

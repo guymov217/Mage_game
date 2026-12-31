@@ -625,32 +625,40 @@ func _ring(surf: ClothSurface, v: PackedInt32Array) -> int:
 	var L := surf.lay
 	var p := surf.p
 	var r := L.fsz * Tuning.f("cloth.wound_frame_cells") + p.vf * p.part_scale * 0.5
-	var seen := {}
-	var cells := {}
+	# (Cells near a removed voxel: looked for by blocks of two, each cell then measured against its own blocks' voxels alone.)
+	var blocks := {}   # block -> its removed voxels
+	var gone := {}
 	for i in v:
 		var key := Vector3i(p.fx[i] / 2, p.fy[i] / 2, p.fz[i] / 2)
-		if seen.has(key):
-			continue
-		seen[key] = true
-		for s in L.near(p.local_of(i), r + p.vf * p.part_scale):
-			cells[s] = true
+		var row: PackedInt32Array = blocks.get(key, PackedInt32Array())
+		row.append(i)
+		blocks[key] = row
+		gone[i] = true
+	var cells := {}    # cell -> the blocks it is near
+	for key: Vector3i in blocks:
+		for s in L.near(p.local_of(blocks[key][0]), r + p.vf * p.part_scale):
+			(cells.get_or_add(s, []) as Array).append(key)
 	# (And every cell that lies over a removed voxel, a loose sleeve's that hangs past the coarse search included: a cut at
 	# any angle (body/sever-anything) takes voxels under the sleeve's far cells, and no wound lies under whole cloth.)
 	for i in v:
+		var key := Vector3i(p.fx[i] / 2, p.fy[i] / 2, p.fz[i] / 2)
 		for s in L.cells_over(i):
-			cells[s] = true
+			(cells.get_or_add(s, []) as Array).append(key)
 	var arr := PackedInt32Array(cells.keys())
 	arr.sort()
-	# (Only those within the ring of a removed voxel itself: the block above was the coarse search.)
 	var keep := PackedInt32Array()
 	var lps := p.local_positions()
 	for s in arr:
-		var j := L.par[s]
-		if j >= 0 and v.has(j):
+		if gone.has(L.par[s]):
 			keep.append(s)
 			continue
-		for i in v:
-			if L.pos[s].distance_squared_to(lps[i]) <= r * r:
+		var found := false
+		for key: Vector3i in cells[s]:
+			for i in blocks[key]:
+				if L.pos[s].distance_squared_to(lps[i]) <= r * r:
+					found = true
+					break
+			if found:
 				keep.append(s)
 				break
 	return surf.open_all(keep)

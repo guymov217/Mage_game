@@ -49,11 +49,11 @@ func feel(f: Fighter, fl: Dictionary, dt: float) -> void:
 	var cfg: Dictionary = Tuning.value("knockback.crash")
 	var met: Dictionary = fl.get_or_add("met", {})          # his part -> the hardest contact of the last lead_s
 	var was: Dictionary = fl.get_or_add("was", {})          # body -> its velocity a step ago, before the solver stopped it
+	var open: Dictionary = fl.get("crash", {})
 	for q: Variant in met.keys():
 		met[q].age += dt
-		if not is_instance_valid(q) or met[q].age > (float(cfg.lead_s) if not met[q].waits else Tuning.f("party.furniture_touch_s") + Tuning.f("party.furniture_wait_s")):
+		if not is_instance_valid(q) or open.is_empty() and met[q].age > (float(cfg.lead_s) if not met[q].waits else Tuning.f("party.furniture_touch_s") + Tuning.f("party.furniture_wait_s")):
 			met.erase(q)
-	var open: Dictionary = fl.get("crash", {})
 	var paid: Dictionary = fl.get("paid", {})               # his part -> the hardest it has a wound for on this flight
 	for body: VoxelPart in f.parts:
 		if not is_instance_valid(body) or body.severed or body.missing or not body.is_inside_tree():
@@ -110,12 +110,16 @@ func crash(f: Fighter, fl: Dictionary, thing: Object, at: Vector3, came: float) 
 	fl.crash = {"kind": kind, "t": float(Tuning.value("knockback.crash").window_s)}
 
 
-## Every step after `feel`: the open crash gives its wounds, the hardest first, one a step (HitQueue's rule for a body).
+## Every step after `feel`: the open crash gives its wounds, the hardest first, one every second step (a wound opens voxels and
+## cloth: never two of them in one drawn frame).
 func step(f: Fighter, fl: Dictionary, dt: float) -> void:
 	if not fl.has("crash"):
 		return
 	var c: Dictionary = fl.crash
 	c.t = float(c.t) - dt
+	c.rest = not c.get("rest", true)
+	if c.rest:
+		return
 	var best: VoxelPart = null
 	for q: Variant in f.parts:
 		if fl.met.has(q) and (best == null or fl.met[q].speed > fl.met[best].speed):
