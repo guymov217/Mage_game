@@ -120,28 +120,42 @@ static func bearing(f: Fighter, prop: Node3D, incoming: Vector3) -> float:
 	if way.length() < 0.1:
 		return 1.0
 	var side := way.normalized().cross(Vector3.UP)
-	var lo := INF
-	var hi := -INF
-	for cs: Node in prop.get_children():
-		if cs is CollisionShape3D and (cs as CollisionShape3D).shape is BoxShape3D:   # (its timber; the crockery's hulls are none of it)
-			var half: Vector3 = ((cs as CollisionShape3D).shape as BoxShape3D).size * 0.5
-			var b := (cs as CollisionShape3D).global_basis
-			var mid := (cs as CollisionShape3D).global_position.dot(side)
-			var r := absf(b.x.dot(side)) * half.x + absf(b.y.dot(side)) * half.y + absf(b.z.dot(side)) * half.z
-			lo = minf(lo, mid - r)
-			hi = maxf(hi, mid + r)
-	if lo > hi:
+	var wide := _timber(prop, side)
+	if wide.x > wide.y:
 		return 1.0
 	var at := Knockback.com(f).dot(side)
 	var c := Tuning.arr("party.furniture_clip")
-	return lerpf(1.0, float(c[2]), smoothstep(float(c[0]), float(c[1]), maxf(lo - at, at - hi)))
+	return lerpf(1.0, float(c[2]), smoothstep(float(c[0]), float(c[1]), maxf(wide.x - at, at - wide.y)))
+
+
+## From where to where a piece's timber reaches along `axis` (the crockery's hulls are none of it).
+static func _timber(prop: Node3D, axis: Vector3) -> Vector2:
+	var span := Vector2(INF, -INF)
+	for cs: Node in prop.get_children():
+		if cs is CollisionShape3D and (cs as CollisionShape3D).shape is BoxShape3D:
+			var half: Vector3 = ((cs as CollisionShape3D).shape as BoxShape3D).size * 0.5
+			var b := (cs as CollisionShape3D).global_basis
+			var mid := (cs as CollisionShape3D).global_position.dot(axis)
+			var r := absf(b.x.dot(axis)) * half.x + absf(b.y.dot(axis)) * half.y + absf(b.z.dot(axis)) * half.z
+			span = Vector2(minf(span.x, mid - r), maxf(span.y, mid + r))
+	return span
+
+
+## Only a foot or a hand has met it so far (the awning over a stall, a table's lip): the man himself is still before it and
+## flies into it.
+static func still_coming(f: Fighter, prop: Node3D, incoming: Vector3) -> bool:
+	var way := Vector3(incoming.x, 0, incoming.z).normalized()
+	var deep := _timber(prop, way)   # (its awning reaches out over him: as far as the middle of it he is still before it)
+	return Knockback.com_velocity(f).dot(way) > Tuning.f("party.furniture_min_mps") and bearing(f, prop, incoming) > 0.9 \
+		and Knockback.com(f).dot(way) < (deep.x + deep.y) * 0.5
 
 
 ## A thrown wizard meets a table or a cabinet. The blow is the speed he went
 ## INTO the face with, at the solver's own point: a brush along it is none.
 ## A shin on the edge comes a step or two before the man: a first touch that
-## does not break it is held for `party.furniture_touch_s`, and the squarest
-## one of that moment is the blow. One blow a flight for each piece.
+## does not break it is held for `party.furniture_touch_s`, and as long as
+## the man himself is still on his way into it (furniture_wait_s at most),
+## and the squarest one is the blow. One blow a flight for each piece.
 ## `known`: this flight's register, prop id -> true (struck) or its open touch.
 ## Returns the contact with "J" and "smashed" once it is struck, else {}.
 static func meet_furniture(f: Fighter, incoming: Vector3, known: Dictionary, dt: float) -> Dictionary:
@@ -172,7 +186,8 @@ static func meet_furniture(f: Fighter, incoming: Vector3, known: Dictionary, dt:
 		if prop == null or prop.broken:
 			known[id] = true
 			return {}
-		if float(blow.t) > 0.0 and float(blow.J) * float(blow.J) * Breakable.DAMAGE_K < prop.hp:
+		var soft := float(blow.J) * float(blow.J) * Breakable.DAMAGE_K < prop.hp
+		if soft and (float(blow.t) > 0.0 or (float(blow.t) > -Tuning.f("party.furniture_wait_s") and still_coming(f, prop, blow.incoming))):
 			continue
 		known[id] = true
 		prop.struck(blow.at, blow.J, (blow.incoming as Vector3).normalized())

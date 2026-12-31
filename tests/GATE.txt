@@ -246,6 +246,7 @@ test_cup_room
 test_party_throw
 test_party_furniture
 test_party_rooms
+test_party_wreck
 test_grip_part
 test_hat_fall
 test_hat_gesture

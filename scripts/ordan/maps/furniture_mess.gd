@@ -243,8 +243,12 @@ func _climb_out(dt: float) -> void:
 			if not is_instance_valid(p) or not p is RigidBody3D or p.freeze or not p.is_inside_tree() or Vector2(p.global_position.x - at.x, p.global_position.z - at.z).length() > float(most[0]):
 				continue
 			var v: Vector3 = p.linear_velocity
+			# A broken flagstone that lies there bears him, he does not lift it: every push of a leg added to the last.
+			if p.mass > float(most[4]) and v.length() < 0.5 and is_instance_valid(Debris.current) and not Debris.stood_on(p).is_empty():
+				Debris.current._fix(p)
+				continue
 			var flat := Vector2(v.x, v.z).limit_length(float(most[1]))
-			p.linear_velocity = Vector3(flat.x, minf(v.y, float(most[2]) * clampf(12.0 / float(p.mass), 0.15, 1.0)), flat.y)   # (no man lifts a paving slab)
+			p.linear_velocity = Vector3(flat.x, minf(v.y, float(most[2])), flat.y)
 			p.angular_velocity = (p.angular_velocity as Vector3).limit_length(float(most[2]) * 5.0)
 
 

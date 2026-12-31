@@ -29,7 +29,7 @@ const BESIDE := [
 	["tea", "courtyard", 2, [3.6, -5.2], [5.6, -3.4], "shinR", [8.0, -5.4], 52.0, 1.1, 2.6],
 	["study", "courtyard", 2, [3.3, 2.9], [5.5, 2.1], "torso", [6.0, 5.1], 52.0, 1.2, 2.6],
 	["fish", "lake", 4, [6.0, 0.2], [8.2, 1.2], "shinR", [8.6, -2.0], 50.0, 1.1, 2.6],
-	["beacon", "lake", 4, [9.2, 6.6], [7.1, 5.5], "shinR", [6.5, 7.6], 52.0, 1.1, 2.8],
+	["beacon", "lake", 4, [9.2, 6.6], [7.1, 5.5], "shinR", [6.9, 7.5], 52.0, 1.1, 2.8],
 	["market", "bell_market", 2, [4.2, 0.9], [6.3, 1.4], "shinR", [7.0, 4.7], 52.0, 1.1, 2.8],
 	["graves", "graveyard", 2, [3.9, 0.9], [6.0, 1.4], "torso", [6.6, 4.4], 50.0, 1.3, 2.8],
 	["still", "alchemy_lab", 2, [4.0, -1.2], [6.2, -1.7], "shinR", [7.0, -4.8], 52.0, 1.1, 2.6],
@@ -324,7 +324,7 @@ func _beside(m: DuelMatch, row: Array) -> void:
 	m.casters[0].pool.mana = Tuning.f("mana.max")
 	await _draw_c(ci)
 	await Kit.steps(self, 12)
-	_shot((flat.call(row[6]) as Vector3) + Vector3.UP * 1.5, him.lerp(goal, 0.3) + Vector3.UP * 1.05, row[7])
+	_shot(_clear_eye(m, (flat.call(row[6]) as Vector3) + Vector3.UP * 1.5, him, goal), him.lerp(goal, 0.3) + Vector3.UP * 1.05, row[7])
 	print("FILM scene ", row[0], " piece ", prop.model, " at ", goal, " charged ", ci.charged())
 	_roll(true)
 	await _gaze(cam, func(): return Grip.aim(part), 26)
@@ -339,6 +339,7 @@ func _beside(m: DuelMatch, row: Array) -> void:
 	await _gaze(cam, func(): return goal + Vector3.UP * float(row[8]), 28)
 	var broke := -1
 	var rises := -1
+	var quiet := 0
 	var mess: Mess = null
 	for k in 900:
 		await Kit.steps(self, 1)
@@ -355,13 +356,41 @@ func _beside(m: DuelMatch, row: Array) -> void:
 				if b.joint in [Mess.OVER.get(mess.style, Mess.LAST.get(mess.style)), "skull"] and is_instance_valid(b.p):
 					eye = eye.lerp(b.p.global_position, 0.4)
 		cam_to = cam_to.lerp(eye + Vector3.UP * 0.1, 0.035)
+		if broke >= 0 and k - broke > 30:   # (he steps up to have a look)
+			var off := (cam_at - f.torso.global_position).slide(Vector3.UP)
+			if off.length() > 2.7:
+				cam_at -= off.normalized() * minf(off.length() - 2.7, 1.6 / 120.0)
 		if rises < 0 and broke >= 0 and f.state in ["rising", "stand"]:
 			rises = k
 			print("FILM rises frame ", frame, " %.2f s after the crash" % ((k - broke) / 120.0))
-		if broke >= 0 and k - broke > float(row[9]) * 120.0:
+		if broke >= 0 and is_instance_valid(mess):   # (half a second after the last thing has come down: that was it)
+			quiet = 0 if mess.bodies.any(func(b): return is_instance_valid(b.p) and b.p is RigidBody3D and not b.p.freeze and b.p.linear_velocity.length() > 0.5) else quiet + 1
+		if broke >= 0 and (k - broke > float(row[9]) * 120.0 or (quiet > 60 and k - broke > 150)):
 			break
 	_roll(false)
 	print("FILM end ", f.state, " alive ", f.alive, " at ", f.torso.global_position.snappedf(0.01), " cues ", mess.cues if is_instance_valid(mess) else [])
+
+
+## The eye where nothing stands before it: the row's own place, the same on the other side of the way he flies, or nearer.
+func _clear_eye(m: DuelMatch, eye: Vector3, him: Vector3, goal: Vector3) -> Vector3:
+	var way := (goal - him).slide(Vector3.UP).normalized()
+	var mid := him.lerp(goal, 0.5) + Vector3.UP * eye.y
+	var space := m.court.get_world_3d().direct_space_state
+	for near: float in [1.0, 0.85, 0.7]:
+		for over: float in [1.0, -1.0]:
+			var off := eye - mid
+			var at := mid + (way * off.dot(way) + (off - way * off.dot(way)) * over) * near
+			at.y = eye.y
+			var open := true
+			for to: Vector3 in [him + Vector3.UP * 1.5, him + Vector3.UP * 0.5, goal + Vector3.UP * 1.3, him.lerp(goal, 0.5) + Vector3.UP * 0.4]:
+				var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at, to, VoxelPart.LAYER_WORLD))
+				if not hit.is_empty() and not hit.collider.is_in_group(&"party_furniture") and (hit.position as Vector3).distance_to(to) > 0.5:
+					open = false
+			if open:
+				print("FILM eye at ", at, " other side " if over < 0.0 else " ", near)
+				return at
+	print("FILM eye blocked everywhere")
+	return eye
 
 
 static func prop_gone(b: Variant) -> bool:
