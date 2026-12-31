@@ -309,6 +309,7 @@ static func sleeves_back(w: Node, k: float) -> void:
 		if on <= 0.001 or fo.severed or fo.missing:
 			if bare != null and bare.visible:
 				bare.visible = false
+				bare.transform = Transform3D.IDENTITY
 				skin.set_instance_shader_parameter(&"joint_at", Vector4.ZERO)
 				skin.set_instance_shader_parameter(&"joint_dir", Vector4.ZERO)
 			continue
@@ -324,10 +325,46 @@ static func sleeves_back(w: Node, k: float) -> void:
 			bare.material_override = hand.material_override
 			hand.add_child(bare)
 		bare.visible = true
+		if bare.has_meta("bent"):   # (as the forearm is drawn, before it is bent over again)
+			bare.remove_meta("bent")
+			bare.transform = Transform3D.IDENTITY
+			hand.global_transform = fo.mmi.global_transform if is_instance_valid(fo.mmi) else fo.global_transform
 		var elbow := hand.global_transform * fo.ca
 		var out := (hand.global_transform * wrist - elbow).normalized()
 		skin.set_instance_shader_parameter(&"joint_at", Vector4(elbow.x, elbow.y, elbow.z, -on * Tuning.f("wizard.sleeve_back")))
 		skin.set_instance_shader_parameter(&"joint_dir", Vector4(out.x, out.y, out.z, float(Tuning.arr("wizard.bare_arm_m")[2]) * fo.part_scale))
+		if w.get("hat") != null and is_instance_valid(w.hat) and w.hat.flown:
+			palm_down(fi, side, hand, bare, on)
+
+
+static func wrist_world(fi: Fighter, side: String) -> Vector3:
+	var fo: VoxelPart = fi.arm[side].fore
+	return fo.global_transform * (Vector3(0.0, Tuning.f("wizard.wrist_y_m"), 0.0) * fo.part_scale)
+
+
+## A bare hand by the crown of his bare head lies down flat on it, bent at the wrist (drawing only; the forearm stays where it
+## is): the fingers over the crown, the palm to it, the more the nearer the wrist is. wizard.palm_down_m: [all the way, not yet].
+static func palm_down(fi: Fighter, side: String, hand: MeshInstance3D, bare: MeshInstance3D, k: float) -> void:
+	if fi.head == null or not is_instance_valid(fi.head) or fi.head.severed or fi.head.missing:
+		return
+	var as_is := hand.global_transform
+	var wrist := as_is * (hand.get_meta("wrist") as Vector3)
+	var on: Transform3D = fi.head.mmi.global_transform if is_instance_valid(fi.head.mmi) else fi.head.global_transform
+	var top := on * Vector3(0.0, fi.head.half_ext.y, 0.0)
+	var near := Tuning.arr("wizard.palm_down_m")
+	k *= 1.0 - smoothstep(float(near[0]) * fi.S, float(near[1]) * fi.S, wrist.distance_to(top))
+	var up := on.basis.y.normalized()
+	var over := (top - wrist).slide(up)
+	if k <= 0.001 or over.length() < 0.01:
+		return
+	over = over.normalized()
+	var x := -up if side == "R" else up   # (the palm looks along the forearm's +x on the right, -x on the left)
+	var want := Basis(x, -over, x.cross(-over))
+	var turn := (want * as_is.basis.orthonormalized().inverse()).get_rotation_quaternion()
+	turn = Quaternion.IDENTITY.slerp(turn, k)
+	hand.global_transform = Transform3D(Basis(turn), wrist - turn * wrist) * as_is
+	bare.global_transform = as_is
+	bare.set_meta("bent", true)
 
 
 ## Each frame: a hand drawn only while its forearm is there and the flesh under the hand is (a hand burnt or cut away

@@ -2,12 +2,14 @@ extends Node
 ## He straightens his hat (docs/plans/fun_plan_he.md N4; party.fun straight_hat): on a key, never by itself, a wizard who
 ## stands raises his EMPTY hand to the brim (the wide sleeve slides down to his elbow, so that one sees the fingers), sets the
 ## hat straight, looks up at it a moment, and stands still, as if nothing had happened.
-## No hat: the same hand, on the air where it was. No hand to do it with: he looks up at it.
+## No hat: the same hand comes over his head, down flat on the bare crown, and stays there while he looks up for it. No hand
+## to do it with: he looks up at it.
 ## It gives nothing and stops nothing. A step, a stroke, the Ward, a dash, a jump or any blow or push ends it at once: the
 ## arm is asked for its mark every step (Wizard.drive_input -> mark), and there is none the step he does anything else.
 ## The referee's alone. Guests see his arm in the pose they get anyway, and the hat's tilt with it (DuelPose "sit").
 const Gag := preload("res://scripts/duel/social_gag.gd")
 const META := &"ord_hat_hand"
+const CUFF := &"ord_hat_cuff"   ## there as long as his sleeve is not all the way up again (DuelPose "cuff")
 
 signal ended(why: String)
 
@@ -18,7 +20,9 @@ var side := ""           ## the hand he does it with ("": neither can)
 var last := ""           ## how the last one ended: "done" or what cut it short (tests)
 var bare := 0.0          ## how far his sleeve has slid down the raised arm (0..1, drawn only)
 var bared := ""          ## of which arm
+var since := 0.0         ## since the last one ended
 var from := Vector2.ZERO ## the hat's tilt when the hand came to it
+var wrist_to := Vector3.ZERO ## (tests) where his wrist belongs on a bare head
 var pats := 0            ## (tests) how often his hand came down on a bare head
 
 
@@ -56,7 +60,9 @@ func ask() -> bool:
 		side = ""
 	t = 0.0
 	from = wizard.hat.tilt if _hat_on() else Vector2.ZERO
+	since = 0.0
 	wizard.f.set_meta(META, self)
+	wizard.f.set_meta(CUFF, self)
 	return true
 
 
@@ -143,17 +149,30 @@ func _physics_process(dt: float) -> void:
 		wizard.hat.tilt = from * (1.0 - smoothstep(0.0, 0.6, k)) + Vector2(0.0, _out() * deg_to_rad(float(at.tug_deg)) * sin(PI * k))
 
 
-## The sleeve, each frame it is drawn: down as the hand goes up, and up over the hand again after it.
+## The sleeve, each frame it is drawn: down as the hand goes up, and up over the hand again once that has come down past his
+## shoulder (let go beside his head, the wide sleeve stood up over half his face), or `cuff_up_s` after the end at the latest.
 func _process(dt: float) -> void:
-	var up := t >= 0.0 and side != "" and t > 0.4 * float(Tuning.value("party.hat_hand").reach_s) \
-		and t < _length() - 0.12
+	var at: Dictionary = Tuning.value("party.hat_hand")
+	since = 0.0 if t >= 0.0 else since + dt
+	var up := t >= 0.0 and side != "" and t > 0.1 * float(at.reach_s)
 	if up:
 		bared = side
+	elif t < 0.0 and bare > 0.0 and since < float(at.cuff_up_s):
+		up = _hand_high()
 	if bare == 0.0 and not up:
+		if t < 0.0 and is_instance_valid(wizard) and is_instance_valid(wizard.f) and wizard.f.has_meta(CUFF):
+			wizard.f.remove_meta(CUFF)
 		return
-	bare = move_toward(bare, 1.0 if up else 0.0, dt / float(Tuning.value("party.hat_hand").cuff_s))
+	bare = move_toward(bare, 1.0 if up else 0.0, dt / float(at.cuff_s))
 	if is_instance_valid(wizard):
 		WizardLook.sleeves_back(wizard, cuff())
+
+
+func _hand_high() -> bool:
+	if not is_instance_valid(wizard) or not is_instance_valid(wizard.f) or bared == "" or not CastBody.hand_there(wizard, bared):
+		return false
+	var f := wizard.f
+	return f.hand_world(bared).y > (f.torso.global_transform * (f.shoulder[bared] as Vector3)).y - 0.12 * f.S
 
 
 ## Which sleeve and how far, in one number for the pose a guest gets (WizardLook.sleeves_back).
@@ -175,16 +194,45 @@ func _head() -> Transform3D:
 
 
 ## Where his empty hand is wanted now, as Fighter's arm mark ({} when he is not at it): the brim's front corner on that side,
+## or with no hat his wrist beside the crown, so that the palm lies on it (WizardLook.palm_down draws the hand bent over it);
 ## worked back through Fighter.hand_target_local.
 func mark() -> Dictionary:
 	if t < 0.0 or side == "" or busy() != "":
 		return {}
 	var f := wizard.f
 	var at: Dictionary = Tuning.value("party.hat_hand")
-	var brim: Array = at.brim_m
 	var k := clampf((t - float(at.reach_s)) / float(at.set_s), 0.0, 1.0)
-	var spot := Vector3(_out() * float(brim[0]), float(brim[1]) + float(at.tug_m) * sin(PI * k), float(brim[2])) * f.S
-	var d: Vector3 = Quaternion(Vector3.UP, f.yaw).inverse() * (_head() * spot - f.torso.global_position) - (f.shoulder[side] as Vector3)
+	if not _hat_on():
+		return {"on_head": _on_crown(at, k)}
+	var brim: Array = at.brim_m
+	var to := _head() * (Vector3(_out() * float(brim[0]), float(brim[1]) + float(at.tug_m) * sin(PI * k), float(brim[2])) * f.S)
+	var d: Vector3 = Quaternion(Vector3.UP, f.yaw).inverse() * (to - f.torso.global_position) - (f.shoulder[side] as Vector3)
 	var out := {"x": -(d.x / f.S - (0.1 if side == "R" else -0.1)) / 0.5, "y": (d.y / f.S + 0.08) / 0.42}
 	out.tuck = clampf((0.52 - d.z / f.S) / 0.32, 0.0, 1.0)
 	return out
+
+
+## His wrist beside the crown of his bare head, wherever he looks: over it first, then down on it, that is the pat. The elbow
+## out to the side, so that the forearm comes over his ear and not before his face. [the hand, the way to the elbow], from the
+## shoulder in the yaw frame.
+func _on_crown(at: Dictionary, k: float) -> Array:
+	var f := wizard.f
+	var crown: Array = at.crown_m
+	# (His head as it nods back, not as it is pushed aside: followed there, hand and head went round after each other.)
+	var nod := clampf(asin(clampf(f.head.global_basis.orthonormalized().z.y, -1.0, 1.0)), -0.2, 0.45)
+	var head := Transform3D(Basis(Vector3.UP, f.yaw) * Basis(Vector3.RIGHT, -nod), f.head.global_position)
+	wrist_to = head * (Vector3(_out() * float(crown[0]), float(crown[1]) + float(at.hover_m) * (1.0 - smoothstep(0.2, 0.6, k)), float(crown[2])) * f.S)
+	var un := Quaternion(Vector3.UP, f.yaw).inverse()
+	var fo: VoxelPart = f.arm[side].fore
+	var elbow_now: Vector3 = fo.global_transform * fo.ca
+	var wrist := WizardLook.wrist_world(f, side)
+	var low := elbow_now.distance_to(wrist)
+	var up := Fighter.UPPER_LEN * f.S
+	var to: Vector3 = un * (wrist_to - f.torso.global_transform * (f.shoulder[side] as Vector3))
+	var far := clampf(to.length(), absf(up - low) + 0.01, up + low - 0.01)
+	var line := to.normalized()
+	var along := (far * far + up * up - low * low) / (2.0 * far)
+	var aside := Vector3(_out(), 0.0, float(at.elbow_fwd)).slide(line).normalized()
+	var elbow := line * along + aside * sqrt(maxf(0.0, up * up - along * along))
+	var hand := elbow + (line * far - elbow).normalized() * elbow_now.distance_to(f.hand_world(side))
+	return [hand, elbow.normalized()]
