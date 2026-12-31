@@ -25,10 +25,11 @@ static func _floor(c: Node, point: Vector3) -> Vector3:
 	return hit.position
 
 
-static func _stand(c: Node, foot: Vector3) -> bool:
+## `uneven`: how rough the floor may be (a fall that broke the flagstones may be followed by another on the same place).
+static func _stand(c: Node, foot: Vector3, uneven := 0.16) -> bool:
 	for offset: Vector3 in [Vector3.ZERO, Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
 		var p := _floor(c, foot + offset * 0.53)
-		if not p.is_finite() or absf(foot.y - p.y) > 0.16:
+		if not p.is_finite() or absf(foot.y - p.y) > uneven:
 			return false
 	return true
 
@@ -46,8 +47,8 @@ static func limbs(f: Fighter) -> Array:
 	return out
 
 
-static func clear(c: Node, f: Fighter, base: Vector3, to: Vector3, rise: float) -> bool:
-	if not _stand(c, base) or not _stand(c, to):
+static func clear(c: Node, f: Fighter, base: Vector3, to: Vector3, rise: float, uneven := 0.16) -> bool:
+	if not _stand(c, base, uneven) or not _stand(c, to, uneven):
 		return false
 	var centre := f.torso.global_position
 	var skip: Array[RID] = []

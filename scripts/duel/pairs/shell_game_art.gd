@@ -1,6 +1,7 @@
 extends RefCounted
-## Three translucent-looking cups orbit the solid one. Each doorway
-## unfolds into four stepped horns and a pearl drops towards its shadow.
+## Three translucent-looking cups orbit the solid one. The mouths he may fall out of are the shared passage's
+## (scripts/duel/passage.gd); here are the shell in flight, the standing doorways of the zone forms, torn like the floor,
+## and a pearl that drops from each mouth towards its shadow.
 const Routes := preload("res://scripts/duel/pairs/shell_routes.gd")
 const UP := Vector3.UP
 const SEAM := Color("3cffe7")
@@ -8,6 +9,7 @@ const LILAC := Color("ba82ff")
 const PEARL := Color("feffea")
 const VOID := Color("0c122a")
 const DUSK := Color("453269")
+const STONE := [Color("8d8676"), Color("6d675c"), Color("aaa28e")]
 const MIX := [LILAC, DUSK, SEAM, PEARL]
 
 
@@ -34,28 +36,31 @@ static func flight(t: float, _speed: float) -> Array:
 	return out
 
 
+## A doorway torn in nothing: nine uneven slabs of floor on edge, lit only along their seams. The real one is dark inside.
 static func _door(out: Array, p: Vector3, x: Vector3, y: Vector3, r: float, real: bool, clock: float) -> void:
 	var normal := x.cross(y).normalized()
-	for i in 32:
-		var a := TAU * i / 32.0
+	for i in 36:
+		var a := TAU * i / 36.0
+		var s := i / 4
 		var edge := x * cos(a) + y * sin(a)
-		var n := i % 8
-		var lip := p + edge * r * (1.0 + 0.12 * cos(a * 4.0))
-		out.append(VoxelShape.cube(lip, r * 0.249, SEAM if n < 5 else LILAC, 0.52))
-		out.append(VoxelShape.cube(lip - edge * r * 0.18, r * 0.19, DUSK if n else PEARL, 0.22))
-		if n in [0, 1, 7]:
-			for j in (3 if n == 0 else 1):
-				var crest := lip + edge * r * (0.18 + 0.15 * j) + normal * r * j * 0.096
-				out.append(VoxelShape.cube(crest, r * (0.23 - 0.032 * j), PEARL if j == 2 else LILAC, 0.57))
+		var far := r * (0.94 + 0.14 * absf(sin(s * 2.3 + 0.7)))
+		var lean := normal * r * 0.10 * sin(s * 4.1)
+		var seam := i % 4 == 0
+		out.append(VoxelShape.cube(p + edge * far + lean, r * 0.17, SEAM if seam else STONE[s % 3], 0.6 if seam else 0.0))
+		out.append(VoxelShape.cube(p + edge * (far + r * 0.16) + lean, r * 0.18, STONE[(s + i) % 3], 0.0))
+		if (i + s) % 3 == 0:
+			out.append(VoxelShape.cube(p + edge * (far + r * 0.32) + lean, r * 0.15, STONE[(s + 1) % 3], 0.0))
+		if i % 2:
+			out.append(VoxelShape.cube(p + edge * (far - r * 0.13) + lean - normal * r * 0.07, r * 0.09, LILAC if i % 4 == 1 else SEAM, 0.45))
 	if real:
 		for i in range(-3, 4):
 			for j in range(-3, 4):
 				if i * i + j * j <= 13:
-					out.append(VoxelShape.cube(p + (x * i + y * j) * r * 0.21, r * 0.23, VOID, 0.0))
-	for i in 8:
-		var a := TAU * i / 8.0 + clock * 3.1
-		var v := x * cos(a) + y * sin(a)
-		out.append(VoxelShape.cube(p + (v * 0.78 + normal * 0.13) * r, r * 0.13, PEARL, 0.96))
+					out.append(VoxelShape.cube(p + (x * i + y * j) * r * 0.21 - normal * r * 0.06, r * 0.23, VOID, 0.0))
+	for i in 6:
+		var u := fposmod(clock * 0.9 + i / 6.0, 1.0)
+		var v := x * cos(i * 2.4) + y * sin(i * 2.4)
+		out.append(VoxelShape.cube(p + v * r * (1.0 - u) * 0.9, r * 0.08 * (1.0 - 0.5 * u), PEARL, 0.8))
 
 
 static func centre(c: Node, p: Vector3) -> Vector3:
@@ -108,12 +113,10 @@ static func paint(c: Node, out: Array) -> void:
 	var g: Dictionary = c.gate
 	var k := 1.0 - clampf((t - float(g.born)) / float(c.cfg.fade_s), 0.0, 0.99) if g.passed else 1.0
 	var r := float(c.cfg.ring_m) * k
-	_door(out, g.base + UP * 0.11, side, side.cross(UP), r, true, t)
 	for i in 4:
-		if i != g.index and c.exposed:
+		if (i != g.index and c.exposed) or g.passed:
 			continue
 		var at := Routes.mouth(g, i)
-		_door(out, at, side, side.cross(UP), r, i == g.index, t)
 		for j in 19:
 			var u := fposmod(t * 1.31 + j / 19.0, 1.0)
 			var pearl := at - UP * (u * 1.78)

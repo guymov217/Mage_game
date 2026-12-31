@@ -3,7 +3,9 @@ extends "res://scripts/duel/pairs/pair_forms.gd"
 ## physical crossing per cast, however many lanes or exits can be seen.
 const Art := preload("res://scripts/duel/pairs/shell_game_art.gd")
 const Routes := preload("res://scripts/duel/pairs/shell_routes.gd")
+const Passage := preload("res://scripts/duel/passage.gd")
 var gate := {}
+var holes := []                      # one torn floor for each choice, in the same order: three are only a way out
 var field := []
 var jet := {}
 var drift := {}
@@ -19,7 +21,7 @@ func release_look() -> Dictionary:
 
 
 func busy() -> bool:
-	return not gate.is_empty() or not field.is_empty() or not drift.is_empty() or _reply
+	return holes.any(func(p): return is_instance_valid(p) and not p.is_queued_for_deletion()) or not gate.is_empty() or not field.is_empty() or not drift.is_empty() or _reply
 
 
 func bolt() -> void:
@@ -87,8 +89,76 @@ func _offer(f: Fighter) -> void:
 	if gate.is_empty():
 		note("blocked")
 		return
+	_tear_open()
 	note("four", gate.base)
+	cue("passage_strain", gate.base)
 	cue("orb_seat", Routes.mouth(gate, int(gate.index)))
+
+
+## The floor cracks under him and four torn floors gather overhead, all alike: the real one is the other side of his.
+func _tear_open() -> void:
+	var wait := float(cfg.escape_s if gate.f == source else cfg.warn_s)
+	for i in 4:
+		var real: bool = i == gate.index
+		var way: Vector3 = Routes.mouth(gate, i) - gate.base
+		var p := Passage.open(self, {"at": gate.base + UP * 0.012, "shift": way, "r": float(cfg.mouth_m), "seed": cast_id * 5 + i, "warn_s": wait,
+			"alone": not real, "tint": Color(Art.LILAC, 0.34)})
+		holes.append(p)
+
+
+## He goes: out of the floor here and out of the mouth there in the same instant, boots first.
+func falls_out(g: Dictionary) -> void:
+	var f: Fighter = g.f
+	var hole: Node3D = holes[g.index]
+	var by: Vector3 = hole.shift
+	hole.enter(f)
+	Passage.carry(f, by, -f.torso.linear_velocity.limit_length(4.5) + UP * -0.36)
+	for foot: Variant in f.feet.values():
+		if foot != null:
+			for key: String in ["from", "anchor", "land"]:
+				foot[key] += by.slide(UP)
+	f.jump_t = maxf(f.jump_t, 0.2)
+	# (The same landing as when he appeared just over the floor: the way is longer by his own length, the blow is not.)
+	g["fall"] = {"v": 0.36, "end": sqrt(0.13 + 2.0 * 9.8 * float(cfg.fall_g_k) * float(g.rise)), "t": 0.0}
+
+
+func _fall_out(dt: float) -> void:
+	var d: Dictionary = gate.fall
+	var f: Fighter = gate.f
+	var hole: Node3D = holes[gate.index]
+	d.t += dt
+	var low := INF
+	if is_instance_valid(f) and is_instance_valid(f.torso):
+		for p: VoxelPart in f.parts:
+			if is_instance_valid(p) and not p.severed and not p.missing:
+				low = minf(low, p.global_position.y - p.half_ext.y)
+	if low == INF or not f.alive or not home.can_hit(f) or d.t > 1.2 or is_instance_valid(f.grabbed_by) or low - float(gate.to.y) <= float(d.v) * dt + 0.02:
+		if low != INF:
+			if low - float(gate.to.y) > 0.3:
+				hole.hurry(f, 0.1)
+			else:
+				hole.leave(f)
+		gate.erase("fall")
+		return
+	d.v = minf(minf(float(d.v) + float(cfg.out_g) * dt, float(cfg.out_mps)), sqrt(float(d.end) * float(d.end) + 2.0 * float(cfg.out_brake) * maxf(0.0, low - float(gate.to.y))))
+	var off: Vector3 = ((gate.to as Vector3) - f.torso.global_position).slide(UP)
+	var dv := ((off / 0.25).limit_length(3.0) - f.torso.linear_velocity.slide(UP)) * minf(1.0, dt * 10.0)
+	dv.y = -float(d.v) - f.torso.linear_velocity.y
+	for body: RigidBody3D in Routes.Path.limbs(f):
+		body.linear_velocity += dv
+	f.jump_t = maxf(f.jump_t, 3.0 * dt)
+	f.prev_vy = -float(d.v)
+	# (His hat is through the floor: it shuts behind him, and the mouth over there once he is out of it.)
+	var gone := float(gate.to.y) + float(gate.rise) + Routes.MOUTH - low
+	if gone > 1.95:
+		hole.shut(0.12, true)
+
+
+func _shut_all(seconds: float, but := -1) -> void:
+	for i in holes.size():
+		if i != but and is_instance_valid(holes[i]):
+			holes[i].shut(seconds, true)
+			holes[i].finish(0.7)
 
 
 func _sweep(r: float, half: float) -> void:
@@ -207,18 +277,29 @@ func work(dt: float) -> void:
 		return
 	var elapsed := age - float(gate.born)
 	if gate.passed:
-		if elapsed >= float(cfg.fade_s):
+		if gate.has("fall"):
+			_fall_out(dt)
+			gate.born = age
+		elif elapsed >= float(cfg.fade_s):
+			_shut_all(0.1)
 			gate.clear()
 		return
 	if not is_instance_valid(gate.f) or not home.can_hit(gate.f) or flat_gap(gate.f, gate.base) > float(cfg.mouth_m):
 		note("escaped")
+		_shut_all(0.14)
 		gate.clear()
 	elif elapsed >= float(cfg.escape_s if gate.f == source else cfg.warn_s):
 		var result := Routes.cross(self, gate)
 		note(result, gate.to)
 		if gate.passed:
+			for p: Variant in holes:
+				if is_instance_valid(p):
+					p.tear(gate.f.torso.global_position - (p.shift if gate.has("fall") else Vector3.ZERO))
+			_shut_all(0.3, int(gate.index))
+			cue("passage_tear", gate.base)
 			cue("prism_split", gate.to)
 		else:
+			_shut_all(0.14)
 			gate.clear()
 
 
@@ -253,6 +334,10 @@ func felt(school: String, at: Vector3, r: float, _energy: float, _from: Vector3)
 			found = true
 	if found:
 		exposed = true
+		for i in holes.size():
+			if is_instance_valid(holes[i]) and holes[i].alone:
+				holes[i].shut(0.05, true)
+				holes[i].finish(0.3)
 		note("revealed", at)
 		cue("snow_glint", at)
 
@@ -283,6 +368,9 @@ func arcane(at: Vector3, r: float) -> void:
 		return
 	note("shut", at)
 	cue("snow_glint", at)
+	if gate.has("fall") and is_instance_valid(gate.f):
+		holes[gate.index].hurry(gate.f, 0.1)
+	_shut_all(0.08)
 	gate.clear()
 	trap.clear()
 	field.clear()
@@ -303,6 +391,9 @@ func hazard(at: Vector3) -> Vector3:
 
 func retire() -> void:
 	super()
+	if gate.has("fall") and is_instance_valid(gate.f) and not holes.is_empty() and is_instance_valid(holes[gate.index]):
+		holes[gate.index].hurry(gate.f, 0.1)
+	_shut_all(0.1)
 	gate.clear()
 	field.clear()
 	trap.clear()
@@ -321,6 +412,9 @@ func paint(out: Array) -> void:
 
 
 func glows() -> Array:
-	if gate.is_empty():
-		return []
-	return [{"at": Routes.mouth(gate, int(gate.index)), "r": 2.7, "e": 0.92, "c": Art.SEAM}]
+	var out := []
+	var order := holes.filter(func(p): return is_instance_valid(p))
+	order.sort_custom(func(a, b): return not a.alone and b.alone)
+	for p: Node3D in order:
+		out.append_array(p.lamps())
+	return out

@@ -3147,10 +3147,31 @@
       "recoil_mps": 2.1,
       "rock_s": 0.92,
       "rock_n": 3,
-      "life_s": 9
+      "life_s": 9,
+      "heights_m": [3.0, 2.7, 2.42],
+      "body_passes": 4,
+      "body_passes_area": 3,
+      "fall_start_mps": 0.5,
+      "fall_g": 12.0,
+      "fall_cap_mps": 16.0,
+      "side_keep": 0.4,
+      "centre_s": 0.2,
+      "tip_mps": 2.2,
+      "tip_spin": 5.5,
+      "narrow": [1.0, 0.86, 0.72, 0.6],
+      "uneven_m": 0.24,
+      "brush_edge": 0.9,
+      "brush_k": 0.04,
+      "brush_max": 2,
+      "fold_mps": 3.2,
+      "land_recoil_mps": 0.6,
+      "land_share": [0.5, 0.3, 0.1, 0.1],
+      "land_crush_m": [0.1, 0.085, 0.06, 0.06],
+      "land_heavy": 0.35,
+      "keep_wait_s": 0.75
     },
     "impl": true,
-    "doc": "Freefall. Fixed shadow then a pair of aligned mouths. Mass and falling speed scale one capped landing. On the first pass only a sideways dash clears the lip. A closed exit, a low roof or control immunity leaves gravity without another lift."
+    "doc": "Freefall. A fixed crack, then one torn hole with two mouths, heights_m apart (the first that fits). A man falls through it body_passes times (area forms body_passes_area) from fall_start_mps at fall_g up to fall_cap_mps, one speed kept at every mouth; the slabs then shut and the whole budget of the blow is shared between what he lands on (land_share, land_crush_m). A beast goes round pass_limit times at cap_mps and shots as often. Who ran in faster than tip_mps comes down on his shoulder. On the first pass only a sideways dash clears the lip. A lift (soft_k), a closed exit, a low roof or control immunity leave the mild landing (crush_m, recoil_mps)."
   },
   "combo.space_exit_telegraph_s": {
     "value": 0.4,
@@ -3233,10 +3254,14 @@
       "wall_m": 1.22,
       "raise_m": 2.66,
       "ring_m": 0.68,
-      "fade_s": 0.34
+      "fade_s": 0.34,
+      "fall_g_k": 1.9,
+      "out_g": 13.0,
+      "out_mps": 6.5,
+      "out_brake": 26.0
     },
     "impl": true,
-    "doc": "Shell Game. Four illusion apertures, one real portal. Distances in metres. One safe pass, one control claim, no portalling bosses or moving a target through cover. The light counter collapses only the false images. Arcane shuts the real exit."
+    "doc": "Shell Game. Four illusion apertures, one real portal. Distances in metres. One safe pass, one control claim, no portalling bosses or moving a target through cover. The light counter collapses only the false images. Arcane shuts the real exit. He sinks through the floor and comes out of the mouth in the same instant, out_g up to out_mps, and is slowed (out_brake) to the landing he always had (fall_g_k: his weight in the air)."
   },
   "combo.min_body_impact": {
     "value": 0.5,

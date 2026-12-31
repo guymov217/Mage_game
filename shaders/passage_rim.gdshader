@@ -1,0 +1,115 @@
+// THE TORN FLOOR, its matter (scripts/duel/passage_art.gd): the nine slabs round one mouth, the wedges that ram shut across
+// it, and the grains that fall for ever from the upper mouth into the lower one. One MultiMesh of cubes whose places never
+// change; everything that moves, moves here.
+// INSTANCE_CUSTOM: r sector / 16, g its own number 0..1, b kind (0 slab, 0.33 wedge, 0.66 grain), a 1: beside a seam.
+// COLOR: r the stone's noise, g 1: soil. The stone's colours are the floor's own, so one mesh serves every map.
+shader_type spatial;
+render_mode world_vertex_coords, cull_back;
+
+uniform vec3 at;                     // the mouth's middle in the world
+uniform float radius = 1.4;
+uniform float side_y = 1.0;          // 1: the slabs stand up off the floor; -1: they hang
+uniform float lift[9];               // how high each slab's inner edge stands (m)
+uniform float jaw[9];                // as in passage_hole
+uniform float grow = 1.0;            // how much of the ring is there
+uniform float wedge = 0.0;           // 1: the wedges are drawn
+uniform float shock = -1.0;          // seconds since a body struck the shut slabs (< 0: not yet)
+uniform vec3 shock_at;
+uniform float shock_k = 1.0;
+uniform float gone = 0.0;            // 0..1: the pieces go
+uniform float glow = 1.0;
+uniform float clock = 0.0;
+uniform float span = 3.0;            // how far the grains fall
+uniform float grains = 0.0;
+uniform float rush = 1.0;
+uniform vec3 stone_a;
+uniform vec3 stone_b;
+uniform vec3 stone_c;
+uniform vec3 soil = vec3(0.075, 0.048, 0.03);
+uniform vec3 seam = vec3(0.033, 1.0, 0.68);
+uniform vec4 clear_at = vec4(0.0);   // nothing is drawn within w of xyz (an eye that came too near)
+
+varying float shade;
+varying float hot;
+
+float h11(float x) {
+	return fract(sin(x * 127.1) * 43758.5453);
+}
+
+void vertex() {
+	vec3 mid = MODEL_MATRIX[3].xyz;
+	vec3 rel = VERTEX - mid;
+	int s = int(INSTANCE_CUSTOM.r * 16.0 + 0.5);
+	float id = INSTANCE_CUSTOM.g;
+	float kind = INSTANCE_CUSTOM.b;
+	vec3 off = mid - at;
+	float r = length(off.xz);
+	vec3 out_ = r > 0.001 ? vec3(off.x, 0.0, off.z) / r : vec3(1.0, 0.0, 0.0);
+	float open = jaw[s];
+	float size = 1.0;
+	hot = 0.0;
+	if (kind > 0.5) {
+		// A grain: out of the upper mouth, down between, into the lower one, and out of the upper one again.
+		float u = fract(clock * (0.55 + 0.5 * id) * rush + h11(id * 91.0));
+		float y = span * (1.0 - u * u);
+		off = out_ * r * mix(1.0, 0.72, u) + vec3(0.0, y, 0.0);
+		size = step(id, grains) * smoothstep(0.0, 0.06, u);
+		size *= mix(1.0, 0.6, step(0.6, h11(id * 17.0)));
+		rel.y *= 1.0 + 2.4 * u * rush;
+		hot = step(0.78, h11(id * 53.0)) * 0.9;
+	} else if (kind > 0.2) {
+		// A wedge: the slab itself. Open, it has slid back under the ring; shut, it lies across the hole.
+		float a = (float(s) + 0.5) * TAU / 9.0;
+		off += vec3(cos(a), 0.0, sin(a)) * open * radius * 1.03;
+		float rr = length(off.xz);
+		off.y += side_y * (lift[s] * 0.55 * smoothstep(0.0, radius, rr) + open * 0.03);
+		size = wedge * step(rr, radius * 1.0);
+		hot = INSTANCE_CUSTOM.a * 0.85 * (0.35 + 0.65 * step(0.45, h11(id * 7.0)));
+	} else {
+		// The ring: its inner edge is thrown up, its outer edge stays in the floor.
+		float w = clamp(1.0 - (r - radius) / 0.36, 0.0, 1.0);
+		off += out_ * max(open - 1.0, 0.0) * radius;
+		off.y += side_y * lift[s] * (0.15 + 0.85 * w);
+		size = step(id, grow);
+		hot = INSTANCE_CUSTOM.a * 0.8;
+	}
+	if (shock >= 0.0 && kind < 0.5) {
+		// Struck from above: the pieces jump, the nearest highest, and lie where they fall.
+		vec2 clump = floor(off.xz / 0.34);
+		float n1 = h11(dot(clump, vec2(3.7, 11.3)) + 0.7);
+		float n2 = h11(dot(clump, vec2(9.1, 2.9)) + 4.1);
+		vec3 from = at + off - shock_at;
+		float far = length(from.xz);
+		float k = shock_k * clamp(1.25 - far / (radius * 1.5), 0.0, 1.0);
+		float v = k * (2.6 + 2.9 * n1);
+		float t = min(shock, v / 4.9);
+		vec3 way = far > 0.02 ? vec3(from.x, 0.0, from.z) / far : vec3(1.0, 0.0, 0.0);
+		off += way * k * (0.5 + 1.1 * n2) * t;
+		off.y += v * t - 4.9 * t * t;
+		// (each clump turns as one)
+		float turn = (n2 - 0.5) * 9.0 * t * k;
+		float ca = cos(turn);
+		float sa = sin(turn);
+		vec3 lean = vec3((fract(off.x / 0.34) - 0.5) * 0.34, 0.0, 0.0);
+		rel = vec3(rel.x * ca - rel.y * sa, rel.x * sa + rel.y * ca, rel.z);
+		off.y += lean.x * sa;
+		hot *= max(0.0, 1.0 - shock * 5.0);
+	}
+	size *= 1.0 - smoothstep(id * 0.6, id * 0.6 + 0.4, gone * 1.001);
+	vec3 where = at + off;
+	if (clear_at.w > 0.0 && distance(where, clear_at.xyz) < clear_at.w) {
+		size = 0.0;
+	}
+	VERTEX = where + rel * size;
+	hot *= glow;
+	shade = 1.0 + 0.2 * clamp(dot(NORMAL, normalize(vec3(-0.6, 1.0, 0.2))), -1.0, 1.0);
+}
+
+void fragment() {
+	vec3 rock = COLOR.r < 0.33 ? stone_a : (COLOR.r < 0.75 ? stone_b : stone_c);
+	vec3 col = mix(rock, soil, step(0.5, COLOR.g)) * (0.84 + 0.3 * fract(COLOR.r * 7.0));
+	ALBEDO = col * shade * (1.0 - min(hot, 1.0));
+	EMISSION = seam * hot;
+	ROUGHNESS = 0.95;
+	SPECULAR = 0.1;
+}

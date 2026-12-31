@@ -1,0 +1,257 @@
+extends "res://tests/pair_duel_kit.gd"
+## The torn floor on film (main.gd -- --probe film_passage; not a suite). An ordinary duel: the spell is drawn with the hand, read, paid,
+## aimed and fired; the rival walks by his own stick. Only the bystander's eye is added.
+##   PAIR=gravity+space FORM=bolt SEED=7 ARENA=courtyard WALK=0.5 QUALITY=high   ME=x,z HIM=x,z
+##   VIEW=side|wide|down|close|floor|roof|own    one take, "CUT in/out" are the frames ffmpeg keeps (with --write-movie)
+##   STILLS=dir AT=0.1,0.5,.. EYES=side,wide,..   no film: the world stops at each time (s after the opening) and every eye takes a picture
+##   DO=dash|ward|lift|arcane                    what the victim, or somebody, does about it
+var m: DuelMatch
+var eyes: Camera3D
+var watched: Fighter
+var stick := Vector2.ZERO
+var gaze := Vector3.INF
+var frame := 0
+var rolling := false
+var seen := {}
+var trace := false
+var seen_at := {}
+var ahead := Vector3.FORWARD
+var side := Vector3.RIGHT
+var spot := Vector3.ZERO
+var opened := -1.0
+var now := 0.0
+
+
+func check(ok: bool, what := "") -> bool:
+	print("FILM ", "ok " if ok else "BAD ", what)
+	return ok
+
+
+func _env(k: String, d: String) -> String:
+	var v := OS.get_environment(k)
+	return v if v != "" else d
+
+
+func _at(k: String, d: Vector3) -> Vector3:
+	var a := _env(k, "").split_floats(",")
+	return Vector3(a[0], 0, a[1]) if a.size() == 2 else d
+
+
+func frames(n: int) -> void:
+	for i in n:
+		await get_tree().physics_frame
+
+
+func draw(c: Courtyard, st: Stroke, h := R) -> void:
+	await _pen(c.caster, st, h)
+
+
+func _pen(ci: CasterInput, st: Stroke, h: int) -> void:
+	ci.press(h)
+	var i := 1
+	var n := 0
+	while n / 120.0 < maxf(st.released_at, st.times[-1]) or i < st.size():
+		n += 1
+		while i < st.size() and st.times[i] <= n / 120.0:
+			ci.look(st.points[i] - st.points[i - 1])
+			i += 1
+		await get_tree().physics_frame
+	ci.unpress(h)
+	await get_tree().physics_frame
+
+
+func _roll(on: bool) -> void:
+	if on == rolling:
+		return
+	rolling = on
+	get_viewport().disable_3d = not on
+	print("CUT ", "in " if on else "out ", frame)
+
+
+func _place(me: Vector3, him: Vector3) -> void:
+	m.wizard(0).f.teleport(_at("ME", me), true)
+	m.wizard(1).f.teleport(_at("HIM", him), true)
+	await Kit.steps(self, 60)
+	aim_at(m, m.wizard(1).f.torso.global_position)
+	await Kit.steps(self, 4)
+
+
+func _signs(pair: String) -> Array:
+	return Array(pair.split("+")).map(func(s): return Grammar.school(s).symbol)
+
+
+func _charge(pair: String, form: String) -> void:
+	m.casters[0].pool.mana = Tuning.f("mana.max")
+	var syms := _signs(pair)
+	aim_at(m, m.wizard(1).f.torso.global_position)
+	await draw_until(m.court, m.casters[0], syms, form, func(first: int) -> Stroke: return pair_stroke(m, syms, form, float(_env("SIZE", "0.23")), first))
+	print("FILM drawn ", pair, " ", form, " charged ", m.court.caster.charged(), " mana ", m.casters[0].pool.mana, " frame ", frame)
+
+
+func _fire(at: Callable, hold := false, aim := 24) -> void:
+	var ci := m.court.caster
+	for i in aim:
+		aim_at(m, at.call())
+		await Kit.steps(self, 1)
+	print("FILM fired frame ", frame)
+	ci.press(ci.wand_hand())
+	if not hold:
+		ci.unpress(ci.wand_hand())
+	await Kit.steps(self, 1)
+
+
+func _told(what: String, most := 240) -> bool:
+	return await until(most, func(): return seen.has(what))
+
+
+func _ready() -> void:
+	t = self
+	process_priority = 1000
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	trace = _env("TRACE", "") != ""
+	get_viewport().disable_3d = true
+	Engine.max_physics_steps_per_frame = 8
+	if _env("QUALITY", "") != "":
+		var all: Dictionary = (Save.get_value("settings", {}) as Dictionary).duplicate()
+		all["quality"] = _env("QUALITY", "high")
+		Save.set_value("settings", all)
+	_run.call_deferred()
+
+
+func _physics_process(dt: float) -> void:
+	if get_tree().paused or not is_instance_valid(m) or m.phase != "fight" or m.court.wizards.size() < 2:
+		return
+	now += dt
+	var f := m.wizard(1).f
+	if not is_instance_valid(f) or not f.alive:
+		return
+	m.inputs[1].move_axis = stick
+	aim_at(m, gaze if gaze.is_finite() else m.wizard(0).f.torso.global_position, 1)
+	var u := pairs_of(m)
+	if u != null and is_instance_valid(u.last):
+		for what: String in u.last.told:
+			if str(u.last.told[what]) != str(seen.get(what, "")):
+				if not seen.has(what):
+					seen_at[what] = now
+				seen[what] = str(u.last.told[what])
+				print("FILM note ", what, " frame ", frame, " t ", snappedf(u.last.age, 0.01), " ", str(u.last.told[what]).left(90))
+		if opened < 0.0 and u.last.told.has("open"):
+			opened = now
+	if trace and opened >= 0.0 and int(now * 120.0) % 6 == 0 and now - opened < 3.5:
+		var low := INF
+		for p: VoxelPart in f.parts:
+			if not p.severed:
+				low = minf(low, p.global_position.y - p.half_ext.y)
+		print("TRACE t ", snappedf(now - opened, 0.01), " y ", snappedf(f.torso.global_position.y, 0.01), " low ", snappedf(low, 0.01), " vy ", snappedf(f.torso.linear_velocity.y, 0.1), " up ", snappedf(f.torso.global_transform.basis.y.y, 0.01), " ", f.state, " blood ", snappedf(f.blood, 0.1))
+
+
+func _process(_dt: float) -> void:
+	frame += 1
+	if is_instance_valid(eyes) and is_instance_valid(watched) and is_instance_valid(watched.torso) and _env("STILLS", "") == "":
+		_look(_env("VIEW", "side"))
+
+
+## Where each eye stands: metres to the side of the line between them, toward the caster, over the floor; what it looks at; its lens.
+func _look(which: String) -> void:
+	var p: Array = {
+		"side": [4.7, 0.9, 1.55, 1.75, 58.0], "wide": [12.0, 0.6, 2.3, 1.7, 34.0], "down": [1.9, 1.6, 4.9, 0.2, 58.0],
+		"close": [2.5, 0.7, 0.75, 0.62, 52.0], "floor": [2.3, 0.6, 0.55, 0.35, 48.0], "roof": [2.6, 0.8, 1.7, 3.0, 52.0],
+		"pit": [1.75, 0.9, 1.75, -0.35, 62.0], "land": [2.7, 1.1, 0.95, 0.55, 50.0]}.get(which, [])
+	if which == "own":
+		for c: Node in get_tree().root.find_children("MagisterCam*", "Camera3D", true, false):
+			if c is MagisterCam and (c as MagisterCam).wizard == m.wizard(1):
+				(c as Camera3D).make_current()
+				return
+		p = [0.55, -2.7, 2.1, 1.1, 62.0]
+	var o := _env("EYE", "").split_floats(",")
+	if o.size() == 5:
+		p = Array(o)
+	eyes.fov = p[4]
+	eyes.global_position = spot + side * float(p[0]) + ahead * float(p[1]) + Vector3.UP * float(p[2])
+	eyes.look_at(spot + Vector3.UP * float(p[3]))
+	eyes.make_current()
+
+
+func _duel() -> void:
+	Tuning.entry("party.first_s").value = 80.0     # (none of the room's own events in the picture)
+	m = await lab_match([], {"headless": false, "seed": int(_env("SEED", "7")), "school_lab": false, "party": true, "foe": "still", "book": wide(),
+		"probe": true, "first_matches": false, "arena": _env("ARENA", "courtyard"), "round_s": 90.0, "final_test_at_s": 89.0})
+	for l: Node in get_tree().root.find_children("*", "CanvasLayer", true, false):
+		(l as CanvasLayer).visible = false
+
+
+func _stand() -> void:
+	watched = m.wizard(1).f
+	spot = watched.torso.global_position.slide(Vector3.UP)
+	ahead = (m.wizard(0).f.torso.global_position - spot).slide(Vector3.UP).normalized()
+	side = ahead.cross(Vector3.UP) * float(_env("SIDE", "1"))
+	eyes = Camera3D.new()
+	eyes.near = 0.04
+	add_child(eyes)
+	if _env("VIEW", "") == "own":
+		var c := MagisterCam.attach(m.wizard(1), false)
+		c.yaw = m.wizard(1).face_yaw
+
+
+func _stills() -> void:
+	var dir := _env("STILLS", "")
+	var names := _env("EYES", "side").split(",")
+	await _told("marker", 600)
+	var mark := now
+	for want: float in _env("AT", "0.2").split_floats(","):
+		if want < 0.0:
+			await until(400, func(): return now - mark >= 0.6 + want)
+		else:
+			await until(700, func(): return opened >= 0.0 and now - opened >= want)
+		get_tree().paused = true
+		get_viewport().disable_3d = false
+		for n: String in names:
+			_look(n)
+			for i in 2:
+				await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("%s/%s_%+05.2f.png" % [dir, n, want])
+		print("FILM still ", want, " ", watched.state, " y ", snappedf(watched.torso.global_position.y, 0.01))
+		get_viewport().disable_3d = true
+		get_tree().paused = false
+
+
+func _run() -> void:
+	await _duel()
+	var z := float(_env("LANE", "-5.7"))
+	await _place(Vector3(-4.9, 0, z), Vector3(0.0, 0, z))
+	await _charge(_env("PAIR", "gravity+space"), _env("FORM", "bolt"))
+	_stand()
+	var walk := float(_env("WALK", "0"))
+	stick = Vector2(0, walk) if _env("STRAFE", "") == "" else Vector2(walk, 0)
+	if walk > 0.0:
+		await Kit.steps(self, 20)
+	if _env("STILLS", "") == "":
+		_roll(true)
+	var aim := float(_env("AHEAD", "0"))
+	await _fire(func(): return m.wizard(1).f.torso.global_position.slide(Vector3.UP) + ahead * aim + Vector3.UP * 0.02)
+	if walk > 0.0:
+		get_tree().create_timer(float(_env("WALK_S", "0.55")), false, true).timeout.connect(func(): stick = Vector2.ZERO)
+	var does := _env("DO", "")
+	if does != "":
+		_answer(does)
+	if _env("STILLS", "") != "":
+		await _stills()
+	else:
+		await _told("open", 300)
+		await Kit.steps(self, int(float(_env("LAST", "3.4")) * 120.0))
+	_roll(false)
+	print("FILM end frame ", frame, " ", watched.state, " alive ", watched.alive, " blood ", snappedf(watched.blood, 0.1), " notes ", seen)
+	get_tree().quit()
+
+
+func _answer(what: String) -> void:
+	if what == "ward":
+		m.inputs[1].press(1 - m.inputs[1].wand_hand())
+		return
+	await _told("passes", 500)
+	await Kit.steps(self, int(float(_env("DO_AT", "0.25")) * 120.0))
+	var c := pairs_of(m).last
+	match what:
+		"dash": print("FILM dash ", DuelDodge.of_fighter(watched).dodge(side))
+		"lift": pairs_of(m).touch("levitation", "push", c.wells[0].at)
+		"arcane": pairs_of(m).touch("arcane", "blunt", c.wells[0].at)

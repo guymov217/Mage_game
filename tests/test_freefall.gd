@@ -28,7 +28,7 @@ func _loop(m: DuelMatch) -> Node:
 	return null
 
 
-func test_one_payment_two_passes_one_landing() -> void:
+func test_one_payment_four_falls_one_landing() -> void:
 	var m := await duel()
 	var f := m.wizard(1).f
 	var hits := []
@@ -47,17 +47,23 @@ func test_one_payment_two_passes_one_landing() -> void:
 		var open_at: float = c.wells[0].due
 		t.check(is_equal_approx(open_at, Tuning.f("combo.gravity_drop_delay_s")), "a full warning")
 		await Kit.steps(self, 35)
-		var blocks := []
-		c.paint(blocks)
-		t.check(blocks.size() > 137 and not told.has("passes"), "both rings read during the warning")
+		# (The rings of cubes are gone: the warning is the floor itself, cracked and not yet open, with its other mouth overhead.)
+		var hole: Node3D = c.wells[0].hole
+		t.check(is_instance_valid(hole) and not hole.is_torn() and hole.clock > 0.2 and absf(hole.shift.y - c.height) < 0.001 and not told.has("passes"), "the floor strains during the warning")
 		if t.check(await until(HZ, func(): return told.has("passes")), "first bodily pass"):
 			t.check(f.torso.global_position.y > high + 1.5 and hits.is_empty(), "the real torso goes up before any injury")
 			t.check(not RuneTrap.claim_control(f, 0.1), "no second hold on a falling fighter")
 			t.check(await until(2 * HZ, func(): return told.has("landed")), "the floor closed")
 			await Kit.steps(self, HZ / 2)
-			t.check(speeds.size() == 2 and speeds[1] > speeds[0] and told.get("landed", 0.0) >= speeds[1], "momentum carries through the second exit")
-			t.check(f.alive and hits.size() == 1 and hits[0] > 0.0 and hits[0] <= J + 0.01, "one surviving victim and one bounded impact")
-			t.check(not f.has_meta(&"freefall_first"), "no airborne dash left over")
+			# (Four falls, each entered faster than the last, and the floor meets the whole of it.)
+			t.check(speeds.size() == int(c.cfg.body_passes), "every fall is counted")
+			for i in range(1, speeds.size()):
+				t.check(speeds[i] > speeds[i - 1], "momentum carries through mouth %d" % (i + 1))
+			t.check(told.get("landed", 0.0) >= speeds[-1] and told.get("landed", 0.0) > 12.0, "nothing brakes him before the stone")
+			# (The one landing is shared between what he lands on, and a slab may brush him on the way: never above the cast's budget.)
+			t.check(f.alive and hits.size() >= 1 and hits.size() <= 6 and hits.reduce(func(a, b): return a + b, 0.0) <= J + 0.01, "one surviving victim and one bounded impact")
+			t.check(String(told.get("landed_on", "")).begins_with("shin"), "the boot he stands on takes it first")
+			t.check(not f.has_meta(&"freefall_first") and not f.has_meta(&"passage_y"), "no airborne dash and no held eye left over")
 	await Kit.close(self, m)
 
 

@@ -1,0 +1,126 @@
+extends "res://tests/pair_duel_kit.gd"
+## What a falling pair costs a man, counted over many seeds (main.gd -- --probe passage_measure; not a suite, it judges nothing).
+##   PAIRS=gravity+space,gravity+earth   CASES=stand,walk,side   SEEDS=8   FORM=bolt
+## One line of JSON a duel: how often he passed, the speeds, the voxels, the cloth, the blows, the bones and the blood ten seconds on.
+var m: DuelMatch
+
+
+func _ready() -> void:
+	t = self
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_run.call_deferred()
+
+
+func check(ok: bool, what := "") -> bool:
+	if not ok:
+		print("MEASURE note ", what)
+	return ok
+
+
+func frames(n: int) -> void:
+	for i in n:
+		await get_tree().physics_frame
+
+
+func _env(k: String, d: String) -> String:
+	var v := OS.get_environment(k)
+	return v if v != "" else d
+
+
+func _run() -> void:
+	for id: String in _env("PAIRS", "gravity+space").split(","):
+		for case_: String in _env("CASES", "stand,walk,side").split(","):
+			for s in int(_env("SEEDS", "8")):
+				await _one(id, case_, 11 + 17 * s)
+	print("MEASURE done")
+	get_tree().quit()
+
+
+func _cloth(f: Fighter) -> int:
+	var n := 0
+	for surf: ClothSurface in ClothLayer.surfaces_of(f):
+		n += surf.gone_count()
+	return n
+
+
+func _one(id: String, case_: String, s: int) -> void:
+	m = await duel({"seed": s, "round_s": 200.0, "final_test_at_s": 190.0})
+	await lane(m, 5.4)
+	var f := m.wizard(1).f
+	var v0 := _voxels(f)
+	var c0 := _cloth(f)
+	var symbols := Array(id.split("+")).map(func(x): return Grammar.school(x).symbol)
+	var form := _env("FORM", "bolt")
+	var row := {"pair": id, "case": case_, "seed": s}
+	var blows := []
+	var speeds := []
+	m.court.hits.landed.connect(func(h: HitEvent, who: Fighter, p: VoxelPart, _r: Dictionary) -> void:
+		if who == f:
+			blows.append("%s %.1f" % [p.part_name, h.momentum()]))
+	pairs_of(m).said.connect(func(c: Node, what: String) -> void:
+		if what == "exit_speed":
+			speeds.append(snappedf(c.told.exit_speed, 0.1)))
+	m.casters[0].pool.mana = Tuning.f("mana.max")
+	aim_at(m, f.torso.global_position)
+	await draw_until(m.court, m.casters[0], symbols, form, func(first: int) -> Stroke: return pair_stroke(m, symbols, form, 0.23, first))
+	m.inputs[1].move_axis = {"walk": Vector2(0, 1), "side": Vector2(1, 0)}.get(case_, Vector2.ZERO)
+	for i in 40:
+		aim_at(m, m.wizard(0).f.torso.global_position, 1)
+		await Kit.steps(self, 1)
+	row.walks = snappedf(f.torso.linear_velocity.slide(UP).length(), 0.01)
+	var lead := f.torso.linear_velocity.slide(UP) * float(_env("LEAD", "0.55"))
+	aim_at(m, (f.torso.global_position + lead) if form == "bolt" and id != "gravity+space" else (f.torso.global_position.slide(UP) + lead))
+	await tap(m.court, m.court.caster.wand_hand())
+	await Kit.steps(self, 1)
+	var u := pairs_of(m)
+	if not is_instance_valid(u.last):
+		row.failed = "no cast"
+		print("MEASURE ", JSON.stringify(row))
+		await Kit.close(self, m)
+		return
+	var c: Node = u.last
+	var told: Dictionary = c.told
+	row.budget = snappedf(c.budget, 0.1)
+	var fell := -1.0
+	var up := -1.0
+	var at_1s := 0
+	for i in 12 * HZ:
+		if i == int(0.9 * HZ):
+			m.inputs[1].move_axis = Vector2.ZERO
+		if fell < 0.0 and f.state in ["down", "dead"]:
+			fell = i / 120.0
+			row.part_low = _lowest(f)
+		if fell >= 0.0 and up < 0.0 and f.state == "stand":
+			up = i / 120.0
+		if i == int(3.5 * HZ):
+			at_1s = v0 - _voxels(f)
+		if not f.alive:
+			break
+		if not f.alive or not is_instance_valid(m) or m.phase != "fight":
+			break
+		await Kit.steps(self, 1)
+	row.passes = told.get("passes", 0)
+	row.speeds = speeds
+	row.landed = snappedf(float(told.get("landed", 0.0)), 0.1)
+	row.blows = blows
+	row.J = snappedf(blows.reduce(func(a, b): return a + float(String(b).split(" ")[1]), 0.0), 0.1)
+	row.voxels = v0 - _voxels(f)
+	row.voxels_soon = at_1s
+	row.cloth = _cloth(f) - c0
+	row.fell = snappedf(fell, 0.01)
+	row.up = snappedf(up, 0.01)
+	row.blood = snappedf(f.blood, 0.1)
+	row.alive = f.alive
+	row.broken = f.parts.filter(func(p): return is_instance_valid(p) and p.fracture > 0).map(func(p): return "%s:%d" % [p.part_name, p.fracture])
+	row.off = f.parts.filter(func(p): return is_instance_valid(p) and p.severed).map(func(p): return String(p.part_name))
+	row.notes = told.keys()
+	print("MEASURE ", JSON.stringify(row))
+	await Kit.close(self, m)
+
+
+func _lowest(f: Fighter) -> String:
+	var low: VoxelPart = f.torso
+	for p: VoxelPart in f.parts:
+		if is_instance_valid(p) and not p.severed and p.global_position.y < low.global_position.y:
+			low = p
+	return String(low.part_name)
