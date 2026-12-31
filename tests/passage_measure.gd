@@ -63,7 +63,7 @@ func _one(id: String, case_: String, s: int) -> void:
 	m.casters[0].pool.mana = Tuning.f("mana.max")
 	aim_at(m, f.torso.global_position)
 	await draw_until(m.court, m.casters[0], symbols, form, func(first: int) -> Stroke: return pair_stroke(m, symbols, form, 0.23, first))
-	m.inputs[1].move_axis = {"walk": Vector2(0, 1), "side": Vector2(1, 0)}.get(case_, Vector2.ZERO)
+	m.inputs[1].move_axis = {"walk": Vector2(0, 1), "side": Vector2(1, 0), "away": Vector2(-1, 0)}.get(case_, Vector2.ZERO)
 	for i in 40:
 		aim_at(m, m.wizard(0).f.torso.global_position, 1)
 		await Kit.steps(self, 1)
