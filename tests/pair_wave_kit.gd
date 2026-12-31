@@ -1060,7 +1060,7 @@ func _approach_stock(yard: Courtyard, at: Vector3, axis: Vector3) -> Breakable:
 func from_the_other_seat(ids: Array) -> void:
 	for id: String in ids if ONLY == "" else [ONLY]:
 		var m := await plain({"book": wide()})
-		await lane(m, 5.0 if id == "cross_gust" else 6.0, 5.93 if id in ["patchwork","steered_prop"] else (5.0 if id in OPEN_GATE_LANE or id in ["false_gate","recall","material_swap","implosion","plate_pass","ear_boom","rim_vine"] else 2.6))
+		await lane(m, 5.0 if id == "cross_gust" else 6.0, 5.93 if id in ["patchwork","steered_prop","shiver","fish"] else (5.0 if id in OPEN_GATE_LANE or id in ["false_gate","recall","material_swap","implosion","plate_pass","ear_boom","rim_vine"] else 2.6))
 		if id in ["borrowed_coat","lane_spinner"] or id=="steered_prop":
 			_approach_stock(m.court,foot_of(m.wizard(1).f),Vector3.LEFT)
 			await Kit.steps(self,2)
