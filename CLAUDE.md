@@ -218,4 +218,5 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   - **A stage ends with its bestiary page**, inked in and sealed with wax: ordinary, boss, chapter, puzzle and defeat (unsealed).
   - **Your own spell is always named**, by the wizard. The foe's is named in offline practice and the school lab only.
   - **The Beam hold is 0.55 s**, shown by a ring that breaks when it is let go early.
-  - **The academy leads by one star**, and after chapter 1 by one quiet mark. The map opens with M; there is no permanent minimap.
+  - **The academy leads by a compass at the top of the screen** (Guy, 25 Dec), only there and only while there is a task: no star, no
+    path, no arrow. The person at the goal offers one thing. The map opens with M; there is no permanent minimap.
