@@ -30238,6 +30238,11 @@
     "doc": "Springboard (data/interactions.json): whoever steps onto the pad, either side, is thrown this high straight up at normal size and power.",
     "impl": true
   },
+  "combo.pet_aside_m": {
+    "value": [0.95, 1.3],
+    "doc": "A paid summon with a body on every spot in front of its wizard comes up this far beside them, nearest first.",
+    "impl": true
+  },
   "combo.wall_aside_m": {
     "value": [0.45, -0.45, 0.9, -0.9, 1.35, -1.35],
     "doc": "A paid wall whose line is taken stands aside along its own length, nearest first, never by more than half of it.",
