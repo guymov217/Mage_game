@@ -165,6 +165,11 @@ static func start(parent: Node, o: Dictionary) -> DuelMatch:
 		m.opts.party = not m.opts.teams
 	m.opts.school_lab = o.get("school_lab") == true and m.opts.party and m.opts.players == 2 \
 		and o.get("mode") == "bot" and not m.networked and not o.get("cup", false) and not o.get("replica", false)
+	# Friends' rooms alone play with the academy's book. Teams have turned opts.party off by now: ask what was asked.
+	if load("res://scripts/duel/friends_magic.gd").accepts(o, m):
+		m.opts.full_magic = true
+	else:
+		m.opts.erase("full_magic")
 	if m.opts.coop:
 		m.opts.max_rounds = 1
 		m.coop_rules = load("res://scripts/duel/coop_rules.gd").new(m)
@@ -393,7 +398,7 @@ func _next_round() -> void:
 	if not rector and not ray_lesson() and opts.players == 2 and not opts.coop and not opts.get("dedicated", false):
 		replay = DuelReplay.attach(c, self)
 		if opts.get("full_replay", false) and not opts.get("probe", false) and not opts.get("cup", false) \
-				and not opts.get("ranked", false) and not opts.school_lab:
+				and not opts.get("ranked", false) and not opts.school_lab and not opts.has("full_magic"):
 			if archive == null:
 				archive = load("res://scripts/duel/replay_archive.gd").new()
 			archive.begin_round(self)

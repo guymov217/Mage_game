@@ -9,6 +9,7 @@ extends RefCounted
 ##   --duel-friends 4|6 --duel-teams opens a private team room. All guests use --duel-queue.
 ##   --duel-bot 2 --duel-teams [--duel-friends 6] selects offline pairs or trios.
 ##   --duel-bot 2 --duel-party --duel-friends 4 is an offline free-for-all.
+##   Bot parties and pairs are friends' rooms: the academy's book is open in them (friends_magic.gd).
 ##   --duel-bot 2 --duel-party --school-lab opens the offline two-glyph picker.
 ##   --duel-open --duel-friends 4..8 on a bot or server enables respawning deathmatch.
 ##   --duel-server --duel-tournament 8|16 --duel-friends N [--cup-tier 1..5]
@@ -112,9 +113,11 @@ static func maybe_start(main: Node, args: PackedStringArray) -> bool:
 				return true
 			opts.players = args[count + 1].to_int()
 		opts.training = true
+		opts.full_magic = not opts.open_arena and opts.players <= 4   # (a room of friends: scripts/duel/friends_magic.gd)
 		opts.arena = arena if arena in DuelMatch.Arenas.GROUP else "lake"
 		_bot_start(main, opts)
 		return true
+	opts.full_magic = opts.party and not opts.school_lab
 	if args.has("--duel-draft") and not opts.party:
 		_bot_selection(main, opts)
 	else:
