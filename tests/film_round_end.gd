@@ -4,6 +4,7 @@ extends "res://tests/duel_a_kit.gd"
 ## first round from which the picture is drawn (the first run finds it: nothing is drawn, the log says when he fell);
 ## AFTER: seconds of the second round. STILLS: a folder for the pages (round end, match end). ROUNDS=1: to the match's end.
 var m: DuelMatch
+var hands: Node
 var stills := OS.get_environment("STILLS")
 
 
@@ -20,8 +21,10 @@ func check(ok: bool, _what := "") -> bool:
 
 func _seats(_p := "", _r := 0) -> void:
 	if m.phase == "bow":
-		DuelBot.drive(m.court, m.casters[0], 4, DuelMatch.round_seed(int(OS.get_environment("SEED")), m.round_i) + 9, {})
+		hands = DuelBot.drive(m.court, m.casters[0], 4, DuelMatch.round_seed(int(OS.get_environment("SEED")), m.round_i) + 9, {})
 		m.inputs[0].human = false
+	elif m.phase == "over" and is_instance_valid(hands):
+		hands.process_mode = Node.PROCESS_MODE_DISABLED     # (his mouse lies still: the picture is the game's own)
 
 
 func _still(nm: String) -> void:
