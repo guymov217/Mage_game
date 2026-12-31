@@ -293,6 +293,7 @@ func _into_heap(h: StaticBody3D, p: RigidBody3D) -> void:
 					mats.append(m if m != null else mi.mesh.surface_get_material(s))
 			var mxf := mi.global_transform
 			(rec.draw as Array).append([mi.mesh, mats, mxf])
+			h.set_meta("light_layers", mi.layers)
 			p.remove_child(mi)
 			h.add_child(mi)
 			mi.global_transform = mxf
@@ -341,6 +342,7 @@ func _finish_heap(h: StaticBody3D) -> void:
 	var out := MeshInstance3D.new()
 	out.name = "HeapMesh"
 	out.mesh = am
+	out.layers = int(h.get_meta("light_layers", 1))   # (the light its pieces lay in)
 	out.visibility_range_end = Tuning.f("debris.lod_far_m") * 2.4
 	h.add_child(out)
 

@@ -156,21 +156,27 @@ func curtain(at: Vector3, dir: Vector3, J: float) -> void:
 
 func _physics_process(dt: float) -> void:
 	age += dt
-	for i in range(_late.size() - 1, -1, -1):
-		var l: Array = _late[i]
-		if age >= float(l[0]):
-			if is_instance_valid(l[1]):
-				var p: RigidBody3D = l[1]
-				p.gravity_scale = 1.0
-				p.linear_velocity += l[2]
-				p.angular_velocity += l[3]
-				cues.append(["late " + _joint_of(p), age])
-			_late.remove_at(i)
+	_loose(age)
 	for b: Dictionary in bodies:
 		if is_instance_valid(b.p) and not (b.p as RigidBody3D).freeze and (b.p as RigidBody3D).is_inside_tree():
 			_watch(b)
-	if age >= Tuning.f("party.furniture_lie_s"):
-		_sweep()
+	if age >= Tuning.f("party.furniture_watch_s"):
+		_rest()
+
+
+## Those held a beat go when their moment (`until`) has come.
+func _loose(until: float) -> void:
+	for i in range(_late.size() - 1, -1, -1):
+		var l: Array = _late[i]
+		if until < float(l[0]):
+			continue
+		if is_instance_valid(l[1]):
+			var p: RigidBody3D = l[1]
+			p.gravity_scale = 1.0
+			p.linear_velocity += l[2]
+			p.angular_velocity += l[3]
+			cues.append(["late " + _joint_of(p), age])
+		_late.remove_at(i)
 
 
 func _joint_of(p: Object) -> String:
@@ -180,16 +186,20 @@ func _joint_of(p: Object) -> String:
 	return ""
 
 
+func _solid_again(b: Dictionary) -> void:
+	b.rising = false
+	var as_: Array = (b.p as RigidBody3D).get_meta(&"solid_as")
+	(b.p as RigidBody3D).collision_layer = as_[0]
+	(b.p as RigidBody3D).collision_mask = as_[1]
+
+
 ## What this piece truly ran into since the last step.
 func _watch(b: Dictionary) -> void:
 	var p: RigidBody3D = b.p
 	var before: Vector3 = b.v
 	b.v = p.linear_velocity
 	if b.rising and p.linear_velocity.y <= 0.0:
-		b.rising = false
-		var as_: Array = p.get_meta(&"solid_as")
-		p.collision_layer = as_[0]
-		p.collision_mask = as_[1]
+		_solid_again(b)
 	if (b.met and not chain) or age > 3.0:
 		return
 	var st := PhysicsServer3D.body_get_direct_state(p.get_rid())
@@ -281,27 +291,15 @@ static func _ring(partials: Array) -> AudioStreamWAV:
 	return w
 
 
-## The floor is a duel's floor: after a while the pieces sink away, one after another (Debris does it, with its puff).
-func _sweep() -> void:
+## The scene is over; the wreck stays where it lies, and is the court's rubble from here on (Debris: its budget, its heaps).
+## Nothing may still be waiting in the air for its moment, nor rising with no solid: no step comes after this one.
+func _rest() -> void:
 	set_physics_process(false)
-	var k := 0
+	_loose(INF)
 	for b: Dictionary in bodies:
-		if is_instance_valid(b.p):
-			get_tree().create_timer(0.06 * k, false, true).timeout.connect(_sink.bind(b.p.get_instance_id()))
-			k += 1
-	get_tree().create_timer(0.06 * k + 1.5, false, true).timeout.connect(queue_free)
-
-
-func _sink(id: int) -> void:
-	var p := instance_from_id(id) as Node3D
-	if p == null or not p.is_inside_tree() or p.is_queued_for_deletion():
-		return
-	Breakable.pieces.erase(p)
-	if is_instance_valid(Debris.current):
-		Debris.forget(p)
-		Debris.current._sink(p)
-	else:
-		p.queue_free()
+		if b.rising and is_instance_valid(b.p):
+			_solid_again(b)
+	get_tree().create_timer(1.5, false, true).timeout.connect(queue_free)   # (its last clink may still ring)
 
 
 ## Loose pages: thin leaves that shoot up with the book, lose their speed to the air and come rocking down. One mesh many

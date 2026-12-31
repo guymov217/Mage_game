@@ -274,7 +274,14 @@ func test_ward_immunity_and_a_table_already_gone() -> void:
 	tea.struck(tea.to_global(Vector3(0, 0.9, 0.42)), 80.0, Vector3.RIGHT)
 	t.check(tea.broken, "gone")
 	await Kit.steps(self, 900)
-	t.eq(get_tree().get_nodes_in_group(Mess.DEBRIS).size(), 0, "its pieces have sunk away")
+	var lying := 0
+	for n: Node3D in get_tree().get_nodes_in_group(Mess.DEBRIS):
+		if n is RigidBody3D and not n.is_queued_for_deletion():
+			lying += 1
+			t.check(n.global_position.y < 0.9, "nothing of it hangs in the air: %s at %.2f" % [n.name, n.global_position.y])
+	for h: Node in Debris.current.heaps:
+		lying += int(h.get_meta("heap_n"))
+	t.check(lying >= 14 and _mess(m) == null, "the wreck stays where it fell: %d" % lying)
 	var study := _find(m, "party_study")
 	row = await _throw(m, study, Vector3(5.5, 0, Z), PI / 2.0)
 	t.check(row.gripped and row.way > 2.0 and row.flight_hits.is_empty(), "nothing left there to hit: %.2f" % row.way)

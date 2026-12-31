@@ -2,6 +2,8 @@ extends Node
 ## Films and stills of the social courtyard's furniture (scripts/ordan/maps/party_furniture.gd). Not a suite.
 ##   -- --probe film_furniture look     the two pieces close, and as a duellist sees them across the lane
 ##   -- --probe film_furniture film     throws into the table and the cabinet, a miss, a weak blow, a Ward (24 fps)
+##   -- --probe film_furniture film     with ORDAN_FILM_ONLY=eyes_tea,eyes_study: the same through the thrower's own camera, each
+##                                      drawn with the hand, paid for and let fly
 ##   -- --probe film_furniture stills   three moments of those throws
 ## Every throw is a solid Telekinesis Bolt from the thrower's wand and an ordinary aim packet in the grip; contact,
 ## breaking, flight and getting up are the game's own.
@@ -196,12 +198,86 @@ func _throw(m: DuelMatch, from: Vector3, stand: Vector3, yaw: float, hold_s: flo
 	print("FILM ", label, " grip ", sent, " smashed ", smashed, " stood ", stood, " alive ", f.alive, " J ", knock.hits.filter(func(h): return h.get("furniture", false)).map(func(h): return [snappedf(h.J, 0.1), snappedf(h.speed, 0.01), h.broken]))
 
 
+## As the thrower sees it, and as he does it: his own camera, a C drawn with the hand, the charged bolt let fly, the look
+## turned in the grip to where the rival is to go. Nothing is placed but the two of them.
+func _eyes(m: DuelMatch, from: Vector3, stand: Vector3, goal: Vector3, after_s: float) -> void:
+	var ci: CasterInput = m.inputs[0]
+	var cam: MagisterCam = ci.cam
+	var f := m.wizard(1).f
+	_stand(m, 0, from, stand)
+	_stand(m, 1, stand, from)
+	cam_at = Vector3.ZERO
+	cam.current = true
+	await Kit.steps(self, 80)
+	await _gaze(cam, func(): return f.torso.global_position, 30)
+	_roll(true)
+	cam.current = true
+	await Kit.steps(self, 30)
+	var syn := StrokeSynth.new(hash("Cbolt") & 0xffff)
+	var st := syn.draw({"symbol": "C", "ending": "bolt", "noise": 0.3, "size": 0.42, "events": true, "hz": 120, "screen": get_viewport().get_visible_rect().size})
+	var h := ci.wand_hand()
+	ci.press(h)
+	var i := 1
+	for fr in range(1, 600):
+		var tt := fr / 120.0
+		while i < st.size() and st.times[i] <= tt:
+			ci.look(st.points[i] - st.points[i - 1])
+			i += 1
+		await Kit.steps(self, 1)
+		if i >= st.size() and tt >= maxf(st.released_at, st.times[st.size() - 1]):
+			break
+	ci.unpress(h)
+	await Kit.steps(self, 26)
+	await _gaze(cam, func(): return f.torso.global_position, 8)
+	print("FILM charged ", ci.charged())
+	ci.press(h)
+	ci.unpress(h)
+	var knock: Knockback = m.court.knock
+	for k in 120:
+		await Kit.steps(self, 1)
+		if not knock.grips.is_empty():
+			break
+	print("FILM grip ", knock.grips.size(), " rec ", knock.record.slice(-1))
+	await _gaze(cam, func(): return goal, 34)
+	var broke := -1
+	for k in int(after_s * 120.0):
+		await Kit.steps(self, 1)
+		var hit := knock.hits.filter(func(x): return x.get("furniture", false))
+		if broke < 0 and not hit.is_empty():
+			broke = k
+			print("FILM furniture ", hit.map(func(x): return [snappedf(x.J, 0.1), snappedf(x.speed, 0.01), x.broken]))
+	_roll(false)
+	print("FILM broke ", broke, " alive ", f.alive, " ", f.state, " at ", f.torso.global_position.snappedf(0.01))
+
+
+## Turn the look onto what `at` says, over `ticks` steps, as a hand on a mouse does.
+func _gaze(cam: MagisterCam, at: Callable, ticks: int) -> void:
+	var y0 := cam.yaw
+	var p0 := cam.pitch
+	for i in ticks:
+		var d: Vector3 = at.call() - cam.global_position
+		var k := smoothstep(0.0, 1.0, (i + 1.0) / ticks)
+		cam.yaw = lerp_angle(y0, atan2(d.x, d.z), k)
+		cam.pitch = lerpf(p0, atan2(d.y, Vector2(d.x, d.z).length()), k)
+		await Kit.steps(self, 1)
+
+
 func _scene(label: String) -> bool:
 	return only == "" or label in only.split(",")
 
 
 func _film() -> void:
 	var m: DuelMatch
+	if only.contains("eyes"):
+		for row: Array in [["eyes_tea", Vector3(1.5, 0, -1.2), Vector3(5.5, 0, -1.95), TEA + Vector3.UP * 1.2, 5.6],
+				["eyes_study", Vector3(1.5, 0, 1.2), Vector3(5.5, 0, 1.95), STUDY + Vector3.UP * 1.3, 6.2]]:
+			if _scene(row[0]):
+				m = await _court()
+				note.text = ""
+				await _eyes(m, row[1], row[2], row[3], row[4])
+				await Kit.close(self, m)
+		get_tree().quit()
+		return
 	if _scene("tea"):
 		m = await _court()
 		note.text = "Telekinesis: aimed at the tea table"
