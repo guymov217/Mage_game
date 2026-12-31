@@ -339,6 +339,8 @@ func _on_phase(p: String, round_i: int) -> void:
 			_end_t = -1e9
 			_clear_cast()
 			prompt.text = Loc.t("Bow (click)")
+			if round_i == 1 and DuelMatch.HatHand.offered(duel):
+				prompt.text += "\n" + Loc.t("H: straighten your hat")
 			if duel.opts.get("coop", false):
 				return
 			var title := Loc.t("Round %d") % (round_i + int(duel.opts.get("cup_offset", 0)))

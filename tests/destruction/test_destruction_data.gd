@@ -10,7 +10,7 @@ const KEYS := ["masonry.hp_ref_m3", "masonry.hp_scale_min", "masonry.hp_scale_ma
 	"masonry.creak_shift_m", "masonry.creak_tilt_deg", "masonry.fall_push_mps",
 	"structure.creak_s", "structure.creak_arch_s", "structure.wake_per_tick", "structure.burst_per_tick",
 	"structure.hits_per_tick", "structure.area_max", "structure.max_nodes", "floor.tile_t_m", "floor.crater_depth_m",
-	"debris.live_max", "debris.gameplay_litres", "debris.air_fix_max_m", "debris.sink_s", "debris.merge_after_s",
+	"debris.live_max", "debris.gameplay_litres", "debris.live_burst", "debris.fix_mps", "debris.stood_s", "debris.sink_s", "debris.merge_after_s",
 	"debris.merge_every_s", "debris.merge_cell_m", "debris.merge_per_tick", "debris.merge_min", "debris.lod_far_m",
 	"debris.dust_head_alpha", "ward.behind_m", "ward.lid_m", "ward.lid_room_m", "ward.thick_m", "ward.show_m",
 	"ward.near_alpha", "ward.warn_m", "ward.touch_min_mps", "ward.ripple_mps", "ward.ripple_s", "ward.ripple_alpha",

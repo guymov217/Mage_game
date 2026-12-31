@@ -1245,7 +1245,7 @@ func _blow(p: Piece, f: Fighter, part: VoxelPart, at: Vector3, dir: Vector3, J: 
 	var key := "%d|%d" % [p.cast, f.get_instance_id()]
 	var e: Dictionary = _pending.get(key, {})
 	if e.is_empty():
-		e = {"f": f, "part": part, "at": at, "dir": dir, "J": 0.0, "best": -1.0, "p": p, "n": 0, "speed": 1.0, "jv": Vector3.ZERO}
+		e = {"f": f, "part": part, "at": at, "dir": dir, "J": 0.0, "best": -1.0, "p": p, "n": 0, "speed": 1.0, "jv": Vector3.ZERO, "line": [p.pos, p.vel]}
 		_pending[key] = e
 	e.J = float(e.J) + J
 	e.jv = (e.jv as Vector3) + dir.normalized() * J   # (the law's impulse vectors of the cast's pieces this step: H3, H6)
@@ -1256,6 +1256,7 @@ func _blow(p: Piece, f: Fighter, part: VoxelPart, at: Vector3, dir: Vector3, J: 
 		e.at = at
 		e.dir = dir
 		e.p = p
+		e.line = [p.pos, p.vel]
 		e.speed = speed if speed > 0.0 else J / maxf(p.mass_kg, 1e-4)
 
 
@@ -1314,6 +1315,8 @@ func _flush() -> void:
 			ev.set_meta(&"no_auto_ignite", true)
 		if p.has_meta(&"fixed_throw"):
 			ev.set_meta(&"fixed_throw", true)
+		if p.school == "telekinesis":
+			ev.set_meta(&"line", e.line)   # (its middle and its way as it met him: Knockback.aimed_part)
 		# Keep the contact school and damage. The unique pair can own
 		# its motion without also starting an ordinary telekinetic throw.
 		if p.school == "telekinesis" and p.has_meta(&"unique_pair") and p.has_meta(&"mark_motion"):

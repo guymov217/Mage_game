@@ -2,6 +2,7 @@ extends RefCounted
 ## Social rooms only. The referee reads normal player aim when the grip
 ## expires. No client chooses a victim, a force or a collision point.
 const Rules := preload("res://scripts/duel/party_rules.gd")
+const FURNITURE := &"party_furniture"
 
 
 static func eligible(m: DuelMatch, slot: int, f: Fighter) -> bool:
@@ -33,8 +34,12 @@ static func aimed(m: DuelMatch, slot: int, strength: float) -> Vector3:
 
 ## Contact normals from the solver distinguish a masonry hit from a skid,
 ## a brush along a wall, or the loss of velocity when a prop splinters.
-static func contact(f: Fighter, incoming: Vector3, wall_only: CollisionObject3D = null, min_speed := 2.4) -> Dictionary:
-	if not is_instance_valid(f) or not f.alive or f.untouchable or not incoming.is_finite() or not is_finite(min_speed):
+## `furniture`: only the social courts' marked breakables, met on any face
+## (a table's lip or its top too). They stand on the floor by themselves, so
+## the masonry's seam test has nothing to tell apart there. `dead`: a man
+## already out, for the live landing.
+static func contact(f: Fighter, incoming: Vector3, wall_only: CollisionObject3D = null, min_speed := 2.4, furniture := false, dead := false) -> Dictionary:
+	if not is_instance_valid(f) or f.alive == dead or f.untouchable or not incoming.is_finite() or not is_finite(min_speed):
 		return {}
 	min_speed = maxf(min_speed, 0.0001)
 	if incoming.length_squared() < min_speed * min_speed:
@@ -59,46 +64,157 @@ static func contact(f: Fighter, incoming: Vector3, wall_only: CollisionObject3D 
 					continue
 			elif not wall is StaticBody3D or not (wall.collision_layer & VoxelPart.LAYER_WORLD):
 				continue
+			if furniture and (not wall.is_in_group(FURNITURE) or (wall as Breakable).broken):
+				continue
 			# A hand or shin scraping a floor tile can meet the tile's thin
 			# vertical edge. Keep the physical collision but do not count a
 			# floor seam at sole height as a second wall impact.
 			var surface := state.get_contact_collider_position(i)
 			var normal := state.get_contact_local_normal(i).normalized()
 			var speed := -incoming.dot(normal)
-			if absf(normal.y) > 0.5 or speed < min_speed:
-				continue
-			# Ground height changes during a throw. Verify that this collider
-			# actually rises above the contact instead of relying on foot height.
-			var test := surface + Vector3.UP * 0.032
-			var across := normal.slide(Vector3.UP).normalized() * 0.09
-			var ray := PhysicsRayQueryParameters3D.create(test + across,test - across,wall.collision_layer)
-			var face := part.get_world_3d().direct_space_state.intersect_ray(ray)
-			if face.get("collider") != wall:
+			if speed < min_speed or (not furniture and not _upright(part, wall, surface, normal)):
 				continue
 			# A neighbouring limb may have taken the solver impulse first.
 			var stopped := state.linear_velocity.dot(normal) > -0.45 * speed
 			var impulse := absf(state.get_contact_impulse(i).dot(normal))
-			if (not stopped and impulse <= 0.01) or impulse <= strongest:
+			if not stopped and impulse <= 0.01:
+				continue
+			# Of a table's lip and its face, the squarest contact tells how he came.
+			var weight := speed * bearing(f, wall, incoming) if furniture else impulse
+			if weight <= strongest:
 				continue
 			var host := part.host_part(state.get_contact_local_shape(i))
 			if not is_instance_valid(host) or host.fighter != f or host.severed or host.missing:
 				continue
-			strongest = impulse
+			strongest = weight
 			best = {"part":host, "wall":wall, "body_at":state.get_contact_local_position(i),
 				"at":surface, "normal":normal, "speed":minf(speed, 12.0)}
 	return best
 
 
+## Ground height changes during a throw. Verify that this collider actually
+## rises above the contact instead of relying on foot height, and above what
+## lies in front of it: a limb pressed a few centimetres into the floor meets
+## the hidden edge of the next tile, which rises no higher than its neighbour.
+static func _upright(part: VoxelPart, wall: CollisionObject3D, surface: Vector3, normal: Vector3) -> bool:
+	if absf(normal.y) > 0.5:
+		return false
+	var space := part.get_world_3d().direct_space_state
+	var out := normal.slide(Vector3.UP).normalized()
+	var front := surface + out * 0.05
+	var down := PhysicsRayQueryParameters3D.create(front + Vector3.UP * 0.15, front, wall.collision_layer | VoxelPart.LAYER_WORLD)
+	var ground := space.intersect_ray(down)
+	var test := surface + Vector3.UP * 0.032
+	if not ground.is_empty() and ground.collider != wall:
+		test.y = (ground.position as Vector3).y + 0.032
+	var across := out * 0.09
+	var ray := PhysicsRayQueryParameters3D.create(test + across, test - across, wall.collision_layer)
+	return space.intersect_ray(ray).get("collider") == wall
+
+
+## How much of him is behind a contact with `prop`: all of it where the line his middle flies on goes into the thing,
+## whichever limb of a tumbling man is there first, and less the further that line passes beside it: a trailing heel
+## that clips a corner brings only itself.
+static func bearing(f: Fighter, prop: Node3D, incoming: Vector3) -> float:
+	var way := Vector3(incoming.x, 0, incoming.z)
+	if way.length() < 0.1:
+		return 1.0
+	var side := way.normalized().cross(Vector3.UP)
+	var lo := INF
+	var hi := -INF
+	for cs: Node in prop.get_children():
+		if cs is CollisionShape3D and (cs as CollisionShape3D).shape is BoxShape3D:   # (its timber; the crockery's hulls are none of it)
+			var half: Vector3 = ((cs as CollisionShape3D).shape as BoxShape3D).size * 0.5
+			var b := (cs as CollisionShape3D).global_basis
+			var mid := (cs as CollisionShape3D).global_position.dot(side)
+			var r := absf(b.x.dot(side)) * half.x + absf(b.y.dot(side)) * half.y + absf(b.z.dot(side)) * half.z
+			lo = minf(lo, mid - r)
+			hi = maxf(hi, mid + r)
+	if lo > hi:
+		return 1.0
+	var at := Knockback.com(f).dot(side)
+	var c := Tuning.arr("party.furniture_clip")
+	return lerpf(1.0, float(c[2]), smoothstep(float(c[0]), float(c[1]), maxf(lo - at, at - hi)))
+
+
+## A thrown wizard meets a table or a cabinet. The blow is the speed he went
+## INTO the face with, at the solver's own point: a brush along it is none.
+## A shin on the edge comes a step or two before the man: a first touch that
+## does not break it is held for `party.furniture_touch_s`, and the squarest
+## one of that moment is the blow. One blow a flight for each piece.
+## `known`: this flight's register, prop id -> true (struck) or its open touch.
+## Returns the contact with "J" and "smashed" once it is struck, else {}.
+static func meet_furniture(f: Fighter, incoming: Vector3, known: Dictionary, dt: float) -> Dictionary:
+	var m := DuelMatch.current
+	if is_instance_valid(m) and is_instance_valid(m.court) and m.court.is_ancestor_of(f) and Rules.shielded(m, f.slot):
+		return {}
+	var hit := contact(f, incoming, null, Tuning.f("party.furniture_min_mps"), true)
+	if not hit.is_empty():
+		var id: int = (hit.wall as Object).get_instance_id()
+		# Down on its top or over its edge: the boards stop all of him, not only his fall. (Along a side he glances off.)
+		if (hit.normal as Vector3).y > 0.3:
+			hit.speed = minf(incoming.length(), 12.0)
+		hit.J = Tuning.f("knockback.impact_J_k") * Knockback.body_mass(f) * float(hit.speed) * bearing(f, hit.wall, incoming)
+		hit.incoming = incoming
+		var open: Variant = known.get(id)
+		if open == null:
+			hit.t = Tuning.f("party.furniture_touch_s")
+			known[id] = hit
+		elif open is Dictionary and float(hit.J) > float(open.J):
+			hit.t = open.t
+			known[id] = hit
+	for id: Variant in known:
+		if not known[id] is Dictionary:
+			continue
+		var blow: Dictionary = known[id]
+		blow.t = float(blow.t) - dt
+		var prop: Breakable = blow.wall if is_instance_valid(blow.wall) else null
+		if prop == null or prop.broken:
+			known[id] = true
+			return {}
+		if float(blow.t) > 0.0 and float(blow.J) * float(blow.J) * Breakable.DAMAGE_K < prop.hp:
+			continue
+		known[id] = true
+		prop.struck(blow.at, blow.J, (blow.incoming as Vector3).normalized())
+		blow.smashed = prop.broken
+		return blow
+	return {}
+
+
+## A piece of furniture he is touching and has not yet struck: no wall till then.
+static func open_touch(known: Dictionary) -> bool:
+	return known.values().any(func(v): return v is Dictionary)
+
+
+## The solver stopped him against a table that is no longer there. Give back
+## what the wood did not take: all he had along the face, a share of what he
+## had into it. Never more than he came with, so nothing pulls him anywhere.
+static func carry_on(f: Fighter, incoming: Vector3, normal: Vector3) -> Vector3:
+	var into := maxf(0.0, -incoming.dot(normal))
+	var way := incoming + normal * into * (1.0 - Tuning.f("party.furniture_carry"))
+	var push := way - Knockback.com_velocity(f)
+	for p: VoxelPart in f.parts:
+		if is_instance_valid(p) and not p.severed:
+			p.apply_central_impulse(push * p.mass)
+	return way
+
+
 ## Apply the existing get-up assistance once, after landing. The motor
 ## still owns the rise. A wall touch in midair is not a landing.
-static func recover(f: Fighter) -> bool:
+## Down on the floor after a throw. Where party.fun lie_there is on he lies in what he broke for a moment, counted from here
+## and not from the throw; `gone`: how long he has been helpless already, for the one cap on all of it (party.lie_there).
+static func recover(f: Fighter, gone := 0.0) -> bool:
 	if not f.alive or f.limp or f.state != "down" or not f.can_stand() or is_instance_valid(f.grabbed_by):
 		return false
 	if f.torso.global_position.y - f.ground_level > Tuning.f("court.practice_landed_m") * f.S \
 			or absf(f.torso.linear_velocity.y) > Tuning.f("court.practice_landed_mps"):
 		return false
 	f.help_up()
-	f.down_timer = minf(f.down_timer, Tuning.f("court.practice_rest_s"))
+	if Rules.gag("lie_there"):
+		var lie := Tuning.arr("party.lie_there")
+		f.down_timer = clampf(float(lie[1]) - gone, Tuning.f("court.practice_rest_s"), float(lie[0]))
+	else:
+		f.down_timer = minf(f.down_timer, Tuning.f("court.practice_rest_s"))
 	return true
 
 

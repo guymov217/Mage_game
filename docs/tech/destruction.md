@@ -430,9 +430,13 @@ blunt blow per fall through HitQueue, its speed x `masonry.fall_hit_kg` capped a
 
 - `Debris.count(p)` registers every rubble body (chunk pieces, falling blocks, shaft bands, stumps).
 - **Live** (moving, not frozen) bodies are at most `debris.live_max` (32, section 1.2). When a new body would exceed it,
-  the OLDEST moving body is fixed where it is now (`freeze_mode STATIC`; as `Breakable.Piece` does after a second at
-  rest). A fixed body in mid-air is never left: if it is more than `debris.air_fix_max_m` (0.3) above whatever is under
-  it (one ray), it is not fixed; the next oldest is.
+  the OLDEST moving body that lies on ground and moves slower than `debris.fix_mps` is fixed where it is now
+  (`freeze_mode STATIC`; as `Breakable.Piece` does after a second at rest). When two things break at once,
+  `debris.live_burst` (24) more may finish their flight; past that a fast one is stopped where it first touches ground.
+- **Nothing hangs in the air** (`Debris.stood_on`): ground is what the solver's own contacts show under a piece: the world,
+  a heap, or a piece fixed on ground itself. A piece still moving or waiting for its moment is none, nor is a man (he gets
+  up again). The rule holds for the budget, for a piece's own second at rest and for a falling block. What a fixed piece
+  lay on is remembered, in a heap too: when it goes (a table breaks, a piece is picked up, ice thaws), the piece falls.
 - **Lying** bodies are at most CAP (220; 70 at low quality) as today; the oldest lying one sinks away first (a 0.6 s sink
   into the floor with a dust puff, never a pop).
 - **Gameplay-sized** pieces (`litres >= debris.gameplay_litres`, 25 L, about a 0.3 m cube) are bodies on the host and
@@ -821,7 +825,9 @@ floor.tile_t_m               0.2      the top layer's thickness = the deepest cr
 floor.crater_depth_m         0.2
 debris.live_max              32       ("עד 220 חתיכות פזורות")
 debris.gameplay_litres       25       ("רק חתיכות גדולות מסונכרנות", doc "רשת והוגנות")
-debris.air_fix_max_m         0.3
+debris.live_burst            24
+debris.fix_mps               1.2
+debris.stood_s               0.1
 debris.merge_after_s         6
 debris.merge_every_s         2
 debris.merge_cell_m          2
@@ -1067,8 +1073,8 @@ blocks changes (MasonryDraw.add_cell / _open_cell), so a whole map is about 200-
 2. **Chunk bursts are slow today** (2-3 ms each, from instancing the chunk glb). The template cache is the fix and must be
    measured; until it lands, `burst_per_tick` = 2 makes big collapses burst over several steps (blocks lie whole first).
 3. **Many moving convex pieces** are the main physics cost: the live budget (32) fixes the oldest moving pieces early,
-   which can look like rubble "stopping" mid-roll. Mitigation: only fix pieces near rest (speed under 1 m/s) first; never
-   in mid-air (`debris.air_fix_max_m`). Critic must judge it.
+   which can look like rubble "stopping" mid-roll. Mitigation: only fix pieces near rest (`debris.fix_mps`) first; never
+   in mid-air (`Debris.stood_on`). Critic must judge it.
 4. **Wizard locomotion over crater rims (0.2 m) and rubble**: the fighter rides a ground ray; a 0.2 m step at a crater rim
    and lying blocks must not trip the balance spring or make the feet float. Test early (walk, strafe, dash across a
    crater and over a fallen block) before converting maps; if it fails, crater rims get a chamfer (the rim tiles break

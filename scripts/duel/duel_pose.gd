@@ -165,6 +165,8 @@ func _fighter(m: DuelMatch, s: int, recipient: int, batch: BodyBatch) -> Diction
 		data.cells = w._wand.alive.duplicate()
 	if is_instance_valid(w.hat) and is_instance_valid(w.hat.body_):
 		data.hat = w.hat.body_.global_transform
+	elif is_instance_valid(w.hat) and w.hat.tilt != Vector2.ZERO:
+		data.sit = w.hat.tilt
 	if cs.charge != null:
 		var ch := cs.charge
 		var spec := ch.ev.spec
@@ -316,6 +318,9 @@ func _restore(m: DuelMatch, s: int, data: Dictionary) -> void:
 		w.hat.flown = true
 		f.head.draw_with.erase(w.hat.mi)
 		w.hat.mi.global_transform = data.hat
+	if is_instance_valid(w.hat):
+		var sit: Variant = data.get("sit")
+		w.hat.tilt = (sit as Vector2).limit_length(0.6) if sit is Vector2 and sit.is_finite() else Vector2.ZERO
 	cs.clock = data.time
 	cs.pool.time = data.time
 	cs.pool.last_cast_time = data.spent

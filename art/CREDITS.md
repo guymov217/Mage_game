@@ -1,6 +1,9 @@
 # Art credits (Ordan)
 
 - `voxel/ac_*.glb`: the Academy courtyard kit (columns, low walls, fountain), made for Ordan by `tools/gen_ordan_art.py` (code only, no outside sources); same licence as the game.
+- `voxel/party_{tea,study}*.glb` and their `_hulls.json`: the social courts' tea table and study cabinet, whole and in pieces, made for Ordan by
+  `tools/gen_furniture_art.py` (code only, no outside sources). `voxel/party_{catch,casket,stall,still,pots}*`: the other social maps' fishing table,
+  casket, fruit stall, still and potting bench, by `tools/gen_furniture_more.py` in the same way. The teacup's clink is synthesised in `scripts/ordan/maps/furniture_mess.gd`. Same licence as the game.
 - `music/`: Ordan's music, see the two Music sections below.
 - `audio/` (but `audio/sfx/`, made for Ordan: see "Sound effects" at the end) and `fonts/` come from WRECKSMITH (the physics layer Ordan is built on), with their licences below, carried over unchanged.
 
