@@ -174,4 +174,5 @@ func _let_go(i: int, piece: Breakable.Piece, at: Vector3, dir: Vector3, J: float
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%d:%d:%d" % [pid, i, _hits])
 	_snuff(joint(i), piece)
+	piece.set_meta(&"whole_fall", true)
 	_mess.take(piece, joint(i), at, dir, J, _going, rng)

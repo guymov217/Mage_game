@@ -27,10 +27,9 @@ const PAIRED := {
 ## A beacon's table is turned this share of a quarter away from the wooden screen beside it: who is thrown straight at the
 ## table from its front, within its own width, has a man's breadth and more to spare on both sides of the way.
 const BEACON_TURN := 0.42
-## The library's seats follow its nave and not a ring, and there is no one ring round them. For two, both pieces stand at each
-## end of the hall. For more, every seat has the same, as far from it as from any other: [x of the seat's own end, z]. Mirrored for
-## the seats across the hall and across the nave. Eight have one cabinet each: there is no room in the nave for more.
-## seats -> [[kind, foot, yaw in degrees], ...], the same again half a turn on.
+## The library's seats follow its nave and not a ring, and there is no one ring round them. For a duel both pieces stand at each
+## end of the hall ([kind, foot, yaw in degrees], and the same again half a turn on). For more, each seat has its own, as far
+## from it as from any other seat; eight have one cabinet each, since there is no room in the nave for more.
 const LIBRARY_TWO := [["study", Vector3(8.2, 0, -2.3), -90.0], ["tea", Vector3(8.2, 0, 2.3), -90.0]]
 ## From a seat: metres further out along the hall, metres aside (away from the middle of the nave; its own way where it has none).
 const LIBRARY_TEA := Vector2(1.9, 1.75)

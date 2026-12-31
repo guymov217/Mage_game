@@ -186,8 +186,14 @@ func shove(way: Vector3, force: float, face := 0.0) -> void:
 	_force = -1.0 if into.is_zero_approx() else force
 	_swing_axis = Vector3.RIGHT if into.is_zero_approx() else into.normalized().cross(Vector3.UP)
 	_from = -into.normalized()
-	_face_m = face
-	if _shell != null and _force >= 0.0 and face > 0.0:
+	if face > 0.0:
+		print_face(face)
+
+
+## His head met the bronze, `face` metres over the floor: with the blow, or a moment after his hand rang it. Once a ring.
+func print_face(face: float) -> void:
+	if _shell != null and _force >= 0.0 and not is_instance_valid(_face):
+		_face_m = face
 		_face = Print.wrap(_shell, _from, face)
 		_face.position.y = -CROWN_M
 		_face.hide()

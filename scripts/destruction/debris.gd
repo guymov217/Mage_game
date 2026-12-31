@@ -3,7 +3,8 @@ extends Node
 ## The rubble's budgets (docs/tech/destruction.md section 7.3-7.4):
 ##   - every rubble body (a chunk piece, a falling block, a shaft's band, a stump) is counted here (`count`);
 ##   - LIVE (moving) bodies are at most debris.live_max: past it the OLDEST moving one that lies on ground is fixed where it
-##     is now, a slow one first; up to debris.live_burst more may finish their flight before a fast one is stopped short;
+##     is now, a slow one first, then what is within debris.air_fix_max_m of ground is set down on it. Only a social room's
+##     furniture (meta `whole_fall`: the fall is the show) may be debris.live_burst more, and finishes its flight;
 ##   - nothing is ever fixed in mid-air. Ground is the world, a heap, or a piece that was itself fixed on ground: never a
 ##     piece that still moves or waits, and never a man (`stood_on`: the solver's own contacts, seen from below). And what
 ##     lay on something that has gone (a table broken under it, a piece picked up, ice thawed) falls after it (`_wake`);
@@ -107,15 +108,26 @@ func _prune() -> void:
 func _enforce_live() -> void:
 	_prune()
 	var cap := Tuning.i("debris.live_max")
-	for fast: bool in [false, true]:
-		var i := 0
-		while live.size() > cap + (Tuning.i("debris.live_burst") if fast else 0) and i < live.size():
-			var p: RigidBody3D = live[i]
-			if _may_fix(p, fast):
-				_fix(p)
-				live.remove_at(i)
-			else:
-				i += 1
+	var i := 0
+	while live.size() > cap and i < live.size():
+		if _may_fix(live[i], false):
+			_fix(live[i])
+			live.remove_at(i)
+		else:
+			i += 1
+	i = 0
+	while live.size() > cap and i < live.size():
+		if not live[i].has_meta(&"whole_fall") and _set_down(live[i]):
+			live.remove_at(i)
+		else:
+			i += 1
+	i = 0
+	while live.size() > cap + Tuning.i("debris.live_burst") and i < live.size():
+		if _may_fix(live[i], true):
+			_fix(live[i])
+			live.remove_at(i)
+		else:
+			i += 1
 	live_peak = maxi(live_peak, live.size())
 
 
@@ -126,6 +138,35 @@ func _may_fix(p: RigidBody3D, fast: bool) -> bool:
 	if fast and p is Breakable.Piece:
 		return true
 	return p.linear_velocity.length() < Tuning.f("debris.fix_mps") and p.angular_velocity.length() < Tuning.f("debris.fix_mps") * 3.0
+
+
+## Rubble a hand's breadth over the ground, and no room for one more: it lies there, touching it, and not over it.
+func _set_down(p: RigidBody3D) -> bool:
+	if not p.is_inside_tree():
+		return false
+	var low := INF
+	for c in p.get_children():
+		if c is CollisionShape3D and (c as CollisionShape3D).shape != null:
+			low = minf(low, ((c as CollisionShape3D).global_transform * (c as CollisionShape3D).shape.get_debug_mesh().get_aabb()).position.y)
+	if low == INF:
+		return false
+	var from := p.global_position
+	var q := PhysicsRayQueryParameters3D.create(from, Vector3(from.x, minf(low, from.y) - Tuning.f("debris.air_fix_max_m"), from.z))
+	q.collision_mask = VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE
+	var past: Array[RID] = [p.get_rid()]
+	for n in 6:   # (through what still flies; on rubble that sinks together it may wait, and `_wake` frees it if that goes on)
+		q.exclude = past
+		var hit := p.get_world_3d().direct_space_state.intersect_ray(q)
+		if hit.is_empty():
+			return false
+		var pile := hit.collider as RigidBody3D
+		if _ground(hit.collider) or (pile != null and not (pile is VoxelPart) and pile.linear_velocity.length() < Tuning.f("debris.fix_mps")):
+			p.global_position.y -= maxf(0.0, low - (hit.position as Vector3).y)
+			p.set_meta(&"stood_on", [[_who(hit.collider, hit.shape)], Engine.get_physics_frames()])
+			_fix(p)
+			return true
+		past.append(hit.rid)
+	return false
 
 
 ## What `p` rests on, by the contacts of the last step that hold it up from below: ids of ground (see above). Kept for as
@@ -247,11 +288,11 @@ func _sink(n: Node) -> void:
 
 func _physics_process(dt: float) -> void:
 	_clock += dt
+	if Engine.get_physics_frames() % 12 == 0:
+		_wake()
 	_prune()
 	if live.size() > Tuning.i("debris.live_max"):
 		_enforce_live()
-	if Engine.get_physics_frames() % 12 == 0:
-		_wake()
 	# Sinking.
 	if not _sinking.is_empty():
 		var keep := []

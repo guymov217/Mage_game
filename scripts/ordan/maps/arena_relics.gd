@@ -21,6 +21,7 @@ const BLOW_MAX := 12.0
 const BELL_ROW := 3           # a bell's own numbers in the packet: the blow (x, z) and the height of the face that met it
 const FACE_LEADS_M := 0.12    # his head is this much nearer to the bell than his trunk: it is the head that hits
 const FACE_MAX := 3.0
+const FACE_WAIT_S := 0.16     # a hand or a shoulder may ring it first: this long after, his head may still meet the bronze
 
 
 func setup(court: Courtyard, theme: String) -> void:
@@ -59,6 +60,8 @@ func place(kind: String, foot: Vector3, yaw: float) -> void:
 		body.position.y = Tuning.f("relics.roof_m")
 	body.rotation.y = yaw
 	body.set_meta("arena_id", props.size())
+	if kind == "bell":
+		body.set_meta("matter", "metal")     # (what it does to who is thrown into it: CrashWounds)
 	add_child(body)
 	layout.append([kind, body.transform])
 	var shape := CollisionShape3D.new()
@@ -75,7 +78,7 @@ func place(kind: String, foot: Vector3, yaw: float) -> void:
 		"glass": radius = Tuning.f("relics.shards_m")
 		"tomb", "bell": radius = Tuning.f("relics.guard_m")
 	var p := {"kind": kind, "body": body, "shape": shape, "foot": foot, "radius": radius, "view": null,
-		"state": READY, "due": 0.0, "tick": 0.0, "owner": -1, "blow": Vector3.ZERO, "face": 0.0, "duration": _duration(kind)}
+		"state": READY, "due": 0.0, "tick": 0.0, "owner": -1, "blow": Vector3.ZERO, "face": 0.0, "diver": null, "duration": _duration(kind)}
 	props.append(p)
 	if not _court.headless:
 		p.view = load("res://scripts/ordan/maps/relic_view.gd").new()
@@ -116,7 +119,10 @@ func _stage(p: Dictionary, state: int, due: float, owner: int) -> void:
 	if state != ACTIVE:
 		p.blow = Vector3.ZERO
 		p.face = 0.0
+		p.diver = null
 	if p.state == state:
+		if p.face > 0.0 and p.view != null:
+			p.view.print_face(p.face)     # (on a guest's screen: his head met it a moment after his hand rang it)
 		return
 	var old: int = p.state
 	p.state = state
@@ -210,23 +216,52 @@ func _slammed(f: Fighter, hit: Dictionary, thrower: int) -> void:
 	# The bell is round, whichever corner of its box a hand met first: what counts is how fast the man came towards its middle.
 	var into: Vector3 = ((p.foot as Vector3) - f.torso.global_position).slide(Vector3.UP).normalized()
 	p.blow = into * clampf(maxf((hit.get("incoming", Vector3.ZERO) as Vector3).dot(into), hit.speed), 0.0, BLOW_MAX)
-	p.face = _face_first(f, p.foot)
+	p.face = _face_first(f, p)
+	p.diver = f
 	if not contact(body, "telekinesis", -1):
 		p.blow = Vector3.ZERO
 		p.face = 0.0
+		p.diver = null
 		return
 	_match._log("body_bell", {"index": i, "slot": f.slot, "thrower": thrower, "speed": p.blow.length()})
 
 
-## Metres over the floor of his head, when it is what comes at the bell first (it leaves its print there, drawn only).
-## 0: he came with his back or his boots, or has no head.
-static func _face_first(f: Fighter, foot: Vector3) -> float:
-	if f.head == null or not is_instance_valid(f.head) or f.head.severed:
+## Metres over the floor of his head, when it truly is on the bronze and comes at it first (it leaves its print there, drawn
+## only). 0: his head met nothing, he came with his back or his boots, or he has no head.
+static func _face_first(f: Fighter, p: Dictionary) -> float:
+	if not is_instance_valid(f) or f.head == null or not is_instance_valid(f.head) or f.head.severed or not _head_on(f, p.body):
 		return 0.0
-	var head := (f.head.global_position - foot)
-	if head.slide(Vector3.UP).length() > (f.torso.global_position - foot).slide(Vector3.UP).length() - FACE_LEADS_M:
+	var head: Vector3 = f.head.global_position - (p.foot as Vector3)
+	if head.slide(Vector3.UP).length() > (f.torso.global_position - (p.foot as Vector3)).slide(Vector3.UP).length() - FACE_LEADS_M:
 		return 0.0
 	return clampf(head.y, 0.01, FACE_MAX)
+
+
+## Whether the solver has his head on `body` in this step.
+static func _head_on(f: Fighter, body: Object) -> bool:
+	for part: VoxelPart in f.parts:
+		if not is_instance_valid(part) or part.severed or part.missing or not part.is_inside_tree():
+			continue
+		var state := PhysicsServer3D.body_get_direct_state(part.get_rid())
+		if state == null:
+			continue
+		for i in state.get_contact_count():
+			var shape := state.get_contact_local_shape(i)
+			if state.get_contact_collider_object(i) == body and shape < PhysicsServer3D.body_get_shape_count(part.get_rid()) and part.host_part(shape) == f.head:
+				return true
+	return false
+
+
+## (The referee, every step.) His hand rang it; if his head comes after it into the bronze, its print is there too.
+func _late_face(p: Dictionary) -> void:
+	if p.diver == null:
+		return
+	if p.face > 0.0 or p.state != ACTIVE or p.due - _match.clock < p.duration - FACE_WAIT_S:
+		p.diver = null
+		return
+	p.face = _face_first(p.diver, p)
+	if p.face > 0.0 and p.view != null:
+		p.view.print_face(p.face)
 
 
 ## How hard a body met the bell, 0 (it only just rings) to 1.
@@ -367,6 +402,7 @@ func advance() -> void:
 	for p: Dictionary in props:
 		if p.state == READY or p.state == GROWN:
 			continue
+		_late_face(p)
 		if p.state == SPENT:
 			if now >= p.due and _match.opts.open_arena:
 				if p.kind == "glass" or _room_for(p, SIZES[p.kind]):

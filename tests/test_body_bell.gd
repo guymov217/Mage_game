@@ -22,6 +22,14 @@ func _room(count := 2, guest := false, more := {}) -> DuelMatch:
 	return m
 
 
+func _voxels(f: Fighter) -> int:
+	var n := 0
+	for part: VoxelPart in f.parts:
+		if is_instance_valid(part) and not part.severed and not part.missing:
+			n += part.alive.count(1)
+	return n
+
+
 func _stagger_mps() -> float:
 	return float(Tuning.arr("knockback.tier_dv")[1]) * Tuning.f("knockback.tier_edge_k")
 
@@ -243,6 +251,7 @@ func test_the_meter_counts_this_throw_once() -> void:
 		await Kit.steps(self, 1)
 		if m.wizard(1).f.state == "stand":
 			break
+	await Kit.steps(self, 110)         # (a moment is looked at for LOOK_S before it is written down)
 	var r: Dictionary = meter.report()
 	print("   ", r)
 	for what in ["grips", "throws", "slams", "bells_by_body", "falls"]:
@@ -311,6 +320,15 @@ func test_it_is_the_same_for_every_seat_and_every_bell() -> void:
 		var row: Array = Bells.rows(m, "body_bell")
 		if rang >= 0 and t.check(row.size() == 1 and row[0].slot == victim and row[0].thrower == seat, "his name, and his thrower's"):
 			speeds.append(float(row[0].speed))
+			var skin := _voxels(m.wizard(victim).f)
+			await Kit.steps(self, 24)
+			var marks: Array = m.court.knock.crash.log.filter(func(e): return e.f == m.wizard(victim).f and e.thing == p.body.get_instance_id())
+			var gone := 0
+			for e: Dictionary in marks:
+				gone += int(e.took)
+			print("   seat %d: %.2f m/s, %s, %d voxels at the bronze (all of him %d fewer), face %.2f m up" % [seat, row[0].speed, marks.map(func(e): return "%s %.1f m/s %d vox" % [e.part, e.speed, e.took]), gone, skin - _voxels(m.wizard(victim).f), p.face])
+			t.check(gone > 0 and marks.all(func(e): return e.kind == "metal"), "the bronze takes voxels where he met it")
+			t.check(marks.all(func(e): return e.at.distance_to(p.body.position + Vector3.UP * e.at.y) < 1.25), "at the bell and nowhere else")
 			steps.append(rang)
 			var up := await _toll(m, p, [seat])
 			t.check(float(up[seat]) > 2.0, "seat %d flies for it" % seat)
@@ -451,9 +469,9 @@ func test_a_face_is_left_in_the_bronze_by_a_head_only() -> void:
 	var f: Fighter = m.wizard(1).f
 	f.teleport(p.foot + Bells.inward(p) * 1.6, true)
 	await Kit.steps(self, 20)
-	t.eq(r._face_first(f, p.foot), 0.0, "upright, his head is no nearer than he is")
+	t.eq(r._face_first(f, p), 0.0, "upright, his head is no nearer than he is")
 	await Kit.close(self, m)
-	for face: float in [0.0, 1.05]:
+	for face: float in [0.0, 1.2, 1.45]:
 		var stand := Node3D.new()
 		add_child(stand)
 		stand.rotation.y = 0.7
@@ -475,7 +493,7 @@ func test_a_face_is_left_in_the_bronze_by_a_head_only() -> void:
 			for row: Array in Print._wrapped(here, face)._blocks:
 				box = AABB(row[0].origin, Vector3.ZERO) if box.size == Vector3.ZERO and box.position == Vector3.ZERO else box.expand(row[0].origin)
 			var mid := box.get_center()
-			t.check(mid.slide(Vector3.UP).normalized().dot(here) > 0.95 and mid.y > 1.0 and mid.y < 1.45 and box.size.y > 0.4, "on the side he came from: %s" % mid)
+			t.check(mid.slide(Vector3.UP).normalized().dot(here) > 0.95 and absf(mid.y - face) < 0.05 and box.size.y > 0.4, "on the side he came from, as high as his head was: %s" % mid)
 			t.check(mid.dot(here) > 0.25 and mid.dot(here) < 0.75, "on the bronze, not in the air before it: %.2f m out" % mid.dot(here))
 		view.change(2, 1)
 		t.eq(view._wreck.pieces.has("face"), face > 0.0, "and the plate with it falls out")
@@ -488,5 +506,8 @@ func test_a_harder_blow_is_louder() -> void:
 	var r: Variant = preload("res://scripts/ordan/maps/arena_relics.gd")
 	t.check(r.force(Vector3.RIGHT * 2.4) < 0.001 and r.force(Vector3.RIGHT * 12.0) == 1.0, "from the slam's threshold up")
 	t.check(r.force(Vector3.RIGHT * 5.0) > r.force(Vector3.RIGHT * 3.5), "more of it for more speed")
-	t.check(r.toll_db(Vector3.RIGHT * 6.5) - r.toll_db(Vector3.RIGHT * 2.6) >= 6.0, "a difference one can hear")
+	t.check(r.toll_db(Vector3.RIGHT * 10.0) - r.toll_db(Vector3.RIGHT * 4.6) >= 6.0, "a difference one can hear")
+	# As hard as a man is really thrown today (party.smash): the hardest throw is the loudest, and the middle is still under it.
+	var throw: Array = Tuning.value("party.smash").throw_mps
+	t.check(r.force(Vector3.RIGHT * float(throw[3])) == 1.0 and r.force(Vector3.RIGHT * 7.0) < 0.7 and r.force(Vector3.RIGHT * float(throw[2])) < 0.35, "light, middling and hardest are three")
 	t.eq(r.toll_db(Vector3.ZERO), 0.0, "a spell's toll is the old one")

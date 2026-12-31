@@ -19,8 +19,8 @@ const FACE := [
 	"...rrrrr..."]
 const TINT := {"r": ["ffd08a", 0.3], "d": ["8a4a28", 0.0], "k": ["26100e", 0.0]}
 const CELL := 0.042
-const LOW := 1.08          # he may come lower or higher: the plate has room between the lip and the crown only here
-const HIGH := 1.12
+const LOW := 1.12          # the middle of the plate is where his head was, between these: lower it would hang under the lip,
+const HIGH := 1.5          # higher over the crown (a head higher than that leaves its print at the bell's shoulder)
 
 
 ## On the shell, in the shell's own frame (its foot at the floor). `from`: the side he came from, flat. `up`: how high.
@@ -40,15 +40,22 @@ static func _wrapped(from: Vector3, up: float) -> Models:
 	kit._bell_shell()
 	var strips := kit._blocks.duplicate()
 	kit._blocks.clear()
+	var want := clampf(up, LOW, HIGH)
 	var aside := Vector3.UP.cross(from)
 	# The plate leans as the bell does between its lower and its upper edge, and lies on the outermost step under it.
-	var mid := Vector3.UP * clampf(up, LOW, HIGH)
+	# (Leaning, it comes out higher than the spot on the bell's axis it is measured from: that spot is moved down till it fits.)
+	var mid := Vector3.UP * want
 	var half := size().y * 0.5
-	var lean := (Vector3.UP * size().y + from * (_skin(strips, mid + Vector3.UP * half, from) - _skin(strips, mid - Vector3.UP * half, from))).normalized()
-	var out := aside.cross(lean)
+	var lean := Vector3.UP
+	var out := from
 	var proud := 0.0
-	for k in range(-6, 7):
-		proud = maxf(proud, _skin(strips, mid + lean * (half * k / 6.0), out))
+	for turn in 6:
+		lean = (Vector3.UP * size().y + from * (_skin(strips, Vector3.UP * (want + half), from) - _skin(strips, Vector3.UP * (want - half), from))).normalized()
+		out = aside.cross(lean)
+		proud = 0.0
+		for k in range(-6, 7):
+			proud = maxf(proud, _skin(strips, mid + lean * (half * k / 6.0), out))
+		mid = Vector3.UP * (want - out.y * (proud - 0.02))
 	_cells(func(u: float, v: float, tint: Array):
 		kit._box(mid + aside * u + lean * v + out * (proud - 0.02), Vector3(CELL, CELL, 0.09), tint[0], tint[1], 0.0, Basis(aside, lean, out)))
 	return kit

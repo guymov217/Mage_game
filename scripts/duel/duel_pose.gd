@@ -410,7 +410,9 @@ func _parts(f: Fighter, a: PackedFloat32Array, scars: PackedInt32Array) -> void:
 			# A previous count may include wounds not yet painted. Restore the
 			# actual mesh count before remove_voxels updates the collision shape.
 			p.alive_count = p.alive.size() - p.dead_voxels().size()
+			var fresh := PackedInt32Array(cuts[i].filter(func(v: int) -> bool: return v < p.alive.size() and p.alive[v]))
 			p.remove_voxels(cuts[i], true, false)
+			ClothLayer.open_over(f, p, fresh)
 		# A large wound can take several packets to paint. The verdict and
 		# HUD use the exact count immediately, even after a lost packet.
 		p.alive_count = int(a[j + 8])

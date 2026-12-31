@@ -2,6 +2,7 @@ extends RefCounted
 ## Social rooms only. The referee reads normal player aim when the grip
 ## expires. No client chooses a victim, a force or a collision point.
 const Rules := preload("res://scripts/duel/party_rules.gd")
+const Smash := preload("res://scripts/duel/party_smash.gd")
 const FURNITURE := &"party_furniture"
 
 
@@ -28,7 +29,7 @@ static func aimed(m: DuelMatch, slot: int, strength: float) -> Vector3:
 	# A high aim makes a lob. The normal per-wizard speed cap still applies.
 	var look: Vector3 = m.cams[slot].look_dir()
 	var lift := clampf(look.y + 0.25, -0.22, 0.58)
-	var speed := clampf(4.0 + 0.5 * strength, 4.6, 7.0)
+	var speed := Smash.speed(strength) if Smash.on() else clampf(4.0 + 0.5 * strength, 4.6, 7.0)
 	return (Rules.facing(m, slot) + Vector3.UP * lift).normalized() * speed
 
 
@@ -120,28 +121,42 @@ static func bearing(f: Fighter, prop: Node3D, incoming: Vector3) -> float:
 	if way.length() < 0.1:
 		return 1.0
 	var side := way.normalized().cross(Vector3.UP)
-	var lo := INF
-	var hi := -INF
-	for cs: Node in prop.get_children():
-		if cs is CollisionShape3D and (cs as CollisionShape3D).shape is BoxShape3D:   # (its timber; the crockery's hulls are none of it)
-			var half: Vector3 = ((cs as CollisionShape3D).shape as BoxShape3D).size * 0.5
-			var b := (cs as CollisionShape3D).global_basis
-			var mid := (cs as CollisionShape3D).global_position.dot(side)
-			var r := absf(b.x.dot(side)) * half.x + absf(b.y.dot(side)) * half.y + absf(b.z.dot(side)) * half.z
-			lo = minf(lo, mid - r)
-			hi = maxf(hi, mid + r)
-	if lo > hi:
+	var wide := _timber(prop, side)
+	if wide.x > wide.y:
 		return 1.0
 	var at := Knockback.com(f).dot(side)
 	var c := Tuning.arr("party.furniture_clip")
-	return lerpf(1.0, float(c[2]), smoothstep(float(c[0]), float(c[1]), maxf(lo - at, at - hi)))
+	return lerpf(1.0, float(c[2]), smoothstep(float(c[0]), float(c[1]), maxf(wide.x - at, at - wide.y)))
+
+
+## From where to where a piece's timber reaches along `axis` (the crockery's hulls are none of it).
+static func _timber(prop: Node3D, axis: Vector3) -> Vector2:
+	var span := Vector2(INF, -INF)
+	for cs: Node in prop.get_children():
+		if cs is CollisionShape3D and (cs as CollisionShape3D).shape is BoxShape3D:
+			var half: Vector3 = ((cs as CollisionShape3D).shape as BoxShape3D).size * 0.5
+			var b := (cs as CollisionShape3D).global_basis
+			var mid := (cs as CollisionShape3D).global_position.dot(axis)
+			var r := absf(b.x.dot(axis)) * half.x + absf(b.y.dot(axis)) * half.y + absf(b.z.dot(axis)) * half.z
+			span = Vector2(minf(span.x, mid - r), maxf(span.y, mid + r))
+	return span
+
+
+## Only a foot or a hand has met it so far (the awning over a stall, a table's lip): the man himself is still before it and
+## flies into it.
+static func still_coming(f: Fighter, prop: Node3D, incoming: Vector3) -> bool:
+	var way := Vector3(incoming.x, 0, incoming.z).normalized()
+	var deep := _timber(prop, way)   # (its awning reaches out over him: as far as the middle of it he is still before it)
+	return Knockback.com_velocity(f).dot(way) > Tuning.f("party.furniture_min_mps") and bearing(f, prop, incoming) > 0.9 \
+		and Knockback.com(f).dot(way) < (deep.x + deep.y) * 0.5
 
 
 ## A thrown wizard meets a table or a cabinet. The blow is the speed he went
 ## INTO the face with, at the solver's own point: a brush along it is none.
 ## A shin on the edge comes a step or two before the man: a first touch that
-## does not break it is held for `party.furniture_touch_s`, and the squarest
-## one of that moment is the blow. One blow a flight for each piece.
+## does not break it is held for `party.furniture_touch_s`, and as long as
+## the man himself is still on his way into it (furniture_wait_s at most),
+## and the squarest one is the blow. One blow a flight for each piece.
 ## `known`: this flight's register, prop id -> true (struck) or its open touch.
 ## Returns the contact with "J" and "smashed" once it is struck, else {}.
 static func meet_furniture(f: Fighter, incoming: Vector3, known: Dictionary, dt: float) -> Dictionary:
@@ -172,7 +187,8 @@ static func meet_furniture(f: Fighter, incoming: Vector3, known: Dictionary, dt:
 		if prop == null or prop.broken:
 			known[id] = true
 			return {}
-		if float(blow.t) > 0.0 and float(blow.J) * float(blow.J) * Breakable.DAMAGE_K < prop.hp:
+		var soft := float(blow.J) * float(blow.J) * Breakable.DAMAGE_K < prop.hp
+		if soft and (float(blow.t) > 0.0 or (float(blow.t) > -Tuning.f("party.furniture_wait_s") and still_coming(f, prop, blow.incoming))):
 			continue
 		known[id] = true
 		prop.struck(blow.at, blow.J, (blow.incoming as Vector3).normalized())
@@ -189,9 +205,9 @@ static func open_touch(known: Dictionary) -> bool:
 ## The solver stopped him against a table that is no longer there. Give back
 ## what the wood did not take: all he had along the face, a share of what he
 ## had into it. Never more than he came with, so nothing pulls him anywhere.
-static func carry_on(f: Fighter, incoming: Vector3, normal: Vector3) -> Vector3:
+static func carry_on(f: Fighter, incoming: Vector3, normal: Vector3, share: float) -> Vector3:
 	var into := maxf(0.0, -incoming.dot(normal))
-	var way := incoming + normal * into * (1.0 - Tuning.f("party.furniture_carry"))
+	var way := incoming + normal * into * (1.0 - share)
 	var push := way - Knockback.com_velocity(f)
 	for p: VoxelPart in f.parts:
 		if is_instance_valid(p) and not p.severed:
@@ -203,7 +219,7 @@ static func carry_on(f: Fighter, incoming: Vector3, normal: Vector3) -> Vector3:
 ## still owns the rise. A wall touch in midair is not a landing.
 ## Down on the floor after a throw. Where party.fun lie_there is on he lies in what he broke for a moment, counted from here
 ## and not from the throw; `gone`: how long he has been helpless already, for the one cap on all of it (party.lie_there).
-static func recover(f: Fighter, gone := 0.0) -> bool:
+static func recover(f: Fighter, gone := 0.0, smash := false) -> bool:
 	if not f.alive or f.limp or f.state != "down" or not f.can_stand() or is_instance_valid(f.grabbed_by):
 		return false
 	if f.torso.global_position.y - f.ground_level > Tuning.f("court.practice_landed_m") * f.S \
@@ -211,7 +227,7 @@ static func recover(f: Fighter, gone := 0.0) -> bool:
 		return false
 	f.help_up()
 	if Rules.gag("lie_there"):
-		var lie := Tuning.arr("party.lie_there")
+		var lie: Array = Smash.cfg().lie_s if smash else Tuning.arr("party.lie_there")   # (a longer way to fall: never longer on the floor)
 		f.down_timer = clampf(float(lie[1]) - gone, Tuning.f("court.practice_rest_s"), float(lie[0]))
 	else:
 		f.down_timer = minf(f.down_timer, Tuning.f("court.practice_rest_s"))

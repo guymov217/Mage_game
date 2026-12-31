@@ -187,9 +187,12 @@ func _play(q: int) -> void:
 				# The throw goes the way he looks, so he swings his view along his friend's line to the bell.
 				var way: Vector3 = (p.foot - m.wizard(1).f.torso.global_position).slide(Vector3.UP).normalized()
 				_turn(q, ci.cam.global_position + way * 9.0 + Vector3.DOWN * 0.4)
-			elif rung and take == "side" and m.clock > rang_at + 0.95 and p.state == 1:
-				# (It dawns on him, too late.)
-				_run_off(q, (n - s * 0.2).normalized(), INF)
+			elif rung and take == "side" and p.state == 1:
+				# (Pleased with himself, he comes nearer to look at the face in the bronze.)
+				_turn(q, p.foot + n * 0.4 + Vector3.UP * 1.3, 300.0)
+				var way: Vector3 = (p.foot + n * 0.75 - s * 1.15 - me.torso.global_position).slide(Vector3.UP)
+				ci.move_axis = Vector2(way.normalized().dot(ci.cam.flat_right()), way.normalized().dot(ci.cam.flat_forward())) * 0.8 \
+						if m.clock > rang_at + 0.3 and way.length() > 0.2 else Vector2.ZERO
 			elif rung and take == "side" and p.state == 2:
 				ci.move_axis = Vector2.ZERO
 				if m.clock > rang_at + 2.1:
@@ -261,12 +264,23 @@ func _look(dt: float) -> void:
 	if take == "side":
 		eye = foot + n * 1.45 + s * 4.7 + Vector3.UP * 1.5
 		spot = foot + n * 1.15 + Vector3.UP * 1.12
-		cam.fov = 41.0
+		if rang_at == INF:
+			cam.fov = 41.0
 		if _let_go < INF:
 			# Nearer for the blow, and round to the side he hits: his head, the bronze and what stays in it.
 			quick = 5.0
 			eye = foot + n * 3.3 + s * 2.5 + Vector3.UP * 1.45
 			spot = foot + n * 0.8 + Vector3.UP * 1.0
+		var burst := rang_at + Tuning.f("relics.guard_s")
+		if m.clock > rang_at + 0.75 and m.clock < burst + 1.7:
+			# Back and up: both of them and the bell in the picture until the thrower is down again.
+			quick = 5.0
+			eye = foot + n * 3.1 + s * 3.7 + Vector3.UP * 1.7
+			spot = foot + n * 0.75 - s * 0.5 + Vector3.UP * 1.6
+			cam.fov = lerpf(cam.fov, 54.0, 1.0 - exp(-5.0 * dt))
+		elif m.clock >= burst + 1.7:
+			quick = 2.5
+			cam.fov = lerpf(cam.fov, 41.0, 1.0 - exp(-2.5 * dt))
 	if take == "bell":
 		# The same seconds from the middle of the square, low: whoever flies crosses the sky.
 		eye = foot + n * 6.6 - s * 1.3 + Vector3.UP * 1.0
