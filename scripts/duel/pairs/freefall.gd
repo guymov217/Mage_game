@@ -13,6 +13,8 @@ const AREA := ["burst", "nova", "wall", "raise"]
 var wells := []
 var falling := []
 var settling := []                   # who left the line of the fall: he comes down gently {f, t}
+var folding := []                    # who has just struck the stone: his limbs give under him {f, t, broken}
+var spat := []                       # a hat that came back out of the far mouth and may lie on him a while {n, hat, f, t, still, mask}
 var holes := []                      # every passage of this cast that is still drawn
 var kept := []                       # what fell off him and waits over the far mouth {n, hole, f, at, mask, hat}
 var jet := {}
@@ -35,7 +37,7 @@ func release_look() -> Dictionary:
 
 func busy() -> bool:
 	holes = holes.filter(func(p): return is_instance_valid(p) and not p.is_queued_for_deletion())
-	return not wells.is_empty() or not falling.is_empty() or not settling.is_empty() or not kept.is_empty() or not holes.is_empty() or _answer >= 0
+	return not wells.is_empty() or not falling.is_empty() or not settling.is_empty() or not kept.is_empty() or not folding.is_empty() or not spat.is_empty() or not holes.is_empty() or _answer >= 0
 
 
 func _mark(at: Vector3, radius: float, k: float, span: float) -> void:
@@ -151,7 +153,9 @@ func _write(dt: float) -> void:
 
 func work(dt: float) -> void:
 	_settle(dt)
+	_fold(dt)
 	_give_back()
+	_lie_on_him(dt)
 	if retired:
 		return
 	_write(dt)
@@ -267,6 +271,14 @@ func _begin(w: Dictionary, f: Fighter) -> void:
 	var flight := {"f": f, "w": w, "base": base, "y": f.torso.global_position.y, "passes": 0,
 		"speed": float(cfg.drop_mps), "start": age, "soft": bool(w.soft), "last": bool(w.soft), "stuck": 0,
 		"run": run, "tip": run.length() > float(cfg.tip_mps), "brushed": 0}
+	# A raised Ward holds the floor under him: the slabs ram shut again, the Ward pays for it and he is only jolted.
+	var pane := null if f is Creature else DuelWard.of_fighter(f)
+	if pane != null and pane.up:
+		DuelWard.take(f, Tuning.f("defense.ward_area_cost"), Vector3(f.torso.global_position.x, w.at.y + 0.1, f.torso.global_position.z), "space")
+		note("floor_held", f)
+		_land(flight, float(cfg.soft_k))
+		_shut_empty(w)
+		return
 	var permitted := not Knockback.guarded(f) and f.state == "stand" and f.holding == null and not is_instance_valid(f.grabbed_by)
 	if f is Creature:
 		permitted = not (f as Creature).boss and float(home.room.yields(f)) > 0.0 and not (f as Creature).reactor().guarded()
@@ -540,6 +552,7 @@ func _meet_the_floor(drop: Dictionary, low: Vector3) -> void:
 		h.set_meta(&"school_trial", true)
 		h.set_meta(&"heavy", float(cfg.land_heavy))
 		eats(h, float(deep[i]) * sqrt(k * minf(spec.power, 1.0)))
+	_leg_gives(met, speed, k, at)
 	# His boots stop. The rest of him does not know it yet, and folds down over them.
 	for body: RigidBody3D in Path.limbs(f):
 		var up := clampf((body.global_position.y - at.y) / 1.5, 0.0, 1.0)
@@ -550,9 +563,65 @@ func _meet_the_floor(drop: Dictionary, low: Vector3) -> void:
 	f.fall(maxf(float(cfg.down_s), float(cfg.limit_s) + float(cfg.down_s) - (age - float(drop.start))))
 	note("landed", speed)
 	note("landed_on", String(met[0].part_name) if not met.is_empty() else "")
+	folding.append({"f": f, "t": 0.0, "tip": drop.tip})
 	w.hole.struck(at, clampf(speed / float(cfg.fall_cap_mps), 0.3, 1.0) * lerpf(0.7, 1.0, k))
 	w["cough"] = age + float(cfg.keep_wait_s)
 	_break_floor(at, speed, k)
+
+
+## A clean fall at full weight breaks the leg he lands on (a lighter form cracks it). Never the second leg of a man whose
+## other one is gone: he can always get up. The wound is open and wets the stone.
+func _leg_gives(met: Array, speed: float, k: float, at: Vector3) -> void:
+	if met.is_empty() or speed < float(cfg.break_mps):
+		return
+	var first: VoxelPart = met[0]
+	var f: Fighter = first.fighter
+	for i in mini(2, met.size()):
+		(met[i] as VoxelPart).bleed += float(cfg.land_bleed) * k * (1.0 if i == 0 else 0.4)
+	if String(first.part_name).begins_with("shin"):
+		var other := "R" if String(first.part_name).ends_with("L") else "L"
+		var level := 2 if k >= float(cfg.break_k) and f.leg_func(other) > 0.3 else 1
+		if first.fracture < level:
+			f._fracture(first, Vector3(0.0, first.half_ext.y * 0.1, 0.0), budget, {}, level, Vector3.UP)
+			note("leg_broken" if level == 2 else "leg_cracked", String(first.part_name))
+			cue("bone_crack", at)
+	splash(at + UP * 0.12, UP, 18, 2.8, 0.045, Art.BLOOD, 0.0)
+	for i in 5:
+		var a := cast_id * 1.7 + i * 2.39996
+		home.scar.mark(at + Vector3(cos(a), 0.0, sin(a)) * 0.16 * i + UP * 0.03, 0.26 - 0.03 * i, "blood")
+	if is_instance_valid(Fx.current):
+		Fx.current.blood_at(at, 0.9 * k)
+
+
+## For a moment after the blow his limbs give: he goes down on his knees, a little apart, and his arms fly aside, so that he
+## lies as a man lies and not tied in a knot (his own shins under his chest kept him from getting up again), his face free.
+func _fold(dt: float) -> void:
+	for q: Dictionary in folding.duplicate():
+		q.t += dt
+		var f: Fighter = q.f if is_instance_valid(q.f) else null
+		if f == null or not f.alive or not is_instance_valid(f.torso) or f.state != "down" or q.t > float(cfg.fold_s) or is_instance_valid(f.grabbed_by):
+			folding.erase(q)
+			continue
+		var turn := f.torso.global_transform.basis
+		var side := turn.x.slide(UP).normalized()
+		var fwd := turn.z.slide(UP).normalized()
+		if turn.y.y < 0.35:
+			side = turn.x.normalized()
+			fwd = turn.z.normalized()
+		var rate := minf(1.0, dt * 22.0)
+		for p: VoxelPart in f.parts:
+			if not is_instance_valid(p) or p.severed or p.freeze:
+				continue
+			var n := String(p.part_name)
+			var s := signf((p.global_position - f.torso.global_position).dot(side) + 0.0001)
+			if n.begins_with("upperArm"):
+				_turn(p, (side * s + fwd * 0.25 - turn.y * 0.45).normalized(), 15.0, rate)
+			elif n.begins_with("forearm"):
+				_turn(p, (side * s * 0.8 + fwd * 0.55 - turn.y * 0.5).normalized(), 15.0, rate)
+			elif not q.tip and n.begins_with("thigh"):
+				_turn(p, (fwd * 0.75 + side * s * 0.3 - turn.y * 0.6).normalized(), 12.0, rate)
+			elif not q.tip and n.begins_with("shin"):
+				_turn(p, (-fwd * 0.8 + side * s * 0.12 - turn.y * 0.6).normalized(), 12.0, rate)
 
 
 ## Whoever comes down on his boots: the one that is lower, the other, the knees. Whoever came round: shoulder, back, hip.
@@ -703,6 +772,8 @@ func _give_back() -> void:
 				_drop_kept(q)
 				if is_instance_valid(q.hat):
 					q.hat.airy = false       # (spat out, not blown off: it comes down on him, it does not sail)
+					_touch_him(q, true)
+					spat.append({"n": n, "hat": q.hat, "f": q.f, "t": 0.0, "still": 0.0, "mask": int(q.mask), "airy": q.airy})
 				kept.erase(q)
 				some = true
 		if some:
@@ -712,6 +783,46 @@ func _give_back() -> void:
 		w.hole.shut(0.42 if some else 0.12, true, Passage.FAR)
 		w["snap"] = true
 		_snap_later(w.hole, 0.42 if some else 0.12)
+
+
+## His own hat meets him again: it lands on him and lies there until he shakes it off. (A hat that merely flew off never
+## touches its wearer: WizardHat._clear_wearer.)
+static func _touch_him(q: Dictionary, on: bool) -> void:
+	var n: RigidBody3D = q.n
+	n.collision_mask = int(q.mask) | (VoxelPart.LAYER_BODY if on else 0)
+	if not is_instance_valid(q.f):
+		return
+	for p: VoxelPart in (q.f as Fighter).parts:
+		if is_instance_valid(p):
+			if on:
+				n.remove_collision_exception_with(p)
+			else:
+				n.add_collision_exception_with(p)
+
+
+func _lie_on_him(dt: float) -> void:
+	for q: Dictionary in spat.duplicate():
+		if not is_instance_valid(q.n):
+			spat.erase(q)
+			continue
+		var n: RigidBody3D = q.n
+		var f: Fighter = q.f if is_instance_valid(q.f) else null
+		q.t += dt
+		if f == null or not is_instance_valid(f.head) or f.head.severed or q.t > float(cfg.hat_on_s):
+			_touch_him(q, false)
+			if is_instance_valid(q.hat):
+				q.hat.airy = q.airy
+			spat.erase(q)
+			continue
+		var v := n.linear_velocity
+		var off := f.head.global_position - n.global_transform * (n.get_meta(&"middle", Vector3.ZERO) as Vector3)
+		if v.y < -1.0 and off.y < -0.05:
+			# (It comes out over the place where he lies, and he is still sinking: it goes down onto his head, not past it.)
+			var left := maxf(0.05, absf(off.y) / absf(v.y))
+			n.linear_velocity += ((off.slide(UP) / left).limit_length(3.0) - v.slide(UP)) * minf(1.0, dt * 14.0)
+			n.angular_velocity = n.angular_velocity.lerp(n.global_transform.basis.y.cross(UP) * 8.0, minf(1.0, dt * 10.0))
+		elif not told.has("hat_on_him") and v.y > -1.0 and absf(off.y) < 0.6 and off.slide(UP).length() < 0.6:
+			note("hat_on_him")
 
 
 func _snap_later(hole: Node3D, seconds: float) -> void:
@@ -976,6 +1087,7 @@ func retire() -> void:
 		if is_instance_valid(q.n):
 			_drop_kept(q)
 	kept.clear()
+	_drop_spat()
 	wells.clear()
 	for p: Variant in holes:
 		if is_instance_valid(p):
@@ -997,7 +1109,17 @@ func _exit_tree() -> void:
 		if is_instance_valid(q.n):
 			_drop_kept(q)
 	kept.clear()
+	_drop_spat()
 	super()
+
+
+func _drop_spat() -> void:
+	for q: Dictionary in spat:
+		if is_instance_valid(q.n):
+			_touch_him(q, false)
+			if is_instance_valid(q.hat):
+				q.hat.airy = q.airy
+	spat.clear()
 
 
 func paint(out: Array) -> void:

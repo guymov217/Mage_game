@@ -27,10 +27,13 @@ uniform vec3 seam = vec3(0.033, 1.0, 0.68);
 uniform vec3 deep = vec3(0.002, 0.013, 0.02);
 uniform vec3 far_light = vec3(0.10, 0.42, 0.42);
 uniform vec4 isle[3];                // solid stone under whoever the hole does not take (x, z, radius, on)
-uniform int bodies = 0;
-uniform vec4 body_a[24];
-uniform vec4 body_b[24];
-uniform vec4 body_c[24];
+uniform vec4 body_a[40];
+uniform vec4 body_b[40];
+uniform vec4 body_c[40];
+uniform vec4 copy_ball[4];           // who is there, whole: a ball round each of his pictures,
+uniform vec4 copy_rows[4];           // and which rows are his (from, to)
+uniform int copies = 0;
+uniform vec4 plug[4];                // seen from above, the broken lid that hides where he is cut (x, z, radius, on)
 
 varying vec3 at;
 varying vec3 eye;
@@ -132,6 +135,14 @@ void fragment() {
 		if (e0 > 1.02 * max(jaw[int(k0.g * 16.0 + 0.5)], 0.98)) {
 			discard;
 		}
+		// (One looks down through it: only round him who is passing just now does a piece of it still stand.)
+		bool held = false;
+		for (int i = 0; i < 4; i++) {
+			held = held || (plug[i].w > 0.5 && distance((floor(at.xz / cell) + 0.5) * cell, plug[i].xy) < plug[i].z * (0.9 + 0.2 * k0.b));
+		}
+		if (!held && e0 < 0.94) {
+			discard;
+		}
 		col = mix(soil, stone_a, step(0.6, k0.b)) * (0.6 + 0.6 * k0.b);
 		n = vec3(0.0, -1.0, 0.0);
 	} else if (shut) {
@@ -229,23 +240,30 @@ void fragment() {
 			ao = 0.5;
 		}
 		// Who has gone in already goes on falling there.
-		float best = t_m;
-		for (int i = 0; i < bodies; i++) {
+		// (Where the hole has no far side of its own, the cheap one, he is seen all the way.)
+		float best = !hit && through_m < 1.5 ? 1e6 : t_m;
+		for (int k = 0; k < copies; k++) {
+		vec3 oc = copy_ball[k].xyz - at;
+		float along = dot(oc, rd);
+		if (dot(oc, oc) - along * along > copy_ball[k].w * copy_ball[k].w) {
+			continue;
+		}
+		for (int i = int(copy_rows[k].x); i < int(copy_rows[k].y); i++) {
 			vec3 nb;
 			float tb = limb(at, rd, body_a[i].xyz, body_b[i].xyz, body_a[i].w, body_b[i].w, nb);
 			if (tb > 0.0 && tb < best) {
 				vec3 hb = at + rd * tb;
 				best = tb;
-				vec3 cq = floor(hb / 0.055);
+				vec3 cq = floor(hb / 0.0275);
 				float hh = hash(cq);
-				// (the light of his cells, faceted like his own)
-				vec3 an = abs(nb);
-				n = an.y > max(an.x, an.z) ? vec3(0.0, sign(nb.y), 0.0) : (an.x > an.z ? vec3(sign(nb.x), 0.0, 0.0) : vec3(0.0, 0.0, sign(nb.z)));
+				// (round like his own cloth, in cells as small as his own: each turned a little its own way)
+				n = normalize(nb + 0.34 * (vec3(hh, hash(cq + 7.0), hash(cq + 13.0)) - 0.5));
 				float sink = clamp(-hb.y / 3.0, 0.0, 1.0);
-				col = body_c[i].rgb * (0.8 + 0.35 * hh) * mix(1.0, 0.45, sink);
-				lit = col * (0.10 + 0.10 * abs(an.x)) + seam * 0.010 * glow;
+				col = body_c[i].rgb * (0.86 + 0.24 * hh) * mix(1.0, 0.45, sink);
+				lit = col * 0.12 + seam * 0.010 * glow;
 				ao = 1.0;
 			}
+		}
 		}
 	}
 	ALBEDO = col;

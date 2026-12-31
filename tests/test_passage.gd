@@ -131,3 +131,18 @@ func test_the_same_cast_ends_the_same_twice() -> void:
 			await Kit.steps(self, HZ)
 		await Kit.close(self, m)
 	t.check(ends.size() == 2 and str(ends[0][0]) == str(ends[1][0]) and ends[0][1].distance_to(ends[1][1]) < 0.03, "%s and %s" % [ends.front(), ends.back()])
+
+
+## What has gone in is drawn on in the shaft, on every setting: the whole of him, dressed, and both his pictures fit in one mouth.
+func test_who_has_gone_in_is_a_whole_man_there_too() -> void:
+	var m := await duel()
+	var f := m.wizard(1).f
+	var rows: Array = Passage._man(f, f.torso.global_position)
+	t.check(rows.size() >= 14 and rows.size() * 2 <= Passage.Art.MOST, "%d limbs" % rows.size())
+	var box := AABB(rows[0][0], Vector3.ZERO)
+	for row: Array in rows:
+		box = box.expand(row[0]).expand(row[1])
+	t.check(box.size.y > 1.6 and box.size.y < 2.6 and box.size.x < 2.2 and box.size.z < 2.2, "as tall as he is: %s" % box.size)
+	var skin := rows.filter(func(row): return (row[3] as Color).is_equal_approx(WizardLook.skin_color(m.wizard(1))))
+	t.check(skin.size() >= 3, "a face and two hands")
+	await Kit.close(self, m)

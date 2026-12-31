@@ -84,6 +84,9 @@ func _one(id: String, case_: String, s: int) -> void:
 	var fell := -1.0
 	var up := -1.0
 	var at_1s := 0
+	var back := 0                    # how often he sank down again before he stood
+	var was := ""
+	var dumped := false
 	for i in 12 * HZ:
 		if i == int(0.9 * HZ):
 			m.inputs[1].move_axis = Vector2.ZERO
@@ -92,6 +95,12 @@ func _one(id: String, case_: String, s: int) -> void:
 			row.part_low = _lowest(f)
 		if fell >= 0.0 and up < 0.0 and f.state == "stand":
 			up = i / 120.0
+		if fell >= 0.0 and up < 0.0 and was == "rising" and f.state == "down":
+			back += 1
+		was = f.state
+		if _env("TRACE", "") != "" and f.state == "rising" and f.rise_stall > 0.3 and not dumped:
+			dumped = true
+			_dump(f)
 		if i == int(3.5 * HZ):
 			at_1s = v0 - _voxels(f)
 		if not f.alive:
@@ -99,6 +108,14 @@ func _one(id: String, case_: String, s: int) -> void:
 		if not f.alive or not is_instance_valid(m) or m.phase != "fight":
 			break
 		await Kit.steps(self, 1)
+	# How he goes with that leg: two seconds forward, as fast as he can.
+	if f.alive and f.state == "stand" and _env("GAIT", "") != "":
+		var from := f.torso.global_position
+		m.inputs[1].move_axis = Vector2(0, -1)
+		await Kit.steps(self, 2 * HZ)
+		m.inputs[1].move_axis = Vector2.ZERO
+		row.walked = snappedf((f.torso.global_position - from).slide(UP).length(), 0.01)
+		row.after = f.state
 	row.passes = told.get("passes", 0)
 	row.speeds = speeds
 	row.landed = snappedf(float(told.get("landed", 0.0)), 0.1)
@@ -109,6 +126,7 @@ func _one(id: String, case_: String, s: int) -> void:
 	row.cloth = _cloth(f) - c0
 	row.fell = snappedf(fell, 0.01)
 	row.up = snappedf(up, 0.01)
+	row.back = back
 	row.blood = snappedf(f.blood, 0.1)
 	row.alive = f.alive
 	row.broken = f.parts.filter(func(p): return is_instance_valid(p) and p.fracture > 0).map(func(p): return "%s:%d" % [p.part_name, p.fracture])
@@ -124,3 +142,19 @@ func _lowest(f: Fighter) -> String:
 		if is_instance_valid(p) and not p.severed and p.global_position.y < low.global_position.y:
 			low = p
 	return String(low.part_name)
+
+
+## What holds a man who has finished rising and is not up.
+func _dump(f: Fighter) -> void:
+	print("STALL tilt ", snappedf(f.torso.global_basis.y.angle_to(UP), 0.01), " y ", snappedf(f.torso.global_position.y, 0.01), " legs ", snappedf(f.leg_func("L"), 0.01), " ", snappedf(f.leg_func("R"), 0.01))
+	for p: VoxelPart in f.parts:
+		if p.severed:
+			continue
+		var on := []
+		var st := PhysicsServer3D.body_get_direct_state(p.get_rid())
+		for i in st.get_contact_count():
+			var o := st.get_contact_collider_object(i)
+			var n: String = String(o.part_name) if o is VoxelPart else String(o.name) if o is Node else "?"
+			if n not in on:
+				on.append(n)
+		print("STALL   ", p.part_name, " at ", (p.global_position - f.torso.global_position).snappedf(0.01), " y ", p.global_basis.y.snappedf(0.01), " on ", on)

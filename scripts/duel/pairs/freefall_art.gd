@@ -6,6 +6,7 @@ const MINT := Color("a6fff0")
 const JADE := Color("1fefcc")
 const DEEP := Color("08505a")
 const DARK := Color("171428")
+const BLOOD := [Color("8c1216"), Color("b3181c"), Color("5a0a0d")]
 const LIFT := Color("b98cff")
 const SLATE := [Color("272139"), Color("483963"), Color("886aa0"), Color("423751")]
 
