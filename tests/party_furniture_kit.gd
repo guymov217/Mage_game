@@ -53,8 +53,8 @@ func _paired(f: Fighter, wall: Object, at: Vector3) -> String:
 
 
 ## The rival stands at `stand`, a Telekinesis Bolt from 1.8 m on his `back` side lifts him, and in the grip the thrower's
-## camera turns to `yaw` (0 = +Z, PI/2 = +X) and `pitch` (up: a lob). Follows him until he stands (at most `ticks`). A row of what was seen.
-func _throw(m: DuelMatch, prop: Breakable, stand: Vector3, yaw: float, back := Vector3.BACK, ticks := 420, pitch := 0.0) -> Dictionary:
+## camera turns to `yaw` (0 = +Z, PI/2 = +X) and `pitch` (up: a lob). Follows him until he stands (at most `ticks`: he lies in it a moment first). A row of what was seen.
+func _throw(m: DuelMatch, prop: Breakable, stand: Vector3, yaw: float, back := Vector3.BACK, ticks := 620, pitch := 0.0) -> Dictionary:
 	var knock: Knockback = m.court.knock
 	var f := m.wizard(1).f
 	var model := prop.model

@@ -35,14 +35,20 @@ func _fair(arena: String) -> void:
 		var all := _all(m)
 		var name_ := "%s for %d: " % [arena, n]
 		t.check(all.size() >= mini(n, 4), name_ + "%d pieces" % all.size())
-		var seen := []
+		# Of each kind that stands there, the nearest is as far from every seat.
+		var kinds := {}
+		for b: Breakable in all:
+			kinds[b.model] = []
+		var first := []
 		for p: Marker3D in m.court.spawns:
-			var near := all.map(func(b): return snappedf(Vector2(b.position.x - p.position.x, b.position.z - p.position.z).length(), 0.05))
-			near.sort()
-			seen.append(near[0])
-			t.check(near[0] > 2.2 and near[0] < (8.5 if arena == "library" else 5.0), name_ + "room round the start, and yet within a throw of it: %.2f" % near[0])
-		if arena != "library":
-			t.check(absf(float(seen.max()) - float(seen.min())) < 0.11, name_ + "the same for every seat: " + str(seen))
+			for kind: String in kinds:
+				var near := all.filter(func(b): return b.model == kind).map(func(b): return Vector2(b.position.x - p.position.x, b.position.z - p.position.z).length())
+				kinds[kind].append(snappedf(near.min(), 0.01))
+			first.append(kinds.values().map(func(row): return row[-1]).min())
+			t.check(first[-1] > 2.2 and first[-1] < 5.0, name_ + "room round the start, and yet within a throw of it: %.2f" % first[-1])
+		print("   ", name_, kinds)
+		for kind: String in kinds:
+			t.check(float(kinds[kind].max()) - float(kinds[kind].min()) < 0.11, name_ + "%s as far from every seat: %s" % [kind, kinds[kind]])
 		var space := m.court.get_world_3d().direct_space_state
 		for b: Breakable in all:
 			for cs: Node in b.get_children():
@@ -95,7 +101,7 @@ func test_fair_places_among_graves_and_bells() -> void:
 func _through(m: DuelMatch, model: String, stand: Vector3, over: String, last: String, pitch := 0.0) -> Dictionary:
 	var b := _near(m, model, stand)
 	var way := (b.position - stand).slide(Vector3.UP).normalized()
-	var row := await _throw(m, b, stand, atan2(way.x, way.z), -way, 420, pitch)
+	var row := await _throw(m, b, stand, atan2(way.x, way.z), -way, 620, pitch)
 	if not t.check(row.gripped and row.has("mess"), model + ": lifted, and through it"):
 		return row
 	t.check(row.flight_hits.size() == 1 and row.flight_hits[0].broken, model + ": one blow, and it gives way: " + str(row.flight_hits.map(func(h): return [h.J, h.broken])))
@@ -133,16 +139,33 @@ func test_the_table_before_a_beacon_and_then_the_beacon() -> void:
 	var m := await _room({"arena": "lake", "players": 4})
 	var post: Breakable = m.court.columns.filter(func(c): return c.position.x > 0.0 and c.position.z > 0.0)[0]
 	# The two of them face to face, as they are when a man is thrown that way.
-	m.wizard(0).f.teleport(Vector3(9.2, 0, 4.6))
+	m.wizard(0).f.teleport(Vector3(8.6, 0, 7.0))
 	for i in 2:
-		var yaw := atan2(-2.2, -0.2) if i == 0 else atan2(2.2, 0.2)
+		var yaw := atan2(-1.7, -1.3) if i == 0 else atan2(1.7, 1.3)
 		m.wizard(i).face_yaw = yaw
 		m.cams[i].yaw = yaw
-	var row := await _through(m, "party_tea", Vector3(7.0, 0, 4.4), "", "cup", 0.3)   # (a little up, as the film's thrower looks)
+	var row := await _through(m, "party_tea", Vector3(6.9, 0, 5.7), "", "cup")
 	var bumps := m.court.knock.hits.filter(func(h): return h.get("what") == post)
 	print("   beacon ", bumps.map(func(h): return [h.get("slam", false), snappedf(h.get("speed", 0.0), 0.01), snappedf(h.J, 0.1)]))
 	t.check(bumps.any(func(h): return h.get("slam", false)), "he goes through the table into the stone behind it, and comes back off it")
 	await Kit.close(self, m)
+
+
+## Straight at the table from its own front, off its middle to either side too: the way there is clear of the screen.
+func test_the_way_to_a_beacons_table_is_clear() -> void:
+	for aside: float in [-0.3, 0.0, 0.3]:
+		var m := await _room({"arena": "lake", "players": 4})
+		var tea := _near(m, "party_tea", Vector3(5, 0, 4.4))
+		var front := tea.global_basis.z
+		var stand := tea.position + front * 2.43 + tea.global_basis.x * aside
+		# (A standing man's trunk is a good way off the point he was put on: it is the trunk that flies.)
+		m.wizard(1).f.teleport(stand)
+		await Kit.steps(self, 32)
+		stand -= (m.wizard(1).f.torso.global_position - stand).slide(Vector3.UP)
+		var row := await _throw(m, tea, stand, atan2(-front.x, -front.z), front)
+		t.check(row.flight_hits.size() == 1 and row.flight_hits[0].broken, "%.1f m aside: through the table: %s" % [aside, row.flight_hits.map(func(h): return [h.J, h.broken])])
+		t.check(not m.court.knock.hits.any(func(h): return h.get("slam", false) and is_instance_valid(h.what) and "Screen" in String(h.what.name)), "and not into the screen")
+		await Kit.close(self, m)
 
 
 func test_through_the_stall_and_the_casket() -> void:

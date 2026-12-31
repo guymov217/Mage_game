@@ -24,12 +24,18 @@ const PAIRED := {
 	"greenhouse": [["tea", 2.6, -1.7]],
 	"graveyard": [["casket", 2.4, 1.5]],
 }
-## The library's seats follow its nave and not a ring: the same at the ends of the hall, half a turn apart.
-## seats -> [kind, foot, yaw in degrees]; 0: any other number of seats.
-const LIBRARY := {
-	2: [["study", Vector3(8.2, 0, -2.3), -90.0], ["tea", Vector3(8.2, 0, 2.3), -90.0]],
-	0: [["study", Vector3(9.3, 0, -5.2), -58.0], ["tea", Vector3(9.3, 0, 5.2), -122.0]],
-}
+## A beacon's table is turned this share of a quarter away from the wooden screen beside it: who is thrown straight at the
+## table from its front, within its own width, has a man's breadth and more to spare on both sides of the way.
+const BEACON_TURN := 0.42
+## The library's seats follow its nave and not a ring, and there is no one ring round them. For two, both pieces stand at each
+## end of the hall. For more, every seat has the same, as far from it as from any other: [x of the seat's own end, z]. Mirrored for
+## the seats across the hall and across the nave. Eight have one cabinet each: there is no room in the nave for more.
+## seats -> [[kind, foot, yaw in degrees], ...], the same again half a turn on.
+const LIBRARY_TWO := [["study", Vector3(8.2, 0, -2.3), -90.0], ["tea", Vector3(8.2, 0, 2.3), -90.0]]
+## From a seat: metres further out along the hall, metres aside (away from the middle of the nave; its own way where it has none).
+const LIBRARY_TEA := Vector2(1.9, 1.75)
+const LIBRARY_STUDY := Vector2(2.5, -2.35)
+const LIBRARY_OPEN := Vector2(2.58, 0.0)
 
 
 ## The specs of one room: [[kind, foot, yaw in radians], ...].
@@ -37,11 +43,7 @@ static func places(court: Courtyard, arena: String) -> Array:
 	var out := []
 	var seats := court.spawns.size()
 	if arena == "library":
-		for spec: Array in LIBRARY.get(seats, LIBRARY[0]):
-			for turn in 2:
-				var foot: Vector3 = spec[1]
-				out.append([spec[0], foot if turn == 0 else Vector3(-foot.x, foot.y, -foot.z), deg_to_rad(float(spec[2])) + PI * turn])
-		return out
+		return _library(court)
 	var specs: Array = BEHIND.get(arena, []).duplicate()
 	if seats == 2:
 		specs.append_array(PAIRED.get(arena, []))
@@ -53,8 +55,33 @@ static func places(court: Courtyard, arena: String) -> Array:
 	if arena == "lake" and seats == 4:
 		for post: Breakable in court.columns:
 			var n := Vector3(post.position.x + post.position.z, 0, post.position.z - post.position.x).normalized()   # (one flat face of it, a quarter turn on from the last)
-			var out_ := (post.position - n * post.position.dot(n)).normalized() * 0.25   # (away from the screen beside the way there)
-			out.append(["tea", post.position + n * 0.98 + out_, atan2(n.x, n.z)])
+			var away := (post.position - n * post.position.dot(n)).normalized()   # (from the screen that stands beside the way there)
+			var front := n.rotated(Vector3.UP, n.signed_angle_to(away, Vector3.UP) * BEACON_TURN)
+			out.append(["tea", post.position + n * 0.33 + front * 0.7, atan2(front.x, front.z)])
+	return out
+
+
+static func _library(court: Courtyard) -> Array:
+	var out := []
+	if court.spawns.size() == 2:
+		for spec: Array in LIBRARY_TWO:
+			for turn in 2:
+				var foot: Vector3 = spec[1]
+				out.append([spec[0], foot if turn == 0 else Vector3(-foot.x, foot.y, -foot.z), deg_to_rad(float(spec[2])) + PI * turn])
+		return out
+	for marker: Marker3D in court.spawns:
+		var at := marker.position
+		var end := signf(at.x)
+		var aside := signf(at.z) if absf(at.z) > 0.5 else -end
+		var set_ := [["tea", Vector3(end * LIBRARY_TEA.x, 0, aside * LIBRARY_TEA.y)], ["study", Vector3(end * LIBRARY_STUDY.x, 0, aside * LIBRARY_STUDY.y)]]
+		if court.spawns.size() > 4:
+			var off := LIBRARY_OPEN.x
+			if absf(at.x) > 5.0 and absf(at.z) > 0.5:
+				set_ = [["study", Vector3(end * LIBRARY_TEA.x, 0, aside * LIBRARY_TEA.y).normalized() * off]]
+			else:
+				set_ = [["study", Vector3(end * off, 0, 0)]]
+		for spec: Array in set_:
+			out.append([spec[0], at + spec[1], atan2(-spec[1].x, -spec[1].z)])
 	return out
 
 

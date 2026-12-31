@@ -4,6 +4,8 @@ extends Node
 ##   -- --probe film_furniture film     throws into the table and the cabinet, a miss, a weak blow, a Ward (24 fps)
 ##   -- --probe film_furniture film     with ORDAN_FILM_ONLY=eyes_tea,eyes_lake,...: the same (EYES) through the thrower's own camera, each
 ##                                      drawn with the hand, paid for and let fly
+##   -- --probe film_furniture beside   the same spell through the eyes of somebody who stands by, three steps to the side of
+##                                      the piece (BESIDE; ORDAN_FILM_ONLY=tea,market,...). ORDAN_FILM_BESIDE: other rows (JSON)
 ##   -- --probe film_furniture stills   three moments of those throws
 ## Every throw is a solid Telekinesis Bolt from the thrower's wand and an ordinary aim packet in the grip; contact,
 ## breaking, flight and getting up are the game's own.
@@ -21,6 +23,20 @@ const EYES := [
 	["eyes_still", "alchemy_lab", 2, Vector3(4.0, 0, -1.8), Vector3(6.2, 0, -1.9), 2.6, 4.0],
 	["eyes_pots", "greenhouse", 2, Vector3(4.0, 0, 1.6), Vector3(6.2, 0, 1.7), 2.6, 4.0],
 ]
+## Through a bystander's eyes: name, arena, seats, the thrower's place, the rival's, by what part he is taken, the bystander's
+## place, field of view, how high over the piece the thrower looks, seconds shown after the crash.
+const BESIDE := [
+	["tea", "courtyard", 2, [3.6, -5.2], [5.6, -3.4], "shinR", [8.0, -5.4], 52.0, 1.1, 2.6],
+	["study", "courtyard", 2, [3.3, 2.9], [5.5, 2.1], "torso", [6.0, 5.1], 52.0, 1.2, 2.6],
+	["fish", "lake", 4, [6.0, 0.2], [8.2, 1.2], "shinR", [8.6, -2.0], 50.0, 1.1, 2.6],
+	["beacon", "lake", 4, [9.2, 6.6], [7.1, 5.5], "shinR", [6.5, 7.6], 52.0, 1.1, 2.8],
+	["market", "bell_market", 2, [4.2, 0.9], [6.3, 1.4], "shinR", [7.0, 4.7], 52.0, 1.1, 2.8],
+	["graves", "graveyard", 2, [3.9, 0.9], [6.0, 1.4], "torso", [6.6, 4.4], 50.0, 1.3, 2.8],
+	["still", "alchemy_lab", 2, [4.0, -1.2], [6.2, -1.7], "shinR", [7.0, -4.8], 52.0, 1.1, 2.6],
+	["pots", "greenhouse", 2, [4.0, 1.2], [6.2, 1.7], "shinR", [7.0, 4.8], 52.0, 1.1, 2.6],
+]
+const Grip := preload("res://tests/grip_part_kit.gd")
+const Mess := preload("res://scripts/ordan/maps/furniture_mess.gd")
 const TEA := Vector3(7.75, 0, -1.95)
 const STUDY := Vector3(7.75, 0, 1.95)
 var lens: Camera3D
@@ -59,7 +75,7 @@ func _ready() -> void:
 	stills = args.has("stills")
 	if args.has("look"):
 		_look.call_deferred()
-	elif stills or args.has("film"):
+	elif stills or args.has("film") or args.has("beside"):
 		get_viewport().scaling_3d_scale = float(OS.get_environment("SCALE3D")) if OS.get_environment("SCALE3D") != "" else (1.0 if stills else 0.6)
 		# (A software renderer draws these: what costs most and shows least is off.)
 		if not stills:
@@ -229,23 +245,11 @@ func _eyes(m: DuelMatch, from: Vector3, stand: Vector3, goal: Vector3, over: flo
 	_roll(true)
 	cam.current = true
 	await Kit.steps(self, 30)
-	var syn := StrokeSynth.new(hash("Cbolt") & 0xffff)
-	var st := syn.draw({"symbol": "C", "ending": "bolt", "noise": 0.3, "size": 0.42, "events": true, "hz": 120, "screen": get_viewport().get_visible_rect().size})
-	var h := ci.wand_hand()
-	ci.press(h)
-	var i := 1
-	for fr in range(1, 600):
-		var tt := fr / 120.0
-		while i < st.size() and st.times[i] <= tt:
-			ci.look(st.points[i] - st.points[i - 1])
-			i += 1
-		await Kit.steps(self, 1)
-		if i >= st.size() and tt >= maxf(st.released_at, st.times[st.size() - 1]):
-			break
-	ci.unpress(h)
+	await _draw_c(ci)
 	await Kit.steps(self, 26)
 	await _gaze(cam, func(): return f.torso.global_position, 8)
 	print("FILM charged ", ci.charged())
+	var h := ci.wand_hand()
 	ci.press(h)
 	ci.unpress(h)
 	var knock: Knockback = m.court.knock
@@ -276,6 +280,94 @@ func _eyes(m: DuelMatch, from: Vector3, stand: Vector3, goal: Vector3, over: flo
 	print("FILM broke ", broke, " alive ", f.alive, " ", f.state, " at ", f.torso.global_position.snappedf(0.01))
 
 
+func _draw_c(ci: CasterInput) -> void:
+	var syn := StrokeSynth.new(hash("Cbolt") & 0xffff)
+	var st := syn.draw({"symbol": "C", "ending": "bolt", "noise": 0.3, "size": 0.42, "events": true, "hz": 120, "screen": get_viewport().get_visible_rect().size})
+	var h := ci.wand_hand()
+	ci.press(h)
+	var i := 1
+	for fr in range(1, 600):
+		var tt := fr / 120.0
+		while i < st.size() and st.times[i] <= tt:
+			ci.look(st.points[i] - st.points[i - 1])
+			i += 1
+		await Kit.steps(self, 1)
+		if i >= st.size() and tt >= maxf(st.released_at, st.times[st.size() - 1]):
+			break
+	ci.unpress(h)
+
+
+## Seen by somebody who stands there: the thrower draws a C, takes his man by `part`, and looks where he wants him to go. Drawn
+## from just before the bolt until he begins to climb out. The bystander's look goes with the man and what flies with him.
+func _beside(m: DuelMatch, row: Array) -> void:
+	var flat := func(a: Array) -> Vector3: return Vector3(a[0], 0, a[1])
+	var ci: CasterInput = m.inputs[0]
+	var f := m.wizard(1).f
+	var part: VoxelPart = f.by_name[row[5]]
+	var him: Vector3 = flat.call(row[4])
+	var prop: Breakable = null
+	for b: Breakable in Breakable.all:
+		if b.is_in_group(&"party_furniture") and m.court.is_ancestor_of(b) and (prop == null or b.position.distance_to(him) < prop.position.distance_to(him)):
+			prop = b
+	var goal := prop.position
+	_stand(m, 0, flat.call(row[3]), him)
+	_stand(m, 1, him, flat.call(row[3]))
+	await Kit.steps(self, 80)
+	for turn: float in [1.2, 0.8, 1.6, -1.2, -0.8, 0.4, 0.0]:   # (he stands so that nothing of him is before that part)
+		var to := (m.wizard(0).f.torso.global_position - f.torso.global_position).rotated(Vector3.UP, turn)
+		m.cams[1].yaw = atan2(to.x, to.z)
+		await Kit.steps(self, 50)
+		if Grip.first(f, m.wizard(0).f.hand_world("R"), Grip.aim(part)) == part:
+			break
+	var cam: MagisterCam = ci.cam
+	await _gaze(cam, func(): return f.torso.global_position, 20)
+	m.casters[0].pool.mana = Tuning.f("mana.max")
+	await _draw_c(ci)
+	await Kit.steps(self, 12)
+	_shot((flat.call(row[6]) as Vector3) + Vector3.UP * 1.5, him.lerp(goal, 0.3) + Vector3.UP * 1.05, row[7])
+	print("FILM scene ", row[0], " piece ", prop.model, " at ", goal, " charged ", ci.charged())
+	_roll(true)
+	await _gaze(cam, func(): return Grip.aim(part), 26)
+	ci.press(ci.wand_hand())
+	ci.unpress(ci.wand_hand())
+	var knock: Knockback = m.court.knock
+	for k in 120:
+		await Kit.steps(self, 1)
+		if not knock.grips.is_empty():
+			break
+	print("FILM grip frame ", frame, " by ", knock.grips[0].part.part_name if not knock.grips.is_empty() and knock.grips[0].has("part") else "NONE")
+	await _gaze(cam, func(): return goal + Vector3.UP * float(row[8]), 28)
+	var broke := -1
+	var rises := -1
+	var mess: Mess = null
+	for k in 900:
+		await Kit.steps(self, 1)
+		var eye := f.torso.global_position
+		if mess == null:
+			for n in m.court.get_children():
+				if n is Mess:
+					mess = n
+		if broke < 0 and prop_gone(prop):
+			broke = k
+			print("FILM broke frame ", frame, " ", knock.hits.map(func(x): return [snappedf(x.J, 0.1), snappedf(x.get("speed", 0.0), 0.01), x.get("broken", x.get("slam"))]))
+		if is_instance_valid(mess) and k - broke < 130:   # (up after the thing that goes over in the air, and down with it)
+			for b: Dictionary in mess.bodies:
+				if b.joint in [Mess.OVER.get(mess.style, Mess.LAST.get(mess.style)), "skull"] and is_instance_valid(b.p):
+					eye = eye.lerp(b.p.global_position, 0.4)
+		cam_to = cam_to.lerp(eye + Vector3.UP * 0.1, 0.035)
+		if rises < 0 and broke >= 0 and f.state in ["rising", "stand"]:
+			rises = k
+			print("FILM rises frame ", frame, " %.2f s after the crash" % ((k - broke) / 120.0))
+		if broke >= 0 and k - broke > float(row[9]) * 120.0:
+			break
+	_roll(false)
+	print("FILM end ", f.state, " alive ", f.alive, " at ", f.torso.global_position.snappedf(0.01), " cues ", mess.cues if is_instance_valid(mess) else [])
+
+
+static func prop_gone(b: Variant) -> bool:
+	return not is_instance_valid(b) or b.broken
+
+
 ## Turn the look onto what `at` says, over `ticks` steps, as a hand on a mouse does.
 func _gaze(cam: MagisterCam, at: Callable, ticks: int) -> void:
 	var y0 := cam.yaw
@@ -294,6 +386,16 @@ func _scene(label: String) -> bool:
 
 func _film() -> void:
 	var m: DuelMatch
+	if OS.get_cmdline_user_args().has("beside"):
+		Tuning.entry("party.first_s").value = 80.0   # (none of the room's own events in the picture)
+		for row: Array in (JSON.parse_string(OS.get_environment("ORDAN_FILM_BESIDE")) if OS.has_environment("ORDAN_FILM_BESIDE") else BESIDE):
+			if _scene(row[0]):
+				m = await _court(row[1], int(row[2]))
+				note.text = ""
+				await _beside(m, row)
+				await Kit.close(self, m)
+		get_tree().quit()
+		return
 	if only.contains("eyes"):
 		var rows: Array = EYES
 		if OS.has_environment("ORDAN_FILM_EYES"):

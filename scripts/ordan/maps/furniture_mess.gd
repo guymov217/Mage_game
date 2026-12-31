@@ -38,6 +38,7 @@ var _own := -1
 var _front := Vector3.BACK        # the open side of what it came from
 var _late: Array = []            # [age, piece, velocity, spin]: held a beat before they let go
 var _taps := 0
+var _up := {}                    # fighter's id -> seconds left in which what he pushes aside only slides (`_climb_out`)
 
 
 func setup(b: Breakable, kind: String) -> void:
@@ -70,7 +71,6 @@ func take(p: RigidBody3D, joint: String, at: Vector3, dir: Vector3, J: float, go
 	var kg: Dictionary = Tuning.value("party.furniture_kg")
 	p.mass = float(kg.get(joint, kg.get(joint.rstrip("0123456789ab"), 3.0)))
 	p.add_to_group(DEBRIS)
-	p.max_contacts_reported = 4
 	_matter(p, joint)
 	var v := h * s * 0.8 + side * lean * s * 0.35 + Vector3.UP * (1.2 + r)
 	var w := side * (2.0 + 3.0 * r) + Vector3.UP * lean * 2.0
@@ -212,11 +212,40 @@ func curtain(at: Vector3, dir: Vector3, J: float) -> void:
 func _physics_process(dt: float) -> void:
 	age += dt
 	_loose(age)
+	_climb_out(dt)
 	for b: Dictionary in bodies:
 		if is_instance_valid(b.p) and not (b.p as RigidBody3D).freeze and (b.p as RigidBody3D).is_inside_tree():
 			_watch(b)
 	if age >= Tuning.f("party.furniture_watch_s"):
 		_rest()
+
+
+## He gets up out of it, and what lies on him and under him slides off: a leg set down among boards and broken paving with
+## the whole man behind it shot them up to head height, as if it had all burst a second time. Only near him, only while he
+## rises and a moment after, and nothing that is still flying from the crash.
+func _climb_out(dt: float) -> void:
+	if age < 0.7 or not is_instance_valid(Combat.current):
+		return
+	var most := Tuning.arr("party.furniture_climb")
+	for f: Fighter in Combat.current.fighters:
+		if not is_instance_valid(f) or not f.is_inside_tree() or not get_parent().is_ancestor_of(f):
+			continue
+		var id := f.get_instance_id()
+		if f.state == "rising":
+			_up[id] = float(most[3])
+		elif f.state != "stand":
+			_up.erase(id)
+		if not _up.has(id) or float(_up[id]) <= 0.0:
+			continue
+		_up[id] = float(_up[id]) - dt
+		var at := f.torso.global_position
+		for p: Variant in Breakable.pieces:   # (what had gone to sleep under him too)
+			if not is_instance_valid(p) or not p is RigidBody3D or p.freeze or not p.is_inside_tree() or Vector2(p.global_position.x - at.x, p.global_position.z - at.z).length() > float(most[0]):
+				continue
+			var v: Vector3 = p.linear_velocity
+			var flat := Vector2(v.x, v.z).limit_length(float(most[1]))
+			p.linear_velocity = Vector3(flat.x, minf(v.y, float(most[2]) * clampf(12.0 / float(p.mass), 0.15, 1.0)), flat.y)   # (no man lifts a paving slab)
+			p.angular_velocity = (p.angular_velocity as Vector3).limit_length(float(most[2]) * 5.0)
 
 
 ## Those held a beat go when their moment (`until`) has come.

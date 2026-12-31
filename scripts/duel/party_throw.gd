@@ -80,7 +80,7 @@ static func contact(f: Fighter, incoming: Vector3, wall_only: CollisionObject3D 
 			if not stopped and impulse <= 0.01:
 				continue
 			# Of a table's lip and its face, the squarest contact tells how he came.
-			var weight := speed * bearing(f, surface, incoming) if furniture else impulse
+			var weight := speed * bearing(f, wall, incoming) if furniture else impulse
 			if weight <= strongest:
 				continue
 			var host := part.host_part(state.get_contact_local_shape(i))
@@ -112,16 +112,29 @@ static func _upright(part: VoxelPart, wall: CollisionObject3D, surface: Vector3,
 	return space.intersect_ray(ray).get("collider") == wall
 
 
-## How much of him is behind a contact: all of it in the line he flies on, and
-## less the further out to the side a hand or a trailing heel clips something.
-static func bearing(f: Fighter, at: Vector3, incoming: Vector3) -> float:
+## How much of him is behind a contact with `prop`: all of it where the line his middle flies on goes into the thing,
+## whichever limb of a tumbling man is there first, and less the further that line passes beside it: a trailing heel
+## that clips a corner brings only itself.
+static func bearing(f: Fighter, prop: Node3D, incoming: Vector3) -> float:
 	var way := Vector3(incoming.x, 0, incoming.z)
 	if way.length() < 0.1:
 		return 1.0
-	var aside := (at - Knockback.com(f)).slide(way.normalized())
-	aside.y = 0.0
-	var r := Tuning.arr("party.furniture_clip")
-	return lerpf(1.0, float(r[2]), smoothstep(float(r[0]), float(r[1]), aside.length()))
+	var side := way.normalized().cross(Vector3.UP)
+	var lo := INF
+	var hi := -INF
+	for cs: Node in prop.get_children():
+		if cs is CollisionShape3D and (cs as CollisionShape3D).shape is BoxShape3D:   # (its timber; the crockery's hulls are none of it)
+			var half: Vector3 = ((cs as CollisionShape3D).shape as BoxShape3D).size * 0.5
+			var b := (cs as CollisionShape3D).global_basis
+			var mid := (cs as CollisionShape3D).global_position.dot(side)
+			var r := absf(b.x.dot(side)) * half.x + absf(b.y.dot(side)) * half.y + absf(b.z.dot(side)) * half.z
+			lo = minf(lo, mid - r)
+			hi = maxf(hi, mid + r)
+	if lo > hi:
+		return 1.0
+	var at := Knockback.com(f).dot(side)
+	var c := Tuning.arr("party.furniture_clip")
+	return lerpf(1.0, float(c[2]), smoothstep(float(c[0]), float(c[1]), maxf(lo - at, at - hi)))
 
 
 ## A thrown wizard meets a table or a cabinet. The blow is the speed he went
@@ -141,7 +154,7 @@ static func meet_furniture(f: Fighter, incoming: Vector3, known: Dictionary, dt:
 		# Down on its top or over its edge: the boards stop all of him, not only his fall. (Along a side he glances off.)
 		if (hit.normal as Vector3).y > 0.3:
 			hit.speed = minf(incoming.length(), 12.0)
-		hit.J = Tuning.f("knockback.impact_J_k") * Knockback.body_mass(f) * float(hit.speed) * bearing(f, hit.at, incoming)
+		hit.J = Tuning.f("knockback.impact_J_k") * Knockback.body_mass(f) * float(hit.speed) * bearing(f, hit.wall, incoming)
 		hit.incoming = incoming
 		var open: Variant = known.get(id)
 		if open == null:

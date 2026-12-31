@@ -69,7 +69,8 @@ class Piece extends RigidBody3D:
 		else:
 			still = 0.0
 		# At rest for a second, or whatever it is doing after seven (a piece rolling on, or shoved about by the heap): fixed where it is.
-		if still > 1.0 or age > 7.0:
+		# (Ordan) Never in mid-air, nor on somebody who will get up again (Debris.settled).
+		if (still > 1.0 or age > 7.0) and Debris.settled(self):
 			freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
 			freeze = true
 			set_physics_process(false)
