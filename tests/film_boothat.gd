@@ -102,7 +102,7 @@ func _bystander(f: Fighter) -> void:
 		eyes.make_current())
 
 
-func _step_up(f: Fighter, near: float) -> void:
+func _step_up(f: Fighter, near: float) -> Vector3:
 	var to := (eyes.global_position - f.torso.global_position).slide(Vector3.UP)
 	var hat := m.wizard(1).hat
 	stepping = true
@@ -113,6 +113,7 @@ func _step_up(f: Fighter, near: float) -> void:
 		to = (square + to.normalized() * 0.35).normalized() * maxf(near, to.length())
 	var at := f.torso.global_position.slide(Vector3.UP) + to.normalized() * minf(near, to.length()) + Vector3.UP * eyes.global_position.y
 	create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).tween_property(eyes, "global_position", at, 0.9).set_trans(Tween.TRANS_SINE)
+	return at
 
 
 func _run() -> void:
@@ -190,8 +191,7 @@ func _run() -> void:
 	print("FILM end frame %d state %s hat %s" % [Engine.get_frames_drawn(), f.state, hat.flown])
 	if _env("GESTURE", "0") == "1":
 		if eyes != null:   # (the bystander steps up to him, and he looks round)
-			_step_up(f, float(_env("NEAR", "2.1")))
-			await _face(1, eyes.global_position, 0.5)
+			await _face(1, _step_up(f, float(_env("NEAR", "2.1"))), 0.7)
 		await Kit.steps(self, int(float(_env("WAIT", "0.35")) * 120.0))
 		m.inputs[1].hat()
 		print("FILM hand frame %d" % Engine.get_frames_drawn())

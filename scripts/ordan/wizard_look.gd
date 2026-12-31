@@ -327,7 +327,7 @@ static func sleeves_back(w: Node, k: float) -> void:
 		var elbow := hand.global_transform * fo.ca
 		var out := (hand.global_transform * wrist - elbow).normalized()
 		skin.set_instance_shader_parameter(&"joint_at", Vector4(elbow.x, elbow.y, elbow.z, -on * Tuning.f("wizard.sleeve_back")))
-		skin.set_instance_shader_parameter(&"joint_dir", Vector4(out.x, out.y, out.z, 0.0))
+		skin.set_instance_shader_parameter(&"joint_dir", Vector4(out.x, out.y, out.z, float(Tuning.arr("wizard.bare_arm_m")[2]) * fo.part_scale))
 
 
 ## Each frame: a hand drawn only while its forearm is there and the flesh under the hand is (a hand burnt or cut away

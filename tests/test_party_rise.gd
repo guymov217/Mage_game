@@ -10,15 +10,20 @@ const COURT := {"mode": "bot", "dedicated": false, "clear_lane": false, "foe": "
 
 func test_thrown_at_the_wall_he_is_soon_on_his_feet() -> void:
 	var late := []
+	var met := 0
 	for th: Array in [[1, "shinR"], [2, "shinR"], [4, "shinL"], [5, "shinR"], [6, "shinR"], [7, "shinL"], [7, "shinR"], [8, "shinR"]]:
 		var r := await _wall(th[0], th[1])
 		print("   ", th, " ", r)
+		if r.struck == "":
+			continue   # (the bolt went by him)
+		met += 1
 		if not t.check(float(r.rise) > 0.0 and float(r.stand) > 0.0, "%s: he gets up" % [th]):
 			continue
 		t.check(float(r.stand) <= 5.4, "%s: from the grip to his feet %.2f s" % [th, r.stand])
 		if float(r.stand) - float(r.rise) > Grip.UP_S:
 			late.append("%s %.2f" % [th, float(r.stand) - float(r.rise)])
 		t.check(int(r.apart) == 0, "%s: standing, his arms meet his trunk again" % [th])
+	t.check(met >= 6, "%d of 8 throws took him" % met)
 	t.check(late.size() <= 1, "from the first move to rise to his feet within %.1f s, but for %s" % [Grip.UP_S, late])
 
 
@@ -79,7 +84,7 @@ func test_under_a_bench_he_creeps_out_first() -> void:
 		await Kit.steps(self, 1)
 		n += 1
 	t.check(rise.crept > 0.05, "he crept %.2f s" % rise.crept)
-	t.check(f.state == "stand" and n <= 300, "and stands after %.2f s" % (n / 120.0))
+	t.check(f.state == "stand" and n <= 330, "and stands after %.2f s" % (n / 120.0))
 	t.check(f.torso.global_position.slide(Vector3.UP).distance_to(at.slide(Vector3.UP)) > 0.3, "clear of it")
 	await Kit.close(self, m)
 

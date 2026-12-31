@@ -73,7 +73,7 @@ func _creep(dt: float) -> void:
 	look_t -= dt
 	if look_t <= 0.0:
 		look_t = 0.1
-		way = _out() if f.torso.global_basis.y.y < 0.88 else Vector3.ZERO
+		way = _out() if f.torso.global_basis.y.y < 0.88 and t < float(Tuning.arr("party.rise_creep")[2]) else Vector3.ZERO
 	if way == Vector3.ZERO:
 		return
 	crept += dt
