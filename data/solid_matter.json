@@ -2472,9 +2472,23 @@
     "small": "metal_shard",
     "large": "metal_ingot"
    },
+   "rust": {
+    "small": "metal_shard",
+    "large": "metal_ingot",
+    "override": {
+     "hardness": 0.15
+    }
+   },
    "bronze": {
     "small": "metal_shard",
     "large": "metal_ingot"
+   },
+   "pyrite": {
+    "small": "stone_shard",
+    "large": "stone_chunk",
+    "override": {
+     "hardness": 0.24
+    }
    },
    "gold": {
     "small": "metal_shard",
