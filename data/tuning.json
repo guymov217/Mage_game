@@ -4907,6 +4907,36 @@
     "impl": true,
     "doc": "scripts/duel/pairs/true_push.gd: the fastest any pair that names its own speed may move a man, m/s (the others keep combo.max_push and the room's dv_mps)."
   },
+  "combo.loose_room.g": {
+    "value": 14.0,
+    "impl": true,
+    "doc": "scripts/duel/pairs/loose_room.gd, the room's furniture moved whole: how fast a thrown piece of furniture falls, m/s2."
+  },
+  "combo.loose_room.pad_m": {
+    "value": 0.05,
+    "impl": true,
+    "doc": "scripts/duel/pairs/loose_room.gd, the room's furniture moved whole: how much smaller than itself a moved piece is swept, m."
+  },
+  "combo.loose_room.fill": {
+    "value": 0.18,
+    "impl": true,
+    "doc": "scripts/duel/pairs/loose_room.gd, the room's furniture moved whole: solid share of the box of a thing that has no pieces."
+  },
+  "combo.loose_room.break_mps": {
+    "value": 2.6,
+    "impl": true,
+    "doc": "scripts/duel/pairs/loose_room.gd, the room's furniture moved whole: the speed into a wall, a thing or a man that smashes it, m/s."
+  },
+  "combo.loose_room.man_mps": {
+    "value": 1.4,
+    "impl": true,
+    "doc": "scripts/duel/pairs/loose_room.gd, the room's furniture moved whole: the least speed at which it strikes a man, m/s."
+  },
+  "combo.loose_room.blow_k": {
+    "value": 0.5,
+    "impl": true,
+    "doc": "scripts/duel/pairs/loose_room.gd, the room's furniture moved whole: N s of its smash per kg m/s."
+  },
   "lab.iron_leash": {
     "value": {
       "strike_mps": 16,
