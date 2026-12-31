@@ -511,3 +511,22 @@ func test_a_harder_blow_is_louder() -> void:
 	var throw: Array = Tuning.value("party.smash").throw_mps
 	t.check(r.force(Vector3.RIGHT * float(throw[3])) == 1.0 and r.force(Vector3.RIGHT * 7.0) < 0.7 and r.force(Vector3.RIGHT * float(throw[2])) < 0.35, "light, middling and hardest are three")
 	t.eq(r.toll_db(Vector3.ZERO), 0.0, "a spell's toll is the old one")
+
+
+## The deepest crash wound square on his spine leaves him his legs: thrown into a thing he always gets up again.
+func test_no_crash_cuts_his_cord() -> void:
+	var m := _room()
+	var f: Fighter = m.wizard(1).f
+	await Kit.steps(self, 20)
+	var crash: Variant = m.court.knock.crash
+	for up: float in [-0.12, 0.0, 0.12]:
+		for way: float in [1.0, -1.0]:
+			crash._wound(f, f.torso, {"speed": 10.0, "kind": "metal", "thing": 0, "at": Vector3(0, up, -0.1 * way), "n": Vector3(0, 0, way)}, {"budget": 200.0, "smash": {}})
+	var gone := 0
+	var cord := 0
+	for i in f.torso.alive.size():
+		gone += int(not f.torso.alive[i])
+		cord += int(not f.torso.alive[i] and f.torso.organ[i] == Anatomy.SPINE)
+	print("   %d voxels of his trunk, %d of them of the cord, legs by the cord %.2f" % [gone, cord, f.cord_legs])
+	t.check(gone > 200 and cord > 0 and f.cord_legs == 1.0 and f.cord_arms == 1.0, "deep in his back and belly, and he has his legs")
+	await Kit.close(self, m)
