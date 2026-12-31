@@ -201,6 +201,7 @@ func _launch(f: Fighter,q: Dictionary,willing: bool) -> void:
 	if q.has("sent"):
 		q.sent[id] = true
 	q.pressed = age
+	q["under"] = (a-q.at).slide(UP).limit_length(float(q.r)*0.86)
 	note("spring_jump" if willing else ("pad_up" if vertical else "wall_bank"),speed)
 	cue("bubble_out",a)
 
@@ -396,19 +397,22 @@ func details(out: Array) -> void:
 		var axis := flat_aim() if tall else UP
 		var x := axis.cross(UP) if tall else Vector3.RIGHT
 		var a: Vector3 = q.at+UP*(0.91 if tall else 0.081)
-		var k := clampf((age-float(q.get("pressed",-2.0)))/0.34,0.0,1.0)
-		var jump := sin(PI*k)*0.27 if not quiet else 0.0
+		# (The coil shoots out after the man it throws: its head leaves the middle and follows his boots up, then folds back.)
+		var k := clampf((age-float(q.get("pressed",-2.0)))/(0.34 if tall else float(cfg.coil_s)),0.0,1.0)
+		var jump := sin(PI*k)*(0.27 if tall else float(cfg.coil_m)) if not quiet else 0.0
+		var lean: Vector3 = q.get("under",Vector3.ZERO)*(minf(1.0,3.0*sin(PI*k)) if not quiet and not tall else 0.0)
 		var lift := 1.37 if spec.form=="raise" else 0.13+jump
-		for i in 38:
-			var u := i/37.0
+		var turns := 38 if tall else 96     # (on the floor a whole wire: scattered cubes did not read as a spring)
+		for i in turns:
+			var u := i/float(turns-1)
 			var d := x.rotated(axis,TAU*u*2.66-t*1.24)
-			var point := a+axis*lift*u+d*float(q.r)*(0.74-0.58*u)
-			out.append(VoxelShape.cube(point,0.137,STEEL if i%3 else NAVY,0.65))
+			var point := a+axis*lift*u+lean*u+d*float(q.r)*(0.74-0.58*u)
+			out.append(VoxelShape.cube(point,0.137,NAVY if (i%3==0 if tall else i%12<3) else STEEL,0.65))
 		for j in 6:
 			var d := x.rotated(axis,j*TAU/6.0)
 			Etch.line(out,a+d*float(q.r)*0.81,a+d*float(q.r),0.096,Etch.GOLD,0.92)
 			if not q.get("pinned",false):
-				var point := a+d*float(q.r)*0.41+axis*lift
+				var point := a+d*float(q.r)*0.41+axis*lift+lean
 				Etch.line(out,point,point+axis*0.24,0.077,LILAC,1.18)
 	for q: Dictionary in flights.values():
 		if is_instance_valid(q.f) and is_instance_valid(q.f.torso):

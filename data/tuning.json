@@ -30222,7 +30222,7 @@
       "apex_mps": 0.91,
       "max_m": 3.12,
       "rise_slack": 1.35,
-      "spring_mps2": 190, "carry_k": 0.4, "soft_mps": 4.9,
+      "spring_mps2": 190, "coil_m": 1.25, "coil_s": 0.62, "carry_k": 0.4, "soft_mps": 4.9,
       "lift_s": 0.612
     },
     "impl": true,

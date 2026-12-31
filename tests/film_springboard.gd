@@ -24,7 +24,7 @@ func check(ok: bool, what: String) -> bool:
 func _run() -> void:
 	cam = Camera3D.new()
 	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	cam.fov = 46.0
+	cam.fov = 52.0
 	add_child(cam)
 	await _shot(0)
 	await _shot(1)
@@ -33,7 +33,11 @@ func _run() -> void:
 
 func _shot(seat: int) -> void:
 	var m := await duel({"headless": false})
-	await lane(m, 9.0, 5.0)
+	await lane(m, 9.0, 3.2)
+	for col: Node3D in m.court.columns:
+		col.global_position.x = signf(col.global_position.x) * 8.6     # (out of the picture: he walks past just behind one)
+	for layer: Node in m.find_children("*", "CanvasLayer", true, false):
+		(layer as CanvasLayer).hide()
 	who = m.wizard(seat).f
 	foe = m.wizard(1 - seat).f
 	var toward := 1.0 if seat == 0 else -1.0
@@ -62,7 +66,7 @@ func _process(dt: float) -> void:
 	var at := who.torso.global_position
 	var near := Vector3(at.x, 1.0 + (at.y - 1.0) * 0.62, at.z)
 	_spot = near if not _spot.is_finite() else _spot.lerp(near, 1.0 - exp(-7.0 * dt))
-	cam.global_position = Vector3(_spot.x + 0.9, 1.25, _spot.z + 4.9)
+	cam.global_position = Vector3(_spot.x - signf(_spot.x) * 0.7, 1.35, _spot.z + 4.3)   # (just inside the court's wall, looking across it)
 	cam.look_at(_spot)
 	cam.current = true
 	get_viewport().disable_3d = not rolling or Engine.get_frames_drawn() % 4 != 0
