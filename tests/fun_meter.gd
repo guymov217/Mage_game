@@ -35,8 +35,8 @@ func _open() -> void:
 		row[what] = 0
 	_seats.clear()
 	for s in duel.score.size():
-		_seats.append({"out": PackedByteArray(), "out_now": 0, "worst": 0, "lost": 0, "steps": 0, "down": 0, "rising": 0, "gripped": 0,
-			"thrown": 0, "state": "stand", "hat": false, "alive": true, "charged": false, "throw_until": -1.0})
+		_seats.append({"out": [], "out_now": 0, "worst": 0, "lost": 0, "steps": 0, "down": 0, "rising": 0, "gripped": 0,
+			"thrown": 0, "reeling": 0, "falls": 0, "wide": [], "wide_now": 0, "wide_worst": 0, "state": "stand", "hat": false, "alive": true, "charged": false, "throw_until": -1.0})
 		var cs: Caster = duel.casters[s]
 		cs.cast.connect(_cast)
 		cs.fizzled.connect(func(_a, _b, _c): _add("fizzles"))
@@ -48,6 +48,18 @@ func _open() -> void:
 func _add(what: String, n := 1) -> void:
 	if not row.is_empty():
 		row[what] += n
+
+
+## Why his body is not his own right now ("" when it is): gripped, thrown, rising, down, or only reeling on his feet.
+static func lost(f: Fighter, knock: Knockback) -> String:
+	if knock.gripped(f):
+		return "gripped"
+	var fl: Dictionary = knock.flights.get(f.get_instance_id(), {})
+	if not fl.is_empty() and not fl.has("landed"):
+		return "thrown"
+	if f.state != "stand":
+		return "rising" if f.state == "rising" else "down"
+	return "reeling" if f.reel_t > 0.0 else ""
 
 
 func _cast(ev: CastEvent) -> void:
@@ -117,10 +129,8 @@ func _seat(s: int) -> void:
 		return
 	var f := w.f
 	var knock := _court.knock
-	var flying := false
 	var fl: Dictionary = knock.flights.get(f.get_instance_id(), {})
 	if not fl.is_empty() and not fl.has("landed"):
-		flying = true
 		if fl.has("thrower"):
 			q.throw_until = maxf(q.throw_until, duel.clock + THROW_KO_S)
 	if q.alive and not f.alive:
@@ -139,19 +149,25 @@ func _seat(s: int) -> void:
 	q.charged = ci != null and ci.charged()
 	if f.state == "down" and q.state != "down":
 		_add("falls")
+		q.falls += 1
 	q.state = f.state
-	var held := knock.gripped(f)
-	var lost := f.state != "stand" or held or flying
+	var why := lost(f, knock)
 	q.steps += 1
-	if lost:
-		q.lost += 1
-		q["gripped" if held else ("thrown" if flying else ("rising" if f.state == "rising" else "down"))] += 1
-	(q.out as PackedByteArray).append(int(lost))
-	q.out_now += int(lost)
-	var size := int(WINDOW_S * Engine.physics_ticks_per_second)
-	if q.out.size() > size:
-		q.out_now -= int(q.out[q.out.size() - size - 1])
+	if why != "":
+		q[why] += 1
+	var out := int(why != "" and why != "reeling")
+	q.lost += out
+	q.out_now = _slide(q.out, q.out_now, out)
 	q.worst = maxi(q.worst, q.out_now)
+	q.wide_now = _slide(q.wide, q.wide_now, int(why != ""))
+	q.wide_worst = maxi(q.wide_worst, q.wide_now)
+
+
+## The sum of the last WINDOW_S of `row_` with `now` added.
+func _slide(row_: Array, sum: int, now: int) -> int:
+	row_.append(now)
+	var size := int(WINDOW_S * Engine.physics_ticks_per_second)
+	return sum + now - (int(row_[row_.size() - size - 1]) if row_.size() > size else 0)
 
 
 func _close(info: Dictionary) -> void:
@@ -166,11 +182,13 @@ func _close(info: Dictionary) -> void:
 	row = {}
 
 
-## The running row: counts, and per seat the worst 10 s window, the total and its parts, in seconds.
+## The running row: counts, and per seat the worst 10 s window, the total and its parts, in seconds. Reeling on his feet is
+## counted apart (worst10_reel_s has it too).
 func report() -> Dictionary:
 	var hz := float(Engine.physics_ticks_per_second)
 	var seats := []
 	for q: Dictionary in _seats:
 		seats.append({"worst10_s": snappedf(q.worst / hz, 0.01), "lost_s": snappedf(q.lost / hz, 0.01), "alive_s": snappedf(q.steps / hz, 0.01),
-			"down_s": snappedf(q.down / hz, 0.01), "rising_s": snappedf(q.rising / hz, 0.01), "gripped_s": snappedf(q.gripped / hz, 0.01), "thrown_s": snappedf(q.thrown / hz, 0.01)})
+			"down_s": snappedf(q.down / hz, 0.01), "rising_s": snappedf(q.rising / hz, 0.01), "gripped_s": snappedf(q.gripped / hz, 0.01), "thrown_s": snappedf(q.thrown / hz, 0.01),
+			"reeling_s": snappedf(q.reeling / hz, 0.01), "worst10_reel_s": snappedf(q.wide_worst / hz, 0.01), "falls": q.falls})
 	return row.merged({"seats": seats})

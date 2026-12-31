@@ -7,7 +7,7 @@ extends Node
 const Bells := preload("res://tests/bell_throw_kit.gd")
 const Kit := preload("res://tests/duel_c_kit.gd")
 const START_S := 5.0       # (after the party's first pulse, before the warning of the next)
-const END_S := 11.4
+const END_S := 10.7
 
 var take := OS.get_environment("TAKE") if OS.get_environment("TAKE") != "" else "wide"
 var stills := OS.get_environment("STILLS")
@@ -38,8 +38,14 @@ func _say(what: String) -> void:
 
 func _run() -> void:
 	seed(12)
+	var looks := []
+	for q in 4:
+		var look := LookData.random(90 + q)
+		look.robe = ["storm", "wine", "forest", "oat"][q]
+		look.trim = LookData.nearest_trim(look.robe, look.trim)
+		looks.append(look)
 	m = DuelMatch.start(self, {"mode": "bot", "foe": "bot", "training": true, "party": true, "players": 4, "arena": "bell_market", "seed": 12,
-		"round_s": 45.0, "max_rounds": 1, "probe": true, "headless": DisplayServer.get_name() == "headless"})
+		"round_s": 45.0, "max_rounds": 1, "probe": true, "room_looks": looks, "headless": DisplayServer.get_name() == "headless"})
 	for bot: DuelBot in m.training_bots:
 		bot.set_physics_process(false)
 	m._fight()
@@ -53,17 +59,17 @@ func _run() -> void:
 		layer.visible = false
 	cam = Camera3D.new()
 	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	cam.fov = 46.0
+	cam.fov = 48.0
 	add_child(cam)
 	p = Bells.bell(m)
 	n = Bells.inward(p)
 	s = n.cross(Vector3.UP)
 	m.clock = START_S - 1.2
 	m.court.get_node("PartyRules")._last = 0        # (its first pulse is behind us)
-	_place(0, n * 3.35 + s * 1.5)      # the thrower, inside the ring
-	_place(1, n * 2.75 - s * 0.55)     # his friend
-	_place(2, n * 2.1 + s * 3.0)       # sees it coming
-	_place(3, n * 3.3 - s * 2.1)       # does not
+	_place(0, n * 1.7 - s * 1.75)      # the thrower, well inside the ring
+	_place(1, n * 3.3 - s * 0.1)       # his friend
+	_place(2, n * 4.2 + s * 1.0)       # sees it coming
+	_place(3, -n * 0.8 + s * 2.2)      # does not
 	m.court.knock.pushed.connect(func(f: Fighter, i: Dictionary):
 		if i.get("grip", false):
 			_grip_at = m.clock
@@ -153,10 +159,12 @@ func _play(q: int) -> void:
 				if _turn(q, p.foot + Vector3.UP * 0.95) and rung and m.clock > rang_at + 0.45:
 					_fire(q)
 			elif rung and m.clock > rang_at + 0.18:
-				_run_off(q, (n * 0.35 + s).normalized(), rang_at + 0.62)
+				_run_off(q, (n + s * 0.25).normalized(), rang_at + 0.62)
 		3:
-			if rung and m.clock > rang_at + 0.6 and take != "water":
-				_run_off(q, (n - s).normalized(), INF)
+			if rung and m.clock > rang_at + (0.95 if take != "water" else 0.3) and p.state != 0:
+				_run_off(q, (s - n * 0.1).normalized(), INF)
+			elif p.state == 0:
+				ci.move_axis = Vector2.ZERO
 
 
 func _run_off(q: int, way: Vector3, dash_at: float) -> void:
@@ -187,12 +195,12 @@ func _process(dt: float) -> void:
 
 func _look(dt: float) -> void:
 	var foot: Vector3 = p.foot
-	var eye := foot + n * 2.6 + s * 8.2 + Vector3.UP * 2.1
-	var spot := foot + n * 1.7 + Vector3.UP * 1.15
+	var eye := foot + n * 1.7 + s * 7.7 + Vector3.UP * 2.3
+	var spot := foot + n * 1.2 + Vector3.UP * 1.3
 	if take == "bell":
-		# From behind the bystanders: the bell in the middle, whoever flies crosses the sky.
-		eye = foot + n * 7.2 - s * 2.6 + Vector3.UP * 1.5
-		spot = foot + n * 0.6 + Vector3.UP * 1.35
+		# The same seconds from the middle of the square, low: whoever flies crosses the sky.
+		eye = foot + n * 6.6 - s * 1.3 + Vector3.UP * 1.0
+		spot = foot + n * 0.3 - s * 0.1 + Vector3.UP * 1.5
 	if not _eye.is_finite():
 		_eye = eye
 	_eye = _eye.lerp(eye, 1.0 - exp(-3.0 * dt))

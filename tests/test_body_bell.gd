@@ -235,6 +235,12 @@ func test_the_meter_counts_this_throw_once() -> void:
 		t.eq(r[what], 0, what)
 	t.eq(r.bell_victims, 2, "both of them")
 	t.check(r.seats[1].lost_s > 1.0 and r.seats[1].worst10_s == r.seats[1].lost_s and r.seats[0].lost_s == 0.0, "the thrown one has no control for a while, his thrower keeps his")
+	# The worst ten seconds are ten at most, however long somebody lies there.
+	m.wizard(1).f.fall(60.0, true)
+	m.wizard(1).f.limp = true
+	await Kit.steps(self, 1500)
+	r = meter.report()
+	t.check(r.seats[1].worst10_s <= 10.0 and r.seats[1].worst10_s > 9.0 and r.seats[1].lost_s > 12.0, "a window of ten seconds: %s" % r.seats[1])
 	await Kit.close(self, m)
 
 

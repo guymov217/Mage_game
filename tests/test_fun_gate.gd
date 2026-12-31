@@ -5,6 +5,7 @@ extends "res://tests/duel_a_kit.gd"
 
 const Kit := preload("res://tests/duel_c_kit.gd")
 const Bells := preload("res://tests/bell_throw_kit.gd")
+const Duel := preload("res://tests/duel_bot_kit.gd")
 const ROOMS := {
 	"ranked": {"arena": "library", "ranked": true},
 	"ranked yard": {"arena": "courtyard", "ranked": true},
@@ -25,33 +26,54 @@ func _flat(v: Variant) -> Variant:
 	return v.map(_flat) if v is Array else v
 
 
-## One seeded round: two bots fight, and at 2.5 s and 6 s seat 0 throws seat 1 at the nearest bell or wall.
+## One seeded round in a physics space of its own (duel_bot_kit: then the seed is all there is). Two bots fight; twice they
+## put their pens down and seat 0 throws seat 1 at a bell (or a wall), looking along the line all the way.
 func _play(o: Dictionary, seconds := 9.0) -> Dictionary:
 	var opts := {"mode": "net", "dedicated": true, "round_s": 30.0, "final_test_at_s": 29.0, "seed": 41}
 	opts.merge(o, true)
+	await get_tree().process_frame
+	var home := Duel.own_space(self)
 	seed(41)
-	var m := Kit.start(self, opts)
+	var m := Kit.start(home, opts)
 	m._fight()
+	var bots := []
 	for s in 2:
-		DuelBot.drive(m.court, m.casters[s], 4, 41)
+		bots.append(DuelBot.drive(m.court, m.casters[s], 4, 41))
 	var knock: Knockback = m.court.knock
 	var pushes := []
 	var slams := [0]
 	knock.pushed.connect(func(f, info): pushes.append(_flat(info.merged({"f": f}))))
 	knock.slammed.connect(func(_f, _h, _w): slams[0] += 1)
+	var goal := Vector3(8.0, 0, 0)
+	var n := Vector3.LEFT
 	var hz := Engine.physics_ticks_per_second
 	for i in int(seconds * hz):
 		if m.phase != "fight" or m.court.rules.over:
 			break
-		if i in [int(2.5 * hz), int(6.0 * hz)] and m.wizard(0).f.alive and m.wizard(1).f.alive:
-			var goal := Vector3(9.4, 0, 0)
-			if o.arena == "bell_market":
-				goal = Bells.bell(m).foot
-			var n := -goal.normalized()
-			m.wizard(1).f.teleport(goal + n * 2.6, true)
-			m.wizard(0).f.teleport(goal + n * 2.8 + n.cross(Vector3.UP) * 1.7, true)
-			SpellPhysics.bolt({"school": "telekinesis", "caster": m.wizard(0).f, "from": goal + n * 3.9 + Vector3.UP * 1.1, "to": goal + n * 2.6 + Vector3.UP * 1.1,
-				"size": 2, "charge": 2.5, "J": 110.4, "speed": 18.0, "cast": 800100 + i})
+		for start: int in [int(0.5 * hz), int(5.5 * hz)]:
+			if not m.wizard(0).f.alive or not m.wizard(1).f.alive:
+				continue
+			if i == start:
+				for b: DuelBot in bots:
+					b.set_physics_process(false)
+					b.input.move_axis = Vector2.ZERO
+				if o.arena == "bell_market":
+					# (One that still hangs there: their own stray spells ring them as well.)
+					var whole: Array = m.court.relics.props.filter(func(p): return p.kind == "bell" and p.state == 0)
+					if not whole.is_empty():
+						goal = whole[0].foot
+						n = -goal.normalized()
+				m.wizard(1).f.teleport(goal + n * 2.7, true)
+				m.wizard(0).f.teleport(goal + n * 2.9 + n.cross(Vector3.UP) * 1.7, true)
+			elif i == start + 30:
+				var at := m.wizard(1).f.torso.global_position
+				SpellPhysics.bolt({"school": "telekinesis", "caster": m.wizard(0).f, "from": at + n * 1.1, "to": at,
+					"size": 2, "charge": 2.5, "J": 110.4, "speed": 18.0, "cast": 800100 + i})
+			elif i == start + 210:
+				for b: DuelBot in bots:
+					b.set_physics_process(true)
+			if i > start and i < start + 210:
+				Bells.aim(m, 0, goal, 1)
 		await Kit.steps(self, 1)
 	var losses := []
 	for s in m.score.size():
@@ -60,6 +82,7 @@ func _play(o: Dictionary, seconds := 9.0) -> Dictionary:
 		"slams": slams[0], "listeners": knock.slammed.get_connections().size() - 1, "bodies": m.court.wizards.map(func(w): return w.f.torso.global_position),
 		"rows": Bells.rows(m, "body_bell").size(), "n": pushes.size()}
 	await Kit.close(self, m)
+	home.queue_free()
 	return out
 
 
