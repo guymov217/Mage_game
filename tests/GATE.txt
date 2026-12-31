@@ -1512,3 +1512,5 @@ test_pairs_u_returns
 test_combat_glance
 test_boss_motion
 test_late_motion
+test_default_hands
+test_prompt_beside

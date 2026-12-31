@@ -484,16 +484,6 @@ func recognize(stroke: Stroke, opts: Dictionary = {}) -> RecognitionResult:
 					var same := _glyph(rotated, _search(rotated, syms, opts, strict, [], 6), syms, opts, strict, stops, 0)
 					if same.symbol == lead.symbol and same.polarity == lead.polarity and same.confidence >= Tuning.f("quality.clean_min"):
 						lead = same
-		# A coarse bars or cross match can leave the first Claws template with
-		# just one search start. Compare more templates on the same ink.
-		if gi == 0 and lead.symbol == "claws" and lead.runner_up in ["two_bars", "X"] \
-				and lead.confidence >= _mixture_floor and lead.confidence < Tuning.f("quality.clean_min") \
-				and stops.is_empty() and q.per_label in [1, 2, 3] \
-				and not q._own_labels.has(lead.symbol) and not q._own_labels.has(lead.runner_up) \
-				and _full_lead_teeth(ink, pth.cum, pth.len, lead.bbox):
-			var wider := _glyph(ink, _search(ink, syms, opts, strict, [], 6), syms, opts, strict, stops, 0)
-			if wider.symbol == lead.symbol and wider.polarity == lead.polarity and wider.confidence >= Tuning.f("quality.clean_min"):
-				lead = wider
 		res.glyphs.append(lead)
 		glyph_paths.append(pth["pts"])
 	# --- the last part: glyph [loops] [charge] [tail] [beam hold] ----------------------------------------------------
@@ -579,10 +569,9 @@ func live(stroke: Stroke, opts: Dictionary = {}) -> Dictionary:
 # =====================================================================================================================
 # glyph shape
 
-## A short leg, a shallow notch or a slight tilt can make an M's unordered
-## cloud look like Space. Test the *ordered* stroke first. Both feet must
-## drop below their own tip, with a substantial notch between the tips.
-## Reversing or mirroring two bars still leaves one high endpoint.
+## A short leg, a shallow notch or a slight tilt takes an M's unordered cloud
+## far from the template. Test the *ordered* stroke first. Both feet must drop
+## below their own tip, with a substantial notch between the tips.
 static func _fire_variant(p: PackedVector2Array) -> PackedVector2Array:
 	var none := PackedVector2Array()
 	var n := p.size()
@@ -624,7 +613,7 @@ static func _fire_variant(p: PackedVector2Array) -> PackedVector2Array:
 	var height := maxf(out[0].y, out[-1].y)
 	if height <= 0.0 or minf(out[0].y, out[-1].y) < 0.33 * height or out[v].y < 0.20 * height:
 		return none
-	# Very narrow legs otherwise still overlap Space's two uprights.
+	# (very narrow legs)
 	var spread := clampf(0.85 * height / maxf(_bbox(out).size.x, 1e-7), 1.0, 1.5)
 	var left := height / out[0].y
 	var right := height / out[-1].y
@@ -671,9 +660,9 @@ func _search(pts: PackedVector2Array, syms: Array, opts: Dictionary, strict: flo
 		pen[lb] = float(pen[lb]) * _structure_w
 	o["penalty"] = pen
 	var r := q.recognize_cloud(cloud, o)
-	# A second read is limited to an uncertain Fire/Space candidate.
+	# An uncertain Fire is read a second time with its legs made even. It never takes the place of another sign.
 	# Keep the same label pool, strictness, ranking and casting thresholds.
-	if r.label in ["M", "two_bars"] and "M" in o.labels and "two_bars" in o.labels and not q._own_labels.has(r.label) \
+	if r.label == "M" and not q._own_labels.has(r.label) \
 			and (float(r.score) < 0.90 or float(r.score) - float(r.runner_up_score) < _ambiguity) \
 			and feat[GlyphStructure.F_CROSS] == 0.0:
 		var variant := _fire_variant(cloud.pts)
@@ -686,63 +675,8 @@ func _search(pts: PackedVector2Array, syms: Array, opts: Dictionary, strict: flo
 	r["base_cloud"] = cloud
 	r["feat"] = feat
 	r["penalty"] = pen
-	# Only try to rescue a failed cast. Never replace a plausible glyph
-	# with Space, and keep all original competitors for the second read.
-	if r.label in ["X", "T", "two_bars"] and float(r.score) < _mixture_floor and "two_bars" in o.labels \
-			and feat[GlyphStructure.F_CROSS] == 0.0 and not q._own_labels.has(r.label) and not q._own_labels.has("two_bars"):
-		var bars := _shallow_bars(cloud.pts)
-		if not bars.is_empty():
-			var options := o.duplicate()
-			options.erase("chamfers")
-			var check := q.recognize_cloud(QPointRecognizer.make_cloud(bars), options)
-			if check.label == "two_bars" and float(check.score) >= Tuning.f("quality.clean_min") \
-					and float(check.score) - float(check.runner_up_score) >= _ambiguity:
-				r.merge(check, true)
 	stats_search_us += Time.get_ticks_usec() - t_s
 	return r
-
-
-## A short rising join can leave Space's corner signature far from the
-## template. Require the two vertical bars and a straight reverse slope.
-## Work from start to end so both mirror and reverse traces still work.
-static func _shallow_bars(p: PackedVector2Array) -> PackedVector2Array:
-	var none := PackedVector2Array()
-	var n := p.size()
-	var delta := p[-1] - p[0]
-	var h := absf(delta.y)
-	if h <= 0.0 or absf(delta.x) < 0.30 * h or absf(delta.x) > 0.85 * h:
-		return none
-	var uv := PackedVector2Array()
-	for pt in p:
-		uv.append((pt - p[0]) / delta)
-	var a := 0
-	var b := n - 1
-	for j in range(1, n >> 1):
-		if uv[j].y > uv[a].y:
-			a = j
-		if uv[n - 1 - j].y < uv[b].y:
-			b = n - 1 - j
-	var rise := uv[a].y - uv[b].y
-	if a < 5 or b > n - 6 or b - a < 4 or rise < 0.11 or rise > 0.60 \
-			or uv[a].y < 0.45 or uv[b].y > 0.55 or uv[a].y > 0.95 or uv[b].y < 0.05 \
-			or absf(uv[a].x) > 0.18 or absf(uv[b].x - 1.0) > 0.18:
-		return none
-	# Restore just the missing height, preserving the original deviations.
-	var out := PackedVector2Array()
-	for j in n:
-		var v := uv[j]
-		if j <= a or j >= b:
-			if absf(v.x - (0.0 if j <= a else 1.0)) > 0.18 or v.y < -0.05 or v.y > 1.05 \
-					or (j > 0 and j != b and v.y + 0.04 < uv[j - 1].y):
-				return none
-			v.y = v.y / uv[a].y if j <= a else (v.y - uv[b].y) / (1.0 - uv[b].y)
-		else:
-			var t := inverse_lerp(uv[a].x, uv[b].x, v.x)
-			if t < -0.05 or t > 1.05 or v.x + 0.05 < uv[j - 1].x or absf(v.y - (uv[a].y - rise * t)) > 0.10:
-				return none
-			v.y += lerpf(1.0 - uv[a].y, -uv[b].y, t)
-		out.append(v * delta + p[0])
-	return out
 
 
 # A lightning zigzag and a mirrored S cover similar pixels. Only the
@@ -1095,19 +1029,6 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 		_closed_return(hyps, corners, back, syms, opts, strict)
 	if k0 > f.first_k and back >= 3 and inner_stops.is_empty():
 		_arch_hook(hyps, pts, P.ts, glyph_speed * f.h, back, syms, opts, strict)
-	# A fifth slash at the glyph's pace can look like the first leg
-	# of a hook. Keep the actual classified flick for a second look
-	# only if the speed jump starts at that last reversal.
-	var tooth_flick := {}
-	if k0 > f.first_k and inner_stops.is_empty() and corners.size() == 5 and sj == int(corners[4].i) \
-			and sj > 0 and _even_teeth(pts, corners, sj):
-		var foot := int(corners[3].i)
-		var pace: float = _jump * glyph_speed * f.h
-		if cum[sj] - cum[foot] < pace * (P.ts[sj] - P.ts[foot]) and total - cum[sj] >= pace * (P.ts[-1] - P.ts[sj]):
-			for trial: Dictionary in hyps:
-				if trial.ending == "rune" and trial.kind == "corner" and trial.cut == sj and not trial.stop_cue and float(trial.cue) >= _lead_cue:
-					tooth_flick = trial
-					break
 	if not _return_over_line(hyps, corners, syms, opts, strict):
 		_hook_pass(hyps, pts, cum, total, syms, opts, strict)
 	if k0 > f.first_k and inner_stops.is_empty() and f.final_hold < _beam_hold and _has_power("imbue"):
@@ -1126,6 +1047,9 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 		if not hyps.any(func(h: Dictionary) -> bool: return h.ending == "imbue") \
 				and (inner_stops.is_empty() or (corners.size() >= 2 and int(inner_stops[-1].k1) < k0 + int(corners[-2].i))):
 			_quick_return(hyps, corners, pts, P.ts, glyph_speed * f.h, stroke.caster_screen, syms, opts, strict)
+	if inner_stops.is_empty() and f.final_hold < _beam_hold and _has_power("imbue") and not hyps.is_empty() \
+			and hyps.all(func(h: Dictionary) -> bool: return h.ending == "rune" and not h.stop_cue):
+		_long_hook(hyps, corners, pts, stroke.caster_screen, stroke.caster_screen - stroke.crosshair, syms, opts, strict)
 	# The last upward sample of a hook can read as a Bolt immediately
 	# before the descending Rune. Compare their shared turn against a
 	# complete sign followed by two separate accelerated legs.
@@ -1139,33 +1063,6 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			_try_return(hyps, launch, sj + 1, pts, P.ts, glyph_speed * f.h, stroke.caster_screen, syms, opts, strict, true)
 	if hyps.is_empty():
 		return _finish_final(_burst(pts, burst_loops, syms, opts, strict, 0.0), f, k0, k1, inner_stops, syms, opts, strict)
-	# When the flat top of a hook falls on either side of a sampled
-	# corner, the corner and its trailing edge can both read as Rune.
-	# A crossed glyph ending before a genuine hairpin scores better.
-	if k0 > f.first_k and inner_stops.is_empty() and _has_power("imbue") and corners.size() >= 2 \
-			and hyps.size() == 2 and hyps.all(func(h: Dictionary) -> bool: return h.ending == "rune"):
-		var hook_start := int(corners[-2].i)
-		var hook_peak := int(corners[-1].i)
-		if hook_start >= 6 and hook_peak >= hook_start + 4 and hook_peak + 4 < n and int(hyps[0].cut) == hook_peak and int(hyps[1].cut) == hook_peak + 1:
-			var hook_glyph := pts.slice(0, hook_start + 1)
-			var hook_size := _bbox(hook_glyph).size.length()
-			var hook_out := pts[hook_peak - 1] - pts[hook_start]
-			var hook_back := pts[-1] - pts[hook_peak + 1]
-			var hook_bridge := pts[hook_peak + 1] - pts[hook_peak - 1]
-			var hook_span: float = P.ts[-1] - P.ts[hook_peak + 1]
-			if hook_out.length() >= _tail_min * hook_size and hook_back.length() >= _core_hook * hook_size \
-					and hook_bridge.length() >= 0.5 * _imbue_out * hook_size and hook_bridge.length() <= _imbue_out * hook_size \
-					and absf(rad_to_deg(hook_out.angle_to(hook_back))) >= 180.0 - _corner \
-					and absf(absf(rad_to_deg(hook_bridge.angle_to(hook_back))) - 90.0) <= _core \
-					and hook_span > 0.0 and hook_back.length() >= hook_span * _jump * glyph_speed * f.h \
-					and _bow_of(pts.slice(hook_start, hook_peak)) <= _bow and _bow_of(pts.slice(hook_peak + 1)) <= _bow \
-					and _bbox(pts.slice(hook_start)).size.length() <= _imbue_size * hook_size:
-				var hook_before := _search(hook_glyph, syms, opts, strict)
-				var hook_after := _search(hyps[0].gpts, syms, opts, strict)
-				if hook_before.label == "X" and hook_before.label == hook_after.label and float(hook_before.score) >= maxf(0.90, float(hook_after.score) + 2.0 * _hook_clear):
-					hyps.push_front({"kind":"corner", "cut":hook_start, "ending":"imbue", "cue":1.0, "charge":0.0,
-						"p":0.75 + 0.25 * minf(1.0, hook_back.length() / (0.5 * hook_size)), "dir":hook_back.normalized(), "gpts":hook_glyph,
-						"closes":false, "xloops":0, "apex":hook_peak, "stop_cue":false, "tail_need":INF})
 	if k0 > f.first_k and sj >= 8 and inner_stops.is_empty() and f.final_hold < _beam_hold and _has_power("imbue"):
 		_short_crossbar(hyps, pts, P.ts, glyph_speed * f.h, sj, stroke.caster_screen, syms, opts, strict)
 		_rounded_return(hyps, pts, P.ts, corners, glyph_speed * f.h, sj, stroke.caster_screen, syms, opts, strict)
@@ -1174,8 +1071,6 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			and hyps[0].kind == "straight" and hyps[0].ending == "rune" and sj >= 8 \
 			and int(hyps[0].cut) == sj + 2 and absf(_turn_at(corners, sj)) >= 180.0 - _corner:
 		_bridged_return(hyps, pts, P.ts, glyph_speed * f.h, sj, stroke.caster_screen, syms, opts, strict)
-	if k0 > f.first_k and inner_stops.is_empty() and sj >= 0:
-		_refine_teeth(hyps, corners, pts, cum, sj, stroke.caster_screen, syms, opts, strict, tooth_flick)
 	# An enclosing sweep can finish on a tangent that looks like a
 	# Bolt. A nearly exact square closure followed by acceleration
 	# and a separate full turn is still a ring, even on the same curl.
@@ -1517,42 +1412,6 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 					if remaining >= leg_s * 0.5 and total - cum[after] < pace_limit * remaining \
 							and total - cum[seven] < pace_limit * (P.ts[-1] - P.ts[seven]):
 						continue
-		# On a complete zigzag a final tooth can look like a Bolt or a Raise.
-		# Require a complete sign and an unaccelerated last stroke.
-		if k0 > f.first_k and best.kind == "burst" and hy.ending in ["raise", "bolt"] and sj < 0 \
-				and inner_stops.is_empty() and f.final_hold < _beam_hold and int(best.loops) == 0 and int(lp.loops) == 0 \
-				and sr0.label == "claws" and sr.label == "M" and conf0 >= _mixture_floor \
-				and corners.size() == 4 and _even_teeth(pts, corners, n - 1):
-			var tooth := int(corners[-1].i)
-			var duration: float = P.ts[-1] - P.ts[tooth]
-			if absi(int(hy.cut) - tooth) <= 2 and duration > 0.0 and total - cum[tooth] < _jump * glyph_speed * f.h * duration:
-				# Matched spacing, tempo and four alternating turns make
-				# the fifth line part of the sign when the shortened M
-				# wins only within the ordinary ambiguity margin.
-				if conf0 >= 0.80 and conf0 + _hook_clear >= float(sr.score):
-					continue
-				# A slight overshoot can lower the whole score. Compare at
-				# the mean length of the preceding strokes as well. Keep
-				# every sample in the actual Burst and its quality score.
-				var target := cum[tooth] + cum[tooth] / float(corners.size())
-				var match_at := _index_at(cum, target)
-				if target - cum[match_at - 1] < cum[match_at] - target:
-					match_at -= 1
-				if match_at < n - 1:
-					var score := 0.0
-					for j in range(maxi(tooth + 3, match_at - 1), mini(n, match_at + 2)):
-						# Measure the actual candidate, including the trailing sample
-						# when the mean falls between two widely spaced points.
-						if total - cum[j] > _bow * (total - cum[tooth]):
-							continue
-						var even := _search(pts.slice(0, j + 1), syms, opts, strict)
-						if even.label == sr0.label:
-							score = maxf(score, float(even.score))
-					# When both the full stroke and its even-length prefix beat
-					# the truncated M, only the latter needs a clear margin.
-					var margin := _hook_clear if conf0 > float(sr.score) else 2.0 * _hook_clear
-					if score >= maxf(0.90, float(sr.score) + margin):
-						continue
 		# A last bar or tooth can be straight enough to look like a flick.
 		# Keep the stronger complete sign at handwriting speed. Preserve
 		# deliberate acceleration and the pause before a charged release.
@@ -1742,82 +1601,6 @@ func _square_joins_flick(hyps: Array, pts: PackedVector2Array, cum: PackedFloat3
 		if flick["ending"] == "bolt" and float(flick["cue"]) >= _lead_cue and absf(cum[int(flick["cut"])] - cum[apex]) <= join:
 			return true
 	return false
-
-
-## Five straight strokes with four alternating reversals. The last
-## stroke must have the same extent as its neighbours.
-## The last tooth and a fast ending can meet between samples. A cut at
-## the third tooth reads as two bars, a cut at the fourth as Fire.
-## Check only the neighbourhood of a complete fifth stroke. Both the
-## prefix and the actual ending must stand on their own.
-func _refine_teeth(hyps: Array, corners: Array, pts: PackedVector2Array, cum: PackedFloat32Array, rise: int, caster: Vector2, syms: Array, opts: Dictionary, strict: float, tooth_flick: Dictionary = {}) -> void:
-	if corners.size() < 4 or hyps.is_empty():
-		return
-	var edge := int(corners[3].i)
-	if edge >= rise:
-		return
-	var span := cum[edge] / 4.0
-	var middle := _index_at(cum, minf(cum[-1], cum[edge] + span))
-	if absi(middle - rise) > 6:
-		return
-	var top := 0.89
-	var refined := {}
-	for j in range(maxi(edge + 3, middle - 3), mini(pts.size() - 3, middle + 4)):
-		if not _even_teeth(pts, corners, j):
-			continue
-		var sign_pts := pts.slice(0, j + 1)
-		var match_g := _search(sign_pts, syms, opts, strict)
-		if match_g.label != "claws" or float(match_g.score) <= top:
-			continue
-		var trials := hyps.duplicate()
-		if not tooth_flick.is_empty() and tooth_flick not in trials:
-			trials.append(tooth_flick)
-		for h: Dictionary in trials:
-			if (h.ending not in ["nova", "wall", "imbue"] and h != tooth_flick) or h.stop_cue:
-				continue
-			var c := {}
-			if h.ending == "nova":
-				if absi(j - rise) > 6 or not _rings(pts, j) or _curls_on(pts, j):
-					continue
-			else:
-				if absi(j - int(h.cut)) > 3:
-					continue
-				c = _classify_tail(pts.slice(j), sign_pts, _bbox(sign_pts), caster, {"stop":false})
-				if c.get("ending", "") != h.ending:
-					continue
-				if h.ending == "imbue" and int(c.get("apex",-1)) + j != int(h.apex):
-					continue
-			top = float(match_g.score)
-			refined = h.duplicate()
-			refined.cut = j
-			refined.gpts = sign_pts
-			refined.apex = j + int(c.get("apex",0))
-			refined.dir = c.get("dir",h.dir)
-			break
-	if not refined.is_empty():
-		hyps.push_front(refined)
-
-
-## Require five complete, equally spaced slashes before the comma.
-## Two bars and an M have fewer turns. A trailing tick falls short.
-func _full_lead_teeth(ink: PackedVector2Array, cum: PackedFloat32Array, total: float, box: Rect2) -> bool:
-	var turns := _corners(ink, cum, total)
-	if turns.size() != 4 or not _even_teeth(ink, turns, ink.size() - 1):
-		return false
-	var width := ink[-1].x - ink[0].x
-	if width < 0.55 * box.size.y or width > 1.25 * box.size.y:
-		return false
-	var start := ink[0]
-	for i in 5:
-		var tip := ink[int(turns[i].i)] if i < 4 else ink[-1]
-		var leg := tip - start
-		if leg.x < 0.10 * width or leg.x > 0.30 * width:
-			return false
-		var rise := -leg.y if i % 2 == 0 else leg.y
-		if rise < box.size.y * (0.90 if i == 4 else 0.80):
-			return false
-		start = tip
-	return true
 
 
 func _even_teeth(pts: PackedVector2Array, corners: Array, end: int) -> bool:
@@ -2166,23 +1949,13 @@ func _ring_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, t
 			and _clears(pts.slice(rise), _bbox(pts.slice(0, rise + 1))) and _final_loop(pts.slice(rise), NOVA_FINAL_LOOP_DEG) >= 0:
 		open_cut = rise
 		tangent = true
-	# The rim can supply a short tangent at the last corner. An
-	# independently measured ring and a real crossing locate the
-	# exit at the speed break, before that outer corner.
 	if open_cut < 0 and rise >= 6 and rise < n - 10 and _has_power("nova"):
 		var span := total * float(_nova_deep[2])
-		if hyps.any(func(h: Dictionary) -> bool: return h.kind == "nova" and absi(int(h.cut) - rise) <= 2) \
-				and hyps.all(func(h: Dictionary) -> bool: return h.kind == "nova" or (h.kind == "corner" and h.ending == "bolt" and total - cum[int(h.cut)] <= 2.0 * span)) \
-				and _crossed_bars(corners, pts, rise) and _rings(pts, rise) and _clears(pts.slice(rise), _bbox(pts.slice(0, rise + 1))) \
-				and _final_loop(pts.slice(rise), NOVA_FINAL_LOOP_DEG) >= 0:
-			var bars := _search(pts.slice(0, rise + 1), syms, opts, strict)
-			if bars.label == "X" and float(bars.score) >= 0.90:
-				open_cut = rise
 		# A crossed outline may finish just before the roundness
 		# window. Confirm the exit at the measured acceleration if
 		# only the final tangent of that ring also suggests a Bolt.
 		# Keep the tangent for the normal gain and ambiguity tests.
-		elif hyps.size() == 2 and top >= 0.90 and int(best.cut) == rise and not corners.is_empty() \
+		if hyps.size() == 2 and top >= 0.90 and int(best.cut) == rise and not corners.is_empty() \
 				and hyps.any(func(h: Dictionary) -> bool: return h.kind == "nova" and h.ending == "nova" and int(h.get("speed_cut", -1)) == rise \
 					and h.cut > rise and cum[h.cut] - cum[rise] <= 2.0 * span) \
 				and hyps.any(func(h: Dictionary) -> bool: return h.kind == "corner" and h.ending == "bolt" and h.cut == corners[-1].i \
@@ -2361,7 +2134,7 @@ func _loop_train_exit(hyps: Array, corners: Array, pts: PackedVector2Array, k: i
 ## A crossed, three-stroke sign can turn in the same direction as its
 ## surrounding ring. Require two sharp elbows and three straight runs
 ## whose first and last actually intersect. A spiral has no such bars.
-## Only refine an existing enclosing Nova, never discard a competing
+## Only refine an enclosing Nova, never discard a competing
 ## flick or bypass the normal score and margin comparisons.
 func _crossed_ring_exit(hyps: Array, corners: Array, pts: PackedVector2Array, cum: PackedFloat32Array, total: float, k: int) -> bool:
 	var span := total * float(_nova_deep[2])
@@ -2371,6 +2144,9 @@ func _crossed_ring_exit(hyps: Array, corners: Array, pts: PackedVector2Array, cu
 			outer = true
 		elif h.kind != "straight" or h.ending != "bolt" or total - cum[int(h.cut)] > 2.0 * span:
 			return false
+	# (a ring that runs straight on from the last bar shows no cut of its own: then the ring itself must be whole)
+	if hyps.is_empty():
+		outer = _rings(pts, k) and _final_loop(pts.slice(k), NOVA_FINAL_LOOP_DEG) >= 0
 	if not outer or not _clears(pts.slice(k), _bbox(pts.slice(0, k + 1))):
 		return false
 	return _crossed_bars(corners, pts, k)
@@ -3071,6 +2847,39 @@ func _square_fold(hyps: Array, corners: Array, pts: PackedVector2Array, caster: 
 		"p": 0.75 + 0.25 * minf(1.0, back.length() / (0.5 * size)), "dir": back.normalized(), "gpts": glyph,
 		"closes": false, "xloops": 0, "apex": tip, "stop_cue": false, "tail_need": INF})
 	_return_over_line(hyps, corners, syms, opts, strict)
+
+
+## A hook drawn to its full length: with a rounded tip its box passes ending.imbue_max_size_frac though neither leg does, and
+## all that is left is a stab down from the tip, with the leg out counted to the sign. The sign before the hook has to read
+## plainly better than with that leg and than the whole line does: a last stroke of the sign itself never passes for a hook.
+func _long_hook(hyps: Array, corners: Array, pts: PackedVector2Array, caster: Vector2, home: Vector2, syms: Array, opts: Dictionary, strict: float) -> void:
+	if corners.size() < 2 or absf(float(corners[-1].turn)) < _imbue_turn:
+		return
+	var tip := int(corners[-1].i)
+	for cut: int in [int(corners[-2].i), int(corners[-2].i) + 1]:
+		if cut < 5 or cut + 2 > tip or tip + 3 >= pts.size():
+			continue
+		var glyph := pts.slice(0, cut + 1)
+		var bounds := _bbox(glyph)
+		var tail := pts.slice(cut)
+		var cl := _classify_tail(tail, glyph, bounds, caster, {"stop": false, "long_hook": true})
+		# A second sign can end level with the wizard and well to his side. "Back to me" is then still the way down the screen
+		# that it was from the crosshair (home), not the way across to his body.
+		if cl.is_empty():
+			cl = _classify_tail(tail, glyph, bounds, pts[tip] + home, {"stop": false, "long_hook": true})
+		if cl.get("ending", "") != "imbue" or absi(cut + int(cl.apex) - tip) > 1 or _tail_closes(tail, glyph, bounds):
+			continue
+		var before := _search(glyph, syms, opts, strict)
+		if before.label == "" or float(before.score) < 0.85:
+			continue
+		var most := float(before.score) - 2.0 * _hook_clear
+		if float(_search(pts, syms, opts, strict).score) > most \
+				or float(_search(pts.slice(0, tip + 1), syms, opts, strict).score) > most:
+			continue
+		hyps.append({"kind": "corner", "cut": cut, "ending": "imbue", "cue": 1.0, "charge": 0.0,
+			"p": 0.75 + 0.25 * float(cl.len), "dir": cl.dir, "gpts": glyph, "closes": false,
+			"xloops": 0, "apex": cut + int(cl.apex), "stop_cue": false, "tail_need": INF})
+		return
 
 
 ## A rounded U can span two sampled steps. A straight Rune alone, or
@@ -3975,6 +3784,9 @@ func _classify_tail(tail: PackedVector2Array, glyph: PackedVector2Array, gbox: R
 				small = _bow_of(tail.slice(0, apex + 1)) <= _bow and _bow_of(tail.slice(apex)) <= _bow
 			if not small and cue.get("quick_return", false) and legs_straight and _bbox(tail).size.length() <= (1.0 + _bow) * limit:
 				small = a_vec.length() <= limit and b_vec.length() <= (1.0 + _bow * 0.5) * limit and _bow_of(tail.slice(apex)) <= _bow
+			# A hook is as long as its legs. Its box is longer than both once the wrist rounds the tip (_long_hook compares the readings).
+			if not small and cue.get("long_hook", false):
+				small = maxf(a_vec.length(), b_vec.length()) <= (1.0 + _bow) * limit
 			if small and (legs_straight or rounded) and turn >= _imbue_turn and b_vec.length() >= _tail_min * gdiag * 0.8 and a_vec.length() >= min_out:
 				var to_caster := caster - tail[apex]
 				var aim := rad_to_deg(absf(b_vec.angle_to(to_caster)))

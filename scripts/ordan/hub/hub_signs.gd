@@ -121,6 +121,8 @@ func _draw() -> void:
 			continue
 		var gap := s.global_position.distance_to(here)
 		var p := cam.unproject_position(at) / k
+		if not Rect2(Vector2.ZERO, size / k).grow(80.0).has_point(p):   # beside the camera a sign lands a mile off the screen
+			continue
 		var a := float(_fade[s]) * smoothstep(far, far * 0.8, gap)
 		modulate.a = 1.0
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * k)

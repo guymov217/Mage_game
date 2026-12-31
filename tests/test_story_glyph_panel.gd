@@ -259,7 +259,7 @@ func test_tracing_help_is_optional_and_cannot_complete_the_shape() -> void:
 func test_earlier_strokes_still_earn_the_same_school() -> void:
 	if not _open():
 		return
-	for symbol: String in GlyphShapes.SINGLE_PASS:
+	for symbol: String in GlyphShapes.TWO_WAYS:
 		var id := GlyphBank.school_of(symbol)
 		var old := GlyphBank.legacy_path(symbol)
 		t.check(old.size()==64 and old!=GlyphBank.canonical_path(symbol),id+" has a former stroke")

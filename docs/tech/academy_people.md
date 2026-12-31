@@ -1,8 +1,10 @@
 # The people of the academy
 
 The pupils, the porter Bram, the Rector and the readers of the tower stand beside the player's wizard, so they are made of the same
-fine voxels: a real face, hands, folds, a shaped hat, and a silhouette of their own. They are scenery. They have no body, no
-colliders, no random numbers, and no spell or blade reaches them (nor did it before), so nothing in them can be cut open.
+fine voxels: a real face, hands, folds, a shaped hat, and a silhouette of their own. They are scenery with one
+capsule each (`AcademyPerson.solid()`, on `VoxelPart.LAYER_WEAPON`): a wizard is stopped by them as by a wall, and they never walk through
+him, through each other or through a wall (Guy, 25 December; `tests/test_people_walk.gd`, `tests/people_walls.gd`). They take no random numbers of
+the match, and no spell or blade reaches them, so nothing in them can be cut open.
 
 ## One sculpted mesh each
 

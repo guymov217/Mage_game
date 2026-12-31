@@ -81,6 +81,24 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   when approached or hit), never an invisible wall; the floor's top layer cracks into shallow craters over unbreakable
   bedrock (marked layers - ice, wooden bridge, wooden gallery floor - break through). Everything sleeps (costs nothing)
   until hit; the 220-piece cap and debris sleeping/merging hold; only gameplay-sized pieces are networked.
+- A SMASH IS A SPECTACLE (Guy, 30 Dec: "when things crash it is important that it is impressive"): the break starts at the true
+  contact and reads the blow (weak, middle and strong look different; a table is gone THROUGH, in big boards that tumble, then
+  splinters, dust and the one last cup), heavy, layered in sound, its wreckage stays. Never a pop into equal cubes.
+- WHO CRASHES THROUGH A THING IS HURT WHERE HE HIT IT (Guy, 31 Dec: "a player who crashes into an object and breaks it can take damage at
+  the points of impact and lose voxels"): every part of him that truly met the thing takes its own share of the blow, by his speed and by
+  what it was (glass scratches, wood bruises and splinters, stone craters). The robe tears first, then voxels fly from that very spot.
+  It never cuts off a part, and the crash and the landing after it are not both charged in full.
+- FUNNY MOMENTS (Guy, 30 Dec): the game must produce funny, shareable moments by itself, out of its physics (docs/plans/fun_plan_he.md:
+  comedy rules, order of building). Chaos lives in the social mode; ranked, exams and the campaign stay as they are.
+  NO KILLCAM (Guy, 30 Dec): no replay that the game plays by itself to show how somebody was hit, from any side: no side replay, no
+  "moment of the round", no automatic best-moment tape. The laugh happens live: let him land and let everybody see it as it happens.
+  GUY SAID YES (30 Dec) TO: (1) recoil: casting on ice or water slides the caster back, social mode only; (2) Ctrl while running is
+  a belly slide, crouch stays on Ctrl when standing; (3) one silly round, "tied" (two foes on a rope), only when the room asks; (4) in
+  friends' rooms the Ward stays usable to the end of the round; (5) THE END PAGES STAY (Guy: "it is actually pretty
+  and nice"): at the end of a round and of a match, as they are. THE REPLAY GOES (his yes, 30 Dec): the 3 s from the
+  loser's eyes that played by itself between rounds of a two-seat duel.
+  NO MAGIC ITEMS for now (Guy, 30 Dec): not the rain jug, bell of lost things, broom or any other from academy_items_he.md. Ordinary
+  furniture and crockery that breaks, and lifting and throwing it with telekinesis, are wanted.
 - Sound sources (Guy's decision): HUMAN voices (wizards' breaths, efforts, pain, deaths) are never AI and never
   text-to-speech: they are built by our own tools from real CC0 / public-domain human recordings (as Wrecksmith's were).
   Non-human sound effects (spells, impacts, ambience) and the game's MUSIC may come from CC0 recordings, our own

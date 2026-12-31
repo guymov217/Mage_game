@@ -69,6 +69,20 @@ func prompt_verb() -> String:
 	return verb
 
 
+## What it covers on `cam`'s screen: whoever offers it from hat to belt, or the thing itself (Rect2() behind the camera).
+func screen_box(cam: Camera3D) -> Rect2:
+	var mid := global_position + head
+	var half := Vector2(0.38, 0.55) if who != "" else Vector2(1.0, 0.7) * minf(size, 0.8)
+	var out := Rect2()
+	for c: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		var p := mid + cam.global_basis.x * c.x * half.x + Vector3.UP * c.y * half.y
+		if cam.is_position_behind(p):
+			return Rect2()
+		var q := cam.unproject_position(p)
+		out = Rect2(q, Vector2.ZERO) if c == Vector2(-1, -1) else out.expand(q)
+	return out
+
+
 func _process(dt: float) -> void:
 	if _glow != null:
 		_glow.light_energy = move_toward(_glow.light_energy, focus_k * 0.9, dt * 3.0)
