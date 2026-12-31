@@ -20,6 +20,8 @@ extends RefCounted
 ## Off in ranked play until its balance is decided (knockback.crash "ranked"). No RNG: parts in f.parts order, strongest first.
 
 ## A wound was given (DuelWorld sends it to the guests, who draw it by `receive`).
+const PartySmash := preload("res://scripts/duel/party_smash.gd")
+
 signal wounded(slot: int, part: int, on: Vector3, n: Vector3, kind: String, over: float, tear: float)
 
 var log: Array = []   # the wounds given, the last 64 (tests): {f, part, on (its own frame), at, n, speed, kind, thing, J, dmg, took, opened, severed}
@@ -167,11 +169,13 @@ func _wound(f: Fighter, part: VoxelPart, e: Dictionary, fl: Dictionary) -> void:
 	J *= paid
 	paid = maxf(paid, float(cfg.mark_least))   # (the bill is of hit points; the mark stays, smaller)
 	fl.spent = float(fl.get("spent", 0.0)) + J
+	# (An aimed throw of the social rooms smashes: the same bill, a bigger mark and more of the robe gone. party.smash)
+	var bigger := PartySmash.wound_k(fl)
 	var at: Vector3 = part.global_transform * (e.at as Vector3)
 	var dir: Vector3 = (part.global_basis * (e.n as Vector3)).normalized()   # (the thing's face pushes into him)
 	var h := {"impulse": J, "type": "blunt", "hardness": float(m.hardness), "sharpness": 0.0, "point": at, "dir": dir, "axis": dir,
-		"nosever": true, "bone_safe": true, "tear": float(m.tear_cells[0]) + float(m.tear_cells[1]) * maxf(0.0, float(e.speed) - float(cfg.tear_mps)) * paid,
-		"chip": {"school": "", "kind": "crash", "shape": m.shape, "vox": mini(roundi(float(m.vox_per_mps) * over * maxf(k, float(cfg.limb_vox_least)) * paid), roundi(float(cfg.part_share) * part.fx.size()))}}
+		"nosever": true, "bone_safe": true, "tear": minf(20.0, (float(m.tear_cells[0]) + float(m.tear_cells[1]) * maxf(0.0, float(e.speed) - float(cfg.tear_mps)) * paid) * bigger.y),
+		"chip": {"school": "", "kind": "crash", "shape": m.shape, "vox": mini(roundi(float(m.vox_per_mps) * over * maxf(k, float(cfg.limb_vox_least)) * paid * bigger.x), roundi(float(cfg.part_share) * bigger.z * part.fx.size()))}}
 	HitChips.before(f, part, h)
 	var robed := ClothLayer.whole_at(part, h)
 	var res := f.apply_hit(part, h)

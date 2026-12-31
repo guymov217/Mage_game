@@ -1,7 +1,7 @@
 extends RefCounted
 ## All network arena IDs are data, never resource paths supplied by a peer.
 ## First-time lake play is casual while the environmental rule is playtested.
-const VERSION := 10 # Every social arena is furnished, the library the same for every seat: an older room has other props.
+const VERSION := 13 # An aimed throw smashes ("smash" on the wire, DuelWorld); 11 and 12 are other branches'. Every social arena is furnished, the library the same for every seat: an older room has other props.
 const COOP_WAVES := 10
 const COLLEGES := ["alchemy_lab", "greenhouse", "graveyard"]
 const EXHIBITS := COLLEGES + ["bell_market"]
