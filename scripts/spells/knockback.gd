@@ -1369,6 +1369,8 @@ func _flights(dt: float) -> void:
 				risers[fid] = PartyRise.new(f)
 		elif fl.has("smash") and not gripped(f):
 			PartySmash.up(f, fl)
+			if f.state == "rising" and not risers.has(fid):
+				risers[fid] = PartyRise.new(f)   # (it is PartySmash that got him up, against a wall or on a heap: he is followed all the same)
 		var recent := false
 		if fl.has("thrower") and not fl.has("landed") and not fl.has("slammed"):
 			# A hand often meets the wall a step before the torso. Remember
