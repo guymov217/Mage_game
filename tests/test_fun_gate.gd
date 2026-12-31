@@ -86,9 +86,35 @@ func _play(o: Dictionary, seconds := 9.0) -> Dictionary:
 	return out
 
 
+const PLAYED := ["log", "pushes", "record", "voxels", "bodies"]
+
+
+## `off`: every round this room has played with nothing on. A room has, now and then, a second one: with no switch
+## touched at all 2 of 14 repeats of the quiet market came out 1.5 mm apart (31 Dec; the ranked yard 0 of 14 then, but it
+## needed a second go in a later run of this suite). Why is not known: the same seed is not quite the same round. So a round
+## that is unlike is played again, with nothing on and with the switch: it has to be, to the bit, one that is played without it. A
+## switch that is felt is felt every time, and fails.
+func _alike(room: String, off: Array, id: String) -> Dictionary:
+	var b: Dictionary
+	for go in 4:
+		if go > 0:
+			_set_all(false)
+			off.append(await _play(ROOMS[room]))
+		_set_all(id == "")
+		if id != "":
+			Bells.gag(id, true)
+		b = await _play(ROOMS[room])
+		if off.any(func(a): return PLAYED.all(func(k): return a[k] == b[k])):
+			if go > 0:
+				print("   %s with %s: alike at go %d" % [room, id if id != "" else "all", go + 1])
+			return b
+	_same(off[0], b, room + " with " + (id if id != "" else "all"))
+	return b
+
+
 func _same(a: Dictionary, b: Dictionary, what: String) -> void:
-	for key in ["log", "pushes", "record", "voxels", "bodies"]:
-		t.check(a[key] == b[key], "%s: the same %s" % [what, key])
+	for key in PLAYED:
+		t.check(a[key] == b[key], "%s: the same %s%s" % [what, key, "" if key != "bodies" else ", apart by %s m" % [range(a.bodies.size()).map(func(i): return a.bodies[i].distance_to(b.bodies[i]))]])
 
 
 func _set_all(on: bool) -> void:
@@ -110,21 +136,32 @@ func test_ranked_and_quiet_rooms_play_the_same_whatever_is_switched() -> void:
 	for name_: String in ROOMS:
 		_set_all(false)
 		var off := await _play(ROOMS[name_])
-		_set_all(true)
-		var on := await _play(ROOMS[name_])
+		var plain := [off]
+		var on := await _alike(name_, plain, "")
 		print("   %s: %d pushes, voxels %s, slams %d" % [name_, off.n, off.voxels, off.slams])
 		t.check(off.n > 0, name_ + ": somebody was pushed")
 		t.eq(on.slams + off.slams, 0, name_ + ": no aimed throw at all")
 		t.eq(on.rows, 0, name_ + ": no bell for a body")
 		t.eq(on.listeners, 0, name_ + ": nobody listens for a slam")
-		_same(off, on, name_)
 		if (Tuning.value("party.fun") as Dictionary).size() > 1:
 			for id: String in before:
-				_set_all(false)
-				Bells.gag(id, true)
-				_same(off, await _play(ROOMS[name_]), name_ + " with " + id)
+				await _alike(name_, plain, id)
 	for id: String in before:
 		Bells.gag(id, before[id])
+
+
+## The comparison itself can fail: the same two rounds in a social room, where the switch is felt, are never alike.
+func test_a_switch_that_is_felt_is_found() -> void:
+	var off := {}
+	for on: bool in [false, true, true]:
+		_set_all(false)
+		Bells.gag("body_bell", on)
+		var b := await _play({"arena": "bell_market", "party": true})
+		if off.is_empty():
+			off = b
+		else:
+			t.check(not PLAYED.all(func(k): return off[k] == b[k]), "unlike")
+	_set_all(true)
 
 
 ## The same script in a social market does ring it: the comparison above is not of two empty rooms.

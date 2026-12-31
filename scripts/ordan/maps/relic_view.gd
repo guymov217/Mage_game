@@ -18,12 +18,14 @@ static var _film: PlaneMesh
 ## The bell hangs by its crown on the post of its plinth. Struck, the mouth
 ## swings the way it was shoved and back until the second toll.
 const CROWN_M := 1.62
-const SWING_DEG := 17.0
-const CALM_DEG := 5.0
 const SWING_HZ := 1.75
+var sound: SoundDirector
 var calm := false          # reduced motion: a small sway, the ring says the rest
 var _shell: Node3D
 var _swing_axis := Vector3.RIGHT
+const Wreck := preload("res://scripts/ordan/maps/bell_wreck.gd")
+var _wreck: Wreck         # what is left of it after its second toll
+var _force := -1.0        # how hard a body met it, 0 to 1; -1: rung by a spell
 
 const SPILL := """
 shader_type spatial;
@@ -149,7 +151,14 @@ func change(state: int, old: int) -> void:
 	_effect.visible = active
 	if _shell != null:
 		_shell.basis = Basis.IDENTITY
-		_swing_axis = Vector3.RIGHT
+	if is_instance_valid(_wreck):
+		_wreck.queue_free()
+		_wreck = null
+	if kind == "bell" and state == 2 and old == 1:
+		_wreck = Wreck.new()
+		add_child(_wreck)
+		_wreck.sound = sound
+		_wreck.burst(global_transform, calm)
 	_base.visible = state == 0 or (state == 1 and kind in ["seed", "flask", "bell"])
 	if _other != null:
 		_other.visible = state in [1, 3]
@@ -158,17 +167,20 @@ func change(state: int, old: int) -> void:
 			_other.position.y = 0.0
 
 
-## The way (in the world) a body drove into the bell. Rung by a spell, or on
-## a guest who only has the clock, it swings across its own face.
-func shove(way: Vector3) -> void:
+## The way (in the world) a body drove into the bell, and how hard (0 to 1).
+## Without one (a spell rang it) it sways a little across its own face.
+func shove(way: Vector3, force: float) -> void:
 	var into := (global_transform.basis.inverse() * way).slide(Vector3.UP)
-	if not into.is_zero_approx():
-		_swing_axis = into.normalized().cross(Vector3.UP)
+	_force = -1.0 if into.is_zero_approx() else force
+	_swing_axis = Vector3.RIGHT if into.is_zero_approx() else into.normalized().cross(Vector3.UP)
 
 
-## The angle of the shell, `age` seconds after it was struck.
-static func swing(age: float, quiet: bool) -> float:
-	return deg_to_rad(CALM_DEG if quiet else SWING_DEG) * sin(TAU * SWING_HZ * age) * exp(-0.5 * age)
+## The angle of the shell, `age` seconds after it was struck: away from the
+## blow first. `force` as in shove(). Reduced motion keeps a third of it.
+static func swing(age: float, quiet: bool, force := -1.0) -> float:
+	var deg := Tuning.arr("party.bell_swing_deg")
+	var most := float(deg[0]) if force < 0.0 else lerpf(float(deg[0]), float(deg[1]), force)
+	return deg_to_rad(most * (0.3 if quiet else 1.0)) * sin(TAU * SWING_HZ * age) * exp(-0.5 * age)
 
 
 func update_effect(state: int, left: float, duration: float) -> void:
@@ -181,7 +193,7 @@ func update_effect(state: int, left: float, duration: float) -> void:
 			_effect.hide()
 			return
 	if _shell != null and not burst:
-		_shell.basis = Basis(_swing_axis, swing(maxf(0.0, duration - left), calm))
+		_shell.basis = Basis(_swing_axis, swing(maxf(0.0, duration - left), calm, _force))
 	var pulse := 0.5 + 0.5 * sin(t * TAU * 3.0)
 	_light.light_energy = 4.0 * (1.0 - t) if burst else 0.85 + pulse
 	if _pool != null:

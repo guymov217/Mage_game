@@ -1,15 +1,17 @@
 extends Node
-## A film of the bell rung by a thrown wizard (main.gd -- --probe film_body_bell). Not in the gate. Four seats of a social Bell
-## Market. The seats are driven by a script through the same buttons and mouse motion as a player: the throw is a drawn C, let
+## A film of the bell rung by a thrown wizard (main.gd -- --probe film_body_bell). Not in the gate. TAKE=side (the one to
+## show): two seats, seen from four and a half metres beside the throw, over half a second after the last thing has fallen.
+## The other takes: four seats of a social Bell Market. The seats are driven by a script through the same buttons and mouse motion as a player: the throw is a drawn C, let
 ## go on the view of its caster; the bell, the flights and the answers are the game's own. Only the starting places, the
-## camera and the hidden HUD are ours. TAKE = wide | bell | water | ward. STILLS + AT: only those moments, as PNG.
+## camera and the hidden HUD are ours. TAKE = side | wide | bell | water | ward. STILLS + AT: only those moments, as PNG.
 
 const Bells := preload("res://tests/bell_throw_kit.gd")
 const Kit := preload("res://tests/duel_c_kit.gd")
 const START_S := 5.0       # (after the party's first pulse, before the warning of the next)
 const END_S := 10.7
+const LONGEST_S := 10.5     # (side) from the first picture
 
-var take := OS.get_environment("TAKE") if OS.get_environment("TAKE") != "" else "wide"
+var take := OS.get_environment("TAKE") if OS.get_environment("TAKE") != "" else "side"
 var stills := OS.get_environment("STILLS")
 var _due := Array(OS.get_environment("AT").split_floats(",", false))
 var m: DuelMatch
@@ -23,6 +25,9 @@ var _grip_at := INF
 var _plan := {}
 var _eye := Vector3.INF
 var _told := ""
+var seats := 4
+var _busy := 0.0           # (side) the last moment something was still in the air or on its way down
+var _was := {}
 
 
 func _ready() -> void:
@@ -38,18 +43,21 @@ func _say(what: String) -> void:
 
 func _run() -> void:
 	seed(12)
+	seats = 2 if take == "side" else 4
 	var looks := []
-	for q in 4:
+	for q in seats:
 		var look := LookData.random(90 + q)
 		look.robe = ["storm", "wine", "forest", "oat"][q]
 		look.trim = LookData.nearest_trim(look.robe, look.trim)
 		looks.append(look)
-	m = DuelMatch.start(self, {"mode": "bot", "foe": "bot", "training": true, "party": true, "players": 4, "arena": "bell_market", "seed": 12,
+	m = DuelMatch.start(self, {"mode": "bot", "foe": "bot", "training": seats > 2, "party": true, "players": seats, "arena": "bell_market", "seed": 12,
 		"round_s": 45.0, "max_rounds": 1, "probe": true, "room_looks": looks, "headless": DisplayServer.get_name() == "headless"})
 	for bot: DuelBot in m.training_bots:
 		bot.set_physics_process(false)
+	if is_instance_valid(m.bot):
+		m.bot.set_physics_process(false)
 	m._fight()
-	for q in 4:
+	for q in seats:
 		var ci: CasterInput = m.inputs[q]
 		ci.human = false
 		ci.frame_clock = true
@@ -63,24 +71,32 @@ func _run() -> void:
 	add_child(cam)
 	p = Bells.bell(m)
 	n = Bells.inward(p)
-	s = n.cross(Vector3.UP)
+	s = n.cross(Vector3.UP) * (-1.0 if take == "side" else 1.0)     # (a duel's square has a wooden screen on the other side)
 	m.clock = START_S - 1.2
 	m.court.get_node("PartyRules")._last = 0        # (its first pulse is behind us)
 	_place(0, n * 1.7 - s * 1.75)      # the thrower, well inside the ring
 	_place(1, n * 3.3 - s * 0.1)       # his friend
-	_place(2, n * 4.2 + s * 1.0)       # sees it coming
-	_place(3, -n * 0.8 + s * 2.2)      # does not
+	if take == "side":
+		# The bell on the left, the flight across the picture, the thrower beyond it and well inside the ring.
+		_place(0, n * 1.75 - s * 1.55)
+		_place(1, n * 3.0)
+		m.court.get_node("PartyRules").set_physics_process(false)   # (the arena's own pulse is not in this story)
+	else:
+		_place(2, n * 4.2 + s * 1.0)       # sees it coming
+		_place(3, -n * 0.8 + s * 2.2)      # does not
 	m.court.knock.pushed.connect(func(f: Fighter, i: Dictionary):
 		if i.get("grip", false):
 			_grip_at = m.clock
 		_say("push slot %d tier %d dv %.2f %s" % [f.slot, i.tier, i.dv, "grip" if i.get("grip", false) else ""]))
 	m.court.knock.slammed.connect(func(f: Fighter, hit: Dictionary, who: int): _say("slot %d thrown by %d meets %s at %.2f m/s" % [f.slot, who, hit.wall.name, hit.speed]))
-	while m.clock < END_S and m.phase == "fight":
-		for q in 4:
+	_busy = START_S + 3.0
+	while m.clock < (minf(_busy + 0.5, START_S + LONGEST_S) if take == "side" else END_S) and m.phase == "fight":
+		_stir()
+		for q in seats:
 			_play(q)
 		if p.state == 1 and rang_at == INF:
 			rang_at = m.clock
-			_say("BONG by_body %s owner %d" % [p.by_body, p.owner])
+			_say("BONG blow %s owner %d" % [p.blow, p.owner])
 		var now := "state %d  heights %s states %s" % [p.state, m.court.wizards.map(func(w): return snappedf(w.f.torso.global_position.y, 0.01)), m.court.wizards.map(func(w): return w.f.state)]
 		if Engine.get_physics_frames() % 24 == 0 and now != _told:
 			_told = now
@@ -90,8 +106,28 @@ func _run() -> void:
 	get_tree().quit()
 
 
+## Anything of theirs still falling: a body off the floor or getting up, a hat on its way.
+func _stir() -> void:
+	for w: Wizard in m.court.wizards:
+		var up := w.f.state != "stand" or w.airborne()
+		if is_instance_valid(w.hat) and is_instance_valid(w.hat.body_) and w.hat.body_.linear_velocity.length() > 0.25:
+			up = true
+		if up != bool(_was.get(w.slot, false)):
+			_was[w.slot] = up
+			_say("slot %d %s" % [w.slot, "up in the air or on the floor" if up else "stands, his hat lies"])
+		if up:
+			_busy = m.clock
+	if m.court.relics.props.any(func(q): return q.state == 1):
+		_busy = m.clock
+	for q: Dictionary in m.court.relics.props:
+		if q.kind == "bell" and q.view != null and is_instance_valid(q.view._wreck) and q.view._wreck.pieces.values().any(func(b): return b.linear_velocity.length() > 0.4):
+			_busy = m.clock
+
+
 func _place(q: int, off: Vector3) -> void:
 	m.wizard(q).f.teleport(p.foot + off, true)
+	if is_instance_valid(m.wizard(q).hat):
+		m.wizard(q).hat._seen = false      # (being set down here is no jolt: it stays on)
 	var cam_: MagisterCam = m.cams[q]
 	cam_.yaw = Bells.yaw_to(p.foot + off, p.foot)
 	cam_.pitch = 0.0
@@ -146,12 +182,22 @@ func _play(q: int) -> void:
 				# The throw goes the way he looks, so he swings his view along his friend's line to the bell.
 				var way: Vector3 = (p.foot - m.wizard(1).f.torso.global_position).slide(Vector3.UP).normalized()
 				_turn(q, ci.cam.global_position + way * 9.0 + Vector3.DOWN * 0.4)
+			elif rung and take == "side" and m.clock > rang_at + 0.95 and p.state == 1:
+				# (It dawns on him, too late.)
+				_run_off(q, (n - s * 0.2).normalized(), INF)
+			elif rung and take == "side" and p.state == 2:
+				ci.move_axis = Vector2.ZERO
+				if m.clock > rang_at + 2.1:
+					_turn(q, m.wizard(1).f.torso.global_position, 260.0)
 			elif rung:
 				_turn(q, p.foot + Vector3.UP * 1.2, 300.0)
 				if take == "ward" and m.clock > rang_at + 0.35 and not _plan.has("ward"):
 					_plan["ward"] = true
 					ci.press(1 - ci.wand_hand())
 					_say("slot 0 raises his Ward")
+		1:
+			if take == "side" and me.state == "stand" and p.state == 2:
+				_turn(q, m.wizard(0).f.torso.global_position, 260.0)
 		2:
 			if take == "water":
 				if _grip_at < INF and _draw(q, "wave", _grip_at + 0.05):
@@ -181,6 +227,8 @@ func _process(dt: float) -> void:
 	if cam == null or p.is_empty() or m.clock < START_S - 0.4:
 		return
 	_look(dt)
+	for c: MagisterCam in m.cams:
+		c._ui.visible = false
 	if stills == "":
 		if m.clock >= START_S and get_viewport().disable_3d:
 			get_viewport().disable_3d = false
@@ -197,6 +245,10 @@ func _look(dt: float) -> void:
 	var foot: Vector3 = p.foot
 	var eye := foot + n * 1.7 + s * 7.7 + Vector3.UP * 2.3
 	var spot := foot + n * 1.2 + Vector3.UP * 1.3
+	if take == "side":
+		eye = foot + n * 1.45 + s * 4.7 + Vector3.UP * 1.5
+		spot = foot + n * 1.15 + Vector3.UP * 1.12
+		cam.fov = 41.0
 	if take == "bell":
 		# The same seconds from the middle of the square, low: whoever flies crosses the sky.
 		eye = foot + n * 6.6 - s * 1.3 + Vector3.UP * 1.0

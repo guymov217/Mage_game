@@ -16,6 +16,8 @@ var _court: Courtyard
 var _match: DuelMatch
 var _replica := false
 var _waves := []
+## The fastest slam PartyThrow.contact reports; no packet may claim more.
+const BLOW_MAX := 12.0
 
 
 func setup(court: Courtyard, theme: String) -> void:
@@ -70,7 +72,7 @@ func place(kind: String, foot: Vector3, yaw: float) -> void:
 		"glass": radius = Tuning.f("relics.shards_m")
 		"tomb", "bell": radius = Tuning.f("relics.guard_m")
 	var p := {"kind": kind, "body": body, "shape": shape, "foot": foot, "radius": radius, "view": null,
-		"state": READY, "due": 0.0, "tick": 0.0, "owner": -1, "by_body": false, "duration": _duration(kind)}
+		"state": READY, "due": 0.0, "tick": 0.0, "owner": -1, "blow": Vector3.ZERO, "duration": _duration(kind)}
 	props.append(p)
 	if not _court.headless:
 		p.view = load("res://scripts/ordan/maps/relic_view.gd").new()
@@ -109,7 +111,7 @@ func _stage(p: Dictionary, state: int, due: float, owner: int) -> void:
 	p.due = due
 	p.owner = owner
 	if state != ACTIVE:
-		p.by_body = false
+		p.blow = Vector3.ZERO
 	if p.state == state:
 		return
 	var old: int = p.state
@@ -122,13 +124,15 @@ func _stage(p: Dictionary, state: int, due: float, owner: int) -> void:
 		box.size = SIZES["hedge" if state == GROWN else "seed"]
 		p.shape.position.y = box.size.y * 0.5
 	if p.view != null:
+		p.view.sound = _court.sound
 		p.view.change(state, old)
+		if type == "bell":
+			p.view.shove(p.blow, force(p.blow))
 	if type == "bell":
 		# Use our own voice budget. A local perfect-cast cue must still play.
 		if is_instance_valid(_court.sound) and (state == ACTIVE or (state == SPENT and old == ACTIVE)):
-			var chime := _court.sound.play("world.market_bell", p.body.position + Vector3.UP, "Market") as AudioStreamPlayer3D
-			if chime:
-				chime.pitch_scale = 0.50 if state == ACTIVE else 0.67
+			# The blow is the first toll. The second, which throws everybody, is always the same.
+			_court.sound.play("world.great_bell" if state == ACTIVE else "world.great_bell_throw", p.body.position + Vector3.UP, "Market", toll_db(p.blow))
 		return
 	if state != READY and is_instance_valid(_court.sound):
 		var cue := "ward.crack" if type in ["glass", "flask"] else "world.column_crack"
@@ -196,14 +200,28 @@ func _slammed(f: Fighter, hit: Dictionary, thrower: int) -> void:
 	if not PULSE.gag("body_bell") or not is_instance_valid(body) or not body.has_meta("arena_id"):
 		return
 	var i: int = body.get_meta("arena_id")
-	if i < 0 or i >= props.size() or props[i].body != body or props[i].kind != "bell" \
-			or not contact(body, "telekinesis", -1):
+	if i < 0 or i >= props.size() or props[i].body != body or props[i].kind != "bell" or props[i].state != READY:
 		return
 	var p: Dictionary = props[i]
-	p.by_body = true
-	if p.view != null:
-		p.view.shove(-(hit.normal as Vector3))
-	_match._log("body_bell", {"index": i, "slot": f.slot, "thrower": thrower, "speed": hit.speed})
+	# The bell is round, whichever corner of its box a hand met first: what counts is how fast the man came towards its middle.
+	var into: Vector3 = ((p.foot as Vector3) - f.torso.global_position).slide(Vector3.UP).normalized()
+	p.blow = into * clampf(maxf((hit.get("incoming", Vector3.ZERO) as Vector3).dot(into), hit.speed), 0.0, BLOW_MAX)
+	if not contact(body, "telekinesis", -1):
+		p.blow = Vector3.ZERO
+		return
+	_match._log("body_bell", {"index": i, "slot": f.slot, "thrower": thrower, "speed": p.blow.length()})
+
+
+## How hard a body met the bell, 0 (it only just rings) to 1.
+static func force(blow: Vector3) -> float:
+	var mps := Tuning.arr("party.bell_mps")
+	return clampf(inverse_lerp(float(mps[0]), float(mps[1]), blow.length()), 0.0, 1.0)
+
+
+## The first toll against a spell's, dB. (The blow is forgotten by the second.)
+static func toll_db(blow: Vector3) -> float:
+	var db := Tuning.arr("party.bell_db")
+	return 0.0 if blow == Vector3.ZERO else lerpf(float(db[0]), float(db[1]), force(blow))
 
 
 ## The push of a bell for one wizard. A bell rung by a body holds whoever
@@ -211,7 +229,7 @@ func _slammed(f: Fighter, hit: Dictionary, thrower: int) -> void:
 ## stagger, or to a nudge while he lies or rises, as Knockback._push does.
 func _toll_mps(p: Dictionary, f: Fighter, reach: float) -> float:
 	var speed := Tuning.f("relics.guard_mps") * sqrt(reach)
-	if not p.by_body or not Knockback.guarded(f):
+	if p.blow == Vector3.ZERO or not Knockback.guarded(f):
 		return speed
 	var tiers := Tuning.arr("knockback.tier_dv")
 	if f.state == "down" or f.state == "rising":
@@ -427,12 +445,26 @@ func capture() -> PackedFloat32Array:
 		values.append(p.owner)
 	for board in signs:
 		board.capture(values)
+	# Last, so that every index before it stays: the body that rang each bell.
+	for p: Dictionary in props:
+		if p.kind == "bell":
+			values.append(p.blow.x)
+			values.append(p.blow.z)
 	return values
 
 
+func _bells() -> int:
+	return props.filter(func(p): return p.kind == "bell").size()
+
+
 func valid(values: Variant) -> bool:
-	if not values is PackedFloat32Array or values.size() != props.size() * 3 + signs.size() * Sign.STRIDE:
+	if not values is PackedFloat32Array or values.size() != props.size() * 3 + signs.size() * Sign.STRIDE + _bells() * 2:
 		return false
+	for i in _bells():
+		var at: int = values.size() - 2 * (i + 1)
+		var blow := Vector2(values[at], values[at + 1])
+		if not blow.is_finite() or blow.length() > BLOW_MAX + 0.01:
+			return false
 	for i in signs.size():
 		if not Sign.valid(values, props.size() * 3 + i * Sign.STRIDE, _match.round_s() + 1.0):
 			return false
@@ -453,5 +485,9 @@ func restore(values: PackedFloat32Array) -> void:
 		return
 	for i in signs.size():
 		signs[i].restore(values, props.size() * 3 + i * Sign.STRIDE, _match.clock)
+	var at := props.size() * 3 + signs.size() * Sign.STRIDE
 	for i in props.size():
+		if props[i].kind == "bell":
+			props[i].blow = Vector3(values[at], 0, values[at + 1])
+			at += 2
 		_stage(props[i], int(values[3*i]), values[3*i + 1], int(values[3*i + 2]))

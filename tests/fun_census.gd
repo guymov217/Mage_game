@@ -1,6 +1,6 @@
 extends Node
 ## The meter of the fun plan: seeded party rounds between bots, one JSON line per round (`FUN {...}`), a last `FUN_DONE`.
-## Not a gate suite and not a proof that anything is funny: it says how often a thing happens, and for how long nobody steers.
+## Not a gate suite and not a proof that anything is funny: it says how often a thing happens, how often somebody else had it before his eyes, and for how long nobody steers.
 ##   -- --probe fun_census MAP SEATS TIER ROUNDS SEED [throwers]
 ## SEATS 2..4. `throwers`: every seat knows telekinesis alone, an upper bound (nobody plays so).
 
@@ -22,7 +22,7 @@ func _ready() -> void:
 	seed(sd)
 	await get_tree().physics_frame
 	var o := {"headless": true, "probe": true, "mode": "bot", "foe": "bot", "bot_tier": tier, "seed": sd, "arena": args[0], "party": true,
-		"players": seats, "training": seats > 2, "rounds_to_win": rounds + 1, "max_rounds": rounds, "between_s": 0.1}
+		"players": seats, "training": seats > 2, "rounds_to_win": rounds + 1, "max_rounds": rounds, "between_s": 0.1, "land_wait": true}
 	var m := DuelMatch.start(self, o)
 	if m.opts.arena != args[0] or m.opts.players != seats or not m.opts.party:
 		printerr("the match fell back to ", m.opts)
@@ -33,7 +33,7 @@ func _ready() -> void:
 	var told := 0
 	var wall := Time.get_ticks_msec()
 	for step in int((m.round_s() + 12.0) * rounds * Engine.physics_ticks_per_second):
-		if m.phase == "match_over":
+		if m.phase == "match_over" and meter.rows.size() >= m.round_i:
 			break
 		if not m._building and seen != m.round_i:
 			seen = m.round_i

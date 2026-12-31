@@ -50,7 +50,8 @@ func test_a_thrown_wizard_rings_the_bell_and_it_throws_his_thrower() -> void:
 		return
 	var row: Array = Bells.rows(m, "body_bell")
 	t.check(row.size() == 1 and row[0].slot == 1 and row[0].thrower == 0 and float(row[0].speed) >= 2.4, "one row: who, by whom, how fast")
-	t.check(p.by_body and p.owner == -1 and p.state == r.ACTIVE, "the bell is nobody's")
+	t.check(p.blow != Vector3.ZERO and p.owner == -1 and p.state == r.ACTIVE, "the bell is nobody's")
+	t.check(p.blow.dot(-Bells.inward(p)) > 0.9 * float(row[0].speed) and absf(p.blow.length() - float(row[0].speed)) < 0.01, "it knows which way and how hard he came")
 	t.check(absf(float(p.due) - m.clock - Tuning.f("relics.guard_s")) < 0.02, "the usual warning, %.2f s" % Tuning.f("relics.guard_s"))
 	var reach := {}
 	for s in 2:
@@ -61,7 +62,7 @@ func test_a_thrown_wizard_rings_the_bell_and_it_throws_his_thrower() -> void:
 	t.check(hits.size() == 1 and 0 in hits[0].victims and 1 in hits[0].victims, "both of them in one toll")
 	t.check(float(up[0]) > 2.0, "the smug thrower leaves the floor")
 	t.check(float(up[1]) < _stagger_mps(), "the man who rang it stays under a stagger")
-	t.check(p.state == r.SPENT and not p.by_body, "spent, and the mark went with it")
+	t.check(p.state == r.SPENT and p.blow == Vector3.ZERO, "spent, and the mark went with it")
 	m.court.knock.slammed.emit(m.wizard(1).f, {"wall": p.body, "at": p.foot, "normal": Vector3.RIGHT, "speed": 6.0}, 0)
 	t.check(p.state == r.SPENT and Bells.rows(m, "body_bell").size() == 1, "a spent bell stays silent")
 	await Kit.close(self, m)
@@ -136,14 +137,14 @@ func test_water_answers_a_body_rung_bell() -> void:
 		await Kit.steps(self, 1)
 		if p.state == r.READY:
 			break
-	t.check(p.state == r.READY and not p.by_body and p.due == 0.0, "drowned before the second toll")
+	t.check(p.state == r.READY and p.blow == Vector3.ZERO and p.due == 0.0, "drowned before the second toll")
 	await Kit.steps(self, 170)
 	t.check(Bells.rows(m, "hazard").is_empty(), "nobody is thrown")
 	# The same bell, rung by a spell afterwards, is today's bell: it spares its ringer, whatever happened to it before.
 	m.wizard(0).f.teleport(p.foot + Bells.inward(p) * 2.0, true)
 	m.wizard(1).f.teleport(p.foot + Bells.inward(p) * 2.6 + Bells.inward(p).cross(Vector3.UP) * 1.2, true)
 	await Kit.steps(self, 5)
-	t.check(r.contact(p.body, "air", 0) and not p.by_body and p.owner == 0, "primed by a spell")
+	t.check(r.contact(p.body, "air", 0) and p.blow == Vector3.ZERO and p.owner == 0, "primed by a spell")
 	await _toll(m, p, [0])
 	var hits := Bells.rows(m, "hazard")
 	t.check(hits.size() == 1 and hits[0].victims == [1], "a bell rung by a spell spares its ringer")
@@ -204,6 +205,7 @@ func test_a_guest_in_the_middle_sees_the_same_countdown() -> void:
 	var sent := pose.capture(m)
 	var due: float = p.due
 	var left := due - m.clock
+	var blow: Vector3 = p.blow
 	await Kit.close(self, m)
 	m = _room(4, true)
 	pose.freeze(m, 1)
@@ -212,6 +214,16 @@ func test_a_guest_in_the_middle_sees_the_same_countdown() -> void:
 	t.check(m.court.knock.slammed.get_connections().is_empty(), "a guest rings nothing himself")
 	t.check(pose.apply(m, bytes_to_var(var_to_bytes(sent))), "the packet of today carries it")
 	t.check(p.state == m.court.relics.ACTIVE and p.owner == -1 and absf(p.due - due) < 0.001 and left > 0.5, "the same countdown, %.2f s left" % left)
+	t.check(blow.length() > 2.4 and p.blow.distance_to(blow) < 0.001, "and the same blow: %s" % blow)
+	# Nothing a crooked packet says about the blow gets in.
+	var r: Variant = m.court.relics
+	var good: PackedFloat32Array = r.capture()
+	t.check(r.valid(good), "its own table is a good one")
+	for bad: float in [NAN, INF, 40.0]:
+		var values := good.duplicate()
+		values[values.size() - 1] = bad
+		t.check(not r.valid(values), "refused: %s" % bad)
+	t.check(not r.valid(good.slice(0, good.size() - 2)), "and a table without it")
 	await Kit.close(self, m)
 
 
@@ -234,6 +246,10 @@ func test_the_meter_counts_this_throw_once() -> void:
 	for what in ["bells_by_spell", "second_beats", "body_into_body", "kos", "casts", "pulses"]:
 		t.eq(r[what], 0, what)
 	t.eq(r.bell_victims, 2, "both of them")
+	# One throw, one thing to laugh at, with everything it had in it; his thrower was looking.
+	t.eq([r.moments.wall, r.moments.bell_body], [[1, 1, 1], [1, 1, 1]], "seen by the other one")
+	t.check(r.moments.bell_launch[0] == 2 and r.moments.bell_launch[1] >= 1, "the bell's own throw: %s" % [r.moments.bell_launch])
+	t.check(r.chains.size() >= 1 and r.chains[0].contains("wall+bell_body"), "one moment, not three: %s" % [r.chains])
 	t.check(r.seats[1].lost_s > 1.0 and r.seats[1].worst10_s == r.seats[1].lost_s and r.seats[0].lost_s == 0.0, "the thrown one has no control for a while, his thrower keeps his")
 	# The worst ten seconds are ten at most, however long somebody lies there.
 	m.wizard(1).f.fall(60.0, true)
@@ -244,14 +260,157 @@ func test_the_meter_counts_this_throw_once() -> void:
 	await Kit.close(self, m)
 
 
+## It does not count what nobody would have seen: the same throw behind his thrower's back, a nudge, a tile under a man.
+func test_the_meter_leaves_out_what_nobody_sees() -> void:
+	var m := _room()
+	var meter: Node = preload("res://tests/fun_meter.gd").attach(m)
+	var p := Bells.bell(m)
+	await Bells.stand(self, m, p, 0, 1)
+	t.check(await Bells.lift(self, m, 0, 1), "gripped")
+	# (He looks the other way from the moment the man flies.)
+	for tick in 330:
+		if m.court.knock.gripped(m.wizard(1).f):
+			Bells.aim(m, 0, p.foot, 1)
+		else:
+			m.cams[0].yaw = Bells.yaw_to(p.foot, m.wizard(0).f.torso.global_position)
+		await Kit.steps(self, 1)
+	var r: Dictionary = meter.report()
+	t.eq(r.slams, 1, "it happened")
+	t.eq(r.moments.wall, [1, 1, 0], "and nobody saw it")
+	t.check(not r.chains.any(func(c): return c.contains("wall")), "so it is no moment")
+	meter._moment("pulse", 0, -1, 0.5)
+	await Kit.steps(self, 110)
+	r = meter.report()
+	t.check(r.moments.pulse[0] == 1 and r.moments.pulse[1] == 0, "a push that moved nobody: %s" % [r.moments.pulse])
+	var tile := m.court.block_at(m.wizard(0).f.torso.global_position, ["floor"])
+	if tile != null:
+		m.court.knock.impact.emit(m.wizard(0).f, tile, 90.0)
+		t.eq(meter.report().props_hit, r.props_hit, "a tile of the floor is no prop")
+	await Kit.close(self, m)
+
+
+## The same place at the bell, the same throw, from every seat at another one and at every bell: nobody has a better bell, or
+## a luckier body. (Each in a room of its own. The numbers are the referee's; the last bits are the solver's.)
+func test_it_is_the_same_for_every_seat_and_every_bell() -> void:
+	var speeds := []
+	var steps := []
+	for seat in 4:
+		var m := _room(4)
+		var bells: Array = m.court.relics.props.filter(func(q): return q.kind == "bell")
+		t.eq(bells.size(), 4, "one at the head of each street")
+		var p: Dictionary = bells[seat]
+		t.check(absf(p.foot.length() - bells[0].foot.length()) < 0.001, "as far from the middle as the others")
+		var victim := (seat + 1) % 4
+		await Bells.stand(self, m, p, seat, victim)
+		var rang := await Bells.throw_at(self, m, p, seat, victim)
+		t.check(rang >= 0, "seat %d throws seat %d and it rings" % [seat, victim])
+		var row: Array = Bells.rows(m, "body_bell")
+		if rang >= 0 and t.check(row.size() == 1 and row[0].slot == victim and row[0].thrower == seat, "his name, and his thrower's"):
+			speeds.append(float(row[0].speed))
+			steps.append(rang)
+			var up := await _toll(m, p, [seat])
+			t.check(float(up[seat]) > 2.0, "seat %d flies for it" % seat)
+			var hits := Bells.rows(m, "hazard").filter(func(e): return e.kind == "bell")
+			t.check(hits.size() == 1 and seat in hits[0].victims and victim in hits[0].victims and hits[0].victims.size() == 2, "those two and nobody else: %s" % [hits.map(func(h): return h.victims)])
+		await Kit.close(self, m)
+	print("   speeds %s, steps %s" % [speeds, steps])
+	if speeds.size() == 4:
+		# (How his limbs hang as he meets it is the moment's own and takes up to a third of the speed; whether, when and
+		# what the bell answers is not.)
+		t.check(speeds.min() > 1.5 * 2.4 and steps.max() - steps.min() <= 12, "well over what rings it, after the same time")
+
+
+## He met it with his body and comes down at its foot: off the bronze, on the floor, not hung on it and not under it.
+func test_he_drops_off_it() -> void:
+	var m := _room()
+	var p := Bells.bell(m)
+	await Bells.stand(self, m, p, 0, 1)
+	t.check(await Bells.throw_at(self, m, p, 0, 1) >= 0, "rung")
+	var f := m.wizard(1).f
+	var fell := -1
+	for tick in 110:
+		await Kit.steps(self, 1)
+		if fell < 0 and f.torso.global_position.y - f.ground_level < 0.55:
+			fell = tick
+	var gap: float = (f.torso.global_position - (p.foot as Vector3)).slide(Vector3.UP).length()
+	print("   at its foot after %.2f s, %.2f m from its middle, %.2f m up at 0.9 s" % [fell / 120.0, gap, f.torso.global_position.y])
+	t.check(fell >= 0, "down on the floor before the bell answers")
+	t.check(gap > 0.72 and gap < 2.4, "beside it")
+	await Kit.close(self, m)
+
+
 func test_the_bell_swings_from_rest_and_calmly_when_asked() -> void:
-	t.check(absf(View.swing(0.0, false)) < 0.0001, "no jump at the blow")
-	var most := 0.0
+	t.check(absf(View.swing(0.0, false, 1.0)) < 0.0001, "no jump at the blow")
+	var most := {}
+	for force: float in [-1.0, 0.0, 0.5, 1.0]:
+		most[force] = 0.0
+		for i in 150:
+			most[force] = maxf(most[force], rad_to_deg(absf(View.swing(i / 120.0, false, force))))
 	var calm := 0.0
 	var step := 0.0
 	for i in 150:
 		var s := i / 120.0
-		most = maxf(most, absf(View.swing(s, false)))
-		calm = maxf(calm, absf(View.swing(s, true)))
-		step = maxf(step, absf(View.swing(s + 1.0 / 120.0, false) - View.swing(s, false)))
-	t.check(rad_to_deg(most) > 12.0 and rad_to_deg(calm) <= 5.0 and rad_to_deg(step) < 2.0, "a big swing, a small one with reduced motion, no flicker")
+		calm = maxf(calm, absf(View.swing(s, true, 1.0)))
+		step = maxf(step, absf(View.swing(s + 1.0 / 120.0, false, 1.0) - View.swing(s, false, 1.0)))
+	t.check(most[1.0] > most[0.5] and most[0.5] > most[0.0] and most[0.0] > 4.0 and most[1.0] > 2.0 * most[0.0], "harder, wider: %s" % most)
+	t.eq(most[-1.0], most[0.0], "a spell sways it as the softest body does")
+	t.check(rad_to_deg(calm) <= 6.5 and rad_to_deg(step) < 2.5, "a small one with reduced motion, no flicker")
+	# Its mouth goes the way he drove it, whichever way the bell itself is turned.
+	var stand := Node3D.new()
+	add_child(stand)
+	stand.rotation.y = 0.7
+	var view: Variant = View.new()
+	stand.add_child(view)
+	view.setup("bell", 4.5)
+	view.change(1, 0)
+	view.shove(Vector3(3, 0, 4), 1.0)
+	view.update_effect(1, 1.25 - 0.14, 1.25)
+	var mouth: Vector3 = view._shell.global_transform * (Vector3.DOWN * 0.9) - view._shell.global_position
+	t.check(mouth.slide(Vector3.UP).normalized().dot(Vector3(0.6, 0, 0.8)) > 0.99, "away from him first: %s" % mouth)
+	stand.queue_free()
+
+
+## Its own second toll takes it apart: in pieces that fall and lie there, not gone in a blink; only drawn, so nobody feels
+## them; and gone again when the bell stands again.
+func test_it_comes_apart_and_nobody_feels_the_pieces() -> void:
+	var m := _room()
+	var r: Variant = m.court.relics
+	var p := Bells.bell(m)
+	m.wizard(0).f.teleport(p.foot + Bells.inward(p) * 7.0, true)
+	m.wizard(1).f.teleport(p.foot + Bells.inward(p) * 1.3, true)
+	var view: Variant = View.new()
+	p.body.add_child(view)
+	view.setup("bell", p.radius)
+	p.view = view
+	await Kit.steps(self, 40)
+	t.check(r.contact(p.body, "air", 1), "rung by the man beside it, whom it spares")
+	while p.state == r.ACTIVE:
+		await Kit.steps(self, 1)
+	var wreck: Node3D = view._wreck
+	if not t.check(is_instance_valid(wreck) and wreck.pieces.size() >= 14, "in big pieces"):
+		await Kit.close(self, m)
+		return
+	var most := 0.0
+	for tick in 420:
+		await Kit.steps(self, 1)
+		most = maxf(most, Knockback.com_velocity(m.wizard(1).f).slide(Vector3.UP).length())
+	print("   beside it: moved at most at %.3f m/s; heights %s" % [most, wreck.pieces.values().map(func(q): return snappedf(q.global_position.y, 0.01))])
+	t.check(most < 0.35, "they fall round him, he stands")
+	for key: String in wreck.pieces:
+		var q: RigidBody3D = wreck.pieces[key]
+		t.check(q.collision_layer == 0, "nothing in the world meets it")
+		t.check(q.global_position.y < 1.2 and q.global_position.y > -0.05 and q.linear_velocity.length() < 0.3, "%s lies: %s at %.2f m/s" % [key, q.global_position, q.linear_velocity.length()])
+	t.check(wreck.rang, "the clapper came down last, and was heard")
+	r._stage(p, r.READY, 0.0, -1)
+	await Kit.steps(self, 2)
+	t.check(not is_instance_valid(wreck) and view._base.visible, "it stands again and they are gone")
+	await Kit.close(self, m)
+
+
+## Heard as hard as he hit; a bell rung by a spell sounds as it always did.
+func test_a_harder_blow_is_louder() -> void:
+	var r: Variant = preload("res://scripts/ordan/maps/arena_relics.gd")
+	t.check(r.force(Vector3.RIGHT * 2.4) < 0.001 and r.force(Vector3.RIGHT * 12.0) == 1.0, "from the slam's threshold up")
+	t.check(r.force(Vector3.RIGHT * 5.0) > r.force(Vector3.RIGHT * 3.5), "more of it for more speed")
+	t.check(r.toll_db(Vector3.RIGHT * 6.5) - r.toll_db(Vector3.RIGHT * 2.6) >= 6.0, "a difference one can hear")
+	t.eq(r.toll_db(Vector3.ZERO), 0.0, "a spell's toll is the old one")

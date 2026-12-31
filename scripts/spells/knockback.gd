@@ -1323,6 +1323,7 @@ func _flights(dt: float) -> void:
 		if recent and not PartyThrow.open_touch(fl.struck):
 			var hit := PartyThrow.contact(f, fl.launch)
 			if not hit.is_empty():
+				hit.incoming = fl.launch
 				fl.slammed = true
 				fl.landed = true
 				PartyThrow.rebound(f, hit.normal, hit.speed)
