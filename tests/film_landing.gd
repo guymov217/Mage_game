@@ -6,7 +6,8 @@ extends "res://tests/duel_a_kit.gd"
 ## first over the low wall; basin: he is the one, thrown into the fountain; column: he is the one, blown into a column's foot.
 const Kit := preload("res://tests/duel_c_kit.gd")
 const SHOTS := {
-	"wall": {"by": 0, "sym": "C", "late": 5, "me": Vector3(8.2, 0, -0.1), "him": Vector3(5.8, 0, -0.1), "to": Vector3(0.0, 4.6, 0.0)},
+	"wall": {"by": 0, "sym": "C", "late": 5, "me": Vector3(8.2, 0, -0.1), "him": Vector3(5.8, 0, -0.1), "to": Vector3(0.0, 1.2, 0.0)},
+	"pool": {"by": 0, "sym": "C", "late": 5, "me": Vector3(1.0, 0, -6.2), "him": Vector3(0.6, 0, -3.9), "to": Vector3(0.0, 4.6, 0.0)},
 	"basin": {"by": 1, "sym": "C", "late": 5, "me": Vector3(1.0, 0, -3.0), "him": Vector3(2.2, 0, -7.4)},
 	"column": {"by": 1, "sym": "spiral", "end": "burst", "late": 5, "me": Vector3(1.0, 0, -4.6), "him": Vector3(-3.0, 0, -7.0), "at": Vector3(-0.8, 0.05, -0.2)}}
 var m: DuelMatch
@@ -67,7 +68,9 @@ func _run() -> void:
 
 func _shot(nm: String) -> void:
 	print("FILM == ", nm)
-	var shot: Dictionary = SHOTS[nm]
+	var shot: Dictionary = SHOTS[nm].duplicate()
+	if OS.get_environment("POSE") != "":     # (try another place: a dictionary of Vector3s over the shot's own)
+		shot.merge(str_to_var(OS.get_environment("POSE")), true)
 	m = DuelMatch.start(self, {"seed": 5, "party": true, "mode": "bot", "foe": "dummy", "headless": false, "land_wait": true, "probe": true, "first_matches": false})
 	await Kit.fight(self, m)
 	m.inputs[0].human = false
@@ -120,7 +123,6 @@ func _shot(nm: String) -> void:
 	print("FILM lies at ", loser.torso.global_position, " trunk ", snappedf(loser.torso.global_position.y - loser.ground_level, 0.01), " slams ", m.beat.slams)
 	print("FILM eyes ", m.cams[0].global_position, " aside ", m.cams[0]._aside, " clear ", m.cams[0].arm_k)
 	var hold := float(OS.get_environment("HOLD")) if OS.get_environment("HOLD") != "" else 1.5
-	var from := Engine.get_frames_drawn()
-	while Engine.get_frames_drawn() < from + int(hold * 24.0):
+	for i in int(hold * 24.0):
 		await get_tree().process_frame
-	print("FILM until %d" % Engine.get_frames_drawn())
+	print("FILM until %d, %.2f of him in sight" % [Engine.get_frames_drawn(), load("res://tests/landing_census.gd").seen(m.cams[0], loser, m.wizard(0).f if loser == m.wizard(1).f else loser)])

@@ -31,6 +31,7 @@ var _aside_n := 0
 var _at := Vector3.INF          # where it stands since then (_glide), where it wants to, and what it last turned about
 var _place := Vector3.INF
 var _about := Vector3.ZERO
+var _low_k := 0.0               # how far it has come down to look at him (0 to 1)
 var _turned := 0.0              # how far the mouse has turned it since the last frame, radians
 
 
@@ -337,12 +338,14 @@ func place(dt: float) -> void:
 		at = _glide(at, p, dt)
 	_turned = 0.0
 	var look := _held_direction(at)
-	if decided and _aside.y > 0.0:     # (and down: at himself as far as he is under the picture, or his own hat stays in it)
+	_low_k = move_toward(_low_k, 1.0, dt / Tuning.f("camera.low_s")) if decided else 0.0
+	if _low_k > 0.0:     # (and down: at himself well into the picture, or at his foe with his own hat still in it)
 		var own := sight == wizard.f
-		var low := _rise(wizard.f.torso.global_position if own else p - Vector3.UP * _aside.y, at) + deg_to_rad(fov * (0.3 if own else 0.4))
+		var edge := Tuning.arr("camera.low_edge")
+		var low := _rise(wizard.f.torso.global_position if own else p - Vector3.UP * _aside.y, at) + deg_to_rad(fov * float(edge[0 if own else 1]))
 		if not own:
 			low = maxf(low, _rise(sight.torso.global_position, at) - deg_to_rad(fov * 0.3))
-		look = look.rotated(look.cross(Vector3.UP).normalized(), minf(0.0, maxf(low, deg_to_rad(Tuning.f("camera.pitch_min_deg"))) - asin(look.y)) * minf(1.0, _aside.y / 0.3))
+		look = look.rotated(look.cross(Vector3.UP).normalized(), minf(0.0, maxf(low, deg_to_rad(Tuning.f("camera.pitch_min_deg"))) - asin(look.y)) * smoothstep(0.0, 1.0, _low_k))
 	global_transform = Transform3D(Basis.looking_at(look, Vector3.UP), at)
 
 

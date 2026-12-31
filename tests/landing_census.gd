@@ -155,6 +155,7 @@ func _fling(sd: int) -> void:
 		way = Vector3.FORWARD.rotated(Vector3.UP, rng.randf_range(-PI, PI))
 		if _room(at, floor_) and _room(at + way * 2.4, floor_):
 			break
+	print("CENSUS seed %d: %s, %s" % [sd, at, way])
 	me.teleport(at)
 	f.teleport(at + way * 2.4)
 	m.cams[0].current = true

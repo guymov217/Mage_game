@@ -847,6 +847,8 @@
   "camera.fov_deg": {"value": 62.0, "impl": true, "doc": "מצלמת המגיסטר: the view's height in degrees"},
   "camera.sensitivity_deg_per_px": {"value": 0.11, "impl": true, "doc": "מצלמת המגיסטר: the mouse turns the camera this many degrees per pixel moved (a setting)"},
   "camera.probe_radius_m": {"value": 0.2, "impl": true, "doc": "מצלמת המגיסטר: the camera is a ball this big swept from his head to its place: it stops short of walls and bodies, never inside them"},
+  "camera.low_edge": {"value": [0.16, 0.4], "impl": true, "doc": "מצלמת המגיסטר: once a round is decided it looks down until [0] the player who fell is this share of the picture's height under its middle, [1] the winner's own head is no lower than this (0.5: the lower edge)"},
+  "camera.low_s": {"value": 0.7, "impl": true, "doc": "מצלמת המגיסטר: and it comes down to that in this long"},
   "camera.lens_radius_m": {"value": 0.1, "impl": true, "doc": "מצלמת המגיסטר: once a round is decided the camera glides to its place (camera.settle_mps) wherever a ball this big is in the open"},
   "camera.ease_out_per_s": {"value": 3.0, "impl": true, "doc": "מצלמת המגיסטר: pulled in by a wall it comes in at once and lets out again at this share of the way a second"},
   "camera.near_m": {"value": 0.05, "impl": true, "doc": "מצלמת המגיסטר: the near plane"},
