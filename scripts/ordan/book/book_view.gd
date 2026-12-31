@@ -123,7 +123,7 @@ func _select(index: int) -> void:
 		_label(subtitle, 157, y + 43, 449, 32, 21, TEAL, false, false)
 		if not primer:
 			var filed := not Book.observations(r).is_empty()
-			_label(Loc.t("New glyph") if r.anew != "" else (Loc.t("Field notes") if filed else Loc.t(STATE[r.state])), 500, y + 9, 136, 33, 20, RUST, filed or r.anew != "")
+			_label(Loc.t("New glyph") if r.anew != "" else (Loc.t("Field notes") if filed else Loc.t(STATE[r.state])), 500, y + 9, 136, 33, 20, RUST, filed and r.anew == "")
 		_ink(r, Vector2(112, y + 40), 47)
 	if rows.size() > PAGE:
 		var prev := _button(Loc.t("Previous"), 67, 693, 116, 49, _select.bind(first - PAGE))
@@ -465,6 +465,10 @@ func _label(line: String, x: int, y: int, w: int, h: int, px: int, colour: Color
 	l.add_theme_font_size_override("font_size", px)
 	l.add_theme_color_override("font_color", colour)
 	_place(l, x, y, w, h)
+	# (the label sets its lines wider apart than the font measures them: what it cannot show whole is written smaller)
+	while wrap and px > 14 and l.get_line_count() > l.get_visible_line_count():
+		px -= 1
+		l.add_theme_font_size_override("font_size", px)
 	return l
 
 
