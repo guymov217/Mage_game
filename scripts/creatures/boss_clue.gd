@@ -168,7 +168,10 @@ func lead(tip: Vector3, point: Vector3, mps: float, thick := 0.28) -> Dictionary
 	at += (drift*tip.distance_to(at)/maxf(mps,1.0)).limit_length(0.7)
 	for a: Creature in d.active:
 		if a.cid == "pot_heart":
-			var way: Dictionary = d.Boss.Green.Acts.line(a,tip,at,thick)
+			# (a line that passes the trunk by a finger's breadth is taken only when none leaves it more room)
+			var way: Dictionary = d.Boss.Green.Acts.line(a,tip,at,thick,float(cfg("lead").spare_m))
+			if not way.open:
+				way = d.Boss.Green.Acts.line(a,tip,at,thick)
 			return {"from":way.from,"to":way.to,"over":way.over} if way.open else {}
 	if not (step.via as Array).is_empty():
 		return {}

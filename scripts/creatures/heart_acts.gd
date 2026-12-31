@@ -103,13 +103,33 @@ static func way(a: Creature, from: Vector3, at: Vector3, root := false) -> Array
 	if open_line(a,at) and Ground._flat(from).distance_to(Ground._flat(at)) > float(row.near_m):
 		return []
 	# Where he has it before him: in front of the glass, or a few steps out from the root (beside it, by the wall).
-	var stand := _stand(a,c,at) if root else c+to.normalized()*float(row.ring_m)
+	var stand := _stand(a,c,at) if root else _fore(a,c,at)
 	var points := []
 	var steps := ceili(absf(turn)/deg_to_rad(float(row.step_deg)))
 	for i in range(1,steps):
 		points.append(c+me.normalized().rotated(UP,turn*i/steps)*lerpf(maxf(me.length(),float(row.ring_m)),float(row.ring_m),float(i)/steps))
 	points.append(stand)
 	return _round(a,Ground._flat(from),points)
+
+
+## The place before its glass or its heart. The root it lifted, or a bench, may lie right there: his wand would be inside it and
+## the spell would end where it began. Then it is a few steps beside that, where a wand held low has the heart before it.
+static func _fore(a: Creature, c: Vector3, at: Vector3) -> Vector3:
+	var m := a.memory
+	var was: Array = m.get("fore",[-INF,Vector3.INF,0.0])
+	var row: Dictionary = cfg().way
+	var out := (Ground._flat(at)-c).normalized()
+	var turn := float(was[2])
+	if a.age-float(was[0]) >= 0.5 or a.age < float(was[0]) or at.distance_to(was[1]) >= 0.3:
+		var spells = a.director.projectiles
+		for deg: float in [turn]+(row.fore_deg as Array):
+			var side := out.rotated(UP,deg_to_rad(deg))
+			var wand := c+side*(float(row.ring_m)-0.9)+UP*0.6
+			if _meets(a,spells._sweep(wand,at-wand,float(row.fist_m),spells._parts(a.director.wizard.f),false)):
+				turn = deg
+				break
+		m.fore = [a.age,at,turn]
+	return c+out.rotated(UP,deg_to_rad(turn))*float(row.ring_m)
 
 
 ## A bench or a thorn hedge stands in the first steps of that way: the arrow leads past its end, not into it.
@@ -185,7 +205,8 @@ static func _contact(a: Creature, at: Vector3) -> Dictionary:
 ## where a thin ray would pass. Straight if it can; else a lob over what lies low between them (`over`: the highest it goes above
 ## the straight line). A wand pointed at a low root hangs a hand above the floor among the chips he has just made, so the way
 ## may begin lift_m higher. {from, to, over, hit, open}; boss_clue.gd sends what he lets go inside the ring along it.
-static func line(a: Creature, hand: Vector3, at: Vector3, r: float) -> Dictionary:
+## `spare`: room it must leave on every side besides (the tree leans and sways while the spell is on its way).
+static func line(a: Creature, hand: Vector3, at: Vector3, r: float, spare := 0.0) -> Dictionary:
 	var spells = a.director.projectiles
 	var own: Array = spells._parts(a.director.wizard.f)
 	var to := Vector3(at.x,maxf(at.y,r+0.1),at.z)
@@ -202,7 +223,7 @@ static func line(a: Creature, hand: Vector3, at: Vector3, r: float) -> Dictionar
 		for k in legs:
 			var u := float(k+1)/legs
 			var p := from.lerp(to,u)+UP*4.0*over*u*(1.0-u)
-			hit = spells._sweep(was,p-was,r,own,false)
+			hit = spells._sweep(was,p-was,r+spare,own,false)
 			if not hit.is_empty():
 				break
 			was = p
@@ -235,7 +256,8 @@ static func _meets(a: Creature, hit: Dictionary) -> bool:
 
 
 ## The same, held steady: the jar swings in and out behind the edge of the trunk, and words that change with every swing
-## cannot be followed. A new target or a new state is judged at once.
+## cannot be followed. A new target or a new state is judged at once, and while
+## it swings its heart away from him what closes stays closed: the words say so in the same moment.
 static func open_line(a: Creature, at: Vector3) -> bool:
 	var m := a.memory
 	var now := _clear(a,at)
@@ -243,7 +265,7 @@ static func open_line(a: Creature, at: Vector3) -> bool:
 	var s: Dictionary = m.get("sight",{})
 	if s.get("key") != key or a.age < float(s.at) or now == s.open:
 		m.sight = {"key":key,"open":now,"at":a.age}
-	elif a.age-float(s.at) >= float(cfg().way.lose_s if s.open else cfg().way.gain_s):
+	elif s.open and key[2] or a.age-float(s.at) >= float(cfg().way.lose_s if s.open else cfg().way.gain_s):
 		m.sight = {"key":key,"open":now,"at":a.age}
 	return m.sight.open
 

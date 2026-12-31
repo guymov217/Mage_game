@@ -32,6 +32,7 @@ var stage_s := {}
 var _ground_known := false
 var flown := {}
 var goals := {}
+var _chest := 100.0
 
 
 func _ready() -> void:
@@ -61,11 +62,18 @@ func _watch(d: CreatureDirector) -> void:
 			_say("PERSON_BLOW",{"t":_seconds(),"by":h.name,"landed":landed,"blood":snappedf(d.wizard.f.blood,0.1),
 				"torso":snappedf(d.wizard.f.torso.hp,0.1),"head":snappedf(d.wizard.f.head.hp,0.1),"warded":d.warded()}))
 		d.caster.cast.connect(_sent.bind(d))
+		d.wizard.f.died.connect(func(_f, why: String) -> void: _say("PERSON_DIED",{"t":_seconds(),"of":why}))
 	if stopped:
 		_report(d)
 		return
 	if get_tree().paused:
 		return
+	if d.wizard.f.torso.hp < _chest-4.0:
+		_say("PERSON_HURT",{"t":_seconds(),"torso":snappedf(d.wizard.f.torso.hp,0.1),"lost":snappedf(_chest-d.wizard.f.torso.hp,0.1),
+			"state":str(d.wizard.f.state),"mps":snappedf(d.wizard.f.torso.linear_velocity.length(),0.1),"feet":_xyz(d.player()),
+			"its":[a.memory.get("phase_move",""),snappedf(float(a.memory.get("wave_end",0.0))-a.age,0.01)],
+			"flying":d.projectiles._shots.filter(func(x: Dictionary) -> bool: return x.enemy).size()})
+	_chest = d.wizard.f.torso.hp
 	ring_seen.append(d.clue.focus())
 	if ring_seen.size() > ceili(SEE_S*Engine.physics_ticks_per_second):
 		ring_seen.pop_front()
