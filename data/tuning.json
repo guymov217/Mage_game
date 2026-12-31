@@ -4902,6 +4902,13 @@
     "impl": true,
     "doc": "Upper speed, m/s, supplied by the magnetic pull and the hammer throw. Also bounded by room.limits().dv_mps."
   },
+  "combo.true_push": {
+    "value": {
+      "max_mps": 9.0
+    },
+    "impl": true,
+    "doc": "scripts/duel/pairs/true_push.gd: the fastest any pair that names its own speed may move a man, m/s (the others keep combo.max_push and the room's dv_mps)."
+  },
   "lab.iron_leash": {
     "value": {
       "strike_mps": 16,
