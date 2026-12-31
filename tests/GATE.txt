@@ -1521,3 +1521,4 @@ test_body_bell
 test_fun_gate
 test_party_rise
 test_map_things
+test_thing_boiler

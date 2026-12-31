@@ -59,11 +59,11 @@ Numbers: `party.things` in `data/tuning.json`. Checks: `test_map_things`; `-- --
 | s after the touch | What happens |
 |---|---|
 | 0 | He is spread flat in the copper; the dent has his outline, turned the way he came. A spell makes a round one |
-| 0.85 | He peels off by himself (a jump or a direction key: at once) |
+| 0.9 | He peels off by himself (a jump or a direction key: at once) |
 | 0.95 to 2.9 | The needle climbs into the red, rivets leave, each hole whistles, it trembles. It pushes off whoever is close as it goes |
 | 3.95 | Through the boarded vent of the roof. The hole stays, moonlight falls through it. Then nothing |
 | 4.6 to 6.3 | A shadow grows on the floor 1.1 m back along the throw |
-| 6.3 | Down: cracked stone, a crooked ruin. Inside 2.3 m everybody is thrown, to 3.8 m shaken. A Ward takes it |
+| 6.3 | Down: cracked stone, a crooked ruin. Inside 2.3 m everybody is thrown (marked 2.6), to 3.8 m shaken. A Ward takes it |
 | 8.1 | The lid and its chimney fall on a head: the thrower's if she stands within 8 m, or else the nearest one's. They stay on until he falls |
 
 Water or ice before it goes: it only hops. After it is down, 120 N s of blows take the ruin apart.

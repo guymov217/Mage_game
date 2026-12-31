@@ -743,8 +743,8 @@ func draw(age: float) -> void:
 	if coming:
 		var k := 1.0 - (land - age) / 1.75
 		_shade.position = thing.landing() + Vector3.UP * 0.02
-		_shade.scale = Vector3.ONE * lerpf(0.35, 1.25, k)
-		(_shade.material_override as ShaderMaterial).set_shader_parameter("power", lerpf(0.25, 0.9, k))
+		_shade.scale = Vector3.ONE * lerpf(0.4, 1.35, k)
+		(_shade.material_override as ShaderMaterial).set_shader_parameter("power", lerpf(0.4, 1.0, k))
 	_draw_ground(age - land if on and not cold else -1.0)
 	_draw_lid(age, on, cold)
 	if _bit_mesh != null:
@@ -1001,7 +1001,7 @@ func _column(s: float) -> void:
 			y = low + 0.35 * _r(i, 6) * (1.0 - exp(-2.0 * t)) * minf(low - y, 2.0)
 		y += 0.30 * t * t * _r(i, 8)
 		var hot := clampf(1.0 - t / 0.10, 0.0, 1.0) * 0.9
-		var fade := 1.0 - smoothstep(0.35 + 0.5 * _r(i, 9), 1.1 + 0.7 * _r(i, 9), t)       # (gone before it comes back: an empty hall)
+		var fade := 1.0 - smoothstep(0.2 + 0.4 * _r(i, 9), 0.75 + 0.6 * _r(i, 9), t)       # (gone before it comes back: an empty hall)
 		_puff(Vector3(from.x, 0, from.z) + out * wide + Vector3.UP * y, size, 0.80 * fade, _r(i, 10), 0.0, hot)
 
 
@@ -1026,7 +1026,7 @@ func _landing(s: float) -> void:
 		var go := 1.0 - exp(-4.5 * s)
 		var r := 0.8 + (0.6 + 2.3 * _r(i, 3)) * go if ring else 0.9 + 0.5 * _r(i, 3) * go
 		var up := (0.10 + 0.35 * _r(i, 4)) * go if ring else (0.5 + 2.0 * _r(i, 4)) * go
-		_puff(thing.landing() + Vector3(cos(a) * r, up + 0.12 * s, sin(a) * r), (0.3 + 0.55 * _r(i, 5)) * (0.6 + 0.9 * go), 0.62 * pow(1.0 - s / life, 1.2), _r(i, 6), 0.85)
+		_puff(thing.landing() + Vector3(cos(a) * r, up + 0.12 * s, sin(a) * r), (0.3 + 0.55 * _r(i, 5)) * (0.6 + 0.9 * go), 0.52 * pow(1.0 - s / life, 1.4), _r(i, 6), 0.85)
 
 
 func _idle_steam() -> void:

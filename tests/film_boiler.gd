@@ -145,10 +145,10 @@ func _play(q: int) -> void:
 			_turn(q, ci.cam.global_position + way * 9.0 + Vector3.DOWN * 0.4)
 		elif age > 0.5 and age < 6.4:
 			_turn(q, top, 200.0)
-		elif age > 6.75:
+		elif age > 6.55:
 			_turn(q, me.torso.global_position + Vector3(0.75, 0.1, 6.0), 190.0)      # (that is that)
 	elif me.state == "stand" and age > 3.3 and age < 6.2:
-		_walk(q, b.landing() + Vector3(-0.45, 0, 0.35), top)                          # (where did it go?)
+		_walk(q, b.landing() + Vector3(-0.6, 0, 0.0), top)                          # (where did it go?)
 	else:
 		ci.move_axis = Vector2.ZERO
 		if age > 2.0 and age < 3.3:
@@ -202,18 +202,21 @@ func _look(dt: float) -> void:
 	var o: Vector3 = b.position
 	var age := _age()
 	if age < 0.0:
-		_cut(0, o + Vector3(-3.3, 1.5, 4.0), o + Vector3(0.55, 1.2, 1.55), 50.0, dt)
+		_cut(0, o + Vector3(-2.3, 1.5, 5.3), o + Vector3(0.5, 1.2, 1.4), 49.0, dt)
+	elif age < 1.0:
+		_cut(0, o + Vector3(-1.0, 1.45, 4.3), o + Vector3(0.1, 1.2, 0.3), 46.0, dt, 5.0)
 	elif age < 2.62:
-		# Nearer: the man in the copper, then what he left there and the needle.
-		_cut(0, o + (Vector3(-2.3, 1.5, 3.7) if age < 0.9 else Vector3(-1.5, 1.7, 3.6)), o + (Vector3(0.0, 1.15, 0.4) if age < 0.9 else Vector3(0.1, 1.4, 0.2)), 46.0, dt, 2.6)
-	elif age < 4.65:
-		# Far back: the floor and the roof in one picture.
-		_cut(1, o + Vector3(-4.6, 1.1, 7.4), o + Vector3(0.2, 6.6, 0), 84.0, dt)
-	elif age < 5.72:
+		# What he left there, the needle, and the two of them.
+		_cut(0, o + Vector3(-1.3, 1.65, 5.9), o + Vector3(0.6, 1.2, 1.0), 49.0, dt, 2.4)
+	elif age < 4.85:
+		# The camera goes up with it, as far as it can.
+		var up: float = clampf(b.pot(age).origin.y, 0.0, 14.0)
+		_cut(1, o + Vector3(-3.3, 1.0, 5.6), o + Vector3(0.2, 1.5 + up * 0.37, 0), lerpf(58.0, 76.0, clampf(up / 8.0, 0.0, 1.0)), dt, 9.0)
+	elif age < 5.75:
 		# From above, as the hole sees them.
-		_cut(2, o + Vector3(-1.1, 4.7, 4.4), o + Vector3(0.35, 0.6, 1.6), 52.0, dt, 1.0)
+		_cut(2, o + Vector3(-2.9, 3.3, 0.3), o + Vector3(-0.1, 1.0, 1.55), 50.0, dt, 1.0)
 	elif age < 7.3:
-		_cut(3, o + Vector3(-3.4, 1.3, 4.9), o + Vector3(0.45, 1.25, 1.6), 54.0, dt)
+		_cut(3, o + Vector3(-0.9, 1.35, 6.6), o + Vector3(-0.05, 1.35, 1.2), 52.0, dt)
 	else:
 		var head: Vector3 = m.wizard(maxi(0, b.wearer())).f.torso.global_position
 		_cut(4, head + Vector3(0.55, 0.65, 3.0), head + Vector3(-0.2, 0.62, 0), 46.0, dt, 2.0)

@@ -181,7 +181,7 @@ func danger(age: float) -> Array:
 		return [{"at": global_position, "r": num("hop_blast_m" if cold() else "blast_m")}]
 	if cold() or age >= num("land_s"):
 		return []
-	return [{"at": to_global(landing()), "r": num("fell_m")}]
+	return [{"at": to_global(landing()), "r": num("fell_m") + 0.3}]      # (marked wider than it strikes)
 
 
 # ------------------------------------------------------------------------------------------------------- the host's
@@ -202,7 +202,10 @@ func armed(hit: Dictionary) -> void:
 		if f != null:
 			var up := f.torso.global_basis.orthonormalized().y
 			var deg := rad_to_deg(atan2(up.dot(_aside(out.normalized())), up.y))
-			for i in ROLLS.size():
+			# (Whoever does not come right down on his head is spread upright: a man's outline is read best so.)
+			var tries := [0, 1, 2] if up.y > -0.6 else [3, 4, 5]
+			turn = tries[1]
+			for i: int in tries:
 				if absf(angle_difference(deg_to_rad(deg), deg_to_rad(ROLLS[i]))) < absf(angle_difference(deg_to_rad(deg), deg_to_rad(ROLLS[turn]))):
 					turn = i
 	extra = float(posmod(roundi(atan2(out.x, out.z) / TAU * WAYS), WAYS) + WAYS * turn)
@@ -255,6 +258,9 @@ func step(age: float, dt: float) -> void:
 					to = -to
 				if to.get_angle() > 0.02:
 					q.angular_velocity = q.angular_velocity.lerp((to.get_axis() * to.get_angle() * 14.0).limit_length(16.0), minf(1.0, dt * 24.0))
+				# (Slammed flat within a moment, wherever his head and his arms were; the board's own pull is a gentle one.)
+				var off: Vector3 = carrier(age) * (h.rel[q] as Transform3D).origin - (q as VoxelPart).global_position
+				q.linear_velocity = q.linear_velocity.lerp((off * 20.0).limit_length(num("slam_mps")), minf(1.0, dt * 60.0))
 	if _past(num("launch_s"), age):
 		_blast(global_position, num("hop_blast_m" if cold() else "blast_m"), Tuning.value("party.boiler").blast_mps)
 	if not cold() and _past(num("land_s"), age):
@@ -321,12 +327,19 @@ func _land() -> void:
 			continue
 		var near := clampf(1.0 - d / fell, 0.0, 1.0)
 		var how: String = board.push(f, out * lerpf(float(mps[0]), float(mps[1]), near) + Vector3.UP * float(mps[2]), at + Vector3.UP, true)
-		if d < 1.25:
+		if how == "fell":
+			# (Off his feet, not along on them: they go first.)
+			var turn := out.cross(Vector3.UP) * num("fell_turn")
+			var mid := Knockback.com(f)
+			for q: VoxelPart in f.parts:
+				if is_instance_valid(q) and not q.severed:
+					q.apply_central_impulse(turn.cross(q.global_position - mid) * q.mass)
+		if d < 1.9:                                    # (it leans: its shoulder reaches so far)
 			_under.append([f, out])
 			for b: Breakable in shells:
 				board._through(f, b, true)
 				board._apart.append([f, b])
-			if how == "fell" and HitQueue.current != null and is_instance_valid(HitQueue.current):
+			if d < 1.25 and how == "fell" and HitQueue.current != null and is_instance_valid(HitQueue.current):
 				_strike(f, at + Vector3.UP * 1.2)
 
 
