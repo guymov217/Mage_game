@@ -248,8 +248,9 @@ func _look(cut: bool) -> void:
 	else:
 		var apart := ((live.met as Vector3) - b).slide(UP).length()
 		spot = b.lerp(live.met, 0.35 if apart > 0.4 else 0.0)
+		spot -= way * 0.45                 # (what a spell leaves standing stands on the caster's side of him)
 		spot.y = clampf(spot.y, 0.75, 2.2)
-		eye = side * 3.0 - way * 1.1 + UP * 0.85
+		eye = side * 3.4 - way * 1.0 + UP * 0.85
 		lens.fov = 44.0 + minf(apart, 5.0) * 4.0   # (thrown far: a wider lens, a step back would stand in the wall)
 	# (never behind a pillar: the lens comes nearer)
 	for k: float in [1.0, 0.8, 0.62]:
