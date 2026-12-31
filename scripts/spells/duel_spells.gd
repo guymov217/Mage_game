@@ -182,6 +182,9 @@ func _play_cast(ev: CastEvent, copies: Array) -> SpellFx:
 			var flock := court.get_node_or_null("OpenCreatures")
 			if flock != null and flock.has_method("summon_cast") and flock.summon_cast(ev):
 				return null
+		var friends := court.get_node_or_null("FriendsMagic")
+		if friends != null and friends.launch(ev):
+			return null
 		var magic := court.get_node_or_null("PartyMagic")
 		if magic != null and magic.experimental(ev):
 			return null

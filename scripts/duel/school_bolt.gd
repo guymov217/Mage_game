@@ -29,6 +29,10 @@ const Rules := preload("res://scripts/duel/party_rules.gd")
 const MASK := VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE
 const VOLATILE := ["air", "earth", "sound", "levitation", "ice", "metal"]
 
+## A friends' room (friends_magic.gd): any seat may cast, a foe is whoever that home says, and only what its table opens
+## comes out. null in the School Lab, which stays one student against one bot.
+var friends: Node
+
 signal reacted(school: String, at: Vector3, strength: float)
 var duel: DuelMatch
 var cfg: Dictionary
@@ -76,6 +80,8 @@ func _ready() -> void:
 			contact = Contact.new()
 			add_child(contact)
 			spells.released.connect(_ground)
+	elif friends != null:
+		serial = 1 << 20   # (never a number of the ordinary spells: a piece is known by its cast)
 
 
 func _ground(ev: CastEvent, effects: Array) -> void:
@@ -110,6 +116,8 @@ static func recipe(s: SpellSpec, tune: Dictionary) -> Dictionary:
 
 
 func _active() -> bool:
+	if friends != null:
+		return is_instance_valid(friends) and friends.playing()
 	return duel.opts.school_lab and not duel.networked and Rules._authority(duel) and not duel.decided \
 		and duel.phase in ["fight", "final_test"] and duel.court == get_parent().get_parent() and not duel.court.rules.over
 
@@ -134,7 +142,10 @@ func launch(ev: CastEvent) -> bool:
 		return true
 	# The optional tutor can spend one verified, hand-drawn Illusion.
 	# Its floor sweep is ordinary. Its picture never enters BotEyes.
-	if ev.slot != 0 and (not is_instance_valid(mirage_lesson) or not mirage_lesson.accept(ev)):
+	if friends != null:
+		if not friends.allows(s):
+			return true
+	elif ev.slot != 0 and (not is_instance_valid(mirage_lesson) or not mirage_lesson.accept(ev)):
 		return true
 	if ev.has_meta(&"tide_cast") or ev.has_meta(&"beast_ticket"):
 		return true
@@ -304,6 +315,13 @@ func _impact(p: SolidPieces.Piece, hit: Dictionary, shared: Dictionary) -> void:
 	var axis := Vector3(hit.dir.x, 0.0, hit.dir.z).normalized()
 	if axis.is_zero_approx():
 		axis = Vector3.FORWARD
+	if friends != null and hit.body and SpellHits.teammate(p.caster.slot, f):
+		# A partner in the way is shoved, by the share his own side's spells have on him, and nothing else.
+		var ids: Array = shared.effects.keys()
+		if not ids.is_empty():
+			Art.Impact.play(duel.court, at, ids[0], "")
+			_move(f, axis * float(cfg.dv_mps) * float(shared.effects[ids[0]]) * Tuning.f("teams.friendly_damage"))
+		return
 	if shared.reverse:
 		axis = -axis
 	var impulse := Vector3.ZERO
@@ -413,10 +431,8 @@ func _impact(p: SolidPieces.Piece, hit: Dictionary, shared: Dictionary) -> void:
 	# direct body hits retain the existing ordered reaction budget.
 	if not hit.body and names.size() == 1:
 		if names[0] == "space" and (hit.normal as Vector3).y > 0.72:
-			if portals == null:
-				portals = load("res://scripts/duel/school_portals.gd").new()
-				add_child(portals)
-			portals.mark(hit.at, axis, shared.double, p.caster)
+			var pair := _doors(p.caster.slot)
+			pair.mark(hit.at, axis, shared.double, p.caster)
 		elif names[0] == "arcane" and portals != null:
 			portals.dispel(hit.at)
 	if forces:
@@ -467,7 +483,21 @@ func _impact(p: SolidPieces.Piece, hit: Dictionary, shared: Dictionary) -> void:
 			return
 	# Aggregate both halves BEFORE claiming control. Never add an extra hit.
 	if not impulse.is_zero_approx():
-		_move(f if f != null else duel.wizard(1 - p.caster.slot).f, impulse)
+		_move(f if f != null else _other(p.caster, at), impulse)
+
+
+func _doors(slot: int) -> Node:
+	if friends != null:
+		return friends.doors(slot)
+	if portals == null:
+		portals = load("res://scripts/duel/school_portals.gd").new()
+		add_child(portals)
+	return portals
+
+
+## The one a spell reaches that struck no body: the lab's only adversary, else the nearest foe in the open round `at`.
+func _other(caster: Fighter, at: Vector3) -> Fighter:
+	return friends.nearest(caster.slot, at) if friends != null else duel.wizard(1 - caster.slot).f
 
 
 func _move(f: Fighter, wish: Vector3) -> bool:
@@ -518,7 +548,7 @@ func _reaction(id: String, caster: Fighter, f: Fighter, part: VoxelPart, at: Vec
 	var v := Knockback.com_velocity(f) if f != null else Vector3.ZERO
 	var horizontal := Vector3(v.x, 0.0, v.z)
 	var moved := _debris(id, at, axis, k, debris)
-	if id in ["water", "ice"]:
+	if id in ["water", "ice"] and (get_parent() as Node).slide != null:
 		(get_parent() as Node).slide.land(id, "", caster, f, at, axis, k)
 	if id in ["shadow", "illusion", "light"]:
 		_perception(id, caster, at, side, k)
@@ -599,7 +629,7 @@ func _reaction(id: String, caster: Fighter, f: Fighter, part: VoxelPart, at: Vec
 
 func _nearby(id: String, caster: Fighter, at: Vector3, axis: Vector3, k: float) -> Vector3:
 	# The lab has exactly one adversary. Never reach through a wall.
-	var other := duel.wizard(1 - caster.slot).f
+	var other := _other(caster, at)
 	if not _live(other):
 		return Vector3.ZERO
 	var pos := other.torso.global_position

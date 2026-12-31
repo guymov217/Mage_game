@@ -1,5 +1,5 @@
 extends Node3D
-## Scoped to one offline School Lab round. The existing solid sweep asks all
+## Scoped to one round: the School Lab's, or a friends' room's (friends_magic.gd: a pair for each caster). The existing solid sweep asks all
 ## permeable planes for their first crossing *before* resolving the nearest
 ## obstacle. Nothing is spawned on transfer, including a replacement spell.
 const Ice := preload("res://scripts/ordan/maps/lake_ice.gd")
@@ -15,10 +15,15 @@ const WINDUP_S := 0.53
 const REENTRY_S := 1.42
 const GAP_MIN := 2.85
 const GAP_MAX := 14.0
+const LIMP_M := 0.7   # how far before and behind his middle a thrown man asks for room
+
+signal crossed(slot: int, pair: int, from: Vector3, to: Vector3)
 
 var gates: Array[Dictionary] = []
 var passed := 0
 var denied := 0
+var owner_slot := 0
+var home: Node               # friends_magic.gd, or null in the lab
 var _lab
 var _ice: Ice
 var _duel: DuelMatch
@@ -51,6 +56,8 @@ func _exit_tree() -> void:
 
 
 func _live() -> bool:
+	if home != null:
+		return is_instance_valid(home) and is_instance_valid(_solid) and home.playing()
 	return is_instance_valid(_duel) and is_instance_valid(_duel.court) and is_instance_valid(_solid) \
 			and _duel.opts.get("school_lab", false) and not _duel.networked and _lab._active()
 
@@ -62,7 +69,8 @@ func _clear() -> void:
 		if is_instance_valid(gate.art):
 			gate.art.queue_free()
 	gates.clear()
-	_positions.clear()
+	if home == null:
+		_positions.clear()
 	_automatic = -1.0
 	_tone_at = -1.0
 	set_physics_process(false)
@@ -129,7 +137,7 @@ func _stand(at: Vector3, n: Vector3) -> bool:
 ## One glyph marks a door. A second marks its mate, aimed in the new
 ## direction. Two glyphs in one cast use the caster's feet for the entrance.
 func mark(at: Vector3, horizontal: Vector3, shortcut: bool, caster: Fighter) -> bool:
-	if not _live() or not _lab._live(caster) or caster.slot != 0:
+	if not _live() or not _lab._live(caster) or caster.slot != owner_slot:
 		return false
 	var n := Vector3(horizontal.x, 0.0, horizontal.z).normalized()
 	if n.is_zero_approx():
@@ -299,11 +307,15 @@ func _wizard(w: Wizard, cut: Dictionary) -> bool:
 	var f := w.f
 	var key := f.get_instance_id()
 	var pane := DuelWard.of(w)
-	if f.has_meta(&"ord_gravepost") or not _lab._live(f) or f.state != "stand" or f.holding != null or not w.dash_v.is_zero_approx() \
+	if home != null:
+		if not _may_pass(w, f, pane):
+			return false
+	elif f.has_meta(&"ord_gravepost") or not _lab._live(f) or f.state != "stand" or f.holding != null or not w.dash_v.is_zero_approx() \
 			or Knockback.guarded(f) or Knockback.rune_ward_k(f) < 1.0 or (is_instance_valid(pane) and pane.up) \
 			or _duel.court.knock.gripped(f) or RuneTrap.takes(f).has("step") \
 			or _duel.clock < float(_ready_after.get(key, -1.0)) or _duel.clock < float(_lab.ready_at.get(f.slot, -1.0)):
 		return false
+	var thrown := home != null and f.state == "down"
 	var bodies := _members(f)
 	var skip: Array[RID] = []
 	var center := f.torso.global_position
@@ -320,13 +332,18 @@ func _wizard(w: Wizard, cut: Dictionary) -> bool:
 		var rel: Vector3 = limb.global_position - center
 		var extent: Vector3 = limb.half_ext if limb is VoxelPart else Vector3.ONE * 0.10
 		var span: Vector3 = limb.global_basis.x.abs() * extent.x + limb.global_basis.y.abs() * extent.y + limb.global_basis.z.abs() * extent.z
-		if absf(entry_side.dot(rel + Vector3(cut.offset))) + entry_side.abs().dot(span) > WIDTH:
+		if not thrown and absf(entry_side.dot(rel + Vector3(cut.offset))) + entry_side.abs().dot(span) > WIDTH:
 			_reject()
 			return false
 		width = maxf(width, absf(side.dot(rel)) + side.abs().dot(span))
 		along = maxf(along, absf(cut.normal.dot(rel)) + cut.normal.abs().dot(span))
 		height = maxf(height, offset.y + rel.y + span.y)
-	if absf(offset.dot(side)) + width > WIDTH or height > HEIGHT or along > 1.3:
+	if thrown:
+		# Arms and legs trail behind a man in the air. The frame is no wall: only what stands beyond it can stop him.
+		width = minf(width, WIDTH - absf(offset.dot(side)))
+		height = minf(height, HEIGHT)
+		along = minf(along, LIMP_M)
+	elif absf(offset.dot(side)) + width > WIDTH or height > HEIGHT or along > 1.3:
 		_reject()
 		return false
 	var landing: Vector3 = cut.exit + cut.normal * (along + 0.09)
@@ -354,7 +371,11 @@ func _wizard(w: Wizard, cut: Dictionary) -> bool:
 				footstep[k] += shift
 	_positions[key] = center + shift
 	_ready_after[key] = _duel.clock + REENTRY_S
-	_lab.ready_at[f.slot] = _duel.clock + float(_lab.cfg.cooldown_s)
+	if home == null:
+		_lab.ready_at[f.slot] = _duel.clock + float(_lab.cfg.cooldown_s)
+	else:
+		_turn_flight(key, cut.rotation)
+		crossed.emit(w.slot, owner_slot, center, landing)
 	_pass(center, landing)
 	return true
 
@@ -368,22 +389,96 @@ func _track_wizards() -> void:
 		var at := f.torso.global_position
 		var from: Vector3 = _positions.get(key, at)
 		_positions[key] = at
-		if _automatic >= 0.0 and f.slot == 0:
-			if _duel.clock < _automatic:
-				continue
-			_automatic = -1.0
-			var delta: Vector3 = at - gates[0].at
-			if Vector2(delta.x,delta.z).length() > 0.82:
-				continue
-			# The double glyph opens around him. Walking clear or raising
-			# a Ward during the short warning cancels the automatic step.
-			from = gates[0].at + Vector3.UP * delta.y + gates[0].n * 0.24
-			at = from - gates[0].n * 0.48
-		if from.distance_squared_to(at) > 1.0:
-			continue
-		var cut := trace(gates, from, at - from, Vector2(0.34, 0.54))
+		var cut := _cut_of(f, from, at)
 		if not cut.is_empty():
 			_wizard(w, cut)
+
+
+func _cut_of(f: Fighter, from: Vector3, at: Vector3) -> Dictionary:
+	if _automatic >= 0.0 and f.slot == owner_slot:
+		if _duel.clock < _automatic:
+			return {}
+		_automatic = -1.0
+		var delta: Vector3 = at - gates[0].at
+		if Vector2(delta.x,delta.z).length() > 0.82:
+			return {}
+		# The double glyph opens around him. Walking clear or raising
+		# a Ward during the short warning cancels the automatic step.
+		from = gates[0].at + Vector3.UP * delta.y + gates[0].n * 0.24
+		at = from - gates[0].n * 0.48
+	if from.distance_squared_to(at) > 1.0:
+		return {}
+	return trace(gates, from, at - from, Vector2(0.34, 0.54))
+
+
+## A friends' room: whoever walks, reels or flies through a door comes out of the other one. Not in a grip, a snare or a
+## dash, not behind his Ward, and not again at once. His fall and his getting up go on by their own clocks.
+func _may_pass(w: Wizard, f: Fighter, pane: DuelWard) -> bool:
+	return _lab._live(f) and not f.has_meta(&"ord_gravepost") and f.state in ["stand", "down"] and f.holding == null \
+		and w.dash_v.is_zero_approx() and not (is_instance_valid(pane) and pane.up) and not _duel.court.knock.gripped(f) \
+		and not RuneTrap.takes(f).has("step") and _duel.clock >= float(_ready_after.get(f.get_instance_id(), -1.0))
+
+
+## The flight he is in (Knockback) turns with him: a door is not a wall he was stopped by.
+func _turn_flight(key: int, spin: Basis) -> void:
+	var fl: Variant = _duel.court.knock.flights.get(key)
+	if fl is Dictionary:
+		for k in ["v", "launch"]:
+			if fl.get(k) is Vector3:
+				fl[k] = spin * (fl[k] as Vector3)
+
+
+## Every pair of doors in a friends' room at once, each body asked once: the earliest crossing takes it, then the lower
+## seat (`pairs` comes in the order of the seats).
+static func sweep(pairs: Array) -> void:
+	var one: Node = pairs[0]
+	for w: Wizard in one._duel.court.wizards:
+		var f := w.f
+		if not is_instance_valid(f) or not is_instance_valid(f.torso):
+			continue
+		var key := f.get_instance_id()
+		var at := f.torso.global_position
+		var from: Vector3 = one._positions.get(key, at)
+		one._positions[key] = at
+		var best := {}
+		var via: Node = null
+		for d: Node in pairs:
+			var cut: Dictionary = d._cut_of(f, from, at)
+			if not cut.is_empty() and (best.is_empty() or float(cut.fraction) < float(best.fraction)):
+				best = cut
+				via = d
+		if via != null:
+			via._wizard(w, best)
+	for p: SolidPieces.Piece in one._solid.pieces:
+		if p.state != SolidPieces.LOOSE or p.energy or p.has_meta(&"space_crossed"):
+			continue
+		var best := {}
+		var via: Node = null
+		for d: Node in pairs:
+			var cut: Dictionary = d.cross_piece(p, p.pos - p.prev, true)
+			if not cut.is_empty() and (best.is_empty() or float(cut.fraction) < float(best.fraction)):
+				best = cut
+				via = d
+		if via != null:
+			via.intercept(p, best)
+	for piece in Breakable.pieces:
+		if not is_instance_valid(piece) or piece.freeze or piece.sleeping or not one._duel.court.is_ancestor_of(piece):
+			continue
+		var at: Vector3 = piece.global_position
+		var key: int = piece.get_instance_id()
+		var from: Vector3 = one._positions.get(key, at)
+		one._positions[key] = at
+		if from == at or one._duel.clock < float(one._ready_after.get(key, -1.0)) or from.distance_squared_to(at) > 2.25:
+			continue
+		var best := {}
+		var via: Node = null
+		for d: Node in pairs:
+			var cut: Dictionary = trace(d.gates, from, at - from, Vector2.ZERO)
+			if not cut.is_empty() and (best.is_empty() or float(cut.fraction) < float(best.fraction)):
+				best = cut
+				via = d
+		if via != null:
+			via._chunk(piece, best)
 
 
 func _track_chunks() -> void:
@@ -485,7 +580,7 @@ func _physics_process(_dt: float) -> void:
 		_tone_at = -1.0
 		if is_instance_valid(_duel.court.sound):
 			_duel.court.sound.play("spell.air.impact", _destination, "portal_out", -5.0)
-	if gates.size() == 2:
+	if gates.size() == 2 and home == null:
 		_track_wizards()
 		_track_chunks()
 	for gate in gates:

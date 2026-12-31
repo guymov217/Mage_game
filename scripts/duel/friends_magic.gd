@@ -112,6 +112,10 @@ static func attach(m: DuelMatch) -> Node:
 	home.duel = m
 	m.court.add_child(home)
 	home.slide = m.court.get_node_or_null("PartySlide")
+	home.lab = load("res://scripts/duel/school_bolt.gd").new()
+	home.lab.duel = m
+	home.lab.friends = home
+	home.add_child(home.lab)
 	return home
 
 
@@ -124,3 +128,63 @@ func foes(slot: int) -> Array:
 				and not duel.is_out(w.slot) and not SpellHits.teammate(slot, w.f):
 			out.append(w.f)
 	return out
+
+
+func playing() -> bool:
+	return is_instance_valid(duel) and not duel.decided and duel.phase in ["fight", "final_test"] \
+		and duel.court == get_parent() and not duel.court.rules.over
+
+
+## The nearest foe of `slot` in the lab's reach of `at`, with nothing between them. A tie goes to the lower seat.
+func nearest(slot: int, at: Vector3) -> Fighter:
+	var best: Fighter = null
+	var gap := float(lab.cfg.radius_m)
+	for f: Fighter in foes(slot):
+		var d := f.torso.global_position.distance_to(at)
+		if d < gap and lab._live(f) and lab._clear(at, f.torso.global_position):
+			gap = d
+			best = f
+	return best
+
+
+# ------------------------------------------------------------------------------------------------ the academy's bolts
+
+const DOORS := preload("res://scripts/duel/school_portals.gd")
+var lab: Node                  ## school_bolt.gd: the paid bolts themselves
+var _pairs := {}               ## seat -> its pair of doors
+var _at := {}                  ## one memory for every pair: where each body was, and when it may cross again
+var _again := {}
+
+
+func allows(s: SpellSpec) -> bool:
+	return s != null and (s.payload == "" or s.payload == s.subject) \
+		and opens(s.subject, s.form, 1 if s.payload == "" else 2, duel.networked)
+
+
+## DuelSpells asks for every bolt: true, it was the academy's and has been dealt with.
+func launch(ev: CastEvent) -> bool:
+	return lab.launch(ev)
+
+
+func doors(slot: int) -> Node:
+	if not is_instance_valid(_pairs.get(slot)):
+		var d := DOORS.new()
+		d.home = self
+		d.owner_slot = slot
+		d._positions = _at
+		d._ready_after = _again
+		lab.add_child(d)
+		_pairs[slot] = d
+	return _pairs[slot]
+
+
+func _physics_process(_dt: float) -> void:
+	var open_: Array = []
+	for slot in duel.opts.players:
+		var d: Variant = _pairs.get(slot)
+		if is_instance_valid(d) and d.gates.size() == 2:
+			open_.append(d)
+	if not open_.is_empty() and playing():
+		DOORS.sweep(open_)
+	elif not _at.is_empty():
+		_at.clear()

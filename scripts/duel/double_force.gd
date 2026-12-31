@@ -24,7 +24,7 @@ func _ready() -> void:
 func resolve(id: String, caster: Fighter, f: Fighter, part: VoxelPart, at: Vector3, axis: Vector3, k: float, reverse: bool, serial: int) -> Vector3:
 	if not _lab._active() or not _lab._live(caster) or k<=0.0:
 		return Vector3.ZERO
-	var other:=_duel.wizard(1-caster.slot).f
+	var other: Fighter=_lab._other(caster,at)
 	var strength:=float(_cfg.dv_mps)*k
 	var side:=axis.cross(UP)
 	if id in DELAYED:
