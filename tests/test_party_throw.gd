@@ -84,6 +84,34 @@ func test_no_wall_on_a_floor_landing() -> void:
 	await Kit.close(self, m)
 
 
+## A limb pressed into the floor meets the hidden edge between two tiles of one height: no wall. A wall standing on the
+## same floor is one, met anywhere on its face, down to a contact a little under the floor's top.
+func test_a_seam_between_floor_tiles_is_no_wall() -> void:
+	var m := Kit.start(self, OPTS)
+	await Kit.fight(self, m)
+	var f := m.wizard(1).f
+	var space := f.torso.get_world_3d().direct_space_state
+	var seams := 0
+	var last := {}
+	for i in 1200:
+		var x := -6.0 + i * 0.01
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(x, 0.5, -4.6), Vector3(x, -0.5, -4.6), VoxelPart.LAYER_WORLD))
+		if not hit.is_empty() and not last.is_empty() and hit.collider != last.collider and absf(hit.position.y - last.position.y) < 0.02:
+			for deep: float in [0.02, 0.04, 0.06, 0.09]:
+				var at := Vector3(x, hit.position.y - deep, -4.6)
+				t.check(not Toss._upright(f.torso, hit.collider, at, Vector3.LEFT), "seam at %.2f, %.2f m down" % [x, deep])
+				t.check(not Toss._upright(f.torso, last.collider, at, Vector3.RIGHT), "the same from the other side")
+			seams += 1
+		last = hit
+	print("   ", seams, " seams between floor tiles")
+	t.check(seams > 3, "a tiled floor to try it on")
+	var wall := _low_wall(m, Vector3(1.4, 0.14, -4.6))
+	await Kit.steps(self, 2)
+	for y: float in [-0.02, 0.0, 0.05, 0.14, 0.22]:
+		t.check(Toss._upright(f.torso, wall, Vector3(1.34, y, -4.6), Vector3.LEFT), "a low wall at %.2f" % y)
+	await Kit.close(self, m)
+
+
 func _low_wall(m: DuelMatch, at: Vector3) -> StaticBody3D:
 	var wall := StaticBody3D.new()
 	var shape := CollisionShape3D.new()

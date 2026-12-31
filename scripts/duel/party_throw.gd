@@ -93,14 +93,23 @@ static func contact(f: Fighter, incoming: Vector3, wall_only: CollisionObject3D 
 
 
 ## Ground height changes during a throw. Verify that this collider actually
-## rises above the contact instead of relying on foot height.
+## rises above the contact instead of relying on foot height, and above what
+## lies in front of it: a limb pressed a few centimetres into the floor meets
+## the hidden edge of the next tile, which rises no higher than its neighbour.
 static func _upright(part: VoxelPart, wall: CollisionObject3D, surface: Vector3, normal: Vector3) -> bool:
 	if absf(normal.y) > 0.5:
 		return false
+	var space := part.get_world_3d().direct_space_state
+	var out := normal.slide(Vector3.UP).normalized()
+	var front := surface + out * 0.05
+	var down := PhysicsRayQueryParameters3D.create(front + Vector3.UP * 0.15, front, wall.collision_layer | VoxelPart.LAYER_WORLD)
+	var ground := space.intersect_ray(down)
 	var test := surface + Vector3.UP * 0.032
-	var across := normal.slide(Vector3.UP).normalized() * 0.09
-	var ray := PhysicsRayQueryParameters3D.create(test + across,test - across,wall.collision_layer)
-	return part.get_world_3d().direct_space_state.intersect_ray(ray).get("collider") == wall
+	if not ground.is_empty() and ground.collider != wall:
+		test.y = (ground.position as Vector3).y + 0.032
+	var across := out * 0.09
+	var ray := PhysicsRayQueryParameters3D.create(test + across, test - across, wall.collision_layer)
+	return space.intersect_ray(ray).get("collider") == wall
 
 
 ## A thrown wizard meets a table or a cabinet. The blow is the speed he went
