@@ -84,6 +84,10 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
 - A SMASH IS A SPECTACLE (Guy, 30 Dec: "when things crash it is important that it is impressive"): the break starts at the true
   contact and reads the blow (weak, middle and strong look different; a table is gone THROUGH, in big boards that tumble, then
   splinters, dust and the one last cup), heavy, layered in sound, its wreckage stays. Never a pop into equal cubes.
+- WHO CRASHES THROUGH A THING IS HURT WHERE HE HIT IT (Guy, 31 Dec: "a player who crashes into an object and breaks it can take damage at
+  the points of impact and lose voxels"): every part of him that truly met the thing takes its own share of the blow, by his speed and by
+  what it was (glass scratches, wood bruises and splinters, stone craters). The robe tears first, then voxels fly from that very spot.
+  It never cuts off a part, and the crash and the landing after it are not both charged in full.
 - FUNNY MOMENTS (Guy, 30 Dec): the game must produce funny, shareable moments by itself, out of its physics (docs/plans/fun_plan_he.md:
   comedy rules, order of building). Chaos lives in the social mode; ranked, exams and the campaign stay as they are.
   NO KILLCAM (Guy, 30 Dec): no replay that the game plays by itself to show how somebody was hit, from any side: no side replay, no
