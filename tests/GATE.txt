@@ -1523,4 +1523,5 @@ test_late_motion
 test_default_hands
 test_prompt_beside
 test_landing_beat
+test_air_body
 test_smash
