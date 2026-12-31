@@ -173,14 +173,20 @@ static func carry_on(f: Fighter, incoming: Vector3, normal: Vector3) -> Vector3:
 
 ## Apply the existing get-up assistance once, after landing. The motor
 ## still owns the rise. A wall touch in midair is not a landing.
-static func recover(f: Fighter) -> bool:
+## Down on the floor after a throw. Where party.fun lie_there is on he lies in what he broke for a moment, counted from here
+## and not from the throw; `gone`: how long he has been helpless already, for the one cap on all of it (party.lie_there).
+static func recover(f: Fighter, gone := 0.0) -> bool:
 	if not f.alive or f.limp or f.state != "down" or not f.can_stand() or is_instance_valid(f.grabbed_by):
 		return false
 	if f.torso.global_position.y - f.ground_level > Tuning.f("court.practice_landed_m") * f.S \
 			or absf(f.torso.linear_velocity.y) > Tuning.f("court.practice_landed_mps"):
 		return false
 	f.help_up()
-	f.down_timer = minf(f.down_timer, Tuning.f("court.practice_rest_s"))
+	if Rules.gag("lie_there"):
+		var lie := Tuning.arr("party.lie_there")
+		f.down_timer = clampf(float(lie[1]) - gone, Tuning.f("court.practice_rest_s"), float(lie[0]))
+	else:
+		f.down_timer = minf(f.down_timer, Tuning.f("court.practice_rest_s"))
 	return true
 
 

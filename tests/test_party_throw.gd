@@ -47,7 +47,9 @@ func _shot(m: DuelMatch, solid: bool) -> void:
 	t.check(host.apply(m, client.sample(m.round_i), 0), "authority accepts the normal aim packet mid-grip")
 	var top := 0.0
 	var recoil := 0.0
-	for tick in 145:
+	# In a social room he hangs longer before he goes, and lies a while before he climbs out (party.held_part, lie_there).
+	var fly := 145 + ceili(float((Tuning.value("party.held_part") as Dictionary).hold_s) * 120.0)
+	for tick in fly:
 		await Kit.steps(self, 1)
 		top = maxf(top, f.torso.global_position.x - at.x)
 		if not hits.is_empty():
@@ -60,8 +62,8 @@ func _shot(m: DuelMatch, solid: bool) -> void:
 	else:
 		t.check(hits.is_empty() and top > 2.6, "free flight and ordinary landing, no false wall")
 	t.check(knock.grips.is_empty() and Knockback.guarded(f), "no repeat grip while recovering")
-	var ticks := 145
-	while ticks < 350 and f.state != "stand":
+	var ticks := fly
+	while ticks < fly + 205 + ceili(float(Tuning.arr("party.lie_there")[0]) * 120.0) and f.state != "stand":
 		await Kit.steps(self, 1)
 		ticks += 1
 	print("   recovery ", ticks / 120.0, " s ", f.state, " alive=", f.alive, " can stand=", f.can_stand(), " rest=", f.down_timer, " rise=", f.rise_t)

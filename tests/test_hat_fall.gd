@@ -59,21 +59,21 @@ func test_a_blast_takes_a_lying_hat_up_again() -> void:
 	Grip.gag("slow_hat", true)
 
 
-## Same throw, same seed: his body, his wounds and the log, with the air on his hat and without it.
+## The engine gives no throw twice bit for bit, hat or no hat; so what is asked is that it cannot touch him, and that it is
+## in no log and no wound.
 func test_it_weighs_nothing_on_the_fight() -> void:
-	var got := []
-	var brim: float = Tuning.value("party.hat_air").brim
-	for air: float in [0.0, brim]:
-		Tuning.value("party.hat_air").brim = air
-		var m := await Grip.open(self, {"seed": 11})
-		var r := await Grip.toss(self, m, "torso", Grip.ME, Grip.HIM, 0.6)
-		got.append({"log": var_to_str(m.round_log), "lost": m.court.rules.losses(), "stand": r.stand, "at": m.wizard(1).f.torso.global_position, "airy": m.wizard(1).hat.airy, "hat": m.wizard(1).hat.body_.global_position})
-		await Kit.close(self, m)
-	Tuning.value("party.hat_air").brim = brim
-	t.check(got[1].airy and got[1].hat.distance_to(got[0].hat) > 0.2, "two falls of the hat")
-	for k: String in ["log", "lost", "stand", "at"]:
-		t.eq(got[0][k], got[1][k], "the same " + k)
-	var m := await Grip.open(self, {"party": false, "ranked": true})
+	var m := await Grip.open(self, {"seed": 11})
+	var w := m.wizard(1)
+	w.hat.fly()
+	var clear: Array = w.hat.body_.get_collision_exceptions()
+	t.check(w.hat.airy and w.f.parts.all(func(p: VoxelPart) -> bool: return p in clear), "the slow hat never touches the man it fell from")
+	var log := var_to_str(m.round_log)
+	await Kit.steps(self, 300)
+	t.eq(var_to_str(m.round_log), log, "not a word in the log")
+	t.eq(m.court.rules.losses(), [0, 0], "not a voxel")
+	t.check(w.hat.still_t > 0.1, "and it lies there")
+	await Kit.close(self, m)
+	m = await Grip.open(self, {"party": false, "ranked": true})
 	m.wizard(1).hat.fly()
 	t.check(not m.wizard(1).hat.airy, "a ranked hat falls as it fell")
 	await Kit.close(self, m)

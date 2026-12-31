@@ -29,7 +29,7 @@ var _was := Vector3.ZERO      # his head's velocity the step before (the jolt)
 var _seen := false
 var _struck := false          # a hard blow on his head this step (_on_hit): off it goes
 var airy := false             # (social rooms, party.fun slow_hat) flown, it comes down as felt does: _air
-var slips := false            # (social rooms, party.fun straight_hat) a fall it stays on through leaves it sitting askew
+var slips := false            # (social rooms, party.fun straight_hat) a push or a fall it stays on through leaves it sitting askew
 var tilt := Vector2.ZERO:      # how it sits on his head, drawn only (rad: forward and back, to the side): a guest gets it with the pose
 	set(v):
 		tilt = v
@@ -162,10 +162,10 @@ func _physics_process(dt: float) -> void:
 		fly()
 
 
-## His head stopped and the hat went on a little: it sits the way the hardest jolt of the fall threw it (party.hat_askew:
+## His head stopped and the hat went on a little: it sits the way the hardest jolt of the fall or the push threw it (party.hat_askew:
 ## the least jolt, the most degrees). Straight again only by his own hand (HatGesture).
 func _slip(jolt: Vector3) -> void:
-	if f.state != "down":
+	if f.state != "down" and f.push_t <= 0.0:
 		_knock = 0.0
 		return
 	var ask: Array = Tuning.arr("party.hat_askew")

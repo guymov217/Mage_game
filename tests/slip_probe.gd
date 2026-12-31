@@ -1,12 +1,12 @@
 extends Node
-## Which blows put a man down and leave his hat on, askew (not a gate suite).
+## Which blows leave a man's hat on, askew (not a gate suite).
 const Grip := preload("res://tests/grip_part_kit.gd")
 func _ready() -> void:
 	_run.call_deferred()
 func _run() -> void:
-	for school: String in ["air", "water", "earth", "fire", "ice"]:
-		for size in [0, 1, 2]:
-			for charge: float in [1.0, 2.5]:
+	for school: String in ["air", "fire", "ice"]:
+		for size in [0, 1]:
+			for charge: float in [1.0, 1.6]:
 				var m := await Grip.open(self)
 				var f := m.wizard(1).f
 				m.wizard(0).f.teleport(Grip.ME, true)
@@ -16,12 +16,12 @@ func _run() -> void:
 				await Grip.Kit.steps(self, 60)
 				var p: VoxelPart = f.torso
 				var at := Grip.aim(p)
-				var from := at + Grip.clear(p, at, Vector3.LEFT) * 1.6
+				var from := at + Grip.clear(p, at, Vector3.LEFT).normalized() * 1.6
 				SpellPhysics.bolt({"school": school, "caster": m.wizard(0).f, "from": from, "to": at, "size": size, "charge": charge, "cast": 800007})
 				var down := -1
 				var up := -1
 				var most := 0.0
-				for i in 500:
+				for i in 150:
 					await Grip.Kit.steps(self, 1)
 					if f.state == "down" and down < 0:
 						down = i

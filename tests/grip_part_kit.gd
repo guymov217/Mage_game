@@ -162,9 +162,11 @@ static func hat_fall(holder: Node, sd: int, o := {}) -> Dictionary:
 			out.path.append([t, snapped(p, Vector3.ONE * 0.01), snappedf(hat.body_.global_basis.y.y, 0.01)])
 			var step := Vector2(p.x - state.last.x, p.z - state.last.z)
 			if step.length() > 0.012 and state.last != Vector3.ZERO and int(out.hat) < 0:
-				if step.dot(state.way) < 0.0:
+				if state.way == Vector2.ZERO:
+					state.way = step
+				elif step.dot(state.way) < 0.0:
 					out.turns += 1
-				state.way = step
+					state.way = step
 			state.last = p
 		if hat.body_.linear_velocity.length() < 0.25:
 			state.hat_still = int(state.hat_still) + 1

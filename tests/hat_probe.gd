@@ -18,9 +18,4 @@ func _run() -> void:
 			print("HAT on=%s seed=%d %s" % [on, sd, r.row])
 			if OS.get_environment("TRACE") == "1":
 				print("   ", r.path)
-	for i in 3:   # (is one throw the same twice?)
-		var m := await Grip.open(self, {"seed": 11})
-		var r := await Grip.toss(self, m, "torso", Grip.ME, Grip.HIM, 0.6)
-		print("SAME ", r.stand, " ", m.wizard(1).f.torso.global_position, " ", m.court.rules.losses())
-		await Grip.Kit.close(self, m)
 	get_tree().quit()

@@ -968,7 +968,7 @@ static func _grip(k: Knockback, f: Fighter, P: float, way: Vector3, part: VoxelP
 			if is_instance_valid(part) and PartyThrow.Rules.gag("held_part"):
 				# (_by_part; a little longer than the plain grip: he hangs by it before he flies)
 				var more: float = Tuning.value("party.held_part").hold_s
-				k.grips.back().merge({"part": aimed_part(f, line, part), "t": k.grips.back().t + more}, true)
+				k.grips.back().merge({"part": aimed_part(f, line, part), "t": k.grips.back().t + more, "held": k.grips.back().t + more}, true)
 				f.down_timer += more
 		k.grip_guard[fid] = INF   # (until he stands again, then cc_immunity_s: _guards)
 		k.downs[fid] = f          # (and the no-juggling guard with it)
@@ -1073,6 +1073,7 @@ static func _throw(k: Knockback, f: Fighter, v: Vector3, info: Dictionary, parts
 		if live and tier >= DOWN and info.has("thrower"):
 			var flight: Dictionary = k.flights[f.get_instance_id()]
 			flight.thrower = info.thrower
+			flight.held = info.get("held", 0.0)
 			flight.v = v
 			flight.launch = v
 
@@ -1128,6 +1129,7 @@ func _grips(dt: float) -> void:
 				info["dead"] = true
 			if steer:
 				info.thrower = g.thrower
+				info.held = g.get("held", Tuning.f("knockback.tk_grip_s"))
 			_throw(self, f, g.v, info, parts)
 			if String(g.mode) == "dead":
 				g.thrown = true
@@ -1156,12 +1158,14 @@ func _grips(dt: float) -> void:
 ## Held by what the bolt took (social rooms, party.fun held_part): that part goes up first, and a little on along the bolt
 ## (straight up through a man who stands is a pull in balance: nothing turns), and the rest of him hangs after it, his spin
 ## left alone. What the one part gets beyond the plain grip is taken from all of him by mass, so his middle rises exactly
-## as it does there, and the throw is the same.
+## as far as it does there, and the throw is the same.
 func _by_part(g: Dictionary, f: Fighter, up: Vector3, rate: float, dt: float) -> bool:
 	var grabbed: VoxelPart = g.part if is_instance_valid(g.part) else null
 	if grabbed == null or grabbed.severed or grabbed.missing:
 		return false
 	var pull: Dictionary = Tuning.value("party.held_part")
+	if float(g.held) - float(g.t) > Tuning.f("knockback.tk_grip_s"):
+		up = Vector3.ZERO   # (lifted as far as the plain grip lifts him; there he hangs)
 	var way := Vector3(g.v.x, 0.0, g.v.z).normalized() * float(pull.on_mps) + Vector3.UP * float(pull.up_mps)
 	var held := _held_parts(f, [])
 	var fixes := []
@@ -1173,6 +1177,15 @@ func _by_part(g: Dictionary, f: Fighter, up: Vector3, rate: float, dt: float) ->
 		over += fix - plain
 		fixes.append(fix)
 		M += q.mass
+	# His head is swung out from under his hat: it stays up there, and he goes without it.
+	var wz := f.get_parent()
+	if wz is Wizard and is_instance_valid(wz.hat) and not wz.hat.flown and f.head.global_basis.y.normalized().y < float(pull.hat_up) \
+			and PartyThrow.Rules.gag("slow_hat"):
+		wz.hat.fly()
+		if is_instance_valid(wz.hat.body_):
+			var b: RigidBody3D = wz.hat.body_
+			b.linear_velocity = f.head.linear_velocity.slide(Vector3.UP) * 0.5 + Vector3.UP * float(pull.hat_mps)
+			b.angular_velocity *= float(pull.hat_turn)
 	# By the boot or the wrist, not by the middle of the shin or the forearm.
 	var limb := String(grabbed.part_name).begins_with("shin") or String(grabbed.part_name).begins_with("forearm")
 	var grasp := grabbed.global_transform.basis * Vector3(0.0, -grabbed.half_ext.y * 0.7, 0.0) if limb else Vector3.ZERO
@@ -1288,7 +1301,7 @@ func _flights(dt: float) -> void:
 		var speed := vel.length()
 		var peak := float(fl.peak)
 		var before: Vector3 = fl.v
-		if fl.has("thrower") and not fl.has("helped") and not gripped(f) and PartyThrow.recover(f):
+		if fl.has("thrower") and not fl.has("helped") and not gripped(f) and PartyThrow.recover(f, float(fl.age) + float(fl.get("held", 0.0))):
 			fl.helped = true
 		var recent := false
 		if fl.has("thrower") and not fl.has("landed") and not fl.has("slammed"):

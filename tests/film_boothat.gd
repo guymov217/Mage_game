@@ -1,10 +1,10 @@
 extends "res://tests/duel_a_kit.gd"
 ## Live pictures of the boot grip, the slow hat and the straightened hat, through the thrower's own eyes in the furnished
-## courtyard (main.gd -- --probe film_boothat; not a gate suite). The spell is drawn through the recognizer and fired at
+## courtyard or from beside him (main.gd -- --probe film_boothat; not a gate suite). The spell is drawn through the recognizer and fired at
 ## the part; nothing is replayed and no camera is anybody's but the player's.
 ##   SHOT=shinR|torso|head   the same throw by that part, from the same places   |   SHOT=hat SEED=..  he throws, the hat
 ##   comes down, the man stands and straightens it (WITH=1: the hat stays on his head)
-##   LOOK=me|side  DIST=..  AFTER=s kept running after he stands
+##   LOOK=side: a bystander's eyes at EYE, three steps to the side of him, instead of the thrower's; they turn after him
 const Kit := preload("res://tests/duel_c_kit.gd")
 const Grip := preload("res://tests/grip_part_kit.gd")
 var m: DuelMatch
@@ -67,6 +67,24 @@ func _cast(slot: int, st: Stroke) -> void:
 	ci.unpress(ci.wand_hand())
 
 
+var eyes: Camera3D
+var looked := Vector3.ZERO
+
+
+func _bystander(f: Fighter) -> void:
+	for l: Node in get_tree().root.find_children("*", "CanvasLayer", true, false):
+		(l as CanvasLayer).visible = false
+	eyes = Camera3D.new()
+	eyes.fov = float(_env("FOV", "52"))
+	m.court.add_child(eyes)
+	eyes.global_position = _vec("EYE", Vector3(3.3, 0, -1.9)) + Vector3.UP * 1.55
+	looked = f.torso.global_position.lerp(m.wizard(0).f.torso.global_position, 0.18)
+	get_tree().physics_frame.connect(func() -> void:
+		looked = looked.lerp(f.torso.global_position + Vector3.UP * 0.15, 0.03)
+		eyes.look_at(looked)
+		eyes.make_current())
+
+
 func _run() -> void:
 	var shot := _env("SHOT", "shinR")
 	for id: String in ["held_part", "slow_hat", "straight_hat"]:
@@ -77,8 +95,8 @@ func _run() -> void:
 	await Kit.fight(self, m)
 	m.inputs[0].human = false
 	m.inputs[0].capture_mouse = false
-	var me := _vec("ME", Vector3(4.75, 0, -5.9))
-	var him := _vec("HIM", Vector3(6.0, 0, -3.2))
+	var me := _vec("ME", Vector3(3.6, 0, -5.8))
+	var him := _vec("HIM", Vector3(5.7, 0, -3.7))
 	m.wizard(0).f.teleport(me)
 	m.wizard(1).f.teleport(him)
 	await Kit.steps(self, 80)
@@ -102,6 +120,8 @@ func _run() -> void:
 	await Kit.steps(self, 10)
 	_face(0, f.torso.global_position)
 	get_viewport().disable_3d = false
+	if _env("LOOK", "me") == "side":
+		_bystander(f)
 	print("FILM from %d charge %s" % [Engine.get_frames_drawn(), m.casters[0].charge != null])
 	await Kit.steps(self, 24)
 	await _face(0, Grip.aim(part), 0.25)
@@ -135,6 +155,8 @@ func _run() -> void:
 			print("FILM hat off frame %d" % Engine.get_frames_drawn())
 		if f.state == "stand" and n > 40 and _env("STAND", "0") == "1":
 			break
+	for h: Dictionary in knock.hits:
+		print("FILM he met %s J %.0f speed %.1f part %s broken %s" % [h.what, h.J, h.get("speed", 0.0), Grip._name(h.get("part")), h.get("broken", "")])
 	print("FILM end frame %d state %s hat %s" % [Engine.get_frames_drawn(), f.state, hat.flown])
 	if _env("GESTURE", "0") == "1":
 		await Kit.steps(self, int(float(_env("WAIT", "0.35")) * 120.0))
