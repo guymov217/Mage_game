@@ -28,6 +28,7 @@ var refusals := 0               # blows that did not count, each of them answere
 var threads := 0                # threads drawn (tests)
 var thread := {}                # the one on its way: {path, long, t, k}
 var drift := Vector3.ZERO       # how the marked place moves now, m/s
+var sent := {}                  # the root each spell let go inside the ring was sent at: {cast: slot}
 var _done: Variant = null
 var _grace := -INF
 var _counted := -1              # the cast that has done something: what is left of it is no wrong try

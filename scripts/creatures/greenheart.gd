@@ -303,7 +303,9 @@ static func hit(a: Creature, school: String, form: String, at: Vector3, payload:
 		spec.subject = school
 		spec.payload = payload
 		spec.form = form
-		Acts.root_blow(a,_nearest(a,at),spec,a.last_spell_id)
+		# The knuckles of its roots heave while a spell flies and may catch it on the way: it still pulls at the root it was sent at.
+		var meant := int(d.clue.sent.get(a.last_spell_id,-1)) if is_instance_valid(d.clue) else -1
+		Acts.root_blow(a,meant if meant >= 0 and not meant in m.spent else _nearest(a,at),spec,a.last_spell_id)
 		return
 	if m.stage == 2:
 		if part != "heart" or Acts.shields(a,school,payload,at):

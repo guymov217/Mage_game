@@ -280,6 +280,8 @@ func _execute(ev: CastEvent, source: Creature = null, target := Vector3.ZERO, or
 				_shot(_clear(tip, velocity, r), velocity, r, spec.subject, spec.power, spec, _parts(shooter), g, enemy, spec.payload, hop, source.get_instance_id() if enemy else 0)
 				if not led.is_empty() and not _shots.is_empty() and _shots.back().id == _spell_id:
 					_shots.back().led = focus
+					if director.clue.step.has("slot"):
+						director.clue.sent[_spell_id] = int(director.clue.step.slot)
 			"burst":
 				_burst(tip, aim, spec, source)
 			"beam", "nova", "imbue":
