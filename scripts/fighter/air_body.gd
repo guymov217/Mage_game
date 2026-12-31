@@ -145,8 +145,10 @@ func _start(v: Vector3) -> void:
 func _fly(dt: float, v: Vector3, speed: float, high: float, stand: bool) -> void:
 	# Something bears his weight (a balloon, a slow lift): his fall is not a fall, and he is moved gently.
 	var borne := _acc > -0.7 * f.gravity and speed < float(c.calm_mps) and t > 0.12
-	calm = move_toward(calm, 1.0 if borne else 0.0, dt / (float(c.calm_in_s) if borne else 0.12))
-	k = move_toward(k, 1.0, dt / lerpf(float(c.on_s), float(c.calm_in_s), calm))
+	calm = move_toward(calm, 1.0 if borne else 0.0, dt / (float(c.calm_in_s) if borne else (0.12 if speed > float(c.calm_mps) else 0.4)))
+	# (Knocked off his feet, the blow has him first: he folds and is loose as Knockback leaves him, then his arms and legs wake.)
+	if stand or t > float(c.down_after_s):
+		k = move_toward(k, 1.0, dt / lerpf(float(c.on_s), float(c.calm_in_s), calm))
 	_fell = maxf(_fell, -v.y)
 	_up = PD.smooth(0.7, 2.6, v.y)
 	_down = PD.smooth(0.7, 3.0, -v.y)
@@ -176,7 +178,7 @@ func _go_over(dt: float) -> void:
 	var fl: Dictionary = kb.flights.get(f.get_instance_id(), {}) if kb != null and is_instance_valid(kb) else {}
 	_limp = move_toward(_limp, 1.0 if fl.has("thrower") else 0.0, dt * 8.0)
 	var vh := _hv.length()
-	if _limp > 0.0 or vh < 0.8 or calm > 0.5:
+	if _limp > 0.0 or vh < 0.8 or calm > 0.5 or t < float(c.down_after_s):
 		return
 	var way := _hv / vh
 	var ax := UP.cross(way)
