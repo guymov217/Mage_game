@@ -23,8 +23,13 @@ const DRUNK := Color("ff2f4a")   # the points of roots that have drunk from him 
 static var _tone := {}
 
 
-static func glow(style: String) -> Color:
-	return _style(style).tip
+static func glow(style: String, fed := 0.0) -> Color:
+	return _drunk(_style(style).tip,fed)
+
+
+## Red from the first blow it drank (halfway to red would be gold, the colour of what he should strike).
+static func _drunk(tip: Color, fed: float) -> Color:
+	return tip.lerp(DRUNK,0.75+0.25*fed) if fed > 0.0 else tip
 
 
 static func _style(style: String) -> Dictionary:
@@ -125,7 +130,7 @@ static func paint(h: Dictionary) -> void:
 		return
 	var s := _style(h.look)
 	var fed := float(h.get("fed",0.0))
-	var tip: Color = (s.tip as Color).lerp(DRUNK,minf(1.0,fed*1.5))
+	var tip := _drunk(s.tip,fed)
 	var strip := String(h.shape) in ["lane","arm"]
 	var dir: Vector3 = h.dir
 	v.global_transform = Transform3D(Basis(dir.cross(Vector3.UP),Vector3.UP,-dir),h.at)
