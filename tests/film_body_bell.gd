@@ -275,11 +275,14 @@ func _look(dt: float) -> void:
 		if m.clock > rang_at + 0.75 and m.clock < burst + 1.7:
 			# Back and up: both of them and the bell in the picture until the thrower is down again.
 			quick = 5.0
-			eye = foot + n * 3.1 + s * 3.7 + Vector3.UP * 1.7
-			spot = foot + n * 0.75 - s * 0.5 + Vector3.UP * 1.6
-			cam.fov = lerpf(cam.fov, 54.0, 1.0 - exp(-5.0 * dt))
+			# (Low, so that who leaves the floor is seen to leave it.)
+			eye = foot + n * 3.5 + s * 3.6 + Vector3.UP * 1.0
+			spot = foot + n * 1.0 - s * 0.4 + Vector3.UP * 1.3
+			cam.fov = lerpf(cam.fov, 50.0, 1.0 - exp(-5.0 * dt))
 		elif m.clock >= burst + 1.7:
 			quick = 2.5
+			eye = foot + n * 2.8 + s * 3.2 + Vector3.UP * 1.45
+			spot = foot + n * 1.45 + Vector3.UP * 1.05
 			cam.fov = lerpf(cam.fov, 41.0, 1.0 - exp(-2.5 * dt))
 	if take == "bell":
 		# The same seconds from the middle of the square, low: whoever flies crosses the sky.
