@@ -3,6 +3,7 @@ extends "res://tests/glyph_reading_film.gd"
 ## HumanHand's strokes through CasterInput, two of the eight without the first tenth of the sign (LostLeg, the button pressed late).
 ## All 28 schools are in his book, so any of them could be read. The seeds follow one another and none is left out: the corner
 ## says what the hand meant and what the game read, the cast line is the game's own. FIRST=<seed>, LEVEL=<sloppiness>.
+## Every drawing also appears on the board at the right as the hand makes it, and stays there with what the game read under it.
 ## (The first seed is chosen: of twenty such rows from 4100 on, six are right from end to end at this sloppiness, and Fire and Space
 ## are never taken for each other in any of them.)
 ##   --write-movie x.avi --fixed-fps 24 ... -- --probe fire_space_film      Not in the gate (docs/tech/glyph_reading.md A16).
@@ -12,7 +13,65 @@ var first := int(OS.get_environment("FIRST")) if OS.get_environment("FIRST") != 
 const DRAWN := [["M", 0.0], ["two_bars", 0.0], ["M", 0.0], ["two_bars", 0.0], ["M", 0.1], ["two_bars", 0.1], ["M", 0.0], ["two_bars", 0.0]]
 
 
+const CELL := Vector2(176, 150)
+const FIRE := Color(1.0, 0.62, 0.3)
+const SPACE := Color(0.72, 0.6, 1.0)
+var board: Control
+
+
+## The board: two columns under the clean signs, four drawings down each.
+func _board() -> void:
+	board = Control.new()
+	board.position = Vector2(get_viewport().get_visible_rect().size.x - CELL.x * 2.0 - 34.0, 28)
+	note.get_parent().add_child(board)
+	var back := ColorRect.new()
+	back.color = Color(0.02, 0.025, 0.06, 0.72)
+	back.position = Vector2(-14, -12)
+	back.size = Vector2(CELL.x * 2.0 + 28.0, 104.0 + CELL.y * 4.0 + 24.0)
+	board.add_child(back)
+	for c in 2:
+		_ink(GlyphShapes.build(["M", "two_bars"][c]), Rect2(CELL.x * c + 62.0, 4, 52, 46), [FIRE, SPACE][c], 4.0)
+		_words(["Fire", "Space"][c], Vector2(CELL.x * c, 56), [FIRE, SPACE][c])
+
+
+## A line that fits `box`, with its own proportions.
+func _ink(pts: PackedVector2Array, box: Rect2, tint: Color, wide: float) -> Line2D:
+	var l := Line2D.new()
+	l.width = wide
+	l.default_color = tint
+	l.joint_mode = Line2D.LINE_JOINT_ROUND
+	l.begin_cap_mode = Line2D.LINE_CAP_ROUND
+	l.end_cap_mode = Line2D.LINE_CAP_ROUND
+	l.antialiased = true
+	l.points = _fit(pts, box)
+	board.add_child(l)
+	return l
+
+
+func _fit(pts: PackedVector2Array, box: Rect2) -> PackedVector2Array:
+	var b := Rect2(pts[0], Vector2.ZERO)
+	for q in pts:
+		b = b.expand(q)
+	var k := minf(box.size.x / maxf(b.size.x, 1.0e-3), box.size.y / maxf(b.size.y, 1.0e-3))
+	var out := PackedVector2Array()
+	for q in pts:
+		out.append(box.get_center() + (q - b.get_center()) * k)
+	return out
+
+
+func _words(text: String, at: Vector2, tint: Color) -> void:
+	var l := Label.new()
+	l.text = text
+	l.position = at
+	l.size = Vector2(CELL.x, 28)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", 22)
+	l.add_theme_color_override("font_color", tint)
+	board.add_child(l)
+
+
 func _film() -> void:
+	_board()
 	if not await Kit.fight(self, m):
 		printerr("FILM no fight")
 		get_tree().quit(1)
@@ -43,6 +102,10 @@ func _draw_it(i: int) -> void:
 	note.text = "%d / %d   A hurried hand draws %s%s" % [i + 1, DRAWN.size(), meant, ", and starts too late" if lost > 0.0 else ""]
 	var hand: HumanHand = LostLeg.new(first + i) if lost > 0.0 else HumanHand.new(first + i)
 	var s: Stroke = hand.draw({"symbol": symbol, "ending": "bolt", "level": hurried, "lost": lost, "lost_start": true})
+	var at := Vector2(CELL.x * (i % 2), 104.0 + CELL.y * (i / 2))
+	var whole := _fit(s.points, Rect2(at + Vector2(28, 6), CELL - Vector2(56, 48)))
+	var line := _ink(s.points, Rect2(at, CELL), Color(0.95, 0.96, 1.0), 3.0)
+	line.points = PackedVector2Array()
 	ci.begin(ci.wand_hand())
 	var origin := ci.pen
 	var unit := ci.stroke.screen_height() / s.screen_height()
@@ -51,6 +114,7 @@ func _draw_it(i: int) -> void:
 		while j < s.size() and s.times[j] <= ci.stroke_time():
 			ci.pen_to(origin + (s.points[j] - s.points[0]) * unit)
 			j += 1
+		line.points = whole.slice(0, j)
 		await get_tree().physics_frame
 	ci.release()
 	var ev: CastEvent = cs.last_event if cs.last_event != null else (cs.charge.ev if cs.charge != null else null)
@@ -60,7 +124,9 @@ func _draw_it(i: int) -> void:
 	right += int(ok)
 	note.text += "\nThe game reads %s" % school
 	note.modulate = Color(0.7, 1.0, 0.72) if ok else Color(1.0, 0.6, 0.5)
-	print("FILM %d %s -> %s %s %s" % [i, meant, school, ev.spec.form if ev != null and ev.spec != null else "-", "ok" if ok else "MISREAD"])
+	line.points = whole
+	_words("read: " + school, at + Vector2(0, CELL.y - 38.0), Color(0.6, 1.0, 0.66) if ok else Color(1.0, 0.5, 0.42))
+	print("FILM %d %s -> %s %s %s %s" % [i, meant, school, RecognitionResult.Quality.keys()[ev.result.quality] if ev != null else "-", ev.spec.form if ev != null and ev.spec != null else "-", "ok" if ok else "MISREAD"])
 	await _wait(0.7)
 	if cs.charge != null:
 		ci.press(ci.wand_hand())

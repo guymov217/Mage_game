@@ -1049,7 +1049,7 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			_quick_return(hyps, corners, pts, P.ts, glyph_speed * f.h, stroke.caster_screen, syms, opts, strict)
 	if inner_stops.is_empty() and f.final_hold < _beam_hold and _has_power("imbue") and not hyps.is_empty() \
 			and hyps.all(func(h: Dictionary) -> bool: return h.ending == "rune" and not h.stop_cue):
-		_long_hook(hyps, corners, pts, stroke.caster_screen, syms, opts, strict)
+		_long_hook(hyps, corners, pts, stroke.caster_screen, stroke.caster_screen - stroke.crosshair, syms, opts, strict)
 	# The last upward sample of a hook can read as a Bolt immediately
 	# before the descending Rune. Compare their shared turn against a
 	# complete sign followed by two separate accelerated legs.
@@ -2849,7 +2849,7 @@ func _square_fold(hyps: Array, corners: Array, pts: PackedVector2Array, caster: 
 ## A hook drawn to its full length: with a rounded tip its box passes ending.imbue_max_size_frac though neither leg does, and
 ## all that is left is a stab down from the tip, with the leg out counted to the sign. The sign before the hook has to read
 ## plainly better than with that leg and than the whole line does: a last stroke of the sign itself never passes for a hook.
-func _long_hook(hyps: Array, corners: Array, pts: PackedVector2Array, caster: Vector2, syms: Array, opts: Dictionary, strict: float) -> void:
+func _long_hook(hyps: Array, corners: Array, pts: PackedVector2Array, caster: Vector2, home: Vector2, syms: Array, opts: Dictionary, strict: float) -> void:
 	if corners.size() < 2 or absf(float(corners[-1].turn)) < _imbue_turn:
 		return
 	var tip := int(corners[-1].i)
@@ -2860,6 +2860,10 @@ func _long_hook(hyps: Array, corners: Array, pts: PackedVector2Array, caster: Ve
 		var bounds := _bbox(glyph)
 		var tail := pts.slice(cut)
 		var cl := _classify_tail(tail, glyph, bounds, caster, {"stop": false, "long_hook": true})
+		# A second sign can end level with the wizard and well to his side. "Back to me" is then still the way down the screen
+		# that it was from the crosshair (home), not the way across to his body.
+		if cl.is_empty():
+			cl = _classify_tail(tail, glyph, bounds, pts[tip] + home, {"stop": false, "long_hook": true})
 		if cl.get("ending", "") != "imbue" or absi(cut + int(cl.apex) - tip) > 1 or _tail_closes(tail, glyph, bounds):
 			continue
 		var before := _search(glyph, syms, opts, strict)

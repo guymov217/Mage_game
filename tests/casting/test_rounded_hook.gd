@@ -31,6 +31,35 @@ func test_clean_hook_wins_over_a_second_possible_cut() -> void:
 
 ## A hook whose way back is three quarters of the sign, the longest there is: with its rounded tip its box is over the limit, its
 ## legs are not (Recognizer._long_hook). Before, a third of these fell to a Burst or a Rune of another sign.
+func test_a_hook_after_a_second_sign_beside_the_wizard() -> void:
+	# The second sign ends level with the wizard and to his right: down the screen is no longer the way to his body.
+	var all: Array = GlyphBank.launch_symbols() + GlyphBank.academy_symbols()
+	var rec := Recognizer.new(all)
+	for first: String in ["X", "question", "three_arcs"]:
+		for back: float in [0.55, 0.75]:
+			var good := 0
+			var said := PackedStringArray()
+			for sd in range(36, 48):
+				var spec := {"symbol": "two_bars", "ending": "imbue", "level": 0.0, "screen": Vector2(1600, 1600), "gain": 1.0, "size": 0.23,
+					"poll_hz": 125.0, "blend": false, "end_curl": false, "imbue_out": 0.38, "imbue_back": back}
+				var st: Stroke = Hand.new(sd).draw({"symbol": first, "ending": "burst", "level": 0.0, "screen": spec.screen, "gain": 1.0,
+					"size": 0.23, "poll_hz": 125.0, "dwell_s": 0.0})
+				var tail: Stroke = Hand.new(sd).draw(spec)
+				var step := st.points[-1] - tail.points[0]
+				var later := st.times[-1] + Tuning.f("casting.comma_pause_s") + 0.12
+				for j in range(1, tail.size()):
+					st.points.append(tail.points[j] + step)
+					st.times.append(later + tail.times[j])
+				st.released_at = later + tail.released_at
+				var r := rec.recognize(st, {"symbols": all})
+				var got: Array = r.glyphs.map(func(g: Variant) -> String: return g.symbol)
+				if got == [first, "two_bars"] and r.ending == "imbue":
+					good += 1
+				else:
+					said.append("%d %s %s" % [sd, "+".join(PackedStringArray(got)), r.ending])
+			check(good >= 10, "%s and Space, a hook %.2f back: %d of 12, %s" % [first, back, good, "; ".join(said)])
+
+
 func test_a_full_length_hook_is_still_a_hook() -> void:
 	var book := GlyphBank.launch_symbols() + GlyphBank.academy_symbols()
 	var rec := Recognizer.new(book)

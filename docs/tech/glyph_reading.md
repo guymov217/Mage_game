@@ -828,11 +828,11 @@ Measured with 75 scripted strokes a sign a level (Burst, Bolt and Beam), the sam
 
 | Hand | right, before | right, after | Fire read as Space, before | after | pairs over 5%, before | after |
 |---|---|---|---|---|---|---|
-| 0.5 careful | 97.3% | 99.3% | 1.3% | 0% | 3 | 0 |
-| 1.0 typical | 89.7% | 96.5% | 5.3% | 0% | 12 | 3 |
+| 0.5 careful | 97.3% | 99.4% | 1.3% | 0% | 3 | 0 |
+| 1.0 typical | 89.7% | 96.4% | 5.3% | 0% | 12 | 3 |
 | 1.5 hurried | 75.5% | 89.2% | 10.7% | 0% | 44 | 13 |
-| 2.0 scrawl | 64.2% | 81.7% | 10.7% | 2.7% | 72 | 32 |
-| 1.0 with a lost leg | 42.9% | 57.0% | 25.3% | 2.7% | 114 | 73 |
+| 2.0 scrawl | 64.2% | 81.8% | 10.7% | 2.7% | 72 | 30 |
+| 1.0 with a lost leg | 42.9% | 55.8% | 25.3% | 2.7% | 114 | 74 |
 
 **Still confused at the typical hand:** Necromancy read as Light 9.3%, Animation as Water 9.3%, Time as Lightning 6.7%. Under half of those (8 of 19) come out as a clean cast of the wrong school.
 Beam and Bolt were never exchanged by a hand that watches the ring, before or after. These are scripted hands. A person has not drawn the new signs yet.
@@ -842,3 +842,6 @@ light noise: both signs right in 2990 of 3024 (`tests/casting/pair_chain_probe.g
 **A full-length Imbue hook** (`Recognizer._long_hook`). With a rounded tip the box of a hook passes `ending.imbue_max_size_frac` though neither leg does, and what was
 left was a stab from the tip with the leg out counted to the sign. A way back of 0.75 of the sign, second in a chain after five first signs, 25 hands each: Space
 99 of 125 right before and 118 now, Gravity 93 and 125, Size 95 and 123. Of 7392 strokes with every sign, ending and place, one changed, and it was put right.
+A second sign can also end level with the wizard and well to his side, where straight down is no longer within `ending.imbue_aim_deg` of his body. There
+the way back is measured against the direction he has from the crosshair. In the game's own window, Space after four first signs with a way back of 0.55 and 0.75:
+39 of 96 right before and 93 now; Gravity 89 and 96; Size 94 and 96; Beasts 96 and 96. The same 7392 strokes read as they did.
