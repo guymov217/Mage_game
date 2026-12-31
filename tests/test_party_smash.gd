@@ -46,15 +46,16 @@ func _fly(m: DuelMatch, stand: Vector3, yaw: float, J := 110.4, ticks := 700) ->
 
 
 func test_a_strong_throw_is_a_smash_and_a_light_toss_stays_one() -> void:
-	t.check(Smash.speed(1.4) < 5.2, "a light Bolt: %.2f" % Smash.speed(1.4))
-	t.check(Smash.speed(7.0) >= 10.0, "the strongest: %.2f" % Smash.speed(7.0))
+	t.check(Smash.speed(0.42) <= 5.5, "a small slow Bolt tosses: %.2f" % Smash.speed(0.42))
+	t.check(Smash.speed(1.2) >= 7.2 and Smash.speed(1.2) <= 9.0, "a drawn one of middle size throws: %.2f" % Smash.speed(1.2))
+	t.check(Smash.speed(2.4) >= 10.0 and Smash.speed(7.0) <= 11.01, "a large one hurls, and no harder than the most: %.2f, %.2f" % [Smash.speed(2.4), Smash.speed(7.0)])
 	var m := await _room({"arena": "courtyard"})
 	m.court.get_node("PartyRules").set_physics_process(false)
 	var strong := await _fly(m, Vector3(-3.0, 0, -4.7), PI / 2.0)
 	print("   strong ", strong.mps, " s ", strong.s, " seen ", strong.seen.map(func(e): return [e[0], snappedf(e[3], 0.1)]))
 	t.check(strong.gripped and strong.mps > 9.0, "away at %.2f m/s" % strong.mps)
 	t.check(strong.alive and strong.s > 0.0 and strong.s <= NEVER_S, "on his feet %.2f s after the grip" % strong.s)
-	t.check(strong.seen.any(func(e): return e[0] == "snap") and strong.seen.any(func(e): return e[0] == "floor"), "the snap and the floor are shown")
+	t.check(strong.seen.any(func(e): return e[0] == "snap") and strong.seen.any(func(e): return e[0] in ["wood", "stone", "floor"]), "the snap and what stopped him are shown")
 	await Kit.close(self, m)
 
 

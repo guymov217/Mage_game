@@ -113,12 +113,16 @@ func _one(arena: String, sd: int) -> void:
 	await Kit.steps(self, 50)
 	var part: VoxelPart = f.by_name[["torso", "torso", "head", "shinL", "torso", "shinR", "torso", "forearmR", "torso"][(sd - 1) % 9]]
 	var s0 := _count(f)
-	var at_ := part.global_position
-	SpellPhysics.bolt({"school": "telekinesis", "caster": m.wizard(0).f, "from": at_ - way * 1.2, "to": at_, "size": 2, "charge": 2.5, "J": float(_env("J", "110.4")), "speed": 18.0, "cast": 810000 + sd})
-	for i in 60:
-		await Kit.steps(self, 1)
-		if not knock.grips.is_empty():
+	for go in 3:   # (a Bolt that flew by a shin: again, at the trunk)
+		var at_ := part.global_position
+		SpellPhysics.bolt({"school": "telekinesis", "caster": m.wizard(0).f, "from": at_ - way * (1.2 - 0.3 * go), "to": at_, "size": 2, "charge": 2.5, "J": float(_env("J", "110.4")), "speed": 18.0, "cast": 810000 + sd * 10 + go})
+		for i in 60:
+			await Kit.steps(self, 1)
+			if not knock.grips.is_empty():
+				break
+		if not knock.grips.is_empty() or f.state != "stand":
 			break
+		part = f.torso
 	if knock.grips.is_empty() or not knock.grips[0].has("thrower"):
 		row.fail = "no grip"
 		row.why = [f.state, String(part.part_name), knock.record.slice(-1).map(func(r): return [r.get("P"), r.get("tier"), r.get("school"), r.get("held")])]
@@ -160,8 +164,8 @@ func _one(arena: String, sd: int) -> void:
 			if row.contact == 0.0 and _hits(knock, f).size() > 0:
 				row.contact = snappedf(_hits(knock, f)[0].speed if _hits(knock, f)[0].has("speed") else before, 0.01)
 			before = v
-			if _env("TRACE", "") != "" and i - free_at < 200 and (i - free_at) % 6 == 0:
-				print("   T ", i - free_at, " com ", c.snappedf(0.01), " v ", Knockback.com_velocity(f).snappedf(0.1), " ", f.state, " hits ", _hits(knock, f).size())
+			if _env("TRACE", "") != "" and i - free_at < 640 and (i - free_at) % 6 == 0:
+				print("   T ", i - free_at, " com ", c.snappedf(0.01), " v ", Knockback.com_velocity(f).snappedf(0.1), " ", f.state, " rise ", snappedf(f.rise_t, 0.01), " up ", snappedf(f.torso.global_basis.y.y, 0.01), " dt ", snappedf(f.down_timer, 0.01), " hits ", _hits(knock, f).size())
 		var ask := PhysicsRayQueryParameters3D.create(last, c, VoxelPart.LAYER_WORLD)
 		var hit := f.get_world_3d().direct_space_state.intersect_ray(ask) if c.distance_to(last) > 0.001 else {}
 		if not hit.is_empty() and not hit.collider is AcademyWard:
@@ -181,7 +185,7 @@ func _one(arena: String, sd: int) -> void:
 	await Kit.steps(self, 60)
 	var flown := []
 	for p: Variant in born:
-		if is_instance_valid(p):
+		if is_instance_valid(p) and (p as Node).is_in_group(&"ord_furniture_debris"):
 			flown.append(((p as Node3D).global_position - (born[p] as Vector3)).slide(Vector3.UP).length())
 	flown.sort()
 	var s2 := _count(f)

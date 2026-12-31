@@ -36,7 +36,10 @@ static func live() -> bool:
 
 
 ## What a thing is made of, for him who flies into it ("": soft, it does nothing to him).
-static func matter_of(thing: Object) -> String:
+## `smash`: at the speed of an aimed throw of the social rooms the academy's ward bruises him too (elsewhere it is soft).
+static func matter_of(thing: Object, smash := false) -> String:
+	if smash and thing is AcademyWard:
+		return "ward"
 	if not is_instance_valid(thing) or not thing is StaticBody3D:
 		return ""
 	if thing is Breakable:
@@ -70,7 +73,7 @@ func feel(f: Fighter, fl: Dictionary, dt: float) -> void:
 				continue
 			var kind := ""
 			if other.collision_layer & VoxelPart.LAYER_WORLD:
-				kind = matter_of(other)
+				kind = matter_of(other, fl.has("smash"))
 			elif not open.is_empty() and other.collision_layer & Breakable.LAYER_RUBBLE:
 				kind = open.kind                 # (the boards of what he is going through)
 			if kind == "" or (open.is_empty() and fl.get("crashed", {}).has(other.get_instance_id())):
@@ -97,7 +100,7 @@ func feel(f: Fighter, fl: Dictionary, dt: float) -> void:
 
 ## He has flown into `thing` at the spot `at` (the one door for walls, furniture and props). `came`: how fast he flew.
 func crash(f: Fighter, fl: Dictionary, thing: Object, at: Vector3, came: float) -> void:
-	var kind := matter_of(thing)
+	var kind := matter_of(thing, fl.has("smash"))
 	if kind == "" or not live() or not f.alive or f.untouchable:
 		return
 	if at.y - f.ground_level < Tuning.value("knockback.crash").floor_m * f.S:   # (a tile he comes down on: the landing's)
@@ -106,7 +109,7 @@ func crash(f: Fighter, fl: Dictionary, thing: Object, at: Vector3, came: float) 
 	if known.has(thing.get_instance_id()):
 		return
 	known[thing.get_instance_id()] = true
-	fl.budget = maxf(float(fl.get("budget", 0.0)), full_bill(came))
+	fl.budget = maxf(float(fl.get("budget", 0.0)), full_bill(PartySmash.charged(fl, came)))
 	if fl.has("crash"):   # (the next stone of the same wall)
 		return
 	fl.crash = {"kind": kind, "t": float(Tuning.value("knockback.crash").window_s)}

@@ -1040,8 +1040,12 @@ static func _throw(k: Knockback, f: Fighter, v: Vector3, info: Dictionary, parts
 	var live := f.alive and parts.is_empty()
 	if live and f.state == "stand" and tier >= DOWN and not guarded(f):
 		f.fall(float(Tuning.arr("knockback.down_s")[0 if tier == DOWN else 1]), true)
-	if parts.is_empty():
-		v = _cap(f, v, PartySmash.most() if info.has("thrower") and PartySmash.on() else -1.0)   # (on top of the grip's own lift: the caps hold on the result)
+	var drift := Vector3.ZERO
+	if parts.is_empty() and info.has("thrower") and PartySmash.on():
+		drift = com_velocity(f).slide(Vector3.UP)   # (drawn back a moment ago: he leaves at the throw's speed all the same)
+		v = _cap(f, v - drift, PartySmash.most() + drift.length())
+	elif parts.is_empty():
+		v = _cap(f, v)   # (on top of the grip's own lift: the caps hold on the result)
 	elif v.length() > Tuning.f("knockback.part_dv_max"):
 		v = v * (Tuning.f("knockback.part_dv_max") / v.length())
 	var held := _held_parts(f, parts)
@@ -1086,6 +1090,9 @@ static func _throw(k: Knockback, f: Fighter, v: Vector3, info: Dictionary, parts
 			flight.v = v
 			flight.launch = v
 			if PartySmash.on():
+				v += drift
+				flight.v = v
+				flight.launch = v
 				flight.smash = {"things": 0}
 				PartySmash.launch(f, v, info.get("by"))
 				k.smashed.emit("snap", at, v.normalized(), v.length())
@@ -1315,6 +1322,7 @@ func _flights(dt: float) -> void:
 		fl.age = float(fl.get("age", 0.0)) + dt
 		_hip_lift(f, fl)
 		PartySmash.stuck(f, fl, dt)
+		PartySmash.settle(fl)
 		crash.feel(f, fl, dt)
 		crash.step(f, fl, dt)
 		var tor := f.torso
@@ -1324,6 +1332,8 @@ func _flights(dt: float) -> void:
 		var before: Vector3 = fl.v
 		if fl.has("thrower") and not fl.has("helped") and not gripped(f) and PartyThrow.recover(f, float(fl.age) + float(fl.get("held", 0.0)), fl.has("smash")):
 			fl.helped = true
+		elif fl.has("smash") and not gripped(f):
+			PartySmash.up(f, fl)
 		var recent := false
 		if fl.has("thrower") and not fl.has("landed") and not fl.has("slammed"):
 			# A hand often meets the wall a step before the torso. Remember
@@ -1352,7 +1362,7 @@ func _flights(dt: float) -> void:
 				hits.append({"f":f,"what":hit.wall,"part":hit.part,"at":hit.body_at,"wall_at":hit.at,"speed":hit.speed,"J":body_mass(f)*float(hit.speed),"slam":true})
 				PartyThrow.show_slam(hit.at, hit.normal, hit.speed)
 				if fl.has("smash"):
-					smashed.emit("stone", hit.at, -(hit.normal as Vector3), hit.speed)
+					smashed.emit("ward" if hit.wall is AcademyWard else "stone", hit.at, -(hit.normal as Vector3), hit.speed)
 				crash.crash(f, fl, hit.wall, hit.at, before.length())
 				wall_slam.emit(hit.at, hit.normal, hit.speed)
 		if speed > 3.5 and not fl.has("slammed"):
@@ -1372,7 +1382,7 @@ func _flights(dt: float) -> void:
 			if padded:
 				fl.land_age = Tuning.f("knockback.land_hold_s")
 			else:
-				_land(f, float(fl.peak) - speed, before)
+				_land(f, PartySmash.charged(fl, float(fl.peak) - speed), before)
 				_skid(f, before, fl.has("smash"))
 		if fl.has("landed"):
 			# A body lands, it does not bounce: for land_hold_s after it, no part of him goes up faster than land_bounce_mps
@@ -1554,7 +1564,7 @@ func _through(f: Fighter, fl: Dictionary, hit: Dictionary) -> bool:
 		fl.struck[id] = true
 		b.struck(hit.at, PartySmash.blow(b, J), -(hit.normal as Vector3))
 	if not b.broken:
-		PartySmash.answer(f, b, hit.at, hit.normal, J, hit.speed)
+		PartySmash.answer(f, fl, b, hit.at, hit.normal, J, hit.speed)
 		return false
 	hits.append({"f": f, "what": b, "id": id, "part": hit.part, "source_part": hit.part, "at": hit.at, "speed": hit.speed, "J": J, "prop": true, "broken": true})
 	crash.crash(f, fl, b, hit.at, came.length())
@@ -1581,7 +1591,10 @@ func _strike_props(f: Fighter, fl: Dictionary, vel: Vector3, before: Vector3) ->
 			fl.smash.met = {"wall": b, "part": r.source, "at": r.at, "came": before if before.length() > vel.length() else vel, "age": fl.age}
 		var J := Tuning.f("knockback.impact_J_k") * M * sp
 		var at: Vector3 = r.at
-		(b as Breakable).struck(at, PartySmash.blow(b, J) if fl.has("smash") else J, vel.normalized())
+		if fl.has("smash") and (b as Breakable).masonry:
+			PartySmash.due(fl, b, at, J, vel.normalized())
+		else:
+			(b as Breakable).struck(at, J, vel.normalized())
 		crash.crash(f, fl, b, at, sp)
 		# (A body into a prop: the loudest thing of its moment, the prop's own break or blow on top of its own sound.)
 		var info_b: Dictionary = Breakable.KINDS.get((b as Breakable).kind, {})

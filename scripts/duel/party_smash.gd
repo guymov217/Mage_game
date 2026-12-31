@@ -13,7 +13,7 @@ extends RefCounted
 ##   his body   what met nothing yet whips on past what did (`whip`); hat and scraps go on the way he came.
 ## The host decides; a guest draws the same from the same cues ("slam", "smash": DuelWorld). Nothing here draws a random number.
 const Rules := preload("res://scripts/duel/party_rules.gd")
-const KINDS := ["wood", "stone", "floor", "snap"]
+const KINDS := ["wood", "stone", "ward", "floor", "snap"]
 
 
 static func cfg() -> Dictionary:
@@ -133,7 +133,7 @@ static func wound_k(fl: Dictionary) -> Vector3:
 
 
 ## Stone round the spot he struck: the neighbours chip, less the further off (`reach_m` at the hardest).
-static func answer(f: Fighter, struck: Object, at: Vector3, normal: Vector3, J: float, mps: float) -> int:
+static func answer(f: Fighter, fl: Dictionary, struck: Object, at: Vector3, normal: Vector3, J: float, mps: float) -> int:
 	var c := cfg()
 	var h := hard(mps)
 	if h <= 0.0:
@@ -155,9 +155,47 @@ static func answer(f: Fighter, struck: Object, at: Vector3, normal: Vector3, J: 
 	for e: Array in near.slice(0, int(c.chips)):
 		var b: Breakable = e[1]
 		var part := blow(b, J * 0.75 * (1.0 - float(e[0]) / (ball.radius * 1.3)))
-		if part >= Breakable.J_MIN and b.struck(e[2], part, -normal):
+		if part >= Breakable.J_MIN:
+			due(fl, b, e[2], part, -normal)
 			n += 1
 	return n
+
+
+## A blow for one of the stones round him, given in its turn: one a step (`settle`), the crack runs outward and no step pays for
+## all of it.
+static func due(fl: Dictionary, b: Breakable, at: Vector3, J: float, dir: Vector3) -> void:
+	(fl.smash.get_or_add("due", []) as Array).append([b, at, J, dir])
+
+
+static func settle(fl: Dictionary) -> void:
+	if not fl.has("smash") or (fl.smash.get("due", []) as Array).is_empty():
+		return
+	fl.smash.turn = not fl.smash.get("turn", false)
+	if not fl.smash.turn:
+		return
+	var e: Array = (fl.smash.due as Array).pop_front()
+	if is_instance_valid(e[0]) and not (e[0] as Breakable).broken:
+		(e[0] as Breakable).struck(e[1], blow(e[0], e[2]), e[3])
+
+
+## What a landing or a crash at `mps` is charged as: no more than at charge_mps (he is thrown harder, not killed sooner).
+static func charged(fl: Dictionary, mps: float) -> float:
+	return minf(mps, float(cfg().charge_mps)) if fl.has("smash") else mps
+
+
+## Never helpless for longer than lie_s allows, wherever he came to rest (against a wall, on a heap, on a sill: where
+## PartyThrow.recover does not call it the floor): he begins to rise then, with a hand up.
+static func up(f: Fighter, fl: Dictionary) -> void:
+	if f.alive and f.state in ["down", "rising"] and float(fl.age) < 3.0:
+		fl.t = maxf(float(fl.t), 0.05)   # (the flight is followed until he stands)
+	if not f.alive or f.limp or not f.can_stand() or is_instance_valid(f.grabbed_by):
+		return
+	if f.state == "rising":
+		if f.help_t <= 0.0:
+			f.help_up()
+	elif f.state == "down" and float(fl.age) + float(fl.get("held", 0.0)) >= float((cfg().lie_s as Array)[1]) and f.torso.linear_velocity.length() < 2.0:
+		f.help_up()
+		f.down_timer = minf(f.down_timer, 0.02)
 
 
 ## He has struck standing stone: for an instant he stays on it, then he comes off it and goes down along it.
@@ -219,6 +257,12 @@ static func show(what: String, at: Vector3, dir: Vector3, mps: float) -> void:
 				Sfx.play("thud", at, 1.0)
 				Sfx.play("crunch", at, 0.7 + 0.3 * h)
 				Sfx.play("boom", at, 0.2 + 0.35 * h)
+			"ward":
+				var m := DuelMatch.current
+				if is_instance_valid(m) and is_instance_valid(m.court) and is_instance_valid(m.court.ward):
+					m.court.ward.touched(at, 0.6 + 0.4 * h)
+				Sfx.play("thud", at, 0.8)
+				Sfx.play("ward_touch", at, 0.6 + 0.4 * h)
 			"floor":
 				var line := Plough.new()
 				fx.add_child(line)

@@ -1030,3 +1030,24 @@ grant immunity to the owner of a loose limb, or leave a standing target in conti
 
 A flying hat clears its own wearer after `wizard.hat_clear_s` and leaves with the arena.
 With this change, the minimum stagger step is 0.50 m to retain the intended medium fire travel.
+
+## The aimed throw smashes (Guy, 31 Dec: "even harder into things")
+
+Only the aimed throw of the social rooms (`PartyThrow.eligible`), only while `party.smash.on`. `scripts/duel/party_smash.gd`;
+all numbers under `party.smash`. A flight that has no `smash` record (every other push, ranked, exams, cup, campaign) goes
+the old way through every line of `Knockback`.
+
+- **The snap.** Speed by the Bolt's own push (`throw_mps`), with a cap of its own in `_cap`; in the last `wind_s` of the hang he
+  is drawn back, then goes, the held part first.
+- **Furniture** leaves him `carry` of his speed; its pieces fly by the blow (`fling`, N s, so a guest's fly the same) and may
+  strike `chains` other props.
+- **Stone.** `blow` leaves a wall's or a floor's block (`holds`, from `holds_l` litres) `hold_frac` of itself at the first blow: it
+  loses chunks, its neighbours chip (`answer`), he sticks to it (`stick_s`) and goes down along it. Anything slighter takes all
+  of the blow; if it goes he flies on through it with `stone_carry`.
+- **The floor.** `skid`: he ploughs; the line is drawn on every machine from one cue.
+- **The bill of hit points is CrashWounds' as before**; only the mark is bigger (`wound`).
+- **Time.** `lie_s` counts from the grip to the first move to rise.
+- **Wire.** `Knockback.smashed` -> `["smash", 0, what, at, dir, mps]` (DuelWorld) -> `PartySmash.show`: picture, sound and camera.
+  No hitstop. FeelService keeps the player's motion setting.
+
+Measured by `-- --probe harder_probe`; tests in `tests/test_party_smash.gd`.
