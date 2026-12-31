@@ -236,7 +236,7 @@ func _room(f: Fighter, base: Vector3, rise: float, first: bool) -> bool:
 		off.y = item.global_position.y - base.y
 		ext = ext.max(off + b.x.abs() * half.x + b.y.abs() * half.y + b.z.abs() * half.z)
 	var here := Vector3(f.torso.global_position.x, base.y, f.torso.global_position.z)
-	for part: Array in [[Vector3(0.48, rise + 1.0, 0.48), 0.5], [Vector3(ext.x * 2.0, ext.y - 0.35, ext.z * 2.0), rise + 0.35]]:
+	for part: Array in [[Vector3(0.4, rise + 1.0, 0.4), 0.5], [Vector3(ext.x * 2.0, ext.y - 0.35, ext.z * 2.0), rise + 0.35]]:
 		var box := BoxShape3D.new()
 		box.size = part[0]
 		var q := PhysicsShapeQueryParameters3D.new()
@@ -701,6 +701,8 @@ func _give_back() -> void:
 				n.angular_velocity = Vector3(0.6, 1.4, 0.3)
 				w.hole.let_go(n)
 				_drop_kept(q)
+				if is_instance_valid(q.hat):
+					q.hat.airy = false       # (spat out, not blown off: it comes down on him, it does not sail)
 				kept.erase(q)
 				some = true
 		if some:

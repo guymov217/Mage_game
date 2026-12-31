@@ -3168,7 +3168,7 @@
       "land_share": [0.5, 0.3, 0.1, 0.1],
       "land_crush_m": [0.1, 0.085, 0.06, 0.06],
       "land_heavy": 0.35,
-      "keep_wait_s": 0.75
+      "keep_wait_s": 0.4
     },
     "impl": true,
     "doc": "Freefall. A fixed crack, then one torn hole with two mouths, heights_m apart (the first that fits). A man falls through it body_passes times (area forms body_passes_area) from fall_start_mps at fall_g up to fall_cap_mps, one speed kept at every mouth; the slabs then shut and the whole budget of the blow is shared between what he lands on (land_share, land_crush_m). A beast goes round pass_limit times at cap_mps and shots as often. Who ran in faster than tip_mps comes down on his shoulder. On the first pass only a sideways dash clears the lip. A lift (soft_k), a closed exit, a low roof or control immunity leave the mild landing (crush_m, recoil_mps)."

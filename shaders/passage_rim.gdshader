@@ -105,7 +105,8 @@ void vertex() {
 		off = vec3(own.x, at.y, own.y) + arm - rel - at;
 		// (They come to rest as a bowl: the middle driven in and dark, each slab leaning towards it, a lip pushed up outside.)
 		float bowl = 1.0 - smoothstep(0.1, 0.78, far / radius);
-		float lip = exp(-pow((far / radius - 0.92) / 0.2, 2.0));
+		float edge = (far / radius - 0.92) / 0.2;
+		float lip = exp(-edge * edge);
 		off.y += shock_k * done * (0.075 * lip * (0.4 + n1) - 0.13 * bowl);
 		pit = 1.0 - 0.6 * bowl * done * shock_k;
 		hot *= max(0.0, 1.0 - shock * 5.0);
