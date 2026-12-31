@@ -176,6 +176,9 @@ static func carry(f: Fighter, by: Vector3, dv := Vector3.ZERO) -> void:
 		body.linear_velocity = v + dv
 		body.angular_velocity = spin
 		body.snap_drawing()
+		# (Elbows, knees and sleeves are drawn from the interpolated places: told of the new one, then that there was no other.)
+		body.get_global_transform_interpolated()
+		body.reset_physics_interpolation()
 
 
 ## On which sides a point of his at height `y` is drawn: [himself at the far mouth, his image at the near one].
@@ -250,7 +253,7 @@ func lamps() -> Array:
 		var e := _open_k(i) if i == 0 or not late or used_at >= 0.0 else 0.0
 		if e > 0.03:
 			var c := Art.TEAL.lerp(Color(tint, 1.0), tint.a)
-			out.append({"at": (at + UP * 0.32) if i == 0 else (far() - UP * 0.3), "c": c, "e": (1.3 if i == 0 else 0.6) * e, "r": 2.2 + r})
+			out.append({"at": (at + UP * 0.32) if i == 0 else (far() - UP * minf(1.2, shift.y * 0.4)), "c": c, "e": (1.3 if i == 0 else 0.7) * e * (0.25 if struck_at >= 0.0 else 1.0), "r": 2.2 + r})
 	return out
 
 
@@ -362,6 +365,9 @@ func _process(dt: float) -> void:
 	art.rim(0, "rush", 1.0)
 	art.rim(0, "shock", clock - struck_at if struck_at >= 0.0 else -1.0)
 	var heat := (0.5 + 0.5 * w if since < 0.0 else 1.0 + 0.7 * exp(-since * 7.0))
+	# (The blow puts the light out: what is left overhead only smoulders.)
+	if struck_at >= 0.0:
+		heat *= 0.22 + 0.78 * exp(-(clock - struck_at) * 9.0)
 	art.both("glow", heat)
 	if tint.a > 0.0:
 		var c := Art.TEAL.lerp(Color(tint, 1.0), tint.a).srgb_to_linear()
