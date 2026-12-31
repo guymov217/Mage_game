@@ -9,7 +9,7 @@ extends Node
 ## - offline a hit asks FeelService for a stop that holds Engine.time_scale (both bodies), networked never; the round's end
 ##   slow motion goes through base_time_scale;
 ## - no stroke or charged spell survives a round's end;
-## - the replay tape holds duel.replay_s of both bodies and the trace.
+## - the recorder samples both bodies, both cameras and the trace, for the recording a player may open.
 
 const Kit := preload("res://tests/duel_c_kit.gd")
 
@@ -232,56 +232,27 @@ func test_no_stroke_or_charge_survives_the_round() -> void:
 	await Kit.close(self, m)
 
 
-func test_the_replay_tape() -> void:
-	var m := Kit.start(self, {"round_s": 4.5, "final_test_at_s": 4.0, "max_rounds": 1})
+func test_the_recorder() -> void:
+	var m := Kit.start(self, {"full_replay": true, "round_s": 4.5, "final_test_at_s": 4.0, "max_rounds": 1})
 	await Kit.fight(self, m)
-	# Record more than a full tape so that this tests the rolling window.
-	await Kit.steps(self, int(ceil(Tuning.f("duel.replay_s") * Engine.physics_ticks_per_second)))
 	var ci: CasterInput = m.inputs[0]
 	ci.press(ci.wand_hand())
 	for i in 30:
 		ci.look(Vector2(10, 6) if i < 15 else Vector2(-6, 10))
 		await get_tree().physics_frame
+	var fr: Dictionary = m.replay.last
+	t.check(range(2).all(func(s: int) -> bool: return fr.bodies[s].size() == (m.wizard(s) as Wizard).f.parts.size()), "a sample holds both bodies, every part")
+	t.check(not (fr.traces[0] as Dictionary).is_empty(), "and the player's trace while it shows")
+	t.check(fr.cams[0] is Transform3D and fr.cams[1] is Transform3D, "and both duellists' cameras")
 	ci.unpress(ci.wand_hand())
-	var tape: Array = []
-	await Kit.steps(self, 30)
 	(m.wizard(1) as Wizard).f.die("heart")
 	await _round_over(m, 10)
-	var rp := m.replay
-	tape = rp.tape
-	var keep := Tuning.f("duel.replay_s")
-	var dt := 1.0 / Tuning.f("duel.replay_hz")
-	print("   tape: %d samples over %.2f s" % [tape.size(), rp.tape_s()])
-	t.check(rp.tape_s() >= keep - 2.0 * dt and rp.tape_s() <= keep + 1e-3, "it holds duel.replay_s (%.2f s)" % rp.tape_s())
-	var parts_ok := true
-	for fr: Dictionary in tape:
-		for s in 2:
-			if (fr.bodies[s] as Array).size() != (m.wizard(s) as Wizard).f.parts.size():
-				parts_ok = false
-	t.check(parts_ok, "every sample holds both bodies, every part")
-	var traced := tape.filter(func(fr: Dictionary) -> bool: return not (fr.traces[0] as Dictionary).is_empty())
-	t.check(traced.size() > 0, "and the player's trace while it showed (%d samples)" % traced.size())
-	t.check(tape.all(func(fr: Dictionary) -> bool: return fr.cams[0] is Transform3D and fr.cams[1] is Transform3D), "and both duellists' cameras (the loser's view)")
-	t.check(not rp.playing, "headless: recorded, never played")
+	fr = m.replay.last
+	await Kit.steps(self, 30)
+	t.check(is_same(m.replay.last, fr), "the round is decided: nothing more is recorded")
 	await Kit.close(self, m)
-
-
-func test_replay_uses_the_whole_intermission() -> void:
-	var m := Kit.start(self, {"between_s": Tuning.f("duel.between_rounds_s")})
-	var rp := m.replay
-	var start := Transform3D(Basis.IDENTITY, Vector3(1, 2, 3))
-	var finish := Transform3D(Basis.IDENTITY, Vector3(5, 2, 3))
-	var span := Tuning.f("duel.replay_s")
-	# A nonzero recording start and two known samples isolate playback from
-	# the clock that collected the tape. Slot 1 is the losing camera.
-	rp.tape.clear()
-	for i in 2:
-		rp.tape.append({"t": 12.0 + i * span, "bodies": [[], []], "traces": [{}, {}],
-			"cams": [Transform3D.IDENTITY, start if i == 0 else finish]})
-	rp.play(1, {})
-	for i in range(1, 5):
-		rp._process(m.between_s() / 4.0)
-		var expected := start.origin.lerp(finish.origin, i / 4.0)
-		t.check(rp._cam.global_position.is_equal_approx(expected), "loser's view at quarter %d" % i)
-	rp.stop_playback()
+	m = Kit.start(self)
+	await Kit.fight(self, m)
+	await Kit.steps(self, 12)
+	t.check(m.replay.last.is_empty(), "no recording to open, no samples")
 	await Kit.close(self, m)

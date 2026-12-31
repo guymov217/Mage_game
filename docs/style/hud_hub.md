@@ -132,7 +132,7 @@ The critic was right: a 30 px label at 12 m outshouts the magic, and the foe lea
    - the first `hud.name_teach_casts` 5 clean casts of each combination.
    The setting "Spell names: off / discoveries / always (default)" controls it (docs/tech/glyph_reading.md D3). "Always" still never shows names over the foe.
 3. **The academy** (practice yard, lab, trials, library lessons): names float in the world over your own spell, 26 px, as phase 2 does today but with the fixes of effects polish item 10. This is where names are learned.
-4. **Recordings, the kill cam and the round-end replay:** full names over the traces, with the glyph overlay (DESIGN "חזרות וצפייה", "מצלמת ההריגה מראה את הקסם").
+4. **Recordings a player opens** (nothing plays by itself: Guy, 30 Dec): full names over the traces, with the glyph overlay (DESIGN "חזרות וצפייה", "מצלמת ההריגה מראה את הקסם").
 
 **Final-test caption.** The first 5 matches show one line under the dial for 2.5 s: "Final test: Wards are sealed, mana flows twice as fast." After that, the dial and the bell alone say it.
 
@@ -168,9 +168,9 @@ The effects workflows own these. They are listed here so the HUD can rely on the
 | **Low mana** | quill end pulsing in value; hatched debt preview while drawing | tip ember guttering (the foe sees it) |
 | **Ward broken** | Ward arc shattered, then refilling | shatter, hand recoil, palm rune dark |
 | **Final test** | dial at 100 % from T-10, ring hatched after 60 s, sealed mark in the Ward arc, numerals in the last 10 s | academy ward flare, bell, music, sealed palm runes |
-| **Round end** | the HUD fades out (0.3 s); the dial moves down to 12 % and grows x1.6; the pip is stamped; then the decisive-spell replay from the loser's view, with the glyph overlay and the name (32 px, centre-low) | slow-motion 0.5 s, then the replay (10 s, DESIGN) |
+| **Round end** | the HUD fades out (0.3 s); the dial moves down to 12 % and grows x1.6; the pip is stamped; the verdict line | slow-motion 0.5 s, then the live court for 5.5 s: the loser lands and lies there (no replay: Guy, 30 Dec) |
 
-Match end: "Victory" / "Defeat" (Loc, 64 px) over the replay's last frame for 2 s, then the arch of the great hall.
+Match end: "Victory" / "Defeat" (Loc, 64 px) over the live court for 2 s, then the arch of the great hall.
 
 ## A8. Typography (16 languages)
 

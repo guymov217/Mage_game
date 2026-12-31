@@ -781,7 +781,7 @@ animation; it only adds the flutter, the dust under the feet and the hat.
 
 - **The killing blow:** 0.25x slow-motion for 1.2 s from 0.3 s before the impact (presentation only), the world
   desaturated 40% and darkened 15% while magic keeps full colour; hitstop shown at 3x its length.
-- **The kill cam** (DESIGN "מצלמת ההריגה מראה את הקסם"): from the recorded 30 Hz history, an orbiting camera (30° arc
+- **The kill cam** (not built: Guy, 30 Dec, wants no recording that plays by itself; DESIGN "מצלמת ההריגה מראה את הקסם"): from the recorded 30 Hz history, an orbiting camera (30° arc
   over 2 s) around the victim; the killing spell's glyph is drawn again as an overlay above its trail, stroke by
   stroke, at the speed it was drawn; its name in the label's style, small.
 - The ragdoll stays; the victim's wand lies where it fell, its tip glow fading over 3 s.

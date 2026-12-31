@@ -15,7 +15,7 @@ extends Node
 ##               "round_over" on both, strokes cancelled ("round"), charged spells dropped; the beat runs in slow motion
 ##               through FeelService.base_time_scale for duel.round_end_slowmo_s (offline only,
 ##               none with reduced motion; in an offline party room the loser lands before anything else: landing_beat.gd);
-##               DuelReplay plays the last duel.replay_s from the loser's camera (windowed); duel.between_rounds_s later the next round is built.
+##               the court stays live under the HUD's end of round, no playback (Guy, 30 Dec); duel.between_rounds_s later the next round is built.
 ##   match_over  a score reached rounds_to_win, or max_rounds rounds were played: the higher score wins, an equal score is
 ##               a drawn match (match_ended(-1, score)). Draw-draw-draw is a drawn match at 0-0.
 ## Rebuild (the statics outlive a court, docs/tech/duel_core.md 1.8): the old court is freed, one frame passes (its
@@ -50,7 +50,7 @@ var step_n := 0                    ## physics steps of the round (the log's cloc
 var bowed: Array = [false, false]
 var inputs: Array = [null, null]   ## CasterInput per slot
 var casters: Array = [null, null]  ## Caster per slot
-var cams: Array = [null, null]     ## MagisterCam per slot (the replay films the loser's)
+var cams: Array = [null, null]     ## MagisterCam per slot
 var _music: OrdanScore
 var bot: DuelBot
 var training_bots: Array[DuelBot] = []
@@ -117,7 +117,7 @@ static func start(parent: Node, o: Dictionary) -> DuelMatch:
 			"room_looks":[pupil,hall.rector_look()],"round_s":Tuning.f("duel.round_s"),
 			"rounds_to_win":Tuning.i("duel.rounds_to_win"),"max_rounds":Tuning.i("duel.max_rounds"),
 			"final_test_at_s":Tuning.f("duel.final_test_at_s"),"full_replay":false},true)
-		# The score stays through its verdict, without ten empty replay seconds.
+		# The score stays through its verdict, no longer.
 		m.opts.between_s = o.get("between_s",Tuning.f("hud.verdict_s"))
 		m.opts.erase("bans")
 	else:
@@ -301,8 +301,6 @@ func _next_round() -> void:
 				if is_instance_valid(sheet):
 					sheet.queue_free()
 				return
-		if replay != null:
-			replay.stop_playback()
 		var old := court
 		court = null
 		replay = null
@@ -533,10 +531,6 @@ func _physics_process(dt: float) -> void:
 				_beat_over = true
 				if decided:
 					_end_match()
-				elif replay != null and not headless():
-					replay.play(int(last.get("loser_slot", -1)), _decisive())
-					if beat != null:   # (it keeps its pace and its end: it comes in where it would have been by now)
-						replay.play_t = maxf(0.0, phase_t - Tuning.f("duel.round_end_slowmo_s")) * replay.tape_s() / maxf(between_s(), 0.001)
 			if not decided and phase_t >= Tuning.f("duel.round_end_slowmo_s") + between_s() - 1e-6:
 				_next_round()
 
@@ -659,7 +653,7 @@ func forfeit(slot: int) -> void:
 	_end_match()
 
 
-## Keep the last actual body contact separate from the replay's last drawing.
+## The last actual body contact: the end of a round names it.
 func _landed(ev: HitEvent, fighter: Fighter, part: VoxelPart, _res: Dictionary) -> void:
 	if phase not in ["fight", "final_test"] or not is_instance_valid(part):
 		return
@@ -685,8 +679,6 @@ func _on_round_over(winner_slot: int, loser_slot: int, cause: String) -> void:
 		info["contact"] = last_contacts[loser_slot]
 	last = info
 	rounds.append(info)
-	if replay != null:
-		replay.decisive = _decisive()
 	# One result per side, mirrored across seats in snapshots.
 	var half := score.size() >> 1
 	var r := winner_slot if open_rules != null else match_result([score[0], score[half]] if opts.teams else score, round_i, rounds_to_win(), max_rounds())
@@ -740,18 +732,6 @@ func review_standalone(_winner: int, _score: Array) -> void:
 	await get_tree().create_timer(Tuning.f("duel.match_end_s")).timeout
 	if is_inside_tree():
 		show_review(get_tree().quit, true)
-
-
-## The decisive spell: the winner's last cast in the round (its name and glyph for the replay), or {}.
-func _decisive() -> Dictionary:
-	var ws := int(last.get("winner_slot", -1))
-	if ws < 0 or casters[ws] == null or not is_instance_valid(casters[ws]):
-		return {}
-	var ev: CastEvent = (casters[ws] as Caster).last_event
-	if ev == null:
-		return {}
-	return {"slot": ws, "name": ev.name_local, "color": ev.spec.color if ev.spec != null else Color.WHITE,
-		"points": ev.stroke.points if ev.stroke != null else PackedVector2Array()}
 
 
 func _set_phase(p: String) -> void:

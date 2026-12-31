@@ -140,6 +140,7 @@ test_duel_injuries
 # duel C (round controller and HUD): its suites below
 test_duel_round
 test_duel_match
+test_no_self_playback
 test_duel_hud
 # (end of duel C)
 # duel D (the bot): its suites below

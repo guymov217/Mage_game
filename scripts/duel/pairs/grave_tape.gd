@@ -1,5 +1,5 @@
 extends RefCounted
-## A short, yard-local recording at the replay cadence. DuelReplay does
+## A short, yard-local recording at the recorder's cadence. DuelReplay does
 ## not record loose bone pieces, creatures or story rooms. Use only ids
 ## and positions so nothing on this tape keeps dead actors alive.
 const Bodies := preload("res://scripts/duel/pairs/growth.gd")

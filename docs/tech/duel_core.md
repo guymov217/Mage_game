@@ -165,7 +165,7 @@ Knockback hooks keep pointing at the old round's Wards. Section 4.4 sets the reb
 - Round won by: the foe falls (dies: decap, bisect, brain, heart, bleed...), both his hands cut off, or fewer voxels lost
   when the time runs out. "בלי זריקה אל מחוץ לזירה (הזירה סגורה במחסום האקדמיה)": no ring-out in the courtyard;
   "זריקה מהמפה" counts in the deathmatch: the controller supports it for maps with drops.
-- Between rounds 10 s with the decisive spell replayed from the loser's view; "בסיבוב הבא הגוף חוזר שלם".
+- Between rounds 6 s of the live court, no playback (Guy, 30 Dec; it was 10 s with the decisive spell replayed); "בסיבוב הבא הגוף חוזר שלם".
 - The bow: "הקרב מתחיל כששניהם קדו או אחרי 3 שניות" (`duel.bow_timeout_s` 3, "אישיות: קידה"): a bow input, not only a timer.
 - Hitstop 40-60 ms offline, stopping BOTH BODIES ("עוצרת את שני הגופים 40-60 ms"), not only the picture; networked duels
   have NO hitstop (Guy, 18 Dec; bible 10.3).
@@ -197,7 +197,7 @@ profiles "מתחיל, ממוצע, מנוסה").
    of "down for good" after a leg is off (1.9).
 4. A round controller: phases with the bow input, timer, final test with its world events, time win by voxels, ring-out,
    draws, best of three capped at `duel.max_rounds`, a drawn match, a clean rebuild of the courtyard (1.8), the round-end
-   beat, a minimal replay between rounds, the match end, seeds per round, the hitstop that stops the bodies offline.
+   beat, the live wait between rounds, the match end, seeds per round, the hitstop that stops the bodies offline.
 5. HUD v2 and its 16-language strings (Draw and the time-out verdict included).
 6. The bot: perception through snapshots with human delays, a decision brain per tier, a hand that draws StrokeSynth
    strokes through `look`, aiming with error, lead and a turn-rate cap, Ward and dash use, the bow, a beginner profile
@@ -400,12 +400,11 @@ NETWORKED and R5 (no hitstop at all). Headless runs (`opts.headless`, every test
 physics clock is the test's; test_duel_match checks that a hit asks FeelService for a stop offline (the class and frames
 it reports, and `Engine.time_scale` dipping in a windowed probe) and asks for none networked.
 
-**The replay between rounds (minimal, C builds `scripts/duel/duel_replay.gd`).** The kill cam's recorder idea
-(scripts/game/killcam.gd: 30 Hz part transforms, bodies keep their final damage), not its class: `duel.replay_hz`
-records both bodies' part transforms and both casters' visible traces (the WandTrace points and colours) for the last
-`duel.replay_s`; at the round's end, after the beat, it plays them back from the LOSER's camera (his MagisterCam pose
-on tape) with the decisive spell's glyph drawn over the frame and its name (Loc), inside `duel.between_rounds_s`. A drawn
-round replays nothing (the dial and the verdict only). Headless: recorded, not played (the test reads the tape).
+**Between rounds nothing is played back** (Guy, 30 Dec: "take the replay down and leave the end pages"; until then 3 s
+from the loser's camera played by themselves here). The court stays live under the HUD's end of round for
+`duel.round_end_slowmo_s` + `duel.between_rounds_s` (0.5 + 5.5 s), then the next round is built. `DuelReplay`
+(`scripts/duel/duel_replay.gd`) only records: `duel.replay_hz` samples a second of both bodies, cameras and visible traces
+for `ReplayArchive`, the recording a player may open himself on the match's end page. test_no_self_playback.
 
 HUD v2 (C) reads only: `Caster.pool`, `Caster.preview`, `Caster.charge` (none: the fuse is A's reticle), `DuelWard.state()`,
 `DuelDodge.state()`, `DuelMatch` (phase, clock, score), `Fighter.hit_taken` (the crescent), `round_ended`'s info (the
@@ -557,7 +556,7 @@ interleaved with spell-look's or title-and-maker's keys), tests `tests/test_duel
 
 **Builds:**
 1. DuelMatch per 4.4: the bow (press or bot `bow_s`, 3 s timeout, three bells), fight, final test, over (the cause, the
-   beat through FeelService's `base_time_scale`), between rounds with the replay, best of three capped at
+   beat through FeelService's `base_time_scale`), the live wait between rounds, best of three capped at
    `duel.max_rounds`, draws, the drawn match, the free-wait-build rebuild, `install_hooks()` each round, seeds
    `round_seed()`, the hitstop ownership, `round_msg()`, the world events through R6/R7 hooks.
 2. RoundRules: every Fighter.died cause, "hands", "ring_out" (`duel.ring_out_below_m`), "time" by `voxels_lost` with
@@ -566,7 +565,7 @@ interleaved with spell-look's or title-and-maker's keys), tests `tests/test_duel
    diamonds; the dial; the damage crescent; captions instead of world labels in the duel (`SpellLabel.policy`, decided
    inside spell_label.gd: the Caster's call site in `_go_out` is untouched); the time-out verdict caption; Victory /
    Defeat / Draw; the foe's name at the bow; the bow prompt.
-4. DuelReplay (4.4).
+4. DuelReplay, the recorder (4.4).
 5. Strings, en + the 15 others, test_loc green: "Victory", "Defeat", "Draw", "Round {n}", "Round drawn", "Bow (click)",
    "Time. You were wounded less.", "Time. Your foe was wounded less.", "Time. Equal wounds: a draw.", "Final test: Wards
    are sealed, mana flows twice as fast.", "That form has no power in a duel yet.", the tier names Initiate, Student,
@@ -575,9 +574,9 @@ interleaved with spell-look's or title-and-maker's keys), tests `tests/test_duel
    (ui/title-and-maker) and a Grammar refusal of the banned school; the next stage builds both, with the bot banning by
    tier. Crouch (the stance channel's "כפיפה", Ctrl) has no key in the MVP build (cast_body.gd 15) and stays out.
 
-**Tuning (block `_duel_c`):** `duel.between_rounds_s` 10, `duel.round_end_slowmo_s` / `_scale`, `duel.match_end_s`,
+**Tuning (block `_duel_c`):** `duel.between_rounds_s` 5.5, `duel.round_end_slowmo_s` / `_scale`, `duel.match_end_s`,
 `duel.ring_out_below_m`, `duel.time_tie_voxels`, `duel.final_test_caption_matches`, `duel.max_rounds` 3,
-`duel.replay_s` *impl*, `duel.replay_hz` *impl*, `hud.*` (as listed in the block); existing `duel.round_s` 90,
+`duel.replay_hz` *impl*, `hud.*` (as listed in the block); existing `duel.round_s` 90,
 `duel.final_test_at_s` 60, `duel.final_test_mana_regen` 2, `duel.bow_timeout_s` 3, `duel.rounds_to_win` 2.
 
 **Gate tests** (every duel test runs short rounds through `opts.round_s` / `final_test_at_s`, <= 20 s of simulated time
@@ -588,13 +587,13 @@ test doubles the refill and seals the Wards; best of three ends at 2; **draw-dra
 is a drawn match; 1-0 plus two draws is a win**; the next round's bodies whole and pools full; **after round 2 every
 `.current` belongs to the new court and no static holds a freed id**; **the same seed gives the same round log, checked
 on ONE short round**; a hit asks for a hitstop offline and none networked; the slow motion goes through
-`base_time_scale`; no charged spell or stroke survives a round end; the replay tape holds `duel.replay_s` of both bodies
+`base_time_scale`; no charged spell or stroke survives a round end; the recorder samples both bodies
 and the trace), `test_duel_hud` (calm budget <= 3; nothing in the centre box but the reticle; no focus bar; the quill,
 Ward arc, dash diamonds states; the dial's timing; **the time-out verdict caption for each of the three outcomes**; fade
 timing; no string clipped in 16 languages). Pure: tests/data/test_loc stays green.
 
 **Acceptance demo:** a full best-of-three against a scripted dummy (then the bot once D lands), from the player's camera:
-the bow, the bells, the dial, a won round with its replay from the loser's view, the final test (bell, flare, sealed
+the bow, the bells, the dial, a won round, the final test (bell, flare, sealed
 Wards), a time-out round with its verdict, the beat, Victory; and the match log.
 
 ### Package D: the bot
@@ -672,7 +671,7 @@ branch of `press`; `Caster.fire` documented as the manual fire (the auto-fire ex
 `DuelMatch` opts `round_s` / `final_test_at_s` / `max_rounds` / `foe`, `round_s()`, `final_test_at_s()`, `round_seed()`,
 the drawn match in `match_ended`, the rebuild order in the header; DuelBot's header (`look`, the snapshots, the scan);
 tuning `casting.fire_grace_s`, `defense.ward_beam_cost_per_s`, `defense.ward_area_cost`, `duel.max_rounds`,
-`duel.replay_s`, `duel.replay_hz`, `bot.tiers.hold_charge` (renamed), `bot.tiers.turn_deg_s`, `bot.tiers.bow_s`,
+`duel.replay_hz`, `bot.tiers.hold_charge` (renamed), `bot.tiers.turn_deg_s`, `bot.tiers.bow_s`,
 `bot.beginner`; tools/gate.sh's lock and memory wait. Not stubbed (each package adds them): `Caster.draw_then_aim`,
 `Caster.forms_allowed`, `duel.forms`, `SpellLabel.policy`, `DuelEntry`, `DuelReplay`.
 
@@ -782,7 +781,7 @@ release today), `ROUND.phase` gains "match_over", `ROUND.winner` -1 for a draw. 
 | 12 | ownership holes | 1.9 + B's narrow fighter.gd hook; main.gd one line + DuelEntry; i18n one block; `draw_then_aim` flag keeps the trials; `SpellLabel.policy` in spell_label.gd |
 | 13 | charge interactions | 4.2: power at the release, momentum and airborne angle at the fire; tests; rhythm note |
 | 14 | world and sound events | R6, R7 with named hooks and callers; Orbit off deferred |
-| 15 | dead time between rounds | 4.4 DuelReplay (C), `duel.replay_s` / `replay_hz` |
+| 15 | dead time between rounds | 4.4: 6 s, no playback (Guy, 30 Dec) |
 | 16 | ban and bow | ban out of stage (5C.6); bow press, `bot.tiers.bow_s`, test |
 | 17 | non-MVP forms; ghost invalid states | 5A.6 crumble ruleset with `duel.forms`; 5A.5 third wall and rune ghosts |
 | 18 | LOW items | 9.3 future CONTRACT; crouch out (5C.6); ping-pong (5B.5, R4); `hold_charge`; 4.2 glow and orb |
