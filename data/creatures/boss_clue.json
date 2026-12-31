@@ -3,5 +3,5 @@
 "thread":{"bead_m":0.075,"gap_m":0.2,"mps":9.0,"tail_m":4.2,"hold_s":1.1,"rise_m":0.55,"knee_m":0.95,"most":110},
 "wrong":{"grace_s":0.45,"every_s":0.55,"sparks":9,"spark_m":0.055,"fall_mps2":9.8,"last_s":0.8,"side_mps":2.6,"sound":"world.wood_hit","db":-3.0},
 "stuck":{"first_s":20.0,"again_s":7.0,"beaten_s":3.0,"grow":0.35,"grow_most":4},
-"lead":{"spare_m":0.1},
+"lead":{"spare_m":[0.25,0.1,0.0]},
 "lapse":{"sound":"world.column_groan"}}

@@ -165,14 +165,17 @@ func lead(tip: Vector3, point: Vector3, mps: float, thick := 0.28) -> Dictionary
 	var r := float(step.wide)*clampf(far/9.0,1.0,1.7)
 	if eye.direction_to(point).angle_to(eye.direction_to(at)) > atan2(r,far):
 		return {}
+	var now := at
 	at += (drift*tip.distance_to(at)/maxf(mps,1.0)).limit_length(0.7)
 	for a: Creature in d.active:
 		if a.cid == "pot_heart":
 			# (a line that passes the trunk by a finger's breadth is taken only when none leaves it more room)
-			var way: Dictionary = d.Boss.Green.Acts.line(a,tip,at,thick,float(cfg("lead").spare_m))
-			if not way.open:
-				way = d.Boss.Green.Acts.line(a,tip,at,thick)
-			return {"from":way.from,"to":way.to,"over":way.over} if way.open else {}
+			for spare: float in cfg("lead").spare_m:
+				for to: Vector3 in [at,now]:
+					var way: Dictionary = d.Boss.Green.Acts.line(a,tip,to,thick,spare)
+					if way.open:
+						return {"from":way.from,"to":way.to,"over":way.over}
+			return {}
 	if not (step.via as Array).is_empty():
 		return {}
 	return {"from":tip,"to":at,"over":0.0}

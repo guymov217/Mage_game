@@ -104,6 +104,8 @@ static func way(a: Creature, from: Vector3, at: Vector3, root := false) -> Array
 		return []
 	# Where he has it before him: in front of the glass, or a few steps out from the root (beside it, by the wall).
 	var stand := _stand(a,c,at) if root else _fore(a,c,at)
+	if Ground._flat(from).distance_to(stand) < float(row.off_m):
+		a.memory.there = a.age   # (there is no better place: whatever can pass from here is a shot)
 	var points := []
 	var steps := ceili(absf(turn)/deg_to_rad(float(row.step_deg)))
 	for i in range(1,steps):
@@ -186,18 +188,19 @@ static func _stand(a: Creature, c: Vector3, at: Vector3) -> Vector3:
 
 ## Use the same shot for the trellis and the way round the tree. Recheck
 ## immediately on an opening, a new target or a quick move of the wand.
-static func _contact(a: Creature, at: Vector3) -> Dictionary:
+static func _contact(a: Creature, at: Vector3, spare := 0.0) -> Dictionary:
 	var m := a.memory
 	var hand: Vector3 = a.director.hand()
-	var was: Array = m.get("clear",[])
+	var kept := "clear" if spare == 0.0 else "clear_room"   # (both are asked in the same step, by the vines and by the words)
+	var was: Array = m.get(kept,[])
 	if not was.is_empty() and was[3] == m.stage and a.age >= float(was[0]) and a.age-float(was[0]) < float(cfg().way.look_s) \
 			and at.distance_to(was[1]) < 0.3 and hand.distance_to(was[4]) < 0.3:
 		return was[2]
 	var wand := hand
 	if m.stage == 0:
 		wand.y = minf(hand.y,a.director.player().y-0.3)   # (pointed at a root by his feet it hangs much lower than when he rests it)
-	var hit: Dictionary = line(a,wand,at,float(cfg().way.root_fist_m if m.stage == 0 else cfg().way.fist_m)).hit
-	m.clear = [a.age,at,hit,m.stage,hand]
+	var hit: Dictionary = line(a,wand,at,float(cfg().way.root_fist_m if m.stage == 0 else cfg().way.fist_m),spare).hit
+	m[kept] = [a.age,at,hit,m.stage,hand]
 	return hit
 
 
@@ -223,7 +226,8 @@ static func line(a: Creature, hand: Vector3, at: Vector3, r: float, spare := 0.0
 		for k in legs:
 			var u := float(k+1)/legs
 			var p := from.lerp(to,u)+UP*4.0*over*u*(1.0-u)
-			hit = spells._sweep(was,p-was,r+spare,own,false)
+			var clear := UP*spare if a.memory.stage == 0 else Vector3.ZERO   # (the room is over the floor, not in it)
+			hit = spells._sweep(was+clear,p-was,r+spare,own,false)
 			if not hit.is_empty():
 				break
 			was = p
@@ -240,8 +244,8 @@ static func _reaches_root(m: Dictionary, hit: Dictionary) -> bool:
 	return hit.is_empty() or (slot >= 0 and hit.get("collider") == m.anchors[slot])
 
 
-static func _clear(a: Creature, at: Vector3) -> bool:
-	return _meets(a,_contact(a,at))
+static func _clear(a: Creature, at: Vector3, spare := 0.0) -> bool:
+	return _meets(a,_contact(a,at,spare))
 
 
 static func _meets(a: Creature, hit: Dictionary) -> bool:
@@ -258,11 +262,13 @@ static func _meets(a: Creature, hit: Dictionary) -> bool:
 ## The same, held steady: the jar swings in and out behind the edge of the trunk, and words that change with every swing
 ## cannot be followed. A new target or a new state is judged at once, and while
 ## it swings its heart away from him what closes stays closed: the words say so in the same moment.
+## A shot that would graze the trunk is not promised: the words come only when it has room_m to spare on every side, because the
+## tree leans while the spell flies. Once they have come they hold as long as it can still pass.
 static func open_line(a: Creature, at: Vector3) -> bool:
 	var m := a.memory
-	var now := _clear(a,at)
 	var key := [int(m.stage),int(m.get("clue_slot",-1)) if m.stage == 0 else -1,String(m.get("guard","")) == "turn"]
 	var s: Dictionary = m.get("sight",{})
+	var now := _clear(a,at,0.0 if s.get("key") == key and s.open or a.age-float(m.get("there",-INF)) < 0.5 else float(cfg().way.room_m))
 	if s.get("key") != key or a.age < float(s.at) or now == s.open:
 		m.sight = {"key":key,"open":now,"at":a.age}
 	elif s.open and key[2] or a.age-float(s.at) >= float(cfg().way.lose_s if s.open else cfg().way.gain_s):
