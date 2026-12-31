@@ -113,6 +113,8 @@ func crash(f: Fighter, fl: Dictionary, thing: Object, at: Vector3, came: float) 
 	if fl.has("crash"):   # (the next stone of the same wall)
 		return
 	fl.crash = {"kind": kind, "t": float(Tuning.value("knockback.crash").window_s)}
+	if fl.has("smash"):
+		fl.crash.rest = false   # (the step in which the thing itself bursts is that thing's alone: his wound is the next one's)
 
 
 ## Every step after `feel`: the open crash gives its wounds, the hardest first, one every second step (a wound opens voxels and

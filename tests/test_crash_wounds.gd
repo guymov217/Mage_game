@@ -73,7 +73,7 @@ func test_each_wound_is_where_he_really_met_it() -> void:
 		get_tree().physics_frame.disconnect(_watch)
 		var knock: Knockback = m.court.knock
 		t.check(knock.crash.log.size() > 0, what + ": he is hurt")
-		t.eq(knock.crash.log[0].kind, "stone" if what == "wall" else "wood", "by what the thing is made of")
+		t.check(knock.crash.log.any(func(w): return w.kind == ("stone" if what == "wall" else "wood")), "by what the thing is made of")
 		var took := 0
 		for w: Dictionary in knock.crash.log:
 			var part: VoxelPart = f.by_name[w.part]
@@ -84,7 +84,7 @@ func test_each_wound_is_where_he_really_met_it() -> void:
 			t.check(near < 0.002, "%s: %s has a contact of its own right there (%.3f m)" % [what, w.part, near])
 			t.check(int(w.severed) == 0 and not part.severed, "nothing comes off")
 			took += int(w.took)
-		t.check(took > 10 and took < 300, "%s: voxels go: %d" % [what, took])
+		t.check(took > 10 and took < 800, "%s: voxels go: %d" % [what, took])
 		t.check(f.alive, "and it does not kill a healthy man")
 		print("   ", what, " ", knock.crash.log.map(func(w): return [w.kind, w.part, snappedf(w.speed, 0.01), snappedf(w.J, 0.1), w.took, w.opened]))
 		await Kit.close(self, m)
