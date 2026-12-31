@@ -99,6 +99,8 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   the campaign stay closed to it until each is measured fair and Guy says so.
 - ONE SPECIAL THING PER SOCIAL MAP (Guy's yes, 31 Dec, after the bell film): each social map gets one ordinary, physical object like the market's
   bell, set off by a thrown body, with a trace, a second beat and a ruin. Not a magic item. Guy sees a drawing of each before it is built.
+- A PORTAL IS A REAL HOLE (Guy, 31 Dec: "more impressive, not just a player teleported from top to bottom"): the opening has an inside that
+  is seen, a body goes in part by part and comes out part by part at the other mouth, and the place around it answers. Never an empty ring.
 - FUNNY MOMENTS (Guy, 30 Dec): the game must produce funny, shareable moments by itself, out of its physics (docs/plans/fun_plan_he.md:
   comedy rules, order of building). Chaos lives in the social mode; ranked, exams and the campaign stay as they are.
   NO KILLCAM (Guy, 30 Dec): no replay that the game plays by itself to show how somebody was hit, from any side: no side replay, no
