@@ -45,6 +45,7 @@ var _top := 0.0
 var _seed := 0
 var _r := PackedFloat32Array()   # this flight's own choices, 0..1
 var _lean := Vector3.ZERO        # the tilt his trunk is held at (axis x rad, world)
+var _goal := Vector3.ZERO
 var _twist := 0.0
 var _arm := {"L": 0.0, "R": 0.0} # each arm's own share (an arm he uses is his)
 var _sink := 0.0
@@ -85,7 +86,7 @@ func step(dt: float, grounded: bool, inp: Dictionary, floor_y: float, has_floor:
 	var high := above - (f.torso_y if stand else 0.3 * S)
 	if grounded and stand and f.jump_t <= 0.0:
 		own = false
-	if own and (v.y > float(c.own_vy) or _hv.length() > float(c.own_vh)):
+	if own and f.air_time > 0.1 and (v.y > float(c.own_vy) or _hv.length() > float(c.own_vh)):
 		own = false     # (no jump of his own is that fast: something threw him)
 	var dash := w != null and w.dash_v != Vector3.ZERO
 	var free := not grounded if stand else above > float(c.down_m) * S
@@ -130,6 +131,7 @@ func _start(v: Vector3) -> void:
 	_ph = TAU * _r[0]
 	_fell = 0.0
 	_lean = Vector3.ZERO
+	_goal = Vector3.ZERO
 	_twist = 0.0
 	kind = ""
 	land_t = -1.0
@@ -232,7 +234,11 @@ func _pitch(dt: float) -> void:
 		roll *= 0.35
 		tw = 0.0
 	var ax := UP.cross(way.normalized())
-	_lean = _lean.lerp(ax * tilt + way.normalized() * roll, minf(1.0, dt * 18.0))
+	# (His balance follows a tenth of a second and more behind, his legs' swing against it: it is told where he will be.)
+	var to_lean := ax * tilt + way.normalized() * roll
+	var was := _goal
+	_goal = _goal.lerp(to_lean, minf(1.0, dt * 14.0))
+	_lean = (_goal * float(c.trunk_k) + (_goal - was) / dt * float(c.trunk_lead)).limit_length(1.5)
 	_twist = lerpf(_twist, tw, minf(1.0, dt * 7.0))
 
 
@@ -340,6 +346,7 @@ func _quit() -> void:
 	_fell = 0.0
 	_wide = 0.0
 	_legs = false
+	calm = 0.0
 
 
 ## His legs are the planter's again, each foot where it stands now.
@@ -400,11 +407,6 @@ func holds() -> bool:
 ## His feet brake him as planted feet do while the landing has them.
 func footing() -> int:
 	return 1 if _legs_mine else 0
-
-
-## How much harder his balance turns him up there: he is flung over, he does not sway over.
-func grip() -> float:
-	return lerpf(1.0, float(c.trunk_k), maxf(k * (1.0 - 0.6 * calm), 0.5 if land_t >= 0.0 else 0.0))
 
 
 ## The lean his balance holds him at: `q` upright, as control made it.

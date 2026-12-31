@@ -94,10 +94,12 @@ func throw(what: String, way: Vector3, n: int, each := Callable()) -> void:
 
 ## Where he came down: the first step on the floor after he left it.
 func down_at() -> Dictionary:
-	var off := false
+	var off := 0
 	for i in trace.size():
 		if not trace[i].ground:
-			off = true
-		elif off:
+			off += 1
+		elif off >= 25:     # (a hop as he is taken off the floor is not a landing)
 			return {"i": i, "at": trace[i].at, "com": trace[i].com}
+		else:
+			off = 0
 	return {}
