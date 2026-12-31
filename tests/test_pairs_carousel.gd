@@ -1,4 +1,5 @@
 extends "res://tests/root_floor_kit.gd"
+const Stuff := preload("res://tests/room_stuff.gd")
 const ID := "carousel"
 const ORDER := "levitation+gravity"
 
@@ -60,7 +61,8 @@ func _swing(mode: String) -> void:
 					f.teleport(foot_of(f)+Vector3.FORWARD*3.9,true)
 				elif mode=="lift":
 					c.felt("levitation",q.at,0.9,1.0,c.ev.tip)
-				await Kit.steps(self,HZ*2/3)
+				await until(HZ*2,func():return notes.has("fling") or notes.has("escaped") or notes.has("freed"))
+				await Kit.steps(self,4)
 				if mode=="open":
 					t.check(notes.has("fling") and absf((f.torso.global_position-start).dot(c.flat_aim().cross(UP)))>0.035,"the exit really moves the rival sideways")
 					t.check(float(ride.given)<=float(c.cfg.total_mps)+0.001 and hits.size()==1,"the arc cannot repeat the hit")
@@ -157,3 +159,41 @@ func _bare_loadout(f: Fighter) -> bool:
 				if not Fighter._cosmetic(String(ad.id)):
 					return false
 	return true
+
+
+## Once round, slowly enough to watch, and a chair goes round outside him.
+func test_he_rides_one_whole_turn_with_a_chair_outside_him() -> void:
+	var m := await duel({"arena":"bell_market"})       # (open paving: room beside him)
+	await lane(m,5.81,0.0)
+	var f := m.wizard(1).f
+	var chair := Stuff.thing(m,foot_of(f)+Vector3(1.5,0,1.3))
+	await Kit.steps(self,4)
+	var c := await cast_pair(m,BOOK[ID],"bolt",f.torso.global_position)
+	if windy_paid(c,ID,"bolt"):
+		var notes: Dictionary = c.told
+		if t.check(await until(HZ*2,func():return notes.has("orbit")),"he is taken up"):
+			var q: Dictionary = c.gates.front()
+			var last := (f.torso.global_position-(q.at as Vector3)).slide(UP)
+			var swept := 0.0
+			var top := f.torso.global_position.y
+			var stood := top
+			var ticks := 0
+			var ringed := 0.0
+			for i in HZ*3:
+				await get_tree().physics_frame
+				ticks += 1
+				if notes.has("fling") or c.riders.is_empty():
+					break
+				var arm := (f.torso.global_position-(q.at as Vector3)).slide(UP)
+				swept += last.signed_angle_to(arm,UP)
+				last = arm
+				top = maxf(top,f.torso.global_position.y)
+				if is_instance_valid(chair) and not chair.broken:
+					ringed = maxf(ringed,chair.global_position.y)
+			var v := Knockback.com_velocity(f)
+			print("   CAROUSEL: %.0f degrees in %.2f s, up %.2f m, chair up %.2f m, leaves at %.1f m/s, notes %s" % [rad_to_deg(absf(swept)),ticks/float(HZ),top-stood,ringed,v.length(),notes.keys()])
+			t.check(absf(swept)>TAU*0.8,"one whole turn (%.0f degrees)" % rad_to_deg(absf(swept)))
+			t.check(ticks>HZ and ticks<HZ*1.75,"at a stately pace (%.2f s)" % (ticks/float(HZ)))
+			t.check(notes.has("moon") and ringed>0.25,"the chair rides outside him")
+			t.check(notes.has("fling") and v.length()>3.5,"and off he goes")
+	await Kit.close(self,m)

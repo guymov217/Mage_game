@@ -1,11 +1,13 @@
 extends RefCounted
 ## Folded leaves. Every wake is drawn from the real path of a body.
 const UP := Vector3.UP
-const LEAF := Color("32999b")
-const MINT := Color("79ffd2")
+const LEAF := Color("8fa27c")
+const MINT := Color("d9e4bd")
 const WHITE := Color("fcfff1")
-const LILAC := Color("d69bff")
-const STEM := Color("5e4989")
+const LILAC := Color("cfc9dc")
+const STEM := Color("77748a")
+const GREY := [Color("aab6bb"), Color("dde6e8"), Color("8d999f")]
+const DUST := [Color("8d8170"), Color("a39a8a"), Color("6d6658")]
 
 
 static func print_of() -> Dictionary:
@@ -43,16 +45,21 @@ static func _prop(out: Array, foot: Vector3, ahead: Vector3, turn: float, h: flo
 			out.append(VoxelShape.cube(edge, 0.066 - j * 0.007, MINT if j < 3 else LILAC, 0.61))
 
 
+## Three long grey ribbons that lie along the way he really flew, one at each shoulder and one at his middle, and leaves in them.
 static func _wake(out: Array, path: Array, axis: Vector3, t: float, k: float) -> void:
-	for i in path.size():
+	for i in range(1, path.size()):
 		var u := (i + 1.0) / path.size()
-		var p: Vector3 = path[i]
-		var edge := axis * (0.25 + 0.06 * sin(i * 0.51 + t))
-		p += UP * (0.22 * sin(i * 0.42 - t))
-		out.append(VoxelShape.cube(p + edge, 0.084 * k * u, MINT, 0.72))
-		out.append(VoxelShape.cube(p - edge, 0.076 * k * u, LILAC, 0.59))
-		if i % 6 == 0:
-			_leaf(out, p, UP.rotated(axis, t + i), axis, 0.31 * k)
+		var a: Vector3 = path[i - 1]
+		var b: Vector3 = path[i]
+		var n := clampi(ceili(a.distance_to(b) / 0.055), 1, 9)
+		for r in 3:
+			var off := axis * (r - 1.0) * 0.34
+			for j in n:
+				var s := (i - 1.0 + float(j) / n)
+				var p := a.lerp(b, float(j) / n) + off * (1.0 + 0.25 * sin(s * 0.5 + r)) + Vector3.UP * (0.2 * sin(s * 0.62 - t * 3.0 + r * 2.1) + (r - 1.0) * 0.12)
+				out.append(VoxelShape.cube(p, (0.036 + 0.036 * u) * k, GREY[r], 0.5))
+		if i % 3 == 0:
+			_leaf(out, b + axis * (0.55 * sin(i * 2.3)) + Vector3.UP * 0.4 * cos(i * 1.7), Vector3.UP.rotated(axis, t * 3.0 + i), axis, 0.3 * k)
 
 
 static func _breath(out: Array, c: Node, g: Dictionary) -> void:

@@ -189,6 +189,22 @@ func test_he_crosses_the_room_and_breaks_against_the_wall() -> void:
 	await Kit.close(self, m)
 
 
+## A cabinet of the social courts is gone the very step it breaks: the wound he got in it still counts as this spell's.
+func test_he_goes_through_the_cabinet() -> void:
+	var m := await duel()
+	await lane(m, 5.2, 5.0)
+	var f := m.wizard(1).f
+	var study: Breakable = preload("res://scripts/ordan/maps/party_furniture.gd").build(m.court, "study", foot_of(f) + Vector3.RIGHT * 3.0, -PI * 0.5, true)
+	Stuff.wall(m, foot_of(f) + Vector3.RIGHT * 4.9, 5.0)
+	await Kit.steps(self, 12)
+	var c := await cast_pair(m, BOOK.wall_wrestler, "bolt", f.torso.global_position)
+	if t.check(is_instance_valid(c), "paid spear"):
+		var events: Dictionary = c.told
+		if t.check(await until(3 * HZ, func(): return events.has("crash") or events.has("miss")), "he meets something"):
+			t.check(events.has("crash") and (not is_instance_valid(study) or study.broken), "the cabinet breaks, and he with it: %s" % [events.keys()])
+	await Kit.close(self, m)
+
+
 func test_a_dash_breaks_the_ribs_before_the_throw() -> void:
 	var m := await duel()
 	await lane(m, 5.2, 5.0)

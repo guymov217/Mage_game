@@ -214,7 +214,7 @@ func build(headless_: bool) -> void:
 ## Keep the centre walkable. Add after the dressing to preserve every old prop ID.
 func _duel_bells() -> void:
 	for sign_x: float in [-1.0, 1.0]:
-		for anchor: Vector3 in [Vector3(4.45, 0, 0.38), Vector3(2.05, 0, 2.45), Vector3(2.05, 0, -2.45)]:
+		for anchor: Vector3 in [Vector3(9.72, 0, 3.4), Vector3(6.5, 0, 7.72), Vector3(6.5, 0, -7.72)]:
 			var at := anchor * sign_x
 			var tile := block_at(at, ["floor"])
 			if tile == null:
@@ -235,7 +235,7 @@ func _duel_bells() -> void:
 func _court_lanterns() -> void:
 	for side: float in [-1.0, 1.0]:
 		# Keep the open ring clear of the diagonal seven-seat start.
-		var at := (Vector3(5.14, 0, -1.18) if open_arena else Vector3(5.45, 0, -1.88)) * side
+		var at := Vector3(9.7, 0, -3.4) * side
 		var tile := block_at(at, ["floor"])
 		if tile == null:
 			continue

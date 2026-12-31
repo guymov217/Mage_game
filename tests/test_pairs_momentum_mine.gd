@@ -1,4 +1,5 @@
 extends "res://tests/root_floor_kit.gd"
+const Stuff := preload("res://tests/room_stuff.gd")
 const ID := "momentum_mine"
 const ORDER := "levitation+arcane"
 
@@ -56,7 +57,7 @@ func _mine_trial(case_: String) -> void:
 					var v: Vector3 = notes.borrowed
 					var dv: Vector3 = notes.impulse
 					t.check(v.z< -0.45 and dv.dot(v)>0.0 and absf(dv.z)>absf(dv.x),"momentum follows the strafe instead of the cast")
-					t.check(dv.length()<=Tuning.f("combo.max_push")+0.01,"the extra speed remains inside the cap")
+					t.check(dv.length()<=Tuning.f("combo.true_push.max_mps")+0.01,"the extra speed remains inside the cap")
 					await Kit.steps(self,12)
 					if case_=="friend":
 						t.check(notes.has("assisted") and hits.is_empty() and not notes.has("pressure"),"a teammate gets movement without a wound")
@@ -132,5 +133,44 @@ func test_a_protected_partner_does_not_spend_the_mine_without_moving() -> void:
 				k.guard[id] = old
 			t.check(await until(HZ/3,func():return notes.has("boosted")),"the same mine can still help after protection ends")
 			ci.move_axis = Vector2.ZERO
-			t.check(notes.get("assisted",-1)==id and hits.is_empty() and c.gates.is_empty(),"one real boost and no false wound")
+			t.check(notes.get("assisted",-1)==id and hits.is_empty() and c.gates.all(func(g):return g.mode=="spent"),"one real boost and no false wound")
+	await Kit.close(self,m)
+
+
+## A man already thrown goes through the ring and leaves it twice as fast: that is what the bookcase behind it is for.
+func test_a_thrown_man_and_a_thrown_chair_leave_the_ring_twice_as_fast() -> void:
+	var m := await duel()
+	await lane(m,7.4,5.0)
+	var f := m.wizard(1).f
+	var mid := foot_of(f)+Vector3(-1.9,1.05,0)
+	var c := await cast_pair(m,BOOK[ID],"beam",mid)
+	await Kit.steps(self,24)
+	m.court.caster.unpress(m.court.caster.wand_hand())
+	if windy_paid(c,ID,"beam") and t.check(await until(HZ*2,func():return not c.gates.is_empty() and c.gates[0].mode=="park"),"a ring laid where the ray ended"):
+		var notes: Dictionary = c.told
+		var q: Dictionary = c.gates[0]
+		var chair := Stuff.thing(m,(q.at as Vector3)+(q.n as Vector3)*1.6)
+		chair.global_position = (q.at as Vector3)+(q.n as Vector3)*1.6-UP*0.45
+		var load: RefCounted = c.Room.take(c,chair)
+		load.fly(-(q.n as Vector3)*3.5+UP*1.6,Vector3.ZERO)
+		var best := 0.0
+		for i in HZ:
+			await get_tree().physics_frame
+			if load.done:
+				break
+			load.step(1.0/HZ)
+			best = maxf(best,load.vel.length())
+		t.check(notes.has("thing") and best>6.0,"the chair is whipped through (%.1f m/s)" % best)
+		f.teleport((q.at as Vector3)*Vector3(1,0,1)+(q.n as Vector3)*1.5,true)
+		await Kit.steps(self,4)
+		c.Push.launch(c,f,-(q.n as Vector3)*4.0+UP*1.2)
+		var speed := 0.0
+		for i in HZ:
+			await get_tree().physics_frame
+			speed = maxf(speed,Knockback.com_velocity(f).length())
+			if notes.has("boosted"):
+				break
+		await Kit.steps(self,2)
+		speed = maxf(speed,Knockback.com_velocity(f).length())
+		t.check(notes.has("boosted") and speed>6.3,"and so is the man (%.1f m/s)" % speed)
 	await Kit.close(self,m)

@@ -52,6 +52,17 @@ static func loose(c: Node, b: Variant, max_kg: float) -> bool:
 	return box_of(it).size.length() > 0.12 and kg_of(it) <= max_kg
 
 
+## A heavy thing in full flight does not stop at him: he goes over with it, by its weight against his. One control, like any
+## other; a Ward, a guard and the two seconds after a control keep him standing. For the pairs whose things are thrown.
+static func bowl(c: Node, l: RefCounted, f: Fighter, v: float) -> bool:
+	if f is Creature or f.state != "stand" or Knockback.guarded(f) or RuneTrap.has_status(f, "rooted"):
+		return false
+	var dv := v * float(l.kg) / (float(l.kg) + Knockback.body_mass(f)) * Tuning.f("combo.loose_room.bowl_k")
+	if dv < Tuning.f("combo.loose_room.bowl_mps") or not RuneTrap.claim_control(f, 1.0):
+		return false
+	return preload("res://scripts/duel/pairs/true_push.gd").launch(c, f, (l.vel as Vector3).slide(UP).normalized() * dv + UP * 1.2)
+
+
 static func middle(b: Breakable) -> Vector3:
 	return b.global_transform * box_of(b).get_center()
 

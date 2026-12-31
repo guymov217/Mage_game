@@ -87,7 +87,7 @@ static func body(c: Node, f: Fighter, friend_: bool) -> void:
 
 
 static func erode(c: Node3D, b: Breakable, at: Vector3, d: Vector3) -> void:
-	if b.broken or b.kind not in ["wood", "stone", "marble", "slate", "ice", "earth", "straw", "plaster"]:
+	if b.broken or b.kind not in ["wood", "stone", "marble", "slate", "earth", "plaster"] or (b.kind == "wood" and not b.masonry):
 		return
 	var id := b.get_instance_id()
 	var cuts: Array = c.faces.get(id, [])

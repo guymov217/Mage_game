@@ -1,4 +1,5 @@
 extends "res://tests/root_floor_kit.gd"
+const Stuff := preload("res://tests/room_stuff.gd")
 const ID := "springboard"
 const ORDER := "alchemy+levitation"
 
@@ -92,7 +93,7 @@ func test_voluntary_soles_wait_for_a_real_jump() -> void:
 		t.check(not notes.has("spring_jump") and c.soles,"walking is not permission")
 		if t.check(w.jump(),"the ordinary jump is accepted"):
 			t.check(await until(HZ/3,func():return notes.has("spring_jump")),"the jumper borrows the spring")
-			t.check(not c.soles and c.coat<=0.0 and not w.jump(),"one paid jump, no second jump in air")
+			t.check(c.hops==int(c.cfg.soles_n)-1 and not w.jump(),"one of the three jumps, no second jump in air")
 	await Kit.close(self,m)
 
 
@@ -214,3 +215,52 @@ func _bare_loadout(f: Fighter) -> bool:
 				if not Fighter._cosmetic(String(ad.id)):
 					return false
 	return true
+
+
+## What slams into the springy wall comes back the way it came: his own chair, his own stone.
+func test_the_wall_gives_back_what_slams_into_it() -> void:
+	var m := await duel()
+	await lane(m,7.2,5.0)
+	var f := m.wizard(1).f
+	var mid := foot_of(f).lerp(foot_of(m.wizard(0).f),0.5)
+	var c := await cast_pair(m,BOOK[ID],"wall",mid)
+	if windy_paid(c,ID,"wall") and t.check(await until(HZ*2,func():return not c.fields.is_empty()),"the sheet stands"):
+		var notes: Dictionary = c.told
+		var chair := Stuff.thing(m,mid+Vector3(2.0,0,0.2))
+		var load: RefCounted = c.Room.take(c,chair)
+		load.fly(Vector3(-5.5,2.6,0),Vector3.ZERO)
+		var back := false
+		for i in HZ:
+			await get_tree().physics_frame
+			if load.done:
+				break
+			load.step(1.0/HZ)
+			back = back or load.vel.x>4.0
+		t.check(notes.has("bounced_thing") and back,"the chair comes back at him")
+	await Kit.close(self,m)
+
+
+## Three jumps in the soles, each a good two metres, each on his feet.
+func test_the_soles_have_three_jumps_in_them() -> void:
+	var m := await lab_match(BOOK[ID],{"foe":"still"})
+	await lane(m,6.1,5.0)
+	var w := m.wizard(0)
+	var c := await cast_pair(m,BOOK[ID],"imbue",m.wizard(1).f.torso.global_position)
+	if windy_paid(c,ID,"imbue"):
+		var tops := []
+		for hop in 3:
+			var floor_ := w.f.torso.global_position.y
+			var top := floor_
+			await until(HZ,func():return w.f.on_ground and w.f.state=="stand")
+			await Kit.steps(self,12)
+			t.check(await until(HZ*2,func():return w.jump()),"jump %d is his to make" % (hop+1))
+			for i in HZ*2:
+				await get_tree().physics_frame
+				top = maxf(top,w.f.torso.global_position.y)
+				if i>HZ/2 and w.f.on_ground:
+					break
+			tops.append(snappedf(top-floor_,0.01))
+		print("   SOLES: rises ",tops)
+		t.check(tops.min()>1.8 and tops.max()<3.0,"three jumps of about 2.4 m (%s)" % [tops])
+		t.check(not is_instance_valid(c) or not c.soles,"and then they are plain soles")
+	await Kit.close(self,m)

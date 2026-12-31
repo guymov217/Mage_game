@@ -6,6 +6,7 @@ const Push := preload("res://scripts/duel/pairs/true_push.gd")
 const HandArt := preload("res://scripts/duel/pairs/hand.gd")
 const Bones := preload("res://scripts/duel/pairs/rib_walker_art.gd")
 const Skull := preload("res://scripts/duel/pairs/risen_skull.gd")
+const HAND_M := 1.55
 var catches := []            # who is in its arms, or in the air with it
 var opened := []             # hands that have just let go: {at, way, t}
 var catch_: Dictionary:      # the first of them
@@ -218,18 +219,21 @@ func _flight(c: Dictionary) -> void:
 		_end(c, "miss")
 		return
 	for h: Dictionary in Push.struck(f, int(c.from)):
-		if h.what is Fighter:
+		var met: Node = h.what if is_instance_valid(h.what) and h.what is Node else null
+		if met is Fighter:
 			continue
 		var part: VoxelPart = h.get("part", h.get("source_part"))
 		if not is_instance_valid(part) or part.missing or part.severed:
 			continue
 		var at: Vector3 = h.get("body_at", h.at) if not h.get("slam", false) else h.at
 		var stone: Vector3 = h.get("wall_at", h.at)
+		if h.has("prop") and not h.has("furniture") and at.y < f.ground_level + 0.3:
+			continue               # (the flagstone he was thrown off is not what he is thrown at)
 		var normal: Vector3 = h.get("normal", -(c.way as Vector3))
 		var speed := float(h.get("speed", (c.way as Vector3).length() * float(cfg.throws[spec.form][1])))
 		_crash(c, f, part, at, stone, normal, speed)
-		var thing := SolidPieces.breakable_of(h.what) if h.what is Node else null
-		if is_instance_valid(thing) and thing.broken:
+		var thing := SolidPieces.breakable_of(met) if met != null else null
+		if h.get("broken", false) or met == null or (is_instance_valid(thing) and thing.broken):
 			c.from = Knockback.current.hits.size()      # (a shelf lets them through: they go on to what is behind it)
 			c.hits = int(c.hits) + 1
 			if int(c.hits) >= 3:
@@ -394,9 +398,13 @@ func _cage(out: Array, c: Dictionary) -> void:
 				Bones.bone(out, last, p, 0.072 - 0.003 * j, Art.BONES[(i + j) % 2])
 				last = p
 	Skull.draw(out, back + spine * 0.80 - front * 0.05, front, 0.74, 0.35 + 0.4 * u)
-	var size := 2.1
 	if c.phase == "brace":
-		HandArt.far_cubes(out, HandArt.facing(mid - front * lerpf(1.1, 0.62, u) + UP * 0.15, front), size, lerpf(0.05, 0.86, u), 0.9)
+		_hand(out, mid - front * 0.7 * (1.0 - u), spine, front, lerpf(0.05, 0.8, u), 0.8)
+
+
+## The large hand stands behind them, its back to where they came from, and its fingers go round them both.
+func _hand(out: Array, mid: Vector3, spine: Vector3, front: Vector3, curl: float, power: float) -> void:
+	HandArt.cubes(out, HandArt.round_limb(mid, spine, -front, 0.42, HAND_M), HAND_M, curl, power)
 
 
 func paint(out: Array) -> void:
@@ -405,6 +413,6 @@ func paint(out: Array) -> void:
 		_cage(out, c)
 	for o: Dictionary in opened:
 		var u := (age - float(o.t)) / 0.4
-		HandArt.far_cubes(out, HandArt.facing((o.at as Vector3) + (o.way as Vector3) * (0.5 * sqrt(u) - 0.5) + UP * 0.15, o.way), 2.1 * (1.0 - 0.35 * u * u), 0.7 * (1.0 - minf(1.0, u * 3.0)), 0.9 * (1.0 - u))
+		_hand(out, (o.at as Vector3) + (o.way as Vector3) * 0.9 * sqrt(u), UP, o.way, 0.7 * (1.0 - minf(1.0, u * 3.0)), 0.8 * (1.0 - u))
 	for s: Dictionary in spills:
 		Art.relic(out, s.piece.pos)

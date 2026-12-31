@@ -61,10 +61,11 @@ static func launch(c: Node, f: Fighter, v: Vector3, down_s := -1.0) -> bool:
 	return true
 
 
-## What this throw broke or struck so far, oldest first (Knockback.hits since `from`).
+## What this throw broke or struck so far, oldest first (Knockback.hits since `from`). A thing that broke is gone by the next
+## step: ask is_instance_valid(h.what) before you touch it, and h.broken for whether it gave way.
 static func struck(f: Fighter, from: int) -> Array:
 	var k := Knockback.current
-	return k.hits.slice(from).filter(func(h): return h.f == f and h.what != null) if is_instance_valid(k) else []
+	return k.hits.slice(from).filter(func(h): return is_same(h.f, f) and (h.has("prop") or h.what != null)) if is_instance_valid(k) else []
 
 
 ## Which way he looks over the floor, or ZERO for a body with no hand of its own here. A thrown man's say in where he goes.
