@@ -124,6 +124,10 @@ func _take(id: String) -> void:
 	await Kit.close(self, m)
 
 
+func _at_once(id: String) -> bool:
+	return "light" in id or id.begins_with("chaos")
+
+
 ## Drawn like any player's, then a still moment of the lane, then the release (the picture before is the measure of what became visible).
 func _cast(symbols: Array) -> Node:
 	var ci := m.court.caster
@@ -137,7 +141,8 @@ func _cast(symbols: Array) -> Node:
 		_look(true)
 		_pose(true)
 		aim_at(m, m.wizard(1).f.torso.global_position)
-		if _still == null:
+		# (light and lightning are there at once: for them it is a picture of the strip, with their own drawing in it)
+		if _still == null or _at_once(live.id):
 			_still = await _photo()
 		live.before = _still
 		live.cast = Engine.get_physics_frames()
