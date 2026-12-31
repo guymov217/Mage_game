@@ -132,6 +132,12 @@ func test_through_the_fish_and_the_fish_slides() -> void:
 func test_the_table_before_a_beacon_and_then_the_beacon() -> void:
 	var m := await _room({"arena": "lake", "players": 4})
 	var post: Breakable = m.court.columns.filter(func(c): return c.position.x > 0.0 and c.position.z > 0.0)[0]
+	# The two of them face to face, as they are when a man is thrown that way.
+	m.wizard(0).f.teleport(Vector3(9.2, 0, 4.6))
+	for i in 2:
+		var yaw := atan2(-2.2, -0.2) if i == 0 else atan2(2.2, 0.2)
+		m.wizard(i).face_yaw = yaw
+		m.cams[i].yaw = yaw
 	var row := await _through(m, "party_tea", Vector3(7.0, 0, 4.4), "", "cup", 0.3)   # (a little up, as the film's thrower looks)
 	var bumps := m.court.knock.hits.filter(func(h): return h.get("what") == post)
 	print("   beacon ", bumps.map(func(h): return [h.get("slam", false), snappedf(h.get("speed", 0.0), 0.01), snappedf(h.J, 0.1)]))
