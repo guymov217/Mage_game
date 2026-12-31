@@ -134,6 +134,29 @@ func test_a_clipped_corner_is_not_the_whole_man() -> void:
 	t.check(clips > 0, "one of them is a mere clip")
 
 
+func test_a_foot_in_the_awning_does_not_save_the_stall() -> void:
+	var m := await _room({"arena": "bell_market"})
+	var stall := _find(m, "party_stall")
+	var f := m.wizard(1).f
+	var way := Vector3.RIGHT
+	f.teleport(stall.global_position - way * 2.0)
+	await Kit.steps(self, 32)
+	var touch := {"wall": stall, "J": 6.0, "at": stall.global_position, "incoming": way * 5.0, "normal": -way, "t": 0.0}
+	var fly := func(v: Vector3) -> void:
+		for p: VoxelPart in f.parts:
+			p.linear_velocity = v
+	fly.call(way * 5.0)
+	var known := {stall.get_instance_id(): touch.duplicate()}
+	t.check(Toss.meet_furniture(f, way * 5.0, known, 1.0 / 120.0).is_empty() and Toss.open_touch(known), "he himself is still to come: the piece waits, and is no wall")
+	known[stall.get_instance_id()].t = -Tuning.f("party.furniture_wait_s")
+	t.check(not Toss.meet_furniture(f, way * 5.0, known, 1.0 / 120.0).is_empty() and not Toss.open_touch(known), "but not for ever")
+	for v: Vector3 in [Vector3.ZERO, -way * 5.0]:
+		fly.call(v)
+		known = {stall.get_instance_id(): touch.duplicate()}
+		t.check(not Toss.meet_furniture(f, way * 5.0, known, 1.0 / 120.0).is_empty() and not stall.broken, "a man stopped, or on his way back, has only touched it: %s" % v)
+	await Kit.close(self, m)
+
+
 func test_a_weak_blow_costs_the_table_a_cup() -> void:
 	var m := await _room()
 	var tea := _find(m, "party_tea")

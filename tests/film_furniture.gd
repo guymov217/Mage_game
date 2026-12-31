@@ -24,14 +24,15 @@ const EYES := [
 	["eyes_pots", "greenhouse", 2, Vector3(4.0, 0, 1.6), Vector3(6.2, 0, 1.7), 2.6, 4.0],
 ]
 ## Through a bystander's eyes: name, arena, seats, the thrower's place, the rival's, by what part he is taken, the bystander's
-## place, field of view, how high over the piece the thrower looks, seconds shown after the crash.
+## place, field of view, how high over the piece the thrower looks, seconds shown after the crash; how far the piece itself keeps
+## the middle of the picture (0-1), where given.
 const BESIDE := [
 	["tea", "courtyard", 2, [3.6, -5.2], [5.6, -3.4], "shinR", [8.0, -5.4], 52.0, 1.1, 2.6],
 	["study", "courtyard", 2, [3.3, 2.9], [5.5, 2.1], "torso", [6.0, 5.1], 52.0, 1.2, 2.6],
 	["fish", "lake", 4, [6.0, 0.2], [8.2, 1.2], "shinR", [8.6, -2.0], 50.0, 1.1, 2.6],
 	["beacon", "lake", 4, [9.2, 6.6], [7.1, 5.5], "shinR", [6.9, 7.5], 52.0, 1.1, 2.8],
-	["market", "bell_market", 2, [4.2, 0.9], [6.3, 1.4], "shinR", [7.0, 4.7], 52.0, 1.1, 2.8],
-	["graves", "graveyard", 2, [3.9, 0.9], [6.0, 1.4], "torso", [6.6, 4.4], 50.0, 1.3, 2.8],
+	["market", "bell_market", 2, [4.6, 0.6], [6.7, 1.2], "shinR", [7.0, 4.7], 52.0, 1.1, 2.8],
+	["graves", "graveyard", 2, [3.9, 0.9], [6.0, 1.4], "shinR", [5.7, -1.9], 56.0, 1.3, 2.0, 0.7],
 	["still", "alchemy_lab", 2, [4.0, -1.2], [6.2, -1.7], "shinR", [7.0, -4.8], 52.0, 1.1, 2.6],
 	["pots", "greenhouse", 2, [4.0, 1.2], [6.2, 1.7], "shinR", [7.0, 4.8], 52.0, 1.1, 2.6],
 ]
@@ -324,7 +325,7 @@ func _beside(m: DuelMatch, row: Array) -> void:
 	m.casters[0].pool.mana = Tuning.f("mana.max")
 	await _draw_c(ci)
 	await Kit.steps(self, 12)
-	_shot(_clear_eye(m, (flat.call(row[6]) as Vector3) + Vector3.UP * 1.5, him, goal), him.lerp(goal, 0.3) + Vector3.UP * 1.05, row[7])
+	_shot(_clear_eye(m, (flat.call(row[6]) as Vector3) + Vector3.UP * 1.5, him, goal), him.lerp(goal, 0.3 if row.size() <= 10 else 0.62) + Vector3.UP * 1.05, row[7])
 	print("FILM scene ", row[0], " piece ", prop.model, " at ", goal, " charged ", ci.charged())
 	_roll(true)
 	await _gaze(cam, func(): return Grip.aim(part), 26)
@@ -355,6 +356,8 @@ func _beside(m: DuelMatch, row: Array) -> void:
 			for b: Dictionary in mess.bodies:
 				if b.joint in [Mess.OVER.get(mess.style, Mess.LAST.get(mess.style)), "skull"] and is_instance_valid(b.p):
 					eye = eye.lerp(b.p.global_position, 0.4)
+		if row.size() > 10:   # (the piece itself is the joke: it keeps the middle of the picture)
+			eye = eye.lerp(goal + Vector3.UP * 0.75, float(row[10]))
 		cam_to = cam_to.lerp(eye + Vector3.UP * 0.1, 0.035)
 		if broke >= 0 and k - broke > 30:   # (he steps up to have a look)
 			var off := (cam_at - f.torso.global_position).slide(Vector3.UP)

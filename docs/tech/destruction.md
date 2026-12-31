@@ -431,8 +431,11 @@ blunt blow per fall through HitQueue, its speed x `masonry.fall_hit_kg` capped a
 - `Debris.count(p)` registers every rubble body (chunk pieces, falling blocks, shaft bands, stumps).
 - **Live** (moving, not frozen) bodies are at most `debris.live_max` (32, section 1.2). When a new body would exceed it,
   the OLDEST moving body that lies on ground and moves slower than `debris.fix_mps` is fixed where it is now
-  (`freeze_mode STATIC`; as `Breakable.Piece` does after a second at rest). When two things break at once,
-  `debris.live_burst` (24) more may finish their flight; past that a fast one is stopped where it first touches ground.
+  (`freeze_mode STATIC`; as `Breakable.Piece` does after a second at rest); if none does, the oldest within
+  `debris.air_fix_max_m` (0.3) of ground is set down on it, or on rubble that sinks slowly under it (it is freed again
+  within a tenth of a second if that goes on: `_wake`). Only the furniture of the social rooms (meta `whole_fall`) may
+  be `debris.live_burst` (24) more, so that two pieces broken at once both come down before the eyes; past that a fast one
+  is stopped where it first touches ground.
 - **Nothing hangs in the air** (`Debris.stood_on`): ground is what the solver's own contacts show under a piece: the world,
   a heap, or a piece fixed on ground itself. A piece still moving or waiting for its moment is none, nor is a man (he gets
   up again). The rule holds for the budget, for a piece's own second at rest and for a falling block. What a fixed piece
@@ -825,6 +828,7 @@ floor.tile_t_m               0.2      the top layer's thickness = the deepest cr
 floor.crater_depth_m         0.2
 debris.live_max              32       ("עד 220 חתיכות פזורות")
 debris.gameplay_litres       25       ("רק חתיכות גדולות מסונכרנות", doc "רשת והוגנות")
+debris.air_fix_max_m         0.3
 debris.live_burst            24
 debris.fix_mps               1.2
 debris.stood_s               0.1
