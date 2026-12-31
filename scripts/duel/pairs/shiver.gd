@@ -48,7 +48,7 @@ func wall() -> void:
 	# both wires to the clear span instead of paying for an empty cast.
 	# A low bell on the aimed line itself blocks every width: then the
 	# fence stands just in front of it, still within its own reach.
-	for back: float in [0.0, float(cfg.fence_m) * 0.5]:
+	for back: float in cfg.fence_back_m:
 		for scale_: float in [1.0, 0.84, 0.68, 0.52, 0.36]:
 			var ends := row(2, float(cfg.wall_m) * scale_).map(func(p: Vector3) -> Vector3: return p if back == 0.0 else ground(p - flat_aim() * back))
 			if ends.size() != 2 or not ends[0].is_finite() or not ends[1].is_finite():
@@ -59,6 +59,7 @@ func wall() -> void:
 			stakes = ends
 			_plant()
 			return
+	note("no_room")
 
 
 func raise() -> void:
