@@ -292,6 +292,9 @@ func on_hit(f: Fighter, part: VoxelPart, hit: Dictionary, res: Dictionary, ctx: 
 			# A landing scuffs what met the ground (the boots) round the contact, a wound there or not.
 			var mk0 := surf.lay.material_k(anchor)
 			made.append(_op(f, surf, "wear", {"c": _q3(surf.lay.pos[anchor]), "r": snappedf(fs * Tuning.f("cloth.fall_r_cells"), 0.0001), "k": snappedf(J * Tuning.f("cloth.fall_wear_per_J") / mk0, 0.0001)}))
+		elif hit.has("tear") and anchor >= 0:
+			# (He flew into a thing: the cloth tears where it caught him, a wound there or not. CrashWounds)
+			made.append(_op(f, surf, "hole", {"c": _q3(surf.lay.pos[anchor]), "ld": _q3(ld), "r": snappedf(fs * float(hit.tear), 0.0001), "d": snappedf(fs * Tuning.f("cloth.slit_depth_cells"), 0.0001)}))
 		elif removed.is_empty() and anchor >= 0:
 			var c := surf.lay.pos[anchor]
 			var mk := surf.lay.material_k(anchor)

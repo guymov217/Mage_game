@@ -36,8 +36,10 @@ const STAGGER := KnockbackModel.STAGGER
 const DOWN := KnockbackModel.DOWN
 const FLY := KnockbackModel.FLY
 const TIER_NAMES := KnockbackModel.TIER_NAMES
+const HEAD_SHARE := 0.45   # what the head takes of the landing blow on the trunk
 
 const PartyThrow := preload("res://scripts/duel/party_throw.gd")
+const CrashWounds := preload("res://scripts/spells/crash_wounds.gd")
 signal wall_slam(at: Vector3, normal: Vector3, speed: float)
 signal pushed(f: Fighter, info: Dictionary)       ## every push of a wizard: {P, dv, tier, dir, at, blast, tk}
 signal impact(f: Fighter, what: Object, J: float) ## a thrown wizard struck a prop, a wizard or the floor (what: null)
@@ -77,6 +79,7 @@ var hits: Array = []  # what thrown wizards struck (tests): {f, what, J}
 var _loose_ev: Array = []   # the blasts whose loose pieces were pushed (weak: their ids), once each
 var dusts: Array = []       # staggers whose feet slide with dust: {f, t, next}
 var puffs := 0              # dust puffs made (tests)
+var crash := CrashWounds.new()   # what a wall, a piece of furniture or a prop does to him who flies into it
 
 
 static func attach(holder: Node) -> Knockback:
@@ -1300,6 +1303,8 @@ func _flights(dt: float) -> void:
 		fl.t = float(fl.t) - dt
 		fl.age = float(fl.get("age", 0.0)) + dt
 		_hip_lift(f, fl)
+		crash.feel(f, fl, dt)
+		crash.step(f, fl, dt)
 		var tor := f.torso
 		var vel := tor.linear_velocity
 		var speed := vel.length()
@@ -1327,6 +1332,7 @@ func _flights(dt: float) -> void:
 				PartyThrow.rebound(f, hit.normal, hit.speed)
 				hits.append({"f":f,"what":hit.wall,"part":hit.part,"at":hit.body_at,"wall_at":hit.at,"speed":hit.speed,"J":body_mass(f)*float(hit.speed),"slam":true})
 				PartyThrow.show_slam(hit.at, hit.normal, hit.speed)
+				crash.crash(f, fl, hit.wall, hit.at, before.length())
 				wall_slam.emit(hit.at, hit.normal, hit.speed)
 		if speed > 3.5 and not fl.has("slammed"):
 			_strike_props(f, fl, vel, before)
@@ -1335,7 +1341,7 @@ func _flights(dt: float) -> void:
 		# A limb may hit first. During aimed throws a sudden drop in
 		# midair is not ground contact and must not silence the wall hit.
 		var grounded := not fl.has("thrower") or tor.global_position.y - f.ground_level <= 0.8 * f.S
-		if grounded and float(fl.peak) >= Tuning.f("knockback.impact_min_mps") and speed < float(fl.peak) * 0.5 and not fl.has("landed"):
+		if grounded and float(fl.peak) >= Tuning.f("knockback.impact_min_mps") and speed < float(fl.peak) * 0.5 and not fl.has("landed") and not fl.has("crash"):
 			fl.landed = true
 			var padded := false
 			for pad in f.get_tree().get_nodes_in_group(&"springstep_mat"):
@@ -1495,6 +1501,7 @@ func _meet_furniture(f: Fighter, fl: Dictionary, incoming: Vector3, dt: float) -
 		"at":hit.at, "normal":hit.normal, "speed":hit.speed, "J":hit.J, "furniture":true, "broken":hit.smashed, "prop":true})
 	Sfx.play("thud", hit.at, clampf(float(hit.J) / Tuning.f("knockback.prop_sound_J"), 0.5, 1.0))
 	impact.emit(f, hit.wall, hit.J)
+	crash.crash(f, fl, hit.wall, hit.at, (hit.incoming as Vector3).length())
 	if not hit.smashed:
 		return false
 	var way := PartyThrow.carry_on(f, hit.incoming, hit.normal)
@@ -1519,6 +1526,7 @@ func _strike_props(f: Fighter, fl: Dictionary, vel: Vector3, before: Vector3) ->
 		var J := Tuning.f("knockback.impact_J_k") * M * sp
 		var at: Vector3 = r.at
 		(b as Breakable).struck(at, J, vel.normalized())
+		crash.crash(f, fl, b, at, sp)
 		# (A body into a prop: the loudest thing of its moment, the prop's own break or blow on top of its own sound.)
 		var info_b: Dictionary = Breakable.KINDS.get((b as Breakable).kind, {})
 		var snd: Array = info_b.get("snd", [])
@@ -1625,13 +1633,13 @@ func _skids(dt: float) -> void:
 func _land(f: Fighter, drop: float, pv: Vector3) -> void:
 	if not f.alive:
 		return
-	var J := Social.landing_blow(drop)
+	var J := Social.landing_blow(drop) * CrashWounds.floor_share(flights.get(f.get_instance_id(), {}))   # (the crash before it and this are one fall)
 	if f.has_meta(&"ord_drop_mass"):
 		var ballast: Variant = f.get_meta(&"ord_drop_mass")
 		if is_instance_valid(ballast):
 			J *= float(ballast.landing_factor(f,drop))
 	var dir: Vector3 = -pv.normalized() if pv.length_squared() > 1e-4 else Vector3.DOWN
-	for pk in [[f.torso, 1.0], [f.head, 0.45]]:
+	for pk in [[f.torso, 1.0], [f.head, HEAD_SHARE]]:
 		var part: VoxelPart = pk[0]
 		if part == null or not is_instance_valid(part) or part.severed or not f.alive:
 			continue
