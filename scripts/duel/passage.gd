@@ -387,7 +387,7 @@ func _limbs() -> Array:
 		var w := f.get_parent() as Wizard
 		if w != null:
 			var l := WizardLook.look_of(w)
-			cloth = w.robe if l.is_empty() else WizardLook.LookData.color("robe", String(l.robe))
+			cloth = w.robe if l.is_empty() else LookData.color("robe", String(l.robe))
 		var from := far() + UP * float(row.drift)
 		for p: VoxelPart in f.parts:
 			if not is_instance_valid(p) or p.severed or p.missing or out.size() >= 12:
