@@ -114,7 +114,7 @@ Works today, without new code: windowed, `--duel-bot 2 --duel-party --duel-frien
 | NEW `scripts/duel/party_book.gd` | `static func symbols(all, seed, tier) -> Array`: Telekinesis first, the rest shuffled by seed, so `BotBrain.attack` always has it. Set on `cs.symbols` for training bots only when `opts.party_book` is true |
 | `scripts/ordan/courtyard.gd` | Only if the yard needs a clear lane between the player and the dummy after `join` merges |
 
-Play when alone starts `DuelMatch.start(self, {mode:"bot", foe:"bot", training:true, party:true, players:4, party_book:true, bot_tier:2, arena:<next>, between_s:<duel.between_live_s>})`. The end uses `queue_view.show_standings`, with NEW lines for the countdown and `Skip one`.
+Play when alone starts `DuelMatch.start(self, {mode:"bot", foe:"bot", training:true, party:true, players:4, party_book:true, full_magic:true, bot_tier:2, arena:<next>, between_s:<duel.between_live_s>})`. The end uses `queue_view.show_standings`, with NEW lines for the countdown and `Skip one`.
 
 **The yard must be a `DuelMatch`, not `SpellLab`.** `PartyThrow.eligible` needs `DuelMatch.current` and a party authority; in the lab a throw is only a push.
 
@@ -138,7 +138,8 @@ Accepted only when networked, `party`, `local_slot 0`, and none of ranked, cup, 
 - `CastRecord` attaches as on a dedicated server, for every seat, since `LeagueServer._phase` needs it.
 - No `DuelReplay`, for any seat count. No hitstop and no `Engine.time_scale` (a networked match already avoids both).
 - `DuelWard.set_host_rtt_ms` compensates every remote seat, never seat 0. Today a playing host may compensate seat 1 only.
-- Ward stays usable to the end of the round (Guy's yes for friends' rooms). `_bolt_window` uses `final_test_at_s` for the time left and must use the round's end here. Offline party practice gets the same rule, so practice teaches the real one.
+- The room passes `full_magic: true` (the academy's book, `docs/tech/friends_magic.md`). A hosted room with bots in its seats is refused there today (`Friends.accepts`, the `hosted` line): open it together with this room, and give the bots' casts the same rows.
+- Ward stays usable to the end of the round (Guy's yes for friends' rooms). `DuelMatch.wards_seal()` is the one rule for it; make it say no for `hosted` and `party_book` too. `_bolt_window` uses `final_test_at_s` for the time left and must use the round's end here. Offline party practice gets the same rule, so practice teaches the real one.
 
 **B3. NEW `scripts/duel/league/friends_host.gd`** (`extends LeagueServer`)
 

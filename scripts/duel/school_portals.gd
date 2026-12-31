@@ -17,6 +17,7 @@ const GAP_MIN := 2.85
 const GAP_MAX := 14.0
 const LIMP_M := 0.7   # how far before and behind his middle a thrown man asks for room
 
+signal turned(p: SolidPieces.Piece, end: Vector3)
 signal crossed(slot: int, pair: int, from: Vector3, to: Vector3)
 
 var gates: Array[Dictionary] = []
@@ -280,6 +281,7 @@ func intercept(p: SolidPieces.Piece, cut: Dictionary) -> bool:
 	p.prev_basis = p.basis
 	p.vel = spin * p.vel
 	p.spin_axis = spin * p.spin_axis
+	turned.emit(p, end)
 	_pass(cut.at, end)
 	return true
 

@@ -202,7 +202,7 @@ static func _bolt_window(p: SolidPieces.Piece, part: VoxelPart) -> int:
 		return 0
 	var m := DuelMatch.current
 	var slot := ward.wizard.slot
-	if not is_instance_valid(m) or m.phase != "fight" or m.wizard(slot) != ward.wizard:
+	if not is_instance_valid(m) or (m.phase != "fight" and (m.phase != "final_test" or m.wards_seal())) or m.wizard(slot) != ward.wizard:
 		return 0
 	if not is_instance_valid(p.caster) or p.caster == ward.wizard.f:
 		return 0
@@ -211,7 +211,7 @@ static func _bolt_window(p: SolidPieces.Piece, part: VoxelPart) -> int:
 		return 0
 	if not ward.can_raise() or not ward.covers_dir(p.vel):
 		return 0
-	var left := minf(m.final_test_at_s(), m.round_s()) - m.clock
+	var left := (minf(m.final_test_at_s(), m.round_s()) if m.wards_seal() else m.round_s()) - m.clock
 	return mini(ward.bolt_grace_ticks, maxi(0, floori(left * Engine.physics_ticks_per_second) - 1))
 
 

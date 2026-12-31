@@ -137,6 +137,10 @@ func _pen_up(ci: CasterInput) -> void:
 ## Caller owns mouse capture and invokes this in place of the guest controller.
 ## A local crosshair and camera react immediately. Only the host actually casts.
 func input(ev: InputEvent, ci: CasterInput) -> bool:
+	if ci.has_meta(&"pen_taken"):
+		ci.remove_meta(&"pen_taken")   # (a friends' room: moths took his line on the host, friends_wire.gd)
+		if _pen >= 0:
+			_pen_up(ci)
 	if ev is InputEventMouseMotion:
 		# Author and preview the same calibrated movement. The host receives
 		# normalized pen samples or absolute aim, as before.
@@ -173,7 +177,7 @@ func input(ev: InputEvent, ci: CasterInput) -> bool:
 		var hand := ci.mouse_hand(ev, wand)
 		if ev.pressed:
 			press(hand)
-			if playing and hand == wand and not charged and not ci.charged() and not ci.ward_held() and _pen < 0:
+			if playing and hand == wand and not charged and not ci.charged() and not ci.ward_held() and _pen < 0 and not ci.has_meta(&"corked"):
 				_pen = hand
 				_canvas = ci.get_viewport().get_visible_rect().size
 				_raw_pen = _canvas * 0.5

@@ -569,19 +569,26 @@ func _fight() -> void:
 		replay.record(0.0)
 
 
+## Whether the Wards are sealed for the last seconds. Not where the academy's book is open: there the Ward is the sure
+## answer to a corked wand, so nobody may be left without it. The mana flows twice as fast everywhere.
+func wards_seal() -> bool:
+	return not opts.get("full_magic", false)
+
+
 func _final_test() -> void:
 	for s in opts.players:
 		var cs: Caster = casters[s]
 		if cs != null and is_instance_valid(cs):
 			cs.pool.final_test = true
 		var wd := DuelWard.of(wizard(s))
-		if wd != null:
+		if wd != null and wards_seal():
 			wd.seal(true)
 	_set_phase("final_test")
 	_world("duel_final_bell")
 	_world("music_final_test")
 	_world("academy_ward_flare")
-	_world("palm_runes_seal")
+	if wards_seal():
+		_world("palm_runes_seal")
 
 
 func respawn(slot: int, at: Vector3, yaw: float) -> void:

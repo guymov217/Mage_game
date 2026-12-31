@@ -7,7 +7,8 @@ const Kit := preload("res://tests/duel_c_kit.gd")
 const Room := preload("res://tests/friends_kit.gd")
 const NOTES := {"march": "Animation twice: the furniture gets up", "doors": "Space: in by one door, out by the other",
 	"boots": "Alchemy rune: boots of glass", "moths": "Beasts twice: moths eat a slow drawing",
-	"field": "Levitation twice: a field without weight", "crush": "Gravity twice: everything falls to one point", "cage": "Necromancy twice: a cage of ribs"}
+	"field": "Levitation twice: a field without weight", "crush": "Gravity twice: everything falls to one point", "cage": "Necromancy twice: a cage of ribs",
+	"geyser": "Water raised: a geyser under his boots", "pillar": "Ice raised: a pillar under his boots"}
 var lens: Camera3D
 var note: Label
 var frame := 0
@@ -84,6 +85,11 @@ func _court(label: String, arena: String, o := {}) -> DuelMatch:
 		lens.near = 0.04
 		lens.far = 60.0
 		add_child(lens)
+		var lamp := OmniLight3D.new()      # (the courtyard is at night: a little light goes with whoever films)
+		lamp.light_energy = 0.7
+		lamp.omni_range = 9.0
+		lamp.light_color = Color(1.0, 0.93, 0.82)
+		lens.add_child(lamp)
 		var sheet := CanvasLayer.new()
 		sheet.layer = 90
 		add_child(sheet)
@@ -94,7 +100,7 @@ func _court(label: String, arena: String, o := {}) -> DuelMatch:
 		note.add_theme_constant_override("outline_size", 8)
 		note.position = Vector2(28, 22)
 		sheet.add_child(note)
-	note.text = NOTES.get(label, "")
+	note.text = NOTES.get(label, "") if OS.get_environment("FILM_NOTES") != "" else ""
 	return m
 
 
@@ -138,41 +144,48 @@ func _pieces(m: DuelMatch, near: Vector3) -> Array:
 	return out
 
 
-## The table and the cabinet of one seat get up and come after him. He backs away, stops, and gets the table.
+## Two men exchange shots in front of somebody's table and bookcase. One of them aims past the other, at the furniture
+## behind his back; he goes on drawing, turns round too late, backs away and gets it on the head.
 func _march() -> void:
 	var m := await _court("march", "courtyard", {"players": 2})
 	var set_ := _pieces(m, Vector3(7.75, 0, 0))
 	var mid: Vector3 = (set_[0].global_position + set_[1].global_position) * 0.5
 	var prey := mid + Vector3(-3.0, 0, 0.3)
+	var foe := prey + Vector3(-3.8, 0, 2.0)
 	_far(m, [0, 1])
-	_stand(m, 1, prey, mid)
-	_stand(m, 0, mid + Vector3(-3.6, 0, 3.4), mid)
+	_stand(m, 1, prey, foe)
+	_stand(m, 0, foe, prey)
 	await Kit.steps(self, 90)
-	_shot(mid + Vector3(-3.4, 1.7, -5.4), mid + Vector3(-1.2, 0.9, 0), 52.0, [m.wizard(1).f, set_[0], set_[1]], 0.75)
+	var f := m.wizard(1).f
+	_shot(prey + Vector3(-0.9, 1.6, -4.2), prey + Vector3(0.4, 0.9, 0), 54.0, [f, f, set_[0], set_[1]], 0.7)
 	var home := Room.home(m)
 	_roll(true)
-	await Kit.steps(self, 20)
+	await Kit.steps(self, 12)
+	var first := await Room.cast(self, m, 1, ["fire"], "bolt", foe + Vector3(-1.5, 1.6, 0.9))
+	await Kit.steps(self, 10)
 	var ev := await Room.cast(self, m, 0, ["animation", "animation"], "bolt", mid + Vector3(-0.2, 0.0, 0))
-	print("FILM march cast ", ev != null)
+	print("FILM march casts ", first != null, " ", ev != null)
+	var again := Room.stroke(m, 1, ["fire"], "bolt", {"size": 0.4, "speed": 0.5})
+	if again != null:
+		Room.draw(self, m, 1, again)      # (he answers, his back to it: not waited for)
 	for i in 160:
 		await Kit.steps(self, 1)
 		if home.march != null and not home.march.rows.is_empty():
 			break
 	print("FILM march awake ", home.march.rows.size() if home.march != null else -1)
-	var f := m.wizard(1).f
 	for i in 1400:
-		if i == 110:   # (he has seen enough)
+		if i == 170:   # (something creaks behind him)
+			_face(m, 1, mid)
+		if i > 210 and i < 400 and i % 12 == 0:
 			_walk(m, 1, f.torso.global_position + Vector3(-1, 0, 0.1), mid)
-		if i == 330:
+		if i == 400:
 			_stop(m, 1)
-		if i > 110 and i < 330 and i % 12 == 0:
-			_walk(m, 1, f.torso.global_position + Vector3(-1, 0, 0.1), mid)
-		cam_at = Vector3(f.torso.global_position.x - 0.3, 1.7, mid.z - 5.0)
+		cam_at = Vector3(f.torso.global_position.x - 0.5, 1.6, mid.z - 4.0)
 		await Kit.steps(self, 1)
 		if f.state == "down":
 			print("FILM march down at ", i)
 			break
-	await Kit.steps(self, 230)
+	await Kit.steps(self, 290)
 	_roll(false)
 	await Kit.close(self, m)
 
@@ -261,3 +274,158 @@ func _boots() -> void:
 	await Kit.steps(self, 150)
 	_roll(false)
 	await Kit.close(self, m)
+
+
+# ------------------------------------------------------------------------------------------------ the doubles and what rises
+
+## One man in the open, his foe four steps off, the camera from the side. `near`: beside the furniture.
+func _duo(label: String, near := false) -> DuelMatch:
+	var m := await _court(label, "courtyard", {"players": 2})
+	var at := Vector3(3.4, 0, -1.6)
+	if near:
+		var all := _pieces(m, Vector3(7.75, 0, 0))
+		at = all[0].global_position + Vector3(-1.5, 0, 0.5)
+	_far(m, [])
+	_stand(m, 1, at, at + Vector3(0, 0, 5))
+	_stand(m, 0, at + Vector3(-0.4, 0, 4.6), at)
+	await Kit.steps(self, 90)
+	_shot(at + Vector3(-4.4, 1.9, 1.4), at + Vector3(0, 1.2, 0.4), 52.0, [m.wizard(1).f], 0.6)
+	_roll(true)
+	await Kit.steps(self, 24)
+	return m
+
+
+func _double(label: String, id: String, near := false, watch := 420, form := "bolt") -> void:
+	var m := await _duo(label, near)
+	var f := m.wizard(1).f
+	var at := f.torso.global_position
+	if form == "raise":
+		at.y = 0.0
+	var ev := await Room.cast(self, m, 0, [id, id] if form == "bolt" else [id], form, at)
+	print("FILM ", label, " cast ", ev != null)
+	var top := 0.0
+	for i in watch:
+		await Kit.steps(self, 1)
+		top = maxf(top, f.torso.global_position.y)
+	print("FILM ", label, " top %.2f state %s" % [top, f.state])
+	_roll(false)
+	await Kit.close(self, m)
+
+
+func _crush() -> void:
+	await _double("crush", "gravity", true)
+
+
+func _cage() -> void:
+	await _double("cage", "necromancy")
+
+
+func _field() -> void:
+	await _double("field", "levitation", true)
+
+
+func _geyser() -> void:
+	await _double("geyser", "water", false, 400, "raise")
+
+
+func _pillar() -> void:
+	await _double("pillar", "ice", false, 360, "raise")
+
+
+## He takes his time over a large drawing; the moths come for the light of it.
+func _moths() -> void:
+	var m := await _duo("moths")
+	var f := m.wizard(1).f
+	var st := Room.stroke(m, 1, ["fire"], "bolt", {"size": 0.42, "speed": 0.35})
+	print("FILM moths slow drawing ", st.duration() if st != null else -1.0)
+	var ev := await Room.cast(self, m, 0, ["beasts", "beasts"], "bolt", f.torso.global_position)
+	print("FILM moths cast ", ev != null)
+	if st != null:
+		Room.draw(self, m, 1, st)     # (his own time: not waited for)
+	for i in 480:
+		await Kit.steps(self, 1)
+	_roll(false)
+	await Kit.close(self, m)
+
+
+# ------------------------------------------------------------------------------------------------ on a guest's screen
+
+## The host's room plays unseen and says what it would say over the network; then the guest's own room plays that back and
+## is filmed through his own eyes: doors, glass boots and the table that comes for him.
+func _guest() -> void:
+	var net := {"mode": "net", "foe": "dummy", "dedicated": true, "training": false, "bot_tier": 0, "players": 3, "seed": 21, "arena": "courtyard"}
+	get_viewport().disable_3d = true
+	var m := await Room.room(self, net)
+	var home := Room.home(m)
+	var world := preload("res://scripts/duel/duel_world.gd").new()
+	world.bind(m, true)
+	var pose := preload("res://scripts/duel/duel_pose.gd").new()
+	var tape: Array = []
+	var write := func() -> void:
+		var line := {"clock": m.clock, "rows": var_to_bytes(world.drain())}
+		if tape.size() % 4 == 0:
+			line.pose = var_to_bytes(pose.capture(m, 1))
+		tape.append(line)
+	get_tree().physics_frame.connect(write)
+	var set_ := _pieces(m, Vector3(7.75, 0, 0))
+	var mid: Vector3 = (set_[0].global_position + set_[1].global_position) * 0.5
+	var me := m.wizard(1).f
+	_far(m, [])
+	_stand(m, 1, mid + Vector3(-5.6, 0, 0.4), mid)
+	_stand(m, 0, mid + Vector3(-3.4, 0, 3.6), mid)
+	_stand(m, 2, mid + Vector3(-1.6, 0, -3.4), mid + Vector3(-4, 0, 0))
+	await Kit.steps(self, 80)
+	var begin := tape.size()
+	# Seat 2 puts up a pair and walks through it before his eyes.
+	var d: Node = home.doors(2)
+	var a := mid + Vector3(-1.9, 0, -2.2)
+	var b := mid + Vector3(-1.9, 0, 2.6)
+	print("FILM guest marks ", d.mark(a, Vector3.LEFT, false, m.wizard(2).f), " ", d.mark(b, Vector3.LEFT, false, m.wizard(2).f), " ", d.denied)
+	Room.put(m, 2, a + Vector3(-1.6, 0, 0))
+	await Kit.steps(self, 60)
+	for i in 160:
+		if i % 10 == 0:
+			_walk(m, 2, a + Vector3(1, 0, 0))
+		await Kit.steps(self, 1)
+	_stop(m, 2)
+	# And the table is woken for him.
+	var ev := await Room.cast(self, m, 0, ["animation", "animation"], "bolt", mid)
+	print("FILM guest woken ", ev != null)
+	for i in 1300:
+		m.cams[1].yaw = atan2(mid.x - me.torso.global_position.x, mid.z - me.torso.global_position.z)
+		await Kit.steps(self, 1)
+		if me.state == "down":
+			print("FILM guest down at ", i)
+			break
+	await Kit.steps(self, 200)
+	get_tree().physics_frame.disconnect(write)
+	var dropped: int = m.court.get_node("FriendsWire").dropped
+	await Kit.close(self, m)
+	net.merge({"replica": true, "dedicated": false, "local_slot": 1, "full_magic": true, "party": true, "headless": false, "probe": true}, true)
+	var g := Kit.start(self, net)
+	pose = preload("res://scripts/duel/duel_pose.gd").new()
+	pose.freeze(g, 1)
+	world = preload("res://scripts/duel/duel_world.gd").new()
+	world.bind(g, false)
+	if is_instance_valid(note):
+		note.text = ""
+	cam_at = Vector3.ZERO
+	var good := true
+	var shown := false
+	for i in tape.size():
+		var line: Dictionary = tape[i]
+		if line.has("pose"):
+			var snap: Dictionary = bytes_to_var(line.pose)
+			good = pose.apply(g, snap) and good
+			g.cams[1].yaw = snap.fighters[1].yaw
+			g.cams[1].pitch = snap.fighters[1].pitch
+		good = world.apply(bytes_to_var(line.rows)) and good
+		g.clock = line.clock
+		if i == begin and not shown:
+			shown = true
+			g.cams[1].current = true
+			_roll(true)
+		await Kit.steps(self, 1)
+	print("FILM guest took everything ", good, ", host dropped ", dropped)
+	_roll(false)
+	await Kit.close(self, g)

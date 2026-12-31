@@ -7,7 +7,8 @@ const BOT := {"mode":"bot", "foe":"bot", "party":true, "bot_tier":2, "arena":"la
 const NET := {"mode":"net", "foe":"dummy", "party":true, "dedicated":true, "players":4, "arena":"lake", "full_magic":true}
 ## Only these may ask for it. The lab, the queue, the academy and the story have no business with it.
 const CALLERS := ["res://scripts/duel/duel_entry.gd", "res://scripts/duel/duel_match.gd", "res://scripts/duel/friends_magic.gd",
-	"res://scripts/duel/charge_view.gd"]
+	"res://scripts/duel/charge_view.gd", "res://scripts/duel/duel_pair.gd", "res://scripts/duel/league/league_server.gd",
+	"res://scripts/duel/league/league_client.gd"]
 var t
 
 

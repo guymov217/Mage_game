@@ -6,6 +6,7 @@ var _light: OmniLight3D
 var _caster: Fighter
 var _pieces := {}
 var _stamp := 0
+var faint := false              # for whoever knows which one is real
 
 
 func place(caster: Fighter, point: Vector3, seconds: float) -> void:
@@ -100,6 +101,8 @@ func _copy(source: GeometryInstance3D, center: Vector3) -> void:
 	pose.origin -= center
 	image.transform = pose
 	image.visible = true
+	if faint:
+		image.transparency = 0.62
 	row.seen = _stamp
 	if source.material_override is ShaderMaterial:
 		_skin(source,image,global_position-center)

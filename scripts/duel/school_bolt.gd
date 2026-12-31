@@ -302,6 +302,8 @@ func launch(ev: CastEvent) -> bool:
 				shared["can_link"] = true
 			last_body = p
 			Art.Missile.missile(duel.court, p, s.payload)
+			if friends != null:
+				friends.shot(p, p.caster.slot, s.subject, s.payload)
 	return true
 
 
@@ -320,6 +322,8 @@ func _impact(p: SolidPieces.Piece, hit: Dictionary, shared: Dictionary) -> void:
 	var f: Fighter = hit.fighter
 	if hit.body and (not _live(f) or hit.part.severed or f == p.caster):
 		return
+	if friends != null and not shared.effects.is_empty():
+		friends.landed(p, hit.at if hit.body else hit.at + hit.normal * 0.06, hit.normal, p.school, p.school if shared.double else "")
 	# Offset debris on a hard surface. On a wizard, both glyphs must
 	# ignite, soak or charge the actual skin point of the paid shot.
 	var at: Vector3 = hit.at if hit.body else hit.at + hit.normal * 0.06
@@ -475,6 +479,8 @@ func _impact(p: SolidPieces.Piece, hit: Dictionary, shared: Dictionary) -> void:
 					support=Support.new()
 					add_child(support)
 				impulse+=support.resolve(self,id,p.caster,f,hit.part,at,axis,k,shared.reverse)
+			"perception" when friends != null:
+				friends.vision(id, p.caster, at, true)
 			"perception":
 				if perception==null:
 					perception=preload("res://scripts/duel/double_perception.gd").new()
@@ -667,13 +673,20 @@ func _nearby(id: String, caster: Fighter, at: Vector3, axis: Vector3, k: float) 
 		"beasts":
 			# Time to sidestep. The pursuit does not retarget through cover.
 			Art.mark(duel.court, at, id, float(cfg.echo_s), null, delta / float(cfg.echo_s))
-			_pounce(other, at, pos, dir * strength)
+			if friends != null:
+				friends.later(float(cfg.echo_s), _spring_at.bind(other, at, pos, dir * strength))
+			else:
+				_pounce(other, at, pos, dir * strength)
 			return Vector3.ZERO
 	return dir * strength
 
 
 func _pounce(other: Fighter, from: Vector3, spot: Vector3, wish: Vector3) -> void:
 	await get_tree().create_timer(float(cfg.echo_s), false, true).timeout
+	_spring_at(other, from, spot, wish)
+
+
+func _spring_at(other: Fighter, from: Vector3, spot: Vector3, wish: Vector3) -> void:
 	if _active() and _live(other) and other.torso.global_position.distance_to(spot) < 0.8 and _clear(from, other.torso.global_position):
 		_move(other, wish)
 
@@ -720,6 +733,9 @@ func reveal_images(at: Vector3) -> void:
 
 
 func _perception(id: String, caster: Fighter, at: Vector3, side: Vector3, k: float) -> void:
+	if friends != null:
+		friends.vision(id, caster, at, false)
+		return
 	if not _active() or duel.opts.get("ranked", false) or duel.opts.players != 2 \
 			or not _live(caster) or caster.slot != 0 or k <= 0.0:
 		return

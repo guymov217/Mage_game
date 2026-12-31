@@ -1528,3 +1528,13 @@ test_friends_magic_book
 test_friends_doors
 test_friends_boots
 test_friends_march
+test_friends_singles
+test_friends_doubles
+test_friends_wire
+test_friends_raise
+test_friends_bots
+test_friends_cork
+test_friends_orbit
+test_friends_images
+test_friends_marks
+test_friends_tether

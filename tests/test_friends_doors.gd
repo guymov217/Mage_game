@@ -21,9 +21,14 @@ func _spots(m: DuelMatch, d: Node, n: Vector3, gap: float, skip: Array = []) -> 
 			var b := a + n * gap
 			if skip.any(func(p): return p.distance_to(a) < 3.2 or p.distance_to(b) < 3.2):
 				continue
-			if d._stand(d._floor(a), n) and d._stand(d._floor(b), n) and d._stand(d._floor(a - n * 1.6), n) and d._stand(d._floor(b + n * 1.6), n):
+			if _round(d, a) and _round(d, b) and d._stand(d._floor(a - n * 1.6), n) and d._stand(d._floor(b + n * 1.6), n):
 				return [a, b]
 	return []
+
+
+## Whichever way the door faces (a drawn one faces along its shot).
+func _round(d: Node, at: Vector3) -> bool:
+	return range(8).all(func(i): return d._stand(d._floor(at), Vector3.RIGHT.rotated(Vector3.UP, i * PI / 8.0)))
 
 
 func _aside(m: DuelMatch, keep: Array = []) -> void:
@@ -87,7 +92,7 @@ func test_each_caster_has_his_own_pair_and_anyone_runs_through() -> void:
 
 func _throw(m: DuelMatch, slot: int, v: Vector3) -> void:
 	var f := m.wizard(slot).f
-	Knockback._throw(m.court.knock, f, v, {"tier":4, "dir":v.normalized(), "at":f.torso.global_position, "blast":false, "tk":false})
+	Knockback._throw(m.court.knock, f, v, {"tier":3, "dv":v.length(), "v":v, "dir":v.normalized(), "at":f.torso.global_position, "blast":false, "tk":false})
 
 
 func test_a_thrown_man_flies_out_of_the_other_door() -> void:
@@ -145,6 +150,7 @@ func test_blocked_landing_ward_and_the_double() -> void:
 	var ev := await Room.cast(self, m, 2, ["space", "space"], "bolt", spots[1])
 	t.check(ev != null and ev.spec.payload == "space", "the double is drawn")
 	await Kit.steps(self, 150)
+	print("DOORS the double: cast at %s, gates %s, denied %d" % [spots, d.gates.map(func(g): return g.at), d.denied])
 	t.eq(crossed, [2], "the double takes the one who cast it")
 	d._clear()
 	# His Ward up in the warning: he stays.

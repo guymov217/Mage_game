@@ -14,7 +14,7 @@ func _table(m: DuelMatch, style := "") -> Breakable:
 
 
 ## The caster beside the piece, the prey a few steps before it, everybody else far off.
-func _set(m: DuelMatch, b: Breakable, caster: int, prey: int, gap := 3.4) -> Vector3:
+func _put(m: DuelMatch, b: Breakable, caster: int, prey: int, gap := 3.4) -> Vector3:
 	var front := b.global_basis.z.slide(Vector3.UP).normalized()
 	for w: Wizard in m.court.wizards:
 		Room.put(m, w.slot, m.court.spawns[w.slot].position)
@@ -40,7 +40,7 @@ func test_it_walks_leans_leaps_and_fells_him() -> void:
 	var m := await Room.room(self, {"players":4})
 	var b := _table(m)
 	if t.check(b != null, "the lake has furniture"):
-		await _set(m, b, 3, 1)
+		await _put(m, b, 3, 1)
 		var start := b.global_position
 		if t.check(await _wake(m, 3, b), "it wakes"):
 			var march: Node = Room.home(m).march
@@ -89,7 +89,7 @@ func test_a_step_aside_a_ward_and_a_shot_answer_it() -> void:
 	for answer in ["step", "ward", "shot"]:
 		var m := await Room.room(self, {"seed":12})
 		var b := _table(m)
-		var front := await _set(m, b, 0, 2)
+		var front := await _put(m, b, 0, 2)
 		if t.check(await _wake(m, 0, b), "%s: it wakes" % answer):
 			var march: Node = Room.home(m).march
 			var ends := []
@@ -121,7 +121,7 @@ func test_a_step_aside_a_ward_and_a_shot_answer_it() -> void:
 func test_one_owner_and_back_to_sleep() -> void:
 	var m := await Room.room(self)
 	var b := _table(m)
-	await _set(m, b, 0, 2)
+	await _put(m, b, 0, 2)
 	var home := Room.home(m)
 	t.check(home.wake(b, 0, b.global_position, false), "seat 0 wakes it")
 	t.check(not home.march.wake(b, 1, b.global_position, false) or not home.march.rows.any(func(r): return r.b == b and r.slot == 1), "seat 1 cannot take it while it walks")
@@ -147,7 +147,7 @@ func test_never_at_a_partner() -> void:
 	if b == null:
 		print("MARCH pairs' courts have no furniture")
 	else:
-		await _set(m, b, 0, 1)
+		await _put(m, b, 0, 1)
 		var home := Room.home(m)
 		t.check(home.wake(b, 0, b.global_position, false) and home.march.rows[0].foe.slot >= 2, "past the partner beside it, to a foe")
 	await Kit.close(self, m)

@@ -24,16 +24,20 @@ func _ready() -> void:
 func resolve(id: String, caster: Fighter, f: Fighter, part: VoxelPart, at: Vector3, axis: Vector3, k: float, reverse: bool, serial: int) -> Vector3:
 	if not _lab._active() or not _lab._live(caster) or k<=0.0:
 		return Vector3.ZERO
-	var other: Fighter=_lab._other(caster,at)
+	var other: Fighter=f if f!=null and _lab.friends!=null else _lab._other(caster,at)
 	var strength:=float(_cfg.dv_mps)*k
 	var side:=axis.cross(UP)
 	if id in DELAYED:
 		# One field per school. A second cast replaces the old area rather
 		# than stacking a second control timer under the same wizard.
 		for previous in fields.duplicate():
-			if previous.id==id:
+			if previous.id==id and previous.owner==caster:
 				fields.erase(previous)
-		if fields.size()>=LIMIT:
+		if _lab.friends!=null:
+			var own:=fields.filter(func(r): return r.owner==caster)
+			if own.size()>=int(Tuning.value("party.magic").fields_each):
+				fields.erase(own[0])
+		elif fields.size()>=LIMIT:
 			fields.pop_front()
 		var follow:bool=f!=null and id in ["metal","beasts"]
 		fields.append({"id":id,"owner":caster,"target":other,"at":at,"aim":axis,"k":k,
@@ -93,7 +97,10 @@ func _physics_process(_dt:float) -> void:
 	_next_sample=_duel.clock+0.033
 	for i in range(fields.size()-1,-1,-1):
 		var row:=fields[i]
-		if not _lab._live(row.owner) or not _lab._live(row.target) or _duel.clock-row.begin>=_cfg.max_s:
+		if _lab.friends!=null and not _seek(row):
+			fields.remove_at(i)
+			continue
+		if _lab.friends==null and (not _lab._live(row.owner) or not _lab._live(row.target)) or _duel.clock-row.begin>=_cfg.max_s:
 			fields.remove_at(i)
 			continue
 		_tick(row,_duel.clock-row.begin)
@@ -101,7 +108,28 @@ func _physics_process(_dt:float) -> void:
 		set_physics_process(false)
 
 
+## A friends' room has more than one foe: a field takes the first one who is in it and keeps to him. Until then it waits.
+## False: whoever laid it is out, or the one it had is.
+func _seek(row:Dictionary) -> bool:
+	if not is_instance_valid(row.owner) or not _lab._live(row.owner):
+		return false
+	if row.target!=null and (not is_instance_valid(row.target) or not _lab._live(row.target)):
+		if row.spent or row.follow:
+			return false
+		row.target=null
+	if row.target==null and not row.spent:
+		row.target=_lab.friends.nearest(row.owner.slot,row.at)
+	return true
+
+
 func _tick(row:Dictionary,age:float) -> void:
+	if row.target==null:
+		# Nobody in it yet. The stones still answer, and what strikes once has struck the air.
+		if not row.passed and row.id in ["metal","animation","necromancy","gravity","levitation"]:
+			_props(row,row.at,row.at+row.aim*2.0,age)
+		if age>=0.43 and row.id in ["metal","gravity","animation"]:
+			row.spent=true
+		return
 	var victim:Fighter=row.target
 	var p:=victim.torso.global_position
 	var centre:Vector3=row.at
@@ -203,6 +231,8 @@ func _moths(row:Dictionary,f:Fighter) -> void:
 	if age>=1.0 and row.bite==ci.strokes_begun and _duel.clock-row.warned>=0.5 and not DuelDodge.passing(f):
 		row.spent=true
 		ci.release()
+		if _lab.friends!=null:
+			_lab.friends.told.emit(["pen",f.slot])
 
 
 # Keep the contacted masses in the ordinary world sweep for the whole

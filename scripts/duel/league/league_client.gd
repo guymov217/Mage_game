@@ -40,7 +40,7 @@ func _private_room() -> bool:
 func _same_mode(data: Dictionary) -> bool:
 	return is_same(data.get("teams", false), teams) and is_same(data.get("open_arena", false), open_arena) \
 		and is_same(data.get("doubles", false), doubles) and is_same(data.get("evaluate_maps", false), evaluate_maps) \
-		and is_same(data.get("coop", false), coop) and (not coop or is_same(data.get("difficulty"), difficulty))
+		and is_same(data.get("full_magic", false), full_magic) and is_same(data.get("coop", false), coop) and (not coop or is_same(data.get("difficulty"), difficulty))
 
 
 func open_client(options: Dictionary) -> void:
@@ -267,6 +267,10 @@ func _message(kind: String, data: Variant, sender: int) -> void:
 				if coop:
 					difficulty = data.difficulty
 				party = not coop
+				full_magic = is_same(data.get("full_magic"), true)
+				if full_magic and (coop or open_arena or players > 4):
+					_fail("Server unavailable")
+					return
 				state = "joining"
 				_send_guest({"op": "identity", "v": Arenas.VERSION, "players": players, "teams": teams, "open_arena": open_arena,
 					"coop": coop, "difficulty": difficulty, "handle": "", "look": _look(),
@@ -499,7 +503,7 @@ func _start() -> void:
 		_theme.stop()
 		_theme.queue_free()
 		_theme = null
-	var opts := {"party": party, "teams": teams, "players": players, "arena": arena, "mode": "net", "seed": _options.seed, "ranked": ranked, "evaluate_maps": evaluate_maps, "replica": true,
+	var opts := {"party": party, "teams": teams, "players": players, "arena": arena, "mode": "net", "seed": _options.seed, "ranked": ranked, "evaluate_maps": evaluate_maps, "full_magic": full_magic, "replica": true,
 		"open_arena": open_arena, "room_looks": _room_looks, "wands": _wands.duplicate(), "doubles": doubles, "local_slot": local_seat, "coop": coop, "difficulty": difficulty}
 	if coop:
 		opts.merge({"foe": "coop", "probe": _options.get("probe", false)})

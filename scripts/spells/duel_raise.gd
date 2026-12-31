@@ -23,6 +23,7 @@ var guarding := false
 var ordered  # Local School Lab only. Owns one marked field in place of stand-in cover.
 var coupling  # Other ordered school pairs. A native subject retains its mechanics.
 var retired := false
+var friends: Node  # A friends' room (friends_magic.gd): how long and how often a man may be lifted there.
 
 
 static func play(court: Node3D, ev: CastEvent, director: VfxDirector, base: Dictionary) -> SpellFx:
@@ -78,6 +79,7 @@ static func spawn(parent: Node3D, s: SpellSpec, tip: Vector3, at: Vector3, d: Vf
 	live.fx = effect
 	live.caster = owner_f
 	live.trial = bool(base.get("draw_only", false))
+	live.friends = parent.get_node_or_null("FriendsMagic")
 	live.guarding = reverse and s.subject == "blades"
 	live.blade_at = effect.at
 	if is_instance_valid(owner_f):
@@ -260,18 +262,24 @@ func _riders(dt: float) -> void:
 				lifted[id] = true
 				_lift(f, fx.height * fx.FPS / float(fx.top_f - fx.rise_f))
 		elif mode.get("mode") == "updraft":
+			if friends != null:
+				if friends.carried(f, dt):
+					_lift(f, float(Tuning.value("party.magic").raise.wind_mps), float(mode.accel) * dt * 2.0)
+				continue
 			_lift(f, float(mode.v_up), float(mode.accel) * dt)
 		elif mode.get("mode") == "push" and not lifted.has(id):
 			if fx.f < fx.rise_f + int(mode.after_f):
 				continue
 			lifted[id] = true
-			_lift(f, float(mode.v_up))
+			if friends != null and not friends.thrown_up(f):
+				continue
+			_lift(f, float(mode.v_up) if friends == null else float(Tuning.value("party.magic").raise.geyser_mps))
 		if not seen.has(id):
 			seen[id] = true
 			if coupling != null:
 				coupling.rider(f)
 			var hit: Dictionary = RaiseData.dict("raise.lab").hit_J
-			if hit.has(fx.school):
+			if hit.has(fx.school) and not (friends != null and is_instance_valid(caster) and SpellHits.teammate(caster.slot, f)):
 				_hit(f, float(hit[fx.school]) * spec.power, Vector3.UP, contacts.get(id, {}))
 
 

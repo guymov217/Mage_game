@@ -327,7 +327,7 @@ func _restore(m: DuelMatch, s: int, data: Dictionary) -> void:
 	cs.pool.mana = data.mana
 	cs.pool.focus = data.focus
 	cs.pool.drawing = data.drawing
-	cs.pool.final_test = data.sealed
+	cs.pool.final_test = data.sealed or (m.phase == "final_test" and not m.wards_seal())
 	cs.preview = {}
 	if s == _local_slot and data.drawing and data.get("ink") is Vector3 and data.ink.is_finite():
 		# A hatched segment is drawn per few screen pixels. Always bound the

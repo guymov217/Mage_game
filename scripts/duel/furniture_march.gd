@@ -19,12 +19,11 @@ var duel: DuelMatch
 var home: Node                 # friends_magic.gd
 var cfg: Dictionary
 var rows: Array[Dictionary] = []
-var _parent: Node
+var guest := false             # a picture of the host's (friends_wire.gd): it walks as told, meets nobody and decides nothing
 
 
 func _ready() -> void:
 	cfg = Tuning.value("party.march")
-	_parent = duel.court
 	set_physics_process(false)
 
 
@@ -90,10 +89,67 @@ func _wake(b: Breakable, slot: int, foe: Fighter) -> void:
 	Art.mark(duel.court, b.global_position + UP * 0.9, "animation", float(cfg.shake_s), b)
 	_say(b, "chop", 0.7)
 	woke.emit(b, slot, foe.slot)
+	_tell(row)
+	set_physics_process(true)
+
+
+## One row of the wire (friends_wire.gd): how `b`, prop number `index`, walks or where it sleeps.
+func wire(b: Breakable, index: int) -> Array:
+	for row in rows:
+		if row.b == b:
+			var line: Vector3 = row.to if row.phase == "hop" else row.way
+			return ["march", index, PHASES.find(row.phase), row.from if row.phase in ["hop", "leap"] else row.foot, wrapf(row.yaw, -PI, PI), line,
+				(row.foe as Fighter).slot if is_instance_valid(row.foe) else 99, int(row.hops)]
+	return ["march", index, -1, b.global_position, wrapf(b.global_rotation.y, -PI, PI), Vector3.ZERO, 99, 0]
+
+
+func _tell(row: Dictionary) -> void:
+	if not guest:
+		home.tell_march(row.b)
+
+
+## A guest's: `b` does what the host's does from here on. `book`: the once-a-second word, which starts what is missing and
+## ends what is over, and leaves alone what walks already.
+func told(b: Breakable, a: Array, book := false) -> void:
+	var at := -1
+	for i in rows.size():
+		if rows[i].b == b:
+			at = i
+	if a[2] < 0:
+		if at >= 0:
+			rows.remove_at(at)
+		if not b.broken:
+			b.set_meta(&"walked", true)
+			b.global_transform = Transform3D(Basis(UP, float(a[4])), a[3])
+			PhysicsServer3D.body_set_mode(b.get_rid(), PhysicsServer3D.BODY_MODE_STATIC)
+		return
+	if b.broken or (book and at >= 0):
+		return
+	var row: Dictionary = rows[at] if at >= 0 else {"b": b, "slot": -1, "kg": 0.0, "end": INF}
+	var phase: String = PHASES[a[2]]
+	if at < 0:
+		rows.append(row)
+		b.set_meta(&"walked", true)
+		PhysicsServer3D.body_set_mode(b.get_rid(), PhysicsServer3D.BODY_MODE_KINEMATIC)
+	elif row.phase == "hop" or row.phase == "leap":
+		_land(row, 1.0 if row.phase == "leap" else 0.5)
+	row.merge({"phase": phase, "t": 0.0, "foot": a[3], "from": a[3], "to": a[5] if phase == "hop" else a[3], "yaw": a[4],
+		"way": a[5] if phase in ["lean", "leap"] else Vector3.ZERO, "hops": a[7], "foe": duel.wizard(a[6]).f if a[6] != 99 else null}, true)
+	match phase:
+		"shake": _say(b, "chop", 0.7)
+		"lean": _say(b, "chop", 0.55)
+		"leap": _say(b, "whoosh", 0.8)
 	set_physics_process(true)
 
 
 func _physics_process(dt: float) -> void:
+	if guest:
+		for row in rows.duplicate():
+			if not is_instance_valid(row.b) or (row.b as Breakable).broken:
+				rows.erase(row)
+			else:
+				_picture(row, dt)
+		return
 	if not home.playing():
 		for row in rows:
 			_still(row)
@@ -113,6 +169,36 @@ func _physics_process(dt: float) -> void:
 func _go(row: Dictionary, phase: String) -> void:
 	row.phase = phase
 	row.t = 0.0
+	_tell(row)
+
+
+## The same motion with nothing decided: each phase runs to its end and waits there for the next word.
+func _picture(row: Dictionary, dt: float) -> void:
+	row.t = float(row.t) + dt
+	var phase: String = row.phase
+	if phase in ["shake", "rest"]:
+		_face(row, row.foe if is_instance_valid(row.foe) else null, dt)
+	var u := minf(1.0, float(row.t) / float(cfg[phase + "_s"]))
+	if phase == "hop":
+		row.foot = (row.from as Vector3).lerp(row.to, u)
+	elif phase == "leap":
+		row.foot = (row.from as Vector3) + (row.way as Vector3) * float(cfg.leap_mps) * float(cfg.leap_s) * u
+	var pose := _pose(phase, float(row.t), u, int(row.hops))
+	_place(row, Vector2(pose.x, pose.y), pose.z)
+
+
+## How it holds itself: forward tilt, sideways tilt, height, for a share `u` of its phase.
+func _pose(phase: String, t: float, u: float, hops: int) -> Vector3:
+	match phase:
+		"shake":
+			return Vector3(0.03, 0.07 * sin(t * 62.0) * maxf(0.25, 1.0 - u), 0.0)
+		"hop":   # (it walks as a table must: over one pair of legs, then over the other)
+			return Vector3(-0.10 * cos(u * PI), (0.14 if hops % 2 == 0 else -0.14) * sin(u * PI), sin(u * PI) * float(cfg.hop_up))
+		"lean":   # (its front goes up and back)
+			return Vector3(-0.34 * smoothstep(0.0, 1.0, u), 0.03 * sin(t * 50.0), 0.0)
+		"leap":
+			return Vector3(0.55 * u, 0.0, sin(u * PI) * float(cfg.leap_up))
+	return Vector3.ZERO
 
 
 func _step(row: Dictionary, dt: float) -> void:
@@ -123,13 +209,12 @@ func _step(row: Dictionary, dt: float) -> void:
 	if foe == null or not foe.alive or duel.is_out(foe.slot):
 		foe = _nearest(row.slot, row.foot)
 		row.foe = foe
-	var tilt := Vector2.ZERO        # forward, sideways
-	var lift := 0.0
-	match String(row.phase):
+	var was: String = row.phase
+	var u := minf(1.0, t / float(cfg[was + "_s"]))
+	var hops := int(row.hops)
+	match was:
 		"shake":
 			_face(row, foe, dt)
-			var k := 1.0 - t / float(cfg.shake_s)
-			tilt = Vector2(0.03, 0.07 * sin(t * 62.0) * maxf(0.25, k))
 			if t >= float(cfg.shake_s):
 				_go(row, "rest")
 		"rest":
@@ -148,29 +233,20 @@ func _step(row: Dictionary, dt: float) -> void:
 				elif _pick(row, gap):
 					_go(row, "hop")
 		"hop":
-			var u := minf(1.0, t / float(cfg.hop_s))
 			row.foot = (row.from as Vector3).lerp(row.to, u)
-			lift = sin(u * PI) * float(cfg.hop_up)
-			# It walks as a table must: over one pair of legs, then over the other.
-			tilt = Vector2(-0.10 * cos(u * PI), (0.14 if int(row.hops) % 2 == 0 else -0.14) * sin(u * PI))
 			if u >= 1.0:
 				row.hops = int(row.hops) + 1
 				_land(row, 0.5)
 				_go(row, "rest")
 		"lean":
-			# (its front goes up and back; the line is fixed since the lean began)
-			var k := smoothstep(0.0, 1.0, minf(1.0, t / float(cfg.lean_s)))
-			tilt = Vector2(-0.34 * k, 0.03 * sin(t * 50.0))
+			# (the line is fixed since the lean began)
 			if t >= float(cfg.lean_s):
 				row.from = row.foot
 				_go(row, "leap")
 				_say(b, "whoosh", 0.8)
 		"leap":
-			var u := minf(1.0, t / float(cfg.leap_s))
 			var next: Vector3 = (row.from as Vector3) + (row.way as Vector3) * float(cfg.leap_mps) * float(cfg.leap_s) * u
 			var step := next - (row.foot as Vector3)
-			lift = sin(u * PI) * float(cfg.leap_up)
-			tilt = Vector2(0.55 * u, 0.0)
 			var man := _man(row, step)
 			if not man.is_empty():
 				_meet(row, man)
@@ -186,7 +262,10 @@ func _step(row: Dictionary, dt: float) -> void:
 				_go(row, "rest")
 				if b.broken:
 					return
-	_place(row, tilt, lift)
+	var pose := _pose(was, t, u, hops)
+	if row.phase != was:
+		pose = Vector3.ZERO if was != "lean" else pose
+	_place(row, Vector2(pose.x, pose.y), pose.z)
 
 
 ## It turns its front to him no faster than it can: a man who runs round it gains time.
@@ -312,6 +391,7 @@ func _sleep(row: Dictionary) -> void:
 	_place(row, Vector2.ZERO, 0.0)
 	_still(row)
 	rows.erase(row)
+	_tell(row)
 	ended.emit(row.b, "asleep")
 
 
