@@ -50,7 +50,7 @@ func test_he_leaves_the_standing_pose_and_flies_the_same_way() -> void:
 		t.check(absf(b.top - a.top) < 0.12, "%s: as high as before (%.2f, %.2f)" % [what, b.top, a.top])
 		t.check(not a.down.is_empty() and not b.down.is_empty() and ((a.down.com - b.down.com) as Vector3).slide(UP).length() < 0.35, "%s: down in the same place (%s, %s)" % [what, str(b.down), str(a.down)])
 		t.check(absi(int(a.down.get("i", 0)) - int(b.down.get("i", 999))) <= 14, "%s: down at the same time (%s, %s steps)" % [what, str(b.down.get("i")), str(a.down.get("i"))])
-		t.check(b.lost <= a.lost + 3, "%s: no wound more than before (%d, %d)" % [what, b.lost, a.lost])
+		t.check(absi(b.lost - a.lost) <= 3, "%s: the wound of it is what it was (%d, %d)" % [what, b.lost, a.lost])
 		t.check(b.state == a.state, "%s: on his feet, or knocked down, as he was (%s, %s)" % [what, b.state, a.state])
 		if a.state == "stand":
 			t.check(b.upright > 0.9, "%s: upright after it (%.2f)" % [what, b.upright])
@@ -182,6 +182,62 @@ func test_a_knockdown_push_gets_up_as_before() -> void:
 	print("AIR push up ", up, " far ", far)
 	t.check(absi(up[0] - up[1]) <= 40, "he is up when he was (%s steps)" % str(up))
 	t.check(absf(far[0] - far[1]) < 0.6, "as far as he went (%s m)" % str(far))
+
+
+## Pushed over from behind he lies on his arms: he gets up all the same, whichever way he lies.
+func test_pushed_over_from_behind_he_gets_up() -> void:
+	for e: Array in [[240.0, 0.3, 7], [240.0, 0.3, 42], [340.0, 0.4, 7], [340.0, 0.4, 300]]:
+		await open({"headless": true, "seed": e[2]})
+		AirBody.on = true
+		await put(Vector3(-2.0, 0, 2.6), PI * 0.5)
+		Knockback.push_only(f, e[0], Vector3(1, e[1], 0), f.torso.global_position, "air")
+		var last := 0
+		for i in 480:
+			await get_tree().physics_frame
+			if f.state != "stand":
+				last = i
+		t.check(last > 60 and last < 420, "%d N s, seed %d: on his feet again after %d steps" % [int(e[0]), e[2], last])
+		t.check(f.air._pairs.is_empty(), "and his arms meet his body again")
+		await _shut()
+
+
+## Telekinesis leaves him loose, in a duel as in a social room; air does not (they never look alike).
+func test_thrown_by_telekinesis_he_hangs_loose() -> void:
+	for school: String in ["telekinesis", "air"]:
+		await _stand()
+		await put(Vector3(-2.0, 0, 2.6), PI * -0.5)
+		Knockback.push_only(f, 340.0, Vector3(1, 0.1, 0), f.torso.global_position, school)
+		var k := 0.0
+		var off := 0
+		for i in 160:
+			await get_tree().physics_frame
+			k = maxf(k, f.air.k)
+			off += int(f.torso.global_position.y - f.ground_level > 0.6 and f.state == "down")
+		t.check(off > 10, "%s took him off the floor" % school)
+		t.check(k == 0.0 if school == "telekinesis" else k > 0.9, "%s: %s (%.2f)" % [school, "his limbs hang" if school == "telekinesis" else "he kicks", k])
+		await _shut()
+
+
+## With a spell in his hand the wand stays on its mark up there as it did.
+func test_the_wand_stays_on_its_mark_in_the_air() -> void:
+	var off := [0.0, 0.0]
+	for on: bool in [false, true]:
+		await open({"headless": true})
+		AirBody.on = on
+		await put(Vector3(-2.0, 0, 2.6), PI * 0.5)
+		var ci: CasterInput = m.inputs[1]
+		var n := [0]
+		await throw("spring", Vector3.ZERO, 165, func(i: int) -> void:
+			if i == 30:
+				ci.press(ci.wand_hand())
+			if i >= 55 and who.aim_point != null:
+				var wand: Node3D = f.weapons[who.wand_side()]
+				off[int(on)] += wand.global_basis.y.normalized().angle_to((who.aim_point as Vector3) - wand.global_position)
+				n[0] += 1)
+		off[int(on)] /= maxf(1.0, n[0])
+		t.check(n[0] > 80, "the stroke is held (%d steps)" % n[0])
+		await _shut()
+	t.check(off[1] < off[0] + 0.05, "%.2f rad off its mark on the way, it was %.2f" % [off[1], off[0]])
 
 
 ## Four men in the air cost what four men standing do, near enough.

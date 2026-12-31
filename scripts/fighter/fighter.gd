@@ -3718,6 +3718,8 @@ func _land_hard(speed: float) -> void:
 			targets.append(low)
 	for q in targets:
 		var at: Vector3 = q.global_position - Vector3(0, q.half_ext.y * 0.9, 0)
+		if air != null and air.sole(q) != null:
+			at = air.sole(q)
 		# (The blow is driven down into the sand, which holds him: the hurt without a bounce.)
 		var res: Dictionary = apply_hit(q, {"impulse": J / targets.size(), "type": "blunt", "hardness": 0.8, "sharpness": 0.0, "point": at, "dir": Vector3.DOWN, "heavy": 0.2, "crush": minf(0.08, 0.002 * J), "fall": true})
 		if Combat.current:
@@ -4902,7 +4904,7 @@ func control(dt: float, inp_in: Dictionary) -> void:
 	var jolted := time - jolt_t < JOLT_GRACE or stagger > 0.25 or grabbed_by != null or torso.linear_velocity.length() > 5.0 or (has_meta("rolled_by") and is_instance_valid(get_meta("rolled_by"))) or (has_meta("beast_hold") and is_instance_valid(get_meta("beast_hold")))
 	var tipped := tilt_t > (0.45 if fresh else 0.2) or (tilt > 1.5 and (not fresh or tilt_t > 0.25))
 	if tipped and air != null and air.holds():
-		tipped = false
+		tipped = air.lost_it(t_rot)
 	if state == "stand" and ((tipped and (jolted or tilt_t > 2.5)) or not can_stand()):
 		fall(1.8 if can_stand() else 99.0, true)
 	if state == "down":
