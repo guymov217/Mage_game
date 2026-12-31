@@ -383,7 +383,8 @@ func test_his_hat_comes_down_on_him() -> void:
 			var hat: RigidBody3D = m.wizard(1).hat.body_
 			var mask := hat.collision_mask
 			t.check(await until(4 * HZ, func(): return told.has("hat_on_him")), "it lands on him, it does not fall through him")
-			t.check(await until(5 * HZ, func(): return not is_instance_valid(c) or not c.busy()), "then it is over")
+			var cast := weakref(c)
+			t.check(await until(5 * HZ, func(): return cast.get_ref() == null or not cast.get_ref().busy()), "then it is over")
 			t.check(is_instance_valid(hat) and hat.collision_mask & VoxelPart.LAYER_BODY == 0 and mask == 0, "and a loose hat props nobody up")
 			t.check(f.alive, "a small joke")
 	await Kit.close(self, m)

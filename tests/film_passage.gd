@@ -5,6 +5,7 @@ extends "res://tests/pair_duel_kit.gd"
 ##   VIEW=side|wide|down|close|floor|roof|own    one take, "CUT in/out" are the frames ffmpeg keeps (with --write-movie)
 ##   STILLS=dir AT=0.1,0.5,.. EYES=side,wide,..   no film: the world stops at each time (s after the opening) and every eye takes a picture
 ##   ACT=leg: after the landing he gets up and walks on the leg he has left; the eye goes with him (VIEW=side|leg, FROM=pass: roll only from there)
+##   GO=1                                       on his feet again he walks on
 ##   DO=dash|ward|lift|arcane                    what the victim, or somebody, does about it
 var m: DuelMatch
 var eyes: Camera3D
@@ -131,6 +132,8 @@ func _physics_process(dt: float) -> void:
 	var f := m.wizard(1).f
 	if not is_instance_valid(f) or not f.alive:
 		return
+	if _env("GO", "") != "" and seen.has("landed") and f.state == "stand":
+		stick = Vector2(0, -1)       # (on his feet again he goes on: how he goes is the end of the picture)
 	m.inputs[1].move_axis = stick
 	aim_at(m, gaze if gaze.is_finite() else m.wizard(0).f.torso.global_position, 1)
 	var u := pairs_of(m)
