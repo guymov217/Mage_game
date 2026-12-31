@@ -208,14 +208,18 @@ static func build(symbol: String, v: Array = [0.0, 0.0, 0.0, 0.0], style: Dictio
 			else:
 				_line(out[out.size() - 1], barb_end, out, 14)
 		"X":
-			# a weight that holds: down the shaft, up round the left arm, back over the foot to the end of the right one. (Until
-			# 25 December this was an X in one line, down, up, down: what is left of an M when a leg is lost, glyph_reading.md A16.)
+			# an anchor: down the shaft, up round the left arm, and across the shaft a little higher to the end of the right one, so
+			# that no part of the line is drawn twice. (Until 25 December this was an X in one line, down, up, down: what is left of
+			# an M when a leg is lost, glyph_reading.md A16.)
 			var r := 0.45 + 0.04 * a
-			var arm := 12.0 + 8.0 * b
+			var tip := 0.2 + 0.05 * b
 			var foot := Vector2(0.5, 1.0)
+			var cross := 0.85 + 0.03 * d
 			_line(Vector2(0.5 + 0.03 * c, 0.0), foot, out, 40)
-			_arc(foot - Vector2(0, r), r, r, 90.0, 180.0 - arm, out, 14)
-			_arc(foot - Vector2(0, r), r, r, 180.0 - arm, arm + 6.0 * d, out, 40)
+			_arc(foot - Vector2(0, r), r, r, 90.0, 180.0 - rad_to_deg(tip), out, 18)
+			var left := out[out.size() - 1]
+			var right := Vector2(1.0 - left.x, left.y)
+			_bez2(left, Vector2(0.5, 2.0 * cross - left.y), right, out, 40)
 		"two_bars":
 			# two steps down, left to right, every corner square: from one place to another. (Until 25 December this was two
 			# bars and the line between them, an N: an M whose first or last leg was lost, docs/tech/glyph_reading.md A16.)

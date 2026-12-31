@@ -37,6 +37,8 @@ var _league_address := ""
 const Exam = preload("res://scripts/ordan/hub/exam_board.gd")
 const ChapterDuel := preload("res://scripts/ordan/hub/chapter_duel.gd")
 const Vision = preload("res://scripts/ordan/vision.gd")
+const NameSpot := preload("res://scripts/ordan/name_spot.gd")
+const ClassGuide := preload("res://scripts/ordan/hub/class_guide.gd")
 var class_guide: Control           # the objective line on the screen (class_guide.gd)
 const Path := preload("res://scripts/ordan/hub/academy_path.gd")
 const Guide := preload("res://scripts/ordan/hub/academy_guide.gd")
@@ -530,12 +532,29 @@ func _process(_dt: float) -> void:
 		ui.show_prompt(String(guide.step.title), "E", focus.who, "story")
 	else:
 		ui.show_prompt(focus.prompt_verb(), "F" if focus.verb == "Enter the duel" else "E", focus.who, signs.sort_of(focus) if is_instance_valid(signs) else "")
+	_place_prompt.call_deferred(_dt)   # (once the camera has moved)
 	# The queue seal (top-right) while queued.
 	if hub.queued != "":
 		var full := Tuning.f("hub.queue_cup_s") * float(Tuning.i("hub.queue_cups"))
 		ui.show_seal(true, clampf(hub.queue_t / full, 0.0, 1.0), hub.found)
 	else:
 		ui.show_seal(false)
+
+
+## The prompt stands beside whoever or whatever it belongs to (the first lesson's: beside the player), never on his own back.
+func _place_prompt(dt: float) -> void:
+	var hub := scene as AcademyHub if is_instance_valid(scene) else null
+	if hub == null or ui.prompt == null or hub.wizard == null or not is_instance_valid(hub.magister):
+		return
+	var me := NameSpot.body_box(hub.magister, hub.wizard)
+	var item := focus.screen_box(hub.magister) if is_instance_valid(focus) else me
+	if not item.has_area():
+		return
+	var blocked: Array[Rect2] = [me]
+	if is_instance_valid(class_guide) and class_guide.is_visible_in_tree():
+		blocked.append(class_guide.said_box)
+		blocked.append(Rect2(class_guide.corner + ClassGuide.CARD.position * class_guide.scale_ui, ClassGuide.CARD.size * class_guide.scale_ui))
+	ui.place_prompt(item, blocked, dt)
 
 
 # ================================================================================================ into a duel and back

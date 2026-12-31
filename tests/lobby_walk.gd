@@ -51,6 +51,7 @@ func _task() -> void:
 	_say("the compass leads to the one who asks", there)
 	await _pause(0.5)
 	await _shot("the_one_who_asks")
+	_say("what he offers stands beside him", _beside())
 	hit_key(KEY_E)
 	await _pause(2.6)
 	var offer := campaign.overlay as Offer
@@ -67,6 +68,16 @@ func _people(hub: AcademyHub) -> Node:
 		life.name = "evening_classes"
 		hub.add_child(life)
 	return life
+
+
+## The prompt is by the person it belongs to and clear of the player's own back.
+func _beside() -> bool:
+	var hub := campaign.scene as AcademyHub
+	if campaign.ui.prompt == null or campaign.focus == null:
+		return false
+	var box: Rect2 = campaign.ui.prompt.get_global_rect()
+	return not box.intersects(preload("res://scripts/ordan/name_spot.gd").body_box(hub.magister, hub.wizard)) \
+		and box.grow(campaign.ui.vsize().x * 0.12).intersects(campaign.focus.screen_box(hub.magister))
 
 
 func _gap(p: Node3D) -> float:
@@ -87,6 +98,7 @@ func _into(p: AcademyPerson, film_it := true) -> void:
 		if gap < 0.75:
 			touching += 1.0 / Engine.physics_ticks_per_second
 			if film_it and touching > 1.0 and touching < 1.02:
+				_say("the porter's words stand beside him", _beside())
 				await _shot("against_a_person")
 		await get_tree().physics_frame
 	_key(KEY_W, false)

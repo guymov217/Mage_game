@@ -812,7 +812,8 @@ the ring) and `beam_cue` lets go a reaction time (median 0.22 s) after the ring 
 Guy drew Fire and Space came out. An M whose first or last leg is lost (the button pressed late or let go early) is an N, and Space was an N.
 
 - **Four signs are drawn anew.** Space (`two_bars`) is two stairs, Gravity (`X`) an anchor, Beasts (`claws`) a head with two horns, Size (`less_than`) a
-  small bow over a big one. The ids stay: saves, pair tables and tests carry them. All are one stroke without going back over a line.
+  small bow over a big one. The ids stay: saves, pair tables and tests carry them. All are one stroke without going back over a line
+  (`test_one_stroke_glyphs`): the anchor goes down the shaft, up its left arm, and back across the shaft a little above the foot.
 - **The seven of Animation stands steeper** (its foot at 0.66 of the bar, it was 0.38): Lightning is that seven and a bar, and lost its bar to the flick.
 - **What a line is made of.** `GlyphStructure` also counts strokes up and down, strokes left and right and crossings, and measures the gap, the turning and the
   aspect. `data/glyph_profiles.json` holds the range of each for every sign, one row for each way it may be drawn (the older plus, T, Y and eye stay

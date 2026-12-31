@@ -1,7 +1,7 @@
 class_name HubUI
 extends CanvasLayer
 ## What the academy shows on the screen (docs/style/hud_hub.md B1 "calm", B3, B6, B7, B8): nothing while nothing is needed.
-##   prompt   the device's key cap and one verb beside what you can use ("[E] Open the book"), low and off the centre box
+##   prompt   the device's key cap and one verb ("[E] Open the book") beside the person or the thing it belongs to
 ##   card     a plaque card: parchment on slate with a brass hairline, the Loc title and a line or two, in the lower left
 ##   book     the player's own spellbook
 ##   pause    the only flat menu: a dark scrim over the live world, a parchment column in the left third, brass focus
@@ -41,6 +41,8 @@ var paused := false
 var menu := "main"               # main, settings, language, forfeit
 var items: Array = []            # [id, label] of the pause column
 var _prompt_key := ""
+var _prompt_side := -1           # beside(): the side of the thing it is on now, and where it is on its way there
+var _prompt_off := Vector2.INF
 var _card_key := ""
 var _seal_k := 0.0
 var _seal_found := false
@@ -123,6 +125,8 @@ func show_prompt(verb: String, key := "E", who := "", sort := "") -> void:
 	if prompt != null:
 		prompt.queue_free()
 		prompt = null
+	_prompt_side = -1
+	_prompt_off = Vector2.INF
 	if verb == "":
 		return
 	var row := HBoxContainer.new()
@@ -147,12 +151,55 @@ func show_prompt(verb: String, key := "E", who := "", sort := "") -> void:
 	display.modulate.a = 0.0      # until it is in its place: never a frame in the corner
 	add_child(display)
 	prompt = display
-	# Below the centre box (the middle 40%), a little right of the middle: beside the thing, never over the crosshair.
+	# Low in the middle until place_prompt() says whose it is.
 	await get_tree().process_frame
 	if is_instance_valid(display):
-		var vs := vsize()
-		display.position = Vector2(vs.x * 0.5 - display.size.x * 0.5, vs.y * 0.72)
+		if _prompt_off == Vector2.INF:
+			var vs := vsize()
+			display.position = Vector2(vs.x * 0.5 - display.size.x * 0.5, vs.y * 0.72)
 		display.modulate.a = 1.0
+
+
+## Sets the prompt beside `item`, the person or the thing on the screen that it belongs to, clear of everything in `blocked`:
+## the player's own body, what somebody is saying, the compass. Asked every frame; it glides to its place.
+func place_prompt(item: Rect2, blocked: Array[Rect2], dt: float) -> void:
+	if prompt == null or not is_instance_valid(prompt):
+		return
+	var box := prompt.get_combined_minimum_size()
+	var spot := beside(item, box, vsize(), blocked, Tuning.f("hub.prompt_gap_px") * k(), _prompt_side)
+	_prompt_side = spot.side
+	var off: Vector2 = spot.at - item.get_center()
+	_prompt_off = off if _prompt_off == Vector2.INF else _prompt_off.lerp(off, 1.0 - exp(-dt / Tuning.f("hub.prompt_glide_s")))
+	prompt.position = (item.get_center() + _prompt_off).round()
+
+
+## Where a box of `size` stands beside `item`: {at, side: 0 right | 1 left | 2 above}. Each side moves out until it is clear of
+## `blocked`; the nearest one wins, and the one it is on now (`was`) keeps it unless another is much nearer.
+static func beside(item: Rect2, size: Vector2, view: Vector2, blocked: Array[Rect2], gap: float, was := -1) -> Dictionary:
+	var room := Rect2(Vector2(gap, gap), (view - Vector2(gap, gap) * 2.0).max(size))
+	var shoulder := clampf(item.position.y + item.size.y * 0.3 - size.y * 0.5, room.position.y, room.end.y - size.y)
+	var starts := [Vector2(item.end.x + gap, shoulder), Vector2(item.position.x - gap - size.x, shoulder),
+		Vector2(item.get_center().x - size.x * 0.5, item.position.y - gap - size.y)]
+	var steps := [Vector2.RIGHT, Vector2.LEFT, Vector2.UP]
+	var best := {"at": starts[0], "side": 0}
+	var least := INF
+	for side in 3:
+		var at: Vector2 = starts[side]
+		for turn in blocked.size():   # (pushed out of one it may land in another)
+			for b in blocked:
+				if b.has_area() and b.intersects(Rect2(at, size)):
+					match side:
+						0: at.x = b.end.x + gap
+						1: at.x = b.position.x - gap - size.x
+						2: at.y = b.position.y - gap - size.y
+		var inside := at.clamp(room.position, room.end - size)
+		var cost := at.distance_to(starts[side]) + 4.0 * at.distance_to(inside) + (0.0 if side < 2 else size.y * 2.0) - (size.y * 2.0 if side == was else 0.0)
+		for b in blocked:
+			cost += 0.05 * b.intersection(Rect2(inside, size)).get_area()
+		if cost < least:
+			least = cost
+			best = {"at": inside, "side": side}
+	return best
 
 
 ## The book clears the prompt on entry. On return, follow the same filtered
@@ -166,7 +213,7 @@ func _lectern(row: HBoxContainer) -> Control:
 	var clue: String = scrolls.CLUES[group[page.y]]
 	# On a gamepad A opens this book and B closes it.
 	var path := ("" if pad else "B  ›  ") + Loc.t("Ink scrolls") + "   ·   " + Loc.t(clue)
-	var hint := _label(path, Tuning.f("hub.prompt_px"), Color(1, 0.86, 0.56), true, vsize().x * 0.82)
+	var hint := _label(path, Tuning.f("hub.prompt_px"), Color(1, 0.86, 0.56), true, vsize().x * 0.4)
 	hint.name = "InkHint"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
