@@ -5051,33 +5051,9 @@
       "raise",
       "imbue"
     ],
-    "bot": [
-      {
-        "form": "bolt",
-        "when": [
-          "cornered",
-          "no_ward"
-        ],
-        "why": "Throw the hooked rival and the skeleton into cover."
-      },
-      {
-        "form": "rune",
-        "when": [
-          "runs",
-          "on_floor",
-          "no_ward"
-        ],
-        "why": "Snag a runner beside a pillar."
-      },
-      {
-        "form": "nova",
-        "when": [
-          "close",
-          "no_ward"
-        ],
-        "why": "Turn a rush into a short shove."
-      }
-    ]
+    "bot": [{"form": "bolt", "when": ["cornered", "no_ward"], "why": "Throw him across the room into the wall."},
+      {"form": "rune", "when": ["runs", "on_floor", "no_ward"], "why": "Hold a runner to the hip and throw him along the arrow."},
+      {"form": "nova", "when": ["close", "no_ward"], "why": "A hand for each man in the rush."}]
   },
   "necromancy+blades": {
     "script": "res://scripts/duel/pairs/bone_carrier.gd",

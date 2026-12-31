@@ -1,4 +1,5 @@
 extends "res://tests/hurl_hand_kit.gd"
+const Stuff := preload("res://tests/room_stuff.gd")
 const BATCH := ["wall_wrestler"]
 
 
@@ -57,7 +58,7 @@ func test_one_real_pillar_crash_breaks_the_pair_and_leaves_a_bone() -> void:
 	# picks the closest actual cover, including architecture.
 	await lane(m, 5.2, 6.4)
 	var f := m.wizard(1).f
-	var wall_ := _pillar(m, foot_of(f) + Vector3.RIGHT * 1.98)
+	var wall_ := _pillar(m, foot_of(f) + Vector3.RIGHT * 3.6)
 	await Kit.steps(self, 4)
 	var blows := []
 	m.court.hits.landed.connect(func(h: HitEvent, who: Fighter, _p: VoxelPart, _res: Dictionary) -> void:
@@ -84,7 +85,7 @@ func test_arcane_or_life_releases_a_live_hug_before_launch() -> void:
 		var m := await duel()
 		await lane(m, 6.2)
 		var f := m.wizard(1).f
-		_pillar(m, foot_of(f) + Vector3.RIGHT * 2.0)
+		_pillar(m, foot_of(f) + Vector3.RIGHT * 3.6)
 		var c := await cast_pair(m, BOOK.wall_wrestler, "bolt", f.torso.global_position)
 		if t.check(is_instance_valid(c), "paid shot"):
 			var events: Dictionary = c.told
@@ -112,6 +113,10 @@ func test_a_real_walker_and_open_ground_do_not_invent_a_wall() -> void:
 	await Kit.steps(self, 4)
 	var at := foot_of(f) - Vector3.RIGHT * 3.03
 	var stock := _anchor(m.court, at)
+	# (no arena has seven metres free all round: here the hand looks only as far as the paving is open)
+	var reach := Tuning._table["combo.bone_throw.reach_m"] as Dictionary
+	var far: float = reach.value
+	reach.value = 3.4
 	var c := await cast_pair(m, BOOK.wall_wrestler, "raise", at)
 	if t.check(is_instance_valid(c) and c.spec.form == "raise" and c.ev.stroke != null and c.ev.mana_after < c.ev.mana_before, "paid Raise drawing"):
 		var events: Dictionary = c.told
@@ -123,6 +128,7 @@ func test_a_real_walker_and_open_ground_do_not_invent_a_wall() -> void:
 			if t.check(wall.is_empty(), "the lane is clear of vertical cover"):
 				await Kit.steps(self, HZ)
 				t.check(events.has("open_ground") and not events.has("crash") and not events.has("bone"), "a short shove without a wall")
+	reach.value = far
 	await Kit.close(self, m)
 
 
@@ -156,3 +162,45 @@ func test_walked_grip_can_be_sidestepped_inside_reach() -> void:
 
 func test_walked_grip_stops_at_late_cover() -> void:
 	await _wrestler_pass("cover")
+
+
+## The promise is the room: he leaves the ribs fast enough to cross it.
+func test_he_crosses_the_room_and_breaks_against_the_wall() -> void:
+	var m := await duel()
+	await lane(m, 5.2, 5.0)
+	var f := m.wizard(1).f
+	Stuff.wall(m, foot_of(f) + Vector3.RIGHT * 4.6, 5.0)
+	await Kit.steps(self, 4)
+	var from := f.torso.global_position
+	var c := await cast_pair(m, BOOK.wall_wrestler, "bolt", from)
+	if t.check(is_instance_valid(c), "paid spear"):
+		var events: Dictionary = c.told
+		if t.check(await until(2 * HZ, func(): return events.has("thrown")), "the hand throws him"):
+			var speed := 0.0
+			for i in 2 * HZ:
+				await get_tree().physics_frame
+				speed = maxf(speed, Knockback.com_velocity(f).length())
+				if events.has("crash") or events.has("miss"):
+					break
+			var gone := (f.torso.global_position - from).slide(UP).length()
+			print("   WRESTLER: %.2f m at %.1f m/s, notes %s" % [gone, speed, events.keys()])
+			t.check(speed > 6.0 and speed < 9.0, "fast (%.1f m/s)" % speed)
+			t.check(events.has("crash") and gone > 3.0, "across the room into the wall (%.2f m)" % gone)
+	await Kit.close(self, m)
+
+
+func test_a_dash_breaks_the_ribs_before_the_throw() -> void:
+	var m := await duel()
+	await lane(m, 5.2, 5.0)
+	var f := m.wizard(1).f
+	Stuff.wall(m, foot_of(f) + Vector3.RIGHT * 4.6, 5.0)
+	await Kit.steps(self, 4)
+	var c := await cast_pair(m, BOOK.wall_wrestler, "bolt", f.torso.global_position)
+	if t.check(is_instance_valid(c), "paid spear"):
+		var events: Dictionary = c.told
+		if t.check(await until(2 * HZ, func(): return events.has("hug")), "the ribs shut"):
+			await Kit.steps(self, 14)
+			t.check(DuelDodge.of_fighter(f).dodge(Vector3.BACK), "he dashes")
+			await Kit.steps(self, HZ)
+			t.check(events.has("slipped") and not events.has("thrown") and f.state == "stand", "out of them, on his feet")
+	await Kit.close(self, m)

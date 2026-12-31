@@ -6642,9 +6642,9 @@
     "impl": true
   },
   "combo.bone_throw.reach_m": {
-    "value": 3.58,
-    "doc": "Probe around the victim for vertical cover in reach before launching. Only a real wall hit can spend the crash share.",
-    "impl": true
+    "value": 7.0,
+    "impl": true,
+    "doc": "How far off a wall or a piece of furniture may stand for the hand to throw him at it, m."
   },
   "lab.wall_wrestler": {
     "value": {
@@ -6674,16 +6674,64 @@
       "throw_mps": 7.2,
       "wall_nray": 20,
       "release_s": 0.27,
-      "flight_s": 0.58,
+      "flight_s": 0.95,
       "catch_s": 0.23,
       "crash_k": 0.27,
       "impact_m": 0.48,
-      "launch_mps": 0.92,
+      "launch_mps": 2.3,
       "soft_mps": 2.81,
-      "bone_s": 4.05
+      "bone_s": 4.05,
+      "throws": {
+        "bolt": [
+          0.45,
+          7.2,
+          "wall"
+        ],
+        "burst": [
+          0.45,
+          5.5,
+          "wall"
+        ],
+        "beam": [
+          0.8,
+          7.2,
+          "look"
+        ],
+        "wall": [
+          0.45,
+          5.5,
+          "back"
+        ],
+        "nova": [
+          0.45,
+          4.5,
+          "out"
+        ],
+        "rune": [
+          0.5,
+          7.2,
+          "arrow"
+        ],
+        "raise": [
+          0.45,
+          7.2,
+          "wall"
+        ],
+        "imbue": [
+          0.45,
+          5.5,
+          "out"
+        ]
+      },
+      "near_m": 3.0,
+      "open_mps": 4.5,
+      "hold_mps2": 26,
+      "beam_least_s": 0.3,
+      "shut_s": 0.3,
+      "stone_J": 46
     },
-    "doc": "Bone arms close on one target. The violet hand carries both against the nearest reachable wall. The slam spends its own share only at stone and returns one spent skeleton as loose bone. Open ground gives a short sideways shove.",
-    "impl": true
+    "impl": true,
+    "doc": "scripts/duel/pairs/wall_wrestler.gd. throws: for each ending how long the ribs hold him before the hand throws (s; a dash frees him meanwhile), how fast he is thrown (m/s) and at what (the wall; back the way he came; outward; where the ray looks; along the arrow). near_m: a wall nearer than this is a second choice; flight_s: how long the throw is followed; launch_mps: its lift; open_mps: with nothing upright near; hold_mps2: how firmly the ribs keep him; beam_least_s; shut_s: how fast the ribs close (picture); stone_J: the blow the wall takes where he struck it."
   },
   "combo.bone_carrier.carry_s": {
     "value": 1.4,

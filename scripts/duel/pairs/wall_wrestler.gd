@@ -1,8 +1,15 @@
 extends "res://scripts/duel/pairs/bone_hurl.gd"
-## Necromancy first. Bone locks its arms, then a hand throws both bodies.
-## A second bite of the budget requires an actual fast contact with cover.
-const Cap := preload("res://scripts/duel/pairs/iron_hand.gd")
-var catch_ := {}
+## A rib cage shuts round him, one large hand closes over them both, and throws them across the room: into the wall or the
+## furniture that stands there, which breaks where he strikes it, as he does. While the ribs are shutting (0.45 s) he can
+## still dash out of them, or a friend can pull him out. What is broken lets them through; the bones stay behind.
+const Push := preload("res://scripts/duel/pairs/true_push.gd")
+const HandArt := preload("res://scripts/duel/pairs/hand.gd")
+const Bones := preload("res://scripts/duel/pairs/rib_walker_art.gd")
+const Skull := preload("res://scripts/duel/pairs/risen_skull.gd")
+var catches := []            # who is in its arms, or in the air with it
+var opened := []             # hands that have just let go: {at, way, t}
+var catch_: Dictionary:      # the first of them
+	get: return catches[0] if not catches.is_empty() else {}
 var spills := []
 var spent := false
 
@@ -62,7 +69,7 @@ func opening() -> void:
 						continue
 					if not assemble(stock, foot, flat_aim(), false, 1.0).is_empty():
 						return
-			# A dead hand sweeps the patch. No permanent summon without supply.
+			# No bones in the room to stand up: the ribs shut out of the floor instead, on who is near, and nobody walks.
 			note("bare")
 			_nearby(spot + UP, float(cfg.raise_m), 1)
 
@@ -82,12 +89,17 @@ func actor(e: Dictionary, dt: float) -> void:
 
 
 func reach(f: Fighter, p: VoxelPart, at: Vector3, way: Vector3, e: Dictionary) -> void:
-	var push := float(cfg.recoil_mps)
+	var push := 0.6 if not f is Creature else float(cfg.recoil_mps)      # (it closes on him; it does not knock him out of its own arms)
 	if not _pulse(f, p, at, way, float(cfg.hit_k), "necromancy", push):
 		return
-	if spent or not catch_.is_empty() or (spec.form == "raise" and e.is_empty()):
+	if (spent and spec.form != "nova") or not catch_for(f).is_empty():
 		return
 	spent = true
+	var plan: Array = cfg.throws[spec.form]
+	var beast := f is Creature
+	if not beast and not _reserve(f, float(plan[0]) + float(cfg.flight_s)):
+		note("immune", f)
+		return
 	if not e.is_empty():
 		e.mode = "hug"
 		e.w.air = true
@@ -95,91 +107,162 @@ func reach(f: Fighter, p: VoxelPart, at: Vector3, way: Vector3, e: Dictionary) -
 		e.w.collision_mask = 0
 		e.w.curl = 1.0
 	var mid := f.torso.global_position
-	catch_ = {"f": f, "e": e, "limb":p, "point":p.to_local(at), "at": mid, "start": mid, "way": flat_aim(), "phase": "brace",
-		"end": age + float(cfg.catch_s), "speed": 0.0, "wall": Vector3.INF, "fall": false}
+	var v := Knockback.com_velocity(f).slide(UP)
+	var back := -v.normalized() if v.length() > 0.6 else -way.slide(UP).normalized()
+	if back.is_zero_approx():
+		back = flat_aim()
+	catches.append({"f": f, "e": e, "limb": p, "point": p.to_local(at), "at": mid, "start": mid, "way": flat_aim(), "back": back, "phase": "brace",
+		"born": age, "end": age + float(plan[0]), "seen": age, "wall": Vector3.INF, "hits": 0})
+	cue("bone_click", at)
 	cue("hand_close", at)
 	note("hug", f)
 
 
+## A nova may close on several at once: each is his own, and only the word of claim_control stands between him and a second.
+func _reserve(f: Fighter, duration: float) -> bool:
+	if spec.form == "nova":
+		controls = mini(controls, Tuning.i("combo.summon_control_hits") - 1)
+	return super(f, duration)
+
+
+func catch_for(f: Fighter) -> Dictionary:
+	for c: Dictionary in catches:
+		if c.f == f:
+			return c
+	return {}
+
+
+## The wall or the piece of furniture he is thrown at: three to seven metres off if the room has one there (a throw has to be
+## seen), and of those the one nearest the way he was carried. Low things count: a table takes him across the hips.
 func _wall_for(f: Fighter) -> Dictionary:
 	var origin := f.torso.global_position
-	var best := Tuning.f("combo.bone_throw.reach_m")
+	var far := Tuning.f("combo.bone_throw.reach_m")
+	var near_ := float(cfg.near_m)
+	var best := INF
 	var found := {}
 	var space := get_world_3d().direct_space_state
 	for i in int(cfg.wall_nray):
-		var dir := flat_aim().rotated(UP, TAU * i / float(cfg.wall_nray))
-		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(origin, origin + dir * best, MASK))
-		if hit.is_empty() or absf(hit.normal.y) > 0.32:
-			continue
-		var dist := origin.distance_to(hit.position)
-		if dist <= best:
-			best = dist
-			found = {"at": hit.position, "way": dir, "collider": hit.collider}
+		var turn := TAU * i / float(cfg.wall_nray)
+		var dir := flat_aim().rotated(UP, turn)
+		for drop: float in [0.0, 0.5]:
+			var a := origin - UP * drop
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(a, a + dir * far, MASK))
+			if hit.is_empty() or absf(hit.normal.y) > 0.32:
+				continue
+			var dist := a.distance_to(hit.position)
+			var score := absf(wrapf(turn, -PI, PI)) / PI + (0.0 if dist >= near_ else 2.0 + (near_ - dist) * 0.3) + drop * 0.2
+			if score < best:
+				best = score
+				found = {"at": hit.position, "way": dir, "collider": hit.collider, "far": dist}
+			break
 	return found
 
 
-func _launch(f: Fighter) -> void:
-	if f.torso.global_position.distance_to(catch_.start) > float(cfg.swing_m) or warded(f, flat_aim(), f.torso.global_position, "necromancy"):
-		_end("escaped")
-		return
+## Which way this ending throws him.
+func _way(c: Dictionary) -> Vector3:
+	var f: Fighter = c.f
+	match String(cfg.throws[spec.form][2]):
+		"back":
+			return c.back
+		"out":
+			var out: Vector3 = (f.torso.global_position - source.torso.global_position).slide(UP)
+			return out.normalized() if out.length() > 0.1 else flat_aim()
+		"look":
+			var d: Vector3 = (jet.dir if not jet.is_empty() else ev.aim_dir).slide(UP)
+			return d.normalized() if d.length() > 0.05 else flat_aim()
+		"arrow":
+			return flat_aim()
 	var wall_ := _wall_for(f)
-	if wall_.is_empty() or spec.form == "nova" or f is Creature:
-		var side := flat_aim().cross(UP)
-		if (source.torso.global_position - f.torso.global_position).dot(side) < 0.0:
-			side = -side
-		if not wall_.is_empty():
-			side = wall_.way
+	if wall_.is_empty():
+		return Vector3.ZERO
+	c.wall = wall_.at
+	return wall_.way
+
+
+func _launch(c: Dictionary) -> void:
+	var f: Fighter = c.f
+	var plan: Array = cfg.throws[spec.form]
+	if f.torso.global_position.distance_to(c.start) > float(cfg.swing_m) or warded(f, flat_aim(), f.torso.global_position, "necromancy"):
+		_end(c, "escaped")
+		return
+	var way := _way(c)
+	var speed := float(plan[1])
+	if way.is_zero_approx():
+		# Nothing upright near: the hand has only the floor to throw them at.
+		way = flat_aim()
+		speed = float(cfg.open_mps)
+		note("open_ground")
+	if f is Creature:
 		if not Knockback.guarded(f):
-			Knockback.push_only(f, float(cfg.soft_mps) * Knockback.body_mass(f) * float(home.room.yields(f)), side, f.torso.global_position, "necromancy")
-		_end("open_ground")
+			Knockback.push_only(f, float(cfg.soft_mps) * Knockback.body_mass(f) * float(home.room.yields(f)), way, f.torso.global_position, "necromancy")
+		_end(c, "tossed")
 		return
-	var span := float(cfg.flight_s) + float(cfg.release_s)
-	if not _reserve(f, span):
-		_end("immune")
+	var k := Knockback.current
+	c.from = k.hits.size() if is_instance_valid(k) else 0
+	if not Push.launch(self, f, way * speed + UP * float(cfg.launch_mps), float(cfg.flight_s) + float(cfg.release_s)):
+		_end(c, "braced")
 		return
-	f.fall(span)
-	if f.state != "down":
-		_end("braced")
-		return
-	catch_.fall = true
-	catch_.phase = "flight"
-	catch_.end = age + float(cfg.flight_s)
-	catch_.wall = wall_.at
-	catch_.wall_body = wall_.collider
-	catch_.way = wall_.way
-	var speed := minf(float(cfg.throw_mps), Cap.cap(self))
-	var dv := ((wall_.way as Vector3) * speed + UP * float(cfg.launch_mps) - Knockback.com_velocity(f)).limit_length(speed)
-	for p: VoxelPart in f.parts:
-		if is_instance_valid(p) and not p.missing and not p.severed and not p.freeze:
-			p.apply_central_impulse(dv * p.mass)
-	note("thrown", wall_.at)
+	c.phase = "flight"
+	c.end = age + float(cfg.flight_s)
+	c.way = way
+	opened.append({"at": c.at, "way": way, "t": age})
+	note("thrown", c.wall if (c.wall as Vector3).is_finite() else f.torso.global_position + way * speed * float(cfg.flight_s))
 	cue("hand_open", f.torso.global_position)
+	cue("impact_air_body", f.torso.global_position)
 
 
-func _flight(f: Fighter) -> void:
-	if f.state != "down" or not is_instance_valid(catch_.wall_body) or age >= float(catch_.end):
-		_end("miss")
+## Where he is hurt is where the solver says he struck: his part, his point, that wall's own voxels.
+func _flight(c: Dictionary) -> void:
+	var f: Fighter = c.f
+	if f.state != "down" or age >= float(c.end):
+		_end(c, "miss")
 		return
-	var dir: Vector3 = catch_.way
-	var toward := Knockback.com_velocity(f).dot(dir)
-	catch_.speed = maxf(toward, float(catch_.speed) - 0.31)
-	# The throw direction only selects the wall. Damage waits for the solver
-	# to identify the body surface and its paired point on that same wall.
-	var hit := preload("res://scripts/duel/party_throw.gd").contact(f,dir * float(catch_.speed),catch_.wall_body,0.27 * float(cfg.throw_mps))
-	if hit.is_empty():
+	for h: Dictionary in Push.struck(f, int(c.from)):
+		if h.what is Fighter:
+			continue
+		var part: VoxelPart = h.get("part", h.get("source_part"))
+		if not is_instance_valid(part) or part.missing or part.severed:
+			continue
+		var at: Vector3 = h.get("body_at", h.at) if not h.get("slam", false) else h.at
+		var stone: Vector3 = h.get("wall_at", h.at)
+		var normal: Vector3 = h.get("normal", -(c.way as Vector3))
+		var speed := float(h.get("speed", (c.way as Vector3).length() * float(cfg.throws[spec.form][1])))
+		_crash(c, f, part, at, stone, normal, speed)
+		var thing := SolidPieces.breakable_of(h.what) if h.what is Node else null
+		if is_instance_valid(thing) and thing.broken:
+			c.from = Knockback.current.hits.size()      # (a shelf lets them through: they go on to what is behind it)
+			c.hits = int(c.hits) + 1
+			if int(c.hits) >= 3:
+				_end(c, "landed")
+			return
+		_end(c, "landed")
 		return
-	var speed := clampf(float(hit.speed) / float(cfg.throw_mps), 0.0, 1.0)
-	var h := blow(f,hit.part,hit.body_at,hit.normal,budget * float(cfg.crash_k) * speed,"telekinesis")
-	if h != null:
-		h.set_meta(&"school_trial", true)
-		h.set_meta(&"bone_safe", true)
-		eats(h, float(cfg.bite_m) * sqrt(speed))
-		note("crash_part",hit.part)
-		note("crash_point",hit.body_at)
-		note("crash", hit.at)
-		cue("bone_crack", hit.at)
-		_scatter(hit.at + hit.normal * 0.18, hit.normal)
-	_end("landed")
+
+
+func _crash(c: Dictionary, f: Fighter, part: VoxelPart, at: Vector3, stone: Vector3, normal: Vector3, speed: float) -> void:
+	var share := clampf(speed / float(cfg.throws[spec.form][1]), 0.3, 1.0)
+	if not c.get("bitten", false):
+		c.bitten = true
+		var h := blow(f, part, at, normal, budget * float(cfg.crash_k) * share, "telekinesis")
+		if h != null:
+			h.set_meta(&"school_trial", true)
+			h.set_meta(&"bone_safe", true)
+			eats(h, float(cfg.bite_m) * 1.5 * sqrt(share))
+		note("crash_part", part)
+		note("crash_point", at)
+		note("crash", stone)
+		_scatter(stone + normal * 0.18, normal)
+	# The wall is broken where he struck it, not beside it.
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(stone + normal * 0.25, stone - normal * 0.25, VoxelPart.LAYER_WORLD))
+	if not hit.is_empty():
+		var thing := SolidPieces.breakable_of(hit.collider)
+		var kind := thing.kind if is_instance_valid(thing) else "stone"
+		var info: Dictionary = Breakable.KINDS.get(kind, Breakable.KINDS.stone)
+		DustFx.chips(stone, -normal, float(cfg.stone_J), info.chip, kind)
+		if is_instance_valid(thing) and not thing.broken:
+			thing.struck(stone, float(cfg.stone_J) * share, -normal)
+	cue("bone_crack", stone)
+	cue("impact_stone", stone)
 
 
 func _scatter(at: Vector3, normal: Vector3) -> void:
@@ -196,40 +279,38 @@ func _scatter(at: Vector3, normal: Vector3) -> void:
 
 
 func dropped(e: Dictionary) -> void:
-	if not catch_.is_empty() and catch_.e == e:
-		_end("unmade", false)
+	for c: Dictionary in catches.duplicate():
+		if c.e == e and not e.is_empty():
+			_end(c, "unmade", false)
 
 
 func pry_grip(f: Fighter) -> bool:
-	if catch_.is_empty() or catch_.f != f:
+	var c := catch_for(f)
+	if c.is_empty() or c.phase != "brace":
 		return false
-	_end("rescued")
+	_end(c, "rescued")
 	return true
 
 
-func _end(why: String, break_frame := true) -> void:
-	if catch_.is_empty():
+func _end(c: Dictionary, why: String, break_frame := true) -> void:
+	if c not in catches:
 		return
-	var e: Dictionary = catch_.e
-	var f: Fighter = catch_.f if is_instance_valid(catch_.f) else null
-	if catch_.fall and is_instance_valid(f) and f.state == "down":
-		var left := float(catch_.end) - age + float(cfg.release_s)
-		if f.down_timer <= left + 0.075:
-			f.down_timer = minf(f.down_timer, float(cfg.release_s) if why == "landed" else 0.12)
-	catch_.clear()
+	catches.erase(c)
+	var e: Dictionary = c.e
 	note(why)
+	if c.phase == "flight" or why in ["dusted", "broken_grip", "slipped"]:
+		splash(c.at, UP, 15, 2.4, 0.075, Art.BONES)
 	if break_frame and not e.is_empty() and is_instance_valid(e.w):
 		e.w.retire()
 
 
 func counter(school: String, at: Vector3, r: float) -> void:
-	if catch_.is_empty() or at.distance_to(catch_.at) > r + 0.58 or not sees(at, catch_.at):
-		return
-	if school == "life" or school == "arcane":
-		_end("dusted" if school == "life" else "broken_grip")
+	for c: Dictionary in catches.duplicate():
+		if c.phase == "brace" and at.distance_to(c.at) <= r + 0.58 and sees(at, c.at) and school in ["life", "arcane"]:
+			_end(c, "dusted" if school == "life" else "broken_grip")
 
 
-func tick(_dt: float) -> void:
+func tick(dt: float) -> void:
 	for s: Dictionary in spills.duplicate():
 		var p: SolidPieces.Piece = s.piece
 		if p.state not in [SolidPieces.LOOSE, SolidPieces.REST]:
@@ -237,31 +318,48 @@ func tick(_dt: float) -> void:
 		elif age >= float(s.until):
 			p.state = SolidPieces.GONE
 			spills.erase(s)
-	if catch_.is_empty():
-		return
-	var f: Fighter = catch_.f if is_instance_valid(catch_.f) else null
-	if not eligible(f):
-		_end("escaped")
-		return
-	catch_.at = f.torso.global_position
-	if not catch_.e.is_empty():
-		if not is_instance_valid(catch_.limb) or catch_.limb.severed or catch_.limb.missing:
-			_end("released")
-			return
-		catch_.e.w.palm = catch_.limb.to_global(catch_.point)
-		catch_.e.w.global_position = catch_.at - UP * 0.94
-	if catch_.phase == "flight":
-		_flight(f)
-	elif age >= float(catch_.end):
-		_launch(f)
+	opened = opened.filter(func(o): return age - float(o.t) < 0.4)
+	for c: Dictionary in catches.duplicate():
+		var f: Fighter = c.f if is_instance_valid(c.f) else null
+		if is_instance_valid(f) and c.phase == "brace":
+			# A dash breaks a rib cage that has not lifted him yet.
+			var dash := DuelDodge.of_fighter(f)
+			if is_instance_valid(dash) and dash.dashing():
+				_end(c, "slipped")
+				cue("bone_crack", c.at)
+				continue
+		if not is_instance_valid(f) or not is_instance_valid(f.torso) or (c.phase == "brace" and not eligible(f)) or not f.alive:
+			_end(c, "escaped")
+			continue
+		c.at = f.torso.global_position
+		if not c.e.is_empty():
+			if not is_instance_valid(c.limb) or c.limb.severed or c.limb.missing:
+				_end(c, "released")
+				continue
+			c.e.w.palm = c.limb.to_global(c.point)
+			c.e.w.global_position = c.at - UP * 0.94
+		if c.phase == "flight":
+			_flight(c)
+			continue
+		if not f is Creature:
+			Push.drive(f, Vector3.ZERO, float(cfg.hold_mps2), dt, 0.0, true)
+		if spec.form == "beam":
+			# The hook holds while the ray is on him, and throws him where the hand looks when it is let go.
+			if not jet.is_empty() and jet.hit.get("fighter") == f:
+				c.seen = age
+			if held < 0.0 or age - float(c.seen) > 0.12:
+				c.end = minf(float(c.end), maxf(age, float(c.born) + float(cfg.beam_least_s)))
+		if age >= float(c.end):
+			_launch(c)
 
 
 func more() -> bool:
-	return not catch_.is_empty() or not spills.is_empty()
+	return not catches.is_empty() or not spills.is_empty() or not opened.is_empty()
 
 
 func retire() -> void:
-	_end("retired")
+	for c: Dictionary in catches.duplicate():
+		_end(c, "retired")
 	super()
 	for s: Dictionary in spills:
 		if s.piece.state in [SolidPieces.LOOSE, SolidPieces.REST]:
@@ -269,9 +367,44 @@ func retire() -> void:
 	spills.clear()
 
 
+## The rib cage: seven pairs of white ribs that stand open like jaws and shut round him, a skull at his shoulder, and one large
+## violet hand from behind that closes over them both.
+func _cage(out: Array, c: Dictionary) -> void:
+	var u := clampf((age - float(c.born)) / maxf(0.05, float(cfg.shut_s)), 0.0, 1.0)
+	u = u * u * (3.0 - 2.0 * u)
+	var way: Vector3 = c.way
+	var f: Fighter = c.f
+	var spine := f.torso.global_basis.y.normalized() if c.phase == "flight" and is_instance_valid(f) else UP
+	var front := way.slide(spine).normalized()
+	if front.is_zero_approx():
+		front = way.cross(spine).normalized()
+	var side := front.cross(spine).normalized()
+	var mid: Vector3 = c.at
+	var back := mid - front * 0.40
+	for i in 9:
+		out.append(VoxelShape.cube(back + spine * (0.52 - i * 0.13), 0.115, Art.BONES[2], 0.0))
+	for i in 6:
+		var root := back + spine * (0.44 - i * 0.165)
+		var wide := (0.50 - 0.035 * absf(i - 2.0)) * lerpf(1.45, 1.0, u)
+		for n: float in [-1.0, 1.0]:
+			var last := root
+			for j in range(1, 8):
+				var a := lerpf(0.25, lerpf(1.25, 2.75, u), j / 7.0)
+				var p := mid + spine * (0.44 - i * 0.165 - 0.018 * j) + side * n * sin(a) * wide - front * cos(a) * wide * 0.92
+				Bones.bone(out, last, p, 0.072 - 0.003 * j, Art.BONES[(i + j) % 2])
+				last = p
+	Skull.draw(out, back + spine * 0.80 - front * 0.05, front, 0.74, 0.35 + 0.4 * u)
+	var size := 2.1
+	if c.phase == "brace":
+		HandArt.far_cubes(out, HandArt.facing(mid - front * lerpf(1.1, 0.62, u) + UP * 0.15, front), size, lerpf(0.05, 0.86, u), 0.9)
+
+
 func paint(out: Array) -> void:
 	super(out)
-	if not catch_.is_empty():
-		Art.hug(out, catch_.at, catch_.way, age, catch_.phase == "flight")
+	for c: Dictionary in catches:
+		_cage(out, c)
+	for o: Dictionary in opened:
+		var u := (age - float(o.t)) / 0.4
+		HandArt.far_cubes(out, HandArt.facing((o.at as Vector3) + (o.way as Vector3) * (0.5 * sqrt(u) - 0.5) + UP * 0.15, o.way), 2.1 * (1.0 - 0.35 * u * u), 0.7 * (1.0 - minf(1.0, u * 3.0)), 0.9 * (1.0 - u))
 	for s: Dictionary in spills:
 		Art.relic(out, s.piece.pos)
