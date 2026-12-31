@@ -67,7 +67,7 @@ func test_spring_swap_and_light_lesson_restore_each_others_controls() -> void:
 	t.check(Picker.bolt_hint(picker._choices).contains(Loc.t("Levitation")), "upward spring")
 	picker._swap.pressed.emit()
 	t.eq(picker._choices, ["omega","S"], "Swap previews the bumper")
-	t.check(Picker.bolt_hint(picker._choices).contains(Loc.t("Push")), "return to sender")
+	t.eq(Picker.bolt_hint(picker._choices), Loc.t("Aim between you and a foe. The steel disc throws back whatever hits it."), "return to sender")
 	t.eq(picker._direction(), Vector2(-1,-1), "both recipes end up and left")
 	if t.check(is_instance_valid(picker._offer) and picker._offer.visible, "lesson still offered"):
 		picker._offer.pressed.emit()

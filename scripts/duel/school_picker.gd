@@ -365,7 +365,7 @@ static func bolt_hint(choices: Array) -> String:
 		"three_arcs+three_arcs":
 			return Loc.t("Hit the floor near a charged wand to delay the shot. A Ward clears it.")
 		"horseshoe+spiral":
-			return Loc.t("Aim at the floor in front of a foe. The glove punches straight ahead.")
+			return Loc.t("Aim at a foe. The ram sends them sliding along the floor.")
 		"spiral+horseshoe":
 			return Loc.t("Aim beside a foe. The fan pulls them in after a short delay.")
 		"two_bars+claws":
@@ -405,9 +405,9 @@ static func bolt_hint(choices: Array) -> String:
 		"crescent+triangle":
 			return Loc.t("Hit a foe to lay black ice. Walk slowly or jump. Fire melts it.")
 		"triangle+S":
-			return Loc.t("Hit thin cover to knock back a foe hiding behind it.")
+			return Loc.t("Hit cover to turn it into clear glass. Nobody can hide behind it.")
 		"square+S":
-			return Loc.t("Hit a foe on stone to pin a boot. Jump to break free.")
+			return Loc.t("Hit a foe standing on stone. The stone boot sticks to the floor.")
 		"S+triangle":
 			return Loc.t("Coat the floor with glass. You can slip on it too.")
 		"S+square":
@@ -415,7 +415,7 @@ static func bolt_hint(choices: Array) -> String:
 		"S+omega":
 			return Loc.t("Ground") + "    /    " + Loc.t("Levitation")
 		"omega+S":
-			return Loc.t("Ground") + "    /    " + Loc.t("Push")
+			return Loc.t("Aim between you and a foe. The steel disc throws back whatever hits it.")
 	return ""
 
 
@@ -532,7 +532,7 @@ static func floor_advice(choices: Array) -> String:
 	if choices == ["S", "omega"]:
 		return Loc.t("Aim at the floor. Step on the springboard to jump.")
 	if choices == ["omega", "S"]:
-		return Loc.t("Aim at the floor. The bellows push runners back.")
+		return Loc.t("Aim at the floor. The steel disc throws stones and bodies back.")
 	return Loc.t("Flick down for a Rune or up for a Raise. Aim at the floor and click.")
 
 
