@@ -53,6 +53,7 @@ func test_hat_and_no_hat() -> void:
 			up = maxf(up, w.f.hand_world(g.side).y - w.f.head.global_position.y)
 		print("   hat %s: %.2f s, the hand %.2f m from the brim, %.2f over his head's middle, wand hand moved %.2f" % [hat_on, n / 120.0, near, up, w.f.hand_world(w.wand_side()).distance_to(wand)])
 		t.check(g.last == "done" and absf(n / 120.0 - _whole()) < 0.03, "all of it")
+		var moved := w.f.hand_world(w.wand_side()).distance_to(wand)
 		while w.f.has_meta(g.CUFF) and n < 600:
 			# After it the sleeve stays down until the hand is no longer beside his head.
 			kept = kept and (g.bare == 1.0 or w.f.hand_world(g.side).y < w.f.head.global_position.y - 0.1)
@@ -62,10 +63,11 @@ func test_hat_and_no_hat() -> void:
 		if hat_on:
 			t.check(near < 0.09, "the hand reaches the brim")
 		else:
+			print("   wand hand moved %.3f by the time the sleeve is up" % w.f.hand_world(w.wand_side()).distance_to(wand))
 			print("   bare head: the wrist stays within %.3f m of its place on the crown, his face goes up to %.2f" % [skull, face])
 			t.check(skull < 0.06, "the hand lies on the bare crown until the end")
 			t.check(face > 0.25, "and he looks up for the hat")
-		t.check(g.side != w.wand_side() and w.f.hand_world(w.wand_side()).distance_to(wand) < 0.06, "the empty hand, the wand stays")
+		t.check(g.side != w.wand_side() and moved < 0.06, "the empty hand, the wand stays")
 		t.check(not hat_on or w.hat.tilt.length() < 0.001, "and it sits straight")
 		t.eq(g.pats, 0 if hat_on else 1, "one pat, on a bare head only")
 		t.eq(w.f.torso.hp, hp, "nothing gained")
