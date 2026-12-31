@@ -1,14 +1,13 @@
 extends "res://tests/duel_a_kit.gd"
-## Three knockouts through the player's own eyes, live (main.gd -- --probe film_landing; not in the gate). SHOT=wall|gust|me,
-## WAIT=0: the round as it was cut, WAIT=1: as it is now (scripts/duel/landing_beat.gd). Both runs are the same fight. The
+## Three knockouts through the player's own eyes, live (main.gd -- --probe film_landing; not in the gate). SHOT=wall|air|me,
+## each :0, the round as it was cut, and :1, as it is now (scripts/duel/landing_beat.gd). Both runs are the same fight. The
+## (SHOT=wall:1,air:0,... : those alone; the frame numbers it prints say where each one is in the movie.) The
 ## spells are drawn through the recognizer; the blow that lands is the loser's last. It quits at the cut itself:
 ## nothing after the live picture is in the film.
 const Kit := preload("res://tests/duel_c_kit.gd")
 const SHOTS := {
 	"wall": {"by": 0, "sym": "C", "late": 5, "me": Vector3(3.6, 0, -6.4), "him": Vector3(7.4, 0, -4.9)},
-	"blast": {"by": 0, "sym": "M", "end": "burst", "me": Vector3(2.0, 0, 3.4), "him": Vector3(1.0, 0, -0.6)},
-	"air": {"by": 0, "sym": "spiral", "end": "burst", "me": Vector3(2.0, 0, 3.4), "him": Vector3(1.0, 0, -0.6)},
-	"earth": {"by": 0, "sym": "square", "end": "burst", "me": Vector3(2.0, 0, 3.4), "him": Vector3(1.0, 0, -0.6)},
+	"air": {"by": 0, "sym": "spiral", "end": "burst", "late": 5, "me": Vector3(2.0, 0, 3.4), "him": Vector3(1.0, 0, -0.6)},
 	"me": {"by": 1, "sym": "C", "late": 5, "me": Vector3(1.0, 0, -3.0), "him": Vector3(2.2, 0, -7.4)}}
 var m: DuelMatch
 var cut_at := -1
@@ -51,16 +50,16 @@ func _cast(slot: int, st: Stroke) -> void:
 
 
 func _run() -> void:
-	for nm: String in (OS.get_environment("SHOT").split(",") if OS.get_environment("SHOT") != "" else SHOTS.keys()):
-		await _shot(nm)
+	for nm: String in (OS.get_environment("SHOT").split(",") if OS.get_environment("SHOT") != "" else ["wall:0", "wall:1", "air:0", "air:1", "me:0", "me:1"]):
+		await _shot(nm.get_slice(":", 0), nm.get_slice(":", 1) != "0")
+		get_viewport().disable_3d = true
 		await Kit.close(self, m)
 	get_tree().quit()
 
 
-func _shot(nm: String) -> void:
-	print("FILM == ", nm)
+func _shot(nm: String, wait: bool) -> void:
+	print("FILM == ", nm, " wait " if wait else " today")
 	var shot: Dictionary = SHOTS[nm]
-	var wait := OS.get_environment("WAIT") != "0"
 	m = DuelMatch.start(self, {"seed": 5, "party": true, "mode": "bot", "foe": "dummy", "headless": false, "land_wait": wait, "probe": true, "first_matches": false})
 	await Kit.fight(self, m)
 	m.inputs[0].human = false
@@ -76,11 +75,11 @@ func _shot(nm: String) -> void:
 	await _cast(by, stroke(shot.sym, shot.get("end", "bolt"), 0.45, 0.2, -1, {"charge_s": 1.25}))
 	if m.casters[by].charge != null:
 		print("FILM charge ", m.casters[by].charge.ev.spec.form, " size ", m.casters[by].charge.ev.spec.size_class, " x", m.casters[by].charge.ev.spec.charge)
-	await Kit.steps(self, 20)
+	await Kit.steps(self, 40)
 	_face(by, loser.torso.global_position)
 	get_viewport().disable_3d = false
 	print("FILM from %d" % Engine.get_frames_drawn())
-	await Kit.steps(self, 50)
+	await Kit.steps(self, 30)
 	if not shot.has("late"):
 		loser.hit_taken.connect(func(_f: Fighter, _res: Dictionary) -> void: loser.die("heart"), CONNECT_ONE_SHOT)
 	_face(by, loser.torso.global_position)

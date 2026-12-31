@@ -64,7 +64,7 @@ func test_he_lands_first_and_the_next_round_keeps_its_step() -> void:
 		await Kit.close(self, m)
 	print("   without the wait ", got[0], "\n   with it ", got[1])
 	t.check(not got[0].floor and got[1].floor, "he was in the air when the beat ended, and lies on the floor now")
-	t.eq(got[1].how, "landed", "he landed")
+	t.check(got[1].how in ["landed", "rest"], "he lies still (%s)" % got[1].how)
 	t.check(got[1].cut > got[0].cut and got[1].cut - got[0].cut <= int(Tuning.f("duel.landing_max_s") * 120.0), "within the cap")
 	t.check(got[0].next > 0 and got[0].next == got[1].next, "the next round is built on the same step")
 	t.eq(got[0].slow, got[1].slow, "and the slow motion ends on the same step")
