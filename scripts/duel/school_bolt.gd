@@ -438,6 +438,9 @@ func _impact(p: SolidPieces.Piece, hit: Dictionary, shared: Dictionary) -> void:
 	if glass != null and shared.get("rinse", false) and names == ["alchemy"] and glass.rinse(f, at, hit.floor):
 		reacted.emit("alchemy", at, shared.effects.alchemy)
 		return
+	if friends != null and not hit.body and names == ["animation"] and friends.wake(hit.collider, p.caster.slot, at, shared.double):
+		reacted.emit("animation", at, shared.effects.animation)
+		return
 	# Only pure, clean, terrain hits write a portal. Mixed strikes and
 	# direct body hits retain the existing ordered reaction budget.
 	if not hit.body and names.size() == 1:

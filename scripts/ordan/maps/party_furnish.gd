@@ -121,7 +121,7 @@ static func _stands_on(court: Courtyard, foot: Vector3, b: Breakable) -> void:
 ## It loses its stand and falls apart where it is.
 static func _undermined(_tile: Breakable, id: int) -> void:
 	var b := instance_from_id(id) as Breakable
-	if b != null and not b.broken and b.is_inside_tree():
+	if b != null and not b.broken and b.is_inside_tree() and not b.has_meta(&"walked"):   # (woken, it stands elsewhere now)
 		var m := DuelMatch.current
 		if is_instance_valid(m) and m.opts.get("replica", false):
 			return   # (the host says when)

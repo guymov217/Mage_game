@@ -151,6 +151,7 @@ func nearest(slot: int, at: Vector3) -> Fighter:
 
 const DOORS := preload("res://scripts/duel/school_portals.gd")
 var lab: Node                  ## school_bolt.gd: the paid bolts themselves
+var march: Node                ## the furniture that walks
 var _pairs := {}               ## seat -> its pair of doors
 var _at := {}                  ## one memory for every pair: where each body was, and when it may cross again
 var _again := {}
@@ -164,6 +165,16 @@ func allows(s: SpellSpec) -> bool:
 ## DuelSpells asks for every bolt: true, it was the academy's and has been dealt with.
 func launch(ev: CastEvent) -> bool:
 	return lab.launch(ev)
+
+
+## An Animation bolt met something of the court that can walk (furniture_march.gd).
+func wake(struck: Object, slot: int, at: Vector3, double: bool) -> bool:
+	if march == null:
+		march = preload("res://scripts/duel/furniture_march.gd").new()
+		march.duel = duel
+		march.home = self
+		add_child(march)
+	return march.wake(SolidPieces.breakable_of(struck), slot, at, double)
 
 
 func doors(slot: int) -> Node:

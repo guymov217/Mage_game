@@ -6,7 +6,8 @@ const Friends := preload("res://scripts/duel/friends_magic.gd")
 const BOT := {"mode":"bot", "foe":"bot", "party":true, "bot_tier":2, "arena":"lake", "full_magic":true}
 const NET := {"mode":"net", "foe":"dummy", "party":true, "dedicated":true, "players":4, "arena":"lake", "full_magic":true}
 ## Only these may ask for it. The lab, the queue, the academy and the story have no business with it.
-const CALLERS := ["res://scripts/duel/duel_entry.gd", "res://scripts/duel/duel_match.gd", "res://scripts/duel/friends_magic.gd"]
+const CALLERS := ["res://scripts/duel/duel_entry.gd", "res://scripts/duel/duel_match.gd", "res://scripts/duel/friends_magic.gd",
+	"res://scripts/duel/charge_view.gd"]
 var t
 
 

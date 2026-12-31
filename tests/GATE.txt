@@ -1527,3 +1527,4 @@ test_friends_magic_gate
 test_friends_magic_book
 test_friends_doors
 test_friends_boots
+test_friends_march
