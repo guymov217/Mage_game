@@ -695,6 +695,8 @@
   "court.trial_ambient_energy": {"value": 0.74, "impl": true, "doc": "מבחני האקדמיה: open practice lane, cool sky fill"},
   "court.trial_fill_energy": {"value": 0.72, "impl": true, "doc": "מבחני האקדמיה: warm light on the wizard and creatures"},
   "court.column_z_m": {"value": 3.5, "impl": true, "doc": "חצר הדו-קרבות: columns at (+-x, +-z)"},
+  "court.bells_at": {"value": [[9.72, 3.4], [6.5, 7.72], [6.5, -7.72]], "impl": true, "doc": "חצר הדו-קרבות: the bronze bells (x, z), each also half a turn round, at the foot of the outer walls: out of every lane"},
+  "court.lantern_at": {"value": [9.7, -3.4], "impl": true, "doc": "חצר הדו-קרבות: the iron lantern (x, z), also half a turn round, at the foot of the end wall behind each approach"},
   "court.low_wall_x_m": {"value": 3.5, "impl": true, "doc": "חצר הדו-קרבות: the two low walls at (+-x, 0), across the line between the spawns"},
   "court.fountain_r_m": {"value": 1.4, "impl": true, "doc": "חצר הדו-קרבות: the fountain basin's radius"},
   "court.water_y_m": {"value": 0.55, "impl": true, "doc": "חצר הדו-קרבות: the water's surface in the basin"},
