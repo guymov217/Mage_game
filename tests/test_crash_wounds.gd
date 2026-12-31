@@ -141,6 +141,19 @@ func test_no_part_comes_off_however_often_he_is_thrown() -> void:
 	await Kit.close(self, m)
 
 
+func test_throws_alone_never_leave_him_unable_to_stand() -> void:
+	var m := await _room()
+	var f := m.wizard(1).f
+	for i in 12:
+		for nm: String in ["shinL", "shinR", "thighL", "thighR"]:
+			var p: VoxelPart = f.by_name[nm]
+			m.court.knock.crash._wound(f, p, {"speed": 9.0, "kind": "metal", "thing": 1, "at": Vector3(0, 0, p.half_ext.z), "n": Vector3.FORWARD}, {"budget": 60.0})
+	print("   legs after twelve crashes ", snappedf(f.leg_func("L"), 0.01), " ", snappedf(f.leg_func("R"), 0.01))
+	t.check(f.leg_func("L") < 0.9, "they are hurt")
+	t.check(f.can_stand(), "and they still carry him")
+	await Kit.close(self, m)
+
+
 func test_the_crash_and_the_floor_are_one_bill() -> void:
 	var m := await _room()
 	var row := await _throw(m, _find(m, "party_tea"), Vector3(5.5, 0, Z), PI / 2.0)
@@ -201,13 +214,26 @@ func test_ranked_stays_as_it_was() -> void:
 	await Kit.close(self, m)
 
 
-func test_a_guest_sees_the_same_body() -> void:
+func test_a_guest_sees_the_same_body_and_the_same_torn_robe() -> void:
 	var m := await _room()
+	var wire := World.new()
+	wire.bind(m, true)
 	var f := m.wizard(1).f
+	var cues := []
+	var pull := func() -> void:
+		for a: Array in wire.drain():
+			if a[0] == "crash":
+				cues.append(a)
+	get_tree().physics_frame.connect(pull)
 	await _throw(m, _find(m, "party_study"), Vector3(5.5, 0, -Z), PI / 2.0)
-	t.check(m.court.knock.crash.log.size() > 0, "hurt")
+	get_tree().physics_frame.disconnect(pull)
+	var log_: Array = m.court.knock.crash.log
+	t.check(log_.size() > 0, "hurt")
+	t.eq(cues.map(func(a): return a[2]), log_.map(func(w): return f.parts.find(f.by_name[w.part])), "one cue a wound, in order, each on its part")
+	t.check(cues.all(func(a): return a[1] == 1), "and all of the man who was thrown")
 	var torn := _torn(f)
-	t.check(torn > 0, "his robe is torn")
+	var holes := _holes(m)
+	t.check(torn > 0 and not holes.is_empty(), "his robe is torn")
 	var dead := {}
 	for i in f.parts.size():
 		dead[i] = Array(f.parts[i].dead_voxels())
@@ -220,15 +246,32 @@ func test_a_guest_sees_the_same_body() -> void:
 	m = Kit.start(self, {"mode": "net", "party": true, "replica": true, "local_slot": 1})
 	var view := Pose.new()
 	view.freeze(m, 1)
+	wire = World.new()
+	wire.bind(m, false)
+	var g := m.wizard(1).f
+	var good: Array = bytes_to_var(var_to_bytes(cues[0]))
+	for k: Array in [[1, 9], [2, -1], [2, 900], [2, 1.0], [3, Vector3(3, 0, 0)], [4, Vector3.ZERO], [5, "cheese"], [6, NAN], [7, 21.0]]:
+		var bad := good.duplicate()
+		bad[k[0]] = k[1]
+		t.check(not wire.apply([bad]), "a broken cue is refused: %s" % [k])
+	t.eq(_torn(g), 0, "and tears nothing")
+	for a: Array in cues:
+		t.check(wire.apply([bytes_to_var(var_to_bytes(a))]), "the guest takes the cue")
 	for fr in frames:
 		view.apply(m, fr)
 		await Kit.steps(self, 1)
-	var g := m.wizard(1).f
 	for i in g.parts.size():
 		t.eq(Array(g.parts[i].dead_voxels()), dead[i], "the same holes in " + String(g.parts[i].part_name))
-	print("   cells of cloth gone, host ", torn, ", guest ", _torn(g))   # (the cloth's own message is not on the wire yet: docs/tech/clothes.md 3)
+	t.eq(_holes(m), holes, "the same tears in the same cloth")
+	print("   cells of cloth gone, host ", torn, ", guest ", _torn(g))
+	t.check(absi(_torn(g) - torn) <= torn / 10, "and his robe is as torn there as here: host %d, guest %d" % [torn, _torn(g)])
 	t.eq(m.court.knock.crash.log, [], "and it worked none of them out itself")
 	await Kit.close(self, m)
+
+
+## The tears a crash made in the robes of this court: [part, where, how wide].
+static func _holes(m: DuelMatch) -> Array:
+	return m.court.cloth.ops.filter(func(o): return o.op == "hole" and o.w == 1 and o.has("crash")).map(func(o): return [o.s, o.c, o.r])
 
 
 func test_a_thrown_creature_is_hurt_too() -> void:

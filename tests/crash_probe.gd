@@ -88,7 +88,7 @@ func _one(kind: String, sd: int) -> void:
 				target = c.global_position
 		front = -Vector3(target.x, 0, target.z).normalized()
 	else:
-		target = Vector3(3.0, 0, 4.4)   # (the open floor)
+		target = _open_floor(f, rng)
 	target.y = 0.0
 	var side := front.cross(Vector3.UP)
 	var stand := target + front * gap + side * rng.randf_range(-0.3, 0.3)
@@ -156,7 +156,8 @@ func _one(kind: String, sd: int) -> void:
 	await Kit.close(self, m)
 
 
-## How many throws against a wall does a man live through, Bolt and crash together: what a round won by throws alone takes.
+## How many throws against a wall does a man live through, Bolt, crash and bleeding together: what a round won by throws
+## alone takes. A fresh stretch of wall each time, the rubble of the last throw swept away; only throws that gripped count.
 func _series(sd: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(["series", sd])
@@ -165,38 +166,80 @@ func _series(sd: int) -> void:
 	var knock: Knockback = m.court.knock
 	var f := m.wizard(1).f
 	var rows := []
-	for k in 16:
-		if not f.alive:
+	var missed := 0
+	var start := Engine.get_physics_frames()
+	while rows.size() < 16 and missed < 16 and f.alive:
+		for b: Node in m.court.find_children("*", "RigidBody3D", true, false):
+			if (b as RigidBody3D).collision_layer & Breakable.LAYER_RUBBLE and not b is VoxelPart:
+				b.queue_free()
+		var stand := _wall_place(f, rng)
+		if stand == Vector3.INF:
 			break
-		f.teleport(Vector3(9.9 - rng.randf_range(1.5, 2.1), 0, rng.randf_range(-5.4, -4.4)))
+		f.teleport(stand)
 		m.cams[1].yaw = -PI / 2.0 + rng.randf_range(-0.7, 0.7)
-		await Kit.steps(self, 400)   # (up, and his guard over)
+		for i in 900:   # (up, and his guard over)
+			await Kit.steps(self, 1)
+			if i > 60 and f.state == "stand" and float(knock.grip_guard.get(f.get_instance_id(), -1.0)) <= knock.clock or not f.alive:
+				break
 		if not f.alive or not f.is_inside_tree():
-			rows.append("bled")
 			break
 		var part: VoxelPart = f.by_name[["torso", "torso", "head", "shinL"][rng.randi() % 4]]
 		if part.severed or part.missing:
 			part = f.torso
 		var s0 := _state(f)
-		SpellPhysics.bolt({"school": "telekinesis", "caster": m.wizard(0).f, "from": part.global_position + Vector3.LEFT * 1.5, "to": part.global_position, "size": 2, "charge": 2.5, "J": 110.4, "speed": 18.0, "cast": 830000 + sd * 100 + k})
+		SpellPhysics.bolt({"school": "telekinesis", "caster": m.wizard(0).f, "from": part.global_position + Vector3.LEFT * 1.5, "to": part.global_position, "size": 2, "charge": 2.5, "J": 110.4, "speed": 18.0, "cast": 830000 + sd * 100 + rows.size() + missed * 20})
 		for i in 60:
 			await Kit.steps(self, 1)
 			if not knock.grips.is_empty() or not f.alive:
 				break
 		var s1 := _state(f)
-		if not knock.grips.is_empty():
+		if knock.grips.is_empty() and f.alive:
+			missed += 1
+			continue
+		if f.alive:
 			await Kit.steps(self, 8)
 			var client := Commands.new()
 			client.aim(PI / 2.0 + rng.randf_range(-0.05, 0.05), rng.randf_range(0.0, 0.12))
 			Commands.new().apply(m, client.sample(m.round_i), 0)
-		for i in 500:
+		for i in 600:
 			await Kit.steps(self, 1)
 			if not f.alive or (knock.grips.is_empty() and knock.flights.is_empty() and f.state == "stand" and i > 120):
 				break
 		var s2 := _state(f)
 		rows.append([String(part.part_name), snappedf(s0.torso + s0.head - s1.torso - s1.head, 0.1), snappedf(s1.torso + s1.head - s2.torso - s2.head, 0.1), int(s1.n) - int(s2.n)])
-	print("SERIES ", JSON.stringify({"seed": sd, "throws": rows.size(), "alive": f.alive, "torso": snappedf(f.torso.hp, 0.1), "head": snappedf(f.head.hp, 0.1), "blood": snappedf(f.blood, 1.0), "rows": rows}))
+	print("SERIES ", JSON.stringify({"seed": sd, "throws": rows.size(), "missed": missed, "alive": f.alive, "s": snappedf((Engine.get_physics_frames() - start) / 120.0, 0.1), "torso": snappedf(f.torso.hp, 0.1), "head": snappedf(f.head.hp, 0.1), "blood": snappedf(f.blood, 1.0), "legs": [snappedf(f.leg_func("L"), 0.01), snappedf(f.leg_func("R"), 0.01)], "stands": f.can_stand(), "state": f.state, "rows": rows}))
 	await Kit.close(self, m)
+
+
+## Where he can fly six metres east and meet nothing but the floor.
+func _open_floor(f: Fighter, rng: RandomNumberGenerator) -> Vector3:
+	var ask := PhysicsShapeQueryParameters3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(8.6, 2.0, 1.5)
+	ask.shape = box
+	ask.collision_mask = VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE
+	for k in 400:
+		var at := Vector3(rng.randf_range(-7.0, 3.0), 0, rng.randf_range(-7.0, 7.0))
+		ask.transform.origin = at + Vector3(2.0, 1.15, 0)
+		if f.get_world_3d().direct_space_state.intersect_shape(ask, 1).is_empty():
+			return at
+	return Vector3(3.0, 0, 4.4)
+
+
+## Before a stretch of the east wall that still stands from the ankle to the shoulder, with room to stand and to fly.
+func _wall_place(f: Fighter, rng: RandomNumberGenerator) -> Vector3:
+	var space := f.get_world_3d().direct_space_state
+	for k in 60:
+		var at := Vector3(9.9 - rng.randf_range(1.5, 2.1), 0, rng.randf_range(-7.0, 7.0))
+		var ok := true
+		for dz: float in [-0.35, 0.0, 0.35]:
+			for y: float in [0.3, 0.9, 1.4]:
+				var ask := PhysicsRayQueryParameters3D.create(at + Vector3(-1.6, y, dz), at + Vector3(3.0, y, dz), VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE)
+				var hit := space.intersect_ray(ask)
+				ok = ok and not hit.is_empty() and absf(hit.position.x - 9.95) < 0.4
+		if ok:
+			return at
+	return Vector3.INF
 
 
 ## Every part's first touch on each thing: the ground for deciding what "met" means.

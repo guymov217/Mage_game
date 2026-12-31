@@ -15,8 +15,12 @@ extends RefCounted
 ##            (Social.landing_blow on trunk and head); the crash spends at most crash_share of it (one wound at most wound_share of
 ##            that, so that every part has its own), the floor what is left
 ##            (`floor_share`), never less than floor_least.
-## Gameplay: runs where Knockback runs (the host, or offline); a guest gets the voxels with the host's pose (DuelPose).
+## Gameplay: runs where Knockback runs (the host, or offline); a guest gets the voxels with the host's pose (DuelPose) and the
+## torn robe, the bits and the slivers by the "crash" cue (DuelWorld, `receive`).
 ## Off in ranked play until its balance is decided (knockback.crash "ranked"). No RNG: parts in f.parts order, strongest first.
+
+## A wound was given (DuelWorld sends it to the guests, who draw it by `receive`).
+signal wounded(slot: int, part: int, on: Vector3, n: Vector3, kind: String, over: float, tear: float)
 
 var log: Array = []   # the wounds given, the last 64 (tests): {f, part, on (its own frame), at, n, speed, kind, thing, J, dmg, took, opened, severed}
 
@@ -150,6 +154,8 @@ func _wound(f: Fighter, part: VoxelPart, e: Dictionary, fl: Dictionary) -> void:
 	var over := maxf(0.0, float(e.speed) - maxf(float(m.skin_mps), float(had.get(part, 0.0))))
 	had[part] = float(e.speed)
 	var k := weight(f, part)
+	if part.function() < float(cfg.legs_least) and (String(part.part_name).begins_with("shin") or String(part.part_name).begins_with("thigh")):
+		over = 0.0   # (a leg already this bad is only torn cloth: no number of throws leaves him lying for good)
 	var J := float(m.J_per_mps) * over * k
 	var purse := float(fl.budget) * float(cfg.crash_share)
 	var left := maxf(0.0, minf(purse * float(cfg.wound_share), purse - float(fl.get("spent", 0.0))))
@@ -176,6 +182,23 @@ func _wound(f: Fighter, part: VoxelPart, e: Dictionary, fl: Dictionary) -> void:
 		"took": took, "opened": int((res.get("cloth", {}) as Dictionary).get("opened", 0)), "severed": (res.get("severed", []) as Array).size()})
 	if log.size() > 64:
 		log.pop_front()
+	_show(at, dir, m, over)
+	_stick(f, part, at, dir, m, over)
+	wounded.emit(int(f.slot), f.parts.find(part), e.at, e.n, String(e.kind), over, float(h.tear))
+
+
+## A guest is told of a wound the host gave (the voxels come with the host's pose): the robe tears there, the thing's bits
+## fly, the slivers stay. No harm and no hit is worked out here.
+static func receive(f: Fighter, part_i: int, on: Vector3, n: Vector3, kind: String, over: float, tear: float) -> void:
+	if not is_instance_valid(f) or part_i < 0 or part_i >= f.parts.size():
+		return
+	var part: VoxelPart = f.parts[part_i]
+	if not is_instance_valid(part) or part.severed or part.missing:
+		return
+	ClothLayer.tear(f, part, on, n, tear)
+	var m: Dictionary = Tuning.value("knockback.crash").matter[kind]
+	var at := part.global_transform * on
+	var dir := (part.global_basis * n).normalized()
 	_show(at, dir, m, over)
 	_stick(f, part, at, dir, m, over)
 

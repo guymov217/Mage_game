@@ -94,7 +94,7 @@ func _crash(m: DuelMatch, row: Array) -> void:
 	for w: Dictionary in log_.slice(0, 2):
 		var p: VoxelPart = f.by_name[w.part]
 		var from := _clear(f, p.global_transform * (w.on as Vector3), p, way)
-		_shot(from, p.global_transform * (w.on as Vector3), 46.0)
+		_shot(from, p.global_transform * (w.on as Vector3), 34.0 if p == f.head else 42.0)
 		await Kit.steps(self, 10)
 		_roll(true)
 		for k in 170:

@@ -165,6 +165,7 @@ func bind(m: DuelMatch, is_host: bool) -> void:
 			b.tree_exiting.connect(_gone.bind(i, _generation))
 	if is_host:
 		_court.matter.surface.reaction.connect(_surface.bind(_generation))
+		_court.knock.crash.wounded.connect(_crash.bind(_generation))
 		if _party:
 			_court.knock.wall_slam.connect(_slam.bind(_generation))
 			var slide := _court.get_node_or_null("PartySlide")
@@ -219,6 +220,14 @@ func _slam(at: Vector3, normal: Vector3, speed: float, gen: int) -> void:
 		return
 	# No object or spell ID is needed. The host already resolved the collision.
 	var event := ["slam", 0, at, normal, speed]
+	if _slams.size() < MAX_SLAMS and _valid(event):
+		_slams.append(event)
+
+
+func _crash(slot: int, part: int, on: Vector3, n: Vector3, kind: String, over: float, tear: float, gen: int) -> void:
+	if not _host or gen != _generation or not is_instance_valid(_court) or _court.is_queued_for_deletion():
+		return
+	var event := ["crash", slot, part, on, n, kind, over, tear]
 	if _slams.size() < MAX_SLAMS and _valid(event):
 		_slams.append(event)
 
@@ -428,6 +437,10 @@ func _valid(a: Variant) -> bool:
 		"slam":
 			return _party and a.size() == 5 and a[1] == 0 and _vec(a[2]) and _vec(a[3]) \
 				and a[3].is_normalized() and absf(a[3].y) <= 0.5 and _scalar(a[4], 40.0) and a[4] >= 0.1
+		"crash":
+			return a.size() == 8 and a[1] < _court.wizards.size() and a[2] is int and a[2] >= 0 and a[2] < _court.wizards[a[1]].f.parts.size() and _vec(a[3]) and a[3].length() <= 2.0 \
+				and _vec(a[4]) and a[4].is_normalized() and a[5] is String and (Tuning.value("knockback.crash").matter as Dictionary).has(a[5]) \
+				and _scalar(a[6], 20.0) and _scalar(a[7], 20.0)
 		"rune":
 			return a.size() == 4 and _vec(a[2]) and a[3] is bool
 		"aim":
@@ -460,7 +473,7 @@ func apply(events: Array) -> bool:
 			trims += 1
 			if trims > Curl.LIMIT:
 				return false
-		if a[0] in ["slam", "slide"]:
+		if a[0] in ["slam", "slide", "crash"]:
 			slams += 1
 			if slams > MAX_SLAMS:
 				return false
@@ -474,6 +487,8 @@ func apply(events: Array) -> bool:
 				preload("res://scripts/duel/school_fx.gd").patch(_court, a[2], a[3], a[4], a[5], a[6])
 			"slam":
 				preload("res://scripts/duel/party_throw.gd").show_slam(a[2], a[3], a[4])
+			"crash":
+				preload("res://scripts/spells/crash_wounds.gd").receive(_court.wizards[a[1]].f, a[2], a[3], a[4], a[5], a[6], a[7])
 			"light", "char", "steam", "douse":
 				if not is_instance_valid(_props[a[1]]):
 					continue
