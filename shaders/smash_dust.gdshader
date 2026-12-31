@@ -42,10 +42,10 @@ void vertex() {
 
 void fragment() {
 	vec2 c = UV * 2.0 - 1.0;
-	float n = noise(c * 2.3 + seed * 40.0) * 0.6 + noise(c * 5.1 - seed * 17.0 + age) * 0.4;
+	float n = noise(c * 1.7 + seed * 40.0) * 0.5 + noise(c * 3.9 - seed * 17.0 + age * 0.6) * 0.32 + noise(c * 8.3 + seed * 9.0) * 0.18;
 	float body = 1.0 - dot(c, c);
 	// Torn to wisps as it ages: the noise eats it from its edge.
-	float a = smoothstep(0.0, 0.55, body - mix(0.15, 0.95, age) * (1.0 - n));
+	float a = smoothstep(0.0, 0.75, body - mix(0.55, 1.25, age) * (1.0 - n) * 1.25);
 	ALBEDO = tint.rgb;
 	ROUGHNESS = 1.0;
 	ALPHA = a * tint.a * smoothstep(0.0, 0.06, age) * (1.0 - age) * smoothstep(0.0, 0.22, over);

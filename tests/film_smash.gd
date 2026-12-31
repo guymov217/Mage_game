@@ -287,7 +287,7 @@ func _reel(names: PackedStringArray, forces: PackedStringArray, close: bool) -> 
 			var aim := b.global_position + Vector3.UP * float(THINGS[n][6]) + Vector3.UP.cross((at - hand).normalized()) * 0.12
 			SpellPhysics.bolt({"school": "earth", "caster": f, "from": hand, "to": aim, "size": [0, 1, 2][FORCE.keys().find(force)], "charge": 1.0,
 				"J": sqrt(b.hp_max / Breakable.DAMAGE_K) * float(FORCE[force]), "speed": 17.0, "cast": 800100 + Engine.get_process_frames()})
-			await _frames((2.6 if n == "column" else 2.0) if not close else 3.4)
+			await _frames((4.2 if n == "column" else 2.0) if not close else 3.4)
 			Engine.time_scale = 1.0
 			print("  pieces ", Breakable.pieces.size())
 			if is_instance_valid(b):

@@ -926,11 +926,11 @@ static func _dust(b: Breakable, at: Vector3, d: Vector3, klass: int, box: AABB, 
 	var rng := _rng(b, 83)
 	var way: String = WAYS.get(b.kind, WAYS.stone).way
 	# (Seen through at its thickest: it never hides a wizard, nor the break itself.)
-	var thick := col.a * (0.44 if way == "block" else 0.4)
-	var tint := col.lerp(Color(0.62, 0.6, 0.58), 0.4).srgb_to_linear()
+	var thick := col.a * (0.36 if way == "block" else 0.26)
+	var tint := col.lerp(Color(0.5, 0.49, 0.48), 0.45).srgb_to_linear() * 0.5
 	var across := Vector3(d.x, 0, d.z).cross(Vector3.UP)
 	for i in int((6 if klass == MIDDLE else 13) * k * (1.5 if way == "block" else 1.0)):
-		var v := d * rng.randf_range(0.3, 3.4) + across * rng.randfn(0.0, 0.9) + Vector3.UP * rng.randf_range(-0.2, 1.3)
+		var v := d * rng.randf_range(-0.8, 6.0) + across * rng.randfn(0.0, 1.7) + Vector3.UP * rng.randf_range(-0.4, 2.2)
 		m.puff(at + Vector3(rng.randf() - 0.5, rng.randf() - 0.5, rng.randf() - 0.5) * 0.3, v, floor_y, rng.randf_range(0.35, 0.85) * k, rng.randf_range(0.8, 1.7), tint, thick, i * 0.006)
 	var half := b.global_basis * Vector3(box.size.x * 0.5, 0, 0)
 	var wide := b.global_basis * Vector3(0, 0, box.size.z * 0.5)
