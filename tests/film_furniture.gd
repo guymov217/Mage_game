@@ -11,14 +11,14 @@ const Kit := preload("res://tests/duel_c_kit.gd")
 const Commands := preload("res://scripts/duel/duel_commands.gd")
 ## Scenes through the thrower's eyes: name, arena, seats, where he stands, where the rival stands, seconds after the throw.
 const EYES := [
-	["eyes_tea", "courtyard", 2, Vector3(1.9, 0, -2.3), Vector3(5.5, 0, -1.95), 5.0],
-	["eyes_study", "courtyard", 2, Vector3(1.9, 0, 2.3), Vector3(5.5, 0, 1.95), 5.4],
-	["eyes_lake", "lake", 4, Vector3(4.0, 0, -0.3), Vector3(8.2, 0, 1.0), 5.0],
-	["eyes_beacon", "lake", 4, Vector3(9.6, 0, 8.9), Vector3(6.6, 0, 6.5), 4.6],
-	["eyes_market", "bell_market", 2, Vector3(2.2, 0, 0.4), Vector3(6.4, 0, 1.2), 5.0],
-	["eyes_graves", "graveyard", 2, Vector3(2.0, 0, 0.5), Vector3(6.1, 0, 1.4), 5.4],
-	["eyes_still", "alchemy_lab", 2, Vector3(2.0, 0, -0.5), Vector3(6.2, 0, -1.5), 4.6],
-	["eyes_pots", "greenhouse", 2, Vector3(2.0, 0, 0.5), Vector3(6.2, 0, 1.5), 4.6],
+	["eyes_tea", "courtyard", 2, Vector3(3.3, 0, -2.5), Vector3(5.6, 0, -1.95), 5.2],
+	["eyes_study", "courtyard", 2, Vector3(3.3, 0, 2.5), Vector3(5.6, 0, 1.95), 5.6],
+	["eyes_lake", "lake", 4, Vector3(5.6, 0, 0.0), Vector3(8.3, 0, 1.05), 5.2],
+	["eyes_beacon", "lake", 4, Vector3(8.7, 0, 8.3), Vector3(6.7, 0, 6.6), 5.0],
+	["eyes_market", "bell_market", 2, Vector3(4.0, 0, 0.5), Vector3(6.5, 0, 1.25), 5.4],
+	["eyes_graves", "graveyard", 2, Vector3(3.8, 0, 0.7), Vector3(6.2, 0, 1.35), 5.6],
+	["eyes_still", "alchemy_lab", 2, Vector3(3.8, 0, -0.8), Vector3(6.3, 0, -1.55), 5.0],
+	["eyes_pots", "greenhouse", 2, Vector3(3.8, 0, 0.8), Vector3(6.3, 0, 1.55), 5.0],
 ]
 const TEA := Vector3(7.75, 0, -1.95)
 const STUDY := Vector3(7.75, 0, 1.95)
@@ -253,6 +253,10 @@ func _eyes(m: DuelMatch, from: Vector3, stand: Vector3, goal: Vector3, after_s: 
 	var broke := -1
 	for k in int(after_s * 120.0):
 		await Kit.steps(self, 1)
+		if knock.grips.is_empty():   # (thrown: he watches where it lands, between the man and the wreck)
+			var d := f.torso.global_position.lerp(goal + Vector3.DOWN * 0.3, 0.45) - cam.global_position
+			cam.yaw = lerp_angle(cam.yaw, atan2(d.x, d.z), 0.012)
+			cam.pitch = lerpf(cam.pitch, atan2(d.y, Vector2(d.x, d.z).length()), 0.012)
 		var hit := knock.hits.filter(func(x): return x.get("furniture", false))
 		if broke < 0 and not hit.is_empty():
 			broke = k
