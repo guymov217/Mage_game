@@ -53,7 +53,7 @@ func _shot(id: String, on: bool) -> void:
 	_light()
 	for b: Node in m.court.find_children("*", "", true, false):
 		if b is Breakable and (str(b.name).begins_with("CourtBell") or b.has_meta(&"ord_lantern")):
-			b.queue_free()     # (nothing small between him and the camera)
+			(b as Node3D).global_position.y -= 40.0     # (nothing small between him and the camera)
 	m.wizard(0).f.teleport(Vector3(-7.0, 0, -3.0))
 	var at := Vector3(-1.6, 0, 2.4)
 	_side = Vector3(0, 0, 4.7)

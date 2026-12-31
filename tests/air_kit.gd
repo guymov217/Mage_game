@@ -55,7 +55,7 @@ func note() -> void:
 ## One of the throws, for `n` steps from the push.
 func throw(what: String, way: Vector3, n: int, each := Callable()) -> void:
 	trace.clear()
-	var y0 := f.torso.global_position.y
+	var y0 := com().y
 	var top := y0 + 3.0
 	var at_top := -1
 	for i in n:
@@ -67,25 +67,25 @@ func throw(what: String, way: Vector3, n: int, each := Callable()) -> void:
 				if i == 0:
 					Knockback.push_only(f, 420.0, way, f.torso.global_position, "air")
 			"toss":      # thrown on his feet: up and along
-				if i == 0:
-					f.jump_t = maxf(f.jump_t, 0.5)
-					kick(way)
+				if i < 14:   # (held to it until his feet are off, so that both of a pair leave the floor alike)
+					f.jump_t = maxf(f.jump_t, 0.5 - i / 120.0)
+					kick(way - Knockback.com_velocity(f))
 			"spring":    # the Springboard's: held to what still takes him three metres up, no weight for a moment, let go
 				if at_top < 0:
 					f.jump_t = maxf(f.jump_t, 0.1)
-					var want := sqrt(2.0 * f.gravity * maxf(0.0, top - f.torso.global_position.y))
+					var want := sqrt(2.0 * f.gravity * maxf(0.0, top - com().y))
 					if want > 0.9:
-						kick(UP * clampf(want - f.torso.linear_velocity.y, 0.0, 0.75))
+						kick(UP * clampf(want - Knockback.com_velocity(f).y, 0.0, 0.75))
 					else:
 						at_top = i
 				elif i - at_top < 24:
-					kick(UP * clampf(-f.torso.linear_velocity.y, -0.75, 0.75))
+					kick(UP * clampf(-Knockback.com_velocity(f).y, -0.75, 0.75))
 			"lift":      # a gentle one: a metre and a half a second, borne, let down
 				var s := i / 120.0
 				if s < 3.6 and not (s > 2.8 and f.on_ground):
 					f.jump_t = maxf(f.jump_t, 0.03)
 					var y := 1.4 * PD.smooth(0.0, 1.5, s) * (1.0 - PD.smooth(2.0, 3.1, s))
-					kick(UP * (clampf((y0 + y - f.torso.global_position.y) * 5.0, -1.5, 1.5) - f.torso.linear_velocity.y) * 0.15 + UP * f.gravity / 120.0)
+					kick(UP * (clampf((y0 + y - com().y) * 5.0, -1.5, 1.5) - Knockback.com_velocity(f).y) * 0.15 + UP * f.gravity / 120.0)
 		await get_tree().physics_frame
 		note()
 		if each.is_valid():

@@ -263,9 +263,9 @@ func _land_lean(way: Vector3) -> Array:
 	var fwd := Vector3(sin(f.yaw), 0.0, cos(f.yaw))
 	match kind:
 		"hands":
-			return [fwd, 0.75]
+			return [fwd, 0.55]
 		"seat":
-			return [-fwd, 0.4]
+			return [-fwd, 0.3]
 		"roll":
 			return [way, 0.6]
 		"crouch":
@@ -315,7 +315,7 @@ func _landing(dt: float, inp: Dictionary, stand: bool, grounded: bool) -> void:
 	var gone := PD.smooth(0.0, 0.16, land_t)
 	match kind:
 		"hands":
-			tilt = lerpf(0.75, 1.22, gone) if _legs else 0.55
+			tilt = lerpf(0.55, 1.2, gone) if _legs else 0.55
 		"seat":
 			way = -fwd
 			tilt = lerpf(0.3, 0.42, gone) if _legs else -0.35
@@ -482,9 +482,12 @@ func leg(side: String, hip: Vector3, t_rot: Quaternion, l1: float, l2: float) ->
 		fore = lerpf(fore, 0.3 + 0.4 * s, calm)
 		bend = lerpf(bend, 0.7 + 0.35 * s2, calm)
 	if kind != "":
-		var near := 1.0 - clampf(_ttg / float(c.reach_s), 0.0, 1.0)
-		var to: Array = {"hands": [-0.15, 0.9], "seat": [0.95, 0.35], "roll": [0.9, 1.5], "crouch": [0.4, 0.55], "give": [0.12, 0.25], "fall": [0.6, 0.8]}[kind]
-		fore = lerpf(fore, float(to[0]) + 0.12 * s, near)
+		# On his feet they are under him when he comes down, however his trunk leans: they take it, as they did, and what he does
+		# with the rest of his weight comes after (Fighter._ground_ride: with both soles up his hips fall on to the floor).
+		var near := 1.0 - clampf((_ttg - 0.08) / (float(c.reach_s) - 0.08), 0.0, 1.0)
+		var to: Array = {"hands": [0.05, 0.3], "seat": [0.3, 0.3], "roll": [0.2, 0.3], "crouch": [0.2, 0.35], "give": [0.08, 0.2], "fall": [0.6, 0.8]}[kind]
+		var ahead := _lean.dot(Quaternion(UP, f.yaw) * X) if kind != "fall" else 0.0
+		fore = lerpf(fore, float(to[0]) + ahead + 0.12 * s, near)
 		bend = lerpf(bend, to[1], near)
 	var q := Quaternion(Vector3(0, 0, 1), out * wide * k) * Quaternion(Vector3(-1, 0, 0), fore)
 	return [q, bend, float(c.leg_f[0 if f.state == "stand" else 1]) * k * (1.0 - 0.7 * _limp)]
